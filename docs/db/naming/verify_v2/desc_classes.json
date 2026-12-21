@@ -1,0 +1,760 @@
+{
+ "컬럼 설명 변경:기타": [
+  {
+   "컬럼": "SYS_ADMIN_USER.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "SYS_ADMIN_USER.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "SYS_PII_ARCHIVE.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "SYS_PII_ARCHIVE.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "MBR_MEMBER.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "MBR_MEMBER.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "ORD_ORDER_DETAIL.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "ORD_ORDER_DETAIL.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "ORD_ORDER_RECORD.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "ORD_ORDER_RECORD.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "CLM_CLAIM_SETTLEMENT.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "CLM_CLAIM_SETTLEMENT.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_REFUND.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_REFUND.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "PAY_CASH_RECEIPT.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "PAY_CASH_RECEIPT.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT.PII_RETENTION_BASE_DT",
+   "기준": "행의 법정 보유 사유에 따른 기산일. 이름은 후보.",
+   "실제": "행의 법정 보유 사유에 따른 기산일."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT.PII_RETENTION_END_DT",
+   "기준": "지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).",
+   "실제": "개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다."
+  }
+ ],
+ "컬럼 설명 변경:승인 이름 연계": [
+  {
+   "컬럼": "SYS_BATCH_RUN.FAILED_ITEM_JSON",
+   "기준": "실패한 대상의 키와 오류 코드, 최대 정책값 FAILED_ITEM_MAX_COUNT(100)개 (BT-6 A). 예: [{\"key\":\"ORDER:5531\",\"error\":\"LOCK_WAIT_TIMEOUT\"}]. 파티션 관리의 실패 테이블은 TABLE:MBR_EXTERNAL_AUTHENTICATION_LOG 형식 (BT-19 A). 개인정보를 넣지 않는다(키는 ID).",
+   "실제": "실패한 대상의 키와 오류 코드, 최대 정책값 FAILED_ITEM_MAX_COUNT(100)개 (BT-6 A). 예: [{\"key\":\"ORDER:5531\",\"error\":\"LOCK_WAIT_TIMEOUT\"}]. 파티션 관리의 실패 테이블은 TABLE:MBR_EXTERNAL_IDENTITY_LOG 형식 (BT-19 A). 개인정보를 넣지 않는다(키는 ID)."
+  },
+  {
+   "컬럼": "SYS_STATUS_HIST.STATUS_HIST_ID",
+   "기준": "상품 표시 내용 이력 PRD_DISPLAY_CONTENT_HIST.APPROVAL_STATUS_HIST_ID가 이 값을 FK로 가리킨다(SY-3 A, 상품 PC-201 A의 값 참조를 FK로 바꾸는 일은 상품을 다시 열 때).",
+   "실제": "상품 표시 내용 이력 PRD_STYLE_DISPLAY_CONTENT_HIST.APPROVAL_STATUS_HIST_ID가 이 값을 FK로 가리킨다(SY-3 A, 상품 PC-201 A의 값 참조를 FK로 바꾸는 일은 상품을 다시 열 때)."
+  },
+  {
+   "컬럼": "SYS_STATUS_HIST.STATUS_CHANGE_REASON_CD",
+   "기준": "대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 SEASON_END_REASON(상품 PC-241 A), 판매 중지 사유 SALE_SUSPEND_REASON(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).",
+   "실제": "대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 SEASON_END_REASON(상품 PC-241 A), 판매 중지 사유 SALE_SUSPENSION_REASON(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A)."
+  },
+  {
+   "컬럼": "SYS_STAT_DAILY_MEMBER.DORMANT_CONVERTED_CNT",
+   "기준": "그날 휴면 전환 DORMANT_AT (ST-11 A). 예: 1.",
+   "실제": "그날 휴면 전환 DORMANT_CONVERTED_AT (ST-11 A). 예: 1."
+  },
+  {
+   "컬럼": "SCM_WAREHOUSE.WAREHOUSE_CD",
+   "기준": "업무에서 부르는 창고 코드. 영문 대문자 3자 + 숫자 2자 (CK REGEXP_LIKE(WAREHOUSE_CD, '^[A-Z]{3}[0-9]{2}$')). 로케이션 라벨의 앞부분이 된다. 재사용하지 않고, 지우기 전 SYS_RESERVED_KEY(유형 WAREHOUSE_CD, 시스템 SY-14 A)로 옮긴다 (WC-1 A, 선행 4). 예: ICH01 이천, BSN01 부산.",
+   "실제": "업무에서 부르는 창고 코드. 영문 대문자 3자 + 숫자 2자 (CK REGEXP_LIKE(WAREHOUSE_CD, '^[A-Z]{3}[0-9]{2}$')). 로케이션 라벨의 앞부분이 된다. 재사용하지 않고, 지우기 전 SYS_RETIRED_KEY(유형 WAREHOUSE_CD, 시스템 SY-14 A)로 옮긴다 (WC-1 A, 선행 4). 예: ICH01 이천, BSN01 부산."
+  },
+  {
+   "컬럼": "SCM_WAREHOUSE.REPRESENTATIVE_PHONE_NO",
+   "기준": "송장에 찍는 보내는 사람 전화번호. 숫자와 하이픈만 (REGEXP_LIKE(REPRESENTATIVE_PHONE_NUMBER_VAL, '^[0-9-]{8,20}$'), WC-2 A). 담당자 개인 휴대폰은 넣지 않는다. 데이터 변경 로그 대상 (SY-69 A).",
+   "실제": "송장에 찍는 보내는 사람 전화번호. 숫자와 하이픈만 (REGEXP_LIKE(REPRESENTATIVE_PHONE_NO, '^[0-9-]{8,20}$'), WC-2 A). 담당자 개인 휴대폰은 넣지 않는다. 데이터 변경 로그 대상 (SY-69 A)."
+  },
+  {
+   "컬럼": "MBR_MEMBER.DORMANT_RELEASED_AT",
+   "기준": "본인인증으로 휴면을 해제한 시각. DORMANT_AT은 마지막 전환 시각으로 남긴다. 다시 휴면이 되면 DORMANT_AT을 새로 쓰고 이 값은 NULL. 휴면 복귀 회원 대상 추출에 쓴다 (C-136 A). 해제 때 상태(DORMANT → ACTIVE/SUSPENDED), 이 값, 최근 이용 일시를 한 UPDATE로 바꾼다 (C-145 A). 상태가 정상·정지·탈퇴 유예이고 DORMANT_AT이 있으면 NOT NULL (C-139 A). 휴면 중 직권·사망 탈퇴한 회원은 해제 없이 탈퇴라 NULL일 수 있다 (C-149 A).",
+   "실제": "본인인증으로 휴면을 해제한 시각. DORMANT_CONVERTED_AT은 마지막 전환 시각으로 남긴다. 다시 휴면이 되면 DORMANT_CONVERTED_AT을 새로 쓰고 이 값은 NULL. 휴면 복귀 회원 대상 추출에 쓴다 (C-136 A). 해제 때 상태(DORMANT → ACTIVE/SUSPENDED), 이 값, 최근 이용 일시를 한 UPDATE로 바꾼다 (C-145 A). 상태가 정상·정지·탈퇴 유예이고 DORMANT_CONVERTED_AT이 있으면 NOT NULL (C-139 A). 휴면 중 직권·사망 탈퇴한 회원은 해제 없이 탈퇴라 NULL일 수 있다 (C-149 A)."
+  },
+  {
+   "컬럼": "MBR_MEMBER.DORMANT_NOTICE_PROCESSED_AT",
+   "기준": "30일 전 안내(27-4)를 처리한 시각. 연락처가 하나도 없어 보내지 못하면 그렇게 판정한 시각을 넣는다(실제 발송 결과는 알림 도메인 발송 이력) (C-144 A). 안내 대상은 DORMANT_NOTICE_SENT_AT IS NULL OR DORMANT_NOTICE_SENT_AT < LAST_ACTIVITY_AT이다. 안내 뒤 다시 이용한 회원은 다음 휴면 전에 다시 안내받는다. 휴면 판정과 같은 기준(최근 이용 일시, C-30)이라 로그인·재발급 처리는 이 값을 건드리지 않는다 (C-137 A). 휴면이면 NOT NULL이고 최근 이용 일시보다 앞설 수 없다(옛 안내로 전환 금지) (C-144 A). 휴면 전환 일시는 이 값 + 30일 이후여야 한다 (C-148 B, 재확인 A). 이름은 후보(뜻은 처리 일시). 수신처가 없으면 판정 시각은 알림 발송 안 함(수신처 없음 RECIPIENT_MISSING) 행이 만들어진 시각이고, 보낸 경우는 알림 결과 반영이 결과 확정 트랜잭션에서 도달 시각(도달 결과가 없으면 업체 접수 시각)을 쓴다 (C-264 A, C-265 A, 알림 NT-15 A·NT-19 A).",
+   "실제": "30일 전 안내(27-4)를 처리한 시각. 연락처가 하나도 없어 보내지 못하면 그렇게 판정한 시각을 넣는다(실제 발송 결과는 알림 도메인 발송 이력) (C-144 A). 안내 대상은 DORMANT_NOTICE_PROCESSED_AT IS NULL OR DORMANT_NOTICE_PROCESSED_AT < LAST_ACTIVITY_AT이다. 안내 뒤 다시 이용한 회원은 다음 휴면 전에 다시 안내받는다. 휴면 판정과 같은 기준(최근 이용 일시, C-30)이라 로그인·재발급 처리는 이 값을 건드리지 않는다 (C-137 A). 휴면이면 NOT NULL이고 최근 이용 일시보다 앞설 수 없다(옛 안내로 전환 금지) (C-144 A). 휴면 전환 일시는 이 값 + 30일 이후여야 한다 (C-148 B, 재확인 A). 이름은 후보(뜻은 처리 일시). 수신처가 없으면 판정 시각은 알림 발송 안 함(수신처 없음 RECIPIENT_MISSING) 행이 만들어진 시각이고, 보낸 경우는 알림 결과 반영이 결과 확정 트랜잭션에서 도달 시각(도달 결과가 없으면 업체 접수 시각)을 쓴다 (C-264 A, C-265 A, 알림 NT-15 A·NT-19 A)."
+  },
+  {
+   "컬럼": "MBR_EXTERNAL_IDENTITY_LOG.EXTERNAL_IDENTITY_LOG_ID",
+   "기준": "본인인증 요청 1건 또는 소셜 이벤트 1건을 식별하는 대리 키. AUTO_INCREMENT이고 PK 첫 컬럼이라 ID만으로 한 행을 찾는다 (C-236 A). 가입 진행 쿠키(C-183 A)와 주문 처리 기록의 본인인증 근거(주문 OC-207 C, 값 참조)가 이 값을 가리킨다 (C-193 B, 옛 IDENTITY_VERIFICATION_LOG_ID·SOCIAL_LOGIN_LOG_ID).",
+   "실제": "본인인증 요청 1건 또는 소셜 이벤트 1건을 식별하는 대리 키. AUTO_INCREMENT이고 PK 첫 컬럼이라 ID만으로 한 행을 찾는다 (C-236 A). 가입 진행 쿠키(C-183 A)와 주문 처리 기록의 본인인증 근거(주문 OC-207 C, 값 참조)가 이 값을 가리킨다 (C-193 B, 옛 EXTERNAL_IDENTITY_LOG_ID·SOCIAL_LOGIN_LOG_ID)."
+  },
+  {
+   "컬럼": "MBR_EXTERNAL_IDENTITY_LOG.EXTERNAL_IDENTITY_LOG_TYPE_CD",
+   "기준": "행이 본인인증 요청(IDENTITY_VERIFICATION)인지 소셜 연결·해제·토큰 폐기·폐기 취소·로그인 실패 이벤트(SOCIAL_LOGIN_EVENT)인지. 유형마다 쓰는 컬럼이 정해져 있고 다른 유형의 컬럼은 NULL이다 (C-193 B, C-197 A).",
+   "실제": "행이 본인인증 요청(IDENTITY_VERIFICATION)인지 소셜 연결·해제·토큰 폐기·폐기 취소·로그인 실패 이벤트(SOCIAL_ACCOUNT_EVENT)인지. 유형마다 쓰는 컬럼이 정해져 있고 다른 유형의 컬럼은 NULL이다 (C-193 B, C-197 A)."
+  },
+  {
+   "컬럼": "MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_RESULT_USED_AT",
+   "기준": "성공 결과를 가입·비밀번호 재설정·잠금 해제 등에 쓴 시각. 결과를 쓰는 트랜잭션에서 결과 SUCCESS, USED_AT IS NULL, COMPLETED_AT >= CURRENT_TIMESTAMP(6) - 정책값(IDENTITY_VERIFICATION_RESULT_VALID_PERIOD, 분) 조건으로 UPDATE하고, 0행이면 재사용이나 만료로 거부한다. 가입이 롤백되면 사용 처리도 함께 롤백된다 (C-107 A, C-108 A). 쓰지 않은 결과는 NULL. 소비 조건에는 VERIFICATION_PURPOSE_CD = :이 기능의 목적과 대상 회원 조건(회원 ID 설명)도 넣어, 다른 기능·다른 회원에게 쓸 수 없게 한다 (C-182 A). 가입은 인증을 끝낸 서버가 로그 ID를 서명·암호화한 가입 진행 쿠키(HttpOnly, 수명은 유효 시간)로만 화면에 넘기고, 가입 때 그 쿠키의 ID로 목적 = JOIN AND MEMBER_ID IS NULL 조건을 더해 소비한다 (C-183 A). 비회원 주문 두 목적의 소비 조건은 주문 도메인이 정한다. 소셜 행은 결과 코드가 NULL이라 이 조건에 걸리지 않는다 (C-197 A).",
+   "실제": "성공 결과를 가입·비밀번호 재설정·잠금 해제 등에 쓴 시각. 결과를 쓰는 트랜잭션에서 결과 SUCCESS, VERIFICATION_RESULT_USED_AT IS NULL, VERIFICATION_COMPLETED_AT >= CURRENT_TIMESTAMP(6) - 정책값(IDENTITY_VERIFICATION_RESULT_VALID_PERIOD, 분) 조건으로 UPDATE하고, 0행이면 재사용이나 만료로 거부한다. 가입이 롤백되면 사용 처리도 함께 롤백된다 (C-107 A, C-108 A). 쓰지 않은 결과는 NULL. 소비 조건에는 VERIFICATION_PURPOSE_CD = :이 기능의 목적과 대상 회원 조건(회원 ID 설명)도 넣어, 다른 기능·다른 회원에게 쓸 수 없게 한다 (C-182 A). 가입은 인증을 끝낸 서버가 로그 ID를 서명·암호화한 가입 진행 쿠키(HttpOnly, 수명은 유효 시간)로만 화면에 넘기고, 가입 때 그 쿠키의 ID로 목적 = JOIN AND MEMBER_ID IS NULL 조건을 더해 소비한다 (C-183 A). 비회원 주문 두 목적의 소비 조건은 주문 도메인이 정한다. 소셜 행은 결과 코드가 NULL이라 이 조건에 걸리지 않는다 (C-197 A)."
+  },
+  {
+   "컬럼": "MBR_DEVICE_SESSION.REFRESH_TOKEN_ROTATED_AT",
+   "기준": "새 토큰으로 바뀐 시각. 재발급은 ROTATED_AT IS NULL AND REVOKED_AT IS NULL AND 만료 전 조건부 UPDATE로 한 요청만 성공시킨다. 0행일 때 이 값이 정책값(REFRESH_TOKEN_REUSE_GRACE_PERIOD, 초) 안이면 동시 요청으로 보고 폐기하지 않은 채 재시도 오류만 돌려주고, 그보다 지났으면 재사용으로 보고 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 회전 전에는 NULL. 기기 행은 NULL (유형 CHECK).",
+   "실제": "새 토큰으로 바뀐 시각. 재발급은 REFRESH_TOKEN_ROTATED_AT IS NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL AND 만료 전 조건부 UPDATE로 한 요청만 성공시킨다. 0행일 때 이 값이 정책값(REFRESH_TOKEN_REUSE_GRACE_PERIOD, 초) 안이면 동시 요청으로 보고 폐기하지 않은 채 재시도 오류만 돌려주고, 그보다 지났으면 재사용으로 보고 같은 계열을 모두 폐기한다 (7-3 B, C-111 B). 회전 전에는 NULL. 기기 행은 NULL (유형 CHECK)."
+  },
+  {
+   "컬럼": "PRD_STYLE.STYLE_NO",
+   "기준": "예: MS26STS001. 시즌 행을 잠그고 같은 접두어의 현재 스타일 품번과 SYS_RESERVED_KEY에 보관된 품번 중 최대 일련번호 + 1로 발번 (컬럼 검토 M-9 B, 상품 결정 43 B 변경, PC-122 A). UK가 중복을 최종 차단. URL에도 쓴다 (40 B). 재사용 금지: 승인 전 물리 삭제(상품 결정 42 B) 때 지우기 전에 품번을 SYS_RESERVED_KEY로 옮긴다 (선행 결정 4, PC-122 A).",
+   "실제": "예: MS26STS001. 시즌 행을 잠그고 같은 접두어의 현재 스타일 품번과 SYS_RETIRED_KEY에 보관된 품번 중 최대 일련번호 + 1로 발번 (컬럼 검토 M-9 B, 상품 결정 43 B 변경, PC-122 A). UK가 중복을 최종 차단. URL에도 쓴다 (40 B). 재사용 금지: 승인 전 물리 삭제(상품 결정 42 B) 때 지우기 전에 품번을 SYS_RETIRED_KEY로 옮긴다 (선행 결정 4, PC-122 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE.SALE_STATUS_CD",
+   "기준": "품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 SYS_STATUS_HIST의 사유에 둔다 (PC-29 B). 값은 공통코드 SALE_SUSPEND_REASON 6개이고 컬러·SKU도 함께 쓴다 (PC-346 A).",
+   "실제": "품절은 상태가 아니라 재고에서 계산 (상품 결정 9 B). 단종은 되돌릴 수 없다 (애플리케이션, PC-27 A). 판매 중지 사유는 SYS_STATUS_HIST의 사유에 둔다 (PC-29 B). 값은 공통코드 SALE_SUSPENSION_REASON 6개이고 컬러·SKU도 함께 쓴다 (PC-346 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE.CURRENT_DISCOUNT_RT",
+   "기준": "최초 승인 전에는 NULL일 수 있다 (PC-75 A). 스타일 전체 판매가 기준 (PC-76 A). (1 − 현재 판매가 ÷ 현재 정가) × 100, 소수점 이하 내림 [제안: 반올림 규칙]. 가격 캐시를 갱신할 때 함께 계산한다 (컬럼 검토 PC-34 B). 표시용 값이라 한도 검사에는 쓰지 않는다 (PC-81 A). 고객 화면의 줄 그은 가격·할인율은 이 값이 아니라 컬러 비교 기준가(PRD_STYLE_COLOR.COMPARE_BASE_PRICE_AMT) 대비로 보인다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 이 값은 정가 대비 관리용이다.",
+   "실제": "최초 승인 전에는 NULL일 수 있다 (PC-75 A). 스타일 전체 판매가 기준 (PC-76 A). (1 − 현재 판매가 ÷ 현재 정가) × 100, 소수점 이하 내림 [제안: 반올림 규칙]. 가격 캐시를 갱신할 때 함께 계산한다 (컬럼 검토 PC-34 B). 표시용 값이라 한도 검사에는 쓰지 않는다 (PC-81 A). 고객 화면의 줄 그은 가격·할인율은 이 값이 아니라 컬러 비교 기준가(PRD_STYLE_COLOR.COMPARISON_BASE_PRICE_AMT) 대비로 보인다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 이 값은 정가 대비 관리용이다."
+  },
+  {
+   "컬럼": "PRD_STYLE.LOWEST_SALE_PRICE_AMT",
+   "기준": "컬러별 현재 판매가(PRD_STYLE_COLOR.CURRENT_SALE_PRICE_AMT) 중 가장 낮은 값. 컬러 판매가 행이 없으면 스타일 현재 판매가와 같다. 컬러 판매가가 스타일 전체 판매가보다 높을 수 있어 현재 판매가보다 클 수도 있다 (PC-80 A). 목록의 “39,000원~” 표시, 가격 정렬, 가격 필터용. 컬러 캐시를 갱신할 때 함께 갱신 (컬럼 검토 PC-76 A). 2차부터 컬러에 즉시 할인가(PRD_STYLE_COLOR.PROMOTION_SALE_PRICE_AMT)가 있으면 그 값으로 센다 (PC-321 A).",
+   "실제": "컬러별 현재 판매가(PRD_STYLE_COLOR.CURRENT_SALE_PRICE_AMT) 중 가장 낮은 값. 컬러 판매가 행이 없으면 스타일 현재 판매가와 같다. 컬러 판매가가 스타일 전체 판매가보다 높을 수 있어 현재 판매가보다 클 수도 있다 (PC-80 A). 목록의 “39,000원~” 표시, 가격 정렬, 가격 필터용. 컬러 캐시를 갱신할 때 함께 갱신 (컬럼 검토 PC-76 A). 2차부터 컬러에 즉시 할인가(PRD_STYLE_COLOR.INSTANT_DISCOUNT_SALE_PRICE_AMT)가 있으면 그 값으로 센다 (PC-321 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE.MAX_DISPLAY_DISCOUNT_RT",
+   "기준": "목록의 “최대 N%” 표시용. 컬러마다 (1 − 컬러 표시 가격 ÷ 컬러 비교 기준가 COMPARE_BASE_PRICE_AMT) × 100(소수점 이하 내림)을 구해 가장 큰 값. 컬러 표시 가격은 즉시 할인가가 있으면 그 값(2차), 없으면 컬러 현재 판매가. 비교 기준가가 없거나 표시 가격 이하인 컬러는 0으로 센다. 정가 대비로 셈하던 것을 바꿨다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 최대 허용 할인율 한도(MAX_DISCOUNT_RT)와는 다른 값이다 (PC-76 A).",
+   "실제": "목록의 “최대 N%” 표시용. 컬러마다 (1 − 컬러 표시 가격 ÷ 컬러 비교 기준가 COMPARISON_BASE_PRICE_AMT) × 100(소수점 이하 내림)을 구해 가장 큰 값. 컬러 표시 가격은 즉시 할인가가 있으면 그 값(2차), 없으면 컬러 현재 판매가. 비교 기준가가 없거나 표시 가격 이하인 컬러는 0으로 센다. 정가 대비로 셈하던 것을 바꿨다 (부당한 표시·광고 고시 3-나(1), PC-320 A). 최대 허용 할인율 한도(DISCOUNT_LIMIT_RT)와는 다른 값이다 (PC-76 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE.ROW_VER",
+   "기준": "MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블(PC-102 A)과 판매 상세 테이블(PC-296 A)은 자기 행 버전을 따로 둔다. 판매 조건만 고칠 때는 이 버전을 올리지 않는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A).",
+   "실제": "MD, 검수자, 가격 배치가 같은 스타일 행을 동시에 고칠 때 덮어쓰기를 막는다. 콘텐츠 테이블(PC-102 A)과 판매 상세 테이블(PC-296 A)은 자기 행 버전을 따로 둔다. 판매 조건만 고칠 때는 이 버전을 올리지 않는다. 수정할 때 WHERE ROW_VER = 읽은 값으로 확인하고 1 올린다. 다른 테이블로 넓힐지는 공통 결정으로 따로 정한다 (컬럼 검토 PC-30 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_CONTENT.ROW_VER",
+   "기준": "MD·검수자가 콘텐츠를 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 스타일 행 버전과 따로라 가격 배치와 부딪히지 않는다 (PC-102 A).",
+   "실제": "MD·검수자가 콘텐츠를 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VER = 읽은 값으로 확인하고 1 올린다. 스타일 행 버전과 따로라 가격 배치와 부딪히지 않는다 (PC-102 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_SALE_DETAIL.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN",
+   "기준": "17조 6항 사전 고지. 바뀌면 이전 문구는 PRD_DISPLAY_CONTENT_HIST (44 B).",
+   "실제": "17조 6항 사전 고지. 바뀌면 이전 문구는 PRD_STYLE_DISPLAY_CONTENT_HIST (44 B)."
+  },
+  {
+   "컬럼": "PRD_STYLE_SALE_DETAIL.RECENT_7_DAY_SALES_QTY",
+   "기준": "PRD_SALES_DAILY_STAT에서 배치 계산 (상품 결정 39 D).",
+   "실제": "PRD_SKU_SALES_DAILY_STAT에서 배치 계산 (상품 결정 39 D)."
+  },
+  {
+   "컬럼": "PRD_STYLE_SALE_DETAIL.ROW_VER",
+   "기준": "관리자가 판매 조건(구매 조건·혜택 제외, 청약철회 제한, 배송)을 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 집계 배치는 판매·고객 반응 캐시 컬럼만 고치고 올리지 않는다 (SKU PC-145 방식). 스타일·콘텐츠 행 버전과 따로다 (PC-296 A).",
+   "실제": "관리자가 판매 조건(구매 조건·혜택 제외, 청약철회 제한, 배송)을 동시에 고칠 때 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VER = 읽은 값으로 확인하고 1 올린다. 집계 배치는 판매·고객 반응 캐시 컬럼만 고치고 올리지 않는다 (SKU PC-145 방식). 스타일·콘텐츠 행 버전과 따로다 (PC-296 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_COLOR.SHIPMENT_EXPECTED_START_DT",
+   "기준": "전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 PRD_DISPLAY_CONTENT_HIST(유형 SHIPMENT_SCHEDULE)에 남긴다. 그 이력 행의 표시 시작은 SHIPMENT_SCHEDULE_DISPLAY_START_AT이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B).",
+   "실제": "전자상거래법 15조 1항 단서의 공급 시기 약정. 바꾸면 이전 값을 PRD_STYLE_DISPLAY_CONTENT_HIST(유형 SHIPMENT_SCHEDULE)에 남긴다. 그 이력 행의 표시 시작은 SHIPMENT_SCHEDULE_DISPLAY_START_AT이다 (PC-131 A). 주문별 약속 출고일은 주문 스냅샷, 지연 통지(15조 2항)는 주문 도메인 (PC-42 B)."
+  },
+  {
+   "컬럼": "PRD_STYLE_COLOR.RECENT_7_DAY_SALES_QTY",
+   "기준": "SKU 일별 판매 집계(PRD_SALES_DAILY_STAT)를 컬러로 합친 값. 스타일 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신하고, 갱신 시각은 PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT을 함께 쓴다. 판매가 많은 컬러를 상세의 첫 컬러로 보여 준다. 예: 블랙 140, 네이비 35, 크림 12 (PC-136 A).",
+   "실제": "SKU 일별 판매 집계(PRD_SKU_SALES_DAILY_STAT)를 컬러로 합친 값. 스타일 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신하고, 갱신 시각은 PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT을 함께 쓴다. 판매가 많은 컬러를 상세의 첫 컬러로 보여 준다. 예: 블랙 140, 네이비 35, 크림 12 (PC-136 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_COLOR.ROW_VER",
+   "기준": "관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT), 판매·고객 반응 캐시 그룹 전체, 판매 시작 스케줄러의 판매 상태 전이(SALE_STATUS_CD, SALE_STATUS_CHANGED_AT, FIRST_SALE_STARTED_AT). 스타일 행 버전(모든 변경이 올림, PC-102 A)과 규칙이 다르다. 예: MD 둘이 같은 컬러의 공개 시작과 예약 종료를 동시에 고치면 뒤 저장이 실패하지만, 그사이 특가 종료 반영은 실패를 만들지 않는다 (PC-132 B).",
+   "실제": "관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VER = 읽은 값으로 확인하고 1 올린다. 스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT), 판매·고객 반응 캐시 그룹 전체, 판매 시작 스케줄러의 판매 상태 전이(SALE_STATUS_CD, SALE_STATUS_CHANGED_AT, FIRST_SALE_STARTED_AT). 스타일 행 버전(모든 변경이 올림, PC-102 A)과 규칙이 다르다. 예: MD 둘이 같은 컬러의 공개 시작과 예약 종료를 동시에 고치면 뒤 저장이 실패하지만, 그사이 특가 종료 반영은 실패를 만들지 않는다 (PC-132 B)."
+  },
+  {
+   "컬럼": "PRD_SKU.PREORDER_SUSPENSION_REASON_CD",
+   "기준": "중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 값 목록은 컬러 PRD_STYLE_COLOR.PREORDER_SUSPEND_REASON_CD와 같은 그룹이고 값 목록 CK를 함께 고친다 (PC-141 A).",
+   "실제": "중지 일시와 함께 NULL이거나 함께 값이 있다(CHECK). 값 목록은 컬러 PRD_STYLE_COLOR.PREORDER_SUSPENSION_REASON_CD와 같은 그룹이고 값 목록 CK를 함께 고친다 (PC-141 A)."
+  },
+  {
+   "컬럼": "PRD_SKU.SHIPMENT_EXPECTED_START_DT",
+   "기준": "이 사이즈만 컬러와 다른 날짜에 출고할 때 넣는다. NULL이면 컬러 출고 예정일을 따른다. 전자상거래법 15조 1항 단서의 공급 시기 약정이다. 바꾸면 이전 값을 PRD_DISPLAY_CONTENT_HIST(유형 SHIPMENT_SCHEDULE, SKU_ID에 이 SKU)에 남긴다. 주문은 고객이 고른 SKU의 일정(없으면 컬러 일정)을 약속 출고일로 복사하므로 상품 일정을 바꿔도 받은 예약의 약속은 바뀌지 않는다 (PC-142 A). 예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27.",
+   "실제": "이 사이즈만 컬러와 다른 날짜에 출고할 때 넣는다. NULL이면 컬러 출고 예정일을 따른다. 전자상거래법 15조 1항 단서의 공급 시기 약정이다. 바꾸면 이전 값을 PRD_STYLE_DISPLAY_CONTENT_HIST(유형 SHIPMENT_SCHEDULE, SKU_ID에 이 SKU)에 남긴다. 주문은 고객이 고른 SKU의 일정(없으면 컬러 일정)을 약속 출고일로 복사하므로 상품 일정을 바꿔도 받은 예약의 약속은 바뀌지 않는다 (PC-142 A). 예: 니트 네이비 M은 컬러 일정 12-18~12-20, 추가 생산분 L은 12-25~12-27."
+  },
+  {
+   "컬럼": "PRD_SKU.RECENT_7_DAY_SALES_QTY",
+   "기준": "SKU 일별 판매 집계(PRD_SALES_DAILY_STAT)에서 스타일·컬러 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신한다. 갱신 시각은 PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT을 함께 쓴다 (컬러 PC-136 A와 같음, PC-150 A).",
+   "실제": "SKU 일별 판매 집계(PRD_SKU_SALES_DAILY_STAT)에서 스타일·컬러 판매 캐시를 갱신하는 배치가 같은 트랜잭션에서 갱신한다. 갱신 시각은 PRD_STYLE_SALE_DETAIL.CACHE_UPDATED_AT을 함께 쓴다 (컬러 PC-136 A와 같음, PC-150 A)."
+  },
+  {
+   "컬럼": "PRD_SKU.ROW_VER",
+   "기준": "관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VERSION_NO = 읽은 값으로 확인하고 1 올린다. 스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT), 판매·수요 캐시 그룹 전체, SKU 판매 시작 스케줄러의 판매 상태 전이(SALE_STATUS_CD, SALE_STATUS_CHANGED_AT, FIRST_SALE_STARTED_AT). 컬러 행 버전(PC-132 B)과 같은 규칙이다 (PC-146 B). 예: MD 둘이 같은 L의 판매 종료와 1회 한도를 동시에 고치면 뒤 저장이 실패하지만, 그사이 추가금 반영은 실패를 만들지 않는다.",
+   "실제": "관리자가 화면에서 고치는 컬럼끼리의 덮어쓰기를 막는다. 수정할 때 WHERE ROW_VER = 읽은 값으로 확인하고 1 올린다. 스케줄러·배치만 쓰는 컬럼은 바꿔도 올리지 않는다: 가격 캐시 그룹 전체(EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT), 판매·수요 캐시 그룹 전체, SKU 판매 시작 스케줄러의 판매 상태 전이(SALE_STATUS_CD, SALE_STATUS_CHANGED_AT, FIRST_SALE_STARTED_AT). 컬러 행 버전(PC-132 B)과 같은 규칙이다 (PC-146 B). 예: MD 둘이 같은 L의 판매 종료와 1회 한도를 동시에 고치면 뒤 저장이 실패하지만, 그사이 추가금 반영은 실패를 만들지 않는다."
+  },
+  {
+   "컬럼": "PRD_PRICE_HIST.APPLY_END_CHANGE_REQUEST_ID",
+   "기준": "마지막으로 종료 시각을 바꾼 요청. 변경 일시·요청자·결재는 그 요청에 있다. 그 요청이 만든 새 복귀 행도 같은 요청에 속한다. 결재가 필요한 종료 변경은 승인 뒤에 이 행에 반영한다 (컬럼 검토 PC-71 A, PC-66 A의 변경 일시·변경 관리자 컬럼을 대체). 컬러 판매가 행은 그 요청의 종료 변경 행(PRD_PRICE_END_CHANGE)이 어느 시각으로 바꾸는지 가진다 (PC-120 A).",
+   "실제": "마지막으로 종료 시각을 바꾼 요청. 변경 일시·요청자·결재는 그 요청에 있다. 그 요청이 만든 새 복귀 행도 같은 요청에 속한다. 결재가 필요한 종료 변경은 승인 뒤에 이 행에 반영한다 (컬럼 검토 PC-71 A, PC-66 A의 변경 일시·변경 관리자 컬럼을 대체). 컬러 판매가 행은 그 요청의 종료 변경 행(PRD_PRICE_APPLY_END_CHANGE)이 어느 시각으로 바꾸는지 가진다 (PC-120 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.TARGET_STYLE_CNT",
+   "기준": "이 요청의 가격 이력 행과 종료 변경 행(PRD_PRICE_END_CHANGE, PC-120 A)에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A).",
+   "실제": "이 요청의 가격 이력 행과 종료 변경 행(PRD_PRICE_APPLY_END_CHANGE, PC-120 A)에 들어 있는 서로 다른 스타일 수. 1이면 단건, 2 이상이면 대량 변경이다. 요청 목록의 단건·대량 필터와 결재 화면의 영향 규모 표시에 쓴다. 작성 중에는 저장 때마다 다시 계산하고 요청 완료 때 확정한다 (컬럼 검토 PC-83 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.TARGET_PRICE_ROW_CNT",
+   "기준": "이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두)와 종료 변경 행(PRD_PRICE_END_CHANGE) 수의 합. 컬러 특가 연장만 있는 요청도 0이 아니다 (PC-120 A). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 TARGET_STYLE_CNT와 같다 (PC-83 A로 TARGET_CNT에서 이름 변경).",
+   "실제": "이 요청의 가격 이력 행 수 (정가·판매가·컬러·SKU 추가 금액·복귀 행 모두)와 종료 변경 행(PRD_PRICE_APPLY_END_CHANGE) 수의 합. 컬러 특가 연장만 있는 요청도 0이 아니다 (PC-120 A). 스타일 1개짜리 변경도 여러 행이 될 수 있어(기간 한정 할인 = 판매가 행 + 복귀 행) 단건·대량 구분에는 쓰지 않는다. 계산 시점은 TARGET_STYLE_CNT와 같다 (PC-83 A로 TARGET_CNT에서 이름 변경)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.MAX_REQUESTED_DISCOUNT_RT",
+   "기준": "요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율과 종료 변경 연장 행의 연장 구간 최대 할인율(PRD_PRICE_END_CHANGE.EXTENDED_MAX_DISCOUNT_RT) 중 큰 값 (컬럼 검토 PC-70 A, PC-189 A). 스타일 전체 특가 연장은 새 복귀 행(정가 금액, 0%)이 아니라 연장 대상 판매가 행의 연장 구간(기존 종료 ~ 새 종료) 최대 할인율을 넣는다 (PC-281 A). 정가 행이 있으면 새 정가 구간에 걸치는 판매가 행(반영 중·예약·결재 대기, 다른 요청 포함)의 새 정가 대비 할인율도 넣는다 (PC-268 A). 결재 화면 표시용 값이고, 승인·반영 때 비교는 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 정확한 값으로 한다 (PC-267 A, PC-275 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). 판매가가 정가의 1% 미만이면(정가 100,000원, 판매가 500원 = 99.5%) 올림 값이 100이라 이 컬럼만 0~100이다. 정책 한도(MAX_DISCOUNT_RT, 0~99)와 결재 판단식은 그대로다 (PC-123 A).",
+   "실제": "요청 완료 때 계산. 이 요청의 판매가 행 중 그 시점 정가 대비 가장 큰 할인율과 종료 변경 연장 행의 연장 구간 최대 할인율(PRD_PRICE_APPLY_END_CHANGE.EXTENDED_MAX_DISCOUNT_RT) 중 큰 값 (컬럼 검토 PC-70 A, PC-189 A). 스타일 전체 특가 연장은 새 복귀 행(정가 금액, 0%)이 아니라 연장 대상 판매가 행의 연장 구간(기존 종료 ~ 새 종료) 최대 할인율을 넣는다 (PC-281 A). 정가 행이 있으면 새 정가 구간에 걸치는 판매가 행(반영 중·예약·결재 대기, 다른 요청 포함)의 새 정가 대비 할인율도 넣는다 (PC-268 A). 결재 화면 표시용 값이고, 승인·반영 때 비교는 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 정확한 값으로 한다 (PC-267 A, PC-275 A). 소수점 이하 올림으로 저장해 한도 초과 사실이 값에 드러나게 한다 (50.1% → 51). 결재 필요 여부는 이 값이 아니라 정확한 값으로 판단한다 (PC-81 A). 판매가가 정가의 1% 미만이면(정가 100,000원, 판매가 500원 = 99.5%) 올림 값이 100이라 이 컬럼만 0~100이다. 정책 한도(DISCOUNT_LIMIT_RT, 0~99)와 결재 판단식은 그대로다 (PC-123 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.OVER_LIMIT_STYLE_CNT",
+   "기준": "요청 완료 때 계산. 이 요청의 판매가 행(스타일 전체, 컬러)과 종료 변경 연장 행(OVER_LIMIT_YN = Y, PC-189 A) 중 하나라도 스타일별 할인 한도(없으면 기본 한도)를 넘는 스타일 수. 정가 행이 걸치는 판매가 행, 스타일 전체 특가 연장의 연장 구간 할인율도 센다 (PC-268 A, PC-281 A). 대상 스타일 수(TARGET_STYLE_CNT)와 단위가 같아 결재 화면에 “340개 중 12개 한도 초과”처럼 보인다. 한 스타일 안에서 몇 개 컬러가 넘었는지는 가격 이력 행을 조회한다 (PC-70 A, 컬럼 검토 PC-86 A로 OVER_LIMIT_ROW_CNT 판매가 행 수에서 변경). 초과 판단은 정확한 값 기준 (PRD_STYLE.MAX_DISCOUNT_RT 설명, PC-81 A).",
+   "실제": "요청 완료 때 계산. 이 요청의 판매가 행(스타일 전체, 컬러)과 종료 변경 연장 행(OVER_LIMIT_YN = Y, PC-189 A) 중 하나라도 스타일별 할인 한도(없으면 기본 한도)를 넘는 스타일 수. 정가 행이 걸치는 판매가 행, 스타일 전체 특가 연장의 연장 구간 할인율도 센다 (PC-268 A, PC-281 A). 대상 스타일 수(TARGET_STYLE_CNT)와 단위가 같아 결재 화면에 “340개 중 12개 한도 초과”처럼 보인다. 한 스타일 안에서 몇 개 컬러가 넘었는지는 가격 이력 행을 조회한다 (PC-70 A, 컬럼 검토 PC-86 A로 OVER_LIMIT_ROW_CNT 판매가 행 수에서 변경). 초과 판단은 정확한 값 기준 (PRD_STYLE.DISCOUNT_LIMIT_RT 설명, PC-81 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.APPROVAL_REQUIRED_YN",
+   "기준": "이 요청에 최대 허용 할인율(PRD_STYLE.MAX_DISCOUNT_RT, NULL이면 정책값)을 넘는 행(판매가 행, 종료 변경 연장 행, 정가 행이 걸치는 판매가 행(PC-268 A), 스타일 전체 특가 연장의 연장 구간(PC-281 A))이 하나라도 있으면 Y. 앞당기기·처음 종료 정하기 행은 한도 검사를 하지 않는다 (PC-189 A). 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경).",
+   "실제": "이 요청에 최대 허용 할인율(PRD_STYLE.DISCOUNT_LIMIT_RT, NULL이면 정책값)을 넘는 행(판매가 행, 종료 변경 연장 행, 정가 행이 걸치는 판매가 행(PC-268 A), 스타일 전체 특가 연장의 연장 구간(PC-281 A))이 하나라도 있으면 Y. 앞당기기·처음 종료 정하기 행은 한도 검사를 하지 않는다 (PC-189 A). 저장 때 애플리케이션이 계산한다 (PC-48 재확인 A, PC-35 A 변경)."
+  },
+  {
+   "컬럼": "PRD_PRICE_CHANGE_REQUEST.PRICE_CHANGE_APPROVAL_STATUS_CD",
+   "기준": "결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 APPROVAL_REJECTED, 철회 관리자 = 결재자). 반려·결재 기한 경과로 반영 전 스타일 전체 특가 행이 철회되면 다른 요청의 연장 복귀 행도 같은 사유·관리자로 함께 철회하고, 그 요청의 상태는 바꾸지 않는다 (PC-293 A). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 APPLY_DEADLINE_AT, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(EXPIRED)로 바꾸고 행을 철회한다 (사유 APPROVAL_EXPIRED, 철회 관리자 NULL) (컬럼 검토 PC-63 A). 승인 트랜잭션은 대상 스타일 행을 잠근 뒤 이 요청의 판매가 행과 정가 행이 걸치는 판매가 행의 할인율을 그 시점 정가 행으로 다시 계산한다. 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 근거 행 금액으로 비교해(PC-280 A) 할인율이 커지거나 한도 초과가 새로 생긴 스타일이 하나라도 있으면 승인할 수 없고 (PC-275 A), MD가 요청을 철회(사유 DISCOUNT_BASIS_CHANGED)한 뒤 다시 요청한다. 예: 니트 네이비 특가 58,000원(정가 100,000원, 42%) 결재 대기 중 정가 116,000원이 예약되면 50%라 승인 불가. 종료 변경 행은 반영 때 따로 다시 계산한다(PRD_PRICE_END_CHANGE) (PC-267 A).",
+   "실제": "결재 대기·반려·기한 경과 건의 행은 스케줄러가 반영하지 않는다. 반려하면 그 요청의 모든 미반영 행(복귀 행 포함)에 철회 정보를 채운다 (사유 APPROVAL_REJECTED, 철회 관리자 = 결재자). 반려·결재 기한 경과로 반영 전 스타일 전체 특가 행이 철회되면 다른 요청의 연장 복귀 행도 같은 사유·관리자로 함께 철회하고, 그 요청의 상태는 바꾸지 않는다 (PC-293 A). 결재 대기 중 결재 기한(가격 이력 행의 가장 이른 적용 시작, 종료 변경 행의 가장 이른 반영 마감 APPLY_DEADLINE_AT, 이 요청이 종료 일시를 바꾸는 스타일 전체 판매가 행의 지금 종료 일시 중 가장 이른 쪽, PC-185 A, PC-277 A)이 지나면 승인할 수 없고, 배치가 상태를 기한 경과(EXPIRED)로 바꾸고 행을 철회한다 (사유 APPROVAL_EXPIRED, 철회 관리자 NULL) (컬럼 검토 PC-63 A). 승인 트랜잭션은 대상 스타일 행을 잠근 뒤 이 요청의 판매가 행과 정가 행이 걸치는 판매가 행의 할인율을 그 시점 정가 행으로 다시 계산한다. 스타일별 결재 근거(APPROVAL_BASIS_JSON)의 근거 행 금액으로 비교해(PC-280 A) 할인율이 커지거나 한도 초과가 새로 생긴 스타일이 하나라도 있으면 승인할 수 없고 (PC-275 A), MD가 요청을 철회(사유 DISCOUNT_BASIS_CHANGED)한 뒤 다시 요청한다. 예: 니트 네이비 특가 58,000원(정가 100,000원, 42%) 결재 대기 중 정가 116,000원이 예약되면 50%라 승인 불가. 종료 변경 행은 반영 때 따로 다시 계산한다(PRD_PRICE_APPLY_END_CHANGE) (PC-267 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_APPLY_END_CHANGE.EXTENDED_MAX_DISCOUNT_RT",
+   "기준": "정가 대비 판매가 할인율의 최댓값, 소수점 이하 올림(요청의 최대 할인율과 같은 방식, PC-81 A·PC-123 A). 한도 초과 판단은 정확한 값으로 한다. 스타일의 한도 컬럼 PRD_STYLE.MAX_DISCOUNT_RT와 헷갈리지 않게 이름을 바꿨다 (PC-189 A). 결재 화면 표시용 올림 값이다. 반영 때 다시 계산한 정확한 값은 이 값이 아니라, 근거 정가 행(DISCOUNT_BASIS_LIST_PRICE_HIST_ID) 금액과 대상 특가 금액으로 되살린 요청 당시 정확한 값과 비교해 크면 반영하지 않는다(DISCOUNT_BASIS_CHANGED, PC-275 A). 예: 40.1%(저장 41)로 결재받은 연장이 40.9%가 되면 반영하지 않는다. 예: 42%로 승인된 연장이 정가 116,000원 예약으로 50%가 되면 반영하지 않음 (PC-267 A).",
+   "실제": "정가 대비 판매가 할인율의 최댓값, 소수점 이하 올림(요청의 최대 할인율과 같은 방식, PC-81 A·PC-123 A). 한도 초과 판단은 정확한 값으로 한다. 스타일의 한도 컬럼 PRD_STYLE.DISCOUNT_LIMIT_RT와 헷갈리지 않게 이름을 바꿨다 (PC-189 A). 결재 화면 표시용 올림 값이다. 반영 때 다시 계산한 정확한 값은 이 값이 아니라, 근거 정가 행(DISCOUNT_BASIS_LIST_PRICE_HIST_ID) 금액과 대상 특가 금액으로 되살린 요청 당시 정확한 값과 비교해 크면 반영하지 않는다(DISCOUNT_BASIS_CHANGED, PC-275 A). 예: 40.1%(저장 41)로 결재받은 연장이 40.9%가 되면 반영하지 않는다. 예: 42%로 승인된 연장이 정가 116,000원 예약으로 50%가 되면 반영하지 않음 (PC-267 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_APPLY_END_CHANGE.APPLIED_DISCOUNT_LIMIT_RT",
+   "기준": "요청 완료 때 스타일 한도(PRD_STYLE.MAX_DISCOUNT_RT), 없으면 정책 기본값 (PC-189 A).",
+   "실제": "요청 완료 때 스타일 한도(PRD_STYLE.DISCOUNT_LIMIT_RT), 없으면 정책 기본값 (PC-189 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_APPLY_END_CHANGE.REVOKED_AT",
+   "기준": "이 행만 거둬들이거나(30개 중 네이비만), 요청 전체 철회·반려·결재 기한 경과를 복사한 시각. 상태가 WITHDRAWN일 때만 값이 있다(CHECK). 반영된 행은 철회할 수 없다 (가격 이력과 같은 방식, PC-183 A).",
+   "실제": "이 행만 거둬들이거나(30개 중 네이비만), 요청 전체 철회·반려·결재 기한 경과를 복사한 시각. 상태가 REVOKED일 때만 값이 있다(CHECK). 반영된 행은 철회할 수 없다 (가격 이력과 같은 방식, PC-183 A)."
+  },
+  {
+   "컬럼": "PRD_PRICE_APPLY_END_CHANGE.PRICE_REVOCATION_REASON_CD",
+   "기준": "가격 이력 PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 다른 변경으로 대체(SUPERSEDED)와 할인 연장(DISCOUNT_EXTENDED)은 가격 행 전용이라 CHECK로 막는다 (PC-183 A).",
+   "실제": "가격 이력 PRD_PRICE_HIST.PRICE_REVOCATION_REASON_CD와 같은 값 목록을 쓴다. 그 값 목록이 바뀌면 이 컬럼의 값 목록 CK를 함께 고친다. 다른 변경으로 대체(SUPERSEDED)와 할인 연장(DISCOUNT_EXTENDED)은 가격 행 전용이라 CHECK로 막는다 (PC-183 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_DISPLAY_CONTENT_HIST.STYLE_COLOR_ID",
+   "기준": "컬러 범위 버전(대표 이미지, 상세 이미지·영상, 컬러 표시명, 출고 예정일)일 때. 고시·상세 문구·철회 제한 고지·기능성 표시·실측표는 스타일 범위라 NULL, 출고 예정일은 NOT NULL (CHECK, PC-205 A). 복합 FK FK_PRD_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, STYLE_COLOR_ID) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 같은 스타일의 컬러만 가리킨다. 스타일 컬러는 표시된 뒤 물리 삭제하지 않아 FK와 충돌하지 않는다 (PC-266 A).",
+   "실제": "컬러 범위 버전(대표 이미지, 상세 이미지·영상, 컬러 표시명, 출고 예정일)일 때. 고시·상세 문구·철회 제한 고지·기능성 표시·실측표는 스타일 범위라 NULL, 출고 예정일은 NOT NULL (CHECK, PC-205 A). 복합 FK FK_PRD_STYLE_DISPLAY_CONTENT_HIST_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, STYLE_COLOR_ID) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 같은 스타일의 컬러만 가리킨다. 스타일 컬러는 표시된 뒤 물리 삭제하지 않아 FK와 충돌하지 않는다 (PC-266 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_DISPLAY_CONTENT_HIST.SKU_ID",
+   "기준": "SKU별 출고 예정일(PRD_SKU.SHIPMENT_EXPECTED_DT) 고지일 때만 채운다. NULL이면 컬러 출고 예정일이다. 값이 있으면 유형이 SHIPMENT_SCHEDULE이고 STYLE_COLOR_ID도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사하고 매일 검증 배치가 다시 본다. SKU에는 스타일 ID가 없어 복합 FK로 막지 않는다 (PC-142 A, PC-266 A).",
+   "실제": "SKU별 출고 예정일(PRD_SKU.SHIPMENT_EXPECTED_START_DT) 고지일 때만 채운다. NULL이면 컬러 출고 예정일이다. 값이 있으면 유형이 SHIPMENT_SCHEDULE이고 STYLE_COLOR_ID도 채운다(CHECK). 그 SKU의 컬러인지는 애플리케이션이 검사하고 매일 검증 배치가 다시 본다. SKU에는 스타일 ID가 없어 복합 FK로 막지 않는다 (PC-142 A, PC-266 A)."
+  },
+  {
+   "컬럼": "PRD_STYLE_DISPLAY_CONTENT_HIST.SOURCE_VERSION_REF_JSON",
+   "기준": "최종 값을 합친 원천과 그 시점. 예: {\"PRD_STYLE_CONTENT.ROW_VERSION_NO\": 3, \"PRD_BRAND.NOTICE_DEFAULT_VERSION_NO\": 2, \"EARLIEST_STOCK_MANUFACTURED_YM\": \"202608\"}. 원천을 합치지 않는 유형은 NULL (PC-202 A). 브랜드 고시 기본값은 시각 대신 개정 번호로 남긴다 (PC-230 A).",
+   "실제": "최종 값을 합친 원천과 그 시점. 예: {\"PRD_STYLE_CONTENT.ROW_VER\": 3, \"PRD_BRAND.NOTICE_DEFAULT_VER\": 2, \"EARLIEST_STOCK_MANUFACTURED_YM\": \"202608\"}. 원천을 합치지 않는 유형은 NULL (PC-202 A). 브랜드 고시 기본값은 시각 대신 개정 번호로 남긴다 (PC-230 A)."
+  },
+  {
+   "컬럼": "PRD_SKU_SALES_DAILY_STAT.STYLE_COLOR_ID",
+   "기준": "복합 FK FK_PRD_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, 이 컬럼) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식).",
+   "실제": "복합 FK FK_PRD_SKU_SALES_DAILY_STAT_STYLE_ID_STYLE_COLOR_ID (STYLE_ID, 이 컬럼) → 스타일 컬러 UK (STYLE_ID, STYLE_COLOR_ID)로 스타일·컬러 짝을 막는다. SKU에는 스타일 ID가 없어 SKU → 컬러 소속은 집계 배치가 SKU → 컬러 → 스타일 조인으로 두 ID를 만들어 넣고 매일 검증 배치가 대조한다. 예: 코트 SKU 행에 니트 스타일 ID가 들어가 코트 판매가 니트 캐시에 더해지는 것을 막는다 (PC-302 A, PC-266 A와 같은 방식)."
+  },
+  {
+   "컬럼": "PRD_BRAND.PARENT_BRAND_ID",
+   "기준": "라인 행만 값. (PARENT_BRAND_ID, PARENT_BRAND_KIND_CD) → UK (BRAND_ID, BRAND_KIND_CD) 복합 FK라 상위가 브랜드 행일 때만 넣을 수 있다. 라인 아래 라인은 만들 수 없다 (PC-222 A, 관리 분류 PC-209 A와 같은 방식). 참조 동작은 기본(RESTRICT)이다.",
+   "실제": "라인 행만 값. (PARENT_BRAND_ID, PARENT_BRAND_TYPE_CD) → UK (BRAND_ID, BRAND_TYPE_CD) 복합 FK라 상위가 브랜드 행일 때만 넣을 수 있다. 라인 아래 라인은 만들 수 없다 (PC-222 A, 관리 분류 PC-209 A와 같은 방식). 참조 동작은 기본(RESTRICT)이다."
+  },
+  {
+   "컬럼": "PRD_BRAND.PARENT_BRAND_TYPE_CD",
+   "기준": "CASE WHEN PARENT_BRAND_ID IS NOT NULL THEN 'BRAND' END. 복합 FK가 쓰므로 STORED (MY-10 A). 브랜드 행은 NULL이라 FK 검사를 하지 않는다 (PC-222 A). 값 목록은 BRAND_KIND_CD와 같다(값 목록 CK를 함께 고친다).",
+   "실제": "CASE WHEN PARENT_BRAND_ID IS NOT NULL THEN 'BRAND' END. 복합 FK가 쓰므로 STORED (MY-10 A). 브랜드 행은 NULL이라 FK 검사를 하지 않는다 (PC-222 A). 값 목록은 BRAND_TYPE_CD와 같다(값 목록 CK를 함께 고친다)."
+  },
+  {
+   "컬럼": "PRD_BRAND.NOTICE_DEFAULT_VER",
+   "기준": "위 3개 중 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 로고·정렬·안내 문구만 바꾸면 그대로다. 표시 내용 이력의 원천 버전 목록(PRD_DISPLAY_CONTENT_HIST.SOURCE_VERSION_REFS_JSON)은 브랜드를 이 번호로 남긴다 (PC-230 A). 예: A/S 번호를 1588-0000에서 1660-0000으로 바꾸면 3 → 4.",
+   "실제": "위 3개 중 하나라도 바뀌는 UPDATE에서 같은 문장으로 +1 (조건부 갱신, 애플리케이션). 로고·정렬·안내 문구만 바꾸면 그대로다. 표시 내용 이력의 원천 버전 목록(PRD_STYLE_DISPLAY_CONTENT_HIST.SOURCE_VERSION_REF_JSON)은 브랜드를 이 번호로 남긴다 (PC-230 A). 예: A/S 번호를 1588-0000에서 1660-0000으로 바꾸면 3 → 4."
+  },
+  {
+   "컬럼": "PRD_SEASON.SEASON_END_REASON_CD",
+   "기준": "운영 마감·기획 취소일 때만 값, 그 밖이면 NULL. 취소는 PLAN_CANCELLED·OTHER, 마감은 PLANNED_CLOSE·EARLY_CLOSE·OTHER (CHECK, PC-241 A).",
+   "실제": "운영 마감·기획 취소일 때만 값, 그 밖이면 NULL. 취소는 PLAN_CANCELED·OTHER, 마감은 PLANNED_CLOSE·EARLY_CLOSE·OTHER (CHECK, PC-241 A)."
+  },
+  {
+   "컬럼": "INV_STOCK.SOLD_OUT_AT",
+   "기준": "일반 주문이 처음 가능해진 뒤(FIRST_SELLABLE_AT NOT NULL, IC-71 A) 일반 주문 가능 수량이 0이 되는 UPDATE에서 채우고, 양수로 돌아오면 비운다. 품절인 채로 수량만 바뀌면 처음 시각을 유지한다. 확보·출고·입고뿐 아니라 안전 재고를 고치는 UPDATE도 같다 (IC-1 A, IC-17 A). 일반 주문이 처음 가능해지기 전(첫 입고분이 검수 대기에 있는 동안 포함)은 NULL이라 품절 기간에 들어가지 않는다. 예: 11/1 등록, 12/1 첫 입고 100개가 검수 대기, 12/3 검수 합격이면 12/3 전은 NULL (IC-71 A). 품절 판정은 조회 때 계산 그대로이고(5-3 A) 이 값은 품절 기간·판매 기회 손실을 보는 기록이다. 품절 전환을 상품 검색 색인에 알리는 일은 상품 넘김 사항. 수량을 바꾸는 UPDATE가 같은 문장에서 고친다 (IC-73 A, 품절 시작 일시 CHECK, IC-80 A).",
+   "실제": "일반 주문이 처음 가능해진 뒤(FIRST_GENERAL_ORDERABLE_AT NOT NULL, IC-71 A) 일반 주문 가능 수량이 0이 되는 UPDATE에서 채우고, 양수로 돌아오면 비운다. 품절인 채로 수량만 바뀌면 처음 시각을 유지한다. 확보·출고·입고뿐 아니라 안전 재고를 고치는 UPDATE도 같다 (IC-1 A, IC-17 A). 일반 주문이 처음 가능해지기 전(첫 입고분이 검수 대기에 있는 동안 포함)은 NULL이라 품절 기간에 들어가지 않는다. 예: 11/1 등록, 12/1 첫 입고 100개가 검수 대기, 12/3 검수 합격이면 12/3 전은 NULL (IC-71 A). 품절 판정은 조회 때 계산 그대로이고(5-3 A) 이 값은 품절 기간·판매 기회 손실을 보는 기록이다. 품절 전환을 상품 검색 색인에 알리는 일은 상품 넘김 사항. 수량을 바꾸는 UPDATE가 같은 문장에서 고친다 (IC-73 A, 품절 시작 일시 CHECK, IC-80 A)."
+  },
+  {
+   "컬럼": "INV_STOCK.FIRST_GENERAL_ORDERABLE_AT",
+   "기준": "일반 주문 가능 수량이 처음 양수가 되는 UPDATE에서 한 번만 채우고 바꾸지 않는다 (IC-71 A). 재고상 일반 주문이 처음 가능해진 시각이고(상품의 판매 상태와는 별개, IC-80 A) 품절 시작 일시의 기준이다. CHECK는 NULL만 막으므로 갱신 경로가 COALESCE(FIRST_SELLABLE_AT, CURRENT_TIMESTAMP(6))로만 채운다(백엔드 넘김, IC-80 A). 시스템 오픈 때 기초 재고는 이전 시스템의 판매 개시일, 없으면 오픈 시각으로 채운다 (IC-79 A). 예: 12/1 첫 생산 입고(검수 대기)에는 NULL, 12/3 검수 합격으로 정상 98이 되면 12/3. 첫 입고 전 예약 판매 기간은 NULL이다.",
+   "실제": "일반 주문 가능 수량이 처음 양수가 되는 UPDATE에서 한 번만 채우고 바꾸지 않는다 (IC-71 A). 재고상 일반 주문이 처음 가능해진 시각이고(상품의 판매 상태와는 별개, IC-80 A) 품절 시작 일시의 기준이다. CHECK는 NULL만 막으므로 갱신 경로가 COALESCE(FIRST_GENERAL_ORDERABLE_AT, CURRENT_TIMESTAMP(6))로만 채운다(백엔드 넘김, IC-80 A). 시스템 오픈 때 기초 재고는 이전 시스템의 판매 개시일, 없으면 오픈 시각으로 채운다 (IC-79 A). 예: 12/1 첫 생산 입고(검수 대기)에는 NULL, 12/3 검수 합격으로 정상 98이 되면 12/3. 첫 입고 전 예약 판매 기간은 NULL이다."
+  },
+  {
+   "컬럼": "INV_STOCK.STOCK_GRADE_CD",
+   "기준": "월 마감 배치가 상품 PRD_SALES_DAILY_STAT의 지난 3개월 판매로 다시 매긴다 (IC-4 A). 판매 이력이 없는 새 행은 NULL. 등급별 안전 재고·리오더 기준 기본값은 재고 등급 기준 INV_STOCK_GRADE_STANDARD의 오늘 유효한 행에서 가져와(IC-309 A), 새 행과, 등급이 바뀐 행 중 수동 지정 여부가 N인 값에 적용한다 (5-1 B, IC-19 A). 등급이 NULL이면 등급 없음(NONE) 행을 쓴다 (IC-312 A). 처분 후보 추출에 쓰고, 순환 실사는 WMS가 이 등급과 WMS 실사 기록으로 뽑는다 (IC-21 B). 등급이 NULL(판매 이력 없음)로 바뀌면 수동 지정 여부가 N인 안전 재고는 등급 없는 행의 공통 기본값으로 바꾸고 이력 사유는 등급 없음 기본값이다 (IC-77 B). 등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 값을 넣는다. 산정 규칙(계산 기준, 관측 개월, 판매 수량 기준, 비교 범위, 동점, 최소 SKU 수, 신상품 유예)은 재고 등급 기준의 그 달 유효한 A·B·C 묶음 값 (IC-453 C~IC-457 A). 바로 바꾸지 않고 후보가 상향·하향 연속 개월 수만큼 이어져야 바꾼다 (IC-458 A). 보관 센터 행은 보관 센터 기본값을 쓴다 (IC-459 A).",
+   "실제": "월 마감 배치가 상품 PRD_SKU_SALES_DAILY_STAT의 지난 3개월 판매로 다시 매긴다 (IC-4 A). 판매 이력이 없는 새 행은 NULL. 등급별 안전 재고·리오더 기준 기본값은 재고 등급 기준 INV_STOCK_GRADE_STANDARD의 오늘 유효한 행에서 가져와(IC-309 A), 새 행과, 등급이 바뀐 행 중 수동 지정 여부가 N인 값에 적용한다 (5-1 B, IC-19 A). 등급이 NULL이면 등급 없음(NONE) 행을 쓴다 (IC-312 A). 처분 후보 추출에 쓰고, 순환 실사는 WMS가 이 등급과 WMS 실사 기록으로 뽑는다 (IC-21 B). 등급이 NULL(판매 이력 없음)로 바뀌면 수동 지정 여부가 N인 안전 재고는 등급 없는 행의 공통 기본값으로 바꾸고 이력 사유는 등급 없음 기본값이다 (IC-77 B). 등급은 SKU 단위로 매기고 같은 SKU의 창고 행에 같은 값을 넣는다. 산정 규칙(계산 기준, 관측 개월, 판매 수량 기준, 비교 범위, 동점, 최소 SKU 수, 신상품 유예)은 재고 등급 기준의 그 달 유효한 A·B·C 묶음 값 (IC-453 C~IC-457 A). 바로 바꾸지 않고 후보가 상향·하향 연속 개월 수만큼 이어져야 바꾼다 (IC-458 A). 보관 센터 행은 보관 센터 기본값을 쓴다 (IC-459 A)."
+  },
+  {
+   "컬럼": "INV_STOCK.LAST_PRODUCTION_INBOUND_AT",
+   "기준": "생산 입고 원장과 같은 트랜잭션에서 갱신한다 (IC-1 A). 재입고 주기를 본다. 반품 입고는 넣지 않는다. 품절 시작 일시의 기준은 FIRST_SELLABLE_AT으로 바뀌었다 (IC-71 A). 시스템 오픈 때 기초 재고는 이전 시스템의 마지막 생산 입고 일시를 옮기고, 없으면 NULL이다 (IC-79 A).",
+   "실제": "생산 입고 원장과 같은 트랜잭션에서 갱신한다 (IC-1 A). 재입고 주기를 본다. 반품 입고는 넣지 않는다. 품절 시작 일시의 기준은 FIRST_GENERAL_ORDERABLE_AT으로 바뀌었다 (IC-71 A). 시스템 오픈 때 기초 재고는 이전 시스템의 마지막 생산 입고 일시를 옮기고, 없으면 NULL이다 (IC-79 A)."
+  },
+  {
+   "컬럼": "INV_STOCK_LEDGER.WAYBILL_ID",
+   "기준": "반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(RETURNED)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 창고 입고 검수 작업(4차)이 없는 2·3차의 반송 검수도 같은 출고 운송장을 채운다 (차수-14 A). 어느 운송장인지는 사유로 정해진다: 반품 입고면 회수 운송장 DLV_PICKUP_WAYBILL, 반송 입고·반송 검수면 출고 운송장 DLV_WAYBILL. 컬럼은 하나로 두고, 재고 매일 검증이 사유에 맞는 운송장 테이블에 그 ID가 있는지 대조한다 (배송 DC-94 B, IC-539 A). 결정 원문의 \"배송 패키지 ID\"는 배송 DC-61 A로 운송장이 됐다.",
+   "실제": "반품 입고는 회수 운송장(배송 완료 = 창고 도착 처리와 같은 트랜잭션, 7-2 A), 반송 입고는 수령 거절·주소 불명으로 반송 완료(COURIER_RETURNED)된 출고 운송장(반송 완료 처리와 같은 트랜잭션, IC-94 A). 창고 입고 검수 작업(4차)이 없는 2·3차의 반송 검수도 같은 출고 운송장을 채운다 (차수-14 A). 어느 운송장인지는 사유로 정해진다: 반품 입고면 회수 운송장 DLV_PICKUP_WAYBILL, 반송 입고·반송 검수면 출고 운송장 DLV_SHIPMENT_WAYBILL. 컬럼은 하나로 두고, 재고 매일 검증이 사유에 맞는 운송장 테이블에 그 ID가 있는지 대조한다 (배송 DC-94 B, IC-539 A). 결정 원문의 \"배송 패키지 ID\"는 배송 DC-61 A로 운송장이 됐다."
+  },
+  {
+   "컬럼": "INV_STOCK_COMMITMENT_EVENT.RELATED_STOCK_COMMITMENT_ID",
+   "기준": "해제 사유가 선물 옵션 변경·출고 전 옵션 변경·창고 이동 전환이면 NOT NULL이고 새로 만든 대체 확보 행 (CK, 4-9 A, IC-182 A, IC-359 A). 창고 이동 전환이면 저장 때 두 확보가 같은 주문 상품(또는 출고 요청 상품)을 가리키는지, 원래 확보의 현재고가 이동의 출발 현재고이고 대체 확보의 현재고·차수가 이동의 도착 현재고·입고 예정인지 애플리케이션이 검사하고 매일 검증이 다시 본다(IC-468 A). 그 이동은 대체 확보에 해제·전환 이력이 있으면 첫 이력의 해제·전환 전 차수(생성 상태에서 출발해 CHECK가 늘 채움), 이력이 없을 때만 대체 확보의 지금 차수로 찾는다(IC-467 A, 차수 이동 뒤에도 맞게 순서를 바꿈 IC-475 A). 출고 되돌림이면 종결된 확보의 출고를 되돌릴 때만 채우고 그 원래 종결 행이다: NOT NULL이면 종결 행 되돌림(이 행의 확보 수량 +n), NULL이면 이 행 안의 되돌림(출고 −n) (IC-244 A). 원래 행은 되돌린 운송장 상품 줄(REVERSED_WAYBILL_ID, REVERSED_SHIPMENT_REQUEST_ITEM_ID)의 출고에 쓴 재고 확보 ID(배송 DLV_WAYBILL_ITEM.STOCK_COMMITMENT_ID, DC-75 A, IC-285 A 넘김의 답)다 (IC-430 A, 가장 최근 종결 행으로 찾던 임시 규칙은 없앴다). 그 밖의 유형·사유는 NULL (CK). FK 없이 값 참조로 둔다: 출고 되돌림은 더 늦게 만든 확보의 이력이 더 이른 확보를 가리켜, FK를 걸면 이른 확보의 5년 삭제가 막힌다 (IC-431 A, IC-408 C와 같은 이유, IC-403 A로 파티션은 없어졌다). 없는 확보를 가리키는지는 매일 검증이 본다.",
+   "실제": "해제 사유가 선물 옵션 변경·출고 전 옵션 변경·창고 이동 전환이면 NOT NULL이고 새로 만든 대체 확보 행 (CK, 4-9 A, IC-182 A, IC-359 A). 창고 이동 전환이면 저장 때 두 확보가 같은 주문 상품(또는 출고 요청 상품)을 가리키는지, 원래 확보의 현재고가 이동의 출발 현재고이고 대체 확보의 현재고·차수가 이동의 도착 현재고·입고 예정인지 애플리케이션이 검사하고 매일 검증이 다시 본다(IC-468 A). 그 이동은 대체 확보에 해제·전환 이력이 있으면 첫 이력의 해제·전환 전 차수(생성 상태에서 출발해 CHECK가 늘 채움), 이력이 없을 때만 대체 확보의 지금 차수로 찾는다(IC-467 A, 차수 이동 뒤에도 맞게 순서를 바꿈 IC-475 A). 출고 되돌림이면 종결된 확보의 출고를 되돌릴 때만 채우고 그 원래 종결 행이다: NOT NULL이면 종결 행 되돌림(이 행의 확보 수량 +n), NULL이면 이 행 안의 되돌림(출고 −n) (IC-244 A). 원래 행은 되돌린 운송장 상품 줄(REVERSED_SHIPMENT_WAYBILL_ID, REVERSED_SHIPMENT_REQUEST_ITEM_ID)의 출고에 쓴 재고 확보 ID(배송 DLV_SHIPMENT_WAYBILL_ITEM.STOCK_COMMITMENT_ID, DC-75 A, IC-285 A 넘김의 답)다 (IC-430 A, 가장 최근 종결 행으로 찾던 임시 규칙은 없앴다). 그 밖의 유형·사유는 NULL (CK). FK 없이 값 참조로 둔다: 출고 되돌림은 더 늦게 만든 확보의 이력이 더 이른 확보를 가리켜, FK를 걸면 이른 확보의 5년 삭제가 막힌다 (IC-431 A, IC-408 C와 같은 이유, IC-403 A로 파티션은 없어졌다). 없는 확보를 가리키는지는 매일 검증이 본다."
+  },
+  {
+   "컬럼": "INV_STOCK_COMMITMENT_EVENT.REVERSED_SHIPMENT_WAYBILL_ID",
+   "기준": "출고 되돌림이 되돌린 배송 운송장 상품 줄의 운송장 (DLV_WAYBILL_ITEM 복합 PK의 첫 컬럼, 다른 도메인 값 참조, IC-423 A). 유형이 출고 되돌림이고 배송이 줄을 특정해 되돌리면 다음 컬럼과 함께 NOT NULL, 그 밖에는 둘 다 NULL (CK). 저장 때 그 줄의 출고에 쓴 확보 ID가 이 행의 확보(행 안 되돌림)나 관련 확보(종결 행 되돌림)와 같은지 애플리케이션이 확인하고 매일 검증이 다시 본다. 예: 출고 1의 니트 M 2장을 W1·W2에 1장씩 보내고 W1 포장 누락분 1장을 되돌림 → W1.",
+   "실제": "출고 되돌림이 되돌린 배송 운송장 상품 줄의 운송장 (DLV_SHIPMENT_WAYBILL_ITEM 복합 PK의 첫 컬럼, 다른 도메인 값 참조, IC-423 A). 유형이 출고 되돌림이고 배송이 줄을 특정해 되돌리면 다음 컬럼과 함께 NOT NULL, 그 밖에는 둘 다 NULL (CK). 저장 때 그 줄의 출고에 쓴 확보 ID가 이 행의 확보(행 안 되돌림)나 관련 확보(종결 행 되돌림)와 같은지 애플리케이션이 확인하고 매일 검증이 다시 본다. 예: 출고 1의 니트 M 2장을 W1·W2에 1장씩 보내고 W1 포장 누락분 1장을 되돌림 → W1."
+  },
+  {
+   "컬럼": "INV_INBOUND_PLAN.PREORDER_SUSPENSION_REASON_CD",
+   "기준": "상품 그룹 PREORDER_SUSPEND_REASON(입고 지연, 품질 확인 중, 기타)을 다시 쓴다 (IC-442 A). 중지 일시와 함께 채우거나 비운다 (CK). 값 목록은 PRD_STYLE_COLOR.PREORDER_SUSPEND_REASON_CD와 같다. 값 목록 CK를 함께 고친다.",
+   "실제": "상품 그룹 PREORDER_SUSPENSION_REASON(입고 지연, 품질 확인 중, 기타)을 다시 쓴다 (IC-442 A). 중지 일시와 함께 채우거나 비운다 (CK). 값 목록은 PRD_STYLE_COLOR.PREORDER_SUSPENSION_REASON_CD와 같다. 값 목록 CK를 함께 고친다."
+  },
+  {
+   "컬럼": "INV_STOCK_EXCEPTION.FIRST_DIFFERENCE_QTY",
+   "기준": "COMPARED_QTY - BOOK_QTY. 처음 찾았을 때의 차이. 실사 조정 원장은 이 값을 보고 담당자가 실제로 센 차이로 넣는다 (2-6 A, 7-7 A). 대사 유형이 아니면 NULL.",
+   "실제": "FIRST_COMPARED_QTY - FIRST_BOOK_QTY. 처음 찾았을 때의 차이. 실사 조정 원장은 이 값을 보고 담당자가 실제로 센 차이로 넣는다 (2-6 A, 7-7 A). 대사 유형이 아니면 NULL."
+  },
+  {
+   "컬럼": "INV_STOCK_EXCEPTION.LAST_BOOK_QTY",
+   "기준": "마지막으로 찾은 대사 실행 때의 장부 수량. 대사 유형만 NOT NULL (CK). 처음에는 BOOK_QTY와 같고, 다시 찾을 때마다 고친다 (IC-68 C).",
+   "실제": "마지막으로 찾은 대사 실행 때의 장부 수량. 대사 유형만 NOT NULL (CK). 처음에는 FIRST_BOOK_QTY와 같고, 다시 찾을 때마다 고친다 (IC-68 C)."
+  },
+  {
+   "컬럼": "INV_STOCK_GRADE_STANDARD.NO_OUTBOUND_REVIEW_DAY_CNT",
+   "기준": "마지막 출고(INV_STOCK.LAST_OUTBOUND_AT, 출고가 없던 행은 FIRST_SELLABLE_AT) 뒤 이 일수가 지난 이 등급 행을 월 추출 배치(IC-75 A)가 장기 재고 검토(정리 판매·처분 후보) 목록에 올린다. NULL이면 뽑지 않는다 (IC-462 A, IC-311 A 변경). 등급마다 다른 값이고 등급 없음 행도 쓸 수 있다. 예: C 90, B 120, A NULL → 마지막 출고 8/20인 C 코트 CM-M은 11/18 목록에 오른다.",
+   "실제": "마지막 출고(INV_STOCK.LAST_OUTBOUND_AT, 출고가 없던 행은 FIRST_GENERAL_ORDERABLE_AT) 뒤 이 일수가 지난 이 등급 행을 월 추출 배치(IC-75 A)가 장기 재고 검토(정리 판매·처분 후보) 목록에 올린다. NULL이면 뽑지 않는다 (IC-462 A, IC-311 A 변경). 등급마다 다른 값이고 등급 없음 행도 쓸 수 있다. 예: C 90, B 120, A NULL → 마지막 출고 8/20인 C 코트 CM-M은 11/18 목록에 오른다."
+  },
+  {
+   "컬럼": "INV_STOCK_GRADE_STANDARD.SALES_MEASURE_CD",
+   "기준": "판매 집계 PRD_SALES_DAILY_STAT의 주문 수량으로 볼지, 주문 − 취소 − 반품인 순판매 수량으로 볼지 (IC-455 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 주문 100, 취소 20, 반품 15 → 100 또는 65. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시) 행에 잡힌다(상품 PC-337 A).",
+   "실제": "판매 집계 PRD_SKU_SALES_DAILY_STAT의 주문 수량으로 볼지, 주문 − 취소 − 반품인 순판매 수량으로 볼지 (IC-455 A). A·B·C NOT NULL, 등급 없음 NULL (CK). 예: 주문 100, 취소 20, 반품 15 → 100 또는 65. 취소·반품은 발생일(취소 처리 일시, 반품 완료 일시) 행에 잡힌다(상품 PC-337 A)."
+  },
+  {
+   "컬럼": "INV_STOCK_GRADE_STANDARD.NEW_SKU_GRACE_DAY_CNT",
+   "기준": "그 SKU의 창고 행 중 가장 이른 최초 판매 가능 일시(FIRST_SELLABLE_AT)부터 산정 연월 말일까지 이 일수가 안 되면 이번 달 산정에서 뺀다. 그 행은 산정 연월·등급을 비운 채(아직 매기지 않은 행, IC-25 A) 등급 없음 기본값을 쓴다 (IC-457 A). NULL이면 유예 없음, 등급 없음 NULL (CK). 외부 검토 이름 MIN_DAYS_SINCE_FIRST_SELLABLE은 분류어 규칙(끝에 _CNT)으로 바꿨다. 예: 30일, 11/28 판매 시작한 코트 CM-L은 11월 산정에서 빠짐.",
+   "실제": "그 SKU의 창고 행 중 가장 이른 최초 판매 가능 일시(FIRST_GENERAL_ORDERABLE_AT)부터 산정 연월 말일까지 이 일수가 안 되면 이번 달 산정에서 뺀다. 그 행은 산정 연월·등급을 비운 채(아직 매기지 않은 행, IC-25 A) 등급 없음 기본값을 쓴다 (IC-457 A). NULL이면 유예 없음, 등급 없음 NULL (CK). 외부 검토 이름 MIN_DAYS_SINCE_FIRST_SELLABLE은 분류어 규칙(끝에 _CNT)으로 바꿨다. 예: 30일, 11/28 판매 시작한 코트 CM-L은 11월 산정에서 빠짐."
+  },
+  {
+   "컬럼": "INV_STOCK_GRADE_STANDARD.PREVIOUS_STOCK_GRADE_STANDARD_ID",
+   "기준": "이 버전이 대체한 같은 등급의 버전 (IC-449 A). 최초 등록이면 NULL, 아니면 NOT NULL (CK, 개정 사유와 짝). 복합 자기 FK (PREVIOUS_GRADE_STANDARD_ID, STANDARD_GRADE_CD) → UK2 (STOCK_GRADE_STANDARD_ID, STANDARD_GRADE_CD)로 다른 등급을 가리키지 못한다. 자기 행이 아닌지는 앱 검사 + 매일 검증(MySQL은 AUTO_INCREMENT 컬럼을 CHECK에 쓸 수 없다). 시작 전 미래 버전을 정정하면 정정 버전이 그 미래 버전을 가리킨다. 예: A 5 → 8(ID 5)이 ID 1을 가리킴.",
+   "실제": "이 버전이 대체한 같은 등급의 버전 (IC-449 A). 최초 등록이면 NULL, 아니면 NOT NULL (CK, 개정 사유와 짝). 복합 자기 FK (PREVIOUS_STOCK_GRADE_STANDARD_ID, STANDARD_GRADE_CD) → UK2 (STOCK_GRADE_STANDARD_ID, STANDARD_GRADE_CD)로 다른 등급을 가리키지 못한다. 자기 행이 아닌지는 앱 검사 + 매일 검증(MySQL은 AUTO_INCREMENT 컬럼을 CHECK에 쓸 수 없다). 시작 전 미래 버전을 정정하면 정정 버전이 그 미래 버전을 가리킨다. 예: A 5 → 8(ID 5)이 ID 1을 가리킴."
+  },
+  {
+   "컬럼": "ORD_ORDER.ORDER_STATUS_CD",
+   "기준": "원천은 주문 상품 상태이고, 같은 트랜잭션에서 다시 계산한다 (7-1 A). 주문 상품 상태를 바꾸는 트랜잭션은 먼저 이 주문 행을 SELECT … FOR UPDATE로 잠그고, 재계산 때 ROW_VERSION_NO도 올린다 (OC-71 A). 값은 판정 순서(값 설명의 \"판정 n\") 1부터 처음 맞는 값을 쓴다. 판정 5의 진행 순서는 결제 완료 < 출고 요청 < 출고 < 배송 완료이고, 화면 정렬 번호를 판정 근거로 쓰지 않는다. 보류 걸기·풀기(배송 출고 요청 보류·해제와 함께, OC-239 A), 결제 승인 선점(OC-258 A)·승인 응답과 만료 배치도 이 행을 먼저 잠그고 보류 여부·상태를 다시 확인한다 (OC-71 A). 매일 검증 배치도 같은 순서로 다시 계산해 비교한다 (OC-60 C, OC-61 C, OC-62 B).",
+   "실제": "원천은 주문 상품 상태이고, 같은 트랜잭션에서 다시 계산한다 (7-1 A). 주문 상품 상태를 바꾸는 트랜잭션은 먼저 이 주문 행을 SELECT … FOR UPDATE로 잠그고, 재계산 때 ROW_VER도 올린다 (OC-71 A). 값은 판정 순서(값 설명의 \"판정 n\") 1부터 처음 맞는 값을 쓴다. 판정 5의 진행 순서는 결제 완료 < 출고 요청 < 출고 < 배송 완료이고, 화면 정렬 번호를 판정 근거로 쓰지 않는다. 보류 걸기·풀기(배송 출고 요청 보류·해제와 함께, OC-239 A), 결제 승인 선점(OC-258 A)·승인 응답과 만료 배치도 이 행을 먼저 잠그고 보류 여부·상태를 다시 확인한다 (OC-71 A). 매일 검증 배치도 같은 순서로 다시 계산해 비교한다 (OC-60 C, OC-61 C, OC-62 B)."
+  },
+  {
+   "컬럼": "ORD_ORDER.HOLD_YN",
+   "기준": "GENERATED ALWAYS AS (CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'Y' ELSE 'N' END) VIRTUAL. 애플리케이션은 값을 쓰지 않는다 (OC-73 B). Y이면 출고하지 않는다. 상태와 따로 둔다 (7-6 A). 보류 컬럼은 마지막 보류를 남기고, 걸고 푼 기록은 모두 ORD_ORDER_RECORD에 남는다 (OC-16 A, OC-72 A, OC-144 A).",
+   "실제": "GENERATED ALWAYS AS (CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'Y' ELSE 'N' END) VIRTUAL. 애플리케이션은 값을 쓰지 않는다 (OC-73 B). Y이면 출고하지 않는다. 상태와 따로 둔다 (7-6 A). 보류 컬럼은 마지막 보류를 남기고, 걸고 푼 기록은 모두 ORD_ORDER_RECORD에 남는다 (OC-16 A, OC-72 A, OC-144 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER.ROW_VER",
+   "기준": "바꿀 때마다 1 증가, WHERE ROW_VERSION_NO = ? 조건 (10-7 A).",
+   "실제": "바꿀 때마다 1 증가, WHERE ROW_VER = ? 조건 (10-7 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_DETAIL.CONTRACT_DOCUMENT_TEMPLATE_VER",
+   "기준": "서면 내용은 주문 데이터와 양식 버전으로 다시 만든다 (3-9 A). 값은 교부에 성공한 알림 발송의 계약 서면 템플릿 버전 번호 SYS_NOTIFICATION_TEMPLATE.TEMPLATE_VERSION_NO를 복사한다 (알림 NT-10 A, 2026-12-13).",
+   "실제": "서면 내용은 주문 데이터와 양식 버전으로 다시 만든다 (3-9 A). 값은 교부에 성공한 알림 발송의 계약 서면 템플릿 버전 번호 SYS_NOTIFICATION_TEMPLATE.TEMPLATE_VER를 복사한다 (알림 NT-10 A, 2026-12-13)."
+  },
+  {
+   "컬럼": "ORD_ORDER_DETAIL.ORDER_REQUEST_IP",
+   "기준": "주문을 만든 요청의 IP (IPv6까지 45자). 재판매 의심 합산(8-3 A)과 결제 도용 분쟁 소명에 쓴다. 회원 도메인과 같이 평문 + 저장 암호화 (선행 5). ORD_ORDER.ORDERED_AT으로부터 정책값 ORDER_POLICY.ORDER_REQUEST_IP_RETENTION 기간(3개월)이 지나면 매일 배치가 주문과 조인해 NULL로 바꾼다 (별도 일자 컬럼 없음, OC-136 A). [확인 필요: 법무, 보관 기간과 처리방침 고지] (OC-92 C).",
+   "실제": "주문을 만든 요청의 IP (IPv6까지 45자). 재판매 의심 합산(8-3 A)과 결제 도용 분쟁 소명에 쓴다. 회원 도메인과 같이 평문 + 저장 암호화 (선행 5). ORD_ORDER.ORDERED_AT으로부터 정책값 ORDER_POLICY.ORDER_REQUEST_IP_RETENTION_PERIOD 기간(3개월)이 지나면 매일 배치가 주문과 조인해 NULL로 바꾼다 (별도 일자 컬럼 없음, OC-136 A). [확인 필요: 법무, 보관 기간과 처리방침 고지] (OC-92 C)."
+  },
+  {
+   "컬럼": "ORD_MEMBER_ORDER_DETAIL.ORDER_GRADE_POINT_EARN_RT",
+   "기준": "등급 기준 POINT_ACCUMULATION_RT 사본 (5-4 B, OC-261 A).",
+   "실제": "등급 기준 POINT_EARN_RT 사본 (5-4 B, OC-261 A)."
+  },
+  {
+   "컬럼": "ORD_MEMBER_ORDER_DETAIL.ORDER_GRADE_FREE_DELIVERY_YN",
+   "기준": "등급 기준 FREE_SHIPPING_YN 사본. 기본값은 두지 않고 애플리케이션이 복사한다. Y이면 무료배송 기준을 넘어도 주문 배송비 할인 사유를 GRADE_BENEFIT로 기록하고 부분 반품 때 배송비를 다시 청구하지 않는다 (OC-262 A, OC-267 A, 재확인 B로 판정 결과 컬럼은 두지 않음).",
+   "실제": "등급 기준 FREE_DELIVERY_YN 사본. 기본값은 두지 않고 애플리케이션이 복사한다. Y이면 무료배송 기준을 넘어도 주문 배송비 할인 사유를 GRADE_BENEFIT로 기록하고 부분 반품 때 배송비를 다시 청구하지 않는다 (OC-262 A, OC-267 A, 재확인 B로 판정 결과 컬럼은 두지 않음)."
+  },
+  {
+   "컬럼": "ORD_MEMBER_ORDER_DETAIL.ORDER_MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT",
+   "기준": "등급 기준 MONTHLY_FREE_RETURN_EXCHANGE_CNT 사본. 0은 없음, NULL은 무제한(회원 C-161 A와 같은 뜻). 1차부터 등급 행 값을 복사하고, 클레임에서 주문 당시 기준으로 보장할지는 클레임 도메인에서 정한다 (OC-262 A).",
+   "실제": "등급 기준 MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT 사본. 0은 없음, NULL은 무제한(회원 C-161 A와 같은 뜻). 1차부터 등급 행 값을 복사하고, 클레임에서 주문 당시 기준으로 보장할지는 클레임 도메인에서 정한다 (OC-262 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM.STYLE_DISPLAY_CONTENT_HIST_ID",
+   "기준": "구매 당시 상품정보제공고시(ITEM_NOTICE) 버전 행 PRD_DISPLAY_CONTENT_HIST.DISPLAY_CONTENT_HIST_ID. 상세 문구·이미지 등 나머지 표시 내용은 주문 일시로 표시 내용 이력을 조회한다 (5-1 A, 상품 PC-196 A). 같은 스타일의 고시 버전 중 주문 일시에 유효한(시작 ≤ 주문 일시 < 종료) 행이어야 하고, 주문 생성·옵션 변경·결제 요청 전에 애플리케이션이 검사하고 매일 검증 배치가 찾는다. 진행 중 고시 버전이 없으면 주문을 거부하므로 NOT NULL이다 (상품 PC-274 A·PC-304 A, OC-328 A). FK 없이 값만 저장한다(OC-7 A). 표시 내용 이력은 최소 보존 일시(RETAIN_UNTIL_AT, 상품 PC-204 A)가 지나면 지워져 그 뒤에는 가리키는 행이 없고, 계약 내용은 주문 상품 스냅샷에 남는다.",
+   "실제": "구매 당시 상품정보제공고시(ITEM_NOTICE) 버전 행 PRD_STYLE_DISPLAY_CONTENT_HIST.STYLE_DISPLAY_CONTENT_HIST_ID. 상세 문구·이미지 등 나머지 표시 내용은 주문 일시로 표시 내용 이력을 조회한다 (5-1 A, 상품 PC-196 A). 같은 스타일의 고시 버전 중 주문 일시에 유효한(시작 ≤ 주문 일시 < 종료) 행이어야 하고, 주문 생성·옵션 변경·결제 요청 전에 애플리케이션이 검사하고 매일 검증 배치가 찾는다. 진행 중 고시 버전이 없으면 주문을 거부하므로 NOT NULL이다 (상품 PC-274 A·PC-304 A, OC-328 A). FK 없이 값만 저장한다(OC-7 A). 표시 내용 이력은 최소 보존 일시(RETAIN_UNTIL_AT, 상품 PC-204 A)가 지나면 지워져 그 뒤에는 가리키는 행이 없고, 계약 내용은 주문 상품 스냅샷에 남는다."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_DETAIL.INITIAL_PROMISED_SUPPLY_DT",
+   "기준": "예약 판매 상품만 (상품 PC-42 B). 주문 생성 때 고른 SKU에 출고 예정 일정이 있으면 SKU 값, 없으면 스타일 컬러 값의 범위 마지막 일자 SHIPMENT_EXPECTED_END_DT(NULL이면 시작 일자 SHIPMENT_EXPECTED_DT)를 넣고 바꾸지 않는다. 예: 네이비 \"12-08 ~ 12-12 순차 출고\"면 12-12, XXL만 SKU 예외 \"12-15 ~ 12-19\"면 12-19. 고지 범위 시작 일자는 표시 내용 이력 출고 예정 버전으로 본다 (상품 PC-44 A·PC-142 A·PC-194 A, OC-332 A).",
+   "실제": "예약 판매 상품만 (상품 PC-42 B). 주문 생성 때 고른 SKU에 출고 예정 일정이 있으면 SKU 값, 없으면 스타일 컬러 값의 범위 마지막 일자 SHIPMENT_EXPECTED_END_DT(NULL이면 시작 일자 SHIPMENT_EXPECTED_START_DT)를 넣고 바꾸지 않는다. 예: 네이비 \"12-08 ~ 12-12 순차 출고\"면 12-12, XXL만 SKU 예외 \"12-15 ~ 12-19\"면 12-19. 고지 범위 시작 일자는 표시 내용 이력 출고 예정 버전으로 본다 (상품 PC-44 A·PC-142 A·PC-194 A, OC-332 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_DETAIL.SUPPLY_ACTION_DUE_DT",
+   "기준": "결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 GIFT_SUPPLY_TERMS_CONFIRMED_AT, OC-238 B). 기한이 지났는데 다 출고되지 않은(주문 수량 − 취소 수량 − 출고 누계 > 0, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 미출고 수량과 차단 사유를 함께 보인다. 출고 누계는 이 주문 상품을 가리키는 주문 원인 출고 요청 상품 SHIPPED_QTY의 합계이고 재발송 요청은 뺀다. 일부만 출고되어 SHIPPED_AT이 채워진 상품도 남은 수량이 있으면 찾는다 (OC-247 A, OC-257 A).",
+   "실제": "결제 완료(선물은 수락) + 3영업일, 약정이 있으면 약정일 (8-4 A, 전자상거래법 15조 1항). 선물의 수락일 기준은 주문자가 결제 전에 확인한 약정이다 (부가 정보 GIFT_SUPPLY_TERMS_CONFIRMED_AT, OC-238 B). 기한이 지났는데 다 출고되지 않은(주문 수량 − 취소 수량 − 출고 누계 > 0, 끝 상태 아님) 상품을 매일 찾고, 배송 출고 요청을 조인해 미출고 수량과 차단 사유를 함께 보인다. 출고 누계는 이 주문 상품을 가리키는 주문 원인 출고 요청 상품 SHIPPED_QTY의 합계이고 재발송 요청은 뺀다. 일부만 출고되어 FIRST_SHIPPED_AT이 채워진 상품도 남은 수량이 있으면 찾는다 (OC-247 A, OC-257 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_STATUS_HIST.AFTER_ORDER_ITEM_ROW_VER",
+   "기준": "상태를 바꾼 직후의 주문 상품 상세 ORD_ORDER_ITEM_DETAIL.ROW_VERSION_NO (10-7 A, 2026-12-01 OC-234 A로 행 버전은 상세에만 있다). 같은 주문 상품 안의 이력 순서이고, 같은 변경이 두 번 들어가면 UK가 막는다. 상태 외 갱신에도 버전이 올라 번호는 이어지지 않는다 (OC-161 B). MySQL UPDATE에는 RETURNING이 없어, SELECT … FOR UPDATE로 잠그며 읽은 버전을 조건으로 ROW_VERSION_NO = ROW_VERSION_NO + 1 조건부 UPDATE를 하고 바뀐 행이 1인지 확인한 뒤 애플리케이션이 읽은 버전 + 1을 넣는다. 0행이면 이력을 쓰지 않는다 (OC-259 A).",
+   "실제": "상태를 바꾼 직후의 주문 상품 상세 ORD_ORDER_ITEM_DETAIL.ROW_VER (10-7 A, 2026-12-01 OC-234 A로 행 버전은 상세에만 있다). 같은 주문 상품 안의 이력 순서이고, 같은 변경이 두 번 들어가면 UK가 막는다. 상태 외 갱신에도 버전이 올라 번호는 이어지지 않는다 (OC-161 B). MySQL UPDATE에는 RETURNING이 없어, SELECT … FOR UPDATE로 잠그며 읽은 버전을 조건으로 ROW_VER = ROW_VER + 1 조건부 UPDATE를 하고 바뀐 행이 1인지 확인한 뒤 애플리케이션이 읽은 버전 + 1을 넣는다. 0행이면 이력을 쓰지 않는다 (OC-259 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_STATUS_HIST.SOURCE_SHIPMENT_ID",
+   "기준": "사유가 배송 상태 반영(출고, 배송 완료, 1차 관리자 배송 완료, 결품으로 다시 판정한 배송 완료 포함)이면 필수, 그 밖에는 NULL. 배송 완료 행은 판정 근거 운송장(DELIVERY_BASIS_WAYBILL_ID)이 속한 출고다 (OC-256 A, OC-271 A). 주문 상품의 배송 완료 일시는 출고의 배송 완료가 아니라 판정에 든 운송장의 배송 완료 일시다 (배송 DC-68 A·DC-72 A). FK 없는 값 참조 (OC-163 A).",
+   "실제": "사유가 배송 상태 반영(출고, 배송 완료, 1차 관리자 배송 완료, 결품으로 다시 판정한 배송 완료 포함)이면 필수, 그 밖에는 NULL. 배송 완료 행은 판정 근거 운송장(DELIVERY_BASIS_SHIPMENT_WAYBILL_ID)이 속한 출고다 (OC-256 A, OC-271 A). 주문 상품의 배송 완료 일시는 출고의 배송 완료가 아니라 판정에 든 운송장의 배송 완료 일시다 (배송 DC-68 A·DC-72 A). FK 없는 값 참조 (OC-163 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_STATUS_HIST.SHORTAGE_RECONFIRMED_AT",
+   "기준": "근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 그 운송장 상품 줄의 배송 SHORTAGE_CONFIRMED_AT을 같은 트랜잭션에서 복사한 값이다. 업무 발생 일시(STATUS_CHANGED_AT)는 되돌림 행은 처리 시각, 복귀 행은 마지막 운송장 배송 완료 일시라 확정 일시와 다르므로 대조 기준으로 쓰지 않는다. 매일 검증은 근거 줄의 대상 주문 상품이 이 행과 같은지 먼저 보고(다르면 오류, OC-318 A), 같으면 그 줄의 SHORTAGE_CONFIRMED_AT이 이 값과 같을 때 확정 미수령 − 직전 확정 미수령(배송 DC-162 A) = 증감 수량을 대조하고, 다르면(그 뒤 다시 확정) 대조 불가로 집계한다. 미수령 확정 트랜잭션은 같은 처리 시각을 이 행의 CREATED_AT에도 넣지만(배송 DC-163 A), 이관·재적재로 기록 일시가 바뀔 수 있어 대조에는 이 사본만 쓴다 (OC-320 A). 예: 12-09 14:00.",
+   "실제": "근거 운송장과 함께 필수, 그 밖에는 NULL (OC-313 A). 그 운송장 상품 줄의 배송 SHORTAGE_DAMAGE_CONFIRMED_AT을 같은 트랜잭션에서 복사한 값이다. 업무 발생 일시(STATUS_CHANGED_AT)는 되돌림 행은 처리 시각, 복귀 행은 마지막 운송장 배송 완료 일시라 확정 일시와 다르므로 대조 기준으로 쓰지 않는다. 매일 검증은 근거 줄의 대상 주문 상품이 이 행과 같은지 먼저 보고(다르면 오류, OC-318 A), 같으면 그 줄의 SHORTAGE_DAMAGE_CONFIRMED_AT이 이 값과 같을 때 확정 미수령 − 직전 확정 미수령(배송 DC-162 A) = 증감 수량을 대조하고, 다르면(그 뒤 다시 확정) 대조 불가로 집계한다. 미수령 확정 트랜잭션은 같은 처리 시각을 이 행의 CREATED_AT에도 넣지만(배송 DC-163 A), 이관·재적재로 기록 일시가 바뀔 수 있어 대조에는 이 사본만 쓴다 (OC-320 A). 예: 12-09 14:00."
+  },
+  {
+   "컬럼": "ORD_ORDER_ITEM_STATUS_HIST.AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID",
+   "기준": "사유가 자동 구매 확정이고 기준 배송 완료 일시를 배송 완료 이력 행에서 가져왔으면 그 행, 그 밖에는 NULL (OC-293 A). 1차에는 자동 확정 행마다 이 값이 있다(시각 오입력도 정정 행 + 다시 배송 완료 행으로 고침, OC-277 재확인 B). 같은 주문 상품 안의 행만 가리키도록 복합 FK FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_SH_ID(원래 이름 FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID, MY-6 A)가 UK (ORDER_ITEM_ID, ORDER_ITEM_STATUS_HIST_ID)를 가리킨다. 기준 일시는 값, 이 컬럼은 그 값을 가져온 행이다. 배치는 잠근 뒤 기준을 직접 고른다: 상태 이력은 사슬(바로 앞 행의 다음 상태 = 이번 행의 이전 상태, OC-245 A)이라 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이 지금 유효한 배송 완료 행이다. 그 행 뒤에 같은 주문 상품의 시각 정정 처리 기록 중 변경 후 값에 배송 완료 일시가 있는 기록이 있으면 처리 기록 쪽을 고른다 (OC-309 A). 매일 검증도 \"가리킨 행 = 자동 확정 행 바로 앞 이력 행\"과 시각 일치를 본다. 정정으로 효력을 잃은 행(아래 예의 501)은 거절된다 (OC-302 A). 예: 11-04 18:20 배송 완료(이력 501) → 정정(502) → 같은 시각으로 다시 배송 완료(503)이면 503.",
+   "실제": "사유가 자동 구매 확정이고 기준 배송 완료 일시를 배송 완료 이력 행에서 가져왔으면 그 행, 그 밖에는 NULL (OC-293 A). 1차에는 자동 확정 행마다 이 값이 있다(시각 오입력도 정정 행 + 다시 배송 완료 행으로 고침, OC-277 재확인 B). 같은 주문 상품 안의 행만 가리키도록 복합 FK FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_ACB_OISH_ID(원래 이름 FK_ORD_ORDER_ITEM_STATUS_HIST_ORDER_ITEM_ID_AUTO_CONFIRM_BASIS_STATUS_HIST_ID, MY-6 A)가 UK (ORDER_ITEM_ID, ORDER_ITEM_STATUS_HIST_ID)를 가리킨다. 기준 일시는 값, 이 컬럼은 그 값을 가져온 행이다. 배치는 잠근 뒤 기준을 직접 고른다: 상태 이력은 사슬(바로 앞 행의 다음 상태 = 이번 행의 이전 상태, OC-245 A)이라 자동 확정 행 바로 앞 이력 행(다음 상태 배송 완료)이 지금 유효한 배송 완료 행이다. 그 행 뒤에 같은 주문 상품의 시각 정정 처리 기록 중 변경 후 값에 배송 완료 일시가 있는 기록이 있으면 처리 기록 쪽을 고른다 (OC-309 A). 매일 검증도 \"가리킨 행 = 자동 확정 행 바로 앞 이력 행\"과 시각 일치를 본다. 정정으로 효력을 잃은 행(아래 예의 501)은 거절된다 (OC-302 A). 예: 11-04 18:20 배송 완료(이력 501) → 정정(502) → 같은 시각으로 다시 배송 완료(503)이면 503."
+  },
+  {
+   "컬럼": "ORD_ORDER_RECORD.ADDRESS_CHANGE_ORDER_RECORD_ID",
+   "기준": "배송지 변경 행을 넣은 같은 트랜잭션에서 애플리케이션이 LAST_INSERT_ID()로 자기 행 번호(ORDER_RECORD_ID)를 채운다. 다른 행은 NULL. MySQL 생성 컬럼과 CHECK는 AUTO_INCREMENT 컬럼을 쓸 수 없어 생성 컬럼(CASE WHEN … THEN ORDER_RECORD_ID END)을 일반 컬럼으로 바꿨다 (OC-252 A). \"값 = 자기 행 번호\"와 \"배송지 변경 행이면 값이 있음\"은 애플리케이션 검사와 매일 검증 배치가 확인한다. 돈이 걸리는 변경은 배송지 변경(도서산간 차액, OC-107 A)뿐이라 그 행만 값이 있다 (OC-199 C). 결제 PAY_PAYMENT, PAY_REFUND_REQUEST, PAY_PAYMENT_CANCEL의 ORDER_CHANGE_HIST_ID FK가 이 UK를 가리켜 보류 해제·메모 등 다른 행 번호를 거절한다 (OC-145 B, OC-149 A). 결제 행과 근거 기록의 주문이 같은지: 환불 요청은 (ORDER_ID, ORDER_CHANGE_HIST_ID) 복합 FK가 UK2를 가리켜 DB가 막고, 결제 취소·결제 부가 정보(추가 결제 원인)는 애플리케이션 검사 + 매일 검증 배치가 본다 (OC-260 A).",
+   "실제": "배송지 변경 행을 넣은 같은 트랜잭션에서 애플리케이션이 LAST_INSERT_ID()로 자기 행 번호(ORDER_RECORD_ID)를 채운다. 다른 행은 NULL. MySQL 생성 컬럼과 CHECK는 AUTO_INCREMENT 컬럼을 쓸 수 없어 생성 컬럼(CASE WHEN … THEN ORDER_RECORD_ID END)을 일반 컬럼으로 바꿨다 (OC-252 A). \"값 = 자기 행 번호\"와 \"배송지 변경 행이면 값이 있음\"은 애플리케이션 검사와 매일 검증 배치가 확인한다. 돈이 걸리는 변경은 배송지 변경(도서산간 차액, OC-107 A)뿐이라 그 행만 값이 있다 (OC-199 C). 결제 PAY_PAYMENT, PAY_REFUND_REQUEST, PAY_PAYMENT_REFUND의 ADDRESS_CHANGE_ORDER_RECORD_ID FK가 이 UK를 가리켜 보류 해제·메모 등 다른 행 번호를 거절한다 (OC-145 B, OC-149 A). 결제 행과 근거 기록의 주문이 같은지: 환불 요청은 (ORDER_ID, ADDRESS_CHANGE_ORDER_RECORD_ID) 복합 FK가 UK2를 가리켜 DB가 막고, 결제 취소·결제 부가 정보(추가 결제 원인)는 애플리케이션 검사 + 매일 검증 배치가 본다 (OC-260 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_RECORD.REQUEST_CHANNEL_CD",
+   "기준": "변경 행이면 NOT NULL, 메모 행은 NULL. 값 목록은 공유 그룹 REQUEST_CHANNEL(소유 SYS, 고객센터 1:1 문의도 씀, CL-47 A, OC-356 A). 상담 문의 연결은 CS_INQUIRY_ID (OC-205 A, OC-355 A).",
+   "실제": "변경 행이면 NOT NULL, 메모 행은 NULL. 값 목록은 공유 그룹 REQUEST_CHANNEL(소유 SYS, 고객센터 1:1 문의도 씀, CL-47 A, OC-356 A). 상담 문의 연결은 SOURCE_INQUIRY_ID (OC-205 A, OC-355 A)."
+  },
+  {
+   "컬럼": "ORD_ORDER_RECORD.EXTERNAL_IDENTITY_LOG_ID",
+   "기준": "회원 외부 인증 연동 로그 MBR_EXTERNAL_AUTHENTICATION_LOG의 본인인증 행 EXTERNAL_AUTHENTICATION_LOG_ID (회원 C-193 B로 본인인증 로그·소셜 로그를 합침). 본인 확인 방법이 휴대폰 본인인증이면 NOT NULL, 그 밖에는 NULL. FK 없는 값 참조이고 로그는 기록한 달의 말일부터 1년 보관이다. 1회 사용은 로그의 USED_AT이 막는다 (C-107 A, OC-207 C).",
+   "실제": "회원 외부 인증 연동 로그 MBR_EXTERNAL_IDENTITY_LOG의 본인인증 행 EXTERNAL_IDENTITY_LOG_ID (회원 C-193 B로 본인인증 로그·소셜 로그를 합침). 본인 확인 방법이 휴대폰 본인인증이면 NOT NULL, 그 밖에는 NULL. FK 없는 값 참조이고 로그는 기록한 달의 말일부터 1년 보관이다. 1회 사용은 로그의 VERIFICATION_RESULT_USED_AT이 막는다 (C-107 A, OC-207 C)."
+  },
+  {
+   "컬럼": "CLM_CLAIM.CLAIM_ID",
+   "기준": "결제 환불 요청 PAY_REFUND_REQUEST.CLAIM_ID와 추가 결제 원인 CLAIM_ID가 FK로 가리킨다 (2차, CL-38 A). 배송·주문·재고는 값 참조 (CL-39 A).",
+   "실제": "결제 환불 요청 PAY_REFUND_REQUEST.SOURCE_CLAIM_ID와 추가 결제 원인 SOURCE_CLAIM_ID가 FK로 가리킨다 (2차, CL-38 A). 배송·주문·재고는 값 참조 (CL-39 A)."
+  },
+  {
+   "컬럼": "CLM_CLAIM.FREE_COUNT_MONTHLY_LIMIT_CNT",
+   "기준": "신청 당시 회원 등급의 MONTHLY_FREE_RETURN_EXCHANGE_CNT 사본 (CL-34 A, 신청 당시 기준). 0은 없음, NULL은 무제한(회원 C-161 A와 같은 뜻). 주문 당시 사본(주문 OC-262 A)은 참고용.",
+   "실제": "신청 당시 회원 등급의 MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT 사본 (CL-34 A, 신청 당시 기준). 0은 없음, NULL은 무제한(회원 C-161 A와 같은 뜻). 주문 당시 사본(주문 OC-262 A)은 참고용."
+  },
+  {
+   "컬럼": "CLM_CLAIM_ITEM.INSPECTED_AT",
+   "기준": "검수 결과 등록 트랜잭션 시각. 이 트랜잭션에서 재고 반품 검수 원장(키 RETURN_INSPECTION:{클레임 상품 ID}:{현재고 ID})을 쓴다 (CL-29 A). 2·3차의 고객 직접 반품은 대신 고객 철회 반품 원장 CUSTOMER_WITHDRAWAL_RETURN을 쓴다 (차수-13 A). 재검수는 값을 고치고 정정 원장·상태 이력·데이터 변경 로그.",
+   "실제": "검수 결과 등록 트랜잭션 시각. 이 트랜잭션에서 재고 반품 검수 원장(키 RETURN_INSPECTION:{클레임 상품 ID}:{현재고 ID})을 쓴다 (CL-29 A). 2·3차의 고객 직접 반품은 대신 고객 철회 반품 원장 CONSUMER_WITHDRAWAL_RETURN을 쓴다 (차수-13 A). 재검수는 값을 고치고 정정 원장·상태 이력·데이터 변경 로그."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.PAYMENT_REFUND_STATUS_CD",
+   "기준": "GENERATED ALWAYS AS (CASE WHEN CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = 0 THEN 'NONE' WHEN CANCEL_PENDING_AMT = 0 AND CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = APPROVED_AMT THEN 'FULL' ELSE 'PARTIAL' END) VIRTUAL (3-1 B). 생성 컬럼의 식은 다른 생성 컬럼(CANCELABLE_AMT)을 가리키지 않고 원래 컬럼으로 쓴다 (MY-10 A). 완료된 취소 기준이다. 취소 처리 중 여부는 상태 값에 넣지 않고 CANCEL_PENDING_AMT > 0으로 본다 (PYC-25 B).",
+   "실제": "GENERATED ALWAYS AS (CASE WHEN PG_CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = 0 THEN 'NONE' WHEN REFUND_PENDING_AMT = 0 AND PG_CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = APPROVED_AMT THEN 'FULL' ELSE 'PARTIAL' END) VIRTUAL (3-1 B). 생성 컬럼의 식은 다른 생성 컬럼(REFUNDABLE_AMT)을 가리키지 않고 원래 컬럼으로 쓴다 (MY-10 A). 완료된 취소 기준이다. 취소 처리 중 여부는 상태 값에 넣지 않고 REFUND_PENDING_AMT > 0으로 본다 (PYC-25 B)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.PAYMENT_DISPLAY_STATUS_CD",
+   "기준": "고객센터·관리자 결제 목록이 한 컬럼으로 보는 업무 상태. 결제 상태, 취소 처리 중 금액, 취소 누계를 합쳐 위에서부터 먼저 맞는 값을 쓴다 (PYC-32 A). GENERATED ALWAYS AS (CASE WHEN PAYMENT_STATUS_CD IN ('READY', 'AUTHENTICATED', 'WAITING_DEPOSIT') THEN 'UNPAID' WHEN PAYMENT_STATUS_CD = 'UNKNOWN' THEN 'CHECKING' WHEN PAYMENT_STATUS_CD = 'FAILED' THEN 'FAILED' WHEN PAYMENT_STATUS_CD = 'EXPIRED' THEN 'EXPIRED' WHEN CANCEL_PENDING_AMT > 0 THEN 'CANCEL_PENDING' WHEN CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = APPROVED_AMT THEN 'CANCELED' WHEN CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT > 0 THEN 'PARTIALLY_CANCELED' ELSE 'PAID' END) VIRTUAL. 생성 컬럼의 식은 다른 생성 컬럼(PAYMENT_CANCEL_STATUS_CD)을 가리키지 않고 원래 금액 컬럼으로 다시 계산한다 (MY-10 A). 취소 처리 중을 부분 취소보다 앞에 두어 지금 처리할 일이 먼저 보이게 한다. 이미 일부 취소된 사실은 취소 상태와 금액에 남는다. 이상 승인 행(3-8 A)은 취소 처리 중을 거쳐 전체 취소로 보인다.",
+   "실제": "고객센터·관리자 결제 목록이 한 컬럼으로 보는 업무 상태. 결제 상태, 취소 처리 중 금액, 취소 누계를 합쳐 위에서부터 먼저 맞는 값을 쓴다 (PYC-32 A). GENERATED ALWAYS AS (CASE WHEN PAYMENT_STATUS_CD IN ('READY', 'AUTHENTICATED', 'WAITING_DEPOSIT') THEN 'UNPAID' WHEN PAYMENT_STATUS_CD = 'UNKNOWN' THEN 'CHECKING' WHEN PAYMENT_STATUS_CD = 'FAILED' THEN 'FAILED' WHEN PAYMENT_STATUS_CD = 'EXPIRED' THEN 'EXPIRED' WHEN REFUND_PENDING_AMT > 0 THEN 'REFUND_PENDING' WHEN PG_CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT = APPROVED_AMT THEN 'REFUNDED' WHEN PG_CANCELED_AMT + OUTSIDE_PG_REFUNDED_AMT > 0 THEN 'PARTIALLY_REFUNDED' ELSE 'PAID' END) VIRTUAL. 생성 컬럼의 식은 다른 생성 컬럼(PAYMENT_REFUND_STATUS_CD)을 가리키지 않고 원래 금액 컬럼으로 다시 계산한다 (MY-10 A). 취소 처리 중을 부분 취소보다 앞에 두어 지금 처리할 일이 먼저 보이게 한다. 이미 일부 취소된 사실은 취소 상태와 금액에 남는다. 이상 승인 행(3-8 A)은 취소 처리 중을 거쳐 전체 취소로 보인다."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.RESULT_CONFIRM_ROUTE_CD",
+   "기준": "동기 응답 / 결제창 복귀 / 웹훅 뒤 조회 / 대사 뒤 조회 / PG 조회 / 우리 판정 / 수동 (3-2 C, 3-5 C, PYC-28 A, PYC-29 A, PYC-44 A). 승인·실패·만료이면 NOT NULL, 그 밖의 상태이면 NULL (PYC-46 A). 이상 승인으로 다시 확정되면 새 경로로 덮어쓰고, 이전 경로는 ABNORMAL_PREV_CONFIRM_ROUTE_CD로 옮긴다 (PYC-47 B). 이 컬럼과 같은 코드 그룹을 쓰므로 값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다 (PYC-50 A).",
+   "실제": "동기 응답 / 결제창 복귀 / 웹훅 뒤 조회 / 대사 뒤 조회 / PG 조회 / 우리 판정 / 수동 (3-2 C, 3-5 C, PYC-28 A, PYC-29 A, PYC-44 A). 승인·실패·만료이면 NOT NULL, 그 밖의 상태이면 NULL (PYC-46 A). 이상 승인으로 다시 확정되면 새 경로로 덮어쓰고, 이전 경로는 BEFORE_ABNORMAL_APPROVAL_RESULT_CONFIRM_ROUTE_CD로 옮긴다 (PYC-47 B). 이 컬럼과 같은 코드 그룹을 쓰므로 값을 더하면 두 컬럼의 값 목록 CK를 함께 고친다 (PYC-50 A)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.REFUNDABLE_AMT",
+   "기준": "GENERATED ALWAYS AS (APPROVED_AMT - CANCELED_AMT - CANCEL_PENDING_AMT - OUTSIDE_PG_REFUNDED_AMT) VIRTUAL (2-7 A, 5-1 B). CK로 과다 환불을 막는다.",
+   "실제": "GENERATED ALWAYS AS (APPROVED_AMT - PG_CANCELED_AMT - REFUND_PENDING_AMT - OUTSIDE_PG_REFUNDED_AMT) VIRTUAL (2-7 A, 5-1 B). CK로 과다 환불을 막는다."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.INQUIRY_CNT",
+   "기준": "정책값 PAYMENT_POLICY.INQUIRY_MAX_COUNT 횟수를 넘으면 예외 수동 처리 필요 (3-7 A).",
+   "실제": "정책값 PAYMENT_POLICY.INQUIRY_MAX 횟수를 넘으면 예외 수동 처리 필요 (3-7 A)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT.PAYMENT_REQUEST_IP",
+   "기준": "평문 + 저장 암호화. 생성 일시부터 정책값 PAYMENT_POLICY.PAYMENT_REQUEST_IP_RETENTION 개월(기본 6개월)이 지나면 배치가 NULL (8-5 B, 9-3 A).",
+   "실제": "평문 + 저장 암호화. 생성 일시부터 정책값 PAYMENT_POLICY.PAYMENT_REQUEST_IP_RETENTION_PERIOD 개월(기본 6개월)이 지나면 배치가 NULL (8-5 B, 9-3 A)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_PROCESSING.PG_RESULT_CODE_RAW_VAL",
+   "기준": "실패·오류일 때만 PG가 준 코드 그대로 (토스 failure.code). 우리 공통코드가 아니다. 성공 상태는 PG_PAYMENT_STATUS_VAL에 둔다 (PYC-16 A).",
+   "실제": "실패·오류일 때만 PG가 준 코드 그대로 (토스 failure.code). 우리 공통코드가 아니다. 성공 상태는 PG_PAYMENT_STATUS_RAW_VAL에 둔다 (PYC-16 A)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_METHOD_DETAIL.MASKED_CARD_NO",
+   "기준": "REGEXP_LIKE(MASKED_CARD_NUMBER_VAL, '\\\\*') (8-1 A). 원클릭은 저장 결제수단의 값을 복사 (8-2 B). 회원 도메인과 같은 이름.",
+   "실제": "REGEXP_LIKE(MASKED_CARD_NO, '\\\\*') (8-1 A). 원클릭은 저장 결제수단의 값을 복사 (8-2 B). 회원 도메인과 같은 이름."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_SUPPLEMENT.ADDRESS_CHANGE_ORDER_RECORD_ID",
+   "기준": "배송지 변경으로 도서산간 차액이 생긴 경우 등 (5-10 A). 주문 처리 기록 ORD_ORDER_RECORD의 UK ORDER_CHANGE_HIST_ID(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A). 처리 기록의 주문이 부모 결제의 ORDER_ID와 같은지는 저장할 때 애플리케이션이 검사하고 매일 검증 배치가 다시 본다 (주문 OC-260 A).",
+   "실제": "배송지 변경으로 도서산간 차액이 생긴 경우 등 (5-10 A). 주문 처리 기록 ORD_ORDER_RECORD의 UK ADDRESS_CHANGE_ORDER_RECORD_ID(배송지 변경 행만 값)를 가리킨다 (주문 OC-145 B, OC-252 A). 처리 기록의 주문이 부모 결제의 ORDER_ID와 같은지는 저장할 때 애플리케이션이 검사하고 매일 검증 배치가 다시 본다 (주문 OC-260 A)."
+  },
+  {
+   "컬럼": "PAY_REFUND_REQUEST.ADDRESS_CHANGE_ORDER_RECORD_ID",
+   "기준": "주문 처리 기록 ORD_ORDER_RECORD의 배송지 변경 행을 가리킨다 (주문 OC-145 B, OC-252 A). 환불 대상 주문 ORDER_ID와 함께 복합 FK FK_PAY_REFUND_REQUEST_ORDER_ID_ORDER_CHANGE_HIST_ID로 처리 기록의 UK (ORDER_ID, ORDER_CHANGE_HIST_ID)를 가리켜, 다른 주문의 처리 기록을 근거로 쓰지 못하게 DB가 막는다. 이 컬럼이 NULL이면 FK를 검사하지 않는다 (주문 OC-260 A).",
+   "실제": "주문 처리 기록 ORD_ORDER_RECORD의 배송지 변경 행을 가리킨다 (주문 OC-145 B, OC-252 A). 환불 대상 주문 ORDER_ID와 함께 복합 FK FK_PAY_REFUND_REQUEST_ORDER_ID_ADDRESS_CHANGE_ORDER_RECORD_ID로 처리 기록의 UK (ORDER_ID, ADDRESS_CHANGE_ORDER_RECORD_ID)를 가리켜, 다른 주문의 처리 기록을 근거로 쓰지 못하게 DB가 막는다. 이 컬럼이 NULL이면 FK를 검사하지 않는다 (주문 OC-260 A)."
+  },
+  {
+   "컬럼": "PAY_REFUND_REQUEST.NEXT_PROCESS_AT",
+   "기준": "접수 때 접수 시각으로 채운다. 처리기가 요청을 잡을 때 선점 기한(지금 + 정책값 PAYMENT_POLICY.REFUND_REQUEST_CLAIM_TIMEOUT)으로 미뤄, 취소 행을 만들기 전에 멈춘 요청을 다시 찾는다. 취소 행이 생긴 뒤의 재시도 일정은 취소 행의 다음 재시도 일시가 맡는다. 보류·완료·실패·일부 실패면 NULL, 요청이면 NOT NULL (CHECK, PYC-142 A, PYC-129 B와 같은 방식).",
+   "실제": "접수 때 접수 시각으로 채운다. 처리기가 요청을 잡을 때 선점 기한(지금 + 정책값 PAYMENT_POLICY.REFUND_REQUEST_PROCESS_TIMEOUT)으로 미뤄, 취소 행을 만들기 전에 멈춘 요청을 다시 찾는다. 취소 행이 생긴 뒤의 재시도 일정은 취소 행의 다음 재시도 일시가 맡는다. 보류·완료·실패·일부 실패면 NULL, 요청이면 NOT NULL (CHECK, PYC-142 A, PYC-129 B와 같은 방식)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_REFUND.RETRY_CNT",
+   "기준": "정책값 PAYMENT_POLICY.CANCEL_RETRY_MAX 횟수를 넘으면 예외 수동 처리 (5-9 A).",
+   "실제": "정책값 PAYMENT_POLICY.PG_CANCEL_RETRY_MAX 횟수를 넘으면 예외 수동 처리 (5-9 A)."
+  },
+  {
+   "컬럼": "PAY_PAYMENT_REFUND.NEXT_INQUIRY_AT",
+   "기준": "모든 취소 전송(처음 요청, 자동 재시도, 운영자 재전송)은 PG를 부르기 전 커밋하는 트랜잭션에서 지금 + 정책값 PAYMENT_POLICY.CANCEL_RESPONSE_WAIT(응답 대기 한도)으로 채우고, 결과를 반영하면 비운다. PG를 부르기 전에 서버가 멈춘 행도 기한이 지나면 조회 배치가 같은 취소번호로 먼저 조회한다(처리됐으면 완료, 거래 없음이면 같은 번호로 다시 요청, PYC-172 A, 5-9 A).",
+   "실제": "모든 취소 전송(처음 요청, 자동 재시도, 운영자 재전송)은 PG를 부르기 전 커밋하는 트랜잭션에서 지금 + 정책값 PAYMENT_POLICY.PG_CANCEL_RESPONSE_WAIT(응답 대기 한도)으로 채우고, 결과를 반영하면 비운다. PG를 부르기 전에 서버가 멈춘 행도 기한이 지나면 조회 배치가 같은 취소번호로 먼저 조회한다(처리됐으면 완료, 거래 없음이면 같은 번호로 다시 요청, PYC-172 A, 5-9 A)."
+  },
+  {
+   "컬럼": "PAY_PG_WEBHOOK_INBOX.PG_EVENT_STATUS_RAW_VAL",
+   "기준": "조회 때의 PG 상태(결제 처리 정보 PG_PAYMENT_STATUS_VAL)와 다를 수 있다 (PYC-132 A).",
+   "실제": "조회 때의 PG 상태(결제 처리 정보 PG_PAYMENT_STATUS_RAW_VAL)와 다를 수 있다 (PYC-132 A)."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_REQUEST.SOURCE_SHIPMENT_WAYBILL_ID",
+   "기준": "원인이 반송 재발송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 반송 재발송은 반송 완료(RETURNED)된 박스, 출고 누락 재발송은 상품이 빠진 박스를 가리킨다 (DC-33 A, DC-37 A, 세부 2-8). 반송과 출고 누락은 택배사 사고가 아니라 사고 행을 만들지 않는다. 반송 재발송 배송비 부담은 주문·클레임이 정한다 (넘김 사항). 출고 누락의 원래 운송장 상품 PACKED_QTY는 당시 기록이라 고치지 않는다.",
+   "실제": "원인이 반송 재발송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 반송 재발송은 반송 완료(COURIER_RETURNED)된 박스, 출고 누락 재발송은 상품이 빠진 박스를 가리킨다 (DC-33 A, DC-37 A, 세부 2-8). 반송과 출고 누락은 택배사 사고가 아니라 사고 행을 만들지 않는다. 반송 재발송 배송비 부담은 주문·클레임이 정한다 (넘김 사항). 출고 누락의 원래 운송장 상품 PACKED_QTY는 당시 기록이라 고치지 않는다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_REQUEST.SHIP_DUE_DT",
+   "기준": "GENERATED ALWAYS AS (COALESCE(AGREED_SUPPLY_DT, LEGAL_SHIP_DEADLINE_DT, INTERNAL_SHIP_TARGET_DT)) STORED. 인덱스에 쓰므로 STORED다 (MY-10 A). 기한 임박·초과 감시 인덱스에 쓴다 (DC-3 A, DC-54 A, 세부 5-9). 모든 요청이 값을 갖는다.",
+   "실제": "GENERATED ALWAYS AS (COALESCE(CURRENT_PROMISED_SUPPLY_DT, LEGAL_SHIP_DUE_DT, INTERNAL_SHIP_TARGET_DT)) STORED. 인덱스에 쓰므로 STORED다 (MY-10 A). 기한 임박·초과 감시 인덱스에 쓴다 (DC-3 A, DC-54 A, 세부 5-9). 모든 요청이 값을 갖는다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_REQUEST_ITEM.SHIPMENT_REQUEST_REASON_CD",
+   "기준": "원인별 대상 조합을 이 행의 CK로 막으려고 복사한다 (DC-5 A 후속 A, 2026-11-27). 복합 FK (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD) → 부모 UK (SHIPMENT_REQUEST_ID, REQUEST_REASON_CD)로 부모 값과 다를 수 없다. 원인은 바꾸지 않는다.",
+   "실제": "원인별 대상 조합을 이 행의 CK로 막으려고 복사한다 (DC-5 A 후속 A, 2026-11-27). 복합 FK (SHIPMENT_REQUEST_ID, SHIPMENT_REQUEST_REASON_CD) → 부모 UK (SHIPMENT_REQUEST_ID, SHIPMENT_REQUEST_REASON_CD)로 부모 값과 다를 수 없다. 원인은 바꾸지 않는다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_REQUEST_ITEM.ORIGINAL_SHIPMENT_WAYBILL_ID",
+   "기준": "사고·반송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 원래 요청 상품과 함께 복합 FK로 운송장 상품 PK를 가리켜, 그 상품이 그 박스에 실제로 담겨 있었음을 DB가 보장한다 (DC-47 B). 부모 요청의 SOURCE_WAYBILL_ID(반송·출고 누락)나 사고의 운송장과 같은 값인지는 애플리케이션이 검사한다.",
+   "실제": "사고·반송·출고 누락 재발송이면 NOT NULL, 다른 원인이면 NULL (CK). 원래 요청 상품과 함께 복합 FK로 운송장 상품 PK를 가리켜, 그 상품이 그 박스에 실제로 담겨 있었음을 DB가 보장한다 (DC-47 B). 부모 요청의 SOURCE_SHIPMENT_WAYBILL_ID(반송·출고 누락)나 사고의 운송장과 같은 값인지는 애플리케이션이 검사한다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_REQUEST_ITEM.ORIGINAL_SHIPMENT_REQUEST_ITEM_ID",
+   "기준": "재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 재발송 수량 합계는 원래 운송장 상품의 재발송 수량 캐시 2개(SHORTAGE_RESHIPPED_QTY, WHOLE_BOX_RESHIPPED_QTY)와 그 CK가 막는다 (DC-47 B, DC-103 C·재확인 B). 창고 오류율을 상품 행 단위로 센다.",
+   "실제": "재발송하는 원래 상품 행. 원래 행과 같은 대상인지, 재발송 수량 합계는 원래 운송장 상품의 재발송 수량 캐시 2개(SHORTAGE_RESHIPMENT_REQUEST_QTY, WHOLE_BOX_RESHIPMENT_REQUEST_QTY)와 그 CK가 막는다 (DC-47 B, DC-103 C·재확인 B). 창고 오류율을 상품 행 단위로 센다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT.SHIPPED_AT",
+   "기준": "상태가 출발 대기·출발 전 취소이면 NULL, 다른 상태이면 NOT NULL (CK, DC-64 A, DC-115 A). 출고 확정 무효이면 잘못 기록된 값을 그대로 남긴다 (DC-119 A). 박스가 실제로 창고를 떠난 출발 트랜잭션에서 채우고, 같은 트랜잭션에서 요청 상품 출고 수량, 재고 확보 출고·현재고·원장 (재고 1-5 A), 주문 상품 SHIPPED_AT (주문 1-7 A)을 반영한다. 송장 발급 시각은 운송장 INVOICE_ISSUED_AT이다.",
+   "실제": "상태가 출발 대기·출발 전 취소이면 NULL, 다른 상태이면 NOT NULL (CK, DC-64 A, DC-115 A). 출고 확정 무효이면 잘못 기록된 값을 그대로 남긴다 (DC-119 A). 박스가 실제로 창고를 떠난 출발 트랜잭션에서 채우고, 같은 트랜잭션에서 요청 상품 출고 수량, 재고 확보 출고·현재고·원장 (재고 1-5 A), 주문 상품 SHIPPED_AT (주문 1-7 A)을 반영한다. 송장 발급 시각은 운송장 WAYBILL_ISSUED_AT이다."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_WAYBILL.COURIER_CUSTOMER_CD",
+   "기준": "송장을 발번할 때 출고 창고 행 SCM_WAREHOUSE.CARRIER_CUSTOMER_CD를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A).",
+   "실제": "송장을 발번할 때 출고 창고 행 SCM_WAREHOUSE.COURIER_CUSTOMER_CD를 복사하고 이후 고치지 않는다(재발번은 새 행이 그때 값을 복사). 택배사 계약이 바뀌어도 운임 정산 대사 기준이 행에 남는다. 집화 영업소 코드는 복사하지 않고 창고 행에서 읽는다. 형식은 [확인 필요: 택배사 계약] (DC-190 A, WMS WC-5 A)."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_WAYBILL_ITEM.PREVIOUS_CONFIRMED_SHORTAGE_QTY",
+   "기준": "미수령을 확정(다시 확정 포함)하는 트랜잭션에서 고치기 전 확정 미수령 수량을 넣는다. 처음 확정이면 0. 덮어쓰기(DC-73 B)는 그대로이고 바로 앞 값 하나만 남는다. 주문 매일 검증은 주문 상태 이력의 미수령 재확정 근거(운송장 SHORTAGE_RECONFIRM_WAYBILL_ID, 출고 요청 상품 SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID)가 가리키는 이 줄을 대조한다. 이 줄의 SHORTAGE_CONFIRMED_AT이 이력의 확정 일시 사본 SHORTAGE_RECONFIRMED_AT(기록 일시와 같은 처리 시각)과 같으면 확정 미수령 − 이 값 = 이력의 증감 수량 SHORTAGE_DELTA_QTY(되돌림 1 이상, 복귀 −1 이하)인지 보고, 다르면(그 뒤 다시 확정) 대조 불가로 집계해 보고한다(사람이 작업 로그로 확인). 복귀 행의 배송 완료 일시와 판정 추가 수량은 판정 근거 운송장(마지막 기여 운송장)과 판정식으로 대조하므로, 분할 배송이면 증감 근거 줄과 다른 운송장일 수 있다 (DC-162 A, DC-163 A, DC-164 재확인 A, 주문 OC-313 A). 예: W1 2벌·W2 1벌(12-03, 12-05 배송 완료)에서 12-08 10:00 W1 미수령 0 → 1(이 값 0)로 되돌림 행 증감 1, 12-09 11:00 W1 1 → 0(이 값 1)으로 복귀 행 증감 −1·재확정 근거 W1·판정 근거 W2·배송 완료 일시 12-05. 그 사이 15:00에 W1을 다시 확정했다면 10:00 행은 대조 불가.",
+   "실제": "미수령을 확정(다시 확정 포함)하는 트랜잭션에서 고치기 전 확정 미수령 수량을 넣는다. 처음 확정이면 0. 덮어쓰기(DC-73 B)는 그대로이고 바로 앞 값 하나만 남는다. 주문 매일 검증은 주문 상태 이력의 미수령 재확정 근거(운송장 SHORTAGE_RECONFIRM_SHIPMENT_WAYBILL_ID, 출고 요청 상품 SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID)가 가리키는 이 줄을 대조한다. 이 줄의 SHORTAGE_DAMAGE_CONFIRMED_AT이 이력의 확정 일시 사본 SHORTAGE_RECONFIRMED_AT(기록 일시와 같은 처리 시각)과 같으면 확정 미수령 − 이 값 = 이력의 증감 수량 SHORTAGE_DELTA_QTY(되돌림 1 이상, 복귀 −1 이하)인지 보고, 다르면(그 뒤 다시 확정) 대조 불가로 집계해 보고한다(사람이 작업 로그로 확인). 복귀 행의 배송 완료 일시와 판정 추가 수량은 판정 근거 운송장(마지막 기여 운송장)과 판정식으로 대조하므로, 분할 배송이면 증감 근거 줄과 다른 운송장일 수 있다 (DC-162 A, DC-163 A, DC-164 재확인 A, 주문 OC-313 A). 예: W1 2벌·W2 1벌(12-03, 12-05 배송 완료)에서 12-08 10:00 W1 미수령 0 → 1(이 값 0)로 되돌림 행 증감 1, 12-09 11:00 W1 1 → 0(이 값 1)으로 복귀 행 증감 −1·재확정 근거 W1·판정 근거 W2·배송 완료 일시 12-05. 그 사이 15:00에 W1을 다시 확정했다면 10:00 행은 대조 불가."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_WAYBILL_ITEM.DAMAGE_RESHIPMENT_REQUEST_QTY",
+   "기준": "재발송 근거가 훼손 대체인 요청 상품의 살아 있는 수량 합계 캐시. 고치는 방식은 미수령 보충 재발송 수량과 같다. CK <= DAMAGED_QTY (DC-123 A, DC-124 A).",
+   "실제": "재발송 근거가 훼손 대체인 요청 상품의 살아 있는 수량 합계 캐시. 고치는 방식은 미수령 보충 재발송 수량과 같다. CK <= CONFIRMED_DAMAGED_QTY (DC-123 A, DC-124 A)."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_STATUS_HIST.AFTER_TARGET_ROW_VER",
+   "기준": "이 이력과 같은 트랜잭션에서 대상 출고 요청 또는 출고의 ROW_VER를 올린 직후 값. 최초 생성 행은 0. (대상, 이 값) UK 2개로 같은 변경의 이력이 두 번 생기지 않는다 (대상 컬럼이 NULL인 행은 MySQL UK 검사에서 빠진다). 다시 온 통지는 조건부 UPDATE가 0행이라 이력을 쓰지 않는다. 반영 순서는 이 값으로 본다 (DC-141 A, 주문 ORDER_ITEM_ROW_VER와 같음).",
+   "실제": "이 이력과 같은 트랜잭션에서 대상 출고 요청 또는 출고의 ROW_VER를 올린 직후 값. 최초 생성 행은 0. (대상, 이 값) UK 2개로 같은 변경의 이력이 두 번 생기지 않는다 (대상 컬럼이 NULL인 행은 MySQL UK 검사에서 빠진다). 다시 온 통지는 조건부 UPDATE가 0행이라 이력을 쓰지 않는다. 반영 순서는 이 값으로 본다 (DC-141 A, 주문 AFTER_ORDER_ITEM_ROW_VER와 같음)."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_STATUS_HIST.STATUS_CHANGE_REASON_CD",
+   "기준": "이 행이 생긴 이유 (DC-140 A). 기타·관리자 처리이면 CHANGE_REASON_DESC 필수 (애플리케이션 검사).",
+   "실제": "이 행이 생긴 이유 (DC-140 A). 기타·관리자 처리이면 STATUS_CHANGE_REASON_CN 필수 (애플리케이션 검사)."
+  },
+  {
+   "컬럼": "DLV_SHIPMENT_STATUS_HIST.SOURCE_TRACKING_EVENT_ID",
+   "기준": "값 참조. 추적 이벤트는 파티션 테이블이라 FK를 걸 수 없고(MY-7) 발생한 달의 말일부터 12개월이 지나면 지워진다(DC-191 A). ID가 PK 첫 컬럼이라 발생 일시 없이 찾는다. NOT NULL이면 SOURCE_WAYBILL_ID NOT NULL (CK, DC-143 A).",
+   "실제": "값 참조. 추적 이벤트는 파티션 테이블이라 FK를 걸 수 없고(MY-7) 발생한 달의 말일부터 12개월이 지나면 지워진다(DC-191 A). ID가 PK 첫 컬럼이라 발생 일시 없이 찾는다. NOT NULL이면 SOURCE_SHIPMENT_WAYBILL_ID NOT NULL (CK, DC-143 A)."
+  }
+ ],
+ "T:논리명만": [
+  {
+   "테이블": "SYS_CODE_GROUP_COLUMN",
+   "기준": "공통코드 그룹 사용 컬럼 | Common Code Group Usage Column | (업무 테이블, 코드 컬럼)마다 1행. 그 컬럼이 어느 그룹의 값을 저장하는지와 CHECK가 걸렸는지를 담는다 (CM-13 A, CM-14 A). 매일 검증 배치가 이 목록으로 \"업무 컬럼 값이 그룹 값에 있는지\" 검사 SQL을 만들고(CM-12 A), 마이그레이션 뒤 ",
+   "실제": "공통코드 그룹 사용 컬럼 | Common Code Group Usage Column | (업무 테이블, 코드 컬럼)마다 1행. 그 컬럼이 어느 그룹의 값을 저장하는지와 CHECK가 걸렸는지를 담는다 (CM-13 A, CM-14 A). 매일 검증 배치가 이 목록으로 \"업무 컬럼 값이 그룹 값에 있는지\" 검사 SQL을 만들고(CM-12 A), 마이그레이션 뒤 "
+  },
+  {
+   "테이블": "SYS_BUSINESS_CALENDAR",
+   "기준": "영업일 달력 | Business Calendar | 모든 날짜마다 1행 (SY-21 A). 법정 영업일, 출고 작업일, 택배 집화일을 따로 둔다. 기한 계산은 \"다음 N개 Y 날짜\"다. 회사 사정 휴무는 출고 작업만 쉬고 법정 영업일로는 센다(고객에게 불리하게 기한이 늘지 않게). 매년 다음 해 행을 Flyway로 만들고 임시 공휴일은 관리자 화면에서 고친",
+   "실제": "업무일 달력 | Business Calendar | 모든 날짜마다 1행 (SY-21 A). 법정 영업일, 출고 작업일, 택배 집화일을 따로 둔다. 기한 계산은 \"다음 N개 Y 날짜\"다. 회사 사정 휴무는 출고 작업만 쉬고 법정 영업일로는 센다(고객에게 불리하게 기한이 늘지 않게). 매년 다음 해 행을 Flyway로 만들고 임시 공휴일은 관리자 화면에서 고친"
+  },
+  {
+   "테이블": "PRD_STYLE_CONTENT",
+   "기준": "상품 스타일 상세 콘텐츠 (스타일과 1:1) | Product Style Detail Content (1:1 with Style) | 스타일 1개당 1행. 상세 페이지·검색 색인이 읽는 콘텐츠: 상품정보제공고시·표시 정보, 상품 속성(필터), 상세 문구·검색 노출. 장바구니·주문이 매번 읽는 스타일 행에서 큰 JSON·문장을 빼려고 떼어 냈다 (컬럼 검토 ",
+   "실제": "상품 스타일 상세 콘텐츠 (스타일과 1:1) | Product Style Detail Content (1:1 with Style) | 스타일 1개당 1행. 상세 페이지·검색 색인이 읽는 콘텐츠: 상품정보제공고시·표시 정보, 상품 속성(필터), 상세 문구·검색 노출. 장바구니·주문이 매번 읽는 스타일 행에서 큰 JSON·문장을 빼려고 떼어 냈다 (컬럼 검토 "
+  },
+  {
+   "테이블": "ORD_ORDER_RECORD",
+   "기준": "주문 처리 기록 (변경 이력·관리자 메모) | Order Record (Change History and Admin Memo) | 주문에 생긴 일을 시간순으로 쌓는다. 1차에는 관리자 배송지 변경(작업 지시 전, OC-374 A)과 주문 보류·해제 변경 행만 쓰고, 나머지 변경 유형·메모 행·고객 안내 발송 일시는 2차부터 쓴다 (OC-376 A~OC-37",
+   "실제": "주문 처리 기록 (변경 이력·관리자 메모) | Order Record (Change History and Admin Memo) | 주문에 생긴 일을 시간순으로 쌓는다. 1차에는 관리자 배송지 변경(작업 지시 전, OC-374 A)과 주문 보류·해제 변경 행만 쓰고, 나머지 변경 유형·메모 행·고객 안내 발송 일시는 2차부터 쓴다 (OC-376 A~OC-37"
+  },
+  {
+   "테이블": "PAY_REFUND_REQUEST",
+   "기준": "환불 요청 | Refund Request | 환불 1건당 1행. 클레임 도메인이 수단별 금액을 정해 요청하고, 결제 도메인이 결제 취소 행과 원장 복원 행을 만든다. 각 행은 이 요청을 가리킨다. 클레임 없는 환불(주문 변경, 자동 취소, 1차 결품 등)도 같은 길로 처리한다 (1-3 A, PYC-103 B).",
+   "실제": "환불 요청 (결제·적립금·예치금 환불 지시) | Refund Request | 환불 1건당 1행. 클레임 도메인이 수단별 금액을 정해 요청하고, 결제 도메인이 결제 취소 행과 원장 복원 행을 만든다. 각 행은 이 요청을 가리킨다. 클레임 없는 환불(주문 변경, 자동 취소, 1차 결품 등)도 같은 길로 처리한다 (1-3 A, PYC-103 B)."
+  },
+  {
+   "테이블": "PAY_PAYMENT_REFUND_DETAIL",
+   "기준": "결제 취소 상세 (결제 취소와 1:1) | Payment Cancellation Detail (1:1 with Payment Cancellation) | 결제 취소 1행의 상세: PG 응답, 예외 수동 처리, 즉시 할인 취소·환불 차감, 환불 계좌·예치금 동의, 환불 기한·전표. 취소 행과 같은 트랜잭션에서 항상 만든다(환급 기한·차감은 요청 때 정함, P",
+   "실제": "결제 환불 상세 (결제 환불과 1:1) | Payment Cancellation Detail (1:1 with Payment Cancellation) | 결제 취소 1행의 상세: PG 응답, 예외 수동 처리, 즉시 할인 취소·환불 차감, 환불 계좌·예치금 동의, 환불 기한·전표. 취소 행과 같은 트랜잭션에서 항상 만든다(환급 기한·차감은 요청 때 정함, P"
+  },
+  {
+   "테이블": "PAY_CASH_RECEIPT",
+   "기준": "현금영수증 발급·취소 | Cash Receipt Issuance | 현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A, 1차 결제 수단은 카드·간편결제뿐).",
+   "실제": "현금영수증 (발급·취소 1회당 1행) | Cash Receipt Issuance | 현금영수증 발급 1회, 취소 1회당 1행. 신청 정보는 결제 부가 정보에 있고, 이 테이블은 실제 발급·취소 기록이다 (6-1 C). 테이블은 1차에 만들고 2차부터 쓴다 (PYC-228 A, 1차 결제 수단은 카드·간편결제뿐)."
+  }
+ ],
+ "테이블 COMMENT:기타": [
+  {
+   "테이블": "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST",
+   "기준": "관리자 권한 변경 이력 | Administrator Permission Change History | 권한 부여·변경·말소 사건마다 1행 (선행 16-6 B, 안전성 확보조치 기준 5조 3항). 부여·회수와 같은 트랜잭션에서 쓴다. 관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지·재개, ",
+   "실제": "관리자 접근 권한 변경 이력 | Administrator Permission Change History | 권한 부여·변경·말소 사건마다 1행 (선행 16-6 B, 안전성 확보조치 기준 5조 3항). 부여·회수와 같은 트랜잭션에서 쓴다. 관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지·재"
+  },
+  {
+   "테이블": "SYS_EXTERNAL_VENDOR",
+   "기준": "외부 업체 마스터 | External Vendor | 계약한 외부 업체 1곳마다 1행 (선행 13-6, 규칙 5의 예외, SY-20 A). PG, 간편결제, 본인인증, 택배, 알림 발송, 광고 플랫폼, 현금영수증·세금계산서 대행, 자동 입력 방지 서비스(주문 OC-185 A)를 담는다. 업체 코드는 행위자 기록(EXTERNAL + 업체 코드, 선행 8)과 ",
+   "실제": "외부 업체 | External Vendor | 계약한 외부 업체 1곳마다 1행 (선행 13-6, 규칙 5의 예외, SY-20 A). PG, 간편결제, 본인인증, 택배, 알림 발송, 광고 플랫폼, 현금영수증·세금계산서 대행, 자동 입력 방지 서비스(주문 OC-185 A)를 담는다. 업체 코드는 행위자 기록(EXTERNAL + 업체 코드, 선행 8)과 같은 값"
+  },
+  {
+   "테이블": "SCM_WAREHOUSE_LOCATION",
+   "기준": "로케이션 (창고 안 선반 위치) | Warehouse Location | (창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 \"어느 창고의, 어떤 용도 선반인가\"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). 구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으로 만드는 ",
+   "실제": "창고 로케이션 (창고 안 보관·작업 위치) | Warehouse Location | (창고, 로케이션 코드)마다 1행 (재고 IC-354 A). 1차에 재고가 로케이션에서 쓰는 것은 \"어느 창고의, 어떤 용도 선반인가\"뿐이다. 현재고의 대표 로케이션이 FK로 가리킨다 (재고 IC-353 재확인 A). 구역·열·단·칸을 따로 입력하고 로케이션 코드는 그 값으"
+  },
+  {
+   "테이블": "MBR_EXTERNAL_IDENTITY_LOG",
+   "기준": "회원 외부 인증 연동 로그 (본인인증·소셜) | Member External Authentication Log (Identity Verification and Social Login) | 외부 업체와 주고받은 인증 기록. 휴대폰 본인확인·간편인증 업체의 요청·결과(행 유형 IDENTITY_VERIFICATION, 선행 결정 13-2)와 소셜 계정 연결, 연",
+   "실제": "회원 외부 신원 확인·연동 로그 (본인인증·소셜) | Member External Authentication Log (Identity Verification and Social Login) | 외부 업체와 주고받은 인증 기록. 휴대폰 본인확인·간편인증 업체의 요청·결과(행 유형 IDENTITY_VERIFICATION, 선행 결정 13-2)와 소셜 계정 연결"
+  },
+  {
+   "테이블": "PRD_SET_COMPONENT",
+   "기준": "세트 구성 (세트 SKU → 낱개 구성 SKU, 세트 풀기 기준) | Set Component (Set SKU to Single Component SKU, Set Breakdown Basis) | 한 SKU로 생산·입고한 세트(PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적",
+   "실제": "세트 구성 (세트 SKU → 낱개 구성 SKU) | Set Component (Set SKU to Single Component SKU, Set Breakdown Basis) | 한 SKU로 생산·입고한 세트(PRD_STYLE.STYLE_COMPOSITION_TYPE_CD = SET)를 낱개로 팔 때 어느 낱개 SKU 몇 개로 풀리는지 적는다 (컬럼 검토 "
+  },
+  {
+   "테이블": "PRD_STYLE_MEDIA",
+   "기준": "스타일 이미지·영상 | Style Image and Video Media | 스타일 단위 미디어 파일 1개 = 1행. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 DETAIL (12 C). 파일 종류(이미지·영상)는 MEDIA_KIND_CD, 쇼핑몰 배치 역할은 MEDIA_TYPE_CD이고 유형이 NULL이면 쇼핑",
+   "실제": "상품 스타일 이미지·영상 | Style Image and Video Media | 스타일 단위 미디어 파일 1개 = 1행. 컬러 FK가 NULL이면 모든 컬러 공통 (상품 결정 11 C). 이미지형 상세는 유형 DETAIL (12 C). 파일 종류(이미지·영상)는 MEDIA_KIND_CD, 쇼핑몰 배치 역할은 MEDIA_TYPE_CD이고 유형이 NULL이면"
+  },
+  {
+   "테이블": "PRD_PRICE_CHANGE_REQUEST",
+   "기준": "상품 가격 변경 요청 (스타일 1개부터 여러 스타일·SKU까지, 요청·결재·철회 단위) | Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal) | 가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 ",
+   "실제": "상품 가격 변경 요청 (요청·결재·철회 단위) | Product Price Change Request (From One Style to Many Styles and SKUs, Unit of Request, Approval and Withdrawal) | 가격 변경 요청 1건 = 1행. 스타일 1개짜리 단건 변경이든 340개짜리 대량 변경이든 모두 요청 1건"
+  },
+  {
+   "테이블": "PRD_PRICE_APPLY_END_CHANGE",
+   "기준": "가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상) | Price Apply End Change (Color Special Price Extension and Early End) | 가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A, PC-181 A로 별도 테이블 유지). 스타일 전체 판매가 행",
+   "실제": "상품 가격 적용 종료 변경 (컬러 특가 연장·조기 종료·종료 지정) | Price Apply End Change (Color Special Price Extension and Early End) | 가격 변경 요청 안에서 컬러 판매가 행의 종료 일시를 바꾸는 행 1개 = 1행 (컬럼 검토 PC-120 A, PC-181 A로 별도 테이블 유지). 스타일 전체"
+  },
+  {
+   "테이블": "PRD_CATEGORY",
+   "기준": "상품 관리 분류 (대·중·소 고정 깊이) | Product Management Category (Fixed Three Levels) | 복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는",
+   "실제": "상품 관리 분류 (대·중·소) | Product Management Category (Fixed Three Levels) | 복종 기준 관리 분류. 어린이제품(만 13세 이하) 복종은 두지 않는다 (법률 검토 L17 A, 범위 제외). 대·중·소 분류 값(대분류 7, 중분류 24, 소분류 57)은 기준 데이터(Flyway 시드)이고, 정의서에서는 세 코드 "
+  },
+  {
+   "테이블": "PRD_BRAND",
+   "기준": "상품 브랜드 마스터 | Product Brand Master | 브랜드·라인 마스터. 행은 관리자 화면(PRD_MASTER WRITE)에서 사용 시작 전(사용 중지 + 사유 PREPARING)으로 만든다. 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위를 가진 관리자만 만든다 (PC-353 A). 한 행은 브랜드(BRAND)나",
+   "실제": "상품 브랜드 및 라인 | Product Brand Master | 브랜드·라인 마스터. 행은 관리자 화면(PRD_MASTER WRITE)에서 사용 시작 전(사용 중지 + 사유 PREPARING)으로 만든다. 라인은 상위 브랜드가 담당 범위 안일 때, 새 상위 브랜드는 브랜드 전체 범위를 가진 관리자만 만든다 (PC-353 A). 한 행은 브랜드(BRAND)"
+  },
+  {
+   "테이블": "PRD_SEASON",
+   "기준": "상품 시즌 마스터 | Product Season Master | 26SS 같은 시즌 마스터. 행은 관리자 화면(PRD_MASTER WRITE, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기",
+   "실제": "상품 시즌 | Product Season Master | 26SS 같은 시즌 마스터. 행은 관리자 화면(PRD_MASTER WRITE, 담당 범위 없음)에서 만든다 (PC-353 A). 품번의 시즌 약어, 시즌 기간, 신규 품번 발급 마감, 운영 단계, 출시·시즌오프·잔여재고 검토 일정, 운영 계획 확정, 시즌 전체 목표를 담는다. 컬렉션은 전시 기획전으로"
+  },
+  {
+   "테이블": "PRD_COLOR",
+   "기준": "상품 컬러 마스터 | Product Color Master | 브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). 새 컬러는 사용 시작 전(USE_YN = N, 사유 PREP",
+   "실제": "상품 표준 컬러 | Product Color Master | 브랜드 컬러 코드 마스터. SKU 코드에 들어가는 컬러 코드를 통일한다. 고객 필터는 표준 계열 코드로 한다 (상품 결정 21 D). 컬러가 없는 상품용 NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A). 새 컬러는 사용 시작 전(USE_YN = N, 사유 PREPA"
+  },
+  {
+   "테이블": "PAY_PAYMENT_REFUND",
+   "기준": "결제 취소 (부분 취소·PG 밖 환불·차지백 포함) | Payment Cancellation | 결제 1건의 취소·환불 1회당 1행. PG 취소뿐 아니라 계좌 송금, 예치금 적립, PG 관리자 화면 취소 들여오기, 차지백 인용도 같은 행으로 남긴다. PG 응답·예외 수동 처리·즉시 할인 취소·환불 차감·환불 계좌·예치금 동의·환불 기한·전표는 1:1 결제 ",
+   "실제": "결제 환불 (PG 취소·계좌 송금·예치금 적립·차지백) | Payment Cancellation | 결제 1건의 취소·환불 1회당 1행. PG 취소뿐 아니라 계좌 송금, 예치금 적립, PG 관리자 화면 취소 들여오기, 차지백 인용도 같은 행으로 남긴다. PG 응답·예외 수동 처리·즉시 할인 취소·환불 차감·환불 계좌·예치금 동의·환불 기한·전표는 1:1 결"
+  },
+  {
+   "테이블": "DLV_SHIPMENT_REQUEST",
+   "기준": "출고 요청 (아직 나가지 않은 보낼 것) | Shipment Request | 창고에서 고객에게 보내야 할 것 1건. 결제 완료, 교환 재발송, 사고·반송·출고 누락 재발송, 수선 재발송, 비주문 출고(협찬·샘플·보상품) 때 만든다. 주문 1건에 1건이 기본이고, 예약 상품과 서비스 유형이 다른 상품은 따로 만든다 (DC-23 A). 회수(고객 → 창고)는",
+   "실제": "출고 요청 (창고에서 보낼 것) | Shipment Request | 창고에서 고객에게 보내야 할 것 1건. 결제 완료, 교환 재발송, 사고·반송·출고 누락 재발송, 수선 재발송, 비주문 출고(협찬·샘플·보상품) 때 만든다. 주문 1건에 1건이 기본이고, 예약 상품과 서비스 유형이 다른 상품은 따로 만든다 (DC-23 A). 회수(고객 → 창고)는 회수 요"
+  }
+ ]
+}

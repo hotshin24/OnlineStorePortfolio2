@@ -1,0 +1,603 @@
+{
+ "옛 테이블명": {},
+ "옛 컬럼명 (지금 어디에도 없는 이름)": {},
+ "옛 컬럼명 (다른 테이블이 같은 이름을 씀, 문맥 확인)": {
+  "PAYMENT_ID": [
+   "backend/src/main/java/com/shop/admin/query/AdminPaymentQueryService.java",
+   "backend/src/main/java/com/shop/order/service/OrderPiiArchiveService.java",
+   "backend/src/main/resources/mapper/admin/AdminPaymentMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/notification/NotificationAdminMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderPiiArchiveMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderRecordMapper.xml",
+   "backend/src/main/resources/mapper/payment/PaymentCheckMapper.xml",
+   "backend/src/main/resources/mapper/payment/PaymentMapper.xml",
+   "backend/src/main/resources/mapper/payment/PgSettingMapper.xml",
+   "backend/src/main/resources/mapper/payment/RefundMapper.xml",
+   "backend/src/main/resources/mapper/system/SystemDailyCheckMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAuthTest.java",
+   "backend/src/test/java/com/shop/batch/DailyCheckMonitorTest.java",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryCompletionTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryTest.java",
+   "backend/src/test/java/com/shop/delivery/DispatchVoidTest.java",
+   "backend/src/test/java/com/shop/delivery/ShortageReshipTest.java",
+   "backend/src/test/java/com/shop/demo/DemoOrders.java",
+   "backend/src/test/java/com/shop/inventory/StockTransferTest.java",
+   "backend/src/test/java/com/shop/notification/NotificationTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentBatchTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentExceptionTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentMonitorTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentTest.java",
+   "backend/src/test/java/com/shop/payment/PgSettingTest.java",
+   "backend/src/test/java/com/shop/payment/RefundTest.java",
+   "backend/src/test/java/com/shop/product/StyleLifecycleTest.java",
+   "backend/src/test/java/com/shop/scenario/Phase1ScenarioTest.java",
+   "backend/src/test/java/com/shop/system/SystemDailyCheckTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V10__pay.sql",
+   "db/migration/V17__ord_batch_events.sql",
+   "db/migration/V26__purge_batch_events.sql",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx",
+   "frontend/admin/src/pages/payments/PaymentDetailPage.tsx",
+   "frontend/admin/src/pages/payments/PaymentExceptionPage.tsx",
+   "frontend/admin/src/pages/payments/PaymentListPage.tsx"
+  ],
+  "REVOKED_AT": [
+   "backend/src/main/java/com/shop/admin/service/AdminAccountService.java",
+   "backend/src/main/resources/mapper/admin/AdminAccountMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminDashboardMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminHomeMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminRoleMapper.xml",
+   "backend/src/main/resources/mapper/notification/NotificationMapper.xml",
+   "backend/src/main/resources/mapper/product/PriceBatchMapper.xml",
+   "backend/src/main/resources/mapper/product/PriceChangeMapper.xml",
+   "backend/src/main/resources/mapper/product/ProductMasterMapper.xml",
+   "backend/src/main/resources/mapper/product/StyleAdminMapper.xml",
+   "backend/src/main/resources/mapper/product/StyleLifecycleMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAccountTest.java",
+   "backend/src/test/java/com/shop/admin/AdminRoleTest.java",
+   "backend/src/test/java/com/shop/demo/DemoProducts.java",
+   "backend/src/test/java/com/shop/notification/NotificationTest.java",
+   "backend/src/test/java/com/shop/product/PriceBatchTest.java",
+   "backend/src/test/java/com/shop/product/PriceChangeTest.java",
+   "backend/src/test/java/com/shop/product/PriceEndChangeTest.java",
+   "backend/src/test/java/com/shop/product/PriceUploadTest.java",
+   "backend/src/test/java/com/shop/product/ProductDisplayTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V14__sys_batch_events.sql",
+   "db/migration/V2__sys_admin.sql",
+   "db/migration/V7__prd.sql"
+  ],
+  "REVOCATION_REASON_CD": [
+   "backend/src/main/java/com/shop/admin/service/AdminAccountService.java",
+   "backend/src/main/resources/mapper/admin/AdminAccountMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAccountTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V18__code_sys.sql",
+   "db/migration/V2__sys_admin.sql"
+  ],
+  "SHIPMENT_REQUEST_ID": [
+   "backend/src/main/java/com/shop/admin/query/AdminQueryService.java",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/delivery/CustomerDeliveryMapper.xml",
+   "backend/src/main/resources/mapper/delivery/DeliveryMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockAdminMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockMapper.xml",
+   "backend/src/main/resources/mapper/notification/NotificationAdminMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderPiiArchiveMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderRecordMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAuthTest.java",
+   "backend/src/test/java/com/shop/admin/AdminExportTest.java",
+   "backend/src/test/java/com/shop/admin/AdminQueryTest.java",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryCompletionTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryTest.java",
+   "backend/src/test/java/com/shop/delivery/DispatchVoidTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderPurgeTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderShipmentTest.java",
+   "backend/src/test/java/com/shop/delivery/ShortageReshipTest.java",
+   "backend/src/test/java/com/shop/demo/DemoOrders.java",
+   "backend/src/test/java/com/shop/inventory/StockTransferTest.java",
+   "backend/src/test/java/com/shop/notification/NotificationTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/order/SupplyDeadlineTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentBatchTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentExceptionTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentTest.java",
+   "backend/src/test/java/com/shop/payment/RefundTest.java",
+   "backend/src/test/java/com/shop/scenario/Phase1ScenarioTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V11__dlv.sql",
+   "db/migration/V16__dlv_batch_events.sql",
+   "db/migration/V26__purge_batch_events.sql",
+   "db/migration/V8__inv.sql",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentListPage.tsx",
+   "frontend/admin/src/pages/stocks/StockDetailPage.tsx",
+   "frontend/e2e/lib/admin.ts"
+  ],
+  "COMPLETED_AT": [
+   "backend/src/main/java/com/shop/admin/query/AdminPaymentQueryService.java",
+   "backend/src/main/java/com/shop/claim/service/ReturnRequestService.java",
+   "backend/src/main/resources/mapper/admin/AdminDashboardMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminPaymentMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/claim/ClaimMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderCheckMapper.xml",
+   "backend/src/main/resources/mapper/payment/RefundMapper.xml",
+   "backend/src/test/java/com/shop/payment/PaymentMonitorTest.java",
+   "backend/src/test/java/com/shop/stat/StatTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V10__pay.sql",
+   "db/migration/V15__stat_events.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx",
+   "frontend/admin/src/pages/payments/CancelTable.tsx",
+   "frontend/admin/src/pages/payments/PaymentDetailPage.tsx",
+   "frontend/admin/src/pages/payments/RefundDetailPage.tsx",
+   "frontend/admin/src/pages/payments/RefundListPage.tsx"
+  ],
+  "STATUS_HIST_ID": [
+   "backend/src/main/java/com/shop/system/service/SystemDailyCheckService.java",
+   "backend/src/main/resources/mapper/common/StatusHistMapper.xml",
+   "backend/src/main/resources/mapper/product/StyleAdminMapper.xml",
+   "backend/src/main/resources/mapper/system/SystemDailyCheckMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminMemberRequestTest.java",
+   "backend/src/test/java/com/shop/member/MemberAccountTest.java",
+   "backend/src/test/java/com/shop/product/ProductDisplayTest.java",
+   "backend/src/test/java/com/shop/product/ProductMasterTest.java",
+   "backend/src/test/java/com/shop/product/StyleAdminTest.java",
+   "backend/src/test/java/com/shop/product/StyleLifecycleTest.java",
+   "backend/src/test/java/com/shop/product/StyleRevisionMediaTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V4__sys_system.sql",
+   "db/migration/V7__prd.sql",
+   "frontend/admin/src/pages/products/StyleDetailPage.tsx"
+  ],
+  "CLAIM_ID": [
+   "backend/src/main/java/com/shop/claim/service/ReturnRequestService.java",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/claim/ClaimMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAuthTest.java",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V10__pay.sql",
+   "db/migration/V11__dlv.sql",
+   "db/migration/V22__code_pay.sql",
+   "db/migration/V23__code_dlv.sql",
+   "db/migration/V26__purge_batch_events.sql",
+   "db/migration/V9__ord.sql"
+  ],
+  "WITHDRAWN_AT": [
+   "backend/src/main/java/com/shop/claim/service/ReturnRequestService.java",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/claim/ClaimMapper.xml",
+   "backend/src/main/resources/mapper/member/MemberAccountMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderCheckMapper.xml",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/member/MemberAccountTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/product/ProductRetentionTest.java",
+   "backend/src/test/java/com/shop/stat/StatTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V14__sys_batch_events.sql",
+   "db/migration/V15__stat_events.sql",
+   "db/migration/V4__sys_system.sql",
+   "db/migration/V6__mbr.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/members/MemberDetailPage.tsx"
+  ],
+  "TARGET_ID": [
+   "backend/src/main/resources/mapper/admin/AdminMapper.xml",
+   "backend/src/main/resources/mapper/member/MemberAccountMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAccountTest.java",
+   "backend/src/test/java/com/shop/admin/AdminAuthTest.java",
+   "backend/src/test/java/com/shop/member/MemberAccountTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V4__sys_system.sql"
+  ],
+  "APPROVED_BY_ADMIN_USER_ID": [
+   "backend/src/main/resources/mapper/inventory/GradeStandardMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockAdminMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockMoveAdminMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StocktakeMapper.xml",
+   "backend/src/main/resources/mapper/notification/NotificationAdminMapper.xml",
+   "backend/src/main/resources/mapper/product/ProductDisplayMapper.xml",
+   "backend/src/test/java/com/shop/inventory/StocktakeTest.java",
+   "backend/src/test/java/com/shop/payment/RefundTest.java",
+   "backend/src/test/java/com/shop/product/ProductDisplayTest.java",
+   "backend/src/test/java/com/shop/product/StyleAdminTest.java",
+   "backend/src/test/java/com/shop/product/StyleRevisionMediaTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V13__seed.sql",
+   "db/migration/V4__sys_system.sql",
+   "db/migration/V7__prd.sql",
+   "db/migration/V8__inv.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/stocks/StockDetailPage.tsx",
+   "frontend/admin/src/pages/stocks/TransferDetailPage.tsx"
+  ],
+  "SHIPMENT_REQUEST_ITEM_ID": [
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/claim/ClaimMapper.xml",
+   "backend/src/main/resources/mapper/delivery/CustomerDeliveryMapper.xml",
+   "backend/src/main/resources/mapper/delivery/DeliveryCheckMapper.xml",
+   "backend/src/main/resources/mapper/delivery/DeliveryMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockAdminMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockMapper.xml",
+   "backend/src/main/resources/mapper/notification/NotificationAdminMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderPiiArchiveMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderRecordMapper.xml",
+   "backend/src/main/resources/mapper/payment/RefundMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAuthTest.java",
+   "backend/src/test/java/com/shop/admin/AdminExportTest.java",
+   "backend/src/test/java/com/shop/admin/AdminQueryTest.java",
+   "backend/src/test/java/com/shop/batch/DailyCheckMonitorTest.java",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryCompletionTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryTest.java",
+   "backend/src/test/java/com/shop/delivery/DispatchVoidTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderPurgeTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderShipmentTest.java",
+   "backend/src/test/java/com/shop/delivery/ShortageReshipTest.java",
+   "backend/src/test/java/com/shop/demo/DemoOrders.java",
+   "backend/src/test/java/com/shop/inventory/StockTransferTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/order/service/OrderLookupTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentExceptionTest.java",
+   "backend/src/test/java/com/shop/payment/RefundTest.java",
+   "backend/src/test/java/com/shop/scenario/Phase1ScenarioTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V11__dlv.sql",
+   "db/migration/V16__dlv_batch_events.sql",
+   "db/migration/V22__code_pay.sql",
+   "db/migration/V26__purge_batch_events.sql",
+   "db/migration/V8__inv.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx",
+   "frontend/e2e/lib/admin.ts",
+   "frontend/e2e/tests/admin/finish.spec.ts"
+  ],
+  "WAYBILL_ID": [
+   "backend/src/main/resources/mapper/inventory/InventoryCheckMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockAdminMapper.xml",
+   "backend/src/test/java/com/shop/batch/DailyCheckMonitorTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V8__inv.sql",
+   "db/migration/V9__ord.sql"
+  ],
+  "BATCH_RUN_ID": [
+   "backend/src/main/resources/mapper/admin/AdminAuditMapper.xml",
+   "backend/src/main/resources/mapper/batch/BatchAdminMapper.xml",
+   "backend/src/main/resources/mapper/batch/BatchMapper.xml",
+   "backend/src/main/resources/mapper/inventory/ReconMapper.xml",
+   "backend/src/main/resources/mapper/system/SystemDailyCheckMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAccountTest.java",
+   "backend/src/test/java/com/shop/batch/DailyCheckMonitorTest.java",
+   "backend/src/test/java/com/shop/batch/PurgeJobsTest.java",
+   "backend/src/test/java/com/shop/batch/admin/BatchAdminTest.java",
+   "backend/src/test/java/com/shop/batch/admin/BatchJobSettingsTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryCompletionTest.java",
+   "backend/src/test/java/com/shop/delivery/DispatchVoidTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderPurgeTest.java",
+   "backend/src/test/java/com/shop/delivery/ShortageReshipTest.java",
+   "backend/src/test/java/com/shop/inventory/GradeStandardTest.java",
+   "backend/src/test/java/com/shop/inventory/StockReconTest.java",
+   "backend/src/test/java/com/shop/inventory/StockTransferTest.java",
+   "backend/src/test/java/com/shop/inventory/StocktakeTest.java",
+   "backend/src/test/java/com/shop/member/AccountRecoveryTest.java",
+   "backend/src/test/java/com/shop/member/ConsentTest.java",
+   "backend/src/test/java/com/shop/member/MemberAccountTest.java",
+   "backend/src/test/java/com/shop/member/MemberGradeTest.java",
+   "backend/src/test/java/com/shop/notification/NotificationTest.java",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/order/SupplyDeadlineTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentBatchTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentExceptionTest.java",
+   "backend/src/test/java/com/shop/payment/PaymentMonitorTest.java",
+   "backend/src/test/java/com/shop/payment/RefundTest.java",
+   "backend/src/test/java/com/shop/product/PriceBatchTest.java",
+   "backend/src/test/java/com/shop/product/PriceChangeTest.java",
+   "backend/src/test/java/com/shop/product/PriceEndChangeTest.java",
+   "backend/src/test/java/com/shop/product/PriceUploadTest.java",
+   "backend/src/test/java/com/shop/product/ProductDisplayTest.java",
+   "backend/src/test/java/com/shop/product/ProductRetentionTest.java",
+   "backend/src/test/java/com/shop/product/StyleAdminTest.java",
+   "backend/src/test/java/com/shop/product/StyleRevisionMediaTest.java",
+   "backend/src/test/java/com/shop/scenario/Phase1ScenarioTest.java",
+   "backend/src/test/java/com/shop/stat/StatTest.java",
+   "backend/src/test/java/com/shop/system/CodeAdminTest.java",
+   "backend/src/test/java/com/shop/system/SystemDailyCheckTest.java",
+   "backend/src/test/java/com/shop/system/SystemMasterTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V11__dlv.sql",
+   "db/migration/V14__sys_batch_events.sql",
+   "db/migration/V15__stat_events.sql",
+   "db/migration/V26__purge_batch_events.sql",
+   "db/migration/V3__sys_batch.sql",
+   "db/migration/V4__sys_system.sql",
+   "db/migration/V8__inv.sql",
+   "db/migration/V9__ord.sql"
+  ],
+  "SHIPPED_AT": [
+   "backend/src/main/resources/mapper/admin/AdminDashboardMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminHomeMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/delivery/CustomerDeliveryMapper.xml",
+   "backend/src/main/resources/mapper/delivery/DeliveryMapper.xml",
+   "backend/src/main/resources/mapper/inventory/StockMoveAdminMapper.xml",
+   "backend/src/main/resources/mapper/inventory/TransferMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminQueryTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryCompletionTest.java",
+   "backend/src/test/java/com/shop/delivery/DeliveryTest.java",
+   "backend/src/test/java/com/shop/delivery/DispatchVoidTest.java",
+   "backend/src/test/java/com/shop/delivery/NonOrderPurgeTest.java",
+   "backend/src/test/java/com/shop/inventory/StockTransferTest.java",
+   "backend/src/test/java/com/shop/order/service/OrderLookupTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V11__dlv.sql",
+   "db/migration/V16__dlv_batch_events.sql",
+   "db/migration/V23__code_dlv.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx",
+   "frontend/admin/src/pages/stocks/TransferDetailPage.tsx"
+  ],
+  "RETURNED_QTY": [
+   "backend/src/main/resources/mapper/admin/AdminDashboardMapper.xml",
+   "backend/src/main/resources/mapper/admin/AdminQueryMapper.xml",
+   "backend/src/main/resources/mapper/claim/ClaimMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderCheckMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderMapper.xml",
+   "backend/src/main/resources/mapper/order/OrderPiiArchiveMapper.xml",
+   "backend/src/test/java/com/shop/order/CustomerCancelReturnTest.java",
+   "backend/src/test/java/com/shop/system/SystemDailyCheckTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V15__stat_events.sql",
+   "db/migration/V7__prd.sql",
+   "db/migration/V9__ord.sql",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx"
+  ],
+  "ISSUED_AT": [
+   "backend/src/main/resources/mapper/admin/AdminMapper.xml",
+   "backend/src/test/java/com/shop/admin/AdminAccountTest.java",
+   "backend/src/test/java/com/shop/admin/AdminRoleTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V2__sys_admin.sql"
+  ],
+  "CANCELED_AMT": [
+   "backend/src/main/resources/mapper/stat/StatMapper.xml",
+   "backend/src/main/resources/mapper/system/SystemDailyCheckMapper.xml",
+   "backend/src/test/java/com/shop/stat/StatTest.java",
+   "backend/src/test/java/com/shop/system/SystemDailyCheckTest.java",
+   "backend/src/test/resources/db/testdata/afterMigrate.sql",
+   "db/migration/V15__stat_events.sql",
+   "db/migration/V7__prd.sql"
+  ],
+  "CORRECTED_STATUS_HIST_ID": [
+   "db/migration/V9__ord.sql"
+  ],
+  "PG_REFUND_AMT": [
+   "db/migration/V9__ord.sql"
+  ]
+ },
+ "옛 정책 키": {
+  "LOGIN_FAIL_LOCK_COUNT": [
+   "backend/src/main/java/com/shop/member/MemberPolicy.java"
+  ],
+  "EXPIRED_ORDER_RETENTION": [
+   "backend/src/main/java/com/shop/order/OrderPolicy.java",
+   "backend/src/main/java/com/shop/order/service/OrderRecords.java"
+  ],
+  "FREE_SHIPPING_THRESHOLD": [
+   "backend/src/main/java/com/shop/order/OrderPolicy.java"
+  ],
+  "PAYMENT_FAIL_WINDOW": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java",
+   "backend/src/main/java/com/shop/payment/service/PaymentFailureGuard.java"
+  ],
+  "PAYMENT_FAIL_LIMIT": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java",
+   "backend/src/main/java/com/shop/payment/service/PaymentFailureGuard.java"
+  ],
+  "INQUIRY_MAX_COUNT": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java"
+  ],
+  "CANCEL_RETRY_MAX": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java"
+  ],
+  "CANCEL_RETRY_INTERVAL": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java"
+  ],
+  "CANCEL_RESPONSE_WAIT": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java"
+  ],
+  "REFUND_REQUEST_CLAIM_TIMEOUT": [
+   "backend/src/main/java/com/shop/payment/PaymentPolicy.java"
+  ],
+  "WEBHOOK_INBOX_RETENTION": [
+   "backend/src/main/java/com/shop/payment/PaymentMonitorPolicy.java"
+  ],
+  "FAILURE_OTHER_RATE_ALERT": [
+   "backend/src/main/java/com/shop/payment/PaymentMonitorPolicy.java"
+  ],
+  "PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT": [
+   "backend/src/main/java/com/shop/admin/query/AuditPolicy.java"
+  ],
+  "PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT": [
+   "backend/src/main/java/com/shop/admin/query/AuditPolicy.java"
+  ],
+  "LOGIN_FAIL_LIMIT": [
+   "backend/src/main/java/com/shop/admin/AdminPolicy.java"
+  ],
+  "PASSWORD_EXPIRE_PERIOD": [
+   "backend/src/main/java/com/shop/admin/AdminPolicy.java"
+  ],
+  "VERIFICATION_EXPIRY_ADMIN_LOGIN": [
+   "backend/src/main/java/com/shop/admin/AdminPolicy.java"
+  ],
+  "SAME_CHANNEL_RETRY_COUNT": [
+   "backend/src/main/java/com/shop/notification/NotificationPolicy.java"
+  ],
+  "VERIFICATION_ROW_RETENTION": [
+   "db/migration/V14__sys_batch_events.sql"
+  ]
+ },
+ "옛 공통코드 그룹 코드": {
+  "WAYBILL_STATUS": [
+   "backend/src/main/java/com/shop/common/web/CustomerLegacyCodes.java",
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx"
+  ],
+  "WITHDRAWAL_REASON": [
+   "db/migration/V7__prd.sql",
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/members/MemberDetailPage.tsx",
+   "frontend/admin/src/pages/members/MemberRequestDialogs.tsx"
+  ],
+  "ACCESS_REASON": [
+   "frontend/admin/src/components/ui/AccessReasonBar.tsx",
+   "frontend/admin/src/components/ui/PiiDownloadDialog.tsx",
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/audit/AccessLogPage.tsx",
+   "frontend/admin/src/pages/audit/ActionLogPage.tsx",
+   "frontend/admin/src/pages/members/MemberDialogs.tsx",
+   "frontend/admin/src/pages/orders/OrderDialogs.tsx",
+   "frontend/admin/src/pages/payments/PaymentDialogs.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx"
+  ],
+  "HOLD_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/orders/OrderDetailPage.tsx",
+   "frontend/admin/src/pages/orders/OrderDialogs.tsx"
+  ],
+  "MANUAL_CHECK_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/PaymentDetailPage.tsx",
+   "frontend/admin/src/pages/payments/PaymentDialogs.tsx",
+   "frontend/admin/src/pages/payments/PaymentExceptionPage.tsx",
+   "frontend/admin/src/pages/payments/PaymentListPage.tsx"
+  ],
+  "CANCEL_MANUAL_CHECK_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/CancelTable.tsx",
+   "frontend/admin/src/pages/payments/PaymentExceptionPage.tsx"
+  ],
+  "CANCEL_PROCESS_STATUS": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/CancelTable.tsx",
+   "frontend/admin/src/pages/payments/PaymentDialogs.tsx",
+   "frontend/admin/src/pages/payments/PaymentExceptionPage.tsx"
+  ],
+  "PAYMENT_CANCEL_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/CancelTable.tsx",
+   "frontend/admin/src/pages/payments/PaymentExceptionPage.tsx"
+  ],
+  "PAYMENT_CANCEL_STATUS": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/PaymentDetailPage.tsx"
+  ],
+  "SETTLEMENT_METHOD": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/payments/PaymentDetailPage.tsx"
+  ],
+  "REQUEST_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentListPage.tsx"
+  ],
+  "NON_ORDER_TYPE": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/shipments/NonOrderNewPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx"
+  ],
+  "WAYBILL_MANUAL_CHECK_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx",
+   "frontend/admin/src/pages/shipments/ShipmentDialogs.tsx"
+  ],
+  "HISTORY_EVENT_TYPE": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/shipments/ShipmentDetailPage.tsx"
+  ],
+  "ADJUSTMENT_DETAIL_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/stocks/StockDetailPage.tsx",
+   "frontend/admin/src/pages/stocks/TransferDetailPage.tsx"
+  ],
+  "DELAY_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/stocks/TransferDetailPage.tsx",
+   "frontend/admin/src/pages/stocks/TransferDialogs.tsx"
+  ],
+  "INBOUND_CLOSE_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/stocks/TransferDetailPage.tsx"
+  ],
+  "GRADE_CHANGE_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/members/MemberDetailPage.tsx"
+  ],
+  "WITHDRAWAL_TYPE": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/members/MemberDetailPage.tsx"
+  ],
+  "EXECUTION_MEANS": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/batches/BatchJobPage.tsx"
+  ],
+  "EXECUTION_TRIGGER": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/batches/BatchJobPage.tsx",
+   "frontend/admin/src/pages/batches/BatchRunDetailPage.tsx",
+   "frontend/admin/src/pages/batches/BatchRunListPage.tsx"
+  ],
+  "TEMPLATE_APPROVAL_STATUS": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/notifications/NotificationTemplatePage.tsx"
+  ],
+  "REVOKE_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/accounts/AccountDialogs.tsx",
+   "frontend/admin/src/pages/accounts/AdminUserDetailPage.tsx"
+  ],
+  "SCOPE_TYPE": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/accounts/AccountDialogs.tsx",
+   "frontend/admin/src/pages/accounts/AdminUserDetailPage.tsx"
+  ],
+  "LOCK_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/accounts/AdminUserListPage.tsx"
+  ],
+  "PERMISSION_CHANGE_TYPE": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/accounts/AdminUserDetailPage.tsx"
+  ],
+  "PERMISSION_CHANGE_REASON": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/accounts/useReason.tsx"
+  ],
+  "CHANGE_CHANNEL": [
+   "frontend/admin/src/config/codes.ts",
+   "frontend/admin/src/pages/audit/ActionLogPage.tsx",
+   "frontend/admin/src/pages/audit/DataChangePage.tsx"
+  ],
+  "IDENTITY_CHECK_METHOD": [
+   "frontend/admin/src/config/codes.ts"
+  ]
+ }
+}
