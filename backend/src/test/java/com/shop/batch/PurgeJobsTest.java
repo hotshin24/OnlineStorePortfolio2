@@ -375,4 +375,390 @@ class PurgeJobsTest {
         assertThat(run("SYS_RETENTION_PURGE")).contains("\"piiArchives\": 1");
         assertThat(count("SELECT COUNT(*) FROM SYS_PII_ARCHIVE WHERE PII_RETENTION_END_DT IS NULL OR PII_RETENTION_END_DT = CURDATE()")).isEqualTo(2);
     }
+
+    // ================================================================ 결제 만료 삭제·주문 개인정보 파기 묶음 반복 (구현 IM-959~IM-962, 2번 설계 확정 2026-12-22, 사례 T1~T18)
+
+    static final String NO_CHARS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    static final String NUMBERS = "(SELECT a.d + b.d * 10 + c.d * 100 + e.d * 1000 + 1 AS k FROM (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3"
+            + " UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) a"
+            + " CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6"
+            + " UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) b CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3"
+            + " UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c"
+            + " CROSS JOIN (SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6"
+            + " UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) e)";   // 1~10,000
+
+    /** 업무 번호 형식(8자리-6글자)의 시험 번호: 그룹 날짜 + k를 31진 6글자로 */
+    private static String noExpr(String ymd, String k) {
+        StringBuilder b = new StringBuilder("CONCAT('" + ymd + "-'");
+        for (int i = 5; i >= 0; i--) b.append(", SUBSTRING('").append(NO_CHARS).append("', FLOOR(").append(k).append(" / POW(31, ").append(i).append(")) MOD 31 + 1, 1)");
+        return b.append(")").toString();
+    }
+
+    private List<String> cols(String table, String pk) {
+        // 생성 컬럼만 뺀다 (기본값 시각 칸의 EXTRA는 DEFAULT_GENERATED라 남김)
+        return jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME <> ?"
+                + " AND EXTRA NOT IN ('VIRTUAL GENERATED', 'STORED GENERATED') ORDER BY ORDINAL_POSITION", String.class, table, pk);
+    }
+
+    /** 템플릿 행 하나를 src의 k마다 복사한다. over: 칸 → 식 (n.k 사용 가능). 새 PK는 k 순으로 커진다 */
+    private void clone(String table, String pk, long templateId, String src, Map<String, String> over) {
+        List<String> c = new java.util.ArrayList<>(cols(table, pk));
+        if (over.containsKey(pk)) c.addFirst(pk);   // 공유 PK(주문 상세 등)는 새 값을 넣는다
+        String sel = String.join(", ", c.stream().map(x -> over.getOrDefault(x, "t." + x)).toList());
+        jdbc.update("INSERT INTO " + table + " (" + String.join(", ", c) + ") SELECT " + sel + " FROM " + table + " t CROSS JOIN " + src + " n WHERE t." + pk + " = "
+                + templateId + " ORDER BY n.k");
+    }
+
+    private long templateOrder() {
+        return jdbc.queryForObject("SELECT MIN(o.ORDER_ID) FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID WHERE o.GUEST_ORDER_YN = 'N'", Long.class);
+    }
+
+    /**
+     * 그룹 날짜 ymd로 주문 n건(주문 + 주문 상세)을 만든다. expired면 결제 만료 상태. 주문 상세 파기 예정일 = 오늘 + endDays, 파기 전.
+     * @return 만든 주문 ID (오름차순)
+     */
+    private List<Long> orders(String ymd, int n, boolean expired, int endDays) {
+        long t = templateOrder();
+        Map<String, String> o = new java.util.HashMap<>();
+        o.put("ORDER_NO", noExpr(ymd, "n.k"));
+        o.put("ORDER_REQUEST_KEY_VAL", "CONCAT('purge-" + ymd + "-', n.k)");
+        o.put("ORDER_STATUS_CD", expired ? "'PAYMENT_EXPIRED'" : "'COMPLETED'");
+        o.put("PAYMENT_EXPIRED_AT", expired ? "t.ORDERED_AT + INTERVAL 1 HOUR" : "NULL");
+        o.put("PAYMENT_COMPLETED_AT", expired ? "NULL" : "t.ORDERED_AT + INTERVAL 1 MINUTE");
+        for (String h : List.of("HOLD_REASON_CD", "HELD_AT", "HOLD_RELEASED_AT", "HOLD_RELEASE_REASON_CD", "HOLD_RELEASED_BY_ADMIN_USER_ID")) o.put(h, "NULL");
+        clone("ORD_ORDER", "ORDER_ID", t, "(SELECT k FROM " + NUMBERS + " x WHERE k <= " + n + ")", o);
+        List<Long> ids = jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO LIKE '" + ymd + "-%' ORDER BY ORDER_ID", Long.class);
+        Map<String, String> d = new java.util.HashMap<>();
+        d.put("ORDER_ID", "n.k");
+        d.put("PII_RETENTION_REASON_CD", expired ? "'EXPIRED_ORDER'" : "'ORDER_TRANSACTION'");
+        d.put("PII_RETENTION_BASE_DT", "CURDATE() - INTERVAL 40 DAY");
+        d.put("PII_RETENTION_END_DT", "CURDATE() + INTERVAL " + endDays + " DAY");
+        d.put("PII_PURGED_AT", "NULL");
+        clone("ORD_ORDER_DETAIL", "ORDER_ID", t, "(SELECT ORDER_ID AS k FROM ORD_ORDER WHERE ORDER_NO LIKE '" + ymd + "-%')", d);
+        return ids;
+    }
+
+    /** 주문마다 알림 발송 행을 하나 달아 지울 수 없게 한다 (만료 삭제의 건너뛰는 조건) */
+    private void referenced(List<Long> orderIds) {
+        long t = jdbc.queryForObject("SELECT MIN(NOTIFICATION_SEND_ID) FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID IS NOT NULL", Long.class);
+        Map<String, String> o = Map.of("ORDER_ID", "n.k", "SEND_KEY_VAL", "CONCAT('PURGE-REF-', n.k)", "VENDOR_REQUEST_NO", "NULL");
+        clone("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID", t, "(SELECT ORDER_ID AS k FROM ORD_ORDER WHERE ORDER_ID BETWEEN " + orderIds.getFirst() + " AND "
+                + orderIds.getLast() + ")", o);
+    }
+
+    /** 파기 예정일이 지난 출고 n건 */
+    private void shipments(String ymd, int n, int endDays) {
+        long t = jdbc.queryForObject("SELECT MIN(SHIPMENT_ID) FROM DLV_SHIPMENT", Long.class);
+        Map<String, String> o = Map.of("SHIPMENT_NO", noExpr(ymd, "n.k"), "PII_RETENTION_REASON_CD", "'ORDER_TRANSACTION'",
+                "PII_RETENTION_BASE_DT", "CURDATE() - INTERVAL 40 DAY", "PII_RETENTION_END_DT", "CURDATE() + INTERVAL " + endDays + " DAY", "PII_PURGED_AT", "NULL");
+        clone("DLV_SHIPMENT", "SHIPMENT_ID", t, "(SELECT k FROM " + NUMBERS + " x WHERE k <= " + n + ")", o);
+    }
+
+    /** 실행 한 번 (정기, 오늘 기준). 같은 날 앞 실행을 지워 다시 돌릴 수 있게 한다. 실행 행 */
+    private Map<String, Object> call(String job) {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ? AND r.BASE_DT = CURDATE()", job);
+        jdbc.execute("CALL " + job + "_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        return lastRun(job);
+    }
+
+    private Map<String, Object> lastRun(String job) {
+        return jdbc.queryForMap("SELECT r.* FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ? ORDER BY r.BATCH_RUN_ID DESC LIMIT 1", job);
+    }
+
+    private static Map<String, Object> summary(Map<String, Object> run) {
+        try {
+            return new tools.jackson.databind.ObjectMapper().readValue(String.valueOf(run.get("RESULT_SUMMARY_JSON")), Map.class);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private int alive(List<Long> ids) {
+        return count("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID BETWEEN ? AND ?", ids.getFirst(), ids.getLast());
+    }
+
+    private void limit(String job, int minutes) {
+        jdbc.update("UPDATE SYS_BATCH_JOB SET EXECUTION_LIMIT_MINUTE_CNT = ? WHERE JOB_CD = ?", minutes, job);
+    }
+
+    @Test
+    @DisplayName("T1·T2·T14 만료 삭제: 앞쪽 지울 수 없는 주문 501건(알림이 가리킴) 뒤의 3건도 같은 실행에서 지움, 건너뜀은 성공·남은 0, 주문번호 앞 10건")
+    void expiredSkipsReferencedAndReachesBehind() {
+        List<Long> blocked = orders("19990101", 501, true, -1);
+        referenced(blocked);
+        List<Long> behind = orders("19990102", 3, true, -1);
+        Map<String, Object> r = call("ORD_EXPIRED_ORDER_PURGE");
+        Map<String, Object> s = summary(r);
+        System.out.println("[파기 T1·T2] " + r.get("BATCH_RUN_STATUS_CD") + " " + s);
+        assertThat(alive(behind)).as("뒤쪽 지울 수 있는 3건").isZero();
+        assertThat(alive(blocked)).isEqualTo(501);
+        assertThat(r.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(s).containsEntry("deletedOrders", 3).containsEntry("skippedReferencedOrders", 501).containsEntry("remainingCnt", 0)
+                .containsEntry("stoppedByTimeLimit", false).containsEntry("lockTimeoutOrders", 0).containsEntry("batchCnt", 2);
+        List<String> firstNos = jdbc.queryForList("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID BETWEEN ? AND ? ORDER BY ORDER_ID LIMIT 10", String.class,
+                blocked.getFirst(), blocked.getLast());
+        assertThat(s.get("skippedOrderNos")).isEqualTo(firstNos);
+        assertThat(count("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIREMENT_REASON_CD = 'PAYMENT_EXPIRED_DELETE' AND RETIRED_KEY_TYPE_CD = 'ORDER_NO'"
+                + " AND RETIRED_KEY_VAL LIKE '19990102-%'")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("T3·T4·T5·T17 만료 삭제 묶음 경계: 499건 1묶음, 500건 2묶음(둘째 0건), 1,001건 3묶음, 진행 건수 누적·남은 0")
+    void expiredBatchBoundaries() {
+        int[][] cases = {{499, 1}, {500, 2}, {1001, 3}};
+        String[] ymd = {"19990103", "19990104", "19990105"};
+        for (int i = 0; i < cases.length; i++) {
+            List<Long> ids = orders(ymd[i], cases[i][0], true, -1);
+            Map<String, Object> r = call("ORD_EXPIRED_ORDER_PURGE");
+            Map<String, Object> s = summary(r);
+            System.out.println("[파기 T3~T5 만료 " + cases[i][0] + "] " + s);
+            assertThat(alive(ids)).isZero();
+            assertThat(r.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+            assertThat(s).containsEntry("deletedOrders", cases[i][0]).containsEntry("batchCnt", cases[i][1]).containsEntry("remainingCnt", 0);
+            assertThat(((Number) r.get("SUCCESS_CNT")).intValue()).as("묶음마다 진행 기록 합").isEqualTo(cases[i][0]);
+            assertThat((java.time.LocalDateTime) r.get("LAST_PROGRESS_AT")).isAfterOrEqualTo((java.time.LocalDateTime) r.get("STARTED_AT"));
+        }
+    }
+
+    @Test
+    @DisplayName("T3·T4·T5·T15 파기 묶음 경계: 주문 499·500·1,001건과 출고 1,201건(500·500·201로 커밋), 남은 0")
+    void piiBatchBoundaries() {
+        int already = count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE PII_RETENTION_END_DT < CURDATE() AND PII_PURGED_AT IS NULL");
+        int alreadyShips = count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE PII_RETENTION_END_DT < CURDATE() AND PII_PURGED_AT IS NULL");
+        assertThat(already + alreadyShips).as("테스트 데이터에 이미 기한 지난 대상이 없어야 경계를 셀 수 있음").isZero();
+        int[][] cases = {{499, 1}, {500, 2}, {1001, 3}};
+        String[] ymd = {"19990106", "19990107", "19990108"};
+        for (int i = 0; i < cases.length; i++) {
+            List<Long> ids = orders(ymd[i], cases[i][0], false, -1);
+            if (i == 2) shipments("19990109", 1201, -1);
+            Map<String, Object> r = call("ORD_PII_PURGE");
+            Map<String, Object> s = summary(r);
+            System.out.println("[파기 T3~T5 개인정보 " + cases[i][0] + "] " + s);
+            assertThat(r.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+            assertThat(s).containsEntry("purgedOrders", cases[i][0]).containsEntry("orderBatchCnt", cases[i][1]).containsEntry("remainingCnt", 0);
+            assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ? AND PII_PURGED_AT IS NULL AND RECIPIENT_NM IS NULL",
+                    ids.getFirst(), ids.getLast())).isZero();
+            assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ? AND RECIPIENT_NM IS NULL AND DETAIL_ADDRESS_ENC IS NULL",
+                    ids.getFirst(), ids.getLast())).isEqualTo(cases[i][0]);
+            if (i == 2) {
+                assertThat(s).containsEntry("purgedShipments", 1201).containsEntry("shipmentBatchCnt", 3);
+                assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_NO LIKE '19990109-%' AND (PII_PURGED_AT IS NULL OR RECIPIENT_NM IS NOT NULL)")).isZero();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("T6·T7 시간 한도와 재실행: 실행 한도 1분이면 단계마다 한 묶음만, PARTIALLY_FAILED·남은 건수, 한도를 되돌려 재실행하면 남은 것만 처리해 합계 = 대상")
+    void timeLimitThenRerun() {
+        List<Long> exp = orders("19990110", 1001, true, -1);
+        limit("ORD_EXPIRED_ORDER_PURGE", 1);
+        Map<String, Object> r1 = call("ORD_EXPIRED_ORDER_PURGE");
+        Map<String, Object> s1 = summary(r1);
+        System.out.println("[파기 T6 만료] " + r1.get("BATCH_RUN_STATUS_CD") + " " + r1.get("ERROR_SUMMARY_CN") + " " + s1);
+        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(r1.get("ERROR_SUMMARY_CN")).isEqualTo("시간 한도로 멈춤, 남은 501건");
+        assertThat(s1).containsEntry("deletedOrders", 500).containsEntry("remainingCnt", 501).containsEntry("stoppedByTimeLimit", true);
+        limit("ORD_EXPIRED_ORDER_PURGE", 60);
+        jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('RERUN', 7, CURDATE(), " + r1.get("BATCH_RUN_ID") + ")");
+        Map<String, Object> r2 = lastRun("ORD_EXPIRED_ORDER_PURGE");
+        assertThat(r2.get("RERUN_OF_BATCH_RUN_ID")).isEqualTo(r1.get("BATCH_RUN_ID"));
+        assertThat(r2.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(summary(r2)).containsEntry("deletedOrders", 501).containsEntry("remainingCnt", 0);
+        assertThat(alive(exp)).isZero();
+
+        List<Long> pii = orders("19990111", 1001, false, -1);
+        shipments("19990112", 600, -1);
+        limit("ORD_PII_PURGE", 1);
+        Map<String, Object> p1 = call("ORD_PII_PURGE");
+        Map<String, Object> q1 = summary(p1);
+        System.out.println("[파기 T6 개인정보] " + p1.get("BATCH_RUN_STATUS_CD") + " " + p1.get("ERROR_SUMMARY_CN") + " " + q1);
+        assertThat(p1.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(q1).containsEntry("purgedOrders", 500).containsEntry("purgedShipments", 500).containsEntry("remainingOrders", 501)
+                .containsEntry("remainingShipments", 100).containsEntry("remainingCnt", 601).containsEntry("stoppedByTimeLimit", true);
+        String purgedAt = jdbc.queryForObject("SELECT MAX(PII_PURGED_AT) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ?", String.class, pii.getFirst(), pii.getLast());
+        limit("ORD_PII_PURGE", 60);
+        jdbc.execute("CALL ORD_PII_PURGE_RUN('RERUN', 7, CURDATE(), " + p1.get("BATCH_RUN_ID") + ")");
+        Map<String, Object> q2 = summary(lastRun("ORD_PII_PURGE"));
+        assertThat(q2).containsEntry("purgedOrders", 501).containsEntry("purgedShipments", 100).containsEntry("remainingCnt", 0);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ? AND PII_PURGED_AT <= ?", pii.getFirst(), pii.getLast(), purgedAt))
+                .as("첫 실행에서 처리한 주문의 파기 일시는 그대로").isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("T8 오류로 중단 뒤 재실행: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 FAILED, 앞 주문은 커밋돼 남지 않고, 원인을 치운 뒤 재실행하면 나머지")
+    void failMidBatchThenRerun() {
+        List<Long> ids = orders("19990113", 20, true, -1);
+        String tenth = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, ids.get(9));
+        jdbc.update("INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('ORDER_NO', ?, 'ORD_ORDER', 0, 'PAYMENT_EXPIRED_DELETE', NOW(6), 'SYSTEM', 'TEST')", tenth);
+        Map<String, Object> r1 = call("ORD_EXPIRED_ORDER_PURGE");
+        System.out.println("[파기 T8] " + r1.get("BATCH_RUN_STATUS_CD") + " " + r1.get("ERROR_SUMMARY_CN") + " " + r1.get("RESULT_SUMMARY_JSON"));
+        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("FAILED");
+        assertThat(alive(ids)).isEqualTo(11);
+        assertThat(summary(r1)).containsEntry("deletedOrders", 9);
+        jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE CREATED_BY = 'TEST'");
+        jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('RERUN', 7, CURDATE(), " + r1.get("BATCH_RUN_ID") + ")");
+        assertThat(summary(lastRun("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 11);
+        assertThat(alive(ids)).isZero();
+    }
+
+    @Test
+    @DisplayName("T9·T10 중복·동시 실행: 같은 날 정기 실행 두 번째는 건너뜀, 두 연결이 동시에 부르면 하나만 처리, 재사용 금지 값은 주문마다 한 번")
+    void duplicateAndConcurrentRuns() throws Exception {
+        List<Long> ids = orders("19990114", 300, true, -1);
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'ORD_EXPIRED_ORDER_PURGE' AND r.BASE_DT = CURDATE()");
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<>();
+            for (int i = 0; i < 2; i++)
+                fs.add(ex.submit(() -> { go.await(); jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)"); return null; }));
+            go.countDown();
+            for (var f : fs) f.get(120, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            ex.shutdown();
+        }
+        List<Map<String, Object>> runs = jdbc.queryForList("SELECT r.BATCH_RUN_STATUS_CD, r.ERROR_SUMMARY_CN FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
+                + " WHERE j.JOB_CD = 'ORD_EXPIRED_ORDER_PURGE' AND r.BASE_DT = CURDATE() ORDER BY r.BATCH_RUN_ID");
+        System.out.println("[파기 T10] " + runs);
+        assertThat(runs.stream().map(x -> x.get("BATCH_RUN_STATUS_CD")).toList()).containsExactlyInAnyOrder("SUCCEEDED", "SKIPPED");
+        jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        assertThat(lastRun("ORD_EXPIRED_ORDER_PURGE").get("BATCH_RUN_STATUS_CD")).as("같은 날 세 번째 정기 실행").isEqualTo("SKIPPED");
+        assertThat(alive(ids)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'ORDER_NO' AND RETIRED_KEY_VAL LIKE '19990114-%'")).isEqualTo(300);
+    }
+
+    @Test
+    @DisplayName("T11 대상이 아닌 행은 그대로: 파기 예정일이 오늘인 주문, 결제 만료가 아닌 주문, 이미 파기된 주문, 예정일이 남은 출고")
+    void nonTargetsKept() {
+        List<Long> today = orders("19990115", 3, true, 0);
+        List<Long> notExpired = orders("19990116", 3, false, 5);
+        List<Long> purged = orders("19990117", 3, false, -1);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = '2020-01-01 00:00:00' WHERE ORDER_ID BETWEEN ? AND ?", purged.getFirst(), purged.getLast());
+        shipments("19990118", 3, 0);
+        assertThat(summary(call("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 0);
+        assertThat(summary(call("ORD_PII_PURGE"))).containsEntry("purgedOrders", 0).containsEntry("purgedShipments", 0);
+        assertThat(alive(today) + alive(notExpired) + alive(purged)).isEqualTo(9);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ? AND PII_PURGED_AT = '2020-01-01 00:00:00'", purged.getFirst(), purged.getLast())).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID BETWEEN ? AND ? AND PII_PURGED_AT IS NULL", today.getFirst(), notExpired.getLast()))
+                .isEqualTo(6);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_NO LIKE '19990118-%' AND PII_PURGED_AT IS NULL")).isEqualTo(3);
+    }
+
+    /** 다른 연결이 주문 행 하나를 쥔 동안 파기를 돌린다. 잠금 대기 한도는 호출 연결만 2초로 (기본 50초) */
+    private Map<String, Object> runWhileLocked(String job, long lockedOrder, Runnable whileWaiting, long holdMs) throws Exception {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ? AND r.BASE_DT = CURDATE()", job);
+        javax.sql.DataSource ds = jdbc.getDataSource();
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (java.sql.Connection holder = ds.getConnection()) {
+            holder.setAutoCommit(false);
+            try (Statement st = holder.createStatement()) {
+                st.executeQuery("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = " + lockedOrder + " FOR UPDATE").close();
+            }
+            java.util.concurrent.Future<?> f = ex.submit(() -> jdbc.execute((ConnectionCallback<Void>) c -> {
+                try (Statement st = c.createStatement()) {
+                    st.execute("SET SESSION innodb_lock_wait_timeout = 2");
+                    try {
+                        st.execute("CALL " + job + "_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+                    } finally {
+                        st.execute("SET SESSION innodb_lock_wait_timeout = DEFAULT");
+                    }
+                }
+                return null;
+            }));
+            Thread.sleep(500);
+            if (whileWaiting != null) {
+                try (Statement st = holder.createStatement()) {
+                    whileWaiting.run();
+                }
+            }
+            Thread.sleep(holdMs);
+            holder.commit();
+            f.get(120, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            ex.shutdown();
+        }
+        return lastRun(job);
+    }
+
+    @Test
+    @DisplayName("T13 잠금 대기 한도: 잠긴 주문 1건만 되돌리고 lockTimeoutOrders = 1·PARTIALLY_FAILED, 나머지는 처리, 다음 실행에서 그 주문도 처리")
+    void lockTimeoutSkipsOneOrder() throws Exception {
+        List<Long> ids = orders("19990119", 5, true, -1);
+        Map<String, Object> r = runWhileLocked("ORD_EXPIRED_ORDER_PURGE", ids.get(2), null, 3000);
+        System.out.println("[파기 T13 만료] " + r.get("BATCH_RUN_STATUS_CD") + " " + r.get("ERROR_SUMMARY_CN") + " " + r.get("RESULT_SUMMARY_JSON"));
+        assertThat(r.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(r.get("ERROR_SUMMARY_CN")).isEqualTo("잠금 대기로 건너뜀 1건");
+        assertThat(summary(r)).containsEntry("deletedOrders", 4).containsEntry("lockTimeoutOrders", 1);
+        assertThat(alive(ids)).isEqualTo(1);
+        assertThat(summary(call("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 1);
+        assertThat(alive(ids)).isZero();
+
+        List<Long> pii = orders("19990120", 5, false, -1);
+        Map<String, Object> p = runWhileLocked("ORD_PII_PURGE", pii.get(2), null, 3000);
+        assertThat(p.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(summary(p)).containsEntry("purgedOrders", 4).containsEntry("lockTimeoutOrders", 1);
+        assertThat(summary(call("ORD_PII_PURGE"))).containsEntry("purgedOrders", 1);
+    }
+
+    @Test
+    @DisplayName("T12 처리 중 상태 변경: 기다리는 동안 다른 연결이 그 주문의 파기 예정일을 늦추면 잠근 뒤 다시 확인해 처리하지 않음")
+    void recheckAfterLock() throws Exception {
+        List<Long> ids = orders("19990121", 3, true, -1);
+        long target = ids.get(1);
+        // 쥔 연결이 예정일을 늦추고 커밋한다(대기 한도 2초 안에)
+        Map<String, Object> r = runWhileLocked("ORD_EXPIRED_ORDER_PURGE", target, null, 0);
+        assertThat(r).isNotNull();
+        List<Long> again = orders("19990122", 3, true, -1);
+        long t2 = again.get(1);
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'ORD_EXPIRED_ORDER_PURGE' AND r.BASE_DT = CURDATE()");
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (java.sql.Connection holder = jdbc.getDataSource().getConnection()) {
+            holder.setAutoCommit(false);
+            try (Statement st = holder.createStatement()) {
+                st.executeQuery("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = " + t2 + " FOR UPDATE").close();
+                java.util.concurrent.Future<?> f = ex.submit(() -> jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)"));
+                Thread.sleep(800);
+                st.executeUpdate("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_END_DT = CURDATE() + INTERVAL 10 DAY WHERE ORDER_ID = " + t2);
+                holder.commit();
+                f.get(120, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            ex.shutdown();
+        }
+        Map<String, Object> s = summary(lastRun("ORD_EXPIRED_ORDER_PURGE"));
+        System.out.println("[파기 T12] " + s);
+        assertThat(count("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?", t2)).as("늦춘 주문은 남음").isEqualTo(1);
+        assertThat(s).containsEntry("deletedOrders", 2).containsEntry("lockTimeoutOrders", 0);
+    }
+
+    @Test
+    @DisplayName("T16 출고 묶음의 잠금 영향: 출고 5,000건 파기 중 마지막 묶음의 대상 출고 행을 계속 고쳐도 한 묶음 이상 기다리지 않음(가장 긴 대기를 기록)")
+    void shipmentBatchLockImpact() throws Exception {
+        shipments("19990123", 5000, -1);
+        long probe = jdbc.queryForObject("SELECT MAX(SHIPMENT_ID) FROM DLV_SHIPMENT WHERE SHIPMENT_NO LIKE '19990123-%'", Long.class);
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'ORD_PII_PURGE' AND r.BASE_DT = CURDATE()");
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor();
+        long maxWait = 0;
+        int probes = 0;
+        long t0 = System.nanoTime();
+        try {
+            java.util.concurrent.Future<?> f = ex.submit(() -> jdbc.execute("CALL ORD_PII_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)"));
+            while (!f.isDone()) {
+                long a = System.nanoTime();
+                jdbc.update("UPDATE DLV_SHIPMENT SET UPDATED_AT = NOW(6) WHERE SHIPMENT_ID = ?", probe);
+                maxWait = Math.max(maxWait, (System.nanoTime() - a) / 1_000_000);
+                probes++;
+            }
+            f.get();
+        } finally {
+            ex.shutdown();
+        }
+        long total = (System.nanoTime() - t0) / 1_000_000;
+        Map<String, Object> s = summary(lastRun("ORD_PII_PURGE"));
+        System.out.println("[파기 T16] 전체 " + total + "ms, 마지막 묶음 대상 출고 UPDATE " + probes + "번 중 가장 긴 대기 " + maxWait + "ms, " + s);
+        assertThat(s).containsEntry("purgedShipments", 5000).containsEntry("shipmentBatchCnt", 11);
+        assertThat(probes).as("파기가 도는 동안 여러 번 고쳐 봄").isGreaterThan(5);
+        assertThat(maxWait).as("목표 1초 이내 (2번 설계 T16)").isLessThan(1000);
+    }
 }
