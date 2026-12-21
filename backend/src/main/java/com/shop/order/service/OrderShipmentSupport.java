@@ -37,8 +37,11 @@ public class OrderShipmentSupport {
     private final OrderSummaryWriter summary;
     private final OrderNotices notices;
     private final OrderRecords records;
+    private final com.shop.member.service.MemberLockSupport memberLocks;
 
-    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records) {
+    public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
+                                com.shop.member.service.MemberLockSupport memberLocks) {
+        this.memberLocks = memberLocks;
         this.records = records;
         this.mapper = mapper;
         this.summary = summary;
@@ -46,6 +49,14 @@ public class OrderShipmentSupport {
     }
 
     /** 주문 행을 잠그고 출고에 필요한 값을 읽는다 */
+    /**
+     * 잠근 주문들의 회원 행을 공유 잠금한다. 재고 행을 잡고 그 뒤에 알림(회원 FK 행)을 넣는 트랜잭션이 재고 잠금 <b>전에</b> 부른다:
+     * 피킹 결품, 창고 이동 검수 부족, 출고 확정, 출고 확정 무효 (회원 → 재고 순서, 구현 IM-971 A)
+     */
+    public void lockMembersBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
+        memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
+    }
+
     public OrderShipmentOrder lockOrder(long orderId) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);

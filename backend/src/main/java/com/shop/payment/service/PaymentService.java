@@ -187,7 +187,9 @@ public class PaymentService {
                     out = new Outcome(null, null, new PgUnknownResultException(e.getClass().getSimpleName()));
                 }
                 Outcome result = out;
-                tx.executeWithoutResult(s -> apply(p0, result));
+                // PG 승인 뒤 반영: 교착·잠금 대기 초과면 같은 결과로 T2만 다시 (PG는 다시 부르지 않음, 이미 반영됐으면 apply가 아무것도 안 함, 구현 IM-973 A).
+                // 끝내 실패하면 결제는 승인 요청 중으로 남고 결과 불명 조회 배치·웹훅이 나중에 반영한다
+                com.shop.common.persistence.LockConflictRetry.run("결제 승인 반영 " + p0.paymentNo, () -> tx.executeWithoutResult(s -> apply(p0, result)));
             }
             return mapper.findView(paymentNo);
         });

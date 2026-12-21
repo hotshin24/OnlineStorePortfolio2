@@ -27051,3 +27051,129 @@ A + `ddl/verify.py`에 시드 ↔ 2차 표시 목록 대조
 #choice A (확인)
 #answer IM-959와 같음 ("확인")
 #apply 확인. 2번 공통코드 정의서 단위 그룹 설명 문장. 과제 STB-13.
+@@IM-970
+#title 결제 승인 반영의 순서
+#target `OrderPaymentSupport.markPaid`, `MemberLockSupport`(새), `MemberMapper.lockSharedBeforeStock`(새)
+#what
+경위: 3번 세션(백엔드 트랜잭션·동시성) 사용자 지시 "같은 회원·같은 SKU의 주문 생성 및 결제 승인 반영을 동시에 실행하는 데드락 재현 시험을 작성 … 필요한 설계 결정을 사용자에게 승인받고 실제 구현". 바꾸기 전 코드로 재현 시험(`MemberStockLockOrderTest`)을 먼저 돌려 같은 회원(회원 1)·코트(SKU 1)에서 첫 회차에 MySQL 1213 교착, 새 주문이 되돌려짐(고객 응답 500)을 확인. 다른 회원은 2회 모두 정상. 잠금 순서 조사로 같은 모양("재고 행을 잡은 뒤 회원 FK 행(알림)을 INSERT")이 결제 승인 반영(동기 응답·조회 배치·웹훅·관리자 수동 확정), 피킹 결품, 창고 이동 검수 부족, 출고 확정, 출고 확정 무효 5곳과, 재고와 무관한 배송지 등록 1곳(회원 상세 → 회원)을 찾음. 표·비교는 저장소 밖 `stability_session3/03_잠금순서표_개선안비교.md`. 질문 5개(IM-970~IM-974)를 한 번에 물음. 기록 주: 질문 때 번호는 IM-959~IM-963이었는데, 답을 받는 사이 1번 세션이 IM-959~IM-969를 먼저 커밋(436e82a2)해 1차 안정화 과제표의 3번 예약 구간 IM-970~IM-989에서 IM-970~IM-974로 기록.
+IM-970 결제 승인 반영의 순서
+무엇을 정하나: 결제 승인을 반영하는 트랜잭션 안에서 알림 행을 언제 넣을지 정합니다.
+#ex
+회원 1이 코트 주문 A를 결제하는 순간 같은 코트로 주문 B를 만듭니다. 지금은 A의 반영이 재고를 잡은 채 회원 행을 기다리고, B는 회원 행을 잡은 채 재고를 기다려 B가 실패합니다.
+#opt A
+알림 등록을 재고 할당 앞으로 옮긴다 (두 줄)
+변경이 가장 작고, 알림과 결제 반영이 계속 한 트랜잭션에 있어 IM-230을 지킴. 실험으로 확인함
+알림 위치에 기대는 규칙이라 주석과 시험으로 고정해야 함
+#opt B
+알림은 그대로 두고 재고를 잡기 전에 회원 행을 공유 잠금으로 먼저 잡는다
+순서가 코드에 드러남
+매퍼 문장과 호출이 하나씩 늘어남
+#opt C
+알림을 커밋 뒤로 미룬다
+재고를 쥐는 시간이 가장 짧음
+IM-230(법정 통지 누락 방지) 위반
+#rec A
+#reason A. 가장 작은 변경으로 IM-230을 그대로 지킵니다.
+#choice B
+#answer "b, a, a, a, a" 중 첫째, 추천 A와 다름
+#apply B: `markPaid`가 `stock.allocate` 바로 앞에서 그 주문 회원 행을 공유 잠금(`MemberLockSupport.lockSharedBeforeStock`, 매퍼 `lockSharedBeforeStock` = `SELECT … FROM MBR_MEMBER WHERE MEMBER_ID IN (…) ORDER BY MEMBER_ID FOR SHARE`). 알림 요청 위치와 트랜잭션은 그대로(IM-230 A). 승인 반영을 거치는 동기 응답·결과 불명 조회 배치·웹훅·관리자 수동 확정이 모두 이 순서를 따름. 비회원 주문은 건너뜀. 시험: `MemberStockLockOrderTest` 같은 회원 3회·다른 회원 2회·알림 INSERT 뒤 멈춤 모두 교착 재시도 없이 성공(바꾸기 전 첫 회차 교착), 재고 예약·할당 = 확보 합계.
+@@IM-971
+#title 나머지 4개 경로의 잠금 순서 (피킹 결품, 창고 이동 검수 부족, 출고 확정, 출고 확정 무효)
+#target `OrderShipmentSupport.lockMembersBeforeStock`(새), `WarehouseWorkService.shortage`·`dispatch`, `DispatchVoidService.apply`, `TransferDeliverySupport.lock`
+#what
+경위·질문 목록은 IM-970.
+IM-971 나머지 4개 경로 (피킹 결품, 창고 이동 검수 부족, 출고 확정, 출고 확정 무효)
+무엇을 정하나: 이 경로들의 잠금 순서를 고치는 방식을 정합니다.
+#ex
+회원 1의 주문 A가 출고 확정되는 순간 회원 1이 같은 코트로 주문 B를 만들면, 결제 승인과 같은 모양의 교착이 납니다.
+#opt A
+공용 도우미 하나를 만들어, 재고를 잡기 직전에 관련 회원 행을 회원 ID 순 공유 잠금으로 잡는다. 알림 위치는 그대로
+4곳에 같은 규칙. 앞으로 생길 경로에도 쓸 수 있음
+그동안 같은 회원의 주문 생성이 줄을 섬(지금도 결국 기다림)
+#opt B
+각 경로에서 알림 등록을 재고 처리 앞으로 옮긴다
+매퍼 변경 없음
+알림 내용(결품 수량, 송장번호)이 재고 처리 결과에 기대어 옮기기 어렵고 실수하기 쉬움
+#opt C
+고치지 않고 재시도(IM-973)로만 막는다
+변경 없음
+원인이 남음
+#rec A
+#reason A. 알림 내용 계산을 건드리지 않고 순서만 고정합니다.
+#choice A
+#answer "b, a, a, a, a" 중 둘째, 추천안
+#apply A: 공용 도우미 `MemberLockSupport`(회원 모듈, MANDATORY)를 주문 모듈 `OrderShipmentSupport.lockMembersBeforeStock(잠근 주문들)`이 감싸고, 피킹 결품은 확보 해제 앞, 출고 확정은 `stock.ship` 앞, 출고 확정 무효는 `stock.reverse` 앞(`WarehouseWorkService.lockMembersBeforeStock`), 창고 이동 도착은 `TransferDeliverySupport.lock`(주문·출고 요청 잠금 직후, 재고 잠금 앞)에서 부름. 순서 규칙: 주문 → 출고 요청 → 회원(공유) → 재고 → 알림. 시험: `DeliveryTest.dispatchVersusSameMemberOrder`·`pickShortageVersusSameMemberOrder`, `DispatchVoidTest.voidVersusSameMemberOrder`, `StockTransferTest.inspectionShortageVersusSameMemberOrder`가 알림 INSERT 직전에 멈춘 사이 같은 회원 새 주문을 넣어 바꾸기 전에는 4개 모두 교착(새 주문 되돌림), 바꾼 뒤 모두 재시도 없이 성공. 훅은 시험 전용 `NotificationInsertHook`(알림 매퍼를 감싸는 BeanPostProcessor).
+@@IM-972
+#title 배송지 등록 순서
+#target `MemberAddressService.create`
+#what
+경위·질문 목록은 IM-970.
+IM-972 배송지 등록 순서
+무엇을 정하나: 배송지 등록이 회원 행보다 회원 상세 행을 먼저 잡는 문제를 어떻게 할지 정합니다.
+#ex
+회원 1이 한 화면에서는 주소록에 새 배송지를 저장하고, 동시에 다른 화면에서 저장된 배송지로 주문합니다.
+#opt A
+등록할 때 회원 행을 먼저 잠근다 (회원 → 회원 상세 순서로 통일)
+원인을 없앰, 1곳
+같은 회원의 주문과 잠깐 줄을 섬
+#opt B
+고치지 않고 재시도로 막는다
+변경 없음
+원인이 남음
+#rec A
+#reason (질문에 따로 적은 추천 이유 없음)
+#choice A
+#answer "b, a, a, a, a" 중 셋째, 추천안
+#apply A: `create`가 `lockDetail` 앞에서 회원 행 공유 잠금(`MemberLockSupport.lockShared`). 수정·삭제·기본 바꾸기는 회원 FK를 확인하지 않아 그대로. 시험 `AddressBookTest.addOrderWhileAddressCreate`(배송지 INSERT 직전 멈춤 + 주문 순서 회원 배타 → 저장 배송지 사용): 바꾸기 전 교착, 바꾼 뒤 둘 다 성공.
+@@IM-973
+#title 제한적 재시도
+#target `LockConflictRetry`(새, `common/persistence`), `OrderCreateService.create`, `PaymentService.confirm`의 T2
+#what
+경위·질문 목록은 IM-970.
+IM-973 제한적 재시도
+무엇을 정하나: 교착(1213)이나 잠금 대기 초과(1205)가 났을 때 서버가 같은 처리를 다시 실행할지 정합니다. 다시 실행할 때는 트랜잭션 전체를 다시 하고, PG는 다시 부르지 않습니다.
+#ex
+인기 상품에 주문이 몰려 주문 B가 교착에 걸리면, 서버가 0.05초 뒤 한 번 더 시도해 성공시킵니다.
+#opt A
+결제 승인 반영(PG 승인 뒤)과 주문 생성에서 최대 2번 더 시도하고, 그 사이 짧게 기다린다(50ms, 150ms)
+순서를 놓친 경로까지 덮음. 두 처리 모두 같은 요청을 다시 받아도 결과가 하나라 안전
+경합이 심하면 대기가 늘어남
+#opt B
+결제 승인 반영에만 둔다
+PG 승인 뒤 반영이 늦어지는 것만 막음
+주문 생성 실패는 그대로 응답
+#opt C
+두지 않는다
+단순
+교착이 나면 바로 실패
+#rec A
+#reason (질문에 따로 적은 추천 이유 없음)
+#choice A
+#answer "b, a, a, a, a" 중 넷째, 추천안
+#apply A: `LockConflictRetry.run`이 스프링 `PessimisticLockingFailureException`(교착 `DeadlockLoserDataAccessException`, 잠금 대기 초과 `CannotAcquireLockException`)일 때만 처음 + 최대 2번, 50·150ms 쉼, 경고 로그·재시도 수(`retryCount`). 이미 트랜잭션 안에서 부르면 다시 하지 않음(되돌림 표시된 트랜잭션). 주문 생성은 `@Transactional`을 빼고 안에서 `TransactionTemplate`(기본 RC)으로 열어 재시도(요청 키 검사는 트랜잭션 밖에서 한 번, 같은 요청 키라 주문 하나). 결제는 PG 호출 뒤 T2만 재시도(PG 재호출 없음, `apply`가 이미 반영된 결제는 건드리지 않음). 끝내 실패하면 결제는 승인 요청 중으로 남아 결과 불명 조회 배치·웹훅이 반영. 시험: `LockConflictRetryTest` 4개, `MemberStockLockOrderTest.applyRetriedAfterDeadlock`(T2에 교착 1번 → 재시도 1, PG 1번, 알림 2건, 출고 요청), `pgApprovedButApplyRolledBackRecovers`(재시도 대상이 아닌 오류로 T2가 되돌려지면 재고·알림·출고 요청 없음 → 조회 배치 두 번 돌려도 한 번만 반영).
+@@IM-974
+#title 복구 가능한 오류 응답
+#target `ErrorCode.LOCK_CONFLICT_RETRY`(새), `GlobalExceptionHandler`
+#what
+경위·질문 목록은 IM-970.
+IM-974 복구 가능한 오류 응답
+무엇을 정하나: 재시도 뒤에도 교착·잠금 대기 초과로 실패했을 때 고객에게 줄 응답을 정합니다.
+#ex
+지금은 주문 B가 500 "서버 오류"로 끝납니다. 바꾸면 화면이 "잠시 후 다시 시도해 주세요"라고 안내할 수 있습니다.
+#opt A
+409와 새 오류 코드 `LOCK_CONFLICT_RETRY`
+다른 충돌 응답(행 버전 충돌 409)과 같은 성격. 같은 요청 키로 다시 보내면 안전
+오류 코드가 하나 늘어남
+#opt B
+503과 같은 새 코드
+"일시적 장애"라는 뜻에 맞음
+화면이 503을 서버 장애로 볼 수 있음
+#opt C
+500 그대로
+변경 없음
+화면이 다시 시도할지 판단할 수 없음
+#rec A
+#reason (질문에 따로 적은 추천 이유 없음)
+#choice A
+#answer "b, a, a, a, a" 중 다섯째, 추천안
+#apply A: 공통 예외 처리기가 `PessimisticLockingFailureException`을 409 `LOCK_CONFLICT_RETRY`("요청이 몰려 처리하지 못했습니다. 잠시 후 다시 시도하세요.")로, 원인 문장은 로그만. 모든 API에 적용(재시도가 없는 경로도 500 대신 409). 시험 `ErrorResponseTest.lockConflictIs409Retry`(1213·1205 둘 다). 화면(고객·관리자 앱)의 안내 문구는 프론트엔드 넘김.

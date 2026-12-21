@@ -104,6 +104,14 @@
            FOR UPDATE OF m
     </select>
 
+    <!-- 재고 행을 잡기 전 회원 행 공유 잠금 (회원 → 재고 순서, 구현 IM-970 B·IM-971 A). 회원 ID 순 -->
+    <select id="lockSharedBeforeStock" resultType="long">
+        SELECT MEMBER_ID FROM MBR_MEMBER
+         WHERE MEMBER_ID IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY MEMBER_ID
+           FOR SHARE
+    </select>
+
     <select id="findGradeOrderSn" resultType="int">
         SELECT GRADE_ORDER_SN FROM MBR_GRADE
          WHERE GRADE_CD = #{gradeCd} AND USE_YN = 'Y' AND APPLY_START_DT &lt;= #{today}

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -67,8 +68,11 @@ public class TransferDeliverySupport implements TransferOutcomeHandler {
             orderIds.add(i.orderId);
             requestIds.add(i.shipmentRequestId);
         }
-        for (Long id : orderIds) orders.lockOrder(id);
+        List<OrderShipmentOrder> locked = new ArrayList<>();
+        for (Long id : orderIds) locked.add(orders.lockOrder(id));
         if (!requestIds.isEmpty()) mapper.lockRequests(requestIds);
+        // 창고 이동 도착은 이 뒤에 재고 행을 잡고 검수 부족이면 공급 곤란 통지(회원 FK 행)를 넣는다: 회원 행을 먼저 (구현 IM-971 A)
+        orders.lockMembersBeforeStock(locked);
     }
 
     @Override

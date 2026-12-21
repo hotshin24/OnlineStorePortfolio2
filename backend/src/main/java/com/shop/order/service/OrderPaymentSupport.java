@@ -36,8 +36,11 @@ public class OrderPaymentSupport {
     private final OrderRecords records;
 
     private final BusinessCalendar calendar;
+    private final com.shop.member.service.MemberLockSupport memberLocks;
 
-    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar) {
+    public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
+                               com.shop.member.service.MemberLockSupport memberLocks) {
+        this.memberLocks = memberLocks;
         this.calendar = calendar;
         this.mapper = mapper;
         this.stock = stock;
@@ -72,6 +75,9 @@ public class OrderPaymentSupport {
             hist(it, "PAID", "PAYMENT_APPROVED", paymentId, null, now);
             ids.add(it.orderItemId);
         }
+        // 재고 행보다 회원 행을 먼저 잡는다: 아래 알림 행 INSERT가 회원 행을 공유 잠금으로 확인하므로, 같은 회원의 주문 생성(회원 → 재고)과
+        // 순서를 맞춰 교착을 막는다 (구현 IM-970 B). 알림 요청은 같은 트랜잭션 그대로 (IM-230 A)
+        memberLocks.lockSharedBeforeStock(o.memberId);
         stock.allocate(ids);
         notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
     }

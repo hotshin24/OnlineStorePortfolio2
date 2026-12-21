@@ -37,6 +37,13 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.CONFLICT, ErrorCode.ROW_VERSION_CONFLICT, "다른 사용자가 먼저 수정했습니다. 새로 불러온 뒤 다시 시도하세요.");
     }
 
+    /** 교착(1213)·잠금 대기 초과(1205): 다시 시도할 수 있는 충돌 (구현 IM-974 A) */
+    @ExceptionHandler(org.springframework.dao.PessimisticLockingFailureException.class)
+    public ProblemDetail lockConflict(org.springframework.dao.PessimisticLockingFailureException e) {
+        log.warn("잠금 충돌: {}", e.getMostSpecificCause().getMessage());
+        return problem(HttpStatus.CONFLICT, ErrorCode.LOCK_CONFLICT_RETRY, "요청이 몰려 처리하지 못했습니다. 잠시 후 다시 시도하세요.");
+    }
+
     @ExceptionHandler(DuplicateKeyException.class)
     public ProblemDetail duplicate(DuplicateKeyException e) {
         log.warn("UK 중복: {}", e.getMostSpecificCause().getMessage());

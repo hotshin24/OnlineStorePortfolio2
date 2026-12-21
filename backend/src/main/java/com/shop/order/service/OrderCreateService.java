@@ -58,10 +58,12 @@ public class OrderCreateService {
     private final Clock clock;
     private final com.shop.member.service.MemberAddressService addresses;
     private final SecureRandom random = new SecureRandom();
+    private final org.springframework.transaction.support.TransactionTemplate tx;
 
     public OrderCreateService(OrderMapper mapper, MemberOrderSupport members, ProductOrderService products,
                               StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderPolicy props, Clock clock,
-                              com.shop.member.service.MemberAddressService addresses) {
+                              com.shop.member.service.MemberAddressService addresses, org.springframework.transaction.PlatformTransactionManager tm) {
+        this.tx = new org.springframework.transaction.support.TransactionTemplate(tm);
         this.mapper = mapper;
         this.members = members;
         this.products = products;
@@ -76,7 +78,10 @@ public class OrderCreateService {
     /** 만든 주문(created=true) 또는 같은 요청 키로 이미 만든 주문(created=false)의 주문번호 */
     public record Result(String orderNo, boolean created) {}
 
-    @Transactional
+    /**
+     * 트랜잭션은 안에서 연다: 교착·잠금 대기 초과면 트랜잭션 전체를 다시 실행한다 (구현 IM-973 A). 같은 요청 키라 다시 실행해도 주문은 하나.
+     * 호출자가 이미 트랜잭션 안이면 거기에 합류하고 다시 시도하지 않는다.
+     */
     public Result create(long memberId, SalesChannel channel, String requestKey, String requestIp, OrderCreateRequest req) {
         if (requestKey == null || !REQUEST_KEY.matcher(requestKey).matches())
             throw new BusinessException(ErrorCode.ORDER_REQUEST_KEY_REQUIRED, "주문 요청 키 헤더 Idempotency-Key(영문·숫자·-·_ 8~64자)가 필요합니다.");
@@ -84,7 +89,7 @@ public class OrderCreateService {
         for (OrderCreateRequest.Line l : req.items())
             if (!seen.add(l.skuId())) throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 상품을 두 줄로 담을 수 없습니다. SKU " + l.skuId());
 
-        return ActorContext.callAs(Actor.member(memberId), () -> {
+        return com.shop.common.persistence.LockConflictRetry.run("주문 생성", () -> tx.execute(st -> ActorContext.callAs(Actor.member(memberId), () -> {
             LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
             LocalDate today = now.toLocalDate();
 
@@ -151,7 +156,7 @@ public class OrderCreateService {
             // ⑦ 재고 예약은 마지막 (8-2 A). 품절이면 예외로 주문 전체가 되돌아간다
             stock.reserve(reserve);
             return new Result(order.orderNo, true);
-        });
+        })));
     }
 
     // ---------------------------------------------------------------- 금액 미리 보기 (구현 IM-490 A)

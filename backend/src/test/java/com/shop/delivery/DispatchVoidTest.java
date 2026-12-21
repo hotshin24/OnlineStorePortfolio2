@@ -3,6 +3,7 @@ package com.shop.delivery;
 import com.shop.notification.NotificationTestSupport;
 import com.shop.notification.service.NotificationSender;
 import com.shop.common.crypto.FieldCipher;
+import com.shop.NotificationInsertHook;
 import com.shop.TestcontainersConfiguration;
 import com.shop.batch.BatchRunRow;
 import com.shop.common.actor.Actor;
@@ -55,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, DispatchVoidTest.Clocks.class})
+@Import({TestcontainersConfiguration.class, com.shop.NotificationInsertHook.class, DispatchVoidTest.Clocks.class})
 class DispatchVoidTest {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -603,5 +604,44 @@ class DispatchVoidTest {
             stockMoved(-1, 0);
             assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         }
+    }
+
+    // ---------------------------------------------------------------- 회원 → 재고 잠금 순서 (구현 IM-970 B~IM-971 A, 3번 세션)
+
+    /** 같은 회원이 코트 블랙 M(SKU 1) 1벌을 새로 주문한다 (금액은 서버 미리 보기). 주문번호 */
+    private String intruderOrder() {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                "101동 1001호", "DOOR", null, null, null, null);
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 1));
+        long amt = orders.quote(MEMBER, SalesChannel.APP, new com.shop.order.service.OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
+        return orders.create(MEMBER, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, amt, ad, "TERMS-2026-11")).orderNo();
+    }
+
+    /** SKU 1 현재고마다 예약·할당 = 진행 중 확보 합계 */
+    private void assertSku1StockMatchesCommitments() {
+        assertThat(jdbc.queryForList("""
+                SELECT s.STOCK_ID FROM INV_STOCK s LEFT JOIN INV_STOCK_COMMITMENT c ON c.STOCK_ID = s.STOCK_ID
+                 WHERE s.SKU_ID = 1 GROUP BY s.STOCK_ID, s.RESERVED_QTY, s.ALLOCATED_QTY
+                HAVING s.RESERVED_QTY <> COALESCE(SUM(CASE WHEN c.STOCK_COMMITMENT_STATUS_CD = 'RESERVED' THEN c.REMAINING_COMMITTED_QTY END), 0)
+                    OR s.ALLOCATED_QTY <> COALESCE(SUM(CASE WHEN c.STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' THEN c.REMAINING_COMMITTED_QTY END), 0)""")).isEmpty();
+    }
+
+    private static void assertBothOk(String what, NotificationInsertHook.Race r) {
+        System.out.println("[잠금 순서] " + what + ": " + r);
+        assertThat(r.holder().error()).as(what + " 처리 오류").isNull();
+        assertThat(r.intruder().error()).as("같은 회원 새 주문 오류").isNull();
+        assertThat(r.retries()).as("교착 재시도 없이 (잠금 순서로 해결)").isZero();
+    }
+
+    @Test
+    @DisplayName("잠금 순서: 출고 확정 무효가 출고 취소 안내 INSERT 직전에 있을 때 같은 회원이 같은 SKU를 새로 주문해도 교착 없이 둘 다 성공")
+    void voidVersusSameMemberOrder() throws Exception {
+        Shipped s = shipped(1, 1);
+        NotificationTestSupport.deliver(ntfSender, jdbc, ntfCipher, s.orderId(), "DLV_SHIPPED:" + s.shipmentId());
+        NotificationInsertHook.Race r = NotificationInsertHook.race("DLV_DISPATCH_VOIDED", NotificationInsertHook.Mode.PAUSE_BEFORE,
+                () -> voidAll(s.shipmentId(), true).shipmentStatusCd(), this::intruderOrder);
+        assertBothOk("출고 확정 무효", r);
+        assertThat(r.holder().value()).isEqualTo("DISPATCH_VOIDED");
+        assertSku1StockMatchesCommitments();
     }
 }

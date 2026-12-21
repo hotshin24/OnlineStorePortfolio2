@@ -35,8 +35,10 @@ public class MemberAddressService {
     private final FieldCipher cipher;
     private final Hasher hasher;
     private final MemberPolicy policy;
+    private final MemberLockSupport memberLocks;
 
-    public MemberAddressService(DeliveryAddressMapper mapper, FieldCipher cipher, Hasher hasher, MemberPolicy policy) {
+    public MemberAddressService(DeliveryAddressMapper mapper, FieldCipher cipher, Hasher hasher, MemberPolicy policy, MemberLockSupport memberLocks) {
+        this.memberLocks = memberLocks;
         this.mapper = mapper;
         this.cipher = cipher;
         this.hasher = hasher;
@@ -97,6 +99,9 @@ public class MemberAddressService {
     @Transactional
     public long create(long memberId, Input in) {
         return ActorContext.callAs(Actor.member(memberId), () -> {
+            // 회원 행 → 회원 상세 순서: 주문 생성(회원 행 배타 → 저장 배송지 사용 때 회원 상세)과 같게. 배송지 INSERT의 회원 FK 확인이 회원 행을 잡으므로
+            // 회원 상세를 먼저 잡으면 같은 회원의 주문 생성과 교착한다 (구현 IM-972 A)
+            memberLocks.lockShared(memberId);
             long def = lockDetail(memberId);
             if (mapper.countByMember(memberId) >= policy.deliveryAddressMaxCount())
                 throw new BusinessException(ErrorCode.DELIVERY_ADDRESS_LIMIT_EXCEEDED,

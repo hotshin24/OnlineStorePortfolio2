@@ -38,10 +38,39 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, AddressBookTest.InsertPause.class})
 class AddressBookTest {
 
     static final String CH = "X-Sales-Channel";
+
+    /** 배송지 INSERT 직전에 멈추는 훅 (잠금 순서 시험, 구현 IM-972 A) */
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class InsertPause {
+        static volatile java.util.concurrent.CountDownLatch reached, release;
+
+        @org.springframework.context.annotation.Bean
+        static org.springframework.beans.factory.config.BeanPostProcessor pauseAddressInsert() {
+            return new org.springframework.beans.factory.config.BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String name) {
+                    if (!(bean instanceof com.shop.member.mapper.DeliveryAddressMapper target)) return bean;
+                    return java.lang.reflect.Proxy.newProxyInstance(target.getClass().getClassLoader(), new Class<?>[]{com.shop.member.mapper.DeliveryAddressMapper.class}, (px, m, args) -> {
+                        java.util.concurrent.CountDownLatch in = reached, rel = release;
+                        if (in != null && "insert".equals(m.getName())) {
+                            reached = null;
+                            in.countDown();
+                            rel.await(15, java.util.concurrent.TimeUnit.SECONDS);
+                        }
+                        try {
+                            return m.invoke(target, args);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
+                }
+            };
+        }
+    }
     static final String PW = "Shop!2026pw";
 
     @Autowired MockMvc mvc;
@@ -49,6 +78,7 @@ class AddressBookTest {
     @Autowired FakeIdentityVerificationClient idv;
     @Autowired MemberAddressService addresses;
     @Autowired PlatformTransactionManager tm;
+    @Autowired com.shop.member.service.MemberOrderSupport memberOrders;
 
     record Member(long id, String access) {}
 
@@ -196,5 +226,37 @@ class AddressBookTest {
         for (int i = 0; i < 18; i++) add(m, "F" + i, false);
         Long skipped = tx.execute(s -> addresses.useForOrder(m.id(), null, true, in, at));
         assertThat(skipped).isNull();   // 20개라 저장만 건너뜀
+    }
+
+    @Test
+    @DisplayName("잠금 순서 (구현 IM-972 A): 배송지 등록이 INSERT 직전에 있을 때 같은 회원의 주문(회원 행 → 저장 배송지 사용)이 와도 교착 없이 둘 다 성공")
+    void addOrderWhileAddressCreate() throws Exception {
+        Member m = join();
+        long home = add(m, "Home", false);
+        MemberAddressService.Input in = new MemberAddressService.Input("Office", "새수령인", "010-2222-3333", "04524", "서울특별시 중구 세종대로 110",
+                null, "12층", "1114010300", "DOOR", null, null, null, false);
+        TransactionTemplate tx = new TransactionTemplate(tm);
+        java.util.concurrent.CountDownLatch reached = new java.util.concurrent.CountDownLatch(1), release = new java.util.concurrent.CountDownLatch(1);
+        InsertPause.release = release;
+        InsertPause.reached = reached;
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<Long> create = ex.submit(() -> addresses.create(m.id(), in));
+            assertThat(reached.await(20, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            // 주문 생성과 같은 순서: 회원 행 배타 잠금 → 저장 배송지 사용(회원 상세 잠금)
+            java.util.concurrent.Future<?> order = ex.submit(() -> tx.executeWithoutResult(st -> {
+                memberOrders.lockForOrder(m.id(), LocalDate.of(2026, 12, 20));
+                addresses.useForOrder(m.id(), home, false, in, LocalDateTime.of(2026, 12, 20, 9, 0));
+            }));
+            Thread.sleep(1500);
+            release.countDown();
+            assertThat(create.get(30, java.util.concurrent.TimeUnit.SECONDS)).isNotNull();
+            order.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            release.countDown();
+            InsertPause.reached = null;
+            ex.shutdownNow();
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DELIVERY_ADDRESS WHERE MEMBER_ID = ?", Integer.class, m.id())).isEqualTo(2);
     }
 }

@@ -315,6 +315,8 @@ public class WarehouseWorkService {
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고 요청 상품 " + itemId + "이 다른 처리에서 바뀌었습니다.");
         int eventCnt = it.outOfStockEventCnt + 1;
         // ② 재고 확보 해제 + 현장 발견 예외. 일반 주문 확보는 주문 상품으로 찾는다 (IC-483 A ②)
+        //    재고 행보다 회원 행을 먼저: 뒤의 공급 곤란 통지가 회원 행을 공유 잠금으로 확인한다 (구현 IM-971 A)
+        orders.lockMembersBeforeStock(List.of(o));
         commitments.release(List.of(new ReleaseLine(it.orderItemId, qty, key)), ReleaseReason.OUT_OF_STOCK);
         // ③ 주문 상품
         List<OrderShipmentItem> oItems = orders.lockItems(o.orderId);
@@ -450,6 +452,11 @@ public class WarehouseWorkService {
         TreeMap<Long, OrderShipmentOrder> out = new TreeMap<>();
         for (Long orderId : orderIds) out.put(orderId, orders.lockOrder(orderId));
         return out;
+    }
+
+    /** 잠근 주문들의 회원 행 공유 잠금 (재고 잠금 전, 구현 IM-971 A). 출고 확정 무효가 부른다 */
+    public void lockMembersBeforeStock(TreeMap<Long, OrderShipmentOrder> byOrder) {
+        orders.lockMembersBeforeStock(byOrder.values());
     }
 
     /** 같은 주문이거나 배송지 해시·수령인·휴대폰 해시가 같으면 같은 주소 (주문 OC-102 A 배송지 해시) */
@@ -638,7 +645,8 @@ public class WarehouseWorkService {
             return WorkResult.blocked(reason, message);
         }
 
-        // 재고 출고 차감 (IM-68 A) → 운송장 상품의 확보 ID (DC-75 A)
+        // 재고 출고 차감 (IM-68 A) → 운송장 상품의 확보 ID (DC-75 A). 재고 행보다 회원 행을 먼저 (뒤의 출고 안내, 구현 IM-971 A)
+        orders.lockMembersBeforeStock(byOrder.values());
         Map<Long, Long> commitments = stock.ship(shipmentId, s.warehouseId, shipLines, now);
         Map<Long, Integer> qtyByRequestItem = new TreeMap<>();
         for (ShipmentLine l : lines) {

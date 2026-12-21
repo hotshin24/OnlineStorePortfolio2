@@ -115,7 +115,8 @@ public class DispatchVoidService {
         List<ShipmentLine> lines = all.stream().filter(l -> ids.contains(l.shipmentWaybillId)).toList();
         List<String> remaining = mapper.findValidWaybills(shipmentId).stream().filter(w -> !ids.contains(w.shipmentWaybillId)).map(w -> w.trackingNo).toList();
 
-        // 재고: 실물은 정상으로 돌아오고 같은 주문에 다시 할당 (IM-825 A)
+        // 재고: 실물은 정상으로 돌아오고 같은 주문에 다시 할당 (IM-825 A). 재고 행보다 회원 행을 먼저 (뒤의 출고 취소 안내, 구현 IM-971 A)
+        work.lockMembersBeforeStock(byOrder);
         stock.reverse(shipmentId, lines.stream().map(l -> new ReverseLine(l.shipmentWaybillId, l.shipmentRequestId, l.shipmentRequestItemId, l.packedQty,
                 WarehouseWorkService.ledgerReason(l.shipmentRequestReasonCd), l.stockCommitmentId)).toList(), desc, now);
 

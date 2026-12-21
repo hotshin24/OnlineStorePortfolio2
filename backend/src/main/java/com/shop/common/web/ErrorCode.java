@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
+    LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전 (구현 IM-974 A)
     DUPLICATE(HttpStatus.CONFLICT),                     // UK 중복
     CONSTRAINT_VIOLATION(HttpStatus.UNPROCESSABLE_CONTENT), // CHECK·FK 등 DB 제약 위반 (앱 검사가 놓친 것)
     INVALID_REQUEST(HttpStatus.BAD_REQUEST),            // 요청 값 검증 실패

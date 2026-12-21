@@ -34,6 +34,12 @@ class ErrorResponseTest {
         @GetMapping("/test/conflict")
         void conflict() { throw new RowVersionConflictException("SYS_CODE_GROUP", 1L); }
 
+        @GetMapping("/test/deadlock")
+        void deadlock() { throw new org.springframework.dao.DeadlockLoserDataAccessException("Deadlock found", null); }
+
+        @GetMapping("/test/lock-wait")
+        void lockWait() { throw new org.springframework.dao.CannotAcquireLockException("Lock wait timeout exceeded"); }
+
         @GetMapping("/test/check")
         void check() {
             throw new DataIntegrityViolationException("x",
@@ -47,6 +53,15 @@ class ErrorResponseTest {
         mvc.perform(get("/test/conflict"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
+    }
+
+    @Test
+    @DisplayName("교착·잠금 대기 초과는 409 LOCK_CONFLICT_RETRY (구현 IM-974 A)")
+    void lockConflictIs409Retry() throws Exception {
+        for (String path : java.util.List.of("/test/deadlock", "/test/lock-wait"))
+            mvc.perform(get(path))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("LOCK_CONFLICT_RETRY"));
     }
 
     @Test
