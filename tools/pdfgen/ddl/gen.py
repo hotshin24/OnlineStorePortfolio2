@@ -10,7 +10,7 @@ import os, re, sys, hashlib, datetime, pprint
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'util'))
 from model import load_all, ACTOR_TYPES, LATER
-from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE
+from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE, NAME_OVERRIDE
 
 DDL = os.path.dirname(os.path.abspath(__file__))
 # V 파일 이름: 도메인 통합(DG-4 A) 뒤 테이블 접두어를 따른다. 대응 파일 키(sql_CMM.py 등)는 원본 모듈 이름 그대로
@@ -51,9 +51,10 @@ def comment(ko, en, desc, limit):
 LONG = []
 def nm(full, tn):
     # 정의서에 이름이 없는 자동 제약 이름: MY-6 A 약어로 줄이고, 그래도 넘으면 앞부분 + 해시 6자 (정의서에 없는 이름이라 약어 사전은 고치지 않는다)
-    try: return short_name(full, tn)
+    try: s = short_name(full, tn)
     except AssertionError:
-        s = full[:57] + '_' + H(full)[:6]; LONG.append((full, s)); return s
+        s = full[:57] + '_' + H(full)[:6]; LONG.append((full, s))
+    return NAME_OVERRIDE.get(s, s)  # 명명규칙 승인 이름 (util/mysql.py)
 
 
 def q(v): return "'" + v.replace("'", "''") + "'"
@@ -125,7 +126,7 @@ class Gen:
             name, ko, en, typ, null, dflt, cons, desc = c[:8]
             parts = split_top(str(cons))
             col = f'  {name} {typ}'
-            if binary_collation(name, typ): col += ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin'
+            if binary_collation(name, typ, tn): col += ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin'
             g = next((p for p in parts if p.startswith('생성 컬럼')), None)
             if g:
                 # 대응 파일 GEN에 키가 있으면 그 식이 먼저다(설명의 식에 따옴표 없는 코드 값이 든 경우, 재고 RUN_OUTCOME_CD)

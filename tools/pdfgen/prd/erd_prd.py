@@ -75,9 +75,9 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#e1d5e7|#
 POS = {
     'PRD_STYLE': (1100, 560, 340, 90), 'PRD_STYLE_CONTENT': (1110, 380, 280, SH), 'PRD_STYLE_SALE_DETAIL': (1480, 190, 280, SH), 'PRD_STYLE_COLOR': (1120, 860, SW, SH), 'PRD_SKU': (1120, 1120, SW, SH), 'PRD_SET_COMPONENT': (1120, 1300, SW, SH),
     'PRD_BRAND': (450, 380, SW, SH), 'PRD_SEASON': (450, 520, SW, SH), 'PRD_CATEGORY': (450, 660, SW, SH), 'PRD_COLOR': (450, 860, SW, SH),
-    'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2550, 460, SW, SH), 'PRD_PRICE_END_CHANGE': (2550, 640, SW, SH),
-    'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH), 'PRD_STYLE_MEDIA_USAGE': (2550, 1000, SW, SH),
-    'PRD_FABRIC': (2450, 180, SW, SH), 'PRD_SALES_DAILY_STAT': (1850, 1120, SW, SH), 'PRD_SEARCH_INDEX_OUTBOX': (1850, 1300, SW, 70),
+    'PRD_STYLE_FABRIC': (1850, 180, SW, SH), 'PRD_STYLE_FUNCTIONAL_CLAIM': (1850, 320, SW, SH), 'PRD_PRICE_HIST': (1850, 460, SW, SH), 'PRD_PRICE_CHANGE_REQUEST': (2550, 460, SW, SH), 'PRD_PRICE_APPLY_END_CHANGE': (2550, 640, SW, SH),
+    'PRD_STYLE_RELATION': (1850, 600, SW, SH), 'PRD_STYLE_DISPLAY_CONTENT_HIST': (1850, 740, SW, SH), 'PRD_STYLE_MEDIA': (1850, 900, SW, SH), 'PRD_STYLE_MEDIA_USAGE': (2550, 1000, SW, SH),
+    'PRD_FABRIC': (2450, 180, SW, SH), 'PRD_SKU_SALES_DAILY_STAT': (1850, 1120, SW, SH), 'PRD_SEARCH_INDEX_OUTBOX': (1850, 1300, SW, 70),
     'SYS_ADMIN_USER': (2550, 320, SW, SH), 'MBR_PREFERENCE': (-150, 660, SW, SH),
     'MBR_WISHLIST_ITEM': (450, 1010, SW, SH), 'MBR_RECENTLY_VIEWED_ITEM': (450, 1150, SW, SH),
     'MBR_RESTOCK_NOTIFICATION_REQUEST': (450, 1290, SW, SH), 'MBR_LAUNCH_NOTIFICATION_REQUEST': (450, 1430, SW, SH),  # 회원 C-249 A
@@ -97,20 +97,20 @@ ROUTE = {
     ('PRD_PRICE_CHANGE_REQUEST', 'SYS_ADMIN_USER', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),
     ('PRD_PRICE_CHANGE_REQUEST', 'SYS_ADMIN_USER', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
     ('PRD_PRICE_HIST', 'PRD_STYLE_COLOR'): ([], '', (0.5, 0)),
-    ('PRD_SALES_DAILY_STAT', 'PRD_STYLE_COLOR'): ([], '', (0.72, 0)),  # PC-302 A 복합 FK, 선 이름이 위시리스트 가격 이력 이름과 겹치지 않게
+    ('PRD_SKU_SALES_DAILY_STAT', 'PRD_STYLE_COLOR'): ([], '', (0.72, 0)),  # PC-302 A 복합 FK, 선 이름이 위시리스트 가격 이력 이름과 겹치지 않게
     ('PRD_SET_COMPONENT', 'SYS_ADMIN_USER'): ([(1360, 1420), (2450, 1420), (2450, 369)], 'exitX=0.8;exitY=1;entryX=0;entryY=0.85;', (0.6, 0)),  # PC-154 A: 구성 확인 관리자, 미디어 열과 아웃박스 아래 통로로 (2026-12-04)
     ('PRD_STYLE_MEDIA', 'SYS_ADMIN_USER'): ([(2500, 912), (2500, 337)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.3;', (0.6, 0)),  # PC-172 A: 미디어 검수 관리자 (2026-12-04)
     ('PRD_STYLE_MEDIA_USAGE', 'SYS_ADMIN_USER'): ([(2890, 1029), (2890, 366)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.8;', (0.6, 0)),  # PC-178 A: 게시 건 등록 관리자 (2026-12-04)
-    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),  # PC-184 A: 직전·충돌 때 본 요청은 오른쪽 선 (2026-12-04)
-    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
-    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', True): ([(2195, 660), (2195, 565), (2100, 565)], 'exitX=0;exitY=0.35;entryX=0.833;entryY=1;', (-0.2, 0)),  # PC-189 A: 할인 한도 근거 정가 행은 점선, 스타일 연관 상자를 피해 가격 이력 아래 통로로
-    ('PRD_PRICE_END_CHANGE', 'PRD_PRICE_HIST', False): ([(2225, 685), (2225, 540), (2135, 540)], 'exitX=0;exitY=0.78;entryX=0.95;entryY=1;', (-0.2, 0)),
-    ('PRD_PRICE_END_CHANGE', 'SYS_ADMIN_USER'): ([(2905, 657), (2905, 332)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.2;', (0.3, 0)),  # PC-183 A: 철회 관리자, 게시 건 선 바깥 통로
+    ('PRD_PRICE_APPLY_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', True): ([], 'exitX=0.3;exitY=0;entryX=0.3;entryY=1;', (-0.5, 0)),  # PC-184 A: 직전·충돌 때 본 요청은 오른쪽 선 (2026-12-04)
+    ('PRD_PRICE_APPLY_END_CHANGE', 'PRD_PRICE_CHANGE_REQUEST', False): ([], 'exitX=0.7;exitY=0;entryX=0.7;entryY=1;', (0.5, 0)),
+    ('PRD_PRICE_APPLY_END_CHANGE', 'PRD_PRICE_HIST', True): ([(2195, 660), (2195, 565), (2100, 565)], 'exitX=0;exitY=0.35;entryX=0.833;entryY=1;', (-0.2, 0)),  # PC-189 A: 할인 한도 근거 정가 행은 점선, 스타일 연관 상자를 피해 가격 이력 아래 통로로
+    ('PRD_PRICE_APPLY_END_CHANGE', 'PRD_PRICE_HIST', False): ([(2225, 685), (2225, 540), (2135, 540)], 'exitX=0;exitY=0.78;entryX=0.95;entryY=1;', (-0.2, 0)),
+    ('PRD_PRICE_APPLY_END_CHANGE', 'SYS_ADMIN_USER'): ([(2905, 657), (2905, 332)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.2;', (0.3, 0)),  # PC-183 A: 철회 관리자, 게시 건 선 바깥 통로
     ('PRD_BRAND', 'SYS_ADMIN_USER'): ([(430, 400), (430, 90), (2700, 90)], 'exitX=0;exitY=0.35;entryX=0.5;entryY=0;', (-0.2, 0)),  # PC-229 A: 브랜드 담당 관리자, 관리 분류 선 안쪽 통로 (2026-12-05)
     ('PRD_SEASON', 'SYS_ADMIN_USER'): ([(405, 540), (405, 80), (2730, 80)], 'exitX=0;exitY=0.35;entryX=0.6;entryY=0;', (-0.2, 0)),  # PC-236·PC-242 A: 시즌 담당·계획 확정 관리자 (2026-12-05). 왼쪽 세 선은 아래 상자일수록 바깥(x 작게, y 위로)·오른쪽 끝도 바깥으로 겹치지 않게
     ('PRD_COLOR', 'SYS_ADMIN_USER'): ([(355, 880), (355, 60), (2790, 60)], 'exitX=0;exitY=0.35;entryX=0.8;entryY=0;', (0.3, 0)),  # PC-250·PC-253 A: 컬러 승인·담당 관리자 (2026-12-05). 왼쪽 네 선은 아래 상자일수록 바깥(x 작게, y 위로)
     ('PRD_CATEGORY', 'SYS_ADMIN_USER'): ([(380, 666), (380, 70), (2760, 70)], 'exitX=0;exitY=0.1;entryX=0.7;entryY=0;', (-0.2, 0)),  # PC-217·PC-218 A: 담당·검토 관리자, 왼쪽 바깥과 맨 위 통로 (2026-12-04)
-    ('PRD_DISPLAY_CONTENT_HIST', 'SYS_ADMIN_USER'): ([(2490, 755), (2490, 329)], 'exitX=1;exitY=0.26;entryX=0;entryY=0.15;', (-0.62, 0)),  # PC-201 A: 작성·승인 관리자, 미디어 선 왼쪽 통로 (2026-12-04)
+    ('PRD_STYLE_DISPLAY_CONTENT_HIST', 'SYS_ADMIN_USER'): ([(2490, 755), (2490, 329)], 'exitX=1;exitY=0.26;entryX=0;entryY=0.15;', (-0.62, 0)),  # PC-201 A: 작성·승인 관리자, 미디어 선 왼쪽 통로 (2026-12-04)
     ('MBR_WISHLIST_ITEM', 'PRD_PRICE_HIST'): ([(1650, 1027), (1650, 500)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.69;', (0, 0)),  # 회원 C-214 A: 찜 당시 가격 이력, 가운데 열을 피해 오른쪽 통로로 (2026-12-02)
 }
 # 자기 참조 고리: 테이블 → (꺾는 점, 나가고 들어가는 위치)
@@ -121,8 +121,8 @@ SELF = {
     'PRD_COLOR': ([(495, 948), (555, 948)], 'exitX=0.15;exitY=1;entryX=0.35;entryY=1;'),  # PC-252 A 후속 컬러
     'PRD_PRICE_HIST': ([(1940, 425), (2060, 425)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),
     'PRD_STYLE_MEDIA': ([(1940, 870), (2060, 870)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),  # PC-170 A 원천·교체 대상
-    'PRD_DISPLAY_CONTENT_HIST': ([(1940, 715), (2060, 715)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),  # PC-200 A 교체한 다음 버전
-    'PRD_PRICE_END_CHANGE': ([(2640, 740), (2760, 740)], 'exitX=0.3;exitY=1;entryX=0.7;entryY=1;'),  # PC-190 A 재요청의 원래 행
+    'PRD_STYLE_DISPLAY_CONTENT_HIST': ([(1940, 715), (2060, 715)], 'exitX=0.3;exitY=0;entryX=0.7;entryY=0;'),  # PC-200 A 교체한 다음 버전
+    'PRD_PRICE_APPLY_END_CHANGE': ([(2640, 740), (2760, 740)], 'exitX=0.3;exitY=1;entryX=0.7;entryY=1;'),  # PC-190 A 재요청의 원래 행
 }
 
 def summary_cells():

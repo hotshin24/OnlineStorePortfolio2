@@ -59,6 +59,7 @@ for r in DCT: assert len(r[0]) <= 50
 assert len({(r[1], r[2]) for r in DCT}) == len(DCT), '같은 (테이블, 컬럼)이 두 번'
 G.append(MODE_G)
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = ({x[0] for x in G} | {'DATA_CHANGE_TARGET', 'SYSTEM_POLICY'}) & set().union(*[set(o) for o in OTHERS])
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 이름을 준다)'
 ALL = [v for o in OTHERS for v in o.values()] + EXTRA

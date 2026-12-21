@@ -30,7 +30,7 @@ for t in O.T:
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보)
 # 창고·로케이션 마스터는 IC-381 A로 창고(공급·정산 묶음)에서 정의한다. 재고 컬럼의 FK(IC-352 B)는 그대로라 다른 도메인 상자로 FK 선을 그린다.
 # 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK(IC-389 A)는 선이 겹쳐 drawio에 그리지 않는다 (NODRAW, mmd에는 있음).
-NODRAW = {('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'SCM_WAREHOUSE'), ('INV_FREEBIE_STOCK', 'SCM_LOCATION')}
+NODRAW = {('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE'), ('INV_SUPPLY_STOCK', 'SCM_WAREHOUSE'), ('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE_LOCATION')}
 REF = []  # 사은품·운영자재 품목은 2026-12-12 IC-525 A로 FK(`SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`)가 되어 RELS로 그린다
 for ch, col, p in REF:
     assert any(c[0] == col for c in _cols(BY[ch])), (ch, col)
@@ -70,7 +70,7 @@ GRP_COLOR = ['#dae8fc|#6c8ebf', '#d5e8d4|#82b366', '#fff2cc|#d6b656', '#f8cecc|#
 Y0 = 200
 POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     # 다른 도메인 (왼쪽): 현재고의 창고·품목
-    'SCM_LOCATION': (-260, 200, SW, SH), 'PRD_SKU': (-260, 336, SW, SH),
+    'SCM_WAREHOUSE_LOCATION': (-260, 200, SW, SH), 'PRD_SKU': (-260, 336, SW, SH),
     # 창고·로케이션 (공급·정산 묶음 상자, IC-381 A): 로케이션 왼쪽
     'SCM_WAREHOUSE': (-700, 200, SW, SH),
     # 오른쪽 끝: 사은품·운영자재 (IC-43 B). 현재고는 예외·입고 예정 옆, 원장·월말 스냅샷은 그 오른쪽, WMS 품목 마스터는 위아래
@@ -120,10 +120,10 @@ ROUTE = {
     ('INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'FROM_INBOUND_PLAN_ID'): ([(1596, 779)], 'exitX=1;exitY=0.33;entryX=0.3;entryY=1;', (0.75, 0)),
     ('INV_STOCK_COMMITMENT_EVENT', 'INV_INBOUND_PLAN', 'TO_INBOUND_PLAN_ID'): ([(1724, 799)], 'exitX=1;exitY=0.67;entryX=0.7;entryY=1;', (0.75, 0)),
     ('INV_STOCK', 'PRD_SKU'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
-    ('INV_STOCK', 'SCM_LOCATION'): ([(200, 545), (200, 429)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.5;'),
+    ('INV_STOCK', 'SCM_WAREHOUSE_LOCATION'): ([(200, 545), (200, 429)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.5;'),
     # 현재고 → 창고: 보류 건 상자 아래(y 385)로 돌아 로케이션 상자 위를 지나 창고 위로 들어감
     ('INV_STOCK', 'SCM_WAREHOUSE'): ([(336, 385), (-540, 385)], 'exitX=0.1;exitY=0;entryX=0.5;entryY=0;', (0.6, -8)),
-    ('SCM_LOCATION', 'SCM_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    ('SCM_WAREHOUSE_LOCATION', 'SCM_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     ('INV_FREEBIE_STOCK', 'SCM_FREEBIE_ITEM'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('INV_SUPPLY_STOCK', 'SCM_SUPPLY_ITEM'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
     ('INV_STOCK_EXCEPTION', 'INV_FREEBIE_STOCK'): ([], 'exitX=1;exitY=0.4;entryX=0;entryY=0.4;'),

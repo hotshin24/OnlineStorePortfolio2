@@ -29,7 +29,7 @@ for t in O.T:
 # 1:1 중 자식 행이 모든 부모에 반드시 있는 것: 주문 상세는 모든 주문에 1행 (OC-130 B). DB가 강제하지 않고 애플리케이션 검사 + 매일 검증 (OC-131 A). 양 끝을 ||로 그린다 (OC-226 A)
 MAND_ONE = {('ORD_ORDER_DETAIL', 'ORDER_ID'), ('ORD_ORDER_ITEM_DETAIL', 'ORDER_ITEM_ID')}  # 주문 상품 상세는 모든 주문 상품에 1행 (OC-231 A)
 # FK 미정 참조 (다른 도메인 테이블이 정해지면 FK): (자식, 컬럼, 대상 후보). 상태 이력의 원인 컬럼은 FK 없는 값 참조라 그리지 않는다 (OC-163 A)
-REF = [('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_HIST_ID', 'PRD_DISPLAY_CONTENT_HIST'),
+REF = [('ORD_ORDER_ITEM', 'STYLE_DISPLAY_CONTENT_HIST_ID', 'PRD_STYLE_DISPLAY_CONTENT_HIST'),
        # 사은품 (OC-139 A)은 2026-12-12 OC-358 A로 FK(`SCM_FREEBIE_ITEM`, 제약 2차)가 되어 RELS로 그린다. 쿠폰·프로모션 칸 7개는 OC-343 A로 FK(제약 2차)가 되어 RELS로 그린다 (2026-12-06)
        ('ORD_ORDER_ITEM', 'DISPLAY_CONTENT_ID', 'PRM_DISPLAY_CONTENT')]
 # 장바구니 기획전·콘텐츠는 OC-352 A로 FK가 되어 RELS로 그린다. 주문 상품 기획전 ID는 값 참조 + 번호 사본(OC-351 A)이라 그리지 않는다(콘텐츠 참조 선 하나로 대표). AFFILIATE_ID(소속 SYS / STL 미정)는 대상 도메인이 정해지면 넣는다 (OC-36 B)
@@ -77,7 +77,7 @@ POS = {
     'ORD_ORDER_ITEM_STATUS_HIST': (1560, 1000, SW, SH), 'ORD_ORDER_ITEM_DETAIL': (1560, 830, SW, SH),  # OC-231 A
     'ORD_CART': (-260, 760, SW, SH),
     'MBR_LEGAL_GUARDIAN_CONSENT': (300, 360, SW, SH), 'MBR_MEMBER': (300, 520, SW, SH),
-    'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'PRM_DISPLAY_CONTENT': (1000, 1440, SW, SH), 'PRM_EXHIBITION': (660, 1700, SW, SH),  # 장바구니 FK (OC-352 A)
+    'PRD_STYLE': (300, 820, SW, SH), 'PRD_SKU': (300, 1000, SW, SH), 'PRD_PRICE_HIST': (300, 1140, SW, SH), 'PRD_STYLE_DISPLAY_CONTENT_HIST': (300, 1280, SW, SH), 'PRM_DISPLAY_CONTENT': (1000, 1440, SW, SH), 'PRM_EXHIBITION': (660, 1700, SW, SH),  # 장바구니 FK (OC-352 A)
     'CLM_INQUIRY': (2180, 1100, SW, SH),  # 상태 이력·처리 기록 문의 FK (OC-354 A, OC-355 A)
     'SCM_SETTLEMENT_AFFILIATE': (1560, 1160, SW, SH),  # 장바구니·주문 상품 제휴처 FK (OC-360 A)
    

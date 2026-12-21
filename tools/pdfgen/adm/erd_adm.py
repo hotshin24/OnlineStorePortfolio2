@@ -57,11 +57,11 @@ POS = {
     'SYS_ADMIN_USER_ROLE': (350, 220, SW, SH), 'SYS_ADMIN_USER_SCOPE': (850, 220, SW, SH),
     'SYS_ADMIN_PERMISSION': (0, 440, SW, SH), 'SYS_ADMIN_ROLE': (350, 440, SW, SH), 'SCM_WAREHOUSE': (850, 440, SW, SH), 'PRD_BRAND': (1200, 440, SW, SH),
     'SYS_ADMIN_ROLE_PERMISSION': (120, 640, SW, SH),
-    'SYS_ADMIN_PERMISSION_CHANGE_HIST': (0, 840, 1500, 70),
+    'SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST': (0, 840, 1500, 70),
 }
 def _v(cx, cp, x):  # 자식 위쪽 → 부모 아래쪽 세로선 (x는 절대 좌표)
     return f'exitX={round((x - POS[cx][0]) / POS[cx][2], 3)};exitY=0;entryX={round((x - POS[cp][0]) / POS[cp][2], 3)};entryY=1;'
-H = 'SYS_ADMIN_PERMISSION_CHANGE_HIST'
+H = 'SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST'
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
     ('SYS_ADMIN_SESSION', 'SYS_ADMIN_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),

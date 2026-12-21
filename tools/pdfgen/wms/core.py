@@ -110,7 +110,7 @@ table(t='SCM_LOCATION_STOCK', ko='선반 재고 (선반에 놓인 로트별 수�
       '꺼낸 물건은 포장장 로케이션 행으로 옮겨 두고 출발할 때 뺀다. 그래서 (창고, 품목)별 선반 합계는 언제나 재고 실물 합계와 같아야 한다 (WC-179 A). 고객 물품은 넣지 않는다 (WC-147 A). 예: `A-01-03` 코트 M 1차분 6벌 + 2차분 2벌 = 2행.',
  basis='재고 1-1 A, 1-8 A, IC-360 B, WC-129 A, WC-130 A, WC-134 A, WC-138 A, WC-178 A, WC-179 A', delete='수량이 0이 된 행은 남기고, 정책값 `WAREHOUSE_POLICY.EMPTY_LOCATION_STOCK_RETENTION_PERIOD`가 지나면 정리 배치가 지운다 (WC-129 A, WC-191 A)', keep='-',
  cols=[
- ('식별', [pk('LOCATION_STOCK_ID', '선반 재고', 'Location Stock'), fk('LOCATION_ID', '로케이션 식별 번호', 'Location Identifier', 'SCM_LOCATION', 'N', '창고는 로케이션에서 읽는다.', 'UK'),
+ ('식별', [pk('LOCATION_STOCK_ID', '선반 재고', 'Location Stock'), fk('LOCATION_ID', '로케이션 식별 번호', 'Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'N', '창고는 로케이션에서 읽는다.', 'UK'),
   ('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', ID, 'N', '', 'FK → `SCM_STOCK_LOT`, UK', '품목 키와 함께 복합 FK (`STOCK_LOT_ID`, `ITEM_KEY_VAL`) → 로트 UK (WC-129 A).'),
   *items(' 로트의 품목 사본.'), itemkey((', 복합 FK', '로트의 품목 키와 같아야 한다 (WC-129 A).'))]),
  ('수량', [q('ON_HAND_QTY', '선반 수량', 'On-Hand Quantity', '이 선반에 실제로 있는 수량. 0 이상 (CHECK).'),
@@ -131,7 +131,7 @@ table(t='SCM_STOCK_MOVEMENT', ko='선반 이동 기록 (선반 수량이 바뀐 
  cols=[
  ('식별', [pk('STOCK_MOVEMENT_ID', '선반 이동 기록', 'Stock Movement'), fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'N', '품목은 로트에서 읽는다.'),
   cd('STOCK_MOVEMENT_REASON_CD', '선반 이동 사유 코드', 'Stock Movement Reason Code', desc='사유마다 나온 선반·들어간 선반·근거 칸이 정해진다 (CHECK, WC-170 A).', ck='CK (값 목록), CK (테이블 수준)')]),
- ('이동', [fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_LOCATION', 'Y', '밖에서 들어온 물건이면 NULL.', 'CK (테이블 수준)'), fk('TO_LOCATION_ID', '들어간 로케이션 식별 번호', 'To Location Identifier', 'SCM_LOCATION', 'Y', '밖으로 나간 물건이면 NULL.', 'CK (테이블 수준)'),
+ ('이동', [fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '밖에서 들어온 물건이면 NULL.', 'CK (테이블 수준)'), fk('TO_LOCATION_ID', '들어간 로케이션 식별 번호', 'To Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '밖으로 나간 물건이면 NULL.', 'CK (테이블 수준)'),
   q('MOVED_QTY', '이동 수량', 'Moved Quantity', '1 이상. 방향은 두 로케이션이 말한다.', ck='CK (>= 1)', d=''), ts('MOVED_AT', '이동 일시', 'Moved At', '', 'N'), adm('MOVED_ADMIN_USER_ID', '이동 작업 관리자 식별 번호', 'Moved By Administrator Identifier', '배치가 쓴 행(포장재 하루 차감)은 NULL.')]),
  ('근거 작업', [fk('RECEIPT_LINE_ID', '입고 줄 식별 번호', 'Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '입고장에 들어온 물건. 근거 칸은 정확히 하나, 포장재 차감은 0개 (CHECK).', 'CK (테이블 수준)'),
   fk('RELOCATION_LINE_ID', '선반 이동 작업 줄 식별 번호', 'Relocation Line Identifier', 'SCM_RELOCATION_LINE', 'Y', '적치, 보충, 자리 정리, 되돌리기.', 'CK (테이블 수준)'), fk('PICKING_LINE_ID', '피킹 줄 식별 번호', 'Picking Line Identifier', 'SCM_PICKING_LINE', 'Y', '피킹(선반 → 포장장)과 출발(포장장 → 밖).', 'CK (테이블 수준)'),
@@ -153,7 +153,7 @@ table(t='SCM_RECEIPT', ko='입고 작업 (도착 1번)', en='Warehouse Receipt',
  cols=[
  ('식별', [pk('RECEIPT_ID', '입고 작업', 'Receipt'), workno('RECEIPT_NO', '입고 번호', 'Receipt Number', 'RC'), W,
   cd('RECEIPT_TYPE_CD', '입고 종류 코드', 'Receipt Type Code', desc='생산, 사은품·운영자재 구매, 창고 이동, 고객 반품, 택배 반송, 고객 직접 반품, 기타 (WC-146 A). 종류마다 근거 칸을 CHECK로 지킨다.', ck='CK (값 목록), CK (테이블 수준)'), status()]),
- ('근거', [fk('PICKUP_WAYBILL_ID', '회수 운송장 식별 번호', 'Pickup Waybill Identifier', 'DLV_PICKUP_WAYBILL', 'Y', '고객 반품이면 필수, 아니면 NULL (CHECK).', 'CK (테이블 수준)'), fk('RETURNED_WAYBILL_ID', '반송된 출고 운송장 식별 번호', 'Returned Waybill Identifier', 'DLV_WAYBILL', 'Y', '택배 반송이면 필수, 아니면 NULL (CHECK).', 'CK (테이블 수준)'),
+ ('근거', [fk('PICKUP_WAYBILL_ID', '회수 운송장 식별 번호', 'Pickup Waybill Identifier', 'DLV_PICKUP_WAYBILL', 'Y', '고객 반품이면 필수, 아니면 NULL (CHECK).', 'CK (테이블 수준)'), fk('RETURNED_WAYBILL_ID', '반송된 출고 운송장 식별 번호', 'Returned Waybill Identifier', 'DLV_SHIPMENT_WAYBILL', 'Y', '택배 반송이면 필수, 아니면 NULL (CHECK).', 'CK (테이블 수준)'),
   txt('INCOMING_WAYBILL_NO', '도착한 택배 송장번호', 'Incoming Waybill Number', 30, '우리가 부르지 않은 택배(고객 직접 반품, 협력사 택배). 값만 적는다.'), orig('Receipt', 'RECEIPT_ID', '입고 작업')]),
  ('도착', [('EXPECTED_ARRIVAL_DT', '도착 예정 일자', 'Expected Arrival Date', 'DATE', 'Y', '', '', '입고 지시로 먼저 만들 때 (WC-144 A).'), ts('ARRIVED_AT', '도착 일시', 'Arrived At', '수령 일시의 원본. 진행 중·완료이면 필수 (CHECK). 하도급 검사 통지 10일의 기산이다 (생산·소싱 WC-261 A).', ck='CK (테이블 수준)'), q('ARRIVED_BOX_CNT', '도착 상자 수', 'Arrived Box Count', '', 'Y')]),
  assign(), worktime(),
@@ -177,9 +177,9 @@ table(t='SCM_RECEIPT_LINE', ko='입고 줄 (품목별 도착 수량)', en='Wareh
  ('초과·오배송 처리', [adm('DECIDED_ADMIN_USER_ID', '처리 결정 관리자 식별 번호', 'Decided By Administrator Identifier', '처리 대기 줄을 받거나 돌려보내기로 정한 생산 담당. 수락하면 발주 변경 뒤 받는다 (WC-148 A, 생산·소싱 WC-226 A).'), ts('DECIDED_AT', '처리 결정 일시', 'Decided At', '결정 관리자와 함께 NULL / NOT NULL (CHECK).', ck='CK (테이블 수준)')]),
  ('고객 물품', [('UNIDENTIFIED_INBOUND_NO', '미확인 입고 번호', 'Unidentified Inbound Number', 'VARCHAR(13)', 'Y', '', 'UK, CK (형식), CK (테이블 수준)', '미확인이면 필수 (CHECK). 형식 CK `^UI[0-9]{6}-[0-9]{4}$`(클레임 CL-99 A). `UI` + 연월일 6자리 + `-` + 순번 4자리. 클레임 상품의 미확인 입고 번호가 이 값이다 (클레임 CL-26 A, WC-147 A). 예: `UI261212-0002`.'),
   fk('CLAIM_ITEM_ID', '연결된 클레임 상품 식별 번호', 'Linked Claim Item Identifier', 'CLM_CLAIM_ITEM', 'Y', '회수 운송장으로 온 고객 반품과 수선품의 클레임 상품 (WC-154 A, WC-185 A). 미확인 입고는 비워 두고 클레임 상품의 미확인 입고 번호로만 잇는다(한 입고를 여러 상품 행에 나눔, 클레임 CL-100 A).'),
-  fk('KEEPING_LOCATION_ID', '고객 물품 보관 로케이션 식별 번호', 'Customer Goods Keeping Location Identifier', 'SCM_LOCATION', 'Y', '용도가 고객 물품 보관인 로케이션(앱 검사). 수선처로 나가 있으면 NULL이고 위치는 클레임 수선처로 안다 (WC-185 A).'),
+  fk('KEEPING_LOCATION_ID', '고객 물품 보관 로케이션 식별 번호', 'Customer Goods Keeping Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '용도가 고객 물품 보관인 로케이션(앱 검사). 수선처로 나가 있으면 NULL이고 위치는 클레임 수선처로 안다 (WC-185 A).'),
   txt('GOODS_DESC', '고객 물품 설명', 'Customer Goods Description', 167, '겉모습과 상자 표시. 보낸 사람 이름·전화번호는 적지 않는다. 반출 뒤 NULL (WC-193 A). 예: 회색 니트 1벌, 메모 없음.'), js('GOODS_PHOTO_JSON', '고객 물품 사진 목록', 'Customer Goods Photo List', '경로, 크기, 해시, 올린 일시·관리자. 반출 뒤 NULL (WC-147 A, WC-193 A).'),
-  ts('RELEASED_AT', '고객 물품 반출 일시', 'Customer Goods Released At', '고객에게 돌려보냈거나 회사 재고로 옮긴 시각 (WC-185 A). 회사 재고로 옮기는 것은 클레임 상품의 미확인 입고 번호로 연결되고 반품 검수가 끝난 경우만이다(앱 검사 + 매일 검증, 클레임 CL-100 A·CL-101 A). 그 밖의 반출은 고객 반송(반출 운송장)과 시스템 밖 법적 절차(결과 칸)뿐이다 (WC-198 B, WC-266 A). 주인을 못 찾은 물품은 법적 절차를 밟지 않으면 반출하지 않고 계속 보관한다 (WC-197 A).'), fk('RELEASED_WAYBILL_ID', '고객 물품 반출 운송장 식별 번호', 'Released Waybill Identifier', 'DLV_WAYBILL', 'Y', '고객에게 보낸 운송장 (WC-185 A).'),
+  ts('RELEASED_AT', '고객 물품 반출 일시', 'Customer Goods Released At', '고객에게 돌려보냈거나 회사 재고로 옮긴 시각 (WC-185 A). 회사 재고로 옮기는 것은 클레임 상품의 미확인 입고 번호로 연결되고 반품 검수가 끝난 경우만이다(앱 검사 + 매일 검증, 클레임 CL-100 A·CL-101 A). 그 밖의 반출은 고객 반송(반출 운송장)과 시스템 밖 법적 절차(결과 칸)뿐이다 (WC-198 B, WC-266 A). 주인을 못 찾은 물품은 법적 절차를 밟지 않으면 반출하지 않고 계속 보관한다 (WC-197 A).'), fk('RELEASED_WAYBILL_ID', '고객 물품 반출 운송장 식별 번호', 'Released Waybill Identifier', 'DLV_SHIPMENT_WAYBILL', 'Y', '고객에게 보낸 운송장 (WC-185 A).'),
   txt('LEGAL_DISPOSAL_RESULT_DESC', '법적 절차 처리 결과', 'Legal Disposal Result Description', 167, '주인을 끝내 찾지 못해 시스템 밖 법적 절차(법원 허가 자조매각·공탁, 민법 490조)로 내보냈으면 그 결과. 법원 허가 번호, 매각 금액, 공탁 번호를 적고 사람 이름·연락처는 적지 않는다. 값이 있으면 반출 일시가 있고 반출 운송장은 NULL (CHECK). 정리 배치가 지우지 않고 행 보관 기간까지 남긴다 (WC-266 A).', ck='CK (테이블 수준)'),
   ts('GOODS_INFO_PURGED_AT', '고객 물품 정보 파기 일시', 'Customer Goods Information Purged At', '정리 배치가 설명과 사진을 지운 시각. 개인정보 보유 공통 컬럼 4개는 두지 않고 이 칸으로 대신한다(고객 물품 줄이 하루 몇 건이라, 반영 해석).')]),
  ],
@@ -231,7 +231,7 @@ table(t='SCM_PICKING', ko='피킹 작업', en='Picking Work',
  ('식별', [pk('PICKING_ID', '피킹 작업', 'Picking'), workno('PICKING_NO', '피킹 번호', 'Picking Number', 'PK'), W, cd('PICKING_TYPE_CD', '피킹 종류 코드', 'Picking Type Code', n=20, desc='고객 출고 / 창고 이동 (WC-171 A). 줄의 대상 칸과 맞는지는 앱 검사 + 매일 검증.'),
   status(desc='대기, 진행 중, 완료, 취소. 하루 수백 건이라 공통 상태 이력에 남기지 않고 이 행의 일시와 작업자만 본다 (WC-140 B).')]),
  ('방식', [cd('PICKING_METHOD_CD', '피킹 방식 코드', 'Picking Method Code', n=20, d='CART_SLOT', desc='카트 칸 / 총량. 총량도 줄은 주문별로 나뉘고 화면만 합계로 보인다 (WC-159 A).'), fk('ZONE_ID', '구역 식별 번호', 'Zone Identifier', 'SCM_ZONE', 'Y', '한 구역만 도는 작업이면 채운다 (WC-160 A).'),
-  fk('PACKING_LOCATION_ID', '포장장 로케이션 식별 번호', 'Packing Location Identifier', 'SCM_LOCATION', 'N', '꺼낸 물건을 옮겨 둘 자리. 용도가 포장 대기인 로케이션(앱 검사, WC-179 A).'), txt('CART_NO', '카트 번호', 'Cart Number', 20, '카트 칸 방식에서 쓰는 카트.')]),
+  fk('PACKING_LOCATION_ID', '포장장 로케이션 식별 번호', 'Packing Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'N', '꺼낸 물건을 옮겨 둘 자리. 용도가 포장 대기인 로케이션(앱 검사, WC-179 A).'), txt('CART_NO', '카트 번호', 'Cart Number', 20, '카트 칸 방식에서 쓰는 카트.')]),
  assign('택배 마감 시간대는 이 시각으로 거른다 (WC-160 A). 예: 15:00.'), worktime(),
  ],
  idx=['UK `UK_SCM_PICKING_PICKING_NO` (`PICKING_NO`)', 'IX `IX_SCM_PICKING_WAREHOUSE_ID_WORK_STATUS_CD` (`WAREHOUSE_ID`, `WORK_STATUS_CD`, `TARGET_AT`) (작업 목록, FK)', *[f'IX `IX_SCM_PICKING_{c}` (`{c}`, FK)' for c in ('ZONE_ID', 'PACKING_LOCATION_ID', 'ASSIGNED_ADMIN_USER_ID')]],
@@ -246,10 +246,10 @@ table(t='SCM_PICKING_LINE', ko='피킹 줄 (꺼낼 선반과 수량)', en='Picki
   cd('PICKING_LINE_STATUS_CD', '피킹 줄 상태 코드', 'Picking Line Status Code', d='WAITING', desc='대기, 적치 대기, 꺼냄, 다른 선반으로 바꿈, 결품, 사은품 부족, 취소, 되돌림, 출발 (WC-162 A, WC-163 A, WC-167 A).', ck='CK (값 목록), CK (테이블 수준)')]),
  ('대상', [fk('SHIPMENT_REQUEST_ITEM_ID', '출고 요청 상품 식별 번호', 'Shipment Request Item Identifier', 'DLV_SHIPMENT_REQUEST_ITEM', 'Y', '고객 출고. 사은품 줄도 같다 (WC-160 A, WC-167 A). 이동 입고 예정과 둘 중 하나 (CHECK). 줄 합계 ≤ 요청 남은 수량은 앱 검사.', 'CK (테이블 수준)'),
   fk('TRANSFER_INBOUND_PLAN_ID', '이동 입고 예정 식별 번호', 'Transfer Inbound Plan Identifier', 'INV_INBOUND_PLAN', 'Y', '창고 이동 (WC-171 A).', 'CK (테이블 수준)'), fk('REPLACED_PICKING_LINE_ID', '바꾸기 전 피킹 줄 식별 번호', 'Replaced Picking Line Identifier', 'SCM_PICKING_LINE', 'Y', '선반에 없어 다른 선반 줄을 새로 만들었으면 앞 줄. 비어 있던 선반은 이상 선반 실사로 올린다 (WC-162 A).')]),
- ('지시', [fk('INSTRUCTED_LOCATION_ID', '지시 로케이션 식별 번호', 'Instructed Location Identifier', 'SCM_LOCATION', 'Y', '적치 대기이면 NULL (CHECK).', 'CK (테이블 수준)'), fk('INSTRUCTED_STOCK_LOT_ID', '지시 로트 식별 번호', 'Instructed Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '', 'CK (테이블 수준)'), q('INSTRUCTED_QTY', '지시 수량', 'Instructed Quantity', '', ck='CK (>= 1)', d=''),
+ ('지시', [fk('INSTRUCTED_LOCATION_ID', '지시 로케이션 식별 번호', 'Instructed Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '적치 대기이면 NULL (CHECK).', 'CK (테이블 수준)'), fk('INSTRUCTED_STOCK_LOT_ID', '지시 로트 식별 번호', 'Instructed Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '', 'CK (테이블 수준)'), q('INSTRUCTED_QTY', '지시 수량', 'Instructed Quantity', '', ck='CK (>= 1)', d=''),
   q('CART_SLOT_SN', '카트 칸 번호', 'Cart Slot Number', '카트 칸 방식 (WC-159 A). 예: 3.', 'Y', 'CK (>= 1)'), q('PLANNED_BOX_SN', '예정 박스 순번', 'Planned Box Sequence Number', '묶음 불가 상품은 다른 순번을 받는다. 수량이 두 박스로 갈리면 줄도 나눈다 (WC-165 A, 배송 DC-175 A).', 'Y', 'CK (>= 1)'),
   ('RECOMMENDED_BOX_SIZE_CD', '추천 박스 규격 코드', 'Recommended Box Size Code', 'VARCHAR(20)', 'Y', '', 'CK (값 목록)', '상품 박스 규격으로 계산한 추천. 실제 쓴 박스는 운송장에 남는다 (WC-165 A, 배송 DC-178 A). 공유 그룹 `BOX_SIZE`.')]),
- ('꺼냄', [fk('PICKED_LOCATION_ID', '꺼낸 로케이션 식별 번호', 'Picked Location Identifier', 'SCM_LOCATION', 'Y', '', 'CK (테이블 수준)'), fk('PICKED_STOCK_LOT_ID', '꺼낸 로트 식별 번호', 'Picked Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '', 'CK (테이블 수준)'), q('PICKED_QTY', '꺼낸 수량', 'Picked Quantity', '지시 수량 이하 (CHECK).', ck='CK (>= 0), CK (테이블 수준)'),
+ ('꺼냄', [fk('PICKED_LOCATION_ID', '꺼낸 로케이션 식별 번호', 'Picked Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '', 'CK (테이블 수준)'), fk('PICKED_STOCK_LOT_ID', '꺼낸 로트 식별 번호', 'Picked Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '', 'CK (테이블 수준)'), q('PICKED_QTY', '꺼낸 수량', 'Picked Quantity', '지시 수량 이하 (CHECK).', ck='CK (>= 0), CK (테이블 수준)'),
   CONF('꺼냈으면 필수 (CHECK).'), ts('PICKED_AT', '꺼낸 일시', 'Picked At', '', ck='CK (테이블 수준)'), adm('PICKED_ADMIN_USER_ID', '꺼낸 관리자 식별 번호', 'Picked By Administrator Identifier'), ts('SORTED_AT', '분류 확인 일시', 'Sorted At', '총량 피킹에서 주문별로 나눈 시각 (WC-159 A).'), adm('SORTED_ADMIN_USER_ID', '분류 관리자 식별 번호', 'Sorted By Administrator Identifier'),
   ts('DEPARTED_AT', '출발 일시', 'Departed At', '배송 출발 확정(또는 이동 출발)과 같은 트랜잭션. 포장장 선반 재고를 함께 뺀다 (WC-179 A).', ck='CK (테이블 수준)'), txt('CARTON_NO', '이동 상자 번호', 'Transfer Carton Number', 30, '창고 이동에서 담은 상자 (WC-173 A).')]),
  ('결품', [q('SHORTAGE_QTY', '결품 수량', 'Shortage Quantity', '어느 선반에도 없던 수량. 상태가 결품이면 1 이상 (CHECK).', ck='CK (>= 0), CK (테이블 수준)'), ('SHORTAGE_NOTICE_NO', '결품 통지 번호', 'Shortage Notice Number', 'VARCHAR(40)', 'Y', '', 'UK, CK (테이블 수준)', '결품이면 필수. 피킹 번호 + 줄 순번에서 하이픈을 뺀 값 (WC-162 A). 배송 결품 처리 키 `DLV_PICK:{출고 요청 상품 ID}:{결품 통지 번호}`의 뒷부분이다. 예: `PK2612120031L03`.')]),
@@ -266,7 +266,7 @@ table(t='SCM_PACK_VERIFICATION', ko='포장 확인 기록 (박스 확인 1번)',
       '예: 코트 M 2벌(한 벌 1,250g) 박스가 1,400g이면 화면이 누락을 알린다.',
  basis='배송 DC-37 A, DC-77 B, DC-155 A, DC-205 A, WC-137 A, WC-164 A, WC-186 A', delete='고치지 않는다. 보관 기간이 지나면 배치가 지운다 (WC-193 A)', keep='확인 일시 + 정책값 `WAREHOUSE_POLICY.WORK_RECORD_RETENTION_PERIOD` 36개월 (WC-193 A)',
  cols=[
- ('식별', [pk('PACK_VERIFICATION_ID', '포장 확인 기록', 'Pack Verification'), fk('WAYBILL_ID', '운송장 식별 번호', 'Waybill Identifier', 'DLV_WAYBILL', 'N', '', 'UK'), q('PACK_VERIFICATION_SN', '포장 확인 순번', 'Pack Verification Sequence Number', '1부터. 가장 큰 순번이 운송장의 포장 확인 칸과 같다(매일 검증).', ck='UK, CK (>= 1)', d='')]),
+ ('식별', [pk('PACK_VERIFICATION_ID', '포장 확인 기록', 'Pack Verification'), fk('WAYBILL_ID', '운송장 식별 번호', 'Waybill Identifier', 'DLV_SHIPMENT_WAYBILL', 'N', '', 'UK'), q('PACK_VERIFICATION_SN', '포장 확인 순번', 'Pack Verification Sequence Number', '1부터. 가장 큰 순번이 운송장의 포장 확인 칸과 같다(매일 검증).', ck='UK, CK (>= 1)', d='')]),
  ('확인', [cd('PACK_VERIFICATION_METHOD_CD', '박스 포장 확인 방식 코드', 'Box Packing Verification Method Code', desc='배송 그룹을 같이 쓴다. 한 줄이라도 수기이면 수기 (배송 DC-77 B, DC-205 A).'), js('PACKED_LINE_JSON', '줄별 확인 내역', 'Packed Line Details', '출고 요청 상품 ID, 로트 ID, 스캔 수량, 수기 수량 목록 (WC-164 A). 예: [{"requestItemId":6,"lotId":12,"scanned":2,"manual":0}].'),
   ts('VERIFIED_AT', '포장 확인 일시', 'Verified At', '', 'N'), adm('VERIFIED_ADMIN_USER_ID', '포장 확인 관리자 식별 번호', 'Verified By Administrator Identifier', '', 'N')]),
  ('무게', [q('MEASURED_WEIGHT_GRAM_VAL', '잰 박스 무게 (그램)', 'Measured Box Weight in Grams', '확인할 때마다의 무게. 같은 트랜잭션에서 운송장 `WEIGHT_GRAM_VAL`에는 마지막 값만 적는다 (반영 해석).', 'Y', 'CK (> 0)'), q('EXPECTED_WEIGHT_GRAM_VAL', '예상 박스 무게 (그램)', 'Expected Box Weight in Grams', '로트 실측 무게 × 수량의 합 (WC-186 A). 실측이 없는 품목이 있으면 NULL. 차이가 정책값을 넘으면 화면이 알리고 막지는 않는다.', 'Y', 'CK (> 0)')]),
@@ -293,8 +293,8 @@ table(t='SCM_RELOCATION_LINE', ko='선반 이동 작업 줄', en='Relocation Wor
  basis='WC-136 A, WC-149 A~WC-151 A, WC-154 A, WC-163 A, WC-172 A', keep=K3,
  cols=[
  ('식별', [pk('RELOCATION_LINE_ID', '선반 이동 작업 줄', 'Relocation Line'), fk('RELOCATION_ID', '선반 이동 작업 식별 번호', 'Relocation Identifier', 'SCM_RELOCATION', 'N', '', 'UK'), q('RELOCATION_LINE_SN', '선반 이동 줄 순번', 'Relocation Line Sequence Number', '', ck='UK, CK (>= 1)', d=''), fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'N')]),
- ('지시', [fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_LOCATION', 'N', '적치는 검수장, 보충은 보관 선반, 되돌리기는 포장장.'), fk('RECOMMENDED_LOCATION_ID', '추천 로케이션 식별 번호', 'Recommended Location Identifier', 'SCM_LOCATION', 'Y', '맞는 선반을 못 찾으면 NULL (WC-150 A).'), q('INSTRUCTED_QTY', '지시 수량', 'Instructed Quantity', '', ck='CK (>= 1)', d='')]),
- ('결과', [fk('TO_LOCATION_ID', '들어간 로케이션 식별 번호', 'To Location Identifier', 'SCM_LOCATION', 'Y', '실제로 넣은 선반 (WC-149 A).', 'CK (테이블 수준)'), q('MOVED_QTY', '옮긴 수량', 'Moved Quantity', '지시 수량 이하. 선반 여러 곳에 나눠 넣으면 줄을 나눈다.', ck='CK (>= 0), CK (테이블 수준)'), CONF('옮겼으면 필수 (CHECK).'), ts('MOVED_AT', '옮긴 일시', 'Moved At', '', ck='CK (테이블 수준)'), adm('MOVED_ADMIN_USER_ID', '옮긴 관리자 식별 번호', 'Moved By Administrator Identifier')]),
+ ('지시', [fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'N', '적치는 검수장, 보충은 보관 선반, 되돌리기는 포장장.'), fk('RECOMMENDED_LOCATION_ID', '추천 로케이션 식별 번호', 'Recommended Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '맞는 선반을 못 찾으면 NULL (WC-150 A).'), q('INSTRUCTED_QTY', '지시 수량', 'Instructed Quantity', '', ck='CK (>= 1)', d='')]),
+ ('결과', [fk('TO_LOCATION_ID', '들어간 로케이션 식별 번호', 'To Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '실제로 넣은 선반 (WC-149 A).', 'CK (테이블 수준)'), q('MOVED_QTY', '옮긴 수량', 'Moved Quantity', '지시 수량 이하. 선반 여러 곳에 나눠 넣으면 줄을 나눈다.', ck='CK (>= 0), CK (테이블 수준)'), CONF('옮겼으면 필수 (CHECK).'), ts('MOVED_AT', '옮긴 일시', 'Moved At', '', ck='CK (테이블 수준)'), adm('MOVED_ADMIN_USER_ID', '옮긴 관리자 식별 번호', 'Moved By Administrator Identifier')]),
  ('근거', [fk('RECEIPT_LINE_ID', '입고 줄 식별 번호', 'Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '고객 반품 적치이면 그 입고 줄 (WC-154 A).'), fk('PICKING_LINE_ID', '되돌리는 피킹 줄 식별 번호', 'Returned Picking Line Identifier', 'SCM_PICKING_LINE', 'Y', '되돌리기이면 취소된 피킹 줄 (WC-163 A).')]),
  ],
  idx=['UK `UK_SCM_RELOCATION_LINE_RELOCATION_ID_RELOCATION_LINE_SN` (`RELOCATION_ID`, `RELOCATION_LINE_SN`)', *[f'IX `IX_SCM_RELOCATION_LINE_{c}` (`{c}`, FK)' for c in ('STOCK_LOT_ID', 'FROM_LOCATION_ID', 'RECOMMENDED_LOCATION_ID', 'TO_LOCATION_ID', 'MOVED_ADMIN_USER_ID', 'RECEIPT_LINE_ID', 'PICKING_LINE_ID')]],
@@ -319,7 +319,7 @@ table(t='SCM_STOCKTAKE_LINE', ko='실사 줄 (선반·로트별 센 수량)', en
       '차이가 나면 다른 작업자가 한 번 더 세고 두 번째 수량으로 확정한다. 품목 합계가 같으면 선반 수량만 고치고, 다르면 재고 예외로 넘겨 승인된 실사 조정과 같은 트랜잭션에서 선반 수량도 고친다. 예: 장부 9, 첫 번째 8, 두 번째 8 → 확정 8.',
  basis='재고 IC-21 B, IC-91 A, IC-110 A, WC-174 A, WC-176 A~WC-178 A', keep=K3,
  cols=[
- ('식별', [pk('STOCKTAKE_LINE_ID', '실사 줄', 'Stocktake Line'), fk('STOCKTAKE_ID', '실사 작업 식별 번호', 'Stocktake Identifier', 'SCM_STOCKTAKE', 'N', '', 'UK'), fk('LOCATION_ID', '로케이션 식별 번호', 'Location Identifier', 'SCM_LOCATION', 'N', '', 'UK'), fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'N', '', 'UK')]),
+ ('식별', [pk('STOCKTAKE_LINE_ID', '실사 줄', 'Stocktake Line'), fk('STOCKTAKE_ID', '실사 작업 식별 번호', 'Stocktake Identifier', 'SCM_STOCKTAKE', 'N', '', 'UK'), fk('LOCATION_ID', '로케이션 식별 번호', 'Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'N', '', 'UK'), fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'N', '', 'UK')]),
  ('장부', [q('BOOK_QTY', '장부 수량', 'Book Quantity', '세기 시작할 때 선반 수량 사본. 장부에 없던 물건은 0. 세는 화면에는 보이지 않는다 (WC-176 A, WC-177 A). 선반 재고를 처음 넣는 전환 실사는 장부가 없어 NULL이다 (WC-188 A, 반영 해석).', 'Y', 'CK (>= 0), CK (테이블 수준)'), ts('COUNT_STARTED_AT', '세기 시작 일시', 'Count Started At', '이 시각부터 확정까지 그 선반은 새 피킹·보충에서 빠진다 (WC-176 A).', ck='CK (테이블 수준)')]),
  ('센 수량', [q('FIRST_COUNTED_QTY', '첫 번째 센 수량', 'First Counted Quantity', '', 'Y', 'CK (>= 0), CK (테이블 수준)'), ts('FIRST_COUNTED_AT', '첫 번째 센 일시', 'First Counted At', '', ck='CK (테이블 수준)'), adm('FIRST_COUNTED_ADMIN_USER_ID', '첫 번째 센 관리자 식별 번호', 'First Counted By Administrator Identifier'),
   q('SECOND_COUNTED_QTY', '두 번째 센 수량', 'Second Counted Quantity', '첫 수량이 장부와 다를 때만 (WC-177 A).', 'Y', 'CK (>= 0), CK (테이블 수준)'), ts('SECOND_COUNTED_AT', '두 번째 센 일시', 'Second Counted At', '', ck='CK (테이블 수준)'), adm('SECOND_COUNTED_ADMIN_USER_ID', '두 번째 센 관리자 식별 번호', 'Second Counted By Administrator Identifier', '첫 번째와 다른 사람 (CHECK, WC-177 A).')]),
@@ -359,8 +359,8 @@ table(t='SCM_DISPOSAL_WORK_LINE', ko='처분 작업 줄', en='Disposal Work Line
  basis='재고 IC-104 A, WC-139 A, WC-143 A, WC-180 A, WC-182 A', keep=K10,
  cols=[
  ('식별', [pk('DISPOSAL_WORK_LINE_ID', '처분 작업 줄', 'Disposal Work Line'), fk('DISPOSAL_WORK_ID', '처분 작업 식별 번호', 'Disposal Work Identifier', 'SCM_DISPOSAL_WORK', 'N', '', 'UK'), q('DISPOSAL_WORK_LINE_SN', '처분 줄 순번', 'Disposal Work Line Sequence Number', '', ck='UK, CK (>= 1)', d='')]),
- ('대상', [fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '입고 줄과 둘 중 하나 (CHECK).', 'CK (테이블 수준)'), fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_LOCATION', 'Y', '로트와 함께 NULL / NOT NULL (CHECK). 정상·불량은 이 로케이션 용도로 안다.', 'CK (테이블 수준)'), fk('RECEIPT_LINE_ID', '미입고 입고 줄 식별 번호', 'Unreceived Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '재고에 넣지 않은 초과·오배송분 (WC-182 A). 처리 구분이 미입고 반송인 입고 줄만 가리킨다. 미확인·고객 물품 줄은 회사 것이 아니라 처분하지 않는다(앱 검사 + 매일 검증, WC-197 A).', 'CK (테이블 수준)'),
-  fk('TO_LOCATION_ID', '복귀 로케이션 식별 번호', 'Restored Location Identifier', 'SCM_LOCATION', 'Y', '수선 복귀이면 정상으로 돌아간 선반(앱 검사).')]),
+ ('대상', [fk('STOCK_LOT_ID', '로트 식별 번호', 'Stock Lot Identifier', 'SCM_STOCK_LOT', 'Y', '입고 줄과 둘 중 하나 (CHECK).', 'CK (테이블 수준)'), fk('FROM_LOCATION_ID', '나온 로케이션 식별 번호', 'From Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '로트와 함께 NULL / NOT NULL (CHECK). 정상·불량은 이 로케이션 용도로 안다.', 'CK (테이블 수준)'), fk('RECEIPT_LINE_ID', '미입고 입고 줄 식별 번호', 'Unreceived Receipt Line Identifier', 'SCM_RECEIPT_LINE', 'Y', '재고에 넣지 않은 초과·오배송분 (WC-182 A). 처리 구분이 미입고 반송인 입고 줄만 가리킨다. 미확인·고객 물품 줄은 회사 것이 아니라 처분하지 않는다(앱 검사 + 매일 검증, WC-197 A).', 'CK (테이블 수준)'),
+  fk('TO_LOCATION_ID', '복귀 로케이션 식별 번호', 'Restored Location Identifier', 'SCM_WAREHOUSE_LOCATION', 'Y', '수선 복귀이면 정상으로 돌아간 선반(앱 검사).')]),
  ('수량', [q('DISPOSED_QTY', '처분 수량', 'Disposed Quantity', '1 이상. 정정의 반대 줄이면 −1 이하 (CHECK, WC-143 A).', ck='CK (테이블 수준)', d=''), rev('DISPOSAL_WORK_LINE_ID', '처분 줄', 'Disposal Work Line', 'SCM_DISPOSAL_WORK_LINE')]),
  ],
  idx=['UK `UK_SCM_DISPOSAL_WORK_LINE_DISPOSAL_WORK_ID_LINE_SN` (`DISPOSAL_WORK_ID`, `DISPOSAL_WORK_LINE_SN`)', 'UK `UK_SCM_DISPOSAL_WORK_LINE_REVERSED` (`REVERSED_DISPOSAL_WORK_LINE_ID`)', *[f'IX `IX_SCM_DISPOSAL_WORK_LINE_{c}` (`{c}`, FK)' for c in ('STOCK_LOT_ID', 'FROM_LOCATION_ID', 'RECEIPT_LINE_ID', 'TO_LOCATION_ID')]],
@@ -463,22 +463,22 @@ def install(d):
     """wms/data.py의 T, TABLE_GROUPS, CODES, CODE_PHASE, CONFIRM, PHASE_COL에 본 설계를 더한다."""
     by = {t['t']: t for t in d['T']}
     def grp(t, g): return [c for n, c in by[t]['cols'] if n == g][0]
-    L = by['SCM_LOCATION']
+    L = by['SCM_WAREHOUSE_LOCATION']
     L['cols'].append(('배치 규칙', [
       cd('MIXED_ITEM_RULE_CD', '혼적 규칙 코드', 'Mixed Item Rule Code', n=20, d='FREE', desc='이 선반에 함께 둘 수 있는 범위. 같은 품목의 다른 로트는 언제나 함께 둔다. 적치를 저장할 때 검사한다 (WC-136 A, WC-172 A). 4차부터 쓴다.'),
       q('CAPACITY_QTY', '적치 한도 수량', 'Capacity Quantity', '이 선반에 둘 수 있는 개수. NULL이면 검사하지 않는다. 주로 두는 상품 기준으로 관리자가 넣는다 (WC-150 A, WC-172 A). 4차부터 쓴다. 예: 코트 30, 양말 300.', 'Y', 'CK (>= 1)'),
       q('PICK_SEQUENCE_SN', '피킹 순번', 'Pick Sequence Number', '구역 안에서 도는 순서. 작은 것부터 (WC-161 A, WC-172 A). 4차부터 쓴다.', 'Y', 'CK (>= 1)')]))
-    z = grp('SCM_LOCATION', '위치 구성'); i = [c[0] for c in z].index('ZONE_CD'); c = z[i]
+    z = grp('SCM_WAREHOUSE_LOCATION', '위치 구성'); i = [c[0] for c in z].index('ZONE_CD'); c = z[i]
     z[i] = c[:7] + (c[7] + ' 4차에 (`WAREHOUSE_ID`, `ZONE_CD`)가 구역 `SCM_ZONE` UK를 복합 FK로 가리킨다 (WC-168 A).',)
     L['idx'].insert(1, '복합 FK `FK_SCM_LOCATION_ZONE_CD` (`WAREHOUSE_ID`, `ZONE_CD`) → `SCM_ZONE` (`WAREHOUSE_ID`, `ZONE_CD`) (제약은 4차, 인덱스 `IX_SCM_LOCATION_WAREHOUSE_ID_ZONE_CD`, WC-168 A)')
     L['desc'] = L['desc'].replace('피킹 순번·적치 한도 같은 물리 속성과 (로케이션, 품목, 입고 차수)별 수량은 4차 WMS 본 설계에서 정한다 (WC-9 C).', '혼적 규칙·적치 한도·피킹 순번은 4차부터 쓰고(WC-172 A), 선반별 수량은 선반 재고 `SCM_LOCATION_STOCK`이 갖는다 (WC-129 A).')
     assert 'WC-172 A' in L['desc']
     L['basis'] += ', WC-136 A, WC-168 A, WC-172 A'
-    u = grp('SCM_LOCATION', '용도·사용'); c = u[0]; assert c[0] == 'LOCATION_USAGE_CD'
+    u = grp('SCM_WAREHOUSE_LOCATION', '용도·사용'); c = u[0]; assert c[0] == 'LOCATION_USAGE_CD'
     u[0] = c[:7] + (c[7] + ' 4차에 포장 대기와 고객 물품 보관을 더한다 (WC-147 A, WC-179 A).',)
-    grp('SCM_WAREHOUSE', '역할·사용').append(ts('LOCATION_STOCK_STARTED_AT', '선반 재고 시작 일시', 'Location Stock Started At', '이 창고가 선반 재고를 쓰기 시작한 시각. NULL이면 1차 방식(창고 합계와 대표 로케이션)으로 움직인다. 전수 실사 합계가 재고와 같을 때만 채운다. 부산 먼저, 이천 나중 (WC-188 A). 4차부터 쓴다.'))
+    grp('SCM_WAREHOUSE', '역할·사용').append(ts('LOCATION_STOCK_STARTED_AT', '선반 재고 관리 시작 일시', 'Location Stock Started At', '이 창고가 선반 재고를 쓰기 시작한 시각. NULL이면 1차 방식(창고 합계와 대표 로케이션)으로 움직인다. 전수 실사 합계가 재고와 같을 때만 채운다. 부산 먼저, 이천 나중 (WC-188 A). 4차부터 쓴다.'))
     by['SCM_WAREHOUSE']['basis'] += ', WC-188 A'
-    for t, cs in (('SCM_LOCATION', ('MIXED_ITEM_RULE_CD', 'CAPACITY_QTY', 'PICK_SEQUENCE_SN')), ('SCM_WAREHOUSE', ('LOCATION_STOCK_STARTED_AT',))):
+    for t, cs in (('SCM_WAREHOUSE_LOCATION', ('MIXED_ITEM_RULE_CD', 'CAPACITY_QTY', 'PICK_SEQUENCE_SN')), ('SCM_WAREHOUSE', ('LOCATION_STOCK_STARTED_AT',))):
         for x in cs: d['PHASE_COL'][(t, x)] = '1차 생성 (4차 사용)'  # 차수-8 A
     d['T'].extend(T); d['TABLE_GROUPS'].extend(GROUPS)
     lu = d['CODES']['LOCATION_USAGE_CD']

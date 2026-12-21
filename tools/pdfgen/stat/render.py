@@ -7,7 +7,7 @@ from col_review import C as _AC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('통계', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A
-def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 NAC = len(_AC)
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -52,15 +52,15 @@ def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p}</td>'
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등. 집계 이벤트가 쓴 행은 `BATCH` + 작업 코드 `SYS_STAT_DAILY_AGGREGATE` (선행 8, 배치 BT-22 A, ST-35 A).'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등. 집계 이벤트가 쓴 행은 `BATCH` + 작업 코드 `SYS_STAT_DAILY_AGGREGATE` (선행 8, 배치 BT-22 A, ST-35 A).'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 def full_cols(t):
@@ -88,7 +88,7 @@ body = ('<h1>통계 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">운영 기반 묶음(SYS) 안의 새 부 "통계"다 (ST-1 A, 2026-12-10). 1차 테이블은 일 매출 통계와 일 회원 통계 {len(T)}개이고(ST-3 A), 상품 판매 통계는 새 테이블 없이 상품 판매 일 집계 `PRD_SALES_DAILY_STAT`을 읽는다(ST-10 A). '
+        f'<div class="box">운영 기반 묶음(SYS) 안의 새 부 "통계"다 (ST-1 A, 2026-12-10). 1차 테이블은 일 매출 통계와 일 회원 통계 {len(T)}개이고(ST-3 A), 상품 판매 통계는 새 테이블 없이 상품 판매 일 집계 `PRD_SKU_SALES_DAILY_STAT`을 읽는다(ST-10 A). '
         '건수·금액만 두는 익명 집계라 개인정보 보유 컬럼·파기가 없다(ST-26 A, ST-36 A). 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
@@ -131,7 +131,7 @@ for i, t in enumerate(T, 1):
         on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
         cls = ' class="sys"' if kind in ('s', 'p') else (' class="cf"' if '[확인' in ds + ck + en else '')
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
-        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty, t['t']))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(ph) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')

@@ -5,6 +5,7 @@
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, REUSE, TABLE_GROUPS, PHASE, PHASE_COL
+import data as _data; GROUP_NAME = getattr(_data, 'GROUP_NAME', {})  # 컬럼 이름과 다른 그룹 코드 (공통 명명 정책 2026-12-21)
 OUT = sys.argv[1]
 MBR_IDS = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD_IDS = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -12,9 +13,9 @@ _ORDJ = json.load(open(sys.argv[4], encoding='utf-8')) if len(sys.argv) > 4 else
 ORD_IDS = _ORDJ['groups'] if _ORDJ else {}
 ORD_PII = _ORDJ['pii_values']['codes'] if _ORDJ else {}
 import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
-ATTR_FMT = {'REQUEST_REASON_CD': [(1, 'INTEGER')], 'PICKUP_REASON_CD': [(1, 'INTEGER')], 'DELIVERY_SERVICE_TYPE_CD': [(1, 'TIME'), (2, 'INTEGER'), (3, 'TEXT')],
+ATTR_FMT = {'SHIPMENT_REQUEST_REASON_CD': [(1, 'INTEGER')], 'PICKUP_REASON_CD': [(1, 'INTEGER')], 'DELIVERY_SERVICE_TYPE_CD': [(1, 'TIME'), (2, 'INTEGER'), (3, 'TEXT')],
             'REMOTE_AREA_CD': [(1, 'INTEGER')], 'REQUEST_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
-            'SHIPMENT_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
+            'SHIPMENT_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')], 'PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD': [(2, 'TEXT')],
             'NON_ORDER_TYPE_CD': [(1, 'CODE', 'SETTLEMENT_ACCOUNT')]}  # 2026-12-07 DC-200 A, 비주문 유형 비용 계정 DC-206 A (2026-12-12)
 SHARED_CMM = {'API_CALL_RESULT': '결제가 같은 그룹을 씀', 'SIGNATURE_VERIFICATION_RESULT': '결제가 같은 그룹을 쓰고 검증 대기 `PENDING`을 더함 (배송 CHECK에는 없음, 번호는 결제 공통코드 문서)'}  # 결제 답 3 A (2026-12-05)
 
@@ -49,13 +50,14 @@ assert {v[0] for v in CODES[PII_COL]} - PII_ORDER_VALS == {'NON_ORDER_DELIVERY'}
 G = []
 for col, uses in USES.items():
     if col in REUSE or col == PII_COL: continue
-    gc = col[:-3]
+    gc = GROUP_NAME.get(col, col[:-3])
     ko = re.sub(r'\s*코드(?=\s*\(|$)', '', uses[0][1][1]); en = re.sub(r'\s*Code(?=\s*\(|$)', '', uses[0][1][2])
     ucols = uses + [(t, c) for rc, g in DLV_REUSE.items() if g == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
     ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
     G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR_IDS) | set(PRD_IDS))
 assert not _clash, _clash
 # 가상 ID: 회원·상품의 마지막 번호 다음 CACHE 20 블록부터 (회원 cmm/cmm.py, 상품 prd/cmm.py와 같은 방식)
@@ -69,12 +71,12 @@ g, c = DLV_FIRST_G, DLV_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 # 늦은 값 (DC-171 A): 기존 그룹에 나중에 더한 값은 차례 번호 매김에서 빼고 배송 블록 끝(101467~)에서 받아 기존 번호를 밀지 않는다.
-DLV_LATE_VALS = [('LAST_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE'), ('STATUS_CHANGE_REASON', 'WAREHOUSE_WORK_CANCELED')]  # DC-169 A, DC-184 A
+DLV_LATE_VALS = [('SHIPMENT_OUT_OF_STOCK_REASON', 'INSPECTION_SHORTAGE'), ('SHIPMENT_STATUS_CHANGE_REASON', 'WAREHOUSE_WORK_CANCELED')]  # DC-169 A, DC-184 A
 DLV_LATE_LIMIT_C = 101480  # 그 뒤는 상품 PRD_LATE5 블록(101481~)
 # 2026-12-12 배송 사고 보강 (DC-210 A, DC-213~DC-218): 사고 상태에서 뺀 값 2개는 번호 자리를 비워 두고(뒤 번호가 밀리지 않게),
 # 새 상태 값 2개는 늦은 값(101469~), 새 그룹 4개는 다음 빈 블록 `DLV_LATE2`(그룹 1821~1840, 값 104041~104060)에서 받는다.
 DLV_LATE_VALS += [('ACCIDENT_STATUS', 'COURIER_ACCEPTED'), ('ACCIDENT_STATUS', 'COMPENSATION_DECIDED')]
-DLV_LATE_VALS += [('REQUEST_REASON', 'FREEBIE_FOLLOW_UP')]  # 2026-12-12 DC-227 A 사은품 후속 발송 (101471)
+DLV_LATE_VALS += [('SHIPMENT_REQUEST_REASON', 'FREEBIE_FOLLOW_UP')]  # 2026-12-12 DC-227 A 사은품 후속 발송 (101471)
 DLV_RETIRED = {'ACCIDENT_STATUS': ['RECEIVED', 'COURIER_NOTIFIED', 'COMPENSATION_CLAIMED', 'COMPENSATED', 'COMPENSATION_REJECTED', 'CLOSED']}  # 번호 매길 때의 옛 순서
 DLV_RETIRED_VALS = {('ACCIDENT_STATUS', 'COMPENSATED'), ('ACCIDENT_STATUS', 'COMPENSATION_REJECTED')}
 DLV_LATE2_GROUPS = ['DEADLINE_BASE_TYPE', 'COMPENSATION_DECISION', 'EXPECTED_COMPENSATION_METHOD', 'ACCIDENT_CLOSE_REASON']
@@ -167,7 +169,7 @@ for col, gname in ORD_REUSE.items():
     _gid = ORD_IDS[gname]['gid'] if gname in ORD_IDS else '-'
     body += f'<tr{"" if gname in ORD_IDS else " class=cf"}><td class="n">{_gid}</td><td class="p">{pn(gname)}</td><td>{_own("주문", gname)}</td><td>{il(_where(col))}</td><td>{"주문 공통코드 번호" if gname in ORD_IDS else "주문이 번호를 매길 때 채움 (답 2 B)"}</td>{CKS}</tr>'
 for col, gname in DLV_REUSE.items():
-    body += f'<tr><td class="n">{GID[gname[:-3]]}</td><td class="p">{pn(gname[:-3])}</td><td>배송</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
+    body += f'<tr><td class="n">{GID[GROUP_NAME.get(gname, gname[:-3])]}</td><td class="p">{pn(GROUP_NAME.get(gname, gname[:-3]))}</td><td>배송</td><td>{il(_where(col))}</td><td>이 문서 3장의 같은 그룹 번호</td>{CKS}</tr>'
 body += (f'<tr class="cf"><td class="n">{MBR_IDS[PII_GROUP]["gid"]}</td><td class="p">{pn(PII_GROUP)}</td><td>회원 (공통)</td><td>{il(", ".join(f"`{t}.{PII_COL}`" for t in PII_TABLES))}</td>'
          f'<td>주문 값 복사 2개는 {"주문 번호 " + ", ".join(str(ORD_PII[v]) for v in sorted(PII_ORDER_VALS, reverse=True)) if ORD_PII else "주문이 채움"}, <code>NON_ORDER_DELIVERY</code>는 {CODEID[(PII_GROUP, "NON_ORDER_DELIVERY")]} (배송 블록 끝)</td>{CKS}</tr>')
 body += '</table></div>'

@@ -40,6 +40,7 @@ for col, uses in USES.items():
 for gc2, ko2, en2, d2, at2, vs in POLICY_GROUPS:
     G.append((gc2, ko2, en2, d2, 'N', at2, [(v[0], v[1], v[2], v[3], v[4]) for v in vs]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 assert not ({x[0] for x in G} & set(MBR_IDS)), {x[0] for x in G} & set(MBR_IDS)
 # 가상 ID: 회원 도메인 마지막 번호 다음 CACHE 20 블록부터 (V4 마이그레이션 가정)
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
@@ -49,26 +50,26 @@ g, c = nxt_block(MG, 1001), nxt_block(MC, 100001)
 G0, C0 = g, c
 GID, CODEID, FSTART = {}, {}, {}
 # 나중에 더한 상품 그룹: 기존 상품 ID와 회원 V5(그룹 1121~1122, 값 101041~101058)를 밀지 않게 회원 마지막 번호 뒤 블록에서 받는다 (2026-11-30 PC-95 B)
-PRD_LATE = ['STYLE_COMPOSITION_TYPE', 'PREORDER_SUSPEND_REASON']  # PC-130 A 그룹도 늦은 블록 (2026-12-04)
+PRD_LATE = ['STYLE_COMPOSITION_TYPE', 'PREORDER_SUSPENSION_REASON']  # PC-130 A 그룹도 늦은 블록 (2026-12-04)
 PRD_LATE_VALS = [('MEDIA_TYPE', 'SWATCH')]  # 기존 그룹에 나중에 더한 값: 뒤 값 ID를 밀지 않게 늦은 블록에서 받는다 (PC-134 A)
 # 두 번째 늦은 블록 (2026-12-04 PC-153~PC-165): 첫 늦은 블록의 값 자리(101061~101080)가 회원 V6(101081~) 앞에서 모자라 회원 V7(그룹 1181~1183, 값 101101~101119) 뒤 블록에서 받는다.
 # 회원이 V8 블록을 더하면 이 블록(그룹 1201~, 값 101121~) 뒤에서 받는다 (cmm/cmm.py PRD_LATE2_FIRST_G·PRD_LATE2_FIRST_C)
-PRD_LATE2 = ['COMPONENT_ROLE', 'BREAKDOWN_LABEL_ACTION', 'REPACK_LABEL_ACTION']
+PRD_LATE2 = ['SET_COMPONENT_ROLE', 'BREAKDOWN_LABEL_ACTION', 'REPACK_LABEL_ACTION']
 PRD_LATE2_VALS = [('PRICE_CHANGE_REASON', 'EXTRA_PRICE_CHANGE')]
 # 같은 블록에서 위 값 뒤에 이어 받는 그룹 (2026-12-04 PC-167~PC-178 A, 미디어 종류·검수·중지·계보, 외부 게시 건): 그룹 1204~, 값 101135~. 위 두 목록 뒤에 붙여 기존 ID를 밀지 않는다.
 PRD_LATE3 = ['MEDIA_KIND', 'MEDIA_FILE_REVIEW_STATUS', 'MEDIA_USAGE_STOP_REASON', 'MEDIA_DERIVATIVE_TYPE',
              'MEDIA_USAGE_PURPOSE', 'MEDIA_USAGE_CHANNEL', 'MEDIA_USAGE_PLACEMENT', 'MEDIA_USAGE_STATUS', 'MEDIA_TAKEDOWN_REASON',
              # PC-182~PC-189 A (2026-12-04): 가격 종료 변경 유형·사유·처리 상태·반영하지 않은 사유, 할인 한도 출처 (그룹 1213~1217, 값 101174~)
-             'PRICE_END_CHANGE_TYPE', 'PRICE_END_CHANGE_REASON', 'PRICE_END_CHANGE_STATUS', 'PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_LIMIT_SOURCE',
+             'PRICE_APPLY_END_CHANGE_TYPE', 'PRICE_APPLY_END_CHANGE_REASON', 'PRICE_APPLY_END_CHANGE_STATUS', 'PRICE_APPLY_END_CHANGE_FAILURE_REASON', 'DISCOUNT_LIMIT_SOURCE',
              # PC-197·PC-199·PC-200 A (2026-12-04): 표시 대상 범위, 표시 내용 변경 사유, 표시 종료 사유 (그룹 1218~1220)
-             'DISPLAY_SCOPE', 'DISPLAY_CHANGE_REASON', 'DISPLAY_END_REASON']
+             'STYLE_DISPLAY_SCOPE', 'STYLE_DISPLAY_CHANGE_REASON', 'STYLE_DISPLAY_END_REASON']
 # 같은 블록에서 위 그룹들 뒤에 이어 받는 기존 그룹의 새 값 (2026-12-04 PC-205 A 표시 내용 유형 4개)
-PRD_LATE3_VALS = [('DISPLAY_CONTENT_TYPE', 'FUNCTIONAL_CLAIM'), ('DISPLAY_CONTENT_TYPE', 'PRODUCT_NAME'), ('DISPLAY_CONTENT_TYPE', 'MEDIA_GALLERY'), ('DISPLAY_CONTENT_TYPE', 'SIZE_GUIDE')]
+PRD_LATE3_VALS = [('STYLE_DISPLAY_CONTENT_TYPE', 'FUNCTIONAL_CLAIM'), ('STYLE_DISPLAY_CONTENT_TYPE', 'PRODUCT_NAME'), ('STYLE_DISPLAY_CONTENT_TYPE', 'MEDIA_GALLERY'), ('STYLE_DISPLAY_CONTENT_TYPE', 'SIZE_GUIDE')]
 # 같은 블록에서 위 값 뒤에 이어 받는 그룹 (2026-12-04 PC-213 A 관리 분류 사용 중지 사유, 그룹 1221, 값 101211~). PRD_LATE3에 넣으면 위 값 ID가 밀린다.
 PRD_LATE4 = ['CATEGORY_STOP_REASON']
 # PC-222·PC-226 A (2026-12-05): 브랜드 행 구분, 브랜드 사용 중지 사유. PRD_LATE4 뒤 값 자리(101216~101220)가 5개뿐이고 101221부터는 배송 블록(그룹 1241~1289, 값 101221~101466)이라
 # 배송 블록 다음 20 단위 블록(그룹 1301~, 값 101481~)에서 받는다. 배송 블록 시작은 dlv/cmm.py가 고정한다(DLV_FIRST_G·DLV_FIRST_C), 겹치면 그쪽 assert로 멈춘다
-PRD_LATE5 = ['BRAND_KIND', 'BRAND_STOP_REASON',
+PRD_LATE5 = ['BRAND_TYPE', 'BRAND_STOP_REASON',
              # PC-240·PC-241 A (2026-12-05): 시즌 운영 상태, 시즌 마감·취소 사유 (그룹 1303~1304, 값 101488~101496). 이 블록은 주문 블록(그룹 1321~, 값 101501~, ord/cmm.py ORD_FIRST_G·C) 앞까지
              'SEASON_STATUS', 'SEASON_END_REASON']
 PRD_LATE5_FIRST_G, PRD_LATE5_FIRST_C = 1301, 101481
@@ -77,10 +78,10 @@ PRD_LATE5_FIRST_G, PRD_LATE5_FIRST_C = 1301, 101481
 PRD_LATE6 = ['COLOR_PALETTE_TYPE', 'COLOR_LIGHTNESS_BAND', 'COLOR_SATURATION_BAND', 'COLOR_UNDERTONE', 'COLOR_STOP_REASON', 'EXTERNAL_COLOR_STANDARD', 'COLOR_MEASUREMENT_CONDITION']
 PRD_LATE6_FIRST_G, PRD_LATE6_FIRST_C = 1441, 102001
 # PC-267 A (2026-12-05): 기존 그룹에 더한 할인 근거 변경 값 2개. 같은 블록에서 컬러 값 뒤(102025~)에 받는다
-PRD_LATE6_VALS = [('PRICE_WITHDRAWAL_REASON', 'DISCOUNT_BASIS_CHANGED'), ('PRICE_END_CHANGE_FAILURE_REASON', 'DISCOUNT_BASIS_CHANGED'),
-                  ('PRICE_WITHDRAWAL_REASON', 'DISCOUNT_BASIS_AUTO_WITHDRAWN'),  # PC-279 A: 102027
-                  ('PRICE_WITHDRAWAL_REASON', 'APPLY_PERIOD_EXPIRED')]  # PC-290 A: 102028
-PRD_LATE7 = ['SALE_SUSPEND_REASON']  # PC-346 A
+PRD_LATE6_VALS = [('PRICE_REVOCATION_REASON', 'DISCOUNT_BASIS_CHANGED'), ('PRICE_APPLY_END_CHANGE_FAILURE_REASON', 'DISCOUNT_BASIS_CHANGED'),
+                  ('PRICE_REVOCATION_REASON', 'DISCOUNT_BASIS_AUTO_REVOKED'),  # PC-279 A: 102027
+                  ('PRICE_REVOCATION_REASON', 'APPLY_PERIOD_EXPIRED')]  # PC-290 A: 102028
+PRD_LATE7 = ['SALE_SUSPENSION_REASON']  # PC-346 A
 PRD_LATE7_VALS = [('PRODUCT_POLICY', 'NOTICE_REGULATION_REVISION_DT'),  # 공통 CM-40 A
                   ('SEARCH_INDEX_EVENT_TYPE', 'SOLD_OUT')]  # PC-348 A: 102036
 for x in G:

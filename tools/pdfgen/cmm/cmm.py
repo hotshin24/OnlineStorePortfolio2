@@ -20,13 +20,13 @@ OUT = sys.argv[1]
 def yn(p, ko, en, d, desc): return (p, ko, en, 'CHAR(1)', 'N', f"'{d}'", 'CK (Y/N)', desc)
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','규칙 1, 선행 결정 8.'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','Flyway 시드는 `BATCH` + 마이그레이션 버전 등 [확인 필요].'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','Flyway 시드는 `BATCH` + 마이그레이션 버전 등 [확인 필요].'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','마스터 테이블이라 논리 삭제 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행.'),
 ]
 TABLES = [
@@ -90,30 +90,30 @@ add('MOBILE_CARRIER','휴대폰 통신사','Mobile Carrier','`MBR_MEMBER_DETAIL.
     '2026-11-22 컬럼 추가 결정. 본인인증 업체 결과 기준')
 add('AGE_GROUP','5년 단위 연령대','Five-Year Age Group','`MBR_JOIN_ATTRIBUTION.JOIN_AGE_GROUP_CD`','N',['최소 나이','최대 나이'],
     [(c0,k,e,dd,[c0.split('_')[1], '' if c0.endswith('OVER') else c0.split('_')[2]]) for c0,k,e,dd,_ in from_codes('JOIN_AGE_GROUP_CD')],'25-2 변경, C-81. 가입 때 한 번 계산 (갱신 없음)')
-add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE_SESSION.CHANNEL_CD`, `MBR_CONSENT.CHANNEL_CD`, `MBR_WISHLIST_ITEM.WISHLIST_CHANNEL_CD`','Y',[],
-    from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `SYS`)')
+add('SALES_CHANNEL','판매 채널','Sales Channel','`MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`, `MBR_MEMBER_DETAIL.LAST_LOGIN_CHANNEL_CD`, `MBR_DEVICE_SESSION.SALES_CHANNEL_CD`, `MBR_CONSENT.SALES_CHANNEL_CD`, `MBR_WISHLIST_ITEM.WISHLIST_CHANNEL_CD`','Y',[],
+    from_codes('LAST_LOGIN_CHANNEL_CD / JOIN_CHANNEL_CD / SALES_CHANNEL_CD'),'선행 10. 여러 도메인 공통 (소유 `SYS`)')
 add('OPERATING_SYSTEM','기기 운영체제','Device Operating System','`MBR_JOIN_ATTRIBUTION.JOIN_OS_CD`, `MBR_DEVICE_SESSION.OS_CD`','N',[],
     [('IOS','iOS','iOS','',[]),('ANDROID','안드로이드','Android','',[]),('WINDOWS','윈도우','Windows','',[]),('MACOS','macOS','macOS','',[]),('OTHER','기타','Other','리눅스 등',[])],'선행 10. 여러 도메인 공통 (소유 `SYS`)')
-add('LOGIN_TYPE','로그인 수단 유형','Login Method Type','`MBR_LOGIN_ACCOUNT.LOGIN_TYPE_CD`, `MBR_EXTERNAL_AUTHENTICATION_LOG.LOGIN_TYPE_CD`, `MBR_JOIN_ATTRIBUTION.JOIN_LOGIN_TYPE_CD`','Y',[],from_codes('LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD'),'2, 3-2')
+add('LOGIN_TYPE','로그인 수단 유형','Login Method Type','`MBR_LOGIN_ACCOUNT.LOGIN_TYPE_CD`, `MBR_EXTERNAL_IDENTITY_LOG.LOGIN_TYPE_CD`, `MBR_JOIN_ATTRIBUTION.JOIN_LOGIN_TYPE_CD`','Y',[],from_codes('LOGIN_TYPE_CD / JOIN_LOGIN_TYPE_CD'),'2, 3-2')
 add('DELIVERY_PLACE','수령 장소','Delivery Place','`MBR_DELIVERY_ADDRESS.DELIVERY_PLACE_CD`','Y',[],from_codes('DELIVERY_PLACE_CD'),'컬럼 검토 C-60')
 add('ENTRANCE_ACCESS_METHOD','공동현관 출입 방법','Building Entrance Access Method','`MBR_DELIVERY_ADDRESS.ENTRANCE_ACCESS_METHOD_CD`','Y',[],from_codes('ENTRANCE_ACCESS_METHOD_CD'),'컬럼 검토 C-114 A (주문 OC-100 A와 같은 값)')
-add('SOCIAL_LOGIN_EVENT_TYPE','소셜 로그인 이벤트 유형','Social Login Event Type','`MBR_EXTERNAL_AUTHENTICATION_LOG.SOCIAL_LOGIN_EVENT_TYPE_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_TYPE_CD'),'컬럼 검토 C-52')
+add('SOCIAL_ACCOUNT_EVENT_TYPE','소셜 로그인 이벤트 유형','Social Login Event Type','`MBR_EXTERNAL_IDENTITY_LOG.SOCIAL_ACCOUNT_EVENT_TYPE_CD`','Y',[],from_codes('SOCIAL_ACCOUNT_EVENT_TYPE_CD'),'컬럼 검토 C-52')
 add('LEGAL_GUARDIAN_RELATION','법정대리인 관계','Legal Guardian Relation','`MBR_LEGAL_GUARDIAN_CONSENT.LEGAL_GUARDIAN_RELATION_CD`','Y',[],from_codes('LEGAL_GUARDIAN_RELATION_CD'),'컬럼 검토 C-87')
 add('LEGAL_GUARDIAN_CONSENT_END_REASON','법정대리인 동의 종료 사유','Legal Guardian Consent End Reason','`MBR_LEGAL_GUARDIAN_CONSENT.CONSENT_END_REASON_CD`','Y',[],from_codes('CONSENT_END_REASON_CD'),'컬럼 검토 C-88')
-add('SOCIAL_LOGIN_EVENT_RESULT','소셜 로그인 이벤트 결과','Social Login Event Result','`MBR_EXTERNAL_AUTHENTICATION_LOG.SOCIAL_LOGIN_EVENT_RESULT_CD`','Y',[],from_codes('SOCIAL_LOGIN_EVENT_RESULT_CD'),'컬럼 검토 C-52')
-add('TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refresh Token Revocation Reason','`MBR_DEVICE_SESSION.REVOCATION_REASON_CD`','Y',[],from_codes('REVOCATION_REASON_CD'),'7-3')
-add('EXTERNAL_AUTHENTICATION_TYPE','외부 인증 연동 유형','External Authentication Type','`MBR_EXTERNAL_AUTHENTICATION_LOG.EXTERNAL_AUTHENTICATION_TYPE_CD`','Y',[],from_codes('EXTERNAL_AUTHENTICATION_TYPE_CD'),'컬럼 검토 C-193 B, C-197 A')
+add('SOCIAL_ACCOUNT_EVENT_RESULT','소셜 로그인 이벤트 결과','Social Login Event Result','`MBR_EXTERNAL_IDENTITY_LOG.SOCIAL_ACCOUNT_EVENT_RESULT_CD`','Y',[],from_codes('SOCIAL_ACCOUNT_EVENT_RESULT_CD'),'컬럼 검토 C-52')
+add('REFRESH_TOKEN_REVOCATION_REASON','리프레시 토큰 폐기 사유','Refresh Token Revocation Reason','`MBR_DEVICE_SESSION.REFRESH_TOKEN_REVOCATION_REASON_CD`','Y',[],from_codes('REFRESH_TOKEN_REVOCATION_REASON_CD'),'7-3')
+add('EXTERNAL_IDENTITY_LOG_TYPE','외부 인증 연동 유형','External Authentication Type','`MBR_EXTERNAL_IDENTITY_LOG.EXTERNAL_IDENTITY_LOG_TYPE_CD`','Y',[],from_codes('EXTERNAL_IDENTITY_LOG_TYPE_CD'),'컬럼 검토 C-193 B, C-197 A')
 add('DEVICE_SESSION_TYPE','기기·세션 행 유형','Device Session Row Type','`MBR_DEVICE_SESSION.DEVICE_SESSION_TYPE_CD`, `MBR_DEVICE_SESSION.PARENT_DEVICE_SESSION_TYPE_CD`','Y',[],from_codes('DEVICE_SESSION_TYPE_CD'),'컬럼 검토 C-205 A, C-207 A')
 add('WISHLIST_SOURCE','찜 등록 화면','Wishlist Source Screen','`MBR_WISHLIST_ITEM.WISHLIST_SOURCE_CD`','Y',[],from_codes('WISHLIST_SOURCE_CD'),'컬럼 검토 C-214 A')
 add('RESTOCK_REQUEST_SOURCE','재입고 알림 신청 경로','Restock Notification Request Source','`MBR_RESTOCK_NOTIFICATION_REQUEST.REQUEST_SOURCE_CD`','Y',[],from_codes('REQUEST_SOURCE_CD'),'주문 OC-51 B')
-add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
-add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
-add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_EXTERNAL_AUTHENTICATION_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
+add('IDENTITY_VERIFICATION_PURPOSE','본인인증 요청 목적','Identity Verification Purpose','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_PURPOSE_CD`','Y',[],from_codes('VERIFICATION_PURPOSE_CD'),'4-2, 30')
+add('IDENTITY_VERIFICATION_METHOD','본인인증 수단','Identity Verification Method','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_METHOD_CD`','Y',[],from_codes('VERIFICATION_METHOD_CD'),'선행 13-2')
+add('IDENTITY_VERIFICATION_RESULT','본인인증 결과','Identity Verification Result','`MBR_EXTERNAL_IDENTITY_LOG.VERIFICATION_RESULT_CD`','Y',[],from_codes('VERIFICATION_RESULT_CD'),'')
 add('QUALIFICATION_TYPE','특수 자격 유형','Special Qualification Type','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPLICATION_TYPE_CD`','Y',[],from_codes('QUALIFICATION_APPLICATION_TYPE_CD'),'32-2')
 add('INFLUENCER_SNS_CHANNEL','인플루언서 SNS 채널','Influencer SNS Channel','`MBR_MEMBER_ELIGIBILITY.INFLUENCER_SNS_CHANNEL_CD`','Y',[],from_codes('INFLUENCER_SNS_CHANNEL_CD'),'컬럼 검토 C-40')
 add('QUALIFICATION_APPROVAL_STATUS','특수 자격 승인 상태','Special Qualification Approval Status','`MBR_MEMBER_ELIGIBILITY.QUALIFICATION_APPROVAL_STATUS_CD`','Y',[],from_codes('QUALIFICATION_APPROVAL_STATUS_CD'),'32-2')
 add('MEMBER_GRADE','회원 등급','Member Grade','`MBR_GRADE.GRADE_CD`','N',[],from_seed('MBR_GRADE', 'GRADE_CD', 'GRADE_NM', '마스터 `MBR_GRADE` 초기 데이터와 같은 값. 등급 행을 더하거나 바꾸면 애플리케이션이 같은 트랜잭션에서 고치고 매일 검증 배치가 대조한다 (C-224 재확인 A).'),'35-1, C-221 A, C-224 재확인 A')
-add('GRADE_CHANGE_REASON','등급 변경 사유','Grade Change Reason','`MBR_MEMBER_GRADE_CHANGE_HIST.CHANGE_REASON_CD`','Y',[],from_codes('CHANGE_REASON_CD (등급 이력)'),'35-4, 35-5')
+add('MEMBER_GRADE_CHANGE_REASON','등급 변경 사유','Grade Change Reason','`MBR_MEMBER_GRADE_CHANGE_HIST.CHANGE_REASON_CD`','Y',[],from_codes('CHANGE_REASON_CD (등급 이력)'),'35-4, 35-5')
 add('SANCTION_RESTRICTION_TYPE','제재 제한 기능','Sanction Restricted Function','`MBR_SANCTION.RESTRICTION_TYPE_CD`','Y',['회원 캐시 컬럼'],
     [(c,k,e,d,[col]) for (c,k,e,d,_),col in zip(from_codes('RESTRICTION_TYPE_CD'),['ORDER_RESTRICTED_YN','COUPON_POINT_RESTRICTED_YN','REVIEW_RESTRICTED_YN','PAYMENT_RESTRICTED_YN','INQUIRY_RESTRICTED_YN','MEMBER_STATUS_CD'])],'12-2 (반품·교환 제외). 전체 정지 추가 [확정 2026-11-22]')
 add('SANCTION_REASON','제재 사유','Sanction Reason','`MBR_SANCTION.SANCTION_REASON_CD`','N',[],
@@ -145,7 +145,7 @@ G[-1] = G[-1][:6] + ([(v[0], v[1], v[2], _withrel('PREFERENCE_SOURCE_CD', v[0], 
 add('PREFERENCE_BEHAVIOR_WEIGHT','선호 추론 행동 가중치','Preference Behavior Weight','선호 추론 로직 (컬럼 없음)','N',['가중치'],
     [('VIEW','조회','View','',['1']),('WISHLIST','위시 추가','Wishlist','',['3']),('CART','장바구니 담기','Cart','',['4']),('PURCHASE_CONFIRMED','구매 확정','Purchase Confirmed','',['10']),('RETURN','반품 (사이즈 외 사유)','Return','점수는 0 아래로 내려가지 않음 (38-4)',['-5'])],'38-3. 가중치는 결정 당시 예시 값')
 add('PROFILE_IMAGE_INSPECTION_STATUS','프로필 이미지 검수 상태','Profile Image Inspection Status','`MBR_PROFILE_IMAGE.INSPECTION_STATUS_CD`','Y',[],from_codes('INSPECTION_STATUS_CD'),'37-3')
-add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRAWAL_REASON_CD`','N',[],
+add('MEMBER_WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRAWAL_REASON_CD`','N',[],
     [('LOW_USAGE','이용 빈도 낮음','Low Usage','',[]),
      ('PRICE_BENEFIT_DISSATISFACTION','가격·혜택 불만','Price and Benefit Dissatisfaction','가격이 높거나 할인·쿠폰·적립 혜택이 부족함 (C-153 B)',[]),
      ('PRODUCT_DISSATISFACTION','상품 품질 불만','Product Quality Dissatisfaction','소재·마감·내구성 등 품질 (C-153 B로 이름을 좁힘, 사이즈·핏은 따로)',[]),
@@ -160,9 +160,9 @@ add('WITHDRAWAL_REASON','탈퇴 사유','Withdrawal Reason','`MBR_MEMBER.WITHDRA
      ('REJOIN_PLANNED','재가입 예정','Rejoin Planned','',[]),('OTHER','기타','Other','기타 내용 필수 입력, 탈퇴 확정 때 내용 파기 (C-132 A)',[]),
      ('ADMIN_TERMS_VIOLATION','직권: 약관 중대 위반','Administrative: Serious Terms Violation','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_FRAUD','직권: 부정 이용 확정','Administrative: Confirmed Fraud','직권 탈퇴 전용 (C-131 A)',[]),('ADMIN_IDENTITY_MISUSE','직권: 명의도용 확인','Administrative: Confirmed Identity Misuse','직권 탈퇴 전용. 피해자의 CI라 재가입 판별 해시를 남기지 않고 재가입 제한 없음 (C-150 A)',[])],
     '본인 사유 14개는 컬럼 검토 C-153 B(정렬은 표 순서), 컬럼과 직권 사유 3개는 C-131~C-133, C-150. 직권 사유 세분은 2차 제재 때(C-155 A). 값 목록은 CHECK에 열거하지 않는다(C-156 A)')
-add('WITHDRAWAL_TYPE','탈퇴 개시 구분','Withdrawal Initiation Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A, C-149 A, C-151 A')
+add('MEMBER_WITHDRAWAL_TYPE','탈퇴 개시 구분','Withdrawal Initiation Type','`MBR_MEMBER.WITHDRAWAL_TYPE_CD`','Y',[],from_codes('WITHDRAWAL_TYPE_CD'),'컬럼 검토 C-131 A, C-142 A, C-149 A, C-151 A')
 add('ANALYTICS_DATA_DELETION_STATUS','외부 분석 데이터 삭제 처리 상태','External Analytics Data Deletion Status','`MBR_MEMBER.ANALYTICS_DATA_DELETION_STATUS_CD`','Y',[],from_codes('ANALYTICS_DATA_DELETION_STATUS_CD'),'컬럼 검토 C-135 A, 법률 L1-3')
-add('PAYMENT_METHOD','결제 수단','Payment Method','`MBR_MEMBER_DETAIL.LAST_PAYMENT_METHOD_TYPE_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_TYPE_CD`. 값 목록은 결제 `PAY_PAYMENT.PAYMENT_METHOD_CD`(결제결정 1-4 A)와 같고, 결제 도메인이 이 그룹을 재사용한다 (C-225 B)','Y',[],from_codes('LAST_PAYMENT_METHOD_TYPE_CD / PAYMENT_METHOD_TYPE_CD'),'결제결정 1-4 A, C-220 A, C-225 B')
+add('PAYMENT_METHOD','결제 수단','Payment Method','`MBR_MEMBER_DETAIL.LAST_PAYMENT_METHOD_CD`, `MBR_SAVED_PAYMENT_METHOD.PAYMENT_METHOD_CD`. 값 목록은 결제 `PAY_PAYMENT.PAYMENT_METHOD_CD`(결제결정 1-4 A)와 같고, 결제 도메인이 이 그룹을 재사용한다 (C-225 B)','Y',[],from_codes('LAST_PAYMENT_METHOD_CD / PAYMENT_METHOD_CD'),'결제결정 1-4 A, C-220 A, C-225 B')
 add('SAVED_PAYMENT_METHOD_STATUS','저장 결제수단 상태','Saved Payment Method Status','`MBR_SAVED_PAYMENT_METHOD.SAVED_PAYMENT_METHOD_STATUS_CD`','Y',[],from_codes('SAVED_PAYMENT_METHOD_STATUS_CD'),'47-1')
 add('BANK','은행 (금융결제원 표준 코드)','Bank (KFTC Standard Code)','`MBR_MEMBER_SETTING.REFUND_BANK_CD`','N',[],
     [(c,k,e,'',[]) for c,k,e in [('002','KDB산업은행','KDB'),('003','IBK기업은행','IBK'),('004','KB국민은행','KB Kookmin'),('007','수협은행','Suhyup'),('011','NH농협은행','NH Nonghyup'),
@@ -193,11 +193,11 @@ add('PII_RETENTION_REASON','개인정보 보유 사유','Personal Information Re
      ('UNREFUNDED_DEPOSIT_CONTACT','미반환 예치금 반환 연락처','Unrefunded Deposit Contact','반환이 끝나면 즉시 파기 (법률 L2-4)',['0','반환 완료일'])],'선행 7, 28-2, 28-8~28-16, 26-3, 43-4, 법률 L2-4. 도메인마다 추가')
 add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치·애플리케이션 판단 로직 (컬럼 없음). 칸 형식은 공통 정책 그룹과 같다 (공통 CM-15~CM-17 A, C-276 A)','N',['정책값','단위 (`POLICY_UNIT`)','값 형식 (`ATTR_VALUE_TYPE`)','허용 최소','허용 최대'],
     [('DORMANT_AFTER_NO_LOGIN','휴면 전환 기준','Dormant After No Login','',['12','개월']),('DORMANT_ADVANCE_NOTICE','휴면 사전 안내','Dormant Advance Notice','휴면 전환은 안내 + 이 기간이 지난 뒤. `MBR_MEMBER` 휴면 CHECK에 30일을 같은 값으로 적었으므로 30일보다 줄이면 CHECK도 함께 고친다 (C-148 B, 재확인 A)',['30','일 전']),
-     ('WITHDRAWAL_GRACE_PERIOD','탈퇴 철회 유예','Withdrawal Grace Period','',['7','일']),('PASSWORD_CHANGE_NOTICE_CYCLE','비밀번호 변경 안내 주기','Password Change Notice Cycle','',['90','일']),
-     ('LOGIN_FAIL_LOCK_COUNT','로그인 잠금 실패 횟수','Login Fail Lock Count','관리자 `LOGIN_FAIL_LIMIT`와 같은 기준. 잠기면 본인인증으로 푼다 (C-291 A)',['5','회']),
+     ('WITHDRAWAL_GRACE_PERIOD','탈퇴 유예 기간','Withdrawal Grace Period','탈퇴 신청 뒤 이 기간 동안 철회할 수 있고, 지나면 탈퇴 확정 배치가 확정한다. 끝나지 않은 거래가 있으면 확정을 미룬다 (C-297 A)',['7','일']),('PASSWORD_CHANGE_NOTICE_CYCLE','비밀번호 변경 안내 주기','Password Change Notice Cycle','다음 비밀번호 변경 안내 일자 = 가입·변경 일자 + 이 기간. 그날이 되면 내 정보에 변경 안내를 보인다. 변경을 강제하지 않는다 (구현 IM-513 A)',['90','일']),
+     ('LOGIN_FAILURE_LIMIT','연속 로그인 실패 한도','Login Fail Lock Count','회원 이메일 로그인의 비밀번호 연속 실패만 센다. 이 횟수에 닿으면 로그인을 잠그고 본인인증으로 푼다. 관리자 한도(AUTHENTICATION_FAILURE_LIMIT)와 따로 관리한다 (C-291 A)',['5','회']),
      ('PAYMENT_PIN_LOCK_COUNT','결제 PIN 잠금 실패 횟수','Payment PIN Lock Count','',['5','회']),
      ('DELIVERY_ADDRESS_MAX_COUNT','회원당 배송지 최대 개수','Max Delivery Addresses per Member','애플리케이션이 등록 때 검사 (C-64) [확정 2026-11-23]',['20','개']),
-     ('PAYMENT_FAIL_WINDOW','결제 실패 집계 시간','Payment Failure Window','',['1','시간']),('PAYMENT_FAIL_LIMIT','결제 실패 허용 횟수','Payment Failure Limit','',['5','회']),
+     ('PAYMENT_FAILURE_WINDOW','결제 실패 집계 시간','Payment Failure Window','',['1','시간']),('PAYMENT_FAILURE_LIMIT','결제 실패 허용 횟수','Payment Failure Limit','',['5','회']),
      ('PAYMENT_RESTRICTION_PERIOD','결제 자동 제한 기간','Payment Restriction Period','',['24','시간']),
      ('RETURN_ABUSE_RATE','반품 남용 검토 반품률','Return Abuse Review Rate','',['[미정]','%']),
      ('EMPLOYEE_REVERIFICATION_CYCLE','임직원 재인증 주기','Employee Reverification Cycle','',['12','개월']),
@@ -210,7 +210,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
      ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD','본인인증 결과 유효 시간','Identity Verification Result Valid Period','인증 완료 뒤 이 시간 안에만 결과를 쓸 수 있다 (C-108 A). 값은 가정 [확인 필요]',['30','분']),
      ('REFRESH_TOKEN_VALID_PERIOD','리프레시 토큰 유효 기간','Refresh Token Valid Period','발급 때 기기·세션 행 토큰 만료 일시 = 발급 일시 + 이 기간 (C-277 A). 값은 구현 IM-25 A 설정값 14일을 C-293 A로 확정',['14','일']),
      ('REFRESH_TOKEN_REUSE_GRACE_PERIOD','리프레시 토큰 동시 재발급 허용 간격','Refresh Token Reuse Grace Period','회전 뒤 이 시간 안에 같은 토큰이 다시 오면 계열을 폐기하지 않고 재시도 오류만 준다 (C-111 B). 값은 가정 [확인 필요]',['10','초']),
-     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보존 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 `MBR_RETENTION_PURGE` (C-305 C)',['30','일']),
+     ('REFRESH_TOKEN_FAMILY_RETENTION_PERIOD','리프레시 토큰 계열 보관 기간','Refresh Token Family Retention Period','계열의 모든 행이 만료·폐기된 뒤 이 기간이 지나면 계열을 함께 지운다 (C-113 A). 30일 확정, 지우는 작업은 `MBR_RETENTION_PURGE` (C-305 C)',['30','일']),
      ('UNSUBSCRIBE_LINK_VALID_PERIOD','수신거부 링크 유효 기간','Unsubscribe Link Valid Period','광고 메시지의 로그인 없는 수신거부 링크(서명 토큰)를 받는 기간. 제안 90일 (C-268 A, 2차)',['[미정]','일']),
      ('PASSWORD_MIN_LENGTH','회원 비밀번호 최소 길이','Member Password Minimum Length','가입·비밀번호 변경·재설정 때 이 글자 수보다 짧은 새 비밀번호는 거부 (C-294 A). 관리자 기준(10자, AD-24 A)과 따로',['8','개']),
      ('PASSWORD_MIN_CHAR_TYPES','회원 비밀번호 최소 문자 종류 수','Member Password Minimum Character Types','영문·숫자·특수문자 중 이 수 이상을 섞어야 한다. 로그인 이메일과 같은 문자열은 앱이 막는다 (C-294 A)',['2','개']),
@@ -219,7 +219,7 @@ add('MEMBER_POLICY','회원 정책 기준값','Member Policy Threshold','배치�
 NOT_CMM = [
  ('`MBR_ADVERTISING_PLATFORM_SHARE_HIST.SEGMENT_CD`', '마케팅 세그먼트 관리 위치 미정 (프로모션·마케팅 도메인)'),
  ('`MBR_DELIVERY_ADDRESS.LEGAL_DONG_CD`', '행정표준코드 법정동 코드(외부 표준, 약 2만 건)를 주소 검색 결과에서 그대로 저장하고 DB가 목록으로 검사하지 않음 (C-228 B)'),
- ('`MBR_SAVED_PAYMENT_METHOD.PAYMENT_AGENCY_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
+ ('`MBR_SAVED_PAYMENT_METHOD.PG_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
  ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다.'),
@@ -283,12 +283,12 @@ CMM_OWNED = {'SALES_CHANNEL','OPERATING_SYSTEM','BANK','CARD_COMPANY','SIDO','SI
 def nxt_block(last, start, cache=20): return start + ((last - start) // cache + 1) * cache
 GID, CID, CODEID = {}, {}, {}
 # 법률 검토(2026-11-22)로 나중에 추가한 코드: 기존 ID를 밀지 않고 V3 마이그레이션에서 끝 번호를 받는다
-LATE = [('PII_RETENTION_REASON', 'UNREFUNDED_DEPOSIT_CONTACT'), ('CONSENT_ITEM', 'ANALYTICS_OVERSEAS_TRANSFER'), ('CONSENT_ITEM', 'PRIVACY_USAGE_NOTICE'), ('IDENTITY_VERIFICATION_PURPOSE', 'UPDATE_IDENTITY_INFO'), ('REFUND_ACCOUNT_VERIFICATION_RESULT', 'REVERIFICATION_REQUIRED'), ('QUALIFICATION_APPROVAL_STATUS', 'REVOKED'), ('QUALIFICATION_APPROVAL_STATUS', 'CANCELED'), ('MEMBER_POLICY', 'DELIVERY_ADDRESS_MAX_COUNT'), ('SOCIAL_LOGIN_EVENT_TYPE', 'TOKEN_REVOKE_CANCEL'), ('IDENTITY_VERIFICATION_PURPOSE', 'LEGAL_GUARDIAN_CONSENT'), ('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_ORDER_CHECKOUT'), ('PII_RETENTION_REASON', 'LEGAL_GUARDIAN_CONSENT')]
+LATE = [('PII_RETENTION_REASON', 'UNREFUNDED_DEPOSIT_CONTACT'), ('CONSENT_ITEM', 'ANALYTICS_OVERSEAS_TRANSFER'), ('CONSENT_ITEM', 'PRIVACY_USAGE_NOTICE'), ('IDENTITY_VERIFICATION_PURPOSE', 'UPDATE_IDENTITY_INFO'), ('REFUND_ACCOUNT_VERIFICATION_RESULT', 'REVERIFICATION_REQUIRED'), ('QUALIFICATION_APPROVAL_STATUS', 'REVOKED'), ('QUALIFICATION_APPROVAL_STATUS', 'CANCELED'), ('MEMBER_POLICY', 'DELIVERY_ADDRESS_MAX_COUNT'), ('SOCIAL_ACCOUNT_EVENT_TYPE', 'TOKEN_REVOKE_CANCEL'), ('IDENTITY_VERIFICATION_PURPOSE', 'LEGAL_GUARDIAN_CONSENT'), ('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_ORDER_CHECKOUT'), ('PII_RETENTION_REASON', 'LEGAL_GUARDIAN_CONSENT')]
 RETIRED = {('QUALIFICATION_TYPE', 'EMPLOYEE')}  # 2026-11-23 C-41: 값은 지웠지만 기존 CODE_ID가 밀리지 않게 번호를 비워 둔다
 g, c = 1001, 100001
 LATE_GROUPS = {'INFLUENCER_SNS_CHANNEL'}  # 2026-11-23 C-40: 그룹째 V3로 추가 (기존 그룹 ID·코드 ID를 밀지 않음)
-LATE_GROUPS2 = ['SOCIAL_LOGIN_EVENT_TYPE', 'SOCIAL_LOGIN_EVENT_RESULT', 'DELIVERY_PLACE']  # DELIVERY_PLACE는 C-60
-LATE_LAST = [('MEMBER_POLICY', 'DELIVERY_ADDRESS_MAX_COUNT'), ('SOCIAL_LOGIN_EVENT_TYPE', 'TOKEN_REVOKE_CANCEL'), ('IDENTITY_VERIFICATION_PURPOSE', 'LEGAL_GUARDIAN_CONSENT'), ('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_ORDER_CHECKOUT'), ('PII_RETENTION_REASON', 'LEGAL_GUARDIAN_CONSENT')]  # C-85·C-87·C-89
+LATE_GROUPS2 = ['SOCIAL_ACCOUNT_EVENT_TYPE', 'SOCIAL_ACCOUNT_EVENT_RESULT', 'DELIVERY_PLACE']  # DELIVERY_PLACE는 C-60
+LATE_LAST = [('MEMBER_POLICY', 'DELIVERY_ADDRESS_MAX_COUNT'), ('SOCIAL_ACCOUNT_EVENT_TYPE', 'TOKEN_REVOKE_CANCEL'), ('IDENTITY_VERIFICATION_PURPOSE', 'LEGAL_GUARDIAN_CONSENT'), ('IDENTITY_VERIFICATION_PURPOSE', 'GUEST_ORDER_CHECKOUT'), ('PII_RETENTION_REASON', 'LEGAL_GUARDIAN_CONSENT')]  # C-85·C-87·C-89
 LATE_GROUPS3 = ['LEGAL_GUARDIAN_RELATION', 'LEGAL_GUARDIAN_CONSENT_END_REASON']  # C-87·C-88: LATE_LAST 뒤에 그룹째 추가
 # 2026-11-24 상품 컬럼 검토 R-7 C·R-9 B: 사이즈 값과 재입고 정책값. LATE_GROUPS3 뒤 번호
 LATE_FINAL = [('TOP_SIZE', 'XXS'), ('TOP_SIZE', '3XL'), ('BOTTOM_SIZE', 'XXS'), ('BOTTOM_SIZE', '3XL')] + [('WAIST_SIZE', f'W{n}') for n in range(41, 45)] + [('SHOE_SIZE', f'S{n}') for n in (210, 215, 305, 310)] + \
@@ -297,23 +297,23 @@ LATE_FINAL = [('TOP_SIZE', 'XXS'), ('TOP_SIZE', '3XL'), ('BOTTOM_SIZE', 'XXS'), 
 LATE_FINAL2 = [('MEMBER_POLICY', k) for k in ('IDENTITY_VERIFICATION_RESULT_VALID_PERIOD', 'REFRESH_TOKEN_REUSE_GRACE_PERIOD', 'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD')]
 LATE_GROUPS4 = ['ENTRANCE_ACCESS_METHOD']
 # 2026-11-30 컬럼 검토 C-131 A·C-135 A: 직권 사유 2개와 정책값 1개, 그 뒤 그룹 2개 (기존 ID를 밀지 않음)
-LATE_FINAL3 = [('WITHDRAWAL_REASON', 'ADMIN_TERMS_VIOLATION'), ('WITHDRAWAL_REASON', 'ADMIN_FRAUD'), ('MEMBER_POLICY', 'ANALYTICS_DATA_DELETION_MAX_ATTEMPT')]
-LATE_GROUPS5 = ['WITHDRAWAL_TYPE', 'ANALYTICS_DATA_DELETION_STATUS']
+LATE_FINAL3 = [('MEMBER_WITHDRAWAL_REASON', 'ADMIN_TERMS_VIOLATION'), ('MEMBER_WITHDRAWAL_REASON', 'ADMIN_FRAUD'), ('MEMBER_POLICY', 'ANALYTICS_DATA_DELETION_MAX_ATTEMPT')]
+LATE_GROUPS5 = ['MEMBER_WITHDRAWAL_TYPE', 'ANALYTICS_DATA_DELETION_STATUS']
 # 2026-11-30 컬럼 검토 C-149 A·C-150 A: V5 뒤 번호 (V5 값을 밀지 않음)
-LATE_FINAL4 = [('WITHDRAWAL_TYPE', 'DECEASED'), ('WITHDRAWAL_REASON', 'ADMIN_IDENTITY_MISUSE')]
+LATE_FINAL4 = [('MEMBER_WITHDRAWAL_TYPE', 'DECEASED'), ('MEMBER_WITHDRAWAL_REASON', 'ADMIN_IDENTITY_MISUSE')]
 # 2026-11-30 컬럼 검토 C-153 B: 본인 탈퇴 사유 6개, LATE_FINAL4 뒤 번호. 정렬은 목록 순서라 처음 V2 값 8개의 ID 순서는 ID_ORDER로 지킨다
-LATE_FINAL5 = [('WITHDRAWAL_REASON', k) for k in ('PRICE_BENEFIT_DISSATISFACTION', 'SIZE_FIT_DISSATISFACTION', 'PRODUCT_ASSORTMENT_LACK', 'RETURN_REFUND_DISSATISFACTION', 'APP_WEB_INCONVENIENCE', 'SWITCH_TO_OTHER_MALL')]
+LATE_FINAL5 = [('MEMBER_WITHDRAWAL_REASON', k) for k in ('PRICE_BENEFIT_DISSATISFACTION', 'SIZE_FIT_DISSATISFACTION', 'PRODUCT_ASSORTMENT_LACK', 'RETURN_REFUND_DISSATISFACTION', 'APP_WEB_INCONVENIENCE', 'SWITCH_TO_OTHER_MALL')]
 # 2026-12-01 컬럼 검토 C-178 C: 동의 경로 계정 병합 값, LATE_FINAL5 뒤 번호 (상품 PRD_LATE 블록 101061~ 앞)
 LATE_FINAL6 = [('CONSENT_PATH', 'MERGE')]
 # 2026-12-02 컬럼 검토 C-184 A: 토큰 폐기 사유 탈퇴 신청, LATE_FINAL6 뒤 번호 (상품 PRD_LATE 블록 101061~ 앞)
-LATE_FINAL7 = [('TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
+LATE_FINAL7 = [('REFRESH_TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 # 2026-12-02 컬럼 검토 C-193 B: 외부 인증 연동 유형 그룹, LATE_FINAL7 뒤 번호 (V5 값 블록이 다 차서 상품 PRD_LATE 뒤 V6 블록)
-LATE_GROUPS6 = ['EXTERNAL_AUTHENTICATION_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
+LATE_GROUPS6 = ['EXTERNAL_IDENTITY_LOG_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
-ID_ORDER = {'WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
+ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
-LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
+LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
 LATE = LATE + LATE_FINAL + LATE_FINAL2 + LATE_FINAL3 + LATE_FINAL4 + LATE_FINAL5 + LATE_FINAL6 + LATE_FINAL7 + LATE_FINAL8
 CMM_SHARED = {'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FIT', 'STYLE_MOOD', 'PAYMENT_METHOD', 'ACTOR_TYPE'}  # PAYMENT_METHOD: 결제와 함께 씀 (C-225 B)
 CMM_SHARED |= {'MOBILE_CARRIER', 'DELIVERY_PLACE', 'ENTRANCE_ACCESS_METHOD'}  # 2026-12-07 C-275 A: 결제·주문·배송이 함께 씀 (공통 CM-3 B). 번호는 그대로
@@ -327,6 +327,7 @@ def attr_fmt(gc, i):
     return f' · 형식 `CODE` · 참조 `{f[5:]}`' if f.startswith('CODE:') else f' · 형식 `{f}`'
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
@@ -410,7 +411,7 @@ for gc7 in LATE_GROUPS7:
         CODEID[(x[0], v[0])] = c; c += 1
 LAST_G, LAST_C = g - 1, c - 1
 # 2026-12-07 C-276 A: 결제 실패 3개는 결제 `PAYMENT_POLICY`로 옮겼다(공통 CM-28 B). 번호는 빈 자리로 남겨 다시 쓰지 않는다(RETIRED와 같은 뜻)
-RETIRED_POLICY = ['PAYMENT_FAIL_WINDOW', 'PAYMENT_FAIL_LIMIT', 'PAYMENT_RESTRICTION_PERIOD']
+RETIRED_POLICY = ['PAYMENT_FAILURE_WINDOW', 'PAYMENT_FAILURE_LIMIT', 'PAYMENT_RESTRICTION_PERIOD']
 RETIRED_POLICY_IDS = {k: CODEID.pop(('MEMBER_POLICY', k)) for k in RETIRED_POLICY}
 # 2026-12-07 C-276 A: ATTR2 단위를 `POLICY_UNIT` 코드로, ATTR3 형식(`ATTR_VALUE_TYPE`), ATTR4·ATTR5 범위(정한 것이 없으면 비움). CHECK에 같은 숫자가 든 정책값은 화면 수정 N (CM-19 A)
 _UNIT = {'개월': 'MONTH', '일 전': 'DAY', '일': 'DAY', '회': 'COUNT', '개': 'PIECE', '시간': 'HOUR', '분': 'MINUTE', '초': 'SECOND', '%': 'PERCENT', '배': 'MULTIPLE'}  # '배'는 공통 CM-35 A (2026-12-07)
@@ -458,15 +459,15 @@ body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값�
   '· 적재 순서: Flyway V1이 여러 도메인 공통 그룹(<code>OWNER_DOMAIN_CD = SYS</code>) 7개를 먼저 넣고, V2가 회원 그룹 34개를 넣는다. 그래서 ID 순서는 문서 순서(규칙 8)와 다르다.<br>'
   f'· V1과 V2 사이에 DB를 재시작해 캐시 20개가 버려졌다고 가정해 번호가 건너뛴다 (그룹 {GID["PII_RETENTION_REASON"]} → {min(v for k, v in GID.items() if k not in CMM_OWNED)}). 시군구 약 250개도 V1에서 <code>CODE_ID</code>를 차지한다.<br>'
   f'· 법률 검토(2026-11-22)와 컬럼 검토 C-14·C-17·C-43·C-64·C-69·C-85·C-87·C-89(2026-11-23)로 추가한 코드 {len(LATE)}개는 V3 마이그레이션으로 나중에 넣었다고 가정해, 기존 ID를 밀지 않고 {V3_START}부터 받는다: ' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE) + '. 컬럼 검토 C-40으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in sorted(LATE_GROUPS)) + '도 V3로 넣어 그 뒤 번호를 받는다. 컬럼 검토 C-52·C-60으로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS2) + '는 C-43 값 뒤 번호를 받는다. C-41로 지운 값 ' + ', '.join(f'<code>{r[0]}.{r[1]}</code>' for r in sorted(RETIRED)) + '의 번호는 비워 둔다. 컬럼 검토 C-64·C-69·C-85·C-87·C-89로 추가한 값(' + ', '.join(f'<code>{k[1]}</code>' for k in LATE_LAST) + ')은 그 그룹들 뒤 번호를, 컬럼 검토 C-87·C-88로 추가한 그룹 ' + ', '.join(f'<code>{x}</code>(그룹 {GID[x]})' for x in LATE_GROUPS3) + '는 맨 끝 번호를 받는다.<br>'
-  f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
-  f' 컬럼 검토 C-153(2026-11-30)의 본인 탈퇴 사유 6개는 다시 그 뒤 번호(' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE_FINAL5) + f')를 받는다. 탈퇴 사유의 정렬 순서는 ID 순서와 다르다. 컬럼 검토 C-178(2026-12-01)의 동의 경로 <code>MERGE</code> {CODEID[("CONSENT_PATH", "MERGE")]}는 그 뒤 번호를, 컬럼 검토 C-184(2026-12-02)의 토큰 폐기 사유 <code>WITHDRAWAL_REQUESTED</code> {CODEID[("TOKEN_REVOCATION_REASON", "WITHDRAWAL_REQUESTED")]}는 다시 그 뒤 번호를 받는다.'
-  f' 컬럼 검토 C-193(2026-12-02)의 외부 인증 연동 유형 그룹 <code>EXTERNAL_AUTHENTICATION_TYPE</code>(그룹 {GID["EXTERNAL_AUTHENTICATION_TYPE"]}, 값 {CID["EXTERNAL_AUTHENTICATION_TYPE"]}~)은 V5 값 블록이 다 차서 상품이 나중에 더한 그룹(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 받고, 컬럼 검토 C-205(2026-12-02)의 기기·세션 행 유형 그룹 <code>DEVICE_SESSION_TYPE</code>(그룹 {GID["DEVICE_SESSION_TYPE"]}, 값 {CID["DEVICE_SESSION_TYPE"]}~)은 같은 V6 블록에서 그 뒤 번호를 받는다. 컬럼 검토 C-214(2026-12-02)의 찜 등록 화면 그룹 <code>WISHLIST_SOURCE</code>(그룹 {GID["WISHLIST_SOURCE"]}, 값 {CID["WISHLIST_SOURCE"]}~)도 같은 V6 블록에서 다시 그 뒤 번호를 받는다.'
+  f'· 상품 컬럼 검토 R-7 C·R-9 B(2026-11-24)로 추가한 사이즈 값 12개와 재입고 정책값 4개는 그 뒤 번호를 받고, 컬럼 검토 C-108·C-111·C-113(2026-11-30)의 정책값 3개와 C-114의 공동현관 출입 방법 그룹(값 4개)은 다시 그 뒤 번호를 받는다. 컬럼 검토 C-131·C-135(2026-11-30)의 직권 탈퇴 사유 2개, 정책값 1개, 탈퇴 구분·외부 분석 삭제 상태 그룹 2개(값 7개)는 상품 도메인 코드(그룹 1081~1120, 값 100601~101035)를 넣은 뒤의 V5로 가정해 그룹 {V5_G}, 값 {V5_C}부터 받는다(상품 ID를 밀지 않음). 컬럼 검토 C-149·C-150(2026-11-30)의 사망 탈퇴 구분 <code>DECEASED</code> {CODEID[("MEMBER_WITHDRAWAL_TYPE", "DECEASED")]}와 직권 사유 <code>ADMIN_IDENTITY_MISUSE</code> {CODEID[("MEMBER_WITHDRAWAL_REASON", "ADMIN_IDENTITY_MISUSE")]}는 V5 뒤 번호를 받고,'
+  f' 컬럼 검토 C-153(2026-11-30)의 본인 탈퇴 사유 6개는 다시 그 뒤 번호(' + ', '.join(f'<code>{k[1]}</code> {CODEID[k]}' for k in LATE_FINAL5) + f')를 받는다. 탈퇴 사유의 정렬 순서는 ID 순서와 다르다. 컬럼 검토 C-178(2026-12-01)의 동의 경로 <code>MERGE</code> {CODEID[("CONSENT_PATH", "MERGE")]}는 그 뒤 번호를, 컬럼 검토 C-184(2026-12-02)의 토큰 폐기 사유 <code>WITHDRAWAL_REQUESTED</code> {CODEID[("REFRESH_TOKEN_REVOCATION_REASON", "WITHDRAWAL_REQUESTED")]}는 다시 그 뒤 번호를 받는다.'
+  f' 컬럼 검토 C-193(2026-12-02)의 외부 인증 연동 유형 그룹 <code>EXTERNAL_AUTHENTICATION_TYPE</code>(그룹 {GID["EXTERNAL_IDENTITY_LOG_TYPE"]}, 값 {CID["EXTERNAL_IDENTITY_LOG_TYPE"]}~)은 V5 값 블록이 다 차서 상품이 나중에 더한 그룹(그룹 1141, 값 101061~101063) 뒤 블록(V6)에서 받고, 컬럼 검토 C-205(2026-12-02)의 기기·세션 행 유형 그룹 <code>DEVICE_SESSION_TYPE</code>(그룹 {GID["DEVICE_SESSION_TYPE"]}, 값 {CID["DEVICE_SESSION_TYPE"]}~)은 같은 V6 블록에서 그 뒤 번호를 받는다. 컬럼 검토 C-214(2026-12-02)의 찜 등록 화면 그룹 <code>WISHLIST_SOURCE</code>(그룹 {GID["WISHLIST_SOURCE"]}, 값 {CID["WISHLIST_SOURCE"]}~)도 같은 V6 블록에서 다시 그 뒤 번호를 받는다.'
   f' 컬럼 검토 C-225(2026-12-03)의 결제 수단 그룹 <code>PAYMENT_METHOD</code>(그룹 {GID["PAYMENT_METHOD"]}, 값 {CID["PAYMENT_METHOD"]}~)은 같은 V6 블록 끝 번호를 받는다. 값 목록 주인은 결제이고 결제 도메인이 이 그룹을 재사용한다.'
   f' 컬럼 검토 C-227(2026-12-03)의 행위자 유형 그룹 <code>ACTOR_TYPE</code>(그룹 {GID["ACTOR_TYPE"]}, 값 {CID["ACTOR_TYPE"]}~)도 V7 블록에서 받는다. 여러 도메인이 함께 쓴다.'
   f' 컬럼 검토 C-224(2026-12-03)의 회원 등급 <code>MEMBER_GRADE</code>(그룹 {GID["MEMBER_GRADE"]}, 값 {CID["MEMBER_GRADE"]}~)과 회원 마케팅 태그 <code>MEMBER_TAG</code>(그룹 {GID["MEMBER_TAG"]}, 값 {CID["MEMBER_TAG"]}~)는 V6 값 블록이 다 차서 그 뒤 블록(V7)에서 받는다. 두 그룹의 값은 마스터 테이블 초기 데이터와 같고, 마스터 행이 바뀌면 함께 고친다.'
   f' 컬럼 검토 C-268(2026-12-06)의 동의 경로 <code>UNSUBSCRIBE_LINK</code> {CODEID[("CONSENT_PATH", "UNSUBSCRIBE_LINK")]}와 정책값 <code>UNSUBSCRIBE_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "UNSUBSCRIBE_LINK_VALID_PERIOD")]}는 회원 V7 뒤 자리가 다른 도메인 블록으로 차 있어 클레임 블록(값 102980까지) 뒤 V8 블록(값 102981~103000)에서 받는다.'
   f' 컬럼 검토 C-277(2026-12-07)의 정책값 <code>REFRESH_TOKEN_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "REFRESH_TOKEN_VALID_PERIOD")]}도 같은 V8 블록에서 받는다.'
-  f' 컬럼 검토 C-294~C-296(2026-12-13)의 정책값 <code>PASSWORD_MIN_LENGTH</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_LENGTH")]}, <code>PASSWORD_MIN_CHAR_TYPES</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_CHAR_TYPES")]}, <code>PASSWORD_RESET_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "PASSWORD_RESET_LINK_VALID_PERIOD")]}와 토큰 폐기 사유 <code>PASSWORD_RESET</code> {CODEID[("TOKEN_REVOCATION_REASON", "PASSWORD_RESET")]}도 같은 V8 블록에서 받는다.'
+  f' 컬럼 검토 C-294~C-296(2026-12-13)의 정책값 <code>PASSWORD_MIN_LENGTH</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_LENGTH")]}, <code>PASSWORD_MIN_CHAR_TYPES</code> {CODEID[("MEMBER_POLICY", "PASSWORD_MIN_CHAR_TYPES")]}, <code>PASSWORD_RESET_LINK_VALID_PERIOD</code> {CODEID[("MEMBER_POLICY", "PASSWORD_RESET_LINK_VALID_PERIOD")]}와 토큰 폐기 사유 <code>PASSWORD_RESET</code> {CODEID[("REFRESH_TOKEN_REVOCATION_REASON", "PASSWORD_RESET")]}도 같은 V8 블록에서 받는다.'
   f' 재입고 알림 신청 경로 그룹 <code>RESTOCK_REQUEST_SOURCE</code>(그룹 {GID["RESTOCK_REQUEST_SOURCE"]}, 값 {CID["RESTOCK_REQUEST_SOURCE"]}~, 2026-12-20 주문 OC-51 B 반영)는 다른 도메인 블록 뒤 V9 블록(값 104741~104760)에서 받는다.'
   f' 사이즈 그룹 4개와 <code>FIT</code>은 상품과 함께 써서 소유 도메인이 <code>SYS</code>이지만, 처음 V2로 넣었으므로 ID는 그대로다.<br>'
   f'· 회원 정책 그룹에서 결제 <code>PAYMENT_POLICY</code>로 옮긴 결제 실패 3개(' + ', '.join(f'<code>{k}</code> {v}' for k, v in RETIRED_POLICY_IDS.items()) + ')의 번호는 빈 자리로 남겨 다시 쓰지 않는다 (공통 CM-28 B, C-276 A).<br>'

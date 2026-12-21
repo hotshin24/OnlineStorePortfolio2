@@ -30,8 +30,24 @@ DEFAULTS = {'SYSTIMESTAMP': 'CURRENT_TIMESTAMP(6)', 'SYSDATE': '(CURRENT_DATE)'}
 # MY-5 A: 정확히 비교해야 하는 문자 컬럼은 utf8mb4_bin (정의서 타입 칸에 " BIN")
 BIN_SUFFIX = ('_CD', '_NO', '_URL', '_IP', '_VER', '_YM')
 BIN_WORDS = ('IDENTIFIER', 'TOKEN', 'KEY', 'TRANSACTION', 'WAYBILL')
-def binary_collation(name, mysql_type):
+# 명명 NS-49·NS-76·NS-100 정렬 보존 예외 14개: 이름이 바뀌어도 지금 정렬을 지킨다 (정렬 변경 허용 목록이 아니다).
+# 키는 (확정 테이블명, 확정 컬럼명). 같은 컬럼 이름이 다른 테이블에 생겨도 예외가 옮겨 가지 않는다 (2026-12-21 보완, 전에는 컬럼 이름만 봄).
+# True = utf8mb4_bin 유지, False = 기본 정렬 유지. 목록은 승인 목록 docs/db/naming/approved_changes.json 의 "보존할 정렬" 14행과 같아야 한다.
+COLLATION_KEEP = {
+    ('SYS_NOTIFICATION_SEND', 'VENDOR_RESULT_CODE_RAW_VAL'): True, ('MBR_EXTERNAL_IDENTITY_LOG', 'PROVIDER_ERROR_RAW_VAL'): True,
+    ('PAY_PAYMENT_PROCESSING', 'PG_RESULT_CODE_RAW_VAL'): True, ('PAY_PAYMENT_REFUND_DETAIL', 'PG_RESULT_CODE_RAW_VAL'): True,
+    ('PAY_CASH_RECEIPT', 'PG_RESULT_CODE_RAW_VAL'): True, ('PAY_PAYMENT_SUPPLEMENT', 'PG_PROMOTION_CODE_RAW_VAL'): True,
+    ('DLV_SHIPMENT_WAYBILL', 'DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL'): True,
+    ('SCM_WAREHOUSE', 'REPRESENTATIVE_PHONE_NO'): False, ('MBR_SAVED_PAYMENT_METHOD', 'MASKED_CARD_NO'): False,
+    ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_CARD_NO'): False, ('PAY_PAYMENT_METHOD_DETAIL', 'VIRTUAL_ACCOUNT_NO'): False,
+    ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_TRANSFER_ACCOUNT_NO'): False, ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_MOBILE_PHONE_NO'): False,
+    ('PAY_PAYMENT_REFUND_DETAIL', 'MASKED_REFUND_ACCOUNT_NO'): False}
+assert len(COLLATION_KEEP) == 14
+def binary_collation(name, mysql_type, table=None):
+    """utf8mb4_bin 여부. table을 주면 (테이블, 컬럼) 정렬 보존 예외를 먼저 본다. table 없이 예외 컬럼 이름을 부르면 어느 테이블인지 몰라 멈춘다."""
     if not mysql_type.startswith(('VARCHAR', 'CHAR(')) or mysql_type.startswith('CHAR(1)'): return False
+    if (table, name) in COLLATION_KEEP: return COLLATION_KEEP[(table, name)]
+    assert table is not None or name not in {c for _, c in COLLATION_KEEP}, ('정렬 보존 예외 컬럼은 테이블 이름과 함께 판정한다', name)
     return name.endswith(BIN_SUFFIX) or any(w in name for w in BIN_WORDS)
 
 # MY-6 A: 64자를 넘는 제약·인덱스 이름만 컬럼 부분 단어를 약어 사전으로 줄인다 (테이블 부분은 그대로)
@@ -49,13 +65,30 @@ ABBR = {
     'PROCESSED': 'PROC',
 }
 # 단어 약어로도 넘으면 여러 단어 컬럼 이름 전체를 줄이는 구 약어 (먼저 적용)
-ABBR_PHRASE = {'VERIFICATION_PURPOSE_CD': 'VP_CD', 'VERIFICATION_TARGET_TYPE_CD': 'VTT_CD', 'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',
+# 명명 NS-31·NS-56·NS-60·NS-69·NS-85 제약·인덱스 이름 전용 약어. 옛 구 약어(DCT_CD, OISH_ID 등)보다 먼저 적용해야 해서 앞에 둔다
+ABBR_PHRASE = {'STYLE_DISPLAY_CONTENT_HIST_ID': 'SDCH_ID', 'STYLE_DISPLAY_CONTENT_TYPE_CD': 'SDCT', 'CONTENT_VER': 'CV',
+               'AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID': 'ACB_OISH_ID', 'MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID': 'MCR_ADMIN_USER_ID',
+               'SOURCE_SHIPMENT_REQUEST_ITEM_ID': 'SOURCE_SRI_ID', 'SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID': 'SDC_BY_ADMIN_USER_ID',
+               'COURIER_RETURNED_QTY_CONFIRMED_BY_ADMIN_USER_ID': 'CRQC_BY_ADMIN_USER_ID',
+               'VERIFICATION_PURPOSE_CD': 'VP_CD', 'VERIFICATION_TARGET_TYPE_CD': 'VTT_CD', 'PRICE_CHANGE_REQUEST_ID': 'PCR_ID', 'STYLE_COLOR_ID': 'SC_ID', 'PRICE_ROW_TYPE_CD': 'PRT_CD', 'APPLY_START_AT': 'APL_ST_AT',
                'ORDER_ITEM_STATUS_HIST_ID': 'OISH_ID', 'AUTO_CONFIRM_BASIS_STATUS_HIST_ID': 'ACB_SH_ID',  # 주문 OC-293 A (2026-12-04)
                'OUT_OF_STOCK_PROCESS_KEY_VAL': 'OOS_PROCESS_KEY_VAL',  # 결제 PYC-157 A
                'MANUAL_CHECK_RESOLVER_ADMIN_USER_ID': 'MCR_ADMIN_USER_ID',  # 결제 PYC-215 A (2026-12-12)
                'DISPLAY_CONTENT_TYPE_CD': 'DCT_CD', 'CONTENT_VERSION_NO': 'CV_NO', 'DISPLAY_END_AT': 'DE_AT',
                'ORIGINAL_ADJUSTMENT_LEDGER_ID': 'OAL_ID', 'RECONCILIATION_DIFFERENCE_ID': 'RDF_ID', 'HANDLER_ADMIN_USER_ID': 'HAU_ID', 'DIFFERENCE_RESOLUTION_CD': 'DRS_CD',
                'SUBJECT_TYPE_CD': 'ST_CD', 'SUBJECT_REF_VAL': 'SR_VAL'}  # 시스템 SY-79 A (2026-12-17)  # 정산 WC-16 A (2026-12-12)  # 상품 PC-197 A (2026-12-04)  # 결제 PYC-157 A (2026-12-04)
+# 명명규칙 승인 목록의 제약 이름 중 자동 이름 규칙(컬럼·테이블 이름 + 약어 + 해시)과 다르게 확정된 것 (NS-31~NS-113 반영 목록).
+# 자동으로 만든 이름 -> 승인된 이름. 해시로 줄인 이름은 이름을 바꾸기 전 해시를 그대로 지킨다
+NAME_OVERRIDE = {
+    'CK_INV_STOCK_COMMITMENT_EVENT_BEFORE_REMAINING_INSPECTED__9b2861': 'CK_INV_STOCK_COMMITMENT_EVENT_INSPECTION_NORMAL_QTY_LEFT__01fbbc',
+    'CK_INV_STOCK_COMMITMENT_EVENT_BEFORE_EARLY_ALLOCATION_GEN_ff9169': 'CK_INV_STOCK_COMMITMENT_EVENT_GENERAL_ORDERABLE_QTY_BEFOR_445168',
+    'CK_INV_STOCK_EXCEPTION_LAST_BOOK_QTY': 'CK_INV_STOCK_EXCEPTION_LAST_FIRST_BOOK_QTY',
+    'CK_INV_STOCK_EXCEPTION_LAST_COMPARED_QTY': 'CK_INV_STOCK_EXCEPTION_LAST_FIRST_COMPARED_QTY',
+    'CK_ORD_MEMBER_ORDER_DETAIL_ORDER_MONTHLY_FREE_RETURN_EXCH_3c61b4': 'CK_ORD_MEMBER_ORDER_DETAIL_ORDER_MONTHLY_FREE_RETURN_EXCH_fb5a73',
+    'CK_PAY_PAYMENT_REFUND_CASH_RECEIPT_TARGET_CANCEL_AMT': 'CK_PAY_PAYMENT_REFUND_CASH_RECEIPT_TARGET_REFUND_AMT',
+    'CK_PAY_PAYMENT_REFUND_DETAIL_CARD_ISSUER_INSTANT_DISCOUNT_dbed8e': 'CK_PAY_PAYMENT_REFUND_DETAIL_CARD_ISSUER_INSTANT_DISCOUNT_a1c0ec',
+    'CK_PAY_PAYMENT_REFUND_DETAIL_EASY_PAY_PROVIDER_INSTANT_DI_cb4c2d': 'CK_PAY_PAYMENT_REFUND_DETAIL_EASY_PAY_PROVIDER_INSTANT_DI_133859',
+}
 MAXLEN = 64
 def short_name(full, table):
     if len(full) <= MAXLEN: return full
@@ -132,7 +165,8 @@ def check_tables(domain, T, out=None):
             if _fk(c):
                 for p in re.findall(r'FK[^`]*`([A-Z][A-Z0-9_]+)`', k):
                     if p in parted: w.append(f'{tn}.{c[0]}: 파티션 테이블 {p}를 FK로 가리킴 (MY-7 A)')
-                if c is not cs[0] and 'PK' not in k and 'UK' not in k and c[0] not in ' '.join(texts) + pk:
+                if c is not cs[0] and 'PK' not in k and 'UK' not in k and c[0] not in ' '.join(texts) + pk \
+                        and short_name(f'IX_{tn}_{c[0]}', tn) not in ' '.join(texts):  # 약어로 줄인 인덱스 이름 (명명 NS-31 등)
                     w.append(f'{tn}.{c[0]}: FK 컬럼 인덱스가 정의서에 없음 (MySQL은 FK에 인덱스가 필요)')
     for x in w: print(f'[MySQL 검사 {domain}] {x}', file=out)
     return w

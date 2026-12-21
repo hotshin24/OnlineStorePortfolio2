@@ -70,9 +70,9 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     'SCM_WAREHOUSE': (-260, 316, SW, SH), 'PRD_SKU': (-260, 520, SW, SH), 'SCM_FREEBIE_ITEM': (-260, 680, SW, SH),
     'SYS_EXTERNAL_VENDOR': (2540, 316, SW, SH),
     # 위 줄: 요청 → 실행 (출고 요청, 출고), 이력은 둘 위 가운데
-    'DLV_STATUS_HIST': (860, 120, SW, SH), 'DLV_SHIPMENT_REQUEST': (300, 300, 360, 90), 'DLV_SHIPMENT': (1440, 316, SW, SH),
+    'DLV_SHIPMENT_STATUS_HIST': (860, 120, SW, SH), 'DLV_SHIPMENT_REQUEST': (300, 300, 360, 90), 'DLV_SHIPMENT': (1440, 316, SW, SH),
     # 아래 줄: 출고 요청 상품 ─ 운송장 상품(교차) ─ 운송장. 운송장 상품을 가운데 두어 N:M 연결로 보이게 한다
-    'DLV_SHIPMENT_REQUEST_ITEM': (320, 520, SW, SH), 'DLV_WAYBILL_ITEM': (860, 520, SW, SH), 'DLV_WAYBILL': (1420, 504, 360, 90),
+    'DLV_SHIPMENT_REQUEST_ITEM': (320, 520, SW, SH), 'DLV_SHIPMENT_WAYBILL_ITEM': (860, 520, SW, SH), 'DLV_SHIPMENT_WAYBILL': (1420, 504, 360, 90),
     # 운송장 부속, 기준 데이터, 연동
     'DLV_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
@@ -88,15 +88,15 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
 # 출고 요청 상품 ↔ 운송장 상품은 방향이 반대인 FK 두 개라 위아래로 나눠 겹치지 않게 한다. 자기 참조는 고리로 그린다.
 # 출고 요청의 선행 회수 요청 자기 참조는 DC-92 A로 회수 요청 FK가 되어 고리 대신 왼쪽 여백 선으로 그린다.
 ROUTE = {
-    ('DLV_WAYBILL_ITEM', 'DLV_SHIPMENT_REQUEST_ITEM'): ([], 'exitX=0;exitY=0.3;entryX=1;entryY=0.3;', -10),
-    ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_WAYBILL_ITEM'): ([], 'exitX=1;exitY=0.7;entryX=0;entryY=0.7;', 10),
-    ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    ('DLV_SHIPMENT_WAYBILL_ITEM', 'DLV_SHIPMENT_REQUEST_ITEM'): ([], 'exitX=0;exitY=0.3;entryX=1;entryY=0.3;', -10),
+    ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT_WAYBILL_ITEM'): ([], 'exitX=1;exitY=0.7;entryX=0;entryY=0.7;', 10),
+    ('DLV_SHIPMENT_WAYBILL_ITEM', 'DLV_SHIPMENT_WAYBILL'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT_REQUEST'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
-    ('DLV_WAYBILL', 'DLV_SHIPMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('DLV_SHIPMENT_WAYBILL', 'DLV_SHIPMENT'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     # 운송장 상품 → 배송 사고 (DC-105 A): 운송장 → 사고 사선과 겹치지 않게 아래로 내려 사고 왼쪽으로 들어간다
-    ('DLV_WAYBILL_ITEM', 'DLV_WAYBILL_ACCIDENT'): ([(1020, 989)], 'exitX=0.5;exitY=1;entryX=0;entryY=0.5;', (0.3, -10)),
+    ('DLV_SHIPMENT_WAYBILL_ITEM', 'DLV_WAYBILL_ACCIDENT'): ([(1020, 989)], 'exitX=0.5;exitY=1;entryX=0;entryY=0.5;', (0.3, -10)),
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'): ([(270, 572), (270, 1080), (2140, 1080)], 'exitX=0;exitY=0.8;entryX=0.5;entryY=1;'),
-    ('DLV_WAYBILL', 'DLV_WAYBILL'): ([(1708, 664), (1840, 664), (1840, 731)], 'exitX=0.8;exitY=0;entryX=1;entryY=0.3;'),
+    ('DLV_SHIPMENT_WAYBILL', 'DLV_SHIPMENT_WAYBILL'): ([(1708, 664), (1840, 664), (1840, 731)], 'exitX=0.8;exitY=0;entryX=1;entryY=0.3;'),
     ('DLV_SHIPMENT', 'SCM_WAREHOUSE'): ([(1600, 430), (-100, 430)], 'exitX=0.5;exitY=0;entryX=0.5;entryY=0;', (-0.75, 0)),
     ('DLV_SHIPMENT_REQUEST', 'SCM_WAREHOUSE'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
     # 회수 띠 (2026-12-03): 출고 띠와 같은 꺾임. 위쪽 마스터(창고, SKU, 도서산간, 운임표, 택배사)로 가는 선은 바깥 여백으로 돌린다
@@ -113,9 +113,9 @@ ROUTE = {
     ('DLV_PICKUP', 'DLV_REMOTE_AREA_POSTCODE'): ([(1900, 1465), (1900, 349)], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('DLV_PICKUP_WAYBILL', 'DLV_COURIER_RATE'): ([(1880, 1642), (1880, 560)], 'exitX=1;exitY=0.2;entryX=0;entryY=0.75;'),
     # 상태 이력 원인·자기 참조 (DC-142~DC-147, 2026-12-04): 요청 상품은 출고 요청 상자 아래로 돌고, 사고는 운송장 오른쪽 여백으로 내려간다. 자기 참조는 위 고리
-    ('DLV_STATUS_HIST', 'DLV_SHIPMENT_REQUEST_ITEM'): ([(892, 650), (592, 650)], 'exitX=0.1;exitY=1;entryX=0.85;entryY=0;', (0.2, -10)),
-    ('DLV_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'): ([(1920, 366), (1920, 975)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
-    ('DLV_STATUS_HIST', 'DLV_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
+    ('DLV_SHIPMENT_STATUS_HIST', 'DLV_SHIPMENT_REQUEST_ITEM'): ([(892, 650), (592, 650)], 'exitX=0.1;exitY=1;entryX=0.85;entryY=0;', (0.2, -10)),
+    ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'): ([(1920, 366), (1920, 975)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
+    ('DLV_SHIPMENT_STATUS_HIST', 'DLV_SHIPMENT_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     # 사고 담당 관리자 (DC-209 A, 2026-12-12): 운송장 → 관리자 사선·회수 추적 이벤트 상자와 겹치지 않게 오른쪽으로 나가 꺾는다
@@ -156,7 +156,7 @@ def summary_cells():
         vid[n] = new('t')
         if n in BY:
             fill, stroke = GRP_COLOR[grp[n] % len(GRP_COLOR)].split('|')
-            big = n in ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL')
+            big = n in ('DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_WAYBILL')
             label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(short_ko(n))}</span>'
             st = f'rounded=1;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={stroke};fontSize={14 if big else 12};' + ('strokeWidth=2;' if big else '')
         else:

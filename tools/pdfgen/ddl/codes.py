@@ -9,6 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); RO
 sys.path.insert(0, os.path.join(R, 'util'))
 import policy_range as PR
 from shared_groups import SHARED_SYS
+import code_names as CN  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
+sys.path.insert(0, HERE)
+import check_values as CV  # CHECK 식에서 코드 값 읽기 (긍정·부정 조건 구분)
 CHAIN = ['prd', 'dlv', 'ord', 'pay', 'inv', 'wms', 'common', 'adm', 'sys', 'bat', 'ntf', 'clm', 'prm', 'dsp', 'rvw', 'cs', 'stat', 'stl', 'sou']
 
 
@@ -48,7 +51,21 @@ def ddl_tables():
             for m in re.finditer(r'CREATE TABLE (\w+) \((.*?)\n\) ENGINE', open(f, encoding='utf-8').read(), re.S):
                 cols = re.findall(r'^  ([A-Z][A-Z0-9_]*) (?!KEY|\()[A-Z]', m.group(2), re.M)
                 ck = {c: re.findall(r"'([^']*)'", v) for c, v in re.findall(r'CHECK \((\w+) IN \(([^()]*)\)\)', m.group(2))}
-                out[m.group(1)] = ([c for c in cols if c not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY', 'INDEX')], ck)
+                # 이름 있는 CHECK마다 식을 해석한다 (ddl/check_values.py, 2026-12-21 보완: NOT IN·<> 값은 근거가 아니다).
+                #   anyv  : 시드에 넣을 값의 근거. 긍정 조건 `c IN`·`c =`의 값만 (조건부 IN, CASE WHEN 안 포함)
+                #   full  : 한 CHECK가 통과시키는 NULL 아닌 값의 상한이 값 목록이면 그 집합 (전체 그룹 열거 판정, 아래 collect)
+                #   gdom  : 값만 내는 생성 컬럼(예 출고 요청 상품 대상 유형)이 가질 수 있는 값. CHECK의 NOT IN·<>·ELSE 갈래를 그 안에서 계산한다
+                gdom = {g.group(1): CV.generated_domain(g.group(2)) for g in re.finditer(r'^  (\w+) [^\n]*? GENERATED ALWAYS AS \((.*?)\) (?:VIRTUAL|STORED)', m.group(2), re.M)}
+                anyv, percon = {}, {}
+                for l in m.group(2).split('\n'):
+                    if not (l.startswith('  CONSTRAINT ') and ' CHECK (' in l): continue
+                    body = CV.check_body(l)
+                    for c in CV.columns(body):
+                        ev, al = CV.analyze(body, c, gdom.get(c))
+                        anyv.setdefault(c, []).extend(x for x in ev if x not in anyv[c])
+                        if al is not None: percon.setdefault(c, []).append(set(al))
+                for c, v in ck.items(): anyv.setdefault(c, []).extend(x for x in v if x not in anyv.get(c, []))
+                out[m.group(1)] = ([c for c in cols if c not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY', 'INDEX')], ck, anyv, percon)
     return out
 
 
@@ -73,7 +90,7 @@ COL_GROUP = {
 SKIP_COLS = {('MBR_DELIVERY_ADDRESS', 'SIGUNGU_CD'),  # 시군구는 법정동 코드 앞 5자리 생성 컬럼, 값 목록이 외부 표준(C-228 B)이라 시드 없음 (주문 칸과 같음, C-311 A)
              ('PRD_SKU', 'SIZE_CD'), ('SYS_DATA_CHANGE_LOG', 'TARGET_TABLE_NM'), ('SYS_ADMIN_ACTION_LOG', 'TARGET_TABLE_NM')}
 # 컬럼이 없는 1차 그룹 (JSON 안의 값, 앱 판단, 공통코드 자체 참조)
-NOCOL = {'CARE_SYMBOL', 'MEASUREMENT_PART', 'FIBER', 'SALE_SUSPEND_REASON', 'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FREE_SIZE', 'POLICY_UNIT', 'ATTR_VALUE_TYPE',
+NOCOL = {'CARE_SYMBOL', 'MEASUREMENT_PART', 'FIBER', 'SALE_SUSPENSION_REASON', 'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FREE_SIZE', 'POLICY_UNIT', 'ATTR_VALUE_TYPE',
          'DATA_CHANGE_TARGET', 'DATA_CHANGE_RECORD_MODE', 'OWNER_DOMAIN', 'PREFERENCE_DIMENSION'} - {'PREFERENCE_DIMENSION'}
 POLICY = ['MEMBER_POLICY', 'PRODUCT_POLICY', 'ORDER_POLICY', 'PAYMENT_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY', 'ADMIN_POLICY', 'SYSTEM_POLICY', 'BATCH_POLICY', 'NOTIFICATION_POLICY', 'STAT_POLICY']
 POLICY_ATTR = [('정책값', 'TEXT', None), ('단위', 'CODE', 'POLICY_UNIT'), ('값 형식', 'CODE', 'ATTR_VALUE_TYPE'), ('허용 최소', 'TEXT', None), ('허용 최대', 'TEXT', None)]
@@ -104,7 +121,7 @@ def collect(work=None):
             cs = g['CODES']; lab = {c[0]: (c[1], c[2]) for t in g['T'] for _, cc in t['cols'] for c in cc}
             for col, gc in g['NAME'].items():
                 x = g['GROUPS'][gc]; ko, en = lab.get(col, (gc, gc))
-                put(gc, 'ord', x['gid'], re.sub(r'\s*코드$', '', ko), re.sub(r'\s*Code$', '', en), cs[col])
+                put(gc, 'ord', x['gid'], CN.ko(gc, re.sub(r'\s*코드$', '', ko)), re.sub(r'\s*Code$', '', en), cs[col])
                 ids[gc] = dict(g['COLMAP'][col])
             continue
         CID = {}
@@ -131,7 +148,7 @@ def collect(work=None):
     # ---- 컬럼 → 그룹 ----
     byid = {i: gc for gc, m in ids.items() for i in m.values()}
     T = ddl_tables(); cols = []
-    for t, (cs, ck) in T.items():
+    for t, (cs, ck, anyv, percon) in T.items():
         g = G[dom_of(t)]
         for c in cs:
             if c.endswith('_YN') or not (c.endswith('_CD') or c in COL_GROUP) or (t, c) in SKIP_COLS: continue
@@ -144,7 +161,8 @@ def collect(work=None):
                 assert c not in ck, f'{t}.{c}: CHECK 값 목록이 있는데 그룹을 모름'
                 continue
             assert gc in src, (t, c, gc)
-            cols.append((t, c, gc, 'Y' if c in ck else 'N', ck.get(c)))
+            full = c in ck or any(set(ids[gc]) and set(ids[gc]) <= x for x in percon.get(c, []))
+            cols.append((t, c, gc, 'Y' if full else 'N', anyv.get(c)))
     # 다른 도메인이 공유 그룹에 더한 값 (번호는 더한 도메인 블록): 예 결제가 더한 서명 검증 대기 PENDING
     for t, c, gc, yn, vs in cols:
         g = G[dom_of(t)]
@@ -165,13 +183,13 @@ def collect(work=None):
         for col, fs in G[d].get('ATTR_FMT', {}).items():
             for gc, m in ids.items():
                 if col in G[d]['COLMAP'] and set(G[d]['COLMAP'][col].values()) & set(m.values()): fmt[gc] = fs
-    NM = {'REQUEST_REASON': ['내부 목표 영업일 수'], 'DELIVERY_SERVICE_TYPE': ['주문 마감 시각', '약정 일수', '보상 방식'], 'NON_ORDER_TYPE': ['정산 전기 계정'],
-          'PAYMENT_FAILURE_REASON': ['쓰는 결제 상태', '사유 묶음'], 'MANUAL_CHECK_REASON': [None, '사유 묶음'], 'STOCK_LEDGER_REASON': ['회계 구분', '가마감 입력 가능'],
-          'REMOTE_AREA': ['도서산간 추가 배송비'], 'PICKUP_REASON': ['내부 목표 영업일 수'], 'STOCK_EXCEPTION_TYPE': ['대상'], 'LOCATION_USAGE': ['재고 대사 버킷'], 'PERMISSION_ACTION': ['개인정보 권한'], 'ORDER_ITEM_STATUS_CHANGE_REASON': ['업무 발생 일시 출처'],
+    NM = {'SHIPMENT_REQUEST_REASON': ['내부 목표 영업일 수'], 'DELIVERY_SERVICE_TYPE': ['주문 마감 시각', '약정 일수', '보상 방식'], 'NON_ORDER_SHIPMENT_TYPE': ['정산 전기 계정'],
+          'PAYMENT_FAILURE_REASON': ['쓰는 결제 상태', '사유 묶음'], 'PAYMENT_MANUAL_CHECK_REASON': [None, '사유 묶음'], 'STOCK_LEDGER_REASON': ['회계 구분', '가마감 입력 가능'],
+          'REMOTE_AREA': ['도서산간 추가 배송비'], 'PICKUP_REASON': ['내부 목표 영업일 수'], 'STOCK_EXCEPTION_TYPE': ['대상'], 'WAREHOUSE_LOCATION_USAGE': ['재고 대사 버킷'], 'PERMISSION_ACTION': ['개인정보 권한'], 'ORDER_ITEM_STATUS_CHANGE_REASON': ['업무 발생 일시 출처'],
           'NOTIFICATION_TYPE': ['광고성', '채널 순서', '수신 설정 주제', '우선순위', '보관 개월'], 'DATA_CHANGE_TARGET': ['테이블', '컬럼', '기록 방식', '차수']}
     FIX = {'PERMISSION_ACTION': [('YN', None)], 'ORDER_ITEM_STATUS_CHANGE_REASON': [('TEXT', None)], 'NOTIFICATION_TYPE': [('YN', None), ('TEXT', None), ('TEXT', None), ('INTEGER', None), ('TEXT', None)],
            'DATA_CHANGE_TARGET': [('TEXT', None), ('TEXT', None), ('CODE', 'DATA_CHANGE_RECORD_MODE'), ('TEXT', None)]}
-    PROV = {'SALES_SHIPMENT', 'RESHIP_SHIPMENT', 'NON_ORDER_SHIPMENT', 'RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'RETURN_INSPECTION', 'RETURNED_INBOUND', 'RETURNED_INSPECTION', 'STOCKTAKE_ADJUSTMENT', 'CUSTOMER_WITHDRAWAL_RETURN'}  # 가마감 입력 가능 Y 10개 (IC-277 A, IC-544 A)
+    PROV = {'SALES_SHIPMENT', 'RESHIP_SHIPMENT', 'NON_ORDER_SHIPMENT', 'RETURN_INBOUND', 'DIRECT_RETURN_INBOUND', 'RETURN_INSPECTION', 'COURIER_RETURN_INBOUND', 'COURIER_RETURN_INSPECTION', 'STOCKTAKE_ADJUSTMENT', 'CONSUMER_WITHDRAWAL_RETURN'}  # 가마감 입력 가능 Y 10개 (IC-277 A, IC-544 A)
     def attr(gc, v):
         cd, desc, av = v[0], str(v[3]), v[4]
         a = [None] * 5
@@ -184,7 +202,7 @@ def collect(work=None):
             x = m(r'`ATTR1` ([^(\[,.]+)'); a[0] = None if not x or x.startswith('해당 없음') else x; a[1] = 'Y' if cd in PROV else 'N'
         elif gc == 'PAYMENT_FAILURE_REASON': a[0], a[1] = m(r'`ATTR1` (\w+)'), m(r'`ATTR2` (\w+)')
         elif gc.endswith('MANUAL_CHECK_REASON'): a[1] = m(r'`ATTR2`(?: =)? `?(\w+)')
-        elif gc in ('LOCATION_USAGE', 'PERMISSION_ACTION', 'REQUEST_REASON', 'PICKUP_REASON', 'REMOTE_AREA'): a[0] = m(r'`ATTR1` = `?(\w+)')
+        elif gc in ('WAREHOUSE_LOCATION_USAGE', 'PERMISSION_ACTION', 'SHIPMENT_REQUEST_REASON', 'PICKUP_REASON', 'REMOTE_AREA'): a[0] = m(r'`ATTR1` = `?(\w+)')
         elif gc == 'STOCK_EXCEPTION_TYPE': a[0] = m(r'대상 ([가-힣·]+(?: [가-힣]+)*)')
         elif gc == 'ORDER_ITEM_STATUS_CHANGE_REASON': a[0] = m(r'OC-350 A\): (.+?) \(OC-284 C\)')
         elif gc == 'NOTIFICATION_TYPE':

@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # tools/pdfg
 DOMAINS = [('CMM', 'common'), ('ADM', 'adm'), ('BAT', 'bat'), ('SYS', 'sys'), ('WMS', 'wms'), ('MBR', 'cols'), ('PRD', 'prd'), ('INV', 'inv'),
            ('ORD', 'ord'), ('PAY', 'pay'), ('DLV', 'dlv')]
 # 시스템(sys)은 1차 테이블 10개 중 관리자 로그인에 쓰는 2개만 (구현 결정 IM-116 A, IM-118 A). 나머지는 그대로 1차 DDL 밖
-ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG', 'SYS_RESERVED_KEY', 'SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR',
+ONLY = {'sys': ('SYS_STATUS_HIST', 'SYS_VERIFICATION_CODE', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT', 'SYS_ADMIN_ACTION_LOG', 'SYS_DATA_CHANGE_LOG', 'SYS_RETIRED_KEY', 'SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR',
                 'SYS_PII_ARCHIVE')}  # 분리 보관: 시스템 SY-80 A, 다운로드 대상 상세: 구현 IM-690 A, 외부 업체·영업일 달력: 구현 IM-544 A, 재사용 금지 값: 상품 승인 전 삭제 품번 (구현 IM-270 A), 상태 이력: 상품 검수 (구현 IM-178 A), 작업 로그: 통계 내려받기 (IM-215 A), 데이터 변경 로그: 회원 변경 (IM-239 A)
 # 같은 V 파일에 이어 붙이는 다른 단일 출처의 1차 테이블: 통계(stat)는 운영 기반 묶음 안의 부라 시스템 V4에 (구현 IM-213 A)
 EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER')),
@@ -21,21 +21,21 @@ LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 
 TS = 'DATETIME(6)'
 SYS = [
  ('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'Created By Actor Type Code', 'VARCHAR(20)', 'N', '', 'CK (행위자 유형 6개)', 'MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY', '생성 행위자 식별자', 'Created By Actor Identifier', 'VARCHAR(100)', 'N', '', '', '유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_BY', '생성 행위자 식별 값', 'Created By Actor Identifier', 'VARCHAR(100)', 'N', '', '', '유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
  ('CREATED_AT', '행 생성 일시', 'Created At', TS, 'N', 'CURRENT_TIMESTAMP(6)', '', ''),
  ('UPDATED_BY_TYPE_CD', '최종 수정 행위자 유형 코드', 'Updated By Actor Type Code', 'VARCHAR(20)', 'Y', '', 'CK (행위자 유형 6개)', '수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY', '최종 수정 행위자 식별자', 'Updated By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', '수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY', '최종 수정 행위자 식별 값', 'Updated By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', '수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT', '행 최종 수정 일시', 'Updated At', TS, 'Y', '', '', '수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'Deleted By Actor Type Code', 'VARCHAR(20)', 'Y', '', 'CK (행위자 유형 6개)', '논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY', '삭제 행위자 식별자', 'Deleted By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', ''),
+ ('DELETED_BY', '삭제 행위자 식별 값', 'Deleted By Actor Identifier', 'VARCHAR(100)', 'Y', '', '', ''),
  ('DELETED_AT', '논리 삭제 일시', 'Deleted At', TS, 'Y', '', '', 'NULL이면 삭제되지 않은 행. 조회 시 DELETED_AT IS NULL.'),
 ]
 PII = [
- ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', 'VARCHAR(30)', 'Y', '', 'CK (값 목록)', 'CMM_CODE 보유 기간 코드 (선행 결정 7).'),
- ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'Personal Information Retention Base Date', 'DATE', 'Y', '', '', '행의 법정 보유 사유에 따른 기산일. 이름은 후보.'),
- ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'Personal Information Retention End Date', 'DATE', 'Y', '', '', '지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).'),
+ ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', 'VARCHAR(40)', 'Y', '', 'CK (값 목록)', 'CMM_CODE 보유 기간 코드 (선행 결정 7).'),
+ ('PII_RETENTION_BASE_DT', '개인정보 보유 기산일', 'Personal Information Retention Base Date', 'DATE', 'Y', '', '', '행의 법정 보유 사유에 따른 기산일.'),
+ ('PII_RETENTION_END_DT', '개인정보 보유 만료일', 'Personal Information Retention End Date', 'DATE', 'Y', '', '', '개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다.'),
  ('PII_PURGED_AT', '개인정보 파기 완료 일시', 'Personal Information Purged At', TS, 'Y', '', '', ''),
 ]
 ACTOR_TYPES = ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')

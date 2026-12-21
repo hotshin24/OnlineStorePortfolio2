@@ -21,7 +21,7 @@ def table(**kw):
 _AGG = [
  ('AGGREGATED_AT', '통계 집계 일시', 'Statistics Aggregated At', TS, 'N', '', '',
   '이 행을 마지막으로 만든(다시 만든) 배치의 처리 시각 (ST-21 A). 재집계(ST-8 A)는 날짜 범위를 지우고 다시 넣으므로 시스템 컬럼 `CREATED_AT`도 같은 날 바뀐다. 예: 2026-12-11 01:30:12.'),
- ('BATCH_RUN_ID', '배치 실행 식별 번호', 'Batch Run Identifier', ID, 'N', '', '값 참조 (FK 없음)',
+ ('BATCH_RUN_ID', '배치 실행 ID', 'Batch Run Identifier', ID, 'N', '', '값 참조 (FK 없음)',
   '이 행을 만든 배치 실행 `SYS_BATCH_RUN.BATCH_RUN_ID` (ST-21 A, 배치 BT-21 A의 값 참조). 숫자가 바뀐 이유를 실행 이력의 건수·파라미터와 바로 잇는다. 수동 재실행도 구분된다. 예: 5021.'),
 ]
 _TEST = '테스트 계정 주문은 뺀다(회원 주문 상세의 주문 당시 사본 `ORDER_TEST_ACCOUNT_YN = Y`, ST-25 A).'
@@ -46,7 +46,7 @@ table(t='SYS_STAT_DAILY_SALES', ko='일 매출 통계', en='Daily Sales Statisti
  ('건수·수량', [
   cnt('PAID_ORDER_CNT', '결제 완료 주문 건수', 'Paid Order Count', '그날 결제를 마친 주문 수 (ST-15 A). ' + _TEST + ' 예: 8.'),
   cnt('PAID_ITEM_QTY', '결제 완료 주문 상품 수량', 'Paid Order Item Quantity', '그 주문들의 주문 상품 주문 수량 합 (ST-15 A). 예: 11.'),
-  cnt('REFUND_CNT', '취소·환불 완료 건수', 'Cancellation and Refund Completed Count',
+  cnt('REFUND_REQUEST_COMPLETED_CNT', '환불 요청 완료 건수', 'Cancellation and Refund Completed Count',
       '그날 완료된 환불 요청 수 (ST-20 B). 1차는 피킹 결품 환불(결제 IM-81 A 계열)만이고 2차에 클레임 환불이 더해진다. 결제 완료로 센 주문의 환불만 센다(이상 승인 자동 취소처럼 주문을 결제 완료로 세지 않은 돈은 뺌, 반영 해석). 예: 1.'),
  ]),
  ('상품 판매가·할인·배송비', [
@@ -69,7 +69,7 @@ table(t='SYS_STAT_DAILY_SALES', ko='일 매출 통계', en='Daily Sales Statisti
   amt('POINT_USED_AMT', '적립금 사용 금액', 'Point Used Amount', '주문 `POINT_USED_AMT`의 합 (ST-17 A, 몰이 준 혜택). 회계 처리(매출 에누리 여부)는 정산 설계 때 (ST-19 A). 예: 10,000원.'),
  ]),
  ('취소·환불·순매출', [
-  amt('CANCEL_REFUND_AMT', '취소·환불 금액 (적립금·예치금 복원 포함)', 'Cancellation and Refund Amount (Including Point and Deposit Restoration)',
+  amt('REFUND_TOTAL_AMT', '환불 완료 금액', 'Cancellation and Refund Amount (Including Point and Deposit Restoration)',
       '그날 완료된 환불 요청 `PAY_REFUND_REQUEST.REFUND_TOTAL_AMT`의 합 (완료 일시 `COMPLETED_AT`의 날짜, 채널은 그 주문의 채널, ST-20 B). 원래 결제일 행은 바꾸지 않는다. 결제일 기준 반품률은 2차 클레임 통계 (ST-4 A). 예: 12-01 결제한 코트 239,000원이 12-12 결품 환불되면 12-12 행에 더함.'),
   amt('NET_SALES_AMT', '순매출 금액', 'Net Sales Amount',
       '결제 금액 합계 − 취소·환불 금액 (CHECK, ST-15 A, ST-20 B). 환불이 큰 날은 음수일 수 있다(0 이상 CHECK 없음). 정산 매출과 정의가 다르다(기준 시각·적립금·반품 반영 일자, 대사는 정산 설계, ST-19 A). 예: 870,000원.', ck=''),
@@ -83,7 +83,7 @@ table(t='SYS_STAT_DAILY_SALES', ko='일 매출 통계', en='Daily Sales Statisti
  ('집계', _AGG),
  ],
  check=['`PAID_AMT = PG_PAID_AMT + DEPOSIT_USED_AMT + POINT_USED_AMT` (ST-15 A, ST-17 A)',
-        '`NET_SALES_AMT = PAID_AMT - CANCEL_REFUND_AMT` (ST-20 B)',
+        '`NET_SALES_AMT = PAID_AMT - REFUND_TOTAL_AMT` (ST-20 B)',
         '`GUEST_PAID_ORDER_CNT <= PAID_ORDER_CNT` (ST-18 A)'])
 
 # =========================================================== 2. 일 회원 통계
@@ -99,13 +99,13 @@ table(t='SYS_STAT_DAILY_MEMBER', ko='일 회원 통계', en='Daily Member Statis
  cols=[
  ('식별', [
   ('STAT_DT', '통계 일자', 'Statistics Date', 'DATE', 'N', '', 'PK', '사건(가입·탈퇴 확정·휴면 전환·해제)이 일어난 날짜, 상태별 수는 그날 끝 기준 (ST-11 A, KST).'),
-  ('JOIN_CHANNEL_CD', '가입 판매 채널 코드', 'Join Sales Channel Code', 'VARCHAR(20)', 'N', '', 'PK, CK (값 목록)',
+  ('JOIN_CHANNEL_CD', '가입 채널 코드', 'Join Sales Channel Code', 'VARCHAR(20)', 'N', '', 'PK, CK (값 목록)',
    '회원 가입 유입 경로 `MBR_JOIN_ATTRIBUTION.JOIN_CHANNEL_CD`(탈퇴 뒤에도 통계용으로 유지, 회원 28-1) (ST-11 A). 회원 그룹 `SALES_CHANNEL`(1001) 재사용 (값 목록 CK를 함께 고친다). 매출 표(ST-9 A)와 채널 기준이 같다.'),
  ]),
  ('그날 사건 수', [
   cnt('JOIN_CNT', '가입 회원 수', 'Joined Member Count', '그날 가입 `MBR_MEMBER.JOINED_AT` (ST-11 A). 예: 3.'),
   cnt('WITHDRAWAL_CONFIRMED_CNT', '탈퇴 확정 회원 수', 'Withdrawal Confirmed Member Count', '그날 탈퇴 확정 `WITHDRAWN_AT` (탈퇴 신청·유예는 세지 않음, ST-11 A). 예: 0.'),
-  cnt('DORMANT_CONVERTED_CNT', '휴면 전환 회원 수', 'Dormant Converted Member Count', '그날 휴면 전환 `DORMANT_AT` (ST-11 A). 예: 1.'),
+  cnt('DORMANT_CONVERTED_CNT', '휴면 전환 회원 수', 'Dormant Converted Member Count', '그날 휴면 전환 `DORMANT_CONVERTED_AT` (ST-11 A). 예: 1.'),
   cnt('DORMANT_RELEASED_CNT', '휴면 해제 회원 수', 'Dormant Released Member Count', '그날 휴면 해제 `DORMANT_RELEASED_AT` (ST-11 A). 예: 0.'),
  ]),
  ('그날 끝 상태별 회원 수', [
@@ -114,7 +114,7 @@ table(t='SYS_STAT_DAILY_MEMBER', ko='일 회원 통계', en='Daily Member Statis
   cnt('DORMANT_MEMBER_CNT', '휴면 회원 수', 'Dormant Member Count', '상태 `DORMANT` 회원 수 (ST-11 A).'),
   cnt('WITHDRAWAL_PENDING_MEMBER_CNT', '탈퇴 유예 회원 수', 'Withdrawal Pending Member Count', '상태 `WITHDRAWAL_PENDING` 회원 수 (ST-11 A).'),
   cnt('SUSPENDED_MEMBER_CNT', '정지 회원 수', 'Suspended Member Count', '상태 `SUSPENDED` 회원 수 (ST-11 A). 탈퇴·병합된 회원은 세지 않는다.'),
-  ('GRADE_MEMBER_COUNT_JSON', '등급별 정상 회원 수', 'Grade Member Count JSON', 'JSON', 'N', '', '',
+  ('GRADE_ACTIVE_MEMBER_CNT_JSON', '등급별 정상 회원 수', 'Grade Member Count JSON', 'JSON', 'N', '', '',
    '그날 끝 정상 회원의 등급별 수. 키 = 회원 등급 코드 `MBR_GRADE.GRADE_CD`, 값 = 회원 수 (ST-22 B). 등급이 늘어도 컬럼은 그대로다. 합계 = 정상 회원 수는 DB CHECK로 지킬 수 없어 시스템 매일 검증이 대조한다 (ST-35 A). 성별·연령대는 두지 않는다(외부 분석 도구, 선행 12). '
    '예: `{"WELCOME":7500,"SILVER":3100,"GOLD":1200,"PLATINUM":220,"BLACK":30}`.'),
  ]),

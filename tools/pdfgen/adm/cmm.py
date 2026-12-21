@@ -35,6 +35,7 @@ assert set(CODES) - set(USES) == {PII_COL} and set(USES) <= set(CODES), set(CODE
 PRD_REUSE = {}
 ADM_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # ADM 안 재사용 (지금 없음, 같은 이름 컬럼은 CODES 키 하나를 함께 씀)
 GROUP_NAME = {}
+GROUP_NAME.update({'LOCK_REASON_CD': 'ADMIN_LOCK_REASON', 'SCOPE_TYPE_CD': 'ADMIN_SCOPE_TYPE', 'SESSION_END_REASON_CD': 'ADMIN_SESSION_END_REASON'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in ADM_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
@@ -55,6 +56,7 @@ for col in USES:
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS) | set(CMMJ) | {'ADMIN_POLICY'})
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + list(WMS.values()) + list(CMMJ.values()) + [{'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}]
@@ -64,9 +66,9 @@ ADM_FIRST_G, ADM_FIRST_C = 1561, 102461
 # 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~ 등)는 뺀다 (2026-12-06)
 MG = max(v['gid'] for v in ALL if v['gid'] < ADM_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < ADM_FIRST_C)
 # 2026-12-06 법률 검토(AD-24 A, AD-25 A)로 더한 값 1개·정책값 3개는 첫 블록 값 자리(102520)가 모자라 알림·시스템 늦은 블록(~102820) 다음 늦은 블록(102821~102840)에서 받는다. 기존 번호는 그대로다.
-ADM_LATE_VALS = [('PERMISSION_CHANGE_REASON_CD', 'PERIODIC_REVIEW')]
+ADM_LATE_VALS = [('ACCESS_RIGHT_CHANGE_REASON_CD', 'PERIODIC_REVIEW')]
 ADM_LATE_POLICY = ['PASSWORD_MIN_LENGTH', 'PASSWORD_MIN_CHAR_TYPES', 'PERMISSION_REVIEW_CYCLE']
-ADM_LATE_VALS2 = [('PERMISSION_ACTION_CD', 'EXPORT'), ('PERMISSION_CHANGE_TYPE_CD', 'ROLE_RESUMED')]  # 통계 ST-38 B·관리자 AD-52 A (2026-12-10): 늦은 블록에서 정책값 뒤 번호(기존 번호 그대로)
+ADM_LATE_VALS2 = [('PERMISSION_ACTION_CD', 'EXPORT'), ('ACCESS_RIGHT_CHANGE_TYPE_CD', 'ROLE_RESUMED')]  # 통계 ST-38 B·관리자 AD-52 A (2026-12-10): 늦은 블록에서 정책값 뒤 번호(기존 번호 그대로)
 ADM_LATE2_FIRST_C, ADM_LATE2_LAST_C = 102821, 102840
 ADM_LATE_LAST_C = 102520
 g, c = ADM_FIRST_G, ADM_FIRST_C

@@ -1,13 +1,13 @@
 ---
 title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-19). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 23개(1차 창고·로케이션 마스터, 2차 사은품·4차 운영자재 품목 마스터, 4차 창고 본 설계 WC-129~WC-194, 이름 후보). 본 설계 테이블에서 선을 뺀 FK: 창고 7개, 상품 마스터 5개, 사은품·운영자재 품목 6개, 자기 참조 10개, 로케이션 13개, 로트 9개, 관리자 18개, 외부 업체 1개. 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py (2026-12-21). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 23개(1차 창고·로케이션 마스터, 2차 사은품·4차 운영자재 품목 마스터, 4차 창고 본 설계 WC-129~WC-194, 이름 후보). 본 설계 테이블에서 선을 뺀 FK: 창고 7개, 상품 마스터 5개, 사은품·운영자재 품목 6개, 자기 참조 10개, 로케이션 13개, 로트 9개, 관리자 18개, 외부 업체 1개. 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼
 erDiagram
     %% ---- 창고·로케이션
     SCM_WAREHOUSE["SCM_WAREHOUSE 창고"] {
     }
-    SCM_LOCATION["SCM_LOCATION 로케이션"] {
+    SCM_WAREHOUSE_LOCATION["SCM_WAREHOUSE_LOCATION 창고 로케이션"] {
     }
     %% ---- 사은품·운영자재 품목
     SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM 사은품 품목 마스터"] {
@@ -76,7 +76,7 @@ erDiagram
     }
     DLV_SHIPMENT_REQUEST_ITEM["DLV_SHIPMENT_REQUEST_ITEM (배송 도메인)"] {
     }
-    DLV_WAYBILL["DLV_WAYBILL (배송 도메인)"] {
+    DLV_SHIPMENT_WAYBILL["DLV_SHIPMENT_WAYBILL (배송 도메인)"] {
     }
     INV_FREEBIE_STOCK["INV_FREEBIE_STOCK (재고 도메인)"] {
     }
@@ -96,7 +96,7 @@ erDiagram
     }
     %% ---- 관계
     SYS_ADMIN_USER |o--o{ SCM_WAREHOUSE : "RESPONSIBLE_ADMIN_USER_ID"
-    SCM_WAREHOUSE ||--o{ SCM_LOCATION : "WAREHOUSE_ID"
+    SCM_WAREHOUSE ||--o{ SCM_WAREHOUSE_LOCATION : "WAREHOUSE_ID"
     SYS_EXTERNAL_VENDOR |o--o{ SCM_FREEBIE_ITEM : "DEFAULT_VENDOR_ID"
     SYS_EXTERNAL_VENDOR |o--o{ SCM_SUPPLY_ITEM : "DEFAULT_VENDOR_ID"
     INV_INBOUND_PLAN |o--o{ SCM_STOCK_LOT : "INBOUND_PLAN_ID"
@@ -107,11 +107,11 @@ erDiagram
     SCM_DISPOSAL_WORK_LINE |o--o{ SCM_STOCK_MOVEMENT : "DISPOSAL_WORK_LINE_ID"
     SCM_SET_WORK |o--o{ SCM_STOCK_MOVEMENT : "SET_WORK_ID"
     DLV_PICKUP_WAYBILL |o--o{ SCM_RECEIPT : "PICKUP_WAYBILL_ID"
-    DLV_WAYBILL |o--o{ SCM_RECEIPT : "RETURNED_WAYBILL_ID"
+    DLV_SHIPMENT_WAYBILL |o--o{ SCM_RECEIPT : "RETURNED_WAYBILL_ID"
     SCM_RECEIPT ||--o{ SCM_RECEIPT_LINE : "RECEIPT_ID"
     INV_INBOUND_PLAN |o--o{ SCM_RECEIPT_LINE : "INBOUND_PLAN_ID"
     CLM_CLAIM_ITEM |o--o{ SCM_RECEIPT_LINE : "CLAIM_ITEM_ID"
-    DLV_WAYBILL |o--o{ SCM_RECEIPT_LINE : "RELEASED_WAYBILL_ID"
+    DLV_SHIPMENT_WAYBILL |o--o{ SCM_RECEIPT_LINE : "RELEASED_WAYBILL_ID"
     SCM_RECEIPT ||--o{ SCM_RECEIPT_INSPECTION : "RECEIPT_ID"
     SCM_RECEIPT_INSPECTION ||--o{ SCM_RECEIPT_INSPECTION_LINE : "RECEIPT_INSPECTION_ID"
     SCM_RECEIPT_LINE ||--o{ SCM_RECEIPT_INSPECTION_LINE : "RECEIPT_LINE_ID"
@@ -119,7 +119,7 @@ erDiagram
     SCM_PICKING ||--o{ SCM_PICKING_LINE : "PICKING_ID"
     DLV_SHIPMENT_REQUEST_ITEM |o--o{ SCM_PICKING_LINE : "SHIPMENT_REQUEST_ITEM_ID"
     INV_INBOUND_PLAN |o--o{ SCM_PICKING_LINE : "TRANSFER_INBOUND_PLAN_ID"
-    DLV_WAYBILL ||--o{ SCM_PACK_VERIFICATION : "WAYBILL_ID"
+    DLV_SHIPMENT_WAYBILL ||--o{ SCM_PACK_VERIFICATION : "WAYBILL_ID"
     SCM_RECEIPT_INSPECTION |o--o{ SCM_RELOCATION : "RECEIPT_INSPECTION_ID"
     SCM_RELOCATION ||--o{ SCM_RELOCATION_LINE : "RELOCATION_ID"
     SCM_RECEIPT_LINE |o--o{ SCM_RELOCATION_LINE : "RECEIPT_LINE_ID"
@@ -134,9 +134,9 @@ erDiagram
     SCM_RECEIPT_LINE |o--o{ SCM_DISPOSAL_WORK_LINE : "RECEIPT_LINE_ID"
     SCM_SET_WORK_STANDARD ||--o{ SCM_SET_WORK : "SET_WORK_STANDARD_ID"
     SCM_WAREHOUSE ||--o{ INV_STOCK : "WAREHOUSE_ID"
-    SCM_LOCATION |o--o{ INV_STOCK : "LOCATION_ID"
+    SCM_WAREHOUSE_LOCATION |o--o{ INV_STOCK : "WAREHOUSE_LOCATION_ID"
     SCM_WAREHOUSE ||--o{ INV_FREEBIE_STOCK : "WAREHOUSE_ID"
-    SCM_LOCATION |o--o{ INV_FREEBIE_STOCK : "LOCATION_ID"
+    SCM_WAREHOUSE_LOCATION |o--o{ INV_FREEBIE_STOCK : "LOCATION_ID"
     SCM_FREEBIE_ITEM ||--o{ INV_FREEBIE_STOCK : "FREEBIE_ITEM_ID"
     SCM_WAREHOUSE ||--o{ INV_SUPPLY_STOCK : "WAREHOUSE_ID"
     SCM_SUPPLY_ITEM ||--o{ INV_SUPPLY_STOCK : "SUPPLY_ITEM_ID"

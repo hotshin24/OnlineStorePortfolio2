@@ -51,6 +51,7 @@ for col in USES:
 G.append(('POLICY_UNIT', None, '정책값 단위', 'Policy Value Unit', '도메인 정책 그룹(`MEMBER_POLICY` 등)의 `SYS_CODE.ATTR2_VAL` (CM-17 A, 컬럼 없음)', 'N', '1차',
           [(c, k, e, d, n * 10) for n, (c, k, e, d) in enumerate(POLICY_UNIT, 1)], ''))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS))
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash}'
 ALL = (list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + list(WMS.values())

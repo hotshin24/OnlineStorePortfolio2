@@ -38,6 +38,7 @@ CMM_REUSE = {'OWNER_DOMAIN_CD': 'OWNER_DOMAIN'}  # 공통코드 그룹 재사용
 PRD_REUSE = CMM_REUSE
 ADM_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # BAT 안 재사용 (지금 없음, 같은 이름 컬럼은 CODES 키 하나를 함께 씀)
 GROUP_NAME = {'EXECUTION_TRIGGER_CD': 'BATCH_EXECUTION_TRIGGER'}  # 재고 대사 실행 그룹 EXECUTION_TRIGGER와 이름이 겹쳐 그룹 이름만 바꾼다 (컬럼 이름 그대로)
+GROUP_NAME.update({'EXECUTION_MEANS_CD': 'BATCH_EXECUTION_MEANS', 'LAST_ALERT_REASON_CD': 'BATCH_MONITOR_ALERT_REASON'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in PRD_REUSE.items(): assert list(CMMJ[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in ADM_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
@@ -58,6 +59,7 @@ for col in USES:
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS) | set(CMMJ) | set(ADM) | set(SYSG) | {'BATCH_POLICY'})
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + list(WMS.values()) + list(CMMJ.values()) + list(ADM.values()) + list(SYSG.values()) + [{'gid': 0, 'codes': ADMJ['added_values']}, {'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}]

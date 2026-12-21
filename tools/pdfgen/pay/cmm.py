@@ -36,7 +36,8 @@ MBR_REUSE = {'PAYMENT_METHOD_CD': 'PAYMENT_METHOD', 'AFFECTED_PAYMENT_METHOD_CD'
 DLV_REUSE = {'API_CALL_RESULT_CD': 'API_CALL_RESULT', 'SIGNATURE_VERIFICATION_RESULT_CD': 'SIGNATURE_VERIFICATION_RESULT'}  # 답 3 A
 DLV_ADD = {('SIGNATURE_VERIFICATION_RESULT', 'PENDING')}  # 배송 그룹에 결제가 더하는 공통 값 (결제 블록에서 번호)
 PAY_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in MBR_REUSE}  # 결제 안 재사용 (다른 이름 컬럼이 같은 값 목록)
-GROUP_NAME = {'IDENTITY_VERIFICATION_METHOD_CD': 'CARD_AUTHENTICATION_METHOD'}  # 답 2 A: 회원 본인인증 수단 그룹과 뜻이 다름
+GROUP_NAME = {'PAYMENT_AUTHENTICATION_METHOD_CD': 'PAYMENT_AUTHENTICATION_METHOD'}  # 답 2 A: 회원 본인인증 수단 그룹과 뜻이 다름
+GROUP_NAME.update({'MANUAL_CHECK_REASON_CD': 'PAYMENT_MANUAL_CHECK_REASON', 'ROUTING_SCOPE_CD': 'PG_ROUTING_SCOPE', 'SETTLEMENT_METHOD_CD': 'PG_SETTLEMENT_METHOD', 'LAST_FAILURE_STAGE_CD': 'WEBHOOK_FAILURE_STAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in DLV_REUSE.items():
     assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == list(DLV[g]['codes']), (c, g)
@@ -59,6 +60,7 @@ for col in list(USES) + list(JSON_ONLY):
         cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = ({x[0] for x in G} | {'MERCHANT_FUNDED_EXTERNAL_PROMOTION'}) & (set(MBR) | set(PRD) | set(DLV) | set(ORD))
 assert not _clash, _clash
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + [{'gid': 0, 'codes': ORD_PII}]
@@ -72,14 +74,14 @@ g, c = PAY_FIRST_G, PAY_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
 # 2026-12-06 PYC-198 A·PYC-199 A·PYC-202 A: 기존 그룹에 더한 값은 기존 번호를 밀지 않게 결제 블록 끝(개인정보 보유 사유 뒤, 101985~102000)에서 받는다
-PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_SHIPPING_FEE'), ('ADDITIONAL_PAYMENT_REASON', 'REPAIR_FEE'), ('REFUND_DEDUCTION_REASON', 'RETURN_SHIPPING_FEE'), ('REFUND_DEDUCTION_REASON', 'FREEBIE_NOT_RETURNED'),
+PAY_LATE_VALS = [('ADDITIONAL_PAYMENT_REASON', 'RETURN_DELIVERY_FEE'), ('ADDITIONAL_PAYMENT_REASON', 'REPAIR_FEE'), ('REFUND_DEDUCTION_REASON', 'RETURN_DELIVERY_FEE'), ('REFUND_DEDUCTION_REASON', 'FREEBIE_NOT_RETURNED'),
                  ('REFUND_DEDUCTION_REASON', 'MULTIPLE'), ('POINT_ACCRUAL_REASON', 'CLAIM_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'DELAY_COMPENSATION'), ('DEPOSIT_CREDIT_REASON', 'CLAIM_COMPENSATION')]
 # 2026-12-10 PYC-209 A: 뺀 값은 번호 자리를 비워 두고 다시 쓰지 않는다 (키 = (그룹, 앞 값) → 뺀 값). 뒤 번호가 밀리지 않게 그 자리를 건너뛴다
 PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW', ('MISMATCH_TYPE', 'RESTORE_MISSING'): 'WITHDRAWAL_DIFF'}  # WITHDRAWAL_DIFF는 2026-12-12 PYC-214 B
 # 2026-12-12 PYC-215 A: 나중에 더한 새 그룹은 기존 번호를 밀지 않게 값은 늦은 값 뒤(101993~), 그룹은 결제 그룹 끝(1431~)에서 받는다
 PAY_LATE_NEW = ['WITHDRAWAL_MANUAL_CHECK_REASON']
 # 2026-12-13 PYC-216 A: 결제 수단 목록을 따라 쓰는 수단 범위 그룹에 생긴 외부 상품권 값은 새 그룹 값 뒤(101996)에서 받는다 (결제 수단 값 자체는 회원 그룹 1164)
-PAY_LATE_VALS2 = [('PAYMENT_METHOD_SCOPE', 'GIFT_CERTIFICATE'), ('PAYMENT_REFUND_REASON', 'CUSTOMER_WITHDRAWAL_REFUND'), ('PAYMENT_CANCEL_REASON', 'CUSTOMER_WITHDRAWAL_CANCEL')]  # PYC-218 A 101997·101998
+PAY_LATE_VALS2 = [('PAYMENT_METHOD_SCOPE', 'GIFT_CERTIFICATE'), ('PAYMENT_REFUND_REASON', 'CUSTOMER_WITHDRAWAL_REFUND'), ('REFUND_EXECUTION_REASON', 'CUSTOMER_WITHDRAWAL_REFUND')]  # PYC-218 A 101997·101998
 for x in G:
     if x[0] in PAY_LATE_NEW: continue
     GID[x[0]] = g; g += 1

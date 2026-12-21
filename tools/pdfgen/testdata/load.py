@@ -4,13 +4,13 @@ import os, sys, importlib.util
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TS = 'DATETIME(6)'
-SYS = [('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'VARCHAR(20)', 'N', '', ''), ('CREATED_BY', '생성 행위자 식별자', 'VARCHAR(100)', 'N', '', ''),
+SYS = [('CREATED_BY_TYPE_CD', '생성 행위자 유형 코드', 'VARCHAR(20)', 'N', '', ''), ('CREATED_BY', '생성 행위자 식별 값', 'VARCHAR(100)', 'N', '', ''),
        ('CREATED_AT', '행 생성 일시', TS, 'N', 'CURRENT_TIMESTAMP(6)', ''), ('UPDATED_BY_TYPE_CD', '최종 수정 행위자 유형 코드', 'VARCHAR(20)', 'Y', '', ''),
-       ('UPDATED_BY', '최종 수정 행위자 식별자', 'VARCHAR(100)', 'Y', '', ''), ('UPDATED_AT', '행 최종 수정 일시', TS, 'Y', '', '')]
-DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR(20)', 'Y', '', ''), ('DELETED_BY', '삭제 행위자 식별자', 'VARCHAR(100)', 'Y', '', ''),
+       ('UPDATED_BY', '최종 수정 행위자 식별 값', 'VARCHAR(100)', 'Y', '', ''), ('UPDATED_AT', '행 최종 수정 일시', TS, 'Y', '', '')]
+DEL = [('DELETED_BY_TYPE_CD', '삭제 행위자 유형 코드', 'VARCHAR(20)', 'Y', '', ''), ('DELETED_BY', '삭제 행위자 식별 값', 'VARCHAR(100)', 'Y', '', ''),
        ('DELETED_AT', '논리 삭제 일시', TS, 'Y', '', '')]
-PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR(30)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기간 기산 일자', 'DATE', 'Y', '', ''),
-       ('PII_RETENTION_END_DT', '개인정보 파기 예정 일자', 'DATE', 'Y', '', ''), ('PII_PURGED_AT', '개인정보 파기 완료 일시', TS, 'Y', '', '')]
+PII = [('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'VARCHAR(40)', 'Y', '', ''), ('PII_RETENTION_BASE_DT', '개인정보 보유 기산일', 'DATE', 'Y', '', ''),
+       ('PII_RETENTION_END_DT', '개인정보 보유 만료일', 'DATE', 'Y', '', ''), ('PII_PURGED_AT', '개인정보 파기 완료 일시', TS, 'Y', '', '')]
 DOMAINS = [('회원', 'cols'), ('상품', 'prd'), ('주문', 'ord'), ('결제', 'pay'), ('배송', 'dlv'), ('재고', 'inv'), ('공급·정산', 'wms'), ('공급·정산', 'stl'), ('공급·정산', 'sou'), ('운영 기반', 'adm'), ('운영 기반', 'bat'), ('운영 기반', 'sys'), ('운영 기반', 'ntf'), ('운영 기반', 'stat'), ('마케팅·전시', 'prm'), ('마케팅·전시', 'dsp'), ('마케팅·전시', 'rvw'), ('고객 지원', 'clm'), ('고객 지원', 'cs')]  # 시스템은 상태 이력만 행이 있음 (구현 IM-189 A)  # 클레임은 2026-12-20 차수-20으로 1차(고객 반품 신청)  # 전시는 2026-12-07 PM-92 A(2차, 컬럼 검토용)  # 2026-12-06 도메인 통합 DG-6 B: 묶음마다 파일 하나 (testdata/gen.py가 이름이 같은 도메인을 한 파일로)  # 프로모션은 2026-12-06 PM-41 A(2차, 컬럼 검토용), 재고·배송은 2026-12-02 사용자 지시로 추가, 창고(WMS)는 2026-12-05 WC-12 A, 관리자는 2026-12-05 AD-21 A, 배치는 2026-12-05 BT-24 A
 
 

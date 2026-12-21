@@ -1,5 +1,5 @@
 import os as _o2, sys as _s2; _s2.path.insert(0, _o2.path.join(_o2.path.dirname(_o2.path.abspath(__file__)), '..', 'util')); from shared_groups import SHARED_SYS, SEED_NOTE, owner as _own, fmt as _fmt
-ATTR_FMT = {'LOCATION_USAGE_CD': [(1, 'CODE', 'RECONCILIATION_BUCKET')], 'SUPPLY_ITEM_TYPE_CD': [(1, 'TEXT')]}  # 2026-12-07 WC-13 A: 재고 대사 버킷 그룹 값 (WC-8 A). 소유 칸은 도메인 통합 뒤 SCM (DG-7 C)
+ATTR_FMT = {'LOCATION_USAGE_CD': [(1, 'CODE', 'STOCK_RECONCILIATION_BUCKET')], 'SUPPLY_ITEM_TYPE_CD': [(1, 'TEXT')]}  # 2026-12-07 WC-13 A: 재고 대사 버킷 그룹 값 (WC-8 A). 소유 칸은 도메인 통합 뒤 SCM (DG-7 C)
 # 창고(WMS) 도메인 공통코드 (SYS_CODE) PDF용 HTML과 code_ids_wms.json을 만든다 (2026-12-05 WMS 창고·로케이션 마스터, WC-1~WC-12).
 # 사용: python3 cmm.py <정의서 출력 폴더> <회원 code_ids.json> <상품 code_ids_prd.json> <배송 code_ids_dlv.json> <주문 code_ids_ord.json> <결제 code_ids_pay.json> <재고 code_ids_inv.json>
 # <정의서 출력 폴더>에 cmm.html과 code_ids_wms.json을 쓴다. wms/render.py가 같은 폴더의 code_ids_wms.json을 읽는다.
@@ -33,6 +33,7 @@ assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 PRD_REUSE = {'BOX_SIZE_CD': 'BOX_SIZE', 'RECOMMENDED_BOX_SIZE_CD': 'BOX_SIZE'}  # 운영자재 박스 규격은 상품 공유 그룹 BOX_SIZE(1092, 소유 SYS) 원래 번호 (WC-116 A)
 WMS_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # WMS 안 재사용 (지금 없음)
 GROUP_NAME = {}
+GROUP_NAME.update({'LOCATION_STOP_REASON_CD': 'WAREHOUSE_LOCATION_STOP_REASON', 'LOCATION_USAGE_CD': 'WAREHOUSE_LOCATION_USAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 DLV_REUSE = {'PACK_VERIFICATION_METHOD_CD': 'PACK_VERIFICATION_METHOD'}  # 포장 확인 방식은 배송 그룹 원래 번호 (WC-164 A)
 for c, g in DLV_REUSE.items(): assert list(DLV[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
@@ -54,6 +55,7 @@ for col in USES:
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV))
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + list(INV.values()) + [{'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}]

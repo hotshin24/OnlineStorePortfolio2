@@ -1,7 +1,7 @@
 ---
 title: 회원 도메인 (MBR) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py (2026-12-10). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
+%% 생성: tools/pdfgen/erd/erd.py (2026-12-21). 컬럼 없이 테이블과 관계만 그렸다. 컬럼은 회원_MBR_ERD.mmd
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK). 선 이름은 FK 컬럼
 erDiagram
     %% ---- 가입·계정
@@ -11,7 +11,7 @@ erDiagram
     }
     MBR_LOGIN_ACCOUNT["MBR_LOGIN_ACCOUNT 회원 로그인 수단 계정"] {
     }
-    MBR_EXTERNAL_AUTHENTICATION_LOG["MBR_EXTERNAL_AUTHENTICATION_LOG 회원 외부 인증 연동 로그"] {
+    MBR_EXTERNAL_IDENTITY_LOG["MBR_EXTERNAL_IDENTITY_LOG 회원 외부 신원 확인·연동 로그"] {
     }
     MBR_CONSENT["MBR_CONSENT 회원 약관·개인정보·광고 동의 및 변경 기록"] {
     }
@@ -83,8 +83,8 @@ erDiagram
     }
     %% ---- 관계
     PRM_COUPON_PACK |o--o{ MBR_GRADE : "GRADE_COUPON_PACK_ID"
-    PRM_DISCOUNT_POLICY |o--o{ MBR_GRADE : "BIRTHDAY_COUPON_POLICY_ID"
-    SYS_ADMIN_USER |o--o{ MBR_MEMBER : "WITHDRAWAL_ADMIN_USER_ID"
+    PRM_DISCOUNT_POLICY |o--o{ MBR_GRADE : "BIRTHDAY_COUPON_DISCOUNT_POLICY_ID"
+    SYS_ADMIN_USER |o--o{ MBR_MEMBER : "WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID"
     MBR_GRADE ||--o{ MBR_MEMBER : "GRADE_ID"
     MBR_MEMBER ||--o| MBR_MEMBER_DETAIL : "MEMBER_ID"
     MBR_DELIVERY_ADDRESS |o--o{ MBR_MEMBER_DETAIL : "DEFAULT_DELIVERY_ADDRESS_ID"
@@ -93,8 +93,8 @@ erDiagram
     MBR_MEMBER ||--o{ MBR_DEVICE_SESSION : "MEMBER_ID"
     MBR_DEVICE_SESSION |o--o{ MBR_DEVICE_SESSION : "PARENT_DEVICE_SESSION_ID"
     MBR_MEMBER ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "MEMBER_ID"
-    MBR_GRADE ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "NEW_GRADE_ID"
-    MBR_GRADE |o--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "PREVIOUS_GRADE_ID"
+    MBR_GRADE ||--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "AFTER_GRADE_ID"
+    MBR_GRADE |o--o{ MBR_MEMBER_GRADE_CHANGE_HIST : "BEFORE_GRADE_ID"
     MBR_MEMBER ||--o{ MBR_MEMBER_TAG : "MEMBER_ID"
     MBR_TAG ||--o{ MBR_MEMBER_TAG : "TAG_ID"
     MBR_MEMBER ||--o{ MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT : "MEMBER_ID"

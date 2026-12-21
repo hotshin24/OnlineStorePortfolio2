@@ -96,8 +96,8 @@ def seed_rows(data):
         elif callable(n): idx = [i for i, (r, _) in enumerate(d) if n(r)]
         else: idx = list(range(n))
         rows = [seed_row(tn, d[i][0]) for i in idx]
-        if tn == 'SYS_ADMIN_ROLE': _ids['role'] = {r['ROLE_ID'] for r in rows}
-        if tn == 'SYS_ADMIN_PERMISSION': _ids['perm'] = {r['PERMISSION_ID'] for r in rows}
+        if tn == 'SYS_ADMIN_ROLE': _ids['role'] = {r['ADMIN_ROLE_ID'] for r in rows}
+        if tn == 'SYS_ADMIN_PERMISSION': _ids['perm'] = {r['ADMIN_PERMISSION_ID'] for r in rows}
         out.append((t, rows, desc)); keys |= {(tn, i) for i in idx}
     return out, keys
 

@@ -10,7 +10,7 @@ from decision import C as _DC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('재고', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
-def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 NT = sum(1 for c in _DC if c[0].startswith('T-'))
 NAX = len(_DC) - NT - sum(1 for c in _DC if c[0].startswith('IC-'))
 NIC = sum(1 for c in _DC if c[0].startswith('IC-'))
@@ -87,15 +87,15 @@ for _t, _g in CONFIRMED_GROUPS: assert _t not in {t['t'] for t in T} or any(t['t
 assert CONFIRMED_TABLES <= set(_by)
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 PII = []  # 재고에는 개인정보 보유 테이블이 없다
@@ -124,7 +124,7 @@ _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
 PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
         '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더했다가 2026-11-30 1차-9 B로 2차로 옮김. 1차에는 안전 재고를 새 행 값 그대로 두고 바꾸지 않으며, 업무 일자의 마감 검사도 하지 않는다).<br>'
         '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(안전 재고 변경 이력, 월 마감, 보류, 스냅샷, 사은품)와 4차(운영자재)다(차수 계획표, 차수-6 A).<br>'
-        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 4차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈, 차수-2 A). 1차에는 WMS가 없어 INV·WMS 대사는 4차다(차수-7 A). 창고·로케이션 마스터(`SCM_WAREHOUSE`, `SCM_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
+        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 4차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈, 차수-2 A). 1차에는 WMS가 없어 INV·WMS 대사는 4차다(차수-7 A). 창고·로케이션 마스터(`SCM_WAREHOUSE`, `SCM_WAREHOUSE_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
         ' 고객 취소·반품은 2차(1차-1 A, 1차 청약철회 경로는 주문 OC-370·OC-371)다. 차수 칸은 차수만 적고 괄호 설명은 쓰지 않는다(2026-12-05 사용자 지시). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if 'FK ' in v)) + '개와 그 FK 인덱스 행도 "1차"로 적는다: 컬럼·CHECK·인덱스는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 차수-8 A, 테이블 머리 "FK 제약만 나중 차수" 줄에 컬럼 이름과 차수).'
         ' 나중 차수 사유만 채우는 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if '차 사용' in v)) + '개도 1차에 만들고 그 기능의 차수(2차 또는 4차)부터 쓰므로 "1차"로 적는다(IC-121 A, 차수-8 A, 테이블 머리 "1차 생성 · 나중 차수 사용" 줄에 차수별 개수). 코드 값 가운데 1차에 일부 경우만 쓰는 값 ' + str(sum(1 for v in CODE_PHASE.values() if v.startswith('1차 ('))) + '개(창고 이동 전환만, 이동 중 분실만 등)도 "1차", 자리만 남긴 값(현재고 재배정)은 "2차", 생산 입고·WMS 작업·리오더 값은 "4차", 재입고 수요 값은 "3차"로 적는다. 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.' + ('<br>· <b>1차 확정</b> (2026-12-05 사용자 지시 "재고 1차 확정 체크해. 2차인데 체크되어 있는건 빈칸으로.."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK·1차에 일부 경우만 쓰는 코드 값 포함)을 확정으로 체크했다. 차수가 2차인 행(2차 테이블, 2차 값, 자리만 남긴 값)은 전에 확정한 테이블이어도 비웠다. 테이블 이름은 전에 확정한 이름 중 1차 테이블만 체크하고, 확인 사항은 결정이 끝난 항목만 체크했다(2026-12-20 사용자 지시).' if P1_CONFIRMED else '') + '</div>')
@@ -204,7 +204,7 @@ for _k, t in enumerate(T, 1):
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
-        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty, t['t']))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(cf(on, t['t'], ph) and (t['t'], p) not in P1_UNCONFIRMED_COLS) + phcell(ph) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):

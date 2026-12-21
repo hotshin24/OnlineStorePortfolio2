@@ -1,7 +1,7 @@
 ---
 title: 주문 도메인 (ORD) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-19). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ord/erd_ord.py (2026-12-21). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK, 자식 행은 있을 수도 없을 수도. 회원·비회원 주문 상세는 주문마다 둘 중 하나, OC-229 A), ||--|| 1:1(공유 PK, 모든 부모에 자식 1행(주문 상세, 주문 상품 상세), 애플리케이션 검사), |o..o{ FK 미정 참조(다른 도메인 테이블이 정해지면 FK). 선 이름은 컬럼
 %% 다른 도메인 상자: 회원(확정 이름), 상품·관리자·창고·프로모션·전시(이름 후보)
 erDiagram
@@ -46,13 +46,13 @@ erDiagram
     }
     MBR_MEMBER["MBR_MEMBER (회원 도메인)"] {
     }
-    PRD_DISPLAY_CONTENT_HIST["PRD_DISPLAY_CONTENT_HIST (상품 도메인, 이름 후보)"] {
-    }
     PRD_PRICE_HIST["PRD_PRICE_HIST (상품 도메인, 이름 후보)"] {
     }
     PRD_SKU["PRD_SKU (상품 도메인, 이름 후보)"] {
     }
     PRD_STYLE["PRD_STYLE (상품 도메인, 이름 후보)"] {
+    }
+    PRD_STYLE_DISPLAY_CONTENT_HIST["PRD_STYLE_DISPLAY_CONTENT_HIST (상품 도메인, 이름 후보)"] {
     }
     PRM_DISCOUNT_POLICY["PRM_DISCOUNT_POLICY (마케팅·전시 묶음, 이름 후보)"] {
     }
@@ -75,7 +75,7 @@ erDiagram
     PRM_DISPLAY_CONTENT |o--o{ ORD_CART : "DISPLAY_CONTENT_ID"
     SCM_SETTLEMENT_AFFILIATE |o--o{ ORD_CART : "AFFILIATE_ID"
     PRM_MEMBER_COUPON |o--o{ ORD_CART : "SELECTED_MEMBER_COUPON_ID"
-    SYS_ADMIN_USER |o--o{ ORD_ORDER : "HOLD_RELEASED_ADMIN_USER_ID"
+    SYS_ADMIN_USER |o--o{ ORD_ORDER : "HOLD_RELEASED_BY_ADMIN_USER_ID"
     MBR_MEMBER |o--o{ ORD_ORDER : "MEMBER_ID"
     PRM_MEMBER_COUPON |o--o{ ORD_ORDER : "DELIVERY_FEE_MEMBER_COUPON_ID"
     ORD_ORDER ||--|| ORD_ORDER_DETAIL : "ORDER_ID"
@@ -97,15 +97,15 @@ erDiagram
     ORD_ORDER_ITEM ||--|| ORD_ORDER_ITEM_DETAIL : "ORDER_ITEM_ID"
     PRM_MEMBER_COUPON |o--o{ ORD_ORDER_ITEM_DETAIL : "PRODUCT_MEMBER_COUPON_ID"
     PRM_MEMBER_COUPON |o--o{ ORD_ORDER_ITEM_DETAIL : "CART_MEMBER_COUPON_ID"
-    PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_ITEM_DETAIL : "PROMOTION_ID"
-    PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_ITEM_DETAIL : "PAYMENT_METHOD_PROMOTION_ID"
+    PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_ITEM_DETAIL : "PRODUCT_DISCOUNT_POLICY_ID"
+    PRM_DISCOUNT_POLICY |o--o{ ORD_ORDER_ITEM_DETAIL : "PAYMENT_METHOD_DISCOUNT_POLICY_ID"
     MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT |o--o{ ORD_ORDER_ITEM_DETAIL : "EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID"
     ORD_ORDER_ITEM ||--o{ ORD_ORDER_ITEM_STATUS_HIST : "ORDER_ITEM_ID"
-    CLM_INQUIRY |o--o{ ORD_ORDER_ITEM_STATUS_HIST : "CS_INQUIRY_ID"
+    CLM_INQUIRY |o--o{ ORD_ORDER_ITEM_STATUS_HIST : "SOURCE_INQUIRY_ID"
     ORD_ORDER_RECORD |o--o{ ORD_ORDER_ITEM_STATUS_HIST : "AUTO_CONFIRM_BASIS_ORDER_RECORD_ID"
     ORD_ORDER ||--o{ ORD_ORDER_RECORD : "ORDER_ID"
     ORD_ORDER_ITEM |o--o{ ORD_ORDER_RECORD : "ORDER_ITEM_ID"
-    CLM_INQUIRY |o--o{ ORD_ORDER_RECORD : "CS_INQUIRY_ID"
+    CLM_INQUIRY |o--o{ ORD_ORDER_RECORD : "SOURCE_INQUIRY_ID"
     %% ---- FK 미정 참조
-    PRD_DISPLAY_CONTENT_HIST |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_HIST_ID (FK 미정)"
+    PRD_STYLE_DISPLAY_CONTENT_HIST |o..o{ ORD_ORDER_ITEM : "STYLE_DISPLAY_CONTENT_HIST_ID (FK 미정)"
     PRM_DISPLAY_CONTENT |o..o{ ORD_ORDER_ITEM : "DISPLAY_CONTENT_ID (FK 미정)"

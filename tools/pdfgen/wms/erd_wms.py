@@ -20,9 +20,9 @@ def _fk(c):
 def _cols(t): return [c for g, x in t['cols'] for c in x]
 
 # 관계: (자식, FK 컬럼, 부모, 필수 여부)
-OLD = {'SCM_WAREHOUSE', 'SCM_LOCATION', 'SCM_FREEBIE_ITEM', 'SCM_SUPPLY_ITEM'}
+OLD = {'SCM_WAREHOUSE', 'SCM_WAREHOUSE_LOCATION', 'SCM_FREEBIE_ITEM', 'SCM_SUPPLY_ITEM'}
 # 4차 창고 본 설계(WC-129~WC-194) 테이블에서 선을 빼는 FK (sou/erd_sou.py와 같은 방식, 개수는 설명 줄에)
-_SKIP_P = {'SYS_ADMIN_USER': '관리자', 'SCM_WAREHOUSE': '창고', 'SCM_LOCATION': '로케이션', 'SCM_FREEBIE_ITEM': '사은품·운영자재 품목', 'SCM_SUPPLY_ITEM': '사은품·운영자재 품목',
+_SKIP_P = {'SYS_ADMIN_USER': '관리자', 'SCM_WAREHOUSE': '창고', 'SCM_WAREHOUSE_LOCATION': '로케이션', 'SCM_FREEBIE_ITEM': '사은품·운영자재 품목', 'SCM_SUPPLY_ITEM': '사은품·운영자재 품목',
            'PRD_SKU': '상품 마스터', 'PRD_STYLE': '상품 마스터', 'SYS_EXTERNAL_VENDOR': '외부 업체', 'SCM_STOCK_LOT': '로트'}
 _SKIPPED = {}
 _R = {}
@@ -73,7 +73,7 @@ def mmd_summary():
 SW, SH = 300, 58
 # 위: 배송 4개(창고 FK), 가운데: 창고(넓은 상자), 아래: 재고 3개와 로케이션. 선은 곧게 내리고, 로케이션 FK 2개만 아래로 돌린다.
 POS = {
-    'SCM_WAREHOUSE': (0, 300, 1360, 90), 'SCM_LOCATION': (1060, 600, SW, 80), 'SYS_ADMIN_USER': (1620, 316, SW, SH),
+    'SCM_WAREHOUSE': (0, 300, 1360, 90), 'SCM_WAREHOUSE_LOCATION': (1060, 600, SW, 80), 'SYS_ADMIN_USER': (1620, 316, SW, SH),
     'DLV_SHIPMENT_REQUEST': (0, 40, SW, SH), 'DLV_SHIPMENT': (350, 40, SW, SH), 'DLV_PICKUP_REQUEST': (700, 40, SW, SH), 'DLV_PICKUP': (1050, 40, SW, SH),
     'INV_SUPPLY_STOCK': (0, 600, SW, SH), 'INV_STOCK': (340, 600, SW, SH), 'INV_FREEBIE_STOCK': (680, 600, SW, SH),
     # 2차 사은품·4차 운영자재 품목 마스터 (2026-12-12 WC-101~WC-128): 아래 줄, 각 현재고 바로 아래. 재고 현재고·배송 요청 상품의 FK는 재고 IC-525 A·배송 DC-204 A로 그린다 (주문·프로모션 FK는 그 도메인 쪽)
@@ -86,20 +86,20 @@ POS = {
     'SCM_RECEIPT': (0, 1680, SW, SH), 'SCM_RECEIPT_INSPECTION': (340, 1680, SW, SH), 'SCM_RELOCATION': (680, 1680, SW, SH), 'SCM_PICKING': (1020, 1680, SW, SH),
     'SCM_STOCKTAKE': (1360, 1680, SW, SH), 'SCM_DISPOSAL_WORK': (1700, 1680, SW, SH), 'SCM_SET_WORK_STANDARD': (2040, 1680, SW, SH),
     'SCM_STOCK_LOT': (0, 1880, SW, SH), 'SCM_LOCATION_STOCK': (340, 1880, SW, SH), 'SCM_ZONE': (1020, 1880, SW, SH), 'INV_STOCK_EXCEPTION': (1360, 1880, SW, SH), 'SCM_VENDOR_RETURN': (1700, 1880, SW, SH),
-    'INV_INBOUND_PLAN': (-380, 1400, SW, SH), 'CLM_CLAIM_ITEM': (-380, 1500, SW, SH), 'DLV_PICKUP_WAYBILL': (-380, 1610, SW, SH), 'DLV_WAYBILL': (-380, 1720, SW, SH),
+    'INV_INBOUND_PLAN': (-380, 1400, SW, SH), 'CLM_CLAIM_ITEM': (-380, 1500, SW, SH), 'DLV_PICKUP_WAYBILL': (-380, 1610, SW, SH), 'DLV_SHIPMENT_WAYBILL': (-380, 1720, SW, SH),
     'SCM_PACK_VERIFICATION': (-380, 1880, SW, SH),
 }
 _UP = 'exitX=0.5;exitY=0;entryX={x};entryY=1;'
 _DOWN = 'exitX=0.5;exitY=1;entryX={x};entryY=0;'
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
-    ('SCM_LOCATION', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(1210 / 1360, 3))),
+    ('SCM_WAREHOUSE_LOCATION', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(1210 / 1360, 3))),
     ('SCM_WAREHOUSE', 'SYS_ADMIN_USER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     ('INV_SUPPLY_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(150 / 1360, 3))),
     ('INV_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(490 / 1360, 3))),
     ('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE'): ([], _UP.format(x=round(830 / 1360, 3))),
-    ('INV_STOCK', 'SCM_LOCATION'): ([(490, 760), (1270, 760)], 'exitX=0.5;exitY=1;entryX=0.7;entryY=1;', (0.3, -8)),
-    ('INV_FREEBIE_STOCK', 'SCM_LOCATION'): ([(830, 730), (1150, 730)], 'exitX=0.5;exitY=1;entryX=0.3;entryY=1;', (0, -8)),
+    ('INV_STOCK', 'SCM_WAREHOUSE_LOCATION'): ([(490, 760), (1270, 760)], 'exitX=0.5;exitY=1;entryX=0.7;entryY=1;', (0.3, -8)),
+    ('INV_FREEBIE_STOCK', 'SCM_WAREHOUSE_LOCATION'): ([(830, 730), (1150, 730)], 'exitX=0.5;exitY=1;entryX=0.3;entryY=1;', (0, -8)),
     ('DLV_SHIPMENT_REQUEST', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(150 / 1360, 3))),
     ('DLV_SHIPMENT', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(500 / 1360, 3))),
     ('DLV_PICKUP_REQUEST', 'SCM_WAREHOUSE'): ([], _DOWN.format(x=round(850 / 1360, 3))),
@@ -129,11 +129,11 @@ ROUTE.update({
     ('SCM_PICKING_LINE', 'INV_INBOUND_PLAN'): ([(1065, 1440)], 'exitX=0.15;exitY=0;entryX=1;entryY=0.69;', (0.5, -8)),
     ('SCM_RECEIPT_LINE', 'INV_INBOUND_PLAN'): ([], 'exitX=0;exitY=0.2;entryX=1;entryY=0.9;'),
     ('SCM_RECEIPT_LINE', 'CLM_CLAIM_ITEM'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.3;'),
-    ('SCM_RECEIPT_LINE', 'DLV_WAYBILL'): ([(-20, 1530), (-20, 1735)], 'exitX=0;exitY=0.85;entryX=1;entryY=0.25;'),
+    ('SCM_RECEIPT_LINE', 'DLV_SHIPMENT_WAYBILL'): ([(-20, 1530), (-20, 1735)], 'exitX=0;exitY=0.85;entryX=1;entryY=0.25;'),
     ('SCM_RECEIPT', 'DLV_PICKUP_WAYBILL'): ([], 'exitX=0;exitY=0.2;entryX=1;entryY=0.8;'),
-    ('SCM_RECEIPT', 'DLV_WAYBILL'): ([], 'exitX=0;exitY=0.6;entryX=1;entryY=0.6;'),
+    ('SCM_RECEIPT', 'DLV_SHIPMENT_WAYBILL'): ([], 'exitX=0;exitY=0.6;entryX=1;entryY=0.6;'),
     ('SCM_STOCK_LOT', 'INV_INBOUND_PLAN'): ([(-60, 1909), (-60, 1440)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.69;'),
-    ('SCM_PACK_VERIFICATION', 'DLV_WAYBILL'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('SCM_PACK_VERIFICATION', 'DLV_SHIPMENT_WAYBILL'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
 })
 def pts(ch, p):
     r = ROUTE.get((ch, p))

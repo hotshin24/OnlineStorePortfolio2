@@ -5,25 +5,25 @@ SET NAMES utf8mb4;
 INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR1_REF_GROUP_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, ATTR4_NM, ATTR4_TYPE_CD, ATTR4_REF_GROUP_CD, ATTR5_NM, ATTR5_TYPE_CD, ATTR5_REF_GROUP_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (1461, 'STOCK_GRADE', '재고 등급 (ABC)', 'Stock Grade (ABC)', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1462, 'STOCK_LEDGER_REASON', '수불 사유', 'Stock Ledger Reason', 'INV', '회계 구분', 'TEXT', NULL, '가마감 입력 가능', 'YN', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1463, 'ADJUSTMENT_DETAIL_REASON', '실사 조정 세부 사유', 'Stocktake Adjustment Detail Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', '실사 조정 세부 사유', 'Stocktake Adjustment Detail Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1464, 'DEFECT_REASON', '불량 사유', 'Defect Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1472, 'STOCK_COMMITMENT_STATUS', '재고 확보 상태', 'Stock Commitment Status', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1473, 'RELEASE_REASON', '마지막 해제 사유', 'Last Release Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1473, 'STOCK_COMMITMENT_RELEASE_REASON', '재고 확보 해제 사유', 'Last Release Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1474, 'STOCK_COMMITMENT_EVENT_TYPE', '해제·전환 유형', 'Release/Transition Type', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1475, 'INBOUND_PLAN_MOVE_REASON', '입고 차수 이동 사유', 'Inbound Plan Move Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1476, 'INBOUND_PLAN_TYPE', '입고 예정 유형', 'Inbound Plan Type', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1477, 'INBOUND_PLAN_STATUS', '입고 예정 상태', 'Inbound Plan Status', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1478, 'INBOUND_CLOSE_REASON', '입고 차수 종료 사유', 'Inbound Round Close Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1479, 'DELAY_REASON', '입고 지연 사유', 'Inbound Delay Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1478, 'INBOUND_PLAN_CLOSE_REASON', '입고 차수 종료 사유', 'Inbound Round Close Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1479, 'INBOUND_PLAN_DELAY_REASON', '입고 지연 사유', 'Inbound Delay Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1481, 'STOCK_EXCEPTION_TYPE', '재고 예외 유형', 'Stock Exception Type', 'INV', '대상', 'TEXT', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1482, 'STOCK_EXCEPTION_STATUS', '재고 예외 상태', 'Stock Exception Status', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1483, 'RECONCILIATION_BUCKET', '대사 비교 수량 구분', 'Reconciliation Compared Bucket', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1484, 'STOCK_RECONCILIATION_TARGET', '대사 대상 종류', 'Reconciliation Target Kind', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1485, 'RECONCILIATION_SCOPE', '대사 비교 범위', 'Reconciliation Scope', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1486, 'STOCK_RECONCILIATION_RUN_STATUS', '대사 실행 상태', 'Reconciliation Run Status', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1487, 'RUN_OUTCOME', '대사 결과 판정 (생성 컬럼)', 'Reconciliation Run Outcome (Generated)', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1488, 'EXECUTION_TRIGGER', '대사 실행 계기', 'Reconciliation Execution Trigger', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(1489, 'FAILURE_REASON', '대사 실패 사유', 'Reconciliation Failure Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1483, 'STOCK_RECONCILIATION_BUCKET', '재고 대사 비교 수량 구분', 'Reconciliation Compared Bucket', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1484, 'STOCK_RECONCILIATION_TARGET', '재고 대사 대상 종류', 'Reconciliation Target Kind', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1485, 'STOCK_RECONCILIATION_SCOPE', '재고 대사 비교 범위', 'Reconciliation Scope', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1486, 'STOCK_RECONCILIATION_RUN_STATUS', '재고 대사 실행 상태', 'Reconciliation Run Status', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1487, 'STOCK_RECONCILIATION_RUN_OUTCOME', '재고 대사 결과', 'Reconciliation Run Outcome (Generated)', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1488, 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', '재고 대사 실행 계기', 'Reconciliation Execution Trigger', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(1489, 'STOCK_RECONCILIATION_FAILURE_REASON', '재고 대사 실패 사유', 'Reconciliation Failure Reason', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1490, 'STANDARD_GRADE', '기준 등급', 'Standard Grade', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1491, 'GRADE_BAND_BASIS', '등급 구간 비율 계산 기준', 'Grade Band Basis', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (1492, 'CUMULATIVE_BOUNDARY_RULE', '누계 경계 비교 규칙', 'Cumulative Boundary Rule', 'INV', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -47,9 +47,9 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102046, 1462, 'STOCK_LEDGER_REASON', 'RETURN_INBOUND', '반품 입고', 'Return Inbound', '입고. 검수 대기 +. 재고를 바꾼 처리 회수 운송장 (7-2 A). ATTR1 해당 없음', 30, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102047, 1462, 'STOCK_LEDGER_REASON', 'DIRECT_RETURN_INBOUND', '고객 직접 반품 입고', 'Customer-Sent Return Inbound', '입고. 검수 대기 +. 고객이 다른 택배로 직접 보낸 반품(배송 운송장 없음, DC-35 B)을 WMS가 미확인 입고로 받아 두었다가 클레임에 연결할 때 넣는다(7-3 A). 재고를 바꾼 처리 WMS 입고. 키는 DIRECT_RETURN_INBOUND:{클레임 상품 ID}:{현재고 ID}(클레임 상품마다 미확인 입고 연결은 한 번이라, 클레임 CL-26 A, IC-509 A. 전에는 연결 요청 키, IC-119 A, IC-122 A). 검수는 반품 검수. ATTR1 해당 없음 (IC-107 A)', 40, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102048, 1462, 'STOCK_LEDGER_REASON', 'RETURN_INSPECTION', '반품 검수', 'Return Inspection', '입고. 검수 대기 −, 정상 +, 불량 +. 재고를 바꾼 처리 클레임 상품 (7-2 A, IC-507 A). ATTR1 해당 없음', 50, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102049, 1462, 'STOCK_LEDGER_REASON', 'RETURNED_INBOUND', '반송 입고', 'Returned Parcel Inbound', '입고. 검수 대기 +. 재고를 바꾼 처리 반송 완료(RETURNED)된 출고 운송장, 반송 완료 처리와 같은 트랜잭션. 키 RETURNED_INBOUND:{운송장 ID}:{현재고 ID} (IC-102 A). 수령 거절·주소 불명 반송은 회수가 아니라 출고의 상태다(배송 세부 2-8). ATTR1 해당 없음 (IC-94 A)', 60, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102050, 1462, 'STOCK_LEDGER_REASON', 'RETURNED_INSPECTION', '반송 검수', 'Returned Parcel Inspection', '입고. 검수 대기 −, 정상 +, 불량 + (실물 합계 증감 0). 재고를 바꾼 처리는 2·3차에 반송된 출고 운송장(키 RETURNED_INSPECTION:WAYBILL:{운송장 ID}:{현재고 ID}, 관리자가 검수 결과를 넣음, 차수-14 A), 4차부터 창고 입고 검수. ATTR1 해당 없음 (IC-94 A)', 70, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102279, 1462, 'STOCK_LEDGER_REASON', 'CUSTOMER_WITHDRAWAL_RETURN', '고객 철회 반품', 'Customer Withdrawal Return', '입고. 정상 +, 불량 +(각 0 이상, 하나 이상 > 0), 검수 대기·보류 0. 1차에 클레임·회수 없이 고객이 직접 보낸 청약철회 반품을 관리자 반품 확인 트랜잭션이 넣는다(주문 OC-371 A). 재고를 바꾼 처리 그 주문 상품을 내보낸 출고 SHIPMENT_ID. 키 WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}. 2차에 클레임이 생기면 택배 회수 반품은 반품 입고·검수로 옮기고, 고객이 직접 보낸 반품(불량·교환 포함)은 창고 입고가 열리는 4차 전까지 클레임 검수 결과 등록 트랜잭션이 이 사유로 넣는다 (차수-13 A). ATTR1 매출원가 되돌림 (IC-544 A)', 80, 'Y', '매출원가 되돌림', 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102049, 1462, 'STOCK_LEDGER_REASON', 'COURIER_RETURN_INBOUND', '반송 입고', 'Returned Parcel Inbound', '입고. 검수 대기 +. 재고를 바꾼 처리 반송 완료(COURIER_RETURNED)된 출고 운송장, 반송 완료 처리와 같은 트랜잭션. 키 RETURNED_INBOUND:{운송장 ID}:{현재고 ID} (IC-102 A). 수령 거절·주소 불명 반송은 회수가 아니라 출고의 상태다(배송 세부 2-8). ATTR1 해당 없음 (IC-94 A)', 60, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102050, 1462, 'STOCK_LEDGER_REASON', 'COURIER_RETURN_INSPECTION', '반송 검수', 'Returned Parcel Inspection', '입고. 검수 대기 −, 정상 +, 불량 + (실물 합계 증감 0). 재고를 바꾼 처리는 2·3차에 반송된 출고 운송장(키 RETURNED_INSPECTION:WAYBILL:{운송장 ID}:{현재고 ID}, 관리자가 검수 결과를 넣음, 차수-14 A), 4차부터 창고 입고 검수. ATTR1 해당 없음 (IC-94 A)', 70, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102279, 1462, 'STOCK_LEDGER_REASON', 'CONSUMER_WITHDRAWAL_RETURN', '고객 청약철회 반품', 'Customer Withdrawal Return', '입고. 정상 +, 불량 +(각 0 이상, 하나 이상 > 0), 검수 대기·보류 0. 1차에 클레임·회수 없이 고객이 직접 보낸 청약철회 반품을 관리자 반품 확인 트랜잭션이 넣는다(주문 OC-371 A). 재고를 바꾼 처리 그 주문 상품을 내보낸 출고 SHIPMENT_ID. 키 WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}. 2차에 클레임이 생기면 택배 회수 반품은 반품 입고·검수로 옮기고, 고객이 직접 보낸 반품(불량·교환 포함)은 창고 입고가 열리는 4차 전까지 클레임 검수 결과 등록 트랜잭션이 이 사유로 넣는다 (차수-13 A). ATTR1 매출원가 되돌림 (IC-544 A)', 80, 'Y', '매출원가 되돌림', 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102051, 1462, 'STOCK_LEDGER_REASON', 'SALES_SHIPMENT', '판매 출고', 'Sales Shipment', '출고. 정상 −. 재고를 바꾼 처리 배송 출고 (1-5 A). ATTR1 매출원가', 90, 'Y', '매출원가', 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102052, 1462, 'STOCK_LEDGER_REASON', 'RESHIP_SHIPMENT', '재발송 출고', 'Reshipment', '출고. 정상 −. 재고를 바꾼 처리 배송 출고. 교환·사고·반송·누락·수선 재발송. ATTR1 클레임 귀책에 따름 (7-8 A)', 100, 'Y', '클레임 귀책에 따름', 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102053, 1462, 'STOCK_LEDGER_REASON', 'NON_ORDER_SHIPMENT', '비주문 출고', 'Non-Order Shipment', '출고. 정상 −. 재고를 바꾼 처리 배송 출고. 회계 구분은 배송 NON_ORDER_TYPE_CD의 ATTR (7-8 A)', 110, 'Y', NULL, 'Y', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -69,15 +69,15 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102067, 1462, 'STOCK_LEDGER_REASON', 'SET_BREAKDOWN_IN', '세트 풀기 입고', 'Set Breakdown In', '낱개 행(세트 구성의 구성 SKU, 같은 창고). 정상 + (세트 감소 × 구성 수량). 같은 요청 키 (IC-373 A, IC-376 A). ATTR1 해당 없음, ATTR2 N', 250, 'Y', NULL, 'N', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102068, 1462, 'STOCK_LEDGER_REASON', 'SET_ASSEMBLY_OUT', '되묶기 출고', 'Set Assembly Out', '낱개 행. 정상 − (세트 증가 × 구성 수량), 판매 가능 수량 이내(기존 CK). 풀어 둔 낱개 짝을 다시 세트로 포장 (IC-377 B). ATTR1 해당 없음, ATTR2 N', 260, 'Y', NULL, 'N', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102069, 1462, 'STOCK_LEDGER_REASON', 'SET_ASSEMBLY_IN', '되묶기 입고', 'Set Assembly In', '세트 행. 정상 +. 같은 요청 키, 같은 창고 (IC-377 B). ATTR1 해당 없음, ATTR2 N', 270, 'Y', NULL, 'N', NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- ADJUSTMENT_DETAIL_REASON 실사 조정 세부 사유
+-- STOCKTAKE_ADJUSTMENT_DETAIL_REASON 실사 조정 세부 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102070, 1463, 'ADJUSTMENT_DETAIL_REASON', 'LOSS', '분실', 'Loss', '도난·분실로 보이는 부족. 실물 합계 감소 (IC-113 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102071, 1463, 'ADJUSTMENT_DETAIL_REASON', 'DAMAGE', '파손', 'Damage', '실물이 없어진 파손만(부서져 버린 경우 등). 실물이 남아 있으면 불량 전환 뒤 폐기로 처분해 증빙을 남긴다(7-4 A, IC-113 A). 실물 합계 감소', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102072, 1463, 'ADJUSTMENT_DETAIL_REASON', 'FOUND', '초과 발견', 'Found Surplus', '장부보다 실물이 많음(분실 처리한 물건을 다른 선반에서 찾음 등). 실물 합계 증가 (IC-113 A). 회계 처리 [확인 필요: 감모손실 환입인지 잡이익인지]', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102073, 1463, 'ADJUSTMENT_DETAIL_REASON', 'INPUT_ERROR', '입력 오류 정정', 'Input Error Correction', '정정 반대 행(T-6 B)으로 잡지 못한 오래된 입력 오류', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102074, 1463, 'ADJUSTMENT_DETAIL_REASON', 'UNKNOWN', '원인 불명', 'Unknown Cause', NULL, 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102075, 1463, 'ADJUSTMENT_DETAIL_REASON', 'TRANSFER_LOSS', '이동 중 분실', 'Lost in Transfer', '창고 이동에서 출발했지만 도착하지 않은 수량. 도착 창고 행에 이동 입고 +n(정리 행)과 함께 남긴다. 실물 합계 감소 (IC-362 B)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102276, 1463, 'ADJUSTMENT_DETAIL_REASON', 'PICK_SHORTAGE', '피킹 결품', 'Pick Shortage', '피킹에서 할당된 실물이 선반에 없음. 결품 트랜잭션에서 정상 −n, 원장 키 DLV_PICK:, 승인 기준 적용 안 함(사후 확인), 현장 발견 예외를 함께 엶. 대부분 위치 오류라 도난·분실 LOSS와 나눠 감모손실 판단에 쓴다. 실물 합계 감소 (IC-518 B, IC-520 A, IC-521 A)', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+(102070, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'LOSS', '분실', 'Loss', '도난·분실로 보이는 부족. 실물 합계 감소 (IC-113 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102071, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'DAMAGE', '파손', 'Damage', '실물이 없어진 파손만(부서져 버린 경우 등). 실물이 남아 있으면 불량 전환 뒤 폐기로 처분해 증빙을 남긴다(7-4 A, IC-113 A). 실물 합계 감소', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102072, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'FOUND', '초과 발견', 'Found Surplus', '장부보다 실물이 많음(분실 처리한 물건을 다른 선반에서 찾음 등). 실물 합계 증가 (IC-113 A). 회계 처리 [확인 필요: 감모손실 환입인지 잡이익인지]', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102073, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'INPUT_ERROR', '입력 오류 정정', 'Input Error Correction', '정정 반대 행(T-6 B)으로 잡지 못한 오래된 입력 오류', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102074, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'UNKNOWN', '원인 불명', 'Unknown Cause', NULL, 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102075, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'TRANSFER_LOSS', '이동 중 분실', 'Lost in Transfer', '창고 이동에서 출발했지만 도착하지 않은 수량. 도착 창고 행에 이동 입고 +n(정리 행)과 함께 남긴다. 실물 합계 감소 (IC-362 B)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102276, 1463, 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'PICK_SHORTAGE', '피킹 결품', 'Pick Shortage', '피킹에서 할당된 실물이 선반에 없음. 결품 트랜잭션에서 정상 −n, 원장 키 DLV_PICK:, 승인 기준 적용 안 함(사후 확인), 현장 발견 예외를 함께 엶. 대부분 위치 오류라 도난·분실 LOSS와 나눠 감모손실 판단에 쓴다. 실물 합계 감소 (IC-518 B, IC-520 A, IC-521 A)', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- DEFECT_REASON 불량 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102076, 1464, 'DEFECT_REASON', 'STAIN', '오염', 'Stain', '얼룩, 변색, 화장품·잉크 묻음', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -95,22 +95,22 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102124, 1472, 'STOCK_COMMITMENT_STATUS', 'WAITING_INBOUND', '입고 대기', 'Waiting for Inbound', '결제를 마쳤지만 실물이 없어 입고 예정에 걸림 (6-2 A, 4-8 B). 창고 이동 전환의 결제 뒤 대체 행은 이 상태로 만든다 (IC-359 A). 현재고 수량에 넣지 않는다. 다음: 검수 완료 → 할당(6-3 B, 6-4 B), 차수 이동(상태 유지), 차수 취소·다음 차수 없음·고객 동의 → 차수 배정 대기, 공급 곤란·주문 취소 → 종결', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102125, 1472, 'STOCK_COMMITMENT_STATUS', 'WAITING_INBOUND_PLAN', '차수 배정 대기', 'Waiting for Inbound Plan', '결제를 마쳤지만 실물도 기다릴 입고 예정도 없어, 고객 동의를 받아 새 입고 예정을 기다림 (IC-177 B, IC-179 A, IC-180 A). 수량이 어디에도 묶이지 않아 내부 대사 ②③에서 빠진다. 다음: 새 입고 예정에 걸림 → 입고 대기(IC-181 A), 기한 만료·주문 취소 → 종결. 1차에는 입고 예정이 없어 쓰지 않는다(2차 사용)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102126, 1472, 'STOCK_COMMITMENT_STATUS', 'CLOSED', '종결', 'Closed', '출고 + 해제 = 확보. 끝 상태. 다시 잡을 때는 새 행을 만든다(어느 상태로도 돌아가지 않음)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- RELEASE_REASON 마지막 해제 사유
+-- STOCK_COMMITMENT_RELEASE_REASON 재고 확보 해제 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102127, 1473, 'RELEASE_REASON', 'PAYMENT_EXPIRED', '결제 만료', 'Payment Expired', '주문 3-4 A', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102128, 1473, 'RELEASE_REASON', 'PAYMENT_FAILED', '결제 실패', 'Payment Failed', 'PG 승인 실패·결제 취소 (주문 PAYMENT_FAILED)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102129, 1473, 'RELEASE_REASON', 'REPLACED_BY_NEW_ORDER', '새 주문으로 대체', 'Replaced by New Order', '같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문이 만료됨 (주문 REPLACED_BY_NEW_ORDER, OC-69 B, IC-183 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102130, 1473, 'RELEASE_REASON', 'ORDER_CANCELED', '주문 취소', 'Order Canceled', '작업 중 취소는 WMS 작업 취소 확인 뒤 해제 (4-7 A)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102131, 1473, 'RELEASE_REASON', 'GIFT_OPTION_CHANGED', '선물 옵션 변경', 'Gift Option Changed', '선물 수락 때 옵션 변경. 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다(진행 중 확보 UK 때문, 4-9 A, IC-151 A)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102132, 1473, 'RELEASE_REASON', 'OPTION_CHANGED', '출고 전 옵션 변경', 'Option Changed Before Shipment', '출고 요청 전에 같은 가격의 다른 옵션으로 바꿈 (주문 OC-21 A). 선물 옵션 변경과 같은 순서: 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다. 해제·전환 이력에 대체 확보 필수 (IC-182 A)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102133, 1473, 'RELEASE_REASON', 'GIFT_REJECTED', '선물 거절', 'Gift Rejected', '받는 사람이 선물을 거절해 주문이 취소됨 (주문 GIFT_REJECTED, IC-186 B)', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102134, 1473, 'RELEASE_REASON', 'GIFT_TIMEOUT', '선물 입력 기한 경과', 'Gift Timeout', '받는 사람이 기한까지 배송지를 입력하지 않아 주문이 취소됨 (주문 GIFT_TIMEOUT, IC-186 B)', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102135, 1473, 'RELEASE_REASON', 'OUT_OF_STOCK', '결품', 'Out of Stock', '출고 때 실물이 모자라고 기다릴 입고 예정이 없으며, 결제 대기이거나 고객이 차수 배정 대기에 동의하지 않음(1차는 늘 결품). 피킹 결품·실사 결품은 요청 키 접두어 DLV_PICK:, WMS_COUNT:로 가른다 (4-8 B, IC-179 A, IC-180 A, IC-187 A)', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102136, 1473, 'RELEASE_REASON', 'SHIPMENT_REQUEST_CANCELED', '출고 요청 취소', 'Shipment Request Canceled', '주문 없는 출고 요청(교환·사고·반송·출고 누락 재발송, 비주문 출고)이 출고 전에 취소됨. 교환 철회인지 협찬 취소인지는 출고 요청 원인 코드로 본다 (4-10 A, IC-184 A). 교환 클레임의 철회·거절로 교환 재발송 출고 요청을 취소할 때도 이 값이다 (클레임 CL-13 A, IC-510 A)', 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102137, 1473, 'RELEASE_REASON', 'SUPPLY_UNAVAILABLE', '공급 곤란', 'Supply Unavailable', '예약 판매의 다음 차수가 없거나 차수가 취소됨. 결제를 마친 확보는 고객이 차수 배정 대기에 동의하지 않을 때 (5-9 A, IC-179 A). 다음 차수로 옮긴 확보에서 고객이 새 약정 공급일을 거절하거나 응답 기한까지 답이 없을 때도 (IC-293 A). 출고 요청 상품(교환 재발송 등)은 입고 대기에서 차수가 취소되고 대체 차수가 없을 때(차수 배정 대기는 주문 상품만, IC-240 A). 차수 취소인지 검수 양품 부족인지는 요청 키 접두어 PLAN_CANCEL:, INSPECT_SHORT:로 가른다. 입고 예정의 상태는 나중에 바뀌므로 근거로 쓰지 않는다 (IC-187 A, IC-206 A) 1차는 창고 이동 검수 양품 부족(INSPECT_SHORT:)만이고 나머지는 2차 (IC-471 A). 이 해제는 배송 결품 처리(결품 수량, 주문 취소 수량, 결제 환불 요청)와 한 트랜잭션이고 결품 처리 키는 요청 키와 같다 (IC-476 A)', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102138, 1473, 'RELEASE_REASON', 'INBOUND_PLAN_WAIT_EXPIRED', '차수 배정 대기 만료', 'Inbound Plan Wait Expired', '차수 배정 대기 기한까지 입고 예정이 생기지 않음. 일 배치가 해제하고 환급 (IC-180 A)', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102139, 1473, 'RELEASE_REASON', 'WAREHOUSE_TRANSFER', '창고 이동 전환', 'Warehouse Transfer Conversion', '보관 센터 행의 확보를 이동 출발 때 종결하고 도착 창고 행에 새 확보를 만듦(결제 전이면 입고 예정 예약, 결제 뒤면 입고 대기, 이동 입고 예정). 해제·전환 이력에 대체 확보 필수, 해제·전환 후 종결 (IC-359 A)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102140, 1473, 'RELEASE_REASON', 'ADMIN_CORRECTION', '관리자 정정', 'Administrator Correction', '내부 대사 ②③이나 원천 대조에서 찾은 잘못 남은 확보를 관리자가 정리함 (8-3 A). 남은 수량 전부를 풀어 종결한다(부분 정정 없음, 수량만 틀린 확보는 원천을 고친 뒤 다시 확보, IC-226 A). 요청 키는 RECON:{재고 예외 ID}:로 시작한다 (IC-185 A). 정정하는 트랜잭션에서 현재고 행을 잠그고 현재고 칸(또는 입고 예정 확보 수량)을 "이 행을 뺀 진행 중 확보 합계"와 비교한다: 이 행을 포함한 합계와 같으면 둘 다 줄이고, 뺀 합계와 같으면 확보 행만 고치고, 둘 다 아니면 정정하지 않고 재고 예외로 남긴다. 대사 종류는 요청 키에 근거로만 남긴다 (IC-194 B, IC-200 A). 대사·재고 예외와 함께 2차 사용 (IC-195 A)', 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+(102127, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'PAYMENT_EXPIRED', '결제 만료', 'Payment Expired', '주문 3-4 A', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102128, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'PAYMENT_FAILED', '결제 실패', 'Payment Failed', 'PG 승인 실패·결제 취소 (주문 PAYMENT_FAILED)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102129, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'REPLACED_BY_NEW_ORDER', '새 주문으로 대체', 'Replaced by New Order', '같은 회원·장바구니로 새 주문을 만들어 이전 결제 대기 주문이 만료됨 (주문 REPLACED_BY_NEW_ORDER, OC-69 B, IC-183 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102130, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'ORDER_CANCELED', '주문 취소', 'Order Canceled', '작업 중 취소는 WMS 작업 취소 확인 뒤 해제 (4-7 A)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102131, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'GIFT_OPTION_CHANGED', '선물 옵션 변경', 'Gift Option Changed', '선물 수락 때 옵션 변경. 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다(진행 중 확보 UK 때문, 4-9 A, IC-151 A)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102132, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'OPTION_CHANGED', '출고 전 옵션 변경', 'Option Changed Before Shipment', '출고 요청 전에 같은 가격의 다른 옵션으로 바꿈 (주문 OC-21 A). 선물 옵션 변경과 같은 순서: 새 SKU 현재고를 먼저 잡고, 원래 행을 종결한 뒤 새 확보 행을 만든다. 해제·전환 이력에 대체 확보 필수 (IC-182 A)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102133, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'GIFT_REJECTED', '선물 거절', 'Gift Rejected', '받는 사람이 선물을 거절해 주문이 취소됨 (주문 GIFT_REJECTED, IC-186 B)', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102134, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'GIFT_TIMEOUT', '선물 입력 기한 경과', 'Gift Timeout', '받는 사람이 기한까지 배송지를 입력하지 않아 주문이 취소됨 (주문 GIFT_TIMEOUT, IC-186 B)', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102135, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'OUT_OF_STOCK', '결품', 'Out of Stock', '출고 때 실물이 모자라고 기다릴 입고 예정이 없으며, 결제 대기이거나 고객이 차수 배정 대기에 동의하지 않음(1차는 늘 결품). 피킹 결품·실사 결품은 요청 키 접두어 DLV_PICK:, WMS_COUNT:로 가른다 (4-8 B, IC-179 A, IC-180 A, IC-187 A)', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102136, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'SHIPMENT_REQUEST_CANCELED', '출고 요청 취소', 'Shipment Request Canceled', '주문 없는 출고 요청(교환·사고·반송·출고 누락 재발송, 비주문 출고)이 출고 전에 취소됨. 교환 철회인지 협찬 취소인지는 출고 요청 원인 코드로 본다 (4-10 A, IC-184 A). 교환 클레임의 철회·거절로 교환 재발송 출고 요청을 취소할 때도 이 값이다 (클레임 CL-13 A, IC-510 A)', 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102137, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'SUPPLY_UNAVAILABLE', '공급 곤란', 'Supply Unavailable', '예약 판매의 다음 차수가 없거나 차수가 취소됨. 결제를 마친 확보는 고객이 차수 배정 대기에 동의하지 않을 때 (5-9 A, IC-179 A). 다음 차수로 옮긴 확보에서 고객이 새 약정 공급일을 거절하거나 응답 기한까지 답이 없을 때도 (IC-293 A). 출고 요청 상품(교환 재발송 등)은 입고 대기에서 차수가 취소되고 대체 차수가 없을 때(차수 배정 대기는 주문 상품만, IC-240 A). 차수 취소인지 검수 양품 부족인지는 요청 키 접두어 PLAN_CANCEL:, INSPECT_SHORT:로 가른다. 입고 예정의 상태는 나중에 바뀌므로 근거로 쓰지 않는다 (IC-187 A, IC-206 A) 1차는 창고 이동 검수 양품 부족(INSPECT_SHORT:)만이고 나머지는 2차 (IC-471 A). 이 해제는 배송 결품 처리(결품 수량, 주문 취소 수량, 결제 환불 요청)와 한 트랜잭션이고 결품 처리 키는 요청 키와 같다 (IC-476 A)', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102138, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'INBOUND_PLAN_WAIT_EXPIRED', '차수 배정 대기 만료', 'Inbound Plan Wait Expired', '차수 배정 대기 기한까지 입고 예정이 생기지 않음. 일 배치가 해제하고 환급 (IC-180 A)', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102139, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'WAREHOUSE_TRANSFER', '창고 이동 전환', 'Warehouse Transfer Conversion', '보관 센터 행의 확보를 이동 출발 때 종결하고 도착 창고 행에 새 확보를 만듦(결제 전이면 입고 예정 예약, 결제 뒤면 입고 대기, 이동 입고 예정). 해제·전환 이력에 대체 확보 필수, 해제·전환 후 종결 (IC-359 A)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102140, 1473, 'STOCK_COMMITMENT_RELEASE_REASON', 'ADMIN_CORRECTION', '관리자 정정', 'Administrator Correction', '내부 대사 ②③이나 원천 대조에서 찾은 잘못 남은 확보를 관리자가 정리함 (8-3 A). 남은 수량 전부를 풀어 종결한다(부분 정정 없음, 수량만 틀린 확보는 원천을 고친 뒤 다시 확보, IC-226 A). 요청 키는 RECON:{재고 예외 ID}:로 시작한다 (IC-185 A). 정정하는 트랜잭션에서 현재고 행을 잠그고 현재고 칸(또는 입고 예정 확보 수량)을 "이 행을 뺀 진행 중 확보 합계"와 비교한다: 이 행을 포함한 합계와 같으면 둘 다 줄이고, 뺀 합계와 같으면 확보 행만 고치고, 둘 다 아니면 정정하지 않고 재고 예외로 남긴다. 대사 종류는 요청 키에 근거로만 남긴다 (IC-194 B, IC-200 A). 대사·재고 예외와 함께 2차 사용 (IC-195 A)', 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- STOCK_COMMITMENT_EVENT_TYPE 해제·전환 유형
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102141, 1474, 'STOCK_COMMITMENT_EVENT_TYPE', 'RELEASE', '해제', 'Release', '부분·전체 해제. 해제 사유 필수 (4-3 A). 선물 옵션 변경이면 대체 확보 필수 (4-9 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -138,29 +138,29 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102157, 1477, 'INBOUND_PLAN_STATUS', 'PARTIALLY_RECEIVED', '일부 입고', 'Partially Received', '도착 수량이 예정보다 적음. 닫을 때 남은 수량은 다음 차수로 넘기거나 취소하고, 창고 이동은 분실로도 정리한다(잔량 정리 수량, 6-3 B, 5-9 A, IC-436 A)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102158, 1477, 'INBOUND_PLAN_STATUS', 'COMPLETED', '완료', 'Completed', '끝 상태', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102159, 1477, 'INBOUND_PLAN_STATUS', 'CANCELED', '취소', 'Canceled', '끝 상태. 배정된 확보는 다음 차수로 옮기거나 공급 곤란으로 해제 (5-9 A)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- INBOUND_CLOSE_REASON 입고 차수 종료 사유
+-- INBOUND_PLAN_CLOSE_REASON 입고 차수 종료 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102160, 1478, 'INBOUND_CLOSE_REASON', 'FULL_RECEIPT', '전량 입고', 'Full Receipt', '예정 수량을 모두 받고 닫음 (생산·구매 입고는 입고 = 예정, 창고 이동은 입고 = 출발 수량이고 출발하지 않은 수량은 취소 수량, 완료, IC-477 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102161, 1478, 'INBOUND_CLOSE_REASON', 'SUPPLY_SHORTAGE', '공급 수량 부족', 'Supply Shortage', '공장이 예정만큼 만들거나 보내지 못해 남은 수량을 받지 않고 닫음 (생산·구매 입고, 완료)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102162, 1478, 'INBOUND_CLOSE_REASON', 'TRANSFER_SHORTAGE', '이동 도착 차이', 'Transfer Shortage', '창고 이동에서 출발한 수량보다 적게 도착한 채 닫음(입고 < 출발 수량, IC-477 A). 분실 수량은 잔량 정리에서 확정 (창고 이동, 완료)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102163, 1478, 'INBOUND_CLOSE_REASON', 'PLAN_WITHDRAWN', '입고 계획 철회', 'Plan Withdrawn', '받기 전에 계획을 철회 (입고 0, 취소)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102164, 1478, 'INBOUND_CLOSE_REASON', 'OTHER', '기타', 'Other', '위에 없는 원인. 내용은 관리자 작업 로그 (완료·취소)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- DELAY_REASON 입고 지연 사유
+(102160, 1478, 'INBOUND_PLAN_CLOSE_REASON', 'FULL_RECEIPT', '전량 입고', 'Full Receipt', '예정 수량을 모두 받고 닫음 (생산·구매 입고는 입고 = 예정, 창고 이동은 입고 = 출발 수량이고 출발하지 않은 수량은 취소 수량, 완료, IC-477 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102161, 1478, 'INBOUND_PLAN_CLOSE_REASON', 'SUPPLY_SHORTAGE', '공급 수량 부족', 'Supply Shortage', '공장이 예정만큼 만들거나 보내지 못해 남은 수량을 받지 않고 닫음 (생산·구매 입고, 완료)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102162, 1478, 'INBOUND_PLAN_CLOSE_REASON', 'TRANSFER_SHORTAGE', '이동 도착 차이', 'Transfer Shortage', '창고 이동에서 출발한 수량보다 적게 도착한 채 닫음(입고 < 출발 수량, IC-477 A). 분실 수량은 잔량 정리에서 확정 (창고 이동, 완료)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102163, 1478, 'INBOUND_PLAN_CLOSE_REASON', 'PLAN_REVOKED', '입고 계획 철회', 'Plan Withdrawn', '받기 전에 계획을 철회 (입고 0, 취소)', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102164, 1478, 'INBOUND_PLAN_CLOSE_REASON', 'OTHER', '기타', 'Other', '위에 없는 원인. 내용은 관리자 작업 로그 (완료·취소)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+-- INBOUND_PLAN_DELAY_REASON 입고 지연 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102165, 1479, 'DELAY_REASON', 'PRODUCTION_DELAY', '생산 지연', 'Production Delay', NULL, 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102166, 1479, 'DELAY_REASON', 'SHIPPING_DELAY', '선적 지연', 'Shipping Delay', '해외 생산', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102167, 1479, 'DELAY_REASON', 'QUALITY_ISSUE', '품질 문제', 'Quality Issue', NULL, 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102168, 1479, 'DELAY_REASON', 'OTHER', '기타', 'Other', NULL, 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+(102165, 1479, 'INBOUND_PLAN_DELAY_REASON', 'PRODUCTION_DELAY', '생산 지연', 'Production Delay', NULL, 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102166, 1479, 'INBOUND_PLAN_DELAY_REASON', 'CARGO_SHIPMENT_DELAY', '선적 지연', 'Shipping Delay', '해외 생산', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102167, 1479, 'INBOUND_PLAN_DELAY_REASON', 'QUALITY_ISSUE', '품질 문제', 'Quality Issue', NULL, 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102168, 1479, 'INBOUND_PLAN_DELAY_REASON', 'OTHER', '기타', 'Other', NULL, 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- STOCK_EXCEPTION_TYPE 재고 예외 유형
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102174, 1481, 'STOCK_EXCEPTION_TYPE', 'INV_WMS_RECONCILIATION', 'INV·WMS 대사 차이', 'INV-WMS Reconciliation Difference', '대사. 대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 매일 INV 실물 합계와 WMS 선반 합계 비교 (1-8 A)', 10, 'Y', '판매 상품', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102175, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_PHYSICAL', '내부 대사 ① 실물', 'Internal Reconciliation (Physical)', '대사. 대상 현재고. 실물 = 전날 스냅샷 + 당일 원장 (8-3 A)', 20, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102176, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_COMMITMENT', '내부 대사 ② 확보', 'Internal Reconciliation (Commitment)', '대사. 대상 현재고. 예약·할당 = 확보 행 남은 수량 합계', 30, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102177, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_INBOUND_PLAN', '내부 대사 ③ 입고 예정', 'Internal Reconciliation (Inbound Plan)', '대사. 대상 입고 예정. 확보 수량 = 배정된 확보 합계', 40, 'Y', '입고 예정', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102178, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_HOLD', '내부 대사 ⑤ 보류', 'Internal Reconciliation (Hold)', '대사. 대상 현재고. 보류 = 진행 중 보류 건의 남은 수량 합계 (IC-52 C). 보류 건별로 보류 설정·정상 해제·불량 전환도 맞춘다 (IC-298 B, 대상 보류 건 IC-349 A)', 50, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102179, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_TRANSFER', '내부 대사 ⑥ 창고 이동', 'Internal Reconciliation (Warehouse Transfer)', '대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)', 60, 'Y', '입고 예정', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102278, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_FREEBIE', '내부 대사 ⑦ 사은품 예약', 'Internal Reconciliation (Free Gift Reservation)', '대사. 대상 사은품 현재고. 예약 수량 = 주문 부가 정보에서 이 현재고를 가리키고 예약 상태가 예약 중인 사은품 수량 합계 (내부 대사 ②와 같은 방식, 주문 OC-362 A~OC-364 A, IC-537 A)', 70, 'Y', '사은품 현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102180, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECON_MONTHLY', '내부 대사 ④ 월 수불', 'Internal Reconciliation (Monthly Movement)', '대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)', 80, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102175, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_PHYSICAL', '내부 대사 ① 실물', 'Internal Reconciliation (Physical)', '대사. 대상 현재고. 실물 = 전날 스냅샷 + 당일 원장 (8-3 A)', 20, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102176, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_COMMITMENT', '내부 대사 ② 확보', 'Internal Reconciliation (Commitment)', '대사. 대상 현재고. 예약·할당 = 확보 행 남은 수량 합계', 30, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102177, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_INBOUND_PLAN', '내부 대사 ③ 입고 예정', 'Internal Reconciliation (Inbound Plan)', '대사. 대상 입고 예정. 확보 수량 = 배정된 확보 합계', 40, 'Y', '입고 예정', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102178, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_HOLD', '내부 대사 ⑤ 보류', 'Internal Reconciliation (Hold)', '대사. 대상 현재고. 보류 = 진행 중 보류 건의 남은 수량 합계 (IC-52 C). 보류 건별로 보류 설정·정상 해제·불량 전환도 맞춘다 (IC-298 B, 대상 보류 건 IC-349 A)', 50, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102179, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_TRANSFER', '내부 대사 ⑥ 창고 이동', 'Internal Reconciliation (Warehouse Transfer)', '대사. 대상 입고 예정(창고 이동). 진행 중이면 출발 원장 합계 = 출발 수량 캐시 ≤ 예정 수량이고 도착 원장 합계 ≤ 출발 원장 합계, 종결이면 출발 원장 합계 = 도착 원장 합계 (IC-361 B, IC-466 B)', 60, 'Y', '입고 예정', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102278, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_FREEBIE', '내부 대사 ⑦ 사은품 예약', 'Internal Reconciliation (Free Gift Reservation)', '대사. 대상 사은품 현재고. 예약 수량 = 주문 부가 정보에서 이 현재고를 가리키고 예약 상태가 예약 중인 사은품 수량 합계 (내부 대사 ②와 같은 방식, 주문 OC-362 A~OC-364 A, IC-537 A)', 70, 'Y', '사은품 현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102180, 1481, 'STOCK_EXCEPTION_TYPE', 'INTERNAL_RECONCILIATION_MONTHLY', '내부 대사 ④ 월 수불', 'Internal Reconciliation (Monthly Movement)', '대사. 대상 현재고. 비교 구분 실물 합계. 전월말 실물 + 월 누계 입고 − 출고 − 처분 + 조정 + 창고 이동 + 세트 전환 = 당월말 실물 (월 마감 때, IC-7 A, IC-380 A)', 80, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102181, 1481, 'STOCK_EXCEPTION_TYPE', 'FIELD_DISCOVERY', '현장 발견', 'Field Discovery', '대상 판매 상품·사은품·운영자재 현재고 (IC-48 A). 대사 없이 창고에서 발견한 차이를 직접 등록 (7-7 A). 피킹 결품은 결품 트랜잭션이 확인 중으로 만들고(같은 현재고에 확인 중 행이 있으면 처리 내용에 덧붙임), 담당자가 위치를 다시 찾아 초과 발견 조정 또는 못 찾음으로 종결한다 (IC-518 B, IC-519 A, IC-522 A). 1차에 담당자가 직접 등록해 실사 조정(분실, 파손, 초과 발견, 입력 오류 정정, 원인 불명)으로 닫는 것도 쓴다 (IC-542 A)', 90, 'Y', '판매 상품', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102182, 1481, 'STOCK_EXCEPTION_TYPE', 'EXPIRED_RESERVATION', '만료 지난 예약', 'Expired Reservation Remaining', '신호 1. 대상 확보. 만료 배치 실패', 100, 'Y', '확보', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102183, 1481, 'STOCK_EXCEPTION_TYPE', 'INSPECTION_BACKLOG', '검수 대기 적체', 'Inspection Backlog', '신호 2. 대상 현재고. 기준 일수보다 오래된 생산·반품(고객 직접 반품 포함)·반송 입고분이 아직 검수 대기 (원장 입고 행의 처리 시각으로 판정, IC-2 B, IC-90 B)', 110, 'Y', '현재고', NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -174,57 +174,57 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102189, 1482, 'STOCK_EXCEPTION_STATUS', 'ADJUSTED', '조정 완료', 'Adjusted', '대사·현장 발견. 실사 조정 원장을 넣음 (7-7 A)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102190, 1482, 'STOCK_EXCEPTION_STATUS', 'NO_ADJUSTMENT', '조정 없음', 'No Adjustment', '대사·현장 발견. 실사 결과 INV가 맞음', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102191, 1482, 'STOCK_EXCEPTION_STATUS', 'RESOLVED', '처리 완료', 'Resolved', '감시 신호', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- RECONCILIATION_BUCKET 대사 비교 수량 구분
+-- STOCK_RECONCILIATION_BUCKET 재고 대사 비교 수량 구분
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102192, 1483, 'RECONCILIATION_BUCKET', 'PHYSICAL_TOTAL', '실물 합계', 'Physical Total', 'INV·WMS 대사, 내부 대사 ④. 판매 상품은 PHYSICAL_TOTAL_QTY (IC-12 A, IC-50 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102193, 1483, 'RECONCILIATION_BUCKET', 'NORMAL', '정상', 'Normal', '내부 대사 ①', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102194, 1483, 'RECONCILIATION_BUCKET', 'INSPECTION_PENDING', '검수 대기', 'Inspection Pending', '내부 대사 ①', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102195, 1483, 'RECONCILIATION_BUCKET', 'DEFECTIVE', '불량', 'Defective', '내부 대사 ①', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102196, 1483, 'RECONCILIATION_BUCKET', 'HOLD', '보류', 'Hold', '내부 대사 ①⑤', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102197, 1483, 'RECONCILIATION_BUCKET', 'RESERVED', '예약', 'Reserved', '내부 대사 ②', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102198, 1483, 'RECONCILIATION_BUCKET', 'ALLOCATED', '할당', 'Allocated', '내부 대사 ②', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102199, 1483, 'RECONCILIATION_BUCKET', 'INBOUND_PLAN_COMMITTED', '입고 예정 확보', 'Inbound Plan Committed', '내부 대사 ③', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102200, 1483, 'RECONCILIATION_BUCKET', 'HOLD_SET', '보류 설정', 'Hold Set', '내부 대사 ⑤ 보류 건별. 보류 설정 원장 순합계 = 보류 건의 보류 수량 (IC-298 B, IC-349 A)', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102201, 1483, 'RECONCILIATION_BUCKET', 'HOLD_RELEASE', '정상 해제', 'Hold Released to Normal', '내부 대사 ⑤ 보류 건별. 보류 해제 원장 합계 = 정상 해제 수량 (IC-298 B, IC-349 A)', 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102202, 1483, 'RECONCILIATION_BUCKET', 'HOLD_TO_DEFECT', '불량 전환', 'Hold Moved to Defective', '내부 대사 ⑤ 보류 건별. 보류에서의 불량 전환 원장 합계 = 불량 전환 수량 (IC-298 B, IC-349 A)', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102203, 1483, 'RECONCILIATION_BUCKET', 'TRANSFER_SHIPPED', '이동 출고', 'Transfer Shipped', '내부 대사 ⑥ 진행 중 이동. 장부 = 입고 예정의 출발 수량 캐시, 비교 = 출발 원장 합계. 다르거나 예정보다 많을 때 차이 (IC-361 B, IC-466 B)', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102204, 1483, 'RECONCILIATION_BUCKET', 'TRANSFER_RECEIVED', '이동 입고', 'Transfer Received', '내부 대사 ⑥ 종결된 이동. 장부 = 출발 원장 합계, 비교 = 도착 원장 합계(이동 중 분실 정리 행 포함) (IC-361 B, IC-362 B)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- STOCK_RECONCILIATION_TARGET 대사 대상 종류
+(102192, 1483, 'STOCK_RECONCILIATION_BUCKET', 'PHYSICAL_TOTAL', '실물 합계', 'Physical Total', 'INV·WMS 대사, 내부 대사 ④. 판매 상품은 PHYSICAL_TOTAL_QTY (IC-12 A, IC-50 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102193, 1483, 'STOCK_RECONCILIATION_BUCKET', 'NORMAL', '정상', 'Normal', '내부 대사 ①', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102194, 1483, 'STOCK_RECONCILIATION_BUCKET', 'INSPECTION_PENDING', '검수 대기', 'Inspection Pending', '내부 대사 ①', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102195, 1483, 'STOCK_RECONCILIATION_BUCKET', 'DEFECTIVE', '불량', 'Defective', '내부 대사 ①', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102196, 1483, 'STOCK_RECONCILIATION_BUCKET', 'HOLD', '보류', 'Hold', '내부 대사 ①⑤', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102197, 1483, 'STOCK_RECONCILIATION_BUCKET', 'RESERVED', '예약', 'Reserved', '내부 대사 ②', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102198, 1483, 'STOCK_RECONCILIATION_BUCKET', 'ALLOCATED', '할당', 'Allocated', '내부 대사 ②', 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102199, 1483, 'STOCK_RECONCILIATION_BUCKET', 'INBOUND_PLAN_COMMITTED', '입고 예정 확보', 'Inbound Plan Committed', '내부 대사 ③', 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102200, 1483, 'STOCK_RECONCILIATION_BUCKET', 'HOLD_SET', '보류 설정', 'Hold Set', '내부 대사 ⑤ 보류 건별. 보류 설정 원장 순합계 = 보류 건의 보류 수량 (IC-298 B, IC-349 A)', 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102201, 1483, 'STOCK_RECONCILIATION_BUCKET', 'HOLD_RELEASE', '정상 해제', 'Hold Released to Normal', '내부 대사 ⑤ 보류 건별. 보류 해제 원장 합계 = 정상 해제 수량 (IC-298 B, IC-349 A)', 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102202, 1483, 'STOCK_RECONCILIATION_BUCKET', 'HOLD_TO_DEFECT', '불량 전환', 'Hold Moved to Defective', '내부 대사 ⑤ 보류 건별. 보류에서의 불량 전환 원장 합계 = 불량 전환 수량 (IC-298 B, IC-349 A)', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102203, 1483, 'STOCK_RECONCILIATION_BUCKET', 'TRANSFER_SHIPPED', '이동 출고', 'Transfer Shipped', '내부 대사 ⑥ 진행 중 이동. 장부 = 입고 예정의 출발 수량 캐시, 비교 = 출발 원장 합계. 다르거나 예정보다 많을 때 차이 (IC-361 B, IC-466 B)', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102204, 1483, 'STOCK_RECONCILIATION_BUCKET', 'TRANSFER_RECEIVED', '이동 입고', 'Transfer Received', '내부 대사 ⑥ 종결된 이동. 장부 = 출발 원장 합계, 비교 = 도착 원장 합계(이동 중 분실 정리 행 포함) (IC-361 B, IC-362 B)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+-- STOCK_RECONCILIATION_TARGET 재고 대사 대상 종류
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102205, 1484, 'STOCK_RECONCILIATION_TARGET', 'STOCK', '판매 상품 현재고', 'Stock on Hand', 'INV·WMS 대사, 내부 대사 ①②④⑤', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102206, 1484, 'STOCK_RECONCILIATION_TARGET', 'FREEBIE_STOCK', '사은품 현재고', 'Free Gift Stock', 'INV·WMS 대사 (IC-48 A), 내부 대사 ⑦ (IC-537 A)', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102207, 1484, 'STOCK_RECONCILIATION_TARGET', 'SUPPLY_STOCK', '운영자재 현재고', 'Operating Supply Stock', 'INV·WMS 대사 (IC-48 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102208, 1484, 'STOCK_RECONCILIATION_TARGET', 'INBOUND_PLAN', '입고 예정', 'Inbound Plan', '내부 대사 ③⑥', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- RECONCILIATION_SCOPE 대사 비교 범위
+-- STOCK_RECONCILIATION_SCOPE 재고 대사 비교 범위
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102209, 1485, 'RECONCILIATION_SCOPE', 'ALL', '전체', 'All', '대상 종류 전체 (IC-339 A). 최근 결과는 이 범위의 실행에서 고른다 (IC-344 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102210, 1485, 'RECONCILIATION_SCOPE', 'SKU_LIST', 'SKU 지정', 'SKU List', '지정한 SKU만. 조건은 SCOPE_FILTER_JSON', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102211, 1485, 'RECONCILIATION_SCOPE', 'STYLE', '스타일 지정', 'Style', '지정한 스타일의 SKU만. 조건은 SCOPE_FILTER_JSON', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102212, 1485, 'RECONCILIATION_SCOPE', 'WAREHOUSE', '창고 지정', 'Warehouse', '지정한 창고의 현재고 행만. 조건은 SCOPE_FILTER_JSON의 창고 ID (IC-369 A). 예: 부산 보관센터 실사 뒤 부산만 재대사', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- STOCK_RECONCILIATION_RUN_STATUS 대사 실행 상태
+(102209, 1485, 'STOCK_RECONCILIATION_SCOPE', 'ALL', '전체', 'All', '대상 종류 전체 (IC-339 A). 최근 결과는 이 범위의 실행에서 고른다 (IC-344 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102210, 1485, 'STOCK_RECONCILIATION_SCOPE', 'SKU_LIST', 'SKU 지정', 'SKU List', '지정한 SKU만. 조건은 SCOPE_FILTER_JSON', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102211, 1485, 'STOCK_RECONCILIATION_SCOPE', 'STYLE', '스타일 지정', 'Style', '지정한 스타일의 SKU만. 조건은 SCOPE_FILTER_JSON', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102212, 1485, 'STOCK_RECONCILIATION_SCOPE', 'WAREHOUSE', '창고 지정', 'Warehouse', '지정한 창고의 현재고 행만. 조건은 SCOPE_FILTER_JSON의 창고 ID (IC-369 A). 예: 부산 보관센터 실사 뒤 부산만 재대사', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+-- STOCK_RECONCILIATION_RUN_STATUS 재고 대사 실행 상태
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102213, 1486, 'STOCK_RECONCILIATION_RUN_STATUS', 'RUNNING', '실행 중', 'Running', NULL, 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102214, 1486, 'STOCK_RECONCILIATION_RUN_STATUS', 'COMPLETED', '완료', 'Completed', '건수 3개를 채움', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102215, 1486, 'STOCK_RECONCILIATION_RUN_STATUS', 'FAILED', '실패', 'Failed', '실패 내용을 채움', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- RUN_OUTCOME 대사 결과 판정 (생성 컬럼)
+-- STOCK_RECONCILIATION_RUN_OUTCOME 재고 대사 결과
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102216, 1487, 'RUN_OUTCOME', 'MATCHED', '일치', 'Matched', '예정 대상을 모두 비교했고 차이 0 (IC-335 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102217, 1487, 'RUN_OUTCOME', 'DIFFERENCE_FOUND', '차이 발견', 'Difference Found', '예정 대상을 모두 비교했고 차이 있음', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102218, 1487, 'RUN_OUTCOME', 'NO_TARGET', '비교 대상 없음', 'No Target', '예정 0. 예: 사은품이 없는 날의 사은품 대사, 진행 중 입고 예정이 없는 날의 내부 대사 ③', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102219, 1487, 'RUN_OUTCOME', 'PARTIAL', '일부만 비교', 'Partially Compared', '미비교가 1건 이상. 전부 일치로 볼 수 없다', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- EXECUTION_TRIGGER 대사 실행 계기
+(102216, 1487, 'STOCK_RECONCILIATION_RUN_OUTCOME', 'MATCHED', '일치', 'Matched', '예정 대상을 모두 비교했고 차이 0 (IC-335 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102217, 1487, 'STOCK_RECONCILIATION_RUN_OUTCOME', 'DIFFERENCE_FOUND', '차이 발견', 'Difference Found', '예정 대상을 모두 비교했고 차이 있음', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102218, 1487, 'STOCK_RECONCILIATION_RUN_OUTCOME', 'NO_TARGET', '비교 대상 없음', 'No Target', '예정 0. 예: 사은품이 없는 날의 사은품 대사, 진행 중 입고 예정이 없는 날의 내부 대사 ③', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102219, 1487, 'STOCK_RECONCILIATION_RUN_OUTCOME', 'PARTIAL', '일부만 비교', 'Partially Compared', '미비교가 1건 이상. 전부 일치로 볼 수 없다', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+-- STOCK_RECONCILIATION_EXECUTION_TRIGGER 재고 대사 실행 계기
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102220, 1488, 'EXECUTION_TRIGGER', 'SCHEDULED', '정기', 'Scheduled', '야간 배치 (IC-337 A). 배치 실행 이력 필수', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102221, 1488, 'EXECUTION_TRIGGER', 'MANUAL', '수동', 'Manual', '담당자 재점검', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102222, 1488, 'EXECUTION_TRIGGER', 'RETRY', '실패 재실행', 'Retry', '실패한 실행을 다시 돌림. 재실행 대상 필수', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102223, 1488, 'EXECUTION_TRIGGER', 'AFTER_RECLOSE', '재마감 뒤 재대사', 'After Reclose', '마감 수정·재마감으로 바뀐 지난 기준일을 다시 대사. 배치 실행 이력 필수', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
--- FAILURE_REASON 대사 실패 사유
+(102220, 1488, 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', 'SCHEDULED', '정기', 'Scheduled', '야간 배치 (IC-337 A). 배치 실행 이력 필수', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102221, 1488, 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', 'MANUAL', '수동', 'Manual', '담당자 재점검', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102222, 1488, 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', 'RETRY', '실패 재실행', 'Retry', '실패한 실행을 다시 돌림. 재실행 대상 필수', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102223, 1488, 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', 'AFTER_RECLOSE', '재마감 뒤 재대사', 'After Reclose', '마감 수정·재마감으로 바뀐 지난 기준일을 다시 대사. 배치 실행 이력 필수', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+-- STOCK_RECONCILIATION_FAILURE_REASON 재고 대사 실패 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102224, 1489, 'FAILURE_REASON', 'SOURCE_READ_FAILED', '비교 자료 읽기 실패', 'Source Read Failed', '장부·WMS·스냅샷·확보를 읽다 실패 (IC-345 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102225, 1489, 'FAILURE_REASON', 'COMPARE_TIMEOUT', '비교 시간 초과', 'Comparison Timeout', '비교 쿼리가 제한 시간을 넘음', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102226, 1489, 'FAILURE_REASON', 'RESULT_WRITE_FAILED', '결과 저장 실패', 'Result Write Failed', '완료·재고 예외를 한 트랜잭션으로 저장하다 롤백 (IC-343 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102227, 1489, 'FAILURE_REASON', 'CANCELLED', '관리자 중단', 'Cancelled by Administrator', '관리자가 실행을 중단', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102228, 1489, 'FAILURE_REASON', 'OTHER', '기타', 'Other', '실패 내용에 적음', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+(102224, 1489, 'STOCK_RECONCILIATION_FAILURE_REASON', 'SOURCE_READ_FAILED', '비교 자료 읽기 실패', 'Source Read Failed', '장부·WMS·스냅샷·확보를 읽다 실패 (IC-345 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102225, 1489, 'STOCK_RECONCILIATION_FAILURE_REASON', 'COMPARISON_TIMEOUT', '비교 시간 초과', 'Comparison Timeout', '비교 쿼리가 제한 시간을 넘음', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102226, 1489, 'STOCK_RECONCILIATION_FAILURE_REASON', 'RESULT_WRITE_FAILED', '결과 저장 실패', 'Result Write Failed', '완료·재고 예외를 한 트랜잭션으로 저장하다 롤백 (IC-343 A)', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102227, 1489, 'STOCK_RECONCILIATION_FAILURE_REASON', 'ABORTED', '관리자 중단', 'Cancelled by Administrator', '관리자가 실행을 중단', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102228, 1489, 'STOCK_RECONCILIATION_FAILURE_REASON', 'OTHER', '기타', 'Other', '실패 내용에 적음', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- STANDARD_GRADE 기준 등급
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (102229, 1490, 'STANDARD_GRADE', 'A', 'A 등급', 'Grade A', '판매 상위 (IC-312 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
@@ -264,25 +264,25 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (102247, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'INITIAL', '최초 등록', 'Initial', '처음 넣는 버전. 직전 버전·승인 없음 (CK)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102248, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'BAND_CHANGE', '등급 구간 변경', 'Band Change', '상한 비율을 바꿈. 예: A 20 → 25%', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102249, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'DEFAULT_QTY_CHANGE', '기본 수량 조정', 'Default Quantity Change', '기본 안전 재고·리오더 기준·보관 센터 기본값을 바꿈. 예: A 안전 재고 5 → 8', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102250, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'CALC_RULE_CHANGE', '산정 방식 변경', 'Calculation Rule Change', '등급 산정 규칙·자동 계산 방식을 바꿈. 예: 관측 3 → 6개월', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102250, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'CALCULATION_RULE_CHANGE', '산정 방식 변경', 'Calculation Rule Change', '등급 산정 규칙·자동 계산 방식을 바꿈. 예: 관측 3 → 6개월', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102251, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'CORRECTION', '입력 오류 정정', 'Correction', '잘못 넣은 버전을 새 버전으로 바꿈. 상세 필수 (CK)', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102252, 1498, 'GRADE_STANDARD_CHANGE_REASON', 'OTHER', '기타', 'Other', '상세 필수 (CK)', 60, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 -- STOCK_POLICY 재고 정책 기준값
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(102409, 1547, 'STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE', '리오더 입고 기간 (판매 상품)', 'Reorder Inbound Window (Sale)', '(CM-51 A로 확정)', 10, 'Y', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V24'),
-(102411, 1547, 'STOCK_POLICY', 'LOW_REMAINING_DISPLAY_QTY', '"n개 남음" 표시 임계값', 'Low Remaining Display Quantity', '(CM-51 A로 확정)', 20, 'Y', '5', 'PIECE', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V24'),
-(102412, 1547, 'STOCK_POLICY', 'RESTOCK_NOTIFY_MIN_QTY', '재입고 알림 기준 수량', 'Restock Notification Min Quantity', '(CM-51 A로 확정)', 30, 'Y', '3', 'PIECE', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102409, 1547, 'STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE', '판매 상품 리오더 입고 기간', 'Reorder Inbound Window (Sale)', '판매 상품 리오더 기준을 계산할 때 쓰는 입고 소요 기간 (IC-20 B, CM-51 A)', 10, 'Y', '30', 'DAY', 'INTEGER', '1', '365', 'SYSTEM', 'FLYWAY:V24'),
+(102411, 1547, 'STOCK_POLICY', 'LOW_REMAINING_DISPLAY_QTY', '잔여 수량 표시 기준', 'Low Remaining Display Quantity', 'SKU 판매 가능 합계가 1 이상이고 이 수량 이하이면 상품 상세에 잔여 수량을 보인다 (구현 IM-41 A, CM-51 A)', 20, 'Y', '5', 'PIECE', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V24'),
+(102412, 1547, 'STOCK_POLICY', 'RESTOCK_NOTIFY_MIN_QTY', '재입고 알림 기준 수량', 'Restock Notification Min Quantity', '재입고 알림을 보내는 기준 수량. 재입고 알림은 후속 차수 (5-5 B, CM-51 A)', 30, 'Y', '3', 'PIECE', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102413, 1547, 'STOCK_POLICY', 'STOCKTAKE_APPROVAL_QTY', '실사 조정 승인 기준 수량', 'Stocktake Approval Threshold', '원장에 넣을 때 적용 승인 기준 수량으로 복사. 값은 구현 IM-97 A 설정값 (CM-40 A) (CM-51 A로 확정)', 40, 'Y', '10', 'PIECE', 'INTEGER', '1', '1000', 'SYSTEM', 'FLYWAY:V24'),
-(102414, 1547, 'STOCK_POLICY', 'DAILY_CLOSING_TIME', '재고 마감 시각', 'Daily Stock Closing Time', '(CM-51 A로 확정)', 50, 'Y', '00:00', 'TIME_OF_DAY', 'TIME', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102415, 1547, 'STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', NULL, 60, 'Y', '3', 'DAY', 'INTEGER', '1', '30', 'SYSTEM', 'FLYWAY:V24'),
-(102417, 1547, 'STOCK_POLICY', 'RESTOCK_DEMAND_COUNT', '재입고 수요 신청 수', 'Restock Demand Request Count', NULL, 70, 'Y', '30', 'COUNT', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
-(102418, 1547, 'STOCK_POLICY', 'INBOUND_WAIT_DUE_DAYS', '차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '(CM-51 A로 확정)', 80, 'Y', '14', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102414, 1547, 'STOCK_POLICY', 'DAILY_CLOSING_TIME', '재고 마감 시각', 'Daily Stock Closing Time', '재고 일 마감과 일 스냅샷의 기준 시각. 일 스냅샷은 2차 (8-1 A, CM-51 A)', 50, 'Y', '00:00', 'TIME_OF_DAY', 'TIME', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102415, 1547, 'STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS', '검수 대기 적체 일수', 'Inspection Backlog Days', '입고 뒤 이 일수가 지나도 검수가 끝나지 않으면 검수 대기 적체 감시 신호를 올린다. 감시 신호는 2차 (8-8 B, CM-49 A, IC-540 A)', 60, 'Y', '3', 'DAY', 'INTEGER', '1', '30', 'SYSTEM', 'FLYWAY:V24'),
+(102417, 1547, 'STOCK_POLICY', 'RESTOCK_DEMAND_COUNT', '재입고 수요 신호 기준 신청 수', 'Restock Demand Request Count', '품절 SKU의 재입고 알림 신청이 이 수 이상이면 재입고 수요 감시 신호를 올린다. 감시 신호는 2차 (8-8 B, CM-49 A, IC-540 A)', 70, 'Y', '30', 'COUNT', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
+(102418, 1547, 'STOCK_POLICY', 'INBOUND_WAIT_DUE_DAYS', '입고 차수 배정 대기 기한', 'Inbound Plan Wait Due Days', '입고 예정 차수 배정을 기다리는 재고 확보의 대기 기한 일수 (IC-180 A, CM-51 A)', 80, 'Y', '14', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V24'),
 (102419, 1547, 'STOCK_POLICY', 'TRANSFER_ARRIVAL_DUE_HOURS', '창고 이동 도착 확인 기한', 'Warehouse Transfer Arrival Due Hours', '출발 일시 + 이 값. 값은 구현 IM-289 A 설정값 (CM-40 A) (CM-51 A로 확정)', 90, 'Y', '48', 'HOUR', 'INTEGER', '1', '336', 'SYSTEM', 'FLYWAY:V24'),
-(102421, 1547, 'STOCK_POLICY', 'CORPORATE_TAX_FILING_DUE', '법인세 신고기한 (12월 결산)', 'Corporate Tax Filing Due', '월-일. 원장 보관 기산. 외부감사 법인의 신고기한 연장 1개월(법인세법 60조 7항)까지 넣은 가장 늦은 기한이라 연장하지 않은 해에도 한 달 더 보관한다 [확인 필요: 세무] (CM-51 A로 확정) 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 100, 'N', '04-30', NULL, 'TEXT', NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
+(102421, 1547, 'STOCK_POLICY', 'CORPORATE_TAX_FILING_DUE', '12월 결산 법인세 신고기한', 'Corporate Tax Filing Due', '월-일. 원장 보관 기산. 외부감사 법인의 신고기한 연장 1개월(법인세법 60조 7항)까지 넣은 가장 늦은 기한이라 연장하지 않은 해에도 한 달 더 보관한다 [확인 필요: 세무] (CM-51 A로 확정) 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 100, 'N', '04-30', NULL, 'TEXT', NULL, NULL, 'SYSTEM', 'FLYWAY:V24');
 
 -- 그룹을 쓰는 업무 컬럼 (CM-13 A, CHECK 적용 여부 CM-14 A)
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(1141, 'INV_STOCK', 'STOCK_COMPOSITION_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
+(1141, 'INV_STOCK', 'STYLE_COMPOSITION_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1461, 'INV_STOCK', 'STOCK_GRADE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1490, 'INV_STOCK', 'STOCK_GRADE_CANDIDATE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1183, 'INV_STOCK', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
@@ -305,9 +305,9 @@ INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CON
 (1183, 'INV_STOCK_COMMITMENT_EVENT', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1476, 'INV_INBOUND_PLAN', 'INBOUND_PLAN_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1477, 'INV_INBOUND_PLAN', 'INBOUND_PLAN_STATUS_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
-(1478, 'INV_INBOUND_PLAN', 'INBOUND_CLOSE_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
+(1478, 'INV_INBOUND_PLAN', 'INBOUND_PLAN_CLOSE_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1479, 'INV_INBOUND_PLAN', 'DELAY_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
-(1142, 'INV_INBOUND_PLAN', 'PREORDER_SUSPEND_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
+(1142, 'INV_INBOUND_PLAN', 'PREORDER_SUSPENSION_REASON_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1183, 'INV_INBOUND_PLAN', 'CREATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1183, 'INV_INBOUND_PLAN', 'UPDATED_BY_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),
 (1481, 'INV_STOCK_EXCEPTION', 'STOCK_EXCEPTION_TYPE_CD', 'Y', 'SYSTEM', 'FLYWAY:V24'),

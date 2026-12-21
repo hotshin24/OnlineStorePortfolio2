@@ -29,32 +29,32 @@ table(t='SYS_STATUS_HIST', ko='범용 상태 이력', en='Generic Status History
  part='없음 (상품 표시 내용 이력 `APPROVAL_STATUS_HIST_ID`가 FK로 가리킴, SY-3 A. 파티션 테이블은 FK를 받을 수 없음, MY-7 A)', keep='대상 테이블별 (`STATUS_HIST_TARGET` `ATTR1`)',
  cols=[
  ('식별', [
-  ('STATUS_HIST_ID','범용 상태 이력 고유 식별 번호','Generic Status History Unique Identifier',ID,'N','','PK',
-   '상품 표시 내용 이력 `PRD_DISPLAY_CONTENT_HIST.APPROVAL_STATUS_HIST_ID`가 이 값을 FK로 가리킨다(SY-3 A, 상품 PC-201 A의 값 참조를 FK로 바꾸는 일은 상품을 다시 열 때).'),
+  ('STATUS_HIST_ID','범용 상태 이력 ID','Generic Status History Unique Identifier',ID,'N','','PK',
+   '상품 표시 내용 이력 `PRD_STYLE_DISPLAY_CONTENT_HIST.APPROVAL_STATUS_HIST_ID`가 이 값을 FK로 가리킨다(SY-3 A, 상품 PC-201 A의 값 참조를 FK로 바꾸는 일은 상품을 다시 열 때).'),
  ]),
  ('대상', [
   ('TARGET_TABLE_NM','대상 테이블 물리명','Target Table Physical Name','VARCHAR(64)','N','','값 목록 (공통코드 `STATUS_HIST_TARGET`, CHECK 없음)',
    '상태가 바뀐 행의 테이블. 값은 공통코드 `STATUS_HIST_TARGET`에 있는 테이블만 쓴다(저장 때 앱 검사 + 매일 검증, CM-12 A). 대상이 늘면 값 행만 더한다 (SY-1 B, SY-4 A).'),
-  ('TARGET_ID','대상 행 식별 번호','Target Row Identifier',ID,'N','','IX (FK 없음)',
+  ('TARGET_ROW_ID','대상 행 ID','Target Row Identifier',ID,'N','','IX (FK 없음)',
    '대상 테이블의 PK 값(값 참조). 대상 행이 있는지는 저장 때 같은 트랜잭션에서 앱이 확인하고, 매일 검증 배치가 없는 대상을 찾는다 (SY-1 B). 예: `PRD_STYLE`의 5.'),
   ('STATUS_COLUMN_NM','상태 컬럼 물리명','Status Column Physical Name','VARCHAR(64)','N','',
    '','같은 대상에 상태 컬럼이 여러 개일 때 어느 컬럼인지. 예: 스타일 등록 상태 `REGISTRATION_STATUS_CD`와 판매 상태 `SALE_STATUS_CD` (SY-2 A).'),
  ]),
  ('상태 변경', [
-  ('BEFORE_STATUS_CD','이전 상태 코드','Before Status Code','VARCHAR(50)','Y','','',
+  ('BEFORE_STATUS_CD','변경 전 상태 코드','Before Status Code','VARCHAR(50)','Y','','',
    '바뀌기 전 값. 대상 행의 첫 이력이면 NULL. 값은 그 상태 컬럼의 공통코드 그룹 값이고 DB CHECK는 걸지 않는다(대상마다 그룹이 달라서, 앱 검사 + 매일 검증) (SY-2 A).'),
-  ('AFTER_STATUS_CD','다음 상태 코드','After Status Code','VARCHAR(50)','N','','','바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).'),
+  ('AFTER_STATUS_CD','변경 후 상태 코드','After Status Code','VARCHAR(50)','N','','','바뀐 뒤 값. 이전 상태와 같은 그룹 (SY-2 A).'),
   ('STATUS_CHANGE_REASON_CD','상태 변경 사유 코드','Status Change Reason Code','VARCHAR(50)','Y','','',
-   '대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 `SEASON_END_REASON`(상품 PC-241 A), 판매 중지 사유 `SALE_SUSPEND_REASON`(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).'),
-  ('CHANGE_REASON_DESC','상태 변경 사유 상세','Status Change Reason Description','VARCHAR(500)','Y','','',
+   '대상 상태가 정한 사유 그룹의 값. 예: 시즌 마감 사유 `SEASON_END_REASON`(상품 PC-241 A), 판매 중지 사유 `SALE_SUSPENSION_REASON`(상품 PC-346 A). 사유 그룹이 없는 상태는 NULL. 대상마다 그룹이 달라 DB CHECK 없음 (SY-2 A).'),
+  ('STATUS_CHANGE_REASON_CN','상태 변경 상세 사유','Status Change Reason Description','VARCHAR(500)','Y','','',
    '관리자가 적은 문장. 회원 상태 변경에는 개인 사정이 들어갈 수 있어 회원 대상 행은 보관 기간이 지나면 행째 지운다 (SY-3 A).'),
-  ('CHANGED_AT','업무 발생 일시','Business Event Occurred At',TS,'N','','',
+  ('CHANGED_AT','상태 변경 일시','Business Event Occurred At',TS,'N','','',
    '상태가 실제로 바뀐 시각. 기록 시각은 `CREATED_AT`이고, 배치가 늦게 반영하면 둘이 다를 수 있다. 바꾼 사람은 시스템 컬럼 `CREATED_BY_TYPE_CD`·`CREATED_BY`(선행 8) (SY-2 A).'),
   ('SOURCE_REF_VAL','변경 출처 참조 값','Change Source Reference Value','VARCHAR(100)','Y','','',
    '바꾼 화면 기능 코드나 배치 실행 ID 등 추적용 값. 예: `BATCH:812`(배치 실행 812), `ADMIN_ACTION:5501`(관리자 작업 로그 5501) (SY-2 A).'),
  ]),
  ],
- idx=['IX `IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ID_CHANGED_AT` (`TARGET_TABLE_NM`, `TARGET_ID`, `CHANGED_AT`) (대상별 이력 조회, SY-1 B)',
+ idx=['IX `IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ROW_ID_CHANGED_AT` (`TARGET_TABLE_NM`, `TARGET_ROW_ID`, `CHANGED_AT`) (대상별 이력 조회, SY-1 B)',
       'IX `IX_SYS_STATUS_HIST_TARGET_TABLE_NM_CHANGED_AT` (`TARGET_TABLE_NM`, `CHANGED_AT`) (대상 테이블별 보관 기간 삭제 배치, SY-3 A)'],
  check=[])
 
@@ -71,7 +71,7 @@ table(t='SYS_DATA_CHANGE_LOG', ko='데이터 변경 로그', en='Data Change Log
  part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='기록한 달의 말일부터 3년 (26-3, SY-43 A)',
  cols=[
  ('식별', [
-  ('DATA_CHANGE_LOG_ID','데이터 변경 로그 고유 식별 번호','Data Change Log Unique Identifier',ID,'N','','PK',''),
+  ('DATA_CHANGE_LOG_ID','데이터 변경 로그 ID','Data Change Log Unique Identifier',ID,'N','','PK',''),
   ('LOGGED_AT','데이터 변경 기록 일시','Data Change Logged At',TS,'N','CURRENT_TIMESTAMP(6)','PK, 파티션 키',
    '저장 트랜잭션이 기록한 시각. 월 파티션 키 (SY-8 A). INSERT는 이 컬럼을 언제나 직접 넣는다(처리 시각 또는 `DEFAULT` 키워드). '
    '빼서 기본값으로 채우면 MySQL 8.4.13이 다값 인덱스 때문에 오류 3903으로 행을 거부한다 (SY-36 A, IM-15 A와 같은 계열).'),
@@ -79,10 +79,10 @@ table(t='SYS_DATA_CHANGE_LOG', ko='데이터 변경 로그', en='Data Change Log
  ('대상', [
   ('TARGET_TABLE_NM','대상 테이블 물리명','Target Table Physical Name','VARCHAR(64)','N','','IX',
    '바뀐 행의 테이블. `DATA_CHANGE_TARGET`의 `ATTR1`에 있는 테이블이다 (SY-5 A, SY-6 A).'),
-  ('TARGET_ID','대상 행 식별 번호','Target Row Identifier',ID,'N','','IX (FK 없음)','바뀐 행의 PK 값(값 참조, SY-1 B와 같은 방식).'),
+  ('TARGET_ROW_ID','대상 행 ID','Target Row Identifier',ID,'N','','IX (FK 없음)','바뀐 행의 PK 값(값 참조, SY-1 B와 같은 방식).'),
  ]),
  ('변경 내용', [
-  ('CHANGED_COLUMN_JSON','바뀐 컬럼 목록','Changed Column List','JSON','N','','다값 IX',
+  ('CHANGED_COLUMN_JSON','변경 컬럼 목록','Changed Column List','JSON','N','','다값 IX',
    '이번 저장에서 바뀐 지정 항목 컬럼 물리명 배열. 예: `["NICKNAME_NM","EMAIL_ENC"]`. 다값 인덱스로 "닉네임을 바꾼 기록"을 찾는다 (SY-5 A). '
    'MySQL 8.4.13 시험: 월 파티션 테이블에서 다값 인덱스를 만들고 `MEMBER OF`·`JSON_OVERLAPS` 조회가 인덱스를 쓰며 파티션 제거·추가 뒤에도 유지된다 (SY-36 A).'),
   ('BEFORE_VALUE_JSON','변경 전 값','Before Value','JSON','Y','','',
@@ -92,12 +92,12 @@ table(t='SYS_DATA_CHANGE_LOG', ko='데이터 변경 로그', en='Data Change Log
  ('경로·사유', [
   ('CHANGE_CHANNEL_CD','데이터 변경 경로 코드','Data Change Channel Code','VARCHAR(20)','N','','CK (값 목록)',
    '화면, 배치, API 중 어디서 바꿨는지 (SY-5 A). 고객 화면과 관리자 화면은 행위자 유형(시스템 컬럼)으로 나뉜다. Flyway 변경은 Git과 Flyway 적용 이력에 남고 이 로그에는 없다 (CM-20 A).'),
-  ('ADMIN_ACTION_LOG_ID','관련 관리자 작업 로그 식별 번호','Related Administrator Action Log Identifier',ID,'Y','','IX (FK 없음)',
+  ('ADMIN_ACTION_LOG_ID','관련 관리자 작업 로그 ID','Related Administrator Action Log Identifier',ID,'Y','','IX (FK 없음)',
    '관리자 작업으로 바뀐 경우 그 작업 로그 행(값 참조). 작업 로그는 파티션 테이블이라 FK를 걸 수 없다 (SY-7 A, SY-8 A). 고객·배치 변경은 NULL.'),
-  ('CHANGE_REASON_DESC','데이터 변경 사유 상세','Data Change Reason Description','VARCHAR(500)','Y','','','관리자가 적은 변경 사유 (SY-5 A).'),
+  ('CHANGE_REASON_CN','데이터 변경 상세 사유','Data Change Reason Description','VARCHAR(500)','Y','','','관리자가 적은 변경 사유 (SY-5 A).'),
  ]),
  ],
- idx=['IX `IX_SYS_DATA_CHANGE_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT` (`TARGET_TABLE_NM`, `TARGET_ID`, `LOGGED_AT`) (대상 행의 변경 기록)',
+ idx=['IX `IX_SYS_DATA_CHANGE_LOG_TARGET_TABLE_NM_TARGET_ROW_ID_LOGGED_AT` (`TARGET_TABLE_NM`, `TARGET_ROW_ID`, `LOGGED_AT`) (대상 행의 변경 기록)',
       'IX `IX_SYS_DATA_CHANGE_LOG_CHANGED_COLUMN_JSON` ((CAST(`CHANGED_COLUMN_JSON` AS CHAR(64) ARRAY))) (다값 인덱스, 바뀐 컬럼으로 찾기, SY-5 A)',
       'IX `IX_SYS_DATA_CHANGE_LOG_ADMIN_ACTION_LOG_ID` (`ADMIN_ACTION_LOG_ID`) (작업 로그에서 값 변경 찾기, SY-7 A)'],
  check=[])
@@ -116,12 +116,12 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
  part=MONTH_PART.format(c='기록 일시 `LOGGED_AT`'), keep='기록한 달의 말일부터 3년 (28-14, SY-43 A)',
  cols=[
  ('식별', [
-  ('ADMIN_ACTION_LOG_ID','관리자 작업 로그 고유 식별 번호','Administrator Action Log Unique Identifier',ID,'N','','PK',
+  ('ADMIN_ACTION_LOG_ID','관리자 작업 로그 ID','Administrator Action Log Unique Identifier',ID,'N','','PK',
    '데이터 변경 로그, 접속 기록, 결제 환불 요청(PYC-146 A의 마지막 작업 로그 ID)이 이 값을 값 참조로 가리킨다 (SY-8 A).'),
   ('LOGGED_AT','관리자 작업 기록 일시','Administrator Action Logged At',TS,'N','CURRENT_TIMESTAMP(6)','PK, 파티션 키','월 파티션 키 (SY-8 A).'),
  ]),
  ('작업', [
-  ('ADMIN_USER_ID','작업 관리자 식별 번호','Acting Administrator Identifier',ID,'N','','IX (FK 없음)',
+  ('ADMIN_USER_ID','작업 관리자 ID','Acting Administrator Identifier',ID,'N','','IX (FK 없음)',
    f'작업한 관리자. {ADM_REF}의 PK 값(값 참조, 파티션 테이블이라 FK 없음). 대리 작업도 실제 작업한 관리자 (선행 8).'),
   ('ACTION_TYPE_CD','관리자 작업 유형 코드','Administrator Action Type Code','VARCHAR(30)','N','','값 목록 (CHECK 없음)',
    '한 일의 종류. 도메인이 늘 때 값이 더해지므로 CHECK 대신 앱 검사 + 매일 검증 (CM-12 A). 값 17개 (SY-7 A, SY-34 A, SY-37 B, SY-41 A, SY-42 A, SY-44 A, 통계 ST-33 C, 구현 IM-509 A).'),
@@ -129,12 +129,12 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
    '작업한 화면·기능. 관리자 권한 `SYS_ADMIN_PERMISSION`의 메뉴 코드 값을 쓴다(값 참조, 관리자 AD-8 A, AD-36 A). 예: `PAY_PAYMENT`.'),
   ('TARGET_TABLE_NM','작업 대상 테이블 물리명','Action Target Table Physical Name','VARCHAR(64)','Y','','IX',
    '작업한 대상 행의 테이블. 대상이 없는 작업(설정 화면 일괄 저장 등)은 NULL (SY-7 A).'),
-  ('TARGET_ID','작업 대상 행 식별 번호','Action Target Row Identifier',ID,'Y','','IX (FK 없음)','대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).'),
+  ('TARGET_ROW_ID','작업 대상 행 ID','Action Target Row Identifier',ID,'Y','','IX (FK 없음)','대상 행 PK 값(값 참조). 대상 테이블과 함께 NULL / NOT NULL (CK).'),
  ]),
  ('사유·결과', [
-  ('ACTION_REASON_CD','관리자 작업 사유 코드','Administrator Action Reason Code','VARCHAR(50)','Y','','',
+  ('ACTION_REASON_CD','작업 사유 코드','Administrator Action Reason Code','VARCHAR(50)','Y','','',
    '작업 유형이 정한 사유 그룹의 값(예: 결제 예외 처리 사유). 사유 그룹이 없는 작업은 NULL. 그룹이 작업마다 달라 DB CHECK 없음 (SY-7 A).'),
-  ('ACTION_REASON_DESC','관리자 작업 사유 상세','Administrator Action Reason Description','VARCHAR(500)','Y','','','관리자가 적은 사유 문장 (SY-7 A).'),
+  ('ACTION_REASON_CN','작업 상세 사유','Administrator Action Reason Description','VARCHAR(500)','Y','','','관리자가 적은 사유 문장 (SY-7 A).'),
   ('REQUEST_IP','작업 요청 IP','Action Request IP Address','VARCHAR(45)','N','','','관리자 접속 IP. IPv6까지 45자.'),
   ('RESULT_CD','처리 결과 코드','Processing Result Code','VARCHAR(20)','N','','CK (값 목록)','성공 / 실패 (SY-7 A). 실패면 사유를 참고 JSON에 둔다.'),
   ('REFERENCE_JSON','작업 참고 정보','Action Reference Information','JSON','Y','','',
@@ -142,8 +142,8 @@ table(t='SYS_ADMIN_ACTION_LOG', ko='관리자 작업 로그', en='Administrator 
  ]),
  ],
  idx=['IX `IX_SYS_ADMIN_ACTION_LOG_ADMIN_USER_ID_LOGGED_AT` (`ADMIN_USER_ID`, `LOGGED_AT`) (관리자별 작업)',
-      'IX `IX_SYS_ADMIN_ACTION_LOG_TARGET_TABLE_NM_TARGET_ID_LOGGED_AT` (`TARGET_TABLE_NM`, `TARGET_ID`, `LOGGED_AT`) (대상 행의 작업 이력)'],
- check=['(`TARGET_TABLE_NM` IS NULL AND `TARGET_ID` IS NULL) OR (`TARGET_TABLE_NM` IS NOT NULL AND `TARGET_ID` IS NOT NULL) (대상 둘 다 있거나 둘 다 없음)'])
+      'IX `IX_SYS_ADMIN_ACTION_LOG_TARGET_TABLE_NM_TARGET_ROW_ID_LOGGED_AT` (`TARGET_TABLE_NM`, `TARGET_ROW_ID`, `LOGGED_AT`) (대상 행의 작업 이력)'],
+ check=['(`TARGET_TABLE_NM` IS NULL AND `TARGET_ROW_ID` IS NULL) OR (`TARGET_TABLE_NM` IS NOT NULL AND `TARGET_ROW_ID` IS NOT NULL) (대상 둘 다 있거나 둘 다 없음)'])
 
 # =========================================================== 4. 개인정보 접속 기록
 table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Information Access Log',
@@ -160,18 +160,18 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
  part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`'), keep='기록한 달의 말일부터 3년 (28-14, SY-11 A, SY-43 A, 안전성 확보조치 기준 8조 1항 최소 2년보다 김)',
  cols=[
  ('식별', [
-  ('PII_ACCESS_LOG_ID','개인정보 접속 기록 고유 식별 번호','Personal Information Access Log Unique Identifier',ID,'N','','PK',''),
+  ('PII_ACCESS_LOG_ID','개인정보 접속 기록 ID','Personal Information Access Log Unique Identifier',ID,'N','','PK',''),
   ('ACCESSED_AT','개인정보 접속 일시','Personal Information Accessed At',TS,'N','CURRENT_TIMESTAMP(6)','PK, 파티션 키','행위가 일어난 시각. 월 파티션 키 (SY-8 A, SY-11 A).'),
  ]),
  ('행위자', [
-  ('ADMIN_USER_ID','처리 관리자 식별 번호','Processing Administrator Identifier',ID,'Y','','IX (FK 없음)',
+  ('ADMIN_USER_ID','처리 관리자 ID','Processing Administrator Identifier',ID,'Y','','IX (FK 없음)',
    f'{ADM_REF}의 PK 값(값 참조). 로그인 실패로 관리자를 특정하지 못하면 NULL (SY-9 A, CK).'),
-  ('ATTEMPTED_LOGIN_ID_VAL','시도한 로그인 아이디','Attempted Login Identifier','VARCHAR(100)','Y','','',
+  ('ATTEMPTED_LOGIN_ID_VAL','입력 로그인 ID','Attempted Login Identifier','VARCHAR(100)','Y','','',
    '로그인 성공·실패 행에 관리자가 입력한 아이디. 로그인 계열 업무 유형이면 NOT NULL (CK, SY-9 A, 관리자 AD-18 A).'),
-  ('ADMIN_SESSION_ID','관리자 세션 식별 번호','Administrator Session Identifier',ID,'Y','','',
+  ('ADMIN_SESSION_ID','관리자 세션 ID','Administrator Session Identifier',ID,'Y','','',
    '관리자 로그인 세션 `SYS_ADMIN_SESSION`의 PK 값(값 참조). 로그인 실패와 세션 전 행은 NULL (SY-9 A).'),
   ('ACCESS_IP','접속 IP','Access IP Address','VARCHAR(45)','N','','','접속지 정보 (2조). IPv6까지 45자.'),
-  ('USER_AGENT_VAL','접속 브라우저 정보','Access User Agent','VARCHAR(500)','Y','','','브라우저가 보낸 User-Agent (SY-9 A).'),
+  ('USER_AGENT_VAL','브라우저 User-Agent','Access User Agent','VARCHAR(500)','Y','','','브라우저가 보낸 User-Agent (SY-9 A).'),
  ]),
  ('업무', [
   ('ACCESS_TYPE_CD','개인정보 접속 업무 유형 코드','Personal Information Access Type Code','VARCHAR(30)','N','','CK (값 목록)',
@@ -180,8 +180,8 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
    '처리한 화면·기능. 관리자 권한의 메뉴 코드 값(값 참조). 로그인 계열은 NULL.'),
   ('ACCESS_REASON_CD','개인정보 조회 사유 코드','Personal Information Access Reason Code','VARCHAR(30)','Y','','CK (값 목록)',
    '조회할 때 언제나 받는 사유 (31-2). 로그인 계열이 아니면 NOT NULL (CK). 값 9개 (SY-9 A, SY-38 B).'),
-  ('ACCESS_REASON_DESC','개인정보 조회 사유 상세','Personal Information Access Reason Description','VARCHAR(500)','Y','','','사유 문장. 사유가 기타(`OTHER`)이면 NOT NULL (CK).'),
-  ('ADMIN_ACTION_LOG_ID','관련 관리자 작업 로그 식별 번호','Related Administrator Action Log Identifier',ID,'Y','','',
+  ('ACCESS_REASON_CN','개인정보 조회 상세 사유','Personal Information Access Reason Description','VARCHAR(500)','Y','','','사유 문장. 사유가 기타(`OTHER`)이면 NOT NULL (CK).'),
+  ('ADMIN_ACTION_LOG_ID','관련 관리자 작업 로그 ID','Related Administrator Action Log Identifier',ID,'Y','','',
    '같은 행위가 관리자 작업 로그에도 남았으면 그 행 ID(값 참조). 예: 수정은 작업 로그와 접속 기록 둘 다 남는다 (SY-9 A).'),
  ]),
  ('정보주체', [
@@ -209,8 +209,8 @@ table(t='SYS_PII_ACCESS_LOG', ko='개인정보 접속 기록', en='Personal Info
  check=['`ACCESS_TYPE_CD` IN (\'LOGIN_SUCCESS\', \'LOGIN_FAILURE\', \'LOGOUT\', \'MFA_SUCCESS\', \'MFA_FAILURE\')이면 `ATTEMPTED_LOGIN_ID_VAL` IS NOT NULL, 아니면 `ADMIN_USER_ID` IS NOT NULL AND `ACCESS_REASON_CD` IS NOT NULL (로그인 계열 판단, SY-9 A)',
         '`ACCESS_TYPE_CD` IN (\'BULK_VIEW\', \'DOWNLOAD\')이면 `QUERY_CONDITION_CN`, `QUERY_BASE_AT`, `SUBJECT_CNT` 모두 IS NOT NULL (SY-10 A)',
         '`SUBJECT_TYPE_CD` = \'NONE\'이면 `SUBJECT_REF_VAL` IS NULL, 아니면 IS NOT NULL',
-        '`RESULT_CD` = \'FAILURE\'이면 `FAILURE_REASON_CD` IS NOT NULL, 아니면 IS NULL',
-        '`ACCESS_REASON_CD` = \'OTHER\'이면 `ACCESS_REASON_DESC` IS NOT NULL (사유가 NULL이면 통과)'])
+        '`RESULT_CD` = \'FAILED\'이면 `FAILURE_REASON_CD` IS NOT NULL, 아니면 IS NULL',
+        '`ACCESS_REASON_CD` = \'OTHER\'이면 `ACCESS_REASON_CN` IS NOT NULL (사유가 NULL이면 통과)'])
 
 # =========================================================== 5. 개인정보 접속 대상 상세
 table(t='SYS_PII_ACCESS_LOG_SUBJECT', ko='개인정보 다운로드 대상 상세', en='Personal Information Access Log Subject',
@@ -225,7 +225,7 @@ table(t='SYS_PII_ACCESS_LOG_SUBJECT', ko='개인정보 다운로드 대상 상�
  part=MONTH_PART.format(c='접속 일시 `ACCESSED_AT`(부모 행 값 복사)'), keep='기록한 달의 말일부터 3년 (SY-11 A, SY-43 A)',
  cols=[
  ('식별', [
-  ('PII_ACCESS_LOG_ID','개인정보 접속 기록 식별 번호','Personal Information Access Log Identifier',ID,'N','','PK (FK 없음)',
+  ('PII_ACCESS_LOG_ID','개인정보 접속 기록 ID','Personal Information Access Log Identifier',ID,'N','','PK (FK 없음)',
    '부모 접속 기록 `SYS_PII_ACCESS_LOG` 행(값 참조). 부모가 파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, SY-10 A).'),
   ('SUBJECT_TYPE_CD','정보주체 유형 코드','Data Subject Type Code','VARCHAR(20)','N','','PK, CK (값 목록)',
    '다운로드된 정보주체의 종류 (SY-79 A). 부모 접속 기록 `SUBJECT_TYPE_CD`와 같은 값 목록이다 (값 목록 CK를 함께 고친다). 1차는 `MEMBER`만, 비회원 주문 `GUEST_ORDER`는 2차부터. `NONE`은 쓰지 않는다 (CK).'),
@@ -248,16 +248,16 @@ table(t='SYS_PII_ARCHIVE', ko='개인정보 분리 보관', en='Personal Informa
  part='없음 (회원 행 FK, 행 단위 보관 기간)', keep='보관 사유별 (보유 공통 컬럼, 휴면은 휴면 기간, 탈퇴 거래 기록 5년, 문의 3년, 미반환 예치금은 반환 즉시)',
  cols=[
  ('식별', [
-  ('PII_ARCHIVE_ID','개인정보 분리 보관 고유 식별 번호','Personal Information Archive Unique Identifier',ID,'N','','PK',''),
+  ('PII_ARCHIVE_ID','개인정보 분리 보관 ID','Personal Information Archive Unique Identifier',ID,'N','','PK',''),
  ]),
  ('정보주체·사유', [
-  ('MEMBER_ID','정보주체 회원 식별 번호','Data Subject Member Identifier',ID,'Y','','FK → `MBR_MEMBER`',
+  ('MEMBER_ID','회원 ID','Data Subject Member Identifier',ID,'Y','','FK → `MBR_MEMBER`',
    '이 원문의 회원. "이 회원의 보관 행 모두"를 찾아 휴면 해제·탈퇴 파기를 한다 (SY-13 A). 비회원 주문 보관이면 NULL. 회원 행은 탈퇴 뒤에도 남아 FK가 유지된다.'),
   ('ARCHIVE_REASON_CD','분리 보관 사유 코드','Archive Reason Code','VARCHAR(30)','N','','CK (값 목록)','왜 옮겼는지 (SY-13 A). 되돌릴 수 있는 것은 휴면뿐이다.'),
  ]),
  ('원래 행', [
-  ('SOURCE_TABLE_NM','원래 테이블 물리명','Source Table Physical Name','VARCHAR(64)','N','','IX','원문을 옮겨 온 테이블. 예: `MBR_DELIVERY_ADDRESS` (SY-12 A).'),
-  ('SOURCE_ROW_ID','원래 행 식별 번호','Source Row Identifier',ID,'N','','IX (FK 없음)',
+  ('SOURCE_TABLE_NM','원본 테이블 물리명','Source Table Physical Name','VARCHAR(64)','N','','IX','원문을 옮겨 온 테이블. 예: `MBR_DELIVERY_ADDRESS` (SY-12 A).'),
+  ('SOURCE_ROW_ID','원본 행 ID','Source Row Identifier',ID,'N','','IX (FK 없음)',
    '원래 행 PK 값(값 참조, SY-13 A). 휴면 해제 때 같은 ID로 되돌린다(배송지는 같은 배송지 ID로 다시 INSERT, C-62). 주문 넘김의 "주문 대상 FK"(10-11 A)도 이 값 참조로 바뀐다.'),
  ]),
  ('보관 원문', [
@@ -277,7 +277,7 @@ table(t='SYS_PII_ARCHIVE', ko='개인정보 분리 보관', en='Personal Informa
  check=['`ARCHIVE_REASON_CD` = \'DORMANT\'이면 `MEMBER_ID` IS NOT NULL (휴면 원문은 회원이 있어야 되돌림)'])
 
 # =========================================================== 7. 재사용 금지 값
-table(t='SYS_RESERVED_KEY', ko='재사용 금지 값', en='Reserved Key',
+table(t='SYS_RETIRED_KEY', ko='재사용 금지 값', en='Reserved Key',
  desc='지운 행의 재사용 금지 값(업무 코드, 번호) 1개마다 1행 (선행 4, SY-14 A). 원래 행을 지우기 전에 같은 트랜잭션에서 옮긴다. 새 값을 만들 때 현재 테이블 UK와 이 테이블을 함께 확인한다(앱 검사, 발번은 부모 행 잠금 뒤). '
       '품번 발번은 "같은 접두어의 현재 품번과 보관 품번 중 최대 일련번호 + 1"(상품 M-9 B)이라 이 UK의 앞부분 범위 검색(`LIKE \'MS26STS%\'`)을 쓴다. 개인정보는 없다. '
       '예: 승인 전에 삭제된 `MS26STS003` → (`STYLE_NO`, `MS26STS003`, `PRD_STYLE`, 원래 ID 9, 사유 승인 전 삭제). 다음 발번은 `MS26STS004`.',
@@ -287,19 +287,19 @@ table(t='SYS_RESERVED_KEY', ko='재사용 금지 값', en='Reserved Key',
  part='없음', keep='영구 (SY-15 A)',
  cols=[
  ('식별', [
-  ('RESERVED_KEY_ID','재사용 금지 값 고유 식별 번호','Reserved Key Unique Identifier',ID,'N','','PK',''),
-  ('RESERVED_KEY_TYPE_CD','재사용 금지 값 유형 코드','Reserved Key Type Code','VARCHAR(30)','N','','UK, CK (값 목록)','어느 종류의 값인지 (SY-14 A). 유형이 늘면 값 행만 더한다.'),
-  ('RESERVED_KEY_VAL','재사용 금지 값','Reserved Key Value','VARCHAR(100)','N','','UK',
+  ('RETIRED_KEY_ID','재사용 금지 값 ID','Reserved Key Unique Identifier',ID,'N','','PK',''),
+  ('RETIRED_KEY_TYPE_CD','재사용 금지 값 유형 코드','Reserved Key Type Code','VARCHAR(30)','N','','UK, CK (값 목록)','어느 종류의 값인지 (SY-14 A). 유형이 늘면 값 행만 더한다.'),
+  ('RETIRED_KEY_VAL','재사용 금지 값','Reserved Key Value','VARCHAR(100)','N','','UK',
    '원래 값 그대로. 대소문자를 가린다(`utf8mb4_bin`, MY-5 A). (유형, 값) UK가 같은 값을 두 번 옮기는 것을 막는다. 현재 테이블과의 중복은 앱 검사 + 매일 검증 (SY-14 A).'),
  ]),
  ('원래 행', [
-  ('SOURCE_TABLE_NM','원래 테이블 물리명','Source Table Physical Name','VARCHAR(64)','N','','','예: `PRD_STYLE` (SY-15 A).'),
-  ('SOURCE_ROW_ID','원래 행 식별 번호','Source Row Identifier',ID,'N','','','지운 행의 PK 값(값 참조). 고객센터가 "이 번호가 무엇이었나"를 추적한다 (SY-15 A).'),
-  ('RESERVE_REASON_CD','재사용 금지 값 이동 사유 코드','Reserved Key Move Reason Code','VARCHAR(30)','N','','CK (값 목록)','왜 원래 행을 지웠는지 (SY-15 A). 옮긴 일시·행위자는 시스템 컬럼.'),
-  ('SOURCE_CREATED_AT','원래 행 생성 일시','Source Row Created At',TS,'N','','','원래 행의 `CREATED_AT` (SY-15 A).'),
+  ('SOURCE_TABLE_NM','원본 테이블 물리명','Source Table Physical Name','VARCHAR(64)','N','','','예: `PRD_STYLE` (SY-15 A).'),
+  ('SOURCE_ROW_ID','원본 행 ID','Source Row Identifier',ID,'N','','','지운 행의 PK 값(값 참조). 고객센터가 "이 번호가 무엇이었나"를 추적한다 (SY-15 A).'),
+  ('RETIREMENT_REASON_CD','재사용 금지 값 이동 사유 코드','Reserved Key Move Reason Code','VARCHAR(30)','N','','CK (값 목록)','왜 원래 행을 지웠는지 (SY-15 A). 옮긴 일시·행위자는 시스템 컬럼.'),
+  ('SOURCE_CREATED_AT','원본 행 생성 일시','Source Row Created At',TS,'N','','','원래 행의 `CREATED_AT` (SY-15 A).'),
  ]),
  ],
- idx=['UK `UK_SYS_RESERVED_KEY_RESERVED_KEY_TYPE_CD_RESERVED_KEY_VAL` (`RESERVED_KEY_TYPE_CD`, `RESERVED_KEY_VAL`) (재사용 금지, 접두어 범위 검색, SY-14 A)'],
+ idx=['UK `UK_SYS_RETIRED_KEY_RETIRED_KEY_TYPE_CD_RETIRED_KEY_VAL` (`RETIRED_KEY_TYPE_CD`, `RETIRED_KEY_VAL`) (재사용 금지, 접두어 범위 검색, SY-14 A)'],
  check=[])
 
 # =========================================================== 8. 인증번호
@@ -314,14 +314,14 @@ table(t='SYS_VERIFICATION_CODE', ko='인증번호', en='Verification Code',
  part='없음 (받는 FK 없음, 하루 수천 행)', keep='만료·사용·무효 + 정책값 일수 (SY-19 A)',
  cols=[
  ('식별', [
-  ('VERIFICATION_CODE_ID','인증번호 고유 식별 번호','Verification Code Unique Identifier',ID,'N','','PK',
+  ('VERIFICATION_CODE_ID','인증번호 ID','Verification Code Unique Identifier',ID,'N','','PK',
    '주문 처리 기록 `VERIFICATION_CODE_ID`(선물 수락, 주문 OC-207 C)가 값으로 가리킨다. 행이 7일 뒤 지워지므로 FK는 걸지 않는다.'),
  ]),
  ('목적·대상', [
   ('VERIFICATION_PURPOSE_CD','인증 목적 코드','Verification Purpose Code','VARCHAR(40)','N','','CK (값 목록)','무엇을 위한 인증인지. 만료 시간·시도 한도는 목적별 정책값 (SY-16 A).'),
   ('VERIFICATION_CHANNEL_CD','인증번호 전달 채널 코드','Verification Delivery Channel Code','VARCHAR(30)','N','','CK (값 목록)','문자, 이메일, 1원 입금 적요 (SY-16 A).'),
   ('VERIFICATION_TARGET_TYPE_CD','인증 대상 유형 코드','Verification Target Type Code','VARCHAR(20)','N','','CK (값 목록)','회원, 관리자, 주문 (SY-18 A).'),
-  ('TARGET_ID','인증 대상 식별 번호','Verification Target Identifier',ID,'N','','IX (FK 없음)',
+  ('TARGET_ID','인증 대상 ID','Verification Target Identifier',ID,'N','','IX (FK 없음)',
    '회원 ID, 관리자 ID, 주문 ID(값 참조). 행이 며칠만 살아 매일 검증 대상에서 뺀다 (SY-18 A). 비회원 조회는 주문번호로 주문을 찾은 뒤 그 주문 ID.'),
  ]),
  ('수신처·대기값', [
@@ -346,57 +346,57 @@ table(t='SYS_VERIFICATION_CODE', ko='인증번호', en='Verification Code',
    '확인 성공 시각. 확인은 조건부 UPDATE: `VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL AND EXPIRES_AT > 지금 AND FAILED_ATTEMPT_CNT < ATTEMPT_LIMIT_CNT AND 해시 일치`일 때만 채우고, 0건이면 실패. 두 탭에서 동시에 확인해도 한 번만 성공한다 (SY-17 A).'),
   ('INVALIDATED_AT','인증번호 무효 일시','Invalidated At',TS,'Y','','',
    '다시 보내기, 시도 초과, 만료 정리, 취소로 더 쓸 수 없게 된 시각. 다시 보내면 같은 목적·대상의 미사용 행을 새 행 INSERT와 같은 트랜잭션에서 무효로 한다 (SY-17 A).'),
-  ('INVALID_REASON_CD','인증번호 무효 사유 코드','Invalid Reason Code','VARCHAR(30)','Y','','CK (값 목록)','무효 일시와 함께 NULL / NOT NULL (CK, SY-17 A).'),
+  ('INVALIDATION_REASON_CD','인증번호 무효 사유 코드','Invalid Reason Code','VARCHAR(30)','Y','','CK (값 목록)','무효 일시와 함께 NULL / NOT NULL (CK, SY-17 A).'),
  ]),
  ],
  idx=['IX `IX_SYS_VERIFICATION_CODE_VP_CD_VTT_CD_TGT_ID_CREATED_AT` (`VERIFICATION_PURPOSE_CD`, `VERIFICATION_TARGET_TYPE_CD`, `TARGET_ID`, `CREATED_AT`) (다시 보내기 무효 처리, 대상별 발송 수, SY-17 A) (원래 이름 `IX_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD_VERIFICATION_TARGET_TYPE_CD_TARGET_ID_CREATED_AT`)',
       'IX `IX_SYS_VERIFICATION_CODE_RECIPIENT_HASH_CREATED_AT` (`RECIPIENT_HASH`, `CREATED_AT`) (수신처별 발송 간격·하루 발송 수, SY-17 A)',
       'IX `IX_SYS_VERIFICATION_CODE_EXPIRES_AT` (`EXPIRES_AT`) (삭제 배치, SY-19 A)'],
  check=['`VERIFICATION_PURPOSE_CD` = \'EMAIL_CHANGE\'이면 `PENDING_VALUE_ENC` IS NOT NULL, 아니면 IS NULL (SY-18 A)',
-        '(`INVALIDATED_AT` IS NULL AND `INVALID_REASON_CD` IS NULL) OR (`INVALIDATED_AT` IS NOT NULL AND `INVALID_REASON_CD` IS NOT NULL)',
+        '(`INVALIDATED_AT` IS NULL AND `INVALIDATION_REASON_CD` IS NULL) OR (`INVALIDATED_AT` IS NOT NULL AND `INVALIDATION_REASON_CD` IS NOT NULL)',
         '`VERIFIED_AT` IS NULL OR `INVALIDATED_AT` IS NULL (성공한 번호는 무효로 바꾸지 않음)',
         '`FAILED_ATTEMPT_CNT` <= `ATTEMPT_LIMIT_CNT`',
         '`VERIFICATION_PURPOSE_CD` = \'REFUND_ACCOUNT_ONE_WON\'이면 `VERIFICATION_CHANNEL_CD` = \'ONE_WON_TRANSFER_MEMO\', 아니면 그 값이 아님 (1원 입금 적요는 1원 인증만)'])
 
 # =========================================================== 9. 외부 업체
-table(t='SYS_EXTERNAL_VENDOR', ko='외부 업체 마스터', en='External Vendor', ldel=True,
+table(t='SYS_EXTERNAL_VENDOR', ko='외부 업체', en='External Vendor', ldel=True,
  desc='계약한 외부 업체 1곳마다 1행 (선행 13-6, 규칙 5의 예외, SY-20 A). PG, 간편결제, 본인인증, 택배, 알림 발송, 광고 플랫폼, 현금영수증·세금계산서 대행, 자동 입력 방지 서비스(주문 OC-185 A)를 담는다. '
       '업체 코드는 행위자 기록(`EXTERNAL` + 업체 코드, 선행 8)과 같은 값이다. 연동 키·비밀값은 두지 않는다(결제는 `PAY_PG_SETTING`, 나머지는 비밀 저장소). '
       '다른 도메인은 지금처럼 업체 ID FK(회원 본인인증 업체·광고 플랫폼, 배송 택배사)와 업체 코드(결제 `PG_CD`, 현금영수증 발행 대행)로 가리키고, 코드 참조는 앱 검사 + 매일 검증 (SY-20 A). '
       '예: 토스페이먼츠 = ID 3, `TOSS_PAYMENTS`. CJ대한통운 = ID 5, `CJ_LOGISTICS`.',
  basis='SY-20 A, 선행 4·8·13, 규칙 5(예외 13-6), 주문 OC-185 A',
  pk='대리 PK `AUTO_INCREMENT`',
- delete='논리 삭제 (마스터, 선행 4). 다른 테이블이 가리키거나 행위자 식별자로 쓴 업체는 물리 삭제하지 않는다. 물리 삭제 때는 업체 코드를 `SYS_RESERVED_KEY`로 옮긴다',
+ delete='논리 삭제 (마스터, 선행 4). 다른 테이블이 가리키거나 행위자 식별자로 쓴 업체는 물리 삭제하지 않는다. 물리 삭제 때는 업체 코드를 `SYS_RETIRED_KEY`로 옮긴다',
  part='없음 (수십 행)', keep='-',
  cols=[
  ('식별', [
-  ('EXTERNAL_VENDOR_ID','외부 업체 고유 식별 번호','External Vendor Unique Identifier',ID,'N','','PK','회원·배송 테이블이 FK로 가리킨다 (SY-20 A).'),
+  ('EXTERNAL_VENDOR_ID','외부 업체 ID','External Vendor Unique Identifier',ID,'N','','PK','회원·배송 테이블이 FK로 가리킨다 (SY-20 A).'),
   ('VENDOR_CD','외부 업체 코드','External Vendor Code','VARCHAR(30)','N','','UK',
    '영문 대문자 업체 코드. 예: `TOSS_PAYMENTS`. 행위자 식별자와 결제 `PG_CD`가 이 값을 쓴다. 바꾸거나 재사용하지 않는다 (SY-20 A, 선행 4).'),
   ('VENDOR_TYPE_CD','외부 업체 유형 코드','External Vendor Type Code','VARCHAR(30)','N','','CK (값 목록)','업체가 맡은 업무 (SY-20 A).'),
-  ('VENDOR_NM','외부 업체 이름','External Vendor Name','VARCHAR(50)','N','','','예: 토스페이먼츠. 개인정보 처리방침의 처리 위탁 업체 이름으로도 쓴다.'),
+  ('VENDOR_NM','외부 업체명','External Vendor Name','VARCHAR(50)','N','','','예: 토스페이먼츠. 개인정보 처리방침의 처리 위탁 업체 이름으로도 쓴다.'),
   ('BUSINESS_REGISTRATION_NO','사업자등록번호','Business Registration Number','VARCHAR(12)','Y','','','하이픈 포함 12자. 해외 업체는 NULL.'),
  ]),
  ('계약·담당', [
   ('CONTRACT_START_DT','계약 시작 일자','Contract Start Date','DATE','Y','','',''),
   ('CONTRACT_END_DT','계약 종료 일자','Contract End Date','DATE','Y','','','자동 연장 계약이면 NULL. 두 일자가 모두 있으면 시작 ≤ 종료 (CK).'),
-  ('RESPONSIBLE_ADMIN_USER_ID','담당 관리자 식별 번호','Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
+  ('RESPONSIBLE_ADMIN_USER_ID','외부 업체 담당 관리자 ID','Responsible Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`',
    '계약·장애 연락을 맡은 관리자 (SY-20 A). 퇴사하면 다른 관리자로 바꾼다.'),
   ('CUSTOMER_SERVICE_PHONE_NO','업체 고객센터 전화번호','Vendor Customer Service Phone Number','VARCHAR(20)','Y','','','업체 대표 연락처(개인정보 아님).'),
  ]),
  ('사용', [
-  yn('USE_YN','외부 업체 사용 여부','External Vendor In-Use Flag','Y','N이면 새 연동에 쓰지 않는다. 이미 저장된 행은 그대로 가리킨다. 삭제와 별개 (선행 4).'),
-  ('USE_STOP_REASON_DESC','외부 업체 사용 중지 사유','External Vendor Use Stop Reason','VARCHAR(200)','Y','','','`USE_YN = N`이면 NOT NULL (CK, SY-20 A).'),
-  ('MEMO_CN','외부 업체 메모','External Vendor Memo','VARCHAR(1000)','Y','','','운영 메모. 비밀값을 적지 않는다.'),
+  yn('USE_YN','사용 여부','External Vendor In-Use Flag','Y','N이면 새 연동에 쓰지 않는다. 이미 저장된 행은 그대로 가리킨다. 삭제와 별개 (선행 4).'),
+  ('STOP_REASON_CN','사용 중지 사유','External Vendor Use Stop Reason','VARCHAR(200)','Y','','','`USE_YN = N`이면 NOT NULL (CK, SY-20 A).'),
+  ('MEMO_CN','메모','External Vendor Memo','VARCHAR(1000)','Y','','','운영 메모. 비밀값을 적지 않는다.'),
  ]),
  ],
  idx=['UK `UK_SYS_EXTERNAL_VENDOR_VENDOR_CD` (`VENDOR_CD`) (재사용 금지, 선행 4)',
       'IX `IX_SYS_EXTERNAL_VENDOR_RESPONSIBLE_ADMIN_USER_ID` (`RESPONSIBLE_ADMIN_USER_ID`) (FK)'],
  check=['`CONTRACT_START_DT` IS NULL OR `CONTRACT_END_DT` IS NULL OR `CONTRACT_START_DT` <= `CONTRACT_END_DT` (하나라도 NULL이면 통과)',
-        '`USE_YN` = \'N\'이면 `USE_STOP_REASON_DESC` IS NOT NULL'])
+        '`USE_YN` = \'N\'이면 `STOP_REASON_CN` IS NOT NULL'])
 
 # =========================================================== 10. 영업일 달력
-table(t='SYS_BUSINESS_CALENDAR', ko='영업일 달력', en='Business Calendar',
+table(t='SYS_BUSINESS_CALENDAR', ko='업무일 달력', en='Business Calendar',
  desc='모든 날짜마다 1행 (SY-21 A). 법정 영업일, 출고 작업일, 택배 집화일을 따로 둔다. 기한 계산은 "다음 N개 Y 날짜"다. '
       '회사 사정 휴무는 출고 작업만 쉬고 법정 영업일로는 센다(고객에게 불리하게 기한이 늘지 않게). 매년 다음 해 행을 Flyway로 만들고 임시 공휴일은 관리자 화면에서 고친다. 이미 계산해 저장한 기한은 고치지 않는다 (배송 DC-3 A). '
       '예: 2026-12-25 성탄절 (N, N, N, 공휴일), 2027-01-04 시무식 (Y, N, Y, 회사 휴무), 8월 택배 없는 날 (Y, Y, N, 택배 휴무).',
@@ -410,14 +410,14 @@ table(t='SYS_BUSINESS_CALENDAR', ko='영업일 달력', en='Business Calendar',
  ('구분', [
   yn('BUSINESS_DAY_YN','법정 영업일 여부','Statutory Business Day Flag','Y','주말·공휴일·대체·임시 공휴일이면 N. 공급 기한·환급 기한 같은 법정 "영업일" 계산에 쓴다 (주문 1-8 A). 회사 휴무·택배 휴무는 Y. 회사 휴무를 영업일로 세면 기한이 짧아지는 쪽이라 해석과 관계없이 법정 기한 안이다. '
       '토요일·일요일·공휴일·대체공휴일(관공서의 공휴일에 관한 규정 3조)·노동절(5월 1일, 공휴일에 관한 법률 2조 5호)은 N (SY-32 A)'),
-  yn('SHIPPING_WORK_YN','출고 작업일 여부','Shipping Work Day Flag','Y','창고가 출고하는 날. 회사 휴무면 N (배송 DC-54 A 내부 목표일).'),
-  yn('CARRIER_PICKUP_YN','택배 집화 가능 여부','Carrier Pickup Available Flag','Y','택배사가 집화하는 날. 택배 없는 날이면 N. 도착 예정일 계산에 쓴다 (배송 DC-26 A).'),
-  ('HOLIDAY_NM','휴일 이름','Holiday Name','VARCHAR(30)','Y','','','예: 성탄절, 시무식, 택배 없는 날. 세 구분이 모두 Y인 날은 NULL.'),
+  yn('SHIPMENT_WORK_YN','출고 작업일 여부','Shipping Work Day Flag','Y','창고가 출고하는 날. 회사 휴무면 N (배송 DC-54 A 내부 목표일).'),
+  yn('COURIER_PICKUP_YN','택배 집화 가능 여부','Carrier Pickup Available Flag','Y','택배사가 집화하는 날. 택배 없는 날이면 N. 도착 예정일 계산에 쓴다 (배송 DC-26 A).'),
+  ('HOLIDAY_NM','휴일명','Holiday Name','VARCHAR(30)','Y','','','예: 성탄절, 시무식, 택배 없는 날. 세 구분이 모두 Y인 날은 NULL.'),
   ('HOLIDAY_TYPE_CD','휴일 구분 코드','Holiday Type Code','VARCHAR(30)','Y','','CK (값 목록)','세 구분이 모두 Y이면 NULL, 하나라도 N이면 NOT NULL (CK, SY-21 A).'),
  ]),
  ],
  idx=[],
- check=['(`BUSINESS_DAY_YN` = \'Y\' AND `SHIPPING_WORK_YN` = \'Y\' AND `CARRIER_PICKUP_YN` = \'Y\' AND `HOLIDAY_TYPE_CD` IS NULL) OR (NOT (`BUSINESS_DAY_YN` = \'Y\' AND `SHIPPING_WORK_YN` = \'Y\' AND `CARRIER_PICKUP_YN` = \'Y\') AND `HOLIDAY_TYPE_CD` IS NOT NULL)'])
+ check=['(`BUSINESS_DAY_YN` = \'Y\' AND `SHIPMENT_WORK_YN` = \'Y\' AND `COURIER_PICKUP_YN` = \'Y\' AND `HOLIDAY_TYPE_CD` IS NULL) OR (NOT (`BUSINESS_DAY_YN` = \'Y\' AND `SHIPMENT_WORK_YN` = \'Y\' AND `COURIER_PICKUP_YN` = \'Y\') AND `HOLIDAY_TYPE_CD` IS NOT NULL)'])
 
 # =========================================================== 11. 앱 버전
 table(t='SYS_APP_VERSION', ko='앱 버전 기준', en='App Version Policy',
@@ -505,7 +505,7 @@ table(t='SYS_IP_ACCESS_EXCEPTION', ko='접근 차단 IP 예외', en='IP Access E
 
 TABLE_GROUPS = [
  ('상태 이력·감사 로그', ['SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT']),
- ('분리 보관·재사용 금지', ['SYS_PII_ARCHIVE', 'SYS_RESERVED_KEY']),
+ ('분리 보관·재사용 금지', ['SYS_PII_ARCHIVE', 'SYS_RETIRED_KEY']),
  ('인증·접근 제어', ['SYS_VERIFICATION_CODE', 'SYS_IP_ACCESS_EXCEPTION']),
  ('기준 정보', ['SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR', 'SYS_APP_VERSION']),
  ('검색 로그', ['SYS_SEARCH_KEYWORD_LOG']),
@@ -520,7 +520,7 @@ CODES = {
   ('PRD_STYLE', '상품 스타일', 'Product Style', '판매 등록 검수 상태 `REGISTRATION_STATUS_CD`, 판매 상태 `SALE_STATUS_CD`. 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
   ('PRD_STYLE_COLOR', '상품 스타일 컬러', 'Product Style Color', '컬러 판매 상태, 신규 예약 중지·재개 (상품 PC-130 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
   ('PRD_SKU', '상품 SKU', 'Product SKU', 'SKU 판매 상태, 신규 예약 중지·재개 (상품 PC-140 A). 보관: 원래 행과 같이. 마스터를 지우지 않으므로 이력도 지우지 않는다. 승인 전 삭제된 스타일(과 그 컬러·SKU)의 이력만 삭제 + 1년 뒤 일 배치가 지운다 (SY-74 A)'),
-  ('PRD_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 승인 근거로 스타일 대상 행을 FK로 가리킴 (SY-3 A). 보관: 원래 행과 같이, 표시 내용 이력 삭제 배치(최소 보존 일시 경과)가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순으로 지운다. 스타일 대상 승인 행은 SY-74 A로 지우지 않아 FK 오류가 없다 (SY-75 A)'),
+  ('PRD_STYLE_DISPLAY_CONTENT_HIST', '상품 표시 내용 이력', 'Product Display Content History', '표시 내용 검수 상태 (상품 PC-201 A). 표시 내용 이력이 승인 근거로 스타일 대상 행을 FK로 가리킴 (SY-3 A). 보관: 원래 행과 같이, 표시 내용 이력 삭제 배치(최소 보존 일시 경과)가 같은 트랜잭션에서 표시 내용 이력 행 → 그 행 대상 상태 이력 순으로 지운다. 스타일 대상 승인 행은 SY-74 A로 지우지 않아 FK 오류가 없다 (SY-75 A)'),
   ('INV_INBOUND_PLAN', '입고 예정', 'Inbound Plan', '입고 차수 신규 예약 중지 (재고 IC-442 A). 보관: 원래 행과 같이, 입고 예정 삭제 배치(종료 + 5년, 가리키는 행 없을 때)가 같은 트랜잭션에서 함께 지운다 (SY-76 A)'),
   ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
@@ -559,7 +559,7 @@ CODES = {
                         ('PII_BREACH_RESPONSE', '개인정보 유출 대응', 'Personal Information Breach Response', '유출 사고의 인지·통지 요청·게시 시작·게시 종료·신고 단계마다 1행. 대상 NULL, 참고 JSON에 사고 번호(`PIB` + 인지 일자 8자리 + `-` + 2자리 순번)·단계·대상 수·게시 URL (SY-44 A, 알림 NT-31 A, 개인정보 보호법 34조)'),
                         ('STAT_DOWNLOAD', '통계 다운로드', 'Statistics Download', '통계 화면 엑셀 내려받기. 대상 NULL, 참고 JSON에 화면·기간·행 수. 개인정보가 아니라 접속 기록 대상이 아니다 (통계 ST-33 C, ST-37 A)'),
                         ('DATA_EXPORT', '자료 내려받기', 'Data Export', '개인정보가 없는 관리 화면의 엑셀 내려받기(재고 현황 등, 통계 화면은 `STAT_DOWNLOAD`). 대상 NULL, 참고 JSON에 화면·조건·행 수. 개인정보가 없어 접속 기록 대상이 아니다 (구현 IM-509 A)')),
- 'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILURE', '실패', 'Failure', '')),
+ 'RESULT_CD': vals(('SUCCESS', '성공', 'Success', ''), ('FAILED', '실패', 'Failure', '')),
  'ACCESS_TYPE_CD': vals(('VIEW', '조회', 'View', '단건 조회 (31-1)'), ('UNMASK', '마스킹 해제', 'Unmask', '마스킹된 값을 원문으로 봄'), ('UPDATE', '수정', 'Update', ''),
                         ('DOWNLOAD', '다운로드', 'Download', '엑셀 등 파일 내려받기. 대상 정보주체는 상세 테이블 (31-4, SY-10 A, SY-79 A)'), ('DELETE', '삭제', 'Delete', ''),
                         ('BULK_VIEW', '대량 조회', 'Bulk View', '목록 조회. 조건 원문·기준 시각·건수 (SY-10 A)'),
@@ -586,7 +586,7 @@ CODES = {
                            ('WITHDRAWN_INQUIRY', '탈퇴 문의', 'Withdrawn Inquiry', '문의·Q&A 본문과 작성자 3년 (28-11). 고객센터 설계 전'),
                            ('UNREFUNDED_DEPOSIT', '미반환 예치금', 'Unrefunded Deposit', '연락용 휴대폰, 출금 요청 연결. 반환 완료 즉시 파기 (법률 L2-4)'),
                            ('AFFILIATE_TAX_RECORD', '제휴 원천징수 기록', 'Affiliate Tax Record', '계약이 끝난 제휴처의 이름·주민등록번호. 회원 ID 없이 원래 행 값 참조로, 신고 기한 + 5년 뒤 파기 (정산 WC-56 A, SY-63 A, 국세기본법 85조의3 2항, 4차)')),
- 'RESERVED_KEY_TYPE_CD': vals(('STYLE_NO', '상품 품번', 'Style Number', '상품 PC-122 A, M-9 B (접두어 범위 검색)'), ('BRAND_ABBREVIATION', '브랜드 품번 약어', 'Brand Abbreviation', '상품 PC-223 A'),
+ 'RETIRED_KEY_TYPE_CD': vals(('STYLE_NO', '상품 품번', 'Style Number', '상품 PC-122 A, M-9 B (접두어 범위 검색)'), ('BRAND_ABBREVIATION', '브랜드 품번 약어', 'Brand Abbreviation', '상품 PC-223 A'),
                               ('BRAND_SHOP_PATH_KEY', '브랜드관 경로 키', 'Brand Shop Path Key', '상품 PC-223 A'), ('SEASON_ABBREVIATION', '시즌 약어', 'Season Abbreviation', '상품 PC-237 A'),
                               ('COLOR_CD', '컬러 코드', 'Color Code', '상품 PC-250 A'), ('ORDER_NO', '주문번호', 'Order Number', '주문 3-5 A, 10-10 C'),
                               ('PAYMENT_NO', '결제번호', 'Payment Number', '결제 2-8 B'), ('PAYMENT_CANCEL_NO', '취소번호', 'Payment Cancellation Number', '결제 5-9 A'),
@@ -605,7 +605,7 @@ CODES = {
                               ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', '제휴 링크 코드. 옛 링크 주문이 새 제휴처에 잡히지 않게 (정산 WC-38 A, SY-63 A, 제휴처 물리 삭제 때, 4차)'),
                               ('PURCHASE_ORDER_NO', '발주 번호', 'Purchase Order Number', '하도급 서면·세금계산서에 찍힌 번호 (생산·소싱 WC-216 A, SY-66 A, 보관 기한 뒤 발주를 지울 때, 4차)'),
                               ('SUPPLIER_PAYMENT_NO', '협력사 지급 번호', 'Supplier Payment Number', '계좌 대사 이체 참조 번호 (정산 WC-70 A, SY-66 A, 지급 건을 지울 때, 4차)')),
- 'RESERVE_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
+ 'RETIREMENT_REASON_CD': vals(('PRE_APPROVAL_DELETE', '승인 전 삭제', 'Pre-Approval Delete', '품번·컬러 코드 등 승인 전 초안 물리 삭제'),
                            ('PAYMENT_EXPIRED_DELETE', '결제 만료 삭제', 'Payment Expired Delete', '결제 만료 주문 보관 기간 뒤 삭제 (주문 3-5 A)'),
                            ('RETENTION_EXPIRED', '보존 기간 만료', 'Retention Expired', '주문 10년 삭제 등 (주문 10-10 C)'),
                            ('MASTER_PHYSICAL_DELETE', '마스터 물리 삭제', 'Master Physical Delete', '논리 삭제 1년 뒤 물리 삭제 (선행 4)')),
@@ -614,7 +614,7 @@ CODES = {
                                  ('GUEST_ORDER_PASSWORD_RESET', '비회원 주문 조회 비밀번호 재설정', 'Guest Order Password Reset', '주문 휴대폰 (선행 14)')),
  'VERIFICATION_CHANNEL_CD': vals(('SMS', '문자', 'SMS', ''), ('EMAIL', '이메일', 'Email', ''), ('ONE_WON_TRANSFER_MEMO', '1원 입금 적요', 'One-Won Transfer Memo', '환불 계좌 1원 인증만 (CK)')),
  'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회')),
- 'INVALID_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
+ 'INVALIDATION_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
                            ('EXPIRED', '만료', 'Expired', '정리 배치가 표시 (만료 확인은 만료 일시로 하므로 표시 전에도 쓸 수 없음)'), ('CANCELED', '취소', 'Canceled', '사용자가 변경을 그만둠')),
  'VENDOR_TYPE_CD': vals(('PG', '전자지급결제대행', 'Payment Gateway', ''), ('EASY_PAY', '간편결제', 'Easy Pay', ''), ('IDENTITY_VERIFICATION', '본인인증', 'Identity Verification', ''),
                         ('COURIER', '택배', 'Courier', ''), ('NOTIFICATION', '알림 발송', 'Notification', '알림톡·문자·이메일·앱 푸시 (선행 13)'),
@@ -630,7 +630,7 @@ CODES = {
                         ('INSPECTION_AGENCY', '검사 업체', 'Inspection Agency', '공장 출고 전 검품 (생산·소싱 WC-227 A, SY-66 A, 4차)')),
  'HOLIDAY_TYPE_CD': vals(('WEEKEND', '주말', 'Weekend', ''), ('PUBLIC_HOLIDAY', '공휴일', 'Public Holiday', ''), ('SUBSTITUTE_HOLIDAY', '대체 공휴일', 'Substitute Holiday', ''),
                          ('TEMPORARY_HOLIDAY', '임시 공휴일', 'Temporary Holiday', '관리자 화면에서 고침'), ('COMPANY_HOLIDAY', '회사 휴무', 'Company Holiday', '법정 영업일은 Y, 출고 작업일만 N'),
-                         ('CARRIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
+                         ('COURIER_HOLIDAY', '택배 휴무', 'Carrier Holiday', '집화만 N. 예: 택배 없는 날')),
  'SEARCH_ENTRY_POINT_CD': vals(('SEARCH_BOX', '검색창 입력', 'Search Box', ''), ('RECENT_KEYWORD', '최근 검색어 선택', 'Recent Keyword', ''),
                                ('POPULAR_KEYWORD', '인기 검색어 선택', 'Popular Keyword', ''), ('AUTOCOMPLETE', '자동완성 선택', 'Autocomplete', ''),
                                ('RELATED_KEYWORD', '연관·추천 검색어 선택', 'Related Keyword', '검색 결과 위의 연관 검색어 (SY-40 B)'), ('TAG_LINK', '검색어 링크', 'Keyword Link', '상품 상세 해시태그, 기획전 배너 검색 링크 (SY-40 B)')),
@@ -641,7 +641,10 @@ REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL', 'OS_CD': 'OPERATING_SYSTEM', 'APP_
 CODES['SALES_CHANNEL_CD'] = vals(('PC', 'PC', 'PC', ''), ('MOBILE_WEB', '모바일 웹', 'Mobile Web', ''), ('APP', '앱', 'App', ''))
 CODES['OS_CD'] = vals(('IOS', 'iOS', 'iOS', ''), ('ANDROID', '안드로이드', 'Android', ''), ('WINDOWS', '윈도우', 'Windows', ''), ('MACOS', 'macOS', 'macOS', ''), ('OTHER', '기타', 'Other', '리눅스 등'))
 CODES['APP_OS_CD'] = [v for v in CODES['OS_CD'] if v[0] in ('IOS', 'ANDROID')]
-GROUP_NAME = {'TARGET_TABLE_NM': 'STATUS_HIST_TARGET', 'RESULT_CD': 'PROCESS_RESULT', 'FAILURE_REASON_CD': 'PII_ACCESS_FAILURE_REASON', 'INVALID_REASON_CD': 'VERIFICATION_INVALID_REASON'}
+GROUP_NAME = {'TARGET_TABLE_NM': 'STATUS_HIST_TARGET', 'RESULT_CD': 'PROCESS_RESULT', 'FAILURE_REASON_CD': 'PII_ACCESS_FAILURE_REASON', 'INVALIDATION_REASON_CD': 'VERIFICATION_INVALIDATION_REASON',
+              # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109)
+              'CHANGE_CHANNEL_CD': 'DATA_CHANGE_CHANNEL', 'ACTION_TYPE_CD': 'ADMIN_ACTION_TYPE', 'ACCESS_TYPE_CD': 'PII_ACCESS_TYPE', 'ACCESS_REASON_CD': 'PII_ACCESS_REASON',
+              'SUBJECT_TYPE_CD': 'PII_SUBJECT_TYPE', 'ARCHIVE_REASON_CD': 'PII_ARCHIVE_REASON', 'VENDOR_TYPE_CD': 'EXTERNAL_VENDOR_TYPE'}
 # 개인정보 보유 사유: 회원 그룹 PII_RETENTION_REASON(1007) 값을 그대로 쓰고 정의서에는 참조 행 한 줄 (회원 CMM_BIG 방식)
 PII_REF = ('PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON', 1007)
 
@@ -656,7 +659,7 @@ DATA_CHANGE_TARGET = [  # (테이블, 컬럼, 한글, 영문, 기록 방식, 근
  ('MBR_MEMBER_DETAIL', 'MOBILE_PHONE_NUMBER_ENC', '회원 상세 · 휴대폰', 'Member Detail · Mobile Phone', 'FACT', '26-1'),
  ('MBR_MEMBER_DETAIL', 'IDENTITY_REVERIFICATION_REQUIRED_YN', '회원 상세 · 본인인증 재요구', 'Member Detail · Identity Reverification Required', 'VALUE', 'C-27'),
  ('PRD_SKU', 'SIZE_NOTICE_CN', 'SKU · 사이즈 안내 문구', 'SKU · Size Notice', 'VALUE', '상품 PC-148 A, 16 B'),
- ('INV_STOCK', 'LOCATION_ID', '현재고 · 대표 로케이션', 'Stock · Representative Location', 'VALUE', '재고 IC-357 C'),
+ ('INV_STOCK', 'WAREHOUSE_LOCATION_ID', '현재고 · 대표 로케이션', 'Stock · Representative Location', 'VALUE', '재고 IC-357 C'),
 ] + [('SYS_CODE', f'ATTR{i}_VAL', f'공통코드 값 · 추가 속성 {i}', f'Common Code · Attribute {i}', 'VALUE', '공통 CM-16 A, CM-20 A') for i in range(1, 6)]
 # 회원 26-1의 1차 지정 항목 8개 (2026-12-06 회원 C-257 B·재확인 A): 기존 번호를 지키려고 sys/cmm.py가 알림 블록 뒤 늦은 블록(DCT_LATE_FIRST_C~)에서 번호를 준다
 DCT_LATE = [
@@ -667,7 +670,7 @@ DCT_LATE = [
  ('MBR_MEMBER', 'MEMBER_TYPE_CD', '회원 · 혜택 유형', 'Member · Benefit Type', 'VALUE', '26-1, 회원 C-257'),
  ('MBR_MEMBER', 'MANUAL_GRADE_YN', '회원 · 수동 등급 여부', 'Member · Manual Grade Flag', 'VALUE', '26-1, 회원 C-257'),
  ('MBR_MEMBER', 'MANUAL_GRADE_END_DT', '회원 · 수동 등급 만료 일자', 'Member · Manual Grade End Date', 'VALUE', '26-1, 회원 C-257'),
- ('MBR_MEMBER', 'MANUAL_GRADE_REASON_DESC', '회원 · 수동 등급 지정 사유', 'Member · Manual Grade Reason', 'VALUE', '26-1, 회원 C-257'),
+ ('MBR_MEMBER', 'MANUAL_GRADE_REASON_CN', '회원 · 수동 등급 지정 사유', 'Member · Manual Grade Reason', 'VALUE', '26-1, 회원 C-257'),
 ]
 # 프로모션 할인 정책의 시작 뒤 바꿀 수 있는 항목 6개 (2026-12-06 SY-53 A, 프로모션 PM-37 A·PM-47 A, 2차): 번호는 늦은 블록 3(103161~, SY-54 A)
 DCT_LATE3 = [
@@ -692,15 +695,15 @@ DCT_LATE4 = [
  ('PRD_STYLE_SALE_DETAIL', 'POINT_EARN_EXCLUDED_YN', '판매 상세 · 적립금 적립 제외', 'Sale Detail · Point Earn Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
  ('PRD_STYLE_SALE_DETAIL', 'EMPLOYEE_DISCOUNT_EXCLUDED_YN', '판매 상세 · 임직원 할인 제외', 'Sale Detail · Employee Discount Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
  ('PRD_STYLE_SALE_DETAIL', 'GRADE_DISCOUNT_EXCLUDED_YN', '판매 상세 · 등급 할인 제외', 'Sale Detail · Grade Discount Excluded', 'VALUE', '16 B, 상품 PC-326 A'),
- ('PRD_STYLE_SALE_DETAIL', 'WITHDRAWAL_RESTRICTION_CD', '판매 상세 · 청약철회 제한 사유', 'Sale Detail · Withdrawal Restriction', 'VALUE', '16 B, 상품 PC-326 A'),
- ('PRD_STYLE_SALE_DETAIL', 'WITHDRAWAL_RESTRICTION_NOTICE_CN', '판매 상세 · 청약철회 제한 고지 문구', 'Sale Detail · Withdrawal Restriction Notice', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'CONSUMER_WITHDRAWAL_RESTRICTION_CD', '판매 상세 · 청약철회 제한 사유', 'Sale Detail · Withdrawal Restriction', 'VALUE', '16 B, 상품 PC-326 A'),
+ ('PRD_STYLE_SALE_DETAIL', 'CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN', '판매 상세 · 청약철회 제한 고지 문구', 'Sale Detail · Withdrawal Restriction Notice', 'VALUE', '16 B, 상품 PC-326 A'),
  ('PRD_SKU', 'SIZE_MEASUREMENT_OVERRIDE_JSON', 'SKU · 실측 예외', 'SKU · Size Measurement Override', 'VALUE', '상품 PC-148 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'COMPONENT_ROLE_CD', '세트 구성 · 구성품 역할', 'Set Component · Component Role', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'COMPONENT_DISPLAY_NM', '세트 구성 · 구성품 표시 이름', 'Set Component · Component Display Name', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'COMPONENT_DISPLAY_SORT_SN', '세트 구성 · 구성품 표시 순서', 'Set Component · Component Display Sort', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'COMPONENT_PURCHASE_LINK_YN', '세트 구성 · 구성품 낱개 구매 링크', 'Set Component · Component Purchase Link', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'SET_PURCHASE_LINK_YN', '세트 구성 · 세트 구매 링크', 'Set Component · Set Purchase Link', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
- ('PRD_SET_COMPONENT', 'COMPONENT_PREVIEW_MEDIA_ID', '세트 구성 · 구성품 미리보기 미디어', 'Set Component · Component Preview Media', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
+ ('PRD_SET_COMPONENT', 'COMPONENT_PREVIEW_STYLE_MEDIA_ID', '세트 구성 · 구성품 미리보기 미디어', 'Set Component · Component Preview Media', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'BREAKDOWN_LABEL_ACTION_CD', '세트 구성 · 풀기 라벨 처리', 'Set Component · Breakdown Label Action', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'BREAKDOWN_LABEL_POSITION_CN', '세트 구성 · 풀기 라벨 부착 위치', 'Set Component · Breakdown Label Position', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
  ('PRD_SET_COMPONENT', 'REPACK_LABEL_ACTION_CD', '세트 구성 · 되묶기 라벨 처리', 'Set Component · Repack Label Action', 'VALUE', '상품 PC-156 A, 16 B, 상품 PC-326 A'),
@@ -791,7 +794,7 @@ _MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-
           ('STYLE_NO_ISSUE_UNTIL_DT', '신규 품번 발급 마감 일자', 'New Style Number Issue Until Date'),
           ('FIRST_RELEASE_TARGET_DT', '첫 상품 출시 목표 일자', 'First Release Target Date'), ('LAST_RELEASE_TARGET_DT', '마지막 신규 상품 출시 목표 일자', 'Last New Release Target Date'),
           ('SEASON_OFF_START_DT', '시즌오프 시작 예정 일자', 'Season-Off Start Planned Date'), ('SEASON_OFF_END_DT', '시즌오프 종료 예정 일자', 'Season-Off End Planned Date'),
-          ('POST_SEASON_STOCK_REVIEW_DT', '잔여재고 검토 예정 일자', 'Remaining Stock Review Date'), ('RELEASE_PLAN_CN', '출시 계획 메모', 'Release Plan Content'),
+          ('POST_SEASON_STOCK_REVIEW_DUE_DT', '잔여재고 검토 예정 일자', 'Remaining Stock Review Date'), ('RELEASE_PLAN_CN', '출시 계획 메모', 'Release Plan Content'),
           ('TARGET_NET_SALES_AMT', '순매출 목표 금액', 'Target Net Sales Amount'), ('TARGET_SELL_THROUGH_RT', '재고 판매율 목표', 'Target Sell-Through Rate'),
           ('TARGET_GROSS_MARGIN_RT', '매출총이익률 목표', 'Target Gross Margin Rate')]),
         ('PRD_CATEGORY', '상품 관리 분류', 'Product Category', '상품 PC-213 A·PC-217 A', [
@@ -799,13 +802,13 @@ _MST = [('PRD_BRAND', '상품 브랜드', 'Product Brand', '상품 PC-226 A·PC-
         ('PRD_COLOR', '상품 컬러', 'Product Color', '상품 PC-251 A·PC-253 A·PC-254 A', [
           ('USE_YN', '컬러 사용 여부', 'In-Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '담당 관리자', 'Responsible Administrator'), ('COLOR_HEX_VAL', '컬러칩 HEX 값', 'Color Chip Hex Value'),
           ('EXTERNAL_COLOR_STANDARD_CD', '외부 색 기준 체계', 'External Color Standard System'), ('EXTERNAL_COLOR_REFERENCE_NO', '외부 색 기준 번호', 'External Color Reference Number'),
-          ('REFERENCE_LAB_L_VAL', '기준 견본 명도 값', 'Reference Lab L Value'), ('REFERENCE_LAB_A_VAL', '기준 견본 적색·녹색 축 값', 'Reference Lab a Value'),
-          ('REFERENCE_LAB_B_VAL', '기준 견본 황색·청색 축 값', 'Reference Lab b Value'), ('COLOR_MEASUREMENT_CONDITION_CD', '색상 측정 조건', 'Color Measurement Condition'),
+          ('REFERENCE_CIELAB_L_VAL', '기준 견본 명도 값', 'Reference Lab L Value'), ('REFERENCE_CIELAB_A_VAL', '기준 견본 적색·녹색 축 값', 'Reference Lab a Value'),
+          ('REFERENCE_CIELAB_B_VAL', '기준 견본 황색·청색 축 값', 'Reference Lab b Value'), ('COLOR_MEASUREMENT_CONDITION_CD', '색상 측정 조건', 'Color Measurement Condition'),
           ('REFERENCE_SWATCH_IMAGE_URL', '기준 견본 이미지 경로', 'Reference Swatch Image URL')]),
         ('SCM_WAREHOUSE', '창고', 'Warehouse', '창고 WC-2 A·WC-3 A·WC-6 A', [
-          ('USE_YN', '창고 사용 여부', 'Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '운영 담당 관리자', 'Responsible Administrator'), ('WAYBILL_SENDER_NM', '송장 표시 이름', 'Waybill Sender Display Name'),
+          ('USE_YN', '창고 사용 여부', 'Use Flag'), ('RESPONSIBLE_ADMIN_USER_ID', '운영 담당 관리자', 'Responsible Administrator'), ('WAYBILL_DISPLAY_NM', '송장 표시 이름', 'Waybill Sender Display Name'),
           ('POSTAL_CODE_VAL', '창고 우편번호', 'Postal Code'), ('ROAD_ADDR', '창고 도로명 주소', 'Road Name Address'), ('DETAIL_ADDR', '창고 상세 주소', 'Detail Address'),
-          ('REPRESENTATIVE_PHONE_NUMBER_VAL', '창고 대표 전화번호', 'Representative Phone Number')]),
+          ('REPRESENTATIVE_PHONE_NO', '창고 대표 전화번호', 'Representative Phone Number')]),
         ('PRD_PRICE_HIST', '상품 가격 이력', 'Product Price History', '상품 PC-66 A', [('APPLY_END_AT', '적용 종료 일시', 'Apply End At')])]
 DCT_LATE10 = [(t, c, f'{tk} · {k}', f'{te} · {e}', 'VALUE', f'{b}, SY-69 A') for t, tk, te, b, cs in _MST for c, k, e in cs]
 # 배송 사고 받은 금액 2개 (2026-12-15 차수-16 A): 2·3차에는 사고 담당 관리자가 직접 넣는다. 번호는 늦은 블록 9의 LATE_VALS12 뒤 104699~104700
@@ -833,86 +836,86 @@ _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_AC
        ('GUEST_ORDER_PASSWORD_RESET', '비회원 조회 비밀번호 재설정', 'Guest Order Password Reset', '2차')]
 # 구현 설정값을 [예]로 (2026-12-13 CM-40 A): 목적 → (유효 시간 분, 설명 끝 문장). 시도 한도는 두 목적 모두 5회
 _VEX = {'ADMIN_LOGIN': ('3', '. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)'), 'EMAIL_CHANGE': ('10', '. 값은 구현 IM-245 A 설정값 [예] (CM-40 A)')}
-POLICY = ([(f'VERIFICATION_EXPIRY_{c}', f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, ('', ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A', '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
-          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5' if c in _VEX else '', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A', '발급 때 행에 복사' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+POLICY = ([(f'VERIFICATION_VALID_PERIOD_{c}' if c in _VEX else f'VERIFICATION_EXPIRY_{c}', f'{k} 인증번호 유효 시간' if c in _VEX else f'인증번호 유효 시간 ({k})', f'Verification Expiry ({e})', _VEX.get(c, ('', ''))[0], c in _VEX, 'MINUTE', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A', '발급 일시 + 이 값 = 만료 일시' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
+          + [(f'VERIFICATION_ATTEMPT_LIMIT_{c}', f'{k} 인증번호 확인 시도 한도' if c in _VEX else f'인증 시도 한도 ({k})', f'Verification Attempt Limit ({e})', '5' if c in _VEX else '', c in _VEX, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-16 A, SY-17 A', '발급 때 행에 복사' + _VEX.get(c, ('', ''))[1], ph) for c, k, e, ph in _VP]
           + [('VERIFICATION_RESEND_MIN_INTERVAL', '인증번호 다시 보내기 최소 간격', 'Verification Resend Min Interval', '60', True, 'SECOND', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '같은 수신처 해시의 마지막 행 생성 일시부터. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
-             ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 발송 수', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
-             ('VERIFICATION_ROW_RETENTION', '인증번호 행 보관 일수', 'Verification Row Retention', '7', False, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A, SY-77 A', '사용·무효·만료 뒤', '1차'),
-             ('STATUS_HIST_MEMBER_RETENTION', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A, SY-73 A', '탈퇴 확정부터', '1차'),
-             ('DATA_CHANGE_LOG_RETENTION', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
-             ('ADMIN_ACTION_LOG_RETENTION', '관리자 작업 로그 보관 기간', 'Administrator Action Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_ADMIN_ACTION_LOG', '회원 28-14, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
-             ('PII_ACCESS_LOG_RETENTION', '개인정보 접속 기록 보관 기간', 'PII Access Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_PII_ACCESS_LOG', '회원 28-14, SY-11 A', '상세 테이블 함께', '1차'),
+             ('VERIFICATION_DAILY_SEND_LIMIT', '수신처별 하루 인증번호 발송 한도', 'Verification Daily Send Limit', '20', True, 'COUNT', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-17 A', '최근 24시간 행 수. 값은 구현 IM-122 A 설정값 [예] (CM-40 A)', '1차'),
+             ('VERIFICATION_CODE_RETENTION_PERIOD', '인증번호 보관 기간', 'Verification Row Retention', '7', False, 'DAY', 'INTEGER', 'SYS_VERIFICATION_CODE', 'SY-19 A, SY-77 A', '사용·무효·만료 뒤', '1차'),
+             ('MEMBER_STATUS_HIST_RETENTION_PERIOD', '회원 상태 이력 보관 기간', 'Member Status History Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_STATUS_HIST', 'SY-3 A, SY-73 A', '탈퇴 확정부터', '1차'),
+             ('DATA_CHANGE_LOG_RETENTION_PERIOD', '데이터 변경 로그 보관 기간', 'Data Change Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 26-3, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
+             ('ADMIN_ACTION_LOG_RETENTION_PERIOD', '관리자 작업 로그 보관 기간', 'Administrator Action Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_ADMIN_ACTION_LOG', '회원 28-14, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '1차'),
+             ('PII_ACCESS_LOG_RETENTION_PERIOD', '개인정보 접속 기록 보관 기간', 'PII Access Log Retention', '3', False, 'YEAR', 'INTEGER', 'SYS_PII_ACCESS_LOG', '회원 28-14, SY-11 A', '상세 테이블 함께', '1차'),
              ('SEARCH_KEYWORD_LOG_RETENTION', '검색어 로그 보관 기간', 'Search Keyword Log Retention', '1', False, 'YEAR', 'INTEGER', 'SYS_SEARCH_KEYWORD_LOG', '회원 28-16, SY-23 A, SY-43 A', '월 파티션 제거. 기록한 달의 말일부터 센다', '3차'),
              ('PARTITION_PRECREATE_MONTHS', '월 파티션 미리 만드는 개월 수', 'Partition Pre-Create Months', '3', False, 'MONTH', 'INTEGER', 'SYS_DATA_CHANGE_LOG', '회원 C-237 A, SY-8 A', '네 로그 공통', '1차'),
              ('PII_ACCESS_LOG_REVIEW_CYCLE', '개인정보 접속 기록 점검 주기', 'PII Access Log Review Cycle', '1', False, 'MONTH', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-30 A, SY-77 A', '내부 관리계획이 정하는 주기, 다운로드는 사유 확인 (안전성 확보조치 기준 8조 2항)', '1차'),
              ('PII_ACCESS_REVIEW_WORK_START_TIME', '접속 기록 점검 업무 시작 시각', 'PII Access Review Work Start Time', '08:00', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-70 A', '이 시각 전 조회를 업무 시간 밖으로 점검 요약에 표시. 영업일 달력의 법정 영업일이 아닌 날은 하루 종일 업무 시간 밖', '1차'),
              ('PII_ACCESS_REVIEW_WORK_END_TIME', '접속 기록 점검 업무 종료 시각', 'PII Access Review Work End Time', '20:00', False, 'TIME_OF_DAY', 'TIME', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-70 A', '이 시각 뒤 조회를 업무 시간 밖으로 표시', '1차'),
-             ('PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT', '다량 다운로드 대상 수 기준', 'Bulk Download Subject Count Threshold', '1000', False, 'PIECE', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-71 A', '대상 정보주체 수가 이 값 이상인 다운로드를 따로 표시(명)', '1차'),
-             ('PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT', '연속 로그인 실패 표시 기준', 'Consecutive Login Failure Review Threshold', '3', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-72 A', '한 아이디의 연속 로그인 실패가 이 횟수 이상이면 표시. 잠금 기준(관리자 `LOGIN_FAIL_LIMIT` 5)보다 낮게 둔다', '1차')])
+             ('PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT', '다량 다운로드 기준 정보주체 수', 'Bulk Download Subject Count Threshold', '1000', False, 'PIECE', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-71 A', '대상 정보주체 수가 이 값 이상인 다운로드를 따로 표시(명)', '1차'),
+             ('PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT', '연속 인증 실패 표시 기준 횟수', 'Consecutive Login Failure Review Threshold', '3', False, 'COUNT', 'INTEGER', 'SYS_PII_ACCESS_LOG', 'SY-35 A, SY-72 A', '점검 대상 선정 기준이며 실패 누계가 아니다. 같은 아이디의 로그인·2차 인증 실패가 최종 로그인 성공 없이 이 횟수 이상 이어진 구간을 점검 화면에 표시한다. 잠금 기준보다 낮게 둔다 (SY-72 A, 구현 IM-528 A)', '1차')])
 # CM-51 A (2026-12-13): 구현 설정값 [예](CM-40 A) 6개를 지금 값으로 확정한다
 POLICY = [(r[:4] + (False,) + r[5:9] + (r[9].replace(' 설정값 [예] (CM-40 A)', ' 설정값 (CM-40 A, CM-51 A로 확정)'),) + r[10:]) if ' 설정값 [예] (CM-40 A)' in r[9] else r for r in POLICY]
 import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
 POLICY = _PR.apply('SYSTEM_POLICY', POLICY, 9)
 
 # 나중에 더한 값 (2026-12-06 SY-34 A·SY-35 A): 기존 CODE_ID를 지키려고 sys/cmm.py가 정책 그룹 뒤에서 이 순서로 번호를 준다. (그룹 키, 값 코드)
-LATE_VALS = [('ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_START_TIME'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_END_TIME'),
-             ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT'),
-             ('ACTION_TYPE', 'STATUS_CHANGE'), ('ACCESS_REASON', 'DATA_SUBJECT_REQUEST'), ('SEARCH_ENTRY_POINT', 'RELATED_KEYWORD'), ('SEARCH_ENTRY_POINT', 'TAG_LINK')]  # SY-37~SY-40
+LATE_VALS = [('ADMIN_ACTION_TYPE', 'PII_ACCESS_REVIEW'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_START_TIME'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_WORK_END_TIME'),
+             ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT'),
+             ('ADMIN_ACTION_TYPE', 'STATUS_CHANGE'), ('PII_ACCESS_REASON', 'DATA_SUBJECT_REQUEST'), ('SEARCH_ENTRY_POINT', 'RELATED_KEYWORD'), ('SEARCH_ENTRY_POINT', 'TAG_LINK')]  # SY-37~SY-40
 # 뺀 값 (SY-39 B): 번호를 다시 쓰지 않도록 sys/cmm.py가 그 그룹 값 뒤에서 번호만 건너뛴다. 그룹 키 → 뺀 값 (그룹의 마지막 값이었던 것만)
 RETIRED_VALS = {'PII_ACCESS_FAILURE_REASON': ['IP_NOT_ALLOWED']}
 # 늦은 블록에 더한 값 (2026-12-06 SY-41 A, SY-42 A, SY-44 A, 번호 위치 SY-45 A): 시스템 값 자리가 차서 sys/cmm.py가 늦은 블록(102801~102820)의 데이터 변경 대상 다음에서 이 순서로 번호를 준다
-LATE_VALS2 = [('ACTION_TYPE', 'PERMISSION_REVIEW'), ('ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RESERVED_KEY_TYPE', 'BATCH_JOB_CD'),
-              ('RESERVED_KEY_TYPE', 'CLAIM_NO'), ('VENDOR_TYPE', 'REPAIR_SHOP')]  # BATCH_JOB_CD는 SY-46 A, 끝 2개는 SY-50 A·SY-51 A (102813·102814)
+LATE_VALS2 = [('ADMIN_ACTION_TYPE', 'PERMISSION_REVIEW'), ('ADMIN_ACTION_TYPE', 'PII_PURGE_REVIEW'), ('ADMIN_ACTION_TYPE', 'PII_BREACH_RESPONSE'), ('RETIRED_KEY_TYPE', 'BATCH_JOB_CD'),
+              ('RETIRED_KEY_TYPE', 'CLAIM_NO'), ('EXTERNAL_VENDOR_TYPE', 'REPAIR_SHOP')]  # BATCH_JOB_CD는 SY-46 A, 끝 2개는 SY-50 A·SY-51 A (102813·102814)
 # 늦은 블록 3 (2026-12-06 SY-54 A): 늦은 블록(102801~102820)에 6자리만 남아, 프로모션 넘김 받기 2의 새 값 7개를 알림 늦은 블록(103141~103160) 뒤 103161~103180에서 받는다.
 # 순서: 이 목록(재사용 금지 유형) → 데이터 변경 대상 DCT_LATE3
-LATE_VALS3 = [('RESERVED_KEY_TYPE', 'PROMOTION_NO')]  # SY-52 A (103161)
+LATE_VALS3 = [('RETIRED_KEY_TYPE', 'PROMOTION_NO')]  # SY-52 A (103161)
 # 늦은 블록 5 (2026-12-10 NT-48 A): 고객센터 블록(103640까지) 뒤 103641~103700. 이 순서 → 데이터 변경 대상 DCT_LATE5 순으로 번호를 준다
-LATE_VALS5 = ([('RESERVED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
+LATE_VALS5 = ([('RETIRED_KEY_TYPE', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
               + [('STATUS_HIST_TARGET', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
-              + [('VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
-LATE_VALS6 = [('ACTION_TYPE', 'STAT_DOWNLOAD')]  # 통계 ST-33 C (2026-12-10): 늦은 블록 5에서 데이터 변경 대상 뒤 번호(기존 번호 그대로)
-LATE_VALS7 = [('RESERVED_KEY_TYPE', 'FREEBIE_ITEM_CD'), ('RESERVED_KEY_TYPE', 'SUPPLY_ITEM_CD'), ('VENDOR_TYPE', 'NON_SALE_ITEM_SUPPLIER')]  # 창고 WC-126 A (2026-12-12): 늦은 블록 5에서 STAT_DOWNLOAD 다음, 그 뒤 DCT_LATE6
+              + [('EXTERNAL_VENDOR_TYPE', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')])  # SY-56 A, SY-57 A, SY-60 A
+LATE_VALS6 = [('ADMIN_ACTION_TYPE', 'STAT_DOWNLOAD')]  # 통계 ST-33 C (2026-12-10): 늦은 블록 5에서 데이터 변경 대상 뒤 번호(기존 번호 그대로)
+LATE_VALS7 = [('RETIRED_KEY_TYPE', 'FREEBIE_ITEM_CD'), ('RETIRED_KEY_TYPE', 'SUPPLY_ITEM_CD'), ('EXTERNAL_VENDOR_TYPE', 'NON_SALE_ITEM_SUPPLIER')]  # 창고 WC-126 A (2026-12-12): 늦은 블록 5에서 STAT_DOWNLOAD 다음, 그 뒤 DCT_LATE6
 # 늦은 블록 6 (2026-12-12 SY-62 A·SY-63 A): 늦은 블록 5가 8자리만 남아 정산 블록(104020까지) 뒤 104021~104040에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE7
 LATE_VALS8 = ([('STATUS_HIST_TARGET', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
-              + [('RESERVED_KEY_TYPE', 'AFFILIATE_CD'), ('ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE', 'AFFILIATE')])
+              + [('RETIRED_KEY_TYPE', 'AFFILIATE_CD'), ('PII_ARCHIVE_REASON', 'AFFILIATE_TAX_RECORD'), ('PII_SUBJECT_TYPE', 'AFFILIATE')])
 # 늦은 블록 7 (2026-12-12 SY-64 A·SY-65 A): 늦은 블록 6이 6자리만 남아 배송 늦은 블록 2(104060까지) 뒤 104061~104080에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE8
 LATE_VALS9 = [('STATUS_HIST_TARGET', t) for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')]
 # 늦은 블록 8 (2026-12-12 SY-66 A·SY-67 A, 생산·소싱 넘김 받기): 늦은 블록 7이 8자리만 남아 창고 본 설계 블록(104600까지) 뒤 104601~104640에서 받는다. 이 순서 → 데이터 변경 대상 DCT_LATE9
 _SOU_ST = ('SCM_SUPPLIER', 'SCM_PRODUCTION_PLAN', 'SCM_PURCHASE_ORDER', 'SCM_SUPPLIER_PAYMENT', 'SCM_COLOR_SWATCH')
-LATE_VALS10 = ([('VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
-               + [('RESERVED_KEY_TYPE', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
-               + [('STATUS_HIST_TARGET', t) for t in _SOU_ST] + [('SUBJECT_TYPE', 'SUPPLIER')])
+LATE_VALS10 = ([('EXTERNAL_VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
+               + [('RETIRED_KEY_TYPE', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
+               + [('STATUS_HIST_TARGET', t) for t in _SOU_ST] + [('PII_SUBJECT_TYPE', 'SUPPLIER')])
 # 늦은 블록 8 이어서 (2026-12-13 SY-68 A, 창고 본 설계 넘김 받기): 데이터 변경 대상 DCT_LATE9 뒤 104622~에서 받는다(기존 번호 그대로)
 _WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
 LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
-LATE_VALS12 = [('ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
+LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
 PHASE = {t: '1차' for t in ('SYS_STATUS_HIST', 'SYS_DATA_CHANGE_LOG', 'SYS_ADMIN_ACTION_LOG', 'SYS_PII_ACCESS_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',
-                            'SYS_PII_ARCHIVE', 'SYS_RESERVED_KEY', 'SYS_VERIFICATION_CODE', 'SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR')}
+                            'SYS_PII_ARCHIVE', 'SYS_RETIRED_KEY', 'SYS_VERIFICATION_CODE', 'SYS_EXTERNAL_VENDOR', 'SYS_BUSINESS_CALENDAR')}
 PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
-CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
-CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
-CODE_PHASE.update({k: '2차' for k in [('RESERVED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
+CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
                    + [('VENDOR_TYPE_CD', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')]})  # SY-56 A, SY-57 A, SY-60 A
-CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', 'FREEBIE_ITEM_CD'): '2차', ('RESERVED_KEY_TYPE_CD', 'SUPPLY_ITEM_CD'): '2차', ('VENDOR_TYPE_CD', 'NON_SALE_ITEM_SUPPLIER'): '2차'})  # 창고 WC-126 A
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'FREEBIE_ITEM_CD'): '2차', ('RETIRED_KEY_TYPE_CD', 'SUPPLY_ITEM_CD'): '2차', ('VENDOR_TYPE_CD', 'NON_SALE_ITEM_SUPPLIER'): '2차'})  # 창고 WC-126 A
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '2차', ('ARCHIVE_REASON_CD', 'UNREFUNDED_DEPOSIT'): '2차'})
 CODE_PHASE.update({k: '2차' for k in [('TARGET_TABLE_NM', t) for t in ('SCM_SETTLEMENT_AFFILIATE', 'SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'SCM_SETTLEMENT_MONTHLY_CLOSING')]
-                   + [('RESERVED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
+                   + [('RETIRED_KEY_TYPE_CD', 'AFFILIATE_CD'), ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'), ('SUBJECT_TYPE_CD', 'AFFILIATE')]})  # SY-62 A, SY-63 A
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT')})  # SY-64 A
 CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for t in ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')})  # SY-68 A
 CODE_PHASE.update({k: '2차' for k in [('VENDOR_TYPE_CD', c) for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')]
-                   + [('RESERVED_KEY_TYPE_CD', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
+                   + [('RETIRED_KEY_TYPE_CD', c) for c in ('PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')]
                    + [('TARGET_TABLE_NM', t) for t in _SOU_ST] + [('SUBJECT_TYPE_CD', 'SUPPLIER')]})  # SY-66 A, SY-67 A
 CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-8 A: 값 차수는 기능 차수): 위 줄들은 결정 때 "2차"로 적었다. 차수 계획표(util/phase_plan.py)에 맞춰 3차(마케팅·고객 응대)·4차(공급망·정산) 값을 바꾼다.
 import os as _os2, sys as _sys2; _sys2.path.insert(0, _os2.path.join(_os2.path.dirname(_os2.path.abspath(__file__)), '..', 'util')); import phase_plan as _PP2
 CODE_PHASE.update({k: _PP2.PLAN[k[1]] for k in list(CODE_PHASE) if k[0] == 'TARGET_TABLE_NM' and k[1] in _PP2.PLAN})
-CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', c): '3차' for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')})
-CODE_PHASE.update({('RESERVED_KEY_TYPE_CD', c): '4차' for c in ('SUPPLY_ITEM_CD', 'AFFILIATE_CD', 'PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')})
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', c): '3차' for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')})
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', c): '4차' for c in ('SUPPLY_ITEM_CD', 'AFFILIATE_CD', 'PURCHASE_ORDER_NO', 'SUPPLIER_PAYMENT_NO')})
 CODE_PHASE.update({('VENDOR_TYPE_CD', c): '3차' for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')})
 CODE_PHASE.update({('VENDOR_TYPE_CD', c): '4차' for c in ('PRODUCTION_SUPPLIER', 'FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY')})  # NON_SALE_ITEM_SUPPLIER는 사은품(2차)부터 써서 2차
 CODE_PHASE.update({('ARCHIVE_REASON_CD', 'WITHDRAWN_INQUIRY'): '3차', ('ARCHIVE_REASON_CD', 'AFFILIATE_TAX_RECORD'): '4차', ('SUBJECT_TYPE_CD', 'AFFILIATE'): '4차', ('SUBJECT_TYPE_CD', 'SUPPLIER'): '4차'})
@@ -924,5 +927,5 @@ CONFIRM = [
  ('데이터 변경 대상 목록 [1차 닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 1차 남은 것 없음(SY-69 A). 회원 2차 13개는 회원 2차 컬럼 검토 때. 원래 내용: 1차 테이블에서 남은 것은 없다(상품 16 B 항목은 PC-326 A, 상품 마스터·창고·가격 이력 종료 일시는 SY-69 A로 더함). 회원 2차 항목 13개(환불 계좌, 체형, 알림 설정, 임직원 여부)는 회원 2차 컬럼 검토 때 컬럼 단위로 더한다 (회원 C-257 B, SY-26 A 넘김).', '`DATA_CHANGE_TARGET`'),
  ('관리자 테이블 이름', '`SYS_ADMIN_USER`·`SYS_ADMIN_SESSION`·`SYS_ADMIN_PERMISSION`은 관리자 도메인(AD-1~AD-22)의 후보 이름이다. 이름이 바뀌면 FK 문구를 고친다.', '`SYS_EXTERNAL_VENDOR`, `SYS_IP_ACCESS_EXCEPTION`, 로그 3개'),
  ('보유 사유 값 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 회원 그룹 `PII_RETENTION_REASON` 재사용으로 정함(SY-13 A). 원래 내용: 분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
- ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RESERVED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
+ ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]

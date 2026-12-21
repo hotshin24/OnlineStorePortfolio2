@@ -213,8 +213,8 @@ CREATED = dict(CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT='2026-10-2
 ID0 = {'STYLE': 1001, 'COLOR': 101, 'STYLE_COLOR': 2001, 'SKU': 5001, 'PRICE': 3001, 'MEDIA': 7001, 'DISPLAY': 4001, 'STOCK': 9001}
 # 테스트 데이터에서 그대로 가져오는 기준 테이블 (상품·거래 행은 가져오지 않음)
 KEEP = ['MBR_MEMBER', 'MBR_MEMBER_DETAIL', 'MBR_LOGIN_ACCOUNT', 'MBR_CONSENT', 'MBR_JOIN_ATTRIBUTION', 'MBR_MEMBER_GRADE_CHANGE_HIST',
-        'PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'SYS_EXTERNAL_VENDOR', 'PAY_PG_SETTING', 'SCM_LOCATION', 'INV_STOCK_GRADE_STANDARD',
-        'SYS_ADMIN_USER', 'SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER_SCOPE', 'SYS_ADMIN_PERMISSION_CHANGE_HIST']
+        'PRD_CATEGORY', 'PRD_BRAND', 'PRD_SEASON', 'PRD_COLOR', 'SYS_EXTERNAL_VENDOR', 'PAY_PG_SETTING', 'SCM_WAREHOUSE_LOCATION', 'INV_STOCK_GRADE_STANDARD',
+        'SYS_ADMIN_USER', 'SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER_SCOPE', 'SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST']
 BRAND_EN = {'MW': 'MONOWAVE', 'MWS': 'MONOWAVE STUDIO', 'MWA': 'MW ATELIER', 'MWL': 'MW LAB'}
 
 
@@ -256,8 +256,8 @@ SET_STYLE = ('Crew Neck Top and Trousers Set', 'Long Sleeve Crew Neck Top', 'Fol
 DEMO_SAFETY, DEMO_REORDER = 2, 4   # 데모 현재고와 "등급 없음" 기준의 안전 재고·리오더 기준
 
 def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
-    bloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 2)
-    iloc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
+    bloc = next(r for r in rows['SCM_WAREHOUSE_LOCATION'] if r['WAREHOUSE_ID'] == 2)
+    iloc = next(r for r in rows['SCM_WAREHOUSE_LOCATION'] if r['WAREHOUSE_ID'] == 1)
     orig = {r['STYLE_ID'] for r in rows['PRD_STYLE'][-len(STYLES):][:ORIG_STYLES]}
     orig_sc = {c['STYLE_COLOR_ID'] for c in rows['PRD_STYLE_COLOR'] if c['STYLE_ID'] in orig}
     orig_sku = {k['SKU_ID'] for k in rows['PRD_SKU'] if k['STYLE_COLOR_ID'] in orig_sc}
@@ -268,7 +268,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
 
     def stock(base, wid, loc, sku, normal, comp='SINGLE'):
         s = copy.deepcopy(base)
-        s.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=wid, LOCATION_ID=loc['LOCATION_ID'], SKU_ID=sku, NORMAL_QTY=normal, SOLD_OUT_AT=None, STOCK_COMPOSITION_TYPE_CD=comp)
+        s.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=wid, WAREHOUSE_LOCATION_ID=loc['WAREHOUSE_LOCATION_ID'], SKU_ID=sku, NORMAL_QTY=normal, SOLD_OUT_AT=None, STYLE_COMPOSITION_TYPE_CD=comp)
         rows['INV_STOCK'].append(s)
 
     for i, x in enumerate(rich + sold):
@@ -282,7 +282,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     sid, lid, pid = nxt('STYLE'), nxt('PRICE'), nxt('PRICE')
     st = copy.deepcopy(top)
     st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, STYLE_COMPOSITION_TYPE_CD='SET', PIECE_QTY=2, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None,
-              LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=price, CURRENT_DISCOUNT_RT=0, LOWEST_SALE_PRICE_AMT=price, LOWEST_PRICE_DISCOUNT_RT=0,
+              LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=price, CURRENT_DISCOUNT_RT=0, LOWEST_SALE_PRICE_AMT=price, MAX_DISPLAY_DISCOUNT_RT=0,
               CURRENT_PRICE_HIST_ID=pid, SALE_START_AT='2026-11-01 10:00:00', DISPLAY_START_AT='2026-11-01 10:00:00', FIRST_DISPLAYED_AT=None,
               PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
     rows['PRD_STYLE'].append(st)
@@ -299,7 +299,7 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
     sc = copy.deepcopy(tc)
     scid = nxt('STYLE_COLOR')
     sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, SORT_SN=1, SALE_STATUS_CD='READY', FIRST_SALE_STARTED_AT=None, FIRST_DISPLAYED_AT=None, DISPLAY_YN='Y',
-              CURRENT_SALE_PRICE_AMT=price, CURRENT_PRICE_HIST_ID=pid, COMPARE_BASE_PRICE_AMT=None, COMPARE_BASE_FROM_AT=None, PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
+              CURRENT_SALE_PRICE_AMT=price, CURRENT_PRICE_HIST_ID=pid, COMPARISON_BASE_PRICE_AMT=None, COMPARISON_PERIOD_START_AT=None, PRICE_CACHE_UPDATED_AT='2026-10-20 11:00:00')
     rows['PRD_STYLE_COLOR'].append(sc)
 
     def copy_media(c, types, title):
@@ -333,9 +333,9 @@ def add_busan_and_set(rows, tmpl, nxt, seq_by_item, req_init, basis_init):
         common = dict(SET_SKU_ID=k['SKU_ID'], COMPONENT_QTY=1, VERIFIED_AT='2026-10-21 16:00:00', VERIFIED_BY_ADMIN_USER_ID=9, BREAKDOWN_COMPONENT_TOTAL_QTY=0,
                       REPACK_COMPONENT_TOTAL_QTY=0, COMPONENT_PURCHASE_LINK_YN='Y', SET_PURCHASE_LINK_YN='Y', **CREATED)
         rows['PRD_SET_COMPONENT'] += [
-            dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='Long Sleeve Crew Neck Top', COMPONENT_PREVIEW_MEDIA_ID=preview[0], BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',
+            dict(common, COMPONENT_SKU_ID=t['SKU_ID'], PIECE_SN=1, COMPONENT_ROLE_CD='TOP', COMPONENT_DISPLAY_NM='Long Sleeve Crew Neck Top', COMPONENT_PREVIEW_STYLE_MEDIA_ID=preview[0], BREAKDOWN_LABEL_ACTION_CD='KEEP_LABEL',
                  REPACK_LABEL_ACTION_CD='COVER_UNIT_BARCODE', REPACK_WORK_SORT_SN=2, REPACK_WORK_INSTRUCTION_CN='소매를 안쪽으로 3단 접어 하의 위에 올린다.'),
-            dict(common, COMPONENT_SKU_ID=b['SKU_ID'], PIECE_SN=2, COMPONENT_ROLE_CD='BOTTOM', COMPONENT_DISPLAY_NM='Fold Over Trousers', COMPONENT_PREVIEW_MEDIA_ID=preview[1], BREAKDOWN_LABEL_ACTION_CD='APPLY_UNIT_LABEL',
+            dict(common, COMPONENT_SKU_ID=b['SKU_ID'], PIECE_SN=2, COMPONENT_ROLE_CD='BOTTOM', COMPONENT_DISPLAY_NM='Fold Over Trousers', COMPONENT_PREVIEW_STYLE_MEDIA_ID=preview[1], BREAKDOWN_LABEL_ACTION_CD='APPLY_UNIT_LABEL',
                  BREAKDOWN_LABEL_POSITION_CN='낱개 봉투 오른쪽 아래', REPACK_LABEL_ACTION_CD='REMOVE_UNIT_LABEL', REPACK_WORK_SORT_SN=1,
                  BREAKDOWN_WORK_INSTRUCTION_CN='세트 봉투에서 하의를 꺼내 낱개 봉투에 넣고 라벨을 붙인다.')]
 
@@ -357,7 +357,7 @@ def extra_members(rows):
         email, phone = 'member%d@monowave.test' % mid, '010-7000-%04d' % mid
         d.update(MEMBER_ID=mid, EMAIL_ENC='ENC(%s)' % email, EMAIL_HASH='HMAC(%s)' % email, MOBILE_PHONE_NUMBER_ENC='ENC(%s)' % phone,
                  MOBILE_PHONE_NUMBER_HASH='HMAC(%s)' % phone.replace('-', ''), MEMBER_NAME_BIRTH_DATE_HASH='HMAC(%s|%s)' % (nm, birth.replace('-', '')),
-                 MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH='HMAC(%s|%04d)' % (nm, mid), BIRTH_MONTH_DAY_VAL=birth[5:7] + birth[8:10], GENDER_CD=gender,
+                 MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH='HMAC(%s|%04d)' % (nm, mid), BIRTH_MONTH_DAY_VAL=birth[5:7] + birth[8:10], GENDER_CD=gender,
                  DEFAULT_DELIVERY_ADDRESS_ID=None, LAST_LOGIN_AT='2026-12-15 21:00:00', LAST_LOGIN_CHANNEL_CD=ch, LAST_IDENTITY_VERIFIED_AT=joined, **who)
         rows['MBR_MEMBER_DETAIL'].append(d)
         la = copy.deepcopy(base['MBR_LOGIN_ACCOUNT'][0])
@@ -366,7 +366,7 @@ def extra_members(rows):
         rows['MBR_LOGIN_ACCOUNT'].append(la)
         for c0 in base['MBR_CONSENT']:
             c = copy.deepcopy(c0)
-            c.update(CONSENT_ID=consent_id, MEMBER_ID=mid, CONSENT_CHANGED_AT=joined, CHANNEL_CD=ch, **who)
+            c.update(CONSENT_ID=consent_id, MEMBER_ID=mid, CONSENT_CHANGED_AT=joined, SALES_CHANNEL_CD=ch, **who)
             consent_id += 1
             rows['MBR_CONSENT'].append(c)
         j = copy.deepcopy(base['MBR_JOIN_ATTRIBUTION'][0])
@@ -380,9 +380,9 @@ def extra_members(rows):
         j['REFERRER_DOMAIN_VAL'] = ref
         rows['MBR_JOIN_ATTRIBUTION'].append(j)
         # 등급 변경 이력: 가입 1행과 (등급이 웰컴이 아니면) 월 배치 1행 (구현 IM-671 A)
-        rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1000 + mid * 2, MEMBER_ID=mid, NEW_GRADE_ID=1, CHANGE_REASON_CD='JOIN', CHANGED_AT=joined, **who))
+        rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1000 + mid * 2, MEMBER_ID=mid, AFTER_GRADE_ID=1, CHANGE_REASON_CD='JOIN', CHANGED_AT=joined, **who))
         if grade != 1:
-            rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1001 + mid * 2, MEMBER_ID=mid, EVALUATION_YM='202610', PREVIOUS_GRADE_ID=1, NEW_GRADE_ID=grade,
+            rows['MBR_MEMBER_GRADE_CHANGE_HIST'].append(dict(MEMBER_GRADE_CHANGE_HIST_ID=1001 + mid * 2, MEMBER_ID=mid, EVALUATION_YM='202610', BEFORE_GRADE_ID=1, AFTER_GRADE_ID=grade,
                 CHANGE_REASON_CD='BATCH', CHANGED_AT='2026-11-01 03:00:00', CREATED_BY_TYPE_CD='BATCH', CREATED_BY='MBR_GRADE_BATCH', CREATED_AT='2026-11-01 03:00:00'))
 
 
@@ -568,16 +568,16 @@ def build(src):
     tmpl['PRD_SKU'] = next(r for r in D['PRD_SKU'] if r['SKU_ID'] == 7)
     tmpl['LIST'] = next(r for r in D['PRD_PRICE_HIST'] if r['PRICE_HIST_ID'] == 15)
     tmpl['SALE'] = next(r for r in D['PRD_PRICE_HIST'] if r['PRICE_HIST_ID'] == 16)
-    tmpl['NOTICE'] = next(r for r in D['PRD_DISPLAY_CONTENT_HIST'] if r['DISPLAY_CONTENT_HIST_ID'] == 18)
+    tmpl['NOTICE'] = next(r for r in D['PRD_STYLE_DISPLAY_CONTENT_HIST'] if r['STYLE_DISPLAY_CONTENT_HIST_ID'] == 18)
     tmpl['MEDIA'] = next(r for r in D['PRD_STYLE_MEDIA'] if r['STYLE_MEDIA_ID'] == 1)
     tmpl['STOCK'] = next(r for r in D['INV_STOCK'] if r['STOCK_ID'] == 1)
     tmpl['OPENING'] = next(r for r in D['INV_STOCK_LEDGER'] if r['STOCK_LEDGER_REASON_CD'] == 'OPENING_STOCK')
     tmpl['REQUEST'] = next(r for r in D['PRD_PRICE_CHANGE_REQUEST'] if r['PRICE_CHANGE_REQUEST_ID'] == 9)
-    loc = next(r for r in rows['SCM_LOCATION'] if r['WAREHOUSE_ID'] == 1)
+    loc = next(r for r in rows['SCM_WAREHOUSE_LOCATION'] if r['WAREHOUSE_ID'] == 1)
     req_init, req_md = 801, 802  # 가격 변경 요청 2건: 최초 가격 등록(전 스타일), 12월 마크다운(할인 스타일)
     basis_init, basis_md = [], []
     for t in ('PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_PRICE_HIST', 'PRD_STYLE_MEDIA',
-              'PRD_DISPLAY_CONTENT_HIST', 'INV_STOCK'):
+              'PRD_STYLE_DISPLAY_CONTENT_HIST', 'INV_STOCK'):
         rows[t] = []
     ids = dict(ID0)
     seq_by_item = {}
@@ -606,7 +606,7 @@ def build(src):
         st = copy.deepcopy(tmpl['PRD_STYLE'])
         st.update(STYLE_ID=sid, STYLE_NO=style_no, STYLE_NM=name, CATEGORY_ID=small['CATEGORY_ID'], TARGET_GENDER_CD=gender,
                   LIST_PRICE_AMT=price, CURRENT_SALE_PRICE_AMT=sale, CURRENT_DISCOUNT_RT=md_pct or 0, LOWEST_SALE_PRICE_AMT=sale,
-                  LOWEST_PRICE_DISCOUNT_RT=md_pct or 0, MAX_DISCOUNT_RT=50, **CREATED)
+                  MAX_DISPLAY_DISCOUNT_RT=md_pct or 0, DISCOUNT_LIMIT_RT=50, **CREATED)
         at = launch[n]
         st.update(SALE_START_AT=at, DISPLAY_START_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
         rows['PRD_STYLE'].append(st)
@@ -662,7 +662,7 @@ def build(src):
             sc.update(STYLE_COLOR_ID=scid, STYLE_ID=sid, COLOR_ID=cm['COLOR_ID'], COLOR_DISPLAY_NM=disp, SORT_SN=ci + 1,
                       CURRENT_SALE_PRICE_AMT=sale, CURRENT_PRICE_HIST_ID=cur_sale_id, PRICE_CACHE_UPDATED_AT=st['PRICE_CACHE_UPDATED_AT'],
                       COLOR_HEX_VAL=None, SALE_STATUS_CHANGED_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
-            if md_pct: sc.update(COMPARE_BASE_PRICE_AMT=price, COMPARE_BASE_FROM_AT='2026-12-01 00:00:00')
+            if md_pct: sc.update(COMPARISON_BASE_PRICE_AMT=price, COMPARISON_PERIOD_START_AT='2026-12-01 00:00:00')
             # 착용 모델 (시안 Model [Wears], IM-417 A): 키와 착용 사이즈만 (상품 결정 26 B)
             h_cm, fit = model_wears((details.get(cname) or {}).get('items', {}).get('Model [Wears]'), sizes)
             sc.update(FITTING_MODEL_HEIGHT_CM_VAL=h_cm, FITTING_MODEL_WEIGHT_KG_VAL=None, FITTING_SIZE_CD=fit)
@@ -696,9 +696,9 @@ def build(src):
                 m = copy.deepcopy(tmpl['MEDIA'])
                 m.update(STYLE_MEDIA_ID=mid_, STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TYPE_CD=typ, MEDIA_TITLE_NM=f'{name} {disp} {j + 1}',
                          ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=os.path.basename(f), MIME_TYPE_VAL='image/webp',
-                         FILE_BYTE_SIZE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else (os.path.join(DS.GEN_DIR, f[10:]) if f.startswith('generated/') else os.path.join(src, f))), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', PIXEL_WIDTH_VAL=None, PIXEL_HEIGHT_VAL=None,
+                         FILE_SIZE_BYTE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else (os.path.join(DS.GEN_DIR, f[10:]) if f.startswith('generated/') else os.path.join(src, f))), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', WIDTH_PIXEL_VAL=None, HEIGHT_PIXEL_VAL=None,
                          FILE_RETAIN_UNTIL_AT=None, DELETED_BY_TYPE_CD=None, DELETED_BY=None, DELETED_AT=None, CAPTURED_AT=None,
-                         FOCAL_X_RT=None, FOCAL_Y_RT=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
+                         FOCAL_X_RATIO_VAL=None, FOCAL_Y_RATIO_VAL=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
                 rows['PRD_STYLE_MEDIA'].append(m)
                 if ci == 0 and f.startswith('thumbs/') and '_point' in f: story_media.setdefault('points', []).append(mid_)
                 if ci == 0 and typ == 'FABRIC_CLOSEUP': story_media['production'] = mid_
@@ -714,11 +714,11 @@ def build(src):
                 normal = 0 if h == 0 else (5 if h in (1, 2) else 8 + h * 2)
                 sk_st = copy.deepcopy(tmpl['STOCK'])
                 orderable = max(normal - 2, 0)
-                sk_st.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=1, LOCATION_ID=loc['LOCATION_ID'], SKU_ID=skid, NORMAL_QTY=normal, DEFECTIVE_QTY=0,
+                sk_st.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=1, WAREHOUSE_LOCATION_ID=loc['WAREHOUSE_LOCATION_ID'], SKU_ID=skid, NORMAL_QTY=normal, DEFECTIVE_QTY=0,
                              INSPECTION_PENDING_QTY=0, HOLD_QTY=0, RESERVED_QTY=0, ALLOCATED_QTY=0, SAFETY_STOCK_QTY=DEMO_SAFETY, SAFETY_STOCK_MANUAL_YN='N',
-                             SAFETY_STOCK_MANUAL_END_DT=None, REORDER_POINT_QTY=DEMO_REORDER, FIRST_SELLABLE_AT='2026-11-01 00:00:00',
+                             SAFETY_STOCK_MANUAL_END_DT=None, REORDER_POINT_QTY=DEMO_REORDER, FIRST_GENERAL_ORDERABLE_AT='2026-11-01 00:00:00',
                              SOLD_OUT_AT='2026-11-01 00:00:00' if orderable == 0 else None, STOCK_GRADE_CANDIDATE_CD=None,
-                             STOCK_GRADE_CANDIDATE_MONTH_CNT=None, STOCK_QUANTITY_CHANGED_AT='2026-11-01 00:00:00', LAST_INBOUND_AT='2026-10-30 15:00:00',
+                             STOCK_GRADE_CANDIDATE_MONTH_CNT=None, STOCK_QUANTITY_CHANGED_AT='2026-11-01 00:00:00', LAST_PRODUCTION_INBOUND_AT='2026-10-30 15:00:00',
                              LAST_OUTBOUND_AT=None, CREATED_AT='2026-10-30 15:00:00')
                 rows['INV_STOCK'].append(sk_st)
         # 상세 이야기 콘텐츠 (상품 PC-357 A, 구현 IM-438 A·IM-439 B·IM-441 A)
@@ -730,14 +730,14 @@ def build(src):
         nt = copy.deepcopy(tmpl['NOTICE'])
         group = small['ITEM_NOTICE_GROUP_CD']
         nt.update(DISPLAY_START_AT=at, CREATED_AT=at)
-        nt.update(DISPLAY_CONTENT_HIST_ID=nxt('DISPLAY'), STYLE_ID=sid, ITEM_NOTICE_GROUP_CD=group, CONTENT_HASH=f'SHA256(demo_{style_no}_notice_v1)',
+        nt.update(STYLE_DISPLAY_CONTENT_HIST_ID=nxt('DISPLAY'), STYLE_ID=sid, ITEM_NOTICE_GROUP_CD=group, CONTENT_HASH=f'SHA256(demo_{style_no}_notice_v1)',
                   CONTENT_JSON=json.dumps(dict(
                       [('품목군', group)] + ([('소재', comp)] if comp else []) + [('색상', ', '.join(notice_colors))]
                       + ([('치수', ', '.join(sizes))] if sizes != ['FREE'] else ([('크기', first['items']['Dimensions'])] if first['items'].get('Dimensions') else []))
                       + [('제조자', 'MONOWAVE Co., Ltd.'), ('제조국', made or 'Korea'), ('제조연월', '2026-09'),
                          ('세탁방법 및 취급 시 주의사항', 'See care symbols' if large not in ('SHOES', 'BAG') else 'Keep away from water and direct sunlight'),
                          ('품질보증기준', '1 year from purchase'), ('A/S 책임자와 전화번호', 'Customer Service 1588-0000')]), ensure_ascii=False))
-        rows['PRD_DISPLAY_CONTENT_HIST'].append(nt)
+        rows['PRD_STYLE_DISPLAY_CONTENT_HIST'].append(nt)
     # 코디 품번 (STYLE INFO, IM-439 B): 자기 자신 + 같은 성별(공용 포함)의 다른 대분류 상품 3개, 대분류 순서 고정, 스타일 번호로 돌려 고름
     order_l = ['OUTER', 'TOP', 'BOTTOM', 'DRESS', 'SHOES', 'BAG', 'ACC']
     for sid_, no_, gd, lg, ct_, sto in stories:
@@ -755,12 +755,12 @@ def build(src):
         for w in (1, 2):
             if (k['SKU_ID'], w) in have_st: continue
             z = copy.deepcopy(have_st[(k['SKU_ID'], 3 - w)])
-            z.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=w, LOCATION_ID=None, NORMAL_QTY=0, SAFETY_STOCK_QTY=DEMO_SAFETY, REORDER_POINT_QTY=DEMO_REORDER, FIRST_SELLABLE_AT=None,
-                     SOLD_OUT_AT=None, LAST_INBOUND_AT=None, LAST_OUTBOUND_AT=None, STOCK_GRADE_CD=None, STOCK_GRADE_EVAL_YM=None)
+            z.update(STOCK_ID=nxt('STOCK'), WAREHOUSE_ID=w, WAREHOUSE_LOCATION_ID=None, NORMAL_QTY=0, SAFETY_STOCK_QTY=DEMO_SAFETY, REORDER_POINT_QTY=DEMO_REORDER, FIRST_GENERAL_ORDERABLE_AT=None,
+                     SOLD_OUT_AT=None, LAST_PRODUCTION_INBOUND_AT=None, LAST_OUTBOUND_AT=None, STOCK_GRADE_CD=None, STOCK_GRADE_EVALUATION_YM=None)
             rows['INV_STOCK'].append(z)
     # 등급은 2차 월 배치가 매긴다: 1차 데모 현재고는 모두 등급 없음 (재고 IC-317 A, 구현 IM-632 A)
     for x in rows['INV_STOCK']:
-        x.update({c: None for c in ('STOCK_GRADE_CD', 'STOCK_GRADE_EVAL_YM', 'STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})
+        x.update({c: None for c in ('STOCK_GRADE_CD', 'STOCK_GRADE_EVALUATION_YM', 'STOCK_GRADE_CANDIDATE_CD', 'STOCK_GRADE_CANDIDATE_MONTH_CNT')})
         assert (x['SAFETY_STOCK_QTY'], x['REORDER_POINT_QTY']) == (DEMO_SAFETY, DEMO_REORDER), x
     # 수량이 있는 현재고마다 기초 재고 원장 1행 (재고 IC-83 A·IC-547 A): 원장 합계 = 현재고. 원장 번호는 DB가 매긴다
     rows['INV_STOCK_LEDGER'] = []
@@ -768,8 +768,8 @@ def build(src):
         if not (x['NORMAL_QTY'] or x['DEFECTIVE_QTY']): continue
         g = copy.deepcopy(tmpl['OPENING'])
         g.pop('STOCK_LEDGER_ID', None)
-        g.update(STOCK_ID=x['STOCK_ID'], LEDGER_KEY_VAL=f"OPENING:{x['STOCK_ID']}", BUSINESS_DT=x['LAST_INBOUND_AT'][:10], NORMAL_DELTA_QTY=x['NORMAL_QTY'],
-                 DEFECTIVE_DELTA_QTY=x['DEFECTIVE_QTY'], CREATED_AT=x['LAST_INBOUND_AT'])
+        g.update(STOCK_ID=x['STOCK_ID'], LEDGER_KEY_VAL=f"OPENING:{x['STOCK_ID']}", BUSINESS_DT=x['LAST_PRODUCTION_INBOUND_AT'][:10], NORMAL_DELTA_QTY=x['NORMAL_QTY'],
+                 DEFECTIVE_DELTA_QTY=x['DEFECTIVE_QTY'], CREATED_AT=x['LAST_PRODUCTION_INBOUND_AT'])
         assert set(g) <= {c[0] for c in T['INV_STOCK_LEDGER']['cols']}, set(g)   # 없는 컬럼은 INSERT에서 조용히 빠지므로
         rows['INV_STOCK_LEDGER'].append(g)
     r1 = copy.deepcopy(tmpl['REQUEST'])
@@ -781,7 +781,7 @@ def build(src):
               MAX_REQUESTED_DISCOUNT_RT=max(b['최대 할인율'] for b in basis_md), APPROVAL_BASIS_JSON=json.dumps(basis_md, ensure_ascii=False))
     rows['PRD_PRICE_CHANGE_REQUEST'] = [r1, r2]
     order = KEEP + ['PRD_PRICE_CHANGE_REQUEST', 'PRD_STYLE', 'PRD_STYLE_CONTENT', 'PRD_STYLE_SALE_DETAIL', 'PRD_PRICE_HIST', 'PRD_STYLE_COLOR', 'PRD_SKU', 'PRD_STYLE_MEDIA',
-                    'PRD_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'INV_STOCK', 'INV_STOCK_LEDGER']
+                    'PRD_STYLE_DISPLAY_CONTENT_HIST', 'PRD_SET_COMPONENT', 'INV_STOCK', 'INV_STOCK_LEDGER']
     image_list += [(f, f'editorial/{f}') for fs in EDITORIAL.values() for f in fs]
     image_list += [(f, f'editorial/{f}') for f in HOME_EDITORIAL]
     # 생성한 핏 가이드 사진 (db/demo/generated/fit, 있을 때만)

@@ -7,7 +7,7 @@ from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, REUSE, JSON_CODES, CONFIRM
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('상품', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
-def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
 _order = [n for g, ns in TABLE_GROUPS for n in ns]
@@ -83,15 +83,15 @@ for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].va
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 def full_cols(t):
@@ -130,7 +130,7 @@ body = ('<h1>상품 도메인 테이블 이름 (검토용)</h1>'
 body += ('<h2>공통 사항</h2><ul>'
          f'<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 가장 긴 테이블 이름은 ' + ', '.join(f'<code>{t["t"]}</code>({len(t["t"])}자)' for t in longest) + '.</li>'
          '<li>대리 PK는 <code>AUTO_INCREMENT</code> (MY-1 A). 복합 PK 테이블(스타일 사용 원단, 세트 구성, 연관 상품, 일별 판매 집계, 회원 재입고 알림)과 스타일 PK를 공유하는 상세 콘텐츠는 <code>AUTO_INCREMENT</code> 없음. 검색 색인 아웃박스는 파티션 키를 넣은 복합 PK (이벤트 ID, 생성 일시)다 (PC-116 A).</li>'
-         '<li>2026-11-24 컬럼 검토(G-1, M-1~M-13)로 28개에서 16개로 줄였고, 법률 검토 L18 C로 기능성 표시 테이블을 더해 17개다. 혼용률·세탁 기호·실측·태그는 JSON 컬럼, 안전 인증·구매 수량 제한은 스타일 컬럼으로 합쳤고, 검수 결과는 <code>SYS_STATUS_HIST</code>, 검색 동의어는 검색 엔진, 비판매 품목은 재고·창고 도메인으로 옮겼으며, 품번 채번 테이블과 사이즈 추천 결과 테이블은 두지 않는다(품번 재사용은 <code>SYS_RESERVED_KEY</code>로 막음, PC-122 A). 그 뒤 상세 콘텐츠(PC-93 A), 세트 구성(PC-105 A), 가격 종료 변경(PC-120 A) 등을 더해 지금은 ' + str(len(T)) + '개다. 기록은 <code>상품_컬럼검토_결정.pdf</code>.</li>'
+         '<li>2026-11-24 컬럼 검토(G-1, M-1~M-13)로 28개에서 16개로 줄였고, 법률 검토 L18 C로 기능성 표시 테이블을 더해 17개다. 혼용률·세탁 기호·실측·태그는 JSON 컬럼, 안전 인증·구매 수량 제한은 스타일 컬럼으로 합쳤고, 검수 결과는 <code>SYS_STATUS_HIST</code>, 검색 동의어는 검색 엔진, 비판매 품목은 재고·창고 도메인으로 옮겼으며, 품번 채번 테이블과 사이즈 추천 결과 테이블은 두지 않는다(품번 재사용은 <code>SYS_RETIRED_KEY</code>로 막음, PC-122 A). 그 뒤 상세 콘텐츠(PC-93 A), 세트 구성(PC-105 A), 가격 종료 변경(PC-120 A) 등을 더해 지금은 ' + str(len(T)) + '개다. 기록은 <code>상품_컬럼검토_결정.pdf</code>.</li>'
          '<li>파티션은 검색 색인 아웃박스 하나만 둔다 (월 단위 <code>RANGE COLUMNS</code>, Event Scheduler가 3개월 앞서 추가, <code>MAXVALUE</code> 안전 파티션, PC-116 A). MySQL 파티션 테이블은 FK를 걸 수 없어 표시 내용 이력(PC-114 B)과 일별 판매 집계(PC-115 B)는 파티션을 없애고 FK를 지킨다 (MY-7 A).</li>'
          '<li>관리 분류(상품 결정 4), 브랜드(20), 시즌(10), 컬러(21), 원단(24)은 스타일이 1:N으로 참조하는 내부 기준 정보라 테이블로 둔다 (컬러·시즌은 컬럼 검토 M-10 A, M-11 A로 유지).</li>'
          '<li><code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
@@ -176,7 +176,7 @@ for i, t in enumerate(T, 1):
         on = (t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)) and (t['t'], p) not in UNCONFIRMED_COLS  # 확정 그룹에 나중에 더한 컬럼, 확정 뒤 뜻이 바뀐 컬럼은 비움 (PC-95 B, PC-120 A·PC-123 A)
         if kind == 'b' and (t['t'], p) in PHASE_COL_BASIS: ds = (ds + ' ' if ds else '') + f'({_use(t["t"], p)}부터 사용, {PHASE_COL_BASIS[(t["t"], p)]}, 차수-8 A)'
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
-        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty, t['t']))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on2(t['t'], on) or (c1(t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) and (t['t'], p) not in P1_UNCONFIRMED_COLS)) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')

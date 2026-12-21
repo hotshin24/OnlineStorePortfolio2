@@ -9,7 +9,7 @@ from col_review import C as _PYC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('결제', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (2026-12-04 도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A: 정확 비교 문자 컬럼은 utf8mb4_bin (타입 칸에 BIN)
-def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 NPYC = len([c for c in _PYC if ' ' not in c[0]])  # 재확인 항목(PYC-92 재확인)은 세지 않는다
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -78,25 +78,27 @@ for _t, _g in CONFIRMED_GROUPS: assert any(t['t'] == _t and _g in t['grp_of'].va
 assert CONFIRMED_TABLES <= {t['t'] for t in T}
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
+_PII40 = {'MBR_MEMBER', 'PAY_PAYMENT', 'PAY_PAYMENT_REFUND', 'PAY_CASH_RECEIPT', 'DLV_SHIPMENT'}  # 명명 NS-100: 1차 보유 테이블의 보유 사유 VARCHAR(40)
+_p40 = lambda t, xs: [x[:3] + ('VARCHAR(40)',) + x[4:] if x[0] == 'PII_RETENTION_REASON_CD' and t['t'] in _PII40 else x for x in xs]
 PII = [
  ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7).'),
- ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','행의 법정 보유 사유에 따른 기산일 (대금 결제 기록은 거래일, 국세 증빙은 법정 신고 기한). 이름은 후보 (8-6 A).'),
- ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','max(이 행의 법정 기한, 주문의 파기 예정일) (8-6 A). 지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).'),
+ ('PII_RETENTION_BASE_DT','개인정보 보유 기산일','Personal Information Retention Base Date','DATE','Y','','','행의 법정 보유 사유에 따른 기산일 (대금 결제 기록은 거래일, 국세 증빙은 법정 신고 기한). (8-6 A).'),
+ ('PII_RETENTION_END_DT','개인정보 보유 만료일','Personal Information Retention End Date','DATE','Y','','','개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다. max(이 행의 법정 기한, 주문의 파기 예정일) (8-6 A). 지나면 일 배치가 개인정보 컬럼만 NULL (선행 7).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','',''),
 ]
 def full_cols(t):
-    return [(x, 'b') for x in t['cols']] + ([(x, 's') for x in PII] if t['pii'] else []) + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
+    return [(x, 'b') for x in t['cols']] + ([(x, 's') for x in _p40(t, PII)] if t['pii'] else []) + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)'
 # ---------------- 1. 테이블 이름 (후보)
 rows = ''
@@ -144,8 +146,8 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
         '· 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 코드 컬럼에는 코드 문자열을 저장한다. 값 행의 <b>관련 정보</b>는 그 값일 때 함께 채우거나 확인하는 컬럼이다 (회원 정의서와 같은 방식, <code>pay/related.py</code>, 2026-12-05).<br>'
         f'· <b>굵은 번호</b>: PG사에서 오는 값 ({len(PG_SOURCED)}개). PG 응답·웹훅·거래 파일·차지백 통보로 받거나(PG를 거쳐 온 카드사·국세청 값 포함), PG 계약서·코드표에서 옮겨 적는 값이다. 카드사 가맹점번호는 카드사 직가맹 계약서에서 온다.<br>'
-        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 결제 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 이후인 FK(환불 요청·결제 취소의 <code>ORDER_CHANGE_HIST_ID</code>, 결제 취소의 <code>CHARGEBACK_ID</code>)는 차수 칸에 "1차"로 적고, 컬럼과 CHECK는 1차에 만들며 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.'
-        f' PG 설정의 코드 대응 컬럼 4개(<code>PG_CODE_GROUP_CD</code>, <code>PG_CODE_VAL</code>, <code>STANDARD_CODE_VAL</code>, <code>OUTBOUND_USE_YN</code>)는 1차에 만들고 코드 대응 행은 2차부터 쓴다(PYC-99 B, 1차-9 B). 차수 칸은 "1차"로 적는다(2026-12-05 사용자 지시).<br>'
+        f'· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다(차수 표시는 확정이 아님). 결제 1차 테이블 {len(PHASE)}개: ' + ', '.join(f'<code>{x}</code>' for x in PHASE) + ' (1차 범위 2026-11-28, 1차-9 B 2026-11-30). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 이후인 FK(환불 요청·결제 취소의 <code>ADDRESS_CHANGE_ORDER_RECORD_ID</code>, 결제 취소의 <code>CHARGEBACK_ID</code>)는 차수 칸에 "1차"로 적고, 컬럼과 CHECK는 1차에 만들며 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 2026-12-05 사용자 지시로 "(FK 2차)" 표시를 지움). 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정하고, 지금은 테이블 차수로 표시했다.'
+        f' PG 설정의 코드 대응 컬럼 4개(<code>PG_CODE_GROUP_CD</code>, <code>PG_CODE_RAW_VAL</code>, <code>STANDARD_CODE_VAL</code>, <code>OUTBOUND_USE_YN</code>)는 1차에 만들고 코드 대응 행은 2차부터 쓴다(PYC-99 B, 1차-9 B). 차수 칸은 "1차"로 적는다(2026-12-05 사용자 지시).<br>'
         '· 정렬은 지시 규칙 8 (테이블 그룹은 남색 제목, 컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝. 그룹 구성과 순서도 제안이다.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
@@ -196,7 +198,7 @@ for i, t in enumerate(T, 1):
         on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
         cls = ' class="sys"' if kind == 's' else (' class="cf"' if '[확인' in ds + ck + en else '')
         no = f'<b style="font-weight:800;color:#111">{i}-{k}</b>' if kind == 'b' and (t['t'], p) in PG_SOURCED else f'{i}-{k}'
-        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+        secs += (f'<tr{cls}><td class="n">{no}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty, t['t']))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(cf(on, t['t'], cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) and not (kind == 'b' and (t['t'], p) in UNCONFIRMED_COLS)) + phcell(cphase(t['t'], p) if kind == 'b' else tphase(t['t'])) + '<td class="memo"></td></tr>')
         secs += reuse_row
         for vi, v in enumerate(vals, 1):

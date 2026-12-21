@@ -7,7 +7,7 @@ from col_review import C as _AC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('고객센터', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
 from mysql import binary_collation as _bin  # MY-5 A
-def tyb(p, ty): return ty + ' BIN' if _bin(p, ty) else ty
+def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 NAC = len(_AC)
 OUT = sys.argv[1]
 _by = {t['t']: t for t in T}
@@ -24,8 +24,8 @@ for t in T:
     for c in t['cols']: assert len(c) == 8, (t['t'], c[0])
 PII = [  # 1:1 문의·상품 Q&A (선행 7, CL-80 A)
  ('PII_RETENTION_REASON_CD','개인정보 보유 사유 코드','Personal Information Retention Reason Code','VARCHAR(30)','Y','','CK (값 목록)','`SYS_CODE` 보유 기간 코드 (선행 결정 7). 값은 회원 그룹 `PII_RETENTION_REASON`(1007)의 문의·상품 Q&A `INQUIRY_RECORD`(36개월) 재사용. 그 값의 기산 `ATTR`은 지금 "작성일"이라 종료일로 바꾸는 것은 회원 넘김 (CL-80 A).'),
- ('PII_RETENTION_BASE_DT','개인정보 보유 기간 기산 일자','Personal Information Retention Base Date','DATE','Y','','','1:1 문의는 종료 일자, 상품 Q&A는 마지막 답변 일자(답변이 없으면 작성 일자) (CL-80 A). 재문의로 다시 열리면 비우고 다시 종료될 때 채운다. 이름은 후보.'),
- ('PII_RETENTION_END_DT','개인정보 파기 예정 일자','Personal Information Retention End Date','DATE','Y','','','기산 + 3년. 지나면 일 배치 `CLM_INQUIRY_PURGE`가 내용·연락처를 NULL로 바꾼다 (선행 7, CL-80 A, 배치 넘김).'),
+ ('PII_RETENTION_BASE_DT','개인정보 보유 기산일','Personal Information Retention Base Date','DATE','Y','','','1:1 문의는 종료 일자, 상품 Q&A는 마지막 답변 일자(답변이 없으면 작성 일자) (CL-80 A). 재문의로 다시 열리면 비우고 다시 종료될 때 채운다.'),
+ ('PII_RETENTION_END_DT','개인정보 보유 만료일','Personal Information Retention End Date','DATE','Y','','','개인정보 보유 기간의 마지막 날. 만료일을 직접 기준으로 사용하는 경우 다음 날부터 파기 대상에 포함된다. 실제 파기 기준과 처리 방식은 테이블별 확정 정책을 따른다. 기산 + 3년. 지나면 일 배치 `CLM_INQUIRY_PURGE`가 내용·연락처를 NULL로 바꾼다 (선행 7, CL-80 A, 배치 넘김).'),
  ('PII_PURGED_AT','개인정보 파기 완료 일시','Personal Information Purged At',TS,'Y','','','파기 배치가 내용을 비운 시각.'),
 ]
 CODES = dict(CODES); CODES['PII_RETENTION_REASON_CD'] = [('INQUIRY_RECORD', '문의·상품 Q&A', 'Inquiry Record', '회원 28-11. 전자상거래법 시행령 6조, 3년. 기산은 종료일 (CL-80 A, 회원 넘김)', 1)]
@@ -58,15 +58,15 @@ def vphase(t, c, v): return CODE_PHASE.get((c, v), cphase(t, c))
 def phcell(p): return f'<td class="ph{" p1" if p.startswith("1차") else ""}">{p.split(" ")[0]}</td>'  # "2차 생성 (4차 사용)"은 칸에 2차만, 쓰는 차수는 설명에
 SYS = [
  ('CREATED_BY_TYPE_CD','생성 행위자 유형 코드','Created By Actor Type Code','VARCHAR(20)','N','','CK (행위자 유형 6개)','MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).'),
- ('CREATED_BY','생성 행위자 식별자','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID 등. 회원 문의·Q&A는 `MEMBER`, 비회원 문의는 `GUEST` + 문의 번호, 상담원 답변·전화 접수·FAQ·템플릿·법정 문서는 `ADMIN`, 시스템 메시지는 그 처리 트랜잭션의 행위자, 자동 종료·기한 감시·파기·파일 정리는 `BATCH` + 작업 코드 (선행 8).'),
+ ('CREATED_BY','생성 행위자 식별 값','Created By Actor Identifier','VARCHAR(100)','N','','','유형에 따른 회원 ID, 관리자 ID 등. 회원 문의·Q&A는 `MEMBER`, 비회원 문의는 `GUEST` + 문의 번호, 상담원 답변·전화 접수·FAQ·템플릿·법정 문서는 `ADMIN`, 시스템 메시지는 그 처리 트랜잭션의 행위자, 자동 종료·기한 감시·파기·파일 정리는 `BATCH` + 작업 코드 (선행 8).'),
  ('CREATED_AT','행 생성 일시','Created At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
  ('UPDATED_BY_TYPE_CD','최종 수정 행위자 유형 코드','Updated By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','수정 전에는 NULL (규칙 1).'),
- ('UPDATED_BY','최종 수정 행위자 식별자','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
+ ('UPDATED_BY','최종 수정 행위자 식별 값','Updated By Actor Identifier','VARCHAR(100)','Y','','','수정 전에는 NULL (규칙 1).'),
  ('UPDATED_AT','행 최종 수정 일시','Updated At',TS,'Y','','','수정 전에는 NULL (규칙 1).'),
 ]
 DEL = [
  ('DELETED_BY_TYPE_CD','삭제 행위자 유형 코드','Deleted By Actor Type Code','VARCHAR(20)','Y','','CK (행위자 유형 6개)','논리 삭제 테이블만 (선행 결정 4).'),
- ('DELETED_BY','삭제 행위자 식별자','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
+ ('DELETED_BY','삭제 행위자 식별 값','Deleted By Actor Identifier','VARCHAR(100)','Y','','',''),
  ('DELETED_AT','논리 삭제 일시','Deleted At',TS,'Y','','','NULL이면 삭제되지 않은 행. 조회 시 `DELETED_AT IS NULL`.'),
 ]
 def full_cols(t):
@@ -113,7 +113,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 신고 사유는 숨김 사유 그룹을 재사용하고 값 행을 펼친다.<br>'
         '· 정책값(재문의 기간, 자동 종료, 만족도 기간, 기한 알림, 첨부 한도, 민감 증빙 보관, 개인정보 요구 기한)은 공통코드 <code>INQUIRY_POLICY</code> 그룹에 있다 (CM-15 A). 문의 유형은 컬럼 없는 그룹 <code>INQUIRY_TYPE</code> (CL-75 A).<br>'
         '· 테이블 간 조건(회원 주문 소유, 신고 내역 주문 상품 소속, 캐시, 가리키는 행 검사)은 애플리케이션 검사 + 매일 검증으로 지킨다.<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 7개 테이블 모두 3차 (CL-85 A, 차수-5 B). 주문 상태 이력 <code>CS_INQUIRY_ID</code>는 1차에 컬럼만 있다.<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 7개 테이블 모두 3차 (CL-85 A, 차수-5 B). 주문 상태 이력 <code>SOURCE_INQUIRY_ID</code>는 1차에 컬럼만 있다.<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'
@@ -140,7 +140,7 @@ for i, t in enumerate(T, 1):
         on = t['t'] in CONFIRMED_TABLES or (kind == 'b' and (t['t'], g) in CONFIRMED_GROUPS)
         cls = ' class="sys"' if kind in ('s', 'p') else (' class="cf"' if '[확인' in ds + ck + en else '')
         ph = cphase(t['t'], p) if kind == 'b' else tphase(t['t'])
-        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty))}</td>'
+        secs += (f'<tr{cls}><td class="n">{i}-{k}</td><td class="p">{pn(p)}</td><td>{ln1(ko, en)}</td><td class="ty">{il(tyb(p, ty, t['t']))}</td>'
                  f'<td class="n">{nl}</td><td class="p">{il(df)}</td><td class="wr">{il(ck)}</td><td>{il(ds)}</td>' + ckcell(on) + phcell(ph) + '<td class="memo"></td></tr>')
         for vi, v in enumerate(vals, 1):
             _c = 'cv' + (' first' if vi == 1 else '') + (' last' if vi == len(vals) else '')

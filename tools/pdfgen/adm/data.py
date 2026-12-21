@@ -28,15 +28,15 @@ def grant_cols(what):
    '이 시각부터 효력이 있다. 기본은 부여 시각. 마감 기간에만 주는 임시 권한은 미래 시각도 된다 (AD-11 A).'),
   ('VALID_TO_AT', f'{what} 유효 종료 일시', f'{what} Valid To At'.replace('역할', 'Role').replace('담당 범위', 'Scope'), TS, 'Y', '', 'CK (테이블 수준)',
    'NULL이면 기한 없음. 이 시각이 지나면 행을 고치지 않아도 효력이 없다 (AD-11 A, 5조 2항을 사람 손에 맡기지 않음). 값이 있으면 유효 시작보다 뒤 (CHECK).'),
-  ('GRANTED_BY_ADMIN_USER_ID', f'{what} 부여 관리자 식별 번호', f'{what} Granted By Administrator Identifier'.replace('역할', 'Role').replace('담당 범위', 'Scope'), ID, 'Y', '', 'FK → `SYS_ADMIN_USER`',
+  ('GRANTED_BY_ADMIN_USER_ID', f'{what} 부여 관리자 ID', f'{what} Granted By Administrator Identifier'.replace('역할', 'Role').replace('담당 범위', 'Scope'), ID, 'Y', '', 'FK → `SYS_ADMIN_USER`',
    '부여한 관리자. 본인에게 부여할 수 없다(애플리케이션 검사, AD-12 A). Flyway 시드 행(최고 관리자 첫 계정)만 NULL.'),
   ('REVOKED_AT', f'{what} 회수 일시', f'{what} Revoked At'.replace('역할', 'Role').replace('담당 범위', 'Scope'), TS, 'Y', '', '',
    '회수는 행을 지우지 않고 이 값을 채운다 (AD-11 A). 효력 판단: 회수되지 않았고 지금이 유효 기간 안. 회수됐거나 유효 종료가 지난 행은 1년 뒤 일 배치가 지운다(법정 기록은 권한 변경 이력 3년, AD-20 A).'),
-  ('REVOKED_BY_ADMIN_USER_ID', f'{what} 회수 관리자 식별 번호', f'{what} Revoked By Administrator Identifier'.replace('역할', 'Role').replace('담당 범위', 'Scope'), ID, 'Y', '', 'FK → `SYS_ADMIN_USER`',
+  ('REVOKED_BY_ADMIN_USER_ID', f'{what} 회수 관리자 ID', f'{what} Revoked By Administrator Identifier'.replace('역할', 'Role').replace('담당 범위', 'Scope'), ID, 'Y', '', 'FK → `SYS_ADMIN_USER`',
    '회수한 관리자. 퇴사 처리 트랜잭션(AD-7 A)은 퇴사를 처리한 관리자.'),
-  cd('REVOKE_REASON_CD', f'{what} 회수 사유 코드', f'{what} Revoke Reason Code'.replace('역할', 'Role').replace('담당 범위', 'Scope'), 'Y',
+  cd('REVOCATION_REASON_CD', f'{what} 회수 사유 코드', f'{what} Revoke Reason Code'.replace('역할', 'Role').replace('담당 범위', 'Scope'), 'Y',
      '회수 일시와 함께 NULL / NOT NULL (CHECK, AD-11 A).'),
-  ('REVOKE_REASON_CN', f'{what} 회수 상세 사유', f'{what} Revoke Reason Content'.replace('역할', 'Role').replace('담당 범위', 'Scope'), 'VARCHAR(334)', 'Y', '', '',
+  ('REVOCATION_REASON_CN', f'{what} 회수 상세 사유', f'{what} Revoke Reason Content'.replace('역할', 'Role').replace('담당 범위', 'Scope'), 'VARCHAR(334)', 'Y', '', '',
    '회수 사유가 `OTHER`이면 필수 (CHECK). 예: 12월 마감 업무 종료.'),
     ]
 
@@ -51,14 +51,14 @@ table(t='SYS_ADMIN_USER', ko='관리자 계정', en='Administrator User',
  part='없음', keep='퇴사 다음 날 연락처 파기 (개인정보 보유 컬럼, 정책값 0일, AD-7 A, AD-27 A). 행·이름·사번·로그인 ID는 다른 도메인 기록과 법정 기록이 가리키는 동안 남긴다 (AD-28 A)', pii=True,
  cols=[
  ('식별', [
-  ('ADMIN_USER_ID','관리자 고유 식별 번호','Administrator User Unique Identifier',ID,'N','','PK',
+  ('ADMIN_USER_ID','관리자 ID','Administrator User Unique Identifier',ID,'N','','PK',
    '다른 도메인 행위자 컬럼(`CREATED_BY` 등)에는 유형 `ADMIN`과 이 번호를 문자로 넣는다 (선행 8).'),
-  ('LOGIN_ID','관리자 로그인 ID','Administrator Login Identifier','VARCHAR(50)','N','','UK, CK (형식)',
+  ('LOGIN_ID','로그인 ID','Administrator Login Identifier','VARCHAR(50)','N','','UK, CK (형식)',
    '사람이 로그인할 때 쓰는 이름. 영문 소문자·숫자·점·밑줄 4~50자 (CK `REGEXP_LIKE(LOGIN_ID, \'^[a-z0-9._]{4,50}$\', \'c\')`). '
    '행을 지우지 않으므로 퇴사자 ID도 UK가 재사용을 막는다 (AD-2 A). 예: `md.kim`.'),
   ('EMPLOYEE_NO','사번','Employee Number','VARCHAR(20)','N','','UK',
    '인사 시스템의 사번. 로그인 ID와 따로 둔다 (AD-2 A). 예: `E20210034`.'),
-  ('ADMIN_NM','관리자 이름','Administrator Name','VARCHAR(34)','N','','',
+  ('ADMIN_NM','관리자 실명','Administrator Name','VARCHAR(34)','N','','',
    '실명. 평문 + 저장 암호화 (회원 C-72와 같음). 작업 로그·다른 도메인 기록(승인자·처리자 등)을 사람으로 읽을 때 필요해 퇴사 뒤에도 계정 행과 함께 남긴다. 그 기록이 남아 있는 동안 처리 목적이 끝나지 않는다 (AD-7 A, AD-28 A, 개인정보 보호법 21조 1항)'),
  ]),
  ('상태', [
@@ -76,7 +76,7 @@ table(t='SYS_ADMIN_USER', ko='관리자 계정', en='Administrator User',
    '알림용 회사 이메일. 회원과 같은 방식 (선행 5, AD-3 A). 파기 때 NULL. 휴대폰처럼 계정·권한 관리자만 바꾼다 (AD-49 A).'),
   ('EMAIL_HASH','관리자 회사 이메일 주소 검색용 해시','Administrator Company Email Address Search Hash','BINARY(32)','Y','','',
    'HMAC-SHA256 + 정규화. 일반 IX (AD-3 A). 파기 때 NULL.'),
-  ('HASH_KEY_VER','검색용 해시 계산 HMAC 키 버전','Search Hash HMAC Key Version','VARCHAR(10)','N','','',
+  ('HASH_KEY_VER','검색용 해시 키 버전','Search Hash HMAC Key Version','VARCHAR(10)','N','','',
    '두 해시를 계산한 HMAC 키 버전. 키를 바꿀 때 무중단으로 다시 계산한다 (회원 C-25와 같음).'),
  ]),
  ('비밀번호·로그인', [
@@ -86,9 +86,9 @@ table(t='SYS_ADMIN_USER', ko='관리자 계정', en='Administrator User',
    '만료 예정일은 이 값 + 정책값(`ADMIN_POLICY`의 비밀번호 만료 기간)으로 계산하고 컬럼을 두지 않는다 (AD-5 A).'),
   ('PREVIOUS_PASSWORD_HASH_JSON','최근 비밀번호 해시 목록','Previous Password Hash List','JSON','Y','','',
    '최근 n개(정책값) 비밀번호의 Argon2id 해시 배열. 새 비밀번호가 이 중 하나와 같으면 거부한다. 개수는 애플리케이션이 맞춘다 (AD-5 A). 예: `["$argon2id$v=19$…", …]`.'),
-  ('LOGIN_FAIL_CNT','연속 인증 실패 횟수','Consecutive Authentication Failure Count','INT','N','0','CK (0 이상)',
+  ('CONSECUTIVE_AUTHENTICATION_FAILURE_CNT','연속 인증 실패 횟수','Consecutive Authentication Failure Count','INT','N','0','CK (0 이상)',
    '비밀번호 실패와 2차 인증 실패를 함께 센다. 실패는 조건부 UPDATE로 1 올리고 기준(정책값)에 닿으면 같은 문장에서 잠금(사유 인증 실패 초과)으로 바꾼다. 성공하면 0 (AD-6 A, 5조 6항).'),
-  ('LAST_LOGIN_FAIL_AT','마지막 인증 실패 일시','Last Authentication Failure At',TS,'Y','','','가장 최근 실패 시각 (AD-6 A). 실패 목록은 SYS 접속기록에 있다 (AD-18 A).'),
+  ('LAST_AUTHENTICATION_FAILED_AT','마지막 인증 실패 일시','Last Authentication Failure At',TS,'Y','','','가장 최근 실패 시각 (AD-6 A). 실패 목록은 SYS 접속기록에 있다 (AD-18 A).'),
   ('LAST_LOGIN_AT','마지막 로그인 성공 일시','Last Login Success At',TS,'Y','','',
    '2차 인증까지 마친 마지막 로그인 시각. 매일 배치가 이 값(없으면 `CREATED_AT`)이 정책값보다 오래된 사용 중 계정을 잠근다(사유 장기 미사용, AD-6 A).'),
  ]),
@@ -109,19 +109,19 @@ table(t='SYS_ADMIN_ROLE', ko='관리자 역할', en='Administrator Role',
       '1차 시드 역할 8개: 최고 관리자, 계정·권한 관리, MD(상품 등록), 가격 결재, 물류(재고·배송), 결제 운영, 고객 응대, 개인정보 보호 담당 (AD-12 A, AD-41 A). 역할별 권한은 정책명세 부록 (AD-40 B).',
  basis='선행 16-2 B, AD-10 A, AD-12 A, 선행 4(마스터 논리 삭제)',
  pk='대리 PK `AUTO_INCREMENT`',
- delete='논리 삭제 (마스터, 선행 4). 지우기 전 역할 코드를 `SYS_RESERVED_KEY`(유형 `ADMIN_ROLE_CD`, SY-14 A, AD-23 A)로 옮긴다. 권한 변경 이력이 FK로 가리키므로 행은 남는다',
+ delete='논리 삭제 (마스터, 선행 4). 지우기 전 역할 코드를 `SYS_RETIRED_KEY`(유형 `ADMIN_ROLE_CD`, SY-14 A, AD-23 A)로 옮긴다. 권한 변경 이력이 FK로 가리키므로 행은 남는다',
  part='없음 (수십 행)', keep='-', ldel=True,
  cols=[
  ('식별', [
-  ('ROLE_ID','관리자 역할 고유 식별 번호','Administrator Role Unique Identifier',ID,'N','','PK',''),
+  ('ADMIN_ROLE_ID','관리자 역할 ID','Administrator Role Unique Identifier',ID,'N','','PK',''),
   ('ROLE_CD','관리자 역할 코드','Administrator Role Code','VARCHAR(30)','N','','UK, CK (형식)',
    '영문 대문자·숫자·밑줄 (CK `REGEXP_LIKE(ROLE_CD, \'^[A-Z][A-Z0-9_]{1,29}$\', \'c\')`). 재사용하지 않는다 (AD-12 A). 예: `SUPER_ADMIN`, `MD`, `PRICE_APPROVER`.'),
-  ('ROLE_NM','관리자 역할 이름','Administrator Role Name','VARCHAR(34)','N','','','화면에 보이는 이름. 예: 가격 결재.'),
+  ('ROLE_NM','역할명','Administrator Role Name','VARCHAR(34)','N','','','화면에 보이는 이름. 예: 가격 결재.'),
   ('ROLE_DESC','관리자 역할 설명','Administrator Role Description','VARCHAR(334)','Y','','','이 역할이 하는 업무. 권한 점검 때 부여 근거로 읽는다. 예: 스타일 전체 특가와 할인 한도 초과 가격 변경 요청을 결재한다.'),
  ]),
  ('사용', [
   yn('USE_YN','사용 여부','Use Flag','Y','N으로 바꾸려면 이 역할을 가진 회수되지 않은 관리자-역할 행이 없어야 한다(먼저 회수, 애플리케이션 검사, AD-12 A). N이면 새로 부여하지 않는다. 다시 Y로 되돌리는 재개는 권한 변경 이력의 역할 사용 재개 사건으로 남긴다 (AD-52 A).'),
-  ('USE_STATUS_CHANGED_AT','역할 사용 상태 변경 일시','Role Use Status Changed At',TS,'N',NOW,'','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 사용 중지·재개는 권한 변경 이력의 역할 사용 중지·재개 사건에도 남는다 (AD-19 A, AD-52 A).'),
+  ('USE_STATUS_CHANGED_AT','사용 상태 변경 일시','Role Use Status Changed At',TS,'N',NOW,'','등록 때와 `USE_YN`이 실제로 바뀔 때만 기록한다. 사용 중지·재개는 권한 변경 이력의 역할 사용 중지·재개 사건에도 남는다 (AD-19 A, AD-52 A).'),
  ]),
  ],
  idx=['UK `UK_SYS_ADMIN_ROLE_ROLE_CD` (`ROLE_CD`) (재사용 금지, AD-12 A)'])
@@ -137,13 +137,13 @@ table(t='SYS_ADMIN_PERMISSION', ko='관리자 권한 (메뉴 × 동작)', en='Ad
  part='없음 (1차 약 100행)', keep='-',
  cols=[
  ('식별', [
-  ('PERMISSION_ID','관리자 권한 고유 식별 번호','Administrator Permission Unique Identifier',ID,'N','','PK',''),
+  ('ADMIN_PERMISSION_ID','관리자 권한 ID','Administrator Permission Unique Identifier',ID,'N','','PK',''),
   ('MENU_CD','관리자 메뉴 코드','Administrator Menu Code','VARCHAR(50)','N','','UK, CK (형식)',
    '업무 대상 하나의 코드(목록·상세·처리 화면을 합치고 할 수 있는 일은 동작으로 나눔, AD-37 A). 영문 대문자·숫자·밑줄 (CK `REGEXP_LIKE(MENU_CD, \'^[A-Z][A-Z0-9_]{1,49}$\', \'c\')`). 도메인 접두어로 시작한다 (AD-8 A, AD-36 A). 예: `PRD_STYLE`, `ORD_ORDER`, `INV_STOCK`.'),
   cd('PERMISSION_ACTION_CD','권한 동작 코드','Permission Action Code',ck='UK, CK (값 목록)',desc='조회, 등록·수정, 삭제, 승인, 다운로드, 자료 내려받기(개인정보 없음, 통계 ST-38 B), 개인정보 마스킹 해제 (AD-8 A, AD-9 A). `ATTR1`이 개인정보 권한 여부(Y/N)라 점검 때 개인정보 권한 보유자를 한 번에 뽑는다 (8조 2항). 모든 메뉴에 `READ` 행을 두고, 조회 API는 언제나 `READ`를 요구한다 (AD-39 A).'),
-  ('MENU_NM','관리자 메뉴 이름','Administrator Menu Name','VARCHAR(34)','N','','','화면 이름. 예: 주문 목록.'),
+  ('MENU_NM','메뉴명','Administrator Menu Name','VARCHAR(34)','N','','','화면 이름. 예: 주문 목록.'),
   ('PERMISSION_DESC','관리자 권한 설명','Administrator Permission Description','VARCHAR(334)','Y','','','이 권한으로 할 수 있는 일. 예: 주문 목록을 엑셀로 내려받는다 (수령인 연락처 포함).'),
-  ('MENU_SORT_SN','관리자 메뉴 표시 순서','Administrator Menu Sort Sequence','INT','N','','','관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).'),
+  ('MENU_SORT_SN','메뉴 표시 순번','Administrator Menu Sort Sequence','INT','N','','','관리자 화면 메뉴 순서. 권한 판단에는 쓰지 않는다 (AD-8 A).'),
  ]),
  ('사용', [
   yn('USE_YN','사용 여부','Use Flag','Y','메뉴를 내리면 배포(Flyway)가 N으로 바꾼다. N인 권한은 역할에 있어도 효력이 없다 (AD-12 A).'),
@@ -160,16 +160,16 @@ table(t='SYS_ADMIN_ROLE_PERMISSION', ko='관리자 역할별 권한', en='Admini
  desc='(역할, 권한)마다 1행. 단순 연결이라 복합 PK (선행 1). 관리자 화면에서 추가·삭제하고, 추가·삭제마다 권한 변경 이력에 역할-권한 추가·삭제 사건을 같은 트랜잭션에서 남긴다 (AD-12 A, AD-19 A). '
       '역할에 권한을 더하면 그 역할을 가진 모든 관리자의 권한이 바뀐다. 예: 고객 응대 역할 + (`ORD_ORDER`, `READ`). 다른 동작을 주려면 같은 메뉴의 `READ`도 있어야 한다 (앱 검사 + 매일 검증, AD-39 A).',
  basis='선행 16-2 B, 선행 1(단순 매핑 복합 PK), AD-12 A, AD-19 A',
- pk='복합 PK (`ROLE_ID`, `PERMISSION_ID`)',
+ pk='복합 PK (`ADMIN_ROLE_ID`, `ADMIN_PERMISSION_ID`)',
  delete='물리 삭제 (단순 매핑, 선행 4). 기록은 권한 변경 이력 (AD-19 A)',
  part='없음', keep='-',
  cols=[
  ('식별', [
-  fk('ROLE_ID','관리자 역할 식별 번호','Administrator Role Identifier','SYS_ADMIN_ROLE','N','PK',''),
-  fk('PERMISSION_ID','관리자 권한 식별 번호','Administrator Permission Identifier','SYS_ADMIN_PERMISSION','N','PK',''),
+  fk('ADMIN_ROLE_ID','관리자 역할 ID','Administrator Role Identifier','SYS_ADMIN_ROLE','N','PK',''),
+  fk('ADMIN_PERMISSION_ID','관리자 권한 ID','Administrator Permission Identifier','SYS_ADMIN_PERMISSION','N','PK',''),
  ]),
  ],
- idx=['IX `IX_SYS_ADMIN_ROLE_PERMISSION_PERMISSION_ID` (`PERMISSION_ID`) (FK, "이 권한을 가진 역할" 조회)'])
+ idx=['IX `IX_SYS_ADMIN_ROLE_PERMISSION_ADMIN_PERMISSION_ID` (`ADMIN_PERMISSION_ID`) (FK, "이 권한을 가진 역할" 조회)'])
 
 # =========================================================== 5. 관리자-역할
 _UR = grant_cols('역할')
@@ -183,21 +183,21 @@ table(t='SYS_ADMIN_USER_ROLE', ko='관리자별 역할 부여', en='Administrato
  part='없음', keep='회수·종료 + 1년',
  cols=[
  ('식별', [
-  ('ADMIN_USER_ROLE_ID','관리자 역할 부여 고유 식별 번호','Administrator User Role Assignment Unique Identifier',ID,'N','','PK',''),
-  fk('ADMIN_USER_ID','관리자 식별 번호','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
-  fk('ROLE_ID','관리자 역할 식별 번호','Administrator Role Identifier','SYS_ADMIN_ROLE','N','','사용 중인 역할만 새로 부여한다 (애플리케이션 검사, AD-12 A).'),
+  ('ADMIN_USER_ROLE_ID','관리자 역할 부여 ID','Administrator User Role Assignment Unique Identifier',ID,'N','','PK',''),
+  fk('ADMIN_USER_ID','관리자 ID','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
+  fk('ADMIN_ROLE_ID','관리자 역할 ID','Administrator Role Identifier','SYS_ADMIN_ROLE','N','','사용 중인 역할만 새로 부여한다 (애플리케이션 검사, AD-12 A).'),
  ]),
  ('기간·회수', _UR),
  ],
- idx=['UK 함수 인덱스: `UK_SYS_ADMIN_USER_ROLE_ACTIVE` `((CASE WHEN REVOKED_AT IS NULL THEN ADMIN_USER_ID END), (CASE WHEN REVOKED_AT IS NULL THEN ROLE_ID END))` (같은 관리자·역할에 회수되지 않은 행 1개, AD-11 A, MY-8 A)',
+ idx=['UK 함수 인덱스: `UK_SYS_ADMIN_USER_ROLE_ACTIVE` `((CASE WHEN REVOKED_AT IS NULL THEN ADMIN_USER_ID END), (CASE WHEN REVOKED_AT IS NULL THEN ADMIN_ROLE_ID END))` (같은 관리자·역할에 회수되지 않은 행 1개, AD-11 A, MY-8 A)',
       'IX `IX_SYS_ADMIN_USER_ROLE_ADMIN_USER_ID_VALID_TO_AT` (`ADMIN_USER_ID`, `VALID_TO_AT`) (FK, 로그인 때 효력 있는 역할 조회)',
-      'IX `IX_SYS_ADMIN_USER_ROLE_ROLE_ID` (`ROLE_ID`) (FK)',
+      'IX `IX_SYS_ADMIN_USER_ROLE_ADMIN_ROLE_ID` (`ADMIN_ROLE_ID`) (FK)',
       'IX `IX_SYS_ADMIN_USER_ROLE_GRANTED_BY_ADMIN_USER_ID` (`GRANTED_BY_ADMIN_USER_ID`) (FK)',
       'IX `IX_SYS_ADMIN_USER_ROLE_REVOKED_BY_ADMIN_USER_ID` (`REVOKED_BY_ADMIN_USER_ID`) (FK)',
       'IX `IX_SYS_ADMIN_USER_ROLE_REVOKED_AT` (`REVOKED_AT`) (1년 뒤 삭제 배치)'],
  check=['`VALID_TO_AT IS NULL OR VALID_TO_AT > VALID_FROM_AT` (AD-11 A)',
-        '`REVOKED_AT IS NULL`이면 `REVOKE_REASON_CD IS NULL`, `REVOKED_AT IS NOT NULL`이면 `REVOKE_REASON_CD IS NOT NULL` (AD-11 A). 회수 관리자는 회수 때 애플리케이션이 채운다',
-        '`REVOKE_REASON_CD = \'OTHER\'`이면 `REVOKE_REASON_CN IS NOT NULL`'])
+        '`REVOKED_AT IS NULL`이면 `REVOCATION_REASON_CD IS NULL`, `REVOKED_AT IS NOT NULL`이면 `REVOCATION_REASON_CD IS NOT NULL` (AD-11 A). 회수 관리자는 회수 때 애플리케이션이 채운다',
+        '`REVOCATION_REASON_CD = \'OTHER\'`이면 `REVOCATION_REASON_CN IS NOT NULL`'])
 
 # =========================================================== 6. 관리자-담당 범위
 _US = grant_cols('담당 범위')
@@ -211,14 +211,14 @@ table(t='SYS_ADMIN_USER_SCOPE', ko='관리자별 담당 범위', en='Administrat
  part='없음', keep='회수·종료 + 1년',
  cols=[
  ('식별', [
-  ('ADMIN_USER_SCOPE_ID','관리자 담당 범위 고유 식별 번호','Administrator User Scope Unique Identifier',ID,'N','','PK',''),
-  fk('ADMIN_USER_ID','관리자 식별 번호','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
+  ('ADMIN_USER_SCOPE_ID','관리자 담당 범위 ID','Administrator User Scope Unique Identifier',ID,'N','','PK',''),
+  fk('ADMIN_USER_ID','관리자 ID','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
  ]),
  ('범위 대상', [
   cd('SCOPE_TYPE_CD','담당 범위 유형 코드','Data Scope Type Code',desc='창고 / 브랜드 (AD-13 A). 메뉴마다 어떤 유형을 볼지 정한다: 재고·출고·창고 기준은 창고, 상품·가격은 브랜드이고 조회에도 적용한다 (AD-44 B, 메뉴별 표는 정책명세 부록). 협력사 등은 그 도메인 설계 때 값과 FK 컬럼을 더한다.'),
   yn('ALL_TARGET_YN','유형 전체 담당 여부','All Targets of Scope Type Flag','N','Y이면 그 유형의 모든 대상(대상 FK 모두 NULL, CHECK). 최고 관리자·정산 담당처럼 전체를 보는 관리자에게 준다 (AD-14 A).'),
-  fk('WAREHOUSE_ID','담당 창고 식별 번호','Scope Warehouse Identifier','SCM_WAREHOUSE','Y','','범위 유형이 창고이고 전체가 아닐 때만 값 (CHECK, AD-13 A).'),
-  fk('BRAND_ID','담당 브랜드 식별 번호','Scope Brand Identifier','PRD_BRAND','Y','','범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). 라인은 상위 브랜드를 가리키는 브랜드 행이다 (상품 PC-222 A, AD-44 B).'),
+  fk('WAREHOUSE_ID','담당 창고 ID','Scope Warehouse Identifier','SCM_WAREHOUSE','Y','','범위 유형이 창고이고 전체가 아닐 때만 값 (CHECK, AD-13 A).'),
+  fk('BRAND_ID','담당 브랜드 ID','Scope Brand Identifier','PRD_BRAND','Y','','범위 유형이 브랜드이고 전체가 아닐 때만 값 (CHECK, AD-13 A). 라인을 주면 그 라인만, 브랜드를 주면 하위 라인도 포함 (애플리케이션 판단). 라인은 상위 브랜드를 가리키는 브랜드 행이다 (상품 PC-222 A, AD-44 B).'),
  ]),
  ('기간·회수', _US),
  ],
@@ -233,8 +233,8 @@ table(t='SYS_ADMIN_USER_SCOPE', ko='관리자별 담당 범위', en='Administrat
  check=['대상 정확히 하나 (선행 6, AD-13 A, AD-14 A): `ALL_TARGET_YN = \'Y\'`이면 `WAREHOUSE_ID IS NULL AND BRAND_ID IS NULL`. '
         '`ALL_TARGET_YN = \'N\'`이면 `SCOPE_TYPE_CD = \'WAREHOUSE\'`일 때 `WAREHOUSE_ID IS NOT NULL AND BRAND_ID IS NULL`, `SCOPE_TYPE_CD = \'BRAND\'`일 때 `BRAND_ID IS NOT NULL AND WAREHOUSE_ID IS NULL`',
         '`VALID_TO_AT IS NULL OR VALID_TO_AT > VALID_FROM_AT`',
-        '`REVOKED_AT IS NULL`이면 `REVOKE_REASON_CD IS NULL`, `REVOKED_AT IS NOT NULL`이면 `REVOKE_REASON_CD IS NOT NULL` (AD-14 A)',
-        '`REVOKE_REASON_CD = \'OTHER\'`이면 `REVOKE_REASON_CN IS NOT NULL`'])
+        '`REVOKED_AT IS NULL`이면 `REVOCATION_REASON_CD IS NULL`, `REVOKED_AT IS NOT NULL`이면 `REVOCATION_REASON_CD IS NOT NULL` (AD-14 A)',
+        '`REVOCATION_REASON_CD = \'OTHER\'`이면 `REVOCATION_REASON_CN IS NOT NULL`'])
 
 # =========================================================== 7. 관리자 세션
 table(t='SYS_ADMIN_SESSION', ko='관리자 로그인 세션', en='Administrator Login Session',
@@ -247,14 +247,14 @@ table(t='SYS_ADMIN_SESSION', ko='관리자 로그인 세션', en='Administrator 
  part='없음 (행 DELETE, 아무도 가리키지 않음)', keep='종료 + 90일',
  cols=[
  ('식별', [
-  ('ADMIN_SESSION_ID','관리자 세션 고유 식별 번호','Administrator Session Unique Identifier',ID,'N','','PK',''),
-  fk('ADMIN_USER_ID','관리자 식별 번호','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
+  ('ADMIN_SESSION_ID','관리자 세션 ID','Administrator Session Unique Identifier',ID,'N','','PK',''),
+  fk('ADMIN_USER_ID','관리자 ID','Administrator User Identifier','SYS_ADMIN_USER','N','',''),
   ('SESSION_TOKEN_HASH','세션 토큰 해시','Session Token Hash','BINARY(32)','N','','UK',
    '브라우저 쿠키에 준 무작위 토큰의 SHA-256 해시. 원문은 저장하지 않는다 (AD-15 A, 회원 리프레시 토큰과 같은 방식).'),
  ]),
  ('기간·활동', [
   ('ISSUED_AT','세션 발급 일시','Session Issued At',TS,'N',NOW,'','비밀번호 확인을 마치고 세션을 만든 시각.'),
-  ('ABSOLUTE_EXPIRES_AT','세션 절대 만료 일시','Session Absolute Expiration At',TS,'N','','CK (테이블 수준)','발급 + 정책값(`ADMIN_POLICY`의 세션 절대 만료 시간). 활동이 있어도 이 시각 뒤에는 다시 로그인한다 (AD-15 A). 발급 일시보다 뒤 (CHECK).'),
+  ('ABSOLUTE_EXPIRES_AT','절대 만료 일시','Session Absolute Expiration At',TS,'N','','CK (테이블 수준)','발급 + 정책값(`ADMIN_POLICY`의 세션 절대 만료 시간). 활동이 있어도 이 시각 뒤에는 다시 로그인한다 (AD-15 A). 발급 일시보다 뒤 (CHECK).'),
   ('LAST_ACTIVITY_AT','마지막 활동 일시','Last Activity At',TS,'N',NOW,'','마지막 요청 시각. 1분에 한 번만 UPDATE. 이 값 + 비활동 한도(정책값)가 지나면 자동 차단 (6조 4항, AD-15 A).'),
   ('SECOND_FACTOR_VERIFIED_AT','2차 인증 완료 일시','Second Factor Verified At',TS,'Y','','',
    '휴대폰 인증번호(`SYS_VERIFICATION_CODE`, 목적 관리자 로그인) 확인 시각. NULL이면 2차 인증 화면만 쓸 수 있다. 로그인마다 받고 신뢰 기기는 없다 (16-5 C, AD-16 A).'),
@@ -262,7 +262,7 @@ table(t='SYS_ADMIN_SESSION', ko='관리자 로그인 세션', en='Administrator 
  ('접속 정보', [
   ('LOGIN_IP','로그인 요청 IP 주소','Login Request IP Address','VARCHAR(45)','N','','',
    'IPv4·IPv6. 허용 대역 제한은 인프라(방화벽·VPN)가 하고 DB에는 기록만 둔다 (6조 1항, AD-17 A).'),
-  ('USER_AGENT_VAL','브라우저 정보','Browser User Agent','VARCHAR(500)','Y','','','요청 `User-Agent` 머리글. 500자를 넘으면 자른다.'),
+  ('USER_AGENT_VAL','브라우저 User-Agent','Browser User Agent','VARCHAR(500)','Y','','','요청 `User-Agent` 머리글. 500자를 넘으면 자른다.'),
  ]),
  ('종료', [
   ('ENDED_AT','세션 종료 일시','Session Ended At',TS,'Y','','','종료 사유와 함께 NULL / NOT NULL (CHECK). 만료를 다음 요청이나 정리 배치가 발견하면 그때 채운다 (AD-15 A).'),
@@ -276,7 +276,7 @@ table(t='SYS_ADMIN_SESSION', ko='관리자 로그인 세션', en='Administrator 
         '`ABSOLUTE_EXPIRES_AT > ISSUED_AT`'])
 
 # =========================================================== 8. 권한 변경 이력
-table(t='SYS_ADMIN_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력', en='Administrator Permission Change History',
+table(t='SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST', ko='관리자 접근 권한 변경 이력', en='Administrator Permission Change History',
  desc='권한 부여·변경·말소 사건마다 1행 (선행 16-6 B, 안전성 확보조치 기준 5조 3항). 부여·회수와 같은 트랜잭션에서 쓴다. '
       '관리자 대상 사건(계정 생성, 역할·범위 부여·회수·기간 변경, 잠금·해제, 퇴사)과 역할 사건(역할 생성·사용 중지·재개, 역할-권한 추가·삭제)을 함께 담는다 (AD-19 A, 재개 AD-52 A). '
       '관리자-역할·범위 행은 1년 뒤 지우므로 값으로만 가리키고, FK는 지우지 않는 행(관리자, 역할, 권한, 창고, 브랜드)에만 건다 (AD-19 A). '
@@ -287,52 +287,52 @@ table(t='SYS_ADMIN_PERMISSION_CHANGE_HIST', ko='관리자 권한 변경 이력',
  part='없음 (행이 적음, 연 수백 행, AD-20 A)', keep='처리 일시 + 3년',
  cols=[
  ('식별', [
-  ('PERMISSION_CHANGE_HIST_ID','권한 변경 이력 고유 식별 번호','Permission Change History Unique Identifier',ID,'N','','PK',''),
-  cd('PERMISSION_CHANGE_TYPE_CD','권한 변경 사건 유형 코드','Permission Change Event Type Code',n=30,desc='14가지 (AD-19 A). 유형마다 필수 컬럼이 다르다 (CHECK).'),
-  ('PROCESSED_AT','권한 변경 처리 일시','Permission Change Processed At',TS,'N',NOW,'','부여·회수 트랜잭션의 시각. 3년 보관 기산 (AD-20 A).'),
+  ('ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID','접근 권한 변경 이력 ID','Permission Change History Unique Identifier',ID,'N','','PK',''),
+  cd('ACCESS_RIGHT_CHANGE_TYPE_CD','접근 권한 변경 유형 코드','Permission Change Event Type Code',n=30,desc='14가지 (AD-19 A). 유형마다 필수 컬럼이 다르다 (CHECK).'),
+  ('PROCESSED_AT','처리 일시','Permission Change Processed At',TS,'N',NOW,'','부여·회수 트랜잭션의 시각. 3년 보관 기산 (AD-20 A).'),
  ]),
  ('대상', [
-  fk('TARGET_ADMIN_USER_ID','대상 관리자 식별 번호','Target Administrator User Identifier','SYS_ADMIN_USER','Y','','관리자 대상 사건이면 필수, 역할 사건(역할 생성·사용 중지·재개, 역할-권한 추가·삭제)이면 NULL (CHECK).'),
-  fk('ROLE_ID','대상 관리자 역할 식별 번호','Target Administrator Role Identifier','SYS_ADMIN_ROLE','Y','','역할 부여·회수·기간 변경과 역할 사건이면 필수 (CHECK).'),
-  fk('PERMISSION_ID','대상 관리자 권한 식별 번호','Target Administrator Permission Identifier','SYS_ADMIN_PERMISSION','Y','','역할-권한 추가·삭제이면 필수, 그 밖에는 NULL (CHECK).'),
-  ('ADMIN_USER_ROLE_ID','관련 관리자 역할 부여 식별 번호 (값 참조)','Related Administrator User Role Assignment Identifier (Value Reference)',ID,'Y','','FK 없음 (값 참조)',
+  fk('TARGET_ADMIN_USER_ID','대상 관리자 ID','Target Administrator User Identifier','SYS_ADMIN_USER','Y','','관리자 대상 사건이면 필수, 역할 사건(역할 생성·사용 중지·재개, 역할-권한 추가·삭제)이면 NULL (CHECK).'),
+  fk('ADMIN_ROLE_ID','대상 관리자 역할 ID','Target Administrator Role Identifier','SYS_ADMIN_ROLE','Y','','역할 부여·회수·기간 변경과 역할 사건이면 필수 (CHECK).'),
+  fk('ADMIN_PERMISSION_ID','대상 관리자 권한 ID','Target Administrator Permission Identifier','SYS_ADMIN_PERMISSION','Y','','역할-권한 추가·삭제이면 필수, 그 밖에는 NULL (CHECK).'),
+  ('ADMIN_USER_ROLE_ID','관련 관리자 역할 부여 ID','Related Administrator User Role Assignment Identifier (Value Reference)',ID,'Y','','FK 없음 (값 참조)',
    '역할 부여·회수·기간 변경이면 그 관리자-역할 행 번호. 그 행은 1년 뒤 지워지므로 FK를 걸지 않는다 (AD-19 A).'),
   cd('SCOPE_TYPE_CD','대상 담당 범위 유형 코드','Target Data Scope Type Code','Y','범위 부여·회수·기간 변경이면 필수 (CHECK). 값 목록은 관리자-담당 범위 `SCOPE_TYPE_CD`와 같다(값 목록 CK를 함께 고친다).'),
   ('ALL_TARGET_YN','대상 유형 전체 담당 여부','Target All Targets of Scope Type Flag',YN,'Y','','CK (Y/N)','범위 사건이면 필수, 그 밖에는 NULL (CHECK). Y이면 창고·브랜드 FK는 NULL.'),
-  fk('WAREHOUSE_ID','대상 창고 식별 번호','Target Warehouse Identifier','SCM_WAREHOUSE','Y','','범위 사건의 대상 창고.'),
-  fk('BRAND_ID','대상 브랜드 식별 번호','Target Brand Identifier','PRD_BRAND','Y','','범위 사건의 대상 브랜드.'),
-  ('ADMIN_USER_SCOPE_ID','관련 관리자 담당 범위 식별 번호 (값 참조)','Related Administrator User Scope Identifier (Value Reference)',ID,'Y','','FK 없음 (값 참조)',
+  fk('WAREHOUSE_ID','대상 창고 ID','Target Warehouse Identifier','SCM_WAREHOUSE','Y','','범위 사건의 대상 창고.'),
+  fk('BRAND_ID','대상 브랜드 ID','Target Brand Identifier','PRD_BRAND','Y','','범위 사건의 대상 브랜드.'),
+  ('ADMIN_USER_SCOPE_ID','관련 관리자 담당 범위 ID','Related Administrator User Scope Identifier (Value Reference)',ID,'Y','','FK 없음 (값 참조)',
    '범위 사건이면 그 담당 범위 행 번호. 1년 뒤 지워지므로 FK를 걸지 않는다 (AD-19 A).'),
  ]),
  ('변경 내용', [
   ('BEFORE_VALUE_JSON','변경 전 값','Before Change Value','JSON','Y','','',
    '바뀐 항목의 변경 전 값. 코드·ID·기간·상태만 담고 개인정보는 넣지 않는다 (AD-19 A). 예: `{"VALID_TO_AT": "2026-12-05 23:59:59"}`.'),
   ('AFTER_VALUE_JSON','변경 후 값','After Change Value','JSON','Y','','','변경 후 값. 예: `{"VALID_TO_AT": "2026-12-08 23:59:59"}`.'),
-  cd('PERMISSION_CHANGE_REASON_CD','권한 변경 사유 코드','Permission Change Reason Code',n=30,desc='신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 정기 점검(AD-25 A), 기타 (AD-19 A).'),
-  ('PERMISSION_CHANGE_REASON_CN','권한 변경 상세 사유','Permission Change Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`이면 필수 (CHECK). 예: 12월 재고 마감 지원.'),
-  fk('PROCESSED_BY_ADMIN_USER_ID','처리 관리자 식별 번호','Processed By Administrator User Identifier','SYS_ADMIN_USER','Y','',
+  cd('ACCESS_RIGHT_CHANGE_REASON_CD','접근 권한 변경 사유 코드','Permission Change Reason Code',n=30,desc='신규 입사, 업무 변경, 임시 업무, 퇴사, 보안 조치, 인증 실패 초과, 장기 미사용, 권한 체계 변경, 정기 점검(AD-25 A), 기타 (AD-19 A).'),
+  ('ACCESS_RIGHT_CHANGE_REASON_CN','접근 권한 변경 상세 사유','Permission Change Reason Content','VARCHAR(334)','Y','','','사유가 `OTHER`이면 필수 (CHECK). 예: 12월 재고 마감 지원.'),
+  fk('PROCESSED_BY_ADMIN_USER_ID','처리 관리자 ID','Processed By Administrator User Identifier','SYS_ADMIN_USER','Y','',
      '변경한 관리자. 배치가 자동으로 처리한 사건(인증 실패 초과·장기 미사용 잠금)만 NULL (CHECK).'),
  ]),
  ],
- idx=['IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_TGT_ADMIN_USER_ID_PROC_AT` (원래 이름 `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_TARGET_ADMIN_USER_ID_PROCESSED_AT`, MY-6 A, DG-4 A로 길어짐) (`TARGET_ADMIN_USER_ID`, `PROCESSED_AT`) (FK, 관리자별 기록)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_ROLE_ID_PROCESSED_AT` (`ROLE_ID`, `PROCESSED_AT`) (FK, 역할별 기록)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_PERMISSION_ID` (`PERMISSION_ID`) (FK, "다운로드 권한을 받은 사람" 점검)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_WAREHOUSE_ID` (`WAREHOUSE_ID`) (FK)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_BRAND_ID` (`BRAND_ID`) (FK)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_PROCESSED_BY_ADMIN_USER_ID` (`PROCESSED_BY_ADMIN_USER_ID`) (FK)',
-      'IX `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_PROCESSED_AT` (`PROCESSED_AT`) (3년 삭제 배치)'],
+ idx=['IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_TGT_ADMIN_USER_ID_PROC_AT` (원래 이름 `IX_SYS_ADMIN_PERMISSION_CHANGE_HIST_TARGET_ADMIN_USER_ID_PROCESSED_AT`, MY-6 A, DG-4 A로 길어짐) (`TARGET_ADMIN_USER_ID`, `PROCESSED_AT`) (FK, 관리자별 기록)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_ADMIN_ROLE_ID_PROCESSED_AT` (`ADMIN_ROLE_ID`, `PROCESSED_AT`) (FK, 역할별 기록)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_ADMIN_PERMISSION_ID` (`ADMIN_PERMISSION_ID`) (FK, "다운로드 권한을 받은 사람" 점검)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_WAREHOUSE_ID` (`WAREHOUSE_ID`) (FK)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_BRAND_ID` (`BRAND_ID`) (FK)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_PROCESSED_BY_ADMIN_USER_ID` (`PROCESSED_BY_ADMIN_USER_ID`) (FK)',
+      'IX `IX_SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST_PROCESSED_AT` (`PROCESSED_AT`) (3년 삭제 배치)'],
  check=['사건 유형별 필수 (AD-19 A): 계정 생성·잠금·해제·퇴사 = 대상 관리자 NOT NULL, 역할·권한·범위 컬럼 NULL. '
         '역할 부여·회수·기간 변경 = 대상 관리자·역할·관리자-역할 행 번호 NOT NULL, 권한·범위 컬럼 NULL. '
         '범위 부여·회수·기간 변경 = 대상 관리자·범위 유형·전체 여부·관리자-담당 범위 행 번호 NOT NULL, 역할·권한 NULL. '
         '역할-권한 추가·삭제 = 역할·권한 NOT NULL, 대상 관리자·범위 컬럼 NULL. 역할 생성·사용 중지·재개 = 역할 NOT NULL, 나머지 대상 NULL (재개 AD-52 A)',
         '범위 사건에서 `ALL_TARGET_YN = \'Y\'`이면 창고·브랜드 FK 모두 NULL, N이면 범위 유형에 맞는 FK 하나만 NOT NULL (관리자-담당 범위와 같은 조건)',
-        '`PERMISSION_CHANGE_REASON_CD = \'OTHER\'`이면 `PERMISSION_CHANGE_REASON_CN IS NOT NULL`',
-        '`PROCESSED_BY_ADMIN_USER_ID IS NULL`이면 `PERMISSION_CHANGE_REASON_CD IN (\'LOGIN_FAIL_EXCEEDED\', \'LONG_INACTIVE\')` (자동 잠금만 처리 관리자 없음)'])
+        '`ACCESS_RIGHT_CHANGE_REASON_CD = \'OTHER\'`이면 `ACCESS_RIGHT_CHANGE_REASON_CN IS NOT NULL`',
+        '`PROCESSED_BY_ADMIN_USER_ID IS NULL`이면 `ACCESS_RIGHT_CHANGE_REASON_CD IN (\'FAILED_ATTEMPT_LIMIT\', \'LONG_INACTIVE\')` (자동 잠금만 처리 관리자 없음)'])
 
 TABLE_GROUPS = [
  ('관리자 계정', ['SYS_ADMIN_USER', 'SYS_ADMIN_SESSION']),
  ('역할·권한', ['SYS_ADMIN_ROLE', 'SYS_ADMIN_PERMISSION', 'SYS_ADMIN_ROLE_PERMISSION', 'SYS_ADMIN_USER_ROLE', 'SYS_ADMIN_USER_SCOPE']),
- ('권한 변경 기록', ['SYS_ADMIN_PERMISSION_CHANGE_HIST']),
+ ('권한 변경 기록', ['SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST']),
 ]
 
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
@@ -351,7 +351,7 @@ CODES = {
    ('LOCKED','잠금','Locked','잠금 사유 필수 (CHECK, AD-4 A)'),
    ('RETIRED','퇴사','Retired','역할·범위 회수, 세션 종료, 퇴사 다음 날 연락처 파기 (AD-7 A, AD-27 A). 되돌리지 않고 재입사는 새 계정')),
  'LOCK_REASON_CD': vals(
-   ('LOGIN_FAIL_EXCEEDED','인증 실패 초과','Login Failure Exceeded','연속 실패가 정책값에 닿아 자동 잠금 (5조 6항, AD-6 A). 계정·권한 관리자가 비밀번호를 재설정해 해제(임시 비밀번호는 문자로만, 본인 재설정은 두지 않음, AD-47 A)'),
+   ('FAILED_ATTEMPT_LIMIT','인증 실패 초과','Login Failure Exceeded','연속 실패가 정책값에 닿아 자동 잠금 (5조 6항, AD-6 A). 계정·권한 관리자가 비밀번호를 재설정해 해제(임시 비밀번호는 문자로만, 본인 재설정은 두지 않음, AD-47 A)'),
    ('LONG_INACTIVE','장기 미사용','Long Inactive','마지막 로그인이 정책값보다 오래되어 매일 배치가 잠금 (AD-6 A). 부서장 확인 뒤 계정·권한 관리자가 해제'),
    ('ADMIN_SUSPENDED','관리자 정지','Suspended by Administrator','사고 조사 등으로 최고 관리자가 정지. 최고 관리자만 해제 (AD-4 A)')),
  'PERMISSION_ACTION_CD': vals(
@@ -365,14 +365,14 @@ CODES = {
  'SCOPE_TYPE_CD': vals(
    ('WAREHOUSE','창고','Warehouse','`SCM_WAREHOUSE` 대상. 재고·출고·WMS 화면 (AD-13 A)'),
    ('BRAND','브랜드','Brand','`PRD_BRAND` 대상. 상품 등록·검수·가격 화면 (AD-13 A)')),
- 'REVOKE_REASON_CD': _REVOKE,
+ 'REVOCATION_REASON_CD': _REVOKE,
  'SESSION_END_REASON_CD': vals(
    ('LOGOUT','로그아웃','Logout','관리자가 직접 로그아웃'),
    ('IDLE_EXPIRED','비활동 만료','Idle Expired','마지막 활동 + 비활동 한도가 지남 (6조 4항)'),
    ('ABSOLUTE_EXPIRED','절대 만료','Absolute Expired','절대 만료 일시가 지남'),
    ('FORCED_TERMINATION','강제 종료','Forced Termination','계정·권한 관리자가 세션을 끊음, 역할 회수 때 함께 끊음'),
    ('ACCOUNT_DEACTIVATED','계정 잠금·퇴사','Account Locked or Retired','잠금·퇴사 트랜잭션이 함께 끊음 (AD-7 A, 5조 2항)')),
- 'PERMISSION_CHANGE_TYPE_CD': vals(
+ 'ACCESS_RIGHT_CHANGE_TYPE_CD': vals(
    ('ACCOUNT_CREATED','계정 생성','Account Created','관리자 계정 발급'),
    ('ROLE_GRANTED','역할 부여','Role Granted','관리자-역할 행 생성'),
    ('ROLE_REVOKED','역할 회수','Role Revoked','관리자-역할 행 회수'),
@@ -388,13 +388,13 @@ CODES = {
    ('ROLE_CREATED','역할 생성','Role Created','새 역할'),
    ('ROLE_STOPPED','역할 사용 중지','Role Stopped','역할 `USE_YN = N` (보유자가 없을 때만, AD-12 A)'),
    ('ROLE_RESUMED','역할 사용 재개','Role Resumed','중지한 역할을 `USE_YN = Y`로 되돌림. 사유 필수 (AD-52 A)')),
- 'PERMISSION_CHANGE_REASON_CD': vals(
+ 'ACCESS_RIGHT_CHANGE_REASON_CD': vals(
    ('HIRED','신규 입사','Hired','첫 계정·역할'),
    ('DUTY_CHANGED','업무 변경','Duty Changed','부서 이동·담당 변경'),
    ('TEMPORARY_DUTY','임시 업무','Temporary Duty','기간 한정 권한 (예: 월 마감)'),
    ('RETIRED','퇴사','Retired','퇴사 처리'),
    ('SECURITY_ACTION','보안 조치','Security Action','사고 조사·정지·해제'),
-   ('LOGIN_FAIL_EXCEEDED','인증 실패 초과','Login Failure Exceeded','자동 잠금 (처리 관리자 NULL)'),
+   ('FAILED_ATTEMPT_LIMIT','인증 실패 초과','Login Failure Exceeded','자동 잠금 (처리 관리자 NULL)'),
    ('LONG_INACTIVE','장기 미사용','Long Inactive','자동 잠금 (처리 관리자 NULL)'),
    ('PERMISSION_STRUCTURE_CHANGED','권한 체계 변경','Permission Structure Changed','역할 생성·중지, 역할-권한 추가·삭제'),
    ('PERIODIC_REVIEW','정기 점검','Periodic Review','접근 권한 정기 점검에서 회수·변경 (AD-25 A, 4조 4항)'),
@@ -403,25 +403,25 @@ CODES = {
 # 개인정보 보유 사유 (공통 컬럼, 렌더러가 붙임): 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값이고 관리자 블록에서 번호를 받는다 (결제와 같은 방식).
 CODES['PII_RETENTION_REASON_CD'] = vals(
    ('ADMIN_RETIRED','관리자 퇴사 후 보유','Retained after Administrator Retirement','관리자 퇴사일부터 정책값 기간(0일, AD-27 A). 퇴사 다음 날 일 배치가 휴대폰·이메일 암호문·해시를 NULL (AD-7 A). 이름·사번은 남긴다 (AD-28 A)'))
-# 이름이 같은 컬럼(SCOPE_TYPE_CD, REVOKE_REASON_CD)은 값 목록 하나를 함께 쓴다 (CODES 키가 컬럼 이름).
+# 이름이 같은 컬럼(SCOPE_TYPE_CD, REVOCATION_REASON_CD)은 값 목록 하나를 함께 쓴다 (CODES 키가 컬럼 이름).
 CODE_PHASE = {}
 
 # 관리자 정책값 (공통코드 정책 그룹 `ADMIN_POLICY`, CM-15 A·CM-17 A 형식: ATTR1 값, ATTR2 단위). 값을 정하지 않은 것은 빈 값 (CM-26 A).
 # (코드, 한글, 영문, 값, 단위, 근거, 설명)
 POLICY = [
- ('LOGIN_FAIL_LIMIT', '연속 인증 실패 허용 횟수', 'Login Failure Limit', '5', 'COUNT', 'AD-6 A, 5조 6항', '이 횟수에 닿으면 잠금. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
- ('PASSWORD_EXPIRE_PERIOD', '비밀번호 만료 기간', 'Password Expiration Period', '90', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('AUTHENTICATION_FAILURE_LIMIT', '연속 인증 실패 한도', 'Login Failure Limit', '5', 'COUNT', 'AD-6 A, 5조 6항', '비밀번호 실패와 2차 인증번호 실패를 같은 연속 실패 수로 세어 이 횟수에 닿으면 관리자 계정을 잠근다. 잠금은 계정·권한 관리자의 비밀번호 재설정으로만 푼다 (AD-6 A, AD-47 A, 구현 IM-122 A)'),
+ ('PASSWORD_VALID_PERIOD', '비밀번호 유효 기간', 'Password Expiration Period', '90', 'DAY', 'AD-5 A', '변경 일시 + 이 기간이 지나면 로그인 때 변경. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('PASSWORD_HISTORY_COUNT', '재사용 금지 최근 비밀번호 수', 'Password History Count', '3', 'COUNT', 'AD-5 A', '최근 해시 목록 개수. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('LONG_INACTIVE_LOCK_PERIOD', '장기 미사용 잠금 기간', 'Long Inactive Lock Period', '90', 'DAY', 'AD-6 A', '마지막 로그인 뒤 이 기간이 지나면 잠금. 값은 구현 IM-209 A 설정값 (CM-40 A, CM-51 A로 확정)'),
- ('SESSION_IDLE_TIMEOUT', '세션 비활동 한도', 'Session Idle Timeout', '30', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('SESSION_IDLE_TIMEOUT', '세션 비활동 만료 시간', 'Session Idle Timeout', '30', 'MINUTE', 'AD-15 A, 6조 4항', '마지막 활동 뒤 이 시간이 지나면 자동 차단. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('SESSION_ABSOLUTE_TIMEOUT', '세션 절대 만료 시간', 'Session Absolute Timeout', '12', 'HOUR', 'AD-15 A', '발급 뒤 이 시간이 지나면 다시 로그인. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('ENDED_SESSION_RETENTION_PERIOD', '종료 세션 보관 기간', 'Ended Session Retention Period', '90', 'DAY', 'AD-15 A', '종료 뒤 이 기간이 지나면 세션 행 삭제'),
- ('REVOKED_GRANT_RETENTION_PERIOD', '회수·종료 부여 행 보관 기간', 'Revoked Grant Retention Period', '1', 'YEAR', 'AD-11 A, AD-14 A', '관리자-역할·담당 범위 행 삭제'),
- ('PERMISSION_HISTORY_RETENTION_PERIOD', '권한 변경 이력 보관 기간', 'Permission History Retention Period', '3', 'YEAR', 'AD-20 A, 5조 3항', '법정 최소 3년'),
+ ('REVOKED_GRANT_RETENTION_PERIOD', '회수·종료된 역할·담당 범위 보관 기간', 'Revoked Grant Retention Period', '1', 'YEAR', 'AD-11 A, AD-14 A', '관리자-역할·담당 범위 행 삭제'),
+ ('ACCESS_RIGHT_CHANGE_HIST_RETENTION_PERIOD', '접근 권한 변경 이력 보관 기간', 'Permission History Retention Period', '3', 'YEAR', 'AD-20 A, 5조 3항', '법정 최소 3년'),
  ('RETIRED_PII_RETENTION_PERIOD', '퇴사자 연락처 보유 기간', 'Retired Administrator Contact Retention Period', '0', 'DAY', 'AD-7 A, AD-27 A, 개인정보 보호법 21조 1항', '퇴사일 + 이 기간 뒤 일 배치가 연락처 파기 (0 = 퇴사 다음 날)'),
  # 2026-12-06 법률 검토로 더함 (AD-24 A, AD-25 A). CODE_ID는 adm/cmm.py 늦은 블록(102821~)에서 받는다.
- ('PASSWORD_MIN_LENGTH', '비밀번호 최소 길이', 'Password Minimum Length', '10', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
- ('PASSWORD_MIN_CHAR_TYPES', '비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('PASSWORD_MIN_LENGTH', '관리자 비밀번호 최소 길이', 'Password Minimum Length', '10', 'COUNT', 'AD-24 A, 5조 5항, 시행령 30조 1항 2호 나목', '이 글자 수보다 짧은 새 비밀번호는 거부. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
+ ('PASSWORD_MIN_CHAR_TYPES', '관리자 비밀번호 최소 문자 종류 수', 'Password Minimum Character Types', '3', 'COUNT', 'AD-24 A, 5조 5항', '영문 대문자·소문자·숫자·특수문자 중 이 수 이상을 섞어야 함. 값은 구현 IM-122 A 설정값 (CM-40 A, CM-51 A로 확정)'),
  ('PERMISSION_REVIEW_CYCLE', '접근 권한 정기 점검 주기', 'Permission Review Cycle', '12', 'MONTH', 'AD-25 A, 4조 4항, 5조 1·2항', '권한 보유 현황 점검 간격 (법정 연 1회 이상, 12개월이 최대)'),
 ]
 import os as _pro, sys as _prs; _prs.path.insert(0, _pro.path.join(_pro.path.dirname(_pro.path.abspath(__file__)), '..', 'util')); import policy_range as _PR  # 허용 범위 (공통코드 CM-56 A, 구현 IM-571 B)
@@ -445,7 +445,7 @@ PHASE_COL = {}
 # (메뉴 코드, 화면, 담당 범위, 동작 목록)
 _R, _W, _A, _U, _D, _E = 'READ', 'WRITE', 'APPROVE', 'PII_UNMASK', 'DOWNLOAD', 'EXPORT'
 MENUS = [
- ('PRD_STYLE', '상품 등록·검수', '브랜드', (_R, _W, _A)),
+ ('PRD_STYLE', '상품 등록·심사', '브랜드', (_R, _W, _A)),  # 메뉴 이름 '상품 등록·검수' → '상품 등록·심사' (2026-12-21 사용자 확정, 사진·입고·알림 검수는 그대로)
  ('PRD_PRICE_CHANGE', '가격 변경 요청·결재', '브랜드', (_R, _W, _A)),
  ('PRD_MASTER', '브랜드·시즌·컬러·관리 분류', '브랜드 (브랜드 행을 고칠 때만)', (_R, _W)),
  ('MBR_MEMBER', '회원 관리', '없음', (_R, _W, _U, _D)),

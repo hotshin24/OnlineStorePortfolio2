@@ -17,7 +17,7 @@ assert sorted(n for g, ns in GROUPS for n in ns) == sorted(BY)
 assert not any('FK →' in c[6] for t in O.T for g, cs in t['cols'] for c in cs), '통계 테이블에 FK가 생겼다: 선을 그리게 고친다'
 RELS = []
 SRC = ('원천(읽기만, FK 없음): 매출 ← `ORD_ORDER`·`ORD_ORDER_ITEM_DETAIL`·`ORD_MEMBER_ORDER_DETAIL`·`PAY_REFUND_REQUEST`, '
-       '회원 ← `MBR_MEMBER`·`MBR_JOIN_ATTRIBUTION`·`MBR_GRADE`, 두 테이블 `BATCH_RUN_ID` → `SYS_BATCH_RUN` 값 참조. 상품 판매 통계는 `PRD_SALES_DAILY_STAT`을 읽는다(새 테이블 없음, ST-10 A)')
+       '회원 ← `MBR_MEMBER`·`MBR_JOIN_ATTRIBUTION`·`MBR_GRADE`, 두 테이블 `BATCH_RUN_ID` → `SYS_BATCH_RUN` 값 참조. 상품 판매 통계는 `PRD_SKU_SALES_DAILY_STAT`을 읽는다(새 테이블 없음, ST-10 A)')
 def short_ko(n): return BY[n]['ko']
 def esc(s): return html.escape(s, quote=True)
 

@@ -32,11 +32,12 @@ for t in ORDER:
         if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 # 다른 도메인 그룹 재사용 (원래 번호)
-PRD_REUSE = {'PREORDER_SUSPEND_REASON_CD': 'PREORDER_SUSPEND_REASON',  # IC-442 A
-             'STOCK_COMPOSITION_TYPE_CD': 'STYLE_COMPOSITION_TYPE'}  # IC-491 B (IC-379 A로 상품과 같게 둔 값)
+PRD_REUSE = {'PREORDER_SUSPENSION_REASON_CD': 'PREORDER_SUSPENSION_REASON',  # IC-442 A
+             'STYLE_COMPOSITION_TYPE_CD': 'STYLE_COMPOSITION_TYPE'}  # IC-491 B (IC-379 A로 상품과 같게 둔 값)
 INV_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in PRD_REUSE}  # 재고 안 재사용 (다른 이름 컬럼이 같은 값 목록)
 GROUP_NAME = {'HOLD_REASON_CD': 'STOCK_HOLD_REASON', 'RECONCILIATION_TARGET_CD': 'STOCK_RECONCILIATION_TARGET',  # IC-490 A
               'RECONCILIATION_RUN_STATUS_CD': 'STOCK_RECONCILIATION_RUN_STATUS'}  # IC-491 B
+GROUP_NAME.update({'DELAY_REASON_CD': 'INBOUND_PLAN_DELAY_REASON', 'ADJUSTMENT_DETAIL_REASON_CD': 'STOCKTAKE_ADJUSTMENT_DETAIL_REASON', 'RELEASE_REASON_CD': 'STOCK_COMMITMENT_RELEASE_REASON', 'RECONCILIATION_BUCKET_CD': 'STOCK_RECONCILIATION_BUCKET', 'EXECUTION_TRIGGER_CD': 'STOCK_RECONCILIATION_EXECUTION_TRIGGER', 'FAILURE_REASON_CD': 'STOCK_RECONCILIATION_FAILURE_REASON', 'RUN_OUTCOME_CD': 'STOCK_RECONCILIATION_RUN_OUTCOME', 'RECONCILIATION_SCOPE_CD': 'STOCK_RECONCILIATION_SCOPE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in PRD_REUSE.items(): assert list(PRD[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in INV_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
@@ -57,6 +58,7 @@ for col in USES:
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, ph, [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
 assert len({x[0] for x in G}) == len(G)
+import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY))
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (IC-490 A처럼 GROUP_NAME에 STOCK_ 접두어 이름을 준다)'
 ALL = list(MBR.values()) + list(PRD.values()) + list(DLV.values()) + list(ORD.values()) + list(PAY.values()) + [{'gid': 0, 'codes': _ORDJ['pii_values']['codes']}, {'gid': 0, 'codes': _PAYJ['added_values']}]
@@ -67,7 +69,7 @@ INV_FIRST_G, INV_FIRST_C = 1461, 102041
 # 머리말의 "마지막 번호"는 이 블록 앞 번호만 센다. 블록 뒤에 늦게 받은 다른 도메인 번호(회원 V8 102981~, 2026-12-06 C-268 A)는 빼야 머리말이 맞는다
 MG = max(v['gid'] for v in ALL if v['gid'] < INV_FIRST_G); MC = max(x for v in ALL for x in v['codes'].values() if x < INV_FIRST_C)
 # IC-497 A: 기존 그룹에 나중에 더한 값은 블록 번호가 밀리지 않게 늦은 값 목록으로 블록 끝 뒤 번호(102274~, 블록 값 자리 102280까지)를 받는다.
-INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK'), ('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'), ('HOLD_ORIGIN_TYPE_CD', 'LOT_SHIPMENT_STOP'), ('STOCK_EXCEPTION_TYPE_CD', 'INTERNAL_RECON_FREEBIE'), ('STOCK_LEDGER_REASON_CD', 'CUSTOMER_WITHDRAWAL_RETURN')]  # IC-544 A 102279 (2026-12-13)  # IC-520 A 102276, IC-534 A 102277, IC-537 A 102278
+INV_LATE_VALS = [('FREEBIE_LEDGER_REASON_CD', 'OPENING_STOCK'), ('SUPPLY_LEDGER_REASON_CD', 'OPENING_STOCK'), ('ADJUSTMENT_DETAIL_REASON_CD', 'PICK_SHORTAGE'), ('HOLD_ORIGIN_TYPE_CD', 'LOT_SHIPMENT_STOP'), ('STOCK_EXCEPTION_TYPE_CD', 'INTERNAL_RECONCILIATION_FREEBIE'), ('STOCK_LEDGER_REASON_CD', 'CONSUMER_WITHDRAWAL_RETURN')]  # IC-544 A 102279 (2026-12-13)  # IC-520 A 102276, IC-534 A 102277, IC-537 A 102278
 INV_LATE_LAST_C = 102280
 g, c = INV_FIRST_G, INV_FIRST_C
 G0, C0 = g, c
@@ -105,7 +107,7 @@ CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd',
 NV = LC - C0 + 1
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹과 이름이 겹치는 보류 사유·대사 대상은 그룹 이름만 `STOCK_HOLD_REASON`, `STOCK_RECONCILIATION_TARGET`으로 했고 컬럼 이름은 그대로다 (IC-490 A). 대사 실행 상태도 결제 그룹과 따로 `STOCK_RECONCILIATION_RUN_STATUS`로 했다 (IC-491 B). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
- ('상품 그룹 재사용', '재고 구성 유형은 상품 `STYLE_COMPOSITION_TYPE`(1141), 예약 중지 사유는 상품 `PREORDER_SUSPEND_REASON`(1142)을 원래 번호로 쓴다 (IC-491 B, IC-379 A, IC-442 A). 상품이 값을 바꾸면 재고 CHECK도 함께 고친다.'),
+ ('상품 그룹 재사용', '재고 구성 유형은 상품 `STYLE_COMPOSITION_TYPE`(1141), 예약 중지 사유는 상품 `PREORDER_SUSPENSION_REASON`(1142)을 원래 번호로 쓴다 (IC-491 B, IC-379 A, IC-442 A). 상품이 값을 바꾸면 재고 CHECK도 함께 고친다.'),
  ('값 차수', '값 표의 차수는 정의서 코드 값 행과 같은 기준이다: 재고 결정이 값마다 정한 차수, 없으면 그 값을 쓰는 컬럼 중 가장 빠른 차수. 1차에 일부 경우만 쓰는 값(창고 이동 전환만 등)도 1차, 자리만 남긴 값은 2차로 적는다.'),
 ]
 def vphase_cell(col, code): return vph(col, code)
