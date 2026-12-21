@@ -16,15 +16,15 @@ STB-14	D-3	구현 누락	당일 출고 마감 시각 SHIP_CUTOFF_TIME을 읽는 
 STB-15	D-4	명명 보류	보류 35행	해당 차수	8번(2차 재설계 때) · 1번(NS 결정)	그 차수 설계	NS-116부터 결정	pending_changes.tsv와 대조	없음	보류	docs/db/naming/pending_changes.tsv
 STB-16	D-5	문서 문구	렌더러 고정 문구의 옛 이름 3곳 + 같은 줄 "결제 취소"·ADDRESS_CHANGE 소속	6	2번	없음(1번 누락 점검은 02401d31로 끝남)	inv·pay·adm render.py 3줄 수정, PDF·엑셀 3종 재출력	1번이 세 PDF의 글자 대조, 같은 옛 이름 전체 검색 0	없음	검증 완료 (242d7cb9, 1번 2026-12-21: 렌더러 3줄 옛 이름 0, PDF 3개 쪽수 그대로·새 이름 확인)	2번 검토 1장
 STB-17	D-6	문서 문구	2~4차 테이블 설명의 옛 이름	해당 차수	8번	2차 재설계 범위 확정	그 차수 명명 때 정리	-	없음	8번에 넘김	tools/pdfgen/dsp·stl·prm·cs·sou/data.py
-STB-18	F-1	프론트엔드	취소 운송장에도 [배송 완료 입력] 단추가 보임	5	6번	Q19 답(패치 반영 승인)	조건 = WAYBILL_ISSUED + 출고 SHIPPED·PARTIALLY_DELIVERED	관리자 tsc·oxlint, shipments.spec(격리 DB), 1번이 472행 diff 확인	Q19	결정 대기	1번 확인: ShipmentDetailPage.tsx 472행 !== "CANCELED" (값 없음), 6번 수정안_검증계획 1장
-STB-19	F-2	불안정 시험	모바일 WebKit 주문 조회 차단 시험 흔들림 (+ 같은 파일 첫 시험의 IP 횟수 위험)	7	6번	Q20 답	repeat-each=10 연속 통과	track.spec 모바일 WebKit 10회	Q20	결정 대기	6번 수정안_검증계획 2장
-STB-20	F-3	미검증 API	실제 응답으로 확인 못 한 응답 키 209개(서로 다른 키)	6	6번(A·B·C) · 3번(필요 시 시험 데이터)	Q21 답	키마다 실제 응답 확인 기록	격리 DB 호출 로그, 1번이 표본 20개 재호출	Q21	결정 대기	6번 수정안_검증계획 3장
-STB-21	F-4	미검증 API	정적 대조만 한 요청 필드 8행	6	6번	Q21 답	저장값 확인	격리 DB 호출 뒤 재조회	Q21	결정 대기	같은 3장
+STB-18	F-1	프론트엔드	취소 운송장에도 [배송 완료 입력] 단추가 보임	5	6번	Q19 답(패치 반영 승인)	조건 = WAYBILL_ISSUED + 출고 SHIPPED·PARTIALLY_DELIVERED	관리자 tsc·oxlint, shipments.spec(격리 DB), 1번이 472행 diff 확인	Q19	검증 완료 (e62b1a05, 사용자 지시로 반영. 1번 2026-12-22: 472행 조건 = WAYBILL_ISSUED + 출고 SHIPPED·PARTIALLY_DELIVERED, 관리자 tsc 통과. 화면 시험은 6번 보고)	1번 확인: ShipmentDetailPage.tsx 472행 !== "CANCELED" (값 없음), 6번 수정안_검증계획 1장
+STB-19	F-2	불안정 시험	모바일 WebKit 주문 조회 차단 시험 흔들림 (+ 같은 파일 첫 시험의 IP 횟수 위험)	7	6번	Q20 답	repeat-each=10 연속 통과	track.spec 모바일 WebKit 10회	Q20	검증 완료 (e62b1a05, 사용자 지시로 반영. 근본 원인을 공용 Field에서 고침(하이드레이션 전 입력을 붙은 직후 상태로 올림). 1번: 코드 확인, 고객 tsc 통과. 반복 실행은 6번 보고)	6번 수정안_검증계획 2장
+STB-20	F-3	미검증 API	실제 응답으로 확인 못 한 응답 키 209개(서로 다른 키)	6	6번(A·B·C) · 3번(필요 시 시험 데이터)	Q21 답	키마다 실제 응답 확인 기록	격리 DB 호출 로그, 1번이 표본 20개 재호출	Q21	진행 중 (6번, 관리 목록 응답키_검증관리_2026-12-22.md: 대상 203 = A 95·B 100·C 8, 제외 6)	6번 수정안_검증계획 3장
+STB-21	F-4	미검증 API	정적 대조만 한 요청 필드 8행	6	6번	Q21 답	저장값 확인	격리 DB 호출 뒤 재조회	Q21	진행 중 (6번 소규모 격리 DB, 2026-12-22 시작)	같은 3장
 STB-22	F-5	백엔드	MyBatis 자동 매핑 경고 4종 (findSupplyDeadlineItems)	8	3번	없음	경고 0	SupplyDeadlineTest 로그	없음	착수 가능	naming_session3_handoff/apply_report/automap.log
 STB-23	O-1	후속 산출물	정책명세·관리자 결제 화면·매뉴얼의 옛 화면 문구	6	2번 · 매뉴얼 담당	Q23 답	문구 정리 범위대로 PDF 재출력	글자 대조	Q23	결정 대기	pay_content.py 91~111행, screen/admin_payment.html, manual/admin.py
 STB-24	O-2	후속 산출물	화면 와이어프레임·매뉴얼 연계 검토 범위	7	사용자 지시 뒤	Q23 답	-	-	Q23	결정 대기	tools/pdfgen/screen, manual
 STB-25	신규(3번)	동시성	같은 모양 다른 경로 점검: 재고 잠금 뒤 알림 INSERT(피킹 결품·출발 확정·취소·환불), 회원 행 X 잠금 경로 전수	3	3번	STB-02 결정	경로 목록과 각 경로 판정	코드 대조표, 필요 시 동시성 시험	없음(STB-02 규칙 따름)	대기	교착 분석 4장 끝·10장
-STB-26	신규(6번)	프론트엔드	관리자 화면에서 없는 상태 값과 비교하는 곳 자동 점검	6	6번	Q22 답	config/codes.ts 값 목록 밖 문자열 비교 0 또는 목록	점검 스크립트 출력	Q22	결정 대기	6번 수정안_검증계획 4장 3번
+STB-26	신규(6번)	프론트엔드	관리자 화면에서 없는 상태 값과 비교하는 곳 자동 점검	6	6번	Q22 답	config/codes.ts 값 목록 밖 문자열 비교 0 또는 목록	점검 스크립트 출력	Q22	검증 완료 (e62b1a05·8654b19c, 1번 2026-12-22: check_code_values.py 210곳 모두 일치)	6번 수정안_검증계획 4장 3번
 STB-27	신규(4번)	데이터	추가 가상 판매 데이터 적재 (스키마 불일치, 디스크 19GB)	8	4번	Q24~Q27 답, STB-29	정한 DB에 적재, 42개 검사 위반 0	verify/run.py, 매일 검증, 업무 수치	Q24~Q27	결정 대기	~/OnlineStorePortfolio2-data/2026-12-21_load_prep_s4/PLAN.md
 STB-28	신규(4번)	데이터	12-20·21 가상 DB 검증 위반 1건 (MBR_MEMBER_DETAIL 1행 감소) 원인 미확인	7	4번	없음	원인 기록	3321 다시 켜고 읽기 전용 조회	없음	착수 가능	같은 PLAN 1장
 STB-29	신규(5번)	환경	측정용 볼륨 보존·삭제 (perf5-scale 45GB, perf5-work 30GB, perf5-iso 250MB)와 디스크 여유	7	사용자	Q28 답	정한 볼륨만 삭제	docker volume ls 전후	Q28	결정 대기	개선안 보고서 4장
@@ -34,3 +34,4 @@ STB-32	신규(2번)	데이터 생명주기	결제 만료 주문 삭제가 지울
 STB-33	신규(2번)	데이터 생명주기 · 잠금	출고 개인정보 파기가 건수 제한 없는 UPDATE 한 문장	3	2번 설계 · 3번 V17 구현·시험 · 1번 결정·검증	P4 답	출고 파기를 500행 묶음마다 커밋	사례 T15·T16(한 묶음 잠금 시간 측정)	P4	승인 (IM-962 A), 구현 전: 2번 설계 확정 문서 → 3번 V17·시험	V17 157행 UPDATE DLV_SHIPMENT (1번 확인)
 STB-34	신규(2번)	정책값	출고 기한 임박 조건이 정책값을 읽지 않고 "오늘·내일"로 고정	4	1번 결정 · 3번 백엔드	P6 답	임박 판정이 DELIVERY_POLICY.SHIP_DUE_APPROACHING_HOURS를 읽음	정책값 24면 오늘 기한만, 48이면 내일 기한까지. 관리자 출고 목록·엑셀·물류 대시보드 할 일 숫자 일치	P6	승인 (IM-964 B ①: 정책값 시간으로 임박 판정), 구현 전: 3번	AdminQueryService 376~379행(1번 확인), AdminDashboardService 555행, CM-47 A·DC-25 A
 STB-35	신규(2번)	정책값	고시 개정 시행일 정책값에 허용 범위가 없고 화면에서 고칠 수 있음	5	1번 결정 · 2번 policy_range.py·시드 V20	P7 답	화면 수정 N, 시드 다시 생성	CodeAdminTest 수정 거부 사례	P7	승인 (IM-965 A: 화면 수정 N), 구현 전: 2번 시드·3번 시험	PRODUCT_POLICY.NOTICE_REGULATION_REVISION_DT(V20, 2023-12-29, PC-202 A·PC-349 A), 앱이 실제로 읽는 키(ProductPolicy)
+STB-36	신규(6번)	시드 누락	컬러 마스터 NONE 행이 Flyway 시드에 없음 (설계는 Flyway 시드, 지금은 demo.sql에만)	4	2번 (ddl/seed.py SEED·V13)	없음(PC-263 A로 이미 정함)	V13에 PRD_COLOR NONE 1행, 테스트 데이터·데모와 같은 행	verify.py 시드 대조, MigrationTest 시드 행 수, 데모 생성기가 같은 행을 두 번 넣지 않는지	없음	착수 가능 (작업 지시 3의 V13 재생성과 함께)	prd/data.py 234행 "NONE 행을 Flyway 시드로 둔다 (상품 결정 47 A, PC-263 A)", ddl/seed.py SEED에 PRD_COLOR 없음, V13에 INSERT INTO PRD_COLOR 0 (1번 확인). 영향: 데모 없이 만든 DB에서 컬러 없는 상품을 등록할 수 없음
