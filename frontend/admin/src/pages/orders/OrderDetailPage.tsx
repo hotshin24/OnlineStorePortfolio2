@@ -127,7 +127,7 @@ export function OrderDetailPage() {
             <dd>{dateTime(o.PAYMENT_COMPLETED_AT)}</dd>
             <dt>주문 확인</dt>
             <dd>
-              {dateTime(o.ORDER_CONTENT_CONFIRMED_AT)} (약관 {o.APPLIED_TERMS_VER ?? "-"})
+              {dateTime(o.ORDER_CONTENT_VERIFIED_AT)} (약관 {o.APPLIED_TERMS_VER ?? "-"})
             </dd>
             <dt>청약 수신 통지</dt>
             <dd>{dateTime(o.ORDER_RECEIPT_NOTIFIED_AT)}</dd>
@@ -157,7 +157,7 @@ export function OrderDetailPage() {
           <h2 id="sec-hold">보류</h2>
           {held ? (
             <p className={styles.lead}>
-              보류 중: <b>{label(HOLD_REASON, o.HOLD_REASON_CD)}</b> ({dateTime(o.HOLD_AT)})
+              보류 중: <b>{label(HOLD_REASON, o.HOLD_REASON_CD)}</b> ({dateTime(o.HELD_AT)})
             </p>
           ) : (
             <p className={styles.lead}>
@@ -200,7 +200,7 @@ export function OrderDetailPage() {
                   <tr key={String(i.ORDER_ITEM_ID)}>
                     <td className={table.nowrap}>-{String(i.ORDER_ITEM_SN).padStart(2, "0")}</td>
                     <td>
-                      {i.STYLE_NM} <span className={styles.muted}>{i.COLOR_DISPLAY_NM}/{i.SIZE_NM} · {i.SKU_CD}</span>
+                      {i.STYLE_NM} <span className={styles.muted}>{i.COLOR_DISPLAY_NM}/{i.SIZE_NM} · {i.SKU_NO}</span>
                     </td>
                     <td className={table.num}>{num(i.ORDER_QTY)}</td>
                     <td className={table.num}>{num(i.ITEM_PAYMENT_AMT)}</td>
@@ -210,7 +210,7 @@ export function OrderDetailPage() {
                     </td>
                     <td className={table.nowrap}>{date(i.SUPPLY_ACTION_DUE_DT)}</td>
                     <td className={table.nowrap}>
-                      {i.SHIPPED_AT ? `출고 ${dateTime(i.SHIPPED_AT)}` : "-"}
+                      {i.FIRST_SHIPPED_AT ? `출고 ${dateTime(i.FIRST_SHIPPED_AT)}` : "-"}
                       {i.DELIVERED_AT ? <><br />배송 완료 {dateTime(i.DELIVERED_AT)}</> : null}
                     </td>
                     {canReturn && (
@@ -342,7 +342,7 @@ export function OrderDetailPage() {
                     {p.ABNORMAL_APPROVAL_YN === "Y" && <span className={table.badgeStrong}>이상 승인</span>}
                   </td>
                   <td className={table.num}>{num(p.APPROVED_AMT)}</td>
-                  <td className={table.num}>{num(p.CANCELED_AMT)}</td>
+                  <td className={table.num}>{num(p.PG_CANCELED_AMT)}</td>
                   <td className={table.nowrap}>{dateTime(p.APPROVED_AT)}</td>
                   <td className={styles.muted}>
                     {p.PG_CD} {p.PG_TRANSACTION_NO}
@@ -410,7 +410,7 @@ export function OrderDetailPage() {
                   </td>
                   <td className={table.nowrap}>{label(SHIPMENT_REQUEST_STATUS, r.SHIPMENT_REQUEST_STATUS_CD)}</td>
                   <td>{r.WAREHOUSE_CD}</td>
-                  <td className={table.nowrap}>{date(r.LEGAL_SHIP_DEADLINE_DT)}</td>
+                  <td className={table.nowrap}>{date(r.LEGAL_SHIP_DUE_DT)}</td>
                   <td className={table.nowrap}>{date(r.SHIP_DUE_DT)}</td>
                   <td className={table.num}>{num(r.ACTIVE_HOLD_CNT)}</td>
                 </tr>
@@ -434,13 +434,13 @@ export function OrderDetailPage() {
                 {data.waybills.map((w) => {
                   const s = data.shipments.find((x) => x.SHIPMENT_ID === w.SHIPMENT_ID);
                   return (
-                    <tr key={String(w.WAYBILL_ID)}>
+                    <tr key={String(w.SHIPMENT_WAYBILL_ID)}>
                       <td className={table.nowrap}>
                         {s?.SHIPMENT_NO ?? w.SHIPMENT_ID} {s ? `(${label(SHIPMENT_STATUS, s.SHIPMENT_STATUS_CD)})` : ""}
                       </td>
                       <td className={table.nowrap}>{w.TRACKING_NO}</td>
-                      <td className={table.nowrap}>{label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}</td>
-                      <td className={table.nowrap}>{dateTime(w.INVOICE_ISSUED_AT)}</td>
+                      <td className={table.nowrap}>{label(WAYBILL_STATUS, w.SHIPMENT_WAYBILL_STATUS_CD)}</td>
+                      <td className={table.nowrap}>{dateTime(w.WAYBILL_ISSUED_AT)}</td>
                       <td className={table.nowrap}>{dateTime(w.DELIVERED_AT)}</td>
                     </tr>
                   );
@@ -473,8 +473,8 @@ export function OrderDetailPage() {
                     <td className={table.nowrap}>{dateTime(h.STATUS_CHANGED_AT)}</td>
                     <td className={table.nowrap}>-{String(item?.ORDER_ITEM_SN ?? "").padStart(2, "0")}</td>
                     <td className={table.nowrap}>
-                      {h.PREVIOUS_STATUS_CD ? `${label(ORDER_ITEM_STATUS, h.PREVIOUS_STATUS_CD)} → ` : ""}
-                      {label(ORDER_ITEM_STATUS, h.NEW_STATUS_CD)}
+                      {h.BEFORE_STATUS_CD ? `${label(ORDER_ITEM_STATUS, h.BEFORE_STATUS_CD)} → ` : ""}
+                      {label(ORDER_ITEM_STATUS, h.AFTER_STATUS_CD)}
                     </td>
                     <td>
                       {label(ITEM_STATUS_REASON, h.STATUS_CHANGE_REASON_CD)}
@@ -513,7 +513,7 @@ export function OrderDetailPage() {
                     <td>{label(NOTIFICATION_CHANNEL, n.channel)}</td>
                     <td>{label(NOTIFICATION_SEND_STATUS, n.status)}</td>
                     <td className={table.nowrap}>
-                      {dateTime(n.sentAt)} → {dateTime(n.resultAt)}
+                      {dateTime(n.vendorAcceptedAt)} → {dateTime(n.resultConfirmedAt)}
                     </td>
                     <td>{label(NOTIFICATION_FAILURE_REASON, n.failureReason)}</td>
                   </tr>
@@ -535,7 +535,7 @@ export function OrderDetailPage() {
           target={{
             orderItemId: Number(returning.ORDER_ITEM_ID), name: `${returning.STYLE_NM} ${returning.COLOR_DISPLAY_NM}/${returning.SIZE_NM}`,
             remain: Number(returning.ORDER_QTY) - Number(returning.CANCELED_QTY ?? 0) - Number(returning.RETURNED_QTY ?? 0),
-            rowVersion: Number(returning.ROW_VERSION_NO), deliveredAt: returning.DELIVERED_AT,
+            rowVersion: Number(returning.ROW_VER), deliveredAt: returning.DELIVERED_AT,
             requestedAt: openClaimFor(claims.data, Number(returning.ORDER_ITEM_ID)).requestedAt,
           }}
           onClose={close}

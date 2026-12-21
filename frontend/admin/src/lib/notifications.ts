@@ -5,7 +5,7 @@ import { reasonHeaders, type AccessReason } from "./accessReason";
 // 관리자 14 알림 API (구현 IM-471~IM-480, 화면 IM-716~IM-721). 템플릿 응답은 camelCase, 발송 조회 응답은 DB 칸 이름(대문자)
 
 export type Template = {
-  notificationTemplateId: number; notificationTypeCd: string; notificationChannelCd: string; templateVersionNo: number;
+  notificationTemplateId: number; notificationTypeCd: string; notificationChannelCd: string; templateVer: number;
   templateApprovalStatusCd: string; titleCn: string | null; bodyCn: string; variableKeyJson: string | null; buttonJson: string | null;
   changeReasonCn: string | null; rejectReasonCn: string | null; vendorTemplateCd: string | null; writtenByAdminUserId: number | null;
   approvedByAdminUserId: number | null; approvedAt: string | null; reviewRequestedAt: string | null; useStartAt: string | null; useEndAt: string | null;

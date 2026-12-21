@@ -16,10 +16,10 @@ const card = (page: Page, title: string | RegExp) =>
 
 test("정책값: 수정 → 되돌림, 삭제 기간 값은 Flyway만", async ({ page, browserName }) => {
   // 접속 기록 점검 기준값 (다른 화면 테스트가 쓰지 않는 값)
-  const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_LOGIN_FAILURE_CNT"][browserNo(browserName)];
+  const key = ["PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT", "PII_ACCESS_LOG_REVIEW_CYCLE", "PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT"][browserNo(browserName)];
   await page.goto("/codes?policy=Y&group=SYSTEM_POLICY");
   const row = (k: string) => page.locator("main tbody tr").filter({ hasText: k });
-  await expect(row("PII_ACCESS_LOG_RETENTION")).toContainText("Flyway만");
+  await expect(row("PII_ACCESS_LOG_RETENTION_PERIOD")).toContainText("Flyway만");
   const before = (await row(key).locator("b").textContent())!.trim();
   const change = async (to: string) => {
     await row(key).getByRole("button", { name: "수정" }).click();

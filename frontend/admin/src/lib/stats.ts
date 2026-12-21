@@ -29,7 +29,7 @@ export const DISCOUNT_KEYS = [
 ] as const;
 export const SALES_SUM_KEYS = [
   "paidOrderCnt", "paidItemQty", "productSalesAmt", ...DISCOUNT_KEYS.map(([k]) => k), "deliveryFeeAmt", "paidAmt", "pgPaidAmt",
-  "depositUsedAmt", "pointUsedAmt", "cancelRefundAmt", "refundCnt", "netSalesAmt", "guestPaidOrderCnt", "guestNetSalesAmt",
+  "depositUsedAmt", "pointUsedAmt", "refundTotalAmt", "refundRequestCompletedCnt", "netSalesAmt", "guestPaidOrderCnt", "guestNetSalesAmt",
 ] as const;
 export const MEMBER_SUM_KEYS = ["joinCnt", "withdrawalConfirmedCnt", "dormantConvertedCnt", "dormantReleasedCnt"] as const;
 

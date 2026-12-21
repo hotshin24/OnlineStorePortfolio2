@@ -13,7 +13,7 @@ import { label } from "../../config/codes";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
-// 관리자 08 판매 상태·출시 전 취소·삭제·수정 검수 결정 창 (설계 관리자_상품_화면.pdf ⑩·⑬~⑮, 구현 IM-265~IM-272, IM-192·IM-193, 화면 IM-614 A).
+// 관리자 08 판매 상태·출시 전 취소·삭제·수정 심사 결정 창 (설계 관리자_상품_화면.pdf ⑩·⑬~⑮, 구현 IM-265~IM-272, IM-192·IM-193, 화면 IM-614 A).
 // 단종·삭제는 되돌릴 수 없어 품번을 따라 써야 실행 단추가 켜진다 (IM-614 A). 최종 판단은 서버.
 const FORM = "lifecycle-dialog-form";
 
@@ -53,8 +53,8 @@ export function SaleStatusDialog({ options: o, target, id, name, styleNo, status
   const [reason, setReason] = useState("");
   const [desc, setDesc] = useState("");
   const [typed, setTyped] = useState("");
-  // 판매 중지 사유는 공통코드 SALE_SUSPEND_REASON, 단종 사유는 컬럼 그룹 (후속 상품 대체 REPLACED는 연관 상품 2차라 뺌, IM-267 A)
-  const reasons = action === "SUSPEND" ? groupCodes(o, "SALE_SUSPEND_REASON")
+  // 판매 중지 사유는 공통코드 SALE_SUSPENSION_REASON, 단종 사유는 컬럼 그룹 (후속 상품 대체 REPLACED는 연관 상품 2차라 뺌, IM-267 A)
+  const reasons = action === "SUSPEND" ? groupCodes(o, "SALE_SUSPENSION_REASON")
     : action === "DISCONTINUE" ? columnCodes(o, "PRD_STYLE.DISCONTINUATION_REASON_CD").filter(([c]) => c !== "REPLACED") : [];
   const m = useMutation({
     mutationFn: () => changeSaleStatus(target, id, action as SaleAction, reason || null, desc.trim() || null),
@@ -120,7 +120,7 @@ export function DropDialog({ options: o, style: s, onClose, onDone }: Close & { 
         <p className={styles.lead}>
           {String(s.STYLE_NO)} {String(s.STYLE_NM)}을(를) 출시하지 않기로 합니다. 행은 남고 단계가 출시 전 취소가 됩니다. 행까지 지우려면 [삭제]를 씁니다.
         </p>
-        <SelectField label="사유" value={reason} onChange={setReason} list={columnCodes(o, "PRD_STYLE.PRE_LAUNCH_DROP_REASON_CD")} empty="고르세요" />
+        <SelectField label="사유" value={reason} onChange={setReason} list={columnCodes(o, "PRD_STYLE.PRE_LAUNCH_CANCEL_REASON_CD")} empty="고르세요" />
         <MemoField label="상세 사유 (선택)" value={desc} onChange={setDesc} maxLength={334} />
       </form>
     </Dialog>
@@ -151,7 +151,7 @@ export function DeleteStyleDialog({ style: s, onClose, onDeleted }: { style: Row
   );
 }
 
-/** 수정 검수 승인·반려·철회 (IM-193 A). 반려는 사유 필수 */
+/** 수정 심사 승인·반려·철회 (IM-193 A). 반려는 사유 필수 */
 export function RevisionDecisionDialog({ style: s, kind, onClose, onDone }: Close & { style: Row; kind: "approve" | "reject" | "withdraw" }) {
   const refresh = useStyleRefresh();
   const [text, setText] = useState("");

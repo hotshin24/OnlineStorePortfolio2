@@ -160,7 +160,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   const [app, setApp] = useState(s ? s.APP_EXPOSURE_YN === "Y" : true);
 
   const brands = (o?.brands ?? []).filter((b) => b.USE_YN === "Y" || String(b.BRAND_ID) === brand)
-    .map((b) => [String(b.BRAND_ID), `${b.BRAND_NM}${b.BRAND_KIND_CD === "LINE" ? " (라인)" : ""}`] as const);
+    .map((b) => [String(b.BRAND_ID), `${b.BRAND_NM}${b.BRAND_TYPE_CD === "LINE" ? " (라인)" : ""}`] as const);
   // 새 품번은 사용 중이고 발급 마감 전 시즌만 (PC-239 A)
   const seasons = (o?.seasons ?? []).filter((x) => String(x.SEASON_ID) === season || (x.USE_YN === "Y" && (!x.STYLE_NO_ISSUE_UNTIL_DT || String(x.STYLE_NO_ISSUE_UNTIL_DT) >= today)))
     .map((x) => [String(x.SEASON_ID), `${x.SEASON_CD} ${x.SEASON_NM}`] as const);
@@ -172,7 +172,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
   }).map((m) => [String(m.ADMIN_USER_ID), String(m.ADMIN_NM)] as const);
 
   const body = (): BasicBody => ({
-    rowVersionNo: s ? Number(s.ROW_VERSION_NO) : undefined,
+    rowVer: s ? Number(s.ROW_VER) : undefined,
     styleNm: nm.trim(),
     categoryId: Number(category),
     targetGenderCd: gender,
@@ -200,7 +200,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
       await updateBasic(Number(s.STYLE_ID), nameChanged ? { ...body(), styleNm: String(s.STYLE_NM) } : body());
       if (nameChanged) {
         await requestRevision(Number(s.STYLE_ID), { styleNm: newName });
-        return { id: Number(s.STYLE_ID), text: "저장했습니다. 상품명은 수정 검수로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 바뀝니다." };
+        return { id: Number(s.STYLE_ID), text: "저장했습니다. 상품명은 수정 심사로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 바뀝니다." };
       }
       return { id: Number(s.STYLE_ID), text: "기본 정보를 저장했습니다." };
     },
@@ -221,11 +221,11 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
     >
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : problem} />
-        {locked && <p className={form.notice}>검수 중에는 고칠 수 없습니다.</p>}
+        {locked && <p className={form.notice}>심사 중에는 고칠 수 없습니다.</p>}
         {opsOnly && (
           <p className={form.notice}>
             승인된 스타일은 판매 기간·공개·채널·담당 MD만 바로 고칩니다.{" "}
-            {nameByRevision ? "상품명을 바꾸면 수정 검수로 보냅니다." : "진행 중인 수정 검수가 있어 상품명은 그 검수가 끝난 뒤 바꿉니다."}
+            {nameByRevision ? "상품명을 바꾸면 수정 심사로 보냅니다." : "진행 중인 수정 심사가 있어 상품명은 그 심사가 끝난 뒤 바꿉니다."}
           </p>
         )}
         <div className={styles.pair}>
@@ -237,7 +237,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
           <Text label="재출시라면 맨 처음 상품 품번 (선택)" value={origNo} onChange={setOrigNo} maxLength={20} placeholder="예: MW25FWKN101 · 같은 브랜드, 승인된 적 있는 상품" />
         )}
         <CategoryPicker o={o} value={category} onChange={setCategory} disabled={fixed} sameMiddleOf={creating ? undefined : String(s.CATEGORY_ID)} />
-        <Text label={nameByRevision ? "상품명 (바꾸면 수정 검수)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={100} placeholder="예: Merino Crew Cardigan" />
+        <Text label={nameByRevision ? "상품명 (바꾸면 수정 심사)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={100} placeholder="예: Merino Crew Cardigan" />
         <div className={styles.pair}>
           <Pick label="대상 성별" value={gender} onChange={setGender} list={columnCodes(o, "PRD_STYLE.TARGET_GENDER_CD")} empty="고르세요" disabled={fixed} />
           <Pick label="운영 구분" value={op} onChange={setOp} list={columnCodes(o, "PRD_STYLE.STYLE_OPERATION_TYPE_CD")} disabled={fixed} />
@@ -278,8 +278,8 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
   const [pointEarn, setPointEarn] = useState(d.POINT_EARN_EXCLUDED_YN === "Y");
   const [employee, setEmployee] = useState(d.EMPLOYEE_DISCOUNT_EXCLUDED_YN === "Y");
   const [gradeEx, setGradeEx] = useState(d.GRADE_DISCOUNT_EXCLUDED_YN === "Y");
-  const [withdrawal, setWithdrawal] = useState(String(d.WITHDRAWAL_RESTRICTION_CD ?? "NONE"));
-  const [notice, setNotice] = useState(String(d.WITHDRAWAL_RESTRICTION_NOTICE_CN ?? ""));
+  const [withdrawal, setWithdrawal] = useState(String(d.CONSUMER_WITHDRAWAL_RESTRICTION_CD ?? "NONE"));
+  const [notice, setNotice] = useState(String(d.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN ?? ""));
   const [delivery, setDelivery] = useState(String(d.DELIVERY_TYPE_CD ?? "NORMAL"));
   const [bundle, setBundle] = useState(d.BUNDLE_DELIVERY_YN !== "N");
   const [box, setBox] = useState(String(d.BOX_SIZE_CD ?? ""));
@@ -287,13 +287,13 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
   const m = useMutation({
     mutationFn: async () => {
       const b = {
-        rowVersionNo: Number(d.ROW_VERSION_NO), purchaseTargetCd: target, minPurchaseGradeCd: grade || null, perOrderLimitQty: num(perOrder),
+        rowVer: Number(d.ROW_VER), purchaseTargetCd: target, minPurchaseGradeCd: grade || null, perOrderLimitQty: num(perOrder),
         dailyLimitQty: num(daily), perMemberTotalLimitQty: num(total), couponExcludedYn: yn(coupon), pointUseExcludedYn: yn(pointUse),
         pointEarnExcludedYn: yn(pointEarn), employeeDiscountExcludedYn: yn(employee), gradeDiscountExcludedYn: yn(gradeEx),
-        withdrawalRestrictionCd: withdrawal, withdrawalRestrictionNoticeCn: orNull(notice), deliveryTypeCd: delivery,
+        consumerWithdrawalRestrictionCd: withdrawal, consumerWithdrawalRestrictionNoticeCn: orNull(notice), deliveryTypeCd: delivery,
         bundleDeliveryYn: separate ? "N" : yn(bundle), boxSizeCd: box || null,
       };
-      if (revising) await requestRevision(Number(s.STYLE_ID), { saleDetail: toRevisionColumns(b), saleDetailRowVersionNo: Number(d.ROW_VERSION_NO) });
+      if (revising) await requestRevision(Number(s.STYLE_ID), { saleDetail: toRevisionColumns(b), saleDetailRowVersionNo: Number(d.ROW_VER) });
       else await updateSaleDetail(Number(s.STYLE_ID), b);
     },
     onSuccess: () => (refresh(), onDone(revising ? REVISION_SENT : "판매 조건을 저장했습니다.")),
@@ -303,7 +303,7 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
   const ok = !locked && (!restricted || notice.trim() !== "");
   return (
     <Dialog title={revising ? "판매 조건 수정 요청" : "판매 조건"} open wide onClose={onClose}
-      actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={revising ? "수정 검수 요청" : "저장"} onCancel={onClose} />}>
+      actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={revising ? "수정 심사 요청" : "저장"} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : null} />
         <RevisionNotice style={s} />
@@ -324,7 +324,7 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
             <Check label="등급 할인" checked={gradeEx} onChange={setGradeEx} disabled={locked} />
           </div>
         </fieldset>
-        <Pick label="청약철회 제한" value={withdrawal} onChange={setWithdrawal} list={columnCodes(o, "PRD_STYLE_SALE_DETAIL.WITHDRAWAL_RESTRICTION_CD")} disabled={locked} />
+        <Pick label="청약철회 제한" value={withdrawal} onChange={setWithdrawal} list={columnCodes(o, "PRD_STYLE_SALE_DETAIL.CONSUMER_WITHDRAWAL_RESTRICTION_CD")} disabled={locked} />
         {restricted && <MemoField label="제한 고지 문구 (필수)" value={notice} onChange={setNotice} maxLength={333} />}
         <div className={styles.pair}>
           <Pick label="배송 유형" value={delivery} onChange={setDelivery} list={columnCodes(o, "PRD_STYLE_SALE_DETAIL.DELIVERY_TYPE_CD")} disabled={locked} />
@@ -339,12 +339,12 @@ export function SaleDetailDialog({ options: o, style: s, detail: d, onClose, onD
 /** 창 위 안내: 수정안 모드인지, 고칠 수 없는지 */
 export function RevisionNotice({ style: s }: { style: Row }) {
   if (revisionMode(s)) return <p className={form.notice}>판매 중인 스타일이라 바뀐 칸만 수정안으로 보냅니다. 수정안은 스타일마다 하나이고, 승인 전에는 고객 화면이 그대로입니다.</p>;
-  if (s.REGISTRATION_STATUS_CD === "MODIFICATION_REQUESTED") return <p className={form.notice}>진행 중인 수정 검수가 있습니다. 승인·반려·철회 뒤 다시 요청하세요.</p>;
-  if (!styleEditable(s)) return <p className={form.notice}>검수 중에는 고칠 수 없습니다.</p>;
+  if (s.REGISTRATION_STATUS_CD === "MODIFICATION_REQUESTED") return <p className={form.notice}>진행 중인 수정 심사가 있습니다. 승인·반려·철회 뒤 다시 요청하세요.</p>;
+  if (!styleEditable(s)) return <p className={form.notice}>심사 중에는 고칠 수 없습니다.</p>;
   return null;
 }
 
-// ---------------------------------------------------------------- ⑤ 단계·검수
+// ---------------------------------------------------------------- ⑤ 단계·심사
 
 /** 단계는 앞으로만 (기획 → 생산 → 판매 등록, PC-27 A) */
 export function StageDialog({ options: o, style: s, onClose, onDone }: Close & { options: StyleOptions | undefined; style: Row }) {
@@ -354,7 +354,7 @@ export function StageDialog({ options: o, style: s, onClose, onDone }: Close & {
   const next = order.slice(order.indexOf(String(s.STYLE_STAGE_CD)) + 1).map((c) => [c, label(stages, c)] as const);
   const [to, setTo] = useState(next[next.length - 1]?.[0] ?? "");
   const m = useMutation({
-    mutationFn: () => changeStage(Number(s.STYLE_ID), Number(s.ROW_VERSION_NO), to),
+    mutationFn: () => changeStage(Number(s.STYLE_ID), Number(s.ROW_VER), to),
     onSuccess: () => (refresh(), onDone(`단계를 ${label(stages, to)}(으)로 바꿨습니다.`)),
     onError: refresh,
   });
@@ -364,7 +364,7 @@ export function StageDialog({ options: o, style: s, onClose, onDone }: Close & {
         <Problem text={m.error ? errorText(m.error) : null} />
         <p className={styles.lead}>지금 단계: {label(stages, s.STYLE_STAGE_CD)}. 단계는 앞으로만 갑니다.</p>
         <SelectField label="다음 단계" value={to} onChange={setTo} list={next} />
-        <p className={form.small}>검수 요청은 판매 등록 단계에서만 할 수 있습니다.</p>
+        <p className={form.small}>심사 요청은 판매 등록 단계에서만 할 수 있습니다.</p>
       </form>
     </Dialog>
   );
@@ -373,16 +373,16 @@ export function StageDialog({ options: o, style: s, onClose, onDone }: Close & {
 export function InspectionDialog({ style: s, onClose, onDone }: Close & { style: Row }) {
   const refresh = useStyleRefresh();
   const m = useMutation({
-    mutationFn: () => requestInspection(Number(s.STYLE_ID), Number(s.ROW_VERSION_NO)),
-    onSuccess: () => (refresh(), onDone("검수를 요청했습니다. 요청한 사람이 아닌 승인 권한자가 승인·반려합니다.")),
+    mutationFn: () => requestInspection(Number(s.STYLE_ID), Number(s.ROW_VER)),
+    onSuccess: () => (refresh(), onDone("심사를 요청했습니다. 요청한 사람이 아닌 승인 권한자가 승인·반려합니다.")),
     onError: refresh,
   });
   return (
-    <Dialog title="검수 요청" open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok okText="검수 요청" onCancel={onClose} />}>
+    <Dialog title="심사 요청" open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok okText="심사 요청" onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <Problem text={m.error ? errorText(m.error) : null} />
         <p className={styles.lead}>
-          {s.STYLE_NO} {s.STYLE_NM}의 검수를 요청합니다. 요청하면 승인·반려 전까지 기본 정보·판매 조건·상세 콘텐츠·컬러·SKU를 고칠 수 없습니다.
+          {s.STYLE_NO} {s.STYLE_NM}의 심사를 요청합니다. 요청하면 승인·반려 전까지 기본 정보·판매 조건·상세 콘텐츠·컬러·SKU를 고칠 수 없습니다.
         </p>
       </form>
     </Dialog>
@@ -395,7 +395,7 @@ export function OriginalStyleDialog({ style: s, current, onClose, onDone }: Clos
   const [no, setNo] = useState(current);
   const next = no.trim().toUpperCase();
   const m = useMutation({
-    mutationFn: () => updateOriginalStyle(Number(s.STYLE_ID), Number(s.ROW_VERSION_NO), next || null),
+    mutationFn: () => updateOriginalStyle(Number(s.STYLE_ID), Number(s.ROW_VER), next || null),
     onSuccess: () => (refresh(), onDone(next ? `맨 처음 상품 ${next}에 이었습니다.` : "재출시 연결을 끊었습니다.")),
     onError: refresh,
   });
@@ -463,7 +463,7 @@ export function ColorDialog({ options: o, style: s, color: c, onClose, onDone }:
   const [pre, setPre] = useState(c?.PREORDER_YN === "Y");
   const [preStart, setPreStart] = useState(toLocal(c?.PREORDER_START_AT));
   const [preEnd, setPreEnd] = useState(toLocal(c?.PREORDER_END_AT));
-  const [shipFrom, setShipFrom] = useState(String(c?.SHIPMENT_EXPECTED_DT ?? "").slice(0, 10));
+  const [shipFrom, setShipFrom] = useState(String(c?.SHIPMENT_EXPECTED_START_DT ?? "").slice(0, 10));
   const [shipTo, setShipTo] = useState(String(c?.SHIPMENT_EXPECTED_END_DT ?? "").slice(0, 10));
   const [height, setHeight] = useState(String(c?.FITTING_MODEL_HEIGHT_CM_VAL ?? ""));
   const [weight, setWeight] = useState(String(c?.FITTING_MODEL_WEIGHT_KG_VAL ?? ""));
@@ -472,10 +472,10 @@ export function ColorDialog({ options: o, style: s, color: c, onClose, onDone }:
   const m = useMutation({
     mutationFn: () => {
       const b = {
-        colorId: adding ? Number(colorId) : undefined, rowVersionNo: c ? Number(c.ROW_VERSION_NO) : undefined, colorDisplayNm: nm.trim(),
+        colorId: adding ? Number(colorId) : undefined, rowVer: c ? Number(c.ROW_VER) : undefined, colorDisplayNm: nm.trim(),
         displayYn: yn(display), sortSn: num(sort), saleStartAt: saleStart || null, saleEndAt: saleEnd || null, displayStartAt: displayStart || null,
         displayEndAt: displayEnd || null, colorSwatchHexVal: orNull(hex.toUpperCase()), preorderYn: yn(pre), preorderStartAt: pre ? preStart || null : null,
-        preorderEndAt: pre ? preEnd || null : null, shipmentExpectedDt: shipFrom || null, shipmentExpectedEndDt: shipTo || null,
+        preorderEndAt: pre ? preEnd || null : null, shipmentExpectedStartDt: shipFrom || null, shipmentExpectedEndDt: shipTo || null,
         fittingModelHeightCmVal: num(height), fittingModelWeightKgVal: num(weight), fittingSizeCd: orNull(fitSize),
       };
       return adding ? addColor(Number(s.STYLE_ID), b) : updateColor(Number(c.STYLE_COLOR_ID), b);
@@ -549,7 +549,7 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
   const [limit, setLimit] = useState(String(k?.PER_ORDER_LIMIT_QTY ?? ""));
   const [saleStart, setSaleStart] = useState(toLocal(k?.SALE_START_AT));
   const [saleEnd, setSaleEnd] = useState(toLocal(k?.SALE_END_AT));
-  const [shipFrom, setShipFrom] = useState(String(k?.SHIPMENT_EXPECTED_DT ?? "").slice(0, 10));
+  const [shipFrom, setShipFrom] = useState(String(k?.SHIPMENT_EXPECTED_START_DT ?? "").slice(0, 10));
   const [shipTo, setShipTo] = useState(String(k?.SHIPMENT_EXPECTED_END_DT ?? "").slice(0, 10));
   const [notice, setNotice] = useState(String(k?.SIZE_NOTICE_CN ?? ""));
   const [box, setBox] = useState(String(k?.BOX_SIZE_CD ?? ""));
@@ -558,8 +558,8 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
   const m = useMutation({
     mutationFn: () => {
       const b = {
-        sizeCd: adding ? size : undefined, rowVersionNo: k ? Number(k.ROW_VERSION_NO) : undefined, barcodeNo: orNull(barcode), displayYn: yn(display),
-        sortSn: num(sort), saleStartAt: saleStart || null, saleEndAt: saleEnd || null, shipmentExpectedDt: shipFrom || null,
+        sizeCd: adding ? size : undefined, rowVer: k ? Number(k.ROW_VER) : undefined, barcodeNo: orNull(barcode), displayYn: yn(display),
+        sortSn: num(sort), saleStartAt: saleStart || null, saleEndAt: saleEnd || null, shipmentExpectedStartDt: shipFrom || null,
         shipmentExpectedEndDt: shipTo || null, perOrderLimitQty: num(limit), sizeNoticeCn: orNull(notice),
         // 실측 예외는 상세 콘텐츠 실측표에서 보고, 여기서는 지금 값을 그대로 보낸다
         sizeMeasurementOverride: k?.SIZE_MEASUREMENT_OVERRIDE_JSON ? JSON.parse(String(k.SIZE_MEASUREMENT_OVERRIDE_JSON)) : null,

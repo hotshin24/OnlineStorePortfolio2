@@ -91,7 +91,7 @@ export function MemberDetailPage() {
           <h2 id="m-grade">등급 (㉓)</h2>
           <dl className={table.dl}>
             <dt>지금 등급</dt><dd>{m.GRADE_NM ?? m.GRADE_CD} ({shortDateTime(m.GRADE_APPLIED_AT)} 적용)</dd>
-            <dt>수동 등급</dt><dd>{m.MANUAL_GRADE_YN === "Y" ? `예 · ${ymd(m.MANUAL_GRADE_END_DT)}까지 · ${m.MANUAL_GRADE_REASON_DESC ?? ""}` : "아니오"}</dd>
+            <dt>수동 등급</dt><dd>{m.MANUAL_GRADE_YN === "Y" ? `예 · ${ymd(m.MANUAL_GRADE_END_DT)}까지 · ${m.MANUAL_GRADE_REASON_CN ?? ""}` : "아니오"}</dd>
             <dt>원래 등급</dt><dd>{m.BASE_GRADE_CD ?? "-"}</dd>
           </dl>
           {can(me, "MBR_MEMBER", "WRITE") && (
@@ -104,7 +104,7 @@ export function MemberDetailPage() {
             <dt>탈퇴</dt><dd>{m.WITHDRAWAL_TYPE_CD ? `${label(WITHDRAWAL_TYPE, m.WITHDRAWAL_TYPE_CD)} · ${label(WITHDRAWAL_REASON, m.WITHDRAWAL_REASON_CD)}` : "-"}</dd>
             <dt>신청 · 확정 예정</dt><dd>{shortDateTime(m.WITHDRAWAL_REQUESTED_AT)} · {shortDateTime(m.WITHDRAWAL_SCHEDULED_AT)}</dd>
             <dt>확정</dt><dd>{shortDateTime(m.WITHDRAWN_AT)}</dd>
-            <dt>휴면 전환 · 해제</dt><dd>{shortDateTime(m.DORMANT_AT)} · {shortDateTime(m.DORMANT_RELEASED_AT)}</dd>
+            <dt>휴면 전환 · 해제</dt><dd>{shortDateTime(m.DORMANT_CONVERTED_AT)} · {shortDateTime(m.DORMANT_RELEASED_AT)}</dd>
           </dl>
           {request && m.MEMBER_STATUS_CD === "ACTIVE" && <button type="button" className={styles.tool} onClick={() => setOpen("withdrawal")}>탈퇴 대리 접수</button>}
           <p className={form.small}>관리자는 철회를 대신하지 않습니다. 탈퇴 대리 접수는 정상 회원만 받습니다.</p>
@@ -123,7 +123,7 @@ export function MemberDetailPage() {
               {data.consents.map((c) => (
                 <tr key={String(c.CONSENT_ITEM_CD)}>
                   <td>{label(CONSENT_ITEM, c.CONSENT_ITEM_CD)}</td><td>{c.AGREED_YN === "Y" ? "예" : "아니오"}</td><td>{c.TERMS_VER ?? "-"}</td>
-                  <td className={table.nowrap}>{shortDateTime(c.CONSENT_CHANGED_AT)}</td><td>{label(CONSENT_PATH, c.CONSENT_PATH_CD)}</td><td>{label(SALES_CHANNEL, c.CHANNEL_CD)}</td>
+                  <td className={table.nowrap}>{shortDateTime(c.CONSENT_CHANGED_AT)}</td><td>{label(CONSENT_PATH, c.CONSENT_PATH_CD)}</td><td>{label(SALES_CHANNEL, c.SALES_CHANNEL_CD)}</td>
                 </tr>
               ))}
             </tbody>
@@ -159,7 +159,7 @@ export function MemberDetailPage() {
               {data.gradeHists.map((h, i) => (
                 <tr key={i}>
                   <td className={table.nowrap}>{shortDateTime(h.CHANGED_AT)}</td><td>{h.PREVIOUS_GRADE_CD ?? "-"} → <b>{h.NEW_GRADE_CD}</b></td>
-                  <td>{label(GRADE_CHANGE_REASON, h.CHANGE_REASON_CD)}</td><td>{h.CHANGE_MEMO_DESC ?? "-"}</td><td>{h.CREATED_BY_TYPE_CD} {h.CREATED_BY}</td>
+                  <td>{label(GRADE_CHANGE_REASON, h.CHANGE_REASON_CD)}</td><td>{h.CHANGE_MEMO_CN ?? "-"}</td><td>{h.CREATED_BY_TYPE_CD} {h.CREATED_BY}</td>
                 </tr>
               ))}
             </tbody>

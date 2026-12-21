@@ -40,13 +40,13 @@ const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 export function WarehouseEditDialog({ w, admins, onClose, onDone }: { w: R; admins: CodeList } & Close) {
   const refresh = useSetupRefresh();
   const [v, setV] = useState({
-    warehouseNm: s(w.warehouseNm), waybillSenderNm: s(w.waybillSenderNm), postalCodeVal: s(w.postalCodeVal), roadAddr: s(w.roadAddr), detailAddr: s(w.detailAddr),
-    representativePhoneNumberVal: s(w.representativePhoneNumberVal), carrierCustomerCd: s(w.carrierCustomerCd), carrierPickupBranchCd: s(w.carrierPickupBranchCd),
+    warehouseNm: s(w.warehouseNm), waybillDisplayNm: s(w.waybillDisplayNm), postalCodeVal: s(w.postalCodeVal), roadAddr: s(w.roadAddr), detailAddr: s(w.detailAddr),
+    representativePhoneNo: s(w.representativePhoneNo), courierCustomerCd: s(w.courierCustomerCd), courierPickupBranchCd: s(w.courierPickupBranchCd),
     responsibleAdminUserId: s(w.responsibleAdminUserId),
   });
   const [zip, setZip] = useState(false);
   const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
-  const needCarrier = w.customerShipmentYn === "Y" && !v.carrierCustomerCd.trim();
+  const needCarrier = w.customerShipmentYn === "Y" && !v.courierCustomerCd.trim();
   const m = useMutation({
     mutationFn: () => updateWarehouse(String(w.warehouseId), {
       ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() === "" ? null : x.trim()])),
@@ -61,16 +61,16 @@ export function WarehouseEditDialog({ w, admins, onClose, onDone }: { w: R; admi
       actions={<DialogActions busy={m.isPending} ok={!needCarrier} okText="저장" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         <Text label="창고 이름" value={v.warehouseNm} set={set("warehouseNm")} maxLength={33} required />
-        <Text label="송장 보내는 곳 이름" value={v.waybillSenderNm} set={set("waybillSenderNm")} maxLength={33} />
+        <Text label="송장 보내는 곳 이름" value={v.waybillDisplayNm} set={set("waybillDisplayNm")} maxLength={33} />
         <div className={styles.zip}>
           <Text label="우편번호 (숫자 5자리)" value={v.postalCodeVal} set={set("postalCodeVal")} maxLength={5} />
           <button type="button" className={styles.cancel} onClick={() => setZip(true)}>우편번호 찾기</button>
         </div>
         <Text label="도로명 주소" value={v.roadAddr} set={set("roadAddr")} maxLength={100} />
         <Text label="상세 주소" value={v.detailAddr} set={set("detailAddr")} maxLength={100} />
-        <Text label="대표 전화 (숫자·하이픈)" value={v.representativePhoneNumberVal} set={set("representativePhoneNumberVal")} maxLength={20} />
-        <Text label={w.customerShipmentYn === "Y" ? "택배사 고객 코드 (고객 출고 창고라 필수, WC-5 A)" : "택배사 고객 코드"} value={v.carrierCustomerCd} set={set("carrierCustomerCd")} maxLength={30} />
-        <Text label="집화 영업소 코드" value={v.carrierPickupBranchCd} set={set("carrierPickupBranchCd")} maxLength={30} />
+        <Text label="대표 전화 (숫자·하이픈)" value={v.representativePhoneNo} set={set("representativePhoneNo")} maxLength={20} />
+        <Text label={w.customerShipmentYn === "Y" ? "택배사 고객 코드 (고객 출고 창고라 필수, WC-5 A)" : "택배사 고객 코드"} value={v.courierCustomerCd} set={set("courierCustomerCd")} maxLength={30} />
+        <Text label="집화 영업소 코드" value={v.courierPickupBranchCd} set={set("courierPickupBranchCd")} maxLength={30} />
         <SelectField label="담당 관리자" value={v.responsibleAdminUserId} onChange={set("responsibleAdminUserId")} list={admins} empty="(없음)" />
         <Problem e={m.error} />
       </form>
@@ -135,7 +135,7 @@ export function LocationActDialog({ loc, mode, usages, reasons, onClose, onDone 
   const [cn, setCn] = useState("");
   const ok = mode === "usage" ? usage !== loc.locationUsageCd : mode === "stop" ? !!reason && (reason !== "OTHER" || cn.trim() !== "") : true;
   const m = useMutation({
-    mutationFn: () => mode === "usage" ? changeUsage(loc.locationId, usage, loc.updatedAt) : mode === "stop" ? stopLocation(loc.locationId, reason, cn.trim(), loc.updatedAt) : resumeLocation(loc.locationId, loc.updatedAt),
+    mutationFn: () => mode === "usage" ? changeUsage(loc.warehouseLocationId, usage, loc.updatedAt) : mode === "stop" ? stopLocation(loc.warehouseLocationId, reason, cn.trim(), loc.updatedAt) : resumeLocation(loc.warehouseLocationId, loc.updatedAt),
     onSettled: () => refresh("locations", "warehouse", "warehouses"),
     onSuccess: () => onDone({ usage: "용도를 바꿨습니다.", stop: "로케이션 사용을 중지했습니다.", resume: "로케이션을 다시 씁니다." }[mode]),
   });

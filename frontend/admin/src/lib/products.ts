@@ -2,7 +2,7 @@ import { adminCall } from "./api";
 import type { Row } from "./orders";
 import type { CodeList } from "../config/codes";
 
-// 관리자 상품 등록·검수 API (관리자 07, 처리 IM-177~IM-188, 목록·고를 값·빠진 항목 IM-595 A·IM-596 A·IM-598 A).
+// 관리자 상품 등록·심사 API (관리자 07, 처리 IM-177~IM-188, 목록·고를 값·빠진 항목 IM-595 A·IM-596 A·IM-598 A).
 // 미디어·수정 검수·판매 상태·세트 구성은 관리자 08 (IM-593 B). 개인정보가 없어 열람 사유 머리글이 없다.
 
 export type StylePage = { page: number; size: number; totalCnt: number; items: Row[] };
@@ -64,7 +64,7 @@ export function columnCodes(o: StyleOptions | undefined, column: string): CodeLi
 
 // ---------------------------------------------------------------- 처리
 
-export type Saved = { id: number; rowVersionNo: number };
+export type Saved = { id: number; rowVer: number };
 export type Decided = { id: number; statusCd: string; published: boolean; displayHistRows: number };
 
 function send<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -72,7 +72,7 @@ function send<T>(method: string, path: string, body?: unknown): Promise<T> {
 }
 
 export type BasicBody = {
-  rowVersionNo?: number;
+  rowVer?: number;
   styleNm: string;
   categoryId: number;
   targetGenderCd: string;
@@ -95,8 +95,8 @@ export function createStyle(brandId: number, seasonId: number, basic: BasicBody,
 }
 
 /** 재출시 연결 바꾸기 (IM-837 A): 승인 전만, 같은 브랜드의 승인된 적 있는 맨 처음 상품, 비우면 끊음 */
-export function updateOriginalStyle(id: number, rowVersionNo: number, originalStyleNo: string | null): Promise<Saved> {
-  return send("PUT", `/api/admin/styles/${id}/original-style`, { rowVersionNo, originalStyleNo });
+export function updateOriginalStyle(id: number, rowVer: number, originalStyleNo: string | null): Promise<Saved> {
+  return send("PUT", `/api/admin/styles/${id}/original-style`, { rowVer, originalStyleNo });
 }
 
 export function updateBasic(id: number, b: BasicBody): Promise<Saved> {
@@ -111,12 +111,12 @@ export function updateSaleDetail(id: number, b: Record<string, unknown>): Promis
   return send("PUT", `/api/admin/styles/${id}/sale-detail`, b);
 }
 
-export function changeStage(id: number, rowVersionNo: number, styleStageCd: string): Promise<Saved> {
-  return send("POST", `/api/admin/styles/${id}/stage`, { rowVersionNo, styleStageCd });
+export function changeStage(id: number, rowVer: number, styleStageCd: string): Promise<Saved> {
+  return send("POST", `/api/admin/styles/${id}/stage`, { rowVer, styleStageCd });
 }
 
-export function requestInspection(id: number, rowVersionNo: number): Promise<Saved> {
-  return send("POST", `/api/admin/styles/${id}/inspection-request`, { rowVersionNo });
+export function requestInspection(id: number, rowVer: number): Promise<Saved> {
+  return send("POST", `/api/admin/styles/${id}/inspection-request`, { rowVer });
 }
 
 export function approveStyle(id: number, comment: string): Promise<Decided> {
@@ -155,18 +155,18 @@ export function updateSku(skuId: number, b: Record<string, unknown>): Promise<Sa
 
 /** 스타일을 고칠 수 있는가: 출시 전 취소가 아니고 작성 중·반려 (IM-177 A) */
 export function styleEditable(s: Row): boolean {
-  return s.STYLE_STAGE_CD !== "DROPPED" && (s.REGISTRATION_STATUS_CD === "DRAFT" || s.REGISTRATION_STATUS_CD === "REJECTED");
+  return s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && (s.REGISTRATION_STATUS_CD === "DRAFT" || s.REGISTRATION_STATUS_CD === "REJECTED");
 }
 
 /** 최초 승인 뒤 기본 정보는 판매 기간·공개·채널·담당 MD만 (IM-191 A) */
 export function approvedBasicEditable(s: Row): boolean {
-  return s.STYLE_STAGE_CD !== "DROPPED" && !!s.FIRST_REGISTRATION_APPROVED_AT
+  return s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && !!s.FIRST_REGISTRATION_APPROVED_AT
     && (s.REGISTRATION_STATUS_CD === "APPROVED" || s.REGISTRATION_STATUS_CD === "MODIFICATION_REQUESTED");
 }
 
 /** 컬러(와 그 SKU)를 모두 고칠 수 있는가: 스타일을 고칠 수 있거나, 최초 승인 뒤 더한 승인 전 컬러 (PC-135 A) */
 export function colorEditable(s: Row, c: Row): boolean {
-  if (s.STYLE_STAGE_CD === "DROPPED") return false;
+  if (s.STYLE_STAGE_CD === "PRE_LAUNCH_CANCELED") return false;
   if (styleEditable(s)) return true;
   return !!s.FIRST_REGISTRATION_APPROVED_AT && !c.FIRST_APPROVED_AT;
 }
@@ -190,13 +190,13 @@ export function parseJson<T>(v: unknown, fallback: T): T {
 /** 상태 이력 컬럼 이름 */
 export const HIST_COLUMN: Record<string, string> = {
   STYLE_STAGE_CD: "단계",
-  REGISTRATION_STATUS_CD: "검수",
+  REGISTRATION_STATUS_CD: "심사",
   SALE_STATUS_CD: "판매",
   FIRST_APPROVED_AT: "컬러 승인",
   DISPLAY_YN: "노출",
 };
 
-// ---------------------------------------------------------------- 관리자 08: 수정 검수·미디어·판매 상태·세트 구성 (IM-611~IM-616)
+// ---------------------------------------------------------------- 관리자 08: 수정 심사·미디어·판매 상태·세트 구성 (IM-611~IM-616)
 
 /** 수정안 (IM-611 A): 칸 이름은 물리명, JSON 칸은 JSON 값 그대로. 바꾸는 구역의 행 버전 필수, 서버가 지금 값과 같은 칸은 뺀다 */
 export function requestRevision(id: number, b: {
@@ -226,7 +226,7 @@ const JSON_COLS: Record<string, string> = {
 export function toRevisionColumns(b: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(b)) {
-    if (k === "rowVersionNo") continue;
+    if (k === "rowVer") continue;
     out[JSON_COLS[k] ?? k.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase()] = v;
   }
   return out;
@@ -239,9 +239,9 @@ export function mediaSrc(url: unknown): string {
 
 export type MediaMeta = {
   styleColorId: number | null; mediaTitleNm: string; mediaTypeCd: string | null; mallDisplayChannelCd: string | null; alternativeTextCn: string | null;
-  sortSn: number | null; capturedAt: string | null; usageAllowedFromAt: string | null; usageAllowedUntilAt: string | null; usageRightsNoteCn: string | null;
-  sourceStyleMediaId: number | null; derivativeTypeCd: string | null; replacesStyleMediaId: number | null; videoPlaySecondVal: number | null;
-  videoFrameRateVal: number | null; videoHasAudioYn: string | null; focalXRt: number | null; focalYRt: number | null;
+  sortSn: number | null; capturedAt: string | null; usageValidFromAt: string | null; usageValidToAt: string | null; usageRightsNoteCn: string | null;
+  sourceStyleMediaId: number | null; derivativeTypeCd: string | null; replacedStyleMediaId: number | null; videoDurationSecondVal: number | null;
+  videoFramePerSecondVal: number | null; videoHasAudioYn: string | null; focalXRatioVal: number | null; focalYRatioVal: number | null;
 };
 
 /** 올리기 (multipart: file + meta JSON). adminCall은 JSON 본문 전용이라 따로 (CSRF 머리글은 같음) */
@@ -308,7 +308,7 @@ export type SetLine = {
   componentSkuId: number | null; componentQty: number | null; pieceSn: number | null; componentRoleCd: string | null; breakdownLabelActionCd: string | null;
   breakdownLabelPositionCn: string | null; repackLabelActionCd: string | null; breakdownWorkSortSn: number | null; repackWorkSortSn: number | null;
   breakdownWorkInstructionCn: string | null; repackWorkInstructionCn: string | null; componentDisplayNm: string | null; componentDisplaySortSn: number | null;
-  componentPurchaseLinkYn: string | null; setPurchaseLinkYn: string | null; componentPreviewMediaId: number | null;
+  componentPurchaseLinkYn: string | null; setPurchaseLinkYn: string | null; componentPreviewStyleMediaId: number | null;
 };
 
 export function saveSetComponents(skuId: number, components: SetLine[]): Promise<{ lines: number; verificationCleared: number }> {
@@ -326,8 +326,8 @@ export function byMe(typeCd: unknown, by: unknown, adminUserId: number | undefin
 
 /** 승인된 스타일의 구역 편집은 수정안으로 (관리자 08, IM-611 A). 진행 중 수정안이 있으면 아님 */
 export function revisionMode(s: Row): boolean {
-  return s.STYLE_STAGE_CD !== "DROPPED" && !!s.FIRST_REGISTRATION_APPROVED_AT && s.REGISTRATION_STATUS_CD === "APPROVED";
+  return s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && !!s.FIRST_REGISTRATION_APPROVED_AT && s.REGISTRATION_STATUS_CD === "APPROVED";
 }
 
-export const REVISION_SENT = "수정 검수로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 반영됩니다.";
+export const REVISION_SENT = "수정 심사로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 반영됩니다.";
 

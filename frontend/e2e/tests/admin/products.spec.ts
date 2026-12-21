@@ -2,8 +2,8 @@ import { type Page } from "@playwright/test";
 import { browserNo, pickStyle } from "../../lib/admin";
 import { dialog, expect, mdAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
 
-// 관리자 07·08 상품 등록·검수 (IM-593~IM-618): 목록, 스타일 등록 → 컬러·SKU → 기본 정보 편집 → 승인 전 삭제, 판매 중지 → 재개,
-// 상품명 수정 요청 → 철회, 사진 올리기 → 삭제, 검수 결정(요청자 ≠ 승인자라 요청은 MD 세션 API, 결정은 화면의 최고 관리자).
+// 관리자 07·08 상품 등록·심사 (IM-593~IM-618): 목록, 스타일 등록 → 컬러·SKU → 기본 정보 편집 → 승인 전 삭제, 판매 중지 → 재개,
+// 상품명 수정 요청 → 철회, 사진 올리기 → 삭제, 심사 결정(요청자 ≠ 승인자라 요청은 MD 세션 API, 결정은 화면의 최고 관리자).
 // 판매 중 스타일은 테스트·브라우저마다 다른 스타일을 쓴다 (pickStyle).
 
 const ok = async (page: Page, title: string | RegExp, okText: string) => {
@@ -21,7 +21,7 @@ test("상품 목록: 조건 검색 → 상세", async ({ page }) => {
   await f.getByRole("button", { name: "검색" }).click();
   await expect(page).toHaveURL(/saleStatus=ON_SALE/);
   await page.getByRole("region", { name: "스타일 목록 결과" }).locator("tbody a").first().click();
-  await expect(page.getByRole("heading", { level: 2, name: "검수", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "심사", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: /^컬러 \d+개/ })).toBeVisible();
 });
 
@@ -93,15 +93,15 @@ test("승인된 스타일의 상품명 수정 요청 → 수정안 철회", asyn
   await page.goto(`/products/styles/${s.STYLE_ID}`);
   await page.getByRole("region", { name: "기본 정보·판매 기간" }).getByRole("button", { name: "편집" }).click();
   const b = dialog(page, "기본 정보·판매 기간");
-  await b.getByRole("textbox", { name: "상품명 (바꾸면 수정 검수)" }).fill(`${s.STYLE_NM} E2E`);
+  await b.getByRole("textbox", { name: "상품명 (바꾸면 수정 심사)" }).fill(`${s.STYLE_NM} E2E`);
   await ok(page, "기본 정보·판매 기간", "저장");
-  await expect(page.getByRole("status")).toContainText("수정 검수로 보냈습니다");
-  const flow = page.getByRole("region", { name: "검수" });
-  await expect(flow.getByText("수정 검수 진행 중")).toBeVisible();
-  await expect(flow.getByText("수정 검수를 요청한 사람은 승인할 수 없습니다")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("수정 심사로 보냈습니다");
+  const flow = page.getByRole("region", { name: "심사" });
+  await expect(flow.getByText("수정 심사 진행 중")).toBeVisible();
+  await expect(flow.getByText("수정 심사를 요청한 사람은 승인할 수 없습니다")).toBeVisible();
   await flow.getByRole("button", { name: "수정안 철회" }).click();
   await ok(page, /수정안 철회/, "철회");
-  await expect(flow.getByText("수정 검수 진행 중")).toBeHidden();
+  await expect(flow.getByText("수정 심사 진행 중")).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText("E2E");
 });
 
@@ -123,15 +123,15 @@ test("사진 올리기 → 검수 대기 → 삭제", async ({ page, admin, brow
   await expect(item).toHaveCount(0);
 });
 
-// 검수 결정은 데모 사례를 브라우저마다 하나씩 (요청은 김하늘이 해 둔 것): chromium 검수 승인, firefox 다시 요청 → 반려, webkit 수정안 승인.
+// 심사 결정은 데모 사례를 브라우저마다 하나씩 (요청은 김하늘이 해 둔 것): chromium 심사 승인, firefox 다시 요청 → 반려, webkit 수정안 승인.
 // 앞선 실행이 이미 처리했으면 건너뜀.
-test("검수 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)", async ({ page, admin, browserName }) => {
-  const find = async (no: string) => (await admin.call<{ items: { STYLE_ID: number; ROW_VERSION_NO: number; REGISTRATION_STATUS_CD: string }[] }>(
+test("심사 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)", async ({ page, admin, browserName }) => {
+  const find = async (no: string) => (await admin.call<{ items: { STYLE_ID: number; ROW_VER: number; REGISTRATION_STATUS_CD: string }[] }>(
     "GET", `/api/admin/styles?keyword=${no}`)).items[0];
-  const flow = page.getByRole("region", { name: "검수" });
+  const flow = page.getByRole("region", { name: "심사" });
   if (browserName === "chromium") {
     const s = await find("MW27SSKN002");
-    test.skip(s?.REGISTRATION_STATUS_CD !== "INSPECTION_REQUESTED", "이미 처리됨");
+    test.skip(s?.REGISTRATION_STATUS_CD !== "REVIEW_REQUESTED", "이미 처리됨");
     await page.goto(`/products/styles/${s.STYLE_ID}`);
     await flow.getByRole("button", { name: "승인", exact: true }).click();
     await ok(page, /승인$/, "승인");
@@ -140,7 +140,7 @@ test("검수 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)"
     const s = await find("MW27SSKN003");
     test.skip(s?.REGISTRATION_STATUS_CD !== "REJECTED", "이미 처리됨");
     const md = await mdAdmin();
-    await md.call("POST", `/api/admin/styles/${s.STYLE_ID}/inspection-request`, { rowVersionNo: s.ROW_VERSION_NO });
+    await md.call("POST", `/api/admin/styles/${s.STYLE_ID}/inspection-request`, { rowVer: s.ROW_VER });
     await md.close();
     await page.goto(`/products/styles/${s.STYLE_ID}`);
     await flow.getByRole("button", { name: "반려", exact: true }).click();
@@ -154,6 +154,6 @@ test("검수 결정: 승인·반려·수정안 승인 (요청자 ≠ 승인자)"
     await page.goto(`/products/styles/${s.STYLE_ID}`);
     await flow.getByRole("button", { name: "수정안 승인" }).click();
     await ok(page, /수정안 승인/, "승인");
-    await expect(flow.getByText("수정 검수 진행 중")).toBeHidden();
+    await expect(flow.getByText("수정 심사 진행 중")).toBeHidden();
   }
 });

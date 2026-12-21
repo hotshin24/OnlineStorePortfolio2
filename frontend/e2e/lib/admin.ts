@@ -106,11 +106,11 @@ export class Admin {
   /** 출고된 주문의 운송장을 모두 배송 완료로 */
   async deliver(orderNo: string): Promise<void> {
     const req = await this.requestIdOf(orderNo);
-    const d = await this.call<{ waybills: { WAYBILL_ID: number; WAYBILL_STATUS_CD: string }[] }>("GET", `/api/admin/shipments/${req}`, undefined, this.reason);
+    const d = await this.call<{ waybills: { SHIPMENT_WAYBILL_ID: number; SHIPMENT_WAYBILL_STATUS_CD: string }[] }>("GET", `/api/admin/shipments/${req}`, undefined, this.reason);
     await new Promise((x) => setTimeout(x, 1100));   // 배송 완료 일시는 초까지라 같은 초에 출발한 출고보다 앞설 수 있음
     const now = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19);   // 한국 시각 (초까지)
-    for (const w of d.waybills.filter((x) => x.WAYBILL_STATUS_CD !== "INVOICE_CANCELED")) {
-      await this.call("POST", `/api/admin/waybills/${w.WAYBILL_ID}/delivery`, { deliveredAt: now, basisDesc: "화면 테스트 배송 완료" });
+    for (const w of d.waybills.filter((x) => x.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED")) {
+      await this.call("POST", `/api/admin/waybills/${w.SHIPMENT_WAYBILL_ID}/delivery`, { deliveredAt: now, basisDesc: "화면 테스트 배송 완료" });
     }
   }
 
@@ -121,7 +121,7 @@ export class Admin {
   async pickStock(slot: number, opt: { warehouseId?: number; minNormal?: number } = {}): Promise<StockRow> {
     const p = await this.call<{ items: StockRow[] }>("GET", `/api/admin/stocks?warehouseId=${opt.warehouseId ?? 1}&size=500`);
     // 앞 250행만 (주문 테스트는 뒤쪽 행의 SKU를 사서, 주문이 잡은 수량이 이 후보 순서를 바꾸지 않게)
-    const pool = p.items.slice(0, 250).filter((r) => r.STOCK_COMPOSITION_TYPE_CD === "SINGLE" && r.RESERVED_QTY === 0 && r.ALLOCATED_QTY === 0
+    const pool = p.items.slice(0, 250).filter((r) => r.STYLE_COMPOSITION_TYPE_CD === "SINGLE" && r.RESERVED_QTY === 0 && r.ALLOCATED_QTY === 0
       && r.HOLD_QTY === 0 && (opt.minNormal === 0 ? r.NORMAL_QTY === 0 && r.DEFECTIVE_QTY === 0 : r.NORMAL_QTY >= (opt.minNormal ?? 3)));
     if (pool.length <= slot) throw new Error(`재고 행 모자람 slot ${slot}, 후보 ${pool.length}`);
     return pool[slot];
@@ -131,14 +131,14 @@ export class Admin {
 /** 주문 테스트가 살 SKU 후보: 이천 재고 목록 뒤쪽(251행부터)에서 판매 중·판매 가능 5개 이상, 섞어서 */
 export async function orderSkuCandidates(a: Admin): Promise<number[]> {
   const p = await a.call<{ items: (StockRow & { AVAILABLE_QTY: number; SKU_SALE_STATUS_CD: string })[] }>("GET", "/api/admin/stocks?warehouseId=1&size=500");
-  const ids = p.items.slice(250).filter((r) => r.STOCK_COMPOSITION_TYPE_CD === "SINGLE" && r.SKU_SALE_STATUS_CD === "ON_SALE" && r.AVAILABLE_QTY >= 5).map((r) => r.SKU_ID);
+  const ids = p.items.slice(250).filter((r) => r.STYLE_COMPOSITION_TYPE_CD === "SINGLE" && r.SKU_SALE_STATUS_CD === "ON_SALE" && r.AVAILABLE_QTY >= 5).map((r) => r.SKU_ID);
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   return ids;
 }
 
 export type StockRow = {
   STOCK_ID: number; WAREHOUSE_ID: number; SKU_ID: number; SKU_NO: string; STYLE_NO: string; STYLE_NM: string;
-  STOCK_COMPOSITION_TYPE_CD: string; NORMAL_QTY: number; RESERVED_QTY: number; ALLOCATED_QTY: number; HOLD_QTY: number; DEFECTIVE_QTY: number;
+  STYLE_COMPOSITION_TYPE_CD: string; NORMAL_QTY: number; RESERVED_QTY: number; ALLOCATED_QTY: number; HOLD_QTY: number; DEFECTIVE_QTY: number;
 };
 
 /** 브라우저 번호 (slot 나누기용) */
@@ -159,5 +159,5 @@ export async function pickStyle(a: Admin, slot: number): Promise<StyleRow> {
 
 export type StyleRow = {
   STYLE_ID: number; STYLE_NO: string; STYLE_NM: string; REGISTRATION_STATUS_CD: string; SALE_STATUS_CD: string;
-  LIST_PRICE_AMT: number; CURRENT_SALE_PRICE_AMT: number; ROW_VERSION_NO: number;
+  LIST_PRICE_AMT: number; CURRENT_SALE_PRICE_AMT: number; ROW_VER: number;
 };

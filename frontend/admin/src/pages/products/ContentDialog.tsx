@@ -156,7 +156,7 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
   const [measure, setMeasure] = useState<Record<string, Record<string, unknown>>>(parseJson(c.SIZE_MEASUREMENT_JSON, {}));
   const [certType, setCertType] = useState(str("CERTIFICATION_TYPE_CD"));
   const [certNo, setCertNo] = useState(str("CERTIFICATION_NO"));
-  const [certEnd, setCertEnd] = useState(str("CERTIFICATION_VALID_END_DT").slice(0, 10));
+  const [certEnd, setCertEnd] = useState(str("CERTIFICATION_VALID_TO_DT").slice(0, 10));
   const [fit, setFit] = useState(str("FIT_CD"));
   const [mood, setMood] = useState(str("STYLE_MOOD_CD"));
   const [mood2, setMood2] = useState(str("SECONDARY_STYLE_MOOD_CD"));
@@ -196,16 +196,16 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
   const m = useMutation({
     mutationFn: async () => {
       const b = {
-        rowVersionNo: Number(c.ROW_VERSION_NO), manufacturerNm: maker.trim() || null, importerNm: importer.trim() || null,
+        rowVer: Number(c.ROW_VER), manufacturerNm: maker.trim() || null, importerNm: importer.trim() || null,
         manufacturingCountry: countries.length ? countries : null, earliestStockManufacturedYm: madeYm || null, itemNotice: fromRows(notice),
         careSymbol: care.length ? care : null, sizeMeasurement: Object.keys(measure).length ? measure : null, certificationTypeCd: certType || null,
-        certificationNo: certNo.trim() || null, certificationValidEndDt: certEnd || null, fitCd: fit || null, styleMoodCd: mood || null,
+        certificationNo: certNo.trim() || null, certificationValidToDt: certEnd || null, fitCd: fit || null, styleMoodCd: mood || null,
         secondaryStyleMoodCd: mood2 || null, thicknessCd: thick || null, stretchCd: stretch || null, sheernessCd: sheer || null,
         liningCd: lining || null, springFallWearingYn: sf ? "Y" : "N", summerWearingYn: summer ? "Y" : "N", winterWearingYn: winter ? "Y" : "N",
         detailAttribute: fromRows(attrs), summaryDesc: summary.trim() || null, designerNoteCn: note.trim() || null, stylingTipCn: tip.trim() || null,
         tags: tags.length ? tags : null, metaTitleNm: metaTitle.trim() || null, metaDesc: metaDesc.trim() || null,
       };
-      if (revising) await requestRevision(Number(s.STYLE_ID), { content: toRevisionColumns(b), contentRowVersionNo: Number(c.ROW_VERSION_NO) });
+      if (revising) await requestRevision(Number(s.STYLE_ID), { content: toRevisionColumns(b), contentRowVersionNo: Number(c.ROW_VER) });
       else await updateContent(Number(s.STYLE_ID), b);
     },
     onSuccess: () => (refresh(), onDone(revising ? REVISION_SENT : "상세 콘텐츠를 저장했습니다.")),
@@ -215,7 +215,7 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
   const sel = (col: string) => columnCodes(o, `PRD_STYLE_CONTENT.${col}`);
 
   return (
-    <Dialog title={revising ? "상세 콘텐츠 수정 요청" : "상세 콘텐츠"} open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={!locked && ymOk} okText={revising ? "수정 검수 요청" : "저장"} onCancel={onClose} />}>
+    <Dialog title={revising ? "상세 콘텐츠 수정 요청" : "상세 콘텐츠"} open wide onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={!locked && ymOk} okText={revising ? "수정 심사 요청" : "저장"} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         {(m.error || !ymOk) && (
           <p className={form.alert} role="alert">

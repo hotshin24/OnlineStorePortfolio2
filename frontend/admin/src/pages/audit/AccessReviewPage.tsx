@@ -70,7 +70,7 @@ export function AccessReviewPage() {
                   {row(`대량 다운로드 (${String(r.basis.bulkDownloadCnt)}명 이상)`, r.bulkDownloadCnt, { accessTypeCd: "DOWNLOAD", resultCd: "SUCCESS" })}
                   {row("사유 \"기타\"", r.otherReasonCnt)}
                   {row("로그인·2차 인증 실패", r.loginFailureCnt, { accessTypeCd: "LOGIN_FAILURE" })}
-                  {row("권한 없음", r.noPermissionCnt, { resultCd: "FAILURE" })}
+                  {row("권한 없음", r.noPermissionCnt, { resultCd: "FAILED" })}
                   {row(`업무 시간 밖 (${String(r.basis.workStartTime)}~${String(r.basis.workEndTime)}, 휴일)`, r.offHoursCnt)}
                   {row(`연속 로그인 실패 (${String(r.basis.loginFailureCnt)}회 이상)`, r.loginFailureStreakCnt)}
                 </tbody>

@@ -18,7 +18,7 @@ import styles from "../../components/ui/Page.module.css";
 
 // 관리자 07 스타일 목록 (설계 관리자_상품_화면.pdf, 구현 IM-593 B·IM-595 A): 담당 브랜드 범위 안 스타일만 서버가 준다. 최신 등록 먼저.
 const COLUMNS: [string, number | null][] = [
-  ["품번", 120], ["상품명", 200], ["브랜드", 100], ["시즌", 64], ["분류", 170], ["단계", 84], ["검수", 90], ["판매", 84], ["컬러", 56],
+  ["품번", 120], ["상품명", 200], ["브랜드", 100], ["시즌", 64], ["분류", 170], ["단계", 84], ["심사", 90], ["판매", 84], ["컬러", 56],
   ["담당 MD", 80], ["최초 공개", 96], ["등록일", null],
 ];
 const NUMERIC = ["컬러"];
@@ -46,7 +46,7 @@ export function StyleListPage() {
 
   return (
     <>
-      <h1 className={styles.title}>상품 등록·검수</h1>
+      <h1 className={styles.title}>상품 등록·심사</h1>
       {notice && (
         <p className={form.notice} role="status">
           {notice}
@@ -57,7 +57,7 @@ export function StyleListPage() {
           <SelectField label="브랜드" value={draft.brandId} onChange={(v) => set("brandId", v)} list={brands} empty="담당 전체" />
           <SelectField label="시즌" value={draft.seasonId} onChange={(v) => set("seasonId", v)} list={seasons} empty="전체" />
           <SelectField label="단계" value={draft.stage} onChange={(v) => set("stage", v)} list={stages} empty="전체" />
-          <SelectField label="검수 상태" value={draft.status} onChange={(v) => set("status", v)} list={statuses} empty="전체" />
+          <SelectField label="심사 상태" value={draft.status} onChange={(v) => set("status", v)} list={statuses} empty="전체" />
           <SelectField label="판매 상태" value={draft.saleStatus} onChange={(v) => set("saleStatus", v)} list={sales} empty="전체" />
           <SelectField label="담당 MD" value={draft.mdAdminId} onChange={(v) => set("mdAdminId", v)} list={mds} empty="전체" />
         </div>
@@ -138,7 +138,7 @@ export function StyleListPage() {
                     <td className={table.nowrap}>{s.CATEGORY_PATH_NM}</td>
                     <td>{label(stages, s.STYLE_STAGE_CD)}</td>
                     <td>
-                      <span className={s.REGISTRATION_STATUS_CD === "INSPECTION_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>
+                      <span className={s.REGISTRATION_STATUS_CD === "REVIEW_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>
                     </td>
                     <td>{label(sales, s.SALE_STATUS_CD)}</td>
                     <td className={table.num}>{num(s.COLOR_CNT)}</td>

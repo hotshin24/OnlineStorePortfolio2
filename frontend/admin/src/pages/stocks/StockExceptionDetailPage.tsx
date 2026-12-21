@@ -45,7 +45,7 @@ export function StockExceptionDetailPage() {
   const checking = e.stockExceptionStatusCd === "CHECKING";
   const write = can(me, "INV_STOCK", "WRITE");
   const field = type === "FIELD_DISCOVERY";
-  const correctable = type === "INTERNAL_RECON_COMMITMENT" || type === "INTERNAL_RECON_INBOUND_PLAN";
+  const correctable = type === "INTERNAL_RECONCILIATION_COMMITMENT" || type === "INTERNAL_RECONCILIATION_INBOUND_PLAN";
   const kind = closeKind(type);
   const done = (text: string) => {
     setNotice(text);
@@ -113,7 +113,7 @@ export function StockExceptionDetailPage() {
                 <dd>{label(RECON_BUCKET, e.reconciliationBucketCd)}</dd>
                 <dt>처음 찾은 값</dt>
                 <dd>
-                  장부 {num(e.bookQty)} · 확보·원장 합계 {num(e.comparedQty)} · 차이 {signed(e.differenceQty)} (기준일 {date(e.reconciliationDt)})
+                  장부 {num(e.firstBookQty)} · 확보·원장 합계 {num(e.firstComparedQty)} · 차이 {signed(e.firstDifferenceQty)} (기준일 {date(e.reconciliationDt)})
                 </dd>
                 <dt>마지막으로 찾은 값</dt>
                 <dd>
@@ -123,7 +123,7 @@ export function StockExceptionDetailPage() {
               </>
             )}
             <dt>처리</dt>
-            <dd>{e.processedAt ? `${dateTime(e.processedAt)} · 관리자 ${e.processedAdminUserId}` : "아직"}</dd>
+            <dd>{e.processedAt ? `${dateTime(e.processedAt)} · 관리자 ${e.processedByAdminUserId}` : "아직"}</dd>
           </dl>
         </section>
       </div>

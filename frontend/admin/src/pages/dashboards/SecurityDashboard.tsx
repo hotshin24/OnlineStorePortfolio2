@@ -54,7 +54,7 @@ export function SecurityDashboard() {
             {t && (
               <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
                 <KpiGrid label="오늘 개인정보 처리" items={[
-                  { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILURE"), help: "로그인·2차 인증 실패" },
+                  { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
                   { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
                   { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
                   { key: "u", label: "가림 해제", value: n(t.unmask), unit: "건", to: log("accessTypeCd=UNMASK") },

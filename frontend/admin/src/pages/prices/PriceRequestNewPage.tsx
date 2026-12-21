@@ -47,7 +47,7 @@ export function PriceRequestNewPage() {
 
   const types = columnCodes(o, "PRD_PRICE_HIST.PRICE_ROW_TYPE_CD");
   const reasons = MANUAL_REASONS(columnCodes(o, "PRD_PRICE_HIST.PRICE_CHANGE_REASON_CD"));
-  const endReasons = columnCodes(o, "PRD_PRICE_END_CHANGE.END_CHANGE_REASON_CD");
+  const endReasons = columnCodes(o, "PRD_PRICE_APPLY_END_CHANGE.APPLY_END_CHANGE_REASON_CD");
 
   async function load(styleId: number) {
     if (all[styleId]) return;
@@ -173,7 +173,7 @@ export function PriceRequestNewPage() {
               <div className={styles.countRow}>
                 <p className={styles.lead}>
                   <b>{String(d.style.STYLE_NO)}</b> {String(d.style.STYLE_NM)} · 정가 {num(d.style.LIST_PRICE_AMT)} · 판매가 {num(d.style.CURRENT_SALE_PRICE_AMT)}
-                  {d.style.MAX_DISCOUNT_RT != null && ` · 할인 한도 ${num(d.style.MAX_DISCOUNT_RT)}%`}
+                  {d.style.DISCOUNT_LIMIT_RT != null && ` · 할인 한도 ${num(d.style.DISCOUNT_LIMIT_RT)}%`}
                 </p>
                 <button type="button" className={styles.toolSmall} onClick={() => addLine(Number(d.style.STYLE_ID))}>
                   이 스타일에 가격 행 더하기

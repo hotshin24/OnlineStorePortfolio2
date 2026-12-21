@@ -108,7 +108,7 @@ export function VendorPage() {
               <SectionCard title="사용 상태" tools={write ? (v.useYn === "Y" ? btn("사용 중지", { k: "stop" }) : btn("다시 사용", { k: "resume" })) : null}>
                 <dl className={table.dl}>
                   <dt>사용</dt><dd>{v.useYn === "Y" ? "사용 중" : "사용 중지"}</dd>
-                  {v.useYn !== "Y" && <><dt>중지 사유</dt><dd>{s(v.useStopReasonDesc)}</dd></>}
+                  {v.useYn !== "Y" && <><dt>중지 사유</dt><dd>{s(v.stopReasonCn)}</dd></>}
                 </dl>
               </SectionCard>
             </>
@@ -185,7 +185,7 @@ function UseDialog({ v, stop, onClose, onDone }: { v: Row; stop: boolean; onClos
   const refresh = useVendorRefresh();
   const [reason, setReason] = useState("");
   const m = useMutation({
-    mutationFn: () => vendorAction(v, stop ? "stop" : "resume", stop ? { useStopReasonDesc: reason.trim() } : {}),
+    mutationFn: () => vendorAction(v, stop ? "stop" : "resume", stop ? { stopReasonCn: reason.trim() } : {}),
     onSettled: refresh,
     onSuccess: () => onDone(stop ? "사용 중지했습니다." : "다시 사용합니다."),
   });

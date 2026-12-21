@@ -166,7 +166,7 @@ export function StockListPage() {
                       </div>
                     </td>
                     <td>{String(r.WAREHOUSE_NM).split(" ")[0]}</td>
-                    <td>{r.STOCK_GRADE_EVAL_YM ? (r.STOCK_GRADE_CD ?? "-") : "미산정"}</td>
+                    <td>{r.STOCK_GRADE_EVALUATION_YM ? (r.STOCK_GRADE_CD ?? "-") : "미산정"}</td>
                     {QTY.map(([name, k]) => (
                       <td key={name} className={table.num}>
                         {k === "AVAILABLE_QTY" || k === "GENERAL_ORDERABLE_QTY" ? <b>{num(r[k])}</b> : num(r[k])}

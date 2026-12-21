@@ -12,7 +12,7 @@ import { DashboardFrame, Section } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
 
 /** 시즌 운영 상태 (SEASON_STATUS_CD, 상품 PC-240 A) */
-const SEASON_STATUS: CodeList = [["PLANNING", "기획 중"], ["OPERATING", "운영 중"], ["CLOSING", "마감 검토 중"], ["CLOSED", "운영 마감"], ["CANCELLED", "기획 취소"]];
+const SEASON_STATUS: CodeList = [["PLANNING", "기획 중"], ["OPERATING", "운영 중"], ["CLOSING", "마감 검토 중"], ["CLOSED", "운영 마감"], ["CANCELED", "기획 취소"]];
 
 // 2. 상품 대시보드 (관리자 33, 참고 이미지 "상품 대시보드"): 상품 현황 · 처리할 일 · 시즌별 상품 · 품절 임박 SKU. 담당 브랜드 범위
 export function ProductsDashboard() {
@@ -26,8 +26,8 @@ export function ProductsDashboard() {
         const low = data.sections.lowStock;
         const go = (q: string) => `/products/styles?${q}`;
         const cells: TodoCell[] = ([
-          ["INSPECTION_REQUESTED", "새 상품 검수 요청", go("status=INSPECTION_REQUESTED")],
-          ["MODIFICATION_REQUESTED", "수정 검수 요청", go("status=MODIFICATION_REQUESTED")],
+          ["REVIEW_REQUESTED", "새 상품 심사 요청", go("status=REVIEW_REQUESTED")],
+          ["MODIFICATION_REQUESTED", "수정 심사 요청", go("status=MODIFICATION_REQUESTED")],
           ["REJECTED", "반려됨", go("status=REJECTED")],
           ["DRAFT", "작성 중", go("status=DRAFT")],
           ["MEDIA_PENDING", "사진 검수 대기", undefined],

@@ -34,15 +34,15 @@ function PeriodFields({ from, to, setFrom, setTo, fromLabel = "유효 시작 (�
   );
 }
 
-type RoleLine = { roleId: string; from: string; to: string };
+type RoleLine = { adminRoleId: string; from: string; to: string };
 type ScopeLine = { scopeTypeCd: string; all: boolean; targetId: string; from: string; to: string };
 
 /** 범위 대상 고를 값: 창고·브랜드 이름 (IM-724 A) */
 function useTargets() {
   const o = useAccountOptions().data;
-  const roles: CodeList = (o?.roles ?? []).map((r) => [String(r.roleId), r.roleNm] as const);
+  const roles: CodeList = (o?.roles ?? []).map((r) => [String(r.adminRoleId), r.roleNm] as const);
   const warehouses: CodeList = (o?.warehouses ?? []).map((w) => [String(w.warehouseId), `${w.warehouseCd} ${w.warehouseNm}`] as const);
-  const brands: CodeList = (o?.brands ?? []).map((b) => [String(b.brandId), `${b.brandNm}${b.brandKindCd === "LINE" ? " (라인)" : ""}`] as const);
+  const brands: CodeList = (o?.brands ?? []).map((b) => [String(b.brandId), `${b.brandNm}${b.brandTypeCd === "LINE" ? " (라인)" : ""}`] as const);
   return { roles, warehouses, brands };
 }
 
@@ -70,15 +70,15 @@ export function IssueDialog({ onClose, onDone }: { onClose: () => void; onDone: 
   const refresh = useAccountRefresh();
   const t = useTargets();
   const [v, setV] = useState({ loginId: "", employeeNo: "", adminNm: "", mobilePhone: "", email: "" });
-  const [roles, setRoles] = useState<RoleLine[]>([{ roleId: "", from: "", to: "" }]);
+  const [roles, setRoles] = useState<RoleLine[]>([{ adminRoleId: "", from: "", to: "" }]);
   const [scopes, setScopes] = useState<ScopeLine[]>([]);
   const reason = useReason("HIRED");
   const put = (k: keyof typeof v) => (e: ChangeEvent<HTMLInputElement>) => setV((p) => ({ ...p, [k]: e.target.value }));
-  const ok = v.loginId.trim() && v.employeeNo.trim() && v.adminNm.trim() && v.mobilePhone.trim() && roles.every((r) => r.roleId) && scopes.every(scopeOk) && reason.ok;
+  const ok = v.loginId.trim() && v.employeeNo.trim() && v.adminNm.trim() && v.mobilePhone.trim() && roles.every((r) => r.adminRoleId) && scopes.every(scopeOk) && reason.ok;
   const m = useMutation({
     mutationFn: () => createUser({
       loginId: v.loginId.trim(), employeeNo: v.employeeNo.trim(), adminNm: v.adminNm.trim(), mobilePhone: v.mobilePhone.trim(), email: v.email.trim() || null,
-      roles: roles.map((r) => ({ roleId: Number(r.roleId), validFromAt: at(r.from), validToAt: at(r.to) })),
+      roles: roles.map((r) => ({ adminRoleId: Number(r.adminRoleId), validFromAt: at(r.from), validToAt: at(r.to) })),
       scopes: scopes.map((s) => ({ ...scopeBody(s), validFromAt: at(s.from), validToAt: at(s.to) })), ...reason.value,
     }),
     onSettled: refresh,
@@ -98,14 +98,14 @@ export function IssueDialog({ onClose, onDone }: { onClose: () => void; onDone: 
           {roles.map((r, i) => (
             <div key={i} className={styles.checkList}>
               <div className={styles.pair}>
-                <SelectField label={`역할 ${i + 1}`} value={r.roleId} onChange={(x) => setRoles((a) => a.map((y, j) => (j === i ? { ...y, roleId: x } : y)))} list={t.roles} empty="고르세요" />
+                <SelectField label={`역할 ${i + 1}`} value={r.adminRoleId} onChange={(x) => setRoles((a) => a.map((y, j) => (j === i ? { ...y, adminRoleId: x } : y)))} list={t.roles} empty="고르세요" />
                 {roles.length > 1 && <button type="button" className={styles.toolSmall} onClick={() => setRoles((a) => a.filter((_, j) => j !== i))}>빼기</button>}
               </div>
               <PeriodFields from={r.from} to={r.to} setFrom={(x) => setRoles((a) => a.map((y, j) => (j === i ? { ...y, from: x } : y)))}
                 setTo={(x) => setRoles((a) => a.map((y, j) => (j === i ? { ...y, to: x } : y)))} />
             </div>
           ))}
-          <button type="button" className={form.textLink} onClick={() => setRoles((a) => [...a, { roleId: "", from: "", to: "" }])}>+ 역할 더하기</button>
+          <button type="button" className={form.textLink} onClick={() => setRoles((a) => [...a, { adminRoleId: "", from: "", to: "" }])}>+ 역할 더하기</button>
         </fieldset>
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>담당 범위 (창고·브랜드 메뉴를 쓰는 역할이면 필요)</legend>
@@ -129,15 +129,15 @@ export function IssueDialog({ onClose, onDone }: { onClose: () => void; onDone: 
 export function GrantRoleDialog({ u, onClose, onDone }: { u: AdminUser; onClose: () => void; onDone: Done }) {
   const refresh = useAccountRefresh();
   const t = useTargets();
-  const [roleId, setRoleId] = useState("");
+  const [adminRoleId, setRoleId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const reason = useReason("DUTY_CHANGED");
-  const m = useMutation({ mutationFn: () => grantRole(u.adminUserId, Number(roleId), { validFromAt: at(from), validToAt: at(to) }, reason.value), onSettled: refresh, onSuccess: () => onDone("역할을 부여했습니다.") });
+  const m = useMutation({ mutationFn: () => grantRole(u.adminUserId, Number(adminRoleId), { validFromAt: at(from), validToAt: at(to) }, reason.value), onSettled: refresh, onSuccess: () => onDone("역할을 부여했습니다.") });
   return (
-    <Dialog title={`${u.adminNm} 역할 부여`} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={roleId !== "" && reason.ok} okText="부여" onCancel={onClose} formId={FORM} />}>
+    <Dialog title={`${u.adminNm} 역할 부여`} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={adminRoleId !== "" && reason.ok} okText="부여" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <SelectField label="역할 (사용 중인 역할만)" value={roleId} onChange={setRoleId} list={t.roles} empty="고르세요" />
+        <SelectField label="역할 (사용 중인 역할만)" value={adminRoleId} onChange={setRoleId} list={t.roles} empty="고르세요" />
         <PeriodFields from={from} to={to} setFrom={setFrom} setTo={setTo} />
         {reason.fields}
         <Err e={m.error} />

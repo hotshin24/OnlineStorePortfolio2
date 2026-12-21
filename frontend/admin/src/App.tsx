@@ -117,7 +117,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   SYS_CODE: [{ path: "codes", element: <CodePage /> }],
   SYS_BUSINESS_CALENDAR: [{ path: "business-calendar", element: <CalendarPage /> }],
   SYS_EXTERNAL_VENDOR: [{ path: "vendors", element: <VendorPage /> }],
-  // 관리자 07 상품 등록·검수: 목록·상세, 처리는 상세 안 구역마다 창 (IM-593 B, IM-594 A)
+  // 관리자 07 상품 등록·심사: 목록·상세, 처리는 상세 안 구역마다 창 (IM-593 B, IM-594 A)
   PRD_STYLE: [
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },

@@ -73,7 +73,7 @@ export function reportPickShortage(itemId: number, qty: number, noticeNo: string
   return adminCall(`/api/admin/shipment-request-items/${itemId}/pick-shortage`, { method: "POST", body: JSON.stringify({ qty, noticeNo }) });
 }
 
-export type CompletionResult = { done: boolean; blockedReasonCd: string | null; waybillStatusCd: string | null; shipmentStatusCd: string | null };
+export type CompletionResult = { done: boolean; blockedReasonCd: string | null; shipmentWaybillStatusCd: string | null; shipmentStatusCd: string | null };
 
 export function markDelivered(waybillId: number, deliveredAt: string, basisDesc: string): Promise<CompletionResult> {
   return adminCall(`/api/admin/waybills/${waybillId}/delivery`, { method: "POST", body: JSON.stringify({ deliveredAt, basisDesc }) });
@@ -83,7 +83,7 @@ export function revertDelivered(waybillId: number, reasonDesc: string): Promise<
   return adminCall(`/api/admin/waybills/${waybillId}/delivery-revert`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
 }
 
-export type ShortageLine = { shipmentRequestItemId: number; shortageQty: number; shortageCauseCd: string; damagedQty: number; damageCauseCd: string | null };
+export type ShortageLine = { shipmentRequestItemId: number; shortageQty: number; shortageCauseCd: string; confirmedDamagedQty: number; damageCauseCd: string | null };
 
 export function confirmShortage(waybillId: number, lines: ShortageLine[], basisDesc: string): Promise<{ manualCheckFlagged: boolean }> {
   return adminCall(`/api/admin/waybills/${waybillId}/shortage-confirmation`, { method: "POST", body: JSON.stringify({ lines, basisDesc }) });
@@ -126,7 +126,7 @@ export function fetchStallCounts(): Promise<StallCounts> {
 
 /** 택배사 송장 취소가 끝나지 않은 운송장 (취소 확정 중 택배사 실패, 철회·출발을 막음, IM-809 A) */
 export function carrierCancelOpen(w: Row): boolean {
-  return w.WAYBILL_MANUAL_CHECK_REASON_CD === "COURIER_INTERFACE_FAILED" && !w.MANUAL_CHECK_RESOLVED_AT;
+  return w.SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD === "COURIER_INTERFACE_FAILED" && !w.MANUAL_CHECK_RESOLVED_AT;
 }
 
 /** 요청 상품 이름 (IM-579 A): 품번 상품명 · 컬러 / 사이즈 */

@@ -159,7 +159,7 @@ export function CancelActionDialog({ cancel, action, onClose }: { cancel: Row; a
     mutationFn: () =>
       cancelAction(String(cancel.CANCEL_NO), action, {
         memo: memo.trim(),
-        seenStatusCd: String(cancel.CANCEL_PROCESS_STATUS_CD),
+        seenStatusCd: String(cancel.PAYMENT_REFUND_PROCESS_STATUS_CD),
         ...(action === "confirm-completed" ? { pgCancelTransactionNo: tx.trim() } : {}),
       }),
     onSuccess: () => (refresh(), onClose()),
@@ -170,7 +170,7 @@ export function CancelActionDialog({ cancel, action, onClose }: { cancel: Row; a
     <Dialog title={t.title} open onClose={onClose} actions={<DialogActions formId={FORM} busy={m.isPending} ok={ok} okText={t.ok} onCancel={onClose} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>
-          취소 {String(cancel.CANCEL_NO)} · {label(CANCEL_PROCESS_STATUS, cancel.CANCEL_PROCESS_STATUS_CD)} · {won(cancel.CANCEL_AMT)} · 재시도 {num(cancel.RETRY_CNT)}회
+          취소 {String(cancel.CANCEL_NO)} · {label(CANCEL_PROCESS_STATUS, cancel.PAYMENT_REFUND_PROCESS_STATUS_CD)} · {won(cancel.REFUND_AMT)} · 재시도 {num(cancel.RETRY_CNT)}회
         </p>
         <p className={form.small}>{t.lead}</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}

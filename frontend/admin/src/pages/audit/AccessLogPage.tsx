@@ -106,7 +106,7 @@ function AccessDetail({ r }: { r: Row }) {
         <dl className={table.dl}>
           <dt>관리자</dt><dd>{r.adminNm ? `${String(r.adminNm)} (${s(r.adminUserId)})` : `(로그인 전) ${s(r.attemptedLoginId)}`}</dd>
           <dt>화면</dt><dd>{menuName(r.screenFunctionCd)}{r.screenFunctionCd ? <span className={styles.muted}> {String(r.screenFunctionCd)}</span> : null}</dd>
-          <dt>사유</dt><dd>{[r.accessReasonCd ? label(ACCESS_REASON, r.accessReasonCd) || String(r.accessReasonCd) : "", r.accessReasonDesc ? String(r.accessReasonDesc) : ""].filter(Boolean).join(" · ") || "-"}</dd>
+          <dt>사유</dt><dd>{[r.accessReasonCd ? label(ACCESS_REASON, r.accessReasonCd) || String(r.accessReasonCd) : "", r.accessReasonCn ? String(r.accessReasonCn) : ""].filter(Boolean).join(" · ") || "-"}</dd>
           <dt>결과</dt><dd>{label(AUDIT_RESULT, r.resultCd)}{r.failureReasonCd ? ` · ${label(PII_FAILURE_REASON, r.failureReasonCd) || String(r.failureReasonCd)}` : ""}</dd>
           <dt>IP</dt><dd>{s(r.accessIp)}</dd>
           <dt>브라우저</dt><dd className={styles.muted}>{s(r.userAgent)}</dd>

@@ -101,9 +101,9 @@ function FlowPanel({ me }: { me: Me }) {
   const salesDays = sales.data ? byDate(sales.data, "salesDt", SALES_SUM_KEYS).map((d) => ({ ...d.total, salesDt: d.date })) : undefined;
   const memberDays = members.data ? byDate(members.data, "statDt", MEMBER_SUM_KEYS).map((d) => ({ ...d.total, statDt: d.date })) : undefined;
   const all: (FlowTab | null)[] = [
-    can(me, "SYS_STAT_SALES") ? { id: "sales", label: "일별 매출 현황", lines: [["paidAmt", "결제 금액"], ["cancelRefundAmt", "환불 금액"]], chartLabel: "최근 14일 결제·환불 금액 (원)", chartFmt: won, tick: shortWon, dateKey: "salesDt", rows: salesDays, loading: sales.isLoading,
-      cols: [{ key: "paidOrderCnt", label: "결제 건", fmt: cnt }, { key: "paidAmt", label: "결제 금액", fmt: won }, { key: "refundCnt", label: "환불 건", fmt: cnt },
-        { key: "cancelRefundAmt", label: "환불 금액", fmt: won }, { key: "netSalesAmt", label: "순매출", fmt: won }] } : null,
+    can(me, "SYS_STAT_SALES") ? { id: "sales", label: "일별 매출 현황", lines: [["paidAmt", "결제 금액"], ["refundTotalAmt", "환불 금액"]], chartLabel: "최근 14일 결제·환불 금액 (원)", chartFmt: won, tick: shortWon, dateKey: "salesDt", rows: salesDays, loading: sales.isLoading,
+      cols: [{ key: "paidOrderCnt", label: "결제 건", fmt: cnt }, { key: "paidAmt", label: "결제 금액", fmt: won }, { key: "refundRequestCompletedCnt", label: "환불 건", fmt: cnt },
+        { key: "refundTotalAmt", label: "환불 금액", fmt: won }, { key: "netSalesAmt", label: "순매출", fmt: won }] } : null,
     can(me, "ORD_ORDER") ? { id: "orders", label: "주문 처리 현황", lines: [["paidOrderCnt", "결제 완료 주문"], ["shippedCnt", "창고 출발 출고"], ["deliveredItemCnt", "배송 완료 상품"], ["confirmedItemCnt", "구매 확정 상품"]],
       chartLabel: "최근 14일 주문 처리 (건)", chartFmt: cnt, tick: num, dateKey: "flowDt", rows: flow.data, loading: flow.isLoading,
       cols: [{ key: "paidOrderCnt", label: "결제 완료 주문", fmt: cnt }, { key: "shippedCnt", label: "창고 출발 출고", fmt: cnt },

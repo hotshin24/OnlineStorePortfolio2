@@ -112,9 +112,9 @@ export function PaymentDetailPage() {
             <dt>결제 상태</dt>
             <dd>{label(PAYMENT_STATUS, p.PAYMENT_STATUS_CD)}</dd>
             <dt>PG 원래 상태</dt>
-            <dd>{pr.PG_PAYMENT_STATUS_VAL ?? "-"}</dd>
+            <dd>{pr.PG_PAYMENT_STATUS_RAW_VAL ?? "-"}</dd>
             <dt>취소 상태</dt>
-            <dd>{label(PAYMENT_CANCEL_STATUS, p.PAYMENT_CANCEL_STATUS_CD)}</dd>
+            <dd>{label(PAYMENT_CANCEL_STATUS, p.PAYMENT_REFUND_STATUS_CD)}</dd>
             <dt>확정 경로</dt>
             <dd>
               {p.RESULT_CONFIRM_ROUTE_CD ? `${label(RESULT_CONFIRM_ROUTE, p.RESULT_CONFIRM_ROUTE_CD)} · ${dateTime(p.RESULT_CONFIRMED_AT)}` : "아직 확정되지 않음"}
@@ -123,9 +123,9 @@ export function PaymentDetailPage() {
             <dt>실패·만료 사유</dt>
             <dd>
               {p.PAYMENT_FAILURE_REASON_CD ? label(PAYMENT_FAILURE_REASON, p.PAYMENT_FAILURE_REASON_CD) : "-"}
-              {pr.PG_RESULT_CD && (
+              {pr.PG_RESULT_CODE_RAW_VAL && (
                 <div className={styles.muted}>
-                  PG {pr.PG_RESULT_CD} {pr.PG_RESULT_MESSAGE_CN ?? ""}
+                  PG {pr.PG_RESULT_CODE_RAW_VAL} {pr.PG_RESULT_MESSAGE_CN ?? ""}
                 </div>
               )}
             </dd>
@@ -166,16 +166,16 @@ export function PaymentDetailPage() {
             <dt>승인 금액</dt>
             <dd>{p.PAYMENT_STATUS_CD === "APPROVED" ? won(p.APPROVED_AMT) : "-"}</dd>
             <dt>PG 취소 누계</dt>
-            <dd>{won(p.CANCELED_AMT)}</dd>
-            <dt>취소 처리 중</dt>
-            <dd>{won(p.CANCEL_PENDING_AMT)}</dd>
-            <dt>취소 가능 잔액</dt>
+            <dd>{won(p.PG_CANCELED_AMT)}</dd>
+            <dt>환불 처리 중 금액</dt>
+            <dd>{won(p.REFUND_PENDING_AMT)}</dd>
+            <dt>환불 가능 잔액</dt>
             <dd>
-              <b>{won(p.CANCELABLE_AMT)}</b> (PG가 알려 준 잔액 {p.PG_BALANCE_AMT == null ? "-" : won(p.PG_BALANCE_AMT)})
+              <b>{won(p.REFUNDABLE_AMT)}</b> (PG가 알려 준 잔액 {p.PG_BALANCE_AMT == null ? "-" : won(p.PG_BALANCE_AMT)})
             </dd>
             <dt>과세 / 부가세 / 면세</dt>
             <dd>
-              {num(p.TAXABLE_SUPPLY_AMT)} / {num(p.VAT_AMT)} / {num(p.TAX_FREE_AMT)}
+              {num(p.TAXABLE_SUPPLY_AMT)} / {num(p.VAT_AMT)} / {num(p.TAX_EXEMPT_AMT)}
             </dd>
           </dl>
         </section>
@@ -193,16 +193,16 @@ export function PaymentDetailPage() {
               <>
                 <dt>카드</dt>
                 <dd>
-                  {label(CARD_COMPANY, md.CARD_COMPANY_CD)} (매입 {label(CARD_COMPANY, md.CARD_ACQUIRER_CD)}) · {md.MASKED_CARD_NUMBER_VAL} · {label(CARD_TYPE, md.CARD_TYPE_CD)} ·{" "}
-                  {Number(md.INSTALLMENT_MONTHS_CNT ?? 0) > 0 ? `${md.INSTALLMENT_MONTHS_CNT}개월` : "일시불"}
+                  {label(CARD_COMPANY, md.CARD_COMPANY_CD)} (매입 {label(CARD_COMPANY, md.CARD_ACQUIRER_CD)}) · {md.MASKED_CARD_NO} · {label(CARD_TYPE, md.CARD_TYPE_CD)} ·{" "}
+                  {Number(md.INSTALLMENT_MONTH_CNT ?? 0) > 0 ? `${md.INSTALLMENT_MONTH_CNT}개월` : "일시불"}
                   <div className={styles.muted}>승인번호 {md.CARD_APPROVAL_NO ?? "-"}</div>
                 </dd>
               </>
             )}
-            {md.MASKED_MOBILE_PHONE_NUMBER_VAL && (
+            {md.MASKED_MOBILE_PHONE_NO && (
               <>
                 <dt>휴대폰 결제</dt>
-                <dd>{md.MASKED_MOBILE_PHONE_NUMBER_VAL}</dd>
+                <dd>{md.MASKED_MOBILE_PHONE_NO}</dd>
               </>
             )}
             <dt>PG·가맹점</dt>
@@ -250,7 +250,7 @@ export function PaymentDetailPage() {
               <dt>사유</dt>
               <dd>{label(MANUAL_CHECK_REASON, pr.MANUAL_CHECK_REASON_CD)}</dd>
               <dt>처리</dt>
-              <dd>{pr.MANUAL_CHECK_RESOLVED_AT ? `완료 ${dateTime(pr.MANUAL_CHECK_RESOLVED_AT)} · 관리자 ${pr.MANUAL_CHECK_RESOLVER_ADMIN_USER_ID ?? "-"}` : "미처리"}</dd>
+              <dd>{pr.MANUAL_CHECK_RESOLVED_AT ? `완료 ${dateTime(pr.MANUAL_CHECK_RESOLVED_AT)} · 관리자 ${pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID ?? "-"}` : "미처리"}</dd>
             </dl>
           ) : (
             <p className={styles.lead}>해당 없음 (이 결제는 처리 대상이 된 적 없음)</p>

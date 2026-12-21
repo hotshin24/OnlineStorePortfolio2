@@ -111,13 +111,13 @@ export function StockDetailPage() {
           <dl className={table.dl}>
             <dt>등급 · 구성</dt>
             <dd>
-              {s.STOCK_GRADE_EVAL_YM ? `${s.STOCK_GRADE_CD ?? "판매 이력 없음"} (${s.STOCK_GRADE_EVAL_YM} 산정)` : "미산정"} · {label(STOCK_COMPOSITION_TYPE, s.STOCK_COMPOSITION_TYPE_CD)}
+              {s.STOCK_GRADE_EVALUATION_YM ? `${s.STOCK_GRADE_CD ?? "판매 이력 없음"} (${s.STOCK_GRADE_EVALUATION_YM} 산정)` : "미산정"} · {label(STOCK_COMPOSITION_TYPE, s.STYLE_COMPOSITION_TYPE_CD)}
             </dd>
             <dt>품절 시작</dt>
             <dd>{dateTime(s.SOLD_OUT_AT)}</dd>
             <dt>마지막 입고 · 출고</dt>
             <dd>
-              {dateTime(s.LAST_INBOUND_AT)} · {dateTime(s.LAST_OUTBOUND_AT)}
+              {dateTime(s.LAST_PRODUCTION_INBOUND_AT)} · {dateTime(s.LAST_OUTBOUND_AT)}
             </dd>
             <dt>대표 로케이션</dt>
             <dd>
@@ -161,7 +161,7 @@ export function StockDetailPage() {
                     </td>
                     <td>{label(STOCK_EXCEPTION_TYPE, e.STOCK_EXCEPTION_TYPE_CD)}</td>
                     <td className={table.nowrap}>{dateTime(e.DETECTED_AT)}</td>
-                    <td className={table.num}>{signed(e.LAST_DIFFERENCE_QTY ?? e.DIFFERENCE_QTY)}</td>
+                    <td className={table.num}>{signed(e.LAST_DIFFERENCE_QTY ?? e.FIRST_DIFFERENCE_QTY)}</td>
                     <td className={styles.lines}>{e.HANDLING_CN ?? "-"}</td>
                   </tr>
                 ))}
@@ -392,7 +392,7 @@ function Ledger({ stockId, me, onNotice }: { stockId: string; me: Me | undefined
                   {dateTime(l.CREATED_AT)}
                   <div className={styles.muted}>
                     {l.CREATED_BY_TYPE_CD} {l.CREATED_BY}
-                    {l.APPROVED_ADMIN_USER_ID && ` · 승인 ${l.APPROVED_ADMIN_USER_ID}`}
+                    {l.APPROVED_BY_ADMIN_USER_ID && ` · 승인 ${l.APPROVED_BY_ADMIN_USER_ID}`}
                   </div>
                   {write && DEFECT_KINDS.includes(String(l.STOCK_LEDGER_REASON_CD)) && !l.REVERSED_STOCK_LEDGER_ID && (
                     <button type="button" className={styles.toolSmall} onClick={() => setFix({ id: Number(l.STOCK_LEDGER_ID), qty: Math.abs(Number(l.DEFECTIVE_DELTA_QTY)) })}>정정</button>

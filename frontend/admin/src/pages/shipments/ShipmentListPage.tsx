@@ -184,7 +184,7 @@ export function ShipmentListPage() {
                           {r.ORDER_NO ?? `요청 #${r.SHIPMENT_REQUEST_ID}`}
                         </Link>
                       </td>
-                      <td>{label(REQUEST_REASON, r.REQUEST_REASON_CD)}</td>
+                      <td>{label(REQUEST_REASON, r.SHIPMENT_REQUEST_REASON_CD)}</td>
                       <td>{label(SHIPMENT_REQUEST_STATUS, r.SHIPMENT_REQUEST_STATUS_CD)}</td>
                       <td className={table.nowrap}>{shortDateTime(r.REQUESTED_AT)}</td>
                       <td className={table.nowrap}>

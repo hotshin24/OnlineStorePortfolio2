@@ -39,18 +39,18 @@ export function PriceRequestDetailPage() {
   const approvals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_CHANGE_APPROVAL_STATUS_CD");
   const types = columnCodes(o, "PRD_PRICE_HIST.PRICE_ROW_TYPE_CD");
   const reasons = columnCodes(o, "PRD_PRICE_HIST.PRICE_CHANGE_REASON_CD");
-  const withdrawals = columnCodes(o, "PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD");
-  const endTypes = columnCodes(o, "PRD_PRICE_END_CHANGE.END_CHANGE_TYPE_CD");
-  const endStatuses = columnCodes(o, "PRD_PRICE_END_CHANGE.END_CHANGE_STATUS_CD");
-  const endReasons = columnCodes(o, "PRD_PRICE_END_CHANGE.END_CHANGE_REASON_CD");
-  const limitSources = columnCodes(o, "PRD_PRICE_END_CHANGE.DISCOUNT_LIMIT_SOURCE_CD");
+  const withdrawals = columnCodes(o, "PRD_PRICE_HIST.PRICE_REVOCATION_REASON_CD");
+  const endTypes = columnCodes(o, "PRD_PRICE_APPLY_END_CHANGE.APPLY_END_CHANGE_TYPE_CD");
+  const endStatuses = columnCodes(o, "PRD_PRICE_APPLY_END_CHANGE.APPLY_END_CHANGE_STATUS_CD");
+  const endReasons = columnCodes(o, "PRD_PRICE_APPLY_END_CHANGE.APPLY_END_CHANGE_REASON_CD");
+  const limitSources = columnCodes(o, "PRD_PRICE_APPLY_END_CHANGE.DISCOUNT_LIMIT_SOURCE_CD");
   const write = can(me, "PRD_PRICE_CHANGE", "WRITE");
   const approver = can(me, "PRD_PRICE_CHANGE", "APPROVE");
   const mine = byMe("ADMIN", r.requestedByAdminUserId, me?.adminUserId);
-  const pending = r.approvalStatusCd === "PENDING" && !r.withdrawnAt;
+  const pending = r.approvalStatusCd === "PENDING" && !r.revokedAt;
   const styleNoOf = new Map(r.rows.map((x) => [Number(x.styleId), String(x.styleNo)]));
   for (const e of r.endChanges) styleNoOf.set(Number(e.styleId), String(e.styleNo));
-  const waiting = r.rows.some((x) => !x.appliedAt && !x.withdrawnAt) || r.endChanges.some((e) => e.endChangeStatusCd === "PENDING");
+  const waiting = r.rows.some((x) => !x.appliedAt && !x.revokedAt) || r.endChanges.some((e) => e.applyEndChangeStatusCd === "PENDING");
   const rowState = (x: Row) => priceRowState({ ...x, approvalStatusCd: r.approvalStatusCd });
   const basis = (r.approvalBasis ?? []) as Row[];
   const done = (text: string) => (setOpen(null), setNotice(text));
@@ -61,7 +61,7 @@ export function PriceRequestDetailPage() {
       <div className={styles.pageHead}>
         <h1 className={styles.title}>
           {r.requestNo} {r.title}{" "}
-          {r.withdrawnAt ? (
+          {r.revokedAt ? (
             <span className={table.badge}>철회</span>
           ) : (
             <span className={pending ? table.badgeStrong : table.badge}>{label(approvals, r.approvalStatusCd)}</span>
@@ -95,7 +95,7 @@ export function PriceRequestDetailPage() {
             <dt>한도 초과 스타일</dt>
             <dd>{num(r.overLimitStyleCnt)}</dd>
             <dt>기본 한도</dt>
-            <dd>{r.requestDefaultMaxDiscountRt == null ? "-" : `${num(r.requestDefaultMaxDiscountRt)}%`}</dd>
+            <dd>{r.requestDefaultDiscountLimitRt == null ? "-" : `${num(r.requestDefaultDiscountLimitRt)}%`}</dd>
           </dl>
           {basis.length > 0 && (
             <div className={table.wrap}>
@@ -136,7 +136,7 @@ export function PriceRequestDetailPage() {
             <dt>결재 필요</dt>
             <dd>{r.approvalRequired ? "필요 (한도 초과)" : "불필요"}</dd>
             <dt>결재자 · 일시</dt>
-            <dd>{r.approvalDecidedAt ? `${r.approvedByAdminNm ?? r.approvedByAdminUserId} · ${dateTime(r.approvalDecidedAt)}` : "-"}</dd>
+            <dd>{r.approvalDecidedAt ? `${r.approvedByAdminNm ?? r.approvalDecidedByAdminUserId} · ${dateTime(r.approvalDecidedAt)}` : "-"}</dd>
             <dt>의견</dt>
             <dd>{r.approvalComment ?? "-"}</dd>
           </dl>
@@ -182,7 +182,7 @@ export function PriceRequestDetailPage() {
               )}
               {r.rows.map((x) => {
                 const st = rowState(x);
-                const canWithdraw = write && !x.appliedAt && !x.withdrawnAt && x.priceChangeReasonCd !== "RESTORE";
+                const canWithdraw = write && !x.appliedAt && !x.revokedAt && x.priceChangeReasonCd !== "RESTORE";
                 return (
                   <tr key={String(x.priceHistId)}>
                     <td>#{String(x.priceHistId)}</td>
@@ -200,9 +200,9 @@ export function PriceRequestDetailPage() {
                     </td>
                     <td>
                       <span className={st.strong ? table.badgeStrong : table.badge}>{st.text}</span>
-                      {x.withdrawnAt && (
+                      {x.revokedAt && (
                         <div className={styles.muted}>
-                          {label(withdrawals, x.withdrawalReasonCd)} · {x.withdrawnByAdminNm ?? "배치"} · {shortDateTime(x.withdrawnAt)}
+                          {label(withdrawals, x.withdrawalReasonCd)} · {x.withdrawnByAdminNm ?? "배치"} · {shortDateTime(x.revokedAt)}
                         </div>
                       )}
                       {x.supersededByPriceHistId && <div className={styles.muted}>대체 행 #{String(x.supersededByPriceHistId)}</div>}
@@ -244,17 +244,17 @@ export function PriceRequestDetailPage() {
               </thead>
               <tbody>
                 {r.endChanges.map((e) => (
-                  <tr key={String(e.priceEndChangeId)}>
+                  <tr key={String(e.priceApplyEndChangeId)}>
                     <td>
                       #{String(e.priceHistId)} {String(e.styleNo)} · {e.colorNm ? `컬러 ${e.colorNm}` : "스타일 전체"} · {num(e.salePriceAmt)}
                     </td>
                     <td className={table.nowrap}>
                       {e.beforeApplyEndAt ? shortDateTime(e.beforeApplyEndAt) : "종료 없음"} → {shortDateTime(e.afterApplyEndAt)}
                     </td>
-                    <td>{label(endTypes, e.endChangeTypeCd)}</td>
+                    <td>{label(endTypes, e.applyEndChangeTypeCd)}</td>
                     <td>
-                      {label(endReasons, e.endChangeReasonCd)}
-                      {e.endChangeReasonCn ? ` · ${e.endChangeReasonCn}` : ""}
+                      {label(endReasons, e.applyEndChangeReasonCd)}
+                      {e.applyEndChangeReasonCn ? ` · ${e.applyEndChangeReasonCn}` : ""}
                     </td>
                     <td className={table.nowrap}>{shortDateTime(e.applyDeadlineAt)}</td>
                     <td>
@@ -262,13 +262,13 @@ export function PriceRequestDetailPage() {
                       {e.overLimitYn === "Y" && <span className={table.badgeStrong}> 한도 초과</span>}
                     </td>
                     <td>
-                      <span className={e.endChangeStatusCd === "PENDING" ? table.badgeStrong : table.badge}>{label(endStatuses, e.endChangeStatusCd)}</span>
-                      {e.applyFailureCn && <div className={styles.muted}>{String(e.applyFailureCn)}</div>}
+                      <span className={e.applyEndChangeStatusCd === "PENDING" ? table.badgeStrong : table.badge}>{label(endStatuses, e.applyEndChangeStatusCd)}</span>
+                      {e.applyFailureReasonCn && <div className={styles.muted}>{String(e.applyFailureReasonCn)}</div>}
                     </td>
                     <td>
-                      {write && e.endChangeStatusCd === "PENDING" && (
+                      {write && e.applyEndChangeStatusCd === "PENDING" && (
                         <button type="button" className={styles.toolSmall}
-                          onClick={() => setOpen({ k: "withdraw", kind: "endChange", id: Number(e.priceEndChangeId), what: `종료 변경 #${e.priceEndChangeId}` })}>
+                          onClick={() => setOpen({ k: "withdraw", kind: "endChange", id: Number(e.priceApplyEndChangeId), what: `종료 변경 #${e.priceApplyEndChangeId}` })}>
                           철회
                         </button>
                       )}
@@ -283,11 +283,11 @@ export function PriceRequestDetailPage() {
 
       <section className={styles.card} aria-labelledby="sec-withdraw">
         <h2 id="sec-withdraw">철회</h2>
-        {r.withdrawnAt ? (
+        {r.revokedAt ? (
           <dl className={table.dl}>
             <dt>일시 · 관리자</dt>
             <dd>
-              {dateTime(r.withdrawnAt)} · {r.withdrawnByAdminNm ?? "배치"}
+              {dateTime(r.revokedAt)} · {r.withdrawnByAdminNm ?? "배치"}
             </dd>
             <dt>사유</dt>
             <dd>

@@ -10,7 +10,7 @@ import { dateTime, won } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
-// 고객 철회 반품 확인 창: 주문 상세와 출고 상세가 같이 쓴다 (OC-371 A, PYC-219 B, IC-544 A, IM-390 A, IM-728 A).
+// 고객 청약철회 반품 확인 창: 주문 상세와 출고 상세가 같이 쓴다 (OC-371 A, PYC-219 B, IC-544 A, IM-390 A, IM-728 A).
 // 권한은 (DLV_SHIPMENT, WRITE) + 그 상품을 내보낸 창고 담당 (AD-51 A), 창고 범위는 서버가 본다.
 
 // qty: 반품 목록에서 열면 그 신청의 남은 수량으로 미리 채움 (관리자 35 IM-958 A). 없으면 주문에 남은 수량
@@ -60,7 +60,7 @@ export function ReturnDialog({ target, onClose }: { target: ReturnTarget; onClos
     );
   return (
     <Dialog
-      title="고객 철회 반품 확인"
+      title="고객 청약철회 반품 확인"
       open
       onClose={onClose}
       actions={<DialogActions busy={m.isPending} ok={ok} okText="반품 확인" onCancel={onClose} formId="return-dialog-form" />}

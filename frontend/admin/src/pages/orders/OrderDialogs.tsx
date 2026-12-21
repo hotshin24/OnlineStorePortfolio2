@@ -62,7 +62,7 @@ export function HoldDialog({ order, onClose }: { order: Row; onClose: () => void
   const [requester, setRequester] = useState("ADMIN");
   const [channel, setChannel] = useState("INTERNAL");
   const m = useMutation({
-    mutationFn: () => holdOrder(orderNo, { holdReasonCd: reasonCd, memo, requesterTypeCd: requester, requestChannelCd: channel, rowVersion: Number(order.ROW_VERSION_NO) }),
+    mutationFn: () => holdOrder(orderNo, { holdReasonCd: reasonCd, memo, requesterTypeCd: requester, requestChannelCd: channel, rowVersion: Number(order.ROW_VER) }),
     onSuccess: (d) => {
       saved.done(d);
       onClose();
@@ -92,7 +92,7 @@ export function ReleaseDialog({ order, onClose }: { order: Row; onClose: () => v
   const [requester, setRequester] = useState("ADMIN");
   const [channel, setChannel] = useState("INTERNAL");
   const m = useMutation({
-    mutationFn: () => releaseOrder(orderNo, { releaseReasonCd: reasonCd, memo, requesterTypeCd: requester, requestChannelCd: channel, rowVersion: Number(order.ROW_VERSION_NO) }),
+    mutationFn: () => releaseOrder(orderNo, { releaseReasonCd: reasonCd, memo, requesterTypeCd: requester, requestChannelCd: channel, rowVersion: Number(order.ROW_VER) }),
     onSuccess: (d) => {
       saved.done(d);
       onClose();
@@ -169,7 +169,7 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
   const [zip, setZip] = useState(false);
   const set = (k: keyof AddressInput, v: string) => setA((x) => ({ ...x, [k]: v }));
   const m = useMutation({
-    mutationFn: () => changeAddress(orderNo, { address: a, memo, requesterTypeCd: requester, requestChannelCd: channel, identityCheckMethodCd: identity, rowVersion: Number(order.ROW_VERSION_NO) }),
+    mutationFn: () => changeAddress(orderNo, { address: a, memo, requesterTypeCd: requester, requestChannelCd: channel, requesterVerificationMethodCd: identity, rowVersion: Number(order.ROW_VER) }),
     onSuccess: (d) => {
       saved.done(d);
       onClose();

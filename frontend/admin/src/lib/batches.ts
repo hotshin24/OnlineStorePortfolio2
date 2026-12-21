@@ -27,7 +27,7 @@ export type Settings = { executionLimitMinuteCnt: number; noProgressLimitMinuteC
 export type AdminOption = { adminUserId: number; adminNm: string; loginId: string };
 
 /** 실패로 보는 실행 결과 (진하게 표시) */
-export const FAIL = ["FAILED", "PARTIAL_FAILED", "ABORTED"];
+export const FAIL = ["FAILED", "PARTIALLY_FAILED", "ABORTED"];
 
 export const RUN_KEYS = ["jobCd", "status", "from", "to", "page", "size"] as const;
 

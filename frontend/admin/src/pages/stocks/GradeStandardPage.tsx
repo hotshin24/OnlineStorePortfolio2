@@ -110,7 +110,7 @@ export function GradeStandardPage() {
                     <dt>최소 비교 SKU · 신상품 유예</dt><dd>{num(g.minCohortSkuCnt)}개 · {num(g.newSkuGraceDayCnt)}일</dd>
                     <dt>상향 · 하향 연속</dt><dd>{num(g.gradeUpConfirmMonthCnt)}개월 · {num(g.gradeDownConfirmMonthCnt)}개월</dd>
                     <dt>안전 재고 계산</dt><dd>{code("SAFETY_STOCK_METHOD", g.safetyStockMethodCd)} · {txt(g.safetyStockCoverDayVal)}일 · 최소 {num(g.safetyStockMinQty)} · 최대 {num(g.safetyStockMaxQty)}</dd>
-                    <dt>리오더 계산</dt><dd>{code("REORDER_POINT_METHOD", g.reorderPointMethodCd)} · 조달 {num(g.reorderCalcLeadDayCnt)}일</dd>
+                    <dt>리오더 계산</dt><dd>{code("REORDER_POINT_METHOD", g.reorderPointMethodCd)} · 조달 {num(g.reorderCalculationLeadDayCnt)}일</dd>
                   </dl>
                 </section>
               )}
@@ -151,7 +151,7 @@ function IssueDialog({ current, reasons, onClose, onDone }: { current: R; reason
   const m = useMutation({
     mutationFn: () => issueGrade({ applyStartDt: v.applyStartDt, safetyQty: Number(v.safetyQty || 0), reorderQty: nOrNull(v.reorderQty), storageSafetyQty: Number(v.storageSafetyQty || 0),
       storageReorderQty: nOrNull(v.storageReorderQty), reasonCd: v.reasonCd, reasonCn: v.reasonCn.trim() || null, reviewDueDt: v.reviewDueDt || null,
-      previousId: current.gradeStandardId, requestedAdminUserId: Number(v.requester) }),
+      previousId: current.gradeStandardId, requestedByAdminUserId: Number(v.requester) }),
     onSettled: () => refresh("grades", "grade"),
     onSuccess: (r) => onDone(r.versionStatus === "CURRENT" ? `발행하고 오늘부터 적용했습니다 (현재고 ${num(r.defaultsAppliedStockCnt)}행).` : `${txt(r.applyStartDt)}부터 쓰는 버전을 예약했습니다.`, String(r.gradeStandardId)),
   });

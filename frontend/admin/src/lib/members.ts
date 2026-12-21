@@ -39,9 +39,9 @@ export function unmaskMember(memberNo: string, groups: string[], reason: AccessR
 
 // ---------------------------------------------------------------- 수동 등급 (IM-680 C: 따로 쪽)
 
-export type Grade = { gradeId: number; gradeCd: string; gradeNm: string; gradeOrderSn: number; discountRt: number | null; pointAccumulationRt: number | null; freeShippingYn: string };
+export type Grade = { gradeId: number; gradeCd: string; gradeNm: string; gradeOrderSn: number; discountRt: number | null; pointEarnRt: number | null; freeDeliveryYn: string };
 export type GradeState = { memberNo: string; memberStatusCd: string; gradeCd: string; gradeAppliedAt: string | null; manualGradeYn: string;
-  manualGradeEndDt: string | null; manualGradeReasonDesc: string | null; baseGradeCd: string | null };
+  manualGradeEndDt: string | null; manualGradeReasonCn: string | null; baseGradeCd: string | null };
 
 export const fetchGrades = () => adminCall<Grade[]>("/api/admin/members/grades");
 export const fetchManualGrades = () => adminCall<GradeState[]>("/api/admin/members/manual-grades");

@@ -85,7 +85,7 @@ export function PaymentExceptionPage() {
                   </td>
                   <td>
                     {label(PAYMENT_STATUS, p.PAYMENT_STATUS_CD)}
-                    {p.PG_PAYMENT_STATUS_VAL && <div className={styles.muted}>PG {p.PG_PAYMENT_STATUS_VAL}</div>}
+                    {p.PG_PAYMENT_STATUS_RAW_VAL && <div className={styles.muted}>PG {p.PG_PAYMENT_STATUS_RAW_VAL}</div>}
                   </td>
                   <td className={table.num}>{num(p.PAYMENT_STATUS_CD === "APPROVED" ? p.APPROVED_AMT : p.REQUEST_AMT)}</td>
                   <td className={table.nowrap}>
@@ -139,8 +139,8 @@ export function PaymentExceptionPage() {
             <tbody>
               {data && data.cancels.length === 0 && <Empty cols={9} text="처리할 취소 행이 없습니다." />}
               {data?.cancels.map((c) => (
-                <tr key={String(c.PAYMENT_CANCEL_ID)}>
-                  <td className={table.nowrap}>{label(CANCEL_MANUAL_CHECK_REASON, c.CANCEL_MANUAL_CHECK_REASON_CD)}</td>
+                <tr key={String(c.PAYMENT_REFUND_ID)}>
+                  <td className={table.nowrap}>{label(CANCEL_MANUAL_CHECK_REASON, c.REFUND_MANUAL_CHECK_REASON_CD)}</td>
                   <td className={table.nowrap}>
                     {c.CANCEL_NO}
                     <div className={styles.muted}>
@@ -153,17 +153,17 @@ export function PaymentExceptionPage() {
                       )}
                     </div>
                   </td>
-                  <td className={table.nowrap}>{label(PAYMENT_CANCEL_REASON, c.PAYMENT_CANCEL_REASON_CD)}</td>
+                  <td className={table.nowrap}>{label(PAYMENT_CANCEL_REASON, c.REFUND_EXECUTION_REASON_CD)}</td>
                   <td>
-                    {label(CANCEL_PROCESS_STATUS, c.CANCEL_PROCESS_STATUS_CD)}
-                    {c.PG_RESULT_CD && (
+                    {label(CANCEL_PROCESS_STATUS, c.PAYMENT_REFUND_PROCESS_STATUS_CD)}
+                    {c.PG_RESULT_CODE_RAW_VAL && (
                       <div className={styles.muted}>
-                        PG {c.PG_RESULT_CD} {c.PG_RESULT_MESSAGE_CN ?? ""}
+                        PG {c.PG_RESULT_CODE_RAW_VAL} {c.PG_RESULT_MESSAGE_CN ?? ""}
                       </div>
                     )}
                   </td>
-                  <td className={table.num}>{num(c.CANCEL_AMT)}</td>
-                  <td className={table.num}>{num(c.CANCELABLE_AMT)}</td>
+                  <td className={table.num}>{num(c.REFUND_AMT)}</td>
+                  <td className={table.num}>{num(c.REFUNDABLE_AMT)}</td>
                   <td className={table.nowrap}>
                     {num(c.RETRY_CNT)}회 · {num(c.INQUIRY_CNT)}회
                   </td>
@@ -174,12 +174,12 @@ export function PaymentExceptionPage() {
                     ) : (
                       canWrite && (
                         <span className={styles.rowTools}>
-                          {c.CANCEL_PROCESS_STATUS_CD === "FAILED" && (
+                          {c.PAYMENT_REFUND_PROCESS_STATUS_CD === "FAILED" && (
                             <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "cancel", row: c, action: "resend" })}>
                               재전송
                             </button>
                           )}
-                          {c.CANCEL_PROCESS_STATUS_CD === "UNKNOWN" && (
+                          {c.PAYMENT_REFUND_PROCESS_STATUS_CD === "UNKNOWN" && (
                             <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "cancel", row: c, action: "confirm-completed" })}>
                               완료 확정
                             </button>

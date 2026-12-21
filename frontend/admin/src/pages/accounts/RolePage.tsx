@@ -60,7 +60,7 @@ export function RolePage() {
                 {roles.isPending && <LoadingRow cols={3} />}
                 {roles.isError && <tr><td colSpan={3} className={table.empty}>{errorText(roles.error)}</td></tr>}
                 {(roles.data ?? []).map((x) => (
-                  <tr key={x.roleId} className={`${table.clickable} ${x.roleId === id ? split.selected : ""}`} aria-selected={x.roleId === id} onClick={() => pick(x.roleId)}>
+                  <tr key={x.adminRoleId} className={`${table.clickable} ${x.adminRoleId === id ? split.selected : ""}`} aria-selected={x.adminRoleId === id} onClick={() => pick(x.adminRoleId)}>
                     <td>{x.roleNm}<br /><span className={styles.muted}>{x.roleCd}</span></td>
                     <td className={table.nowrap}>{x.holderCnt}명</td>
                     <td className={table.nowrap}>{x.useYn === "Y" ? "Y" : <span className={table.badge}>중지</span>}</td>
@@ -121,7 +121,7 @@ function CreateDialog({ onClose, onDone }: { onClose: () => void; onDone: Done }
   const reason = useReason("PERMISSION_STRUCTURE_CHANGED");
   const codeOk = /^[A-Z][A-Z0-9_]{1,29}$/.test(cd);
   const m = useMutation({ mutationFn: () => createRole({ roleCd: cd, roleNm: nm.trim(), roleDesc: desc.trim() || null, ...reason.value }), onSettled: refresh,
-    onSuccess: (x) => onDone(`${x.roleNm} 역할을 만들었습니다. 권한 표에서 권한을 고르세요.`, x.roleId) });
+    onSuccess: (x) => onDone(`${x.roleNm} 역할을 만들었습니다. 권한 표에서 권한을 고르세요.`, x.adminRoleId) });
   return (
     <Dialog title="역할 만들기" open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={codeOk && nm.trim() !== "" && reason.ok} okText="만들기" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
@@ -141,7 +141,7 @@ function EditDialog({ r, onClose, onDone }: { r: Role; onClose: () => void; onDo
   const refresh = useAccountRefresh();
   const [nm, setNm] = useState(r.roleNm);
   const [desc, setDesc] = useState(r.roleDesc ?? "");
-  const m = useMutation({ mutationFn: () => updateRole(r.roleId, nm.trim(), desc.trim() || null), onSettled: refresh, onSuccess: () => onDone("역할 정보를 바꿨습니다.") });
+  const m = useMutation({ mutationFn: () => updateRole(r.adminRoleId, nm.trim(), desc.trim() || null), onSettled: refresh, onSuccess: () => onDone("역할 정보를 바꿨습니다.") });
   return (
     <Dialog title={`${r.roleCd} 편집`} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={nm.trim() !== "" && (nm !== r.roleNm || desc !== (r.roleDesc ?? ""))} okText="저장" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
@@ -157,7 +157,7 @@ function UseDialog({ r, onClose, onDone }: { r: Role; onClose: () => void; onDon
   const refresh = useAccountRefresh();
   const stop = r.useYn === "Y";
   const reason = useReason("PERMISSION_STRUCTURE_CHANGED");
-  const m = useMutation({ mutationFn: () => roleUse(r.roleId, stop, reason.value), onSettled: refresh, onSuccess: () => onDone(stop ? "역할 사용을 중지했습니다." : "역할을 다시 씁니다.") });
+  const m = useMutation({ mutationFn: () => roleUse(r.adminRoleId, stop, reason.value), onSettled: refresh, onSuccess: () => onDone(stop ? "역할 사용을 중지했습니다." : "역할을 다시 씁니다.") });
   return (
     <Dialog title={`${r.roleNm} ${stop ? "사용 중지" : "다시 사용"}`} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={reason.ok} okText={stop ? "사용 중지" : "다시 사용"} onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
@@ -172,7 +172,7 @@ function UseDialog({ r, onClose, onDone }: { r: Role; onClose: () => void; onDon
 function PermsDialog({ r, ids, added, removed, onClose, onDone }: { r: Role; ids: number[]; added: number; removed: number; onClose: () => void; onDone: Done }) {
   const refresh = useAccountRefresh();
   const reason = useReason("PERMISSION_STRUCTURE_CHANGED");
-  const m = useMutation({ mutationFn: () => savePermissions(r.roleId, ids, reason.value), onSettled: refresh,
+  const m = useMutation({ mutationFn: () => savePermissions(r.adminRoleId, ids, reason.value), onSettled: refresh,
     onSuccess: (x) => onDone(`권한 표를 저장했습니다 (더함 ${x.added.length}, 뺌 ${x.removed.length}).`) });
   return (
     <Dialog title={`${r.roleNm} 권한 표 저장`} open onClose={onClose} actions={<DialogActions busy={m.isPending} ok={reason.ok} okText="저장" onCancel={onClose} formId={FORM} />}>

@@ -68,7 +68,7 @@ export function useCodeRefresh() {
 // ---------------------------------------------------------------- 영업일 달력
 
 export type CalendarDay = {
-  calendarDt: string; businessDayYn: string; shippingWorkYn: string; carrierPickupYn: string;
+  calendarDt: string; businessDayYn: string; shipmentWorkYn: string; courierPickupYn: string;
   holidayNm: string | null; holidayTypeCd: string | null; updatedAt: string | null;
 };
 
@@ -83,7 +83,7 @@ export const updateCalendarDay = (d: CalendarDay, body: Row) =>
 export const DAY_KINDS = [
   { cd: "TEMPORARY_HOLIDAY", name: "임시 공휴일", b: "N", s: "N", c: "N", hint: "세 구분 모두 쉼 (법정 기한도 늦어짐)" },
   { cd: "COMPANY_HOLIDAY", name: "회사 휴무", b: "Y", s: "N", c: "Y", hint: "출고 작업만 쉼, 법정 영업일은 그대로" },
-  { cd: "CARRIER_HOLIDAY", name: "택배 휴무", b: "Y", s: "Y", c: "N", hint: "택배 집화만 쉼 (예: 택배 없는 날)" },
+  { cd: "COURIER_HOLIDAY", name: "택배 휴무", b: "Y", s: "Y", c: "N", hint: "택배 집화만 쉼 (예: 택배 없는 날)" },
   { cd: "", name: "평일로 되돌리기", b: "Y", s: "Y", c: "Y", hint: "세 구분 모두 일함, 이름·구분 비움" },
 ] as const;
 

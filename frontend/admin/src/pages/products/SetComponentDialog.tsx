@@ -36,7 +36,7 @@ function fromRow(r: Row, i: number): Line {
     breakdownWorkInstructionCn: (r.BREAKDOWN_WORK_INSTRUCTION_CN as string) ?? null, repackWorkInstructionCn: (r.REPACK_WORK_INSTRUCTION_CN as string) ?? null,
     componentDisplayNm: (r.COMPONENT_DISPLAY_NM as string) ?? null, componentDisplaySortSn: (r.COMPONENT_DISPLAY_SORT_SN as number) ?? null,
     componentPurchaseLinkYn: (r.COMPONENT_PURCHASE_LINK_YN as string) ?? "N", setPurchaseLinkYn: (r.SET_PURCHASE_LINK_YN as string) ?? "N",
-    componentPreviewMediaId: (r.COMPONENT_PREVIEW_MEDIA_ID as number) ?? null,
+    componentPreviewStyleMediaId: (r.COMPONENT_PREVIEW_STYLE_MEDIA_ID as number) ?? null,
     skuLabel: `${r.COMPONENT_SKU_NO} · ${r.COMPONENT_STYLE_NM} ${r.COMPONENT_COLOR_DISPLAY_NM} / ${r.COMPONENT_SIZE_CD}`,
     firstUsedAt: (r.FIRST_USED_AT as string) ?? null, verifiedAt: (r.VERIFIED_AT as string) ?? null,
     by: r.UPDATED_BY_TYPE_CD ? [r.UPDATED_BY_TYPE_CD, r.UPDATED_BY] : [r.CREATED_BY_TYPE_CD, r.CREATED_BY],
@@ -208,7 +208,7 @@ export function SetComponentDialog({ options: o, sku, pieceQty, canWrite, canApp
                             <Text label="되묶기 지시 문구" value={s(l.repackWorkInstructionCn)} onChange={(v) => put(l.key, { repackWorkInstructionCn: v || null })} disabled={!canWrite} />
                             <Text label="세트 상세 표시 이름" value={s(l.componentDisplayNm)} onChange={(v) => put(l.key, { componentDisplayNm: v || null })} disabled={!canWrite} />
                             <Text label="표시 순서" value={s(l.componentDisplaySortSn)} onChange={(v) => put(l.key, { componentDisplaySortSn: n(v.replace(/[^0-9]/g, "")) })} disabled={!canWrite} />
-                            <Text label="미리보기 미디어 번호 (세트 스타일의 것)" value={s(l.componentPreviewMediaId)} onChange={(v) => put(l.key, { componentPreviewMediaId: n(v.replace(/[^0-9]/g, "")) })} disabled={!canWrite} />
+                            <Text label="미리보기 미디어 번호 (세트 스타일의 것)" value={s(l.componentPreviewStyleMediaId)} onChange={(v) => put(l.key, { componentPreviewStyleMediaId: n(v.replace(/[^0-9]/g, "")) })} disabled={!canWrite} />
                           </div>
                           <div className={styles.checks}>
                             <label className={form.check}>
@@ -239,7 +239,7 @@ export function SetComponentDialog({ options: o, sku, pieceQty, canWrite, canApp
             setLines([...rows, {
               key: `${id}-new`, componentSkuId: id, componentQty: 1, pieceSn: next, componentRoleCd: null, breakdownLabelActionCd: null, breakdownLabelPositionCn: null,
               repackLabelActionCd: null, breakdownWorkSortSn: next, repackWorkSortSn: next, breakdownWorkInstructionCn: null, repackWorkInstructionCn: null,
-              componentDisplayNm: null, componentDisplaySortSn: next, componentPurchaseLinkYn: "N", setPurchaseLinkYn: "N", componentPreviewMediaId: null,
+              componentDisplayNm: null, componentDisplaySortSn: next, componentPurchaseLinkYn: "N", setPurchaseLinkYn: "N", componentPreviewStyleMediaId: null,
               skuLabel: text, firstUsedAt: null, verifiedAt: null, by: null, breakdown: 0, repack: 0,
             }]);
           }}

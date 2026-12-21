@@ -64,21 +64,21 @@ export function RefundDetailPage() {
             <dd>{label(PAYMENT_REFUND_REASON, r.PAYMENT_REFUND_REASON_CD)}</dd>
             <dt>중복 방지 키</dt>
             <dd className={styles.muted}>{r.REFUND_REQUEST_KEY_VAL}</dd>
-            {r.SHIPMENT_REQUEST_ITEM_ID && (
+            {r.SOURCE_SHIPMENT_REQUEST_ITEM_ID && (
               <>
                 <dt>결품 출고 요청 상품</dt>
-                <dd>{r.SHIPMENT_REQUEST_ITEM_ID}</dd>
+                <dd>{r.SOURCE_SHIPMENT_REQUEST_ITEM_ID}</dd>
               </>
             )}
             <dt>상태</dt>
             <dd>
-              {label(REFUND_REQUEST_STATUS, r.REFUND_REQUEST_STATUS_CD)} · 바뀐 때 {dateTime(r.REFUND_STATUS_CHANGED_AT)}
+              {label(REFUND_REQUEST_STATUS, r.REFUND_REQUEST_STATUS_CD)} · 바뀐 때 {dateTime(r.REFUND_REQUEST_STATUS_CHANGED_AT)}
             </dd>
             <dt>보류</dt>
             <dd>{r.REFUND_HOLD_REASON_CD ? `${label(REFUND_HOLD_REASON, r.REFUND_HOLD_REASON_CD)} (${dateTime(r.REFUND_HOLD_STARTED_AT)}부터)` : "-"}</dd>
             <dt>처리 시작 · 완료</dt>
             <dd>
-              {dateTime(r.PROCESS_STARTED_AT)} → {dateTime(r.COMPLETED_AT)}
+              {dateTime(r.FIRST_PROCESS_STARTED_AT)} → {dateTime(r.COMPLETED_AT)}
             </dd>
           </dl>
           {r.REFUND_HOLD_REASON_CD === "RECONCILIATION_REQUIRED" && can(me, "PAY_PAYMENT", "WRITE") && (
@@ -102,7 +102,7 @@ export function RefundDetailPage() {
             </dd>
             <dt>PG 환불</dt>
             <dd>
-              {won(r.PG_REFUND_AMT)} (완료 {won(done)})
+              {won(r.PAYMENT_REFUND_AMT)} (완료 {won(done)})
             </dd>
             <dt>적립금 · 예치금 복원</dt>
             <dd>

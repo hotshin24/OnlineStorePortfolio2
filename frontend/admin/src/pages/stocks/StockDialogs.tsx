@@ -84,7 +84,7 @@ export function StocktakeDialog({ exception: e, onClose, onDone }: { exception: 
     mutationFn: () =>
       adjustStock(e.stockExceptionId, {
         normalDelta: n, defectiveDelta: d, reasonCd: reason, expectedNormalQty: nowN, expectedDefectiveQty: nowD, noteCn: memo.trim(),
-        requestedAdminUserId: requester ? Number(requester) : null,
+        requestedByAdminUserId: requester ? Number(requester) : null,
       }),
     onSuccess: (r) => (refresh(), onDone(`실사 조정을 반영했습니다 (원장 #${r.stockLedgerId}${r.approved ? ", 승인 기록" : ""}).`)),
     onError: refresh,
@@ -119,7 +119,7 @@ export function StocktakeDialog({ exception: e, onClose, onDone }: { exception: 
 export function CorrectionDialog({ exception: e, onClose, onDone }: { exception: StockException; onClose: () => void; onDone: (text: string) => void }) {
   const refresh = useStockRefresh();
   const { data: me } = useMe();
-  const byStock = e.stockExceptionTypeCd === "INTERNAL_RECON_COMMITMENT";
+  const byStock = e.stockExceptionTypeCd === "INTERNAL_RECONCILIATION_COMMITMENT";
   const [picked, setPicked] = useState<number | null>(null);
   const [memo, setMemo] = useState("");
   const [requester, setRequester] = useState("");
@@ -134,8 +134,8 @@ export function CorrectionDialog({ exception: e, onClose, onDone }: { exception:
   const judge = !pick || book === null || q.data?.nextBefore ? null : book === sum ? "Y" : book === sum - Number(pick.REMAINING_COMMITTED_QTY) ? "N" : "X";
   const blocked = judge === "X" || (judge === "Y" && (!canApprove || requester === ""));
   const m = useMutation({
-    mutationFn: () => correctCommitment(e.stockExceptionId, { stockCommitmentId: picked!, noteCn: memo.trim(), requestedAdminUserId: requester ? Number(requester) : null }),
-    onSuccess: (r) => (refresh(), onDone(`확보 #${picked} 해제를 마쳤습니다 (${r.stockAppliedYn === "Y" ? "재고 수량도 줄임" : "재고 수량은 그대로"}${r.exceptionClosed ? ", 예외 조정 완료" : ", 아직 차이가 남음"}).`)),
+    mutationFn: () => correctCommitment(e.stockExceptionId, { stockCommitmentId: picked!, noteCn: memo.trim(), requestedByAdminUserId: requester ? Number(requester) : null }),
+    onSuccess: (r) => (refresh(), onDone(`확보 #${picked} 해제를 마쳤습니다 (${r.bucketQtyReducedYn === "Y" ? "재고 수량도 줄임" : "재고 수량은 그대로"}${r.exceptionClosed ? ", 예외 조정 완료" : ", 아직 차이가 남음"}).`)),
     onError: refresh,
   });
   return (

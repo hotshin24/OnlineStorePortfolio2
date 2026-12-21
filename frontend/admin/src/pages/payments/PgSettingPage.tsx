@@ -84,7 +84,7 @@ export function PgSettingPage() {
     ) : (
       <>
         <td>{pgName(x.pgCd)}<br /><span className={styles.muted}>{name("PG_CODE_GROUP_CD", x.pgCodeGroupCd)}</span></td>
-        <td className={table.nowrap}>{s(x.pgCodeVal)} → {label(o?.standardCodes[String(x.pgCodeGroupCd)] ?? [], x.standardCodeVal) || s(x.standardCodeVal)}</td>
+        <td className={table.nowrap}>{s(x.pgCodeRawVal)} → {label(o?.standardCodes[String(x.pgCodeGroupCd)] ?? [], x.standardCodeVal) || s(x.standardCodeVal)}</td>
         <td className={table.nowrap}>{x.outboundUseYn === "Y" ? "씀" : "-"}</td>
         <td className={table.nowrap}>{x.useYn === "Y" ? "Y" : <span className={table.badge}>사용 안 함</span>}</td>
       </>
@@ -154,7 +154,7 @@ export function PgSettingPage() {
                   </>}
                   {type === "CODE_MAPPING" && <>
                     <dt>PG · 코드 그룹</dt><dd>{pgName(r.pgCd)} · {name("PG_CODE_GROUP_CD", r.pgCodeGroupCd)}</dd>
-                    <dt>PG 쪽 값 → 표준 코드</dt><dd>{s(r.pgCodeVal)} → {label(o?.standardCodes[String(r.pgCodeGroupCd)] ?? [], r.standardCodeVal) || s(r.standardCodeVal)}</dd>
+                    <dt>PG 쪽 값 → 표준 코드</dt><dd>{s(r.pgCodeRawVal)} → {label(o?.standardCodes[String(r.pgCodeGroupCd)] ?? [], r.standardCodeVal) || s(r.standardCodeVal)}</dd>
                     <dt>보낼 때 쓰는 값</dt><dd>{r.outboundUseYn === "Y" ? "예 (우리 코드를 PG 값으로 바꿔 보낼 때도 씀)" : "아니오"}</dd>
                   </>}
                   {type !== "CODE_MAPPING" && <><dt>적용 기간</dt><dd>{when(r.applyStartAt)} ~ {r.applyEndAt ? when(r.applyEndAt) : "(끝 없음)"}</dd></>}
@@ -178,7 +178,7 @@ const FORM = "pg-setting-form";
 const KEYS: Record<PgType, string[]> = {
   ROUTING: ["routingScopeCd", "paymentMethodCd", "easyPayProviderCd", "pgCd", "pgMidVal", "prioritySn", "applyStartAt", "applyEndAt", "merchantDisplayNm", "useYn", "settingMemoCn"],
   CARD_CONTRACT: ["cardCompanyCd", "settlementMethodCd", "cardMerchantNo", "applyStartAt", "applyEndAt", "useYn", "settingMemoCn"],
-  CODE_MAPPING: ["pgCd", "pgCodeGroupCd", "pgCodeVal", "standardCodeVal", "outboundUseYn", "useYn", "settingMemoCn"],
+  CODE_MAPPING: ["pgCd", "pgCodeGroupCd", "pgCodeRawVal", "standardCodeVal", "outboundUseYn", "useYn", "settingMemoCn"],
 };
 const TIME_KEYS = ["applyStartAt", "applyEndAt"];
 
@@ -214,7 +214,7 @@ function PgDialog({ o, type, pgs, r, onClose, onDone }: {
   const direct = vals.settlementMethodCd === "CARD_DIRECT";
   const need = type === "ROUTING" ? ["routingScopeCd", "pgCd", "pgMidVal", "prioritySn", "applyStartAt", ...(window_ ? [] : ["paymentMethodCd"]), ...(easy ? ["easyPayProviderCd"] : [])]
     : type === "CARD_CONTRACT" ? ["cardCompanyCd", "settlementMethodCd", "applyStartAt", ...(direct ? ["cardMerchantNo"] : [])]
-      : ["pgCd", "pgCodeGroupCd", "pgCodeVal", "standardCodeVal"];
+      : ["pgCd", "pgCodeGroupCd", "pgCodeRawVal", "standardCodeVal"];
   const ok = need.every((k) => vals[k].trim() !== "") && (create || changed.length > 0);
   const m = useMutation({
     mutationFn: () => {
@@ -258,7 +258,7 @@ function PgDialog({ o, type, pgs, r, onClose, onDone }: {
         {type === "CODE_MAPPING" && <>
           <div className={styles.pair}>{sel("pgCd", "PG", pgs)}{sel("pgCodeGroupCd", "대응 코드 그룹", pgCodes(o, "PG_CODE_GROUP_CD"))}</div>
           <div className={styles.pair}>
-            {text("pgCodeVal", "PG 쪽 값 (20자)", { maxLength: "20" })}
+            {text("pgCodeRawVal", "PG 쪽 값 (20자)", { maxLength: "20" })}
             {sel("standardCodeVal", "표준 코드", o?.standardCodes[vals.pgCodeGroupCd] ?? [])}
           </div>
           {yn("outboundUseYn", "보낼 때도 이 값을 씀 (우리 코드 → PG 값)")}

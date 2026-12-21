@@ -50,7 +50,7 @@ export function OrdersDashboard() {
                       `/orders?from=${today}&to=${today}`, `/orders?from=${monthFrom}&to=${today}`)}
                     {line("총 실결제 금액", "결제 완료일 기준, 테스트 계정 제외 (매출 통계와 같은 기준)", n(t.paidAmt), n(t.paidCnt), n(m.paidAmt), n(m.paidCnt), "결제 조회",
                       `/orders?paidFrom=${today}&paidTo=${today}&excludeTest=true`, `/orders?paidFrom=${monthFrom}&paidTo=${today}&excludeTest=true`)}
-                    {pay && line("총 환불 금액", "환불 완료 금액 (환불 완료일 기준)", n(t.refundAmt), n(t.refundCnt), n(m.refundAmt), n(m.refundCnt), "환불 조회",
+                    {pay && line("총 환불 금액", "환불 완료 금액 (환불 완료일 기준)", n(t.refundAmt), n(t.refundRequestCompletedCnt), n(m.refundAmt), n(m.refundRequestCompletedCnt), "환불 조회",
                       `/refund-requests?status=COMPLETED&from=${today}&to=${today}`, `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}`)}
                   </tbody>
                 </table>
@@ -76,7 +76,7 @@ export function OrdersDashboard() {
                 ["DELIVERED", "배송 완료 (주문 상품)", undefined],
                 ["CONFIRMED", "구매 확정 (주문 상품)", undefined],
                 ["CUSTOMER_CANCELED", "고객 취소 (주문 상품)", undefined],
-                ["RETURNED", "철회 반품 확인 (주문 상품)", undefined],
+                ["RETURNED", "청약철회 반품 확인 (주문 상품)", undefined],
                 ["REFUND_COMPLETED", "환불 완료", `/refund-requests?status=COMPLETED&from=${today}&to=${today}`],
               ], done)} />
             </Section>
@@ -103,7 +103,7 @@ export function OrdersDashboard() {
                           <td className={table.nowrap}>{String(r.dt)}{String(r.dt) === today && <span className={table.badge}>오늘</span>}</td>
                           <td className={table.num}>{won(n(r.orderAmt))}</td><td className={table.num}>{num(n(r.orderCnt))}</td>
                           <td className={table.num}>{won(n(r.paidAmt))}</td><td className={table.num}>{num(n(r.paidCnt))}</td>
-                          {pay && <><td className={table.num}>{won(n(r.refundAmt))}</td><td className={table.num}>{num(n(r.refundCnt))}</td></>}
+                          {pay && <><td className={table.num}>{won(n(r.refundAmt))}</td><td className={table.num}>{num(n(r.refundRequestCompletedCnt))}</td></>}
                         </tr>
                       ))}
                     </tbody>

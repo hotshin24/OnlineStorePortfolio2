@@ -130,7 +130,7 @@ export function EditDialog({ transfer: t, onClose, onDone }: DoneProps) {
   const [planned, setPlanned] = useState(date(t.PLANNED_DT));
   const [delay, setDelay] = useState(String(t.DELAY_REASON_CD ?? ""));
   const n = parseQty(qty);
-  const late = planned > date(t.FIRST_PLANNED_DT);
+  const late = planned > date(t.INITIAL_PLANNED_DT);
   const m = useMutation({
     mutationFn: () => editTransfer(Number(t.INBOUND_PLAN_ID), { plannedQty: n!, plannedDt: planned, delayReasonCd: late ? delay : null, rowVer: Number(t.ROW_VER) }),
     onSuccess: () => (refresh(), onDone("이동 계획을 고쳤습니다.")),
@@ -142,7 +142,7 @@ export function EditDialog({ transfer: t, onClose, onDone }: DoneProps) {
         <Problem text={m.error ? errorText(m.error) : null} />
         <div className={styles.pair}>
           <QtyField label="예정 수량" value={qty} onChange={setQty} />
-          <DateField label={`도착 예정일 (처음 ${date(t.FIRST_PLANNED_DT)})`} value={planned} onChange={setPlanned} />
+          <DateField label={`도착 예정일 (처음 ${date(t.INITIAL_PLANNED_DT)})`} value={planned} onChange={setPlanned} />
         </div>
         {late && <SelectField label="늦춘 사유 (필수)" value={delay} onChange={setDelay} list={DELAY_REASON} empty="고르세요" />}
       </form>

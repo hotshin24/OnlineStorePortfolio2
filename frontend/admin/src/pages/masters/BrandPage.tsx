@@ -47,7 +47,7 @@ function specs(o: MasterOptions | undefined, slugLocked: boolean): Record<string
       { key: "brandIntroductionCn", label: "소개", type: "area", maxLength: 1000 },
       { key: "brandLaunchDt", label: "최초 공개일", type: "date" },
       { key: "brandLogoUrl", label: "로고", type: "text", maxLength: 300 },
-      { key: "brandDarkBgLogoUrl", label: "어두운 배경 로고", type: "text", maxLength: 300 },
+      { key: "brandDarkBackgroundLogoUrl", label: "어두운 배경 로고", type: "text", maxLength: 300 },
       { key: "brandSquareLogoUrl", label: "정사각 로고", type: "text", maxLength: 300 },
       { key: "brandPrimaryColorHexVal", label: "대표 색", type: "hex", maxLength: 7 },
       { key: "defaultStyleMoodCd", label: "기본 무드", type: "select", list: mcodes(o, "PRD_BRAND.DEFAULT_STYLE_MOOD_CD") },
@@ -69,7 +69,7 @@ export function BrandPage() {
   const one = useQuery({ queryKey: ["masterOne", "brands", id], queryFn: () => fetchOne("brands", id), enabled: id > 0 });
   const b = one.data;
   const all = list.data ?? [];
-  const parentChoices = all.filter((x) => x.brandKindCd === "BRAND" && o?.scopeBrandIds.includes(Number(x.brandId)));
+  const parentChoices = all.filter((x) => x.brandTypeCd === "BRAND" && o?.scopeBrandIds.includes(Number(x.brandId)));
   const pick = (n: number) => setSp((p) => { const x = new URLSearchParams(p); x.set("id", String(n)); return x; });
   const done = (t: string) => { setOpen(null); setNotice(t); };
   const sp2 = specs(o, b?.slugLocked === true);
@@ -106,7 +106,7 @@ export function BrandPage() {
                     aria-selected={Number(r.brandId) === id}>
                     <td className={table.nowrap}>{txt(r.brandCd)}</td>
                     <td className={r.parentBrandId ? m.indent : undefined}>{r.parentBrandId ? "└ " : ""}{txt(r.brandNm)}</td>
-                    <td className={table.nowrap}>{r.brandKindCd === "LINE" ? "라인" : "브랜드"}</td>
+                    <td className={table.nowrap}>{r.brandTypeCd === "LINE" ? "라인" : "브랜드"}</td>
                     <td>{r.useYn === "Y" ? "사용" : <span className={table.badge}>중지 · {stopName(r.brandStopReasonCd)}</span>}</td>
                     <td className={table.nowrap}>{txt(r.responsibleAdminNm)}</td>
                   </tr>
@@ -122,7 +122,7 @@ export function BrandPage() {
             <div className={styles.head}>
               <h2 className={styles.title}>
                 {txt(b.brandCd)} {txt(b.brandNm)}
-                <span className={table.badge}>{label(mcodes(o, "PRD_BRAND.BRAND_KIND_CD"), b.brandKindCd)}</span>
+                <span className={table.badge}>{label(mcodes(o, "PRD_BRAND.BRAND_TYPE_CD"), b.brandTypeCd)}</span>
                 {b.useYn === "Y" ? <span className={table.badge}>사용</span> : <span className={table.badgeStrong}>중지 · {stopName(b.brandStopReasonCd)}</span>}
               </h2>
               <p className={styles.sub}>
@@ -137,7 +137,7 @@ export function BrandPage() {
                 <dt>정렬</dt><dd>{txt(b.sortSn)}</dd>
               </dl>
             </Card>
-            <Card title={`상품정보제공고시 기본값 · 개정 v${txt(b.noticeDefaultVersionNo)} (④)`} tools={edit("notice")}>
+            <Card title={`상품정보제공고시 기본값 · 개정 v${txt(b.noticeDefaultVer)} (④)`} tools={edit("notice")}>
               <dl className={table.dl}>
                 <dt>품질보증기준</dt><dd>{txt(b.qualityAssuranceStandardCn)}</dd>
                 <dt>A/S 책임자 · 전화</dt><dd>{txt(b.afterServiceManagerNm)} · {txt(b.afterServicePhoneNo)}</dd>
@@ -162,8 +162,8 @@ export function BrandPage() {
                 <dt>최초 공개일</dt><dd>{day(b.brandLaunchDt)}</dd>
                 <dt>로고</dt>
                 <dd>
-                  {["brandLogoUrl", "brandDarkBgLogoUrl", "brandSquareLogoUrl"].some((k) => b[k])
-                    ? ["brandLogoUrl", "brandDarkBgLogoUrl", "brandSquareLogoUrl"].filter((k) => b[k]).map((k) => <img key={k} src={String(b[k])} alt={`${String(b.brandNm)} 로고`} className={m.logo} />)
+                  {["brandLogoUrl", "brandDarkBackgroundLogoUrl", "brandSquareLogoUrl"].some((k) => b[k])
+                    ? ["brandLogoUrl", "brandDarkBackgroundLogoUrl", "brandSquareLogoUrl"].filter((k) => b[k]).map((k) => <img key={k} src={String(b[k])} alt={`${String(b.brandNm)} 로고`} className={m.logo} />)
                     : "-"}
                 </dd>
                 <dt>대표 색 · 무드</dt>
@@ -181,7 +181,7 @@ export function BrandPage() {
                 <dt>바뀐 일시</dt><dd>{when(b.useStatusChangedAt)}</dd>
               </dl>
               {b.useYn !== "Y" && !noticeFull && <p className={form.small}>고시 기본값 3개(품질보증기준·A/S 책임자·A/S 전화)를 모두 채워야 열 수 있습니다 (IM-485 A).</p>}
-              {b.brandKindCd === "BRAND" && <p className={form.small}>사용 중인 라인이 있으면 상위 브랜드를 중지할 수 없습니다 (PC-225 A).</p>}
+              {b.brandTypeCd === "BRAND" && <p className={form.small}>사용 중인 라인이 있으면 상위 브랜드를 중지할 수 없습니다 (PC-225 A).</p>}
             </Card>
             {Array.isArray(b.lines) && b.lines.length > 0 && (
               <Card title="라인">
@@ -204,7 +204,7 @@ export function BrandPage() {
     />
     {open?.k === "create" && (
       <EditDialog kind="brands" title={open.line ? "라인 만들기" : "브랜드 만들기"} row={{}} create
-        extra={{ brandKindCd: open.line ? "LINE" : "BRAND" }}
+        extra={{ brandTypeCd: open.line ? "LINE" : "BRAND" }}
         note={open.line ? "라인은 고른 상위 브랜드가 담당 범위 안일 때 만듭니다. 사용 시작 전으로 만들어집니다 (PC-353 A)." : "새 브랜드는 브랜드 전체 담당 범위가 있는 관리자만 만듭니다. 사용 시작 전으로 만들어집니다 (PC-353 A)."}
         specs={[
           ...(open.line ? [{ key: "parentBrandId", label: "상위 브랜드", type: "admin", required: true,

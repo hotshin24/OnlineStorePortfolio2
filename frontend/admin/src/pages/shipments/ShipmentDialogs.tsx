@@ -229,7 +229,7 @@ export function BoxDialog({ shipment, items, onClose }: { shipment: Row; items: 
 export function PackDialog({ waybill, onClose }: { waybill: Row; onClose: () => void }) {
   const refresh = useRefresh();
   const [method, setMethod] = useState("BARCODE_SCAN");
-  const m = useMutation({ mutationFn: () => verifyPack(Number(waybill.WAYBILL_ID), method), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  const m = useMutation({ mutationFn: () => verifyPack(Number(waybill.SHIPMENT_WAYBILL_ID), method), onSuccess: () => (refresh(), onClose()), onError: refresh });
   return (
     <Shell title="포장 확인" onClose={onClose} busy={m.isPending} ok okText="포장 확인">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -303,7 +303,7 @@ export function DeliverDialog({ waybill, shippedAt, onClose }: { waybill: Row; s
   const refresh = useRefresh();
   const [at, setAt] = useState(nowLocal);
   const [basis, setBasis] = useState("택배사 조회 화면에서 배송 완료 확인");
-  const m = useMutation({ mutationFn: () => markDelivered(Number(waybill.WAYBILL_ID), at.length === 16 ? `${at}:00` : at, basis.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  const m = useMutation({ mutationFn: () => markDelivered(Number(waybill.SHIPMENT_WAYBILL_ID), at.length === 16 ? `${at}:00` : at, basis.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
   return (
     <Shell title="배송 완료 입력" onClose={onClose} busy={m.isPending} ok={at !== "" && basis.trim() !== ""} okText="배송 완료">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -328,7 +328,7 @@ export function RevertDialog({ waybill, onClose }: { waybill: Row; onClose: () =
   const [reason, setReason] = useState("");
   const [res, setRes] = useState<string | null>(null);
   const m = useMutation({
-    mutationFn: () => revertDelivered(Number(waybill.WAYBILL_ID), reason.trim()),
+    mutationFn: () => revertDelivered(Number(waybill.SHIPMENT_WAYBILL_ID), reason.trim()),
     onSuccess: (r) => (refresh(), r.done ? onClose() : setRes(r.blockedReasonCd === "PURCHASE_CONFIRMED" ? "구매 확정된 상품이 있어 되돌리지 않고 운송장 예외로 올렸습니다." : String(r.blockedReasonCd))),
     onError: refresh,
   });
@@ -364,10 +364,10 @@ export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Ro
   const m = useMutation({
     mutationFn: () =>
       confirmShortage(
-        Number(waybill.WAYBILL_ID),
+        Number(waybill.SHIPMENT_WAYBILL_ID),
         lines.map((l) => {
           const x = v[Number(l.SHIPMENT_REQUEST_ITEM_ID)];
-          return { shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), shortageQty: Number(x.shortage || 0), shortageCauseCd: x.cause, damagedQty: Number(x.damaged || 0), damageCauseCd: Number(x.damaged || 0) > 0 ? x.damageCause || null : null };
+          return { shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), shortageQty: Number(x.shortage || 0), shortageCauseCd: x.cause, confirmedDamagedQty: Number(x.damaged || 0), damageCauseCd: Number(x.damaged || 0) > 0 ? x.damageCause || null : null };
         }),
         basis.trim(),
       ),
@@ -426,13 +426,13 @@ export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Ro
 /** ⑪ 출고 누락 재발송 (IM-133 A~IM-136 A): 확정 미수령 − 이미 재발송한 수량까지, 새 출고 요청(출고 센터에서 바로 할당) */
 export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
   const refresh = useRefresh();
-  const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPPED_QTY ?? 0));
+  const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0));
   const open = lines.filter((l) => avail(l) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
   const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((x) => x.qty > 0);
   const over = open.some((l) => Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) > avail(l));
   const [done, setDone] = useState<number | null>(null);
-  const m = useMutation({ mutationFn: () => requestMissingReship(Number(waybill.WAYBILL_ID), body), onSuccess: (r) => (refresh(), setDone(r.shipmentRequestId)), onError: refresh });
+  const m = useMutation({ mutationFn: () => requestMissingReship(Number(waybill.SHIPMENT_WAYBILL_ID), body), onSuccess: (r) => (refresh(), setDone(r.shipmentRequestId)), onError: refresh });
   const byId = new Map(items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
   return (
     <Dialog
@@ -564,7 +564,7 @@ export function DelayNoticeDialog({ request, onClose }: { request: Row; onClose:
           주문 {String(request.ORDER_NO)}의 고객에게 알림톡(안 되면 문자)을 보냅니다.
         </p>
         <p className={form.notice}>출고가 늦어지고 있다는 것과 출고 기한 {String(request.SHIP_DUE_DT).slice(0, 10)}만 적습니다. 새 예정일과 보류 이유는 적지 않습니다.</p>
-        <p className={form.small}>마지막 안내: {request.DELAY_NOTICED_AT ? dateTime(request.DELAY_NOTICED_AT) : "아직 없음"}</p>
+        <p className={form.small}>마지막 안내: {request.LAST_DELAY_NOTIFIED_AT ? dateTime(request.LAST_DELAY_NOTIFIED_AT) : "아직 없음"}</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
       </form>
     </Shell>
@@ -600,7 +600,7 @@ export function CancelConfirmDialog({ shipment, waybills, onClose, onDone }: { s
   const refresh = useRefresh();
   const [cancelWork, setCancelWork] = useState(shipment.SHIPMENT_CANCEL_REASON_CD !== "SHIPMENT_REBUILT");
   const [reason, setReason] = useState("");
-  const valid = waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED");
+  const valid = waybills.filter((w) => w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED");
   const m = useMutation({
     mutationFn: () => confirmDispatchCancel(Number(shipment.SHIPMENT_ID), cancelWork, reason.trim()),
     onSuccess: (r) => (refresh(), onDone(r), onClose()),
@@ -652,7 +652,7 @@ export function ReissueDialog({ waybill, onClose }: { waybill: Row; onClose: () 
   const now = String(waybill.BOX_SIZE_CD ?? "MEDIUM");
   const [box, setBox] = useState(now);
   const [reason, setReason] = useState("");
-  const m = useMutation({ mutationFn: () => reissueWaybill(Number(waybill.WAYBILL_ID), box, reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
+  const m = useMutation({ mutationFn: () => reissueWaybill(Number(waybill.SHIPMENT_WAYBILL_ID), box, reason.trim()), onSuccess: () => (refresh(), onClose()), onError: refresh });
   return (
     <Shell title="송장 재발번" onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="송장 재발번">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
@@ -675,18 +675,18 @@ export function ReissueDialog({ waybill, onClose }: { waybill: Row; onClose: () 
 export function ManualCheckDialog({ target, row, onClose }: { target: "shipment" | "waybill"; row: Row; onClose: () => void }) {
   const refresh = useRefresh();
   const [reason, setReason] = useState("");
-  const code = String(target === "shipment" ? row.SHIPMENT_MANUAL_CHECK_REASON_CD : row.WAYBILL_MANUAL_CHECK_REASON_CD);
+  const code = String(target === "shipment" ? row.SHIPMENT_MANUAL_CHECK_REASON_CD : row.SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD);
   const name = target === "shipment" ? label(SHIPMENT_MANUAL_CHECK_REASON, code) : label(WAYBILL_MANUAL_CHECK_REASON, code);
   const m = useMutation({
     mutationFn: () => (target === "shipment"
       ? resolveShipmentCheck(Number(row.SHIPMENT_ID), code, reason.trim())
-      : resolveWaybillCheck(Number(row.WAYBILL_ID), code, reason.trim())),
+      : resolveWaybillCheck(Number(row.SHIPMENT_WAYBILL_ID), code, reason.trim())),
     onSuccess: () => (refresh(), onClose()), onError: refresh,
   });
   return (
     <Shell title={target === "shipment" ? "출고 예외 처리 완료" : "운송장 예외 처리 완료"} onClose={onClose} busy={m.isPending} ok={reasonOk(reason)} okText="처리 완료">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        <p className={styles.lead}>{target === "shipment" ? `출고 ${String(row.SHIPMENT_NO)}` : `송장 ${String(row.TRACKING_NO ?? row.WAYBILL_ID)}`} · 예외 사유: {name}</p>
+        <p className={styles.lead}>{target === "shipment" ? `출고 ${String(row.SHIPMENT_NO)}` : `송장 ${String(row.TRACKING_NO ?? row.SHIPMENT_WAYBILL_ID)}`} · 예외 사유: {name}</p>
         <p className={form.small}>무엇을 확인하고 어떻게 처리했는지 남깁니다(작업 로그). 같은 문제가 다시 생기면 자동으로 다시 열립니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <MemoField label="처리 내용 (필수, 167자까지)" value={reason} onChange={setReason} maxLength={167} />
@@ -703,13 +703,13 @@ export function FoundItemDialog({ waybill, line, item, onClose }: { waybill: Row
   const [note, setNote] = useState("");
   const n = Number(qty);
   const m = useMutation({
-    mutationFn: () => returnFoundItem(Number(waybill.WAYBILL_ID), Number(line.SHIPMENT_REQUEST_ITEM_ID), n, note.trim(), Number(line.ROW_VER)),
+    mutationFn: () => returnFoundItem(Number(waybill.SHIPMENT_WAYBILL_ID), Number(line.SHIPMENT_REQUEST_ITEM_ID), n, note.trim(), Number(line.ROW_VER)),
     onSuccess: () => (refresh(), onClose()), onError: refresh,
   });
   return (
     <Shell title="창고에서 찾은 상품 되돌리기" onClose={onClose} busy={m.isPending} ok={Number.isInteger(n) && n >= 1 && n <= left && reasonOk(note)} okText="재고로 되돌리기">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
-        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO ?? waybill.WAYBILL_ID)} · {itemName(item)} · 창고 포장 누락 미수령 {num(line.CONFIRMED_SHORTAGE_QTY)}개 중 되돌린 {num(line.SHIPMENT_REVERSED_QTY)}개</p>
+        <p className={styles.lead}>송장 {String(waybill.TRACKING_NO ?? waybill.SHIPMENT_WAYBILL_ID)} · {itemName(item)} · 창고 포장 누락 미수령 {num(line.CONFIRMED_SHORTAGE_QTY)}개 중 되돌린 {num(line.SHIPMENT_REVERSED_QTY)}개</p>
         <p className={form.small}>빠뜨렸던 상품을 창고에서 찾았을 때 씁니다. 출고 기록을 되돌려 이 창고의 판매 가능 재고로 돌리고, 이미 보낸 재발송과 확정 미수령은 바꾸지 않습니다.</p>
         <label className={form.field}><span>찾은 수량 (1~{left})</span>
           <input type="number" className={form.control} min={1} max={left} value={qty} onChange={(e) => setQty(e.target.value)} /></label>
@@ -724,8 +724,8 @@ export function FoundItemDialog({ waybill, line, item, onClose }: { waybill: Row
 
 /** 박스를 되돌릴 수 있는지: 송장 발번 상태이고 미수령 확정·훼손·재발송이 없음 (서버 DispatchVoidService.targets와 같은 조건) */
 function voidBlock(w: Row, lines: Row[]): string | null {
-  if (w.WAYBILL_STATUS_CD !== "INVOICE_ISSUED") return `${label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}라 되돌릴 수 없음`;
-  if (lines.some((l) => Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 || Number(l.SHORTAGE_RESHIPPED_QTY ?? 0) > 0)) return "미수령 확정·재발송이 있어 되돌릴 수 없음";
+  if (w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_ISSUED") return `${label(WAYBILL_STATUS, w.SHIPMENT_WAYBILL_STATUS_CD)}라 되돌릴 수 없음`;
+  if (lines.some((l) => Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 || Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0) > 0)) return "미수령 확정·재발송이 있어 되돌릴 수 없음";
   return null;
 }
 
@@ -734,11 +734,11 @@ export function DispatchVoidDialog({ shipment, waybills, lines, items, onClose, 
   shipment: Row; waybills: Row[]; lines: Row[]; items: Row[]; onClose: () => void; onDone: (r: VoidResult) => void;
 }) {
   const refresh = useRefresh();
-  const boxes = waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED").map((w) => {
-    const ls = lines.filter((l) => l.WAYBILL_ID === w.WAYBILL_ID);
+  const boxes = waybills.filter((w) => w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED").map((w) => {
+    const ls = lines.filter((l) => l.SHIPMENT_WAYBILL_ID === w.SHIPMENT_WAYBILL_ID);
     return { w, ls, block: voidBlock(w, ls) };
   });
-  const [chosen, setChosen] = useState<number[]>(() => boxes.filter((b) => !b.block).map((b) => Number(b.w.WAYBILL_ID)));
+  const [chosen, setChosen] = useState<number[]>(() => boxes.filter((b) => !b.block).map((b) => Number(b.w.SHIPMENT_WAYBILL_ID)));
   const [reasonCd, setReasonCd] = useState("");
   const [cancelWork, setCancelWork] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -765,13 +765,13 @@ export function DispatchVoidDialog({ shipment, waybills, lines, items, onClose, 
               <thead><tr><th /><th>송장번호</th><th>상태</th><th>담긴 상품</th></tr></thead>
               <tbody>
                 {boxes.map(({ w, ls, block }) => {
-                  const id = Number(w.WAYBILL_ID);
+                  const id = Number(w.SHIPMENT_WAYBILL_ID);
                   return (
                     <tr key={id}>
                       <td><input type="checkbox" aria-label={`송장 ${String(w.TRACKING_NO)}`} disabled={!!block} checked={chosen.includes(id)}
                         onChange={(e) => setChosen((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))} /></td>
                       <td className={table.nowrap}>{String(w.TRACKING_NO ?? "-")}</td>
-                      <td>{label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}{block && <div className={styles.muted}>{block}</div>}</td>
+                      <td>{label(WAYBILL_STATUS, w.SHIPMENT_WAYBILL_STATUS_CD)}{block && <div className={styles.muted}>{block}</div>}</td>
                       <td>{ls.map((l) => <div key={String(l.SHIPMENT_REQUEST_ITEM_ID)}>{name(l.SHIPMENT_REQUEST_ITEM_ID)} · {num(l.PACKED_QTY)}</div>)}</td>
                     </tr>
                   );

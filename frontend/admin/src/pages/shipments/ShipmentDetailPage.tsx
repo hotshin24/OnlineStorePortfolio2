@@ -91,15 +91,15 @@ export function ShipmentDetailPage() {
   const itemById = new Map(data.items.map((i) => [Number(i.SHIPMENT_REQUEST_ITEM_ID), i]));
   // 출발 전 취소된 출고와 송장 취소된 운송장은 단계 판정에서 뺀다 (다시 작업 지시 → 출고 생성으로 이어지게, 관리자 24 반영 해석)
   const liveShipments = data.shipments.filter((s) => s.SHIPMENT_STATUS_CD !== "CANCELED_BEFORE_DISPATCH");
-  const liveWaybills = data.waybills.filter((w) => w.WAYBILL_STATUS_CD !== "INVOICE_CANCELED" && liveShipments.some((s) => s.SHIPMENT_ID === w.SHIPMENT_ID));
+  const liveWaybills = data.waybills.filter((w) => w.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED" && liveShipments.some((s) => s.SHIPMENT_ID === w.SHIPMENT_ID));
   const pending = data.shipments.find((s) => s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH");
   const pendingWaybills = pending ? liveWaybills.filter((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID) : [];
   const cancelRequested = !!pending?.CANCEL_REQUESTED_AT;
   const carrierOpen = pending ? data.waybills.some((w) => w.SHIPMENT_ID === pending.SHIPMENT_ID && carrierCancelOpen(w)) : false;
   const workCancelable = status === "WAREHOUSE_WORKING" && !pending && data.items.every((i) => Number(i.SHIPPED_QTY ?? 0) === 0);
-  const nonOrder = r.REQUEST_REASON_CD === "NON_ORDER";
+  const nonOrder = r.SHIPMENT_REQUEST_REASON_CD === "NON_ORDER";
   // 지연 안내: 아직 다 나가지 않은 회원 주문 출고 요청만 (DC-232 B)
-  const delayable = r.REQUEST_REASON_CD === "ORDER" && r.MEMBER_ID != null && ["WAITING_STOCK", "READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"].includes(status);
+  const delayable = r.SHIPMENT_REQUEST_REASON_CD === "ORDER" && r.MEMBER_ID != null && ["WAITING_STOCK", "READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"].includes(status);
   const packLeft = data.items.some((i) => toPack(i) > 0);
   const held = Number(r.ACTIVE_HOLD_CNT ?? 0) > 0;
   const close = () => setOpen(null);
@@ -138,7 +138,7 @@ export function ShipmentDetailPage() {
               주문 {can(me, "ORD_ORDER") ? <Link to={`/orders/${r.ORDER_NO}`}>{String(r.ORDER_NO)}</Link> : String(r.ORDER_NO)} ·{" "}
             </>
           ) : null}
-          {label(REQUEST_REASON, r.REQUEST_REASON_CD)} · {label(WAREHOUSE, String(r.WAREHOUSE_ID))} · 요청 {dateTime(r.REQUESTED_AT)} · 받는 사람 {String(r.RECIPIENT_NM ?? "-")}
+          {label(REQUEST_REASON, r.SHIPMENT_REQUEST_REASON_CD)} · {label(WAREHOUSE, String(r.WAREHOUSE_ID))} · 요청 {dateTime(r.REQUESTED_AT)} · 받는 사람 {String(r.RECIPIENT_NM ?? "-")}
         </>,
       )}
       {(canUnmask || canWrite) && (
@@ -187,20 +187,20 @@ export function ShipmentDetailPage() {
                   {r.MEMBER_NO ? ` · 받는 회원 ${r.MEMBER_NO}` : ""}
                 </dd>
                 <dt>사유</dt>
-                <dd>{String(r.NON_ORDER_REASON_DESC ?? "-")}</dd>
+                <dd>{String(r.NON_ORDER_REASON_CN ?? "-")}</dd>
               </>
             ) : (
               <>
                 <dt>기산일 → 법정 기한</dt>
                 <dd>
-                  {date(r.DEADLINE_BASE_DT)} → {date(r.LEGAL_SHIP_DEADLINE_DT)}
+                  {date(r.LEGAL_SHIP_DUE_BASE_DT)} → {date(r.LEGAL_SHIP_DUE_DT)}
                 </dd>
               </>
             )}
             <dt>적용 기한</dt>
             <dd>
               <b>{date(r.SHIP_DUE_DT)}</b>
-              {r.AGREED_SUPPLY_DT ? ` (약정 ${date(r.AGREED_SUPPLY_DT)})` : ""}
+              {r.CURRENT_PROMISED_SUPPLY_DT ? ` (약정 ${date(r.CURRENT_PROMISED_SUPPLY_DT)})` : ""}
               {r.INTERNAL_SHIP_TARGET_DT ? ` (내부 목표 ${date(r.INTERNAL_SHIP_TARGET_DT)})` : ""}
             </dd>
             <dt>서비스 유형</dt>
@@ -211,16 +211,16 @@ export function ShipmentDetailPage() {
             </dd>
             <dt>보류</dt>
             <dd>{Number(r.ACTIVE_HOLD_CNT ?? 0) > 0 ? `${label(SHIPMENT_HOLD_REASON, r.SHIPMENT_HOLD_REASON_CD)} (${dateTime(r.HELD_AT)}부터, 남은 보류 ${r.ACTIVE_HOLD_CNT})` : "-"}</dd>
-            {r.DELAY_NOTICED_AT && (
+            {r.LAST_DELAY_NOTIFIED_AT && (
               <>
                 <dt>지연 안내</dt>
-                <dd>{dateTime(r.DELAY_NOTICED_AT)}</dd>
+                <dd>{dateTime(r.LAST_DELAY_NOTIFIED_AT)}</dd>
               </>
             )}
-            {r.SOURCE_WAYBILL_ID && (
+            {r.SOURCE_SHIPMENT_WAYBILL_ID && (
               <>
                 <dt>재발송 원래 운송장</dt>
-                <dd>{String(r.SOURCE_WAYBILL_ID)}</dd>
+                <dd>{String(r.SOURCE_SHIPMENT_WAYBILL_ID)}</dd>
               </>
             )}
             {r.CANCELED_AT && (
@@ -328,7 +328,7 @@ export function ShipmentDetailPage() {
                     <div className={styles.muted}>
                       {i.STYLE_NO ?? ""} {i.SKU_NO ? `· ${i.SKU_NO}` : ""}
                       {i.BUNDLE_DELIVERY_YN === "N" && " · 묶음 배송 불가"}
-                      {i.LAST_OUT_OF_STOCK_AT && ` · 마지막 결품 ${dateTime(i.LAST_OUT_OF_STOCK_AT)}`}
+                      {i.LAST_OUT_OF_STOCK_CONFIRMED_AT && ` · 마지막 결품 ${dateTime(i.LAST_OUT_OF_STOCK_CONFIRMED_AT)}`}
                       {i.ORDER_ITEM_STATUS_CD && ` · 주문 상품 ${label(ORDER_ITEM_STATUS, i.ORDER_ITEM_STATUS_CD)}`}
                       {Number(i.ORDER_RETURNED_QTY ?? 0) > 0 && ` · 반품 ${num(i.ORDER_RETURNED_QTY)}`}
                     </div>
@@ -340,7 +340,7 @@ export function ShipmentDetailPage() {
                   <td className={table.num}>{num(i.CANCELED_QTY)}</td>
                   <td className={table.num}>{num(i.REMAINING_SHIP_QTY)}</td>
                   <td>
-                    {canWrite && r.REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
+                    {canWrite && r.SHIPMENT_REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
                         피킹 결품
                       </button>
@@ -413,23 +413,23 @@ export function ShipmentDetailPage() {
                       </tr>
                     )}
                     {wbs.map((w) => {
-                      const lines = data.waybillItems.filter((l) => l.WAYBILL_ID === w.WAYBILL_ID);
-                      const delivered = w.WAYBILL_STATUS_CD === "DELIVERED";
+                      const lines = data.waybillItems.filter((l) => l.SHIPMENT_WAYBILL_ID === w.SHIPMENT_WAYBILL_ID);
+                      const delivered = w.SHIPMENT_WAYBILL_STATUS_CD === "DELIVERED";
                       return (
-                        <tr key={String(w.WAYBILL_ID)}>
+                        <tr key={String(w.SHIPMENT_WAYBILL_ID)}>
                           <td className={table.nowrap}>
                             {String(w.TRACKING_NO ?? "-")}
-                            {w.REISSUED_FROM_WAYBILL_ID != null && (
+                            {w.REISSUED_FROM_SHIPMENT_WAYBILL_ID != null && (
                               <div className={`${styles.muted} ${table.nowrap}`}>
-                                재발번 ← {String(data.waybills.find((x) => x.WAYBILL_ID === w.REISSUED_FROM_WAYBILL_ID)?.TRACKING_NO ?? `운송장 ${w.REISSUED_FROM_WAYBILL_ID}`)}
+                                재발번 ← {String(data.waybills.find((x) => x.SHIPMENT_WAYBILL_ID === w.REISSUED_FROM_SHIPMENT_WAYBILL_ID)?.TRACKING_NO ?? `운송장 ${w.REISSUED_FROM_SHIPMENT_WAYBILL_ID}`)}
                               </div>
                             )}
                           </td>
                           <td>
-                            {label(WAYBILL_STATUS, w.WAYBILL_STATUS_CD)}
-                            {w.WAYBILL_MANUAL_CHECK_REASON_CD && (
+                            {label(WAYBILL_STATUS, w.SHIPMENT_WAYBILL_STATUS_CD)}
+                            {w.SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD && (
                               <div className={styles.muted}>
-                                예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.WAYBILL_MANUAL_CHECK_REASON_CD)}
+                                예외: {label(WAYBILL_MANUAL_CHECK_REASON, w.SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD)}
                                 {w.MANUAL_CHECK_RESOLVED_AT ? ` · 처리 완료 ${dateTime(w.MANUAL_CHECK_RESOLVED_AT)}` : ""}
                                 {canWrite && !w.MANUAL_CHECK_RESOLVED_AT && (carrierCancelOpen(w)
                                   ? <div>택배사 송장 취소가 끝나야 닫힙니다</div>
@@ -447,7 +447,7 @@ export function ShipmentDetailPage() {
                             {lines.map((l) => (
                               <div key={String(l.SHIPMENT_REQUEST_ITEM_ID)}>
                                 {itemName(itemById.get(Number(l.SHIPMENT_REQUEST_ITEM_ID)))} · {num(l.PACKED_QTY)} · {num(l.CONFIRMED_SHORTAGE_QTY)}
-                                {l.SHORTAGE_CAUSE_CD && Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 ? ` (${label(SHORTAGE_CAUSE, l.SHORTAGE_CAUSE_CD)})` : ""} · {num(l.SHORTAGE_RESHIPPED_QTY)} ·{" "}
+                                {l.SHORTAGE_CAUSE_CD && Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) > 0 ? ` (${label(SHORTAGE_CAUSE, l.SHORTAGE_CAUSE_CD)})` : ""} · {num(l.SHORTAGE_RESHIPMENT_REQUEST_QTY)} ·{" "}
                                 {num(l.NET_DELIVERED_QTY)}
                                 {Number(l.SHIPMENT_REVERSED_QTY ?? 0) > 0 && <span className={styles.muted}> (찾아서 되돌림 {num(l.SHIPMENT_REVERSED_QTY)})</span>}
                                 {canWrite && foundLeft(l) > 0 && (
@@ -459,17 +459,17 @@ export function ShipmentDetailPage() {
                           <td>
                             {canWrite && (
                               <span className={styles.rowTools}>
-                                {!shipped && !w.PACK_VERIFIED_AT && w.WAYBILL_STATUS_CD === "INVOICE_ISSUED" && (
+                                {!shipped && !w.PACK_VERIFIED_AT && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pack", waybill: w })}>
                                     포장 확인
                                   </button>
                                 )}
-                                {s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && !s.CANCEL_REQUESTED_AT && w.WAYBILL_STATUS_CD === "INVOICE_ISSUED" && (
+                                {s.SHIPMENT_STATUS_CD === "AWAITING_DISPATCH" && !s.CANCEL_REQUESTED_AT && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "reissue", waybill: w })}>
                                     송장 재발번
                                   </button>
                                 )}
-                                {shipped && !delivered && w.WAYBILL_STATUS_CD !== "CANCELED" && (
+                                {shipped && !delivered && w.SHIPMENT_WAYBILL_STATUS_CD !== "CANCELED" && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
                                     배송 완료 입력
                                   </button>
@@ -523,7 +523,7 @@ export function ShipmentDetailPage() {
                 const isShipment = h.SHIPMENT_ID != null;
                 const list = isShipment ? SHIPMENT_STATUS : SHIPMENT_REQUEST_STATUS;
                 return (
-                  <tr key={String(h.STATUS_HIST_ID)}>
+                  <tr key={String(h.SHIPMENT_STATUS_HIST_ID)}>
                     <td className={table.nowrap}>{dateTime(h.CHANGED_AT)}</td>
                     <td>{isShipment ? `출고 ${h.SHIPMENT_ID}` : "요청"}</td>
                     <td>{label(HISTORY_EVENT_TYPE, h.HISTORY_EVENT_TYPE_CD)}</td>
@@ -532,7 +532,7 @@ export function ShipmentDetailPage() {
                     </td>
                     <td>
                       {label(DLV_STATUS_CHANGE_REASON, h.STATUS_CHANGE_REASON_CD)}
-                      {h.CHANGE_REASON_DESC && <div className={styles.muted}>{String(h.CHANGE_REASON_DESC)}</div>}
+                      {h.STATUS_CHANGE_REASON_CN && <div className={styles.muted}>{String(h.STATUS_CHANGE_REASON_CN)}</div>}
                     </td>
                     <td className={table.nowrap}>
                       {String(h.CREATED_BY_TYPE_CD)} {String(h.CREATED_BY ?? "")}

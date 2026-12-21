@@ -33,8 +33,8 @@ export type Notification = {
   type: string;
   channel: string;
   status: string;
-  sentAt: string | null;
-  resultAt: string | null;
+  vendorAcceptedAt: string | null;
+  resultConfirmedAt: string | null;
   failureReason: string | null;
 };
 
@@ -98,7 +98,7 @@ export type AddressInput = {
   legalDongCd: string;
 };
 
-export function changeAddress(orderNo: string, b: Requester & { address: AddressInput; identityCheckMethodCd: string; rowVersion: number }): Promise<OrderDetail> {
+export function changeAddress(orderNo: string, b: Requester & { address: AddressInput; requesterVerificationMethodCd: string; rowVersion: number }): Promise<OrderDetail> {
   const a = b.address;
   const address = { ...a, lotNumberAddr: a.lotNumberAddr || null, entranceAccess: a.entranceAccess || null, deliveryRequest: a.deliveryRequest || null, legalDongCd: a.legalDongCd || null };
   return adminCall(`/api/admin/orders/${encodeURIComponent(orderNo)}/delivery-address`, { method: "PUT", body: JSON.stringify({ ...b, address }) });

@@ -103,13 +103,13 @@ export function MediaPanel({ options: o, styleId, colors, media, canWrite, canAp
                     <div>
                       <span className={pending ? table.badgeStrong : table.badge}>{label(reviews, x.FILE_REVIEW_STATUS_CD)}</span>
                       {stopped && <span className={table.badgeStrong}>사용 중지</span>}
-                      {x.REPLACES_STYLE_MEDIA_ID && <span className={table.badge}>교체본 (#{x.REPLACES_STYLE_MEDIA_ID})</span>}
+                      {x.REPLACED_STYLE_MEDIA_ID && <span className={table.badge}>교체본 (#{x.REPLACED_STYLE_MEDIA_ID})</span>}
                     </div>
                     <p className={own.mediaTitle}>{String(x.MEDIA_TITLE_NM ?? "-")}</p>
                     <p className={styles.muted}>
                       {x.MEDIA_TYPE_CD ? label(types, x.MEDIA_TYPE_CD) : "광고·SNS 전용"} · 순서 {String(x.SORT_SN ?? "-")} · #{id}
                     </p>
-                    {x.FILE_REVIEW_FAILURE_CN && <p className={styles.muted}>반려: {String(x.FILE_REVIEW_FAILURE_CN)}</p>}
+                    {x.FILE_REVIEW_FAILURE_REASON_CN && <p className={styles.muted}>반려: {String(x.FILE_REVIEW_FAILURE_REASON_CN)}</p>}
                     {pending && canApprove && !mine && (
                       <label className={form.check}>
                         <input type="checkbox" checked={picked.includes(id)} onChange={(e) => setPicked(e.target.checked ? [...picked, id] : picked.filter((p) => p !== id))} />
@@ -217,10 +217,10 @@ function UploadDialog({ options: o, styleId, colors, replaces: r, onClose, onDon
   const video = !!file && file.type.startsWith("video/");
   const meta = (): MediaMeta => ({
     styleColorId: color === "" ? null : Number(color), mediaTitleNm: title.trim(), mediaTypeCd: type || null, mallDisplayChannelCd: type ? channel || null : null,
-    alternativeTextCn: alt.trim() || null, sortSn: num(sort), capturedAt: captured || null, usageAllowedFromAt: from || null, usageAllowedUntilAt: until || null,
+    alternativeTextCn: alt.trim() || null, sortSn: num(sort), capturedAt: captured || null, usageValidFromAt: from || null, usageValidToAt: until || null,
     usageRightsNoteCn: rights.trim() || null, sourceStyleMediaId: num(source), derivativeTypeCd: source ? derivative || null : null,
-    replacesStyleMediaId: r ? Number(r.STYLE_MEDIA_ID) : null, videoPlaySecondVal: video ? num(seconds) : null, videoFrameRateVal: video ? num(fps) : null,
-    videoHasAudioYn: video ? (audio ? "Y" : "N") : null, focalXRt: num(fx), focalYRt: num(fy),
+    replacedStyleMediaId: r ? Number(r.STYLE_MEDIA_ID) : null, videoDurationSecondVal: video ? num(seconds) : null, videoFramePerSecondVal: video ? num(fps) : null,
+    videoHasAudioYn: video ? (audio ? "Y" : "N") : null, focalXRatioVal: num(fx), focalYRatioVal: num(fy),
   });
   const m = useMutation({
     mutationFn: () => uploadMedia(styleId, file!, meta()),
@@ -290,16 +290,16 @@ function InfoDialog({ options: o, media: x, onClose, onDone }: Close & { options
   const [channel, setChannel] = useState(String(x.MALL_DISPLAY_CHANNEL_CD ?? ""));
   const [alt, setAlt] = useState(String(x.ALTERNATIVE_TEXT_CN ?? ""));
   const [sort, setSort] = useState(String(x.SORT_SN ?? ""));
-  const [from, setFrom] = useState(toLocal(x.USAGE_ALLOWED_FROM_AT));
-  const [until, setUntil] = useState(toLocal(x.USAGE_ALLOWED_UNTIL_AT));
+  const [from, setFrom] = useState(toLocal(x.USAGE_VALID_FROM_AT));
+  const [until, setUntil] = useState(toLocal(x.USAGE_VALID_TO_AT));
   const [rights, setRights] = useState(String(x.USAGE_RIGHTS_NOTE_CN ?? ""));
-  const [fx, setFx] = useState(String(x.FOCAL_X_RT ?? ""));
-  const [fy, setFy] = useState(String(x.FOCAL_Y_RT ?? ""));
+  const [fx, setFx] = useState(String(x.FOCAL_X_RATIO_VAL ?? ""));
+  const [fy, setFy] = useState(String(x.FOCAL_Y_RATIO_VAL ?? ""));
   const m = useMutation({
     mutationFn: () =>
       updateMedia(Number(x.STYLE_MEDIA_ID), {
         mediaTitleNm: title.trim(), mallDisplayChannelCd: x.MEDIA_TYPE_CD ? channel || null : null, alternativeTextCn: alt.trim() || null, sortSn: num(sort),
-        usageAllowedFromAt: from || null, usageAllowedUntilAt: until || null, usageRightsNoteCn: rights.trim() || null, focalXRt: num(fx), focalYRt: num(fy),
+        usageValidFromAt: from || null, usageValidToAt: until || null, usageRightsNoteCn: rights.trim() || null, focalXRatioVal: num(fx), focalYRatioVal: num(fy),
       }),
     onSuccess: () => (refresh(), onDone("미디어 정보를 저장했습니다.")),
     onError: refresh,

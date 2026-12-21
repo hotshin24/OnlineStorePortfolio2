@@ -26,7 +26,7 @@ export function CancelTable({ rows, showPayment }: { rows: Row[]; showPayment?: 
         <tbody>
           {rows.length === 0 && <Empty cols={showPayment ? 9 : 8} text="취소 없음" />}
           {rows.map((c) => (
-            <tr key={String(c.PAYMENT_CANCEL_ID)}>
+            <tr key={String(c.PAYMENT_REFUND_ID)}>
               <td className={table.nowrap}>{c.CANCEL_NO}</td>
               {showPayment && (
                 <td className={table.nowrap}>
@@ -34,14 +34,14 @@ export function CancelTable({ rows, showPayment }: { rows: Row[]; showPayment?: 
                 </td>
               )}
               <td>
-                {label(PAYMENT_CANCEL_REASON, c.PAYMENT_CANCEL_REASON_CD)} · {label(REFUND_METHOD, c.REFUND_METHOD_CD)}
+                {label(PAYMENT_CANCEL_REASON, c.REFUND_EXECUTION_REASON_CD)} · {label(REFUND_METHOD, c.REFUND_METHOD_CD)}
               </td>
-              <td className={table.num}>{num(c.CANCEL_AMT)}</td>
+              <td className={table.num}>{num(c.REFUND_AMT)}</td>
               <td>
-                {label(CANCEL_PROCESS_STATUS, c.CANCEL_PROCESS_STATUS_CD)}
-                {c.PG_RESULT_CD && (
+                {label(CANCEL_PROCESS_STATUS, c.PAYMENT_REFUND_PROCESS_STATUS_CD)}
+                {c.PG_RESULT_CODE_RAW_VAL && (
                   <div className={styles.muted}>
-                    PG {c.PG_RESULT_CD} {c.PG_RESULT_MESSAGE_CN ?? ""}
+                    PG {c.PG_RESULT_CODE_RAW_VAL} {c.PG_RESULT_MESSAGE_CN ?? ""}
                   </div>
                 )}
               </td>
@@ -59,7 +59,7 @@ export function CancelTable({ rows, showPayment }: { rows: Row[]; showPayment?: 
               <td>
                 {c.MANUAL_CHECK_REQUIRED_YN === "Y" && (
                   <span className={c.MANUAL_CHECK_RESOLVED_AT ? table.badge : table.badgeStrong}>
-                    {label(CANCEL_MANUAL_CHECK_REASON, c.CANCEL_MANUAL_CHECK_REASON_CD)}
+                    {label(CANCEL_MANUAL_CHECK_REASON, c.REFUND_MANUAL_CHECK_REASON_CD)}
                     {c.MANUAL_CHECK_RESOLVED_AT ? " · 완료" : ""}
                   </span>
                 )}

@@ -94,5 +94,5 @@ export function when(v: unknown): string {
 export const BRAND_STOP = ["TEMPORARY_HOLD", "REBRANDING", "OPERATION_ENDED", "OTHER"];
 export const CATEGORY_STOP = ["TEMPORARY_REVIEW", "MERGED", "RETIRED", "OTHER"];
 export const COLOR_STOP = ["DUPLICATE_MERGED", "PALETTE_RETIRED", "REFERENCE_REVIEW", "OTHER"];
-export const SEASON_NEXT: Record<string, string[]> = { PLANNING: ["OPERATING", "CANCELLED"], OPERATING: ["CLOSING"], CLOSING: ["CLOSED"] };
-export const SEASON_END: Record<string, string[]> = { CLOSED: ["PLANNED_CLOSE", "EARLY_CLOSE", "OTHER"], CANCELLED: ["PLAN_CANCELLED", "OTHER"] };
+export const SEASON_NEXT: Record<string, string[]> = { PLANNING: ["OPERATING", "CANCELED"], OPERATING: ["CLOSING"], CLOSING: ["CLOSED"] };
+export const SEASON_END: Record<string, string[]> = { CLOSED: ["PLANNED_CLOSE", "EARLY_CLOSE", "OTHER"], CANCELED: ["PLAN_CANCELED", "OTHER"] };

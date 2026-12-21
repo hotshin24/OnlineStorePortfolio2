@@ -40,13 +40,13 @@ const yn = (v: unknown) => (v === "Y" ? "Y" : "N");
 const REV_LABEL: Record<string, string> = {
   STYLE_NM: "상품명", MANUFACTURER_NM: "제조자", IMPORTER_NM: "수입자", MANUFACTURING_COUNTRY_JSON: "제조국", EARLIEST_STOCK_MANUFACTURED_YM: "제조연월",
   ITEM_NOTICE_JSON: "고시 항목", CARE_SYMBOL_JSON: "세탁 기호", SIZE_MEASUREMENT_JSON: "실측", CERTIFICATION_TYPE_CD: "인증 유형", CERTIFICATION_NO: "인증 번호",
-  CERTIFICATION_VALID_END_DT: "인증 유효 종료일", FIT_CD: "핏", STYLE_MOOD_CD: "무드", SECONDARY_STYLE_MOOD_CD: "보조 무드", THICKNESS_CD: "두께감",
+  CERTIFICATION_VALID_TO_DT: "인증 유효 종료일", FIT_CD: "핏", STYLE_MOOD_CD: "무드", SECONDARY_STYLE_MOOD_CD: "보조 무드", THICKNESS_CD: "두께감",
   STRETCH_CD: "신축성", SHEERNESS_CD: "비침", LINING_CD: "안감", SPRING_FALL_WEARING_YN: "봄·가을", SUMMER_WEARING_YN: "여름", WINTER_WEARING_YN: "겨울",
   DETAIL_ATTRIBUTE_JSON: "상세 속성", SUMMARY_DESC: "요약 설명", DESIGNER_NOTE_CN: "디자이너 노트", STYLING_TIP_CN: "스타일링 팁", TAG_JSON: "태그",
   META_TITLE_NM: "메타 제목", META_DESC: "메타 설명", PURCHASE_TARGET_CD: "구매 대상", MIN_PURCHASE_GRADE_CD: "최소 구매 등급", PER_ORDER_LIMIT_QTY: "1회 한도",
   DAILY_LIMIT_QTY: "1일 한도", PER_MEMBER_TOTAL_LIMIT_QTY: "1인 누적 한도", COUPON_EXCLUDED_YN: "쿠폰 제외", POINT_USE_EXCLUDED_YN: "적립금 사용 제외",
   POINT_EARN_EXCLUDED_YN: "적립 제외", EMPLOYEE_DISCOUNT_EXCLUDED_YN: "임직원 할인 제외", GRADE_DISCOUNT_EXCLUDED_YN: "등급 할인 제외",
-  WITHDRAWAL_RESTRICTION_CD: "청약철회 제한", WITHDRAWAL_RESTRICTION_NOTICE_CN: "제한 고지 문구", DELIVERY_TYPE_CD: "배송 유형", BUNDLE_DELIVERY_YN: "묶음 배송",
+  CONSUMER_WITHDRAWAL_RESTRICTION_CD: "청약철회 제한", CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN: "제한 고지 문구", DELIVERY_TYPE_CD: "배송 유형", BUNDLE_DELIVERY_YN: "묶음 배송",
   BOX_SIZE_CD: "박스 규격",
 };
 
@@ -111,7 +111,7 @@ export function StyleDetailPage() {
   ];
   const revising = revisionMode(s);
   const approved = !!s.FIRST_REGISTRATION_APPROVED_AT;
-  const preApproval = !approved && s.STYLE_STAGE_CD !== "DROPPED";
+  const preApproval = !approved && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED";
   const isSet = s.STYLE_COMPOSITION_TYPE_CD === "SET";
   const openStatus = (target: SaleTarget, rowId: number, name: string, st: unknown, cascade = { colors: 0, skus: 0 }) =>
     setOpen({ k: "saleStatus", target, id: rowId, name, status: String(st), cascade });
@@ -135,11 +135,11 @@ export function StyleDetailPage() {
         <h1 className={styles.title}>
           {s.STYLE_NO} {s.STYLE_NM}
           <span className={table.badge}>{label(stages, s.STYLE_STAGE_CD)}</span>
-          <span className={status === "INSPECTION_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>
+          <span className={status === "REVIEW_REQUESTED" ? table.badgeStrong : table.badge}>{label(statuses, s.REGISTRATION_STATUS_CD)}</span>
           <span className={table.badge}>{label(sales, s.SALE_STATUS_CD)}</span>
         </h1>
         <p className={styles.sub}>
-          {n.BRAND_NM} · {n.SEASON_CD} {n.SEASON_NM} · {n.CATEGORY_PATH_NM} · 담당 MD {n.RESPONSIBLE_MD_ADMIN_NM ?? "-"} · 행 버전 {num(s.ROW_VERSION_NO)}
+          {n.BRAND_NM} · {n.SEASON_CD} {n.SEASON_NM} · {n.CATEGORY_PATH_NM} · 담당 MD {n.RESPONSIBLE_MD_ADMIN_NM ?? "-"} · 행 버전 {num(s.ROW_VER)}
         </p>
       </div>
       {notice && (
@@ -149,10 +149,10 @@ export function StyleDetailPage() {
       )}
 
       <section className={styles.card} aria-labelledby="sec-flow">
-        <h2 id="sec-flow">검수</h2>
+        <h2 id="sec-flow">심사</h2>
         {editable && data.missing.length > 0 && (
           <div className={form.alert} role="note">
-            <b>검수 요청 전에 채울 것 {data.missing.length}개</b>
+            <b>심사 요청 전에 채울 것 {data.missing.length}개</b>
             <ul>
               {data.missing.map((x) => (
                 <li key={x}>{x.replace(/컬러 (\d+) /, (_m, cid) => `${colorName(cid)} `)}</li>
@@ -165,7 +165,7 @@ export function StyleDetailPage() {
         )}
         {status === "MODIFICATION_REQUESTED" && (
           <div className={own.revision}>
-            <b>수정 검수 진행 중</b>
+            <b>수정 심사 진행 중</b>
             <div className={table.wrap}>
               <table className={table.table}>
                 <thead>
@@ -204,7 +204,7 @@ export function StyleDetailPage() {
                   수정안 철회
                 </button>
               )}
-              {requestedByMe && <span className={styles.muted}>수정 검수를 요청한 사람은 승인할 수 없습니다</span>}
+              {requestedByMe && <span className={styles.muted}>수정 심사를 요청한 사람은 승인할 수 없습니다</span>}
               {!approver && <span className={styles.muted}>승인 권한자가 승인·반려합니다</span>}
             </div>
           </div>
@@ -212,24 +212,24 @@ export function StyleDetailPage() {
         <ol className={styles.steps}>
           <li className={s.STYLE_STAGE_CD === "SALES_REGISTRATION" ? styles.stepDone : styles.stepOn}>
             <span>① 단계 {label(stages, s.STYLE_STAGE_CD)}</span>
-            {write && editable && s.STYLE_STAGE_CD !== "SALES_REGISTRATION" && s.STYLE_STAGE_CD !== "DROPPED" && (
+            {write && editable && s.STYLE_STAGE_CD !== "SALES_REGISTRATION" && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && (
               <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "stage" })}>
                 단계 바꾸기
               </button>
             )}
           </li>
-          <li className={status === "INSPECTION_REQUESTED" || status === "APPROVED" ? styles.stepDone : editable && s.STYLE_STAGE_CD === "SALES_REGISTRATION" ? styles.stepOn : undefined}>
-            <span>② 검수 요청{status === "REJECTED" ? " (반려됨, 고친 뒤 다시)" : ""}</span>
+          <li className={status === "REVIEW_REQUESTED" || status === "APPROVED" ? styles.stepDone : editable && s.STYLE_STAGE_CD === "SALES_REGISTRATION" ? styles.stepOn : undefined}>
+            <span>② 심사 요청{status === "REJECTED" ? " (반려됨, 고친 뒤 다시)" : ""}</span>
             {write && editable && s.STYLE_STAGE_CD === "SALES_REGISTRATION" && (
               <button type="button" className={styles.toolSmall} disabled={!canRequest} onClick={() => setOpen({ k: "inspect" })}>
-                검수 요청
+                심사 요청
               </button>
             )}
             {write && editable && s.STYLE_STAGE_CD !== "SALES_REGISTRATION" && <span className={styles.muted}>판매 등록 단계에서 요청합니다</span>}
           </li>
-          <li className={status === "APPROVED" ? styles.stepDone : status === "INSPECTION_REQUESTED" ? styles.stepOn : undefined}>
+          <li className={status === "APPROVED" ? styles.stepDone : status === "REVIEW_REQUESTED" ? styles.stepOn : undefined}>
             <span>③ 승인·반려</span>
-            {approver && status === "INSPECTION_REQUESTED" && !requestedByMe && (
+            {approver && status === "REVIEW_REQUESTED" && !requestedByMe && (
               <>
                 <button type="button" className={styles.toolSmall} disabled={!data.priceReady}
                   onClick={() => setOpen({ k: "decide", target: "style", id: Number(s.STYLE_ID), name: `${s.STYLE_NO} ${s.STYLE_NM}`, approve: true })}>
@@ -241,8 +241,8 @@ export function StyleDetailPage() {
                 </button>
               </>
             )}
-            {status === "INSPECTION_REQUESTED" && requestedByMe && <span className={styles.muted}>검수를 요청한 사람은 승인할 수 없습니다</span>}
-            {status === "INSPECTION_REQUESTED" && !approver && <span className={styles.muted}>승인 권한자가 합니다</span>}
+            {status === "REVIEW_REQUESTED" && requestedByMe && <span className={styles.muted}>심사를 요청한 사람은 승인할 수 없습니다</span>}
+            {status === "REVIEW_REQUESTED" && !approver && <span className={styles.muted}>승인 권한자가 합니다</span>}
             {s.FIRST_REGISTRATION_APPROVED_AT && <span className={styles.muted}>최초 승인 {dateTime(s.FIRST_REGISTRATION_APPROVED_AT)}</span>}
           </li>
           <li className={s.FIRST_DISPLAYED_AT ? styles.stepDone : undefined}>
@@ -309,7 +309,7 @@ export function StyleDetailPage() {
                 .filter(([, k]) => data.saleDetail[k] === "Y").map(([nm]) => nm).join(", ") || "없음"}
             </dd>
             <dt>청약철회 제한</dt>
-            <dd>{label(columnCodes(o, "PRD_STYLE_SALE_DETAIL.WITHDRAWAL_RESTRICTION_CD"), data.saleDetail.WITHDRAWAL_RESTRICTION_CD)}</dd>
+            <dd>{label(columnCodes(o, "PRD_STYLE_SALE_DETAIL.CONSUMER_WITHDRAWAL_RESTRICTION_CD"), data.saleDetail.CONSUMER_WITHDRAWAL_RESTRICTION_CD)}</dd>
             <dt>배송</dt>
             <dd>
               {label(columnCodes(o, "PRD_STYLE_SALE_DETAIL.DELIVERY_TYPE_CD"), data.saleDetail.DELIVERY_TYPE_CD)} · 묶음 {yn(data.saleDetail.BUNDLE_DELIVERY_YN)} · 박스{" "}
@@ -347,7 +347,7 @@ export function StyleDetailPage() {
       <section className={styles.block} aria-labelledby="sec-color">
         <div className={styles.countRow}>
           <h2 id="sec-color">컬러 {data.colors.length}개 · SKU {num(data.colors.reduce((a, c) => a + c.SKUS.length, 0))}개</h2>
-          {write && s.STYLE_STAGE_CD !== "DROPPED" && status !== "INSPECTION_REQUESTED" && status !== "MODIFICATION_REQUESTED" && (
+          {write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && status !== "REVIEW_REQUESTED" && status !== "MODIFICATION_REQUESTED" && (
             <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "color" })}>
               컬러 추가
             </button>
@@ -395,8 +395,8 @@ export function StyleDetailPage() {
                       <td>
                         {c.SALE_START_AT && `판매 ${dateTime(c.SALE_START_AT)} `}
                         {c.PREORDER_YN === "Y" && "예약 "}
-                        {c.SHIPMENT_EXPECTED_DT && `출고 ${date(c.SHIPMENT_EXPECTED_DT)}~${date(c.SHIPMENT_EXPECTED_END_DT)}`}
-                        {!c.SALE_START_AT && c.PREORDER_YN !== "Y" && !c.SHIPMENT_EXPECTED_DT && "-"}
+                        {c.SHIPMENT_EXPECTED_START_DT && `출고 ${date(c.SHIPMENT_EXPECTED_START_DT)}~${date(c.SHIPMENT_EXPECTED_END_DT)}`}
+                        {!c.SALE_START_AT && c.PREORDER_YN !== "Y" && !c.SHIPMENT_EXPECTED_START_DT && "-"}
                       </td>
                       <td className={table.num}>{c.CURRENT_SALE_PRICE_AMT ? won(c.CURRENT_SALE_PRICE_AMT) : ""}</td>
                       <td />
@@ -445,7 +445,7 @@ export function StyleDetailPage() {
                         <td />
                         <td>{yn(k.DISPLAY_YN)}</td>
                         <td>{label(sales, k.SALE_STATUS_CD)}</td>
-                        <td>{k.SHIPMENT_EXPECTED_DT ? `출고 ${date(k.SHIPMENT_EXPECTED_DT)}~${date(k.SHIPMENT_EXPECTED_END_DT)}` : k.SALE_START_AT ? `판매 ${dateTime(k.SALE_START_AT)}` : "-"}</td>
+                        <td>{k.SHIPMENT_EXPECTED_START_DT ? `출고 ${date(k.SHIPMENT_EXPECTED_START_DT)}~${date(k.SHIPMENT_EXPECTED_END_DT)}` : k.SALE_START_AT ? `판매 ${dateTime(k.SALE_START_AT)}` : "-"}</td>
                         <td className={table.num}>{Number(k.EXTRA_PRICE_AMT ?? 0) > 0 ? won(k.EXTRA_PRICE_AMT) : "0"}</td>
                         <td className={table.num}>{k.PER_ORDER_LIMIT_QTY ?? "-"}</td>
                         <td>
@@ -541,7 +541,7 @@ export function StyleDetailPage() {
             </dd>
           </dl>
           <p className={form.small}>가격은 가격 변경 요청으로만 바뀝니다. 예약·결재 대기 행은 아래 가격 행 표에 있습니다.</p>
-          {can(me, "PRD_PRICE_CHANGE", "WRITE") && s.STYLE_STAGE_CD !== "DROPPED" && (
+          {can(me, "PRD_PRICE_CHANGE", "WRITE") && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED" && (
             <Link to={`/products/price-changes/new?styleId=${s.STYLE_ID}`} className={styles.tool}>
               가격 변경 요청
             </Link>
@@ -587,7 +587,7 @@ export function StyleDetailPage() {
         {prices.error ? <p className={form.alert}>{errorText(prices.error)}</p> : <PriceTimeline options={o} rows={prices.data ?? []} limit={10} />}
       </section>
 
-      <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "DROPPED"} canApprove={approver}
+      <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />
 
       <section className={styles.block} aria-labelledby="sec-hist">
@@ -615,12 +615,12 @@ export function StyleDetailPage() {
               {[...data.history].reverse().map((h) => (
                 <tr key={String(h.STATUS_HIST_ID)}>
                   <td className={table.nowrap}>{dateTime(h.CHANGED_AT)}</td>
-                  <td>{h.TARGET_TABLE_NM === "PRD_STYLE" ? "스타일" : colorName(h.TARGET_ID)}</td>
+                  <td>{h.TARGET_TABLE_NM === "PRD_STYLE" ? "스타일" : colorName(h.TARGET_ROW_ID)}</td>
                   <td>{HIST_COLUMN[String(h.STATUS_COLUMN_NM)] ?? h.STATUS_COLUMN_NM}</td>
                   <td>
                     {histLabel(h, h.BEFORE_STATUS_CD)} → <b>{histLabel(h, h.AFTER_STATUS_CD)}</b>
                   </td>
-                  <td>{h.CHANGE_REASON_DESC ?? "-"}</td>
+                  <td>{h.STATUS_CHANGE_REASON_CN ?? "-"}</td>
                   <td>{h.CREATED_BY_ADMIN_NM ?? `${h.CREATED_BY_TYPE_CD} ${h.CREATED_BY}`}</td>
                 </tr>
               ))}

@@ -51,7 +51,7 @@ export function ManualGradeDialog({ start, onClose, onDone }: { start?: GradeSta
   const [state, setState] = useState<GradeState | undefined>(start);
   const [grade, setGrade] = useState(start?.manualGradeYn === "Y" ? start.gradeCd : "");
   const [endDt, setEndDt] = useState(start?.manualGradeEndDt ?? "");
-  const [reason, setReason] = useState(start?.manualGradeReasonDesc ?? "");
+  const [reason, setReason] = useState(start?.manualGradeReasonCn ?? "");
   const [limits] = useState(() => { const t = new Date(); return { min: day(new Date(t.getTime() + 864e5)), max: day(new Date(t.getFullYear() + 1, t.getMonth(), t.getDate())) }; });
   const find = useMutation({ mutationFn: () => fetchGradeState(no.trim().toUpperCase()), onSuccess: (s) => { setState(s); setGrade(s.manualGradeYn === "Y" ? s.gradeCd : ""); } });
   const order = new Map((grades.data ?? []).map((g) => [g.gradeCd, g.gradeOrderSn]));

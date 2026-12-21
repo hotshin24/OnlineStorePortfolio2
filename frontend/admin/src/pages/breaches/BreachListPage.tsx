@@ -36,7 +36,7 @@ export function BreachListPage() {
               <tr key={String(r.incidentNo)} className={table.clickable} onClick={() => navigate(`/pii-breaches/${String(r.incidentNo)}`)}>
                 <td className={table.nowrap}>{String(r.incidentNo)}</td><td>{String(r.title ?? "-")}</td>
                 <td className={table.nowrap}>{dt(r.firstLoggedAt)}</td><td className={table.nowrap}>{dt(r.lastLoggedAt)}</td>
-                <td>{String(r.stepCnt)}</td><td className={table.nowrap}>{r.noticeSentAt ? dt(r.noticeSentAt) : "미발송"}</td>
+                <td>{String(r.stepCnt)}</td><td className={table.nowrap}>{r.lastNoticeSentAt ? dt(r.lastNoticeSentAt) : "미발송"}</td>
               </tr>
             ))}
           </tbody>

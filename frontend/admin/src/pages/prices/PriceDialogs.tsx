@@ -64,7 +64,7 @@ export function WithdrawDialog({ options: o, kind, id, requestNo, what, onClose,
   onClose: () => void; onDone: (text: string) => void;
 }) {
   const refresh = useRefresh(requestNo);
-  const reasons = columnCodes(o, "PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD").filter(([c]) => MANUAL_WITHDRAWAL.includes(c));
+  const reasons = columnCodes(o, "PRD_PRICE_HIST.PRICE_REVOCATION_REASON_CD").filter(([c]) => MANUAL_WITHDRAWAL.includes(c));
   const [reason, setReason] = useState("PLAN_CHANGED");
   const [cn, setCn] = useState("");
   const m = useMutation({

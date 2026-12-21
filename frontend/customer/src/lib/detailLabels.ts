@@ -58,7 +58,7 @@ export const NOTICE_GROUP: Record<string, string> = {
   FASHION_ACCESSORY: "Fashion accessories",
 };
 
-/** 청약철회 제한 사유 (상품 WITHDRAWAL_RESTRICTION_CD, NONE이면 보이지 않음). 상품마다 적은 고지 문구가 있으면 그 문구를 먼저 */
+/** 청약철회 제한 사유 (상품 CONSUMER_WITHDRAWAL_RESTRICTION_CD, API 필드 withdrawalRestrictionCd, NONE이면 보이지 않음). 상품마다 적은 고지 문구가 있으면 그 문구를 먼저 */
 export const WITHDRAWAL_LABEL: Record<string, string> = {
   VALUE_DECREASE_BY_USE: "Returns are not accepted once the item has been used, as its value decreases with use.",
 };

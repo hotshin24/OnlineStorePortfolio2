@@ -21,7 +21,7 @@ import { Loading } from "../../components/ui/Loading";
 const KEYS = ["from", "to", "adminUserId", "actionTypeCd", "screenFunctionCd", "targetTableNm", "targetId", "resultCd", "page", "size", "id"] as const;
 const SCREENS: CodeList = MENUS.map((m) => [m.code, m.name] as const);
 const s = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : String(v));
-const target = (r: Row) => (r.targetTableNm ? `${String(r.targetTableNm)}${r.targetId ? ` #${String(r.targetId)}` : ""}` : "-");
+const target = (r: Row) => (r.targetTableNm ? `${String(r.targetTableNm)}${r.targetRowId ? ` #${String(r.targetRowId)}` : ""}` : "-");
 
 export function ActionLogPage() {
   const sf = useSearchForm(KEYS, () => ({}));
@@ -99,7 +99,7 @@ function ActionDetail({ r }: { r: Row }) {
           <dt>관리자</dt><dd>{s(r.adminNm)} ({s(r.adminUserId)})</dd>
           <dt>화면</dt><dd>{menuName(r.screenFunctionCd)}{r.screenFunctionCd ? <span className={styles.muted}> {String(r.screenFunctionCd)}</span> : null}</dd>
           <dt>대상</dt><dd>{target(r)}</dd>
-          <dt>사유</dt><dd>{[r.actionReasonCd ? label(ACCESS_REASON, r.actionReasonCd) || String(r.actionReasonCd) : "", r.actionReasonDesc ? String(r.actionReasonDesc) : ""].filter(Boolean).join(" · ") || "-"}</dd>
+          <dt>사유</dt><dd>{[r.actionReasonCd ? label(ACCESS_REASON, r.actionReasonCd) || String(r.actionReasonCd) : "", r.actionReasonCn ? String(r.actionReasonCn) : ""].filter(Boolean).join(" · ") || "-"}</dd>
           <dt>결과</dt><dd>{label(AUDIT_RESULT, r.resultCd)}</dd>
           <dt>IP</dt><dd>{s(r.requestIp)}</dd>
         </dl>

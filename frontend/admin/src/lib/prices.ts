@@ -49,7 +49,7 @@ export function fetchStylePrices(styleId: number | string): Promise<Row[]> {
 
 /** 가격 행 상태: 철회 · 끝남 · 반영 중 · 결재 대기 · 반려 · 예약 */
 export function priceRowState(r: Row): { text: string; strong?: boolean } {
-  if (r.withdrawnAt) return { text: "철회" };
+  if (r.revokedAt) return { text: "철회" };
   if (r.endedAt) return { text: "끝남" };
   if (r.appliedAt) return { text: "반영 중", strong: true };
   if (r.approvalStatusCd === "PENDING") return { text: "결재 대기", strong: true };
@@ -65,7 +65,7 @@ export function targetText(r: Row): string {
 
 /** 종료를 바꿀 수 있는 행: 판매가 행, 철회·끝남 아님, 결재 대기 아님, 복귀 행 아님 */
 export function endChangeable(r: Row): boolean {
-  return r.priceRowTypeCd === "SALE_PRICE" && !r.withdrawnAt && !r.endedAt && r.approvalStatusCd !== "PENDING" && r.priceChangeReasonCd !== "RESTORE";
+  return r.priceRowTypeCd === "SALE_PRICE" && !r.revokedAt && !r.endedAt && r.approvalStatusCd !== "PENDING" && r.priceChangeReasonCd !== "RESTORE";
 }
 
 // ---------------------------------------------------------------- 처리

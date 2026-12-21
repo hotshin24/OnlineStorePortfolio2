@@ -84,7 +84,7 @@ export function manualConfirm(paymentNo: string, b: ManualConfirmInput): Promise
 
 /** 취소 행 처리 결과 (RefundProcessor.ManualResult) */
 export type Rejudged = { refundRequestId: number; refundRequestStatusCd: string; refundHoldReasonCd: string | null; shortageAmt: number };
-export type ManualResult = { paymentCancelId: number; cancelProcessStatusCd: string; refund: Rejudged | null; sent: string | null };
+export type ManualResult = { paymentRefundId: number; paymentRefundProcessStatusCd: string; refund: Rejudged | null; sent: string | null };
 
 export type CancelAction = "resend" | "confirm-completed" | "confirm-failed";
 

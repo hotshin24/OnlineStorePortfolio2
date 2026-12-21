@@ -130,11 +130,11 @@ function SendDetail({ id }: { id: number }) {
             <tr key={String(a.NOTIFICATION_SEND_ID)}>
               <td className={table.num}>{s(a.SEND_ATTEMPT_SN)}{a.FALLBACK_OF_NOTIFICATION_SEND_ID ? " (대체)" : ""}</td>
               <td className={table.nowrap}>{label(NOTIFICATION_CHANNEL, a.NOTIFICATION_CHANNEL_CD)}</td>
-              <td className={table.nowrap}>#{s(a.NOTIFICATION_TEMPLATE_ID)} v{s(a.TEMPLATE_VERSION_NO)}</td>
+              <td className={table.nowrap}>#{s(a.NOTIFICATION_TEMPLATE_ID)} v{s(a.TEMPLATE_VER)}</td>
               <td className={table.nowrap}><StatusBadge r={a} /></td>
-              <td>{s(a.VENDOR_RESULT_CD)} {a.VENDOR_RESULT_MESSAGE_CN ? `· ${String(a.VENDOR_RESULT_MESSAGE_CN)}` : ""}</td>
-              <td className={table.nowrap}>{shortDateTime(a.SENT_AT)}</td>
-              <td className={table.nowrap}>{shortDateTime(a.RESULT_AT)}</td>
+              <td>{s(a.VENDOR_RESULT_CODE_RAW_VAL)} {a.VENDOR_RESULT_MESSAGE_CN ? `· ${String(a.VENDOR_RESULT_MESSAGE_CN)}` : ""}</td>
+              <td className={table.nowrap}>{shortDateTime(a.VENDOR_ACCEPTED_AT)}</td>
+              <td className={table.nowrap}>{shortDateTime(a.RESULT_CONFIRMED_AT)}</td>
               <td className={table.num}>{s(a.RETRY_CNT)}</td>
             </tr>
           ))}

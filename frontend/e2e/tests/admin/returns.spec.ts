@@ -26,7 +26,7 @@ test("반품 목록: 메뉴로 열기, 도착 대기 → 반품 확인 → 완�
   await expect(row).toContainText("도착 대기");
   await expect(row).toContainText("판매자 부담");
   await row.getByRole("button", { name: /^반품 확인/ }).click();
-  const d = dialog(page, "고객 철회 반품 확인");
+  const d = dialog(page, "고객 청약철회 반품 확인");
   await expect(d.getByLabel("반품 수량")).toHaveValue("1");
   await d.getByRole("button", { name: "반품 확인", exact: true }).click();
   const done = dialog(page, "반품 확인 완료");

@@ -28,8 +28,8 @@ export function PermissionGrid({ perms, ids, onToggle }: { perms: Permission[]; 
                     return (
                       <td key={a} className={table.nowrap}>
                         {onToggle ? (
-                          <label><input type="checkbox" checked={ids.has(p.permissionId)} onChange={() => onToggle(p.permissionId)} aria-label={`${m.name} ${n}`} />{mark}</label>
-                        ) : ids.has(p.permissionId) ? `●${mark}` : <span className={styles.muted}>·</span>}
+                          <label><input type="checkbox" checked={ids.has(p.adminPermissionId)} onChange={() => onToggle(p.adminPermissionId)} aria-label={`${m.name} ${n}`} />{mark}</label>
+                        ) : ids.has(p.adminPermissionId) ? `●${mark}` : <span className={styles.muted}>·</span>}
                       </td>
                     );
                   })}

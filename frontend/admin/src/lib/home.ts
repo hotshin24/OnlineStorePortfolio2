@@ -29,8 +29,8 @@ export const TODO_GROUPS: { name: string; items: { key: string; label: string; t
   ] },
   { name: "재고·상품", items: [
     { key: "STOCK_EXCEPTION", label: "재고 예외 확인 중", to: () => "/stock-exceptions?status=CHECKING" },
-    { key: "STYLE_INSPECTION", label: "상품 검수 대기", to: () => "/products/styles?status=INSPECTION_REQUESTED" },
-    { key: "STYLE_REVISION", label: "수정 검수 대기", to: () => "/products/styles?status=MODIFICATION_REQUESTED" },
+    { key: "STYLE_INSPECTION", label: "상품 심사 대기", to: () => "/products/styles?status=REVIEW_REQUESTED" },
+    { key: "STYLE_REVISION", label: "수정 심사 대기", to: () => "/products/styles?status=MODIFICATION_REQUESTED" },
     { key: "PRICE_APPROVAL", label: "가격 결재 대기", to: () => "/products/price-changes?waitingForMe=true" },
   ] },
 ];

@@ -29,7 +29,7 @@ function Cells({ r }: { r: Row }) {
       <td className={table.num} title={DISCOUNT_KEYS.map(([k, l]) => `${l} ${won(n0(r[k]))}`).join(" · ")}>{won(discount(r))}</td>
       <td className={table.num}>{won(n0(r.deliveryFeeAmt))}</td>
       <td className={table.num} title={`PG ${won(n0(r.pgPaidAmt))} · 예치금 ${won(n0(r.depositUsedAmt))} · 적립금 ${won(n0(r.pointUsedAmt))}`}>{won(n0(r.paidAmt))}</td>
-      <td className={table.num}>{won(n0(r.cancelRefundAmt))}</td>
+      <td className={table.num}>{won(n0(r.refundTotalAmt))}</td>
       <td className={table.num}><b>{won(n0(r.netSalesAmt))}</b></td>
       <td className={table.num}>{num(n0(r.guestPaidOrderCnt))}</td>
     </>
@@ -66,7 +66,7 @@ export function SalesStatPage() {
           </p>
           {/* 그래프 (관리자 30 IM-946): 일별 금액은 꺾은선, 채널 몫은 원, 할인 출처는 가로 막대. 같은 숫자는 아래 표에 */}
           <LineChart title="일별 순매출·결제·환불 (원)" format={won} tick={shortWon} labels={days.map((d) => d.date.slice(5))}
-            series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["cancelRefundAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />
+            series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />
           <div className={styles.grid2}>
             {!oneChannel && (
               <DonutChart title="판매 채널별 순매출" format={won} centerFormat={(n) => `${shortWon(n)}원`}

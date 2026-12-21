@@ -21,7 +21,7 @@ export function PriceTimeline({ options: o, rows, limit, onEndChange }: {
   const [all, setAll] = useState(false);
   const types = columnCodes(o, "PRD_PRICE_HIST.PRICE_ROW_TYPE_CD");
   const reasons = columnCodes(o, "PRD_PRICE_HIST.PRICE_CHANGE_REASON_CD");
-  const withdrawals = columnCodes(o, "PRD_PRICE_HIST.PRICE_WITHDRAWAL_REASON_CD");
+  const withdrawals = columnCodes(o, "PRD_PRICE_HIST.PRICE_REVOCATION_REASON_CD");
   const shown = all || !limit ? rows : rows.slice(0, limit);
   return (
     <>
@@ -63,7 +63,7 @@ export function PriceTimeline({ options: o, rows, limit, onEndChange }: {
                   </td>
                   <td>
                     <span className={st.strong ? table.badgeStrong : table.badge}>{st.text}</span>
-                    {r.withdrawnAt && <span className={styles.muted}> {label(withdrawals, r.withdrawalReasonCd)}</span>}
+                    {r.revokedAt && <span className={styles.muted}> {label(withdrawals, r.withdrawalReasonCd)}</span>}
                   </td>
                   <td className={table.nowrap}>{r.requestNo ? <Link to={`/products/price-changes/${r.requestNo}`}>{String(r.requestNo)}</Link> : "-"}</td>
                   {onEndChange && (

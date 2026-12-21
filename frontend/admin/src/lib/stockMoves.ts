@@ -49,8 +49,8 @@ export function closeTransfer(id: number): Promise<{ shortages: QtyItem[] }> {
   return post(`/api/admin/stock-transfers/${id}/close`);
 }
 
-export function settleTransferLoss(id: number, reasonCn: string, requestedAdminUserId: number | null): Promise<{ stockExceptionId: number }> {
-  return post(`/api/admin/stock-transfers/${id}/loss-settlement`, { reasonCn, requestedAdminUserId });
+export function settleTransferLoss(id: number, reasonCn: string, requestedByAdminUserId: number | null): Promise<{ stockExceptionId: number }> {
+  return post(`/api/admin/stock-transfers/${id}/loss-settlement`, { reasonCn, requestedByAdminUserId });
 }
 
 /** "3건 5장" */

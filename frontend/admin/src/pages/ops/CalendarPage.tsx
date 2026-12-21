@@ -16,7 +16,7 @@ import { Loading } from "../../components/ui/Loading";
 // 관리자 13 영업일 달력 (설계 시스템 화면 ③ 10·11, SY-21 A·SY-32 A, 구현 IM-700 A·IM-701 A). 월은 ?month=YYYY-MM
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const FLAGS = [
-  ["businessDayYn", "법정"], ["shippingWorkYn", "출고"], ["carrierPickupYn", "집화"],
+  ["businessDayYn", "법정"], ["shipmentWorkYn", "출고"], ["courierPickupYn", "집화"],
 ] as const;
 
 function iso(d: Date): string {
@@ -87,7 +87,7 @@ export function CalendarPage() {
               </>
             );
             const cls = `${c.day} ${d.calendarDt <= today ? c.past : ""}`;
-            const title = `${d.calendarDt} ${d.holidayNm ?? "평일"} · 법정 ${d.businessDayYn} · 출고 ${d.shippingWorkYn} · 집화 ${d.carrierPickupYn}`;
+            const title = `${d.calendarDt} ${d.holidayNm ?? "평일"} · 법정 ${d.businessDayYn} · 출고 ${d.shipmentWorkYn} · 집화 ${d.courierPickupYn}`;
             return editable
               ? <button key={d.calendarDt} type="button" className={cls} title={title} onClick={() => setOpen(d)}>{body}</button>
               : <div key={d.calendarDt} className={cls} title={title} role="gridcell">{body}</div>;
@@ -111,7 +111,7 @@ function DayDialog({ d, onClose, onDone }: { d: CalendarDay; onClose: () => void
   const open = k.cd === "";
   const m = useMutation({
     mutationFn: () => updateCalendarDay(d, {
-      businessDayYn: k.b, shippingWorkYn: k.s, carrierPickupYn: k.c, holidayTypeCd: open ? null : k.cd, holidayNm: open ? null : nm.trim(),
+      businessDayYn: k.b, shipmentWorkYn: k.s, courierPickupYn: k.c, holidayTypeCd: open ? null : k.cd, holidayNm: open ? null : nm.trim(),
     }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["calendar"] }),
     onSuccess: () => onDone(open ? `${d.calendarDt}을 평일로 되돌렸습니다.` : `${d.calendarDt}을 ${k.name}(으)로 저장했습니다.`),
@@ -121,7 +121,7 @@ function DayDialog({ d, onClose, onDone }: { d: CalendarDay; onClose: () => void
     <Dialog title={`${d.calendarDt} (${WEEK[new Date(`${d.calendarDt}T00:00:00`).getDay()]})`} open onClose={onClose}
       actions={<DialogActions busy={m.isPending} ok={changed && (open || (nm.trim() !== "" && nm.trim().length <= 30))} okText="저장" onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
-        <p className={form.small}>지금: {d.holidayNm ?? "평일"} · 법정 {d.businessDayYn} · 출고 {d.shippingWorkYn} · 집화 {d.carrierPickupYn}</p>
+        <p className={form.small}>지금: {d.holidayNm ?? "평일"} · 법정 {d.businessDayYn} · 출고 {d.shipmentWorkYn} · 집화 {d.courierPickupYn}</p>
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>종류</legend>
           {DAY_KINDS.map((x) => (

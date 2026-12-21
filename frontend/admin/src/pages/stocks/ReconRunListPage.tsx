@@ -85,7 +85,7 @@ export function ReconRunListPage() {
                       {r.failureCn && <div className={styles.muted}>{r.failureCn}</div>}
                     </td>
                     <td>{r.runOutcomeCd === "DIFFERENCE_FOUND" ? <span className={table.badgeStrong}>차이 발견</span> : label(RECON_OUTCOME, r.runOutcomeCd)}</td>
-                    <td className={table.num}>{num(r.comparedCnt)}</td>
+                    <td className={table.num}>{num(r.actualComparisonCnt)}</td>
                     <td className={table.num}>{num(r.differenceCnt)}</td>
                     <td className={table.num}>{num(r.newExceptionCnt)}</td>
                     <td className={table.nowrap}>

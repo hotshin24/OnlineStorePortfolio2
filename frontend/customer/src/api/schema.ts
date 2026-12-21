@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["update"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/me/addresses/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["makeDefault"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/lookup": {
         parameters: {
             query?: never;
@@ -174,6 +206,38 @@ export interface paths {
         get: operations["list_1"];
         put?: never;
         post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/orders/{orderNo}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post: operations["request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/orders/{orderNo}/returns/{claimNo}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,6 +436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/login": {
         parameters: {
             query?: never;
@@ -539,7 +619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -730,6 +810,21 @@ export interface components {
         ConsentsResponse: {
             items?: components["schemas"]["ConsentView"][];
         };
+        Input: {
+            aliasNm?: string;
+            recipientNm: string;
+            recipientPhone: string;
+            postalCode: string;
+            roadAddr: string;
+            lotNumberAddr?: string;
+            detailAddress: string;
+            legalDongCd: string;
+            deliveryPlaceCd: string;
+            entranceAccessMethodCd?: string;
+            entranceAccess?: string;
+            deliveryRequest?: string;
+            makeDefault?: boolean;
+        };
         OrderLookupRequest: {
             orderNo: string;
             postalCode: string;
@@ -761,7 +856,6 @@ export interface components {
             trackingNo?: string;
             carrierNm?: string;
             trackingUrl?: string;
-            waybillStatusCd?: string;
             /** Format: date-time */
             shippedAt?: string;
             /** Format: date */
@@ -769,6 +863,7 @@ export interface components {
             /** Format: date-time */
             deliveredAt?: string;
             orderItemNos?: string[];
+            waybillStatusCd?: string;
         };
         RefreshRequest: {
             refreshToken?: string;
@@ -845,7 +940,6 @@ export interface components {
             paymentNo?: string;
             orderNo?: string;
             paymentStatusCd?: string;
-            paymentDisplayStatusCd?: string;
             paymentFailureReasonCd?: string;
             paymentMethodCd?: string;
             easyPayProviderCd?: string;
@@ -859,6 +953,7 @@ export interface components {
             /** Format: date-time */
             approvedAt?: string;
             orderStatusCd?: string;
+            paymentDisplayStatusCd?: string;
         };
         PaymentConfirmRequest: {
             paymentKey: string;
@@ -892,6 +987,10 @@ export interface components {
             expectedPaymentAmt: number;
             address: components["schemas"]["Address"];
             appliedTermsVer: string;
+            /** Format: int64 */
+            deliveryAddressId?: number;
+            saveAddress?: boolean;
+            makeDefaultAddress?: boolean;
         };
         Item: {
             orderItemNo?: string;
@@ -901,7 +1000,6 @@ export interface components {
             brandNm?: string;
             colorDisplayNm?: string;
             sizeNm?: string;
-            skuCd?: string;
             /** Format: int32 */
             orderQty?: number;
             /** Format: int32 */
@@ -915,15 +1013,16 @@ export interface components {
             itemGradeDiscountAmt?: number;
             /** Format: int64 */
             itemPaymentAmt?: number;
-            /** Format: int64 */
-            expectedPointAmt?: number;
             productImageUrl?: string;
-            withdrawalRestrictionNoticeCn?: string;
             /** Format: date-time */
             deliveredAt?: string;
             /** Format: date-time */
             purchaseConfirmedAt?: string;
             purchaseConfirmationMethodCd?: string;
+            skuCd?: string;
+            /** Format: int64 */
+            expectedPointAmt?: number;
+            withdrawalRestrictionNoticeCn?: string;
         };
         OrderView: {
             orderNo?: string;
@@ -975,6 +1074,61 @@ export interface components {
             requestedAt?: string;
             /** Format: date-time */
             completedAt?: string;
+        };
+        ItemBody: {
+            orderItemNo: string;
+            /** Format: int32 */
+            qty?: number;
+            reasonCd: string;
+        };
+        RequestBody_: {
+            items: components["schemas"]["ItemBody"][];
+            reasonDetail?: string;
+        };
+        Candidate: {
+            orderItemNo?: string;
+            styleNm?: string;
+            colorNm?: string;
+            sizeNm?: string;
+            imageUrl?: string;
+            /** Format: int32 */
+            returnableQty?: number;
+            restricted?: boolean;
+        };
+        ClaimView: {
+            claimNo?: string;
+            claimStatusCd?: string;
+            applicantTypeCd?: string;
+            faultPartyCd?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            withdrawable?: boolean;
+            items?: components["schemas"]["ItemView"][];
+        };
+        ItemView: {
+            /** Format: int64 */
+            orderItemId?: number;
+            orderItemNo?: string;
+            styleNm?: string;
+            colorNm?: string;
+            sizeNm?: string;
+            /** Format: int32 */
+            requestedQty?: number;
+            /** Format: int32 */
+            approvedQty?: number;
+            itemResultCd?: string;
+            reasonCd?: string;
+            reasonDetail?: string;
+        };
+        ReturnsView: {
+            /** Format: date */
+            returnBy?: string;
+            candidates?: components["schemas"]["Candidate"][];
+            claims?: components["schemas"]["ClaimView"][];
         };
         PaymentStartRequest: {
             paymentMethodCd: string;
@@ -1054,6 +1208,10 @@ export interface components {
         EmailConfirmRequest: {
             code: string;
         };
+        Created: {
+            /** Format: int64 */
+            deliveryAddressId?: number;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -1093,12 +1251,12 @@ export interface components {
             swatchImageUrl?: string;
             swatchHexVal?: string;
             salePriceAmt?: number;
-            compareBasePriceAmt?: number;
-            /** Format: date-time */
-            compareBaseFromAt?: string;
             /** Format: int32 */
             discountRt?: number;
             sizes?: components["schemas"]["Size"][];
+            compareBasePriceAmt?: number;
+            /** Format: date-time */
+            compareBaseFromAt?: string;
         };
         Page: {
             items?: components["schemas"]["ProductCard"][];
@@ -1137,9 +1295,6 @@ export interface components {
             colorCd?: string;
             colorDisplayNm?: string;
             salePriceAmt?: number;
-            compareBasePriceAmt?: number;
-            /** Format: date-time */
-            compareBaseFromAt?: string;
             /** Format: int32 */
             discountRt?: number;
             swatchImageUrl?: string;
@@ -1156,6 +1311,9 @@ export interface components {
             saleState?: string;
             soldOut?: boolean;
             skus?: components["schemas"]["Sku"][];
+            compareBasePriceAmt?: number;
+            /** Format: date-time */
+            compareBaseFromAt?: string;
         };
         DeliveryFee: {
             /** Format: int64 */
@@ -1202,8 +1360,6 @@ export interface components {
             perMemberTotalLimitQty?: number;
             couponExcludedYn?: string;
             pointUseExcludedYn?: string;
-            withdrawalRestrictionCd?: string;
-            withdrawalRestrictionNoticeCn?: string;
             deliveryTypeCd?: string;
             bundleDeliveryYn?: string;
             /** Format: int32 */
@@ -1233,6 +1389,8 @@ export interface components {
             deliveryFee?: components["schemas"]["DeliveryFee"];
             colors?: components["schemas"]["Color"][];
             media?: components["schemas"]["Media"][];
+            withdrawalRestrictionCd?: string;
+            withdrawalRestrictionNoticeCn?: string;
         };
         SetComponent: {
             /** Format: int64 */
@@ -1353,6 +1511,30 @@ export interface components {
             lastLoginAt?: string;
             pendingRevoke?: boolean;
         };
+        Book: {
+            /** Format: int32 */
+            maxCount?: number;
+            /** Format: int64 */
+            defaultAddressId?: number;
+            items?: components["schemas"]["Item"][];
+        };
+        Detail: {
+            /** Format: int64 */
+            deliveryAddressId?: number;
+            aliasNm?: string;
+            defaultYn?: boolean;
+            recipientNm?: string;
+            recipientPhone?: string;
+            postalCode?: string;
+            roadAddr?: string;
+            lotNumberAddr?: string;
+            detailAddress?: string;
+            legalDongCd?: string;
+            deliveryPlaceCd?: string;
+            entranceAccessMethodCd?: string;
+            entranceAccess?: string;
+            deliveryRequest?: string;
+        };
         CategoryNode: {
             /** Format: int64 */
             categoryId?: number;
@@ -1422,6 +1604,100 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ConsentsResponse"];
                 };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Detail"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Input"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    makeDefault: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1723,6 +1999,77 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OrderView"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnsView"];
+                };
+            };
+        };
+    };
+    request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestBody_"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnsView"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderNo: string;
+                claimNo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnsView"];
                 };
             };
         };
@@ -2033,6 +2380,54 @@ export interface operations {
             };
         };
     };
+    list_3: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Book"];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Sales-Channel": "PC" | "MOBILE_WEB" | "APP";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Input"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Created"];
+                };
+            };
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -2275,7 +2670,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_4: {
         parameters: {
             query?: {
                 category?: string;

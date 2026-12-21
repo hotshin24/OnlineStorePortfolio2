@@ -110,9 +110,9 @@ export function StockExceptionListPage() {
                       )}
                     </td>
                     <td className={table.nowrap}>{e.warehouseNm ?? "-"}</td>
-                    <td className={table.num}>{num(e.lastBookQty ?? e.bookQty)}</td>
-                    <td className={table.num}>{num(e.lastComparedQty ?? e.comparedQty)}</td>
-                    <td className={table.num}>{signed(e.lastDifferenceQty ?? e.differenceQty)}</td>
+                    <td className={table.num}>{num(e.lastBookQty ?? e.firstBookQty)}</td>
+                    <td className={table.num}>{num(e.lastComparedQty ?? e.firstComparedQty)}</td>
+                    <td className={table.num}>{signed(e.lastDifferenceQty ?? e.firstDifferenceQty)}</td>
                     <td className={table.nowrap}>
                       <span className={e.stockExceptionStatusCd === "CHECKING" ? table.badgeStrong : table.badge}>{label(STOCK_EXCEPTION_STATUS, e.stockExceptionStatusCd)}</span>
                       {e.outdated && e.stockExceptionStatusCd === "CHECKING" && <div className={styles.muted}>최근 대사에서는 안 보임</div>}

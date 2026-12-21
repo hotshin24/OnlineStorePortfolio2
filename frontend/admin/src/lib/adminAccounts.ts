@@ -9,16 +9,16 @@ export type Reason = { reasonCd: string; reasonCn: string | null };
 export type AdminUser = {
   adminUserId: number; loginId: string; employeeNo: string; adminNm: string; adminUserStatusCd: string; lockReasonCd?: string | null;
   statusChangedAt?: string; mobilePhoneMasked?: string | null; emailMasked?: string | null; passwordChangedAt?: string | null;
-  loginFailCnt?: number; lastLoginFailAt?: string | null; lastLoginAt?: string | null; createdAt?: string; roleNms?: string | null;
+  consecutiveAuthenticationFailureCnt?: number; lastAuthenticationFailedAt?: string | null; lastLoginAt?: string | null; createdAt?: string; roleNms?: string | null;
   piiRetentionEndDt?: string | null; roles?: Row[]; scopes?: Row[]; hists?: Row[];
 };
 export type Options = {
-  roles: { roleId: number; roleCd: string; roleNm: string }[];
+  roles: { adminRoleId: number; roleCd: string; roleNm: string }[];
   warehouses: { warehouseId: number; warehouseCd: string; warehouseNm: string }[];
-  brands: { brandId: number; brandCd: string; brandNm: string; brandKindCd: string }[];
+  brands: { brandId: number; brandCd: string; brandNm: string; brandTypeCd: string }[];
 };
-export type Role = { roleId: number; roleCd: string; roleNm: string; roleDesc: string | null; useYn: string; useStatusChangedAt: string | null; holderCnt: number };
-export type Permission = { permissionId: number; menuCd: string; permissionActionCd: string; piiYn: string; internetIsolationRequiredYn: string };
+export type Role = { adminRoleId: number; roleCd: string; roleNm: string; roleDesc: string | null; useYn: string; useStatusChangedAt: string | null; holderCnt: number };
+export type Permission = { adminPermissionId: number; menuCd: string; permissionActionCd: string; piiYn: string; internetIsolationRequiredYn: string };
 export type ReviewTarget = {
   adminUserId: number; loginId: string; adminNm: string; adminUserStatusCd: string; adminUserRoleId: number; roleCd: string; roleNm: string;
   validFromAt: string; validToAt: string | null; scopes: string | null; effective: boolean; piiPermission: boolean; isolationPermission: boolean;
@@ -41,11 +41,11 @@ export function useAccountOptions() {
 
 export type Grant = { validFromAt: string | null; validToAt: string | null };
 export const createUser = (b: Row) => send<{ adminUserId: number; loginId: string }>(U, "POST", b);
-export const grantRole = (id: number, roleId: number, g: Grant, r: Reason) => send(`${U}/${id}/roles`, "POST", { roleId, ...g, ...r });
+export const grantRole = (id: number, adminRoleId: number, g: Grant, r: Reason) => send(`${U}/${id}/roles`, "POST", { adminRoleId, ...g, ...r });
 export const grantScope = (id: number, s: { scopeTypeCd: string; allTargetYn: string; warehouseId: number | null; brandId: number | null }, g: Grant, r: Reason) =>
   send(`${U}/${id}/scopes`, "POST", { ...s, ...g, ...r });
-export const revoke = (id: number, kind: "roles" | "scopes", rowId: number, revokeReasonCd: string, r: Reason) =>
-  send(`${U}/${id}/${kind}/${rowId}/revoke`, "POST", { revokeReasonCd, ...r });
+export const revoke = (id: number, kind: "roles" | "scopes", rowId: number, revocationReasonCd: string, r: Reason) =>
+  send(`${U}/${id}/${kind}/${rowId}/revoke`, "POST", { revocationReasonCd, ...r });
 export const changePeriod = (id: number, kind: "roles" | "scopes", rowId: number, g: Grant, r: Reason) => send(`${U}/${id}/${kind}/${rowId}/period`, "PUT", { ...g, ...r });
 export const accountAction = (id: number, action: "suspend" | "unlock" | "password-reset" | "retire", r: Reason) => send(`${U}/${id}/${action}`, "POST", r);
 export const changeContact = (id: number, mobilePhone: string | null, email: string | null) => send(`${U}/${id}/contact`, "PUT", { mobilePhone, email });
@@ -78,7 +78,7 @@ export const dt = (v: unknown) => (v ? String(v).replace("T", " ").slice(0, 16) 
 
 /** 권한 표 검사 (화면 IM-725 A, 서버 400 규칙과 같음): 같은 메뉴 조회 없이 다른 동작을 고르면 안내 */
 export function permissionProblem(perms: Permission[], ids: Set<number>): string {
-  const byId = new Map(perms.map((p) => [p.permissionId, p]));
+  const byId = new Map(perms.map((p) => [p.adminPermissionId, p]));
   const read = new Set([...ids].map((i) => byId.get(i)).filter((p) => p?.permissionActionCd === "READ").map((p) => p!.menuCd));
   const bad = [...ids].map((i) => byId.get(i)).filter((p) => p && p.permissionActionCd !== "READ" && !read.has(p.menuCd));
   const names = new Map(MENU_GROUPS.flatMap((g) => g.items).map((m) => [m.code, m.name]));

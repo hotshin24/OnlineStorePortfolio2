@@ -41,7 +41,7 @@ export function PriceRequestListPage() {
   });
   const cols = useColumnWidths("priceRequests", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const approvals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_CHANGE_APPROVAL_STATUS_CD");
-  const withdrawals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_WITHDRAWAL_REASON_CD");
+  const withdrawals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_REVOCATION_REASON_CD");
   const approver = can(me, "PRD_PRICE_CHANGE", "APPROVE");
 
   return (
@@ -170,7 +170,7 @@ export function PriceRequestListPage() {
                       <td className={table.num}>{r.maxRequestedDiscountRt == null ? "-" : `${num(r.maxRequestedDiscountRt)}%`}</td>
                       <td className={table.num}>{over ? <span className={table.badgeStrong}>{num(r.overLimitStyleCnt)}</span> : "-"}</td>
                       <td>
-                        {r.withdrawnAt ? (
+                        {r.revokedAt ? (
                           <span className={table.badge}>철회 · {label(withdrawals, r.withdrawalReasonCd)}</span>
                         ) : (
                           <span className={r.approvalStatusCd === "PENDING" ? table.badgeStrong : table.badge}>{label(approvals, r.approvalStatusCd)}</span>

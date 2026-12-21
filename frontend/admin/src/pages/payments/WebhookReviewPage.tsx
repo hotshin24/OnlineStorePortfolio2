@@ -49,7 +49,7 @@ export function WebhookReviewPage() {
               return (
                 <tr key={String(w.PG_WEBHOOK_INBOX_ID)}>
                   <td className={table.nowrap}>{shortDateTime(w.RECEIVED_AT)}<div className={form.small}>#{String(w.PG_WEBHOOK_INBOX_ID)}</div></td>
-                  <td>{String(w.PG_CD)} · {String(w.WEBHOOK_EVENT_TYPE_VAL ?? "-")}{w.PG_EVENT_STATUS_VAL ? ` (${String(w.PG_EVENT_STATUS_VAL)})` : ""}
+                  <td>{String(w.PG_CD)} · {String(w.WEBHOOK_EVENT_TYPE_RAW_VAL ?? "-")}{w.PG_EVENT_STATUS_RAW_VAL ? ` (${String(w.PG_EVENT_STATUS_RAW_VAL)})` : ""}
                     {Number(w.DUPLICATE_RECEIPT_CNT ?? 0) > 0 && <div className={form.small}>중복 수신 {String(w.DUPLICATE_RECEIPT_CNT)}번</div>}</td>
                   <td className={table.nowrap}>{w.PAYMENT_NO ? <Link to={`/payments/${String(w.PAYMENT_NO)}`}>{String(w.PAYMENT_NO)}</Link> : "-"}
                     {w.ORDER_NO && can(me, "ORD_ORDER") ? <div><Link to={`/orders/${String(w.ORDER_NO)}`}>{String(w.ORDER_NO)}</Link></div> : null}</td>

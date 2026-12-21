@@ -66,7 +66,7 @@ export const HOLD_REASON: CodeList = [
 /** HOLD_RELEASE_REASON_CD */
 export const HOLD_RELEASE_REASON: CodeList = [
   ["REVIEW_CLEARED", "확인 완료"],
-  ["CUSTOMER_WITHDRAWN", "고객 요청 철회"],
+  ["CUSTOMER_REQUEST_REVOKED", "고객 요청 철회"],
   ["ORDER_CLOSED", "주문 종료로 자동 해제"],
   ["OTHER", "기타"],
 ];
@@ -90,7 +90,7 @@ export const REQUEST_CHANNEL: CodeList = [
   ["EMAIL", "이메일"],
 ];
 
-/** IDENTITY_CHECK_METHOD_CD */
+/** REQUESTER_VERIFICATION_METHOD_CD */
 export const IDENTITY_CHECK_METHOD: CodeList = [
   ["LOGIN_SESSION", "로그인 세션"],
   ["MOBILE_IDENTITY_VERIFICATION", "휴대폰 본인인증"],
@@ -120,9 +120,9 @@ export const PAYMENT_DISPLAY_STATUS: CodeList = [
   ["CHECKING", "확인 중"],
   ["FAILED", "결제 실패"],
   ["EXPIRED", "결제 기한 만료"],
-  ["CANCEL_PENDING", "취소 처리 중"],
-  ["CANCELED", "전체 취소"],
-  ["PARTIALLY_CANCELED", "부분 취소"],
+  ["REFUND_PENDING", "환불 처리 중"],
+  ["REFUNDED", "전체 환불"],
+  ["PARTIALLY_REFUNDED", "부분 환불"],
   ["PAID", "결제 완료"],
 ];
 
@@ -171,18 +171,18 @@ export const SHIPMENT_REQUEST_STATUS: CodeList = [
   ["CANCELED", "취소"],
 ];
 
-/** WAYBILL_STATUS_CD */
+/** SHIPMENT_WAYBILL_STATUS_CD */
 export const WAYBILL_STATUS: CodeList = [
-  ["INVOICE_ISSUED", "송장 발번"],
+  ["WAYBILL_ISSUED", "송장 발번"],
   ["PICKED_UP", "집화"],
   ["IN_TRANSIT", "이동 중"],
   ["OUT_FOR_DELIVERY", "배송 출발"],
   ["DELIVERED", "배송 완료"],
   ["DELIVERY_FAILED", "배송 실패 (부재 등)"],
-  ["RETURNING", "반송 중"],
-  ["RETURNED", "반송 완료"],
+  ["COURIER_RETURNING", "반송 중"],
+  ["COURIER_RETURNED", "반송 완료"],
   ["LOST", "분실"],
-  ["INVOICE_CANCELED", "송장 취소"],
+  ["WAYBILL_CANCELED", "송장 취소"],
 ];
 
 /** SHIPMENT_STATUS_CD */
@@ -192,8 +192,8 @@ export const SHIPMENT_STATUS: CodeList = [
   ["IN_TRANSIT", "배송 중"],
   ["PARTIALLY_DELIVERED", "일부 배송 완료"],
   ["DELIVERED", "배송 완료"],
-  ["RETURNING", "반송 중"],
-  ["RETURNED", "반송 완료"],
+  ["COURIER_RETURNING", "반송 중"],
+  ["COURIER_RETURNED", "반송 완료"],
   ["LOST", "분실"],
   ["CLOSED_MIXED", "혼합 종결"],
   ["CANCELED_BEFORE_DISPATCH", "출발 전 취소"],
@@ -301,7 +301,7 @@ export const NOTIFICATION_RECIPIENT_TYPE: CodeList = [["MEMBER", "회원"], ["GU
 
 /** 관리자 14 배치 (bat/data.py CODES) */
 export const BATCH_RUN_STATUS: CodeList = [
-  ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIAL_FAILED", "일부 실패"], ["FAILED", "실패"], ["ABORTED", "중단"], ["SKIPPED", "건너뜀"],
+  ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIALLY_FAILED", "일부 실패"], ["FAILED", "실패"], ["ABORTED", "중단"], ["SKIPPED", "건너뜀"],
 ];
 export const EXECUTION_TRIGGER: CodeList = [["SCHEDULED", "정기"], ["MANUAL", "수동"], ["RERUN", "재실행"]];
 export const EXECUTION_MEANS: CodeList = [["APPLICATION", "앱 배치"], ["DB_EVENT", "DB 이벤트"]];
@@ -364,14 +364,14 @@ export const MANUAL_CHECK_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** CANCEL_MANUAL_CHECK_REASON_CD */
+/** REFUND_MANUAL_CHECK_REASON_CD */
 export const CANCEL_MANUAL_CHECK_REASON: CodeList = [
   ["RETRY_LIMIT_EXCEEDED", "재시도 한도 초과"],
   ["REFUND_DUE_APPROACHING", "환급 기한 임박"],
   ["OTHER", "기타"],
 ];
 
-/** CANCEL_PROCESS_STATUS_CD */
+/** PAYMENT_REFUND_PROCESS_STATUS_CD */
 export const CANCEL_PROCESS_STATUS: CodeList = [
   ["REQUESTED", "요청"],
   ["COMPLETED", "완료"],
@@ -379,7 +379,7 @@ export const CANCEL_PROCESS_STATUS: CodeList = [
   ["UNKNOWN", "결과 불명"],
 ];
 
-/** PAYMENT_CANCEL_REASON_CD */
+/** REFUND_EXECUTION_REASON_CD */
 export const PAYMENT_CANCEL_REASON: CodeList = [
   ["CLAIM_REFUND", "클레임 환불"],
   ["ORDER_CHANGE_ADJUSTMENT", "주문 변경 차액"],
@@ -388,8 +388,8 @@ export const PAYMENT_CANCEL_REASON: CodeList = [
   ["LATE_DEPOSIT_REFUND", "만료 뒤 입금 환불"],
   ["PG_CONSOLE_CANCEL", "PG 관리자 화면 취소 들여오기"],
   ["CHARGEBACK", "차지백 인용"],
-  ["CUSTOMER_WITHDRAWAL_CANCEL", "고객 취소·청약철회 취소"],
-  ["OUT_OF_STOCK_CANCEL", "결품 취소"],
+  ["CUSTOMER_WITHDRAWAL_REFUND", "고객 취소·청약철회 취소"],
+  ["OUT_OF_STOCK_REFUND", "결품 취소"],
   ["FDS_REVIEW_CANCEL", "FDS 검토 뒤 취소"],
   ["MANUAL_ADJUSTMENT", "운영자 조정"],
 ];
@@ -421,7 +421,7 @@ export const RESULT_CONFIRM_ROUTE: CodeList = [
   ["MANUAL", "수동"],
 ];
 
-/** PAYMENT_CANCEL_STATUS_CD */
+/** PAYMENT_REFUND_STATUS_CD */
 export const PAYMENT_CANCEL_STATUS: CodeList = [
   ["NONE", "취소 없음"],
   ["PARTIAL", "부분 취소"],
@@ -477,14 +477,14 @@ export const PAYMENT_WINDOW_TYPE: CodeList = [
 export const PG: CodeList = [["TOSS_PAYMENTS", "토스페이먼츠"]];
 
 /** 관리자 04 출고·배송 (설계 dlv/data.py CODES) */
-/** REQUEST_REASON_CD (출고 요청 원인) */
+/** SHIPMENT_REQUEST_REASON_CD (출고 요청 원인) */
 export const REQUEST_REASON: CodeList = [
   ["ORDER", "주문 출고"],
-  ["EXCHANGE_RESHIP", "교환 재발송"],
-  ["ACCIDENT_RESHIP", "사고 재발송"],
-  ["RETURNED_RESHIP", "반송 재발송"],
-  ["MISSING_RESHIP", "출고 누락 재발송"],
-  ["REPAIR_RESHIP", "수선 재발송"],
+  ["EXCHANGE_RESHIPMENT", "교환 재발송"],
+  ["ACCIDENT_RESHIPMENT", "사고 재발송"],
+  ["COURIER_RETURN_RESHIPMENT", "반송 재발송"],
+  ["MISSING_ITEM_RESHIPMENT", "출고 누락 재발송"],
+  ["REPAIR_RESHIPMENT", "수선 재발송"],
   ["NON_ORDER", "비주문 출고"],
   ["FREEBIE_FOLLOW_UP", "사은품 후속 발송"],
 ];
@@ -534,7 +534,7 @@ export const BOX_SIZE: CodeList = [
 
 /** PACK_VERIFICATION_METHOD_CD */
 export const PACK_VERIFICATION_METHOD: CodeList = [
-  ["BARCODE_SCAN", "바코드 검수"],
+  ["BARCODE_SCAN", "바코드 스캔 확인"],
   ["MANUAL_COUNT", "수기 실물 확인"],
 ];
 
@@ -559,7 +559,7 @@ export const HISTORY_EVENT_TYPE: CodeList = [
   ["HOLD_APPLIED", "보류 적용"],
   ["HOLD_RELEASED", "보류 해제"],
   ["DISPATCH_CANCEL_REQUESTED", "출발 전 취소 요청"],
-  ["DISPATCH_CANCEL_WITHDRAWN", "출발 전 취소 요청 철회"],
+  ["DISPATCH_CANCEL_REVOKED", "출발 전 취소 요청 철회"],
   ["CORRECTION", "정정"],
 ];
 
@@ -575,8 +575,8 @@ export const DLV_STATUS_CHANGE_REASON: CodeList = [
   ["OUT_OF_STOCK", "결품"],
   ["ORDER_CANCELED", "주문 취소"],
   ["CLAIM_WITHDRAWN", "클레임 철회"],
-  ["RESHIP_WITHDRAWN", "재발송 철회"],
-  ["INVOICE_ISSUED", "송장 발급"],
+  ["RESHIPMENT_REVOKED", "재발송 철회"],
+  ["WAYBILL_ISSUED", "송장 발급"],
   ["DISPATCHED", "창고 출발"],
   ["COURIER_EVENT_APPLIED", "택배사 이벤트 반영"],
   ["DISPATCH_CANCELED", "출발 전 취소"],
@@ -599,7 +599,7 @@ export const SHIPMENT_MANUAL_CHECK_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** WAYBILL_MANUAL_CHECK_REASON_CD */
+/** SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD */
 export const WAYBILL_MANUAL_CHECK_REASON: CodeList = [
   ["GUARANTEE_VIOLATED", "도착 보장 위반"],
   ["TRACKING_STALLED", "추적 멈춤"],
@@ -618,9 +618,9 @@ export const STOCK_LEDGER_REASON: CodeList = [
   ["RETURN_INBOUND", "반품 입고"],
   ["DIRECT_RETURN_INBOUND", "고객 직접 반품 입고"],
   ["RETURN_INSPECTION", "반품 검수"],
-  ["RETURNED_INBOUND", "반송 입고"],
-  ["RETURNED_INSPECTION", "반송 검수"],
-  ["CUSTOMER_WITHDRAWAL_RETURN", "고객 철회 반품"],
+  ["COURIER_RETURN_INBOUND", "반송 입고"],
+  ["COURIER_RETURN_INSPECTION", "반송 검수"],
+  ["CONSUMER_WITHDRAWAL_RETURN", "고객 청약철회 반품"],
   ["SALES_SHIPMENT", "판매 출고"],
   ["RESHIP_SHIPMENT", "재발송 출고"],
   ["NON_ORDER_SHIPMENT", "비주문 출고"],
@@ -690,7 +690,7 @@ export const STOCK_RELEASE_REASON: CodeList = [
   ["ADMIN_CORRECTION", "관리자 정정"],
 ];
 
-/** STOCK_COMPOSITION_TYPE_CD */
+/** STYLE_COMPOSITION_TYPE_CD */
 export const STOCK_COMPOSITION_TYPE: CodeList = [
   ["SINGLE", "단품"],
   ["MULTI_PACK", "멀티팩"],
@@ -700,13 +700,13 @@ export const STOCK_COMPOSITION_TYPE: CodeList = [
 /** STOCK_EXCEPTION_TYPE_CD */
 export const STOCK_EXCEPTION_TYPE: CodeList = [
   ["INV_WMS_RECONCILIATION", "INV·WMS 대사 차이"],
-  ["INTERNAL_RECON_PHYSICAL", "내부 대사 ① 실물"],
-  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
-  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
-  ["INTERNAL_RECON_HOLD", "내부 대사 ⑤ 보류"],
-  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
-  ["INTERNAL_RECON_FREEBIE", "내부 대사 ⑦ 사은품 예약"],
-  ["INTERNAL_RECON_MONTHLY", "내부 대사 ④ 월 수불"],
+  ["INTERNAL_RECONCILIATION_PHYSICAL", "내부 대사 ① 실물"],
+  ["INTERNAL_RECONCILIATION_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECONCILIATION_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECONCILIATION_HOLD", "내부 대사 ⑤ 보류"],
+  ["INTERNAL_RECONCILIATION_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECONCILIATION_FREEBIE", "내부 대사 ⑦ 사은품 예약"],
+  ["INTERNAL_RECONCILIATION_MONTHLY", "내부 대사 ④ 월 수불"],
   ["FIELD_DISCOVERY", "현장 발견"],
   ["EXPIRED_RESERVATION", "만료 지난 예약"],
   ["INSPECTION_BACKLOG", "검수 대기 적체"],
@@ -718,18 +718,18 @@ export const STOCK_EXCEPTION_TYPE: CodeList = [
 
 /** 1차에 생기는 재고 예외 유형 (검색 칸, IC-540 A) */
 export const STOCK_EXCEPTION_TYPE_P1: CodeList = [
-  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
-  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
-  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECONCILIATION_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECONCILIATION_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECONCILIATION_TRANSFER", "내부 대사 ⑥ 창고 이동"],
   ["FIELD_DISCOVERY", "현장 발견"],
   ["OVERDUE_INBOUND_PLAN", "예정일 지난 미입고"],
 ];
 
 /** 1차 내부 대사 유형 3개 (IM-294 B) */
 export const RECON_TYPE_P1: CodeList = [
-  ["INTERNAL_RECON_COMMITMENT", "내부 대사 ② 확보"],
-  ["INTERNAL_RECON_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
-  ["INTERNAL_RECON_TRANSFER", "내부 대사 ⑥ 창고 이동"],
+  ["INTERNAL_RECONCILIATION_COMMITMENT", "내부 대사 ② 확보"],
+  ["INTERNAL_RECONCILIATION_INBOUND_PLAN", "내부 대사 ③ 입고 예정"],
+  ["INTERNAL_RECONCILIATION_TRANSFER", "내부 대사 ⑥ 창고 이동"],
 ];
 
 /** STOCK_EXCEPTION_STATUS_CD */
@@ -780,19 +780,19 @@ export const INBOUND_PLAN_STATUS: CodeList = [
   ["CANCELED", "취소"],
 ];
 
-/** INBOUND_CLOSE_REASON_CD (창고 이동 종료 사유) */
+/** INBOUND_PLAN_CLOSE_REASON_CD (창고 이동 종료 사유) */
 export const INBOUND_CLOSE_REASON: CodeList = [
   ["FULL_RECEIPT", "전량 입고"],
   ["SUPPLY_SHORTAGE", "공급 수량 부족"],
   ["TRANSFER_SHORTAGE", "이동 도착 차이"],
-  ["PLAN_WITHDRAWN", "입고 계획 철회"],
+  ["PLAN_REVOKED", "입고 계획 철회"],
   ["OTHER", "기타"],
 ];
 
 /** DELAY_REASON_CD (도착 예정일을 늦춘 사유) */
 export const DELAY_REASON: CodeList = [
   ["PRODUCTION_DELAY", "생산 지연"],
-  ["SHIPPING_DELAY", "선적 지연"],
+  ["CARGO_SHIPMENT_DELAY", "선적 지연"],
   ["QUALITY_ISSUE", "품질 문제"],
   ["OTHER", "기타"],
 ];
@@ -890,12 +890,12 @@ export const POLICY_UNIT: CodeList = [
 ];
 export const HOLIDAY_TYPE: CodeList = [
   ["WEEKEND", "주말"], ["PUBLIC_HOLIDAY", "공휴일"], ["SUBSTITUTE_HOLIDAY", "대체 공휴일"],
-  ["TEMPORARY_HOLIDAY", "임시 공휴일"], ["COMPANY_HOLIDAY", "회사 휴무"], ["CARRIER_HOLIDAY", "택배 휴무"],
+  ["TEMPORARY_HOLIDAY", "임시 공휴일"], ["COMPANY_HOLIDAY", "회사 휴무"], ["COURIER_HOLIDAY", "택배 휴무"],
 ];
 
 /** 관리자 15 계정·역할 (adm/data.py CODES) */
 export const ADMIN_USER_STATUS: CodeList = [["PENDING", "대기"], ["ACTIVE", "사용"], ["LOCKED", "잠금"], ["RETIRED", "퇴사"]];
-export const LOCK_REASON: CodeList = [["LOGIN_FAIL_EXCEEDED", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"], ["ADMIN_SUSPENDED", "관리자 정지"]];
+export const LOCK_REASON: CodeList = [["FAILED_ATTEMPT_LIMIT", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"], ["ADMIN_SUSPENDED", "관리자 정지"]];
 export const SCOPE_TYPE: CodeList = [["WAREHOUSE", "창고"], ["BRAND", "브랜드"]];
 /** 관리자가 고르는 회수 사유 (퇴사는 퇴사 처리만, AD-11 A) */
 export const REVOKE_REASON: CodeList = [["DUTY_CHANGED", "업무 변경"], ["PERIOD_SHORTENED", "기간 단축"], ["SECURITY_ACTION", "보안 조치"], ["OTHER", "기타"]];
@@ -906,7 +906,7 @@ export const PERMISSION_CHANGE_REASON: CodeList = [
 ];
 /** 이력에 보이는 모든 사유 (자동 처리 포함) */
 export const PERMISSION_CHANGE_REASON_ALL: CodeList = [
-  ...PERMISSION_CHANGE_REASON, ["RETIRED", "퇴사"], ["LOGIN_FAIL_EXCEEDED", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"],
+  ...PERMISSION_CHANGE_REASON, ["RETIRED", "퇴사"], ["FAILED_ATTEMPT_LIMIT", "인증 실패 초과"], ["LONG_INACTIVE", "장기 미사용"],
 ];
 export const PERMISSION_CHANGE_TYPE: CodeList = [
   ["ACCOUNT_CREATED", "계정 생성"], ["ROLE_GRANTED", "역할 부여"], ["ROLE_REVOKED", "역할 회수"], ["ROLE_PERIOD_CHANGED", "역할 기간 변경"],
@@ -923,7 +923,7 @@ export const PII_ACCESS_TYPE: CodeList = [
   ["VIEW", "조회"], ["UNMASK", "가림 해제"], ["UPDATE", "수정"], ["DOWNLOAD", "다운로드"], ["DELETE", "삭제"], ["BULK_VIEW", "대량 조회"],
   ["LOGIN_SUCCESS", "로그인 성공"], ["LOGIN_FAILURE", "로그인 실패"], ["LOGOUT", "로그아웃"], ["MFA_SUCCESS", "2차 인증 성공"], ["MFA_FAILURE", "2차 인증 실패"],
 ];
-export const AUDIT_RESULT: CodeList = [["SUCCESS", "성공"], ["FAILURE", "실패"]];
+export const AUDIT_RESULT: CodeList = [["SUCCESS", "성공"], ["FAILED", "실패"]];
 export const PII_SUBJECT_TYPE: CodeList = [
   ["MEMBER", "회원"], ["GUEST_ORDER", "비회원 주문"], ["ADMIN_SELF", "관리자 본인"], ["AFFILIATE", "제휴처"], ["SUPPLIER", "생산 협력사"], ["NONE", "없음"],
 ];

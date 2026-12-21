@@ -27,14 +27,14 @@ function specs(o: MasterOptions | undefined): Record<string, Spec[]> {
       { key: "seasonStartDt", label: "시작일", type: "date" },
       { key: "seasonEndDt", label: "종료일", type: "date" },
       { key: "styleNoIssueUntilDt", label: "신규 품번 발급 마감일", type: "date" },
-      { key: "seasonPlanDueDt", label: "운영 계획 확정 목표일", type: "date" },
+      { key: "seasonPlanConfirmationTargetDt", label: "운영 계획 확정 목표일", type: "date" },
     ],
     plan: [
       { key: "firstReleaseTargetDt", label: "첫 출시 목표일", type: "date" },
       { key: "lastReleaseTargetDt", label: "마지막 출시 목표일", type: "date" },
       { key: "seasonOffStartDt", label: "시즌오프 시작일", type: "date" },
       { key: "seasonOffEndDt", label: "시즌오프 종료일", type: "date" },
-      { key: "postSeasonStockReviewDt", label: "잔여재고 검토일", type: "date" },
+      { key: "postSeasonStockReviewDueDt", label: "잔여재고 검토일", type: "date" },
       { key: "releasePlanCn", label: "출시 계획 메모", type: "area", maxLength: 1000 },
     ],
     target: [
@@ -63,7 +63,7 @@ export function SeasonPage() {
   const pick = (n: number) => setSp((p) => { const x = new URLSearchParams(p); x.set("id", String(n)); return x; });
   const done = (t: string) => { setOpen(null); setNotice(t); };
   const sp2 = specs(o);
-  const closedOrCancelled = s && ["CLOSED", "CANCELLED"].includes(String(s.seasonStatusCd));
+  const closedOrCancelled = s && ["CLOSED", "CANCELED"].includes(String(s.seasonStatusCd));
   const edit = (k: "basic" | "plan" | "target") => write && s && !closedOrCancelled ? <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k })}>편집</button> : null;
   const nexts = s ? SEASON_NEXT[String(s.seasonStatusCd)] ?? [] : [];
 
@@ -91,7 +91,7 @@ export function SeasonPage() {
                       <td className={table.nowrap}>{txt(r.seasonNm)}</td>
                       <td className={table.nowrap}><span className={r.seasonStatusCd === "PLANNING" ? table.badgeStrong : table.badge}>{statusName(r.seasonStatusCd)}</span></td>
                       <td className={table.nowrap}>{day(r.styleNoIssueUntilDt)}</td>
-                      <td className={table.nowrap}>{r.seasonPlanConfirmedAt ? `✓ ${day(r.seasonPlanConfirmedAt)}` : `확정 전 · 목표 ${day(r.seasonPlanDueDt)}`}</td>
+                      <td className={table.nowrap}>{r.seasonPlanConfirmedAt ? `✓ ${day(r.seasonPlanConfirmedAt)}` : `확정 전 · 목표 ${day(r.seasonPlanConfirmationTargetDt)}`}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -115,7 +115,7 @@ export function SeasonPage() {
                   <dt>담당</dt><dd>{txt(s.responsibleAdminNm)}</dd>
                   <dt>기간</dt><dd>{day(s.seasonStartDt)} ~ {day(s.seasonEndDt)}</dd>
                   <dt>품번 발급 마감</dt><dd>{day(s.styleNoIssueUntilDt)}</dd>
-                  <dt>계획 확정 목표일</dt><dd>{day(s.seasonPlanDueDt)}</dd>
+                  <dt>계획 확정 목표일</dt><dd>{day(s.seasonPlanConfirmationTargetDt)}</dd>
                 </dl>
               </Card>
               <Card title="운영 계획 (⑪)"
@@ -126,7 +126,7 @@ export function SeasonPage() {
                 <dl className={table.dl}>
                   <dt>출시 목표</dt><dd>{day(s.firstReleaseTargetDt)} ~ {day(s.lastReleaseTargetDt)}</dd>
                   <dt>시즌오프</dt><dd>{day(s.seasonOffStartDt)} ~ {day(s.seasonOffEndDt)}</dd>
-                  <dt>잔여재고 검토</dt><dd>{day(s.postSeasonStockReviewDt)}</dd>
+                  <dt>잔여재고 검토</dt><dd>{day(s.postSeasonStockReviewDueDt)}</dd>
                   <dt>출시 계획</dt><dd>{txt(s.releasePlanCn)}</dd>
                   <dt>확정</dt><dd>{s.seasonPlanConfirmedAt ? `${when(s.seasonPlanConfirmedAt)} · ${txt(s.seasonPlanConfirmedByAdminNm)}` : "확정 전"}</dd>
                 </dl>
@@ -146,7 +146,7 @@ export function SeasonPage() {
                       <span>{statusName(c)}</span>
                     </li>
                   ))}
-                  {s.seasonStatusCd === "CANCELLED" && <li className={styles.stepOn}><span>{statusName("CANCELLED")}</span></li>}
+                  {s.seasonStatusCd === "CANCELED" && <li className={styles.stepOn}><span>{statusName("CANCELED")}</span></li>}
                 </ol>
                 {(s.seasonEndReasonCd !== undefined) && (
                   <p className={form.small}>사유: {label(mcodes(o, "PRD_SEASON.SEASON_END_REASON_CD"), s.seasonEndReasonCd)} {s.seasonEndReasonCn ? `· ${String(s.seasonEndReasonCn)}` : ""}</p>
@@ -156,7 +156,7 @@ export function SeasonPage() {
                     {nexts.map((to) => (
                       <button key={to} type="button" className={styles.tool} onClick={() => setOpen({ k: "transit", to })}
                         disabled={to === "OPERATING" && !s.seasonPlanConfirmedAt}>
-                        {{ OPERATING: "운영 시작", CANCELLED: "기획 취소", CLOSING: "마감 검토", CLOSED: "운영 마감" }[to]}
+                        {{ OPERATING: "운영 시작", CANCELED: "기획 취소", CLOSING: "마감 검토", CLOSED: "운영 마감" }[to]}
                       </button>
                     ))}
                   </div>
@@ -201,7 +201,7 @@ function SeasonCreate({ o, onClose, onDone }: { o: MasterOptions | undefined; on
         { key: "seasonStartDt", label: "시작일", type: "date", required: true },
         { key: "seasonEndDt", label: "종료일", type: "date", required: true },
         { key: "styleNoIssueUntilDt", label: "신규 품번 발급 마감일", type: "date" },
-        { key: "seasonPlanDueDt", label: "운영 계획 확정 목표일", type: "date" },
+        { key: "seasonPlanConfirmationTargetDt", label: "운영 계획 확정 목표일", type: "date" },
       ]} />
   );
 }

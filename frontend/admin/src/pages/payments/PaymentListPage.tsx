@@ -79,8 +79,8 @@ export function PaymentListPage() {
           </label>
         </div>
         <div className={styles.filterRow}>
-          {/* 결제 상태는 표의 상태 열과 같은 값(취소 포함), 승인 결과는 승인 처리만 (관리자 32 IM-949 B) */}
-          {select("displayStatus", "결제 상태 (취소 포함)", PAYMENT_DISPLAY_STATUS)}
+          {/* 결제 상태는 표의 상태 열과 같은 값(환불 포함), 승인 결과는 승인 처리만 (관리자 32 IM-949 B) */}
+          {select("displayStatus", "결제 상태 (환불 포함)", PAYMENT_DISPLAY_STATUS)}
           {select("status", "승인 결과", PAYMENT_STATUS)}
           {select("method", "수단", PAYMENT_METHOD)}
           {select("purpose", "용도", PAYMENT_PURPOSE)}
@@ -166,7 +166,7 @@ export function PaymentListPage() {
                     </td>
                     <td className={table.num}>{num(p.REQUEST_AMT)}</td>
                     <td className={table.num}>{p.PAYMENT_STATUS_CD === "APPROVED" ? num(p.APPROVED_AMT) : "-"}</td>
-                    <td className={table.num}>{Number(p.CANCELED_AMT ?? 0) > 0 ? num(p.CANCELED_AMT) : "-"}</td>
+                    <td className={table.num}>{Number(p.PG_CANCELED_AMT ?? 0) > 0 ? num(p.PG_CANCELED_AMT) : "-"}</td>
                     <td>
                       {label(PAYMENT_DISPLAY_STATUS, p.PAYMENT_DISPLAY_STATUS_CD)}
                       {p.PAYMENT_FAILURE_REASON_CD && <div className={styles.muted}>{label(PAYMENT_FAILURE_REASON, p.PAYMENT_FAILURE_REASON_CD)}</div>}

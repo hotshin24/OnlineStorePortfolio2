@@ -52,10 +52,10 @@ export function DraftDialog({ source, edit, variables, onClose, onDone }: {
       return edit ? updateTemplate(edit, d) : createTemplate({ ...d, sourceTemplateId: source.notificationTemplateId });
     },
     onSettled: refresh,
-    onSuccess: (saved) => onDone(edit ? `v${saved.templateVersionNo}을 고쳤습니다 (작성 중).` : `새 버전 v${saved.templateVersionNo}을 만들었습니다 (작성 중). 검수 요청을 하세요.`, saved),
+    onSuccess: (saved) => onDone(edit ? `v${saved.templateVer}을 고쳤습니다 (작성 중).` : `새 버전 v${saved.templateVer}을 만들었습니다 (작성 중). 검수 요청을 하세요.`, saved),
   });
   return (
-    <Dialog title={edit ? `${name(source)} v${edit.templateVersionNo} 고치기` : `${name(source)} 새 버전 (v${source.templateVersionNo} 복사)`} open onClose={onClose} wide
+    <Dialog title={edit ? `${name(source)} v${edit.templateVer} 고치기` : `${name(source)} 새 버전 (v${source.templateVer} 복사)`} open onClose={onClose} wide
       actions={<DialogActions busy={m.isPending} ok={ok} okText={edit ? "저장" : "만들기"} onCancel={onClose} formId={FORM} />}>
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
         {titled && (
@@ -97,20 +97,20 @@ function Simple({ title, text, okText, run, done, onClose, children, ok = true }
 type P = { t: Template; onClose: () => void; onDone: (text: string, saved?: Template) => void };
 
 export function ReviewDialog({ t, onClose, onDone }: P) {
-  return <Simple title={`${name(t)} v${t.templateVersionNo} 검수 요청`} text="검수 요청하면 고칠 수 없고, 작성자가 아닌 승인 권한 관리자가 승인·반려합니다." okText="검수 요청"
+  return <Simple title={`${name(t)} v${t.templateVer} 검수 요청`} text="검수 요청하면 고칠 수 없고, 작성자가 아닌 승인 권한 관리자가 승인·반려합니다." okText="검수 요청"
     run={() => requestReview(t)} done={() => onDone("검수를 요청했습니다.")} onClose={onClose} />;
 }
 
 export function DeleteDialog({ t, onClose, onDone }: P) {
-  return <Simple title={`${name(t)} v${t.templateVersionNo} 지우기`} text="작성 중·반려 버전만 지울 수 있습니다. 쓴 적 없는 버전이라 행을 지웁니다." okText="지우기"
-    run={() => deleteTemplate(t)} done={() => onDone(`v${t.templateVersionNo}을 지웠습니다.`)} onClose={onClose} />;
+  return <Simple title={`${name(t)} v${t.templateVer} 지우기`} text="작성 중·반려 버전만 지울 수 있습니다. 쓴 적 없는 버전이라 행을 지웁니다." okText="지우기"
+    run={() => deleteTemplate(t)} done={() => onDone(`v${t.templateVer}을 지웠습니다.`)} onClose={onClose} />;
 }
 
 export function ApproveDialog({ t, onClose, onDone }: P) {
   const alimtalk = t.notificationChannelCd === "ALIMTALK";
   const [code, setCode] = useState(t.vendorTemplateCd ?? "");
   return (
-    <Simple title={`${name(t)} v${t.templateVersionNo} 승인`} text={alimtalk ? "알림톡은 카카오 검수에서 승인된 업체 템플릿 코드를 넣어야 승인됩니다 (IM-473 A)." : "승인한 뒤 사용 시작을 따로 합니다."}
+    <Simple title={`${name(t)} v${t.templateVer} 승인`} text={alimtalk ? "알림톡은 카카오 검수에서 승인된 업체 템플릿 코드를 넣어야 승인됩니다 (IM-473 A)." : "승인한 뒤 사용 시작을 따로 합니다."}
       okText="승인" ok={!alimtalk || code.trim() !== ""} run={() => approveTemplate(t, alimtalk ? code.trim() : null)} done={() => onDone("승인했습니다. 사용 시작을 하세요.")} onClose={onClose}>
       {alimtalk && <label className={form.field}><span>업체 템플릿 코드 (필수, 100자)</span>
         <input className={form.control} value={code} maxLength={100} onChange={(e) => setCode(e.target.value)} /></label>}
@@ -121,7 +121,7 @@ export function ApproveDialog({ t, onClose, onDone }: P) {
 export function RejectDialog({ t, onClose, onDone }: P) {
   const [why, setWhy] = useState("");
   return (
-    <Simple title={`${name(t)} v${t.templateVersionNo} 반려`} text="반려하면 작성자가 고쳐 다시 검수 요청합니다." okText="반려" ok={why.trim() !== ""}
+    <Simple title={`${name(t)} v${t.templateVer} 반려`} text="반려하면 작성자가 고쳐 다시 검수 요청합니다." okText="반려" ok={why.trim() !== ""}
       run={() => rejectTemplate(t, why.trim())} done={() => onDone("반려했습니다.")} onClose={onClose}>
       <MemoField label="반려 사유 (필수, 500자)" value={why} onChange={setWhy} maxLength={500} />
     </Simple>
@@ -132,8 +132,8 @@ export function StartDialog({ t, current, onClose, onDone }: P & { current: Temp
   const [when, setWhen] = useState<"now" | "at">("now");
   const [at, setAt] = useState("");
   return (
-    <Simple title={`${name(t)} v${t.templateVersionNo} 사용 시작`} okText="사용 시작" ok={when === "now" || at !== ""}
-      text={current ? `지금 쓰는 v${current.templateVersionNo}은 같은 시각에 끝납니다 (IM-472 A). 시작 예정이 있는 동안 다른 버전은 시작할 수 없습니다.` : "이 종류·채널에 지금 쓰는 버전이 없습니다."}
+    <Simple title={`${name(t)} v${t.templateVer} 사용 시작`} okText="사용 시작" ok={when === "now" || at !== ""}
+      text={current ? `지금 쓰는 v${current.templateVer}은 같은 시각에 끝납니다 (IM-472 A). 시작 예정이 있는 동안 다른 버전은 시작할 수 없습니다.` : "이 종류·채널에 지금 쓰는 버전이 없습니다."}
       run={() => startTemplate(t, when === "now" ? null : `${at}:00`)} done={() => onDone(when === "now" ? "사용을 시작했습니다." : `${at.replace("T", " ")}부터 씁니다.`)} onClose={onClose}>
       <fieldset className={form.fieldset}>
         <legend className={form.legend}>시작 시각</legend>

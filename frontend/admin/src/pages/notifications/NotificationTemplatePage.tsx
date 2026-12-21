@@ -99,8 +99,8 @@ export function NotificationTemplatePage() {
                       <tr key={g.key} className={`${table.clickable} ${sel ? split.selected : ""}`} aria-selected={sel} onClick={() => pick(g)}>
                         <td>{label(NOTIFICATION_TYPE, g.typeCd)}<br /><span className={styles.muted}>{g.typeCd}</span></td>
                         <td className={table.nowrap}>{label(NOTIFICATION_CHANNEL, g.channelCd)}</td>
-                        <td className={table.nowrap}>{g.current ? `v${g.current.templateVersionNo}` : <span className={table.badgeStrong}>없음</span>}</td>
-                        <td>{g.pending.map((p) => <span key={p.notificationTemplateId} className={p.templateApprovalStatusCd === "REJECTED" ? table.badgeStrong : table.badge}>v{p.templateVersionNo} {label(TEMPLATE_APPROVAL_STATUS, p.templateApprovalStatusCd)}</span>)}</td>
+                        <td className={table.nowrap}>{g.current ? `v${g.current.templateVer}` : <span className={table.badgeStrong}>없음</span>}</td>
+                        <td>{g.pending.map((p) => <span key={p.notificationTemplateId} className={p.templateApprovalStatusCd === "REJECTED" ? table.badgeStrong : table.badge}>v{p.templateVer} {label(TEMPLATE_APPROVAL_STATUS, p.templateApprovalStatusCd)}</span>)}</td>
                       </tr>
                     );
                   })}
@@ -113,7 +113,7 @@ export function NotificationTemplatePage() {
           <>
             <div className={styles.head}>
               <h2 className={styles.title}>
-                {label(NOTIFICATION_TYPE, t.notificationTypeCd)} · {label(NOTIFICATION_CHANNEL, t.notificationChannelCd)} v{t.templateVersionNo}{" "}
+                {label(NOTIFICATION_TYPE, t.notificationTypeCd)} · {label(NOTIFICATION_CHANNEL, t.notificationChannelCd)} v{t.templateVer}{" "}
                 <span className={t.templateApprovalStatusCd === "REJECTED" ? table.badgeStrong : table.badge}>{label(TEMPLATE_APPROVAL_STATUS, t.templateApprovalStatusCd)}</span>
                 {live(t) && <span className={table.badge}>사용 중</span>}
               </h2>
@@ -149,7 +149,7 @@ export function NotificationTemplatePage() {
                     {d.versions.map((v) => (
                       <tr key={v.notificationTemplateId} className={`${table.clickable} ${v.notificationTemplateId === id ? split.selected : ""}`}
                         onClick={() => set("id", String(v.notificationTemplateId))}>
-                        <td>v{v.templateVersionNo}</td>
+                        <td>v{v.templateVer}</td>
                         <td className={table.nowrap}>{label(TEMPLATE_APPROVAL_STATUS, v.templateApprovalStatusCd)}{live(v) && " · 사용 중"}</td>
                         <td>{s(v.changeReasonCn)}</td>
                         <td className={table.nowrap}>{v.useStartAt ? `${shortDateTime(v.useStartAt)} ~ ${v.useEndAt ? shortDateTime(v.useEndAt) : ""}` : "-"}</td>

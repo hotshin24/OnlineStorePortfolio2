@@ -18,7 +18,7 @@ import { Loading } from "../../components/ui/Loading";
 // 관리자 16 데이터 변경 로그 (설계 시스템 ② 8·9, SY-5 A·SY-6 A·SY-36 A, 구현 IM-522~IM-526, 화면 IM-729·IM-730 A). 목록에는 값이 없고 상세에서 연다
 const KEYS = ["from", "to", "targetTableNm", "targetId", "changedColumn", "adminActionLogId", "changeChannelCd", "page", "size", "id"] as const;
 const s = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : String(v));
-const target = (r: Row) => `${s(r.targetTableNm)} #${s(r.targetId)}`;
+const target = (r: Row) => `${s(r.targetTableNm)} #${s(r.targetRowId)}`;
 
 function parse(v: unknown): Record<string, unknown> | unknown[] | null {
   try {
@@ -117,14 +117,14 @@ function ChangeDetail({ r }: { r: Row }) {
           </table>
         </div>
         <p className={form.small}>"(값 없음)"은 원래 비어 있던 값이거나, 암호화 항목·실명처럼 바뀐 사실만 남기는 항목입니다.</p>
-        {r.changeReasonDesc ? <p className={form.small}>변경 사유: {String(r.changeReasonDesc)}</p> : null}
+        {r.changeReasonCn ? <p className={form.small}>변경 사유: {String(r.changeReasonCn)}</p> : null}
       </SectionCard>
       <SectionCard title="이 변경을 한 작업">
         {act ? (
           <dl className={table.dl}>
             <dt>작업 로그</dt><dd><Link to={`/action-logs?id=${String(act.adminActionLogId)}`}>#{String(act.adminActionLogId)}</Link> · {dt(act.loggedAt)}</dd>
             <dt>관리자</dt><dd>{s(act.adminNm)} ({s(act.adminUserId)})</dd>
-            <dt>작업</dt><dd>{label(ADMIN_ACTION_TYPE, act.actionTypeCd) || s(act.actionTypeCd)}{act.actionReasonDesc ? ` · ${String(act.actionReasonDesc)}` : ""}</dd>
+            <dt>작업</dt><dd>{label(ADMIN_ACTION_TYPE, act.actionTypeCd) || s(act.actionTypeCd)}{act.actionReasonCn ? ` · ${String(act.actionReasonCn)}` : ""}</dd>
           </dl>
         ) : <p className={styles.muted}>연결된 작업 로그가 없습니다 (배치·고객 화면 변경 등).</p>}
       </SectionCard>

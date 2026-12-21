@@ -57,13 +57,13 @@ export type StockException = {
   lastReconciliationRunId: number | null;
   reconciliationBucketCd: string | null;
   reconciliationDt: string | null;
-  bookQty: number | null;
-  comparedQty: number | null;
-  differenceQty: number | null;
+  firstBookQty: number | null;
+  firstComparedQty: number | null;
+  firstDifferenceQty: number | null;
   lastBookQty: number | null;
   lastComparedQty: number | null;
   lastDifferenceQty: number | null;
-  processedAdminUserId: number | null;
+  processedByAdminUserId: number | null;
   processedAt: string | null;
   handlingCn: string | null;
   rowVer: number;
@@ -115,7 +115,7 @@ export type AdjustInput = {
   expectedNormalQty: number;
   expectedDefectiveQty: number;
   noteCn: string;
-  requestedAdminUserId: number | null;
+  requestedByAdminUserId: number | null;
 };
 
 export function adjustStock(id: number, input: AdjustInput): Promise<{ exception: StockException; stockLedgerId: number; approved: boolean }> {
@@ -124,8 +124,8 @@ export function adjustStock(id: number, input: AdjustInput): Promise<{ exception
 
 export function correctCommitment(
   id: number,
-  input: { stockCommitmentId: number; noteCn: string; requestedAdminUserId: number | null },
-): Promise<{ exception: StockException; stockAppliedYn: string; exceptionClosed: boolean }> {
+  input: { stockCommitmentId: number; noteCn: string; requestedByAdminUserId: number | null },
+): Promise<{ exception: StockException; bucketQtyReducedYn: string; exceptionClosed: boolean }> {
   return adminCall(`/api/admin/stock-exceptions/${id}/commitment-correction`, { method: "POST", body: JSON.stringify(input) });
 }
 
@@ -141,7 +141,7 @@ export type ReconRun = {
   runOutcomeCd: string | null;
   startedAt: string;
   endedAt: string | null;
-  comparedCnt: number | null;
+  actualComparisonCnt: number | null;
   differenceCnt: number | null;
   newExceptionCnt: number | null;
   totalAbsDifferenceQty: number | null;

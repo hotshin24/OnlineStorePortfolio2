@@ -1,6 +1,6 @@
 import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
-// 관리자 02 주문 (IM-552~IM-557, AD-50·AD-51): 목록·상세·보류·배송지 변경·가림 해제·서면 다시 보내기·고객 철회 반품 확인, 공급 기한 목록.
+// 관리자 02 주문 (IM-552~IM-557, AD-50·AD-51): 목록·상세·보류·배송지 변경·가림 해제·서면 다시 보내기·고객 청약철회 반품 확인, 공급 기한 목록.
 
 test.describe("열람 사유 없이", () => {
   test.use({ withReason: false });
@@ -73,7 +73,7 @@ test("개인정보 가림 해제: 고른 항목만 원문, 계약 서면 다시 
   await expect(r.getByText("발송을 요청했습니다.")).toBeVisible();
 });
 
-test("고객 철회 반품 확인: 배송 완료 상품을 반품, 환불 요청이 생김", async ({ page, shop, admin }) => {
+test("고객 청약철회 반품 확인: 배송 완료 상품을 반품, 환불 요청이 생김", async ({ page, shop, admin }) => {
   test.setTimeout(240_000);
   const no = await shop.order();
   await admin.ship(no);
@@ -83,7 +83,7 @@ test("고객 철회 반품 확인: 배송 완료 상품을 반품, 환불 요청
   await page.goto(`/orders/${no}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("배송 완료");
   await page.getByRole("region", { name: "주문 상품" }).getByRole("button", { name: "반품 확인" }).click();
-  const d = dialog(page, "고객 철회 반품 확인");
+  const d = dialog(page, "고객 청약철회 반품 확인");
   await d.getByLabel("고객센터 접수 일시").fill(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16));
   await d.getByRole("button", { name: "반품 확인" }).click();
   await expect(dialog(page, "반품 확인 완료")).toBeVisible();

@@ -52,11 +52,11 @@ export function WarehouseDetailPage() {
         <section className={styles.card}>
           <h2>송장·택배·담당 (②)</h2>
           <dl className={table.dl}>
-            <dt>송장 보내는 곳</dt><dd>{txt(w.waybillSenderNm)}</dd>
+            <dt>송장 보내는 곳</dt><dd>{txt(w.waybillDisplayNm)}</dd>
             <dt>주소</dt><dd>({txt(w.postalCodeVal)}) {txt(w.roadAddr)} {w.detailAddr ? String(w.detailAddr) : ""}</dd>
-            <dt>대표 전화</dt><dd>{txt(w.representativePhoneNumberVal)}</dd>
-            <dt>택배사 고객 코드</dt><dd>{txt(w.carrierCustomerCd)}</dd>
-            <dt>집화 영업소</dt><dd>{txt(w.carrierPickupBranchCd)}</dd>
+            <dt>대표 전화</dt><dd>{txt(w.representativePhoneNo)}</dd>
+            <dt>택배사 고객 코드</dt><dd>{txt(w.courierCustomerCd)}</dd>
+            <dt>집화 영업소</dt><dd>{txt(w.courierPickupBranchCd)}</dd>
             <dt>담당 관리자</dt><dd>{txt(w.responsibleAdminNm)}</dd>
           </dl>
           {write && <button type="button" className={styles.tool} onClick={() => setOpen({ k: "edit" })}>편집</button>}
@@ -98,7 +98,7 @@ export function WarehouseDetailPage() {
               {locs.isPending && <LoadingRow cols={9} />}
               {locs.data?.items.length === 0 && <tr><td colSpan={9} className={table.empty}>로케이션이 없습니다.</td></tr>}
               {(locs.data?.items ?? []).map((l) => (
-                <tr key={String(l.locationId)}>
+                <tr key={String(l.warehouseLocationId)}>
                   <td className={table.nowrap}>{txt(l.locationCd)}</td><td>{txt(l.zoneCd)}</td><td>{txt(l.aisleCd)}</td><td>{txt(l.levelCd)}</td><td>{txt(l.binCd)}</td>
                   <td>{usageName(l.locationUsageCd)}</td>
                   <td>{l.useYn === "Y" ? "사용" : <span className={table.badge}>중지 · {label(o.stopReasons, l.locationStopReasonCd)}</span>}</td>

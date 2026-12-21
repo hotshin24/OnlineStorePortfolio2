@@ -122,7 +122,7 @@ export function RefundListPage() {
                     <td>{label(PAYMENT_REFUND_REASON, r.PAYMENT_REFUND_REASON_CD)}</td>
                     <td className={table.num}>{num(r.REFUND_TOTAL_AMT)}</td>
                     <td className={table.num}>
-                      {num(r.PG_REFUND_AMT)} / {num(r.POINT_RESTORE_AMT)} / {num(r.DEPOSIT_RESTORE_AMT)}
+                      {num(r.PAYMENT_REFUND_AMT)} / {num(r.POINT_RESTORE_AMT)} / {num(r.DEPOSIT_RESTORE_AMT)}
                     </td>
                     <td>
                       {label(REFUND_REQUEST_STATUS, r.REFUND_REQUEST_STATUS_CD)}

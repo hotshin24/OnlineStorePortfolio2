@@ -21,7 +21,7 @@ const s = (v: unknown) => (v === null || v === undefined || v === "" ? "-" : Str
 
 /** 지금 효력: 회수되지 않았고 기간 안 */
 function state(r: Row): string {
-  if (r.revokedAt) return `회수 ${dt(r.revokedAt)} (${label(REVOKE_REASON, r.revokeReasonCd) || s(r.revokeReasonCd)})`;
+  if (r.revokedAt) return `회수 ${dt(r.revokedAt)} (${label(REVOKE_REASON, r.revocationReasonCd) || s(r.revocationReasonCd)})`;
   const now = nowLocal();
   if (String(r.validFromAt).slice(0, 19) > now) return "시작 전";
   if (r.validToAt && String(r.validToAt).slice(0, 19) <= now) return "기간 끝남";
@@ -64,18 +64,18 @@ export function AdminUserDetailPage() {
         <SectionCard title="계정 상태" tools={act ? (
           <>
             {u.adminUserStatusCd !== "LOCKED" && btn("정지", { k: "action", a: "suspend" })}
-            {u.adminUserStatusCd === "LOCKED" && u.lockReasonCd !== "LOGIN_FAIL_EXCEEDED" && btn("잠금 해제", { k: "action", a: "unlock" })}
+            {u.adminUserStatusCd === "LOCKED" && u.lockReasonCd !== "FAILED_ATTEMPT_LIMIT" && btn("잠금 해제", { k: "action", a: "unlock" })}
             {btn("비밀번호 재설정", { k: "action", a: "password-reset" })}
             {btn("퇴사", { k: "action", a: "retire" })}
           </>
         ) : null}>
           <dl className={table.dl}>
             <dt>상태</dt><dd><StatusBadge st={u.adminUserStatusCd} lock={u.lockReasonCd} /> <span className={styles.muted}>{dt(u.statusChangedAt)}</span></dd>
-            <dt>연속 로그인 실패</dt><dd>{s(u.loginFailCnt)}회 {u.lastLoginFailAt ? `(마지막 ${dt(u.lastLoginFailAt)})` : ""}</dd>
+            <dt>연속 로그인 실패</dt><dd>{s(u.consecutiveAuthenticationFailureCnt)}회 {u.lastAuthenticationFailedAt ? `(마지막 ${dt(u.lastAuthenticationFailedAt)})` : ""}</dd>
             <dt>발급</dt><dd>{dt(u.createdAt)}</dd>
             {retired && <><dt>연락처 파기 예정</dt><dd>{s(u.piiRetentionEndDt)}</dd></>}
           </dl>
-          {u.lockReasonCd === "LOGIN_FAIL_EXCEEDED" && <p className={form.small}>인증 실패 초과 잠금은 비밀번호 재설정으로 풉니다 (AD-47 A).</p>}
+          {u.lockReasonCd === "FAILED_ATTEMPT_LIMIT" && <p className={form.small}>인증 실패 초과 잠금은 비밀번호 재설정으로 풉니다 (AD-47 A).</p>}
         </SectionCard>
         <SectionCard title="연락처" tools={act ? btn("바꾸기", { k: "contact" }) : null}>
           <dl className={table.dl}>
@@ -132,9 +132,9 @@ export function AdminUserDetailPage() {
             <tbody>
               {(u.hists ?? []).length === 0 && <tr><td colSpan={5} className={table.empty}>이력이 없습니다.</td></tr>}
               {(u.hists ?? []).map((h) => (
-                <tr key={String(h.permissionChangeHistId)}>
+                <tr key={String(h.adminAccessRightChangeHistId)}>
                   <td className={table.nowrap}>{dt(h.processedAt)}</td>
-                  <td>{label(PERMISSION_CHANGE_TYPE, h.permissionChangeTypeCd) || s(h.permissionChangeTypeCd)}</td>
+                  <td>{label(PERMISSION_CHANGE_TYPE, h.accessRightChangeTypeCd) || s(h.accessRightChangeTypeCd)}</td>
                   <td>{h.roleNm ? String(h.roleNm) : h.scopeTypeCd ? `${label(SCOPE_TYPE, h.scopeTypeCd)} ${target(h)}` : "-"}</td>
                   <td>{label(PERMISSION_CHANGE_REASON_ALL, h.reasonCd) || s(h.reasonCd)}{h.reasonCn ? <><br /><span className={styles.muted}>{String(h.reasonCn)}</span></> : null}</td>
                   <td>{h.processedByAdminNm ? String(h.processedByAdminNm) : "시스템"}</td>

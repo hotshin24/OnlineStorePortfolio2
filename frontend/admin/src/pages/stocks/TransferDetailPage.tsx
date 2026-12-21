@@ -135,7 +135,7 @@ export function TransferDetailPage() {
             <dt>도착 예정일</dt>
             <dd>
               {date(t.PLANNED_DT)}
-              {t.PLANNED_DT !== t.FIRST_PLANNED_DT && ` (처음 ${date(t.FIRST_PLANNED_DT)}, ${label(DELAY_REASON, t.DELAY_REASON_CD)})`}
+              {t.PLANNED_DT !== t.INITIAL_PLANNED_DT && ` (처음 ${date(t.INITIAL_PLANNED_DT)}, ${label(DELAY_REASON, t.DELAY_REASON_CD)})`}
             </dd>
             <dt>출발 · 도착 확인 기한</dt>
             <dd>
@@ -149,7 +149,7 @@ export function TransferDetailPage() {
               <>
                 <dt>종료</dt>
                 <dd>
-                  {dateTime(t.CLOSED_AT)} · {label(INBOUND_CLOSE_REASON, t.INBOUND_CLOSE_REASON_CD)}
+                  {dateTime(t.CLOSED_AT)} · {label(INBOUND_CLOSE_REASON, t.INBOUND_PLAN_CLOSE_REASON_CD)}
                 </dd>
               </>
             )}
@@ -242,7 +242,7 @@ export function TransferDetailPage() {
                   <td>{l.REASON_NOTE_CN ?? "-"}</td>
                   <td>
                     {l.ADMIN_NM ?? `${l.CREATED_BY_TYPE_CD} ${l.CREATED_BY}`}
-                    {l.APPROVED_ADMIN_USER_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_ADMIN_USER_ID}</div>}
+                    {l.APPROVED_BY_ADMIN_USER_ID && <div className={styles.muted}>승인 관리자 {l.APPROVED_BY_ADMIN_USER_ID}</div>}
                     {l.REVERSED_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REVERSED_STOCK_LEDGER_ID} 되돌림</div>}
                     {l.REPOSTED_FROM_STOCK_LEDGER_ID && <div className={styles.muted}>#{l.REPOSTED_FROM_STOCK_LEDGER_ID} 정정 기록</div>}
                     {write && l.CORRECTABLE_YN === "Y" && !t.QTY_SETTLED_AT && inScope(me, t.TO_WAREHOUSE_ID) && (

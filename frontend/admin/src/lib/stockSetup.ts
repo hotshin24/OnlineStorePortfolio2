@@ -66,8 +66,8 @@ export const registerOpening = (body: { warehouseId: number; items: OpeningItem[
   adminCall<OpeningSaved>("/api/admin/opening-stocks", json("POST", body));
 export const correctOpening = (ledgerId: unknown, normalQty: number, defectiveQty: number, reasonNoteCn: string) =>
   adminCall<R>(`/api/admin/opening-stocks/${ledgerId}/correction`, json("POST", { normalQty, defectiveQty, reasonNoteCn }));
-export const assignLocation = (stockId: unknown, locationId: number | null, seenLocationId: unknown) =>
-  adminCall<R>(`/api/admin/stocks/${stockId}/location`, json("PUT", { locationId, seenLocationId: seenLocationId ?? null }));
+export const assignLocation = (stockId: unknown, warehouseLocationId: number | null, seenLocationId: unknown) =>
+  adminCall<R>(`/api/admin/stocks/${stockId}/location`, json("PUT", { warehouseLocationId, seenLocationId: seenLocationId ?? null }));
 
 // ---------------------------------------------------------------- 재고 등급 기준
 

@@ -35,7 +35,7 @@ function specs(o: MasterOptions | undefined, used: boolean): Record<string, Spec
       { key: "colorLightnessBandCd", label: "밝기", type: "select", list: c("COLOR_LIGHTNESS_BAND_CD") },
       { key: "colorSaturationBandCd", label: "채도", type: "select", list: c("COLOR_SATURATION_BAND_CD") },
       { key: "colorUndertoneCd", label: "기조", type: "select", list: c("COLOR_UNDERTONE_CD") },
-      { key: "colorSearchAliasesJson", label: "검색 별칭", type: "chips", max: 10, maxLength: 30 },
+      { key: "colorSearchAliasJson", label: "검색 별칭", type: "chips", max: 10, maxLength: 30 },
       { key: "colorSelectionCriteriaCn", label: "선택 기준", type: "area", maxLength: 333 },
       { key: "responsibleAdminUserId", label: "담당 관리자", type: "admin", list: adminList(o) },
       { key: "sortSn", label: "정렬", type: "int" },
@@ -46,9 +46,9 @@ function specs(o: MasterOptions | undefined, used: boolean): Record<string, Spec
       { key: "colorHexVal", label: "HEX", type: "hex", maxLength: 7 },
       { key: "externalColorStandardCd", label: "외부 색 기준", type: "select", list: c("EXTERNAL_COLOR_STANDARD_CD") },
       { key: "externalColorReferenceNo", label: "외부 기준 번호", type: "text", maxLength: 30 },
-      { key: "referenceLabLVal", label: "Lab L", type: "dec" },
-      { key: "referenceLabAVal", label: "Lab a", type: "dec" },
-      { key: "referenceLabBVal", label: "Lab b", type: "dec" },
+      { key: "referenceCielabLVal", label: "Lab L", type: "dec" },
+      { key: "referenceCielabAVal", label: "Lab a", type: "dec" },
+      { key: "referenceCielabBVal", label: "Lab b", type: "dec" },
       { key: "colorMeasurementConditionCd", label: "측정 조건", type: "select", list: c("COLOR_MEASUREMENT_CONDITION_CD") },
     ],
     swatch: [
@@ -173,18 +173,18 @@ export function ColorPage() {
                   <dt>계열 · 팔레트</dt><dd>{label(family, c.colorFamilyCd)} · {label(mcodes(o, "PRD_COLOR.COLOR_PALETTE_TYPE_CD"), c.colorPaletteTypeCd)}</dd>
                   <dt>밝기 · 채도 · 기조</dt>
                   <dd>{label(mcodes(o, "PRD_COLOR.COLOR_LIGHTNESS_BAND_CD"), c.colorLightnessBandCd)} · {label(mcodes(o, "PRD_COLOR.COLOR_SATURATION_BAND_CD"), c.colorSaturationBandCd)} · {label(mcodes(o, "PRD_COLOR.COLOR_UNDERTONE_CD"), c.colorUndertoneCd)}</dd>
-                  <dt>검색 별칭</dt><dd>{txt(c.colorSearchAliasesJson)}</dd>
+                  <dt>검색 별칭</dt><dd>{txt(c.colorSearchAliasJson)}</dd>
                   <dt>선택 기준</dt><dd>{txt(c.colorSelectionCriteriaCn)}</dd>
                   <dt>담당 · 정렬</dt><dd>{txt(c.responsibleAdminNm)} · {txt(c.sortSn)}</dd>
                   <dt>품질 주의 (㉒)</dt><dd>이염 주의 {c.dyeTransferCautionYn === "Y" ? "☑" : "☐"} · 광원 확인 {c.metamerismCheckYn === "Y" ? "☑" : "☐"}</dd>
                 </dl>
                 <p className={form.small}>다른 컬러의 이름·별칭과 겹치면 저장하지 않습니다 (공백·대소문자 무시, IM-487 A).</p>
               </Card>
-              <Card title={`표준 기준 · 개정 v${txt(c.colorStandardVersionNo)} (⑳)`} tools={edit("standard")}>
+              <Card title={`표준 기준 · 개정 v${txt(c.colorStandardVer)} (⑳)`} tools={edit("standard")}>
                 <dl className={table.dl}>
                   <dt>HEX</dt><dd><ColorSwatch hex={c.colorHexVal} />{txt(c.colorHexVal)}</dd>
                   <dt>외부 기준</dt><dd>{label(mcodes(o, "PRD_COLOR.EXTERNAL_COLOR_STANDARD_CD"), c.externalColorStandardCd)} {txt(c.externalColorReferenceNo)}</dd>
-                  <dt>Lab</dt><dd>{txt(c.referenceLabLVal)} · {txt(c.referenceLabAVal)} · {txt(c.referenceLabBVal)}</dd>
+                  <dt>Lab</dt><dd>{txt(c.referenceCielabLVal)} · {txt(c.referenceCielabAVal)} · {txt(c.referenceCielabBVal)}</dd>
                   <dt>측정 조건</dt><dd>{label(mcodes(o, "PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD"), c.colorMeasurementConditionCd)}</dd>
                   <dt>개정 일시</dt><dd>{when(c.colorStandardChangedAt)}</dd>
                 </dl>

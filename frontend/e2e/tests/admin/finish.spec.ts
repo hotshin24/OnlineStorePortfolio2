@@ -85,12 +85,12 @@ test("찾은 상품 되돌리기: 창고 포장 누락 미수령 1개를 재고�
   await admin.ship(orderNo);
   await admin.deliver(orderNo);
   const req = await admin.requestIdOf(orderNo);
-  const d = await admin.call<{ waybills: { WAYBILL_ID: number }[]; waybillItems: { WAYBILL_ID: number; SHIPMENT_REQUEST_ITEM_ID: number }[] }>(
+  const d = await admin.call<{ waybills: { SHIPMENT_WAYBILL_ID: number }[]; waybillItems: { SHIPMENT_WAYBILL_ID: number; SHIPMENT_REQUEST_ITEM_ID: number }[] }>(
     "GET", `/api/admin/shipments/${req}`, undefined, reason);
-  const w = d.waybills[0].WAYBILL_ID;
-  const item = d.waybillItems.find((l) => l.WAYBILL_ID === w)!.SHIPMENT_REQUEST_ITEM_ID;
+  const w = d.waybills[0].SHIPMENT_WAYBILL_ID;
+  const item = d.waybillItems.find((l) => l.SHIPMENT_WAYBILL_ID === w)!.SHIPMENT_REQUEST_ITEM_ID;
   await admin.call("POST", `/api/admin/waybills/${w}/shortage-confirmation`, {
-    lines: [{ shipmentRequestItemId: item, shortageQty: 1, shortageCauseCd: "WAREHOUSE_OMISSION", damagedQty: 0, damageCauseCd: null }],
+    lines: [{ shipmentRequestItemId: item, shortageQty: 1, shortageCauseCd: "WAREHOUSE_OMISSION", confirmedDamagedQty: 0, damageCauseCd: null }],
     basisDesc: "고객 전화: 상품 1개 빠짐 (화면 테스트)",
   });
   await page.goto(`/shipments/${req}`);

@@ -8,7 +8,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "상품",
     items: [
-      { code: "PRD_STYLE", name: "상품 등록·검수", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
+      { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
       { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
     ],
