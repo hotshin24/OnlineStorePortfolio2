@@ -132,7 +132,8 @@ function SendDetail({ id }: { id: number }) {
               <td className={table.nowrap}>{label(NOTIFICATION_CHANNEL, a.NOTIFICATION_CHANNEL_CD)}</td>
               <td className={table.nowrap}>#{s(a.NOTIFICATION_TEMPLATE_ID)} v{s(a.TEMPLATE_VER)}</td>
               <td className={table.nowrap}><StatusBadge r={a} /></td>
-              <td>{s(a.VENDOR_RESULT_CODE_RAW_VAL)} {a.VENDOR_RESULT_MESSAGE_CN ? `· ${String(a.VENDOR_RESULT_MESSAGE_CN)}` : ""}</td>
+              {/* 업체 결과는 코드만: 업체 메시지 원문은 응답에 없다 (NotificationAdminMapper findAttempts, IM-477 A) */}
+              <td>{s(a.VENDOR_RESULT_CODE_RAW_VAL)}</td>
               <td className={table.nowrap}>{shortDateTime(a.VENDOR_ACCEPTED_AT)}</td>
               <td className={table.nowrap}>{shortDateTime(a.RESULT_CONFIRMED_AT)}</td>
               <td className={table.num}>{s(a.RETRY_CNT)}</td>
