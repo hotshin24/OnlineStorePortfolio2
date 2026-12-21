@@ -49,12 +49,18 @@
         SELECT COUNT(*) <include refid="orderCountFrom"/> <include refid="orderWhere"/>
     </select>
 
+    <!-- 목록은 지연 조인 (성능, 2026-12-21): 그 쪽의 주문 ID만 건수와 같은 FROM으로 정렬·OFFSET 한 뒤 칸을 읽는다.
+         (ORDERED_AT, ORDER_ID) 정렬은 ORDER_ID가 유일해 순서가 하나라 결과가 같다. 깊은 쪽에서 앞 행마다 하던 조인이 없어진다 -->
     <select id="findOrders" resultType="java.util.LinkedHashMap">
         SELECT o.ORDER_ID, o.ORDER_NO, o.ORDERED_AT, o.ORDER_STATUS_CD, o.SALES_CHANNEL_CD, o.GUEST_ORDER_YN, o.GIFT_ORDER_YN, o.HOLD_YN,
                o.MEMBER_ID, m.MEMBER_NO, m.MEMBER_NM, d.RECIPIENT_NM, o.PAYMENT_AMT, o.REPRESENTATIVE_PRODUCT_NM, o.ORDER_ITEM_CNT, o.PAYMENT_COMPLETED_AT
-        <include refid="orderFrom"/> <include refid="orderWhere"/>
+          FROM (SELECT o.ORDER_ID <include refid="orderCountFrom"/> <include refid="orderWhere"/>
+                 ORDER BY o.ORDERED_AT DESC, o.ORDER_ID DESC
+                 LIMIT #{size} OFFSET #{offset}) k
+          JOIN ORD_ORDER o ON o.ORDER_ID = k.ORDER_ID
+          JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
+          LEFT JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID
          ORDER BY o.ORDERED_AT DESC, o.ORDER_ID DESC
-         LIMIT #{size} OFFSET #{offset}
     </select>
 
     <select id="findOrder" resultType="java.util.LinkedHashMap">
