@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""1차 명명 통합 변경 목록 생성기 (명명 NS-113).
+"""1차 명명 통합 변경 목록 생성기 (명명 NS-113, v2 2026-12-21 2차 정정 orig/89).
 
 사용: python3 tools/pdfgen/naming/changes.py <출력 폴더>   (저장소: docs/db/naming)
 
@@ -19,8 +19,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 BASE = '278b6957'  # 통합 기준 커밋 (2026-12-21 확정, 기능·스키마 기준)
 SCOPE86_REF = '249641e9'  # 기존 86개 테이블 범위를 정한 이전 기준 (범위 판정에만 씀)
 NEW_T_EXPECT = ['CLM_CLAIM', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_SETTLEMENT', 'CLM_CLAIM_STATUS_HIST', 'MBR_DELIVERY_ADDRESS']
-sys.path.insert(0, os.path.join(ROOT, 'tools', 'pdfgen', 'util'))
-import mysql  # noqa: E402  정렬 규칙·약어 사전 (읽기만 한다)
+import types  # noqa: E402
+# 정렬 규칙·약어 사전은 기준 커밋의 util/mysql.py 를 읽는다 (작업 폴더에서 실제 반영 중인 판이 섞이지 않게, 2026-12-21 정정)
+mysql = types.ModuleType('mysql'); mysql.__file__ = os.path.join(ROOT, 'tools', 'pdfgen', 'util', 'mysql.py')
+exec(compile(subprocess.run(['git', '-C', ROOT, 'show', f'{BASE}:tools/pdfgen/util/mysql.py'], capture_output=True, text=True, check=True).stdout, 'mysql.py@' + BASE, 'exec'), mysql.__dict__)
 
 spec = importlib.util.spec_from_file_location('nb', os.path.join(ROOT, 'tools', 'pdfgen', 'naming', 'build.py'))
 nb = importlib.util.module_from_spec(spec); spec.loader.exec_module(nb)
@@ -55,7 +57,8 @@ def schema(texts):
                 mcol = re.match(r'(\w+) (\w+(?:\([^)]*\))?)(.*)', line)
                 if mcol:
                     cmt = re.search(r"COMMENT '((?:[^']|'')*)'", mcol.group(3))
-                    cols[mcol.group(1)] = {'type': mcol.group(2), 'bin': 'utf8mb4_bin' in mcol.group(3),
+                    gm = re.search(r'GENERATED ALWAYS AS \((.*)\) (?:VIRTUAL|STORED)', mcol.group(3).split(" COMMENT '")[0])
+                    cols[mcol.group(1)] = {'type': mcol.group(2), 'bin': 'utf8mb4_bin' in mcol.group(3), 'gen': gm.group(1) if gm else None,
                                            'logical': cmt.group(1).split(' | ')[0].replace("''", "'") if cmt else ''}
         for m in re.finditer(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) (FOREIGN KEY|UNIQUE|CHECK)\s*([^;]*);', s):
             CON.append({'t': m.group(1), 'name': m.group(2), 'kind': m.group(3), 'body': m.group(4)})
@@ -243,6 +246,20 @@ for r in nb._W98: vadd(r[0], 'ko', r[3], 'NS-98')
 for r in nb._K104: vadd(r[1], 'cd', unq(r[3]), 'NS-104')
 for r in nb._N105: vadd(r[1], 'ko', r[4], 'NS-105')
 for r in nb._D106: vadd(r[1], 'desc', r[3], 'NS-106')
+# NS-71·NS-76 표의 "화면 글자" 칸 (지금 → 확정). 1차 목록에서 빠져 2026-12-21 2차 정정에서 넣음 (orig/89). "그대로"·"정하지 않음"은 바꾸지 않는다
+SCREEN_KO = []
+for no, t_, u, parts, cond in nb.DESIGN:
+    for sub, hd, w, rs in parts:
+        if no in ('NS-71', 'NS-76') and re.search(r'^공통코드 값 \d+개', sub) and '화면 글자' in hd:
+            k = hd.index('화면 글자')
+            for r in rs:
+                m = re.match(r'^(.+?) → (.+)$', r[k])
+                if not m: continue
+                i = int(r[1]) if no == 'NS-71' else vfind(re.search(r'`(\w+)`', r[0]).group(1), unq(r[1]))
+                assert C[i]['CODE_NM'] == m.group(1), (no, i, C[i]['CODE_NM'], m.group(1))
+                assert not val.get(i, {}).get('ko'), ('다른 결정이 이미 한글명을 정함', i)
+                vadd(i, 'ko', m.group(2), no); SCREEN_KO.append(i)
+assert sorted(SCREEN_KO) == [101677, 101678, 101679, 102279], SCREEN_KO
 grp.setdefault(1289, {'cd': None, 'ko': None, 'dec': [], 'attr': []}); grp[1289]['owner'] = 'SYS'; grp[1289]['dec'].append('NS-101')
 CHECK_FLAG = {('SYS_PII_ACCESS_LOG_SUBJECT', 'SUBJECT_TYPE_CD'), ('DLV_SHIPMENT_REQUEST_ITEM', 'TARGET_TYPE_CD'), ('DLV_SHIPMENT_REQUEST_ITEM', 'RESHIP_BASIS_CD'),
               ('DLV_WAYBILL_ITEM', 'SHORTAGE_CAUSE_CD'), ('DLV_WAYBILL_ITEM', 'DAMAGE_CAUSE_CD')}  # NS-101 ③
@@ -250,13 +267,59 @@ CHECK_FLAG = {('SYS_PII_ACCESS_LOG_SUBJECT', 'SUBJECT_TYPE_CD'), ('DLV_SHIPMENT_
 # ---------------------------------------------------------------- 항목 만들기
 F = ['키', '대상 종류', '소속 도메인', '적용 차수', '현재 테이블명', '확정 테이블명', '현재 컬럼명', '확정 컬럼명', '현재 논리명', '확정 논리명',
      '그룹 ID', '코드 ID', '현재 코드값', '확정 코드값', '현재 타입', '확정 타입', '보존할 정렬', '현재 제약 이름', '확정 제약 이름', '제약 식 변경',
-     '현재 참조 문자열', '확정 참조 문자열', '변경 속성', '유효 결정 번호', '재정의된 이전 결정', '적용 범위', '승인 상태', '반영 상태', '검증 상태', '비고']
+     '현재 참조 문자열', '확정 참조 문자열', '현재 영문명', '확정 영문명', '변경 속성', '유효 결정 번호', '재정의된 이전 결정', '적용 범위', '승인 상태', '반영 상태', '검증 상태', '기록 유형', '비고']
 def item(**k):
     d = {f: '' for f in F}; d.update({'적용 차수': '1차', '적용 범위': '기존 86개 테이블', '승인 상태': '승인', '반영 상태': '미반영', '검증 상태': '목록 생성 검증 완료 (DDL·시드·구현·DB 검증 전)'}); d['변경 속성'] = []; d.update(k); return d
 items = []
-for t in T:
-    if t in tab and tab[t] != t:
-        items.append(item(키=f'TABLE:{t}', **{'대상 종류': '테이블', '소속 도메인': dn(t), '현재 테이블명': t, '확정 테이블명': tab[t], '확정 논리명': tabko[t], '변경 속성': ['테이블명'], '유효 결정 번호': tabdec[t]}))
+for t in T:  # 테이블명과 테이블 한글 논리명 (한글 논리명은 2026-12-21 2차 정정에서 반영 대상에 넣음, orig/89)
+    attrs = (['테이블명'] if tab[t] != t else []) + (['테이블 논리명'] if tabko[t] != T[t]['logical'] else [])
+    if attrs:
+        items.append(item(키=f'TABLE:{t}', **{'대상 종류': '테이블', '소속 도메인': dn(t), '현재 테이블명': t, '확정 테이블명': tab[t], '현재 논리명': T[t]['logical'], '확정 논리명': tabko[t],
+                       '변경 속성': attrs, '유효 결정 번호': tabdec[t]}))
+# 공통코드 그룹 ID별 바뀌는 값 (CHECK·생성 컬럼 식 판정용)
+gcol = collections.defaultdict(set)
+for r in SD['SYS_CODE_GROUP_COLUMN']: gcol[(r['TABLE_NM'], r['COLUMN_NM'])].add(int(r['CODE_GROUP_ID']))
+# 사용 컬럼 매핑이 없는 상태 이력 칸: 이력이 가리키는 대상의 상태 그룹 값을 쓴다 (2026-12-21 정정, 배송 출고 요청 1243·출고 1252)
+for c_ in ('BEFORE_STATUS_CD', 'AFTER_STATUS_CD'): gcol[('DLV_STATUS_HIST', c_)] |= {1243, 1252}
+cren = collections.defaultdict(dict)  # 그룹 ID -> {지금 코드값: 확정 코드값}
+for i, d in val.items():
+    if d['cd']: cren[int(C[i]['CODE_GROUP_ID'])][C[i]['CODE_CD']] = d['cd']
+for i, c in C.items():  # 상태 이력 대상·업무 참조 유형 값은 테이블 이름 (NS-102)
+    if c['CODE_GROUP_CD'] in ('STATUS_HIST_TARGET', 'BUSINESS_REF_TYPE') and tab.get(c['CODE_CD'], c['CODE_CD']) != c['CODE_CD']:
+        cren[int(c['CODE_GROUP_ID'])][c['CODE_CD']] = tab[c['CODE_CD']]
+gval = {g: set(m) for g, m in cren.items()}
+WRD = lambda mp: re.compile(r'(?<![A-Za-z0-9_])(' + '|'.join(re.escape(k) for k in sorted(mp, key=len, reverse=True)) + r')(?![A-Za-z0-9_])') if mp else None
+
+
+def expr_new(t, body, own=None):
+    """기준 커밋 식에 승인 결정(컬럼명, 참조 부모 테이블·컬럼, 코드값)을 적용한 식과 바뀐 이유. own: 생성 컬럼이면 그 컬럼 이름."""
+    w, out = [], body
+    m = re.search(r'REFERENCES (\w+) \(([^)]*)\)', out)
+    if m:
+        pt, pc = m.group(1), m.group(2)
+        npc = ', '.join(col.get((pt, x.strip()), (x.strip(),))[0] for x in pc.split(','))
+        if tab.get(pt, pt) != pt or npc != pc:
+            out = out[:m.start()] + f'REFERENCES {tab.get(pt, pt)} ({npc})' + out[m.end():]; w.append('참조 부모')
+        head, tail = out[:out.index('REFERENCES')], out[out.index('REFERENCES'):]
+    else:
+        head, tail = out, ''
+    used = [c for c in T[t]['cols'] if re.search(r'(?<![A-Za-z0-9_])' + c + r'(?![A-Za-z0-9_])', head)] + ([own] if own else [])
+    mp = {c: col[(t, c)][0] for c in used if (t, c) in col and c != own}
+    if mp:
+        rx = WRD(mp); h2 = rx.sub(lambda x: mp[x.group(1)], head)
+        if h2 != head: head = h2; w.append('컬럼')
+    cm = {}
+    for c in used:
+        for g in gcol.get((t, c), ()): cm.update(cren.get(g, {}))
+    if cm:
+        h2 = re.sub(r"'(" + '|'.join(re.escape(k) for k in sorted(cm, key=len, reverse=True)) + r")'", lambda x: "'" + cm[x.group(1)] + "'", head)
+        if h2 != head: head = h2; w.append('코드값')
+    return head + tail, sorted(w, key=['컬럼', '참조 부모', '코드값'].index)  # 이유 순서는 v1과 같게
+
+
+def expr_reason(t, body): return expr_new(t, body)[1]
+
+
 lenmap = {(t, c): (a, b, no) for t, c, a, b, no in LENGTH}
 coll = 0
 for t, x in T.items():
@@ -276,6 +339,8 @@ for t, x in T.items():
         ty = fty = v['type']
         if (t, c) in lenmap:
             a, b, no = lenmap[(t, c)]; fty = f'VARCHAR({b})'; attrs.append('길이'); decs.append(no)
+        gen_w = expr_new(t, v['gen'], own=c)[1] if v['gen'] else []
+        if gen_w: attrs.append('생성 컬럼 식')
         keepcoll = ''
         if (t, c) in col and v['type'].startswith(('VARCHAR', 'CHAR')) and mysql.binary_collation(c, v['type']) != mysql.binary_collation(fc, v['type']):
             keepcoll = 'utf8mb4_bin 유지' if v['bin'] else '기본 정렬 유지'; decs.append('NS-70'); coll += 1
@@ -283,24 +348,12 @@ for t, x in T.items():
         items.append(item(키=f'COLUMN:{t}.{c}', **{'대상 종류': '공통 컬럼' if c in CC else '컬럼', '소속 도메인': dn(t), '현재 테이블명': t, '확정 테이블명': tab.get(t, t),
                        '현재 컬럼명': c, '확정 컬럼명': fc, '현재 논리명': cur, '확정 논리명': ko, '현재 타입': ty, '확정 타입': fty, '보존할 정렬': keepcoll,
                        '변경 속성': attrs, '유효 결정 번호': ', '.join(dict.fromkeys(d for d in decs if d)), '재정의된 이전 결정': over,
-                       '비고': '정렬은 바꾸지 않는다 (지금 정렬 보존)' if keepcoll else ''}))
+                       '제약 식 변경': '·'.join(gen_w),
+                       '비고': ('정렬은 바꾸지 않는다 (지금 정렬 보존)' if keepcoll else '') + (('. ' if keepcoll else '') + '생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로' if gen_w else '')}))
 assert coll == 14, coll
-# 공통코드 그룹 ID별 바뀌는 값 (CHECK 식 판정용)
-gcol = collections.defaultdict(set)
-for r in SD['SYS_CODE_GROUP_COLUMN']: gcol[(r['TABLE_NM'], r['COLUMN_NM'])].add(int(r['CODE_GROUP_ID']))
-gval = collections.defaultdict(set)
-for i, d in val.items():
-    if d['cd']: gval[int(C[i]['CODE_GROUP_ID'])].add(C[i]['CODE_CD'])
-def expr_reason(t, body):
-    w = []
-    if any(tt == t and re.search(r'\b' + c + r'\b', body) for (tt, c) in col): w.append('컬럼')
-    m = re.search(r'REFERENCES (\w+) \(([^)]*)\)', body)
-    if m and (tab.get(m.group(1), m.group(1)) != m.group(1) or any((m.group(1), p.strip()) in col for p in m.group(2).split(','))): w.append('참조 부모')
-    if any(re.search(r"'" + re.escape(v) + r"'", body) for c in T[t]['cols'] if re.search(r'\b' + c + r'\b', body) for g in gcol.get((t, c), ()) for v in gval[g]): w.append('코드값')
-    return w
-cons = 0; finals = collections.Counter()
+cons = 0; finals = collections.Counter(); exprs = {}
 for x in CON + IDX:
-    t, n, k = x['t'], x['name'], x['kind']; fn, how = derive(t, n, x['body']); w = expr_reason(t, x['body'])
+    t, n, k = x['t'], x['name'], x['kind']; fn, how = derive(t, n, x['body']); w = expr_reason(t, x['body']); exprs[(t, n)] = w
     finals[(tab.get(t, t), fn)] += 1
     if k == 'PRIMARY KEY' and fn == n and not w: continue
     if fn == n and not w: continue
@@ -345,9 +398,45 @@ for i, c in C.items():
                    '현재 참조 문자열': ref_cur, '확정 참조 문자열': ref_fin, '변경 속성': attrs, '유효 결정 번호': ', '.join(dict.fromkeys(decs)), '재정의된 이전 결정': d['over'],
                    '비고': ('확정 설명: ' + d['desc'] if d['desc'] else '') + ('정책값·단위·허용 범위·수정 가능 여부 그대로' if pol else '코드 ID·정렬·ATTR 그대로')}))
 for i, code in ((101041, 'ADMIN_TERMS_VIOLATION'), (101042, 'ADMIN_FRAUD'), (101052, 'ADMIN_IDENTITY_MISUSE')):
-    assert i not in C
-    items.append(item(키=f'CODE:{i}', **{'대상 종류': '공통코드 값', '소속 도메인': '회원', '그룹 ID': '1123', '코드 ID': str(i), '확정 코드값': code, '변경 속성': ['값 추가 (시드 누락)'],
-                   '유효 결정 번호': 'NS-101', '비고': '설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)'}))
+    assert i not in C and 1050 in G and G[1050]['CODE_GROUP_CD'] == 'WITHDRAWAL_REASON' and 1123 not in G
+    items.append(item(키=f'CODE:{i}', **{'대상 종류': '공통코드 값', '소속 도메인': '회원', '그룹 ID': '1050', '코드 ID': str(i), '확정 코드값': code, '변경 속성': ['값 추가 (시드 누락)'],
+                   '유효 결정 번호': 'NS-101', '비고': '그룹 1050 MEMBER_WITHDRAWAL_REASON (2026-12-21 2차 정정: 1차 목록의 1123은 기재 오류, 1123 그룹은 없음). 설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)'}))
+
+# ---------------------------------------------------------------- 2026-12-21 2차 정정 (원문 orig/89)
+ROW = {d['키']: d for d in items}
+def rename_of(old, new):
+    """승인 항목 중 old → new 이름 바꿈이 있는지와 그 결정 (칸·테이블·코드값·정책 키)."""
+    for d in items:
+        for a, b in (('현재 컬럼명', '확정 컬럼명'), ('현재 테이블명', '확정 테이블명')):
+            if d[a] == old and d[b] == new and d['변경 속성']: return d['유효 결정 번호']
+        if d['현재 코드값'].split('.', 1)[-1] == old and d['확정 코드값'] == new: return d['유효 결정 번호']
+    raise AssertionError(('승인된 이름 바꿈이 없음', old, new))
+# 공통코드 설명 안의 승인된 이름 (설명의 뜻은 그대로). 9개는 2번 세션이 반영한 정상 연계, 101792는 빠진 곳
+LINKDESC = [(101660, 'EXPIRED_ORDER_RETENTION', 'EXPIRED_ORDER_RETENTION_PERIOD'), (102727, 'DELAY_NOTICED_AT', 'LAST_DELAY_NOTIFIED_AT'),
+            (101035, 'MAX_DISCOUNT_RT', 'DISCOUNT_LIMIT_RT'), (102035, 'PRD_DISPLAY_CONTENT_HIST', 'PRD_STYLE_DISPLAY_CONTENT_HIST'),
+            (101191, 'MAX_DISCOUNT_RT', 'DISCOUNT_LIMIT_RT'), (101710, 'PG_PAYMENT_STATUS_VAL', 'PG_PAYMENT_STATUS_RAW_VAL'),
+            (101787, 'ORDER_CHANGE_HIST_ID', 'ADDRESS_CHANGE_ORDER_RECORD_ID'), (102378, 'PAYMENT_FAIL_IP_LIMIT', 'PAYMENT_FAILURE_IP_LIMIT'),
+            (102049, 'RETURNED', 'COURIER_RETURNED'), (101792, 'CHARGEBACK_ID', 'SOURCE_CHARGEBACK_ID')]
+for i, old, new in LINKDESC:
+    c = C[i]; rx = r'(?<![A-Za-z0-9_])' + re.escape(old) + r'(?![A-Za-z0-9_])'
+    assert re.search(rx, c['CODE_DESC']), (i, old); dec = rename_of(old, new)
+    fin = re.sub(rx, new, c['CODE_DESC'])
+    note = f"확정 설명: {fin} ({old} → {new}, 이름만 바꾸고 뜻은 그대로)"
+    if f'CODE:{i}' in ROW:
+        d = ROW[f'CODE:{i}']; d['변경 속성'].append('설명 (이름 연계)'); d['비고'] = note + '. ' + d['비고']
+        d['유효 결정 번호'] = ', '.join(dict.fromkeys(d['유효 결정 번호'].split(', ') + dec.split(', ')))
+    else:
+        pol = c['CODE_GROUP_CD'].endswith('_POLICY')
+        d = item(키=f'CODE:{i}', **{'대상 종류': '정책 키' if pol else '공통코드 값', '소속 도메인': DN.get(G[int(c['CODE_GROUP_ID'])]['OWNER_DOMAIN_CD'], ''), '그룹 ID': c['CODE_GROUP_ID'], '코드 ID': str(i),
+                  '현재 코드값': f"{c['CODE_GROUP_CD']}.{c['CODE_CD']}", '확정 코드값': c['CODE_CD'], '현재 논리명': c['CODE_NM'], '확정 논리명': c['CODE_NM'],
+                  '변경 속성': ['설명 (이름 연계)'], '유효 결정 번호': dec, '비고': note + '. 코드 ID·정렬·ATTR 그대로'})
+        items.append(d); ROW[d['키']] = d
+# 코드 102775 영문명 (NS-114). 코드값·한글명 변경 행에 속성만 더한다
+d = ROW['CODE:102775']; assert C[102775]['CODE_ENGLISH_NM'] == 'DLV_WAYBILL' and d['확정 코드값'] == 'DLV_SHIPMENT_WAYBILL'
+d['변경 속성'].append('영문명'); d['현재 영문명'] = 'DLV_WAYBILL'; d['확정 영문명'] = 'DLV_SHIPMENT_WAYBILL'
+d['유효 결정 번호'] += ', NS-114'; d['비고'] = '영문명은 같은 그룹 다른 값처럼 확정 테이블 이름 (NS-114). ' + d['비고']
+# 공통코드 한글명 (NS-71·NS-76 화면 글자): 위 항목 만들기에서 한글명 속성으로 들어감
+for i in SCREEN_KO: assert '한글명' in ROW[f'CODE:{i}']['변경 속성'], i
 
 # ---------------------------------------------------------------- 신규 테이블 연계 적용 (2026-12-21 승인, 원문 orig/88)
 # 최신 91개 테이블 범위. 신규 테이블(클레임 4·회원 배송지 1)도 기준 커밋 BASE 에서 읽는다 (2026-12-21 기준 확정).
@@ -370,13 +459,14 @@ for x in WCON:
     if x['kind'] == 'FOREIGN KEY' and x['t'] in T and re.search(r'REFERENCES (\w+)', x['body']).group(1) not in T:
         fn, how = derive(x['t'], x['name'], x['body'])
         if fn != x['name']:
+            w = expr_reason(x['t'], x['body'])
             linked.append(link(키=f'CONSTRAINT:{x["t"]}.{x["name"]}', **{'대상 종류': '제약', '소속 도메인': dn(x['t']), '현재 테이블명': x['t'], '확정 테이블명': tab.get(x['t'], x['t']),
-                                 '현재 제약 이름': x['name'], '확정 제약 이름': fn, '변경 속성': ['제약 이름'], '유효 결정 번호': 'NS-66, ' + LINK_BASIS, '비고': 'FOREIGN KEY ' + x['body'][:80]}))
+                                 '현재 제약 이름': x['name'], '확정 제약 이름': fn, '제약 식 변경': '·'.join(w), '변경 속성': ['제약 이름'] + (['제약 식'] if w else []), '유효 결정 번호': 'NS-66, ' + LINK_BASIS, '비고': 'FOREIGN KEY ' + x['body'][:80]}))
 # 기존 테이블이 신규 테이블을 가리키는 FK (기준 커밋에서 생김): 연계 대상이거나 이름 그대로
 XFK = [(x['t'], x['name'], derive(x['t'], x['name'], x['body'])[0]) for x in CONA if x['kind'] == 'FOREIGN KEY' and x['t'] in T and refd(x) in NEW_T]
 assert sorted(n for _, n, f in XFK if f == n) == ['FK_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID'] and len(XFK) == 3, XFK
 LC = collections.Counter(tuple(d['변경 속성']) for d in linked)
-assert (LC[('논리명',)], LC[('길이',)], LC[('제약 이름',)]) == (12, 1, 2), LC
+assert (LC[('논리명',)], LC[('길이',)], LC[('제약 이름', '제약 식')]) == (12, 1, 2), LC
 assert [d['현재 테이블명'] for d in linked if d['변경 속성'] == ['길이']] == ['CLM_CLAIM_SETTLEMENT']
 
 # ---------------------------------------------------------------- 제외·보류 (실제 반영하지 않음)
@@ -398,6 +488,73 @@ for full, ab, why in (('DISPLAY_CONTENT_TYPE_CD', 'DCT', 'NS-31 약어. NS-56 SD
                      ('AUTO_CONFIRM_BASIS_STATUS_HIST_ID', 'ACB_SH_ID', '주문 OC-293 A 약어. NS-60 ACB_OISH_ID가 대신함'), ('WAREHOUSE_LOCATION_ID', 'WL_ID', 'NS-47 약어. 4차 실사 줄 UNIQUE에만 씀')):
     pending.append(pend(키=f'ABBR:{ab}', **{'대상 종류': '제약 이름 약어', '적용 차수': '4차' if ab == 'WL_ID' else '1차 목록에 쓰지 않음', '현재 컬럼명': full, '확정 컬럼명': ab, '변경 속성': [],
                          '유효 결정 번호': why.split(' ')[0].rstrip('.'), '승인 상태': '후속 차수' if ab == 'WL_ID' else '다른 결정이 대신함', '검증 상태': '해당 없음', '비고': why}))
+
+# ---------------------------------------------------------------- 스키마 밖 보완 (2026-12-21 2차, orig/89)
+# 설계 설명·정책명세의 확정 참조 이름, 관리자 화면 문구, 생성기 기술 보완. 스키마 구조 변경과 따로 관리한다.
+# 설명·참조 문구의 '기존 문구'는 기준 커밋 BASE 의 원본에 있어야 한다(git show 로 확인). 결정 원문·넘김 기록의 당시 문장, 2~4차 테이블 이름은 넣지 않는다.
+SF = ['키', '유형', '담당 세션', '대상 파일', '기준 커밋 줄', '기존 문구', '확정 문구', '개수', '근거 결정', '조건·주의', '영향 산출물', '기록 유형', '반영 상태']
+_S2 = '2번 (설계 원본·DDL·시드·산출물)'
+DESC_FIX = [  # (파일, 기존, 확정, 근거, 조건, 영향 산출물)
+ ('dlv/data.py', '송장 발급 시각은 운송장 `INVOICE_ISSUED_AT`이다', '송장 발급 시각은 운송장 `WAYBILL_ISSUED_AT`이다', 'NS-82, NS-83', '', 'V11 컬럼 COMMENT, 배송 정의서'),
+ ('ord/data.py', '1회 사용은 로그의 `USED_AT`이 막는다', '1회 사용은 로그의 `VERIFICATION_RESULT_USED_AT`이 막는다', 'NS-50', '', 'V9 컬럼 COMMENT, 주문 정의서'),
+ ('ord/data.py', "'WITHDRAWAL_RESTRICTION (상품)'", "'CONSUMER_WITHDRAWAL_RESTRICTION (상품)'", 'NS-53', '주문 상품의 재사용 그룹 표기', '주문 정의서'),
+ ('policy/cs_content.py', '주문 상태 이력 `CS_INQUIRY_ID`, 재고 보류 건', '주문 상태 이력 `SOURCE_INQUIRY_ID`, 재고 보류 건', 'NS-61, NS-62', '재고 보류 건 `CS_INQUIRY_ID`는 2차 테이블이라 그대로', '고객 지원 정책명세'),
+ ('policy/cs_content.py', '주문 처리 기록 `CS_INQUIRY_ID`, 배송 사고', '주문 처리 기록 `SOURCE_INQUIRY_ID`, 배송 사고', 'NS-61, NS-62', '', '고객 지원 정책명세'),
+ ('policy/cs_content.py', '주문 상태 이력 `CS_INQUIRY_ID`는 1차에 컬럼만 있고 FK 제약은 3차에 건다', '주문 상태 이력 `SOURCE_INQUIRY_ID`는 1차에 컬럼만 있고 FK 제약은 3차에 건다', 'NS-61, NS-62', '', '고객 지원 정책명세'),
+ ('cs/render.py', '주문 상태 이력 <code>CS_INQUIRY_ID</code>는 1차에 컬럼만 있다', '주문 상태 이력 <code>SOURCE_INQUIRY_ID</code>는 1차에 컬럼만 있다', 'NS-61, NS-62', '', '고객 지원 정의서 검토 방법 상자'),
+ ('cs/data.py', '주문 상태 이력 `CS_INQUIRY_ID`는 1차에 컬럼만 있고', '주문 상태 이력 `SOURCE_INQUIRY_ID`는 1차에 컬럼만 있고', 'NS-61, NS-62', '', '고객 지원 정의서 확인 사항'),
+ ('policy/ord_content.py', '`CART_MEMBER_COUPON_ID`·`PROMOTION_ID`·`PAYMENT_METHOD_PROMOTION_ID` FK', '`CART_MEMBER_COUPON_ID`·`PRODUCT_DISCOUNT_POLICY_ID`·`PAYMENT_METHOD_DISCOUNT_POLICY_ID` FK', 'NS-61, NS-62', '넘김 사항 줄. 2번 세션이 `PAYMENT_METHOD_DISCOUNT_POLICY_ID`만 바꿔 한 문장 안에서 어긋남', '주문 정책명세'),
+ ('policy/ord_content.py', '주문 상품 상태 이력 `CS_INQUIRY_ID`(관리자 처리의 근거', '주문 상품 상태 이력 `SOURCE_INQUIRY_ID`(관리자 처리의 근거', 'NS-61, NS-62', '넘김 사항 줄', '주문 정책명세'),
+ ('policy/ord_content.py', 'OC-355 A(주문 처리 기록 `CS_INQUIRY_ID`', 'OC-355 A(주문 처리 기록 `SOURCE_INQUIRY_ID`', 'NS-61, NS-62', '넘김 사항 줄', '주문 정책명세'),
+ ('policy/prm_content.py', '`PROMOTION_ID`·`PAYMENT_METHOD_PROMOTION_ID` →', '`PRODUCT_DISCOUNT_POLICY_ID`·`PAYMENT_METHOD_DISCOUNT_POLICY_ID` →', 'NS-61, NS-62', '주문 상품 상세 칸만. 주문 부가 정보·적립 원장 `PROMOTION_ID`는 2차 테이블이라 그대로', '마케팅·전시 정책명세'),
+ ('prm/data.py', '주문 상품 상세 `PROMOTION_ID`', '주문 상품 상세 `PRODUCT_DISCOUNT_POLICY_ID`', 'NS-61, NS-62', '4곳. 같은 줄의 `PAYMENT_METHOD_PROMOTION_ID`(4곳)도 `PAYMENT_METHOD_DISCOUNT_POLICY_ID`로', '마케팅·전시 정의서'),
+ ('prm/data.py', '주문 상품 상세의 프로모션 `PROMOTION_ID`·결제 수단 행사 `PAYMENT_METHOD_PROMOTION_ID`', '주문 상품 상세의 프로모션 `PRODUCT_DISCOUNT_POLICY_ID`·결제 수단 행사 `PAYMENT_METHOD_DISCOUNT_POLICY_ID`', 'NS-61, NS-62', '', '마케팅·전시 정의서'),
+ ('stat/render.py', '상품 판매 일 집계 `PRD_SALES_DAILY_STAT`을 읽는다', '상품 판매 일 집계 `PRD_SKU_SALES_DAILY_STAT`을 읽는다', 'NS-30', '', '운영 기반 테이블 이름 PDF'),
+ ('prd/data.py', '`STATUS_CHANGE_REASON_CD`, `CHANGE_REASON_DESC`', '`STATUS_CHANGE_REASON_CD`, `STATUS_CHANGE_REASON_CN`', 'NS-88, NS-89', '상품 정의서 확인 사항 (시스템 상태 이력 칸)', '상품 정의서'),
+ ('pay/render.py', '<code>PG_CODE_VAL</code>', '<code>PG_CODE_RAW_VAL</code>', 'NS-66, NS-67', '', '결제 정의서 목차'),
+ ('policy/prd_content.py', '6개(`SALE_SUSPEND_REASON`)', '6개(`SALE_SUSPENSION_REASON`)', 'NS-53', '', '상품 정책명세'),
+ ('prd/data.py', '공통코드 `SALE_SUSPEND_REASON` 6개', '공통코드 `SALE_SUSPENSION_REASON` 6개', 'NS-53', '', '상품 정의서'),
+ ('prd/data.py', '그룹 `SALE_SUSPEND_REASON` 6개', '그룹 `SALE_SUSPENSION_REASON` 6개', 'NS-53', '상품 정의서 확인 사항', '상품 정의서'),
+ ('sys/data.py', '판매 중지 사유 `SALE_SUSPEND_REASON`(상품 PC-346 A)', '판매 중지 사유 `SALE_SUSPENSION_REASON`(상품 PC-346 A)', 'NS-53', '', '운영 기반 정의서'),
+ ('inv/data.py', '상품 그룹 `PREORDER_SUSPEND_REASON`(입고 지연', '상품 그룹 `PREORDER_SUSPENSION_REASON`(입고 지연', 'NS-53', '', '재고 정의서'),
+ ('inv/cmm.py', '예약 중지 사유는 상품 `PREORDER_SUSPEND_REASON`(1142)', '예약 중지 사유는 상품 `PREORDER_SUSPENSION_REASON`(1142)', 'NS-53', '', '재고 공통코드 PDF'),
+ ('policy/common_content.py', '`WITHDRAWAL_RESTRICTION`(1090, 주문)', '`CONSUMER_WITHDRAWAL_RESTRICTION`(1090, 주문)', 'NS-53', '같은 줄의 `PREORDER_SUSPEND_REASON`(1142)도 `PREORDER_SUSPENSION_REASON`으로', '운영 기반 정책명세'),
+ ('wms/core_review.py', '`INV_STOCK.LOCATION_ID`', '`INV_STOCK.WAREHOUSE_LOCATION_ID`', 'NS-73, NS-74', '결정 원문(창고 WC-135 반영 칸)이라 원본은 고치지 않는다. 공급·정산 정책명세에 보이는 문장만 `policy/wms_content.py` `_p4()` 같은 표시 변환으로 바꿀 수 있을 때 반영하고, 아니면 그대로 두고 사용자에게 보고', '공급·정산 정책명세'),
+ ('wms/core_review.py', '`SCM_LOCATION` ', '`SCM_WAREHOUSE_LOCATION` ', 'NS-46', '위와 같음 (결정 원문). 같은 문단의 `SCM_STOCKTAKE_LINE` `BOOK_QTY`는 4차 테이블이라 그대로', '공급·정산 정책명세'),
+]
+supp = []
+for n, (f, a, b, dec, cond, out) in enumerate(DESC_FIX, 1):
+    t = git('tools/pdfgen/' + f); k = t.count(a); assert k >= 1, (f, a)
+    supp.append(dict(zip(SF, [f'TEXT:{n:02d}', '설명·참조 문구', _S2, 'tools/pdfgen/' + f, ', '.join(str(i + 1) for i, l in enumerate(t.split('\n')) if a in l), a, b, str(k), dec, cond, out,
+                              '기존 결정 반영 누락 보완', '미반영 (2026-12-21 교차 검증에서 남은 옛 이름)'])))
+SCREEN = [  # (키, 담당, 대상, 기존, 확정, 근거, 조건, 반영 상태)
+ ('SCREEN:01', '2번 (설계 원본·시드) + 6번 (관리자 앱)', 'tools/pdfgen/adm/data.py MENUS (PRD_STYLE), V13 시드 SYS_ADMIN_PERMISSION.MENU_NM, frontend/admin/src/config/menu.ts, pages/products/StyleListPage.tsx', '상품 등록·검수', '상품 등록·심사', 'NS-115',
+  '메뉴 이름과 쪽 제목만. 상품 사진·영상 검수, 입고 검수, 알림 문구 검수는 그대로', '미반영'),
+ ('SCREEN:02', '6번 (관리자 앱)', 'frontend/admin/src/pages/payments/PaymentDetailPage.tsx', '취소 처리 중', '환불 처리 중 금액', 'NS-115',
+  '조건부: 표시 금액이 `REFUND_PENDING_AMT`(확정 논리명 "환불 처리 중 금액", NS-66)일 때만. 2026-12-21 확인: 같음', '6번 세션 작업 폴더에 반영됨 (커밋 전, 다시 작업하지 않음)'),
+ ('SCREEN:03', '6번 (관리자 앱)', 'frontend/admin/src/pages/payments/PaymentDetailPage.tsx', '취소 가능 잔액', '환불 가능 잔액', 'NS-115',
+  '조건부: 표시 금액이 `REFUNDABLE_AMT`(승인 − PG 취소 누계 − 환불 처리 중 − PG 밖 환불, 확정 논리명 "환불 가능 잔액")일 때만. 2026-12-21 확인: 같음', '6번 세션 작업 폴더에 반영됨 (커밋 전, 다시 작업하지 않음)'),
+ ('SCREEN:04', '6번 (관리자 앱)', 'frontend/admin/src/pages/dashboards/OrdersDashboard.tsx', '철회 반품 확인 (주문 상품)', '청약철회 반품 확인 (주문 상품)', 'NS-115', '', '6번 세션 작업 폴더에 반영됨 (커밋 전, 다시 작업하지 않음)'),
+]
+for k, own, tgt, a, b, dec, cond, st in SCREEN:
+    supp.append(dict(zip(SF, [k, '화면 문구', own, tgt, '', a, b, '1', dec, cond, '관리자 앱 화면, 관리자 메뉴얼·태그 트리(해당 쪽)', '추가 승인 (NS-115)', st])))
+EXIST_SCREEN = [  # 기존 승인 문구가 반영 목록에 있는지 (2026-12-21 확인)
+ ('CHECK:01', '결제 환불 문맥 전체 취소 → 전체 환불', 'CODE:101678 한글명 (NS-71 화면 글자). 1차 목록에서 빠져 2차 정정에서 넣음'),
+ ('CHECK:02', '결제 환불 문맥 부분 취소 → 부분 환불', 'CODE:101679 한글명 (NS-71 화면 글자). 같은 표의 101677 취소 처리 중 → 환불 처리 중도 함께 넣음'),
+ ('CHECK:03', '고객 철회 반품 → 고객 청약철회 반품', 'CODE:102279 한글명 (NS-76 화면 글자). 1차 목록에서 빠져 2차 정정에서 넣음. 관리자 반품 확인 창 제목은 6번 세션 작업 폴더에 반영됨'),
+ ('CHECK:04', '상품 등록·수정 검수 → 상품 등록·수정 심사', '1차 목록에 있음: CODE_GROUP:1084 그룹 한글명, CODE:100613·100616 한글명, `PRD_STYLE.REGISTRATION_STATUS_CD`·`PENDING_REVISION_JSON` 논리명 (NS-57·NS-98·NS-110)'),
+]
+for k, what, res in EXIST_SCREEN:
+    assert all(ROW[x]['변경 속성'] for x in re.findall(r'CODE(?:_GROUP)?:\d+', res)), k
+    supp.append(dict(zip(SF, [k, '기존 승인 문구 확인', '', '', '', what.split(' 문맥 ')[-1].split(' → ')[0], what.split(' → ')[-1], '', 'NS-71, NS-76, NS-98', res, '', '확인 (목록 포함 여부)', '목록 대상은 위 공통코드 행으로 관리'])))
+GEN = [
+ ('GEN:01', 'tools/pdfgen/ddl/codes.py', '복합 CHECK에서 긍정 IN 조건과 부정 NOT IN·<> 조건을 나누고, 제외 값을 허용 코드 시드 후보·CHECK 표시 Y 판정에 쓰지 않는다. AND·OR 복합 조건을 확인한다',
+  '회원 직권 탈퇴 사유 3개(101041·101042·101052, 그룹 1050) 유지, `MBR_MEMBER.WITHDRAWAL_REASON_CD` CHECK 표시 N 유지, 공통코드 값 1,923·CHECK 표시 결과가 지금과 같아야 함'),
+ ('GEN:02', 'tools/pdfgen/util/mysql.py', '정렬 보존 예외를 컬럼 이름만이 아니라 (테이블명, 컬럼명) 조합으로 찾는다',
+  '승인된 예외 14개 유지, 다른 테이블의 같은 이름 칸에 예외가 번지지 않음, 실제 정렬 변경 0, 생성 DDL이 지금과 같아야 함'),
+]
+for k, f, what, keep in GEN:
+    supp.append(dict(zip(SF, [k, '생성기 기술 보완', '2번 (생성기)', f, '', '', what, '', '기술 보완 (새 명명 결정 아님)', keep, '없음 (출력이 바뀌지 않아야 함)', '기술 보완', '미반영'])))
 
 # ---------------------------------------------------------------- 기준 범위 확정 집계 (2026-12-21 정정, orig/88)
 assert cons == 501, cons  # 두 세션 공통 494 + 1번만 3 + 2번만 4
@@ -425,10 +582,33 @@ for d in items:
     if d['대상 종류'] in ('컬럼', '공통 컬럼'): fin_by_target[(d['확정 테이블명'], d['확정 컬럼명'])].add(d['확정 논리명'])
 assert all(len(v) == 1 for v in fin_by_target.values())
 
+# ---------------------------------------------------------------- 이전 판(v1)과 비교한 기록 유형 (2026-12-21 2차)
+V1_DIR = 'archive/v1_2026-12-21_804a3632'
+V1_SHA = '804a363202a2044b38301468758661766c74446aacca9bec1ecac40e0fba6e1f'
+_v1p = os.path.join(ROOT, 'docs', 'db', 'naming', V1_DIR, 'approved_changes.json')
+import hashlib  # noqa: E402
+assert hashlib.sha256(open(_v1p, 'rb').read()).hexdigest() == V1_SHA, '이전 판 보존본이 바뀜'
+V1 = json.load(open(_v1p, encoding='utf-8'))
+V1R = {d['키']: (sec, d) for sec in ('approved', 'linked', 'pending') for d in V1[sec]}
+FIXA = {'제약 식': '기존 승인 기록 정정 (식 변경 표시 누락)', '생성 컬럼 식': '기존 승인 기록 정정 (식 변경 표시 누락)',
+        '테이블 논리명': '기존 결정 반영 누락 보완 (테이블 논리명)', '한글명': '기존 결정 반영 누락 보완 (공통코드 한글명, NS-71·NS-76 화면 글자)',
+        '설명 (이름 연계)': '기존 결정 반영 누락 보완 (설명 안의 확정 이름)', '영문명': '추가 승인 (NS-114)'}
+def classify(d, sec):
+    if d['키'] not in V1R:
+        k = [FIXA[a] for a in d['변경 속성'] if a in FIXA]
+        return ', '.join(dict.fromkeys(k)) if k else '신규 반영 대상'
+    old = V1R[d['키']][1]; k = [FIXA[a] for a in d['변경 속성'] if a not in old['변경 속성'] and a in FIXA]
+    if d['그룹 ID'] != old['그룹 ID']: k.insert(0, '기존 승인 기록 정정 (그룹 ID)')
+    base = {'approved': '기존 승인 유지', 'linked': '연계 반영', 'pending': '보류 유지'}[sec]
+    return ', '.join(dict.fromkeys([base] + k)) if k else base
+for sec, rows_ in (('approved', items), ('linked', linked), ('pending', pending)):
+    for d in rows_: d['기록 유형'] = classify(d, sec)
+assert not [k for k in V1R if k not in {d['키'] for d in items + linked + pending}], '이전 판 키가 사라짐'
+
 # ---------------------------------------------------------------- 집계
 def cnt(pred): return collections.Counter(d['소속 도메인'] for d in items if pred(d))
 dom_order = ['회원', '상품', '주문', '결제', '재고', '배송', '공급·정산', '운영 기반']
-TAB = cnt(lambda d: d['대상 종류'] == '테이블'); PHY = cnt(lambda d: '컬럼 물리명' in d['변경 속성'])
+TAB = cnt(lambda d: '테이블명' in d['변경 속성']); PHY = cnt(lambda d: '컬럼 물리명' in d['변경 속성'])
 BIZ = cnt(lambda d: d['대상 종류'] == '컬럼' and '논리명' in d['변경 속성']); COM = cnt(lambda d: d['대상 종류'] == '공통 컬럼' and '논리명' in d['변경 속성'])
 summary = {
     '도메인별': [{'도메인': k, '테이블명 변경': TAB[k], '컬럼 물리명 변경': PHY[k], '업무 논리명 변경': BIZ[k], '공통 논리명 변경': COM[k]} for k in dom_order],
@@ -448,6 +628,20 @@ summary = {
     '기존 테이블 → 신규 테이블 FK': [{'테이블': t, '제약': n, '확정 이름': f} for t, n, f in XFK],
     'CHECK 표시 기존 범위 반영 뒤': {'Y': FLAG_AFTER[0], 'N': FLAG_AFTER[1]},
 }
+cons_rows = [d for d in items if d['대상 종류'] in ('제약', '인덱스')]
+summary['버전'] = 'v2 (2026-12-21 2차 정정)'
+summary['고유 대상 수'] = {'승인': len(items), '연계 반영': len(linked), '보류': len(pending)}
+summary['변경 속성 수'] = {'승인': sum(len(d['변경 속성']) for d in items), '연계 반영': sum(len(d['변경 속성']) for d in linked)}
+summary['기록 유형별'] = dict(collections.Counter(d['기록 유형'] for d in items + linked + pending))
+summary['식 변경 분류'] = {'이름만 변경 (제약·인덱스)': sum(1 for d in cons_rows if d['변경 속성'] == ['제약 이름']),
+                       '이름과 식 변경 (제약·인덱스)': sum(1 for d in cons_rows if d['변경 속성'] == ['제약 이름', '제약 식']),
+                       '이름 유지·식 변경 (제약·인덱스)': sum(1 for d in cons_rows if d['변경 속성'] == ['제약 식']),
+                       '연계 FK 이름과 식 변경': sum(1 for d in linked if d['변경 속성'] == ['제약 이름', '제약 식']),
+                       '생성 컬럼 식 변경': sum(1 for d in items if '생성 컬럼 식' in d['변경 속성']),
+                       '복수 속성 행 (전체)': sum(1 for d in items if len(d['변경 속성']) > 1)}
+summary['테이블'] = {'테이블명 변경': sum(1 for d in items if '테이블명' in d['변경 속성']), '테이블 논리명 변경': sum(1 for d in items if '테이블 논리명' in d['변경 속성']),
+                  '둘 다': sum(1 for d in items if {'테이블명', '테이블 논리명'} <= set(d['변경 속성'])), '테이블 행': sum(1 for d in items if d['대상 종류'] == '테이블')}
+summary['스키마 밖 보완'] = dict(collections.Counter(x['유형'] for x in supp))
 summary['합계'] = {k: sum(r[k] for r in summary['도메인별']) for k in ('테이블명 변경', '컬럼 물리명 변경', '업무 논리명 변경', '공통 논리명 변경')}
 summary['합계']['논리명 변경 전체'] = summary['합계']['업무 논리명 변경'] + summary['합계']['공통 논리명 변경']
 
@@ -459,9 +653,10 @@ def main(out):
     dirty = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain', '--', 'db/migration', 'backend', 'frontend', 'tools/pdfgen'], capture_output=True, text=True).stdout.splitlines()
     now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     data = {'설명': '1차 명명 통합 변경 목록 (명명 NS-113). 결정 기록이 승인 근거이고 이 파일은 그 파생 자료다. 손으로 고치지 않는다.',
-            '생성 시각': now, '기준 커밋': BASE, '생성 때 HEAD': head,
-            '유효 결정': 'NS-1~NS-113 (NS-57은 NS-110으로 확정, 검토 원문은 근거 아님) + 실제 반영 준비 승인 2026-12-21 (집계 정정·연계 적용, orig/88)',
-            '집계': summary, 'approved': items, 'linked': linked, 'pending': pending}
+            '버전': 'v2', '이전 판': {'경로': 'docs/db/naming/' + V1_DIR, 'SHA-256': V1_SHA, '커밋': '217cd01b'},
+            '생성 시각': now, '기준 커밋': BASE, '기존 86개 범위 판정 커밋': SCOPE86_REF, '실제 반영 출발 커밋': '217cd01b', '생성 때 HEAD': head,
+            '유효 결정': 'NS-1~NS-115 (NS-57은 NS-110으로 확정, 검토 원문은 근거 아님) + 실제 반영 준비 승인 2026-12-21 (집계 정정·연계 적용, orig/88) + 2차 정정 2026-12-21 (기록 정정·반영 누락 보완·추가 승인, orig/89)',
+            '집계': summary, 'approved': items, 'linked': linked, 'pending': pending, 'supplements': supp}
     jp = os.path.join(out, 'approved_changes.json')
     with open(jp, 'w', encoding='utf-8') as fh: json.dump(data, fh, ensure_ascii=False, indent=1)
     sha = hashlib.sha256(open(jp, 'rb').read()).hexdigest()
@@ -471,6 +666,25 @@ def main(out):
         with open(os.path.join(out, name), 'w', encoding='utf-8-sig', newline='') as fh:
             w = csv.writer(fh, delimiter='\t'); w.writerow(F)
             for d in rows_: w.writerow([', '.join(d[f]) if isinstance(d[f], list) else d[f] for f in F])
+    with open(os.path.join(out, 'supplement_changes.tsv'), 'w', encoding='utf-8-sig', newline='') as fh:
+        w = csv.writer(fh, delimiter='\t'); w.writerow(SF)
+        for d in src['supplements']: w.writerow([d[f] for f in SF])
+    # 이전 판(v1)과 칸 단위 차이 (기록 유형 칸은 v2에서 새로 둔 분류라 뺀다)
+    newr = {d['키']: (sec, d) for sec in ('approved', 'linked', 'pending') for d in src[sec]}
+    fmt = lambda v: ', '.join(v) if isinstance(v, list) else (v or '')
+    diff_rows = []
+    for k, (sec, d) in newr.items():
+        if k not in V1R: diff_rows.append([k, sec, '추가', '', '', fmt(d['변경 속성'])]); continue
+        o = V1R[k][1]
+        for f in F:
+            if f == '기록 유형': continue
+            if fmt(o.get(f, '')) != fmt(d[f]): diff_rows.append([k, sec, '변경', f, fmt(o.get(f, '')), fmt(d[f])])
+    for k, (sec, d) in V1R.items():
+        if k not in newr: diff_rows.append([k, sec, '삭제', '', fmt(d['변경 속성']), ''])
+    with open(os.path.join(out, 'approved_changes_diff_v1_v2.tsv'), 'w', encoding='utf-8-sig', newline='') as fh:
+        w = csv.writer(fh, delimiter='\t'); w.writerow(['키', '목록', '구분', '칸', '이전 값 (v1)', '새 값 (v2)'])
+        for r in diff_rows: w.writerow(r)
+    DIFFC = collections.Counter((r[2], r[3]) for r in diff_rows)
     for name, rows_ in tsv:  # JSON ↔ TSV 대조 (칸 전체)
         rows = list(csv.reader(open(os.path.join(out, name), encoding='utf-8-sig'), delimiter='\t'))[1:]
         assert len(rows) == len(rows_), name
@@ -480,7 +694,8 @@ def main(out):
     h = s['합계']; sc = s['공통코드 값 수']
     dirty_line = (f'작업 폴더에 커밋되지 않은 파일 {len(dirty)}개가 있었으나 생성기는 작업 폴더를 읽지 않는다(모든 입력은 `git show {BASE}`).' if dirty
                   else '생성 때 작업 폴더에 커밋되지 않은 구현 파일이 없었다.')
-    readme = f"""# 1차 명명 통합 변경 목록
+    fi = s['식 변경 분류']; tb_ = s['테이블']; ru = s['기록 유형별']; su = s['스키마 밖 보완']
+    readme = f"""# 1차 명명 통합 변경 목록 (v2)
 
 명명규칙 결정 기록(`tools/pdfgen/naming/build.py` → `docs/pdf/결정/명명규칙결정/명명규칙_결정기록.pdf`)이 승인의 유일한 근거다.
 이 폴더의 파일은 그 결정 기록과 기준 커밋 스키마에서 생성한 파생 자료이고, 손으로 고치지 않는다 (명명 NS-113).
@@ -492,23 +707,36 @@ python3 tools/pdfgen/naming/changes.py docs/db/naming
 ```
 
 - 생성 시각: {now}
-- `approved_changes.json` SHA-256: `{sha}`
-- **통합 기준 커밋: `{BASE}`** (2026-12-21 확정, 기능·스키마 기준. 2번·3번·6번 세션은 이 커밋의 V 파일을 "현재 값"으로 본다)
+- `approved_changes.json` SHA-256: `{sha}` (v2)
+- 이전 판 v1: `{V1_DIR}/approved_changes.json`, SHA-256 `{V1_SHA}` (커밋 `217cd01b`). 보존본은 고치지 않고, 생성기가 SHA-256을 확인한다.
+- **통합 기준 커밋: `{BASE}`** (기능·스키마 기준). 기존 86개 범위 판정: `{SCOPE86_REF}`. 실제 반영 출발 커밋: `217cd01b`.
 - 기준 커밋 스키마: 테이블 {len(TA)} = 기존 범위 {len(T)} + 신규 {len(NEW_T)} ({', '.join(NEW_T)})
-- 기존 86개 범위: 테이블 86, 컬럼 2,628, 공통코드 그룹 284·값 1,826·사용 컬럼 532. 범위(어느 테이블·코드 ID가 기존인가)는 이전 기준 `{SCOPE86_REF}`로 판정하고, 현재 값은 모두 `{BASE}`에서 읽는다. 두 커밋 사이 기존 86개 테이블의 컬럼·인덱스·한글명은 같다.
-- 생성 때 HEAD: `{head}`. {dirty_line}
-- 입력: 결정 기록 표(NS-27~NS-113)와 기준 커밋의 `db/migration` V1~V12·V18 이후(`git show`).
-- 유효 결정: NS-1~NS-113 (NS-57은 근거로 쓰지 않고 NS-110이 확정). 집계 정정과 연계 적용은 2026-12-21 실제 반영 준비 승인(`tools/pdfgen/naming/orig/88_실제반영_통합관리_지시.md`, 결정 기록 원문 장)이고 새 결정 번호가 아니다.
+- 생성 때 HEAD: `{head}`. {dirty_line} 정렬 규칙·약어 사전(`util/mysql.py`)도 기준 커밋 판을 읽는다.
+- 유효 결정: NS-1~NS-115 (NS-57은 근거로 쓰지 않고 NS-110이 확정). 집계 정정과 연계 적용(2026-12-21, `orig/88`), 2차 정정(2026-12-21, `orig/89`)은 실제 반영 관리 지시이고, 새 명명 결정은 NS-114(코드 102775 영문명)·NS-115(관리자 화면 문구 4개)뿐이다.
 
 ## 파일
 
 | 파일 | 내용 |
 |---|---|
-| `approved_changes.json` | 원본. `approved`(기존 86개 테이블 반영 대상), `linked`(최신 91개 범위 신규 테이블 연계 적용), `pending`(제외·보류), `집계` |
-| `approved_changes.tsv` | JSON `approved` + `linked`를 표로 (`적용 범위` 칸으로 구분) |
+| `approved_changes.json` | 원본. `approved`(기존 86개 테이블 반영 대상), `linked`(신규 테이블 연계 반영), `pending`(제외·보류), `supplements`(스키마 밖 보완), `집계` |
+| `approved_changes.tsv` | JSON `approved` + `linked`를 표로 (`적용 범위`·`기록 유형` 칸으로 구분) |
 | `pending_changes.tsv` | JSON `pending`을 표로 |
+| `supplement_changes.tsv` | JSON `supplements`를 표로: 설계 설명·정책명세의 확정 참조 이름, 관리자 화면 문구, 생성기 기술 보완 |
+| `approved_changes_diff_v1_v2.tsv` | v1과 v2의 칸 단위 차이 (키, 목록, 추가·변경·삭제, 칸, 이전 값, 새 값) |
+| `{V1_DIR}/` | v1 보존본 (JSON·TSV·README) |
 
-한 행 = 한 변경 대상이다. 같은 칸의 물리명·논리명·길이 변경은 한 행의 `변경 속성`에 모은다. 찾는 키는 테이블·컬럼·그룹 ID·코드 ID·(TABLE_NM, COLUMN_NM)이다. 같은 옛 이름이 다른 테이블에서는 그대로인 경우가 있어 문자열 일괄 치환을 쓰지 않는다.
+한 행 = 한 변경 대상이다. 같은 대상의 여러 속성(물리명·논리명·길이·식·영문명)은 한 행의 `변경 속성`에 모은다. 그래서 고유 대상 수와 변경 속성 수를 따로 센다. 찾는 키는 테이블·컬럼·그룹 ID·코드 ID·(TABLE_NM, COLUMN_NM)이다. 문자열 일괄 치환을 쓰지 않는다.
+
+## v2 (2026-12-21 2차 정정) 요약
+
+- 고유 대상: 승인 {s['고유 대상 수']['승인']:,}, 연계 반영 {s['고유 대상 수']['연계 반영']}, 보류 {s['고유 대상 수']['보류']} (v1: 2,396 / 15 / 35)
+- 변경 속성: 승인 {s['변경 속성 수']['승인']:,}, 연계 반영 {s['변경 속성 수']['연계 반영']}
+- 기록 유형: {', '.join(f'{k} {v}' for k, v in ru.items())}
+- 기존 승인 기록 정정: 회원 직권 탈퇴 사유 3개(101041·101042·101052) 그룹 ID 1123 → 1050 (1123 그룹은 없음, 시드 값은 그대로), 제약·인덱스와 생성 컬럼의 식 변경 표시 누락, 공통코드 집계 범위 설명
+- 기존 결정 반영 누락 보완: 테이블 한글 논리명 {tb_['테이블 논리명 변경']}개(NS-28·NS-30·NS-33·NS-38·NS-43·NS-46), 공통코드 한글명 4개(NS-71·NS-76 "화면 글자"), 공통코드 설명 안의 확정 이름 10개(9개는 이름 연계, 101792는 빠진 곳)
+- 추가 승인: 코드 102775 영문명 `DLV_WAYBILL` → `DLV_SHIPMENT_WAYBILL` (NS-114, 같은 코드 행에 속성만 더함), 관리자 화면 문구 4개 (NS-115, `supplement_changes.tsv`)
+- 스키마 밖 보완 `supplements`: {', '.join(f'{k} {v}' for k, v in su.items())}. 스키마 구조 변경과 따로 관리한다.
+- v1 → v2 차이 행: {len(diff_rows)} ({', '.join(f'{a} {b or "행"} {n}' for (a, b), n in sorted(DIFFC.items(), key=lambda x: -x[1])[:12])})
 
 ## 기존 86개 테이블 반영 대상
 
@@ -517,48 +745,33 @@ python3 tools/pdfgen/naming/changes.py docs/db/naming
 {tbl}
 | 합계 | {h['테이블명 변경']} | {h['컬럼 물리명 변경']} | {h['업무 논리명 변경']} | {h['공통 논리명 변경']} |
 
-- 컬럼 논리명 변경 전체: {h['논리명 변경 전체']:,}
-- 변경 속성 전체: {s['변경 속성 전체']:,} / 목록 행 = 고유 변경 대상: {s['목록 행 (= 고유 변경 대상)']:,}
+- 컬럼 논리명 변경 전체: {h['논리명 변경 전체']:,} (테이블 한글 논리명 {tb_['테이블 논리명 변경']}개와 따로 센다)
+- 테이블: 이름 변경 {tb_['테이블명 변경']}, 한글 논리명 변경 {tb_['테이블 논리명 변경']} (둘 다 {tb_['둘 다']}), 테이블 행 {tb_['테이블 행']}
 - 대상 종류별 행: {', '.join(f'{k} {v}' for k, v in s['대상 종류별'].items())}
 - 속성별: {', '.join(f'{k} {v}' for k, v in s['변경 속성별'].items())}
-- 제약·인덱스: 이름 변경 {s['제약·인덱스 이름 변경']} (두 세션 공통 494, 1번 세션만 3, 2번 세션만 4), 이름은 그대로이고 식만 변경 {s['제약·인덱스 식만 변경']}
-- 길이 변경 {s['길이 변경']['기존 86개 승인']} (NS-100 13, NS-76 2)
-- 정렬 보존 예외 {s['정렬 보존 예외']}개 (변경이 아니라 지금 정렬을 지키는 항목, 정렬 변경 0)
-- 공통코드 값 수: 기준 {sc['기준']:,} → 반영 뒤 {sc['기존 범위 반영 뒤']:,} (회원 직권 탈퇴 사유 3개 추가)
-- CHECK 표시: 반영 뒤 Y {s['CHECK 표시 기존 범위 반영 뒤']['Y']}, N {s['CHECK 표시 기존 범위 반영 뒤']['N']} (NS-101 정정 5개)
+- 제약·인덱스 이름 변경 {s['제약·인덱스 이름 변경']} + 연계 2 = 503. 식 변경 분류: 이름만 {fi['이름만 변경 (제약·인덱스)']}, 이름과 식 {fi['이름과 식 변경 (제약·인덱스)']}, 이름 유지·식 변경 {fi['이름 유지·식 변경 (제약·인덱스)']}, 연계 FK 이름과 식 {fi['연계 FK 이름과 식 변경']}, 생성 컬럼 식 {fi['생성 컬럼 식 변경']}. 식 변경은 모두 승인된 컬럼명·참조 부모·코드값을 따른 것이고 제약의 업무 의미는 그대로다 (`제약 식 변경` 칸에 이유).
+- 식 판정: 기준 커밋 식에 승인 결정(그 테이블 컬럼명, 참조 부모 테이블·컬럼, 식에 쓰인 칸의 공통코드 그룹 값, 업무 참조 유형·상태 이력 대상 값의 테이블명)을 적용해 달라지면 식 변경. 사용 컬럼 매핑이 없는 배송 상태 이력 이전·이후 상태 칸은 출고 요청·출고 상태 그룹(1243·1252)을 쓴다.
+- 길이 변경 {s['길이 변경']['기존 86개 승인']} (NS-100 13, NS-76 2), 정렬 보존 예외 {s['정렬 보존 예외']}개 (정렬 변경 0)
+- 공통코드 값 수: 기존 범위 {sc['기준']:,} → {sc['기존 범위 반영 뒤']:,} (직권 탈퇴 사유 3개 추가). 클레임 제외 최신 범위 1,830 (= 1,829 + 신규 배송지 정책값 100564). 91개 테이블 최신 범위 {sc['최신 범위 반영 뒤']:,} (= 1,830 + 클레임 93). 1,829와 1,830의 차이는 100564를 넣는지에 따른 범위 차이다.
+- 기존 범위: 그룹 284, 사용 컬럼 매핑 532, CHECK 표시 반영 뒤 Y {s['CHECK 표시 기존 범위 반영 뒤']['Y']} / N {s['CHECK 표시 기존 범위 반영 뒤']['N']} (NS-101 정정 5개)
 
-## 신규 테이블 연계 적용 (최신 91개 범위)
+## 신규 테이블 연계 반영 (최신 91개 범위)
 
 기존 결정을 신규 테이블에 잇는 것만 승인했다. 행 {s['연계 적용 행']}: {', '.join(f'{k} {v}' for k, v in s['연계 적용 속성별'].items())}.
-- 공통 컬럼 논리명 12 (NS-93), 결제→클레임 FK 이름 2 (NS-66 컬럼 이름을 따름), `CLM_CLAIM_SETTLEMENT.PII_RETENTION_REASON_CD` `VARCHAR(30)` → `VARCHAR(40)` 1 (보유 사유 그룹 1007을 기존 칸과 같이 씀, NS-100)
-- 제약·인덱스 이름은 기존 501 + 연계 2 = 503.
-- 연계 행의 현재 값은 기준 커밋 `{BASE}` 기준이다.
-- 기존 테이블이 신규 테이블을 가리키는 FK {len(s['기존 테이블 → 신규 테이블 FK'])}개: 결제→클레임 2개는 위 연계 이름 변경, `FK_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID`는 규칙대로 지어도 이름이 같아 변경 없음.
-- 공통코드 값: 기준 커밋 최신 범위 {sc['기준 커밋 최신 범위']:,} (기존 1,826 + 신규 {sc['기준 커밋 신규 값 수']}: 배송지 정책값 100564 1 + 클레임 V27 93) → 반영 뒤 {sc['최신 범위 반영 뒤']:,} (기존 범위 3개 추가). 기준 커밋에서 회원 정책값 5개의 정렬 순번이 100564 때문에 밀렸으나 명명 변경과 무관하다.
-- CHECK 표시(반영 전, 최신 범위): Y {s['CHECK 표시 기준 커밋 최신 범위 (반영 전)']['Y']}, N {s['CHECK 표시 기준 커밋 최신 범위 (반영 전)']['N']} / {s['CHECK 표시 기준 커밋 최신 범위 (반영 전)']['행']}행. 신규 범위 표시는 명명 변경 대상이 아니다.
+- 공통 컬럼 논리명 12 (NS-93), 결제→클레임 FK 이름과 식 2 (NS-66 컬럼 이름 `SOURCE_CLAIM_ID`를 따름), `CLM_CLAIM_SETTLEMENT.PII_RETENTION_REASON_CD` 길이 1 (NS-100)
+- `FK_MBR_MEMBER_DETAIL_DEFAULT_DELIVERY_ADDRESS_ID`는 규칙대로 지어도 이름이 같아 변경 없음.
 
 ## 제외·보류 ({s['승인 밖 항목']}행)
 
-{', '.join(f'{k} {v}' for k, v in s['승인 밖 종류별'].items())}
-- 신규 테이블 5개 자체의 테이블·업무 컬럼 명명은 승인 범위 밖이다.
-- 정책값 100564 `DELIVERY_ADDRESS_MAX_COUNT`는 회원 C-311 A의 새 값이라 명명 변경 61행·정책 키 29개에 넣지 않는다.
-- 후속 차수 참조 컬럼 25, 1차에 쓰지 않는 약어 4는 해당 차수 때 적용한다.
+{', '.join(f'{k} {v}' for k, v in s['승인 밖 종류별'].items())}. 신규 테이블 5개 자체 업무 명명, 정책값 100564, 후속 차수 참조 컬럼 25, 1차에 쓰지 않는 약어 4.
 
 ## 상태
 
-- 반영 상태: 모두 **미반영**. 설계, DDL·시드, 백엔드, 프론트엔드, DB 무결성 검증, 회귀 시험 모두 아직 하지 않았다.
-- 검증 상태: 생성기가 결정 기록·기준 스키마와 대조한 것만 완료다(키 중복, 같은 대상의 다른 최종 이름, 바뀌지 않는 행, 확정 제약 이름 중복과 64자, 제약 501·공통코드 값 1,829·CHECK 표시 504/28, 연계 15건, JSON ↔ TSV 칸 전체).
-- 회원 인덱스 `IX_MBR_MEMBER_DETAIL_MBR_NM_MOB_PHN_NUMBER_LST_4_DGT_HASH`의 최종 이름은 승인 약어와 DDL 생성기 결과를 대조해 검증한다.
-
-## 실제 반영 전 선행 조건
-
-- (완료) 클레임·회원 배송지·주문 조회 작업 커밋과 기준 커밋 확정: `{BASE}`.
-- `util/mysql.py`에 승인된 약어(NS-31 `SDCH_ID`, NS-56 `SDCT`·`CV`, NS-60 `ACB_OISH_ID`, NS-69 `MCR_ADMIN_USER_ID`·`SOURCE_SRI_ID`, NS-85 `SDC_BY_ADMIN_USER_ID`·`CRQC_BY_ADMIN_USER_ID`)와 정렬 예외 14개를 먼저 넣는다.
-- 시드 생성기 `ddl/codes.py`가 합쳐진 CHECK의 허용 값을 읽도록 고친다 (값 추출과 CHECK 표시 판정을 따로 시험).
-- 공통코드 검증은 `CODE_ID`별로 승인된 칸만 "확정값과 같음", 나머지(그룹 ID, 코드 ID, 정렬, ATTR, 정책값·단위·허용 범위, 수정 가능 여부)는 "이전과 같음"으로 본다.
+- 반영 상태: v1 항목은 2번 세션이 반영 중이고(2026-12-21 교차 검증, 커밋 전), v2에서 더한 항목은 **미반영**이다. 이 목록 커밋은 구현 완료가 아니다.
+- 검증 상태: 생성기가 결정 기록·기준 스키마와 대조한 것만 완료(키 중복, 같은 대상의 다른 최종 이름, 바뀌지 않는 행, 확정 제약 이름 중복과 64자, 제약 501·공통코드 값 1,829·CHECK 표시 504/28, 연계 15건, v1 보존본 SHA-256, v1 키 유지, JSON ↔ TSV 칸 전체).
 """
     open(os.path.join(out, 'README.md'), 'w', encoding='utf-8').write(readme)
-    print(json.dumps(summary, ensure_ascii=False, indent=1)); print('SHA-256', sha, now)
+    print(json.dumps(summary, ensure_ascii=False, indent=1)); print('SHA-256', sha, now, '차이 행', len(diff_rows))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,88 @@
+﻿키	목록	구분	칸	이전 값 (v1)	새 값 (v2)
+TABLE:SYS_ADMIN_PERMISSION_CHANGE_HIST	approved	변경	현재 논리명		관리자 권한 변경 이력
+TABLE:SYS_ADMIN_PERMISSION_CHANGE_HIST	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:SYS_RESERVED_KEY	approved	변경	현재 논리명		재사용 금지 값
+TABLE:SYS_EXTERNAL_VENDOR	approved	추가			테이블 논리명
+TABLE:SYS_BUSINESS_CALENDAR	approved	추가			테이블 논리명
+TABLE:SCM_LOCATION	approved	변경	현재 논리명		로케이션 (창고 안 선반 위치)
+TABLE:SCM_LOCATION	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:MBR_EXTERNAL_AUTHENTICATION_LOG	approved	변경	현재 논리명		회원 외부 인증 연동 로그 (본인인증·소셜)
+TABLE:MBR_EXTERNAL_AUTHENTICATION_LOG	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:PRD_SET_COMPONENT	approved	추가			테이블 논리명
+TABLE:PRD_STYLE_MEDIA	approved	추가			테이블 논리명
+TABLE:PRD_PRICE_CHANGE_REQUEST	approved	추가			테이블 논리명
+TABLE:PRD_PRICE_END_CHANGE	approved	변경	현재 논리명		가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상)
+TABLE:PRD_PRICE_END_CHANGE	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:PRD_DISPLAY_CONTENT_HIST	approved	변경	현재 논리명		상품 표시 내용 버전 이력 (표시·광고 기록)
+TABLE:PRD_SALES_DAILY_STAT	approved	변경	현재 논리명		SKU 일별 판매 집계
+TABLE:PRD_CATEGORY	approved	추가			테이블 논리명
+TABLE:PRD_BRAND	approved	추가			테이블 논리명
+TABLE:PRD_SEASON	approved	추가			테이블 논리명
+TABLE:PRD_COLOR	approved	추가			테이블 논리명
+TABLE:PAY_REFUND_REQUEST	approved	추가			테이블 논리명
+TABLE:PAY_PAYMENT_CANCEL	approved	변경	현재 논리명		결제 취소 (부분 취소·PG 밖 환불·차지백 포함)
+TABLE:PAY_PAYMENT_CANCEL	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:PAY_PAYMENT_CANCEL_DETAIL	approved	변경	현재 논리명		결제 취소 상세 (결제 취소와 1:1)
+TABLE:PAY_PAYMENT_CANCEL_DETAIL	approved	변경	변경 속성	테이블명	테이블명, 테이블 논리명
+TABLE:PAY_CASH_RECEIPT	approved	추가			테이블 논리명
+TABLE:DLV_SHIPMENT_REQUEST	approved	추가			테이블 논리명
+TABLE:DLV_WAYBILL	approved	변경	현재 논리명		출고 운송장 (택배 박스 1개에 붙인 송장 1장)
+TABLE:DLV_WAYBILL_ITEM	approved	변경	현재 논리명		출고 운송장 상품 (어느 박스에 무엇을 몇 개)
+TABLE:DLV_STATUS_HIST	approved	변경	현재 논리명		출고 요청·출고 상태 이력
+COLUMN:INV_STOCK_EXCEPTION.DIFFERENCE_QTY	approved	변경	제약 식 변경		컬럼
+COLUMN:INV_STOCK_EXCEPTION.DIFFERENCE_QTY	approved	변경	변경 속성	컬럼 물리명, 논리명	컬럼 물리명, 논리명, 생성 컬럼 식
+COLUMN:INV_STOCK_EXCEPTION.DIFFERENCE_QTY	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+COLUMN:ORD_ORDER.HOLD_YN	approved	변경	제약 식 변경		컬럼
+COLUMN:ORD_ORDER.HOLD_YN	approved	변경	변경 속성	논리명	논리명, 생성 컬럼 식
+COLUMN:ORD_ORDER.HOLD_YN	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+COLUMN:PAY_PAYMENT.PAYMENT_CANCEL_STATUS_CD	approved	변경	제약 식 변경		컬럼
+COLUMN:PAY_PAYMENT.PAYMENT_CANCEL_STATUS_CD	approved	변경	변경 속성	컬럼 물리명, 논리명	컬럼 물리명, 논리명, 생성 컬럼 식
+COLUMN:PAY_PAYMENT.PAYMENT_CANCEL_STATUS_CD	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+COLUMN:PAY_PAYMENT.PAYMENT_DISPLAY_STATUS_CD	approved	변경	제약 식 변경		컬럼·코드값
+COLUMN:PAY_PAYMENT.PAYMENT_DISPLAY_STATUS_CD	approved	변경	변경 속성	논리명	논리명, 생성 컬럼 식
+COLUMN:PAY_PAYMENT.PAYMENT_DISPLAY_STATUS_CD	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+COLUMN:PAY_PAYMENT.CANCELABLE_AMT	approved	변경	제약 식 변경		컬럼
+COLUMN:PAY_PAYMENT.CANCELABLE_AMT	approved	변경	변경 속성	컬럼 물리명, 논리명	컬럼 물리명, 논리명, 생성 컬럼 식
+COLUMN:PAY_PAYMENT.CANCELABLE_AMT	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+COLUMN:DLV_SHIPMENT_REQUEST.SHIP_DUE_DT	approved	변경	제약 식 변경		컬럼
+COLUMN:DLV_SHIPMENT_REQUEST.SHIP_DUE_DT	approved	변경	변경 속성	논리명	논리명, 생성 컬럼 식
+COLUMN:DLV_SHIPMENT_REQUEST.SHIP_DUE_DT	approved	변경	비고		생성 컬럼 식은 승인된 이름·코드값만 바뀌고 계산 뜻은 그대로
+CONSTRAINT:SYS_NOTIFICATION_SEND.CK_SYS_NOTIFICATION_SEND_BUSINESS_REF_TYPE_CD	approved	추가			제약 식
+CONSTRAINT:DLV_STATUS_HIST.CK_DLV_STATUS_HIST_STATUS_VALUE	approved	변경	제약 식 변경		코드값
+CONSTRAINT:DLV_STATUS_HIST.CK_DLV_STATUS_HIST_STATUS_VALUE	approved	변경	변경 속성	제약 이름	제약 이름, 제약 식
+CODE:102775	approved	변경	현재 영문명		DLV_WAYBILL
+CODE:102775	approved	변경	확정 영문명		DLV_SHIPMENT_WAYBILL
+CODE:102775	approved	변경	변경 속성	코드값, 한글명	코드값, 한글명, 영문명
+CODE:102775	approved	변경	유효 결정 번호	NS-98, NS-102	NS-98, NS-102, NS-114
+CODE:102775	approved	변경	비고	코드 ID·정렬·ATTR 그대로	영문명은 같은 그룹 다른 값처럼 확정 테이블 이름 (NS-114). 코드 ID·정렬·ATTR 그대로
+CODE:101677	approved	변경	확정 논리명	취소 처리 중	환불 처리 중
+CODE:101677	approved	변경	변경 속성	코드값	코드값, 한글명
+CODE:101678	approved	변경	확정 논리명	전체 취소	전체 환불
+CODE:101678	approved	변경	변경 속성	코드값	코드값, 한글명
+CODE:101679	approved	변경	확정 논리명	부분 취소	부분 환불
+CODE:101679	approved	변경	변경 속성	코드값	코드값, 한글명
+CODE:102378	approved	변경	변경 속성	정책 키, 한글명	정책 키, 한글명, 설명 (이름 연계)
+CODE:102378	approved	변경	비고	정책값·단위·허용 범위·수정 가능 여부 그대로	확정 설명: 회원별·카드별 기준. IP는 여러 고객이 함께 쓸 수 있어 PAYMENT_FAILURE_IP_LIMIT를 따로 둔다(구현 IM-874 A). 회원 MEMBER_POLICY에서 옮김. (PAYMENT_FAIL_IP_LIMIT → PAYMENT_FAILURE_IP_LIMIT, 이름만 바꾸고 뜻은 그대로). 정책값·단위·허용 범위·수정 가능 여부 그대로
+CODE:102049	approved	변경	변경 속성	코드값	코드값, 설명 (이름 연계)
+CODE:102049	approved	변경	유효 결정 번호	NS-97	NS-97, NS-86
+CODE:102049	approved	변경	비고	코드 ID·정렬·ATTR 그대로	확정 설명: 입고. 검수 대기 +. 재고를 바꾼 처리 반송 완료(COURIER_RETURNED)된 출고 운송장, 반송 완료 처리와 같은 트랜잭션. 키 RETURNED_INBOUND:{운송장 ID}:{현재고 ID} (IC-102 A). 수령 거절·주소 불명 반송은 회수가 아니라 출고의 상태다(배송 세부 2-8). ATTR1 해당 없음 (IC-94 A) (RETURNED → COURIER_RETURNED, 이름만 바꾸고 뜻은 그대로). 코드 ID·정렬·ATTR 그대로
+CODE:102279	approved	변경	확정 논리명	고객 철회 반품	고객 청약철회 반품
+CODE:102279	approved	변경	변경 속성	코드값	코드값, 한글명
+CODE:101041	approved	변경	그룹 ID	1123	1050
+CODE:101041	approved	변경	비고	설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)	그룹 1050 MEMBER_WITHDRAWAL_REASON (2026-12-21 2차 정정: 1차 목록의 1123은 기재 오류, 1123 그룹은 없음). 설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)
+CODE:101042	approved	변경	그룹 ID	1123	1050
+CODE:101042	approved	변경	비고	설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)	그룹 1050 MEMBER_WITHDRAWAL_REASON (2026-12-21 2차 정정: 1차 목록의 1123은 기재 오류, 1123 그룹은 없음). 설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)
+CODE:101052	approved	변경	그룹 ID	1123	1050
+CODE:101052	approved	변경	비고	설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)	그룹 1050 MEMBER_WITHDRAWAL_REASON (2026-12-21 2차 정정: 1차 목록의 1123은 기재 오류, 1123 그룹은 없음). 설계(cmm/cmm.py)에 있고 시드에 없음. ddl/codes.py가 합쳐진 CHECK의 값을 읽도록 고친 뒤 다시 생성 (손 SQL 금지)
+CODE:101660	approved	추가			설명 (이름 연계)
+CODE:102727	approved	추가			설명 (이름 연계)
+CODE:101035	approved	추가			설명 (이름 연계)
+CODE:102035	approved	추가			설명 (이름 연계)
+CODE:101191	approved	추가			설명 (이름 연계)
+CODE:101710	approved	추가			설명 (이름 연계)
+CODE:101787	approved	추가			설명 (이름 연계)
+CODE:101792	approved	추가			설명 (이름 연계)
+CONSTRAINT:PAY_PAYMENT_SUPPLEMENT.FK_PAY_PAYMENT_SUPPLEMENT_CLAIM_ID	linked	변경	제약 식 변경		컬럼
+CONSTRAINT:PAY_PAYMENT_SUPPLEMENT.FK_PAY_PAYMENT_SUPPLEMENT_CLAIM_ID	linked	변경	변경 속성	제약 이름	제약 이름, 제약 식
+CONSTRAINT:PAY_REFUND_REQUEST.FK_PAY_REFUND_REQUEST_CLAIM_ID	linked	변경	제약 식 변경		컬럼
+CONSTRAINT:PAY_REFUND_REQUEST.FK_PAY_REFUND_REQUEST_CLAIM_ID	linked	변경	변경 속성	제약 이름	제약 이름, 제약 식

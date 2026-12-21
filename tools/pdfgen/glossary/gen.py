@@ -343,7 +343,7 @@ DB = [
 ]),
 ]
 
-DB.append(('명명 표준 (NS-1~NS-113)', [  # 2026-12-20 공통 명명 정책. 근거는 naming/build.py, 규칙은 docs/db/00_conventions.md 3장
+DB.append(('명명 표준 (NS-1~NS-115)', [  # 2026-12-20 공통 명명 정책. 근거는 naming/build.py, 규칙은 docs/db/00_conventions.md 3장
  ('분류어', '이름 끝에 붙는 값의 종류', 'Classifier Suffix',
   '컬럼 이름 맨 끝에서 값의 종류를 알리는 약어. 같은 분류어라도 업무 뜻과 정밀도가 다르면 타입이 다를 수 있다.',
   '24개다. 2026-12-20에 감사 컬럼 전용 `_BY`를 더했다 (NS-9, 그전 23개는 선행 3·회원 C-76).',
@@ -450,7 +450,7 @@ DB.append(('명명 표준 (NS-1~NS-113)', [  # 2026-12-20 공통 명명 정책. 
   '`LOGIN_FAIL_LIMIT` → `AUTHENTICATION_FAILURE_LIMIT`, `PII_ACCESS_REVIEW_BULK_DOWNLOAD_CNT` → `PII_ACCESS_REVIEW_BULK_DOWNLOAD_SUBJECT_COUNT`'),
  ('통합 변경 목록', '실제 이름 반영에 쓰는 승인 목록', 'Approved Naming Change List',
   '명명규칙 결정을 실제 DDL·코드에 반영할 때 따르는 목록. 한 행이 한 변경 대상(칸, 제약·인덱스, 공통코드 그룹·값, 사용 컬럼 매핑)이고, 같은 칸의 물리명·논리명·길이 변경은 한 행에 모은다.',
-  '`docs/db/naming/approved_changes.json`이 원본이고 TSV는 그것을 표로 바꾼 판이다. 결정 기록과 기준 커밋 스키마에서 생성기로만 만들고 손으로 고치지 않는다. 승인 근거는 결정 기록이다. 반영 전에는 "미반영", 다른 세션 결과를 기다리는 집계는 "검증 대기"다 (NS-113).',
+  '`docs/db/naming/approved_changes.json`이 원본이고 TSV는 그것을 표로 바꾼 판이다. 결정 기록과 기준 커밋 스키마에서 생성기로만 만들고 손으로 고치지 않는다. 승인 근거는 결정 기록이다. 반영 전에는 "미반영", 다른 세션 결과를 기다리는 집계는 "검증 대기"다 (NS-113). 2026-12-21 v2부터 이전 판을 `archive/`에 보존하고 차이 목록을 함께 만든다. 행마다 `기록 유형`(기존 승인 유지, 기록 정정, 반영 누락 보완, 추가 승인, 연계 반영, 보류 유지)을 적고, 설명·화면 문구·생성기 보완은 `supplement_changes.tsv`에 따로 둔다.',
   '`COLUMN:PRD_STYLE.LIST_PRICE_AMT`, `MAPPING:DLV_WAYBILL.RECEIPT_METHOD_CD`(키는 테이블·컬럼·그룹 ID·코드 ID·(TABLE_NM, COLUMN_NM))'),
  ('RAW · ORIGINAL', '원래 값과 원본', 'Raw, Original',
   '`_RAW_VAL`은 PG 같은 외부가 준 값을 바꾸지 않고 담은 원래 값, `ORIGINAL_`은 원본 데이터나 원본 행이다.',
@@ -1487,7 +1487,7 @@ def il(s):
 
 def main(kind, out):
     title, note, chs = DOCS[kind]
-    day = {'db': '2026-12-21'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-21 명명 NS-110~NS-113)
+    day = {'db': '2026-12-21'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-21 명명 NS-110~NS-115)
     terms = [t for _, rows in chs for t in rows]
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
