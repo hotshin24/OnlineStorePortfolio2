@@ -108,7 +108,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 경위는 <code>운영기반_컬럼검토_결정.pdf</code>의 AD 질문에 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개는 관리자 계정만, 시스템 6개, 논리 삭제 3개는 역할만).<br>'
         '· MySQL 8.4 표기: 한글이 들어가는 문자 컬럼은 글자 수(바이트 ÷ 3, MY-3 B), 타입 칸의 <code>BIN</code>은 <code>utf8mb4_bin</code> 정렬(MY-5 A), 함수 인덱스는 <code>((식))</code>으로 적는다.<br>'
-        '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼(<code>SCOPE_TYPE_CD</code>, <code>REVOKE_REASON_CD</code>)도 값 행을 펼친다.<br>'
+        '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 같은 이름의 코드 컬럼(<code>SCOPE_TYPE_CD</code>, <code>REVOCATION_REASON_CD</code>)도 값 행을 펼친다.<br>'
         '· 정책값(실패 허용 횟수, 비밀번호 만료, 세션 한도 등)은 공통코드 <code>ADMIN_POLICY</code> 그룹에 있다 (CM-15 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 8개 테이블 모두 1차.<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
