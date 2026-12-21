@@ -14,11 +14,10 @@
     <sql id="anyShipmentStatus">SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'DELIVERED', 'COURIER_RETURNING', 'COURIER_RETURNED', 'LOST', 'CLOSED_MIXED', 'CANCELED_BEFORE_DISPATCH', 'DISPATCH_VOIDED')</sql>
     <sql id="anyItemStatus">ORDER_ITEM_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED', 'GIFT_ACCEPT_PENDING', 'PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED', 'PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED')</sql>
 
-    <!-- 결제 완료 일시 [from, to) 범위: 결제 완료 일시에는 인덱스가 없다. 결제 기한은 허용 최대 7일(가상계좌 10,080분, 공통코드 정책값)이라
-         결제가 끝난 주문은 그 8일 전 안에 주문한 것이므로, 같은 뜻의 주문 일시 조건을 붙여 주문 일시 인덱스를 탄다 (관리자 33) -->
+    <!-- 결제 완료 일시 [from, to) 범위: 인덱스 IX_ORD_ORDER_PAYMENT_COMPLETED_AT (IM-990)로 바로 찾는다.
+         예전의 "주문 일시 ≥ from − 8일" 조건은 지운다(오래전 주문이 늦게 결제되면 빠졌다, 2026-12-22 성능 5번) -->
     <sql id="paidRange">
-        o.ORDERED_AT &gt;= #{from} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
-        AND o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+        o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
     </sql>
 
     <sql id="notTest">
@@ -320,7 +319,6 @@
         SELECT COALESCE(ja.JOIN_UTM_SOURCE_VAL, CONCAT(ja.REFERRER_DOMAIN_VAL, ' (referral)'), '(direct)') AS sourceVal,
                COUNT(*) AS joinCnt,
                SUM(EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.MEMBER_ID = m.MEMBER_ID
-                             AND o.ORDERED_AT &gt;= #{from} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
                              AND o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to})) AS buyerCnt
           FROM MBR_MEMBER m
           LEFT JOIN MBR_JOIN_ATTRIBUTION ja ON ja.MEMBER_ID = m.MEMBER_ID
@@ -345,7 +343,7 @@
     <!-- 기간 안 결제한 회원: 그 전에 결제 이력이 없으면 첫 구매자 -->
     <select id="buyers" resultType="java.util.LinkedHashMap">
         <!-- 두 기간 [prevFrom, from), [from, to) 결제 회원과 그중 첫 구매(그 기간 앞에 결제 완료 주문이 없음) 수.
-             기간 주문은 paidRange와 같은 8일 앞 주문 일시로, 앞 결제 여부는 (회원, 주문 일시) 인덱스로 찾는다 -->
+             기간 주문은 결제 완료 일시 인덱스로(주문 일시 가드 없음), 앞 결제 여부는 (회원, 주문 일시) 인덱스로 찾는다 -->
         SELECT COALESCE(SUM(b.periodCd = 'CUR'), 0) AS buyerCnt,
                COALESCE(SUM(b.periodCd = 'CUR' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER p WHERE p.MEMBER_ID = b.MEMBER_ID
                    AND p.ORDERED_AT &lt; #{from} AND p.PAYMENT_COMPLETED_AT &lt; #{from})), 0) AS firstCnt,
@@ -354,8 +352,7 @@
                    AND p.ORDERED_AT &lt; #{prevFrom} AND p.PAYMENT_COMPLETED_AT &lt; #{prevFrom})), 0) AS prevFirstCnt
           FROM (SELECT DISTINCT o.MEMBER_ID, IF(o.PAYMENT_COMPLETED_AT &gt;= #{from}, 'CUR', 'PREV') AS periodCd
                   FROM ORD_ORDER o
-                 WHERE o.ORDERED_AT &gt;= #{prevFrom} - INTERVAL 8 DAY AND o.ORDERED_AT &lt; #{to}
-                   AND o.PAYMENT_COMPLETED_AT &gt;= #{prevFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+                 WHERE o.PAYMENT_COMPLETED_AT &gt;= #{prevFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
                    AND o.MEMBER_ID IS NOT NULL AND <include refid="notTest"/>) b
     </select>
 
