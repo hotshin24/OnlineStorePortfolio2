@@ -7,7 +7,7 @@ import { newMember, placeOrder, type Member } from "./member";
 // 관리자 화면 공통 고정 장치 (2단계, IM-846 A): 전역 준비가 저장한 최고 관리자 세션(2차 인증 다시 보내기 60초 간격, SY-17 A)과
 // 열람 사유(탭 저장소 adminAccessReason, 화면에서 고르는 것은 주문 목록 테스트에서 따로), 가짜 우편번호 스크립트(IM-844 A).
 // shop: 테스트마다 새 회원을 만들어 주문하고(IM-849 A), admin: 관리자 API로 앞 단계를 만든다.
-type Shop = { member: Member; order: (pay?: boolean) => Promise<string>; customer: import("@playwright/test").APIRequestContext };
+type Shop = { member: Member; order: (pay?: boolean, qty?: number) => Promise<string>; customer: import("@playwright/test").APIRequestContext };
 
 export const test = base.extend<{ shop: Shop; admin: Admin; withReason: boolean }>({
   withReason: [true, { option: true }],
@@ -22,10 +22,10 @@ export const test = base.extend<{ shop: Shop; admin: Admin; withReason: boolean 
     const customer = await request.newContext({ baseURL: CUSTOMER });
     const member = await newMember(customer);
     const skus = await orderSkuCandidates(admin);
-    const order = async (pay = true) => {
+    const order = async (pay = true, qty = 1) => {
       let last: unknown;
       for (const id of skus.splice(0, 5)) {
-        try { return await placeOrder(customer, member, id, pay); } catch (e) { last = e; }   // 고객 화면에 안 보이는 상품이면 다음 후보
+        try { return await placeOrder(customer, member, id, pay, qty); } catch (e) { last = e; }   // 고객 화면에 안 보이는 상품이면 다음 후보
       }
       throw last ?? new Error("살 수 있는 SKU 없음");
     };

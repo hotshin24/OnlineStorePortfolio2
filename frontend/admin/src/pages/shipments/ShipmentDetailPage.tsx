@@ -469,7 +469,7 @@ export function ShipmentDetailPage() {
                                     송장 재발번
                                   </button>
                                 )}
-                                {shipped && !delivered && w.SHIPMENT_WAYBILL_STATUS_CD !== "CANCELED" && (
+                                {shipped && w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED" && (s.SHIPMENT_STATUS_CD === "SHIPPED" || s.SHIPMENT_STATUS_CD === "PARTIALLY_DELIVERED") && (
                                   <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "deliver", waybill: w, shippedAt: s.SHIPPED_AT })}>
                                     배송 완료 입력
                                   </button>

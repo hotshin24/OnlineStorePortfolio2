@@ -5,6 +5,8 @@ import { dialog, expect, test, choose } from "../../lib/adminFixtures";
 
 const step = (page: Page, name: string) => page.getByRole("region", { name: "출고 작업" }).getByRole("button", { name, exact: true });
 const waybills = (page: Page) => page.getByRole("region", { name: "출고·운송장" });
+const boxRow = (page: Page, trackingNo: string) => waybills(page).getByRole("row").filter({ hasText: trackingNo });
+const DELIVER = { name: "배송 완료 입력", exact: true };
 const ok = async (page: Page, title: string, okText: string) => {
   const d = dialog(page, title);
   await d.getByRole("button", { name: okText, exact: true }).click();
@@ -53,6 +55,8 @@ test("미수령 확정 → 출고 누락 재발송, 다른 운송장은 배송 �
   await choose(s.getByRole("combobox", { name: "미수령 원인" }), "WAREHOUSE_OMISSION");   // 출고 누락 재발송은 창고 포장 누락만
   await s.getByRole("textbox", { name: /확인 근거/ }).fill("고객 사진 확인");
   await ok(page, "미수령 확정", "확정");
+  // 재발송 창은 누른 때의 운송장 줄로 열리므로 확정이 화면에 다시 읽힌 뒤 누른다 (전에는 WebKit에서 옛 줄로 열려 "미수령 수량이 없습니다")
+  await expect(waybills(page)).toContainText("(창고 포장 누락)");
   await waybills(page).getByRole("button", { name: "출고 누락 재발송" }).click();
   const r = dialog(page, "출고 누락 재발송");
   await r.getByRole("spinbutton", { name: "보낼 수량" }).or(r.getByRole("textbox", { name: "보낼 수량" })).first().fill("1");
@@ -102,6 +106,10 @@ test("출발 전 되돌리기: 송장 재발번 → 취소 요청 → 철회 →
   await ok(page, "송장 재발번", "송장 재발번");
   await expect(waybills(page)).toContainText("재발번 ←");   // 새 운송장의 "재발번 ← 이전 송장" (단추 이름 "송장 재발번"과 구분)
   await expect.poll(async () => (await waybills(page).getByRole("row").nth(1).textContent()) ?? "").not.toBe(first);
+  // 재발번은 상품 줄을 새 운송장으로 옮겨 취소된 이전 운송장은 요청 상세에 나오지 않고("재발번 ←"로만 표시),
+  // 새 운송장은 출발 전이라 배송 완료 입력이 없다 (단추 조건 = 백엔드 허용: 송장 발번 상태 + 출발한 출고)
+  expect((await admin.waybillsOf(no)).every((w) => w.SHIPMENT_WAYBILL_STATUS_CD === "WAYBILL_ISSUED")).toBe(true);
+  await expect(waybills(page).getByRole("button", DELIVER)).toHaveCount(0);
 
   await page.getByRole("button", { name: "출발 전 취소 요청" }).click();
   const c = dialog(page, "출발 전 취소 요청");
@@ -163,4 +171,49 @@ test("출고 일시 정정 → 출고 확정 무효(잘못 확정, 창고 작업
   await v.getByRole("textbox", { name: /^사유/ }).fill("다른 출고를 잘못 확정함 (화면 테스트)");
   await ok(page, "출고 확정 무효", "무효로");
   await expect(page.getByRole("status").filter({ hasText: "출고 확정을 무효로" })).toContainText("출고 대기로");
+  // 무효가 된 출고는 출고 일시가 남아도 송장이 취소돼 배송 완료 입력이 없다 (전에는 보이고 누르면 409)
+  await expect(waybills(page)).toContainText("송장 취소");
+  await expect(waybills(page).getByRole("button", DELIVER)).toHaveCount(0);
+});
+
+test("부분 배송: 두 박스 중 하나 배송 완료 → 일부 배송 완료, 남은 박스만 배송 완료 입력", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order(true, 2);
+  await admin.ship(no, { perUnit: true });
+  const [a, b] = await admin.waybillsOf(no);
+  expect(b, "박스 두 개").toBeTruthy();
+  await admin.deliver(no, [a.SHIPMENT_WAYBILL_ID]);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await expect(waybills(page)).toContainText("일부 배송 완료");
+  await expect(boxRow(page, a.TRACKING_NO).getByRole("button", DELIVER)).toHaveCount(0);
+  await expect(boxRow(page, a.TRACKING_NO).getByRole("button", { name: "되돌림" })).toBeVisible();
+  await boxRow(page, b.TRACKING_NO).getByRole("button", DELIVER).click();
+  const d = dialog(page, "배송 완료 입력");
+  await d.getByRole("textbox").last().fill("화면 테스트 남은 박스 배송 완료");
+  await ok(page, "배송 완료 입력", "배송 완료");
+  await expect(boxRow(page, b.TRACKING_NO)).toContainText("배송 완료");
+  await expect(waybills(page).getByRole("button", DELIVER)).toHaveCount(0);
+});
+
+test("박스 하나만 출고 확정 무효: 취소 박스에는 단추가 없고 남은 박스는 배송 완료 입력 가능", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order(true, 2);
+  await admin.ship(no, { perUnit: true });
+  const [a, b] = await admin.waybillsOf(no);
+  await page.goto(`/shipments/${await admin.requestIdOf(no)}`);
+  await page.getByRole("button", { name: "출고 확정 무효" }).click();
+  const v = dialog(page, "출고 확정 무효");
+  await v.getByRole("checkbox", { name: `송장 ${b.TRACKING_NO}` }).uncheck();   // 처음에는 되돌릴 수 있는 박스가 모두 골라져 있음
+  await choose(v.getByRole("combobox", { name: "무효 사유" }), { index: 1 });
+  await v.getByRole("checkbox", { name: /집화 전인 것을 확인/ }).check();
+  await v.getByRole("textbox", { name: /^사유/ }).fill("박스 하나 상차 누락 (화면 테스트)");
+  await ok(page, "출고 확정 무효", "무효로");
+  await expect(boxRow(page, a.TRACKING_NO)).toContainText("송장 취소");
+  await expect(boxRow(page, a.TRACKING_NO).getByRole("button", DELIVER)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "출고 확정 무효" })).toBeVisible();   // 남은 박스가 있어 출고는 그대로 출발 상태
+  await page.waitForTimeout(1100);   // 배송 완료 일시는 출고 일시 이후 (초 단위)
+  await boxRow(page, b.TRACKING_NO).getByRole("button", DELIVER).click();
+  await dialog(page, "배송 완료 입력").getByRole("textbox").last().fill("화면 테스트 남은 박스 배송 완료");
+  await ok(page, "배송 완료 입력", "배송 완료");
+  await expect(boxRow(page, b.TRACKING_NO)).toContainText("배송 완료");
 });

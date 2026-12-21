@@ -84,8 +84,11 @@ export class Admin {
     throw new Error(`계약 서면이 교부되지 않음 ${orderNo}`);
   }
 
-  /** 작업 지시 → 출고 생성 → 한 박스 송장·포장 확인 → 출발 확정 */
-  async ship(orderNo: string): Promise<void> {
+  /**
+   * 작업 지시 → 출고 생성 → 송장·포장 확인 → 출발 확정.
+   * perUnit이면 상품 1개마다 박스 하나 (여러 박스 출고: 부분 배송·박스 하나만 무효 시험용)
+   */
+  async ship(orderNo: string, opt: { perUnit?: boolean } = {}): Promise<void> {
     await this.issueContract(orderNo);
     const req = await this.requestIdOf(orderNo);
     const rel = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipment-requests/${req}/release`);
@@ -94,22 +97,32 @@ export class Admin {
     const d = await this.call<{ items: { SHIPMENT_REQUEST_ITEM_ID: number; REQUEST_QTY: number; BUNDLE_DELIVERY_YN: string }[] }>(
       "GET", `/api/admin/shipments/${req}`, undefined, this.reason);
     for (const it of d.items) {
-      const w = await this.call<{ waybillId: number }>("POST", `/api/admin/shipments/${s.shipmentId}/waybills`, {
-        lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty: it.REQUEST_QTY }], boxSizeCd: "MEDIUM",
-      });
-      await this.call("POST", `/api/admin/waybills/${w.waybillId}/pack-verification`, { methodCd: "BARCODE_SCAN" });
+      const boxes = opt.perUnit ? Array<number>(it.REQUEST_QTY).fill(1) : [it.REQUEST_QTY];
+      for (const qty of boxes) {
+        const w = await this.call<{ waybillId: number }>("POST", `/api/admin/shipments/${s.shipmentId}/waybills`, {
+          lines: [{ shipmentRequestItemId: it.SHIPMENT_REQUEST_ITEM_ID, qty }], boxSizeCd: "MEDIUM",
+        });
+        await this.call("POST", `/api/admin/waybills/${w.waybillId}/pack-verification`, { methodCd: "BARCODE_SCAN" });
+      }
     }
     const r = await this.call<{ done: boolean; blockedReasonCd: string }>("POST", `/api/admin/shipments/${s.shipmentId}/dispatch`);
     if (!r.done) throw new Error(`출발 막힘 ${r.blockedReasonCd}`);
   }
 
-  /** 출고된 주문의 운송장을 모두 배송 완료로 */
-  async deliver(orderNo: string): Promise<void> {
+  /** 출고 요청의 운송장 (송장 취소 포함, ID 순) */
+  async waybillsOf(orderNo: string): Promise<{ SHIPMENT_WAYBILL_ID: number; SHIPMENT_WAYBILL_STATUS_CD: string; TRACKING_NO: string }[]> {
+    const d = await this.call<{ waybills: { SHIPMENT_WAYBILL_ID: number; SHIPMENT_WAYBILL_STATUS_CD: string; TRACKING_NO: string }[] }>(
+      "GET", `/api/admin/shipments/${await this.requestIdOf(orderNo)}`, undefined, this.reason);
+    return [...d.waybills].sort((x, y) => x.SHIPMENT_WAYBILL_ID - y.SHIPMENT_WAYBILL_ID);
+  }
+
+  /** 출고된 주문의 운송장을 배송 완료로 (only를 주면 그 운송장만) */
+  async deliver(orderNo: string, only?: number[]): Promise<void> {
     const req = await this.requestIdOf(orderNo);
     const d = await this.call<{ waybills: { SHIPMENT_WAYBILL_ID: number; SHIPMENT_WAYBILL_STATUS_CD: string }[] }>("GET", `/api/admin/shipments/${req}`, undefined, this.reason);
     await new Promise((x) => setTimeout(x, 1100));   // 배송 완료 일시는 초까지라 같은 초에 출발한 출고보다 앞설 수 있음
     const now = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19);   // 한국 시각 (초까지)
-    for (const w of d.waybills.filter((x) => x.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED")) {
+    for (const w of d.waybills.filter((x) => x.SHIPMENT_WAYBILL_STATUS_CD !== "WAYBILL_CANCELED" && (!only || only.includes(x.SHIPMENT_WAYBILL_ID)))) {
       await this.call("POST", `/api/admin/waybills/${w.SHIPMENT_WAYBILL_ID}/delivery`, { deliveredAt: now, basisDesc: "화면 테스트 배송 완료" });
     }
   }
