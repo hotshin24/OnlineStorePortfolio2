@@ -535,7 +535,7 @@
 
     <select id="findResaleHolds" resultType="com.shop.order.domain.ResaleHold">
         SELECT ORDER_NO, HELD_AT AS HELD_AT FROM ORD_ORDER
-         WHERE HOLD_REASON_CD = 'RESALE_SUSPECTED' AND HOLD_YN = 'Y' ORDER BY HELD_AT, ORDER_ID
+         WHERE (CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN HOLD_REASON_CD END) = 'RESALE_SUSPECTED' ORDER BY HELD_AT, ORDER_ID   <!-- 보류 중 재판매 의심, 기존 함수 인덱스 (AdminDashboardMapper orderOpen 주석) -->
     </select>
 
     <select id="findItemUnitPrices" resultType="map">

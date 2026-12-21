@@ -18,7 +18,7 @@
                 <foreach collection="f.recipientPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
             <if test="f.ordererPhoneHashes != null"> AND md.MOBILE_PHONE_NUMBER_HASH IN
                 <foreach collection="f.ordererPhoneHashes" item="h" open="(" separator="," close=")">#{h}</foreach></if>
-            <if test="f.holdOnly"> AND o.HOLD_YN = 'Y'</if>
+            <if test="f.holdOnly"> AND (CASE WHEN o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL THEN o.HOLD_REASON_CD END) &gt; ''</if>   <!-- HOLD_YN = 'Y'와 같음, 기존 함수 인덱스 (AdminDashboardMapper orderOpen 주석) -->
             <if test="f.resaleOnly"> AND o.HOLD_REASON_CD = 'RESALE_SUSPECTED'</if>
             <if test="f.guestOnly"> AND o.GUEST_ORDER_YN = 'Y'</if>
             <if test="f.salesChannel != null"> AND o.SALES_CHANNEL_CD = #{f.salesChannel}</if>

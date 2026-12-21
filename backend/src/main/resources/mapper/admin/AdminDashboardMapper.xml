@@ -40,13 +40,16 @@
     </select>
 
     <!-- 지금 남은 주문 건: 주문 목록이 한 번에 여는 최근 92일(주문 일시 since 이후)과 같은 조건이라 화면 링크와 건수가 같다 -->
+    <!-- 지금 보류 중: HOLD_YN = 'Y'와 같은 뜻을 기존 함수 인덱스 IX_ORD_ORDER_HOLD_REASON_CD 식으로 쓴다 (성능, 2026-12-22).
+         CK_ORD_ORDER_HOLD로 보류 중 ⇔ 식이 NULL 아님, 사유 코드는 CHECK 값이라 빈 글자가 아니어서 > '' 와 같다. 사유 값을 나열하지 않으므로 새 사유도 자동 포함.
+         식은 인덱스 정의와 글자까지 같아야 인덱스를 탄다 -->
     <select id="orderOpen" resultType="java.util.LinkedHashMap">
         SELECT
           (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'PAYMENT_PENDING') AS PAYMENT_PENDING,
           (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'SHIPMENT_REQUESTED') AS SHIPMENT_REQUESTED,
-          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND HOLD_YN = 'Y') AS HOLD,
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND (CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN HOLD_REASON_CD END) &gt; '') AS HOLD,
           (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND ORDER_STATUS_CD = 'SHIPPED') AS SHIPPED,
-          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND HOLD_YN = 'Y' AND HOLD_REASON_CD = 'RESALE_SUSPECTED') AS RESALE_HOLD
+          (SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since} AND (CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN HOLD_REASON_CD END) = 'RESALE_SUSPECTED') AS RESALE_HOLD
     </select>
 
     <!-- 환불 요청 목록도 최근 92일(요청 일시) -->
