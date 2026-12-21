@@ -114,7 +114,7 @@ shop:
     carrier-nm: CJ Logistics
     carrier-tracking-url: "https://www.cjlogistics.com/ko/tool/parcel/tracking?gnbInvcNo={trackingNo}"
     # 택배사 어댑터 (IM-67 A). 택배사 계약 전이라 가짜 구현(fake)만 있다
-    carrier:
+    courier:
       client: fake
   # 앱 배치 (IM-75 A). 정기 실행 주기는 설정값이고 작업 행 SCHEDULE_DESC는 표시용 (BT-11 A). 테스트는 scheduling.enabled = false
   batch:

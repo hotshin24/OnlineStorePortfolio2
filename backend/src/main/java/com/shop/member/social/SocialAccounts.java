@@ -57,7 +57,7 @@ public class SocialAccounts {
      * @return 행을 지웠으면 true
      */
     public boolean revoke(SocialAccountMapper.Row row, String ip, LocalDateTime now) {
-        int attempt = (row.providerTokenRevokeAttemptCnt == null ? 0 : row.providerTokenRevokeAttemptCnt) + 1;
+        int attempt = (row.providerTokenRevocationAttemptCnt == null ? 0 : row.providerTokenRevocationAttemptCnt) + 1;
         String token = row.providerRefreshTokenEnc == null ? null : cipher.decryptToString(row.providerRefreshTokenEnc);
         try {
             provider.revoke(row.loginTypeCd, row.externalAccountIdentifierVal, token);
@@ -65,7 +65,7 @@ public class SocialAccounts {
             mapper.deleteById(row.loginAccountId);
             return true;
         } catch (SocialProviderClient.SocialProviderException e) {
-            event(row.memberId, row.loginTypeCd, row.externalAccountIdentifierVal, "TOKEN_REVOKE", "FAIL", e.providerErrorCd(), e.getMessage(), now, ip);
+            event(row.memberId, row.loginTypeCd, row.externalAccountIdentifierVal, "TOKEN_REVOKE", "FAILED", e.providerErrorRawVal(), e.getMessage(), now, ip);
             if (attempt >= REVOKE_MAX) {
                 mapper.deleteById(row.loginAccountId);
                 return true;
@@ -81,7 +81,7 @@ public class SocialAccounts {
         event(row.memberId, row.loginTypeCd, row.externalAccountIdentifierVal, "TOKEN_REVOKE_CANCEL", "SUCCESS", null, null, now, ip);
     }
 
-    public void event(Long memberId, String type, String externalId, String eventTypeCd, String resultCd, String providerErrorCd,
+    public void event(Long memberId, String type, String externalId, String eventTypeCd, String resultCd, String providerErrorRawVal,
                       String failReason, LocalDateTime now, String ip) {
         SocialAccountMapper.Event e = new SocialAccountMapper.Event();
         e.memberId = memberId;
@@ -91,8 +91,8 @@ public class SocialAccounts {
         e.externalAccountIdentifierVal = externalId;
         e.eventTypeCd = eventTypeCd;
         e.resultCd = resultCd;
-        e.providerErrorCd = providerErrorCd == null ? null : truncate(providerErrorCd, 100);
-        e.failReasonDesc = failReason == null ? null : truncate(failReason, 167);
+        e.providerErrorRawVal = providerErrorRawVal == null ? null : truncate(providerErrorRawVal, 100);
+        e.failureReasonCn = failReason == null ? null : truncate(failReason, 167);
         mapper.insertEvent(e);
     }
 

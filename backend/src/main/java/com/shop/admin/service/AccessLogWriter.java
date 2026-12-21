@@ -37,7 +37,7 @@ public class AccessLogWriter {
         r.accessIp = req.ip();
         r.userAgentVal = req.ua();
         r.accessTypeCd = typeCd;
-        r.resultCd = failureReasonCd == null ? "SUCCESS" : "FAILURE";
+        r.resultCd = failureReasonCd == null ? "SUCCESS" : "FAILED";
         r.failureReasonCd = failureReasonCd;
         mapper.insertAccessLog(r);
     }
@@ -50,7 +50,7 @@ public class AccessLogWriter {
     public void writeQuery(AccessLogRow r) {
         r.userAgentVal = r.userAgentVal == null ? null : r.userAgentVal.length() > 500 ? r.userAgentVal.substring(0, 500) : r.userAgentVal;
         if (r.queryConditionCn != null && r.queryConditionCn.length() > 2000) r.queryConditionCn = r.queryConditionCn.substring(0, 2000);
-        r.resultCd = r.failureReasonCd == null ? "SUCCESS" : "FAILURE";
+        r.resultCd = r.failureReasonCd == null ? "SUCCESS" : "FAILED";
         mapper.insertQueryAccessLog(r);
     }
 

@@ -24,7 +24,7 @@ import java.util.Map;
 public class BusinessCalendar {
 
     public enum Kind {
-        BUSINESS("BUSINESS_DAY_YN"), SHIPPING("SHIPPING_WORK_YN"), PICKUP("CARRIER_PICKUP_YN");
+        BUSINESS("BUSINESS_DAY_YN"), SHIPPING("SHIPMENT_WORK_YN"), PICKUP("COURIER_PICKUP_YN");
 
         public final String column;
 

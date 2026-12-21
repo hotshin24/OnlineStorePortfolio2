@@ -40,7 +40,7 @@ public class OrderPiiArchiveService {
     }
 
     public List<Long> targets(long after, int limit, LocalDate today) {
-        return mapper.findTargets(after, limit, today, WithdrawalReturnService.WITHDRAWAL_DAYS);
+        return mapper.findTargets(after, limit, today, ConsumerWithdrawalReturnService.CONSUMER_WITHDRAWAL_DAYS);
     }
 
     /** 결제된 주문이 없으면 null (보관할 거래 기록이 없음). 탈퇴 확정은 모든 거래가 끝난 뒤라 기한이 늘 있지만, 비어 있으면 오늘부터 5년 */
@@ -56,7 +56,7 @@ public class OrderPiiArchiveService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean archive(long orderId, LocalDateTime now) {
         if (mapper.lockOrder(orderId) == null) return false;
-        Map<String, Object> o = mapper.findTarget(orderId, now.toLocalDate(), WithdrawalReturnService.WITHDRAWAL_DAYS);
+        Map<String, Object> o = mapper.findTarget(orderId, now.toLocalDate(), ConsumerWithdrawalReturnService.CONSUMER_WITHDRAWAL_DAYS);
         if (o == null) return false;
         Long memberId = ((Number) o.get("MEMBER_ID")).longValue();
         LocalDate base = date(o.get("PII_RETENTION_BASE_DT")), end = date(o.get("PII_RETENTION_END_DT"));
@@ -82,7 +82,7 @@ public class OrderPiiArchiveService {
             Map<String, String> cv = new LinkedHashMap<>();
             cv.put("REFUND_ACCOUNT_NUMBER", plain(c.get("REFUND_ACCOUNT_NUMBER_ENC")));
             cv.put("REFUND_ACCOUNT_HOLDER_NM", (String) c.get("REFUND_ACCOUNT_HOLDER_NM"));
-            archive.store(memberId, "PAY_PAYMENT_CANCEL_DETAIL", id(c, "PAYMENT_CANCEL_ID"), cv, payment(c, base, end), now);
+            archive.store(memberId, "PAY_PAYMENT_REFUND_DETAIL", id(c, "PAYMENT_REFUND_ID"), cv, payment(c, base, end), now);
         }
         mapper.clearOrder(orderId, new Audited() {});
         mapper.clearRecords(orderId, new Audited() {});

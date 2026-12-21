@@ -5,11 +5,11 @@
 
     <sql id="current">
         SELECT m.MEMBER_ID, m.MEMBER_NO, m.MEMBER_STATUS_CD, m.GRADE_ID, g.GRADE_CD, g.GRADE_ORDER_SN, m.GRADE_APPLIED_AT,
-               m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT, m.MANUAL_GRADE_REASON_DESC
+               m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT, m.MANUAL_GRADE_REASON_CN
           FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
     </sql>
 
-    <sql id="grade">GRADE_ID, GRADE_CD, GRADE_NM, GRADE_ORDER_SN, DISCOUNT_RT, POINT_ACCUMULATION_RT, FREE_SHIPPING_YN</sql>
+    <sql id="grade">GRADE_ID, GRADE_CD, GRADE_NM, GRADE_ORDER_SN, DISCOUNT_RT, POINT_EARN_RT, FREE_DELIVERY_YN</sql>
 
     <sql id="active">USE_YN = 'Y' AND APPLY_START_DT &lt;= #{today} AND (APPLY_END_DT IS NULL OR APPLY_END_DT &gt;= #{today})</sql>
 
@@ -27,9 +27,9 @@
 
     <select id="findBaseGradeId" resultType="long">
         SELECT COALESCE(
-            (SELECT NEW_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD &lt;&gt; 'MANUAL'
+            (SELECT AFTER_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD &lt;&gt; 'MANUAL'
               ORDER BY MEMBER_GRADE_CHANGE_HIST_ID DESC LIMIT 1),
-            (SELECT PREVIOUS_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD = 'MANUAL'
+            (SELECT BEFORE_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = #{memberId} AND CHANGE_REASON_CD = 'MANUAL'
               ORDER BY MEMBER_GRADE_CHANGE_HIST_ID LIMIT 1))
     </select>
 
@@ -46,15 +46,15 @@
     <update id="updateGrade">
         UPDATE MBR_MEMBER
            SET GRADE_ID = #{gradeId}, GRADE_APPLIED_AT = #{gradeAppliedAt}, MANUAL_GRADE_YN = #{manualGradeYn}, MANUAL_GRADE_END_DT = #{manualGradeEndDt},
-               MANUAL_GRADE_REASON_DESC = #{manualGradeReasonDesc},
+               MANUAL_GRADE_REASON_CN = #{manualGradeReasonCn},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE MEMBER_ID = #{memberId}
     </update>
 
     <insert id="insertHist">
-        INSERT INTO MBR_MEMBER_GRADE_CHANGE_HIST (MEMBER_ID, PREVIOUS_GRADE_ID, NEW_GRADE_ID, CHANGE_REASON_CD, CHANGED_AT, CHANGE_MEMO_DESC,
+        INSERT INTO MBR_MEMBER_GRADE_CHANGE_HIST (MEMBER_ID, BEFORE_GRADE_ID, AFTER_GRADE_ID, CHANGE_REASON_CD, CHANGED_AT, CHANGE_MEMO_CN,
                                                   CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{memberId}, #{previousGradeId}, #{newGradeId}, #{changeReasonCd}, #{changedAt}, #{changeMemoDesc},
+        VALUES (#{memberId}, #{beforeGradeId}, #{afterGradeId}, #{changeReasonCd}, #{changedAt}, #{changeMemoCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 

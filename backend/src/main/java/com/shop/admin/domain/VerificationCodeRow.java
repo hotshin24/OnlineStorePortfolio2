@@ -20,5 +20,5 @@ public class VerificationCodeRow extends Audited {
     public int failedAttemptCnt;
     public LocalDateTime verifiedAt;
     public LocalDateTime invalidatedAt;
-    public String invalidReasonCd;
+    public String invalidationReasonCd;
 }

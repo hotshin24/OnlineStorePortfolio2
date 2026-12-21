@@ -23,7 +23,7 @@ public class OrderRecordRow extends Audited {
     public Long paymentId;
     public String requesterTypeCd;
     public String requestChannelCd;
-    public String identityCheckMethodCd;
+    public String requesterVerificationMethodCd;
     public String changeReasonCd;
     public String changeReasonCn;
 }

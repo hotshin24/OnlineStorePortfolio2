@@ -15,7 +15,7 @@
 
     <!-- 새 행의 안전 재고·리오더 기준은 "등급 없음" 기준의 값. 고객 출고를 하지 않는 창고는 보관 센터 기본값 (IC-309 A, IC-312 A, IC-459 A) -->
     <insert id="insertRows">
-        INSERT INTO INV_STOCK (WAREHOUSE_ID, SKU_ID, STOCK_COMPOSITION_TYPE_CD, SAFETY_STOCK_QTY, REORDER_POINT_QTY, STOCK_QUANTITY_CHANGED_AT,
+        INSERT INTO INV_STOCK (WAREHOUSE_ID, SKU_ID, STYLE_COMPOSITION_TYPE_CD, SAFETY_STOCK_QTY, REORDER_POINT_QTY, STOCK_QUANTITY_CHANGED_AT,
                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         SELECT w.WAREHOUSE_ID, k.SKU_ID, s.STYLE_COMPOSITION_TYPE_CD,
                CASE w.CUSTOMER_SHIPMENT_YN WHEN 'Y' THEN g.DEFAULT_SAFETY_STOCK_QTY ELSE g.STORAGE_DEFAULT_SAFETY_STOCK_QTY END,
@@ -42,9 +42,9 @@
           JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
           JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
           JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
-           SET st.STOCK_COMPOSITION_TYPE_CD = s.STYLE_COMPOSITION_TYPE_CD,
+           SET st.STYLE_COMPOSITION_TYPE_CD = s.STYLE_COMPOSITION_TYPE_CD,
                st.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, st.UPDATED_BY = #{row.updatedBy}, st.UPDATED_AT = #{row.updatedAt}
-         WHERE s.STYLE_ID = #{styleId} AND st.STOCK_COMPOSITION_TYPE_CD &lt;&gt; s.STYLE_COMPOSITION_TYPE_CD
+         WHERE s.STYLE_ID = #{styleId} AND st.STYLE_COMPOSITION_TYPE_CD &lt;&gt; s.STYLE_COMPOSITION_TYPE_CD
     </update>
 
     <!-- 승인 전 삭제: SKU 등록 때 만든 뒤 한 번도 쓰지 않은 행만 함께 지운다. 쓴 행은 상품 쪽 검사(STOCK)가 먼저 막는다 -->
@@ -87,11 +87,11 @@
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY + #{normalQty},
                DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveQty},
-               LAST_INBOUND_AT = COALESCE(#{lastInboundAt}, LAST_INBOUND_AT),
+               LAST_PRODUCTION_INBOUND_AT = COALESCE(#{lastProductionInboundAt}, LAST_PRODUCTION_INBOUND_AT),
                LAST_OUTBOUND_AT = COALESCE(#{lastOutboundAt}, LAST_OUTBOUND_AT),
-               FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, #{firstSellableAt},
+               FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, #{firstGeneralOrderableAt},
                                             CASE WHEN <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &gt; 0 THEN #{now} END),
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0
                                   THEN COALESCE(SOLD_OUT_AT, #{soldOutAt}, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -157,17 +157,17 @@
     </select>
 
     <select id="lockStockLocation" resultType="map">
-        SELECT STOCK_ID AS stockId, WAREHOUSE_ID AS warehouseId, LOCATION_ID AS locationId FROM INV_STOCK WHERE STOCK_ID = #{stockId} FOR UPDATE
+        SELECT STOCK_ID AS stockId, WAREHOUSE_ID AS warehouseId, WAREHOUSE_LOCATION_ID AS warehouseLocationId FROM INV_STOCK WHERE STOCK_ID = #{stockId} FOR UPDATE
     </select>
 
     <select id="lockLocationShare" resultType="map">
-        SELECT LOCATION_ID AS locationId, WAREHOUSE_ID AS warehouseId, LOCATION_CD AS locationCd, LOCATION_USAGE_CD AS usageCd, USE_YN AS useYn
-          FROM SCM_LOCATION WHERE LOCATION_ID = #{locationId} AND DELETED_AT IS NULL FOR SHARE
+        SELECT WAREHOUSE_LOCATION_ID AS warehouseLocationId, WAREHOUSE_ID AS warehouseId, LOCATION_CD AS locationCd, LOCATION_USAGE_CD AS usageCd, USE_YN AS useYn
+          FROM SCM_WAREHOUSE_LOCATION WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId} AND DELETED_AT IS NULL FOR SHARE
     </select>
 
     <!-- 수량이 바뀌지 않으므로 재고 수량 변경 일시는 그대로 (IC-24 A) -->
     <update id="updateLocation">
-        UPDATE INV_STOCK SET LOCATION_ID = #{locationId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        UPDATE INV_STOCK SET WAREHOUSE_LOCATION_ID = #{warehouseLocationId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_ID = #{stockId}
     </update>
 </mapper>

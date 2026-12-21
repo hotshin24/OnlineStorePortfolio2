@@ -62,7 +62,7 @@ public class AdminWarehouseSetupController {
     @GetMapping("/warehouses/options")
     @AdminPermission(menu = MENU, action = "READ")
     public Options options() {
-        return new Options(named("LOCATION_USAGE", WarehouseSetupService.USAGES.keySet()), named("LOCATION_STOP_REASON", WarehouseSetupService.STOP_REASONS),
+        return new Options(named("WAREHOUSE_LOCATION_USAGE", WarehouseSetupService.USAGES.keySet()), named("WAREHOUSE_LOCATION_STOP_REASON", WarehouseSetupService.STOP_REASONS),
                 named("WAREHOUSE_ROLE", null), setup.activeAdmins());
     }
 
@@ -131,9 +131,9 @@ public class AdminWarehouseSetupController {
     @AdminPermission(menu = MENU, action = "WRITE")
     public ResponseEntity<Map<String, Object>> add(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody LocationInput body) {
         authz.requireWarehouses(p.adminUserId(), List.of(id));
-        long locationId = setup.addLocation(id, body);
-        Map<String, Object> loc = setup.location(locationId);
-        log(p, req, "CREATE", "SCM_LOCATION", locationId, Map.of("작업", "로케이션 등록", "코드", loc.get("locationCd")));
+        long warehouseLocationId = setup.addLocation(id, body);
+        Map<String, Object> loc = setup.location(warehouseLocationId);
+        log(p, req, "CREATE", "SCM_WAREHOUSE_LOCATION", warehouseLocationId, Map.of("작업", "로케이션 등록", "코드", loc.get("locationCd")));
         return ResponseEntity.status(HttpStatus.CREATED).body(loc);
     }
 
@@ -143,7 +143,7 @@ public class AdminWarehouseSetupController {
     public Map<String, Object> changeUsage(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody UsageRequest body) {
         scope(p, id);
         if (setup.changeUsage(id, body.locationUsageCd(), body.expectUpdatedAt()))
-            log(p, req, "UPDATE", "SCM_LOCATION", id, Map.of("작업", "로케이션 용도 변경", "용도", body.locationUsageCd()));
+            log(p, req, "UPDATE", "SCM_WAREHOUSE_LOCATION", id, Map.of("작업", "로케이션 용도 변경", "용도", body.locationUsageCd()));
         return setup.location(id);
     }
 
@@ -152,7 +152,7 @@ public class AdminWarehouseSetupController {
     public Map<String, Object> stopLocation(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody StopRequest body) {
         scope(p, id);
         setup.stopLocation(id, body.locationStopReasonCd(), body.locationStopReasonCn(), body.expectUpdatedAt());
-        log(p, req, "STATUS_CHANGE", "SCM_LOCATION", id, Map.of("작업", "로케이션 사용 중지", "사유", body.locationStopReasonCd()));
+        log(p, req, "STATUS_CHANGE", "SCM_WAREHOUSE_LOCATION", id, Map.of("작업", "로케이션 사용 중지", "사유", body.locationStopReasonCd()));
         return setup.location(id);
     }
 
@@ -161,7 +161,7 @@ public class AdminWarehouseSetupController {
     public Map<String, Object> resumeLocation(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @RequestBody Expect body) {
         scope(p, id);
         setup.resumeLocation(id, body.expectUpdatedAt());
-        log(p, req, "STATUS_CHANGE", "SCM_LOCATION", id, Map.of("작업", "로케이션 다시 사용"));
+        log(p, req, "STATUS_CHANGE", "SCM_WAREHOUSE_LOCATION", id, Map.of("작업", "로케이션 다시 사용"));
         return setup.location(id);
     }
 
@@ -181,7 +181,7 @@ public class AdminWarehouseSetupController {
     @AdminPermission(menu = MENU, action = "WRITE")
     public ResponseEntity<Map<String, Object>> save(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestPart("file") MultipartFile file) throws IOException {
         int n = setup.saveExcel(file.getBytes(), authz.warehouseScopes(p.adminUserId()));
-        log(p, req, "CREATE", "SCM_LOCATION", null, Map.of("작업", "로케이션 엑셀 등록", "건수", n));
+        log(p, req, "CREATE", "SCM_WAREHOUSE_LOCATION", null, Map.of("작업", "로케이션 엑셀 등록", "건수", n));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("savedCnt", n));
     }
 
@@ -189,8 +189,8 @@ public class AdminWarehouseSetupController {
         return ResponseEntity.ok().header("Content-Type", XLSX).header("Content-Disposition", "attachment; filename=\"" + name + "\"").body(body);
     }
 
-    private void scope(AdminPrincipal p, long locationId) {
-        authz.requireWarehouses(p.adminUserId(), List.of(((Number) setup.location(locationId).get("warehouseId")).longValue()));
+    private void scope(AdminPrincipal p, long warehouseLocationId) {
+        authz.requireWarehouses(p.adminUserId(), List.of(((Number) setup.location(warehouseLocationId).get("warehouseId")).longValue()));
     }
 
     private void log(AdminPrincipal p, HttpServletRequest req, String type, String table, Long id, Map<String, Object> ref) {

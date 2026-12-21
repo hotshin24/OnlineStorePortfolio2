@@ -45,7 +45,7 @@ public class PgSettingService {
             "ROUTING", Set.of("pgCd", "useYn", "applyStartAt", "applyEndAt", "routingScopeCd", "paymentMethodCd", "easyPayProviderCd", "pgMidVal",
                     "prioritySn", "merchantDisplayNm", "settingMemoCn"),
             "CARD_CONTRACT", Set.of("useYn", "applyStartAt", "applyEndAt", "cardCompanyCd", "settlementMethodCd", "cardMerchantNo", "settingMemoCn"),
-            "CODE_MAPPING", Set.of("pgCd", "useYn", "pgCodeGroupCd", "pgCodeVal", "standardCodeVal", "outboundUseYn", "settingMemoCn"));
+            "CODE_MAPPING", Set.of("pgCd", "useYn", "pgCodeGroupCd", "pgCodeRawVal", "standardCodeVal", "outboundUseYn", "settingMemoCn"));
     private static final Set<String> CONTROL = Set.of("expectUpdatedAt", "confirmLastRoute");
     private static final int FILL_BATCH = 500;
 
@@ -139,7 +139,7 @@ public class PgSettingService {
                 for (String k : changed) if (!STARTED_KEYS.contains(k))
                     throw invalid("적용이 시작된 행에서는 사용 여부·우선순위·종료 일시·명세서 표시 이름·메모만 고칠 수 있습니다. 나머지를 바꾸려면 이 행을 끝내고 새 행을 만드세요. (" + k + ")");
             } else if ("ROUTING".equals(type) && next.applyStartAt.isBefore(now)) throw invalid("적용 시작은 지금 이후여야 합니다.");
-            if ("CODE_MAPPING".equals(type)) for (String k : List.of("pgCd", "pgCodeGroupCd", "pgCodeVal"))
+            if ("CODE_MAPPING".equals(type)) for (String k : List.of("pgCd", "pgCodeGroupCd", "pgCodeRawVal"))
                 if (changed.contains(k)) throw invalid("코드 대응의 PG·그룹·PG 쪽 코드는 바꿀 수 없습니다. 지우고 새로 등록하세요.");
             if (changed.contains("applyEndAt") && next.applyEndAt != null && next.applyEndAt.isBefore(now)) throw invalid("적용 종료는 지금 이후여야 합니다.");
             check(next);
@@ -176,7 +176,7 @@ public class PgSettingService {
         if (r.applyEndAt != null && !r.applyEndAt.isAfter(r.applyStartAt)) throw invalid("적용 종료는 시작보다 늦어야 합니다.");
         switch (r.pgSettingTypeCd) {
             case "ROUTING" -> {
-                code("ROUTING_SCOPE", r.routingScopeCd, "적용 범위");
+                code("PG_ROUTING_SCOPE", r.routingScopeCd, "적용 범위");
                 if ("PG_WINDOW".equals(r.routingScopeCd)) {
                     if (r.paymentMethodCd != null || r.easyPayProviderCd != null) throw invalid("통합 결제창 라우팅에는 결제 수단과 간편결제사를 넣지 않습니다.");
                 } else {
@@ -192,14 +192,14 @@ public class PgSettingService {
             }
             case "CARD_CONTRACT" -> {
                 code("CARD_COMPANY", r.cardCompanyCd, "카드사");
-                code("SETTLEMENT_METHOD", r.settlementMethodCd, "정산 방식");
+                code("PG_SETTLEMENT_METHOD", r.settlementMethodCd, "정산 방식");
                 if ("CARD_DIRECT".equals(r.settlementMethodCd)) need(r.cardMerchantNo, 20, "카드사 가맹점번호");
                 else if (r.cardMerchantNo != null) throw invalid("PG 정산이면 카드사 가맹점번호를 비웁니다.");
             }
             default -> {
                 pg(r.pgCd);
                 code("PG_CODE_GROUP", r.pgCodeGroupCd, "대응 코드 그룹");
-                need(r.pgCodeVal, 20, "PG 쪽 코드");
+                need(r.pgCodeRawVal, 20, "PG 쪽 코드");
                 code(r.pgCodeGroupCd, r.standardCodeVal, "표준 코드");
                 if ("PAYMENT_FAILURE_REASON".equals(r.pgCodeGroupCd) && !PaymentService.PG_FAILURE_REASONS.contains(r.standardCodeVal))
                     throw invalid("PG 실패 코드에 쓸 수 없는 실패 사유입니다: " + r.standardCodeVal);
@@ -251,8 +251,8 @@ public class PgSettingService {
     private Saved fill(long adminUserId, PgSettingRow r, List<String> changed, LocalDateTime now) {
         int filled = 0, resolved = 0;
         if ("CODE_MAPPING".equals(r.pgSettingTypeCd) && "CARD_COMPANY".equals(r.pgCodeGroupCd) && "Y".equals(r.useYn) && !"OTHER".equals(r.standardCodeVal)) {
-            List<Long> ids = mapper.findUnmappedCardPayments(r.pgCd, r.pgCodeVal);
-            String reason = PaymentService.cut("카드사 코드 " + r.pgCodeVal + " → " + name("CARD_COMPANY", r.standardCodeVal) + " 대응 등록으로 완료", 167);
+            List<Long> ids = mapper.findUnmappedCardPayments(r.pgCd, r.pgCodeRawVal);
+            String reason = PaymentService.cut("카드사 코드 " + r.pgCodeRawVal + " → " + name("CARD_COMPANY", r.standardCodeVal) + " 대응 등록으로 완료", 167);
             for (int i = 0; i < ids.size(); i += FILL_BATCH) {
                 List<Long> part = ids.subList(i, Math.min(ids.size(), i + FILL_BATCH));
                 resolved += mapper.resolveUnmapped(part, adminUserId, reason, now, r);
@@ -285,7 +285,7 @@ public class PgSettingService {
                 case "settlementMethodCd" -> r.settlementMethodCd = v;
                 case "cardMerchantNo" -> r.cardMerchantNo = v;
                 case "pgCodeGroupCd" -> r.pgCodeGroupCd = v;
-                case "pgCodeVal" -> r.pgCodeVal = v;
+                case "pgCodeRawVal" -> r.pgCodeRawVal = v;
                 case "standardCodeVal" -> r.standardCodeVal = v;
                 case "outboundUseYn" -> r.outboundUseYn = v;
                 case "settingMemoCn" -> r.settingMemoCn = v;
@@ -302,7 +302,7 @@ public class PgSettingService {
                 {"easyPayProviderCd", a.easyPayProviderCd, b.easyPayProviderCd}, {"pgMidVal", a.pgMidVal, b.pgMidVal}, {"prioritySn", a.prioritySn, b.prioritySn},
                 {"merchantDisplayNm", a.merchantDisplayNm, b.merchantDisplayNm}, {"cardCompanyCd", a.cardCompanyCd, b.cardCompanyCd},
                 {"settlementMethodCd", a.settlementMethodCd, b.settlementMethodCd}, {"cardMerchantNo", a.cardMerchantNo, b.cardMerchantNo},
-                {"pgCodeGroupCd", a.pgCodeGroupCd, b.pgCodeGroupCd}, {"pgCodeVal", a.pgCodeVal, b.pgCodeVal}, {"standardCodeVal", a.standardCodeVal, b.standardCodeVal},
+                {"pgCodeGroupCd", a.pgCodeGroupCd, b.pgCodeGroupCd}, {"pgCodeRawVal", a.pgCodeRawVal, b.pgCodeRawVal}, {"standardCodeVal", a.standardCodeVal, b.standardCodeVal},
                 {"outboundUseYn", a.outboundUseYn, b.outboundUseYn}, {"settingMemoCn", a.settingMemoCn, b.settingMemoCn}};
         for (Object[] x : f) if (!Objects.equals(x[1], x[2])) out.add((String) x[0]);
         return out;

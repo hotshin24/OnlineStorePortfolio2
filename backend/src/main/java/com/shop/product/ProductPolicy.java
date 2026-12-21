@@ -16,7 +16,7 @@ public class ProductPolicy {
         this.p = p;
     }
 
-    /** 회사 기본 최대 할인율 (%) MAX_DISCOUNT_RATE_DEFAULT. 스타일 MAX_DISCOUNT_RT가 NULL일 때 (PC-35 A) */
+    /** 회사 기본 최대 할인율 (%) MAX_DISCOUNT_RATE_DEFAULT. 스타일 DISCOUNT_LIMIT_RT가 NULL일 때 (PC-35 A) */
     public int maxDiscountRateDefault() { return p.number(PolicyKey.PRODUCT_MAX_DISCOUNT_RATE_DEFAULT); }
 
     /** 적용 상품정보제공고시 개정 시행일 NOTICE_REGULATION_REVISION_DT (PC-202 A, PC-349 A) */

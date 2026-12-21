@@ -52,7 +52,7 @@ class SetConversionTest {
 
     static final long SET = 6, TOP = 7, BOTTOM = 8, ICH = 1, BSN = 2, ADMIN = 21;
     static final String PW = "Shop!Pass2026", OLD_KEY = "3c9e1f20-7a4b-4d18-b6e2-5f0a8c1d2e47";
-    static final String STOCK_COLS = "STOCK_ID, NORMAL_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+    static final String STOCK_COLS = "STOCK_ID, NORMAL_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
 
     @Autowired JdbcTemplate jdbc;
     @Autowired SetConversionService conversions;
@@ -75,7 +75,7 @@ class SetConversionTest {
         maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         savedStocks = jdbc.queryForList("SELECT " + STOCK_COLS + " FROM INV_STOCK");
         savedSet = jdbc.queryForList("SELECT * FROM PRD_SET_COMPONENT");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
     }
 
@@ -243,7 +243,7 @@ class SetConversionTest {
                 (String) r.get("REPACK_LABEL_ACTION_CD"), i(r.get("BREAKDOWN_WORK_SORT_SN")), i(r.get("REPACK_WORK_SORT_SN")), (String) r.get("BREAKDOWN_WORK_INSTRUCTION_CN"),
                 (String) r.get("REPACK_WORK_INSTRUCTION_CN"), "표시 " + r.get("COMPONENT_SKU_ID"), i(r.get("COMPONENT_DISPLAY_SORT_SN")),
                 (String) r.get("COMPONENT_PURCHASE_LINK_YN"), (String) r.get("SET_PURCHASE_LINK_YN"),
-                r.get("COMPONENT_PREVIEW_MEDIA_ID") == null ? null : l(r.get("COMPONENT_PREVIEW_MEDIA_ID")))).toList();
+                r.get("COMPONENT_PREVIEW_STYLE_MEDIA_ID") == null ? null : l(r.get("COMPONENT_PREVIEW_STYLE_MEDIA_ID")))).toList();
         List<String> out = run2(() -> outcome(() -> as(ADMIN, () -> conversions.convert(Kind.BREAKDOWN, SET, ICH, 2, UUID.randomUUID().toString()))),
                 () -> outcome(() -> as(9, () -> sets.save(SET, lines))));
         assertThat(out).containsOnly("OK");
@@ -258,7 +258,7 @@ class SetConversionTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = "{\"setSkuId\": 6, \"warehouseId\": 1, \"setQty\": 2}";
         String key = UUID.randomUUID().toString();

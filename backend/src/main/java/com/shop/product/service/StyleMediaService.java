@@ -39,9 +39,9 @@ public class StyleMediaService {
     static final Map<String, String> EXT = Map.of("image/jpeg", "jpg", "image/png", "png", "image/webp", "webp", "image/gif", "gif",
             "video/mp4", "mp4", "video/webm", "webm", "video/quicktime", "mov");
     static final Set<String> TYPES = Set.of("THUMBNAIL", "MAIN", "WEARING", "DETAIL", "FABRIC_CLOSEUP", "VIDEO_GALLERY", "SWATCH");
-    static final Set<String> STOP_REASONS = Set.of("WRONG_CONTENT", "RIGHTS_WITHDRAWN", "FILE_DEFECT");
+    static final Set<String> STOP_REASONS = Set.of("WRONG_CONTENT", "RIGHTS_REVOKED", "FILE_DEFECT");
     static final Set<String> DERIVATIVES = Set.of("CROP", "RESIZE", "TRANSCODE", "GRAPHIC_EDIT");
-    static final Map<String, String> STOP_NM = Map.of("WRONG_CONTENT", "내용 오류", "RIGHTS_WITHDRAWN", "사용 권한 철회", "FILE_DEFECT", "파일 결함");
+    static final Map<String, String> STOP_NM = Map.of("WRONG_CONTENT", "내용 오류", "RIGHTS_REVOKED", "사용 권한 철회", "FILE_DEFECT", "파일 결함");
 
     private final StyleAdminMapper mapper;
     private final MediaStorage storage;
@@ -64,14 +64,14 @@ public class StyleMediaService {
 
     /** 등록 정보. 파일 칸(경로·해시·크기·형식·픽셀)은 서버가 채운다 */
     public record MediaInput(Long styleColorId, String mediaTitleNm, String mediaTypeCd, String mallDisplayChannelCd, String alternativeTextCn,
-                             Integer sortSn, LocalDateTime capturedAt, LocalDateTime usageAllowedFromAt, LocalDateTime usageAllowedUntilAt,
-                             String usageRightsNoteCn, Long sourceStyleMediaId, String derivativeTypeCd, Long replacesStyleMediaId,
-                             Integer videoPlaySecondVal, BigDecimal videoFrameRateVal, String videoHasAudioYn, BigDecimal focalXRt, BigDecimal focalYRt) {}
+                             Integer sortSn, LocalDateTime capturedAt, LocalDateTime usageValidFromAt, LocalDateTime usageValidToAt,
+                             String usageRightsNoteCn, Long sourceStyleMediaId, String derivativeTypeCd, Long replacedStyleMediaId,
+                             Integer videoDurationSecondVal, BigDecimal videoFramePerSecondVal, String videoHasAudioYn, BigDecimal focalXRatioVal, BigDecimal focalYRatioVal) {}
 
     /** 고칠 수 있는 칸 (PC-171 A) */
     public record InfoInput(String mediaTitleNm, String mallDisplayChannelCd, String alternativeTextCn, Integer sortSn,
-                            LocalDateTime usageAllowedFromAt, LocalDateTime usageAllowedUntilAt, String usageRightsNoteCn,
-                            BigDecimal focalXRt, BigDecimal focalYRt) {}
+                            LocalDateTime usageValidFromAt, LocalDateTime usageValidToAt, String usageRightsNoteCn,
+                            BigDecimal focalXRatioVal, BigDecimal focalYRatioVal) {}
 
     public record Result(long styleMediaId, String reviewStatusCd, int displayHistRows) {}
 
@@ -94,16 +94,16 @@ public class StyleMediaService {
             throw invalid("상세 영상 자리에는 영상만, 영상은 상세 영상 자리에만 놓습니다.");
         if ("SWATCH".equals(in.mediaTypeCd()) && in.styleColorId() == null) throw invalid("컬러칩은 컬러를 골라야 합니다.");
         if (in.mallDisplayChannelCd() != null && in.mediaTypeCd() == null) throw invalid("쇼핑몰 노출 채널은 쇼핑몰 배치 유형이 있을 때만 고릅니다.");
-        if ("VIDEO".equals(kind) && in.videoPlaySecondVal() == null) throw invalid("영상은 재생 시간이 필수입니다.");
-        if ("IMAGE".equals(kind) && (in.videoPlaySecondVal() != null || in.videoFrameRateVal() != null || in.videoHasAudioYn() != null))
+        if ("VIDEO".equals(kind) && in.videoDurationSecondVal() == null) throw invalid("영상은 재생 시간이 필수입니다.");
+        if ("IMAGE".equals(kind) && (in.videoDurationSecondVal() != null || in.videoFramePerSecondVal() != null || in.videoHasAudioYn() != null))
             throw invalid("이미지에는 영상 칸을 쓰지 않습니다.");
         if ((in.sourceStyleMediaId() == null) != (in.derivativeTypeCd() == null)) throw invalid("편집 원천과 편집 유형은 함께 적습니다.");
         if (in.derivativeTypeCd() != null && !DERIVATIVES.contains(in.derivativeTypeCd())) throw invalid("편집 유형이 아닙니다: " + in.derivativeTypeCd());
         if (in.styleColorId() != null && !Objects.equals(mapper.findStyleOfColor(in.styleColorId()), styleId))
             throw invalid("이 스타일의 컬러가 아닙니다: " + in.styleColorId());
         sameStyle(in.sourceStyleMediaId(), styleId, "편집 원천");
-        if (in.replacesStyleMediaId() != null) {
-            StyleAdminRows.Media old = sameStyle(in.replacesStyleMediaId(), styleId, "교체 대상");
+        if (in.replacedStyleMediaId() != null) {
+            StyleAdminRows.Media old = sameStyle(in.replacedStyleMediaId(), styleId, "교체 대상");
             if (old.deletedAt != null) throw invalid("이미 삭제된 파일은 교체할 수 없습니다: " + old.styleMediaId);
         }
         StyleAdminRows.Media m = new StyleAdminRows.Media();
@@ -117,27 +117,27 @@ public class StyleMediaService {
         m.sortSn = Objects.requireNonNullElse(in.sortSn(), 1);
         m.originalFileNm = originalFileNm;
         m.mimeTypeVal = mime;
-        m.fileByteSizeVal = (long) bytes.length;
+        m.fileSizeByteVal = (long) bytes.length;
         m.fileSha256Hash = sha256(bytes);
         if ("IMAGE".equals(kind)) {
             int[] px = pixels(bytes);
             if (px != null) {
-                m.pixelWidthVal = px[0];
-                m.pixelHeightVal = px[1];
+                m.widthPixelVal = px[0];
+                m.heightPixelVal = px[1];
             }
         }
         m.capturedAt = in.capturedAt();
-        m.usageAllowedFromAt = in.usageAllowedFromAt();
-        m.usageAllowedUntilAt = in.usageAllowedUntilAt();
+        m.usageValidFromAt = in.usageValidFromAt();
+        m.usageValidToAt = in.usageValidToAt();
         m.usageRightsNoteCn = in.usageRightsNoteCn();
         m.sourceStyleMediaId = in.sourceStyleMediaId();
         m.derivativeTypeCd = in.derivativeTypeCd();
-        m.replacesStyleMediaId = in.replacesStyleMediaId();
-        m.videoPlaySecondVal = in.videoPlaySecondVal();
-        m.videoFrameRateVal = in.videoFrameRateVal();
+        m.replacedStyleMediaId = in.replacedStyleMediaId();
+        m.videoDurationSecondVal = in.videoDurationSecondVal();
+        m.videoFramePerSecondVal = in.videoFramePerSecondVal();
         m.videoHasAudioYn = in.videoHasAudioYn();
-        m.focalXRt = in.focalXRt();
-        m.focalYRt = in.focalYRt();
+        m.focalXRatioVal = in.focalXRatioVal();
+        m.focalYRatioVal = in.focalYRatioVal();
         // 파일을 먼저 두고 행을 넣는다. 행 INSERT가 실패하면 저장소에 고아 파일이 남는다 (파일 정리 배치는 남은 일)
         MediaStorage.Stored s = storage.put("styles/" + styleId + "/" + UUID.randomUUID() + "." + ext, bytes);
         m.mediaUrl = s.path();
@@ -160,11 +160,11 @@ public class StyleMediaService {
         cur.mallDisplayChannelCd = in.mallDisplayChannelCd();
         cur.alternativeTextCn = in.alternativeTextCn();
         cur.sortSn = Objects.requireNonNullElse(in.sortSn(), cur.sortSn);
-        cur.usageAllowedFromAt = in.usageAllowedFromAt();
-        cur.usageAllowedUntilAt = in.usageAllowedUntilAt();
+        cur.usageValidFromAt = in.usageValidFromAt();
+        cur.usageValidToAt = in.usageValidToAt();
         cur.usageRightsNoteCn = in.usageRightsNoteCn();
-        cur.focalXRt = in.focalXRt();
-        cur.focalYRt = in.focalYRt();
+        cur.focalXRatioVal = in.focalXRatioVal();
+        cur.focalYRatioVal = in.focalYRatioVal();
         if (mapper.updateMediaInfo(cur) != 1) throw conflict("이미 삭제된 파일입니다.");
         return new Result(mediaId, cur.fileReviewStatusCd, refresh(l, "OTHER", "미디어 정보 변경 (미디어 " + mediaId + ")", adminId, null));
     }
@@ -189,7 +189,7 @@ public class StyleMediaService {
             if (creator != null && creator == adminId)
                 throw new BusinessException(ErrorCode.STYLE_SELF_APPROVAL, "파일을 올린 관리자는 검수할 수 없습니다: " + id);
             author = author == null ? creator : author;
-            if (m.replacesStyleMediaId != null) mapper.deleteMedia(m.replacesStyleMediaId, l.at, retain, a);
+            if (m.replacedStyleMediaId != null) mapper.deleteMedia(m.replacedStyleMediaId, l.at, retain, a);
             if ("SWATCH".equals(m.mediaTypeCd))
                 for (long old : mapper.findPassedSwatches(m.styleColorId)) mapper.deleteMedia(old, l.at, retain, a);
             if (mapper.reviewMedia(id, "PASSED", null, l.at, adminId, a) != 1)

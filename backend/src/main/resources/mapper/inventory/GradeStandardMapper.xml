@@ -16,16 +16,16 @@
                g.MIN_COHORT_SKU_CNT AS minCohortSkuCnt, g.NEW_SKU_GRACE_DAY_CNT AS newSkuGraceDayCnt, g.GRADE_UP_CONFIRM_MONTH_CNT AS gradeUpConfirmMonthCnt,
                g.GRADE_DOWN_CONFIRM_MONTH_CNT AS gradeDownConfirmMonthCnt, g.SAFETY_STOCK_METHOD_CD AS safetyStockMethodCd,
                g.SAFETY_STOCK_COVER_DAY_VAL AS safetyStockCoverDayVal, g.SAFETY_STOCK_MIN_QTY AS safetyStockMinQty, g.SAFETY_STOCK_MAX_QTY AS safetyStockMaxQty,
-               g.REORDER_POINT_METHOD_CD AS reorderPointMethodCd, g.REORDER_CALC_LEAD_DAY_CNT AS reorderCalcLeadDayCnt,
-               g.PREVIOUS_GRADE_STANDARD_ID AS previousId, g.GRADE_STANDARD_CHANGE_REASON_CD AS reasonCd, g.GRADE_STANDARD_CHANGE_REASON_CN AS reasonCn,
+               g.REORDER_POINT_METHOD_CD AS reorderPointMethodCd, g.REORDER_CALCULATION_LEAD_DAY_CNT AS reorderCalculationLeadDayCnt,
+               g.PREVIOUS_STOCK_GRADE_STANDARD_ID AS previousId, g.GRADE_STANDARD_CHANGE_REASON_CD AS reasonCd, g.GRADE_STANDARD_CHANGE_REASON_CN AS reasonCn,
                g.CREATED_BY_TYPE_CD AS createdByTypeCd, g.CREATED_BY AS createdBy, c.ADMIN_NM AS createdByNm, g.CREATED_AT AS createdAt,
-               g.APPROVED_ADMIN_USER_ID AS approvedAdminUserId, a.ADMIN_NM AS approvedAdminNm, g.APPROVED_AT AS approvedAt,
+               g.APPROVED_BY_ADMIN_USER_ID AS approvedByAdminUserId, a.ADMIN_NM AS approvedAdminNm, g.APPROVED_AT AS approvedAt,
                g.REVIEW_DUE_DT AS reviewDueDt,
                CASE WHEN g.USE_YN = 'Y' AND g.REVIEW_DUE_DT &lt; #{today} AND g.APPLY_START_DT &lt;= #{today} AND (g.APPLY_END_DT IS NULL OR g.APPLY_END_DT &gt;= #{today})
                     THEN 'Y' ELSE 'N' END AS reviewOverdueYn,
                g.DEFAULTS_APPLIED_AT AS defaultsAppliedAt, g.DEFAULTS_APPLIED_STOCK_CNT AS defaultsAppliedStockCnt
           FROM INV_STOCK_GRADE_STANDARD g
-          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = g.APPROVED_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = g.APPROVED_BY_ADMIN_USER_ID
           LEFT JOIN SYS_ADMIN_USER c ON g.CREATED_BY_TYPE_CD = 'ADMIN' AND c.ADMIN_USER_ID = CAST(g.CREATED_BY AS UNSIGNED)
          WHERE g.DELETED_AT IS NULL
     </sql>
@@ -46,7 +46,7 @@
         SELECT STOCK_GRADE_STANDARD_ID AS gradeStandardId, GRADE_NM AS gradeNm, SORT_SN AS sortSn, APPLY_START_DT AS applyStartDt, APPLY_END_DT AS applyEndDt, USE_YN AS useYn,
                DEFAULT_SAFETY_STOCK_QTY AS safetyQty, DEFAULT_REORDER_POINT_QTY AS reorderQty, STORAGE_DEFAULT_SAFETY_STOCK_QTY AS storageSafetyQty,
                STORAGE_DEFAULT_REORDER_POINT_QTY AS storageReorderQty, NO_OUTBOUND_REVIEW_DAY_CNT AS noOutboundReviewDayCnt,
-               PREVIOUS_GRADE_STANDARD_ID AS previousId, DEFAULTS_APPLIED_AT AS defaultsAppliedAt
+               PREVIOUS_STOCK_GRADE_STANDARD_ID AS previousId, DEFAULTS_APPLIED_AT AS defaultsAppliedAt
           FROM INV_STOCK_GRADE_STANDARD
          WHERE STANDARD_GRADE_CD = 'NONE' AND DELETED_AT IS NULL
          ORDER BY APPLY_START_DT FOR UPDATE
@@ -55,10 +55,10 @@
     <insert id="insertNone" useGeneratedKeys="true" keyProperty="gradeStandardId">
         INSERT INTO INV_STOCK_GRADE_STANDARD (STANDARD_GRADE_CD, GRADE_NM, SORT_SN, APPLY_START_DT, USE_YN, DEFAULT_SAFETY_STOCK_QTY, DEFAULT_REORDER_POINT_QTY,
                STORAGE_DEFAULT_SAFETY_STOCK_QTY, STORAGE_DEFAULT_REORDER_POINT_QTY, NO_OUTBOUND_REVIEW_DAY_CNT, SAFETY_STOCK_METHOD_CD, REORDER_POINT_METHOD_CD,
-               PREVIOUS_GRADE_STANDARD_ID, GRADE_STANDARD_CHANGE_REASON_CD, GRADE_STANDARD_CHANGE_REASON_CN, APPROVED_ADMIN_USER_ID, APPROVED_AT, REVIEW_DUE_DT,
+               PREVIOUS_STOCK_GRADE_STANDARD_ID, GRADE_STANDARD_CHANGE_REASON_CD, GRADE_STANDARD_CHANGE_REASON_CN, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, REVIEW_DUE_DT,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES ('NONE', #{gradeNm}, #{sortSn}, #{applyStartDt}, 'Y', #{safetyQty}, #{reorderQty}, #{storageSafetyQty}, #{storageReorderQty}, #{noOutboundReviewDayCnt},
-               'FIXED_QTY', 'FIXED_QTY', #{previousId}, #{reasonCd}, #{reasonCn}, #{approvedAdminUserId}, #{approvedAt}, #{reviewDueDt},
+               'FIXED_QTY', 'FIXED_QTY', #{previousId}, #{reasonCd}, #{reasonCn}, #{approvedByAdminUserId}, #{approvedAt}, #{reviewDueDt},
                #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -95,8 +95,8 @@
            SET STOCK_QUANTITY_CHANGED_AT = CASE WHEN SAFETY_STOCK_MANUAL_YN = 'N' AND SAFETY_STOCK_QTY &lt;&gt; #{safetyQty} THEN #{now} ELSE STOCK_QUANTITY_CHANGED_AT END,
                SAFETY_STOCK_QTY = CASE SAFETY_STOCK_MANUAL_YN WHEN 'N' THEN #{safetyQty} ELSE SAFETY_STOCK_QTY END,
                REORDER_POINT_QTY = CASE REORDER_POINT_MANUAL_YN WHEN 'N' THEN #{reorderQty} ELSE REORDER_POINT_QTY END,
-               FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, CASE WHEN <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &gt; 0 THEN #{now} END),
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0
+               FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, CASE WHEN <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &gt; 0 THEN #{now} END),
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="com.shop.inventory.mapper.StockMapper.orderable"/> &lt;= 0
                                   THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_GRADE_CD IS NULL

@@ -26,7 +26,7 @@ import java.util.*;
  *   <li>배송 완료 일자 + 7일 안이면 같은 트랜잭션에서 접수 → 자동 승인(CL-109 A). 구매 확정된 상품도 받는다(주문 OC-372 A).</li>
  *   <li>단순 변심은 귀책 고객, 불량·오배송은 귀책 판매자(반송비 면제 표시, CL-110 A). 회수는 고객 직접 반송만(CL-108 A).</li>
  *   <li>관리자 도착 확인 전(승인)까지 고객이 철회한다(CL-113 A).</li>
- *   <li>관리자 반품 확인(주문 {@code WithdrawalReturnService})이 같은 트랜잭션에서 {@link #onArrival}을 불러 신청 상품의 승인 수량과
+ *   <li>관리자 반품 확인(주문 {@code ConsumerWithdrawalReturnService})이 같은 트랜잭션에서 {@link #onArrival}을 불러 신청 상품의 승인 수량과
  *       클레임 완료를 쓴다. 재고·환불은 1차 철회 반품 처리 그대로다(CL-115 A). 신청 없이 들어온 반품은 관리자 대리 신청을 만들어 잇는다(CL-114 A).</li>
  * </ul>
  */
@@ -99,7 +99,7 @@ public class ReturnRequestService {
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송이 끝난 상품만 반품 신청을 받습니다.");
             if (at.toLocalDate().isAfter(t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS)))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 " + WITHDRAWAL_DAYS + "일 안에 할 수 있습니다.");
-            boolean restricted = t.withdrawalRestrictionCd != null && !"NONE".equals(t.withdrawalRestrictionCd);
+            boolean restricted = t.consumerWithdrawalRestrictionCd != null && !"NONE".equals(t.consumerWithdrawalRestrictionCd);
             if (restricted && !SELLER_REASONS.contains(l.reasonCd()))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "불량·오배송·설명과 다른 경우에만 반품할 수 있는 상품입니다.");
             int left = t.orderQty - t.canceledQty - t.returnedQty - t.openClaimQty;
@@ -261,7 +261,7 @@ public class ReturnRequestService {
             int left = t.orderQty - t.canceledQty - t.returnedQty - t.openClaimQty;
             if (left < 1 || today.isAfter(d)) continue;
             cs.add(new Candidate(t.orderItemNo, t.styleNm, t.colorNm, t.sizeNm, t.imageUrl, left,
-                    t.withdrawalRestrictionCd != null && !"NONE".equals(t.withdrawalRestrictionCd)));
+                    t.consumerWithdrawalRestrictionCd != null && !"NONE".equals(t.consumerWithdrawalRestrictionCd)));
         }
         return new ReturnsView(by, cs, list(orderId));
     }

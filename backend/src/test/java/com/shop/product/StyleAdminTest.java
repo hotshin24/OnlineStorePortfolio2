@@ -114,7 +114,7 @@ class StyleAdminTest {
         maxStyle = max("STYLE_ID", "PRD_STYLE");
         maxColor = max("STYLE_COLOR_ID", "PRD_STYLE_COLOR");
         maxSku = max("SKU_ID", "PRD_SKU");
-        maxHist = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+        maxHist = max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST");
         maxStatus = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         maxPrice = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -123,7 +123,7 @@ class StyleAdminTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         savedColors = jdbc.queryForList("SELECT COLOR_ID, FIRST_USED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_COLOR");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 9, 12, 21)");
     }
 
@@ -133,7 +133,7 @@ class StyleAdminTest {
         jdbc.execute((ConnectionCallback<Object>) con -> {
             try (Statement s = con.createStatement()) {
                 s.execute("SET FOREIGN_KEY_CHECKS = 0");
-                s.execute("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID > " + maxHist);
+                s.execute("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > " + maxHist);
                 s.execute("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > " + maxPrice);
                 s.execute("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > " + maxReq);
                 s.execute("DELETE FROM INV_STOCK WHERE SKU_ID > " + maxSku);
@@ -156,9 +156,9 @@ class StyleAdminTest {
             jdbc.update("UPDATE PRD_COLOR SET FIRST_USED_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE COLOR_ID = ?",
                     r.get("FIRST_USED_AT"), r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("COLOR_ID"));
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?, LAST_LOGIN_FAIL_AT = ?,"
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, LAST_AUTHENTICATION_FAILED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_LOGIN_FAIL_AT"),
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -178,31 +178,31 @@ class StyleAdminTest {
         as(MD, () -> styles.addSku(MD, nv.id(), sku("M", null, null)));
         Saved l = as(MD, () -> styles.addSku(MD, nv.id(), sku("L", null, "8801234567893")));
         // SKU를 등록하면 창고마다 수량 0 현재고 행 (재고 2-2 A, 구현 IM-620 A)
-        assertThat(jdbc.queryForList("SELECT CONCAT(WAREHOUSE_ID, ':', STOCK_COMPOSITION_TYPE_CD, ':', PHYSICAL_TOTAL_QTY, ':', SAFETY_STOCK_QTY) FROM INV_STOCK WHERE SKU_ID = ? ORDER BY WAREHOUSE_ID",
+        assertThat(jdbc.queryForList("SELECT CONCAT(WAREHOUSE_ID, ':', STYLE_COMPOSITION_TYPE_CD, ':', PHYSICAL_TOTAL_QTY, ':', SAFETY_STOCK_QTY) FROM INV_STOCK WHERE SKU_ID = ? ORDER BY WAREHOUSE_ID",
                 String.class, l.id())).containsExactly("1:SINGLE:0:2", "2:SINGLE:0:2");
         assertThat(jdbc.queryForObject("SELECT SKU_NO FROM PRD_SKU WHERE SKU_ID = ?", String.class, l.id())).isEqualTo("MW27SSKN001-NV-L");
         assertError(() -> as(MD, () -> styles.addSku(MD, nv.id(), sku("W30", null, null))), ErrorCode.STYLE_INPUT_INVALID);
         assertError(() -> as(MD, () -> styles.addSku(MD, nv.id(), sku("S", null, "8801234567890"))), ErrorCode.STYLE_INPUT_INVALID);
 
         assertError(() -> as(MD, () -> styles.requestInspection(MD, id, 0)), ErrorCode.STYLE_STATE_CONFLICT);   // 기획 단계
-        assertError(() -> as(MD, () -> styles.changeStage(MD, id, 0, "DROPPED")), ErrorCode.STYLE_INPUT_INVALID);
+        assertError(() -> as(MD, () -> styles.changeStage(MD, id, 0, "PRE_LAUNCH_CANCELED")), ErrorCode.STYLE_INPUT_INVALID);
         Saved st = as(MD, () -> styles.changeStage(MD, id, 0, "SALES_REGISTRATION"));
-        assertError(() -> as(MD, () -> styles.changeStage(MD, id, st.rowVersionNo(), "PRODUCTION")), ErrorCode.STYLE_STATE_CONFLICT);
+        assertError(() -> as(MD, () -> styles.changeStage(MD, id, st.rowVer(), "PRODUCTION")), ErrorCode.STYLE_STATE_CONFLICT);
 
-        BusinessException e = assertError(() -> as(MD, () -> styles.requestInspection(MD, id, st.rowVersionNo())), ErrorCode.STYLE_INSPECTION_INCOMPLETE);
+        BusinessException e = assertError(() -> as(MD, () -> styles.requestInspection(MD, id, st.rowVer())), ErrorCode.STYLE_INSPECTION_INCOMPLETE);
         assertThat(e.properties().get("missing").toString()).contains("판매 시작 일시", "제조자", "고시 항목", "필수 상세 속성 CLOSURE_TYPE", "실측 M", "실측 L");
 
-        Saved b = as(MD, () -> styles.updateBasic(MD, id, st.rowVersionNo(), basic(SALE)));
+        Saved b = as(MD, () -> styles.updateBasic(MD, id, st.rowVer(), basic(SALE)));
         as(MD, () -> styles.updateContent(MD, id, content(0, "{\"CLOSURE_TYPE\": \"BUTTON\"}")));
-        Saved req = as(MD, () -> styles.requestInspection(MD, id, b.rowVersionNo()));
-        assertThat(style(id).get("REGISTRATION_STATUS_CD")).isEqualTo("INSPECTION_REQUESTED");
-        assertError(() -> as(MD, () -> styles.updateBasic(MD, id, req.rowVersionNo(), basic(SALE))), ErrorCode.STYLE_NOT_EDITABLE);
+        Saved req = as(MD, () -> styles.requestInspection(MD, id, b.rowVer()));
+        assertThat(style(id).get("REGISTRATION_STATUS_CD")).isEqualTo("REVIEW_REQUESTED");
+        assertError(() -> as(MD, () -> styles.updateBasic(MD, id, req.rowVer(), basic(SALE))), ErrorCode.STYLE_NOT_EDITABLE);
 
         as(APPROVER, () -> styles.reject(APPROVER, id, "고시 세탁방법 누락"));
-        Map<String, Object> rej = jdbc.queryForMap("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ? AND AFTER_STATUS_CD = 'REJECTED'", id);
-        assertThat(rej.get("CHANGE_REASON_DESC")).isEqualTo("고시 세탁방법 누락");
+        Map<String, Object> rej = jdbc.queryForMap("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ? AND AFTER_STATUS_CD = 'REJECTED'", id);
+        assertThat(rej.get("STATUS_CHANGE_REASON_CN")).isEqualTo("고시 세탁방법 누락");
         assertThat(rej.get("CREATED_BY")).isEqualTo("9");
-        long rv = l(style(id).get("ROW_VERSION_NO"));
+        long rv = l(style(id).get("ROW_VER"));
         as(MD, () -> styles.requestInspection(MD, id, rv));
 
         assertError(() -> as(MD, () -> styles.approve(MD, id, null)), ErrorCode.STYLE_SELF_APPROVAL);
@@ -214,13 +214,13 @@ class StyleAdminTest {
         assertThat(style(id).get("FIRST_REGISTRATION_APPROVED_AT")).isNotNull();
         assertThat(jdbc.queryForObject("SELECT FIRST_APPROVED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", LocalDateTime.class, nv.id()))
                 .isEqualTo(style(id).get("FIRST_REGISTRATION_APPROVED_AT"));
-        long approval = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ?"
+        long approval = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ?"
                 + " AND AFTER_STATUS_CD = 'APPROVED'", Long.class, id);
 
         clock.set(SALE.plusMinutes(1));
         displayBatch.startDisplay();
         assertThat(style(id).get("FIRST_DISPLAYED_AT")).isNotNull();
-        List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", id);
+        List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", id);
         assertThat(hs).isNotEmpty().allSatisfy(h -> {
             assertThat(l(h.get("APPROVAL_STATUS_HIST_ID"))).isEqualTo(approval);
             assertThat(l(h.get("APPROVED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
@@ -233,17 +233,17 @@ class StyleAdminTest {
         Decided cd = as(APPROVER, () -> styles.approveColor(APPROVER, bk.id(), null));
         assertThat(cd.published()).isTrue();
         assertThat(jdbc.queryForObject("SELECT FIRST_DISPLAYED_AT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", LocalDateTime.class, bk.id())).isNotNull();
-        long colorApproval = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE_COLOR' AND TARGET_ID = ?",
+        long colorApproval = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE_COLOR' AND TARGET_ROW_ID = ?",
                 Long.class, bk.id());
-        assertThat(jdbc.queryForList("SELECT APPROVAL_STATUS_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_COLOR_ID = ?", Long.class, bk.id()))
+        assertThat(jdbc.queryForList("SELECT APPROVAL_STATUS_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_COLOR_ID = ?", Long.class, bk.id()))
                 .isNotEmpty().containsOnly(colorApproval);
 
         // 승인된 컬러는 노출·정렬만: 이름을 바꾸면 409, 숨김은 됨
-        long nvRv = l(jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", Long.class, nv.id()));
+        long nvRv = l(jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", Long.class, nv.id()));
         assertError(() -> as(MD, () -> styles.updateColor(MD, nv.id(), color(null, nvRv, "딥 네이비"))), ErrorCode.STYLE_NOT_EDITABLE);
         ColorInput hide = new ColorInput(null, nvRv, "네이비", "N", 2, null, null, null, null, null, null, null, null, null, null, null, null, null);
         Saved hidden = as(MD, () -> styles.updateColor(MD, nv.id(), hide));
-        assertThat(hidden.rowVersionNo()).isEqualTo(nvRv + 2);
+        assertThat(hidden.rowVer()).isEqualTo(nvRv + 2);
         assertThat(jdbc.queryForObject("SELECT DISPLAY_YN FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = ?", String.class, nv.id())).isEqualTo("N");
 
         Map<String, Object> detail = styles.detail(id);
@@ -295,8 +295,8 @@ class StyleAdminTest {
         Saved off = as(MD, () -> styles.updateOriginal(MD, id, 0, null));
         assertThat(style(id).get("ORIGINAL_STYLE_ID")).isNull();
         assertThat((List<?>) styles.detail(id).get("generations")).isEmpty();
-        as(MD, () -> styles.updateOriginal(MD, id, off.rowVersionNo(), first));
-        assertError(() -> as(MD, () -> styles.updateOriginal(MD, 1, l(style(1).get("ROW_VERSION_NO")), null)), ErrorCode.STYLE_NOT_EDITABLE);
+        as(MD, () -> styles.updateOriginal(MD, id, off.rowVer(), first));
+        assertError(() -> as(MD, () -> styles.updateOriginal(MD, 1, l(style(1).get("ROW_VER")), null)), ErrorCode.STYLE_NOT_EDITABLE);
     }
 
     @Test
@@ -316,11 +316,11 @@ class StyleAdminTest {
         as(MD, () -> styles.addSku(MD, nv.id(), sku("M", null, null)));
         as(MD, () -> styles.updateContent(MD, id, content(0, "{\"CLOSURE_TYPE\": \"BUTTON\"}")));
         Saved st = as(MD, () -> styles.changeStage(MD, id, 0, "SALES_REGISTRATION"));
-        List<String> out = run2(() -> outcome(() -> as(MD, () -> styles.requestInspection(MD, id, st.rowVersionNo()))),
-                () -> outcome(() -> as(PLANNER, () -> styles.updateBasic(PLANNER, id, st.rowVersionNo(), basic(SALE.plusDays(1))))));
+        List<String> out = run2(() -> outcome(() -> as(MD, () -> styles.requestInspection(MD, id, st.rowVer()))),
+                () -> outcome(() -> as(PLANNER, () -> styles.updateBasic(PLANNER, id, st.rowVer(), basic(SALE.plusDays(1))))));
         assertThat(out).contains("OK");
         assertThat(out.stream().filter(o -> !o.equals("OK")).toList()).singleElement().isIn("ROW_VERSION", "STYLE_NOT_EDITABLE");
-        assertThat(l(style(id).get("ROW_VERSION_NO"))).isEqualTo(st.rowVersionNo() + 1);
+        assertThat(l(style(id).get("ROW_VER"))).isEqualTo(st.rowVer() + 1);
     }
 
     // ---------------------------------------------------------------- HTTP
@@ -330,7 +330,7 @@ class StyleAdminTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : ADMINS)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = """
                 {"brandId": 1, "seasonId": 4, "basic": {"styleNm": "울 카디건", "categoryId": 27, "targetGenderCd": "UNISEX", "responsibleMdAdminUserId": %s}}""";
@@ -352,9 +352,9 @@ class StyleAdminTest {
         mvc.perform(kim.with(get("/api/admin/styles/" + id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.style.STYLE_NO").value("MW27SSKN001")).andExpect(jsonPath("$.colors.length()").value(1));
         mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/styles/" + id + "/original-style"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"rowVersionNo\": 0, \"originalStyleNo\": \""
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rowVer\": 0, \"originalStyleNo\": \""
                                 + jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class) + "\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.rowVersionNo").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.rowVer").value(1));
         mvc.perform(kim.with(post("/api/admin/styles/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(kim.with(get("/api/admin/styles")).param("keyword", "MW27SS"))
@@ -395,8 +395,8 @@ class StyleAdminTest {
         assertThat(k.codes().get("TOP_SIZE")).extracting(v -> v.get(0)).contains("M", "L");
         assertThat(k.columns()).containsEntry("PRD_STYLE_SALE_DETAIL.DELIVERY_TYPE_CD", "DELIVERY_TYPE");
         // 관리자 08: 미디어·세트 구성 컬럼 코드와 판매 중지 사유
-        assertThat(k.columns()).containsEntry("PRD_STYLE_MEDIA.MEDIA_TYPE_CD", "MEDIA_TYPE").containsEntry("PRD_SET_COMPONENT.COMPONENT_ROLE_CD", "COMPONENT_ROLE");
-        assertThat(k.codes().get("SALE_SUSPEND_REASON")).extracting(v -> v.get(0)).contains("QUALITY_ISSUE", "LEGAL_ISSUE");
+        assertThat(k.columns()).containsEntry("PRD_STYLE_MEDIA.MEDIA_TYPE_CD", "MEDIA_TYPE").containsEntry("PRD_SET_COMPONENT.COMPONENT_ROLE_CD", "SET_COMPONENT_ROLE");
+        assertThat(k.codes().get("SALE_SUSPENSION_REASON")).extracting(v -> v.get(0)).contains("QUALITY_ISSUE", "LEGAL_ISSUE");
 
         Map<String, Object> d = styles.detail(c.styleId());
         assertThat(d.get("missing").toString()).contains("컬러 1개 이상", "제조자", "고시 항목");

@@ -37,19 +37,19 @@ public class CustomerShipmentQuery {
     }
 
     /** 운송장 하나. orderItemIds는 그 운송장에 담긴 주문 상품 */
-    public record Waybill(String trackingNo, String carrierNm, String trackingUrl, String waybillStatusCd,
+    public record Waybill(String trackingNo, String carrierNm, String trackingUrl, String shipmentWaybillStatusCd,
                           LocalDateTime shippedAt, LocalDate expectedDeliveryDt, LocalDateTime deliveredAt, List<Long> orderItemIds) {}
 
     public List<Waybill> waybillsOfOrder(long orderId) {
         Map<Long, List<CustomerWaybillLine>> byWaybill = new LinkedHashMap<>();
         for (CustomerWaybillLine l : mapper.findWaybillLines(orderId))
-            byWaybill.computeIfAbsent(l.waybillId, k -> new ArrayList<>()).add(l);
+            byWaybill.computeIfAbsent(l.shipmentWaybillId, k -> new ArrayList<>()).add(l);
         List<Waybill> out = new ArrayList<>();
         for (List<CustomerWaybillLine> lines : byWaybill.values()) {
             CustomerWaybillLine w = lines.get(0);
             Set<Long> items = new LinkedHashSet<>();
             for (CustomerWaybillLine l : lines) if (l.orderItemId != null && l.packedQty > 0) items.add(l.orderItemId);
-            out.add(new Waybill(w.trackingNo, props.carrierNm(), trackingUrl(w.trackingNo), w.waybillStatusCd,
+            out.add(new Waybill(w.trackingNo, props.carrierNm(), trackingUrl(w.trackingNo), w.shipmentWaybillStatusCd,
                     w.shippedAt, w.expectedDeliveryDt, w.deliveredAt, List.copyOf(items)));
         }
         return out;

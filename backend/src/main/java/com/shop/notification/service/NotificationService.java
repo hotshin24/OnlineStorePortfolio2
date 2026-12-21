@@ -85,7 +85,7 @@ public class NotificationService {
         setRecipient(r, to);
         r.advertisingYn = type.advertising ? "Y" : "N";
         r.templateVariableJson = JSON.writeValueAsString(variables);
-        r.sendPriorityNo = type.priority;
+        r.sendPrioritySn = type.priority;
         r.businessRefTypeCd = refTypeCd;
         r.businessRefId = refId;
         r.businessApplyRequiredYn = type.applyRequired ? "Y" : "N";
@@ -174,7 +174,7 @@ public class NotificationService {
         r.lockOwnerInstanceNm = NotificationSender.INSTANCE;
         setRecipient(r, to);
         r.templateVariableJson = storedVariableJson;
-        r.sendPriorityNo = type.priority;
+        r.sendPrioritySn = type.priority;
         r.businessRefTypeCd = refTypeCd;
         r.businessRefId = refId;
         mapper.insertSend(r);
@@ -223,7 +223,7 @@ public class NotificationService {
 
     /** 템플릿 버전 번호 (계약 서면 교부 템플릿 버전 사본, OC-118 A) */
     public int templateVersion(long notificationTemplateId) {
-        return mapper.findTemplate(notificationTemplateId).templateVersionNo;
+        return mapper.findTemplate(notificationTemplateId).templateVer;
     }
 
     private void setRecipient(NotificationSendRow r, Recipient to) {

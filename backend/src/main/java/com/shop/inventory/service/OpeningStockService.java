@@ -232,9 +232,9 @@ public class OpeningStockService {
             o.stockId = x.getKey();
             o.normalQty = e.normal;
             o.defectiveQty = e.defective;
-            o.lastInboundAt = e.lastInbound;
+            o.lastProductionInboundAt = e.lastInbound;
             o.lastOutboundAt = e.lastOutbound;
-            o.firstSellableAt = e.firstSellable;
+            o.firstGeneralOrderableAt = e.firstSellable;
             o.soldOutAt = e.soldOut;
             o.now = now;
             mapper.applyOpening(o);

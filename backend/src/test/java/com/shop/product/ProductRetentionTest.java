@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ProductRetentionTest {
 
     static final LocalDateTime NOW = LocalDateTime.of(2028, 3, 1, 4, 35);   // 테스트 데이터의 보존 일시보다 한참 뒤
-    static final List<String> TABLES = List.of("PRD_DISPLAY_CONTENT_HIST", "PRD_STYLE_MEDIA", "PRD_SET_COMPONENT", "SYS_STATUS_HIST", "SYS_RESERVED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB");
+    static final List<String> TABLES = List.of("PRD_STYLE_DISPLAY_CONTENT_HIST", "PRD_STYLE_MEDIA", "PRD_SET_COMPONENT", "SYS_STATUS_HIST", "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB");
 
     /** 지운 경로를 적고, 정한 경로에서 실패하는 저장소 */
     static class RecordingStorage implements MediaStorage {
@@ -75,7 +75,7 @@ class ProductRetentionTest {
         storage.deleted.clear();
         storage.failOn = null;
         // 테스트 데이터 행은 비켜 둔다: 이 테스트가 만드는 행만 기한이 지나게
-        jdbc.update("UPDATE PRD_DISPLAY_CONTENT_HIST SET RETAIN_UNTIL_AT = '2099-01-01' WHERE RETAIN_UNTIL_AT IS NOT NULL");
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET RETAIN_UNTIL_AT = '2099-01-01' WHERE RETAIN_UNTIL_AT IS NOT NULL");
         jdbc.update("UPDATE PRD_STYLE_MEDIA SET FILE_RETAIN_UNTIL_AT = '2099-01-01' WHERE FILE_RETAIN_UNTIL_AT IS NOT NULL");
     }
 
@@ -119,7 +119,7 @@ class ProductRetentionTest {
     /** 있는 사진 행을 본떠 새 행을 만든다 */
     private long media(String url, String deletedAt, String retain, Long replaces, Long source) {
         jdbc.update("INSERT INTO PRD_STYLE_MEDIA (STYLE_ID, MEDIA_KIND_CD, MEDIA_TITLE_NM, MEDIA_TYPE_CD, MEDIA_URL,"
-                + " REPLACES_STYLE_MEDIA_ID, SOURCE_STYLE_MEDIA_ID, DERIVATIVE_TYPE_CD, FILE_RETAIN_UNTIL_AT, CREATED_BY_TYPE_CD, CREATED_BY, DELETED_BY_TYPE_CD, DELETED_BY, DELETED_AT)"
+                + " REPLACED_STYLE_MEDIA_ID, SOURCE_STYLE_MEDIA_ID, DERIVATIVE_TYPE_CD, FILE_RETAIN_UNTIL_AT, CREATED_BY_TYPE_CD, CREATED_BY, DELETED_BY_TYPE_CD, DELETED_BY, DELETED_AT)"
                 + " SELECT STYLE_ID, MEDIA_KIND_CD, 'test', 'DETAIL', ?, ?, ?, ?, ?, 'SYSTEM', 'test', ?, ?, ?"
                 + " FROM PRD_STYLE_MEDIA WHERE MEDIA_KIND_CD = 'IMAGE' ORDER BY STYLE_MEDIA_ID LIMIT 1",
                 url, replaces, source, source == null ? null : "CROP", retain, deletedAt == null ? null : "ADMIN", deletedAt == null ? null : "7", deletedAt);
@@ -145,14 +145,14 @@ class ProductRetentionTest {
         long edge = media("t/edge.webp", DEL, EDGE, null, null);
         long stopped = media("t/live.webp", null, PAST, null, null);         // 삭제 표시가 없으면 보존 일시가 지나도 남김
         long shared = media("t/v3.webp", DEL, PAST, null, null);             // v3과 같은 파일
-        jdbc.update("UPDATE PRD_SET_COMPONENT SET COMPONENT_PREVIEW_MEDIA_ID = ? ORDER BY SET_SKU_ID, COMPONENT_SKU_ID LIMIT 1", v1);
+        jdbc.update("UPDATE PRD_SET_COMPONENT SET COMPONENT_PREVIEW_STYLE_MEDIA_ID = ? ORDER BY SET_SKU_ID, COMPONENT_SKU_ID LIMIT 1", v1);
 
         String s = run("SUCCEEDED");
         assertThat(List.of(v1, v2, origin2, crop2, shared)).noneMatch(this::exists);
         assertThat(List.of(v3, origin, crop, edge, stopped)).allMatch(this::exists);
         assertThat(storage.deleted).containsExactlyInAnyOrder("t/v1.webp", "t/v2.webp", "t/origin2.webp", "t/crop2.webp");
-        assertThat(count("SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = ? AND REPLACES_STYLE_MEDIA_ID IS NULL AND UPDATED_BY = 'PRD_RETENTION_PURGE'", v3)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM PRD_SET_COMPONENT WHERE COMPONENT_PREVIEW_MEDIA_ID = ?", v1)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = ? AND REPLACED_STYLE_MEDIA_ID IS NULL AND UPDATED_BY = 'PRD_RETENTION_PURGE'", v3)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PRD_SET_COMPONENT WHERE COMPONENT_PREVIEW_STYLE_MEDIA_ID = ?", v1)).isZero();
         assertThat(s).contains("\"media\": 5").contains("\"kept_media\": 1");
     }
 
@@ -161,7 +161,7 @@ class ProductRetentionTest {
     void mediaStorageFailure() {
         long a = media("t/a.webp", DEL, PAST, null, null), b = media("t/b.webp", DEL, PAST, null, null), c = media("t/c.webp", DEL, PAST, b, null);
         storage.failOn = "t/b.webp";
-        run("PARTIAL_FAILED");
+        run("PARTIALLY_FAILED");
         assertThat(exists(a) || exists(c)).isFalse();
         assertThat(exists(b)).isTrue();
         storage.failOn = null;
@@ -172,23 +172,23 @@ class ProductRetentionTest {
     @Test
     @DisplayName("표시 내용 이력: 보존 일시가 지난 행과 그 행 대상 상태 이력을 지움, 보존을 늘린 앞 버전이 가리키는 다음 버전과 지금 표시 중인 행은 남김 (PC-204 A, SY-75 A)")
     void displayHists() {
-        List<Long> chain = jdbc.queryForList("SELECT a.DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST a WHERE a.REPLACED_BY_DISPLAY_CONTENT_HIST_ID IS NOT NULL ORDER BY 1", Long.class);
+        List<Long> chain = jdbc.queryForList("SELECT a.STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST a WHERE a.REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID IS NOT NULL ORDER BY 1", Long.class);
         assertThat(chain).isNotEmpty();
         long v1 = chain.getFirst();
-        long v2 = jdbc.queryForObject("SELECT REPLACED_BY_DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID = ?", Long.class, v1);
-        int open = count("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_END_AT IS NULL");
-        jdbc.update("UPDATE PRD_DISPLAY_CONTENT_HIST SET DISPLAY_END_AT = DISPLAY_START_AT + INTERVAL 1 DAY, DISPLAY_END_REASON_CD = COALESCE(DISPLAY_END_REASON_CD, 'UNPUBLISHED'),"
-                + " RETAIN_UNTIL_AT = ? WHERE DISPLAY_CONTENT_HIST_ID = ?", PAST, v2);
-        jdbc.update("INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES ('PRD_DISPLAY_CONTENT_HIST', ?, 'X', 'Y', NOW(6), 'SYSTEM', 'test')", v2);
+        long v2 = jdbc.queryForObject("SELECT REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", Long.class, v1);
+        int open = count("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE DISPLAY_END_AT IS NULL");
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET DISPLAY_END_AT = DISPLAY_START_AT + INTERVAL 1 DAY, DISPLAY_END_REASON_CD = COALESCE(DISPLAY_END_REASON_CD, 'UNPUBLISHED'),"
+                + " RETAIN_UNTIL_AT = ? WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", PAST, v2);
+        jdbc.update("INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES ('PRD_STYLE_DISPLAY_CONTENT_HIST', ?, 'X', 'Y', NOW(6), 'SYSTEM', 'test')", v2);
         assertThat(run("SUCCEEDED")).contains("\"kept_display_hists\": 1");   // v1의 보존은 아직 남았다
-        assertThat(count("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID = ?", v2)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", v2)).isEqualTo(1);
 
-        jdbc.update("UPDATE PRD_DISPLAY_CONTENT_HIST SET RETAIN_UNTIL_AT = ? WHERE DISPLAY_CONTENT_HIST_ID = ?", PAST, v1);
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET RETAIN_UNTIL_AT = ? WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", PAST, v1);
         assertThat(run("SUCCEEDED")).contains("\"display_hists\": 2").doesNotContain("kept");
-        assertThat(count("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID IN (?, ?)", v1, v2)).isZero();
-        assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_DISPLAY_CONTENT_HIST'")).isZero();
-        assertThat(count("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_END_AT IS NULL")).isBetween(open - 1, open);
+        assertThat(count("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID IN (?, ?)", v1, v2)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE_DISPLAY_CONTENT_HIST'")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE DISPLAY_END_AT IS NULL")).isBetween(open - 1, open);
     }
 
     @Test
@@ -197,12 +197,12 @@ class ProductRetentionTest {
         long w = jdbc.queryForObject("SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'WITHDRAWN'", Long.class);
         Map<String, Object> saved = jdbc.queryForMap("SELECT WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT, WITHDRAWN_AT FROM MBR_MEMBER WHERE MEMBER_ID = ?", w);
         String withdraw = "UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = CURDATE() - INTERVAL 4 YEAR, WITHDRAWAL_SCHEDULED_AT = CURDATE() - INTERVAL 4 YEAR + INTERVAL 7 DAY, WITHDRAWN_AT = ";
-        String sql = "INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'X', 'Y', NOW(6), 'SYSTEM', 'test')";
+        String sql = "INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'X', 'Y', NOW(6), 'SYSTEM', 'test')";
         jdbc.update(sql, "MBR_MEMBER", w);
         jdbc.update(sql, "MBR_MEMBER", 1);
         for (long id : new long[]{990001, 990002}) {
             jdbc.update(sql, "PRD_STYLE", id);
-            jdbc.update("INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+            jdbc.update("INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                     + " VALUES ('STYLE_NO', ?, 'PRD_STYLE', ?, 'PRE_APPROVAL_DELETE', NOW(6), 'SYSTEM', 'test', CURDATE() - INTERVAL 1 YEAR - INTERVAL ? SECOND)", "ZZ" + id, id, id == 990001 ? 1 : 0);
         }
         int others = count("SELECT COUNT(*) FROM SYS_STATUS_HIST") - 2;
@@ -215,7 +215,7 @@ class ProductRetentionTest {
             jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
             assertThat(summary()).contains("\"memberStatusHists\": 1").contains("\"deletedStyleStatusHists\": 0");
             assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST")).isEqualTo(others);
-            assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = 990002")).isEqualTo(1);
+            assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = 990002")).isEqualTo(1);
         } finally {
             jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWN_AT = ? WHERE MEMBER_ID = ?",
                     saved.get("WITHDRAWAL_REQUESTED_AT"), saved.get("WITHDRAWAL_SCHEDULED_AT"), saved.get("WITHDRAWN_AT"), w);

@@ -129,7 +129,7 @@ class NotificationTemplateTest {
     private TemplateAdminRow approved(String body) {
         TemplateAdminRow t = draft(body);
         TemplateAdminRow r = as(WRITER, () -> templates.requestReview(t.notificationTemplateId, ex(t)));
-        return as(APPROVER, () -> templates.approve(r.notificationTemplateId, APPROVER, "pay_refund_completed_v" + r.templateVersionNo, ex(r)));
+        return as(APPROVER, () -> templates.approve(r.notificationTemplateId, APPROVER, "pay_refund_completed_v" + r.templateVer, ex(r)));
     }
 
     private long requestNotice(String key) {
@@ -152,7 +152,7 @@ class NotificationTemplateTest {
     @DisplayName("작성 → 검수 요청 → 승인: 새 버전 v2·작성 중·작성자, 변수 목록 JSON 자동, 알림톡 승인은 업체 코드 필수, 작성자 승인 409, 반려는 사유 필수")
     void writeReviewApprove() {
         TemplateAdminRow t = draft(BODY);
-        assertThat(t.templateVersionNo).isEqualTo(2);
+        assertThat(t.templateVer).isEqualTo(2);
         assertThat(t.templateApprovalStatusCd).isEqualTo("DRAFT");
         assertThat(t.writtenByAdminUserId).isEqualTo(WRITER);
         assertThat(t.variableKeyJson).contains("주문번호").contains("환불금액").contains("환불수단");
@@ -254,7 +254,7 @@ class NotificationTemplateTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> attempts = (List<Map<String, Object>>) d.body().get("attempts");
         assertThat(attempts).hasSize(1);
-        assertThat(attempts.getFirst()).containsEntry("TEMPLATE_VERSION_NO", 1).doesNotContainKey("RECIPIENT_HASH");
+        assertThat(attempts.getFirst()).containsEntry("TEMPLATE_VER", 1).doesNotContainKey("RECIPIENT_HASH");
         code(() -> sends.sends(new NotificationSendQueryService.Search(memberNo, null, null, null, null, LocalDate.of(2026, 1, 1), NOW.toLocalDate()), 1, 20),
                 ErrorCode.INVALID_REQUEST);
     }

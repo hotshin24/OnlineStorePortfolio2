@@ -9,21 +9,21 @@ import java.time.LocalDateTime;
  * 확정 갱신은 행 버전 조건 (DC-112 A).
  */
 public class WaybillShortageLine extends Audited {
-    public long waybillId;
+    public long shipmentWaybillId;
     public long shipmentRequestItemId;
     public int packedQty;
     public int confirmedShortageQty;
     public int previousConfirmedShortageQty;
-    public int damagedQty;
-    public LocalDateTime shortageConfirmedAt;
-    public Long shortageConfirmedAdminUserId;
+    public int confirmedDamagedQty;
+    public LocalDateTime shortageDamageConfirmedAt;
+    public Long shortageDamageConfirmedByAdminUserId;
     public String shortageCauseCd;
     public String damageCauseCd;
-    public String shortageConfirmBasisDesc;
-    public int shortageReshippedQty;
-    public int damageReshippedQty;
-    public int wholeBoxReshippedQty;
-    public int undeliveredCanceledQty;
+    public String shortageDamageConfirmationBasisCn;
+    public int shortageReshipmentRequestQty;
+    public int damageReshipmentRequestQty;
+    public int wholeBoxReshipmentRequestQty;
+    public int canceledInsteadOfReshipmentQty;
     public int shipmentReversedQty;
     public long rowVer;
     /** 요청 상품·요청에서 함께 읽는 값 */
@@ -31,7 +31,7 @@ public class WaybillShortageLine extends Audited {
     public Long orderId;
     public Long skuId;
     public String bundleDeliveryYn;
-    public String requestReasonCd;
+    public String shipmentRequestReasonCd;
     public Long stockCommitmentId;
     public long shipmentRequestId;
 

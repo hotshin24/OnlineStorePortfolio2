@@ -93,7 +93,7 @@ public class PaymentExceptionService {
             boolean changed = payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
             boolean resolved = false;
             if (changed && open(pr)) resolved = mapper.resolveProcessing(p.paymentId, now, adminId, null, new Audited() {}) == 1;
-            return view(p, resolved, changed ? "PG 결과로 확정" : "PG 상태 " + pr.pgPaymentStatusVal + ", 그대로");
+            return view(p, resolved, changed ? "PG 결과로 확정" : "PG 상태 " + pr.pgPaymentStatusRawVal + ", 그대로");
         });
     }
 

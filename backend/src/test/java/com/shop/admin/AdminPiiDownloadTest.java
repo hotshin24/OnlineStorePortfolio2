@@ -100,11 +100,11 @@ class AdminPiiDownloadTest {
         maxPii = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxLog = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 21, 22)");
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         savedMembers = jdbc.queryForList("SELECT MEMBER_ID, MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM MBR_MEMBER_DETAIL");
         savedOrders = jdbc.queryForList("SELECT ORDER_ID, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, DETAIL_ADDRESS_ENC FROM ORD_ORDER_DETAIL");
@@ -158,7 +158,7 @@ class AdminPiiDownloadTest {
             if (m.get("MEMBER_NM") != null) assertThat(row.get(h.indexOf("이름"))).contains("*");
         }
         Map<String, Object> log = lastLog();
-        assertThat(log).containsEntry("ACCESS_TYPE_CD", "DOWNLOAD").containsEntry("SCREEN_FUNCTION_CD", "MBR_MEMBER").containsEntry("ACCESS_REASON_DESC", WHY)
+        assertThat(log).containsEntry("ACCESS_TYPE_CD", "DOWNLOAD").containsEntry("SCREEN_FUNCTION_CD", "MBR_MEMBER").containsEntry("ACCESS_REASON_CN", WHY)
                 .containsEntry("SUBJECT_TYPE_CD", "NONE").containsEntry("RESULT_CD", "SUCCESS").containsEntry("SUBJECT_CNT", want.size());
         assertThat(log.get("QUERY_CONDITION_CN").toString()).contains("[MOBILE_PHONE]", "행=" + want.size(), "2025-01-01~2025-12-31").doesNotContain(FILE_PW);
         long id = ((Number) log.get("PII_ACCESS_LOG_ID")).longValue();
@@ -286,7 +286,7 @@ class AdminPiiDownloadTest {
         for (String t : List.of("members", "orders"))
             mvc.perform(dl(ich, t, "ORDER_DELIVERY", WHY, MEMBER_RANGE + g)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         assertThat(jdbc.queryForList("SELECT * FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? AND ACCESS_TYPE_CD = 'DOWNLOAD'", maxPii)).hasSize(2)
-                .allSatisfy(l -> assertThat(l).containsEntry("RESULT_CD", "FAILURE").containsEntry("FAILURE_REASON_CD", "NO_PERMISSION").containsEntry("SUBJECT_CNT", 0));
+                .allSatisfy(l -> assertThat(l).containsEntry("RESULT_CD", "FAILED").containsEntry("FAILURE_REASON_CD", "NO_PERMISSION").containsEntry("SUBJECT_CNT", 0));
         assertThat(dailyCheck.count(SystemDailyCheckService.DOWNLOAD_SUBJECT_CNT)).isZero();
     }
 

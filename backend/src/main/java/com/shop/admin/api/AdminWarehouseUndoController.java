@@ -123,7 +123,7 @@ public class AdminWarehouseUndoController {
     public ResponseEntity<IssuedWaybill> reissue(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ReissueRequest body) {
         scope(p, warehouses.ofWaybill(id));
         IssuedWaybill w = undo.reissue(id, body.boxSizeCd(), body.reasonDesc());
-        log(p, req, "DLV_WAYBILL", id, "송장 재발번", body.reasonDesc(), Map.of("새운송장ID", w.waybillId()));
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "송장 재발번", body.reasonDesc(), Map.of("새운송장ID", w.waybillId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(w);
     }
 
@@ -164,7 +164,7 @@ public class AdminWarehouseUndoController {
     public ManualCheckResult resolveWaybillCheck(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ManualCheckRequest body) {
         scope(p, warehouses.ofWaybill(id));
         ManualCheckResult r = new ManualCheckResult(manualChecks.resolveWaybill(id, body.seenReasonCd()));
-        log(p, req, "DLV_WAYBILL", id, "운송장 예외 처리 완료", body.reasonDesc(), Map.of("예외사유코드", body.seenReasonCd()));
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "운송장 예외 처리 완료", body.reasonDesc(), Map.of("예외사유코드", body.seenReasonCd()));
         return r;
     }
 

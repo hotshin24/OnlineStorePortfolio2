@@ -68,7 +68,7 @@ class StockAdminQueryTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
     }
 
@@ -117,7 +117,7 @@ class StockAdminQueryTest {
                 + " JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID"
                 + " JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID WHERE cat.CATEGORY_PATH_KEY_VAL LIKE '" + big + "/%' OR cat.CATEGORY_PATH_KEY_VAL = '" + big + "'"));
         Search unrated = new Search(null, null, null, null, null, null, null, null, List.of("UNRATED"), null, false, false, false, false, false, false, false, null);
-        assertThat(ids(stocks.list(unrated, 1, 500, ALL))).isEqualTo(sqlIds("SELECT STOCK_ID FROM INV_STOCK WHERE STOCK_GRADE_EVAL_YM IS NULL"));
+        assertThat(ids(stocks.list(unrated, 1, 500, ALL))).isEqualTo(sqlIds("SELECT STOCK_ID FROM INV_STOCK WHERE STOCK_GRADE_EVALUATION_YM IS NULL"));
         Search bad = new Search(null, null, null, null, null, null, null, null, List.of("D"), null, false, false, false, false, false, false, false, null);
         assertError(() -> stocks.list(bad, 1, 10, ALL), ErrorCode.STOCK_QUERY_INVALID);
     }
@@ -182,7 +182,7 @@ class StockAdminQueryTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         long ichStock = jdbc.queryForObject("SELECT MIN(STOCK_ID) FROM INV_STOCK WHERE WAREHOUSE_ID = ?", Long.class, ICH);
         long bsnStock = jdbc.queryForObject("SELECT MIN(STOCK_ID) FROM INV_STOCK WHERE WAREHOUSE_ID = ?", Long.class, BSN);
@@ -210,7 +210,7 @@ class StockAdminQueryTest {
         assertThat(logs.get(0).get("ACTION_TYPE_CD")).isEqualTo("DATA_EXPORT");
         assertThat(logs.get(0).get("SCREEN_FUNCTION_CD")).isEqualTo("INV_STOCK");
         assertThat(n(logs.get(0).get("ADMIN_USER_ID"))).isEqualTo(21);
-        long rows = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_ID = 1 AND (STOCK_GRADE_CD = 'A' OR STOCK_GRADE_EVAL_YM IS NULL)", Long.class);
+        long rows = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_ID = 1 AND (STOCK_GRADE_CD = 'A' OR STOCK_GRADE_EVALUATION_YM IS NULL)", Long.class);
         assertThat(logs.get(0).get("REFERENCE_JSON").toString()).contains("\"rows\": " + rows);
     }
 

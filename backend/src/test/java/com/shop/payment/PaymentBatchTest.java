@@ -92,7 +92,7 @@ class PaymentBatchTest {
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
         maxInboxId = jdbc.queryForObject("SELECT COALESCE(MAX(PG_WEBHOOK_INBOX_ID), 0) FROM PAY_PG_WEBHOOK_INBOX", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_PAYMENT_EXPIRY', 'PAY_APPROVAL_INQUIRY', 'PAY_WEBHOOK_PROCESS')");
         savedInbox = jdbc.queryForList("SELECT PG_WEBHOOK_INBOX_ID, NEXT_RETRY_AT FROM PAY_PG_WEBHOOK_INBOX WHERE NEXT_RETRY_AT IS NOT NULL");
         savedApprovalRequestedAt = jdbc.queryForObject("SELECT APPROVAL_REQUESTED_AT FROM PAY_PAYMENT WHERE PAYMENT_ID = 5", Object.class);
@@ -107,12 +107,12 @@ class PaymentBatchTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID > ?", maxInboxId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -126,8 +126,8 @@ class PaymentBatchTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_SELLABLE_AT"), r.get("SOLD_OUT_AT"),
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"), r.get("SOLD_OUT_AT"),
                     r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = ?, USE_STATUS_CHANGED_AT = ?, STOP_REASON_CN = ?, LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?,"
@@ -173,7 +173,7 @@ class PaymentBatchTest {
     }
 
     private Map<String, Object> payment(String paymentNo) {
-        return jdbc.queryForMap("SELECT p.*, pr.MANUAL_CHECK_REQUIRED_YN, pr.MANUAL_CHECK_REASON_CD, pr.PG_RESULT_CD, pr.PG_PAYMENT_STATUS_VAL"
+        return jdbc.queryForMap("SELECT p.*, pr.MANUAL_CHECK_REQUIRED_YN, pr.MANUAL_CHECK_REASON_CD, pr.PG_RESULT_CODE_RAW_VAL, pr.PG_PAYMENT_STATUS_RAW_VAL"
                 + " FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr USING (PAYMENT_ID) WHERE p.PAYMENT_NO = ?", paymentNo);
     }
 
@@ -231,7 +231,7 @@ class PaymentBatchTest {
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ? ORDER BY h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", orderNo);
         assertThat(h.get("STATUS_CHANGE_REASON_CD")).isEqualTo("PAYMENT_TIMEOUT");
         assertThat(h.get("PAYMENT_EXPIRY_TRIGGER_CD")).isEqualTo("EXPIRY_BATCH");
-        assertThat(n(h.get("BATCH_RUN_ID"))).isEqualTo(r.batchRunId);
+        assertThat(n(h.get("SOURCE_BATCH_RUN_ID"))).isEqualTo(r.batchRunId);
         assertThat(jdbc.queryForObject("SELECT c.STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo)).isEqualTo("CLOSED");   // 전량 해제
         assertThat(jdbc.queryForObject("SELECT e.EVENT_KEY_VAL FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
@@ -278,8 +278,8 @@ class PaymentBatchTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Integer.class, aId)).isZero();
-            assertThat(jdbc.queryForList("SELECT CONCAT(RESERVED_KEY_TYPE_CD, ':', RESERVED_KEY_VAL) FROM SYS_RESERVED_KEY WHERE RESERVE_REASON_CD = 'PAYMENT_EXPIRED_DELETE'"
-                    + " AND (RESERVED_KEY_VAL = ? OR RESERVED_KEY_VAL IN (" + String.join(",", payNos.stream().map(x -> "'" + x + "'").toList()) + "))", String.class, a))
+            assertThat(jdbc.queryForList("SELECT CONCAT(RETIRED_KEY_TYPE_CD, ':', RETIRED_KEY_VAL) FROM SYS_RETIRED_KEY WHERE RETIREMENT_REASON_CD = 'PAYMENT_EXPIRED_DELETE'"
+                    + " AND (RETIRED_KEY_VAL = ? OR RETIRED_KEY_VAL IN (" + String.join(",", payNos.stream().map(x -> "'" + x + "'").toList()) + "))", String.class, a))
                     .hasSize(1 + payNos.size()).contains("ORDER_NO:" + a);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = ?", Integer.class, bId)).isEqualTo(1);
             Map<String, Object> run = jdbc.queryForMap("SELECT BATCH_RUN_STATUS_CD, RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
@@ -288,7 +288,7 @@ class PaymentBatchTest {
             assertThat(String.valueOf(run.get("RESULT_SUMMARY_JSON"))).contains("\"deletedOrders\": 1").contains("\"skippedReferencedOrders\": 1");
         } finally {
             jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
-            jdbc.update("DELETE FROM SYS_RESERVED_KEY WHERE RESERVE_REASON_CD = 'PAYMENT_EXPIRED_DELETE' AND SOURCE_TABLE_NM IN ('ORD_ORDER', 'PAY_PAYMENT')"
+            jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIREMENT_REASON_CD = 'PAYMENT_EXPIRED_DELETE' AND SOURCE_TABLE_NM IN ('ORD_ORDER', 'PAY_PAYMENT')"
                     + " AND CREATED_BY = 'ORD_EXPIRED_ORDER_PURGE'");
         }
     }
@@ -357,13 +357,13 @@ class PaymentBatchTest {
         assertThat(p1.get("PAYMENT_STATUS_CD")).isEqualTo("FAILED");
         assertThat(p1.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("PG_ERROR");
         assertThat(p1.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("PG_INQUIRY");
-        assertThat(p1.get("PG_RESULT_CD")).isEqualTo("NOT_FOUND_PAYMENT");
+        assertThat(p1.get("PG_RESULT_CODE_RAW_VAL")).isEqualTo("NOT_FOUND_PAYMENT");
         Map<String, Object> p2 = payment(no2);
         assertThat(p2.get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
         assertThat(n(p2.get("INQUIRY_CNT"))).isEqualTo(1);
         assertThat(p2.get("NEXT_INQUIRY_AT")).isEqualTo(NOW.plusMinutes(1));
         Map<String, Object> run = run(r);
-        assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIAL_FAILED");
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
         assertThat(n(run.get("FAILURE_CNT"))).isEqualTo(1);
         assertThat((String) run.get("FAILED_ITEM_JSON")).contains("PAYMENT:" + no2).contains("PG_NO_RESPONSE");
 
@@ -451,8 +451,8 @@ class PaymentBatchTest {
         assertThat(w.get("NEXT_RETRY_AT")).isEqualTo(NOW.plusMinutes(1));
         assertThat(w.get("LAST_FAILURE_STAGE_CD")).isEqualTo("MATCH");
         assertThat(jdbc.queryForObject("SELECT CONCAT(WEBHOOK_PROCESSING_STATUS_CD, ':', WEBHOOK_PROCESSING_REASON_CD) FROM PAY_PG_WEBHOOK_INBOX"
-                + " WHERE WEBHOOK_EVENT_TYPE_VAL = 'PAYOUT_STATUS_CHANGED' AND PG_WEBHOOK_INBOX_ID > ?", String.class, maxInboxId)).isEqualTo("IGNORED:UNSUPPORTED_EVENT");
-        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIAL_FAILED");
+                + " WHERE WEBHOOK_EVENT_TYPE_RAW_VAL = 'PAYOUT_STATUS_CHANGED' AND PG_WEBHOOK_INBOX_ID > ?", String.class, maxInboxId)).isEqualTo("IGNORED:UNSUPPORTED_EVENT");
+        assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
 
         jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RETRY_CNT = 5, NEXT_RETRY_AT = ? WHERE PG_WEBHOOK_INBOX_ID = ?", NOW, w.get("PG_WEBHOOK_INBOX_ID"));
         webhooks.processInbox();
@@ -483,9 +483,9 @@ class PaymentBatchTest {
         assertThat(p.get("PAYMENT_FAILURE_REASON_CD")).isEqualTo("ORDER_EXPIRED");
         assertThat(p.get("EXPIRED_AT")).isNotNull();
         assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("WEBHOOK");
-        assertThat(p.get("ABNORMAL_PREV_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
+        assertThat(p.get("BEFORE_ABNORMAL_APPROVAL_RESULT_CONFIRM_ROUTE_CD")).isEqualTo("INTERNAL_DECISION");
         assertThat(p.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("N");   // 예외 수동 처리 대신 자동 전액 취소 (IM-92 A)
-        assertThat(((Number) p.get("CANCELED_AMT")).longValue()).isEqualTo(AMOUNT);
+        assertThat(((Number) p.get("PG_CANCELED_AMT")).longValue()).isEqualTo(AMOUNT);
         assertThat(jdbc.queryForObject("SELECT CONCAT(PAYMENT_REFUND_REASON_CD, ':', REFUND_REQUEST_STATUS_CD, ':', REFUND_REQUEST_KEY_VAL)"
                 + " FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = ?", String.class, p.get("PAYMENT_ID")))
                 .isEqualTo("ABNORMAL_APPROVAL_AUTO_CANCEL:COMPLETED:ABNORMAL:" + p.get("PAYMENT_ID"));

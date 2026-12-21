@@ -10,7 +10,7 @@ public class WebhookInboxRow extends Audited {
     public String pgCd;
     public String deduplicationKeyVal;
     public String deduplicationKeyRuleVer;
-    public String webhookEventTypeVal;
+    public String webhookEventTypeRawVal;
     public LocalDateTime receivedAt;
     public String webhookProcessingStatusCd;
     public String webhookProcessingReasonCd;
@@ -27,8 +27,8 @@ public class WebhookInboxRow extends Audited {
     public String lastFailureCodeVal;
     public LocalDateTime reviewRequiredAt;
     public LocalDateTime reviewResolvedAt;
-    public Long reviewResolverAdminUserId;
-    public String pgEventStatusVal;
+    public Long reviewResolvedByAdminUserId;
+    public String pgEventStatusRawVal;
     public LocalDateTime pgEventOccurredAt;
     public String pgTransmissionIdVal;
     public Integer pgRetransmissionCnt;

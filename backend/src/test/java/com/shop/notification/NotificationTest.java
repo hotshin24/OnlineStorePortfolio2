@@ -121,7 +121,7 @@ class NotificationTest {
         maxCodeId = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSessionId = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxAccessId = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'SYS_NOTIFICATION_%' OR JOB_CD = 'ORD_WRITTEN_NOTICE_RESEND'");
         jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = 'Y', STOP_REASON_CN = NULL WHERE JOB_CD = 'ORD_WRITTEN_NOTICE_RESEND'");   // 테스트 데이터는 사용 중지 사례
@@ -133,7 +133,7 @@ class NotificationTest {
                     + " WHERE NOTIFICATION_SEND_ID = ?", FAR, FAR, r.get("NOTIFICATION_SEND_ID"));
         savedMember = jdbc.queryForMap("SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("UPDATE MBR_MEMBER_DETAIL SET MOBILE_PHONE_NUMBER_ENC = ?, EMAIL_ENC = ? WHERE MEMBER_ID = ?", cipher.encrypt(PHONE), cipher.encrypt(EMAIL), MEMBER);
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER");
     }
 
@@ -149,10 +149,10 @@ class NotificationTest {
         jdbc.update("UPDATE MBR_MEMBER_DETAIL SET MOBILE_PHONE_NUMBER_ENC = ?, EMAIL_ENC = ? WHERE MEMBER_ID = ?",
                 savedMember.get("MOBILE_PHONE_NUMBER_ENC"), savedMember.get("EMAIL_ENC"), MEMBER);
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, EMAIL_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?,"
-                            + " LAST_LOGIN_FAIL_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("EMAIL_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"),
-                    r.get("LAST_LOGIN_FAIL_AT"), r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, EMAIL_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?,"
+                            + " LAST_AUTHENTICATION_FAILED_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("EMAIL_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"),
+                    r.get("LAST_AUTHENTICATION_FAILED_AT"), r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxAccessId);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCodeId);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSessionId);
@@ -160,7 +160,7 @@ class NotificationTest {
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
@@ -176,9 +176,9 @@ class NotificationTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET USE_YN = ?, STOP_REASON_CN = ?, LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
@@ -200,14 +200,14 @@ class NotificationTest {
             assertThat(r.get("NOTIFICATION_SEND_STATUS_CD")).isEqualTo("PENDING");
             assertThat(r.get("NOTIFICATION_CHANNEL_CD")).isEqualTo("ALIMTALK");
             assertThat(r.get("BUSINESS_APPLY_REQUIRED_YN")).isEqualTo("Y");
-            assertThat(r.get("SEND_PRIORITY_NO")).isEqualTo(2);
+            assertThat(r.get("SEND_PRIORITY_SN")).isEqualTo(2);
         });
 
         BatchRunRow run = batch.send();
         assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(sends(p.orderId())).allSatisfy(r -> {
             assertThat(r.get("NOTIFICATION_SEND_STATUS_CD")).isEqualTo("ACCEPTED");
-            assertThat(r.get("RESULT_AT")).isNull();   // 알림톡은 도달 결과를 기다린다
+            assertThat(r.get("RESULT_CONFIRMED_AT")).isNull();   // 알림톡은 도달 결과를 기다린다
             assertThat(r.get("EXTERNAL_VENDOR_ID")).isEqualTo(5L);
             assertThat(r.get("RECIPIENT_HASH")).isNotNull();
         });
@@ -222,7 +222,7 @@ class NotificationTest {
         batch.inquire();
         Map<String, Object> contract = send(sendId(p.orderId(), "ORD_CONTRACT_DOCUMENT"));
         assertThat(contract.get("NOTIFICATION_SEND_STATUS_CD")).isEqualTo("DELIVERED");
-        LocalDateTime at = ts(contract.get("RESULT_AT"));
+        LocalDateTime at = ts(contract.get("RESULT_CONFIRMED_AT"));
         assertThat(ts(contract.get("RETAIN_UNTIL_AT"))).isEqualTo(at.plusMonths(60));   // 법정 통지 60개월 (NT-32 A)
         assertThat(contract.get("BUSINESS_APPLIED_AT")).isNotNull();
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", p.orderId());
@@ -259,12 +259,12 @@ class NotificationTest {
         assertThat(chain).extracting(r -> r.get("FAILURE_REASON_CD")).containsExactly("CHANNEL_UNAVAILABLE", "RECIPIENT_INVALID", null);
         assertThat(chain.get(1).get("FALLBACK_OF_NOTIFICATION_SEND_ID")).isEqualTo(chain.get(0).get("NOTIFICATION_SEND_ID"));
         assertThat(chain.get(2).get("FALLBACK_OF_NOTIFICATION_SEND_ID")).isEqualTo(chain.get(1).get("NOTIFICATION_SEND_ID"));
-        assertThat(chain.get(2).get("RESULT_AT")).isNotNull();
+        assertThat(chain.get(2).get("RESULT_CONFIRMED_AT")).isNotNull();
         assertThat(chain.get(2).get("EXTERNAL_VENDOR_ID")).isEqualTo(6L);
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", p.orderId());
         assertThat(d.get("CONTRACT_DOCUMENT_CHANNEL_CD")).isEqualTo("EMAIL");
         assertThat(d.get("CONTRACT_DOCUMENT_TEMPLATE_VER")).isEqualTo("v1");
-        assertThat(ts(d.get("CONTRACT_DOCUMENT_ISSUED_AT"))).isEqualTo(ts(chain.get(2).get("SENT_AT")));
+        assertThat(ts(d.get("CONTRACT_DOCUMENT_ISSUED_AT"))).isEqualTo(ts(chain.get(2).get("VENDOR_ACCEPTED_AT")));
         assertThat(vendor.calls()).filteredOn(c -> c.channelCd().equals("EMAIL")).extracting(c -> c.recipient()).contains(EMAIL);
     }
 
@@ -283,7 +283,7 @@ class NotificationTest {
         List<Long> admins = jdbc.queryForList("SELECT DISTINCT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u"
                 + " JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT <= ?"
                 + " AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT > ?)"
-                + " JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = ur.ROLE_ID JOIN SYS_ADMIN_PERMISSION pm ON pm.PERMISSION_ID = rp.PERMISSION_ID"
+                + " JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID JOIN SYS_ADMIN_PERMISSION pm ON pm.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID"
                 + " WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND pm.MENU_CD = 'SYS_NOTIFICATION' AND pm.PERMISSION_ACTION_CD = 'READ'", Long.class, NOW, NOW);
         assertThat(admins).isNotEmpty();
         List<Map<String, Object>> alerts = jdbc.queryForList("SELECT * FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'SYS_NOTIFICATION_FINAL_FAILURE_ALERT'"
@@ -303,7 +303,7 @@ class NotificationTest {
     void supplyDifficulty() {
         Paid p = paidOrder();
         long itemId = jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, p.orderId());
-        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, itemId);
+        long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, itemId);
         TransactionTemplate tx = new TransactionTemplate(tm);
         tx.executeWithoutResult(s -> notices.requestSupplyDifficulty(itemId, p.orderNo(), MEMBER, 1));
         tx.executeWithoutResult(s -> notices.requestSupplyDifficulty(itemId, p.orderNo(), MEMBER, 1));
@@ -311,9 +311,9 @@ class NotificationTest {
                 "ORD_SUPPLY_DIFFICULTY:" + itemId + ":%"))
                 .containsExactly("ORD_SUPPLY_DIFFICULTY:" + itemId + ":1", "ORD_SUPPLY_DIFFICULTY:" + itemId + ":2");
         NotificationTestSupport.deliver(sender, jdbc, cipher, p.orderId(), "ORD_SUPPLY_DIFFICULTY:" + itemId);
-        Map<String, Object> d = jdbc.queryForMap("SELECT SUPPLY_DIFFICULTY_NOTIFIED_AT, ROW_VERSION_NO FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", itemId);
+        Map<String, Object> d = jdbc.queryForMap("SELECT SUPPLY_DIFFICULTY_NOTIFIED_AT, ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", itemId);
         assertThat(d.get("SUPPLY_DIFFICULTY_NOTIFIED_AT")).isNotNull();
-        assertThat(((Number) d.get("ROW_VERSION_NO")).longValue()).isGreaterThan(ver);
+        assertThat(((Number) d.get("ROW_VER")).longValue()).isGreaterThan(ver);
         assertThat(vendor.calls()).filteredOn(c -> c.body().contains("공급하기 어려워")).isNotEmpty();
     }
 
@@ -330,11 +330,11 @@ class NotificationTest {
         assertThat(run.successCnt).isGreaterThanOrEqualTo(1);
         assertThat(send(id).get("BUSINESS_APPLIED_AT")).isNotNull();
         assertThat(jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", LocalDateTime.class, p.orderId()))
-                .isEqualTo(ts(send(id).get("RESULT_AT")));
+                .isEqualTo(ts(send(id).get("RESULT_CONFIRMED_AT")));
 
         // 인증번호 행이 발송 중으로 남은 채 잠금이 만료됨 (커밋 뒤 업체 호출 전에 서버가 멈춘 경우)
         jdbc.update("INSERT INTO SYS_NOTIFICATION_SEND (SEND_KEY_VAL, SEND_ATTEMPT_SN, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, NOTIFICATION_TEMPLATE_ID,"
-                + " NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, RECIPIENT_TYPE_CD, ADMIN_USER_ID, SEND_PRIORITY_NO, LOCK_EXPIRES_AT,"
+                + " NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, RECIPIENT_TYPE_CD, ADMIN_USER_ID, SEND_PRIORITY_SN, LOCK_EXPIRES_AT,"
                 + " LOCK_OWNER_INSTANCE_NM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('SYS_VERIFICATION_CODE:999999', 1, 'SYS_VERIFICATION_CODE', 'SMS', 11,"
                 + " 'SENDING', ?, ?, 'ADMIN', 7, 1, ?, 'other:1', 'ADMIN', '7')", NOW.minusMinutes(5), NOW.minusMinutes(5), NOW.minusMinutes(3));
         batch.send();
@@ -355,7 +355,7 @@ class NotificationTest {
         jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, scope)).isEqualTo(2);   // LMS 결과 전이라 남김
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);   // 기준 일자마다 한 번만 도는 작업 (BT-14 A)
-        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'DELIVERED', RESULT_AT = '1999-12-01', RETAIN_UNTIL_AT = '2000-01-01'"
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'DELIVERED', RESULT_CONFIRMED_AT = '1999-12-01', RETAIN_UNTIL_AT = '2000-01-01'"
                 + " WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 2", scope);
         jdbc.update("CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, scope)).isZero();
@@ -417,7 +417,7 @@ class NotificationTest {
         }
         assertThat(done).containsExactlyInAnyOrder(true, false);
         assertThat(jdbc.queryForObject("SELECT CONTRACT_DOCUMENT_ISSUED_AT FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", LocalDateTime.class, p.orderId()))
-                .isEqualTo(ts(send(id).get("RESULT_AT")));
+                .isEqualTo(ts(send(id).get("RESULT_CONFIRMED_AT")));
     }
 
     // ---------------------------------------------------------------- 계약 서면 자동 재발송 (구현 IM-600 A~IM-602 A)
@@ -543,7 +543,7 @@ class NotificationTest {
     void http() throws Exception {
         Paid p = paidOrder();
         String adminPhone = "01090000007";
-        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = 7",
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = 7",
                 passwords.encode(PW), cipher.encrypt(adminPhone));
         MvcResult r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"loginId\": \"md.kim\", \"password\": \"" + PW + "\"}")).andReturn();

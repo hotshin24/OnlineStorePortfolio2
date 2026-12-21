@@ -22,10 +22,10 @@ import java.util.Set;
 public class DataChangeLog {
 
     /** 상품 판매 상세의 지정 항목 (구현 IM-274 A) */
-    public static final java.util.List<String> SALE_DETAIL_COLUMNS = java.util.List.of("PURCHASE_TARGET_CD", "MIN_PURCHASE_GRADE_CD", "PER_ORDER_LIMIT_QTY", "DAILY_LIMIT_QTY", "PER_MEMBER_TOTAL_LIMIT_QTY", "COUPON_EXCLUDED_YN", "POINT_USE_EXCLUDED_YN", "POINT_EARN_EXCLUDED_YN", "EMPLOYEE_DISCOUNT_EXCLUDED_YN", "GRADE_DISCOUNT_EXCLUDED_YN", "WITHDRAWAL_RESTRICTION_CD", "WITHDRAWAL_RESTRICTION_NOTICE_CN");
+    public static final java.util.List<String> SALE_DETAIL_COLUMNS = java.util.List.of("PURCHASE_TARGET_CD", "MIN_PURCHASE_GRADE_CD", "PER_ORDER_LIMIT_QTY", "DAILY_LIMIT_QTY", "PER_MEMBER_TOTAL_LIMIT_QTY", "COUPON_EXCLUDED_YN", "POINT_USE_EXCLUDED_YN", "POINT_EARN_EXCLUDED_YN", "EMPLOYEE_DISCOUNT_EXCLUDED_YN", "GRADE_DISCOUNT_EXCLUDED_YN", "CONSUMER_WITHDRAWAL_RESTRICTION_CD", "CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN");
 
     /** 세트 구성의 지정 항목 (구현 IM-274 A) */
-    public static final java.util.List<String> SET_COMPONENT_COLUMNS = java.util.List.of("COMPONENT_ROLE_CD", "COMPONENT_DISPLAY_NM", "COMPONENT_DISPLAY_SORT_SN", "COMPONENT_PURCHASE_LINK_YN", "SET_PURCHASE_LINK_YN", "COMPONENT_PREVIEW_MEDIA_ID", "BREAKDOWN_LABEL_ACTION_CD", "BREAKDOWN_LABEL_POSITION_CN", "REPACK_LABEL_ACTION_CD", "BREAKDOWN_WORK_SORT_SN", "REPACK_WORK_SORT_SN", "BREAKDOWN_WORK_INSTRUCTION_CN", "REPACK_WORK_INSTRUCTION_CN");
+    public static final java.util.List<String> SET_COMPONENT_COLUMNS = java.util.List.of("COMPONENT_ROLE_CD", "COMPONENT_DISPLAY_NM", "COMPONENT_DISPLAY_SORT_SN", "COMPONENT_PURCHASE_LINK_YN", "SET_PURCHASE_LINK_YN", "COMPONENT_PREVIEW_STYLE_MEDIA_ID", "BREAKDOWN_LABEL_ACTION_CD", "BREAKDOWN_LABEL_POSITION_CN", "REPACK_LABEL_ACTION_CD", "BREAKDOWN_WORK_SORT_SN", "REPACK_WORK_SORT_SN", "BREAKDOWN_WORK_INSTRUCTION_CN", "REPACK_WORK_INSTRUCTION_CN");
 
     static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -33,14 +33,14 @@ public class DataChangeLog {
     static final Map<String, String> TARGETS = Map.ofEntries(
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
             // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
-            Map.entry("INV_STOCK.LOCATION_ID", "VALUE"),
+            Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
-            Map.entry("SCM_WAREHOUSE.WAYBILL_SENDER_NM", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),
             Map.entry("SCM_WAREHOUSE.POSTAL_CODE_VAL", "VALUE"),
             Map.entry("SCM_WAREHOUSE.ROAD_ADDR", "VALUE"),
             Map.entry("SCM_WAREHOUSE.DETAIL_ADDR", "VALUE"),
-            Map.entry("SCM_WAREHOUSE.REPRESENTATIVE_PHONE_NUMBER_VAL", "VALUE"),
+            Map.entry("SCM_WAREHOUSE.REPRESENTATIVE_PHONE_NO", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.EMAIL_ENC", "FACT"),
             Map.entry("MBR_LOGIN_ACCOUNT.PASSWORD_HASH", "FACT"),
             // 본인 정보 갱신·휴대폰 재할당 (C-14~C-18, sys/data.py 회원 대상, 구현 IM-377 A·IM-379 B).
@@ -48,7 +48,7 @@ public class DataChangeLog {
             Map.entry("MBR_MEMBER.MEMBER_NM", "FACT"),
             // 수동 등급 3칸 (DCT_0018~DCT_0020, C-257 B, 구현 IM-670 A)
             Map.entry("MBR_MEMBER.MANUAL_GRADE_YN", "VALUE"), Map.entry("MBR_MEMBER.MANUAL_GRADE_END_DT", "VALUE"),
-            Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_DESC", "VALUE"),
+            Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_CN", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.MOBILE_PHONE_NUMBER_ENC", "FACT"),
             Map.entry("MBR_MEMBER_DETAIL.IDENTITY_REVERIFICATION_REQUIRED_YN", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.BIRTH_DT", "FACT"),
@@ -67,15 +67,15 @@ public class DataChangeLog {
             Map.entry("PRD_STYLE_SALE_DETAIL.POINT_EARN_EXCLUDED_YN", "VALUE"),
             Map.entry("PRD_STYLE_SALE_DETAIL.EMPLOYEE_DISCOUNT_EXCLUDED_YN", "VALUE"),
             Map.entry("PRD_STYLE_SALE_DETAIL.GRADE_DISCOUNT_EXCLUDED_YN", "VALUE"),
-            Map.entry("PRD_STYLE_SALE_DETAIL.WITHDRAWAL_RESTRICTION_CD", "VALUE"),
-            Map.entry("PRD_STYLE_SALE_DETAIL.WITHDRAWAL_RESTRICTION_NOTICE_CN", "VALUE"),
+            Map.entry("PRD_STYLE_SALE_DETAIL.CONSUMER_WITHDRAWAL_RESTRICTION_CD", "VALUE"),
+            Map.entry("PRD_STYLE_SALE_DETAIL.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN", "VALUE"),
             Map.entry("PRD_SKU.SIZE_MEASUREMENT_OVERRIDE_JSON", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.COMPONENT_ROLE_CD", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.COMPONENT_DISPLAY_NM", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.COMPONENT_DISPLAY_SORT_SN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.COMPONENT_PURCHASE_LINK_YN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.SET_PURCHASE_LINK_YN", "VALUE"),
-            Map.entry("PRD_SET_COMPONENT.COMPONENT_PREVIEW_MEDIA_ID", "VALUE"),
+            Map.entry("PRD_SET_COMPONENT.COMPONENT_PREVIEW_STYLE_MEDIA_ID", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.BREAKDOWN_LABEL_ACTION_CD", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.BREAKDOWN_LABEL_POSITION_CN", "VALUE"),
             Map.entry("PRD_SET_COMPONENT.REPACK_LABEL_ACTION_CD", "VALUE"),
@@ -98,7 +98,7 @@ public class DataChangeLog {
             Map.entry("PRD_SEASON.LAST_RELEASE_TARGET_DT", "VALUE"),
             Map.entry("PRD_SEASON.SEASON_OFF_START_DT", "VALUE"),
             Map.entry("PRD_SEASON.SEASON_OFF_END_DT", "VALUE"),
-            Map.entry("PRD_SEASON.POST_SEASON_STOCK_REVIEW_DT", "VALUE"),
+            Map.entry("PRD_SEASON.POST_SEASON_STOCK_REVIEW_DUE_DT", "VALUE"),
             Map.entry("PRD_SEASON.RELEASE_PLAN_CN", "VALUE"),
             Map.entry("PRD_SEASON.TARGET_NET_SALES_AMT", "VALUE"),
             Map.entry("PRD_SEASON.TARGET_SELL_THROUGH_RT", "VALUE"),
@@ -110,9 +110,9 @@ public class DataChangeLog {
             Map.entry("PRD_COLOR.COLOR_HEX_VAL", "VALUE"),
             Map.entry("PRD_COLOR.EXTERNAL_COLOR_STANDARD_CD", "VALUE"),
             Map.entry("PRD_COLOR.EXTERNAL_COLOR_REFERENCE_NO", "VALUE"),
-            Map.entry("PRD_COLOR.REFERENCE_LAB_L_VAL", "VALUE"),
-            Map.entry("PRD_COLOR.REFERENCE_LAB_A_VAL", "VALUE"),
-            Map.entry("PRD_COLOR.REFERENCE_LAB_B_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_CIELAB_L_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_CIELAB_A_VAL", "VALUE"),
+            Map.entry("PRD_COLOR.REFERENCE_CIELAB_B_VAL", "VALUE"),
             Map.entry("PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD", "VALUE"),
             Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"),
             // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
@@ -140,7 +140,7 @@ public class DataChangeLog {
      * @param changes 컬럼 → {이전 값, 이후 값}. 변경 사실 항목은 값을 넘겨도 null로 바꿔 넣는다
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(String table, long targetId, Map<String, Object[]> changes, String channelCd, Long adminActionLogId,
+    public void record(String table, long targetRowId, Map<String, Object[]> changes, String channelCd, Long adminActionLogId,
                        String reasonDesc, LocalDateTime at) {
         if (!CHANNELS.contains(channelCd)) throw new IllegalArgumentException("변경 경로: " + channelCd);
         Map<String, Object> before = new LinkedHashMap<>();
@@ -155,13 +155,13 @@ public class DataChangeLog {
         Row r = new Row();
         r.loggedAt = at;
         r.targetTableNm = table;
-        r.targetId = targetId;
+        r.targetRowId = targetRowId;
         r.changedColumnJson = JSON.writeValueAsString(List.copyOf(changes.keySet()));
         r.beforeValueJson = JSON.writeValueAsString(before);
         r.afterValueJson = JSON.writeValueAsString(after);
         r.changeChannelCd = channelCd;
         r.adminActionLogId = adminActionLogId;
-        r.changeReasonDesc = reasonDesc;
+        r.changeReasonCn = reasonDesc;
         mapper.insert(r);
     }
 
@@ -169,12 +169,12 @@ public class DataChangeLog {
         public Long dataChangeLogId;
         public LocalDateTime loggedAt;
         public String targetTableNm;
-        public long targetId;
+        public long targetRowId;
         public String changedColumnJson;
         public String beforeValueJson;
         public String afterValueJson;
         public String changeChannelCd;
         public Long adminActionLogId;
-        public String changeReasonDesc;
+        public String changeReasonCn;
     }
 }

@@ -62,7 +62,7 @@ public class ProductQueryService {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
             Map<Long, ProductCard.ColorChip> chips = new java.util.LinkedHashMap<>();
             mapper.findColorChips(now, channel.name(), List.copyOf(byId.keySet())).forEach(ch -> {
-                ch.discountRt = PriceBatchService.rate(ch.compareBasePriceAmt, ch.salePriceAmt);
+                ch.discountRt = PriceBatchService.rate(ch.comparisonBasePriceAmt, ch.salePriceAmt);
                 byId.get(ch.styleId).colors.add(ch);
                 chips.put(ch.styleColorId, ch);
             });
@@ -109,7 +109,7 @@ public class ProductQueryService {
     /** 장바구니 쪽 배송비 안내 (구현 IM-451 A·IM-453 A): 주문 생성과 같은 설정값, 청약철회 기한 일수 */
     public DeliveryPolicy deliveryPolicy() {
         return new DeliveryPolicy(orderProps.baseDeliveryFee(), orderProps.freeShippingThreshold(), orderProps.returnDeliveryFee(),
-                com.shop.order.service.WithdrawalReturnService.WITHDRAWAL_DAYS);
+                com.shop.order.service.ConsumerWithdrawalReturnService.CONSUMER_WITHDRAWAL_DAYS);
     }
 
     /**
@@ -140,7 +140,7 @@ public class ProductQueryService {
                 c.skus.add(k);
             }
             for (ProductDetail.Color c : d.colors) {
-                c.discountRt = PriceBatchService.rate(c.compareBasePriceAmt, c.salePriceAmt);
+                c.discountRt = PriceBatchService.rate(c.comparisonBasePriceAmt, c.salePriceAmt);
                 c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), first(c.saleStartAt, d.styleSaleStartAt), first(c.saleEndAt, d.styleSaleEndAt));
                 c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
                 if (!c.soldOut) d.soldOut = false;

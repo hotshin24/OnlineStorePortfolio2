@@ -14,15 +14,15 @@ public class ReconExceptionWrite extends Audited {
     public String bucketCd;
     public LocalDate reconciliationDt;
     public Long runId;
-    public Integer bookQty;
-    public Integer comparedQty;
+    public Integer firstBookQty;
+    public Integer firstComparedQty;
     public LocalDateTime now;
     /** 다시 찾을 때 새 실행의 (기준일, 비교 기준 시각) */
     public LocalDate runDt;
     public LocalDateTime runCutoffAt;
     /** 관리자 처리 */
     public String statusCd;
-    public Long processedAdminUserId;
+    public Long processedByAdminUserId;
     public String handlingCn;
     public long rowVer;
 }

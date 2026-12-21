@@ -19,7 +19,7 @@ public class ReconRunRow extends Audited {
     public LocalDateTime comparisonCutoffAt;
     public LocalDateTime endedAt;
     public Integer expectedComparisonCnt;
-    public Integer comparedCnt;
+    public Integer actualComparisonCnt;
     public Integer skippedComparisonCnt;
     public Integer differenceCnt;
     public Integer newExceptionCnt;

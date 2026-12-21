@@ -9,9 +9,9 @@ public class OpeningStockRow extends Audited {
     public long stockId;
     public int normalQty;
     public int defectiveQty;
-    public LocalDateTime lastInboundAt;
+    public LocalDateTime lastProductionInboundAt;
     public LocalDateTime lastOutboundAt;
-    public LocalDateTime firstSellableAt;
+    public LocalDateTime firstGeneralOrderableAt;
     public LocalDateTime soldOutAt;
     public LocalDateTime now;
 }

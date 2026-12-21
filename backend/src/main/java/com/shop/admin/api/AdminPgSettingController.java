@@ -122,7 +122,7 @@ public class AdminPgSettingController {
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "PG 설정 " + switch (type) { case "CREATE" -> "등록"; case "UPDATE" -> "수정"; default -> "삭제"; });
         for (String k : List.of("pgSettingTypeCd", "pgCd", "paymentMethodCd", "easyPayProviderCd", "pgMidVal", "prioritySn", "useYn", "cardCompanyCd",
-                "settlementMethodCd", "pgCodeGroupCd", "pgCodeVal", "standardCodeVal"))
+                "settlementMethodCd", "pgCodeGroupCd", "pgCodeRawVal", "standardCodeVal"))
             if (row.get(k) != null) ref.put(k, row.get(k).toString());
         if ("UPDATE".equals(type)) ref.put("바뀐 항목", s.changed());
         if (s.filledPaymentCnt() > 0) ref.put("카드사 코드를 채운 결제 수", s.filledPaymentCnt());

@@ -336,7 +336,7 @@ public class StockCommitmentService {
                 x.ledgerKeyVal = k;
                 x.businessDt = now.toLocalDate();
                 x.stockExceptionId = exceptionId;
-                x.requestedAdminUserId = requester;
+                x.requestedByAdminUserId = requester;
                 x.approvalThresholdQty = props.stocktakeApprovalQty();   // 복사만, 승인 검사 없음 (IC-521 A, IM-97 A)
                 return x;
             });

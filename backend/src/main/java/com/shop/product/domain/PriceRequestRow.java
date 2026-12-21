@@ -17,15 +17,15 @@ public class PriceRequestRow extends Audited {
     public LocalDateTime requestedAt;
     public Integer maxRequestedDiscountRt;
     public Integer overLimitStyleCnt;
-    public Integer requestDefaultMaxDiscountRt;
+    public Integer requestDefaultDiscountLimitRt;
     public String approvalBasisJson;
     public String approvalRequiredYn;
     public String priceChangeApprovalStatusCd;
-    public Long approvedByAdminUserId;
+    public Long approvalDecidedByAdminUserId;
     public LocalDateTime approvalDecidedAt;
     public String approvalCommentCn;
-    public LocalDateTime withdrawnAt;
-    public Long withdrawnByAdminUserId;
-    public String priceWithdrawalReasonCd;
-    public String priceWithdrawalReasonCn;
+    public LocalDateTime revokedAt;
+    public Long revokedByAdminUserId;
+    public String priceRevocationReasonCd;
+    public String priceRevocationReasonCn;
 }

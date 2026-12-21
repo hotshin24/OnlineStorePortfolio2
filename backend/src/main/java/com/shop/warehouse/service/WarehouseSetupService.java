@@ -8,7 +8,7 @@ import com.shop.common.excel.ExcelForm.RowError;
 import com.shop.common.history.DataChangeLog;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.warehouse.domain.LocationRow;
+import com.shop.warehouse.domain.WarehouseLocationRow;
 import com.shop.warehouse.domain.WarehouseRow;
 import com.shop.warehouse.mapper.WarehouseMapper;
 import org.springframework.dao.DuplicateKeyException;
@@ -41,12 +41,12 @@ public class WarehouseSetupService {
     public static final int EXCEL_MAX = 2_000;
     static final Pattern PART = Pattern.compile("[A-Z0-9]{1,5}");
     /** 응답 키 → 컬럼 (창고) */
-    static final Map<String, String> COLUMNS = orderedMap("warehouseNm", "WAREHOUSE_NM", "waybillSenderNm", "WAYBILL_SENDER_NM", "postalCodeVal", "POSTAL_CODE_VAL",
-            "roadAddr", "ROAD_ADDR", "detailAddr", "DETAIL_ADDR", "representativePhoneNumberVal", "REPRESENTATIVE_PHONE_NUMBER_VAL",
-            "carrierCustomerCd", "CARRIER_CUSTOMER_CD", "carrierPickupBranchCd", "CARRIER_PICKUP_BRANCH_CD", "responsibleAdminUserId", "RESPONSIBLE_ADMIN_USER_ID");
+    static final Map<String, String> COLUMNS = orderedMap("warehouseNm", "WAREHOUSE_NM", "waybillDisplayNm", "WAYBILL_DISPLAY_NM", "postalCodeVal", "POSTAL_CODE_VAL",
+            "roadAddr", "ROAD_ADDR", "detailAddr", "DETAIL_ADDR", "representativePhoneNo", "REPRESENTATIVE_PHONE_NO",
+            "courierCustomerCd", "COURIER_CUSTOMER_CD", "courierPickupBranchCd", "COURIER_PICKUP_BRANCH_CD", "responsibleAdminUserId", "RESPONSIBLE_ADMIN_USER_ID");
 
-    public record WarehouseInput(String warehouseNm, String waybillSenderNm, String postalCodeVal, String roadAddr, String detailAddr,
-                                 String representativePhoneNumberVal, String carrierCustomerCd, String carrierPickupBranchCd, Long responsibleAdminUserId,
+    public record WarehouseInput(String warehouseNm, String waybillDisplayNm, String postalCodeVal, String roadAddr, String detailAddr,
+                                 String representativePhoneNo, String courierCustomerCd, String courierPickupBranchCd, Long responsibleAdminUserId,
                                  LocalDateTime expectUpdatedAt) {}
 
     public record LocationInput(String zoneCd, String aisleCd, String levelCd, String binCd, String locationUsageCd) {}
@@ -57,7 +57,7 @@ public class WarehouseSetupService {
 
     public record LocationCheck(int totalCnt, List<RowError> errors, List<LocationCheckRow> rows) {}
 
-    private record Parsed(int total, List<LocationCheckRow> views, List<LocationRow> rows, List<RowError> errors) {}
+    private record Parsed(int total, List<LocationCheckRow> views, List<WarehouseLocationRow> rows, List<RowError> errors) {}
 
     private final WarehouseMapper mapper;
     private final DataChangeLog changes;
@@ -99,30 +99,30 @@ public class WarehouseSetupService {
         WarehouseRow r = new WarehouseRow();
         r.warehouseId = id;
         r.warehouseNm = need(in.warehouseNm(), 34, "창고 이름");
-        r.waybillSenderNm = need(in.waybillSenderNm(), 34, "송장 표시 이름");
+        r.waybillDisplayNm = need(in.waybillDisplayNm(), 34, "송장 표시 이름");
         r.postalCodeVal = need(in.postalCodeVal(), 5, "우편번호");
         r.roadAddr = need(in.roadAddr(), 100, "도로명 주소");
         r.detailAddr = opt(in.detailAddr(), 100, "상세 주소");
-        r.representativePhoneNumberVal = need(in.representativePhoneNumberVal(), 20, "대표 전화번호");
-        r.carrierCustomerCd = opt(in.carrierCustomerCd(), 30, "택배사 고객 코드");
-        r.carrierPickupBranchCd = opt(in.carrierPickupBranchCd(), 30, "집화 영업소 코드");
+        r.representativePhoneNo = need(in.representativePhoneNo(), 20, "대표 전화번호");
+        r.courierCustomerCd = opt(in.courierCustomerCd(), 30, "택배사 고객 코드");
+        r.courierPickupBranchCd = opt(in.courierPickupBranchCd(), 30, "집화 영업소 코드");
         r.responsibleAdminUserId = in.responsibleAdminUserId();
         if (!r.postalCodeVal.matches("[0-9]{5}")) throw invalid("우편번호는 숫자 5자리입니다.");
-        if (!r.representativePhoneNumberVal.matches("[0-9-]{8,20}")) throw invalid("대표 전화번호는 숫자와 하이픈 8~20자입니다.");
-        if ("Y".equals(cur.get("customerShipmentYn")) && r.carrierCustomerCd == null) throw invalid("고객 출고를 하는 창고는 택배사 고객 코드가 꼭 필요합니다 (WC-5 A).");
+        if (!r.representativePhoneNo.matches("[0-9-]{8,20}")) throw invalid("대표 전화번호는 숫자와 하이픈 8~20자입니다.");
+        if ("Y".equals(cur.get("customerShipmentYn")) && r.courierCustomerCd == null) throw invalid("고객 출고를 하는 창고는 택배사 고객 코드가 꼭 필요합니다 (WC-5 A).");
         Object curAdmin = cur.get("responsibleAdminUserId");
         if (r.responsibleAdminUserId != null && !Objects.equals(str(curAdmin), str(r.responsibleAdminUserId))
                 && mapper.findActiveAdmins().stream().noneMatch(a -> ((Number) a.get("adminUserId")).longValue() == r.responsibleAdminUserId))
             throw invalid("담당자는 사용 중인 관리자여야 합니다.");
         Map<String, Object> next = new HashMap<>();
         next.put("warehouseNm", r.warehouseNm);
-        next.put("waybillSenderNm", r.waybillSenderNm);
+        next.put("waybillDisplayNm", r.waybillDisplayNm);
         next.put("postalCodeVal", r.postalCodeVal);
         next.put("roadAddr", r.roadAddr);
         next.put("detailAddr", r.detailAddr);
-        next.put("representativePhoneNumberVal", r.representativePhoneNumberVal);
-        next.put("carrierCustomerCd", r.carrierCustomerCd);
-        next.put("carrierPickupBranchCd", r.carrierPickupBranchCd);
+        next.put("representativePhoneNo", r.representativePhoneNo);
+        next.put("courierCustomerCd", r.courierCustomerCd);
+        next.put("courierPickupBranchCd", r.courierPickupBranchCd);
         next.put("responsibleAdminUserId", r.responsibleAdminUserId);
         List<String> changed = new ArrayList<>();
         Map<String, Object[]> logged = new LinkedHashMap<>();
@@ -194,7 +194,7 @@ public class WarehouseSetupService {
     public long addLocation(long warehouseId, LocationInput in) {
         requireAdmin();
         if (mapper.findWarehouses(List.of(warehouseId)).isEmpty()) throw new BusinessException(ErrorCode.WAREHOUSE_NOT_FOUND, "없는 창고입니다: " + warehouseId);
-        LocationRow r;
+        WarehouseLocationRow r;
         try {
             r = row(warehouseId, in.zoneCd(), in.aisleCd(), in.levelCd(), in.binCd(), in.locationUsageCd());
         } catch (IllegalArgumentException e) {
@@ -207,7 +207,7 @@ public class WarehouseSetupService {
         } catch (DuplicateKeyException e) {   // 같은 순간에 등록한 경우
             throw duplicate(r.code());
         }
-        return r.locationId;
+        return r.warehouseLocationId;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -217,7 +217,7 @@ public class WarehouseSetupService {
         if (!USAGES.containsKey(usageCd)) throw locInvalid("1차에 쓰는 용도는 " + USAGES.values() + "입니다.");
         if (usageCd.equals(cur.get("locationUsageCd"))) return false;
         requireNoStock(id, "용도를 바꿀");
-        LocationRow r = copy(cur);
+        WarehouseLocationRow r = copy(cur);
         r.locationUsageCd = usageCd;
         mapper.updateLocation(r);
         return true;
@@ -233,7 +233,7 @@ public class WarehouseSetupService {
         if ("OTHER".equals(reasonCd) && cn == null) throw locInvalid("기타 사유는 상세 내용을 적어야 합니다.");
         if (cn != null && cn.length() > 334) throw locInvalid("상세 사유는 334자까지입니다.");
         requireNoStock(id, "중지할");
-        LocationRow r = copy(cur);
+        WarehouseLocationRow r = copy(cur);
         r.useYn = "N";
         r.useStatusChangedAt = now();
         r.locationStopReasonCd = reasonCd;
@@ -246,7 +246,7 @@ public class WarehouseSetupService {
         requireAdmin();
         Map<String, Object> cur = lockLocation(id, expectUpdatedAt);
         if ("Y".equals(cur.get("useYn"))) throw new BusinessException(ErrorCode.MASTER_CHANGED, "이미 사용 중인 로케이션입니다.");
-        LocationRow r = copy(cur);
+        WarehouseLocationRow r = copy(cur);
         r.useYn = "Y";
         r.useStatusChangedAt = now();
         r.locationStopReasonCd = null;
@@ -269,7 +269,7 @@ public class WarehouseSetupService {
         Parsed p = parse(file, scopes);
         ExcelForm.rejectIfAny(p.errors);
         LocalDateTime now = now();
-        for (LocationRow r : p.rows) {
+        for (WarehouseLocationRow r : p.rows) {
             r.useStatusChangedAt = now;
             try {
                 mapper.insertLocation(r);
@@ -285,7 +285,7 @@ public class WarehouseSetupService {
         Map<String, Long> whs = new HashMap<>();
         for (Map<String, Object> w : mapper.findWarehouses(null)) whs.put((String) w.get("warehouseCd"), ((Number) w.get("warehouseId")).longValue());
         List<RowError> errors = new ArrayList<>();
-        LinkedHashMap<Integer, LocationRow> ok = new LinkedHashMap<>();
+        LinkedHashMap<Integer, WarehouseLocationRow> ok = new LinkedHashMap<>();
         Map<Integer, String> cds = new HashMap<>();
         Map<String, Integer> seen = new HashMap<>();
         for (Line l : lines) {
@@ -295,7 +295,7 @@ public class WarehouseSetupService {
                 if (!scopes.contains(-1L) && !scopes.contains(wid)) throw new IllegalArgumentException("담당 창고가 아닙니다: " + l.get(0));
                 String usage = l.get(5);
                 for (Map.Entry<String, String> u : USAGES.entrySet()) if (u.getValue().equals(usage)) usage = u.getKey();   // 한글 이름도 받음
-                LocationRow r = row(wid, l.get(1), l.get(2), l.get(3), l.get(4), usage);
+                WarehouseLocationRow r = row(wid, l.get(1), l.get(2), l.get(3), l.get(4), usage);
                 Integer before = seen.putIfAbsent(wid + ":" + r.code(), l.rowNo());
                 if (before != null) throw new IllegalArgumentException(before + "번째 줄과 같은 로케이션입니다: " + r.code());
                 ok.put(l.rowNo(), r);
@@ -305,7 +305,7 @@ public class WarehouseSetupService {
             }
         }
         for (Long wid : new TreeSet<>(ok.values().stream().map(r -> r.warehouseId).toList())) {
-            Set<String> exist = new HashSet<>(mapper.findCodes(wid, ok.values().stream().filter(r -> r.warehouseId == wid).map(LocationRow::code).toList()));
+            Set<String> exist = new HashSet<>(mapper.findCodes(wid, ok.values().stream().filter(r -> r.warehouseId == wid).map(WarehouseLocationRow::code).toList()));
             ok.entrySet().removeIf(x -> {
                 if (x.getValue().warehouseId != wid || !exist.contains(x.getValue().code())) return false;
                 errors.add(new RowError(x.getKey(), "이미 있는 로케이션입니다: " + x.getValue().code()));
@@ -318,8 +318,8 @@ public class WarehouseSetupService {
         return new Parsed(lines.size(), views, List.copyOf(ok.values()), errors);
     }
 
-    private static LocationRow row(long warehouseId, String zone, String aisle, String level, String bin, String usage) {
-        LocationRow r = new LocationRow();
+    private static WarehouseLocationRow row(long warehouseId, String zone, String aisle, String level, String bin, String usage) {
+        WarehouseLocationRow r = new WarehouseLocationRow();
         r.warehouseId = warehouseId;
         r.zoneCd = part(zone, "구역");
         r.aisleCd = part(aisle, "열");
@@ -348,9 +348,9 @@ public class WarehouseSetupService {
         if (n > 0) throw new BusinessException(ErrorCode.LOCATION_IN_USE, "대표 로케이션으로 쓰는 현재고가 " + n + "건 있어 " + what + " 수 없습니다. 먼저 대표 로케이션을 바꾸세요.", Map.of("stockCnt", n));
     }
 
-    private static LocationRow copy(Map<String, Object> m) {
-        LocationRow r = new LocationRow();
-        r.locationId = ((Number) m.get("locationId")).longValue();
+    private static WarehouseLocationRow copy(Map<String, Object> m) {
+        WarehouseLocationRow r = new WarehouseLocationRow();
+        r.warehouseLocationId = ((Number) m.get("warehouseLocationId")).longValue();
         r.warehouseId = ((Number) m.get("warehouseId")).longValue();
         r.locationUsageCd = (String) m.get("locationUsageCd");
         r.useYn = (String) m.get("useYn");
@@ -373,7 +373,7 @@ public class WarehouseSetupService {
             if (v instanceof java.sql.Timestamp t) v = t.toLocalDateTime();
             o.put(k, v instanceof LocalDateTime t ? t.truncatedTo(ChronoUnit.MICROS) : v);
         });
-        for (String k : List.of("updatedAt", "responsibleAdminUserId", "responsibleAdminNm", "detailAddr", "carrierCustomerCd", "carrierPickupBranchCd"))
+        for (String k : List.of("updatedAt", "responsibleAdminUserId", "responsibleAdminNm", "detailAddr", "courierCustomerCd", "courierPickupBranchCd"))
             if (r.containsKey("warehouseCd")) o.putIfAbsent(k, null);
         for (String k : List.of("updatedAt", "binCd", "locationStopReasonCd", "locationStopReasonCn")) if (r.containsKey("locationCd")) o.putIfAbsent(k, null);
         return o;

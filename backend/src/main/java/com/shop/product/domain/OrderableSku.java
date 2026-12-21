@@ -41,8 +41,8 @@ public class OrderableSku {
     public Integer perMemberTotalLimitQty;
     public String gradeDiscountExcludedYn;
     public String pointEarnExcludedYn;
-    public String withdrawalRestrictionCd;
-    public String withdrawalRestrictionNoticeCn;
+    public String consumerWithdrawalRestrictionCd;
+    public String consumerWithdrawalRestrictionNoticeCn;
 
     // 가격 (반영된 행, 화면 캐시와 같음, IM-142 A)
     public Long salePriceHistId;

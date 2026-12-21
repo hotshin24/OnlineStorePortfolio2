@@ -7,11 +7,11 @@
         <choose>
             <!-- 묶음 불가 줄이 든 송장 취소가 아닌 운송장에는 그 줄 하나만 (DC-175 A, DC-177 A) -->
             <otherwise>
-                SELECT CONCAT('DLV_WAYBILL:', w.WAYBILL_ID) AS K FROM DLV_WAYBILL w
-                 WHERE w.WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED'
-                   AND EXISTS (SELECT 1 FROM DLV_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
-                                WHERE wi.WAYBILL_ID = w.WAYBILL_ID AND ri.BUNDLE_DELIVERY_YN = 'N')
-                   AND (SELECT COUNT(*) FROM DLV_WAYBILL_ITEM wi WHERE wi.WAYBILL_ID = w.WAYBILL_ID) &gt; 1
+                SELECT CONCAT('DLV_SHIPMENT_WAYBILL:', w.SHIPMENT_WAYBILL_ID) AS K FROM DLV_SHIPMENT_WAYBILL w
+                 WHERE w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED'
+                   AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
+                                WHERE wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID AND ri.BUNDLE_DELIVERY_YN = 'N')
+                   AND (SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL_ITEM wi WHERE wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID) &gt; 1
             </otherwise>
         </choose>
     </sql>

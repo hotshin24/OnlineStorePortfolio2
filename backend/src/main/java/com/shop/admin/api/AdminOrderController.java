@@ -45,7 +45,7 @@ public class AdminOrderController {
 
     /** 요청자·접수 경로·본인 확인 방법 필수 (구현 IM-455 A) */
     public record AddressBody(@NotNull @Valid OrderCreateRequest.Address address, @Size(max = 200) String memo, String requesterTypeCd,
-                              String requestChannelCd, String identityCheckMethodCd, @NotNull Long rowVersion) {}
+                              String requestChannelCd, String requesterVerificationMethodCd, @NotNull Long rowVersion) {}
 
     private final OrderHoldService holds;
     private final AdminQueryService queries;
@@ -97,7 +97,7 @@ public class AdminOrderController {
     public Map<String, Object> changeAddress(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String orderNo,
                                              @Valid @RequestBody AddressBody b) {
         Done d = holds.changeAddress(orderNo, b.address(), b.memo(),
-                new Requester(b.requesterTypeCd(), b.requestChannelCd(), b.identityCheckMethodCd()), b.rowVersion());
+                new Requester(b.requesterTypeCd(), b.requestChannelCd(), b.requesterVerificationMethodCd()), b.rowVersion());
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("작업", "배송지 변경");
         ref.put("changedItems", d.changedItems());   // 바꾸기 전 값은 처리 기록에만 암호화해 남긴다 (IM-405 A, IM-456 A)

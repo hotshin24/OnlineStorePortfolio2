@@ -63,7 +63,7 @@ public class RefundRequestService {
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "OUT_OF_STOCK_REFUND";
-        r.shipmentRequestItemId = in.shipmentRequestItemId();
+        r.sourceShipmentRequestItemId = in.shipmentRequestItemId();
         r.outOfStockProcessKeyVal = in.shortageKey();
         return insert(r, pay, amount, pay.approvedAt.toLocalDate(), now);
     }
@@ -140,9 +140,9 @@ public class RefundRequestService {
     private RefundRequestRow insert(RefundRequestRow r, CancelBalance pay, long amount, LocalDate baseDt, LocalDateTime now) {
         r.targetPaymentId = pay.paymentId;
         r.refundTotalAmt = amount;
-        r.pgRefundAmt = amount;
+        r.paymentRefundAmt = amount;
         r.refundRequestStatusCd = "REQUESTED";
-        r.refundStatusChangedAt = now;
+        r.refundRequestStatusChangedAt = now;
         r.requestedAt = now;
         r.nextProcessAt = now;
         r.refundBaseDt = baseDt;

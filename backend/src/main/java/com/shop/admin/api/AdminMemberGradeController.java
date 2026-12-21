@@ -68,7 +68,7 @@ public class AdminMemberGradeController {
     @AdminPermission(menu = "MBR_MEMBER", action = "WRITE")
     public Result assign(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String memberNo, @RequestBody AssignRequest b) {
         Result r = service.assign(memberNo, b.gradeCd(), b.endDt(), b.reason(), b.seen());
-        log(p, req, r, "수동 등급 지정", r.manualGradeReasonDesc());
+        log(p, req, r, "수동 등급 지정", r.manualGradeReasonCn());
         return r;
     }
 

@@ -25,8 +25,8 @@ import java.util.Set;
 @Service
 public class StockExceptionService {
 
-    public static final Set<String> RECON_TYPES = Set.of("INV_WMS_RECONCILIATION", "INTERNAL_RECON_PHYSICAL", "INTERNAL_RECON_COMMITMENT",
-            "INTERNAL_RECON_INBOUND_PLAN", "INTERNAL_RECON_HOLD", "INTERNAL_RECON_TRANSFER", "INTERNAL_RECON_MONTHLY");
+    public static final Set<String> RECON_TYPES = Set.of("INV_WMS_RECONCILIATION", "INTERNAL_RECONCILIATION_PHYSICAL", "INTERNAL_RECONCILIATION_COMMITMENT",
+            "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_HOLD", "INTERNAL_RECONCILIATION_TRANSFER", "INTERNAL_RECONCILIATION_MONTHLY");
     public static final Set<String> SIGNAL_TYPES = Set.of("EXPIRED_RESERVATION", "INSPECTION_BACKLOG", "OVERDUE_INBOUND_PLAN", "LONG_HOLD",
             "RESTOCK_DEMAND", "LOW_STOCK");
     public static final int HANDLING_MAX = 300;
@@ -70,7 +70,7 @@ public class StockExceptionService {
         ReconExceptionWrite w = new ReconExceptionWrite();
         w.stockExceptionId = id;
         w.statusCd = kind.name();
-        w.processedAdminUserId = Long.parseLong(a.id());
+        w.processedByAdminUserId = Long.parseLong(a.id());
         w.handlingCn = cn;
         w.rowVer = rowVer;
         w.now = LocalDateTime.now(clock);

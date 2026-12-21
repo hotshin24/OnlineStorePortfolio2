@@ -58,7 +58,7 @@ public class WebhookReviewService {
         String before = w.webhookProcessingStatusCd;
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         w.reviewResolvedAt = now;
-        w.reviewResolverAdminUserId = adminId;
+        w.reviewResolvedByAdminUserId = adminId;
         w.webhookProcessingStatusCd = to;
         // 바꿀 때 아직 운영 검토 필요인 행만: 두 사람이 함께 눌러도 한 번만 처리된다
         if (mapper.resolveWebhookReview(w) == 0)

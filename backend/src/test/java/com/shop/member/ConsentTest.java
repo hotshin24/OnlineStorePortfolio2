@@ -114,7 +114,7 @@ class ConsentTest {
             if (claims.isEmpty()) break;
             for (Claim c : claims) sender.send(c);
             for (long id : jdbc.queryForList("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED'"
-                    + " AND RESULT_AT IS NULL AND SEND_KEY_VAL = ?", Long.class, key))
+                    + " AND RESULT_CONFIRMED_AT IS NULL AND SEND_KEY_VAL = ?", Long.class, key))
                 sender.inquire(id);
         }
     }
@@ -142,7 +142,7 @@ class ConsentTest {
     @DisplayName("변경: 바뀐 항목만 새 현재 행, 광고 통지 1건(동의·철회), 안내 발송 일시는 새 현재 행으로, 바뀐 것 없으면 아무것도 안 함")
     void changeOnce() throws Exception {
         Member m = join();
-        jdbc.update("UPDATE MBR_CONSENT SET NOTICE_SENT_AT = '2026-11-01 10:00:00' WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y' AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL'", m.id());
+        jdbc.update("UPDATE MBR_CONSENT SET LAST_NOTICE_SENT_AT = '2026-11-01 10:00:00' WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y' AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL'", m.id());
         MvcResult g = mvc.perform(get("/api/members/me/consents").header(CH, "PC").header("Authorization", "Bearer " + m.access())).andReturn();
         assertThat(g.getResponse().getStatus()).isEqualTo(200);
         String body = g.getResponse().getContentAsString();
@@ -157,10 +157,10 @@ class ConsentTest {
         Map<String, String> cur = current(m.id());
         assertThat(cur.get("ADVERTISING_SMS")).isEqualTo("Y");
         assertThat(cur.get("ADVERTISING_EMAIL")).isEqualTo("N");
-        Map<String, Object> email = jdbc.queryForMap("SELECT CONSENT_PATH_CD, CHANNEL_CD, NOTICE_SENT_AT FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y' AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL'", m.id());
+        Map<String, Object> email = jdbc.queryForMap("SELECT CONSENT_PATH_CD, SALES_CHANNEL_CD, LAST_NOTICE_SENT_AT FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y' AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL'", m.id());
         assertThat(email.get("CONSENT_PATH_CD")).isEqualTo("MY_PAGE");
-        assertThat(email.get("CHANNEL_CD")).isEqualTo("MOBILE_WEB");
-        assertThat(email.get("NOTICE_SENT_AT")).isNotNull();   // C-201 A: 새 현재 행으로 옮김
+        assertThat(email.get("SALES_CHANNEL_CD")).isEqualTo("MOBILE_WEB");
+        assertThat(email.get("LAST_NOTICE_SENT_AT")).isNotNull();   // C-201 A: 새 현재 행으로 옮김
         List<Map<String, Object>> n = notices(m.id());
         assertThat(n).hasSize(2);
         assertThat((String) JsonPath.read((String) n.get(1).get("TEMPLATE_VARIABLE_JSON"), "$.처리내용")).isEqualTo("동의: 문자 / 철회: 이메일");

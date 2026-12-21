@@ -191,10 +191,10 @@ public class StockShipmentService {
             CommitmentEventRow e = new CommitmentEventRow();
             e.eventKeyVal = "LEDGER_REV:" + reversals.get(new Key(o.stockId, l.shipmentRequestId(), l.ledgerReasonCd())) + ":" + l.waybillId();
             e.eventQty = l.qty();
-            e.reversedWaybillId = l.waybillId();
+            e.reversedShipmentWaybillId = l.waybillId();
             e.reversedShipmentRequestItemId = l.shipmentRequestItemId();
             if ("CLOSED".equals(o.stockCommitmentStatusCd)) {
-                e.replacementStockCommitmentId = o.stockCommitmentId;
+                e.relatedStockCommitmentId = o.stockCommitmentId;
                 CommitmentPlace active = activeOf(o);
                 if (active == null) {
                     CommitmentRow n = new CommitmentRow();

@@ -60,9 +60,9 @@ public interface ProductDisplayMapper {
 
     int markSkuSchedule(@Param("skuId") long skuId, @Param("at") LocalDateTime at, @Param("a") DisplayAudit a);
 
-    int setColorDisplayYn(@Param("styleColorId") long styleColorId, @Param("yn") String yn, @Param("rowVersionNo") long rowVersionNo, @Param("a") DisplayAudit a);
+    int setColorDisplayYn(@Param("styleColorId") long styleColorId, @Param("yn") String yn, @Param("rowVer") long rowVer, @Param("a") DisplayAudit a);
 
-    int setSkuDisplayYn(@Param("skuId") long skuId, @Param("yn") String yn, @Param("rowVersionNo") long rowVersionNo, @Param("a") DisplayAudit a);
+    int setSkuDisplayYn(@Param("skuId") long skuId, @Param("yn") String yn, @Param("rowVer") long rowVer, @Param("a") DisplayAudit a);
 
     /** 매일 검증: 규칙 하나의 위반 행 ID (IM-175 A) */
     List<String> check(@Param("rule") String rule, @Param("limit") int limit);

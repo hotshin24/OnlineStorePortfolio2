@@ -5,19 +5,19 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="consentId">
         INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD,
-                                 CHANNEL_CD, REQUEST_IP, NOTICE_SENT_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                 SALES_CHANNEL_CD, REQUEST_IP, LAST_NOTICE_SENT_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberId}, #{consentItemCd}, 'Y', #{agreedYn}, #{termsVer}, #{consentChangedAt}, #{consentPathCd},
-                #{channelCd}, #{requestIp}, #{noticeSentAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{salesChannelCd}, #{requestIp}, #{lastNoticeSentAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="findCurrent" resultType="com.shop.member.domain.ConsentRow">
-        SELECT CONSENT_ID, MEMBER_ID, CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, NOTICE_SENT_AT
+        SELECT CONSENT_ID, MEMBER_ID, CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, LAST_NOTICE_SENT_AT
           FROM MBR_CONSENT
          WHERE MEMBER_ID = #{memberId} AND CURRENT_YN = 'Y'
     </select>
 
     <update id="retire">
-        UPDATE MBR_CONSENT SET CURRENT_YN = 'N', NOTICE_SENT_AT = NULL, <include refid="upd"/>
+        UPDATE MBR_CONSENT SET CURRENT_YN = 'N', LAST_NOTICE_SENT_AT = NULL, <include refid="upd"/>
          WHERE CONSENT_ID = #{consentId} AND CURRENT_YN = 'Y'
     </update>
 

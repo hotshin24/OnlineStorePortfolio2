@@ -110,7 +110,7 @@ class DeliveryCompletionTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
@@ -123,18 +123,18 @@ class DeliveryCompletionTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -148,9 +148,9 @@ class DeliveryCompletionTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
@@ -231,16 +231,16 @@ class DeliveryCompletionTest {
     }
 
     private Map<String, Object> waybill(long waybillId) {
-        return jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", waybillId);
+        return jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", waybillId);
     }
 
     private List<Map<String, Object>> itemHist(long orderItemId) {
-        return jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_ROW_VER", orderItemId);
+        return jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY AFTER_ORDER_ITEM_ROW_VER", orderItemId);
     }
 
     private List<String> shipmentHist(long shipmentId) {
         return jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', COALESCE(BEFORE_STATUS_CD, '-'), '>', AFTER_STATUS_CD, ':', STATUS_CHANGE_REASON_CD, ':',"
-                + " AFTER_DELIVERED_WAYBILL_CNT, '/', AFTER_VALID_WAYBILL_CNT) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, shipmentId);
+                + " AFTER_DELIVERED_WAYBILL_CNT, '/', AFTER_VALID_WAYBILL_CNT) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID", String.class, shipmentId);
     }
 
     private String orderStatus(long orderId) {
@@ -258,7 +258,7 @@ class DeliveryCompletionTest {
     void customerNotices() {
         Shipped s = shipped(2, 1, 1);
         long w1 = s.waybillIds().get(0), w2 = s.waybillIds().get(1);
-        List<String> tracking = jdbc.queryForList("SELECT TRACKING_NO FROM DLV_WAYBILL WHERE SHIPMENT_ID = ? ORDER BY WAYBILL_ID", String.class, s.shipmentId());
+        List<String> tracking = jdbc.queryForList("SELECT TRACKING_NO FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_WAYBILL_ID", String.class, s.shipmentId());
         Map<String, Object> shipped = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "DLV_SHIPPED:" + s.shipmentId());
         assertThat(shipped).containsEntry("NOTIFICATION_TYPE_CD", "DLV_SHIPPED").containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK")
                 .containsEntry("NOTIFICATION_SEND_STATUS_CD", "PENDING").containsEntry("BUSINESS_REF_TYPE_CD", "DLV_SHIPMENT");
@@ -302,10 +302,10 @@ class DeliveryCompletionTest {
         CompletionResult r1 = deliver(w1, LocalDateTime.of(2026, 12, 7, 10, 0));
         assertThat(r1.shipmentStatusCd()).isEqualTo("PARTIALLY_DELIVERED");
         assertThat(r1.changedOrderItemIds()).isEmpty();
-        assertThat(waybill(w1)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0))
-                .containsEntry("MANUAL_DELIVERY_BASIS_DESC", "택배사 조회 화면 문 앞 배달")
+        assertThat(waybill(w1)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0))
+                .containsEntry("MANUAL_DELIVERY_BASIS_CN", "택배사 조회 화면 문 앞 배달")
                 .containsEntry("MANUAL_DELIVERY_INPUT_AT", LocalDateTime.of(2026, 12, 7, 12, 0));
-        assertThat(l(waybill(w1).get("MANUAL_DELIVERY_INPUT_ADMIN_USER_ID"))).isEqualTo(7);
+        assertThat(l(waybill(w1).get("MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID"))).isEqualTo(7);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");
 
         CompletionResult r2 = deliver(w2, LocalDateTime.of(2026, 12, 7, 11, 0));
@@ -314,19 +314,19 @@ class DeliveryCompletionTest {
         Map<String, Object> sh = shipment(s.shipmentId());
         assertThat(sh).containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 11, 0)).containsEntry("CLOSED_AT", LocalDateTime.of(2026, 12, 7, 12, 0));
         assertThat(l(sh.get("DELIVERED_WAYBILL_CNT"))).isEqualTo(2);
-        assertThat(shipmentHist(s.shipmentId())).containsExactly("CREATED:->AWAITING_DISPATCH:INVOICE_ISSUED:0/0",
+        assertThat(shipmentHist(s.shipmentId())).containsExactly("CREATED:->AWAITING_DISPATCH:WAYBILL_ISSUED:0/0",
                 "STATUS_CHANGED:AWAITING_DISPATCH>SHIPPED:DISPATCHED:0/2",
                 "STATUS_CHANGED:SHIPPED>PARTIALLY_DELIVERED:ADMIN_ACTION:1/2",
                 "STATUS_CHANGED:PARTIALLY_DELIVERED>DELIVERED:ADMIN_ACTION:2/2");
-        assertThat(jdbc.queryForList("SELECT SOURCE_WAYBILL_ID FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? AND STATUS_CHANGE_REASON_CD = 'ADMIN_ACTION' ORDER BY STATUS_HIST_ID",
+        assertThat(jdbc.queryForList("SELECT SOURCE_SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? AND STATUS_CHANGE_REASON_CD = 'ADMIN_ACTION' ORDER BY SHIPMENT_STATUS_HIST_ID",
                 Long.class, s.shipmentId())).containsExactly(w1, w2);
 
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
         Map<String, Object> h = itemHist(s.orderItemId()).getLast();
-        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "SHIPPED").containsEntry("NEW_STATUS_CD", "DELIVERED")
+        assertThat(h).containsEntry("BEFORE_STATUS_CD", "SHIPPED").containsEntry("AFTER_STATUS_CD", "DELIVERED")
                 .containsEntry("STATUS_CHANGE_REASON_CD", "DELIVERY_UPDATE").containsEntry("DELIVERY_JUDGMENT_TRIGGER_CD", "ADMIN_ENTRY")
                 .containsEntry("STATUS_CHANGED_AT", LocalDateTime.of(2026, 12, 7, 11, 0));
-        assertThat(l(h.get("DELIVERY_BASIS_WAYBILL_ID"))).isEqualTo(w2);
+        assertThat(l(h.get("DELIVERY_BASIS_SHIPMENT_WAYBILL_ID"))).isEqualTo(w2);
         assertThat(l(h.get("SOURCE_SHIPMENT_ID"))).isEqualTo(s.shipmentId());
         assertThat(List.of(h.get("JUDGMENT_DELIVERED_QTY"), h.get("JUDGMENT_REQUIRED_QTY"), h.get("JUDGMENT_CONTRIBUTING_WAYBILL_CNT"),
                 h.get("JUDGMENT_CONFIRMED_SHORTAGE_QTY"), h.get("JUDGMENT_RESHIP_DELIVERED_QTY"), h.get("JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY")))
@@ -345,7 +345,7 @@ class DeliveryCompletionTest {
         code(() -> asWorker(() -> completion.markDelivered(w, NOW, "  ")), ErrorCode.DELIVERY_INPUT_INVALID);
         code(() -> deliver(w, NOW.minusMinutes(1)), ErrorCode.DELIVERY_INPUT_INVALID);                       // 출고 전
         code(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 12, 1)), ErrorCode.DELIVERY_INPUT_INVALID);       // 미래
-        assertThat(waybill(w)).containsEntry("WAYBILL_STATUS_CD", "INVOICE_ISSUED");
+        assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "WAYBILL_ISSUED");
         deliver(w, NOW);                                                                                     // 출고 일시와 같으면 받음
         code(() -> deliver(w, NOW), ErrorCode.SHIPMENT_STATE_CONFLICT);
 
@@ -389,27 +389,27 @@ class DeliveryCompletionTest {
         long w = s.waybillIds().getFirst();
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
-        long deliveredHist = jdbc.queryForObject("SELECT MAX(STATUS_HIST_ID) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ?", Long.class, s.shipmentId());
+        long deliveredHist = jdbc.queryForObject("SELECT MAX(SHIPMENT_STATUS_HIST_ID) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ?", Long.class, s.shipmentId());
 
         code(() -> asWorker(() -> completion.revertDelivered(w, "")), ErrorCode.DELIVERY_INPUT_INVALID);
         CompletionResult r = asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
         assertThat(r.done()).isTrue();
         assertThat(r.changedOrderItemIds()).containsExactly(s.orderItemId());
         Map<String, Object> wb = waybill(w);
-        assertThat(wb.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_ISSUED");
-        assertThat(Arrays.asList(wb.get("DELIVERED_AT"), wb.get("MANUAL_DELIVERY_BASIS_DESC"), wb.get("MANUAL_DELIVERY_INPUT_AT"), wb.get("MANUAL_DELIVERY_INPUT_ADMIN_USER_ID")))
+        assertThat(wb.get("SHIPMENT_WAYBILL_STATUS_CD")).isEqualTo("WAYBILL_ISSUED");
+        assertThat(Arrays.asList(wb.get("DELIVERED_AT"), wb.get("MANUAL_DELIVERY_BASIS_CN"), wb.get("MANUAL_DELIVERY_INPUT_AT"), wb.get("MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID")))
                 .containsOnlyNulls();
         Map<String, Object> sh = shipment(s.shipmentId());
         assertThat(sh).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_WAYBILL_CNT", 0);
         assertThat(Arrays.asList(sh.get("DELIVERED_AT"), sh.get("CLOSED_AT"))).containsOnlyNulls();
-        Map<String, Object> corr = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
+        Map<String, Object> corr = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
         assertThat(corr).containsEntry("HISTORY_EVENT_TYPE_CD", "CORRECTION").containsEntry("BEFORE_STATUS_CD", "DELIVERED").containsEntry("AFTER_STATUS_CD", "SHIPPED")
-                .containsEntry("STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR").containsEntry("CHANGE_REASON_DESC", "다른 운송장 번호를 보고 잘못 입력");
-        assertThat(l(corr.get("CORRECTED_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
+                .containsEntry("STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR").containsEntry("STATUS_CHANGE_REASON_CN", "다른 운송장 번호를 보고 잘못 입력");
+        assertThat(l(corr.get("CORRECTED_SHIPMENT_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
 
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("DELIVERED_AT", null);
         Map<String, Object> h = itemHist(s.orderItemId()).getLast();
-        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "DELIVERED").containsEntry("NEW_STATUS_CD", "SHIPPED")
+        assertThat(h).containsEntry("BEFORE_STATUS_CD", "DELIVERED").containsEntry("AFTER_STATUS_CD", "SHIPPED")
                 .containsEntry("STATUS_CHANGE_REASON_CD", "CORRECTION").containsEntry("STATUS_CORRECTION_TYPE_CD", "ADMIN_ENTRY_ERROR");
         assertThat(orderStatus(s.orderId())).isEqualTo("SHIPPED");
 
@@ -429,7 +429,7 @@ class DeliveryCompletionTest {
         CompletionResult r = asWorker(() -> completion.revertDelivered(w, "잘못 입력"));
         assertThat(r.done()).isFalse();
         assertThat(r.blockedReasonCd()).isEqualTo("PURCHASE_CONFIRMED");
-        assertThat(waybill(w)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("WAYBILL_MANUAL_CHECK_REASON_CD", "OTHER")
+        assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "DELIVERED").containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "OTHER")
                 .containsEntry("MANUAL_CHECK_FLAGGED_AT", LocalDateTime.of(2026, 12, 7, 12, 0)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
     }
@@ -457,8 +457,8 @@ class DeliveryCompletionTest {
         Map<String, Object> h = itemHist(s.orderItemId()).getLast();
         assertThat(h).containsEntry("STATUS_CHANGE_REASON_CD", "AUTO_CONFIRMATION")
                 .containsEntry("AUTO_CONFIRM_BASIS_DELIVERED_AT", LocalDateTime.of(2026, 12, 7, 10, 0));
-        assertThat(l(h.get("AUTO_CONFIRM_BASIS_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
-        assertThat(l(h.get("BATCH_RUN_ID"))).isEqualTo(run.batchRunId);
+        assertThat(l(h.get("AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID"))).isEqualTo(deliveredHist);
+        assertThat(l(h.get("SOURCE_BATCH_RUN_ID"))).isEqualTo(run.batchRunId);
         assertThat(orderStatus(s.orderId())).isEqualTo("COMPLETED");
     }
 
@@ -501,14 +501,14 @@ class DeliveryCompletionTest {
             a.get(60, TimeUnit.SECONDS);
             CompletionResult rb = b.get(60, TimeUnit.SECONDS);
             String st = (String) item(s.orderItemId()).get("ORDER_ITEM_STATUS_CD");
-            String ws = (String) waybill(w).get("WAYBILL_STATUS_CD");
+            String ws = (String) waybill(w).get("SHIPMENT_WAYBILL_STATUS_CD");
             if (rb.done()) {
                 assertThat(st).isEqualTo("SHIPPED");
-                assertThat(ws).isEqualTo("INVOICE_ISSUED");
+                assertThat(ws).isEqualTo("WAYBILL_ISSUED");
             } else {
                 assertThat(st).isEqualTo("PURCHASE_CONFIRMED");
                 assertThat(ws).isEqualTo("DELIVERED");
-                assertThat(waybill(w).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("OTHER");
+                assertThat(waybill(w).get("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("OTHER");
             }
         } finally {
             ex.shutdownNow();
@@ -533,6 +533,6 @@ class DeliveryCompletionTest {
         }
         assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "DELIVERED").containsEntry("DELIVERED_WAYBILL_CNT", 2);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
-        assertThat(itemHist(s.orderItemId()).stream().filter(h -> "DELIVERED".equals(h.get("NEW_STATUS_CD"))).count()).isEqualTo(1);
+        assertThat(itemHist(s.orderItemId()).stream().filter(h -> "DELIVERED".equals(h.get("AFTER_STATUS_CD"))).count()).isEqualTo(1);
     }
 }

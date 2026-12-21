@@ -51,8 +51,8 @@
     </select>
 
     <select id="roleNames" resultType="string">
-        SELECT GROUP_CONCAT(r.ROLE_NM ORDER BY r.ROLE_ID SEPARATOR ', ')
-          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+        SELECT GROUP_CONCAT(r.ROLE_NM ORDER BY r.ADMIN_ROLE_ID SEPARATOR ', ')
+          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
          WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= NOW(6)
            AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; NOW(6))
     </select>

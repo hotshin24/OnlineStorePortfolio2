@@ -19,7 +19,7 @@ public class AccessLogRow extends Audited {
     // 조회 계열 (IM-320 A)
     public String screenFunctionCd;
     public String accessReasonCd;
-    public String accessReasonDesc;
+    public String accessReasonCn;
     public String subjectTypeCd = "NONE";
     public String subjectRefVal;
     public String queryConditionCn;

@@ -39,28 +39,28 @@
         INSERT INTO ORD_ORDER_DETAIL (ORDER_ID, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH,
                                       POSTAL_CODE_VAL, ROAD_ADDR, LOT_NUMBER_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD,
                                       ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC, DELIVERY_REQUEST_ENC, REMOTE_AREA_CD, LEGAL_DONG_CD,
-                                      DELIVERY_ADDRESS_HASH, HASH_KEY_VER, ORDER_CONTENT_CONFIRMED_AT, APPLIED_TERMS_VER, ORDER_REQUEST_IP,
+                                      DELIVERY_ADDRESS_HASH, HASH_KEY_VER, ORDER_CONTENT_VERIFIED_AT, APPLIED_TERMS_VER, ORDER_REQUEST_IP,
                                       PII_RETENTION_REASON_CD,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{recipientNm}, #{recipientMobilePhoneNumberEnc}, #{recipientMobilePhoneNumberHash},
                 #{postalCodeVal}, #{roadAddr}, #{lotNumberAddr}, #{detailAddressEnc}, #{deliveryPlaceCd},
                 #{entranceAccessMethodCd}, #{entranceAccessEnc}, #{deliveryRequestEnc}, #{remoteAreaCd}, #{legalDongCd},
-                #{deliveryAddressHash}, #{hashKeyVer}, #{orderContentConfirmedAt}, #{appliedTermsVer}, #{orderRequestIp},
+                #{deliveryAddressHash}, #{hashKeyVer}, #{orderContentVerifiedAt}, #{appliedTermsVer}, #{orderRequestIp},
                 'ORDER_TRANSACTION',
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertMemberOrderDetail">
         INSERT INTO ORD_MEMBER_ORDER_DETAIL (ORDER_ID, ORDER_GRADE_ID, ORDER_GRADE_CD, ORDER_MEMBER_TYPE_CD, ORDER_GRADE_DISCOUNT_RT,
-                                             ORDER_GRADE_POINT_ACCUMULATION_RT, ORDER_GRADE_FREE_SHIPPING_YN, ORDER_MONTHLY_FREE_RETURN_EXCHANGE_CNT,
+                                             ORDER_GRADE_POINT_EARN_RT, ORDER_GRADE_FREE_DELIVERY_YN, ORDER_MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT,
                                              ORDER_EARLY_ACCESS_YN, GRADE_DISCOUNT_RESULT_CD, GRADE_DISCOUNT_BASE_AMT,
-                                             GRADE_POINT_RESULT_CD, GRADE_POINT_BASE_AMT,
+                                             GRADE_POINT_EARN_RESULT_CD, GRADE_POINT_EARN_BASE_AMT,
                                              ORDER_TEST_ACCOUNT_YN, ORDER_MANUAL_GRADE_YN, ORDER_MANUAL_GRADE_END_DT, ORDER_MANUAL_VIP_END_DT,
                                              CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{orderGradeId}, #{orderGradeCd}, #{orderMemberTypeCd}, #{orderGradeDiscountRt},
-                #{orderGradePointAccumulationRt}, #{orderGradeFreeShippingYn}, #{orderMonthlyFreeReturnExchangeCnt},
+                #{orderGradePointEarnRt}, #{orderGradeFreeDeliveryYn}, #{orderMonthlyFreeReturnExchangeLimitCnt},
                 #{orderEarlyAccessYn}, #{gradeDiscountResultCd}, #{gradeDiscountBaseAmt},
-                #{gradePointResultCd}, #{gradePointBaseAmt},
+                #{gradePointEarnResultCd}, #{gradePointEarnBaseAmt},
                 #{orderTestAccountYn}, #{orderManualGradeYn}, #{orderManualGradeEndDt}, #{orderManualVipEndDt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -68,45 +68,45 @@
     <insert id="insertOrderItem" useGeneratedKeys="true" keyProperty="orderItemId">
         INSERT INTO ORD_ORDER_ITEM (ORDER_ID, ORDER_ITEM_SN, ORDER_ITEM_NO, SKU_ID, STYLE_ID, ORDER_QTY, PRODUCT_AMT, ITEM_PAYMENT_AMT,
                                     LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, UNIT_PRICE_AMT, ADDED_SOURCE_TYPE_CD,
-                                    STYLE_NO, STYLE_NM, BRAND_NM, COLOR_CD, COLOR_DISPLAY_NM, SIZE_CD, SIZE_NM, SKU_CD, TAXATION_TYPE_CD,
-                                    PRODUCT_IMAGE_URL, DISPLAY_CONTENT_HIST_ID, WITHDRAWAL_RESTRICTION_CD, WITHDRAWAL_RESTRICTION_NOTICE_CN,
+                                    STYLE_NO, STYLE_NM, BRAND_NM, COLOR_CD, COLOR_DISPLAY_NM, SIZE_CD, SIZE_NM, SKU_NO, TAXATION_TYPE_CD,
+                                    PRODUCT_IMAGE_URL, STYLE_DISPLAY_CONTENT_HIST_ID, CONSUMER_WITHDRAWAL_RESTRICTION_CD, CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN,
                                     CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{orderItemSn}, #{orderItemNo}, #{skuId}, #{styleId}, #{orderQty}, #{productAmt}, #{itemPaymentAmt},
                 #{listPriceAmt}, #{salePriceAmt}, #{skuExtraPriceAmt}, #{priceHistId}, #{unitPriceAmt}, #{addedSourceTypeCd},
-                #{styleNo}, #{styleNm}, #{brandNm}, #{colorCd}, #{colorDisplayNm}, #{sizeCd}, #{sizeNm}, #{skuCd}, #{taxationTypeCd},
-                #{productImageUrl}, #{displayContentHistId}, #{withdrawalRestrictionCd}, #{withdrawalRestrictionNoticeCn},
+                #{styleNo}, #{styleNm}, #{brandNm}, #{colorCd}, #{colorDisplayNm}, #{sizeCd}, #{sizeNm}, #{skuNo}, #{taxationTypeCd},
+                #{productImageUrl}, #{styleDisplayContentHistId}, #{consumerWithdrawalRestrictionCd}, #{consumerWithdrawalRestrictionNoticeCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertOrderItemDetail">
-        INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, POINT_ACCUMULATION_RT,
-                                           EXPECTED_POINT_AMT, DELIVERY_SERVICE_TYPE_CD, ROW_VERSION_NO,
+        INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, POINT_EARN_RT,
+                                           EXPECTED_POINT_EARN_AMT, DELIVERY_SERVICE_TYPE_CD, ROW_VER,
                                            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{pointAccumulationRt},
-                #{expectedPointAmt}, #{deliveryServiceTypeCd}, #{rowVersionNo},
+        VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{pointEarnRt},
+                #{expectedPointEarnAmt}, #{deliveryServiceTypeCd}, #{rowVer},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
-        INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD,
-                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD, BATCH_RUN_ID,
-                                                SHIPMENT_REQUEST_ID, SOURCE_SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
+        INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, AFTER_ORDER_ITEM_ROW_VER, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+                                                STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT, SOURCE_PAYMENT_ID, PAYMENT_EXPIRY_TRIGGER_CD, SOURCE_BATCH_RUN_ID,
+                                                SOURCE_SHIPMENT_REQUEST_ID, SOURCE_SHIPMENT_ID, CHANGE_SHIPPED_QTY, STATUS_CHANGE_REASON_CN,
                                                 SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, CHANGE_CANCELED_QTY,
-                                                DELIVERY_JUDGMENT_TRIGGER_CD, DELIVERY_BASIS_WAYBILL_ID, JUDGMENT_DELIVERED_QTY, JUDGMENT_REQUIRED_QTY,
+                                                DELIVERY_JUDGMENT_TRIGGER_CD, DELIVERY_BASIS_SHIPMENT_WAYBILL_ID, JUDGMENT_DELIVERED_QTY, JUDGMENT_REQUIRED_QTY,
                                                 JUDGMENT_CONTRIBUTING_WAYBILL_CNT, JUDGMENT_CONFIRMED_SHORTAGE_QTY, JUDGMENT_RESHIP_DELIVERED_QTY,
                                                 JUDGMENT_DAMAGE_RESHIP_EXCLUDED_QTY, STATUS_CORRECTION_TYPE_CD,
-                                                SHORTAGE_RECONFIRM_WAYBILL_ID, SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID, SHORTAGE_RECONFIRMED_AT, SHORTAGE_DELTA_QTY,
-                                                AUTO_CONFIRM_BASIS_DELIVERED_AT, AUTO_CONFIRM_BASIS_STATUS_HIST_ID,
+                                                SHORTAGE_RECONFIRM_SHIPMENT_WAYBILL_ID, SHORTAGE_RECONFIRM_SHIPMENT_REQUEST_ITEM_ID, SHORTAGE_RECONFIRMED_AT, SHORTAGE_DELTA_QTY,
+                                                AUTO_CONFIRM_BASIS_DELIVERED_AT, AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderItemId}, #{orderItemRowVer}, #{previousStatusCd}, #{newStatusCd},
+        VALUES (#{orderItemId}, #{afterOrderItemRowVer}, #{beforeStatusCd}, #{afterStatusCd},
                 #{statusChangeReasonCd}, #{statusChangedAt}, #{paymentId}, #{paymentExpiryTriggerCd}, #{batchRunId},
                 #{shipmentRequestId}, #{sourceShipmentId}, #{changeShippedQty}, #{statusChangeReasonCn},
                 #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{changeCanceledQty},
-                #{deliveryJudgmentTriggerCd}, #{deliveryBasisWaybillId}, #{judgmentDeliveredQty}, #{judgmentRequiredQty},
+                #{deliveryJudgmentTriggerCd}, #{deliveryBasisShipmentWaybillId}, #{judgmentDeliveredQty}, #{judgmentRequiredQty},
                 #{judgmentContributingWaybillCnt}, #{judgmentConfirmedShortageQty}, #{judgmentReshipDeliveredQty},
                 #{judgmentDamageReshipExcludedQty}, #{statusCorrectionTypeCd},
-                #{shortageReconfirmWaybillId}, #{shortageReconfirmShipmentRequestItemId}, #{shortageReconfirmedAt}, #{shortageDeltaQty},
-                #{autoConfirmBasisDeliveredAt}, #{autoConfirmBasisStatusHistId},
+                #{shortageReconfirmShipmentWaybillId}, #{shortageReconfirmShipmentRequestItemId}, #{shortageReconfirmedAt}, #{shortageDeltaQty},
+                #{autoConfirmBasisDeliveredAt}, #{autoConfirmBasisOrderItemStatusHistId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -144,8 +144,8 @@
 
     <select id="findOrderItems" resultType="com.shop.order.domain.OrderView$Item">
         SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
-               i.SKU_CD, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
-               d.EXPECTED_POINT_AMT, i.PRODUCT_IMAGE_URL, i.WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
+               i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
+               d.EXPECTED_POINT_EARN_AMT, i.PRODUCT_IMAGE_URL, i.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
                CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
                d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
           FROM ORD_ORDER_ITEM i
@@ -158,7 +158,7 @@
 
     <select id="lockForPaymentByNo" resultType="com.shop.order.domain.OrderPaymentState">
         SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
-               REPRESENTATIVE_PRODUCT_NM, ROW_VERSION_NO
+               REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} FOR UPDATE
     </select>
 
@@ -172,13 +172,13 @@
 
     <select id="lockForPaymentById" resultType="com.shop.order.domain.OrderPaymentState">
         SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
-               REPRESENTATIVE_PRODUCT_NM, ROW_VERSION_NO
+               REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_ID = #{orderId} FOR UPDATE
     </select>
 
     <!-- 주문 상품 상세를 주문 상품 ID 순으로 잠근다 (잠금 순서 주문 → 결제 → … → 주문 상품 상세는 주문 쪽 순서, OC-161 B) -->
     <select id="lockItemDetails" resultType="com.shop.order.domain.OrderItemState">
-        SELECT d.ORDER_ITEM_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.ROW_VERSION_NO
+        SELECT d.ORDER_ITEM_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.ROW_VER
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -188,29 +188,29 @@
 
     <update id="updateOrderStatus">
         UPDATE ORD_ORDER
-           SET ORDER_STATUS_CD = #{newStatusCd},
+           SET ORDER_STATUS_CD = #{afterStatusCd},
                PAYMENT_COMPLETED_AT = #{paymentCompletedAt},
                PAYMENT_EXPIRED_AT = #{paymentExpiredAt},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <update id="updateItemStatus">
         UPDATE ORD_ORDER_ITEM_DETAIL
-           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+           SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
                SUPPLY_ACTION_DUE_DT = #{supplyActionDueDt},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
 
     <!-- ================= 배송 (IM-62 B): 배송 모듈이 주문 행 → 출고 요청 → 출고 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 (DC-148 A) ================= -->
 
     <select id="lockForShipment" resultType="com.shop.order.domain.OrderShipmentOrder">
-        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VERSION_NO, o.PAYMENT_COMPLETED_AT,
-               (o.HOLD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VER, o.PAYMENT_COMPLETED_AT,
+               (o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,
                d.CONTRACT_DOCUMENT_ISSUED_AT, d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.RECIPIENT_MOBILE_PHONE_NUMBER_HASH,
                d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR, d.DETAIL_ADDRESS_ENC, d.DELIVERY_PLACE_CD, d.DELIVERY_REQUEST_ENC,
                d.REMOTE_AREA_CD, d.DELIVERY_ADDRESS_HASH
@@ -221,8 +221,8 @@
     </select>
 
     <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
-        SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY, d.ROW_VERSION_NO,
-               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
+        SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY, d.ROW_VER,
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.FIRST_SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -233,20 +233,20 @@
     <!-- 출고 요청 일시는 요청 일시와 같은 값(1-5 A), 출고 일시는 첫 출고 때만 채우고 바꾸지 않는다 (1-7 A, OC-257 A) -->
     <update id="updateItemShipmentStatus">
         UPDATE ORD_ORDER_ITEM_DETAIL
-           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+           SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
                SHIPMENT_REQUESTED_AT = COALESCE(#{shipmentRequestedAt}, SHIPMENT_REQUESTED_AT),
-               SHIPPED_AT = COALESCE(SHIPPED_AT, #{shippedAt}),
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               FIRST_SHIPPED_AT = COALESCE(FIRST_SHIPPED_AT, #{shippedAt}),
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 출고 확정 무효·출고 일시 정정 (DC-119 A, OC-383 A): 첫 출고 일시를 그대로 넣는다 (NULL이면 비움) -->
     <update id="correctItemShippedAt">
         UPDATE ORD_ORDER_ITEM_DETAIL
-           SET ORDER_ITEM_STATUS_CD = #{newStatusCd}, SHIPPED_AT = #{shippedAt}, ROW_VERSION_NO = ROW_VERSION_NO + 1,
+           SET ORDER_ITEM_STATUS_CD = #{afterStatusCd}, FIRST_SHIPPED_AT = #{shippedAt}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 결품: 취소 수량 증가와 공급 곤란 사유를 같은 UPDATE로 (CK_ORD_ORDER_ITEM_DETAIL_STATUS_QTY는 문마다 검사, 8-4 A, IM-88 A).
@@ -254,37 +254,37 @@
     <update id="addItemShortage">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
-               ORDER_ITEM_STATUS_CD = #{newStatusCd},
+               ORDER_ITEM_STATUS_CD = #{afterStatusCd},
                SUPPLY_DIFFICULTY_REASON_CD = #{supplyDifficultyReasonCd},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 고객 출고 전 취소 (OC-370 A): 남은 수량을 모두 취소, 상태 CANCELED (CK_ORD_ORDER_ITEM_DETAIL_STATUS_QTY) -->
     <update id="cancelItemByCustomer">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
-               ORDER_ITEM_STATUS_CD = #{newStatusCd},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 고객 철회 반품 확인 (OC-371 A, OC-372 A): 반품 수량 +, 전량이면 RETURNED. 화면에서 본 행 버전 조건 (IM-390 A) -->
     <update id="returnItemByAdmin">
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET RETURNED_QTY = RETURNED_QTY + #{qty},
-               ORDER_ITEM_STATUS_CD = #{newStatusCd},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ORDER_ITEM_STATUS_CD = #{afterStatusCd},
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 이미 고객 취소로 전체 취소된 주문인지 (구현 IM-388 A, 두 번 누름은 200) -->
     <select id="existsCustomerCancel" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID
-                        WHERE i.ORDER_ID = #{orderId} AND h.STATUS_CHANGE_REASON_CD = 'CUSTOMER_ACTION' AND h.NEW_STATUS_CD = 'CANCELED')
+                        WHERE i.ORDER_ID = #{orderId} AND h.STATUS_CHANGE_REASON_CD = 'CUSTOMER_ACTION' AND h.AFTER_STATUS_CD = 'CANCELED')
     </select>
 
     <!-- 반품 확인 대상: 주문 상품과 그 상품을 내보낸 출고·창고, 회원 (OC-371 A) -->
@@ -300,30 +300,30 @@
 
     <select id="findWithdrawalTarget" resultType="map">
         SELECT i.ORDER_ID, i.SKU_ID,
-               (SELECT MAX(w.SHIPMENT_ID) FROM DLV_WAYBILL_ITEM wi
-                  JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID
+               (SELECT MAX(w.SHIPMENT_ID) FROM DLV_SHIPMENT_WAYBILL_ITEM wi
+                  JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
                   JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
-                 WHERE ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND w.WAYBILL_STATUS_CD &lt;&gt; 'INVOICE_CANCELED') AS SHIPMENT_ID
+                 WHERE ri.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED') AS SHIPMENT_ID
           FROM ORD_ORDER_ITEM i
          WHERE i.ORDER_ITEM_ID = #{orderItemId}
     </select>
 
     <update id="updateItemDelivery">
         UPDATE ORD_ORDER_ITEM_DETAIL
-           SET ORDER_ITEM_STATUS_CD = #{newStatusCd},
+           SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
                DELIVERED_AT = #{deliveredAt},
                PURCHASE_CONFIRMED_AT = #{purchaseConfirmedAt},
                PURCHASE_CONFIRMATION_METHOD_CD = #{purchaseConfirmationMethodCd},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
            AND DELIVERED_AT &lt;=&gt; #{expectDeliveredAt}
     </update>
     <select id="findLastItemHist" resultType="com.shop.order.domain.OrderItemStatusHistRow">
-        SELECT ORDER_ITEM_STATUS_HIST_ID, ORDER_ITEM_ID, ORDER_ITEM_ROW_VER, PREVIOUS_STATUS_CD, NEW_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT
+        SELECT ORDER_ITEM_STATUS_HIST_ID, ORDER_ITEM_ID, AFTER_ORDER_ITEM_ROW_VER, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGED_AT
           FROM ORD_ORDER_ITEM_STATUS_HIST
          WHERE ORDER_ITEM_ID = #{orderItemId}
-         ORDER BY ORDER_ITEM_ROW_VER DESC
+         ORDER BY AFTER_ORDER_ITEM_ROW_VER DESC
          LIMIT 1
     </select>
     <select id="findAutoConfirmOrderIds" resultType="long">
@@ -339,43 +339,43 @@
     </select>
     <update id="updateOrderSummaryStatus">
         UPDATE ORD_ORDER
-           SET ORDER_STATUS_CD = #{newStatusCd},
+           SET ORDER_STATUS_CD = #{afterStatusCd},
                <if test="closeHold">
                <!-- 해제 사유를 먼저 계산한다: SET은 왼쪽부터 바뀐 값으로 계산하므로 해제 일시를 채우기 전 조건을 본다 -->
-               HOLD_RELEASE_REASON_CD = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'ORDER_CLOSED' ELSE HOLD_RELEASE_REASON_CD END,
-               HOLD_RELEASED_ADMIN_USER_ID = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN NULL ELSE HOLD_RELEASED_ADMIN_USER_ID END,
-               HOLD_RELEASED_AT = CASE WHEN HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN #{updatedAt} ELSE HOLD_RELEASED_AT END,
+               HOLD_RELEASE_REASON_CD = CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN 'ORDER_CLOSED' ELSE HOLD_RELEASE_REASON_CD END,
+               HOLD_RELEASED_BY_ADMIN_USER_ID = CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN NULL ELSE HOLD_RELEASED_BY_ADMIN_USER_ID END,
+               HOLD_RELEASED_AT = CASE WHEN HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL THEN #{updatedAt} ELSE HOLD_RELEASED_AT END,
                </if>
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{previousStatusCd} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
     </update>
 
     <!-- 관리자 주문 보류 (주문 7-6 A, OC-72 A, 구현 IM-401 A): 사유·보류 일시를 새 값으로, 해제 세 값은 비운다 -->
     <update id="holdOrder">
         UPDATE ORD_ORDER
-           SET HOLD_REASON_CD = #{reasonCd}, HOLD_AT = #{row.updatedAt},
-               HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_ADMIN_USER_ID = NULL,
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+           SET HOLD_REASON_CD = #{reasonCd}, HELD_AT = #{row.updatedAt},
+               HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL, HOLD_RELEASED_BY_ADMIN_USER_ID = NULL,
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND (HOLD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
+         WHERE ORDER_ID = #{orderId} AND ROW_VER = #{rowVer} AND (HELD_AT IS NULL OR HOLD_RELEASED_AT IS NOT NULL)
     </update>
 
     <!-- 관리자 주문 보류 해제 (OC-124 C, 구현 IM-409 A): 사유·보류 일시는 그대로 두고 해제 세 값 -->
     <update id="releaseOrderHold">
         UPDATE ORD_ORDER
-           SET HOLD_RELEASED_AT = #{row.updatedAt}, HOLD_RELEASE_REASON_CD = #{reasonCd}, HOLD_RELEASED_ADMIN_USER_ID = #{adminId},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1,
+           SET HOLD_RELEASED_AT = #{row.updatedAt}, HOLD_RELEASE_REASON_CD = #{reasonCd}, HOLD_RELEASED_BY_ADMIN_USER_ID = #{adminId},
+               ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
+         WHERE ORDER_ID = #{orderId} AND ROW_VER = #{rowVer} AND HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
     </update>
 
     <!-- 배송지 변경으로 주문 행 버전만 올린다 (주문 상세에는 행 버전이 없다, 구현 IM-409 A) -->
     <update id="touchOrder">
         UPDATE ORD_ORDER
-           SET ROW_VERSION_NO = ROW_VERSION_NO + 1,
+           SET ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE ORDER_ID = #{orderId} AND ROW_VERSION_NO = #{rowVersionNo}
+         WHERE ORDER_ID = #{orderId} AND ROW_VER = #{rowVer}
     </update>
 
     <select id="findDeliveryAddress" resultType="com.shop.order.domain.OrderDetailRow">
@@ -414,7 +414,7 @@
     <!-- 공급 곤란 통지 일시 (OC-324 A): 통지 차수가 여럿이면 가장 늦은 도달 시각. 화면 컬럼이라 행 버전을 올린다 -->
     <update id="markSupplyDifficultyNotified">
         UPDATE ORD_ORDER_ITEM_DETAIL
-           SET SUPPLY_DIFFICULTY_NOTIFIED_AT = #{at}, ROW_VERSION_NO = ROW_VERSION_NO + 1,
+           SET SUPPLY_DIFFICULTY_NOTIFIED_AT = #{at}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND (SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
     </update>
@@ -450,7 +450,7 @@
     <!-- 서면 미교부 주문 다시 보내기 (OC-117 A·OC-118 A, 구현 IM-600 A). 미교부 조건은 함수 인덱스 IX_ORD_ORDER_DETAIL_CONTRACT_DOCUMENT_UNISSUED 식 그대로.
          마지막 발송 행(대체 행 포함 가장 늦게 만든 행)이 실패면 대체 채널까지 모두 끝난 것이다. 보내는 중이면 건너뛴다 -->
     <sql id="contractResendSelect">
-        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, s.RESULT_AT AS LAST_FAILED_AT,
+        SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, s.RESULT_CONFIRMED_AT AS LAST_FAILED_AT,
                (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND a
                  WHERE a.SEND_KEY_VAL LIKE CONCAT('ORD_CONTRACT_DOCUMENT:', o.ORDER_ID, ':%') AND a.SEND_ATTEMPT_SN = 1 AND a.CREATED_BY_TYPE_CD = 'BATCH') AS AUTO_RESEND_CNT
           FROM ORD_ORDER_DETAIL d
@@ -488,7 +488,7 @@
           FROM (
             SELECT i.ORDER_ITEM_ID, o.ORDER_ID, o.ORDER_NO, i.ORDER_ITEM_NO, i.STYLE_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT,
                    d.ORDER_QTY, d.CANCELED_QTY,
-                   (SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND x.REQUEST_REASON_CD = 'ORDER') AS SHIPPED_QTY,
+                   (SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND x.SHIPMENT_REQUEST_REASON_CD = 'ORDER') AS SHIPPED_QTY,
                    od.CONTRACT_DOCUMENT_ISSUED_AT, r.SHIPMENT_REQUEST_ID, r.SHIPMENT_REQUEST_STATUS_CD, r.WAREHOUSE_RELEASED_AT, r.ACTIVE_HOLD_CNT,
                    CASE WHEN r.ACTIVE_HOLD_CNT &gt; 0 THEN r.SHIPMENT_HOLD_REASON_CD END AS HOLD_REASON_CD, ri.CANCEL_PENDING_QTY
               FROM ORD_ORDER_ITEM_DETAIL d
@@ -497,7 +497,7 @@
               JOIN ORD_ORDER_DETAIL od ON od.ORDER_ID = o.ORDER_ID
               LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID =
                    (SELECT y.SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM y JOIN DLV_SHIPMENT_REQUEST yr ON yr.SHIPMENT_REQUEST_ID = y.SHIPMENT_REQUEST_ID
-                     WHERE y.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND y.REQUEST_REASON_CD = 'ORDER' AND yr.SHIPMENT_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+                     WHERE y.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND y.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND yr.SHIPMENT_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
                      ORDER BY y.REMAINING_SHIP_QTY &gt; 0 DESC, y.SHIPMENT_REQUEST_ITEM_ID DESC LIMIT 1)
               LEFT JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
              WHERE d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED')
@@ -534,8 +534,8 @@
     </select>
 
     <select id="findResaleHolds" resultType="com.shop.order.domain.ResaleHold">
-        SELECT ORDER_NO, HOLD_AT AS HELD_AT FROM ORD_ORDER
-         WHERE HOLD_REASON_CD = 'RESALE_SUSPECTED' AND HOLD_YN = 'Y' ORDER BY HOLD_AT, ORDER_ID
+        SELECT ORDER_NO, HELD_AT AS HELD_AT FROM ORD_ORDER
+         WHERE HOLD_REASON_CD = 'RESALE_SUSPECTED' AND HOLD_YN = 'Y' ORDER BY HELD_AT, ORDER_ID
     </select>
 
     <select id="findItemUnitPrices" resultType="map">

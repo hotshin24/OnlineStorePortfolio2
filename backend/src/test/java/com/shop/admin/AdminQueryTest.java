@@ -68,6 +68,7 @@ class AdminQueryTest {
     @Autowired FieldCipher cipher;
     @Autowired Hasher hasher;
     @Autowired com.shop.common.time.BusinessCalendar calendar;
+    @Autowired com.shop.common.security.JwtProperties jwtProps;
 
     long maxSession, maxCode, maxLog, maxSend;
     List<Map<String, Object>> savedAdmins, savedOrderDetail, savedMemberDetail, savedShipments;
@@ -79,7 +80,7 @@ class AdminQueryTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 9, 21, 22)");
         // 테스트 데이터의 암호문 칸은 표시용 값이라 이 테스트가 읽는 행만 실제 암호문·해시로 바꾸고 끝나면 되돌린다
         savedOrderDetail = jdbc.queryForList("SELECT ORDER_ID, RECIPIENT_MOBILE_PHONE_NUMBER_ENC, RECIPIENT_MOBILE_PHONE_NUMBER_HASH, DETAIL_ADDRESS_ENC,"
@@ -96,7 +97,7 @@ class AdminQueryTest {
                 cipher.encrypt(RCPT), cipher.encrypt("101동 1203호"));
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 7, 9, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
     }
 
@@ -263,7 +264,7 @@ class AdminQueryTest {
                 {"openOnly=true&overdue=true", open + " AND r.SHIP_DUE_DT < '2026-12-06'"},
                 {"dueSoon=true", open + " AND r.SHIP_DUE_DT BETWEEN '2026-12-06' AND '2026-12-07'"},
                 {"openOnly=true&holdOnly=true", open + " AND r.ACTIVE_HOLD_CNT > 0"},
-                {"openOnly=true&reason=ORDER&serviceType=STANDARD", open + " AND r.REQUEST_REASON_CD = 'ORDER' AND r.DELIVERY_SERVICE_TYPE_CD = 'STANDARD'"},
+                {"openOnly=true&reason=ORDER&serviceType=STANDARD", open + " AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.DELIVERY_SERVICE_TYPE_CD = 'STANDARD'"},
                 {"openOnly=true&shortageOnly=true", open + " AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY > 0)"},
         };
         for (Object[] c : cases)
@@ -329,7 +330,7 @@ class AdminQueryTest {
         mvc.perform(reason(approver.with(get("/api/admin/members/M4821097365"))))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         List<Map<String, Object>> l = logs();
-        assertThat(l).hasSize(2).allSatisfy(r -> assertThat(r).containsEntry("RESULT_CD", "FAILURE").containsEntry("FAILURE_REASON_CD", "NO_PERMISSION")
+        assertThat(l).hasSize(2).allSatisfy(r -> assertThat(r).containsEntry("RESULT_CD", "FAILED").containsEntry("FAILURE_REASON_CD", "NO_PERMISSION")
                 .containsEntry("SUBJECT_TYPE_CD", "NONE").containsEntry("ADMIN_USER_ID", 9L));
         assertThat(l.get(0)).containsEntry("ACCESS_TYPE_CD", "BULK_VIEW").containsEntry("SCREEN_FUNCTION_CD", "ORD_ORDER");
         assertThat(((Number) l.get(0).get("SUBJECT_CNT")).intValue()).isZero();
@@ -392,6 +393,47 @@ class AdminQueryTest {
         mvc.perform(kim.with(get("/api/admin/members/manual-grades"))).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     }
 
+    // ---------------------------------------------------------------- 명명 표준화: 운송장 상태 고객 호환
+
+    @Test
+    @DisplayName("명명 표준화 운송장 상태: 관리자 출고 상세는 새 값, 고객 주문 상세는 기존 값 (WAYBILL_ISSUED→INVOICE_ISSUED, COURIER_RETURNING→RETURNING, COURIER_RETURNED→RETURNED, 송장 취소는 고객에게 안 보임)")
+    void waybillStatusCustomerLegacy() throws Exception {
+        Map<String, Object> w = jdbc.queryForMap("SELECT w.SHIPMENT_WAYBILL_ID, w.SHIPMENT_WAYBILL_STATUS_CD, r.SHIPMENT_REQUEST_ID, o.ORDER_NO, o.MEMBER_ID"
+                + " FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID"
+                + " JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
+                + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID"
+                + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID"
+                + " WHERE s.SHIPPED_AT IS NOT NULL AND s.SHIPMENT_STATUS_CD NOT IN ('DISPATCH_VOIDED', 'CANCELED_BEFORE_DISPATCH') AND o.MEMBER_ID = 1"
+                + " AND r.WAREHOUSE_ID = 1 ORDER BY w.SHIPMENT_WAYBILL_ID LIMIT 1");
+        long waybillId = ((Number) w.get("SHIPMENT_WAYBILL_ID")).longValue();
+        String orderNo = (String) w.get("ORDER_NO"), before = (String) w.get("SHIPMENT_WAYBILL_STATUS_CD");
+        long requestId = ((Number) w.get("SHIPMENT_REQUEST_ID")).longValue();
+        String member = "Bearer " + new com.shop.common.security.JwtService(jwtProps, Clock.fixed(NOW.atZone(KST).toInstant(), KST))
+                .issue(com.shop.common.security.TokenAudience.MEMBER, ((Number) w.get("MEMBER_ID")).longValue()).value();
+        Login ich = login("wh.ich", 21);
+        String sel = "$.waybills[?(@.SHIPMENT_WAYBILL_ID == " + waybillId + ")].SHIPMENT_WAYBILL_STATUS_CD";
+        try {
+            for (String[] c : new String[][]{{"WAYBILL_ISSUED", "INVOICE_ISSUED"}, {"COURIER_RETURNING", "RETURNING"},
+                    {"COURIER_RETURNED", "RETURNED"}, {"WAYBILL_CANCELED", null}}) {
+                jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD = ? WHERE SHIPMENT_WAYBILL_ID = ?", c[0], waybillId);
+                mvc.perform(reason(ich.with(get("/api/admin/shipments/" + requestId)))).andExpect(status().isOk())
+                        .andExpect(jsonPath(sel).value(org.hamcrest.Matchers.contains(c[0])));
+                String body = mvc.perform(get("/api/members/orders/" + orderNo).header("Authorization", member).header("X-Sales-Channel", "PC"))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+                String tracking = jdbc.queryForObject("SELECT TRACKING_NO FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", String.class, waybillId);
+                if (c[1] == null) {   // 송장 취소 운송장은 고객 배송 조회에서 빠진다 (반영 전 INVOICE_CANCELED와 같음)
+                    assertThat(body).doesNotContain(tracking).doesNotContain("WAYBILL_CANCELED").doesNotContain("INVOICE_CANCELED");
+                    continue;
+                }
+                List<Object> st = com.jayway.jsonpath.JsonPath.read(body, "$.waybills[?(@.trackingNo == '" + tracking + "')].waybillStatusCd");
+                assertThat(st).as(body).containsExactly(c[1]);
+                assertThat(body).doesNotContain("shipmentWaybillStatusCd");
+            }
+        } finally {
+            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_STATUS_CD = ? WHERE SHIPMENT_WAYBILL_ID = ?", before, waybillId);
+        }
+    }
+
     // ---------------------------------------------------------------- 출고
 
     @Test
@@ -424,7 +466,7 @@ class AdminQueryTest {
 
         List<Map<String, Object>> l = logs();
         assertThat(l).extracting(r -> r.get("ACCESS_TYPE_CD") + ":" + r.get("RESULT_CD"))
-                .containsExactly("BULK_VIEW:SUCCESS", "VIEW:SUCCESS", "UNMASK:SUCCESS", "VIEW:FAILURE", "BULK_VIEW:FAILURE", "BULK_VIEW:SUCCESS", "BULK_VIEW:SUCCESS");
+                .containsExactly("BULK_VIEW:SUCCESS", "VIEW:SUCCESS", "UNMASK:SUCCESS", "VIEW:FAILED", "BULK_VIEW:FAILED", "BULK_VIEW:SUCCESS", "BULK_VIEW:SUCCESS");
         assertThat(l).allSatisfy(r -> assertThat(r).containsEntry("SCREEN_FUNCTION_CD", "DLV_SHIPMENT"));
         assertThat(l.get(3)).containsEntry("FAILURE_REASON_CD", "NO_PERMISSION").containsEntry("ADMIN_USER_ID", 22L);
         String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM DLV_SHIPMENT_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE r.SHIPMENT_REQUEST_ID = 1", String.class);

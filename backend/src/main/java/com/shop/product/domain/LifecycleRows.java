@@ -28,14 +28,14 @@ public final class LifecycleRows {
         public boolean cancelInspection;
     }
 
-    /** 재사용 금지 값 (SYS_RESERVED_KEY, IM-270 A) */
+    /** 재사용 금지 값 (SYS_RETIRED_KEY, IM-270 A) */
     public static class Reserved extends Audited {
-        public Long reservedKeyId;
-        public String reservedKeyTypeCd;
-        public String reservedKeyVal;
+        public Long retiredKeyId;
+        public String retiredKeyTypeCd;
+        public String retiredKeyVal;
         public String sourceTableNm;
         public long sourceRowId;
-        public String reserveReasonCd;
+        public String retirementReasonCd;
         public LocalDateTime sourceCreatedAt;
     }
 
@@ -57,7 +57,7 @@ public final class LifecycleRows {
         public Integer componentDisplaySortSn;
         public String componentPurchaseLinkYn;
         public String setPurchaseLinkYn;
-        public Long componentPreviewMediaId;
+        public Long componentPreviewStyleMediaId;
         /** 구성 칸이 바뀌어 확인을 비울지 */
         public boolean clearVerification;
     }

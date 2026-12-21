@@ -68,9 +68,9 @@ class AdminMemberRequestTest {
 
     @BeforeEach
     void admins() {
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 21)");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 21)");
         for (long id : List.of(1L, 7L, 21L))
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     passwords.encode(ADMIN_PW), cipher.encrypt(phone(id)), id);
         jdbc.update("UPDATE SYS_VERIFICATION_CODE SET CREATED_AT = CREATED_AT - INTERVAL 2 MINUTE");   // 다시 보내기 60초 간격을 기다리지 않게
     }
@@ -78,8 +78,8 @@ class AdminMemberRequestTest {
     @AfterEach
     void restore() {
         for (Map<String, Object> a : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ? WHERE ADMIN_USER_ID = ?",
-                    a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("LOGIN_FAIL_CNT"), a.get("ADMIN_USER_ID"));
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ? WHERE ADMIN_USER_ID = ?",
+                    a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), a.get("ADMIN_USER_ID"));
     }
 
     @Test
@@ -95,7 +95,7 @@ class AdminMemberRequestTest {
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + "}")).andExpect(status().isOk()).andExpect(jsonPath("$.loggedOut").value(true));
         me(m.access()).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         mvc.perform(post("/api/members/token/refresh").header(CH, "PC").cookie(m.refresh())).andExpect(status().isUnauthorized());
-        assertThat(jdbc.queryForList("SELECT DISTINCT REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'", String.class, m.id())).containsExactly("ADMIN");
+        assertThat(jdbc.queryForList("SELECT DISTINCT REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'", String.class, m.id())).containsExactly("ADMIN");
         assertThat(log(m.id())).contains("PROXY_REQUEST:7:", "모든 기기 로그아웃", "가입 정보 대조", "가입일과 최근 주문일 일치");
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + "}")).andExpect(status().isOk()).andExpect(jsonPath("$.loggedOut").value(false));
         me(again(m.email())).andExpect(status().isOk());
@@ -109,11 +109,11 @@ class AdminMemberRequestTest {
         String url = "/api/admin/members/" + m.no() + "/withdrawal-requests";
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + ", \"reasonCd\": \"LOW_USAGE\"}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.memberStatusCd").value("WITHDRAWAL_PENDING")).andExpect(jsonPath("$.revocable").value(true));
-        Map<String, Object> r = jdbc.queryForMap("SELECT WITHDRAWAL_TYPE_CD, WITHDRAWAL_ADMIN_USER_ID, TIMESTAMPDIFF(HOUR, WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT) AS H FROM MBR_MEMBER WHERE MEMBER_ID = ?", m.id());
+        Map<String, Object> r = jdbc.queryForMap("SELECT WITHDRAWAL_TYPE_CD, WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID, TIMESTAMPDIFF(HOUR, WITHDRAWAL_REQUESTED_AT, WITHDRAWAL_SCHEDULED_AT) AS H FROM MBR_MEMBER WHERE MEMBER_ID = ?", m.id());
         assertThat(r.get("WITHDRAWAL_TYPE_CD")).isEqualTo("SELF");
-        assertThat(r.get("WITHDRAWAL_ADMIN_USER_ID")).isNull();
+        assertThat(r.get("WITHDRAWAL_PROCESSED_BY_ADMIN_USER_ID")).isNull();
         assertThat(((Number) r.get("H")).intValue()).isEqualTo(168);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(CREATED_BY_TYPE_CD, ':', CREATED_BY) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, m.id())).isEqualTo("ADMIN:7");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(CREATED_BY_TYPE_CD, ':', CREATED_BY) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, m.id())).isEqualTo("ADMIN:7");
         assertThat(log(m.id())).contains("PROXY_REQUEST:7:", "탈퇴 대리 접수");
         mvc.perform(post("/api/members/token/refresh").header(CH, "PC").cookie(m.refresh())).andExpect(status().isUnauthorized());
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + "}")).andExpect(status().isConflict());
@@ -132,8 +132,8 @@ class AdminMemberRequestTest {
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + ", \"items\": [\"BODY_INFORMATION\"]}")).andExpect(status().isBadRequest());
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + ", \"items\": [\"ADVERTISING_EMAIL\", \"ADVERTISING_SMS\"]}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.changedItems.length()").value(1)).andExpect(jsonPath("$.changedItems[0]").value("ADVERTISING_EMAIL"));
-        Map<String, Object> c = jdbc.queryForMap("SELECT AGREED_YN, CONSENT_PATH_CD, CHANNEL_CD, REQUEST_IP, CREATED_BY_TYPE_CD, CREATED_BY FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND CURRENT_YN = 'Y'", m.id());
-        assertThat(c).containsEntry("AGREED_YN", "N").containsEntry("CONSENT_PATH_CD", "ADMIN_PROXY").containsEntry("CHANNEL_CD", null)
+        Map<String, Object> c = jdbc.queryForMap("SELECT AGREED_YN, CONSENT_PATH_CD, SALES_CHANNEL_CD, REQUEST_IP, CREATED_BY_TYPE_CD, CREATED_BY FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'ADVERTISING_EMAIL' AND CURRENT_YN = 'Y'", m.id());
+        assertThat(c).containsEntry("AGREED_YN", "N").containsEntry("CONSENT_PATH_CD", "ADMIN_PROXY").containsEntry("SALES_CHANNEL_CD", null)
                 .containsEntry("REQUEST_IP", null).containsEntry("CREATED_BY_TYPE_CD", "ADMIN").containsEntry("CREATED_BY", "7");
         assertThat(notices(m.id())).isEqualTo(before + 1);
         mvc.perform(cs.with(post(url)).content("{" + VERIFIED + ", \"items\": [\"ADVERTISING_EMAIL\"]}")).andExpect(status().isOk()).andExpect(jsonPath("$.changedItems.length()").value(0));
@@ -179,7 +179,7 @@ class AdminMemberRequestTest {
                 go.countDown();
                 assertThat(r.get(60, TimeUnit.SECONDS)).isIn(200, 401);
                 assertThat(o.get(60, TimeUnit.SECONDS)).isEqualTo(200);
-                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL", Integer.class, m.id())).isZero();
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL", Integer.class, m.id())).isZero();
                 me(m.access()).andExpect(status().isUnauthorized());
             }
         } finally {
@@ -198,7 +198,7 @@ class AdminMemberRequestTest {
     }
 
     private String log(long memberId) {
-        return jdbc.queryForObject("SELECT CONCAT(ACTION_TYPE_CD, ':', ADMIN_USER_ID, ':', REFERENCE_JSON) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID = ? ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1", String.class, memberId);
+        return jdbc.queryForObject("SELECT CONCAT(ACTION_TYPE_CD, ':', ADMIN_USER_ID, ':', REFERENCE_JSON) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = ? ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1", String.class, memberId);
     }
 
     private static String phone(long id) {

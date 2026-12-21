@@ -42,7 +42,7 @@ public final class AccountRows {
         public byte[] passwordResetTokenHash;
         public LocalDateTime passwordResetTokenExpiresAt;
         public LocalDateTime loginLockedAt;
-        public int consecutiveLoginFailCnt;
+        public int consecutiveLoginFailureCnt;
     }
 
     /** 본인 정보 갱신 값 (C-14, C-18, 구현 IM-377 A) */
@@ -55,7 +55,7 @@ public final class AccountRows {
         public String mobileCarrierCd;
         public byte[] emailHash;
         public byte[] memberNameBirthDateHash;
-        public byte[] memberNameMobilePhoneLastFourDigitsHash;
+        public byte[] memberNameMobilePhoneNumberLastFourDigitsHash;
         public String hashKeyVer;
         public String birthMonthDayVal;
         public String genderCd;

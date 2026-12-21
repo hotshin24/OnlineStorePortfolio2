@@ -11,7 +11,7 @@ import com.shop.member.MemberPolicy;
 import com.shop.member.domain.AccountRows.EmailAccount;
 import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.domain.AccountRows.Write;
-import com.shop.member.domain.IdentityVerificationLogRow;
+import com.shop.member.domain.ExternalIdentityLogRow;
 import com.shop.member.domain.MemberDetailRow;
 import com.shop.member.mapper.MemberAccountMapper;
 import com.shop.member.mapper.MemberMapper;
@@ -80,7 +80,7 @@ public class AccountRecoveryService {
 
     @Transactional
     public FoundEmail findEmail(IdentityTicket t) {
-        IdentityVerificationLogRow row = idv.usable(t, IdentityVerificationService.FIND_EMAIL, null);
+        ExternalIdentityLogRow row = idv.usable(t, IdentityVerificationService.FIND_EMAIL, null);
         Long memberId = members.findIdByCiHash(row.getCiHash());
         MemberState m = memberId == null ? null : mapper.findMember(memberId);
         if (m == null || !FINDABLE.contains(m.memberStatusCd)) {
@@ -100,7 +100,7 @@ public class AccountRecoveryService {
 
     @Transactional
     public void unlock(IdentityTicket t) {
-        IdentityVerificationLogRow row = idv.usable(t, IdentityVerificationService.UNLOCK_LOGIN, null);
+        ExternalIdentityLogRow row = idv.usable(t, IdentityVerificationService.UNLOCK_LOGIN, null);
         long memberId = memberByCi(row);
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.consume(row, IdentityVerificationService.UNLOCK_LOGIN, memberId);
@@ -163,7 +163,7 @@ public class AccountRecoveryService {
 
     @Transactional
     public void resetByIdentity(IdentityTicket t, String newPassword) {
-        IdentityVerificationLogRow row = idv.usable(t, IdentityVerificationService.RESET_PASSWORD, null);
+        ExternalIdentityLogRow row = idv.usable(t, IdentityVerificationService.RESET_PASSWORD, null);
         long memberId = memberByCi(row);
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.consume(row, IdentityVerificationService.RESET_PASSWORD, memberId);
@@ -203,7 +203,7 @@ public class AccountRecoveryService {
         policy.check(newPassword, cipher.decryptToString(d.getEmailEnc()));
         com.shop.member.domain.LoginAccountRow row = new com.shop.member.domain.LoginAccountRow().setMemberId(m.memberId).setLoginTypeCd("EMAIL")
                 .setPasswordHash(passwords.encode(newPassword)).setPasswordChangedAt(now)
-                .setPasswordChangeNextNoticeDt(now.toLocalDate().plusDays(props.passwordChangeNoticeCycle().toDays()));
+                .setNextPasswordChangeNoticeDt(now.toLocalDate().plusDays(props.passwordChangeNoticeCycle().toDays()));
         logins.insert(row);
         mapper.revokeOtherDevices(m.memberId, null, "PASSWORD_RESET", now, new Write());
         Map<String, Object[]> c = new LinkedHashMap<>();
@@ -211,7 +211,7 @@ public class AccountRecoveryService {
         changes.record("MBR_LOGIN_ACCOUNT", row.getLoginAccountId(), c, "SCREEN", null, "소셜 계정 분실: 이메일 로그인 추가", now);
     }
 
-    private long memberByCi(IdentityVerificationLogRow row) {
+    private long memberByCi(ExternalIdentityLogRow row) {
         Long memberId = members.findIdByCiHash(row.getCiHash());
         if (memberId == null) throw new BusinessException(ErrorCode.MEMBER_NOT_FOUND, "가입 정보가 없습니다.");
         return memberId;

@@ -98,12 +98,12 @@ class AdminAuditTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxUserRole = max("ADMIN_USER_ROLE_ID", "SYS_ADMIN_USER_ROLE");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, LOGIN_FAIL_CNT,"
-                + " LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 9, 21)");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT,"
+                + " LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 9, 21)");
         String hash = passwords.encode(PW), ver = hasher.currentVersion();
         for (long id : new long[]{ROOT, QA, ICH})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, HASH_KEY_VER = ?,"
-                    + " LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
+                    + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
         seed();
     }
 
@@ -140,9 +140,9 @@ class AdminAuditTest {
         access("2026-10-06 15:00:00", ROOT, null, "DOWNLOAD", "NONE", null, "grade=VIP", 4812, "SUCCESS", null);
         access("2026-10-06 16:00:00", ROOT, null, "DOWNLOAD", "NONE", null, "grade=GOLD", 12, "SUCCESS", null);
         jdbc.update("INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ACCESS_IP, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD, ACCESS_REASON_CD,"
-                + " ACCESS_REASON_DESC, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " ACCESS_REASON_CN, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                 + " VALUES ('2026-10-07 10:00:00', 1, '10.0.0.1', 'VIEW', 'MBR_MEMBER', 'OTHER', '감사 대응', 'MEMBER', '2', 'SUCCESS', 'ADMIN', '1', NOW(6))");
-        access("2026-10-08 10:00:00", ICH, null, "BULK_VIEW", "NONE", null, "/api/admin/members", 0, "FAILURE", "NO_PERMISSION");
+        access("2026-10-08 10:00:00", ICH, null, "BULK_VIEW", "NONE", null, "/api/admin/members", 0, "FAILED", "NO_PERMISSION");
         login("2026-10-12 09:00:00", ICH, "audit.a", "LOGIN_FAILURE", "WRONG_PASSWORD");
         login("2026-10-12 09:01:00", ICH, "audit.a", "LOGIN_FAILURE", "WRONG_PASSWORD");
         login("2026-10-12 09:02:00", ICH, "audit.a", "LOGIN_SUCCESS", null);
@@ -151,7 +151,7 @@ class AdminAuditTest {
         login("2026-10-12 13:00:00", ICH, "audit.a", "LOGIN_FAILURE", "WRONG_PASSWORD");
         for (int i = 0; i < 3; i++) login("2026-10-13 03:0" + i + ":00", null, "ghost", "LOGIN_FAILURE", "UNKNOWN_LOGIN_ID");
 
-        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ID, ACTION_REASON_DESC,"
+        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, ACTION_REASON_CN,"
                 + " REQUEST_IP, RESULT_CD, REFERENCE_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES ('2026-10-20 11:20:00', 12, 'STATUS_CHANGE', 'PAY_PAYMENT',"
                 + " 'PAY_PAYMENT', 3, 'PG 대사 확인 완료', '10.20.3.12', 'SUCCESS', '{\"incidentNo\": \"INC-1020-01\"}', 'ADMIN', '12', NOW(6))");
         actionId = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
@@ -203,7 +203,7 @@ class AdminAuditTest {
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID = ?", c.adminActionLogId());
         assertThat(row.get("ACTION_TYPE_CD")).isEqualTo("PII_ACCESS_REVIEW");
         assertThat(row.get("TARGET_TABLE_NM")).isNull();
-        assertThat(row.get("ACTION_REASON_DESC").toString()).contains("2026-10-01~2026-10-31").contains("다운로드 2건(다량 1건)");
+        assertThat(row.get("ACTION_REASON_CN").toString()).contains("2026-10-01~2026-10-31").contains("다운로드 2건(다량 1건)");
         assertThat(row.get("REFERENCE_JSON").toString()).contains("\"offHoursCnt\": 3").contains("ghost 시도");
         assertThat(c.nextReviewDueDt()).isEqualTo(LocalDate.of(2027, 1, 6));
         audit.completeReview(QA, OCT1, OCT31, "추가 조치: 물류 21 권한 재교육", "10.0.0.9");
@@ -219,7 +219,7 @@ class AdminAuditTest {
     void actionAndChange() {
         Page a = audit.actionLogs(OCT1, OCT31, null, null, null, "PAY_PAYMENT", 3L, null, null);
         assertThat(a.totalCnt()).isEqualTo(1);
-        assertThat(a.items().get(0).get("actionReasonDesc")).isEqualTo("PG 대사 확인 완료");
+        assertThat(a.items().get(0).get("actionReasonCn")).isEqualTo("PG 대사 확인 완료");
         Detail ad = audit.actionLog(actionId);
         assertThat((List<?>) ad.row().get("dataChanges")).hasSize(1);
         assertThat(ad.subject().typeCd()).isEqualTo("ADMIN_SELF");
@@ -287,8 +287,8 @@ class AdminAuditTest {
         mvc.perform(ich.with(get("/api/admin/admin-action-logs"))).andExpect(status().isForbidden());
         assertThat(lastAccess().get("FAILURE_REASON_CD")).isEqualTo("NO_PERMISSION");
 
-        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
-                + " VALUES (?, (SELECT ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'PRIVACY_OFFICER'), '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", QA);
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, (SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'PRIVACY_OFFICER'), '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", QA);
         Login qa = login("qa.park", QA);
         mvc.perform(qa.with(post("/api/admin/pii-access-review/complete")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"from\": \"2026-10-01\", \"to\": \"2026-10-31\", \"actionCn\": \"이상 없음\"}"))
@@ -310,13 +310,13 @@ class AdminAuditTest {
     private void login(String at, Long admin, String loginId, String type, String failure) {
         jdbc.update("INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ATTEMPTED_LOGIN_ID_VAL, ACCESS_IP, ACCESS_TYPE_CD, SUBJECT_TYPE_CD, RESULT_CD,"
                         + " FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, ?, ?, '203.0.113.7', ?, 'NONE', ?, ?, 'SYSTEM', 'TEST', NOW(6))",
-                at, admin, loginId, type, failure == null ? "SUCCESS" : "FAILURE", failure);
+                at, admin, loginId, type, failure == null ? "SUCCESS" : "FAILED", failure);
     }
 
     private long change(String at, String table, long id, String cols, Long action) {
         String before = cols.contains("NICKNAME_NM") ? "{\"NICKNAME_NM\": \"봄바람\"}" : null;
         String after = cols.contains("NICKNAME_NM") ? "{\"NICKNAME_NM\": \"여름비\"}" : null;
-        jdbc.update("INSERT INTO SYS_DATA_CHANGE_LOG (LOGGED_AT, TARGET_TABLE_NM, TARGET_ID, CHANGED_COLUMN_JSON, BEFORE_VALUE_JSON, AFTER_VALUE_JSON,"
+        jdbc.update("INSERT INTO SYS_DATA_CHANGE_LOG (LOGGED_AT, TARGET_TABLE_NM, TARGET_ROW_ID, CHANGED_COLUMN_JSON, BEFORE_VALUE_JSON, AFTER_VALUE_JSON,"
                 + " CHANGE_CHANNEL_CD, ADMIN_ACTION_LOG_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, ?, ?, ?, ?, ?, 'SCREEN', ?, 'ADMIN', '12', NOW(6))",
                 at, table, id, cols, before, after, action);
         return max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");

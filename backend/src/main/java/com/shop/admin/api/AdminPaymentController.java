@@ -216,7 +216,7 @@ public class AdminPaymentController {
         long id = cancelId(cancelNo);
         memo(b.memo());
         ManualResult r = refunds.resend(id, p.adminUserId(), b.seenStatusCd());
-        log(p, req, "PAY_PAYMENT_CANCEL", id, cancelRef("운영자 재전송", b, r));
+        log(p, req, "PAY_PAYMENT_REFUND", id, cancelRef("운영자 재전송", b, r));
         return r;
     }
 
@@ -229,7 +229,7 @@ public class AdminPaymentController {
         ManualResult r = refunds.confirmCompleted(id, p.adminUserId(), b.pgCancelTransactionNo(), b.seenStatusCd());
         Map<String, Object> ref = cancelRef("완료 확정", b, r);
         ref.put("pgCancelTransactionNo", b.pgCancelTransactionNo());
-        log(p, req, "PAY_PAYMENT_CANCEL", id, ref);
+        log(p, req, "PAY_PAYMENT_REFUND", id, ref);
         return r;
     }
 
@@ -240,7 +240,7 @@ public class AdminPaymentController {
         long id = cancelId(cancelNo);
         memo(b.memo());
         ManualResult r = refunds.confirmFailed(id, p.adminUserId(), b.seenStatusCd());
-        log(p, req, "PAY_PAYMENT_CANCEL", id, cancelRef("실패 확정", b, r));
+        log(p, req, "PAY_PAYMENT_REFUND", id, cancelRef("실패 확정", b, r));
         return r;
     }
 
@@ -311,7 +311,7 @@ public class AdminPaymentController {
     }
 
     private static Map<String, Object> cancelRef(String work, CancelBody b, ManualResult r) {
-        Map<String, Object> m = ref(work, r.cancelProcessStatusCd(), null, b.memo());
+        Map<String, Object> m = ref(work, r.paymentRefundProcessStatusCd(), null, b.memo());
         m.put("before", b.seenStatusCd());
         m.put("refundRequestId", r.refund().refundRequestId());
         m.put("refundRequestStatusCd", r.refund().refundRequestStatusCd());

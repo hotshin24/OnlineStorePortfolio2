@@ -125,19 +125,19 @@ class PaymentExceptionTest {
         maxSession = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_SESSION_ID), 0) FROM SYS_ADMIN_SESSION", Long.class);
         maxCode = jdbc.queryForObject("SELECT COALESCE(MAX(VERIFICATION_CODE_ID), 0) FROM SYS_VERIFICATION_CODE", Long.class);
         maxSend = jdbc.queryForObject("SELECT COALESCE(MAX(NOTIFICATION_SEND_ID), 0) FROM SYS_NOTIFICATION_SEND", Long.class);
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT"
                 + " FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 21)");
         maxUserRole = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_USER_ROLE_ID), 0) FROM SYS_ADMIN_USER_ROLE", Long.class);
         String hash = passwords.encode(PW);
         for (long id : new long[]{ROOT, KIM, ICH})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, ntfCipher.encrypt(phone(id)), id);
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
         maxShipmentId = jdbc.queryForObject("SELECT COALESCE(MAX(SHIPMENT_ID), 0) FROM DLV_SHIPMENT", Long.class);
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
@@ -151,21 +151,21 @@ class PaymentExceptionTest {
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxActionLog);
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID > ?", maxUserRole);
         for (Map<String, Object> a : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?,"
-                            + " LAST_LOGIN_FAIL_AT = ? WHERE ADMIN_USER_ID = ?", a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"),
-                    a.get("LOGIN_FAIL_CNT"), a.get("LAST_LOGIN_AT"), a.get("LAST_LOGIN_FAIL_AT"), a.get("ADMIN_USER_ID"));
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?,"
+                            + " LAST_AUTHENTICATION_FAILED_AT = ? WHERE ADMIN_USER_ID = ?", a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"),
+                    a.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), a.get("LAST_LOGIN_AT"), a.get("LAST_AUTHENTICATION_FAILED_AT"), a.get("ADMIN_USER_ID"));
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);   // 판매 출고·피킹 결품 실사 조정 (예외 FK보다 먼저)
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
@@ -182,9 +182,9 @@ class PaymentExceptionTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, UPDATED_BY_TYPE_CD = ?,"
@@ -254,17 +254,17 @@ class PaymentExceptionTest {
     }
 
     private Map<String, Object> refundOf(long itemId) {
-        return jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ? ORDER BY REFUND_REQUEST_ID DESC LIMIT 1", itemId);
+        return jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE SOURCE_SHIPMENT_REQUEST_ITEM_ID = ? ORDER BY REFUND_REQUEST_ID DESC LIMIT 1", itemId);
     }
 
     private Map<String, Object> cancel(String cancelNo) {
-        return jdbc.queryForMap("SELECT c.*, d.PG_RESULT_CD, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD, d.REFUND_BASE_DT AS D_BASE_DT,"
-                + " d.REFUND_DUE_DT AS D_DUE_DT, d.REFUND_FULFILLED_AT FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL d"
-                + " ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID WHERE c.CANCEL_NO = ?", cancelNo);
+        return jdbc.queryForMap("SELECT c.*, d.PG_RESULT_CODE_RAW_VAL, d.MANUAL_CHECK_REQUIRED_YN, d.REFUND_MANUAL_CHECK_REASON_CD, d.REFUND_BASE_DT AS D_BASE_DT,"
+                + " d.REFUND_DUE_DT AS D_DUE_DT, d.REFUND_FULFILLED_AT FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT_REFUND_DETAIL d"
+                + " ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID WHERE c.CANCEL_NO = ?", cancelNo);
     }
 
     private long cancelId(String cancelNo) {
-        return jdbc.queryForObject("SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", Long.class, cancelNo);
+        return jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cancelNo);
     }
 
     private Map<String, Object> payment(long paymentId) {
@@ -296,10 +296,10 @@ class PaymentExceptionTest {
         pg.prepareCancel(cno, r -> { throw new PgDeclinedException("PROVIDER_ERROR", "카드사 일시 오류"); });
         shortage(item, 1, notice());
         for (int i = 1; i <= 3; i++) {
-            jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+            jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
             refunds.retryCancel(cancelId(cno));
         }
-        assertThat(cancel(cno)).containsEntry("CANCEL_PROCESS_STATUS_CD", "FAILED").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y");
+        assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "FAILED").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y");
         assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "ON_HOLD").containsEntry("REFUND_HOLD_REASON_CD", "EXECUTION_UNKNOWN");
         return cno;
     }
@@ -310,14 +310,14 @@ class PaymentExceptionTest {
         pg.prepareCancel(cno, r -> { throw new PgUnknownResultException("timeout"); });
         pg.prepareCancelInquiry(cno, r -> new PgCancel("IN_PROGRESS", null, 0, null, 0, 0, 0, null, null));
         shortage(item, 1, notice());
-        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
         assertThat(refunds.inquireCancel(cancelId(cno))).isEqualTo(Result.INQUIRY_LIMIT);
         assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "ON_HOLD").containsEntry("REFUND_HOLD_REASON_CD", "EXECUTION_UNKNOWN");
         return cno;
     }
 
     private Map<String, Object> detail(String cno) {
-        return jdbc.queryForMap("SELECT d.* FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID"
+        return jdbc.queryForMap("SELECT d.* FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID"
                 + " WHERE c.CANCEL_NO = ?", cno);
     }
 
@@ -337,9 +337,9 @@ class PaymentExceptionTest {
         long item = requestItems(p.orderId()).get(0);
         String cno = failedException(p, item);
         long id = cancelId(cno);
-        long amt = l(cancel(cno).get("CANCEL_AMT"));
+        long amt = l(cancel(cno).get("REFUND_AMT"));
 
-        jdbc.update("UPDATE PAY_PAYMENT SET CANCEL_PENDING_AMT = APPROVED_AMT WHERE PAYMENT_ID = ?", p.paymentId());
+        jdbc.update("UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = APPROVED_AMT WHERE PAYMENT_ID = ?", p.paymentId());
         try {
             refunds.resend(id, ROOT, "FAILED");
             throw new AssertionError("잔액 부족인데 보냄");
@@ -347,23 +347,23 @@ class PaymentExceptionTest {
             assertThat(e.code()).isEqualTo(ErrorCode.PAYMENT_BALANCE_SHORT);
             assertThat(e.properties().get("shortageAmt")).isEqualTo(amt);
         }
-        jdbc.update("UPDATE PAY_PAYMENT SET CANCEL_PENDING_AMT = 0 WHERE PAYMENT_ID = ?", p.paymentId());
+        jdbc.update("UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = 0 WHERE PAYMENT_ID = ?", p.paymentId());
         assertThat(pg.cancelCalls(cno)).isEqualTo(4);
 
         RefundProcessor.ManualResult r1 = refunds.resend(id, ROOT, "FAILED");   // 아직 실패하는 PG
         assertThat(r1.sent()).isEqualTo(Result.FAILED_LIMIT);
-        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("CANCEL_MANUAL_CHECK_REASON_CD", "RETRY_LIMIT_EXCEEDED");
+        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("REFUND_MANUAL_CHECK_REASON_CD", "RETRY_LIMIT_EXCEEDED");
         assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "ON_HOLD");
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isZero();
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isZero();
 
         pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
         RefundProcessor.ManualResult r2 = refunds.resend(id, ROOT, "FAILED");
         assertThat(r2.sent()).isEqualTo(Result.COMPLETED);
         assertThat(pg.cancelCalls(cno)).isEqualTo(6);
-        assertThat(cancel(cno).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
-        assertThat(detail(cno).get("MANUAL_CHECK_RESOLVER_ADMIN_USER_ID")).isEqualTo(ROOT);
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertThat(detail(cno).get("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID")).isEqualTo(ROOT);
         assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "COMPLETED").containsEntry("REFUND_HOLD_REASON_CD", null);
-        assertThat(l(payment(p.paymentId()).get("CANCELED_AMT"))).isEqualTo(amt);
+        assertThat(l(payment(p.paymentId()).get("PG_CANCELED_AMT"))).isEqualTo(amt);
         assertThat(code(() -> refunds.resend(id, ROOT, null))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
     }
 
@@ -374,19 +374,19 @@ class PaymentExceptionTest {
         long item = requestItems(p.orderId()).get(0);
         String cno = unknownException(p, item);
         long id = cancelId(cno);
-        long amt = l(cancel(cno).get("CANCEL_AMT"));
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isEqualTo(amt);   // 결과를 모르므로 잡아 둔다
+        long amt = l(cancel(cno).get("REFUND_AMT"));
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isEqualTo(amt);   // 결과를 모르므로 잡아 둔다
         assertThat(code(() -> refunds.resend(id, ROOT, null))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);   // 결과 불명은 바로 재전송 안 함
         assertThat(code(() -> refunds.confirmCompleted(id, ROOT, " ", null))).isEqualTo(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID);
         assertThat(code(() -> refunds.confirmCompleted(id, ROOT, "tx-1", "FAILED"))).isEqualTo(ErrorCode.PAYMENT_STATE_CHANGED);
 
         RefundProcessor.ManualResult r = refunds.confirmCompleted(id, ROOT, "tx-cancel-001", "UNKNOWN");
         assertThat(r.refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
-        assertThat(cancel(cno)).containsEntry("CANCEL_PROCESS_STATUS_CD", "COMPLETED").containsEntry("PG_CANCEL_TRANSACTION_NO", "tx-cancel-001");
+        assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "COMPLETED").containsEntry("PG_CANCEL_TRANSACTION_NO", "tx-cancel-001");
         assertThat(detail(cno).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
         Map<String, Object> pay = payment(p.paymentId());
-        assertThat(l(pay.get("CANCEL_PENDING_AMT"))).isZero();
-        assertThat(l(pay.get("CANCELED_AMT"))).isEqualTo(amt);
+        assertThat(l(pay.get("REFUND_PENDING_AMT"))).isZero();
+        assertThat(l(pay.get("PG_CANCELED_AMT"))).isEqualTo(amt);
     }
 
     @Test
@@ -398,12 +398,12 @@ class PaymentExceptionTest {
         long refundId = l(refundOf(item).get("REFUND_REQUEST_ID"));
         RefundProcessor.ManualResult r = refunds.confirmFailed(cancelId(cno), ROOT, "UNKNOWN");
         assertThat(r.refund().refundRequestStatusCd()).isEqualTo("REQUESTED");
-        assertThat(cancel(cno).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("FAILED");
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isZero();
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("FAILED");
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isZero();
         assertThat(refundOf(item).get("NEXT_PROCESS_AT")).isEqualTo(NOW);
 
         assertThat(refunds.process(refundId)).isEqualTo(Result.COMPLETED);
-        assertThat(cancel(p.cancelNo(2)).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertThat(cancel(p.cancelNo(2)).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
     }
 
@@ -412,7 +412,7 @@ class PaymentExceptionTest {
     void rejudge() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
-        jdbc.update("UPDATE PAY_PAYMENT SET CANCEL_PENDING_AMT = APPROVED_AMT WHERE PAYMENT_ID = ?", p.paymentId());   // 다른 취소가 잔액을 잡은 것처럼
+        jdbc.update("UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = APPROVED_AMT WHERE PAYMENT_ID = ?", p.paymentId());   // 다른 취소가 잔액을 잡은 것처럼
         shortage(item, 1, notice());
         Map<String, Object> rr = refundOf(item);
         assertThat(rr).containsEntry("REFUND_REQUEST_STATUS_CD", "ON_HOLD").containsEntry("REFUND_HOLD_REASON_CD", "RECONCILIATION_REQUIRED");
@@ -420,9 +420,9 @@ class PaymentExceptionTest {
 
         RefundProcessor.Rejudged still = refunds.rejudge(id, "ON_HOLD");
         assertThat(still.refundRequestStatusCd()).isEqualTo("ON_HOLD");
-        assertThat(still.shortageAmt()).isEqualTo(l(rr.get("PG_REFUND_AMT")));
+        assertThat(still.shortageAmt()).isEqualTo(l(rr.get("PAYMENT_REFUND_AMT")));
 
-        jdbc.update("UPDATE PAY_PAYMENT SET CANCEL_PENDING_AMT = 0 WHERE PAYMENT_ID = ?", p.paymentId());
+        jdbc.update("UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = 0 WHERE PAYMENT_ID = ?", p.paymentId());
         RefundProcessor.Rejudged ok = refunds.rejudge(id, "ON_HOLD");
         assertThat(ok.refundRequestStatusCd()).isEqualTo("REQUESTED");
         assertThat(refundOf(item)).containsEntry("REFUND_HOLD_REASON_CD", null).containsEntry("NEXT_PROCESS_AT", NOW);
@@ -472,7 +472,7 @@ class PaymentExceptionTest {
                 "PG 고객센터 확인 결과 승인 내역 없음", "UNKNOWN"));
         assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "FAILED").containsEntry("PAYMENT_FAILURE_REASON_CD", "PG_ERROR")
                 .containsEntry("RESULT_CONFIRM_ROUTE_CD", "MANUAL").containsEntry("RESULT_CONFIRM_REASON_CN", "PG 고객센터 확인 결과 승인 내역 없음")
-                .containsEntry("MANUAL_CHECK_RESOLVER_ADMIN_USER_ID", ROOT).containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
+                .containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT).containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
         assertThat(code(() -> exceptions.manualConfirm(ROOT, a, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "다시", null))))
                 .isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
 
@@ -486,7 +486,7 @@ class PaymentExceptionTest {
 
         String c = unknownPayment("pk-" + key());
         exceptions.manualConfirm(ROOT, c, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "고객 안내만 함", null));
-        assertThat(processing(c)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_RESOLVER_ADMIN_USER_ID", ROOT);
+        assertThat(processing(c)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT);
     }
 
     @Test
@@ -503,7 +503,7 @@ class PaymentExceptionTest {
         PaymentExceptionService.Done d = exceptions.inquire(ROOT, a);
         assertThat(d.paymentStatusCd()).isEqualTo("APPROVED");
         assertThat(d.resolved()).isTrue();
-        assertThat(processing(a)).containsEntry("RESULT_CONFIRM_ROUTE_CD", "PG_INQUIRY").containsEntry("MANUAL_CHECK_RESOLVER_ADMIN_USER_ID", ROOT)
+        assertThat(processing(a)).containsEntry("RESULT_CONFIRM_ROUTE_CD", "PG_INQUIRY").containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT)
                 .containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
         assertThat(code(() -> exceptions.inquire(ROOT, a))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
     }
@@ -543,7 +543,7 @@ class PaymentExceptionTest {
         assertThat(outs).containsExactlyInAnyOrder("OK", "PAYMENT_EXCEPTION_NOT_OPEN");
         assertThat(pg.cancelCalls(cno)).isEqualTo(5);
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isZero();
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isZero();
     }
 
     @Test
@@ -554,11 +554,11 @@ class PaymentExceptionTest {
         String cno = failedException(p, item);
         pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
         long id = cancelId(cno);
-        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);   // 배치가 집을 수 있게 보이도록
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);   // 배치가 집을 수 있게 보이도록
         List<String> outs = race(() -> refunds.resend(id, ROOT, null), () -> refunds.retryCancel(id));
         assertThat(outs).contains("SKIPPED");
         assertThat(pg.cancelCalls(cno)).isEqualTo(5);
-        assertThat(cancel(cno).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
     }
 
     // ---------------------------------------------------------------- HTTP
@@ -597,8 +597,8 @@ class PaymentExceptionTest {
         pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
 
         // 고객 응대 역할만으로 보려고 물류 담당 wh.ich에게 고객 응대 역할을 더한다 (관리자 7은 결제 운영 역할도 있어 처리 권한이 있음)
-        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
-                + " VALUES (?, (SELECT ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'CUSTOMER_SERVICE'), '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", ICH);
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, (SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'CUSTOMER_SERVICE'), '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", ICH);
         Login kim = login("wh.ich", ICH);
         mvc.perform(kim.with(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/payments/" + p.paymentNo()))
                         .header("X-Access-Reason", "CUSTOMER_INQUIRY"))
@@ -622,7 +622,7 @@ class PaymentExceptionTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.refund.refundRequestStatusCd").value("COMPLETED"));
         Map<String, Object> act = jdbc.queryForMap("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1", maxActionLog);
-        assertThat(act).containsEntry("ACTION_TYPE_CD", "STATUS_CHANGE").containsEntry("TARGET_TABLE_NM", "PAY_PAYMENT_CANCEL");
+        assertThat(act).containsEntry("ACTION_TYPE_CD", "STATUS_CHANGE").containsEntry("TARGET_TABLE_NM", "PAY_PAYMENT_REFUND");
         assertThat(act.get("REFERENCE_JSON").toString()).contains("운영자 재전송").contains("카드사 복구");
     }
 

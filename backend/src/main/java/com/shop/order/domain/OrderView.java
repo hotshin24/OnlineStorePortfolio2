@@ -1,5 +1,6 @@
 package com.shop.order.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shop.payment.domain.RefundView;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -55,7 +56,12 @@ public class OrderView {
         public String trackingNo;
         public String carrierNm;
         public String trackingUrl;
-        public String waybillStatusCd;
+        @JsonIgnore
+        public String shipmentWaybillStatusCd;
+
+        /** 고객 API 기존 키·값 유지 (명명 반영 전 운송장 상태 값) */
+        @JsonProperty("waybillStatusCd")
+        public String legacyWaybillStatusCd() { return com.shop.common.web.CustomerLegacyCodes.waybillStatus(shipmentWaybillStatusCd); }
         public LocalDateTime shippedAt;
         public java.time.LocalDate expectedDeliveryDt;
         public LocalDateTime deliveredAt;
@@ -76,7 +82,8 @@ public class OrderView {
         public String brandNm;
         public String colorDisplayNm;
         public String sizeNm;
-        public String skuCd;
+        @JsonProperty("skuCd")   // 고객 API 기존 키 유지
+        public String skuNo;
         public int orderQty;
         /** 취소 수량과 사유 (IM-95 A). 1차는 결품만이라 사유 = 공급 곤란 사유(OUT_OF_STOCK), 취소가 없으면 NULL */
         public int canceledQty;
@@ -85,9 +92,11 @@ public class OrderView {
         public long productAmt;
         public long itemGradeDiscountAmt;
         public long itemPaymentAmt;
-        public long expectedPointAmt;
+        @JsonProperty("expectedPointAmt")
+        public long expectedPointEarnAmt;
         public String productImageUrl;
-        public String withdrawalRestrictionNoticeCn;
+        @JsonProperty("withdrawalRestrictionNoticeCn")
+        public String consumerWithdrawalRestrictionNoticeCn;
         /** 배송 완료 일시(청약철회 기산점)·구매 확정 일시와 방식 (IM-112 A) */
         public java.time.LocalDateTime deliveredAt;
         public java.time.LocalDateTime purchaseConfirmedAt;

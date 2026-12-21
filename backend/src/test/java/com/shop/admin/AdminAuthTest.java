@@ -125,15 +125,15 @@ class AdminAuthTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        maxHist = max("PERMISSION_CHANGE_HIST_ID", "SYS_ADMIN_PERMISSION_CHANGE_HIST");
+        maxHist = max("ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID", "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST");
         maxOrderId = max("ORDER_ID", "ORD_ORDER");
         maxShipmentId = max("SHIPMENT_ID", "DLV_SHIPMENT");
         savedAdmins = jdbc.queryForList("SELECT * FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 15, 16, 21, 22)");
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         String hash = passwords.encode(PW);
         for (long id : ADMINS)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
     }
 
@@ -142,13 +142,13 @@ class AdminAuthTest {
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
-        jdbc.update("DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ?", maxHist);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID > ?", maxHist);
         for (Map<String, Object> r : savedAdmins)
             jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = ?, LOCK_REASON_CD = ?, STATUS_CHANGED_AT = ?, MOBILE_PHONE_NUMBER_ENC = ?, PASSWORD_HASH = ?,"
-                            + " PASSWORD_CHANGED_AT = ?, PREVIOUS_PASSWORD_HASH_JSON = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_FAIL_AT = ?, LAST_LOGIN_AT = ?,"
+                            + " PASSWORD_CHANGED_AT = ?, PREVIOUS_PASSWORD_HASH_JSON = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_AUTHENTICATION_FAILED_AT = ?, LAST_LOGIN_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
                     r.get("ADMIN_USER_STATUS_CD"), r.get("LOCK_REASON_CD"), r.get("STATUS_CHANGED_AT"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("PASSWORD_HASH"),
-                    r.get("PASSWORD_CHANGED_AT"), r.get("PREVIOUS_PASSWORD_HASH_JSON"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_FAIL_AT"), r.get("LAST_LOGIN_AT"),
+                    r.get("PASSWORD_CHANGED_AT"), r.get("PREVIOUS_PASSWORD_HASH_JSON"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_AUTHENTICATION_FAILED_AT"), r.get("LAST_LOGIN_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
         cleanOrders();
     }
@@ -223,24 +223,24 @@ class AdminAuthTest {
 
     private void cleanOrders() {
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
-        String reship = "SELECT * FROM (SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE REQUEST_REASON_CD = 'MISSING_RESHIP'"
+        String reship = "SELECT * FROM (SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT'"
                 + " AND SHIPMENT_REQUEST_ID IN (" + reqs + ")) x";
         // 미수령 재확정 근거·재발송 줄이 원래 운송장 상품을 가리키므로 먼저 지운다
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?)", maxOrderId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_SHIPMENT_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
                 + " WHERE c.SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (" + reship + ")");
-        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT' AND ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY WAYBILL_ID DESC", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY SHIPMENT_WAYBILL_ID DESC", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
@@ -248,8 +248,8 @@ class AdminAuthTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         // 반품 확인 환불 요청과 PG 취소 (IM-390 A)
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -267,9 +267,9 @@ class AdminAuthTest {
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
     }
 
@@ -337,7 +337,7 @@ class AdminAuthTest {
             completion.markDelivered(w.waybillId(), NOW, "택배사 조회 화면");
             return null;
         });
-        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, orderItem);
+        long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Long.class, orderItem);
         String body = "{\"qty\": 1, \"normalQty\": 1, \"defectiveQty\": 0, \"receiptChannelCd\": \"PHONE\", \"receivedAt\": \"" + NOW
                 + "\", \"arrivedDt\": \"" + NOW.toLocalDate() + "\", \"memo\": \"단순 변심\", \"rowVersion\": " + ver + "}";
         String url = "/api/admin/order-items/" + orderItem + "/withdrawal-returns";
@@ -386,7 +386,7 @@ class AdminAuthTest {
             Login root = fullLogin("admin.root", 1);
             mvc.perform(root.with(post("/api/admin/notification-templates/" + id + "/approve")).contentType(MediaType.APPLICATION_JSON).content(approve))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.templateApprovalStatusCd").value("APPROVED"));
-            assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'SYS_NOTIFICATION_TEMPLATE' AND TARGET_ID = ?",
+            assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'SYS_NOTIFICATION_TEMPLATE' AND TARGET_ROW_ID = ?",
                     maxAction, id)).isEqualTo(1);
             // 발송 조회: 조회 사유 머리글 필수, 주문번호로 목록 → BULK_VIEW 1행
             String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = 1", String.class);
@@ -444,7 +444,7 @@ class AdminAuthTest {
         String orderNo = jdbc.queryForObject("SELECT o.ORDER_NO FROM ORD_ORDER o JOIN DLV_SHIPMENT_REQUEST r ON r.ORDER_ID = o.ORDER_ID WHERE r.SHIPMENT_REQUEST_ID = ?",
                 String.class, req);
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
-        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
         String url = "/api/admin/orders/" + orderNo + "/hold";
         String body = "{\"holdReasonCd\": \"RESALE_SUSPECTED\", \"memo\": \"같은 주소 대량 주문\", \"rowVersion\": " + ver + "}";
         long maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
@@ -458,8 +458,8 @@ class AdminAuthTest {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
         String release = "{\"releaseReasonCd\": \"REVIEW_CLEARED\", \"rowVersion\": " + (ver + 1) + "}";
         mvc.perform(cs.with(post(url + "/release")).contentType(MediaType.APPLICATION_JSON).content(release))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_ADMIN_USER_ID").value(7));
-        assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'ORD_ORDER' AND TARGET_ID = ?"
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.HOLD_YN").value("N")).andExpect(jsonPath("$.order.HOLD_RELEASED_BY_ADMIN_USER_ID").value(7));
+        assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'ORD_ORDER' AND TARGET_ROW_ID = ?"
                 + " ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction, orderId)).containsExactly("STATUS_CHANGE", "STATUS_CHANGE");
         // 처리 기록 2행: 요청자·접수 경로를 생략하면 ADMIN·INTERNAL (구현 IM-455 A·IM-456 A)
         assertThat(jdbc.queryForList("SELECT CONCAT(ORDER_CHANGE_TYPE_CD, '/', REQUESTER_TYPE_CD, '/', REQUEST_CHANNEL_CD) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?"
@@ -473,7 +473,7 @@ class AdminAuthTest {
         long req = paidRequest();
         long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
         String orderNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId);
-        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
         String url = "/api/admin/orders/" + orderNo + "/delivery-address";
         String addr = "\"address\": {\"recipientNm\": \"이수령\", \"recipientPhone\": \"010-9876-5432\", \"postalCode\": \"03925\","
                 + " \"roadAddr\": \"서울특별시 마포구 월드컵로 240\", \"detailAddress\": \"2층\", \"legalDongCd\": \"1144012700\"}";
@@ -483,15 +483,15 @@ class AdminAuthTest {
         mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"rowVersion\": " + ver + "}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"requesterTypeCd\": \"ORDERER\", \"requestChannelCd\": \"CUSTOMER_SCREEN\","
-                        + " \"identityCheckMethodCd\": \"ORDER_INFO_MATCH\", \"rowVersion\": " + ver + "}"))
+                        + " \"requesterVerificationMethodCd\": \"ORDER_INFO_MATCH\", \"rowVersion\": " + ver + "}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         mvc.perform(cs.with(put(url)).contentType(MediaType.APPLICATION_JSON).content("{" + addr + ", \"requesterTypeCd\": \"ORDERER\", \"requestChannelCd\": \"PHONE\","
-                        + " \"identityCheckMethodCd\": \"ORDER_INFO_MATCH\", \"memo\": \"고객 전화\", \"rowVersion\": " + ver + "}"))
+                        + " \"requesterVerificationMethodCd\": \"ORDER_INFO_MATCH\", \"memo\": \"고객 전화\", \"rowVersion\": " + ver + "}"))
                 .andExpect(status().isOk());
-        assertThat(jdbc.queryForMap("SELECT ORDER_CHANGE_TYPE_CD, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, IDENTITY_CHECK_METHOD_CD, CHANGE_REASON_CD, CHANGE_REASON_CN,"
-                + " ORDER_CHANGE_HIST_ID = ORDER_RECORD_ID AS SELF_ID, BEFORE_PERSONAL_VALUE_ENC IS NOT NULL AS HAS_ENC FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", orderId))
+        assertThat(jdbc.queryForMap("SELECT ORDER_CHANGE_TYPE_CD, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, REQUESTER_VERIFICATION_METHOD_CD, CHANGE_REASON_CD, CHANGE_REASON_CN,"
+                + " ADDRESS_CHANGE_ORDER_RECORD_ID = ORDER_RECORD_ID AS SELF_ID, BEFORE_PERSONAL_VALUE_ENC IS NOT NULL AS HAS_ENC FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", orderId))
                 .containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("REQUESTER_TYPE_CD", "ORDERER").containsEntry("REQUEST_CHANNEL_CD", "PHONE")
-                .containsEntry("IDENTITY_CHECK_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST")
+                .containsEntry("REQUESTER_VERIFICATION_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST")
                 .containsEntry("CHANGE_REASON_CN", "고객 전화").containsEntry("SELF_ID", 1L).containsEntry("HAS_ENC", 1L);
         // 개인정보 수정도 접속 기록 1행: 사유는 일에 맞게 ORDER_DELIVERY, 조건 칸에 주문번호 (시스템 SY-9 A, 구현 IM-900 A)
         assertThat(jdbc.queryForList("SELECT CONCAT(ACCESS_TYPE_CD, ':', SCREEN_FUNCTION_CD, ':', ACCESS_REASON_CD, ':', QUERY_CONDITION_CN) FROM SYS_PII_ACCESS_LOG"
@@ -524,7 +524,7 @@ class AdminAuthTest {
             return w.waybillId();
         });
         String confirmBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"shortageQty\": 1, \"shortageCauseCd\": \"WAREHOUSE_OMISSION\","
-                + " \"damagedQty\": 0}], \"basisDesc\": \"고객 전화: 박스 비어 있음\"}";
+                + " \"confirmedDamagedQty\": 0}], \"basisDesc\": \"고객 전화: 박스 비어 있음\"}";
         String reshipBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}]}";
 
         Login md = fullLogin("md.kim", 7);
@@ -544,7 +544,7 @@ class AdminAuthTest {
                 .andExpect(jsonPath("$.shipmentRequestStatusCd").value("READY"));
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESHIP_QTY_EXCEEDED"));
-        assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", String.class, waybillId))
+        assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", String.class, waybillId))
                 .isEqualTo("ADMIN:21");
     }
 
@@ -590,7 +590,7 @@ class AdminAuthTest {
         mvc.perform(ich.with(post(ship + "/dispatch-void")).contentType(MediaType.APPLICATION_JSON).content("{\"reasonCd\": \"OTHER\", \"reasonDesc\": \"확인 없음\"}")).andExpect(status().isBadRequest());
         assertThat(jdbc.queryForList("SELECT CONCAT(TARGET_TABLE_NM, ':', REFERENCE_JSON->>'$.\"작업\"') FROM SYS_ADMIN_ACTION_LOG"
                 + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction))
-                .containsExactly("DLV_WAYBILL:송장 재발번", "DLV_SHIPMENT:출발 전 취소 요청", "DLV_SHIPMENT:출발 전 취소 철회", "DLV_SHIPMENT:출발 전 취소 요청",
+                .containsExactly("DLV_SHIPMENT_WAYBILL:송장 재발번", "DLV_SHIPMENT:출발 전 취소 요청", "DLV_SHIPMENT:출발 전 취소 철회", "DLV_SHIPMENT:출발 전 취소 요청",
                         "DLV_SHIPMENT:출발 전 취소 확정", "DLV_SHIPMENT_REQUEST:창고 작업 취소");
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
     }
@@ -626,7 +626,7 @@ class AdminAuthTest {
         MvcResult none = loginRaw("nobody.here", PW);
         assertThat(none.getResponse().getStatus()).isEqualTo(401);
         assertThat((String) JsonPath.read(none.getResponse().getContentAsString(), "$.code")).isEqualTo("ADMIN_LOGIN_FAILED");
-        assertThat(accessLog(15)).containsExactly("LOGIN_FAILURE:FAILURE:ACCOUNT_LOCKED");
+        assertThat(accessLog(15)).containsExactly("LOGIN_FAILURE:FAILED:ACCOUNT_LOCKED");
         assertThat(jdbc.queryForObject("SELECT CONCAT(ACCESS_TYPE_CD, ':', FAILURE_REASON_CD) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?"
                 + " AND ATTEMPTED_LOGIN_ID_VAL = 'nobody.here'", String.class, maxLog)).isEqualTo("LOGIN_FAILURE:UNKNOWN_LOGIN_ID");
     }
@@ -635,22 +635,22 @@ class AdminAuthTest {
     @DisplayName("비밀번호 4번 실패 뒤 인증번호 1번 실패로 5번째 → 잠금, 열린 세션 종료, 권한 변경 이력, 그 뒤 맞는 비밀번호도 423")
     void failuresLock() throws Exception {
         for (int i = 0; i < 4; i++) assertThat(loginRaw("wh.ich", "Wrong!Pass99").getResponse().getStatus()).isEqualTo(401);
-        assertThat(count("SELECT LOGIN_FAIL_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21")).isEqualTo(4);
+        assertThat(count("SELECT CONSECUTIVE_AUTHENTICATION_FAILURE_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21")).isEqualTo(4);
         Login l = login("wh.ich");
         mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", "000000x")))
                 .andExpect(status().isLocked());
-        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', LOCK_REASON_CD, ':', LOGIN_FAIL_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21",
-                String.class)).isEqualTo("LOCKED:LOGIN_FAIL_EXCEEDED:5");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', LOCK_REASON_CD, ':', CONSECUTIVE_AUTHENTICATION_FAILURE_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21",
+                String.class)).isEqualTo("LOCKED:FAILED_ATTEMPT_LIMIT:5");
         assertThat(jdbc.queryForObject("SELECT SESSION_END_REASON_CD FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ? AND ADMIN_USER_ID = 21", String.class, maxSession))
                 .isEqualTo("ACCOUNT_DEACTIVATED");
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21"
-                + " AND PERMISSION_CHANGE_TYPE_CD = 'ACCOUNT_LOCKED' AND PROCESSED_BY_ADMIN_USER_ID IS NULL", maxHist)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21"
+                + " AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ACCOUNT_LOCKED' AND PROCESSED_BY_ADMIN_USER_ID IS NULL", maxHist)).isEqualTo(1);
         // 끝난 세션으로는 아무것도 못 함
         mvc.perform(get("/api/admin/me").cookie(l.session())).andExpect(status().isUnauthorized());
         assertThat(loginRaw("wh.ich", PW).getResponse().getStatus()).isEqualTo(423);
-        assertThat(accessLog(21)).containsExactly("LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD",
-                "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_FAILURE:FAILURE:WRONG_PASSWORD", "LOGIN_SUCCESS:SUCCESS:-",
-                "MFA_FAILURE:FAILURE:MFA_CODE_MISMATCH", "LOGIN_FAILURE:FAILURE:ACCOUNT_LOCKED");
+        assertThat(accessLog(21)).containsExactly("LOGIN_FAILURE:FAILED:WRONG_PASSWORD", "LOGIN_FAILURE:FAILED:WRONG_PASSWORD",
+                "LOGIN_FAILURE:FAILED:WRONG_PASSWORD", "LOGIN_FAILURE:FAILED:WRONG_PASSWORD", "LOGIN_SUCCESS:SUCCESS:-",
+                "MFA_FAILURE:FAILED:MFA_CODE_MISMATCH", "LOGIN_FAILURE:FAILED:ACCOUNT_LOCKED");
     }
 
     @Test
@@ -667,9 +667,9 @@ class AdminAuthTest {
         for (Future<Integer> f : fs) codes.add(f.get(60, TimeUnit.SECONDS));
         pool.shutdown();
         assertThat(codes).containsOnly(401, 423);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', LOGIN_FAIL_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", String.class))
+        assertThat(jdbc.queryForObject("SELECT CONCAT(ADMIN_USER_STATUS_CD, ':', CONSECUTIVE_AUTHENTICATION_FAILURE_CNT) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 21", String.class))
                 .isEqualTo("LOCKED:5");
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21", maxHist)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID > ? AND TARGET_ADMIN_USER_ID = 21", maxHist)).isEqualTo(1);
         List<String> log = accessLog(21);
         assertThat(log).hasSize(n);
         assertThat(log.stream().filter(s -> s.endsWith("WRONG_PASSWORD")).count()).isEqualTo(5);
@@ -740,12 +740,12 @@ class AdminAuthTest {
         mvc.perform(l.with(post("/api/admin/auth/mfa/resend"))).andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("VERIFICATION_TOO_SOON"));
         clock.plusSeconds(61);
         mvc.perform(l.with(post("/api/admin/auth/mfa/resend"))).andExpect(status().isNoContent());
-        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALID_REASON_CD = 'RESENT'", maxCode))
+        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALIDATION_REASON_CD = 'RESENT'", maxCode))
                 .isEqualTo(1);
         clock.plusSeconds(181);
         mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content(json("code", sms.lastCode(phone(21)))))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("ADMIN_MFA_EXPIRED"));
-        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALID_REASON_CD = 'EXPIRED'", maxCode))
+        assertThat(count("SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ? AND TARGET_ID = 21 AND INVALIDATION_REASON_CD = 'EXPIRED'", maxCode))
                 .isEqualTo(1);
     }
 

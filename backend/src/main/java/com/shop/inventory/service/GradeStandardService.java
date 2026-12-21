@@ -111,7 +111,7 @@ public class GradeStandardService {
             n.reasonCd = in.reasonCd();
             n.reasonCn = reasonCn;
             n.reviewDueDt = in.reviewDueDt();
-            n.approvedAdminUserId = approver;
+            n.approvedByAdminUserId = approver;
             n.approvedAt = now();
             mapper.updateEnd(cur.gradeStandardId, n.applyStartDt.minusDays(1), new IdRow(cur.gradeStandardId));
             ActorContext.callAs(Actor.admin(requester), () -> mapper.insertNone(n));

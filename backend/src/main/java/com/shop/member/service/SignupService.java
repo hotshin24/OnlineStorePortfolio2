@@ -9,7 +9,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.MemberPolicy;
 import com.shop.member.domain.ConsentRow;
-import com.shop.member.domain.IdentityVerificationLogRow;
+import com.shop.member.domain.ExternalIdentityLogRow;
 import com.shop.member.domain.LoginAccountRow;
 import com.shop.member.domain.MemberDetailRow;
 import com.shop.member.domain.MemberRow;
@@ -93,10 +93,10 @@ public class SignupService {
     public JoinPreview preview(JoinTicket ticket) {
         if (ticket == null) throw invalid();
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        IdentityVerificationLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
+        ExternalIdentityLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
         if (idv == null || !"SUCCESS".equals(idv.getVerificationResultCd()) || !"JOIN".equals(idv.getVerificationPurposeCd())
-                || idv.getUsedAt() != null || idv.getMemberId() != null
-                || idv.getCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
+                || idv.getVerificationResultUsedAt() != null || idv.getMemberId() != null
+                || idv.getVerificationCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
         Long memberId = members.findIdByCiHash(idv.getCiHash());
         String maskedEmail = null;
         if (memberId != null) {
@@ -140,22 +140,22 @@ public class SignupService {
     public Long linkByIdentity(JoinTicket ticket, SocialJoin social) {
         if (ticket == null) throw invalid();
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        IdentityVerificationLogRow idv = usableJoin(ticket, now);
+        ExternalIdentityLogRow idv = usableJoin(ticket, now);
         Long memberId = members.findIdByCiHash(idv.getCiHash());
         if (memberId == null) return null;
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
-            idv.setUsedAt(now).setMemberId(memberId);
+            idv.setVerificationResultUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
             socials.insertSocialFor(memberId, social, now);
         }
         return memberId;
     }
 
-    private IdentityVerificationLogRow usableJoin(JoinTicket ticket, LocalDateTime now) {
-        IdentityVerificationLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
+    private ExternalIdentityLogRow usableJoin(JoinTicket ticket, LocalDateTime now) {
+        ExternalIdentityLogRow idv = logs.find(ticket.logId(), ticket.occurredAt());
         if (idv == null || !"SUCCESS".equals(idv.getVerificationResultCd()) || !"JOIN".equals(idv.getVerificationPurposeCd())
-                || idv.getUsedAt() != null || idv.getMemberId() != null
-                || idv.getCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
+                || idv.getVerificationResultUsedAt() != null || idv.getMemberId() != null
+                || idv.getVerificationCompletedAt().isBefore(now.minus(props.identityResultValidity()))) throw invalid();
         return idv;
     }
 
@@ -164,7 +164,7 @@ public class SignupService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         LocalDate today = now.toLocalDate();
 
-        IdentityVerificationLogRow idv = usableJoin(ticket, now);
+        ExternalIdentityLogRow idv = usableJoin(ticket, now);
         if (Period.between(ticket.birthDate(), today).getYears() < 14)
             throw new BusinessException(ErrorCode.UNDER_14, "만 14세 미만은 가입할 수 없습니다.");
         checkConsents(cmd.consents());
@@ -196,14 +196,14 @@ public class SignupService {
                     .setMobilePhoneNumberEnc(cipher.encrypt(phone)).setMobilePhoneNumberHash(hasher.hmac(ver, phone))
                     .setMobileCarrierCd(ticket.mobileCarrierCd())
                     .setMemberNameBirthDateHash(hasher.hmac(ver, ticket.name() + "|" + ticket.birthDate().format(YMD)))
-                    .setMemberNameMobilePhoneLastFourDigitsHash(phone == null || phone.length() < 4 ? null
+                    .setMemberNameMobilePhoneNumberLastFourDigitsHash(phone == null || phone.length() < 4 ? null
                             : hasher.hmac(ver, ticket.name() + "|" + phone.substring(phone.length() - 4)))
                     .setHashKeyVer(ver).setBirthMonthDayVal(ticket.birthDate().format(DateTimeFormatter.ofPattern("MMdd")))
                     .setGenderCd(ticket.genderCd()).setForeignerYn(ticket.foreigner() ? "Y" : "N")
-                    .setNicknameNm(blankToNull(cmd.nickname())).setLastIdentityVerifiedAt(idv.getCompletedAt()));
+                    .setNicknameNm(blankToNull(cmd.nickname())).setLastIdentityVerifiedAt(idv.getVerificationCompletedAt()));
             com.shop.member.domain.JoinAttributionRow ja = new com.shop.member.domain.JoinAttributionRow();
             ja.memberId = memberId;
-            ja.joinChannelCd = cmd.channelCd();
+            ja.joinChannelCd = cmd.salesChannelCd();
             ja.joinLoginTypeCd = social == null ? "EMAIL" : social.provider();   // 소셜 로그인 1차 (구현 IM-925 A)
             ja.joinAgeGroupCd = com.shop.member.domain.JoinAttributionRow.ageGroup(Period.between(ticket.birthDate(), today).getYears());
             grades.insertHist(com.shop.member.domain.MemberGradeRows.Hist.of(memberId, null, gradeId, "JOIN", now, null));   // 첫 등급 (구현 IM-671 A)
@@ -212,7 +212,7 @@ public class SignupService {
             if (social == null) {
                 accounts.insert(new LoginAccountRow().setMemberId(memberId).setLoginTypeCd("EMAIL")
                         .setPasswordHash(passwords.encode(cmd.password())).setPasswordChangedAt(now)
-                        .setPasswordChangeNextNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
+                        .setNextPasswordChangeNoticeDt(today.plusDays(props.passwordChangeNoticeCycle().toDays())));
             } else {
                 socials.insertSocialFor(memberId, social, now);
                 if (social.emailVerified()) socials.markEmailVerified(memberId, now);
@@ -221,13 +221,13 @@ public class SignupService {
             for (SignupCommand.ConsentItem c : cmd.consents()) {
                 ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(c.itemCd()).setAgreedYn(c.agreed() ? "Y" : "N")
                         .setTermsVer(termsVer(c)).setConsentChangedAt(now).setConsentPathCd("JOIN")
-                        .setChannelCd(cmd.channelCd()).setRequestIp(cmd.requestIp());
+                        .setSalesChannelCd(cmd.salesChannelCd()).setRequestIp(cmd.requestIp());
                 consents.insert(row);
                 joined.add(new AdConsentNotices.Changed(row, null));
             }
             // 가입 직후 광고 수신 4개의 처리 결과를 한 메시지로 (C-116 A, C-301 A, 구현 IM-534 A): 체크하지 않은 항목은 거부
             adNotices.request(memberId, joined);
-            idv.setUsedAt(now).setMemberId(memberId);
+            idv.setVerificationResultUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();
         }
         return new Created(memberId, m.getMemberNo());

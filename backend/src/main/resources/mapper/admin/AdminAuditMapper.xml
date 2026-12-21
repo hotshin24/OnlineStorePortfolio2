@@ -8,7 +8,7 @@
     <sql id="accessCols">
         a.PII_ACCESS_LOG_ID AS piiAccessLogId, a.ACCESSED_AT AS accessedAt, a.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
         a.ATTEMPTED_LOGIN_ID_VAL AS attemptedLoginId, a.ACCESS_TYPE_CD AS accessTypeCd, a.SCREEN_FUNCTION_CD AS screenFunctionCd,
-        a.ACCESS_REASON_CD AS accessReasonCd, a.ACCESS_REASON_DESC AS accessReasonDesc, a.SUBJECT_TYPE_CD AS subjectTypeCd,
+        a.ACCESS_REASON_CD AS accessReasonCd, a.ACCESS_REASON_CN AS accessReasonCn, a.SUBJECT_TYPE_CD AS subjectTypeCd,
         a.SUBJECT_REF_VAL AS subjectRefVal, a.SUBJECT_CNT AS subjectCnt, a.RESULT_CD AS resultCd, a.FAILURE_REASON_CD AS failureReasonCd
     </sql>
 
@@ -78,7 +78,7 @@
                SUM(a.ACCESS_TYPE_CD = 'DOWNLOAD' AND a.RESULT_CD = 'SUCCESS' AND a.SUBJECT_CNT &gt;= #{bulkCnt}) AS bulkDownloadCnt,
                SUM(a.ACCESS_REASON_CD = 'OTHER') AS otherReasonCnt,
                SUM(a.ACCESS_TYPE_CD IN ('LOGIN_FAILURE', 'MFA_FAILURE')) AS loginFailureCnt,
-               SUM(a.RESULT_CD = 'FAILURE' AND a.FAILURE_REASON_CD = 'NO_PERMISSION') AS noPermissionCnt,
+               SUM(a.RESULT_CD = 'FAILED' AND a.FAILURE_REASON_CD = 'NO_PERMISSION') AS noPermissionCnt,
                SUM(a.ACCESS_TYPE_CD IN ('VIEW', 'UNMASK', 'UPDATE', 'DOWNLOAD', 'DELETE', 'BULK_VIEW') AND a.RESULT_CD = 'SUCCESS') AS piiAccessCnt
           FROM SYS_PII_ACCESS_LOG a
          WHERE a.ACCESSED_AT &gt;= #{from} AND a.ACCESSED_AT &lt; #{to}
@@ -128,7 +128,7 @@
         SELECT j.JOB_CD AS jobCd, j.JOB_NM AS jobNm, j.USE_YN AS useYn,
                COUNT(r.BATCH_RUN_ID) AS runCnt,
                COALESCE(SUM(r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'), 0) AS succeededCnt,
-               COALESCE(SUM(r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIAL_FAILED', 'ABORTED')), 0) AS failedCnt,
+               COALESCE(SUM(r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIALLY_FAILED', 'ABORTED')), 0) AS failedCnt,
                COALESCE(SUM(r.BATCH_RUN_STATUS_CD = 'SKIPPED'), 0) AS skippedCnt,
                COALESCE(SUM(r.SUCCESS_CNT), 0) AS processedCnt,
                COALESCE(SUM(r.FAILURE_CNT), 0) AS failureItemCnt,
@@ -158,15 +158,15 @@
             <if test="f.actionTypeCd != null"> AND l.ACTION_TYPE_CD = #{f.actionTypeCd}</if>
             <if test="f.screenFunctionCd != null"> AND l.SCREEN_FUNCTION_CD = #{f.screenFunctionCd}</if>
             <if test="f.targetTableNm != null"> AND l.TARGET_TABLE_NM = #{f.targetTableNm}</if>
-            <if test="f.targetId != null"> AND l.TARGET_ID = #{f.targetId}</if>
+            <if test="f.targetId != null"> AND l.TARGET_ROW_ID = #{f.targetId}</if>
             <if test="f.resultCd != null"> AND l.RESULT_CD = #{f.resultCd}</if>
         </where>
     </sql>
 
     <sql id="actionCols">
         l.ADMIN_ACTION_LOG_ID AS adminActionLogId, l.LOGGED_AT AS loggedAt, l.ADMIN_USER_ID AS adminUserId, u.ADMIN_NM AS adminNm,
-        l.ACTION_TYPE_CD AS actionTypeCd, l.SCREEN_FUNCTION_CD AS screenFunctionCd, l.TARGET_TABLE_NM AS targetTableNm, l.TARGET_ID AS targetId,
-        l.ACTION_REASON_CD AS actionReasonCd, l.ACTION_REASON_DESC AS actionReasonDesc, l.RESULT_CD AS resultCd
+        l.ACTION_TYPE_CD AS actionTypeCd, l.SCREEN_FUNCTION_CD AS screenFunctionCd, l.TARGET_TABLE_NM AS targetTableNm, l.TARGET_ROW_ID AS targetRowId,
+        l.ACTION_REASON_CD AS actionReasonCd, l.ACTION_REASON_CN AS actionReasonCn, l.RESULT_CD AS resultCd
     </sql>
 
     <select id="countAction" resultType="long">
@@ -194,7 +194,7 @@
         <where>
             c.LOGGED_AT &gt;= #{f.from} AND c.LOGGED_AT &lt; #{f.to}
             <if test="f.targetTableNm != null"> AND c.TARGET_TABLE_NM = #{f.targetTableNm}</if>
-            <if test="f.targetId != null"> AND c.TARGET_ID = #{f.targetId}</if>
+            <if test="f.targetId != null"> AND c.TARGET_ROW_ID = #{f.targetId}</if>
             <if test="f.changedColumn != null"> AND #{f.changedColumn} MEMBER OF (c.CHANGED_COLUMN_JSON)</if>
             <if test="f.adminActionLogId != null"> AND c.ADMIN_ACTION_LOG_ID = #{f.adminActionLogId}</if>
             <if test="f.changeChannelCd != null"> AND c.CHANGE_CHANNEL_CD = #{f.changeChannelCd}</if>
@@ -203,7 +203,7 @@
 
     <!-- 목록에는 값을 넣지 않는다 (구현 IM-524 A) -->
     <sql id="changeCols">
-        c.DATA_CHANGE_LOG_ID AS dataChangeLogId, c.LOGGED_AT AS loggedAt, c.TARGET_TABLE_NM AS targetTableNm, c.TARGET_ID AS targetId,
+        c.DATA_CHANGE_LOG_ID AS dataChangeLogId, c.LOGGED_AT AS loggedAt, c.TARGET_TABLE_NM AS targetTableNm, c.TARGET_ROW_ID AS targetRowId,
         CAST(c.CHANGED_COLUMN_JSON AS CHAR) AS changedColumnJson, c.CHANGE_CHANNEL_CD AS changeChannelCd, c.ADMIN_ACTION_LOG_ID AS adminActionLogId,
         c.CREATED_BY_TYPE_CD AS changedByTypeCd, c.CREATED_BY AS changedBy
     </sql>
@@ -222,7 +222,7 @@
 
     <select id="findChangeDetail" resultType="map">
         SELECT <include refid="changeCols"/>, CAST(c.BEFORE_VALUE_JSON AS CHAR) AS beforeValueJson, CAST(c.AFTER_VALUE_JSON AS CHAR) AS afterValueJson,
-               c.CHANGE_REASON_DESC AS changeReasonDesc
+               c.CHANGE_REASON_CN AS changeReasonCn
           FROM SYS_DATA_CHANGE_LOG c
          WHERE c.DATA_CHANGE_LOG_ID = #{id}
     </select>

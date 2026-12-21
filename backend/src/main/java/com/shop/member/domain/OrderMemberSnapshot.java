@@ -20,8 +20,8 @@ public class OrderMemberSnapshot {
     public String gradeCd;
     public Integer gradeOrderSn;
     public BigDecimal discountRt;
-    public BigDecimal pointAccumulationRt;
-    public String freeShippingYn;
-    public Integer monthlyFreeReturnExchangeCnt;
+    public BigDecimal pointEarnRt;
+    public String freeDeliveryYn;
+    public Integer monthlyFreeReturnExchangeLimitCnt;
     public String earlyAccessYn;
 }

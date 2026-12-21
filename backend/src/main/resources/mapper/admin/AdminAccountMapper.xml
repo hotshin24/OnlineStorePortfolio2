@@ -5,7 +5,7 @@
 
     <insert id="insertUser" useGeneratedKeys="true" keyProperty="adminUserId">
         INSERT INTO SYS_ADMIN_USER (LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,
-               MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, LOGIN_FAIL_CNT,
+               MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{loginId}, #{employeeNo}, #{adminNm}, 'PENDING', #{statusChangedAt}, #{mobilePhoneNumberEnc},
                 #{mobilePhoneNumberHash}, #{emailEnc}, #{emailHash}, #{hashKeyVer}, #{passwordHash}, #{passwordChangedAt}, 0,
@@ -14,7 +14,7 @@
 
     <sql id="userCols">
         ADMIN_USER_ID, LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, LOCK_REASON_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,
-        MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_AT, PII_RETENTION_BASE_DT,
+        MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, PII_RETENTION_BASE_DT,
         PII_PURGED_AT, CREATED_AT
     </sql>
 
@@ -34,7 +34,7 @@
 
     <update id="updateStatus">
         UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = #{adminUserStatusCd}, LOCK_REASON_CD = #{lockReasonCd},
-               STATUS_CHANGED_AT = #{statusChangedAt}, LOGIN_FAIL_CNT = #{loginFailCnt},
+               STATUS_CHANGED_AT = #{statusChangedAt}, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = #{consecutiveAuthenticationFailureCnt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
     </update>
@@ -50,7 +50,7 @@
     <update id="resetPassword">
         UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = #{passwordHash}, PASSWORD_CHANGED_AT = #{passwordChangedAt},
                PREVIOUS_PASSWORD_HASH_JSON = #{previousPasswordHashJson}, ADMIN_USER_STATUS_CD = 'PENDING', LOCK_REASON_CD = NULL,
-               STATUS_CHANGED_AT = #{statusChangedAt}, LOGIN_FAIL_CNT = 0,
+               STATUS_CHANGED_AT = #{statusChangedAt}, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = #{expectStatusCd}
     </update>
@@ -65,7 +65,7 @@
     <select id="findUsers" resultType="map">
         SELECT ADMIN_USER_ID AS adminUserId, LOGIN_ID AS loginId, EMPLOYEE_NO AS employeeNo, ADMIN_NM AS adminNm,
                ADMIN_USER_STATUS_CD AS adminUserStatusCd, LOCK_REASON_CD AS lockReasonCd, LAST_LOGIN_AT AS lastLoginAt, CREATED_AT AS createdAt,
-               (SELECT GROUP_CONCAT(r.ROLE_NM ORDER BY r.ROLE_ID SEPARATOR ', ') FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+               (SELECT GROUP_CONCAT(r.ROLE_NM ORDER BY r.ADMIN_ROLE_ID SEPARATOR ', ') FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
                  WHERE ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= NOW(6)
                    AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; NOW(6))) AS roleNms
           FROM SYS_ADMIN_USER u
@@ -78,7 +78,7 @@
 
     <!-- 발급·부여 고를 값 (구현 IM-724 A, 관리자 11·13·14와 같은 방식): 사용 중 역할·창고·브랜드 -->
     <select id="findRoleOptions" resultType="map">
-        SELECT ROLE_ID AS roleId, ROLE_CD AS roleCd, ROLE_NM AS roleNm FROM SYS_ADMIN_ROLE WHERE USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY ROLE_ID
+        SELECT ADMIN_ROLE_ID AS adminRoleId, ROLE_CD AS roleCd, ROLE_NM AS roleNm FROM SYS_ADMIN_ROLE WHERE USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY ADMIN_ROLE_ID
     </select>
 
     <select id="findWarehouseOptions" resultType="map">
@@ -87,7 +87,7 @@
     </select>
 
     <select id="findBrandOptions" resultType="map">
-        SELECT BRAND_ID AS brandId, BRAND_CD AS brandCd, BRAND_NM AS brandNm, BRAND_KIND_CD AS brandKindCd FROM PRD_BRAND
+        SELECT BRAND_ID AS brandId, BRAND_CD AS brandCd, BRAND_NM AS brandNm, BRAND_TYPE_CD AS brandTypeCd FROM PRD_BRAND
          WHERE USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY COALESCE(PARENT_BRAND_ID, BRAND_ID), BRAND_ID
     </select>
 
@@ -95,18 +95,18 @@
         SELECT ADMIN_USER_ID AS adminUserId, LOGIN_ID AS loginId, EMPLOYEE_NO AS employeeNo, ADMIN_NM AS adminNm,
                ADMIN_USER_STATUS_CD AS adminUserStatusCd, LOCK_REASON_CD AS lockReasonCd, STATUS_CHANGED_AT AS statusChangedAt,
                MOBILE_PHONE_NUMBER_ENC AS mobilePhoneNumberEnc, EMAIL_ENC AS emailEnc, PASSWORD_CHANGED_AT AS passwordChangedAt,
-               LOGIN_FAIL_CNT AS loginFailCnt, LAST_LOGIN_FAIL_AT AS lastLoginFailAt, LAST_LOGIN_AT AS lastLoginAt,
+               CONSECUTIVE_AUTHENTICATION_FAILURE_CNT AS consecutiveAuthenticationFailureCnt, LAST_AUTHENTICATION_FAILED_AT AS lastAuthenticationFailedAt, LAST_LOGIN_AT AS lastLoginAt,
                PII_RETENTION_END_DT AS piiRetentionEndDt, PII_PURGED_AT AS piiPurgedAt, CREATED_AT AS createdAt
           FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
     </select>
 
     <select id="findUserRoles" resultType="map">
-        SELECT ur.ADMIN_USER_ROLE_ID AS adminUserRoleId, ur.ROLE_ID AS roleId, r.ROLE_CD AS roleCd, r.ROLE_NM AS roleNm,
+        SELECT ur.ADMIN_USER_ROLE_ID AS adminUserRoleId, ur.ADMIN_ROLE_ID AS adminRoleId, r.ROLE_CD AS roleCd, r.ROLE_NM AS roleNm,
                ur.VALID_FROM_AT AS validFromAt, ur.VALID_TO_AT AS validToAt, ur.GRANTED_BY_ADMIN_USER_ID AS grantedByAdminUserId,
-               ur.REVOKED_AT AS revokedAt, ur.REVOKED_BY_ADMIN_USER_ID AS revokedByAdminUserId, ur.REVOKE_REASON_CD AS revokeReasonCd,
-               ur.REVOKE_REASON_CN AS revokeReasonCn,
+               ur.REVOKED_AT AS revokedAt, ur.REVOKED_BY_ADMIN_USER_ID AS revokedByAdminUserId, ur.REVOCATION_REASON_CD AS revocationReasonCd,
+               ur.REVOCATION_REASON_CN AS revocationReasonCn,
                (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = ur.GRANTED_BY_ADMIN_USER_ID) AS grantedByAdminNm
-          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+          FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
          WHERE ur.ADMIN_USER_ID = #{adminUserId} ORDER BY ur.ADMIN_USER_ROLE_ID
     </select>
 
@@ -114,7 +114,7 @@
         SELECT ADMIN_USER_SCOPE_ID AS adminUserScopeId, SCOPE_TYPE_CD AS scopeTypeCd, ALL_TARGET_YN AS allTargetYn,
                WAREHOUSE_ID AS warehouseId, BRAND_ID AS brandId, VALID_FROM_AT AS validFromAt, VALID_TO_AT AS validToAt,
                GRANTED_BY_ADMIN_USER_ID AS grantedByAdminUserId, REVOKED_AT AS revokedAt, REVOKED_BY_ADMIN_USER_ID AS revokedByAdminUserId,
-               REVOKE_REASON_CD AS revokeReasonCd, REVOKE_REASON_CN AS revokeReasonCn,
+               REVOCATION_REASON_CD AS revocationReasonCd, REVOCATION_REASON_CN AS revocationReasonCn,
                (SELECT CONCAT(w.WAREHOUSE_CD, ' ', w.WAREHOUSE_NM) FROM SCM_WAREHOUSE w WHERE w.WAREHOUSE_ID = s.WAREHOUSE_ID) AS warehouseNm,
                (SELECT b.BRAND_NM FROM PRD_BRAND b WHERE b.BRAND_ID = s.BRAND_ID) AS brandNm,
                (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = s.GRANTED_BY_ADMIN_USER_ID) AS grantedByAdminNm
@@ -122,25 +122,25 @@
     </select>
 
     <select id="findHists" resultType="map">
-        SELECT PERMISSION_CHANGE_HIST_ID AS permissionChangeHistId, PERMISSION_CHANGE_TYPE_CD AS permissionChangeTypeCd,
-               PROCESSED_AT AS processedAt, ROLE_ID AS roleId, ADMIN_USER_ROLE_ID AS adminUserRoleId, SCOPE_TYPE_CD AS scopeTypeCd,
+        SELECT ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID AS adminAccessRightChangeHistId, ACCESS_RIGHT_CHANGE_TYPE_CD AS accessRightChangeTypeCd,
+               PROCESSED_AT AS processedAt, ADMIN_ROLE_ID AS adminRoleId, ADMIN_USER_ROLE_ID AS adminUserRoleId, SCOPE_TYPE_CD AS scopeTypeCd,
                ALL_TARGET_YN AS allTargetYn, WAREHOUSE_ID AS warehouseId, BRAND_ID AS brandId, ADMIN_USER_SCOPE_ID AS adminUserScopeId,
-               BEFORE_VALUE_JSON AS beforeValueJson, AFTER_VALUE_JSON AS afterValueJson, PERMISSION_CHANGE_REASON_CD AS reasonCd,
-               PERMISSION_CHANGE_REASON_CN AS reasonCn, PROCESSED_BY_ADMIN_USER_ID AS processedByAdminUserId,
+               BEFORE_VALUE_JSON AS beforeValueJson, AFTER_VALUE_JSON AS afterValueJson, ACCESS_RIGHT_CHANGE_REASON_CD AS reasonCd,
+               ACCESS_RIGHT_CHANGE_REASON_CN AS reasonCn, PROCESSED_BY_ADMIN_USER_ID AS processedByAdminUserId,
                (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = h.PROCESSED_BY_ADMIN_USER_ID) AS processedByAdminNm,
-               (SELECT r.ROLE_NM FROM SYS_ADMIN_ROLE r WHERE r.ROLE_ID = h.ROLE_ID) AS roleNm,
+               (SELECT r.ROLE_NM FROM SYS_ADMIN_ROLE r WHERE r.ADMIN_ROLE_ID = h.ADMIN_ROLE_ID) AS roleNm,
                (SELECT CONCAT(w.WAREHOUSE_CD, ' ', w.WAREHOUSE_NM) FROM SCM_WAREHOUSE w WHERE w.WAREHOUSE_ID = h.WAREHOUSE_ID) AS warehouseNm,
                (SELECT b.BRAND_NM FROM PRD_BRAND b WHERE b.BRAND_ID = h.BRAND_ID) AS brandNm
-          FROM SYS_ADMIN_PERMISSION_CHANGE_HIST h WHERE TARGET_ADMIN_USER_ID = #{adminUserId}
-         ORDER BY PROCESSED_AT DESC, PERMISSION_CHANGE_HIST_ID DESC LIMIT #{limit}
+          FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST h WHERE TARGET_ADMIN_USER_ID = #{adminUserId}
+         ORDER BY PROCESSED_AT DESC, ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID DESC LIMIT #{limit}
     </select>
 
     <select id="findRole" resultType="com.shop.admin.domain.AdminAccountRows$Role">
-        SELECT ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ROLE_ID = #{roleId}
+        SELECT ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ADMIN_ROLE_ID = #{adminRoleId}
     </select>
 
     <select id="findRoleForShare" resultType="com.shop.admin.domain.AdminAccountRows$Role">
-        SELECT ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ROLE_ID = #{roleId} FOR SHARE
+        SELECT ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, USE_YN, DELETED_AT FROM SYS_ADMIN_ROLE WHERE ADMIN_ROLE_ID = #{adminRoleId} FOR SHARE
     </select>
 
     <select id="countWarehouse" resultType="int">SELECT COUNT(*) FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID = #{warehouseId} AND DELETED_AT IS NULL</select>
@@ -148,41 +148,41 @@
     <select id="countBrand" resultType="int">SELECT COUNT(*) FROM PRD_BRAND WHERE BRAND_ID = #{brandId}</select>
 
     <select id="countEffectiveRoleCd" resultType="int">
-        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
          WHERE ur.ADMIN_USER_ID = #{adminUserId} AND r.ROLE_CD = #{roleCd} AND ur.REVOKED_AT IS NULL
            AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
     </select>
 
     <!-- 관리자-역할 -->
     <insert id="insertUserRole" useGeneratedKeys="true" keyProperty="adminUserRoleId">
-        INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, VALID_TO_AT, GRANTED_BY_ADMIN_USER_ID,
+        INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, VALID_TO_AT, GRANTED_BY_ADMIN_USER_ID,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{adminUserId}, #{roleId}, #{validFromAt}, #{validToAt}, #{grantedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        VALUES (#{adminUserId}, #{adminRoleId}, #{validFromAt}, #{validToAt}, #{grantedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <sql id="roleCols">
-        ur.ADMIN_USER_ROLE_ID, ur.ADMIN_USER_ID, ur.ROLE_ID, r.ROLE_CD, ur.VALID_FROM_AT, ur.VALID_TO_AT, ur.GRANTED_BY_ADMIN_USER_ID,
-        ur.REVOKED_AT, ur.REVOKED_BY_ADMIN_USER_ID, ur.REVOKE_REASON_CD, ur.REVOKE_REASON_CN
+        ur.ADMIN_USER_ROLE_ID, ur.ADMIN_USER_ID, ur.ADMIN_ROLE_ID, r.ROLE_CD, ur.VALID_FROM_AT, ur.VALID_TO_AT, ur.GRANTED_BY_ADMIN_USER_ID,
+        ur.REVOKED_AT, ur.REVOKED_BY_ADMIN_USER_ID, ur.REVOCATION_REASON_CD, ur.REVOCATION_REASON_CN
     </sql>
 
     <select id="lockUserRole" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
-        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
          WHERE ur.ADMIN_USER_ROLE_ID = #{adminUserRoleId} FOR UPDATE OF ur
     </select>
 
     <select id="findOpenUserRole" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
-        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
-         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ROLE_ID = #{roleId} AND ur.REVOKED_AT IS NULL
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
+         WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ADMIN_ROLE_ID = #{adminRoleId} AND ur.REVOKED_AT IS NULL
     </select>
 
     <select id="lockOpenUserRoles" resultType="com.shop.admin.domain.AdminAccountRows$UserRole">
-        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_USER_ROLE ur JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
          WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL ORDER BY ur.ADMIN_USER_ROLE_ID FOR UPDATE OF ur
     </select>
 
     <update id="revokeUserRole">
         UPDATE SYS_ADMIN_USER_ROLE SET REVOKED_AT = #{revokedAt}, REVOKED_BY_ADMIN_USER_ID = #{revokedByAdminUserId},
-               REVOKE_REASON_CD = #{revokeReasonCd}, REVOKE_REASON_CN = #{revokeReasonCn},
+               REVOCATION_REASON_CD = #{revocationReasonCd}, REVOCATION_REASON_CN = #{revocationReasonCn},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_ROLE_ID = #{adminUserRoleId} AND REVOKED_AT IS NULL
     </update>
@@ -203,7 +203,7 @@
 
     <sql id="scopeCols">
         ADMIN_USER_SCOPE_ID, ADMIN_USER_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, VALID_FROM_AT, VALID_TO_AT,
-        GRANTED_BY_ADMIN_USER_ID, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, REVOKE_REASON_CD, REVOKE_REASON_CN
+        GRANTED_BY_ADMIN_USER_ID, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, REVOCATION_REASON_CD, REVOCATION_REASON_CN
     </sql>
 
     <select id="lockUserScope" resultType="com.shop.admin.domain.AdminAccountRows$UserScope">
@@ -224,7 +224,7 @@
 
     <update id="revokeUserScope">
         UPDATE SYS_ADMIN_USER_SCOPE SET REVOKED_AT = #{revokedAt}, REVOKED_BY_ADMIN_USER_ID = #{revokedByAdminUserId},
-               REVOKE_REASON_CD = #{revokeReasonCd}, REVOKE_REASON_CN = #{revokeReasonCn},
+               REVOCATION_REASON_CD = #{revocationReasonCd}, REVOCATION_REASON_CN = #{revocationReasonCn},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_SCOPE_ID = #{adminUserScopeId} AND REVOKED_AT IS NULL
     </update>
@@ -235,14 +235,14 @@
          WHERE ADMIN_USER_SCOPE_ID = #{adminUserScopeId} AND REVOKED_AT IS NULL
     </update>
 
-    <insert id="insertHist" useGeneratedKeys="true" keyProperty="permissionChangeHistId">
-        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ROLE_ID, PERMISSION_ID,
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="adminAccessRightChangeHistId">
+        INSERT INTO SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST (ACCESS_RIGHT_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ADMIN_ROLE_ID, ADMIN_PERMISSION_ID,
                ADMIN_USER_ROLE_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, ADMIN_USER_SCOPE_ID, BEFORE_VALUE_JSON,
-               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, PERMISSION_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
+               AFTER_VALUE_JSON, ACCESS_RIGHT_CHANGE_REASON_CD, ACCESS_RIGHT_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{roleId}, #{permissionId},
+        VALUES (#{accessRightChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{adminRoleId}, #{adminPermissionId},
                 #{adminUserRoleId}, #{scopeTypeCd}, #{allTargetYn}, #{warehouseId}, #{brandId}, #{adminUserScopeId}, #{beforeValueJson},
-                #{afterValueJson}, #{permissionChangeReasonCd}, #{permissionChangeReasonCn}, #{processedByAdminUserId},
+                #{afterValueJson}, #{accessRightChangeReasonCd}, #{accessRightChangeReasonCn}, #{processedByAdminUserId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 

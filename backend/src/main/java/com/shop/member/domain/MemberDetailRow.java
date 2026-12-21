@@ -12,7 +12,7 @@ public class MemberDetailRow extends Audited {
     private byte[] mobilePhoneNumberHash;
     private String mobileCarrierCd;
     private byte[] memberNameBirthDateHash;
-    private byte[] memberNameMobilePhoneLastFourDigitsHash;
+    private byte[] memberNameMobilePhoneNumberLastFourDigitsHash;
     private String hashKeyVer;
     private String birthMonthDayVal;
     private String genderCd;
@@ -36,8 +36,8 @@ public class MemberDetailRow extends Audited {
     public MemberDetailRow setMobileCarrierCd(String v) { this.mobileCarrierCd = v; return this; }
     public byte[] getMemberNameBirthDateHash() { return memberNameBirthDateHash; }
     public MemberDetailRow setMemberNameBirthDateHash(byte[] v) { this.memberNameBirthDateHash = v; return this; }
-    public byte[] getMemberNameMobilePhoneLastFourDigitsHash() { return memberNameMobilePhoneLastFourDigitsHash; }
-    public MemberDetailRow setMemberNameMobilePhoneLastFourDigitsHash(byte[] v) { this.memberNameMobilePhoneLastFourDigitsHash = v; return this; }
+    public byte[] getMemberNameMobilePhoneNumberLastFourDigitsHash() { return memberNameMobilePhoneNumberLastFourDigitsHash; }
+    public MemberDetailRow setMemberNameMobilePhoneNumberLastFourDigitsHash(byte[] v) { this.memberNameMobilePhoneNumberLastFourDigitsHash = v; return this; }
     public String getHashKeyVer() { return hashKeyVer; }
     public MemberDetailRow setHashKeyVer(String v) { this.hashKeyVer = v; return this; }
     public String getBirthMonthDayVal() { return birthMonthDayVal; }

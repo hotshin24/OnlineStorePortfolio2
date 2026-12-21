@@ -68,14 +68,14 @@ public class AdminPaymentQueryService {
             new Col("PAYMENT_PURPOSE_CD", "결제 용도", PAY), new Col("PAYMENT_DISPLAY_STATUS_CD", "결제 상태 (취소 포함)", PAY),
             new Col("PAYMENT_STATUS_CD", "승인 상태", PAY), new Col("PAYMENT_FAILURE_REASON_CD", "실패 사유", PAY), new Col("ABNORMAL_APPROVAL_YN", "이상 승인"),
             new Col("PAYMENT_METHOD_CD", "결제 수단", PAY), new Col("PG_CD", "결제 대행사"), new Col("REQUEST_AMT", "요청 금액"),
-            new Col("APPROVED_AMT", "승인 금액"), new Col("CANCELED_AMT", "취소 금액"), new Col("CANCEL_PENDING_AMT", "취소 처리 중 금액"),
-            new Col("CANCELABLE_AMT", "취소 가능 잔액"), new Col("CREATED_AT", "결제 생성 일시"), new Col("APPROVED_AT", "승인 일시"),
+            new Col("APPROVED_AMT", "승인 금액"), new Col("PG_CANCELED_AMT", "취소 금액"), new Col("REFUND_PENDING_AMT", "환불 처리 중 금액"),
+            new Col("REFUNDABLE_AMT", "환불 가능 잔액"), new Col("CREATED_AT", "결제 생성 일시"), new Col("APPROVED_AT", "승인 일시"),
             new Col("FAILED_AT", "실패 일시"), new Col("EXPIRED_AT", "만료 일시"), new Col("MANUAL_CHECK_REQUIRED_YN", "예외 수동 처리"),
             new Col("MANUAL_CHECK_REASON_CD", "예외 사유", "PAY_PAYMENT_PROCESSING"), new Col("MANUAL_CHECK_RESOLVED_AT", "예외 완료 일시")));
     static final AdminExcelExporter.Sheet REFUND_SHEET = new AdminExcelExporter.Sheet("PAY_PAYMENT", "refund_request", List.of(
             new Col("REFUND_REQUEST_ID", "환불 요청 번호"), new Col("ORDER_NO", "주문번호"), new Col("TARGET_PAYMENT_NO", "대상 결제번호"),
             new Col("PAYMENT_REFUND_REASON_CD", "환불 사유", REFUND), new Col("REFUND_REQUEST_STATUS_CD", "처리 상태", REFUND),
-            new Col("REFUND_HOLD_REASON_CD", "보류 사유", REFUND), new Col("REFUND_TOTAL_AMT", "환불 금액 합계"), new Col("PG_REFUND_AMT", "PG 환불 금액"),
+            new Col("REFUND_HOLD_REASON_CD", "보류 사유", REFUND), new Col("REFUND_TOTAL_AMT", "환불 금액 합계"), new Col("PAYMENT_REFUND_AMT", "PG 환불 금액"),
             new Col("POINT_RESTORE_AMT", "적립금 복원"), new Col("DEPOSIT_RESTORE_AMT", "예치금 복원"), new Col("PAYMENT_REFUND_COMPLETED_AMT", "환불 완료 금액"),
             new Col("REQUESTED_AT", "요청 일시"), new Col("REFUND_BASE_DT", "기산일"), new Col("REFUND_DUE_DT", "환급 기한"),
             new Col("COMPLETED_AT", "완료 일시"), new Col("REFUND_HOLD_STARTED_AT", "보류 시작 일시")));

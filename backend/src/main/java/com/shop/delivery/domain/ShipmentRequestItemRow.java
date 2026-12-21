@@ -6,13 +6,13 @@ import com.shop.common.persistence.Audited;
 public class ShipmentRequestItemRow extends Audited {
     public Long shipmentRequestItemId;
     public long shipmentRequestId;
-    public String requestReasonCd;
+    public String shipmentRequestReasonCd;
     public Long orderItemId;
     public Long skuId;
     /** 재발송: 원래 운송장·원래 요청 상품(복합 FK → 운송장 상품 PK)과 재발송 근거 (DC-47 B, DC-106 A) */
-    public Long originalWaybillId;
+    public Long originalShipmentWaybillId;
     public Long originalShipmentRequestItemId;
-    public String reshipBasisCd;
+    public String reshipmentBasisCd;
     public String bundleDeliveryYn;
     public int requestQty;
     public int packedTotalQty;

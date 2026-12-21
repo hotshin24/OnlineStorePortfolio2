@@ -23,7 +23,7 @@ public class PgSettingRow extends Audited implements Cloneable {
     public String settlementMethodCd;
     public String cardMerchantNo;
     public String pgCodeGroupCd;
-    public String pgCodeVal;
+    public String pgCodeRawVal;
     public String standardCodeVal;
     public String outboundUseYn;
     public String settingMemoCn;

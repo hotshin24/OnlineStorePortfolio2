@@ -36,21 +36,21 @@
     <update id="updateStyleSaleStatus">
         UPDATE PRD_STYLE
            SET SALE_STATUS_CD = #{toCd}, DISCONTINUED_AT = #{discontinuedAt}, DISCONTINUATION_REASON_CD = #{discontinuationReasonCd},
-               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+               ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
          WHERE STYLE_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
     </update>
 
     <update id="updateColorSaleStatus">
         UPDATE PRD_STYLE_COLOR
            SET SALE_STATUS_CD = #{toCd}, SALE_STATUS_CHANGED_AT = #{at}, DISCONTINUED_AT = #{discontinuedAt},
-               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
          WHERE STYLE_COLOR_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
     </update>
 
     <update id="updateSkuSaleStatus">
         UPDATE PRD_SKU
            SET SALE_STATUS_CD = #{toCd}, SALE_STATUS_CHANGED_AT = #{at}, DISCONTINUED_AT = #{discontinuedAt},
-               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+               DISCONTINUATION_REASON_CD = #{discontinuationReasonCd}, ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
          WHERE SKU_ID = #{id} AND SALE_STATUS_CD = #{fromCd}
     </update>
 
@@ -58,15 +58,15 @@
          가격 행은 판매가·추가 금액 행을 정가 행보다 먼저 철회한다 (정가를 먼저 빼면 PC-287 A 검사에 걸림), 복귀 행은 특가와 함께 빠지므로 맨 뒤 -->
     <update id="dropStyle">
         UPDATE PRD_STYLE
-           SET STYLE_STAGE_CD = 'DROPPED', PRE_LAUNCH_DROPPED_AT = #{at}, PRE_LAUNCH_DROP_REASON_CD = #{reasonCd},
+           SET STYLE_STAGE_CD = 'PRE_LAUNCH_CANCELED', PRE_LAUNCH_CANCELED_AT = #{at}, PRE_LAUNCH_CANCEL_REASON_CD = #{reasonCd},
                <if test="cancelInspection">REGISTRATION_STATUS_CD = 'DRAFT',</if>
-               ROW_VERSION_NO = ROW_VERSION_NO + 1, <include refid="setUpdated"/>
+               ROW_VER = ROW_VER + 1, <include refid="setUpdated"/>
          WHERE STYLE_ID = #{styleId} AND STYLE_STAGE_CD = #{fromStageCd} AND FIRST_REGISTRATION_APPROVED_AT IS NULL
     </update>
 
     <select id="findWaitingPriceHists" resultType="map">
         SELECT PRICE_HIST_ID, PRICE_CHANGE_REASON_CD FROM PRD_PRICE_HIST
-         WHERE STYLE_ID = #{styleId} AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL
+         WHERE STYLE_ID = #{styleId} AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL
          ORDER BY (PRICE_CHANGE_REASON_CD = 'RESTORE'), (PRICE_ROW_TYPE_CD = 'LIST_PRICE'), PRICE_HIST_ID
     </select>
 
@@ -82,7 +82,7 @@
     <!-- 다른 업무 행: 가격 이력·표시 내용 이력·쓴 적이 있는 재고 현재고(SKU 등록 때 생긴 수량 0 행은 함께 지움, 구현 IM-620 A)·주문 상품·출고 요청 상품·판매 일 집계·이 스타일을 원래 스타일로 가리키는 스타일·이 스타일 SKU를 구성품으로 쓰는 다른 세트 -->
     <select id="countBlockingRefs" resultType="map">
         SELECT (SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = #{styleId}) AS PRICE_HIST,
-               (SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = #{styleId}) AS DISPLAY_CONTENT_HIST,
+               (SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = #{styleId}) AS DISPLAY_CONTENT_HIST,
                (SELECT COUNT(*) FROM INV_STOCK st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
                  WHERE c.STYLE_ID = #{styleId}
                    AND (st.PHYSICAL_TOTAL_QTY &lt;&gt; 0 OR st.RESERVED_QTY &lt;&gt; 0 OR st.ALLOCATED_QTY &lt;&gt; 0
@@ -94,7 +94,7 @@
                (SELECT COUNT(*) FROM ORD_ORDER_ITEM WHERE STYLE_ID = #{styleId}) AS ORDER_ITEM,
                (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN PRD_SKU k ON k.SKU_ID = ri.SKU_ID
                   JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = #{styleId}) AS SHIPMENT_REQUEST_ITEM,
-               (SELECT COUNT(*) FROM PRD_SALES_DAILY_STAT WHERE STYLE_ID = #{styleId}) AS SALES_DAILY_STAT,
+               (SELECT COUNT(*) FROM PRD_SKU_SALES_DAILY_STAT WHERE STYLE_ID = #{styleId}) AS SALES_DAILY_STAT,
                (SELECT COUNT(*) FROM PRD_STYLE WHERE ORIGINAL_STYLE_ID = #{styleId}) AS DERIVED_STYLE,
                (SELECT COUNT(*) FROM PRD_SET_COMPONENT sc
                   JOIN PRD_SKU k ON k.SKU_ID = sc.COMPONENT_SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
@@ -136,10 +136,10 @@
         DELETE FROM PRD_STYLE WHERE STYLE_ID = #{styleId} AND FIRST_REGISTRATION_APPROVED_AT IS NULL
     </delete>
 
-    <insert id="insertReserved" useGeneratedKeys="true" keyProperty="reservedKeyId">
-        INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+    <insert id="insertReserved" useGeneratedKeys="true" keyProperty="retiredKeyId">
+        INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{reservedKeyTypeCd}, #{reservedKeyVal}, #{sourceTableNm}, #{sourceRowId}, #{reserveReasonCd}, #{sourceCreatedAt},
+        VALUES (#{retiredKeyTypeCd}, #{retiredKeyVal}, #{sourceTableNm}, #{sourceRowId}, #{retirementReasonCd}, #{sourceCreatedAt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -186,11 +186,11 @@
         INSERT INTO PRD_SET_COMPONENT (SET_SKU_ID, COMPONENT_SKU_ID, COMPONENT_QTY, PIECE_SN, COMPONENT_ROLE_CD, BREAKDOWN_LABEL_ACTION_CD,
                                        BREAKDOWN_LABEL_POSITION_CN, REPACK_LABEL_ACTION_CD, BREAKDOWN_WORK_SORT_SN, REPACK_WORK_SORT_SN,
                                        BREAKDOWN_WORK_INSTRUCTION_CN, REPACK_WORK_INSTRUCTION_CN, COMPONENT_DISPLAY_NM, COMPONENT_DISPLAY_SORT_SN,
-                                       COMPONENT_PURCHASE_LINK_YN, SET_PURCHASE_LINK_YN, COMPONENT_PREVIEW_MEDIA_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                       COMPONENT_PURCHASE_LINK_YN, SET_PURCHASE_LINK_YN, COMPONENT_PREVIEW_STYLE_MEDIA_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{setSkuId}, #{componentSkuId}, #{componentQty}, #{pieceSn}, #{componentRoleCd}, #{breakdownLabelActionCd},
                 #{breakdownLabelPositionCn}, #{repackLabelActionCd}, #{breakdownWorkSortSn}, #{repackWorkSortSn},
                 #{breakdownWorkInstructionCn}, #{repackWorkInstructionCn}, #{componentDisplayNm}, #{componentDisplaySortSn},
-                #{componentPurchaseLinkYn}, #{setPurchaseLinkYn}, #{componentPreviewMediaId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{componentPurchaseLinkYn}, #{setPurchaseLinkYn}, #{componentPreviewStyleMediaId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="updateComponent">
@@ -201,7 +201,7 @@
                BREAKDOWN_WORK_INSTRUCTION_CN = #{breakdownWorkInstructionCn}, REPACK_WORK_INSTRUCTION_CN = #{repackWorkInstructionCn},
                COMPONENT_DISPLAY_NM = #{componentDisplayNm}, COMPONENT_DISPLAY_SORT_SN = #{componentDisplaySortSn},
                COMPONENT_PURCHASE_LINK_YN = #{componentPurchaseLinkYn}, SET_PURCHASE_LINK_YN = #{setPurchaseLinkYn},
-               COMPONENT_PREVIEW_MEDIA_ID = #{componentPreviewMediaId},
+               COMPONENT_PREVIEW_STYLE_MEDIA_ID = #{componentPreviewStyleMediaId},
                <if test="clearVerification">VERIFIED_AT = NULL, VERIFIED_BY_ADMIN_USER_ID = NULL,</if>
                <include refid="setUpdated"/>
          WHERE SET_SKU_ID = #{setSkuId} AND COMPONENT_SKU_ID = #{componentSkuId}

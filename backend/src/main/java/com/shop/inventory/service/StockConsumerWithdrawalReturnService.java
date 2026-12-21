@@ -16,17 +16,17 @@ import java.util.List;
  * 1차 고객 철회 반품의 재고 입고 (재고 IC-544 A, 주문 OC-371 A, 구현 IM-391 A). 호출자(관리자 반품 확인) 트랜잭션 안에서 부른다.
  * <ul>
  *   <li>넣을 현재고: 그 주문 상품을 내보낸 출고의 창고, 같은 SKU 행. 행이 없으면 409(현재고는 재고 쪽에서 만든다).</li>
- *   <li>원장 사유 CUSTOMER_WITHDRAWAL_RETURN, 정상·불량 +, 처리 칸 출고 SHIPMENT_ID,
+ *   <li>원장 사유 CONSUMER_WITHDRAWAL_RETURN, 정상·불량 +, 처리 칸 출고 SHIPMENT_ID,
  *       키 WITHDRAW_RETURN:{주문 상품 ID}:{순번}:{현재고 ID}.</li>
  * </ul>
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
-public class StockWithdrawalService {
+public class StockConsumerWithdrawalReturnService {
 
     private final StockMapper mapper;
 
-    public StockWithdrawalService(StockMapper mapper) {
+    public StockConsumerWithdrawalReturnService(StockMapper mapper) {
         this.mapper = mapper;
     }
 
@@ -50,7 +50,7 @@ public class StockWithdrawalService {
         mapper.addReturnedStock(s);
         LedgerRow r = new LedgerRow();
         r.stockId = stockId;
-        r.stockLedgerReasonCd = "CUSTOMER_WITHDRAWAL_RETURN";
+        r.stockLedgerReasonCd = "CONSUMER_WITHDRAWAL_RETURN";
         r.ledgerKeyVal = "WITHDRAW_RETURN:" + orderItemId + ":" + seq + ":" + stockId;
         r.businessDt = now.toLocalDate();
         r.normalDeltaQty = normalQty;

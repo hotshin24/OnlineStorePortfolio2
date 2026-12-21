@@ -12,7 +12,7 @@
 
     <select id="findGuardState" resultType="com.shop.member.domain.AccountRows$GuardState">
         SELECT m.MEMBER_STATUS_CD, d.IDENTITY_REVERIFICATION_REQUIRED_YN
-               <if test="deviceId != null">, CASE WHEN (SELECT t.REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t
+               <if test="deviceId != null">, CASE WHEN (SELECT t.REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t
                      WHERE t.PARENT_DEVICE_SESSION_ID = #{deviceId} AND t.DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'
                      ORDER BY t.DEVICE_SESSION_ID DESC LIMIT 1) = 'ADMIN' THEN 'Y' ELSE 'N' END AS ADMIN_LOGGED_OUT_YN</if>
           FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
@@ -47,7 +47,7 @@
         UPDATE MBR_MEMBER
            SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', MEMBER_STATUS_CHANGED_AT = #{w.now},
                WITHDRAWAL_REQUESTED_AT = #{w.now}, WITHDRAWAL_SCHEDULED_AT = #{w.scheduledAt}, WITHDRAWAL_TYPE_CD = 'SELF',
-               WITHDRAWAL_REASON_CD = #{w.reasonCd}, WITHDRAWAL_REASON_DESC = #{w.reasonDesc}, <include refid="upd"/>
+               WITHDRAWAL_REASON_CD = #{w.reasonCd}, WITHDRAWAL_REASON_CN = #{w.reasonDesc}, <include refid="upd"/>
          WHERE MEMBER_ID = #{w.memberId} AND MEMBER_STATUS_CD = 'ACTIVE'
     </update>
 
@@ -60,7 +60,7 @@
     <update id="revokeWithdrawal">
         UPDATE MBR_MEMBER
            SET MEMBER_STATUS_CD = 'ACTIVE', MEMBER_STATUS_CHANGED_AT = #{now}, WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL,
-               WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_DESC = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
+               WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_CN = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
                WITHDRAWAL_REVOKED_AT = #{now}, <include refid="upd"/>
          WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}
     </update>
@@ -82,8 +82,8 @@
         UPDATE MBR_MEMBER
            SET REJOIN_CHECK_CI_HASH = CI_HASH, CI_HASH = NULL, MEMBER_NM = NULL, BIRTH_DT = NULL, LAST_ACTIVITY_AT = NULL,
                MEMBER_STATUS_CD = 'WITHDRAWN', MEMBER_STATUS_CHANGED_AT = #{w.now}, WITHDRAWN_AT = #{w.now},
-               WITHDRAWAL_REASON_DESC = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
-               MANUAL_GRADE_YN = 'N', MANUAL_GRADE_END_DT = NULL, MANUAL_GRADE_REASON_DESC = NULL,
+               WITHDRAWAL_REASON_CN = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
+               MANUAL_GRADE_YN = 'N', MANUAL_GRADE_END_DT = NULL, MANUAL_GRADE_REASON_CN = NULL,
                REJOIN_BENEFIT_RESTRICTION_END_DT = #{w.rejoinRestrictionEndDt},
                ANALYTICS_DATA_DELETION_STATUS_CD = #{w.analyticsStatusCd},
                ANALYTICS_IDENTIFIER_VAL = CASE WHEN #{w.clearAnalyticsId} THEN NULL ELSE ANALYTICS_IDENTIFIER_VAL END, <include refid="upd"/>
@@ -98,15 +98,15 @@
     <delete id="deleteDetail">DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}</delete>
 
     <!-- 탈퇴 확정: 이메일 행과 폐기 대기가 아닌 행. 폐기 대기 소셜 행은 재시도 배치가 지운다 (C-54, 구현 IM-929 A) -->
-    <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND (LOGIN_TYPE_CD = 'EMAIL' OR PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT = 0)</delete>
+    <delete id="deleteLoginAccounts">DELETE FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND (LOGIN_TYPE_CD = 'EMAIL' OR PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT = 0)</delete>
 
     <delete id="deleteTokens">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'</delete>
 
     <delete id="deleteDevices">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'DEVICE'</delete>
 
     <update id="revokeOtherDevices">
-        UPDATE MBR_DEVICE_SESSION SET REVOKED_AT = #{now}, REVOCATION_REASON_CD = #{reason}, <include refid="upd"/>
-         WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL
+        UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT = #{now}, REFRESH_TOKEN_REVOCATION_REASON_CD = #{reason}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL
            <if test="keepDeviceId != null">AND PARENT_DEVICE_SESSION_ID &lt;&gt; #{keepDeviceId}</if>
     </update>
 
@@ -125,12 +125,12 @@
     <update id="updatePassword">
         UPDATE MBR_LOGIN_ACCOUNT
            SET PREVIOUS_PASSWORD_HASH = #{previousHash}, PASSWORD_HASH = #{hash}, PASSWORD_CHANGED_AT = #{now},
-               PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
+               NEXT_PASSWORD_CHANGE_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
          WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
     </update>
 
     <update id="postponePasswordNotice">
-        UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
+        UPDATE MBR_LOGIN_ACCOUNT SET NEXT_PASSWORD_CHANGE_NOTICE_DT = #{nextNotice}, <include refid="upd"/>
          WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL'
     </update>
 
@@ -149,7 +149,7 @@
     </select>
 
     <update id="invalidateOpenEmailCodes">
-        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason}, <include refid="upd"/>
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = #{reason}, <include refid="upd"/>
          WHERE VERIFICATION_PURPOSE_CD = 'EMAIL_CHANGE' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}
            AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
@@ -180,14 +180,14 @@
     <!-- MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하므로 횟수 증가를 맨 뒤에 둔다 (관리자 recordCodeFailure와 같음) -->
     <update id="recordEmailCodeFailure">
         UPDATE SYS_VERIFICATION_CODE SET
-               INVALID_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
+               INVALIDATION_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
                INVALIDATED_AT = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN #{now} ELSE NULL END,
                FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1, <include refid="upd"/>
          WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
 
     <update id="expireEmailCode">
-        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = 'EXPIRED', <include refid="upd"/>
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = 'EXPIRED', <include refid="upd"/>
          WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
     <!-- 회원 매일 검증 (구현 IM-249 A): 탈퇴 회원에게 회원 상세 행이 남음 (C-190 A) -->
@@ -207,7 +207,7 @@
 
     <select id="lockEmailAccount" resultType="com.shop.member.domain.AccountRows$EmailAccount">
         SELECT LOGIN_ACCOUNT_ID, MEMBER_ID, PASSWORD_HASH, PREVIOUS_PASSWORD_HASH, PASSWORD_RESET_TOKEN_HASH, PASSWORD_RESET_TOKEN_EXPIRES_AT,
-               LOGIN_LOCKED_AT, CONSECUTIVE_LOGIN_FAIL_CNT
+               LOGIN_LOCKED_AT, CONSECUTIVE_LOGIN_FAILURE_CNT
           FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} AND LOGIN_TYPE_CD = 'EMAIL' FOR UPDATE
     </select>
 
@@ -226,26 +226,26 @@
     <update id="resetPassword">
         UPDATE MBR_LOGIN_ACCOUNT
            SET PREVIOUS_PASSWORD_HASH = #{previousHash}, PASSWORD_HASH = #{hash}, PASSWORD_CHANGED_AT = #{now},
-               PASSWORD_CHANGE_NEXT_NOTICE_DT = #{nextNotice}, PASSWORD_RESET_TOKEN_HASH = NULL, PASSWORD_RESET_TOKEN_EXPIRES_AT = NULL,
-               CONSECUTIVE_LOGIN_FAIL_CNT = 0, <if test="unlock">LOGIN_LOCKED_AT = NULL, </if><include refid="upd"/>
+               NEXT_PASSWORD_CHANGE_NOTICE_DT = #{nextNotice}, PASSWORD_RESET_TOKEN_HASH = NULL, PASSWORD_RESET_TOKEN_EXPIRES_AT = NULL,
+               CONSECUTIVE_LOGIN_FAILURE_CNT = 0, <if test="unlock">LOGIN_LOCKED_AT = NULL, </if><include refid="upd"/>
          WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
     </update>
 
     <!-- 잠금만 해제 (30-3, 구현 IM-370 A): 비밀번호·기기는 그대로 -->
     <update id="unlockLogin">
-        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 0, LOGIN_LOCKED_AT = NULL, <include refid="upd"/>
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAILURE_CNT = 0, LOGIN_LOCKED_AT = NULL, <include refid="upd"/>
          WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
     </update>
 
     <!-- 탈퇴 신청 비밀번호 확인 (C-298 A, 구현 IM-375 A): 로그인 실패와 같은 횟수에 센다 -->
     <update id="recordPasswordFailure">
-        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = #{cnt}, LOGIN_LOCKED_AT = #{lockedAt}, <include refid="upd"/>
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAILURE_CNT = #{cnt}, LOGIN_LOCKED_AT = #{lockedAt}, <include refid="upd"/>
          WHERE LOGIN_ACCOUNT_ID = #{loginAccountId}
     </update>
 
     <update id="clearPasswordFailures">
-        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 0, <include refid="upd"/>
-         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId} AND CONSECUTIVE_LOGIN_FAIL_CNT &lt;&gt; 0
+        UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAILURE_CNT = 0, <include refid="upd"/>
+         WHERE LOGIN_ACCOUNT_ID = #{loginAccountId} AND CONSECUTIVE_LOGIN_FAILURE_CNT &lt;&gt; 0
     </update>
 
     <!-- ===== 본인 정보 갱신·휴대폰 재할당 (C-14, C-15, C-18, 구현 IM-377 A·IM-379 B) ===== -->
@@ -266,7 +266,7 @@
         UPDATE MBR_MEMBER_DETAIL
            SET MOBILE_PHONE_NUMBER_ENC = #{mobilePhoneNumberEnc}, MOBILE_PHONE_NUMBER_HASH = #{mobilePhoneNumberHash},
                MOBILE_CARRIER_CD = #{mobileCarrierCd}, EMAIL_HASH = #{emailHash}, MEMBER_NAME_BIRTH_DATE_HASH = #{memberNameBirthDateHash},
-               MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH = #{memberNameMobilePhoneLastFourDigitsHash}, HASH_KEY_VER = #{hashKeyVer},
+               MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH = #{memberNameMobilePhoneNumberLastFourDigitsHash}, HASH_KEY_VER = #{hashKeyVer},
                BIRTH_MONTH_DAY_VAL = #{birthMonthDayVal}, GENDER_CD = #{genderCd}, FOREIGNER_YN = #{foreignerYn},
                LAST_IDENTITY_VERIFIED_AT = #{lastIdentityVerifiedAt}, IDENTITY_REVERIFICATION_REQUIRED_YN = 'N',
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -277,7 +277,7 @@
     <update id="clearReassignedPhone">
         UPDATE MBR_MEMBER_DETAIL
            SET MOBILE_PHONE_NUMBER_ENC = NULL, MOBILE_PHONE_NUMBER_HASH = NULL, MOBILE_CARRIER_CD = NULL,
-               MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH = NULL, IDENTITY_REVERIFICATION_REQUIRED_YN = 'Y', <include refid="upd"/>
+               MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH = NULL, IDENTITY_REVERIFICATION_REQUIRED_YN = 'Y', <include refid="upd"/>
          WHERE MEMBER_ID = #{memberId}
     </update>
 

@@ -144,7 +144,7 @@ public class PaymentService {
             p.requestAmt = o.paymentAmt;   // 요청 금액 = 주문 PG 결제 금액 (2-7 A)
             p.taxableSupplyAmt = o.pgTaxableAmt - o.pgVatAmt;
             p.vatAmt = o.pgVatAmt;
-            p.taxFreeAmt = o.pgTaxExemptAmt;
+            p.taxExemptAmt = o.pgTaxExemptAmt;
             p.pgCd = route.pgCd;
             p.salesChannelCd = channel.name();
             p.paymentRequestIp = ip(requestIp);
@@ -283,7 +283,7 @@ public class PaymentService {
             PgDeclinedException e = out.declined();
             String mapped = mapper.findCodeMapping(p.pgCd, "PAYMENT_FAILURE_REASON", e.code());
             failRow(p, mapped != null && PG_FAILURE_REASONS.contains(mapped) ? mapped : "PG_ERROR", "SYNC_RESPONSE", now);
-            pr.pgResultCd = cut(e.code(), 50);
+            pr.pgResultCodeRawVal = cut(e.code(), 50);
             pr.pgResultMessageCn = cut(e.getMessage(), 334);
             finish(o, p, pr, now);
             return;
@@ -320,7 +320,7 @@ public class PaymentService {
             return true;
         }
         boolean open = "UNKNOWN".equals(st) || ("AUTHENTICATED".equals(st) && requested);
-        if (r != null) pr.pgPaymentStatusVal = cut(r.status(), 30);
+        if (r != null) pr.pgPaymentStatusRawVal = cut(r.status(), 30);
         if (!open || (r != null && !Set.of("ABORTED", "EXPIRED").contains(r.status()))) {
             p.expectStatus = null;
             if (r != null) mapper.updateProcessing(pr);
@@ -328,7 +328,7 @@ public class PaymentService {
         }
         failRow(p, r == null ? "PG_ERROR" : "PG_DECLINED", route, now);
         p.nextInquiryAt = null;
-        pr.pgResultCd = r == null ? "NOT_FOUND_PAYMENT" : cut(r.status(), 50);
+        pr.pgResultCodeRawVal = r == null ? "NOT_FOUND_PAYMENT" : cut(r.status(), 50);
         finish(o, p, pr, now);
         return true;
     }
@@ -338,7 +338,7 @@ public class PaymentService {
      * route = 결과 확정 경로 (SYNC_RESPONSE, PG_INQUIRY, WEBHOOK)
      */
     private void approve(OrderPaymentState o, PaymentRow p, PaymentProcessingRow pr, PgPayment r, LocalDateTime now, String route, String abnormalReason) {
-        pr.pgPaymentStatusVal = cut(r.status(), 30);
+        pr.pgPaymentStatusRawVal = cut(r.status(), 30);
         if (!"DONE".equals(r.status())) {
             // 카드·간편결제 승인 응답은 DONE이어야 한다. 아니면 결과 불명으로 두고 운영자가 확인 (PG 상태 불일치)
             p.paymentStatusCd = "UNKNOWN";
@@ -361,7 +361,7 @@ public class PaymentService {
                 : r.approvedAt().atZoneSameInstant(clock.getZone()).toLocalDateTime().truncatedTo(ChronoUnit.MICROS);
         p.pgTransactionNo = r.paymentKey();
         p.pgBalanceAmt = r.balanceAmount();
-        p.partialCancelableYn = r.isPartialCancelable() == null ? null : r.isPartialCancelable() ? "Y" : "N";
+        p.pgPartialCancelableYn = r.isPartialCancelable() == null ? null : r.isPartialCancelable() ? "Y" : "N";
         p.resultConfirmRouteCd = route;
         p.resultConfirmedAt = now;
         p.nextInquiryAt = null;
@@ -373,7 +373,7 @@ public class PaymentService {
         if (late) {
             // 만료·실패 뒤 승인 (3-8 A): 이전 사유·일시는 두고 이전 확정 경로를 옮긴다 (PYC-47 B)
             p.abnormalApprovalYn = "Y";
-            p.abnormalPrevConfirmRouteCd = prevRoute;
+            p.beforeAbnormalApprovalResultConfirmRouteCd = prevRoute;
             pr.resultConfirmReasonCn = cut("만료·실패 뒤 PG 승인 확인(" + route + "), 자동 전액 취소", 167);
         } else if (abnormal) {
             // 승인 뒤 금액 불일치(3-3 A) 또는 결제 대기가 아닌 주문·다른 진행 중 결제의 승인. 같은 트랜잭션에서 자동 전액 취소 환불 요청을 만들고
@@ -395,12 +395,12 @@ public class PaymentService {
             pr.easyPayInnerCardAmt = p.approvedAmt - cash;
             pr.easyPayInnerMethodCd = cash == 0 ? "CARD" : cash == p.approvedAmt ? "MONEY" : "MIXED";
             pr.cashReceiptTargetAmt = cash;   // 간편결제는 앱에서 현금성으로 낸 금액 이하 (PYC-84 A)
-            d.identityVerifierCd = "EASY_PAY_PROVIDER";
-            d.identityVerificationMethodCd = "EASY_PAY_AUTH";
+            d.paymentAuthenticationProviderCd = "EASY_PAY_PROVIDER";
+            d.paymentAuthenticationMethodCd = "EASY_PAY";
         } else {
             pr.cashReceiptTargetAmt = 0;      // 카드는 0 (6-2 A)
-            d.identityVerifierCd = "ISSUER";
-            d.identityVerificationMethodCd = r.card() != null && r.card().authMethod() != null ? r.card().authMethod() : "APP_CARD";
+            d.paymentAuthenticationProviderCd = "ISSUER";
+            d.paymentAuthenticationMethodCd = r.card() != null && r.card().authMethod() != null ? r.card().authMethod() : "APP_CARD";
         }
         if (r.card() != null) card(p, pr, d, r.card());
 
@@ -444,12 +444,12 @@ public class PaymentService {
         d.cardAcquirerCd = c.acquirerCode() == null ? null : acquirer != null ? acquirer : "OTHER";
         d.pgCardCompanyRawVal = cut(c.issuerCode(), 20);
         if (issuer == null && !"Y".equals(pr.manualCheckRequiredYn)) manual(pr, "PG_CODE_UNMAPPED", "카드사 코드 " + c.issuerCode());
-        d.maskedCardNumberVal = cut(c.number(), 30);
+        d.maskedCardNo = cut(c.number(), 30);
         d.cardTypeCd = switch (String.valueOf(c.cardType())) { case "신용" -> "CREDIT"; case "체크" -> "CHECK"; case "기프트" -> "GIFT"; default -> null; };
         d.cardOwnerTypeCd = switch (String.valueOf(c.ownerType())) { case "개인" -> "PERSONAL"; case "법인" -> "CORPORATE"; default -> "UNKNOWN"; };
         d.cardApprovalNo = cut(c.approveNo(), 20);
         d.cardPointUsedYn = c.useCardPoint() ? "Y" : "N";
-        d.installmentMonthsCnt = c.installmentPlanMonths();
+        d.installmentMonthCnt = c.installmentPlanMonths();
         boolean free = c.installmentPlanMonths() > 0 && c.isInterestFree();
         d.interestFreeTypeCd = free ? "FULL" : "NONE";
         d.interestFreeFunderCd = !free ? null : "MERCHANT".equals(c.interestPayer()) ? "MERCHANT" : "CARD_ISSUER";
@@ -475,7 +475,7 @@ public class PaymentService {
                     reason = mapped != null && PG_FAILURE_REASONS.contains(mapped) ? mapped : "OTHER";
                 }
                 failRow(p, reason, "BROWSER_RETURN", now);
-                pr.pgResultCd = cut(req.code(), 50);
+                pr.pgResultCodeRawVal = cut(req.code(), 50);
                 pr.pgResultMessageCn = cut(req.message(), 334);
                 finish(o, p, pr, now);
             });

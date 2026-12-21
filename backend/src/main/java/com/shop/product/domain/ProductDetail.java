@@ -1,5 +1,6 @@
 package com.shop.product.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonRawValue;
 
@@ -34,8 +35,10 @@ public class ProductDetail {
     public Integer perMemberTotalLimitQty;
     public String couponExcludedYn;
     public String pointUseExcludedYn;
-    public String withdrawalRestrictionCd;
-    public String withdrawalRestrictionNoticeCn;
+    @JsonProperty("withdrawalRestrictionCd")   // 고객 API 기존 키 유지
+    public String consumerWithdrawalRestrictionCd;
+    @JsonProperty("withdrawalRestrictionNoticeCn")
+    public String consumerWithdrawalRestrictionNoticeCn;
     public String deliveryTypeCd;
     /** 묶음 배송 가능 여부 (PC-298 A, IM-168 A) */
     public String bundleDeliveryYn;
@@ -133,8 +136,10 @@ public class ProductDetail {
         @JsonIgnore public LocalDateTime saleEndAt;
         public BigDecimal salePriceAmt;
         /** 줄 그은 가격: 비교 기준가(지금 표시 가격 전 20일 안 최저 판매가)와 그 기간 시작. 정가 대비 할인율은 내보내지 않는다 (PC-320 A, IM-144 C) */
-        public BigDecimal compareBasePriceAmt;
-        public LocalDateTime compareBaseFromAt;
+        @JsonProperty("compareBasePriceAmt")   // 고객 API 기존 키 유지
+        public BigDecimal comparisonBasePriceAmt;
+        @JsonProperty("compareBaseFromAt")
+        public LocalDateTime comparisonPeriodStartAt;
         /** 비교 기준가 대비 할인율 (%), 내림. 비교 기준가가 없거나 표시가 이상이면 0 */
         public Integer discountRt;
         public String swatchImageUrl;

@@ -37,19 +37,19 @@ class DeliveryJudge {
         Set<Long> contributing = new HashSet<>();
         DeliveredLine basis = null;
         for (DeliveredLine l : lines) {
-            if ("DAMAGE_REPLACEMENT".equals(l.reshipBasisCd)) {
+            if ("DAMAGE_REPLACEMENT".equals(l.reshipmentBasisCd)) {
                 damageExcluded += l.netDeliveredQty;
                 continue;
             }
             delivered += l.netDeliveredQty;
             shortage += l.confirmedShortageQty;
-            if (l.reshipBasisCd != null) reship += l.netDeliveredQty;
-            if (l.netDeliveredQty >= 1) contributing.add(l.waybillId);
+            if (l.reshipmentBasisCd != null) reship += l.netDeliveredQty;
+            if (l.netDeliveredQty >= 1) contributing.add(l.shipmentWaybillId);
             running += l.netDeliveredQty;
             if (basis == null && running >= requiredQty) basis = l;
         }
         if (basis == null) return Optional.empty();
-        return Optional.of(new DeliveryJudgment(triggerCd, basis.waybillId, basis.shipmentId, basis.deliveredAt,
+        return Optional.of(new DeliveryJudgment(triggerCd, basis.shipmentWaybillId, basis.shipmentId, basis.deliveredAt,
                 delivered, contributing.size(), shortage, reship, damageExcluded));
     }
 }

@@ -4,22 +4,22 @@
 <mapper namespace="com.shop.product.mapper.ProductRetentionMapper">
 
     <select id="findExpiredHists" resultType="long">
-        SELECT DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST
-         WHERE RETAIN_UNTIL_AT &lt; #{now} AND DISPLAY_CONTENT_HIST_ID &gt; #{after} ORDER BY DISPLAY_CONTENT_HIST_ID LIMIT #{limit}
+        SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST
+         WHERE RETAIN_UNTIL_AT &lt; #{now} AND STYLE_DISPLAY_CONTENT_HIST_ID &gt; #{after} ORDER BY STYLE_DISPLAY_CONTENT_HIST_ID LIMIT #{limit}
     </select>
 
     <select id="lockExpiredHist" resultType="map">
-        SELECT DISPLAY_CONTENT_HIST_ID, CAPTURE_FILE_URL FROM PRD_DISPLAY_CONTENT_HIST
-         WHERE DISPLAY_CONTENT_HIST_ID = #{id} AND RETAIN_UNTIL_AT &lt; #{now} FOR UPDATE
+        SELECT STYLE_DISPLAY_CONTENT_HIST_ID, CAPTURE_FILE_URL FROM PRD_STYLE_DISPLAY_CONTENT_HIST
+         WHERE STYLE_DISPLAY_CONTENT_HIST_ID = #{id} AND RETAIN_UNTIL_AT &lt; #{now} FOR UPDATE
     </select>
 
     <select id="countHistReferrers" resultType="int">
-        SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE REPLACED_BY_DISPLAY_CONTENT_HIST_ID = #{id}
+        SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID = #{id}
     </select>
 
-    <delete id="deleteHist">DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID = #{id}</delete>
+    <delete id="deleteHist">DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = #{id}</delete>
 
-    <delete id="deleteHistStatus">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_DISPLAY_CONTENT_HIST' AND TARGET_ID = #{id}</delete>
+    <delete id="deleteHistStatus">DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE_DISPLAY_CONTENT_HIST' AND TARGET_ROW_ID = #{id}</delete>
 
     <select id="findExpiredMedia" resultType="long">
         SELECT STYLE_MEDIA_ID FROM PRD_STYLE_MEDIA
@@ -38,16 +38,16 @@
     </select>
 
     <update id="clearReplaces">
-        UPDATE PRD_STYLE_MEDIA SET REPLACES_STYLE_MEDIA_ID = NULL,
+        UPDATE PRD_STYLE_MEDIA SET REPLACED_STYLE_MEDIA_ID = NULL,
                UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
-         WHERE REPLACES_STYLE_MEDIA_ID = #{id}
+         WHERE REPLACED_STYLE_MEDIA_ID = #{id}
     </update>
 
     <!-- 삭제한 미디어는 화면이 이미 NULL처럼 다룬다 (PC-158 A) -->
     <update id="clearSetPreviews">
-        UPDATE PRD_SET_COMPONENT SET COMPONENT_PREVIEW_MEDIA_ID = NULL,
+        UPDATE PRD_SET_COMPONENT SET COMPONENT_PREVIEW_STYLE_MEDIA_ID = NULL,
                UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
-         WHERE COMPONENT_PREVIEW_MEDIA_ID = #{id}
+         WHERE COMPONENT_PREVIEW_STYLE_MEDIA_ID = #{id}
     </update>
 
     <delete id="deleteMedia">DELETE FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = #{id}</delete>

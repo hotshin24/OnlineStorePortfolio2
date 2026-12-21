@@ -11,9 +11,9 @@ import java.time.LocalDateTime;
  */
 public class OrderItemDeliveryChange extends Audited {
     public long orderItemId;
-    public String previousStatusCd;
-    public String newStatusCd;
-    public long rowVersionNo;
+    public String beforeStatusCd;
+    public String afterStatusCd;
+    public long rowVer;
     public LocalDateTime expectDeliveredAt;
     public LocalDateTime deliveredAt;
     public LocalDateTime purchaseConfirmedAt;

@@ -98,12 +98,12 @@ class PgSettingTest {
         savedDetail = withoutGenerated("PAY_PAYMENT_METHOD_DETAIL", "1 = 1");
         savedProcessing = withoutGenerated("PAY_PAYMENT_PROCESSING", "1 = 1");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH,"
-                + " HASH_KEY_VER, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
+                + " HASH_KEY_VER, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
                 + " WHERE ADMIN_USER_ID IN (1, 21)");
         String hash = passwords.encode(PW), ver = hasher.currentVersion();
         for (long id : new long[]{ROOT, ICH})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, HASH_KEY_VER = ?,"
-                    + " LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
+                    + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
     }
 
     @AfterEach
@@ -201,9 +201,9 @@ class PgSettingTest {
         long id = settings.create(ROOT, "CARD_CONTRACT", Map.of("cardCompanyCd", "SAMSUNG", "settlementMethodCd", "CARD_DIRECT", "cardMerchantNo", "00998877", "applyStartAt", "2026-11-01T00:00")).id();
         assertError(() -> settings.update(ROOT, id, body(Map.of("cardMerchantNo", "1"), null)), ErrorCode.PG_SETTING_INPUT_INVALID);
 
-        Map<String, Object> dup = Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "CARD_COMPANY", "pgCodeVal", "4V", "standardCodeVal", "HYUNDAI");
+        Map<String, Object> dup = Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "CARD_COMPANY", "pgCodeRawVal", "4V", "standardCodeVal", "HYUNDAI");
         assertError(() -> settings.create(ROOT, "CODE_MAPPING", dup), ErrorCode.PG_SETTING_OVERLAP);
-        assertError(() -> settings.create(ROOT, "CODE_MAPPING", Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "PAYMENT_FAILURE_REASON", "pgCodeVal", "X", "standardCodeVal", "ORDER_EXPIRED")),
+        assertError(() -> settings.create(ROOT, "CODE_MAPPING", Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "PAYMENT_FAILURE_REASON", "pgCodeRawVal", "X", "standardCodeVal", "ORDER_EXPIRED")),
                 ErrorCode.PG_SETTING_INPUT_INVALID);   // PG 실패 코드로 쓸 수 없는 사유
     }
 
@@ -213,14 +213,14 @@ class PgSettingTest {
         long pay = jdbc.queryForObject("SELECT MIN(d.PAYMENT_ID) FROM PAY_PAYMENT_METHOD_DETAIL d JOIN PAY_PAYMENT p USING (PAYMENT_ID) WHERE p.PG_CD = 'TOSS_PAYMENTS' AND d.CARD_COMPANY_CD IS NOT NULL", Long.class);
         jdbc.update("UPDATE PAY_PAYMENT_METHOD_DETAIL SET CARD_COMPANY_CD = 'OTHER', PG_CARD_COMPANY_RAW_VAL = '9Z' WHERE PAYMENT_ID = ?", pay);
         jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET MANUAL_CHECK_REQUIRED_YN = 'Y', MANUAL_CHECK_REASON_CD = 'PG_CODE_UNMAPPED',"
-                + " MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = NULL WHERE PAYMENT_ID = ?", pay);
-        PgSettingService.Saved s = settings.create(ROOT, "CODE_MAPPING", Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "CARD_COMPANY", "pgCodeVal", "9Z", "standardCodeVal", "SAMSUNG"));
+                + " MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = NULL WHERE PAYMENT_ID = ?", pay);
+        PgSettingService.Saved s = settings.create(ROOT, "CODE_MAPPING", Map.of("pgCd", "TOSS_PAYMENTS", "pgCodeGroupCd", "CARD_COMPANY", "pgCodeRawVal", "9Z", "standardCodeVal", "SAMSUNG"));
         assertThat(s.filledPaymentCnt()).isEqualTo(1);
         assertThat(s.resolvedExceptionCnt()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT CARD_COMPANY_CD FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = ?", String.class, pay)).isEqualTo("SAMSUNG");
         Map<String, Object> pr = jdbc.queryForMap("SELECT * FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = ?", pay);
         assertThat(pr.get("MANUAL_CHECK_RESOLVED_AT")).isEqualTo(NOW);
-        assertThat(((Number) pr.get("MANUAL_CHECK_RESOLVER_ADMIN_USER_ID")).longValue()).isEqualTo(ROOT);
+        assertThat(((Number) pr.get("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID")).longValue()).isEqualTo(ROOT);
     }
 
     // ---------------------------------------------------------------- 동시성·HTTP

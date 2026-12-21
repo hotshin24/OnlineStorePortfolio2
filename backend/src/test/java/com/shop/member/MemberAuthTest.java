@@ -113,7 +113,7 @@ class MemberAuthTest {
         assertThat(m.get("CREATED_BY")).isEqualTo(Long.toString(id)); // 본인 ID (공통 결정 8번)
 
         // 가입 유입 경로 (구현 IM-214 A, 회원 C-288 A): 판매 채널 머리글, 이메일 가입, 가입 당시 연령대
-        assertThat(jdbc.queryForList("SELECT CONCAT(CHANGE_REASON_CD, ':', PREVIOUS_GRADE_ID IS NULL, ':', NEW_GRADE_ID = (SELECT GRADE_ID FROM MBR_MEMBER WHERE MEMBER_ID = h.MEMBER_ID))"
+        assertThat(jdbc.queryForList("SELECT CONCAT(CHANGE_REASON_CD, ':', BEFORE_GRADE_ID IS NULL, ':', AFTER_GRADE_ID = (SELECT GRADE_ID FROM MBR_MEMBER WHERE MEMBER_ID = h.MEMBER_ID))"
                 + " FROM MBR_MEMBER_GRADE_CHANGE_HIST h WHERE MEMBER_ID = ?", String.class, id)).containsExactly("JOIN:1:1");   // 첫 등급 이력 (구현 IM-671 A)
         Map<String, Object> ja = jdbc.queryForMap("SELECT * FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", id);
         assertThat(ja.get("JOIN_CHANNEL_CD")).isEqualTo("PC");
@@ -130,8 +130,8 @@ class MemberAuthTest {
         assertThat(jdbc.queryForObject("SELECT PASSWORD_HASH FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'EMAIL'", String.class, id))
                 .startsWith("$argon2id$");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y'", Integer.class, id)).isEqualTo(3);
-        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM MBR_EXTERNAL_AUTHENTICATION_LOG WHERE MEMBER_ID = ?", id);
-        assertThat(log.get("USED_AT")).isNotNull();
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM MBR_EXTERNAL_IDENTITY_LOG WHERE MEMBER_ID = ?", id);
+        assertThat(log.get("VERIFICATION_RESULT_USED_AT")).isNotNull();
         assertThat(log.get("VERIFICATION_RESULT_CD")).isEqualTo("SUCCESS");
         assertThat(r.getResponse().getCookie("SHOP_JOIN").getMaxAge()).isZero(); // 가입 진행 쿠키 지움
     }
@@ -274,7 +274,7 @@ class MemberAuthTest {
         assertThat(code(login(email, "wrong-pass", "PC"))).isEqualTo("LOGIN_LOCKED");
         MvcResult ok = login(email, "Shop!2026pw", "PC");
         assertThat(ok.getResponse().getStatus()).isEqualTo(423);
-        assertThat(jdbc.queryForObject("SELECT CONSECUTIVE_LOGIN_FAIL_CNT FROM MBR_LOGIN_ACCOUNT a JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = a.MEMBER_ID "
+        assertThat(jdbc.queryForObject("SELECT CONSECUTIVE_LOGIN_FAILURE_CNT FROM MBR_LOGIN_ACCOUNT a JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = a.MEMBER_ID "
                 + "JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID ORDER BY a.LOGIN_LOCKED_AT IS NULL, a.UPDATED_AT DESC LIMIT 1", Integer.class)).isEqualTo(5);
         assertThat(code(login("nobody-" + UUID.randomUUID() + "@example.com", "x", "PC"))).isEqualTo("LOGIN_FAILED");
     }
@@ -316,12 +316,12 @@ class MemberAuthTest {
 
         assertThat(code(refreshApp(t1))).isEqualTo("REFRESH_RETRY"); // 10초 안 (C-111 B)
 
-        jdbc.update("UPDATE MBR_DEVICE_SESSION SET ROTATED_AT = ROTATED_AT - INTERVAL 1 MINUTE, ISSUED_AT = ISSUED_AT - INTERVAL 1 MINUTE "
-                + "WHERE ROTATED_AT IS NOT NULL AND TOKEN_FAMILY_IDENTIFIER_VAL = (SELECT f FROM (SELECT TOKEN_FAMILY_IDENTIFIER_VAL f FROM MBR_DEVICE_SESSION "
-                + "WHERE TOKEN_HASH = UNHEX(SHA2(?, 256))) x)", t1);
+        jdbc.update("UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_ROTATED_AT = REFRESH_TOKEN_ROTATED_AT - INTERVAL 1 MINUTE, REFRESH_TOKEN_ISSUED_AT = REFRESH_TOKEN_ISSUED_AT - INTERVAL 1 MINUTE "
+                + "WHERE REFRESH_TOKEN_ROTATED_AT IS NOT NULL AND REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL = (SELECT f FROM (SELECT REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL f FROM MBR_DEVICE_SESSION "
+                + "WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2(?, 256))) x)", t1);
         assertThat(code(refreshApp(t1))).isEqualTo("REFRESH_TOKEN_INVALID"); // 재사용 → 계열 폐기 (7-3)
         assertThat(code(refreshApp(t2))).isEqualTo("REFRESH_TOKEN_INVALID");
-        assertThat(jdbc.queryForObject("SELECT REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class, t2))
+        assertThat(jdbc.queryForObject("SELECT REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class, t2))
                 .isEqualTo("REUSE_DETECTED");
     }
 
@@ -338,7 +338,7 @@ class MemberAuthTest {
         mvc.perform(post("/api/members/token/logout").header(CH, "MOBILE_WEB").cookie(rt2)).andExpect(status().isNoContent());
         MvcResult after = mvc.perform(post("/api/members/token/refresh").header(CH, "MOBILE_WEB").cookie(rt2)).andReturn();
         assertThat(code(after)).isEqualTo("REFRESH_TOKEN_INVALID");
-        assertThat(jdbc.queryForObject("SELECT REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class,
+        assertThat(jdbc.queryForObject("SELECT REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2(?, 256))", String.class,
                 rt2.getValue())).isEqualTo("LOGOUT");
     }
 }

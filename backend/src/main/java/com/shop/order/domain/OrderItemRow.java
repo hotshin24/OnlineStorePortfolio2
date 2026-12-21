@@ -26,10 +26,10 @@ public class OrderItemRow extends Audited {
     public String colorDisplayNm;
     public String sizeCd;
     public String sizeNm;
-    public String skuCd;
+    public String skuNo;
     public String taxationTypeCd;
     public String productImageUrl;
-    public Long displayContentHistId;
-    public String withdrawalRestrictionCd;
-    public String withdrawalRestrictionNoticeCn;
+    public Long styleDisplayContentHistId;
+    public String consumerWithdrawalRestrictionCd;
+    public String consumerWithdrawalRestrictionNoticeCn;
 }

@@ -70,7 +70,7 @@ public class DelayNoticeService implements NotificationBusinessApplier {
 
     private boolean sendable(long id) {
         ShipmentRequestRow r = mapper.findRequest(id);
-        return "ORDER".equals(r.requestReasonCd) && OPEN.contains(r.shipmentRequestStatusCd) && mapper.findNoticeOrder(id).get("MEMBER_ID") != null;
+        return "ORDER".equals(r.shipmentRequestReasonCd) && OPEN.contains(r.shipmentRequestStatusCd) && mapper.findNoticeOrder(id).get("MEMBER_ID") != null;
     }
 
     private int send(long id, int seq) {

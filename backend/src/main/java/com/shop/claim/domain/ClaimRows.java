@@ -65,7 +65,7 @@ public final class ClaimRows {
         public int openClaimQty;            // 진행 중(승인) 신청 수량 − 이미 반품 확인된 수량
         public LocalDateTime deliveredAt;
         public String taxationTypeCd;
-        public String withdrawalRestrictionCd;
+        public String consumerWithdrawalRestrictionCd;
         public String styleNm;
         public String colorNm;
         public String sizeNm;

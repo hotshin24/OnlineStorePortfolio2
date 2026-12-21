@@ -1,5 +1,6 @@
 package com.shop.payment.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDateTime;
 
 /**
@@ -10,7 +11,12 @@ public class PaymentView {
     public String paymentNo;
     public String orderNo;
     public String paymentStatusCd;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String paymentDisplayStatusCd;
+
+    /** 고객 API 기존 값 유지 (명명 반영 전 결제 표시 상태 값, NS-71) */
+    @JsonProperty("paymentDisplayStatusCd")
+    public String legacyPaymentDisplayStatusCd() { return com.shop.common.web.CustomerLegacyCodes.paymentDisplayStatus(paymentDisplayStatusCd); }
     public String paymentFailureReasonCd;
     public String paymentMethodCd;
     public String easyPayProviderCd;

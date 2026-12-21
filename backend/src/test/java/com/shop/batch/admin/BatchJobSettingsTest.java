@@ -116,7 +116,7 @@ class BatchJobSettingsTest {
                 + " LAST_ALERT_REASON_CD, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
         savedRuns = jdbc.queryForList("SELECT BATCH_RUN_ID, BATCH_RUN_STATUS_CD, ENDED_AT, ERROR_SUMMARY_CN, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_RUN"
                 + " WHERE BATCH_RUN_STATUS_CD = 'RUNNING'");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 21)");
     }
 
@@ -282,7 +282,7 @@ class BatchJobSettingsTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 21})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String url = "/api/admin/batch-jobs/" + JOB;
         mvc.perform(login("wh.ich", 21).with(post(url + "/stop")).contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"x\"}"))
@@ -300,7 +300,7 @@ class BatchJobSettingsTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.executionLimitMinuteCnt").value(33));
         List<Map<String, Object>> logs = jdbc.queryForList("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", maxLog);
         assertThat(logs).extracting(l -> l.get("ACTION_TYPE_CD")).containsExactly("STATUS_CHANGE", "STATUS_CHANGE", "UPDATE");
-        assertThat(logs).allSatisfy(l -> assertThat(((Number) l.get("TARGET_ID")).longValue()).isEqualTo(j.batchJobId));
+        assertThat(logs).allSatisfy(l -> assertThat(((Number) l.get("TARGET_ROW_ID")).longValue()).isEqualTo(j.batchJobId));
         assertThat(logs.get(0).get("REFERENCE_JSON").toString()).contains("PG 점검");
         assertThat(logs.get(2).get("REFERENCE_JSON").toString()).contains("before").contains("after");
     }

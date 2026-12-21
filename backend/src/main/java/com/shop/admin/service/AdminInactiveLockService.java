@@ -61,12 +61,12 @@ public class AdminInactiveLockService {
                     if (u == null || mapper.lockInactive(w, before) != 1) return Outcome.SKIPPED;
                     auth.endOpenSessions(id, "ACCOUNT_DEACTIVATED", now, new AdminSessionRow());
                     Hist h = new Hist();
-                    h.permissionChangeTypeCd = "ACCOUNT_LOCKED";
+                    h.accessRightChangeTypeCd = "ACCOUNT_LOCKED";
                     h.processedAt = now;
                     h.targetAdminUserId = id;
                     h.beforeValueJson = "{\"ADMIN_USER_STATUS_CD\": \"ACTIVE\"}";
                     h.afterValueJson = "{\"ADMIN_USER_STATUS_CD\": \"LOCKED\", \"LOCK_REASON_CD\": \"LONG_INACTIVE\"}";
-                    h.permissionChangeReasonCd = "LONG_INACTIVE";
+                    h.accessRightChangeReasonCd = "LONG_INACTIVE";
                     mapper.insertHist(h);
                     ctx.count("locked");
                     return Outcome.SUCCESS;

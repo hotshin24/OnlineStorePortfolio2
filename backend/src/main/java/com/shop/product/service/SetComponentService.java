@@ -31,7 +31,7 @@ public class SetComponentService {
     public record Line(Long componentSkuId, Integer componentQty, Integer pieceSn, String componentRoleCd, String breakdownLabelActionCd,
                        String breakdownLabelPositionCn, String repackLabelActionCd, Integer breakdownWorkSortSn, Integer repackWorkSortSn,
                        String breakdownWorkInstructionCn, String repackWorkInstructionCn, String componentDisplayNm, Integer componentDisplaySortSn,
-                       String componentPurchaseLinkYn, String setPurchaseLinkYn, Long componentPreviewMediaId) {}
+                       String componentPurchaseLinkYn, String setPurchaseLinkYn, Long componentPreviewStyleMediaId) {}
 
     public record Saved(long setSkuId, int lines, int verificationCleared) {}
 
@@ -79,8 +79,8 @@ public class SetComponentService {
             if (!"SINGLE".equals(types.get(id))) throw invalid("구성 SKU는 단품 스타일의 SKU여야 합니다: " + id);
         }
         for (Line l : lines)
-            if (l.componentPreviewMediaId() != null && !Objects.equals(mapper.findMediaStyle(l.componentPreviewMediaId()), setStyleId))
-                throw invalid("미리보기 미디어는 세트 스타일의 미디어여야 합니다: " + l.componentPreviewMediaId());
+            if (l.componentPreviewStyleMediaId() != null && !Objects.equals(mapper.findMediaStyle(l.componentPreviewStyleMediaId()), setStyleId))
+                throw invalid("미리보기 미디어는 세트 스타일의 미디어여야 합니다: " + l.componentPreviewStyleMediaId());
 
         // 최초 사용한 행: 구성 칸 그대로, 빠지면 안 됨 (PC-155 A)
         for (Map.Entry<Long, Map<String, Object>> e : cur.entrySet()) {
@@ -187,7 +187,7 @@ public class SetComponentService {
         after.put("COMPONENT_DISPLAY_SORT_SN", c.componentDisplaySortSn);
         after.put("COMPONENT_PURCHASE_LINK_YN", c.componentPurchaseLinkYn);
         after.put("SET_PURCHASE_LINK_YN", c.setPurchaseLinkYn);
-        after.put("COMPONENT_PREVIEW_MEDIA_ID", c.componentPreviewMediaId);
+        after.put("COMPONENT_PREVIEW_STYLE_MEDIA_ID", c.componentPreviewStyleMediaId);
         after.put("BREAKDOWN_LABEL_ACTION_CD", c.breakdownLabelActionCd);
         after.put("BREAKDOWN_LABEL_POSITION_CN", c.breakdownLabelPositionCn);
         after.put("REPACK_LABEL_ACTION_CD", c.repackLabelActionCd);
@@ -221,7 +221,7 @@ public class SetComponentService {
         c.componentDisplaySortSn = l.componentDisplaySortSn();
         c.componentPurchaseLinkYn = yn(l.componentPurchaseLinkYn());
         c.setPurchaseLinkYn = yn(l.setPurchaseLinkYn());
-        c.componentPreviewMediaId = l.componentPreviewMediaId();
+        c.componentPreviewStyleMediaId = l.componentPreviewStyleMediaId();
         return c;
     }
 

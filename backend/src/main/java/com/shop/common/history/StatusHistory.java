@@ -30,12 +30,12 @@ public class StatusHistory {
         if (!TARGETS.contains(table)) throw new IllegalArgumentException("상태 이력 대상이 아닌 테이블: " + table);
         StatusHistRow r = new StatusHistRow();
         r.targetTableNm = table;
-        r.targetId = targetId;
+        r.targetRowId = targetId;
         r.statusColumnNm = column;
         r.beforeStatusCd = before;
         r.afterStatusCd = after;
         r.statusChangeReasonCd = reasonCd;
-        r.changeReasonDesc = reasonDesc;
+        r.statusChangeReasonCn = reasonDesc;
         r.changedAt = at;
         mapper.insert(r);
         return r;

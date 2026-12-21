@@ -176,7 +176,7 @@ public class AdminNotificationController {
         ref.put("작업", what);
         ref.put("notificationTypeCd", t.notificationTypeCd);
         ref.put("notificationChannelCd", t.notificationChannelCd);
-        ref.put("templateVersionNo", t.templateVersionNo);
+        ref.put("templateVer", t.templateVer);
         ref.putAll(extra);
         actionLog.write(p.adminUserId(), "STATUS_CHANGE", "SYS_NOTIFICATION", req.getRemoteAddr(), JSON.writeValueAsString(ref),
                 LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), "SYS_NOTIFICATION_TEMPLATE", t.notificationTemplateId);

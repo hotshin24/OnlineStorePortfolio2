@@ -55,7 +55,7 @@ class GradeStandardTest {
 
     static final long SKU = 9, ICH = 1, BSN = 2, REQ = 21, ROOT = 1, BASE = 4;
     static final String PW = "Shop!Pass2026";
-    static final String STOCK_COLS = "STOCK_ID, SOLD_OUT_AT, FIRST_SELLABLE_AT, NORMAL_QTY, RESERVED_QTY, STOCK_QUANTITY_CHANGED_AT, SAFETY_STOCK_QTY, SAFETY_STOCK_MANUAL_YN,"
+    static final String STOCK_COLS = "STOCK_ID, SOLD_OUT_AT, FIRST_GENERAL_ORDERABLE_AT, NORMAL_QTY, RESERVED_QTY, STOCK_QUANTITY_CHANGED_AT, SAFETY_STOCK_QTY, SAFETY_STOCK_MANUAL_YN,"
             + " REORDER_POINT_QTY, REORDER_POINT_MANUAL_YN, STOCK_GRADE_CD, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
 
     @Autowired JdbcTemplate jdbc;
@@ -81,11 +81,11 @@ class GradeStandardTest {
         savedStocks = jdbc.queryForList("SELECT " + STOCK_COLS + " FROM INV_STOCK");
         savedStd = jdbc.queryForList("SELECT STOCK_GRADE_STANDARD_ID, APPLY_START_DT, APPLY_END_DT, USE_YN, DEFAULTS_APPLIED_AT, DEFAULTS_APPLIED_STOCK_CNT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT"
                 + " FROM INV_STOCK_GRADE_STANDARD");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7, 21)");
         savedJob = jdbc.queryForList("SELECT BATCH_JOB_ID, CURRENT_BATCH_RUN_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT"
                 + " FROM SYS_BATCH_JOB WHERE JOB_CD = 'INV_GRADE_STANDARD_APPLY'");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 5, SAFETY_STOCK_QTY = 2, REORDER_POINT_QTY = 3, FIRST_SELLABLE_AT = '2026-12-01 10:00:00' WHERE SKU_ID = 9 AND WAREHOUSE_ID = 1");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 5, SAFETY_STOCK_QTY = 2, REORDER_POINT_QTY = 3, FIRST_GENERAL_ORDERABLE_AT = '2026-12-01 10:00:00' WHERE SKU_ID = 9 AND WAREHOUSE_ID = 1");
     }
 
     @AfterEach
@@ -133,7 +133,7 @@ class GradeStandardTest {
         Map<String, Object> r = publish(in(today(), 5, null, 0, null));
         assertThat(r.get("versionStatus")).isEqualTo("CURRENT");
         assertThat(r.get("createdBy")).isEqualTo("21");
-        assertThat(r.get("approvedAdminUserId")).isEqualTo(1L);
+        assertThat(r.get("approvedByAdminUserId")).isEqualTo(1L);
         assertThat(((Number) r.get("defaultsAppliedStockCnt")).longValue()).isEqualTo(((Number) pv.get("changedStockCnt")).longValue()).isPositive();
         assertThat(stock(ICH)).isEqualTo("5:NULL:0:OUT");
         assertThat(stock(BSN)).startsWith("0:NULL:");
@@ -258,7 +258,7 @@ class GradeStandardTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 7, 21})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
         Login root = login(1), kim = login(7), ich = login(21);
         String url = "/api/admin/stock-grade-standards";
         mvc.perform(kim.with(get(url))).andExpect(status().isForbidden());
@@ -269,18 +269,18 @@ class GradeStandardTest {
                 .andExpect(jsonPath("$.detail").value("필수 값이 없습니다: safetyQty"));
         mvc.perform(ich.with(get(url + "/preview?safetyQty=5&storageSafetyQty=0"))).andExpect(status().isOk()).andExpect(jsonPath("$.newSoldOutSkuCnt").isNumber());
         String body = "{\"applyStartDt\": \"" + today().plusDays(3) + "\", \"safetyQty\": 4, \"reorderQty\": 6, \"storageSafetyQty\": 0, \"reasonCd\": \"DEFAULT_QTY_CHANGE\","
-                + " \"previousId\": 4, \"requestedAdminUserId\": %s}";
+                + " \"previousId\": 4, \"requestedByAdminUserId\": %s}";
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("21"))).andExpect(status().isForbidden());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("null"))).andExpect(status().isBadRequest());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("7"))).andExpect(status().isBadRequest());
         mvc.perform(root.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.formatted("21"))).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.versionStatus").value("SCHEDULED")).andExpect(jsonPath("$.approvedAdminUserId").value(1));
+                .andExpect(jsonPath("$.versionStatus").value("SCHEDULED")).andExpect(jsonPath("$.approvedByAdminUserId").value(1));
         long id = max("STOCK_GRADE_STANDARD_ID", "INV_STOCK_GRADE_STANDARD");
         mvc.perform(ich.with(post(url + "/" + id + "/cancel")).contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"오입력\"}")).andExpect(status().isForbidden());
         mvc.perform(root.with(post(url + "/" + id + "/cancel")).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
         mvc.perform(root.with(post(url + "/" + id + "/cancel")).contentType(MediaType.APPLICATION_JSON).content("{\"reason\": \"오입력\"}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.versionStatus").value("CANCELED"));
-        assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'INV_STOCK_GRADE_STANDARD' AND TARGET_ID = ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, id))
+        assertThat(jdbc.queryForList("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'INV_STOCK_GRADE_STANDARD' AND TARGET_ROW_ID = ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, id))
                 .containsExactly("CREATE", "STATUS_CHANGE");
     }
 

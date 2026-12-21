@@ -32,15 +32,15 @@ class OrderSummaryWriter {
         if (s.equals(o.orderStatusCd)) return;
         OrderStatusChange c = new OrderStatusChange();
         c.orderId = o.orderId;
-        c.previousStatusCd = o.orderStatusCd;
-        c.newStatusCd = s;
-        c.rowVersionNo = o.rowVersionNo;
+        c.beforeStatusCd = o.orderStatusCd;
+        c.afterStatusCd = s;
+        c.rowVer = o.rowVer;
         c.closeHold = CLOSED.contains(s);   // 끝 상태면 보류 자동 해제 ORDER_CLOSED (주문 OC-79 A, 구현 IM-402 A)
         String heldReasonCd = c.closeHold ? records.activeHoldReasonCd(o.orderId) : null;
         if (mapper.updateOrderSummaryStatus(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
         o.orderStatusCd = s;
-        o.rowVersionNo++;
+        o.rowVer++;
         if (c.closeHold) {
             java.time.LocalDateTime now = java.time.LocalDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
             if (heldReasonCd != null) records.autoRelease(o.orderId, heldReasonCd, now);   // 해제 행 (IM-456 A)

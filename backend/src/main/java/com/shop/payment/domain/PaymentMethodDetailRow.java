@@ -8,15 +8,15 @@ public class PaymentMethodDetailRow extends Audited {
     public String cardCompanyCd;
     public String cardAcquirerCd;
     public String pgCardCompanyRawVal;
-    public String maskedCardNumberVal;
+    public String maskedCardNo;
     public String cardTypeCd;
     public String cardApprovalNo;
     public String pgCardIdentifierVal;
     public String cardOwnerTypeCd;
     public String cardPointUsedYn;
-    public Integer installmentMonthsCnt;
+    public Integer installmentMonthCnt;
     public String interestFreeTypeCd;
     public String interestFreeFunderCd;
-    public String identityVerifierCd;
-    public String identityVerificationMethodCd;
+    public String paymentAuthenticationProviderCd;
+    public String paymentAuthenticationMethodCd;
 }

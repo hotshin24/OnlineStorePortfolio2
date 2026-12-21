@@ -9,12 +9,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 가짜 택배사 (IM-67 A, shop.delivery.carrier.client = fake). 같은 요청 키면 같은 송장번호를 돌려준다.
+ * 가짜 택배사 (IM-67 A, shop.delivery.courier.client = fake). 같은 요청 키면 같은 송장번호를 돌려준다.
  * 테스트는 prepareFailure로 다음 발번을 실패시킬 수 있다. 번호는 69로 시작하는 12자리(테스트 데이터 56…과 겹치지 않음).
  */
 @Component
-@ConditionalOnProperty(name = "shop.delivery.carrier.client", havingValue = "fake")
-public class FakeCarrierClient implements CarrierClient {
+@ConditionalOnProperty(name = "shop.delivery.courier.client", havingValue = "fake")
+public class FakeCourierClient implements CourierClient {
 
     /** 송장번호 12자리. 시작값에 이 실행의 구분(시각)을 더해 백엔드를 다시 켜도 이전 실행·데모 주문이 남긴 송장번호와 겹치지 않게 (관리자 04 확인 중 찾은 UK 중복) */
     private final AtomicLong seq = new AtomicLong(690_000_000_000L + (System.currentTimeMillis() / 1000 % 1_000_000) * 100_000L);
@@ -26,7 +26,7 @@ public class FakeCarrierClient implements CarrierClient {
     public String issue(WaybillIssueRequest r) {
         calls.computeIfAbsent(r.requestKey(), k -> new AtomicInteger()).incrementAndGet();
         String fail = failures.remove(r.requestKey());
-        if (fail != null) throw new CarrierException(fail);
+        if (fail != null) throw new CourierException(fail);
         return issued.computeIfAbsent(r.requestKey(), k -> Long.toString(seq.incrementAndGet()));
     }
 
@@ -34,7 +34,7 @@ public class FakeCarrierClient implements CarrierClient {
     public void cancel(String trackingNo) {
         calls.computeIfAbsent("CANCEL:" + trackingNo, k -> new AtomicInteger()).incrementAndGet();
         String fail = failures.remove("CANCEL:" + trackingNo);
-        if (fail != null) throw new CarrierException(fail);
+        if (fail != null) throw new CourierException(fail);
     }
 
     /** 다음 한 번을 실패시킨다. 키는 발번 요청 키 또는 CANCEL:{송장번호} */

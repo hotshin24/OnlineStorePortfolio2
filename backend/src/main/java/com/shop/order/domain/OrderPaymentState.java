@@ -14,5 +14,5 @@ public class OrderPaymentState {
     public long pgVatAmt;
     public long pgTaxExemptAmt;
     public String representativeProductNm;
-    public long rowVersionNo;
+    public long rowVer;
 }

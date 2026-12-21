@@ -42,15 +42,15 @@ class DeliveryHistory {
     private void write(ShipmentRequestRow r, String before, String reasonCd, String desc, Long sourceShipmentId, Long sourceItemId, String shortageKey,
                        List<ShipmentRequestItemRow> items, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, r.shipmentRequestStatusCd, reasonCd);
-        h.changeReasonDesc = desc;
+        h.statusChangeReasonCn = desc;
         h.sourceShipmentRequestItemId = sourceItemId;
         h.outOfStockProcessKeyVal = shortageKey;
         h.shipmentRequestId = r.shipmentRequestId;
-        h.targetRowVer = r.rowVer;
+        h.afterTargetRowVer = r.rowVer;
         h.historyEventTypeCd = before == null ? "CREATED" : "STATUS_CHANGED";
         h.sourceShipmentId = sourceShipmentId;
         h.afterRequestShippedQty = items.stream().mapToInt(i -> i.shippedQty).sum();
-        h.afterRequestRemainingQty = items.stream().mapToInt(ShipmentRequestItemRow::packableQty).sum()
+        h.afterRequestRemainingShipQty = items.stream().mapToInt(ShipmentRequestItemRow::packableQty).sum()
                 + items.stream().mapToInt(i -> i.packedTotalQty - i.shippedQty).sum();
         mapper.insertHist(h);
     }
@@ -59,7 +59,7 @@ class DeliveryHistory {
     long hold(ShipmentRequestRow r, String holdReasonCd, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, r.shipmentRequestStatusCd, r.shipmentRequestStatusCd, "HOLD_CHANGED");
         h.shipmentRequestId = r.shipmentRequestId;
-        h.targetRowVer = r.rowVer;
+        h.afterTargetRowVer = r.rowVer;
         h.historyEventTypeCd = "HOLD_APPLIED";
         h.shipmentHoldReasonCd = holdReasonCd;
         h.afterActiveHoldCnt = r.activeHoldCnt;
@@ -71,9 +71,9 @@ class DeliveryHistory {
     void holdReleased(ShipmentRequestRow r, long appliedHistId, String releaseReasonCd, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, r.shipmentRequestStatusCd, r.shipmentRequestStatusCd, "HOLD_CHANGED");
         h.shipmentRequestId = r.shipmentRequestId;
-        h.targetRowVer = r.rowVer;
+        h.afterTargetRowVer = r.rowVer;
         h.historyEventTypeCd = "HOLD_RELEASED";
-        h.releasedStatusHistId = appliedHistId;
+        h.releasedShipmentStatusHistId = appliedHistId;
         h.holdReleaseReasonCd = releaseReasonCd;
         h.afterActiveHoldCnt = r.activeHoldCnt;
         mapper.insertHist(h);
@@ -83,11 +83,11 @@ class DeliveryHistory {
     void shipment(ShipmentRow s, String before, String reasonCd, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, reasonCd);
         h.shipmentId = s.shipmentId;
-        h.targetRowVer = s.rowVer;
+        h.afterTargetRowVer = s.rowVer;
         h.historyEventTypeCd = before == null ? "CREATED" : "STATUS_CHANGED";
         h.afterValidWaybillCnt = s.validWaybillCnt;
         h.afterDeliveredWaybillCnt = s.deliveredWaybillCnt;
-        h.afterReturnedWaybillCnt = s.returnedWaybillCnt;
+        h.afterCourierReturnedWaybillCnt = s.courierReturnedWaybillCnt;
         h.afterLostWaybillCnt = s.lostWaybillCnt;
         mapper.insertHist(h);
     }
@@ -96,9 +96,9 @@ class DeliveryHistory {
     void dispatchCancelEvent(ShipmentRow s, String eventCd, String desc, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, s.shipmentStatusCd, s.shipmentStatusCd, "DISPATCH_CANCELED");
         h.shipmentId = s.shipmentId;
-        h.targetRowVer = s.rowVer;
+        h.afterTargetRowVer = s.rowVer;
         h.historyEventTypeCd = eventCd;
-        h.changeReasonDesc = desc;
+        h.statusChangeReasonCn = desc;
         mapper.insertHist(h);
     }
 
@@ -107,7 +107,7 @@ class DeliveryHistory {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "DISPATCH_CANCELED");
         shipmentCounts(h, s);
         h.historyEventTypeCd = "STATUS_CHANGED";
-        h.changeReasonDesc = desc;
+        h.statusChangeReasonCn = desc;
         mapper.insertHist(h);
     }
 
@@ -116,50 +116,50 @@ class DeliveryHistory {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "DISPATCH_VOIDED");
         shipmentCounts(h, s);
         h.historyEventTypeCd = "STATUS_CHANGED";
-        h.changeReasonDesc = desc;
+        h.statusChangeReasonCn = desc;
         mapper.insertHist(h);
     }
 
     /** 출발 확정 이력을 고치는 정정 행: 박스 일부만 되돌림(사유 DISPATCH_VOIDED)·출고 일시 정정(사유 CORRECTION, at = 고친 출고 일시) (DC-144 A, DC-119 A) */
-    void dispatchCorrection(ShipmentRow s, String before, String reasonCd, long correctedHistId, String desc, Long sourceWaybillId, LocalDateTime at) {
+    void dispatchCorrection(ShipmentRow s, String before, String reasonCd, long correctedHistId, String desc, Long sourceShipmentWaybillId, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, reasonCd);
         shipmentCounts(h, s);
         h.historyEventTypeCd = "CORRECTION";
         h.correctedStatusHistId = correctedHistId;
         h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
-        h.changeReasonDesc = desc;
-        h.sourceWaybillId = sourceWaybillId;
+        h.statusChangeReasonCn = desc;
+        h.sourceShipmentWaybillId = sourceShipmentWaybillId;
         mapper.insertHist(h);
     }
 
     /** 수기 배송 완료로 바뀐 출고 상태 (IM-107 A): 사유 ADMIN_ACTION, 문구 = 수기 확인 근거, 원인 운송장 */
-    void shipmentByAdmin(ShipmentRow s, String before, String desc, long sourceWaybillId, LocalDateTime at) {
+    void shipmentByAdmin(ShipmentRow s, String before, String desc, long sourceShipmentWaybillId, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "ADMIN_ACTION");
         shipmentCounts(h, s);
         h.historyEventTypeCd = "STATUS_CHANGED";
-        h.changeReasonDesc = desc;
-        h.sourceWaybillId = sourceWaybillId;
+        h.statusChangeReasonCn = desc;
+        h.sourceShipmentWaybillId = sourceShipmentWaybillId;
         mapper.insertHist(h);
     }
 
     /** 배송 완료 되돌림 정정 행 (IM-109 A, DC-188 A): 사건 CORRECTION, 정정 유형 ADMIN_ENTRY_ERROR, 바로 앞 출고 이력 행을 가리킨다 */
-    void shipmentCorrection(ShipmentRow s, String before, long correctedHistId, String desc, long sourceWaybillId, LocalDateTime at) {
+    void shipmentCorrection(ShipmentRow s, String before, long correctedHistId, String desc, long sourceShipmentWaybillId, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "CORRECTION");
         shipmentCounts(h, s);
         h.historyEventTypeCd = "CORRECTION";
         h.correctedStatusHistId = correctedHistId;
         h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
-        h.changeReasonDesc = desc;
-        h.sourceWaybillId = sourceWaybillId;
+        h.statusChangeReasonCn = desc;
+        h.sourceShipmentWaybillId = sourceShipmentWaybillId;
         mapper.insertHist(h);
     }
 
     private static void shipmentCounts(DeliveryStatusHistRow h, ShipmentRow s) {
         h.shipmentId = s.shipmentId;
-        h.targetRowVer = s.rowVer;
+        h.afterTargetRowVer = s.rowVer;
         h.afterValidWaybillCnt = s.validWaybillCnt;
         h.afterDeliveredWaybillCnt = s.deliveredWaybillCnt;
-        h.afterReturnedWaybillCnt = s.returnedWaybillCnt;
+        h.afterCourierReturnedWaybillCnt = s.courierReturnedWaybillCnt;
         h.afterLostWaybillCnt = s.lostWaybillCnt;
     }
 

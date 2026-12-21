@@ -9,7 +9,7 @@ public class TemplateAdminRow extends Audited {
     public Long notificationTemplateId;
     public String notificationTypeCd;
     public String notificationChannelCd;
-    public int templateVersionNo;
+    public int templateVer;
     public String templateApprovalStatusCd;
     public LocalDateTime reviewRequestedAt;
     public LocalDateTime approvedAt;

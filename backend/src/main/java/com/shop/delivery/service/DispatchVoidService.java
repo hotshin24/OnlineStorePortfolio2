@@ -5,8 +5,8 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.actor.ActorType;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.delivery.carrier.CarrierClient;
-import com.shop.delivery.carrier.CarrierException;
+import com.shop.delivery.carrier.CourierClient;
+import com.shop.delivery.carrier.CourierException;
 import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
 import com.shop.inventory.service.StockShipmentService;
@@ -47,12 +47,12 @@ public class DispatchVoidService {
     private final OrderShipmentSupport orders;
     private final StockShipmentService stock;
     private final DeliveryNotices notices;
-    private final CarrierClient carrier;
+    private final CourierClient carrier;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public DispatchVoidService(DeliveryMapper mapper, DeliveryHistory history, WarehouseWorkService work, DeliveryCompletionService completion,
-                               OrderShipmentSupport orders, StockShipmentService stock, DeliveryNotices notices, CarrierClient carrier,
+                               OrderShipmentSupport orders, StockShipmentService stock, DeliveryNotices notices, CourierClient carrier,
                                PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.history = history;
@@ -81,26 +81,26 @@ public class DispatchVoidService {
         Set<Long> chosen = waybillIds == null ? Set.of() : new TreeSet<>(waybillIds);
 
         // 택배사에 보내기 전에 표시를 커밋한다. 중간에 실패하면 남아 있고, 같은 요청을 다시 보내면 이어진다 (IM-797 A와 같음)
-        List<WaybillRow> targets = tx.execute(st -> {
+        List<ShipmentWaybillRow> targets = tx.execute(st -> {
             ShipmentRow s = lockShipped(shipmentId);
-            List<WaybillRow> ws = targets(s, chosen);
-            for (WaybillRow w : ws) {
-                w.waybillManualCheckReasonCd = "COURIER_INTERFACE_FAILED";
+            List<ShipmentWaybillRow> ws = targets(s, chosen);
+            for (ShipmentWaybillRow w : ws) {
+                w.shipmentWaybillManualCheckReasonCd = "COURIER_INTERFACE_FAILED";
                 w.manualCheckFlaggedAt = now();
                 w.manualCheckResolvedAt = null;
-                update(w, w.waybillStatusCd);
+                update(w, w.shipmentWaybillStatusCd);
             }
             return ws;
         });
-        for (WaybillRow w : targets) {
+        for (ShipmentWaybillRow w : targets) {
             try {
                 carrier.cancel(w.trackingNo);
-            } catch (CarrierException e) {
+            } catch (CourierException e) {
                 throw new BusinessException(ErrorCode.CARRIER_ERROR,
                         "택배사 송장 취소에 실패했습니다. 이미 집화됐으면 무효로 할 수 없습니다. " + w.trackingNo + ": " + e.getMessage());
             }
         }
-        Set<Long> ids = new TreeSet<>(targets.stream().map(w -> w.waybillId).toList());
+        Set<Long> ids = new TreeSet<>(targets.stream().map(w -> w.shipmentWaybillId).toList());
         return tx.execute(st -> apply(shipmentId, ids, reasonCd, desc, cancelWork));
     }
 
@@ -110,14 +110,14 @@ public class DispatchVoidService {
         TreeMap<Long, OrderShipmentOrder> byOrder = work.lockOrdersOf(requestIds);
         List<ShipmentRequestRow> reqs = mapper.lockRequests(requestIds);
         ShipmentRow s = lockShipped(shipmentId);
-        List<WaybillRow> targets = targets(s, ids);
+        List<ShipmentWaybillRow> targets = targets(s, ids);
         List<ShipmentLine> all = mapper.findShipmentLines(shipmentId);   // 되돌리기 전 유효 송장의 줄
-        List<ShipmentLine> lines = all.stream().filter(l -> ids.contains(l.waybillId)).toList();
-        List<String> remaining = mapper.findValidWaybills(shipmentId).stream().filter(w -> !ids.contains(w.waybillId)).map(w -> w.trackingNo).toList();
+        List<ShipmentLine> lines = all.stream().filter(l -> ids.contains(l.shipmentWaybillId)).toList();
+        List<String> remaining = mapper.findValidWaybills(shipmentId).stream().filter(w -> !ids.contains(w.shipmentWaybillId)).map(w -> w.trackingNo).toList();
 
         // 재고: 실물은 정상으로 돌아오고 같은 주문에 다시 할당 (IM-825 A)
-        stock.reverse(shipmentId, lines.stream().map(l -> new ReverseLine(l.waybillId, l.shipmentRequestId, l.shipmentRequestItemId, l.packedQty,
-                WarehouseWorkService.ledgerReason(l.requestReasonCd), l.stockCommitmentId)).toList(), desc, now);
+        stock.reverse(shipmentId, lines.stream().map(l -> new ReverseLine(l.shipmentWaybillId, l.shipmentRequestId, l.shipmentRequestItemId, l.packedQty,
+                WarehouseWorkService.ledgerReason(l.shipmentRequestReasonCd), l.stockCommitmentId)).toList(), desc, now);
 
         // 요청 상품: 출고 수량을 먼저 줄인 뒤 담은 수량 (출고 ≤ 담은 수량)
         Map<Long, Integer> qtyByItem = new TreeMap<>();
@@ -128,9 +128,9 @@ public class DispatchVoidService {
         });
 
         // 운송장·출고
-        for (WaybillRow w : targets) {
+        for (ShipmentWaybillRow w : targets) {
             w.manualCheckResolvedAt = now;
-            update(w, "INVOICE_CANCELED");
+            update(w, "WAYBILL_CANCELED");
         }
         String before = s.shipmentStatusCd;
         s.validWaybillCnt -= targets.size();
@@ -146,7 +146,7 @@ public class DispatchVoidService {
         }
         update(s, before);
         if (whole) history.dispatchVoided(s, before, desc, now);
-        else history.dispatchCorrection(s, before, "DISPATCH_VOIDED", mapper.findDispatchedHistId(shipmentId), desc, targets.getFirst().waybillId, now);
+        else history.dispatchCorrection(s, before, "DISPATCH_VOIDED", mapper.findDispatchedHistId(shipmentId), desc, targets.getFirst().shipmentWaybillId, now);
 
         // 요청 다시 판정 (DC-185 A)
         Set<Long> touched = new TreeSet<>(lines.stream().map(l -> l.shipmentRequestId).toList());
@@ -169,16 +169,16 @@ public class DispatchVoidService {
     }
 
     /** 되돌릴 박스를 잠그고 확인한다: 배송 완료 입력·미수령 확정·재발송이 없는 송장만 (IM-822 A) */
-    private List<WaybillRow> targets(ShipmentRow s, Set<Long> chosen) {
-        List<WaybillRow> valid = mapper.findValidWaybills(s.shipmentId);
-        Set<Long> validIds = new TreeSet<>(valid.stream().map(w -> w.waybillId).toList());
+    private List<ShipmentWaybillRow> targets(ShipmentRow s, Set<Long> chosen) {
+        List<ShipmentWaybillRow> valid = mapper.findValidWaybills(s.shipmentId);
+        Set<Long> validIds = new TreeSet<>(valid.stream().map(w -> w.shipmentWaybillId).toList());
         if (!validIds.containsAll(chosen)) throw conflict("이 출고의 유효한 송장이 아닌 박스가 있습니다.");
-        List<WaybillRow> out = new ArrayList<>();
+        List<ShipmentWaybillRow> out = new ArrayList<>();
         for (Long id : chosen.isEmpty() ? validIds : chosen) {
-            WaybillRow w = mapper.lockWaybill(id);
-            if (!"INVOICE_ISSUED".equals(w.waybillStatusCd))
-                throw conflict("배송 완료로 넣었거나 이미 움직인 박스는 되돌릴 수 없습니다. 운송장 " + w.trackingNo + " (" + w.waybillStatusCd + ")");
-            if (mapper.lockWaybillShortageLines(id).stream().anyMatch(l -> l.confirmedShortageQty > 0 || l.damagedQty > 0) || mapper.countMissingReships(id) > 0)
+            ShipmentWaybillRow w = mapper.lockWaybill(id);
+            if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
+                throw conflict("배송 완료로 넣었거나 이미 움직인 박스는 되돌릴 수 없습니다. 운송장 " + w.trackingNo + " (" + w.shipmentWaybillStatusCd + ")");
+            if (mapper.lockWaybillShortageLines(id).stream().anyMatch(l -> l.confirmedShortageQty > 0 || l.confirmedDamagedQty > 0) || mapper.countMissingReships(id) > 0)
                 throw conflict("미수령 확정이나 재발송이 있는 박스는 되돌릴 수 없습니다. 운송장 " + w.trackingNo);
             out.add(w);
         }
@@ -201,7 +201,7 @@ public class DispatchVoidService {
         mapper.lockRequests(requestIds);
         ShipmentRow s = lockShipped(shipmentId);
         if (s.deliveredWaybillCnt > 0) throw conflict("배송 완료된 박스가 있는 출고는 출고 일시를 고칠 수 없습니다.");
-        LocalDateTime issued = mapper.findValidWaybills(shipmentId).stream().map(w -> w.invoiceIssuedAt).max(Comparator.naturalOrder()).orElseThrow();
+        LocalDateTime issued = mapper.findValidWaybills(shipmentId).stream().map(w -> w.waybillIssuedAt).max(Comparator.naturalOrder()).orElseThrow();
         if (at.isBefore(issued) || at.isAfter(now))
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "출고 일시는 송장 발급 " + issued + " 이후, 지금 이전이어야 합니다.");
         if (at.equals(s.shippedAt)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "지금 출고 일시와 같습니다.");
@@ -217,7 +217,7 @@ public class DispatchVoidService {
     private void correctOrders(Map<Long, OrderShipmentOrder> byOrder, List<ShipmentLine> lines, String desc, LocalDateTime now) {
         Map<Long, Map<Long, LocalDateTime>> first = new TreeMap<>();
         for (ShipmentLine l : lines)
-            if ("ORDER".equals(l.requestReasonCd))
+            if ("ORDER".equals(l.shipmentRequestReasonCd))
                 first.computeIfAbsent(l.orderId, k -> new TreeMap<>()).put(l.orderItemId, mapper.findFirstShippedAt(l.orderItemId));
         first.forEach((orderId, m) -> orders.correctShippedAt(byOrder.get(orderId), orders.lockItems(orderId), m, desc, now));
     }
@@ -241,10 +241,10 @@ public class DispatchVoidService {
         s.rowVer++;
     }
 
-    private void update(WaybillRow w, String status) {
-        w.expectStatusCd = w.waybillStatusCd;
+    private void update(ShipmentWaybillRow w, String status) {
+        w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
-        w.waybillStatusCd = status;
+        w.shipmentWaybillStatusCd = status;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
         w.rowVer++;
     }

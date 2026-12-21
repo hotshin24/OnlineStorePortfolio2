@@ -87,7 +87,7 @@ class PaymentTest {
     @BeforeEach
     void save() {
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
     }
 
     @AfterEach
@@ -95,12 +95,12 @@ class PaymentTest {
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -113,8 +113,8 @@ class PaymentTest {
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_SELLABLE_AT"), r.get("SOLD_OUT_AT"),
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"), r.get("SOLD_OUT_AT"),
                     r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("STOCK_ID"));
     }
 
@@ -160,8 +160,8 @@ class PaymentTest {
     }
 
     private Map<String, Object> payment(String paymentNo) {
-        return jdbc.queryForMap("SELECT p.*, pr.PG_RESULT_CD, pr.MANUAL_CHECK_REQUIRED_YN, pr.AUTHENTICATED_AT, pr.CASH_RECEIPT_TARGET_AMT,"
-                + " pr.EASY_PAY_INNER_METHOD_CD, pr.EASY_PAY_INNER_CARD_AMT, pr.EASY_PAY_INNER_CASH_AMT, pr.PG_APPROVAL_TRANSACTION_NO, pr.PG_PAYMENT_STATUS_VAL"
+        return jdbc.queryForMap("SELECT p.*, pr.PG_RESULT_CODE_RAW_VAL, pr.MANUAL_CHECK_REQUIRED_YN, pr.AUTHENTICATED_AT, pr.CASH_RECEIPT_TARGET_AMT,"
+                + " pr.EASY_PAY_INNER_METHOD_CD, pr.EASY_PAY_INNER_CARD_AMT, pr.EASY_PAY_INNER_CASH_AMT, pr.PG_APPROVAL_TRANSACTION_NO, pr.PG_PAYMENT_STATUS_RAW_VAL"
                 + " FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr USING (PAYMENT_ID) WHERE p.PAYMENT_NO = ?", paymentNo);
     }
 
@@ -177,7 +177,7 @@ class PaymentTest {
 
     /** 이 주문 상품의 마지막 상태 이력 행: 사유:새 상태:행 버전:결제 ID 있음:만료 계기 */
     private String lastHist(String orderNo) {
-        return jdbc.queryForObject("SELECT CONCAT(h.STATUS_CHANGE_REASON_CD, ':', h.NEW_STATUS_CD, ':', h.ORDER_ITEM_ROW_VER, ':', h.PAYMENT_ID IS NOT NULL, ':',"
+        return jdbc.queryForObject("SELECT CONCAT(h.STATUS_CHANGE_REASON_CD, ':', h.AFTER_STATUS_CD, ':', h.AFTER_ORDER_ITEM_ROW_VER, ':', h.SOURCE_PAYMENT_ID IS NOT NULL, ':',"
                 + " COALESCE(h.PAYMENT_EXPIRY_TRIGGER_CD, '-')) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ? ORDER BY h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", String.class, orderNo);
     }
@@ -214,23 +214,23 @@ class PaymentTest {
 
         Map<String, Object> p = payment(no);
         assertThat(n(p.get("APPROVED_AMT"))).isEqualTo(AMOUNT);
-        assertThat(n(p.get("TAXABLE_SUPPLY_AMT")) + n(p.get("VAT_AMT")) + n(p.get("TAX_FREE_AMT"))).isEqualTo(AMOUNT);
+        assertThat(n(p.get("TAXABLE_SUPPLY_AMT")) + n(p.get("VAT_AMT")) + n(p.get("TAX_EXEMPT_AMT"))).isEqualTo(AMOUNT);
         assertThat(p.get("PG_TRANSACTION_NO")).isEqualTo(pk);
         assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("SYNC_RESPONSE");
         assertThat(p.get("PG_APPROVAL_TRANSACTION_NO")).isEqualTo("txrd_" + pk);
-        assertThat(p.get("PG_PAYMENT_STATUS_VAL")).isEqualTo("DONE");
+        assertThat(p.get("PG_PAYMENT_STATUS_RAW_VAL")).isEqualTo("DONE");
         assertThat(p.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("N");
         assertThat(n(p.get("CASH_RECEIPT_TARGET_AMT"))).isZero();
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = ?", p.get("PAYMENT_ID"));
         assertThat(d.get("CARD_COMPANY_CD")).isEqualTo("SHINHAN");
         assertThat(d.get("CARD_TYPE_CD")).isEqualTo("CREDIT");
-        assertThat(d.get("IDENTITY_VERIFICATION_METHOD_CD")).isEqualTo("APP_CARD");
+        assertThat(d.get("PAYMENT_AUTHENTICATION_METHOD_CD")).isEqualTo("APP_CARD");
 
         Map<String, Object> it = item(orderNo);
         assertThat(it.get("ORDER_ITEM_STATUS_CD")).isEqualTo("SHIPMENT_REQUESTED");
         assertThat(it.get("SUPPLY_ACTION_DUE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 9)));   // 일요일 + 3영업일
         assertThat(it.get("STOCK_COMMITMENT_STATUS_CD")).isEqualTo("ALLOCATED");
-        assertThat(jdbc.queryForList("SELECT CONCAT(h.STATUS_CHANGE_REASON_CD, ':', h.NEW_STATUS_CD, ':', h.ORDER_ITEM_ROW_VER, ':', h.PAYMENT_ID IS NOT NULL)"
+        assertThat(jdbc.queryForList("SELECT CONCAT(h.STATUS_CHANGE_REASON_CD, ':', h.AFTER_STATUS_CD, ':', h.AFTER_ORDER_ITEM_ROW_VER, ':', h.SOURCE_PAYMENT_ID IS NOT NULL)"
                 + " FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID"
                 + " WHERE o.ORDER_NO = ? ORDER BY h.ORDER_ITEM_STATUS_HIST_ID", String.class, orderNo))
                 .containsExactly("ORDER_CREATED:PAYMENT_PENDING:0:0", "PAYMENT_APPROVED:PAID:1:1", "SHIPMENT_REQUESTED:SHIPMENT_REQUESTED:2:0");
@@ -259,7 +259,7 @@ class PaymentTest {
         assertThat(n(p.get("EASY_PAY_INNER_CARD_AMT"))).isEqualTo(AMOUNT - 100_000);
         assertThat(n(p.get("CASH_RECEIPT_TARGET_AMT"))).isEqualTo(100_000);
         Map<String, Object> d = jdbc.queryForMap("SELECT * FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID = ?", p.get("PAYMENT_ID"));
-        assertThat(d.get("IDENTITY_VERIFIER_CD")).isEqualTo("EASY_PAY_PROVIDER");
+        assertThat(d.get("PAYMENT_AUTHENTICATION_PROVIDER_CD")).isEqualTo("EASY_PAY_PROVIDER");
         assertThat(d.get("CARD_COMPANY_CD")).isEqualTo("HYUNDAI");   // 토스 61 → 코드 대응
         assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
     }
@@ -292,7 +292,7 @@ class PaymentTest {
         assertThat((String) read(confirm(no, pk, AMOUNT), "$.paymentFailureReasonCd")).isEqualTo("PG_DECLINED");
         Map<String, Object> p = payment(no);
         assertThat(p.get("RESULT_CONFIRM_ROUTE_CD")).isEqualTo("SYNC_RESPONSE");
-        assertThat(p.get("PG_RESULT_CD")).isEqualTo("REJECT_CARD_COMPANY");
+        assertThat(p.get("PG_RESULT_CODE_RAW_VAL")).isEqualTo("REJECT_CARD_COMPANY");
         assertThat(p.get("APPROVAL_REQUESTED_AT")).isNotNull();
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
     }

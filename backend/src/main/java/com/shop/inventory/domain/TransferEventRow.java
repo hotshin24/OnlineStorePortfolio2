@@ -15,6 +15,6 @@ public class TransferEventRow extends Audited {
     public int afterRemainingCommittedQty;
     public String releaseReasonCd;
     public Long fromInboundPlanId;
-    public Long replacementStockCommitmentId;
-    public Integer inspectionNormalQtyLeftAtDecision;
+    public Long relatedStockCommitmentId;
+    public Integer beforeRemainingInspectedNormalQty;
 }

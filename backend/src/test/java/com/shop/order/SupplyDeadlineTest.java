@@ -182,7 +182,7 @@ class SupplyDeadlineTest {
     @Test
     @DisplayName("배송 지연 안내: 기한 당일 회원 주문마다 한 번(보류 중이어도), 문구에 주문번호·기한, 도달하면 안내 일시, 관리자 다시 보내기는 차수 +1, 다 나갔으면 409")
     void delayNotice() {
-        String due = jdbc.queryForObject("SELECT LEGAL_SHIP_DEADLINE_DT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, REQUEST);
+        String due = jdbc.queryForObject("SELECT LEGAL_SHIP_DUE_DT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, REQUEST);
         assertThat(due).isEqualTo("2026-12-02");
         clock.set(LocalDateTime.of(2026, 12, 1, 9, 0));
         delays.noticeDueToday(LocalDate.of(2026, 12, 1));
@@ -198,15 +198,15 @@ class SupplyDeadlineTest {
         assertThat(jdbc.queryForObject("SELECT TEMPLATE_VARIABLE_JSON FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = 'DLV_DELAYED:4:1'", String.class)).contains(orderNo, "12월 2일");
         try {
             com.shop.notification.NotificationTestSupport.deliver(sender, jdbc, cipher, ORDER, "DLV_DELAYED:4:1");
-            assertThat(jdbc.queryForObject("SELECT DELAY_NOTICED_AT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", LocalDateTime.class, REQUEST)).isEqualTo(LocalDateTime.of(2026, 12, 2, 9, 0));
+            assertThat(jdbc.queryForObject("SELECT LAST_DELAY_NOTIFIED_AT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", LocalDateTime.class, REQUEST)).isEqualTo(LocalDateTime.of(2026, 12, 2, 9, 0));
             assertThat(delays.resend(REQUEST)).isEqualTo(2);
             assertThat(delayKeys()).containsExactly("DLV_DELAYED:4:1", "DLV_DELAYED:4:2");
-            long nonOrder = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'NON_ORDER'", Long.class);
-            long shipped = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED' AND REQUEST_REASON_CD = 'ORDER'", Long.class);
+            long nonOrder = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_REASON_CD = 'NON_ORDER'", Long.class);
+            long shipped = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED' AND SHIPMENT_REQUEST_REASON_CD = 'ORDER'", Long.class);
             for (long id : new long[]{nonOrder, shipped})
                 assertThatThrownBy(() -> delays.resend(id)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code().name()).isEqualTo("DELAY_NOTICE_NOT_ALLOWED"));
         } finally {
-            jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET DELAY_NOTICED_AT = NULL WHERE SHIPMENT_REQUEST_ID = ?", REQUEST);
+            jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET LAST_DELAY_NOTIFIED_AT = NULL WHERE SHIPMENT_REQUEST_ID = ?", REQUEST);
         }
     }
 

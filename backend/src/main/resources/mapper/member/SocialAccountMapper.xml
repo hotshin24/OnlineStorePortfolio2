@@ -5,7 +5,7 @@
 
     <sql id="cols">
         a.LOGIN_ACCOUNT_ID, a.MEMBER_ID, a.LOGIN_TYPE_CD, a.EXTERNAL_ACCOUNT_IDENTIFIER_VAL, a.PROVIDER_PROFILE_JSON_ENC,
-        a.PROVIDER_REFRESH_TOKEN_ENC, a.PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT, a.LAST_LOGIN_AT, m.MEMBER_STATUS_CD
+        a.PROVIDER_REFRESH_TOKEN_ENC, a.PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT, a.LAST_LOGIN_AT, m.MEMBER_STATUS_CD
     </sql>
 
     <select id="lockByExternal" resultType="com.shop.member.social.SocialAccountMapper$Row">
@@ -28,7 +28,7 @@
 
     <insert id="insertSocial" useGeneratedKeys="true" keyProperty="loginAccountId" keyColumn="LOGIN_ACCOUNT_ID">
         INSERT INTO MBR_LOGIN_ACCOUNT (MEMBER_ID, LOGIN_TYPE_CD, EXTERNAL_ACCOUNT_IDENTIFIER_VAL, PROVIDER_PROFILE_JSON_ENC, PROVIDER_REFRESH_TOKEN_ENC,
-                                       LAST_LOGIN_AT, CONSECUTIVE_LOGIN_FAIL_CNT, PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT,
+                                       LAST_LOGIN_AT, CONSECUTIVE_LOGIN_FAILURE_CNT, PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT,
                                        CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberId}, #{loginTypeCd}, #{externalAccountIdentifierVal}, #{providerProfileJsonEnc}, #{providerRefreshTokenEnc},
                 #{lastLoginAt}, 0, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
@@ -46,7 +46,7 @@
 
     <!-- 폐기 실패: 행은 남기고 응답 원문은 바로 NULL, 시도 횟수 (C-54, C-194) -->
     <update id="markRevokePending">
-        UPDATE MBR_LOGIN_ACCOUNT SET PROVIDER_PROFILE_JSON_ENC = NULL, PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT = #{attempt},
+        UPDATE MBR_LOGIN_ACCOUNT SET PROVIDER_PROFILE_JSON_ENC = NULL, PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT = #{attempt},
                UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
          WHERE LOGIN_ACCOUNT_ID = #{id}
     </update>
@@ -54,7 +54,7 @@
     <delete id="deleteById">DELETE FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = #{id}</delete>
 
     <select id="methods" resultType="com.shop.member.social.SocialAccountMapper$Method">
-        SELECT LOGIN_TYPE_CD, CREATED_AT, LAST_LOGIN_AT, PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT
+        SELECT LOGIN_TYPE_CD, CREATED_AT, LAST_LOGIN_AT, PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT
           FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = #{memberId} ORDER BY LOGIN_ACCOUNT_ID
     </select>
 
@@ -65,17 +65,17 @@
     <!-- 재시도 대상: 첫 시도(또는 두 번째)가 실패해 남은 행 (총 3회, C-54) -->
     <select id="findRevokePending" resultType="long">
         SELECT LOGIN_ACCOUNT_ID FROM MBR_LOGIN_ACCOUNT
-         WHERE LOGIN_TYPE_CD &lt;&gt; 'EMAIL' AND PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT BETWEEN 1 AND 2 AND LOGIN_ACCOUNT_ID &gt; #{after}
+         WHERE LOGIN_TYPE_CD &lt;&gt; 'EMAIL' AND PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT BETWEEN 1 AND 2 AND LOGIN_ACCOUNT_ID &gt; #{after}
          ORDER BY LOGIN_ACCOUNT_ID LIMIT #{limit}
     </select>
 
     <!-- 월 파티션 테이블이라 OCCURRED_AT을 직접 넣는다 (C-237). 성공한 로그인은 남기지 않는다(애플리케이션 로그만) -->
     <insert id="insertEvent">
-        INSERT INTO MBR_EXTERNAL_AUTHENTICATION_LOG (EXTERNAL_AUTHENTICATION_TYPE_CD, OCCURRED_AT, MEMBER_ID, REQUEST_IP, FAIL_REASON_DESC,
-                                                     LOGIN_TYPE_CD, EXTERNAL_ACCOUNT_IDENTIFIER_VAL, SOCIAL_LOGIN_EVENT_TYPE_CD,
-                                                     SOCIAL_LOGIN_EVENT_RESULT_CD, PROVIDER_ERROR_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES ('SOCIAL_LOGIN_EVENT', #{occurredAt}, #{memberId}, #{requestIp}, #{failReasonDesc}, #{loginTypeCd}, #{externalAccountIdentifierVal},
-                #{eventTypeCd}, #{resultCd}, #{providerErrorCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO MBR_EXTERNAL_IDENTITY_LOG (EXTERNAL_IDENTITY_LOG_TYPE_CD, OCCURRED_AT, MEMBER_ID, REQUEST_IP, FAILURE_REASON_CN,
+                                                     LOGIN_TYPE_CD, EXTERNAL_ACCOUNT_IDENTIFIER_VAL, SOCIAL_ACCOUNT_EVENT_TYPE_CD,
+                                                     SOCIAL_ACCOUNT_EVENT_RESULT_CD, PROVIDER_ERROR_RAW_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('SOCIAL_ACCOUNT_EVENT', #{occurredAt}, #{memberId}, #{requestIp}, #{failureReasonCn}, #{loginTypeCd}, #{externalAccountIdentifierVal},
+                #{eventTypeCd}, #{resultCd}, #{providerErrorRawVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="markEmailVerified">

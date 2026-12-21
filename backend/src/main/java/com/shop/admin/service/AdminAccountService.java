@@ -50,7 +50,7 @@ public class AdminAccountService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ", LOWER = "abcdefghijkmnpqrstuvwxyz", DIGIT = "23456789", SPECIAL = "!@#$%^&*-_=+?";
 
-    public record RoleGrant(Long roleId, LocalDateTime validFromAt, LocalDateTime validToAt) {}
+    public record RoleGrant(Long adminRoleId, LocalDateTime validFromAt, LocalDateTime validToAt) {}
 
     public record ScopeGrant(String scopeTypeCd, String allTargetYn, Long warehouseId, Long brandId, LocalDateTime validFromAt, LocalDateTime validToAt) {}
 
@@ -222,17 +222,17 @@ public class AdminAccountService {
     }
 
     @Transactional
-    public Changed revokeRole(long actorId, long adminUserId, long adminUserRoleId, String revokeReasonCd, Reason r) {
+    public Changed revokeRole(long actorId, long adminUserId, long adminUserRoleId, String revocationReasonCd, Reason r) {
         LocalDateTime now = now();
         notSelf(actorId, adminUserId);
         checkReason(r.reasonCd(), r.reasonCn());
-        if (revokeReasonCd == null || !REVOKE_REASONS.contains(revokeReasonCd)) throw invalid("회수 사유는 " + REVOKE_REASONS + " 중 하나입니다.");
-        if ("OTHER".equals(revokeReasonCd) && blank(r.reasonCn())) throw invalid("회수 사유가 기타이면 상세 사유가 필요합니다.");
+        if (revocationReasonCd == null || !REVOKE_REASONS.contains(revocationReasonCd)) throw invalid("회수 사유는 " + REVOKE_REASONS + " 중 하나입니다.");
+        if ("OTHER".equals(revocationReasonCd) && blank(r.reasonCn())) throw invalid("회수 사유가 기타이면 상세 사유가 필요합니다.");
         User u = lockUser(adminUserId);
         UserRole ur = mapper.lockUserRole(adminUserRoleId);
         if (ur == null || ur.adminUserId != adminUserId) throw notFound();
         if (ur.revokedAt != null) throw conflict("이미 회수된 역할입니다.");
-        revokeRoleRow(actorId, ur, revokeReasonCd, r.reasonCn(), r.reasonCd(), now);
+        revokeRoleRow(actorId, ur, revocationReasonCd, r.reasonCn(), r.reasonCd(), now);
         int ended = endSessions(adminUserId, "FORCED_TERMINATION", now);
         return new Changed(adminUserId, u.adminUserStatusCd, u.lockReasonCd, ended);
     }
@@ -254,7 +254,7 @@ public class AdminAccountService {
         ur.validToAt = p[1];
         if (mapper.updateUserRolePeriod(ur) != 1) throw conflict("이미 회수된 역할입니다.");
         Hist h = hist("ROLE_PERIOD_CHANGED", adminUserId, actorId, r.reasonCd(), r.reasonCn(), now);
-        h.roleId = ur.roleId;
+        h.adminRoleId = ur.adminRoleId;
         h.adminUserRoleId = ur.adminUserRoleId;
         h.beforeValueJson = json(before);
         h.afterValueJson = json(map("VALID_FROM_AT", ts(p[0]), "VALID_TO_AT", ts(p[1])));
@@ -276,17 +276,17 @@ public class AdminAccountService {
 
     /** 범위 회수는 세션을 끊지 않는다 (AD-15 A가 말하는 것은 역할 회수, 요청마다 범위를 다시 읽음) */
     @Transactional
-    public Changed revokeScope(long actorId, long adminUserId, long adminUserScopeId, String revokeReasonCd, Reason r) {
+    public Changed revokeScope(long actorId, long adminUserId, long adminUserScopeId, String revocationReasonCd, Reason r) {
         LocalDateTime now = now();
         notSelf(actorId, adminUserId);
         checkReason(r.reasonCd(), r.reasonCn());
-        if (revokeReasonCd == null || !REVOKE_REASONS.contains(revokeReasonCd)) throw invalid("회수 사유는 " + REVOKE_REASONS + " 중 하나입니다.");
-        if ("OTHER".equals(revokeReasonCd) && blank(r.reasonCn())) throw invalid("회수 사유가 기타이면 상세 사유가 필요합니다.");
+        if (revocationReasonCd == null || !REVOKE_REASONS.contains(revocationReasonCd)) throw invalid("회수 사유는 " + REVOKE_REASONS + " 중 하나입니다.");
+        if ("OTHER".equals(revocationReasonCd) && blank(r.reasonCn())) throw invalid("회수 사유가 기타이면 상세 사유가 필요합니다.");
         User u = lockUser(adminUserId);
         UserScope us = mapper.lockUserScope(adminUserScopeId);
         if (us == null || us.adminUserId != adminUserId) throw notFound();
         if (us.revokedAt != null) throw conflict("이미 회수된 범위입니다.");
-        revokeScopeRow(actorId, us, revokeReasonCd, r.reasonCn(), r.reasonCd(), now);
+        revokeScopeRow(actorId, us, revocationReasonCd, r.reasonCn(), r.reasonCd(), now);
         return new Changed(adminUserId, u.adminUserStatusCd, u.lockReasonCd, 0);
     }
 
@@ -323,7 +323,7 @@ public class AdminAccountService {
         User u = lockUser(adminUserId);
         if (!"ACTIVE".equals(u.adminUserStatusCd) && !"PENDING".equals(u.adminUserStatusCd))
             throw state("사용·대기 계정만 정지할 수 있습니다. 지금 상태: " + u.adminUserStatusCd);
-        setStatus(u, "LOCKED", "ADMIN_SUSPENDED", u.loginFailCnt, now);
+        setStatus(u, "LOCKED", "ADMIN_SUSPENDED", u.consecutiveAuthenticationFailureCnt, now);
         int ended = endSessions(adminUserId, "ACCOUNT_DEACTIVATED", now);
         Hist h = hist("ACCOUNT_LOCKED", adminUserId, actorId, r.reasonCd(), r.reasonCn(), now);
         h.beforeValueJson = json(map("ADMIN_USER_STATUS_CD", u.adminUserStatusCd));
@@ -344,7 +344,7 @@ public class AdminAccountService {
         User u = lockUser(adminUserId);
         if (!"LOCKED".equals(u.adminUserStatusCd)) throw state("잠긴 계정이 아닙니다. 지금 상태: " + u.adminUserStatusCd);
         switch (u.lockReasonCd) {
-            case "LOGIN_FAIL_EXCEEDED" -> throw state("인증 실패 초과 잠금은 비밀번호 재설정으로 풉니다.");
+            case "FAILED_ATTEMPT_LIMIT" -> throw state("인증 실패 초과 잠금은 비밀번호 재설정으로 풉니다.");
             case "ADMIN_SUSPENDED" -> {
                 if (mapper.countEffectiveRoleCd(actorId, SUPER_ADMIN, now) == 0)
                     throw new BusinessException(ErrorCode.ADMIN_PERMISSION_DENIED, "관리자 정지는 최고 관리자만 풀 수 있습니다.");
@@ -372,7 +372,7 @@ public class AdminAccountService {
         notSelf(actorId, adminUserId);
         checkReason(r.reasonCd(), r.reasonCn());
         User u = lockUser(adminUserId);
-        boolean failLocked = "LOCKED".equals(u.adminUserStatusCd) && "LOGIN_FAIL_EXCEEDED".equals(u.lockReasonCd);
+        boolean failLocked = "LOCKED".equals(u.adminUserStatusCd) && "FAILED_ATTEMPT_LIMIT".equals(u.lockReasonCd);
         if (!"ACTIVE".equals(u.adminUserStatusCd) && !"PENDING".equals(u.adminUserStatusCd) && !failLocked)
             throw state("이 상태에서는 재설정할 수 없습니다: " + u.adminUserStatusCd + (u.lockReasonCd == null ? "" : " " + u.lockReasonCd));
         if (u.mobilePhoneNumberEnc == null) throw new BusinessException(ErrorCode.ADMIN_PHONE_MISSING, "휴대폰 번호가 없어 임시 비밀번호를 보낼 수 없습니다.");
@@ -395,7 +395,7 @@ public class AdminAccountService {
         int ended = endSessions(adminUserId, "FORCED_TERMINATION", now);
         if (failLocked) {
             Hist h = hist("ACCOUNT_UNLOCKED", adminUserId, actorId, r.reasonCd(), r.reasonCn(), now);
-            h.beforeValueJson = json(map("ADMIN_USER_STATUS_CD", "LOCKED", "LOCK_REASON_CD", "LOGIN_FAIL_EXCEEDED"));
+            h.beforeValueJson = json(map("ADMIN_USER_STATUS_CD", "LOCKED", "LOCK_REASON_CD", "FAILED_ATTEMPT_LIMIT"));
             h.afterValueJson = json(map("ADMIN_USER_STATUS_CD", "PENDING"));
             mapper.insertHist(h);
         }
@@ -434,23 +434,23 @@ public class AdminAccountService {
     // ------------------------------------------------------------------ 내부
 
     private Granted insertRole(long actorId, long adminUserId, RoleGrant g, String reasonCd, String reasonCn, LocalDateTime now) {
-        if (g == null || g.roleId() == null) throw invalid("역할 ID가 필요합니다.");
-        Role role = mapper.findRoleForShare(g.roleId());   // 역할 사용 중지(역할 행 FOR UPDATE)와 차례를 맞춤 (구현 IM-445 A)
-        if (role == null || role.deletedAt != null || !"Y".equals(role.useYn)) throw invalid("사용 중인 역할이 아닙니다: " + g.roleId());
-        UserRole open = mapper.findOpenUserRole(adminUserId, g.roleId());
+        if (g == null || g.adminRoleId() == null) throw invalid("역할 ID가 필요합니다.");
+        Role role = mapper.findRoleForShare(g.adminRoleId());   // 역할 사용 중지(역할 행 FOR UPDATE)와 차례를 맞춤 (구현 IM-445 A)
+        if (role == null || role.deletedAt != null || !"Y".equals(role.useYn)) throw invalid("사용 중인 역할이 아닙니다: " + g.adminRoleId());
+        UserRole open = mapper.findOpenUserRole(adminUserId, g.adminRoleId());
         if (open != null) throw conflict(open.validToAt != null && !open.validToAt.isAfter(now)
                 ? "기간이 지난 같은 역할 행(" + open.adminUserRoleId + ")이 회수되지 않고 남아 있습니다. 기간 변경으로 늘리거나 회수한 뒤 부여하세요."
                 : "이미 부여된 역할입니다 (" + open.adminUserRoleId + ").");
         LocalDateTime[] p = period(g.validFromAt(), g.validToAt(), now);
         UserRole ur = new UserRole();
         ur.adminUserId = adminUserId;
-        ur.roleId = g.roleId();
+        ur.adminRoleId = g.adminRoleId();
         ur.validFromAt = p[0];
         ur.validToAt = p[1];
         ur.grantedByAdminUserId = actorId;
         mapper.insertUserRole(ur);
         Hist h = hist("ROLE_GRANTED", adminUserId, actorId, reasonCd, reasonCn, now);
-        h.roleId = ur.roleId;
+        h.adminRoleId = ur.adminRoleId;
         h.adminUserRoleId = ur.adminUserRoleId;
         h.afterValueJson = json(map("VALID_FROM_AT", ts(p[0]), "VALID_TO_AT", ts(p[1])));
         mapper.insertHist(h);
@@ -489,29 +489,29 @@ public class AdminAccountService {
         return new Granted(adminUserId, us.adminUserScopeId, p[0], p[1]);
     }
 
-    private void revokeRoleRow(long actorId, UserRole ur, String revokeReasonCd, String revokeReasonCn, String histReasonCd, LocalDateTime now) {
+    private void revokeRoleRow(long actorId, UserRole ur, String revocationReasonCd, String revocationReasonCn, String histReasonCd, LocalDateTime now) {
         ur.revokedAt = now;
         ur.revokedByAdminUserId = actorId;
-        ur.revokeReasonCd = revokeReasonCd;
-        ur.revokeReasonCn = revokeReasonCn;
+        ur.revocationReasonCd = revocationReasonCd;
+        ur.revocationReasonCn = revocationReasonCn;
         if (mapper.revokeUserRole(ur) != 1) throw conflict("이미 회수된 역할입니다.");
-        Hist h = hist("ROLE_REVOKED", ur.adminUserId, actorId, histReasonCd, revokeReasonCn, now);
-        h.roleId = ur.roleId;
+        Hist h = hist("ROLE_REVOKED", ur.adminUserId, actorId, histReasonCd, revocationReasonCn, now);
+        h.adminRoleId = ur.adminRoleId;
         h.adminUserRoleId = ur.adminUserRoleId;
         h.beforeValueJson = json(map("REVOKED_AT", null));
-        h.afterValueJson = json(map("REVOKED_AT", ts(now), "REVOKE_REASON_CD", revokeReasonCd));
+        h.afterValueJson = json(map("REVOKED_AT", ts(now), "REVOCATION_REASON_CD", revocationReasonCd));
         mapper.insertHist(h);
     }
 
-    private void revokeScopeRow(long actorId, UserScope us, String revokeReasonCd, String revokeReasonCn, String histReasonCd, LocalDateTime now) {
+    private void revokeScopeRow(long actorId, UserScope us, String revocationReasonCd, String revocationReasonCn, String histReasonCd, LocalDateTime now) {
         us.revokedAt = now;
         us.revokedByAdminUserId = actorId;
-        us.revokeReasonCd = revokeReasonCd;
-        us.revokeReasonCn = revokeReasonCn;
+        us.revocationReasonCd = revocationReasonCd;
+        us.revocationReasonCn = revocationReasonCn;
         if (mapper.revokeUserScope(us) != 1) throw conflict("이미 회수된 범위입니다.");
-        Hist h = scopeHist("SCOPE_REVOKED", us, actorId, histReasonCd, revokeReasonCn, now);
+        Hist h = scopeHist("SCOPE_REVOKED", us, actorId, histReasonCd, revocationReasonCn, now);
         h.beforeValueJson = json(map("REVOKED_AT", null));
-        h.afterValueJson = json(map("REVOKED_AT", ts(now), "REVOKE_REASON_CD", revokeReasonCd));
+        h.afterValueJson = json(map("REVOKED_AT", ts(now), "REVOCATION_REASON_CD", revocationReasonCd));
         mapper.insertHist(h);
     }
 
@@ -527,11 +527,11 @@ public class AdminAccountService {
 
     private Hist hist(String type, long target, long actorId, String reasonCd, String reasonCn, LocalDateTime now) {
         Hist h = new Hist();
-        h.permissionChangeTypeCd = type;
+        h.accessRightChangeTypeCd = type;
         h.processedAt = now;
         h.targetAdminUserId = target;
-        h.permissionChangeReasonCd = reasonCd;
-        h.permissionChangeReasonCn = blank(reasonCn) ? null : reasonCn.trim();
+        h.accessRightChangeReasonCd = reasonCd;
+        h.accessRightChangeReasonCn = blank(reasonCn) ? null : reasonCn.trim();
         h.processedByAdminUserId = actorId;
         return h;
     }
@@ -541,7 +541,7 @@ public class AdminAccountService {
         w.adminUserId = u.adminUserId;
         w.adminUserStatusCd = status;
         w.lockReasonCd = lockReason;
-        w.loginFailCnt = failCnt;
+        w.consecutiveAuthenticationFailureCnt = failCnt;
         w.statusChangedAt = now;
         w.expectStatusCd = u.adminUserStatusCd;
         if (mapper.updateStatus(w) != 1) throw state("계정 상태가 바뀌었습니다.");

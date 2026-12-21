@@ -111,7 +111,7 @@ public class SocialLoginService {
     // ------------------------------------------------------------------ 돌아옴
 
     @Transactional(noRollbackFor = BusinessException.class)
-    public CallbackResult callback(String providerCd, String code, String stateValue, String cookieNonce, String channelCd,
+    public CallbackResult callback(String providerCd, String code, String stateValue, String cookieNonce, String salesChannelCd,
                                    String deviceIdentifier, String ip) {
         String p = provider(providerCd);
         SocialTickets.State st = tickets.decodeState(stateValue);
@@ -123,13 +123,13 @@ public class SocialLoginService {
             pr = provider.exchange(p, code, redirectUri);
         } catch (SocialProviderClient.SocialProviderException e) {
             try (ActorContext.Scope ignored = ActorContext.open(st.memberId() == null ? Actor.external(p) : Actor.member(st.memberId()))) {
-                accounts.event(st.memberId(), p, "UNKNOWN", "LOGIN", "FAIL", e.providerErrorCd(), e.getMessage(), now, ip);
+                accounts.event(st.memberId(), p, "UNKNOWN", "LOGIN", "FAILED", e.providerErrorRawVal(), e.getMessage(), now, ip);
             }
             throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED, "소셜 로그인을 마치지 못했습니다. 다시 시도하세요.");
         }
         Intent intent = Intent.valueOf(st.intent());
         SocialAccountMapper.Row row = mapper.lockByExternal(p, pr.externalId());
-        if (row != null && row.providerTokenRevokeAttemptCnt != null && row.providerTokenRevokeAttemptCnt > 0) {
+        if (row != null && row.providerTokenRevocationAttemptCnt != null && row.providerTokenRevocationAttemptCnt > 0) {
             // 해제·탈퇴로 폐기 대기 중인 같은 소셜 계정을 다시 씀: 폐기하지 않고 옛 행만 지운다 (C-69, 39-1)
             try (ActorContext.Scope ignored = ActorContext.open(Actor.member(row.memberId))) {
                 accounts.cancelPendingRevoke(row, now, ip);
@@ -148,7 +148,7 @@ public class SocialLoginService {
                     row.providerRefreshTokenEnc = pr.refreshToken() == null ? null : cipher.encrypt(pr.refreshToken());
                     row.lastLoginAt = now;
                     mapper.updateLogin(row);
-                    AuthTokens t = auth.startSession(row.memberId, channelCd, deviceIdentifier, ip, now);
+                    AuthTokens t = auth.startSession(row.memberId, salesChannelCd, deviceIdentifier, ip, now);
                     return new CallbackResult(Outcome.SIGNED_IN, p, st.next(), t, null, null);
                 }
             }
@@ -162,7 +162,7 @@ public class SocialLoginService {
                         throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_IN_USE, "이 소셜 계정은 다른 회원에 연결돼 있습니다.");
                     if (row == null) {
                         SocialAccountMapper.Row mine = mapper.lockByMemberAndType(memberId, p);
-                        if (mine != null && mine.providerTokenRevokeAttemptCnt != null && mine.providerTokenRevokeAttemptCnt > 0)
+                        if (mine != null && mine.providerTokenRevocationAttemptCnt != null && mine.providerTokenRevocationAttemptCnt > 0)
                             accounts.cancelPendingRevoke(mine, now, ip);
                         else if (mine != null)
                             throw new BusinessException(ErrorCode.SOCIAL_ACCOUNT_IN_USE, "이미 다른 " + p + " 계정이 연결돼 있습니다. 먼저 해제하세요.");
@@ -204,12 +204,12 @@ public class SocialLoginService {
         } else {
             String email = s.email() != null ? s.email() : cmd.email();
             if (email == null || email.isBlank()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일을 입력하세요.");
-            SignupCommand c = new SignupCommand(email, null, cmd.nickname() != null ? cmd.nickname() : s.nickname(), cmd.channelCd(),
+            SignupCommand c = new SignupCommand(email, null, cmd.nickname() != null ? cmd.nickname() : s.nickname(), cmd.salesChannelCd(),
                     cmd.consents(), cmd.requestIp(), cmd.attribution());
             memberId = signup.signupSocial(join, c, sj).memberId();
         }
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
-            return auth.startSession(memberId, cmd.channelCd(), deviceIdentifier, ip, now);
+            return auth.startSession(memberId, cmd.salesChannelCd(), deviceIdentifier, ip, now);
         }
     }
 
@@ -235,7 +235,7 @@ public class SocialLoginService {
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             members.lockMember(memberId);   // 두 해제가 함께 와도 마지막 수단이 남게 회원 행으로 줄을 세운다
             SocialAccountMapper.Row row = mapper.lockByMemberAndType(memberId, p);
-            if (row == null || (row.providerTokenRevokeAttemptCnt != null && row.providerTokenRevokeAttemptCnt > 0))
+            if (row == null || (row.providerTokenRevocationAttemptCnt != null && row.providerTokenRevocationAttemptCnt > 0))
                 throw new BusinessException(ErrorCode.LOGIN_METHOD_NOT_FOUND, "연결되지 않은 로그인 수단입니다.");
             long active = mapper.methods(memberId).stream().filter(x -> x.revokeAttemptCnt() == 0).count();
             if (active <= 1) throw new BusinessException(ErrorCode.LOGIN_METHOD_LAST, "로그인 수단이 하나뿐이라 해제할 수 없습니다. 다른 수단을 먼저 추가하세요.");
@@ -255,7 +255,7 @@ public class SocialLoginService {
     public void revokeOnWithdrawal(long memberId, LocalDateTime now) {
         for (Long id : mapper.socialIdsOfMember(memberId)) {
             SocialAccountMapper.Row row = mapper.lockById(id);
-            if (row != null && (row.providerTokenRevokeAttemptCnt == null || row.providerTokenRevokeAttemptCnt == 0)) accounts.revoke(row, null, now);
+            if (row != null && (row.providerTokenRevocationAttemptCnt == null || row.providerTokenRevocationAttemptCnt == 0)) accounts.revoke(row, null, now);
         }
     }
 
@@ -271,8 +271,8 @@ public class SocialLoginService {
                 if (ids.isEmpty()) break;
                 ctx.each(ids, id -> "LOGIN_ACCOUNT:" + id, id -> tx.execute(s -> {
                     SocialAccountMapper.Row row = mapper.lockById(id);
-                    if (row == null || row.providerTokenRevokeAttemptCnt == null || row.providerTokenRevokeAttemptCnt < 1
-                            || row.providerTokenRevokeAttemptCnt > 2) return BatchRunner.Outcome.SKIPPED;
+                    if (row == null || row.providerTokenRevocationAttemptCnt == null || row.providerTokenRevocationAttemptCnt < 1
+                            || row.providerTokenRevocationAttemptCnt > 2) return BatchRunner.Outcome.SKIPPED;
                     boolean gone = accounts.revoke(row, null, ctx.now());
                     ctx.count(gone ? "removed" : "stillPending");
                     return BatchRunner.Outcome.SUCCESS;

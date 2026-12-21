@@ -77,7 +77,7 @@ class StyleLifecycleTest {
     static final long MD = 7, APPROVER = 9, PLANNER = 3, BRAND = 1, SEASON = 4, CARDIGAN = 27, SET_SKU = 6;
     static final String PW = "Shop!Pass2026";
     static final long[] ADMINS = {7, 12};
-    static final String STATUS_COLS = "SALE_STATUS_CD, DISCONTINUED_AT, DISCONTINUATION_REASON_CD, ROW_VERSION_NO, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+    static final String STATUS_COLS = "SALE_STATUS_CD, DISCONTINUED_AT, DISCONTINUATION_REASON_CD, ROW_VER, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
 
     static class MovableClock extends Clock {
         final AtomicReference<Instant> at = new AtomicReference<>();
@@ -122,7 +122,7 @@ class StyleLifecycleTest {
         maxStatus = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         maxPrice = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
-        maxReserved = max("RESERVED_KEY_ID", "SYS_RESERVED_KEY");
+        maxReserved = max("RETIRED_KEY_ID", "SYS_RETIRED_KEY");
         maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
@@ -132,7 +132,7 @@ class StyleLifecycleTest {
         savedSkus = jdbc.queryForList("SELECT SKU_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_SKU");
         savedSet = jdbc.queryForList("SELECT * FROM PRD_SET_COMPONENT");
         savedColorMaster = jdbc.queryForList("SELECT COLOR_ID, FIRST_USED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_COLOR");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 12)");
     }
 
@@ -151,7 +151,7 @@ class StyleLifecycleTest {
                 s.execute("DELETE FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID > " + maxStyle);
                 s.execute("DELETE FROM PRD_STYLE WHERE STYLE_ID > " + maxStyle);
                 s.execute("DELETE FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > " + maxStatus);
-                s.execute("DELETE FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_ID > " + maxReserved);
+                s.execute("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_ID > " + maxReserved);
                 s.execute("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > " + maxChange);
                 s.execute("SET FOREIGN_KEY_CHECKS = 1");
             }
@@ -179,7 +179,7 @@ class StyleLifecycleTest {
         assertThat(saleStatus("PRD_STYLE", "STYLE_ID", 4)).isEqualTo("SUSPENDED");
         Map<String, Object> h = lastHist("PRD_STYLE", 4);
         assertThat(h).containsEntry("BEFORE_STATUS_CD", "ON_SALE").containsEntry("AFTER_STATUS_CD", "SUSPENDED")
-                .containsEntry("STATUS_CHANGE_REASON_CD", "QUALITY_ISSUE").containsEntry("CHANGE_REASON_DESC", "봉제 불량 신고").containsEntry("CREATED_BY", "7");
+                .containsEntry("STATUS_CHANGE_REASON_CD", "QUALITY_ISSUE").containsEntry("STATUS_CHANGE_REASON_CN", "봉제 불량 신고").containsEntry("CREATED_BY", "7");
         assertError(() -> as(MD, () -> lifecycle.changeStyle(4, Action.SUSPEND, "QUALITY_ISSUE", null)), ErrorCode.STYLE_STATE_CONFLICT);
         as(MD, () -> lifecycle.changeStyle(4, Action.RESUME, null, null));
         assertThat(saleStatus("PRD_STYLE", "STYLE_ID", 4)).isEqualTo("ON_SALE");
@@ -233,7 +233,7 @@ class StyleLifecycleTest {
     void drop() {
         long id = draft(SALE);
         Saved st = as(MD, () -> styles.changeStage(MD, id, 0, "SALES_REGISTRATION"));
-        long rv = st.rowVersionNo();
+        long rv = st.rowVer();
         LocalDateTime start = NOW.plusDays(3);
         as(MD, () -> prices.create(MD, new CreateInput("최초 가격", null, List.of(
                 new Line("LIST_PRICE", id, null, null, BigDecimal.valueOf(89_000), start, null, "INITIAL"),
@@ -244,16 +244,16 @@ class StyleLifecycleTest {
         StyleLifecycleService.Dropped d = as(APPROVER, () -> lifecycle.drop(APPROVER, id, "SAMPLE_REJECTED", "샘플 3차 불합격"));
         assertThat(d.withdrawnPriceHistIds()).hasSize(2);
         Map<String, Object> s = style(id);
-        assertThat(s).containsEntry("STYLE_STAGE_CD", "DROPPED").containsEntry("REGISTRATION_STATUS_CD", "DRAFT")
-                .containsEntry("PRE_LAUNCH_DROP_REASON_CD", "SAMPLE_REJECTED");
-        assertThat(s.get("PRE_LAUNCH_DROPPED_AT")).isNotNull();
-        assertThat(jdbc.queryForList("SELECT PRICE_WITHDRAWAL_REASON_CN FROM PRD_PRICE_HIST WHERE STYLE_ID = ?", String.class, id)).containsOnly("출시 전 취소");
-        List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ?"
+        assertThat(s).containsEntry("STYLE_STAGE_CD", "PRE_LAUNCH_CANCELED").containsEntry("REGISTRATION_STATUS_CD", "DRAFT")
+                .containsEntry("PRE_LAUNCH_CANCEL_REASON_CD", "SAMPLE_REJECTED");
+        assertThat(s.get("PRE_LAUNCH_CANCELED_AT")).isNotNull();
+        assertThat(jdbc.queryForList("SELECT PRICE_REVOCATION_REASON_CN FROM PRD_PRICE_HIST WHERE STYLE_ID = ?", String.class, id)).containsOnly("출시 전 취소");
+        List<Map<String, Object>> hs = jdbc.queryForList("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ?"
                 + " AND STATUS_HIST_ID > ? AND CREATED_BY = '9' ORDER BY STATUS_HIST_ID", id, maxStatus);
         assertThat(hs).extracting(h -> h.get("STATUS_COLUMN_NM") + ":" + h.get("AFTER_STATUS_CD") + ":" + h.get("STATUS_CHANGE_REASON_CD"))
-                .containsExactly("REGISTRATION_STATUS_CD:DRAFT:PRE_LAUNCH_DROPPED", "STYLE_STAGE_CD:DROPPED:SAMPLE_REJECTED");
+                .containsExactly("REGISTRATION_STATUS_CD:DRAFT:PRE_LAUNCH_DROPPED", "STYLE_STAGE_CD:PRE_LAUNCH_CANCELED:SAMPLE_REJECTED");
 
-        long rv2 = l(style(id).get("ROW_VERSION_NO"));
+        long rv2 = l(style(id).get("ROW_VER"));
         assertError(() -> as(MD, () -> styles.updateBasic(MD, id, rv2, basic(SALE))), ErrorCode.STYLE_NOT_EDITABLE);
         assertError(() -> as(APPROVER, () -> lifecycle.drop(APPROVER, id, "PLAN_CHANGED", null)), ErrorCode.STYLE_STATE_CONFLICT);
         assertError(() -> as(MD, () -> lifecycle.changeStyle(id, Action.SUSPEND, "OTHER", "x")), ErrorCode.STYLE_STATE_CONFLICT);
@@ -283,11 +283,11 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_COLOR WHERE STYLE_ID = ?", Integer.class, id)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SKU WHERE SKU_ID > ?", Integer.class, maxSku)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", Integer.class, id)).isZero();
-        Map<String, Object> rk = jdbc.queryForMap("SELECT * FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_ID > ?", maxReserved);
-        assertThat(rk).containsEntry("RESERVED_KEY_TYPE_CD", "STYLE_NO").containsEntry("RESERVED_KEY_VAL", no)
-                .containsEntry("SOURCE_TABLE_NM", "PRD_STYLE").containsEntry("RESERVE_REASON_CD", "PRE_APPROVAL_DELETE");
+        Map<String, Object> rk = jdbc.queryForMap("SELECT * FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_ID > ?", maxReserved);
+        assertThat(rk).containsEntry("RETIRED_KEY_TYPE_CD", "STYLE_NO").containsEntry("RETIRED_KEY_VAL", no)
+                .containsEntry("SOURCE_TABLE_NM", "PRD_STYLE").containsEntry("RETIREMENT_REASON_CD", "PRE_APPROVAL_DELETE");
         assertThat(l(rk.get("SOURCE_ROW_ID"))).isEqualTo(id);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ?", Integer.class, id))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ?", Integer.class, id))
                 .as("상태 이력은 남김").isPositive();
 
         Created next = as(MD, () -> styles.create(MD, BRAND, SEASON, basic(null)));
@@ -323,7 +323,7 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForList("SELECT VERIFIED_AT FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = 6", LocalDateTime.class)).doesNotContainNull();
         List<Map<String, Object>> logs = jdbc.queryForList("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         assertThat(logs).singleElement().satisfies(g -> {
-            assertThat(g).containsEntry("TARGET_TABLE_NM", "PRD_SET_COMPONENT").containsEntry("CHANGE_CHANNEL_CD", "SCREEN").containsEntry("CHANGE_REASON_DESC", "구성 SKU 7");
+            assertThat(g).containsEntry("TARGET_TABLE_NM", "PRD_SET_COMPONENT").containsEntry("CHANGE_CHANNEL_CD", "SCREEN").containsEntry("CHANGE_REASON_CN", "구성 SKU 7");
             assertThat(g.get("CHANGED_COLUMN_JSON").toString()).isEqualTo("[\"COMPONENT_DISPLAY_NM\"]");
             assertThat(g.get("AFTER_VALUE_JSON").toString()).contains("파자마 상의");
         });
@@ -363,7 +363,7 @@ class StyleLifecycleTest {
     void changeLog() {
         long id = draft(null);
         long before = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
-        long rv = l(style(id).get("ROW_VERSION_NO"));
+        long rv = l(style(id).get("ROW_VER"));
         as(MD, () -> styles.updateBasic(MD, id, rv, new Basic("울 카디건 2", CARDIGAN, "UNISEX", null, null, null, null, MD, null, null, null, null, null, null)));
         Map<String, Object> g = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", before);
         assertThat(g).containsEntry("TARGET_TABLE_NM", "PRD_STYLE");
@@ -381,7 +381,7 @@ class StyleLifecycleTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : ADMINS)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         Login kim = login("md.kim", 7);
         mvc.perform(kim.with(post("/api/admin/styles/4/sale-status")).contentType(MediaType.APPLICATION_JSON)
@@ -430,7 +430,7 @@ class StyleLifecycleTest {
                 (String) r.get("REPACK_LABEL_ACTION_CD"), i(r.get("BREAKDOWN_WORK_SORT_SN")), i(r.get("REPACK_WORK_SORT_SN")),
                 (String) r.get("BREAKDOWN_WORK_INSTRUCTION_CN"), (String) r.get("REPACK_WORK_INSTRUCTION_CN"), displayNm, i(r.get("COMPONENT_DISPLAY_SORT_SN")),
                 (String) r.get("COMPONENT_PURCHASE_LINK_YN"), (String) r.get("SET_PURCHASE_LINK_YN"),
-                r.get("COMPONENT_PREVIEW_MEDIA_ID") == null ? null : l(r.get("COMPONENT_PREVIEW_MEDIA_ID")));
+                r.get("COMPONENT_PREVIEW_STYLE_MEDIA_ID") == null ? null : l(r.get("COMPONENT_PREVIEW_STYLE_MEDIA_ID")));
     }
 
     private static Integer i(Object o) {
@@ -442,7 +442,7 @@ class StyleLifecycleTest {
     }
 
     private Map<String, Object> lastHist(String table, long id) {
-        return jdbc.queryForMap("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = ? AND TARGET_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", table, id);
+        return jdbc.queryForMap("SELECT * FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = ? AND TARGET_ROW_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", table, id);
     }
 
     private void restoreRows(String table, String pk, List<Map<String, Object>> rows) {

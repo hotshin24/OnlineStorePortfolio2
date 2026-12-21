@@ -131,14 +131,14 @@ public class StyleRevisionService {
             StyleAdminRows.Content row = new StyleAdminRows.Content();
             fill(row, overlay(mapper.findContent(styleId), c));
             row.styleId = styleId;
-            row.rowVersionNo = ((Number) rev.get("contentRowVersionNo")).longValue();
+            row.rowVer = ((Number) rev.get("contentRowVersionNo")).longValue();
             RowVersions.requireUpdated(mapper.updateContent(row), "PRD_STYLE_CONTENT", styleId);
         }
         if (rev.get("saleDetail") instanceof Map<?, ?> d) {
             StyleAdminRows.SaleDetail row = new StyleAdminRows.SaleDetail();
             fill(row, overlay(mapper.findSaleDetail(styleId), d));
             row.styleId = styleId;
-            row.rowVersionNo = ((Number) rev.get("saleDetailRowVersionNo")).longValue();
+            row.rowVer = ((Number) rev.get("saleDetailRowVersionNo")).longValue();
             RowVersions.requireUpdated(mapper.updateSaleDetail(row), "PRD_STYLE_SALE_DETAIL", styleId);
         }
         List<String> missing = styles.missing(mapper.findState(styleId), null);
@@ -241,7 +241,7 @@ public class StyleRevisionService {
     private static Set<String> columns(Class<?> c) {
         Set<String> out = new TreeSet<>();
         for (Field f : c.getFields())
-            if (f.getDeclaringClass() == c && !f.getName().equals("styleId") && !f.getName().equals("rowVersionNo")) out.add(snake(f.getName()));
+            if (f.getDeclaringClass() == c && !f.getName().equals("styleId") && !f.getName().equals("rowVer")) out.add(snake(f.getName()));
         return Collections.unmodifiableSet(out);
     }
 

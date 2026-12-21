@@ -5,9 +5,9 @@
     <!-- ================================================================ 환불 요청 (1-3 A, PYC-138 A) -->
 
     <sql id="refundCols">
-        REFUND_REQUEST_ID, ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SHIPMENT_REQUEST_ITEM_ID,
-        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PG_REFUND_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT,
-        REFUND_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, NEXT_PROCESS_AT, PROCESS_STARTED_AT, REFUND_HOLD_REASON_CD,
+        REFUND_REQUEST_ID, ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SOURCE_SHIPMENT_REQUEST_ITEM_ID,
+        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, REFUND_REQUEST_STATUS_CD, PAYMENT_REFUND_COMPLETED_AMT,
+        REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, NEXT_PROCESS_AT, FIRST_PROCESS_STARTED_AT, REFUND_HOLD_REASON_CD,
         REFUND_HOLD_STARTED_AT, REFUND_BASE_DT, REFUND_DUE_DT
     </sql>
 
@@ -34,13 +34,13 @@
 
     <!-- 1차는 원결제 환불만 있어 적립금·예치금 복원 지시·완료 금액은 기본값 0 -->
     <insert id="insertRefund" useGeneratedKeys="true" keyProperty="refundRequestId">
-        INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SHIPMENT_REQUEST_ITEM_ID,
-                                        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PG_REFUND_AMT, POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT,
-                                        REFUND_REQUEST_STATUS_CD, REFUND_STATUS_CHANGED_AT, REQUESTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,
+        INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, SOURCE_SHIPMENT_REQUEST_ITEM_ID,
+                                        OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, PAYMENT_REFUND_AMT, POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT,
+                                        REFUND_REQUEST_STATUS_CD, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,
                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderId}, #{refundRequestKeyVal}, #{targetPaymentId}, #{paymentRefundReasonCd}, #{shipmentRequestItemId},
-                #{outOfStockProcessKeyVal}, #{refundTotalAmt}, #{pgRefundAmt}, 0, 0,
-                #{refundRequestStatusCd}, #{refundStatusChangedAt}, #{requestedAt}, #{nextProcessAt}, #{refundBaseDt}, #{refundDueDt},
+        VALUES (#{orderId}, #{refundRequestKeyVal}, #{targetPaymentId}, #{paymentRefundReasonCd}, #{sourceShipmentRequestItemId},
+                #{outOfStockProcessKeyVal}, #{refundTotalAmt}, #{paymentRefundAmt}, 0, 0,
+                #{refundRequestStatusCd}, #{refundRequestStatusChangedAt}, #{requestedAt}, #{nextProcessAt}, #{refundBaseDt}, #{refundDueDt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -48,10 +48,10 @@
         UPDATE PAY_REFUND_REQUEST
            SET REFUND_REQUEST_STATUS_CD = #{refundRequestStatusCd},
                PAYMENT_REFUND_COMPLETED_AMT = #{paymentRefundCompletedAmt},
-               REFUND_STATUS_CHANGED_AT = #{refundStatusChangedAt},
+               REFUND_REQUEST_STATUS_CHANGED_AT = #{refundRequestStatusChangedAt},
                COMPLETED_AT = #{completedAt},
                NEXT_PROCESS_AT = #{nextProcessAt},
-               PROCESS_STARTED_AT = #{processStartedAt},
+               FIRST_PROCESS_STARTED_AT = #{firstProcessStartedAt},
                REFUND_HOLD_REASON_CD = #{refundHoldReasonCd},
                REFUND_HOLD_STARTED_AT = #{refundHoldStartedAt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -79,7 +79,7 @@
     <select id="sumItemOutOfStockRefunds" resultType="long">
         SELECT COALESCE(SUM(r.REFUND_TOTAL_AMT), 0)
           FROM PAY_REFUND_REQUEST r
-          LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = r.SHIPMENT_REQUEST_ITEM_ID
+          LEFT JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = r.SOURCE_SHIPMENT_REQUEST_ITEM_ID
          WHERE ((r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND' AND ri.ORDER_ITEM_ID = #{orderItemId})
                 OR (r.PAYMENT_REFUND_REASON_CD = 'CUSTOMER_WITHDRAWAL_REFUND' AND r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW:', #{orderItemId}, ':%')))
            <if test="beforeId != null">AND r.REFUND_REQUEST_ID &lt; #{beforeId}</if>
@@ -87,7 +87,7 @@
 
     <select id="findPriorWithdrawalQtys" resultType="int">
         SELECT PHYSICAL_TOTAL_DELTA_QTY FROM INV_STOCK_LEDGER
-         WHERE STOCK_LEDGER_REASON_CD = 'CUSTOMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
+         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND REVERSED_STOCK_LEDGER_ID IS NULL
            AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
            AND LEDGER_KEY_VAL NOT LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':', #{seq}, ':%')
     </select>
@@ -113,8 +113,8 @@
     </select>
 
     <sql id="balanceCols">
-        PAYMENT_ID, ORDER_ID, PAYMENT_NO, PAYMENT_STATUS_CD, PG_CD, PG_TRANSACTION_NO, APPROVED_AMT, CANCELED_AMT, CANCEL_PENDING_AMT,
-        CANCELABLE_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, APPROVED_AT
+        PAYMENT_ID, ORDER_ID, PAYMENT_NO, PAYMENT_STATUS_CD, PG_CD, PG_TRANSACTION_NO, APPROVED_AMT, PG_CANCELED_AMT, REFUND_PENDING_AMT,
+        REFUNDABLE_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_EXEMPT_AMT, APPROVED_AT
     </sql>
 
     <select id="findApprovedOrderPayment" resultType="com.shop.payment.domain.CancelBalance">
@@ -140,87 +140,87 @@
 
     <update id="addCancelAmounts">
         UPDATE PAY_PAYMENT
-           SET CANCEL_PENDING_AMT = CANCEL_PENDING_AMT + #{pendingDelta},
-               CANCELED_AMT = CANCELED_AMT + #{canceledDelta},
+           SET REFUND_PENDING_AMT = REFUND_PENDING_AMT + #{pendingDelta},
+               PG_CANCELED_AMT = PG_CANCELED_AMT + #{canceledDelta},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PAYMENT_ID = #{paymentId}
     </update>
 
     <select id="sumCancelTax" resultType="com.shop.payment.domain.TaxUsed">
-        SELECT COALESCE(SUM(TAXABLE_SUPPLY_AMT), 0) AS taxable, COALESCE(SUM(VAT_AMT), 0) AS vat, COALESCE(SUM(TAX_FREE_AMT), 0) AS taxFree
-          FROM PAY_PAYMENT_CANCEL
-         WHERE PAYMENT_ID = #{paymentId} AND (CANCEL_PROCESS_STATUS_CD &lt;&gt; 'FAILED' OR NEXT_RETRY_AT IS NOT NULL)
+        SELECT COALESCE(SUM(TAXABLE_SUPPLY_AMT), 0) AS taxable, COALESCE(SUM(VAT_AMT), 0) AS vat, COALESCE(SUM(TAX_EXEMPT_AMT), 0) AS taxFree
+          FROM PAY_PAYMENT_REFUND
+         WHERE PAYMENT_ID = #{paymentId} AND (PAYMENT_REFUND_PROCESS_STATUS_CD &lt;&gt; 'FAILED' OR NEXT_RETRY_AT IS NOT NULL)
     </select>
 
     <!-- ================================================================ 결제 취소 (5-9 A) -->
 
     <select id="sumUnfinishedCancel" resultType="long">
-        SELECT COALESCE(SUM(CANCEL_AMT), 0) FROM PAY_PAYMENT_CANCEL
+        SELECT COALESCE(SUM(REFUND_AMT), 0) FROM PAY_PAYMENT_REFUND
          WHERE REFUND_REQUEST_ID = #{refundRequestId}
-           AND (CANCEL_PROCESS_STATUS_CD IN ('REQUESTED', 'UNKNOWN') OR (CANCEL_PROCESS_STATUS_CD = 'FAILED' AND NEXT_RETRY_AT IS NOT NULL))
+           AND (PAYMENT_REFUND_PROCESS_STATUS_CD IN ('REQUESTED', 'UNKNOWN') OR (PAYMENT_REFUND_PROCESS_STATUS_CD = 'FAILED' AND NEXT_RETRY_AT IS NOT NULL))
     </select>
 
     <select id="nextCancelSn" resultType="int">
-        SELECT COALESCE(MAX(CANCEL_SN), 0) + 1 FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID = #{paymentId}
+        SELECT COALESCE(MAX(REFUND_SN), 0) + 1 FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = #{paymentId}
     </select>
 
-    <insert id="insertCancel" useGeneratedKeys="true" keyProperty="paymentCancelId">
-        INSERT INTO PAY_PAYMENT_CANCEL (PAYMENT_ID, CANCEL_SN, REFUND_REQUEST_ID, CANCEL_REQUEST_KEY_VAL, CANCEL_NO, PAYMENT_CANCEL_REASON_CD,
-                                        CANCEL_PROCESS_STATUS_CD, REQUESTED_AT, RETRY_CNT, INQUIRY_CNT, NEXT_INQUIRY_AT, CANCEL_AMT, REFUND_METHOD_CD,
-                                        TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, CASH_RECEIPT_TARGET_CANCEL_AMT, PII_RETENTION_REASON_CD,
+    <insert id="insertCancel" useGeneratedKeys="true" keyProperty="paymentRefundId">
+        INSERT INTO PAY_PAYMENT_REFUND (PAYMENT_ID, REFUND_SN, REFUND_REQUEST_ID, PAYMENT_REFUND_REQUEST_KEY_VAL, CANCEL_NO, REFUND_EXECUTION_REASON_CD,
+                                        PAYMENT_REFUND_PROCESS_STATUS_CD, REQUESTED_AT, RETRY_CNT, INQUIRY_CNT, NEXT_INQUIRY_AT, REFUND_AMT, REFUND_METHOD_CD,
+                                        TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_EXEMPT_AMT, CASH_RECEIPT_TARGET_CANCEL_AMT, PII_RETENTION_REASON_CD,
                                         CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{paymentId}, #{cancelSn}, #{refundRequestId}, #{cancelRequestKeyVal}, #{cancelNo}, #{paymentCancelReasonCd},
-                #{cancelProcessStatusCd}, #{requestedAt}, 0, 0, #{nextInquiryAt}, #{cancelAmt}, #{refundMethodCd},
-                #{taxableSupplyAmt}, #{vatAmt}, #{taxFreeAmt}, 0, #{piiRetentionReasonCd},
+        VALUES (#{paymentId}, #{refundSn}, #{refundRequestId}, #{paymentRefundRequestKeyVal}, #{cancelNo}, #{refundExecutionReasonCd},
+                #{paymentRefundProcessStatusCd}, #{requestedAt}, 0, 0, #{nextInquiryAt}, #{refundAmt}, #{refundMethodCd},
+                #{taxableSupplyAmt}, #{vatAmt}, #{taxExemptAmt}, 0, #{piiRetentionReasonCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertCancelDetail">
-        INSERT INTO PAY_PAYMENT_CANCEL_DETAIL (PAYMENT_CANCEL_ID, MANUAL_CHECK_REQUIRED_YN, REFUND_BASE_DT, REFUND_DUE_DT, REFUND_FULFILLED_AT,
-                                               REFUND_DELAY_DAYS_CNT, CUSTOMER_CAUSED_DELAY_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{paymentCancelId}, 'N', #{refundBaseDt}, #{refundDueDt}, #{refundFulfilledAt},
-                #{refundDelayDaysCnt}, 'N', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO PAY_PAYMENT_REFUND_DETAIL (PAYMENT_REFUND_ID, MANUAL_CHECK_REQUIRED_YN, REFUND_BASE_DT, REFUND_DUE_DT, REFUND_FULFILLED_AT,
+                                               REFUND_DELAY_DAY_CNT, CUSTOMER_CAUSED_DELAY_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{paymentRefundId}, 'N', #{refundBaseDt}, #{refundDueDt}, #{refundFulfilledAt},
+                #{refundDelayDayCnt}, 'N', #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <sql id="cancelCols">
-        c.PAYMENT_CANCEL_ID, c.PAYMENT_ID, c.CANCEL_SN, c.REFUND_REQUEST_ID, c.CANCEL_REQUEST_KEY_VAL, c.CANCEL_NO, c.PAYMENT_CANCEL_REASON_CD,
-        c.CANCEL_PROCESS_STATUS_CD, c.REQUESTED_AT, c.COMPLETED_AT, c.FAILED_AT, c.RETRY_CNT, c.NEXT_RETRY_AT, c.INQUIRY_CNT, c.NEXT_INQUIRY_AT,
-        c.LAST_INQUIRY_AT, c.PG_CANCEL_TRANSACTION_NO, c.CANCEL_AMT, c.REFUND_METHOD_CD, c.TAXABLE_SUPPLY_AMT, c.VAT_AMT, c.TAX_FREE_AMT,
-        d.PG_RESULT_CD, d.PG_RESULT_MESSAGE_CN, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD, d.MANUAL_CHECK_RESOLVED_AT,
+        c.PAYMENT_REFUND_ID, c.PAYMENT_ID, c.REFUND_SN, c.REFUND_REQUEST_ID, c.PAYMENT_REFUND_REQUEST_KEY_VAL, c.CANCEL_NO, c.REFUND_EXECUTION_REASON_CD,
+        c.PAYMENT_REFUND_PROCESS_STATUS_CD, c.REQUESTED_AT, c.COMPLETED_AT, c.FAILED_AT, c.RETRY_CNT, c.NEXT_RETRY_AT, c.INQUIRY_CNT, c.NEXT_INQUIRY_AT,
+        c.LAST_INQUIRY_AT, c.PG_CANCEL_TRANSACTION_NO, c.REFUND_AMT, c.REFUND_METHOD_CD, c.TAXABLE_SUPPLY_AMT, c.VAT_AMT, c.TAX_EXEMPT_AMT,
+        d.PG_RESULT_CODE_RAW_VAL, d.PG_RESULT_MESSAGE_CN, d.MANUAL_CHECK_REQUIRED_YN, d.REFUND_MANUAL_CHECK_REASON_CD, d.MANUAL_CHECK_RESOLVED_AT,
         d.CARD_ISSUER_INSTANT_DISCOUNT_CANCEL_AMT, d.EASY_PAY_PROVIDER_INSTANT_DISCOUNT_CANCEL_AMT, d.PG_INSTANT_DISCOUNT_CANCEL_AMT,
-        d.REFUND_BASE_DT, d.REFUND_DUE_DT, d.REFUND_FULFILLED_AT, d.REFUND_DELAY_DAYS_CNT, d.PG_CANCEL_RECEIPT_URL,
+        d.REFUND_BASE_DT, d.REFUND_DUE_DT, d.REFUND_FULFILLED_AT, d.REFUND_DELAY_DAY_CNT, d.PG_CANCEL_RECEIPT_URL,
         p.ORDER_ID, p.PG_CD, p.PG_TRANSACTION_NO
     </sql>
 
-    <select id="findCancel" resultType="com.shop.payment.domain.PaymentCancelRow">
+    <select id="findCancel" resultType="com.shop.payment.domain.PaymentRefundRow">
         SELECT <include refid="cancelCols"/>
-          FROM PAY_PAYMENT_CANCEL c
-          JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+          FROM PAY_PAYMENT_REFUND c
+          JOIN PAY_PAYMENT_REFUND_DETAIL d ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
-         WHERE c.PAYMENT_CANCEL_ID = #{paymentCancelId}
+         WHERE c.PAYMENT_REFUND_ID = #{paymentRefundId}
     </select>
 
-    <select id="lockCancel" resultType="com.shop.payment.domain.PaymentCancelRow">
+    <select id="lockCancel" resultType="com.shop.payment.domain.PaymentRefundRow">
         SELECT <include refid="cancelCols"/>
-          FROM PAY_PAYMENT_CANCEL c
-          JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+          FROM PAY_PAYMENT_REFUND c
+          JOIN PAY_PAYMENT_REFUND_DETAIL d ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
-         WHERE c.PAYMENT_CANCEL_ID = #{paymentCancelId}
+         WHERE c.PAYMENT_REFUND_ID = #{paymentRefundId}
            FOR UPDATE OF c, d
     </select>
 
-    <select id="findCancelsOfRefund" resultType="com.shop.payment.domain.PaymentCancelRow">
+    <select id="findCancelsOfRefund" resultType="com.shop.payment.domain.PaymentRefundRow">
         SELECT <include refid="cancelCols"/>
-          FROM PAY_PAYMENT_CANCEL c
-          JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+          FROM PAY_PAYMENT_REFUND c
+          JOIN PAY_PAYMENT_REFUND_DETAIL d ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID
           JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
          WHERE c.REFUND_REQUEST_ID = #{refundRequestId}
-         ORDER BY c.PAYMENT_CANCEL_ID
+         ORDER BY c.PAYMENT_REFUND_ID
     </select>
 
     <update id="updateCancel">
-        UPDATE PAY_PAYMENT_CANCEL
-           SET CANCEL_PROCESS_STATUS_CD = #{cancelProcessStatusCd},
+        UPDATE PAY_PAYMENT_REFUND
+           SET PAYMENT_REFUND_PROCESS_STATUS_CD = #{paymentRefundProcessStatusCd},
                COMPLETED_AT = #{completedAt},
                FAILED_AT = #{failedAt},
                RETRY_CNT = #{retryCnt},
@@ -230,63 +230,63 @@
                LAST_INQUIRY_AT = #{lastInquiryAt},
                PG_CANCEL_TRANSACTION_NO = #{pgCancelTransactionNo},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId} AND CANCEL_PROCESS_STATUS_CD = #{expectStatusCd}
+         WHERE PAYMENT_REFUND_ID = #{paymentRefundId} AND PAYMENT_REFUND_PROCESS_STATUS_CD = #{expectStatusCd}
     </update>
 
     <!-- 취소 예외 완료 정보 (PYC-20 A, 구현 IM-498 A): 재전송 선점·완료 확정·실패 확정 때 채운다 -->
     <update id="resolveCancelManual">
-        UPDATE PAY_PAYMENT_CANCEL_DETAIL
-           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = #{adminId},
+        UPDATE PAY_PAYMENT_REFUND_DETAIL
+           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = #{adminId},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId} AND MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL
+         WHERE PAYMENT_REFUND_ID = #{paymentRefundId} AND MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL
     </update>
 
     <!-- 예외를 다시 연다 (PYC-171 A): 사유를 새로 넣고 완료 정보를 비운다. 앞 처리는 관리자 작업 로그에 남아 있다 -->
     <update id="reopenCancelManual">
-        UPDATE PAY_PAYMENT_CANCEL_DETAIL
-           SET MANUAL_CHECK_REQUIRED_YN = 'Y', CANCEL_MANUAL_CHECK_REASON_CD = #{reasonCd},
-               MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = NULL,
+        UPDATE PAY_PAYMENT_REFUND_DETAIL
+           SET MANUAL_CHECK_REQUIRED_YN = 'Y', REFUND_MANUAL_CHECK_REASON_CD = #{reasonCd},
+               MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = NULL,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId}
+         WHERE PAYMENT_REFUND_ID = #{paymentRefundId}
     </update>
 
     <!-- 이 환불 요청에 운영자가 끝내지 않은 예외 취소 행이 있는지 (PYC-167 A) -->
     <select id="countOpenExceptionCancels" resultType="int">
-        SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL c
-          JOIN PAY_PAYMENT_CANCEL_DETAIL d ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID
+        SELECT COUNT(*) FROM PAY_PAYMENT_REFUND c
+          JOIN PAY_PAYMENT_REFUND_DETAIL d ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID
          WHERE c.REFUND_REQUEST_ID = #{refundRequestId} AND d.MANUAL_CHECK_REQUIRED_YN = 'Y' AND d.MANUAL_CHECK_RESOLVED_AT IS NULL
     </select>
 
     <select id="findCancelIdByNo" resultType="java.lang.Long">
-        SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = #{cancelNo}
+        SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = #{cancelNo}
     </select>
 
     <update id="updateCancelDetail">
-        UPDATE PAY_PAYMENT_CANCEL_DETAIL
-           SET PG_RESULT_CD = #{pgResultCd},
+        UPDATE PAY_PAYMENT_REFUND_DETAIL
+           SET PG_RESULT_CODE_RAW_VAL = #{pgResultCodeRawVal},
                PG_RESULT_MESSAGE_CN = #{pgResultMessageCn},
                MANUAL_CHECK_REQUIRED_YN = #{manualCheckRequiredYn},
-               CANCEL_MANUAL_CHECK_REASON_CD = #{cancelManualCheckReasonCd},
+               REFUND_MANUAL_CHECK_REASON_CD = #{refundManualCheckReasonCd},
                CARD_ISSUER_INSTANT_DISCOUNT_CANCEL_AMT = #{cardIssuerInstantDiscountCancelAmt},
                EASY_PAY_PROVIDER_INSTANT_DISCOUNT_CANCEL_AMT = #{easyPayProviderInstantDiscountCancelAmt},
                PG_INSTANT_DISCOUNT_CANCEL_AMT = #{pgInstantDiscountCancelAmt},
                REFUND_FULFILLED_AT = #{refundFulfilledAt},
-               REFUND_DELAY_DAYS_CNT = #{refundDelayDaysCnt},
+               REFUND_DELAY_DAY_CNT = #{refundDelayDayCnt},
                PG_CANCEL_RECEIPT_URL = #{pgCancelReceiptUrl},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE PAYMENT_CANCEL_ID = #{paymentCancelId}
+         WHERE PAYMENT_REFUND_ID = #{paymentRefundId}
     </update>
 
     <select id="findCancelInquiryDue" resultType="long">
-        SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL
-         WHERE (CASE WHEN NEXT_INQUIRY_AT IS NOT NULL THEN NEXT_INQUIRY_AT END) &lt;= #{now} AND PAYMENT_CANCEL_ID &gt; #{afterId}
-         ORDER BY PAYMENT_CANCEL_ID LIMIT #{limit}
+        SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND
+         WHERE (CASE WHEN NEXT_INQUIRY_AT IS NOT NULL THEN NEXT_INQUIRY_AT END) &lt;= #{now} AND PAYMENT_REFUND_ID &gt; #{afterId}
+         ORDER BY PAYMENT_REFUND_ID LIMIT #{limit}
     </select>
 
     <select id="findCancelRetryDue" resultType="long">
-        SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL
-         WHERE (CASE WHEN CANCEL_PROCESS_STATUS_CD IN ('REQUESTED', 'UNKNOWN', 'FAILED') AND NEXT_RETRY_AT IS NOT NULL THEN NEXT_RETRY_AT END) &lt;= #{now}
-           AND PAYMENT_CANCEL_ID &gt; #{afterId}
-         ORDER BY PAYMENT_CANCEL_ID LIMIT #{limit}
+        SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND
+         WHERE (CASE WHEN PAYMENT_REFUND_PROCESS_STATUS_CD IN ('REQUESTED', 'UNKNOWN', 'FAILED') AND NEXT_RETRY_AT IS NOT NULL THEN NEXT_RETRY_AT END) &lt;= #{now}
+           AND PAYMENT_REFUND_ID &gt; #{afterId}
+         ORDER BY PAYMENT_REFUND_ID LIMIT #{limit}
     </select>
 </mapper>

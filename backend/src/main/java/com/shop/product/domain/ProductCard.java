@@ -1,5 +1,6 @@
 package com.shop.product.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -44,8 +45,10 @@ public class ProductCard {
         public String swatchHexVal;
         public java.math.BigDecimal salePriceAmt;
         /** 줄 그은 가격: 비교 기준가와 그 기간 시작. 없으면 할인 표시를 하지 않는다 (PC-320 A) */
-        public java.math.BigDecimal compareBasePriceAmt;
-        public LocalDateTime compareBaseFromAt;
+        @JsonProperty("compareBasePriceAmt")   // 고객 API 기존 키 유지
+        public java.math.BigDecimal comparisonBasePriceAmt;
+        @JsonProperty("compareBaseFromAt")
+        public LocalDateTime comparisonPeriodStartAt;
         /** 비교 기준가 대비 할인율 (%), 내림 */
         public Integer discountRt;
         @JsonIgnore public String saleStatusCd;

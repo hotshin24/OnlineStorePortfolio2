@@ -239,7 +239,7 @@ public class MemberAccountService {
         if (password == null || password.isBlank()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "비밀번호를 입력하세요.");   // 빈 값은 실패 횟수에 넣지 않음
         if (acc.loginLockedAt != null) throw new BusinessException(ErrorCode.LOGIN_LOCKED, "로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
         if (password == null || !passwords.matches(password, acc.passwordHash)) {
-            int cnt = acc.consecutiveLoginFailCnt + 1;
+            int cnt = acc.consecutiveLoginFailureCnt + 1;
             LocalDateTime locked = cnt >= props.loginFailLockCount() ? now : null;
             mapper.recordPasswordFailure(acc.loginAccountId, cnt, locked, new Write());
             if (locked != null) throw new BusinessException(ErrorCode.LOGIN_LOCKED, "비밀번호를 여러 번 틀려 로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
@@ -393,7 +393,7 @@ public class MemberAccountService {
      */
     @Transactional
     public void updateIdentity(long memberId, IdentityTicket t) {
-        com.shop.member.domain.IdentityVerificationLogRow row = idv.usable(t, IdentityVerificationService.UPDATE_IDENTITY_INFO, memberId);
+        com.shop.member.domain.ExternalIdentityLogRow row = idv.usable(t, IdentityVerificationService.UPDATE_IDENTITY_INFO, memberId);
         JoinTicket r = t.result();
         LocalDateTime now = now();
         String ver = hasher.currentVersion();
@@ -434,12 +434,12 @@ public class MemberAccountService {
             w.mobileCarrierCd = r.mobileCarrierCd();
             w.emailHash = hasher.hmac(ver, Normalize.email(email));
             w.memberNameBirthDateHash = hasher.hmac(ver, r.name() + "|" + r.birthDate().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE));
-            w.memberNameMobilePhoneLastFourDigitsHash = phone == null || phone.length() < 4 ? null : hasher.hmac(ver, r.name() + "|" + phone.substring(phone.length() - 4));
+            w.memberNameMobilePhoneNumberLastFourDigitsHash = phone == null || phone.length() < 4 ? null : hasher.hmac(ver, r.name() + "|" + phone.substring(phone.length() - 4));
             w.hashKeyVer = ver;
             w.birthMonthDayVal = r.birthDate().format(java.time.format.DateTimeFormatter.ofPattern("MMdd"));
             w.genderCd = r.genderCd();
             w.foreignerYn = r.foreigner() ? "Y" : "N";
-            w.lastIdentityVerifiedAt = row.getCompletedAt();
+            w.lastIdentityVerifiedAt = row.getVerificationCompletedAt();
             mapper.updateIdentityMember(w);
             mapper.updateIdentityDetail(w);
             if (!r.birthDate().equals(self.birthDt))

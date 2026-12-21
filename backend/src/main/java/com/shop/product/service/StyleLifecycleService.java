@@ -27,7 +27,7 @@ import java.util.*;
  *   <li>단종은 같은 트랜잭션에서 하위 컬러·SKU도 단종(이미 단종이면 그대로, 행마다 상태 이력). 하위 사유는 상위와 같다 (IM-267 A).</li>
  *   <li>진행 중 주문·재고 확보는 건드리지 않고 결제 시작 때 다시 막는다 (IM-268 A, PaymentService.start).</li>
  *   <li>출시 전 취소: 최초 승인 전 어느 단계든, 검수 요청 중이면 함께 거두고, 결재 대기 가격 행을 철회한다 (IM-269 A).</li>
- *   <li>승인 전 삭제: 시즌 행 잠금(발번과 같은 순서) → 딸린 행 삭제 → 품번을 SYS_RESERVED_KEY로, 미디어 파일은 커밋 뒤 (IM-270 A~IM-272 A).</li>
+ *   <li>승인 전 삭제: 시즌 행 잠금(발번과 같은 순서) → 딸린 행 삭제 → 품번을 SYS_RETIRED_KEY로, 미디어 파일은 커밋 뒤 (IM-270 A~IM-272 A).</li>
  * </ul>
  * 반영 해석: 판매 중지는 판매 중일 때만(판매 준비는 CHECK가 최초 판매 개시 일시를 요구해 막힘, 숨김은 노출 여부로), 최초 승인 전 컬러는 CHECK가 판매 준비만 허용해
  * 단종 전파에서 빼고 그 컬러의 SKU도 뺀다, 후속 상품 대체(REPLACED)는 연관 상품(2차)이 없어 받지 않는다.
@@ -42,7 +42,7 @@ public class StyleLifecycleService {
     public static final Set<String> SUSPEND_REASONS = Set.of("QUALITY_ISSUE", "CONTENT_ERROR", "PRICE_ERROR", "STOCK_ISSUE", "LEGAL_ISSUE", "OTHER");
     /** 단종 사유 (PRD DISCONTINUATION_REASON, REPLACED는 연관 상품 2차라 받지 않음) */
     public static final Set<String> DISCONTINUE_REASONS = Set.of("SEASON_END", "LOW_SALES", "QUALITY_ISSUE", "MATERIAL_UNAVAILABLE");
-    /** 출시 전 취소 사유 (PRE_LAUNCH_DROP_REASON) */
+    /** 출시 전 취소 사유 (PRE_LAUNCH_CANCEL_REASON) */
     public static final Set<String> DROP_REASONS = Set.of("COST_OVER", "SAMPLE_REJECTED", "FACTORY_UNAVAILABLE", "PLAN_CHANGED");
 
     public enum Action { SUSPEND, RESUME, DISCONTINUE }
@@ -79,7 +79,7 @@ public class StyleLifecycleService {
         requireAdmin();
         lock(styleId);
         Map<String, Object> s = mapper.findStyleStatus(styleId);
-        if ("DROPPED".equals(s.get("STYLE_STAGE_CD"))) throw conflict("출시 전 취소한 스타일입니다.");
+        if ("PRE_LAUNCH_CANCELED".equals(s.get("STYLE_STAGE_CD"))) throw conflict("출시 전 취소한 스타일입니다.");
         if (s.get("FIRST_REGISTRATION_APPROVED_AT") == null) throw conflict("최초 승인 전 스타일은 판매 상태를 바꿀 수 없습니다(출시 전 취소·삭제를 쓰세요).");
         LocalDateTime now = LocalDateTime.now(clock);
         String from = (String) s.get("SALE_STATUS_CD");
@@ -191,7 +191,7 @@ public class StyleLifecycleService {
         String desc = blank(reasonDesc);
         lock(styleId);
         Map<String, Object> s = mapper.findStyleStatus(styleId);
-        if ("DROPPED".equals(s.get("STYLE_STAGE_CD"))) throw conflict("이미 출시 전 취소한 스타일입니다.");
+        if ("PRE_LAUNCH_CANCELED".equals(s.get("STYLE_STAGE_CD"))) throw conflict("이미 출시 전 취소한 스타일입니다.");
         if (s.get("FIRST_REGISTRATION_APPROVED_AT") != null) throw conflict("최초 승인 뒤에는 출시 전 취소를 할 수 없습니다(단종을 쓰세요).");
         LocalDateTime now = LocalDateTime.now(clock);
         LifecycleRows.Drop d = new LifecycleRows.Drop();
@@ -199,11 +199,11 @@ public class StyleLifecycleService {
         d.fromStageCd = (String) s.get("STYLE_STAGE_CD");
         d.reasonCd = reasonCd;
         d.at = now;
-        d.cancelInspection = "INSPECTION_REQUESTED".equals(s.get("REGISTRATION_STATUS_CD"));
+        d.cancelInspection = "REVIEW_REQUESTED".equals(s.get("REGISTRATION_STATUS_CD"));
         if (mapper.dropStyle(d) != 1) throw conflict("스타일 상태가 바뀌었습니다. 다시 확인하세요.");
         if (d.cancelInspection)   // 검수 요청을 거둔 행: 사유 코드가 있는 되돌림 행이라 승인 근거 조회에서 빠진다
-            history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED", "DRAFT", "PRE_LAUNCH_DROPPED", "출시 전 취소로 검수 요청 거둠", now);
-        history.record("PRD_STYLE", styleId, "STYLE_STAGE_CD", d.fromStageCd, "DROPPED", reasonCd, desc, now);
+            history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "REVIEW_REQUESTED", "DRAFT", "PRE_LAUNCH_DROPPED", "출시 전 취소로 검수 요청 거둠", now);
+        history.record("PRD_STYLE", styleId, "STYLE_STAGE_CD", d.fromStageCd, "PRE_LAUNCH_CANCELED", reasonCd, desc, now);
         // 결재 대기·반영 전 가격 행 철회 (사유 OTHER + "출시 전 취소"). 특가를 철회하면 복귀 행도 함께 빠지므로 남은 행만 다시 본다
         List<Long> withdrawn = new ArrayList<>();
         for (Map<String, Object> r : mapper.findWaitingPriceHists(styleId)) {
@@ -238,11 +238,11 @@ public class StyleLifecycleService {
         mapper.deleteSaleDetail(styleId);
         mapper.deleteContent(styleId);
         LifecycleRows.Reserved r = new LifecycleRows.Reserved();
-        r.reservedKeyTypeCd = "STYLE_NO";
-        r.reservedKeyVal = (String) s.get("STYLE_NO");
+        r.retiredKeyTypeCd = "STYLE_NO";
+        r.retiredKeyVal = (String) s.get("STYLE_NO");
         r.sourceTableNm = "PRD_STYLE";
         r.sourceRowId = styleId;
-        r.reserveReasonCd = "PRE_APPROVAL_DELETE";
+        r.retirementReasonCd = "PRE_APPROVAL_DELETE";
         r.sourceCreatedAt = (LocalDateTime) normTime(s.get("CREATED_AT"));
         mapper.insertReserved(r);   // 지우기 전에 같은 트랜잭션에서 옮긴다 (선행 4, PC-122 A)
         if (mapper.deleteStyle(styleId) != 1) throw conflict("스타일 상태가 바뀌었습니다. 다시 확인하세요.");
@@ -258,7 +258,7 @@ public class StyleLifecycleService {
                         }
                 }
             });
-        return new Deleted(styleId, r.reservedKeyVal, paths.size());
+        return new Deleted(styleId, r.retiredKeyVal, paths.size());
     }
 
     // ================================================================ 도우미

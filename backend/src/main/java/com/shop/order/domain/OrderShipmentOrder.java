@@ -8,9 +8,9 @@ public class OrderShipmentOrder {
     public String orderNo;
     public Long memberId;
     public String orderStatusCd;
-    public long rowVersionNo;
+    public long rowVer;
     public LocalDateTime paymentCompletedAt;
-    /** 지금 걸린 주문 보류 (HOLD_AT 있고 해제 전) */
+    /** 지금 걸린 주문 보류 (HELD_AT 있고 해제 전) */
     public boolean holdActive;
     public LocalDateTime contractDocumentIssuedAt;
     public String recipientNm;

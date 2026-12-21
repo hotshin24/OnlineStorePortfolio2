@@ -21,9 +21,9 @@ import com.shop.order.service.OrderCreateService;
 import com.shop.order.service.OrderCancelService;
 import com.shop.order.service.OrderHoldService;
 import com.shop.order.service.PurchaseConfirmService;
-import com.shop.order.service.WithdrawalReturnService;
-import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
-import com.shop.order.service.WithdrawalReturnService.ReturnResult;
+import com.shop.order.service.ConsumerWithdrawalReturnService;
+import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest;
+import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult;
 import com.shop.payment.service.PaymentConfirmRequest;
 import com.shop.payment.service.PaymentService;
 import com.shop.payment.service.PaymentStartRequest;
@@ -96,7 +96,7 @@ class CustomerCancelReturnTest {
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
     @Autowired OrderCancelService cancel;
-    @Autowired WithdrawalReturnService returns;
+    @Autowired ConsumerWithdrawalReturnService returns;
     @Autowired OrderHoldService holds;
     @Autowired com.shop.order.service.ResaleCheckService resale;
     @Autowired com.shop.order.service.ResaleHoldAlertService resaleAlerts;
@@ -127,7 +127,7 @@ class CustomerCancelReturnTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('MBR_WITHDRAWAL_BATCH', 'ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
@@ -140,32 +140,32 @@ class CustomerCancelReturnTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        String reship = "SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND SHIPMENT_REQUEST_ID IN (" + reqs + ")";
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        String reship = "SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT' AND SHIPMENT_REQUEST_ID IN (" + reqs + ")";
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
-        jdbc.update("DELETE FROM DLV_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_SHIPMENT_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
                 + " WHERE c.SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
-        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND ORDER_ID > ?", maxOrderId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_STATUS_HIST_ID IS NOT NULL");
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT' AND ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ") AND RELEASED_SHIPMENT_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -185,13 +185,13 @@ class CustomerCancelReturnTest {
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID > ?", maxMemberId);
-        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID > ?", maxMemberId);
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", maxMemberId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, DEFECTIVE_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, DEFECTIVE_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("DEFECTIVE_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("DEFECTIVE_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
@@ -256,7 +256,7 @@ class CustomerCancelReturnTest {
     }
 
     private ReturnResult giveBack(Paid p, int qty, int normal, int defective, LocalDateTime receivedAt, LocalDate arrivedDt) {
-        long ver = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+        long ver = l(item(p.orderItemId()).get("ROW_VER"));
         return asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(qty, normal, defective, "PHONE", receivedAt, arrivedDt, "단순 변심", ver)));
     }
 
@@ -308,7 +308,7 @@ class CustomerCancelReturnTest {
     }
 
     private long orderVer(long orderId) {
-        return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        return jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
     }
 
     private Map<String, Object> request(long requestId) {
@@ -363,7 +363,7 @@ class CustomerCancelReturnTest {
         assertThat(item(p.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "CANCELED").containsEntry("CANCELED_QTY", 2);
         assertThat(orderStatus(p.orderId())).isEqualTo("ALL_CANCELED");
         Map<String, Object> h = jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", p.orderItemId());
-        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("NEW_STATUS_CD", "CANCELED")
+        assertThat(h).containsEntry("BEFORE_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("AFTER_STATUS_CD", "CANCELED")
                 .containsEntry("STATUS_CHANGE_REASON_CD", "CUSTOMER_ACTION").containsEntry("CREATED_BY_TYPE_CD", "MEMBER");
         assertThat(jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", p.requestId()))
                 .containsEntry("SHIPMENT_REQUEST_STATUS_CD", "CANCELED").containsEntry("SHIPMENT_REQUEST_CANCEL_REASON_CD", "ORDER_CANCELED")
@@ -381,9 +381,9 @@ class CustomerCancelReturnTest {
                 .containsEntry("PAYMENT_REFUND_REASON_CD", "CUSTOMER_WITHDRAWAL_REFUND")
                 .containsEntry("REFUND_BASE_DT", LocalDate.of(2026, 12, 6)).containsEntry("REFUND_DUE_DT", LocalDate.of(2026, 12, 9));
         assertThat(l(rs.getFirst().get("REFUND_TOTAL_AMT"))).isEqualTo(p.amount());
-        // 커밋 뒤 환불 처리기가 PG 취소를 보낸다 (취소 사유 CUSTOMER_WITHDRAWAL_CANCEL)
-        assertThat(jdbc.queryForObject("SELECT PAYMENT_CANCEL_REASON_CD FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID = ?", String.class, p.paymentId()))
-                .isEqualTo("CUSTOMER_WITHDRAWAL_CANCEL");
+        // 커밋 뒤 환불 처리기가 PG 취소를 보낸다 (취소 사유 CUSTOMER_WITHDRAWAL_REFUND)
+        assertThat(jdbc.queryForObject("SELECT REFUND_EXECUTION_REASON_CD FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ?", String.class, p.paymentId()))
+                .isEqualTo("CUSTOMER_WITHDRAWAL_REFUND");
         // 두 번 누름: 그대로 200, 환불 요청은 1건
         cancelAsMember(p.orderNo());
         assertThat(refunds(p.orderId())).hasSize(1);
@@ -427,7 +427,7 @@ class CustomerCancelReturnTest {
     void expectedDeliveryDate() {
         Paid p = paid(1);
         long w = ship(p, 1, NOW);
-        assertThat(jdbc.queryForObject("SELECT EXPECTED_DELIVERY_DT FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", LocalDate.class, w)).isEqualTo(LocalDate.of(2026, 12, 8));
+        assertThat(jdbc.queryForObject("SELECT EXPECTED_DELIVERY_DT FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", LocalDate.class, w)).isEqualTo(LocalDate.of(2026, 12, 8));
     }
 
     // ---------------------------------------------------------------- 반품 확인 (OC-371 A·OC-372 A, IM-390 A~IM-392 A)
@@ -444,7 +444,7 @@ class CustomerCancelReturnTest {
         assertThat(item(p.orderItemId())).containsEntry("RETURNED_QTY", 1).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         assertThat(r1.refundAmt()).isEqualTo(Math.floorDiv(share, 2));
         Map<String, Object> led = jdbc.queryForMap("SELECT * FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", r1.stockLedgerId());
-        assertThat(led).containsEntry("STOCK_LEDGER_REASON_CD", "CUSTOMER_WITHDRAWAL_RETURN").containsEntry("NORMAL_DELTA_QTY", 1)
+        assertThat(led).containsEntry("STOCK_LEDGER_REASON_CD", "CONSUMER_WITHDRAWAL_RETURN").containsEntry("NORMAL_DELTA_QTY", 1)
                 .containsEntry("DEFECTIVE_DELTA_QTY", 0).containsEntry("LEDGER_KEY_VAL", "WITHDRAW_RETURN:" + p.orderItemId() + ":1:" + before.get("STOCK_ID"));
         assertThat(led.get("SHIPMENT_ID")).isNotNull();
         assertThat(refunds(p.orderId()).getFirst()).containsEntry("REFUND_REQUEST_KEY_VAL", "WITHDRAW:" + p.orderItemId() + ":1")
@@ -456,7 +456,7 @@ class CustomerCancelReturnTest {
         assertThat(r2.refundAmt()).isEqualTo(share - Math.floorDiv(share, 2));
         assertThat(orderStatus(p.orderId())).isEqualTo("ALL_RETURNED");
         Map<String, Object> h = jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", p.orderItemId());
-        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "DELIVERED").containsEntry("NEW_STATUS_CD", "RETURNED").containsEntry("STATUS_CHANGE_REASON_CD", "ADMIN_ACTION")
+        assertThat(h).containsEntry("BEFORE_STATUS_CD", "DELIVERED").containsEntry("AFTER_STATUS_CD", "RETURNED").containsEntry("STATUS_CHANGE_REASON_CD", "ADMIN_ACTION")
                 .containsEntry("CREATED_BY_TYPE_CD", "ADMIN");
         assertThat((String) h.get("STATUS_CHANGE_REASON_CN")).contains("PHONE").contains("2026-12-07");
         Map<String, Object> after = stock(1, "FULFILLMENT");
@@ -479,7 +479,7 @@ class CustomerCancelReturnTest {
         assertThat(item(p.orderItemId()).get("PURCHASE_CONFIRMED_AT")).isNotNull();
         assertThat(r.refundAmt()).isEqualTo(itemPaymentAmt(p.orderItemId()));
         Map<String, Object> h = jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", p.orderItemId());
-        assertThat(h).containsEntry("PREVIOUS_STATUS_CD", "PURCHASE_CONFIRMED").containsEntry("NEW_STATUS_CD", "RETURNED");
+        assertThat(h).containsEntry("BEFORE_STATUS_CD", "PURCHASE_CONFIRMED").containsEntry("AFTER_STATUS_CD", "RETURNED");
         assertThat(refunds(p.orderId()).getFirst()).containsEntry("REFUND_BASE_DT", LocalDate.of(2026, 12, 16));
     }
 
@@ -487,7 +487,7 @@ class CustomerCancelReturnTest {
     @DisplayName("반품 확인 입력 검사: 화면 행 버전이 다르면 409, 정상 + 불량 ≠ 수량 400, 도착 일자가 배송 완료 전이면 400")
     void returnInputChecks() {
         Paid p = deliveredTwo();
-        long ver = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+        long ver = l(item(p.orderItemId()).get("ROW_VER"));
         code(() -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0),
                 LocalDate.of(2026, 12, 7), null, ver - 1))), ErrorCode.ROW_VERSION_CONFLICT);
         code(() -> giveBack(p, 2, 1, 0, LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7)), ErrorCode.WITHDRAWAL_RETURN_INVALID);
@@ -524,7 +524,7 @@ class CustomerCancelReturnTest {
     @DisplayName("동시성: 같은 화면 행 버전으로 반품 확인 두 번 → 하나만 되고 반품·원장·환불은 1건 (IM-390 A)")
     void doubleReturn() throws Exception {
         Paid p = deliveredTwo();
-        long ver = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+        long ver = l(item(p.orderItemId()).get("ROW_VER"));
         ExecutorService ex = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
         Callable<String> task = () -> { go.await(); try { asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE",
@@ -537,7 +537,7 @@ class CustomerCancelReturnTest {
         assertThat(out).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
         assertThat(item(p.orderItemId())).containsEntry("RETURNED_QTY", 1);
         assertThat(refunds(p.orderId())).hasSize(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'CUSTOMER_WITHDRAWAL_RETURN' AND STOCK_LEDGER_ID > ?",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND STOCK_LEDGER_ID > ?",
                 Integer.class, maxLedgerId)).isEqualTo(1);
     }
 
@@ -580,8 +580,8 @@ class CustomerCancelReturnTest {
         clock.set(NOW.plusMinutes(2));
         Paid c = paid(3, 1, "777동 101호");   // 합계 10 = 기준
         assertThat(held(c)).isTrue();
-        assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HOLD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
-                .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HOLD_AT", NOW.plusMinutes(2));
+        assertThat(jdbc.queryForMap("SELECT HOLD_REASON_CD, HELD_AT, ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", c.orderId()))
+                .containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HELD_AT", NOW.plusMinutes(2));
         assertThat(request(c.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1).containsEntry("SHIPMENT_HOLD_REASON_CD", "ORDER_HOLD");
         assertThat(request(a.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0);   // 앞서 결제된 주문은 건드리지 않음
         assertThat(records(c.orderId())).hasSize(1).first().satisfies(r -> {
@@ -667,8 +667,8 @@ class CustomerCancelReturnTest {
         code(() -> asWorker(() -> holds.hold(p.orderNo(), "OTHER", " ", null, orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
         code(() -> asWorker(() -> holds.hold(p.orderNo(), "RESALE_SUSPECTED", null, null, orderVer(p.orderId()) - 1)), ErrorCode.ROW_VERSION_CONFLICT);
         assertThat(hold(p, "RESALE_SUSPECTED", "같은 주소 30분 안 8벌").shipmentRequestCnt()).isEqualTo(1);
-        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_REASON_CD, HOLD_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
-                .containsEntry("HOLD_YN", "Y").containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HOLD_AT", NOW);
+        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_REASON_CD, HELD_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("HOLD_YN", "Y").containsEntry("HOLD_REASON_CD", "RESALE_SUSPECTED").containsEntry("HELD_AT", NOW);
         assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1).containsEntry("SHIPMENT_HOLD_REASON_CD", "ORDER_HOLD");
         code(() -> hold(p, "PAYMENT_REVIEW", null), ErrorCode.ORDER_ALREADY_HELD);
         // 출발이 막힘 (출고 예외 REQUEST_HELD)
@@ -678,10 +678,10 @@ class CustomerCancelReturnTest {
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isFalse();
         // 해제
         assertThat(unhold(p, "REVIEW_CLEARED").shipmentRequestCnt()).isEqualTo(1);
-        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_USER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
-                .containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("HOLD_RELEASED_ADMIN_USER_ID", 21L);
+        assertThat(jdbc.queryForMap("SELECT HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_BY_ADMIN_USER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+                .containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("HOLD_RELEASED_BY_ADMIN_USER_ID", 21L);
         assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 0).containsEntry("HOLD_RELEASED_AT", NOW);
-        Map<String, Object> h = jdbc.queryForMap("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_RELEASED'", p.requestId());
+        Map<String, Object> h = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_RELEASED'", p.requestId());
         assertThat(h).containsEntry("HOLD_RELEASE_REASON_CD", "REVIEW_CLEARED").containsEntry("CREATED_BY", "21");
         code(() -> unhold(p, "REVIEW_CLEARED"), ErrorCode.ORDER_NOT_HELD);
         // 처리 기록: 보류 행(사유·메모·기본 요청자) → 해제 행(대상 = 보류 행, ADMIN_ACTION) (구현 IM-456 A)
@@ -689,7 +689,7 @@ class CustomerCancelReturnTest {
         assertThat(rec).hasSize(2);
         assertThat(rec.get(0)).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD").containsEntry("CHANGE_REASON_CD", "RESALE_SUSPECTED")
                 .containsEntry("CHANGE_REASON_CN", "같은 주소 30분 안 8벌").containsEntry("REQUESTER_TYPE_CD", "ADMIN").containsEntry("REQUEST_CHANNEL_CD", "INTERNAL")
-                .containsEntry("PAYMENT_ID", null).containsEntry("PII_RETENTION_REASON_CD", "ORDER_TRANSACTION").containsEntry("RECORDED_AT", NOW);
+                .containsEntry("SOURCE_PAYMENT_ID", null).containsEntry("PII_RETENTION_REASON_CD", "ORDER_TRANSACTION").containsEntry("RECORDED_AT", NOW);
         assertThat((String) rec.get(0).get("AFTER_VALUE_JSON")).contains("RESALE_SUSPECTED");
         assertThat(rec.get(1)).containsEntry("ORDER_CHANGE_TYPE_CD", "HOLD_RELEASE").containsEntry("CHANGE_REASON_CD", "ADMIN_ACTION")
                 .containsEntry("TARGET_ORDER_RECORD_ID", rec.get(0).get("ORDER_RECORD_ID"));
@@ -705,9 +705,9 @@ class CustomerCancelReturnTest {
         Paid p = paid(1);
         hold(p, "CUSTOMER_REQUEST", null);
         cancelAsMember(p.orderNo());
-        assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_ADMIN_USER_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
+        assertThat(jdbc.queryForMap("SELECT ORDER_STATUS_CD, HOLD_YN, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_BY_ADMIN_USER_ID, HOLD_RELEASED_AT FROM ORD_ORDER WHERE ORDER_ID = ?", p.orderId()))
                 .containsEntry("ORDER_STATUS_CD", "ALL_CANCELED").containsEntry("HOLD_YN", "N").containsEntry("HOLD_RELEASE_REASON_CD", "ORDER_CLOSED")
-                .containsEntry("HOLD_RELEASED_ADMIN_USER_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
+                .containsEntry("HOLD_RELEASED_BY_ADMIN_USER_ID", null).containsEntry("HOLD_RELEASED_AT", NOW);
         // 자동 해제 행 (구현 IM-456 A)과 보유 기산일·예정일 (구현 IM-457 A): 주문 상세·결제·처리 기록 모두 오늘 + 5년
         List<Map<String, Object>> rec = records(p.orderId());
         assertThat(rec).hasSize(2);
@@ -737,9 +737,9 @@ class CustomerCancelReturnTest {
         assertThat(orderVer(p.orderId())).isEqualTo(ver + 1);
         // 처리 기록: 바꾸기 전 배송지는 암호문 한 칸, 변경 이력 ID = 자기 행, 결제 조정 0·도서산간 NONE (구현 IM-456 A)
         Map<String, Object> r1 = records(p.orderId()).get(0);
-        assertThat(r1).containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("ORDER_CHANGE_HIST_ID", r1.get("ORDER_RECORD_ID"))
+        assertThat(r1).containsEntry("ORDER_CHANGE_TYPE_CD", "DELIVERY_ADDRESS").containsEntry("ADDRESS_CHANGE_ORDER_RECORD_ID", r1.get("ORDER_RECORD_ID"))
                 .containsEntry("PAYMENT_ADJUSTMENT_AMT", java.math.BigDecimal.ZERO).containsEntry("BEFORE_REMOTE_AREA_CD", "NONE").containsEntry("AFTER_REMOTE_AREA_CD", "NONE")
-                .containsEntry("SUPERSEDED_ORDER_RECORD_ID", null).containsEntry("IDENTITY_CHECK_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST");
+                .containsEntry("SUPERSEDED_ORDER_RECORD_ID", null).containsEntry("REQUESTER_VERIFICATION_METHOD_CD", "ORDER_INFO_MATCH").containsEntry("CHANGE_REASON_CD", "CUSTOMER_REQUEST");
         assertThat(ntfCipher.decryptToString((byte[]) r1.get("BEFORE_PERSONAL_VALUE_ENC"))).contains("김주문", "01012345678", "101동 1001호");
         // 바뀐 것이 없으면 400, 한 번 더 바꾸면 새 행이 앞 행을 대체한 기록으로 가리킨다
         code(() -> asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId()))), ErrorCode.INVALID_REQUEST);
@@ -771,7 +771,7 @@ class CustomerCancelReturnTest {
         assertThat(r2.waivedDeliveryFeeDeductedAmt()).isZero();
         assertThat(r1.refundAmt() + r2.refundAmt()).isEqualTo(pay - fee);
         // 전량 반품 이력 상세 사유는 마지막 회차 문장 (차감 없음)
-        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND NEW_STATUS_CD = 'RETURNED'",
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'RETURNED'",
                 String.class, p.orderItemId())).doesNotContain("면제 배송비");
     }
 
@@ -787,7 +787,7 @@ class CustomerCancelReturnTest {
     void waivedFeeOnceConcurrent() throws Exception {
         Paid p = deliveredTwo();
         long fee = makeFreeThreshold(p.orderId());
-        long ver = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+        long ver = l(item(p.orderItemId()).get("ROW_VER"));
         ExecutorService ex = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
         List<Future<Long>> fs = new java.util.ArrayList<>();
@@ -796,7 +796,7 @@ class CustomerCancelReturnTest {
             fs.add(ex.submit(() -> { go.await();
                 for (int tries = 0; ; tries++) {
                     try {
-                        long v = l(item(p.orderItemId()).get("ROW_VERSION_NO"));
+                        long v = l(item(p.orderItemId()).get("ROW_VER"));
                         return asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, v)))
                                 .waivedDeliveryFeeDeductedAmt();
                     } catch (BusinessException e) {
@@ -842,7 +842,7 @@ class CustomerCancelReturnTest {
         Paid p = paid(1);
         asWorker(() -> holds.changeAddress(p.orderNo(), newAddress(), null, PHONE_ORDERER, orderVer(p.orderId())));
         long w = ship(p, 1, NOW);
-        long shipmentId = jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", Long.class, w);
+        long shipmentId = jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, w);
         // 다른 테스트 데이터 행은 건드리지 않게 이번 실행 동안 예정일을 미룬다
         List<Map<String, Object>> others = jdbc.queryForList("SELECT ORDER_ID, PII_RETENTION_END_DT FROM ORD_ORDER_DETAIL"
                 + " WHERE PII_RETENTION_END_DT < CURDATE() AND PII_PURGED_AT IS NULL AND ORDER_ID <> ?", p.orderId());
@@ -902,7 +902,7 @@ class CustomerCancelReturnTest {
         assertThat(hr).isEqualTo("OK");
         assertThat(rr).isIn("OK", "BLOCKED");
         assertThat(request(p.requestId())).containsEntry("ACTIVE_HOLD_CNT", 1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'",
                 Integer.class, p.requestId())).isEqualTo(1);
     }
 
@@ -996,7 +996,7 @@ class CustomerCancelReturnTest {
     }
 
     private Map<String, Object> shipmentOf(long waybillId) {
-        return jdbc.queryForMap("SELECT s.* FROM DLV_SHIPMENT s JOIN DLV_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID WHERE w.WAYBILL_ID = ?", waybillId);
+        return jdbc.queryForMap("SELECT s.* FROM DLV_SHIPMENT s JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = ?", waybillId);
     }
 
     /** 다른 테스트 데이터 유예 회원이 이번 배치에서 확정되지 않게 비켜 둔 채로 돌린다 */
@@ -1066,7 +1066,7 @@ class CustomerCancelReturnTest {
         List<String> all = List.of("RECIPIENT_CONTACT", "DELIVERY_ADDRESS", "ORDERER");
         code(() -> adminQueries.unmaskOrder(p.orderNo(), all, 7), ErrorCode.ADMIN_PERMISSION_DENIED);
         code(() -> adminQueries.unmaskShipment(p.requestId(), List.of("RECIPIENT_CONTACT"), 21), ErrorCode.ADMIN_PERMISSION_DENIED);
-        long root = jdbc.queryForObject("SELECT MIN(u.ADMIN_USER_ID) FROM SYS_ADMIN_USER_ROLE u JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = u.ROLE_ID"
+        long root = jdbc.queryForObject("SELECT MIN(u.ADMIN_USER_ID) FROM SYS_ADMIN_USER_ROLE u JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = u.ADMIN_ROLE_ID"
                 + " WHERE r.ROLE_CD = 'SUPER_ADMIN'", Long.class);
         assertThat(adminQueries.unmaskOrder(p.orderNo(), all, root).body().toString()).contains("이수령", "01098765432", "2층 사무실", "한탈퇴", "01077770000", "gone@example.com");
 
@@ -1102,7 +1102,7 @@ class CustomerCancelReturnTest {
 
         assertThat(archives.targets(maxOrderId, 100, today)).containsExactly(pa.orderId());   // open은 안 끝남, pb는 회원이 탈퇴하지 않음
         jdbc.update("INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, REFUND_REQUEST_KEY_VAL, REFUND_REQUEST_STATUS_CD, REFUND_TOTAL_AMT,"
-                + " PG_REFUND_AMT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'CUSTOMER_WITHDRAWAL_REFUND', ?, 'REQUESTED', 1000, 1000, ?,"
+                + " PAYMENT_REFUND_AMT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'CUSTOMER_WITHDRAWAL_REFUND', ?, 'REQUESTED', 1000, 1000, ?,"
                 + " '2026-12-14', '2026-12-17', 'SYSTEM', 'test')", pa.orderId(), pa.paymentId(), "TEST:" + pa.orderId(), now);
         assertThat(archives.targets(maxOrderId, 100, today)).isEmpty();
         assertThat(archives.archive(pa.orderId(), now)).isFalse();
@@ -1112,7 +1112,7 @@ class CustomerCancelReturnTest {
         jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = NOW(6) - INTERVAL 30 DAY, WITHDRAWAL_SCHEDULED_AT = NOW(6) - INTERVAL 20 DAY, WITHDRAWN_AT = NOW(6) - INTERVAL 20 DAY"
                 + " WHERE MEMBER_ID = ?", a);
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 20 DAY WHERE ORDER_ID = ?", pa.orderId());
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = SHIPPED_AT WHERE ORDER_ITEM_ID = ?", pa.orderItemId());   // 12-06: DB 날짜로 8일이 지난 값
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = FIRST_SHIPPED_AT WHERE ORDER_ITEM_ID = ?", pa.orderItemId());   // 12-06: DB 날짜로 8일이 지난 값
         assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).contains("ORD_ORDER:" + pa.orderId());
 
         jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-07 10:00:00' WHERE ORDER_ITEM_ID = ?", pa.orderItemId());

@@ -57,10 +57,10 @@ public class AdminRoleController {
         return roles.roles();
     }
 
-    @GetMapping("/admin-roles/{roleId}")
+    @GetMapping("/admin-roles/{adminRoleId}")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "READ")
-    public RoleDetail detail(@PathVariable long roleId) {
-        return roles.role(roleId);
+    public RoleDetail detail(@PathVariable long adminRoleId) {
+        return roles.role(adminRoleId);
     }
 
     @GetMapping("/admin-permissions")
@@ -76,32 +76,32 @@ public class AdminRoleController {
     }
 
     /** 이름·설명 수정: 작업 로그 UPDATE (바뀐 항목 이름, 구현 IM-445 A) */
-    @PutMapping("/admin-roles/{roleId}")
+    @PutMapping("/admin-roles/{adminRoleId}")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "WRITE")
-    public RoleDetail update(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, @RequestBody InfoBody b, HttpServletRequest req) {
-        List<String> changed = roles.updateInfo(roleId, b.roleNm(), b.roleDesc());
+    public RoleDetail update(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminRoleId, @RequestBody InfoBody b, HttpServletRequest req) {
+        List<String> changed = roles.updateInfo(adminRoleId, b.roleNm(), b.roleDesc());
         actionLog.write(p.adminUserId(), "UPDATE", "SYS_ADMIN_ROLE", req.getRemoteAddr(),
-                "{\"changedItems\": [" + String.join(", ", changed.stream().map(x -> "\"" + x + "\"").toList()) + "]}", now(), "SYS_ADMIN_ROLE", roleId);
-        return roles.role(roleId);
+                "{\"changedItems\": [" + String.join(", ", changed.stream().map(x -> "\"" + x + "\"").toList()) + "]}", now(), "SYS_ADMIN_ROLE", adminRoleId);
+        return roles.role(adminRoleId);
     }
 
-    @PostMapping("/admin-roles/{roleId}/stop")
+    @PostMapping("/admin-roles/{adminRoleId}/stop")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "WRITE")
-    public RoleRow stop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, @RequestBody ReasonBody b) {
-        return roles.stop(p.adminUserId(), roleId, b.reasonCd(), b.reasonCn());
+    public RoleRow stop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminRoleId, @RequestBody ReasonBody b) {
+        return roles.stop(p.adminUserId(), adminRoleId, b.reasonCd(), b.reasonCn());
     }
 
     /** 재개: 권한 변경 이력 ROLE_RESUMED (관리자 AD-52 A, 전에는 작업 로그 STATUS_CHANGE IM-445 A). 본문은 없어도 됨 */
-    @PostMapping("/admin-roles/{roleId}/resume")
+    @PostMapping("/admin-roles/{adminRoleId}/resume")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "WRITE")
-    public RoleRow resume(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, @RequestBody(required = false) ReasonBody b) {
-        return roles.resume(p.adminUserId(), roleId, b == null ? null : b.reasonCd(), b == null ? null : b.reasonCn());
+    public RoleRow resume(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminRoleId, @RequestBody(required = false) ReasonBody b) {
+        return roles.resume(p.adminUserId(), adminRoleId, b == null ? null : b.reasonCd(), b == null ? null : b.reasonCn());
     }
 
-    @PutMapping("/admin-roles/{roleId}/permissions")
+    @PutMapping("/admin-roles/{adminRoleId}/permissions")
     @AdminPermission(menu = "SYS_ADMIN_ROLE", action = "WRITE")
-    public PermissionsSaved savePermissions(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long roleId, @RequestBody PermissionsBody b) {
-        return roles.savePermissions(p.adminUserId(), roleId, b.permissionIds(), b.reasonCd(), b.reasonCn());
+    public PermissionsSaved savePermissions(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminRoleId, @RequestBody PermissionsBody b) {
+        return roles.savePermissions(p.adminUserId(), adminRoleId, b.permissionIds(), b.reasonCd(), b.reasonCn());
     }
 
     @GetMapping("/permission-review")

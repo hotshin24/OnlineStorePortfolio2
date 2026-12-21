@@ -5,7 +5,7 @@ public class NotificationTemplateRow {
     public long notificationTemplateId;
     public String notificationTypeCd;
     public String notificationChannelCd;
-    public int templateVersionNo;
+    public int templateVer;
     public Long externalVendorId;
     public String vendorTemplateCd;
     public String titleCn;

@@ -9,32 +9,32 @@ public class DeliveryStatusHistRow extends Audited {
     public Long statusHistId;
     public Long shipmentRequestId;
     public Long shipmentId;
-    public long targetRowVer;
+    public long afterTargetRowVer;
     public String historyEventTypeCd;
     public String beforeStatusCd;
     public String afterStatusCd;
     public String statusChangeReasonCd;
     public LocalDateTime changedAt;
     /** 관리자 처리·정정 사유 문구 (애플리케이션 검사로 필수) */
-    public String changeReasonDesc;
+    public String statusChangeReasonCn;
     /** 판정의 계기가 된 운송장 (DC-143 A) */
-    public Long sourceWaybillId;
+    public Long sourceShipmentWaybillId;
     /** 정정 행: 정정 대상 이력·정정 유형 (DC-144 A, CK_DLV_STATUS_HIST_CORRECTION) */
     public Long correctedStatusHistId;
     public String statusCorrectionTypeCd;
     public String shipmentHoldReasonCd;
     public Integer afterActiveHoldCnt;
     /** 보류 해제 행이 푼 보류 적용 이력 (DC-142 A) */
-    public Long releasedStatusHistId;
+    public Long releasedShipmentStatusHistId;
     public String holdReleaseReasonCd;
     public Long sourceShipmentId;
     /** 결품으로 바뀐 요청 상태: 원인 출고 요청 상품·결품 처리 키 (DC-107 A, CK_DLV_STATUS_HIST_SOURCE) */
     public Long sourceShipmentRequestItemId;
     public String outOfStockProcessKeyVal;
     public Integer afterRequestShippedQty;
-    public Integer afterRequestRemainingQty;
+    public Integer afterRequestRemainingShipQty;
     public Integer afterValidWaybillCnt;
     public Integer afterDeliveredWaybillCnt;
-    public Integer afterReturnedWaybillCnt;
+    public Integer afterCourierReturnedWaybillCnt;
     public Integer afterLostWaybillCnt;
 }

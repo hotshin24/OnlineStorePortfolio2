@@ -40,7 +40,7 @@ public class BatchMonitorService {
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("MM-dd HH:mm");
     /** 멈춘 작업을 알리는 간격 (구현 IM-655 A) */
     static final int STOPPED_ALERT_HOURS = 24;
-    private static final List<String> FAILED = List.of("FAILED", "PARTIAL_FAILED", "ABORTED");
+    private static final List<String> FAILED = List.of("FAILED", "PARTIALLY_FAILED", "ABORTED");
 
     private final BatchRunner runner;
     private final BatchMapper mapper;

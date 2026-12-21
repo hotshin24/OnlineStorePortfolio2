@@ -50,10 +50,10 @@ public class StockTransferService {
 
     private static final java.util.regex.Pattern UUID_RE = SetConversionService.UUID_RE;
     private static final Set<String> OPEN = Set.of("PLANNED", "PARTIALLY_RECEIVED");
-    private static final Set<String> DELAY_REASONS = Set.of("PRODUCTION_DELAY", "SHIPPING_DELAY", "QUALITY_ISSUE", "OTHER");
+    private static final Set<String> DELAY_REASONS = Set.of("PRODUCTION_DELAY", "CARGO_SHIPMENT_DELAY", "QUALITY_ISSUE", "OTHER");
 
     public record TransferView(long inboundPlanId, long skuId, long fromWarehouseId, long toWarehouseId, long fromStockId, long toStockId, int roundNo,
-                               String statusCd, String closeReasonCd, LocalDate plannedDt, LocalDate firstPlannedDt, String delayReasonCd,
+                               String statusCd, String closeReasonCd, LocalDate plannedDt, LocalDate initialPlannedDt, String delayReasonCd,
                                int plannedQty, int shippedQty, int receivedQty, int inspectedNormalQty, int inspectedDefectiveQty, int committedQty,
                                Integer canceledQty, Integer lostQty, LocalDateTime shippedAt, LocalDateTime arrivalDueAt, LocalDateTime closedAt,
                                LocalDateTime settledAt, long rowVer) {}
@@ -118,7 +118,7 @@ public class StockTransferService {
         p.stockId = to;
         p.fromStockId = from;
         p.skuId = skuId;
-        p.inboundRoundNo = mapper.maxRoundNo(to) + 1;
+        p.inboundRoundSn = mapper.maxRoundNo(to) + 1;
         p.plannedDt = plannedDt;
         p.plannedQty = plannedQty;
         p.ownerAdminUserId = admin;
@@ -136,7 +136,7 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "출발 전 이동만 고칠 수 있습니다.");
         if (plannedQty < 1 || plannedQty > 100_000 || plannedDt == null) throw invalid("예정 수량 1~100000과 예정일이 필요합니다.");
         if (delayReasonCd != null && !DELAY_REASONS.contains(delayReasonCd)) throw invalid("지연 사유 값이 아닙니다: " + delayReasonCd);
-        if (plannedDt.isAfter(p.firstPlannedDt) && delayReasonCd == null) throw invalid("처음 예정일보다 늦추면 지연 사유가 필요합니다.");
+        if (plannedDt.isAfter(p.initialPlannedDt) && delayReasonCd == null) throw invalid("처음 예정일보다 늦추면 지연 사유가 필요합니다.");
         p.plannedQty = plannedQty;
         p.plannedDt = plannedDt;
         p.delayReasonCd = delayReasonCd;
@@ -199,7 +199,7 @@ public class StockTransferService {
             mapper.insertWaiting(w);
             TransferEventRow e = event(c.stockCommitmentId, "RELEASE", "TRANSFER:" + id, "ALLOCATED", "CLOSED", c.remainingCommittedQty, c.remainingCommittedQty, 0);
             e.releaseReasonCd = "WAREHOUSE_TRANSFER";
-            e.replacementStockCommitmentId = w.stockCommitmentId;
+            e.relatedStockCommitmentId = w.stockCommitmentId;
             mapper.insertEvent(e);
             result.add(new Moved(c.orderItemId, c.stockCommitmentId, w.stockCommitmentId, c.remainingCommittedQty));
         }
@@ -259,7 +259,7 @@ public class StockTransferService {
             TransferEventRow e = event(c.stockCommitmentId, "TO_ON_HAND", "WMS_INSPECT:" + id + ":" + in.stockLedgerId, "WAITING_INBOUND", "ALLOCATED",
                     c.remainingCommittedQty, c.remainingCommittedQty, c.remainingCommittedQty);
             e.fromInboundPlanId = id;
-            e.inspectionNormalQtyLeftAtDecision = avail;
+            e.beforeRemainingInspectedNormalQty = avail;
             mapper.insertEvent(e);
             TransferCommitmentChange x = new TransferCommitmentChange();
             x.stockCommitmentId = c.stockCommitmentId;
@@ -373,7 +373,7 @@ public class StockTransferService {
         List<Short> shortages = shortages(id, rest, total, left, "CLOSE", now);
         boolean received = p.receivedQty > 0;
         p.inboundPlanStatusCd = received ? "COMPLETED" : "CANCELED";
-        p.inboundCloseReasonCd = !received ? "PLAN_WITHDRAWN" : p.receivedQty == p.transferShippedQty ? "FULL_RECEIPT" : "TRANSFER_SHORTAGE";
+        p.inboundPlanCloseReasonCd = !received ? "PLAN_REVOKED" : p.receivedQty == p.transferShippedQty ? "FULL_RECEIPT" : "TRANSFER_SHORTAGE";
         p.closedAt = now;
         p.committedDelta = -shortages.stream().mapToInt(Short::qty).sum();
         if (p.receivedQty == p.transferShippedQty) {   // 출발 전 취소 포함: 분실 없음
@@ -400,7 +400,7 @@ public class StockTransferService {
 
     /** 분실이 승인 기준을 넘으면 승인 관리자가 요청 관리자를 지정해 넣는다 (구현 IM-310 A, IM-303 A와 같은 규칙) */
     @Transactional
-    public LossResult settleLoss(long id, String reason, Long requestedAdminUserId) {
+    public LossResult settleLoss(long id, String reason, Long requestedByAdminUserId) {
         long caller = requireAdmin();
         String note = reason == null ? "" : reason.trim();
         if (note.isEmpty() || note.length() > 334) throw invalid("분실 정리 사유는 1~334자입니다.");
@@ -409,7 +409,7 @@ public class StockTransferService {
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "접수를 닫았고 아직 정리하지 않은 이동만 분실을 정리합니다.");
         int lost = p.transferShippedQty - p.receivedQty;
         if (lost < 1) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "분실할 수량이 없습니다.");
-        Signers who = Signers.resolve(caller, requestedAdminUserId, lost > props.stocktakeApprovalQty(), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED,
+        Signers who = Signers.resolve(caller, requestedByAdminUserId, lost > props.stocktakeApprovalQty(), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED,
                 "실사 조정 승인 기준 " + props.stocktakeApprovalQty() + "개를 넘는 분실 " + lost + "개 정리");
         long admin = who.requester();
         LocalDateTime now = now();
@@ -418,7 +418,7 @@ public class StockTransferService {
         ex.stockId = p.stockId;
         ex.detectedAt = now;
         ex.handlingCn = cut("창고 이동 " + id + " 출발 " + p.transferShippedQty + ", 도착 " + p.receivedQty + ". 분실 " + lost + " 정리: " + note, 667);
-        ex.processedAdminUserId = admin;
+        ex.processedByAdminUserId = admin;
         mapper.insertAdjustedException(ex);
         LedgerRow in = new LedgerRow();
         in.stockId = p.stockId;
@@ -437,8 +437,8 @@ public class StockTransferService {
         adj.businessDt = now.toLocalDate();
         adj.normalDeltaQty = -lost;
         adj.stockExceptionId = ex.stockExceptionId;
-        adj.requestedAdminUserId = admin;
-        adj.approvedAdminUserId = who.approver();
+        adj.requestedByAdminUserId = admin;
+        adj.approvedByAdminUserId = who.approver();
         adj.approvalThresholdQty = props.stocktakeApprovalQty();
         adj.reasonNoteCn = note;
         stocks.insertLedger(adj);
@@ -486,7 +486,7 @@ public class StockTransferService {
             TransferEventRow e = event(c.stockCommitmentId, "RELEASE", key, "WAITING_INBOUND", after == 0 ? "CLOSED" : "WAITING_INBOUND", q, c.remainingCommittedQty, after);
             e.releaseReasonCd = "SUPPLY_UNAVAILABLE";
             e.fromInboundPlanId = planId;
-            e.inspectionNormalQtyLeftAtDecision = Math.max(normalLeft, 0);
+            e.beforeRemainingInspectedNormalQty = Math.max(normalLeft, 0);
             mapper.insertEvent(e);
             outcome.inspectionShortage(c.orderItemId, q, key, now);
             out.add(new Short(c.orderItemId, c.stockCommitmentId, q, key));
@@ -542,8 +542,8 @@ public class StockTransferService {
     }
 
     static TransferView view(TransferPlanRow p) {
-        return new TransferView(p.inboundPlanId, p.skuId, p.fromWarehouseId, p.toWarehouseId, p.fromStockId, p.stockId, p.inboundRoundNo,
-                p.inboundPlanStatusCd, p.inboundCloseReasonCd, p.plannedDt, p.firstPlannedDt, p.delayReasonCd, p.plannedQty, p.transferShippedQty,
+        return new TransferView(p.inboundPlanId, p.skuId, p.fromWarehouseId, p.toWarehouseId, p.fromStockId, p.stockId, p.inboundRoundSn,
+                p.inboundPlanStatusCd, p.inboundPlanCloseReasonCd, p.plannedDt, p.initialPlannedDt, p.delayReasonCd, p.plannedQty, p.transferShippedQty,
                 p.receivedQty, p.inspectedNormalQty, p.inspectedDefectiveQty, p.committedQty, p.unreceivedCanceledQty, p.transferLostQty,
                 p.shippedAt, p.transferArrivalDueAt, p.closedAt, p.qtySettledAt, p.rowVer);
     }

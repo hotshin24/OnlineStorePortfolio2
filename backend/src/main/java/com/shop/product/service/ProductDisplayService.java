@@ -30,13 +30,13 @@ public class ProductDisplayService {
     public record Switched(boolean published, int histRows) {}
 
     @Transactional
-    public Switched setColorDisplay(long styleColorId, boolean display, long rowVersionNo) {
+    public Switched setColorDisplay(long styleColorId, boolean display, long rowVer) {
         requireAdmin();
         Long styleId = mapper.findStyleIdOfColor(styleColorId);
         if (styleId == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "컬러가 없습니다: " + styleColorId);
         DisplayPublisher.Locked l = publisher.lock(styleId);
         String yn = display ? "Y" : "N";
-        RowVersions.requireUpdated(mapper.setColorDisplayYn(styleColorId, yn, rowVersionNo, new DisplayAudit()), "PRD_STYLE_COLOR", styleColorId);
+        RowVersions.requireUpdated(mapper.setColorDisplayYn(styleColorId, yn, rowVer, new DisplayAudit()), "PRD_STYLE_COLOR", styleColorId);
         l.color(styleColorId).displayYn = yn;
         if (!display || l.style.firstDisplayedAt == null) return new Switched(false, 0);
         DisplayPublisher.Published p = publisher.publish(l);
@@ -44,13 +44,13 @@ public class ProductDisplayService {
     }
 
     @Transactional
-    public Switched setSkuDisplay(long skuId, boolean display, long rowVersionNo) {
+    public Switched setSkuDisplay(long skuId, boolean display, long rowVer) {
         requireAdmin();
         Long styleId = mapper.findStyleIdOfSku(skuId);
         if (styleId == null) throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "SKU가 없습니다: " + skuId);
         DisplayPublisher.Locked l = publisher.lock(styleId);
         String yn = display ? "Y" : "N";
-        RowVersions.requireUpdated(mapper.setSkuDisplayYn(skuId, yn, rowVersionNo, new DisplayAudit()), "PRD_SKU", skuId);
+        RowVersions.requireUpdated(mapper.setSkuDisplayYn(skuId, yn, rowVer, new DisplayAudit()), "PRD_SKU", skuId);
         DisplaySource.Sku k = l.skus.stream().filter(x -> x.skuId == skuId).findFirst().orElseThrow();
         k.displayYn = yn;
         if (!display || l.color(k.styleColorId).firstDisplayedAt == null) return new Switched(false, 0);

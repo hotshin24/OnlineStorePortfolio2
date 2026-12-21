@@ -69,7 +69,7 @@ public class BatchAdminService {
             Map.entry("ORD_TEN_YEAR_PURGE", "ORD_TEN_YEAR_PURGE_RUN"));
     /** 기준 일자를 골라 그날을 다시 집계하는 작업 (IM-432 A ②) */
     static final Set<String> DATE_JOBS = Set.of("SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE");
-    private static final Set<String> RERUNNABLE = Set.of("SUCCEEDED", "PARTIAL_FAILED", "FAILED", "ABORTED");
+    private static final Set<String> RERUNNABLE = Set.of("SUCCEEDED", "PARTIALLY_FAILED", "FAILED", "ABORTED");
     /** 화면에서 멈출 수 없는 작업: 멈추면 다른 작업이 죽어도 알림이 오지 않는다 (IM-654 A) */
     static final String MONITOR = BatchMonitorService.JOB;
     private static final int STOP_REASON_MAX = 500;

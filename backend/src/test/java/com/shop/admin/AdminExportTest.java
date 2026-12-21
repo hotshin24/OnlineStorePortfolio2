@@ -85,11 +85,11 @@ class AdminExportTest {
         maxPii = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxLog = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 21, 22)");
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
     }
 
@@ -131,7 +131,7 @@ class AdminExportTest {
 
         List<Map<String, Object>> logs = actionLogs();
         assertThat(logs).hasSize(2).allSatisfy(l -> assertThat(l).containsEntry("ACTION_TYPE_CD", "DATA_EXPORT").containsEntry("SCREEN_FUNCTION_CD", "PAY_PAYMENT"));
-        assertThat(logs.get(0)).containsEntry("ACTION_REASON_DESC", "11월 정산 확인");
+        assertThat(logs.get(0)).containsEntry("ACTION_REASON_CN", "11월 정산 확인");
         assertThat(logs.get(0).get("REFERENCE_JSON").toString()).contains("\"rows\": " + n).contains("2026-11-01~2026-11-30");
         assertThat(count("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > " + maxPii + " AND ACCESS_TYPE_CD = 'BULK_VIEW'")).isZero();
         mvc.perform(login("wh.ich", 21).with(get("/api/admin/payments/export?" + RANGE)).param("excelReason", "x"))
@@ -152,9 +152,9 @@ class AdminExportTest {
             assertThat(Double.parseDouble(r.get(h.indexOf("요청 수량")))).isEqualTo(((Number) q.get("Q")).doubleValue());
             assertThat(Double.parseDouble(r.get(h.indexOf("출고 수량")))).isEqualTo(((Number) q.get("S")).doubleValue());
             assertThat(Double.parseDouble(r.get(h.indexOf("결품 수량")))).isEqualTo(((Number) q.get("O")).doubleValue());
-            List<String> nos = jdbc.queryForList("SELECT DISTINCT w.TRACKING_NO FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM i ON i.WAYBILL_ID = w.WAYBILL_ID"
+            List<String> nos = jdbc.queryForList("SELECT DISTINCT w.TRACKING_NO FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM i ON i.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
                     + " JOIN DLV_SHIPMENT_REQUEST_ITEM s ON s.SHIPMENT_REQUEST_ITEM_ID = i.SHIPMENT_REQUEST_ITEM_ID"
-                    + " WHERE s.SHIPMENT_REQUEST_ID = ? AND w.WAYBILL_STATUS_CD <> 'INVOICE_CANCELED' ORDER BY 1", String.class, id);
+                    + " WHERE s.SHIPMENT_REQUEST_ID = ? AND w.SHIPMENT_WAYBILL_STATUS_CD <> 'WAYBILL_CANCELED' ORDER BY 1", String.class, id);
             assertThat(r.get(h.indexOf("송장번호"))).isEqualTo(String.join(", ", nos));
         }
         assertThat(x.subList(1, x.size())).anySatisfy(r -> assertThat(r.get(h.indexOf("송장번호"))).isNotEmpty());

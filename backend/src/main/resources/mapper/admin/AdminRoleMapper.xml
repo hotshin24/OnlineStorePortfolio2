@@ -6,30 +6,30 @@
     <sql id="effective">ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})</sql>
 
     <sql id="roleCols">
-        r.ROLE_ID, r.ROLE_CD, r.ROLE_NM, r.ROLE_DESC, r.USE_YN, r.USE_STATUS_CHANGED_AT,
-        (SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ROLE_ID = r.ROLE_ID AND <include refid="effective"/>) AS HOLDER_CNT
+        r.ADMIN_ROLE_ID, r.ROLE_CD, r.ROLE_NM, r.ROLE_DESC, r.USE_YN, r.USE_STATUS_CHANGED_AT,
+        (SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID AND <include refid="effective"/>) AS HOLDER_CNT
     </sql>
 
     <select id="findRoles" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
-        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.DELETED_AT IS NULL ORDER BY r.ROLE_ID
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.DELETED_AT IS NULL ORDER BY r.ADMIN_ROLE_ID
     </select>
 
     <select id="findRole" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
-        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.ROLE_ID = #{roleId} AND r.DELETED_AT IS NULL
+        SELECT <include refid="roleCols"/> FROM SYS_ADMIN_ROLE r WHERE r.ADMIN_ROLE_ID = #{adminRoleId} AND r.DELETED_AT IS NULL
     </select>
 
     <select id="lockRole" resultType="com.shop.admin.domain.AdminRoleRows$RoleRow">
-        SELECT ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT FROM SYS_ADMIN_ROLE
-         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL FOR UPDATE
+        SELECT ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT FROM SYS_ADMIN_ROLE
+         WHERE ADMIN_ROLE_ID = #{adminRoleId} AND DELETED_AT IS NULL FOR UPDATE
     </select>
 
-    <select id="findRoleIdByCd" resultType="long">SELECT ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = #{roleCd}</select>
+    <select id="findRoleIdByCd" resultType="long">SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = #{roleCd}</select>
 
     <select id="existsReservedRoleCd" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'ADMIN_ROLE_CD' AND RESERVED_KEY_VAL = #{roleCd})
+        SELECT EXISTS (SELECT 1 FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'ADMIN_ROLE_CD' AND RETIRED_KEY_VAL = #{roleCd})
     </select>
 
-    <insert id="insertRole" useGeneratedKeys="true" keyProperty="roleId">
+    <insert id="insertRole" useGeneratedKeys="true" keyProperty="adminRoleId">
         INSERT INTO SYS_ADMIN_ROLE (ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{roleCd}, #{roleNm}, #{roleDesc}, 'Y', #{useStatusChangedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -37,50 +37,50 @@
     <update id="updateRoleInfo">
         UPDATE SYS_ADMIN_ROLE SET ROLE_NM = #{roleNm}, ROLE_DESC = #{roleDesc},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL
+         WHERE ADMIN_ROLE_ID = #{adminRoleId} AND DELETED_AT IS NULL
     </update>
 
     <update id="updateRoleUse">
         UPDATE SYS_ADMIN_ROLE SET USE_YN = #{useYn}, USE_STATUS_CHANGED_AT = #{useStatusChangedAt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE ROLE_ID = #{roleId} AND DELETED_AT IS NULL
+         WHERE ADMIN_ROLE_ID = #{adminRoleId} AND DELETED_AT IS NULL
     </update>
 
     <select id="countOpenHolders" resultType="int">
-        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ROLE_ID = #{roleId} AND REVOKED_AT IS NULL FOR SHARE
+        SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_ROLE_ID = #{adminRoleId} AND REVOKED_AT IS NULL FOR SHARE
     </select>
 
     <select id="holdsEffectively" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ROLE_ID = #{roleId} AND <include refid="effective"/>)
+        SELECT EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.ADMIN_ROLE_ID = #{adminRoleId} AND <include refid="effective"/>)
     </select>
 
     <select id="findPermissions" resultType="com.shop.admin.domain.AdminRoleRows$PermissionRow">
-        SELECT PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, INTERNET_ISOLATION_REQUIRED_YN,
+        SELECT ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, INTERNET_ISOLATION_REQUIRED_YN,
                CASE WHEN PERMISSION_ACTION_CD IN ('PII_UNMASK', 'DOWNLOAD') THEN 'Y' ELSE 'N' END AS PII_YN
-          FROM SYS_ADMIN_PERMISSION ORDER BY PERMISSION_ID
+          FROM SYS_ADMIN_PERMISSION ORDER BY ADMIN_PERMISSION_ID
     </select>
 
     <select id="findRolePermissionIds" resultType="long">
-        SELECT PERMISSION_ID FROM SYS_ADMIN_ROLE_PERMISSION WHERE ROLE_ID = #{roleId} ORDER BY PERMISSION_ID
+        SELECT ADMIN_PERMISSION_ID FROM SYS_ADMIN_ROLE_PERMISSION WHERE ADMIN_ROLE_ID = #{adminRoleId} ORDER BY ADMIN_PERMISSION_ID
     </select>
 
     <insert id="insertRolePermission">
-        INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ROLE_ID, PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{roleId}, #{permissionId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{adminRoleId}, #{adminPermissionId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <delete id="deleteRolePermission">
-        DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE ROLE_ID = #{roleId} AND PERMISSION_ID = #{permissionId}
+        DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE ADMIN_ROLE_ID = #{adminRoleId} AND ADMIN_PERMISSION_ID = #{adminPermissionId}
     </delete>
 
-    <insert id="insertHist" useGeneratedKeys="true" keyProperty="permissionChangeHistId">
-        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ROLE_ID, PERMISSION_ID,
+    <insert id="insertHist" useGeneratedKeys="true" keyProperty="adminAccessRightChangeHistId">
+        INSERT INTO SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST (ACCESS_RIGHT_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ADMIN_ROLE_ID, ADMIN_PERMISSION_ID,
                ADMIN_USER_ROLE_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, ADMIN_USER_SCOPE_ID, BEFORE_VALUE_JSON,
-               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, PERMISSION_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
+               AFTER_VALUE_JSON, ACCESS_RIGHT_CHANGE_REASON_CD, ACCESS_RIGHT_CHANGE_REASON_CN, PROCESSED_BY_ADMIN_USER_ID,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{roleId}, #{permissionId},
+        VALUES (#{accessRightChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{adminRoleId}, #{adminPermissionId},
                 #{adminUserRoleId}, #{scopeTypeCd}, #{allTargetYn}, #{warehouseId}, #{brandId}, #{adminUserScopeId}, #{beforeValueJson},
-                #{afterValueJson}, #{permissionChangeReasonCd}, #{permissionChangeReasonCn}, #{processedByAdminUserId},
+                #{afterValueJson}, #{accessRightChangeReasonCd}, #{accessRightChangeReasonCn}, #{processedByAdminUserId},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -89,16 +89,16 @@
         SELECT u.ADMIN_USER_ID, u.LOGIN_ID, u.ADMIN_NM, u.ADMIN_USER_STATUS_CD, ur.ADMIN_USER_ROLE_ID, r.ROLE_CD, r.ROLE_NM,
                ur.VALID_FROM_AT, ur.VALID_TO_AT,
                (ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})) AS EFFECTIVE,
-               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID
-                        WHERE rp.ROLE_ID = r.ROLE_ID AND p.PERMISSION_ACTION_CD IN ('PII_UNMASK', 'DOWNLOAD')) AS PII_PERMISSION,
-               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID
-                        WHERE rp.ROLE_ID = r.ROLE_ID AND p.INTERNET_ISOLATION_REQUIRED_YN = 'Y') AS ISOLATION_PERMISSION,
+               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID
+                        WHERE rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID AND p.PERMISSION_ACTION_CD IN ('PII_UNMASK', 'DOWNLOAD')) AS PII_PERMISSION,
+               EXISTS (SELECT 1 FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID
+                        WHERE rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID AND p.INTERNET_ISOLATION_REQUIRED_YN = 'Y') AS ISOLATION_PERMISSION,
                (SELECT GROUP_CONCAT(CONCAT(s.SCOPE_TYPE_CD, ':', IF(s.ALL_TARGET_YN = 'Y', 'ALL', COALESCE(s.WAREHOUSE_ID, s.BRAND_ID)))
                                     ORDER BY s.ADMIN_USER_SCOPE_ID SEPARATOR ', ')
                   FROM SYS_ADMIN_USER_SCOPE s WHERE s.ADMIN_USER_ID = u.ADMIN_USER_ID AND s.REVOKED_AT IS NULL) AS SCOPES
           FROM SYS_ADMIN_USER_ROLE ur
           JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = ur.ADMIN_USER_ID
-          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID
          WHERE ur.REVOKED_AT IS NULL
          ORDER BY u.ADMIN_USER_ID, ur.ADMIN_USER_ROLE_ID
     </select>

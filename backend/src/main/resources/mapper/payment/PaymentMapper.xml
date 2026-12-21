@@ -6,9 +6,9 @@
         PAYMENT_ID, ORDER_ID, PAYMENT_SN, PAYMENT_NO, PAYMENT_PURPOSE_CD, PAYMENT_REQUEST_KEY_VAL, MEMBER_ID, PAYMENT_STATUS_CD,
         PAYMENT_DISPLAY_STATUS_CD, PAYMENT_FAILURE_REASON_CD, RESULT_CONFIRM_ROUTE_CD, ABNORMAL_APPROVAL_YN, PAYMENT_METHOD_CD,
         REQUEST_AMT, AUTHENTICATED_AMT, APPROVED_AMT, CARD_ISSUER_INSTANT_DISCOUNT_AMT, EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT,
-        PG_INSTANT_DISCOUNT_AMT, PG_BALANCE_AMT, PARTIAL_CANCELABLE_YN, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, PG_CD, PG_TRANSACTION_NO,
+        PG_INSTANT_DISCOUNT_AMT, PG_BALANCE_AMT, PG_PARTIAL_CANCELABLE_YN, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_EXEMPT_AMT, PG_CD, PG_TRANSACTION_NO,
         APPROVAL_REQUESTED_AT, APPROVED_AT, FAILED_AT, EXPIRED_AT, UNKNOWN_OCCURRED_AT, RESULT_CONFIRMED_AT, NEXT_INQUIRY_AT, INQUIRY_CNT,
-        ABNORMAL_PREV_CONFIRM_ROUTE_CD, SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD
+        BEFORE_ABNORMAL_APPROVAL_RESULT_CONFIRM_ROUTE_CD, SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD
     </sql>
 
     <select id="findByRequestKey" resultType="com.shop.payment.domain.PaymentRow">
@@ -42,7 +42,7 @@
     </select>
 
     <select id="lockProcessing" resultType="com.shop.payment.domain.PaymentProcessingRow">
-        SELECT PAYMENT_ID, PG_PAYMENT_STATUS_VAL, PG_RESULT_CD, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN,
+        SELECT PAYMENT_ID, PG_PAYMENT_STATUS_RAW_VAL, PG_RESULT_CODE_RAW_VAL, PG_RESULT_MESSAGE_CN, RESULT_CONFIRM_REASON_CN, MANUAL_CHECK_REQUIRED_YN,
                MANUAL_CHECK_REASON_CD, PAYMENT_WINDOW_TYPE_CD, EASY_PAY_PROVIDER_CD, PG_EASY_PAY_PROVIDER_RAW_VAL, EASY_PAY_INNER_METHOD_CD,
                EASY_PAY_INNER_CARD_AMT, EASY_PAY_INNER_CASH_AMT, PG_MID_VAL, MID_PURPOSE_CD, SETTLEMENT_METHOD_CD, MERCHANT_DISPLAY_NM,
                PG_APPROVAL_TRANSACTION_NO, PG_RECEIPT_URL, CASH_RECEIPT_TARGET_AMT, AUTHENTICATED_AT, MANUAL_CHECK_RESOLVED_AT
@@ -67,7 +67,7 @@
     <select id="findCodeMapping" resultType="string">
         SELECT STANDARD_CODE_VAL
           FROM PAY_PG_SETTING
-         WHERE PG_SETTING_TYPE_CD = 'CODE_MAPPING' AND PG_CD = #{pgCd} AND PG_CODE_GROUP_CD = #{groupCd} AND PG_CODE_VAL = #{pgCode}
+         WHERE PG_SETTING_TYPE_CD = 'CODE_MAPPING' AND PG_CD = #{pgCd} AND PG_CODE_GROUP_CD = #{groupCd} AND PG_CODE_RAW_VAL = #{pgCode}
            AND USE_YN = 'Y' AND DELETED_AT IS NULL
          ORDER BY PG_SETTING_ID
          LIMIT 1
@@ -75,11 +75,11 @@
 
     <insert id="insertPayment" useGeneratedKeys="true" keyProperty="paymentId">
         INSERT INTO PAY_PAYMENT (ORDER_ID, PAYMENT_SN, PAYMENT_NO, PAYMENT_PURPOSE_CD, PAYMENT_REQUEST_KEY_VAL, MEMBER_ID, PAYMENT_STATUS_CD,
-                                 PAYMENT_METHOD_CD, REQUEST_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_FREE_AMT, PG_CD,
+                                 PAYMENT_METHOD_CD, REQUEST_AMT, TAXABLE_SUPPLY_AMT, VAT_AMT, TAX_EXEMPT_AMT, PG_CD,
                                  SALES_CHANNEL_CD, PAYMENT_REQUEST_IP, PII_RETENTION_REASON_CD,
                                  CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{paymentSn}, #{paymentNo}, #{paymentPurposeCd}, #{paymentRequestKeyVal}, #{memberId}, #{paymentStatusCd},
-                #{paymentMethodCd}, #{requestAmt}, #{taxableSupplyAmt}, #{vatAmt}, #{taxFreeAmt}, #{pgCd},
+                #{paymentMethodCd}, #{requestAmt}, #{taxableSupplyAmt}, #{vatAmt}, #{taxExemptAmt}, #{pgCd},
                 #{salesChannelCd}, #{paymentRequestIp}, #{piiRetentionReasonCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -94,21 +94,21 @@
     </insert>
 
     <insert id="insertMethodDetail">
-        INSERT INTO PAY_PAYMENT_METHOD_DETAIL (PAYMENT_ID, CARD_COMPANY_CD, CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL, MASKED_CARD_NUMBER_VAL,
-                                               CARD_TYPE_CD, CARD_APPROVAL_NO, PG_CARD_IDENTIFIER_VAL, CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT,
-                                               INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD, IDENTITY_VERIFIER_CD, IDENTITY_VERIFICATION_METHOD_CD,
+        INSERT INTO PAY_PAYMENT_METHOD_DETAIL (PAYMENT_ID, CARD_COMPANY_CD, CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL, MASKED_CARD_NO,
+                                               CARD_TYPE_CD, CARD_APPROVAL_NO, PG_CARD_IDENTIFIER_VAL, CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN, INSTALLMENT_MONTH_CNT,
+                                               INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD, PAYMENT_AUTHENTICATION_PROVIDER_CD, PAYMENT_AUTHENTICATION_METHOD_CD,
                                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{paymentId}, #{cardCompanyCd}, #{cardAcquirerCd}, #{pgCardCompanyRawVal}, #{maskedCardNumberVal},
-                #{cardTypeCd}, #{cardApprovalNo}, #{pgCardIdentifierVal}, #{cardOwnerTypeCd}, #{cardPointUsedYn}, #{installmentMonthsCnt},
-                #{interestFreeTypeCd}, #{interestFreeFunderCd}, #{identityVerifierCd}, #{identityVerificationMethodCd},
+        VALUES (#{paymentId}, #{cardCompanyCd}, #{cardAcquirerCd}, #{pgCardCompanyRawVal}, #{maskedCardNo},
+                #{cardTypeCd}, #{cardApprovalNo}, #{pgCardIdentifierVal}, #{cardOwnerTypeCd}, #{cardPointUsedYn}, #{installmentMonthCnt},
+                #{interestFreeTypeCd}, #{interestFreeFunderCd}, #{paymentAuthenticationProviderCd}, #{paymentAuthenticationMethodCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
         AS n ON DUPLICATE KEY UPDATE
                 CARD_COMPANY_CD = n.CARD_COMPANY_CD, CARD_ACQUIRER_CD = n.CARD_ACQUIRER_CD, PG_CARD_COMPANY_RAW_VAL = n.PG_CARD_COMPANY_RAW_VAL,
-                MASKED_CARD_NUMBER_VAL = n.MASKED_CARD_NUMBER_VAL, CARD_TYPE_CD = n.CARD_TYPE_CD, CARD_APPROVAL_NO = n.CARD_APPROVAL_NO,
+                MASKED_CARD_NO = n.MASKED_CARD_NO, CARD_TYPE_CD = n.CARD_TYPE_CD, CARD_APPROVAL_NO = n.CARD_APPROVAL_NO,
                 PG_CARD_IDENTIFIER_VAL = COALESCE(n.PG_CARD_IDENTIFIER_VAL, PAY_PAYMENT_METHOD_DETAIL.PG_CARD_IDENTIFIER_VAL),
-                CARD_OWNER_TYPE_CD = n.CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN = n.CARD_POINT_USED_YN, INSTALLMENT_MONTHS_CNT = n.INSTALLMENT_MONTHS_CNT,
+                CARD_OWNER_TYPE_CD = n.CARD_OWNER_TYPE_CD, CARD_POINT_USED_YN = n.CARD_POINT_USED_YN, INSTALLMENT_MONTH_CNT = n.INSTALLMENT_MONTH_CNT,
                 INTEREST_FREE_TYPE_CD = n.INTEREST_FREE_TYPE_CD, INTEREST_FREE_FUNDER_CD = n.INTEREST_FREE_FUNDER_CD,
-                IDENTITY_VERIFIER_CD = n.IDENTITY_VERIFIER_CD, IDENTITY_VERIFICATION_METHOD_CD = n.IDENTITY_VERIFICATION_METHOD_CD,
+                PAYMENT_AUTHENTICATION_PROVIDER_CD = n.PAYMENT_AUTHENTICATION_PROVIDER_CD, PAYMENT_AUTHENTICATION_METHOD_CD = n.PAYMENT_AUTHENTICATION_METHOD_CD,
                 UPDATED_BY_TYPE_CD = n.CREATED_BY_TYPE_CD, UPDATED_BY = n.CREATED_BY, UPDATED_AT = n.CREATED_AT
     </insert>
 
@@ -139,7 +139,7 @@
                PAYMENT_FAILURE_REASON_CD = #{paymentFailureReasonCd},
                RESULT_CONFIRM_ROUTE_CD = #{resultConfirmRouteCd},
                ABNORMAL_APPROVAL_YN = #{abnormalApprovalYn},
-               ABNORMAL_PREV_CONFIRM_ROUTE_CD = #{abnormalPrevConfirmRouteCd},
+               BEFORE_ABNORMAL_APPROVAL_RESULT_CONFIRM_ROUTE_CD = #{beforeAbnormalApprovalResultConfirmRouteCd},
                PAYMENT_METHOD_CD = #{paymentMethodCd},
                AUTHENTICATED_AMT = #{authenticatedAmt},
                APPROVED_AMT = #{approvedAmt},
@@ -147,7 +147,7 @@
                EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT = #{easyPayProviderInstantDiscountAmt},
                PG_INSTANT_DISCOUNT_AMT = #{pgInstantDiscountAmt},
                PG_BALANCE_AMT = #{pgBalanceAmt},
-               PARTIAL_CANCELABLE_YN = #{partialCancelableYn},
+               PG_PARTIAL_CANCELABLE_YN = #{pgPartialCancelableYn},
                PG_TRANSACTION_NO = #{pgTransactionNo},
                APPROVAL_REQUESTED_AT = #{approvalRequestedAt},
                APPROVED_AT = #{approvedAt},
@@ -166,7 +166,7 @@
     <!-- 결제 예외 완료 (PYC-19 A, 구현 IM-497 A): 완료 일시·처리자와 수동 확정 사유를 한 번에 -->
     <update id="resolveProcessing">
         UPDATE PAY_PAYMENT_PROCESSING
-           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = #{adminId},
+           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = #{adminId},
                RESULT_CONFIRM_REASON_CN = COALESCE(#{reasonCn}, RESULT_CONFIRM_REASON_CN),
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE PAYMENT_ID = #{paymentId} AND MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL
@@ -174,8 +174,8 @@
 
     <update id="updateProcessing">
         UPDATE PAY_PAYMENT_PROCESSING
-           SET PG_PAYMENT_STATUS_VAL = #{pgPaymentStatusVal},
-               PG_RESULT_CD = #{pgResultCd},
+           SET PG_PAYMENT_STATUS_RAW_VAL = #{pgPaymentStatusRawVal},
+               PG_RESULT_CODE_RAW_VAL = #{pgResultCodeRawVal},
                PG_RESULT_MESSAGE_CN = #{pgResultMessageCn},
                RESULT_CONFIRM_REASON_CN = #{resultConfirmReasonCn},
                MANUAL_CHECK_REQUIRED_YN = #{manualCheckRequiredYn},
@@ -204,13 +204,13 @@
     <!-- ================================================================ PG 웹훅 수신함 (7-2 A, IM-78 A) -->
 
     <insert id="insertWebhook" useGeneratedKeys="true" keyProperty="pgWebhookInboxId">
-        INSERT INTO PAY_PG_WEBHOOK_INBOX (PG_CD, DEDUPLICATION_KEY_VAL, DEDUPLICATION_KEY_RULE_VER, WEBHOOK_EVENT_TYPE_VAL, RECEIVED_AT,
+        INSERT INTO PAY_PG_WEBHOOK_INBOX (PG_CD, DEDUPLICATION_KEY_VAL, DEDUPLICATION_KEY_RULE_VER, WEBHOOK_EVENT_TYPE_RAW_VAL, RECEIVED_AT,
                                           WEBHOOK_PROCESSING_STATUS_CD, NEXT_RETRY_AT, WEBHOOK_VERIFICATION_METHOD_CD, SIGNATURE_VERIFICATION_RESULT_CD,
-                                          PAYMENT_NO, PG_TRANSACTION_NO, PG_EVENT_STATUS_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL,
+                                          PAYMENT_NO, PG_TRANSACTION_NO, PG_EVENT_STATUS_RAW_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL,
                                           PG_RETRANSMISSION_CNT, SENDER_IP, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{pgCd}, #{deduplicationKeyVal}, #{deduplicationKeyRuleVer}, #{webhookEventTypeVal}, #{receivedAt},
+        VALUES (#{pgCd}, #{deduplicationKeyVal}, #{deduplicationKeyRuleVer}, #{webhookEventTypeRawVal}, #{receivedAt},
                 #{webhookProcessingStatusCd}, #{nextRetryAt}, #{webhookVerificationMethodCd}, #{signatureVerificationResultCd},
-                #{paymentNo}, #{pgTransactionNo}, #{pgEventStatusVal}, #{pgEventOccurredAt}, #{pgTransmissionIdVal},
+                #{paymentNo}, #{pgTransactionNo}, #{pgEventStatusRawVal}, #{pgEventOccurredAt}, #{pgTransmissionIdVal},
                 #{pgRetransmissionCnt}, #{senderIp}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -240,10 +240,10 @@
     </update>
 
     <select id="findWebhook" resultType="com.shop.payment.domain.WebhookInboxRow">
-        SELECT PG_WEBHOOK_INBOX_ID, PG_CD, DEDUPLICATION_KEY_VAL, WEBHOOK_EVENT_TYPE_VAL, RECEIVED_AT, WEBHOOK_PROCESSING_STATUS_CD,
+        SELECT PG_WEBHOOK_INBOX_ID, PG_CD, DEDUPLICATION_KEY_VAL, WEBHOOK_EVENT_TYPE_RAW_VAL, RECEIVED_AT, WEBHOOK_PROCESSING_STATUS_CD,
                WEBHOOK_PROCESSING_REASON_CD, PROCESSED_AT, RETRY_CNT, NEXT_RETRY_AT, LAST_ATTEMPT_AT, WEBHOOK_VERIFICATION_METHOD_CD,
                SIGNATURE_VERIFICATION_RESULT_CD, PAYMENT_NO, PG_TRANSACTION_NO, MATCHED_PAYMENT_ID, LAST_FAILURE_STAGE_CD, LAST_FAILURE_CODE_VAL,
-               REVIEW_REQUIRED_AT, PG_EVENT_STATUS_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL, PG_RETRANSMISSION_CNT,
+               REVIEW_REQUIRED_AT, PG_EVENT_STATUS_RAW_VAL, PG_EVENT_OCCURRED_AT, PG_TRANSMISSION_ID_VAL, PG_RETRANSMISSION_CNT,
                DUPLICATE_RECEIPT_CNT, SENDER_IP
           FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = #{id}
     </select>
@@ -257,17 +257,17 @@
                REVIEW_REQUIRED_AT = #{reviewRequiredAt},
                <!-- 다시 운영 검토 필요가 되면 앞선 검토 완료 표시를 비운다 (PYC-130 A) -->
                REVIEW_RESOLVED_AT = CASE WHEN #{webhookProcessingStatusCd} = 'NEEDS_REVIEW' THEN NULL ELSE REVIEW_RESOLVED_AT END,
-               REVIEW_RESOLVER_ADMIN_USER_ID = CASE WHEN #{webhookProcessingStatusCd} = 'NEEDS_REVIEW' THEN NULL ELSE REVIEW_RESOLVER_ADMIN_USER_ID END,
+               REVIEW_RESOLVED_BY_ADMIN_USER_ID = CASE WHEN #{webhookProcessingStatusCd} = 'NEEDS_REVIEW' THEN NULL ELSE REVIEW_RESOLVED_BY_ADMIN_USER_ID END,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND LAST_ATTEMPT_AT = #{claimedAt}
     </update>
 
     <!-- 운영 검토 목록 (IX 운영 검토 목록, PYC-130 A) -->
     <select id="findWebhookReviews" resultType="map">
-        SELECT w.PG_WEBHOOK_INBOX_ID, w.PG_CD, w.WEBHOOK_EVENT_TYPE_VAL, w.RECEIVED_AT, w.WEBHOOK_PROCESSING_STATUS_CD, w.WEBHOOK_PROCESSING_REASON_CD,
-               w.RETRY_CNT, w.PAYMENT_NO, w.PG_TRANSACTION_NO, w.PG_EVENT_STATUS_VAL, w.LAST_FAILURE_STAGE_CD, w.LAST_FAILURE_CODE_VAL,
+        SELECT w.PG_WEBHOOK_INBOX_ID, w.PG_CD, w.WEBHOOK_EVENT_TYPE_RAW_VAL, w.RECEIVED_AT, w.WEBHOOK_PROCESSING_STATUS_CD, w.WEBHOOK_PROCESSING_REASON_CD,
+               w.RETRY_CNT, w.PAYMENT_NO, w.PG_TRANSACTION_NO, w.PG_EVENT_STATUS_RAW_VAL, w.LAST_FAILURE_STAGE_CD, w.LAST_FAILURE_CODE_VAL,
                w.DUPLICATE_RECEIPT_CNT, w.REVIEW_REQUIRED_AT, w.REVIEW_RESOLVED_AT,
-               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = w.REVIEW_RESOLVER_ADMIN_USER_ID) AS REVIEW_RESOLVER_ADMIN_NM,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = w.REVIEW_RESOLVED_BY_ADMIN_USER_ID) AS REVIEW_RESOLVER_ADMIN_NM,
                p.PAYMENT_STATUS_CD, (SELECT o.ORDER_NO FROM ORD_ORDER o WHERE o.ORDER_ID = p.ORDER_ID) AS ORDER_NO
           FROM PAY_PG_WEBHOOK_INBOX w
           LEFT JOIN PAY_PAYMENT p ON p.PAYMENT_NO = w.PAYMENT_NO
@@ -283,7 +283,7 @@
                RETRY_CNT = CASE WHEN #{webhookProcessingStatusCd} = 'RECEIVED' THEN 0 ELSE RETRY_CNT END,
                NEXT_RETRY_AT = CASE WHEN #{webhookProcessingStatusCd} = 'RECEIVED' THEN #{reviewResolvedAt} END,
                PROCESSED_AT = CASE WHEN #{webhookProcessingStatusCd} = 'IGNORED' THEN #{reviewResolvedAt} END,
-               REVIEW_RESOLVED_AT = #{reviewResolvedAt}, REVIEW_RESOLVER_ADMIN_USER_ID = #{reviewResolverAdminUserId},
+               REVIEW_RESOLVED_AT = #{reviewResolvedAt}, REVIEW_RESOLVED_BY_ADMIN_USER_ID = #{reviewResolvedByAdminUserId},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PG_WEBHOOK_INBOX_ID = #{pgWebhookInboxId} AND WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW'
     </update>

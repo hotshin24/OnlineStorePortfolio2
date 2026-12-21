@@ -106,12 +106,12 @@ class SystemMasterTest {
         savedCalendar = jdbc.queryForList("SELECT * FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT BETWEEN '2026-12-01' AND '2027-02-28'");
         savedVendor = jdbc.queryForList("SELECT * FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID <= ?", maxVendor);
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH,"
-                + " HASH_KEY_VER, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
+                + " HASH_KEY_VER, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
                 + " WHERE ADMIN_USER_ID IN (1, 9, 21)");
         String hash = passwords.encode(PW), ver = hasher.currentVersion();
         for (long id : new long[]{ROOT, QA, ICH})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, HASH_KEY_VER = ?,"
-                    + " LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
+                    + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
     }
 
     @AfterEach
@@ -140,7 +140,7 @@ class SystemMasterTest {
         assertThat(calendar.isBusinessDay(LocalDate.of(2026, 10, 6))).isTrue();
 
         // 2027-01-04(월)를 회사 휴무로: 출고 작업일만 N → 법정 기한은 그대로, 재발송 목표일은 하루 밀림
-        masters.updateCalendarDay(ROOT, JAN4, body(Map.of("shippingWorkYn", "N", "holidayNm", "창고 재고 조사", "holidayTypeCd", "COMPANY_HOLIDAY"), null));
+        masters.updateCalendarDay(ROOT, JAN4, body(Map.of("shipmentWorkYn", "N", "holidayNm", "창고 재고 조사", "holidayTypeCd", "COMPANY_HOLIDAY"), null));
         LocalDate dec31 = LocalDate.of(2026, 12, 31);
         assertThat(calendar.plusBusinessDays(dec31, 1)).isEqualTo(JAN4);
         assertThat(calendar.plus(dec31, 1, Kind.SHIPPING)).isEqualTo(JAN4.plusDays(1));
@@ -148,7 +148,7 @@ class SystemMasterTest {
 
         // 택배 휴무는 집화일(도착 예정일)만
         LocalDate jan5 = JAN4.plusDays(1);
-        masters.updateCalendarDay(ROOT, jan5, body(Map.of("carrierPickupYn", "N", "holidayNm", "택배 없는 날", "holidayTypeCd", "CARRIER_HOLIDAY"), null));
+        masters.updateCalendarDay(ROOT, jan5, body(Map.of("courierPickupYn", "N", "holidayNm", "택배 없는 날", "holidayTypeCd", "COURIER_HOLIDAY"), null));
         assertThat(calendar.plus(JAN4, 1, Kind.PICKUP)).isEqualTo(jan5.plusDays(1));
         assertThat(calendar.plusBusinessDays(JAN4, 1)).isEqualTo(jan5);
 
@@ -178,13 +178,13 @@ class SystemMasterTest {
         assertThat(vendors.id("DEMO_MOBILE_AUTH")).isEqualTo(21);
         assertError(() -> vendors.id("NO_SUCH_VENDOR"), ErrorCode.VENDOR_NOT_AVAILABLE);
 
-        masters.stopVendor(ROOT, COURIER, body(Map.of("useStopReasonDesc", "계약 종료 예정"), null));
+        masters.stopVendor(ROOT, COURIER, body(Map.of("stopReasonCn", "계약 종료 예정"), null));
         assertError(() -> vendors.id("DEMO_COURIER"), ErrorCode.VENDOR_NOT_AVAILABLE);
         Object at = masters.vendor(COURIER).get("updatedAt");
         assertError(() -> masters.resumeVendor(ROOT, COURIER, body(Map.of(), null)), ErrorCode.MASTER_CHANGED);   // 본 수정 일시가 다름
         masters.resumeVendor(ROOT, COURIER, body(Map.of(), at));
         assertThat(vendors.id("DEMO_COURIER")).isEqualTo(COURIER);
-        assertThat(masters.vendor(COURIER).get("useStopReasonDesc")).isNull();
+        assertThat(masters.vendor(COURIER).get("stopReasonCn")).isNull();
     }
 
     @Test
@@ -195,8 +195,8 @@ class SystemMasterTest {
         assertError(() -> masters.updateCalendarDay(ROOT, JAN4, body(Map.of("businessDayYn", "N"), null)), ErrorCode.CALENDAR_INPUT_INVALID);
         LocalDate jan1 = LocalDate.of(2027, 1, 1);
         Object at = updatedAt(jan1);
-        assertThat(masters.updateCalendarDay(ROOT, jan1, body(Map.of("businessDayYn", "Y", "shippingWorkYn", "Y", "carrierPickupYn", "Y"), at)))
-                .containsExactly("businessDayYn", "shippingWorkYn", "carrierPickupYn", "holidayNm", "holidayTypeCd");
+        assertThat(masters.updateCalendarDay(ROOT, jan1, body(Map.of("businessDayYn", "Y", "shipmentWorkYn", "Y", "courierPickupYn", "Y"), at)))
+                .containsExactly("businessDayYn", "shipmentWorkYn", "courierPickupYn", "holidayNm", "holidayTypeCd");
         assertThat(jdbc.queryForObject("SELECT HOLIDAY_NM FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT = '2027-01-01'", String.class)).isNull();
 
         assertError(() -> masters.createVendor(ROOT, Map.of("vendorCd", "DEMO_COURIER", "vendorTypeCd", "COURIER", "vendorNm", "x")), ErrorCode.VENDOR_CODE_DUPLICATE);
@@ -216,8 +216,8 @@ class SystemMasterTest {
     void concurrentCalendarEdit() throws Exception {
         LocalDate d = LocalDate.of(2027, 1, 6);
         List<String> out = race(
-                () -> masters.updateCalendarDay(ROOT, d, body(Map.of("shippingWorkYn", "N", "holidayNm", "재고 조사", "holidayTypeCd", "COMPANY_HOLIDAY"), null)),
-                () -> masters.updateCalendarDay(QA, d, body(Map.of("carrierPickupYn", "N", "holidayNm", "택배 휴무", "holidayTypeCd", "CARRIER_HOLIDAY"), null)));
+                () -> masters.updateCalendarDay(ROOT, d, body(Map.of("shipmentWorkYn", "N", "holidayNm", "재고 조사", "holidayTypeCd", "COMPANY_HOLIDAY"), null)),
+                () -> masters.updateCalendarDay(QA, d, body(Map.of("courierPickupYn", "N", "holidayNm", "택배 휴무", "holidayTypeCd", "COURIER_HOLIDAY"), null)));
         assertThat(out).containsExactlyInAnyOrder("OK", "MASTER_CHANGED");
     }
 
@@ -230,11 +230,11 @@ class SystemMasterTest {
         mvc.perform(root.with(get("/api/admin/business-calendar").param("month", "2026-12"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(31)).andExpect(jsonPath("$[24].holidayNm").value("기독탄신일"));
         mvc.perform(root.with(put("/api/admin/business-calendar/2027-01-04")).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"shippingWorkYn\": \"N\", \"holidayNm\": \"창고 재고 조사\", \"holidayTypeCd\": \"COMPANY_HOLIDAY\", \"expectUpdatedAt\": null}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.shippingWorkYn").value("N"));
+                        .content("{\"shipmentWorkYn\": \"N\", \"holidayNm\": \"창고 재고 조사\", \"holidayTypeCd\": \"COMPANY_HOLIDAY\", \"expectUpdatedAt\": null}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.shipmentWorkYn").value("N"));
         Map<String, Object> act = lastAction();
         assertThat(act.get("ACTION_TYPE_CD")).isEqualTo("UPDATE");
-        assertThat(act.get("REFERENCE_JSON").toString()).contains("shippingWorkYn").contains("2027-01-04");
+        assertThat(act.get("REFERENCE_JSON").toString()).contains("shipmentWorkYn").contains("2027-01-04");
 
         mvc.perform(root.with(post("/api/admin/external-vendors")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"vendorCd\": \"HTTP_COURIER\", \"vendorTypeCd\": \"COURIER\", \"vendorNm\": \"HTTP 택배\"}"))

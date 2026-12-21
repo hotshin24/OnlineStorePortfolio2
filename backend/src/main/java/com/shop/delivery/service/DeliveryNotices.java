@@ -59,7 +59,7 @@ public class DeliveryNotices {
             vars.put("운송장번호", trackingNo);
             vars.put("배송완료일", deliveredAt.getMonthValue() + "월 " + deliveredAt.getDayOfMonth() + "일");
             notifications.request(NotificationType.DLV_DELIVERED, Recipient.member(member), byMember.size() == 1 ? base : base + ":" + member,
-                    "DLV_WAYBILL", waybillId, vars);
+                    "DLV_SHIPMENT_WAYBILL", waybillId, vars);
         });
     }
 

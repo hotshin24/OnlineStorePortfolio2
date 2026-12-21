@@ -13,7 +13,7 @@
                s.ROUTING_SCOPE_CD AS routingScopeCd, s.PAYMENT_METHOD_CD AS paymentMethodCd, s.EASY_PAY_PROVIDER_CD AS easyPayProviderCd,
                s.PG_MID_VAL AS pgMidVal, s.MID_PURPOSE_CD AS midPurposeCd, s.PRIORITY_SN AS prioritySn, s.MERCHANT_DISPLAY_NM AS merchantDisplayNm,
                s.CARD_COMPANY_CD AS cardCompanyCd, s.SETTLEMENT_METHOD_CD AS settlementMethodCd, s.CARD_MERCHANT_NO AS cardMerchantNo,
-               s.PG_CODE_GROUP_CD AS pgCodeGroupCd, s.PG_CODE_VAL AS pgCodeVal, s.STANDARD_CODE_VAL AS standardCodeVal,
+               s.PG_CODE_GROUP_CD AS pgCodeGroupCd, s.PG_CODE_RAW_VAL AS pgCodeRawVal, s.STANDARD_CODE_VAL AS standardCodeVal,
                s.OUTBOUND_USE_YN AS outboundUseYn, s.SETTING_MEMO_CN AS settingMemoCn,
                s.CREATED_AT AS createdAt, s.UPDATED_AT AS updatedAt
           FROM PAY_PG_SETTING s LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.VENDOR_CD = s.PG_CD AND v.DELETED_AT IS NULL
@@ -27,7 +27,7 @@
         <if test="method != null">AND s.PAYMENT_METHOD_CD = #{method}</if>
         <if test="state != null">AND <include refid="state"/> = #{state}</if>
          ORDER BY FIELD(s.PG_SETTING_TYPE_CD, 'ROUTING', 'CARD_CONTRACT', 'CODE_MAPPING'), s.ROUTING_SCOPE_CD, s.PAYMENT_METHOD_CD, s.EASY_PAY_PROVIDER_CD,
-                  s.CARD_COMPANY_CD, s.PG_CD, s.PG_CODE_GROUP_CD, s.PG_CODE_VAL, s.PRIORITY_SN, s.APPLY_START_AT DESC, s.PG_SETTING_ID
+                  s.CARD_COMPANY_CD, s.PG_CD, s.PG_CODE_GROUP_CD, s.PG_CODE_RAW_VAL, s.PRIORITY_SN, s.APPLY_START_AT DESC, s.PG_SETTING_ID
     </select>
 
     <select id="findOne" resultType="java.util.LinkedHashMap">
@@ -37,18 +37,18 @@
     <select id="lock" resultType="com.shop.payment.domain.PgSettingRow">
         SELECT PG_SETTING_ID, PG_SETTING_TYPE_CD, PG_CD, USE_YN, APPLY_START_AT, APPLY_END_AT, ROUTING_SCOPE_CD, PAYMENT_METHOD_CD, EASY_PAY_PROVIDER_CD,
                PG_MID_VAL, MID_PURPOSE_CD, PRIORITY_SN, MERCHANT_DISPLAY_NM, CARD_COMPANY_CD, SETTLEMENT_METHOD_CD, CARD_MERCHANT_NO,
-               PG_CODE_GROUP_CD, PG_CODE_VAL, STANDARD_CODE_VAL, OUTBOUND_USE_YN, SETTING_MEMO_CN, UPDATED_AT
+               PG_CODE_GROUP_CD, PG_CODE_RAW_VAL, STANDARD_CODE_VAL, OUTBOUND_USE_YN, SETTING_MEMO_CN, UPDATED_AT
           FROM PAY_PG_SETTING WHERE PG_SETTING_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="pgSettingId">
         INSERT INTO PAY_PG_SETTING (PG_SETTING_TYPE_CD, PG_CD, USE_YN, APPLY_START_AT, APPLY_END_AT, ROUTING_SCOPE_CD, PAYMENT_METHOD_CD, EASY_PAY_PROVIDER_CD,
                                     PG_MID_VAL, MID_PURPOSE_CD, PRIORITY_SN, MERCHANT_DISPLAY_NM, CARD_COMPANY_CD, SETTLEMENT_METHOD_CD, CARD_MERCHANT_NO,
-                                    PG_CODE_GROUP_CD, PG_CODE_VAL, STANDARD_CODE_VAL, OUTBOUND_USE_YN, SETTING_MEMO_CN,
+                                    PG_CODE_GROUP_CD, PG_CODE_RAW_VAL, STANDARD_CODE_VAL, OUTBOUND_USE_YN, SETTING_MEMO_CN,
                                     CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{pgSettingTypeCd}, #{pgCd}, #{useYn}, #{applyStartAt}, #{applyEndAt}, #{routingScopeCd}, #{paymentMethodCd}, #{easyPayProviderCd},
                 #{pgMidVal}, #{midPurposeCd}, #{prioritySn}, #{merchantDisplayNm}, #{cardCompanyCd}, #{settlementMethodCd}, #{cardMerchantNo},
-                #{pgCodeGroupCd}, #{pgCodeVal}, #{standardCodeVal}, #{outboundUseYn}, #{settingMemoCn},
+                #{pgCodeGroupCd}, #{pgCodeRawVal}, #{standardCodeVal}, #{outboundUseYn}, #{settingMemoCn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -89,7 +89,7 @@
     <select id="findMappingDuplicates" resultType="long">
         SELECT PG_SETTING_ID FROM PAY_PG_SETTING
          WHERE PG_SETTING_TYPE_CD = 'CODE_MAPPING' AND DELETED_AT IS NULL AND PG_CD = #{pgCd} AND PG_CODE_GROUP_CD = #{pgCodeGroupCd}
-           AND (PG_CODE_VAL = #{pgCodeVal} <if test="outboundUseYn == 'Y'.toString()">OR (OUTBOUND_USE_YN = 'Y' AND STANDARD_CODE_VAL = #{standardCodeVal})</if>)
+           AND (PG_CODE_RAW_VAL = #{pgCodeRawVal} <if test="outboundUseYn == 'Y'.toString()">OR (OUTBOUND_USE_YN = 'Y' AND STANDARD_CODE_VAL = #{standardCodeVal})</if>)
            <include refid="notSelf"/>
     </select>
 
@@ -125,7 +125,7 @@
 
     <update id="resolveUnmapped">
         UPDATE PAY_PAYMENT_PROCESSING
-           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVER_ADMIN_USER_ID = #{adminId}, RESULT_CONFIRM_REASON_CN = #{reason},
+           SET MANUAL_CHECK_RESOLVED_AT = #{at}, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = #{adminId}, RESULT_CONFIRM_REASON_CN = #{reason},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE MANUAL_CHECK_REQUIRED_YN = 'Y' AND MANUAL_CHECK_RESOLVED_AT IS NULL AND MANUAL_CHECK_REASON_CD = 'PG_CODE_UNMAPPED'
            AND PAYMENT_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>

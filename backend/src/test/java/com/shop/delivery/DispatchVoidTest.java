@@ -98,7 +98,7 @@ class DispatchVoidTest {
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
     @Autowired DispatchVoidService voids;
-    @Autowired com.shop.delivery.carrier.FakeCarrierClient carrier;
+    @Autowired com.shop.delivery.carrier.FakeCourierClient carrier;
 
     long maxOrderId;
     long maxShipmentId;
@@ -120,7 +120,7 @@ class DispatchVoidTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
@@ -136,30 +136,30 @@ class DispatchVoidTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ? ORDER BY STOCK_LEDGER_ID DESC", maxLedgerId);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        String reship = "SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND SHIPMENT_REQUEST_ID IN (" + reqs + ")";
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        String reship = "SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT' AND SHIPMENT_REQUEST_ID IN (" + reqs + ")";
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
-        jdbc.update("DELETE FROM DLV_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
                 + " WHERE c.SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID IN (SELECT * FROM (" + reship + ") x)");
-        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE REQUEST_REASON_CD = 'MISSING_RESHIP' AND ORDER_ID > ?", maxOrderId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_REASON_CD = 'MISSING_ITEM_RESHIPMENT' AND ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -173,9 +173,9 @@ class DispatchVoidTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, LAST_ALERTED_AT = ?,"
@@ -306,7 +306,7 @@ class DispatchVoidTest {
     }
 
     private String tracking(long waybillId) {
-        return (String) row("SELECT TRACKING_NO FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", waybillId).get("TRACKING_NO");
+        return (String) row("SELECT TRACKING_NO FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", waybillId).get("TRACKING_NO");
     }
 
     // ---------------------------------------------------------------- 출고 전체 무효
@@ -325,9 +325,9 @@ class DispatchVoidTest {
 
         assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "DISPATCH_VOIDED").containsEntry("DISPATCH_VOID_REASON_CD", "NOT_LOADED")
                 .containsEntry("SHIPPED_AT", NOW).containsEntry("CLOSED_AT", NOW.plusMinutes(20)).containsEntry("VALID_WAYBILL_CNT", 0);   // 잘못 기록된 출고 일시는 그대로 (DC-119 A)
-        assertThat(row("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", s.waybillIds().getFirst())).containsEntry("WAYBILL_STATUS_CD", "INVOICE_CANCELED");
-        assertThat(row("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", s.shipmentId()))
-                .containsEntry("STATUS_CHANGE_REASON_CD", "DISPATCH_VOIDED").containsEntry("CHANGE_REASON_DESC", "상차 누락");
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", s.waybillIds().getFirst())).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "WAYBILL_CANCELED");
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", s.shipmentId()))
+                .containsEntry("STATUS_CHANGE_REASON_CD", "DISPATCH_VOIDED").containsEntry("STATUS_CHANGE_REASON_CN", "상차 누락");
         assertThat(row("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", s.requestId())).containsEntry("SHIPMENT_REQUEST_STATUS_CD", "WAREHOUSE_WORKING")
                 .containsEntry("REQUEST_COMPLETED_AT", null).containsEntry("WAREHOUSE_RELEASED_AT", released);
         assertThat(row("SELECT * FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", s.requestItemId())).containsEntry("SHIPPED_QTY", 0).containsEntry("PACKED_TOTAL_QTY", 0);
@@ -339,10 +339,10 @@ class DispatchVoidTest {
                 String.class, s.orderItemId())).containsExactly("CLOSED 2 2", "ALLOCATED 2 0");
         Map<String, Object> e = row("SELECT e.* FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID = ?", s.orderItemId());
         assertThat(e).containsEntry("STOCK_COMMITMENT_EVENT_TYPE_CD", "SHIPMENT_REVERSAL").containsEntry("EVENT_QTY", 2).containsEntry("BEFORE_REMAINING_COMMITTED_QTY", 0);
-        assertThat(l(e.get("REVERSED_WAYBILL_ID"))).isEqualTo(s.waybillIds().getFirst());
-        assertThat(e.get("REPLACEMENT_STOCK_COMMITMENT_ID")).isNotNull();
+        assertThat(l(e.get("REVERSED_SHIPMENT_WAYBILL_ID"))).isEqualTo(s.waybillIds().getFirst());
+        assertThat(e.get("RELATED_STOCK_COMMITMENT_ID")).isNotNull();
 
-        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("SHIPPED_AT", null);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPMENT_REQUESTED").containsEntry("FIRST_SHIPPED_AT", null);
         assertThat(row("SELECT * FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", s.orderItemId()))
                 .containsEntry("STATUS_CHANGE_REASON_CD", "CORRECTION").containsEntry("STATUS_CORRECTION_TYPE_CD", "DISPATCH_VOIDED").containsEntry("STATUS_CHANGE_REASON_CN", "상차 누락");
         assertThat(row("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", s.orderId())).containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
@@ -354,7 +354,7 @@ class DispatchVoidTest {
         long[] x = sendAgain(s.requestItemId(), 2, s.requestId());
         stockMoved(-2, 0);
         assertThat(requestStatus(s.requestId())).isEqualTo("SHIPPED");
-        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("SHIPPED_AT", again);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("FIRST_SHIPPED_AT", again);
         assertThat(notices(x[0])).containsExactly("DLV_SHIPPED:PENDING");
     }
 
@@ -382,11 +382,11 @@ class DispatchVoidTest {
         stockMoved(-1, 2);
         assertThat(ledger(s.shipmentId())).containsExactly("SALES_SHIPMENT -3", "REVERSAL 3", "REPOST -1");
         assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED").containsEntry("VALID_WAYBILL_CNT", 1).containsEntry("DISPATCH_VOIDED_AT", null);
-        Map<String, Object> h = row("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
+        Map<String, Object> h = row("SELECT * FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
         assertThat(h).containsEntry("HISTORY_EVENT_TYPE_CD", "CORRECTION").containsEntry("STATUS_CHANGE_REASON_CD", "DISPATCH_VOIDED").containsEntry("AFTER_STATUS_CD", "SHIPPED");
-        assertThat(l(h.get("SOURCE_WAYBILL_ID"))).isEqualTo(b2);
+        assertThat(l(h.get("SOURCE_SHIPMENT_WAYBILL_ID"))).isEqualTo(b2);
         assertThat(requestStatus(s.requestId())).isEqualTo("PARTIALLY_SHIPPED");
-        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("SHIPPED_AT", NOW);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("FIRST_SHIPPED_AT", NOW);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", Integer.class, s.orderId())).isZero();   // 첫 출고 일시가 그대로라 기록 없음
         assertThat(notices(s.shipmentId())).containsExactly("DLV_SHIPPED:CANCELED", "DLV_SHIPPED:PENDING");   // NT-66 A
         assertThat(row("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "DLV_SHIPPED:" + s.shipmentId() + ":AFTER_VOID:" + b2).get("TEMPLATE_VARIABLE_JSON").toString())
@@ -426,10 +426,10 @@ class DispatchVoidTest {
         Shipped s = shipped(2, 1);   // 1장만 보냄: 확보는 아직 할당
         clock.set(NOW.plusDays(1));
         sendAgain(s.requestItemId(), 1, s.requestId());
-        assertThat(item(s.orderItemId())).containsEntry("SHIPPED_AT", NOW);
+        assertThat(item(s.orderItemId())).containsEntry("FIRST_SHIPPED_AT", NOW);
         voidAll(s.shipmentId(), false);
         stockMoved(-1, 1);
-        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("SHIPPED_AT", NOW.plusDays(1));
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("FIRST_SHIPPED_AT", NOW.plusDays(1));
         Map<String, Object> r = row("SELECT * FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", s.orderId());
         assertThat(r).containsEntry("ORDER_CHANGE_TYPE_CD", "FULFILLMENT_TIME_CORRECTION").containsEntry("REQUESTER_TYPE_CD", "ADMIN").containsEntry("CHANGE_REASON_CN", "상차 누락");
         assertThat(l(r.get("ORDER_ITEM_ID"))).isEqualTo(s.orderItemId());
@@ -446,7 +446,7 @@ class DispatchVoidTest {
         assertThat(row("SELECT * FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?", s.orderItemId())).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED")
                 .containsEntry("SHIPPED_QTY", 0).containsEntry("REMAINING_COMMITTED_QTY", 2).containsEntry("LAST_SHIPPED_AT", null);
         assertThat(row("SELECT e.* FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID = ?", s.orderItemId()))
-                .containsEntry("REPLACEMENT_STOCK_COMMITMENT_ID", null).containsEntry("BEFORE_REMAINING_COMMITTED_QTY", 1).containsEntry("AFTER_REMAINING_COMMITTED_QTY", 2);
+                .containsEntry("RELATED_STOCK_COMMITMENT_ID", null).containsEntry("BEFORE_REMAINING_COMMITTED_QTY", 1).containsEntry("AFTER_REMAINING_COMMITTED_QTY", 2);
     }
 
     @Test
@@ -483,7 +483,7 @@ class DispatchVoidTest {
         voidAll(x[0], false);
         stockMoved(-2, 1);
         assertThat(ledger(x[0])).containsExactly("RESHIP_SHIPMENT -1", "REVERSAL 1");
-        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("SHIPPED_AT", NOW);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED").containsEntry("FIRST_SHIPPED_AT", NOW);
         assertThat(requestStatus(r.shipmentRequestId())).isEqualTo("WAREHOUSE_WORKING");
         sendAgain(item, 1, r.shipmentRequestId());
         stockMoved(-3, 0);
@@ -518,11 +518,11 @@ class DispatchVoidTest {
         code(() -> voidAll(s.shipmentId(), false), ErrorCode.CARRIER_ERROR);
         stockMoved(-2, 0);
         assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED");
-        assertThat(row("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", b2)).containsEntry("WAYBILL_MANUAL_CHECK_REASON_CD", "COURIER_INTERFACE_FAILED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", b2)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "COURIER_INTERFACE_FAILED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
         assertThat(voidBox(s.shipmentId(), b1).shipmentStatusCd()).isEqualTo("SHIPPED");
         clock.set(NOW.plusDays(1));
         deliver(b2, NOW.plusHours(20));
-        assertThat(row("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", b2)).containsEntry("WAYBILL_STATUS_CD", "DELIVERED").containsEntry("MANUAL_CHECK_RESOLVED_AT", NOW.plusDays(1));
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", b2)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "DELIVERED").containsEntry("MANUAL_CHECK_RESOLVED_AT", NOW.plusDays(1));
         stockMoved(-1, 1);
     }
 
@@ -533,7 +533,7 @@ class DispatchVoidTest {
     void shippedAtCorrection() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
-        assertThat(row("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w).get("EXPECTED_DELIVERY_DT")).isEqualTo(java.sql.Date.valueOf("2026-12-08"));
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", w).get("EXPECTED_DELIVERY_DT")).isEqualTo(java.sql.Date.valueOf("2026-12-08"));
         LocalDateTime real = NOW.plusDays(1).minusHours(2);
         clock.set(NOW.plusDays(1));
         code(() -> asWorker(() -> { voids.correctShippedAt(s.shipmentId(), NOW.minusMinutes(1), "잘못된 시각"); return null; }), ErrorCode.INVALID_REQUEST);   // 송장 발급 전
@@ -541,11 +541,11 @@ class DispatchVoidTest {
         code(() -> asWorker(() -> { voids.correctShippedAt(s.shipmentId(), NOW, "같은 시각"); return null; }), ErrorCode.INVALID_REQUEST);
         asWorker(() -> { voids.correctShippedAt(s.shipmentId(), real, "다음 날 첫 집화에 떠남"); return null; });
         assertThat(shipment(s.shipmentId())).containsEntry("SHIPPED_AT", real).containsEntry("SHIPMENT_STATUS_CD", "SHIPPED");
-        assertThat(item(s.orderItemId())).containsEntry("SHIPPED_AT", real).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");
-        assertThat(row("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w).get("EXPECTED_DELIVERY_DT")).isEqualTo(java.sql.Date.valueOf("2026-12-09"));
-        Map<String, Object> h = row("SELECT * FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
+        assertThat(item(s.orderItemId())).containsEntry("FIRST_SHIPPED_AT", real).containsEntry("ORDER_ITEM_STATUS_CD", "SHIPPED");
+        assertThat(row("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", w).get("EXPECTED_DELIVERY_DT")).isEqualTo(java.sql.Date.valueOf("2026-12-09"));
+        Map<String, Object> h = row("SELECT * FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", s.shipmentId());
         assertThat(h).containsEntry("HISTORY_EVENT_TYPE_CD", "CORRECTION").containsEntry("STATUS_CHANGE_REASON_CD", "CORRECTION").containsEntry("CHANGED_AT", real);
-        assertThat(row("SELECT STATUS_CHANGE_REASON_CD FROM DLV_STATUS_HIST WHERE STATUS_HIST_ID = ?", h.get("CORRECTED_STATUS_HIST_ID"))).containsEntry("STATUS_CHANGE_REASON_CD", "DISPATCHED");
+        assertThat(row("SELECT STATUS_CHANGE_REASON_CD FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_STATUS_HIST_ID = ?", h.get("CORRECTED_SHIPMENT_STATUS_HIST_ID"))).containsEntry("STATUS_CHANGE_REASON_CD", "DISPATCHED");
         assertThat(row("SELECT * FROM ORD_ORDER_RECORD WHERE ORDER_ID = ?", s.orderId())).containsEntry("ORDER_CHANGE_TYPE_CD", "FULFILLMENT_TIME_CORRECTION")
                 .containsEntry("CHANGE_REASON_CN", "다음 날 첫 집화에 떠남");
         assertThat(ledger(s.shipmentId())).containsExactly("SALES_SHIPMENT -1");

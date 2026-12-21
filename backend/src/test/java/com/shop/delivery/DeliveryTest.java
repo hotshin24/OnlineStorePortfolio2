@@ -9,7 +9,7 @@ import com.shop.common.actor.ActorContext;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
-import com.shop.delivery.carrier.FakeCarrierClient;
+import com.shop.delivery.carrier.FakeCourierClient;
 import com.shop.delivery.domain.ShipmentRow;
 import com.shop.delivery.service.WarehouseWorkService;
 import com.shop.delivery.service.WarehouseWorkService.IssuedWaybill;
@@ -52,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 결제 완료 주문의 출고 (IM-62 B~IM-70 B). 회원 1(PLATINUM)이 코트 블랙 M(SKU 1) 1벌을 카드로 결제하면 같은 트랜잭션에서 출고 요청이 생기고,
- * 창고 작업자(관리자 7)가 작업 지시 → 출고 생성 → 발번 → 포장 확인 → 출발을 한다. 택배사는 가짜(FakeCarrierClient).
+ * 창고 작업자(관리자 7)가 작업 지시 → 출고 생성 → 발번 → 포장 확인 → 출발을 한다. 택배사는 가짜(FakeCourierClient).
  * 계약 서면 교부 일시는 알림 발송 결과가 채우는 값이라 알림 구현 전인 지금은 테스트가 SQL로 넣는다.
  * 시각은 2026-12-06(일) 12:00 KST 고정. 모두 커밋되므로 테스트가 끝나면 이번에 만든 행을 지우고 현재고를 되돌린다.
  */
@@ -83,7 +83,7 @@ class DeliveryTest {
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
     @Autowired com.shop.delivery.service.DeliveryManualCheckService manualChecks;
-    @Autowired FakeCarrierClient carrier;
+    @Autowired FakeCourierClient carrier;
     @Autowired com.shop.delivery.service.WarehouseUndoService undo;
     @Autowired com.shop.order.service.OrderHoldService orderHolds;
     @Autowired com.shop.order.service.OrderCancelService orderCancel;
@@ -98,7 +98,7 @@ class DeliveryTest {
     void save() {
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
         maxShipmentId = jdbc.queryForObject("SELECT COALESCE(MAX(SHIPMENT_ID), 0) FROM DLV_SHIPMENT", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
     }
 
@@ -106,18 +106,18 @@ class DeliveryTest {
     void restore() {
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY WAYBILL_ID DESC", maxShipmentId);   // 재발번 행이 이전 행을 가리킴
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ? ORDER BY SHIPMENT_WAYBILL_ID DESC", maxShipmentId);   // 재발번 행이 이전 행을 가리킴
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -131,9 +131,9 @@ class DeliveryTest {
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
     }
 
@@ -197,7 +197,7 @@ class DeliveryTest {
 
     private List<String> requestHist(long req) {
         return jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', COALESCE(BEFORE_STATUS_CD, '-'), '>', AFTER_STATUS_CD, ':', STATUS_CHANGE_REASON_CD, ':',"
-                + " TARGET_ROW_VER) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY STATUS_HIST_ID", String.class, req);
+                + " AFTER_TARGET_ROW_VER) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID", String.class, req);
     }
 
     private int count(String sql, Object... args) {
@@ -213,10 +213,10 @@ class DeliveryTest {
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", orderId);
         long req = ((Number) r.get("SHIPMENT_REQUEST_ID")).longValue();
         assertThat(r.get("SHIPMENT_REQUEST_KEY_VAL")).isEqualTo("ORDER:" + orderId + ":STANDARD:NONE");   // IM-64 B
-        assertThat(r.get("REQUEST_REASON_CD")).isEqualTo("ORDER");
+        assertThat(r.get("SHIPMENT_REQUEST_REASON_CD")).isEqualTo("ORDER");
         assertThat(r.get("SHIPMENT_REQUEST_STATUS_CD")).isEqualTo("READY");
-        assertThat(r.get("DEADLINE_BASE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 6)));
-        assertThat(r.get("LEGAL_SHIP_DEADLINE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 9)));   // 일요일 + 3영업일 (IM-69 A)
+        assertThat(r.get("LEGAL_SHIP_DUE_BASE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 6)));
+        assertThat(r.get("LEGAL_SHIP_DUE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 9)));   // 일요일 + 3영업일 (IM-69 A)
         assertThat(r.get("SHIP_DUE_DT")).isEqualTo(java.sql.Date.valueOf(LocalDate.of(2026, 12, 9)));
         assertThat(((Number) r.get("WAREHOUSE_ID")).longValue()).isEqualTo(1);   // 이천 출고 센터
         Map<String, Object> i = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", req);
@@ -228,7 +228,7 @@ class DeliveryTest {
         assertThat(d.get("SHIPMENT_REQUESTED_AT")).isEqualTo(NOW);
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId)).isEqualTo("SHIPMENT_REQUESTED");
         assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
-                + " WHERE oi.ORDER_ID = ? AND h.STATUS_CHANGE_REASON_CD = 'SHIPMENT_REQUESTED' AND h.SHIPMENT_REQUEST_ID = ?", orderId, req)).isEqualTo(1);
+                + " WHERE oi.ORDER_ID = ? AND h.STATUS_CHANGE_REASON_CD = 'SHIPMENT_REQUESTED' AND h.SOURCE_SHIPMENT_REQUEST_ID = ?", orderId, req)).isEqualTo(1);
         assertThat(requestHist(req)).containsExactly("CREATED:->READY:REQUEST_CREATED:0");
     }
 
@@ -260,7 +260,7 @@ class DeliveryTest {
         assertThatThrownBy(() -> asWorker(() -> work.release(req)))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CONTRACT_DOCUMENT_NOT_ISSUED));
         issueContract(orderId);
-        jdbc.update("UPDATE ORD_ORDER SET HOLD_REASON_CD = 'PAYMENT_REVIEW', HOLD_AT = ? WHERE ORDER_ID = ?", NOW, orderId);
+        jdbc.update("UPDATE ORD_ORDER SET HOLD_REASON_CD = 'PAYMENT_REVIEW', HELD_AT = ? WHERE ORDER_ID = ?", NOW, orderId);
         WorkResult r = asWorker(() -> work.release(req));
         assertThat(r.done()).isFalse();
         assertThat(r.blockedReasonCd()).isEqualTo("ORDER_HOLD");
@@ -270,7 +270,7 @@ class DeliveryTest {
         assertThat(row.get("SHIPMENT_HOLD_REASON_CD")).isEqualTo("ORDER_HOLD");
         assertThat(requestHist(req)).containsExactly("CREATED:->READY:REQUEST_CREATED:0", "HOLD_APPLIED:READY>READY:HOLD_CHANGED:1");
         assertThat(asWorker(() -> work.release(req)).blockedReasonCd()).isEqualTo("REQUEST_HELD");   // 보류가 남아 있으면 다시 보류하지 않음
-        assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ?", req)).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ?", req)).isEqualTo(2);
     }
 
     // ---------------------------------------------------------------- 발번·출발
@@ -304,11 +304,11 @@ class DeliveryTest {
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.PACK_QTY_EXCEEDED));
         IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, 1)), "MEDIUM"));
         assertThat(carrier.calls("ISSUE:" + s.shipmentNo + ":1")).isEqualTo(1);
-        Map<String, Object> wb = jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w.waybillId());
+        Map<String, Object> wb = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", w.waybillId());
         assertThat(wb.get("TRACKING_NO")).isEqualTo(w.trackingNo());
-        assertThat(wb.get("CARRIER_CUSTOMER_CD")).isEqualTo("30012345");   // 이천 창고 행 (DC-190 A)
+        assertThat(wb.get("COURIER_CUSTOMER_CD")).isEqualTo("30012345");   // 이천 창고 행 (DC-190 A)
         assertThat(((Number) wb.get("EXTERNAL_VENDOR_ID")).longValue()).isEqualTo(41);
-        assertThat(wb.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_ISSUED");
+        assertThat(wb.get("SHIPMENT_WAYBILL_STATUS_CD")).isEqualTo("WAYBILL_ISSUED");
         assertThat(count("SELECT VALID_WAYBILL_CNT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", s.shipmentId)).isEqualTo(1);
         assertThat(count("SELECT PACKED_TOTAL_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", reqItem)).isEqualTo(1);
 
@@ -329,7 +329,7 @@ class DeliveryTest {
         long stock = stockId(1, 1);
         Map<String, Object> st0 = jdbc.queryForMap("SELECT NORMAL_QTY, ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = ?", stock);
         asWorker(() -> { work.verifyPack(w.waybillId(), "MANUAL_COUNT"); return null; });
-        assertThat(count("SELECT PACK_VERIFIED_ADMIN_USER_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w.waybillId())).isEqualTo(7);
+        assertThat(count("SELECT PACK_VERIFIED_BY_ADMIN_USER_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", w.waybillId())).isEqualTo(7);
         assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
 
         sh = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", s.shipmentId);
@@ -344,7 +344,7 @@ class DeliveryTest {
         Map<String, Object> c = jdbc.queryForMap("SELECT c.* FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = c.ORDER_ITEM_ID WHERE oi.ORDER_ID = ?", orderId);
         assertThat(c.get("STOCK_COMMITMENT_STATUS_CD")).isEqualTo("CLOSED");
         assertThat(((Number) c.get("SHIPPED_QTY")).intValue()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_ID FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", Long.class, w.waybillId()))
+        assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, w.waybillId()))
                 .isEqualTo(((Number) c.get("STOCK_COMMITMENT_ID")).longValue());   // DC-75 A
         Map<String, Object> st1 = jdbc.queryForMap("SELECT NORMAL_QTY, ALLOCATED_QTY, LAST_OUTBOUND_AT FROM INV_STOCK WHERE STOCK_ID = ?", stock);
         assertThat(((Number) st1.get("NORMAL_QTY")).intValue()).isEqualTo(((Number) st0.get("NORMAL_QTY")).intValue() - 1);
@@ -358,15 +358,15 @@ class DeliveryTest {
 
         Map<String, Object> d = jdbc.queryForMap("SELECT d.* FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE oi.ORDER_ID = ?", orderId);
         assertThat(d.get("ORDER_ITEM_STATUS_CD")).isEqualTo("SHIPPED");
-        assertThat(d.get("SHIPPED_AT")).isEqualTo(NOW);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', NEW_STATUS_CD, ':', SOURCE_SHIPMENT_ID, ':', CHANGE_SHIPPED_QTY) FROM ORD_ORDER_ITEM_STATUS_HIST"
+        assertThat(d.get("FIRST_SHIPPED_AT")).isEqualTo(NOW);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', AFTER_STATUS_CD, ':', SOURCE_SHIPMENT_ID, ':', CHANGE_SHIPPED_QTY) FROM ORD_ORDER_ITEM_STATUS_HIST"
                 + " WHERE ORDER_ITEM_ID = ? ORDER BY ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1", String.class, d.get("ORDER_ITEM_ID")))
                 .isEqualTo("DELIVERY_UPDATE:SHIPPED:" + s.shipmentId + ":1");
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, orderId)).isEqualTo("SHIPPED");
         assertThat(requestHist(req)).containsExactly("CREATED:->READY:REQUEST_CREATED:0", "STATUS_CHANGED:READY>WAREHOUSE_WORKING:WAREHOUSE_RELEASED:1",
                 "STATUS_CHANGED:WAREHOUSE_WORKING>SHIPPED:SHIPPED:2");
-        assertThat(jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', AFTER_STATUS_CD, ':', AFTER_VALID_WAYBILL_CNT) FROM DLV_STATUS_HIST"
-                + " WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, s.shipmentId)).containsExactly("CREATED:AWAITING_DISPATCH:0", "STATUS_CHANGED:SHIPPED:1");
+        assertThat(jdbc.queryForList("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', AFTER_STATUS_CD, ':', AFTER_VALID_WAYBILL_CNT) FROM DLV_SHIPMENT_STATUS_HIST"
+                + " WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID", String.class, s.shipmentId)).containsExactly("CREATED:AWAITING_DISPATCH:0", "STATUS_CHANGED:SHIPPED:1");
 
         // 고객 주문 상세에 창고를 떠난 운송장 (IM-511 A): 송장번호·택배사·조회 주소·도착 예정일·담긴 주문 상품
         var view = orderQuery.detail(MEMBER, orderNo);
@@ -396,10 +396,10 @@ class DeliveryTest {
         carrier.prepareFailure(key, "택배사 점검");
         assertThatThrownBy(() -> asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "SMALL")))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CARRIER_ERROR));
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isZero();
         asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "SMALL"));
         assertThat(carrier.calls(key)).isEqualTo(2);
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isEqualTo(1);
     }
 
     // ---------------------------------------------------------------- 동시성
@@ -422,7 +422,7 @@ class DeliveryTest {
         }
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
         assertThat(count("SELECT c.SHIPPED_QTY FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = c.ORDER_ITEM_ID WHERE oi.ORDER_ID = ?", x[0])).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
         // 출고 안내도 1건 (구현 IM-264 A ③)
         assertThat(count("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = CONCAT('DLV_SHIPPED:', ?)", x[2])).isEqualTo(1);
     }
@@ -443,9 +443,9 @@ class DeliveryTest {
         } finally {
             ex.shutdown();
         }
-        long holdVer = jdbc.queryForObject("SELECT TARGET_ROW_VER FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'", Long.class, x[1]);
+        long holdVer = jdbc.queryForObject("SELECT AFTER_TARGET_ROW_VER FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND HISTORY_EVENT_TYPE_CD = 'HOLD_APPLIED'", Long.class, x[1]);
         if (dispatched.done()) {
-            long shipVer = jdbc.queryForObject("SELECT TARGET_ROW_VER FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND AFTER_STATUS_CD = 'SHIPPED'"
+            long shipVer = jdbc.queryForObject("SELECT AFTER_TARGET_ROW_VER FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND AFTER_STATUS_CD = 'SHIPPED'"
                     + " AND HISTORY_EVENT_TYPE_CD <> 'HOLD_APPLIED'", Long.class, x[1]);   // 출발 뒤 보류 행도 다음 상태가 SHIPPED
             assertThat(holdVer).isGreaterThan(shipVer);
             assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
@@ -479,7 +479,7 @@ class DeliveryTest {
     }
 
     private Map<String, Object> validWaybill(long shipmentId) {
-        return jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE SHIPMENT_ID = ? AND WAYBILL_STATUS_CD <> 'INVOICE_CANCELED'", shipmentId);
+        return jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ? AND SHIPMENT_WAYBILL_STATUS_CD <> 'WAYBILL_CANCELED'", shipmentId);
     }
 
     private String orderNo(long orderId) {
@@ -497,14 +497,14 @@ class DeliveryTest {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("이수령", "010-9876-5432", "03925", "서울특별시 마포구 월드컵로 240", null,
                 "2층", "DOOR", null, null, null, null);
         var who = new com.shop.order.service.OrderHoldService.Requester("ORDERER", "PHONE", "ORDER_INFO_MATCH");
-        long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
+        long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, orderId);
         conflict(() -> asWorker(() -> orderHolds.changeAddress(orderNo(orderId), ad, "고객 전화", who, ver)), ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED);
 
         conflict(() -> run(() -> undo.cancelWork(req, " ")), ErrorCode.INVALID_REQUEST);
         run(() -> undo.cancelWork(req, "고객 배송지 변경"));
         assertThat(requestStatus(req)).isEqualTo("READY");
         assertThat(requestHist(req)).last().isEqualTo("STATUS_CHANGED:WAREHOUSE_WORKING>READY:WAREHOUSE_WORK_CANCELED:2");
-        assertThat(jdbc.queryForObject("SELECT CHANGE_REASON_DESC FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, req))
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", String.class, req))
                 .isEqualTo("고객 배송지 변경");
         asWorker(() -> orderHolds.changeAddress(orderNo(orderId), ad, "고객 전화", who, ver));
 
@@ -530,7 +530,7 @@ class DeliveryTest {
     @DisplayName("출발 전 취소: 요청하면 출발·박스 추가·재발번을 막고, 철회하면 다시 출발할 수 있고, 확정하면 송장 취소·포장 수량 0·출고 종결")
     void dispatchCancel() {
         long[] x = readyShipment();
-        long wb = ((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue();
+        long wb = ((Number) validWaybill(x[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
         String tracking = (String) validWaybill(x[2]).get("TRACKING_NO");
         conflict(() -> asWorker(() -> undo.confirmCancel(x[2], false, "요청 전")), ErrorCode.SHIPMENT_STATE_CONFLICT);
         conflict(() -> run(() -> undo.requestCancel(x[2], "NO_SUCH", "사유")), ErrorCode.INVALID_REQUEST);
@@ -546,7 +546,7 @@ class DeliveryTest {
         carrier.prepareFailure("CANCEL:" + tracking, "응답 없음");
         conflict(() -> asWorker(() -> undo.confirmCancel(x[2], false, "박스 해체")), ErrorCode.CARRIER_ERROR);
         assertThat(shipmentStatus(x[2])).isEqualTo("AWAITING_DISPATCH");
-        assertThat(validWaybill(x[2]).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("COURIER_INTERFACE_FAILED");
+        assertThat(validWaybill(x[2]).get("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD")).isEqualTo("COURIER_INTERFACE_FAILED");
         assertThat(packed(x[1])).isEqualTo(1);
         conflict(() -> run(() -> undo.withdrawCancel(x[2], "철회")), ErrorCode.SHIPMENT_STATE_CONFLICT);
 
@@ -560,12 +560,12 @@ class DeliveryTest {
         assertThat(sh.get("CANCELED_AT")).isEqualTo(NOW);
         assertThat(sh.get("CLOSED_AT")).isEqualTo(NOW);
         assertThat(((Number) sh.get("VALID_WAYBILL_CNT")).intValue()).isZero();
-        Map<String, Object> w = jdbc.queryForMap("SELECT * FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", wb);
-        assertThat(w.get("WAYBILL_STATUS_CD")).isEqualTo("INVOICE_CANCELED");
+        Map<String, Object> w = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", wb);
+        assertThat(w.get("SHIPMENT_WAYBILL_STATUS_CD")).isEqualTo("WAYBILL_CANCELED");
         assertThat(w.get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", wb)).isEqualTo(1);   // 줄은 남긴다 (IM-798 A)
-        assertThat(jdbc.queryForList("SELECT HISTORY_EVENT_TYPE_CD FROM DLV_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY STATUS_HIST_ID", String.class, x[2]))
-                .containsExactly("CREATED", "DISPATCH_CANCEL_REQUESTED", "DISPATCH_CANCEL_WITHDRAWN", "DISPATCH_CANCEL_REQUESTED", "STATUS_CHANGED");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", wb)).isEqualTo(1);   // 줄은 남긴다 (IM-798 A)
+        assertThat(jdbc.queryForList("SELECT HISTORY_EVENT_TYPE_CD FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID", String.class, x[2]))
+                .containsExactly("CREATED", "DISPATCH_CANCEL_REQUESTED", "DISPATCH_CANCEL_REVOKED", "DISPATCH_CANCEL_REQUESTED", "STATUS_CHANGED");
 
         // 새 출고로 다시 싸서 보낸다: 취소한 박스는 출발 수량·재고에 섞이지 않는다
         ShipmentRow s2 = asWorker(() -> work.createShipment(List.of(x[1])));
@@ -599,13 +599,13 @@ class DeliveryTest {
     void reissue() {
         long[] x = readyShipment();
         Map<String, Object> old = validWaybill(x[2]);
-        long oldId = ((Number) old.get("WAYBILL_ID")).longValue();
+        long oldId = ((Number) old.get("SHIPMENT_WAYBILL_ID")).longValue();
         String key = "REISSUE:" + oldId;
 
         // 새 송장 발번만 실패: 이전 송장은 멀쩡하므로 표시하지 않는다
         carrier.prepareFailure(key, "점검");
         conflict(() -> asWorker(() -> undo.reissue(oldId, null, "송장 훼손")), ErrorCode.CARRIER_ERROR);
-        assertThat(validWaybill(x[2]).get("WAYBILL_MANUAL_CHECK_REASON_CD")).isNull();
+        assertThat(validWaybill(x[2]).get("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD")).isNull();
         // 이전 송장 취소 실패: 출발을 막는다
         carrier.prepareFailure("CANCEL:" + old.get("TRACKING_NO"), "응답 없음");
         conflict(() -> asWorker(() -> undo.reissue(oldId, null, "송장 훼손")), ErrorCode.CARRIER_ERROR);
@@ -616,19 +616,19 @@ class DeliveryTest {
         IssuedWaybill n = asWorker(() -> undo.reissue(oldId, null, "송장 훼손"));
         assertThat(carrier.calls(key)).isEqualTo(3);
         Map<String, Object> w = validWaybill(x[2]);
-        assertThat(((Number) w.get("WAYBILL_ID")).longValue()).isEqualTo(n.waybillId());
-        assertThat(((Number) w.get("REISSUED_FROM_WAYBILL_ID")).longValue()).isEqualTo(oldId);
+        assertThat(((Number) w.get("SHIPMENT_WAYBILL_ID")).longValue()).isEqualTo(n.waybillId());
+        assertThat(((Number) w.get("REISSUED_FROM_SHIPMENT_WAYBILL_ID")).longValue()).isEqualTo(oldId);
         assertThat(w.get("TRACKING_NO")).isEqualTo(n.trackingNo()).isNotEqualTo(old.get("TRACKING_NO"));
         assertThat(w.get("PACK_VERIFIED_AT")).isEqualTo(old.get("PACK_VERIFIED_AT"));
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", oldId)).isZero();
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", n.waybillId())).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", oldId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", n.waybillId())).isEqualTo(1);
         assertThat(packed(x[1])).isEqualTo(1);
         conflict(() -> asWorker(() -> undo.reissue(oldId, null, "이미 바뀐 송장")), ErrorCode.SHIPMENT_STATE_CONFLICT);
 
         asWorker(() -> undo.reissue(n.waybillId(), "LARGE", "상자 터짐"));
         assertThat(validWaybill(x[2]).get("BOX_SIZE_CD")).isEqualTo("LARGE");
         assertThat(asWorker(() -> work.dispatch(x[2])).blockedReasonCd()).isEqualTo("PACK_NOT_VERIFIED");
-        run(() -> work.verifyPack(((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue(), "MANUAL_COUNT"));
+        run(() -> work.verifyPack(((Number) validWaybill(x[2]).get("SHIPMENT_WAYBILL_ID")).longValue(), "MANUAL_COUNT"));
         assertThat(asWorker(() -> work.dispatch(x[2])).done()).isTrue();
         assertThat(count("SELECT VALID_WAYBILL_CNT FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(1);
         assertThat(count("SELECT SUM(SHIPPED_QTY) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", x[1])).isEqualTo(1);
@@ -694,7 +694,7 @@ class DeliveryTest {
     @DisplayName("같은 송장을 동시에 두 번 재발번하면 새 운송장은 하나다")
     void concurrentReissue() throws Exception {
         long[] x = readyShipment();
-        long oldId = ((Number) validWaybill(x[2]).get("WAYBILL_ID")).longValue();
+        long oldId = ((Number) validWaybill(x[2]).get("SHIPMENT_WAYBILL_ID")).longValue();
         ExecutorService ex = Executors.newFixedThreadPool(2);
         CountDownLatch go = new CountDownLatch(1);
         Callable<Boolean> task = () -> {
@@ -714,8 +714,8 @@ class DeliveryTest {
         } finally {
             ex.shutdown();
         }
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE REISSUED_FROM_WAYBILL_ID = ?", oldId)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM DLV_WAYBILL WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE REISSUED_FROM_SHIPMENT_WAYBILL_ID = ?", oldId)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", x[2])).isEqualTo(2);
         assertThat(packed(x[1])).isEqualTo(1);
     }
 }

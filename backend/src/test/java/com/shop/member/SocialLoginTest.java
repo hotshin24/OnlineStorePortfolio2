@@ -142,7 +142,7 @@ class SocialLoginTest {
         assertThat(row.get("PROVIDER_REFRESH_TOKEN_ENC")).isNotNull();
         assertThat(jdbc.queryForObject("SELECT EMAIL_VERIFIED_YN FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", String.class, id)).isEqualTo("Y");
         assertThat(jdbc.queryForObject("SELECT JOIN_LOGIN_TYPE_CD FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", String.class, id)).isEqualTo("NAVER");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EXTERNAL_AUTHENTICATION_LOG WHERE MEMBER_ID = ? AND SOCIAL_LOGIN_EVENT_TYPE_CD = 'LINK'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EXTERNAL_IDENTITY_LOG WHERE MEMBER_ID = ? AND SOCIAL_ACCOUNT_EVENT_TYPE_CD = 'LINK'",
                 Integer.class, id)).isEqualTo(1);
 
         Callback again = login("NAVER", sub);
@@ -208,12 +208,12 @@ class SocialLoginTest {
         MvcResult un = mvc.perform(delete("/api/members/me/login-methods/apple").header("Authorization", "Bearer " + token)).andReturn();
         assertThat(un.getResponse().getStatus()).isEqualTo(200);
         Map<String, Object> pending = jdbc.queryForMap("SELECT * FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'APPLE'", id);
-        assertThat(pending.get("PROVIDER_TOKEN_REVOKE_ATTEMPT_CNT")).isEqualTo(1);
+        assertThat(pending.get("PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT")).isEqualTo(1);
         assertThat(pending.get("PROVIDER_PROFILE_JSON_ENC")).isNull();
 
         social.retryRevokes();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'APPLE'", Integer.class, id)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EXTERNAL_AUTHENTICATION_LOG WHERE MEMBER_ID = ? AND SOCIAL_LOGIN_EVENT_TYPE_CD = 'TOKEN_REVOKE'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_EXTERNAL_IDENTITY_LOG WHERE MEMBER_ID = ? AND SOCIAL_ACCOUNT_EVENT_TYPE_CD = 'TOKEN_REVOKE'",
                 Integer.class, id)).isEqualTo(2);
     }
 

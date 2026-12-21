@@ -21,8 +21,8 @@ import com.shop.order.service.OrderCreateService;
 import com.shop.order.service.OrderHoldService;
 import com.shop.order.service.OrderHoldService.Requester;
 import com.shop.order.service.PurchaseConfirmService;
-import com.shop.order.service.WithdrawalReturnService;
-import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
+import com.shop.order.service.ConsumerWithdrawalReturnService;
+import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest;
 import com.shop.payment.pg.FakePgClient;
 import com.shop.payment.pg.PgCancel;
 import com.shop.payment.pg.PgDeclinedException;
@@ -190,7 +190,7 @@ public final class DemoOrders {
         final PurchaseConfirmService confirms;
         final OrderCancelService cancels;
         final OrderHoldService holds;
-        final WithdrawalReturnService returns;
+        final ConsumerWithdrawalReturnService returns;
         final NotificationSender sender;
         final FakePgClient pg;
         final RefundProcessor refunds;
@@ -221,7 +221,7 @@ public final class DemoOrders {
             confirms = c.getBean(PurchaseConfirmService.class);
             cancels = c.getBean(OrderCancelService.class);
             holds = c.getBean(OrderHoldService.class);
-            returns = c.getBean(WithdrawalReturnService.class);
+            returns = c.getBean(ConsumerWithdrawalReturnService.class);
             sender = c.getBean(NotificationSender.class);
             pg = c.getBean(FakePgClient.class);
             refunds = c.getBean(RefundProcessor.class);
@@ -311,7 +311,7 @@ public final class DemoOrders {
             add(at.plusDays(1), "배송 완료", a, this::deliver);
             add(at.plusDays(1).plusHours(4), "미수령 확정", a, x -> ActorContext.runAs(WORKER, () -> {
                 long w = waybills(x).getFirst();
-                long item = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ITEM_ID) FROM DLV_WAYBILL_ITEM WHERE WAYBILL_ID = ?", Long.class, w);
+                long item = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ITEM_ID) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, w);
                 shortages.confirm(w, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(item, 1, "WAREHOUSE_OMISSION", 0, null)),
                         "고객 전화: 박스에 상품 1개가 빠져 있음, 창고 포장 기록 확인 (데모)");
             }));
@@ -346,7 +346,7 @@ public final class DemoOrders {
         }
 
         long shipmentOf(Order o) {
-            return jdbc.queryForObject("SELECT DISTINCT w.SHIPMENT_ID FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID"
+            return jdbc.queryForObject("SELECT DISTINCT w.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
                     + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID"
                     + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ?", Long.class, o.orderId);
         }
@@ -528,7 +528,7 @@ public final class DemoOrders {
         }
 
         long rowVersion(long styleId) {
-            return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, styleId);
+            return jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE WHERE STYLE_ID = ?", Long.class, styleId);
         }
 
         static com.shop.product.service.StyleAdminService.Basic basic(String name, LocalDateTime sale) {
@@ -598,7 +598,7 @@ public final class DemoOrders {
             long[] set = {0};
             String wrong = key();
             stockEvent(today.minusDays(6).atTime(10, 20), now, "세트 풀기", () -> {
-                set[0] = jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE STOCK_COMPOSITION_TYPE_CD = 'SET' ORDER BY SKU_ID LIMIT 1", Long.class);
+                set[0] = jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE STYLE_COMPOSITION_TYPE_CD = 'SET' ORDER BY SKU_ID LIMIT 1", Long.class);
                 sets.convert(SetConversionService.Kind.BREAKDOWN, set[0], WAREHOUSE, 3, wrong);
             });
             stockEvent(today.minusDays(6).atTime(11, 5), now, "세트 정정", () -> sets.correct(wrong, 2, "실제로는 2세트만 풂 (데모)"));
@@ -619,7 +619,7 @@ public final class DemoOrders {
 
         /** 부산에만 재고가 있는 SKU: demo_sql.py가 재고가 있는 부산 행의 마지막에 넣은 이천 품절 상품 (그 뒤는 수량 0 행, 구현 IM-620 A) */
         long busanOnlySku() {
-            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? AND FIRST_SELLABLE_AT IS NOT NULL ORDER BY STOCK_ID DESC LIMIT 1", Long.class, BUSAN);
+            return jdbc.queryForObject("SELECT SKU_ID FROM INV_STOCK WHERE WAREHOUSE_ID = ? AND FIRST_GENERAL_ORDERABLE_AT IS NOT NULL ORDER BY STOCK_ID DESC LIMIT 1", Long.class, BUSAN);
         }
 
         /** 이천 정상 수량이 넉넉한 현재고 중 n번째 */
@@ -658,7 +658,7 @@ public final class DemoOrders {
             pg.prepareCancel(cno, r -> { throw new PgDeclinedException("PROVIDER_ERROR", "카드사 일시 오류 (데모)"); });
             cancel(o);
             for (int i = 0; i < 10 && !cancelOpen(cno); i++) {
-                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_RETRY_AT FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
+                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_RETRY_AT FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
                 if (next != null) clock.set(next.plusSeconds(1));
                 refunds.retryCancel(cancelId(cno));
             }
@@ -672,7 +672,7 @@ public final class DemoOrders {
             pg.prepareCancelInquiry(cno, r -> new PgCancel("IN_PROGRESS", null, 0, null, 0, 0, 0, null, null));
             cancel(o);
             for (int i = 0; i < 30 && !cancelOpen(cno); i++) {
-                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_INQUIRY_AT FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
+                LocalDateTime next = jdbc.queryForObject("SELECT NEXT_INQUIRY_AT FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", LocalDateTime.class, cno);
                 if (next != null) clock.set(next.plusSeconds(1));
                 refunds.inquireCancel(cancelId(cno));
             }
@@ -684,11 +684,11 @@ public final class DemoOrders {
         }
 
         long cancelId(String cancelNo) {
-            return jdbc.queryForObject("SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", Long.class, cancelNo);
+            return jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cancelNo);
         }
 
         boolean cancelOpen(String cancelNo) {
-            return open("SELECT d.MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID"
+            return open("SELECT d.MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID"
                     + " WHERE c.CANCEL_NO = ?", cancelNo);
         }
 
@@ -741,7 +741,7 @@ public final class DemoOrders {
         /** 이천 출고 센터에 넉넉한 SKU 중 1~3개, 수량 1~2 */
         List<OrderCreateRequest.Line> lines() {
             List<Long> skus = jdbc.queryForList("SELECT s.SKU_ID FROM INV_STOCK s WHERE s.WAREHOUSE_ID = ? AND s.GENERAL_ORDERABLE_QTY >= 5"
-                            + " AND s.STOCK_COMPOSITION_TYPE_CD <> 'SET' ORDER BY s.SKU_ID",
+                            + " AND s.STYLE_COMPOSITION_TYPE_CD <> 'SET' ORDER BY s.SKU_ID",
                     Long.class, WAREHOUSE);
             int n = 1 + (rnd.nextInt(10) < 6 ? 0 : rnd.nextInt(3));
             List<OrderCreateRequest.Line> l = new ArrayList<>();
@@ -788,9 +788,9 @@ public final class DemoOrders {
         }
 
         List<Long> waybills(Order o) {
-            return jdbc.queryForList("SELECT DISTINCT w.WAYBILL_ID FROM DLV_WAYBILL w JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID"
+            return jdbc.queryForList("SELECT DISTINCT w.SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID"
                     + " JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID"
-                    + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ? ORDER BY w.WAYBILL_ID", Long.class, o.orderId);
+                    + " JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID WHERE r.ORDER_ID = ? ORDER BY w.SHIPMENT_WAYBILL_ID", Long.class, o.orderId);
         }
 
         void confirm(Order o) {
@@ -806,31 +806,31 @@ public final class DemoOrders {
 
         /** 첫 주문 상품 전량을 고객 철회 반품으로 확인 (접수는 전화, 하루 전) */
         void withdraw(Order o, LocalDateTime received) {
-            Map<String, Object> it = jdbc.queryForMap("SELECT i.ORDER_ITEM_ID, i.ORDER_QTY, d.ROW_VERSION_NO FROM ORD_ORDER_ITEM i"
+            Map<String, Object> it = jdbc.queryForMap("SELECT i.ORDER_ITEM_ID, i.ORDER_QTY, d.ROW_VER FROM ORD_ORDER_ITEM i"
                     + " JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ? ORDER BY i.ORDER_ITEM_SN LIMIT 1", o.orderId);
             long itemId = ((Number) it.get("ORDER_ITEM_ID")).longValue();
             int qty = ((Number) it.get("ORDER_QTY")).intValue();
             boolean bad = !defectiveReturned;   // 첫 반품은 불량으로 확인 (관리자 05 재고 화면의 불량 수량, IM-585 A)
             ActorContext.runAs(WORKER, () -> returns.confirm(itemId, WAREHOUSE, new ReturnRequest(qty, bad ? 0 : qty, bad ? qty : 0, "PHONE", received,
                     LocalDate.now(clock), bad ? "단순 변심 반품, 확인해 보니 화장품 얼룩이 있어 불량으로 (데모)" : "단순 변심 반품, 상품 상태 정상 (데모)",
-                    ((Number) it.get("ROW_VERSION_NO")).longValue())));
+                    ((Number) it.get("ROW_VER")).longValue())));
             defectiveReturned = true;
         }
 
         void hold(Order o) {
-            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
             ActorContext.runAs(CS, () -> holds.hold(o.orderNo, "PAYMENT_REVIEW", "PG 이상 거래 검토 요청으로 확인 전까지 보류 (데모)",
                     new Requester("ADMIN", "INTERNAL", null), ver));
         }
 
         void release(Order o) {
-            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
             ActorContext.runAs(CS, () -> holds.release(o.orderNo, "REVIEW_CLEARED", "PG 확인 결과 정상 거래 (데모)",
                     new Requester("ADMIN", "INTERNAL", null), ver, 7));
         }
 
         void changeAddress(Order o) {
-            long ver = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
+            long ver = jdbc.queryForObject("SELECT ROW_VER FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
             var a = new OrderCreateRequest.Address(o.member.name(), o.member.phone(), "04524", "서울 중구 세종대로 110", "서울 중구 태평로1가 31",
                     "서울시청 본관 3층 민원실", "SECURITY_OFFICE", "CALL_SECURITY", null, "경비실에 맡겨 주세요", "1114010300");
             ActorContext.runAs(CS, () -> holds.changeAddress(o.orderNo, a, "고객 전화로 회사 주소로 변경 요청 (데모)",
@@ -844,7 +844,7 @@ public final class DemoOrders {
                 if (claims.isEmpty()) break;
                 for (NotificationSender.Claim c : claims) sender.send(c);
                 for (long id : jdbc.queryForList("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED'"
-                        + " AND RESULT_AT IS NULL", Long.class))
+                        + " AND RESULT_CONFIRMED_AT IS NULL", Long.class))
                     sender.inquire(id);
             }
         }

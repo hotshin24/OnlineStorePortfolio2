@@ -38,8 +38,8 @@
            SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
                RESERVED_QTY = RESERVED_QTY + #{reservedDelta},
                ALLOCATED_QTY = ALLOCATED_QTY + #{allocatedDelta},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -79,7 +79,7 @@
     <!-- 결제 완료: 예약 → 할당 (4-5 A). 최초 할당 일시는 한 번만 -->
     <update id="allocate">
         UPDATE INV_STOCK_COMMITMENT
-           SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), ALLOCATED_AT = #{now},
+           SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), LAST_ALLOCATED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'RESERVED'
     </update>
@@ -182,12 +182,12 @@
     <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
         INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY,
                                       SHIPMENT_ID, SHIPMENT_REQUEST_ID, STOCK_EXCEPTION_ID, ADJUSTMENT_DETAIL_REASON_CD,
-                                      REQUESTED_ADMIN_USER_ID, APPROVED_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
+                                      REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
                                       INBOUND_PLAN_ID, TRANSFER_INBOUND_PLAN_ID, DEFECT_REASON_CD,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty}, #{defectiveDeltaQty},
                 #{shipmentId}, #{shipmentRequestId}, #{stockExceptionId}, #{adjustmentDetailReasonCd},
-                #{requestedAdminUserId}, #{approvedAdminUserId}, #{approvalThresholdQty}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
+                #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{approvalThresholdQty}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
                 #{inboundPlanId}, #{transferInboundPlanId}, #{defectReasonCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -239,18 +239,18 @@
 
     <insert id="insertRestoredCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
         INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, SHIPMENT_REQUEST_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
-                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, ALLOCATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, LAST_ALLOCATED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{orderItemId}, #{shipmentRequestItemId}, 'ALLOCATED', #{committedQty}, 0,
                 0, 0, #{committedAt}, #{committedAt}, #{committedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertReversalEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
         INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, REPLACEMENT_STOCK_COMMITMENT_ID,
-                                                REVERSED_WAYBILL_ID, REVERSED_SHIPMENT_REQUEST_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                                EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELATED_STOCK_COMMITMENT_ID,
+                                                REVERSED_SHIPMENT_WAYBILL_ID, REVERSED_SHIPMENT_REQUEST_ITEM_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockCommitmentId}, 'SHIPMENT_REVERSAL', #{eventKeyVal}, 'ALLOCATED', 'ALLOCATED',
-                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{replacementStockCommitmentId},
-                #{reversedWaybillId}, #{reversedShipmentRequestItemId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{relatedStockCommitmentId},
+                #{reversedShipmentWaybillId}, #{reversedShipmentRequestItemId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <!-- 입고 대기 확보를 주문 취소로 풀 때 입고 예정 확보 수량을 줄인다 (구현 IM-389 B, 창고 이동 확보 IC-362 B) -->
@@ -264,7 +264,7 @@
     <!-- 고객 철회 반품 순번 = 그 주문 상품의 앞 반품 원장 수 + 1 (반품 확인 1번 = 원장 1행, 구현 IM-390 A) -->
     <select id="countWithdrawalReturns" resultType="int">
         SELECT COUNT(*) FROM INV_STOCK_LEDGER
-         WHERE STOCK_LEDGER_REASON_CD = 'CUSTOMER_WITHDRAWAL_RETURN' AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
+         WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', #{orderItemId}, ':%')
            AND REVERSED_STOCK_LEDGER_ID IS NULL
     </select>
 
@@ -273,8 +273,8 @@
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
                DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -290,8 +290,8 @@
     <update id="changeNormalSellable">
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -329,7 +329,7 @@
     <update id="allocateDirect">
         UPDATE INV_STOCK
            SET ALLOCATED_QTY = ALLOCATED_QTY + #{allocatedDelta},
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -344,7 +344,7 @@
     <!-- 확보 일시는 앱이 넣는다(IM-15 A). 대상은 출고 요청 상품, 상태는 바로 할당 -->
     <insert id="insertDirectCommitment" useGeneratedKeys="true" keyProperty="stockCommitmentId">
         INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, SHIPMENT_REQUEST_ITEM_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
-                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, ALLOCATED_AT,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, FIRST_ALLOCATED_AT, LAST_ALLOCATED_AT,
                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{shipmentRequestItemId}, 'ALLOCATED', #{committedQty}, #{safetyStockUsedQty},
                 0, 0, #{committedAt}, #{committedAt}, #{committedAt},

@@ -1,5 +1,6 @@
 package com.shop.order.service;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
@@ -130,13 +131,13 @@ public class OrderCreateService {
                 d.orderItemId = item.orderItemId;
                 d.orderQty = ia.qty;
                 d.itemGradeDiscountAmt = ia.gradeDiscountAmt;
-                d.pointAccumulationRt = ia.pointRt;
-                d.expectedPointAmt = ia.expectedPointAmt;
+                d.pointEarnRt = ia.pointRt;
+                d.expectedPointEarnAmt = ia.expectedPointEarnAmt;
                 mapper.insertOrderItemDetail(d);
                 OrderItemStatusHistRow h = new OrderItemStatusHistRow();
                 h.orderItemId = item.orderItemId;
-                h.orderItemRowVer = d.rowVersionNo;
-                h.newStatusCd = "PAYMENT_PENDING";
+                h.afterOrderItemRowVer = d.rowVer;
+                h.afterStatusCd = "PAYMENT_PENDING";
                 h.statusChangeReasonCd = "ORDER_CREATED";
                 h.statusChangedAt = now;
                 mapper.insertStatusHist(h);
@@ -163,7 +164,7 @@ public class OrderCreateService {
     /** 줄별 금액과 합계. paymentAmt를 주문 생성의 expectedPaymentAmt로, appliedTermsVer를 그대로 보낸다 */
     public record Quote(List<QuoteLine> lines, long productTotalAmt, long gradeDiscountAmt, long baseDeliveryFeeAmt,
                         long deliveryFeeDiscountAmt, String deliveryFeeDiscountReasonCd, long deliveryFeeAmt, long paymentAmt,
-                        long expectedPointAmt, Long freeDeliveryThresholdAmt, String appliedTermsVer) {}
+                        @com.fasterxml.jackson.annotation.JsonProperty("expectedPointAmt") long expectedPointEarnAmt, Long freeDeliveryThresholdAmt, String appliedTermsVer) {}
 
     public record QuoteLine(long skuId, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt) {}
 
@@ -260,13 +261,13 @@ public class OrderCreateService {
     // ---------------------------------------------------------------- 금액
 
     record ItemAmounts(OrderableSku sku, int qty, long unitPriceAmt, long productAmt, long gradeDiscountAmt, long itemPaymentAmt,
-                       BigDecimal pointRt, long expectedPointAmt) {}
+                       BigDecimal pointRt, long expectedPointEarnAmt) {}
 
     static final class Amounts {
         List<ItemAmounts> items = new ArrayList<>();
-        long productTotalAmt, gradeDiscountAmt, gradeDiscountBaseAmt, gradePointBaseAmt, expectedPointTotal;
+        long productTotalAmt, gradeDiscountAmt, gradeDiscountBaseAmt, gradePointEarnBaseAmt, expectedPointTotal;
         long baseDeliveryFeeAmt, deliveryFeeDiscountAmt, paymentAmt, pgTaxableAmt, pgTaxExemptAmt, pgVatAmt;
-        String deliveryFeeDiscountReasonCd, gradeDiscountResultCd, gradePointResultCd;
+        String deliveryFeeDiscountReasonCd, gradeDiscountResultCd, gradePointEarnResultCd;
         Long freeDeliveryThresholdAmt;
     }
 
@@ -278,7 +279,7 @@ public class OrderCreateService {
      */
     Amounts computeAmounts(OrderMemberSnapshot m, List<OrderableSku> skus, Map<Long, Integer> qtyBySku) {
         Amounts a = new Amounts();
-        BigDecimal discountRt = nz(m.discountRt), pointRt = nz(m.pointAccumulationRt);
+        BigDecimal discountRt = nz(m.discountRt), pointRt = nz(m.pointEarnRt);
         int excludedDiscount = 0;
         List<long[]> base = new ArrayList<>();
         for (OrderableSku k : skus) {
@@ -295,7 +296,7 @@ public class OrderCreateService {
             long pay = productAmt - disc;
             BigDecimal itemPointRt = "Y".equals(k.pointEarnExcludedYn) ? BigDecimal.ZERO : pointRt;
             long point = pct(pay, itemPointRt);
-            if (!"Y".equals(k.pointEarnExcludedYn)) a.gradePointBaseAmt += pay;
+            if (!"Y".equals(k.pointEarnExcludedYn)) a.gradePointEarnBaseAmt += pay;
             a.items.add(new ItemAmounts(k, q, unit, productAmt, disc, pay, itemPointRt.setScale(2, RoundingMode.UNNECESSARY), point));
             a.productTotalAmt += productAmt;
             a.gradeDiscountAmt += disc;
@@ -305,14 +306,14 @@ public class OrderCreateService {
         a.gradeDiscountResultCd = discountRt.signum() == 0 ? "NO_GRADE_BENEFIT"
                 : excludedDiscount == skus.size() ? "ALL_EXCLUDED"
                 : excludedDiscount > 0 ? "PARTIALLY_EXCLUDED" : "APPLIED";
-        a.gradePointResultCd = pointRt.signum() == 0 ? "NO_GRADE_BENEFIT"
-                : a.gradePointBaseAmt == 0 ? "NO_BASE_AMOUNT"
+        a.gradePointEarnResultCd = pointRt.signum() == 0 ? "NO_GRADE_BENEFIT"
+                : a.gradePointEarnBaseAmt == 0 ? "NO_BASE_AMOUNT"
                 : a.expectedPointTotal == 0 ? "ROUNDED_TO_ZERO" : "APPLIED";
 
         a.baseDeliveryFeeAmt = props.baseDeliveryFee();
         a.freeDeliveryThresholdAmt = props.freeShippingThreshold();
         long afterDiscount = a.productTotalAmt - a.gradeDiscountAmt;
-        if (a.baseDeliveryFeeAmt > 0 && "Y".equals(m.freeShippingYn)) {
+        if (a.baseDeliveryFeeAmt > 0 && "Y".equals(m.freeDeliveryYn)) {
             a.deliveryFeeDiscountAmt = a.baseDeliveryFeeAmt;
             a.deliveryFeeDiscountReasonCd = "GRADE_BENEFIT";
         } else if (a.baseDeliveryFeeAmt > 0 && a.freeDeliveryThresholdAmt != null && afterDiscount >= a.freeDeliveryThresholdAmt) {
@@ -391,7 +392,7 @@ public class OrderCreateService {
         OrderDetailRow d = new OrderDetailRow();
         d.orderId = orderId;
         OrderAddresses.fill(d, req.address(), cipher, hasher);   // 관리자 배송지 변경과 같은 규칙 (구현 IM-406 A)
-        d.orderContentConfirmedAt = now;
+        d.orderContentVerifiedAt = now;
         d.appliedTermsVer = req.appliedTermsVer();
         d.orderRequestIp = ip != null && ip.length() <= 45 ? ip : null;
         return d;
@@ -414,14 +415,14 @@ public class OrderCreateService {
         r.orderGradeCd = m.gradeCd;
         r.orderMemberTypeCd = m.memberTypeCd;
         r.orderGradeDiscountRt = nz(m.discountRt);
-        r.orderGradePointAccumulationRt = nz(m.pointAccumulationRt);
-        r.orderGradeFreeShippingYn = m.freeShippingYn;
-        r.orderMonthlyFreeReturnExchangeCnt = m.monthlyFreeReturnExchangeCnt;
+        r.orderGradePointEarnRt = nz(m.pointEarnRt);
+        r.orderGradeFreeDeliveryYn = m.freeDeliveryYn;
+        r.orderMonthlyFreeReturnExchangeLimitCnt = m.monthlyFreeReturnExchangeLimitCnt;
         r.orderEarlyAccessYn = m.earlyAccessYn;
         r.gradeDiscountResultCd = a.gradeDiscountResultCd;
         r.gradeDiscountBaseAmt = a.gradeDiscountBaseAmt;
-        r.gradePointResultCd = a.gradePointResultCd;
-        r.gradePointBaseAmt = a.gradePointBaseAmt;
+        r.gradePointEarnResultCd = a.gradePointEarnResultCd;
+        r.gradePointEarnBaseAmt = a.gradePointEarnBaseAmt;
         r.orderTestAccountYn = m.testAccountYn;
         r.orderManualGradeYn = m.manualGradeYn;
         r.orderManualGradeEndDt = m.manualGradeEndDt;
@@ -452,14 +453,14 @@ public class OrderCreateService {
         i.colorDisplayNm = k.colorDisplayNm;
         i.sizeCd = k.sizeCd;
         i.sizeNm = k.sizeCd;   // 사이즈 고객 표시 표기 공통코드(C-252 A) 반영 전이라 사이즈 코드를 그대로
-        i.skuCd = k.skuNo;
+        i.skuNo = k.skuNo;
         i.taxationTypeCd = k.taxationTypeCd;
         i.productImageUrl = k.productImageUrl;
-        i.displayContentHistId = k.itemNoticeHistId;
+        i.styleDisplayContentHistId = k.itemNoticeHistId;
         // 상품의 NONE(제한 없음)은 주문 사본에서 NULL (ORD_ORDER_ITEM CK: 값은 VALUE_DECREASE_BY_USE 하나, 고지 문구와 함께 NULL·NOT NULL)
-        boolean restricted = k.withdrawalRestrictionCd != null && !"NONE".equals(k.withdrawalRestrictionCd);
-        i.withdrawalRestrictionCd = restricted ? k.withdrawalRestrictionCd : null;
-        i.withdrawalRestrictionNoticeCn = restricted ? k.withdrawalRestrictionNoticeCn : null;
+        boolean restricted = k.consumerWithdrawalRestrictionCd != null && !"NONE".equals(k.consumerWithdrawalRestrictionCd);
+        i.consumerWithdrawalRestrictionCd = restricted ? k.consumerWithdrawalRestrictionCd : null;
+        i.consumerWithdrawalRestrictionNoticeCn = restricted ? k.consumerWithdrawalRestrictionNoticeCn : null;
         return i;
     }
 

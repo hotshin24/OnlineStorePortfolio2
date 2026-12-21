@@ -34,13 +34,13 @@ import java.util.regex.Pattern;
 @Service
 public class SystemMasterService {
 
-    public static final Set<String> HOLIDAY_TYPES = Set.of("WEEKEND", "PUBLIC_HOLIDAY", "SUBSTITUTE_HOLIDAY", "TEMPORARY_HOLIDAY", "COMPANY_HOLIDAY", "CARRIER_HOLIDAY");
+    public static final Set<String> HOLIDAY_TYPES = Set.of("WEEKEND", "PUBLIC_HOLIDAY", "SUBSTITUTE_HOLIDAY", "TEMPORARY_HOLIDAY", "COMPANY_HOLIDAY", "COURIER_HOLIDAY");
     public static final Set<String> VENDOR_TYPES = Set.of("PG", "EASY_PAY", "IDENTITY_VERIFICATION", "COURIER", "NOTIFICATION", "AD_PLATFORM",
             "TAX_DOCUMENT_AGENCY", "CAPTCHA", "OTHER", "REPAIR_SHOP", "CONSULTATION_SOLUTION", "CALL_SYSTEM", "FILE_SCAN", "NON_SALE_ITEM_SUPPLIER",
             "PRODUCTION_SUPPLIER", "FORWARDER", "CUSTOMS_BROKER", "INSPECTION_AGENCY");
     private static final Pattern VENDOR_CD = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");
     private static final Pattern BRN = Pattern.compile("^\\d{3}-\\d{2}-\\d{5}$");
-    private static final List<String> CAL_FIELDS = List.of("businessDayYn", "shippingWorkYn", "carrierPickupYn", "holidayNm", "holidayTypeCd");
+    private static final List<String> CAL_FIELDS = List.of("businessDayYn", "shipmentWorkYn", "courierPickupYn", "holidayNm", "holidayTypeCd");
     private static final List<String> VENDOR_FIELDS = List.of("vendorTypeCd", "vendorNm", "businessRegistrationNo", "contractStartDt", "contractEndDt",
             "responsibleAdminUserId", "customerServicePhoneNo", "memoCn");
 
@@ -77,9 +77,9 @@ public class SystemMasterService {
         expect(cur, body);
         Map<String, Object> next = new LinkedHashMap<>();
         for (String k : CAL_FIELDS) next.put(k, body.containsKey(k) ? blank(body.get(k)) : cur.get(k));
-        for (String k : List.of("businessDayYn", "shippingWorkYn", "carrierPickupYn"))
+        for (String k : List.of("businessDayYn", "shipmentWorkYn", "courierPickupYn"))
             if (!"Y".equals(next.get(k)) && !"N".equals(next.get(k))) throw calInvalid(k + "는 Y 또는 N입니다.");
-        boolean allOpen = "Y".equals(next.get("businessDayYn")) && "Y".equals(next.get("shippingWorkYn")) && "Y".equals(next.get("carrierPickupYn"));
+        boolean allOpen = "Y".equals(next.get("businessDayYn")) && "Y".equals(next.get("shipmentWorkYn")) && "Y".equals(next.get("courierPickupYn"));
         if (allOpen) {
             next.put("holidayNm", null);   // 세 구분이 모두 Y인 날은 이름·구분이 없다 (SY-21 A)
             next.put("holidayTypeCd", null);
@@ -145,15 +145,15 @@ public class SystemMasterService {
     /** 사용 중지(새 연동에 쓰지 않음, 저장된 행은 그대로 가리킴). 사유 필수 (SY-20 A) */
     @Transactional
     public List<String> stopVendor(long adminUserId, long id, Map<String, Object> body) {
-        Object reason = blank(body.get("useStopReasonDesc"));
+        Object reason = blank(body.get("stopReasonCn"));
         if (reason == null || reason.toString().length() > 200) throw vendorInvalid("사용 중지 사유(200자 이내)가 필요합니다.");
         Map<String, Object> cur = lockVendor(id);
         expect(cur, body);
         if ("N".equals(cur.get("useYn"))) throw new BusinessException(ErrorCode.MASTER_CHANGED, "이미 사용 중지된 업체입니다.");
         Map<String, Object> next = new LinkedHashMap<>(cur);
         next.put("useYn", "N");
-        next.put("useStopReasonDesc", reason.toString());
-        return save(adminUserId, id, cur, next, List.of("useYn", "useStopReasonDesc"));
+        next.put("stopReasonCn", reason.toString());
+        return save(adminUserId, id, cur, next, List.of("useYn", "stopReasonCn"));
     }
 
     @Transactional
@@ -163,8 +163,8 @@ public class SystemMasterService {
         if ("Y".equals(cur.get("useYn"))) throw new BusinessException(ErrorCode.MASTER_CHANGED, "이미 사용 중인 업체입니다.");
         Map<String, Object> next = new LinkedHashMap<>(cur);
         next.put("useYn", "Y");
-        next.put("useStopReasonDesc", null);
-        return save(adminUserId, id, cur, next, List.of("useYn", "useStopReasonDesc"));
+        next.put("stopReasonCn", null);
+        return save(adminUserId, id, cur, next, List.of("useYn", "stopReasonCn"));
     }
 
     private Map<String, Object> lockVendor(long id) {

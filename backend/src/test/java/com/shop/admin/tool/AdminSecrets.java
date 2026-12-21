@@ -34,12 +34,12 @@ public final class AdminSecrets {
         String pwHash = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8().encode(pw);
         return java.util.List.of(
                 "INSERT INTO SYS_ADMIN_USER (LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC,"
-                        + " MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, LOGIN_FAIL_CNT, CREATED_BY_TYPE_CD, CREATED_BY)\n  VALUES ('"
+                        + " MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, PASSWORD_HASH, PASSWORD_CHANGED_AT, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, CREATED_BY_TYPE_CD, CREATED_BY)\n  VALUES ('"
                         + loginId + "', 'E00000001', '최고관리자', 'PENDING', NOW(6), X'" + enc + "', X'" + hash + "', '" + ver + "', '" + pwHash
                         + "', NOW(6), 0, 'SYSTEM', 'MANUAL');",
                 "SET @a = LAST_INSERT_ID();",
-                "INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
-                        + " SELECT @a, ROLE_ID, NOW(6), 'SYSTEM', 'MANUAL' FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'SUPER_ADMIN';",
+                "INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                        + " SELECT @a, ADMIN_ROLE_ID, NOW(6), 'SYSTEM', 'MANUAL' FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'SUPER_ADMIN';",
                 "INSERT INTO SYS_ADMIN_USER_SCOPE (ADMIN_USER_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
                         + " VALUES (@a, 'WAREHOUSE', 'Y', NOW(6), 'SYSTEM', 'MANUAL');");
     }

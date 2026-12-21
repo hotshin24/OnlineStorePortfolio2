@@ -33,7 +33,7 @@ final class PriceTimeline {
     }
 
     static boolean live(PriceRow r) {
-        if (r.withdrawnAt != null || r.endedAt != null) return false;
+        if (r.revokedAt != null || r.endedAt != null) return false;
         if (r.appliedAt != null) return true;
         return "REQUESTED".equals(r.requestStatusCd)
                 && List.of("NOT_REQUIRED", "APPROVED", "PENDING").contains(r.approvalStatusCd);

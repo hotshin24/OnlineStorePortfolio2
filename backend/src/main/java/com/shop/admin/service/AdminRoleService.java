@@ -42,7 +42,7 @@ public class AdminRoleService {
 
     public record RoleDetail(RoleRow role, List<Long> permissionIds) {}
 
-    public record PermissionsSaved(long roleId, List<Long> permissionIds, List<Long> added, List<Long> removed) {}
+    public record PermissionsSaved(long adminRoleId, List<Long> permissionIds, List<Long> added, List<Long> removed) {}
 
     public record Review(List<ReviewTarget> targets, int adminCnt, int piiHolderCnt, int isolationHolderCnt,
                          LocalDateTime lastReviewedAt, LocalDate nextDueDt) {}
@@ -64,10 +64,10 @@ public class AdminRoleService {
         return mapper.findRoles(now());
     }
 
-    public RoleDetail role(long roleId) {
-        RoleRow r = mapper.findRole(roleId, now());
-        if (r == null) throw notFound(roleId);
-        return new RoleDetail(r, mapper.findRolePermissionIds(roleId));
+    public RoleDetail role(long adminRoleId) {
+        RoleRow r = mapper.findRole(adminRoleId, now());
+        if (r == null) throw notFound(adminRoleId);
+        return new RoleDetail(r, mapper.findRolePermissionIds(adminRoleId));
     }
 
     public List<PermissionRow> permissions() {
@@ -93,7 +93,7 @@ public class AdminRoleService {
         r.roleDesc = desc;
         r.useStatusChangedAt = now;
         mapper.insertRole(r);
-        Hist h = hist("ROLE_CREATED", r.roleId, null, actorId, reason, reasonCn, now);
+        Hist h = hist("ROLE_CREATED", r.adminRoleId, null, actorId, reason, reasonCn, now);
         h.afterValueJson = AdminAccountService.json(map("ROLE_CD", cd, "ROLE_NM", nm, "USE_YN", "Y"));
         mapper.insertHist(h);
         r.useYn = "Y";
@@ -103,8 +103,8 @@ public class AdminRoleService {
 
     /** 이름·설명 수정. 바뀐 항목 이름을 돌려준다(작업 로그용). 바뀐 것이 없으면 400 */
     @Transactional
-    public List<String> updateInfo(long roleId, String roleNm, String roleDesc) {
-        RoleRow r = locked(roleId);
+    public List<String> updateInfo(long adminRoleId, String roleNm, String roleDesc) {
+        RoleRow r = locked(adminRoleId);
         String nm = roleNm == null ? r.roleNm : name(roleNm);
         String desc = roleDesc == null ? r.roleDesc : desc(roleDesc);
         List<String> changed = new ArrayList<>();
@@ -118,18 +118,18 @@ public class AdminRoleService {
     }
 
     @Transactional
-    public RoleRow stop(long actorId, long roleId, String reasonCd, String reasonCn) {
+    public RoleRow stop(long actorId, long adminRoleId, String reasonCd, String reasonCn) {
         LocalDateTime now = now();
         checkReason(reasonCd, reasonCn);
-        RoleRow r = locked(roleId);
+        RoleRow r = locked(adminRoleId);
         if (!"Y".equals(r.useYn)) throw state("이미 사용 중지된 역할입니다.");
-        if (mapper.holdsEffectively(actorId, roleId, now)) throw self();
-        int holders = mapper.countOpenHolders(roleId);
+        if (mapper.holdsEffectively(actorId, adminRoleId, now)) throw self();
+        int holders = mapper.countOpenHolders(adminRoleId);
         if (holders > 0) throw new BusinessException(ErrorCode.ADMIN_ROLE_IN_USE, "회수되지 않은 보유자 " + holders + "명이 있어 사용 중지할 수 없습니다.");
         r.useYn = "N";
         r.useStatusChangedAt = now;
         mapper.updateRoleUse(r);
-        Hist h = hist("ROLE_STOPPED", roleId, null, actorId, reasonCd, reasonCn, now);
+        Hist h = hist("ROLE_STOPPED", adminRoleId, null, actorId, reasonCd, reasonCn, now);
         h.beforeValueJson = AdminAccountService.json(map("USE_YN", "Y"));
         h.afterValueJson = AdminAccountService.json(map("USE_YN", "N"));
         mapper.insertHist(h);
@@ -138,16 +138,16 @@ public class AdminRoleService {
 
     /** 재개: 권한 변경 이력 ROLE_RESUMED 1행 (관리자 AD-52 A). 사유를 주지 않으면 권한 구조 변경 */
     @Transactional
-    public RoleRow resume(long actorId, long roleId, String reasonCd, String reasonCn) {
+    public RoleRow resume(long actorId, long adminRoleId, String reasonCd, String reasonCn) {
         LocalDateTime now = now();
         String reason = reasonCd == null ? "PERMISSION_STRUCTURE_CHANGED" : reasonCd;
         checkReason(reason, reasonCn);
-        RoleRow r = locked(roleId);
+        RoleRow r = locked(adminRoleId);
         if ("Y".equals(r.useYn)) throw state("사용 중인 역할입니다.");
         r.useYn = "Y";
         r.useStatusChangedAt = now;
         mapper.updateRoleUse(r);
-        Hist h = hist("ROLE_RESUMED", roleId, null, actorId, reason, reasonCn, now);
+        Hist h = hist("ROLE_RESUMED", adminRoleId, null, actorId, reason, reasonCn, now);
         h.beforeValueJson = AdminAccountService.json(map("USE_YN", "N"));
         h.afterValueJson = AdminAccountService.json(map("USE_YN", "Y"));
         mapper.insertHist(h);
@@ -157,15 +157,15 @@ public class AdminRoleService {
     // ------------------------------------------------------------------ 역할별 권한 (IM-446 A)
 
     @Transactional
-    public PermissionsSaved savePermissions(long actorId, long roleId, List<Long> permissionIds, String reasonCd, String reasonCn) {
+    public PermissionsSaved savePermissions(long actorId, long adminRoleId, List<Long> permissionIds, String reasonCd, String reasonCn) {
         LocalDateTime now = now();
         if (permissionIds == null) throw invalid("권한 ID 목록이 필요합니다(빈 목록이면 모두 뺌).");
         String reason = reasonCd == null ? "PERMISSION_STRUCTURE_CHANGED" : reasonCd;
         checkReason(reason, reasonCn);
-        RoleRow r = locked(roleId);
+        RoleRow r = locked(adminRoleId);
         if (!"Y".equals(r.useYn)) throw state("사용 중지된 역할의 권한은 바꿀 수 없습니다.");
-        if (mapper.holdsEffectively(actorId, roleId, now)) throw self();
-        Map<Long, PermissionRow> all = mapper.findPermissions().stream().collect(Collectors.toMap(p -> p.permissionId, p -> p));
+        if (mapper.holdsEffectively(actorId, adminRoleId, now)) throw self();
+        Map<Long, PermissionRow> all = mapper.findPermissions().stream().collect(Collectors.toMap(p -> p.adminPermissionId, p -> p));
         TreeSet<Long> want = new TreeSet<>(permissionIds);
         for (Long id : want) if (!all.containsKey(id)) throw invalid("없는 권한 ID: " + id);
         Set<String> readMenus = want.stream().map(all::get).filter(p -> "READ".equals(p.permissionActionCd)).map(p -> p.menuCd).collect(Collectors.toSet());
@@ -174,18 +174,18 @@ public class AdminRoleService {
             if (!"READ".equals(p.permissionActionCd) && !readMenus.contains(p.menuCd))
                 throw invalid(p.menuCd + "의 " + p.permissionActionCd + "를 주려면 같은 메뉴의 조회(READ)도 있어야 합니다.");
         }
-        TreeSet<Long> have = new TreeSet<>(mapper.findRolePermissionIds(roleId));
+        TreeSet<Long> have = new TreeSet<>(mapper.findRolePermissionIds(adminRoleId));
         List<Long> added = want.stream().filter(id -> !have.contains(id)).toList();
         List<Long> removed = have.stream().filter(id -> !want.contains(id)).toList();
         for (Long id : removed) {
-            mapper.deleteRolePermission(roleId, id);
-            mapper.insertHist(hist("ROLE_PERMISSION_REMOVED", roleId, id, actorId, reason, reasonCn, now));
+            mapper.deleteRolePermission(adminRoleId, id);
+            mapper.insertHist(hist("ROLE_PERMISSION_REMOVED", adminRoleId, id, actorId, reason, reasonCn, now));
         }
         for (Long id : added) {
-            mapper.insertRolePermission(new RolePermission(roleId, id));
-            mapper.insertHist(hist("ROLE_PERMISSION_ADDED", roleId, id, actorId, reason, reasonCn, now));
+            mapper.insertRolePermission(new RolePermission(adminRoleId, id));
+            mapper.insertHist(hist("ROLE_PERMISSION_ADDED", adminRoleId, id, actorId, reason, reasonCn, now));
         }
-        return new PermissionsSaved(roleId, List.copyOf(want), added, removed);
+        return new PermissionsSaved(adminRoleId, List.copyOf(want), added, removed);
     }
 
     // ------------------------------------------------------------------ 정기 점검 (IM-447 A)
@@ -202,20 +202,20 @@ public class AdminRoleService {
 
     // ------------------------------------------------------------------ 도우미
 
-    private RoleRow locked(long roleId) {
-        RoleRow r = mapper.lockRole(roleId);
-        if (r == null) throw notFound(roleId);
+    private RoleRow locked(long adminRoleId) {
+        RoleRow r = mapper.lockRole(adminRoleId);
+        if (r == null) throw notFound(adminRoleId);
         return r;
     }
 
-    private Hist hist(String type, long roleId, Long permissionId, long actorId, String reasonCd, String reasonCn, LocalDateTime now) {
+    private Hist hist(String type, long adminRoleId, Long adminPermissionId, long actorId, String reasonCd, String reasonCn, LocalDateTime now) {
         Hist h = new Hist();
-        h.permissionChangeTypeCd = type;
+        h.accessRightChangeTypeCd = type;
         h.processedAt = now;
-        h.roleId = roleId;
-        h.permissionId = permissionId;
-        h.permissionChangeReasonCd = reasonCd;
-        h.permissionChangeReasonCn = reasonCn == null || reasonCn.isBlank() ? null : reasonCn.trim();
+        h.adminRoleId = adminRoleId;
+        h.adminPermissionId = adminPermissionId;
+        h.accessRightChangeReasonCd = reasonCd;
+        h.accessRightChangeReasonCn = reasonCn == null || reasonCn.isBlank() ? null : reasonCn.trim();
         h.processedByAdminUserId = actorId;
         return h;
     }
@@ -252,8 +252,8 @@ public class AdminRoleService {
         return new BusinessException(ErrorCode.ADMIN_ACCOUNT_STATE, m);
     }
 
-    private static BusinessException notFound(long roleId) {
-        return new BusinessException(ErrorCode.ADMIN_ROLE_NOT_FOUND, "역할 " + roleId + "이 없습니다.");
+    private static BusinessException notFound(long adminRoleId) {
+        return new BusinessException(ErrorCode.ADMIN_ROLE_NOT_FOUND, "역할 " + adminRoleId + "이 없습니다.");
     }
 
     private static BusinessException self() {

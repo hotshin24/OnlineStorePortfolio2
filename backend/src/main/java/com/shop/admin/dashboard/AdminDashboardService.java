@@ -153,7 +153,7 @@ public class AdminDashboardService {
         boolean pay = c.can("PAY_PAYMENT");
         Map<String, Object> today = nums(mapper.orderSales(c.dayStart(), c.tomorrow()));
         Map<String, Object> month = nums(mapper.orderSales(c.today().withDayOfMonth(1).atStartOfDay(), c.tomorrow()));
-        if (!pay) for (Map<String, Object> m : List.of(today, month)) { m.remove("refundAmt"); m.remove("refundCnt"); }
+        if (!pay) for (Map<String, Object> m : List.of(today, month)) { m.remove("refundAmt"); m.remove("refundRequestCompletedCnt"); }
         out.put("sales", Map.of("today", today, "month", month, "monthFrom", c.today().withDayOfMonth(1)));
 
         // 목록이 한 번에 여는 최근 92일과 같은 범위 (화면 링크 from = since)
@@ -176,13 +176,13 @@ public class AdminDashboardService {
         Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.tomorrow()));
         done.put("CUSTOMER_CANCELED", hist.get("customerCanceledCnt"));
         done.put("RETURNED", hist.get("returnedCnt"));
-        if (pay) done.put("REFUND_COMPLETED", today.get("refundCnt"));
+        if (pay) done.put("REFUND_COMPLETED", today.get("refundRequestCompletedCnt"));
         out.put("done", done);
 
         List<Map<String, Object>> trend = fillDays(c.today().minusDays(TREND_DAYS - 1), c.today(),
                 mapper.orderTrend(c.today().minusDays(TREND_DAYS - 1).atStartOfDay(), c.tomorrow()),
-                List.of("orderAmt", "orderCnt", "paidAmt", "paidCnt", "refundAmt", "refundCnt"));
-        if (!pay) for (Map<String, Object> r : trend) { r.remove("refundAmt"); r.remove("refundCnt"); }
+                List.of("orderAmt", "orderCnt", "paidAmt", "paidCnt", "refundAmt", "refundRequestCompletedCnt"));
+        if (!pay) for (Map<String, Object> r : trend) { r.remove("refundAmt"); r.remove("refundRequestCompletedCnt"); }
         out.put("trend", trend);
         return out;
     }
@@ -202,7 +202,7 @@ public class AdminDashboardService {
         out.put("status", status);
 
         Map<String, Object> todo = new LinkedHashMap<>();
-        for (String rs : List.of("INSPECTION_REQUESTED", "MODIFICATION_REQUESTED", "REJECTED", "DRAFT"))
+        for (String rs : List.of("REVIEW_REQUESTED", "MODIFICATION_REQUESTED", "REJECTED", "DRAFT"))
             todo.put(rs, cnt.apply(new StyleAdminService.Search(null, null, null, rs, null, null, null)));
         todo.put("MEDIA_PENDING", mapper.mediaPending(c.adminUserId, c.now));
         if (c.can("PRD_PRICE_CHANGE")) {
@@ -353,7 +353,7 @@ public class AdminDashboardService {
             long[] v = byDay.computeIfAbsent((LocalDate) r.get("salesDt"), k -> new long[4]);
             v[0] += lng(r.get("netSalesAmt"));
             v[1] += lng(r.get("paidAmt"));
-            v[2] += lng(r.get("cancelRefundAmt"));
+            v[2] += lng(r.get("refundTotalAmt"));
             v[3] += lng(r.get("paidOrderCnt"));
         }
         long[] t = byDay.getOrDefault(today, new long[4]);

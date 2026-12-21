@@ -3,7 +3,7 @@ package com.shop.admin.service;
 import com.shop.admin.AdminPolicy;
 import com.shop.admin.domain.AdminSessionRow;
 import com.shop.admin.domain.AdminUserRow;
-import com.shop.admin.domain.PermissionChangeHistRow;
+import com.shop.admin.domain.AccessRightChangeHistRow;
 import com.shop.admin.domain.VerificationCodeRow;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.admin.service.AccessLogWriter.Request;
@@ -231,16 +231,16 @@ public class AdminAuthService {
     /** 실패 1회. 기준에 닿아 잠기면 열린 세션을 끊고 권한 변경 이력(자동 잠금, 처리 관리자 NULL)을 남긴다. 잠겼으면 true */
     private boolean fail(AdminUserRow u, LocalDateTime now) {
         mapper.recordFailure(u, props.loginFailLimit(), now);
-        if (u.loginFailCnt + 1 < props.loginFailLimit()) return false;
+        if (u.consecutiveAuthenticationFailureCnt + 1 < props.loginFailLimit()) return false;
         AdminSessionRow audit = new AdminSessionRow();
         mapper.endOpenSessions(u.adminUserId, "ACCOUNT_DEACTIVATED", now, audit);
-        PermissionChangeHistRow h = new PermissionChangeHistRow();
-        h.permissionChangeTypeCd = "ACCOUNT_LOCKED";
+        AccessRightChangeHistRow h = new AccessRightChangeHistRow();
+        h.accessRightChangeTypeCd = "ACCOUNT_LOCKED";
         h.processedAt = now;
         h.targetAdminUserId = u.adminUserId;
         h.beforeValueJson = "{\"status\": \"" + u.adminUserStatusCd + "\"}";
-        h.afterValueJson = "{\"status\": \"LOCKED\", \"lockReason\": \"LOGIN_FAIL_EXCEEDED\"}";
-        h.permissionChangeReasonCd = "LOGIN_FAIL_EXCEEDED";
+        h.afterValueJson = "{\"status\": \"LOCKED\", \"lockReason\": \"FAILED_ATTEMPT_LIMIT\"}";
+        h.accessRightChangeReasonCd = "FAILED_ATTEMPT_LIMIT";
         mapper.insertPermissionChangeHist(h);
         return true;
     }

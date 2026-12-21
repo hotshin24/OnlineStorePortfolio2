@@ -187,7 +187,7 @@ public class PaymentBatchService {
             if (!"UNKNOWN".equals(p.paymentStatusCd)) return Outcome.SKIPPED;   // 다른 경로(웹훅 등)가 먼저 확정
             if (err == null) {
                 payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
-                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusVal);
+                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusRawVal);
                 ctx.count("UNKNOWN".equals(p.paymentStatusCd) ? "still_unknown" : "confirmed_" + p.paymentStatusCd.toLowerCase());
                 return Outcome.SUCCESS;
             }

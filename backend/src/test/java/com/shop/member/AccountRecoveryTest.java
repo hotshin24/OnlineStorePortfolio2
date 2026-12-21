@@ -156,12 +156,12 @@ class AccountRecoveryTest {
     }
 
     private int liveTokens(long id) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REVOKED_AT IS NULL",
+        return jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL",
                 Integer.class, id);
     }
 
     private void lock(Member m) {
-        jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAIL_CNT = 5, LOGIN_LOCKED_AT = NOW(6) WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'EMAIL'", m.id());
+        jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET CONSECUTIVE_LOGIN_FAILURE_CNT = 5, LOGIN_LOCKED_AT = NOW(6) WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'EMAIL'", m.id());
     }
 
     /** 재설정 메일을 보내고 링크의 토큰을 가짜 업체 호출에서 꺼낸다 */
@@ -192,8 +192,8 @@ class AccountRecoveryTest {
         assertThat((Boolean) JsonPath.read(r.getResponse().getContentAsString(), "$.found")).isTrue();
         assertThat((String) JsonPath.read(r.getResponse().getContentAsString(), "$.maskedEmail")).startsWith(m.email().substring(0, 2)).contains("***");
         assertThat(r.getResponse().getCookie("SHOP_IDV").getMaxAge()).isZero();
-        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM MBR_EXTERNAL_AUTHENTICATION_LOG WHERE VERIFICATION_PURPOSE_CD = 'FIND_EMAIL' AND MEMBER_ID = ?", m.id());
-        assertThat(log.get("USED_AT")).isNotNull();
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM MBR_EXTERNAL_IDENTITY_LOG WHERE VERIFICATION_PURPOSE_CD = 'FIND_EMAIL' AND MEMBER_ID = ?", m.id());
+        assertThat(log.get("VERIFICATION_RESULT_USED_AT")).isNotNull();
         assertThat(code(postJson("/api/members/account/find-email", null, c))).isEqualTo("IDENTITY_VERIFICATION_INVALID");   // 한 번만
 
         MvcResult none = postJson("/api/members/account/find-email", null, verify("FIND_EMAIL", person("CI-" + UUID.randomUUID(), newPhone(), "없음"), null));
@@ -235,9 +235,9 @@ class AccountRecoveryTest {
         acc = emailAccount(m.id());
         assertThat(acc.get("PASSWORD_RESET_TOKEN_HASH")).isNull();
         assertThat(acc.get("LOGIN_LOCKED_AT")).isNotNull();   // 링크로는 잠금이 풀리지 않음 (C-296 B)
-        assertThat(acc.get("CONSECUTIVE_LOGIN_FAIL_CNT")).isEqualTo(0);
+        assertThat(acc.get("CONSECUTIVE_LOGIN_FAILURE_CNT")).isEqualTo(0);
         assertThat(liveTokens(m.id())).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND REVOCATION_REASON_CD = 'PASSWORD_RESET'", Integer.class, m.id()))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND REFRESH_TOKEN_REVOCATION_REASON_CD = 'PASSWORD_RESET'", Integer.class, m.id()))
                 .isEqualTo(1);
         assertThat(code(login(m.email(), "knit2026"))).isEqualTo("LOGIN_LOCKED");
         assertThat(code(postJson("/api/members/account/password-reset/link/confirm", "{\"token\":\"" + token + "\",\"newPassword\":\"knit2027\"}", null)))
@@ -314,11 +314,11 @@ class AccountRecoveryTest {
         Member m = newMember();
         assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{}").getResponse().getStatus()).isEqualTo(400);   // 비밀번호 필수
         assertThat(code(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"wrong-pass1\"}"))).isEqualTo("PASSWORD_MISMATCH");
-        assertThat(emailAccount(m.id()).get("CONSECUTIVE_LOGIN_FAIL_CNT")).isEqualTo(1);
+        assertThat(emailAccount(m.id()).get("CONSECUTIVE_LOGIN_FAILURE_CNT")).isEqualTo(1);
         MvcResult ok = call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\"}");
         assertThat(ok.getResponse().getStatus()).isEqualTo(200);
         assertThat((Integer) JsonPath.read(ok.getResponse().getContentAsString(), "$.pendingTransactionCnt")).isZero();
-        assertThat(emailAccount(m.id()).get("CONSECUTIVE_LOGIN_FAIL_CNT")).isEqualTo(0);
+        assertThat(emailAccount(m.id()).get("CONSECUTIVE_LOGIN_FAILURE_CNT")).isEqualTo(0);
 
         Member n = newMember();
         for (int i = 0; i < 4; i++) call(post("/api/members/me/withdrawal"), n.access(), "{\"password\":\"wrong-pass1\"}");
@@ -378,7 +378,7 @@ class AccountRecoveryTest {
         assertThat(ad.get("MOBILE_PHONE_NUMBER_HASH")).isNull();
         assertThat(ad.get("MOBILE_CARRIER_CD")).isNull();
         assertThat(ad.get("IDENTITY_REVERIFICATION_REQUIRED_YN")).isEqualTo("Y");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER_DETAIL' AND TARGET_ID = ?"
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER_DETAIL' AND TARGET_ROW_ID = ?"
                 + " AND CREATED_BY_TYPE_CD = 'SYSTEM'", Integer.class, a.id())).isEqualTo(1);
 
         // a: 로그인 응답에 재인증 표시, 다른 기능은 403, 내 정보는 열림, 재인증하면 풀림
@@ -410,7 +410,7 @@ class AccountRecoveryTest {
         assertThat(jdbc.queryForObject("SELECT MOBILE_PHONE_NUMBER_HASH FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", byte[].class, m.id())).isNotNull();
         // 내 정보의 비밀번호 변경 안내 표시 (IM-513 A): 안내 일자가 오늘 이후면 false, 지났으면 true
         assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isFalse();
-        jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_CHANGE_NEXT_NOTICE_DT = '2000-01-01' WHERE MEMBER_ID = ?", m.id());
+        jdbc.update("UPDATE MBR_LOGIN_ACCOUNT SET NEXT_PASSWORD_CHANGE_NOTICE_DT = '2000-01-01' WHERE MEMBER_ID = ?", m.id());
         assertThat((Boolean) JsonPath.read(call(get("/api/members/me"), m.access(), null).getResponse().getContentAsString(), "$.passwordChangeNoticeDue")).isTrue();
     }
 

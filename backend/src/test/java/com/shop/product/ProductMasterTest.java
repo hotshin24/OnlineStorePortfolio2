@@ -63,14 +63,14 @@ class ProductMasterTest {
                     + " AND EXTRA NOT LIKE '%GENERATED%' ORDER BY ORDINAL_POSITION", String.class, t));
             saved.put(t, jdbc.queryForList("SELECT " + String.join(", ", cols.get(t)) + " FROM " + t));
         }
-        maxReserved = max("RESERVED_KEY_ID", "SYS_RESERVED_KEY");
+        maxReserved = max("RETIRED_KEY_ID", "SYS_RETIRED_KEY");
         maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         maxHist = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
     }
 
     @AfterEach
     void restore() {
-        jdbc.update("DELETE FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_ID > ?", maxReserved);
+        jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_ID > ?", maxReserved);
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ?", maxHist);
         for (String t : TABLES) {
@@ -101,25 +101,25 @@ class ProductMasterTest {
     @Test
     @DisplayName("브랜드: 새 브랜드는 전체 범위만·라인은 상위 범위, 새 행은 사용 시작 전, 고시 기본값 채우면 개정 번호, 모두 채워야 열림, 라인이 있으면 상위 중지 409, 공개된 경로 키 409")
     void brandFlow() {
-        code(() -> as(MD, () -> masters.createBrand(MD, body("brandCd", "QA", "brandKindCd", "BRAND", "brandNm", "큐에이", "brandEnglishNm", "QA"))),
+        code(() -> as(MD, () -> masters.createBrand(MD, body("brandCd", "QA", "brandTypeCd", "BRAND", "brandNm", "큐에이", "brandEnglishNm", "QA"))),
                 ErrorCode.ADMIN_SCOPE_DENIED);
-        long qa = as(ROOT, () -> masters.createBrand(ROOT, body("brandCd", "QA", "brandKindCd", "BRAND", "brandNm", "큐에이", "brandEnglishNm", "QA")));
+        long qa = as(ROOT, () -> masters.createBrand(ROOT, body("brandCd", "QA", "brandTypeCd", "BRAND", "brandNm", "큐에이", "brandEnglishNm", "QA")));
         assertThat(row("PRD_BRAND", "BRAND_ID", qa)).containsEntry("USE_YN", "N").containsEntry("BRAND_STOP_REASON_CD", "PREPARING");
-        code(() -> as(OTHER_MD, () -> masters.createBrand(OTHER_MD, body("brandCd", "MWX", "brandKindCd", "LINE", "parentBrandId", 1, "brandNm", "엑스", "brandEnglishNm", "X"))),
+        code(() -> as(OTHER_MD, () -> masters.createBrand(OTHER_MD, body("brandCd", "MWX", "brandTypeCd", "LINE", "parentBrandId", 1, "brandNm", "엑스", "brandEnglishNm", "X"))),
                 ErrorCode.ADMIN_SCOPE_DENIED);
-        long line = as(MD, () -> masters.createBrand(MD, body("brandCd", "MWX", "brandKindCd", "LINE", "parentBrandId", 1, "brandNm", "엑스",
+        long line = as(MD, () -> masters.createBrand(MD, body("brandCd", "MWX", "brandTypeCd", "LINE", "parentBrandId", 1, "brandNm", "엑스",
                 "brandEnglishNm", "MW X", "brandSlugVal", "mw-x")));
         // 고시 기본값이 없으면 열 수 없음
         code(() -> as(MD, () -> { masters.resumeBrand(MD, line, body("expectUpdatedAt", null)); return 0; }), ErrorCode.MASTER_STATE_CONFLICT);
         as(MD, () -> { masters.updateBrand(MD, line, body("expectUpdatedAt", null, "qualityAssuranceStandardCn", "소비자분쟁해결기준",
                 "afterServiceManagerNm", "고객센터", "afterServicePhoneNo", "1588-0000", "brandSlugVal", "mw-ex")); return 0; });
         Map<String, Object> b1 = row("PRD_BRAND", "BRAND_ID", line);
-        assertThat(b1).containsEntry("NOTICE_DEFAULT_VERSION_NO", 1).containsEntry("BRAND_SLUG_VAL", "mw-ex");
+        assertThat(b1).containsEntry("NOTICE_DEFAULT_VER", 1).containsEntry("BRAND_SLUG_VAL", "mw-ex");
         assertThat(b1.get("NOTICE_DEFAULT_CHANGED_AT")).isNotNull();
         // 옛 수정 일시로 저장 409, 고시 하나를 바꾸면 개정 2와 데이터 변경 로그
         code(() -> as(MD, () -> { masters.updateBrand(MD, line, body("expectUpdatedAt", null, "brandNm", "엑스2")); return 0; }), ErrorCode.MASTER_CHANGED);
         as(MD, () -> { masters.updateBrand(MD, line, body("expectUpdatedAt", b1.get("UPDATED_AT").toString(), "afterServicePhoneNo", "1588-1111")); return 0; });
-        assertThat(row("PRD_BRAND", "BRAND_ID", line)).containsEntry("NOTICE_DEFAULT_VERSION_NO", 2);
+        assertThat(row("PRD_BRAND", "BRAND_ID", line)).containsEntry("NOTICE_DEFAULT_VER", 2);
         assertThat(changeLogs("PRD_BRAND", line)).anySatisfy(s -> assertThat(s).contains("AFTER_SERVICE_PHONE_NO"));
         as(MD, () -> { masters.resumeBrand(MD, line, expect("PRD_BRAND", "BRAND_ID", line)); return 0; });
         assertThat(row("PRD_BRAND", "BRAND_ID", line)).containsEntry("USE_YN", "Y").containsEntry("BRAND_STOP_REASON_CD", null);
@@ -138,16 +138,16 @@ class ProductMasterTest {
     void brandNoticeRefreshesDisplayVersion() {
         // 표시 버전 행을 손으로 되돌리기 어려워(진행 중 버전 UK·종료 CHECK) 본문을 한 트랜잭션에서 돌리고 되돌린다. 서비스 트랜잭션은 이 트랜잭션에 합류한다
         new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(tx -> {
-            long maxDh = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+            long maxDh = max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST");
             int published = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE WHERE BRAND_ID = 1 AND FIRST_DISPLAYED_AT IS NOT NULL", Integer.class);
             assertThat(published).isPositive();
             as(MD, () -> { masters.updateBrand(MD, 1, merge(expect("PRD_BRAND", "BRAND_ID", 1), body("afterServicePhoneNo", "1588-7777"))); return 0; });
-            List<Map<String, Object>> added = jdbc.queryForList("SELECT h.DISPLAY_CHANGE_REASON_CD, s.BRAND_ID FROM PRD_DISPLAY_CONTENT_HIST h JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID"
-                    + " WHERE h.DISPLAY_CONTENT_HIST_ID > ?", maxDh);
+            List<Map<String, Object>> added = jdbc.queryForList("SELECT h.DISPLAY_CHANGE_REASON_CD, s.BRAND_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST h JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID"
+                    + " WHERE h.STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxDh);
             assertThat(added).isNotEmpty().allSatisfy(r -> assertThat(r).containsEntry("DISPLAY_CHANGE_REASON_CD", "SOURCE_VALUE_CHANGED").containsEntry("BRAND_ID", 1L));
-            long after = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+            long after = max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST");
             as(MD, () -> { masters.updateBrand(MD, 1, merge(expect("PRD_BRAND", "BRAND_ID", 1), body("brandTaglineCn", "고시와 무관"))); return 0; });
-            assertThat(max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST")).isEqualTo(after);   // 고시가 아닌 칸만 바꾸면 새 버전 없음
+            assertThat(max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST")).isEqualTo(after);   // 고시가 아닌 칸만 바꾸면 새 버전 없음
             tx.setRollbackOnly();
         });
     }
@@ -179,7 +179,7 @@ class ProductMasterTest {
         as(MD, () -> masters.transitSeason(MD, s, merge(expect("PRD_SEASON", "SEASON_ID", s),
                 body("toStatusCd", "CLOSED", "endReasonCd", "EARLY_CLOSE", "endReasonCn", "판매 부진"))));
         assertThat(row("PRD_SEASON", "SEASON_ID", s)).containsEntry("USE_YN", "N").containsEntry("SEASON_END_REASON_CD", "EARLY_CLOSE");
-        assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_SEASON' AND TARGET_ID = ?"
+        assertThat(jdbc.queryForList("SELECT CONCAT(BEFORE_STATUS_CD, '>', AFTER_STATUS_CD) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_SEASON' AND TARGET_ROW_ID = ?"
                 + " ORDER BY STATUS_HIST_ID", String.class, s)).containsExactly("PLANNING>OPERATING", "OPERATING>CLOSING", "CLOSING>CLOSED");
         code(() -> as(MD, () -> { masters.updateSeason(MD, s, merge(expect("PRD_SEASON", "SEASON_ID", s), body("releasePlanCn", "늦은 메모"))); return 0; }),
                 ErrorCode.MASTER_STATE_CONFLICT);
@@ -188,8 +188,8 @@ class ProductMasterTest {
         // 같은 약어는 다시 만들 수 없음(UK), 스타일이 없는 기획 중 시즌은 기획 취소
         long c = as(MD, () -> masters.createSeason(MD, body("seasonYearVal", 2028, "seasonTypeCd", "FW", "seasonNm", "2028 가을겨울",
                 "seasonStartDt", "2028-08-01", "seasonEndDt", "2029-01-31")));
-        as(MD, () -> masters.transitSeason(MD, c, merge(expect("PRD_SEASON", "SEASON_ID", c), body("toStatusCd", "CANCELLED", "endReasonCd", "PLAN_CANCELLED"))));
-        assertThat(row("PRD_SEASON", "SEASON_ID", c)).containsEntry("SEASON_STATUS_CD", "CANCELLED").containsEntry("USE_YN", "N");
+        as(MD, () -> masters.transitSeason(MD, c, merge(expect("PRD_SEASON", "SEASON_ID", c), body("toStatusCd", "CANCELED", "endReasonCd", "PLAN_CANCELED"))));
+        assertThat(row("PRD_SEASON", "SEASON_ID", c)).containsEntry("SEASON_STATUS_CD", "CANCELED").containsEntry("USE_YN", "N");
     }
 
     // ---------------------------------------------------------------- 관리 분류
@@ -225,21 +225,21 @@ class ProductMasterTest {
     @DisplayName("컬러: 이름·별칭 겹침 400(대소문자·공백 무시), 자기 승인 409, 다른 관리자 승인, 첫 사용 전 코드 변경은 옛 코드 재사용 금지, 표준 개정, 중지·재개, 반려는 삭제")
     void colorFlow() {
         long wine = as(MD, () -> masters.createColor(MD, body("colorCd", "WI", "colorNm", "와인", "colorEnglishNm", "Wine", "colorFamilyCd", "RED",
-                "colorSearchAliasesJson", List.of("Wine Red"))));
+                "colorSearchAliasJson", List.of("Wine Red"))));
         code(() -> as(MD, () -> masters.createColor(MD, body("colorCd", "WR", "colorNm", "와인 레드", "colorEnglishNm", "Wine Red", "colorFamilyCd", "RED",
-                "colorSearchAliasesJson", List.of(" wine red ")))), ErrorCode.COLOR_NAME_DUPLICATE);
+                "colorSearchAliasJson", List.of(" wine red ")))), ErrorCode.COLOR_NAME_DUPLICATE);
         code(() -> as(MD, () -> masters.createColor(MD, body("colorCd", "BW", "colorNm", "블랙", "colorEnglishNm", "Black 2", "colorFamilyCd", "BLACK"))),
                 ErrorCode.COLOR_NAME_DUPLICATE);   // 표준 이름
         code(() -> as(MD, () -> { masters.approveColor(MD, wine, expect("PRD_COLOR", "COLOR_ID", wine)); return 0; }), ErrorCode.MASTER_SELF_APPROVAL);
         as(MD, () -> { masters.updateColor(MD, wine, merge(expect("PRD_COLOR", "COLOR_ID", wine), body("colorCd", "WN"))); return 0; });
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'COLOR_CD' AND RESERVED_KEY_VAL = 'WI'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'COLOR_CD' AND RETIRED_KEY_VAL = 'WI'", Integer.class)).isEqualTo(1);
         code(() -> as(MD, () -> masters.createColor(MD, body("colorCd", "WI", "colorNm", "와인2", "colorEnglishNm", "Wine 2", "colorFamilyCd", "RED"))),
                 ErrorCode.MASTER_STATE_CONFLICT);
         as(ROOT, () -> { masters.approveColor(ROOT, wine, expect("PRD_COLOR", "COLOR_ID", wine)); return 0; });
         assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("USE_YN", "Y").containsEntry("COLOR_APPROVED_BY_ADMIN_USER_ID", ROOT)
                 .containsEntry("COLOR_STOP_REASON_CD", null);
         as(MD, () -> { masters.updateColor(MD, wine, merge(expect("PRD_COLOR", "COLOR_ID", wine), body("colorHexVal", "#6D1F2B"))); return 0; });
-        assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("COLOR_STANDARD_VERSION_NO", 2);
+        assertThat(row("PRD_COLOR", "COLOR_ID", wine)).containsEntry("COLOR_STANDARD_VER", 2);
         assertThat(changeLogs("PRD_COLOR", wine)).anySatisfy(x -> assertThat(x).contains("COLOR_HEX_VAL"));
         code(() -> as(MD, () -> { masters.stopColor(MD, wine, merge(expect("PRD_COLOR", "COLOR_ID", wine), body("stopReasonCd", "DUPLICATE_MERGED"))); return 0; }),
                 ErrorCode.INVALID_REQUEST);
@@ -252,7 +252,7 @@ class ProductMasterTest {
         // 반려: 초안 삭제, 코드는 재사용 금지
         as(ROOT, () -> masters.rejectColor(ROOT, 8, expect("PRD_COLOR", "COLOR_ID", 8)));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_COLOR WHERE COLOR_ID = 8", Integer.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT RESERVE_REASON_CD FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = 'COLOR_CD' AND RESERVED_KEY_VAL = 'BY'",
+        assertThat(jdbc.queryForObject("SELECT RETIREMENT_REASON_CD FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'COLOR_CD' AND RETIRED_KEY_VAL = 'BY'",
                 String.class)).isEqualTo("PRE_APPROVAL_DELETE");
     }
 
@@ -322,7 +322,7 @@ class ProductMasterTest {
     }
 
     private List<String> changeLogs(String t, long id) {
-        return jdbc.queryForList("SELECT CHANGED_COLUMN_JSON FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? AND TARGET_TABLE_NM = ? AND TARGET_ID = ?",
+        return jdbc.queryForList("SELECT CHANGED_COLUMN_JSON FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? AND TARGET_TABLE_NM = ? AND TARGET_ROW_ID = ?",
                 String.class, maxChange, t, id);
     }
 

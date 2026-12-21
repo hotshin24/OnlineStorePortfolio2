@@ -121,7 +121,7 @@ class StyleRevisionMediaTest {
         maxMedia = max("STYLE_MEDIA_ID", "PRD_STYLE_MEDIA");
         maxColor = max("STYLE_COLOR_ID", "PRD_STYLE_COLOR");
         maxSku = max("SKU_ID", "PRD_SKU");
-        maxHist = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+        maxHist = max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST");
         maxStatus = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         maxPrice = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -130,7 +130,7 @@ class StyleRevisionMediaTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         savedColors = jdbc.queryForList("SELECT COLOR_ID, FIRST_USED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM PRD_COLOR");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 9, 12, 21)");
     }
 
@@ -140,7 +140,7 @@ class StyleRevisionMediaTest {
         jdbc.execute((ConnectionCallback<Object>) con -> {
             try (Statement s = con.createStatement()) {
                 s.execute("SET FOREIGN_KEY_CHECKS = 0");
-                s.execute("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID > " + maxHist);
+                s.execute("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > " + maxHist);
                 s.execute("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > " + maxPrice);
                 s.execute("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > " + maxReq);
                 s.execute("DELETE FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID > " + maxMedia);
@@ -164,9 +164,9 @@ class StyleRevisionMediaTest {
             jdbc.update("UPDATE PRD_COLOR SET FIRST_USED_AT = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE COLOR_ID = ?",
                     r.get("FIRST_USED_AT"), r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("COLOR_ID"));
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?, LAST_LOGIN_FAIL_AT = ?,"
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, LAST_AUTHENTICATION_FAILED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_LOGIN_FAIL_AT"),
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -178,10 +178,10 @@ class StyleRevisionMediaTest {
         long id = publishedStyle();
         Map<String, Object> name1 = open(id, null, "PRODUCT_NAME");
         // 승인 뒤 기본 정보: 판매 종료는 바로, 상품명은 409 (IM-191 A)
-        long rv = l(style(id).get("ROW_VERSION_NO"));
+        long rv = l(style(id).get("ROW_VER"));
         as(MD, () -> styles.updateBasic(MD, id, rv, basicOf(id, "울 카디건", SALE, NOW.plusMonths(3))));
         assertThat(style(id).get("SALE_END_AT")).isEqualTo(NOW.plusMonths(3));
-        long rv2 = l(style(id).get("ROW_VERSION_NO"));
+        long rv2 = l(style(id).get("ROW_VER"));
         assertError(() -> as(MD, () -> styles.updateBasic(MD, id, rv2, basicOf(id, "울 카디건 2", SALE, NOW.plusMonths(3)))), ErrorCode.STYLE_NOT_EDITABLE);
         assertError(() -> as(MD, () -> styles.updateContent(MD, id, content(contentRv(id), "{\"CLOSURE_TYPE\": \"ZIPPER\"}"))), ErrorCode.STYLE_NOT_EDITABLE);
 
@@ -195,8 +195,8 @@ class StyleRevisionMediaTest {
 
         clock.set(BASE.plusDays(1));
         Map<String, Object> sale = new LinkedHashMap<>();
-        sale.put("WITHDRAWAL_RESTRICTION_CD", "VALUE_DECREASE_BY_USE");
-        sale.put("WITHDRAWAL_RESTRICTION_NOTICE_CN", "착용 흔적이 있으면 반품할 수 없습니다.");
+        sale.put("CONSUMER_WITHDRAWAL_RESTRICTION_CD", "VALUE_DECREASE_BY_USE");
+        sale.put("CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN", "착용 흔적이 있으면 반품할 수 없습니다.");
         sale.put("PER_ORDER_LIMIT_QTY", 2);
         as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput("울 캐시미어 카디건",
                 Map.of("SUMMARY_DESC", "가벼운 울 캐시미어 카디건"), sale, contentRv(id), saleRv(id))));
@@ -211,21 +211,21 @@ class StyleRevisionMediaTest {
         assertThat(style(id).get("STYLE_NM")).isEqualTo("울 캐시미어 카디건");
         assertThat(style(id).get("PENDING_REVISION_JSON")).isNull();
         assertThat(jdbc.queryForObject("SELECT PER_ORDER_LIMIT_QTY FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = ?", Integer.class, id)).isEqualTo(2);
-        Map<String, Object> oldName = hist(l(name1.get("DISPLAY_CONTENT_HIST_ID")));
+        Map<String, Object> oldName = hist(l(name1.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
         Map<String, Object> name2 = open(id, null, "PRODUCT_NAME");
         assertThat(oldName.get("DISPLAY_END_REASON_CD")).isEqualTo("REPLACED");
-        assertThat(l(oldName.get("REPLACED_BY_DISPLAY_CONTENT_HIST_ID"))).isEqualTo(l(name2.get("DISPLAY_CONTENT_HIST_ID")));
+        assertThat(l(oldName.get("REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID"))).isEqualTo(l(name2.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
         assertThat(oldName.get("DISPLAY_END_AT")).isEqualTo(name2.get("DISPLAY_START_AT"));
         assertThat(oldName.get("RETAIN_UNTIL_AT")).isEqualTo(((LocalDateTime) oldName.get("DISPLAY_END_AT")).plusMonths(6));
-        assertThat(l(name2.get("CONTENT_VERSION_NO"))).isEqualTo(2);
+        assertThat(l(name2.get("CONTENT_VER"))).isEqualTo(2);
         assertThat(name2.get("DISPLAY_CHANGE_REASON_CD")).isEqualTo("REVISION_APPROVED");
-        assertThat(name2.get("CHANGED_ITEM_KEYS_JSON").toString()).contains("상품명");
+        assertThat(name2.get("CHANGED_ITEM_KEY_JSON").toString()).contains("상품명");
         assertThat(l(name2.get("CONTENT_AUTHOR_ADMIN_USER_ID"))).isEqualTo(MD);
         assertThat(l(name2.get("APPROVED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         assertThat(name2.get("APPROVAL_STATUS_HIST_ID")).isNotNull();
-        assertThat(open(id, null, "WITHDRAWAL_NOTICE").get("CONTENT_VERSION_NO")).isEqualTo(1);
+        assertThat(open(id, null, "CONSUMER_WITHDRAWAL_NOTICE").get("CONTENT_VER")).isEqualTo(1);
         assertThat(open(id, null, "DETAIL_TEXT")).isNotNull();
-        long noticeVersions = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'", Long.class, id);
+        long noticeVersions = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'", Long.class, id);
         assertThat(noticeVersions).isEqualTo(1);   // 해시가 같으면 새 버전 없음
 
         // 반려와 철회: 상태는 승인으로, 이력에는 사유 코드
@@ -236,7 +236,7 @@ class StyleRevisionMediaTest {
         as(MD, () -> revisions.request(MD, id, new StyleRevisionService.RevisionInput(null, Map.of("SUMMARY_DESC", "요약 v3"), null, contentRv(id), null)));
         as(MD, () -> revisions.withdraw(MD, id, null));
         assertThat(style(id).get("REGISTRATION_STATUS_CD")).isEqualTo("APPROVED");
-        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CD FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ID = ? AND STATUS_CHANGE_REASON_CD IS NOT NULL"
+        assertThat(jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CD FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ? AND STATUS_CHANGE_REASON_CD IS NOT NULL"
                 + " ORDER BY STATUS_HIST_ID", String.class, id)).containsExactly("REVISION_REJECTED", "REVISION_WITHDRAWN");
         assertThat(open(id, null, "DETAIL_TEXT").get("CONTENT_JSON").toString()).contains("가벼운 울 캐시미어 카디건");
     }
@@ -249,8 +249,8 @@ class StyleRevisionMediaTest {
         StyleMediaService.Result up = as(MD, () -> media.upload(MD, id, mediaInput(null, "THUMBNAIL", null), "thumb.png", "image/png", png));
         Map<String, Object> m = jdbc.queryForMap("SELECT * FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = ?", up.styleMediaId());
         assertThat(m.get("FILE_REVIEW_STATUS_CD")).isEqualTo("PENDING");
-        assertThat(m.get("PIXEL_WIDTH_VAL")).isEqualTo(3);
-        assertThat(l(m.get("FILE_BYTE_SIZE_VAL"))).isEqualTo(png.length);
+        assertThat(m.get("WIDTH_PIXEL_VAL")).isEqualTo(3);
+        assertThat(l(m.get("FILE_SIZE_BYTE_VAL"))).isEqualTo(png.length);
         assertThat((byte[]) m.get("FILE_SHA256_HASH")).hasSize(32);
         assertThat(m.get("MEDIA_URL").toString()).startsWith("styles/" + id + "/").endsWith(".png");
         assertError(() -> as(MD, () -> media.upload(MD, id, mediaInput(null, "VIDEO_GALLERY", null), "a.png", "image/png", png)), ErrorCode.MEDIA_INPUT_INVALID);
@@ -268,14 +268,14 @@ class StyleRevisionMediaTest {
         // 교체본: 대기 중에는 옛 파일이 보이고, 통과하면 옛 행 삭제·버전 교체 (IM-199 A)
         clock.set(BASE.plusDays(2));
         StyleMediaService.Result rep = as(MD, () -> media.upload(MD, id, mediaInput(null, "THUMBNAIL", up.styleMediaId()), "thumb2.png", "image/png", png(4, 4)));
-        assertThat(l(open(id, null, "MAIN_IMAGE").get("DISPLAY_CONTENT_HIST_ID"))).isEqualTo(l(main1.get("DISPLAY_CONTENT_HIST_ID")));
+        assertThat(l(open(id, null, "MAIN_IMAGE").get("STYLE_DISPLAY_CONTENT_HIST_ID"))).isEqualTo(l(main1.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
         clock.set(BASE.plusDays(3));
         as(APPROVER, () -> media.approve(APPROVER, List.of(rep.styleMediaId())));
         assertThat(jdbc.queryForObject("SELECT DELETED_AT FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = ?", LocalDateTime.class, up.styleMediaId())).isNotNull();
-        Map<String, Object> old = hist(l(main1.get("DISPLAY_CONTENT_HIST_ID")));
+        Map<String, Object> old = hist(l(main1.get("STYLE_DISPLAY_CONTENT_HIST_ID")));
         assertThat(old.get("DISPLAY_END_REASON_CD")).isEqualTo("REPLACED");
         Map<String, Object> main2 = open(id, null, "MAIN_IMAGE");
-        assertThat(main2.get("CHANGED_ITEM_KEYS_JSON").toString()).contains("미디어 증빙");
+        assertThat(main2.get("CHANGED_ITEM_KEY_JSON").toString()).contains("미디어 증빙");
         LocalDateTime retain = jdbc.queryForObject("SELECT FILE_RETAIN_UNTIL_AT FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID = ?", LocalDateTime.class, up.styleMediaId());
         assertThat(retain).isAfterOrEqualTo((LocalDateTime) old.get("RETAIN_UNTIL_AT"));
 
@@ -284,9 +284,9 @@ class StyleRevisionMediaTest {
         assertThat(as(MD, () -> media.updateInfo(MD, rep.styleMediaId(), same)).displayHistRows()).isZero();
         clock.set(BASE.plusDays(4));
         assertError(() -> as(MD, () -> media.stop(MD, rep.styleMediaId(), "BAD")), ErrorCode.MEDIA_INPUT_INVALID);
-        as(MD, () -> media.stop(MD, rep.styleMediaId(), "RIGHTS_WITHDRAWN"));
+        as(MD, () -> media.stop(MD, rep.styleMediaId(), "RIGHTS_REVOKED"));
         assertThat(open(id, null, "MAIN_IMAGE")).isNull();
-        assertThat(hist(l(main2.get("DISPLAY_CONTENT_HIST_ID"))).get("DISPLAY_END_REASON_CD")).isEqualTo("UNPUBLISHED");
+        assertThat(hist(l(main2.get("STYLE_DISPLAY_CONTENT_HIST_ID"))).get("DISPLAY_END_REASON_CD")).isEqualTo("UNPUBLISHED");
         clock.set(BASE.plusDays(5));
         as(MD, () -> media.resume(MD, rep.styleMediaId()));
         Map<String, Object> main3 = open(id, null, "MAIN_IMAGE");
@@ -296,7 +296,7 @@ class StyleRevisionMediaTest {
         as(MD, () -> media.delete(MD, rep.styleMediaId()));
         assertThat(open(id, null, "MAIN_IMAGE")).isNull();
         assertError(() -> as(MD, () -> media.delete(MD, rep.styleMediaId())), ErrorCode.MEDIA_STATE_CONFLICT);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND DISPLAY_CONTENT_TYPE_CD = 'MAIN_IMAGE'", Integer.class, id))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'MAIN_IMAGE'", Integer.class, id))
                 .isEqualTo(3);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> list = (List<Map<String, Object>>) styles.detail(id).get("media");
@@ -313,11 +313,11 @@ class StyleRevisionMediaTest {
         List<String> out = run2(() -> outcome(() -> as(APPROVER, () -> revisions.approve(APPROVER, id, null))),
                 () -> outcome(() -> as(PLANNER, () -> media.approve(PLANNER, List.of(up.styleMediaId())))));
         assertThat(out).containsOnly("OK");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT STYLE_COLOR_ID, DISPLAY_CONTENT_TYPE_CD FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?"
-                + " AND DISPLAY_END_AT IS NULL GROUP BY STYLE_COLOR_ID, SKU_ID, DISPLAY_CONTENT_TYPE_CD HAVING COUNT(*) > 1) x", Integer.class, id)).isZero();
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT STYLE_COLOR_ID, DISPLAY_CONTENT_TYPE_CD FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?"
-                + " GROUP BY STYLE_COLOR_ID, SKU_ID, DISPLAY_CONTENT_TYPE_CD HAVING MAX(CONTENT_VERSION_NO) <> COUNT(*)) x", Integer.class, id)).isZero();
-        assertThat(open(id, null, "PRODUCT_NAME").get("CONTENT_VERSION_NO")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT STYLE_COLOR_ID, STYLE_DISPLAY_CONTENT_TYPE_CD FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?"
+                + " AND DISPLAY_END_AT IS NULL GROUP BY STYLE_COLOR_ID, SKU_ID, STYLE_DISPLAY_CONTENT_TYPE_CD HAVING COUNT(*) > 1) x", Integer.class, id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM (SELECT STYLE_COLOR_ID, STYLE_DISPLAY_CONTENT_TYPE_CD FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?"
+                + " GROUP BY STYLE_COLOR_ID, SKU_ID, STYLE_DISPLAY_CONTENT_TYPE_CD HAVING MAX(CONTENT_VER) <> COUNT(*)) x", Integer.class, id)).isZero();
+        assertThat(open(id, null, "PRODUCT_NAME").get("CONTENT_VER")).isEqualTo(2);
         assertThat(open(id, null, "MEDIA_GALLERY")).isNotNull();
     }
 
@@ -341,7 +341,7 @@ class StyleRevisionMediaTest {
         long id = publishedStyle();
         String hash = passwords.encode(PW);
         for (long a : ADMINS)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(a)), a);
         Login kim = login("md.kim", 7);
         org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile("file", "t.png", "image/png", png(2, 3));
@@ -375,7 +375,7 @@ class StyleRevisionMediaTest {
         as(MD, () -> styles.addSku(MD, nv.id(), sku("M", null, null)));
         as(MD, () -> styles.updateContent(MD, id, content(0, "{\"CLOSURE_TYPE\": \"BUTTON\"}")));
         Saved st = as(MD, () -> styles.changeStage(MD, id, 0, "SALES_REGISTRATION"));
-        as(MD, () -> styles.requestInspection(MD, id, st.rowVersionNo()));
+        as(MD, () -> styles.requestInspection(MD, id, st.rowVer()));
         initialPrice(id, 89_000);
         as(APPROVER, () -> styles.approve(APPROVER, id, null));
         clock.set(SALE.plusMinutes(1));
@@ -407,22 +407,22 @@ class StyleRevisionMediaTest {
     }
 
     private Map<String, Object> open(long styleId, Long colorId, String type) {
-        List<Map<String, Object>> r = jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND COALESCE(STYLE_COLOR_ID, 0) = ?"
-                + " AND SKU_ID IS NULL AND DISPLAY_CONTENT_TYPE_CD = ? AND DISPLAY_END_AT IS NULL", styleId, colorId == null ? 0 : colorId, type);
+        List<Map<String, Object>> r = jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND COALESCE(STYLE_COLOR_ID, 0) = ?"
+                + " AND SKU_ID IS NULL AND STYLE_DISPLAY_CONTENT_TYPE_CD = ? AND DISPLAY_END_AT IS NULL", styleId, colorId == null ? 0 : colorId, type);
         assertThat(r.size()).isLessThanOrEqualTo(1);
         return r.isEmpty() ? null : r.getFirst();
     }
 
     private Map<String, Object> hist(long id) {
-        return jdbc.queryForMap("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID = ?", id);
+        return jdbc.queryForMap("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID = ?", id);
     }
 
     private long contentRv(long styleId) {
-        return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", Long.class, styleId);
+        return jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", Long.class, styleId);
     }
 
     private long saleRv(long styleId) {
-        return jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = ?", Long.class, styleId);
+        return jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = ?", Long.class, styleId);
     }
 
     // ---------------------------------------------------------------- 도우미

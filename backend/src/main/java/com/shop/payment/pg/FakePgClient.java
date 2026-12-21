@@ -163,7 +163,7 @@ public class FakePgClient implements PgClient {
     /** 카카오페이 머니 cash + 카드 나머지 승인 */
     public static PgPayment easyPayApproval(Request r, OffsetDateTime at, long cash) {
         PgPayment.Card card = cash >= r.amount() ? null : new PgPayment.Card(r.amount() - cash, "61", "61", "53651234****456*", 0,
-                false, null, "00067890", false, "신용", "개인", "EASY_PAY_AUTH");
+                false, null, "00067890", false, "신용", "개인", "EASY_PAY");
         return new PgPayment("DONE", r.paymentKey(), "txrd_" + r.paymentKey(), "간편결제", at, r.amount(), r.amount(), null, true,
                 card, new PgPayment.EasyPay("카카오페이", cash, 0), "https://fake-pg.local/receipt/" + r.paymentKey());
     }

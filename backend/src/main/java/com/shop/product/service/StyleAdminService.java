@@ -72,33 +72,33 @@ public class StyleAdminService {
                         Integer pieceQty, String taxationTypeCd, Long responsibleMdAdminUserId, LocalDateTime saleStartAt, LocalDateTime saleEndAt,
                         LocalDateTime displayStartAt, String pcExposureYn, String mobileWebExposureYn, String appExposureYn) {}
 
-    public record Created(long styleId, String styleNo, long rowVersionNo) {}
+    public record Created(long styleId, String styleNo, long rowVer) {}
 
-    public record Saved(long id, long rowVersionNo) {}
+    public record Saved(long id, long rowVer) {}
 
     /** 상세 콘텐츠. JSON 칸은 JSON 문자열 그대로 (컨트롤러가 만든다) */
-    public record ContentInput(long rowVersionNo, String manufacturerNm, String importerNm, String manufacturingCountryJson,
+    public record ContentInput(long rowVer, String manufacturerNm, String importerNm, String manufacturingCountryJson,
                                String earliestStockManufacturedYm, String itemNoticeJson, String careSymbolJson, String sizeMeasurementJson,
-                               String certificationTypeCd, String certificationNo, LocalDate certificationValidEndDt, String fitCd, String styleMoodCd,
+                               String certificationTypeCd, String certificationNo, LocalDate certificationValidToDt, String fitCd, String styleMoodCd,
                                String secondaryStyleMoodCd, String thicknessCd, String stretchCd, String sheernessCd, String liningCd,
                                String springFallWearingYn, String summerWearingYn, String winterWearingYn, String detailAttributeJson,
                                String summaryDesc, String designerNoteCn, String stylingTipCn, String tagJson, String metaTitleNm, String metaDesc) {}
 
-    public record SaleDetailInput(long rowVersionNo, String purchaseTargetCd, String minPurchaseGradeCd, Integer perOrderLimitQty,
+    public record SaleDetailInput(long rowVer, String purchaseTargetCd, String minPurchaseGradeCd, Integer perOrderLimitQty,
                                   Integer dailyLimitQty, Integer perMemberTotalLimitQty, String couponExcludedYn, String pointUseExcludedYn,
                                   String pointEarnExcludedYn, String employeeDiscountExcludedYn, String gradeDiscountExcludedYn,
-                                  String withdrawalRestrictionCd, String withdrawalRestrictionNoticeCn, String deliveryTypeCd,
+                                  String consumerWithdrawalRestrictionCd, String consumerWithdrawalRestrictionNoticeCn, String deliveryTypeCd,
                                   String bundleDeliveryYn, String boxSizeCd) {}
 
-    /** 컬러 추가·수정. colorId는 추가 때만, rowVersionNo는 수정 때만 */
-    public record ColorInput(Long colorId, Long rowVersionNo, String colorDisplayNm, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+    /** 컬러 추가·수정. colorId는 추가 때만, rowVer는 수정 때만 */
+    public record ColorInput(Long colorId, Long rowVer, String colorDisplayNm, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
                              LocalDateTime saleEndAt, LocalDateTime displayStartAt, LocalDateTime displayEndAt, String colorSwatchHexVal,
-                             String preorderYn, LocalDateTime preorderStartAt, LocalDateTime preorderEndAt, LocalDate shipmentExpectedDt,
+                             String preorderYn, LocalDateTime preorderStartAt, LocalDateTime preorderEndAt, LocalDate shipmentExpectedStartDt,
                              LocalDate shipmentExpectedEndDt, Integer fittingModelHeightCmVal, Integer fittingModelWeightKgVal, String fittingSizeCd) {}
 
-    /** SKU 추가·수정. sizeCd는 추가 때만, rowVersionNo는 수정 때만. SKU 코드는 서버가 만든다 (IM-185 A) */
-    public record SkuInput(String sizeCd, Long rowVersionNo, String barcodeNo, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
-                           LocalDateTime saleEndAt, LocalDate shipmentExpectedDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
+    /** SKU 추가·수정. sizeCd는 추가 때만, rowVer는 수정 때만. SKU 코드는 서버가 만든다 (IM-185 A) */
+    public record SkuInput(String sizeCd, Long rowVer, String barcodeNo, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+                           LocalDateTime saleEndAt, LocalDate shipmentExpectedStartDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
                            String sizeNoticeCn, String sizeMeasurementOverrideJson, String boxSizeCd, String advertisingFeedItemNo) {}
 
     public record Decided(long id, String statusCd, boolean published, int displayHistRows) {}
@@ -152,7 +152,7 @@ public class StyleAdminService {
     // ================================================================ 스타일 수정 (작성 중·반려일 때만)
 
     @Transactional
-    public Saved updateBasic(long adminId, long styleId, long rowVersionNo, Basic in) {
+    public Saved updateBasic(long adminId, long styleId, long rowVer, Basic in) {
         requireAdmin();
         Basic b = withDefaults(in);
         requireBasic(b);
@@ -183,16 +183,16 @@ public class StyleAdminService {
         Object beforeName = mapper.findStyle(styleId).get("STYLE_NM");
         StyleAdminRows.Style s = row(b);
         s.styleId = styleId;
-        s.rowVersionNo = rowVersionNo;
+        s.rowVer = rowVer;
         RowVersions.requireUpdated(mapper.updateStyleBasic(s), "PRD_STYLE", styleId);
         stockRows.syncComposition(styleId);   // 구성 유형이 바뀌었으면 현재고 값도 (재고 IC-325 A)
         changes.styleName(styleId, beforeName, s.styleNm);   // 데이터 변경 로그 (IM-274 A)
-        return new Saved(styleId, rowVersionNo + 1);
+        return new Saved(styleId, rowVer + 1);
     }
 
     /** 다시 내는 상품을 맨 처음 상품에 잇거나(품번) 끊는다(null). 승인 전에만 바꾼다 (PC-21 B, IM-837 A) */
     @Transactional
-    public Saved updateOriginal(long adminId, long styleId, long rowVersionNo, String originalStyleNo) {
+    public Saved updateOriginal(long adminId, long styleId, long rowVer, String originalStyleNo) {
         requireAdmin();
         Long brandId = mapper.findBrandOfStyle(styleId);
         if (brandId == null) throw notFound("스타일", styleId);
@@ -201,10 +201,10 @@ public class StyleAdminService {
         requireEditable(mapper.findState(styleId));
         StyleAdminRows.Style s = new StyleAdminRows.Style();
         s.styleId = styleId;
-        s.rowVersionNo = rowVersionNo;
+        s.rowVer = rowVer;
         s.originalStyleId = original;
         RowVersions.requireUpdated(mapper.updateOriginalStyle(s), "PRD_STYLE", styleId);
-        return new Saved(styleId, rowVersionNo + 1);
+        return new Saved(styleId, rowVer + 1);
     }
 
     /**
@@ -231,7 +231,7 @@ public class StyleAdminService {
         Map<String, Object> before = mapper.findContent(styleId);
         StyleAdminRows.Content c = new StyleAdminRows.Content();
         c.styleId = styleId;
-        c.rowVersionNo = in.rowVersionNo();
+        c.rowVer = in.rowVer();
         c.manufacturerNm = in.manufacturerNm();
         c.importerNm = in.importerNm();
         c.manufacturingCountryJson = in.manufacturingCountryJson();
@@ -241,7 +241,7 @@ public class StyleAdminService {
         c.sizeMeasurementJson = in.sizeMeasurementJson();
         c.certificationTypeCd = in.certificationTypeCd();
         c.certificationNo = in.certificationNo();
-        c.certificationValidEndDt = in.certificationValidEndDt();
+        c.certificationValidToDt = in.certificationValidToDt();
         c.fitCd = in.fitCd();
         c.styleMoodCd = in.styleMoodCd();
         c.secondaryStyleMoodCd = in.secondaryStyleMoodCd();
@@ -261,7 +261,7 @@ public class StyleAdminService {
         c.metaDesc = in.metaDesc();
         RowVersions.requireUpdated(mapper.updateContent(c), "PRD_STYLE_CONTENT", styleId);
         changes.content(styleId, before, mapper.findContent(styleId));
-        return new Saved(styleId, in.rowVersionNo() + 1);
+        return new Saved(styleId, in.rowVer() + 1);
     }
 
     @Transactional
@@ -271,7 +271,7 @@ public class StyleAdminService {
         Map<String, Object> before = mapper.findSaleDetail(styleId);
         StyleAdminRows.SaleDetail d = new StyleAdminRows.SaleDetail();
         d.styleId = styleId;
-        d.rowVersionNo = in.rowVersionNo();
+        d.rowVer = in.rowVer();
         d.purchaseTargetCd = Objects.requireNonNullElse(in.purchaseTargetCd(), "ALL");
         d.minPurchaseGradeCd = in.minPurchaseGradeCd();
         d.perOrderLimitQty = in.perOrderLimitQty();
@@ -282,34 +282,34 @@ public class StyleAdminService {
         d.pointEarnExcludedYn = yn(in.pointEarnExcludedYn(), "N");
         d.employeeDiscountExcludedYn = yn(in.employeeDiscountExcludedYn(), "N");
         d.gradeDiscountExcludedYn = yn(in.gradeDiscountExcludedYn(), "N");
-        d.withdrawalRestrictionCd = Objects.requireNonNullElse(in.withdrawalRestrictionCd(), "NONE");
-        d.withdrawalRestrictionNoticeCn = in.withdrawalRestrictionNoticeCn();
+        d.consumerWithdrawalRestrictionCd = Objects.requireNonNullElse(in.consumerWithdrawalRestrictionCd(), "NONE");
+        d.consumerWithdrawalRestrictionNoticeCn = in.consumerWithdrawalRestrictionNoticeCn();
         d.deliveryTypeCd = Objects.requireNonNullElse(in.deliveryTypeCd(), "NORMAL");
         d.bundleDeliveryYn = yn(in.bundleDeliveryYn(), "Y");
         d.boxSizeCd = in.boxSizeCd();
         RowVersions.requireUpdated(mapper.updateSaleDetail(d), "PRD_STYLE_SALE_DETAIL", styleId);
         changes.saleDetail(styleId, before, mapper.findSaleDetail(styleId));
-        return new Saved(styleId, in.rowVersionNo() + 1);
+        return new Saved(styleId, in.rowVer() + 1);
     }
 
     /** 단계는 앞으로만 (기획 → 생산 → 판매 등록, PC-27 A). 출시 전 취소는 뒤로 (IM-177 A) */
     @Transactional
-    public Saved changeStage(long adminId, long styleId, long rowVersionNo, String toStage) {
+    public Saved changeStage(long adminId, long styleId, long rowVer, String toStage) {
         requireAdmin();
         State st = lockState(styleId);
         int from = STAGES.indexOf(st.styleStageCd), to = STAGES.indexOf(toStage);
         if (to < 0) throw invalid("단계는 PRODUCTION·SALES_REGISTRATION만 받습니다: " + toStage);
         if (from < 0 || to <= from) throw conflict("단계는 앞으로만 갑니다: " + st.styleStageCd + " → " + toStage);
-        StyleAdminRows.Transition t = transition(styleId, st.styleStageCd, toStage, rowVersionNo);
+        StyleAdminRows.Transition t = transition(styleId, st.styleStageCd, toStage, rowVer);
         RowVersions.requireUpdated(mapper.updateStage(t), "PRD_STYLE", styleId);
         history.record("PRD_STYLE", styleId, "STYLE_STAGE_CD", st.styleStageCd, toStage, null, t.at);
-        return new Saved(styleId, rowVersionNo + 1);
+        return new Saved(styleId, rowVer + 1);
     }
 
     // ================================================================ 검수 (IM-182 A, IM-183 A)
 
     @Transactional
-    public Saved requestInspection(long adminId, long styleId, long rowVersionNo) {
+    public Saved requestInspection(long adminId, long styleId, long rowVer) {
         requireAdmin();
         DisplayPublisher.Locked l = lock(styleId);
         State st = mapper.findState(styleId);
@@ -319,11 +319,11 @@ public class StyleAdminService {
         if (!missing.isEmpty())
             throw new BusinessException(ErrorCode.STYLE_INSPECTION_INCOMPLETE, "검수에 필요한 항목이 빠졌습니다: " + String.join(", ", missing),
                     Map.of("missing", missing));
-        StyleAdminRows.Transition t = transition(styleId, st.registrationStatusCd, "INSPECTION_REQUESTED", rowVersionNo);
+        StyleAdminRows.Transition t = transition(styleId, st.registrationStatusCd, "REVIEW_REQUESTED", rowVer);
         t.at = l.at;
         RowVersions.requireUpdated(mapper.updateRegistration(t), "PRD_STYLE", styleId);
-        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", st.registrationStatusCd, "INSPECTION_REQUESTED", null, l.at);
-        return new Saved(styleId, rowVersionNo + 1);
+        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", st.registrationStatusCd, "REVIEW_REQUESTED", null, l.at);
+        return new Saved(styleId, rowVer + 1);
     }
 
     /**
@@ -335,8 +335,8 @@ public class StyleAdminService {
         requireAdmin();
         DisplayPublisher.Locked l = lock(styleId);
         State st = mapper.findState(styleId);
-        if (!"INSPECTION_REQUESTED".equals(st.registrationStatusCd)) throw conflict("검수 요청 상태가 아닙니다: " + st.registrationStatusCd);
-        StatusHistRow req = history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED");
+        if (!"REVIEW_REQUESTED".equals(st.registrationStatusCd)) throw conflict("검수 요청 상태가 아닙니다: " + st.registrationStatusCd);
+        StatusHistRow req = history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "REVIEW_REQUESTED");
         if (req != null && sameAdmin(req.getCreatedByTypeCd(), req.getCreatedBy(), adminId))
             throw new BusinessException(ErrorCode.STYLE_SELF_APPROVAL, "검수를 요청한 관리자는 승인할 수 없습니다.");
         List<String> missing = missing(st, null);
@@ -344,7 +344,7 @@ public class StyleAdminService {
             throw new BusinessException(ErrorCode.STYLE_APPROVAL_BLOCKED, "필수 항목이 맞지 않습니다: " + String.join(", ", missing), Map.of("missing", missing));
         if (st.firstRegistrationApprovedAt == null && (st.listPriceAmt == null || st.currentSalePriceAmt == null || st.lowestSalePriceAmt == null))
             throw new BusinessException(ErrorCode.STYLE_PRICE_NOT_READY, "최초 가격이 반영되어 있지 않습니다 (PC-75 A).");
-        StyleAdminRows.Transition t = transition(styleId, "INSPECTION_REQUESTED", "APPROVED", null);
+        StyleAdminRows.Transition t = transition(styleId, "REVIEW_REQUESTED", "APPROVED", null);
         t.at = l.at;
         if (mapper.approveStyle(t) != 1) throw conflict("검수 요청 상태가 아닙니다.");
         if (st.firstRegistrationApprovedAt == null) {
@@ -352,7 +352,7 @@ public class StyleAdminService {
             l.style.firstRegistrationApprovedAt = l.at;
             l.colors.forEach(c -> { if (c.firstApprovedAt == null) c.firstApprovedAt = l.at; });
         }
-        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED", "APPROVED", blank(comment), l.at);
+        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "REVIEW_REQUESTED", "APPROVED", blank(comment), l.at);
         DisplayPublisher.Published p = publisher.publish(l);
         return new Decided(styleId, "APPROVED", p.any(), p.histRows());
     }
@@ -362,12 +362,12 @@ public class StyleAdminService {
         requireAdmin();
         if (blank(reason) == null) throw invalid("반려 사유는 필수입니다.");
         mapper.lockStyleOnly(styleId);
-        StyleAdminRows.Transition t = transition(styleId, "INSPECTION_REQUESTED", "REJECTED", null);
+        StyleAdminRows.Transition t = transition(styleId, "REVIEW_REQUESTED", "REJECTED", null);
         if (mapper.updateRegistration(t) != 1) {
             if (mapper.findBrandOfStyle(styleId) == null) throw notFound("스타일", styleId);
             throw conflict("검수 요청 상태가 아닙니다.");
         }
-        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "INSPECTION_REQUESTED", "REJECTED", reason.trim(), t.at);
+        history.record("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", "REVIEW_REQUESTED", "REJECTED", reason.trim(), t.at);
         return new Decided(styleId, "REJECTED", false, 0);
     }
 
@@ -377,7 +377,7 @@ public class StyleAdminService {
     public Saved addColor(long adminId, long styleId, ColorInput in) {
         requireAdmin();
         State st = lockState(styleId);
-        if ("DROPPED".equals(st.styleStageCd) || "DISCONTINUED".equals(st.saleStatusCd)) throw conflict("출시 전 취소·단종 스타일에는 컬러를 더할 수 없습니다.");
+        if ("PRE_LAUNCH_CANCELED".equals(st.styleStageCd) || "DISCONTINUED".equals(st.saleStatusCd)) throw conflict("출시 전 취소·단종 스타일에는 컬러를 더할 수 없습니다.");
         if (!EDITABLE_STATUS.contains(st.registrationStatusCd) && !"APPROVED".equals(st.registrationStatusCd))
             throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "검수 중에는 컬러를 더할 수 없습니다.");
         if (in.colorId() == null || blank(in.colorDisplayNm()) == null) throw invalid("컬러와 컬러 표시 이름은 필수입니다.");
@@ -400,14 +400,14 @@ public class StyleAdminService {
         requireAdmin();
         Long styleId = mapper.findStyleOfColor(styleColorId);
         if (styleId == null) throw notFound("컬러", styleColorId);
-        if (in.rowVersionNo() == null) throw invalid("행 버전은 필수입니다.");
+        if (in.rowVer() == null) throw invalid("행 버전은 필수입니다.");
         lock(styleId);
         State st = mapper.findState(styleId);
         Map<String, Object> cur = mapper.findColorRow(styleColorId);
-        long rv = in.rowVersionNo();
+        long rv = in.rowVer();
         StyleAdminRows.Color c = color(in);
         c.styleColorId = styleColorId;
-        c.rowVersionNo = rv;
+        c.rowVer = rv;
         if (colorEditable(st, cur)) {
             if (blank(in.colorDisplayNm()) == null) throw invalid("컬러 표시 이름은 필수입니다.");
             RowVersions.requireUpdated(mapper.updateColor(c), "PRD_STYLE_COLOR", styleColorId);
@@ -418,7 +418,7 @@ public class StyleAdminService {
                     Map.entry("SALE_END_AT", opt(c.saleEndAt)), Map.entry("DISPLAY_START_AT", opt(c.displayStartAt)),
                     Map.entry("DISPLAY_END_AT", opt(c.displayEndAt)), Map.entry("COLOR_SWATCH_HEX_VAL", opt(c.colorSwatchHexVal)),
                     Map.entry("PREORDER_YN", opt(c.preorderYn)), Map.entry("PREORDER_START_AT", opt(c.preorderStartAt)),
-                    Map.entry("PREORDER_END_AT", opt(c.preorderEndAt)), Map.entry("SHIPMENT_EXPECTED_DT", opt(c.shipmentExpectedDt)),
+                    Map.entry("PREORDER_END_AT", opt(c.preorderEndAt)), Map.entry("SHIPMENT_EXPECTED_START_DT", opt(c.shipmentExpectedStartDt)),
                     Map.entry("SHIPMENT_EXPECTED_END_DT", opt(c.shipmentExpectedEndDt)),
                     Map.entry("FITTING_MODEL_HEIGHT_CM_VAL", opt(c.fittingModelHeightCmVal)),
                     Map.entry("FITTING_MODEL_WEIGHT_KG_VAL", opt(c.fittingModelWeightKgVal)), Map.entry("FITTING_SIZE_CD", opt(c.fittingSizeCd))));
@@ -502,16 +502,16 @@ public class StyleAdminService {
         requireAdmin();
         Long styleId = mapper.findStyleOfSku(skuId);
         if (styleId == null) throw notFound("SKU", skuId);
-        if (in.rowVersionNo() == null) throw invalid("행 버전은 필수입니다.");
+        if (in.rowVer() == null) throw invalid("행 버전은 필수입니다.");
         lock(styleId);
         State st = mapper.findState(styleId);
         Map<String, Object> cur = mapper.findSkuRow(skuId);
         Map<String, Object> color = mapper.findColorRow(((Number) cur.get("STYLE_COLOR_ID")).longValue());
         LocalDateTime now = LocalDateTime.now(clock);
-        long rv = in.rowVersionNo();
+        long rv = in.rowVer();
         StyleAdminRows.Sku k = sku(in);
         k.skuId = skuId;
-        k.rowVersionNo = rv;
+        k.rowVer = rv;
         boolean barcodeChanged = !Objects.equals(cur.get("BARCODE_NO"), k.barcodeNo);
         k.barcodeAssignedAt = barcodeChanged ? (k.barcodeNo == null ? null : now) : (LocalDateTime) norm(cur.get("BARCODE_ASSIGNED_AT"));
         if (colorEditable(st, color)) {
@@ -522,7 +522,7 @@ public class StyleAdminService {
             if (barcodeChanged && cur.get("BARCODE_NO") != null) throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "배정된 바코드는 바꿀 수 없습니다.");
             requireSame(cur, Map.ofEntries(
                     Map.entry("SALE_START_AT", opt(k.saleStartAt)), Map.entry("SALE_END_AT", opt(k.saleEndAt)),
-                    Map.entry("SHIPMENT_EXPECTED_DT", opt(k.shipmentExpectedDt)), Map.entry("SHIPMENT_EXPECTED_END_DT", opt(k.shipmentExpectedEndDt)),
+                    Map.entry("SHIPMENT_EXPECTED_START_DT", opt(k.shipmentExpectedStartDt)), Map.entry("SHIPMENT_EXPECTED_END_DT", opt(k.shipmentExpectedEndDt)),
                     Map.entry("PER_ORDER_LIMIT_QTY", opt(k.perOrderLimitQty)), Map.entry("SIZE_NOTICE_CN", opt(k.sizeNoticeCn)),
                     Map.entry("SIZE_MEASUREMENT_OVERRIDE_JSON", opt(jsonNorm(k.sizeMeasurementOverrideJson))), Map.entry("BOX_SIZE_CD", opt(k.boxSizeCd)),
                     Map.entry("ADVERTISING_FEED_ITEM_NO", opt(k.advertisingFeedItemNo))));
@@ -578,7 +578,7 @@ public class StyleAdminService {
         Map<String, String> columns = new LinkedHashMap<>();
         for (Map<String, Object> r : mapper.findCodeColumns()) columns.put((String) r.get("COL"), (String) r.get("CODE_GROUP_CD"));
         Set<String> groups = new LinkedHashSet<>(columns.values());
-        groups.addAll(List.of("CARE_SYMBOL", "MEASUREMENT_PART", "ITEM_NOTICE_GROUP", "SIZE_SYSTEM", "MEMBER_GRADE", "SALE_SUSPEND_REASON"));   // 판매 중지 사유는 컬럼이 아닌 상태 이력 사유 (관리자 08)
+        groups.addAll(List.of("CARE_SYMBOL", "MEASUREMENT_PART", "ITEM_NOTICE_GROUP", "SIZE_SYSTEM", "MEMBER_GRADE", "SALE_SUSPENSION_REASON"));   // 판매 중지 사유는 컬럼이 아닌 상태 이력 사유 (관리자 08)
         for (Map<String, Object> c : categories) if (c.get("SIZE_SYSTEM_CD") != null) groups.add((String) c.get("SIZE_SYSTEM_CD"));
         Map<String, List<List<String>>> out = new LinkedHashMap<>();
         for (String g : groups) {
@@ -619,7 +619,7 @@ public class StyleAdminService {
                 || (st.listPriceAmt != null && st.currentSalePriceAmt != null && st.lowestSalePriceAmt != null));
         // 검수·수정 검수를 요청한 사람 (화면이 자기 승인을 막음, IM-183 A·IM-193 A, 수정 검수는 관리자 08)
         String waiting = st.registrationStatusCd;
-        StatusHistRow req = "INSPECTION_REQUESTED".equals(waiting) || "MODIFICATION_REQUESTED".equals(waiting)
+        StatusHistRow req = "REVIEW_REQUESTED".equals(waiting) || "MODIFICATION_REQUESTED".equals(waiting)
                 ? history.last("PRD_STYLE", styleId, "REGISTRATION_STATUS_CD", waiting) : null;
         Map<String, Object> by = null;
         if (req != null) {
@@ -706,20 +706,20 @@ public class StyleAdminService {
     }
 
     private static void requireEditable(State st) {
-        if ("DROPPED".equals(st.styleStageCd) || !EDITABLE_STATUS.contains(st.registrationStatusCd))
+        if ("PRE_LAUNCH_CANCELED".equals(st.styleStageCd) || !EDITABLE_STATUS.contains(st.registrationStatusCd))
             throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE,
                     "작성 중·반려 상태에서만 고칠 수 있습니다 (판매 중 수정 검수는 아직 없음): " + st.registrationStatusCd);
     }
 
     /** 최초 승인 뒤(승인·수정 검수 중): 기본 정보의 운영 칸만 바로 고친다 (IM-191 A) */
     private static boolean approvedEditable(State st) {
-        return !"DROPPED".equals(st.styleStageCd) && st.firstRegistrationApprovedAt != null
+        return !"PRE_LAUNCH_CANCELED".equals(st.styleStageCd) && st.firstRegistrationApprovedAt != null
                 && ("APPROVED".equals(st.registrationStatusCd) || "MODIFICATION_REQUESTED".equals(st.registrationStatusCd));
     }
 
     /** 컬러(와 그 SKU)를 고칠 수 있는가: 스타일을 고칠 수 있거나, 최초 승인 뒤 더한 아직 승인 전 컬러 (PC-135 A) */
     private static boolean colorEditable(State st, Map<String, Object> color) {
-        if ("DROPPED".equals(st.styleStageCd)) return false;
+        if ("PRE_LAUNCH_CANCELED".equals(st.styleStageCd)) return false;
         if (EDITABLE_STATUS.contains(st.registrationStatusCd)) return true;
         return st.firstRegistrationApprovedAt != null && color.get("FIRST_APPROVED_AT") == null;
     }
@@ -776,7 +776,7 @@ public class StyleAdminService {
         c.preorderYn = yn(in.preorderYn(), "N");
         c.preorderStartAt = in.preorderStartAt();
         c.preorderEndAt = in.preorderEndAt();
-        c.shipmentExpectedDt = in.shipmentExpectedDt();
+        c.shipmentExpectedStartDt = in.shipmentExpectedStartDt();
         c.shipmentExpectedEndDt = in.shipmentExpectedEndDt();
         c.fittingModelHeightCmVal = in.fittingModelHeightCmVal();
         c.fittingModelWeightKgVal = in.fittingModelWeightKgVal();
@@ -792,7 +792,7 @@ public class StyleAdminService {
         k.sortSn = Objects.requireNonNullElse(in.sortSn(), 1);
         k.saleStartAt = in.saleStartAt();
         k.saleEndAt = in.saleEndAt();
-        k.shipmentExpectedDt = in.shipmentExpectedDt();
+        k.shipmentExpectedStartDt = in.shipmentExpectedStartDt();
         k.shipmentExpectedEndDt = in.shipmentExpectedEndDt();
         k.perOrderLimitQty = in.perOrderLimitQty();
         k.sizeNoticeCn = in.sizeNoticeCn();
@@ -810,12 +810,12 @@ public class StyleAdminService {
         return (10 - sum % 10) % 10 == v.charAt(12) - '0';
     }
 
-    private StyleAdminRows.Transition transition(long styleId, String from, String to, Long rowVersionNo) {
+    private StyleAdminRows.Transition transition(long styleId, String from, String to, Long rowVer) {
         StyleAdminRows.Transition t = new StyleAdminRows.Transition();
         t.styleId = styleId;
         t.fromCd = from;
         t.toCd = to;
-        t.rowVersionNo = rowVersionNo;
+        t.rowVer = rowVer;
         t.at = LocalDateTime.now(clock);
         return t;
     }

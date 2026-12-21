@@ -7,8 +7,8 @@ import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.DeliveryProperties;
-import com.shop.delivery.carrier.CarrierClient;
-import com.shop.delivery.carrier.CarrierException;
+import com.shop.delivery.carrier.CourierClient;
+import com.shop.delivery.carrier.CourierException;
 import com.shop.delivery.carrier.WaybillIssueRequest;
 import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
@@ -48,14 +48,14 @@ public class WarehouseUndoService {
     private final DeliveryHistory history;
     private final WarehouseWorkService work;
     private final OrderShipmentSupport orders;
-    private final CarrierClient carrier;
+    private final CourierClient carrier;
     private final ExternalVendors vendors;
     private final DeliveryProperties props;
     private final TransactionTemplate tx;
     private final DeclaredValues declaredValues;
     private final Clock clock;
 
-    public WarehouseUndoService(DeliveryMapper mapper, DeliveryHistory history, WarehouseWorkService work, OrderShipmentSupport orders, CarrierClient carrier,
+    public WarehouseUndoService(DeliveryMapper mapper, DeliveryHistory history, WarehouseWorkService work, OrderShipmentSupport orders, CourierClient carrier,
                                 ExternalVendors vendors, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeclaredValues declaredValues) {
         this.declaredValues = declaredValues;
         this.mapper = mapper;
@@ -115,12 +115,12 @@ public class WarehouseUndoService {
         String desc = reason(reason);
         ShipmentRow s = lockAwaiting(shipmentId);
         if (s.cancelRequestedAt == null) throw conflict("출발 전 취소를 요청하지 않은 출고입니다.");
-        if (mapper.findValidWaybills(shipmentId).stream().anyMatch(WaybillRow::carrierCancelOpen))
+        if (mapper.findValidWaybills(shipmentId).stream().anyMatch(ShipmentWaybillRow::carrierCancelOpen))
             throw conflict("택배사에 송장 취소를 보낸 출고라 철회할 수 없습니다. 취소 확정을 다시 하세요.");
         s.cancelRequestedAt = null;
         s.shipmentCancelReasonCd = null;
         update(s);
-        history.dispatchCancelEvent(s, "DISPATCH_CANCEL_WITHDRAWN", desc, now());
+        history.dispatchCancelEvent(s, "DISPATCH_CANCEL_REVOKED", desc, now());
     }
 
     /**
@@ -131,13 +131,13 @@ public class WarehouseUndoService {
     public CancelResult confirmCancel(long shipmentId, boolean cancelWork, String reason) {
         requireAdmin();
         String desc = reason(reason);
-        List<WaybillRow> targets = tx.execute(st -> {
+        List<ShipmentWaybillRow> targets = tx.execute(st -> {
             requireRequested(lockAwaiting(shipmentId));
-            List<WaybillRow> ws = mapper.findValidWaybills(shipmentId);
+            List<ShipmentWaybillRow> ws = mapper.findValidWaybills(shipmentId);
             ws.forEach(this::markCarrierCancel);
             return ws;
         });
-        for (WaybillRow w : targets) cancelAtCarrier(w.trackingNo);
+        for (ShipmentWaybillRow w : targets) cancelAtCarrier(w.trackingNo);
         return tx.execute(st -> {
             LocalDateTime now = now();
             List<Long> requestIds = mapper.findShipmentRequestIds(shipmentId);
@@ -148,12 +148,12 @@ public class WarehouseUndoService {
             }
             ShipmentRow s = lockAwaiting(shipmentId);
             requireRequested(s);
-            List<WaybillRow> ws = mapper.findValidWaybills(shipmentId);
+            List<ShipmentWaybillRow> ws = mapper.findValidWaybills(shipmentId);
             if (!ids(ws).equals(ids(targets))) throw conflict("취소하는 동안 박스가 바뀌었습니다. 다시 확정하세요.");
             Map<Long, Integer> packed = new TreeMap<>();
             for (ShipmentLine l : mapper.findShipmentLines(shipmentId)) packed.merge(l.shipmentRequestItemId, l.packedQty, Integer::sum);
             packed.forEach(this::unpack);
-            for (WaybillRow w : ws) cancelInvoice(w, now);
+            for (ShipmentWaybillRow w : ws) cancelInvoice(w, now);
             s.validWaybillCnt -= ws.size();
             s.shipmentStatusCd = "CANCELED_BEFORE_DISPATCH";
             s.statusChangedAt = now;
@@ -188,11 +188,11 @@ public class WarehouseUndoService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "상자 규격 코드가 잘못됐습니다: " + boxSizeCd);
         record Prep(String oldTrackingNo, WaybillIssueRequest request) {}
         Prep p = tx.execute(st -> {
-            WaybillRow found = mapper.findWaybill(waybillId);
+            ShipmentWaybillRow found = mapper.findWaybill(waybillId);
             if (found == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
             ShipmentRow s = lockAwaiting(found.shipmentId);
-            WaybillRow w = lockReissuable(s, waybillId);
-            List<ShipmentLine> lines = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.waybillId == waybillId).toList();
+            ShipmentWaybillRow w = lockReissuable(s, waybillId);
+            List<ShipmentLine> lines = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.shipmentWaybillId == waybillId).toList();
             Long declared = declaredValues.forReissue(lines.stream().map(l -> new DeclaredValues.Line(l.orderItemId, l.skuId, l.packedQty)).toList());
             WaybillIssueRequest request = work.issueRequest(s, "REISSUE:" + waybillId, boxSizeCd == null ? w.boxSizeCd : boxSizeCd,
                     lines.stream().mapToInt(l -> l.packedQty).sum(), declared);
@@ -201,7 +201,7 @@ public class WarehouseUndoService {
         String trackingNo;
         try {
             trackingNo = carrier.issue(p.request());
-        } catch (CarrierException e) {
+        } catch (CourierException e) {
             throw new BusinessException(ErrorCode.CARRIER_ERROR, "택배사 송장 재발번에 실패했습니다: " + e.getMessage());
         }
         // 새 송장을 받은 뒤에야 이전 송장을 건드린다. 발번만 실패했으면 이전 송장 그대로 출발할 수 있다
@@ -210,33 +210,33 @@ public class WarehouseUndoService {
         return tx.execute(st -> {
             LocalDateTime now = now();
             ShipmentRow s = lockAwaiting(mapper.findWaybill(waybillId).shipmentId);
-            WaybillRow old = lockReissuable(s, waybillId);
-            WaybillRow n = new WaybillRow();
+            ShipmentWaybillRow old = lockReissuable(s, waybillId);
+            ShipmentWaybillRow n = new ShipmentWaybillRow();
             n.shipmentId = old.shipmentId;
             n.labelAddressVer = s.deliveryAddressVer;
             n.trackingNo = trackingNo;
             n.externalVendorId = vendors.id(props.carrierVendorCd());
-            n.carrierCustomerCd = p.request().customerCd();
-            n.invoiceIssuedAt = now;
+            n.courierCustomerCd = p.request().customerCd();
+            n.waybillIssuedAt = now;
             n.boxSizeCd = p.request().boxSizeCd();
             n.declaredValueAmt = p.request().declaredValueAmt();
-            n.reissuedFromWaybillId = waybillId;
+            n.reissuedFromShipmentWaybillId = waybillId;
             if (n.boxSizeCd.equals(old.boxSizeCd)) {
                 n.packVerifiedAt = old.packVerifiedAt;
-                n.packVerifiedAdminUserId = old.packVerifiedAdminUserId;
+                n.packVerifiedByAdminUserId = old.packVerifiedByAdminUserId;
                 n.packVerificationMethodCd = old.packVerificationMethodCd;
             }
             mapper.insertWaybill(n);
-            mapper.moveWaybillItems(new ItemQtyChange(n.waybillId, waybillId, 0, null));
+            mapper.moveWaybillItems(new ItemQtyChange(n.shipmentWaybillId, waybillId, 0, null));
             cancelInvoice(old, now);
-            return new IssuedWaybill(n.waybillId, trackingNo);
+            return new IssuedWaybill(n.shipmentWaybillId, trackingNo);
         });
     }
 
-    private WaybillRow lockReissuable(ShipmentRow s, long waybillId) {
+    private ShipmentWaybillRow lockReissuable(ShipmentRow s, long waybillId) {
         if (s.cancelRequestedAt != null) throw conflict("출발 전 취소를 요청한 출고라 송장을 다시 받을 수 없습니다.");
-        WaybillRow w = mapper.lockWaybill(waybillId);
-        if (!"INVOICE_ISSUED".equals(w.waybillStatusCd)) throw conflict("송장 발번 상태의 운송장만 다시 받을 수 있습니다. 지금 " + w.waybillStatusCd);
+        ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
+        if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd)) throw conflict("송장 발번 상태의 운송장만 다시 받을 수 있습니다. 지금 " + w.shipmentWaybillStatusCd);
         return w;
     }
 
@@ -260,22 +260,22 @@ public class WarehouseUndoService {
         s.rowVer++;
     }
 
-    private void markCarrierCancel(WaybillRow w) {
-        w.waybillManualCheckReasonCd = "COURIER_INTERFACE_FAILED";
+    private void markCarrierCancel(ShipmentWaybillRow w) {
+        w.shipmentWaybillManualCheckReasonCd = "COURIER_INTERFACE_FAILED";
         w.manualCheckFlaggedAt = now();
         w.manualCheckResolvedAt = null;
-        update(w, w.waybillStatusCd);
+        update(w, w.shipmentWaybillStatusCd);
     }
 
-    private void cancelInvoice(WaybillRow w, LocalDateTime now) {
+    private void cancelInvoice(ShipmentWaybillRow w, LocalDateTime now) {
         w.manualCheckResolvedAt = now;
-        update(w, "INVOICE_CANCELED");
+        update(w, "WAYBILL_CANCELED");
     }
 
-    private void update(WaybillRow w, String status) {
-        w.expectStatusCd = w.waybillStatusCd;
+    private void update(ShipmentWaybillRow w, String status) {
+        w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
-        w.waybillStatusCd = status;
+        w.shipmentWaybillStatusCd = status;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
         w.rowVer++;
     }
@@ -288,13 +288,13 @@ public class WarehouseUndoService {
     private void cancelAtCarrier(String trackingNo) {
         try {
             carrier.cancel(trackingNo);
-        } catch (CarrierException e) {
+        } catch (CourierException e) {
             throw new BusinessException(ErrorCode.CARRIER_ERROR, "택배사 송장 취소에 실패했습니다. 다시 시도하세요. " + trackingNo + ": " + e.getMessage());
         }
     }
 
-    private static Set<Long> ids(List<WaybillRow> ws) {
-        return ws.stream().map(w -> w.waybillId).collect(Collectors.toSet());
+    private static Set<Long> ids(List<ShipmentWaybillRow> ws) {
+        return ws.stream().map(w -> w.shipmentWaybillId).collect(Collectors.toSet());
     }
 
     static String reason(String v) {

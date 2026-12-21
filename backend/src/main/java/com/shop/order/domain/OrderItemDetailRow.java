@@ -10,8 +10,8 @@ public class OrderItemDetailRow extends Audited {
     public String orderItemStatusCd = "PAYMENT_PENDING";
     public int orderQty;
     public long itemGradeDiscountAmt;
-    public BigDecimal pointAccumulationRt;
-    public long expectedPointAmt;
+    public BigDecimal pointEarnRt;
+    public long expectedPointEarnAmt;
     public String deliveryServiceTypeCd = "STANDARD";
-    public long rowVersionNo;
+    public long rowVer;
 }

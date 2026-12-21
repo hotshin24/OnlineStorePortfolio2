@@ -27,7 +27,7 @@ import java.util.TreeMap;
  *   <li>PRODUCT_NAME: 스타일 {"상품명"}, 컬러 {"컬러 표시명"}</li>
  *   <li>ITEM_NOTICE: 콘텐츠 고시 JSON + 품목군·제조자·수입자·제조국·제조연월(원천) + 품질보증기준·A/S(스타일 값이 없을 때 브랜드 기본값) (PC-309 A, L16 B)</li>
  *   <li>DETAIL_TEXT: {"요약", "디자이너 노트", "스타일링 팁"} 값이 있는 것만</li>
- *   <li>WITHDRAWAL_NOTICE: {"제한 사유", "고지 문구"}</li>
+ *   <li>CONSUMER_WITHDRAWAL_NOTICE: {"제한 사유", "고지 문구"}</li>
  *   <li>SIZE_GUIDE: 사이즈별 스타일 실측에 노출 SKU의 실측 예외를 덮어씀</li>
  *   <li>MAIN_IMAGE: {"대체 텍스트"} (첫 대표 미디어), MEDIA_GALLERY: [{"순서", "유형", "대체 텍스트"}]</li>
  *   <li>SHIPMENT_SCHEDULE: {"출고 예정 시작", "출고 예정 마지막"}</li>
@@ -113,12 +113,12 @@ public final class DisplayContents {
         putIf(text, "디자이너 노트", s.designerNoteCn);
         putIf(text, "스타일링 팁", s.stylingTipCn);
         if (!text.isEmpty())
-            out.add(entry("DETAIL_TEXT", null, null, text, null, Map.of("PRD_STYLE_CONTENT.ROW_VERSION_NO", s.contentRowVersionNo), null));
-        if (s.withdrawalRestrictionCd != null && !"NONE".equals(s.withdrawalRestrictionCd)) {
+            out.add(entry("DETAIL_TEXT", null, null, text, null, Map.of("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo), null));
+        if (s.consumerWithdrawalRestrictionCd != null && !"NONE".equals(s.consumerWithdrawalRestrictionCd)) {
             Map<String, Object> w = new LinkedHashMap<>();
-            w.put("제한 사유", s.withdrawalRestrictionCd);
-            putIf(w, "고지 문구", s.withdrawalRestrictionNoticeCn);
-            out.add(entry("WITHDRAWAL_NOTICE", null, null, w, null, null, null));
+            w.put("제한 사유", s.consumerWithdrawalRestrictionCd);
+            putIf(w, "고지 문구", s.consumerWithdrawalRestrictionNoticeCn);
+            out.add(entry("CONSUMER_WITHDRAWAL_NOTICE", null, null, w, null, null, null));
         }
         Entry size = sizeGuide(s, visibleSkus);
         if (size != null) out.add(size);
@@ -146,8 +146,8 @@ public final class DisplayContents {
 
     static Map<String, Object> noticeRefs(DisplaySource.Style s) {
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("PRD_STYLE_CONTENT.ROW_VERSION_NO", s.contentRowVersionNo);
-        r.put("PRD_BRAND.NOTICE_DEFAULT_VERSION_NO", s.noticeDefaultVersionNo);
+        r.put("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo);
+        r.put("PRD_BRAND.NOTICE_DEFAULT_VER", s.noticeDefaultVer);
         r.put("EARLIEST_STOCK_MANUFACTURED_YM", s.earliestStockManufacturedYm);
         return r;
     }
@@ -156,13 +156,13 @@ public final class DisplayContents {
     static Entry sizeGuide(DisplaySource.Style s, List<DisplaySource.Sku> visibleSkus) {
         Map<String, Object> size = readMap(s.sizeMeasurementJson);
         Map<String, Object> refs = new LinkedHashMap<>();
-        refs.put("PRD_STYLE_CONTENT.ROW_VERSION_NO", s.contentRowVersionNo);
+        refs.put("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo);
         for (DisplaySource.Sku k : visibleSkus) {
             if (k.sizeMeasurementOverrideJson == null) continue;
             Map<String, Object> base = size.get(k.sizeCd) instanceof Map<?, ?> m ? readMap(JSON.writeValueAsString(m)) : new LinkedHashMap<>();
             base.putAll(readMap(k.sizeMeasurementOverrideJson));
             size.put(k.sizeCd, base);
-            refs.put("PRD_SKU(" + k.skuId + ").ROW_VERSION_NO", k.rowVersionNo);
+            refs.put("PRD_SKU(" + k.skuId + ").ROW_VER", k.rowVer);
         }
         if (size.isEmpty()) return null;
         return entry("SIZE_GUIDE", null, null, size, null, refs, null);
@@ -174,13 +174,13 @@ public final class DisplayContents {
         List<Entry> out = new ArrayList<>();
         out.add(entry("PRODUCT_NAME", c.styleColorId, null, Map.of("컬러 표시명", c.colorDisplayNm), null, null, null));
         out.addAll(media(c.styleColorId, colorMedia));
-        if (c.shipmentExpectedDt != null)
-            out.add(entry("SHIPMENT_SCHEDULE", c.styleColorId, null, schedule(c.shipmentExpectedDt, c.shipmentExpectedEndDt), null, null, null));
+        if (c.shipmentExpectedStartDt != null)
+            out.add(entry("SHIPMENT_SCHEDULE", c.styleColorId, null, schedule(c.shipmentExpectedStartDt, c.shipmentExpectedEndDt), null, null, null));
         return out;
     }
 
     static Entry skuSchedule(DisplaySource.Sku k) {
-        return entry("SHIPMENT_SCHEDULE", k.styleColorId, k.skuId, schedule(k.shipmentExpectedDt, k.shipmentExpectedEndDt), null, null, null);
+        return entry("SHIPMENT_SCHEDULE", k.styleColorId, k.skuId, schedule(k.shipmentExpectedStartDt, k.shipmentExpectedEndDt), null, null, null);
     }
 
     static Map<String, Object> schedule(LocalDate start, LocalDate end) {

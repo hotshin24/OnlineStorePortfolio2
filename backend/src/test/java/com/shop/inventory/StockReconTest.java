@@ -61,7 +61,7 @@ class StockReconTest {
     static final LocalDateTime DAY1 = LocalDateTime.of(2026, 12, 6, 12, 0), DAY2 = LocalDateTime.of(2026, 12, 7, 1, 0), DAY4 = LocalDateTime.of(2026, 12, 9, 1, 0);
     static final long ICH = 1, BSN = 2, ICH_STOCK = 1, BSN_STOCK = 6;
     static final String PW = "Shop!Pass2026";
-    static final String COMMIT = "INTERNAL_RECON_COMMITMENT", PLAN = "INTERNAL_RECON_INBOUND_PLAN", TRANSFER = "INTERNAL_RECON_TRANSFER";
+    static final String COMMIT = "INTERNAL_RECONCILIATION_COMMITMENT", PLAN = "INTERNAL_RECONCILIATION_INBOUND_PLAN", TRANSFER = "INTERNAL_RECONCILIATION_TRANSFER";
 
     static class MovableClock extends Clock {
         final AtomicReference<Instant> at = new AtomicReference<>();
@@ -112,13 +112,13 @@ class StockReconTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
-                + " STOCK_QUANTITY_CHANGED_AT, LAST_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
                 DAY1.minusDays(30), BSN_STOCK);
     }
 
@@ -177,20 +177,20 @@ class StockReconTest {
         StockExceptionView c = exc(COMMIT);
         assertThat(c.stockId).isEqualTo(ICH_STOCK);
         assertThat(c.reconciliationBucketCd).isEqualTo("ALLOCATED");
-        assertThat(c.bookQty).isEqualTo(alloc);
-        assertThat(c.comparedQty).isEqualTo(alloc - 1);
+        assertThat(c.firstBookQty).isEqualTo(alloc);
+        assertThat(c.firstComparedQty).isEqualTo(alloc - 1);
         assertThat(c.warehouseId).isEqualTo(ICH);
         assertThat(exc(PLAN)).satisfies(e -> {
             assertThat(e.inboundPlanId).isEqualTo(t.inboundPlanId());
             assertThat(e.reconciliationBucketCd).isEqualTo("INBOUND_PLAN_COMMITTED");
-            assertThat(e.bookQty).isEqualTo(1);
-            assertThat(e.comparedQty).isZero();
+            assertThat(e.firstBookQty).isEqualTo(1);
+            assertThat(e.firstComparedQty).isZero();
             assertThat(e.warehouseId).isEqualTo(ICH);
         });
         assertThat(exc(TRANSFER)).satisfies(e -> {
             assertThat(e.reconciliationBucketCd).isEqualTo("TRANSFER_SHIPPED");
-            assertThat(e.bookQty).isEqualTo(4);
-            assertThat(e.comparedQty).isEqualTo(3);
+            assertThat(e.firstBookQty).isEqualTo(4);
+            assertThat(e.firstComparedQty).isEqualTo(3);
         });
         assertThat(sends()).isPositive();
 
@@ -199,7 +199,7 @@ class StockReconTest {
         jdbc.update("UPDATE INV_STOCK SET ALLOCATED_QTY = ALLOCATED_QTY + 1 WHERE STOCK_ID = ?", ICH_STOCK);
         reconService.recon();
         StockExceptionView c2 = exceptions.detail(c.stockExceptionId);
-        assertThat(c2.bookQty).isEqualTo(alloc);
+        assertThat(c2.firstBookQty).isEqualTo(alloc);
         assertThat(c2.lastBookQty).isEqualTo(alloc + 1);
         assertThat(c2.lastDifferenceQty).isEqualTo(-2);
         assertThat(c2.rowVer).isEqualTo(1);
@@ -229,7 +229,7 @@ class StockReconTest {
         assertError(() -> as(21, () -> exceptions.close(c3.stockExceptionId, Close.NO_ADJUSTMENT, " ", c3.rowVer)), ErrorCode.STOCK_EXCEPTION_INPUT_INVALID);
         StockExceptionView done = as(21, () -> exceptions.close(sig.stockExceptionId, Close.RESOLVED, "운송사 확인, 12-09 도착 예정", sig.rowVer));
         assertThat(done.stockExceptionStatusCd).isEqualTo("RESOLVED");
-        assertThat(done.processedAdminUserId).isEqualTo(21L);
+        assertThat(done.processedByAdminUserId).isEqualTo(21L);
         assertThat(done.processedAt).isEqualTo(DAY4);
         assertError(() -> as(21, () -> exceptions.close(sig.stockExceptionId, Close.RESOLVED, "다시", done.rowVer)), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
     }
@@ -281,7 +281,7 @@ class StockReconTest {
         StockExceptionView e = exc(COMMIT);
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = "{\"handlingCn\": \"실사 결과 차이 없음\", \"rowVer\": " + e.rowVer + "}";
         String url = "/api/admin/stock-exceptions/" + e.stockExceptionId + "/no-adjustment";

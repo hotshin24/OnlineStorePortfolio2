@@ -13,10 +13,10 @@ public class CorrectionRow extends Audited {
     public int remainingCommittedQty;
     // 이력
     public String eventKeyVal;
-    public String stockAppliedYn;
+    public String bucketQtyReducedYn;
     public String eventNoteCn;
     public int checkedBucketQty;
     public int otherActiveCommittedQty;
-    public Long approvedAdminUserId;
+    public Long approvedByAdminUserId;
     public LocalDateTime now;
 }

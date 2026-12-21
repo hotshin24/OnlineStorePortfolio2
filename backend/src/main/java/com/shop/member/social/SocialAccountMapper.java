@@ -18,7 +18,7 @@ public interface SocialAccountMapper {
         public String externalAccountIdentifierVal;
         public byte[] providerProfileJsonEnc;
         public byte[] providerRefreshTokenEnc;
-        public Integer providerTokenRevokeAttemptCnt;
+        public Integer providerTokenRevocationAttemptCnt;
         public LocalDateTime lastLoginAt;
         public String memberStatusCd;
         public LocalDateTime createdAtValue;
@@ -32,8 +32,8 @@ public interface SocialAccountMapper {
         public String externalAccountIdentifierVal;
         public String eventTypeCd;
         public String resultCd;
-        public String providerErrorCd;
-        public String failReasonDesc;
+        public String providerErrorRawVal;
+        public String failureReasonCn;
     }
 
     /** 이메일 행 포함 회원의 로그인 수단 (해제 대기 행 포함, 화면은 시도 횟수 0인 행만 연결됨으로) */

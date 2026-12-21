@@ -86,7 +86,7 @@ public class NotificationTemplateService {
         t.changeReasonCn = d.changeReasonCn();
         t.writtenByAdminUserId = adminId;
         validate(t);
-        t.templateVersionNo = mapper.nextVersionNo(t.notificationTypeCd, t.notificationChannelCd);
+        t.templateVer = mapper.nextVersionNo(t.notificationTypeCd, t.notificationChannelCd);
         t.templateApprovalStatusCd = "DRAFT";
         mapper.insertTemplate(t);
         return get(t.notificationTemplateId);
@@ -171,8 +171,8 @@ public class NotificationTemplateService {
                 .filter(r -> r.useStartAt != null && !r.useStartAt.isAfter(now) && (r.useEndAt == null || r.useEndAt.isAfter(now))).findFirst();
         if (current.isPresent()) {
             TemplateAdminRow c = current.get();
-            if (c.templateVersionNo > t.templateVersionNo)
-                throw new BusinessException(ErrorCode.TEMPLATE_STATE_CONFLICT, "지금 쓰는 v" + c.templateVersionNo + "보다 낮은 버전입니다.");
+            if (c.templateVer > t.templateVer)
+                throw new BusinessException(ErrorCode.TEMPLATE_STATE_CONFLICT, "지금 쓰는 v" + c.templateVer + "보다 낮은 버전입니다.");
             mapper.endUse(c.notificationTemplateId, at, new TemplateAdminRow());
         }
         t.useStartAt = at;

@@ -149,7 +149,7 @@ public class NotificationSender {
             a = vendor.send(new Request(vendorId, Long.toString(r.notificationSendId), r.notificationChannelCd, recipient, t.vendorTemplateCd,
                     title, body, vars));
         } catch (VendorFailure f) {
-            return finishFailure(c, f.failureReasonCd, f.vendorResultCd, f.getMessage(), retryAndFallback);
+            return finishFailure(c, f.failureReasonCd, f.vendorResultCodeRawVal, f.getMessage(), retryAndFallback);
         } catch (RuntimeException e) {   // 응답 없음 등: 접수됐는지 모르므로 같은 요청 키로 다시 보낸다
             log.warn("알림 발송 {} 업체 호출 실패", r.notificationSendId, e);
             return finishFailure(c, "TEMPORARY_ERROR", null, e.getClass().getSimpleName(), retryAndFallback);
@@ -161,7 +161,7 @@ public class NotificationSender {
             cur.previousStatusCd = "SENDING";
             cur.notificationSendStatusCd = "ACCEPTED";
             cur.statusChangedAt = now;
-            cur.sentAt = a.acceptedAt();
+            cur.vendorAcceptedAt = a.acceptedAt();
             cur.externalVendorId = vendorId;
             cur.vendorRequestNo = a.vendorRequestNo();
             cur.contentHash = contentHash;
@@ -170,7 +170,7 @@ public class NotificationSender {
             cur.lockExpiresAt = null;
             cur.lockOwnerInstanceNm = null;
             if (Set.of("EMAIL", "APP_PUSH").contains(cur.notificationChannelCd)) {   // 도달 결과가 없는 채널은 접수가 결과 (CK_SYS_NOTIFICATION_SEND_RESULT_AT)
-                cur.resultAt = a.acceptedAt();
+                cur.resultConfirmedAt = a.acceptedAt();
                 cur.retainUntilAt = retainUntil(cur);
                 applyInResult(cur, a.acceptedAt());
             }
@@ -190,7 +190,7 @@ public class NotificationSender {
                 cur.statusChangedAt = now;
                 cur.scheduledSendAt = now.plus(props.retryInterval());
                 cur.retryCnt++;
-                cur.vendorResultCd = vendorCd;
+                cur.vendorResultCodeRawVal = vendorCd;
                 cur.vendorResultMessageCn = cut(message);
                 cur.lockExpiresAt = null;
                 cur.lockOwnerInstanceNm = null;
@@ -214,26 +214,26 @@ public class NotificationSender {
     /** 접수 행의 결과를 업체에 묻고 반영한다. 반환: 결과가 있었는지 */
     public boolean inquire(long id) {
         NotificationSendRow r = mapper.findSend(id);
-        if (!"ACCEPTED".equals(r.notificationSendStatusCd) || r.resultAt != null) return false;
+        if (!"ACCEPTED".equals(r.notificationSendStatusCd) || r.resultConfirmedAt != null) return false;
         Result res = vendor.inquire(r.externalVendorId, r.vendorRequestNo);
         if (res == null) return false;
         tx.executeWithoutResult(s -> {
             NotificationSendRow cur = mapper.lockSend(id);
-            if (!"ACCEPTED".equals(cur.notificationSendStatusCd) || cur.resultAt != null) return;
+            if (!"ACCEPTED".equals(cur.notificationSendStatusCd) || cur.resultConfirmedAt != null) return;
             LocalDateTime now = now();
-            cur.vendorResultCd = res.vendorResultCd();
+            cur.vendorResultCodeRawVal = res.vendorResultCodeRawVal();
             cur.vendorResultMessageCn = cut(res.vendorResultMessage());
             if (res.delivered()) {
                 cur.previousStatusCd = "ACCEPTED";
                 cur.notificationSendStatusCd = "DELIVERED";
                 cur.statusChangedAt = now;
-                cur.resultAt = res.resultAt();
+                cur.resultConfirmedAt = res.resultConfirmedAt();
                 cur.retainUntilAt = retainUntil(cur);
-                applyInResult(cur, res.resultAt());
+                applyInResult(cur, res.resultConfirmedAt());
                 write(cur, now);
             } else {
                 cur.previousStatusCd = "ACCEPTED";
-                fail(cur, res.failureReasonCd() == null ? "OTHER" : res.failureReasonCd(), res.vendorResultCd(), res.vendorResultMessage(), now);
+                fail(cur, res.failureReasonCd() == null ? "OTHER" : res.failureReasonCd(), res.vendorResultCodeRawVal(), res.vendorResultMessage(), now);
                 afterFailure(cur, now);
             }
         });
@@ -246,8 +246,8 @@ public class NotificationSender {
     public boolean applyRetry(long id) {
         return Boolean.TRUE.equals(tx.execute(s -> {
             NotificationSendRow cur = mapper.lockSend(id);
-            if (!"Y".equals(cur.businessApplyRequiredYn) || cur.businessAppliedAt != null || cur.resultAt == null || applier(cur) == null) return false;
-            LocalDateTime at = "DELIVERED".equals(cur.notificationSendStatusCd) ? cur.resultAt : cur.sentAt;
+            if (!"Y".equals(cur.businessApplyRequiredYn) || cur.businessAppliedAt != null || cur.resultConfirmedAt == null || applier(cur) == null) return false;
+            LocalDateTime at = "DELIVERED".equals(cur.notificationSendStatusCd) ? cur.resultConfirmedAt : cur.vendorAcceptedAt;
             applier(cur).apply(cur, at);   // 다시 처리는 저장점 없이: 실패하면 이 트랜잭션 전체를 되돌리고 다음 실행에서 다시
             return mapper.markApplied(id, now(), new NotificationSendRow()) == 1;   // 행위자 칸은 AuditInterceptor가 채움
         }));
@@ -275,9 +275,9 @@ public class NotificationSender {
         cur.notificationSendStatusCd = "FAILED";
         cur.statusChangedAt = now;
         cur.failureReasonCd = reason;
-        if (vendorCd != null) cur.vendorResultCd = vendorCd;
+        if (vendorCd != null) cur.vendorResultCodeRawVal = vendorCd;
         if (message != null) cur.vendorResultMessageCn = cut(message);
-        cur.resultAt = now;
+        cur.resultConfirmedAt = now;
         cur.retainUntilAt = retainUntil(cur);
         cur.lockExpiresAt = null;
         cur.lockOwnerInstanceNm = null;
@@ -321,7 +321,7 @@ public class NotificationSender {
             a.recipientTypeCd = "ADMIN";
             a.adminUserId = admin;
             a.templateVariableJson = NotificationService.JSON.writeValueAsString(vars);
-            a.sendPriorityNo = NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.priority;
+            a.sendPrioritySn = NotificationType.SYS_NOTIFICATION_FINAL_FAILURE_ALERT.priority;
             a.businessRefTypeCd = "SYS_NOTIFICATION_SEND";
             a.businessRefId = failed.notificationSendId;
             mapper.insertSend(a);
@@ -343,7 +343,7 @@ public class NotificationSender {
         n.adminUserId = f.adminUserId;
         n.advertisingYn = f.advertisingYn;
         n.templateVariableJson = f.templateVariableJson;
-        n.sendPriorityNo = f.sendPriorityNo;
+        n.sendPrioritySn = f.sendPrioritySn;
         n.businessRefTypeCd = f.businessRefTypeCd;
         n.businessRefId = f.businessRefId;
         n.businessApplyRequiredYn = f.businessApplyRequiredYn;
@@ -359,7 +359,7 @@ public class NotificationSender {
 
     private LocalDateTime retainUntil(NotificationSendRow r) {
         Integer m = r.type().retentionMonths;
-        return r.resultAt.plusMonths(m == null ? props.defaultRetentionMonths() : m);
+        return r.resultConfirmedAt.plusMonths(m == null ? props.defaultRetentionMonths() : m);
     }
 
     /** 수신처 원문 (휴대폰은 숫자만, 이메일은 소문자). 회원·관리자만 (비회원 주문은 1차 구현 밖) */

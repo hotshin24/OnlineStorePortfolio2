@@ -189,11 +189,11 @@ public class AdminPriceController {
     }
 
     /** 종료 변경 행 단위 철회 (IM-163 A) */
-    @PostMapping("/price-end-changes/{priceEndChangeId}/withdraw")
+    @PostMapping("/price-end-changes/{priceApplyEndChangeId}/withdraw")
     @AdminPermission(menu = "PRD_PRICE_CHANGE", action = "WRITE")
-    public EndChangeWithdrawn withdrawEndChange(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceEndChangeId,
+    public EndChangeWithdrawn withdrawEndChange(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long priceApplyEndChangeId,
                                                 @Valid @RequestBody WithdrawRequest body) {
-        authz.requireBrands(p.adminUserId(), prices.brandsOfEndChange(priceEndChangeId));
-        return prices.withdrawEndChange(p.adminUserId(), priceEndChangeId, body.reasonCd(), body.reasonCn());
+        authz.requireBrands(p.adminUserId(), prices.brandsOfEndChange(priceApplyEndChangeId));
+        return prices.withdrawEndChange(p.adminUserId(), priceApplyEndChangeId, body.reasonCd(), body.reasonCn());
     }
 }

@@ -18,13 +18,13 @@ public class StockExceptionView extends Audited {
     public Long lastReconciliationRunId;
     public String reconciliationBucketCd;
     public LocalDate reconciliationDt;
-    public Integer bookQty;
-    public Integer comparedQty;
-    public Integer differenceQty;
+    public Integer firstBookQty;
+    public Integer firstComparedQty;
+    public Integer firstDifferenceQty;
     public Integer lastBookQty;
     public Integer lastComparedQty;
     public Integer lastDifferenceQty;
-    public Long processedAdminUserId;
+    public Long processedByAdminUserId;
     public LocalDateTime processedAt;
     public String handlingCn;
     public long rowVer;

@@ -8,12 +8,12 @@ import java.time.LocalDateTime;
 public class StatusHistRow extends Audited {
     public Long statusHistId;
     public String targetTableNm;
-    public long targetId;
+    public long targetRowId;
     public String statusColumnNm;
     public String beforeStatusCd;
     public String afterStatusCd;
     public String statusChangeReasonCd;
-    public String changeReasonDesc;
+    public String statusChangeReasonCn;
     public LocalDateTime changedAt;
     public String sourceRefVal;
 }

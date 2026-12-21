@@ -125,13 +125,13 @@ public final class DemoSeed {
             String phone = String.format("0101234%04d", m.id());
             update(c, "UPDATE MBR_MEMBER SET CI_HASH = ? WHERE MEMBER_ID = ?", hasher.ci("DEMO-CI-" + m.id()), m.id());
             update(c, "UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, EMAIL_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?,"
-                            + " MEMBER_NAME_BIRTH_DATE_HASH = ?, MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH = ?, HASH_KEY_VER = ? WHERE MEMBER_ID = ?",
+                            + " MEMBER_NAME_BIRTH_DATE_HASH = ?, MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH = ?, HASH_KEY_VER = ? WHERE MEMBER_ID = ?",
                     cipher.encrypt(email), hasher.hmac(ver, email), cipher.encrypt(phone), hasher.hmac(ver, phone),
                     m.name() == null || m.birth() == null ? null : hasher.hmac(ver, m.name() + "|" + m.birth()),
                     m.name() == null ? null : hasher.hmac(ver, m.name() + "|" + phone.substring(phone.length() - 4)), ver, m.id());
         }
         update(c, "UPDATE MBR_LOGIN_ACCOUNT SET PASSWORD_HASH = ?, PREVIOUS_PASSWORD_HASH = NULL, PASSWORD_CHANGED_AT = NOW(6),"
-                        + " PASSWORD_CHANGE_NEXT_NOTICE_DT = DATE_ADD(CURDATE(), INTERVAL 90 DAY), CONSECUTIVE_LOGIN_FAIL_CNT = 0"
+                        + " NEXT_PASSWORD_CHANGE_NOTICE_DT = DATE_ADD(CURDATE(), INTERVAL 90 DAY), CONSECUTIVE_LOGIN_FAILURE_CNT = 0"
                         + " WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'EMAIL'",
                 encoder.encode(MEMBER_PASSWORD), MEMBER_ID);
 
@@ -149,7 +149,7 @@ public final class DemoSeed {
                             + " WHERE ADMIN_USER_ID = ? AND MOBILE_PHONE_NUMBER_ENC IS NOT NULL",
                     cipher.encrypt(ph), hasher.hmac(ver, ph), cipher.encrypt(email), hasher.hmac(ver, email), ver, a.id());
             if ("ACTIVE".equals(a.status())) {
-                update(c, "UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, PASSWORD_CHANGED_AT = NOW(6), LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", adminHash, a.id());
+                update(c, "UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, PASSWORD_CHANGED_AT = NOW(6), CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", adminHash, a.id());
             }
         }
     }

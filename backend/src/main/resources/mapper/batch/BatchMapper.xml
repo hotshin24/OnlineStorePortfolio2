@@ -25,7 +25,7 @@
     <select id="existsOnceRun" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM SYS_BATCH_RUN
                         WHERE BATCH_JOB_ID = #{jobId} AND BASE_DT = #{baseDt} AND ONCE_PER_BASE_DATE_YN = 'Y'
-                          AND BATCH_RUN_STATUS_CD IN ('RUNNING', 'SUCCEEDED', 'PARTIAL_FAILED') AND EXECUTION_TRIGGER_CD &lt;&gt; 'RERUN')
+                          AND BATCH_RUN_STATUS_CD IN ('RUNNING', 'SUCCEEDED', 'PARTIALLY_FAILED') AND EXECUTION_TRIGGER_CD &lt;&gt; 'RERUN')
     </select>
 
     <select id="existsDisabledSkip" resultType="boolean">
@@ -134,7 +134,7 @@
           JOIN SYS_BATCH_RUN r ON r.BATCH_RUN_ID = (SELECT MAX(x.BATCH_RUN_ID) FROM SYS_BATCH_RUN x
                                                      WHERE x.BATCH_JOB_ID = j.BATCH_JOB_ID AND x.BATCH_RUN_STATUS_CD &lt;&gt; 'SKIPPED')
          WHERE j.USE_YN = 'Y' AND j.DELETED_AT IS NULL AND j.AUTO_RETRY_CNT &gt; 0
-           AND r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIAL_FAILED', 'ABORTED') AND r.ATTEMPT_SN &lt;= j.AUTO_RETRY_CNT
+           AND r.BATCH_RUN_STATUS_CD IN ('FAILED', 'PARTIALLY_FAILED', 'ABORTED') AND r.ATTEMPT_SN &lt;= j.AUTO_RETRY_CNT
            AND r.ENDED_AT &gt;= #{notBefore} AND r.ENDED_AT + INTERVAL j.AUTO_RETRY_INTERVAL_MINUTE_CNT MINUTE &lt;= #{now}
          ORDER BY r.BATCH_RUN_ID
     </select>

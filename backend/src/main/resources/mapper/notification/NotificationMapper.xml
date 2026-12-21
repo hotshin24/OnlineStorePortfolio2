@@ -5,10 +5,10 @@
 
     <sql id="sendCols">
         NOTIFICATION_SEND_ID, SEND_KEY_VAL, SEND_ATTEMPT_SN, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, NOTIFICATION_TEMPLATE_ID,
-        NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, SENT_AT, RESULT_AT, SUPPRESS_REASON_CD, FAILURE_REASON_CD,
+        NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, VENDOR_ACCEPTED_AT, RESULT_CONFIRMED_AT, SUPPRESS_REASON_CD, FAILURE_REASON_CD,
         RECIPIENT_TYPE_CD, MEMBER_ID, ORDER_ID, ADMIN_USER_ID, RECIPIENT_HASH, RECIPIENT_HASH_KEY_VER, ADVERTISING_YN, TEMPLATE_VARIABLE_JSON,
-        CONTENT_HASH, FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, VENDOR_REQUEST_NO, VENDOR_RESULT_CD,
-        VENDOR_RESULT_MESSAGE_CN, SEND_PRIORITY_NO, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, RETRY_CNT, BUSINESS_REF_TYPE_CD, BUSINESS_REF_ID,
+        CONTENT_HASH, FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, VENDOR_REQUEST_NO, VENDOR_RESULT_CODE_RAW_VAL,
+        VENDOR_RESULT_MESSAGE_CN, SEND_PRIORITY_SN, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, RETRY_CNT, BUSINESS_REF_TYPE_CD, BUSINESS_REF_ID,
         BUSINESS_APPLY_REQUIRED_YN, BUSINESS_APPLIED_AT, RETAIN_UNTIL_AT
     </sql>
 
@@ -31,7 +31,7 @@
 
     <!-- 지금 쓰는 템플릿: 승인, 사용 시작 ≤ 지금, 사용 종료 NULL 또는 지금보다 뒤 (NT-10 A) -->
     <select id="findCurrentTemplate" resultType="com.shop.notification.domain.NotificationTemplateRow">
-        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
+        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
                TITLE_CN, BODY_CN
           FROM SYS_NOTIFICATION_TEMPLATE
          WHERE NOTIFICATION_TYPE_CD = #{typeCd} AND NOTIFICATION_CHANNEL_CD = #{channelCd} AND TEMPLATE_APPROVAL_STATUS_CD = 'APPROVED'
@@ -41,22 +41,22 @@
     </select>
 
     <select id="findTemplate" resultType="com.shop.notification.domain.NotificationTemplateRow">
-        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VERSION_NO, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
+        SELECT NOTIFICATION_TEMPLATE_ID, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, TEMPLATE_VER, EXTERNAL_VENDOR_ID, VENDOR_TEMPLATE_CD,
                TITLE_CN, BODY_CN
           FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TEMPLATE_ID = #{id}
     </select>
 
     <insert id="insertSend" useGeneratedKeys="true" keyProperty="notificationSendId">
         INSERT INTO SYS_NOTIFICATION_SEND (SEND_KEY_VAL, SEND_ATTEMPT_SN, NOTIFICATION_TYPE_CD, NOTIFICATION_CHANNEL_CD, NOTIFICATION_TEMPLATE_ID,
-               NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, SENT_AT, RESULT_AT, FAILURE_REASON_CD, RECIPIENT_TYPE_CD, MEMBER_ID, ORDER_ID,
+               NOTIFICATION_SEND_STATUS_CD, STATUS_CHANGED_AT, SCHEDULED_SEND_AT, VENDOR_ACCEPTED_AT, RESULT_CONFIRMED_AT, FAILURE_REASON_CD, RECIPIENT_TYPE_CD, MEMBER_ID, ORDER_ID,
                ADMIN_USER_ID, RECIPIENT_HASH, RECIPIENT_HASH_KEY_VER, ADVERTISING_YN, TEMPLATE_VARIABLE_JSON, CONTENT_HASH,
-               FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, SEND_PRIORITY_NO, LOCK_EXPIRES_AT,
+               FALLBACK_OF_NOTIFICATION_SEND_ID, VENDOR_AUTO_FALLBACK_YN, EXTERNAL_VENDOR_ID, SEND_PRIORITY_SN, LOCK_EXPIRES_AT,
                LOCK_OWNER_INSTANCE_NM, RETRY_CNT, BUSINESS_REF_TYPE_CD, BUSINESS_REF_ID, BUSINESS_APPLY_REQUIRED_YN,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{sendKeyVal}, #{sendAttemptSn}, #{notificationTypeCd}, #{notificationChannelCd}, #{notificationTemplateId},
-                #{notificationSendStatusCd}, #{statusChangedAt}, #{scheduledSendAt}, #{sentAt}, #{resultAt}, #{failureReasonCd}, #{recipientTypeCd}, #{memberId}, #{orderId},
+                #{notificationSendStatusCd}, #{statusChangedAt}, #{scheduledSendAt}, #{vendorAcceptedAt}, #{resultConfirmedAt}, #{failureReasonCd}, #{recipientTypeCd}, #{memberId}, #{orderId},
                 #{adminUserId}, #{recipientHash}, #{recipientHashKeyVer}, #{advertisingYn}, #{templateVariableJson}, #{contentHash},
-                #{fallbackOfNotificationSendId}, #{vendorAutoFallbackYn}, #{externalVendorId}, #{sendPriorityNo}, #{lockExpiresAt},
+                #{fallbackOfNotificationSendId}, #{vendorAutoFallbackYn}, #{externalVendorId}, #{sendPrioritySn}, #{lockExpiresAt},
                 #{lockOwnerInstanceNm}, #{retryCnt}, #{businessRefTypeCd}, #{businessRefId}, #{businessApplyRequiredYn},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -67,7 +67,7 @@
          WHERE ((NOTIFICATION_SEND_STATUS_CD = 'PENDING' AND SCHEDULED_SEND_AT &lt;= #{now})
             OR (NOTIFICATION_SEND_STATUS_CD = 'SENDING' AND LOCK_EXPIRES_AT &lt;= #{now}))
            <if test="keyScope != null">AND (SEND_KEY_VAL = #{keyScope} OR SEND_KEY_VAL LIKE CONCAT(#{keyScope}, ':%'))</if>
-         ORDER BY SEND_PRIORITY_NO, SCHEDULED_SEND_AT, NOTIFICATION_SEND_ID
+         ORDER BY SEND_PRIORITY_SN, SCHEDULED_SEND_AT, NOTIFICATION_SEND_ID
          LIMIT #{limit}
            FOR UPDATE SKIP LOCKED
     </select>
@@ -90,9 +90,9 @@
     <update id="updateState">
         UPDATE SYS_NOTIFICATION_SEND
            SET NOTIFICATION_SEND_STATUS_CD = #{notificationSendStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, SCHEDULED_SEND_AT = #{scheduledSendAt},
-               SENT_AT = #{sentAt}, RESULT_AT = #{resultAt}, SUPPRESS_REASON_CD = #{suppressReasonCd}, FAILURE_REASON_CD = #{failureReasonCd},
+               VENDOR_ACCEPTED_AT = #{vendorAcceptedAt}, RESULT_CONFIRMED_AT = #{resultConfirmedAt}, SUPPRESS_REASON_CD = #{suppressReasonCd}, FAILURE_REASON_CD = #{failureReasonCd},
                RECIPIENT_HASH = #{recipientHash}, RECIPIENT_HASH_KEY_VER = #{recipientHashKeyVer}, CONTENT_HASH = #{contentHash},
-               EXTERNAL_VENDOR_ID = #{externalVendorId}, VENDOR_REQUEST_NO = #{vendorRequestNo}, VENDOR_RESULT_CD = #{vendorResultCd},
+               EXTERNAL_VENDOR_ID = #{externalVendorId}, VENDOR_REQUEST_NO = #{vendorRequestNo}, VENDOR_RESULT_CODE_RAW_VAL = #{vendorResultCodeRawVal},
                VENDOR_RESULT_MESSAGE_CN = #{vendorResultMessageCn}, LOCK_EXPIRES_AT = #{lockExpiresAt}, LOCK_OWNER_INSTANCE_NM = #{lockOwnerInstanceNm},
                RETRY_CNT = #{retryCnt}, BUSINESS_APPLIED_AT = #{businessAppliedAt}, RETAIN_UNTIL_AT = #{retainUntilAt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -109,7 +109,7 @@
     <!-- 결과 조회 대상 (NT-18 A): 도달 결과가 오는 채널(알림톡·SMS·LMS)의 접수 행 중 결과 조회 대기 시간이 지난 행 -->
     <select id="findInquiryTargets" resultType="long">
         SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND
-         WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND SENT_AT &lt;= #{sentBefore}
+         WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED' AND VENDOR_ACCEPTED_AT &lt;= #{sentBefore}
            AND NOTIFICATION_CHANNEL_CD IN ('ALIMTALK', 'SMS', 'LMS') AND NOTIFICATION_SEND_ID &gt; #{afterId}
          ORDER BY NOTIFICATION_SEND_ID
          LIMIT #{limit}
@@ -118,7 +118,7 @@
     <!-- 업무 반영 다시 처리 대상 (NT-19 A): 성공으로 끝났는데(도달, 또는 결과가 접수인 이메일·앱 푸시) 반영 완료 일시가 비어 있는 행 -->
     <select id="findApplyPending" resultType="long">
         SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND
-         WHERE BUSINESS_APPLY_REQUIRED_YN = 'Y' AND BUSINESS_APPLIED_AT IS NULL AND RESULT_AT IS NOT NULL
+         WHERE BUSINESS_APPLY_REQUIRED_YN = 'Y' AND BUSINESS_APPLIED_AT IS NULL AND RESULT_CONFIRMED_AT IS NOT NULL
            AND NOTIFICATION_SEND_STATUS_CD IN ('DELIVERED', 'ACCEPTED') AND NOTIFICATION_SEND_ID &gt; #{afterId}
          ORDER BY NOTIFICATION_SEND_ID
          LIMIT #{limit}
@@ -138,9 +138,9 @@
           FROM SYS_ADMIN_USER u
           JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
                AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
-          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
-          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
-          JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID AND p.USE_YN = 'Y'
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID AND p.USE_YN = 'Y'
          WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND p.MENU_CD = #{menu} AND p.PERMISSION_ACTION_CD = #{action}
          ORDER BY u.ADMIN_USER_ID
     </select>
@@ -156,7 +156,7 @@
 
     <update id="cancelPendingForMember">
         UPDATE SYS_NOTIFICATION_SEND
-           SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', STATUS_CHANGED_AT = #{now}, RESULT_AT = #{now},
+           SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', STATUS_CHANGED_AT = #{now}, RESULT_CONFIRMED_AT = #{now},
                RETAIN_UNTIL_AT = CASE WHEN NOTIFICATION_TYPE_CD IN <foreach collection="longTypes" item="t" open="(" separator="," close=")">#{t}</foreach>
                                       THEN #{retainLong} ELSE #{retainDefault} END,
                RECIPIENT_HASH = NULL, RECIPIENT_HASH_KEY_VER = NULL,
@@ -167,7 +167,7 @@
     <!-- 업무가 되돌려진 알림의 대기 행 취소 (알림 NT-65 A) -->
     <update id="cancelPendingByRef">
         UPDATE SYS_NOTIFICATION_SEND
-           SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', STATUS_CHANGED_AT = #{now}, RESULT_AT = #{now}, RETAIN_UNTIL_AT = #{retainUntil},
+           SET NOTIFICATION_SEND_STATUS_CD = 'CANCELED', STATUS_CHANGED_AT = #{now}, RESULT_CONFIRMED_AT = #{now}, RETAIN_UNTIL_AT = #{retainUntil},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE BUSINESS_REF_TYPE_CD = #{refTypeCd} AND BUSINESS_REF_ID = #{refId} AND NOTIFICATION_TYPE_CD = #{typeCd} AND MEMBER_ID = #{memberId}
            AND NOTIFICATION_SEND_STATUS_CD = 'PENDING'

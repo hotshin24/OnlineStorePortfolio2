@@ -15,8 +15,8 @@ public class NotificationSendRow extends Audited {
     public String notificationSendStatusCd;
     public LocalDateTime statusChangedAt;
     public LocalDateTime scheduledSendAt;
-    public LocalDateTime sentAt;
-    public LocalDateTime resultAt;
+    public LocalDateTime vendorAcceptedAt;
+    public LocalDateTime resultConfirmedAt;
     public String suppressReasonCd;
     public String failureReasonCd;
     public String recipientTypeCd;
@@ -32,9 +32,9 @@ public class NotificationSendRow extends Audited {
     public String vendorAutoFallbackYn = "N";
     public Long externalVendorId;
     public String vendorRequestNo;
-    public String vendorResultCd;
+    public String vendorResultCodeRawVal;
     public String vendorResultMessageCn;
-    public int sendPriorityNo;
+    public int sendPrioritySn;
     public LocalDateTime lockExpiresAt;
     public String lockOwnerInstanceNm;
     public int retryCnt;

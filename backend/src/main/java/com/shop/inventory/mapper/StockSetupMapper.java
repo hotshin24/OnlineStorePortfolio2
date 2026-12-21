@@ -53,7 +53,7 @@ public interface StockSetupMapper {
 
     Map<String, Object> lockStockLocation(@Param("stockId") long stockId);
 
-    Map<String, Object> lockLocationShare(@Param("locationId") long locationId);
+    Map<String, Object> lockLocationShare(@Param("warehouseLocationId") long warehouseLocationId);
 
     int updateLocation(StockLocationRow row);
 }

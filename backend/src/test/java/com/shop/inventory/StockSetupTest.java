@@ -61,10 +61,10 @@ class StockSetupTest {
 
     static final long SKU = 9, ICH = 1, BSN = 2, ADMIN = 21;
     static final String PW = "Shop!Pass2026", XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    static final String STOCK_COLS = "STOCK_ID, WAREHOUSE_ID, LOCATION_ID, SKU_ID, STOCK_COMPOSITION_TYPE_CD, SOLD_OUT_AT, FIRST_SELLABLE_AT, NORMAL_QTY, DEFECTIVE_QTY,"
-            + " STOCK_QUANTITY_CHANGED_AT, SAFETY_STOCK_QTY, REORDER_POINT_QTY, LAST_INBOUND_AT, LAST_OUTBOUND_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
-    static final String WH_COLS = "WAREHOUSE_ID, WAREHOUSE_NM, WAYBILL_SENDER_NM, POSTAL_CODE_VAL, ROAD_ADDR, DETAIL_ADDR, REPRESENTATIVE_PHONE_NUMBER_VAL,"
-            + " CARRIER_CUSTOMER_CD, CARRIER_PICKUP_BRANCH_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN, USE_STATUS_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
+    static final String STOCK_COLS = "STOCK_ID, WAREHOUSE_ID, WAREHOUSE_LOCATION_ID, SKU_ID, STYLE_COMPOSITION_TYPE_CD, SOLD_OUT_AT, FIRST_GENERAL_ORDERABLE_AT, NORMAL_QTY, DEFECTIVE_QTY,"
+            + " STOCK_QUANTITY_CHANGED_AT, SAFETY_STOCK_QTY, REORDER_POINT_QTY, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT";
+    static final String WH_COLS = "WAREHOUSE_ID, WAREHOUSE_NM, WAYBILL_DISPLAY_NM, POSTAL_CODE_VAL, ROAD_ADDR, DETAIL_ADDR, REPRESENTATIVE_PHONE_NO,"
+            + " COURIER_CUSTOMER_CD, COURIER_PICKUP_BRANCH_CD, RESPONSIBLE_ADMIN_USER_ID, USE_YN, USE_STATUS_CHANGED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
 
     @Autowired JdbcTemplate jdbc;
     @Autowired OpeningStockService openings;
@@ -88,13 +88,13 @@ class StockSetupTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
-        maxLoc = max("LOCATION_ID", "SCM_LOCATION");
+        maxLoc = max("WAREHOUSE_LOCATION_ID", "SCM_WAREHOUSE_LOCATION");
         maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
         savedStocks = jdbc.queryForList("SELECT " + STOCK_COLS + " FROM INV_STOCK WHERE SKU_ID >= 9");
         savedWh = jdbc.queryForList("SELECT " + WH_COLS + " FROM SCM_WAREHOUSE");
-        savedLoc = jdbc.queryForList("SELECT LOCATION_ID, LOCATION_USAGE_CD, USE_YN, USE_STATUS_CHANGED_AT, LOCATION_STOP_REASON_CD, LOCATION_STOP_REASON_CN,"
-                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SCM_LOCATION");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedLoc = jdbc.queryForList("SELECT WAREHOUSE_LOCATION_ID, LOCATION_USAGE_CD, USE_YN, USE_STATUS_CHANGED_AT, LOCATION_STOP_REASON_CD, LOCATION_STOP_REASON_CN,"
+                + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SCM_WAREHOUSE_LOCATION");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
     }
 
@@ -103,8 +103,8 @@ class StockSetupTest {
         jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ? ORDER BY STOCK_LEDGER_ID DESC", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK WHERE SKU_ID >= 9");
-        restoreRows("SCM_LOCATION", "LOCATION_ID", savedLoc);
-        jdbc.update("DELETE FROM SCM_LOCATION WHERE LOCATION_ID > ?", maxLoc);
+        restoreRows("SCM_WAREHOUSE_LOCATION", "WAREHOUSE_LOCATION_ID", savedLoc);
+        jdbc.update("DELETE FROM SCM_WAREHOUSE_LOCATION WHERE WAREHOUSE_LOCATION_ID > ?", maxLoc);
         for (Map<String, Object> r : savedStocks) insert("INV_STOCK", r);
         jdbc.update("DELETE FROM SCM_WAREHOUSE WHERE WAREHOUSE_ID > 2");
         restoreRows("SCM_WAREHOUSE", "WAREHOUSE_ID", savedWh);
@@ -122,7 +122,7 @@ class StockSetupTest {
     void stockRows() {
         jdbc.update("DELETE FROM INV_STOCK WHERE SKU_ID >= 9");
         for (int n = 0; n < 2; n++) as(ADMIN, () -> tx.execute(s -> { rows.createForSku(SKU); return null; }));
-        assertThat(jdbc.queryForList("SELECT CONCAT(WAREHOUSE_ID, ':', STOCK_COMPOSITION_TYPE_CD, ':', NORMAL_QTY, ':', SAFETY_STOCK_QTY, ':', REORDER_POINT_QTY, ':', CREATED_BY)"
+        assertThat(jdbc.queryForList("SELECT CONCAT(WAREHOUSE_ID, ':', STYLE_COMPOSITION_TYPE_CD, ':', NORMAL_QTY, ':', SAFETY_STOCK_QTY, ':', REORDER_POINT_QTY, ':', CREATED_BY)"
                 + " FROM INV_STOCK WHERE SKU_ID = 9 ORDER BY WAREHOUSE_ID", String.class)).containsExactly("1:SINGLE:0:2:3:21", "2:SINGLE:0:2:3:21");
 
         jdbc.update("UPDATE INV_STOCK_GRADE_STANDARD SET USE_YN = 'N' WHERE STANDARD_GRADE_CD = 'NONE'");
@@ -149,7 +149,7 @@ class StockSetupTest {
         long stockId = stock(ICH), ledger = s.stockLedgerIds().get(0);
         Map<String, Object> st = jdbc.queryForMap("SELECT * FROM INV_STOCK WHERE STOCK_ID = ?", stockId);
         assertThat(List.of(st.get("NORMAL_QTY"), st.get("DEFECTIVE_QTY"), st.get("GENERAL_ORDERABLE_QTY"))).containsExactly(40, 1, 38);
-        assertThat(st.get("FIRST_SELLABLE_AT")).isNotNull();
+        assertThat(st.get("FIRST_GENERAL_ORDERABLE_AT")).isNotNull();
         assertThat(st.get("SOLD_OUT_AT")).isNull();
         assertThat(jdbc.queryForObject("SELECT CONCAT(STOCK_LEDGER_REASON_CD, ' ', LEDGER_KEY_VAL, ' ', NORMAL_DELTA_QTY, ' ', DEFECTIVE_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?",
                 String.class, ledger)).isEqualTo("OPENING_STOCK OPENING:" + stockId + " 40 1");
@@ -194,10 +194,10 @@ class StockSetupTest {
                 List.of("BSN01", sku11, "7", "0", today, "", "", "", "", "")));
         OpeningStockService.Saved s = as(ADMIN, () -> openings.saveExcel(good, List.of(-1L)));
         assertThat(s.savedCnt()).isEqualTo(2);
-        Map<String, Object> st = jdbc.queryForMap("SELECT NORMAL_QTY, FIRST_SELLABLE_AT, LAST_INBOUND_AT, LAST_OUTBOUND_AT FROM INV_STOCK WHERE SKU_ID = 9 AND WAREHOUSE_ID = 1");
+        Map<String, Object> st = jdbc.queryForMap("SELECT NORMAL_QTY, FIRST_GENERAL_ORDERABLE_AT, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT FROM INV_STOCK WHERE SKU_ID = 9 AND WAREHOUSE_ID = 1");
         assertThat(st.get("NORMAL_QTY")).isEqualTo(1200);
-        assertThat(st.get("FIRST_SELLABLE_AT").toString()).startsWith("2026-09-01T10:00");
-        assertThat(st.get("LAST_INBOUND_AT").toString()).startsWith("2026-11-20T00:00");
+        assertThat(st.get("FIRST_GENERAL_ORDERABLE_AT").toString()).startsWith("2026-09-01T10:00");
+        assertThat(st.get("LAST_PRODUCTION_INBOUND_AT").toString()).startsWith("2026-11-20T00:00");
         assertThat(jdbc.queryForObject("SELECT DATE_FORMAT(SOLD_OUT_AT, '%m-%d %H:%i') FROM INV_STOCK WHERE SKU_ID = 10 AND WAREHOUSE_ID = 1", String.class)).isEqualTo("11-30 12:00");
 
         assertError(() -> as(ADMIN, () -> openings.checkExcel(xlsx(List.of("창고", "SKU"), List.of(List.of("ICH01", sku9))), List.of(-1L))), ErrorCode.EXCEL_FILE_INVALID);
@@ -220,7 +220,7 @@ class StockSetupTest {
         assertError(() -> as(ADMIN, () -> locations.assign(stockId, 9L, null)), ErrorCode.LOCATION_INPUT_INVALID);    // 사용 중지
         as(ADMIN, () -> locations.assign(stockId, a, null));
         assertError(() -> as(ADMIN, () -> locations.assign(stockId, 1L, null)), ErrorCode.MASTER_CHANGED);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(TARGET_TABLE_NM, ' ', JSON_EXTRACT(AFTER_VALUE_JSON, '$.LOCATION_ID')) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?",
+        assertThat(jdbc.queryForObject("SELECT CONCAT(TARGET_TABLE_NM, ' ', JSON_EXTRACT(AFTER_VALUE_JSON, '$.WAREHOUSE_LOCATION_ID')) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?",
                 String.class, maxChange)).isEqualTo("INV_STOCK " + a);
 
         assertError(() -> as(ADMIN, () -> { setup.stopLocation(a, "RACK_REMOVED", null, null); return null; }), ErrorCode.LOCATION_IN_USE);
@@ -246,7 +246,7 @@ class StockSetupTest {
     @DisplayName("창고: 바뀐 칸만 변경 로그, 고객 코드 필수, 재고가 있으면 중지 409와 이유, 빈 창고는 중지·재개")
     void warehouses() {
         WarehouseInput in = input(ICH, "예시몰 이천센터", "031-000-0099", "30012345", 21L);
-        assertThat(as(ADMIN, () -> setup.update(ICH, in))).containsExactly("REPRESENTATIVE_PHONE_NUMBER_VAL", "RESPONSIBLE_ADMIN_USER_ID");
+        assertThat(as(ADMIN, () -> setup.update(ICH, in))).containsExactly("REPRESENTATIVE_PHONE_NO", "RESPONSIBLE_ADMIN_USER_ID");
         assertThat(jdbc.queryForObject("SELECT JSON_LENGTH(CHANGED_COLUMN_JSON) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", Integer.class, maxChange)).isEqualTo(2);
         assertError(() -> as(ADMIN, () -> setup.update(ICH, in)), ErrorCode.MASTER_CHANGED);   // 먼저 바뀜
         assertError(() -> as(ADMIN, () -> setup.update(ICH, input(ICH, "예시몰 이천센터", "031-000-0099", null, 21L))), ErrorCode.WAREHOUSE_INPUT_INVALID);
@@ -254,8 +254,8 @@ class StockSetupTest {
         BusinessException e = assertError(() -> as(ADMIN, () -> { setup.stop(BSN, (LocalDateTime) setup.warehouse(BSN).get("updatedAt")); return null; }), ErrorCode.WAREHOUSE_IN_USE);
         assertThat(((Map<?, ?>) e.properties().get("blockers")).containsKey("stockCnt")).isTrue();
 
-        jdbc.update("INSERT INTO SCM_WAREHOUSE (WAREHOUSE_ID, WAREHOUSE_CD, WAREHOUSE_NM, WAREHOUSE_ROLE_CD, CUSTOMER_SHIPMENT_YN, USE_YN, USE_STATUS_CHANGED_AT, WAYBILL_SENDER_NM,"
-                + " POSTAL_CODE_VAL, ROAD_ADDR, REPRESENTATIVE_PHONE_NUMBER_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (3, 'TST01', '시험 창고', 'STORAGE', 'N', 'Y', NOW(6), '시험',"
+        jdbc.update("INSERT INTO SCM_WAREHOUSE (WAREHOUSE_ID, WAREHOUSE_CD, WAREHOUSE_NM, WAREHOUSE_ROLE_CD, CUSTOMER_SHIPMENT_YN, USE_YN, USE_STATUS_CHANGED_AT, WAYBILL_DISPLAY_NM,"
+                + " POSTAL_CODE_VAL, ROAD_ADDR, REPRESENTATIVE_PHONE_NO, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (3, 'TST01', '시험 창고', 'STORAGE', 'N', 'Y', NOW(6), '시험',"
                 + " '12345', '시험로 1', '02-000-0000', 'SYSTEM', 'test')");
         as(ADMIN, () -> { setup.stop(3, null); return null; });
         assertThat(setup.warehouse(3).get("useYn")).isEqualTo("N");
@@ -287,11 +287,11 @@ class StockSetupTest {
         for (int n = 1; n <= 5; n++) {
             String level = "0" + n;
             long a = as(ADMIN, () -> setup.addLocation(ICH, new LocationInput("Z", "09", level, null, "STORAGE_PICKING")));
-            jdbc.update("UPDATE INV_STOCK SET LOCATION_ID = NULL WHERE STOCK_ID = ?", stockId);
+            jdbc.update("UPDATE INV_STOCK SET WAREHOUSE_LOCATION_ID = NULL WHERE STOCK_ID = ?", stockId);
             List<String> r = run2(() -> outcome(() -> as(ADMIN, () -> { setup.stopLocation(a, "RACK_REMOVED", null, null); return null; })),
                     () -> outcome(() -> as(ADMIN, () -> locations.assign(stockId, a, null))));
             assertThat(r.stream().filter("OK"::equals).count()).as(r.toString()).isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK s JOIN SCM_LOCATION l ON l.LOCATION_ID = s.LOCATION_ID WHERE l.USE_YN = 'N'", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK s JOIN SCM_WAREHOUSE_LOCATION l ON l.WAREHOUSE_LOCATION_ID = s.WAREHOUSE_LOCATION_ID WHERE l.USE_YN = 'N'", Integer.class)).isZero();
         }
     }
 
@@ -302,7 +302,7 @@ class StockSetupTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
         Login kim = login("md.kim", 7), bsn = login("wh.bsn", 22), ich = login("wh.ich", 21);
         mvc.perform(kim.with(get("/api/admin/warehouses"))).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(ich.with(get("/api/admin/warehouses/options"))).andExpect(status().isOk())   // 관리자 11 고를 값 (IM-661 A)
@@ -328,7 +328,7 @@ class StockSetupTest {
         mvc.perform(bsn.file("/api/admin/locations/excel", f)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].rowNo").value(2));
         mvc.perform(ich.file("/api/admin/locations/excel", f)).andExpect(status().isCreated()).andExpect(jsonPath("$.savedCnt").value(1));
         mvc.perform(ich.with(put("/api/admin/stocks/" + stock(ICH) + "/location")).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"locationId\": " + max("LOCATION_ID", "SCM_LOCATION") + "}")).andExpect(status().isOk()).andExpect(jsonPath("$.locationCd").value("X-01-01"));
+                .content("{\"warehouseLocationId\": " + max("WAREHOUSE_LOCATION_ID", "SCM_WAREHOUSE_LOCATION") + "}")).andExpect(status().isOk()).andExpect(jsonPath("$.locationCd").value("X-01-01"));
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -344,7 +344,7 @@ class StockSetupTest {
     private WarehouseInput input(long id, String sender, String phone, String carrier, Long admin) {
         Map<String, Object> w = setup.warehouse(id);
         return new WarehouseInput((String) w.get("warehouseNm"), sender, (String) w.get("postalCodeVal"), (String) w.get("roadAddr"), (String) w.get("detailAddr"), phone, carrier,
-                (String) w.get("carrierPickupBranchCd"), admin, (LocalDateTime) w.get("updatedAt"));
+                (String) w.get("courierPickupBranchCd"), admin, (LocalDateTime) w.get("updatedAt"));
     }
 
     private static byte[] xlsx(List<String> headers, List<List<String>> lines) {

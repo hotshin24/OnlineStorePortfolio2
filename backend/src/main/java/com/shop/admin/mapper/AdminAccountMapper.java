@@ -52,7 +52,7 @@ public interface AdminAccountMapper {
     List<Map<String, Object>> findHists(@Param("adminUserId") long adminUserId, @Param("limit") int limit);
 
     // 역할·범위
-    Role findRole(long roleId);
+    Role findRole(long adminRoleId);
 
     int countWarehouse(long warehouseId);
 
@@ -66,7 +66,7 @@ public interface AdminAccountMapper {
     UserRole lockUserRole(long adminUserRoleId);
 
     /** 회수되지 않은 그 관리자·역할 행 (같은 역할 중복 부여 검사, 함수 UK와 같은 조건) */
-    UserRole findOpenUserRole(@Param("adminUserId") long adminUserId, @Param("roleId") long roleId);
+    UserRole findOpenUserRole(@Param("adminUserId") long adminUserId, @Param("adminRoleId") long adminRoleId);
 
     List<UserRole> lockOpenUserRoles(long adminUserId);
 
@@ -97,5 +97,5 @@ public interface AdminAccountMapper {
     int updateContact(com.shop.admin.domain.AdminAccountRows.User u);
 
     /** 역할 부여 때 역할 행 공유 잠금 (구현 IM-445 A) */
-    com.shop.admin.domain.AdminAccountRows.Role findRoleForShare(@Param("roleId") Long roleId);
+    com.shop.admin.domain.AdminAccountRows.Role findRoleForShare(@Param("adminRoleId") Long adminRoleId);
 }

@@ -4,11 +4,11 @@ package com.shop.delivery.domain;
 public class WarehouseRow {
     public long warehouseId;
     public String warehouseCd;
-    public String waybillSenderNm;
+    public String waybillDisplayNm;
     public String postalCodeVal;
     public String roadAddr;
     public String detailAddr;
-    public String representativePhoneNumberVal;
-    public String carrierCustomerCd;
-    public String carrierPickupBranchCd;
+    public String representativePhoneNo;
+    public String courierCustomerCd;
+    public String courierPickupBranchCd;
 }

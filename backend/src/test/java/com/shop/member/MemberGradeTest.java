@@ -115,11 +115,11 @@ class MemberGradeTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxPii = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedMembers = jdbc.queryForList("SELECT MEMBER_ID, GRADE_ID, GRADE_APPLIED_AT, MANUAL_GRADE_YN, MANUAL_GRADE_END_DT, MANUAL_GRADE_REASON_DESC, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM MBR_MEMBER");
+        savedMembers = jdbc.queryForList("SELECT MEMBER_ID, GRADE_ID, GRADE_APPLIED_AT, MANUAL_GRADE_YN, MANUAL_GRADE_END_DT, MANUAL_GRADE_REASON_CN, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM MBR_MEMBER");
         savedDetail = jdbc.queryForList("SELECT MEMBER_ID, EMAIL_ENC, MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = 3");
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7)");
     }
 
@@ -169,7 +169,7 @@ class MemberGradeTest {
         assertThat(quote(3)).isEqualTo(69_000);
         assertThat(hists(3)).containsExactly("MANUAL:SILVER>PLATINUM:배송 사고 보상 (만료 2027-03-06)", "MANUAL:PLATINUM>PLATINUM:연장 (만료 2027-06-06)",
                 "MANUAL:PLATINUM>GOLD:낮춤 (만료 2027-01-06)", "MANUAL_EXPIRED:GOLD>SILVER:조기 종료: 잘못 지정");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? AND TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID = 3", Long.class, maxChange)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? AND TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = 3", Long.class, maxChange)).isEqualTo(4);
         assertError(() -> service.end(no(3), "또", seen(3)), ErrorCode.MEMBER_GRADE_CHANGED);
         // 다시 지정하면 이번에는 만료 복귀 행에서 원래 등급을 찾는다
         assertThat(service.assign(no(3), "BLACK", TODAY.plusDays(1), "다시", seen(3)).baseGradeCd()).isEqualTo("SILVER");
@@ -266,7 +266,7 @@ class MemberGradeTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 7})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
         jdbc.update("UPDATE MBR_MEMBER_DETAIL SET EMAIL_ENC = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE MEMBER_ID = 3", cipher.encrypt("grade3@example.com"), cipher.encrypt("01055556666"));
         String url = "/api/admin/members/" + no(3);
         String body = "{\"gradeCd\": \"GOLD\", \"endDt\": \"2027-01-31\", \"reason\": \"보상\", \"seen\": {\"gradeAppliedAt\": \"" + seen(3).gradeAppliedAt() + "\", \"manualGradeEndDt\": null}}";
@@ -281,7 +281,7 @@ class MemberGradeTest {
         String at = JsonPath.read(d.getResponse().getContentAsString(), "$.member.GRADE_APPLIED_AT");
         mvc.perform(root.with(post(url + "/manual-grade/end")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reason\": \"잘못 지정\", \"seen\": {\"gradeAppliedAt\": \"" + at + "\", \"manualGradeEndDt\": \"2027-01-31\"}}")).andExpect(status().isOk()).andExpect(jsonPath("$.gradeCd").value("SILVER"));
-        List<Map<String, Object>> logs = jdbc.queryForList("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ID = 3", maxLog);
+        List<Map<String, Object>> logs = jdbc.queryForList("SELECT * FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = 3", maxLog);
         assertThat(logs).hasSize(2).allSatisfy(l -> assertThat(l).containsEntry("ACTION_TYPE_CD", "UPDATE").containsEntry("SCREEN_FUNCTION_CD", "MBR_MEMBER"));
     }
 
@@ -301,8 +301,8 @@ class MemberGradeTest {
     }
 
     private List<String> hists(long id) {
-        return jdbc.queryForList("SELECT CONCAT(h.CHANGE_REASON_CD, ':', p.GRADE_CD, '>', n.GRADE_CD, ':', h.CHANGE_MEMO_DESC) FROM MBR_MEMBER_GRADE_CHANGE_HIST h JOIN MBR_GRADE n ON n.GRADE_ID = h.NEW_GRADE_ID"
-                + " JOIN MBR_GRADE p ON p.GRADE_ID = h.PREVIOUS_GRADE_ID WHERE h.MEMBER_ID = ? AND h.MEMBER_GRADE_CHANGE_HIST_ID > ? ORDER BY h.MEMBER_GRADE_CHANGE_HIST_ID", String.class, id, maxHist);
+        return jdbc.queryForList("SELECT CONCAT(h.CHANGE_REASON_CD, ':', p.GRADE_CD, '>', n.GRADE_CD, ':', h.CHANGE_MEMO_CN) FROM MBR_MEMBER_GRADE_CHANGE_HIST h JOIN MBR_GRADE n ON n.GRADE_ID = h.AFTER_GRADE_ID"
+                + " JOIN MBR_GRADE p ON p.GRADE_ID = h.BEFORE_GRADE_ID WHERE h.MEMBER_ID = ? AND h.MEMBER_GRADE_CHANGE_HIST_ID > ? ORDER BY h.MEMBER_GRADE_CHANGE_HIST_ID", String.class, id, maxHist);
     }
 
     private int quote(long memberId) throws Exception {

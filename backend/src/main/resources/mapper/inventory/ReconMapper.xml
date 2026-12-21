@@ -5,7 +5,7 @@
 
     <sql id="runCols">
         RECONCILIATION_RUN_ID, RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD, RECONCILIATION_RUN_KEY_VAL,
-        RECONCILIATION_RUN_STATUS_CD, RUN_OUTCOME_CD, STARTED_AT, COMPARISON_CUTOFF_AT, ENDED_AT, EXPECTED_COMPARISON_CNT, COMPARED_CNT,
+        RECONCILIATION_RUN_STATUS_CD, RUN_OUTCOME_CD, STARTED_AT, COMPARISON_CUTOFF_AT, ENDED_AT, EXPECTED_COMPARISON_CNT, ACTUAL_COMPARISON_CNT,
         SKIPPED_COMPARISON_CNT, DIFFERENCE_CNT, NEW_EXCEPTION_CNT, MAX_ABS_DIFFERENCE_QTY, TOTAL_ABS_DIFFERENCE_QTY, COMPARISON_RULE_VER,
         EXECUTION_TRIGGER_CD, BATCH_RUN_ID, FAILURE_REASON_CD, FAILURE_CN
     </sql>
@@ -39,7 +39,7 @@
     <update id="completeRun">
         UPDATE INV_RECONCILIATION_RUN
            SET RECONCILIATION_RUN_STATUS_CD = 'COMPLETED', COMPARISON_CUTOFF_AT = #{comparisonCutoffAt}, ENDED_AT = #{endedAt},
-               EXPECTED_COMPARISON_CNT = #{expectedComparisonCnt}, COMPARED_CNT = #{comparedCnt}, SKIPPED_COMPARISON_CNT = #{skippedComparisonCnt},
+               EXPECTED_COMPARISON_CNT = #{expectedComparisonCnt}, ACTUAL_COMPARISON_CNT = #{actualComparisonCnt}, SKIPPED_COMPARISON_CNT = #{skippedComparisonCnt},
                DIFFERENCE_CNT = #{differenceCnt}, NEW_EXCEPTION_CNT = #{newExceptionCnt},
                MAX_ABS_DIFFERENCE_QTY = #{maxAbsDifferenceQty}, TOTAL_ABS_DIFFERENCE_QTY = #{totalAbsDifferenceQty},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
@@ -57,10 +57,10 @@
     <select id="commitmentDiffs" resultType="com.shop.inventory.domain.ReconDiff">
         SELECT s.STOCK_ID AS stockId,
                CASE b.N WHEN 1 THEN 'RESERVED' ELSE 'ALLOCATED' END AS bucketCd,
-               CASE b.N WHEN 1 THEN s.RESERVED_QTY ELSE s.ALLOCATED_QTY END AS bookQty,
+               CASE b.N WHEN 1 THEN s.RESERVED_QTY ELSE s.ALLOCATED_QTY END AS firstBookQty,
                COALESCE((SELECT SUM(c.REMAINING_COMMITTED_QTY) FROM INV_STOCK_COMMITMENT c
                           WHERE c.STOCK_ID = s.STOCK_ID
-                            AND c.STOCK_COMMITMENT_STATUS_CD = CASE b.N WHEN 1 THEN 'RESERVED' ELSE 'ALLOCATED' END), 0) AS comparedQty
+                            AND c.STOCK_COMMITMENT_STATUS_CD = CASE b.N WHEN 1 THEN 'RESERVED' ELSE 'ALLOCATED' END), 0) AS firstComparedQty
           FROM INV_STOCK s CROSS JOIN (SELECT 1 AS N UNION ALL SELECT 2) b
          ORDER BY s.STOCK_ID, b.N
     </select>
@@ -71,9 +71,9 @@
     </sql>
 
     <select id="inboundPlanDiffs" resultType="com.shop.inventory.domain.ReconDiff">
-        SELECT p.INBOUND_PLAN_ID AS inboundPlanId, 'INBOUND_PLAN_COMMITTED' AS bucketCd, p.COMMITTED_QTY AS bookQty,
+        SELECT p.INBOUND_PLAN_ID AS inboundPlanId, 'INBOUND_PLAN_COMMITTED' AS bucketCd, p.COMMITTED_QTY AS firstBookQty,
                COALESCE((SELECT SUM(c.REMAINING_COMMITTED_QTY) FROM INV_STOCK_COMMITMENT c
-                          WHERE c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND c.STOCK_COMMITMENT_STATUS_CD IN ('RESERVED_INBOUND', 'WAITING_INBOUND')), 0) AS comparedQty
+                          WHERE c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND c.STOCK_COMMITMENT_STATUS_CD IN ('RESERVED_INBOUND', 'WAITING_INBOUND')), 0) AS firstComparedQty
           FROM INV_INBOUND_PLAN p
          WHERE <include refid="planScope"/>
          ORDER BY p.INBOUND_PLAN_ID
@@ -85,8 +85,8 @@
                CASE WHEN t.SETTLED THEN t.SHIP_SUM
                     WHEN t.TRANSFER_SHIPPED_QTY &lt;&gt; t.SHIP_SUM THEN t.TRANSFER_SHIPPED_QTY
                     WHEN t.SHIP_SUM &gt; t.PLANNED_QTY THEN t.PLANNED_QTY
-                    ELSE t.TRANSFER_SHIPPED_QTY END AS bookQty,
-               CASE WHEN t.SETTLED THEN t.IN_SUM ELSE t.SHIP_SUM END AS comparedQty
+                    ELSE t.TRANSFER_SHIPPED_QTY END AS firstBookQty,
+               CASE WHEN t.SETTLED THEN t.IN_SUM ELSE t.SHIP_SUM END AS firstComparedQty
           FROM (SELECT p.INBOUND_PLAN_ID, p.TRANSFER_SHIPPED_QTY, p.PLANNED_QTY, p.QTY_SETTLED_AT IS NOT NULL AS SETTLED,
                        COALESCE((SELECT -SUM(COALESCE(l.NORMAL_DELTA_QTY, 0) + COALESCE(l.DEFECTIVE_DELTA_QTY, 0)) FROM INV_STOCK_LEDGER l
                                   WHERE l.TRANSFER_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_OUT'), 0) AS SHIP_SUM,
@@ -100,8 +100,8 @@
     <sql id="excCols">
         e.STOCK_EXCEPTION_ID, e.STOCK_EXCEPTION_TYPE_CD, e.STOCK_ID, e.INBOUND_PLAN_ID, COALESCE(s.WAREHOUSE_ID, ps.WAREHOUSE_ID) AS WAREHOUSE_ID,
         e.STOCK_EXCEPTION_STATUS_CD, e.DETECTED_AT, e.FIRST_RECONCILIATION_RUN_ID, e.LAST_RECONCILIATION_RUN_ID, e.RECONCILIATION_BUCKET_CD,
-        e.RECONCILIATION_DT, e.BOOK_QTY, e.COMPARED_QTY, e.DIFFERENCE_QTY, e.LAST_BOOK_QTY, e.LAST_COMPARED_QTY, e.LAST_DIFFERENCE_QTY,
-        e.PROCESSED_ADMIN_USER_ID, e.PROCESSED_AT, e.HANDLING_CN, e.ROW_VER,
+        e.RECONCILIATION_DT, e.FIRST_BOOK_QTY, e.FIRST_COMPARED_QTY, e.FIRST_DIFFERENCE_QTY, e.LAST_BOOK_QTY, e.LAST_COMPARED_QTY, e.LAST_DIFFERENCE_QTY,
+        e.PROCESSED_BY_ADMIN_USER_ID, e.PROCESSED_AT, e.HANDLING_CN, e.ROW_VER,
         CASE WHEN e.LAST_RECONCILIATION_RUN_ID IS NULL THEN NULL
              ELSE EXISTS (SELECT 1 FROM INV_RECONCILIATION_RUN lr JOIN INV_RECONCILIATION_RUN nr
                                  ON nr.RECONCILIATION_TYPE_CD = lr.RECONCILIATION_TYPE_CD AND nr.RECONCILIATION_TARGET_CD = lr.RECONCILIATION_TARGET_CD
@@ -135,14 +135,14 @@
     <insert id="insertReconException" useGeneratedKeys="true" keyProperty="stockExceptionId">
         INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, INBOUND_PLAN_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT,
                                          FIRST_RECONCILIATION_RUN_ID, LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT,
-                                         BOOK_QTY, COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                         FIRST_BOOK_QTY, FIRST_COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{typeCd}, #{stockId}, #{inboundPlanId}, 'CHECKING', #{now}, #{runId}, #{runId}, #{bucketCd}, #{reconciliationDt},
-                #{bookQty}, #{comparedQty}, #{bookQty}, #{comparedQty}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{firstBookQty}, #{firstComparedQty}, #{firstBookQty}, #{firstComparedQty}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="refindException">
         UPDATE INV_STOCK_EXCEPTION e
-           SET e.LAST_RECONCILIATION_RUN_ID = #{runId}, e.LAST_BOOK_QTY = #{bookQty}, e.LAST_COMPARED_QTY = #{comparedQty}, e.ROW_VER = e.ROW_VER + 1,
+           SET e.LAST_RECONCILIATION_RUN_ID = #{runId}, e.LAST_BOOK_QTY = #{firstBookQty}, e.LAST_COMPARED_QTY = #{firstComparedQty}, e.ROW_VER = e.ROW_VER + 1,
                e.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, e.UPDATED_BY = #{updatedBy}, e.UPDATED_AT = #{updatedAt}
          WHERE e.STOCK_EXCEPTION_ID = #{stockExceptionId} AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
            AND EXISTS (SELECT 1 FROM INV_RECONCILIATION_RUN r
@@ -182,7 +182,7 @@
 
     <update id="closeException">
         UPDATE INV_STOCK_EXCEPTION
-           SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_ADMIN_USER_ID = #{processedAdminUserId}, PROCESSED_AT = #{now},
+           SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, PROCESSED_AT = #{now},
                HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'

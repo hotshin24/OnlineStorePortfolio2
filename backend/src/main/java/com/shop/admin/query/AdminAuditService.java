@@ -42,7 +42,7 @@ public class AdminAuditService {
     static final Set<String> ACCESS_TYPES = Set.of("VIEW", "UNMASK", "UPDATE", "DOWNLOAD", "DELETE", "BULK_VIEW", "LOGIN_SUCCESS", "LOGIN_FAILURE",
             "LOGOUT", "MFA_SUCCESS", "MFA_FAILURE");
     static final Set<String> SUBJECT_TYPES = Set.of("MEMBER", "GUEST_ORDER", "ADMIN_SELF", "AFFILIATE", "SUPPLIER", "NONE");
-    static final Set<String> RESULTS = Set.of("SUCCESS", "FAILURE");
+    static final Set<String> RESULTS = Set.of("SUCCESS", "FAILED");
     static final Set<String> CHANNELS = Set.of("SCREEN", "BATCH", "API");
     static final Pattern NAME = Pattern.compile("[A-Z][A-Z0-9_]{1,63}");
     /** 회원 ID가 곧 행 ID인 회원 테이블 (공유 PK) */
@@ -136,7 +136,7 @@ public class AdminAuditService {
         if (f.subjectTypeCd != null) check(SUBJECT_TYPES.contains(f.subjectTypeCd), "정보주체 유형은 " + SUBJECT_TYPES + " 중 하나여야 합니다.");
         check(f.subjectRefVal == null || f.subjectTypeCd != null, "정보주체 참조 값은 정보주체 유형과 함께 주세요.");
         check(f.subjectRefVal == null || f.subjectRefVal.length() <= 50, "정보주체 참조 값은 50자까지입니다.");
-        if (f.resultCd != null) check(RESULTS.contains(f.resultCd), "결과는 SUCCESS, FAILURE 중 하나여야 합니다.");
+        if (f.resultCd != null) check(RESULTS.contains(f.resultCd), "결과는 SUCCESS, FAILED 중 하나여야 합니다.");
         boolean one = f.subjectTypeCd != null && f.subjectRefVal != null;
         if (one && f.subjectTypeCd.equals("MEMBER") && f.subjectRefVal.matches("[0-9]{1,18}")) f.subjectMemberId = Long.valueOf(f.subjectRefVal);
         Period per = period(from, to, one);
@@ -292,7 +292,7 @@ public class AdminAuditService {
         f.targetTableNm = name(targetTableNm, "대상 테이블");
         f.targetId = targetId;
         f.resultCd = blankToNull(resultCd);
-        if (f.resultCd != null) check(RESULTS.contains(f.resultCd), "결과는 SUCCESS, FAILURE 중 하나여야 합니다.");
+        if (f.resultCd != null) check(RESULTS.contains(f.resultCd), "결과는 SUCCESS, FAILED 중 하나여야 합니다.");
         check(targetId == null || f.targetTableNm != null, "대상 ID는 대상 테이블과 함께 주세요.");
         Period per = period(from, to, f.targetTableNm != null && targetId != null);
         f.from = per.fromAt();
@@ -349,7 +349,7 @@ public class AdminAuditService {
         Map<String, Object> out = new LinkedHashMap<>(r);
         Object act = r.get("adminActionLogId");
         out.put("adminAction", act == null ? null : mapper.findActionDetail(((Number) act).longValue()));
-        return new Detail(out, subjectOf((String) r.get("targetTableNm"), ((Number) r.get("targetId")).longValue()));
+        return new Detail(out, subjectOf((String) r.get("targetTableNm"), ((Number) r.get("targetRowId")).longValue()));
     }
 
     Subject subjectOf(String table, long targetId) {

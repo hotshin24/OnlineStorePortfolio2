@@ -27,7 +27,7 @@ public final class AdminAccountRows {
         public String passwordHash;
         public LocalDateTime passwordChangedAt;
         public String previousPasswordHashJson;
-        public int loginFailCnt;
+        public int consecutiveAuthenticationFailureCnt;
         public LocalDateTime lastLoginAt;
         public String piiRetentionReasonCd;
         public LocalDate piiRetentionBaseDt;
@@ -42,15 +42,15 @@ public final class AdminAccountRows {
     public static class UserRole extends Audited {
         public Long adminUserRoleId;
         public Long adminUserId;
-        public Long roleId;
+        public Long adminRoleId;
         public String roleCd;
         public LocalDateTime validFromAt;
         public LocalDateTime validToAt;
         public Long grantedByAdminUserId;
         public LocalDateTime revokedAt;
         public Long revokedByAdminUserId;
-        public String revokeReasonCd;
-        public String revokeReasonCn;
+        public String revocationReasonCd;
+        public String revocationReasonCn;
     }
 
     /** 관리자-담당 범위 SYS_ADMIN_USER_SCOPE */
@@ -66,18 +66,18 @@ public final class AdminAccountRows {
         public Long grantedByAdminUserId;
         public LocalDateTime revokedAt;
         public Long revokedByAdminUserId;
-        public String revokeReasonCd;
-        public String revokeReasonCn;
+        public String revocationReasonCd;
+        public String revocationReasonCn;
     }
 
-    /** 권한 변경 이력 SYS_ADMIN_PERMISSION_CHANGE_HIST (AD-19 A) 전체 컬럼 */
+    /** 권한 변경 이력 SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST (AD-19 A) 전체 컬럼 */
     public static class Hist extends Audited {
-        public Long permissionChangeHistId;
-        public String permissionChangeTypeCd;
+        public Long adminAccessRightChangeHistId;
+        public String accessRightChangeTypeCd;
         public LocalDateTime processedAt;
         public Long targetAdminUserId;
-        public Long roleId;
-        public Long permissionId;
+        public Long adminRoleId;
+        public Long adminPermissionId;
         public Long adminUserRoleId;
         public String scopeTypeCd;
         public String allTargetYn;
@@ -86,14 +86,14 @@ public final class AdminAccountRows {
         public Long adminUserScopeId;
         public String beforeValueJson;
         public String afterValueJson;
-        public String permissionChangeReasonCd;
-        public String permissionChangeReasonCn;
+        public String accessRightChangeReasonCd;
+        public String accessRightChangeReasonCn;
         public Long processedByAdminUserId;
     }
 
     /** 역할 마스터 (부여 검사용) */
     public static class Role {
-        public Long roleId;
+        public Long adminRoleId;
         public String roleCd;
         public String roleNm;
         public String useYn;

@@ -77,7 +77,7 @@ public final class DemoProducts {
         });
 
         long jacket = styleId(jdbc, "MW26FWJK104");
-        long saleRv = jdbc.queryForObject("SELECT ROW_VERSION_NO FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = ?", Long.class, jacket);
+        long saleRv = jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = ?", Long.class, jacket);
         if (revising != null && revising == 0) ActorContext.runAs(MD, () -> revisions.request(7, jacket, new StyleRevisionService.RevisionInput("Fitted Waist Tailored Wool Jacket", null,
                 Map.of("PER_ORDER_LIMIT_QTY", 2), null, saleRv)));
 
@@ -168,7 +168,7 @@ public final class DemoProducts {
 
     /** 철회하지 않은 같은 제목의 데모 요청이 있으면 다시 만들지 않음 */
     static boolean hasDemo(JdbcTemplate jdbc, String title) {
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_TITLE_NM = ? AND WITHDRAWN_AT IS NULL", Integer.class, title);
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_TITLE_NM = ? AND REVOKED_AT IS NULL", Integer.class, title);
         return n != null && n > 0;
     }
 

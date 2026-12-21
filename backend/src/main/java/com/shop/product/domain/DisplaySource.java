@@ -34,13 +34,13 @@ public final class DisplaySource {
         public String stylingTipCn;
         public Long contentRowVersionNo;
         // 판매 상세 (PC-294 A)
-        public String withdrawalRestrictionCd;
-        public String withdrawalRestrictionNoticeCn;
+        public String consumerWithdrawalRestrictionCd;
+        public String consumerWithdrawalRestrictionNoticeCn;
         // 브랜드 고시 기본값 (L16 B, PC-230 A)
         public String qualityAssuranceStandardCn;
         public String afterServiceManagerNm;
         public String afterServicePhoneNo;
-        public Integer noticeDefaultVersionNo;
+        public Integer noticeDefaultVer;
         // 관리 분류 (PC-210 A)
         public String itemNoticeGroupCd;
 
@@ -66,10 +66,10 @@ public final class DisplaySource {
         public LocalDateTime displayStartAt;
         public LocalDateTime displayEndAt;
         public LocalDateTime firstDisplayedAt;
-        public LocalDate shipmentExpectedDt;
+        public LocalDate shipmentExpectedStartDt;
         public LocalDate shipmentExpectedEndDt;
         public LocalDateTime shipmentScheduleDisplayStartAt;
-        public Long rowVersionNo;
+        public Long rowVer;
 
         /** 컬러 첫 공개 조건: 승인, 노출 Y, 게시 시각이 컬러 공개 기간 안 (PC-305 A, PC-308 A). 스타일 공개 여부는 호출자가 본다 */
         public boolean publishable(Style s, LocalDateTime at) {
@@ -84,18 +84,18 @@ public final class DisplaySource {
         public Long styleColorId;
         public String sizeCd;
         public String displayYn;
-        public LocalDate shipmentExpectedDt;
+        public LocalDate shipmentExpectedStartDt;
         public LocalDate shipmentExpectedEndDt;
         public LocalDateTime shipmentScheduleDisplayStartAt;
         public String sizeMeasurementOverrideJson;
-        public Long rowVersionNo;
+        public Long rowVer;
     }
 
     /** 진행 중 표시 버전 (교체 비교용, IM-194 A) */
     public static class OpenHist {
-        public Long displayContentHistId;
+        public Long styleDisplayContentHistId;
         public Long styleColorId;
-        public String displayContentTypeCd;
+        public String styleDisplayContentTypeCd;
         public String contentJson;
         public byte[] contentHash;
         public String mediaEvidenceJson;

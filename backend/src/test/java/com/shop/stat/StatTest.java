@@ -98,7 +98,7 @@ class StatTest {
         maxAccess = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 7");
     }
 
@@ -106,16 +106,16 @@ class StatTest {
     void restore() {
         jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ?", FROM.minusDays(7), TO);
         jdbc.update("DELETE FROM SYS_STAT_DAILY_MEMBER WHERE STAT_DT BETWEEN ? AND ?", FROM.minusDays(7), TO);
-        jdbc.update("DELETE FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM.minusDays(7), TO);
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM.minusDays(7), TO);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxAccess);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?, LAST_LOGIN_FAIL_AT = ?,"
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, LAST_AUTHENTICATION_FAILED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_LOGIN_FAIL_AT"),
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -214,7 +214,7 @@ class StatTest {
             String k = r.get("SALES_DT") + " " + r.get("SALES_CHANNEL_CD");
             assertThat(n(r.get("PAID_ORDER_CNT"))).as(k).isEqualTo(e[0]);
             assertThat(n(r.get("PAID_AMT"))).as(k).isEqualTo(e[1]);
-            assertThat(n(r.get("CANCEL_REFUND_AMT"))).as(k).isEqualTo(e[2]);
+            assertThat(n(r.get("REFUND_TOTAL_AMT"))).as(k).isEqualTo(e[2]);
             assertThat(n(r.get("NET_SALES_AMT"))).as(k).isEqualTo(e[1] - e[2]);
             assertThat(n(r.get("GUEST_PAID_ORDER_CNT"))).as(k).isEqualTo(e[3]);
             assertThat(r.get("CREATED_BY")).isEqualTo("SYS_STAT_DAILY_AGGREGATE");
@@ -222,8 +222,8 @@ class StatTest {
         // 상품 판매 일 집계: 결제 완료 주문 상품과 결제 뒤 취소 해제 (IM-219 재확인 B)
         Map<String, long[]> pe = expectedProducts(FROM, TO);
         Map<String, long[]> pa = new HashMap<>();
-        for (Map<String, Object> r : jdbc.queryForList("SELECT * FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM, TO))
-            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCELED_QTY")), n(r.get("CANCEL_AMT"))});
+        for (Map<String, Object> r : jdbc.queryForList("SELECT * FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM, TO))
+            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCELED_QTY")), n(r.get("CANCELED_AMT"))});
         assertThat(pa.keySet()).isEqualTo(pe.keySet());
         pe.forEach((k, v) -> assertThat(pa.get(k)).as(k).containsExactly(v));
         // 일 회원: 가입 수는 원천, 기준 일자 행의 상태별 수는 집계 시각의 회원 수
@@ -251,14 +251,14 @@ class StatTest {
     void rerunIsIdempotent() {
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         run("PRD_SALES_AGGREGATE_RUN", TO);
-        String q = "SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, CANCEL_REFUND_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
-        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCEL_AMT FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
+        String q = "SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, REFUND_TOTAL_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
+        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
         List<Map<String, Object>> first = jdbc.queryForList(q, TO.minusDays(7), TO), firstP = jdbc.queryForList(qp, TO.minusDays(7), TO);
         // 같은 기준 일자 정기 실행은 UK로 건너뜀 (BT-14 A)
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         assertThat(runs(StatService.JOB_STAT)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactly("SUCCEEDED", "SKIPPED");
         // 실행 행을 지우고 다시 (수동 재실행 대신): 매출 같음, 회원 상태 수는 고치지 않음
-        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET ACTIVE_MEMBER_CNT = 999, GRADE_MEMBER_COUNT_JSON = JSON_OBJECT('WELCOME', 999) WHERE STAT_DT = ? AND JOIN_CHANNEL_CD = 'PC'", TO.minusDays(3));
+        jdbc.update("UPDATE SYS_STAT_DAILY_MEMBER SET ACTIVE_MEMBER_CNT = 999, GRADE_ACTIVE_MEMBER_CNT_JSON = JSON_OBJECT('WELCOME', 999) WHERE STAT_DT = ? AND JOIN_CHANNEL_CD = 'PC'", TO.minusDays(3));
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         run("PRD_SALES_AGGREGATE_RUN", TO);
@@ -362,7 +362,7 @@ class StatTest {
         ex.shutdown();
         assertThat(runs(StatService.JOB_PRD)).extracting(r -> r.get("BATCH_RUN_STATUS_CD")).containsExactlyInAnyOrder("SUCCEEDED", "SKIPPED");
         Map<String, long[]> pe = expectedProducts(base.minusDays(7), base);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", Integer.class, base.minusDays(7), base))
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", Integer.class, base.minusDays(7), base))
                 .isEqualTo(pe.size());
     }
 
@@ -375,7 +375,7 @@ class StatTest {
     }
 
     private Login login7() throws Exception {
-        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = 7",
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = 7",
                 passwords.encode(PW), cipher.encrypt("01090000007"));
         MvcResult r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"loginId\": \"md.kim\", \"password\": \"" + PW + "\"}")).andReturn();

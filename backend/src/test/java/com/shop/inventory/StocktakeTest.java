@@ -98,13 +98,13 @@ class StocktakeTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
-                + " STOCK_QUANTITY_CHANGED_AT, LAST_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
                 NOW.minusDays(30), BSN_STOCK);
     }
 
@@ -146,10 +146,10 @@ class StocktakeTest {
         var a = as(22, () -> stocktake.adjust(e, req(-2, 0, "DAMAGE", 20, 0, null)));
         assertThat(a.approved()).isFalse();
         assertThat(a.exception().stockExceptionStatusCd).isEqualTo("ADJUSTED");
-        assertThat(a.exception().processedAdminUserId).isEqualTo(22L);
+        assertThat(a.exception().processedByAdminUserId).isEqualTo(22L);
         assertThat(qty("NORMAL_QTY", BSN_STOCK)).isEqualTo(18);
-        assertThat(jdbc.queryForMap("SELECT STOCK_LEDGER_REASON_CD R, ADJUSTMENT_DETAIL_REASON_CD D, LEDGER_KEY_VAL K, NORMAL_DELTA_QTY N, REQUESTED_ADMIN_USER_ID Q,"
-                + " APPROVED_ADMIN_USER_ID A, APPROVAL_THRESHOLD_QTY T, STOCK_EXCEPTION_ID E FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
+        assertThat(jdbc.queryForMap("SELECT STOCK_LEDGER_REASON_CD R, ADJUSTMENT_DETAIL_REASON_CD D, LEDGER_KEY_VAL K, NORMAL_DELTA_QTY N, REQUESTED_BY_ADMIN_USER_ID Q,"
+                + " APPROVED_BY_ADMIN_USER_ID A, APPROVAL_THRESHOLD_QTY T, STOCK_EXCEPTION_ID E FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
                 .containsEntry("R", "STOCKTAKE_ADJUSTMENT").containsEntry("D", "DAMAGE").containsEntry("K", "STOCKTAKE_ADJUSTMENT:EXC:" + e + ":" + BSN_STOCK)
                 .containsEntry("N", -2).containsEntry("A", null).containsEntry("T", 10);
         assertError(() -> as(22, () -> stocktake.adjust(e, req(-1, 0, "DAMAGE", 18, 0, null))), ErrorCode.STOCK_EXCEPTION_STATE_CONFLICT);
@@ -171,9 +171,9 @@ class StocktakeTest {
         assertError(() -> as(22, () -> stocktake.adjust(e, req(-12, 0, "LOSS", 20, 0, 22L))), ErrorCode.STOCK_SELF_APPROVAL);
         var a = as(21, () -> stocktake.adjust(e, req(-12, 0, "LOSS", 20, 0, 22L)));
         assertThat(a.approved()).isTrue();
-        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_USER_ID Q, APPROVED_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
+        assertThat(jdbc.queryForMap("SELECT REQUESTED_BY_ADMIN_USER_ID Q, APPROVED_BY_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", a.stockLedgerId()))
                 .containsEntry("Q", 22L).containsEntry("A", 21L);
-        assertThat(a.exception().processedAdminUserId).isEqualTo(22L);
+        assertThat(a.exception().processedByAdminUserId).isEqualTo(22L);
 
         // 이천 현재고 1: 정상 23, 불량 1, 할당 2 → 정상을 예약 + 할당보다 1 아래로 내리면 409
         long e2 = as(21, () -> stocktake.registerFieldDiscovery(ICH_STOCK, ICH, "실사")).exception().stockExceptionId;
@@ -192,7 +192,7 @@ class StocktakeTest {
         int base = qty("RESERVED_QTY", ICH_STOCK) - 2;
         jdbc.update("UPDATE INV_STOCK SET RESERVED_QTY = RESERVED_QTY + 5 WHERE STOCK_ID = ?", ICH_STOCK);
         reconService.recon();
-        long e = jdbc.queryForObject("SELECT STOCK_EXCEPTION_ID FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ? AND STOCK_EXCEPTION_TYPE_CD = 'INTERNAL_RECON_COMMITMENT'"
+        long e = jdbc.queryForObject("SELECT STOCK_EXCEPTION_ID FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ? AND STOCK_EXCEPTION_TYPE_CD = 'INTERNAL_RECONCILIATION_COMMITMENT'"
                 + " AND RECONCILIATION_BUCKET_CD = 'RESERVED'", Long.class, maxExc);
 
         assertError(() -> as(21, () -> stocktake.correct(e, c1, "취소 주문의 남은 예약", null)), ErrorCode.STOCK_CORRECTION_MISMATCH);
@@ -201,31 +201,31 @@ class StocktakeTest {
         // 장부 = 이 행을 뺀 합계 → 확보 행만 닫음 (반영 N, 승인 없음)
         jdbc.update("UPDATE INV_STOCK SET RESERVED_QTY = ? WHERE STOCK_ID = ?", base + 1, ICH_STOCK);
         var n = as(21, () -> stocktake.correct(e, c1, "장부에 없던 예약 행", null));
-        assertThat(n.stockAppliedYn()).isEqualTo("N");
+        assertThat(n.bucketQtyReducedYn()).isEqualTo("N");
         assertThat(n.exceptionClosed()).isTrue();
         assertThat(n.exception().stockExceptionStatusCd).isEqualTo("ADJUSTED");
         assertThat(qty("RESERVED_QTY", ICH_STOCK)).isEqualTo(base + 1);
         assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = ?", String.class, c1)).isEqualTo("CLOSED");
-        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_USER_ID A, EVENT_KEY_VAL K"
+        assertThat(jdbc.queryForMap("SELECT BUCKET_QTY_REDUCED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_BY_ADMIN_USER_ID A, EVENT_KEY_VAL K"
                 + " FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", c1))
                 .containsEntry("Y", "N").containsEntry("B", base + 1).containsEntry("O", base + 1).containsEntry("A", null)
                 .containsEntry("K", "RECON:" + e + ":" + c1);
 
         // 같은 대상의 새 확인 중 예외 (앞 예외를 복사), 장부 = 이 행을 포함한 합계 → 현재고도 줄임 (반영 Y, 승인 필요)
         jdbc.update("INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, FIRST_RECONCILIATION_RUN_ID,"
-                + " LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT, BOOK_QTY, COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER,"
+                + " LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT, FIRST_BOOK_QTY, FIRST_COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, ROW_VER,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) SELECT STOCK_EXCEPTION_TYPE_CD, STOCK_ID, 'CHECKING', DETECTED_AT, FIRST_RECONCILIATION_RUN_ID,"
-                + " LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT, BOOK_QTY, COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, 0,"
+                + " LAST_RECONCILIATION_RUN_ID, RECONCILIATION_BUCKET_CD, RECONCILIATION_DT, FIRST_BOOK_QTY, FIRST_COMPARED_QTY, LAST_BOOK_QTY, LAST_COMPARED_QTY, 0,"
                 + " 'BATCH', 'INV_RECON', CREATED_AT FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID = ?", e);
         long e2 = jdbc.queryForObject("SELECT MAX(STOCK_EXCEPTION_ID) FROM INV_STOCK_EXCEPTION", Long.class);
         assertError(() -> as(21, () -> stocktake.correct(e2, c2, "중복 예약 행", null)), ErrorCode.STOCK_APPROVAL_REQUIRED);
         assertError(() -> as(21, () -> stocktake.correct(e2, c2, "중복 예약 행", 21L)), ErrorCode.STOCK_SELF_APPROVAL);
         var y = as(22, () -> stocktake.correct(e2, c2, "중복 예약 행", 21L));
-        assertThat(y.stockAppliedYn()).isEqualTo("Y");
+        assertThat(y.bucketQtyReducedYn()).isEqualTo("Y");
         assertThat(y.exceptionClosed()).isTrue();
-        assertThat(y.exception().processedAdminUserId).isEqualTo(21L);
+        assertThat(y.exception().processedByAdminUserId).isEqualTo(21L);
         assertThat(qty("RESERVED_QTY", ICH_STOCK)).isEqualTo(base);
-        assertThat(jdbc.queryForMap("SELECT STOCK_APPLIED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_ADMIN_USER_ID A, CREATED_BY C"
+        assertThat(jdbc.queryForMap("SELECT BUCKET_QTY_REDUCED_YN Y, CHECKED_BUCKET_QTY B, OTHER_ACTIVE_COMMITTED_QTY O, APPROVED_BY_ADMIN_USER_ID A, CREATED_BY C"
                 + " FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID = ?", c2))
                 .containsEntry("Y", "Y").containsEntry("B", base + 1).containsEntry("O", base).containsEntry("A", 22L).containsEntry("C", "21");
     }
@@ -240,7 +240,7 @@ class StocktakeTest {
         assertError(() -> as(21, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", null)), ErrorCode.TRANSFER_LOSS_APPROVAL_REQUIRED);
         var loss = as(22, () -> transfers.settleLoss(t.inboundPlanId(), "운송사 분실 확인", 21L));
         assertThat(loss.transfer().lostQty()).isEqualTo(12);
-        assertThat(jdbc.queryForMap("SELECT REQUESTED_ADMIN_USER_ID Q, APPROVED_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
+        assertThat(jdbc.queryForMap("SELECT REQUESTED_BY_ADMIN_USER_ID Q, APPROVED_BY_ADMIN_USER_ID A FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID = ?", loss.ledgerIds().get(1)))
                 .containsEntry("Q", 21L).containsEntry("A", 22L);
     }
 
@@ -271,7 +271,7 @@ class StocktakeTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String reg = "{\"stockId\": 6, \"warehouseId\": 2, \"handlingCn\": \"파손 1장\"}";
         Login kim = login("md.kim", 7);
@@ -287,7 +287,7 @@ class StocktakeTest {
         String url = "/api/admin/stock-exceptions/" + e + "/stocktake-adjustment";
         mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"normalDelta\": -12, \"defectiveDelta\": 0, \"reasonCd\": \"LOSS\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"
-                                + " \"noteCn\": \"분실\", \"requestedAdminUserId\": 21}"))
+                                + " \"noteCn\": \"분실\", \"requestedByAdminUserId\": 21}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
         mvc.perform(bsn.with(post(url)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"normalDelta\": -1, \"defectiveDelta\": 0, \"reasonCd\": \"DAMAGE\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"

@@ -111,27 +111,27 @@ public class OrderPaymentSupport {
     private void changeOrder(OrderPaymentState o, String newStatus, LocalDateTime completedAt, LocalDateTime expiredAt) {
         OrderStatusChange c = new OrderStatusChange();
         c.orderId = o.orderId;
-        c.previousStatusCd = o.orderStatusCd;
-        c.newStatusCd = newStatus;
-        c.rowVersionNo = o.rowVersionNo;
+        c.beforeStatusCd = o.orderStatusCd;
+        c.afterStatusCd = newStatus;
+        c.rowVer = o.rowVer;
         c.paymentCompletedAt = completedAt;
         c.paymentExpiredAt = expiredAt;
         if (mapper.updateOrderStatus(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
         o.orderStatusCd = newStatus;
-        o.rowVersionNo++;
+        o.rowVer++;
     }
 
     private void changeItem(OrderItemState it, String newStatus, LocalDate supplyDue) {
         OrderItemStatusChange c = new OrderItemStatusChange();
         c.orderItemId = it.orderItemId;
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = newStatus;
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = newStatus;
+        c.rowVer = it.rowVer;
         c.supplyActionDueDt = supplyDue;
         if (mapper.updateItemStatus(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
     }
 
     private long hist(OrderItemState it, String newStatus, String reasonCd, Long paymentId, String triggerCd, LocalDateTime now) {
@@ -141,9 +141,9 @@ public class OrderPaymentSupport {
     private long hist(OrderItemState it, String newStatus, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
         OrderItemStatusHistRow h = new OrderItemStatusHistRow();
         h.orderItemId = it.orderItemId;
-        h.orderItemRowVer = it.rowVersionNo;
-        h.previousStatusCd = it.orderItemStatusCd;
-        h.newStatusCd = newStatus;
+        h.afterOrderItemRowVer = it.rowVer;
+        h.beforeStatusCd = it.orderItemStatusCd;
+        h.afterStatusCd = newStatus;
         h.statusChangeReasonCd = reasonCd;
         h.statusChangedAt = now;
         h.paymentId = paymentId;

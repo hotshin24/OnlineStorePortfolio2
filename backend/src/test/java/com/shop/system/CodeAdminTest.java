@@ -86,12 +86,12 @@ class CodeAdminTest {
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         savedCodes = jdbc.queryForList("SELECT * FROM SYS_CODE");
         savedGroups = jdbc.queryForList("SELECT * FROM SYS_CODE_GROUP");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, LOGIN_FAIL_CNT,"
-                + " LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 21)");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT,"
+                + " LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 21)");
         String hash = passwords.encode(PW), ver = hasher.currentVersion();
         for (long id : new long[]{ROOT, ICH})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, HASH_KEY_VER = ?,"
-                    + " LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
+                    + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), ver, id);
     }
 
     @AfterEach
@@ -130,7 +130,7 @@ class CodeAdminTest {
         Map<String, Object> due = code("ORDER_POLICY", "PAYMENT_DUE_DEFAULT");
         assertError(() -> codes.updatePolicy(id(due), Map.of("value", "0", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
         assertError(() -> codes.updatePolicy(id(due), Map.of("value", "abc", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
-        Map<String, Object> keep = code("ORDER_POLICY", "EXPIRED_ORDER_RETENTION");
+        Map<String, Object> keep = code("ORDER_POLICY", "EXPIRED_ORDER_RETENTION_PERIOD");
         assertThat(keep.get("ADMIN_VALUE_EDIT_YN")).isEqualTo("N");
         assertError(() -> codes.updatePolicy(id(keep), Map.of("value", "60", "rowVer", keep.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
         assertError(() -> codes.updateValue(id(due), Map.of("attr1Val", "60", "rowVer", due.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
@@ -141,10 +141,10 @@ class CodeAdminTest {
     @DisplayName("SQL로 틀린 값을 넣으면 캐시는 마지막 정상 값을 쓰고, 매일 검증이 정책값·사용 컬럼·CHECK 목록·저장 값을 대조한다")
     void dailyCheckAndLastGoodValue() {
         for (String r : CodeDailyCheckService.RULES) assertThat(dailyCheck.count(r)).as(r + " " + dailyCheck.sample(r, 5)).isZero();
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'abc' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'FREE_SHIPPING_THRESHOLD'");
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'abc' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'FREE_DELIVERY_THRESHOLD'");
         cache.reload();
         assertThat(orderPolicy.freeShippingThreshold()).isEqualTo(50000L);   // 마지막 정상 값 (IM-569 A)
-        assertThat(dailyCheck.sample(CodeDailyCheckService.POLICY_VALUE_INVALID, 5)).anyMatch(s -> s.startsWith("ORDER_POLICY.FREE_SHIPPING_THRESHOLD"));
+        assertThat(dailyCheck.sample(CodeDailyCheckService.POLICY_VALUE_INVALID, 5)).anyMatch(s -> s.startsWith("ORDER_POLICY.FREE_DELIVERY_THRESHOLD"));
         jdbc.update("UPDATE SYS_CODE SET USE_YN = USE_YN WHERE 1 = 0");
         dailyCheck.dailyCheck();
         assertThat(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ? ORDER BY BATCH_RUN_ID DESC LIMIT 1", String.class, maxRun))

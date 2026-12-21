@@ -29,16 +29,16 @@ public interface NotificationVendorClient {
     record Accepted(String vendorRequestNo, LocalDateTime acceptedAt) {}
 
     /** 결과: delivered면 도달 시각, 아니면 실패 코드·사유(우리 분류 FAILURE_REASON_CD) */
-    record Result(boolean delivered, LocalDateTime resultAt, String vendorResultCd, String vendorResultMessage, String failureReasonCd) {}
+    record Result(boolean delivered, LocalDateTime resultConfirmedAt, String vendorResultCodeRawVal, String vendorResultMessage, String failureReasonCd) {}
 
     /** 업체가 요청을 받지 않음 (FAILURE_REASON_CD로 분류한 값, NT-8 A) */
     class VendorFailure extends RuntimeException {
-        public final String vendorResultCd;
+        public final String vendorResultCodeRawVal;
         public final String failureReasonCd;
 
-        public VendorFailure(String vendorResultCd, String message, String failureReasonCd) {
+        public VendorFailure(String vendorResultCodeRawVal, String message, String failureReasonCd) {
             super(message);
-            this.vendorResultCd = vendorResultCd;
+            this.vendorResultCodeRawVal = vendorResultCodeRawVal;
             this.failureReasonCd = failureReasonCd;
         }
     }

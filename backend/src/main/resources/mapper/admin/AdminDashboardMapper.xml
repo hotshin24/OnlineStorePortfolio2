@@ -11,7 +11,7 @@
                    AND (sc.ALL_TARGET_YN = 'Y' OR sc.BRAND_ID = s.BRAND_ID OR sc.BRAND_ID = b.PARENT_BRAND_ID))
     </sql>
     <!-- 출고·주문 상품 상태 값 전부: 일시 칸만으로는 인덱스를 못 쓰므로 (상태, 일시) 인덱스를 타게 같은 뜻의 상태 조건을 붙인다 (관리자 33) -->
-    <sql id="anyShipmentStatus">SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'DELIVERED', 'RETURNING', 'RETURNED', 'LOST', 'CLOSED_MIXED', 'CANCELED_BEFORE_DISPATCH', 'DISPATCH_VOIDED')</sql>
+    <sql id="anyShipmentStatus">SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'SHIPPED', 'IN_TRANSIT', 'PARTIALLY_DELIVERED', 'DELIVERED', 'COURIER_RETURNING', 'COURIER_RETURNED', 'LOST', 'CLOSED_MIXED', 'CANCELED_BEFORE_DISPATCH', 'DISPATCH_VOIDED')</sql>
     <sql id="anyItemStatus">ORDER_ITEM_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED', 'GIFT_ACCEPT_PENDING', 'PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED', 'PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED')</sql>
 
     <!-- 결제 완료 일시 [from, to) 범위: 결제 완료 일시에는 인덱스가 없다. 결제 기한은 허용 최대 7일(가상계좌 10,080분, 공통코드 정책값)이라
@@ -30,12 +30,12 @@
     <!-- 기간 [from, to) 주문 금액(결제 만료 제외)·실결제(결제 완료일, 테스트 계정 제외)·환불 완료 -->
     <!-- 기간 [from, to) 주문 금액(결제 만료 제외)·실결제(결제 완료일, 테스트 계정 제외)·환불 완료. 결제 완료 일시는 인덱스가 없어 한 번만 훑는다 -->
     <select id="orderSales" resultType="java.util.LinkedHashMap">
-        SELECT a.orderAmt, a.orderCnt, b.paidAmt, b.paidCnt, c.refundAmt, c.refundCnt
+        SELECT a.orderAmt, a.orderCnt, b.paidAmt, b.paidCnt, c.refundAmt, c.refundRequestCompletedCnt
           FROM (SELECT COALESCE(SUM(o.PAYMENT_AMT), 0) AS orderAmt, COUNT(*) AS orderCnt FROM ORD_ORDER o
                  WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED') a,
                (SELECT COALESCE(SUM(o.PAYMENT_AMT), 0) AS paidAmt, COUNT(*) AS paidCnt FROM ORD_ORDER o
                  WHERE <include refid="paidRange"/> AND <include refid="notTest"/>) b,
-               (SELECT COALESCE(SUM(r.PAYMENT_REFUND_COMPLETED_AMT), 0) AS refundAmt, COUNT(*) AS refundCnt FROM PAY_REFUND_REQUEST r
+               (SELECT COALESCE(SUM(r.PAYMENT_REFUND_COMPLETED_AMT), 0) AS refundAmt, COUNT(*) AS refundRequestCompletedCnt FROM PAY_REFUND_REQUEST r
                  WHERE r.REFUND_REQUEST_STATUS_CD = 'COMPLETED' AND r.COMPLETED_AT &gt;= #{from} AND r.COMPLETED_AT &lt; #{to}) c
     </select>
 
@@ -68,8 +68,8 @@
 
     <!-- 주문 상품 상태 이력 [from, to): 고객 취소 건·철회 반품 건·취소 수량·반품 수량을 한 번 훑어서 -->
     <select id="histToday" resultType="java.util.LinkedHashMap">
-        SELECT COALESCE(SUM(NEW_STATUS_CD = 'CANCELED' AND STATUS_CHANGE_REASON_CD = 'CUSTOMER_ACTION'), 0) AS customerCanceledCnt,
-               COALESCE(SUM(NEW_STATUS_CD = 'RETURNED'), 0) AS returnedCnt,
+        SELECT COALESCE(SUM(AFTER_STATUS_CD = 'CANCELED' AND STATUS_CHANGE_REASON_CD = 'CUSTOMER_ACTION'), 0) AS customerCanceledCnt,
+               COALESCE(SUM(AFTER_STATUS_CD = 'RETURNED'), 0) AS returnedCnt,
                COALESCE(SUM(CHANGE_CANCELED_QTY), 0) AS canceledQty,
                COALESCE(SUM(CHANGE_RETURNED_QTY), 0) AS returnedQty
           FROM ORD_ORDER_ITEM_STATUS_HIST
@@ -79,9 +79,9 @@
     <!-- 날짜별 주문 금액·실결제·환불 [from, to) -->
     <select id="orderTrend" resultType="java.util.LinkedHashMap">
         SELECT d.dt AS dt, SUM(d.orderAmt) AS orderAmt, SUM(d.orderCnt) AS orderCnt, SUM(d.paidAmt) AS paidAmt, SUM(d.paidCnt) AS paidCnt,
-               SUM(d.refundAmt) AS refundAmt, SUM(d.refundCnt) AS refundCnt
+               SUM(d.refundAmt) AS refundAmt, SUM(d.refundRequestCompletedCnt) AS refundRequestCompletedCnt
           FROM (
-            SELECT DATE(o.ORDERED_AT) AS dt, SUM(o.PAYMENT_AMT) AS orderAmt, COUNT(*) AS orderCnt, 0 AS paidAmt, 0 AS paidCnt, 0 AS refundAmt, 0 AS refundCnt
+            SELECT DATE(o.ORDERED_AT) AS dt, SUM(o.PAYMENT_AMT) AS orderAmt, COUNT(*) AS orderCnt, 0 AS paidAmt, 0 AS paidCnt, 0 AS refundAmt, 0 AS refundRequestCompletedCnt
               FROM ORD_ORDER o
              WHERE o.ORDERED_AT &gt;= #{from} AND o.ORDERED_AT &lt; #{to} AND o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED'
              GROUP BY DATE(o.ORDERED_AT)
@@ -126,7 +126,7 @@
         SELECT COUNT(*) FROM PRD_PRICE_HIST h
           JOIN PRD_STYLE s ON s.STYLE_ID = h.STYLE_ID
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
-         WHERE h.APPLIED_AT IS NULL AND h.WITHDRAWN_AT IS NULL
+         WHERE h.APPLIED_AT IS NULL AND h.REVOKED_AT IS NULL
            AND h.APPLY_START_AT &gt;= #{now} AND h.APPLY_START_AT &lt; #{until} AND <include refid="brandScope"/>
     </select>
 
@@ -242,7 +242,7 @@
     <!-- 알림 종류 × 채널: 지금 쓰는 버전, 검수 대기 버전 수, 오늘 발송·실패 -->
     <select id="templateTypes" resultType="java.util.LinkedHashMap">
         SELECT t.NOTIFICATION_TYPE_CD AS typeCd, t.NOTIFICATION_CHANNEL_CD AS channelCd,
-               MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VERSION_NO END) AS currentVersionNo,
+               MAX(CASE WHEN t.USE_START_AT &lt;= #{now} AND (t.USE_END_AT IS NULL OR t.USE_END_AT &gt; #{now}) THEN t.TEMPLATE_VER END) AS currentVersionNo,
                SUM(t.TEMPLATE_APPROVAL_STATUS_CD = 'IN_REVIEW') AS inReviewCnt,
                (SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND x
                  WHERE x.NOTIFICATION_TYPE_CD = t.NOTIFICATION_TYPE_CD AND x.NOTIFICATION_CHANNEL_CD = t.NOTIFICATION_CHANNEL_CD
@@ -299,7 +299,7 @@
         SELECT x.STYLE_ID AS styleId, st.STYLE_NM AS styleNm, sc.COLOR_DISPLAY_NM AS colorNm, sk.SIZE_CD AS sizeNm,
                SUM(x.ORDER_QTY) AS orderQty, SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY) AS cancelReturnQty,
                ROUND((SUM(x.CANCELED_QTY) + SUM(x.RETURNED_QTY)) * 100.0 / NULLIF(SUM(x.ORDER_QTY), 0), 1) AS cancelReturnRt
-          FROM PRD_SALES_DAILY_STAT x
+          FROM PRD_SKU_SALES_DAILY_STAT x
           JOIN PRD_SKU sk ON sk.SKU_ID = x.SKU_ID
           JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = x.STYLE_COLOR_ID
           JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
@@ -379,7 +379,7 @@
             SELECT DATE(SHIPPED_AT) AS dt, COUNT(*) AS shipped, 0 AS delivered FROM DLV_SHIPMENT
              WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to} GROUP BY DATE(SHIPPED_AT)
             UNION ALL
-            SELECT DATE(DELIVERED_AT), 0, COUNT(*) FROM DLV_WAYBILL
+            SELECT DATE(DELIVERED_AT), 0, COUNT(*) FROM DLV_SHIPMENT_WAYBILL
              WHERE DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to} GROUP BY DATE(DELIVERED_AT)
           ) d
          GROUP BY d.dt

@@ -44,7 +44,7 @@ public class ActionLogWriter {
         r.actionTypeCd = actionTypeCd;
         r.screenFunctionCd = screenFunctionCd;
         r.targetTableNm = targetTableNm;
-        r.targetId = targetId;
+        r.targetRowId = targetId;
         r.requestIp = requestIp == null ? "-" : requestIp;
         r.resultCd = "SUCCESS";
         r.referenceJson = referenceJson;
@@ -75,7 +75,7 @@ public class ActionLogWriter {
         r.requestIp = requestIp == null ? "-" : requestIp;
         r.resultCd = "SUCCESS";
         r.referenceJson = referenceJson;
-        r.actionReasonDesc = reasonDesc;
+        r.actionReasonCn = reasonDesc;
         mapper.insertActionLog(r);
         return r.adminActionLogId;
     }

@@ -11,11 +11,11 @@ public class CancelBalance {
     public String pgCd;
     public String pgTransactionNo;
     public long approvedAmt;
-    public long canceledAmt;
-    public long cancelPendingAmt;
-    public long cancelableAmt;
+    public long pgCanceledAmt;
+    public long refundPendingAmt;
+    public long refundableAmt;
     public long taxableSupplyAmt;
     public long vatAmt;
-    public long taxFreeAmt;
+    public long taxExemptAmt;
     public LocalDateTime approvedAt;
 }

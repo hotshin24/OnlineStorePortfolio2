@@ -109,14 +109,14 @@ public class PurchaseConfirmService {
         }
         for (OrderShipmentItem it : targets) {
             OrderItemStatusHistRow basis = mapper.findLastItemHist(it.orderItemId);
-            if (basis == null || !"DELIVERED".equals(basis.newStatusCd))
+            if (basis == null || !"DELIVERED".equals(basis.afterStatusCd))
                 throw new IllegalStateException("주문 상품 " + it.orderItemId + "의 마지막 이력이 배송 완료 행이 아닙니다.");
             LocalDateTime basisDeliveredAt = it.deliveredAt;
             confirm(it, "AUTO", now);
             OrderItemStatusHistRow h = hist(it, "AUTO_CONFIRMATION", now);
             h.batchRunId = ctx.runId();
             h.autoConfirmBasisDeliveredAt = basisDeliveredAt;
-            h.autoConfirmBasisStatusHistId = basis.orderItemStatusHistId;
+            h.autoConfirmBasisOrderItemStatusHistId = basis.orderItemStatusHistId;
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "PURCHASE_CONFIRMED";
             ctx.count("confirmed_items");
@@ -130,25 +130,25 @@ public class PurchaseConfirmService {
     private void confirm(OrderShipmentItem it, String methodCd, LocalDateTime now) {
         OrderItemDeliveryChange c = new OrderItemDeliveryChange();
         c.orderItemId = it.orderItemId;
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = "PURCHASE_CONFIRMED";
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = "PURCHASE_CONFIRMED";
+        c.rowVer = it.rowVer;
         c.expectDeliveredAt = it.deliveredAt;
         c.deliveredAt = it.deliveredAt;
         c.purchaseConfirmedAt = now;
         c.purchaseConfirmationMethodCd = methodCd;
         if (mapper.updateItemDelivery(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
         it.purchaseConfirmedAt = now;
     }
 
     private static OrderItemStatusHistRow hist(OrderShipmentItem it, String reasonCd, LocalDateTime at) {
         OrderItemStatusHistRow h = new OrderItemStatusHistRow();
         h.orderItemId = it.orderItemId;
-        h.orderItemRowVer = it.rowVersionNo;
-        h.previousStatusCd = it.orderItemStatusCd;
-        h.newStatusCd = "PURCHASE_CONFIRMED";
+        h.afterOrderItemRowVer = it.rowVer;
+        h.beforeStatusCd = it.orderItemStatusCd;
+        h.afterStatusCd = "PURCHASE_CONFIRMED";
         h.statusChangeReasonCd = reasonCd;
         h.statusChangedAt = at;
         return h;

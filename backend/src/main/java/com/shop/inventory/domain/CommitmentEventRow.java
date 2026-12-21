@@ -16,7 +16,7 @@ public class CommitmentEventRow extends Audited {
     /** 해제 전이 입고 대기·입고 예정 예약이면 그 입고 예정 (CK_INV_STOCK_COMMITMENT_EVENT_FROM_PLAN) */
     public Long fromInboundPlanId;
     /** 출고 되돌림만: 종결된 확보의 출고를 되돌렸으면 그 원래 확보 (IC-244 A), 되돌린 운송장 상품 줄 (IC-423 A) */
-    public Long replacementStockCommitmentId;
-    public Long reversedWaybillId;
+    public Long relatedStockCommitmentId;
+    public Long reversedShipmentWaybillId;
     public Long reversedShipmentRequestItemId;
 }

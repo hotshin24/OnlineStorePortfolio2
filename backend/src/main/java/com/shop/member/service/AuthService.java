@@ -66,7 +66,7 @@ public class AuthService {
     }
 
     @Transactional(noRollbackFor = BusinessException.class)
-    public AuthTokens login(String email, String password, String channelCd, String deviceIdentifier, String ip) {
+    public AuthTokens login(String email, String password, String salesChannelCd, String deviceIdentifier, String ip) {
         Long memberId = members.findIdByEmailHashes(hasher.hmacAllVersions(Normalize.email(email)));
         LoginAccountRow acc = memberId == null ? null : accounts.findEmailAccountForUpdate(memberId);
         if (acc == null) {
@@ -78,8 +78,8 @@ public class AuthService {
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             if (!passwords.matches(password, acc.getPasswordHash())) {
-                int cnt = acc.getConsecutiveLoginFailCnt() + 1;
-                acc.setConsecutiveLoginFailCnt(cnt).setLoginLockedAt(cnt >= props.loginFailLockCount() ? now : null);
+                int cnt = acc.getConsecutiveLoginFailureCnt() + 1;
+                acc.setConsecutiveLoginFailureCnt(cnt).setLoginLockedAt(cnt >= props.loginFailLockCount() ? now : null);
                 accounts.recordFailure(acc);
                 if (acc.getLoginLockedAt() != null)
                     throw new BusinessException(ErrorCode.LOGIN_LOCKED, "로그인이 잠겼습니다. 본인인증으로 잠금을 해제하세요.");
@@ -89,7 +89,7 @@ public class AuthService {
             acc.setLastLoginAt(now);
             if (passwords.upgradeEncoding(acc.getPasswordHash())) acc.setPasswordHash(passwords.encode(password));
             accounts.recordSuccess(acc);
-            return startSession(memberId, channelCd, deviceIdentifier, ip, now);
+            return startSession(memberId, salesChannelCd, deviceIdentifier, ip, now);
         }
     }
 
@@ -97,17 +97,17 @@ public class AuthService {
      * 로그인 수단 확인이 끝난 회원의 세션 시작 (이메일 로그인, 소셜 로그인 구현 IM-925 A 공통): 상태 확인 → 최근 로그인 → 기기 행 → 새 토큰 계열.
      * 호출자 트랜잭션 안에서, 행위자는 그 회원으로 연 상태여야 한다.
      */
-    public AuthTokens startSession(long memberId, String channelCd, String deviceIdentifier, String ip, LocalDateTime now) {
+    public AuthTokens startSession(long memberId, String salesChannelCd, String deviceIdentifier, String ip, LocalDateTime now) {
         requireLoginAllowed(memberId);
-        members.updateLastLogin(new MemberDetailRow().setMemberId(memberId).setLastLoginAt(now).setLastLoginChannelCd(channelCd));
+        members.updateLastLogin(new MemberDetailRow().setMemberId(memberId).setLastLoginAt(now).setLastLoginChannelCd(salesChannelCd));
         members.touchActivity(new MemberRow().setMemberId(memberId).setLastActivityAt(now));
         DeviceSessionRow device = sessions.findDevice(memberId, deviceIdentifier);
         if (device == null) {
-            device = new DeviceSessionRow().setMemberId(memberId).setDeviceIdentifierVal(deviceIdentifier).setChannelCd(channelCd)
+            device = new DeviceSessionRow().setMemberId(memberId).setDeviceIdentifierVal(deviceIdentifier).setSalesChannelCd(salesChannelCd)
                     .setLastAccessedAt(now).setOsNotificationAllowedYn("N").setBiometricRegisteredYn("N");
             sessions.insertDevice(device);
         } else {
-            sessions.touchDevice(device.setLastAccessedAt(now).setChannelCd(channelCd));
+            sessions.touchDevice(device.setLastAccessedAt(now).setSalesChannelCd(salesChannelCd));
         }
         return issue(memberId, device.getDeviceSessionId(), UUID.randomUUID().toString(), ip, now);
     }
@@ -127,13 +127,13 @@ public class AuthService {
         DeviceSessionRow t = findToken(refreshToken);
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(t.getMemberId()))) {
-            if (t.getRevokedAt() != null || !t.getTokenExpiresAt().isAfter(now)) throw tokenInvalid();
-            if (t.getRotatedAt() != null || sessions.rotate(new DeviceSessionRow().setDeviceSessionId(t.getDeviceSessionId()).setRotatedAt(now)) == 0) {
-                DeviceSessionRow cur = sessions.findTokenByHash(t.getTokenHash());
-                if (cur.getRevokedAt() == null && cur.getRotatedAt() != null
-                        && !cur.getRotatedAt().plus(props.refreshReuseGrace()).isBefore(now))
+            if (t.getRefreshTokenRevokedAt() != null || !t.getRefreshTokenExpiresAt().isAfter(now)) throw tokenInvalid();
+            if (t.getRefreshTokenRotatedAt() != null || sessions.rotate(new DeviceSessionRow().setDeviceSessionId(t.getDeviceSessionId()).setRefreshTokenRotatedAt(now)) == 0) {
+                DeviceSessionRow cur = sessions.findTokenByHash(t.getRefreshTokenHash());
+                if (cur.getRefreshTokenRevokedAt() == null && cur.getRefreshTokenRotatedAt() != null
+                        && !cur.getRefreshTokenRotatedAt().plus(props.refreshReuseGrace()).isBefore(now))
                     throw new BusinessException(ErrorCode.REFRESH_RETRY, "동시에 재발급을 요청했습니다. 잠시 뒤 다시 시도하세요.");
-                sessions.revokeFamily(t.getTokenFamilyIdentifierVal(), "REUSE_DETECTED", now, new DeviceSessionRow());
+                sessions.revokeFamily(t.getRefreshTokenFamilyIdentifierVal(), "REUSE_DETECTED", now, new DeviceSessionRow());
                 throw tokenInvalid();
             }
             MemberRow m = members.findMember(t.getMemberId());
@@ -141,7 +141,7 @@ public class AuthService {
                 throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "로그인할 수 없는 회원 상태입니다: " + m.getMemberStatusCd());
             members.touchActivity(new MemberRow().setMemberId(t.getMemberId()).setLastActivityAt(now));
             sessions.touchDevice(new DeviceSessionRow().setDeviceSessionId(t.getParentDeviceSessionId()).setLastAccessedAt(now));
-            return issue(t.getMemberId(), t.getParentDeviceSessionId(), t.getTokenFamilyIdentifierVal(), ip, now);
+            return issue(t.getMemberId(), t.getParentDeviceSessionId(), t.getRefreshTokenFamilyIdentifierVal(), ip, now);
         }
     }
 
@@ -152,7 +152,7 @@ public class AuthService {
         DeviceSessionRow t = sessions.findTokenByHash(Hasher.sha256(refreshToken));
         if (t == null) return;
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(t.getMemberId()))) {
-            sessions.revokeFamily(t.getTokenFamilyIdentifierVal(), "LOGOUT", now(), new DeviceSessionRow());
+            sessions.revokeFamily(t.getRefreshTokenFamilyIdentifierVal(), "LOGOUT", now(), new DeviceSessionRow());
         }
     }
 
@@ -169,7 +169,7 @@ public class AuthService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         LocalDateTime exp = now.plus(props.refreshTokenTtl());
         sessions.insertToken(new DeviceSessionRow().setMemberId(memberId).setParentDeviceSessionId(deviceRowId)
-                .setTokenHash(Hasher.sha256(token)).setTokenFamilyIdentifierVal(family).setIssuedAt(now).setTokenExpiresAt(exp).setIssuedIp(ip));
+                .setRefreshTokenHash(Hasher.sha256(token)).setRefreshTokenFamilyIdentifierVal(family).setRefreshTokenIssuedAt(now).setRefreshTokenExpiresAt(exp).setRefreshTokenIssuedIp(ip));
         JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId);
         com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId, null);
         return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant(),

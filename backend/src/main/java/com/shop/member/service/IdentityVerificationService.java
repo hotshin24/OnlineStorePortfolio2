@@ -5,7 +5,7 @@ import com.shop.common.crypto.Hasher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.MemberPolicy;
-import com.shop.member.domain.IdentityVerificationLogRow;
+import com.shop.member.domain.ExternalIdentityLogRow;
 import com.shop.member.idv.IdentityResult;
 import com.shop.member.idv.IdentityVerificationClient;
 import com.shop.member.mapper.IdentityVerificationLogMapper;
@@ -60,7 +60,7 @@ public class IdentityVerificationService {
         String txn = client.start(methodCd);
         if (memberId != null) client.startedForMember(txn, memberId);
         LocalDateTime now = now();
-        logs.insertRequested(new IdentityVerificationLogRow().setOccurredAt(now).setMemberId(memberId).setRequestIp(requestIp)
+        logs.insertRequested(new ExternalIdentityLogRow().setOccurredAt(now).setMemberId(memberId).setRequestIp(requestIp)
                 .setVerificationPurposeCd(purposeCd).setVerificationMethodCd(methodCd).setExternalVendorId(vendors.id(props.identityVendorCd()))
                 .setVendorTransactionNo(txn));
         return txn;
@@ -69,19 +69,19 @@ public class IdentityVerificationService {
     /** 업체 결과를 받아 행을 고친다. 성공이면 쿠키에 넣을 값(목적 포함)을 돌려준다. */
     @Transactional(noRollbackFor = BusinessException.class)
     public IdentityTicket complete(String transactionNo) {
-        IdentityVerificationLogRow row = logs.findRequestedByTransactionNo(transactionNo);
+        ExternalIdentityLogRow row = logs.findRequestedByTransactionNo(transactionNo);
         if (row == null) throw new BusinessException(ErrorCode.IDENTITY_VERIFICATION_INVALID, "진행 중인 본인인증이 없습니다.");
         IdentityResult r = client.result(transactionNo);
         LocalDateTime now = now();
-        row.setCompletedAt(now);
+        row.setVerificationCompletedAt(now);
         if (r.success()) {
             row.setVerificationResultCd("SUCCESS").setCiHash(hasher.ci(r.ci()));
         } else {
-            row.setVerificationResultCd("FAIL").setFailReasonDesc(r.failReason() == null ? "업체 실패" : r.failReason());
+            row.setVerificationResultCd("FAILED").setFailureReasonCn(r.failReason() == null ? "업체 실패" : r.failReason());
         }
         if (logs.complete(row) == 0) throw new BusinessException(ErrorCode.IDENTITY_VERIFICATION_INVALID, "이미 처리된 본인인증입니다.");
         if (!r.success()) throw new BusinessException(ErrorCode.IDENTITY_VERIFICATION_FAILED, "본인인증에 실패했습니다.");
-        return new IdentityTicket(row.getVerificationPurposeCd(), new JoinTicket(row.getExternalAuthenticationLogId(), row.getOccurredAt(),
+        return new IdentityTicket(row.getVerificationPurposeCd(), new JoinTicket(row.getExternalIdentityLogId(), row.getOccurredAt(),
                 Normalize.name(r.name()), r.birthDate(), r.genderCd(), r.foreigner(), Normalize.phone(r.mobilePhone()), r.mobileCarrierCd()));
     }
 
@@ -89,19 +89,19 @@ public class IdentityVerificationService {
      * 가입 밖 목적의 결과 행을 읽어 확인한다(소비 전). 목적이 다르거나, 실패·이미 씀·만료면 400.
      * @param memberId 로그인 회원 목적이면 그 회원(행의 회원과 같아야 함), 아니면 null
      */
-    public IdentityVerificationLogRow usable(IdentityTicket t, String purposeCd, Long memberId) {
+    public ExternalIdentityLogRow usable(IdentityTicket t, String purposeCd, Long memberId) {
         if (t == null || !purposeCd.equals(t.purposeCd())) throw invalid();
-        IdentityVerificationLogRow row = logs.find(t.result().logId(), t.result().occurredAt());
+        ExternalIdentityLogRow row = logs.find(t.result().logId(), t.result().occurredAt());
         if (row == null || !"SUCCESS".equals(row.getVerificationResultCd()) || !purposeCd.equals(row.getVerificationPurposeCd())
-                || row.getUsedAt() != null || row.getCompletedAt().isBefore(now().minus(props.identityResultValidity()))
+                || row.getVerificationResultUsedAt() != null || row.getVerificationCompletedAt().isBefore(now().minus(props.identityResultValidity()))
                 || (memberId != null && !memberId.equals(row.getMemberId()))) throw invalid();
         return row;
     }
 
     /** 조건부 UPDATE로 한 번만 쓴다. 0행이면(동시 요청이 먼저 씀) 400 → 호출 트랜잭션 전체가 되돌려진다. */
-    public void consume(IdentityVerificationLogRow row, String purposeCd, Long memberId) {
+    public void consume(ExternalIdentityLogRow row, String purposeCd, Long memberId) {
         LocalDateTime now = now();
-        row.setUsedAt(now);
+        row.setVerificationResultUsedAt(now);
         if (logs.consumeForPurpose(row, purposeCd, memberId, now.minus(props.identityResultValidity())) != 1) throw invalid();
     }
 

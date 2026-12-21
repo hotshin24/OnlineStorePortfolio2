@@ -5,6 +5,6 @@ public class ReconDiff {
     public Long stockId;
     public Long inboundPlanId;
     public String bucketCd;
-    public int bookQty;
-    public int comparedQty;
+    public int firstBookQty;
+    public int firstComparedQty;
 }

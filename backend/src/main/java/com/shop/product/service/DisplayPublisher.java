@@ -125,9 +125,9 @@ public class DisplayPublisher {
 
     private int publishColor(Locked l, DisplaySource.Color c, List<DisplaySource.Media> media, List<Long> skuIds) {
         int rows = write(l, DisplayContents.colorEntries(c, media.stream().filter(m -> Objects.equals(m.styleColorId, c.styleColorId)).toList()));
-        mapper.markColorDisplayed(c.styleColorId, l.at, c.shipmentExpectedDt != null, new DisplayAudit());
+        mapper.markColorDisplayed(c.styleColorId, l.at, c.shipmentExpectedStartDt != null, new DisplayAudit());
         c.firstDisplayedAt = l.at;
-        if (c.shipmentExpectedDt != null) c.shipmentScheduleDisplayStartAt = l.at;
+        if (c.shipmentExpectedStartDt != null) c.shipmentScheduleDisplayStartAt = l.at;
         for (DisplaySource.Sku k : l.skus)
             if (Objects.equals(k.styleColorId, c.styleColorId) && startSkuSchedule(l, k)) {
                 skuIds.add(k.skuId);
@@ -138,7 +138,7 @@ public class DisplayPublisher {
 
     /** 노출 SKU의 출고 예정 고지 시작 (SKU 예외 일정이 있고 아직 시작 전일 때, PC-305 A). 컬러가 공개된 뒤에만 부른다 */
     public boolean startSkuSchedule(Locked l, DisplaySource.Sku k) {
-        if (!"Y".equals(k.displayYn) || k.shipmentExpectedDt == null || k.shipmentScheduleDisplayStartAt != null) return false;
+        if (!"Y".equals(k.displayYn) || k.shipmentExpectedStartDt == null || k.shipmentScheduleDisplayStartAt != null) return false;
         write(l, List.of(DisplayContents.skuSchedule(k)));
         mapper.markSkuSchedule(k.skuId, l.at, new DisplayAudit());
         k.shipmentScheduleDisplayStartAt = l.at;
@@ -151,8 +151,8 @@ public class DisplayPublisher {
             h.styleId = l.style.styleId;
             h.styleColorId = e.styleColorId();
             h.skuId = e.skuId();
-            h.displayContentTypeCd = e.typeCd();
-            h.contentVersionNo = mapper.nextVersionNo(h);
+            h.styleDisplayContentTypeCd = e.typeCd();
+            h.contentVer = mapper.nextVersionNo(h);
             h.contentJson = e.contentJson();
             h.contentHash = e.hash();
             h.mediaEvidenceJson = e.mediaEvidenceJson();
@@ -169,7 +169,7 @@ public class DisplayPublisher {
                 h.itemNoticeGroupCd = e.noticeGroupCd();
                 h.noticeRegulationRevisionDt = props.noticeRegulationRevisionDt();
             }
-            h.sourceVersionRefsJson = e.sourceRefsJson();
+            h.sourceVersionRefJson = e.sourceRefsJson();
             mapper.insertHist(h);
         }
         return entries.size();

@@ -84,7 +84,7 @@ public class PiiAccessLogger {
         r.accessTypeCd = type;
         r.screenFunctionCd = screen;
         r.accessReasonCd = reason.code();
-        r.accessReasonDesc = reason.desc();
+        r.accessReasonCn = reason.desc();
         r.subjectTypeCd = subject.typeCd();
         r.subjectRefVal = subject.refVal();
         r.queryConditionCn = condition;   // 목록·다운로드는 조건 원문, 상세·가림 해제는 대상 주문번호 (주문 OC-382 A)

@@ -60,7 +60,7 @@ public class AdminOpeningStockController {
 
     public record CorrectionRequest(int normalQty, int defectiveQty, String reasonNoteCn) {}
 
-    public record LocationRequest(Long locationId, Long seenLocationId) {}
+    public record LocationRequest(Long warehouseLocationId, Long seenLocationId) {}
 
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
 
@@ -138,7 +138,7 @@ public class AdminOpeningStockController {
         Long wh = mapper.findWarehouseOfStock(stockId);
         if (wh == null) throw new BusinessException(ErrorCode.STOCK_NOT_FOUND, "없는 현재고입니다: " + stockId);
         authz.requireWarehouses(p.adminUserId(), List.of(wh));
-        Map<String, Object> r = locations.assign(stockId, b.locationId(), b.seenLocationId());
+        Map<String, Object> r = locations.assign(stockId, b.warehouseLocationId(), b.seenLocationId());
         log(p, req, "UPDATE", "INV_STOCK", stockId, Map.of("작업", "대표 로케이션 변경"));
         return r;
     }

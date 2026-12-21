@@ -7,8 +7,8 @@ import java.time.LocalDateTime;
 /** 결제 처리 정보 PAY_PAYMENT_PROCESSING (결제와 1:1, PYC-109 B). PG 응답·수동 처리, 결제창·간편결제, MID, 현금영수증 대상 금액, 인증 일시. */
 public class PaymentProcessingRow extends Audited {
     public long paymentId;
-    public String pgPaymentStatusVal;
-    public String pgResultCd;
+    public String pgPaymentStatusRawVal;
+    public String pgResultCodeRawVal;
     public String pgResultMessageCn;
     public String resultConfirmReasonCn;
     public String manualCheckRequiredYn = "N";

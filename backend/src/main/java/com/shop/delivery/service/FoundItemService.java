@@ -5,7 +5,7 @@ import com.shop.common.actor.ActorType;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.domain.FoundItemRow;
-import com.shop.delivery.domain.WaybillRow;
+import com.shop.delivery.domain.ShipmentWaybillRow;
 import com.shop.delivery.domain.WaybillShortageLine;
 import com.shop.delivery.mapper.DeliveryMapper;
 import com.shop.inventory.service.StockShipmentService;
@@ -53,7 +53,7 @@ public class FoundItemService {
         String n = note == null ? "" : note.strip();
         if (n.isEmpty() || n.codePointCount(0, n.length()) > NOTE_MAX) throw invalid("찾은 내용은 1~" + NOTE_MAX + "자로 적어야 합니다.");
         if (qty < 1) throw invalid("수량은 1 이상입니다.");
-        WaybillRow w0 = mapper.findWaybill(waybillId);
+        ShipmentWaybillRow w0 = mapper.findWaybill(waybillId);
         if (w0 == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         TreeSet<Long> orderIds = new TreeSet<>(mapper.findWaybillOrderLines(waybillId).stream().map(l -> l.orderId).toList());
         for (Long id : orderIds) orders.lockOrder(id);
@@ -74,7 +74,7 @@ public class FoundItemService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
 
         stock.returnFound(w0.shipmentId, List.of(new ReverseLine(waybillId, l.shipmentRequestId, shipmentRequestItemId, qty,
-                WarehouseWorkService.ledgerReason(l.requestReasonCd), l.stockCommitmentId)), "창고에서 찾은 상품: " + n, now);
+                WarehouseWorkService.ledgerReason(l.shipmentRequestReasonCd), l.stockCommitmentId)), "창고에서 찾은 상품: " + n, now);
         FoundItemRow r = new FoundItemRow();
         r.waybillId = waybillId;
         r.shipmentRequestItemId = shipmentRequestItemId;

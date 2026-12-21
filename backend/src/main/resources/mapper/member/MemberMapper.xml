@@ -34,11 +34,11 @@
 
     <insert id="insertDetail">
         INSERT INTO MBR_MEMBER_DETAIL (MEMBER_ID, EMAIL_ENC, EMAIL_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, MOBILE_CARRIER_CD,
-                                       MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER,
+                                       MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER,
                                        BIRTH_MONTH_DAY_VAL, GENDER_CD, FOREIGNER_YN, NICKNAME_NM, LAST_IDENTITY_VERIFIED_AT,
                                        CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberId}, #{emailEnc}, #{emailHash}, #{mobilePhoneNumberEnc}, #{mobilePhoneNumberHash}, #{mobileCarrierCd},
-                #{memberNameBirthDateHash}, #{memberNameMobilePhoneLastFourDigitsHash}, #{hashKeyVer},
+                #{memberNameBirthDateHash}, #{memberNameMobilePhoneNumberLastFourDigitsHash}, #{hashKeyVer},
                 #{birthMonthDayVal}, #{genderCd}, #{foreignerYn}, #{nicknameNm}, #{lastIdentityVerifiedAt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -69,7 +69,7 @@
 
     <select id="findDetail" resultType="com.shop.member.domain.MemberDetailRow">
         SELECT MEMBER_ID, EMAIL_ENC, EMAIL_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, MOBILE_CARRIER_CD,
-               MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER, BIRTH_MONTH_DAY_VAL,
+               MEMBER_NAME_BIRTH_DATE_HASH, MEMBER_NAME_MOBILE_PHONE_NUMBER_LAST_FOUR_DIGITS_HASH, HASH_KEY_VER, BIRTH_MONTH_DAY_VAL,
                GENDER_CD, FOREIGNER_YN, NICKNAME_NM, LAST_LOGIN_AT, LAST_LOGIN_CHANNEL_CD, LAST_IDENTITY_VERIFIED_AT,
                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT
           FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = #{memberId}
@@ -96,8 +96,8 @@
     <select id="lockForOrder" resultType="com.shop.member.domain.OrderMemberSnapshot">
         SELECT m.MEMBER_ID, m.MEMBER_STATUS_CD, m.BIRTH_DT, m.CI_HASH, m.TEST_ACCOUNT_YN, m.MEMBER_TYPE_CD,
                m.MANUAL_GRADE_YN, m.MANUAL_GRADE_END_DT, m.MANUAL_VIP_END_DT,
-               g.GRADE_ID, g.GRADE_CD, g.GRADE_ORDER_SN, g.DISCOUNT_RT, g.POINT_ACCUMULATION_RT, g.FREE_SHIPPING_YN,
-               g.MONTHLY_FREE_RETURN_EXCHANGE_CNT, g.EARLY_ACCESS_YN
+               g.GRADE_ID, g.GRADE_CD, g.GRADE_ORDER_SN, g.DISCOUNT_RT, g.POINT_EARN_RT, g.FREE_DELIVERY_YN,
+               g.MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT, g.EARLY_ACCESS_YN
           FROM MBR_MEMBER m
           JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
          WHERE m.MEMBER_ID = #{memberId}

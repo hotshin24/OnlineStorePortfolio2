@@ -126,13 +126,13 @@ public class OrderShipmentSupport {
         OrderItemShortageChange c = new OrderItemShortageChange();
         c.orderItemId = orderItemId;
         c.qty = qty;
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = all ? "CANCELED" : it.orderItemStatusCd;
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = all ? "CANCELED" : it.orderItemStatusCd;
+        c.rowVer = it.rowVer;
         c.supplyDifficultyReasonCd = supplyReasonCd;
         if (mapper.addItemShortage(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
         it.canceledQty += qty;
         if (all) {
             OrderItemStatusHistRow h = hist(it, "CANCELED", "OUT_OF_STOCK_CANCELED", now);
@@ -199,7 +199,7 @@ public class OrderShipmentSupport {
         OrderItemStatusHistRow h = hist(it, "DELIVERED", "DELIVERY_UPDATE", j.deliveredAt());   // 업무 발생 일시 = 판정 근거 운송장의 배송 완료 일시 (OC-279 B)
         h.sourceShipmentId = j.basisShipmentId();
         h.deliveryJudgmentTriggerCd = j.triggerCd();
-        h.deliveryBasisWaybillId = j.basisWaybillId();
+        h.deliveryBasisShipmentWaybillId = j.basisWaybillId();
         h.judgmentDeliveredQty = j.deliveredQty();
         h.judgmentRequiredQty = required;
         h.judgmentContributingWaybillCnt = j.contributingWaybillCnt();
@@ -267,35 +267,35 @@ public class OrderShipmentSupport {
     public void correctShippedAt(OrderShipmentOrder o, List<OrderShipmentItem> items, Map<Long, LocalDateTime> firstShippedAt, String reason, LocalDateTime now) {
         firstShippedAt.forEach((orderItemId, at) -> {
             OrderShipmentItem it = find(items, orderItemId);
-            if (java.util.Objects.equals(it.shippedAt, at)) return;
+            if (java.util.Objects.equals(it.firstShippedAt, at)) return;
             if (at == null && !"SHIPPED".equals(it.orderItemStatusCd))
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "의 상태가 " + it.orderItemStatusCd + "라 출고를 되돌릴 수 없습니다.");
             String next = at == null ? "SHIPMENT_REQUESTED" : it.orderItemStatusCd;
             OrderItemShipmentChange c = new OrderItemShipmentChange();
             c.orderItemId = orderItemId;
-            c.previousStatusCd = it.orderItemStatusCd;
-            c.newStatusCd = next;
-            c.rowVersionNo = it.rowVersionNo;
+            c.beforeStatusCd = it.orderItemStatusCd;
+            c.afterStatusCd = next;
+            c.rowVer = it.rowVer;
             c.shippedAt = at;
             if (mapper.correctItemShippedAt(c) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + orderItemId + "이 다른 처리에서 바뀌었습니다.");
-            it.rowVersionNo++;
+            it.rowVer++;
             if (at == null) {
                 OrderItemStatusHistRow h = hist(it, next, "CORRECTION", now);
                 h.statusCorrectionTypeCd = "DISPATCH_VOIDED";
                 h.statusChangeReasonCn = reason;
                 mapper.insertStatusHist(h);
             } else {
-                records.shippedAtCorrection(o.orderId, orderItemId, it.shippedAt, at, reason, now);
+                records.shippedAtCorrection(o.orderId, orderItemId, it.firstShippedAt, at, reason, now);
             }
             it.orderItemStatusCd = next;
-            it.shippedAt = at;
+            it.firstShippedAt = at;
         });
         summary.resummarize(o, items);
     }
 
     private static void shortageBasis(OrderItemStatusHistRow h, ShortageBasis b) {
-        h.shortageReconfirmWaybillId = b.waybillId();
+        h.shortageReconfirmShipmentWaybillId = b.waybillId();
         h.shortageReconfirmShipmentRequestItemId = b.shipmentRequestItemId();
         h.shortageReconfirmedAt = b.confirmedAt();
         h.shortageDeltaQty = b.deltaQty();
@@ -309,37 +309,37 @@ public class OrderShipmentSupport {
     private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime confirmedAt, String methodCd) {
         OrderItemDeliveryChange c = new OrderItemDeliveryChange();
         c.orderItemId = it.orderItemId;
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = newStatus;
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = newStatus;
+        c.rowVer = it.rowVer;
         c.expectDeliveredAt = it.deliveredAt;
         c.deliveredAt = deliveredAt;
         c.purchaseConfirmedAt = confirmedAt;
         c.purchaseConfirmationMethodCd = methodCd;
         if (mapper.updateItemDelivery(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
     }
 
     private void change(OrderShipmentItem it, String newStatus, LocalDateTime requestedAt, LocalDateTime shippedAt) {
         OrderItemShipmentChange c = new OrderItemShipmentChange();
         c.orderItemId = it.orderItemId;
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = newStatus;
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = newStatus;
+        c.rowVer = it.rowVer;
         c.shipmentRequestedAt = requestedAt;
         c.shippedAt = shippedAt;
         if (mapper.updateItemShipmentStatus(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
     }
 
     private static OrderItemStatusHistRow hist(OrderShipmentItem it, String newStatus, String reasonCd, LocalDateTime at) {
         OrderItemStatusHistRow h = new OrderItemStatusHistRow();
         h.orderItemId = it.orderItemId;
-        h.orderItemRowVer = it.rowVersionNo;
-        h.previousStatusCd = it.orderItemStatusCd;
-        h.newStatusCd = newStatus;
+        h.afterOrderItemRowVer = it.rowVer;
+        h.beforeStatusCd = it.orderItemStatusCd;
+        h.afterStatusCd = newStatus;
         h.statusChangeReasonCd = reasonCd;
         h.statusChangedAt = at;
         return h;

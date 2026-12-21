@@ -12,10 +12,10 @@ public class ActionLogRow extends Audited {
     public String actionTypeCd;
     public String screenFunctionCd;
     public String targetTableNm;
-    public Long targetId;
+    public Long targetRowId;
     public String requestIp;
     public String resultCd;
     public String referenceJson;
     /** 관리자 작업 사유 상세 (예: 접속 기록 점검 완료의 요약 문장, SY-34 A) */
-    public String actionReasonDesc;
+    public String actionReasonCn;
 }

@@ -55,8 +55,8 @@ public class ConsentService {
     }
 
     @Transactional
-    public List<ConsentView> change(long memberId, List<Change> changes, String channelCd, String requestIp) {
-        apply(memberId, changes, "MY_PAGE", channelCd, requestIp);
+    public List<ConsentView> change(long memberId, List<Change> changes, String salesChannelCd, String requestIp) {
+        apply(memberId, changes, "MY_PAGE", salesChannelCd, requestIp);
         return views(current(memberId));
     }
 
@@ -72,7 +72,7 @@ public class ConsentService {
         return apply(memberId, items.stream().distinct().map(i -> new Change(i, false, null)).toList(), "ADMIN_PROXY", null, null);
     }
 
-    private List<String> apply(long memberId, List<Change> changes, String pathCd, String channelCd, String requestIp) {
+    private List<String> apply(long memberId, List<Change> changes, String pathCd, String salesChannelCd, String requestIp) {
         Set<String> seen = new HashSet<>();
         for (Change c : changes) {
             if (!ConsentItems.EDITABLE.contains(c.item()) || !seen.add(c.item()))
@@ -105,8 +105,8 @@ public class ConsentService {
             boolean agreed = "Y".equals(e.getValue());
             ConsentRow row = new ConsentRow().setMemberId(memberId).setConsentItemCd(item).setAgreedYn(e.getValue())
                     .setTermsVer(agreed && ConsentItems.VERSIONED_OPTIONAL.contains(item) ? version(item) : null)
-                    .setConsentChangedAt(now).setConsentPathCd(pathCd).setChannelCd(channelCd).setRequestIp(requestIp)
-                    .setNoticeSentAt(old != null && ConsentItems.NOTICE_CARRIED.contains(item) ? old.getNoticeSentAt() : null);
+                    .setConsentChangedAt(now).setConsentPathCd(pathCd).setSalesChannelCd(salesChannelCd).setRequestIp(requestIp)
+                    .setLastNoticeSentAt(old != null && ConsentItems.NOTICE_CARRIED.contains(item) ? old.getLastNoticeSentAt() : null);
             consents.insert(row);
             changed.add(new AdConsentNotices.Changed(row, before));
         }

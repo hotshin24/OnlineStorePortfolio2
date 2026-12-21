@@ -93,14 +93,14 @@ public class ShipmentRequestService {
                 storage |= waiting(p);
             }
             ShipmentRequestRow r = new ShipmentRequestRow();
-            r.requestReasonCd = "ORDER";
+            r.shipmentRequestReasonCd = "ORDER";
             r.shipmentRequestKeyVal = g.getKey();
             r.orderId = orderId;
             r.shipmentRequestStatusCd = storage ? "WAITING_STOCK" : "READY";
             r.requestedAt = now;
             r.statusChangedAt = now;
-            r.deadlineBaseDt = base;
-            r.legalShipDeadlineDt = calendar.plusBusinessDays(base, 3);   // 법정 영업일 (IM-544 A)
+            r.legalShipDueBaseDt = base;
+            r.legalShipDueDt = calendar.plusBusinessDays(base, 3);   // 법정 영업일 (IM-544 A)
             r.deliveryServiceTypeCd = g.getValue().get(0).deliveryServiceTypeCd;
             r.warehouseId = wh.warehouseId;
             mapper.insertRequest(r);
@@ -108,7 +108,7 @@ public class ShipmentRequestService {
             for (OrderShipmentItem it : g.getValue()) {
                 ShipmentRequestItemRow ri = new ShipmentRequestItemRow();
                 ri.shipmentRequestId = r.shipmentRequestId;
-                ri.requestReasonCd = "ORDER";
+                ri.shipmentRequestReasonCd = "ORDER";
                 ri.orderItemId = it.orderItemId;
                 ri.skuId = it.skuId;
                 ri.bundleDeliveryYn = bundle.get(it.skuId);

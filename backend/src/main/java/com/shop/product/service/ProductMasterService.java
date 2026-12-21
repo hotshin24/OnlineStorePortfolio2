@@ -57,19 +57,19 @@ public class ProductMasterService {
             "AFTER_SERVICE_EMAIL_VAL", Kind.STR, "AFTER_SERVICE_HOURS_CN", Kind.STR, "AFTER_SERVICE_REQUEST_URL", Kind.STR,
             "AFTER_SERVICE_ACCEPTANCE_GUIDE_CN", Kind.STR, "QUALITY_ASSURANCE_POLICY_URL", Kind.STR,
             "BRAND_SLUG_VAL", Kind.STR, "BRAND_TAGLINE_CN", Kind.STR, "BRAND_INTRODUCTION_CN", Kind.STR, "BRAND_LAUNCH_DT", Kind.DATE,
-            "BRAND_LOGO_URL", Kind.STR, "BRAND_DARK_BG_LOGO_URL", Kind.STR, "BRAND_SQUARE_LOGO_URL", Kind.STR,
+            "BRAND_LOGO_URL", Kind.STR, "BRAND_DARK_BACKGROUND_LOGO_URL", Kind.STR, "BRAND_SQUARE_LOGO_URL", Kind.STR,
             "BRAND_PRIMARY_COLOR_HEX_VAL", Kind.STR, "DEFAULT_STYLE_MOOD_CD", Kind.STR);
-    static final Map<String, Field> BRAND_CREATE = merge(BRAND_FIELDS, fields("BRAND_CD", Kind.STR, "BRAND_KIND_CD", Kind.STR, "PARENT_BRAND_ID", Kind.ID));
+    static final Map<String, Field> BRAND_CREATE = merge(BRAND_FIELDS, fields("BRAND_CD", Kind.STR, "BRAND_TYPE_CD", Kind.STR, "PARENT_BRAND_ID", Kind.ID));
     /** 고시 기본값 3개: 하나라도 바뀌면 개정 번호 +1 (PC-230 A), 열려면 모두 필요 (IM-485 A) */
     static final List<String> NOTICE = List.of("QUALITY_ASSURANCE_STANDARD_CN", "AFTER_SERVICE_MANAGER_NM", "AFTER_SERVICE_PHONE_NO");
 
     static final List<String> PLAN = List.of("FIRST_RELEASE_TARGET_DT", "LAST_RELEASE_TARGET_DT", "SEASON_OFF_START_DT", "SEASON_OFF_END_DT",
-            "POST_SEASON_STOCK_REVIEW_DT", "RELEASE_PLAN_CN", "TARGET_NET_SALES_AMT", "TARGET_SELL_THROUGH_RT", "TARGET_GROSS_MARGIN_RT");
+            "POST_SEASON_STOCK_REVIEW_DUE_DT", "RELEASE_PLAN_CN", "TARGET_NET_SALES_AMT", "TARGET_SELL_THROUGH_RT", "TARGET_GROSS_MARGIN_RT");
     static final Map<String, Field> SEASON_FIELDS = fields(
             "SEASON_NM", Kind.STR, "SEASON_ENGLISH_NM", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID, "SEASON_START_DT", Kind.DATE, "SEASON_END_DT", Kind.DATE,
-            "STYLE_NO_ISSUE_UNTIL_DT", Kind.DATE, "SEASON_PLAN_DUE_DT", Kind.DATE, "USE_YN", Kind.YN,
+            "STYLE_NO_ISSUE_UNTIL_DT", Kind.DATE, "SEASON_PLAN_CONFIRMATION_TARGET_DT", Kind.DATE, "USE_YN", Kind.YN,
             "FIRST_RELEASE_TARGET_DT", Kind.DATE, "LAST_RELEASE_TARGET_DT", Kind.DATE, "SEASON_OFF_START_DT", Kind.DATE, "SEASON_OFF_END_DT", Kind.DATE,
-            "POST_SEASON_STOCK_REVIEW_DT", Kind.DATE, "RELEASE_PLAN_CN", Kind.STR, "TARGET_NET_SALES_AMT", Kind.DEC,
+            "POST_SEASON_STOCK_REVIEW_DUE_DT", Kind.DATE, "RELEASE_PLAN_CN", Kind.STR, "TARGET_NET_SALES_AMT", Kind.DEC,
             "TARGET_SELL_THROUGH_RT", Kind.DEC, "TARGET_GROSS_MARGIN_RT", Kind.DEC);
     static final Map<String, Field> SEASON_CREATE = merge(without(SEASON_FIELDS, "useYn"), fields("SEASON_YEAR_VAL", Kind.INT, "SEASON_TYPE_CD", Kind.STR));
 
@@ -81,19 +81,19 @@ public class ProductMasterService {
 
     /** 표준 기준: 승인된 컬러에서 바뀌면 개정 번호 +1 (PC-254 A) */
     static final List<String> COLOR_STANDARD = List.of("COLOR_HEX_VAL", "EXTERNAL_COLOR_STANDARD_CD", "EXTERNAL_COLOR_REFERENCE_NO",
-            "REFERENCE_LAB_L_VAL", "REFERENCE_LAB_A_VAL", "REFERENCE_LAB_B_VAL", "COLOR_MEASUREMENT_CONDITION_CD");
+            "REFERENCE_CIELAB_L_VAL", "REFERENCE_CIELAB_A_VAL", "REFERENCE_CIELAB_B_VAL", "COLOR_MEASUREMENT_CONDITION_CD");
     static final Map<String, Field> COLOR_FIELDS = fields(
             "COLOR_CD", Kind.STR, "COLOR_NM", Kind.STR, "COLOR_ENGLISH_NM", Kind.STR, "COLOR_FAMILY_CD", Kind.STR, "COLOR_PALETTE_TYPE_CD", Kind.STR,
             "COLOR_LIGHTNESS_BAND_CD", Kind.STR, "COLOR_SATURATION_BAND_CD", Kind.STR, "COLOR_UNDERTONE_CD", Kind.STR, "RESPONSIBLE_ADMIN_USER_ID", Kind.ID,
             "COLOR_HEX_VAL", Kind.STR, "EXTERNAL_COLOR_STANDARD_CD", Kind.STR, "EXTERNAL_COLOR_REFERENCE_NO", Kind.STR,
-            "REFERENCE_LAB_L_VAL", Kind.DEC, "REFERENCE_LAB_A_VAL", Kind.DEC, "REFERENCE_LAB_B_VAL", Kind.DEC, "COLOR_MEASUREMENT_CONDITION_CD", Kind.STR,
+            "REFERENCE_CIELAB_L_VAL", Kind.DEC, "REFERENCE_CIELAB_A_VAL", Kind.DEC, "REFERENCE_CIELAB_B_VAL", Kind.DEC, "COLOR_MEASUREMENT_CONDITION_CD", Kind.STR,
             "REFERENCE_SWATCH_IMAGE_URL", Kind.STR, "REFERENCE_SWATCH_STORAGE_LOCATION_CN", Kind.STR, "REFERENCE_SWATCH_VERIFIED_AT", Kind.STR,
-            "REFERENCE_SWATCH_REVIEW_DUE_DT", Kind.DATE, "COLOR_SEARCH_ALIASES_JSON", Kind.JSON, "COLOR_SELECTION_CRITERIA_CN", Kind.STR,
+            "REFERENCE_SWATCH_REVIEW_DUE_DT", Kind.DATE, "COLOR_SEARCH_ALIAS_JSON", Kind.JSON, "COLOR_SELECTION_CRITERIA_CN", Kind.STR,
             "DYE_TRANSFER_CAUTION_YN", Kind.YN, "METAMERISM_CHECK_YN", Kind.YN, "SORT_SN", Kind.INT);
     static final int ALIAS_MAX = 10, ALIAS_LEN = 30;
 
     static final Set<String> CATEGORY_JSON = Set.of("SIZE_MEASUREMENT_PART_JSON", "REQUIRED_DETAIL_ATTRIBUTE_JSON");
-    static final Set<String> COLOR_JSON = Set.of("COLOR_SEARCH_ALIASES_JSON");
+    static final Set<String> COLOR_JSON = Set.of("COLOR_SEARCH_ALIAS_JSON");
 
     private final ProductMasterMapper mapper;
     private final AdminAuthorization auth;
@@ -128,7 +128,7 @@ public class ProductMasterService {
         Map<String, Object> r = mustFind(BRAND, "BRAND_ID", id);
         Map<String, Object> v = MasterRows.view(r, Set.of());
         v.put("slugLocked", brandPublished(r));
-        if ("BRAND".equals(str(r, "BRAND_KIND_CD"))) v.put("lines", MasterRows.views(mapper.lines(id), Set.of()));
+        if ("BRAND".equals(str(r, "BRAND_TYPE_CD"))) v.put("lines", MasterRows.views(mapper.lines(id), Set.of()));
         if (id(r, "PARENT_BRAND_ID") != null) v.put("parent", codeName(BRAND, "BRAND_ID", "BRAND_CD", "BRAND_NM", id(r, "PARENT_BRAND_ID")));
         if (id(r, "SUCCESSOR_BRAND_ID") != null) v.put("successor", codeName(BRAND, "BRAND_ID", "BRAND_CD", "BRAND_NM", id(r, "SUCCESSOR_BRAND_ID")));
         return names(v, r);
@@ -139,13 +139,13 @@ public class ProductMasterService {
     public long createBrand(long adminId, Map<String, Object> body) {
         LocalDateTime now = now();
         LinkedHashMap<String, Object> v = MasterRows.pick(body, BRAND_CREATE, CONTROL);
-        String kind = (String) v.get("BRAND_KIND_CD");
-        required(v, "BRAND_CD", "BRAND_KIND_CD", "BRAND_NM", "BRAND_ENGLISH_NM");
+        String kind = (String) v.get("BRAND_TYPE_CD");
+        required(v, "BRAND_CD", "BRAND_TYPE_CD", "BRAND_NM", "BRAND_ENGLISH_NM");
         if ("LINE".equals(kind)) {
             Long parentId = (Long) v.get("PARENT_BRAND_ID");
             if (parentId == null) throw invalid("라인은 상위 브랜드가 필요합니다.");
             Map<String, Object> p = mapper.shareRow(BRAND, "BRAND_ID", parentId);
-            if (p == null || !"BRAND".equals(str(p, "BRAND_KIND_CD"))) throw invalid("상위 브랜드가 없거나 라인입니다.");
+            if (p == null || !"BRAND".equals(str(p, "BRAND_TYPE_CD"))) throw invalid("상위 브랜드가 없거나 라인입니다.");
             if ("N".equals(str(p, "USE_YN")) && !"PREPARING".equals(str(p, "BRAND_STOP_REASON_CD")))
                 throw state("사용 중지된 브랜드에는 새 라인을 만들 수 없습니다 (PC-225 A).");
             auth.requireBrands(adminId, List.of(parentId));
@@ -180,7 +180,7 @@ public class ProductMasterService {
             boolean nowEmpty = NOTICE.stream().allMatch(c -> sets.containsKey(c) ? sets.get(c) == null : r.get(c) == null);
             if (nowEmpty && "Y".equals(str(r, "USE_YN"))) throw state("사용 중인 브랜드의 고시 기본값을 모두 비울 수 없습니다 (IM-485 A).");
             sets.put("NOTICE_DEFAULT_CHANGED_AT", nowEmpty ? null : now);
-            if (!wasEmpty) sets.put("NOTICE_DEFAULT_VERSION_NO", ((Number) r.get("NOTICE_DEFAULT_VERSION_NO")).intValue() + 1);
+            if (!wasEmpty) sets.put("NOTICE_DEFAULT_VER", ((Number) r.get("NOTICE_DEFAULT_VER")).intValue() + 1);
         }
         apply(BRAND, "BRAND_ID", id, r, sets, null, now);
         // 고시 기본값이 바뀌면 공개된 그 브랜드 상품의 고시 표시 버전을 같은 트랜잭션에서 바꾼다 (PC-199 A, PC-230 A).
@@ -205,7 +205,7 @@ public class ProductMasterService {
             if (!Set.of("REBRANDING", "OPERATION_ENDED").contains(reason)) throw invalid("후속 브랜드는 개편·운영 종료일 때만 지정합니다.");
             if (successor == id || mapper.findRow(BRAND, "BRAND_ID", successor) == null) throw invalid("후속 브랜드가 없습니다.");
         }
-        if ("BRAND".equals(str(r, "BRAND_KIND_CD")) && mapper.countActiveLines(id) > 0)
+        if ("BRAND".equals(str(r, "BRAND_TYPE_CD")) && mapper.countActiveLines(id) > 0)
             throw state("사용 중인 라인이 있어 상위 브랜드를 중지할 수 없습니다. 라인부터 중지하세요 (PC-225 A).");
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("USE_YN", "N");
@@ -288,7 +288,7 @@ public class ProductMasterService {
         if (sets.containsKey("USE_YN") && !Set.of("PLANNING", "OPERATING").contains(status))
             throw state("사용 여부는 기획 중·운영 중 시즌만 바꿉니다. 운영 마감·기획 취소는 사용 안 함으로 고정입니다 (IM-485 A).");
         if (PLAN.stream().anyMatch(sets::containsKey)) {
-            if (Set.of("CLOSED", "CANCELLED").contains(status)) throw state("운영 마감·기획 취소 시즌의 계획은 고칠 수 없습니다 (IM-486 A).");
+            if (Set.of("CLOSED", "CANCELED").contains(status)) throw state("운영 마감·기획 취소 시즌의 계획은 고칠 수 없습니다 (IM-486 A).");
             boolean planning = "PLANNING".equals(status);
             sets.put("SEASON_PLAN_CONFIRMED_AT", planning ? null : now);
             sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", planning ? null : adminId);
@@ -302,14 +302,14 @@ public class ProductMasterService {
         LocalDateTime now = now();
         Map<String, Object> r = lock(SEASON, "SEASON_ID", id);
         expect(r, body);
-        if (Set.of("CLOSED", "CANCELLED").contains(str(r, "SEASON_STATUS_CD"))) throw state("운영 마감·기획 취소 시즌은 계획을 확정하지 않습니다.");
+        if (Set.of("CLOSED", "CANCELED").contains(str(r, "SEASON_STATUS_CD"))) throw state("운영 마감·기획 취소 시즌은 계획을 확정하지 않습니다.");
         LinkedHashMap<String, Object> sets = new LinkedHashMap<>();
         sets.put("SEASON_PLAN_CONFIRMED_AT", now);
         sets.put("SEASON_PLAN_CONFIRMED_BY_ADMIN_USER_ID", adminId);
         apply(SEASON, "SEASON_ID", id, r, sets, null, now);
     }
 
-    static final Map<String, Set<String>> SEASON_NEXT = Map.of("PLANNING", Set.of("OPERATING", "CANCELLED"), "OPERATING", Set.of("CLOSING"),
+    static final Map<String, Set<String>> SEASON_NEXT = Map.of("PLANNING", Set.of("OPERATING", "CANCELED"), "OPERATING", Set.of("CLOSING"),
             "CLOSING", Set.of("CLOSED"));
 
     /** 상태 전이 (PC-240 A, PC-241 A): 앞으로만, 운영 시작은 계획 확정 뒤, 기획 취소는 살아 있는 스타일이 없을 때, 전이마다 상태 이력 */
@@ -326,13 +326,13 @@ public class ProductMasterService {
         sets.put("SEASON_STATUS_CD", to);
         sets.put("SEASON_STATUS_CHANGED_AT", now);
         if ("OPERATING".equals(to) && r.get("SEASON_PLAN_CONFIRMED_AT") == null) throw state("운영 계획을 확정한 뒤 운영을 시작합니다 (PC-242 A).");
-        if (Set.of("CLOSED", "CANCELLED").contains(to)) {
+        if (Set.of("CLOSED", "CANCELED").contains(to)) {
             String reason = text(body, "endReasonCd");
-            Set<String> ok = "CLOSED".equals(to) ? Set.of("PLANNED_CLOSE", "EARLY_CLOSE", "OTHER") : Set.of("PLAN_CANCELLED", "OTHER");
+            Set<String> ok = "CLOSED".equals(to) ? Set.of("PLANNED_CLOSE", "EARLY_CLOSE", "OTHER") : Set.of("PLAN_CANCELED", "OTHER");
             if (!ok.contains(reason)) throw invalid("사유는 " + String.join("·", ok) + " 중 하나입니다.");
             String cn = text(body, "endReasonCn");
             if (Set.of("EARLY_CLOSE", "OTHER").contains(reason) && cn == null) throw invalid("조기 마감·기타는 상세 사유가 필요합니다.");
-            if ("CANCELLED".equals(to) && mapper.countLiveSeasonStyles(id) > 0)
+            if ("CANCELED".equals(to) && mapper.countLiveSeasonStyles(id) > 0)
                 throw state("이 시즌을 가리키는 스타일 중 출시 전 취소가 아닌 것이 있어 기획 취소할 수 없습니다 (PC-240 A).");
             sets.put("SEASON_END_REASON_CD", reason);
             sets.put("SEASON_END_REASON_CN", cn);
@@ -506,7 +506,7 @@ public class ProductMasterService {
         required(v, "COLOR_CD", "COLOR_NM", "COLOR_ENGLISH_NM", "COLOR_FAMILY_CD");
         if ("NONE".equals(v.get("COLOR_CD")) || "NONE".equals(v.get("COLOR_FAMILY_CD"))) throw invalid("가상 컬러 NONE은 시드만 씁니다 (PC-263 A).");
         notReserved("COLOR_CD", (String) v.get("COLOR_CD"));
-        checkNames(null, (String) v.get("COLOR_NM"), (String) v.get("COLOR_SEARCH_ALIASES_JSON"));
+        checkNames(null, (String) v.get("COLOR_NM"), (String) v.get("COLOR_SEARCH_ALIAS_JSON"));
         v.put("USE_YN", "N");
         v.put("COLOR_STOP_REASON_CD", "PREPARING");
         v.put("USE_STATUS_CHANGED_AT", now);
@@ -531,11 +531,11 @@ public class ProductMasterService {
             notReserved("COLOR_CD", code);
             mapper.insertReserved("COLOR_CD", str(r, "COLOR_CD"), COLOR, id, "MASTER_PHYSICAL_DELETE", at(r, "CREATED_AT"), new Audited() {});
         }
-        if (sets.containsKey("COLOR_NM") || sets.containsKey("COLOR_SEARCH_ALIASES_JSON"))
+        if (sets.containsKey("COLOR_NM") || sets.containsKey("COLOR_SEARCH_ALIAS_JSON"))
             checkNames(id, sets.containsKey("COLOR_NM") ? (String) sets.get("COLOR_NM") : str(r, "COLOR_NM"),
-                    sets.containsKey("COLOR_SEARCH_ALIASES_JSON") ? (String) sets.get("COLOR_SEARCH_ALIASES_JSON") : str(r, "COLOR_SEARCH_ALIASES_JSON"));
+                    sets.containsKey("COLOR_SEARCH_ALIAS_JSON") ? (String) sets.get("COLOR_SEARCH_ALIAS_JSON") : str(r, "COLOR_SEARCH_ALIAS_JSON"));
         if (r.get("COLOR_APPROVED_AT") != null && COLOR_STANDARD.stream().anyMatch(sets::containsKey)) {
-            sets.put("COLOR_STANDARD_VERSION_NO", ((Number) r.get("COLOR_STANDARD_VERSION_NO")).intValue() + 1);
+            sets.put("COLOR_STANDARD_VER", ((Number) r.get("COLOR_STANDARD_VER")).intValue() + 1);
             sets.put("COLOR_STANDARD_CHANGED_AT", now);
         }
         apply(COLOR, "COLOR_ID", id, r, sets, null, now);
@@ -628,7 +628,7 @@ public class ProductMasterService {
             if (selfId != null && selfId.equals(id(o, "COLOR_ID"))) continue;
             Set<String> theirs = new HashSet<>();
             theirs.add(norm(str(o, "COLOR_NM")));
-            JsonNode ta = MasterRows.tree(o.get("COLOR_SEARCH_ALIASES_JSON"));
+            JsonNode ta = MasterRows.tree(o.get("COLOR_SEARCH_ALIAS_JSON"));
             if (ta != null) for (JsonNode a : ta) theirs.add(norm(a.asString()));
             for (String m : mine)
                 if (theirs.contains(m))

@@ -59,15 +59,15 @@ public class RefundProcessor {
     public static final String CANCEL_JOB = "PAY_CANCEL_INQUIRY";
     private static final Logger log = LoggerFactory.getLogger(RefundProcessor.class);
     private static final Map<String, String> CANCEL_REASON = Map.of(
-            "OUT_OF_STOCK_REFUND", "OUT_OF_STOCK_CANCEL",
+            "OUT_OF_STOCK_REFUND", "OUT_OF_STOCK_REFUND",
             "ABNORMAL_APPROVAL_AUTO_CANCEL", "ABNORMAL_APPROVAL_AUTO_CANCEL",
             "AMOUNT_MISMATCH_AUTO_CANCEL", "AMOUNT_MISMATCH_AUTO_CANCEL",
-            "CUSTOMER_WITHDRAWAL_REFUND", "CUSTOMER_WITHDRAWAL_CANCEL");   // 1차 고객 취소·청약철회 (PYC-218 A)
+            "CUSTOMER_WITHDRAWAL_REFUND", "CUSTOMER_WITHDRAWAL_REFUND");   // 1차 고객 취소·청약철회 (PYC-218 A)
     private static final Map<String, String> PG_REASON = Map.of(
-            "OUT_OF_STOCK_CANCEL", "상품 결품",
+            "OUT_OF_STOCK_REFUND", "상품 결품",
             "ABNORMAL_APPROVAL_AUTO_CANCEL", "이상 승인 자동 취소",
             "AMOUNT_MISMATCH_AUTO_CANCEL", "승인 금액 불일치 자동 취소",
-            "CUSTOMER_WITHDRAWAL_CANCEL", "고객 취소·청약철회");
+            "CUSTOMER_WITHDRAWAL_REFUND", "고객 취소·청약철회");
 
     private final RefundMapper mapper;
     private final List<PgClient> pgClients;
@@ -123,14 +123,14 @@ public class RefundProcessor {
         boolean open = "REQUESTED".equals(r.refundRequestStatusCd) || "PROCESSING".equals(r.refundRequestStatusCd);
         if (!open || r.nextProcessAt == null || r.nextProcessAt.isAfter(now)) return Result.SKIPPED;
         r.expectStatusCd = r.refundRequestStatusCd;
-        long outstanding = r.pgRefundAmt - r.paymentRefundCompletedAmt - mapper.sumUnfinishedCancel(id);
+        long outstanding = r.paymentRefundAmt - r.paymentRefundCompletedAmt - mapper.sumUnfinishedCancel(id);
         if (outstanding <= 0) {   // 보낸 취소의 결과를 기다리는 중: 결과 반영이 요청을 끝낸다
             r.status("PROCESSING", now);
             r.nextProcessAt = null;
             writeRefund(r);
             return Result.NOTHING_TO_SEND;
         }
-        if (!"APPROVED".equals(bal.paymentStatusCd) || bal.cancelableAmt < outstanding) {
+        if (!"APPROVED".equals(bal.paymentStatusCd) || bal.refundableAmt < outstanding) {
             // 취소 가능 잔액이 모자람: 다른 취소가 잡았거나 PG 밖 환불이 있었다. 운영자가 대사한다 (5-1 B)
             r.status("ON_HOLD", now);
             r.refundHoldReasonCd = "RECONCILIATION_REQUIRED";
@@ -140,35 +140,35 @@ public class RefundProcessor {
             return Result.HELD;
         }
         TaxSplit split = split(bal, outstanding, taxFreeWanted(r, outstanding));
-        PaymentCancelRow c = new PaymentCancelRow();
+        PaymentRefundRow c = new PaymentRefundRow();
         c.paymentId = bal.paymentId;
-        c.cancelSn = mapper.nextCancelSn(bal.paymentId);
+        c.refundSn = mapper.nextCancelSn(bal.paymentId);
         c.refundRequestId = id;
-        c.cancelRequestKeyVal = "RR:" + id + ":" + c.cancelSn;
-        c.cancelNo = bal.paymentNo + "-C" + String.format("%03d", c.cancelSn);
-        c.paymentCancelReasonCd = CANCEL_REASON.get(r.paymentRefundReasonCd);
-        if (c.paymentCancelReasonCd == null) throw new IllegalStateException("1차에 없는 환불 사유 " + r.paymentRefundReasonCd);
-        c.cancelProcessStatusCd = "REQUESTED";
+        c.paymentRefundRequestKeyVal = "RR:" + id + ":" + c.refundSn;
+        c.cancelNo = bal.paymentNo + "-C" + String.format("%03d", c.refundSn);
+        c.refundExecutionReasonCd = CANCEL_REASON.get(r.paymentRefundReasonCd);
+        if (c.refundExecutionReasonCd == null) throw new IllegalStateException("1차에 없는 환불 사유 " + r.paymentRefundReasonCd);
+        c.paymentRefundProcessStatusCd = "REQUESTED";
         c.requestedAt = now;
         c.nextInquiryAt = now.plus(props.cancelResponseWait());   // PG 호출 전 커밋 (PYC-172 A)
-        c.cancelAmt = outstanding;
+        c.refundAmt = outstanding;
         c.taxableSupplyAmt = split.taxable();
         c.vatAmt = split.vat();
-        c.taxFreeAmt = split.taxFree();
+        c.taxExemptAmt = split.taxFree();
         c.refundBaseDt = r.refundBaseDt;
         c.refundDueDt = r.refundDueDt;
         c.refundFulfilledAt = now;   // PG 취소의 이행 일시는 취소 요청 일시 (5-8 A)
         if (r.refundDueDt != null && now.toLocalDate().isAfter(r.refundDueDt))
-            c.refundDelayDaysCnt = (int) ChronoUnit.DAYS.between(r.refundDueDt, now.toLocalDate());
+            c.refundDelayDayCnt = (int) ChronoUnit.DAYS.between(r.refundDueDt, now.toLocalDate());
         mapper.insertCancel(c);
         mapper.insertCancelDetail(c);
         mapper.addCancelAmounts(new CancelAmountChange(bal.paymentId, outstanding, 0));
         r.status("PROCESSING", now);
-        if (r.processStartedAt == null) r.processStartedAt = now;
+        if (r.firstProcessStartedAt == null) r.firstProcessStartedAt = now;
         r.nextProcessAt = now.plus(props.refundRequestClaimTimeout());   // 결과를 못 받고 멈추면 다시 집어 남은 금액을 본다
         writeRefund(r);
-        return new Send(c.paymentCancelId, bal.pgCd, bal.pgTransactionNo, c.cancelNo, outstanding, split.taxFree(),
-                PG_REASON.get(c.paymentCancelReasonCd));
+        return new Send(c.paymentRefundId, bal.pgCd, bal.pgTransactionNo, c.cancelNo, outstanding, split.taxFree(),
+                PG_REASON.get(c.refundExecutionReasonCd));
     }
 
     private Result sendAndApply(Send s) {
@@ -190,32 +190,32 @@ public class RefundProcessor {
     /** T2: 보낸 취소의 결과 반영 */
     private Result apply(long cancelId, PgResult res) {
         LocalDateTime now = now();
-        PaymentCancelRow c0 = mapper.findCancel(cancelId);
+        PaymentRefundRow c0 = mapper.findCancel(cancelId);
         mapper.lockBalance(c0.paymentId);
-        PaymentCancelRow c = mapper.lockCancel(cancelId);
-        if (!"REQUESTED".equals(c.cancelProcessStatusCd) && !"UNKNOWN".equals(c.cancelProcessStatusCd)) return Result.SKIPPED;   // 다른 경로가 먼저 확정
-        c.expectStatusCd = c.cancelProcessStatusCd;
+        PaymentRefundRow c = mapper.lockCancel(cancelId);
+        if (!"REQUESTED".equals(c.paymentRefundProcessStatusCd) && !"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;   // 다른 경로가 먼저 확정
+        c.expectStatusCd = c.paymentRefundProcessStatusCd;
         if (res.cancel() != null && res.cancel().done()) {
             completed(c, res.cancel(), now);
             return Result.COMPLETED;
         }
         if (res.declined() != null) return failed(c, res.declined(), now);
         // 응답 없음, 또는 DONE이 아닌 취소 상태: 결과 불명으로 두고 조회한다 (PYC-175 A)
-        c.cancelProcessStatusCd = "UNKNOWN";
+        c.paymentRefundProcessStatusCd = "UNKNOWN";
         c.nextInquiryAt = now.plus(props.inquiryInterval());
-        c.pgResultCd = res.cancel() != null ? PaymentService.cut(res.cancel().cancelStatus(), 50) : res.unknown();
+        c.pgResultCodeRawVal = res.cancel() != null ? PaymentService.cut(res.cancel().cancelStatus(), 50) : res.unknown();
         writeCancel(c);
         mapper.updateCancelDetail(c);
         return Result.UNKNOWN;
     }
 
-    private void completed(PaymentCancelRow c, PgCancel pc, LocalDateTime now) {
-        c.cancelProcessStatusCd = "COMPLETED";
+    private void completed(PaymentRefundRow c, PgCancel pc, LocalDateTime now) {
+        c.paymentRefundProcessStatusCd = "COMPLETED";
         c.completedAt = now;
         c.nextInquiryAt = null;
         c.nextRetryAt = null;
         c.pgCancelTransactionNo = PaymentService.cut(pc.transactionKey(), 100);
-        c.pgResultCd = "DONE";
+        c.pgResultCodeRawVal = "DONE";
         c.pgResultMessageCn = null;
         c.cardIssuerInstantDiscountCancelAmt = pc.cardDiscountAmount();
         c.easyPayProviderInstantDiscountCancelAmt = pc.easyPayDiscountAmount();
@@ -223,11 +223,11 @@ public class RefundProcessor {
         c.pgCancelReceiptUrl = PaymentService.cut(pc.receiptUrl(), 500);
         writeCancel(c);
         mapper.updateCancelDetail(c);
-        mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.cancelAmt, c.cancelAmt));
+        mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.refundAmt, c.refundAmt));
         RefundRequestRow r = mapper.lockRefund(c.refundRequestId);
         r.expectStatusCd = r.refundRequestStatusCd;
-        r.paymentRefundCompletedAmt += c.cancelAmt;
-        if (r.paymentRefundCompletedAmt >= r.pgRefundAmt) {
+        r.paymentRefundCompletedAmt += c.refundAmt;
+        if (r.paymentRefundCompletedAmt >= r.paymentRefundAmt) {
             r.status("COMPLETED", now);
             r.completedAt = now;
             r.nextProcessAt = null;
@@ -264,11 +264,11 @@ public class RefundProcessor {
                 NotificationType.PAY_REFUND_COMPLETED.name() + ":" + r.refundRequestId, "PAY_REFUND_REQUEST", r.refundRequestId, vars);
     }
 
-    private Result failed(PaymentCancelRow c, PgDeclinedException e, LocalDateTime now) {
-        c.cancelProcessStatusCd = "FAILED";
+    private Result failed(PaymentRefundRow c, PgDeclinedException e, LocalDateTime now) {
+        c.paymentRefundProcessStatusCd = "FAILED";
         c.failedAt = now;
         c.nextInquiryAt = null;
-        c.pgResultCd = PaymentService.cut(e.code(), 50);
+        c.pgResultCodeRawVal = PaymentService.cut(e.code(), 50);
         c.pgResultMessageCn = PaymentService.cut(e.getMessage(), 334);
         if (c.retryCnt < props.cancelRetryMax()) {
             c.nextRetryAt = now.plus(props.cancelRetryInterval());   // 처리 중 금액은 잡아 둔다 (PYC-161 B)
@@ -278,11 +278,11 @@ public class RefundProcessor {
         }
         c.nextRetryAt = null;
         c.manualCheckRequiredYn = "Y";
-        c.cancelManualCheckReasonCd = "RETRY_LIMIT_EXCEEDED";
+        c.refundManualCheckReasonCd = "RETRY_LIMIT_EXCEEDED";
         writeCancel(c);
         mapper.updateCancelDetail(c);
-        mapper.reopenCancelManual(c.paymentCancelId, "RETRY_LIMIT_EXCEEDED", new Audited() {});   // 재전송 뒤 다시 실패면 예외를 다시 연다 (PYC-171 A)
-        mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.cancelAmt, 0));
+        mapper.reopenCancelManual(c.paymentRefundId, "RETRY_LIMIT_EXCEEDED", new Audited() {});   // 재전송 뒤 다시 실패면 예외를 다시 연다 (PYC-171 A)
+        mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.refundAmt, 0));
         holdForException(c.refundRequestId, now);
         return Result.FAILED_LIMIT;
     }
@@ -295,19 +295,19 @@ public class RefundProcessor {
     public Result inquireCancel(long cancelId) {
         Inquiry q = tx.execute(s -> {
             LocalDateTime now = now();
-            PaymentCancelRow c0 = mapper.findCancel(cancelId);
+            PaymentRefundRow c0 = mapper.findCancel(cancelId);
             mapper.lockBalance(c0.paymentId);
-            PaymentCancelRow c = mapper.lockCancel(cancelId);
-            boolean open = "REQUESTED".equals(c.cancelProcessStatusCd) || "UNKNOWN".equals(c.cancelProcessStatusCd);
+            PaymentRefundRow c = mapper.lockCancel(cancelId);
+            boolean open = "REQUESTED".equals(c.paymentRefundProcessStatusCd) || "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
             if (!open || c.nextInquiryAt == null || c.nextInquiryAt.isAfter(now)) return null;
-            c.expectStatusCd = c.cancelProcessStatusCd;
-            c.cancelProcessStatusCd = "UNKNOWN";
+            c.expectStatusCd = c.paymentRefundProcessStatusCd;
+            c.paymentRefundProcessStatusCd = "UNKNOWN";
             c.inquiryCnt++;
             c.lastInquiryAt = now;
             c.nextInquiryAt = now.plus(props.inquiryInterval());   // 조회 선점
             writeCancel(c);
-            return new Inquiry(c.paymentCancelId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.cancelAmt, c.taxFreeAmt,
-                    PG_REASON.get(c.paymentCancelReasonCd));
+            return new Inquiry(c.paymentRefundId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.refundAmt, c.taxExemptAmt,
+                    PG_REASON.get(c.refundExecutionReasonCd));
         });
         if (q == null) return Result.SKIPPED;
         PgCancel found = null;
@@ -334,21 +334,21 @@ public class RefundProcessor {
         String err = error;
         return tx.execute(s -> {
             LocalDateTime now = now();
-            PaymentCancelRow c0 = mapper.findCancel(cancelId);
+            PaymentRefundRow c0 = mapper.findCancel(cancelId);
             mapper.lockBalance(c0.paymentId);
-            PaymentCancelRow c = mapper.lockCancel(cancelId);
-            if (!"UNKNOWN".equals(c.cancelProcessStatusCd)) return Result.SKIPPED;
-            c.pgResultCd = f != null ? PaymentService.cut(f.cancelStatus(), 50) : err;
+            PaymentRefundRow c = mapper.lockCancel(cancelId);
+            if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;
+            c.pgResultCodeRawVal = f != null ? PaymentService.cut(f.cancelStatus(), 50) : err;
             if (c.inquiryCnt >= props.inquiryMaxCount()) {
                 // 조회 한도 초과: 처리 중 금액은 결과를 모르므로 그대로 두고 운영자가 확인한다 (3-7 A와 같은 방식)
                 c.expectStatusCd = "UNKNOWN";
                 c.nextInquiryAt = null;
                 c.manualCheckRequiredYn = "Y";
-                c.cancelManualCheckReasonCd = "OTHER";
+                c.refundManualCheckReasonCd = "OTHER";
                 c.pgResultMessageCn = "취소 조회 한도 초과 (" + c.inquiryCnt + "회)";
                 writeCancel(c);
                 mapper.updateCancelDetail(c);
-                mapper.reopenCancelManual(c.paymentCancelId, "OTHER", new Audited() {});
+                mapper.reopenCancelManual(c.paymentRefundId, "OTHER", new Audited() {});
                 holdForException(c.refundRequestId, now);
                 return Result.INQUIRY_LIMIT;
             }
@@ -361,25 +361,25 @@ public class RefundProcessor {
     public Result retryCancel(long cancelId) {
         Boolean claimed = tx.execute(s -> resendClaim(cancelId, "FAILED"));
         if (!Boolean.TRUE.equals(claimed)) return Result.SKIPPED;
-        PaymentCancelRow c = mapper.findCancel(cancelId);
-        return sendAndApply(new Send(c.paymentCancelId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.cancelAmt, c.taxFreeAmt,
-                PG_REASON.get(c.paymentCancelReasonCd)));
+        PaymentRefundRow c = mapper.findCancel(cancelId);
+        return sendAndApply(new Send(c.paymentRefundId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.refundAmt, c.taxExemptAmt,
+                PG_REASON.get(c.refundExecutionReasonCd)));
     }
 
     /** 다시 보내기 선점: 상태 → 요청, 다음 조회 예정 일시 = 지금 + 응답 대기 한도 (PYC-172 A) */
     private boolean resendClaim(long cancelId, String expect) {
         LocalDateTime now = now();
-        PaymentCancelRow c0 = mapper.findCancel(cancelId);
+        PaymentRefundRow c0 = mapper.findCancel(cancelId);
         mapper.lockBalance(c0.paymentId);
-        PaymentCancelRow c = mapper.lockCancel(cancelId);
-        if (!expect.equals(c.cancelProcessStatusCd) || "Y".equals(c.manualCheckRequiredYn)) return false;
+        PaymentRefundRow c = mapper.lockCancel(cancelId);
+        if (!expect.equals(c.paymentRefundProcessStatusCd) || "Y".equals(c.manualCheckRequiredYn)) return false;
         if ("FAILED".equals(expect)) {
             if (c.nextRetryAt == null || c.nextRetryAt.isAfter(now)) return false;
             c.retryCnt++;
             c.nextRetryAt = null;
         }
         c.expectStatusCd = expect;
-        c.cancelProcessStatusCd = "REQUESTED";
+        c.paymentRefundProcessStatusCd = "REQUESTED";
         c.nextInquiryAt = now.plus(props.cancelResponseWait());
         return mapper.updateCancel(c) == 1;
     }
@@ -390,33 +390,33 @@ public class RefundProcessor {
     public record Rejudged(long refundRequestId, String refundRequestStatusCd, String refundHoldReasonCd, long shortageAmt) {}
 
     /** 운영자 처리 결과 */
-    public record ManualResult(long paymentCancelId, String cancelProcessStatusCd, Rejudged refund, Result sent) {}
+    public record ManualResult(long paymentRefundId, String paymentRefundProcessStatusCd, Rejudged refund, Result sent) {}
 
     /**
      * 예외로 넘긴 실패 행 재전송 (PYC-166 A, PYC-169 A, PYC-171 A). 결제 행 잠금 → 취소 행 잠금 뒤 실패·처리 필요 Y·완료 일시 NULL인지 확인하고
      * 잔액이 모자라면 409(부족 금액). 선점 트랜잭션에서 요청 상태·처리 중 금액·완료 일시·처리자·요청 처리 중을 커밋하고 같은 취소번호로 PG를 부른다.
      */
-    public ManualResult resend(long paymentCancelId, long adminId, String seenStatusCd) {
+    public ManualResult resend(long paymentRefundId, long adminId, String seenStatusCd) {
         Send send = tx.execute(st -> {
             LocalDateTime now = now();
-            PaymentCancelRow c0 = mapper.findCancel(paymentCancelId);
+            PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
             CancelBalance bal = mapper.lockBalance(c0.paymentId);
-            PaymentCancelRow c = mapper.lockCancel(paymentCancelId);
+            PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
-            if (!"FAILED".equals(c.cancelProcessStatusCd) || !openException(c))
-                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패 취소만 다시 보낼 수 있습니다. 지금 " + c.cancelProcessStatusCd);
-            if (!"APPROVED".equals(bal.paymentStatusCd) || bal.cancelableAmt < c.cancelAmt) {
-                long shortage = c.cancelAmt - Math.max(0, bal.cancelableAmt);
+            if (!"FAILED".equals(c.paymentRefundProcessStatusCd) || !openException(c))
+                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패 취소만 다시 보낼 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
+            if (!"APPROVED".equals(bal.paymentStatusCd) || bal.refundableAmt < c.refundAmt) {
+                long shortage = c.refundAmt - Math.max(0, bal.refundableAmt);
                 throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "취소 가능 잔액이 " + shortage + "원 모자랍니다.",
-                        Map.of("shortageAmt", shortage, "cancelableAmt", bal.cancelableAmt));
+                        Map.of("shortageAmt", shortage, "refundableAmt", bal.refundableAmt));
             }
             c.expectStatusCd = "FAILED";
-            c.cancelProcessStatusCd = "REQUESTED";
+            c.paymentRefundProcessStatusCd = "REQUESTED";
             c.nextRetryAt = null;
             c.nextInquiryAt = now.plus(props.cancelResponseWait());   // PG 호출 전 커밋 (PYC-172 A)
             writeCancel(c);
-            mapper.resolveCancelManual(c.paymentCancelId, now, adminId, new Audited() {});
-            mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, c.cancelAmt, 0));
+            mapper.resolveCancelManual(c.paymentRefundId, now, adminId, new Audited() {});
+            mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, c.refundAmt, 0));
             RefundRequestRow r = mapper.lockRefund(c.refundRequestId);
             if (!"COMPLETED".equals(r.refundRequestStatusCd)) {
                 r.expectStatusCd = r.refundRequestStatusCd;
@@ -426,12 +426,12 @@ public class RefundProcessor {
                 r.nextProcessAt = now.plus(props.refundRequestClaimTimeout());
                 writeRefund(r);
             }
-            return new Send(c.paymentCancelId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.cancelAmt, c.taxFreeAmt, PG_REASON.get(c.paymentCancelReasonCd));
+            return new Send(c.paymentRefundId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.refundAmt, c.taxExemptAmt, PG_REASON.get(c.refundExecutionReasonCd));
         });
         Result sent = sendAndApply(send);
-        PaymentCancelRow after = mapper.findCancel(paymentCancelId);
+        PaymentRefundRow after = mapper.findCancel(paymentRefundId);
         RefundRequestRow r = mapper.findRefund(after.refundRequestId);
-        return new ManualResult(paymentCancelId, after.cancelProcessStatusCd,
+        return new ManualResult(paymentRefundId, after.paymentRefundProcessStatusCd,
                 new Rejudged(r.refundRequestId, r.refundRequestStatusCd, r.refundHoldReasonCd, 0), sent);
     }
 
@@ -439,21 +439,21 @@ public class RefundProcessor {
      * 결과 불명으로 예외에 넘긴 취소의 완료 확정 (구현 IM-498 A): 운영자가 PG 화면에서 취소를 확인하고 PG 취소 거래 번호를 넣는다.
      * 자동 완료와 같은 반영(처리 중 → 취소 누계, 요청 완료 누계) 뒤 환불 요청을 다시 판정한다.
      */
-    public ManualResult confirmCompleted(long paymentCancelId, long adminId, String pgCancelTransactionNo, String seenStatusCd) {
+    public ManualResult confirmCompleted(long paymentRefundId, long adminId, String pgCancelTransactionNo, String seenStatusCd) {
         if (pgCancelTransactionNo == null || pgCancelTransactionNo.isBlank() || pgCancelTransactionNo.length() > 100)
             throw new BusinessException(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID, "PG 취소 거래 번호(1~100자)가 필요합니다.");
         return tx.execute(st -> {
             LocalDateTime now = now();
-            PaymentCancelRow c0 = mapper.findCancel(paymentCancelId);
+            PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
             mapper.lockBalance(c0.paymentId);
-            PaymentCancelRow c = mapper.lockCancel(paymentCancelId);
+            PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
-            if (!"UNKNOWN".equals(c.cancelProcessStatusCd) || !openException(c))
-                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 결과 불명 취소만 완료로 확정할 수 있습니다. 지금 " + c.cancelProcessStatusCd);
+            if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd) || !openException(c))
+                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 결과 불명 취소만 완료로 확정할 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
             c.expectStatusCd = "UNKNOWN";
-            mapper.resolveCancelManual(c.paymentCancelId, now, adminId, new Audited() {});
-            completed(c, new PgCancel("DONE", pgCancelTransactionNo.strip(), c.cancelAmt, null, 0, 0, 0, null, null), now);
-            return new ManualResult(paymentCancelId, "COMPLETED", rejudgeLocked(c.refundRequestId, false, now), null);
+            mapper.resolveCancelManual(c.paymentRefundId, now, adminId, new Audited() {});
+            completed(c, new PgCancel("DONE", pgCancelTransactionNo.strip(), c.refundAmt, null, 0, 0, 0, null, null), now);
+            return new ManualResult(paymentRefundId, "COMPLETED", rejudgeLocked(c.refundRequestId, false, now), null);
         });
     }
 
@@ -461,26 +461,26 @@ public class RefundProcessor {
      * 실패 확정 (구현 IM-498 A): 실패 행은 완료 정보만, 결과 불명 행은 실패로 바꾸고 처리 중 금액에서 뺀다.
      * 환불 요청을 다시 판정해, 남은 금액을 보낼 수 있으면 요청으로 돌려 새 취소 행(새 취소번호)이 나간다 (PYC-170 A).
      */
-    public ManualResult confirmFailed(long paymentCancelId, long adminId, String seenStatusCd) {
+    public ManualResult confirmFailed(long paymentRefundId, long adminId, String seenStatusCd) {
         return tx.execute(st -> {
             LocalDateTime now = now();
-            PaymentCancelRow c0 = mapper.findCancel(paymentCancelId);
+            PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
             mapper.lockBalance(c0.paymentId);
-            PaymentCancelRow c = mapper.lockCancel(paymentCancelId);
+            PaymentRefundRow c = mapper.lockCancel(paymentRefundId);
             seen(c, seenStatusCd);
-            boolean unknown = "UNKNOWN".equals(c.cancelProcessStatusCd);
-            if (!(unknown || "FAILED".equals(c.cancelProcessStatusCd)) || !openException(c))
-                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패·결과 불명 취소만 실패로 확정할 수 있습니다. 지금 " + c.cancelProcessStatusCd);
+            boolean unknown = "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
+            if (!(unknown || "FAILED".equals(c.paymentRefundProcessStatusCd)) || !openException(c))
+                throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패·결과 불명 취소만 실패로 확정할 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
             if (unknown) {
                 c.expectStatusCd = "UNKNOWN";
-                c.cancelProcessStatusCd = "FAILED";
+                c.paymentRefundProcessStatusCd = "FAILED";
                 c.failedAt = now;
                 c.nextInquiryAt = null;
                 writeCancel(c);
-                mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.cancelAmt, 0));
+                mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.refundAmt, 0));
             }
-            mapper.resolveCancelManual(c.paymentCancelId, now, adminId, new Audited() {});
-            return new ManualResult(paymentCancelId, "FAILED", rejudgeLocked(c.refundRequestId, false, now), null);
+            mapper.resolveCancelManual(c.paymentRefundId, now, adminId, new Audited() {});
+            return new ManualResult(paymentRefundId, "FAILED", rejudgeLocked(c.refundRequestId, false, now), null);
         });
     }
 
@@ -509,7 +509,7 @@ public class RefundProcessor {
         if ("COMPLETED".equals(r.refundRequestStatusCd)) return new Rejudged(r.refundRequestId, r.refundRequestStatusCd, null, 0);
         r.expectStatusCd = r.refundRequestStatusCd;
         long shortage = 0;
-        if (r.paymentRefundCompletedAmt >= r.pgRefundAmt) {
+        if (r.paymentRefundCompletedAmt >= r.paymentRefundAmt) {
             r.status("COMPLETED", now);
             r.completedAt = now;
             r.nextProcessAt = null;
@@ -525,14 +525,14 @@ public class RefundProcessor {
             clearHold(r);
             r.nextProcessAt = now.plus(props.refundRequestClaimTimeout());
         } else {
-            long remaining = r.pgRefundAmt - r.paymentRefundCompletedAmt;
+            long remaining = r.paymentRefundAmt - r.paymentRefundCompletedAmt;
             CancelBalance bal = r.targetPaymentId == null ? null : mapper.lockBalance(r.targetPaymentId);
-            if (bal != null && "APPROVED".equals(bal.paymentStatusCd) && bal.cancelableAmt >= remaining) {
+            if (bal != null && "APPROVED".equals(bal.paymentStatusCd) && bal.refundableAmt >= remaining) {
                 r.status("REQUESTED", now);
                 clearHold(r);
                 r.nextProcessAt = now;
             } else {
-                shortage = remaining - (bal == null ? 0 : Math.max(0, bal.cancelableAmt));
+                shortage = remaining - (bal == null ? 0 : Math.max(0, bal.refundableAmt));
                 if (keepHold) return new Rejudged(r.refundRequestId, r.refundRequestStatusCd, r.refundHoldReasonCd, shortage);
                 r.status(r.paymentRefundCompletedAmt == 0 ? "FAILED" : "PARTIALLY_FAILED", now);
                 clearHold(r);
@@ -565,13 +565,13 @@ public class RefundProcessor {
         r.refundHoldStartedAt = null;
     }
 
-    private static boolean openException(PaymentCancelRow c) {
+    private static boolean openException(PaymentRefundRow c) {
         return "Y".equals(c.manualCheckRequiredYn) && c.manualCheckResolvedAt == null;
     }
 
-    private static void seen(PaymentCancelRow c, String seenStatusCd) {
-        if (seenStatusCd != null && !seenStatusCd.equals(c.cancelProcessStatusCd))
-            throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "취소가 다른 처리에서 바뀌었습니다. 지금 " + c.cancelProcessStatusCd);
+    private static void seen(PaymentRefundRow c, String seenStatusCd) {
+        if (seenStatusCd != null && !seenStatusCd.equals(c.paymentRefundProcessStatusCd))
+            throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "취소가 다른 처리에서 바뀌었습니다. 지금 " + c.paymentRefundProcessStatusCd);
     }
 
     // ================================================================ 배치
@@ -614,14 +614,14 @@ public class RefundProcessor {
      */
     private long taxFreeWanted(RefundRequestRow r, long outstanding) {
         OutOfStockBasis b;
-        if ("OUT_OF_STOCK_REFUND".equals(r.paymentRefundReasonCd)) b = mapper.findOutOfStockBasis(r.shipmentRequestItemId);
+        if ("OUT_OF_STOCK_REFUND".equals(r.paymentRefundReasonCd)) b = mapper.findOutOfStockBasis(r.sourceShipmentRequestItemId);
         else if (r.refundRequestKeyVal != null && r.refundRequestKeyVal.startsWith("WITHDRAW:"))   // 반품 환불은 그 주문 상품 몫 (구현 IM-392 A)
             b = mapper.findItemRefundBasis(Long.parseLong(r.refundRequestKeyVal.split(":")[1]));
         else return Long.MAX_VALUE;   // 자동 전액 취소·고객 출고 전 취소는 남은 면세 전부
         if (b == null || !"TAX_EXEMPT".equals(b.taxationTypeCd)) return 0;
         long itemPart = Math.min(r.refundTotalAmt, b.itemPaymentAmt - mapper.sumItemOutOfStockRefunds(b.orderItemId, r.refundRequestId));
         long sentFree = mapper.findCancelsOfRefund(r.refundRequestId).stream()
-                .filter(x -> !"FAILED".equals(x.cancelProcessStatusCd) || x.retryPending()).mapToLong(x -> x.taxFreeAmt).sum();
+                .filter(x -> !"FAILED".equals(x.paymentRefundProcessStatusCd) || x.retryPending()).mapToLong(x -> x.taxExemptAmt).sum();
         return Math.max(0, Math.min(outstanding, itemPart - sentFree));
     }
 
@@ -631,8 +631,8 @@ public class RefundProcessor {
      */
     public static TaxSplit split(CancelBalance bal, long amount, long taxFreeWanted, TaxUsed used) {
         long remV = Math.max(0, bal.vatAmt - used.vat);
-        long remF = Math.max(0, bal.taxFreeAmt - used.taxFree);
-        if (amount == bal.cancelableAmt) {
+        long remF = Math.max(0, bal.taxExemptAmt - used.taxFree);
+        if (amount == bal.refundableAmt) {
             long vat = Math.min(remV, amount);
             long free = Math.min(remF, amount - vat);
             return new TaxSplit(amount - vat - free, vat, free);
@@ -658,7 +658,7 @@ public class RefundProcessor {
         if (mapper.updateRefund(r) == 0) throw new IllegalStateException("환불 요청 " + r.refundRequestId + " 상태가 바뀜");
     }
 
-    private void writeCancel(PaymentCancelRow c) {
+    private void writeCancel(PaymentRefundRow c) {
         if (mapper.updateCancel(c) == 0) throw new IllegalStateException("결제 취소 " + c.cancelNo + " 상태가 바뀜");
     }
 

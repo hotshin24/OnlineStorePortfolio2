@@ -11,15 +11,15 @@ public class DeviceSessionRow extends Audited {
     private Long parentDeviceSessionId;
     private String parentDeviceSessionTypeCd;
     private String deviceIdentifierVal;
-    private String channelCd;
-    private byte[] tokenHash;
-    private String tokenFamilyIdentifierVal;
-    private LocalDateTime issuedAt;
-    private LocalDateTime tokenExpiresAt;
-    private String issuedIp;
-    private LocalDateTime rotatedAt;
-    private LocalDateTime revokedAt;
-    private String revocationReasonCd;
+    private String salesChannelCd;
+    private byte[] refreshTokenHash;
+    private String refreshTokenFamilyIdentifierVal;
+    private LocalDateTime refreshTokenIssuedAt;
+    private LocalDateTime refreshTokenExpiresAt;
+    private String refreshTokenIssuedIp;
+    private LocalDateTime refreshTokenRotatedAt;
+    private LocalDateTime refreshTokenRevokedAt;
+    private String refreshTokenRevocationReasonCd;
     private LocalDateTime lastAccessedAt;
     private String osNotificationAllowedYn;
     private String biometricRegisteredYn;
@@ -36,24 +36,24 @@ public class DeviceSessionRow extends Audited {
     public DeviceSessionRow setParentDeviceSessionTypeCd(String v) { this.parentDeviceSessionTypeCd = v; return this; }
     public String getDeviceIdentifierVal() { return deviceIdentifierVal; }
     public DeviceSessionRow setDeviceIdentifierVal(String v) { this.deviceIdentifierVal = v; return this; }
-    public String getChannelCd() { return channelCd; }
-    public DeviceSessionRow setChannelCd(String v) { this.channelCd = v; return this; }
-    public byte[] getTokenHash() { return tokenHash; }
-    public DeviceSessionRow setTokenHash(byte[] v) { this.tokenHash = v; return this; }
-    public String getTokenFamilyIdentifierVal() { return tokenFamilyIdentifierVal; }
-    public DeviceSessionRow setTokenFamilyIdentifierVal(String v) { this.tokenFamilyIdentifierVal = v; return this; }
-    public LocalDateTime getIssuedAt() { return issuedAt; }
-    public DeviceSessionRow setIssuedAt(LocalDateTime v) { this.issuedAt = v; return this; }
-    public LocalDateTime getTokenExpiresAt() { return tokenExpiresAt; }
-    public DeviceSessionRow setTokenExpiresAt(LocalDateTime v) { this.tokenExpiresAt = v; return this; }
-    public String getIssuedIp() { return issuedIp; }
-    public DeviceSessionRow setIssuedIp(String v) { this.issuedIp = v; return this; }
-    public LocalDateTime getRotatedAt() { return rotatedAt; }
-    public DeviceSessionRow setRotatedAt(LocalDateTime v) { this.rotatedAt = v; return this; }
-    public LocalDateTime getRevokedAt() { return revokedAt; }
-    public DeviceSessionRow setRevokedAt(LocalDateTime v) { this.revokedAt = v; return this; }
-    public String getRevocationReasonCd() { return revocationReasonCd; }
-    public DeviceSessionRow setRevocationReasonCd(String v) { this.revocationReasonCd = v; return this; }
+    public String getSalesChannelCd() { return salesChannelCd; }
+    public DeviceSessionRow setSalesChannelCd(String v) { this.salesChannelCd = v; return this; }
+    public byte[] getRefreshTokenHash() { return refreshTokenHash; }
+    public DeviceSessionRow setRefreshTokenHash(byte[] v) { this.refreshTokenHash = v; return this; }
+    public String getRefreshTokenFamilyIdentifierVal() { return refreshTokenFamilyIdentifierVal; }
+    public DeviceSessionRow setRefreshTokenFamilyIdentifierVal(String v) { this.refreshTokenFamilyIdentifierVal = v; return this; }
+    public LocalDateTime getRefreshTokenIssuedAt() { return refreshTokenIssuedAt; }
+    public DeviceSessionRow setRefreshTokenIssuedAt(LocalDateTime v) { this.refreshTokenIssuedAt = v; return this; }
+    public LocalDateTime getRefreshTokenExpiresAt() { return refreshTokenExpiresAt; }
+    public DeviceSessionRow setRefreshTokenExpiresAt(LocalDateTime v) { this.refreshTokenExpiresAt = v; return this; }
+    public String getRefreshTokenIssuedIp() { return refreshTokenIssuedIp; }
+    public DeviceSessionRow setRefreshTokenIssuedIp(String v) { this.refreshTokenIssuedIp = v; return this; }
+    public LocalDateTime getRefreshTokenRotatedAt() { return refreshTokenRotatedAt; }
+    public DeviceSessionRow setRefreshTokenRotatedAt(LocalDateTime v) { this.refreshTokenRotatedAt = v; return this; }
+    public LocalDateTime getRefreshTokenRevokedAt() { return refreshTokenRevokedAt; }
+    public DeviceSessionRow setRefreshTokenRevokedAt(LocalDateTime v) { this.refreshTokenRevokedAt = v; return this; }
+    public String getRefreshTokenRevocationReasonCd() { return refreshTokenRevocationReasonCd; }
+    public DeviceSessionRow setRefreshTokenRevocationReasonCd(String v) { this.refreshTokenRevocationReasonCd = v; return this; }
     public LocalDateTime getLastAccessedAt() { return lastAccessedAt; }
     public DeviceSessionRow setLastAccessedAt(LocalDateTime v) { this.lastAccessedAt = v; return this; }
     public String getOsNotificationAllowedYn() { return osNotificationAllowedYn; }

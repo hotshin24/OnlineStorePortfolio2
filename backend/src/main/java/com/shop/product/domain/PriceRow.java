@@ -25,15 +25,15 @@ public class PriceRow {
     public int markdownRoundSn;
     public LocalDateTime appliedAt;
     public LocalDateTime endedAt;
-    public LocalDateTime withdrawnAt;
-    public String priceWithdrawalReasonCd;
+    public LocalDateTime revokedAt;
+    public String priceRevocationReasonCd;
     public Long supersededByPriceHistId;
 
     // 요청
     public String requestStatusCd;
     public String approvalStatusCd;
     public String approvalBasisJson;
-    public Integer requestDefaultMaxDiscountRt;
+    public Integer requestDefaultDiscountLimitRt;
 
     public boolean isList() { return "LIST_PRICE".equals(priceRowTypeCd); }
     public boolean isSale() { return "SALE_PRICE".equals(priceRowTypeCd); }
@@ -46,7 +46,7 @@ public class PriceRow {
 
     /** 반영 전이고 철회되지 않은 행 */
     public boolean waiting() {
-        return appliedAt == null && withdrawnAt == null;
+        return appliedAt == null && revokedAt == null;
     }
 
     /** 반영됐고 끝나지 않은 행 (지금 캐시가 가리키는 행) */

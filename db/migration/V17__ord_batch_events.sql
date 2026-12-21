@@ -1,7 +1,7 @@
 -- V17__ord_batch_events.sql: 주문 정리 작업 2개 (배치 BT-66 A·BT-67 A, 구현 결정 IM-458 A·IM-459 A)
 -- 이 파일은 생성기 출력이 아니라 손으로 쓴 구현 파일이다 (V14~V16과 같은 방식). 작업 행은 V13 시드, 실행 이력은 V14 공통 프로시저가 쓴다.
 --   ORD_EXPIRED_ORDER_PURGE (매일 03:45): 결제 만료 주문 중 보관 예정일(만료일 + 30일, 공통코드 CM-42 A)이 지난 주문을 지운다 (주문 3-5 A, IM-458 A).
---     주문 1건 = 트랜잭션 1개, 한 번에 500건까지. 주문번호·결제번호는 재사용 금지 값(SYS_RESERVED_KEY, 사유 PAYMENT_EXPIRED_DELETE)으로 옮기고
+--     주문 1건 = 트랜잭션 1개, 한 번에 500건까지. 주문번호·결제번호는 재사용 금지 값(SYS_RETIRED_KEY, 사유 PAYMENT_EXPIRED_DELETE)으로 옮기고
 --     결제 처리 정보·결제 수단 상세·결제 → 주문 상품 상세·상태 이력·처리 기록·주문 상품 → 회원 주문 상세·주문 상세 → 주문 순으로 지운다.
 --     알림 발송·환불 요청·결제 취소가 가리키는 주문은 건너뛰고 결과 요약에 센다. 재고 확보는 주문 상품 ID를 값으로만 가리켜 남는다.
 --   ORD_PII_PURGE (매일 03:50): 주문 상세의 파기 예정일이 지난 주문의 개인정보를 같은 날 같은 트랜잭션에서 NULL로 바꾼다 (주문 10-1 A, IM-459 A).
@@ -60,14 +60,14 @@ BEGIN
                     WHERE o.ORDER_ID = v_id AND o.ORDER_STATUS_CD = 'PAYMENT_EXPIRED' AND d.PII_RETENTION_END_DT < CURDATE() FOR UPDATE) THEN
           IF EXISTS (SELECT 1 FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID = v_id)
              OR EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST WHERE ORDER_ID = v_id)
-             OR EXISTS (SELECT 1 FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = v_id) THEN
+             OR EXISTS (SELECT 1 FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = v_id) THEN
             SET v_skipped = v_skipped + 1;
           ELSE
-            INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+            INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,
                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
               SELECT 'ORDER_NO', ORDER_NO, 'ORD_ORDER', ORDER_ID, 'PAYMENT_EXPIRED_DELETE', CREATED_AT, 'BATCH', 'ORD_EXPIRED_ORDER_PURGE', NOW(6)
                 FROM ORD_ORDER WHERE ORDER_ID = v_id;
-            INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+            INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,
                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
               SELECT 'PAYMENT_NO', PAYMENT_NO, 'PAY_PAYMENT', PAYMENT_ID, 'PAYMENT_EXPIRED_DELETE', CREATED_AT, 'BATCH', 'ORD_EXPIRED_ORDER_PURGE', NOW(6)
                 FROM PAY_PAYMENT WHERE ORDER_ID = v_id;
@@ -143,7 +143,7 @@ BEGIN
           UPDATE PAY_PAYMENT
              SET PII_PURGED_AT = NOW(6), UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = 'ORD_PII_PURGE', UPDATED_AT = NOW(6)
            WHERE ORDER_ID = v_id AND PII_PURGED_AT IS NULL;
-          UPDATE PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
+          UPDATE PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID
              SET c.PII_PURGED_AT = NOW(6), c.UPDATED_BY_TYPE_CD = 'BATCH', c.UPDATED_BY = 'ORD_PII_PURGE', c.UPDATED_AT = NOW(6)
            WHERE p.ORDER_ID = v_id AND c.PII_PURGED_AT IS NULL;
           SET v_orders = v_orders + 1;

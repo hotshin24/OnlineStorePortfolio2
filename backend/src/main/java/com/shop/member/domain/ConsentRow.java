@@ -12,9 +12,9 @@ public class ConsentRow extends Audited {
     private String termsVer;
     private LocalDateTime consentChangedAt;
     private String consentPathCd;
-    private String channelCd;
+    private String salesChannelCd;
     private String requestIp;
-    private LocalDateTime noticeSentAt;
+    private LocalDateTime lastNoticeSentAt;
 
     public Long getConsentId() { return consentId; }
     public ConsentRow setConsentId(Long v) { this.consentId = v; return this; }
@@ -30,11 +30,11 @@ public class ConsentRow extends Audited {
     public ConsentRow setConsentChangedAt(LocalDateTime v) { this.consentChangedAt = v; return this; }
     public String getConsentPathCd() { return consentPathCd; }
     public ConsentRow setConsentPathCd(String v) { this.consentPathCd = v; return this; }
-    public String getChannelCd() { return channelCd; }
-    public ConsentRow setChannelCd(String v) { this.channelCd = v; return this; }
+    public String getSalesChannelCd() { return salesChannelCd; }
+    public ConsentRow setSalesChannelCd(String v) { this.salesChannelCd = v; return this; }
     public String getRequestIp() { return requestIp; }
     public ConsentRow setRequestIp(String v) { this.requestIp = v; return this; }
     /** 안내·통지 최근 발송 일시: 현재 행이 바뀌면 새 현재 행으로 옮긴다 (C-201 A) */
-    public LocalDateTime getNoticeSentAt() { return noticeSentAt; }
-    public ConsentRow setNoticeSentAt(LocalDateTime v) { this.noticeSentAt = v; return this; }
+    public LocalDateTime getLastNoticeSentAt() { return lastNoticeSentAt; }
+    public ConsentRow setLastNoticeSentAt(LocalDateTime v) { this.lastNoticeSentAt = v; return this; }
 }

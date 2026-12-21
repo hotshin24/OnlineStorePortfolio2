@@ -231,9 +231,9 @@ public class StatService {
 
     private static Map<String, Object> row(Map<String, Object> r, boolean live) {
         Map<String, Object> m = camel(r);
-        Object js = m.get("gradeMemberCountJson");
+        Object js = m.get("gradeActiveMemberCntJson");
         if (js != null) {
-            m.remove("gradeMemberCountJson");
+            m.remove("gradeActiveMemberCntJson");
             m.put("gradeMemberCount", JSON.readValue(js.toString(), LinkedHashMap.class));
         }
         m.put("live", live);

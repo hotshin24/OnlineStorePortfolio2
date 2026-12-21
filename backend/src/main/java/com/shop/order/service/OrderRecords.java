@@ -80,11 +80,11 @@ public class OrderRecords {
      * 변경 이력 ID = 자기 행 번호, 대체한 기록 = 같은 주문의 이전 배송지 변경 행. 1차 도서산간은 늘 NONE이라 결제 조정 0.
      */
     public long address(long orderId, OrderDetailRow before, OrderDetailRow after, List<String> changedItems, String memo,
-                        String requesterTypeCd, String channelCd, String identityCheckMethodCd, LocalDateTime now) {
+                        String requesterTypeCd, String channelCd, String requesterVerificationMethodCd, LocalDateTime now) {
         // 고객(주문자·수령인)이 요청하면 CUSTOMER_REQUEST, 관리자 판단이면 ADMIN_ACTION (테스트 데이터 주문 1 행과 같음)
         OrderRecordRow r = base(orderId, "DELIVERY_ADDRESS", requesterTypeCd, channelCd, "ADMIN".equals(requesterTypeCd) ? "ADMIN_ACTION" : "CUSTOMER_REQUEST",
                 memo, now);
-        r.identityCheckMethodCd = identityCheckMethodCd;
+        r.requesterVerificationMethodCd = requesterVerificationMethodCd;
         Map<String, Object> old = new LinkedHashMap<>();
         old.put("수령인", before.recipientNm);
         old.put("휴대폰", text(before.recipientMobilePhoneNumberEnc));
@@ -108,8 +108,8 @@ public class OrderRecords {
     void shippedAtCorrection(long orderId, long orderItemId, LocalDateTime before, LocalDateTime after, String reason, LocalDateTime now) {
         OrderRecordRow r = base(orderId, "FULFILLMENT_TIME_CORRECTION", "ADMIN", "INTERNAL", "ADMIN_ACTION", reason, now);
         r.orderItemId = orderItemId;
-        r.beforeValueJson = json(Map.of("SHIPPED_AT", before.toString()));
-        r.afterValueJson = json(Map.of("SHIPPED_AT", after.toString()));
+        r.beforeValueJson = json(Map.of("FIRST_SHIPPED_AT", before.toString()));
+        r.afterValueJson = json(Map.of("FIRST_SHIPPED_AT", after.toString()));
         mapper.insertRecord(r);
     }
 

@@ -109,7 +109,7 @@ class ProductQueryTest {
     @DisplayName("상세: 진행 중 고시 버전, 가격 종료·그 뒤 가격, 착용 모델 (IM-413 A, IM-418 A)")
     void detailNoticeAndPriceEnd() throws Exception {
         MvcResult r = detail("MW26FWCT001", "PC");
-        Long histId = jdbc.queryForObject("SELECT DISPLAY_CONTENT_HIST_ID FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'"
+        Long histId = jdbc.queryForObject("SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE'"
                 + " AND STYLE_COLOR_ID IS NULL AND SKU_ID IS NULL AND DISPLAY_END_AT IS NULL", Long.class);
         assertThat(((Number) read(r, "$.itemNoticeHistId")).longValue()).isEqualTo(histId);
         assertThat((String) read(r, "$.targetGenderCd")).isEqualTo(jdbc.queryForObject("SELECT TARGET_GENDER_CD FROM PRD_STYLE WHERE STYLE_ID = 1", String.class));

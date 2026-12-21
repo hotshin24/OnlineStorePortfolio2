@@ -7,6 +7,6 @@ public class StylePriceLock {
     public Long styleId;
     public BigDecimal listPriceAmt;
     /** 스타일 지정 최대 할인율 (%), NULL이면 요청 당시 회사 기본 */
-    public Integer maxDiscountRt;
+    public Integer discountLimitRt;
     public Long responsibleMdAdminUserId;
 }

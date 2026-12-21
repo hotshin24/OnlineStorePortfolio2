@@ -13,11 +13,11 @@ public class TransferPlanRow extends Audited {
     public long skuId;
     public long toWarehouseId;
     public long fromWarehouseId;
-    public int inboundRoundNo;
+    public int inboundRoundSn;
     public String inboundPlanStatusCd;
-    public String inboundCloseReasonCd;
+    public String inboundPlanCloseReasonCd;
     public LocalDate plannedDt;
-    public LocalDate firstPlannedDt;
+    public LocalDate initialPlannedDt;
     public String delayReasonCd;
     public LocalDateTime lastPlannedDtChangedAt;
     public LocalDateTime transferArrivalDueAt;

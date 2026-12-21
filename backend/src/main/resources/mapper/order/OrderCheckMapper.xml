@@ -10,9 +10,9 @@
             <when test="rule == 'GRADE_FREE_SHIPPING_REASON'">
                 SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
                   LEFT JOIN ORD_MEMBER_ORDER_DETAIL m ON m.ORDER_ID = o.ORDER_ID
-                 WHERE (COALESCE(m.ORDER_GRADE_FREE_SHIPPING_YN, 'N') = 'Y' AND o.DELIVERY_FEE_DISCOUNT_AMT &gt; 0
+                 WHERE (COALESCE(m.ORDER_GRADE_FREE_DELIVERY_YN, 'N') = 'Y' AND o.DELIVERY_FEE_DISCOUNT_AMT &gt; 0
                         AND NOT (o.DELIVERY_FEE_DISCOUNT_REASON_CD &lt;=&gt; 'GRADE_BENEFIT'))
-                    OR (o.DELIVERY_FEE_DISCOUNT_REASON_CD = 'GRADE_BENEFIT' AND COALESCE(m.ORDER_GRADE_FREE_SHIPPING_YN, 'N') &lt;&gt; 'Y')
+                    OR (o.DELIVERY_FEE_DISCOUNT_REASON_CD = 'GRADE_BENEFIT' AND COALESCE(m.ORDER_GRADE_FREE_DELIVERY_YN, 'N') &lt;&gt; 'Y')
             </when>
             <!-- 모든 주문에 주문 상세 행 1개 (OC-130 B, OC-131 A) -->
             <when test="rule == 'ORDER_DETAIL_MISSING'">
@@ -27,12 +27,12 @@
             <!-- 결제 대기·결제 만료가 아니면 주문 내용 확인 일시 필수 (3-7 A) -->
             <when test="rule == 'CONTENT_CONFIRMED_MISSING'">
                 SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
-                 WHERE o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND d.ORDER_CONTENT_CONFIRMED_AT IS NULL
+                 WHERE o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND d.ORDER_CONTENT_VERIFIED_AT IS NULL
             </when>
             <!-- 주문 내용 확인 일시 ≤ 결제 완료 일시 (OC-120 A) -->
             <when test="rule == 'CONTENT_CONFIRMED_AFTER_PAYMENT'">
                 SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = o.ORDER_ID
-                 WHERE d.ORDER_CONTENT_CONFIRMED_AT &gt; o.PAYMENT_COMPLETED_AT
+                 WHERE d.ORDER_CONTENT_VERIFIED_AT &gt; o.PAYMENT_COMPLETED_AT
             </when>
             <!-- 도서산간 배송비 > 0 ⇔ 도서산간 구분이 NONE이 아님 (OC-98 A) -->
             <when test="rule == 'REMOTE_AREA_FEE'">
@@ -107,19 +107,19 @@
                  수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
             <when test="rule == 'STATUS_HIST_CHAIN'">
                 SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (
-                    SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.PREVIOUS_STATUS_CD,
-                           LAG(h.NEW_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,
-                           ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN
+                    SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.BEFORE_STATUS_CD,
+                           LAG(h.AFTER_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,
+                           ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN
                       FROM ORD_ORDER_ITEM_STATUS_HIST h) x
-                 WHERE x.RN &gt; 1 AND NOT (x.PREVIOUS_STATUS_CD &lt;=&gt; x.PREV_NEW)
+                 WHERE x.RN &gt; 1 AND NOT (x.BEFORE_STATUS_CD &lt;=&gt; x.PREV_NEW)
             </when>
             <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
             <otherwise>
                 SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM_DETAIL d
                  WHERE NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE h.ORDER_ITEM_ID = d.ORDER_ITEM_ID
-                                      AND h.STATUS_CHANGE_REASON_CD = 'ORDER_CREATED' AND h.PREVIOUS_STATUS_CD IS NULL)
-                    OR NOT (d.ORDER_ITEM_STATUS_CD &lt;=&gt; (SELECT h.NEW_STATUS_CD FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE h.ORDER_ITEM_ID = d.ORDER_ITEM_ID
-                                                          ORDER BY h.ORDER_ITEM_ROW_VER DESC, h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1))
+                                      AND h.STATUS_CHANGE_REASON_CD = 'ORDER_CREATED' AND h.BEFORE_STATUS_CD IS NULL)
+                    OR NOT (d.ORDER_ITEM_STATUS_CD &lt;=&gt; (SELECT h.AFTER_STATUS_CD FROM ORD_ORDER_ITEM_STATUS_HIST h WHERE h.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+                                                          ORDER BY h.AFTER_ORDER_ITEM_ROW_VER DESC, h.ORDER_ITEM_STATUS_HIST_ID DESC LIMIT 1))
             </otherwise>
         </choose>
     </sql>

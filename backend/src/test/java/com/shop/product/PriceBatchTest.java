@@ -77,15 +77,15 @@ class PriceBatchTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD");
-        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD");
+        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVAL_DECIDED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT");
         RESTORE.put("PRD_STYLE:STYLE_ID", "LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
-                + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
+                + " LOWEST_SALE_PRICE_AMT, MAX_DISPLAY_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT,"
-                + " COMPARE_BASE_PRICE_AMT, COMPARE_BASE_FROM_AT, PRICE_CACHE_UPDATED_AT");
+                + " COMPARISON_BASE_PRICE_AMT, COMPARISON_PERIOD_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_SKU:SKU_ID", "EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_SALE_DETAIL:STYLE_ID", "DAILY_LIMIT_QTY");
-        RESTORE.put("INV_STOCK:STOCK_ID", "NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT");
+        RESTORE.put("INV_STOCK:STOCK_ID", "NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
 
@@ -98,7 +98,7 @@ class PriceBatchTest {
         clock.set(NOW);
         maxHist = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
-        maxEnd = max("PRICE_END_CHANGE_ID", "PRD_PRICE_END_CHANGE");
+        maxEnd = max("PRICE_APPLY_END_CHANGE_ID", "PRD_PRICE_APPLY_END_CHANGE");
         maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
         maxOrder = max("ORDER_ID", "ORD_ORDER");
         RESTORE.forEach((k, cols) -> {
@@ -131,7 +131,7 @@ class PriceBatchTest {
                 jdbc.update("UPDATE " + t[0] + " SET " + set + " WHERE " + t[1] + " = ?", args.toArray());
             }
         });
-        jdbc.update("DELETE FROM PRD_PRICE_END_CHANGE WHERE PRICE_END_CHANGE_ID > ?", maxEnd);
+        jdbc.update("DELETE FROM PRD_PRICE_APPLY_END_CHANGE WHERE PRICE_APPLY_END_CHANGE_ID > ?", maxEnd);
         jdbc.update("UPDATE PRD_PRICE_HIST SET EXTENDED_SALE_PRICE_HIST_ID = NULL, REPLACED_RESTORE_PRICE_HIST_ID = NULL WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
@@ -149,7 +149,7 @@ class PriceBatchTest {
         boolean pending = "PENDING".equals(approval);
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
                         + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
-                        + " REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                        + " REQUEST_DEFAULT_DISCOUNT_LIMIT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                         + " VALUES (?, '테스트 가격 요청', 1, 4, 7, 'REQUESTED', ?, ?, ?, 40, ?, ?, 'ADMIN', '7', ?)",
                 no, NOW.minusDays(1), pending ? 40 : 10, pending ? 1 : 0, pending ? "Y" : "N", approval, NOW.minusDays(1));
         return max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -212,13 +212,13 @@ class PriceBatchTest {
         assertThat(hist(3)).containsEntry("ENDED_AT", NOW);
         assertThat(style(2)).containsEntry("CURRENT_SALE_PRICE_AMT", won(129000)).containsEntry("CURRENT_DISCOUNT_RT", 0)
                 .containsEntry("CURRENT_PRICE_APPLY_END_AT", null).containsEntry("NEXT_SALE_PRICE_AMT", null).containsEntry("NEXT_PRICE_APPLY_START_AT", null)
-                .containsEntry("LOWEST_SALE_PRICE_AMT", won(129000)).containsEntry("LOWEST_PRICE_DISCOUNT_RT", 0).containsEntry("PRICE_CACHE_UPDATED_AT", NOW);
+                .containsEntry("LOWEST_SALE_PRICE_AMT", won(129000)).containsEntry("MAX_DISPLAY_DISCOUNT_RT", 0).containsEntry("PRICE_CACHE_UPDATED_AT", NOW);
         assertThat(l(style(2).get("CURRENT_PRICE_HIST_ID"))).isEqualTo(4);
         // 네이비: 지금 표시가 시작 12-06 12:00 전 20일 안에 11-21까지 컬러 특가 69,000원 (PC-320 A)
-        assertThat(color(3)).containsEntry("CURRENT_SALE_PRICE_AMT", won(129000)).containsEntry("COMPARE_BASE_PRICE_AMT", won(69000))
-                .containsEntry("COMPARE_BASE_FROM_AT", FROM).containsEntry("NEXT_SALE_PRICE_AMT", null);
+        assertThat(color(3)).containsEntry("CURRENT_SALE_PRICE_AMT", won(129000)).containsEntry("COMPARISON_BASE_PRICE_AMT", won(69000))
+                .containsEntry("COMPARISON_PERIOD_START_AT", FROM).containsEntry("NEXT_SALE_PRICE_AMT", null);
         assertThat(l(color(3).get("CURRENT_PRICE_HIST_ID"))).isEqualTo(4);
-        assertThat(color(7)).containsEntry("CURRENT_SALE_PRICE_AMT", won(129000)).containsEntry("COMPARE_BASE_PRICE_AMT", won(109000));
+        assertThat(color(7)).containsEntry("CURRENT_SALE_PRICE_AMT", won(129000)).containsEntry("COMPARISON_BASE_PRICE_AMT", won(109000));
         assertThat(jdbc.queryForMap("SELECT EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID FROM PRD_SKU WHERE SKU_ID = 9"))
                 .containsEntry("EXTRA_PRICE_AMT", won(0)).containsEntry("CURRENT_EXTRA_PRICE_HIST_ID", 8L);
         // 코트는 대상이 아니라 그대로
@@ -227,7 +227,7 @@ class PriceBatchTest {
         ProductDetail d = products.detail(SalesChannel.APP, "MW26FWKN002");
         assertThat(d.currentSalePriceAmt).isEqualByComparingTo("129000");
         ProductDetail.Color navy = d.colors.stream().filter(c -> c.styleColorId == 3).findFirst().orElseThrow();
-        assertThat(navy.compareBasePriceAmt).isEqualByComparingTo("69000");
+        assertThat(navy.comparisonBasePriceAmt).isEqualByComparingTo("69000");
         assertThat(navy.discountRt).isZero();   // 표시가가 비교 기준가보다 높으면 할인 표시 없음
 
         BatchRunRow again = batch.applyPrices();
@@ -235,7 +235,7 @@ class PriceBatchTest {
     }
 
     @Test
-    @DisplayName("자동 철회: 적용 기간 경과 특가와 복귀 행(APPLY_PERIOD_EXPIRED), 한도 초과 특가와 복귀 행(DISCOUNT_BASIS_AUTO_WITHDRAWN), 정상 특가는 반영·다음 예약, MD 알림은 결과 요약")
+    @DisplayName("자동 철회: 적용 기간 경과 특가와 복귀 행(APPLY_PERIOD_EXPIRED), 한도 초과 특가와 복귀 행(DISCOUNT_BASIS_AUTO_REVOKED), 정상 특가는 반영·다음 예약, MD 알림은 결과 요약")
     void autoWithdrawsAndApplies() {
         long req = request("PCR-TEST-0001", "NOT_REQUIRED");
         // 파자마 세트(스타일 3, 정가 69,000원, 스타일 한도 30%)
@@ -248,21 +248,21 @@ class PriceBatchTest {
 
         BatchRunRow r = batch.applyPrices();
         assertThat(status(r)).isEqualTo("SUCCEEDED");
-        assertThat(hist(late)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPLY_PERIOD_EXPIRED").containsEntry("WITHDRAWN_AT", NOW)
-                .containsEntry("WITHDRAWN_BY_ADMIN_USER_ID", null).containsEntry("APPLIED_AT", null);
-        assertThat(hist(lateBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPLY_PERIOD_EXPIRED");
-        assertThat(hist(over)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
-        assertThat(hist(overBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
-        assertThat(hist(ok)).containsEntry("APPLIED_AT", NOW).containsEntry("WITHDRAWN_AT", null);
-        assertThat(hist(okBack)).containsEntry("APPLIED_AT", null).containsEntry("WITHDRAWN_AT", null);
+        assertThat(hist(late)).containsEntry("PRICE_REVOCATION_REASON_CD", "APPLY_PERIOD_EXPIRED").containsEntry("REVOKED_AT", NOW)
+                .containsEntry("REVOKED_BY_ADMIN_USER_ID", null).containsEntry("APPLIED_AT", null);
+        assertThat(hist(lateBack)).containsEntry("PRICE_REVOCATION_REASON_CD", "APPLY_PERIOD_EXPIRED");
+        assertThat(hist(over)).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
+        assertThat(hist(overBack)).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
+        assertThat(hist(ok)).containsEntry("APPLIED_AT", NOW).containsEntry("REVOKED_AT", null);
+        assertThat(hist(okBack)).containsEntry("APPLIED_AT", null).containsEntry("REVOKED_AT", null);
         assertThat(hist(14)).containsEntry("ENDED_AT", NOW);
         assertThat(style(3)).containsEntry("CURRENT_SALE_PRICE_AMT", won(62100)).containsEntry("CURRENT_DISCOUNT_RT", 10)
                 .containsEntry("CURRENT_PRICE_APPLY_END_AT", LocalDateTime.of(2026, 12, 27, 0, 0))
                 .containsEntry("NEXT_SALE_PRICE_AMT", won(69000)).containsEntry("NEXT_PRICE_APPLY_START_AT", LocalDateTime.of(2026, 12, 27, 0, 0))
-                .containsEntry("LOWEST_SALE_PRICE_AMT", won(62100)).containsEntry("LOWEST_PRICE_DISCOUNT_RT", 10);
-        assertThat(color(4)).containsEntry("CURRENT_SALE_PRICE_AMT", won(62100)).containsEntry("COMPARE_BASE_PRICE_AMT", won(69000))
-                .containsEntry("COMPARE_BASE_FROM_AT", FROM).containsEntry("NEXT_SALE_PRICE_AMT", won(69000));
-        assertThat(summary(r)).contains("\"md_alerts\"").contains("APPLY_PERIOD_EXPIRED").contains("DISCOUNT_BASIS_AUTO_WITHDRAWN:DISCOUNT_LIMIT")
+                .containsEntry("LOWEST_SALE_PRICE_AMT", won(62100)).containsEntry("MAX_DISPLAY_DISCOUNT_RT", 10);
+        assertThat(color(4)).containsEntry("CURRENT_SALE_PRICE_AMT", won(62100)).containsEntry("COMPARISON_BASE_PRICE_AMT", won(69000))
+                .containsEntry("COMPARISON_PERIOD_START_AT", FROM).containsEntry("NEXT_SALE_PRICE_AMT", won(69000));
+        assertThat(summary(r)).contains("\"md_alerts\"").contains("APPLY_PERIOD_EXPIRED").contains("DISCOUNT_BASIS_AUTO_REVOKED:DISCOUNT_LIMIT")
                 .contains("\"priceHistId\":" + over).contains("\"mdAdminId\":7").contains("\"applied_rows\":2");   // 니트 복귀 행 + 이 특가
     }
 
@@ -278,14 +278,14 @@ class PriceBatchTest {
 
         BatchRunRow r = batch.applyPrices();
         assertThat(status(r)).isEqualTo("SUCCEEDED");
-        assertThat(hist(above)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
-        assertThat(summary(r)).contains("DISCOUNT_BASIS_AUTO_WITHDRAWN:SALE_ABOVE_LIST").contains("\"ended_color_specials\":1");
+        assertThat(hist(above)).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
+        assertThat(summary(r)).contains("DISCOUNT_BASIS_AUTO_REVOKED:SALE_ABOVE_LIST").contains("\"ended_color_specials\":1");
         assertThat(style(5)).containsEntry("CURRENT_SALE_PRICE_AMT", won(29000));
         assertThat(hist(special)).containsEntry("ENDED_AT", NOW);
         // 컬러 5는 스타일 판매가 39,000원, 비교 기준가는 그 전 20일 안 최저 35,100원 → 표시가가 더 높아 할인 표시 없음
-        assertThat(color(5)).containsEntry("CURRENT_SALE_PRICE_AMT", won(39000)).containsEntry("COMPARE_BASE_PRICE_AMT", won(35100));
+        assertThat(color(5)).containsEntry("CURRENT_SALE_PRICE_AMT", won(39000)).containsEntry("COMPARISON_BASE_PRICE_AMT", won(35100));
         assertThat(l(color(5).get("CURRENT_PRICE_HIST_ID"))).isEqualTo(16);
-        assertThat(style(4)).containsEntry("LOWEST_PRICE_DISCOUNT_RT", 0);
+        assertThat(style(4)).containsEntry("MAX_DISPLAY_DISCOUNT_RT", 0);
     }
 
     @Test
@@ -294,7 +294,7 @@ class PriceBatchTest {
         // 파자마 상의(스타일 4, 정가 39,000원): 결재받은 요청이 같은 12-06 09:00에 정가 45,000원과 특가 23,400원(결재 때 정가 39,000원 기준 40%)
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
                 + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
-                + " REQUEST_DEFAULT_MAX_DISCOUNT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
+                + " REQUEST_DEFAULT_DISCOUNT_LIMIT_RT, APPROVAL_REQUIRED_YN, PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVAL_DECIDED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES ('PCR-TEST-0008', '테스트 결재 요청', 1, 3, 7, 'REQUESTED', ?, 40, 1, 40, 'Y', 'APPROVED', 9, ?,"
                 + " 'ADMIN', '7', ?)", NOW.minusDays(2), NOW.minusDays(1), NOW.minusDays(2));
         long approved = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -329,8 +329,8 @@ class PriceBatchTest {
         assertThat(status(r)).isEqualTo("SUCCEEDED");
         assertThat(hist(newList)).containsEntry("APPLIED_AT", NOW);
         assertThat(hist(15)).containsEntry("ENDED_AT", NOW);
-        assertThat(hist(grown)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
-        assertThat(hist(grownBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "DISCOUNT_BASIS_AUTO_WITHDRAWN");
+        assertThat(hist(grown)).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
+        assertThat(hist(grownBack)).containsEntry("PRICE_REVOCATION_REASON_CD", "DISCOUNT_BASIS_AUTO_REVOKED");
         assertThat(style(4)).containsEntry("LIST_PRICE_AMT", won(45000)).containsEntry("CURRENT_SALE_PRICE_AMT", won(39000)).containsEntry("CURRENT_DISCOUNT_RT", 13);
 
         assertThat(hist(smaller)).containsEntry("APPLIED_AT", NOW);
@@ -341,7 +341,7 @@ class PriceBatchTest {
 
         assertThat(hist(stuck)).containsEntry("ENDED_AT", null);   // 가격은 자동으로 바꾸지 않음
         assertThat(summary(r)).contains("\"reason\":\"END_DELAYED\"").contains("\"priceHistId\":" + stuck)
-                .contains("DISCOUNT_BASIS_AUTO_WITHDRAWN:DISCOUNT_LIMIT");
+                .contains("DISCOUNT_BASIS_AUTO_REVOKED:DISCOUNT_LIMIT");
     }
 
     // ---------------------------------------------------------------- 결재 기한 경과
@@ -352,7 +352,7 @@ class PriceBatchTest {
         long q1 = request("PCR-TEST-0003", "PENDING");
         long special = markdown(q1, 5, 17400, LocalDateTime.of(2026, 12, 6, 11, 0), LocalDateTime.of(2026, 12, 20, 0, 0));   // 40%, 기한 12-06 11:00
         long back = restoreRow(q1, 5, 29000, LocalDateTime.of(2026, 12, 20, 0, 0), 18);
-        jdbc.update("INSERT INTO PRD_PRICE_END_CHANGE (PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID, AFTER_APPLY_END_AT, END_CHANGE_REASON_CD, OVER_LIMIT_YN,"
+        jdbc.update("INSERT INTO PRD_PRICE_APPLY_END_CHANGE (PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID, AFTER_APPLY_END_AT, APPLY_END_CHANGE_REASON_CD, OVER_LIMIT_YN,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, 18, ?, 'CAMPAIGN_PLAN', 'N', 'ADMIN', '7', ?)", q1, LocalDateTime.of(2026, 12, 31, 0, 0), NOW.minusDays(1));
         long q2 = request("PCR-TEST-0004", "PENDING");   // q1 특가를 12-25까지 연장하는 다른 요청, 기한 12-20
         long ext = restoreRow(q2, 5, 29000, LocalDateTime.of(2026, 12, 25, 0, 0), 18);
@@ -364,11 +364,11 @@ class PriceBatchTest {
         assertThat(status(r)).isEqualTo("SUCCEEDED");
         assertThat(r.targetCnt).isEqualTo(1);
         Map<String, Object> q = jdbc.queryForMap("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID = ?", q1);
-        assertThat(q).containsEntry("PRICE_CHANGE_APPROVAL_STATUS_CD", "EXPIRED").containsEntry("APPROVAL_DECIDED_AT", NOW).containsEntry("APPROVED_BY_ADMIN_USER_ID", null);
+        assertThat(q).containsEntry("PRICE_CHANGE_APPROVAL_STATUS_CD", "EXPIRED").containsEntry("APPROVAL_DECIDED_AT", NOW).containsEntry("APPROVAL_DECIDED_BY_ADMIN_USER_ID", null);
         for (long id : List.of(special, back, ext))
-            assertThat(hist(id)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED").containsEntry("WITHDRAWN_BY_ADMIN_USER_ID", null);
-        assertThat(jdbc.queryForMap("SELECT END_CHANGE_STATUS_CD, PRICE_WITHDRAWAL_REASON_CD FROM PRD_PRICE_END_CHANGE WHERE PRICE_CHANGE_REQUEST_ID = ?", q1))
-                .containsEntry("END_CHANGE_STATUS_CD", "WITHDRAWN").containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED");
+            assertThat(hist(id)).containsEntry("PRICE_REVOCATION_REASON_CD", "APPROVAL_EXPIRED").containsEntry("REVOKED_BY_ADMIN_USER_ID", null);
+        assertThat(jdbc.queryForMap("SELECT APPLY_END_CHANGE_STATUS_CD, PRICE_REVOCATION_REASON_CD FROM PRD_PRICE_APPLY_END_CHANGE WHERE PRICE_CHANGE_REQUEST_ID = ?", q1))
+                .containsEntry("APPLY_END_CHANGE_STATUS_CD", "REVOKED").containsEntry("PRICE_REVOCATION_REASON_CD", "APPROVAL_EXPIRED");
         assertThat(jdbc.queryForObject("SELECT PRICE_CHANGE_APPROVAL_STATUS_CD FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID = ?", String.class, q2))
                 .isEqualTo("PENDING");
         assertThat(summary(r)).contains("\"expired_requests\":1").contains("\"withdrawn_extension_restores\":1").contains("\"withdrawn_end_changes\":1")
@@ -391,9 +391,9 @@ class PriceBatchTest {
         List<BatchRunRow> runs = both(batch::applyPrices, batch::expireApprovals);
         assertThat(runs).extracting(this::status).containsOnly("SUCCEEDED");
         assertThat(hist(special)).containsEntry("APPLIED_AT", NOW);
-        assertThat(hist(back)).containsEntry("APPLIED_AT", null).containsEntry("WITHDRAWN_AT", null);
-        assertThat(hist(pendingSpecial)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED").containsEntry("APPLIED_AT", null);
-        assertThat(hist(pendingBack)).containsEntry("PRICE_WITHDRAWAL_REASON_CD", "APPROVAL_EXPIRED");
+        assertThat(hist(back)).containsEntry("APPLIED_AT", null).containsEntry("REVOKED_AT", null);
+        assertThat(hist(pendingSpecial)).containsEntry("PRICE_REVOCATION_REASON_CD", "APPROVAL_EXPIRED").containsEntry("APPLIED_AT", null);
+        assertThat(hist(pendingBack)).containsEntry("PRICE_REVOCATION_REASON_CD", "APPROVAL_EXPIRED");
         assertThat(style(5)).containsEntry("CURRENT_SALE_PRICE_AMT", won(26100)).containsEntry("NEXT_SALE_PRICE_AMT", won(29000));
     }
 

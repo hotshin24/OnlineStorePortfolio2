@@ -16,8 +16,8 @@ public class AdminUserRow extends Audited {
     public String passwordHash;
     public LocalDateTime passwordChangedAt;
     public String previousPasswordHashJson;
-    public int loginFailCnt;
-    public LocalDateTime lastLoginFailAt;
+    public int consecutiveAuthenticationFailureCnt;
+    public LocalDateTime lastAuthenticationFailedAt;
     public LocalDateTime lastLoginAt;
     /** 조건부 UPDATE의 이전 상태 */
     public String expectStatusCd;

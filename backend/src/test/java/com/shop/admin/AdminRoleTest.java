@@ -95,32 +95,32 @@ class AdminRoleTest {
 
     @BeforeEach
     void save() {
-        maxRole = max("ROLE_ID", "SYS_ADMIN_ROLE");
-        maxHist = max("PERMISSION_CHANGE_HIST_ID", "SYS_ADMIN_PERMISSION_CHANGE_HIST");
+        maxRole = max("ADMIN_ROLE_ID", "SYS_ADMIN_ROLE");
+        maxHist = max("ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID", "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST");
         maxUserRole = max("ADMIN_USER_ROLE_ID", "SYS_ADMIN_USER_ROLE");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxAccess = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
-        maxKey = max("RESERVED_KEY_ID", "SYS_RESERVED_KEY");
+        maxKey = max("RETIRED_KEY_ID", "SYS_RETIRED_KEY");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH,"
-                + " HASH_KEY_VER, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
+                + " HASH_KEY_VER, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER"
                 + " WHERE ADMIN_USER_ID IN (1, 9, 21, 22)");
         String hash = passwords.encode(PW), ver = hasher.currentVersion();
         for (long id : new long[]{ROOT, QA, ICH, BSN})
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, EMAIL_ENC = ?,"
-                            + " EMAIL_HASH = ?, HASH_KEY_VER = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+                            + " EMAIL_HASH = ?, HASH_KEY_VER = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), hasher.hmac(ver, phone(id)), cipher.encrypt(email(id)), hasher.hmac(ver, email(id)), ver, id);
     }
 
     @AfterEach
     void restore() {
-        jdbc.update("DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ?", maxHist);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID > ?", maxUserRole);
-        jdbc.update("DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE ROLE_ID > ?", maxRole);
-        jdbc.update("DELETE FROM SYS_ADMIN_ROLE WHERE ROLE_ID > ?", maxRole);
-        jdbc.update("DELETE FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_ID > ?", maxKey);
+        jdbc.update("DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE ADMIN_ROLE_ID > ?", maxRole);
+        jdbc.update("DELETE FROM SYS_ADMIN_ROLE WHERE ADMIN_ROLE_ID > ?", maxRole);
+        jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_ID > ?", maxKey);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
@@ -159,36 +159,36 @@ class AdminRoleTest {
     @DisplayName("역할: 만들기·이력, 코드 중복·재사용 금지 409, 이름 수정, 권한 표 저장(차이·이력, 조회 없는 동작 400), 사용 중지·재개, 보유자 있는 역할 중지 409, 자기 역할 409")
     void roleLifecycle() {
         RoleRow r = roles.create(ROOT, "WAREHOUSE_ASSIST", "창고 보조", "출고 조회만", null, null);
-        assertThat(hist("ROLE_CREATED", r.roleId)).isEqualTo(1);
+        assertThat(hist("ROLE_CREATED", r.adminRoleId)).isEqualTo(1);
         assertError(() -> roles.create(ROOT, "WAREHOUSE_ASSIST", "다시", null, null, null), ErrorCode.ADMIN_ROLE_DUPLICATE);
-        jdbc.update("INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,"
+        jdbc.update("INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES ('ADMIN_ROLE_CD', 'OLD_ROLE', 'SYS_ADMIN_ROLE', 999, 'MASTER_PHYSICAL_DELETE', NOW(6), 'SYSTEM', 'TEST', NOW(6))");
         assertError(() -> roles.create(ROOT, "OLD_ROLE", "옛 역할", null, null, null), ErrorCode.ADMIN_ROLE_DUPLICATE);
         assertError(() -> roles.create(ROOT, "lower", "형식", null, null, null), ErrorCode.ADMIN_INPUT_INVALID);
-        assertThat(roles.updateInfo(r.roleId, "창고 보조 담당", null)).containsExactly("ROLE_NM");
-        assertError(() -> roles.updateInfo(r.roleId, "창고 보조 담당", "출고 조회만"), ErrorCode.ADMIN_INPUT_INVALID);
+        assertThat(roles.updateInfo(r.adminRoleId, "창고 보조 담당", null)).containsExactly("ROLE_NM");
+        assertError(() -> roles.updateInfo(r.adminRoleId, "창고 보조 담당", "출고 조회만"), ErrorCode.ADMIN_INPUT_INVALID);
 
         long read = perm("DLV_SHIPMENT", "READ"), write = perm("DLV_SHIPMENT", "WRITE"), stat = perm("SYS_STAT_SALES", "EXPORT");
-        PermissionsSaved s = roles.savePermissions(ROOT, r.roleId, List.of(read, write), null, null);
+        PermissionsSaved s = roles.savePermissions(ROOT, r.adminRoleId, List.of(read, write), null, null);
         assertThat(s.added()).containsExactlyInAnyOrder(read, write);
-        assertThat(hist("ROLE_PERMISSION_ADDED", r.roleId)).isEqualTo(2);
-        assertError(() -> roles.savePermissions(ROOT, r.roleId, List.of(read, stat), null, null), ErrorCode.ADMIN_INPUT_INVALID);
-        PermissionsSaved s2 = roles.savePermissions(ROOT, r.roleId, List.of(read), null, null);
+        assertThat(hist("ROLE_PERMISSION_ADDED", r.adminRoleId)).isEqualTo(2);
+        assertError(() -> roles.savePermissions(ROOT, r.adminRoleId, List.of(read, stat), null, null), ErrorCode.ADMIN_INPUT_INVALID);
+        PermissionsSaved s2 = roles.savePermissions(ROOT, r.adminRoleId, List.of(read), null, null);
         assertThat(s2.removed()).containsExactly(write);
-        assertThat(roles.role(r.roleId).permissionIds()).containsExactly(read);
+        assertThat(roles.role(r.adminRoleId).permissionIds()).containsExactly(read);
 
-        RoleRow stopped = roles.stop(ROOT, r.roleId, "PERMISSION_STRUCTURE_CHANGED", null);
+        RoleRow stopped = roles.stop(ROOT, r.adminRoleId, "PERMISSION_STRUCTURE_CHANGED", null);
         assertThat(stopped.useYn).isEqualTo("N");
-        assertThat(hist("ROLE_STOPPED", r.roleId)).isEqualTo(1);
-        assertError(() -> roles.stop(ROOT, r.roleId, "PERMISSION_STRUCTURE_CHANGED", null), ErrorCode.ADMIN_ACCOUNT_STATE);
-        assertError(() -> roles.savePermissions(ROOT, r.roleId, List.of(), null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
-        assertThat(roles.resume(ROOT, r.roleId, null, null).useYn).isEqualTo("Y");
-        assertThat(hist("ROLE_RESUMED", r.roleId)).isEqualTo(1);
-        assertError(() -> roles.resume(ROOT, r.roleId, null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
+        assertThat(hist("ROLE_STOPPED", r.adminRoleId)).isEqualTo(1);
+        assertError(() -> roles.stop(ROOT, r.adminRoleId, "PERMISSION_STRUCTURE_CHANGED", null), ErrorCode.ADMIN_ACCOUNT_STATE);
+        assertError(() -> roles.savePermissions(ROOT, r.adminRoleId, List.of(), null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
+        assertThat(roles.resume(ROOT, r.adminRoleId, null, null).useYn).isEqualTo("Y");
+        assertThat(hist("ROLE_RESUMED", r.adminRoleId)).isEqualTo(1);
+        assertError(() -> roles.resume(ROOT, r.adminRoleId, null, null), ErrorCode.ADMIN_ACCOUNT_STATE);
 
-        long logistics = roleId("LOGISTICS");
+        long logistics = adminRoleId("LOGISTICS");
         assertError(() -> roles.stop(ROOT, logistics, "PERMISSION_STRUCTURE_CHANGED", null), ErrorCode.ADMIN_ROLE_IN_USE);
-        assertError(() -> roles.savePermissions(ROOT, roleId("SUPER_ADMIN"), List.of(read), null, null), ErrorCode.ADMIN_SELF_CHANGE);
+        assertError(() -> roles.savePermissions(ROOT, adminRoleId("SUPER_ADMIN"), List.of(read), null, null), ErrorCode.ADMIN_SELF_CHANGE);
         List<PermissionRow> perms = roles.permissions();
         assertThat(perms).isNotEmpty();
         assertThat(perms.stream().filter(p -> "DOWNLOAD".equals(p.permissionActionCd)).allMatch(p -> "Y".equals(p.piiYn))).isTrue();
@@ -210,14 +210,14 @@ class AdminRoleTest {
     void concurrentSave() throws Exception {
         RoleRow r = roles.create(ROOT, "CONCURRENT_ROLE", "동시 저장", null, null, null);
         long read = perm("DLV_SHIPMENT", "READ"), write = perm("DLV_SHIPMENT", "WRITE"), inv = perm("INV_STOCK", "READ");
-        List<String> outs = race(() -> roles.savePermissions(ROOT, r.roleId, List.of(read, write), null, null),
-                () -> roles.savePermissions(ROOT, r.roleId, List.of(read, inv), null, null));
+        List<String> outs = race(() -> roles.savePermissions(ROOT, r.adminRoleId, List.of(read, write), null, null),
+                () -> roles.savePermissions(ROOT, r.adminRoleId, List.of(read, inv), null, null));
         assertThat(outs).containsOnly("OK");
-        List<Long> left = roles.role(r.roleId).permissionIds();
+        List<Long> left = roles.role(r.adminRoleId).permissionIds();
         assertThat(java.util.Set.copyOf(left)).isIn(java.util.Set.of(read, write), java.util.Set.of(read, inv));
         for (long p : new long[]{read, write, inv}) {
-            int added = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE ROLE_ID = ? AND PERMISSION_ID = ? AND PERMISSION_CHANGE_TYPE_CD = 'ROLE_PERMISSION_ADDED'", Integer.class, r.roleId, p);
-            int removed = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE ROLE_ID = ? AND PERMISSION_ID = ? AND PERMISSION_CHANGE_TYPE_CD = 'ROLE_PERMISSION_REMOVED'", Integer.class, r.roleId, p);
+            int added = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ROLE_ID = ? AND ADMIN_PERMISSION_ID = ? AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ROLE_PERMISSION_ADDED'", Integer.class, r.adminRoleId, p);
+            int removed = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ROLE_ID = ? AND ADMIN_PERMISSION_ID = ? AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ROLE_PERMISSION_REMOVED'", Integer.class, r.adminRoleId, p);
             assertThat(added - removed).isEqualTo(left.contains(p) ? 1 : 0);
         }
     }
@@ -226,11 +226,11 @@ class AdminRoleTest {
     @DisplayName("동시성: 역할 사용 중지와 그 역할 부여가 동시에 → 하나만 성공, 사용 중지됐는데 보유자가 있는 상태는 없음")
     void stopVersusGrant() throws Exception {
         RoleRow r = roles.create(ROOT, "RACE_ROLE", "경쟁", null, null, null);
-        List<String> outs = race(() -> roles.stop(ROOT, r.roleId, "PERMISSION_STRUCTURE_CHANGED", null),
-                () -> accounts.grantRole(ROOT, ICH, new RoleGrant(r.roleId, null, null), new Reason("DUTY_CHANGED", null)));
+        List<String> outs = race(() -> roles.stop(ROOT, r.adminRoleId, "PERMISSION_STRUCTURE_CHANGED", null),
+                () -> accounts.grantRole(ROOT, ICH, new RoleGrant(r.adminRoleId, null, null), new Reason("DUTY_CHANGED", null)));
         assertThat(outs).containsExactlyInAnyOrder("OK", outs.contains("ADMIN_ROLE_IN_USE") ? "ADMIN_ROLE_IN_USE" : "ADMIN_INPUT_INVALID");
-        String use = jdbc.queryForObject("SELECT USE_YN FROM SYS_ADMIN_ROLE WHERE ROLE_ID = ?", String.class, r.roleId);
-        int holders = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ROLE_ID = ? AND REVOKED_AT IS NULL", Integer.class, r.roleId);
+        String use = jdbc.queryForObject("SELECT USE_YN FROM SYS_ADMIN_ROLE WHERE ADMIN_ROLE_ID = ?", String.class, r.adminRoleId);
+        int holders = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_ROLE_ID = ? AND REVOKED_AT IS NULL", Integer.class, r.adminRoleId);
         assertThat("N".equals(use) && holders > 0).isFalse();
     }
 
@@ -259,15 +259,15 @@ class AdminRoleTest {
         mvc.perform(ich.with(get("/api/admin/admin-users"))).andExpect(status().isForbidden());
         assertThat(lastAccess().get("FAILURE_REASON_CD")).isEqualTo("NO_PERMISSION");
 
-        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
-                + " VALUES (?, ?, '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", QA, roleId("PRIVACY_OFFICER"));
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, ?, '2026-12-01 00:00:00', 1, 'SYSTEM', 'TEST', NOW(6))", QA, adminRoleId("PRIVACY_OFFICER"));
         Login qa = login("qa.park", QA);
         mvc.perform(qa.with(get("/api/admin/permission-review"))).andExpect(status().isOk());
         mvc.perform(qa.with(post("/api/admin/permission-review/complete")).contentType(MediaType.APPLICATION_JSON).content("{\"memoCn\": \"정기 점검\\n이상 없음\"}"))
                 .andExpect(status().isCreated());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND ACTION_TYPE_CD = 'PERMISSION_REVIEW' AND ADMIN_USER_ID = ?",
                 Integer.class, maxAction, QA)).isEqualTo(1);
-        mvc.perform(qa.with(put("/api/admin/admin-roles/" + roleId("LOGISTICS") + "/permissions")).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(qa.with(put("/api/admin/admin-roles/" + adminRoleId("LOGISTICS") + "/permissions")).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"permissionIds\": []}")).andExpect(status().isForbidden());
     }
 
@@ -280,16 +280,16 @@ class AdminRoleTest {
         return max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
     }
 
-    private int hist(String type, long roleId) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_TYPE_CD = ? AND ROLE_ID = ?", Integer.class, type, roleId);
+    private int hist(String type, long adminRoleId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ACCESS_RIGHT_CHANGE_TYPE_CD = ? AND ADMIN_ROLE_ID = ?", Integer.class, type, adminRoleId);
     }
 
     private long perm(String menu, String action) {
-        return jdbc.queryForObject("SELECT PERMISSION_ID FROM SYS_ADMIN_PERMISSION WHERE MENU_CD = ? AND PERMISSION_ACTION_CD = ?", Long.class, menu, action);
+        return jdbc.queryForObject("SELECT ADMIN_PERMISSION_ID FROM SYS_ADMIN_PERMISSION WHERE MENU_CD = ? AND PERMISSION_ACTION_CD = ?", Long.class, menu, action);
     }
 
-    private long roleId(String cd) {
-        return jdbc.queryForObject("SELECT ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = ?", Long.class, cd);
+    private long adminRoleId(String cd) {
+        return jdbc.queryForObject("SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD = ?", Long.class, cd);
     }
 
     private Map<String, Object> lastAccess() {

@@ -88,16 +88,16 @@ class ProductDisplayTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_STYLE:STYLE_ID", "FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, FIRST_DISPLAYED_AT, SALE_STATUS_CD, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, ORIGINAL_STYLE_ID, ROW_VERSION_NO,"
+        RESTORE.put("PRD_STYLE:STYLE_ID", "FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, FIRST_DISPLAYED_AT, SALE_STATUS_CD, PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN, APP_EXPOSURE_YN, ORIGINAL_STYLE_ID, ROW_VER,"
                 + " LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
-                + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, FIRST_DISPLAYED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT,"
-                + " SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT,"
-                + " NEXT_PRICE_APPLY_START_AT, COMPARE_BASE_PRICE_AMT, COMPARE_BASE_FROM_AT, PRICE_CACHE_UPDATED_AT");
-        RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VERSION_NO,"
+                + " LOWEST_SALE_PRICE_AMT, MAX_DISPLAY_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
+        RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, FIRST_DISPLAYED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_START_DT, SHIPMENT_EXPECTED_END_DT,"
+                + " SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VER, CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT,"
+                + " NEXT_PRICE_APPLY_START_AT, COMPARISON_BASE_PRICE_AMT, COMPARISON_PERIOD_START_AT, PRICE_CACHE_UPDATED_AT");
+        RESTORE.put("PRD_SKU:SKU_ID", "SALE_STATUS_CD, FIRST_SALE_STARTED_AT, SALE_START_AT, SALE_END_AT, SALE_STATUS_CHANGED_AT, DISPLAY_YN, SHIPMENT_EXPECTED_START_DT, SHIPMENT_EXPECTED_END_DT, SHIPMENT_SCHEDULE_DISPLAY_START_AT, ROW_VER,"
                 + " EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_CONTENT:STYLE_ID", "MANUFACTURING_COUNTRY_JSON");
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD, SUPERSEDED_BY_PRICE_HIST_ID");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
 
@@ -109,7 +109,7 @@ class ProductDisplayTest {
     @BeforeEach
     void setUp() {
         clock.set(NOW);
-        maxDch = max("DISPLAY_CONTENT_HIST_ID", "PRD_DISPLAY_CONTENT_HIST");
+        maxDch = max("STYLE_DISPLAY_CONTENT_HIST_ID", "PRD_STYLE_DISPLAY_CONTENT_HIST");
         maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
         maxHist = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -120,19 +120,19 @@ class ProductDisplayTest {
             saved.put(k, jdbc.queryForList("SELECT " + t[1] + ", " + cols + upd + " FROM " + t[0]));
         });
         // 스타일 3을 공개 전으로: 최초 공개 일시 비움, 그 스타일의 표시 내용 이력 지움 (주문 상품은 이 행을 가리키지 않음)
-        savedDch = jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
-        jdbc.update("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
+        savedDch = jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
+        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
         jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = NULL WHERE STYLE_ID = ?", STYLE);
-        jdbc.update("UPDATE PRD_STYLE_COLOR SET FIRST_DISPLAYED_AT = NULL, SHIPMENT_EXPECTED_DT = '2026-12-20', SHIPMENT_EXPECTED_END_DT = '2026-12-22',"
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET FIRST_DISPLAYED_AT = NULL, SHIPMENT_EXPECTED_START_DT = '2026-12-20', SHIPMENT_EXPECTED_END_DT = '2026-12-22',"
                 + " SHIPMENT_SCHEDULE_DISPLAY_START_AT = NULL WHERE STYLE_COLOR_ID = ?", COLOR);
-        jdbc.update("UPDATE PRD_SKU SET SHIPMENT_EXPECTED_DT = '2026-12-24', SHIPMENT_SCHEDULE_DISPLAY_START_AT = NULL WHERE SKU_ID = ?", SKU);
+        jdbc.update("UPDATE PRD_SKU SET SHIPMENT_EXPECTED_START_DT = '2026-12-24', SHIPMENT_SCHEDULE_DISPLAY_START_AT = NULL WHERE SKU_ID = ?", SKU);
     }
 
     @AfterEach
     void restore() {
-        jdbc.update("UPDATE PRD_DISPLAY_CONTENT_HIST SET REPLACED_BY_DISPLAY_CONTENT_HIST_ID = NULL WHERE DISPLAY_CONTENT_HIST_ID > ?", maxDch);
-        jdbc.update("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE DISPLAY_CONTENT_HIST_ID > ?", maxDch);
-        jdbc.update("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
+        jdbc.update("UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST SET REPLACED_BY_STYLE_DISPLAY_CONTENT_HIST_ID = NULL WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxDch);
+        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_DISPLAY_CONTENT_HIST_ID > ?", maxDch);
+        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ?", STYLE);
         reinsert(savedDch);
         saved.forEach((k, rows) -> {
             String[] t = k.split(":");
@@ -171,7 +171,7 @@ class ProductDisplayTest {
             commit.countDown();
             editor.get(30, TimeUnit.SECONDS);
             assertThat(run.get(30, TimeUnit.SECONDS).successCnt).isEqualTo(1);
-            Map<String, Object> notice = newHist().stream().filter(r -> "ITEM_NOTICE".equals(r.get("DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
+            Map<String, Object> notice = newHist().stream().filter(r -> "ITEM_NOTICE".equals(r.get("STYLE_DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
             assertThat(JSON.readValue((String) notice.get("CONTENT_JSON"), Map.class).get("제조자")).isEqualTo("(주)바뀐제조");
         } finally {
             ex.shutdownNow();
@@ -203,14 +203,14 @@ class ProductDisplayTest {
         assertThat(h).allSatisfy(r -> {
             assertThat(r.get("DISPLAY_START_AT")).isEqualTo(at);
             assertThat(r.get("DISPLAY_END_AT")).isNull();
-            assertThat(r.get("CONTENT_VERSION_NO")).isEqualTo(1);
+            assertThat(r.get("CONTENT_VER")).isEqualTo(1);
             assertThat(r.get("DISPLAY_CHANGE_REASON_CD")).isEqualTo("INITIAL_PUBLICATION");
         });
-        List<String> keys = h.stream().map(r -> r.get("DISPLAY_CONTENT_TYPE_CD") + "/" + r.get("DISPLAY_SCOPE_CD")).toList();
+        List<String> keys = h.stream().map(r -> r.get("STYLE_DISPLAY_CONTENT_TYPE_CD") + "/" + r.get("DISPLAY_SCOPE_CD")).toList();
         assertThat(keys).contains("PRODUCT_NAME/STYLE", "ITEM_NOTICE/STYLE", "PRODUCT_NAME/COLOR", "MEDIA_GALLERY/COLOR", "SHIPMENT_SCHEDULE/COLOR", "SHIPMENT_SCHEDULE/SKU");
-        assertThat(keys).doesNotContain("WITHDRAWAL_NOTICE/STYLE", "FUNCTIONAL_CLAIM/STYLE");   // 제한 없음·2차 (IM-170 A)
+        assertThat(keys).doesNotContain("CONSUMER_WITHDRAWAL_NOTICE/STYLE", "FUNCTIONAL_CLAIM/STYLE");   // 제한 없음·2차 (IM-170 A)
 
-        Map<String, Object> notice = h.stream().filter(r -> "ITEM_NOTICE".equals(r.get("DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
+        Map<String, Object> notice = h.stream().filter(r -> "ITEM_NOTICE".equals(r.get("STYLE_DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
         Map<String, Object> content = jdbc.queryForMap("SELECT * FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", STYLE);
         Map<?, ?> body = JSON.readValue((String) notice.get("CONTENT_JSON"), Map.class);
         assertThat(body.get("품목군")).isEqualTo("의류");
@@ -219,10 +219,10 @@ class ProductDisplayTest {
         assertThat(notice.get("NOTICE_REGULATION_REVISION_DT").toString()).isEqualTo("2023-12-29");
         assertThat(((Number) notice.get("CONTENT_AUTHOR_ADMIN_USER_ID")).longValue()).isEqualTo(MD);
         assertThat(notice.get("APPROVED_BY_ADMIN_USER_ID")).isNull();
-        assertThat((String) notice.get("SOURCE_VERSION_REFS_JSON")).contains("PRD_BRAND.NOTICE_DEFAULT_VERSION_NO");
+        assertThat((String) notice.get("SOURCE_VERSION_REF_JSON")).contains("PRD_BRAND.NOTICE_DEFAULT_VER");
         // 해시: 저장된 JSON을 다시 정규화해도 같은 값 (키 정렬, IM-172 A)
         for (Map<String, Object> r : h) assertThat((byte[]) r.get("CONTENT_HASH")).isEqualTo(rehash(r));
-        Map<String, Object> gallery = h.stream().filter(r -> "MEDIA_GALLERY".equals(r.get("DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
+        Map<String, Object> gallery = h.stream().filter(r -> "MEDIA_GALLERY".equals(r.get("STYLE_DISPLAY_CONTENT_TYPE_CD"))).findFirst().orElseThrow();
         assertThat((String) gallery.get("MEDIA_EVIDENCE_JSON")).contains("미디어 ID");
         Map<String, Object> skuRow = h.stream().filter(r -> r.get("SKU_ID") != null).findFirst().orElseThrow();
         assertThat(JSON.readValue((String) skuRow.get("CONTENT_JSON"), Map.class).get("출고 예정 시작")).isEqualTo("2026-12-24");
@@ -246,15 +246,15 @@ class ProductDisplayTest {
         jdbc.update("UPDATE PRD_SKU SET SALE_STATUS_CD = 'READY', FIRST_SALE_STARTED_AT = NULL, SALE_START_AT = NULL, SALE_END_AT = NULL WHERE SKU_ID IN (SELECT * FROM (" + skus + ") x)");
         jdbc.update("UPDATE PRD_SKU SET SALE_START_AT = ? WHERE SKU_ID = ?", skuStart, SKU);
         try {
-            long sv = l(style().get("ROW_VERSION_NO")), cv = l(color().get("ROW_VERSION_NO")), kv = l(sku().get("ROW_VERSION_NO"));
+            long sv = l(style().get("ROW_VER")), cv = l(color().get("ROW_VER")), kv = l(sku().get("ROW_VER"));
             batch.startDisplay();
             assertThat(style().get("SALE_STATUS_CD")).isEqualTo("READY");
 
             clock.set(start);
             batch.startDisplay();
-            assertThat(style()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", start).containsEntry("ROW_VERSION_NO", sv);
+            assertThat(style()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", start).containsEntry("ROW_VER", sv);
             assertThat(color()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", start).containsEntry("SALE_STATUS_CHANGED_AT", start)
-                    .containsEntry("ROW_VERSION_NO", cv);
+                    .containsEntry("ROW_VER", cv);
             assertThat(sku()).containsEntry("SALE_STATUS_CD", "READY");   // 이 사이즈만 1시간 뒤 (PC-139 A)
             assertThat(hist(maxStatus, "PRD_STYLE", STYLE)).isEqualTo(1);
             assertThat(hist(maxStatus, "PRD_STYLE_COLOR", COLOR)).isEqualTo(1);
@@ -263,7 +263,7 @@ class ProductDisplayTest {
             jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'SUSPENDED' WHERE STYLE_ID = ?", STYLE);
             clock.set(skuStart);
             batch.startDisplay();
-            assertThat(sku()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", skuStart).containsEntry("ROW_VERSION_NO", kv);
+            assertThat(sku()).containsEntry("SALE_STATUS_CD", "ON_SALE").containsEntry("FIRST_SALE_STARTED_AT", skuStart).containsEntry("ROW_VER", kv);
             assertThat(style()).containsEntry("SALE_STATUS_CD", "SUSPENDED");
             clock.set(skuStart.plusMinutes(1));
             batch.startDisplay();
@@ -290,7 +290,7 @@ class ProductDisplayTest {
     }
 
     private long hist(long after, String table, long id) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ? AND TARGET_TABLE_NM = ? AND TARGET_ID = ? AND STATUS_COLUMN_NM = 'SALE_STATUS_CD'"
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE STATUS_HIST_ID > ? AND TARGET_TABLE_NM = ? AND TARGET_ROW_ID = ? AND STATUS_COLUMN_NM = 'SALE_STATUS_CD'"
                 + " AND BEFORE_STATUS_CD = 'READY' AND AFTER_STATUS_CD = 'ON_SALE'", Long.class, after, table, id);
     }
 
@@ -302,7 +302,7 @@ class ProductDisplayTest {
     @DisplayName("노출 전환: 스타일 공개 전 컬러 Y는 저장만 하고 배치가 같은 게시 시각으로, 공개 뒤 숨겨 둔 컬러·SKU의 N → Y는 전환이 첫 버전·고지를 씀 (PC-305 A, PC-308 A)")
     void transitions() {
         jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", COLOR);
-        long v = ((Number) color().get("ROW_VERSION_NO")).longValue();
+        long v = ((Number) color().get("ROW_VER")).longValue();
         var s1 = as(MD, () -> display.setColorDisplay(COLOR, true, v));
         assertThat(s1.published()).isFalse();
         assertThat(color().get("FIRST_DISPLAYED_AT")).isNull();
@@ -338,18 +338,18 @@ class ProductDisplayTest {
 
         LocalDateTime t1 = NOW.plusHours(2);
         clock.set(t1);
-        var c = as(MD, () -> display.setColorDisplay(COLOR, true, ((Number) color().get("ROW_VERSION_NO")).longValue()));
+        var c = as(MD, () -> display.setColorDisplay(COLOR, true, ((Number) color().get("ROW_VER")).longValue()));
         assertThat(c.published()).isTrue();
         assertThat(color().get("FIRST_DISPLAYED_AT")).isEqualTo(t1);
         assertThat(jdbc.queryForMap("SELECT * FROM PRD_SKU WHERE SKU_ID = ?", SKU).get("SHIPMENT_SCHEDULE_DISPLAY_START_AT")).isNull();
 
         LocalDateTime t2 = NOW.plusHours(3);
         clock.set(t2);
-        long sv = ((Number) jdbc.queryForMap("SELECT ROW_VERSION_NO FROM PRD_SKU WHERE SKU_ID = ?", SKU).get("ROW_VERSION_NO")).longValue();
+        long sv = ((Number) jdbc.queryForMap("SELECT ROW_VER FROM PRD_SKU WHERE SKU_ID = ?", SKU).get("ROW_VER")).longValue();
         var k = as(MD, () -> display.setSkuDisplay(SKU, true, sv));
         assertThat(k.published()).isTrue();
         assertThat(jdbc.queryForMap("SELECT * FROM PRD_SKU WHERE SKU_ID = ?", SKU).get("SHIPMENT_SCHEDULE_DISPLAY_START_AT")).isEqualTo(t2);
-        assertThat(jdbc.queryForObject("SELECT DISPLAY_START_AT FROM PRD_DISPLAY_CONTENT_HIST WHERE SKU_ID = ? AND DISPLAY_CONTENT_HIST_ID > ?",
+        assertThat(jdbc.queryForObject("SELECT DISPLAY_START_AT FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE SKU_ID = ? AND STYLE_DISPLAY_CONTENT_HIST_ID > ?",
                 LocalDateTime.class, SKU, maxDch)).isEqualTo(t2);
         // 이미 보인 뒤 숨김·복구는 버전을 더 만들지 않음
         int n = newHist().size();
@@ -363,8 +363,8 @@ class ProductDisplayTest {
     @DisplayName("공개 시작: 한 스타일 실패(원천 JSON 오류)는 그 스타일만 되돌리고 다른 스타일은 공개")
     void failureIsolated() {
         // 스타일 4도 공개 전으로 만들고 제조국 JSON을 목록이 아닌 값으로
-        List<Map<String, Object>> s4 = jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
-        jdbc.update("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
+        List<Map<String, Object>> s4 = jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
+        jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
         jdbc.update("UPDATE PRD_STYLE SET FIRST_DISPLAYED_AT = NULL WHERE STYLE_ID = 4");
         jdbc.update("UPDATE PRD_STYLE_CONTENT SET MANUFACTURING_COUNTRY_JSON = '{\"x\": 1}' WHERE STYLE_ID = 4");
         try {
@@ -373,9 +373,9 @@ class ProductDisplayTest {
             assertThat(run.failureCnt).isEqualTo(1);
             assertThat(style().get("FIRST_DISPLAYED_AT")).isEqualTo(NOW);
             assertThat(jdbc.queryForObject("SELECT FIRST_DISPLAYED_AT FROM PRD_STYLE WHERE STYLE_ID = 4", LocalDateTime.class)).isNull();
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4", Integer.class)).isZero();
         } finally {
-            jdbc.update("DELETE FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
+            jdbc.update("DELETE FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 4");
             reinsert(s4);
         }
     }
@@ -410,10 +410,10 @@ class ProductDisplayTest {
         jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_COLOR_ID = ?", COLOR);
         batch.startDisplay();                       // 스타일만 공개
         clock.set(NOW.plusMinutes(5));
-        long v = ((Number) color().get("ROW_VERSION_NO")).longValue();
+        long v = ((Number) color().get("ROW_VER")).longValue();
         parallel(() -> as(MD, () -> display.setColorDisplay(COLOR, true, v)), () -> batch.startDisplay());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_COLOR_ID = ? AND SKU_ID IS NULL"
-                + " AND DISPLAY_CONTENT_TYPE_CD = 'PRODUCT_NAME' AND DISPLAY_CONTENT_HIST_ID > ?", Integer.class, COLOR, maxDch)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_COLOR_ID = ? AND SKU_ID IS NULL"
+                + " AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'PRODUCT_NAME' AND STYLE_DISPLAY_CONTENT_HIST_ID > ?", Integer.class, COLOR, maxDch)).isEqualTo(1);
         assertThat(color().get("FIRST_DISPLAYED_AT")).isNotNull();
     }
 
@@ -438,7 +438,7 @@ class ProductDisplayTest {
         for (Map<String, Object> r : rows) {
             Map<String, Object> m = new LinkedHashMap<>(r);
             m.remove("DISPLAY_SCOPE_CD");
-            new SimpleJdbcInsert(jdbc).withTableName("PRD_DISPLAY_CONTENT_HIST").usingColumns(m.keySet().toArray(String[]::new)).execute(m);
+            new SimpleJdbcInsert(jdbc).withTableName("PRD_STYLE_DISPLAY_CONTENT_HIST").usingColumns(m.keySet().toArray(String[]::new)).execute(m);
         }
     }
 
@@ -471,7 +471,7 @@ class ProductDisplayTest {
     }
 
     private List<Map<String, Object>> newHist() {
-        return jdbc.queryForList("SELECT * FROM PRD_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND DISPLAY_CONTENT_HIST_ID > ? ORDER BY DISPLAY_CONTENT_HIST_ID",
+        return jdbc.queryForList("SELECT * FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = ? AND STYLE_DISPLAY_CONTENT_HIST_ID > ? ORDER BY STYLE_DISPLAY_CONTENT_HIST_ID",
                 STYLE, maxDch);
     }
 

@@ -3,7 +3,7 @@ package com.shop.delivery.service;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.domain.ShipmentRow;
-import com.shop.delivery.domain.WaybillRow;
+import com.shop.delivery.domain.ShipmentWaybillRow;
 import com.shop.delivery.mapper.DeliveryMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,12 +42,12 @@ public class DeliveryManualCheckService {
 
     @Transactional
     public LocalDateTime resolveWaybill(long waybillId, String seenReasonCd) {
-        WaybillRow w = mapper.lockWaybill(waybillId);
+        ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
         if (w == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
-        check(w.waybillManualCheckReasonCd, w.manualCheckFlaggedAt, w.manualCheckResolvedAt, seenReasonCd);
-        if ("COURIER_INTERFACE_FAILED".equals(w.waybillManualCheckReasonCd))
+        check(w.shipmentWaybillManualCheckReasonCd, w.manualCheckFlaggedAt, w.manualCheckResolvedAt, seenReasonCd);
+        if ("COURIER_INTERFACE_FAILED".equals(w.shipmentWaybillManualCheckReasonCd))
             throw new BusinessException(ErrorCode.MANUAL_CHECK_NOT_OPEN, "택배사 송장 취소가 끝나지 않은 예외는 닫을 수 없습니다. 취소 확정이나 송장 재발번을 다시 하면 풀립니다.");
-        w.expectStatusCd = w.waybillStatusCd;
+        w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
         w.manualCheckResolvedAt = now(w.manualCheckFlaggedAt);
         mapper.updateWaybillDelivery(w);

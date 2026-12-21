@@ -69,21 +69,21 @@ public interface RefundMapper {
 
     int nextCancelSn(@Param("paymentId") long paymentId);
 
-    void insertCancel(PaymentCancelRow row);
+    void insertCancel(PaymentRefundRow row);
 
-    void insertCancelDetail(PaymentCancelRow row);
+    void insertCancelDetail(PaymentRefundRow row);
 
-    PaymentCancelRow findCancel(@Param("paymentCancelId") long paymentCancelId);
+    PaymentRefundRow findCancel(@Param("paymentRefundId") long paymentRefundId);
 
     /** 취소 행과 상세 행을 잠근다 (결제 행 잠금 뒤) */
-    PaymentCancelRow lockCancel(@Param("paymentCancelId") long paymentCancelId);
+    PaymentRefundRow lockCancel(@Param("paymentRefundId") long paymentRefundId);
 
     /** 조건: 상태 = expectStatusCd */
-    int updateCancel(PaymentCancelRow row);
+    int updateCancel(PaymentRefundRow row);
 
-    int updateCancelDetail(PaymentCancelRow row);
+    int updateCancelDetail(PaymentRefundRow row);
 
-    List<PaymentCancelRow> findCancelsOfRefund(@Param("refundRequestId") long refundRequestId);
+    List<PaymentRefundRow> findCancelsOfRefund(@Param("refundRequestId") long refundRequestId);
 
     /** 다음 조회 예정이 지난 취소 행 (IX_PAY_PAYMENT_CANCEL_NEXT_INQUIRY_AT) */
     List<Long> findCancelInquiryDue(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
@@ -91,10 +91,10 @@ public interface RefundMapper {
     /** 재시도 예정이 지난 실패 행 (IX_PAY_PAYMENT_CANCEL_NEXT_RETRY_AT) */
     List<Long> findCancelRetryDue(@Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
 
-    int resolveCancelManual(@Param("paymentCancelId") long paymentCancelId, @Param("at") java.time.LocalDateTime at,
+    int resolveCancelManual(@Param("paymentRefundId") long paymentRefundId, @Param("at") java.time.LocalDateTime at,
                             @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
 
-    int reopenCancelManual(@Param("paymentCancelId") long paymentCancelId, @Param("reasonCd") String reasonCd,
+    int reopenCancelManual(@Param("paymentRefundId") long paymentRefundId, @Param("reasonCd") String reasonCd,
                            @Param("row") com.shop.common.persistence.Audited row);
 
     int countOpenExceptionCancels(@Param("refundRequestId") long refundRequestId);

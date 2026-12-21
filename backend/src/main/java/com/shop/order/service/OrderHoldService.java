@@ -33,7 +33,7 @@ public class OrderHoldService {
     /** 보류 사유 (주문 OC-72 A 값 목록) */
     public static final Set<String> HOLD_REASONS = Set.of("RESALE_SUSPECTED", "PAYMENT_REVIEW", "ADDRESS_CHECK", "CUSTOMER_REQUEST", "OTHER");
     /** 관리자가 고르는 해제 사유. 자동 해제 ORDER_CLOSED는 받지 않는다 (IM-409 A) */
-    public static final Set<String> RELEASE_REASONS = Set.of("REVIEW_CLEARED", "CUSTOMER_WITHDRAWN", "OTHER");
+    public static final Set<String> RELEASE_REASONS = Set.of("REVIEW_CLEARED", "CUSTOMER_REQUEST_REVOKED", "OTHER");
     private static final Set<String> BEFORE_SHIP = Set.of("PAID", "SHIPMENT_REQUESTED");
     /** 처리 기록 요청자 (관리자 API라 선물 받는 사람·시스템은 받지 않음, IM-455 A) */
     public static final Set<String> REQUESTERS = Set.of("ORDERER", "RECIPIENT", "ADMIN");
@@ -43,7 +43,7 @@ public class OrderHoldService {
     public static final Set<String> IDENTITY_METHODS = Set.of("ORDER_INFO_MATCH", "NONE");
 
     /** 처리 기록의 요청자·접수 경로·본인 확인 (IM-455 A) */
-    public record Requester(String requesterTypeCd, String requestChannelCd, String identityCheckMethodCd) {}
+    public record Requester(String requesterTypeCd, String requestChannelCd, String requesterVerificationMethodCd) {}
 
     /** 처리 결과: 관리자 작업 로그에 쓸 값 */
     public record Done(long orderId, int shipmentRequestCnt, List<String> changedItems) {}
@@ -79,7 +79,7 @@ public class OrderHoldService {
         List<OrderShipmentItem> items = mapper.lockShipmentItems(o.orderId);
         if (items.stream().noneMatch(i -> BEFORE_SHIP.contains(i.orderItemStatusCd)))
             throw new BusinessException(ErrorCode.ORDER_NOT_HOLDABLE, "결제가 끝났고 출고 전 상품이 남은 주문만 보류할 수 있습니다. 지금 " + o.orderStatusCd);
-        if (mapper.holdOrder(o.orderId, o.rowVersionNo, reasonCd, new Audited() {}) == 0)
+        if (mapper.holdOrder(o.orderId, o.rowVer, reasonCd, new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
         records.hold(o.orderId, reasonCd, memo, rq.requesterTypeCd(), rq.requestChannelCd(), now());
         return new Done(o.orderId, warehouse.holdForOrder(o.orderId), List.of());
@@ -93,7 +93,7 @@ public class OrderHoldService {
     void holdByResaleCheck(long orderId, String memo) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o.holdActive) return;
-        if (mapper.holdOrder(o.orderId, o.rowVersionNo, "RESALE_SUSPECTED", new Audited() {}) == 0)
+        if (mapper.holdOrder(o.orderId, o.rowVer, "RESALE_SUSPECTED", new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
         records.hold(o.orderId, "RESALE_SUSPECTED", memo, "SYSTEM", "INTERNAL", now());
         warehouse.holdForOrder(o.orderId);
@@ -108,7 +108,7 @@ public class OrderHoldService {
         OrderShipmentOrder o = lock(orderNo, rowVersion);
         if (!o.holdActive) throw new BusinessException(ErrorCode.ORDER_NOT_HELD, "보류 중인 주문이 아닙니다.");
         String holdReasonCd = records.activeHoldReasonCd(o.orderId);
-        if (mapper.releaseOrderHold(o.orderId, o.rowVersionNo, reasonCd, adminId, new Audited() {}) == 0)
+        if (mapper.releaseOrderHold(o.orderId, o.rowVer, reasonCd, adminId, new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
         records.release(o.orderId, holdReasonCd, reasonCd, memo, rq.requesterTypeCd(), rq.requestChannelCd(), now());
         return new Done(o.orderId, warehouse.releaseOrderHold(o.orderId, reasonCd), List.of());
@@ -132,9 +132,9 @@ public class OrderHoldService {
         List<String> changed = changed(before, d);
         if (changed.isEmpty()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "바뀐 배송지 항목이 없습니다.");
         mapper.updateDeliveryAddress(d);
-        if (mapper.touchOrder(o.orderId, o.rowVersionNo, new Audited() {}) == 0)
+        if (mapper.touchOrder(o.orderId, o.rowVer, new Audited() {}) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다.");
-        records.address(o.orderId, before, d, changed, memo, rq.requesterTypeCd(), rq.requestChannelCd(), rq.identityCheckMethodCd(), now());
+        records.address(o.orderId, before, d, changed, memo, rq.requesterTypeCd(), rq.requestChannelCd(), rq.requesterVerificationMethodCd(), now());
         return new Done(o.orderId, 0, changed);
     }
 
@@ -142,7 +142,7 @@ public class OrderHoldService {
         Long orderId = mapper.findOrderIdByNo(orderNo);
         if (orderId == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
-        if (o.rowVersionNo != rowVersion)
+        if (o.rowVer != rowVersion)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문이 다른 처리에서 바뀌었습니다. 화면을 다시 불러오세요.");
         return o;
     }
@@ -152,18 +152,18 @@ public class OrderHoldService {
         String t = who == null || who.requesterTypeCd() == null ? "ADMIN" : who.requesterTypeCd();
         String c = who == null || who.requestChannelCd() == null ? "INTERNAL" : who.requestChannelCd();
         check(t, c);
-        if (who != null && who.identityCheckMethodCd() != null)
+        if (who != null && who.requesterVerificationMethodCd() != null)
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "보류·해제에는 본인 확인 방법을 받지 않습니다.");
         return new Requester(t, c, null);
     }
 
     /** 배송지 변경: 요청자·접수 경로·본인 확인 방법 모두 필수 (IM-455 A) */
     private static Requester addressRequester(Requester who) {
-        if (who == null || who.requesterTypeCd() == null || who.requestChannelCd() == null || who.identityCheckMethodCd() == null)
+        if (who == null || who.requesterTypeCd() == null || who.requestChannelCd() == null || who.requesterVerificationMethodCd() == null)
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "배송지 변경은 요청자 유형·접수 경로·본인 확인 방법이 필요합니다.");
         check(who.requesterTypeCd(), who.requestChannelCd());
-        if (!IDENTITY_METHODS.contains(who.identityCheckMethodCd()))
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "본인 확인 방법은 ORDER_INFO_MATCH·NONE입니다: " + who.identityCheckMethodCd());
+        if (!IDENTITY_METHODS.contains(who.requesterVerificationMethodCd()))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "본인 확인 방법은 ORDER_INFO_MATCH·NONE입니다: " + who.requesterVerificationMethodCd());
         return who;
     }
 

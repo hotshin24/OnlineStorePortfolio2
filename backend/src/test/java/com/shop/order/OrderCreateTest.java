@@ -85,7 +85,7 @@ class OrderCreateTest {
     @BeforeEach
     void save() {
         maxOrderId = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT FROM INV_STOCK");
         savedSale = jdbc.queryForList("SELECT STYLE_ID, DAILY_LIMIT_QTY FROM PRD_STYLE_SALE_DETAIL");
     }
 
@@ -101,8 +101,8 @@ class OrderCreateTest {
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_SELLABLE_AT"), r.get("SOLD_OUT_AT"),
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?, STOCK_QUANTITY_CHANGED_AT = ? WHERE STOCK_ID = ?",
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"), r.get("SOLD_OUT_AT"),
                     r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> r : savedSale)
             jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET DAILY_LIMIT_QTY = ? WHERE STYLE_ID = ?", r.get("DAILY_LIMIT_QTY"), r.get("STYLE_ID"));
@@ -180,12 +180,12 @@ class OrderCreateTest {
         assertThat(((Number) o.get("PG_VAT_AMT")).longValue()).isEqualTo(351_820 / 11);
         Map<String, Object> item = jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", o.get("ORDER_ID"));
         assertThat(((Number) item.get("PRICE_HIST_ID")).longValue()).isEqualTo(1);
-        assertThat(((Number) item.get("DISPLAY_CONTENT_HIST_ID")).longValue()).isEqualTo(2);
+        assertThat(((Number) item.get("STYLE_DISPLAY_CONTENT_HIST_ID")).longValue()).isEqualTo(2);
         Map<String, Object> m = jdbc.queryForMap("SELECT * FROM ORD_MEMBER_ORDER_DETAIL WHERE ORDER_ID = ?", o.get("ORDER_ID"));
         assertThat(m.get("ORDER_GRADE_CD")).isEqualTo("PLATINUM");
         assertThat(m.get("GRADE_DISCOUNT_RESULT_CD")).isEqualTo("APPLIED");
         assertThat(jdbc.queryForObject("SELECT REMOTE_AREA_CD FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", String.class, o.get("ORDER_ID"))).isEqualTo("NONE");
-        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', NEW_STATUS_CD, ':', ORDER_ITEM_ROW_VER) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ?",
+        assertThat(jdbc.queryForObject("SELECT CONCAT(STATUS_CHANGE_REASON_CD, ':', AFTER_STATUS_CD, ':', AFTER_ORDER_ITEM_ROW_VER) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ?",
                 String.class, item.get("ORDER_ITEM_ID"))).isEqualTo("ORDER_CREATED:PAYMENT_PENDING:0");
         assertThat(jdbc.queryForObject("SELECT STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?", String.class, item.get("ORDER_ITEM_ID")))
                 .isEqualTo("RESERVED");

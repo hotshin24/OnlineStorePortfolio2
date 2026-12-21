@@ -100,14 +100,14 @@ class PriceChangeTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD,"
-                + " PRICE_WITHDRAWAL_REASON_CN, SUPERSEDED_BY_PRICE_HIST_ID");
-        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
-                + " APPROVAL_COMMENT_CN, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLIED_AT, ENDED_AT, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD,"
+                + " PRICE_REVOCATION_REASON_CN, SUPERSEDED_BY_PRICE_HIST_ID");
+        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVAL_DECIDED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
+                + " APPROVAL_COMMENT_CN, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD, PRICE_REVOCATION_REASON_CN");
         RESTORE.put("PRD_STYLE:STYLE_ID", "LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
-                + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
+                + " LOWEST_SALE_PRICE_AMT, MAX_DISPLAY_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT,"
-                + " COMPARE_BASE_PRICE_AMT, COMPARE_BASE_FROM_AT, PRICE_CACHE_UPDATED_AT");
+                + " COMPARISON_BASE_PRICE_AMT, COMPARISON_PERIOD_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_SKU:SKU_ID", "EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
@@ -130,7 +130,7 @@ class PriceChangeTest {
             String[] t = k.split(":");
             saved.put(k, jdbc.queryForList("SELECT " + t[1] + ", " + cols + updCols + " FROM " + t[0]));
         });
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 9, 12, 21)");
     }
 
@@ -146,8 +146,8 @@ class PriceChangeTest {
                 jdbc.update("UPDATE " + t[0] + " SET " + set + " WHERE " + t[1] + " = ?", args.toArray());
             }
         });
-        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, WITHDRAWN_AT = NULL, WITHDRAWN_BY_ADMIN_USER_ID = NULL,"
-                + " PRICE_WITHDRAWAL_REASON_CD = NULL, PRICE_WITHDRAWAL_REASON_CN = NULL WHERE PRICE_HIST_ID > ?", maxHist);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, REVOKED_AT = NULL, REVOKED_BY_ADMIN_USER_ID = NULL,"
+                + " PRICE_REVOCATION_REASON_CD = NULL, PRICE_REVOCATION_REASON_CN = NULL WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
@@ -155,9 +155,9 @@ class PriceChangeTest {
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?, LAST_LOGIN_FAIL_AT = ?,"
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, LAST_AUTHENTICATION_FAILED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_LOGIN_FAIL_AT"),
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -266,9 +266,9 @@ class PriceChangeTest {
         Created b = create(MD, "B", Map.of(3L, "WITHDRAW_EXISTING"), sale(3, null, 62_100, D8.plusDays(1), D12));
         assertThat(b.supersededPriceHistIds()).containsExactlyInAnyOrder(aSale, aBack);
         for (long id : List.of(aSale, aBack)) {
-            assertThat(hist(id).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("SUPERSEDED");
+            assertThat(hist(id).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("SUPERSEDED");
             assertThat(l(hist(id).get("SUPERSEDED_BY_PRICE_HIST_ID"))).isEqualTo(b.priceHistIds().getFirst());
-            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(MD);
+            assertThat(l(hist(id).get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(MD);
         }
         assertThat(l(hist(b.priceHistIds().get(1)).get("PREVIOUS_PRICE_HIST_ID"))).isEqualTo(14);
         assertThat(l(style(3).get("NEXT_SALE_PRICE_AMT"))).isEqualTo(62_100);
@@ -289,7 +289,7 @@ class PriceChangeTest {
         assertThat(approval(c.requestNo())).isEqualTo("PENDING");
         // MD가 할인 근거 변경으로 철회
         as(MD, () -> prices.withdrawRequest(MD, c.requestNo(), "DISCOUNT_BASIS_CHANGED", null));
-        assertThat(hist(c.priceHistIds().getFirst()).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("DISCOUNT_BASIS_CHANGED");
+        assertThat(hist(c.priceHistIds().getFirst()).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("DISCOUNT_BASIS_CHANGED");
     }
 
     @Test
@@ -300,8 +300,8 @@ class PriceChangeTest {
         as(APPROVER, () -> prices.reject(APPROVER, c.requestNo(), "할인 폭 과다"));
         assertThat(approval(c.requestNo())).isEqualTo("REJECTED");
         for (long id : c.priceHistIds()) {
-            assertThat(hist(id).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("APPROVAL_REJECTED");
-            assertThat(l(hist(id).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
+            assertThat(hist(id).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("APPROVAL_REJECTED");
+            assertThat(l(hist(id).get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         }
         assertError(() -> as(MD, () -> prices.withdrawRequest(MD, c.requestNo(), "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
     }
@@ -312,7 +312,7 @@ class PriceChangeTest {
         Created a = create(MD, "특가", sale(3, null, 55_200, D8, D10));
         assertError(() -> as(MD, () -> prices.withdrawRow(MD, a.priceHistIds().get(1), "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
         as(MD, () -> prices.withdrawRow(MD, a.priceHistIds().get(0), "PLAN_CHANGED", null));
-        assertThat(hist(a.priceHistIds().get(1)).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("PLAN_CHANGED");
+        assertThat(hist(a.priceHistIds().get(1)).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("PLAN_CHANGED");
         assertThat(style(3).get("NEXT_SALE_PRICE_AMT")).isNull();
 
         Created list = create(MD, "정가 인상", new Line("LIST_PRICE", 5L, null, null, won(39_000), D8, null, "PRICE_INCREASE"));
@@ -324,8 +324,8 @@ class PriceChangeTest {
         as(MD, () -> prices.withdrawRequest(MD, s.requestNo(), "INPUT_ERROR", null));
         as(MD, () -> prices.withdrawRequest(MD, list.requestNo(), "OTHER", "정가 동결"));
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", list.requestNo());
-        assertThat(r.get("PRICE_WITHDRAWAL_REASON_CN")).isEqualTo("정가 동결");
-        assertThat(l(r.get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(MD);
+        assertThat(r.get("PRICE_REVOCATION_REASON_CN")).isEqualTo("정가 동결");
+        assertThat(l(r.get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(MD);
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-157 A)
@@ -413,7 +413,7 @@ class PriceChangeTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : ADMINS)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = """
                 {"title": "파자마 4 시즌오프", "lines": [{"priceRowTypeCd": "SALE_PRICE", "styleId": 4, "amount": 23000,

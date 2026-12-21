@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.common.time.CalendarMapper">
 
-    <!-- ${column}은 BusinessCalendar.Kind의 고정 값(BUSINESS_DAY_YN, SHIPPING_WORK_YN, CARRIER_PICKUP_YN)만 들어온다 -->
+    <!-- ${column}은 BusinessCalendar.Kind의 고정 값(BUSINESS_DAY_YN, SHIPMENT_WORK_YN, COURIER_PICKUP_YN)만 들어온다 -->
     <select id="findBetween" resultType="map">
         SELECT CALENDAR_DT AS calendarDt, ${column} AS openYn
           FROM SYS_BUSINESS_CALENDAR

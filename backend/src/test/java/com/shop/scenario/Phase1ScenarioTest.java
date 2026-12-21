@@ -127,7 +127,7 @@ class Phase1ScenarioTest {
     void prepareShop() {
         clock.set(day(7, 10, 0));
         String hash = passwords.encode(ADMIN_PW);
-        ADMIN_IDS.forEach((loginId, id) -> assertThat(jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0"
+        ADMIN_IDS.forEach((loginId, id) -> assertThat(jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0"
                 + " WHERE ADMIN_USER_ID = ? AND LOGIN_ID = ?", hash, cipher.encrypt(adminPhone(id)), id, loginId)).isEqualTo(1));
 
         // 1-2 등록: 품번 발번, 컬러, SKU, 상세 콘텐츠, 검수 요청
@@ -136,11 +136,11 @@ class Phase1ScenarioTest {
         styleNo = style.get("styleNo").asString();
         long colorId = admin(MD, "POST", "/styles/" + styleId + "/colors", Map.of("colorId", 3, "colorDisplayNm", "네이비"), 201).get("id").asLong();
         skuId = admin(MD, "POST", "/style-colors/" + colorId + "/skus", Map.of("sizeCd", "M"), 201).get("id").asLong();
-        long v = admin(MD, "POST", "/styles/" + styleId + "/stage", Map.of("rowVersionNo", 0, "styleStageCd", "SALES_REGISTRATION"), 200).get("rowVersionNo").asLong();
-        v = admin(MD, "PUT", "/styles/" + styleId + "/basic", basic(v, day(7, 12, 0)), 200).get("rowVersionNo").asLong();
-        admin(MD, "PUT", "/styles/" + styleId + "/content", Map.of("rowVersionNo", 0, "manufacturerNm", "(주)모노웨이브", "manufacturingCountry", List.of("KR"),
+        long v = admin(MD, "POST", "/styles/" + styleId + "/stage", Map.of("rowVer", 0, "styleStageCd", "SALES_REGISTRATION"), 200).get("rowVer").asLong();
+        v = admin(MD, "PUT", "/styles/" + styleId + "/basic", basic(v, day(7, 12, 0)), 200).get("rowVer").asLong();
+        admin(MD, "PUT", "/styles/" + styleId + "/content", Map.of("rowVer", 0, "manufacturerNm", "(주)모노웨이브", "manufacturingCountry", List.of("KR"),
                 "itemNotice", Map.of("소재", "울 100%"), "sizeMeasurement", Map.of("M", Map.of("총장", 64)), "detailAttribute", Map.of("CLOSURE_TYPE", "BUTTON")), 200);
-        admin(MD, "POST", "/styles/" + styleId + "/inspection-request", Map.of("rowVersionNo", v), 200);
+        admin(MD, "POST", "/styles/" + styleId + "/inspection-request", Map.of("rowVer", v), 200);
 
         // 1-4 최초 가격: 요청 → 반영 배치
         List<Map<String, Object>> lines = new ArrayList<>();
@@ -174,7 +174,7 @@ class Phase1ScenarioTest {
 
     private Map<String, Object> basic(Long rowVersion, LocalDateTime saleStart) {
         Map<String, Object> b = new HashMap<>(Map.of("styleNm", "울 카디건", "categoryId", 27, "targetGenderCd", "UNISEX", "responsibleMdAdminUserId", 7));
-        if (rowVersion != null) b.put("rowVersionNo", rowVersion);
+        if (rowVersion != null) b.put("rowVer", rowVersion);
         if (saleStart != null) {
             b.put("saleStartAt", saleStart.toString());
             b.put("displayStartAt", saleStart.minusHours(1).toString());
@@ -331,7 +331,7 @@ class Phase1ScenarioTest {
         statusIs(m, o, null, "DELIVERED");
 
         clock.set(day(24, 11, 0));
-        long version = count("SELECT ROW_VERSION_NO FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId());
+        long version = count("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", o.itemId());
         JsonNode r = admin(WAREHOUSE, "POST", "/order-items/" + o.itemId() + "/withdrawal-returns", Map.of("qty", 1, "normalQty", 1, "defectiveQty", 0,
                 "receiptChannelCd", "PHONE", "receivedAt", day(23, 10, 0).toString(), "arrivedDt", "2026-12-24", "memo", "단순 변심", "rowVersion", version), 200);
         assertThat(r.get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);   // 남은 39,000원 < 50,000원 (OC-373 B)
@@ -411,7 +411,7 @@ class Phase1ScenarioTest {
         long w = ship(r, 2);
         expectedNormal -= 2;
         stockIs(0, 0);
-        long again = count("SELECT SHIPMENT_ID FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", w);
+        long again = count("SELECT SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", w);
         clock.set(day(24, 17, 0));
         admin(WAREHOUSE, "POST", "/shipments/" + again + "/shipped-at-correction", Map.of("shippedAt", day(24, 16, 30).toString(), "reasonDesc", "다음 집화에 떠남"), 204);
         assertThat(count("SELECT COUNT(*) FROM ORD_ORDER_RECORD WHERE ORDER_ID = ? AND ORDER_CHANGE_TYPE_CD = 'FULFILLMENT_TIME_CORRECTION'", o.id())).isEqualTo(1);
@@ -530,12 +530,12 @@ class Phase1ScenarioTest {
 
     /** 승인 금액과 환불 금액이 주문 상세·결제·환불 요청·PG 취소에서 모두 같음 */
     private void moneyIs(Placed o, long approved, long refunded) {
-        Map<String, Object> p = jdbc.queryForMap("SELECT PAYMENT_ID, APPROVED_AMT, CANCELED_AMT, CANCEL_PENDING_AMT FROM PAY_PAYMENT WHERE ORDER_ID = ?", o.id());
+        Map<String, Object> p = jdbc.queryForMap("SELECT PAYMENT_ID, APPROVED_AMT, PG_CANCELED_AMT, REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE ORDER_ID = ?", o.id());
         assertThat(((Number) p.get("APPROVED_AMT")).longValue()).isEqualTo(approved);
-        assertThat(((Number) p.get("CANCELED_AMT")).longValue()).as("결제 취소 누계").isEqualTo(refunded);
-        assertThat(((Number) p.get("CANCEL_PENDING_AMT")).longValue()).as("처리 중 금액").isZero();
-        assertThat(count("SELECT COALESCE(SUM(CANCEL_AMT), 0) FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID = ? AND CANCEL_PROCESS_STATUS_CD = 'COMPLETED'", p.get("PAYMENT_ID"))).as("PG 취소").isEqualTo(refunded);
-        assertThat(count("SELECT COALESCE(SUM(PG_REFUND_AMT), 0) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD = 'COMPLETED'", o.id())).as("환불 요청").isEqualTo(refunded);
+        assertThat(((Number) p.get("PG_CANCELED_AMT")).longValue()).as("결제 취소 누계").isEqualTo(refunded);
+        assertThat(((Number) p.get("REFUND_PENDING_AMT")).longValue()).as("처리 중 금액").isZero();
+        assertThat(count("SELECT COALESCE(SUM(REFUND_AMT), 0) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ? AND PAYMENT_REFUND_PROCESS_STATUS_CD = 'COMPLETED'", p.get("PAYMENT_ID"))).as("PG 취소").isEqualTo(refunded);
+        assertThat(count("SELECT COALESCE(SUM(PAYMENT_REFUND_AMT), 0) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD = 'COMPLETED'", o.id())).as("환불 요청").isEqualTo(refunded);
         assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'", o.id())).as("끝나지 않은 환불").isZero();
     }
 

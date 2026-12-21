@@ -103,7 +103,7 @@ public class AdminHomeService {
             c.put("STOCK_EXCEPTION", (long) stockExceptions.list(null, "CHECKING", scopes.contains(-1L) ? null : scopes, null, null).size());
         }
         if (perms.contains("PRD_STYLE:READ")) {
-            c.put("STYLE_INSPECTION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "INSPECTION_REQUESTED", null, null, null), 1, 1).totalCnt());
+            c.put("STYLE_INSPECTION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "REVIEW_REQUESTED", null, null, null), 1, 1).totalCnt());
             c.put("STYLE_REVISION", styles.list(adminUserId, new StyleAdminService.Search(null, null, null, "MODIFICATION_REQUESTED", null, null, null), 1, 1).totalCnt());
         }
         if (perms.contains("PRD_PRICE_CHANGE:READ"))

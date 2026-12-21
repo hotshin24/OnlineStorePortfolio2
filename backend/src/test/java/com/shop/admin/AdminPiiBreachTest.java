@@ -73,12 +73,12 @@ class AdminPiiBreachTest {
     @BeforeEach
     void admins() {
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, EMAIL_ENC, EMAIL_HASH, HASH_KEY_VER,"
-                + " LOGIN_FAIL_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 3, 7, 9)");
+                + " CONSECUTIVE_AUTHENTICATION_FAILURE_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 3, 7, 9)");
         for (long id : List.of(1L, 3L, 7L, 9L))
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     passwords.encode(ADMIN_PW), cipher.encrypt(phone(id)), id);
         jdbc.update("UPDATE SYS_VERIFICATION_CODE SET CREATED_AT = CREATED_AT - INTERVAL 2 MINUTE");
-        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ROLE_ID, ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ROLE_ID, ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
                 + " VALUES (?, 3, 8, '2026-10-01 09:00:00', 'SYSTEM', 'TEST', '2026-10-01 09:00:00')", ROLE_ROW);
         maxLogId = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_ACTION_LOG_ID), 0) FROM SYS_ADMIN_ACTION_LOG", Long.class);
     }
@@ -88,9 +88,9 @@ class AdminPiiBreachTest {
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID = ?", ROLE_ROW);
         for (Map<String, Object> a : savedAdmins)
             jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, MOBILE_PHONE_NUMBER_HASH = ?, EMAIL_ENC = ?, EMAIL_HASH = ?,"
-                            + " HASH_KEY_VER = ?, LOGIN_FAIL_CNT = ? WHERE ADMIN_USER_ID = ?",
+                            + " HASH_KEY_VER = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ? WHERE ADMIN_USER_ID = ?",
                     a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("MOBILE_PHONE_NUMBER_HASH"), a.get("EMAIL_ENC"), a.get("EMAIL_HASH"),
-                    a.get("HASH_KEY_VER"), a.get("LOGIN_FAIL_CNT"), a.get("ADMIN_USER_ID"));
+                    a.get("HASH_KEY_VER"), a.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), a.get("ADMIN_USER_ID"));
     }
 
     @Test

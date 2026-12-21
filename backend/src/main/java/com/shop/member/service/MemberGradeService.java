@@ -48,7 +48,7 @@ public class MemberGradeService {
     public record Seen(LocalDateTime gradeAppliedAt, LocalDate manualGradeEndDt) {}
 
     public record Result(long memberId, String memberNo, String previousGradeCd, String gradeCd, LocalDateTime gradeAppliedAt, String manualGradeYn,
-                         LocalDate manualGradeEndDt, String manualGradeReasonDesc, String baseGradeCd) {}
+                         LocalDate manualGradeEndDt, String manualGradeReasonCn, String baseGradeCd) {}
 
     private final MemberGradeMapper mapper;
     private final DataChangeLog changes;
@@ -71,7 +71,7 @@ public class MemberGradeService {
 
     /** 등급 상태 (관리자 12 수동 등급 쪽, IM-680 C). 원래 등급 코드를 붙인다. 이름·연락처 없음 */
     public record State(String memberNo, String memberStatusCd, String gradeCd, LocalDateTime gradeAppliedAt, String manualGradeYn,
-                        LocalDate manualGradeEndDt, String manualGradeReasonDesc, String baseGradeCd) {}
+                        LocalDate manualGradeEndDt, String manualGradeReasonCn, String baseGradeCd) {}
 
     public State state(String memberNo) {
         Current m = mapper.findByNo(memberNo == null ? "" : memberNo.strip().toUpperCase());
@@ -84,7 +84,7 @@ public class MemberGradeService {
     }
 
     private State state(Current m) {
-        return new State(m.memberNo, m.memberStatusCd, m.gradeCd, m.gradeAppliedAt, m.manualGradeYn, m.manualGradeEndDt, m.manualGradeReasonDesc,
+        return new State(m.memberNo, m.memberStatusCd, m.gradeCd, m.gradeAppliedAt, m.manualGradeYn, m.manualGradeEndDt, m.manualGradeReasonCn,
                 baseGradeCd(m.memberId, m.manualGradeYn, m.gradeId));
     }
 
@@ -109,7 +109,7 @@ public class MemberGradeService {
             Grade base = base(m, today);
             if (to.gradeOrderSn <= base.gradeOrderSn)
                 throw new BusinessException(ErrorCode.MEMBER_GRADE_INVALID, "원래 등급(" + base.gradeNm + ")보다 높은 등급만 지정할 수 있습니다.");
-            if (to.gradeId == m.gradeId && endDt.equals(m.manualGradeEndDt) && why.equals(m.manualGradeReasonDesc))
+            if (to.gradeId == m.gradeId && endDt.equals(m.manualGradeEndDt) && why.equals(m.manualGradeReasonCn))
                 throw new BusinessException(ErrorCode.MEMBER_GRADE_INVALID, "바뀐 값이 없습니다.");
             apply(m, to, "Y", endDt, why, "MANUAL", why + " (만료 " + endDt + ")", now);
             record(m, "Y", endDt, why, now);
@@ -172,7 +172,7 @@ public class MemberGradeService {
         c.gradeAppliedAt = appliedAt(m, to, now);
         c.manualGradeYn = yn;
         c.manualGradeEndDt = endDt;
-        c.manualGradeReasonDesc = reason;
+        c.manualGradeReasonCn = reason;
         mapper.updateGrade(c);
         mapper.insertHist(Hist.of(m.memberId, m.gradeId, to.gradeId, histReason, now, memo));
     }
@@ -187,7 +187,7 @@ public class MemberGradeService {
         Map<String, Object[]> ch = new LinkedHashMap<>();
         put(ch, "MANUAL_GRADE_YN", m.manualGradeYn, yn);
         put(ch, "MANUAL_GRADE_END_DT", m.manualGradeEndDt == null ? null : m.manualGradeEndDt.toString(), endDt == null ? null : endDt.toString());
-        put(ch, "MANUAL_GRADE_REASON_DESC", m.manualGradeReasonDesc, reason);
+        put(ch, "MANUAL_GRADE_REASON_CN", m.manualGradeReasonCn, reason);
         if (!ch.isEmpty()) changes.record("MBR_MEMBER", m.memberId, ch, "SCREEN", null, null, now);
     }
 

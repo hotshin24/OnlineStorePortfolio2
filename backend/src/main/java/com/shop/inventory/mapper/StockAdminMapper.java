@@ -22,7 +22,7 @@ public interface StockAdminMapper {
         public String barcodeNo;
         public List<String> saleStatuses;
         public List<String> grades;          // A, B, C
-        public boolean gradeUnrated;         // 미산정 (STOCK_GRADE_EVAL_YM NULL)
+        public boolean gradeUnrated;         // 미산정 (STOCK_GRADE_EVALUATION_YM NULL)
         public String compositionTypeCd;
         public boolean soldOut;
         public boolean availableZero;

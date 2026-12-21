@@ -110,16 +110,16 @@ class StockTransferTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
-                + " STOCK_QUANTITY_CHANGED_AT, LAST_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
+                + " STOCK_QUANTITY_CHANGED_AT, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
         // 이천 일반 주문 가능 0, 부산 정상 20 → 주문은 부산 재고로 확보
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?),"
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?),"
                 + " SOLD_OUT_AT = COALESCE(SOLD_OUT_AT, ?) WHERE STOCK_ID = ?", NOW.minusDays(30), NOW.minusHours(1), ICH_STOCK);
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_SELLABLE_AT = COALESCE(FIRST_SELLABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
                 NOW.minusDays(30), BSN_STOCK);
     }
 
@@ -132,18 +132,18 @@ class StockTransferTest {
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_STATUS_HIST_ID IS NOT NULL", maxShipment);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipment);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipment);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipment);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ? AND CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL", maxShipment);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipment);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipment);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrder);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrder);
-        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_STATUS_HIST_ID IS NOT NULL");
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ") AND AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID IS NOT NULL");
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_METHOD_DETAIL WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (" + pays + ")");
@@ -206,7 +206,7 @@ class StockTransferTest {
             assertThat(v.statusCd()).isEqualTo("PARTIALLY_RECEIVED");
         });
         assertThat(requestStatus(a.requestId())).isEqualTo("READY");
-        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CD FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1",
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CD FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1",
                 String.class, a.requestId())).isEqualTo("STOCK_SECURED");
         assertThat(as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, key)).replayed()).isTrue();
         assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, key)), ErrorCode.TRANSFER_REQUEST_KEY_REUSED);
@@ -256,7 +256,7 @@ class StockTransferTest {
                 .containsEntry("ORDER_ITEM_STATUS_CD", "CANCELED").containsEntry("CANCELED_QTY", 2).containsEntry("SUPPLY_DIFFICULTY_REASON_CD", "QUALITY_ISSUE");
         assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_PROCESS_KEY_VAL FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", String.class, b.orderId()))
                 .isEqualTo("INSPECT_SHORT:" + t.inboundPlanId() + ":");
-        assertThat(jdbc.queryForObject("SELECT INSPECTION_NORMAL_QTY_LEFT_AT_DECISION FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class,
+        assertThat(jdbc.queryForObject("SELECT BEFORE_REMAINING_INSPECTED_NORMAL_QTY FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class,
                 "INSPECT_SHORT:" + t.inboundPlanId() + ":")).isEqualTo(1);
 
         var c = as(() -> transfers.close(t.inboundPlanId()));
@@ -272,14 +272,14 @@ class StockTransferTest {
         assertError(() -> as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8))), ErrorCode.TRANSFER_DUPLICATE);
         assertError(() -> as(() -> transfers.register(SKU, BSN, BSN, 3, LocalDate.of(2026, 12, 8))), ErrorCode.TRANSFER_INPUT_INVALID);
         assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 30, LocalDate.of(2026, 12, 10), null, t.rowVer())), ErrorCode.TRANSFER_INPUT_INVALID);
-        TransferView e = as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", t.rowVer()));
+        TransferView e = as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "CARGO_SHIPMENT_DELAY", t.rowVer()));
         assertThat(e.plannedQty()).isEqualTo(25);
-        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 20, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", t.rowVer())), ErrorCode.ROW_VERSION_CONFLICT);
+        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 20, LocalDate.of(2026, 12, 10), "CARGO_SHIPMENT_DELAY", t.rowVer())), ErrorCode.ROW_VERSION_CONFLICT);
         assertError(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 21)), ErrorCode.STOCK_NOT_ENOUGH);   // 부산 판매 가능 20
         assertThat(normal(BSN_STOCK)).isEqualTo(20);
         as(() -> transfers.dispatch(t.inboundPlanId(), 5));
         assertError(() -> as(() -> transfers.dispatch(t.inboundPlanId(), 5)), ErrorCode.TRANSFER_STATE_CONFLICT);
-        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "SHIPPING_DELAY", e.rowVer() + 1)), ErrorCode.TRANSFER_STATE_CONFLICT);
+        assertError(() -> as(() -> transfers.edit(t.inboundPlanId(), 25, LocalDate.of(2026, 12, 10), "CARGO_SHIPMENT_DELAY", e.rowVer() + 1)), ErrorCode.TRANSFER_STATE_CONFLICT);
         assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 6, 0, UUID.randomUUID().toString())), ErrorCode.TRANSFER_QTY_EXCEEDED);
         assertError(() -> as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, null)), ErrorCode.TRANSFER_REQUEST_KEY_REQUIRED);
         assertError(() -> ActorContext.callAs(Actor.member(MEMBER), () -> transfers.close(t.inboundPlanId())), ErrorCode.ADMIN_ACTOR_REQUIRED);
@@ -287,7 +287,7 @@ class StockTransferTest {
         TransferView u = as(() -> transfers.register(SKU, ICH, BSN, 4, LocalDate.of(2026, 12, 9)));
         var c = as(() -> transfers.close(u.inboundPlanId()));
         assertThat(c.transfer().statusCd()).isEqualTo("CANCELED");
-        assertThat(c.transfer().closeReasonCd()).isEqualTo("PLAN_WITHDRAWN");
+        assertThat(c.transfer().closeReasonCd()).isEqualTo("PLAN_REVOKED");
         assertThat(c.transfer().canceledQty()).isEqualTo(4);
         assertThat(c.transfer().settledAt()).isNotNull();
     }
@@ -428,7 +428,7 @@ class StockTransferTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(phone(id)), id);
         String body = "{\"skuId\": 1, \"fromWarehouseId\": 2, \"toWarehouseId\": 1, \"plannedQty\": 3, \"plannedDt\": \"2026-12-08\"}";
         Login kim = login("md.kim", 7);

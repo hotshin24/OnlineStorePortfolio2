@@ -7,7 +7,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.domain.ShipmentLine;
 import com.shop.delivery.domain.ShipmentRow;
-import com.shop.delivery.domain.WaybillRow;
+import com.shop.delivery.domain.ShipmentWaybillRow;
 import com.shop.delivery.mapper.DeliveryMapper;
 import com.shop.order.domain.OrderShipmentItem;
 import com.shop.order.domain.OrderShipmentOrder;
@@ -23,7 +23,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
- * 1차 배송 완료 (IM-101 A). 택배사 추적 이벤트가 없는 1차에는 관리자가 운송장 배송 완료를 직접 넣는다 (DC-70 A, 전이표 INVOICE_ISSUED → DELIVERED).
+ * 1차 배송 완료 (IM-101 A). 택배사 추적 이벤트가 없는 1차에는 관리자가 운송장 배송 완료를 직접 넣는다 (DC-70 A, 전이표 WAYBILL_ISSUED → DELIVERED).
  * 관리자 인증 전이라 HTTP API 없이 서비스만 두고, 행위자가 관리자가 아니면 403 (IM-102 A). 운송장 1건 = 호출 1번 = 트랜잭션 1개 (IM-103 A).
  * <ul>
  *   <li>잠그는 순서: 운송장에 담긴 주문 행(ID 순) → 주문 상품 상세(주문마다 ID 순) → 출고 → 운송장 (주문 → 주문 상품 상세 → 배송, DC-159 A).
@@ -40,10 +40,10 @@ import java.util.*;
 public class DeliveryCompletionService {
 
     /** 처리 결과. done = false이면 blockedReasonCd = PURCHASE_CONFIRMED (되돌리지 않고 예외 수동 처리로 올림) */
-    public record CompletionResult(boolean done, String blockedReasonCd, String waybillStatusCd, String shipmentStatusCd,
+    public record CompletionResult(boolean done, String blockedReasonCd, String shipmentWaybillStatusCd, String shipmentStatusCd,
                                    List<Long> changedOrderItemIds) {}
 
-    /** 확인 근거·사유 문구 최대 글자 수 (MANUAL_DELIVERY_BASIS_DESC·CHANGE_REASON_DESC VARCHAR(167)) */
+    /** 확인 근거·사유 문구 최대 글자 수 (MANUAL_DELIVERY_BASIS_CN·STATUS_CHANGE_REASON_CN VARCHAR(167)) */
     private static final int DESC_MAX = 167;
 
     private final DeliveryNotices notices;
@@ -78,10 +78,10 @@ public class DeliveryCompletionService {
 
     /** 운송장에 담긴 주문들과 그 주문 상품을 잠근다. 결과는 주문 ID 순 */
     private record Locked(TreeMap<Long, OrderShipmentOrder> orders, Map<Long, List<OrderShipmentItem>> items, ShipmentRow shipment,
-                          WaybillRow waybill, List<ShipmentLine> lines) {}
+                          ShipmentWaybillRow waybill, List<ShipmentLine> lines) {}
 
     private Locked lock(long waybillId) {
-        WaybillRow w0 = mapper.findWaybill(waybillId);
+        ShipmentWaybillRow w0 = mapper.findWaybill(waybillId);
         if (w0 == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         List<ShipmentLine> lines = mapper.findWaybillOrderLines(waybillId);
         TreeMap<Long, OrderShipmentOrder> os = new TreeMap<>();
@@ -89,7 +89,7 @@ public class DeliveryCompletionService {
         for (Long orderId : new TreeSet<>(lines.stream().map(l -> l.orderId).toList())) os.put(orderId, orders.lockOrder(orderId));
         for (Long orderId : os.keySet()) items.put(orderId, orders.lockItems(orderId));
         ShipmentRow s = mapper.lockShipment(w0.shipmentId);
-        WaybillRow w = mapper.lockWaybill(waybillId);
+        ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
         return new Locked(os, items, s, w, lines);
     }
 
@@ -108,24 +108,24 @@ public class DeliveryCompletionService {
         LocalDateTime at = deliveredAt.truncatedTo(ChronoUnit.MICROS);
         Locked k = lock(waybillId);
         ShipmentRow s = k.shipment();
-        WaybillRow w = k.waybill();
-        if (!"INVOICE_ISSUED".equals(w.waybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태인 운송장만 배송 완료로 넣을 수 있습니다. 지금 " + w.waybillStatusCd);
+        ShipmentWaybillRow w = k.waybill();
+        if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태인 운송장만 배송 완료로 넣을 수 있습니다. 지금 " + w.shipmentWaybillStatusCd);
         if (!Set.of("SHIPPED", "PARTIALLY_DELIVERED").contains(s.shipmentStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "출발한 출고의 운송장만 배송 완료로 넣을 수 있습니다. 출고 상태 " + s.shipmentStatusCd);
         if (at.isBefore(s.shippedAt) || at.isAfter(now))
             throw new BusinessException(ErrorCode.DELIVERY_INPUT_INVALID, "배송 완료 일시는 출고 일시 " + s.shippedAt + " 이후, 지금 이전이어야 합니다.");
 
         // 운송장
-        w.expectStatusCd = w.waybillStatusCd;
+        w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
-        w.waybillStatusCd = "DELIVERED";
+        w.shipmentWaybillStatusCd = "DELIVERED";
         // 출고 확정 무효를 하다 끝내지 못한 송장이라도 실제로 배달됐으면 그 예외는 풀린 것이다 (구현 IM-822 A)
         if (w.carrierCancelOpen()) w.manualCheckResolvedAt = now;
         w.deliveredAt = at;
-        w.manualDeliveryBasisDesc = basis;
+        w.manualDeliveryBasisCn = basis;
         w.manualDeliveryInputAt = now;
-        w.manualDeliveryInputAdminUserId = adminId;
+        w.manualDeliveryInputByAdminUserId = adminId;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
 
         // 출고
@@ -151,7 +151,7 @@ public class DeliveryCompletionService {
         }
         // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
         notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
-        return new CompletionResult(true, null, w.waybillStatusCd, s.shipmentStatusCd, changed);
+        return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
     }
 
     // ---------------------------------------------------------------- 배송 완료 되돌림 (IM-109 A)
@@ -163,9 +163,9 @@ public class DeliveryCompletionService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         Locked k = lock(waybillId);
         ShipmentRow s = k.shipment();
-        WaybillRow w = k.waybill();
-        if (!"DELIVERED".equals(w.waybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료인 운송장만 되돌릴 수 있습니다. 지금 " + w.waybillStatusCd);
+        ShipmentWaybillRow w = k.waybill();
+        if (!"DELIVERED".equals(w.shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료인 운송장만 되돌릴 수 있습니다. 지금 " + w.shipmentWaybillStatusCd);
 
         // ① 구매 확정된 주문 상품이 있으면 되돌리지 않고 운송장 예외 수동 처리로 올린다
         boolean confirmed = k.orders().keySet().stream().anyMatch(orderId -> {
@@ -174,24 +174,24 @@ public class DeliveryCompletionService {
         });
         if (confirmed) {
             if (w.manualCheckFlaggedAt == null || w.manualCheckResolvedAt != null) {
-                w.expectStatusCd = w.waybillStatusCd;
+                w.expectStatusCd = w.shipmentWaybillStatusCd;
                 w.expectRowVer = w.rowVer;
-                w.waybillManualCheckReasonCd = "OTHER";
+                w.shipmentWaybillManualCheckReasonCd = "OTHER";
                 w.manualCheckFlaggedAt = now;
                 w.manualCheckResolvedAt = null;
                 if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
             }
-            return new CompletionResult(false, "PURCHASE_CONFIRMED", w.waybillStatusCd, s.shipmentStatusCd, List.of());
+            return new CompletionResult(false, "PURCHASE_CONFIRMED", w.shipmentWaybillStatusCd, s.shipmentStatusCd, List.of());
         }
 
         // ② 운송장: 직전 상태(1차 송장 발번), 배송 완료 일시·수기 3칸 비움
-        w.expectStatusCd = w.waybillStatusCd;
+        w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
-        w.waybillStatusCd = "INVOICE_ISSUED";
+        w.shipmentWaybillStatusCd = "WAYBILL_ISSUED";
         w.deliveredAt = null;
-        w.manualDeliveryBasisDesc = null;
+        w.manualDeliveryBasisCn = null;
         w.manualDeliveryInputAt = null;
-        w.manualDeliveryInputAdminUserId = null;
+        w.manualDeliveryInputByAdminUserId = null;
         if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
 
         // ③ 출고: 수·상태 다시 계산, 정정 행
@@ -214,7 +214,7 @@ public class DeliveryCompletionService {
                 changed.add(orderItemId);
             }
         }
-        return new CompletionResult(true, null, w.waybillStatusCd, s.shipmentStatusCd, changed);
+        return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
     }
 
     // ----------------------------------------------------------------

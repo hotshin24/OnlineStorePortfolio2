@@ -96,7 +96,7 @@ public class PgWebhookService {
         w.pgCd = pgCd;
         w.deduplicationKeyVal = sha256(String.join("|", pgCd, type, nz(paymentKey), nz(status), nz(createdAt)));
         w.deduplicationKeyRuleVer = props.webhookDedupRuleVer();
-        w.webhookEventTypeVal = PaymentService.cut(type, 50);
+        w.webhookEventTypeRawVal = PaymentService.cut(type, 50);
         w.receivedAt = now;
         w.webhookProcessingStatusCd = "RECEIVED";
         w.nextRetryAt = now;   // 첫 처리도 이 값으로 (PYC-107 A)
@@ -104,7 +104,7 @@ public class PgWebhookService {
         w.signatureVerificationResultCd = "NOT_APPLICABLE";
         w.paymentNo = orderId != null && PAYMENT_NO.matcher(orderId).matches() ? orderId : null;
         w.pgTransactionNo = paymentKey != null && paymentKey.length() <= 200 ? paymentKey : null;
-        w.pgEventStatusVal = PaymentService.cut(status, 50);
+        w.pgEventStatusRawVal = PaymentService.cut(status, 50);
         w.pgEventOccurredAt = time(createdAt);
         w.pgTransmissionIdVal = PaymentService.cut(t.transmissionId(), 200);
         w.pgRetransmissionCnt = t.retriedCount();
@@ -142,7 +142,7 @@ public class PgWebhookService {
         WebhookInboxRow w = mapper.findWebhook(id);
         w.claimedAt = claimedAt;
 
-        if (!PAYMENT_STATUS_CHANGED.equals(w.webhookEventTypeVal)) return close(ctx, w, "IGNORED", "UNSUPPORTED_EVENT", null);
+        if (!PAYMENT_STATUS_CHANGED.equals(w.webhookEventTypeRawVal)) return close(ctx, w, "IGNORED", "UNSUPPORTED_EVENT", null);
         PaymentRow p = w.paymentNo == null ? null : mapper.findByNo(w.paymentNo);
         if (p == null) return retry(ctx, w, "WAITING_MATCH", "TARGET_NOT_FOUND", "MATCH", "TARGET_NOT_FOUND");
         if (!p.pgCd.equals(w.pgCd) || (w.pgTransactionNo != null && p.pgTransactionNo != null && !w.pgTransactionNo.equals(p.pgTransactionNo)))

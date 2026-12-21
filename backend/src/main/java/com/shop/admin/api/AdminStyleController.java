@@ -68,7 +68,7 @@ public class AdminStyleController {
 
     public record StopRequest(@NotBlank String usageStopReasonCd) {}
 
-    public record BasicRequest(Long rowVersionNo, @NotBlank String styleNm, @NotNull Long categoryId, @NotBlank String targetGenderCd,
+    public record BasicRequest(Long rowVer, @NotBlank String styleNm, @NotNull Long categoryId, @NotBlank String targetGenderCd,
                                String styleOperationTypeCd, String styleCompositionTypeCd, Integer pieceQty, String taxationTypeCd,
                                Long responsibleMdAdminUserId, LocalDateTime saleStartAt, LocalDateTime saleEndAt, LocalDateTime displayStartAt,
                                String pcExposureYn, String mobileWebExposureYn, String appExposureYn) {
@@ -81,45 +81,45 @@ public class AdminStyleController {
     public record CreateRequest(@NotNull Long brandId, @NotNull Long seasonId, @NotNull @Valid BasicRequest basic, String originalStyleNo) {}
 
     /** originalStyleNo: 맨 처음 상품의 품번, 비우면 잇지 않음 (IM-837 A) */
-    public record OriginalStyleRequest(@NotNull Long rowVersionNo, String originalStyleNo) {}
+    public record OriginalStyleRequest(@NotNull Long rowVer, String originalStyleNo) {}
 
-    public record ContentRequest(@NotNull Long rowVersionNo, String manufacturerNm, String importerNm, JsonNode manufacturingCountry,
+    public record ContentRequest(@NotNull Long rowVer, String manufacturerNm, String importerNm, JsonNode manufacturingCountry,
                                  String earliestStockManufacturedYm, JsonNode itemNotice, JsonNode careSymbol, JsonNode sizeMeasurement,
-                                 String certificationTypeCd, String certificationNo, LocalDate certificationValidEndDt, String fitCd, String styleMoodCd,
+                                 String certificationTypeCd, String certificationNo, LocalDate certificationValidToDt, String fitCd, String styleMoodCd,
                                  String secondaryStyleMoodCd, String thicknessCd, String stretchCd, String sheernessCd, String liningCd,
                                  String springFallWearingYn, String summerWearingYn, String winterWearingYn, JsonNode detailAttribute,
                                  String summaryDesc, String designerNoteCn, String stylingTipCn, JsonNode tags, String metaTitleNm, String metaDesc) {}
 
-    public record SaleDetailRequest(@NotNull Long rowVersionNo, String purchaseTargetCd, String minPurchaseGradeCd, Integer perOrderLimitQty,
+    public record SaleDetailRequest(@NotNull Long rowVer, String purchaseTargetCd, String minPurchaseGradeCd, Integer perOrderLimitQty,
                                     Integer dailyLimitQty, Integer perMemberTotalLimitQty, String couponExcludedYn, String pointUseExcludedYn,
                                     String pointEarnExcludedYn, String employeeDiscountExcludedYn, String gradeDiscountExcludedYn,
-                                    String withdrawalRestrictionCd, String withdrawalRestrictionNoticeCn, String deliveryTypeCd,
+                                    String consumerWithdrawalRestrictionCd, String consumerWithdrawalRestrictionNoticeCn, String deliveryTypeCd,
                                     String bundleDeliveryYn, String boxSizeCd) {}
 
-    public record StageRequest(@NotNull Long rowVersionNo, @NotBlank String styleStageCd) {}
+    public record StageRequest(@NotNull Long rowVer, @NotBlank String styleStageCd) {}
 
-    public record VersionRequest(@NotNull Long rowVersionNo) {}
+    public record VersionRequest(@NotNull Long rowVer) {}
 
     public record CommentRequest(String comment) {}
 
     public record ReasonRequest(@NotBlank String reason) {}
 
-    public record ColorRequest(Long colorId, Long rowVersionNo, String colorDisplayNm, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+    public record ColorRequest(Long colorId, Long rowVer, String colorDisplayNm, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
                                LocalDateTime saleEndAt, LocalDateTime displayStartAt, LocalDateTime displayEndAt, String colorSwatchHexVal,
-                               String preorderYn, LocalDateTime preorderStartAt, LocalDateTime preorderEndAt, LocalDate shipmentExpectedDt,
+                               String preorderYn, LocalDateTime preorderStartAt, LocalDateTime preorderEndAt, LocalDate shipmentExpectedStartDt,
                                LocalDate shipmentExpectedEndDt, Integer fittingModelHeightCmVal, Integer fittingModelWeightKgVal, String fittingSizeCd) {
         ColorInput input() {
-            return new ColorInput(colorId, rowVersionNo, colorDisplayNm, displayYn, sortSn, saleStartAt, saleEndAt, displayStartAt, displayEndAt,
-                    colorSwatchHexVal, preorderYn, preorderStartAt, preorderEndAt, shipmentExpectedDt, shipmentExpectedEndDt,
+            return new ColorInput(colorId, rowVer, colorDisplayNm, displayYn, sortSn, saleStartAt, saleEndAt, displayStartAt, displayEndAt,
+                    colorSwatchHexVal, preorderYn, preorderStartAt, preorderEndAt, shipmentExpectedStartDt, shipmentExpectedEndDt,
                     fittingModelHeightCmVal, fittingModelWeightKgVal, fittingSizeCd);
         }
     }
 
-    public record SkuRequest(String sizeCd, Long rowVersionNo, String barcodeNo, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
-                             LocalDateTime saleEndAt, LocalDate shipmentExpectedDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
+    public record SkuRequest(String sizeCd, Long rowVer, String barcodeNo, String displayYn, Integer sortSn, LocalDateTime saleStartAt,
+                             LocalDateTime saleEndAt, LocalDate shipmentExpectedStartDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
                              String sizeNoticeCn, JsonNode sizeMeasurementOverride, String boxSizeCd, String advertisingFeedItemNo) {
         SkuInput input() {
-            return new SkuInput(sizeCd, rowVersionNo, barcodeNo, displayYn, sortSn, saleStartAt, saleEndAt, shipmentExpectedDt, shipmentExpectedEndDt,
+            return new SkuInput(sizeCd, rowVer, barcodeNo, displayYn, sortSn, saleStartAt, saleEndAt, shipmentExpectedStartDt, shipmentExpectedEndDt,
                     perOrderLimitQty, sizeNoticeCn, json(sizeMeasurementOverride), boxSizeCd, advertisingFeedItemNo);
         }
     }
@@ -166,8 +166,8 @@ public class AdminStyleController {
     public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
         long brand = styleScope(p, styleId);
         requireMd(body.responsibleMdAdminUserId(), brand);
-        if (body.rowVersionNo() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
-        return styles.updateBasic(p.adminUserId(), styleId, body.rowVersionNo(), body.basic());
+        if (body.rowVer() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
+        return styles.updateBasic(p.adminUserId(), styleId, body.rowVer(), body.basic());
     }
 
     /** 시즌을 넘겨 다시 내는 상품을 맨 처음 상품에 잇거나 끊는다 (승인 전만, IM-837 A) */
@@ -175,16 +175,16 @@ public class AdminStyleController {
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateOriginal(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody OriginalStyleRequest body) {
         styleScope(p, styleId);
-        return styles.updateOriginal(p.adminUserId(), styleId, body.rowVersionNo(), body.originalStyleNo());
+        return styles.updateOriginal(p.adminUserId(), styleId, body.rowVer(), body.originalStyleNo());
     }
 
     @PutMapping("/styles/{styleId}/content")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateContent(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ContentRequest b) {
         styleScope(p, styleId);
-        return styles.updateContent(p.adminUserId(), styleId, new ContentInput(b.rowVersionNo(), b.manufacturerNm(), b.importerNm(),
+        return styles.updateContent(p.adminUserId(), styleId, new ContentInput(b.rowVer(), b.manufacturerNm(), b.importerNm(),
                 json(b.manufacturingCountry()), b.earliestStockManufacturedYm(), json(b.itemNotice()), json(b.careSymbol()), json(b.sizeMeasurement()),
-                b.certificationTypeCd(), b.certificationNo(), b.certificationValidEndDt(), b.fitCd(), b.styleMoodCd(), b.secondaryStyleMoodCd(),
+                b.certificationTypeCd(), b.certificationNo(), b.certificationValidToDt(), b.fitCd(), b.styleMoodCd(), b.secondaryStyleMoodCd(),
                 b.thicknessCd(), b.stretchCd(), b.sheernessCd(), b.liningCd(), b.springFallWearingYn(), b.summerWearingYn(), b.winterWearingYn(),
                 json(b.detailAttribute()), b.summaryDesc(), b.designerNoteCn(), b.stylingTipCn(), json(b.tags()), b.metaTitleNm(), b.metaDesc()));
     }
@@ -193,9 +193,9 @@ public class AdminStyleController {
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved updateSaleDetail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody SaleDetailRequest b) {
         styleScope(p, styleId);
-        return styles.updateSaleDetail(p.adminUserId(), styleId, new SaleDetailInput(b.rowVersionNo(), b.purchaseTargetCd(), b.minPurchaseGradeCd(),
+        return styles.updateSaleDetail(p.adminUserId(), styleId, new SaleDetailInput(b.rowVer(), b.purchaseTargetCd(), b.minPurchaseGradeCd(),
                 b.perOrderLimitQty(), b.dailyLimitQty(), b.perMemberTotalLimitQty(), b.couponExcludedYn(), b.pointUseExcludedYn(), b.pointEarnExcludedYn(),
-                b.employeeDiscountExcludedYn(), b.gradeDiscountExcludedYn(), b.withdrawalRestrictionCd(), b.withdrawalRestrictionNoticeCn(),
+                b.employeeDiscountExcludedYn(), b.gradeDiscountExcludedYn(), b.consumerWithdrawalRestrictionCd(), b.consumerWithdrawalRestrictionNoticeCn(),
                 b.deliveryTypeCd(), b.bundleDeliveryYn(), b.boxSizeCd()));
     }
 
@@ -203,14 +203,14 @@ public class AdminStyleController {
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved stage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody StageRequest body) {
         styleScope(p, styleId);
-        return styles.changeStage(p.adminUserId(), styleId, body.rowVersionNo(), body.styleStageCd());
+        return styles.changeStage(p.adminUserId(), styleId, body.rowVer(), body.styleStageCd());
     }
 
     @PostMapping("/styles/{styleId}/inspection-request")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
     public Saved requestInspection(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody VersionRequest body) {
         styleScope(p, styleId);
-        return styles.requestInspection(p.adminUserId(), styleId, body.rowVersionNo());
+        return styles.requestInspection(p.adminUserId(), styleId, body.rowVer());
     }
 
     @PostMapping("/styles/{styleId}/approve")

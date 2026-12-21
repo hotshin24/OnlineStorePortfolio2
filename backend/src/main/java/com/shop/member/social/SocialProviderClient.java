@@ -26,15 +26,15 @@ public interface SocialProviderClient {
     record Profile(String externalId, String email, boolean emailVerified, String nickname, String profileJson, String refreshToken) {}
 
     class SocialProviderException extends RuntimeException {
-        private final String providerErrorCd;
+        private final String providerErrorRawVal;
 
-        public SocialProviderException(String providerErrorCd, String message) {
+        public SocialProviderException(String providerErrorRawVal, String message) {
             super(message);
-            this.providerErrorCd = providerErrorCd;
+            this.providerErrorRawVal = providerErrorRawVal;
         }
 
-        public String providerErrorCd() {
-            return providerErrorCd;
+        public String providerErrorRawVal() {
+            return providerErrorRawVal;
         }
     }
 }

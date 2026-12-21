@@ -92,9 +92,9 @@ public class AdminQueryService {
 
     private static final String REQ = "DLV_SHIPMENT_REQUEST";
     static final AdminExcelExporter.Sheet SHIPMENT_SHEET = new AdminExcelExporter.Sheet("DLV_SHIPMENT", "shipment_request", List.of(
-            new Col("SHIPMENT_REQUEST_ID", "출고 요청 번호"), new Col("REQUEST_REASON_CD", "요청 원인", REQ), new Col("SHIPMENT_REQUEST_STATUS_CD", "상태", REQ),
+            new Col("SHIPMENT_REQUEST_ID", "출고 요청 번호"), new Col("SHIPMENT_REQUEST_REASON_CD", "요청 원인", REQ), new Col("SHIPMENT_REQUEST_STATUS_CD", "상태", REQ),
             new Col("WAREHOUSE_NM", "창고"), new Col("ORDER_NO", "주문번호"), new Col("DELIVERY_SERVICE_TYPE_CD", "배송 서비스", REQ),
-            new Col("REQUESTED_AT", "요청 일시"), new Col("LEGAL_SHIP_DEADLINE_DT", "법정 출고 기한"), new Col("SHIP_DUE_DT", "적용 출고 기한"),
+            new Col("REQUESTED_AT", "요청 일시"), new Col("LEGAL_SHIP_DUE_DT", "법정 출고 기한"), new Col("SHIP_DUE_DT", "적용 출고 기한"),
             new Col("SHIPMENT_HOLD_REASON_CD", "보류 사유", REQ), new Col("REQUEST_QTY", "요청 수량"), new Col("SHIPPED_QTY", "출고 수량"),
             new Col("OUT_OF_STOCK_QTY", "결품 수량"), new Col("CANCELED_QTY", "취소 수량"), new Col("REMAINING_SHIP_QTY", "남은 수량"),
             new Col("TRACKING_NOS", "송장번호")));

@@ -49,12 +49,12 @@ public class AdminAccountController {
     public record CreateBody(String loginId, String employeeNo, String adminNm, String mobilePhone, String email,
                              List<RoleGrant> roles, List<ScopeGrant> scopes, String reasonCd, String reasonCn) {}
 
-    public record RoleBody(Long roleId, LocalDateTime validFromAt, LocalDateTime validToAt, String reasonCd, String reasonCn) {}
+    public record RoleBody(Long adminRoleId, LocalDateTime validFromAt, LocalDateTime validToAt, String reasonCd, String reasonCn) {}
 
     public record ScopeBody(String scopeTypeCd, String allTargetYn, Long warehouseId, Long brandId, LocalDateTime validFromAt,
                             LocalDateTime validToAt, String reasonCd, String reasonCn) {}
 
-    public record RevokeBody(String revokeReasonCd, String reasonCd, String reasonCn) {}
+    public record RevokeBody(String revocationReasonCd, String reasonCd, String reasonCn) {}
 
     /** 유효 종료 일시를 비우면 기한 없음. 유효 시작은 바꿀 때만 */
     public record PeriodBody(LocalDateTime validFromAt, LocalDateTime validToAt, String reasonCd, String reasonCn) {}
@@ -116,7 +116,7 @@ public class AdminAccountController {
     @PostMapping("/{adminUserId}/roles")
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public ResponseEntity<Granted> grantRole(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @RequestBody RoleBody b) {
-        Granted g = accounts.grantRole(p.adminUserId(), adminUserId, new RoleGrant(b.roleId(), b.validFromAt(), b.validToAt()),
+        Granted g = accounts.grantRole(p.adminUserId(), adminUserId, new RoleGrant(b.adminRoleId(), b.validFromAt(), b.validToAt()),
                 new Reason(b.reasonCd(), b.reasonCn()));
         return ResponseEntity.status(HttpStatus.CREATED).body(g);
     }
@@ -125,7 +125,7 @@ public class AdminAccountController {
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed revokeRole(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserRoleId,
                               @RequestBody RevokeBody b) {
-        return accounts.revokeRole(p.adminUserId(), adminUserId, adminUserRoleId, b.revokeReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
+        return accounts.revokeRole(p.adminUserId(), adminUserId, adminUserRoleId, b.revocationReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
     }
 
     @PutMapping("/{adminUserId}/roles/{adminUserRoleId}/period")
@@ -149,7 +149,7 @@ public class AdminAccountController {
     @AdminPermission(menu = "SYS_ADMIN_USER", action = "WRITE")
     public Changed revokeScope(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long adminUserId, @PathVariable long adminUserScopeId,
                                @RequestBody RevokeBody b) {
-        return accounts.revokeScope(p.adminUserId(), adminUserId, adminUserScopeId, b.revokeReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
+        return accounts.revokeScope(p.adminUserId(), adminUserId, adminUserScopeId, b.revocationReasonCd(), new Reason(b.reasonCd(), b.reasonCn()));
     }
 
     @PutMapping("/{adminUserId}/scopes/{adminUserScopeId}/period")

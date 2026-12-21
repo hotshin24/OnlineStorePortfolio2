@@ -32,7 +32,7 @@ public final class StyleAdminRows {
         public String mobileWebExposureYn;
         public String appExposureYn;
         public Long originalStyleId;
-        public Long rowVersionNo;
+        public Long rowVer;
     }
 
     /** 상세 콘텐츠·판매 상세를 스타일과 함께 만들 때 (PC-297 A, 박스 규격은 소분류 기본값 PC-220 A) */
@@ -53,7 +53,7 @@ public final class StyleAdminRows {
         public String sizeMeasurementJson;
         public String certificationTypeCd;
         public String certificationNo;
-        public LocalDate certificationValidEndDt;
+        public LocalDate certificationValidToDt;
         public String fitCd;
         public String styleMoodCd;
         public String secondaryStyleMoodCd;
@@ -71,7 +71,7 @@ public final class StyleAdminRows {
         public String tagJson;
         public String metaTitleNm;
         public String metaDesc;
-        public long rowVersionNo;
+        public long rowVer;
     }
 
     /** 판매 상세 (PRD_STYLE_SALE_DETAIL, 자기 행 버전 PC-296 A) */
@@ -87,12 +87,12 @@ public final class StyleAdminRows {
         public String pointEarnExcludedYn;
         public String employeeDiscountExcludedYn;
         public String gradeDiscountExcludedYn;
-        public String withdrawalRestrictionCd;
-        public String withdrawalRestrictionNoticeCn;
+        public String consumerWithdrawalRestrictionCd;
+        public String consumerWithdrawalRestrictionNoticeCn;
         public String deliveryTypeCd;
         public String bundleDeliveryYn;
         public String boxSizeCd;
-        public long rowVersionNo;
+        public long rowVer;
     }
 
     /** 스타일 컬러 (PRD_STYLE_COLOR) */
@@ -112,12 +112,12 @@ public final class StyleAdminRows {
         public String preorderYn;
         public LocalDateTime preorderStartAt;
         public LocalDateTime preorderEndAt;
-        public LocalDate shipmentExpectedDt;
+        public LocalDate shipmentExpectedStartDt;
         public LocalDate shipmentExpectedEndDt;
         public Integer fittingModelHeightCmVal;
         public Integer fittingModelWeightKgVal;
         public String fittingSizeCd;
-        public Long rowVersionNo;
+        public Long rowVer;
     }
 
     /** SKU (PRD_SKU) */
@@ -133,14 +133,14 @@ public final class StyleAdminRows {
         public LocalDateTime saleEndAt;
         public String displayYn;
         public Integer sortSn;
-        public LocalDate shipmentExpectedDt;
+        public LocalDate shipmentExpectedStartDt;
         public LocalDate shipmentExpectedEndDt;
         public Integer perOrderLimitQty;
         public String sizeNoticeCn;
         public String sizeMeasurementOverrideJson;
         public String boxSizeCd;
         public String advertisingFeedItemNo;
-        public Long rowVersionNo;
+        public Long rowVer;
     }
 
     /** 스타일 미디어 (PRD_STYLE_MEDIA, IM-197 A). 파일 칸은 등록 뒤 고치지 않는다 (PC-171 A) */
@@ -157,10 +157,10 @@ public final class StyleAdminRows {
         public String mediaUrl;
         public String originalFileNm;
         public String mimeTypeVal;
-        public Long fileByteSizeVal;
+        public Long fileSizeByteVal;
         public byte[] fileSha256Hash;
-        public Integer pixelWidthVal;
-        public Integer pixelHeightVal;
+        public Integer widthPixelVal;
+        public Integer heightPixelVal;
         public String storageObjectVersionVal;
         public LocalDateTime capturedAt;
         public String fileReviewStatusCd;
@@ -168,18 +168,18 @@ public final class StyleAdminRows {
         public Long fileReviewedByAdminUserId;
         public LocalDateTime usageStoppedAt;
         public String usageStopReasonCd;
-        public LocalDateTime usageAllowedFromAt;
-        public LocalDateTime usageAllowedUntilAt;
+        public LocalDateTime usageValidFromAt;
+        public LocalDateTime usageValidToAt;
         public String usageRightsNoteCn;
         public LocalDateTime fileRetainUntilAt;
         public Long sourceStyleMediaId;
         public String derivativeTypeCd;
-        public Long replacesStyleMediaId;
-        public Integer videoPlaySecondVal;
-        public BigDecimal videoFrameRateVal;
+        public Long replacedStyleMediaId;
+        public Integer videoDurationSecondVal;
+        public BigDecimal videoFramePerSecondVal;
         public String videoHasAudioYn;
-        public BigDecimal focalXRt;
-        public BigDecimal focalYRt;
+        public BigDecimal focalXRatioVal;
+        public BigDecimal focalYRatioVal;
         public LocalDateTime deletedAt;
     }
 
@@ -188,7 +188,7 @@ public final class StyleAdminRows {
         public long styleId;
         public String fromCd;
         public String toCd;
-        public Long rowVersionNo;
+        public Long rowVer;
         public LocalDateTime at;
     }
 
@@ -207,7 +207,7 @@ public final class StyleAdminRows {
         public BigDecimal listPriceAmt;
         public BigDecimal currentSalePriceAmt;
         public BigDecimal lowestSalePriceAmt;
-        public Long rowVersionNo;
+        public Long rowVer;
         // 검수 필수 조건 (IM-182 A)
         public String manufacturerNm;
         public String importerNm;

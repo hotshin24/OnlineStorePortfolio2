@@ -5,18 +5,18 @@
     <insert id="insertRecord" useGeneratedKeys="true" keyProperty="orderRecordId">
         INSERT INTO ORD_ORDER_RECORD (ORDER_ID, ORDER_ITEM_ID, ORDER_CHANGE_TYPE_CD, RECORDED_AT, BEFORE_VALUE_JSON, AFTER_VALUE_JSON, BEFORE_PERSONAL_VALUE_ENC,
                                       SUPERSEDED_ORDER_RECORD_ID, PAYMENT_ADJUSTMENT_AMT, BEFORE_REMOTE_AREA_CD, AFTER_REMOTE_AREA_CD,
-                                      TARGET_ORDER_RECORD_ID, PAYMENT_ID, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, IDENTITY_CHECK_METHOD_CD,
-                                      CHANGE_REASON_CD, CHANGE_REASON_CN, IMPORTANT_YN, PII_RETENTION_REASON_CD,
+                                      TARGET_ORDER_RECORD_ID, SOURCE_PAYMENT_ID, REQUESTER_TYPE_CD, REQUEST_CHANNEL_CD, REQUESTER_VERIFICATION_METHOD_CD,
+                                      CHANGE_REASON_CD, CHANGE_REASON_CN, MEMO_PINNED_YN, PII_RETENTION_REASON_CD,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{orderItemId}, #{orderChangeTypeCd}, #{recordedAt}, #{beforeValueJson}, #{afterValueJson}, #{beforePersonalValueEnc},
                 #{supersededOrderRecordId}, #{paymentAdjustmentAmt}, #{beforeRemoteAreaCd}, #{afterRemoteAreaCd},
-                #{targetOrderRecordId}, #{paymentId}, #{requesterTypeCd}, #{requestChannelCd}, #{identityCheckMethodCd},
+                #{targetOrderRecordId}, #{paymentId}, #{requesterTypeCd}, #{requestChannelCd}, #{requesterVerificationMethodCd},
                 #{changeReasonCd}, #{changeReasonCn}, 'N', 'ORDER_TRANSACTION',
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="setSelfChangeHistId">
-        UPDATE ORD_ORDER_RECORD SET ORDER_CHANGE_HIST_ID = ORDER_RECORD_ID WHERE ORDER_RECORD_ID = #{orderRecordId}
+        UPDATE ORD_ORDER_RECORD SET ADDRESS_CHANGE_ORDER_RECORD_ID = ORDER_RECORD_ID WHERE ORDER_RECORD_ID = #{orderRecordId}
     </update>
 
     <select id="findOpenHoldRecordId" resultType="java.lang.Long">
@@ -38,7 +38,7 @@
     </select>
 
     <select id="findActiveHoldReasonCd" resultType="string">
-        SELECT HOLD_REASON_CD FROM ORD_ORDER WHERE ORDER_ID = #{orderId} AND HOLD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
+        SELECT HOLD_REASON_CD FROM ORD_ORDER WHERE ORDER_ID = #{orderId} AND HELD_AT IS NOT NULL AND HOLD_RELEASED_AT IS NULL
     </select>
 
     <!-- 보유 사유는 주문 생성 때 넣은 값을 지키고, 결제 만료만 EXPIRED_ORDER로 바꾼다 (IM-457 A).
@@ -63,7 +63,7 @@
 
     <update id="setPaymentRetention">
         UPDATE PAY_PAYMENT p
-          LEFT JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_ID = p.PAYMENT_ID AND c.PII_PURGED_AT IS NULL
+          LEFT JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_ID = p.PAYMENT_ID AND c.PII_PURGED_AT IS NULL
            SET p.PII_RETENTION_BASE_DT = #{baseDt}, p.PII_RETENTION_END_DT = #{endDt},
                p.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, p.UPDATED_BY = #{row.updatedBy}, p.UPDATED_AT = #{row.updatedAt},
                c.PII_RETENTION_BASE_DT = #{baseDt}, c.PII_RETENTION_END_DT = #{endDt}
@@ -79,7 +79,7 @@
                    AND ((x.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND x.SOURCE_ROW_ID = o.ORDER_ID)
                      OR (x.SOURCE_TABLE_NM = 'ORD_ORDER_RECORD' AND x.SOURCE_ROW_ID IN (SELECT ORDER_RECORD_ID FROM ORD_ORDER_RECORD WHERE ORDER_ID = #{orderId}))
                      OR (x.SOURCE_TABLE_NM = 'PAY_PAYMENT_METHOD_DETAIL' AND x.SOURCE_ROW_ID IN (SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId}))
-                     OR (x.SOURCE_TABLE_NM = 'PAY_PAYMENT_CANCEL_DETAIL' AND x.SOURCE_ROW_ID IN (SELECT c.PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL c
+                     OR (x.SOURCE_TABLE_NM = 'PAY_PAYMENT_REFUND_DETAIL' AND x.SOURCE_ROW_ID IN (SELECT c.PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND c
                             JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = #{orderId}))
                      OR (x.ARCHIVE_REASON_CD = 'WITHDRAWN_TRANSACTION' AND x.PII_RETENTION_END_DT &lt; #{endDt}))) t ON t.PII_ARCHIVE_ID = a.PII_ARCHIVE_ID
            SET a.PII_RETENTION_BASE_DT = #{baseDt}, a.PII_RETENTION_END_DT = #{endDt},
@@ -93,13 +93,13 @@
                MAX(d.PII_RETENTION_BASE_DT) AS BASE_DT,
                MAX(d.PII_RETENTION_END_DT) AS END_DT
           FROM (SELECT DISTINCT w.SHIPMENT_ID, r.ORDER_ID
-                  FROM DLV_WAYBILL w
-                  JOIN DLV_WAYBILL_ITEM wi ON wi.WAYBILL_ID = w.WAYBILL_ID
+                  FROM DLV_SHIPMENT_WAYBILL w
+                  JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                   JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
                   JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
                  WHERE r.ORDER_ID IS NOT NULL
-                   AND w.SHIPMENT_ID IN (SELECT w2.SHIPMENT_ID FROM DLV_WAYBILL w2
-                                          JOIN DLV_WAYBILL_ITEM wi2 ON wi2.WAYBILL_ID = w2.WAYBILL_ID
+                   AND w.SHIPMENT_ID IN (SELECT w2.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL w2
+                                          JOIN DLV_SHIPMENT_WAYBILL_ITEM wi2 ON wi2.SHIPMENT_WAYBILL_ID = w2.SHIPMENT_WAYBILL_ID
                                           JOIN DLV_SHIPMENT_REQUEST_ITEM ri2 ON ri2.SHIPMENT_REQUEST_ITEM_ID = wi2.SHIPMENT_REQUEST_ITEM_ID
                                           JOIN DLV_SHIPMENT_REQUEST r2 ON r2.SHIPMENT_REQUEST_ID = ri2.SHIPMENT_REQUEST_ID
                                          WHERE r2.ORDER_ID = #{orderId})) q

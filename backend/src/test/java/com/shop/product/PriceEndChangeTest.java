@@ -99,14 +99,14 @@ class PriceEndChangeTest {
     static final Map<String, String> RESTORE = new LinkedHashMap<>();
 
     static {
-        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLY_END_AT, ORIGINAL_APPLY_END_AT, APPLY_END_CHANGE_REQUEST_ID, APPLY_END_CHANGED_AT,"
-                + " APPLIED_AT, ENDED_AT, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN, SUPERSEDED_BY_PRICE_HIST_ID");
-        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
-                + " APPROVAL_COMMENT_CN, WITHDRAWN_AT, WITHDRAWN_BY_ADMIN_USER_ID, PRICE_WITHDRAWAL_REASON_CD, PRICE_WITHDRAWAL_REASON_CN");
+        RESTORE.put("PRD_PRICE_HIST:PRICE_HIST_ID", "APPLY_END_AT, INITIAL_APPLY_END_AT, APPLY_END_CHANGE_REQUEST_ID, APPLY_END_CHANGED_AT,"
+                + " APPLIED_AT, ENDED_AT, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD, PRICE_REVOCATION_REASON_CN, SUPERSEDED_BY_PRICE_HIST_ID");
+        RESTORE.put("PRD_PRICE_CHANGE_REQUEST:PRICE_CHANGE_REQUEST_ID", "PRICE_CHANGE_APPROVAL_STATUS_CD, APPROVAL_DECIDED_BY_ADMIN_USER_ID, APPROVAL_DECIDED_AT,"
+                + " APPROVAL_COMMENT_CN, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID, PRICE_REVOCATION_REASON_CD, PRICE_REVOCATION_REASON_CN");
         RESTORE.put("PRD_STYLE:STYLE_ID", "LIST_PRICE_AMT, CURRENT_SALE_PRICE_AMT, CURRENT_DISCOUNT_RT, CURRENT_PRICE_HIST_ID, CURRENT_PRICE_APPLY_END_AT,"
-                + " LOWEST_SALE_PRICE_AMT, LOWEST_PRICE_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
+                + " LOWEST_SALE_PRICE_AMT, MAX_DISPLAY_DISCOUNT_RT, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_STYLE_COLOR:STYLE_COLOR_ID", "CURRENT_SALE_PRICE_AMT, CURRENT_PRICE_HIST_ID, NEXT_SALE_PRICE_AMT, NEXT_PRICE_APPLY_START_AT,"
-                + " COMPARE_BASE_PRICE_AMT, COMPARE_BASE_FROM_AT, PRICE_CACHE_UPDATED_AT");
+                + " COMPARISON_BASE_PRICE_AMT, COMPARISON_PERIOD_START_AT, PRICE_CACHE_UPDATED_AT");
         RESTORE.put("PRD_SKU:SKU_ID", "EXTRA_PRICE_AMT, CURRENT_EXTRA_PRICE_HIST_ID, NEXT_EXTRA_PRICE_AMT, NEXT_EXTRA_PRICE_APPLY_START_AT, EXTRA_PRICE_CACHE_UPDATED_AT");
         RESTORE.put("SYS_BATCH_JOB:BATCH_JOB_ID", "LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT");
     }
@@ -121,7 +121,7 @@ class PriceEndChangeTest {
         clock.set(NOW);
         maxHist = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
-        maxEnd = max("PRICE_END_CHANGE_ID", "PRD_PRICE_END_CHANGE");
+        maxEnd = max("PRICE_APPLY_END_CHANGE_ID", "PRD_PRICE_APPLY_END_CHANGE");
         maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
@@ -131,7 +131,7 @@ class PriceEndChangeTest {
             String[] t = k.split(":");
             saved.put(k, jdbc.queryForList("SELECT " + t[1] + ", " + cols + updCols + " FROM " + t[0]));
         });
-        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT, LAST_LOGIN_AT, LAST_LOGIN_FAIL_AT,"
+        savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 9)");
     }
 
@@ -147,11 +147,11 @@ class PriceEndChangeTest {
                 jdbc.update("UPDATE " + t[0] + " SET " + set + " WHERE " + t[1] + " = ?", args.toArray());
             }
         });
-        jdbc.update("UPDATE PRD_PRICE_END_CHANGE SET RETRY_OF_PRICE_END_CHANGE_ID = NULL WHERE PRICE_END_CHANGE_ID > ?", maxEnd);
-        jdbc.update("DELETE FROM PRD_PRICE_END_CHANGE WHERE PRICE_END_CHANGE_ID > ?", maxEnd);
-        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, WITHDRAWN_AT = NULL, WITHDRAWN_BY_ADMIN_USER_ID = NULL,"
-                + " PRICE_WITHDRAWAL_REASON_CD = NULL, PRICE_WITHDRAWAL_REASON_CN = NULL, APPLY_END_CHANGE_REQUEST_ID = NULL, APPLY_END_CHANGED_AT = NULL,"
-                + " ORIGINAL_APPLY_END_AT = NULL WHERE PRICE_HIST_ID > ?", maxHist);
+        jdbc.update("UPDATE PRD_PRICE_APPLY_END_CHANGE SET RETRY_OF_PRICE_APPLY_END_CHANGE_ID = NULL WHERE PRICE_APPLY_END_CHANGE_ID > ?", maxEnd);
+        jdbc.update("DELETE FROM PRD_PRICE_APPLY_END_CHANGE WHERE PRICE_APPLY_END_CHANGE_ID > ?", maxEnd);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, REVOKED_AT = NULL, REVOKED_BY_ADMIN_USER_ID = NULL,"
+                + " PRICE_REVOCATION_REASON_CD = NULL, PRICE_REVOCATION_REASON_CN = NULL, APPLY_END_CHANGE_REQUEST_ID = NULL, APPLY_END_CHANGED_AT = NULL,"
+                + " INITIAL_APPLY_END_AT = NULL WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ? ORDER BY PRICE_HIST_ID DESC", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
@@ -160,9 +160,9 @@ class PriceEndChangeTest {
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
         for (Map<String, Object> r : savedAdmins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_AT = ?, LAST_LOGIN_FAIL_AT = ?,"
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_LOGIN_AT = ?, LAST_AUTHENTICATION_FAILED_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
-                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_LOGIN_FAIL_AT"),
+                    r.get("PASSWORD_HASH"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_LOGIN_AT"), r.get("LAST_AUTHENTICATION_FAILED_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -182,24 +182,24 @@ class PriceEndChangeTest {
         assertThat(ext.targetPriceRowCnt()).isEqualTo(1);
         assertThat(ext.maxRequestedDiscountRt()).isEqualTo(20);
         EndChangeResult r = ext.endChanges().getFirst();
-        assertThat(r.endChangeTypeCd()).isEqualTo("EXTEND");
+        assertThat(r.applyEndChangeTypeCd()).isEqualTo("EXTEND");
         assertThat(r.statusCd()).isEqualTo("APPLIED");
-        Map<String, Object> e = endRow(r.priceEndChangeId());
+        Map<String, Object> e = endRow(r.priceApplyEndChangeId());
         assertThat(e.get("BEFORE_APPLY_END_AT")).isEqualTo(D10);
         assertThat(e.get("OVER_LIMIT_YN")).isEqualTo("N");
         assertThat(e.get("EXTENDED_MAX_DISCOUNT_RT")).isEqualTo(20);
         assertThat(l(e.get("DISCOUNT_BASIS_LIST_PRICE_HIST_ID"))).isEqualTo(13);
         assertThat(e.get("DISCOUNT_LIMIT_SOURCE_CD")).isNotNull();
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
-        assertThat(hist(special).get("ORIGINAL_APPLY_END_AT")).isEqualTo(D10);
+        assertThat(hist(special).get("INITIAL_APPLY_END_AT")).isEqualTo(D10);
         assertThat(l(hist(special).get("APPLY_END_CHANGE_REQUEST_ID"))).isEqualTo(reqId(ext.requestNo()));
 
         Created sh = createEnd(MD, "앞당기기", null, end(special, D10.plusHours(12), "STOCK_SHORTAGE"));
-        assertThat(sh.endChanges().getFirst().endChangeTypeCd()).isEqualTo("SHORTEN");
+        assertThat(sh.endChanges().getFirst().applyEndChangeTypeCd()).isEqualTo("SHORTEN");
         assertThat(sh.endChanges().getFirst().statusCd()).isEqualTo("APPLIED");
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10.plusHours(12));
-        assertThat(hist(special).get("ORIGINAL_APPLY_END_AT")).isEqualTo(D10);   // 처음 값 그대로
-        assertThat(endRow(sh.endChanges().getFirst().priceEndChangeId()).get("EXTENDED_MAX_DISCOUNT_RT")).isNull();   // 앞당기기는 한도 검사 없음
+        assertThat(hist(special).get("INITIAL_APPLY_END_AT")).isEqualTo(D10);   // 처음 값 그대로
+        assertThat(endRow(sh.endChanges().getFirst().priceApplyEndChangeId()).get("EXTENDED_MAX_DISCOUNT_RT")).isNull();   // 앞당기기는 한도 검사 없음
 
         clock.set(D10.plusHours(12).plusMinutes(1));
         batch.applyPrices();
@@ -208,9 +208,9 @@ class PriceEndChangeTest {
 
         long open = create(MD, "종료 없는 컬러 특가", sale(5, 6L, 25_000, D12, null)).priceHistIds().getFirst();
         Created set = createEnd(MD, "종료 정하기", null, end(open, D12.plusDays(3), "CAMPAIGN_PLAN"));
-        assertThat(set.endChanges().getFirst().endChangeTypeCd()).isEqualTo("SET_END");
+        assertThat(set.endChanges().getFirst().applyEndChangeTypeCd()).isEqualTo("SET_END");
         assertThat(hist(open).get("APPLY_END_AT")).isEqualTo(D12.plusDays(3));
-        assertThat(hist(open).get("ORIGINAL_APPLY_END_AT")).isNull();
+        assertThat(hist(open).get("INITIAL_APPLY_END_AT")).isNull();
     }
 
     @Test
@@ -222,7 +222,7 @@ class PriceEndChangeTest {
         assertThat(ext.overLimitStyleCnt()).isEqualTo(1);
         assertThat(ext.maxRequestedDiscountRt()).isEqualTo(42);
         assertThat(ext.endChanges().getFirst().statusCd()).isEqualTo("PENDING");
-        assertThat(endRow(ext.endChanges().getFirst().priceEndChangeId()).get("OVER_LIMIT_YN")).isEqualTo("Y");
+        assertThat(endRow(ext.endChanges().getFirst().priceApplyEndChangeId()).get("OVER_LIMIT_YN")).isEqualTo("Y");
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
 
         Created sh = createEnd(MD, "앞당기기", null, end(special, D10.minusHours(12), "STOCK_SHORTAGE"));
@@ -234,9 +234,9 @@ class PriceEndChangeTest {
             assertThat(x.statusCd()).isEqualTo("NOT_APPLIED");
             assertThat(x.failureReasonCd()).isEqualTo("BASE_CHANGED");
         });
-        long row = ext.endChanges().getFirst().priceEndChangeId();
+        long row = ext.endChanges().getFirst().priceApplyEndChangeId();
         assertThat(endRow(row).get("OBSERVED_APPLY_END_AT")).isEqualTo(D10.minusHours(12));
-        assertThat(l(endRow(row).get("OBSERVED_END_CHANGE_REQUEST_ID"))).isEqualTo(reqId(sh.requestNo()));
+        assertThat(l(endRow(row).get("OBSERVED_APPLY_END_CHANGE_REQUEST_ID"))).isEqualTo(reqId(sh.requestNo()));
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10.minusHours(12));
         @SuppressWarnings("unchecked") List<Map<String, Object>> ends = (List<Map<String, Object>>) prices.detail(ext.requestNo()).get("endChanges");
         assertThat(ends).singleElement().satisfies(m -> {
@@ -245,8 +245,8 @@ class PriceEndChangeTest {
         });
 
         Created retry = createEnd(MD, "다시 연장", null, new EndChange(special, D12, "STOCK_CLEARANCE", null, row));
-        assertThat(l(endRow(retry.endChanges().getFirst().priceEndChangeId()).get("RETRY_OF_PRICE_END_CHANGE_ID"))).isEqualTo(row);
-        long applied = sh.endChanges().getFirst().priceEndChangeId();
+        assertThat(l(endRow(retry.endChanges().getFirst().priceApplyEndChangeId()).get("RETRY_OF_PRICE_APPLY_END_CHANGE_ID"))).isEqualTo(row);
+        long applied = sh.endChanges().getFirst().priceApplyEndChangeId();
         assertError(() -> createEnd(MD, "x", null, new EndChange(special, D12.plusDays(1), "STOCK_CLEARANCE", null, applied)), ErrorCode.PRICE_REQUEST_INVALID);
     }
 
@@ -278,7 +278,7 @@ class PriceEndChangeTest {
         assertError(() -> createEnd(MD, "x", null, end(color, D8.minusHours(1), "STOCK_SHORTAGE")), ErrorCode.PRICE_REQUEST_INVALID);
         assertError(() -> createEnd(MD, "x", null, end(color, D12, "OTHER")), ErrorCode.PRICE_REQUEST_INVALID);
         assertError(() -> createEnd(MD, "x", null, end(color, D12, "CAMPAIGN_PLAN"), end(color, D12.plusDays(1), "CAMPAIGN_PLAN")), ErrorCode.PRICE_REQUEST_INVALID);
-        assertThat(max("PRICE_END_CHANGE_ID", "PRD_PRICE_END_CHANGE")).isEqualTo(maxEnd);
+        assertThat(max("PRICE_APPLY_END_CHANGE_ID", "PRD_PRICE_APPLY_END_CHANGE")).isEqualTo(maxEnd);
     }
 
     // ---------------------------------------------------------------- 스타일 전체 특가 연장
@@ -294,7 +294,7 @@ class PriceEndChangeTest {
         Created e = createEnd(MD, "연장", null, end(special, D12, "CAMPAIGN_PLAN"));
         assertThat(e.approvalStatusCd()).isEqualTo("NOT_REQUIRED");
         EndChangeResult r = e.endChanges().getFirst();
-        assertThat(r.priceEndChangeId()).isNull();
+        assertThat(r.priceApplyEndChangeId()).isNull();
         assertThat(r.statusCd()).isEqualTo("APPLIED");
         assertThat(e.targetPriceRowCnt()).isEqualTo(1);
         assertThat(e.styles().getFirst().salePriceHistId()).isEqualTo(special);
@@ -306,10 +306,10 @@ class PriceEndChangeTest {
         assertThat(nb.get("APPLY_START_AT")).isEqualTo(D12);
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(l(nb.get("REPLACED_RESTORE_PRICE_HIST_ID"))).isEqualTo(oldBack);
-        assertThat(hist(oldBack).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("DISCOUNT_EXTENDED");
-        assertThat(l(hist(oldBack).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(MD);
+        assertThat(hist(oldBack).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("DISCOUNT_EXTENDED");
+        assertThat(l(hist(oldBack).get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(MD);
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
-        assertThat(hist(special).get("ORIGINAL_APPLY_END_AT")).isEqualTo(D10);
+        assertThat(hist(special).get("INITIAL_APPLY_END_AT")).isEqualTo(D10);
 
         assertError(() -> as(MD, () -> prices.withdrawRequest(MD, e.requestNo(), "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
         assertError(() -> as(MD, () -> prices.withdrawRow(MD, r.restorePriceHistId(), "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
@@ -336,7 +336,7 @@ class PriceEndChangeTest {
         Created e = createEnd(MD, "앞당기기", null, end(special, D10, "CAMPAIGN_PLAN"));
         assertThat(e.approvalStatusCd()).isEqualTo("NOT_REQUIRED");
         EndChangeResult r = e.endChanges().getFirst();
-        assertThat(r.endChangeTypeCd()).isEqualTo("SHORTEN");
+        assertThat(r.applyEndChangeTypeCd()).isEqualTo("SHORTEN");
         assertThat(r.statusCd()).isEqualTo("APPLIED");
         Map<String, Object> nb = hist(r.restorePriceHistId());
         assertThat(nb.get("PRICE_CHANGE_REASON_CD")).isEqualTo("RESTORE");
@@ -344,12 +344,12 @@ class PriceEndChangeTest {
         assertThat(nb.get("APPLY_START_AT")).isEqualTo(D10);
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(l(nb.get("REPLACED_RESTORE_PRICE_HIST_ID"))).isEqualTo(oldBack);
-        assertThat(hist(oldBack).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("SUPERSEDED");
+        assertThat(hist(oldBack).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("SUPERSEDED");
         assertThat(l(hist(oldBack).get("SUPERSEDED_BY_PRICE_HIST_ID"))).isEqualTo(r.restorePriceHistId());
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
-        assertThat(hist(special).get("ORIGINAL_APPLY_END_AT")).isEqualTo(D12);
+        assertThat(hist(special).get("INITIAL_APPLY_END_AT")).isEqualTo(D12);
         // 데이터 변경 로그 (SY-69 A, 구현 IM-327 A)
-        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ID = ? AND DATA_CHANGE_LOG_ID > ?",
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ROW_ID = ? AND DATA_CHANGE_LOG_ID > ?",
                 special, maxChange);
         assertThat(String.valueOf(log.get("BEFORE_VALUE_JSON"))).contains("2026-12-12");
         assertThat(String.valueOf(log.get("AFTER_VALUE_JSON"))).contains("2026-12-10");
@@ -374,7 +374,7 @@ class PriceEndChangeTest {
         batch.applyPrices();
         Created e = createEnd(MD, "처음 종료", null, end(special, D12, "CAMPAIGN_PLAN"));
         EndChangeResult r = e.endChanges().getFirst();
-        assertThat(r.endChangeTypeCd()).isEqualTo("SET_END");
+        assertThat(r.applyEndChangeTypeCd()).isEqualTo("SET_END");
         assertThat(r.statusCd()).isEqualTo("APPLIED");
         Map<String, Object> nb = hist(r.restorePriceHistId());
         assertThat(l(nb.get("SALE_PRICE_AMT"))).isEqualTo(69_000);
@@ -382,7 +382,7 @@ class PriceEndChangeTest {
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(nb.get("REPLACED_RESTORE_PRICE_HIST_ID")).isNull();
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ID = ? AND DATA_CHANGE_LOG_ID > ?",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ROW_ID = ? AND DATA_CHANGE_LOG_ID > ?",
                 Integer.class, special, maxChange)).isEqualTo(1);
         clock.set(D12.plusMinutes(1));
         batch.applyPrices();
@@ -399,7 +399,7 @@ class PriceEndChangeTest {
         assertThat(out).containsExactlyInAnyOrder("OK", "PRICE_REQUEST_INVALID");
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = 3 AND PRICE_CHANGE_REASON_CD = 'RESTORE'"
-                + " AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL AND PRICE_HIST_ID > ?", Integer.class, maxHist)).isEqualTo(1);
+                + " AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL AND PRICE_HIST_ID > ?", Integer.class, maxHist)).isEqualTo(1);
     }
 
     private String tryCreateEnd(long special) {
@@ -421,15 +421,15 @@ class PriceEndChangeTest {
         assertThat(e1.approvalStatusCd()).isEqualTo("PENDING");
         assertThat(e1.maxRequestedDiscountRt()).isEqualTo(42);
         as(APPROVER, () -> prices.reject(APPROVER, e1.requestNo(), "연장 불가"));
-        assertThat(hist(e1.endChanges().getFirst().restorePriceHistId()).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("APPROVAL_REJECTED");
-        assertThat(hist(oldBack).get("WITHDRAWN_AT")).isNull();
+        assertThat(hist(e1.endChanges().getFirst().restorePriceHistId()).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("APPROVAL_REJECTED");
+        assertThat(hist(oldBack).get("REVOKED_AT")).isNull();
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
 
         Created e2 = createEnd(MD, "연장 2", null, end(special, D12, "CAMPAIGN_PLAN"));
         Decided d = as(APPROVER, () -> prices.approve(APPROVER, e2.requestNo(), null));
         assertThat(d.endChanges()).singleElement().satisfies(x -> assertThat(x.statusCd()).isEqualTo("APPLIED"));
-        assertThat(hist(oldBack).get("PRICE_WITHDRAWAL_REASON_CD")).isEqualTo("DISCOUNT_EXTENDED");
-        assertThat(l(hist(oldBack).get("WITHDRAWN_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
+        assertThat(hist(oldBack).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("DISCOUNT_EXTENDED");
+        assertThat(l(hist(oldBack).get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(APPROVER);
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
         clock.set(D10.plusMinutes(1));
         batch.applyPrices();
@@ -447,15 +447,15 @@ class PriceEndChangeTest {
         assertThat(c.approvalStatusCd()).isEqualTo("PENDING");
         assertThat(c.targetStyleCnt()).isEqualTo(2);
         assertThat(c.overLimitStyleCnt()).isEqualTo(1);
-        long r4 = c.endChanges().get(0).priceEndChangeId(), r5 = c.endChanges().get(1).priceEndChangeId();
+        long r4 = c.endChanges().get(0).priceApplyEndChangeId(), r5 = c.endChanges().get(1).priceApplyEndChangeId();
         EndChangeWithdrawn w = as(MD, () -> prices.withdrawEndChange(MD, r5, "PLAN_CHANGED", null));
         assertThat(w.requestClosed()).isFalse();
-        assertThat(endRow(r5).get("END_CHANGE_STATUS_CD")).isEqualTo("WITHDRAWN");
+        assertThat(endRow(r5).get("APPLY_END_CHANGE_STATUS_CD")).isEqualTo("REVOKED");
         assertError(() -> as(MD, () -> prices.withdrawEndChange(MD, r5, "PLAN_CHANGED", null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
         assertError(() -> as(MD, () -> prices.withdrawEndChange(MD, r4, "DISCOUNT_EXTENDED", null)), ErrorCode.PRICE_REQUEST_INVALID);
         EndChangeWithdrawn w2 = as(MD, () -> prices.withdrawEndChange(MD, r4, "PLAN_CHANGED", null));
         assertThat(w2.requestClosed()).isTrue();
-        assertThat(jdbc.queryForObject("SELECT WITHDRAWN_AT FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", LocalDateTime.class, c.requestNo()))
+        assertThat(jdbc.queryForObject("SELECT REVOKED_AT FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", LocalDateTime.class, c.requestNo()))
                 .isNotNull();
         assertError(() -> as(APPROVER, () -> prices.approve(APPROVER, c.requestNo(), null)), ErrorCode.PRICE_REQUEST_STATE_CONFLICT);
     }
@@ -475,7 +475,7 @@ class PriceEndChangeTest {
         assertThat(st).containsExactlyInAnyOrder("APPLIED:null", "NOT_APPLIED:BASE_CHANGED");
         LocalDateTime end = (LocalDateTime) hist(special).get("APPLY_END_AT");
         assertThat(end).isIn(D12, D12.plusDays(1));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_END_CHANGE WHERE PRICE_HIST_ID = ? AND END_CHANGE_STATUS_CD = 'APPLIED'",
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_APPLY_END_CHANGE WHERE PRICE_HIST_ID = ? AND APPLY_END_CHANGE_STATUS_CD = 'APPLIED'",
                 Integer.class, special)).isEqualTo(1);
     }
 
@@ -507,9 +507,9 @@ class PriceEndChangeTest {
             ex.shutdownNow();
         }
         assertThat(approveResult).isIn("OK", "PRICE_REQUEST_STATE_CONFLICT");
-        assertThat(hist(special).get("WITHDRAWN_AT")).isNotNull();
+        assertThat(hist(special).get("REVOKED_AT")).isNotNull();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_PRICE_HIST WHERE STYLE_ID = 4 AND PRICE_CHANGE_REASON_CD = 'RESTORE'"
-                + " AND APPLIED_AT IS NULL AND WITHDRAWN_AT IS NULL AND PRICE_HIST_ID > ?", Integer.class, maxHist)).isZero();
+                + " AND APPLIED_AT IS NULL AND REVOKED_AT IS NULL AND PRICE_HIST_ID > ?", Integer.class, maxHist)).isZero();
         assertThat(style(4).get("NEXT_SALE_PRICE_AMT")).isNull();
     }
 
@@ -520,16 +520,16 @@ class PriceEndChangeTest {
     void http() throws Exception {
         long special = approvedSpecial(4, 5L, 23_000);
         String hash = passwords.encode(PW);
-        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                 hash, cipher.encrypt(phone(MD)), MD);
         Login kim = login("md.kim", MD);
         String body = "{\"title\": \"파자마 4 컬러 연장\", \"endChanges\": [{\"priceHistId\": " + special
                 + ", \"newApplyEndAt\": \"2026-12-12T00:00:00\", \"reasonCd\": \"CAMPAIGN_PLAN\"}]}";
         MvcResult r = mvc.perform(kim.with(post("/api/admin/price-change-requests")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.approvalStatusCd").value("PENDING"))
-                .andExpect(jsonPath("$.endChanges[0].endChangeTypeCd").value("EXTEND")).andReturn();
+                .andExpect(jsonPath("$.endChanges[0].applyEndChangeTypeCd").value("EXTEND")).andReturn();
         String no = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.requestNo");
-        Number id = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.endChanges[0].priceEndChangeId");
+        Number id = com.jayway.jsonpath.JsonPath.read(r.getResponse().getContentAsString(), "$.endChanges[0].priceApplyEndChangeId");
         mvc.perform(kim.with(get("/api/admin/price-change-requests/" + no)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.endChanges.length()").value(1))
                 .andExpect(jsonPath("$.endChanges[0].overLimitYn").value("Y"));
@@ -626,7 +626,7 @@ class PriceEndChangeTest {
     }
 
     private Map<String, Object> endRow(long id) {
-        return jdbc.queryForMap("SELECT * FROM PRD_PRICE_END_CHANGE WHERE PRICE_END_CHANGE_ID = ?", id);
+        return jdbc.queryForMap("SELECT * FROM PRD_PRICE_APPLY_END_CHANGE WHERE PRICE_APPLY_END_CHANGE_ID = ?", id);
     }
 
     private Map<String, Object> style(long id) {

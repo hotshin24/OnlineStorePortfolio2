@@ -95,7 +95,7 @@ class NonOrderShipmentTest {
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
         maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         stock = jdbc.queryForMap("SELECT NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, SOLD_OUT_AT, STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK WHERE STOCK_ID = ?", STOCK);
-        admins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LOGIN_FAIL_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
+        admins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
         normal(20);
     }
 
@@ -104,12 +104,12 @@ class NonOrderShipmentTest {
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT_EVENT WHERE STOCK_COMMITMENT_ID > ?", maxCommit);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ? AND (REVERSED_STOCK_LEDGER_ID IS NOT NULL OR REPOSTED_FROM_STOCK_LEDGER_ID IS NOT NULL)", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedger);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShip);
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShip);
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID > ?", maxCommit);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE CORRECTED_STATUS_HIST_ID IS NOT NULL AND SHIPMENT_ID > ?", maxShip);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID > ?", maxReq);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShip);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShip);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE CORRECTED_SHIPMENT_STATUS_HIST_ID IS NOT NULL AND SHIPMENT_ID > ?", maxShip);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID > ?", maxReq);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShip);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShip);
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShip);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID > ?", maxReq);
@@ -117,8 +117,8 @@ class NonOrderShipmentTest {
                 stock.get("NORMAL_QTY"), stock.get("RESERVED_QTY"), stock.get("ALLOCATED_QTY"), stock.get("SAFETY_STOCK_QTY"), stock.get("SOLD_OUT_AT"),
                 stock.get("STOCK_QUANTITY_CHANGED_AT"), stock.get("LAST_OUTBOUND_AT"), STOCK);
         for (Map<String, Object> a : admins)
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = ? WHERE ADMIN_USER_ID = ?",
-                    a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("LOGIN_FAIL_CNT"), a.get("ADMIN_USER_ID"));
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ? WHERE ADMIN_USER_ID = ?",
+                    a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"), a.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), a.get("ADMIN_USER_ID"));
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
@@ -282,7 +282,7 @@ class NonOrderShipmentTest {
     void http() throws Exception {
         String hash = passwords.encode(PW);
         for (long id : new long[]{7, 21, 22})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt(phone(id)), id);
         String url = "/api/admin/shipment-requests/non-order", key = UUID.randomUUID().toString();
         String body = "{\"typeCd\": \"SPONSORSHIP\", \"reasonDesc\": \"겨울 코트 협찬\", \"recipient\": {\"recipientNm\": \"김하린\", \"mobilePhone\": \"01077771234\", \"postalCode\": \"04001\","
                 + " \"roadAddr\": \"서울특별시 마포구 월드컵북로 1\", \"detailAddress\": \"302호\"}, \"lines\": [{\"skuId\": 1, \"qty\": 1}]}";
@@ -353,7 +353,7 @@ class NonOrderShipmentTest {
     }
 
     private Long declaredOf(long waybill) {
-        return jdbc.queryForObject("SELECT DECLARED_VALUE_AMT FROM DLV_WAYBILL WHERE WAYBILL_ID = ?", Long.class, waybill);
+        return jdbc.queryForObject("SELECT DECLARED_VALUE_AMT FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, waybill);
     }
 
     private String retention(long shipment) {

@@ -81,17 +81,17 @@ public class OrderCancelService {
             OrderItemShortageChange c = new OrderItemShortageChange();
             c.orderItemId = it.orderItemId;
             c.qty = it.orderQty - it.canceledQty;
-            c.previousStatusCd = it.orderItemStatusCd;
-            c.newStatusCd = "CANCELED";
-            c.rowVersionNo = it.rowVersionNo;
+            c.beforeStatusCd = it.orderItemStatusCd;
+            c.afterStatusCd = "CANCELED";
+            c.rowVer = it.rowVer;
             if (mapper.cancelItemByCustomer(c) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
-            it.rowVersionNo++;
+            it.rowVer++;
             OrderItemStatusHistRow h = new OrderItemStatusHistRow();
             h.orderItemId = it.orderItemId;
-            h.orderItemRowVer = it.rowVersionNo;
-            h.previousStatusCd = it.orderItemStatusCd;
-            h.newStatusCd = "CANCELED";
+            h.afterOrderItemRowVer = it.rowVer;
+            h.beforeStatusCd = it.orderItemStatusCd;
+            h.afterStatusCd = "CANCELED";
             h.statusChangeReasonCd = "CUSTOMER_ACTION";
             h.statusChangedAt = now;
             mapper.insertStatusHist(h);

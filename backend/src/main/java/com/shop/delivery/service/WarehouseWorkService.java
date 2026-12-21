@@ -9,8 +9,8 @@ import com.shop.common.crypto.FieldCipher;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.delivery.DeliveryProperties;
-import com.shop.delivery.carrier.CarrierClient;
-import com.shop.delivery.carrier.CarrierException;
+import com.shop.delivery.carrier.CourierClient;
+import com.shop.delivery.carrier.CourierException;
 import com.shop.delivery.carrier.WaybillIssueRequest;
 import com.shop.delivery.domain.*;
 import com.shop.delivery.mapper.DeliveryMapper;
@@ -84,7 +84,7 @@ public class WarehouseWorkService {
     private final RefundRequestService refunds;
     private final DeliveryJudge judge;
     private final DeliveryNotices notices;
-    private final CarrierClient carrier;
+    private final CourierClient carrier;
     private final FieldCipher cipher;
     private final DeliveryProperties props;
     private final TransactionTemplate tx;
@@ -100,7 +100,7 @@ public class WarehouseWorkService {
 
     public WarehouseWorkService(DeliveryMapper mapper, DeliveryHistory history, OrderShipmentSupport orders, StockShipmentService stock,
                                 StockCommitmentService commitments, RefundRequestService refunds, DeliveryJudge judge,
-                                CarrierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices,
+                                CourierClient carrier, FieldCipher cipher, DeliveryProperties props, PlatformTransactionManager tm, Clock clock, DeliveryNotices notices,
                                 BusinessCalendar calendar, ExternalVendors vendors, DeclaredValues declaredValues) {
         this.declaredValues = declaredValues;
         this.vendors = vendors;
@@ -393,7 +393,7 @@ public class WarehouseWorkService {
                 if (!String.valueOf(e.getMostSpecificCause().getMessage()).contains("UK_DLV_SHIPMENT_SHIPMENT_NO") || i + 1 >= NO_RETRY) throw e;
             }
         }
-        history.shipment(s, null, "INVOICE_ISSUED", now);
+        history.shipment(s, null, "WAYBILL_ISSUED", now);
         return s;
     }
 
@@ -431,8 +431,8 @@ public class WarehouseWorkService {
     }
 
     /** 출고 요청 원인 → 재고 원장 사유 (7-1 A) */
-    static String ledgerReason(String requestReasonCd) {
-        return switch (requestReasonCd) {
+    static String ledgerReason(String shipmentRequestReasonCd) {
+        return switch (shipmentRequestReasonCd) {
             case "ORDER" -> "SALES_SHIPMENT";
             case "NON_ORDER" -> "NON_ORDER_SHIPMENT";
             default -> "RESHIP_SHIPMENT";
@@ -495,7 +495,7 @@ public class WarehouseWorkService {
         String trackingNo;
         try {
             trackingNo = carrier.issue(p.request());
-        } catch (CarrierException e) {
+        } catch (CourierException e) {
             throw new BusinessException(ErrorCode.CARRIER_ERROR, "택배사 송장 발번에 실패했습니다: " + e.getMessage());
         }
         return tx.execute(st -> {
@@ -506,13 +506,13 @@ public class WarehouseWorkService {
             items = mapper.findRequestItemsByIds(lines.stream().map(PackLine::shipmentRequestItemId).toList());
             checkPackable(s, lines, items);
             WarehouseRow w = mapper.findWarehouse(s.warehouseId);
-            WaybillRow wb = new WaybillRow();
+            ShipmentWaybillRow wb = new ShipmentWaybillRow();
             wb.shipmentId = shipmentId;
             wb.labelAddressVer = s.deliveryAddressVer;
             wb.trackingNo = trackingNo;
             wb.externalVendorId = vendors.id(props.carrierVendorCd());   // 업체 코드 → 행 (IM-549 A)
-            wb.carrierCustomerCd = w.carrierCustomerCd;
-            wb.invoiceIssuedAt = now;
+            wb.courierCustomerCd = w.courierCustomerCd;
+            wb.waybillIssuedAt = now;
             wb.boxSizeCd = boxSizeCd;
             wb.declaredValueAmt = p.request().declaredValueAmt();
             try {
@@ -524,27 +524,27 @@ public class WarehouseWorkService {
                 if (mapper.addPackedQty(new ItemQtyChange(l.shipmentRequestItemId(), 0, l.qty(), null)) == 0)
                     throw new BusinessException(ErrorCode.PACK_QTY_EXCEEDED, "요청 상품 " + l.shipmentRequestItemId() + "에 담을 수 있는 수량을 넘습니다.");
                 WaybillItemRow wi = new WaybillItemRow();
-                wi.waybillId = wb.waybillId;
+                wi.shipmentWaybillId = wb.shipmentWaybillId;
                 wi.shipmentRequestItemId = l.shipmentRequestItemId();
                 wi.packedQty = l.qty();
                 mapper.insertWaybillItem(wi);
             }
             // 출고와 요청이 이어진 지금부터 받는 사람은 출고 행에만 둔다 (DC-234 A)
-            for (Long id : new TreeSet<>(items.stream().filter(i -> "NON_ORDER".equals(i.requestReasonCd)).map(i -> i.shipmentRequestId).toList()))
+            for (Long id : new TreeSet<>(items.stream().filter(i -> "NON_ORDER".equals(i.shipmentRequestReasonCd)).map(i -> i.shipmentRequestId).toList()))
                 mapper.clearNonOrderRecipient(id, new ShipmentRow());
             s.expectStatusCd = s.shipmentStatusCd;
             s.expectRowVer = s.rowVer;
             s.validWaybillCnt++;
             if (mapper.updateShipment(s) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고가 다른 처리에서 바뀌었습니다.");
-            return new IssuedWaybill(wb.waybillId, trackingNo);
+            return new IssuedWaybill(wb.shipmentWaybillId, trackingNo);
         });
     }
 
     /** 택배사에 보낼 발번 요청. 보내는 곳·고객 코드는 창고 행, 받는 곳은 출고 행 (재발번도 같은 모양, DC-8 A) */
     public WaybillIssueRequest issueRequest(ShipmentRow s, String key, String boxSizeCd, int itemQty, Long declaredValueAmt) {
         WarehouseRow w = mapper.findWarehouse(s.warehouseId);
-        return new WaybillIssueRequest(key, w.carrierCustomerCd, w.carrierPickupBranchCd, w.waybillSenderNm, w.postalCodeVal,
-                w.roadAddr + (w.detailAddr == null ? "" : " " + w.detailAddr), w.representativePhoneNumberVal,
+        return new WaybillIssueRequest(key, w.courierCustomerCd, w.courierPickupBranchCd, w.waybillDisplayNm, w.postalCodeVal,
+                w.roadAddr + (w.detailAddr == null ? "" : " " + w.detailAddr), w.representativePhoneNo,
                 s.recipientNm, cipher.decryptToString(s.recipientMobilePhoneNumberEnc), s.postalCodeVal,
                 s.roadAddr + " " + cipher.decryptToString(s.detailAddressEnc), boxSizeCd, itemQty, declaredValueAmt);
     }
@@ -575,12 +575,12 @@ public class WarehouseWorkService {
     public void verifyPack(long waybillId, String methodCd) {
         long adminId = requireAdmin();
         if (!PACK_METHODS.contains(methodCd)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "포장 확인 방식이 잘못됐습니다: " + methodCd);
-        WaybillRow w = mapper.lockWaybill(waybillId);
+        ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
         if (w == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
-        if (!"INVOICE_ISSUED".equals(w.waybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태의 운송장만 포장 확인합니다. 지금 " + w.waybillStatusCd);
+        if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태의 운송장만 포장 확인합니다. 지금 " + w.shipmentWaybillStatusCd);
         w.packVerifiedAt = now();
-        w.packVerifiedAdminUserId = adminId;
+        w.packVerifiedByAdminUserId = adminId;
         w.packVerificationMethodCd = methodCd;
         if (mapper.updatePackVerified(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
     }
@@ -612,19 +612,19 @@ public class WarehouseWorkService {
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "출고 요청 " + r.shipmentRequestId + "의 상태가 " + r.shipmentRequestStatusCd + "입니다.");
 
         List<ShipmentLine> lines = mapper.findShipmentLines(shipmentId);
-        List<WaybillRow> waybills = mapper.findValidWaybills(shipmentId);
+        List<ShipmentWaybillRow> waybills = mapper.findValidWaybills(shipmentId);
         // 요청 상품마다 한 줄. 원장 사유는 요청 원인으로 고른다: 주문 → 판매 출고, 출고 누락 재발송 → 재발송 출고 (7-1 A, IC-169 A)
         Map<Long, ShipLine> ship = new LinkedHashMap<>();
         for (ShipmentLine l : lines)
             ship.merge(l.shipmentRequestItemId, new ShipLine(l.shipmentRequestId, l.shipmentRequestItemId, l.orderItemId, l.skuId, l.packedQty,
-                            ledgerReason(l.requestReasonCd)),
+                            ledgerReason(l.shipmentRequestReasonCd)),
                     (a, b) -> new ShipLine(a.shipmentRequestId(), a.shipmentRequestItemId(), a.orderItemId(), a.skuId(), a.qty() + b.qty(),
                             a.ledgerReasonCd()));
         List<ShipLine> shipLines = new ArrayList<>(ship.values());
 
         String reason = null, message = null;
         if (reqs.stream().anyMatch(r -> r.activeHoldCnt > 0)) { reason = "REQUEST_HELD"; message = "보류 중인 출고 요청이 있습니다."; }
-        else if (waybills.stream().anyMatch(WaybillRow::carrierCancelOpen)) { reason = "OTHER"; message = "택배사 송장 취소를 끝내지 못한 박스가 있습니다. 재발번이나 출발 전 취소를 다시 하세요."; }
+        else if (waybills.stream().anyMatch(ShipmentWaybillRow::carrierCancelOpen)) { reason = "OTHER"; message = "택배사 송장 취소를 끝내지 못한 박스가 있습니다. 재발번이나 출발 전 취소를 다시 하세요."; }
         else if (waybills.stream().anyMatch(w -> w.packVerifiedAt == null)) { reason = "PACK_NOT_VERIFIED"; message = "포장 확인을 마치지 않은 박스가 있습니다."; }
         else if (waybills.stream().anyMatch(w -> w.labelAddressVer != s.deliveryAddressVer)) { reason = "LABEL_ADDRESS_MISMATCH"; message = "송장 배송지 버전이 출고 배송지 버전과 다른 박스가 있습니다."; }
         else if ((message = stock.mismatch(s.warehouseId, shipLines)) != null) reason = "STOCK_MISMATCH";
@@ -642,7 +642,7 @@ public class WarehouseWorkService {
         Map<Long, Long> commitments = stock.ship(shipmentId, s.warehouseId, shipLines, now);
         Map<Long, Integer> qtyByRequestItem = new TreeMap<>();
         for (ShipmentLine l : lines) {
-            mapper.setWaybillItemCommitment(new ItemQtyChange(l.waybillId, l.shipmentRequestItemId, 0, commitments.get(l.shipmentRequestItemId)));
+            mapper.setWaybillItemCommitment(new ItemQtyChange(l.shipmentWaybillId, l.shipmentRequestItemId, 0, commitments.get(l.shipmentRequestItemId)));
             qtyByRequestItem.merge(l.shipmentRequestItemId, l.packedQty, Integer::sum);
         }
         qtyByRequestItem.forEach((id, q) -> {
@@ -678,7 +678,7 @@ public class WarehouseWorkService {
         // 주문: 주문 상품 출고 요청 → 출고, 첫 출고 일시 (1-7 A, OC-257 A). 재발송 줄은 주문 상품 상태·이력을 그대로 둔다 (IM-136 A, 출고 조 11항)
         Map<Long, Map<Long, Integer>> qtyByOrder = new TreeMap<>();
         for (ShipmentLine l : lines)
-            if ("ORDER".equals(l.requestReasonCd))
+            if ("ORDER".equals(l.shipmentRequestReasonCd))
                 qtyByOrder.computeIfAbsent(l.orderId, k -> new HashMap<>()).merge(l.orderItemId, l.packedQty, Integer::sum);
         qtyByOrder.forEach((orderId, q) -> {
             List<OrderShipmentItem> items = orders.lockItems(orderId);

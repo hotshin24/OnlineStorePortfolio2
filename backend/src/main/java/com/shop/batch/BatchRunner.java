@@ -170,7 +170,7 @@ public class BatchRunner {
         } else if (run.failureCnt == 0) {
             run.batchRunStatusCd = "SUCCEEDED";
         } else {
-            run.batchRunStatusCd = run.successCnt > 0 || run.skipCnt > 0 ? "PARTIAL_FAILED" : "FAILED";
+            run.batchRunStatusCd = run.successCnt > 0 || run.skipCnt > 0 ? "PARTIALLY_FAILED" : "FAILED";
             run.errorSummaryCn = mask("실패 " + run.failureCnt + "건: " + String.join(", ", ctx.firstErrors()));
         }
         run.failedItemJson = ctx.failedItemJson();

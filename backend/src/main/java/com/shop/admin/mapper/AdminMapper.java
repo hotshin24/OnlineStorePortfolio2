@@ -22,7 +22,7 @@ public interface AdminMapper {
 
     int changePassword(AdminUserRow row);
 
-    int insertPermissionChangeHist(PermissionChangeHistRow row);
+    int insertPermissionChangeHist(AccessRightChangeHistRow row);
 
     // 세션
     int insertSession(AdminSessionRow row);

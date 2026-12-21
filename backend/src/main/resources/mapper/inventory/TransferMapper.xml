@@ -11,7 +11,7 @@
     </select>
 
     <select id="maxRoundNo" resultType="int">
-        SELECT COALESCE(MAX(INBOUND_ROUND_NO), 0) FROM INV_INBOUND_PLAN WHERE STOCK_ID = #{stockId}
+        SELECT COALESCE(MAX(INBOUND_ROUND_SN), 0) FROM INV_INBOUND_PLAN WHERE STOCK_ID = #{stockId}
     </select>
 
     <!-- 같은 경로(출발·도착 현재고)에 출발 전 이동이 있으면 중복 등록으로 본다 (요청 키 칸이 없어서, 구현 IM-290 A 반영 해석) -->
@@ -22,18 +22,18 @@
     </select>
 
     <insert id="insertPlan" useGeneratedKeys="true" keyProperty="inboundPlanId">
-        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, STOCK_ID, FROM_STOCK_ID, SKU_ID, INBOUND_ROUND_NO, INBOUND_PLAN_STATUS_CD,
-                                      PLANNED_DT, FIRST_PLANNED_DT, PLANNED_QTY, INITIAL_PLANNED_QTY, RECEIVED_QTY, TRANSFER_SHIPPED_QTY,
+        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, STOCK_ID, FROM_STOCK_ID, SKU_ID, INBOUND_ROUND_SN, INBOUND_PLAN_STATUS_CD,
+                                      PLANNED_DT, INITIAL_PLANNED_DT, PLANNED_QTY, INITIAL_PLANNED_QTY, RECEIVED_QTY, TRANSFER_SHIPPED_QTY,
                                       COMMITTED_QTY, INSPECTED_NORMAL_QTY, INSPECTED_DEFECTIVE_QTY, OWNER_ADMIN_USER_ID, OWNER_ASSIGNED_AT, ROW_VER,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES ('TRANSFER', #{stockId}, #{fromStockId}, #{skuId}, #{inboundRoundNo}, 'PLANNED',
+        VALUES ('TRANSFER', #{stockId}, #{fromStockId}, #{skuId}, #{inboundRoundSn}, 'PLANNED',
                 #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, 0, 0, 0, 0, 0, #{ownerAdminUserId}, #{ownerAssignedAt}, 0,
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <sql id="planCols">
         p.INBOUND_PLAN_ID, p.STOCK_ID, p.FROM_STOCK_ID, p.SKU_ID, ts.WAREHOUSE_ID AS TO_WAREHOUSE_ID, fs.WAREHOUSE_ID AS FROM_WAREHOUSE_ID,
-        p.INBOUND_ROUND_NO, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_CLOSE_REASON_CD, p.PLANNED_DT, p.FIRST_PLANNED_DT, p.DELAY_REASON_CD,
+        p.INBOUND_ROUND_SN, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_PLAN_CLOSE_REASON_CD, p.PLANNED_DT, p.INITIAL_PLANNED_DT, p.DELAY_REASON_CD,
         p.LAST_PLANNED_DT_CHANGED_AT, p.TRANSFER_ARRIVAL_DUE_AT, p.PLANNED_QTY, p.INITIAL_PLANNED_QTY, p.RECEIVED_QTY, p.TRANSFER_SHIPPED_QTY,
         p.COMMITTED_QTY, p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY, p.CLOSED_AT, p.UNRECEIVED_CANCELED_QTY, p.ROLLED_OVER_QTY,
         p.TRANSFER_LOST_QTY, p.QTY_SETTLED_AT, p.FIRST_RECEIVED_AT, p.LAST_RECEIVED_AT, p.INSPECTION_COMPLETED_AT, p.OWNER_ADMIN_USER_ID,
@@ -98,9 +98,9 @@
            SET RECEIVED_QTY = RECEIVED_QTY + #{normalDelta} + #{defectiveDelta},
                INSPECTED_NORMAL_QTY = INSPECTED_NORMAL_QTY + #{normalDelta},
                INSPECTED_DEFECTIVE_QTY = INSPECTED_DEFECTIVE_QTY + #{defectiveDelta},
-               INBOUND_CLOSE_REASON_CD = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED'
+               INBOUND_PLAN_CLOSE_REASON_CD = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED'
                                               THEN CASE WHEN RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN 'FULL_RECEIPT' ELSE 'TRANSFER_SHORTAGE' END
-                                              ELSE INBOUND_CLOSE_REASON_CD END,
+                                              ELSE INBOUND_PLAN_CLOSE_REASON_CD END,
                UNRECEIVED_CANCELED_QTY = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY
                                               THEN PLANNED_QTY - TRANSFER_SHIPPED_QTY ELSE UNRECEIVED_CANCELED_QTY END,
                ROLLED_OVER_QTY = CASE WHEN INBOUND_PLAN_STATUS_CD = 'COMPLETED' AND RECEIVED_QTY = TRANSFER_SHIPPED_QTY THEN 0 ELSE ROLLED_OVER_QTY END,
@@ -116,8 +116,8 @@
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY + #{normalDelta},
                DEFECTIVE_QTY = DEFECTIVE_QTY + #{defectiveDelta},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -138,7 +138,7 @@
     <update id="updatePlanClose">
         UPDATE INV_INBOUND_PLAN
            SET INBOUND_PLAN_STATUS_CD = #{inboundPlanStatusCd},
-               INBOUND_CLOSE_REASON_CD = #{inboundCloseReasonCd},
+               INBOUND_PLAN_CLOSE_REASON_CD = #{inboundPlanCloseReasonCd},
                CLOSED_AT = #{closedAt},
                COMMITTED_QTY = COMMITTED_QTY + #{committedDelta},
                UNRECEIVED_CANCELED_QTY = #{unreceivedCanceledQty},
@@ -187,8 +187,8 @@
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY - #{shipped},
                ALLOCATED_QTY = ALLOCATED_QTY - #{moved},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
                LAST_OUTBOUND_AT = #{now},
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
@@ -202,9 +202,9 @@
         UPDATE INV_STOCK
            SET NORMAL_QTY = NORMAL_QTY + #{good},
                DEFECTIVE_QTY = DEFECTIVE_QTY + #{defective},
-               FIRST_SELLABLE_AT = CASE WHEN FIRST_SELLABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_SELLABLE_AT END,
-               SOLD_OUT_AT = CASE WHEN FIRST_SELLABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
-               LAST_INBOUND_AT = #{now},
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND <include refid="orderable"/> &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND <include refid="orderable"/> &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+               LAST_PRODUCTION_INBOUND_AT = #{now},
                STOCK_QUANTITY_CHANGED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE STOCK_ID = #{stockId}
@@ -222,7 +222,7 @@
     <!-- 대체 확보: 도착 창고 행, 입고 대기 (결제 뒤 대체 행, IC-359 A). 확보 일시는 앱이 넣는다 (IM-15 A) -->
     <insert id="insertWaiting" useGeneratedKeys="true" keyProperty="stockCommitmentId">
         INSERT INTO INV_STOCK_COMMITMENT (STOCK_ID, ORDER_ITEM_ID, INBOUND_PLAN_ID, STOCK_COMMITMENT_STATUS_CD, COMMITTED_QTY, SAFETY_STOCK_USED_QTY,
-                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, WAITING_INBOUND_AT,
+                                          SHIPPED_QTY, RELEASED_QTY, COMMITTED_AT, LAST_WAITING_INBOUND_AT,
                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockId}, #{orderItemId}, #{inboundPlanId}, 'WAITING_INBOUND', #{qty}, 0, 0, 0, #{now}, #{now},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
@@ -232,7 +232,7 @@
     <update id="toOnHand">
         UPDATE INV_STOCK_COMMITMENT
            SET STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED', INBOUND_PLAN_ID = NULL,
-               FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), ALLOCATED_AT = #{now},
+               FIRST_ALLOCATED_AT = COALESCE(FIRST_ALLOCATED_AT, #{now}), LAST_ALLOCATED_AT = #{now},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_COMMITMENT_ID = #{stockCommitmentId} AND STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'
            AND INBOUND_PLAN_ID = #{inboundPlanId} AND REMAINING_COMMITTED_QTY = #{qty}
@@ -253,11 +253,11 @@
     <insert id="insertEvent" useGeneratedKeys="true" keyProperty="stockCommitmentEventId">
         INSERT INTO INV_STOCK_COMMITMENT_EVENT (STOCK_COMMITMENT_ID, STOCK_COMMITMENT_EVENT_TYPE_CD, EVENT_KEY_VAL, BEFORE_STATUS_CD, AFTER_STATUS_CD,
                                                 EVENT_QTY, BEFORE_REMAINING_COMMITTED_QTY, AFTER_REMAINING_COMMITTED_QTY, RELEASE_REASON_CD,
-                                                FROM_INBOUND_PLAN_ID, REPLACEMENT_STOCK_COMMITMENT_ID, INSPECTION_NORMAL_QTY_LEFT_AT_DECISION,
+                                                FROM_INBOUND_PLAN_ID, RELATED_STOCK_COMMITMENT_ID, BEFORE_REMAINING_INSPECTED_NORMAL_QTY,
                                                 CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{stockCommitmentId}, #{eventTypeCd}, #{eventKeyVal}, #{beforeStatusCd}, #{afterStatusCd},
                 #{eventQty}, #{beforeRemainingCommittedQty}, #{afterRemainingCommittedQty}, #{releaseReasonCd},
-                #{fromInboundPlanId}, #{replacementStockCommitmentId}, #{inspectionNormalQtyLeftAtDecision},
+                #{fromInboundPlanId}, #{relatedStockCommitmentId}, #{beforeRemainingInspectedNormalQty},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -285,8 +285,8 @@
     <!-- 이동 중 분실 정리의 현장 발견 예외 (구현 IM-287 A): 결론을 낸 뒤 만들어 바로 조정 완료 -->
     <insert id="insertAdjustedException" useGeneratedKeys="true" keyProperty="stockExceptionId">
         INSERT INTO INV_STOCK_EXCEPTION (STOCK_EXCEPTION_TYPE_CD, STOCK_ID, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, HANDLING_CN,
-                                         PROCESSED_ADMIN_USER_ID, PROCESSED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES ('FIELD_DISCOVERY', #{stockId}, 'ADJUSTED', #{detectedAt}, #{handlingCn}, #{processedAdminUserId}, #{detectedAt}, 0,
+                                         PROCESSED_BY_ADMIN_USER_ID, PROCESSED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('FIELD_DISCOVERY', #{stockId}, 'ADJUSTED', #{detectedAt}, #{handlingCn}, #{processedByAdminUserId}, #{detectedAt}, 0,
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -299,10 +299,10 @@
     <!-- 이 이동과 관련된 해제·전환 이력: 출발 때 전환(대체 확보가 이 이동), 실물 전환·양품 부족 해제(전 차수가 이 이동) -->
     <select id="eventsOf" resultType="map">
         SELECT e.STOCK_COMMITMENT_EVENT_ID, e.STOCK_COMMITMENT_ID, e.STOCK_COMMITMENT_EVENT_TYPE_CD, e.EVENT_KEY_VAL, e.BEFORE_STATUS_CD,
-               e.AFTER_STATUS_CD, e.EVENT_QTY, e.RELEASE_REASON_CD, e.REPLACEMENT_STOCK_COMMITMENT_ID, e.CREATED_AT
+               e.AFTER_STATUS_CD, e.EVENT_QTY, e.RELEASE_REASON_CD, e.RELATED_STOCK_COMMITMENT_ID, e.CREATED_AT
           FROM INV_STOCK_COMMITMENT_EVENT e
          WHERE e.FROM_INBOUND_PLAN_ID = #{planId}
-            OR e.REPLACEMENT_STOCK_COMMITMENT_ID IN (SELECT c.STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT c
+            OR e.RELATED_STOCK_COMMITMENT_ID IN (SELECT c.STOCK_COMMITMENT_ID FROM INV_STOCK_COMMITMENT c
                                                       WHERE c.INBOUND_PLAN_ID = #{planId}
                                                          OR EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT_EVENT x
                                                                      WHERE x.STOCK_COMMITMENT_ID = c.STOCK_COMMITMENT_ID AND x.FROM_INBOUND_PLAN_ID = #{planId}))

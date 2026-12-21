@@ -4,17 +4,17 @@
 <mapper namespace="com.shop.common.history.StatusHistMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="statusHistId">
-        INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
-                                     CHANGE_REASON_DESC, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{targetTableNm}, #{targetId}, #{statusColumnNm}, #{beforeStatusCd}, #{afterStatusCd}, #{statusChangeReasonCd},
-                #{changeReasonDesc}, #{changedAt}, #{sourceRefVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
+                                     STATUS_CHANGE_REASON_CN, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{targetTableNm}, #{targetRowId}, #{statusColumnNm}, #{beforeStatusCd}, #{afterStatusCd}, #{statusChangeReasonCd},
+                #{statusChangeReasonCn}, #{changedAt}, #{sourceRefVal}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="findLast" resultType="com.shop.common.history.StatusHistRow">
-        SELECT STATUS_HIST_ID, TARGET_TABLE_NM, TARGET_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
-               CHANGE_REASON_DESC, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
+        SELECT STATUS_HIST_ID, TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD,
+               STATUS_CHANGE_REASON_CN, CHANGED_AT, SOURCE_REF_VAL, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
           FROM SYS_STATUS_HIST
-         WHERE TARGET_TABLE_NM = #{table} AND TARGET_ID = #{targetId} AND STATUS_COLUMN_NM = #{column} AND AFTER_STATUS_CD = #{afterStatusCd}
+         WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{targetId} AND STATUS_COLUMN_NM = #{column} AND AFTER_STATUS_CD = #{afterStatusCd}
            AND STATUS_CHANGE_REASON_CD IS NULL
          ORDER BY CHANGED_AT DESC, STATUS_HIST_ID DESC LIMIT 1
     </select>

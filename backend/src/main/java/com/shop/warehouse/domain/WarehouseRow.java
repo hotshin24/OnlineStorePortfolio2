@@ -8,13 +8,13 @@ import java.time.LocalDateTime;
 public class WarehouseRow extends Audited {
     public long warehouseId;
     public String warehouseNm;
-    public String waybillSenderNm;
+    public String waybillDisplayNm;
     public String postalCodeVal;
     public String roadAddr;
     public String detailAddr;
-    public String representativePhoneNumberVal;
-    public String carrierCustomerCd;
-    public String carrierPickupBranchCd;
+    public String representativePhoneNo;
+    public String courierCustomerCd;
+    public String courierPickupBranchCd;
     public Long responsibleAdminUserId;
     public String useYn;
     public LocalDateTime useStatusChangedAt;

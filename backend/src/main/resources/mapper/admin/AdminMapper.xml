@@ -5,7 +5,7 @@
 
     <sql id="userCols">
         ADMIN_USER_ID, LOGIN_ID, ADMIN_NM, ADMIN_USER_STATUS_CD, LOCK_REASON_CD, STATUS_CHANGED_AT, MOBILE_PHONE_NUMBER_ENC, PASSWORD_HASH,
-        PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, LOGIN_FAIL_CNT, LAST_LOGIN_FAIL_AT, LAST_LOGIN_AT
+        PASSWORD_CHANGED_AT, PREVIOUS_PASSWORD_HASH_JSON, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_AUTHENTICATION_FAILED_AT, LAST_LOGIN_AT
     </sql>
 
     <select id="lockUserByLoginId" resultType="com.shop.admin.domain.AdminUserRow">
@@ -22,17 +22,17 @@
 
     <update id="recordFailure">
         UPDATE SYS_ADMIN_USER
-           SET LAST_LOGIN_FAIL_AT = #{now},
-               LOCK_REASON_CD = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN 'LOGIN_FAIL_EXCEEDED' ELSE LOCK_REASON_CD END,
-               STATUS_CHANGED_AT = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN #{now} ELSE STATUS_CHANGED_AT END,
-               ADMIN_USER_STATUS_CD = CASE WHEN LOGIN_FAIL_CNT + 1 &gt;= #{limit} THEN 'LOCKED' ELSE ADMIN_USER_STATUS_CD END,
-               LOGIN_FAIL_CNT = LOGIN_FAIL_CNT + 1,
+           SET LAST_AUTHENTICATION_FAILED_AT = #{now},
+               LOCK_REASON_CD = CASE WHEN CONSECUTIVE_AUTHENTICATION_FAILURE_CNT + 1 &gt;= #{limit} THEN 'FAILED_ATTEMPT_LIMIT' ELSE LOCK_REASON_CD END,
+               STATUS_CHANGED_AT = CASE WHEN CONSECUTIVE_AUTHENTICATION_FAILURE_CNT + 1 &gt;= #{limit} THEN #{now} ELSE STATUS_CHANGED_AT END,
+               ADMIN_USER_STATUS_CD = CASE WHEN CONSECUTIVE_AUTHENTICATION_FAILURE_CNT + 1 &gt;= #{limit} THEN 'LOCKED' ELSE ADMIN_USER_STATUS_CD END,
+               CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = CONSECUTIVE_AUTHENTICATION_FAILURE_CNT + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE ADMIN_USER_ID = #{row.adminUserId} AND ADMIN_USER_STATUS_CD IN ('ACTIVE', 'PENDING')
     </update>
 
     <update id="recordLoginSuccess">
-        UPDATE SYS_ADMIN_USER SET LOGIN_FAIL_CNT = 0, LAST_LOGIN_AT = #{lastLoginAt},
+        UPDATE SYS_ADMIN_USER SET CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0, LAST_LOGIN_AT = #{lastLoginAt},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD IN ('ACTIVE', 'PENDING')
     </update>
@@ -46,10 +46,10 @@
     </update>
 
     <insert id="insertPermissionChangeHist">
-        INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, BEFORE_VALUE_JSON,
-               AFTER_VALUE_JSON, PERMISSION_CHANGE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{permissionChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{beforeValueJson}, #{afterValueJson},
-                #{permissionChangeReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST (ACCESS_RIGHT_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, BEFORE_VALUE_JSON,
+               AFTER_VALUE_JSON, ACCESS_RIGHT_CHANGE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{accessRightChangeTypeCd}, #{processedAt}, #{targetAdminUserId}, #{beforeValueJson}, #{afterValueJson},
+                #{accessRightChangeReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <!-- 세션 -->
@@ -112,7 +112,7 @@
 
     <sql id="codeCols">
         VERIFICATION_CODE_ID, VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH,
-        HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, VERIFIED_AT, INVALIDATED_AT, INVALID_REASON_CD
+        HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, VERIFIED_AT, INVALIDATED_AT, INVALIDATION_REASON_CD
     </sql>
 
     <select id="lockLatestOpenCode" resultType="com.shop.admin.domain.VerificationCodeRow">
@@ -123,7 +123,7 @@
     </select>
 
     <update id="invalidateOpenCodes">
-        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason},
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = #{reason},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE VERIFICATION_PURPOSE_CD = 'ADMIN_LOGIN' AND VERIFICATION_TARGET_TYPE_CD = 'ADMIN' AND TARGET_ID = #{targetId}
            AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
@@ -132,7 +132,7 @@
     <!-- 확인은 조건부 UPDATE (SY-16 A): 사용·무효 전이고 만료 전인 행만. MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하므로 횟수 증가를 맨 뒤에 둔다 -->
     <update id="recordCodeFailure">
         UPDATE SYS_VERIFICATION_CODE SET
-               INVALID_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
+               INVALIDATION_REASON_CD = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN 'ATTEMPT_EXCEEDED' ELSE NULL END,
                INVALIDATED_AT = CASE WHEN FAILED_ATTEMPT_CNT + 1 &gt;= ATTEMPT_LIMIT_CNT THEN #{now} ELSE NULL END,
                FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
@@ -148,7 +148,7 @@
     </update>
 
     <update id="invalidateCode">
-        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALID_REASON_CD = #{reason},
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = #{reason},
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
          WHERE VERIFICATION_CODE_ID = #{row.verificationCodeId} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
@@ -171,10 +171,10 @@
 
     <insert id="insertQueryAccessLog" useGeneratedKeys="true" keyProperty="piiAccessLogId">
         INSERT INTO SYS_PII_ACCESS_LOG (ACCESSED_AT, ADMIN_USER_ID, ADMIN_SESSION_ID, ACCESS_IP, USER_AGENT_VAL, ACCESS_TYPE_CD, SCREEN_FUNCTION_CD,
-               ACCESS_REASON_CD, ACCESS_REASON_DESC, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, QUERY_CONDITION_CN, QUERY_BASE_AT, SUBJECT_CNT,
+               ACCESS_REASON_CD, ACCESS_REASON_CN, SUBJECT_TYPE_CD, SUBJECT_REF_VAL, QUERY_CONDITION_CN, QUERY_BASE_AT, SUBJECT_CNT,
                RESULT_CD, FAILURE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{accessedAt}, #{adminUserId}, #{adminSessionId}, #{accessIp}, #{userAgentVal}, #{accessTypeCd}, #{screenFunctionCd},
-                #{accessReasonCd}, #{accessReasonDesc}, #{subjectTypeCd}, #{subjectRefVal}, #{queryConditionCn}, #{queryBaseAt}, #{subjectCnt},
+                #{accessReasonCd}, #{accessReasonCn}, #{subjectTypeCd}, #{subjectRefVal}, #{queryConditionCn}, #{queryBaseAt}, #{subjectCnt},
                 #{resultCd}, #{failureReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
@@ -185,19 +185,19 @@
     </insert>
 
     <insert id="insertActionLog" useGeneratedKeys="true" keyProperty="adminActionLogId">
-        INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ID, REQUEST_IP,
-               RESULT_CD, REFERENCE_JSON, ACTION_REASON_DESC, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{loggedAt}, #{adminUserId}, #{actionTypeCd}, #{screenFunctionCd}, #{targetTableNm}, #{targetId}, #{requestIp},
-                #{resultCd}, #{referenceJson}, #{actionReasonDesc}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO SYS_ADMIN_ACTION_LOG (LOGGED_AT, ADMIN_USER_ID, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, REQUEST_IP,
+               RESULT_CD, REFERENCE_JSON, ACTION_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{loggedAt}, #{adminUserId}, #{actionTypeCd}, #{screenFunctionCd}, #{targetTableNm}, #{targetRowId}, #{requestIp},
+                #{resultCd}, #{referenceJson}, #{actionReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <!-- 효력 있는 권한: 회수되지 않았고 지금이 유효 기간 안인 역할, 사용 중·삭제 안 된 역할, 사용 중인 권한의 합집합 (AD-10 A, AD-11 A, AD-12 A) -->
     <select id="findEffectivePermissions" resultType="string">
         SELECT DISTINCT CONCAT(p.MENU_CD, ':', p.PERMISSION_ACTION_CD)
           FROM SYS_ADMIN_USER_ROLE ur
-          JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
-          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
-          JOIN SYS_ADMIN_PERMISSION p ON p.PERMISSION_ID = rp.PERMISSION_ID AND p.USE_YN = 'Y'
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+          JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID
+          JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID AND p.USE_YN = 'Y'
          WHERE ur.ADMIN_USER_ID = #{adminUserId} AND ur.REVOKED_AT IS NULL
            AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
          ORDER BY 1

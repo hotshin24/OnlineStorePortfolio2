@@ -16,17 +16,17 @@ public class RefundRequestRow extends Audited {
     public String refundRequestKeyVal;
     public Long targetPaymentId;
     public String paymentRefundReasonCd;
-    public Long shipmentRequestItemId;
+    public Long sourceShipmentRequestItemId;
     public String outOfStockProcessKeyVal;
     public long refundTotalAmt;
-    public long pgRefundAmt;
+    public long paymentRefundAmt;
     public String refundRequestStatusCd = "REQUESTED";
     public long paymentRefundCompletedAmt;
-    public LocalDateTime refundStatusChangedAt;
+    public LocalDateTime refundRequestStatusChangedAt;
     public LocalDateTime requestedAt;
     public LocalDateTime completedAt;
     public LocalDateTime nextProcessAt;
-    public LocalDateTime processStartedAt;
+    public LocalDateTime firstProcessStartedAt;
     public String refundHoldReasonCd;
     public LocalDateTime refundHoldStartedAt;
     public LocalDate refundBaseDt;
@@ -38,7 +38,7 @@ public class RefundRequestRow extends Audited {
 
     /** 상태를 바꾸고 바뀐 시각을 남긴다 */
     public void status(String s, LocalDateTime now) {
-        if (!s.equals(refundRequestStatusCd)) refundStatusChangedAt = now;
+        if (!s.equals(refundRequestStatusCd)) refundRequestStatusChangedAt = now;
         refundRequestStatusCd = s;
     }
 }

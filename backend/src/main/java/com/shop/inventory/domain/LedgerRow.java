@@ -16,7 +16,7 @@ public class LedgerRow extends Audited {
     public Long shipmentRequestId;
     public Long stockExceptionId;
     public String adjustmentDetailReasonCd;
-    public Long requestedAdminUserId;
+    public Long requestedByAdminUserId;
     public Integer approvalThresholdQty;
     /** 정정 행이 취소하는 원장 / 재기록 행이 다시 넣는 원장 (T-6 B, IC-88 A), 사유 메모 (정정 행 필수) */
     public Long reversedStockLedgerId;
@@ -27,7 +27,7 @@ public class LedgerRow extends Audited {
     public Long inboundPlanId;
     public Long transferInboundPlanId;
     /** 실사 조정 승인 관리자 (승인 기준 수량을 넘는 이동 중 분실 정리, 구현 IM-287 A 반영 해석) */
-    public Long approvedAdminUserId;
+    public Long approvedByAdminUserId;
     /** 불량 사유 (불량 전환과 그 정정·재기록만, IC-114 A) */
     public String defectReasonCd;
 }

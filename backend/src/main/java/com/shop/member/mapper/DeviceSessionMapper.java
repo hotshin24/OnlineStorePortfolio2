@@ -17,7 +17,7 @@ public interface DeviceSessionMapper {
 
     int insertToken(DeviceSessionRow row);
 
-    DeviceSessionRow findTokenByHash(byte[] tokenHash);
+    DeviceSessionRow findTokenByHash(byte[] refreshTokenHash);
 
     /** 회전: 아직 회전·폐기되지 않았고 만료 전인 행만 (조건부 UPDATE, 7-3, C-111). */
     int rotate(DeviceSessionRow row);

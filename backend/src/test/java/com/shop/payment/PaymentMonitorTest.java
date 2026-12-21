@@ -208,10 +208,10 @@ class PaymentMonitorTest {
     @DisplayName("웹훅 운영 검토 (PYC-130 A): 재처리는 수신으로 되돌리고 재시도 0·다음 처리 = 지금, 종결은 무시·처리 일시, 둘 다 검토 완료 일시·관리자. 검토 필요가 아니면 409")
     void webhookReview() {
         Map<String, Object> saved = jdbc.queryForMap("SELECT * FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = 1");
-        String cols = "WEBHOOK_PROCESSING_STATUS_CD, WEBHOOK_PROCESSING_REASON_CD, RETRY_CNT, NEXT_RETRY_AT, PROCESSED_AT, REVIEW_REQUIRED_AT, REVIEW_RESOLVED_AT, REVIEW_RESOLVER_ADMIN_USER_ID";
+        String cols = "WEBHOOK_PROCESSING_STATUS_CD, WEBHOOK_PROCESSING_REASON_CD, RETRY_CNT, NEXT_RETRY_AT, PROCESSED_AT, REVIEW_REQUIRED_AT, REVIEW_RESOLVED_AT, REVIEW_RESOLVED_BY_ADMIN_USER_ID";
         try {
             String review = "UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'NEEDS_REVIEW', WEBHOOK_PROCESSING_REASON_CD = 'RETRY_EXHAUSTED', RETRY_CNT = 5,"
-                    + " NEXT_RETRY_AT = NULL, PROCESSED_AT = NULL, REVIEW_REQUIRED_AT = '2026-11-20 22:00:00', REVIEW_RESOLVED_AT = NULL, REVIEW_RESOLVER_ADMIN_USER_ID = NULL"
+                    + " NEXT_RETRY_AT = NULL, PROCESSED_AT = NULL, REVIEW_REQUIRED_AT = '2026-11-20 22:00:00', REVIEW_RESOLVED_AT = NULL, REVIEW_RESOLVED_BY_ADMIN_USER_ID = NULL"
                     + " WHERE PG_WEBHOOK_INBOX_ID = 1";
             jdbc.update(review);
             assertThat(reviews.list(false)).isNotEmpty();
@@ -228,9 +228,9 @@ class PaymentMonitorTest {
                     .containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "IGNORED").containsEntry("WEBHOOK_PROCESSING_REASON_CD", "RETRY_EXHAUSTED").containsEntry("PROCESSED_AT", NOW);
         } finally {
             jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = ?, WEBHOOK_PROCESSING_REASON_CD = ?, RETRY_CNT = ?, NEXT_RETRY_AT = ?, PROCESSED_AT = ?,"
-                            + " REVIEW_REQUIRED_AT = ?, REVIEW_RESOLVED_AT = ?, REVIEW_RESOLVER_ADMIN_USER_ID = ? WHERE PG_WEBHOOK_INBOX_ID = 1",
+                            + " REVIEW_REQUIRED_AT = ?, REVIEW_RESOLVED_AT = ?, REVIEW_RESOLVED_BY_ADMIN_USER_ID = ? WHERE PG_WEBHOOK_INBOX_ID = 1",
                     saved.get("WEBHOOK_PROCESSING_STATUS_CD"), saved.get("WEBHOOK_PROCESSING_REASON_CD"), saved.get("RETRY_CNT"), saved.get("NEXT_RETRY_AT"),
-                    saved.get("PROCESSED_AT"), saved.get("REVIEW_REQUIRED_AT"), saved.get("REVIEW_RESOLVED_AT"), saved.get("REVIEW_RESOLVER_ADMIN_USER_ID"));
+                    saved.get("PROCESSED_AT"), saved.get("REVIEW_REQUIRED_AT"), saved.get("REVIEW_RESOLVED_AT"), saved.get("REVIEW_RESOLVED_BY_ADMIN_USER_ID"));
         }
     }
 }

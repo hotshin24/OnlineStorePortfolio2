@@ -4,7 +4,7 @@ import com.shop.claim.service.ReturnRequestService;
 
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.inventory.service.StockWithdrawalService;
+import com.shop.inventory.service.StockConsumerWithdrawalReturnService;
 import com.shop.order.domain.OrderItemShortageChange;
 import com.shop.order.domain.OrderItemStatusHistRow;
 import com.shop.order.domain.OrderShipmentItem;
@@ -40,9 +40,9 @@ import java.util.Set;
  * </ul>
  */
 @Service
-public class WithdrawalReturnService {
+public class ConsumerWithdrawalReturnService {
 
-    public static final int WITHDRAWAL_DAYS = 7;   // 전자상거래법 17조 1항 (OC-371 A)
+    public static final int CONSUMER_WITHDRAWAL_DAYS = 7;   // 전자상거래법 17조 1항 (OC-371 A)
     private static final Set<String> CHANNELS = Set.of("PHONE", "EMAIL");
     private static final DateTimeFormatter MD_HM = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
@@ -54,12 +54,12 @@ public class WithdrawalReturnService {
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
-    private final StockWithdrawalService stock;
+    private final StockConsumerWithdrawalReturnService stock;
     private final RefundRequestService refunds;
     private final Clock clock;
     private final ReturnRequestService claims;
 
-    public WithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockWithdrawalService stock,
+    public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims) {
         this.claims = claims;
         this.mapper = mapper;
@@ -91,13 +91,13 @@ public class WithdrawalReturnService {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         List<OrderShipmentItem> items = mapper.lockShipmentItems(orderId);
         OrderShipmentItem it = items.stream().filter(i -> i.orderItemId == orderItemId).findFirst().orElseThrow();
-        if (it.rowVersionNo != in.rowVersion())
+        if (it.rowVer != in.rowVersion())
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품이 다른 처리에서 바뀌었습니다. 화면을 다시 읽어 주세요.");
         if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.deliveredAt == null)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송 완료·구매 확정 주문 상품만 반품 확인을 받습니다. 지금 " + it.orderItemStatusCd);
         LocalDate deliveredDt = it.deliveredAt.toLocalDate();
-        if (in.receivedAt().isBefore(it.deliveredAt) || in.receivedAt().toLocalDate().isAfter(deliveredDt.plusDays(WITHDRAWAL_DAYS)))
-            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "청약철회 접수는 배송 완료(" + deliveredDt + ")부터 " + WITHDRAWAL_DAYS + "일 안이어야 합니다.");
+        if (in.receivedAt().isBefore(it.deliveredAt) || in.receivedAt().toLocalDate().isAfter(deliveredDt.plusDays(CONSUMER_WITHDRAWAL_DAYS)))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "청약철회 접수는 배송 완료(" + deliveredDt + ")부터 " + CONSUMER_WITHDRAWAL_DAYS + "일 안이어야 합니다.");
         if (in.arrivedDt().isBefore(deliveredDt))
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "창고 도착 일자는 배송 완료 일자(" + deliveredDt + ") 이후입니다.");
         int left = it.orderQty - it.canceledQty - it.returnedQty;
@@ -114,19 +114,19 @@ public class WithdrawalReturnService {
         OrderItemShortageChange c = new OrderItemShortageChange();
         c.orderItemId = orderItemId;
         c.qty = in.qty();
-        c.previousStatusCd = it.orderItemStatusCd;
-        c.newStatusCd = newStatus;
-        c.rowVersionNo = it.rowVersionNo;
+        c.beforeStatusCd = it.orderItemStatusCd;
+        c.afterStatusCd = newStatus;
+        c.rowVer = it.rowVer;
         if (mapper.returnItemByAdmin(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품이 다른 처리에서 바뀌었습니다.");
-        it.rowVersionNo++;
+        it.rowVer++;
         it.returnedQty += in.qty();
         if (finished) {
             OrderItemStatusHistRow h = new OrderItemStatusHistRow();
             h.orderItemId = orderItemId;
-            h.orderItemRowVer = it.rowVersionNo;
-            h.previousStatusCd = it.orderItemStatusCd;
-            h.newStatusCd = "RETURNED";
+            h.afterOrderItemRowVer = it.rowVer;
+            h.beforeStatusCd = it.orderItemStatusCd;
+            h.afterStatusCd = "RETURNED";
             h.statusChangeReasonCd = "ADMIN_ACTION";
             h.statusChangedAt = now;
             h.statusChangeReasonCn = cut(note, 334);
@@ -141,7 +141,7 @@ public class WithdrawalReturnService {
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, in.arrivedDt(), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
-        return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVersionNo, seq, ledgerId,
+        return new ReturnResult(orderItemId, it.orderItemStatusCd, it.returnedQty, it.rowVer, seq, ledgerId,
                 r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted);
     }
 

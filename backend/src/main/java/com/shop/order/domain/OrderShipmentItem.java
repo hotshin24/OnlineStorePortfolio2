@@ -12,11 +12,11 @@ public class OrderShipmentItem {
     public int orderQty;
     public int canceledQty;
     public int returnedQty;
-    public long rowVersionNo;
+    public long rowVer;
     public String deliveryServiceTypeCd;
     public LocalDate guaranteedArrivalDt;
     public LocalDate currentPromisedSupplyDt;
-    public LocalDateTime shippedAt;
+    public LocalDateTime firstShippedAt;
     public LocalDateTime deliveredAt;
     public LocalDateTime purchaseConfirmedAt;
 }

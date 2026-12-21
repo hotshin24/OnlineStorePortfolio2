@@ -63,7 +63,7 @@ class AppAccountPrivilegeTest {
     @Test
     @DisplayName("업무 테이블은 추가·수정·삭제가 되고 로그에는 추가 권한이 있다")
     void businessTables() throws SQLException {
-        app("UPDATE ORD_ORDER SET ROW_VERSION_NO = ROW_VERSION_NO WHERE 1 = 0", "DELETE FROM ORD_ORDER WHERE 1 = 0",
+        app("UPDATE ORD_ORDER SET ROW_VER = ROW_VER WHERE 1 = 0", "DELETE FROM ORD_ORDER WHERE 1 = 0",
                 "SELECT ORDER_ID FROM ORD_ORDER WHERE 1 = 0 FOR UPDATE");
         try (Connection c = connect(); Statement s = c.createStatement();
              var r = s.executeQuery("SHOW GRANTS")) {

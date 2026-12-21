@@ -56,7 +56,7 @@ public class PaymentDailyCheckService {
             int c = 0;
             for (String k : mapper.allKeys(rule)) {
                 long id = Long.parseLong(k.substring(k.indexOf(':') + 1));
-                c += k.startsWith("PAY_PAYMENT_CANCEL:") ? mapper.flagCancel(new IdRow(id)) : mapper.flagPayment(new IdRow(id));
+                c += k.startsWith("PAY_PAYMENT_REFUND:") ? mapper.flagCancel(new IdRow(id)) : mapper.flagPayment(new IdRow(id));
             }
             return c;
         });

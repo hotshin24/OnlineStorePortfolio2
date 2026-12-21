@@ -46,7 +46,7 @@ public class PriceBatchService {
 
     public static final String APPLY_JOB = "PRD_PRICE_APPLY";
     public static final String EXPIRY_JOB = "PRD_PRICE_APPROVAL_EXPIRY";
-    static final String AUTO_WITHDRAWN = "DISCOUNT_BASIS_AUTO_WITHDRAWN";
+    static final String AUTO_WITHDRAWN = "DISCOUNT_BASIS_AUTO_REVOKED";
     static final String PERIOD_EXPIRED = "APPLY_PERIOD_EXPIRED";
     static final String APPROVAL_EXPIRED = "APPROVAL_EXPIRED";
     /** 비교 기준가: 지금 표시 가격이 적용되기 시작한 시각 전 20일 안 최저 판매가 (PC-320 A, 부당한 표시·광고 고시 3-나(1)) */
@@ -207,7 +207,7 @@ public class PriceBatchService {
                     return grew || (!wasOver && overLimit(sale, list, limit));
                 }
             }
-            Integer limit = st.maxDiscountRt != null ? st.maxDiscountRt : r.requestDefaultMaxDiscountRt;
+            Integer limit = st.discountLimitRt != null ? st.discountLimitRt : r.requestDefaultDiscountLimitRt;
             return limit != null && overLimit(sale, list, limit);
         }
 
@@ -241,8 +241,8 @@ public class PriceBatchService {
 
         void withdrawOnly(PriceRow r, String reason) {
             if (mapper.withdrawRow(r.priceHistId, reason, now, audit) != 1) throw new IllegalStateException("가격 이력 " + r.priceHistId + " 철회 실패");
-            r.withdrawnAt = now;
-            r.priceWithdrawalReasonCd = reason;
+            r.revokedAt = now;
+            r.priceRevocationReasonCd = reason;
             notes.count("withdrawn_rows");
         }
     }
@@ -271,8 +271,8 @@ public class PriceBatchService {
             p.put("currentPriceHistId", cur == null ? null : cur.priceHistId);
             p.put("nextSalePriceAmt", nx == null ? null : nx.salePriceAmt);
             p.put("nextPriceApplyStartAt", nx == null ? null : nx.applyStartAt);
-            p.put("compareBasePriceAmt", cmp == null ? null : cmp.amt());
-            p.put("compareBaseFromAt", cmp == null ? null : cmp.from());
+            p.put("comparisonBasePriceAmt", cmp == null ? null : cmp.amt());
+            p.put("comparisonPeriodStartAt", cmp == null ? null : cmp.from());
             p.put("now", now);
             mapper.updateColorCache(p, audit);
             if (cur != null) {
@@ -288,7 +288,7 @@ public class PriceBatchService {
         p.put("currentPriceApplyEndAt", ss == null ? null : ss.applyEndAt);
         p.put("currentDiscountRt", ss == null || listAmt == null ? null : rate(listAmt, ss.salePriceAmt));
         p.put("lowestSalePriceAmt", lowest != null ? lowest : ss == null ? null : ss.salePriceAmt);
-        p.put("lowestPriceDiscountRt", lowestRate);
+        p.put("maxDisplayDiscountRt", lowestRate);
         p.put("nextSalePriceAmt", styleNext == null ? null : styleNext.salePriceAmt);
         p.put("nextPriceApplyStartAt", styleNext == null ? null : styleNext.applyStartAt);
         p.put("now", now);

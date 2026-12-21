@@ -25,9 +25,9 @@
             <if test="f.grades != null or f.gradeUnrated">
                 AND (<if test="f.grades != null">st.STOCK_GRADE_CD IN <foreach collection="f.grades" item="v" open="(" separator="," close=")">#{v}</foreach></if>
                      <if test="f.grades != null and f.gradeUnrated"> OR </if>
-                     <if test="f.gradeUnrated">st.STOCK_GRADE_EVAL_YM IS NULL</if>)
+                     <if test="f.gradeUnrated">st.STOCK_GRADE_EVALUATION_YM IS NULL</if>)
             </if>
-            <if test="f.compositionTypeCd != null">AND st.STOCK_COMPOSITION_TYPE_CD = #{f.compositionTypeCd}</if>
+            <if test="f.compositionTypeCd != null">AND st.STYLE_COMPOSITION_TYPE_CD = #{f.compositionTypeCd}</if>
             <if test="f.soldOut">AND st.SOLD_OUT_AT IS NOT NULL</if>
             <if test="f.availableZero">AND st.AVAILABLE_QTY = 0</if>
             <if test="f.manualSafety">AND st.SAFETY_STOCK_MANUAL_YN = 'Y'</if>
@@ -40,10 +40,10 @@
 
     <sql id="stockCols">
         st.STOCK_ID, st.WAREHOUSE_ID, w.WAREHOUSE_CD, w.WAREHOUSE_NM, st.SKU_ID, k.SKU_NO, k.BARCODE_NO, k.SIZE_CD, k.SALE_STATUS_CD AS SKU_SALE_STATUS_CD,
-        s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, st.STOCK_COMPOSITION_TYPE_CD, st.STOCK_GRADE_CD, st.STOCK_GRADE_EVAL_YM,
+        s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, st.STYLE_COMPOSITION_TYPE_CD, st.STOCK_GRADE_CD, st.STOCK_GRADE_EVALUATION_YM,
         st.AVAILABLE_QTY, st.GENERAL_ORDERABLE_QTY, st.SAFETY_STOCK_QTY, st.NORMAL_QTY, st.RESERVED_QTY, st.ALLOCATED_QTY,
         st.INSPECTION_PENDING_QTY, st.DEFECTIVE_QTY, st.HOLD_QTY, st.PHYSICAL_TOTAL_QTY,
-        st.SAFETY_STOCK_MANUAL_YN, st.SAFETY_STOCK_MANUAL_END_DT, st.SOLD_OUT_AT, st.LAST_INBOUND_AT, st.LAST_OUTBOUND_AT, st.STOCK_QUANTITY_CHANGED_AT,
+        st.SAFETY_STOCK_MANUAL_YN, st.SAFETY_STOCK_MANUAL_END_DT, st.SOLD_OUT_AT, st.LAST_PRODUCTION_INBOUND_AT, st.LAST_OUTBOUND_AT, st.STOCK_QUANTITY_CHANGED_AT,
         (SELECT COUNT(*) FROM INV_STOCK_EXCEPTION e WHERE e.STOCK_ID = st.STOCK_ID AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING') AS OPEN_EXCEPTION_CNT,
         <!-- ⑬ 이 행으로 들어오는 이동 중 수량: 수량 정리 전인 창고 이동의 출발 캐시 − 입고. 분실은 정리 때 채워지므로(그전 NULL, IC-436 A) 빼지 않고,
              접수를 닫았어도 분실 정리 전이면 센다 (차수 상태를 조건에 두지 않음 IC-484 A, 관리자 06에서 바로잡음) -->
@@ -74,7 +74,7 @@
         <choose>
             <when test="f.sort == 'SOLD_OUT'">st.SOLD_OUT_AT IS NULL, st.SOLD_OUT_AT,</when>
             <when test="f.sort == 'LAST_OUTBOUND'">st.LAST_OUTBOUND_AT IS NOT NULL, st.LAST_OUTBOUND_AT,</when>
-            <when test="f.sort == 'LAST_INBOUND'">st.LAST_INBOUND_AT IS NULL, st.LAST_INBOUND_AT DESC,</when>
+            <when test="f.sort == 'LAST_INBOUND'">st.LAST_PRODUCTION_INBOUND_AT IS NULL, st.LAST_PRODUCTION_INBOUND_AT DESC,</when>
             <otherwise>st.GENERAL_ORDERABLE_QTY, st.AVAILABLE_QTY,</otherwise>
         </choose>
                st.STOCK_ID
@@ -82,8 +82,8 @@
     </select>
 
     <select id="findStock" resultType="java.util.LinkedHashMap">
-        SELECT <include refid="stockCols"/>, st.REORDER_POINT_QTY, st.REORDER_POINT_MANUAL_YN, st.FIRST_SELLABLE_AT, st.LOCATION_ID,
-               (SELECT lc.LOCATION_CD FROM SCM_LOCATION lc WHERE lc.LOCATION_ID = st.LOCATION_ID) AS LOCATION_CD
+        SELECT <include refid="stockCols"/>, st.REORDER_POINT_QTY, st.REORDER_POINT_MANUAL_YN, st.FIRST_GENERAL_ORDERABLE_AT, st.WAREHOUSE_LOCATION_ID,
+               (SELECT lc.LOCATION_CD FROM SCM_WAREHOUSE_LOCATION lc WHERE lc.WAREHOUSE_LOCATION_ID = st.WAREHOUSE_LOCATION_ID) AS LOCATION_CD
           FROM INV_STOCK st
           JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID
           JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID
@@ -107,7 +107,7 @@
         SELECT STOCK_LEDGER_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY,
                HOLD_DELTA_QTY, PHYSICAL_TOTAL_DELTA_QTY, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, SHIPMENT_ID, WAYBILL_ID, CLAIM_ITEM_ID,
                SHIPMENT_REQUEST_ID, STOCK_EXCEPTION_ID, INBOUND_PLAN_ID, TRANSFER_INBOUND_PLAN_ID, ADJUSTMENT_DETAIL_REASON_CD, DEFECT_REASON_CD,
-               REQUESTED_ADMIN_USER_ID, APPROVED_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
+               REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVAL_THRESHOLD_QTY, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT
           FROM INV_STOCK_LEDGER
          WHERE STOCK_ID = #{stockId}
            <if test="before != null">AND STOCK_LEDGER_ID &lt; #{before}</if>
@@ -119,8 +119,8 @@
 
     <select id="findCommitments" resultType="java.util.LinkedHashMap">
         SELECT c.STOCK_COMMITMENT_ID, c.STOCK_COMMITMENT_STATUS_CD, c.ORDER_ITEM_ID, c.SHIPMENT_REQUEST_ITEM_ID, c.INBOUND_PLAN_ID, c.COMMITTED_QTY,
-               c.SAFETY_STOCK_USED_QTY, c.SHIPPED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.RELEASE_REASON_CD, c.COMMITTED_AT, c.ALLOCATED_AT,
-               c.WAITING_INBOUND_AT, c.LAST_SHIPPED_AT, c.LAST_RELEASED_AT, c.CLOSED_AT,
+               c.SAFETY_STOCK_USED_QTY, c.SHIPPED_QTY, c.RELEASED_QTY, c.REMAINING_COMMITTED_QTY, c.RELEASE_REASON_CD, c.COMMITTED_AT, c.LAST_ALLOCATED_AT,
+               c.LAST_WAITING_INBOUND_AT, c.LAST_SHIPPED_AT, c.LAST_RELEASED_AT, c.CLOSED_AT,
                <!-- 주문번호 (구현 IM-584 A): 주문 상품 확보는 그 주문, 재발송 확보는 출고 요청의 주문. 비주문은 NULL -->
                o.ORDER_NO, ri.SHIPMENT_REQUEST_ID
           FROM INV_STOCK_COMMITMENT c
@@ -137,8 +137,8 @@
 
     <!-- 끝나지 않은 창고 이동 (이 행이 도착 또는 출발, 분실 정리 대기 포함, 1차는 TRANSFER만) -->
     <select id="findOpenTransfers" resultType="java.util.LinkedHashMap">
-        SELECT p.INBOUND_PLAN_ID, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_ROUND_NO, CASE WHEN p.STOCK_ID = #{stockId} THEN 'IN' ELSE 'OUT' END AS DIRECTION_CD,
-               fw.WAREHOUSE_NM AS FROM_WAREHOUSE_NM, tw.WAREHOUSE_NM AS TO_WAREHOUSE_NM, p.PLANNED_DT, p.FIRST_PLANNED_DT, p.TRANSFER_ARRIVAL_DUE_AT,
+        SELECT p.INBOUND_PLAN_ID, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_ROUND_SN, CASE WHEN p.STOCK_ID = #{stockId} THEN 'IN' ELSE 'OUT' END AS DIRECTION_CD,
+               fw.WAREHOUSE_NM AS FROM_WAREHOUSE_NM, tw.WAREHOUSE_NM AS TO_WAREHOUSE_NM, p.PLANNED_DT, p.INITIAL_PLANNED_DT, p.TRANSFER_ARRIVAL_DUE_AT,
                p.PLANNED_QTY, p.TRANSFER_SHIPPED_QTY, p.RECEIVED_QTY, p.TRANSFER_LOST_QTY, p.COMMITTED_QTY,
                p.TRANSFER_SHIPPED_QTY - p.RECEIVED_QTY AS IN_TRANSIT_QTY
           FROM INV_INBOUND_PLAN p
@@ -150,7 +150,7 @@
     </select>
 
     <select id="findCheckingExceptions" resultType="java.util.LinkedHashMap">
-        SELECT STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, BOOK_QTY, COMPARED_QTY, DIFFERENCE_QTY,
+        SELECT STOCK_EXCEPTION_ID, STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, DETECTED_AT, FIRST_BOOK_QTY, FIRST_COMPARED_QTY, FIRST_DIFFERENCE_QTY,
                LAST_DIFFERENCE_QTY, HANDLING_CN, ROW_VER
           FROM INV_STOCK_EXCEPTION
          WHERE STOCK_ID = #{stockId} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'

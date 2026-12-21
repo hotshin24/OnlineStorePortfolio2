@@ -60,7 +60,7 @@ public class DisplayVersioner {
                 if (!"SHIPMENT_SCHEDULE".equals(e.typeCd())) want.put(key(e.styleColorId(), e.typeCd()), e);
         }
         Map<String, DisplaySource.OpenHist> open = new LinkedHashMap<>();
-        for (DisplaySource.OpenHist h : mapper.findOpenHist(styleId)) open.put(key(h.styleColorId, h.displayContentTypeCd), h);
+        for (DisplaySource.OpenHist h : mapper.findOpenHist(styleId)) open.put(key(h.styleColorId, h.styleDisplayContentTypeCd), h);
 
         LocalDateTime retain = at.plusMonths(6);
         int replaced = 0, added = 0, closed = 0;
@@ -71,7 +71,7 @@ public class DisplayVersioner {
             if (old != null) {
                 close(old, at, retain);                                   // ①
                 long next = insert(styleId, e, at, meta, changedKeys(old, e));   // ②
-                mapper.markReplaced(old.displayContentHistId, next, new DisplayAudit());   // ③
+                mapper.markReplaced(old.styleDisplayContentHistId, next, new DisplayAudit());   // ③
                 replaced++;
             } else {
                 insert(styleId, e, at, meta, null);
@@ -89,9 +89,9 @@ public class DisplayVersioner {
 
     private void close(DisplaySource.OpenHist old, LocalDateTime at, LocalDateTime retain) {
         if (!at.isAfter(old.displayStartAt))
-            throw new IllegalStateException("게시 시각이 진행 중 버전 시작보다 늦지 않음: " + old.displayContentHistId);
-        if (mapper.closeHist(old.displayContentHistId, at, retain, new DisplayAudit()) != 1)
-            throw new IllegalStateException("진행 중 버전을 닫지 못함: " + old.displayContentHistId);
+            throw new IllegalStateException("게시 시각이 진행 중 버전 시작보다 늦지 않음: " + old.styleDisplayContentHistId);
+        if (mapper.closeHist(old.styleDisplayContentHistId, at, retain, new DisplayAudit()) != 1)
+            throw new IllegalStateException("진행 중 버전을 닫지 못함: " + old.styleDisplayContentHistId);
         Set<Long> ids = mediaIds(old.mediaEvidenceJson);
         if (!ids.isEmpty()) mapper.extendMediaRetain(ids, retain, new DisplayAudit());
     }
@@ -101,15 +101,15 @@ public class DisplayVersioner {
         h.styleId = styleId;
         h.styleColorId = e.styleColorId();
         h.skuId = e.skuId();
-        h.displayContentTypeCd = e.typeCd();
-        h.contentVersionNo = mapper.nextVersionNo(h);
+        h.styleDisplayContentTypeCd = e.typeCd();
+        h.contentVer = mapper.nextVersionNo(h);
         h.contentJson = e.contentJson();
         h.contentHash = e.hash();
         h.mediaEvidenceJson = e.mediaEvidenceJson();
         h.displayStartAt = at;
         h.displayChangeReasonCd = meta.reasonCd();
         h.displayChangeReasonCn = meta.reasonCn();
-        h.changedItemKeysJson = changedKeys;
+        h.changedItemKeyJson = changedKeys;
         h.contentAuthorAdminUserId = meta.authorAdminId();
         h.approvedByAdminUserId = meta.approvedByAdminUserId();
         h.approvalStatusHistId = meta.approvalStatusHistId();
@@ -117,9 +117,9 @@ public class DisplayVersioner {
             h.itemNoticeGroupCd = e.noticeGroupCd();
             h.noticeRegulationRevisionDt = props.noticeRegulationRevisionDt();
         }
-        h.sourceVersionRefsJson = e.sourceRefsJson();
+        h.sourceVersionRefJson = e.sourceRefsJson();
         mapper.insertHist(h);
-        return h.displayContentHistId;
+        return h.styleDisplayContentHistId;
     }
 
     /** 바뀐 항목 키: 내용이 객체면 최상위 키 중 값이 다른 것, 목록이면 "목록", 증빙만 다르면 "미디어 증빙" (IM-194 A) */

@@ -75,9 +75,9 @@ public class InventoryReconService {
         this.clock = clock;
         this.tx = new TransactionTemplate(tm);
         this.specs = List.of(
-                new Spec("INTERNAL_RECON_COMMITMENT", "STOCK", dt -> recon.commitmentDiffs()),
-                new Spec("INTERNAL_RECON_INBOUND_PLAN", "INBOUND_PLAN", recon::inboundPlanDiffs),
-                new Spec("INTERNAL_RECON_TRANSFER", "INBOUND_PLAN", recon::transferDiffs));
+                new Spec("INTERNAL_RECONCILIATION_COMMITMENT", "STOCK", dt -> recon.commitmentDiffs()),
+                new Spec("INTERNAL_RECONCILIATION_INBOUND_PLAN", "INBOUND_PLAN", recon::inboundPlanDiffs),
+                new Spec("INTERNAL_RECONCILIATION_TRANSFER", "INBOUND_PLAN", recon::transferDiffs));
     }
 
     /** 테스트 전용: 비교 트랜잭션 시작 직후 유형 코드를 받아 부르는 동작 (대사 하나의 실패를 만들 때) */
@@ -178,7 +178,7 @@ public class InventoryReconService {
             ctx.note("recons", item);
             return new Result(Outcome.failed(run.failureReasonCd), 0);
         }
-        item.put("compared", run.comparedCnt);
+        item.put("compared", run.actualComparisonCnt);
         item.put("differences", run.differenceCnt);
         item.put("new", run.newExceptionCnt);
         ctx.note("recons", item);
@@ -193,9 +193,9 @@ public class InventoryReconService {
         int diffCnt = 0, newCnt = 0;
         long max = 0, total = 0;
         for (ReconDiff d : diffs) {
-            if (d.bookQty == d.comparedQty) continue;
+            if (d.firstBookQty == d.firstComparedQty) continue;
             diffCnt++;
-            long abs = Math.abs((long) d.comparedQty - d.bookQty);
+            long abs = Math.abs((long) d.firstComparedQty - d.firstBookQty);
             max = Math.max(max, abs);
             total += abs;
             StockExceptionView ex = recon.lockChecking(s.typeCd(), d.stockId, d.inboundPlanId, d.bucketCd);
@@ -206,8 +206,8 @@ public class InventoryReconService {
             w.bucketCd = d.bucketCd;
             w.reconciliationDt = run.reconciliationDt;
             w.runId = run.reconciliationRunId;
-            w.bookQty = d.bookQty;
-            w.comparedQty = d.comparedQty;
+            w.firstBookQty = d.firstBookQty;
+            w.firstComparedQty = d.firstComparedQty;
             w.now = cutoff;
             if (ex == null) {
                 recon.insertReconException(w);
@@ -222,7 +222,7 @@ public class InventoryReconService {
         run.comparisonCutoffAt = cutoff;
         run.endedAt = now();
         run.expectedComparisonCnt = diffs.size();
-        run.comparedCnt = diffs.size();
+        run.actualComparisonCnt = diffs.size();
         run.skippedComparisonCnt = 0;
         run.differenceCnt = diffCnt;
         run.newExceptionCnt = newCnt;

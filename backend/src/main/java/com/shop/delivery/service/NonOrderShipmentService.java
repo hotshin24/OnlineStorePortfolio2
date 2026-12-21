@@ -95,10 +95,10 @@ public class NonOrderShipmentService {
         if (wh == null) throw new IllegalStateException("사용 중인 출고 센터가 없습니다.");
 
         ShipmentRequestRow r = new ShipmentRequestRow();
-        r.requestReasonCd = "NON_ORDER";
+        r.shipmentRequestReasonCd = "NON_ORDER";
         r.shipmentRequestKeyVal = key;
         r.nonOrderTypeCd = in.typeCd();
-        r.nonOrderReasonDesc = desc;
+        r.nonOrderReasonCn = desc;
         r.memberId = memberId;
         r.nonOrderRecipientJsonEnc = clean(in.recipient()).encrypt(cipher);
         r.shipmentRequestStatusCd = "READY";
@@ -115,7 +115,7 @@ public class NonOrderShipmentService {
         for (Line l : in.lines()) {
             ShipmentRequestItemRow i = new ShipmentRequestItemRow();
             i.shipmentRequestId = r.shipmentRequestId;
-            i.requestReasonCd = "NON_ORDER";
+            i.shipmentRequestReasonCd = "NON_ORDER";
             i.skuId = l.skuId();
             i.bundleDeliveryYn = "Y";   // 비주문 줄은 늘 Y (DC-176 A)
             i.requestQty = l.qty();

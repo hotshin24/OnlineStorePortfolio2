@@ -1,6 +1,6 @@
 package com.shop.warehouse.mapper;
 
-import com.shop.warehouse.domain.LocationRow;
+import com.shop.warehouse.domain.WarehouseLocationRow;
 import com.shop.warehouse.domain.WarehouseRow;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -39,9 +39,9 @@ public interface WarehouseMapper {
     /** 그 창고의 로케이션 코드 (지운 행 포함, 코드는 다시 쓰지 않음) */
     List<String> findCodes(@Param("warehouseId") long warehouseId, @Param("codes") Collection<String> codes);
 
-    void insertLocation(LocationRow row);
+    void insertLocation(WarehouseLocationRow row);
 
-    int updateLocation(LocationRow row);
+    int updateLocation(WarehouseLocationRow row);
 
-    long countStocksAt(@Param("locationId") long locationId);
+    long countStocksAt(@Param("warehouseLocationId") long warehouseLocationId);
 }

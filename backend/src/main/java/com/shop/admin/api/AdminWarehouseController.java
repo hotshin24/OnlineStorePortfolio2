@@ -19,9 +19,9 @@ import com.shop.delivery.service.WarehouseWorkService.ShortageResult;
 import com.shop.delivery.service.WarehouseWorkService.WorkResult;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.order.service.WithdrawalReturnService;
-import com.shop.order.service.WithdrawalReturnService.ReturnRequest;
-import com.shop.order.service.WithdrawalReturnService.ReturnResult;
+import com.shop.order.service.ConsumerWithdrawalReturnService;
+import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest;
+import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -49,10 +49,10 @@ public class AdminWarehouseController {
     private final com.shop.delivery.service.FoundItemService found;
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
-    private final WithdrawalReturnService returns;
+    private final ConsumerWithdrawalReturnService returns;
 
     public AdminWarehouseController(com.shop.delivery.service.FoundItemService found, WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
-                                    DeliveryWarehouses warehouses, AdminAuthorization authz, WithdrawalReturnService returns) {
+                                    DeliveryWarehouses warehouses, AdminAuthorization authz, ConsumerWithdrawalReturnService returns) {
         this.returns = returns;
         this.work = work;
         this.completion = completion;
@@ -79,7 +79,7 @@ public class AdminWarehouseController {
     public record DeliveryRevertRequest(@NotBlank String reasonDesc) {}
 
     public record ShortageLineRequest(@NotNull Long shipmentRequestItemId, @Min(0) int shortageQty, @NotBlank String shortageCauseCd,
-                                      @Min(0) int damagedQty, String damageCauseCd) {}
+                                      @Min(0) int confirmedDamagedQty, String damageCauseCd) {}
 
     public record ShortageConfirmRequest(@NotEmpty List<@Valid ShortageLineRequest> lines, @NotBlank String basisDesc) {}
 
@@ -161,7 +161,7 @@ public class AdminWarehouseController {
                                          @Valid @RequestBody ShortageConfirmRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         return shortages.confirm(id, body.lines().stream().map(l -> new ShortageInput(l.shipmentRequestItemId(), l.shortageQty(),
-                l.shortageCauseCd(), l.damagedQty(), l.damageCauseCd())).toList(), body.basisDesc());
+                l.shortageCauseCd(), l.confirmedDamagedQty(), l.damageCauseCd())).toList(), body.basisDesc());
     }
 
     @PostMapping("/waybills/{id}/found-items")

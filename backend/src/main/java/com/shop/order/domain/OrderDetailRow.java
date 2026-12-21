@@ -22,7 +22,7 @@ public class OrderDetailRow extends Audited {
     public String legalDongCd;
     public byte[] deliveryAddressHash;
     public String hashKeyVer;
-    public LocalDateTime orderContentConfirmedAt;
+    public LocalDateTime orderContentVerifiedAt;
     public String appliedTermsVer;
     public String orderRequestIp;
 }

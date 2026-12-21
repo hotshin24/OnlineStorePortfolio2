@@ -5,15 +5,15 @@
 
     <sql id="whCols">
         w.WAREHOUSE_ID AS warehouseId, w.WAREHOUSE_CD AS warehouseCd, w.WAREHOUSE_NM AS warehouseNm, w.WAREHOUSE_ROLE_CD AS warehouseRoleCd,
-        w.CUSTOMER_SHIPMENT_YN AS customerShipmentYn, w.USE_YN AS useYn, w.USE_STATUS_CHANGED_AT AS useStatusChangedAt, w.WAYBILL_SENDER_NM AS waybillSenderNm,
-        w.POSTAL_CODE_VAL AS postalCodeVal, w.ROAD_ADDR AS roadAddr, w.DETAIL_ADDR AS detailAddr, w.REPRESENTATIVE_PHONE_NUMBER_VAL AS representativePhoneNumberVal,
-        w.CARRIER_CUSTOMER_CD AS carrierCustomerCd, w.CARRIER_PICKUP_BRANCH_CD AS carrierPickupBranchCd, w.RESPONSIBLE_ADMIN_USER_ID AS responsibleAdminUserId,
+        w.CUSTOMER_SHIPMENT_YN AS customerShipmentYn, w.USE_YN AS useYn, w.USE_STATUS_CHANGED_AT AS useStatusChangedAt, w.WAYBILL_DISPLAY_NM AS waybillDisplayNm,
+        w.POSTAL_CODE_VAL AS postalCodeVal, w.ROAD_ADDR AS roadAddr, w.DETAIL_ADDR AS detailAddr, w.REPRESENTATIVE_PHONE_NO AS representativePhoneNo,
+        w.COURIER_CUSTOMER_CD AS courierCustomerCd, w.COURIER_PICKUP_BRANCH_CD AS courierPickupBranchCd, w.RESPONSIBLE_ADMIN_USER_ID AS responsibleAdminUserId,
         w.UPDATED_AT AS updatedAt
     </sql>
 
     <select id="findWarehouses" resultType="map">
         SELECT <include refid="whCols"/>, a.ADMIN_NM AS responsibleAdminNm,
-               (SELECT COUNT(*) FROM SCM_LOCATION l WHERE l.WAREHOUSE_ID = w.WAREHOUSE_ID AND l.USE_YN = 'Y' AND l.DELETED_AT IS NULL) AS activeLocationCnt
+               (SELECT COUNT(*) FROM SCM_WAREHOUSE_LOCATION l WHERE l.WAREHOUSE_ID = w.WAREHOUSE_ID AND l.USE_YN = 'Y' AND l.DELETED_AT IS NULL) AS activeLocationCnt
           FROM SCM_WAREHOUSE w LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = w.RESPONSIBLE_ADMIN_USER_ID
          WHERE w.DELETED_AT IS NULL
         <if test="ids != null">AND w.WAREHOUSE_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></if>
@@ -26,9 +26,9 @@
 
     <update id="updateWarehouse">
         UPDATE SCM_WAREHOUSE
-           SET WAREHOUSE_NM = #{warehouseNm}, WAYBILL_SENDER_NM = #{waybillSenderNm}, POSTAL_CODE_VAL = #{postalCodeVal}, ROAD_ADDR = #{roadAddr},
-               DETAIL_ADDR = #{detailAddr}, REPRESENTATIVE_PHONE_NUMBER_VAL = #{representativePhoneNumberVal}, CARRIER_CUSTOMER_CD = #{carrierCustomerCd},
-               CARRIER_PICKUP_BRANCH_CD = #{carrierPickupBranchCd}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId},
+           SET WAREHOUSE_NM = #{warehouseNm}, WAYBILL_DISPLAY_NM = #{waybillDisplayNm}, POSTAL_CODE_VAL = #{postalCodeVal}, ROAD_ADDR = #{roadAddr},
+               DETAIL_ADDR = #{detailAddr}, REPRESENTATIVE_PHONE_NO = #{representativePhoneNo}, COURIER_CUSTOMER_CD = #{courierCustomerCd},
+               COURIER_PICKUP_BRANCH_CD = #{courierPickupBranchCd}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE WAREHOUSE_ID = #{warehouseId}
     </update>
@@ -58,7 +58,7 @@
     </select>
 
     <sql id="locCols">
-        l.LOCATION_ID AS locationId, l.WAREHOUSE_ID AS warehouseId, l.LOCATION_CD AS locationCd, l.ZONE_CD AS zoneCd, l.AISLE_CD AS aisleCd, l.LEVEL_CD AS levelCd,
+        l.WAREHOUSE_LOCATION_ID AS warehouseLocationId, l.WAREHOUSE_ID AS warehouseId, l.LOCATION_CD AS locationCd, l.ZONE_CD AS zoneCd, l.AISLE_CD AS aisleCd, l.LEVEL_CD AS levelCd,
         l.BIN_CD AS binCd, l.LOCATION_USAGE_CD AS locationUsageCd, l.USE_YN AS useYn, l.USE_STATUS_CHANGED_AT AS useStatusChangedAt,
         l.LOCATION_STOP_REASON_CD AS locationStopReasonCd, l.LOCATION_STOP_REASON_CN AS locationStopReasonCn, l.UPDATED_AT AS updatedAt
     </sql>
@@ -71,45 +71,45 @@
     </sql>
 
     <select id="findLocations" resultType="map">
-        SELECT <include refid="locCols"/>, (SELECT COUNT(*) FROM INV_STOCK s WHERE s.LOCATION_ID = l.LOCATION_ID) AS stockCnt
-          FROM SCM_LOCATION l <include refid="locWhere"/>
+        SELECT <include refid="locCols"/>, (SELECT COUNT(*) FROM INV_STOCK s WHERE s.WAREHOUSE_LOCATION_ID = l.WAREHOUSE_LOCATION_ID) AS stockCnt
+          FROM SCM_WAREHOUSE_LOCATION l <include refid="locWhere"/>
          ORDER BY l.LOCATION_CD LIMIT #{size} OFFSET #{offset}
     </select>
 
     <select id="countLocations" resultType="long">
-        SELECT COUNT(*) FROM SCM_LOCATION l <include refid="locWhere"/>
+        SELECT COUNT(*) FROM SCM_WAREHOUSE_LOCATION l <include refid="locWhere"/>
     </select>
 
     <select id="findLocation" resultType="map">
-        SELECT <include refid="locCols"/>, (SELECT COUNT(*) FROM INV_STOCK s WHERE s.LOCATION_ID = l.LOCATION_ID) AS stockCnt
-          FROM SCM_LOCATION l WHERE l.LOCATION_ID = #{id} AND l.DELETED_AT IS NULL
+        SELECT <include refid="locCols"/>, (SELECT COUNT(*) FROM INV_STOCK s WHERE s.WAREHOUSE_LOCATION_ID = l.WAREHOUSE_LOCATION_ID) AS stockCnt
+          FROM SCM_WAREHOUSE_LOCATION l WHERE l.WAREHOUSE_LOCATION_ID = #{id} AND l.DELETED_AT IS NULL
     </select>
 
     <select id="lockLocation" resultType="map">
-        SELECT <include refid="locCols"/> FROM SCM_LOCATION l WHERE l.LOCATION_ID = #{id} AND l.DELETED_AT IS NULL FOR UPDATE
+        SELECT <include refid="locCols"/> FROM SCM_WAREHOUSE_LOCATION l WHERE l.WAREHOUSE_LOCATION_ID = #{id} AND l.DELETED_AT IS NULL FOR UPDATE
     </select>
 
     <select id="findCodes" resultType="string">
-        SELECT LOCATION_CD FROM SCM_LOCATION WHERE WAREHOUSE_ID = #{warehouseId}
+        SELECT LOCATION_CD FROM SCM_WAREHOUSE_LOCATION WHERE WAREHOUSE_ID = #{warehouseId}
            AND LOCATION_CD IN <foreach collection="codes" item="c" open="(" separator="," close=")">#{c}</foreach>
     </select>
 
-    <insert id="insertLocation" useGeneratedKeys="true" keyProperty="locationId">
-        INSERT INTO SCM_LOCATION (WAREHOUSE_ID, ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD, LOCATION_USAGE_CD, USE_YN, USE_STATUS_CHANGED_AT,
+    <insert id="insertLocation" useGeneratedKeys="true" keyProperty="warehouseLocationId">
+        INSERT INTO SCM_WAREHOUSE_LOCATION (WAREHOUSE_ID, ZONE_CD, AISLE_CD, LEVEL_CD, BIN_CD, LOCATION_USAGE_CD, USE_YN, USE_STATUS_CHANGED_AT,
                                   CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{warehouseId}, #{zoneCd}, #{aisleCd}, #{levelCd}, #{binCd}, #{locationUsageCd}, 'Y', #{useStatusChangedAt},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="updateLocation">
-        UPDATE SCM_LOCATION
+        UPDATE SCM_WAREHOUSE_LOCATION
            SET LOCATION_USAGE_CD = #{locationUsageCd}, USE_YN = #{useYn}, USE_STATUS_CHANGED_AT = #{useStatusChangedAt},
                LOCATION_STOP_REASON_CD = #{locationStopReasonCd}, LOCATION_STOP_REASON_CN = #{locationStopReasonCn},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE LOCATION_ID = #{locationId}
+         WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
     </update>
 
     <select id="countStocksAt" resultType="long">
-        SELECT COUNT(*) FROM INV_STOCK WHERE LOCATION_ID = #{locationId}
+        SELECT COUNT(*) FROM INV_STOCK WHERE WAREHOUSE_LOCATION_ID = #{warehouseLocationId}
     </select>
 </mapper>

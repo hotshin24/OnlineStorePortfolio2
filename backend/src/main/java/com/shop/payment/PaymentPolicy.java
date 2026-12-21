@@ -34,7 +34,7 @@ public class PaymentPolicy {
     /** 회원별·카드별 실패 허용 횟수 (PAYMENT_FAIL_LIMIT, 9-2 A) */
     public int failLimit() { return p.number(PolicyKey.PAY_FAIL_LIMIT); }
 
-    /** IP별 실패 허용 횟수 (PAYMENT_FAIL_IP_LIMIT, 구현 IM-874 A) */
+    /** IP별 실패 허용 횟수 (PAYMENT_FAILURE_IP_LIMIT, 구현 IM-874 A) */
     public int failIpLimit() { return p.number(PolicyKey.PAY_FAIL_IP_LIMIT); }
 
     /** PG 조회 간격 (INQUIRY_INTERVAL, 3-7 A) */

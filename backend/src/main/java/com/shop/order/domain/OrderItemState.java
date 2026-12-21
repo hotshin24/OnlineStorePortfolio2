@@ -5,5 +5,5 @@ public class OrderItemState {
     public long orderItemId;
     public String orderItemStatusCd;
     public int orderQty;
-    public long rowVersionNo;
+    public long rowVer;
 }

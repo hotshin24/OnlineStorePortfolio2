@@ -74,7 +74,7 @@ public interface OrderMapper {
     /** 주문 상태만 다시 계산한 값으로 (결제 완료·만료 일시는 그대로) */
     int addItemShortage(OrderItemShortageChange change);
 
-    /** 고객 출고 전 취소 (OC-370 A). qty = 남은 수량, newStatusCd = CANCELED */
+    /** 고객 출고 전 취소 (OC-370 A). qty = 남은 수량, afterStatusCd = CANCELED */
     int cancelItemByCustomer(OrderItemShortageChange change);
 
     boolean existsCustomerCancel(@Param("orderId") long orderId);
@@ -119,13 +119,13 @@ public interface OrderMapper {
 
     Long findOrderIdByNo(@Param("orderNo") String orderNo);
 
-    int holdOrder(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("reasonCd") String reasonCd,
+    int holdOrder(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("reasonCd") String reasonCd,
                   @Param("row") com.shop.common.persistence.Audited row);
 
-    int releaseOrderHold(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("reasonCd") String reasonCd,
+    int releaseOrderHold(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("reasonCd") String reasonCd,
                          @Param("adminId") long adminId, @Param("row") com.shop.common.persistence.Audited row);
 
-    int touchOrder(@Param("orderId") long orderId, @Param("rowVersionNo") long rowVersionNo, @Param("row") com.shop.common.persistence.Audited row);
+    int touchOrder(@Param("orderId") long orderId, @Param("rowVer") long rowVer, @Param("row") com.shop.common.persistence.Audited row);
 
     OrderDetailRow findDeliveryAddress(@Param("orderId") long orderId);
 

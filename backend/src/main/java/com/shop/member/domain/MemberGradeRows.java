@@ -22,7 +22,7 @@ public final class MemberGradeRows {
         public LocalDateTime gradeAppliedAt;
         public String manualGradeYn;
         public LocalDate manualGradeEndDt;
-        public String manualGradeReasonDesc;
+        public String manualGradeReasonCn;
     }
 
     /** 오늘 적용 중인 등급 버전과 1차 혜택 */
@@ -32,8 +32,8 @@ public final class MemberGradeRows {
         public String gradeNm;
         public int gradeOrderSn;
         public BigDecimal discountRt;
-        public BigDecimal pointAccumulationRt;
-        public String freeShippingYn;
+        public BigDecimal pointEarnRt;
+        public String freeDeliveryYn;
     }
 
     /** 회원 행 UPDATE */
@@ -43,26 +43,26 @@ public final class MemberGradeRows {
         public LocalDateTime gradeAppliedAt;
         public String manualGradeYn;
         public LocalDate manualGradeEndDt;
-        public String manualGradeReasonDesc;
+        public String manualGradeReasonCn;
     }
 
     /** 등급 변경 이력 1행 (MBR_MEMBER_GRADE_CHANGE_HIST) */
     public static class Hist extends Audited {
         public long memberId;
-        public Long previousGradeId;
-        public long newGradeId;
+        public Long beforeGradeId;
+        public long afterGradeId;
         public String changeReasonCd;
         public LocalDateTime changedAt;
-        public String changeMemoDesc;
+        public String changeMemoCn;
 
         public static Hist of(long memberId, Long previous, long next, String reason, LocalDateTime at, String memo) {
             Hist h = new Hist();
             h.memberId = memberId;
-            h.previousGradeId = previous;
-            h.newGradeId = next;
+            h.beforeGradeId = previous;
+            h.afterGradeId = next;
             h.changeReasonCd = reason;
             h.changedAt = at;
-            h.changeMemoDesc = memo;
+            h.changeMemoCn = memo;
             return h;
         }
     }

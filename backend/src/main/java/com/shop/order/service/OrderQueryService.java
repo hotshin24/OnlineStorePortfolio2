@@ -80,7 +80,7 @@ public class OrderQueryService {
             o.trackingNo = w.trackingNo();
             o.carrierNm = w.carrierNm();
             o.trackingUrl = w.trackingUrl();
-            o.waybillStatusCd = w.waybillStatusCd();
+            o.shipmentWaybillStatusCd = w.shipmentWaybillStatusCd();
             o.shippedAt = w.shippedAt();
             o.expectedDeliveryDt = w.expectedDeliveryDt();
             o.deliveredAt = w.deliveredAt();

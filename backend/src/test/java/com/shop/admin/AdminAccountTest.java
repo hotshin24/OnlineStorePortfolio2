@@ -110,7 +110,7 @@ class AdminAccountTest {
         maxUser = max("ADMIN_USER_ID", "SYS_ADMIN_USER");
         maxRole = max("ADMIN_USER_ROLE_ID", "SYS_ADMIN_USER_ROLE");
         maxScope = max("ADMIN_USER_SCOPE_ID", "SYS_ADMIN_USER_SCOPE");
-        maxHist = max("PERMISSION_CHANGE_HIST_ID", "SYS_ADMIN_PERMISSION_CHANGE_HIST");
+        maxHist = max("ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID", "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
@@ -118,7 +118,7 @@ class AdminAccountTest {
         savedAdmins = jdbc.queryForList("SELECT * FROM SYS_ADMIN_USER");
         String hash = passwords.encode(PW);
         for (long id : new long[]{1, 7})
-            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LOGIN_FAIL_CNT = 0 WHERE ADMIN_USER_ID = ?",
+            jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?",
                     hash, cipher.encrypt(String.format("0109000%04d", id)), id);
     }
 
@@ -127,7 +127,7 @@ class AdminAccountTest {
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
-        jdbc.update("DELETE FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE PERMISSION_CHANGE_HIST_ID > ?", maxHist);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ROLE_ID > ?", maxRole);
         jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_SCOPE_ID > ?", maxScope);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
@@ -135,10 +135,10 @@ class AdminAccountTest {
         jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", maxUser);
         for (Map<String, Object> r : savedAdmins)
             jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = ?, LOCK_REASON_CD = ?, STATUS_CHANGED_AT = ?, MOBILE_PHONE_NUMBER_ENC = ?, PASSWORD_HASH = ?,"
-                            + " PASSWORD_CHANGED_AT = ?, PREVIOUS_PASSWORD_HASH_JSON = ?, LOGIN_FAIL_CNT = ?, LAST_LOGIN_FAIL_AT = ?, LAST_LOGIN_AT = ?,"
+                            + " PASSWORD_CHANGED_AT = ?, PREVIOUS_PASSWORD_HASH_JSON = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = ?, LAST_AUTHENTICATION_FAILED_AT = ?, LAST_LOGIN_AT = ?,"
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE ADMIN_USER_ID = ?",
                     r.get("ADMIN_USER_STATUS_CD"), r.get("LOCK_REASON_CD"), r.get("STATUS_CHANGED_AT"), r.get("MOBILE_PHONE_NUMBER_ENC"), r.get("PASSWORD_HASH"),
-                    r.get("PASSWORD_CHANGED_AT"), r.get("PREVIOUS_PASSWORD_HASH_JSON"), r.get("LOGIN_FAIL_CNT"), r.get("LAST_LOGIN_FAIL_AT"), r.get("LAST_LOGIN_AT"),
+                    r.get("PASSWORD_CHANGED_AT"), r.get("PREVIOUS_PASSWORD_HASH_JSON"), r.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT"), r.get("LAST_AUTHENTICATION_FAILED_AT"), r.get("LAST_LOGIN_AT"),
                     r.get("UPDATED_BY_TYPE_CD"), r.get("UPDATED_BY"), r.get("UPDATED_AT"), r.get("ADMIN_USER_ID"));
     }
 
@@ -182,8 +182,8 @@ class AdminAccountTest {
     }
 
     private List<String> hists(long id) {
-        return jdbc.queryForList("SELECT CONCAT(PERMISSION_CHANGE_TYPE_CD, ':', PERMISSION_CHANGE_REASON_CD) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST"
-                + " WHERE TARGET_ADMIN_USER_ID = ? ORDER BY PERMISSION_CHANGE_HIST_ID", String.class, id);
+        return jdbc.queryForList("SELECT CONCAT(ACCESS_RIGHT_CHANGE_TYPE_CD, ':', ACCESS_RIGHT_CHANGE_REASON_CD) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST"
+                + " WHERE TARGET_ADMIN_USER_ID = ? ORDER BY ADMIN_ACCESS_RIGHT_CHANGE_HIST_ID", String.class, id);
     }
 
     private static String json(Object... kv) {
@@ -266,8 +266,8 @@ class AdminAccountTest {
                 .isEqualTo(ErrorCode.ADMIN_INPUT_INVALID);
         Granted ext = as1(() -> accounts.changeRolePeriod(1, id, g.id(), null, NOW.plusDays(10), r("TEMPORARY_DUTY")));
         assertThat(ext.validToAt()).isEqualTo(NOW.plusDays(10));
-        assertThat(jdbc.queryForObject("SELECT AFTER_VALUE_JSON FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE ADMIN_USER_ROLE_ID = ?"
-                + " AND PERMISSION_CHANGE_TYPE_CD = 'ROLE_PERIOD_CHANGED'", String.class, g.id())).contains("2026-12-16 12:00:00");
+        assertThat(jdbc.queryForObject("SELECT AFTER_VALUE_JSON FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE ADMIN_USER_ROLE_ID = ?"
+                + " AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ROLE_PERIOD_CHANGED'", String.class, g.id())).contains("2026-12-16 12:00:00");
         // 창고 범위: 전체 여부와 대상 모순은 400, 이천 창고 부여
         assertThat(code(() -> as1(() -> accounts.grantScope(1, id, new ScopeGrant("WAREHOUSE", "Y", 1L, null, null, null), r("DUTY_CHANGED")))))
                 .isEqualTo(ErrorCode.ADMIN_INPUT_INVALID);
@@ -290,13 +290,13 @@ class AdminAccountTest {
         assertThat(as1(() -> accounts.unlock(1, id, r("SECURITY_ACTION"))).adminUserStatusCd()).isEqualTo("ACTIVE");
 
         // 인증 실패 초과 잠금은 해제가 아니라 재설정으로 (AD-4 A)
-        jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = 'LOCKED', LOCK_REASON_CD = 'LOGIN_FAIL_EXCEEDED', LOGIN_FAIL_CNT = 5 WHERE ADMIN_USER_ID = ?", id);
+        jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = 'LOCKED', LOCK_REASON_CD = 'FAILED_ATTEMPT_LIMIT', CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 5 WHERE ADMIN_USER_ID = ?", id);
         assertThat(code(() -> as1(() -> accounts.unlock(1, id, r("SECURITY_ACTION"))))).isEqualTo(ErrorCode.ADMIN_ACCOUNT_STATE);
         Changed reset = as1(() -> accounts.resetPassword(1, id, r("SECURITY_ACTION")));
         assertThat(reset.adminUserStatusCd()).isEqualTo("PENDING");
         Map<String, Object> u = user(id);
         assertThat(u.get("LOCK_REASON_CD")).isNull();
-        assertThat(u.get("LOGIN_FAIL_CNT")).isEqualTo(0);
+        assertThat(u.get("CONSECUTIVE_AUTHENTICATION_FAILURE_CNT")).isEqualTo(0);
         assertThat(u.get("PREVIOUS_PASSWORD_HASH_JSON").toString()).startsWith("[\"$argon2id$");
         assertThat(sms.lastPassword(phone)).isNotEqualTo(temp);
 
@@ -306,7 +306,7 @@ class AdminAccountTest {
         assertThat(ret.revokedScopeCnt()).isEqualTo(1);
         assertThat(ret.piiRetentionEndDt()).isEqualTo(LocalDate.of(2026, 12, 6));
         assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ? AND REVOKED_AT IS NULL", id)).isZero();
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ? AND REVOKE_REASON_CD = 'RETIRED'", id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ? AND REVOCATION_REASON_CD = 'RETIRED'", id)).isEqualTo(1);
         assertThat(user(id).get("PII_RETENTION_REASON_CD")).isEqualTo("ADMIN_RETIRED");
         assertThat(code(() -> as1(() -> accounts.retire(1, id, new Reason("RETIRED", null))))).isEqualTo(ErrorCode.ADMIN_ACCOUNT_STATE);
         assertThat(code(() -> as1(() -> accounts.grantRole(1, id, new RoleGrant(3L, null, null), r("HIRED"))))).isEqualTo(ErrorCode.ADMIN_ACCOUNT_STATE);
@@ -334,8 +334,8 @@ class AdminAccountTest {
         Map<String, Object> u = user(id);
         assertThat(u.get("ADMIN_USER_STATUS_CD")).isEqualTo("LOCKED");
         assertThat(u.get("LOCK_REASON_CD")).isEqualTo("LONG_INACTIVE");
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE TARGET_ADMIN_USER_ID = ? AND PERMISSION_CHANGE_TYPE_CD = 'ACCOUNT_LOCKED'"
-                + " AND PERMISSION_CHANGE_REASON_CD = 'LONG_INACTIVE' AND PROCESSED_BY_ADMIN_USER_ID IS NULL AND CREATED_BY_TYPE_CD = 'BATCH'", id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE TARGET_ADMIN_USER_ID = ? AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ACCOUNT_LOCKED'"
+                + " AND ACCESS_RIGHT_CHANGE_REASON_CD = 'LONG_INACTIVE' AND PROCESSED_BY_ADMIN_USER_ID IS NULL AND CREATED_BY_TYPE_CD = 'BATCH'", id)).isEqualTo(1);
         // 장기 미사용 해제는 확인 내용 필수
         assertThat(code(() -> as1(() -> accounts.unlock(1, id, r("SECURITY_ACTION"))))).isEqualTo(ErrorCode.ADMIN_INPUT_INVALID);
         as1(() -> accounts.unlock(1, id, new Reason("SECURITY_ACTION", "부서장 확인 12-06")));
@@ -352,8 +352,8 @@ class AdminAccountTest {
                 () -> as1(() -> accounts.grantRole(1, id, new RoleGrant(3L, null, null), r("DUTY_CHANGED")).id()));
         assertThat(out).filteredOn(o -> o instanceof Long).hasSize(1);
         assertThat(out).filteredOn(o -> o == ErrorCode.ADMIN_GRANT_CONFLICT).hasSize(1);
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ? AND ROLE_ID = 3 AND REVOKED_AT IS NULL", id)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_PERMISSION_CHANGE_HIST WHERE TARGET_ADMIN_USER_ID = ? AND PERMISSION_CHANGE_TYPE_CD = 'ROLE_GRANTED'", id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_USER_ROLE WHERE ADMIN_USER_ID = ? AND ADMIN_ROLE_ID = 3 AND REVOKED_AT IS NULL", id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST WHERE TARGET_ADMIN_USER_ID = ? AND ACCESS_RIGHT_CHANGE_TYPE_CD = 'ROLE_GRANTED'", id)).isEqualTo(1);
     }
 
     @Test
@@ -377,7 +377,7 @@ class AdminAccountTest {
         mvc.perform(root.with(get("/api/admin/admin-users").param("status", "RETIRED"))).andExpect(status().isOk());
         MvcResult c = mvc.perform(root.with(post("/api/admin/admin-users")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"loginId\": \"wh.new\", \"employeeNo\": \"E20261207\", \"adminNm\": \"물류 신입\", \"mobilePhone\": \"010-7777-0002\","
-                                + " \"scopes\": [{\"scopeTypeCd\": \"WAREHOUSE\", \"allTargetYn\": \"N\", \"warehouseId\": 2}], \"roles\": [{\"roleId\": 5}]}"))
+                                + " \"scopes\": [{\"scopeTypeCd\": \"WAREHOUSE\", \"allTargetYn\": \"N\", \"warehouseId\": 2}], \"roles\": [{\"adminRoleId\": 5}]}"))
                 .andExpect(status().isCreated()).andReturn();
         long id = ((Number) JsonPath.read(c.getResponse().getContentAsString(), "$.adminUserId")).longValue();
         assertThat(c.getResponse().getContentAsString()).doesNotContain(sms.lastPassword("01077770002"));
@@ -397,9 +397,9 @@ class AdminAccountTest {
         jdbc.update("INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, LOGIN_IP,"
                 + " ENDED_AT, SESSION_END_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, UNHEX(SHA2(UUID(), 256)), NOW(6) - INTERVAL 100 DAY,"
                 + " NOW(6) - INTERVAL 99 DAY, NOW(6) - INTERVAL 100 DAY, '127.0.0.1', NOW(6) - INTERVAL 100 DAY, 'LOGOUT', 'ADMIN', '1')", id);
-        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID,"
-                + " REVOKE_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 7, NOW(6) - INTERVAL 500 DAY, 1, NOW(6) - INTERVAL 400 DAY, 1, 'DUTY_CHANGED', 'ADMIN', '1')", id);
-        jdbc.update("INSERT INTO SYS_ADMIN_PERMISSION_CHANGE_HIST (PERMISSION_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, PERMISSION_CHANGE_REASON_CD,"
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, GRANTED_BY_ADMIN_USER_ID, REVOKED_AT, REVOKED_BY_ADMIN_USER_ID,"
+                + " REVOCATION_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 7, NOW(6) - INTERVAL 500 DAY, 1, NOW(6) - INTERVAL 400 DAY, 1, 'DUTY_CHANGED', 'ADMIN', '1')", id);
+        jdbc.update("INSERT INTO SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST (ACCESS_RIGHT_CHANGE_TYPE_CD, PROCESSED_AT, TARGET_ADMIN_USER_ID, ACCESS_RIGHT_CHANGE_REASON_CD,"
                 + " PROCESSED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('ACCOUNT_UNLOCKED', NOW(6) - INTERVAL 4 YEAR, ?, 'SECURITY_ACTION', 1, 'ADMIN', '1')", id);
         jdbc.update("UPDATE SYS_ADMIN_USER SET ADMIN_USER_STATUS_CD = 'RETIRED', PII_RETENTION_REASON_CD = 'ADMIN_RETIRED', PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 1 DAY,"
                 + " PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE ADMIN_USER_ID = ?", id);

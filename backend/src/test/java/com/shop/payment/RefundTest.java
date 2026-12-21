@@ -114,7 +114,7 @@ class RefundTest {
         maxExceptionId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_EXCEPTION_ID), 0) FROM INV_STOCK_EXCEPTION", Long.class);
         maxLedgerId = jdbc.queryForObject("SELECT COALESCE(MAX(STOCK_LEDGER_ID), 0) FROM INV_STOCK_LEDGER", Long.class);
         maxRunId = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
-        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_SELLABLE_AT, SOLD_OUT_AT,"
+        savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
     }
@@ -126,13 +126,13 @@ class RefundTest {
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrderId;
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedgerId);   // 판매 출고·피킹 결품 실사 조정 (예외 FK보다 먼저)
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId);
-        jdbc.update("DELETE wi FROM DLV_WAYBILL_ITEM wi JOIN DLV_WAYBILL w ON w.WAYBILL_ID = wi.WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
+        jdbc.update("DELETE wi FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_ID > ?", maxShipmentId);
+        jdbc.update("DELETE FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID > ?", maxShipmentId);
-        jdbc.update("DELETE d FROM PAY_PAYMENT_CANCEL_DETAIL d JOIN PAY_PAYMENT_CANCEL c ON c.PAYMENT_CANCEL_ID = d.PAYMENT_CANCEL_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
-        jdbc.update("DELETE FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE d FROM PAY_PAYMENT_REFUND_DETAIL d JOIN PAY_PAYMENT_REFUND c ON c.PAYMENT_REFUND_ID = d.PAYMENT_REFUND_ID WHERE c.PAYMENT_ID IN (" + pays + ")");
+        jdbc.update("DELETE FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN (" + pays + ")");
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID IN (" + reqs + ")");
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > ?", maxOrderId);
@@ -149,9 +149,9 @@ class RefundTest {
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         for (Map<String, Object> r : savedStock)
-            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_SELLABLE_AT = ?, SOLD_OUT_AT = ?,"
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, RESERVED_QTY = ?, ALLOCATED_QTY = ?, SAFETY_STOCK_QTY = ?, FIRST_GENERAL_ORDERABLE_AT = ?, SOLD_OUT_AT = ?,"
                             + " STOCK_QUANTITY_CHANGED_AT = ?, LAST_OUTBOUND_AT = ? WHERE STOCK_ID = ?",
-                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_SELLABLE_AT"),
+                    r.get("NORMAL_QTY"), r.get("RESERVED_QTY"), r.get("ALLOCATED_QTY"), r.get("SAFETY_STOCK_QTY"), r.get("FIRST_GENERAL_ORDERABLE_AT"),
                     r.get("SOLD_OUT_AT"), r.get("STOCK_QUANTITY_CHANGED_AT"), r.get("LAST_OUTBOUND_AT"), r.get("STOCK_ID"));
         for (Map<String, Object> j : savedJobs)
             jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = ?, CURRENT_BATCH_RUN_ID = ?, UPDATED_BY_TYPE_CD = ?,"
@@ -221,17 +221,17 @@ class RefundTest {
     }
 
     private Map<String, Object> refundOf(long itemId) {
-        return jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ? ORDER BY REFUND_REQUEST_ID DESC LIMIT 1", itemId);
+        return jdbc.queryForMap("SELECT * FROM PAY_REFUND_REQUEST WHERE SOURCE_SHIPMENT_REQUEST_ITEM_ID = ? ORDER BY REFUND_REQUEST_ID DESC LIMIT 1", itemId);
     }
 
     private Map<String, Object> cancel(String cancelNo) {
-        return jdbc.queryForMap("SELECT c.*, d.PG_RESULT_CD, d.MANUAL_CHECK_REQUIRED_YN, d.CANCEL_MANUAL_CHECK_REASON_CD, d.REFUND_BASE_DT AS D_BASE_DT,"
-                + " d.REFUND_DUE_DT AS D_DUE_DT, d.REFUND_FULFILLED_AT FROM PAY_PAYMENT_CANCEL c JOIN PAY_PAYMENT_CANCEL_DETAIL d"
-                + " ON d.PAYMENT_CANCEL_ID = c.PAYMENT_CANCEL_ID WHERE c.CANCEL_NO = ?", cancelNo);
+        return jdbc.queryForMap("SELECT c.*, d.PG_RESULT_CODE_RAW_VAL, d.MANUAL_CHECK_REQUIRED_YN, d.REFUND_MANUAL_CHECK_REASON_CD, d.REFUND_BASE_DT AS D_BASE_DT,"
+                + " d.REFUND_DUE_DT AS D_DUE_DT, d.REFUND_FULFILLED_AT FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT_REFUND_DETAIL d"
+                + " ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID WHERE c.CANCEL_NO = ?", cancelNo);
     }
 
     private long cancelId(String cancelNo) {
-        return jdbc.queryForObject("SELECT PAYMENT_CANCEL_ID FROM PAY_PAYMENT_CANCEL WHERE CANCEL_NO = ?", Long.class, cancelNo);
+        return jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cancelNo);
     }
 
     private Map<String, Object> payment(long paymentId) {
@@ -272,10 +272,10 @@ class RefundTest {
         assertThat(r.done()).isTrue();
         assertThat(r.shortageKey()).isEqualTo(key);
         assertThat(r.requestStatusCd()).isEqualTo("READY");   // 남은 1벌이 있어 요청 상태 그대로
-        assertThat(jdbc.queryForMap("SELECT OUT_OF_STOCK_QTY, OUT_OF_STOCK_EVENT_CNT, LAST_OUT_OF_STOCK_REASON_CD, LAST_OUT_OF_STOCK_AT, ROW_VER"
+        assertThat(jdbc.queryForMap("SELECT OUT_OF_STOCK_QTY, OUT_OF_STOCK_EVENT_CNT, LAST_OUT_OF_STOCK_REASON_CD, LAST_OUT_OF_STOCK_CONFIRMED_AT, ROW_VER"
                 + " FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item))
                 .containsEntry("OUT_OF_STOCK_QTY", 1).containsEntry("OUT_OF_STOCK_EVENT_CNT", 1)
-                .containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "PICKING_SHORTAGE").containsEntry("LAST_OUT_OF_STOCK_AT", NOW);
+                .containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "PICKING_SHORTAGE").containsEntry("LAST_OUT_OF_STOCK_CONFIRMED_AT", NOW);
         // 재고: 할당 확보 1 해제(사유 결품, 같은 키) + 정상 −1 실사 조정 원장(피킹 결품) + 현장 발견 예외, 일반 주문 가능 그대로 (IC-518 B, IM-84 A를 바꿈)
         assertThat(jdbc.queryForObject("SELECT CONCAT(e.RELEASE_REASON_CD, ':', e.BEFORE_STATUS_CD, ':', e.EVENT_QTY) FROM INV_STOCK_COMMITMENT_EVENT e"
                 + " WHERE e.EVENT_KEY_VAL = ?", String.class, key)).isEqualTo("OUT_OF_STOCK:ALLOCATED:1");
@@ -286,9 +286,9 @@ class RefundTest {
         assertThat(jdbc.queryForMap("SELECT * FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1"))
                 .containsEntry("STOCK_ID", 1L).containsEntry("STOCK_LEDGER_REASON_CD", "STOCKTAKE_ADJUSTMENT")
                 .containsEntry("ADJUSTMENT_DETAIL_REASON_CD", "PICK_SHORTAGE").containsEntry("NORMAL_DELTA_QTY", -1)
-                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_ADMIN_USER_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
+                .containsEntry("STOCK_EXCEPTION_ID", exId).containsEntry("REQUESTED_BY_ADMIN_USER_ID", 7L).containsEntry("APPROVAL_THRESHOLD_QTY", 10)
                 .containsEntry("BUSINESS_DT", day(6)).containsEntry("CREATED_BY_TYPE_CD", "ADMIN");
-        assertThat(jdbc.queryForMap("SELECT APPROVED_ADMIN_USER_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_ADMIN_USER_ID")).isNull();
+        assertThat(jdbc.queryForMap("SELECT APPROVED_BY_ADMIN_USER_ID FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", key + ":1").get("APPROVED_BY_ADMIN_USER_ID")).isNull();
         assertThat(jdbc.queryForMap("SELECT STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD, STOCK_ID, HANDLING_CN FROM INV_STOCK_EXCEPTION"
                 + " WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId))
                 .containsEntry("STOCK_EXCEPTION_TYPE_CD", "FIELD_DISCOVERY").containsEntry("STOCK_EXCEPTION_STATUS_CD", "CHECKING")
@@ -311,19 +311,19 @@ class RefundTest {
         assertThat(l(rr.get("REFUND_TOTAL_AMT"))).isEqualTo(amt);
         assertThat(l(rr.get("PAYMENT_REFUND_COMPLETED_AMT"))).isEqualTo(amt);
         Map<String, Object> c = cancel(p.cancelNo(1));
-        assertThat(c).containsEntry("CANCEL_PROCESS_STATUS_CD", "COMPLETED").containsEntry("PAYMENT_CANCEL_REASON_CD", "OUT_OF_STOCK_CANCEL")
-                .containsEntry("REFUND_METHOD_CD", "PG_CANCEL").containsEntry("PG_RESULT_CD", "DONE").containsEntry("REFUND_FULFILLED_AT", NOW)
+        assertThat(c).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "COMPLETED").containsEntry("REFUND_EXECUTION_REASON_CD", "OUT_OF_STOCK_REFUND")
+                .containsEntry("REFUND_METHOD_CD", "PG_CANCEL").containsEntry("PG_RESULT_CODE_RAW_VAL", "DONE").containsEntry("REFUND_FULFILLED_AT", NOW)
                 .containsEntry("D_DUE_DT", day(9)).containsEntry("PG_CANCEL_TRANSACTION_NO", "txcl_" + p.cancelNo(1));
         assertThat(c.get("NEXT_INQUIRY_AT")).isNull();
-        assertThat(l(c.get("CANCEL_AMT"))).isEqualTo(amt);
+        assertThat(l(c.get("REFUND_AMT"))).isEqualTo(amt);
         long supply = Math.round(amt / 1.1);   // 과세 상품 (IM-91 B)
         assertThat(l(c.get("TAXABLE_SUPPLY_AMT"))).isEqualTo(supply);
         assertThat(l(c.get("VAT_AMT"))).isEqualTo(amt - supply);
-        assertThat(l(c.get("TAX_FREE_AMT"))).isZero();
+        assertThat(l(c.get("TAX_EXEMPT_AMT"))).isZero();
         Map<String, Object> pay = payment(p.paymentId());
-        assertThat(l(pay.get("CANCELED_AMT"))).isEqualTo(amt);
-        assertThat(l(pay.get("CANCEL_PENDING_AMT"))).isZero();
-        assertThat(pay.get("PAYMENT_CANCEL_STATUS_CD")).isEqualTo("PARTIAL");
+        assertThat(l(pay.get("PG_CANCELED_AMT"))).isEqualTo(amt);
+        assertThat(l(pay.get("REFUND_PENDING_AMT"))).isZero();
+        assertThat(pay.get("PAYMENT_REFUND_STATUS_CD")).isEqualTo("PARTIAL");
         assertThat(pg.cancelCalls(p.cancelNo(1))).isEqualTo(1);
         // 결품 환불이 완료되면 환불 완료 안내 1건 (알림 NT-60 A, 구현 IM-407 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
@@ -344,10 +344,10 @@ class RefundTest {
         Map<String, Object> req = jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", p.orderId());
         assertThat(req).containsEntry("SHIPMENT_REQUEST_CANCEL_REASON_CD", "OUT_OF_STOCK").containsEntry("CANCELED_AT", NOW);
         assertThat(jdbc.queryForObject("SELECT CONCAT(HISTORY_EVENT_TYPE_CD, ':', BEFORE_STATUS_CD, '>', AFTER_STATUS_CD, ':', STATUS_CHANGE_REASON_CD, ':',"
-                        + " SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', OUT_OF_STOCK_PROCESS_KEY_VAL) FROM DLV_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ?"
-                        + " ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, req.get("SHIPMENT_REQUEST_ID")))
+                        + " SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', OUT_OF_STOCK_PROCESS_KEY_VAL) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ?"
+                        + " ORDER BY SHIPMENT_STATUS_HIST_ID DESC LIMIT 1", String.class, req.get("SHIPMENT_REQUEST_ID")))
                 .isEqualTo("STATUS_CHANGED:READY>CANCELED:OUT_OF_STOCK:" + item + ":" + key);
-        assertThat(jdbc.queryForObject("SELECT CONCAT(h.PREVIOUS_STATUS_CD, '>', h.NEW_STATUS_CD, ':', h.SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', h.CHANGE_CANCELED_QTY, ':',"
+        assertThat(jdbc.queryForObject("SELECT CONCAT(h.BEFORE_STATUS_CD, '>', h.AFTER_STATUS_CD, ':', h.SOURCE_SHIPMENT_REQUEST_ITEM_ID, ':', h.CHANGE_CANCELED_QTY, ':',"
                         + " h.OUT_OF_STOCK_PROCESS_KEY_VAL) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
                         + " WHERE i.ORDER_ID = ? AND h.STATUS_CHANGE_REASON_CD = 'OUT_OF_STOCK_CANCELED'", String.class, p.orderId()))
                 .isEqualTo("SHIPMENT_REQUESTED>CANCELED:" + item + ":1:" + key);
@@ -359,7 +359,7 @@ class RefundTest {
         assertThat(rr.get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
         // 결제 전액이 취소되면 남은 공급가액·부가세를 모두 가져간다 (6-8 A)
         Map<String, Object> pay = payment(p.paymentId());
-        assertThat(pay.get("PAYMENT_CANCEL_STATUS_CD")).isEqualTo("FULL");
+        assertThat(pay.get("PAYMENT_REFUND_STATUS_CD")).isEqualTo("FULL");
         Map<String, Object> c = cancel(p.cancelNo(1));
         assertThat(l(c.get("TAXABLE_SUPPLY_AMT"))).isEqualTo(l(pay.get("TAXABLE_SUPPLY_AMT")));
         assertThat(l(c.get("VAT_AMT"))).isEqualTo(l(pay.get("VAT_AMT")));
@@ -395,7 +395,7 @@ class RefundTest {
         assertThat(again.done()).isFalse();
         assertThat(again.blockedReasonCd()).isEqualTo("ALREADY_PROCESSED");
         assertThat(count("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item2)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item2)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SOURCE_SHIPMENT_REQUEST_ITEM_ID = ?", item2)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL = ?", "DLV_PICK:" + item2 + ":" + same + ":1")).isEqualTo(1);
         // 같은 현재고 1에 확인 중 현장 발견 예외가 이미 있어 두 결품이 한 예외에 덧붙고 원장 둘 다 그 예외를 가리킴 (UK_INV_STOCK_EXCEPTION_CHECKING)
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxExceptionId)).isEqualTo(1);
@@ -416,23 +416,23 @@ class RefundTest {
         long amt = l(refundOf(item).get("REFUND_TOTAL_AMT"));
 
         Map<String, Object> c = cancel(cno);
-        assertThat(c).containsEntry("CANCEL_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CD", "PG_NO_RESPONSE")
+        assertThat(c).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CODE_RAW_VAL", "PG_NO_RESPONSE")
                 .containsEntry("NEXT_INQUIRY_AT", NOW.plusMinutes(1));
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("PROCESSING");
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isEqualTo(amt);
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isEqualTo(amt);
 
         // 아직 조회 예정 전이면 건너뜀
         assertThat(refunds.inquireCancel(cancelId(cno))).isEqualTo(Result.SKIPPED);
-        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
         pg.prepareCancelInquiry(cno, r -> FakePgClient.doneCancel(new FakePgClient.CancelRequest(r.pgCd(), r.paymentKey(), cno, amt, 0, null, 1),
                 OffsetDateTime.now()));
         assertThat(refunds.inquireCancel(cancelId(cno))).isEqualTo(Result.COMPLETED);
         c = cancel(cno);
-        assertThat(c).containsEntry("CANCEL_PROCESS_STATUS_CD", "COMPLETED").containsEntry("INQUIRY_CNT", 1).containsEntry("LAST_INQUIRY_AT", NOW);
+        assertThat(c).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "COMPLETED").containsEntry("INQUIRY_CNT", 1).containsEntry("LAST_INQUIRY_AT", NOW);
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
         Map<String, Object> pay = payment(p.paymentId());
-        assertThat(l(pay.get("CANCEL_PENDING_AMT"))).isZero();
-        assertThat(l(pay.get("CANCELED_AMT"))).isEqualTo(amt);
+        assertThat(l(pay.get("REFUND_PENDING_AMT"))).isZero();
+        assertThat(l(pay.get("PG_CANCELED_AMT"))).isEqualTo(amt);
         assertThat(pg.cancelCalls(cno)).isEqualTo(1);
     }
 
@@ -446,12 +446,12 @@ class RefundTest {
                 : FakePgClient.doneCancel(r, OffsetDateTime.now()));
         long item = requestItems(p.orderId()).get(0);
         shortage(item, 1, notice());
-        assertThat(cancel(cno)).containsEntry("CANCEL_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CD", "IN_PROGRESS");
+        assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CODE_RAW_VAL", "IN_PROGRESS");
 
-        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
         assertThat(refunds.inquireCancel(cancelId(cno))).isEqualTo(Result.COMPLETED);   // 가짜 PG 조회: DONE된 취소가 없어 거래 없음 → 다시 보냄
         assertThat(pg.cancelCalls(cno)).isEqualTo(2);
-        assertThat(cancel(cno).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
     }
 
@@ -465,21 +465,21 @@ class RefundTest {
         shortage(item, 1, notice());
         long amt = l(refundOf(item).get("REFUND_TOTAL_AMT"));
         Map<String, Object> c = cancel(cno);
-        assertThat(c).containsEntry("CANCEL_PROCESS_STATUS_CD", "FAILED").containsEntry("RETRY_CNT", 0).containsEntry("PG_RESULT_CD", "NOT_CANCELABLE_AMOUNT")
+        assertThat(c).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "FAILED").containsEntry("RETRY_CNT", 0).containsEntry("PG_RESULT_CODE_RAW_VAL", "NOT_CANCELABLE_AMOUNT")
                 .containsEntry("NEXT_RETRY_AT", NOW.plusMinutes(5));
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isEqualTo(amt);   // PYC-161 B
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isEqualTo(amt);   // PYC-161 B
 
         for (int i = 1; i <= 3; i++) {
-            jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+            jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
             assertThat(refunds.retryCancel(cancelId(cno))).isEqualTo(i < 3 ? Result.FAILED_RETRY : Result.FAILED_LIMIT);
             assertThat(cancel(cno).get("RETRY_CNT")).isEqualTo(i);
         }
         c = cancel(cno);
-        assertThat(c).containsEntry("CANCEL_PROCESS_STATUS_CD", "FAILED").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y")
-                .containsEntry("CANCEL_MANUAL_CHECK_REASON_CD", "RETRY_LIMIT_EXCEEDED");
+        assertThat(c).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "FAILED").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y")
+                .containsEntry("REFUND_MANUAL_CHECK_REASON_CD", "RETRY_LIMIT_EXCEEDED");
         assertThat(c.get("NEXT_RETRY_AT")).isNull();
         assertThat(pg.cancelCalls(cno)).isEqualTo(4);
-        assertThat(l(payment(p.paymentId()).get("CANCEL_PENDING_AMT"))).isZero();
+        assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isZero();
         Map<String, Object> rr = refundOf(item);
         assertThat(rr.get("REFUND_REQUEST_STATUS_CD")).isEqualTo("ON_HOLD");   // 설계 PYC-167 A: 운영자 처리를 기다리는 보류
         assertThat(rr.get("REFUND_HOLD_REASON_CD")).isEqualTo("EXECUTION_UNKNOWN");
@@ -497,10 +497,10 @@ class RefundTest {
         // 커밋 뒤 처리기가 PG를 부르기 전에 멈춘 것처럼: 첫 호출은 응답 없음
         pg.prepareCancel(cno, r -> { throw new PgUnknownResultException("connection reset"); });
         shortage(item, 1, notice());
-        jdbc.update("UPDATE PAY_PAYMENT_CANCEL SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
         pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
         assertThat(refunds.inquireAndRetryCancels().batchRunStatusCd).isEqualTo("SUCCEEDED");
-        assertThat(cancel(cno).get("CANCEL_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");   // 조회: 거래 없음 → 같은 번호로 다시 보냄
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");   // 조회: 거래 없음 → 같은 번호로 다시 보냄
         // 환불 요청은 처리 중 다시 집기 기한이 지나면 배치가 남은 금액 0을 보고 다음 처리 예정을 비운다
         assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
         assertThat(refunds.processDueRefunds().batchRunStatusCd).isEqualTo("SUCCEEDED");
@@ -535,8 +535,8 @@ class RefundTest {
                 .containsEntry("PAYMENT_REFUND_REASON_CD", "AMOUNT_MISMATCH_AUTO_CANCEL").containsEntry("REFUND_REQUEST_STATUS_CD", "COMPLETED")
                 .containsEntry("REFUND_BASE_DT", java.sql.Date.valueOf(((LocalDateTime) pay.get("APPROVED_AT")).toLocalDate()));   // 기산일 = PG 승인 일자
         assertThat(l(rr.get("REFUND_TOTAL_AMT"))).isEqualTo(approved);
-        assertThat(cancel(paymentNo + "-C001").get("PAYMENT_CANCEL_REASON_CD")).isEqualTo("AMOUNT_MISMATCH_AUTO_CANCEL");
-        assertThat(l(payment(l(pay.get("PAYMENT_ID"))).get("CANCELED_AMT"))).isEqualTo(approved);
+        assertThat(cancel(paymentNo + "-C001").get("REFUND_EXECUTION_REASON_CD")).isEqualTo("AMOUNT_MISMATCH_AUTO_CANCEL");
+        assertThat(l(payment(l(pay.get("PAYMENT_ID"))).get("PG_CANCELED_AMT"))).isEqualTo(approved);
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_NO = ?", String.class, orderNo)).isEqualTo("PAYMENT_PENDING");
         // 승인 금액 불일치 자동 취소도 같은 종류로 1건 (구현 IM-261 A)
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class,
@@ -553,10 +553,10 @@ class RefundTest {
     void taxSplit() {
         CancelBalance b = new CancelBalance();
         b.approvedAmt = 120_000;
-        b.cancelableAmt = 120_000;
+        b.refundableAmt = 120_000;
         b.taxableSupplyAmt = 90_909;
         b.vatAmt = 9_091;
-        b.taxFreeAmt = 20_000;
+        b.taxExemptAmt = 20_000;
         TaxUsed none = new TaxUsed();
         assertThat(RefundProcessor.split(b, 55_000, 0, none)).isEqualTo(new TaxSplit(50_000, 5_000, 0));
         assertThat(RefundProcessor.split(b, 30_000, 20_000, none)).isEqualTo(new TaxSplit(9_091, 909, 20_000));
@@ -565,7 +565,7 @@ class RefundTest {
         TaxUsed used = new TaxUsed();
         used.taxable = 50_000;
         used.vat = 5_000;
-        b.cancelableAmt = 65_000;
+        b.refundableAmt = 65_000;
         TaxSplit last = RefundProcessor.split(b, 65_000, 0, used);
         assertThat(last).isEqualTo(new TaxSplit(40_909, 4_091, 20_000));
         assertThat(last.total()).isEqualTo(65_000);
@@ -616,7 +616,7 @@ class RefundTest {
             ex.shutdownNow();
         }
         assertThat(count("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item)).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SHIPMENT_REQUEST_ITEM_ID = ?", item)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE SOURCE_SHIPMENT_REQUEST_ITEM_ID = ?", item)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", "DLV_PICK:" + item + ":" + no)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL LIKE ?", "DLV_PICK:" + item + ":" + no + ":%")).isEqualTo(1);
     }
@@ -662,7 +662,7 @@ class RefundTest {
         long[] ids = new long[2];
         for (int i = 0; i < 2; i++) {
             jdbc.update("INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, TARGET_PAYMENT_ID, PAYMENT_REFUND_REASON_CD, REFUND_TOTAL_AMT,"
-                    + " PG_REFUND_AMT, REFUND_REQUEST_STATUS_CD, REFUND_STATUS_CHANGED_AT, REQUESTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,"
+                    + " PAYMENT_REFUND_AMT, REFUND_REQUEST_STATUS_CD, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, NEXT_PROCESS_AT, REFUND_BASE_DT, REFUND_DUE_DT,"
                     + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, ?, ?, 'ABNORMAL_APPROVAL_AUTO_CANCEL', ?, ?, 'REQUESTED', ?, ?, ?, ?, ?,"
                     + " 'SYSTEM', 'test', ?)", p.orderId(), "TEST:" + p.paymentId() + ":" + i, p.paymentId(), part, part, NOW, NOW, NOW,
                     LocalDate.of(2026, 12, 6), LocalDate.of(2026, 12, 9), NOW);
@@ -685,12 +685,12 @@ class RefundTest {
         }
         assertThat(rs).containsExactlyInAnyOrder(Result.COMPLETED, Result.HELD);
         Map<String, Object> pay = payment(p.paymentId());
-        assertThat(l(pay.get("CANCELED_AMT"))).isEqualTo(part);
-        assertThat(l(pay.get("CANCEL_PENDING_AMT"))).isZero();
-        assertThat(l(pay.get("CANCELABLE_AMT"))).isEqualTo(approved - part);
+        assertThat(l(pay.get("PG_CANCELED_AMT"))).isEqualTo(part);
+        assertThat(l(pay.get("REFUND_PENDING_AMT"))).isZero();
+        assertThat(l(pay.get("REFUNDABLE_AMT"))).isEqualTo(approved - part);
         assertThat(jdbc.queryForList("SELECT CONCAT(REFUND_REQUEST_STATUS_CD, ':', COALESCE(REFUND_HOLD_REASON_CD, '-')) FROM PAY_REFUND_REQUEST"
                 + " WHERE REFUND_REQUEST_ID IN (?, ?)", String.class, ids[0], ids[1])).containsExactlyInAnyOrder("COMPLETED:-", "ON_HOLD:RECONCILIATION_REQUIRED");
-        assertThat(count("SELECT COUNT(*) FROM PAY_PAYMENT_CANCEL WHERE PAYMENT_ID = ?", p.paymentId())).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ?", p.paymentId())).isEqualTo(1);
     }
 
     private static void sleep(long ms) {

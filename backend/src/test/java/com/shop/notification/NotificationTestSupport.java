@@ -37,7 +37,7 @@ public final class NotificationTestSupport {
                 if (claims.isEmpty()) break;
                 for (Claim c : claims) sender.send(c);
                 for (long id : jdbc.queryForList("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED'"
-                        + " AND RESULT_AT IS NULL AND (SEND_KEY_VAL = ? OR SEND_KEY_VAL LIKE CONCAT(?, ':%'))", Long.class, keyScope, keyScope))
+                        + " AND RESULT_CONFIRMED_AT IS NULL AND (SEND_KEY_VAL = ? OR SEND_KEY_VAL LIKE CONCAT(?, ':%'))", Long.class, keyScope, keyScope))
                     sender.inquire(id);
             }
         });

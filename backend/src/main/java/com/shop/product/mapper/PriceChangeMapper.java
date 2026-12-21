@@ -1,7 +1,7 @@
 package com.shop.product.mapper;
 
 import com.shop.product.domain.PriceAudit;
-import com.shop.product.domain.PriceEndChangeRow;
+import com.shop.product.domain.PriceApplyEndChangeRow;
 import com.shop.product.domain.PriceHistInsert;
 import com.shop.product.domain.PriceRequestRow;
 import org.apache.ibatis.annotations.Mapper;
@@ -69,11 +69,11 @@ public interface PriceChangeMapper {
 
     // ---------------------------------------------------------------- 종료 변경 (IM-158 A~IM-164 A)
 
-    int insertEndChange(PriceEndChangeRow row);
+    int insertEndChange(PriceApplyEndChangeRow row);
 
-    List<PriceEndChangeRow> lockPendingEndChanges(@Param("requestId") long requestId);
+    List<PriceApplyEndChangeRow> lockPendingEndChanges(@Param("requestId") long requestId);
 
-    PriceEndChangeRow findEndChange(@Param("id") long id);
+    PriceApplyEndChangeRow findEndChange(@Param("id") long id);
 
     Long findEndChangeStyleId(@Param("id") long id);
 

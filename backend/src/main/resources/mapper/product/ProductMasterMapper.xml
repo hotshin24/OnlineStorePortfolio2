@@ -31,21 +31,21 @@
     </delete>
 
     <insert id="insertReserved">
-        INSERT INTO SYS_RESERVED_KEY (RESERVED_KEY_TYPE_CD, RESERVED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RESERVE_REASON_CD, SOURCE_CREATED_AT,
+        INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT,
                                       CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{typeCd}, #{val}, #{table}, #{rowId}, #{reasonCd}, #{sourceCreatedAt}, #{row.createdByTypeCd}, #{row.createdBy}, #{row.createdAt})
     </insert>
 
     <select id="countReserved" resultType="int">
-        SELECT COUNT(*) FROM SYS_RESERVED_KEY WHERE RESERVED_KEY_TYPE_CD = #{typeCd} AND RESERVED_KEY_VAL = #{val}
+        SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = #{typeCd} AND RETIRED_KEY_VAL = #{val}
     </select>
 
     <!-- ============================================================ 목록 -->
 
     <select id="brands" resultType="map">
-        SELECT b.BRAND_ID, b.BRAND_CD, b.BRAND_KIND_CD, b.PARENT_BRAND_ID, pb.BRAND_CD AS PARENT_BRAND_CD, b.BRAND_NM, b.BRAND_ENGLISH_NM,
+        SELECT b.BRAND_ID, b.BRAND_CD, b.BRAND_TYPE_CD, b.PARENT_BRAND_ID, pb.BRAND_CD AS PARENT_BRAND_CD, b.BRAND_NM, b.BRAND_ENGLISH_NM,
                b.USE_YN, b.BRAND_STOP_REASON_CD, b.RESPONSIBLE_ADMIN_USER_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM,
-               b.NOTICE_DEFAULT_VERSION_NO, b.SORT_SN, b.UPDATED_AT
+               b.NOTICE_DEFAULT_VER, b.SORT_SN, b.UPDATED_AT
           FROM PRD_BRAND b
           LEFT JOIN PRD_BRAND pb ON pb.BRAND_ID = b.PARENT_BRAND_ID
           LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = b.RESPONSIBLE_ADMIN_USER_ID
@@ -60,7 +60,7 @@
 
     <select id="seasons" resultType="map">
         SELECT s.SEASON_ID, s.SEASON_CD, s.SEASON_NM, s.SEASON_YEAR_VAL, s.SEASON_TYPE_CD, s.SEASON_STATUS_CD, s.STYLE_NO_ISSUE_UNTIL_DT, s.USE_YN,
-               s.SEASON_START_DT, s.SEASON_END_DT, s.SEASON_PLAN_DUE_DT, s.SEASON_PLAN_CONFIRMED_AT,
+               s.SEASON_START_DT, s.SEASON_END_DT, s.SEASON_PLAN_CONFIRMATION_TARGET_DT, s.SEASON_PLAN_CONFIRMED_AT,
                s.RESPONSIBLE_ADMIN_USER_ID, ra.ADMIN_NM AS RESPONSIBLE_ADMIN_NM, s.UPDATED_AT
           FROM PRD_SEASON s
           LEFT JOIN SYS_ADMIN_USER ra ON ra.ADMIN_USER_ID = s.RESPONSIBLE_ADMIN_USER_ID
@@ -88,12 +88,12 @@
          WHERE co.DELETED_AT IS NULL
            <if test="useYn != null">AND co.USE_YN = #{useYn}</if>
            <if test="familyCd != null">AND co.COLOR_FAMILY_CD = #{familyCd}</if>
-           <if test="q != null">AND (co.COLOR_CD = UPPER(#{q}) OR co.COLOR_NM LIKE CONCAT('%', #{q}, '%') OR #{q} MEMBER OF (co.COLOR_SEARCH_ALIASES_JSON))</if>
+           <if test="q != null">AND (co.COLOR_CD = UPPER(#{q}) OR co.COLOR_NM LIKE CONCAT('%', #{q}, '%') OR #{q} MEMBER OF (co.COLOR_SEARCH_ALIAS_JSON))</if>
          ORDER BY co.SORT_SN, co.COLOR_CD
     </select>
 
     <select id="colorNames" resultType="map">
-        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_SEARCH_ALIASES_JSON FROM PRD_COLOR WHERE DELETED_AT IS NULL
+        SELECT COLOR_ID, COLOR_CD, COLOR_NM, COLOR_SEARCH_ALIAS_JSON FROM PRD_COLOR WHERE DELETED_AT IS NULL
     </select>
 
     <!-- ============================================================ 검사 -->
@@ -125,7 +125,7 @@
     </select>
 
     <select id="countLiveSeasonStyles" resultType="int">
-        SELECT COUNT(*) FROM PRD_STYLE WHERE SEASON_ID = #{seasonId} AND STYLE_STAGE_CD &lt;&gt; 'DROPPED'
+        SELECT COUNT(*) FROM PRD_STYLE WHERE SEASON_ID = #{seasonId} AND STYLE_STAGE_CD &lt;&gt; 'PRE_LAUNCH_CANCELED'
     </select>
 
     <!-- ============================================================ 관리자 10 고를 값·이름 (IM-641 A, IM-643 A) -->
@@ -143,9 +143,9 @@
           FROM SYS_ADMIN_USER u
          WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE'
            AND EXISTS (SELECT 1 FROM SYS_ADMIN_USER_ROLE ur
-                         JOIN SYS_ADMIN_ROLE r ON r.ROLE_ID = ur.ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
-                         JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ROLE_ID = r.ROLE_ID
-                         JOIN SYS_ADMIN_PERMISSION pm ON pm.PERMISSION_ID = rp.PERMISSION_ID AND pm.USE_YN = 'Y'
+                         JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+                         JOIN SYS_ADMIN_ROLE_PERMISSION rp ON rp.ADMIN_ROLE_ID = r.ADMIN_ROLE_ID
+                         JOIN SYS_ADMIN_PERMISSION pm ON pm.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID AND pm.USE_YN = 'Y'
                         WHERE ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL
                           AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
                           AND pm.MENU_CD IN ('PRD_MASTER', 'PRD_STYLE') AND pm.PERMISSION_ACTION_CD = 'WRITE')

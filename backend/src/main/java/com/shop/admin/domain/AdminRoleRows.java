@@ -12,7 +12,7 @@ public final class AdminRoleRows {
 
     /** 역할 (SYS_ADMIN_ROLE). holderCnt = 지금 효력 있는 보유자 수 */
     public static class RoleRow extends Audited {
-        public Long roleId;
+        public Long adminRoleId;
         public String roleCd;
         public String roleNm;
         public String roleDesc;
@@ -23,7 +23,7 @@ public final class AdminRoleRows {
 
     /** 권한 (SYS_ADMIN_PERMISSION). piiYn = 개인정보 권한(가림 해제·다운로드, AD-9 A) */
     public static class PermissionRow {
-        public long permissionId;
+        public long adminPermissionId;
         public String menuCd;
         public String permissionActionCd;
         public String internetIsolationRequiredYn;
@@ -32,12 +32,12 @@ public final class AdminRoleRows {
 
     /** 역할-권한 행 (SYS_ADMIN_ROLE_PERMISSION) */
     public static class RolePermission extends Audited {
-        public long roleId;
-        public long permissionId;
+        public long adminRoleId;
+        public long adminPermissionId;
 
-        public RolePermission(long roleId, long permissionId) {
-            this.roleId = roleId;
-            this.permissionId = permissionId;
+        public RolePermission(long adminRoleId, long adminPermissionId) {
+            this.adminRoleId = adminRoleId;
+            this.adminPermissionId = adminPermissionId;
         }
     }
 

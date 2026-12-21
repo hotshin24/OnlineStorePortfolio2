@@ -11,9 +11,9 @@ public class LoginAccountRow extends Audited {
     private String loginTypeCd;
     private String passwordHash;
     private LocalDateTime passwordChangedAt;
-    private LocalDate passwordChangeNextNoticeDt;
+    private LocalDate nextPasswordChangeNoticeDt;
     private LocalDateTime lastLoginAt;
-    private Integer consecutiveLoginFailCnt;
+    private Integer consecutiveLoginFailureCnt;
     private LocalDateTime loginLockedAt;
 
     public Long getLoginAccountId() { return loginAccountId; }
@@ -26,12 +26,12 @@ public class LoginAccountRow extends Audited {
     public LoginAccountRow setPasswordHash(String v) { this.passwordHash = v; return this; }
     public LocalDateTime getPasswordChangedAt() { return passwordChangedAt; }
     public LoginAccountRow setPasswordChangedAt(LocalDateTime v) { this.passwordChangedAt = v; return this; }
-    public LocalDate getPasswordChangeNextNoticeDt() { return passwordChangeNextNoticeDt; }
-    public LoginAccountRow setPasswordChangeNextNoticeDt(LocalDate v) { this.passwordChangeNextNoticeDt = v; return this; }
+    public LocalDate getNextPasswordChangeNoticeDt() { return nextPasswordChangeNoticeDt; }
+    public LoginAccountRow setNextPasswordChangeNoticeDt(LocalDate v) { this.nextPasswordChangeNoticeDt = v; return this; }
     public LocalDateTime getLastLoginAt() { return lastLoginAt; }
     public LoginAccountRow setLastLoginAt(LocalDateTime v) { this.lastLoginAt = v; return this; }
-    public Integer getConsecutiveLoginFailCnt() { return consecutiveLoginFailCnt; }
-    public LoginAccountRow setConsecutiveLoginFailCnt(Integer v) { this.consecutiveLoginFailCnt = v; return this; }
+    public Integer getConsecutiveLoginFailureCnt() { return consecutiveLoginFailureCnt; }
+    public LoginAccountRow setConsecutiveLoginFailureCnt(Integer v) { this.consecutiveLoginFailureCnt = v; return this; }
     public LocalDateTime getLoginLockedAt() { return loginLockedAt; }
     public LoginAccountRow setLoginLockedAt(LocalDateTime v) { this.loginLockedAt = v; return this; }
 }

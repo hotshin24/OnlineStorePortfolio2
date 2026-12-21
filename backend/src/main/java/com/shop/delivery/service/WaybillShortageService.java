@@ -49,9 +49,9 @@ public class WaybillShortageService {
     private static final int DESC_MAX = 167;
 
     /** 확정할 줄: 요청 상품, 미수령 수량·원인, 훼손 수량·원인(0이면 NULL) */
-    public record ShortageInput(long shipmentRequestItemId, int shortageQty, String shortageCauseCd, int damagedQty, String damageCauseCd) {}
+    public record ShortageInput(long shipmentRequestItemId, int shortageQty, String shortageCauseCd, int confirmedDamagedQty, String damageCauseCd) {}
 
-    public record LineResult(long shipmentRequestItemId, int previousConfirmedShortageQty, int confirmedShortageQty, int damagedQty) {}
+    public record LineResult(long shipmentRequestItemId, int previousConfirmedShortageQty, int confirmedShortageQty, int confirmedDamagedQty) {}
 
     /** outcomeCd: REVERTED(배송 완료 → 출고) / RESTORED(출고 → 배송 완료) / UNCHANGED / PURCHASE_CONFIRMED_FLAGGED */
     public record ItemOutcome(long orderItemId, String beforeStatusCd, String afterStatusCd, String outcomeCd) {}
@@ -98,10 +98,10 @@ public class WaybillShortageService {
 
     /** 운송장에 담긴 주문 행·주문 상품 상세 → 출고 → 운송장 → 운송장 상품 줄 순으로 잠근 결과 */
     private record Locked(TreeMap<Long, OrderShipmentOrder> orders, Map<Long, List<OrderShipmentItem>> items, ShipmentRow shipment,
-                          WaybillRow waybill, Map<Long, WaybillShortageLine> lines) {}
+                          ShipmentWaybillRow waybill, Map<Long, WaybillShortageLine> lines) {}
 
     private Locked lock(long waybillId) {
-        WaybillRow w0 = mapper.findWaybill(waybillId);
+        ShipmentWaybillRow w0 = mapper.findWaybill(waybillId);
         if (w0 == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         TreeSet<Long> orderIds = new TreeSet<>(mapper.findWaybillOrderLines(waybillId).stream().map(l -> l.orderId).toList());
         TreeMap<Long, OrderShipmentOrder> os = new TreeMap<>();
@@ -109,7 +109,7 @@ public class WaybillShortageService {
         for (Long id : orderIds) os.put(id, orders.lockOrder(id));
         for (Long id : orderIds) items.put(id, orders.lockItems(id));
         ShipmentRow s = mapper.lockShipment(w0.shipmentId);
-        WaybillRow w = mapper.lockWaybill(waybillId);
+        ShipmentWaybillRow w = mapper.lockWaybill(waybillId);
         Map<Long, WaybillShortageLine> lines = new LinkedHashMap<>();
         for (WaybillShortageLine l : mapper.lockWaybillShortageLines(waybillId)) lines.put(l.shipmentRequestItemId, l);
         return new Locked(os, items, s, w, lines);
@@ -129,9 +129,9 @@ public class WaybillShortageService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
 
         Locked k = lock(waybillId);
-        WaybillRow w = k.waybill();
-        if (!"DELIVERED".equals(w.waybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료인 운송장에만 미수령을 확정합니다. 지금 " + w.waybillStatusCd);
+        ShipmentWaybillRow w = k.waybill();
+        if (!"DELIVERED".equals(w.shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료인 운송장에만 미수령을 확정합니다. 지금 " + w.shipmentWaybillStatusCd);
 
         // ① 운송장 상품 줄
         List<LineResult> lineResults = new ArrayList<>();
@@ -139,30 +139,30 @@ public class WaybillShortageService {
         for (ShortageInput in : inputs) {
             WaybillShortageLine l = k.lines().get(in.shipmentRequestItemId());
             if (l == null) throw invalid("운송장 " + waybillId + "에 요청 상품 " + in.shipmentRequestItemId() + " 줄이 없습니다.");
-            if (in.shortageQty() + in.damagedQty() > l.packedQty)
+            if (in.shortageQty() + in.confirmedDamagedQty() > l.packedQty)
                 throw invalid("요청 상품 " + l.shipmentRequestItemId + "의 미수령 + 훼손이 담은 수량 " + l.packedQty + "을 넘습니다.");
-            if (in.shortageQty() < l.shortageReshippedQty || in.shortageQty() < l.shipmentReversedQty || in.damagedQty() < l.damageReshippedQty)
+            if (in.shortageQty() < l.shortageReshipmentRequestQty || in.shortageQty() < l.shipmentReversedQty || in.confirmedDamagedQty() < l.damageReshipmentRequestQty)
                 throw new BusinessException(ErrorCode.SHORTAGE_BELOW_RESHIPPED, "요청 상품 " + l.shipmentRequestItemId + "은 이미 재발송한 수량(미수령 보충 "
-                        + l.shortageReshippedQty + ", 훼손 대체 " + l.damageReshippedQty + ")보다 작게 확정할 수 없습니다.",
-                        Map.of("shortageReshippedQty", l.shortageReshippedQty, "damageReshippedQty", l.damageReshippedQty));
-            if (l.shortageReshippedQty > 0 && !"WAREHOUSE_OMISSION".equals(in.shortageCauseCd()))
+                        + l.shortageReshipmentRequestQty + ", 훼손 대체 " + l.damageReshipmentRequestQty + ")보다 작게 확정할 수 없습니다.",
+                        Map.of("shortageReshipmentRequestQty", l.shortageReshipmentRequestQty, "damageReshipmentRequestQty", l.damageReshipmentRequestQty));
+            if (l.shortageReshipmentRequestQty > 0 && !"WAREHOUSE_OMISSION".equals(in.shortageCauseCd()))
                 throw new BusinessException(ErrorCode.SHORTAGE_BELOW_RESHIPPED,
                         "출고 누락 재발송이 있는 줄의 원인은 창고 포장 누락으로 두어야 합니다. 요청 상품 " + l.shipmentRequestItemId);
             int prev = l.confirmedShortageQty;
             l.expectRowVer = l.rowVer;
             l.previousConfirmedShortageQty = prev;
             l.confirmedShortageQty = in.shortageQty();
-            l.damagedQty = in.damagedQty();
+            l.confirmedDamagedQty = in.confirmedDamagedQty();
             l.shortageCauseCd = in.shortageCauseCd();
-            l.damageCauseCd = in.damagedQty() == 0 ? null : in.damageCauseCd();
-            l.shortageConfirmedAt = now;
-            l.shortageConfirmedAdminUserId = adminId;
-            l.shortageConfirmBasisDesc = basis;
+            l.damageCauseCd = in.confirmedDamagedQty() == 0 ? null : in.damageCauseCd();
+            l.shortageDamageConfirmedAt = now;
+            l.shortageDamageConfirmedByAdminUserId = adminId;
+            l.shortageDamageConfirmationBasisCn = basis;
             if (mapper.updateWaybillShortage(l) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장 상품 (" + waybillId + ", " + l.shipmentRequestItemId + ")이 다른 처리에서 바뀌었습니다.");
             l.rowVer++;
             deltaByLine.put(l.shipmentRequestItemId, in.shortageQty() - prev);
-            lineResults.add(new LineResult(l.shipmentRequestItemId, prev, l.confirmedShortageQty, l.damagedQty));
+            lineResults.add(new LineResult(l.shipmentRequestItemId, prev, l.confirmedShortageQty, l.confirmedDamagedQty));
         }
 
         // ② 주문 상품 다시 판정 (IM-130 A, IM-131 A)
@@ -220,9 +220,9 @@ public class WaybillShortageService {
 
         // ③ 구매 확정 뒤 미수령: 운송장 예외 수동 처리 (이미 열려 있으면 그대로)
         if (flag && (w.manualCheckFlaggedAt == null || w.manualCheckResolvedAt != null)) {
-            w.expectStatusCd = w.waybillStatusCd;
+            w.expectStatusCd = w.shipmentWaybillStatusCd;
             w.expectRowVer = w.rowVer;
-            w.waybillManualCheckReasonCd = "SHORTAGE_AFTER_PURCHASE_CONFIRM";
+            w.shipmentWaybillManualCheckReasonCd = "SHORTAGE_AFTER_PURCHASE_CONFIRM";
             w.manualCheckFlaggedAt = now;
             w.manualCheckResolvedAt = null;
             if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
@@ -231,13 +231,13 @@ public class WaybillShortageService {
     }
 
     private static void checkInput(ShortageInput in) {
-        if (in.shortageQty() < 0 || in.damagedQty() < 0) throw invalid("미수령·훼손 수량은 0 이상입니다.");
+        if (in.shortageQty() < 0 || in.confirmedDamagedQty() < 0) throw invalid("미수령·훼손 수량은 0 이상입니다.");
         if (in.shortageCauseCd() == null || !SHORTAGE_CAUSES.contains(in.shortageCauseCd())) throw invalid("미수령 원인 코드가 잘못됐습니다: " + in.shortageCauseCd());
         if ((in.shortageQty() == 0) != "NO_SHORTAGE".equals(in.shortageCauseCd()))
             throw invalid("미수령 0이면 누락 없음(NO_SHORTAGE), 1 이상이면 창고 포장 누락·운송 중 일부 분실입니다.");
-        if (in.damagedQty() >= 1 && (in.damageCauseCd() == null || !DAMAGE_CAUSES.contains(in.damageCauseCd())))
+        if (in.confirmedDamagedQty() >= 1 && (in.damageCauseCd() == null || !DAMAGE_CAUSES.contains(in.damageCauseCd())))
             throw invalid("훼손 수량이 있으면 훼손 원인(COURIER_DAMAGE, PACKING_DAMAGE, OTHER)이 필요합니다.");
-        if (in.damagedQty() == 0 && in.damageCauseCd() != null) throw invalid("훼손 수량이 0이면 훼손 원인을 비웁니다.");
+        if (in.confirmedDamagedQty() == 0 && in.damageCauseCd() != null) throw invalid("훼손 수량이 0이면 훼손 원인을 비웁니다.");
     }
 
     // ---------------------------------------------------------------- 출고 누락 재발송 (IM-133~IM-136)
@@ -252,8 +252,8 @@ public class WaybillShortageService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
 
         Locked k = lock(waybillId);
-        if (!"DELIVERED".equals(k.waybill().waybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료 운송장의 미수령만 재발송합니다. 지금 " + k.waybill().waybillStatusCd);
+        if (!"DELIVERED".equals(k.waybill().shipmentWaybillStatusCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배송 완료 운송장의 미수령만 재발송합니다. 지금 " + k.waybill().shipmentWaybillStatusCd);
         Long orderId = null;
         List<WaybillShortageLine> picked = new ArrayList<>();
         for (ReshipInput in : inputs) {
@@ -262,8 +262,8 @@ public class WaybillShortageService {
                 throw new BusinessException(ErrorCode.INVALID_REQUEST, "운송장 " + waybillId + "에 주문 상품 줄 " + in.shipmentRequestItemId() + "이 없습니다.");
             if ("COURIER_PARTIAL_LOSS".equals(l.shortageCauseCd))
                 throw new BusinessException(ErrorCode.RESHIP_CAUSE_NOT_ALLOWED, "운송 중 일부 분실 줄은 사고 재발송(2차)으로 보냅니다. 요청 상품 " + l.shipmentRequestItemId);
-            int left = l.confirmedShortageQty - l.shortageReshippedQty;
-            if (l.shortageConfirmedAt == null || in.qty() > left)
+            int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty;
+            if (l.shortageDamageConfirmedAt == null || in.qty() > left)
                 throw new BusinessException(ErrorCode.RESHIP_QTY_EXCEEDED, "요청 상품 " + l.shipmentRequestItemId + "의 재발송할 수 있는 수량은 " + Math.max(left, 0) + "입니다.",
                         Map.of("availableQty", Math.max(left, 0)));
             if (orderId != null && !orderId.equals(l.orderId))
@@ -280,10 +280,10 @@ public class WaybillShortageService {
 
         // 요청: 키 순번은 운송장 행을 잠근 뒤 센다 (IM-133 A)
         ShipmentRequestRow r = new ShipmentRequestRow();
-        r.requestReasonCd = "MISSING_RESHIP";
+        r.shipmentRequestReasonCd = "MISSING_ITEM_RESHIPMENT";
         r.shipmentRequestKeyVal = "MISSING:" + waybillId + ":" + (mapper.countMissingReships(waybillId) + 1);
         r.orderId = orderId;
-        r.sourceWaybillId = waybillId;
+        r.sourceShipmentWaybillId = waybillId;
         r.shipmentRequestStatusCd = "READY";
         r.requestedAt = now;
         r.statusChangedAt = now;
@@ -300,11 +300,11 @@ public class WaybillShortageService {
             int q = qtyOf.get(l.shipmentRequestItemId);
             ShipmentRequestItemRow ri = new ShipmentRequestItemRow();
             ri.shipmentRequestId = r.shipmentRequestId;
-            ri.requestReasonCd = "MISSING_RESHIP";
+            ri.shipmentRequestReasonCd = "MISSING_ITEM_RESHIPMENT";
             ri.orderItemId = l.orderItemId;
-            ri.originalWaybillId = waybillId;
+            ri.originalShipmentWaybillId = waybillId;
             ri.originalShipmentRequestItemId = l.shipmentRequestItemId;
-            ri.reshipBasisCd = "SHORTAGE";
+            ri.reshipmentBasisCd = "SHORTAGE";
             ri.skuId = l.skuId;
             ri.bundleDeliveryYn = l.bundleDeliveryYn;
             ri.requestQty = q;

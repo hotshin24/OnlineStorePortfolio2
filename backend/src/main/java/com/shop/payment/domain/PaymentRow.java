@@ -21,7 +21,7 @@ public class PaymentRow extends Audited {
     public String paymentFailureReasonCd;
     public String resultConfirmRouteCd;
     public String abnormalApprovalYn = "N";
-    public String abnormalPrevConfirmRouteCd;
+    public String beforeAbnormalApprovalResultConfirmRouteCd;
     public String paymentMethodCd;
     public long requestAmt;
     public Long authenticatedAmt;
@@ -30,10 +30,10 @@ public class PaymentRow extends Audited {
     public long easyPayProviderInstantDiscountAmt;
     public long pgInstantDiscountAmt;
     public Long pgBalanceAmt;
-    public String partialCancelableYn;
+    public String pgPartialCancelableYn;
     public long taxableSupplyAmt;
     public long vatAmt;
-    public long taxFreeAmt;
+    public long taxExemptAmt;
     public String pgCd;
     public String pgTransactionNo;
     public LocalDateTime approvalRequestedAt;

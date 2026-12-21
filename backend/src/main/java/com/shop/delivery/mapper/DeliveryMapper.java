@@ -90,18 +90,18 @@ public interface DeliveryMapper {
 
     int countWaybills(@Param("shipmentId") long shipmentId);
 
-    void insertWaybill(WaybillRow row);
+    void insertWaybill(ShipmentWaybillRow row);
 
     void insertWaybillItem(WaybillItemRow row);
 
     /** 재발번: 운송장 상품 줄을 새 운송장으로 옮긴다 (DC-8 A). id = 새 운송장, id2 = 이전 운송장 */
     int moveWaybillItems(ItemQtyChange change);
 
-    List<WaybillRow> findValidWaybills(@Param("shipmentId") long shipmentId);
+    List<ShipmentWaybillRow> findValidWaybills(@Param("shipmentId") long shipmentId);
 
-    WaybillRow lockWaybill(@Param("waybillId") long waybillId);
+    ShipmentWaybillRow lockWaybill(@Param("waybillId") long waybillId);
 
-    int updatePackVerified(WaybillRow row);
+    int updatePackVerified(ShipmentWaybillRow row);
 
     /** 유효 운송장에 담긴 줄 (id = 운송장, id2 = 요청 상품, refId = 확보 ID) */
     List<ShipmentLine> findShipmentLines(@Param("shipmentId") long shipmentId);
@@ -112,10 +112,10 @@ public interface DeliveryMapper {
 
     // ---- 배송 완료 (IM-101~IM-109)
 
-    WaybillRow findWaybill(@Param("waybillId") long waybillId);
+    ShipmentWaybillRow findWaybill(@Param("waybillId") long waybillId);
 
     /** 상태·배송 완료 일시·수기 입력 3칸·예외 수동 처리 3칸. 이전 상태·행 버전이 읽은 그대로일 때만 */
-    int updateWaybillDelivery(WaybillRow row);
+    int updateWaybillDelivery(ShipmentWaybillRow row);
 
     /** 운송장에 담긴 주문 상품 줄 (주문 상품이 있는 줄만, 주문 ID·주문 상품 ID 순) */
     List<ShipmentLine> findWaybillOrderLines(@Param("waybillId") long waybillId);

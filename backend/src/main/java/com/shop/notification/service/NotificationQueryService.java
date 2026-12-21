@@ -38,8 +38,8 @@ public class NotificationQueryService {
         m.put("channel", r.notificationChannelCd);
         m.put("status", r.notificationSendStatusCd);
         m.put("scheduledSendAt", r.scheduledSendAt);
-        m.put("sentAt", r.sentAt);
-        m.put("resultAt", r.resultAt);
+        m.put("vendorAcceptedAt", r.vendorAcceptedAt);
+        m.put("resultConfirmedAt", r.resultConfirmedAt);
         m.put("failureReason", r.failureReasonCd);
         m.put("retryCount", r.retryCnt);
         m.put("fallbackOf", r.fallbackOfNotificationSendId);
