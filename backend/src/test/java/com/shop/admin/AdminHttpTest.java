@@ -120,7 +120,7 @@ class AdminHttpTest {
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void uploads(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
         assertThat(upload("/auth/login", null, null, 300_000)).startsWith("415 ").contains("UNSUPPORTED_MEDIA_TYPE");
-        assertThat(upload("/no-such", null, null, 300_000)).startsWith("401 ");
+        assertThat(upload("/no-such", null, null, 300_000)).startsWith("403 ").contains("CSRF_INVALID");   // 로그인 확인보다 CSRF 확인이 앞
 
         HttpClient http = HttpClient.newHttpClient();
         String base = "http://127.0.0.1:" + port + "/api/admin";

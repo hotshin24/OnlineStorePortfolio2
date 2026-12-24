@@ -186,8 +186,8 @@ class ProductQueryTest {
         String color = "UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ?, SALE_END_AT = ? WHERE STYLE_COLOR_ID = (SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = 1)";
         String sku = "UPDATE PRD_SKU SET SALE_START_AT = ?, SALE_END_AT = ? WHERE SKU_ID = 1";
         jdbc.update(style, "2026-11-01", null);
-        jdbc.update(color, null, null);
-        jdbc.update(sku, null, null);
+        jdbc.update(color, (Object) null, null);
+        jdbc.update(sku, (Object) null, null);
         assertThat(saleState()).as("빈 값은 제한 없음").isEqualTo("ON_SALE");
 
         jdbc.update(color, "2026-11-01", "2026-12-31");
@@ -202,7 +202,7 @@ class ProductQueryTest {
         jdbc.update(style, "2026-11-01", null);
         jdbc.update(color, "2026-11-01", "2026-12-06 11:59:59");
         assertThat(saleState()).as("컬러만 끝남").isEqualTo("ENDED");
-        jdbc.update(color, null, null);
+        jdbc.update(color, (Object) null, null);
         jdbc.update(sku, "2026-12-07", null);
         assertThat(saleState()).as("사이즈만 아직").isEqualTo("COMING_SOON");
     }
