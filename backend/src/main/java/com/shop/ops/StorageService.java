@@ -1,5 +1,7 @@
 package com.shop.ops;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -28,9 +30,14 @@ import java.util.Map;
 @Service
 public class StorageService implements DisposableBean {
 
+    private static final Logger log = LoggerFactory.getLogger(StorageService.class);
+
     static final Duration EVERY = Duration.ofHours(1), RETRY = Duration.ofMinutes(5);
-    /** MySQL이 표의 크기와 예상 행 수를 저장해 두는 가장 긴 시간 (information_schema_stats_expiry 기본값). 읽은 때보다 이만큼 앞의 값일 수 있다 */
-    static final int STATS_MAX_AGE_HOURS = 24;
+    /**
+     * information_schema의 답을 MySQL이 저장해 두는 시간 (information_schema_stats_expiry 기본값). 값이 이만큼만 늦다는 뜻이 아니다:
+     * 저장된 답 자체가 InnoDB 통계이고, 통계는 표의 행이 10% 넘게 바뀌어야 저절로 다시 계산된다(innodb_stats_auto_recalc). 천천히 느는 큰 표는 며칠 앞의 크기가 나올 수 있다
+     */
+    static final int STATS_CACHE_HOURS = 24;
 
     /** 크기 줄 하나. estimatedRows는 InnoDB의 어림이고 실제 행 수가 아니다. freeBytes는 파일 안의 빈 곳(DATA_FREE) */
     public record Size(String name, StorageDomain domain, Integer tableCnt, long dataBytes, long indexBytes, long totalBytes, long freeBytes, long estimatedRows) {}
@@ -80,8 +87,18 @@ public class StorageService implements DisposableBean {
         if (thread != null) thread.interrupt();
     }
 
-    /** 다른 관제 조회와 함께 연결 하나를 나눠 쓰고 3초를 넘기지 않는다(OpsReader). 읽지 못하면 앞의 값과 그때를 그대로 두고 실패한 때를 적는다 */
+    /** 다른 관제 조회와 함께 연결 하나를 나눠 쓰고 3초를 넘기지 않는다(OpsReader). 읽지 못하면 앞의 값과 그때를 그대로 두고 실패한 때를 적는다. DB 오류가 아닌 예외에도 읽는 스레드가 끝나지 않는다 */
     boolean refresh() {
+        try {
+            return readOnce();
+        } catch (RuntimeException e) {
+            log.warn("저장 용량 읽기 실패: {}", e.getClass().getSimpleName());
+            failedAt = LocalDateTime.now(clock).withNano(0);
+            return false;
+        }
+    }
+
+    private boolean readOnce() {
         OpsReader.Reading<Db> r = reader.once(() -> new Db(mapper.findTableSizes().stream().map(StorageService::size).toList(),
                 mapper.findRetentionJobs(rules.stream().map(Rule::jobCd).filter(j -> j != null).distinct().toList()), policies()));
         if (r.stale()) {
@@ -133,7 +150,7 @@ public class StorageService implements DisposableBean {
         m.put("failedAt", failedAt);
         m.put("outdated", readAt != null && readAt.plus(EVERY.multipliedBy(3)).isBefore(now));
         m.put("everyMinutes", EVERY.toMinutes());
-        m.put("statsMaxAgeHours", STATS_MAX_AGE_HOURS);
+        m.put("statsCacheHours", STATS_CACHE_HOURS);
         if (d == null) return m;
         Map<StorageDomain, List<Size>> by = new EnumMap<>(StorageDomain.class);
         d.tables().forEach(t -> by.computeIfAbsent(t.domain(), k -> new ArrayList<>()).add(t));

@@ -93,6 +93,17 @@ class StorageTest {
     }
 
     @Test
+    @DisplayName("S8-1 기록이 빠진 사이에 크게 늘었으면 날짜를 말하지 않는다. 고르게 늘며 빠진 것이 절반 아래면 날수를 말한다")
+    void forecastGap() {
+        assertThat(StorageAlarm.forecast(days(100, 100, 100, 100, 500, 500, 500, 500), 100, TODAY).guess()).isEqualTo(Guess.JUMP);
+        assertThat(StorageAlarm.forecast(days(100, 100, -1, -1, 500, 500, 500, 500), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.GAP, null, null, 6));
+        assertThat(StorageAlarm.forecast(days(100, 100, 100, -1, -1, -1, 500, 500), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.GAP, null, null, 5));
+        assertThat(StorageAlarm.forecast(days(100, 100, 100, -1, 500, 500, 500, 500), 100, TODAY).guess()).as("하루만 빠져도").isNotEqualTo(Guess.DAYS);
+        assertThat(StorageAlarm.forecast(days(100, 110, 120, -1, 140, 150, 160, 170), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 7));
+        assertThat(StorageAlarm.disk("INTERNAL", 1000L, 500L, StorageAlarm.forecast(days(100, 100, -1, -1, 500, 500, 500, 500), 100, TODAY), L)).as("날짜 경보도 없음").isEmpty();
+    }
+
+    @Test
     @DisplayName("S9~S13 백업: 오래됨, 복원해 보지 않음, 복원 실패는 다른 복사본의 통과가 가리지 않음, 폴더를 볼 수 없으면 '없음'이 아님, 모두 보았는데 없으면 '없음'")
     void backup() {
         assertThat(alarms(FILE)).extracting(Alarm::kind).contains(Kind.RESTORE_NOT_VERIFIED).doesNotContain(Kind.BACKUP_OLD, Kind.BACKUP_NONE, Kind.RESTORE_FAILED);
@@ -214,5 +225,12 @@ class StorageTest {
         Map<String, Object> after = (Map<String, Object>) s.view().get("database");
         assertThat(after).containsEntry("outdated", true).containsEntry("readAt", db.get("readAt")).containsEntry("failedAt", NOW.plusHours(4));
         assertThat(after.get("total")).isEqualTo(db.get("total"));
+
+        // DB 오류가 아닌 예외에도 멈추지 않고, 다음에 다시 읽는다
+        org.mockito.Mockito.doThrow(new IllegalStateException("x")).when(mapper).findTableSizes();
+        assertThat(s.refresh()).isFalse();
+        org.mockito.Mockito.doReturn(List.of(row("ORD_ORDER", 1, 1, 1L))).when(mapper).findTableSizes();
+        assertThat(s.refresh()).isTrue();
+        assertThat((Map<String, Object>) s.view().get("database")).containsEntry("failedAt", null).containsEntry("outdated", false);
     }
 }

@@ -40,7 +40,7 @@ public interface OpsMapper {
     List<Map<String, Object>> findLastRecons(@Param("from") LocalDate from);
 
     // ---- 저장 용량 ----
-    /** 지금 DB의 모든 표. 크기와 예상 행 수는 MySQL이 저장해 둔 통계라 최대 24시간 앞의 값일 수 있다. 표를 세지 않는다 */
+    /** 지금 DB의 모든 표. 크기와 예상 행 수는 InnoDB가 통계를 마지막으로 계산한 때의 값이고, 표가 크게 바뀌기 전에는 며칠 앞의 것일 수 있다. 표를 세지 않는다 */
     List<Map<String, Object>> findTableSizes();
 
     /** 작업마다 주기와 마지막으로 끝난 실행 (건너뜀 제외) */

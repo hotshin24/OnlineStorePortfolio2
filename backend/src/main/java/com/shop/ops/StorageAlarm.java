@@ -34,8 +34,8 @@ public final class StorageAlarm {
     /** 하루에 하나, 날짜 차례. 빠진 날은 줄이 없다 */
     public record Day(LocalDate date, long usedBytes) {}
 
-    /** NO_DATA 기록이 모자람, NOT_GROWING 늘지 않음, JUMP 하루에 몰려 늘어 짐작할 수 없음, DAYS 남은 날수를 말할 수 있음 */
-    public enum Guess { NO_DATA, NOT_GROWING, JUMP, DAYS }
+    /** NO_DATA 기록이 모자람, NOT_GROWING 늘지 않음, JUMP 하루에 몰려 늘어 짐작할 수 없음, GAP 크게 는 때에 기록이 빠져 몰린 것인지 알 수 없음, DAYS 남은 날수를 말할 수 있음 */
+    public enum Guess { NO_DATA, NOT_GROWING, JUMP, GAP, DAYS }
 
     public record Forecast(Guess guess, Long days, Long bytesPerDay, int dayCnt) {}
 
@@ -45,13 +45,16 @@ public final class StorageAlarm {
     /**
      * 지금처럼 늘면 며칠 뒤 가득 차나. 지난 날수로 나누므로 빠진 날을 0으로 보지 않는다. 두 주의 속도와 마지막 이레의 속도 가운데 빠른 쪽으로 말한다: 요즘 빨라졌는데 긴 평균으로 날짜를 늦추지 않게.
      * 늘어난 양의 절반 넘게가 한 번에 몰렸으면(가져오기, 색인 다시 만들기) 날마다 그만큼 는다고 볼 수 없어 날짜를 말하지 않는다. 경보도 아니고 화면이 글로 알린다.
+     * 그 절반 넘게가 기록이 빠진 구간에 있으면 고르게 는 것인지 하루에 는 것인지 알 수 없으므로 역시 날짜를 말하지 않는다 (서버가 꺼져 있던 날).
      */
     public static Forecast forecast(List<Day> days, long freeBytes, LocalDate today) {
         List<Day> d = days.stream().filter(x -> !x.date().isAfter(today) && x.date().isAfter(today.minusDays(WINDOW + 1L))).sorted(Comparator.comparing(Day::date)).toList();
         if (d.size() < MIN_CNT || between(d.getFirst(), d.getLast()) < MIN_SPAN || ChronoUnit.DAYS.between(d.getLast().date(), today) > MAX_GAP) return new Forecast(Guess.NO_DATA, null, null, d.size());
         Day week = d.stream().filter(x -> between(x, d.getLast()) >= MIN_SPAN).reduce((a, b) -> b).orElseThrow();
         // 두 주 안에 크게 지웠으면 전체로는 늘지 않은 것이 되어 급증이 가려진다. 그래서 마지막 이레 안에서도 따로 본다
-        if (jumped(d) || jumped(d.subList(d.indexOf(week), d.size()))) return new Forecast(Guess.JUMP, null, null, d.size());
+        List<Day> last = d.subList(d.indexOf(week), d.size());
+        if (jumped(d) || jumped(last)) return new Forecast(Guess.JUMP, null, null, d.size());
+        if (hidden(d) || hidden(last)) return new Forecast(Guess.GAP, null, null, d.size());
         double perDay = Math.max(speed(d.getFirst(), d.getLast()), speed(week, d.getLast()));
         if (perDay <= 0) return new Forecast(Guess.NOT_GROWING, null, null, d.size());
         return new Forecast(Guess.DAYS, (long) Math.floor(freeBytes / perDay), Math.round(perDay), d.size());
@@ -60,6 +63,12 @@ public final class StorageAlarm {
     private static boolean jumped(List<Day> d) {
         long grown = d.getLast().usedBytes() - d.getFirst().usedBytes();
         return grown > 0 && IntStream.range(1, d.size()).anyMatch(i -> speed(d.get(i - 1), d.get(i)) * 2 > grown);
+    }
+
+    /** 기록이 하루라도 빠진 구간 하나에서 늘어난 양의 절반 넘게가 늘었나 */
+    private static boolean hidden(List<Day> d) {
+        long grown = d.getLast().usedBytes() - d.getFirst().usedBytes();
+        return grown > 0 && IntStream.range(1, d.size()).anyMatch(i -> between(d.get(i - 1), d.get(i)) > 1 && (d.get(i).usedBytes() - d.get(i - 1).usedBytes()) * 2 > grown);
     }
 
     private static long between(Day a, Day b) { return ChronoUnit.DAYS.between(a.date(), b.date()); }
