@@ -18,6 +18,7 @@ FIX = {
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'SOURCE_CLAIM_ITEM_ID'): (None, '교환이 아직 없어 늘 비움'),
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'BODY_CONSENT_ID'): (None, 'PM-417의 답에 따름. A면 늘 비움'),
  ('PRM_REVIEW_MODERATION', 'MODERATION_TRIGGER_CD'): (None, '"제재"는 회원 자격 표가 생긴 뒤 쓰임'),
+ ('PRM_REVIEW_MODERATION', 'MODERATION_STATUS_CD'): ('CK 진행 중·재게시·삭제 확정·작성자 삭제로 종료·다른 제한으로 대체, CK 이의가 있으면 결과를 적어야 재게시나 삭제 확정', '숨긴 본인이 심사 없이 끝내지 못하게 함 (AD-56 A의 조건 2, 17번이 찾음)'),
  ('PRM_REVIEW_MODERATION', 'HIDDEN_REASON_CN'): ('CK 기타이거나 권리침해 임시조치면 필수', 'PM-416 A일 때. 요청받은 날과 방법을 적음. 신청인의 이름과 연락처는 적지 않음'),
  ('PRM_REVIEW_MODERATION', 'RIGHTS_REQUEST_INQUIRY_ID'): ('제약 없음 (IX만)', '**늘 비움.** 문의 표를 만들 때 FK와 "진행 중이면 필수" CHECK를 더함'),
  ('PRM_REVIEW_MEDIA', 'MEDIA_KIND_CD'): (None, 'PM-418 A면 처음에는 사진만 받음'),
