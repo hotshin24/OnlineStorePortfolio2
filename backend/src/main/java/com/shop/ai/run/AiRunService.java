@@ -274,7 +274,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state()));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state()), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -518,12 +518,13 @@ public class AiRunService {
 
     /** 저장한 것은 품번과 까닭뿐이다. 가격과 품절은 볼 때마다 지금의 상품 카드로 준다. 이제 보이지 않는 상품은 뺀다 */
     private List<Map<String, Object>> cards(Object saved) {
-        Map<String, Object> why = new LinkedHashMap<>();
-        for (Object o : (List<?>) saved) why.put((String) ((Map<?, ?>) o).get("styleNo"), ((Map<?, ?>) o).get("why"));
+        Map<String, Map<?, ?>> why = new LinkedHashMap<>();
+        for (Object o : (List<?>) saved) why.put((String) ((Map<?, ?>) o).get("styleNo"), (Map<?, ?>) o);
         return products.cards(SalesChannel.PC, List.copyOf(why.keySet())).stream().map(c -> {
             @SuppressWarnings("unchecked")
             Map<String, Object> m = AiRunStore.JSON.convertValue(c, LinkedHashMap.class);
-            m.put("why", why.get(c.styleNo));
+            m.put("why", why.get(c.styleNo).get("why"));
+            if (why.get(c.styleNo).get("colorCd") != null) m.put("colorCd", why.get(c.styleNo).get("colorCd"));   // 조건에 맞은 컬러: 화면이 카드를 이 색으로 연다
             return m;
         }).toList();
     }

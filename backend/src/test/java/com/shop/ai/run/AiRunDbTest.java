@@ -399,7 +399,7 @@ class AiRunDbTest {
             long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
             if (logout) jdbc.update("UPDATE SYS_ADMIN_SESSION SET ENDED_AT=?, SESSION_END_REASON_CD='LOGOUT' WHERE CREATED_BY='ai-test'", NOW);
             else jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=? WHERE AI_RUN_ID=?", NOW, id);   // 다른 서버에서 누른 취소: 이 서버의 표시는 없다
-            as(root, () -> { store.finish(id, engine.definitions().get(OPS), root, "질문", ok); return null; });
+            as(root, () -> { store.finish(id, engine.definitions().get(OPS), root, "질문", ok, x -> x); return null; });
             go.countDown();
             Map<String, Object> r = done(root, no(a));
             assertThat(r).containsEntry("status", logout ? "FAILED" : "CANCELED").doesNotContainKey("answer");

@@ -1,5 +1,6 @@
 package com.shop.ai.run;
 
+import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.tool.AiSubject;
 import tools.jackson.databind.JsonNode;
 
@@ -22,6 +23,9 @@ public interface AiConversationState {
 
     /** 이 대화에서 고객에게 보인 상품인가 (더 보기로 보인 것까지) */
     boolean shown(Object state, String styleNo);
+
+    /** 답을 저장하기 바로 전, 저장 트랜잭션 안에서: 이번에 새로 찾지 않은 답에도 상태를 이어 적는다. DB를 부르지 않는다 */
+    default AiAnswer keep(Object state, AiAnswer answer) { return answer; }
 
     /**
      * 본인에게 답을 보여 줄 때마다: 화면에 줄 토큰을 새로 만들어 답에 붙인다. 토큰은 저장하지 않는다

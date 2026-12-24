@@ -208,7 +208,7 @@ class AiRunStore {
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
 
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
-    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result) throws Exception {
+    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result, java.util.function.UnaryOperator<AiAnswer> keep) throws Exception {
         permits.save(() -> {
             AiRunLoop.End end = result.end();
             Failure failure = result.failure();
@@ -219,7 +219,7 @@ class AiRunStore {
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;
-                }
+                } else answer = keep.apply(answer);
             }
             if (close(runId, subject, end, failure, answer)) saveEvidence(runId, result);
             return null;

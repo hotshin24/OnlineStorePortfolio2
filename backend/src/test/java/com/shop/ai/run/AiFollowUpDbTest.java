@@ -71,6 +71,10 @@ class AiFollowUpDbTest {
         }
         @Override public String note(Object state) { return "[지금 조건 " + state + "]"; }
         @Override public void present(AiSubject.Member m, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) { answer.put("token", m.memberId() + ":" + conversationNo + ":" + runNo + ":" + expiresAt); }
+        /** 이어 적었다는 표시를 글에 남긴다 */
+        @Override public com.shop.ai.answer.AiAnswer keep(Object state, com.shop.ai.answer.AiAnswer a) {
+            return new com.shop.ai.answer.AiAnswer(a.text() + " <kept " + state + ">", a.tables(), a.links(), a.checkPoints(), a.drafts(), a.products(), a.sources(), a.missingParts());
+        }
         @Override public boolean shown(Object state, String styleNo) { return state.equals("more:" + styleNo); }
     }
 
@@ -272,6 +276,7 @@ class AiFollowUpDbTest {
         model.thenText(AGENT, "{\"text\":\"Ok\"}");
         Map<String, Object> r = finish(accept(me, "key-fs-6", next(conv, "Tell me more", "more:" + styles.get(2), null, new Selected(no, hidden))));
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", "Tell me more");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text")).as("저장 직전에 상태를 이어 적음").isEqualTo("Ok <kept more:" + styles.get(2) + ">");
         assertThat(lastPrompt()).contains("[고른 상품 " + styles.get(2) + ", ", "Tell me more", "[지금 조건 more:" + styles.get(2) + "]");
     }
 
