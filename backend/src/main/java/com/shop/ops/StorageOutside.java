@@ -59,9 +59,15 @@ public class StorageOutside {
     /** DB 폴더의 파일 크기 합 (바이트). 표의 논리 크기와 다르다. available이 false면 DB 컨테이너가 꺼져 있거나 읽지 못한 것이고 크기는 null. system은 어느 갈래에도 들지 않는 나머지까지 모두 */
     public record Files(String db, boolean available, Long tables, Long binlog, Long redo, Long undo, Long temp, Long system) {}
 
+    /**
+     * 항목마다 마지막으로 잰 때와 재지 못하기 시작한 때. 수집기가 앞의 파일에서 이어받아 적는다
+     * @param lastOkAt 한 번도 재지 못했으면 null @param failedSince 지금 재고 있으면 null
+     */
+    public record Health(String kind, String name, LocalDateTime lastOkAt, LocalDateTime failedSince) {}
+
     /** 값은 collectedAt의 것이다. disks, docker, files, places가 null이면 이번에 재지 못한 것이고 비었다는 뜻이 아니다 */
-    public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Files> files, List<Place> places, List<Copy> copies) {
-        static View none(State s) { return new View(s, null, null, null, null, null, null); }
+    public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Files> files, List<Place> places, List<Copy> copies, List<Health> health) {
+        static View none(State s) { return new View(s, null, null, null, null, null, null, null); }
     }
 
     private final Path file;
@@ -105,7 +111,8 @@ public class StorageOutside {
                 return new Copy(name(c, "name"), name(c, "db"), name(c, "place"), code(c, "kind", "VOLUME_COPY|DUMP"), must(time(c, "copiedAt")), size(c, "bytes"), bool(c, "checksumSaved"),
                         code(r, "result", "PASSED|FAILED|NOT_VERIFIED|UNREADABLE"), time(r, "testedAt"), r.path("ledgerMismatchRows").isIntegralNumber() ? r.path("ledgerMismatchRows").asLong() : null);
             }) : null;
-            return new View(at.plus(OLD).isBefore(now) ? State.OUTDATED : State.OK, at, disks, docker, files, places, copies);
+            return new View(at.plus(OLD).isBefore(now) ? State.OUTDATED : State.OK, at, disks, docker, files, places, copies,
+                    list(n, "health", h -> new Health(code(h, "kind", "DISK|DOCKER|FILES|PLACE"), name(h, "name"), time(h, "lastOkAt"), time(h, "failedSince"))));
         } catch (JacksonException | IllegalArgumentException e) {
             return View.none(State.BROKEN);
         }

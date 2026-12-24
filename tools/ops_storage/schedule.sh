@@ -1,5 +1,5 @@
 #!/bin/bash
-# 바깥 수집기를 이 맥에서 1시간마다 돌리는 예약 작업(launchd). 사용: schedule.sh show | install | check | remove
+# 바깥 수집기를 이 맥에서 1시간마다(매시 5분) 돌리는 예약 작업(launchd). 사용: schedule.sh show | install | check | remove
 #   show     등록할 내용만 보여 준다 (아무것도 바꾸지 않음)
 #   install  수집기를 ~/OnlineStorePortfolio2-data/ops 로 복사하고 등록한 뒤 바로 한 번 돌린다
 #   check    등록됐는지, 마지막 결과, 잰 것과 재지 못한 것
@@ -19,7 +19,7 @@ plist() {
   echo "<plist version=\"1.0\"><dict><key>Label</key><string>$LABEL</string><key>ProgramArguments</key><array>"
   for a in "$PY" -B "$BIN/ops_storage/collect.py" "$OUT" "${ARGS[@]}"; do echo "  <string>$a</string>"; done
   echo "</array><key>EnvironmentVariables</key><dict><key>PATH</key><string>$DOCKER_DIR:/usr/bin:/bin</string></dict>"
-  echo "<key>StartInterval</key><integer>3600</integer><key>RunAtLoad</key><true/><key>ProcessType</key><string>Background</string><key>LowPriorityIO</key><true/>"
+  echo "<key>StartCalendarInterval</key><dict><key>Minute</key><integer>5</integer></dict><key>RunAtLoad</key><true/><key>ProcessType</key><string>Background</string><key>LowPriorityIO</key><true/>"
   echo "<key>StandardOutPath</key><string>$LOG</string><key>StandardErrorPath</key><string>$LOG</string></dict></plist>"
 }
 
@@ -33,7 +33,7 @@ case "${1:-}" in
     launchctl bootstrap "$DOMAIN" "$PLIST"
     sleep 15; "$0" check ;;
   check)
-    launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E "state =|last exit code|run interval" || echo "등록되어 있지 않음"
+    launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E "state =|runs =|last exit code" || echo "등록되어 있지 않음"
     [ -f "$OUT" ] && "$PY" - "$OUT" <<'P'
 import json, sys
 d = json.load(open(sys.argv[1])); no = '확인할 수 없음'
@@ -42,6 +42,8 @@ for x in d['disks']: print(' 디스크', x['code'], '남은 것 %.1fGB' % (x['fr
 print(' Docker', '잼' if d['docker'] else no)
 for x in d.get('files') or []: print(' DB 파일', x['db'], '잼' if x['available'] else no)
 for x in d['backup']['places']: print(' 백업 폴더', x['name'], '읽음' if x['available'] else no)
+for x in d.get('health') or []:
+    if x['failedSince']: print(' 재지 못함:', x['kind'], x['name'], '언제부터', x['failedSince'], '마지막으로 잰 때', x['lastOkAt'] or '없음')
 P
     [ -s "$LOG" ] && { echo "오류 기록:"; tail -5 "$LOG"; } || true ;;
   remove)

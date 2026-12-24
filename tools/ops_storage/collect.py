@@ -70,9 +70,30 @@ def collect(*places, dbs=()):
     return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
 
 
+def health(d, before):
+    """항목마다 마지막으로 잰 때(lastOkAt)와 언제부터 재지 못했는지(failedSince). 앞의 파일에서 이어받는다. 한 번도 재지 못했으면 lastOkAt이 null"""
+    old = {(x['kind'], x['name']): x for x in (before.get('health') or [])}
+    now, seen = d['collectedAt'], [('DISK', x['code'], x['available']) for x in d['disks']] + [('DOCKER', 'DOCKER', d['docker'] is not None)]
+    seen += [('FILES', x['db'], x['available']) for x in d['files'] or []] + [('PLACE', x['name'], x['available']) for x in d['backup']['places']]
+    out = []
+    for kind_, name, ok in seen:
+        o = old.get((kind_, name), {})
+        out.append(dict(kind=kind_, name=name, lastOkAt=now if ok else o.get('lastOkAt'), failedSince=None if ok else o.get('failedSince') or now))
+    return out
+
+
+def last(path):
+    """앞서 적은 파일. 없거나 깨졌으면 이어받을 것이 없다"""
+    try:
+        with open(path, encoding='utf-8') as f: d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError): return {}
+
+
 if __name__ == '__main__':
     out, rest, dbs = sys.argv[1], sys.argv[2:], []
     while '--db' in rest: i = rest.index('--db'); dbs.append(rest[i + 1]); del rest[i:i + 2]
     tmp = out + '.part'
-    with open(tmp, 'w', encoding='utf-8') as f: json.dump(collect(*rest, dbs=dbs), f, ensure_ascii=False, indent=1)
+    d = collect(*rest, dbs=dbs); d['health'] = health(d, last(out))
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, indent=1)
     os.replace(tmp, out)      # 읽는 쪽이 반만 쓰인 파일을 보지 않게

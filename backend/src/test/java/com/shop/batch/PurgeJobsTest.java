@@ -50,6 +50,7 @@ class PurgeJobsTest {
         jdbc.execute((ConnectionCallback<Void>) c -> {
             try (Statement s = c.createStatement()) {
                 s.execute("SET FOREIGN_KEY_CHECKS = 0");
+                s.execute("SET SESSION group_concat_max_len = 100000");   // 칸이 많은 테이블(클레임)의 이름 목록이 1,024자를 넘는다
                 try {
                     for (String t : TABLES) {
                         String cols;
@@ -257,6 +258,7 @@ class PurgeJobsTest {
         age(7, "CURDATE() - INTERVAL 10 YEAR - INTERVAL 1 SECOND", true);
         age(1, "CURDATE() - INTERVAL 11 YEAR", false);   // 개인정보 파기 전
         age(2, "CURDATE() - INTERVAL 11 YEAR", true);    // 알림 5·7·8이 가리킴
+        jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_WAYBILL_ID = 2");   // 주문 2 운송장의 열린 예외를 끝내야 알림 때문에 남는지 볼 수 있다 (STB-93)
         int before = orderRows(1) + orderRows(2);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"deletedShipments\": 1")
                 .contains("\"skippedReferencedOrders\": 1").contains("\"skippedPersonalInfoNotPurged\": 1");
@@ -280,8 +282,9 @@ class PurgeJobsTest {
         String[][] cases = {
                 {"환불", "UPDATE PAY_REFUND_REQUEST SET REFUND_REQUEST_STATUS_CD = 'PROCESSING', COMPLETED_AT = NULL, PAYMENT_REFUND_COMPLETED_AMT = 0 WHERE ORDER_ID = 7",
                         "UPDATE PAY_REFUND_REQUEST SET REFUND_REQUEST_STATUS_CD = 'COMPLETED', COMPLETED_AT = NOW(6), PAYMENT_REFUND_COMPLETED_AMT = PAYMENT_REFUND_AMT WHERE ORDER_ID = 7"},
-                {"결과를 모르는 결제", "UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'UNKNOWN', RESULT_CONFIRM_ROUTE_CD = NULL, UNKNOWN_OCCURRED_AT = NOW(6) WHERE ORDER_ID = 7",
-                        "UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'APPROVED', RESULT_CONFIRM_ROUTE_CD = 'SYNC_RESPONSE' WHERE ORDER_ID = 7"},
+                {"결과를 모르는 결제", "UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'UNKNOWN', RESULT_CONFIRM_ROUTE_CD = NULL, RESULT_CONFIRMED_AT = NULL, UNKNOWN_OCCURRED_AT = NOW(6), APPROVED_AMT = 0, CARD_ISSUER_INSTANT_DISCOUNT_AMT = 0,"
+                                + " EASY_PAY_PROVIDER_INSTANT_DISCOUNT_AMT = 0, PG_INSTANT_DISCOUNT_AMT = 0, PG_CANCELED_AMT = 0, REFUND_PENDING_AMT = 0, OUTSIDE_PG_REFUNDED_AMT = 0, PG_BALANCE_AMT = NULL, PG_PARTIAL_CANCELABLE_YN = NULL WHERE ORDER_ID = 7",
+                        "UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'APPROVED', RESULT_CONFIRM_ROUTE_CD = 'SYNC_RESPONSE', RESULT_CONFIRMED_AT = NOW(6), APPROVED_AMT = REQUEST_AMT WHERE ORDER_ID = 7"},
                 {"결제 예외", "UPDATE PAY_PAYMENT_PROCESSING SET " + open + " WHERE PAYMENT_ID IN " + pay, "UPDATE PAY_PAYMENT_PROCESSING SET " + closed + " WHERE PAYMENT_ID IN " + pay},
                 {"환불 예외", "UPDATE PAY_PAYMENT_REFUND_DETAIL SET " + open + " WHERE PAYMENT_REFUND_ID IN (SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN " + pay + ")",
                         "UPDATE PAY_PAYMENT_REFUND_DETAIL SET " + closed + " WHERE PAYMENT_REFUND_ID IN (SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID IN " + pay + ")"},

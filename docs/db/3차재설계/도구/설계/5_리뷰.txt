@@ -122,7 +122,7 @@
 +WRITER_NOTIFIED_AT | 작성자 통지 일시 | ts | Y | | | 임시조치는 게시자에게도 알려야 함(44조의2 2항)
 [권리침해]
 +RIGHTS_REQUEST_INQUIRY_ID | 권리침해 요청 문의 식별 번호 | id | Y | | FK → `CLM_INQUIRY`, CK 임시조치이고 **진행 중**이면 필수 | 옮김. 끝난 뒤에는 문의 파기가 비울 수 있음
-+RIGHTS_REQUEST_RECEIVED_AT | 권리침해 요청 접수 일시 | ts | Y | | CK 계기가 권리침해 요청이고 문의 번호가 없으면 필수, 숨김 일시 이하 | 지체 없이 조치했는지 봄 (PM-416 A 조건)
++RIGHTS_REQUEST_RECEIVED_AT | 권리침해 요청 접수 일시 | ts | Y | | CK 계기가 권리침해 요청이면 늘 필수, 숨김 일시 이하 | 지체 없이 조치했는지 봄 (PM-416 A 조건). 문의로 받은 요청도 접수 때를 복사해, 문의를 파기하며 번호를 비워도 CHECK에 걸리지 않음
 +RIGHTS_APPLICANT_NOTIFIED_AT | 권리침해 신청인 통지 일시 | ts | Y | | CK 접수 일시가 있을 때만, 접수 일시 이상 | 신청인에게 알린 때(44조의2 2항). 이름과 연락처는 적지 않음
 +TEMP_MEASURE_END_AT | 임시조치 종료 일시 | ts | Y | | CK 임시조치 ⇔ 필수, 숨김 일시 + 30일 이하 | 옮김. 이제 CHECK가 숨김 일시와 바로 비교
 [이의제기]
