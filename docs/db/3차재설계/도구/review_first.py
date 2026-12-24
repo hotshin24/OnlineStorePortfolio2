@@ -10,7 +10,8 @@ ORDER = ['PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'P
 # (테이블, 칸): (제약, 먼저 열 때 다른 점). None이면 초안 제약 그대로
 FIX = {
  ('PRM_REVIEW', 'CURRENT_REVIEW_MODERATION_ID'): (None, '순환 FK는 여섯 표를 모두 만든 뒤 마지막 문장으로 건다'),
- ('PRM_REVIEW', 'DETAIL_RATING_JSON'): (None, '항목 값 4개가 제안 상태라 처음에는 늘 비움'),
+ ('PRM_REVIEW', 'DETAIL_RATING_JSON'): (None, 'IM-1353의 답에 따름. 받지 않으면 비움'),
+ ('PRM_REVIEW', 'OPEN_REPORT_CNT'): (None, 'PM-422·PM-424가 추천대로면 뜻을 "처리 전 글 신고 수"로'),
  ('PRM_REVIEW', 'COMPENSATION_TYPE_CD'): (None, '처음에는 "대가 없음"만 들어감. 임직원 할인과 적립이 아직 없음'),
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'SOURCE_CLAIM_ITEM_ID'): (None, '교환이 아직 없어 늘 비움'),
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'BODY_CONSENT_ID'): (None, 'PM-417의 답에 따름. A면 늘 비움'),
