@@ -68,7 +68,7 @@ public class OperationsTools {
             List<Map<String, Object>> rows = new ArrayList<>();
             home.todo(((AiSubject.Admin) c.subject()).adminUserId()).counts().forEach((k, v) -> rows.add(row("code", TODO.getOrDefault(k, k), "count", v)));
             return Rows.of(rows);
-        });
+        }).withOwnMenus(Set.of("ORD_ORDER", "DLV_SHIPMENT", "PAY_PAYMENT", "INV_STOCK", "PRD_STYLE", "PRD_PRICE_CHANGE"));   // AdminHomeService.todo가 보는 메뉴
     }
 
     private AiTool supplyDeadlines() {

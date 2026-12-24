@@ -109,6 +109,7 @@ public class AiRunService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final List<AiConversationState> states;
+    private final AiAnswerAccess access;
     private final ReentrantLock line = new ReentrantLock(true);
     /**
      * 업체 지출 한도에 걸린 실행이 없음을 마지막으로 확인한 접수 시각. 서버를 켠 뒤 첫 접수만 전체를 보고, 다음부터는 그 하루 전부터 접수된 것만 본다
@@ -132,6 +133,7 @@ public class AiRunService {
         this.hasher = hasher;
         this.tx = new TransactionTemplate(tx);
         this.clock = clock;
+        this.access = new AiAnswerAccess(mapper, authz, engine.definitions());
         this.states = states.orderedStream().toList();
     }
 
@@ -223,11 +225,16 @@ public class AiRunService {
         Conversation conv;
         String target = c.targetNo() != null && c.targetNo().matches("[0-9]{1,18}") ? TARGET_TABLES.get(c.screenCd()) : null;
         Long targetId = target == null ? null : Long.valueOf(c.targetNo());
+        if (def.review()) {
+            targetId = engine.reviewTarget(adminId, c.targetNo());
+            target = targetId == null ? null : "PRD_STYLE";
+        }
         List<Run> before = List.of();
         if (req.conversationNo() != null) {
             conv = mapper.findOpenConversation(req.conversationNo(), memberId, adminId, def.code(), now);
             if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
-            before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS);
+            AiAnswerAccess.Viewer viewer = access.viewer(subject);
+            before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code())).toList();   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);
@@ -429,6 +436,7 @@ public class AiRunService {
 
     /** 화면 계약 frontend/shared/aiRun.ts. 토큰과 비용은 주지 않는다 (회의실의 부분별 값만 SYS_AI 조회 권한자에게) */
     private Map<String, Object> view(AiSubject subject, Run r, AiDefinition def) {
+        boolean hidden = r.endedAt != null && !access.viewer(subject).canSee(r.aiRunId, r.aiAgentCd == null ? def.code() : r.aiAgentCd);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("runNo", r.runNo);
         m.put("conversationNo", r.conversationNo);
@@ -436,7 +444,7 @@ public class AiRunService {
         m.put("question", r.questionEnc == null ? null : AiAsked.read(cipher.decryptToString(r.questionEnc)).text());
         boolean running = "RUNNING".equals(r.aiRunStatusCd);
         m.put("progress", running ? Map.of("step", AiCatalog.step(text(r.progressStepCd), def.forAdmin()), "toolCallCnt", r.toolCallCnt) : null);
-        if (r.answerEnc != null) {
+        if (r.answerEnc != null && !hidden) {
             @SuppressWarnings("unchecked")
             Map<String, Object> a = AiRunStore.JSON.readValue(cipher.decryptToString(r.answerEnc), LinkedHashMap.class);
             m.put("missingParts", a.remove("missingParts"));
@@ -446,7 +454,7 @@ public class AiRunService {
             if (states != null && subject instanceof AiSubject.Member me) states.present(me, r.conversationNo, r.runNo, r.acceptedAt.plus(CONVERSATION), a);
             m.put("answer", a);
         }
-        if ((def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+        if (!hidden && (def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
             // 서버가 꺼져 합치지 못했어도 검사가 찾은 목록은 자식 행에 남아 있다
             List<AiAnswer> found = mapper.findChildAnswers(r.aiRunId).stream().map(k -> AiRunStore.JSON.readValue(cipher.decryptToString(k.answerEnc), AiAnswer.class)).toList();
             if (!found.isEmpty()) {
@@ -461,6 +469,7 @@ public class AiRunService {
         if (r.failureReasonCd != null) {
             m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
         }
+        if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
@@ -472,9 +481,10 @@ public class AiRunService {
         java.util.Collection<String> mine = authz.permissions(me.adminUserId());
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
+        AiAnswerAccess.Viewer viewer = access.viewer(me);
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
-            if (d == null || !allowed(me, d)) {
+            if (d == null || !allowed(me, d) || !viewer.canSee(c.aiRunId, c.aiAgentCd)) {
                 out.add(child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED"));
                 continue;
             }

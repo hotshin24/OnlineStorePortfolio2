@@ -88,6 +88,9 @@ public class AdReviewChecks {
         });
     }
 
+    /** 점검할 상품. 담당 브랜드 밖이거나 없으면 null */
+    public Long styleId(long adminUserId, String styleNo) { return styles.id(adminUserId, styleNo); }
+
     private Check copy(Map<String, Object> d) {
         Map<String, Object> t = StyleTools.map(d.get("content")), copy = new LinkedHashMap<>();
         copy.put("상품명", StyleTools.map(d.get("style")).get("STYLE_NM"));

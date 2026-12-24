@@ -66,7 +66,7 @@
     </update>
 
     <select id="findPreviousTurns" resultType="com.shop.ai.run.AiRows$Run">
-        SELECT RUN_NO, QUESTION_ENC, ANSWER_ENC
+        SELECT AI_RUN_ID, RUN_NO, QUESTION_ENC, ANSWER_ENC
           FROM SYS_AI_RUN
          WHERE AI_CONVERSATION_ID = #{conversationId} AND AI_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_SUCCEEDED') AND ANSWER_ENC IS NOT NULL
          ORDER BY AI_RUN_ID DESC LIMIT #{limit}
@@ -299,6 +299,16 @@
     <update id="revokeToolCalls">
         UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'INTERRUPTED', ENDED_AT = #{at} WHERE AI_RUN_ID = #{aiRunId} AND TOOL_CALL_STATUS_CD = 'RUNNING'
     </update>
+
+    <select id="findReads" resultType="com.shop.ai.run.AiRows$Read">
+        SELECT DISTINCT t.TOOL_CD, t.MENU_CD, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS APPLIED_SCOPE_JSON FROM SYS_AI_TOOL_CALL t
+         WHERE t.TOOL_CALL_STATUS_CD = 'SUCCEEDED' AND (t.AI_RUN_ID = #{runId} OR t.AI_RUN_ID IN (SELECT c.AI_RUN_ID FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = #{runId}))
+    </select>
+
+    <select id="findReviewed" resultType="com.shop.ai.run.AiRows$Reviewed">
+        SELECT s.BRAND_ID, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) AS CHILD_CNT
+          FROM SYS_AI_RUN r LEFT JOIN PRD_STYLE s ON r.TARGET_TABLE_NM = 'PRD_STYLE' AND s.STYLE_ID = r.TARGET_ROW_ID WHERE r.AI_RUN_ID = #{runId}
+    </select>
 
     <update id="revokeRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SUBJECT_REVOKED', ENDED_AT = #{at}, PROGRESS_STEP_CD = NULL, ACTUAL_COST_AMT = <include refid="cost"/>

@@ -14,9 +14,16 @@ import java.util.Set;
  * @param menu     관리자 메뉴 권한 (READ). 공개 자료면 null
  * @param readOnly 임시 테이블을 만드는 통계 조회만 false
  * @param fields   모델에 보낼 칸(줄과 요약 모두). 서비스가 칸을 더해도 여기 없으면 가지 않는다
+ * @param ownMenus 권한과 담당 범위를 관문이 아니라 부른 서비스가 메뉴마다 직접 보는 도구만: 그 서비스가 보는 메뉴들. 그때 가진 것을 기록에 남긴다
  */
 public record AiTool(String name, String description, List<Param> params, String menu, Scope scope, boolean readOnly,
-                     Set<String> fields, int maxRows, Query query) {
+                     Set<String> fields, int maxRows, Query query, Set<String> ownMenus) {
+
+    public AiTool(String name, String description, List<Param> params, String menu, Scope scope, boolean readOnly, Set<String> fields, int maxRows, Query query) {
+        this(name, description, params, menu, scope, readOnly, fields, maxRows, query, Set.of());
+    }
+
+    public AiTool withOwnMenus(Set<String> menus) { return new AiTool(name, description, params, menu, scope, readOnly, fields, maxRows, query, menus); }
 
     public enum Scope { NONE, WAREHOUSE, BRAND }
 

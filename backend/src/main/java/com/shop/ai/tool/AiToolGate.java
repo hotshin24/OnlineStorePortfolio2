@@ -42,13 +42,14 @@ public class AiToolGate {
     /**
      * denial이 null이면 성공. args는 검사를 통과한 값만이고 글 인자는 뺐다(freeTextChars = 그 글자 수, 없으면 null). warehouses·brands는 적용한 담당 범위, asOf는 조회를 시작한 시각.
      * conditions는 실제로 적용한 조건. rows, summary, conditions는 모델에만 가고 기록하지 않는다.
-     * state는 조회 뒤의 대화 상태로, 모델에도 기록에도 가지 않는다
+     * state는 조회 뒤의 대화 상태로, 모델에도 기록에도 가지 않는다.
+     * menus는 서비스가 권한을 직접 보는 도구에서 그때 조회 권한이 있던 메뉴(AiTool.ownMenus), 그 밖에는 null
      */
     public record Outcome(String tool, Denial denial, Map<String, Object> args, Integer freeTextChars, AiTool.Warehouses warehouses, AiTool.Brands brands, LocalDateTime asOf,
-                          List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated, Object state) {
+                          List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated, Object state, List<String> menus) {
         public Outcome(String tool, Denial denial, Map<String, Object> args, Integer freeTextChars, AiTool.Warehouses warehouses, AiTool.Brands brands, LocalDateTime asOf,
                        List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated) {
-            this(tool, denial, args, freeTextChars, warehouses, brands, asOf, rows, summary, conditions, totalCnt, truncated, null);
+            this(tool, denial, args, freeTextChars, warehouses, brands, asOf, rows, summary, conditions, totalCnt, truncated, null, null);
         }
 
         public boolean ok() { return denial == null; }
@@ -99,6 +100,15 @@ public class AiToolGate {
                         b = new AiTool.Brands(all, all ? List.of() : List.copyOf(ids));
                     }
                 }
+                List<String> menus = null;
+                if (!tool.ownMenus().isEmpty()) {
+                    if (!(subject instanceof AiSubject.Admin a)) return Outcome.denied(name, Denial.PERMISSION);
+                    List<String> mine = authz.permissions(a.adminUserId());
+                    menus = tool.ownMenus().stream().filter(m -> mine.contains(m + ":READ")).sorted().toList();
+                    List<Long> ws = authz.warehouseScopes(a.adminUserId()), bs = authz.brandScopes(a.adminUserId());
+                    w = new AiTool.Warehouses(ws.contains(ALL_TARGETS), ws.contains(ALL_TARGETS) ? List.of() : List.copyOf(ws));
+                    b = new AiTool.Brands(bs.contains(ALL_TARGETS), bs.contains(ALL_TARGETS) ? List.of() : List.copyOf(bs));
+                }
                 LocalDateTime asOf = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
                 AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b, talk));
                 boolean cut = r.rows().size() > tool.maxRows();
@@ -109,7 +119,7 @@ public class AiToolGate {
                 for (AiTool.Param p : tool.params()) if (p.type() == AiTool.Type.TEXT && kept.remove(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
                 Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? kept : r.conditions());
                 if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
-                return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size(), r.state());
+                return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size(), r.state(), menus);
             });
         } catch (AiRejectedException e) {
             return Outcome.denied(name, Denial.BUSY);

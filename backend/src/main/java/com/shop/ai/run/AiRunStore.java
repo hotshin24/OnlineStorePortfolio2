@@ -174,8 +174,11 @@ class AiRunStore {
                     c.resultCnt = o.rows().size();
                     c.queryBaseAt = o.asOf();
                     c.freeTextCharacterCnt = o.freeTextChars();
-                    if (o.warehouses() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids()));
-                    if (o.brands() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("brands", o.brands().all() ? "ALL" : o.brands().ids()));
+                    Map<String, Object> scope = new java.util.LinkedHashMap<>();   // 끝난 답을 다시 볼 때 AiAnswerAccess가 읽는다
+                    if (o.menus() != null) scope.put("menus", o.menus());
+                    if (o.warehouses() != null) scope.put("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids());
+                    if (o.brands() != null) scope.put("brands", o.brands().all() ? "ALL" : o.brands().ids());
+                    if (!scope.isEmpty()) c.appliedScopeJson = JSON.writeValueAsString(scope);
                 } else switch (o.denial()) {
                     case BUSY, FAILED, INTERRUPTED -> {
                         c.toolCallStatusCd = "FAILED";

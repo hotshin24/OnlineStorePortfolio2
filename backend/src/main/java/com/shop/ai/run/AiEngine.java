@@ -130,6 +130,9 @@ public class AiEngine implements DisposableBean {
         }
     }
 
+    /** 점검할 상품의 행 번호 (끝난 답을 다시 볼 때 담당 브랜드를 확인하려고 접수 때 적는다) */
+    Long reviewTarget(long adminUserId, String styleNo) { return catalog.review().styleId(adminUserId, styleNo); }
+
     AiRunStore store() { return store; }
 
     AiRunLoop loop() { return loop; }

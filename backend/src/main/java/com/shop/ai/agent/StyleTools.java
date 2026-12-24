@@ -86,6 +86,8 @@ public class StyleTools {
     }
 
     /** 담당 브랜드 안의 상품 상세. 없거나 볼 수 없으면 null */
+    Long id(long adminUserId, String styleNo) { return lookup.id(adminUserId, styleNo); }
+
     Map<String, Object> detail(long adminUserId, String styleNo) {
         Long id = lookup.id(adminUserId, styleNo);
         return id == null ? null : styles.detail(id);
