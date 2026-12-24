@@ -24,14 +24,16 @@ export type AiRun = {
   /** 운영 회의실만: 하위 도우미의 상태와 답. 도는 중에도 온다. aiExtras.ts의 readChildren으로 읽는다 */
   children?: unknown;
 };
-export type AiStart = { agentCd: string; conversationNo?: string; question: string; context?: AiContext };
+/** 앞 답에 이어 묻기: 서버가 준 대화 상태와, 답의 선택 단추. 단추로 물을 때는 질문 글을 보내지 않는다(글은 서버가 저장해 둔 단추에서 읽음) */
+export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number } };
+export type AiStart = { agentCd: string; conversationNo?: string; question?: string; context?: AiContext } & AiFollow;
 export type AiApi = {
   start: (body: AiStart, key: string) => Promise<AiRun>;
   get: (runNo: string) => Promise<AiRun>;
   cancel: (runNo: string) => Promise<unknown>;
 };
 export type AiError = { status?: number; code?: string; detail?: string };
-export type AiTurn = { key: string; question: string; context?: AiContext; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
+export type AiTurn = { key: string; question: string; context?: AiContext; follow?: AiFollow; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
   /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */
   fresh?: boolean };
 
@@ -122,7 +124,7 @@ export type AiConversationState = {
   turns: AiTurn[];
   busy: boolean;
   /** 보낸 질문의 키. 보내지 못했으면 undefined */
-  ask: (question: string, context?: AiContext) => string | undefined;
+  ask: (question: string, context?: AiContext, follow?: AiFollow) => string | undefined;
   /** 전송 실패·연결 끊김은 같은 요청 키로 이어 가고, 끝난 실행과 409는 새 키로 다시 묻는다 */
   retry: (turn: AiTurn) => string | undefined;
   cancel: () => void;
@@ -142,7 +144,8 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
 
   useEffect(() => {
     try {
-      const slim = turns.slice(-MAX_TURNS).map(({ key, question, context, runNo }) => ({ key, context, runNo, question: runNo ? undefined : question }));
+      const slim = turns.slice(-MAX_TURNS).map(({ key, question, context, follow, runNo }) => ({ key, context, runNo, question: runNo ? undefined : question,
+        follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
       if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
       else sessionStorage.removeItem(PREFIX + storageKey);
     } catch {
@@ -154,12 +157,12 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     async (turn: AiTurn, conversationNo?: string) => {
       sending.current = true;
       try {
-        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.question, context: turn.context }, turn.key);
+        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.follow?.choice ? undefined : turn.question, context: turn.context, ...(no ? turn.follow : undefined) }, turn.key);
         let run: AiRun;
         try {
           run = await ask(conversationNo);
         } catch (e) {
-          if (!conversationNo || asError(e).status !== 404) throw e;   // 이어 물을 수 없는 대화는 404. 접수된 것이 없으므로 같은 키로 새 대화를 연다
+          if (!conversationNo || turn.follow?.choice || asError(e).status !== 404) throw e;   // 이어 물을 수 없는 대화는 404. 접수된 것이 없으므로 같은 키로 새 대화를 연다
           run = await ask();
           patch(turn.key, { fresh: true });
         }
@@ -224,8 +227,8 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
 
   const conversationNo = [...turns].reverse().find((t) => t.run?.conversationNo)?.run?.conversationNo;
 
-  const add = (question: string, context?: AiContext) => {
-    const turn: AiTurn = { key: newKey(), question, context };
+  const add = (question: string, context?: AiContext, follow?: AiFollow) => {
+    const turn: AiTurn = { key: newKey(), question, context, follow };
     setTurns((ts) => [...ts, turn].slice(-MAX_TURNS));
     void send(turn, conversationNo);
     return turn.key;
@@ -234,16 +237,16 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   return {
     turns,
     busy: waiting,
-    ask: (question, context) => {
+    ask: (question, context, follow) => {
       const q = question.trim();
-      return q && !waiting && !sending.current ? add(q, context) : undefined;
+      return q && !waiting && !sending.current ? add(q, context, follow) : undefined;
     },
     retry: (t) => {
       if (sending.current || (waiting && t.key !== last?.key)) return undefined;
       if (t.stalled || (t.runNo && t.error && !isDone(t.run))) {
         patch(t.key, { stalled: false, error: undefined });
         setPollSeq((n) => n + 1);
-      } else if (isDone(t.run) || t.error?.status === 409) return add(t.question, t.context);
+      } else if (isDone(t.run) || t.error?.status === 409) return add(t.question, t.context, t.error?.code === "AI_STATE_CHANGED" ? undefined : t.follow);   // 상태가 바뀌었으면 옛 상태를 떼고 서버가 아는 마지막 답에 이어 묻는다
       else {
         patch(t.key, { error: undefined });
         void send(t, conversationNo);

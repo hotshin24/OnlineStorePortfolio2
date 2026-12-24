@@ -1,0 +1,128 @@
+/* 도우미 서랍의 작은 상품 카드: 사진 88px + 글 */
+.card {
+  position: relative;   /* 숨김 글자가 서랍 밖을 기준으로 놓이지 않게 */
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--sp15);
+}
+
+.media {
+  position: relative;
+  display: block;
+  height: 110px;
+  background: var(--c-surface);
+}
+
+.media img {
+  object-fit: cover;
+}
+
+.text {
+  display: grid;
+  gap: var(--sp05);
+  justify-items: start;
+}
+
+.text p {
+  margin: 0;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs15);
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.name a {
+  text-decoration: none;
+}
+
+.name a:hover {
+  text-decoration: underline;
+}
+
+.small,
+.message {
+  font-size: var(--fs13);
+  line-height: 18px;
+  color: var(--c-text-sub);
+}
+
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.price s {
+  font-size: var(--fs13);
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+.price em {
+  font-size: var(--fs13);
+  font-style: normal;
+  color: var(--c-accent);
+}
+
+.text .colors,
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 컬러·사이즈 단추: 손가락으로 누를 수 있게 최소 32px */
+.option {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 0 var(--sp10);
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text);
+  background: none;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.option[aria-pressed="true"] {
+  color: var(--c-bg);
+  background: var(--c-text);
+}
+
+.option:disabled {
+  color: var(--c-text-muted);
+  text-decoration: line-through;
+  border-color: var(--c-line);
+  cursor: not-allowed;
+}
+
+.add {
+  composes: btn dark full from "../ui/Button.module.css";
+}
+
+/* 사이즈를 고르기 전 (상품 상세 "Select size"와 같은 회색). 누르면 안내한다 */
+.addWait {
+  composes: btn muted full from "../ui/Button.module.css";
+}
+
+.message:empty {
+  display: none;
+}
+
+.pick {
+  composes: check from "../ui/Form.module.css";
+}
+
+.srOnly {
+  composes: srOnly from "../ui/Form.module.css";
+}

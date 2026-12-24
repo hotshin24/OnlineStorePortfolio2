@@ -21,6 +21,7 @@ export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZ
 export function sendErrorText(e: AiError): string {
   if (e.status === 401) return "Your session has ended. Please sign in again.";
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
+  if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";
   if (e.status === 409) return "This request has expired. Please ask again.";
   if (e.status === 429) return "The assistant is busy, or you've reached today's limit. Please try again later.";
   if (e.status === 503) return "The assistant isn't available right now. Please try again later.";
@@ -45,4 +46,5 @@ const FAILURE: Record<string, string> = {
 export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "Something went wrong. Please try again.";
 
 export const canRetry = (t: AiTurn) =>
-  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");
+  !(t.error?.code === "AI_STATE_CHANGED" && t.follow?.choice) &&   // 지난 단추는 다시 보내지 않는다
+  (t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? ""));

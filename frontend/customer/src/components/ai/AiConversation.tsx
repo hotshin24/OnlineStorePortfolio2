@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
 import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
-import { cellText, isDone, keepTogether, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "@/lib/aiRun";
+import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
+import { readFound } from "@/lib/productSearch";
+import { AnswerNotes, AnswerTables } from "./AnswerParts";
+import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
 
 const MAX_QUESTION = 1000;
@@ -16,10 +18,14 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
 }) {
   const c = useAiConversation(aiApi, agentCd, `${agentCd}.${context?.targetNo ?? ""}`);
   const [text, setText] = useState("");
+  // 상품 찾기: 마지막으로 받은 상태 토큰. 더 보기와 조건을 바꾼 것까지 다음 질문에 이어진다. 메모리에만 둔다
+  const token = useRef<{ turn: string; value: string } | undefined>(undefined);
+  const lastAnswer = [...c.turns].reverse().find((t) => t.run?.status === "SUCCEEDED" || t.run?.status === "PARTIALLY_SUCCEEDED");
+  const follow = (): AiFollow | undefined => (token.current && token.current.turn === lastAnswer?.key ? { stateToken: token.current.value } : undefined);
 
   function submit() {
     if (!text.trim() || c.busy) return;
-    c.ask(text, context);
+    c.ask(text, context, follow());
     setText("");
   }
   function onKeyDown(e: KeyboardEvent) {
@@ -48,7 +54,26 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
           <li key={t.key}>
             {t.fresh && <p className={styles.state}>Your earlier chat has ended, so this started a new one.</p>}
             <p className={styles.question}>{t.question || "Loading your question…"}</p>
-            <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
+            <TurnState
+              turn={t}
+              busy={c.busy}
+              onRetry={() => c.retry(t)}
+              onCancel={c.cancel}
+              found={(answer, partial) => {
+                const start = readFound(t.run?.answer);
+                return start ? (
+                  <FindAnswer
+                    runNo={t.run!.runNo}
+                    answer={answer}
+                    start={start}
+                    partial={partial}
+                    active={t.key === lastAnswer?.key && !c.busy}
+                    onToken={(value) => (token.current = { turn: t.key, value })}
+                    onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
+                  />
+                ) : null;
+              }}
+            />
           </li>
         ))}
       </ol>
@@ -62,7 +87,7 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
           {c.busy ? "Answering…" : "Send"}
         </button>
         {c.turns.length > 0 && !c.busy && (
-          <button type="button" className={styles.link} onClick={c.reset}>
+          <button type="button" className={styles.link} onClick={() => ((token.current = undefined), c.reset())}>
             Start over
           </button>
         )}
@@ -72,7 +97,10 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
 }
 
 /** numbered: 음성 쇼핑에서 "두 번째 거"라고 말할 수 있게 상품에 번호를 붙인다 */
-export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel }: { turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void }) {
+/** found: 상품 찾기 답이면 조건 줄이 있는 화면을 돌려준다. null이면 보통 답으로 그린다 */
+export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found }: {
+  turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void; found?: (answer: AiAnswer<ProductCardData>, partial: boolean) => ReactNode;
+}) {
   const fail = (text: string, action = "Try again") => (
     <p className={form.alert} role="alert">
       {text}{" "}
@@ -90,7 +118,8 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel }
     if (r.status === "FAILED") return fail(failureText(r.failure?.code), "Ask again");
     if (r.status === "CANCELED") return fail("Canceled.", "Ask again");
     const answer = readAnswer<ProductCardData>(r.answer);
-    return answer ? <Answer answer={answer} numbered={numbered} partial={r.status === "PARTIALLY_SUCCEEDED"} /> : fail("We couldn't read this answer.", "Ask again");
+    const partial = r.status === "PARTIALLY_SUCCEEDED";
+    return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail("We couldn't read this answer.", "Ask again");
   }
   const looked = r?.progress?.toolCallCnt ?? 0;
   return (
@@ -113,35 +142,7 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
     <article className={styles.answer} aria-label="AI answer">
       <span className={styles.badge}>{a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
       {a.text && <p>{a.text}</p>}
-      {a.tables.map((t, i) => (
-        <div key={i} className={styles.tableWrap}>
-          <table className={styles.table} aria-label={t.title ?? `Table ${i + 1}`}>
-            <thead>
-              <tr>
-                {t.columns.map((h, j) => (
-                  <th key={j} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {t.rows.map((r, j) => (
-                <tr key={j}>
-                  {r.map((c, k) => {
-                    const v = cellText(c, "Yes", "No");
-                    return (
-                      <td key={k} className={keepTogether(v) ? styles.nowrap : undefined}>
-                        {v}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+      <AnswerTables answer={a} />
       {a.products.length > 0 && (
         <ul className={styles.products}>
           {a.products.map((p, i) => (
@@ -152,35 +153,7 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
           ))}
         </ul>
       )}
-      {a.checkPoints.length > 0 && (
-        <ul>
-          {a.checkPoints.map((p, i) => (
-            <li key={i}>{p}</li>
-          ))}
-        </ul>
-      )}
-      {partial && <p>Some information couldn&apos;t be checked, so this answer may be incomplete.</p>}
-      {a.links.length > 0 && (
-        <ul>
-          {a.links.map((l) => (
-            <li key={l.path + l.label}>
-              <Link href={l.path}>{l.label}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {a.sources.length > 0 && (
-        <details className={styles.sources}>
-          <summary>
-            {a.sources.length} source{a.sources.length > 1 ? "s" : ""}
-          </summary>
-          <ul>
-            {a.sources.map((s, i) => (
-              <li key={i}>{s.path ? <Link href={s.path}>{s.label}</Link> : s.label}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <AnswerNotes answer={a} partial={partial} />
     </article>
   );
 }
