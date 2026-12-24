@@ -21,9 +21,8 @@ def parse(d):
     for m in re.finditer(r'^(통과|틀림) (.+)', txt('aiflow.log'), re.M):
         if '업무 자료' in m[2]: [put(s, 'INTEG', m[1] == '통과', m[2]) for s in (5, 6)]
         elif re.search(r'권한|남의|로그인|최고 관리자가 아니면', m[2]): [put(s, 'PERM', m[1] == '통과', m[2]) for s in ((5,) if m[2].startswith('OPERATIONS') else (6,) if m[2].startswith('DAILY') else (5, 6))]
-    for m in re.finditer(r'^(통과|틀림) (.+)', txt('vcflow.log'), re.M):
-        if '주문이 생기지' in m[2]: put(14, 'INTEG', m[1] == '통과', m[2])
-        elif '거절' in m[2] or '묻지 못함' in m[2]: put(14, 'PERM', m[1] == '통과', m[2])
+        else: [put(s, 'INTEG', m[1] == '통과', m[2]) for s in ((5,) if m[2].startswith('OPERATIONS') else (6,) if m[2].startswith('DAILY') else (5, 6))]   # 어느 줄도 버리지 않는다
+    for m in re.finditer(r'^(통과|틀림) (.+)', txt('vcflow.log'), re.M): put(14, 'PERM' if '거절' in m[2] or '묻지 못함' in m[2] else 'INTEG', m[1] == '통과', m[2])
     return N
 def add(d):
     c = os.path.basename(os.path.normpath(d)); N = parse(d); assert N, '읽을 결과가 없음'; old = [r for r in read() if r['커밋'] != c]; when = time.strftime('%m-%d %H:%M')
