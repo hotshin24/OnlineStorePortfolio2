@@ -1,0 +1,97 @@
+# 상품평 API 계약 초안 (18번 세션, 승인 전)
+
+**확정이 아니다.** 21·22번이 화면을 준비할 때 볼 모양이다. 이름은 답과 DDL이 정해지면 바뀔 수 있다.
+
+## 1. 함께 쓰는 규칙 (1차와 같음)
+
+- 고객이 하는 일은 `/api/members/**`: 회원 토큰이 있어야 하고 탈퇴 유예 회원은 막힌다.
+- 누구나 보는 것은 `/api/products/**`: 머리글 `X-Sales-Channel` 필수. **이 경로는 회원 토큰을 읽지 않는다.** "내가 도움돼요를 눌렀나"는 따로 묻는다(3장).
+- 관리자는 `/api/admin/**`: 세션 쿠키, 쓰기는 `X-CSRF-Token`, 권한 (`PRM_REVIEW`, 동작). 메뉴와 역할은 R-1의 답을 기다린다.
+- 오류는 Problem Details와 `code`. 화면에서 본 값이 바뀌었으면 409 `ROW_VERSION_CONFLICT`.
+- 상품을 볼 수 없으면(비공개, 판매 중지) 그 상품의 리뷰도 404.
+
+## 2. 고객: 쓰기
+
+| 메서드와 경로 | 하는 일 | 입력 | 응답 |
+|---|---|---|---|
+| GET `/api/members/me/reviews/writable` | 지금 쓸 수 있는 주문 상품 | `cursor` | 주문번호, 주문 상품 번호, 상품명, 컬러, 사이즈, 사진, 쓸 수 있는 마지막 날 |
+| GET `/api/members/me/reviews` | 내 리뷰(숨김 포함, 지운 것 제외) | `cursor` | 아래 "내 리뷰" |
+| POST `/api/members/orders/{주문번호}/items/{주문 상품 번호}/review` | 쓰기 | multipart: `review`(JSON), `photos`(0~5) | 201, 내 리뷰 |
+| PUT `/api/members/me/reviews/{reviewId}` | 고치기 | multipart: `review`(+ `rowVersion`, `keepMediaIds`), `photos` | 내 리뷰 |
+| DELETE `/api/members/me/reviews/{reviewId}` | 지우기(다시 쓸 수 없음) | - | 204. 이미 지웠으면 204 |
+| POST `/api/members/me/reviews/{reviewId}/objection` | 숨김에 이의 | `content` (334자) | 내 리뷰 |
+| GET `/api/members/me/reviews/{reviewId}/media/{mediaId}` | 내 리뷰의 사진(숨김 포함) | - | 그림 |
+
+`review` 본문: `rating` 1~5, `sizeFeedback` `SMALL`·`TRUE_TO_SIZE`·`LARGE`(사이즈가 없는 상품만 null), `body` 10~1,000자. 회원 번호, SKU, 컬러, 대가 유형은 받지 않는다. 서버가 주문에서 읽는다.
+
+내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
+
+쓰기는 요청 키가 필요 없다. 주문 상품 하나에 리뷰 하나(UK)라서 두 번 눌러도 두 번째는 409 `REVIEW_ALREADY_WRITTEN`이고 본문에 `reviewId`를 준다.
+
+## 3. 고객: 보기와 반응
+
+| 메서드와 경로 | 하는 일 |
+|---|---|
+| GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&skuId=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트가 먼저. `size` 기본 10, 최대 30 |
+| GET `/api/products/{품번}/reviews/summary` | 리뷰 수, 평균 별점, 사이즈 체감 3개(10분마다 바뀜, `updatedAt`), 별점마다의 수 |
+| GET `/api/reviews/{reviewId}/media/{mediaId}` | 사진. **게시된 리뷰의 게시된 사진만**, 아니면 404 |
+| GET `/api/members/me/review-reactions?reviewIds=` | 내가 도움돼요를 누른 것과 신고한 것 (최대 30개) |
+| PUT / DELETE `/api/members/reviews/{reviewId}/helpful` | 누름 / 취소. 여러 번 보내도 결과가 같음 |
+| POST `/api/members/reviews/{reviewId}/reports` | 신고: `reason`, `target` `BODY`·`PHOTO`·`SELLER_REPLY`, `mediaId`, `detail` → 201 |
+
+목록 한 줄: `reviewId, writerName, best, rating, sizeFeedback, colorName, sizeName, gradeName, body, edited, photos[{mediaId, width, height}], helpfulCount, sellerReply{content, repliedAt}, compensationText, previousGeneration, createdAt`
+- 임시조치 중인 리뷰는 `{reviewId, notice: "TEMPORARY_MEASURE"}`만 준다. 글과 작성자는 응답에 없다.
+- 그 밖의 숨김과 삭제는 목록에 없다. 회원 번호, 주문번호, 신고 수도 응답에 없다.
+- 첫 쪽에만 거르기를 적용한 `totalCount`를 준다. 요약의 수(신고 누적 숨김 포함, PM-133 A)와 다를 수 있다.
+
+**사진을 API로 내보내는 까닭:** 지금 `/media/**`는 `styles`, `demo`, `editorial` 폴더만 연다(`LocalMediaWebConfig`). 리뷰 사진을 `reviews` 폴더에 두고 정적으로 열지 않으면, 숨긴 순간부터 주소를 알아도 열리지 않는다. 브라우저에 남은 사본까지 막으려고 `Cache-Control: no-cache`와 ETag로 매번 확인한다. 운영에서 CDN을 쓰면 이 규칙을 다시 정해야 한다.
+
+## 4. 관리자
+
+| 메서드와 경로 | 동작 | 하는 일 |
+|---|---|---|
+| GET `/api/admin/reviews` | READ | 목록: 상태, 숨김 사유, 별점, 품번, 신고 있음, 이의 대기, 임시조치 끝나는 날, 답글 없음, 기간, 쪽 번호 |
+| GET `/api/admin/reviews/{id}` | READ | 상세: 리뷰, 사본, 사진, 노출 제한 회차, 신고, 상태 이력 |
+| GET `/api/admin/reviews/{id}/media/{mediaId}` | READ | 숨긴 사진 포함 |
+| POST `/{id}/hide` | WRITE | `reason, detail, rowVersion`. 이유가 임시조치면 `periodDays` 1~30 |
+| POST `/{id}/republish` | WRITE | 다시 보이기. 반품 완료·제재는 409 |
+| POST `/{id}/delete` | APPROVE | 관리자 삭제. 되돌릴 수 없음 |
+| POST `/{id}/media/{mediaId}/hide`, `/show` | WRITE | 사진 하나만 |
+| POST `/{id}/reports/accept`, `/dismiss` | WRITE | 처리 전 신고를 한꺼번에 인정 / 기각(`comment` 필수) |
+| POST `/{id}/objection/accept`, `/reject` | APPROVE | 이의 판단. 숨긴 관리자는 409 `REVIEW_OBJECTION_SAME_ADMIN` |
+| PUT / DELETE `/{id}/reply` | WRITE | 판매자 답글 쓰기·고치기 / 지우기 |
+| POST / DELETE `/{id}/best` | APPROVE | 베스트 선정 / 취소. 게시 상태만 |
+
+바꾸는 처리는 모두 화면에서 본 `rowVersion`을 받고 관리자 작업 로그를 남긴다. 상세에는 작성자의 별명이나 가린 이름만 보인다. 회원 번호로 회원 화면에 가는 것은 회원 조회 권한이 있을 때만이다.
+
+## 5. 오류 코드 (새로 더할 것)
+
+| 코드 | HTTP | 때 |
+|---|--:|---|
+| `REVIEW_NOT_FOUND` | 404 | 없거나 볼 수 없거나 남의 리뷰 |
+| `REVIEW_NOT_WRITABLE` | 409 | 배송 완료 전, 남은 수량 0. `reason`으로 구분 |
+| `REVIEW_PERIOD_ENDED` | 409 | 쓰거나 고칠 기간이 지남 |
+| `REVIEW_ALREADY_WRITTEN` | 409 | 이미 썼음(지운 것 포함) |
+| `REVIEW_INPUT_INVALID` | 400 | 별점, 글 길이, 사이즈 체감 |
+| `REVIEW_BLOCKED_WORD` | 400 | 금칙어. 어느 말인지 알려 줌 |
+| `REVIEW_PHOTO_INVALID` | 400 | 형식, 크기, 장수. 몇 번째 사진인지 알려 줌 |
+| `REVIEW_STATE_CONFLICT` | 409 | 지금 상태에서 할 수 없는 처리 |
+| `REVIEW_ALREADY_REPORTED` | 409 | 같은 내용을 이미 신고함 |
+| `REVIEW_SELF_REACTION` | 409 | 자기 리뷰에 도움돼요·신고 |
+| `REVIEW_OBJECTION_NOT_ALLOWED` | 409 | 이의를 낼 수 없는 사유거나 이미 냄 |
+| `REVIEW_OBJECTION_SAME_ADMIN` | 409 | 숨긴 관리자가 판단하려 함 |
+
+## 6. 다른 기능이 읽는 계약 (7번과 검토할 초안)
+
+상품 찾기, 사이즈 도우미, 스타일리스트, 운영 도우미가 표를 직접 읽지 않고 이 서비스만 쓴다.
+
+| 메서드 | 돌려주는 것 | 쓰는 곳 |
+|---|---|---|
+| `summaries(styleIds)` | 리뷰 수, 평균 별점, 갱신 시각 | 상품 찾기, 스타일리스트 |
+| `sizeFeedback(styleId, skuId)` | 작아요·딱 맞아요·커요의 수와 전체 수 | 사이즈 도우미 |
+| `publicTexts(styleId, limit)` | 게시된 리뷰의 별점, 사이즈 체감, 글, 쓴 날 | 뒤에 정함 |
+| `operationCounts()` | 처리 전 신고, 이의 대기, 3일 안에 끝나는 임시조치, 답글 없는 수 | 운영 도우미 |
+
+- **게시된 리뷰만** 준다. 이름, 회원 번호, 주문번호, 사진은 어느 메서드에도 없다.
+- 수가 적으면 단정하지 않게 전체 수를 늘 함께 준다. 몇 건부터 말해도 되는지는 7번이 정한다.
+- `publicTexts`는 고객이 쓴 글을 외부 모델로 보내는 일이다. 전화번호 가리기, 글 속의 지시문을 자료로만 다루기, 처리방침의 위탁 문구를 먼저 정해야 하고 **사용자 승인 전에는 만들지 않는다.** 앞의 두 메서드는 숫자뿐이라 이 문제가 없다.
