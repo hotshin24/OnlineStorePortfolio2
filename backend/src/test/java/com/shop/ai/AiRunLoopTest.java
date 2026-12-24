@@ -589,8 +589,8 @@ class AiRunLoopTest {
         AiTool titled = new AiTool("titled", "요청", List.of(), null, Scope.NONE, true, Set.of("TITLE", "ORDER_NO"), 5, c -> new Rows(List.of(Map.of("TITLE", "담당 010-1111-2222 겨울 특가", "ORDER_NO", "20261213-010123")), 1));
         model.thenTools(A, call("c1", "titled", Map.of())).thenText(A, "네");
         Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(titled), timing(0, 5000), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of()), new AiRunAllowance(caps(5, 5)), ME,
-                "[앞선 질문] 고객 010 3333 4444 건\n주문 20261213-010123은?", () -> false, recorder));
-        assertThat(model.requests().getLast().messages().toString()).contains("[전화번호]", "20261213-010123", "겨울 특가").doesNotContain("1111", "2222", "3333", "4444");
+                "[앞선 질문] 고객 010 3333 4444 건\n[지금 2026-12-24(목) 23:00 KST, 화면 STYLE_DETAIL 010-5555-6666]\n주문 20261213-010123은?", () -> false, recorder));
+        assertThat(model.requests().getLast().messages().toString()).contains("[전화번호]", "20261213-010123", "겨울 특가").doesNotContain("1111", "2222", "3333", "4444", "5555", "6666");
         assertThat(r.evidence().get("r2").rows().getFirst()).containsEntry("TITLE", "담당 010-1111-2222 겨울 특가");
     }
 }
