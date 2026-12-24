@@ -56,7 +56,7 @@ final class AiLongNumber {
 
     /** 카드번호의 검사 숫자(룬 방식)가 맞고 연도 목록이 아닌지 */
     private static boolean cardNumber(String text) {
-        if (text.matches("(?:(?:19|20)[0-9]{2}[ ,]*){4}")) return false;
+        if (text.matches("(?:(?:19|20)[0-9]{2}[ ,/]*){4}")) return false;
         String n = text.replaceAll("[^0-9]", "");
         int sum = 0;
         for (int i = 0; i < n.length(); i++) {
