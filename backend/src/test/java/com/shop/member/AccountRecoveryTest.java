@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -329,11 +330,12 @@ class AccountRecoveryTest {
     }
 
     @Test
-    @DisplayName("탈퇴 확정 미루기: 진행 중 주문이 있으면 예정 시각이 지나도 확정하지 않는다 (테스트 데이터 회원 1, 주문 5)")
+    @DisplayName("탈퇴 확정 미루기: 진행 중 주문이 있으면 예정 시각이 지나도 확정하지 않고, 그동안 철회할 수 있다 (테스트 데이터 회원 1, 주문 5)")
     void withdrawalDeferredWhileOrderOpen() {
         assertThat(accounts.pendingTransactions(1)).isPositive();
         Map<String, Object> m1 = jdbc.queryForMap("SELECT MEMBER_STATUS_CD, MEMBER_STATUS_CHANGED_AT FROM MBR_MEMBER WHERE MEMBER_ID = 1");
         Map<String, Object> m4 = jdbc.queryForMap("SELECT WITHDRAWAL_SCHEDULED_AT FROM MBR_MEMBER WHERE MEMBER_ID = 4");
+        long histMax = jdbc.queryForObject("SELECT COALESCE(MAX(STATUS_HIST_ID), 0) FROM SYS_STATUS_HIST", Long.class);
         try {
             jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY WHERE MEMBER_ID = 4");   // 다른 유예 회원은 비켜 둠
             jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_TYPE_CD = 'SELF',"
@@ -344,11 +346,33 @@ class AccountRecoveryTest {
             String summary = jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                     + " WHERE j.JOB_CD = 'MBR_WITHDRAWAL_BATCH' ORDER BY r.BATCH_RUN_ID DESC LIMIT 1", String.class);
             assertThat(summary).contains("\"deferred\": 1");
+            // 미뤄진 동안에는 예정 시각이 지났어도 철회할 수 있다 (C-297 A, STB-66). 자동 안내는 예정 시각 전에만 (C-146)
+            var v = accounts.withdrawal(1);
+            assertThat(v.revocable()).isTrue();
+            assertThat(v.prompt()).isFalse();
+            accounts.revokeWithdrawal(1);
+            Map<String, Object> after = jdbc.queryForMap("SELECT MEMBER_STATUS_CD, WITHDRAWAL_SCHEDULED_AT, WITHDRAWAL_REQUESTED_AT FROM MBR_MEMBER WHERE MEMBER_ID = 1");
+            assertThat(after.get("MEMBER_STATUS_CD")).isEqualTo("ACTIVE");
+            assertThat(after.get("WITHDRAWAL_SCHEDULED_AT")).isNull();
+            assertThat(after.get("WITHDRAWAL_REQUESTED_AT")).isNull();
         } finally {
             jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = ?, MEMBER_STATUS_CHANGED_AT = ?, WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REQUESTED_AT = NULL,"
-                    + " WITHDRAWAL_SCHEDULED_AT = NULL WHERE MEMBER_ID = 1", m1.get("MEMBER_STATUS_CD"), m1.get("MEMBER_STATUS_CHANGED_AT"));
+                    + " WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_REVOKED_AT = NULL WHERE MEMBER_ID = 1", m1.get("MEMBER_STATUS_CD"), m1.get("MEMBER_STATUS_CHANGED_AT"));
             jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_SCHEDULED_AT = ? WHERE MEMBER_ID = 4", m4.get("WITHDRAWAL_SCHEDULED_AT"));
+            jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = 1 AND AFTER_STATUS_CD = 'ACTIVE' AND STATUS_HIST_ID > ?", histMax);
         }
+    }
+
+    @Test
+    @DisplayName("탈퇴 철회: 거래가 없으면 예정 시각이 지난 뒤에는 받지 않는다 (C-138, C-146)")
+    void revokeAfterScheduleWithoutTransactions() throws Exception {
+        Member m = newMember();
+        assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\"}").getResponse().getStatus()).isEqualTo(200);
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = NOW(6) - INTERVAL 8 DAY, WITHDRAWAL_SCHEDULED_AT = NOW(6) - INTERVAL 1 DAY WHERE MEMBER_ID = ?", m.id());
+        assertThat(accounts.withdrawal(m.id()).revocable()).isFalse();
+        assertThatThrownBy(() -> accounts.revokeWithdrawal(m.id())).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class,
+                e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.WITHDRAWAL_NOT_REVOCABLE));
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY WHERE MEMBER_ID = ?", m.id());   // 다른 시험의 확정 배치에 걸리지 않게
     }
 
     // ---- 본인 정보 갱신·재할당 ----

@@ -135,6 +135,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>원장·로그·대사 테이블의 주문·결제 ID는 FK 없이 인덱스만 둔다. 보관 기간이 달라 지우는 시점이 맞지 않아, FK를 걸면 주문 10년 삭제와 결제 만료 주문 삭제가 막히기 때문이다 (PYC-154 A, 처음 이유는 Oracle 파티션 제거).</li>'
          '<li>적립금·예치금 잔액 컬럼은 두지 않는다. 잔액은 남은 금액 합계이고, 차감할 때 회원 행을 잠근다 (12-5 C).</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('결제 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

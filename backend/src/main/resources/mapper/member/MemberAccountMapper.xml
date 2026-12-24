@@ -68,12 +68,14 @@
            AND WITHDRAWAL_REVOCATION_PROMPTED_AT IS NULL AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}
     </update>
 
+    <!-- deferred = 끝나지 않은 거래로 확정이 미뤄지는 회원 (C-297 A). 호출자가 회원 행을 잠근 채 판단해 넘긴다. 아니면 예정 시각 전만 (C-138) -->
     <update id="revokeWithdrawal">
         UPDATE MBR_MEMBER
            SET MEMBER_STATUS_CD = 'ACTIVE', MEMBER_STATUS_CHANGED_AT = #{now}, WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL,
                WITHDRAWAL_TYPE_CD = NULL, WITHDRAWAL_REASON_CD = NULL, WITHDRAWAL_REASON_CN = NULL, WITHDRAWAL_REVOCATION_PROMPTED_AT = NULL,
                WITHDRAWAL_REVOKED_AT = #{now}, <include refid="upd"/>
-         WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING' AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}
+         WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING'
+           <if test="!deferred">AND WITHDRAWAL_SCHEDULED_AT &gt; #{now}</if>
     </update>
 
     <select id="findWithdrawalTargets" resultType="long">
