@@ -8,3 +8,5 @@ export E2E_BACKEND_DIR="$VC/src/backend" E2E_OUTPUT_DIR="$VC/out"
 export VC VC_CODE REPO_MAIN SHOP_MEDIA_ROOT="$VC/out/media"
 # AI는 가짜 모델이 기본(정하지 않으면 꺼진 채로 뜬다). 유료는 db.sh start paid만 바꾼다. 백엔드는 이 컴퓨터에서만 열리게 한다
 export SHOP_AI_MODEL_MODE=FAKE SHOP_AI_PAID_ENABLED=false SERVER_ADDRESS=127.0.0.1
+# 가상 고객 시험은 이 DB에서만 켜진다(다른 DB면 백엔드가 뜨지 않음). 시험 결과 화면은 runs를 읽기만 한다
+export SHOP_AI_VIRTUAL_CUSTOMER_DB="$MYSQL_HOST:$MYSQL_PORT" SHOP_AI_TEST_RECORDS_DIR="$VC/runs" SHOP_AI_ENVIRONMENT_NM="가상 고객 shop-vc"
