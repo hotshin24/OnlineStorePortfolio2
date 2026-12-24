@@ -122,8 +122,7 @@ class PickupFlowTest {
         // 시험마다 같은 상품을 다시 사므로 재고를 넉넉히 두고 재판매 의심 보류를 끈다
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 500, SOLD_OUT_AT = NULL WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET DAILY_LIMIT_QTY = NULL, PER_MEMBER_TOTAL_LIMIT_QTY = NULL, PER_ORDER_LIMIT_QTY = NULL");
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '1' WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'RETURN_PICKUP'");   // DC-272 A. V57이 합쳐지기 전이라 시험에서 넣는다
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999', ATTR5_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
         codes.reload();
     }
 
@@ -192,6 +191,11 @@ class PickupFlowTest {
         clock.set(DAY8);
         long id = admin(() -> requests.create(claimNo, null, "경비실에 맡겨 주세요"));
         return new Made(claimNo, orderNo, id, num("SELECT PICKUP_REQUEST_ITEM_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ID = ?", id));
+    }
+
+    /** 한 번에 신청한 것으로 만든다 */
+    private void sameGroup(Made a, Made b) {
+        jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.claimNo(), b.claimNo());
     }
 
     private static String key() { return UUID.randomUUID().toString(); }
@@ -480,7 +484,7 @@ class PickupFlowTest {
         clock.set(LocalDateTime.of(2026, 12, 9, 15, 0));
         event(b.trackingNos().get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
         track(b.trackingNos().get(0));
-        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-12"));
+        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-14"));   // 12-09 + 2일 + 제주 1일, 토·일은 빼고
     }
 
     @Test
@@ -510,7 +514,7 @@ class PickupFlowTest {
         Made a = made(1), b = made(2);
         List<Box> one = List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 2))));
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(a.requestId(), b.requestId()), one));
-        jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.claimNo(), b.claimNo());
+        sameGroup(a, b);
         Booking first = admin(() -> bookings.book(List.of(b.requestId(), a.requestId()), one));
         fails(ErrorCode.PICKUP_NOT_DECIDED, () -> requests.cancel(a.requestId(), "하나만 철회", ver(request(a))));
         admin(() -> bookings.cancelBooking(first.pickupId(), "방문일 변경"));
@@ -660,6 +664,7 @@ class PickupFlowTest {
         long orderId = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
         admin(() -> new org.springframework.transaction.support.TransactionTemplate(tm).execute(t -> {
             jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", orderId);
+            jdbc.queryForList("SELECT STOCK_ID FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1 FOR UPDATE");   // 반품 확인은 재고를 먼저 잠근 뒤 여기로 온다 (3번의 지적)
             retention.apply(orderId, null, base, base.plusYears(5));
             return true;
         }));
@@ -670,6 +675,7 @@ class PickupFlowTest {
     void retentionOfMergedPickup() throws Exception {
         for (boolean together : new boolean[]{false, true}) {
             Made a = made(1), b = made(1);
+            sameGroup(a, b);
             Booking k = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("MEDIUM", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1))))));
             java.time.LocalDate early = java.time.LocalDate.of(2026, 12, 12), late = java.time.LocalDate.of(2026, 12, 15);
             if (together) {
@@ -689,5 +695,109 @@ class PickupFlowTest {
             assertThat(pickup(k.pickupId())).containsEntry("PII_RETENTION_BASE_DT", java.sql.Date.valueOf(late)).containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(late.plusYears(5)));
             assertThat(request(b)).containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(early.plusYears(5)));
         }
+    }
+
+    @Autowired com.shop.courier.service.AccidentService accidents;
+    @Autowired com.shop.courier.service.AccidentQueryService accidentQueries;
+
+    @Test
+    @DisplayName("회수 박스의 일부 분실 사고: 부족을 택배사 분실로 확정한 상품만 잇고, 이은 뒤에는 센 수량을 고치지 못한다. 창고 도착일부터 기한을 센다")
+    void pickupPartialLossAccident() {
+        var kind = com.shop.courier.domain.AccidentKind.PICKUP;
+        Made m = made(3);
+        String no = book(m, 3).trackingNos().get(0);
+        arrived(no);
+        count(m, no, 2);
+        long box = boxId(no);
+        var r = admin(() -> accidents.register(kind, box, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", clock.at.get().atZone(KST).toLocalDateTime(), null, null, null, null, false)));
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));   // 원인을 나누기 전
+        admin(() -> counts.resolve(box, m.itemId(), 1, 0, 0, lineVer(box, m.itemId()), ADMIN));
+        var l = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));
+        var d = accidentQueries.detail(kind, r.accidentId());
+        assertThat(d.lines()).singleElement().satisfies(x -> {
+            assertThat(x.orderNo).isEqualTo(m.orderNo());
+            assertThat(x.itemNm).isNotNull();
+            assertThat(x.lostQty).isEqualTo(1);
+            assertThat(x.lossAccidentId).isEqualTo(r.accidentId());
+        });
+        assertThat(d.accident().deadlineBaseDt).isEqualTo(java.time.LocalDate.of(2026, 12, 11));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(box, m.itemId(), 3, "다시 셈", lineVer(box, m.itemId()), ADMIN));
+        LocalDateTime now = clock.at.get().atZone(KST).toLocalDateTime();
+        var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), now, l.rowVersion()));
+        var a = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P-1", now, n.rowVersion()));
+        assertThat(admin(() -> accidents.claim(kind, r.accidentId(), 50_000, now, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
+    }
+
+    @Autowired com.shop.pickup.service.PickupFreightService freight;
+
+    @Test
+    @DisplayName("무게를 재면 회수 단가를 복사한다. 단순 변심이면 고객 부담이고, 맞는 단가가 없으면 비운다. 신고 가액은 상품 값이 기준을 넘을 때만")
+    void weightAndFreight() {
+        Made m = made(3);
+        Booking b = admin(() -> bookings.book(List.of(m.requestId()), List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))), new Box("MEDIUM", List.of(new BoxLine(m.itemId(), 2))))));
+        String small = b.trackingNos().get(0), medium = b.trackingNos().get(1);
+        long unit = num("SELECT FLOOR(oi.ITEM_PAYMENT_AMT / oi.ORDER_QTY) FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        assertThat(box(boxId(small)).get("DECLARED_VALUE_AMT")).as("한 벌 값 " + unit).isEqualTo(unit > 500_000 ? java.math.BigDecimal.valueOf(unit) : null);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> freight.measure(boxId(small), 700, ver(box(boxId(small)))));
+        arrived(small);
+        arrived(medium);
+        admin(() -> freight.measure(boxId(small), 700, ver(box(boxId(small)))));
+        assertThat(box(boxId(small))).containsEntry("WEIGHT_GRAM_VAL", 700).containsEntry("COURIER_RATE_ID", 4L).containsEntry("BASE_FREIGHT_AMT", java.math.BigDecimal.valueOf(3000)).containsEntry("FREIGHT_BEARER_CD", "CUSTOMER");
+        assertThat(num("SELECT COUNT(*) FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = 4 AND FIRST_APPLIED_AT IS NOT NULL")).isEqualTo(1);
+        admin(() -> freight.measure(boxId(small), 6000, ver(box(boxId(small)))));   // 5kg을 넘는 단가가 없다
+        assertThat(box(boxId(small))).containsEntry("COURIER_RATE_ID", null).containsEntry("FREIGHT_BEARER_CD", null);
+        admin(() -> freight.measure(boxId(medium), 900, ver(box(boxId(medium)))));
+        assertThat(box(boxId(medium))).containsEntry("COURIER_RATE_ID", null);
+    }
+
+    @Autowired com.shop.pickup.service.PickupManualCheckService checks;
+
+    @Test
+    @DisplayName("예외 처리 완료: 화면에서 본 사유와 다르거나 이미 끝났으면 거절하고, 상태는 바뀌지 않는다. 가림 해제는 고른 항목만 준다")
+    void resolveCheckAndUnmask() {
+        Made m = made(1);
+        String no = book(m, 1).trackingNos().get(0);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveWaybill(boxId(no), "OTHER", ver(box(boxId(no)))));
+        event(no, "NO_SUCH_CODE", LocalDateTime.of(2026, 12, 8, 12, 0));
+        clock.set(LocalDateTime.of(2026, 12, 8, 15, 0));
+        track(no);
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD", "COURIER_CODE_UNMAPPED");
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveWaybill(boxId(no), "OTHER", ver(box(boxId(no)))));
+        Object before = box(boxId(no)).get("PICKUP_WAYBILL_STATUS_CD");
+        admin(() -> checks.resolveWaybill(boxId(no), "COURIER_CODE_UNMAPPED", ver(box(boxId(no)))));
+        assertThat(box(boxId(no)).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", before);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveRequest(m.requestId(), "OTHER", ver(request(m))));
+
+        Map<String, Object> contact = queries.unmask(m.requestId(), List.of("SENDER_CONTACT")).body();
+        assertThat(contact).containsEntry("SENDER_NM", "김주문").containsEntry("SENDER_MOBILE_PHONE_NUMBER", "01012345678").doesNotContainKeys("ROAD_ADDR", "PICKUP_REQUEST_NOTE");
+        assertThat(queries.unmask(m.requestId(), List.of("PICKUP_REQUEST_NOTE")).body()).containsEntry("PICKUP_REQUEST_NOTE", "경비실에 맡겨 주세요");
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> queries.unmask(m.requestId(), List.of("EMAIL")));
+    }
+
+    @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
+
+    @Test
+    @DisplayName("반품 확인은 창고에서 센 수량까지만 받는다: 두 벌 신청, 한 벌 도착이면 두 벌은 거절하고 한 벌만 재고와 환불에 들어간다 (D23-16)")
+    void returnUpToCounted() {
+        Made m = made(2);
+        long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        String no = book(m, 2).trackingNos().get(0);
+        arrived(no);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));   // 아직 세지 않음
+        count(m, no, 1);
+        long stock = num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 2));
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock);
+        assertThat(confirmReturn(item, 1).returnedQty()).isEqualTo(1);
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock + 1);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(boxId(no), m.itemId(), 0, "다시 셈", lineVer(boxId(no), m.itemId()), ADMIN));   // 확인한 뒤에는 센 수량을 고치지 못한다
+    }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
+        return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId))));
     }
 }

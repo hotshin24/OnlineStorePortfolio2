@@ -66,6 +66,10 @@ public class AdminAccidentController {
         return find.list(kind(kind), s, scopes.contains(-1L) ? null : scopes);
     }
 
+    @GetMapping("/admins")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
+    public List<Map<String, Object>> admins(@PathVariable String kind) { return find.admins(); }
+
     @GetMapping("/{id}")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
     public AccidentQueryService.Detail detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String kind, @PathVariable long id) {
