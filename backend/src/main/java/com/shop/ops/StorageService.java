@@ -14,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -45,11 +46,12 @@ public class StorageService implements DisposableBean {
     /** @param period 보관 기간. 정책값이 있으면 그 값 @param jobCd 지우는 작업. 없으면 null이고 지우지 않는다는 뜻 */
     record Rule(String table, String what, String period, String policyGroup, String policyCode, String jobCd, String basis) {}
 
-    record Db(List<Size> tables, List<Map<String, Object>> jobs, Map<String, String> policies) {}
+    record Db(List<Size> tables, List<Map<String, Object>> jobs, Map<String, String> policies, List<StorageHistory.Record> history) {}
 
     private final OpsMapper mapper;
     private final OpsReader reader;
     private final StorageOutside outside;
+    private final StorageAlert alert;
     private final Clock clock;
     private final boolean enabled;
     private final List<String> expectedDbs;
@@ -58,11 +60,12 @@ public class StorageService implements DisposableBean {
     private volatile LocalDateTime readAt, failedAt;
     private Thread thread;
 
-    public StorageService(OpsMapper mapper, OpsReader reader, StorageOutside outside, Clock clock, @Value("${SHOP_OPS_STORAGE_ENABLED:false}") boolean enabled,
+    public StorageService(OpsMapper mapper, OpsReader reader, StorageOutside outside, StorageAlert alert, Clock clock, @Value("${SHOP_OPS_STORAGE_ENABLED:false}") boolean enabled,
                           @Value("${SHOP_OPS_BACKUP_DBS:}") List<String> expectedDbs) {
         this.mapper = mapper;
         this.reader = reader;
         this.outside = outside;
+        this.alert = alert;
         this.clock = clock;
         this.enabled = enabled;
         this.expectedDbs = expectedDbs.stream().map(String::strip).filter(x -> !x.isEmpty()).toList();
@@ -74,7 +77,9 @@ public class StorageService implements DisposableBean {
         thread = Thread.ofPlatform().daemon().name("ops-storage").start(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
-                    Thread.sleep(refresh() ? EVERY : RETRY);
+                    boolean read = refresh();
+                    alert.send(alarms());
+                    Thread.sleep(read ? EVERY : RETRY);
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -100,7 +105,8 @@ public class StorageService implements DisposableBean {
 
     private boolean readOnce() {
         OpsReader.Reading<Db> r = reader.once(() -> new Db(mapper.findTableSizes().stream().map(StorageService::size).toList(),
-                mapper.findRetentionJobs(rules.stream().map(Rule::jobCd).filter(j -> j != null).distinct().toList()), policies()));
+                mapper.findRetentionJobs(rules.stream().map(Rule::jobCd).filter(j -> j != null).distinct().toList()), policies(),
+                StorageHistory.read(mapper.findStorageRecords(StorageRecordService.JOB, LocalDate.now(clock).minusDays(StorageHistory.KEEP_DAYS)))));
         if (r.stale()) {
             failedAt = LocalDateTime.now(clock).withNano(0);
             return false;
@@ -135,11 +141,53 @@ public class StorageService implements DisposableBean {
         StorageOutside.View out = outside.read();
         m.put("outside", out);
         m.put("expectedBackupDbs", expectedDbs);
-        m.put("alarms", StorageAlarm.outside(out, expectedDbs, now, StorageAlarm.Limits.UNDECIDED));
+        Map<String, StorageAlarm.Forecast> forecasts = forecasts(out, now.toLocalDate());
+        m.put("alarms", StorageAlarm.outside(out, forecasts, expectedDbs, now, LIMITS));
+        m.put("limits", limits());
+        m.put("forecasts", forecasts);
+        m.put("history", db == null ? null : StorageHistory.shown(db.history(), now.toLocalDate()));
         m.put("retention", retention());
-        // 아직 정하지 않은 것. 화면은 "0"이나 "정상"이 아니라 까닭을 보인다
-        m.put("undecided", List.of("DAILY_RECORD", "FILE_SIZES", "ALARM_LIMITS"));
         return m;
+    }
+
+    private static final StorageAlarm.Limits LIMITS = StorageAlarm.Limits.DECIDED;
+
+    private static Map<String, Object> limits() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("warnFreePct", LIMITS.warnFreePct());
+        m.put("dangerFreePct", LIMITS.dangerFreePct());
+        m.put("warnDays", LIMITS.warnDays());
+        m.put("dangerDays", LIMITS.dangerDays());
+        m.put("backupDays", LIMITS.backupAge().toDays());
+        m.put("dangerFreeBytes", LIMITS.dangerFreeBytes());   // 없는 디스크는 화면이 "기준 없음"으로 보인다
+        return m;
+    }
+
+    private List<StorageAlarm.Alarm> alarms() {
+        LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+        StorageOutside.View out = outside.read();
+        return StorageAlarm.outside(out, forecasts(out, now.toLocalDate()), expectedDbs, now, LIMITS);
+    }
+
+    /** 디스크마다 하루 기록으로 짐작한다. 지금 남은 양을 모르거나 하루 기록을 읽지 못했으면 줄이 없다 */
+    private Map<String, StorageAlarm.Forecast> forecasts(StorageOutside.View out, LocalDate today) {
+        Map<String, StorageAlarm.Forecast> m = new LinkedHashMap<>();
+        Db d = db;
+        if (d == null || out.state() != StorageOutside.State.OK || out.disks() == null) return m;
+        for (StorageOutside.Disk x : out.disks()) if (x.freeBytes() != null) m.put(x.code(), StorageAlarm.forecast(StorageHistory.used(d.history(), x.code()), x.freeBytes(), today));
+        return m;
+    }
+
+    /** 하루 기록 작업이 쓰는 지금의 크기. 모아 둔 값이 아니라 그때 한 번 읽는다. 읽지 못하면 null */
+    List<Size> sizesNow() {
+        OpsReader.Reading<List<Size>> r = reader.once(() -> mapper.findTableSizes().stream().map(StorageService::size).toList());
+        return r.stale() ? null : r.value();
+    }
+
+    static List<Size> byDomain(List<Size> tables) {
+        Map<StorageDomain, List<Size>> by = new EnumMap<>(StorageDomain.class);
+        tables.forEach(t -> by.computeIfAbsent(t.domain(), k -> new ArrayList<>()).add(t));
+        return by.entrySet().stream().map(e -> sum(e.getKey(), e.getValue())).sorted(Comparator.comparingLong(Size::totalBytes).reversed()).toList();
     }
 
     /** readAt이 null이면 한 번도 읽지 못했다. outdated면 읽기가 멈춘 것이고 값은 readAt의 것이다 */
@@ -152,10 +200,8 @@ public class StorageService implements DisposableBean {
         m.put("everyMinutes", EVERY.toMinutes());
         m.put("statsCacheHours", STATS_CACHE_HOURS);
         if (d == null) return m;
-        Map<StorageDomain, List<Size>> by = new EnumMap<>(StorageDomain.class);
-        d.tables().forEach(t -> by.computeIfAbsent(t.domain(), k -> new ArrayList<>()).add(t));
         m.put("total", sum(null, d.tables()));
-        m.put("domains", by.entrySet().stream().map(e -> sum(e.getKey(), e.getValue())).sorted(Comparator.comparingLong(Size::totalBytes).reversed()).toList());
+        m.put("domains", byDomain(d.tables()));
         m.put("tables", d.tables().stream().sorted(Comparator.comparingLong(Size::totalBytes).reversed().thenComparing(Size::name)).toList());
         return m;
     }

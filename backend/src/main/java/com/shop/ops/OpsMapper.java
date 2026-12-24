@@ -49,6 +49,15 @@ public interface OpsMapper {
     /** 코드만으로 찾지 않는다: 같은 코드가 다른 그룹에 있을 수 있다 */
     List<Map<String, Object>> findPolicies(@Param("codes") List<PolicyRef> codes);
 
+    /** 하루 기록(SYS_STORAGE_DAILY_RECORD)의 도메인·디스크 크기. 표별 크기는 읽지 않는다. 같은 날을 다시 돌렸으면 뒤의 줄이 새것이다 */
+    List<Map<String, Object>> findStorageRecords(@Param("jobCd") String jobCd, @Param("from") LocalDate from);
+
+    /** 작업 번호. 없으면 null */
+    Long findBatchJobId(@Param("jobCd") String jobCd);
+
+    /** 효력 있는 최고 관리자 역할을 가진 사용 중 관리자 (저장 공간 알림을 받는 사람) */
+    List<Long> findSuperAdmins(@Param("now") LocalDateTime now);
+
     record PolicyRef(String group, String code) {}
 
     class CheckJob {

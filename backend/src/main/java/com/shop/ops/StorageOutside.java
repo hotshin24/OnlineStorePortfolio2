@@ -9,7 +9,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -57,9 +56,12 @@ public class StorageOutside {
      */
     public record Copy(String name, String db, String place, String kind, LocalDateTime copiedAt, long bytes, boolean checksumSaved, String restoreResult, LocalDateTime restoreTestedAt, Long ledgerMismatchRows) {}
 
-    /** 값은 collectedAt의 것이다. disks, docker, places가 null이면 이번에 재지 못한 것이고 비었다는 뜻이 아니다 */
-    public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Place> places, List<Copy> copies) {
-        static View none(State s) { return new View(s, null, null, null, null, null); }
+    /** DB 폴더의 파일 크기 합 (바이트). 표의 논리 크기와 다르다. available이 false면 DB 컨테이너가 꺼져 있거나 읽지 못한 것이고 크기는 null. system은 어느 갈래에도 들지 않는 나머지까지 모두 */
+    public record Files(String db, boolean available, Long tables, Long binlog, Long redo, Long undo, Long temp, Long system) {}
+
+    /** 값은 collectedAt의 것이다. disks, docker, files, places가 null이면 이번에 재지 못한 것이고 비었다는 뜻이 아니다 */
+    public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Files> files, List<Place> places, List<Copy> copies) {
+        static View none(State s) { return new View(s, null, null, null, null, null, null); }
     }
 
     private final Path file;
@@ -73,9 +75,9 @@ public class StorageOutside {
     public View read() {
         if (file == null) return View.none(State.OFF);
         try {
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return View.none(State.MISSING);
-            if (Files.size(file) > MAX_BYTES) return View.none(State.BROKEN);
-            return parse(Files.readString(file));
+            if (!java.nio.file.Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return View.none(State.MISSING);
+            if (java.nio.file.Files.size(file) > MAX_BYTES) return View.none(State.BROKEN);
+            return parse(java.nio.file.Files.readString(file));
         } catch (NoSuchFileException e) {
             return View.none(State.MISSING);
         } catch (IOException e) {
@@ -91,6 +93,10 @@ public class StorageOutside {
             if (n.path("version").asInt(0) != VERSION || at == null || at.isAfter(now.plusMinutes(5))) return View.none(State.BROKEN);
             List<Disk> disks = list(n, "disks", d -> new Disk(code(d, "code", "INTERNAL|EXTERNAL"), bool(d, "available"), bool(d, "available") ? size(d, "totalBytes") : null, bool(d, "available") ? size(d, "freeBytes") : null));
             List<Docker> docker = list(n, "docker", d -> new Docker(code(d, "type", "IMAGES|CONTAINERS|VOLUMES|BUILD_CACHE"), size(d, "count"), size(d, "bytes"), size(d, "reclaimableBytes")));
+            List<Files> files = list(n, "files", f -> {
+                boolean on = bool(f, "available");
+                return new Files(name(f, "db"), on, on ? size(f, "tables") : null, on ? size(f, "binlog") : null, on ? size(f, "redo") : null, on ? size(f, "undo") : null, on ? size(f, "temp") : null, on ? size(f, "system") : null);
+            });
             JsonNode b = n.path("backup");
             boolean known = b.path("version").asInt(0) == VERSION;
             List<Place> places = known ? list(b, "places", p -> new Place(name(p, "name"), bool(p, "available"), (int) size(p, "unfinishedCnt"))) : null;
@@ -99,7 +105,7 @@ public class StorageOutside {
                 return new Copy(name(c, "name"), name(c, "db"), name(c, "place"), code(c, "kind", "VOLUME_COPY|DUMP"), must(time(c, "copiedAt")), size(c, "bytes"), bool(c, "checksumSaved"),
                         code(r, "result", "PASSED|FAILED|NOT_VERIFIED|UNREADABLE"), time(r, "testedAt"), r.path("ledgerMismatchRows").isIntegralNumber() ? r.path("ledgerMismatchRows").asLong() : null);
             }) : null;
-            return new View(at.plus(OLD).isBefore(now) ? State.OUTDATED : State.OK, at, disks, docker, places, copies);
+            return new View(at.plus(OLD).isBefore(now) ? State.OUTDATED : State.OK, at, disks, docker, files, places, copies);
         } catch (JacksonException | IllegalArgumentException e) {
             return View.none(State.BROKEN);
         }

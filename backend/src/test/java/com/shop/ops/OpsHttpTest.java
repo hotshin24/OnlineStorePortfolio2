@@ -44,6 +44,8 @@ class OpsHttpTest {
     @Autowired SystemMonitor monitor;
     @Autowired OpsReader reader;
     @Autowired StorageService storage;
+    @Autowired StorageRecordService storageRecord;
+    @Autowired StorageAlert storageAlert;
 
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -55,6 +57,8 @@ class OpsHttpTest {
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE CREATED_BY = 'ops-test'");
         jdbc.update("DELETE FROM SYS_ADMIN_ROLE_PERMISSION WHERE CREATED_BY = 'ops-test'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE EXECUTION_SERVER_NM = 'ops-test'");
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD = 'SYS_STORAGE_DAILY_RECORD'");
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%:STORAGE\\_%'");
     }
 
     private String login(long adminId) {
@@ -331,6 +335,46 @@ class OpsHttpTest {
         assertThat(get(root, "/api/admin/ops/storage").at("/database/readAt").asString()).as("화면을 열어도 새로 읽지 않음").isEqualTo(db.path("readAt").asString());
         storage.refresh();
         for (JsonNode r : get(root, "/api/admin/ops/storage").path("retention")) if ("ORD_PII_PURGE".equals(r.path("jobCd").asString())) assertThat(r.at("/job/lastStatus").asString()).isEqualTo("FAILED");
+    }
+
+    @Test
+    @DisplayName("저장 용량 하루 기록: 실행 결과 칸에 도메인·표 크기가 남고, 같은 날 두 번 돌지 않고, 화면의 기록과 같다. 수집을 켜지 않은 바깥은 건너뜀")
+    void storageRecord() throws Exception {
+        var run = storageRecord.record();
+        assertThat(run.batchRunStatusCd).as(run.errorSummaryCn).isEqualTo("SUCCEEDED");
+        assertThat(run.successCnt).isEqualTo(1);
+        assertThat(run.skipCnt).isEqualTo(1);
+        JsonNode saved = JSON.readTree(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, run.batchRunId));
+        assertThat(saved.path("tables").size()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'", Integer.class));
+        assertThat(saved.has("disks")).isFalse();
+        assertThat(saved.toString().length()).as("하루치 글자 수").isLessThan(20_000);
+        assertThat(storageRecord.record().batchRunStatusCd).isEqualTo("SKIPPED");
+        assertThat(storage.refresh()).isTrue();
+        JsonNode h = get(login(1), "/api/admin/ops/storage").path("history");
+        assertThat(h).hasSize(1);
+        long sum = 0;
+        for (JsonNode d : saved.path("domains")) sum += d.path("bytes").asLong();
+        assertThat(h.get(0).path("totalBytes").asLong()).isPositive().isEqualTo(sum);
+        assertThat(h.get(0).path("domains").has("ORDER")).isTrue();
+    }
+
+    @Test
+    @DisplayName("저장 공간 알림: 최고 관리자에게만, 같은 까닭과 단계는 하루 한 번. 주의가 위험이 되면 다시 보내고, 내려간 것은 다시 보내지 않는다")
+    void storageAlert() {
+        var warn = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "INTERNAL", 19.0));
+        var danger = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.DANGER, "INTERNAL", 9.0), new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "EXTERNAL", 15.0));
+        List<Long> supers = jdbc.queryForList("SELECT DISTINCT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u JOIN SYS_ADMIN_USER_ROLE x USING (ADMIN_USER_ID) JOIN SYS_ADMIN_ROLE r USING (ADMIN_ROLE_ID) WHERE r.ROLE_CD = 'SUPER_ADMIN' AND u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND x.REVOKED_AT IS NULL", Long.class);
+        assertThat(supers).isNotEmpty();
+        assertThat(storageAlert.send(List.of())).isZero();
+        assertThat(storageAlert.send(warn)).isEqualTo(supers.size());
+        assertThat(storageAlert.send(warn)).as("같은 날 같은 까닭").isZero();
+        assertThat(storageAlert.send(danger)).as("더 심해짐").isEqualTo(supers.size());
+        assertThat(storageAlert.send(danger)).isZero();
+        assertThat(storageAlert.send(warn)).as("내려간 것").isZero();
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT ADMIN_USER_ID, NOTIFICATION_CHANNEL_CD, CAST(TEMPLATE_VARIABLE_JSON AS CHAR) AS V FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%:STORAGE\\_%'");
+        assertThat(rows).extracting(r -> ((Number) r.get("ADMIN_USER_ID")).longValue()).containsOnlyElementsOf(supers);
+        assertThat(rows).allSatisfy(r -> assertThat(r.get("NOTIFICATION_CHANNEL_CD")).isEqualTo("EMAIL"));
+        assertThat(rows.toString()).contains("위험: 내장 디스크 남은 공간 9.0%, 외장 디스크 남은 공간 15.0%");
     }
 
     @Test

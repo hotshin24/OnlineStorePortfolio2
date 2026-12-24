@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""맥의 디스크, Docker 크기, 백업 상태를 관제가 읽을 파일 하나로: collect.py <출력.json> <보관 폴더> [<보관 폴더> ...]
-읽기만 한다(df, docker system df, 보관 폴더의 파일 크기). 지우거나 정리하는 명령은 없다. 1시간에 한 번 돌리면 된다. 서버는 이 파일만 읽고 Docker 권한이 없다.
-이름은 정해진 코드(INTERNAL, IMAGES …)로만 적고 경로, 볼륨 이름, 컨테이너 이름은 적지 않는다. 재지 못한 것은 null이고 0이 아니다"""
+"""맥의 디스크, Docker 크기, 백업 상태를 관제가 읽을 파일 하나로: collect.py <출력.json> [--db <DB 컨테이너>]... <보관 폴더> [<보관 폴더> ...]
+읽기만 한다(df, docker system df, DB 폴더와 보관 폴더의 파일 크기). 지우거나 정리하는 명령은 없다. 1시간에 한 번 돌리면 된다. 서버는 이 파일만 읽고 Docker 권한이 없다.
+이름은 정해진 코드(INTERNAL, IMAGES …)로만 적고 경로와 볼륨 이름은 적지 않는다. DB는 --db로 준 이름으로 적는다. 재지 못한 것은 null이고 0이 아니다"""
 import json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'db_archive'))
@@ -32,12 +32,37 @@ def docker():
     return [dict(type=TYPES[x['Type']], count=int(x['TotalCount']), bytes=size(x['Size']), reclaimableBytes=size(x['Reclaimable'])) for x in rows if x['Type'] in TYPES]
 
 
-def collect(*places):
+def kind(path):
+    """DB 폴더 안의 파일 하나가 어느 갈래인가. 모르는 파일도 버리지 않고 SYSTEM에 넣어 합이 폴더 전체와 같게 한다"""
+    head, _, rest = path.partition('/')
+    if head == '#innodb_redo' or re.fullmatch(r'ib_logfile\d+', path): return 'redo'
+    if head == '#innodb_temp' or path == 'ibtmp1': return 'temp'
+    if re.fullmatch(r'(undo_\d+|.*\.ibu)', path): return 'undo'
+    if re.fullmatch(r'binlog\.(\d+|index)', path): return 'binlog'
+    if rest.endswith('.ibd') and head not in ('mysql', 'sys', 'performance_schema'): return 'tables'
+    return 'system'
+
+
+def files(db):
+    """DB 폴더의 파일 크기(파일의 길이). DB 계정과 비밀번호를 쓰지 않고 파일의 이름과 크기만 읽는다. 꺼져 있거나 읽지 못하면 available=False"""
+    cmd = 'cd /var/lib/mysql && for f in * */*; do [ -f "$f" ] && stat -c "%s|%n" "$f"; done; true'   # 재는 사이에 지워진 파일(redo, 임시)은 건너뛴다
+    try: r = subprocess.run(['docker', 'exec', db, 'sh', '-c', cmd], capture_output=True, text=True, timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError): return dict(db=db, available=False)
+    out = dict(tables=0, binlog=0, redo=0, undo=0, temp=0, system=0)
+    for l in r.stdout.splitlines():
+        n, _, path = l.partition('|')
+        out[kind(path)] += int(n)
+    return dict(db=db, available=out['system'] > 0, **out) if out['system'] else dict(db=db, available=False)
+
+
+def collect(*places, dbs=()):
     b = backup.status(*places)
-    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
+    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
 
 
 if __name__ == '__main__':
-    out = sys.argv[1]; tmp = out + '.part'
-    with open(tmp, 'w', encoding='utf-8') as f: json.dump(collect(*sys.argv[2:]), f, ensure_ascii=False, indent=1)
+    out, rest, dbs = sys.argv[1], sys.argv[2:], []
+    while '--db' in rest: i = rest.index('--db'); dbs.append(rest[i + 1]); del rest[i:i + 2]
+    tmp = out + '.part'
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(collect(*rest, dbs=dbs), f, ensure_ascii=False, indent=1)
     os.replace(tmp, out)      # 읽는 쪽이 반만 쓰인 파일을 보지 않게

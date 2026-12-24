@@ -19,16 +19,24 @@ public final class StorageAlarm {
 
     private StorageAlarm() {}
 
-    /** 모든 기준은 "이 값과 같거나 더 나쁘면" 경보다. freePct 10이면 남은 공간이 정확히 10%여도 경보 */
-    public record Limits(Double warnFreePct, Double dangerFreePct, Integer warnDays, Integer dangerDays, Duration backupAge) {
-        public static final Limits UNDECIDED = new Limits(null, null, null, null, null);
+    private static final long GIB = 1L << 30;
+
+    /**
+     * 모든 기준은 "이 값과 같거나 더 나쁘면" 경보다. freePct 10이면 남은 공간이 정확히 10%여도 경보
+     * @param dangerFreeBytes 디스크 코드마다 남은 양의 절대 기준. 비율은 디스크 크기에 따라 뜻이 달라져서 함께 둔다. 없는 디스크는 비율만 본다
+     */
+    public record Limits(Double warnFreePct, Double dangerFreePct, Integer warnDays, Integer dangerDays, Duration backupAge, Map<String, Long> dangerFreeBytes) {
+        public static final Limits UNDECIDED = new Limits(null, null, null, null, null, Map.of());
+        /** 사용자 답 2026-12-25 07:09 (용량-3 A, "비율 경보와 기존 절대 여유 공간 기준을 함께 유지"). 내장 20GiB는 새 빌드와 시험을 멈추던 기준(mem_ok.sh, df -g)과 같은 단위다. 외장은 정하지 않았다 */
+        public static final Limits DECIDED = new Limits(20.0, 10.0, 30, 7, Duration.ofDays(7), Map.of("INTERNAL", 20 * GIB));
     }
 
+    /** 심한 차례 */
     public enum Level { DANGER, WARN, UNKNOWN }
 
-    public enum Kind { DISK_FREE, DISK_DAYS, DISK_UNREADABLE, COLLECT_STOPPED, BACKUP_NONE, BACKUP_OLD, BACKUP_UNFINISHED, BACKUP_PLACE_UNREADABLE, RESTORE_FAILED, RESTORE_NOT_VERIFIED }
+    public enum Kind { DISK_FREE, DISK_FREE_BYTES, DISK_DAYS, DISK_UNREADABLE, COLLECT_STOPPED, BACKUP_NONE, BACKUP_OLD, BACKUP_UNFINISHED, BACKUP_PLACE_UNREADABLE, RESTORE_FAILED, RESTORE_NOT_VERIFIED }
 
-    /** @param target 디스크 코드, DB 이름, 폴더 이름이나 복사본 이름 @param value 남은 비율(%), 남은 날수, 지난 날수, 멈춘 파일 수. 없으면 null */
+    /** @param target 디스크 코드, DB 이름, 폴더 이름이나 복사본 이름 @param value 남은 비율(%), 남은 바이트, 남은 날수, 지난 날수, 멈춘 파일 수. 없으면 null */
     public record Alarm(Kind kind, Level level, String target, Double value) {}
 
     /** 하루에 하나, 날짜 차례. 빠진 날은 줄이 없다 */
@@ -81,9 +89,14 @@ public final class StorageAlarm {
         List<Alarm> out = new ArrayList<>();
         double pct = Math.floor(freeBytes * 1000.0 / totalBytes) / 10;   // 화면에 보이는 값으로 판정한다. 10.04%를 10.0%로 보이면서 정상이라고 하지 않게
         add(out, Kind.DISK_FREE, code, pct, l.warnFreePct(), l.dangerFreePct());
+        Long least = l.dangerFreeBytes().get(code);
+        if (least != null && freeBytes <= least) out.add(new Alarm(Kind.DISK_FREE_BYTES, Level.DANGER, code, freeBytes.doubleValue()));
         if (f != null && f.guess() == Guess.DAYS) add(out, Kind.DISK_DAYS, code, f.days().doubleValue(), l.warnDays() == null ? null : l.warnDays().doubleValue(), l.dangerDays() == null ? null : l.dangerDays().doubleValue());
         return out;
     }
+
+    /** 걸린 기준 가운데 가장 심한 단계. 없으면 null */
+    public static Level worst(List<Alarm> alarms) { return alarms.stream().map(Alarm::level).min(Comparator.naturalOrder()).orElse(null); }
 
     private static void add(List<Alarm> out, Kind k, String target, double v, Double warn, Double danger) {
         if (danger != null && v <= danger) out.add(new Alarm(k, Level.DANGER, target, v));
@@ -94,12 +107,12 @@ public final class StorageAlarm {
      * @param expectedDbs 복사본이 있어야 하는 DB. 하나도 없는 DB는 여기에 적혀 있어야만 알 수 있다
      * 수집이 멈췄으면 그 안의 값으로는 아무것도 판정하지 않는다. 옛 값의 "정상"이 멈춤을 가리지 않게
      */
-    public static List<Alarm> outside(StorageOutside.View v, List<String> expectedDbs, LocalDateTime now, Limits l) {
+    public static List<Alarm> outside(StorageOutside.View v, Map<String, Forecast> forecasts, List<String> expectedDbs, LocalDateTime now, Limits l) {
         if (v.state() == StorageOutside.State.OFF) return List.of();
         if (v.state() != StorageOutside.State.OK) return List.of(new Alarm(Kind.COLLECT_STOPPED, Level.UNKNOWN, null, v.collectedAt() == null ? null : (double) ChronoUnit.DAYS.between(v.collectedAt(), now)));
         List<Alarm> out = new ArrayList<>();
         if (v.disks() == null) out.add(new Alarm(Kind.DISK_UNREADABLE, Level.UNKNOWN, null, null));
-        else v.disks().forEach(d -> out.addAll(disk(d.code(), d.totalBytes(), d.freeBytes(), null, l)));
+        else v.disks().forEach(d -> out.addAll(disk(d.code(), d.totalBytes(), d.freeBytes(), forecasts.get(d.code()), l)));
         out.addAll(backup(v.places(), v.copies(), expectedDbs, now, l));
         return out;
     }

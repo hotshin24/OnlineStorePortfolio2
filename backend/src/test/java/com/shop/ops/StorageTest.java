@@ -36,12 +36,13 @@ import static org.mockito.Mockito.when;
 /** 저장 용량 관제: 경보 판정, 바깥 수집 파일, 도메인 합계 (DB와 Docker 없이). 기준값은 시험용이고 정해진 값이 아니다 */
 class StorageTest {
 
-    private static final Limits L = new Limits(20.0, 10.0, 30, 7, Duration.ofDays(2));
+    private static final Limits L = new Limits(20.0, 10.0, 30, 7, Duration.ofDays(2), Map.of());
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 25, 2, 0);
     private static final Clock CLOCK = Clock.fixed(NOW.atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul"));
     private static final String FILE = """
             {"version":1,"collectedAt":"2026-12-25T01:30:00+09:00",
              "disks":[{"code":"INTERNAL","available":true,"totalBytes":1000,"freeBytes":500},{"code":"EXTERNAL","available":true,"totalBytes":1000,"freeBytes":50}],
+             "files":[{"db":"shop-mysql","available":true,"tables":55,"binlog":14,"redo":104,"undo":33,"temp":12,"system":72},{"db":"off","available":false}],
              "docker":[{"type":"VOLUMES","count":25,"bytes":40800,"reclaimableBytes":2800}],
              "backup":{"version":1,"places":[{"name":"db_archive","available":true,"unfinishedCnt":0}],
               "copies":[{"name":"shop-scale_2026-12-24","db":"shop-scale","place":"db_archive","kind":"VOLUME_COPY","copiedAt":"2026-12-24T20:00:00+09:00","bytes":44300,"checksumSaved":true,"restore":{"result":"PASSED","testedAt":"2026-12-24T22:00:00+09:00","ledgerMismatchRows":0}},
@@ -56,7 +57,7 @@ class StorageTest {
 
     private static StorageOutside.View parse(String s) { return new StorageOutside("", CLOCK).parse(s); }
 
-    private static List<Alarm> alarms(String s) { return StorageAlarm.outside(parse(s), List.of(), NOW, L); }
+    private static List<Alarm> alarms(String s) { return StorageAlarm.outside(parse(s), Map.of(), List.of(), NOW, L); }
 
     @Test
     @DisplayName("S1 남은 비율: 기준보다 많으면 없음, 같거나 적으면 경보. 기준을 정하지 않았으면 판정하지 않는다")
@@ -66,6 +67,61 @@ class StorageTest {
         assertThat(StorageAlarm.disk("INTERNAL", 1000L, 100L, null, L)).containsExactly(new Alarm(Kind.DISK_FREE, Level.DANGER, "INTERNAL", 10.0));
         assertThat(StorageAlarm.disk("INTERNAL", 1000L, 1L, null, Limits.UNDECIDED)).isEmpty();
         assertThat(StorageAlarm.disk("INTERNAL", null, null, null, L)).extracting(Alarm::level).containsExactly(Level.UNKNOWN);
+    }
+
+    private static final long GIB = 1L << 30;
+
+    @Test
+    @DisplayName("S1-1~5 절대 여유 공간: 비율과 따로 보고 하나라도 걸리면 가장 심한 쪽. 내장만 20GiB, 외장은 기준이 없어 비율만")
+    void freeBytes() {
+        Limits d = Limits.DECIDED;
+        // 100GiB 가운데 20GiB: 비율(20%)은 주의, 절대 기준은 위험. 딱 같아도 걸리고 1바이트 많으면 비율만
+        var both = StorageAlarm.disk("INTERNAL", 100 * GIB, 20 * GIB, null, d);
+        assertThat(both).containsExactly(new Alarm(Kind.DISK_FREE, Level.WARN, "INTERNAL", 20.0), new Alarm(Kind.DISK_FREE_BYTES, Level.DANGER, "INTERNAL", (double) (20 * GIB)));
+        assertThat(StorageAlarm.worst(both)).isEqualTo(Level.DANGER);
+        assertThat(StorageAlarm.disk("INTERNAL", 100 * GIB, 20 * GIB + 1, null, d)).extracting(Alarm::kind).containsExactly(Kind.DISK_FREE);
+        // 작은 디스크: 비율은 정상(25%)인데 절대 기준만
+        assertThat(StorageAlarm.disk("INTERNAL", 80 * GIB, 20 * GIB, null, d)).extracting(Alarm::kind, Alarm::level).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.DISK_FREE_BYTES, Level.DANGER));
+        // 큰 디스크: 45GiB가 남아도 비율로는 위험
+        assertThat(StorageAlarm.disk("INTERNAL", 494 * GIB, 45 * GIB, null, d)).extracting(Alarm::kind, Alarm::level).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.DISK_FREE, Level.DANGER));
+        assertThat(StorageAlarm.disk("EXTERNAL", 80 * GIB, 20 * GIB, null, d)).as("외장은 절대 기준 없음").isEmpty();
+        assertThat(StorageAlarm.disk("EXTERNAL", 100 * GIB, 30 * GIB, new StorageAlarm.Forecast(Guess.DAYS, 7L, 1L, 8), d)).extracting(Alarm::kind, Alarm::level).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.DISK_DAYS, Level.DANGER));
+        assertThat(StorageAlarm.worst(List.of())).isNull();
+        assertThat(StorageAlert.text(Kind.DISK_FREE_BYTES, Level.DANGER, both.subList(1, 2))).isEqualTo("위험: 내장 디스크 남은 공간 20.0GiB");
+    }
+
+    @Test
+    @DisplayName("파일 크기: DB마다 갈래 여섯. 꺼진 DB는 0이 아니라 null, 옛 수집기 파일이라 칸이 없으면 재지 못함")
+    void files() {
+        assertThat(parse(FILE).files()).containsExactly(new StorageOutside.Files("shop-mysql", true, 55L, 14L, 104L, 33L, 12L, 72L), new StorageOutside.Files("off", false, null, null, null, null, null, null));
+        assertThat(parse(FILE.replaceFirst("(?s)\"files\":\\[.*?],", "")).files()).isNull();
+        assertThat(parse(FILE.replace("\"redo\":104", "\"redo\":-1")).state()).isEqualTo(State.BROKEN);
+    }
+
+    private static Map<String, Object> record(String date, String domains, String disks) {
+        Map<String, Object> m = new java.util.HashMap<>(Map.of("baseDt", java.sql.Date.valueOf(date)));
+        m.put("domains", domains);
+        m.put("disks", disks);
+        return m;
+    }
+
+    @Test
+    @DisplayName("하루 기록: 빠진 날은 줄이 없고, 재실행은 앞의 값을 잃지 않고, 최근 31일 앞은 달마다 마지막 기록만, 디스크의 기록이 예측으로 이어진다")
+    void history() {
+        String dom = "[{\"domain\":\"ORDER\",\"bytes\":%d},{\"domain\":\"AI\",\"bytes\":5}]", disk = "[{\"code\":\"INTERNAL\",\"usedBytes\":%d}]";
+        List<Map<String, Object>> rows = new java.util.ArrayList<>(List.of(record("2026-10-30", dom.formatted(1), null), record("2026-10-31", dom.formatted(2), null), record("2026-11-05", dom.formatted(3), null)));
+        for (int d = 1; d <= 8; d++) if (d != 4) rows.add(record("2026-12-0" + d, dom.formatted(100 + d), disk.formatted(100 + d * 10)));
+        rows.add(record("2026-12-08", null, disk.formatted(180)));   // 다시 돌렸는데 DB를 읽지 못함
+        rows.add(record("2026-12-07", "깨진 글", null));
+        var all = StorageHistory.read(rows);
+        assertThat(all).hasSize(10);
+        assertThat(all.getLast().totalBytes()).isEqualTo(113);
+        var shown = StorageHistory.shown(all, TODAY);
+        assertThat(shown).extracting(m -> m.get("date").toString()).startsWith("2026-10-31", "2026-11-05", "2026-12-01").doesNotContain("2026-10-30", "2026-12-04").hasSize(9);
+        assertThat(shown.getFirst()).containsEntry("daily", false).containsEntry("totalBytes", 7L);
+        assertThat(StorageAlarm.forecast(StorageHistory.used(all, "INTERNAL"), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 7));
+        assertThat(StorageHistory.used(all, "EXTERNAL")).isEmpty();
+        assertThat(StorageAlarm.outside(parse(FILE), Map.of("EXTERNAL", new StorageAlarm.Forecast(Guess.DAYS, 5L, 1L, 8)), List.of(), NOW, L)).contains(new Alarm(Kind.DISK_DAYS, Level.DANGER, "EXTERNAL", 5.0));
     }
 
     @Test
@@ -202,7 +258,7 @@ class StorageTest {
             @Override public Clock withZone(ZoneId z) { return this; }
             @Override public Instant instant() { return at[0]; }
         };
-        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), moving, false, List.of("shop-mysql", " "));
+        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), mock(StorageAlert.class), moving, false, List.of("shop-mysql", " "));
         s.ready();
         assertThat((Map<String, Object>) s.view().get("database")).containsEntry("readAt", null).doesNotContainKey("total");
         verify(mapper, times(0)).findTableSizes();

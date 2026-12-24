@@ -110,4 +110,22 @@
         SELECT CODE_GROUP_CD AS groupCd, CODE_CD AS codeCd, ATTR1_VAL AS val, ATTR2_VAL AS unit
           FROM SYS_CODE WHERE (CODE_GROUP_CD, CODE_CD) IN <foreach collection="codes" item="c" open="(" separator="," close=")">(#{c.group}, #{c.code})</foreach>
     </select>
+
+    <select id="findStorageRecords" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.BASE_DT AS baseDt, CAST(JSON_EXTRACT(r.RESULT_SUMMARY_JSON, '$.domains') AS CHAR) AS domains, CAST(JSON_EXTRACT(r.RESULT_SUMMARY_JSON, '$.disks') AS CHAR) AS disks
+          FROM SYS_BATCH_JOB j JOIN SYS_BATCH_RUN r ON r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.STARTED_AT &gt;= #{from}
+         WHERE j.JOB_CD = #{jobCd} AND r.BATCH_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_FAILED') AND r.BASE_DT IS NOT NULL AND r.RESULT_SUMMARY_JSON IS NOT NULL
+         ORDER BY r.BASE_DT, r.BATCH_RUN_ID
+    </select>
+
+    <select id="findBatchJobId" resultType="long">SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = #{jobCd} AND DELETED_AT IS NULL</select>
+
+    <select id="findSuperAdmins" resultType="long">
+        SELECT DISTINCT u.ADMIN_USER_ID
+          FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT &gt; #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.USE_YN = 'Y' AND r.DELETED_AT IS NULL
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND r.ROLE_CD = 'SUPER_ADMIN'
+         ORDER BY u.ADMIN_USER_ID
+    </select>
 </mapper>
