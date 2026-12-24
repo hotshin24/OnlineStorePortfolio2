@@ -117,3 +117,15 @@ class Order:
 
 
 def ask(c): return c.call('POST', '/api/members/ai/runs', dict(agentCd='PRODUCT_FINDER', question="Show me women's coats."), Idempotency_Key=uuid.uuid4().hex)
+
+
+def beside():
+    """재는 동안 함께 켜져 있던 것. 사용자의 시연 사이트는 끄지 않으므로 결과를 읽을 때 조건으로 보아야 한다"""
+    import re, socket, subprocess
+    def out(*c):
+        try: return subprocess.run(c, capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired): return ''
+    def up(p):
+        with socket.socket() as k: k.settimeout(.3); return k.connect_ex(('127.0.0.1', p)) == 0
+    m = re.search(r'used = ([0-9.]+)M', out('sysctl', '-n', 'vm.swapusage'))
+    return dict(containers=sorted(x for x in out('docker', 'ps', '--format', '{{.Names}}').split() if x != 'shop-chaos'), demoPorts=[p for p in (8089, 3001, 5173) if up(p)], swapMb=round(float(m[1])) if m else None)
