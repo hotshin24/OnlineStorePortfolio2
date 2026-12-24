@@ -36,10 +36,11 @@ DB = [
   '컬럼 분류어 `_NO`. 업무상 식별 가치가 있는 테이블에만 둔다 (선행 1, 3).',
   '`MEMBER_NO` (M + 숫자 10자리), `ORDER_NO`'),
  ('WITHDRAW', '탈퇴 · 철회 · 청약철회 (세 뜻)', 'Withdraw',
-  '1차 물리명에서 같은 영어 단어가 세 뜻으로 쓰인다: 회원 탈퇴, 가격 행·가격 변경 요청의 반영 전 철회, 청약철회. 물리명은 그대로 두고 뜻은 테이블로 가린다.',
+  '1차 물리명에서 같은 영어 단어가 세 뜻으로 쓰인다: 회원 탈퇴, 가격 행·가격 변경 요청의 반영 전 철회, 청약철회. 처음에는 물리명을 그대로 두고 뜻은 테이블로 가렸다.'
+  ' [2026-12-21 명명 반영: 가격의 반영 전 철회는 `REVOKED_AT`, 청약철회는 `CONSUMER_WITHDRAWAL`로 바꿨다. 결제의 사유 값 `CUSTOMER_WITHDRAWAL_…`은 그대로다.]',
   '2차 이후 새 칸은 철회 `REVOKE`, 청약철회 `CONSUMER_WITHDRAWAL`로 짓고 `WITHDRAW`는 회원 탈퇴에만 쓴다 (회원 C-307 A, 2026-12-19). '
   '철회 단어는 문법에 따라 `REVOKE`/`REVOCATION`/`REVOKED`로 나누고, 예치금 출금은 `PAYOUT`을 쓴다 (NS-26, NS-3).',
-  '`MBR_MEMBER.WITHDRAWN_AT`(탈퇴 확정), `PRD_PRICE_HIST.WITHDRAWN_AT`(반영 전 철회), `ORD_ORDER_ITEM.CONSUMER_WITHDRAWAL_RESTRICTION_CD`(청약철회 제한), `CUSTOMER_WITHDRAWAL_RETURN`(청약철회 반품)'),
+  '`MBR_MEMBER.WITHDRAWN_AT`(탈퇴 확정), `PRD_PRICE_HIST.REVOKED_AT`(반영 전 철회, 옛 이름 `WITHDRAWN_AT`), `ORD_ORDER_ITEM.CONSUMER_WITHDRAWAL_RESTRICTION_CD`(청약철회 제한), `CONSUMER_WITHDRAWAL_RETURN`(청약철회 반품, 옛 이름 `CUSTOMER_WITHDRAWAL_RETURN`)'),
  ('같은 뜻 한 이름', '물리명 통일 규칙', 'One Name per Meaning',
   '같은 뜻의 컬럼은 테이블이 달라도 같은 물리명을 쓴다. 이름만 보고 조인하거나 화면 문구를 옮길 때 실수를 막는다.',
   '2026-12-19 1차 8건을 맞췄다 (상품 PC-362 A 경위): 관리자 FK `…_ADMIN_USER_ID`, 취소·반품 수량 `CANCELED_QTY`·`RETURNED_QTY`, 적용 기간 `APPLY_*_AT`, '
@@ -83,7 +84,7 @@ DB = [
   '파티션과 상관없이 테이블 전체를 하나로 만든 인덱스. 파티션 키가 들어 있지 않은 UNIQUE는 GLOBAL이어야 한다. 파티션을 지우면 인덱스를 함께 갱신하지 않는 한 쓸 수 없게(UNUSABLE) 된다.'
   ' [2026-12-03 DB 전환: MySQL에는 없는 기능이다. 회원·주문·결제·배송·재고는 MY-7 A 도메인별 질문(회원 C-235 B·C-236 A, 주문 OC-254 A, 결제 PYC-151 A·PYC-153 A, 배송 DC-99 B·DC-100 A, 재고 IC-400 A~IC-404 A)에서 파티션을 없애거나 월 `RANGE COLUMNS` 파티션으로 바꿔, 이 기능을 쓰는 테이블이 없다. 아래 규칙 칸은 Oracle 때 기록이다.]',
   '파티션 키 없이 찾는 UK와 해시 검색에만 쓴다. 나머지는 LOCAL이 기본이다 (주문 OC-78). 파티션을 지울 때 `UPDATE GLOBAL INDEXES`를 붙인다 (OC-67). 주문 테이블은 14개다.',
-  '`UK_ORD_ORDER_ORDER_NO`, `IX_ORD_ORDER_DELIVERY_ADDRESS_HASH`'),
+  '`UK_ORD_ORDER_ORDER_NO`, `IX_ORD_ORDER_DELIVERY_ADDRESS_HASH`(Oracle 때 이름, 지금은 `IX_ORD_ORDER_DETAIL_DELIVERY_ADDRESS_HASH`)'),
 ]),
 ('채번·저장 구조·파티션', [
  ('AUTO_INCREMENT', '자동 증가 번호', 'Auto Increment',
