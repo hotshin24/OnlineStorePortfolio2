@@ -60,6 +60,11 @@ public class OrderPaymentSupport {
         return mapper.findOrderSkuIds(orderId);
     }
 
+    /** 결제 시작 때 배송할 수 있는 지역인지 다시 확인 (구현 IM-993) */
+    public String postalCode(long orderId) {
+        return mapper.findDeliveryAddress(orderId).postalCodeVal;
+    }
+
     public OrderPaymentState lockById(long orderId) {
         OrderPaymentState o = mapper.lockForPaymentById(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);

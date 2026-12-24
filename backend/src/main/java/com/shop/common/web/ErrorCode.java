@@ -67,6 +67,8 @@ public enum ErrorCode {
     ORDER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),         // 같은 요청 키에 다른 내용 (OC-66 B)
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt (IM-50 A)
     ORDER_AMOUNT_BELOW_MIN(HttpStatus.BAD_REQUEST),        // 결제 금액이 최소 결제 금액보다 작음, 속성 paymentAmt·minPaymentAmt (3-8 C, IM-854 B)
+    DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),      // 제주·도서산간이라 배송하지 않음, 속성 remoteAreaCd (1차-9 B, IM-993)
+    DELIVERY_AREA_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),  // 배송 제한 지역 목록을 읽을 수 없어 받지 않음 (IM-993)
     PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤 (OC-327 A, OC-303 A, OC-328 A)
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
     PURCHASE_LIMIT_EXCEEDED(HttpStatus.CONFLICT),          // 1회·1일·1인 누적 구매 한도 초과 (8-1 A, OC-333 A)

@@ -54,9 +54,11 @@ public class OrderHoldService {
     private final Hasher hasher;
     private final OrderRecords records;
     private final Clock clock;
+    private final com.shop.delivery.service.DeliveryAreas areas;
 
     public OrderHoldService(OrderMapper mapper, WarehouseWorkService warehouse, FieldCipher cipher, Hasher hasher, OrderRecords records,
-                            Clock clock) {
+                            Clock clock, com.shop.delivery.service.DeliveryAreas areas) {
+        this.areas = areas;
         this.mapper = mapper;
         this.warehouse = warehouse;
         this.cipher = cipher;
@@ -125,6 +127,7 @@ public class OrderHoldService {
         if (!BEFORE_SHIP.contains(o.orderStatusCd))
             throw new BusinessException(ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED, "출고 전 결제 완료 주문만 배송지를 바꿀 수 있습니다. 지금 " + o.orderStatusCd);
         warehouse.requireBeforeWarehouseWork(o.orderId);
+        areas.requireDeliverable(ad.postalCode());   // 구현 IM-993
         OrderDetailRow before = mapper.findDeliveryAddress(o.orderId);
         OrderDetailRow d = new OrderDetailRow();
         d.orderId = o.orderId;

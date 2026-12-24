@@ -46,6 +46,7 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -432,5 +433,15 @@ class NonOrderShipmentTest {
 
     private static long num(Object o) {
         return ((Number) o).longValue();
+    }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 비주문 출고도 제주로는 등록되지 않고 재고도 잡지 않는다")
+    void remoteArea() {
+        var to = new NonOrderRecipient("김하린", "010-7777-1234", "63309", "제주특별자치도 제주시 첨단로 242", "", "302호", "DOOR", null);
+        Long before = jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST", Long.class);
+        assertThatThrownBy(() -> as(() -> nonOrders.create(UUID.randomUUID(), in("SPONSORSHIP", null, null, to, SKU))))
+                .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST", Long.class)).isEqualTo(before);
     }
 }

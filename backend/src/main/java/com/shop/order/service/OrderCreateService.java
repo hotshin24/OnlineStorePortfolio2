@@ -59,10 +59,13 @@ public class OrderCreateService {
     private final com.shop.member.service.MemberAddressService addresses;
     private final SecureRandom random = new SecureRandom();
     private final org.springframework.transaction.support.TransactionTemplate tx;
+    private final com.shop.delivery.service.DeliveryAreas areas;
 
     public OrderCreateService(OrderMapper mapper, MemberOrderSupport members, ProductOrderService products,
                               StockCommitmentService stock, FieldCipher cipher, Hasher hasher, OrderPolicy props, Clock clock,
-                              com.shop.member.service.MemberAddressService addresses, org.springframework.transaction.PlatformTransactionManager tm) {
+                              com.shop.member.service.MemberAddressService addresses, org.springframework.transaction.PlatformTransactionManager tm,
+                              com.shop.delivery.service.DeliveryAreas areas) {
+        this.areas = areas;
         this.tx = new org.springframework.transaction.support.TransactionTemplate(tm);
         this.mapper = mapper;
         this.members = members;
@@ -104,6 +107,7 @@ public class OrderCreateService {
                     return new Result(existing.orderNo, false);
                 throw keyReused();
             }
+            areas.requireDeliverable(req.address().postalCode());   // 같은 키의 기존 주문은 위에서 그대로 돌려준다 (구현 IM-993)
 
             // ③ 상품 판매 조건 (보이는지, 판매 중, 가격 행, 고시 버전, 예약 판매 아님)
             List<Long> skuIds = req.items().stream().map(OrderCreateRequest.Line::skuId).toList();
@@ -161,10 +165,13 @@ public class OrderCreateService {
 
     // ---------------------------------------------------------------- 금액 미리 보기 (구현 IM-490 A)
 
-    /** 주문서 금액 미리 보기 요청: 주문 생성과 같은 진입 경로·줄 (배송지·결제 금액 없음) */
+    /** 주문서 금액 미리 보기 요청: 주문 생성과 같은 진입 경로·줄 (결제 금액 없음). 우편번호는 고른 뒤에만 보내며, 보내면 배송할 수 있는 지역인지 본다 (구현 IM-993) */
     public record QuoteRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp = "CART|BUY_NOW") String orderEntryPath,
                                @jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max = 50)
-                               @jakarta.validation.Valid List<OrderCreateRequest.Line> items) {}
+                               @jakarta.validation.Valid List<OrderCreateRequest.Line> items,
+                               @jakarta.validation.constraints.Pattern(regexp = "[0-9]{5}") String postalCode) {
+        public QuoteRequest(String orderEntryPath, List<OrderCreateRequest.Line> items) { this(orderEntryPath, items, null); }
+    }
 
     /** 줄별 금액과 합계. paymentAmt를 주문 생성의 expectedPaymentAmt로, appliedTermsVer를 그대로 보낸다 */
     public record Quote(List<QuoteLine> lines, long productTotalAmt, long gradeDiscountAmt, long baseDeliveryFeeAmt,
@@ -182,6 +189,7 @@ public class OrderCreateService {
         Set<Long> seen = new HashSet<>();
         for (OrderCreateRequest.Line l : req.items())
             if (!seen.add(l.skuId())) throw new BusinessException(ErrorCode.INVALID_REQUEST, "같은 상품을 두 줄로 담을 수 없습니다. SKU " + l.skuId());
+        if (req.postalCode() != null) areas.requireDeliverable(req.postalCode());
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         LocalDate today = now.toLocalDate();
         OrderMemberSnapshot m = members.lockForOrder(memberId, today);

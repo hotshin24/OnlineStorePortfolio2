@@ -43,6 +43,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -392,5 +393,58 @@ class OrderCreateTest {
         assertThat(results).containsExactly("CREATED", "EXISTING");
         assertThat(f.get(0).get().orderNo()).isEqualTo(f.get(1).get().orderNo());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID > ?", Integer.class, maxOrderId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 제주·울릉 구간의 양 끝은 미리 보기와 주문에서 409, 바로 바깥 번호와 우편번호 없는 미리 보기는 통과. 거절하면 주문도 재고 예약도 남지 않는다. 주소록 저장은 막지 않는다")
+    void remoteArea(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
+        for (String zip : List.of("63000", "63309", "63644", "40200", "40205", "40240"))
+            assertThatThrownBy(() -> areas.requireDeliverable(zip)).as(zip).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
+        for (String zip : List.of("62999", "63645", "40199", "40241", "06236", "01000")) areas.requireDeliverable(zip);
+        long max = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class), held = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT", Long.class);
+        String[][] zs = {{"63309", "제주특별자치도 제주시 첨단로 242", "5011010100", "JEJU"}, {"40205", "경상북도 울릉군 울릉읍 도동1길 1", "4794025021", "ISLAND_MOUNTAIN"}};
+        for (String[] z : zs) {
+            var a = new OrderCreateRequest.Address("김주문", "010-1234-5678", z[0], z[1], null, "101호", "DOOR", "FREE_ACCESS", null, null, z[2]);
+            MvcResult r = order(1, newKey(), new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), 351_820L, a, "TERMS-2026-11"));
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat((String) read(r, "$.code")).isEqualTo("DELIVERY_AREA_NOT_SUPPORTED");
+            assertThat((String) read(r, "$.remoteAreaCd")).isEqualTo(z[3]);
+        }
+        assertThat(jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class)).isEqualTo(max);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT", Long.class)).isEqualTo(held);
+    }
+
+    @Test
+    @DisplayName("도서산간 목록을 읽지 못하면 통과시키지 않는다: 그룹 사용 중지, 모든 행 사용 중지, 값이 틀린 행 하나 (IM-993)")
+    void remoteAreaListBroken(@Autowired com.shop.delivery.service.DeliveryAreas areas, @Autowired com.shop.common.code.CodeCache codes) {
+        String g = " WHERE CODE_GROUP_CD = 'REMOTE_AREA_POSTAL_CODE'";
+        for (String[] s : new String[][]{{"UPDATE SYS_CODE_GROUP SET USE_YN = 'N'" + g, "UPDATE SYS_CODE_GROUP SET USE_YN = 'Y'" + g}, {"UPDATE SYS_CODE SET USE_YN = 'N'" + g, "UPDATE SYS_CODE SET USE_YN = 'Y'" + g},
+                {"UPDATE SYS_CODE SET ATTR3_VAL = '6364' " + g + " AND CODE_CD = 'JEJU'", "UPDATE SYS_CODE SET ATTR3_VAL = '63644' " + g + " AND CODE_CD = 'JEJU'"}}) {
+            jdbc.update(s[0]);
+            try {
+                codes.reload();
+                assertThatThrownBy(() -> areas.requireDeliverable("06236")).as(s[0]).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_CHECK_UNAVAILABLE));
+            } finally {
+                jdbc.update(s[1]);
+                codes.reload();
+            }
+        }
+        areas.requireDeliverable("06236");
+    }
+
+    @Test
+    @DisplayName("금액 미리 보기 (IM-993): 우편번호를 보내면 도서산간은 409, 일반 주소는 우편번호 없는 응답과 같다. 틀린 모양은 400")
+    void quotePostalCode() throws Exception {
+        String[] zip = {"", ",\"postalCode\":\"06236\"", ",\"postalCode\":\"63000\"", ",\"postalCode\":\"630\""};
+        int[] want = {200, 200, 409, 400};
+        String[] body = new String[4];
+        for (int i = 0; i < 4; i++) {
+            MvcResult q = mvc.perform(post("/api/members/orders/quote").header("Authorization", token(1)).header(CH, "APP").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"orderEntryPath\":\"CART\",\"items\":[{\"skuId\":1,\"qty\":1}]" + zip[i] + "}")).andReturn();
+            assertThat(q.getResponse().getStatus()).as(zip[i]).isEqualTo(want[i]);
+            body[i] = q.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        }
+        assertThat(body[1]).isEqualTo(body[0]);
+        assertThat(body[2]).contains("DELIVERY_AREA_NOT_SUPPORTED");
     }
 }

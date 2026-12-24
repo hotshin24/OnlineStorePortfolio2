@@ -67,11 +67,13 @@ public class PaymentService {
     private final PaymentPolicy props;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final com.shop.delivery.service.DeliveryAreas areas;
 
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard) {
+                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas) {
+        this.areas = areas;
         this.guard = guard;
         this.resale = resale;
         this.notifications = notifications;
@@ -116,6 +118,7 @@ public class PaymentService {
             LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
             if (!now.isBefore(due))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제 기한이 지난 주문입니다.");
+            areas.requireDeliverable(orders.postalCode(o.orderId));   // 막기 전에 만든 결제 대기 주문도 여기서 멈춘다 (구현 IM-993)
             products.requireStillSellable(orders.skuIds(o.orderId));   // 주문 뒤 판매 중지·단종 (구현 IM-268 A)
 
             List<PaymentRow> ps = mapper.lockOrderPayments(o.orderId);
