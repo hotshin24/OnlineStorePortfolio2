@@ -59,7 +59,8 @@ clean() { [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] |
 ready() { roomy; free; clean; mkdir -p "$W"; [ -n "${CHAOS_NO_BUILD:-}" ] || classpath || die "시험 코드가 컴파일되지 않음"; echo "사전 확인 끝"; }
 round() { ready
   local min="$1" what="$2"; shift 2; bash "$TURN_SH" take 14번 "$min" "$what" || exit 1      # 못 잡으면 아무것도 만들지 않고 끝낸다
-  trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'kill -TERM -- "-${job:-$$}" 2>/dev/null; exit 130' INT TERM HUP
+  rm -f "$W/up_ok"
+  trap 'c=$?; trap - EXIT; set +e; [ -f "$W/up_ok" ] || python3 -B "$HERE/scenarios.py" note "$W" PREPARE "준비가 끝나지 않음 (코드 $c): $what"; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'kill -TERM -- "-${job:-$$}" 2>/dev/null; exit 130' INT TERM HUP
   # 정리할 1분을 남기고 시간이 되면 끝나지 않았어도 멈춘다. 따로 묶은 프로세스 무리째 끈다
   local limit="${CHAOS_LIMIT_S:-$((min * 60 - 60))}" end job; end=$((SECONDS + limit))
   set -m; (bash "$HERE/chaos.sh" up && bash "$HERE/chaos.sh" "$@") & job=$!; set +m
@@ -82,7 +83,7 @@ case "${1:-}" in
     (for _ in $(seq 1 120); do docker update --memory 1536m --memory-swap 1536m shop-chaos >/dev/null 2>&1 && exit 0; sleep .5; done) &
     bash "$ROOT/frontend/e2e/scripts/db.sh" up; for p in $(port 8499); do kill "$p"; done; for _ in $(seq 1 60); do [ -z "$(port 8499)" ] && break; sleep .5; done; rm -f "$ROOT/frontend/e2e/.backend.pid"
     [ "$(docker inspect -f '{{.HostConfig.Memory}}' shop-chaos)" = 1610612736 ] || die "메모리 제한이 걸리지 않음"
-    classpath; rm -f "$W"/pg.db* "$W/probe.jsonl"; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; echo "준비 끝. 다음: chaos.sh run RACE" ;;
+    classpath; rm -f "$W"/pg.db* "$W/probe.jsonl"; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; touch "$W/up_ok"; echo "준비 끝. 다음: chaos.sh run RACE" ;;
   run) turn; shift; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"
     for s in "$@"; do restore; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; done; python3 -B "$HERE/report.py" "$W" ;;
   demo) turn; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"; restore; start; CHAOS_DEMO=1 python3 -B "$HERE/scenarios.py" "${2:-RACE}" "$W" ;;
