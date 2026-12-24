@@ -192,6 +192,8 @@ class Judge(unittest.TestCase):
         g = dict(fault='cut', calls=2, status='FAILED', cost=.1, sec=1, bad={}); f = scenarios.error_ok; s.assertTrue(f(g)); s.assertFalse(f(g | dict(calls=3))); s.assertFalse(f(g | dict(cost=0))); s.assertFalse(f(g | dict(bad={'x': 1})))
         q = dict(fault='slow5', calls=1, status='SUCCEEDED', cost=.1, sec=5.2, bad={}); s.assertTrue(f(q)); s.assertFalse(f(q | dict(sec=.9)))
 
+    def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, False, True], [scenarios.recordable(*x) for x in ((True, 2), (True, 1), (False, 1))])
+
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
         s.assertEqual({}, f({'1': done, '2': open_}, {'1': done, '2': closed}, [('2', '0.05')])); s.assertEqual({'먼저 끝난 실행이 바뀜': 1}, f({'1': done}, {'1': closed}, []))

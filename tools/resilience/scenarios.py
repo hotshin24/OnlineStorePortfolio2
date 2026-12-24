@@ -155,6 +155,11 @@ def valid_rounds(cs):
     return sum(a['usable'] and b['usable'] for a, b in zip(cs[::2], cs[1::2]))
 
 
+def recordable(ok, valid):
+    """결과 파일의 PASS는 발표에 그대로 쓰이므로 2회가 유효해야 적는다 (1번과 정함). 기준에 못 미친 결과는 1회라도 숨기지 않고 적는다"""
+    return DEMO or not ok or valid >= 2
+
+
 def model_down(w, n=120):
     """F1·F3 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 장애 때는 AI 18건이 돌거나 기다리는 동안 주문하고, 정상 때는 주문만 한다. 비교는 바로 앞뒤 정상과 한다.
     AI 쪽 기대: 30초 지연은 시작한 실행이 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
@@ -173,7 +178,8 @@ def model_down(w, n=120):
     v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max(c['ratio'] for c in good), validRounds=valid_rounds(cs), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
              aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r))
     ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
-    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + ('' if v['validRounds'] >= 2 else ', 발표용 확정 아님'), raw)
+    if not recordable(ok, v['validRounds']): json.dump(dict(rounds=rounds, compare=cs, values=v), open(f'{w}/INVALID_MODEL_DOWN_{time.strftime("%m%d_%H%M%S")}.json', 'w'), ensure_ascii=False); print(f"★{v['validRounds']}회만 유효. 기준은 넘겼지만 발표용 확정이 아니라 결과 파일에 적지 않음", v); return 2
+    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효', raw)
 
 
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
