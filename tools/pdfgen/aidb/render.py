@@ -1,4 +1,4 @@
-# AI 테이블 이름·컬럼 정의서 HTML (stat/render.py에서 가져옴, 2026-12-24 AI-75~AI-95). 공통코드 CODE_ID는 aidb/data.py의 번호를 쓴다.
+# AI 테이블 이름·컬럼 정의서 HTML (stat/render.py에서 가져옴, 2026-12-24 AI-75~AI-96). 공통코드 CODE_ID는 aidb/data.py의 번호를 쓴다.
 # 사용: python3 render.py <출력폴더>
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -74,7 +74,7 @@ DEL = [
 def full_cols(t):
     return [(x, 'b') for x in t['cols']] + ([(x, 'p') for x in PII] if t['pii'] else []) + [(x, 's') for x in SYS] + ([(x, 's') for x in DEL] if t['ldel'] else [])
 CMN = '공통 컬럼 (규칙 1, 8-A: 개인정보 보유 → 시스템 → 논리 삭제)'
-META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-24 · AI 결정 AI-75~AI-95, 명명 NS-116 기준'
+META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-24 · AI 결정 AI-75~AI-96, 명명 NS-116 기준'
 # ---------------- 1. 테이블 이름 (후보)
 SHEAD = ('<table style="table-layout:fixed"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:33%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:4%"><col style="width:4%"><col style="width:10%"></colgroup>'
          '<tr><th>No</th><th>물리명</th><th>논리명 (제안)</th><th>업무 컬럼</th><th>공통 컬럼</th><th>컬럼 합계</th><th>확정</th><th>차수</th><th>메모</th></tr>')
