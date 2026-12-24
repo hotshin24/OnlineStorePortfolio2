@@ -41,3 +41,31 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 결과 줄의 `accelerated`는 만료나 간격을 실제보다 앞당겼는지다. 여기의 시나리오는 모두 실제 시간이라 `false`다. 결제 조회 배치는 정기 작업을 끈 채 실제 간격(1분)대로 손으로 부른다.
 
 결과 줄의 `result`는 `PASS`, `FAIL`(기준 미달), `UNDECIDED`(재긴 했으나 가릴 수 없음)다. 시험 조건이 만들어지지 않은 회(끈 순간에 도는 것이 없었음 등)는 아무것도 말해 주지 않으므로 적지 않는다.
+
+## 결과를 적는 두 파일
+
+| 파일 | 무엇을 | 읽는 곳 |
+|---|---|---|
+| `docs/아키텍처고도화/시험결과_14번.jsonl` | 제품에 대해 말할 수 있는 회만: `PASS`, `FAIL`, `UNDECIDED` | 13번 관제 API, 4번 `talk.py`, `report.py` |
+| `docs/아키텍처고도화/시험기록_14번.jsonl` | **모든 회.** 통과, 실패, 판정 불가, 무효, 중단, 시연 | 사람이 볼 때만 |
+
+| 말 | 값 | 뜻 | 결과 파일 | 원본 기록 |
+|---|---|---|---|---|
+| 통과(검증 완료) | `PASS` | 실제 시간으로 쟀고 기준을 모두 지킴 | 적음 | 적음 |
+| 실패(기준 미달) | `FAIL` | 쟀고 기준에 못 미침. 숨기지 않음 | 적음 | 적음 |
+| 판정 불가 | `UNDECIDED` | 쟀으나 흔들림이 커서 가릴 수 없음 | 적음 | 적음 |
+| 무효 | `VOID` | 시험 조건이 안 만들어졌거나 도구가 중간에 멈춤. 제품에 대해 아무 말도 못 함 | 적지 않음 | 회차와 까닭을 적음 |
+| 미검증 | 줄이 없음 | 결과 파일에 그 시험의 줄이 없음 | - | - |
+
+원본 기록의 칸: `no`(그 시험의 회차), `block`, `verdict`, `why`, `demo`(시연으로 돌린 회), `at`, `seconds`, `commit`, `rounds`, `load1`, `evidence`(작업 폴더의 파일), `command`(다시 돌릴 명령). 재지 않은 칸은 `null`이다. 줄은 지우거나 고치지 않는다.
+
+## 그림 자료
+
+`report.py`가 작업 폴더에 `report.html`과 `pictures.json`을 만든다. 발표 그림은 `pictures.json`만 보고 그린다.
+
+```
+{"made":"만든 시각","pictures":[{"id":"modelDown","title":"제목","unit":"ms","status":"검증 완료|기준 미달|판정 불가|측정함|미검증",
+  "at":"잰 때","commit":"8자","runs":2,"model":"가짜 모델","source":"원본 파일","note":"기준과 덧붙일 말","bars":[{"name":"막대 이름","value":1.0,"series":"색을 가르는 이름"}]}]}
+```
+
+결과가 없으면 `status`가 `미검증`이고 `bars`가 비어 있다. 결과 줄이 가리키는 원본 파일만 그리므로 무효인 회나 시연으로 돌린 회는 나오지 않는다. 스레드 비교는 통과 기준이 없어 `측정함`이다. 교착은 결과 줄의 `block`이 `DEADLOCK`이고 `values`는 `deadlocksBefore`, `deadlocksAfter`, `errors500Before`, `errors500After`, `brokenRules`다.
