@@ -327,7 +327,7 @@ CODES = {
    ('OTHER', '기타', 'Other', '')),
  'MEDIA_KIND_CD': vals(
    ('IMAGE', '사진', 'Image', ''),
-   ('VIDEO', '영상', 'Video', '리뷰당 정책값 1개')),
+   ('VIDEO', '영상', 'Video', '이번 범위에서 받지 않는다 (PM-415 A 조건 2)')),
  'MEDIA_DISPLAY_STATUS_CD': vals(
    ('PUBLISHED', '게시', 'Published', ''),
    ('HIDDEN', '숨김', 'Hidden', '사유 필수')),
@@ -377,3 +377,6 @@ CONFIRM = [
 
 PHASE = {t['t']: '3차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
 PHASE_COL = {}
+
+# 3차 확정 설계(테이블 6개)는 phase3.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))

@@ -1,0 +1,48 @@
+"""V92 상품평 기준 행. 값은 단일 출처(rvw/data.py·phase3.py, bat/data.py, sys/data.py)에서 읽는다. 17번 세션
+사용: python3 tools/pdfgen/rvw/seed_p3.py db/migration/V92__prm_review_seed.sql"""
+import json, os, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE); sys.path.insert(0, os.path.join(R, 'ddl'))
+import codes as C
+import importlib.util
+def load(d):
+    s = importlib.util.spec_from_file_location('seed_' + d, os.path.join(R, d, 'data.py')); m = importlib.util.module_from_spec(s)
+    sys.path.insert(0, os.path.join(R, d)); s.loader.exec_module(m); sys.path.pop(0); return m
+W = tempfile.mkdtemp(); C.generators(W)
+def ids(n):
+    for d, _s, fs in os.walk(W):
+        if n in fs: return json.load(open(os.path.join(d, n), encoding='utf-8'))['groups']
+D = load('rvw')
+RV, SY = ids('code_ids_rvw.json'), ids('code_ids_sys.json')
+V = 'FLYWAY:V92'; q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace("'", "''") + "'"
+row = lambda *a: '(' + ', '.join(map(q, a)) + ", 'SYSTEM', '" + V + "')"
+CC = 'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+GC = ('INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, '
+      'ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n')
+# 허용 최소·최대. 임시조치 기간의 30은 법정 상한(정보통신망법 44조의2 4항), 나머지 범위는 제안값이다
+RANGE = {'REVIEW_WRITE_PERIOD': (1, 365), 'REVIEW_MIN_BODY_LENGTH': (1, 100), 'REVIEW_MEDIA_MAX_CNT': (1, 10), 'REVIEW_MEDIA_MAX_SIZE': (1, 20), 'REVIEW_REPORT_HIDE_CNT': (2, 100),
+         'REVIEW_AGGREGATE_INTERVAL': (1, 60), 'REVIEW_DELETED_MEDIA_RETENTION': (1, 90), 'REVIEW_TEMP_MEASURE_PERIOD': (1, 30), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': (1, 29)}
+EDIT_N = {'REVIEW_DELETED_MEDIA_RETENTION', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
+P = [r for r in D.POLICY if r[3] != '']; assert {r[0] for r in P} == set(RANGE)
+G = RV['REVIEW_POLICY']; o = [f'-- V92__prm_review_seed.sql: 상품평 정책값 {len(P)}개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 3개',
+ '-- tools/pdfgen/rvw/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+ '-- 근거: PM-415 A·PM-422 A(정책값), IM-1353 A(세부 평가), PM-121 A·SY-57 A(상태 이력), AD-56 A(권한), PM-131 A·BT-46 A·BT-47 A(작업). 사용자 승인 2026-12-25.',
+ '-- 넣지 않은 것: 영상 개수와 숨긴 사진 보관 기간(값이 정해지지 않음, PM-415 A 조건 2·5), 판매자 답글의 변경 기록 대상(답글을 열 때), 알림 문구(서버가 쓸 변수가 정해진 뒤).', '', 'SET NAMES utf8mb4;', '',
+ '-- REVIEW_POLICY 정책값', GC + row(G['gid'], 'REVIEW_POLICY', '리뷰 정책 기준값', 'Review Policy Threshold', 'PRM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)') + ';',
+ CC + ',\n'.join(row(G['codes'][c], G['gid'], 'REVIEW_POLICY', c, ko, en, f'{d} ({b}).', n * 10, 'N' if c in EDIT_N else 'Y', v, u, 'INTEGER', str(RANGE[c][0]), str(RANGE[c][1])) for n, (c, ko, en, v, u, b, d) in enumerate(P, 1)) + ';', '']
+E_ = RV['REVIEW_DETAIL_RATING_ITEM']; x = D.EXTRA_GROUPS[0]; assert x[0] == 'REVIEW_DETAIL_RATING_ITEM'
+CLOTH = 'OUTER,TOP,BOTTOM,ONEPIECE,JUMPSUIT'
+o += ['-- REVIEW_DETAIL_RATING_ITEM 세부 평가 항목 (IM-1353 A). ATTR1 = 묻는 관리 분류 대분류, ATTR2 = 고를 수 있는 값', GC + row(E_['gid'], x[0], x[1], x[2], 'PRM', '관리 분류 대분류', 'TEXT', '값 목록', 'TEXT', None, None, None, None, None, None, None, None, '리뷰 DETAIL_RATING_JSON의 항목. 값이 목록에 있는지, 그 상품에 묻는 항목인지는 서버가 검사한다 (PM-114 A, IM-1353 A)') + ';',
+ CC + ',\n'.join(row(E_['codes'][c], E_['gid'], x[0], c, ko, en, f'값: {vs} (IM-1353 A)', n * 10, 'N', a, vs, None, None, None) for n, (c, ko, en, a, vs) in enumerate((('THICKNESS', '두께', 'Thickness', CLOTH, 'THIN,MEDIUM,THICK'), ('STRETCH', '신축성', 'Stretch', CLOTH, 'NONE,SLIGHT,YES'),
+   ('SHEERNESS', '비침', 'Sheerness', CLOTH, 'NONE,SLIGHT,HIGH'), ('WEIGHT_FEEL', '무게감', 'Weight Feel', 'OUTER', 'LIGHT,MEDIUM,HEAVY')), 1)) + ';', '']
+S = SY['STATUS_HIST_TARGET']
+o += ['-- STATUS_HIST_TARGET 상태 이력 대상', CC + row(S['codes']['PRM_REVIEW'], S['gid'], 'STATUS_HIST_TARGET', 'PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 REVIEW_STATUS_CD (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지운다 (SY-57 A)', 120, 'Y', None, None, None, None, None) + ';', '']
+PID = {'READ': 67, 'WRITE': 68, 'APPROVE': 69}  # next의 작업용 번호. main에 올릴 때 다시 받는다
+ROLE = [(1, ('READ', 'WRITE', 'APPROVE'), '최고 관리자'), (3, ('READ',), 'MD'), (7, ('READ', 'WRITE'), '고객 응대'), (8, ('READ', 'APPROVE'), '개인정보 보호 담당')]
+o += ['-- 메뉴와 권한 (AD-56 A): 숨기기·신고 처리 = WRITE, 이의 심사·삭제 확정 = APPROVE', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+  + ',\n'.join(row(i, 'PRM_REVIEW', a, '상품평 관리', 270, 'Y', 'N') for a, i in PID.items()) + ';',
+ '-- 역할: ' + ' / '.join(f'{r} {n} {"·".join(a)}' for r, a, n in ROLE),
+ 'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, PID[a]) for r, aa, _n in ROLE for a in aa) + ';', '']
+B = load('bat'); J = [j for j in B.JOBS if j[0].startswith('PRM_REVIEW_')]; assert len(J) == 3
+o += ['-- 배치 작업', 'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
+  + ',\n'.join(row(52 + k, j[0], j[1], f'{j[1]} ({j[-1]})', j[2], j[3], 'Y', j[6], j[7], j[4], j[5], j[8], j[9], 'Y' if j[0] in B.PII_PURGE_JOBS else 'N') for k, j in enumerate(J)) + ';', '']
+open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(o))

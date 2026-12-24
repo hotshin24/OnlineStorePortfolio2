@@ -8,7 +8,7 @@ import {
 } from "../../lib/products";
 import { RevisionNotice } from "./StyleDialogs";
 import type { Row } from "../../lib/orders";
-import { label } from "../../config/codes";
+import { COUNTRY, label } from "../../config/codes";
 import { useStyleRefresh } from "../../lib/useStyleRefresh";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -28,12 +28,6 @@ const NOTICE_TEMPLATE: Record<string, string[]> = {
   BAG: ["종류", "소재", "색상", "크기", "취급 시 주의사항"],
   FASHION_ACCESSORY: ["종류", "소재", "치수", "취급 시 주의사항"],
 };
-
-/** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석) */
-const COUNTRIES: [string, string][] = [
-  ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
-  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
-];
 
 /** AI 초안을 넣을 수 있는 칸: 문구만. 고시·인증·실측 같은 사실 값은 사람이 직접 적는다 */
 const AI_FIELDS = ["SUMMARY_DESC", "DESIGNER_NOTE_CN", "STYLING_TIP_CN", "META_TITLE_NM", "META_DESC"];
@@ -255,7 +249,7 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
           <div className={form.field}>
             <span>제조국 (생산 차수마다 다르면 모두)</span>
             <div className={own.checkWrap}>
-              {[...COUNTRIES, ...countries.filter((x) => !COUNTRIES.some(([cd]) => cd === x)).map((x) => [x, x] as [string, string])].map(([cd, nm]) => (
+              {[...COUNTRY, ...countries.filter((x) => !COUNTRY.some(([cd]) => cd === x)).map((x) => [x, x] as [string, string])].map(([cd, nm]) => (
                 <label key={cd} className={form.check}>
                   <input type="checkbox" checked={countries.includes(cd)} disabled={locked}
                     onChange={(e) => setCountries(e.target.checked ? [...countries, cd] : countries.filter((x) => x !== cd))} />

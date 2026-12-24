@@ -7,6 +7,8 @@ import glob, os, re, subprocess, sys
 import verify as V          # 컨테이너, 고아 행, 위반 사례 (verify.py는 ddl/gen.py를 읽는다)
 import gen_next as N
 import testdata_sql as TS
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'next'))
+import plan as N_PLAN
 HERE = os.path.dirname(os.path.abspath(__file__)); MIG = os.path.join(V.ROOT, 'db', 'migration')
 
 
@@ -29,7 +31,10 @@ def rows_sql(have):
             if (t['t'], i) in skip:
                 u = V.SEED.state_updates(t, row)
                 if u: out.append(u)
-                match.append(V.SEED.match_sql(t, row)); continue
+                ch = N_PLAN.CHANGED_SEED.get(t['t'])   # 뒤 V 파일이 고친 칸 (고친 시각은 견주지 않음)
+                if ch: t2 = dict(t, cols=[c for c in t['cols'] if c[0] != 'UPDATED_AT']); match.append(V.SEED.match_sql(t2, {**row, **ch}))
+                else: match.append(V.SEED.match_sql(t, row))
+                continue
             out.append(V.SEED.insert(t, row)); n += 1
     out.append('SET FOREIGN_KEY_CHECKS = 1;')
     return '\n'.join(out) + '\n', n, warn, match, lost

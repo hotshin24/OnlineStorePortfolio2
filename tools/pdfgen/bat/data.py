@@ -325,7 +325,7 @@ JOBS = [
  ('PRM_DISPLAY_USAGE_EXPIRE', '콘텐츠 사용 허용 종료·사전 알림', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 알림 NT-44 A, BT-46 A'),
  ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·콘텐츠 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
  ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 혜택 통계 재계산, 종료·철회 대상을 가리키는 아이템 노출 종료 대조)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-95 A, PM-96 A, BT-46 A'),
- ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _M, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
+ ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _D, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
  ('PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진·영상 파일 삭제, 권리침해 임시조치 만료 삭제)', 'PRM', _M, '매일 03:50', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-123 A, PM-139 A, PM-144 A, BT-46 A·BT-47 A'),
  ('PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', 'PRM', _M, '매일 06:30', 1440, 60, 10, 'Y', 0, None, None, '리뷰 PM-118 A, PM-120 A, PM-132 A, BT-46 A'),
  ('CLM_INQUIRY_DEADLINE_MONITOR', '문의 기한 감시 (처리 기한 임박·경과)', 'CLM', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '고객센터 CL-62 A, CL-63 A, CL-84 A, 알림 NT-47 A, BT-46 A'),

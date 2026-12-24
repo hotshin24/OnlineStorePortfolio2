@@ -84,13 +84,14 @@ class StocktakeTest {
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 
-    long maxExc, maxLedger, maxRecon, maxPlan, maxSend, maxRun, maxSession, maxCode, maxLog;
+    long maxExc, maxLedger, maxRecon, maxPlan, maxSend, maxRun, maxSession, maxCode, maxLog, maxAction;
     List<Map<String, Object>> savedStocks, savedAdmins, savedJobs;
 
     @BeforeEach
     void save() {
         maxExc = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxRecon = max("RECONCILIATION_RUN_ID", "INV_RECONCILIATION_RUN");
         maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
@@ -110,6 +111,7 @@ class StocktakeTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? ORDER BY NOTIFICATION_SEND_ID DESC", maxSend);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedger);
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID >= 9600");
@@ -293,6 +295,8 @@ class StocktakeTest {
                         .content("{\"normalDelta\": -1, \"defectiveDelta\": 0, \"reasonCd\": \"DAMAGE\", \"expectedNormalQty\": 20, \"expectedDefectiveQty\": 0,"
                                 + " \"noteCn\": \"파손 폐기\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.exception.stockExceptionStatusCd").value("ADJUSTED"));
+        // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
+        assertThat(works()).containsExactly("현장 발견 등록:INV_STOCK_EXCEPTION", "실사 조정:INV_STOCK_EXCEPTION");
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -364,6 +368,12 @@ class StocktakeTest {
 
     private static String phone(long id) {
         return String.format("0109000%04d", id);
+    }
+
+    /** 이 시험이 남긴 작업 로그: 작업:대상 테이블 (SY-7 A, STB-85) */
+    private List<String> works() {
+        return jdbc.queryForList("SELECT CONCAT(REFERENCE_JSON ->> '$.\"작업\"', ':', TARGET_TABLE_NM) FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction);
     }
 
     private long max(String col, String table) {
