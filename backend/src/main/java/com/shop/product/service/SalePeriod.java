@@ -8,7 +8,7 @@ import java.util.Objects;
 /**
  * 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (PC-126 A, PC-139 A). 시작은 가장 늦은 값, 종료는 가장 이른 값이고 빈 값은 제한이 없다.
  * 가장 안쪽 값 하나만 보면 상품 판매를 먼저 끝내도 컬러에 따로 넣은 종료일까지 팔린다 (STB-81, 구현 IM-1111).
- * 고객 화면, 주문, 결제가 모두 이것을 쓴다. 판매 시작 배치의 SQL(ProductDisplayMapper.xml)도 같은 규칙이다.
+ * 고객 화면과 주문이 모두 이것을 쓴다. 결제 직전 검사(STB-69)도 이것을 써야 한다. 판매 시작 배치의 SQL(ProductDisplayMapper.xml)도 같은 규칙이다.
  */
 public final class SalePeriod {
 
