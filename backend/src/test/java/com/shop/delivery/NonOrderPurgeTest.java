@@ -130,12 +130,18 @@ class NonOrderPurgeTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("겹침: 정리가 빈 출고의 잠금을 기다리는 사이 첫 송장을 받으면 받는 사람을 지우지 않음 (VALID_WAYBILL_CNT 조건, V36)")
     void firstWaybillWhilePurging() throws Exception {
-        long id = empty("20261101-FFFFFF", "AWAITING_DISPATCH", 30);
+        // 겹침이 나는 조건 두 가지 (5번이 실제 DB로 찾음): 개인정보를 비우는 문장(②-2)에서 기다려야 하고, 그 문장이 먼저 보는 빈 출고가 있어야 한다.
+        // 그래서 시험에서만 프로시저의 ②-2 앞에 멈춤을 넣는다. 앞 단계(①-2)에서 기다리면 조건이 없어도 통과한다
+        long first = empty("20261101-EEEEEE", "AWAITING_DISPATCH", 30), id = empty("20261101-FFFFFF", "AWAITING_DISPATCH", 30);
+        String original = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE DLV_NON_ORDER_PURGE_RUN").get("Create Procedure");
+        assertThat(original.split("-- ②-2 ", -1)).hasSize(2);
         try {
+            install(original.replace("-- ②-2 ", "DO SLEEP(4);\n    -- ②-2 "));
+            CompletableFuture<Void> f = CompletableFuture.runAsync(this::purge);
+            waitFor(f, "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE STATE = 'User sleep'");
             CompletableFuture<Void> purging = new TransactionTemplate(txm).execute(st -> {
                 jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? FOR UPDATE", Long.class, id);
-                CompletableFuture<Void> f = CompletableFuture.runAsync(this::purge);
-                waitForLock(f);
+                waitFor(f, "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT' AND TRIM(trx_query) LIKE 'UPDATE DLV_SHIPMENT %'");
                 String cols = "LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD, WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY";
                 jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL (SHIPMENT_ID, TRACKING_NO, " + cols + ") SELECT ?, '688888888888', LABEL_ADDRESS_VER, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, 'WAYBILL_ISSUED',"
                         + " WAYBILL_ISSUED_AT, BOX_SIZE_CD, CREATED_BY_TYPE_CD, CREATED_BY FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = 1", id);
@@ -146,31 +152,35 @@ class NonOrderPurgeTest {
             });
             purging.get(30, TimeUnit.SECONDS);
             assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND PII_PURGED_AT IS NULL AND RECIPIENT_NM IS NOT NULL", id)).isEqualTo(1);
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND PII_PURGED_AT IS NOT NULL AND RECIPIENT_NM IS NULL", first)).as("계속 빈 출고는 비움").isEqualTo(1);
         } finally {
+            install(original);
             jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID IN (SELECT SHIPMENT_WAYBILL_ID FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?)", id);
             jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", id);
-            jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", id);
+            jdbc.update("DELETE FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?)", first, id);
             jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'DLV_NON_ORDER_PURGE' AND r.BASE_DT = CURDATE()");
         }
     }
 
-    /** 정리 연결이 출고 행의 잠금을 기다릴 때까지. 먼저 끝나거나 10초가 지나면 실패 */
-    private void waitForLock(CompletableFuture<Void> f) {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!someoneWaits()) {
-            assertThat(f.isDone()).as("잠금을 기다리지 않고 끝남").isFalse();
-            assertThat(System.nanoTime()).as("잠금 대기를 보지 못함").isLessThan(end);
-            try { Thread.sleep(150); } catch (InterruptedException e) { throw new IllegalStateException(e); }
-        }
+    private void install(String create) {
+        jdbc.execute("DROP PROCEDURE DLV_NON_ORDER_PURGE_RUN");
+        jdbc.execute(create);
     }
 
-    /** INNODB_TRX는 PROCESS 권한이 있어야 읽힌다 */
-    private boolean someoneWaits() {
-        try (java.sql.Connection c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
-             java.sql.ResultSet rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")) {
-            rs.next();
-            return rs.getInt(1) > 0;
-        } catch (java.sql.SQLException e) {
+    /** 정리 연결이 그 자리에 올 때까지 root로 본다(다른 연결의 상태는 PROCESS 권한이 있어야 읽힌다). 먼저 끝나거나 10초가 지나면 실패 */
+    private void waitFor(CompletableFuture<Void> f, String sql) {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword())) {
+            while (true) {
+                try (java.sql.Statement q = c.createStatement(); java.sql.ResultSet rs = q.executeQuery(sql)) {
+                    rs.next();
+                    if (rs.getInt(1) > 0) return;
+                }
+                assertThat(f.isDone()).as("기다리지 않고 끝남").isFalse();
+                assertThat(System.nanoTime()).as("그 상태를 보지 못함: " + sql).isLessThan(end);
+                Thread.sleep(150);
+            }
+        } catch (java.sql.SQLException | InterruptedException e) {
             throw new IllegalStateException(e);
         }
     }
