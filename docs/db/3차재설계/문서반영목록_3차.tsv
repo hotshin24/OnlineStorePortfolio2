@@ -1,0 +1,211 @@
+PDF (docs/pdf 아래)	갈래	원본 문서	담당 (대장)	3차 테이블 수	3차 테이블	먼저 답할 질문
+결정/고객지원결정/고객센터결정_CL-103_푸터사업자정보와약관처리방침쪽.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_POLICY_DOCUMENT	
+결정/고객지원결정/고객센터결정_CL-43_11문의와상품QA를나눌지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	3	CLM_INQUIRY, CLM_PRODUCT_QNA, PRM_NOTICE	CL-201, CL-202, CL-203, CL-208, PM-406
+결정/고객지원결정/고객센터결정_CL-45_비회원문의와본인확인.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-48_상품QA공개비밀글작성자격.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_PRODUCT_QNA	
+결정/고객지원결정/고객센터결정_CL-49_대상연결방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-50_연결대상목록.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-51_대상소속검사.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-53_다른도메인값참조칸을FK로바꿀지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-54_메시지테이블을둘지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, CLM_INQUIRY_MESSAGE	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-55_메시지작성자와내부메모.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY_MESSAGE	
+결정/고객지원결정/고객센터결정_CL-58_만족도평가.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-63_첫응답해결시각캐시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-66_전화채팅상담도문의행으로만들지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-71_첨부저장방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY_ATTACHMENT	
+결정/고객지원결정/고객센터결정_CL-73_민감증빙의접근과파기.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-74_첨부검수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY_ATTACHMENT	
+결정/고객지원결정/고객센터결정_CL-76_FAQ구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_FAQ, PRM_NOTICE	PM-406
+결정/고객지원결정/고객센터결정_CL-77_답변템플릿.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_ANSWER_TEMPLATE	CL-204
+결정/고객지원결정/고객센터결정_CL-78_약관본문소유.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_POLICY_DOCUMENT, PRM_NOTICE	PM-406
+결정/고객지원결정/고객센터결정_CL-79_비회원연락처암호화.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-80_보유기간기산.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, CLM_PRODUCT_QNA	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-82_개인정보열람정정삭제요구의기한.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-83_권리침해요청흐름닫기확인.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, PRM_REVIEW_REPORT	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-84_악성문의.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-85_차수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_FAQ	
+결정/고객지원결정/고객센터결정_CL-86_개인정보요구처리결과와결과통지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-87_대리인요구.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-88_거절제한에대한이의제기.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-89_권리침해회원신청인의통지수단.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/고객지원결정/고객센터결정_CL-95_처리방침의통계작성문구를둘곳.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_POLICY_DOCUMENT	
+결정/고객지원결정/고객센터결정_CL-98_문의파기때사고칸.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/공급정산결정/생산소싱결정_WC-201_생산소싱결정번호자리.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRD_FABRIC	PC-401
+결정/공급정산결정/생산소싱결정_WC-208_생산방식구분을둘곳.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRD_FABRIC, PRD_STYLE_FABRIC	PC-401
+결정/공급정산결정/생산소싱결정_WC-209_자재명세BOM유무와단위.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRD_FABRIC, PRD_STYLE_FABRIC	PC-401
+결정/구현결정/구현결정_IM-170_첫버전유형.pdf	기록	tools/pdfgen/impl	3번	1	PRD_STYLE_FUNCTIONAL_CLAIM	PC-402
+결정/구현결정/구현결정_IM-349_푸터사업자정보와법정링크.pdf	기록	tools/pdfgen/impl	3번	1	CLM_POLICY_DOCUMENT	
+결정/구현결정/구현결정_IM-354_정적콘텐츠히어로배너의출처.pdf	기록	tools/pdfgen/impl	3번	1	PRM_DISPLAY_PAGE	
+결정/구현결정/구현결정_IM-438_새콘텐츠의원천.pdf	기록	tools/pdfgen/impl	3번	1	PRD_STYLE_RELATION	PC-403
+결정/도메인통합결정/도메인통합결정_DG-01_묶는수준.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/도메인통합결정/도메인통합결정_DG-03_묶음별새접두어.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	3	CLM_INQUIRY, PRM_DISPLAY_CONTENT, PRM_EXHIBITION	CL-201, CL-202, CL-203, CL-208, PM-406
+결정/마케팅전시결정/리뷰결정_PM-101_작성가능시점.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRM_NOTICE, PRM_REVIEW	PM-406, PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-103_전량취소반품된주문상품.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-108_체형사본컬럼목록.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-110_작성당시등급표현.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-117_사진수한도와영상.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW_MEDIA	
+결정/마케팅전시결정/리뷰결정_PM-119_사진검수단위.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW_MEDIA	
+결정/마케팅전시결정/리뷰결정_PM-123_작성자삭제방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-124_신고테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW_REPORT	
+결정/마케팅전시결정/리뷰결정_PM-126_이의제기접수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-127_수정기한횟수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-128_도움돼요.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW_HELPFUL	PM-409
+결정/마케팅전시결정/리뷰결정_PM-129_판매자답글.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-130_베스트리뷰.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-135_정렬필터인덱스.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-136_적립연결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-137_대가리뷰표시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-138_사용후기정보공개전자상거래법21조의4시행령27조의3.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_NOTICE	PM-406
+결정/마케팅전시결정/리뷰결정_PM-139_탈퇴비식별화방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-142_전시공지유형리뷰운영정책추가.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRM_NOTICE, PRM_REVIEW	PM-406, PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-143_권리침해삭제요청과임시조치.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, PRM_REVIEW	CL-201, CL-202, CL-203, CL-208, PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-147_리뷰사진을리뷰밖에서쓰기.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_REVIEW_MEDIA	
+결정/마케팅전시결정/리뷰결정_PM-148_리뷰RIGHTSREQUESTINQUIRYIDFK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, PRM_REVIEW	CL-201, CL-202, CL-203, CL-208, PM-407, PM-408, PM-410
+결정/마케팅전시결정/리뷰결정_PM-153_1차메인쪽.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PAGE	
+결정/마케팅전시결정/전시결정_PM-50_전시카테고리트리모양.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	4	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_EXHIBITION, SYS_SEARCH_KEYWORD_LOG	PM-406, SY-102
+결정/마케팅전시결정/전시결정_PM-51_상품편입방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_RULE	PM-401
+결정/마케팅전시결정/전시결정_PM-52_규칙조건항목.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_RULE	PM-401
+결정/마케팅전시결정/전시결정_PM-53_편입단위스타일컬러.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_MAPPING	PM-402
+결정/마케팅전시결정/전시결정_PM-54_편입결과캐시와재계산시점.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_MAPPING	PM-402
+결정/마케팅전시결정/전시결정_PM-55_카테고리사용중지후속카테고리경로키재사용.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_CATEGORY	
+결정/마케팅전시결정/전시결정_PM-56_기획전유형과기획전번호.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/마케팅전시결정/전시결정_PM-57_섹션탭테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION_SECTION	
+결정/마케팅전시결정/전시결정_PM-58_상품구성방식과구성단위.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	4	PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_RULE, PRM_EXHIBITION_SECTION	PM-401, PM-402
+결정/마케팅전시결정/전시결정_PM-59_기획전상태와전이.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/마케팅전시결정/전시결정_PM-60_할인정책과의관계.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/마케팅전시결정/전시결정_PM-62_컬렉션표시상품결정10B.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/마케팅전시결정/전시결정_PM-63_페이지섹션아이템구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	3	PRM_DISPLAY_PAGE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM	
+결정/마케팅전시결정/전시결정_PM-64_페이지유형.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PAGE	
+결정/마케팅전시결정/전시결정_PM-65_섹션유형과유형별CHECK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM	
+결정/마케팅전시결정/전시결정_PM-66_아이템대상배타FK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_SECTION_ITEM	
+결정/마케팅전시결정/전시결정_PM-67_배너이미지파일과채널별이미지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_SECTION_ITEM	
+결정/마케팅전시결정/전시결정_PM-69_전시콘텐츠테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_CONTENT	PM-406
+결정/마케팅전시결정/전시결정_PM-70_콘텐츠상품태그.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_CONTENT_PRODUCT	PM-404
+결정/마케팅전시결정/전시결정_PM-72_모델촬영물사용기간.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_CONTENT	PM-406
+결정/마케팅전시결정/전시결정_PM-73_브랜드관구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PAGE	
+결정/마케팅전시결정/전시결정_PM-75_공지개인정보유출게시의소유도메인.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_NOTICE	PM-406
+결정/마케팅전시결정/전시결정_PM-77_회원대상타기팅.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_TARGET	PM-403
+결정/마케팅전시결정/전시결정_PM-81_상단고정핀행.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_EXCEPTION	PM-401
+결정/마케팅전시결정/전시결정_PM-83_검색동의어추천검색어.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_SEARCH_DICTIONARY	
+결정/마케팅전시결정/전시결정_PM-84_결과없는검색어대응.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	SYS_SEARCH_KEYWORD_LOG	SY-102
+결정/마케팅전시결정/전시결정_PM-85_변경기록방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PUBLISH_HIST	PM-405
+결정/마케팅전시결정/전시결정_PM-86_표시광고증빙보관기간.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PUBLISH_HIST	PM-405
+결정/마케팅전시결정/전시결정_PM-91_매일검증배치작업.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_MAPPING	PM-402
+결정/마케팅전시결정/전시결정_PM-93_편입규칙예외캐시테이블을하나로합칠지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	15	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_SEARCH_DICTIONARY	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406
+결정/마케팅전시결정/전시결정_PM-94_편입결과재계산아웃박스를어디에둘지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	PRD_SEARCH_INDEX_OUTBOX, PRM_DISPLAY_MAPPING_OUTBOX	PC-404
+결정/마케팅전시결정/전시결정_PM-95_기획전최대n혜택문구의실증.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_PUBLISH_HIST	PM-405
+결정/마케팅전시결정/전시결정_PM-96_끝난기획전을가리키는배너아이템.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_SECTION_ITEM	
+결정/마케팅전시결정/전시결정_PM-98_콘텐츠의협찬광고경제적이해관계표시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_DISPLAY_CONTENT	PM-406
+결정/마케팅전시결정/프로모션결정_PM-30_기획전소속.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/명명규칙결정/명명규칙_결정기록.pdf	기록	tools/pdfgen/naming	1번	10	CLM_INQUIRY, MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRD_STYLE_MEDIA_USAGE, PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_REVIEW, SYS_IP_ACCESS_EXCEPTION	C-402, C-405, CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410, SY-103
+결정/배송결정/배송결정_DC-220_증빙연결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT	CL-201, CL-202, CL-203, CL-208
+결정/상품결정/상품결정_01_상품구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	2	MBR_RECENTLY_VIEWED_ITEM, MBR_WISHLIST_ITEM	C-403
+결정/상품결정/상품결정_04_카테고리계층구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	MBR_PREFERENCE	C-404
+결정/상품결정/상품결정_24_소재혼용률.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRD_FABRIC	PC-401
+결정/상품결정/상품결정_36_재입고알림.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+결정/운영기반결정/공통코드결정_CM-57_정식배포전명명표준화에서는공통코드그룹코드코드값을바꿀수있음.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	2	PRD_STYLE_MEDIA_USAGE, PRM_DISPLAY_CONTENT	PM-406
+결정/운영기반결정/관리자결정_AD-31_민감증빙열람권한.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/운영기반결정/관리자결정_AD-36_메뉴코드이름규칙.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/운영기반결정/배치결정_BT-46_전시리뷰고객센터2차작업등록방식.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	PRM_DISPLAY_MAPPING	PM-402
+결정/운영기반결정/시스템결정_SY-22_앱버전.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	SYS_APP_VERSION	SY-101
+결정/운영기반결정/시스템결정_SY-23_검색어원본로그.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	SYS_SEARCH_KEYWORD_LOG	SY-102
+결정/운영기반결정/시스템결정_SY-27_비회원조회차단IP예외허용목록.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	SYS_IP_ACCESS_EXCEPTION	SY-103
+결정/운영기반결정/시스템결정_SY-31_탈퇴회원의검색어로그회원ID.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	SYS_SEARCH_KEYWORD_LOG	SY-102
+결정/운영기반결정/시스템결정_SY-57_범용상태이력대상5개와보관기간.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	5	CLM_INQUIRY, PRM_DISPLAY_CONTENT, PRM_EXHIBITION, PRM_NOTICE, PRM_REVIEW	CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410
+결정/운영기반결정/시스템결정_SY-59_데이터변경대상판매자답글문의담당상담원.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	2	CLM_INQUIRY, PRM_REVIEW	CL-201, CL-202, CL-203, CL-208, PM-407, PM-408, PM-410
+결정/운영기반결정/알림결정_NT-44_전시관리자알림종류.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	PRM_DISPLAY_CONTENT	PM-406
+결정/운영기반결정/알림결정_NT-45_리뷰고객알림종류와광고성여부.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	PRM_REVIEW	PM-407, PM-408, PM-410
+결정/운영기반결정/알림결정_NT-46_권리침해조치통지를어느종류로보낼지.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/운영기반결정/알림결정_NT-47_고객센터알림종류와보관기간.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/운영기반결정/알림결정_NT-48_새값의공통코드번호자리.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	3	CLM_INQUIRY, PRM_DISPLAY_CONTENT, PRM_REVIEW	CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410
+결정/운영기반결정/통계결정_ST-01_결정번호접두어.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	SYS_SEARCH_KEYWORD_LOG	SY-102
+결정/운영기반결정/통계결정_ST-36_통계작성의처리근거.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	1	CLM_POLICY_DOCUMENT	
+결정/재고결정/재고결정_IC-512_안전재고변경이력의기획전ID.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	PRM_EXHIBITION	PM-406
+결정/재고결정/재고결정_IC-523_보류건문의IDFK와고객불만이면필수CHECK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/차수결정/차수결정_차수-12_2차재고보류건의고객불만문의연결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/차수결정/차수결정_차수-5_고객센터의차수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+결정/회원결정/회원결정_38_선호관심정보.pdf	기록	tools/pdfgen/decision_change	10번	1	MBR_PREFERENCE	C-404
+설계패턴/설계패턴/고객지원_설계패턴_90.pdf	현재	tools/pdfgen/axes	10번	9	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, PRM_NOTICE, PRM_REVIEW_REPORT	CL-201, CL-202, CL-203, CL-204, CL-208, PM-406
+설계패턴/설계패턴/공급정산_설계패턴_163.pdf	현재	tools/pdfgen/axes	10번	1	PRD_FABRIC	PC-401
+설계패턴/설계패턴/마케팅전시_설계패턴_137.pdf	현재	tools/pdfgen/axes	10번	20	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410
+설계패턴/설계패턴/상품도메인_설계패턴_53.pdf	현재	tools/pdfgen/axes	10번	4	MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_WISHLIST_ITEM, PRD_FABRIC	C-403, C-404, PC-401
+설계패턴/설계패턴/운영기반_설계패턴_177.pdf	현재	tools/pdfgen/axes	10번	3	SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	SY-101, SY-102, SY-103
+설계패턴/설계패턴/재고도메인_설계패턴_69.pdf	현재	tools/pdfgen/axes	10번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+설계패턴/설계패턴/주문도메인_설계패턴_80.pdf	현재	tools/pdfgen/axes	10번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+설계패턴/설계패턴/회원도메인_설계패턴_47.pdf	현재	tools/pdfgen/axes	10번	3	MBR_PREFERENCE, MBR_TAG, PRM_EXHIBITION	C-401, C-404, PM-406
+설계패턴/설계패턴_축별/고객지원_설계패턴_축별_90.pdf	현재	tools/pdfgen/axes	10번	7	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA	CL-201, CL-202, CL-203, CL-204, CL-208
+설계패턴/설계패턴_축별/공급정산_설계패턴_축별_163.pdf	현재	tools/pdfgen/axes	10번	1	PRD_FABRIC	PC-401
+설계패턴/설계패턴_축별/마케팅전시_설계패턴_축별_137.pdf	현재	tools/pdfgen/axes	10번	20	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410
+설계패턴/설계패턴_축별/상품도메인_설계패턴_축별_53.pdf	현재	tools/pdfgen/axes	10번	7	MBR_RESTOCK_NOTIFICATION_REQUEST, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION	C-402, PC-401, PC-402, PC-403, PC-404
+설계패턴/설계패턴_축별/운영기반_설계패턴_축별_177.pdf	현재	tools/pdfgen/axes	10번	3	SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	SY-101, SY-102, SY-103
+설계패턴/설계패턴_축별/재고도메인_설계패턴_축별_69.pdf	현재	tools/pdfgen/axes	10번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+설계패턴/설계패턴_축별/회원도메인_설계패턴_축별_47.pdf	현재	tools/pdfgen/axes	10번	9	MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM, PRM_EXHIBITION	C-401, C-402, C-403, C-404, C-405, PM-406
+설계패턴/전체도메인_설계패턴_개요.pdf	현재	tools/pdfgen/overview/gen.py	2번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+설계패턴/축별/고객지원_설계패턴_16개축.pdf	현재	tools/pdfgen/axes	10번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+설계패턴/축별/공급정산_설계패턴_25개축.pdf	현재	tools/pdfgen/axes	10번	1	PRD_FABRIC	PC-401
+설계패턴/축별/운영기반_설계패턴_37개축.pdf	현재	tools/pdfgen/axes	10번	1	SYS_SEARCH_KEYWORD_LOG	SY-102
+설계패턴/축별/재고도메인_설계패턴_8개축.pdf	현재	tools/pdfgen/axes	10번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+설계패턴/축별/회원도메인_설계패턴_8개축.pdf	현재	tools/pdfgen/axes	10번	1	MBR_PREFERENCE	C-404
+용어집/DB용어집.pdf	현재	tools/pdfgen/glossary	2번	5	MBR_MEMBER_TAG, MBR_PREFERENCE, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRM_REVIEW	C-401, C-404, PC-401, PC-404, PM-407, PM-408, PM-410
+용어집/업무용어집.pdf	현재	tools/pdfgen/glossary	8번	19	CLM_INQUIRY, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, MBR_RESTOCK_NOTIFICATION_REQUEST, PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_REVIEW, PRM_REVIEW_HELPFUL, SYS_SEARCH_KEYWORD_LOG	C-402, CL-201, CL-202, CL-203, CL-208, PM-401, PM-402, PM-403, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410, SY-102
+정책명세/고객지원_정책명세.pdf	현재	tools/pdfgen/policy	8번	8	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, PRM_NOTICE	CL-201, CL-202, CL-203, CL-204, CL-208, PM-406
+정책명세/마케팅전시_정책명세.pdf	현재	tools/pdfgen/policy	8번	20	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410
+정책명세/배송도메인_정책명세.pdf	현재	tools/pdfgen/policy	8번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+정책명세/상품도메인_정책명세.pdf	현재	tools/pdfgen/policy	8번	9	MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_RESTOCK_NOTIFICATION_REQUEST, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION, PRM_DISPLAY_MAPPING_OUTBOX	C-402, PC-401, PC-402, PC-403, PC-404
+정책명세/운영기반_정책명세.pdf	현재	tools/pdfgen/policy	2번	2	CLM_INQUIRY, PRM_DISPLAY_MAPPING	CL-201, CL-202, CL-203, CL-208, PM-402
+정책명세/주문도메인_정책명세.pdf	현재	tools/pdfgen/policy	8번	3	CLM_INQUIRY, MBR_RESTOCK_NOTIFICATION_REQUEST, PRM_EXHIBITION	C-402, CL-201, CL-202, CL-203, CL-208, PM-406
+정책명세/회원도메인_정책명세.pdf	현재	tools/pdfgen/policy	8번	9	CLM_POLICY_DOCUMENT, MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_TAG, PRM_EXHIBITION, PRM_REVIEW, SYS_SEARCH_KEYWORD_LOG	C-401, C-402, C-404, C-405, PM-406, PM-407, PM-408, PM-410, SY-102
+종합점검/테이블_컬럼_수.pdf	현재	tools/pdfgen/overview/counts.py	2번	44	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION, PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY, SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	C-401, C-402, C-403, C-404, C-405, CL-201, CL-202, CL-203, CL-204, CL-208, PC-401, PC-402, PC-403, PC-404, PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410, SY-101, SY-102, SY-103
+지시규칙/DB설계_지시규칙_1-8.pdf	현재	tools/pdfgen/rules/rules.py, docs/db/00_conventions.md	2번	8	MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM	C-401, C-402, C-403, C-404, C-405
+테이블_컬럼/01_회원/회원_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	11	CLM_POLICY_DOCUMENT, MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM, PRM_EXHIBITION, SYS_SEARCH_KEYWORD_LOG	C-401, C-402, C-403, C-404, C-405, PM-406, SY-102
+테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	현재	tools/pdfgen/cols	2번	11	CLM_POLICY_DOCUMENT, MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM, PRM_EXHIBITION, SYS_APP_VERSION	C-401, C-402, C-403, C-404, C-405, PM-406, SY-101
+테이블_컬럼/01_회원/회원_테이블이름_확정.pdf	현재	tools/pdfgen/cols	2번	8	MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM	C-401, C-402, C-403, C-404, C-405
+테이블_컬럼/02_상품/상품_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	10	MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION, PRM_DISPLAY_CATEGORY, PRM_DISPLAY_MAPPING_OUTBOX	C-402, PC-401, PC-402, PC-403, PC-404
+테이블_컬럼/02_상품/상품_컬럼정의서_1차.pdf	현재	tools/pdfgen/prd	2번	2	MBR_PREFERENCE, PRD_STYLE_MEDIA_USAGE	C-404
+테이블_컬럼/02_상품/상품_컬럼정의서_검토용.pdf	현재	tools/pdfgen/prd	2번	11	MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION	C-402, C-403, C-404, PC-401, PC-402, PC-403, PC-404
+테이블_컬럼/02_상품/상품_테이블이름_검토.pdf	현재	tools/pdfgen/prd	2번	8	MBR_PREFERENCE, MBR_RESTOCK_NOTIFICATION_REQUEST, PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION	C-402, C-404, PC-401, PC-402, PC-403, PC-404
+테이블_컬럼/03_주문/주문_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	6	CLM_INQUIRY, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRM_DISPLAY_CONTENT, PRM_EXHIBITION, PRM_REVIEW	C-402, CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410
+테이블_컬럼/03_주문/주문_컬럼정의서_1차.pdf	현재	tools/pdfgen/ord	2번	1	CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	현재	tools/pdfgen/ord	2번	4	CLM_INQUIRY, MBR_RESTOCK_NOTIFICATION_REQUEST, PRM_DISPLAY_CONTENT, PRM_EXHIBITION	C-402, CL-201, CL-202, CL-203, CL-208, PM-406
+테이블_컬럼/05_재고/재고_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	2	CLM_INQUIRY, PRM_EXHIBITION	CL-201, CL-202, CL-203, CL-208, PM-406
+테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	현재	tools/pdfgen/inv	2번	2	CLM_INQUIRY, PRM_EXHIBITION	CL-201, CL-202, CL-203, CL-208, PM-406
+테이블_컬럼/06_배송/배송_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	2	CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT	CL-201, CL-202, CL-203, CL-208
+테이블_컬럼/06_배송/배송_컬럼정의서_검토용.pdf	현재	tools/pdfgen/dlv	2번	2	CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT	CL-201, CL-202, CL-203, CL-208
+테이블_컬럼/07_고객지원/고객지원_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	9	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, PRM_NOTICE, PRM_REVIEW_REPORT	CL-201, CL-202, CL-203, CL-204, CL-208, PM-406
+테이블_컬럼/07_고객지원/고객지원_컬럼정의서_검토용.pdf	현재	tools/pdfgen/clm, tools/pdfgen/cs	2번	9	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, PRM_NOTICE, PRM_REVIEW	CL-201, CL-202, CL-203, CL-204, CL-208, PM-406, PM-407, PM-408, PM-410
+테이블_컬럼/07_고객지원/고객지원_테이블이름_검토.pdf	현재	tools/pdfgen/clm, tools/pdfgen/cs	2번	8	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT, CLM_PRODUCT_QNA, PRM_NOTICE	CL-201, CL-202, CL-203, CL-204, CL-208, PM-406
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	23	CLM_INQUIRY, PRD_SEARCH_INDEX_OUTBOX, PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY, SYS_SEARCH_KEYWORD_LOG	CL-201, CL-202, CL-203, CL-208, PC-404, PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410, SY-102
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼정의서_검토용.pdf	현재	tools/pdfgen/prm, tools/pdfgen/dsp, tools/pdfgen/rvw	2번	21	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY, SYS_SEARCH_KEYWORD_LOG	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410, SY-102
+테이블_컬럼/08_마케팅전시/마케팅전시_테이블이름_검토.pdf	현재	tools/pdfgen/prm, tools/pdfgen/dsp, tools/pdfgen/rvw	2번	21	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_EXCEPTION, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_PUBLISH_HIST, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY, SYS_SEARCH_KEYWORD_LOG	PM-401, PM-402, PM-403, PM-404, PM-405, PM-406, PM-407, PM-408, PM-409, PM-410, SY-102
+테이블_컬럼/09_공급정산/공급정산_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	2	PRD_FABRIC, PRD_STYLE_FABRIC	PC-401
+테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	현재	tools/pdfgen/wms, tools/pdfgen/stl, tools/pdfgen/sou	2번	1	PRD_FABRIC	PC-401
+테이블_컬럼/09_공급정산/공급정산_테이블이름_검토.pdf	현재	tools/pdfgen/wms, tools/pdfgen/stl, tools/pdfgen/sou	2번	1	PRD_FABRIC	PC-401
+테이블_컬럼/10_운영기반/운영기반_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	11	CLM_INQUIRY, CLM_POLICY_DOCUMENT, PRD_STYLE_MEDIA_USAGE, PRM_DISPLAY_CONTENT, PRM_DISPLAY_MAPPING, PRM_EXHIBITION, PRM_NOTICE, PRM_REVIEW, SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	CL-201, CL-202, CL-203, CL-208, PM-402, PM-406, PM-407, PM-408, PM-410, SY-101, SY-102, SY-103
+테이블_컬럼/10_운영기반/운영기반_컬럼정의서_검토용.pdf	현재	tools/pdfgen/common, tools/pdfgen/adm, tools/pdfgen/sys, tools/pdfgen/bat, tools/pdfgen/ntf, tools/pdfgen/stat, tools/pdfgen/aidb	2번	11	CLM_INQUIRY, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRM_DISPLAY_CONTENT, PRM_EXHIBITION, PRM_NOTICE, PRM_REVIEW, SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	C-402, CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410, SY-101, SY-102, SY-103
+테이블_컬럼/10_운영기반/운영기반_테이블이름_검토.pdf	현재	tools/pdfgen/common, tools/pdfgen/adm, tools/pdfgen/sys, tools/pdfgen/bat, tools/pdfgen/ntf, tools/pdfgen/stat, tools/pdfgen/aidb	2번	3	SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	SY-101, SY-102, SY-103
+테이블_컬럼/11_공통/공통코드_SYS_CODE_고객지원.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	4	CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT	CL-201, CL-202, CL-203, CL-208
+테이블_컬럼/11_공통/공통코드_SYS_CODE_공급정산.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	1	PRD_FABRIC	PC-401
+테이블_컬럼/11_공통/공통코드_SYS_CODE_마케팅전시.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	15	PRM_DISPLAY_CATEGORY, PRM_DISPLAY_CONTENT, PRM_DISPLAY_MAPPING, PRM_DISPLAY_MAPPING_OUTBOX, PRM_DISPLAY_PAGE, PRM_DISPLAY_RULE, PRM_DISPLAY_SECTION, PRM_DISPLAY_TARGET, PRM_EXHIBITION, PRM_EXHIBITION_SECTION, PRM_NOTICE, PRM_REVIEW, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT, PRM_SEARCH_DICTIONARY	PM-401, PM-402, PM-403, PM-406, PM-407, PM-408, PM-410
+테이블_컬럼/11_공통/공통코드_SYS_CODE_상품도메인.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	6	PRD_FABRIC, PRD_SEARCH_INDEX_OUTBOX, PRD_STYLE_FABRIC, PRD_STYLE_FUNCTIONAL_CLAIM, PRD_STYLE_MEDIA_USAGE, PRD_STYLE_RELATION	PC-401, PC-402, PC-403, PC-404
+테이블_컬럼/11_공통/공통코드_SYS_CODE_상품도메인_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	1	PRD_FABRIC	PC-401
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	8	CLM_INQUIRY, PRM_DISPLAY_CONTENT, PRM_EXHIBITION, PRM_NOTICE, PRM_REVIEW, SYS_APP_VERSION, SYS_IP_ACCESS_EXCEPTION, SYS_SEARCH_KEYWORD_LOG	CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410, SY-101, SY-102, SY-103
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	8	CLM_INQUIRY, MBR_LAUNCH_NOTIFICATION_REQUEST, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRM_DISPLAY_CONTENT, PRM_REVIEW, SYS_APP_VERSION, SYS_SEARCH_KEYWORD_LOG	C-402, CL-201, CL-202, CL-203, CL-208, PM-406, PM-407, PM-408, PM-410, SY-101, SY-102
+테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	5	MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_PREFERENCE, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_TAG, MBR_WISHLIST_ITEM	C-401, C-402, C-404, C-405
+테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	2	MBR_PREFERENCE, MBR_WISHLIST_ITEM	C-404
+테이블_컬럼/검토/도메인_테이블컬럼코드_뜻검토.pdf	기록	tools/pdfgen/review	2번	3	MBR_ADVERTISING_PLATFORM_SHARE_HIST, PRM_DISPLAY_PUBLISH_HIST, PRM_NOTICE	C-405, PM-405, PM-406
+화면/관리자/관리자_고객센터_화면.pdf	현재	tools/pdfgen/screen	6번	6	CLM_ANSWER_TEMPLATE, CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT	CL-201, CL-202, CL-203, CL-204, CL-208
+화면/관리자/관리자_리뷰_화면.pdf	현재	tools/pdfgen/screen	6번	3	PRM_REVIEW, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT	PM-407, PM-408, PM-410
+화면/관리자/관리자_생산소싱_화면.pdf	현재	tools/pdfgen/screen	6번	1	PRD_FABRIC	PC-401
+화면/관리자/관리자_장바구니_화면.pdf	현재	tools/pdfgen/screen	6번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+화면/관리자/관리자_전시_화면.pdf	현재	tools/pdfgen/screen	6번	1	PRM_DISPLAY_MAPPING	PM-402
+화면/관리자/관리자_회원_화면.pdf	현재	tools/pdfgen/screen	6번	5	MBR_ADVERTISING_PLATFORM_SHARE_HIST, MBR_MEMBER_TAG, MBR_PREFERENCE, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM	C-401, C-402, C-404, C-405
+화면/회원/개인정보처리방침_화면.pdf	현재	tools/pdfgen/screen	6번	1	CLM_POLICY_DOCUMENT	
+화면/회원/고객센터_화면.pdf	현재	tools/pdfgen/screen	6번	5	CLM_FAQ, CLM_INQUIRY, CLM_INQUIRY_ATTACHMENT, CLM_INQUIRY_MESSAGE, CLM_POLICY_DOCUMENT	CL-201, CL-202, CL-203, CL-208
+화면/회원/리뷰_화면.pdf	현재	tools/pdfgen/screen	6번	3	PRM_REVIEW_HELPFUL, PRM_REVIEW_MEDIA, PRM_REVIEW_REPORT	PM-409
+화면/회원/메인_화면.pdf	현재	tools/pdfgen/screen	6번	4	CLM_POLICY_DOCUMENT, PRM_DISPLAY_PAGE, PRM_DISPLAY_SECTION, PRM_DISPLAY_SECTION_ITEM	
+화면/회원/배송조회_화면.pdf	현재	tools/pdfgen/screen	6번	2	CLM_FAQ, CLM_INQUIRY	CL-201, CL-202, CL-203, CL-208
+화면/회원/상품상세_화면.pdf	현재	tools/pdfgen/screen	6번	1	MBR_RESTOCK_NOTIFICATION_REQUEST	C-402
+화면/회원/장바구니_화면.pdf	현재	tools/pdfgen/screen	6번	4	MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRD_STYLE_RELATION	C-402, C-403, PC-403
+화면/회원/전시_화면.pdf	현재	tools/pdfgen/screen	6번	4	PRM_DISPLAY_CONTENT_PRODUCT, PRM_DISPLAY_MAPPING, PRM_DISPLAY_SECTION_ITEM, PRM_EXHIBITION_SECTION	PM-402, PM-404
+화면/회원/주문상세_화면.pdf	현재	tools/pdfgen/screen	6번	1	PRD_STYLE_RELATION	PC-403
+화면/회원/회원계정_화면.pdf	현재	tools/pdfgen/screen	6번	8	CLM_FAQ, CLM_INQUIRY, CLM_PRODUCT_QNA, MBR_PREFERENCE, MBR_RECENTLY_VIEWED_ITEM, MBR_RESTOCK_NOTIFICATION_REQUEST, MBR_WISHLIST_ITEM, PRM_NOTICE	C-402, C-403, C-404, CL-201, CL-202, CL-203, CL-208, PM-406
