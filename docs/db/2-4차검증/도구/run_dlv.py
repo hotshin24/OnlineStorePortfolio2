@@ -64,6 +64,13 @@ def main():
         _o, e = m.run(rows, force=True)
         if e: sys.exit(f'시험 무효: 테스트 데이터 오류 {len(e)} {e[0]}')
         print(f'① 1차 준비 {time.time() - t0:.0f}초')
+        # 문: 부모 없는 값이 있으면 V50이 표를 만들기 전에 멈춰야 한다 (1번이 2번에 부탁). 문이 없으면 반만 들어가므로 해 보지 않는다
+        gate = open(new[0], encoding='utf-8').read(); gate = gate[:gate.index('CREATE TABLE ')]
+        if 'SIGNAL' in gate or 'PREPARE' in gate or 'CALL ' in gate:
+            b = (shape(m), cons(m)); _o, e = m.run(open(new[0], encoding='utf-8').read()); a = (shape(m), cons(m))
+            print(f'② 문: 값을 둔 채 넣음 → 오류 {e[:1]}, 만들어진 표 {len(set(a[0]) - set(b[0]))}개, 제약 변화 {len(a[1] ^ b[1])}')
+            if not e or a != b: bad += 1; sys.exit('실패: 문이 막지 못함. 뒤 시험은 시험 무효')
+        else: print('② 문: V50 앞에 확인하는 문장이 아직 없음 (미검증)')
         for t, cs, p in fks:
             k = int(m.run(f"SELECT COUNT(*) FROM {t} WHERE {' AND '.join(c + ' IS NOT NULL' for c in cs)};")[0])
             if k:
