@@ -605,7 +605,7 @@ table(t='DLV_SHIPMENT_WAYBILL_ITEM', ko='출고 운송장 상품 (어느 박스�
         '`SHIPMENT_REVERSED_QTY >= 0`, `SHIPMENT_REVERSED_QTY <= CONFIRMED_SHORTAGE_QTY`, 1 이상이면 `SHORTAGE_CAUSE_CD = WAREHOUSE_OMISSION`이고 `LAST_SHIPMENT_REVERSED_AT` NOT NULL, 0이면 `LAST_SHIPMENT_REVERSED_AT` NULL (DC-126 A)'])
 
 # =========================================================== 6. 추적 이벤트
-table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상태 이력)', en='Tracking Event',
+table(t='DLV_SHIPMENT_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상태 이력)', en='Tracking Event',
  desc='택배사가 보낸 추적 이벤트 1건, 또는 관리자 정정·시스템 이벤트 1건. 운송장 상태 이력을 겸한다 (T-1 C). 웹훅을 받으면 바로 이 테이블에 쓰고(수신함 없음), 누락은 주기 조회로 보완한다 (DC-20 B). '
       '택배사 설명 원문은 두지 않는다 (DC-16 A, DC-19 A). 회수 운송장 이벤트는 회수 추적 이벤트 `DLV_PICKUP_TRACKING_EVENT`에 둔다 (DC-89 B). '
       '이벤트마다 중복 방지 키, 수신 경로·중복 수신, 상태 반영 판정, 정정 대상 구분·조치와 무효 표시, 배송 실패 사유·재배송, 수령 방법·인도 증빙을 둔다 (DC-132 A~DC-138 A).',
@@ -618,7 +618,7 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
  cols=[
  ('식별', [
   ('TRACKING_EVENT_ID','추적 이벤트 고유 식별 번호','Tracking Event Unique Identifier',ID,'N','','PK1','`AUTO_INCREMENT`.'),
-  ('WAYBILL_ID','운송장 식별 번호','Waybill Identifier',ID,'N','','UK1, IX (FK 없음)','파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, DC-100 A). 애플리케이션이 넣기 전에 운송장를 확인하고, 매일 검증 배치가 없는 운송장를 가리키는 행을 찾는다.'),
+  ('SHIPMENT_WAYBILL_ID','운송장 식별 번호','Waybill Identifier',ID,'N','','UK1, IX (FK 없음)','파티션 테이블이라 FK를 걸 수 없다 (MY-7 A, DC-100 A). 애플리케이션이 넣기 전에 운송장를 확인하고, 매일 검증 배치가 없는 운송장를 가리키는 행을 찾는다.'),
   ('EVENT_DEDUP_KEY_VAL','추적 이벤트 중복 방지 키','Tracking Event Deduplication Key','VARCHAR(128)','N','','UK2',
    '같은 이벤트를 한 번만 저장하는 키 (DC-133 A, DC-13 A·DC-101 A를 바꿈). 택배사 이벤트는 택배사 이벤트 식별값이 있으면 그 값, 없으면 "택배사 코드|초 단위로 맞춘 발생 일시|위치 코드|순번"으로 만든다. 수신 경로는 넣지 않아 웹훅과 주기 조회로 받은 같은 이벤트가 같은 키다. '
    '관리자 정정은 화면 제출 요청 키(다시 눌러도 같음), 시스템 이벤트는 "이벤트 종류|운송장"이다.'),
@@ -656,7 +656,7 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
    '정정 대상 ID와 함께 NULL / NOT NULL. PK가 (ID, 발생 일시)라 대상을 그 달 파티션에서 바로 찾는다 (DC-135 A).'),
   cd('CORRECTION_ACTION_CD','정정 조치 코드','Correction Action Code','Y',n=30,
      desc='상태 변경 / 발생 시각 수정 / 이벤트 무효. 관리자 정정이면 NOT NULL. 이벤트 무효는 대상이 보존 이벤트일 때만 (CK). 이벤트 무효·발생 시각 수정은 원래 이벤트의 무효 처리 일시를 같은 트랜잭션에서 채운다 (DC-136 A).'),
-  ('CORRECTION_REASON_DESC','정정 사유','Correction Reason','VARCHAR(167)','Y','','','관리자 정정이면 NOT NULL (CK).'),
+  ('CORRECTION_REASON_CN','정정 사유','Correction Reason','VARCHAR(167)','Y','','','관리자 정정이면 NOT NULL (CK).'),
   ('CORRECTION_EVIDENCE_REF_VAL','정정 근거 문서 참조값','Correction Evidence Reference Value','VARCHAR(100)','Y','','',
    '택배사 확인서 번호 등 근거 문서를 찾는 값. 선택. 관리자 정정이 아니면 NULL (CK, DC-136 A).'),
  ]),
@@ -685,12 +685,12 @@ table(t='DLV_TRACKING_EVENT', ko='배송 추적 이벤트 (출고 운송장 상�
   ('LAST_DUPLICATE_RECEIVED_AT','최근 중복 수신 일시','Last Duplicate Received At',TS,'Y','','','중복 수신 횟수가 0이면 NULL, 1 이상이면 NOT NULL (CK, DC-132 A).'),
  ]),
  ],
- idx=['UK (`WAYBILL_ID`, `EVENT_DEDUP_KEY_VAL`, `EVENT_OCCURRED_AT`) (중복 수신 방지). 파티션 키 `EVENT_OCCURRED_AT`이 들어 있어 파티션 테이블에 걸 수 있다 (DC-133 A, DC-100 A, DC-13 A·DC-101 A의 함수 UK를 바꿈)',
-      'IX (`WAYBILL_ID`, `COURIER_EVENT_ID_VAL`) (같은 식별값 시각 변경 감지, DC-133 A)', 'IX `CORRECTED_EVENT_ID`', 'IX (`STATUS_DECISION_CD`, `RECEIVED_AT`) (대응 없는 코드 다시 판정·감시, DC-134 A)'],
+ idx=['UK (`SHIPMENT_WAYBILL_ID`, `EVENT_DEDUP_KEY_VAL`, `EVENT_OCCURRED_AT`) (중복 수신 방지). 파티션 키 `EVENT_OCCURRED_AT`이 들어 있어 파티션 테이블에 걸 수 있다 (DC-133 A, DC-100 A, DC-13 A·DC-101 A의 함수 UK를 바꿈)',
+      'IX (`SHIPMENT_WAYBILL_ID`, `COURIER_EVENT_ID_VAL`) (같은 식별값 시각 변경 감지, DC-133 A)', 'IX `CORRECTED_EVENT_ID`', 'IX (`STATUS_DECISION_CD`, `RECEIVED_AT`) (대응 없는 코드 다시 판정·감시, DC-134 A)'],
  check=['출처가 택배사이면 `COURIER_EVENT_CD`, `COURIER_INGEST_CHANNEL_CD` NOT NULL. 다른 출처이면 `COURIER_INGEST_CHANNEL_CD`, `SOURCE_INTERFACE_LOG_ID`, `SOURCE_INTERFACE_REQUESTED_AT` NULL (DC-132 A)',
         '`SOURCE_INTERFACE_LOG_ID`, `SOURCE_INTERFACE_REQUESTED_AT`는 둘 다 NULL이거나 둘 다 NOT NULL. `DUPLICATE_RECEIVED_CNT = 0`이면 `LAST_DUPLICATE_RECEIVED_AT` NULL, 1 이상이면 NOT NULL (DC-132 A)',
         '`STATUS_APPLIED_YN = Y`이면 `STATUS_DECISION_CD = APPLIED`이고 반대도 같다. `WAYBILL_STATUS_CD`가 NULL이면 `STATUS_APPLIED_YN = N`. 출처가 택배사이고 `WAYBILL_STATUS_CD`가 NULL이면 `STATUS_DECISION_CD = UNMAPPED_CODE`이고 반대도 같다 (DC-134 A)',
-        '출처가 관리자 정정이면 `CORRECTION_TARGET_TYPE_CD`, `CORRECTION_ACTION_CD`, `CORRECTION_REASON_DESC` NOT NULL. 다른 출처이면 정정 6개(대상 구분, 대상 ID, 대상 발생 일시, 조치, 사유, 근거 참조값) 모두 NULL (DC-135 A, DC-136 A)',
+        '출처가 관리자 정정이면 `CORRECTION_TARGET_TYPE_CD`, `CORRECTION_ACTION_CD`, `CORRECTION_REASON_CN` NOT NULL. 다른 출처이면 정정 6개(대상 구분, 대상 ID, 대상 발생 일시, 조치, 사유, 근거 참조값) 모두 NULL (DC-135 A, DC-136 A)',
         '`CORRECTION_TARGET_TYPE_CD = STORED_EVENT`이면 `CORRECTED_EVENT_ID`, `CORRECTED_EVENT_OCCURRED_AT` NOT NULL, `WAYBILL_RECORD`이면 둘 다 NULL (NULL이면 통과). `CORRECTION_ACTION_CD = INVALIDATE_EVENT`이면 `CORRECTION_TARGET_TYPE_CD = STORED_EVENT` (DC-135 A, DC-136 A)',
         '`WAYBILL_STATUS_CD`가 NOT NULL이고 `DELIVERY_FAILED`이 아니면 `COURIER_FAILURE_REASON_CD`, `DELIVERY_FAILURE_REASON_CD`, `DELIVERY_ATTEMPT_NO`, `REDELIVERY_SCHEDULED_DT` 모두 NULL (대응 상태가 NULL이면 통과, DC-137 A)',
         '`WAYBILL_STATUS_CD`가 NOT NULL이고 `DELIVERED`가 아니면 `RECEIPT_METHOD_CD`, `DELIVERY_PROOF_REF_VAL` NULL (대응 상태가 NULL이면 통과, DC-138 A)'])
@@ -709,9 +709,9 @@ def _acc_groups(pickup):
           '상태를 바꾸는 트랜잭션이 범용 상태 이력 `SYS_STATUS_HIST`에 1행을 쓴다 (대상 유형 2개는 시스템 SY-64 A, DC-212 A).'),
   ('STATUS_CHANGED_AT','배송 사고 상태 변경 일시','Delivery Accident Status Changed At',TS,'N','CURRENT_TIMESTAMP(6)','',
    '등록할 때와 상태가 바뀔 때만 고친다. 같은 상태로 며칠째인지 본다 (DC-211 A).'),
-  cd('DETECTED_BY_CD','사고 발견 경로 코드','Accident Detected By Code'),
+  cd('DETECTION_METHOD_CD','사고 발견 경로 코드','Accident Detected By Code'),
   ('DETECTED_AT','사고 발견 일시','Accident Detected At',TS,'N','','',''),
-  ('ACCIDENT_DESC','사고 내용','Accident Description','VARCHAR(334)','Y','','','개인정보를 적지 않는다.'),
+  ('ACCIDENT_CN','사고 내용','Accident Description','VARCHAR(334)','Y','','','개인정보를 적지 않는다.'),
  ]),
  ('택배사 접수와 담당', [
   ('COURIER_CASE_NO','택배사 사고 접수 번호','Courier Accident Case Number','VARCHAR(50)','Y','','',
@@ -760,7 +760,7 @@ def _acc_groups(pickup):
      desc='전액 승인 / 일부 승인 / 전액 거절. 택배사가 알린 사실이라 금액에서 계산하지 않고 저장한다 (DC-216 A).'),
   amt('COMPENSATION_APPROVED_AMT','택배사 승인 배상액','Courier Approved Compensation Amount',
       '전액 승인이면 청구액과 같고, 일부 승인이면 0보다 크고 청구액보다 작고, 전액 거절이면 0 (CK, DC-216 A). 결정 전에는 NULL.', null='Y', d=''),
-  ('COMPENSATION_REJECT_REASON_DESC','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','결정 코드가 전액 거절이면 NOT NULL (CK, DC-216 A로 상태 조건을 옮김).'),
+  ('COMPENSATION_REJECTION_REASON_CN','배상 거절 사유','Compensation Reject Reason','VARCHAR(167)','Y','','','결정 코드가 전액 거절이면 NOT NULL (CK, DC-216 A로 상태 조건을 옮김).'),
   cd('EXPECTED_COMPENSATION_METHOD_CD','택배사 배상 예정 방식 코드','Expected Courier Compensation Method Code','Y',
      desc='계좌 입금 / 운임 상계 / 혼합. 택배사 회신 때 채운다. 정산이 입금과 청구서 상계 중 무엇을 기다릴지 안다 (DC-217 A).'),
   amt('COMPENSATION_RECEIVED_AMT','배상 받은 금액 (확인 누계)','Compensation Received Amount (Confirmed Total)',
@@ -794,7 +794,7 @@ _ACC_CHECK = [
  '`SUPPLEMENT_DUE_DT` 또는 `SUPPLEMENT_SUBMITTED_AT`이 NOT NULL이면 `SUPPLEMENT_REQUESTED_AT` NOT NULL. `SUPPLEMENT_SUBMITTED_AT >= SUPPLEMENT_REQUESTED_AT` (둘 중 하나가 NULL이면 통과, DC-214 B)',
  '`COMPENSATION_CLAIMED_AT`이 NOT NULL이면 `COMPENSATION_CLAIM_AMT` NOT NULL. 상태가 `COMPENSATION_CLAIMED`·`COMPENSATION_DECIDED`이면 `COMPENSATION_CLAIMED_AT` NOT NULL (DC-215 A)',
  '`COMPENSATION_DECIDED_AT`, `COMPENSATION_DECISION_CD`, `COMPENSATION_APPROVED_AMT`는 셋 다 NULL이거나 셋 다 NOT NULL. 상태가 `COMPENSATION_DECIDED`이면 셋 다 NOT NULL (DC-216 A)',
- '결정 코드 `APPROVED_FULL`이면 승인액 = 청구액, `APPROVED_PARTIAL`이면 0 < 승인액 < 청구액, `REJECTED`이면 승인액 = 0이고 `COMPENSATION_REJECT_REASON_DESC` NOT NULL (결정 코드가 NULL이면 통과, 청구액이 NULL인데 결정 코드가 전액·일부 승인이면 막힘, DC-216 A)',
+ '결정 코드 `APPROVED_FULL`이면 승인액 = 청구액, `APPROVED_PARTIAL`이면 0 < 승인액 < 청구액, `REJECTED`이면 승인액 = 0이고 `COMPENSATION_REJECTION_REASON_CN` NOT NULL (결정 코드가 NULL이면 통과, 청구액이 NULL인데 결정 코드가 전액·일부 승인이면 막힘, DC-216 A)',
  '`COMPENSATION_RECEIVED_AMT`와 `COMPENSATION_RECEIVED_AT`은 둘 다 NULL이거나 둘 다 NOT NULL. `COMPENSATION_RECEIVED_AMT`가 NOT NULL이면 `COMPENSATION_APPROVED_AMT` IS NOT NULL AND `COMPENSATION_RECEIVED_AMT <= COMPENSATION_APPROVED_AMT` (DC-217 A)',
  '상태가 `CLOSED`이면 `ACCIDENT_CLOSED_AT`과 `ACCIDENT_CLOSE_REASON_CD` NOT NULL, 아니면 둘 다 NULL. 종결 사유 `SETTLEMENT_CONFIRMED`이면 받은 금액 = 승인 배상액(둘 다 NOT NULL), `REJECTION_ACCEPTED`이면 결정 코드 `REJECTED` (DC-218 A)',
 ]
@@ -808,10 +808,10 @@ table(t='DLV_WAYBILL_ACCIDENT', ko='배송 사고 (출고 운송장의 택배사
  cols=[
  ('식별', [
   ('WAYBILL_ACCIDENT_ID','배송 사고 고유 식별 번호','Delivery Accident Unique Identifier',ID,'N','','PK',''),
-  fk('WAYBILL_ID','사고 운송장 식별 번호','Accident Waybill Identifier','DLV_SHIPMENT_WAYBILL'),
+  fk('SHIPMENT_WAYBILL_ID','사고 운송장 식별 번호','Accident Waybill Identifier','DLV_SHIPMENT_WAYBILL'),
  ]),
  ] + _acc_groups(False),
- idx=['IX `WAYBILL_ID` (FK), ' + _ACC_IX],
+ idx=['IX `SHIPMENT_WAYBILL_ID` (FK), ' + _ACC_IX],
  check=_ACC_CHECK)
 
 # =========================================================== 8. 상태 이력
@@ -956,7 +956,7 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
   ('PICKUP_RETRY_CNT','회수 재접수 횟수','Pickup Retry Count','INT','N','0','CK (>= 0)',
    '회수 실패 뒤 택배사에 다시 접수한 횟수. 재접수마다 새 회수 접수·회수 운송장(새 송장)을 만든다. 정책값 `DELIVERY_POLICY.PICKUP_RETRY_MAX` 한도를 넘으면 예외 수동 처리로 올린다 (DC-22 A). '
    '출고 요청에서 옮겼다 (DC-93 A). 이름은 DC-36 A.'),
-  cd('LAST_PICKUP_FAIL_REASON_CD','마지막 회수 실패 사유 코드','Last Pickup Failure Reason Code','Y',n=30,
+  cd('LAST_PICKUP_FAILURE_REASON_CD','마지막 회수 실패 사유 코드','Last Pickup Failure Reason Code','Y',n=30,
      desc='상태가 회수 실패이면 NOT NULL (CK) (DC-22 A, DC-58 A). 재접수해 회수 접수 완료로 돌아가도 값은 남긴다. 출고 요청에서 옮겼다 (DC-93 A).'),
  ]),
  ('취소', [
@@ -976,7 +976,7 @@ table(t='DLV_PICKUP_REQUEST', ko='회수 요청 (고객에게서 창고로 가�
       'IX (`PICKUP_REQUEST_STATUS_CD`, `INTERNAL_PICKUP_TARGET_DT`) (목표 초과 감시), (`PICKUP_REQUEST_STATUS_CD`, `STATUS_CHANGED_AT`) (정체 감시)',
       'IX `IX_DLV_PICKUP_REQUEST_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['`PICKUP_COMPLETED_AT`: 상태가 회수 완료이면 NOT NULL이고 >= `REQUESTED_AT`, 다른 상태이면 NULL (DC-58 A)',
-        '상태가 회수 실패이면 `LAST_PICKUP_FAIL_REASON_CD` NOT NULL (DC-22 A)',
+        '상태가 회수 실패이면 `LAST_PICKUP_FAILURE_REASON_CD` NOT NULL (DC-22 A)',
         '상태가 취소이면 `CANCELED_AT`, 취소 사유 NOT NULL. 다른 상태이면 둘 다 NULL',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
@@ -1025,7 +1025,7 @@ table(t='DLV_PICKUP', ko='회수 접수 (택배사에 접수한 회수 단위)',
  ('상태·일시', [
   cd('PICKUP_STATUS_CD','회수 접수 상태 코드 (회수 운송장 상태 요약)','Pickup Status Code (Pickup Waybill Status Summary)',n=30,
      desc='회수 운송장 상태로부터 정한다. 출고 상태 코드에 있던 회수 값(회수 접수, 회수 실패)과 배송 중·배송 완료를 옮겼다 (DC-91 A). 바뀔 때마다 회수 상태 이력에 남긴다 (DC-90 A).'),
-  ('PICKUP_REQUESTED_AT','회수 접수 일시','Pickup Booked At',TS,'N','CURRENT_TIMESTAMP(6)','','택배사에 회수를 접수한 시각. 출고에서 옮겼다.'),
+  ('PICKUP_BOOKED_AT','회수 접수 일시','Pickup Booked At',TS,'N','CURRENT_TIMESTAMP(6)','','택배사에 회수를 접수한 시각. 출고에서 옮겼다.'),
   ('DELIVERED_AT','창고 도착 일시 (마지막 운송장)','Arrived at Warehouse At (Last Waybill)',TS,'Y','','',
    '이 접수의 모든 유효 회수 운송장이 창고에 도착한 때. 상태가 배송 완료이면 NOT NULL (CK). 반환받은 날은 회수 운송장 `DELIVERED_AT`이다 (DC-21 A).'),
  ]),
@@ -1050,7 +1050,7 @@ table(t='DLV_PICKUP', ko='회수 접수 (택배사에 접수한 회수 단위)',
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `REMOTE_AREA_POSTCODE_ID`, `WAREHOUSE_ID` (FK), (`PICKUP_STATUS_CD`, `PICKUP_REQUESTED_AT`)',
+ idx=['IX `REMOTE_AREA_POSTCODE_ID`, `WAREHOUSE_ID` (FK), (`PICKUP_STATUS_CD`, `PICKUP_BOOKED_AT`)',
       'IX `PII_RETENTION_END_DT` (파기 배치, 선행 7)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL',
         '`REMOTE_AREA_CD = NONE`이면 `REMOTE_AREA_POSTCODE_ID` NULL, 다른 값이면 NOT NULL'])
@@ -1082,14 +1082,14 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
  ('창고 도착', [
   ('DELIVERED_AT','창고 도착 일시 (반환받은 날)','Arrived at Warehouse At (Return Received)',TS,'Y','','',
    '반품 환급 3영업일(전자상거래법 18조 2항)의 기산점 (DC-21 A). 상태가 배송 완료이면 NOT NULL (CK). 2차에는 창고 고객 반품 입고 작업 `SCM_RECEIPT`의 도착 확인 트랜잭션이 같은 시각으로 채운다. 택배사 추적 이벤트 도착은 참고이고 매일 검증이 대조한다 (DC-228 A, 창고 WC-146 A).'),
-  ('DELIVERY_EVIDENCE_EVENT_CD','창고 도착 근거 이벤트 택배사 코드','Arrival Evidence Courier Event Code','VARCHAR(30)','Y','','','근거 이벤트의 택배사 원래 코드를 복사한다 (DC-9 A 방식).'),
-  ('MANUAL_DELIVERY_BASIS_DESC','수기 창고 도착 확인 근거','Manual Arrival Confirmation Basis','VARCHAR(167)','Y','','',
+  ('DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL','창고 도착 근거 이벤트 택배사 코드','Arrival Evidence Courier Event Code','VARCHAR(30)','Y','','','근거 이벤트의 택배사 원래 코드를 복사한다 (DC-9 A 방식).'),
+  ('MANUAL_DELIVERY_BASIS_CN','수기 창고 도착 확인 근거','Manual Arrival Confirmation Basis','VARCHAR(167)','Y','','',
    '관리자가 도착을 직접 넣을 때 무엇을 보고 확인했는지. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A와 같은 방식).'),
   ('MANUAL_DELIVERY_INPUT_AT','수기 창고 도착 입력 일시','Manual Arrival Input At',TS,'Y','','',''),
-  ('MANUAL_DELIVERY_INPUT_ADMIN_USER_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`','`SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A).'),
+  ('MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID','수기 창고 도착 입력 관리자 식별 번호','Manual Arrival Input Administrator Identifier',ID,'Y','','FK → `SYS_ADMIN_USER`','`SYS_ADMIN_USER.ADMIN_USER_ID` FK (DC-196 A).'),
  ]),
  ('일시', [
-  ('INVOICE_ISSUED_AT','송장 발번 일시','Tracking Number Issued At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
+  ('WAYBILL_ISSUED_AT','송장 발번 일시','Tracking Number Issued At',TS,'N','CURRENT_TIMESTAMP(6)','',''),
   ('PICKED_UP_AT','집화 일시 (기사 방문 수거)','Picked Up At',TS,'Y','','','택배사 책임이 시작되는 때 (택배 표준약관 20조).'),
  ]),
  ('상자', [
@@ -1112,11 +1112,11 @@ table(t='DLV_PICKUP_WAYBILL', ko='회수 운송장 (회수 박스 1개에 붙인
  ]),
  ('동시 갱신', [rowver()]),
  ],
- idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID` (FK → `SYS_ADMIN_USER`, DC-196 A)',
+ idx=['IX `PICKUP_ID`, `EXTERNAL_VENDOR_ID`, `COURIER_RATE_ID` (FK)', 'IX `MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID` (FK → `SYS_ADMIN_USER`, DC-196 A)',
       'IX (`PICKUP_WAYBILL_STATUS_CD`, `STATUS_EVENT_OCCURRED_AT`) (추적 멈춤 감지)',
       'IX `IX_DLV_PICKUP_WAYBILL_MANUAL_CHECK_OPEN` (함수 인덱스, 출고 요청과 같은 식)'],
  check=['상태가 배송 완료이면 `DELIVERED_AT` NOT NULL. `DELIVERED_AT`이 NULL이면 근거 코드도 NULL',
-        '`MANUAL_DELIVERY_BASIS_DESC`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_ADMIN_USER_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL',
+        '`MANUAL_DELIVERY_BASIS_CN`, `MANUAL_DELIVERY_INPUT_AT`, `MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID`는 모두 NULL이거나 모두 NOT NULL이고, NOT NULL이면 `DELIVERED_AT` NOT NULL',
         '`COURIER_RATE_ID`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`는 모두 NULL이거나 모두 NOT NULL',
         '예외 수동 처리: 출고 요청과 같은 규칙'])
 
@@ -1187,14 +1187,14 @@ table(t='DLV_PICKUP_TRACKING_EVENT', ko='회수 추적 이벤트 (회수 운송�
    '정정 대상 ID와 함께 NULL / NOT NULL. PK가 (ID, 발생 일시)라 대상을 그 달 파티션에서 바로 찾는다 (DC-135 A).'),
   cd('CORRECTION_ACTION_CD','정정 조치 코드','Correction Action Code','Y',n=30,
      desc='상태 변경 / 발생 시각 수정 / 이벤트 무효. 관리자 정정이면 NOT NULL. 이벤트 무효는 대상이 보존 이벤트일 때만 (CK). 이벤트 무효·발생 시각 수정은 원래 이벤트의 무효 처리 일시를 같은 트랜잭션에서 채운다 (DC-136 A).'),
-  ('CORRECTION_REASON_DESC','정정 사유','Correction Reason','VARCHAR(167)','Y','','','관리자 정정이면 NOT NULL (CK).'),
+  ('CORRECTION_REASON_CN','정정 사유','Correction Reason','VARCHAR(167)','Y','','','관리자 정정이면 NOT NULL (CK).'),
   ('CORRECTION_EVIDENCE_REF_VAL','정정 근거 문서 참조값','Correction Evidence Reference Value','VARCHAR(100)','Y','','',
    '택배사 확인서 번호 등 근거 문서를 찾는 값. 선택. 관리자 정정이 아니면 NULL (CK, DC-136 A).'),
  ]),
  ('회수 실패', [
   ('COURIER_FAILURE_REASON_CD','택배사 실패 사유 원래 코드','Courier Raw Failure Reason Code','VARCHAR(50)','Y','','','택배사가 실패 사유를 따로 주면 그대로 (DC-139 A, DC-137 A와 같음).'),
-  cd('PICKUP_FAIL_REASON_CD','회수 실패 사유 코드','Pickup Failure Reason Code','Y',n=30,
-     desc='원래 사유를 공통코드 대응으로 바꾼 값. 회수 접수 `LAST_PICKUP_FAIL_REASON_CD` 값 목록을 함께 쓰고(값을 더하면 값 목록 CK를 함께 고친다), 회수 접수의 마지막 회수 실패 사유는 이 값을 복사한다 (DC-139 A).'),
+  cd('PICKUP_FAILURE_REASON_CD','회수 실패 사유 코드','Pickup Failure Reason Code','Y',n=30,
+     desc='원래 사유를 공통코드 대응으로 바꾼 값. 회수 접수 `LAST_PICKUP_FAILURE_REASON_CD` 값 목록을 함께 쓰고(값을 더하면 값 목록 CK를 함께 고친다), 회수 접수의 마지막 회수 실패 사유는 이 값을 복사한다 (DC-139 A).'),
   ('PICKUP_ATTEMPT_NO','회수 방문 차수','Pickup Visit Attempt Number','INT','Y','','CK (>= 1)','택배사가 주면 그대로. NULL이면 통과 (DC-139 A).'),
   ('REVISIT_SCHEDULED_DT','재방문 예정 일자','Revisit Scheduled Date','DATE','Y','','','택배사가 재방문 날짜를 알리면 저장 (DC-139 A).'),
  ]),
@@ -1217,9 +1217,9 @@ table(t='DLV_PICKUP_TRACKING_EVENT', ko='회수 추적 이벤트 (회수 운송�
  check=['출처가 택배사이면 `COURIER_EVENT_CD`, `COURIER_INGEST_CHANNEL_CD` NOT NULL. 다른 출처이면 `COURIER_INGEST_CHANNEL_CD`, `SOURCE_INTERFACE_LOG_ID`, `SOURCE_INTERFACE_REQUESTED_AT` NULL (DC-132 A)',
         '`SOURCE_INTERFACE_LOG_ID`, `SOURCE_INTERFACE_REQUESTED_AT`는 둘 다 NULL이거나 둘 다 NOT NULL. `DUPLICATE_RECEIVED_CNT = 0`이면 `LAST_DUPLICATE_RECEIVED_AT` NULL, 1 이상이면 NOT NULL (DC-132 A)',
         '`STATUS_APPLIED_YN = Y`이면 `STATUS_DECISION_CD = APPLIED`이고 반대도 같다. `PICKUP_WAYBILL_STATUS_CD`가 NULL이면 `STATUS_APPLIED_YN = N`. 출처가 택배사이고 `PICKUP_WAYBILL_STATUS_CD`가 NULL이면 `STATUS_DECISION_CD = UNMAPPED_CODE`이고 반대도 같다 (DC-134 A)',
-        '출처가 관리자 정정이면 `CORRECTION_TARGET_TYPE_CD`, `CORRECTION_ACTION_CD`, `CORRECTION_REASON_DESC` NOT NULL. 다른 출처이면 정정 6개(대상 구분, 대상 ID, 대상 발생 일시, 조치, 사유, 근거 참조값) 모두 NULL (DC-135 A, DC-136 A)',
+        '출처가 관리자 정정이면 `CORRECTION_TARGET_TYPE_CD`, `CORRECTION_ACTION_CD`, `CORRECTION_REASON_CN` NOT NULL. 다른 출처이면 정정 6개(대상 구분, 대상 ID, 대상 발생 일시, 조치, 사유, 근거 참조값) 모두 NULL (DC-135 A, DC-136 A)',
         '`CORRECTION_TARGET_TYPE_CD = STORED_EVENT`이면 `CORRECTED_EVENT_ID`, `CORRECTED_EVENT_OCCURRED_AT` NOT NULL, `WAYBILL_RECORD`이면 둘 다 NULL (NULL이면 통과). `CORRECTION_ACTION_CD = INVALIDATE_EVENT`이면 `CORRECTION_TARGET_TYPE_CD = STORED_EVENT` (DC-135 A, DC-136 A)',
-        '`PICKUP_WAYBILL_STATUS_CD`가 NOT NULL이고 `PICKUP_FAILED`이 아니면 `COURIER_FAILURE_REASON_CD`, `PICKUP_FAIL_REASON_CD`, `PICKUP_ATTEMPT_NO`, `REVISIT_SCHEDULED_DT` 모두 NULL (대응 상태가 NULL이면 통과, DC-139 A)'])
+        '`PICKUP_WAYBILL_STATUS_CD`가 NOT NULL이고 `PICKUP_FAILED`이 아니면 `COURIER_FAILURE_REASON_CD`, `PICKUP_FAILURE_REASON_CD`, `PICKUP_ATTEMPT_NO`, `REVISIT_SCHEDULED_DT` 모두 NULL (대응 상태가 NULL이면 통과, DC-139 A)'])
 
 table(t='DLV_PICKUP_WAYBILL_ACCIDENT', ko='회수 배송 사고 (회수 운송장의 택배사 배상 청구)', en='Delivery Accident per Pickup Waybill',
  desc='회수 박스 1개에 생긴 사고 1건 (회수 운송장 1 : 사고 N). 출고 배송 사고와 같은 모양으로 따로 둔다 (DC-89 B, 2026-12-12 DC-222 A로 같은 보강). 고객 환급·보상은 클레임이 맡는다. 회수 사고는 재발송이 없어 출고 요청이 이 행을 가리키지 않는다.',
@@ -1260,10 +1260,10 @@ table(t='DLV_PICKUP_STATUS_HIST', ko='회수 요청·회수 접수 상태 이력
   ('BEFORE_STATUS_CD','바뀌기 전 상태 코드','Before Status Code','VARCHAR(30)','Y','','CK (테이블 수준)','최초 생성이면 NULL. 대상이 요청이면 회수 요청 상태, 접수이면 회수 접수 상태의 값이다.'),
   ('AFTER_STATUS_CD','바뀐 뒤 상태 코드','After Status Code','VARCHAR(30)','N','','CK (테이블 수준)','시각만 고친 정정은 전 상태와 같다.'),
   cd('PICKUP_STATUS_CHANGE_REASON_CD','회수 상태 처리 사유 코드','Pickup Status Change Reason Code',n=30,
-     desc='이 행이 생긴 이유 (DC-147 A). 기타·관리자 처리이면 `CHANGE_REASON_DESC` 필수 (애플리케이션 검사).'),
+     desc='이 행이 생긴 이유 (DC-147 A). 기타·관리자 처리이면 `CHANGE_REASON_CN` 필수 (애플리케이션 검사).'),
   ('CHANGED_AT','상태 변경 일시 (실제 업무 시각)','Status Changed At (Business Time)',TS,'N','CURRENT_TIMESTAMP(6)','',
    '실제로 일이 일어난 시각. 기록 시각은 `CREATED_AT`이다 (DC-147 A, DC-144 A와 같음).'),
-  ('CHANGE_REASON_DESC','상태 변경 사유','Status Change Reason','VARCHAR(167)','Y','','','관리자가 바꾸면 필수 (애플리케이션 검사).'),
+  ('CHANGE_REASON_CN','상태 변경 사유','Status Change Reason','VARCHAR(167)','Y','','','관리자가 바꾸면 필수 (애플리케이션 검사).'),
  ]),
  ('원인', [
   fk('SOURCE_PICKUP_ID','원인 회수 접수 식별 번호','Causing Pickup Identifier','DLV_PICKUP','Y','',
@@ -1372,7 +1372,7 @@ table(t='DLV_COURIER_INTERFACE_LOG', ko='택배사 연동 요약 로그', en='Co
  ]),
  ('대상', [
   ref('SHIPMENT_REQUEST_ID','관련 출고 요청 식별 번호','Related Shipment Request Identifier',desc='로그라 FK 없음 (파티션 테이블은 FK를 걸 수 없고(MY-7 A), 보존 기간도 다름).'),
-  ref('WAYBILL_ID','관련 출고 운송장 식별 번호','Related Shipment Waybill Identifier'),
+  ref('SHIPMENT_WAYBILL_ID','관련 출고 운송장 식별 번호','Related Shipment Waybill Identifier'),
   ref('PICKUP_REQUEST_ID','관련 회수 요청 식별 번호','Related Pickup Request Identifier',desc='회수 접수·회수 추적 호출. 출고 쪽 두 컬럼과 동시에 채우지 않는다 (CK, DC-95 A).'),
   ref('PICKUP_WAYBILL_ID','관련 회수 운송장 식별 번호','Related Pickup Waybill Identifier',
       desc='출고 운송장과 회수 운송장은 `AUTO_INCREMENT`가 따로라 ID 값이 겹칠 수 있어 컬럼을 나눈다 (DC-94 B, DC-95 A).'),
@@ -1384,13 +1384,13 @@ table(t='DLV_COURIER_INTERFACE_LOG', ko='택배사 연동 요약 로그', en='Co
   ('EXTERNAL_LOG_TRACE_VAL','외부 로그 추적 값','External Log Trace Value','VARCHAR(100)','Y','','','외부 로그 도구에서 원문을 찾는 키 (DC-19 A).'),
  ]),
  ],
- idx=['IX: `SHIPMENT_REQUEST_ID`, `WAYBILL_ID`, `PICKUP_REQUEST_ID`, `PICKUP_WAYBILL_ID`, `TRACKING_NO`, `REQUEST_KEY_VAL`, (`COURIER_API_TYPE_CD`, `API_CALL_RESULT_CD`, `REQUESTED_AT`) (연동 실패 감시)'],
+ idx=['IX: `SHIPMENT_REQUEST_ID`, `SHIPMENT_WAYBILL_ID`, `PICKUP_REQUEST_ID`, `PICKUP_WAYBILL_ID`, `TRACKING_NO`, `REQUEST_KEY_VAL`, (`COURIER_API_TYPE_CD`, `API_CALL_RESULT_CD`, `REQUESTED_AT`) (연동 실패 감시)'],
  check=['연동 종류가 추적 수신이면 `SIGNATURE_VERIFICATION_RESULT_CD` NOT NULL, 다른 종류이면 NULL',
-        '출고 쪽(`SHIPMENT_REQUEST_ID`, `WAYBILL_ID`) 중 하나라도 NOT NULL이면 회수 쪽(`PICKUP_REQUEST_ID`, `PICKUP_WAYBILL_ID`)은 둘 다 NULL (반대도 같음). 모두 NULL이면 통과 (대상 없는 주기 조회 등) (DC-95 A)'])
+        '출고 쪽(`SHIPMENT_REQUEST_ID`, `SHIPMENT_WAYBILL_ID`) 중 하나라도 NOT NULL이면 회수 쪽(`PICKUP_REQUEST_ID`, `PICKUP_WAYBILL_ID`)은 둘 다 NULL (반대도 같음). 모두 NULL이면 통과 (대상 없는 주기 조회 등) (DC-95 A)'])
 
 TABLE_GROUPS = [
  ('출고 요청·출고', ['DLV_SHIPMENT_REQUEST', 'DLV_SHIPMENT_REQUEST_ITEM', 'DLV_SHIPMENT']),
- ('출고 운송장·추적·사고', ['DLV_SHIPMENT_WAYBILL', 'DLV_SHIPMENT_WAYBILL_ITEM', 'DLV_TRACKING_EVENT', 'DLV_WAYBILL_ACCIDENT']),
+ ('출고 운송장·추적·사고', ['DLV_SHIPMENT_WAYBILL', 'DLV_SHIPMENT_WAYBILL_ITEM', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_WAYBILL_ACCIDENT']),
  ('회수 요청·회수 접수', ['DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP']),
  ('회수 운송장·추적·사고', ['DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ITEM', 'DLV_PICKUP_TRACKING_EVENT', 'DLV_PICKUP_WAYBILL_ACCIDENT']),
  ('이력', ['DLV_SHIPMENT_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST']),
@@ -1511,7 +1511,7 @@ CODES = {
    ('RESHIPMENT_REVOKED','재발송 철회','Reshipment Withdrawn','고객이 상품을 찾는 등으로 사고·반송·출고 누락 재발송을 철회 (DC-110 B)'),('OTHER','기타','Other','')),
  'PICKUP_REQUEST_CANCEL_REASON_CD': vals(
    ('CLAIM_WITHDRAWN','클레임 철회','Claim Withdrawn','고객이 반품·교환·수선을 철회'),('OTHER','기타','Other','내용은 관리자 작업 로그')),
- 'LAST_PICKUP_FAIL_REASON_CD': vals(
+ 'LAST_PICKUP_FAILURE_REASON_CD': vals(
    ('CUSTOMER_ABSENT','고객 부재','Customer Absent',''),('ITEM_NOT_READY','상품 미준비','Item Not Ready',''),
    ('ADDRESS_ERROR','주소 오류','Address Error',''),('CUSTOMER_REFUSED','고객 거부','Customer Refused',''),
    ('COURIER_MISSED','택배사 미방문','Courier Missed',''),('OTHER','기타','Other','')),
@@ -1593,7 +1593,7 @@ CODES = {
  'ACCIDENT_STATUS_CD': vals(('RECEIVED','접수','Received',''),('COURIER_NOTIFIED','택배사 통지','Courier Notified',''),('COURIER_ACCEPTED','택배사 접수 확인','Courier Accepted','접수 번호·확인 일시 필수 (DC-207 A, DC-210 A)'),
    ('COMPENSATION_CLAIMED','배상 청구','Compensation Claimed','청구 일시 필수'),('COMPENSATION_DECIDED','배상 결정','Compensation Decided','결정 3칸 필수. 받은 금액이 승인액보다 적으면 미수령 (DC-210 A)'),
    ('CLOSED','종결','Closed','종결 일시·사유 필수 (DC-218 A). 배상 완료 `COMPENSATED`·배상 거절 `COMPENSATION_REJECTED`는 DC-210 A로 빼고 결정 코드로 옮김')),
- 'DETECTED_BY_CD': vals(('COURIER_NOTICE','택배사 통지','Courier Notice',''),('CUSTOMER_REPORT','고객 신고','Customer Report',''),('RETURN_INSPECTION','회수 검수','Return Inspection','')),
+ 'DETECTION_METHOD_CD': vals(('COURIER_NOTICE','택배사 통지','Courier Notice',''),('CUSTOMER_REPORT','고객 신고','Customer Report',''),('RETURN_INSPECTION','회수 검수','Return Inspection','')),
  'DEADLINE_BASE_TYPE_CD': vals(('ACTUAL_RECEIPT','실제 수령일','Actual Receipt Date','전부 멸실이 아닌 유형'),('EXPECTED_DELIVERY','인도 예정일','Expected Delivery Date','전부 멸실 (택배 표준약관 25조 2항)')),
  'COMPENSATION_DECISION_CD': vals(('APPROVED_FULL','전액 승인','Approved in Full','승인액 = 청구액'),('APPROVED_PARTIAL','일부 승인','Approved in Part','0 < 승인액 < 청구액'),('REJECTED','전액 거절','Rejected','승인액 0, 거절 사유 필수')),
  'EXPECTED_COMPENSATION_METHOD_CD': vals(('BANK_TRANSFER','계좌 입금','Bank Transfer',''),('FREIGHT_OFFSET','운임 상계','Freight Offset','청구서 상계 줄 (정산 WC-33 A)'),('MIXED','입금·상계 혼합','Mixed','')),
@@ -1629,7 +1629,7 @@ CODES['LAST_OUT_OF_STOCK_REASON_CD'] = vals(('PICKING_SHORTAGE','피킹 결품',
    ('INSPECTION_SHORTAGE','검수 양품 부족','Inspection Shortage','창고 이동 도착 검수에서 양품이 확보보다 적어 재고가 넘는 확보를 공급 곤란으로 해제함(1차는 창고 이동만, 재고 IC-471 A·IC-476 A). 결품 처리 키는 재고의 `INSPECT_SHORT:{입고 예정 ID}:` 키 (DC-169 A)'))
 # 다른 도메인의 코드 그룹을 그대로 쓰는 컬럼 (값 행 옆에 그룹을 적는다)
 CODES['COURIER_INGEST_CHANNEL_CD'] = vals(('WEBHOOK','웹훅','Webhook','택배사가 보낸 웹훅으로 처음 받음 (DC-132 A)'),('POLLING','주기 조회','Polling','주기 조회에서 처음 발견. 웹훅 누락 지표 (DC-132 A, DC-20 B)'))
-CODES['STATUS_DECISION_CD'] = vals(('APPLIED','반영','Applied','운송장 상태와 근거 일시를 바꿈. 반영 여부 Y (DC-134 A)'),
+CODES['STATUS_DECISION_CD'] = vals(('APPLIED','반영','Applied','운송장 상태와 근거 일시를 바꿈. (DC-134 A)'),
    ('STATUS_UNCHANGED','변경 없음','Status Unchanged','현재 상태와 같아 바꿀 것이 없음'),('STALE_EVENT','지난 이벤트','Stale Event','발생 일시가 현재 상태 근거보다 앞섬. 이력만 (DC-13 A)'),
    ('UNMAPPED_CODE','대응 없음','Unmapped Code','택배사 코드 대응이 없음. 대응을 더한 뒤 다시 판정 (DC-20 B)'),('CANCELED_WAYBILL','취소 송장','Canceled Waybill','송장 취소된 운송장의 이벤트. 고객센터 확인'),
    ('INVALID_TRANSITION','허용 안 되는 변경','Invalid Transition','예: 배송 완료를 일반 집화 이벤트로 되돌림'),('ORDER_UNCERTAIN','순서 확인 필요','Order Uncertain','같은 발생 일시 이벤트의 선후를 가를 순번이 없음'))
@@ -1644,8 +1644,8 @@ CODES['CORRECTION_ACTION_CD'] = vals(('REPLACE_STATUS','상태 변경','Replace 
 CODES['DELIVERY_FAILURE_REASON_CD'] = vals(('RECIPIENT_ABSENT','수령인 부재','Recipient Absent','재배송 예정일 안내 (DC-137 A)'),
    ('ADDRESS_UNCLEAR','주소 확인 필요','Address Unclear','운송장 예외 수동 처리(배송지 확인 필요)로 올림'),('ACCESS_UNAVAILABLE','출입 불가','Access Unavailable','공동현관 출입 방법 확인'),
    ('RECIPIENT_REFUSED','수령 거절','Recipient Refused','반송으로 이어질 수 있음'),('OTHER','기타','Other',''))
-CODES['PICKUP_FAIL_REASON_CD'] = CODES['LAST_PICKUP_FAIL_REASON_CD']  # 회수 추적 이벤트 실패 사유: 회수 접수 마지막 실패 사유 재사용 (DC-139 A)
-REUSE = {'HOLD_RELEASE_REASON_CD': 'HOLD_RELEASE_REASON_CD (주문)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)', 'PREVIOUS_WAYBILL_STATUS_CD': 'SHIPMENT_WAYBILL_STATUS_CD (배송)', 'WAYBILL_STATUS_CD': 'SHIPMENT_WAYBILL_STATUS_CD (배송)', 'RECEIPT_METHOD_CD': 'DELIVERY_HANDOVER_METHOD_CD (배송)', 'PREVIOUS_PICKUP_WAYBILL_STATUS_CD': 'PICKUP_WAYBILL_STATUS_CD (배송)', 'PICKUP_FAIL_REASON_CD': 'LAST_PICKUP_FAIL_REASON_CD (배송)'}
+CODES['PICKUP_FAILURE_REASON_CD'] = CODES['LAST_PICKUP_FAILURE_REASON_CD']  # 회수 추적 이벤트 실패 사유: 회수 접수 마지막 실패 사유 재사용 (DC-139 A)
+REUSE = {'HOLD_RELEASE_REASON_CD': 'HOLD_RELEASE_REASON_CD (주문)', 'DELIVERY_PLACE_CD': 'DELIVERY_PLACE (회원)', 'LAST_CANCEL_REASON_CD': 'SHIPMENT_REQUEST_CANCEL_REASON_CD (배송)', 'PICKUP_PLACE_CD': 'DELIVERY_PLACE (회원)', 'REMOTE_AREA_CD': 'REMOTE_AREA (주문)', 'BOX_SIZE_CD': 'BOX_SIZE (상품)', 'PREVIOUS_WAYBILL_STATUS_CD': 'SHIPMENT_WAYBILL_STATUS_CD (배송)', 'WAYBILL_STATUS_CD': 'SHIPMENT_WAYBILL_STATUS_CD (배송)', 'RECEIPT_METHOD_CD': 'DELIVERY_HANDOVER_METHOD_CD (배송)', 'PREVIOUS_PICKUP_WAYBILL_STATUS_CD': 'PICKUP_WAYBILL_STATUS_CD (배송)', 'PICKUP_FAILURE_REASON_CD': 'LAST_PICKUP_FAILURE_REASON_CD (배송)'}
 REUSE_NO_ROWS = {}
 # 같은 이름의 코드 컬럼이 다른 테이블에 다시 나오면 두 번째부터 값 행을 접고 참조 행을 두던 것(결제 PYC-86 A)을 2026-12-05 사용자 지시 "2-3 처럼 같은 컬럼의 값 목록은 원래 코드값을 다시 넣어줘."로 펼친다 (결제 PYC-137 B, 재고와 같음, 지시 규칙 4).
 # 두 번째부터는 설명 끝에 처음 나온 컬럼과 "값 목록 CK를 함께 고친다"를 render.py가 붙인다.
@@ -1681,8 +1681,8 @@ UNCONFIRMED_COLS = {('DLV_SHIPMENT_REQUEST', c) for c in ('SHIPMENT_REQUEST_REAS
 # 택배사에서 오는 값 (API 응답·웹훅·운임 계약). 정의서에서 번호를 굵게 표시한다 (결제 `PG_SOURCED`와 같은 방식).
 EXTERNAL_SOURCED = {(t, c) for t, cs in [
  ('DLV_SHIPMENT_WAYBILL', 'TRACKING_NO STATUS_EVENT_OCCURRED_AT DELIVERED_AT DELIVERY_HANDOVER_METHOD_CD DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL DELIVERY_EVIDENCE_LOCATION_NM PICKED_UP_AT OUT_FOR_DELIVERY_AT'),
- ('DLV_TRACKING_EVENT', 'COURIER_EVENT_CD EVENT_OCCURRED_AT LOCATION_NM'),
- ('DLV_PICKUP_WAYBILL', 'TRACKING_NO STATUS_EVENT_OCCURRED_AT DELIVERED_AT DELIVERY_EVIDENCE_EVENT_CD PICKED_UP_AT'),
+ ('DLV_SHIPMENT_TRACKING_EVENT', 'COURIER_EVENT_CD EVENT_OCCURRED_AT LOCATION_NM'),
+ ('DLV_PICKUP_WAYBILL', 'TRACKING_NO STATUS_EVENT_OCCURRED_AT DELIVERED_AT DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL PICKED_UP_AT'),
  ('DLV_PICKUP_TRACKING_EVENT', 'COURIER_EVENT_CD EVENT_OCCURRED_AT LOCATION_NM'),
  ('DLV_COURIER_RATE', 'BASE_FREIGHT_AMT SURCHARGE_FREIGHT_AMT APPLY_START_DT APPLY_END_DT'),
  ('DLV_COURIER_INTERFACE_LOG', 'COURIER_RESULT_CD COURIER_RESULT_MESSAGE_CN HTTP_STATUS_VAL'),
@@ -1692,7 +1692,7 @@ CONFIRM = [
  ('테이블 이름', '19개 모두 후보. 다른 도메인처럼 이름 결정 질문을 거쳐 확정한다. 회수 8개는 `DLV_PICKUP_*` (DC-87 A).', '전체'),
  ('송장번호 재사용', '택배사가 보존 기간(5년) 안에 송장번호를 다시 쓰지 않는지 (3-9 C). 다시 쓰면 단독 UK를 바꿔야 한다 (선행 13). 출고·회수 운송장 사이 중복은 애플리케이션 검사 + 매일 배치 (DC-88 A).', '`DLV_SHIPMENT_WAYBILL.TRACKING_NO`, `DLV_PICKUP_WAYBILL.TRACKING_NO` · 택배사 계약'),
  ('송장 API 발번', '택배사가 API 발번을 주는지 (T-6 A). 번호 대역만 주면 대역 테이블이 필요하다.', '택배사 계약'),
- ('택배사 이벤트 ID', '추적 이벤트에 택배사 이벤트 ID가 있으면 UK를 이벤트 ID로 바꾼다 (DC-13 B).', '`DLV_TRACKING_EVENT` · 택배사 API'),
+ ('택배사 이벤트 ID', '추적 이벤트에 택배사 이벤트 ID가 있으면 UK를 이벤트 ID로 바꾼다 (DC-13 B).', '`DLV_SHIPMENT_TRACKING_EVENT` · 택배사 API'),
  ('신고 가액 할증', '신고 가액 구간별 할증이 있는지와 기준 금액 (DC-10 B).', '`DLV_SHIPMENT_WAYBILL.DECLARED_VALUE_AMT` · 택배사 계약'),
  ('웹훅 서명', '택배사가 추적 웹훅에 서명을 주는지.', '`DLV_COURIER_INTERFACE_LOG` · 택배사 API'),
  ('시퀀스 CACHE [닫힘]', '[닫힘] MySQL `AUTO_INCREMENT`라 CACHE가 없다 (MY-1 A, 2026-12-03). 당시 제안: 고빈도(100): 출고 요청, 요청 상품, 출고, 운송장, 추적 이벤트(출고·회수), 상태 이력, 연동 로그. 나머지 20 (회수 요청·접수·운송장·상태 이력은 2026-12-03 제안).', '전체'),
@@ -1723,3 +1723,7 @@ GROUP_NAME = {'NON_ORDER_TYPE_CD': 'NON_ORDER_SHIPMENT_TYPE', 'REQUEST_MANUAL_CH
               'TARGET_TYPE_CD': 'SHIPMENT_REQUEST_ITEM_TARGET_TYPE', 'LAST_OUT_OF_STOCK_REASON_CD': 'SHIPMENT_OUT_OF_STOCK_REASON',
               'HISTORY_EVENT_TYPE_CD': 'SHIPMENT_HISTORY_EVENT_TYPE', 'STATUS_CHANGE_REASON_CD': 'SHIPMENT_STATUS_CHANGE_REASON',
               'STATUS_CORRECTION_TYPE_CD': 'SHIPMENT_STATUS_CORRECTION_TYPE'}
+CODES_BY_TABLE, GROUP_BY_TABLE = {}, {}
+# 2차 확정 13개 (DC-237 A~DC-266 A)는 phase2.py가 위 정의를 고쳐 만든다
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

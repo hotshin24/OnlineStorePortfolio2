@@ -75,7 +75,7 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     # 아래 줄: 출고 요청 상품 ─ 운송장 상품(교차) ─ 운송장. 운송장 상품을 가운데 두어 N:M 연결로 보이게 한다
     'DLV_SHIPMENT_REQUEST_ITEM': (320, 520, SW, SH), 'DLV_SHIPMENT_WAYBILL_ITEM': (860, 520, SW, SH), 'DLV_SHIPMENT_WAYBILL': (1420, 504, 360, 90),
     # 운송장 부속, 기준 데이터, 연동
-    'DLV_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
+    'DLV_SHIPMENT_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
     'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH),
     'SYS_ADMIN_USER': (2540, 1000, SW, SH),  # DC-196 A 관리자 FK 5개 (2026-12-07), 사고 담당 관리자 DC-209 A (2026-12-12)

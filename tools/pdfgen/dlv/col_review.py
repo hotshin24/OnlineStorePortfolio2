@@ -4479,3 +4479,31 @@ from q1219names import entry as _hnm
 C.append(_hnm('DC-236', '⑧', '`DLV_WAYBILL` 2칸, `DLV_WAYBILL_ITEM` 2칸',
   '운송장 수기 배송 완료 입력·포장 확인 관리자, 운송장 상품 미수령 확정·반송 수량 확정 관리자를 `…_ADMIN_USER_ID`로. 이 4칸은 DC-196 A 때부터 확정 칸이 비어 있어 그대로. 2차 이후 테이블의 관리자 칸도 같은 이름으로 맞췄다(질문의 29칸 밖, 설계만). 배송은 배송 사고 2개'
   ' 테이블 담당 관리자와 회수 운송장 1칸. 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
+# 2026-12-24 배송 2차 13개 재설계 확정 (DC-237~DC-266, 질문 원문 docs/db/2차재설계/결정기록_*.md, handoff/q1224dlv2.py, 8번 세션). 구조는 phase2.py
+from q1224dlv2 import entry as _p2e
+for _r, _tg in [((237, 237), '`DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`'), ((238, 238), '`DLV_PICKUP_REQUEST_ITEM`, `DLV_PICKUP_WAYBILL_ITEM`'), ((239, 239), '`DLV_COURIER_RATE`, `DLV_REMOTE_AREA_POSTCODE`'),
+                ((240, 243), '`DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`'), ((244, 251), '`DLV_PICKUP_REQUEST_ITEM`, `DLV_PICKUP_WAYBILL_ITEM`'), ((252, 252), '`DLV_COURIER_RATE`'), ((253, 256), '`DLV_REMOTE_AREA_POSTCODE`'),
+                ((257, 257), '`DLV_PICKUP_REQUEST`'), ((258, 258), '`DLV_PICKUP`'), ((259, 259), '`DLV_PICKUP_WAYBILL`'), ((260, 260), '`DLV_PICKUP_REQUEST.CURRENT_PICKUP_ID`'), ((261, 261), '반품 배송비 (클레임), `DLV_PICKUP_WAYBILL.FREIGHT_BEARER_CD`'),
+                ((262, 262), '`DLV_PICKUP_STATUS_HIST`'), ((263, 263), '`DLV_TRACKING_EVENT`, `DLV_PICKUP_TRACKING_EVENT`'), ((264, 264), '`DLV_COURIER_INTERFACE_LOG`'), ((265, 265), '`DLV_REMOTE_AREA_POSTCODE`'), ((266, 266), '`DLV_COURIER_INTERFACE_LOG`')]:
+    C += [_p2e(f'DC-{_i}', _tg) for _i in range(_r[0], _r[1] + 1)]
+def _chg(no, s):  # 이미 있는 변경 안내에는 덧붙인다
+    e = ' 아래 본문은 당시 기록이다.'
+    CHANGED[no] = (CHANGED[no].replace(e, ' ') if no in CHANGED else '') + s + e
+_chg('DC-21', '2026-12-24 DC-251 A로 바뀜: 환급 기한은 마지막 박스가 아니라 함께 환불하는 상품 가운데 가장 먼저 창고에 도착한 날부터 센다(2차).')
+_chg('DC-58', '2026-12-24 DC-246 A·DC-247 A로 바뀜: 회수 완료는 모든 박스를 세고 예외 처리가 끝난 때다. 환급 기한은 회수 완료가 아니라 박스의 창고 도착 일시에서 센다(2차).')
+_chg('DC-26', '2026-12-24 DC-254 A로 바뀜: 2차부터 도서산간은 고정 3일이 아니라 기본 2일 + 기준표의 지역별 추가 소요일이다. 추가 1일이면 전과 같다.')
+_chg('DC-134', '2026-12-24 DC-263 A로 바뀜: 반영 여부 칸은 판정이 "반영"인지와 늘 같아서 뺐다. 먼저 일어난 이벤트가 늦게 오면 그 운송장의 이벤트를 발생 순서로 다시 판정한다(2차).')
+_chg('DC-213', '2026-12-24 DC-240 A로 바뀜: 기산 구분 칸은 사고 유형으로 정해져 뺐다. 기산 일자는 그대로다.')
+_chg('DC-218', '2026-12-24 DC-237 A로 바뀜: 종결 일시 칸은 상태 변경 일시와 늘 같은 값이라 뺐다. 종결한 사고는 다시 열지 않는다.')
+# 2026-12-25 회수 요청 상품의 완료 규칙 (DC-268, 원문 docs/db/2차구현/질문_회수완료_DC-268.md, 사용자 답은 23번 세션 창)
+def _q25(no, target, fn, sel, ans, ref):
+    import re
+    from q1210 import _split
+    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'docs', 'db', '2차구현', fn), encoding='utf-8').read()
+    ti = re.match(r'# (.+?) \(DC-', s)[1]; b = s[s.index('**무엇을 정하나:**'):s.index('\n## ')]; rec = re.search(r'\*\*([A-D]) \(추천\)\*\*', b)[1]
+    w, opts, r2, rs = _split(re.sub(r'\*\*추천 이유:\*\*', f'**추천 {rec}.**', re.sub(r'^\| \*\*([A-D]) \(추천\)\*\* \|', r'| \1 |', b, flags=re.M))); assert opts and r2 == rec
+    return (no, ti, target, f'경위: 2026-12-25 23번 세션이 배송 2차를 검증하다 찾은 빈 곳. 원문은 `docs/db/2차구현/{fn}`.\n\n[질문 원문]\n' + w, opts, rec, rs, sel, ans + (', 추천안' if sel == rec else ''), ref)
+C.append(_q25('DC-268', '`DLV_PICKUP_REQUEST_ITEM`', '질문_회수완료_DC-268.md', 'A', '"a"',
+  '`CK_DLV_PICKUP_REQUEST_ITEM_COMPLETED`의 "취소 + 접수 = 요청"을 미도착이 있을 때만 보게 바꿈(V56). 컬럼 32개 그대로. 앱 규칙: 다시 접수·취소할 수 있는 수량은 요청 − 취소 − 접수와 요청 − 취소 − 도착 가운데 작은 값이고, '
+  '박스가 회수 실패가 되는 처리에서도 완료할 수 있는지 다시 본다.'))
+_chg('DC-249', '2026-12-25 DC-268 A로 바뀜: 요청한 상품이 다 왔으면 접수 수량을 따지지 않고 완료한다. 덜 왔을 때만 취소 + 접수 = 요청이어야 완료한다.')
