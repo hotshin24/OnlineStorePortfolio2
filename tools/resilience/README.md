@@ -1,0 +1,33 @@
+# 장애·복구·동시성 시험 도구 (14번 세션)
+
+격리 DB `shop-chaos`(3367)에서만 돈다. 모델과 결제사는 가짜이고 유료 호출은 없다. 운영 코드에는 장애를 켜는 기능이 없다: 장애는 모두 앱 바깥에서 넣는다.
+
+```
+bash tools/resilience/chaos.sh up                 # DB, 데모 자료, 회원 68명, 서버까지 준비하고 기준 상태를 저장
+bash tools/resilience/chaos.sh run RACE DUPLICATE # 시나리오마다 기준으로 되돌리고(모든 표 CHECKSUM 대조) 돌린다
+bash tools/resilience/chaos.sh down               # 내가 만든 것만 내림
+```
+`up`과 `run`은 차례표가 14번일 때만 돈다. 결과: `docs/아키텍처고도화/시험결과_14번.jsonl`(한 줄씩), 자세한 자료와 그림 `~/OnlineStorePortfolio2-data/s14/run/`(`report.html`).
+
+| 시나리오 | 무엇 | 계획서 |
+|---|---|---|
+| `RACE` | 마지막 재고 1개에 50명 | F8 |
+| `DUPLICATE` | 같은 주문·결제·승인·웹훅·AI 요청 20개를 동시에 | F7 |
+| `MODEL_DOWN` | 모델이 30초 늦거나 답이 없는 동안 주문~결제 | F1, F3 |
+| `MODEL_ERRORS` | 429, 529, 500의 재시도와 비용 | F2 |
+| `PG_SILENT` | 결제사가 답하지 않음 | F4 |
+| `DB_CUT` | DB 연결 끊김, 멈춤, 지연 | F5 |
+| `RESTART` | 주문·결제·AI가 진행 중일 때 `kill -9` | F6 |
+| `AI_FLOOD` | AI 요청 폭주와 주문 | F9 |
+
+| 파일 | 하는 일 |
+|---|---|
+| `fake_model.py` | 가짜 모델 8497. 5번의 `fake_llm.py`를 복사하고 답 모양만 바꿈 |
+| `fake_pg.py` | 서버 밖 가짜 결제사 8498. 서버를 꺼도 승인 장부가 남는다 |
+| `db_proxy.py` | 앱과 DB 사이의 중계 3368. 끊기, 멈추기, 늦추기. 3367 말고는 거절한다 |
+| `checks.py`, `ai_rules.sql` | 결제사 장부와 DB 대조, 주문·결제·재고·AI 규칙 (5번 것을 옮김) |
+| `scenarios.py`, `shop.py`, `report.py` | 시나리오와 판정, API 호출, 그림 |
+| `thread_compare.py` | 플랫폼 스레드와 가상 스레드 비교. DB 없음 |
+| `test_tools.py` | 자체 시험. Docker 없음: `python3 -B test_tools.py` |
+
+서버는 `backend/src/test/java/com/shop/resilience/ChaosServer`가 실제 앱을 띄우고 모델과 결제사의 주소만 가짜로 바꾼 것이다. DB가 3367·3368이 아니거나 실제 모델 키가 있으면 켜지지 않는다.
