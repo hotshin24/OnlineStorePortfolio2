@@ -321,11 +321,6 @@ public enum ErrorCode {
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
     PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 규칙이 아직 정해지지 않은 처리: 실패 뒤 재접수(DC-267), 섞인 박스의 취소(DC-271)
     PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
-    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음 (2차 회원)
-    SANCTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 제재 입력값이 틀림
-    SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
-    SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
-    MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
     ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
     ACCIDENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 사고 입력값이 틀림
     ACCIDENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음. 문구에 까닭
