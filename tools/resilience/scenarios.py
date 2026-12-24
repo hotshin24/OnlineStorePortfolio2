@@ -1,10 +1,10 @@
 """장애·동시성 시나리오 (구현 IM-1075). chaos.sh가 부른다: scenarios.py <이름> <작업 폴더>
 한 회라도 기준에 못 미치면 FAIL이고, 값은 여러 회 가운데 가장 나쁜 것을 적는다. 기준은 docs/아키텍처고도화/계획서.md 6장과 1번의 24일 답(복구 7분)이며 여기서 바꾸지 않는다"""
-import json, os, re, statistics, subprocess, sys, threading, time, uuid
+import json, os, re, signal, statistics, subprocess, sys, threading, time, traceback, uuid
 from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
 from shop import MODEL, PG, Admin, Client, Order, ask, one, sql, tool, until
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); RESULT = ROOT + '/docs/아키텍처고도화/시험결과_14번.jsonl'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); RESULT = ROOT + '/docs/아키텍처고도화/시험결과_14번.jsonl'; RECORD = os.environ.get('CHAOS_RECORD') or ROOT + '/docs/아키텍처고도화/시험기록_14번.jsonl'
 DEMO = os.environ.get('CHAOS_DEMO') == '1'; ROUNDS = 1 if DEMO else 3      # 시연은 한 번만 보이고 시험결과 파일에 적지 않는다
 BUYERS, AI_USERS = 50, 18           # 실시간 AI 자리 6 + 대기 12 = 18을 모두 채운다
 QUICK = dict(ttft_ms=300, sigma=.2, tok_per_s=1000, out=50, calls=1)
@@ -52,18 +52,40 @@ def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
     if bad_values(values): print('★13번이 받지 못하는 값이 있음:', bad_values(values))      # 잰 것을 잃지 않게 적기는 한다
     row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
-    if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
+    LAST.update(verdict=row['result'], why=note, evidence=row['evidence'])
+    if DEMO: print('시연 결과(결과 파일에는 적지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
 
 
 def bad_values(v):
-    """13번 관제 API가 받는 모양: 30개까지, 이름은 영문과 숫자 50자까지, 값은 숫자나 참·거짓. 어기면 그 줄 전체가 버려진다"""
-    return [f'{len(v)}개'] * (len(v) > 30) + [k for k, x in v.items() if not re.fullmatch('[A-Za-z0-9]{1,50}', k) or not isinstance(x, (int, float)) or x != x]
+    """13번 관제 API가 받는 모양: 30개까지, 이름은 글자로 시작하는 영문과 숫자 50자까지, 값은 숫자나 참·거짓. 어기면 그 줄 전체가 버려진다"""
+    return [f'{len(v)}개'] * (len(v) > 30) + [k for k, x in v.items() if not re.fullmatch('[A-Za-z][A-Za-z0-9]{0,49}', k) or not isinstance(x, (int, float)) or x != x]
+
+
+LAST = {}      # 방금 끝난 회가 남긴 판정. main이 원본 기록에 옮긴다
 
 
 def void(w, block, why):
-    """시험 조건이 만들어지지 않은 회. 결과 파일에는 적지 않고 수를 세어 보고할 때 말한다"""
-    open(w + '/void.jsonl', 'a').write(json.dumps(dict(block=block, at=time.strftime('%Y-%m-%d %H:%M'), commit=open(w + '/commit').read().strip(), why=why), ensure_ascii=False) + '\n'); n = sum(json.loads(x)['block'] == block for x in open(w + '/void.jsonl')); print(f'★무효({block} {n}번째): {why}. 결과 파일에 적지 않음'); return 2
+    """시험 조건이 만들어지지 않은 회. 결과 파일에는 적지 않고 원본 기록에만 남긴다. 제품에 대해 아무것도 말해 주지 않는다"""
+    LAST.update(verdict='VOID', why=why); print(f'★무효({block}): {why}. 결과 파일에 적지 않음'); return 2
+
+
+def record(w, block, seconds, code):
+    """모든 회를 시험기록_14번.jsonl에 한 줄씩: 통과, 실패, 판정 불가, 무효, 중단, 시연. 회차와 까닭, 다시 돌릴 명령을 남긴다. 발표와 관제는 이 파일을 읽지 않는다"""
+    old = [json.loads(x) for x in open(RECORD, encoding='utf-8') if x.strip()] if os.path.exists(RECORD) else []; c = w + '/commit'
+    row = dict(no=sum(x['block'] == block for x in old) + 1, block=block, verdict=LAST.get('verdict', 'VOID'), why=LAST.get('why', '판정을 남기지 못하고 끝남' if code else ''), demo=DEMO, at=time.strftime('%Y-%m-%d %H:%M'), seconds=round(seconds), commit=open(c).read().strip() if os.path.exists(c) else '',
+               rounds=ROUNDS, load1=round(os.getloadavg()[0], 1), evidence=LAST.get('evidence', ''), command=f'bash tools/resilience/chaos.sh {"demo" if DEMO else "run"} {block}')
+    open(RECORD, 'a', encoding='utf-8').write(json.dumps(row, ensure_ascii=False) + '\n'); print(f"원본 기록: {block} {row['no']}회차 {row['verdict']} {row['why']}"); return row
+
+
+def main(block, w):
+    """어떻게 끝나든 원본 기록 한 줄을 남긴다. 중간에 멈춘 것은 제품의 실패가 아니라 무효로 적고 까닭을 남긴다"""
+    def cut(*_): raise SystemExit('시간이 다 되었거나 밖에서 멈춤')
+    signal.signal(signal.SIGTERM, cut); t = time.time(); LAST.clear(); code = 1
+    try: code = ALL[block](w) or 0
+    except BaseException as x: LAST.setdefault('verdict', 'VOID'); LAST.setdefault('why', f'중단: {type(x).__name__} {x}'[:300]); traceback.print_exc()
+    if block != 'prepare' or code: record(w, block, time.time() - t, code)
+    return code
 
 
 def prepare(w):
@@ -413,4 +435,5 @@ def restart_tool(w):
 
 
 ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost)
-if __name__ == '__main__': sys.exit(ALL[sys.argv[1]](sys.argv[2]))
+if __name__ == '__main__' and sys.argv[1] == 'note': LAST.update(why=sys.argv[4]); record(sys.argv[2], sys.argv[3], 0, 1); sys.exit()      # 시나리오가 시작되기 전에 멈춘 회
+if __name__ == '__main__': c = main(sys.argv[1], sys.argv[2]); sys.stdout.flush(); os._exit(c)      # 중단된 때 남은 요청 스레드를 기다리지 않는다
