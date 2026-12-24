@@ -440,8 +440,9 @@
     <select id="findOrderItemIds" resultType="long">
         SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId} ORDER BY ORDER_ITEM_ID
     </select>
-    <select id="findOrderSkuIds" resultType="long">
-        SELECT DISTINCT SKU_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId}
+    <select id="findOrderedLines" resultType="com.shop.product.domain.OrderedLine">
+        SELECT SKU_ID, STYLE_ID, ORDER_QTY AS QTY, LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, STYLE_DISPLAY_CONTENT_HIST_ID
+          FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId} ORDER BY ORDER_ITEM_ID
     </select>
     <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 결제 완료부터 구매 확정 전까지인 회원 주문 상품 수 -->
     <select id="countOpenMemberItems" resultType="int">
