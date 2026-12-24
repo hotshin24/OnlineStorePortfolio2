@@ -1,4 +1,4 @@
--- V29__code_ai.sql: AI 공통코드 그룹 17개, 값 87개, 기존 그룹에 더하는 값 2개. 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
+-- V29__code_ai.sql: AI 공통코드 그룹 17개, 값 92개, 기존 그룹에 더하는 값 2개. 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.
 -- 근거: AI 결정 AI-75~AI-91, 원본 tools/pdfgen/aidb/data.py. 기존 V18~V25·V27은 바꾸지 않는다.
 SET NAMES utf8mb4;
 
@@ -38,7 +38,12 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104767, 1943, 'AI_AGENT', 'PRODUCT_DRAFT', '상품 등록 초안', 'Product Draft', NULL, 70, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
 (104768, 1943, 'AI_AGENT', 'PRICE_REVIEW', '가격 결재', 'Price Review', NULL, 80, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
 (104769, 1943, 'AI_AGENT', 'AD_LABEL_REVIEW', '표시·광고 점검', 'Ad Label Review', NULL, 90, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
-(104770, 1943, 'AI_AGENT', 'VIRTUAL_CUSTOMER', '가상 고객', 'Virtual Customer', NULL, 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29');
+(104770, 1943, 'AI_AGENT', 'VIRTUAL_CUSTOMER', '가상 고객', 'Virtual Customer', NULL, 100, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104850, 1943, 'AI_AGENT', 'VOICE_SHOPPING', '음성 쇼핑·주문', 'Voice Shopping', NULL, 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104851, 1943, 'AI_AGENT', 'IMAGE_PRODUCT_FINDER', '이미지 상품 검색', 'Image Product Finder', NULL, 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104852, 1943, 'AI_AGENT', 'STYLIST', '스타일리스트', 'Stylist', NULL, 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104853, 1943, 'AI_AGENT', 'BUSINESS_SIMULATOR', '경영 시뮬레이터', 'Business Simulator', NULL, 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
+(104854, 1943, 'AI_AGENT', 'OPERATIONS_MEETING', '운영 회의실', 'Operations Meeting', NULL, 150, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29');
 -- AI_AGENT_VERSION_STATUS AI 에이전트 버전 상태
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (104771, 1944, 'AI_AGENT_VERSION_STATUS', 'REGISTERED', '등록', 'Registered', NULL, 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),

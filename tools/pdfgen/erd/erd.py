@@ -47,7 +47,7 @@ _spec = importlib.util.spec_from_file_location('erd_stl', os.path.join(HERE, '..
 STL = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(STL)
 _spec = importlib.util.spec_from_file_location('erd_sou', os.path.join(HERE, '..', 'sou', 'erd_sou.py'))  # 생산·소싱 (2026-12-12 WC-201~WC-265)
 SOU = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SOU)
-_spec = importlib.util.spec_from_file_location('erd_ai', os.path.join(HERE, '..', 'aidb', 'erd_ai.py'))  # AI (2026-12-24 AI-75~AI-95)
+_spec = importlib.util.spec_from_file_location('erd_ai', os.path.join(HERE, '..', 'aidb', 'erd_ai.py'))  # AI (2026-12-24 AI-75~AI-96)
 AID = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(AID)
 
 TODAY = date.today().isoformat()

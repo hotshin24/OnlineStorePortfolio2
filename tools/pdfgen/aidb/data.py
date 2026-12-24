@@ -1,5 +1,5 @@
 # AI 공통 테이블·컬럼 정의 (운영 기반 묶음의 "AI" 부, 접두어 SYS_AI_). 2번 세션.
-# 근거: AI 결정 AI-1~AI-27, AI-75~AI-95 (원문 tools/pdfgen/ai/decision.txt), 명명 NS-116 A.
+# 근거: AI 결정 AI-1~AI-27, AI-75~AI-96 (원문 tools/pdfgen/ai/decision.txt), 명명 NS-116 A.
 # 2026-12-24 사용자 승인: 설정 버전 38, 대화 24, 실행 39, 모델 호출 27, 도구 호출 29칸 (전체 157칸). 칸이나 제약을 바꾸려면 다시 승인을 받는다.
 # 모든 AI 테이블은 공통 컬럼을 포함해 20~40칸이어야 한다 (사용자 지시 2026-12-22, 예외 없음). 끝의 검사가 지킨다.
 # DDL은 V28__sys_ai.sql (ddl/model.py TAIL). 기존 V1~V27은 바꾸지 않는다.
@@ -456,7 +456,9 @@ TABLE_GROUPS = [
 # 코드 값: (코드, 한글, 영문, 설명, 정렬). 실패 사유는 테이블마다 다르다(CODES_BY_TABLE)
 def vals(*v): return [(a, b, c, d, i) for i, (a, b, c, d) in enumerate(v, 1)]
 G = {
- 'AI_AGENT': vals(('OPERATIONS_ASSISTANT', '운영 도우미', 'Operations Assistant', ''), ('DAILY_CHECK_EXPLAINER', '매일 검증 해설', 'Daily Check Explainer', ''), ('DESIGN_DOC', '설계 문서', 'Design Doc', ''), ('SALES_ANALYST', '매출 분석', 'Sales Analyst', ''), ('PRODUCT_FINDER', '상품 찾기', 'Product Finder', ''), ('SIZE_HELPER', '사이즈', 'Size Helper', ''), ('PRODUCT_DRAFT', '상품 등록 초안', 'Product Draft', ''), ('PRICE_REVIEW', '가격 결재', 'Price Review', ''), ('AD_LABEL_REVIEW', '표시·광고 점검', 'Ad Label Review', ''), ('VIRTUAL_CUSTOMER', '가상 고객', 'Virtual Customer', '')),
+ 'AI_AGENT': vals(('OPERATIONS_ASSISTANT', '운영 도우미', 'Operations Assistant', ''), ('DAILY_CHECK_EXPLAINER', '매일 검증 해설', 'Daily Check Explainer', ''), ('DESIGN_DOC', '설계 문서', 'Design Doc', ''), ('SALES_ANALYST', '매출 분석', 'Sales Analyst', ''), ('PRODUCT_FINDER', '상품 찾기', 'Product Finder', ''), ('SIZE_HELPER', '사이즈', 'Size Helper', ''), ('PRODUCT_DRAFT', '상품 등록 초안', 'Product Draft', ''), ('PRICE_REVIEW', '가격 결재', 'Price Review', ''), ('AD_LABEL_REVIEW', '표시·광고 점검', 'Ad Label Review', ''), ('VIRTUAL_CUSTOMER', '가상 고객', 'Virtual Customer', ''),
+  ('VOICE_SHOPPING', '음성 쇼핑·주문', 'Voice Shopping', ''), ('IMAGE_PRODUCT_FINDER', '이미지 상품 검색', 'Image Product Finder', ''), ('STYLIST', '스타일리스트', 'Stylist', ''),
+  ('BUSINESS_SIMULATOR', '경영 시뮬레이터', 'Business Simulator', ''), ('OPERATIONS_MEETING', '운영 회의실', 'Operations Meeting', '')),
  'AI_AGENT_VERSION_STATUS': vals(('REGISTERED', '등록', 'Registered', ''), ('IN_USE', '사용 중', 'In Use', ''), ('ENDED', '사용 종료', 'Ended', '')),
  'AI_USER_TYPE': vals(('MEMBER', '회원', 'Member', ''), ('ADMIN', '관리자', 'Admin', '')),
  'AI_BUDGET_TYPE': vals(('CUSTOMER', '고객', 'Customer', ''), ('ADMIN', '관리자', 'Admin', ''), ('TEST', '시험', 'Test', '')),
@@ -533,10 +535,12 @@ GROUP_NM = {'AI_AGENT': ('AI 에이전트', 'AI Agent'), 'AI_AGENT_VERSION_STATU
 assert list(GROUP_NM) == list(G)
 GID = {g: AI_FIRST_G + i for i, g in enumerate(list(G) + ['AI_POLICY'])}
 _n = iter(range(AI_FIRST_C, AI_LAST_C + 1))
-CODEID = {(g, v[0]): next(_n) for g in G for v in G[g]}
+AGENT_LATE = ['VOICE_SHOPPING', 'IMAGE_PRODUCT_FINDER', 'STYLIST', 'BUSINESS_SIMULATOR', 'OPERATIONS_MEETING']  # 번호를 매긴 뒤 더한 에이전트 (AI-96)
+CODEID = {(g, v[0]): next(_n) for g in G for v in G[g] if not (g == 'AI_AGENT' and v[0] in AGENT_LATE)}
 CODEID.update({('AI_POLICY', r[0]): next(_n) for r in POLICY if r[0] not in POLICY_LATE})
 CODEID.update({(g, v[0]): next(_n) for g in ADDED for v in ADDED[g]})
 CODEID.update({('AI_POLICY', k): next(_n) for k in POLICY_LATE})
+CODEID.update({('AI_AGENT', k): next(_n) for k in AGENT_LATE})
 assert max(GID.values()) <= AI_LAST_G
 
 CONFIRM = [
