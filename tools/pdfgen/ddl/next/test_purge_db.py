@@ -35,5 +35,24 @@ try:
     for i, st in enumerate(P.STEPS):
         e0 = install(m, P.STEPS[:i] + P.STEPS[i + 1:]); r = [sweep(m, x, False) for x in (ids, ids[::-1])]
         say(f'단계 "{st[0]}"를 빼면 탈이 남', not e0 and any(e or len(o) > 1 for o, e in r), (e0, r))
+    install(m, P.STEPS)
+    # V52: 합친 접수의 개인정보, 취소된 회수 요청
+    N = [0]
+    def job(cd):
+        N[0] += 1; o0 = m.run(f"SELECT MIN(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.BATCH_JOB_CD = '{cd}' AND r.CREATED_AT > NOW(6) - INTERVAL 1 HOUR;")[0].strip()
+        o, e = m.run(f"SET NAMES utf8mb4; CALL {cd}_RUN(" + ("'SCHEDULED', NULL, CURDATE(), NULL" if o0 in ('', 'NULL') else f"'RERUN', 7, CURDATE(), {o0}") + ');')
+        r = m.run(f"SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.BATCH_JOB_CD = '{cd}' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
+        return r, e
+    due = lambda i: f"UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY, PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE ORDER_ID = {i};"
+    _o, e = m.run('UPDATE DLV_PICKUP_REQUEST SET ORDER_ID = 2, CURRENT_PICKUP_ID = 1 WHERE PICKUP_REQUEST_ID = 2;' + due(1)); say('합친 접수 준비', not e, e)
+    left = "SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT('요청', PICKUP_REQUEST_ID) x FROM DLV_PICKUP_REQUEST WHERE SENDER_NM IS NOT NULL OR DETAIL_ADDRESS_ENC IS NOT NULL OR SENDER_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR PII_PURGED_AT IS NULL UNION ALL SELECT CONCAT('접수', PICKUP_ID) FROM DLV_PICKUP WHERE SENDER_NM IS NOT NULL OR PICKUP_REQUEST_ENC IS NOT NULL OR PII_PURGED_AT IS NULL) t;"
+    r = job('ORD_PII_PURGE'); o = m.run('SET NAMES utf8mb4;' + left)[0].strip(); say('주문 1의 날: 요청 1만 비우고 합친 접수 1은 기다림', not r[1] and r[0].startswith('SUCCEEDED') and o == '요청2,접수1,접수2,접수3', (r, o))
+    m.run(due(2)); r = job('ORD_PII_PURGE'); o = m.run('SET NAMES utf8mb4;' + left)[0].strip(); say('마지막 주문 2의 날: 접수까지 모두 비움', not r[1] and r[0].startswith('SUCCEEDED') and o == 'NULL', (r, o))
+    cp = lambda i, at, pk: (f"DROP TEMPORARY TABLE IF EXISTS T1; CREATE TEMPORARY TABLE T1 SELECT * FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = 1; UPDATE T1 SET PICKUP_REQUEST_ID = {i}, PICKUP_REQUEST_KEY_VAL = 'T:{i}', PICKUP_REQUEST_STATUS_CD = 'CANCELED',"
+        f" PICKUP_REQUEST_CANCEL_REASON_CD = 'CLAIM_WITHDRAWN', STATUS_CHANGED_AT = {at}, CURRENT_PICKUP_ID = {pk}; INSERT INTO DLV_PICKUP_REQUEST SELECT * FROM T1;"
+        f"INSERT INTO DLV_PICKUP_STATUS_HIST (PICKUP_REQUEST_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, AFTER_STATUS_CD, PICKUP_STATUS_CHANGE_REASON_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ({i}, 0, 'CREATED', 'PICKUP_READY', 'PICKUP_REQUEST_CREATED', NOW(6), 'SYSTEM', 't');")
+    _o, e = m.run(cp(91, 'CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND', 'NULL') + cp(92, 'CURDATE() - INTERVAL 5 YEAR', 'NULL') + cp(93, 'CURDATE() - INTERVAL 6 YEAR', '1')); say('취소된 요청 준비', not e, e)
+    r = job('DLV_CANCELED_REQUEST_PURGE'); o = m.run('SELECT GROUP_CONCAT(PICKUP_REQUEST_ID ORDER BY 1) FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID > 90;')[0].strip()
+    say('5년 지난 것만 지우고, 딱 5년과 접수가 있는 것은 남김', not r[1] and '"deletedPickupRequests": 1' in r[0] and o == '92,93', (r, o))
 finally: V.stop() if hasattr(V, 'stop') else os.system(f'docker rm -fv {V.NAME} >/dev/null 2>&1')
 print('실패', fail); sys.exit(1 if fail else 0)
