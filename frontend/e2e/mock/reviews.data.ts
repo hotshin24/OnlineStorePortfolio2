@@ -1,0 +1,102 @@
+// 상품평 화면의 가짜 응답 자료 (21번). 실제 서버의 답이 아니라 18번 계약 초안
+// (docs/db/2-4차구현/18번_상품평/01_API계약_초안.md, 2026-12-25 81aabe7f, 승인 전)의 모양이다.
+// 계약이 바뀌면 이 파일부터 고친다. 여기로 통과한 시험은 실제 연동이 아니다.
+// [임시] 표시: 계약에 아직 값이나 칸이 적혀 있지 않아 21번이 정해 둔 것. 18번의 답이 오면 맞춘다.
+
+export const summary = {
+  reviewCount: 13, averageRating: 4.6,
+  sizeFeedback: { small: 1, trueToSize: 9, large: 2 }, // 답 12 + 사이즈를 묻지 않은 것 1
+  updatedAt: "2026-12-25T09:50:00",
+};
+export const emptySummary = { reviewCount: 0, averageRating: null, sizeFeedback: { small: 0, trueToSize: 0, large: 0 }, updatedAt: "2026-12-25T09:50:00" };
+
+const row = {
+  reviewId: 9001, writerName: "minji", rating: 5, sizeFeedback: "TRUE_TO_SIZE", colorName: "Black", sizeName: "M", gradeName: "Silver",
+  body: "Fits well on the shoulders and keeps me warm.", edited: false, photos: [] as { mediaId: number; width: number; height: number }[],
+  helpfulCount: 12, sellerReply: null, compensationText: null as string | null, previousGeneration: false, createdAt: "2026-12-20T14:05:00",
+};
+
+/** 첫 쪽 10개. 요약 13개와 목록 12개가 다른 것은 정상이다 (신고 누적 숨김은 별점에는 남고 목록에서는 빠짐, PM-133 A) */
+export const page1 = {
+  totalCount: 12, nextCursor: "c2",
+  items: [
+    { ...row, photos: [{ mediaId: 501, width: 1500, height: 2000 }, { mediaId: 502, width: 2000, height: 1500 }] },
+    { ...row, reviewId: 9002, writerName: "", rating: 4, sizeFeedback: "LARGE", edited: true, helpfulCount: 0 }, // 별명 없음: 보일 이름은 IM-1355의 답 뒤
+    { reviewId: 9003, notice: "TEMPORARY_MEASURE" }, // 권리침해 임시조치: 글과 작성자가 응답에 없음
+    { ...row, reviewId: 9004, body: "아주 긴 글입니다. ".repeat(90).trim() }, // 1,000자 가까이, 한국어 그대로
+    { ...row, reviewId: 9005, previousGeneration: true },
+    { ...row, reviewId: 9006, sizeFeedback: null, sizeName: "FREE" }, // 사이즈를 묻지 않는 상품
+    { ...row, reviewId: 9007, compensationText: "임직원 구매 후기" },
+    { ...row, reviewId: 9008, rating: 1, body: "<b>not bold</b> <script>alert(1)</script>" }, // 글자 그대로 보여야 함
+    { ...row, reviewId: 9009 },
+    { ...row, reviewId: 9010 },
+  ],
+};
+export const page2 = { nextCursor: null, items: [{ ...row, reviewId: 9011 }, { ...row, reviewId: 9012 }] }; // totalCount는 첫 쪽에만
+export const noMatch = { totalCount: 0, nextCursor: null, items: [] };
+
+/** 로그인했을 때만 따로 읽음. 9009는 내 리뷰라 도움돼요와 신고가 없다 */
+export const reactions = {
+  items: [
+    { reviewId: 9001, mine: false, helpfulByMe: true, reportedByMe: false },
+    { reviewId: 9002, mine: false, helpfulByMe: false, reportedByMe: true },
+    { reviewId: 9009, mine: true, helpfulByMe: false, reportedByMe: false },
+  ],
+};
+
+const limits = {
+  bodyMin: 10, bodyMax: 1000, photoMax: 5, photoMaxBytes: 10 * 1024 * 1024, // PM-415, PM-423의 추천값. 답 전
+  requestMaxBytes: 51 * 1024 * 1024, photoTypes: ["image/jpeg", "image/png"],
+};
+export const writable = {
+  nextCursor: null,
+  items: [
+    { orderNo: "20261201-AB12CD", orderItemNo: "20261201-AB12CD-01", productName: "Wool Coat", colorName: "Black", sizeName: "M", imageUrl: null, writableUntil: "2027-03-01T23:59:59", sizeFeedbackRequired: true, limits },
+    { orderNo: "20261201-AB12CD", orderItemNo: "20261201-AB12CD-02", productName: "Loafer Bag", colorName: "Tan", sizeName: "FREE", imageUrl: null, writableUntil: "2027-03-01T23:59:59", sizeFeedbackRequired: false, limits },
+  ],
+};
+
+const mine = {
+  reviewId: 9009, rowVersion: 3, orderNo: "20261110-EF34GH", orderItemNo: "20261110-EF34GH-01", styleNo: "MOCK001", productName: "Wool Coat",
+  colorName: "Black", sizeName: "M", rating: 4, sizeFeedback: "TRUE_TO_SIZE", body: "Warm enough for December.",
+  photos: [] as { mediaId: number; width: number; height: number; status: string; hiddenReason: string | null; marketingUse: boolean }[],
+  status: "PUBLISHED", hiddenReason: null as string | null,
+  objection: { allowed: false, at: null as string | null, result: null as string | null, resultReason: null as string | null },
+  sellerReply: null, editable: true, editableUntil: "2027-02-10T23:59:59", createdAt: "2026-12-01T10:00:00", editedAt: null as string | null,
+};
+const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", hiddenReason: null as string | null, marketingUse: false };
+const hidden = { ...mine, status: "HIDDEN", editable: false };
+
+/** 문서의 "상태마다 보이는 것" 표와 한 줄씩 짝이다 */
+export const myReviews = {
+  published: { ...mine, photos: [photo, { ...photo, mediaId: 602, marketingUse: true }] },
+  periodEnded: { ...mine, editable: false, editableUntil: "2026-12-10T23:59:59" },
+  photoChecking: { ...mine, photos: [{ ...photo, status: "PENDING" }] }, // [임시] 검사 상태가 이 칸에 오는지
+  photoBlocked: { ...mine, photos: [{ ...photo, status: "BLOCKED" }] }, // [임시]
+  photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // [임시] 사진의 objection
+  hiddenByReports: { ...hidden, hiddenReason: "REPORT_ACCUMULATED", objection: { ...mine.objection, allowed: true } },
+  objectionPending: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: null, resultReason: null } },
+  objectionAccepted: { ...mine, objection: { allowed: false, at: "2026-12-22T09:00:00", result: "ACCEPTED", resultReason: null } },
+  objectionRejected: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: "REJECTED", resultReason: "It contains abusive language." } },
+  returned: { ...hidden, hiddenReason: "ORDER_RETURNED" },
+  deliveryReverted: { ...hidden, hiddenReason: "DELIVERY_REVERTED" }, // PM-427 A
+  unknownReason: { ...hidden, hiddenReason: "SOMETHING_NEW" }, // 모르는 사유가 와도 화면이 깨지지 않아야 함
+  deletedByAdmin: { ...hidden, status: "DELETED_BY_ADMIN", hiddenReason: "ADVERTISEMENT" },
+};
+
+/** 오류 답: [HTTP 상태, 본문] */
+export const errors = {
+  alreadyWritten: [409, { code: "REVIEW_ALREADY_WRITTEN", reviewId: 9009 }],
+  periodEnded: [409, { code: "REVIEW_PERIOD_ENDED" }],
+  notWritable: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NO_QTY_LEFT" }], // [임시] reason 값
+  blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], // [임시] 칸 이름
+  photoType: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 1, reason: "TYPE" }],
+  photoTooLarge: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 0, reason: "TOO_LARGE" }],
+  requestTooLarge: [413, { code: "REVIEW_REQUEST_TOO_LARGE" }],
+  changed: [409, { code: "ROW_VERSION_CONFLICT" }],
+  alreadyReported: [409, { code: "REVIEW_ALREADY_REPORTED" }],
+  objectionNotAllowed: [409, { code: "REVIEW_OBJECTION_NOT_ALLOWED" }],
+  notFound: [404, { code: "REVIEW_NOT_FOUND" }],
+  tooMany: [429, {}],
+  server: [500, {}],
+} as const;
