@@ -3,6 +3,7 @@ package com.shop.delivery.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
 import com.shop.delivery.mapper.DeliveryCheckMapper;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -27,9 +28,9 @@ public class DeliveryDailyCheckService {
         this.mapper = mapper;
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.dlv-daily-check:0 40 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.dlv-daily-check:0 40 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(JOB, ctx -> checks.run(ctx, JOB, "배송 매일 검증", RULES, mapper::countCheck, mapper::check, null));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "배송 매일 검증", RULES, mapper::countCheck, mapper::check, null));
     }
 }
