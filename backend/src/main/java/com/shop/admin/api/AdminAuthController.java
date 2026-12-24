@@ -54,7 +54,7 @@ public class AdminAuthController {
     public record PasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(max = 128) String newPassword) {}
 
     public record MeResponse(long adminUserId, String loginId, String adminNm, String adminUserStatusCd, String stage,
-                             List<String> permissions, List<Long> warehouseScopes) {}
+                             List<String> permissions, List<Long> warehouseScopes, boolean superAdmin) {}
 
     @PostMapping("/auth/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest body, HttpServletRequest req, HttpServletResponse res) {
@@ -96,7 +96,7 @@ public class AdminAuthController {
     public MeResponse me(@AuthenticationPrincipal AdminPrincipal p) {
         AdminUserRow u = mapper.findUser(p.adminUserId());
         return new MeResponse(u.adminUserId, u.loginId, u.adminNm, u.adminUserStatusCd, p.stage().name(),
-                authz.permissions(p.adminUserId()), authz.warehouseScopes(p.adminUserId()));
+                authz.permissions(p.adminUserId()), authz.warehouseScopes(p.adminUserId()), authz.isSuperAdmin(p.adminUserId()));
     }
 
     private ResponseCookie sessionCookie(String token) {

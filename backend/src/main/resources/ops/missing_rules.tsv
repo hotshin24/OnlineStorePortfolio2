@@ -1,0 +1,14 @@
+# 1차 자료로 확인할 수 있지만 아직 매일 돌지 않는 규칙 (docs/db/통합검토_2~4차/06_검증규칙_후보_13번.md 나). 늘 미검증으로 보인다.
+# 같은 이름의 규칙이 배치 결과나 설명표에 생기면 이 줄은 저절로 쓰이지 않는다.
+도메인	규칙	맞아야 하는 것
+STOCK	STOCK_LEDGER_SUM	현재고의 수량이 재고 원장을 모두 더한 값과 같음
+PAYMENT	PAYMENT_CANCELED_SUM	결제에 적힌 취소 누계가 완료된 취소 금액의 합과 같음
+PAYMENT	REFUND_PENDING_SUM	처리 중인 환불 금액이 아직 끝나지 않은 취소 금액의 합과 같음
+PAYMENT	REFUND_REQUEST_DONE_SUM	환불 요청의 완료 금액이 그 요청으로 완료된 취소 금액의 합과 같음
+DELIVERY	SHORTAGE_THREE_WAY	결품 한 건마다 재고 해제, 환불 요청, 출고 결품 수량이 서로 같음
+ORDER	RETURN_THREE_WAY	주문 상품의 반품 수량이 완료된 클레임 수량, 재고에 되돌린 수량과 같음
+ORDER	CANCEL_QTY_MATCH	주문 상품의 취소 수량이 결품과 고객 취소로 푼 재고 수량과 같음
+DELIVERY	SHIPPED_LEDGER_MATCH	출고한 수량이 재고 원장의 출고 수량과 같음
+ORDER	ORDER_AMT_SUM	주문 결제 금액이 상품별 금액의 합에 배송비를 더한 값과 같음
+DELIVERY	STATUS_LAST_HIST	출고와 운송장의 지금 상태가 마지막 이력과 같음
+PAYMENT	WAIVED_FEE_REFUND	청약철회 반품에서 덜 돌려준 금액이 0이거나 그 주문에서 한 번 뺀 면제 배송비와 같음
