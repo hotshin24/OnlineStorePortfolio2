@@ -33,7 +33,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 config/menu.ts PAY_PAYMENT also: /refund-requests, /payment-exceptions → menuActive (상세·다른 목록에서도 사이드바 켜짐)
 layout/RequireMenu (PAY_PAYMENT READ 없으면 안내)
 
-PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처리함 (미처리 n)]   목록 3개에만, 상세에는 없음 (IM-575 A)
+PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처리함 (미처리 n)]   목록에만, 상세에는 없음 (IM-575 A)
+  네 번째 탭 [웹훅 검토] /payment-webhooks  결제를 찾지 못한 웹훅을 다시 처리하거나 종결 (관리자 26, IM-904 A)
   useQuery ["paymentExceptions", false] → GET /api/admin/payment-exceptions?includeResolved=false (건수)
 
 /payments  PaymentListPage                                (설계 1쪽 ①~⑩)
@@ -44,7 +45,8 @@ PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처�
 │     label.field 생성 일시 input[type=date]×2 (aria-label 시작일·종료일, 주소가 비면 최근 7일, 최대 92일)
 │     label.field 주문번호 (예: 20261216-2KHP88) · 결제번호 (…001) · 회원번호 (M0000000000)
 │   div.filterRow
-│     select 결제 상태 ▾ 7 · 수단 ▾ · 용도 ▾ · 실패·만료 사유 ▾ 19   (config/codes.ts, 첫 줄 "전체")
+│     select 결제 상태 (환불 포함) ▾ · 승인 결과 ▾ · 수단 ▾ · 용도 ▾ · 실패·만료 사유 ▾ 19   (config/codes.ts, 첫 줄 "전체")
+│       처음에는 승인 결과로만 찾았고, 표에 보이는 상태(취소·환불 포함)로도 찾게 둘로 나눔 (관리자 32, IM-949 B)
 │     div.checks  label.check ☐ 예외 미처리만 (manualOpen) · ☐ 이상 승인만 (abnormal)   (IM-562 A)
 │     button.search "검색" (열람 사유 없으면 막음, 같은 조건이어도 refetch) · button.reset "초기화"
 ├─ p.alert[role=alert] errorText · p.small "오른쪽 위 열람 사유를 고르면 목록을 불러옵니다."
@@ -55,7 +57,8 @@ PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처�
 │     | 취소 누계 | 표시 상태(+ 실패 사유) | 승인 일시 | 표시(예외 미처리·이상 승인 badgeStrong)
 │     tr.clickable onClick → /payments/:paymentNo · 빈 결과 td.empty
 │   Pagination (공용, 50/100)   GET /api/admin/payments?… (BULK_VIEW 1행)
-└─ p.small "같은 주문의 실패·재시도·추가 결제가 모두 행으로 … 접속 기록(대량 조회)"   [엑셀 ⑨는 뒤로]
+└─ p.small "같은 주문의 실패·재시도·추가 결제가 모두 행으로 … 접속 기록(대량 조회)"
+   목록 위 [엑셀] → ExcelExportButton  사유 1~200자, 10,000행까지, 이름·회원 번호 칸 없음 (관리자 17, IM-743 A). 환불 요청 목록도 같음
 
 /payments/:paymentNo  PaymentDetailPage                   (설계 2쪽 ①~⑭ 중 1차)
 ├─ Link.back "← 결제 목록" · h1 결제번호 · span.badge 표시 상태 · 이상 승인 · 예외 미처리
@@ -78,7 +81,7 @@ PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처�
 
 /refund-requests  RefundListPage                         (설계 4쪽 목록)
 ├─ pageHead h1 "결제·환불" · AccessReasonBar · PaymentTabs
-├─ form.filters [aria-label=환불 요청 검색]  요청 일시 ~ · 주문번호 · 상태 ▾ · 보류 사유 ▾ · 환불 기한(이날까지, 미완료만)
+├─ form.filters [aria-label=환불 요청 검색]  요청 일시 ~ · 주문번호 · 회원번호(관리자 32, IM-950 A) · 상태 ▾ · 보류 사유 ▾ · 환불 기한(이날까지, 미완료만)
 ├─ table 환불 요청(Link) | 주문번호 | 사유 | 총액 | PG / 적립금 / 예치금 | 상태 | 기산일·기한 | 요청·완료
 ├─ Pagination   GET /api/admin/refund-requests?…
 └─ p.small "환불 금액은 요청을 만든 쪽(고객 취소·반품, 결품, 이상 승인)이 정하고 여기서는 고치지 않습니다."
@@ -144,7 +147,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <ul class="note">
 <li>tsc·oxlint·vite build, 백엔드 알림·관리자 인증·결제 예외 테스트 43개 통과</li>
 <li>브라우저(headless Chrome): 목록·조건·상세·시도·환불 목록·상세·예외 처리함, 결과 불명 결제 실패로 수동 확정, 실패 취소 재전송 → 완료, 결과 불명 취소 완료 확정 → 완료, 주문 상세 링크 이동, 390px 넘침 없음</li>
-<li>2차라 뺀 것: 대사 불일치·PG 감시·장애 기록, 부가 정보, PG 호출 로그, 엑셀 다운로드(개인정보 다운로드 작업 때)</li>
+<li>2차라 뺀 것: 대사 불일치·PG 감시·장애 기록, 부가 정보, PG 호출 로그, 엑셀 다운로드(관리자 17에서 만듦)</li>
 </ul>
 </div>
 </div>
@@ -164,4 +167,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <div class="pg"></div>
 <h2>실제 화면 3 (모바일 390px)</h2>
 <div class="shots"><div class="shot"><img src="img/admin_03_mobile.png" style="height:150mm">결제 목록 390px</div></div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진(12-16)에는 [웹훅 검토] 탭, "승인 결과" 칸, 엑셀 단추가 없다.</li>
+</ul>
 </body></html>
