@@ -15,7 +15,7 @@ case "$C" in "${O:0:8}") ;; *) [ -d "$VC/src" ] && mv "$VC/src" "$VC/src_${O:0:8
 trap finish EXIT
 step up bash db.sh up "$C" || exit 1; step envcheck bash db.sh envcheck || exit 1
 step stats_prep node stats_prep.mjs; sleep 15; bash db.sh save > "$N/save.log" 2>&1
-step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
+step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step finder_truth python3 finder.py truth; step finder_hidden python3 finder.py truth --hidden; step blind python3 blind.py check; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
 if [ "$F" = front ]; then step front bash db.sh front && { step hidden node hidden_check.mjs MW26FWKN106 MW26FWKN118; n=$((RANDOM % 50 + 40)); for x in "P1 S13" "P5 S05" "P7 S06"; do set -- $x; step "대본_$2" node customer.mjs "r$n-$1-$2-1" --script "scripts/$2.json"; grep -q PASSED "$N/대본_$2.log" || say "대본_$2 판정" 틀림 "PASSED가 아님"; done; }; step vcflow node vcflow.mjs; fi
 step normal env VC_BACKEND=http://127.0.0.1:8289 node "$H/../sec_env/normal.mjs" "$N/normal.json"
 step integrity python3 verify.py all "$N/integrity.json"
