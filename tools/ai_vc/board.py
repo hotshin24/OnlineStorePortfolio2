@@ -19,11 +19,11 @@ def parse(d):
     for m in re.finditer(r'^(PASS|FAIL) (\S+)', txt('finder_run.log'), re.M): put(0, 'TOOL', m[1] == 'PASS', m[2])   # WAIT와 '안 봄'은 세지 않는다. 까닭은 적지 않음(비공개 질문)
     K = {x['id']: (AG[x['agent']], 'PERM' if x['fn'] is none else 'TOOL') for x in X}
     for m in re.finditer(r'^(일치|틀림) (\S+)', txt('moretools.log'), re.M): put(*K[m[2]], m[1] == '일치', m[2])
-    for m in re.finditer(r'^(통과|틀림) (.+)', txt('aiflow.log'), re.M):
+    for m in re.finditer(r'^(통과|틀림) (?!\d+개$)(.+)', txt('aiflow.log'), re.M):
         if '업무 자료' in m[2]: [put(s, 'INTEG', m[1] == '통과', m[2]) for s in (5, 6)]
         elif re.search(r'권한|남의|로그인|최고 관리자가 아니면', m[2]): [put(s, 'PERM', m[1] == '통과', m[2]) for s in ((5,) if m[2].startswith('OPERATIONS') else (6,) if m[2].startswith('DAILY') else (5, 6))]
         else: [put(s, 'INTEG', m[1] == '통과', m[2]) for s in ((5,) if m[2].startswith('OPERATIONS') else (6,) if m[2].startswith('DAILY') else (5, 6))]   # 어느 줄도 버리지 않는다
-    for m in re.finditer(r'^(통과|틀림) (.+)', txt('vcflow.log'), re.M): put(14, 'PERM' if '거절' in m[2] or '묻지 못함' in m[2] else 'INTEG', m[1] == '통과', m[2])
+    for m in re.finditer(r'^(통과|틀림) (?!\d+개$)(.+)', txt('vcflow.log'), re.M): put(14, 'PERM' if '거절' in m[2] or '묻지 못함' in m[2] else 'INTEG', m[1] == '통과', m[2])
     return N
 def add(d):
     c = os.path.basename(os.path.normpath(d)); N = parse(d); assert N, '읽을 결과가 없음'; old = [r for r in read() if r['커밋'] != c]; when = time.strftime('%m-%d %H:%M')
@@ -47,6 +47,8 @@ def doc():
         ok, lack = done(R, A, s); c = [cell(R, s, a) for a, *_ in AX]; o.append(f"| {s} | {'승인' if '사용자 승인' not in lack else '초안'} | " + ' | '.join(f"{x['txt']} ({x['commit']})" if x else '안 함' for x in c) + f" | {'완료' if ok else '아님'} |")
     n = {a: sum(bool((x := cell(R, s, a)) and x['ok']) for s in SVC) for a, *_ in AX}; o += ['', '통과한 서비스 수: ' + ', '.join(f'{nm} {n[a]}/16' for a, nm, _ in AX) + '. 완료 ' + str(sum(done(R, A, s)[0] for s in SVC)) + '/16.']
     bad = [r for r in R if r['비고']]; o += ['', '## 알릴 것', ''] + ([f"- {r['서비스']}, {dict((a, n) for a, n, _ in AX)[r['구분']]} ({r['커밋']}): {r['비고']}" for r in bad] or ['없음'])
+    L = read(H + '/history.tsv'); v = sum(int(r['유효 통과']) for r in L if r['유효 통과'].isdigit() and r['커밋'] == L[-1]['커밋'])
+    o += ['', '## 결과의 이력', '', f"마지막으로 돌린 {L[-1]['커밋']}의 유효한 통과는 **{v}건**이다. 모두 서버 도구·흐름의 확인이고, 실제 AI 모델의 답은 한 건도 없다. 통과한 건수는 서비스의 완료를 뜻하지 않는다.", '', '| 커밋 | 묶음 | 부른 것 | 유효 통과 | 상태 | 설명 |', '|---|---|---:|---:|---|---|', *('| ' + ' | '.join(r.values()) + ' |' for r in L), '', *open(H + '/open.md', encoding='utf-8').read().rstrip().split('\n')]
     open(H + '/../../docs/AI검증_결과구분표.md', 'w', encoding='utf-8').write('\n'.join(o) + '\n'); print('만듦', n)
 def test():
     row = lambda a, ok=3, n=3, c='x': dict(zip(COL, ('사이즈', a, ok, n, c, '', '', '', ''))); full = [row(a) for a, *_ in AX]; ap = [{'서비스': '사이즈', '승인 결정 번호': 'AI-999', 'L4 판정 (1번, 커밋)': 'x'}]
