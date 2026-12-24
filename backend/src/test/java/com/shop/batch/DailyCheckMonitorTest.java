@@ -355,6 +355,52 @@ class DailyCheckMonitorTest {
                 .containsEntry("S", "ABORTED").containsEntry("E", BatchRunner.ABORT_SUMMARY);
     }
 
+    private int lockMinutes(String jobCd) {
+        return jdbc.queryForObject("SELECT EXECUTION_LIMIT_MINUTE_CNT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", Integer.class, jobCd);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다 (BT-3 A, BT-8 A, STB-83)")
+    void progressExtendsLock() {
+        String jobCd = "PAY_MONITOR";
+        int limit = lockMinutes(jobCd);
+        List<Integer> done = new ArrayList<>();
+        BatchRunRow r = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2, 3), String::valueOf, i -> {
+            clock.set(LocalDateTime.now(clock).plusMinutes(limit).minusSeconds(5));
+            if (i == 3) assertThat(runner.run(jobCd, c -> done.add(99))).as("시작한 때부터는 한도를 넘었다").isNull();
+            done.add(i);
+            return BatchRunner.Outcome.SUCCESS;
+        }));
+        assertThat(done).containsExactly(1, 2, 3);
+        assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd)).containsEntry("R", null).containsEntry("L", null);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적지 못한 채 한도가 지나 다른 실행이 넘겨받았으면, 앞 실행은 새 잠금을 늘리거나 풀지 않고 남은 대상을 시작하지 않는다 (STB-83)")
+    void lostLockStops() {
+        String jobCd = "PAY_MONITOR";
+        int limit = lockMinutes(jobCd);
+        List<String> done = new ArrayList<>();
+        List<Map<String, Object>> during = new ArrayList<>();
+        BatchRunRow old = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2), String::valueOf, i -> {
+            done.add("앞" + i);
+            clock.set(LocalDateTime.now(clock).plusMinutes(limit + 1));
+            BatchRunRow next = runner.run(jobCd, c -> {
+                ctx.progress();
+                during.add(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd));
+                assertThat(((Number) during.getFirst().get("R")).longValue()).isEqualTo(c.runId());
+                done.add("뒤");
+            });
+            assertThat(next.batchRunStatusCd).isEqualTo("SUCCEEDED");
+            return BatchRunner.Outcome.SUCCESS;
+        }));
+        assertThat(done).containsExactly("앞1", "뒤");
+        assertThat(during.getFirst().get("L")).isNotNull();
+        assertThat(old.batchRunStatusCd).isEqualTo("ABORTED");
+        assertThat(status(old.batchRunId)).isEqualTo("ABORTED");
+    }
+
     @Test
     @DisplayName("동시성: 감시 두 개를 동시에 돌려도 실행 15는 한 번만 중단되고 같은 사유 알림은 받는 사람마다 1건")
     void concurrentMonitors() throws Exception {

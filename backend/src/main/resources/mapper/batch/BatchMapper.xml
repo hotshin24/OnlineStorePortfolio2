@@ -58,6 +58,13 @@
          WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
     </update>
 
+    <update id="extendLock">
+        UPDATE SYS_BATCH_JOB
+           SET LOCK_EXPIRES_AT = #{expiresAt},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
+    </update>
+
     <update id="updateProgress">
         UPDATE SYS_BATCH_RUN
            SET LAST_PROGRESS_AT = #{lastProgressAt}, TARGET_CNT = #{targetCnt}, SUCCESS_CNT = #{successCnt},

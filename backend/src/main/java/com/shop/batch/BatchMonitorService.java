@@ -134,6 +134,7 @@ public class BatchMonitorService {
     private boolean handle(BatchContext ctx, Finding f, LocalDateTime now) {
         String by = ActorContext.current().id();
         Boolean alerted = tx.execute(s -> {
+            if (f.abortRunId != null) mapper.lockJobRow(f.job.batchJobId);   // 작업 행 → 실행 행 순서
             if (f.abortRunId != null && mapper.abortRun(f.abortRunId, now, BatchRunner.ABORT_SUMMARY, by) == 1) {
                 mapper.releaseLockOfRun(f.job.batchJobId, f.abortRunId, now, by);
                 ctx.count("aborted_runs");
