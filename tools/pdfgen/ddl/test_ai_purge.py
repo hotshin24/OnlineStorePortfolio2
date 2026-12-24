@@ -2,7 +2,7 @@
 # 확인: 경계 날짜, 끝나지 않은 실행, 삭제 순서, 500건 넘는 묶음, 잠긴 행 건너뛰기와 재실행, 지우는 동안 들어온 질문, 정책값이 잘못됐을 때 아무것도 지우지 않음.
 #       [5] 30일 뒤 남은 행에서 회원 번호·주문번호·요청 키를 값으로 찾아 0건인지(고객·관리자·탈퇴 회원), 시각이 날짜로 줄었는지, 비용 합계가 같은지. 날짜를 옮긴 시험이라 30일을 실제로 기다린 것은 아니다.
 # 사용: python3 tools/pdfgen/ddl/test_ai_purge.py   (약 1~2분, 실패가 있으면 종료 코드 1)
-import glob, json, os, re, subprocess, sys, time
+import glob, html, json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 import verify as V
@@ -86,7 +86,7 @@ try:
     r = event(f"'RERUN', 7, CURDATE(), {r['id']}"); print('   ', r); ok('재실행이 남은 본문을 비움', r['st'] == 'SUCCEEDED' and not body(4) and body(50), r)
     # 호출 행이 오래 잠겨 있으면 1단계(내용 비우기)와 2단계(지우기)가 각각 그 묶음을 되돌린다. 남은 것 3 = 비울 실행, 지울 실행, 회원이 남은 대화
     clean(); q(conv_(1, f'{CUT} - INTERVAL 1 DAY') + run_(1, 1, f'{CUT} - INTERVAL 3 DAY') + calls_(1, 10) + 'SET GLOBAL innodb_lock_wait_timeout=2;')
-    h = go(bg('START TRANSACTION; SELECT 1 FROM SYS_AI_MODEL_CALL WHERE AI_MODEL_CALL_ID=10 FOR UPDATE; DO SLEEP(7); COMMIT;')); time.sleep(1)
+    h = go(bg('START TRANSACTION; SELECT 1 FROM SYS_AI_MODEL_CALL WHERE AI_MODEL_CALL_ID=10 FOR UPDATE; DO SLEEP(15); COMMIT;')); time.sleep(1)
     r = event(); h.communicate(); print('   ', r)
     ok('호출 행 잠금 대기: 묶음을 되돌려 반쪽 삭제가 없음', r['st'] == 'PARTIALLY_FAILED' and r['j']['lockTimeoutBatches'] == 2 and r['j']['remainingCnt'] == 3 and body(1) and has(1) and one('SELECT COUNT(*) FROM SYS_AI_TOOL_CALL;') == 1 and one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL;') == 2, r)
 
@@ -117,7 +117,13 @@ try:
       + person(9, 3, 40, '09:09:09.9') + person(10, None, 34, '08:08:08', st='RUNNING')             # V31이 이미 본문만 비운 행, 끝나지 않은 실행
       + "UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL,ANSWER_ENC=NULL,REQUEST_CONTENT_HASH=NULL,HASH_KEY_VER=NULL,PII_PURGED_AT=NOW(6) WHERE AI_RUN_ID=9;")
     cost = lambda: q("SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT_WS('/',d,b,COUNT(*),SUM(c)) x FROM (SELECT DATE(ACCEPTED_AT) d, AI_BUDGET_TYPE_CD b, ACTUAL_COST_AMT c FROM SYS_AI_RUN) y GROUP BY d,b) z;")
+    # 앱의 매일 검증 규칙(AI_CONTENT_OVERDUE)을 매퍼에서 그대로 꺼내 쓴다: 정리와 검증이 '남았다'를 같은 뜻으로 보는지
+    xml = open(os.path.join(ROOT, 'backend/src/main/resources/mapper/ai/AiCheckMapper.xml'), encoding='utf-8').read()
+    rule = html.unescape(re.search(r"rule == 'AI_CONTENT_OVERDUE'\">(.*?)</when>", xml, re.S)[1]).replace('#{today}', 'CURDATE()')
+    overdue = lambda: set(q(f'SELECT GROUP_CONCAT(ID ORDER BY ID) FROM ({rule}) z;').split(','))
+    o0 = overdue(); ok('정리 전에는 매일 검증이 지난 행을 찾음', {'5', '7', '8', '9', '10', 'C3'} <= o0 and not o0 & {'3', '4', '6', 'C2'}, o0)
     c0 = cost(); r = event(); print('   ', r)
+    ok('정리한 뒤 매일 검증에 남는 것은 끝나지 않은 실행 하나뿐', overdue() == {'10'}, overdue())
     def dump(runs, convs=''):
         out = ''
         for t in AI:
