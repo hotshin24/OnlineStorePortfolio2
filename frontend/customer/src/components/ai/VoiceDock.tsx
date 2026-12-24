@@ -227,7 +227,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     setListening(true);
     const rest = () => {
       clearTimeout(silence.current);
-      silence.current = setTimeout(micOff, SILENCE_MS);
+      // 인식기가 오류도 결과도 주지 않는 때가 실제로 있다(Chrome 159에서 봄). 말없이 꺼지지 않게 알린다
+      silence.current = setTimeout(() => (micOff(), setInterim(""), setError(ERRORS["no-speech"])), SILENCE_MS);
     };
     rest();
     off.current = listen("ko-KR", {

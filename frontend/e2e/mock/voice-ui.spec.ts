@@ -200,3 +200,24 @@ test("음성을 못 쓰는 브라우저: 까닭을 알리고 글로 같은 일�
   await dock(page).getByRole("button", { name: "End", exact: true }).click();
   await expect(dock(page)).toHaveCount(0);
 });
+
+test("인식기가 아무 답도 주지 않으면 15초 뒤 마이크를 끄고 까닭을 알리며, 글로 이어 할 수 있다", async ({ page }) => {
+  await page.clock.install();
+  await memberSession(page);
+  await voice(page);
+  const log = await fakeAi(page, "members", [ok({ text: "찾았습니다." })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  await dock(page).getByRole("button", { name: "Start listening" }).click();
+  expect(await micOn(page)).toBe(1);
+  await page.clock.runFor(14_000);
+  expect(await micOn(page)).toBe(1);
+  await page.clock.runFor(1_500);
+  expect(await micOn(page)).toBe(0);
+  await expect(dock(page).getByRole("alert")).toContainText("We didn't hear anything.");
+  expect(log.starts).toHaveLength(0);                      // 들은 말이 없으면 AI를 부르지 않음
+  await dock(page).getByRole("textbox", { name: "Your request" }).fill("가방");
+  await page.keyboard.press("Enter");
+  await expect(dock(page).getByText("We didn't hear anything.")).toHaveCount(0);
+  await expect.poll(() => log.starts.length).toBe(1);
+});
