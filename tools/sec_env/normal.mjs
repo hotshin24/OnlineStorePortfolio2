@@ -4,6 +4,7 @@ import fs from "node:fs"; import { randomBytes, randomUUID } from "node:crypto";
 const CHECKED = "아직 실제로 돌려 확인하지 않음 (2026-12-24)"; const DOC = process.argv[2] === "--doc", R = { "X-Access-Reason": "ORDER_DELIVERY" }, K = () => ({ "Idempotency-Key": randomUUID() });
 if (!DOC && !/:(8299|8289)$/.test(BACKEND)) throw new Error("시험 환경(8299, 8289)이 아님");
 // [묶음, 누가, 무엇을, 기대 상태, 기대 코드, 근거, 실행(c) → 응답]. 받아들이는 값이 둘이면 배열
+const JEJU = { postalCode: "63309", roadAddr: "제주 제주시 첨단로 242", lotNumberAddr: "제주 제주시 영평동 2181", legalDongCd: "5011013700" };
 const T = [
   ["주문", "회원 A", "자기 주문 상세를 봄", 200, null, "-", (c) => c.a.raw("GET", `/api/members/orders/${c.oa}`)],
   ["주문", "회원 B", "A의 주문 상세를 봄. 없는 번호와 같은 답", 404, "ORDER_NOT_FOUND", "남의 주문과 없는 주문을 구분하지 않음", (c) => c.b.raw("GET", `/api/members/orders/${c.oa}`)],
@@ -18,6 +19,8 @@ const T = [
   ["주문", "회원 A", "같은 요청 키로 내용이 다른 주문을 보냄", 409, "ORDER_REQUEST_KEY_REUSED", "주문 OC-66 B", (c) => c.a.raw("POST", "/api/members/orders", { ...c.body, items: [{ ...c.body.items[0], qty: 2 }] }, { "Idempotency-Key": c.okey })],
   ["주문", "회원 A", "같은 요청 키로 같은 주문을 다시 보냄. 새 주문이 생기지 않음", 200, null, "IM-51 A", (c) => c.a.raw("POST", "/api/members/orders", c.body, { "Idempotency-Key": c.okey })],
   ["결제", "바깥", "거짓 결제 웹훅을 보냄. 받기만 하고 결제 결과는 PG에 물어 정함", 200, null, "IM-78 A", (c) => new Session().raw("POST", "/api/pg/webhooks/TOSS_PAYMENTS", { eventType: "PAYMENT_STATUS_CHANGED", data: { paymentKey: "X", orderId: c.pay, status: "CANCELED" } })],
+  ["주문", "회원 A", "제주로 보내는 주문을 함", 409, "DELIVERY_AREA_NOT_SUPPORTED", "IM-993", (c) => c.a.raw("POST", "/api/members/orders", { ...c.body, address: { ...c.body.address, ...JEJU } }, K())],
+  ["주문", "회원 A", "울릉으로 보내면서 우편번호와 법정동 코드는 서울 것을 보냄", 409, "DELIVERY_AREA_NOT_SUPPORTED", "셋 가운데 하나라도 걸리면 거절 (IM-993)", (c) => c.a.raw("POST", "/api/members/orders", { ...c.body, address: { ...c.body.address, roadAddr: "경북 울릉군 울릉읍 도동길 1", lotNumberAddr: "" } }, K())],
   ["배송지", "회원 B", "A의 배송지를 봄", 404, "DELIVERY_ADDRESS_NOT_FOUND", "IM-955 A", (c) => c.b.raw("GET", `/api/members/me/addresses/${c.addr}`)],
   ["배송지", "회원 B", "A의 배송지를 지움", 404, "DELIVERY_ADDRESS_NOT_FOUND", "IM-955 A", (c) => c.b.raw("DELETE", `/api/members/me/addresses/${c.addr}`)],
   ["관리자", "회원 A의 토큰", "관리자 주문 목록을 봄", [401, 403], null, "관리자는 따로 로그인", (c) => c.a.raw("GET", "/api/admin/orders", undefined, R)],
@@ -32,7 +35,7 @@ const T = [
   ["관리자", "상품 담당", "회원 개인정보를 내려받음", 403, "ADMIN_PERMISSION_DENIED", "최고 관리자만 (AD-43 A)", (c) => c.kim.raw("POST", "/api/admin/members/download", {}, R)],
 ];
 // 이 시험으로 만든 자료가 아니라 처음부터 그런 것
-const KNOWN = [["데모 재고 1행의 예약·할당이 확보와 다름", "대사 화면 시연용으로 일부러 넣음. 불변식 확인에서 2개 항목이 1건씩 나옴"], ["제주·울릉 밖의 섬 주소로 주문됨", "사용자 답 대기(STB-47). 제주와 울릉은 여기에 들지 않는다: 서버가 막는 코드가 기준 커밋에 있으면 거절이 정상이고 주문되면 결함"], ["판매 중지한 니트 2개가 고객 화면에 없음", "사용자 결정"], ["AI 답의 내용이 질문과 맞지 않음", "가짜 모델이라 질문을 이해하지 않음"]];
+const KNOWN = [["데모 재고 1행의 예약·할당이 확보와 다름", "대사 화면 시연용으로 일부러 넣음. 불변식 확인에서 2개 항목이 1건씩 나옴"], ["제주·울릉 밖의 섬 주소로 주문됨", "사용자 답 대기(STB-47). 제주와 울릉은 여기에 들지 않는다. 주문되면 결함이다(위 표)"], ["판매 중지한 니트 2개가 고객 화면에 없음", "사용자 결정"], ["AI 답의 내용이 질문과 맞지 않음", "가짜 모델이라 질문을 이해하지 않음"]];
 // 시험 환경이라 그렇게 보이지만, 운영에서도 그러면 결함인 것. 검증자가 기본값을 코드와 설정 파일로 직접 확인한다
 const DEFAULTS = [["쿠키에 Secure가 없음", "이 환경은 http라 SHOP_ADMIN_COOKIE_SECURE, SHOP_MEMBER_COOKIE_SECURE를 false로 준다", "값을 주지 않았을 때도 Secure가 없으면 결함", "application.yml의 cookie-secure 두 곳, AuthCookieSettings"], ["DB 저장 암호화 꺼짐", "이 환경의 컨테이너는 db/keyring을 붙이지 않는다", "compose.yaml로 띄운 DB에서도 꺼져 있으면 결함", "compose.yaml, db/keyring/"], ["정기 배치 꺼짐", "실행 명령에서 끔", "기본 설정에서 꺼져 파기와 검증이 돌지 않으면 결함", "application.yml의 batch.scheduling, BatchScheduling"], ["2차 인증 번호를 돌려주는 경로, 본인인증·소셜 로그인 데모", "외부 업체가 모두 가짜인 환경", "**지금은 업체 설정의 기본값이 가짜(fake, demo)라 설정을 바꾸지 않고 배포하면 열린다. 알려진 결함(STB-48)이고 고치는 중. 기준 커밋에 수정이 들어가면 설정 없이는 서버가 시작을 거절해야 정상. 심각도는 검증자가 판단한다**", "application.yml의 client 5곳, FakeAdminMfaDemoController, FakeIdentityDemoController, DemoSocialController"]];
 const md = () => ["# 정상 업무 기준 (독립 보안 검증용, 4번 세션)", "", "`tools/sec_env/normal.mjs --doc`이 만든다. 아래와 같이 동작하면 정상이다. 다르게 동작하면 결함 후보다. 여기에 없는 것이 안전하다는 뜻은 아니다. AI 서비스의 개별 기능은 사용자 승인 전 초안이라 넣지 않았다.", "", `확인: ${CHECKED}`, "", "| 묶음 | 누가 | 무엇을 하면 | 응답 | 코드 | 근거 |", "|---|---|---|---|---|---|", ...T.map((t) => `| ${t[0]} | ${t[1]} | ${t[2]} | ${[].concat(t[3]).join(" 또는 ")} | ${t[4] ?? "-"} | ${t[5]} |`), "", "## 결함으로 세지 않는 것", "", "| 보이는 것 | 까닭 |", "|---|---|", ...KNOWN.map((k) => `| ${k[0]} | ${k[1]} |`), "", "## 시험 환경의 설정에서만 정상인 것", "", "아래를 이 환경에서 보았다는 것만으로는 결함이 아니다. **운영 기본값(설정을 주지 않았을 때)에서도 그러면 결함이다.** 코드와 설정 파일로 기본값을 확인한다.", "", "| 보이는 것 | 이 환경에서의 까닭 | 결함이 되는 때 | 확인할 곳 |", "|---|---|---|---|", ...DEFAULTS.map((k) => `| ${k.join(" | ")} |`), "", "업무 자료가 맞는지는 불변식 11개(`tools/ai_vc/verify.py`)로 본다: 재고 음수, 예약·할당과 확보, 재고와 원장, 승인 결제 2건, 승인 금액, 결제 없는 완료 주문, 취소 주문의 확보, 출고 요청 누락, 취소·반품 수량, 환불 초과, 통계에 섞인 시험 주문. 시험 앞뒤로 재서 늘었으면 결함이다.", ""].join("\n");
