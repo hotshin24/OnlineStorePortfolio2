@@ -33,6 +33,14 @@ class PickupItemTallyTest {
     }
 
     @Test
+    @DisplayName("DC-271 A: 철회한 상품은 함께 담기로 한 박스에 남아 있어도 접수 0이고, 들어 있으면 도착이 아니라 더 온 상품이다")
+    void withdrawnInSharedBox() {
+        assertThat(tally(1, 1, true, false, List.of(notCounted(1)))).isEqualTo(new Result(State.CANCELED, 0, 0, 0, 0, 0, 0));
+        assertThat(tally(1, 1, true, false, List.of(counted(1, 1, 0, 0, 0)))).isEqualTo(new Result(State.CANCELED, 0, 0, 0, 1, 0, 0));
+        assertThat(tally(1, 1, true, false, List.of(counted(1, 0, 0, 1, 0)))).isEqualTo(new Result(State.CANCELED, 0, 0, 0, 0, 0, 0));
+    }
+
+    @Test
     @DisplayName("한 박스만 세었으면 회수 중, 부족 원인을 나누기 전이면 예외 확인 중, 나누면 완료")
     void shortage() {
         assertThat(tally(3, 0, true, false, List.of(counted(2, 2, 0, 0, 0), notCounted(1))).state()).isEqualTo(State.COLLECTING);

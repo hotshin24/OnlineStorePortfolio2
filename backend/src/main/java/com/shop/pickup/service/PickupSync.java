@@ -51,8 +51,22 @@ class PickupSync {
         // 끝난 회수는 뒤늦게 온 박스가 있어도 그대로 둔다. 그런 박스는 부르는 쪽이 예외 처리함에 올린다
         List<Request> open = k.requests.values().stream().filter(r -> !r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") && !r.pickupRequestStatusCd.equals("CANCELED")).toList();
         open.forEach(r -> k.itemsOf(r.pickupRequestId).forEach(i -> item(k, i, now)));
+        k.requests.values().stream().filter(r -> r.pickupRequestStatusCd.equals("CANCELED")).forEach(r -> withdrawn(k, r, now));
         k.pickups.values().forEach(p -> pickup(k, p, now, cause));
         open.forEach(r -> request(k, r, now, cause));
+    }
+
+    /** 철회한 반품의 상품이 함께 담은 박스에 들어 있으면 정상 반품으로 세지 않고 예외 처리함에 올린다 (DC-271 A) */
+    private void withdrawn(Locked k, Request r, LocalDateTime now) {
+        List<Item> items = k.itemsOf(r.pickupRequestId);
+        boolean before = items.stream().anyMatch(PickupSync::excessOpen);
+        items.forEach(i -> item(k, i, now));
+        if (!before && items.stream().anyMatch(PickupSync::excessOpen)) flag(r, "OTHER", now);
+        if (r.dirty) write(r);
+    }
+
+    static boolean excessOpen(Item i) {
+        return i.excessArrivedQty > 0 && i.excessHandlingCd == null;
     }
 
     private void item(Locked k, Item i, LocalDateTime now) {
@@ -65,7 +79,7 @@ class PickupSync {
             PickupWaybillState s = Locked.state(w);
             boolean live = Locked.live(w);
             boxes.add(new PickupItemTally.Box(live, l.bookedQty, l.countedQty, l.courierLostQty, l.notPackedQty, l.otherBoxQty, l.courierDamagedQty, l.differenceResolvedAt != null));
-            if (live && s != PickupWaybillState.ISSUED) pickedUp += l.bookedQty;
+            if (live && s != PickupWaybillState.ISSUED && i.canceledQty < i.requestQty) pickedUp += l.bookedQty;
             if (live && l.countedQty != null && l.countedQty > 0 && w.deliveredAt != null) {
                 if (first == null || w.deliveredAt.isBefore(first)) first = w.deliveredAt;
                 if (last == null || w.deliveredAt.isAfter(last)) last = w.deliveredAt;

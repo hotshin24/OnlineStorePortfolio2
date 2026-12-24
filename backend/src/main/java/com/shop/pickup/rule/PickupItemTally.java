@@ -50,7 +50,8 @@ public final class PickupItemTally {
     public static Result tally(int requestedQty, int canceledQty, boolean started, boolean excessHandled, List<Box> boxes) {
         if (requestedQty < 1 || canceledQty < 0 || canceledQty > requestedQty) throw new IllegalArgumentException("요청·취소 수량이 맞지 않는다");
         List<Box> live = boxes.stream().filter(Box::live).toList();
-        int booked = live.stream().mapToInt(Box::bookedQty).sum();
+        // 모두 취소한 상품은 다른 반품과 함께 담은 박스에 남아 있어도 접수 수량에서 뺀다 (DC-271 A). 그 박스에 들어 있으면 더 온 상품이다
+        int booked = canceledQty == requestedQty ? 0 : live.stream().mapToInt(Box::bookedQty).sum();
         if (canceledQty + booked > requestedQty) throw new IllegalArgumentException("취소와 접수의 합이 요청 수량보다 많다");
         int counted = live.stream().filter(b -> b.countedQty() != null).mapToInt(Box::countedQty).sum();
         int need = requestedQty - canceledQty;
