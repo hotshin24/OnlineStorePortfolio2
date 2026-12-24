@@ -1,5 +1,6 @@
 package com.shop.notification.service;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.common.vendor.ExternalVendors;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.crypto.FieldCipher;
@@ -131,7 +132,7 @@ public class NotificationSender {
         try {
             call(new Claim(id, lockExpiresAt), mapper.findSend(id), recipient, vars, false);
         } catch (RuntimeException e) {
-            log.warn("바로 보내는 알림 {} 결과 반영 실패", id, e);
+            log.warn("바로 보내는 알림 {} 결과 반영 실패", id, DbErrors.forLog(e));
         }
     }
 
@@ -260,7 +261,7 @@ public class NotificationSender {
             nested.executeWithoutResult(s -> applier(cur).apply(cur, at));
             cur.businessAppliedAt = now();
         } catch (RuntimeException e) {
-            log.warn("알림 발송 {} 업무 반영 실패, 다시 처리 배치가 처리", cur.notificationSendId, e);
+            log.warn("알림 발송 {} 업무 반영 실패, 다시 처리 배치가 처리", cur.notificationSendId, DbErrors.forLog(e));
         }
     }
 

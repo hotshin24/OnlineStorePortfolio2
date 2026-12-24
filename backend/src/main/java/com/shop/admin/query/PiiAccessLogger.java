@@ -1,5 +1,6 @@
 package com.shop.admin.query;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.admin.domain.AccessLogRow;
 import com.shop.admin.service.AccessLogWriter;
 import com.shop.common.web.BusinessException;
@@ -100,7 +101,7 @@ public class PiiAccessLogger {
         try {
             write.run();
         } catch (RuntimeException e) {
-            log.error("개인정보 접속 기록 실패 (관리자 {}, {} {})", adminUserId, type, screen, e);
+            log.error("개인정보 접속 기록 실패 (관리자 {}, {} {})", adminUserId, type, screen, DbErrors.forLog(e));
             throw new BusinessException(ErrorCode.ACCESS_LOG_FAILED, "접속 기록을 남기지 못해 조회하지 않았습니다.");
         }
     }

@@ -40,11 +40,28 @@ class ErrorResponseTest {
         @GetMapping("/test/lock-wait")
         void lockWait() { throw new org.springframework.dao.CannotAcquireLockException("Lock wait timeout exceeded"); }
 
+        @GetMapping("/test/duplicate")
+        void duplicate() { throw duplicated(); }
+
         @GetMapping("/test/check")
         void check() {
             throw new DataIntegrityViolationException("x",
                     new SQLIntegrityConstraintViolationException("Check constraint 'CK_ORD_ORDER_PAYMENT_AMT' is violated."));
         }
+    }
+
+    static org.springframework.dao.DuplicateKeyException duplicated() {
+        return new org.springframework.dao.DuplicateKeyException("PreparedStatement; Duplicate entry '하늘고래77'",
+                new SQLIntegrityConstraintViolationException("Duplicate entry '하늘고래77' for key 'MBR_MEMBER.UK_MBR_MEMBER_NICKNAME'", "23000", 1062));
+    }
+
+    @Test
+    @DisplayName("겹친 값은 응답에도 로그에도 남지 않고 제약 이름과 오류 번호만 남는다 (구현 IM-1021)")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void duplicateValueIsNotLogged(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
+        String body = mvc.perform(get("/test/duplicate")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.constraint").value("UK_MBR_MEMBER_NICKNAME")).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(body + out.getAll()).doesNotContain("하늘고래77").contains("UK_MBR_MEMBER_NICKNAME (1062)");
     }
 
     @Test

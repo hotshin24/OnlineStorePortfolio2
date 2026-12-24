@@ -455,6 +455,32 @@ class ShortageReshipTest {
     }
 
     @Test
+    @DisplayName("재발송 출고의 피킹 결품은 409: 원래 출고에 남은 확보·주문 상품·환불이 그대로다. 원래 주문 출고의 결품은 전과 같이 받는다 (STB-54, IM-1029)")
+    void reshipShortageRefused() {
+        Shipped s = shipped(3, 2);   // 1벌은 원래 출고 요청에 남아 확보가 살아 있다
+        long w = s.waybillIds().getFirst();
+        clock.set(NOW.plusDays(1));
+        deliver(w, NOW.plusDays(1).minusHours(1));
+        confirmLine(w, s.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
+        long rri = reship(w, s.requestItemId(), 1).shipmentRequestItemIds().getFirst();
+        String own = "SELECT STOCK_COMMITMENT_STATUS_CD, REMAINING_COMMITTED_QTY, RELEASED_QTY FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?";
+        Map<String, Object> commitment = jdbc.queryForMap(own, s.orderItemId()), stock = stock1(), item = item(s.orderItemId());
+        assertThat(commitment).containsEntry("REMAINING_COMMITTED_QTY", 1);
+        code(() -> asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSHORT1")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        assertThat(jdbc.queryForMap(own, s.orderItemId())).isEqualTo(commitment);
+        assertThat(stock1()).isEqualTo(stock);
+        assertThat(item(s.orderItemId())).isEqualTo(item);
+        assertThat(refunds(s.orderId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Integer.class, rri)).isZero();
+
+        assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, "ORDERSHORT01")).done()).isTrue();
+        assertThat(jdbc.queryForMap(own, s.orderItemId())).containsEntry("REMAINING_COMMITTED_QTY", 0).containsEntry("RELEASED_QTY", 1);
+        assertThat(refunds(s.orderId())).isEqualTo(1);
+    }
+
+    private int refunds(long orderId) { return jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId); }
+
+    @Test
     @DisplayName("재발송 거절: 운송 중 일부 분실 줄은 사고 재발송(2차)이라 400, 확정 전 줄은 409")
     void reshipRejects() {
         Shipped s = deliveredTwo();

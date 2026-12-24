@@ -9,17 +9,24 @@ import com.shop.batch.admin.BatchViews.RunView;
 import com.shop.common.code.CodeCache;
 import com.shop.common.web.BusinessException;
 import com.shop.inventory.domain.StockExceptionView;
+import com.shop.inventory.service.InventoryReconService;
 import com.shop.inventory.service.StockExceptionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.shop.ai.agent.OperationsTools.MAX_ROWS;
 import static com.shop.ai.agent.OperationsTools.limit;
@@ -32,6 +39,9 @@ public class BatchTools {
     static final String NO_MEANING = "설명이 준비되지 않았습니다";
     private static final Set<String> RUN_STATUS = Set.of("RUNNING", "SUCCEEDED", "PARTIALLY_FAILED", "FAILED", "ABORTED", "SKIPPED");
     private static final Set<String> EXCEPTION_STATUS = Set.of("CHECKING", "ADJUSTED", "NO_ADJUSTMENT", "RESOLVED");
+    static final Map<String, Set<String>> RULES = rules();
+    /** 재고 대사의 종류. 대사 서비스의 목록과 같은지 시험한다 */
+    static final Set<String> RECON_TYPES = RULES.get("재고 예외").stream().filter(t -> t.startsWith("INTERNAL_RECONCILIATION_")).collect(Collectors.toSet());
     /** 1차에 생기는 유형 */
     private static final Set<String> EXCEPTION_TYPE = Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER",
             "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN");
@@ -74,8 +84,23 @@ public class BatchTools {
         return m.length() <= 300 ? m : m.substring(0, 300);
     }
 
+    private Map<String, Object> found(String cd, long cnt) {
+        Guide g = guides.get(cd);
+        return row("ruleCd", cd, "count", cnt, "meaning", g == null ? NO_MEANING : g.meaning(), "screen", g == null ? null : g.screen());
+    }
+
+    /** 작업마다 돌아야 하는 규칙. 결과에 없으면 돌지 않은 것이다 */
+    private static Map<String, Set<String>> rules() {
+        try (InputStream in = BatchTools.class.getResourceAsStream("/ai/rule_guide.tsv")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().skip(1).filter(l -> !l.isBlank()).map(l -> l.split("\t", -1))
+                    .collect(Collectors.groupingBy(c -> c[0], Collectors.mapping(c -> c[1], Collectors.toSet())));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     private AiTool run() {
-        return new AiTool("batch_run", "배치 실행 하나. summary가 실행 결과이고, rows는 매일 검증에서 위반이 나온 규칙과 건수, 규칙의 뜻(meaning), 확인할 화면(screen)", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
+        return new AiTool("batch_run", "배치 실행 하나. summary가 실행 결과이고, rows는 매일 검증에서 위반이 나온 규칙이나 재고 대사가 찾은 차이와 건수, 규칙의 뜻(meaning), 확인할 화면(screen)", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
                 "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "checkedRuleCnt", "ruleCd", "count", "meaning", "screen"), 100, c -> {
             RunView r;
             try {
@@ -85,16 +110,42 @@ public class BatchTools {
             }
             Map<String, Object> m = view(r, jobNames().get(r.jobCd));
             List<Map<String, Object>> rules = new ArrayList<>();
-            int checked = 0;
-            for (JsonNode n : r.resultSummaryJson == null ? JSON.createArrayNode() : JSON.readTree(r.resultSummaryJson).path("checks")) {
-                checked++;
-                long cnt = n.path("violations").asLong();
-                if (cnt == 0) continue;
-                Guide g = guides.get(n.path("rule").asString());
-                rules.add(row("ruleCd", n.path("rule").asString(), "count", cnt, "meaning", g == null ? NO_MEANING : g.meaning(), "screen", g == null ? null : g.screen()));
+            JsonNode result = r.resultSummaryJson == null ? JSON.createObjectNode() : JSON.readTree(r.resultSummaryJson);
+            Set<String> ran = new HashSet<>();
+            for (JsonNode n : result.path("checks")) {
+                ran.add(n.path("rule").asString());
+                if (n.path("violations").asLong() > 0) rules.add(found(n.path("rule").asString(), n.path("violations").asLong()));
             }
-            m.put("checkedRuleCnt", checked);
-            return new Rows(rules, rules.size(), m, row("runId", r.batchRunId, "note", checked == 0 ? "규칙을 검사하는 작업이 아니거나 검사 결과가 남지 않았다." : "rows에는 위반이 있는 규칙만 있다."));
+            // 재고 대사의 차이와 감시 신호는 checks에 없다. 빼면 차이를 찾은 실행을 위반 없음으로 설명하게 된다 (STB-58, IM-1091)
+            long differences = 0, news = 0;
+            int compared = 0, failed = 0, skipped = 0;
+            Set<String> reconTypes = new HashSet<>();
+            for (JsonNode n : result.path("recons")) {
+                reconTypes.add(n.path("type").asString());
+                if (n.has("failed")) failed++;
+                else if (n.has("skipped")) skipped++;
+                else {
+                    compared++;
+                    differences += n.path("differences").asLong();
+                    news += n.path("new").asLong();
+                    if (n.path("differences").asLong() > 0) rules.add(found(n.path("type").asString(), n.path("differences").asLong()));
+                }
+            }
+            for (JsonNode n : result.path("signals")) if (n.path("new").asLong() > 0) rules.add(found(n.path("type").asString(), n.path("new").asLong()));
+            Set<String> expected = RULES.getOrDefault(r.jobCd, Set.of());
+            long notRun = expected.stream().filter(x -> !ran.contains(x)).count();
+            List<String> notes = new ArrayList<>();
+            if ("RUNNING".equals(r.batchRunStatusCd)) notes.add("아직 도는 중이라 끝난 결과가 아니다.");
+            if (ran.isEmpty() && expected.isEmpty() && result.path("recons").isEmpty()) notes.add("규칙을 검사하는 작업이 아니거나 검사 결과가 남지 않았다.");
+            else notes.add("rows에는 위반이 있는 규칙" + (result.has("recons") ? "과 재고 대사의 차이, 새 감시 신호" : "") + "만 있다.");
+            if (notRun > 0) notes.add("규칙 " + expected.size() + "개 가운데 " + notRun + "개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.");
+            if (compared > 0) notes.add("재고 대사 " + compared + "종을 비교해 차이 " + differences + "건, 그 가운데 새로 찾은 것 " + news + "건.");
+            if (failed > 0) notes.add("재고 대사 " + failed + "종은 실패해 비교하지 못했다.");
+            long reconNotRun = InventoryReconService.JOB.equals(r.jobCd) ? RECON_TYPES.stream().filter(x -> !reconTypes.contains(x)).count() : 0;
+            if (reconNotRun > 0) notes.add("재고 대사 " + reconNotRun + "종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
+            if (skipped > 0) notes.add("재고 대사 " + skipped + "종은 같은 기준일에 이미 돌아 이 실행에서는 건너뛰었다.");
+            m.put("checkedRuleCnt", ran.size());
+            return new Rows(rules, rules.size(), m, row("runId", r.batchRunId, "note", String.join(" ", notes)));
         });
     }
 

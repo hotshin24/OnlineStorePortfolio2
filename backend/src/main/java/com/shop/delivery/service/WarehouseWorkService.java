@@ -306,6 +306,9 @@ public class WarehouseWorkService {
         ShipmentRequestItemRow it = mapper.findRequestItemsByIds(List.of(itemId)).get(0);   // 요청 잠금 뒤 다시 읽음
         if (!SHORTAGE_STATES.contains(r.shipmentRequestStatusCd))
             throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품을 받지 않는 출고 요청 상태입니다: " + r.shipmentRequestStatusCd);
+        // 재발송 줄의 확보는 출고 요청 상품에 걸려 있는데 아래 해제는 주문 상품으로 찾는다. 원래 요청에 남은 확보가 있으면 그것이 풀리므로 받지 않는다 (1차 결품은 주문 출고만, IM-81 A)
+        if (!"ORDER".equals(r.shipmentRequestReasonCd))
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "재발송 출고의 결품은 여기서 받지 않습니다. 주문 출고 요청만 됩니다.");
         int available = it.packableQty();
         if (qty > available)
             throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "결품 수량 " + qty + "이 결품으로 받을 수 있는 수량 " + available + "을 넘습니다.",
