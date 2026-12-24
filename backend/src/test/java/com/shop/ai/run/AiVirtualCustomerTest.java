@@ -283,7 +283,7 @@ class AiVirtualCustomerTest {
         answered(no, 1);
         step(no, 2);
         answered(no, 2);
-        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET USAGE_VERIFIED_YN = 'N', COST_AMT = 0.003 WHERE CALL_SN = 2");
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'TIMEOUT', STOP_REASON_CD = NULL, USAGE_VERIFIED_YN = 'N', COST_AMT = 0.003 WHERE CALL_SN = 2");
         BigDecimal all = jdbc.queryForObject("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL", BigDecimal.class);
         AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", null, null));
         Map<String, Object> r = tests.get(p);
@@ -294,7 +294,7 @@ class AiVirtualCustomerTest {
         assertThat(((Map<?, ?>) c.get("used")).get("steps")).as("기록 파일이 없어도 물은 단계 수는 DB에 있다").isEqualTo(2L);
         jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
         customers.tidy();
-        jdbc.update("UPDATE SYS_AI_RUN SET ANSWER_ENC = NULL, PII_PURGED_AT = NOW(6) WHERE CHILD_SN = 0");
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = NULL, ANSWER_ENC = NULL, REQUEST_CONTENT_HASH = NULL, HASH_KEY_VER = NULL, PII_PURGED_AT = NOW(6) WHERE CHILD_SN = 0");
         assertThat(tests.get(p)).containsEntry("customerCnt", 1).containsEntry("notStartedCnt", 0);
         assertThat(((Map<?, ?>) tests.list(1, 20)).get("totalCnt")).isEqualTo(1L);
         assertThat((List<?>) tests.list(2, 20).get("items")).isEmpty();

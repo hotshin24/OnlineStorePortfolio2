@@ -635,7 +635,7 @@ class AiRunDbTest {
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     void reviewBroken(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
         CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
-        AiRunService.Accepted a = ask(root, "key-d21", "질문");
+        AiRunService.Accepted a = ask(root, "key-d21-1", "질문");
         waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
         long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
         assertThat(mapper.countRunning(id)).isEqualTo(1);
