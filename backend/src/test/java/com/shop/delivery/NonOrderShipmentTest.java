@@ -442,6 +442,9 @@ class NonOrderShipmentTest {
         Long before = jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST", Long.class);
         assertThatThrownBy(() -> as(() -> nonOrders.create(UUID.randomUUID(), in("SPONSORSHIP", null, null, to, SKU))))
                 .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
+        var shortNm = new NonOrderRecipient("김하린", "010-7777-1234", "06236", "경북 울릉군 울릉읍 도동1길 1", "", "302호", "DOOR", null);   // 우편번호를 육지 번호로 적음
+        assertThatThrownBy(() -> as(() -> nonOrders.create(UUID.randomUUID(), in("SPONSORSHIP", null, null, shortNm, SKU))))
+                .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST", Long.class)).isEqualTo(before);
     }
 }

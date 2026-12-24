@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -15,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * 배송할 수 있는 지역인지 (차수 결정 1차-9 B, STB-47 A, 구현 IM-993). 새로 배송지를 정하는 자리에서만 부른다:
  * 금액 미리 보기, 주문 생성, 결제 시작, 관리자 배송지 변경, 비주문 출고. 이미 결제된 주문의 출고·취소·환불과 주소록은 부르지 않는다.
- * 우편번호만 보면 우편번호를 바꿔 적은 요청이 지나가므로 도로명·지번 주소의 앞부분과 법정동 코드도 본다. "제주로" 같은 길 이름을 막지 않게 정식 시도·시군 이름으로 시작할 때만 거절한다.
+ * 우편번호만 보면 우편번호를 바꿔 적은 요청이 지나가므로 도로명·지번 주소의 앞부분과 법정동 코드도 본다. "제주로" 같은 길 이름을 막지 않게 시도 이름(줄임말이면 시군구까지)으로 시작할 때만 거절한다.
  * 막을 구간은 공통코드 REMOTE_AREA_POSTAL_CODE(V32)에 있다. 목록을 읽지 못하면 통과시키지 않는다.
  */
 @Component
@@ -50,9 +51,11 @@ public class DeliveryAreas {
                 throw new BusinessException(ErrorCode.DELIVERY_AREA_NOT_SUPPORTED, "제주·도서산간 지역으로는 아직 배송하지 않습니다. 다른 배송지를 골라 주세요.", Map.of("remoteAreaCd", v.attr1Val));
     }
 
-    /** 주소가 이 지역 이름으로 시작하는지. 띄어쓰기는 무시한다 */
-    private static boolean starts(String addr, String area) {
-        return addr != null && addr.replaceAll("\\s+", "").startsWith(area.replaceAll("\\s+", ""));
+    /** 주소가 이 지역 이름(쉼표로 나눈 여러 표기) 중 하나로 시작하는지. 띄어쓰기는 무시한다 */
+    private static boolean starts(String addr, String areas) {
+        if (addr == null) return false;
+        String a = addr.replaceAll("\\s+", "");
+        return Arrays.stream(areas.split(",")).map(x -> x.replaceAll("\\s+", "")).anyMatch(x -> !x.isEmpty() && a.startsWith(x));
     }
 
     private static boolean valid(CodeRows.Value v) {
