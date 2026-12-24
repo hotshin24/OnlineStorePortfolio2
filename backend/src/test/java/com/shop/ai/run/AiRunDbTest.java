@@ -37,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
@@ -1038,5 +1039,27 @@ class AiRunDbTest {
         } finally {
             jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=? WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", hash, OPS);
         }
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    @DisplayName("관리자 질문의 전화번호는 저장, 모델 호출, 로그 어디에도 남기지 않고 거절하며 다른 번호로 묻는 법을 알린다. 주문번호와 회원번호는 그대로 받는다 (IM-1030)")
+    void adminPhoneRefused(org.springframework.boot.test.system.CapturedOutput out) {
+        int before = model.requests().size(), i = 0;
+        for (String q : List.of("고객 010-1234-5678 건 확인해 주세요", "고객 +82 10 1234 5678", "０１０－１２３４－５６７８ 주문", "송장 01012345678", "계좌 110-234-567890")) {
+            String key = "phone-key-" + i++;
+            assertThatThrownBy(() -> ask(root, key, q)).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST);
+                assertThat(e.getMessage()).contains("주문번호", "회원번호").doesNotContain("1234");
+            });
+        }
+        assertThatThrownBy(() -> as(root, () -> runs.accept(root, null, "phone-key-t", new AiRunService.Start(OPS, null, "이 회원은?", new AiRunService.Context("MBR_MEMBER", "010-1234-5678"))))).isInstanceOf(BusinessException.class);
+        assertThat(count("SYS_AI_RUN") + count("SYS_AI_CONVERSATION")).isZero();
+        assertThat(model.requests()).hasSize(before);
+        assertThat(out.getAll()).doesNotContain("1234-5678", "1234 5678", "01012345678", "110-234-567890");
+
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        assertThat(done(root, no(ask(root, "phone-key-ok", "주문 20261213-010123, 회원 M0837965194, 송장 123456789012 상태는?")))).containsEntry("status", "SUCCEEDED");
+        assertThat(model.requests().getLast().messages().toString()).contains("20261213-010123", "M0837965194", "123456789012");
     }
 }

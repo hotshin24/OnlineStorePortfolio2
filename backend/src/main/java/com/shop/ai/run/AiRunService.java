@@ -4,6 +4,7 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
+import com.shop.ai.engine.AiPhoneNumber;
 import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.model.AiImage;
 import com.shop.ai.run.AiRows.Conversation;
@@ -158,7 +159,10 @@ public class AiRunService {
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
-        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
+        // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
+        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
+        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw invalid("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
+        if (c.targetNo() != null && AiPhoneNumber.in(c.targetNo())) throw invalid("화면 값이 맞지 않습니다.");
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
