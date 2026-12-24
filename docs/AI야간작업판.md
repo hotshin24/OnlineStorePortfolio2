@@ -205,3 +205,5 @@
 | 26일 오전 | 대용량 DB를 읽는 현황 | 4 |
 | 26일 저녁 | 통합 기준 커밋에서 숫자 문서(API, 시험, 점검표, 현황) | 3, 6, 1 |
 | 27일 오전 | 표본 확인, 대장 마감 | 5, 1 |
+
+**25일 아침 시험에 넣을 것 (밤 차례에서 넘어온 것 다음):** 7번 `s7-stb81`(STB-81 판매 기간): ProductQueryTest, ProductDisplayTest, StyleAdminTest, OrderCreateTest, StyleLifecycleTest, StyleRevisionMediaTest. 돌리는 곳은 3번(묶음 0 앞). 올리는 순서는 STB-81 → STB-69(결제 검사가 `SalePeriod`를 쓰게 바꾼 뒤 다시 시험).
