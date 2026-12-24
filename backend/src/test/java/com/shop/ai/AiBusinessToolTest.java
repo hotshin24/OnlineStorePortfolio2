@@ -181,6 +181,23 @@ class AiBusinessToolTest {
     }
 
     @Test
+    @DisplayName("가격 요청: 다른 요청이 특가의 끝을 바꿨으면 그 요청의 복귀 가격을 주고, 복귀 줄이 없으면 옛 가격을 지어내지 않는다 (4번 V1)")
+    void returnPriceFromAnotherRequest() {
+        String no = "PCR-20261201-001", later = "PCR-20261203-002";
+        var usual = price(2, "SALE_PRICE", null, 120_000, "2026-09-01T00:00", null, "INITIAL", "2026-09-01T00:00", "PCR-20260901-001");
+        var special = price(3, "SALE_PRICE", null, 80_000, "2026-12-02T00:00", "2026-12-27T00:00", "MARKDOWN", "2026-12-02T00:00", no);   // 끝이 20일에서 27일로 늘었다
+        var oldBack = with(price(4, "SALE_PRICE", null, 120_000, "2026-12-20T00:00", null, "RESTORE", null, no), "revokedAt", time("2026-12-03T00:00"));
+        var newBack = price(5, "SALE_PRICE", null, 110_000, "2026-12-27T00:00", null, "RESTORE", null, later);
+        when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
+        when(prices.detail(no)).thenReturn(row("title", "특가", "rows", List.of(special, oldBack), "endChanges", List.of()));
+        AiTool tool = new PriceTools(prices, styles, codes, CLOCK).all().get(1);
+        when(prices.stylePrices(9)).thenReturn(List.of(newBack, oldBack, special, usual));
+        assertThat(tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1)).rows().getFirst()).containsEntry("returnPrice", 110_000L).containsEntry("returnAt", "2026-12-27T00:00");
+        when(prices.stylePrices(9)).thenReturn(List.of(oldBack, special, usual));
+        assertThat(tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1)).rows().getFirst()).containsEntry("returnPrice", null).containsEntry("returnAt", null);
+    }
+
+    @Test
     @DisplayName("표시·광고 점검: 찾은 것 전부를 서버가 갖고, 모델에는 8개와 전체 개수만 간다")
     void adReview() {
         when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", "MW26FWKN103", "STYLE_ID", 9L))));

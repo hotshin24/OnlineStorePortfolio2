@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -144,7 +145,7 @@ class AiBusinessToolDbTest {
     void permission() {
         for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat", "price_requests")) assertThat(call(ich, t).denial()).as(t).isEqualTo(Denial.PERMISSION);
         assertThat(call(ich, "style_prices", "styleNo", COAT).denial()).isEqualTo(Denial.PERMISSION);
-        // 이천 물류는 상품 조회 권한은 있지만 담당 브랜드가 없다
+        // 물류는 상품 메뉴를 볼 수 있지만 담당 브랜드가 없다: 전체가 아니라 거절
         assertThat(call(ich, "styles").denial()).isEqualTo(Denial.SCOPE);
         for (String t : List.of("style_info", "scan_copy", "check_notice", "check_price_display")) assertThat(call(ich, t, "styleNo", COAT).denial()).as(t).isEqualTo(Denial.SCOPE);
         assertThat(call(root, "sales_stat", "memberNo", "M1").denial()).isEqualTo(Denial.ARGUMENT);
@@ -169,6 +170,73 @@ class AiBusinessToolDbTest {
         assertThat(call(otherMd, "price_requests").rows()).noneMatch(r -> r.get("requestNo").equals("PCR-20261105-002"));
         assertThat(call(md, "styles").conditions()).containsEntry("scope", "담당 브랜드");
         assertThat(call(root, "styles").conditions()).containsEntry("scope", "전체");
+    }
+
+    @Test
+    @DisplayName("도중에 담당 브랜드, 역할, 로그인을 거두면 바로 다음 호출부터 막힌다")
+    void revokedInTheMiddle() {
+        assertThat(call(md, "styles").denial()).isNull();
+        try {
+            jdbc.update("UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = VALID_FROM_AT + INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 7 AND SCOPE_TYPE_CD = 'BRAND'");
+            assertThat(call(md, "styles").denial()).isEqualTo(Denial.SCOPE);
+            assertThat(call(md, "style_info", "styleNo", COAT).denial()).isEqualTo(Denial.SCOPE);
+            jdbc.update("UPDATE SYS_ADMIN_USER_ROLE SET VALID_FROM_AT = VALID_FROM_AT + INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 7");
+            assertThat(call(md, "styles").denial()).isEqualTo(Denial.PERMISSION);
+        } finally {
+            jdbc.update("UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = VALID_FROM_AT - INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 7 AND VALID_FROM_AT > '2100-01-01'");
+            jdbc.update("UPDATE SYS_ADMIN_USER_ROLE SET VALID_FROM_AT = VALID_FROM_AT - INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 7 AND VALID_FROM_AT > '2100-01-01'");
+        }
+        assertThat(call(md, "styles").denial()).isNull();
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID = ?", md.adminSessionId());
+        assertThat(call(md, "styles").denial()).isEqualTo(Denial.SUBJECT);
+    }
+
+    @Test
+    @DisplayName("상한: 기간 92일, 줄 20개를 넘게 달라고 하면 거절하고, 내일과 뒤집힌 기간은 인자 거절이다")
+    void limits() {
+        assertThat(call(root, "sales_stat", "from", "2026-09-06", "to", "2026-12-06").denial()).isNull();   // 꼭 92일
+        for (Object[] a : new Object[][]{{"from", "2026-09-05", "to", "2026-12-06"}, {"to", "2026-12-07"}, {"from", "2026-12-05", "to", "2026-12-01"}})
+            for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat")) assertThat(call(root, t, a).denial()).as(t + List.of(a)).isEqualTo(Denial.ARGUMENT);
+        for (String t : List.of("product_stat", "attribution_stat", "price_requests", "styles")) assertThat(call(root, t, "limit", 21).denial()).as(t).isEqualTo(Denial.ARGUMENT);
+        assertThat(call(root, "closest_size", "styleNo", COAT, "part", "가슴단면", "cm", 301).denial()).isEqualTo(Denial.ARGUMENT);
+        Outcome one = call(root, "styles", "limit", 1);
+        assertThat(one.rows()).hasSize(1);
+        assertThat(one.truncated()).isTrue();
+        assertThat(one.totalCnt()).isEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE", Long.class));
+        assertThat(call(root, "sales_stat", "from", "2020-01-01", "to", "2020-01-07").rows()).isEmpty();   // 자료가 없는 기간은 오류가 아니라 0건
+    }
+
+    @Test
+    @DisplayName("사람 정보: 원래 응답에는 있는 관리자 이름, 결재 의견이 도구 결과에는 없다. 글 인자는 길이만 남는다")
+    void noPeople() {
+        List<String> names = jdbc.queryForList("SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_NM IS NOT NULL", String.class);
+        assertThat(prices.detail("PCR-20261113-002").toString()).containsAnyOf(names.toArray(String[]::new));
+        for (Outcome o : List.of(call(root, "price_request", "requestNo", "PCR-20261113-002"), call(root, "price_requests"), call(root, "style_prices", "styleNo", COAT), call(root, "style_info", "styleNo", COAT), call(root, "styles")))
+            assertThat(o.rows().toString() + o.summary() + o.conditions()).as(o.tool()).doesNotContain(names);
+        Outcome k = call(root, "styles", "keyword", "코트");
+        assertThat(k.rows()).isNotEmpty();
+        assertThat(k.args().toString() + k.conditions()).doesNotContain("코트");
+        assertThat(k.freeTextChars()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("표시·광고 점검: 문구에 40곳을 심으면 저장할 목록은 40곳 모두, 모델에는 8곳과 전체 개수 40이 간다")
+    void findingsAreKept() {
+        Map<String, Object> was = jdbc.queryForMap("SELECT STORY_JSON, SUMMARY_DESC FROM PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = ?", COAT);
+        int base = checks.run(1, COAT).getFirst().findings().size();
+        try {
+            jdbc.update("UPDATE PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID SET c.STORY_JSON = JSON_OBJECT('intro', REPEAT('Waterproof. ', 39)), c.SUMMARY_DESC = 'Guaranteed.' WHERE s.STYLE_NO = ?", COAT);
+            List<Map<String, Object>> all = checks.run(1, COAT).getFirst().findings();
+            assertThat(all).hasSize(base + 40);
+            var json = JsonMapper.builder().build();
+            assertThat(json.readTree(json.writeValueAsString(all)).size()).isEqualTo(base + 40);   // 저장할 모양으로 바꿔도 그대로
+            Outcome o = call(root, "scan_copy", "styleNo", COAT);
+            assertThat(o.rows()).hasSize(8);
+            assertThat(o.totalCnt()).isEqualTo(base + 40);
+            assertThat(o.truncated()).isTrue();
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE_CONTENT c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID SET c.STORY_JSON = ?, c.SUMMARY_DESC = ? WHERE s.STYLE_NO = ?", was.get("STORY_JSON"), was.get("SUMMARY_DESC"), COAT);
+        }
     }
 
     @Test

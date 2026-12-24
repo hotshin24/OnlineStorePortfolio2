@@ -167,12 +167,17 @@ public class PriceTools {
         return "RESTORE".equals(h.get("priceChangeReasonCd")) && hists.stream().anyMatch(x -> x != h && same(x, h) && h.get("applyStartAt").equals(x.get("applyEndAt")));
     }
 
-    /** 끝난 뒤 돌아올 가격 줄. 컬러 특가는 복귀 줄 없이 그때의 상품 전체 판매가로 돌아간다 (PC-119 A) */
+    /**
+     * 끝난 뒤 돌아올 가격 줄. 컬러 특가는 복귀 줄 없이 그때의 상품 전체 판매가로 돌아간다 (PC-119 A).
+     * 상품 전체 특가의 끝을 다른 요청이 바꿨으면 복귀 줄이 그 요청에 있으므로 상품의 모든 줄에서 찾는다. 특가보다 먼저 시작한 옛 가격은 저절로 돌아오지 않으니 세지 않는다
+     */
     private static Map<String, Object> returned(Map<String, Object> h, List<Map<String, Object>> hists, List<Map<String, Object>> style) {
         if (h.get("applyEndAt") == null || !"SALE_PRICE".equals(h.get("priceRowTypeCd"))) return null;
         LocalDateTime end = time(h.get("applyEndAt"));
-        if (h.get("styleColorId") == null) return hists.stream().filter(x -> back(x, hists) && same(x, h) && end.equals(time(x.get("applyStartAt")))).findFirst().orElse(null);
-        return latest(style, "SALE_PRICE", null, end);
+        Map<String, Object> then = latest(style, "SALE_PRICE", null, end);
+        if (h.get("styleColorId") != null) return then;
+        return hists.stream().filter(x -> back(x, hists) && same(x, h) && end.equals(time(x.get("applyStartAt")))).findFirst()
+                .orElse(then == null || time(then.get("applyStartAt")).isBefore(time(h.get("applyStartAt"))) || id(then, "priceHistId").equals(id(h, "priceHistId")) ? null : then);
     }
 
     /** 그 시각에 적용되는(될) 살아 있는 줄 가운데 가장 늦게 시작한 것 */
