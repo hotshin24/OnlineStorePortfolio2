@@ -2,7 +2,7 @@
 -- 출고는 운송장의 상품 줄로만 주문과 이어진다. 첫 송장을 받지 못한 출고에는 줄이 없어 주문 기준의 파기가 찾지 못하므로 여기서 비운다. 이미 쌓인 행에도 적용된다.
 -- 비우는 것은 출고 행의 사본뿐이다. 원본은 주문(비주문이면 출고 요청이나 마지막 출고)에 있어 출고를 다시 만들 수 있다. 행과 상태 이력은 남긴다.
 -- 7일: 창고가 송장 받기를 다시 시도할 수 있는 시간. 그 뒤에 다시 받으려 하면 앱이 출고를 새로 만들라고 안내한다. 출발 대기 정체 알림(24시간)보다 길게 두었다.
--- 끝나지 않은 일은 빼고 지운다: 열려 있는 예외 처리(출고, 운송장), 출발 전 취소 요청 중, 끝나지 않은 출고 요청이 담긴 비주문 출고(다시 보낼 때 마지막 출고의 받는 사람을 읽는다, DC-234 A).
+-- 끝나지 않은 일은 빼고 지운다: 열려 있는 예외 처리(출고, 운송장, 출고 요청), 출발 전 취소 요청 중, 끝나지 않은 출고 요청이 담긴 비주문 출고(다시 보낼 때 마지막 출고의 받는 사람을 읽는다, DC-234 A).
 -- 빈 출고는 배송된 적이 없어 거래나 공급의 증빙이 아니고(보존 의무 없음), 비우는 것도 사본뿐이다. 근거와 시험은 docs/db/stabilization/파기대상_검증_2026-12-25.md
 -- 바뀐 것은 ①-2, ②-2 단계, 결과 요약의 piiPurgedEmptyShipments·keptUnfinishedShipments, 맨 앞의 격리 수준이다. 나머지는 V16과 같다.
 
@@ -58,13 +58,13 @@ BEGIN
          OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
          OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                       JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
-                     WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')));
+                     WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND (r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED') OR (r.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL))));
     DELETE t FROM TMP_DLV_NO_SHIP t JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = t.SHIPMENT_ID
      WHERE (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
                      JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
-                    WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED'));
+                    WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND (r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED') OR (r.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND r.MANUAL_CHECK_RESOLVED_AT IS NULL)));
 
     -- ② 개인정보: 종결 + 1년 (DC-41 A, DC-229 A)
     UPDATE DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID

@@ -102,7 +102,7 @@ class NonOrderPurgeTest {
     }
 
     @Test
-    @DisplayName("끝나지 않은 일이 있으면 남김: 빈 출고의 열린 예외와 출발 전 취소 요청, 비주문 출고의 열린 예외(출고, 운송장)와 끝나지 않은 요청. 끝내면 지움 (V36)")
+    @DisplayName("끝나지 않은 일이 있으면 남김: 빈 출고의 열린 예외와 출발 전 취소 요청, 비주문 출고의 열린 예외(출고, 운송장, 출고 요청)와 끝나지 않은 요청. 끝내면 지움 (V36)")
     void keepsUnfinishedWork() {
         long flagged = empty("20261101-DDDDDD", "AWAITING_DISPATCH", 30), canceling = empty("20261101-EEEEEE", "AWAITING_DISPATCH", 30);
         jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_MANUAL_CHECK_REASON_CD = 'OTHER', MANUAL_CHECK_FLAGGED_AT = NOW(6) WHERE SHIPMENT_ID = ?", flagged);
@@ -113,6 +113,8 @@ class NonOrderPurgeTest {
         jdbc.update("UPDATE DLV_SHIPMENT SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_ID = 3");
         kept("운송장의 열린 예외", "UPDATE DLV_SHIPMENT_WAYBILL SET SHIPMENT_WAYBILL_" + open.substring("SHIPMENT_".length()) + " WHERE SHIPMENT_ID = 3");
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_ID = 3");
+        kept("출고 요청의 열린 예외", "UPDATE DLV_SHIPMENT_REQUEST SET REQUEST_MANUAL_CHECK_REASON_CD = 'OTHER', MANUAL_CHECK_FLAGGED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
         kept("끝나지 않은 요청", "UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'PARTIALLY_SHIPPED' WHERE SHIPMENT_REQUEST_ID = 3");
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?) AND PII_PURGED_AT IS NULL AND RECIPIENT_NM IS NOT NULL", flagged, canceling)).isEqualTo(2);
 
