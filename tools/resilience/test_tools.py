@@ -111,8 +111,47 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
+
+
+class Shop(unittest.TestCase):
+    """주문 한 건의 흐름을 흉내 낸 서버로 본다. 재고 1개를 서버가 잠금으로 지킬 때와 지키지 않을 때를 도구가 구별하는지"""
+    def serve(s, safe):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        st = dict(stock=1); lk = threading.Lock()
+        class A(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+            def log_message(self, *a): pass
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get('Content-Length') or 0)); p = self.path; code, o = 200, dict(paymentAmt=1, appliedTermsVer='v', paymentNo='p', requestAmt=1, paymentStatusCd='APPROVED', orderNo='o')
+                if p.endswith('/orders'):
+                    if safe:
+                        with lk: ok = st['stock'] > 0; st['stock'] -= ok
+                    else: ok = st['stock'] > 0; time.sleep(.2); st['stock'] -= ok
+                    if not ok: code, o = 409, dict(code='OUT_OF_STOCK')
+                b = json.dumps(o).encode(); self.send_response(code); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        ThreadingHTTPServer.request_queue_size = 128; h = ThreadingHTTPServer(('127.0.0.1', 0), A); h.daemon_threads = True; threading.Thread(target=h.serve_forever, daemon=True).start(); return h
+
+    def sold(s, safe):
+        h = s.serve(safe); old, shop.API = shop.API, h.server_address[1]
+        try:
+            os_ = [shop.Order(shop.Client('t'), 1) for _ in range(50)]; [o.quote() for o in os_]; scenarios.together(50, lambda i: os_[i].create()); [o.start() and o.confirm() for o in os_ if o.no]; return sum(o.ok for o in os_)
+        finally: shop.API = old; h.shutdown(); h.server_close()
+
+    def test_one_left(s): s.assertEqual(1, s.sold(True))
+
+    def test_catches_oversell(s): s.assertGreater(s.sold(False), 1)
+
+    def test_server_down_is_a_result(s):
+        old, shop.API = shop.API, 1
+        try: o = shop.Order(shop.Client(), 1).run(); s.assertFalse(o.ok); s.assertEqual([['quote', 0]], [x[:2] for x in o.steps])
+        finally: shop.API = old
+
+    def test_orders_all_done(s):
+        h = s.serve(True); old, shop.API = shop.API, h.server_address[1]
+        try: s.assertEqual(40, len(scenarios.orders([shop.Client('t') for _ in range(8)], [1, 2], 40)))
+        finally: shop.API = old; h.shutdown(); h.server_close()
 
 
 class Report(unittest.TestCase):
