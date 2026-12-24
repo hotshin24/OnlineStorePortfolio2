@@ -1,0 +1,212 @@
+package com.shop.ai;
+
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.ai.engine.AiCallPermits;
+import com.shop.ai.engine.AiEngineLimits;
+import com.shop.ai.engine.AiRunExecutor;
+import com.shop.ai.engine.AiRunLoop;
+import com.shop.ai.engine.AiRunLoop.Agent;
+import com.shop.ai.engine.AiRunLoop.Budget;
+import com.shop.ai.engine.AiRunLoop.End;
+import com.shop.ai.engine.AiRunLoop.Failure;
+import com.shop.ai.engine.AiRunLoop.Result;
+import com.shop.ai.model.AiModelClient.Message;
+import com.shop.ai.model.AiModelClient.ToolCall;
+import com.shop.ai.model.AiModelException.Kind;
+import com.shop.ai.model.FakeAiModelClient;
+import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiTool;
+import com.shop.ai.tool.AiTool.Param;
+import com.shop.ai.tool.AiTool.Rows;
+import com.shop.ai.tool.AiTool.Scope;
+import com.shop.ai.tool.AiToolGate;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 실행 반복과 도구 관문 (AI-76 A, AI-77 B). 가짜 모델, DB 없음 */
+class AiRunLoopTest {
+
+    private static final AiSubject ME = new AiSubject.Admin(21, 900);
+    private static final String A = "OPS";
+
+    private static class NoTx extends AbstractPlatformTransactionManager {
+        @Override protected Object doGetTransaction() { return new Object(); }
+        @Override protected void doBegin(Object t, TransactionDefinition d) {}
+        @Override protected void doCommit(DefaultTransactionStatus s) {}
+        @Override protected void doRollback(DefaultTransactionStatus s) {}
+    }
+
+    private final AiEngineLimits limits = new AiEngineLimits(4, 4, 4, 2, Duration.ofMillis(300), Duration.ofSeconds(5), false);
+    private final AiCallPermits permits = new AiCallPermits(limits, new NoTx());
+    private final AiRunExecutor executor = new AiRunExecutor(limits);
+    private final AdminAuthorization authz = Mockito.mock(AdminAuthorization.class);
+    private final AtomicBoolean alive = new AtomicBoolean(true);
+    private final FakeAiModelClient model = new FakeAiModelClient();
+    private final AiRunLoop loop = new AiRunLoop(model, permits, new AiToolGate(permits, authz, s -> alive.get()), executor);
+
+    private final List<AiTool.Call> asked = Collections.synchronizedList(new ArrayList<>());
+    private final List<Actor> actors = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> toolLog = new ArrayList<>(), modelLog = new ArrayList<>();
+    private final AiRunLoop.Recorder recorder = new AiRunLoop.Recorder() {
+        @Override public void model(int seq, int attempt, com.shop.ai.model.AiModelClient.Usage u, Kind error, String id) { modelLog.add(seq + "/" + attempt + (error == null ? "" : " " + error)); }
+        @Override public void tool(int seq, int modelSeq, String callId, AiToolGate.Outcome o) { toolLog.add(seq + "<" + modelSeq + " " + o.tool() + " " + (o.ok() ? "OK" : o.denial())); }
+    };
+
+    /** 전화번호 칸을 일부러 돌려주는 재고 조회 */
+    private final AiTool stock = new AiTool("stock", "재고", List.of(Param.number("days", "일수", false, 1, 30), Param.code("grade", "등급", false, Set.of("A", "B"))),
+            "INV_STOCK", Scope.WAREHOUSE, true, Set.of("SKU_NO", "QTY"), 2, c -> {
+        asked.add(c);
+        actors.add(ActorContext.current());
+        return new Rows(List.of(Map.of("SKU_NO", "S1", "QTY", 3, "PHONE", "010-1111-2222"), Map.of("SKU_NO", "S2", "QTY", 0), Map.of("SKU_NO", "S3", "QTY", 1)), 7);
+    });
+    private final AiTool broken = new AiTool("broken", "고장", List.of(), null, Scope.NONE, true, Set.of(), 1, c -> { throw new IllegalStateException("김주문 010-3333-4444"); });
+
+    @AfterEach
+    void close() { executor.close(); }
+
+    private static Budget budget(int models, int tools, int retries) {
+        return new Budget(models, tools, retries, Duration.ofMillis(5), Duration.ofSeconds(1), Duration.ofSeconds(5), 500);
+    }
+
+    private Result ask(Budget b) { return ask(b, () -> false); }
+
+    private Result ask(Budget b, java.util.function.BooleanSupplier canceled) {
+        return ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b), ME, "재고 보여줘", canceled, recorder));
+    }
+
+    private void allow(List<Long> warehouses) {
+        Mockito.when(authz.permissions(21)).thenReturn(List.of("INV_STOCK:READ"));
+        Mockito.when(authz.warehouseScopes(21)).thenReturn(warehouses);
+    }
+
+    private static ToolCall call(String id, String name, Map<String, Object> args) { return new ToolCall(id, name, args); }
+
+    private String sentToModel() {
+        return model.requests().getLast().messages().stream().map(Message::results).flatMap(List::stream).map(r -> r.json()).reduce("", String::concat);
+    }
+
+    @Test
+    @DisplayName("도구를 함께 부르고 답한다: 허용한 칸과 건수 상한까지만 모델에 가고, 도구 스레드의 행위자는 접수한 사람")
+    void answers() {
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "stock", Map.of("days", 7)), call("c2", "stock", Map.of("grade", "A"))).thenText(A, "S1이 3개입니다.");
+        assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.SUCCEEDED, null, "S1이 3개입니다."));
+        assertThat(sentToModel()).contains("\"SKU_NO\":\"S1\"", "\"totalCnt\":7", "\"truncated\":true").doesNotContain("010-1111", "PHONE", "S3");
+        assertThat(actors).containsExactly(ME.actor(), ME.actor());
+        assertThat(asked).allSatisfy(c -> assertThat(c.warehouses().forService()).containsExactly(1L));
+        assertThat(toolLog).containsExactly("2<1 stock OK", "3<1 stock OK");
+        assertThat(modelLog).containsExactly("1/1", "4/1");
+    }
+
+    @Test
+    @DisplayName("담당 창고: 전체 담당만 조건 없이 조회하고, 담당이 하나도 없으면 전체로 새지 않고 거절된다")
+    void scopeNeverWidens() {
+        allow(List.of());
+        model.thenTools(A, call("c1", "stock", Map.of())).thenText(A, "볼 수 없습니다.");
+        ask(budget(5, 5, 0));
+        assertThat(asked).isEmpty();
+        assertThat(toolLog).containsExactly("2<1 stock SCOPE");
+        assertThat(sentToModel()).isEqualTo("{\"error\":\"권한 없음\"}");
+        allow(List.of(-1L));
+        model.thenTools(A, call("c1", "stock", Map.of())).thenText(A, "봤습니다.");
+        ask(budget(5, 5, 0));
+        assertThat(asked.getFirst().warehouses().all()).isTrue();
+        assertThat(asked.getFirst().warehouses().forService()).isNull();
+    }
+
+    @Test
+    @DisplayName("권한이 없거나, 이 에이전트에 없는 도구거나, 인자가 약속과 다르면 조회하지 않는다. 실행은 계속된다")
+    void rejects() {
+        Mockito.when(authz.permissions(21)).thenReturn(List.of("ORD_ORDER:READ"));
+        model.thenTools(A, call("c1", "stock", Map.of()), call("c2", "refund", Map.of()), call("c3", "stock", Map.of("days", 31)), call("c4", "stock", Map.of("grade", "Z")),
+                call("c5", "stock", Map.of("warehouseId", 2)), call("c6", "stock", Map.of("days", "7"))).thenText(A, "안 됩니다.");
+        assertThat(ask(budget(5, 9, 0)).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(asked).isEmpty();
+        assertThat(toolLog).containsExactly("2<1 stock PERMISSION", "3<1 refund TOOL", "4<1 stock ARGUMENT", "5<1 stock ARGUMENT", "6<1 stock ARGUMENT", "7<1 stock ARGUMENT");
+    }
+
+    @Test
+    @DisplayName("도는 중에 계정이 막히면 다음 도구 호출에서 실행 전체가 끝나고 모델을 더 부르지 않는다. 다른 사람의 행위자로 부르면 거절")
+    void revokedWhileRunning() throws Exception {
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "stock", Map.of())).then(A, r -> { alive.set(false); return new com.shop.ai.model.AiModelClient.Reply(null, List.of(call("c2", "stock", Map.of())), FakeAiModelClient.USAGE, "x"); });
+        assertThat(ask(budget(9, 9, 0))).isEqualTo(new Result(End.FAILED, Failure.SUBJECT_REVOKED, null));
+        assertThat(asked).hasSize(1);
+        assertThat(model.requests()).hasSize(2);
+        alive.set(true);
+        var gate = new AiToolGate(permits, authz, s -> true);
+        try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(22))) {
+            assertThat(gate.call(ME, AiToolGate.index(List.of(stock)), "stock", Map.of()).denial()).isEqualTo(AiToolGate.Denial.SUBJECT);
+        }
+        assertThat(gate.call(ME, AiToolGate.index(List.of(stock)), "stock", Map.of()).denial()).as("행위자 없음").isEqualTo(AiToolGate.Denial.SUBJECT);
+    }
+
+    @Test
+    @DisplayName("도구 하나가 오류여도 나머지로 답하고, 오류 글(개인정보가 섞일 수 있음)은 모델에 가지 않는다")
+    void toolFailureIsContained() {
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "broken", Map.of()), call("c2", "stock", Map.of())).thenText(A, "일부만 봤습니다.");
+        assertThat(ask(budget(5, 5, 0)).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(toolLog).containsExactly("2<1 broken FAILED", "3<1 stock OK");
+        assertThat(sentToModel()).contains("조회 실패").doesNotContain("김주문", "010-3333");
+    }
+
+    @Test
+    @DisplayName("재시도: 과부하는 정한 횟수까지, 지출 한도와 거절은 한 번도 다시 부르지 않는다")
+    void retries() {
+        model.thenError(A, Kind.OVERLOADED).thenError(A, Kind.RATE_LIMIT).thenText(A, "됐습니다.");
+        assertThat(ask(budget(5, 5, 2)).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(modelLog).containsExactly("1/1 OVERLOADED", "2/2 RATE_LIMIT", "3/3");
+        modelLog.clear();
+        model.thenError(A, Kind.SPEND_LIMIT);
+        assertThat(ask(budget(5, 5, 2)).failure()).isEqualTo(Failure.SPEND_LIMIT);
+        assertThat(modelLog).containsExactly("1/1 SPEND_LIMIT");
+        model.thenError(A, Kind.OVERLOADED).thenError(A, Kind.OVERLOADED);
+        assertThat(ask(budget(5, 5, 1)).failure()).isEqualTo(Failure.MODEL_ERROR);
+    }
+
+    @Test
+    @DisplayName("끝없이 도구를 부르는 모델은 호출 수 상한에서 멈춘다 (모델 호출, 도구 호출 각각)")
+    void callLimits() {
+        allow(List.of(1L));
+        for (int i = 0; i < 9; i++) model.thenTools(A, call("c", "stock", Map.of()));
+        assertThat(ask(budget(3, 99, 0)).failure()).isEqualTo(Failure.CALL_LIMIT);
+        assertThat(model.requests()).hasSize(3);
+        assertThat(ask(budget(99, 2, 0)).failure()).isEqualTo(Failure.CALL_LIMIT);
+        assertThat(asked).hasSize(3 + 2);
+    }
+
+    @Test
+    @DisplayName("취소하면 다음 모델 호출도 도구 호출도 하지 않는다. 전체 시간이 지나면 시간 초과, 빈 답은 형식 오류")
+    void cancelAndTimeout() {
+        allow(List.of(1L));
+        AtomicInteger checks = new AtomicInteger();
+        model.thenTools(A, call("c1", "stock", Map.of()));
+        assertThat(ask(budget(5, 5, 0), () -> checks.incrementAndGet() > 1).end()).isEqualTo(End.CANCELED);
+        assertThat(asked).isEmpty();
+        assertThat(model.requests()).hasSize(1);
+        model.then(A, r -> { Thread.sleep(80); return new com.shop.ai.model.AiModelClient.Reply(null, List.of(call("c", "stock", Map.of())), FakeAiModelClient.USAGE, "x"); });
+        assertThat(ask(new Budget(5, 5, 0, Duration.ofMillis(1), Duration.ofSeconds(1), Duration.ofMillis(60), 500)).failure()).isEqualTo(Failure.TIMEOUT);
+        model.thenText(A, " ");
+        assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.BAD_REPLY);
+        assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
+    }
+}

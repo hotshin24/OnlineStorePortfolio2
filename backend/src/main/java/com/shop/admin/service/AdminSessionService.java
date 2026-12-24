@@ -62,4 +62,15 @@ public class AdminSessionService {
                 : AdminAuthService.passwordChangeRequired(s.adminUserStatusCd, s.passwordChangedAt, now, props) ? Stage.PASSWORD_CHANGE : Stage.ACTIVE;
         return new AdminPrincipal(s.adminUserId, s.adminSessionId, s.loginId, stage);
     }
+
+    /** 이 관리자의 이 세션이 지금도 쓸 수 있는가. 읽기만 한다: 세션을 끝내지도 활동 시각을 늘리지도 않는다 (AI 도구 관문, AI-76 A) */
+    @Transactional(readOnly = true)
+    public boolean isAlive(long adminUserId, long adminSessionId) {
+        AdminSessionRow s = mapper.findSession(adminSessionId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        return s != null && s.adminUserId == adminUserId && s.endedAt == null && s.absoluteExpiresAt.isAfter(now)
+                && s.lastActivityAt.plus(props.sessionIdleTimeout()).isAfter(now) && s.secondFactorVerifiedAt != null
+                && "ACTIVE".equals(s.adminUserStatusCd)
+                && !AdminAuthService.passwordChangeRequired(s.adminUserStatusCd, s.passwordChangedAt, now, props);
+    }
 }

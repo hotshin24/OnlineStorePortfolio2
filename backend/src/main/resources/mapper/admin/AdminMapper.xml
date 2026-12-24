@@ -71,6 +71,12 @@
          WHERE s.SESSION_TOKEN_HASH = #{tokenHash}
     </select>
 
+    <!-- AI 도구 관문이 부를 때마다 세션이 살아 있는지 본다 (AI-76 A). 잠그지 않고 활동 시각도 늘리지 않는다 -->
+    <select id="findSession" resultType="com.shop.admin.domain.AdminSessionRow">
+        SELECT <include refid="sessionCols"/> FROM SYS_ADMIN_SESSION s JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = s.ADMIN_USER_ID
+         WHERE s.ADMIN_SESSION_ID = #{adminSessionId}
+    </select>
+
     <select id="lockSession" resultType="com.shop.admin.domain.AdminSessionRow">
         SELECT <include refid="sessionCols"/> FROM SYS_ADMIN_SESSION s JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = s.ADMIN_USER_ID
          WHERE s.ADMIN_SESSION_ID = #{adminSessionId} FOR UPDATE OF s

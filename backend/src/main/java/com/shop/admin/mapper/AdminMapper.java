@@ -29,6 +29,8 @@ public interface AdminMapper {
 
     AdminSessionRow findSessionByHash(byte[] tokenHash);
 
+    AdminSessionRow findSession(@org.apache.ibatis.annotations.Param("adminSessionId") long adminSessionId);
+
     AdminSessionRow lockSession(long adminSessionId);
 
     int touchSession(AdminSessionRow row);
