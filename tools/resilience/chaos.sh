@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"; W="${C
 TURN_SH="${CHAOS_TURN_SH:-/Volumes/Extreme SSD/fastcampus/stability_session1/tools/turn.sh}"
 export E2E_DB_CONTAINER=shop-chaos E2E_DB_PORT=3367 E2E_BACKEND_PORT=8499 E2E_OUTPUT_DIR="$W/e2e"
 . "$ROOT/frontend/e2e/scripts/env.sh"
-export SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt"
+export SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt" CHAOS_PROBE="$W/probe.jsonl"
 unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED SHOP_AI_MODEL_MODE
 die() { echo "$*" >&2; exit 1; }
 turn() { local o; o="$(bash "$TURN_SH" show)"; o="${o%%$'\n'*}"; case "$o" in "14번 시작 "*) ;; *) die "14번 차례가 아님: $o" ;; esac; }
@@ -65,7 +65,7 @@ case "${1:-}" in
     (for _ in $(seq 1 120); do docker update --memory 1536m --memory-swap 1536m shop-chaos >/dev/null 2>&1 && exit 0; sleep .5; done) &
     bash "$ROOT/frontend/e2e/scripts/db.sh" up; for p in $(port 8499); do kill "$p"; done; for _ in $(seq 1 60); do [ -z "$(port 8499)" ] && break; sleep .5; done; rm -f "$ROOT/frontend/e2e/.backend.pid"
     [ "$(docker inspect -f '{{.HostConfig.Memory}}' shop-chaos)" = 1610612736 ] || die "메모리 제한이 걸리지 않음"
-    classpath; rm -f "$W"/pg.db*; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; echo "준비 끝. 다음: chaos.sh run RACE" ;;
+    classpath; rm -f "$W"/pg.db* "$W/probe.jsonl"; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; echo "준비 끝. 다음: chaos.sh run RACE" ;;
   run) turn; shift; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"
     for s in "$@"; do restore; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; done; python3 -B "$HERE/report.py" "$W" ;;
   demo) turn; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"; restore; start; CHAOS_DEMO=1 python3 -B "$HERE/scenarios.py" "${2:-RACE}" "$W" ;;
@@ -74,5 +74,5 @@ case "${1:-}" in
   kill) halt server com.shop.resilience.ChaosServer -KILL ;;
   down) down ;;
   status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
-  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
+  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN|RESTART_TOOL> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
 esac

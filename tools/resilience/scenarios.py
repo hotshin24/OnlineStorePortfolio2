@@ -60,7 +60,9 @@ def prepare(w):
     json.dump(es, open(w + '/members.json', 'w')); a = Admin()
     for v in a.must('GET', '/api/admin/ai/agent-versions'):
         if v['status'] == 'REGISTERED': a.must('POST', f"/api/admin/ai/agent-versions/{v['aiAgentVersionId']}/start", {})
-    sql("UPDATE SYS_CODE SET ATTR1_VAL='10' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD LIKE '%DAILY_COST_LIMIT'"); print('회원', len(es), '명, 살 수 있는 SKU', len(skus(20)), '개')
+    sql("UPDATE SYS_CODE SET ATTR1_VAL='10' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD LIKE '%DAILY_COST_LIMIT'")
+    # 표시·광고 점검의 자식이 모델을 부르려면 지적할 것이 있어야 한다 (5번의 restart_test.py와 같은 준비)
+    style = sql('SELECT MIN(STYLE_NO) FROM PRD_STYLE WHERE FIRST_DISPLAYED_AT IS NOT NULL')[0][0]; open(w + '/ad_style', 'w').write(style); sql(f"UPDATE PRD_STYLE_CONTENT c JOIN PRD_STYLE s USING (STYLE_ID) SET c.SUMMARY_DESC='The best jacket.', c.MANUFACTURER_NM=NULL WHERE s.STYLE_NO='{style}'"); print('회원', len(es), '명, 살 수 있는 SKU', len(skus(20)), '개')
 
 
 def race(w):
@@ -123,29 +125,52 @@ def orders(cs, ss, n):
 def ai_expected(arm, ran):
     """시작한 실행 [(상태, 사유, 초)]이 그 장애에서 나와야 하는 모습인가"""
     if not ran: return False
-    if arm == 'normal': return all(s == 'SUCCEEDED' for s, _, _ in ran)
     if arm == 'slow30': return all(s == 'SUCCEEDED' and 29 <= t < 60 for s, _, t in ran)
     return all((s, why) == ('FAILED', 'TIMEOUT') and 59 <= t <= 65 for s, why, t in ran)
 
 
-def model_down(w, n=80):
-    """F1·F3 AI 18건이 돌거나 기다리는 동안 주문~결제. 정상 모델, 30초 늦음, 답 없음을 번갈아 3회. 비교는 같은 회의 정상 모델과 한다.
-    AI 쪽 기대: 정상은 모두 성공. 30초 늦음은 시작한 실행이 30초 뒤 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
-    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); rounds = []; raw = []; arms = [('normal', {}), ('slow30', dict(ttft_ms=30000, sigma=0)), ('silent', dict(fault=dict(hang=1)))]
-    orders(buy, ss, 40)                                                                       # 처음 부르는 코드의 몫을 뺀다
-    for i in range(ROUNDS):
-        r = {}
-        for name, conf in arms[i % 3:] + arms[:i % 3]:                                         # 순서를 회마다 바꾼다
-            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])); asked = [x[0] for x in said]; time.sleep(1); busy = one(OPEN_AI); os_ = orders(buy, ss, n); still = one(OPEN_AI)
-            until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ends = dict(sql(f"SELECT CONCAT(AI_RUN_STATUS_CD,' ',COALESCE(FAILURE_REASON_CD,'')), COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} GROUP BY 1"))
-            ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
-            r[name] = dict(ok=sum(o.ok for o in os_), n=n, aiAsExpected=ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran], p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), aiAccepted=asked.count(202), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), load1=round(os.getloadavg()[0], 1), aiOpenAtStart=busy, aiOpenAtEnd=still, aiEnds=ends, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
+def waits(w, t0, t1):
+    """그 사이 서버 안에서 0.25초마다 잰 값. 어디서 기다렸는지 가리는 자료"""
+    xs = [x for x in (json.loads(l) for l in open(w + '/probe.jsonl') if l.endswith('}\n')) if t0 <= x['t'] <= t1]
+    if len(xs) < 4: return dict(samples=len(xs))
+    f = lambda k: [x[k] for x in xs]; sec = xs[-1]['t'] - xs[0]['t']
+    return dict(samples=len(xs), dbActiveAvg=round(statistics.mean(f('dbActive')), 1), dbActiveMax=max(f('dbActive')), dbWaitingAvg=round(statistics.mean(f('dbWaiting')), 1), dbWaitingMax=max(f('dbWaiting')), httpMax=max(f('http')), threadsMax=max(f('threads')), appCores=round((xs[-1]['cpuMs'] - xs[0]['cpuMs']) / 1000 / sec, 2),
+                machineCpuPct=round(statistics.mean(f('systemCpu')) * 100), gcMs=xs[-1]['gcMs'] - xs[0]['gcMs'], aiDbMax=max(f('aiDb')))
+
+
+SAME = .2      # 장애 앞뒤의 정상 p95가 20% 넘게 다르면 그 비교는 쓰지 않는다 (12-24, 재기 전에 정함)
+
+
+def compare(seq):
+    """[(이름, p95), …]에서 정상-장애-정상마다 장애 ÷ 앞뒤 정상의 평균. 앞뒤가 다르면 usable=False"""
+    out = []
+    for (a, x), (arm, y), (b, z) in zip(seq, seq[1:], seq[2:]):
+        if a == b == 'normal' != arm: out.append(dict(arm=arm, before=x, during=y, after=z, ratio=round(y / ((x + z) / 2), 3), usable=abs(x - z) / min(x, z) <= SAME))
+    return out
+
+
+def model_down(w, n=120):
+    """F1·F3 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 장애 때는 AI 18건이 돌거나 기다리는 동안 주문하고, 정상 때는 주문만 한다. 비교는 바로 앞뒤 정상과 한다.
+    AI 쪽 기대: 30초 지연은 시작한 실행이 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
+    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); rounds = []; raw = []; arms = [('normal', {}), ('slow30', dict(ttft_ms=30000, sigma=0)), ('normal', {}), ('silent', dict(fault=dict(hang=1))), ('normal', {})]
+    ai_on(w); [ask(c) for c in ai[:6]]; orders(buy, ss, 240); until(lambda: one(OPEN_AI) == 0, 60, 'AI 실행 닫힘')       # 처음 부르는 코드의 몫을 뺀다
+    for i in range(1 if DEMO else 2):
+        r = []
+        for name, conf in arms:
+            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])) if conf else []; time.sleep(1); lock = lock_ms(); t0 = time.time(); os_ = orders(buy, ss, n); t1 = time.time(); lock = lock_ms() - lock; still = one(OPEN_AI)
+            until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
+            r.append(dict(arm=name, ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), perSec=round(n / (t1 - t0), 2), aiAccepted=sum(x[0] == 202 for x in said), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), aiOpenAtEnd=still, aiAsExpected=not conf or ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran],
+                          load1=round(os.getloadavg()[0], 1), rowLockMs=lock, waits=waits(w, t0, t1), bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) | dict(arm=name) for o in os_]; print(r[-1], flush=True)
         rounds.append(r)
-    down = [r[a] for r in rounds for a in ('slow30', 'silent')]; ratio = max(r[a]['p95'] / r['normal']['p95'] for r in rounds for a in ('slow30', 'silent'))
-    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=round(ratio, 3), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
-             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
+    cs = [c for r in rounds for c in compare([(x['arm'], x['p95']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
+    if {c['arm'] for c in good} != {'slow30', 'silent'}: print('★무효: 앞뒤 정상값이 20% 넘게 달라 비교에 쓸 수 없음. 결과 파일에 적지 않음'); json.dump(dict(rounds=rounds, compare=cs), open(f'{w}/INVALID_MODEL_DOWN_{time.strftime("%m%d_%H%M%S")}.json', 'w'), ensure_ascii=False); return 2
+    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max(c['ratio'] for c in good), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
+             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r))
     ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
-    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'회마다 주문 {n}건 (8명), 정상·30초 지연·무응답', raw)
+    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상', raw)
+
+
+def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
 
 
 def model_errors(w):
@@ -259,22 +284,55 @@ def ai_flood(w, n=80):
     return save(w, 'AI_FLOOD', rounds, v, v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0, '가짜 모델', 'AI 18명이 자리를 계속 채움. 비교는 AI 요청이 없을 때', raw)
 
 
+def ai_rows(b): return {r[0]: r[1:] for r in sql(f"SELECT AI_RUN_ID, AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), ACTUAL_COST_AMT, COALESCE(ENDED_AT,''), COALESCE(PARENT_AI_RUN_ID,'') FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")}
+
+
+def after_kill(before, now, calls):
+    """끄기 직전과 닫힌 뒤의 AI 기록을 견준다 (5번과 맞춘 다섯 가지). calls = 답을 못 받은 채 끊긴 호출 [(실행, 비용)]. 돌려주는 것 = 어긋난 것의 이름과 수"""
+    v = {'먼저 끝난 실행이 바뀜': sum(now.get(k) != r for k, r in before.items() if r[3]), '열려 있던 실행이 서버 중단으로 닫히지 않음': sum(now[k][:2] != ['FAILED', 'SERVER_STOPPED'] for k, r in before.items() if not r[3]),
+         '답을 못 받은 호출의 비용이 없음': sum(float(c) <= 0 for _, c in calls)}
+    return {k: n for k, n in v.items() if n}
+
+
+def kill_and_wait(w, b):
+    """kill -9 → 다시 켜기 → 열린 AI 실행이 모두 닫힐 때까지. 만료 시각은 건드리지 않는다(실제 시간)"""
+    before = ai_rows(b); cut = [r[0] for r in sql(f"SELECT AI_MODEL_CALL_ID FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID>{b['a']} AND MODEL_CALL_STATUS_CD='REQUESTED'")]; tools = [r[0] for r in sql(f"SELECT AI_TOOL_CALL_ID FROM SYS_AI_TOOL_CALL WHERE AI_RUN_ID>{b['a']} AND TOOL_CALL_STATUS_CD='RUNNING'")]
+    t0 = time.time(); chaos('kill'); calls = one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL'); db_proxy.ctl(dict(mode='pass')); before |= {k: r for k, r in ai_rows(b).items() if not r[3]}      # 읽은 뒤 끊기기까지 열린 것
+    chaos('start'); up = time.time(); until(lambda: one(OPEN_AI) == 0, 480, 'AI 실행 닫힘'); t1 = time.time()
+    cost = sql(f"SELECT AI_RUN_ID, COST_AMT FROM SYS_AI_MODEL_CALL WHERE AI_MODEL_CALL_ID IN ({','.join(cut)})") if cut else []
+    return dict(callsInFlight=len(cut), toolsInFlight=len(tools), openRuns=sum(not r[3] for r in before.values()), openChildren=sum(not r[3] and r[4] != '' for r in before.values()), endedBefore=sum(r[3] != '' for r in before.values()), upSec=round(up - t0, 1), closedMin=round((t1 - t0) / 60, 2), modelCalledAgain=one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL') - calls, aiWrong=after_kill(before, ai_rows(b), cost),
+                toolsLeft=one(f"SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE AI_TOOL_CALL_ID IN ({','.join(tools)}) AND TOOL_CALL_STATUS_CD='RUNNING'") if tools else 0)
+
+
 def restart(w):
-    """F6 AI 실행, 주문, 결제 승인이 진행 중일 때 kill -9. 결제사는 승인했지만 우리는 답을 못 받은 결제를 회마다 하나 만든다"""
-    ss = skus(20); rounds = []
+    """F6 AI 실행(부모·자식 포함), 주문, 결제 승인이 진행 중일 때 kill -9. 결제사는 승인했지만 우리는 답을 못 받은 결제를 회마다 하나 만든다. 회마다 6~7분"""
+    ss = skus(20); rounds = []; style = open(w + '/ad_style').read()
     for i in range(ROUNDS):
-        buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + 6); ai_on(w, fault=dict(hang=1)); b = checks.base(); [ask(c) for c in ai]; until(lambda: one("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") >= 6, 20, '모델 호출 중')
+        buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + 6); md = Admin('md.kim'); ai_on(w); b = checks.base(); assert ask(ai[5])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, '먼저 끝난 실행')
+        ai_on(w, fault=dict(hang=1)); md.must('POST', '/api/admin/ai/runs', dict(agentCd='AD_LABEL_REVIEW', question='점검해 주세요', context=dict(screenCd='PRD_STYLE', targetNo=style)), Idempotency_Key=uuid.uuid4().hex); [ask(c) for c in ai[:4]]
+        until(lambda: one(f"SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID=m.AI_RUN_ID WHERE m.MODEL_CALL_STATUS_CD='REQUESTED' AND r.PARENT_AI_RUN_ID IS NOT NULL") >= 2, 20, '자식 둘 이상이 모델 호출 중')
         o = Order(logins(w, 10 + i, 11 + i)[0], ss[-1 - i]); assert o.quote() and o.create() and o.start(); tool(PG, '/_fault', dict(mode='silent_after')); t = threading.Thread(target=o.confirm); t.start(); until(lambda: o.pay_no in checks.ledger(w + '/pg.db'), 10, '결제사 승인')
-        out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss, 60))); th.start(); time.sleep(1.5); moment = dict(openAi=one(OPEN_AI), waitingPay=one(f"SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']} AND PAYMENT_STATUS_CD='AUTHENTICATED'"), openOrders=one(f"SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID>{b['o']} AND ORDER_STATUS_CD='PAYMENT_PENDING'"))
-        killed = time.time(); chaos('kill'); th.join(); t.join(); cut = sum(any(s[1] == 0 for s in x.steps) for x in out); calls = one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL'); chaos('start'); up = time.time(); until(lambda: one(OPEN_AI) == 0, 480, 'AI 실행 닫힘'); closed = time.time(); again = one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL') - calls
-        a = Admin(); settle(a, b)
-        st = sql(f"SELECT PAYMENT_STATUS_CD, RESULT_CONFIRM_ROUTE_CD FROM PAY_PAYMENT WHERE PAYMENT_NO='{o.pay_no}'")[0]; r = checks.run(b, w + '/pg.db')
-        rounds.append(dict(atKill=moment, cutOrders=cut, upSec=round(up - killed, 1), closedMin=round((closed - killed) / 60, 2), modelCalledAgain=again, silentPayment=st, missingCost=one(f"SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND FAILURE_REASON_CD='SERVER_STOPPED' AND STARTED_AT IS NOT NULL AND ACTUAL_COST_AMT=0"), bad=checks.bad(r))); print(rounds[-1])
+        out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss, 60))); th.start(); time.sleep(1.5); k = kill_and_wait(w, b); th.join(); t.join()
+        a = Admin(); settle(a, b); st = sql(f"SELECT PAYMENT_STATUS_CD, RESULT_CONFIRM_ROUTE_CD FROM PAY_PAYMENT WHERE PAYMENT_NO='{o.pay_no}'")[0]
+        rounds.append(k | dict(cutOrders=sum(any(s[1] == 0 for s in x.steps) for x in out), silentPayment=st, bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
     v = dict(kills=len(rounds), closedWithinMin=max(r['closedMin'] for r in rounds), openCommitments=worst(rounds, '확보 상태가 주문 상태와 안 맞음', '예약·할당이 확보 합계와 다른 재고 (늘어난 수)'), duplicatePayments=worst(rounds, '승인 2건인 주문', '한 주문에서 돈이 두 번 나감'),
-             missingReservations=max(r['missingCost'] for r in rounds), brokenRules=max(len(r['bad']) for r in rounds), modelCalledAgain=max(r['modelCalledAgain'] for r in rounds))
-    ok = v['closedWithinMin'] <= 7 and not any(v[k] for k in ('openCommitments', 'duplicatePayments', 'missingReservations', 'brokenRules', 'modelCalledAgain')) and all(r['silentPayment'][0] == 'APPROVED' and r['atKill']['openAi'] > 0 for r in rounds)
-    return save(w, 'RESTART', rounds, v, ok, '가짜 모델', '닫힌 시간은 서버를 끈 때부터 (기준 7분, 1번이 24일에 확정)', [])
+             missingReservations=max(r['aiWrong'].get('답을 못 받은 호출의 비용이 없음', 0) for r in rounds), aiWrong=max(len(r['aiWrong']) for r in rounds), brokenRules=max(len(r['bad']) for r in rounds), modelCalledAgain=max(r['modelCalledAgain'] for r in rounds), callsInFlight=min(r['callsInFlight'] for r in rounds))
+    if not v['callsInFlight'] or not all(r['openChildren'] and r['endedBefore'] and r['cutOrders'] for r in rounds): print('★무효: 끈 순간에 모델 호출, 자식 실행, 주문이 진행 중이 아니었음. 결과 파일에 적지 않음', rounds); return 2
+    ok = v['closedWithinMin'] <= 7 and not any(v[k] for k in ('openCommitments', 'duplicatePayments', 'missingReservations', 'aiWrong', 'brokenRules', 'modelCalledAgain')) and all(r['silentPayment'][0] == 'APPROVED' for r in rounds)
+    return save(w, 'RESTART', rounds, v, ok, '가짜 모델', '실제 시간. 닫힌 시간은 서버를 끈 때부터 (기준 7분, 1번이 24일에 확정)', [])
 
 
-ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden)
+def restart_tool(w):
+    """도구가 DB를 조회하는 중에 kill -9 한 번 (5번의 부탁). 중계가 DB의 답을 1초씩 늦춰 짧은 조회를 길게 만들고, 도구 행이 RUNNING인 것을 중계를 거치지 않는 연결로 본 뒤 끈다. 약 8분"""
+    c = logins(w, BUYERS, BUYERS + 1)[0]; ai_on(w, ttft_ms=3000, sigma=0, calls=2, tools=1); b = checks.base(); assert ask(c)[0] == 202
+    until(lambda: one(f"SELECT COUNT(*) FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID>{b['a']} AND MODEL_CALL_STATUS_CD='REQUESTED'") == 1, 10, '첫 모델 호출'); db_proxy.ctl(dict(mode='slow', ms=1000, for_s=120))
+    end = time.time() + 90
+    while not one(f"SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE AI_RUN_ID>{b['a']} AND TOOL_CALL_STATUS_CD='RUNNING'") and time.time() < end: time.sleep(.1)
+    k = kill_and_wait(w, b); r = k | dict(bad=checks.bad(checks.run(b, w + '/pg.db'))); print(r, flush=True)
+    if not k['toolsInFlight']: print('★무효: 끈 순간에 도구가 조회 중이 아니었음. 결과 파일에 적지 않음'); return 2
+    v = dict(kills=1, toolsInFlight=k['toolsInFlight'], toolsLeft=k['toolsLeft'], closedWithinMin=k['closedMin'], aiWrong=len(k['aiWrong']), modelCalledAgain=k['modelCalledAgain'], brokenRules=len(r['bad']))
+    return save(w, 'RESTART_TOOL', [r], v, v['closedWithinMin'] <= 7 and not any(v[x] for x in ('toolsLeft', 'aiWrong', 'modelCalledAgain', 'brokenRules')), '가짜 모델', '실제 시간, 한 번', [])
+
+
+ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool)
 if __name__ == '__main__': sys.exit(ALL[sys.argv[1]](sys.argv[2]))
