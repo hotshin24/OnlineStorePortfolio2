@@ -1,5 +1,5 @@
 # 생산·소싱 4차 첫 줄 6개 표 (10번 2026-12-25). data.py 끝에서 실행한다. 근거: docs/db/4차재설계/핵심한줄_협력사부터재고입고.md
-# 사용자 승인 2026-12-25 08:18 (1번 창): WC-435 조건부 A(11개 표), WC-406 A(서면 조건을 발주서로), WC-415 A(발주 변경 5칸), WC-427 A(이름)
+# 사용자 승인 2026-12-25 08:18 (1번 창): WC-435 조건부 A(11개 표), 대기-50 조건부 A(08:26, 생산 계획), WC-406 A(서면 조건을 발주서로), WC-415 A(발주 변경 5칸), WC-427 A(이름)
 import p4_core as _P4
 _B4 = _P4.by(T)
 _PO, _PL, _PC, _PD, _DR, _SU = (_B4['SCM_' + n] for n in ('PURCHASE_ORDER', 'PURCHASE_ORDER_LINE', 'PURCHASE_ORDER_CHANGE', 'PURCHASE_ORDER_DOCUMENT', 'DELIVERY_RECEIPT', 'SUPPLIER'))
@@ -10,12 +10,11 @@ _P4.swap(_PO, 'check', "`PRODUCTION_METHOD_CD IS NULL OR PRODUCTION_METHOD_CD <>
 _P4.swap(_PO, 'check', "`SUBCONTRACT_ACT_APPLIED_YN = 'N' OR (INSPECTION_METHOD_DESC", None)
 _P4.swap(_PO, 'check', "`(PRICE_LINKAGE_CD = 'NOT_LINKED_AGREED')", None)
 _P4.rename(_PO, {'WRITER_ADMIN_USER_ID': 'WRITTEN_BY_ADMIN_USER_ID', 'APPROVED_ADMIN_USER_ID': 'APPROVED_BY_ADMIN_USER_ID', 'CANCEL_REASON_DESC': 'CANCEL_REASON_CN'})
-# --- 답 대기: 생산 발주에 생산 계획이 꼭 있어야 하나 (WC-220 A를 바꾸는 일이라 사용자 확인 전). 그동안 이 CHECK 한 줄을 만들지 않는다.
-#     확인되면(빼기로 함) 아래 두 문장을 넣고, 빼지 않기로 하면 SCM_PRODUCTION_PLAN을 12번째 표로 더하고 원래 문장을 살린다.
-#     1) `(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID IS NOT NULL AND PRODUCTION_METHOD_CD IS NOT NULL AND MANUFACTURING_COUNTRY_CD IS NOT NULL)`
-#     2) `PRODUCTION_PLAN_ID IS NULL OR PURCHASE_ORDER_TYPE_CD = 'PRODUCTION'`
-_P4.swap(_PO, 'check', "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID", None)
-CONFIRM.append(('생산 계획 필수 여부', '생산 발주에 스타일·생산 계획·생산 방식·제조국이 모두 있어야 한다는 CHECK(WC-220 A)에서 생산 계획만 뺄지 [확인 필요]. 정해질 때까지 이 CHECK를 만들지 않고 서버가 스타일·생산 방식·제조국을 확인한다.', '`SCM_PURCHASE_ORDER`'))
+# --- 대기-50 조건부 A (2026-12-25 08:26): 국내 원화 발주에서만 생산 계획을 비울 수 있다. 가짜 계획을 만들지 않는다 (WC-220 A 변경)
+_P4.swap(_PO, 'check', "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID", "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID IS NOT NULL AND PRODUCTION_METHOD_CD IS NOT NULL AND MANUFACTURING_COUNTRY_CD IS NOT NULL)` (생산 칸, WC-220 A)")
+_PO['check'].append("`PRODUCTION_PLAN_ID IS NULL OR PURCHASE_ORDER_TYPE_CD = 'PRODUCTION'` (계획은 생산 발주만)")
+_PO['check'].append("`PURCHASE_ORDER_TYPE_CD <> 'PRODUCTION' OR PRODUCTION_PLAN_ID IS NOT NULL OR (CURRENCY_CD = 'KRW' AND INCOTERMS_CD = 'DOMESTIC')` (국내 원화 발주만 계획 없이, 대기-50 조건부 A)")
+_P4.edit(_PO, 'PRODUCTION_PLAN_ID', add='국내 원화 발주는 비울 수 있다. 비었으면 "계획 없이 낸 발주"라는 뜻이고, 가짜 계획을 만들어 채우지 않는다. 생산 계획 기능을 열면 그 시작 시각 뒤에 확정하는 발주부터 앱이 필수로 확인하고, 앞의 발주는 비운 채 둔다 (대기-50 조건부 A, WC-220 A 변경).')
 # --- 발주서
 _P4.rename(_PD, {'DOCUMENT_VER_NO': 'DOCUMENT_VER', 'FILE_PATH_VAL': 'FILE_URL', 'ISSUED_ADMIN_USER_ID': 'ISSUED_BY_ADMIN_USER_ID'})
 for _n in ('FILE_URL', 'FILE_HASH', 'ISSUED_AT', 'ISSUE_METHOD_CD', 'ISSUED_BY_ADMIN_USER_ID', 'SIGN_METHOD_CD'): _P4.edit(_PD, _n, null='Y', dflt='', add='작성 중에는 비운다. 발급한 뒤에는 고치지 않는다 (WC-406 A).')
