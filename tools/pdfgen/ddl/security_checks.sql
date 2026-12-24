@@ -1,7 +1,7 @@
 -- AI 데이터 무결성 조회 (읽기 전용). DB 제약이 막지 못하고 앱이 지켜야 하는 규칙이다. 모두 0건이어야 한다.
 -- 형식: "-- 번호 | 무엇을 보나 | 어기면 무슨 뜻" 다음 줄에 SELECT COUNT(*) 문 하나. "-- 깨기"는 security_pack.py가 이 조회가 정말 잡는지 시험할 때 쓰는 문장이다(시험 DB에서만, 되돌림).
--- C01 | 보관 기간이 지난 질문·답이 남음 | 파기 작업이 돌지 않았거나 만료일을 잘못 채움 (매일 검증 이름 AI_CONTENT_OVERDUE)
-SELECT COUNT(*) FROM SYS_AI_RUN WHERE PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT < CURDATE() - INTERVAL 1 DAY;
+-- C01 | 보관 기간이 지난 AI 기록에 질문·답, 인자·근거, 회원 연결이 남음 | 파기 작업이 돌지 않았거나 만료일을 잘못 채움 (매일 검증 이름 AI_CONTENT_OVERDUE)
+SELECT COUNT(*) FROM SYS_AI_RUN r WHERE r.PII_RETENTION_END_DT < CURDATE() - INTERVAL 1 DAY AND (r.PII_PURGED_AT IS NULL OR r.MEMBER_ID IS NOT NULL OR EXISTS (SELECT 1 FROM SYS_AI_TOOL_CALL x WHERE x.AI_RUN_ID = r.AI_RUN_ID AND (x.EVIDENCE_JSON IS NOT NULL OR JSON_LENGTH(x.PARAMETER_JSON) > 0)));
 -- 깨기 UPDATE SYS_AI_RUN SET PII_RETENTION_END_DT = CURDATE() - INTERVAL 5 DAY WHERE AI_RUN_ID = 901;
 -- C02 | 보유 만료일이 접수일 + 정책값보다 늦음 | 약속한 기간보다 오래 보관함 (매일 검증 이름 AI_CONTENT_RETENTION)
 SELECT COUNT(*) FROM SYS_AI_RUN r JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'CONTENT_RETENTION_PERIOD' WHERE r.PII_RETENTION_END_DT > DATE(r.ACCEPTED_AT) + INTERVAL CAST(c.ATTR1_VAL AS SIGNED) DAY;
