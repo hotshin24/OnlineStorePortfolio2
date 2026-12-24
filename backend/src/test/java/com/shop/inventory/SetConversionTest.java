@@ -63,12 +63,13 @@ class SetConversionTest {
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 
-    long maxLedger, maxSession, maxCode, maxLog, maxChange;
+    long maxLedger, maxSession, maxCode, maxLog, maxAction, maxChange;
     List<Map<String, Object>> savedStocks, savedSet, savedAdmins;
 
     @BeforeEach
     void save() {
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
@@ -81,6 +82,7 @@ class SetConversionTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_ID > ?", maxLedger);
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         jdbc.update("DELETE FROM PRD_SET_COMPONENT");
@@ -285,6 +287,8 @@ class SetConversionTest {
                         .content("{\"setQty\": 1, \"reasonCn\": \"수량 오입력\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.afterSetQty").value(1));
         assertThat(normal(11)).isEqualTo(17);
+        // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
+        assertThat(works()).containsExactly("세트 풀기:PRD_SKU", "세트 처리 정정:INV_STOCK_LEDGER");
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -368,6 +372,12 @@ class SetConversionTest {
 
     private static String phone(long id) {
         return String.format("0109000%04d", id);
+    }
+
+    /** 이 시험이 남긴 작업 로그: 작업:대상 테이블 (SY-7 A, STB-85) */
+    private List<String> works() {
+        return jdbc.queryForList("SELECT CONCAT(REFERENCE_JSON ->> '$.\"작업\"', ':', TARGET_TABLE_NM) FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction);
     }
 
     private long max(String col, String table) {
