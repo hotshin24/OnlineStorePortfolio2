@@ -173,7 +173,18 @@ class Shop(unittest.TestCase):
 
 class Judge(unittest.TestCase):
     def test_compare(s):
-        c = scenarios.compare([('normal', 100), ('slow30', 130), ('normal', 100), ('silent', 100), ('normal', 200)]); s.assertEqual([('slow30', 1.3, True), ('silent', .667, False)], [(x['arm'], x['ratio'], x['usable']) for x in c])
+        c = scenarios.compare([('normal', 100, 0), ('slow30', 130, 0), ('normal', 100, 49), ('silent', 100, 0), ('normal', 200, 0)]); s.assertEqual([('slow30', 1.3, True), ('silent', .667, False)], [(x['arm'], x['ratio'], x['usable']) for x in c])
+
+    def test_compare_drops_memory_pressure(s):
+        for i in range(3):
+            q = [['normal', 100, 0], ['slow30', 130, 0], ['normal', 100, 0]]; q[i][2] = 50; s.assertFalse(scenarios.compare(q)[0]['usable'], i)
+
+    def test_steady(s):
+        r = lambda *m: {str(i): dict(swapOutMb=x) for i, x in enumerate(m)}; a, b, c = r(0, 3), r(0, 50), r(49, 0)
+        s.assertEqual([([a, c], True), ([a], False), ([b, b], False), ([a], True)], [scenarios.steady(x) for x in ([a, b, c], [a, b], [b, b], [a])]); s.assertIsNone(scenarios.judge_flood(True, 1.0, [100, 100], False)); s.assertFalse(scenarios.judge_flood(False, 1.0, [100, 100], False))
+
+    def test_worst_push(s):
+        s.assertEqual([0, 0, 30, 60], [shop.worst_push(x) for x in ([], [(0, 5)], [(0, 0), (8, 30), (20, 40)], [(0, 0), (11, 100 - 60), (12, 100)])]); r, mb = shop.during(lambda: 7); s.assertEqual(7, r); s.assertGreaterEqual(mb, 0)
 
     def test_result_row(s):
         """13번 관제 API가 읽는 칸. 하나라도 없으면 그 줄이 버려진다"""
@@ -278,17 +289,17 @@ class Contract(unittest.TestCase):
 
 class Safety(unittest.TestCase):
     """준비가 중간에 실패해도 shop-chaos만 정리하고 차례를 놓는지. docker 자리에 부른 말을 적기만 하는 가짜를 둔다"""
-    def go(s, *args, busy=False, run='exit 1', **env):
+    def go(s, *args, busy=False, run='exit 1', memory=0, **env):
         with tempfile.TemporaryDirectory() as d:
             src = open('/Volumes/Extreme SSD/fastcampus/stability_session1/tools/turn.sh', encoding='utf-8').read(); real = '/Volumes/Extreme SSD/fastcampus/stability_session1/turn'; s.assertIn(real, src)
-            open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'
+            open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'; ok = d + '/mem_ok.sh'; open(ok, 'w').write(f'exit {memory}')
             open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect) exit 1;; run) {run};; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
             if busy: subprocess.run(['bash', d + '/turn.sh', 'take', '2번', '5', '시험'], check=True, capture_output=True)
-            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000', CHAOS_NO_BUILD='1', CHAOS_RECORD=d + '/record.jsonl') | env, capture_output=True, text=True, timeout=60)
+            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_MEM_OK=ok, CHAOS_NO_BUILD='1', CHAOS_RECORD=d + '/record.jsonl') | env, capture_output=True, text=True, timeout=60)
             calls = open(log).read().splitlines() if os.path.exists(log) else []; owner = open(d + '/turn/owner').read() if os.path.exists(d + '/turn/owner') else None; return r, calls, owner
 
-    def test_swap_full_does_not_take_the_turn(s):
-        r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', CHAOS_SWAP_MB='7168'); s.assertNotEqual(0, r.returncode); s.assertIn('스왑', r.stdout + r.stderr); s.assertEqual([], calls); s.assertIsNone(owner)
+    def test_memory_pressure_does_not_take_the_turn(s):
+        r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', memory=1); s.assertNotEqual(0, r.returncode); s.assertIn('자원이 모자람', r.stdout + r.stderr); s.assertEqual([], calls); s.assertIsNone(owner)
 
     def test_used_port_does_not_take_the_turn(s):
         h = socket.socket(); h.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); h.bind(('127.0.0.1', 8497)); h.listen()
@@ -344,9 +355,10 @@ class Report(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(report, 'RESULT', d + '/r'):
             for n, x in (('A', 100), ('B', 777)): json.dump(dict(rounds=[[dict(arm='normal', p95=x), dict(arm='slow30', p95=x + 10.)]]), open(f'{d}/MODEL_DOWN_{n}.json', 'w'))
             open(d + '/r', 'w').write('\n'.join([row('MODEL_DOWN', 'UNDECIDED', 'MODEL_DOWN_A.json'), row('MODEL_DOWN', 'PASS', 'MODEL_DOWN_B.json', True), row('RACE', 'PASS', 'no.json'), row('DEADLOCK', 'FAIL', 'x', deadlocksBefore=9, deadlocksAfter=1)]))
-            json.dump(dict(at='a', commit='c', runs=1, rows=[dict(modelMs=500, together=6, mode='virtual', perSecond=1., peakPlatformThreads=30, memoryPeakKb=2048)]), open(d + '/THREADS_1.json', 'w')); h = report.page(d); p = {x['id']: x for x in json.load(open(d + '/pictures.json'))['pictures']}
+            json.dump(dict(at='a', commit='c', runs=1, rows=[dict(modelMs=500, together=n, mode='virtual', perSecond=v, peakPlatformThreads=30, memoryPeakKb=2048, swapOutMb=m) for n, v, m in ((6, 1., 0), (6, 1., 0), (6, 99., 50), (30, 5., 0), (30, 5., 60))]), open(d + '/THREADS_1.json', 'w')); h = report.page(d); p = {x['id']: x for x in json.load(open(d + '/pictures.json'))['pictures']}
         s.assertEqual(('판정 불가', [100, 110.]), (p['modelDown']['status'], [b['value'] for b in p['modelDown']['bars']])); s.assertEqual(('검증 완료', []), (p['race']['status'], p['race']['bars'])); s.assertIn('원본 파일이 없어', p['race']['note'])
         s.assertEqual(('기준 미달', ['before', 'after']), (p['deadlock']['status'], [b['series'] for b in p['deadlock']['bars']])); s.assertEqual(('측정함', 2.0), (p['threadsMemory']['status'], p['threadsMemory']['bars'][0]['value'])); s.assertEqual('미검증', p['restart']['status']); s.assertNotIn('777', h)
+        s.assertEqual([1.0], [b['value'] for b in p['threadsPerSec']['bars']])      # 메모리가 밀린 회를 빼고, 한 회만 남은 조건은 그리지 않음
 
 
 if __name__ == '__main__':      # 묶음끼리 서로 기대지 않아 함께 돌린다. 하나라도 실패하면 1

@@ -82,7 +82,7 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 | 장애가 들어갔나 | 장애가 없는데 통과한 것이 아닌가 | 주문하는 동안 AI가 막혀 있었는지, 끈 순간에 도는 것이 있었는지 봄 | `test_after_kill`, `Expect` | 답 없음을 시험한 회에 AI가 하나도 없었음 |
 | 테스트 데이터 | 매번 같은 자료에서 시작하나 | 시나리오마다 기준으로 되돌리고 표마다 CHECKSUM을 견줌. 하루 한도는 시험 DB에서만 올림 | 실제 DB에서만 확인(24일 표 97개 같음) | - |
 | 가짜 서버 | 가짜가 거짓 결함을 만들지 않나 | 요청 번호를 늘 다르게, 답은 앱이 받는 모양으로 | `test_request_numbers_never_repeat`, `test_answer_shape` | 번호가 겹쳐 "이중 계산" 12건으로 나옴 |
-| 측정 환경 | 다른 일이 섞이지 않았나 | 시작 전 스왑·디스크·포트 확인, 칸마다 컴퓨터 부하를 적음, 함께 켜진 컨테이너·시연 사이트·스왑을 원본과 기록에 남김(`beside`), 앞뒤 정상값을 견줌 | `test_swap_full_does_not_take_the_turn`, `test_compare`, `test_judge5` | 30초 지연 때 2.5배로 나왔으나 다른 부하가 섞여 까닭을 모름 |
+| 측정 환경 | 다른 일이 섞이지 않았나 | 시작 전 `tools/mem_ok.sh`(10초 동안 새로 밀려난 메모리 50MB 미만, 여유 30%, 디스크 20GB)와 포트 확인. 재는 동안에도 2초마다 보고, 10초에 50MB를 넘은 구간의 응답 시간은 버림(자료가 맞는지는 버리지 않고 봄). 칸마다 컴퓨터 부하를 적음, 함께 켜진 컨테이너·시연 사이트·스왑을 원본과 기록에 남김(`beside`), 앞뒤 정상값을 견줌 | `test_memory_pressure_does_not_take_the_turn`, `test_compare_drops_memory_pressure`, `test_steady`, `test_compare`, `test_judge5` | 30초 지연 때 2.5배로 나왔으나 다른 부하가 섞여 까닭을 모름 |
 | 시간 | 앞당긴 시험이 실제로 읽히지 않나 | `accelerated`를 꼭 적음. 배치도 실제 간격으로 부름 | `test_result_row`, `test_inquiry_runs_at_the_real_interval` | 조회 배치를 5초마다 부르고 있었음 |
 | 결과 형식 | 읽는 쪽이 버리지 않나 | 값의 개수, 이름, 종류를 미리 확인. 13번과 4번의 규칙으로 직접 읽어 봄 | `test_values_fit_the_ops_api`, `Contract` | 값 이름의 밑줄 때문에 줄 전체가 버려질 뻔함 |
 | 결과의 자리 | 무효인 회가 발표에 나오지 않나 | 그림은 결과 줄이 가리키는 파일만 | `test_empty_is_not_a_result`, `test_picture_data` | 폴더의 가장 새 파일을 그리게 되어 있어 무효인 회가 나올 뻔함 |
