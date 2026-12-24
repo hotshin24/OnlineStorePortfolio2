@@ -1,0 +1,308 @@
+package com.shop.ai;
+
+import com.shop.ai.agent.AdReviewChecks;
+import com.shop.ai.agent.AgentTexts;
+import com.shop.ai.agent.PriceTools;
+import com.shop.ai.agent.SizeTools;
+import com.shop.ai.agent.StatTools;
+import com.shop.ai.agent.StyleTools;
+import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiTool;
+import com.shop.ai.tool.AiTool.Call;
+import com.shop.ai.tool.AiTool.Rows;
+import com.shop.common.code.CodeCache;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import com.shop.product.domain.ProductDetail;
+import com.shop.product.service.PriceChangeService;
+import com.shop.product.service.ProductQueryService;
+import com.shop.product.service.StyleAdminService;
+import com.shop.stat.StatProperties;
+import com.shop.stat.service.StatService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+
+import static com.shop.ai.tool.AiTool.row;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** 업무 도구의 계산과 결과 모양 (구현 명세 3-0). 서비스는 가짜다: 실제 값과 권한은 AiBusinessToolDbTest가 본다 */
+class AiBusinessToolTest {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    private static final Clock CLOCK = Clock.fixed(NOW.atZone(KST).toInstant(), KST);
+    private static final AiSubject.Admin ME = new AiSubject.Admin(7, 1);
+
+    private final StatService stats = mock(StatService.class);
+    private final CodeCache codes = mock(CodeCache.class);
+    private final PriceChangeService prices = mock(PriceChangeService.class);
+    private final StyleAdminService styles = mock(StyleAdminService.class);
+    private final ProductQueryService products = mock(ProductQueryService.class);
+
+    private static final AiTool.Brands BRAND_1 = new AiTool.Brands(false, List.of(1L));
+
+    private static Map<String, Object> args(Object... kv) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
+        return m;
+    }
+
+    private static Rows run(List<AiTool> all, String name, Object... args) {
+        return all.stream().filter(t -> t.name().equals(name)).findFirst().orElseThrow().query().run(new Call(ME, args(args), null, BRAND_1));
+    }
+
+    private List<AiTool> stat(int productMax) { return new StatTools(stats, new StatProperties(366, 366, 92, productMax), codes, CLOCK).all(); }
+
+    private static Map<String, Object> sale(String date, String channel, long net, long cnt, long refund) {
+        Map<String, Object> m = row("salesChannelCd", channel, "paidOrderCnt", cnt, "refundTotalAmt", refund, "netSalesAmt", net, "gradeDiscountAmt", 100L, "couponDiscountAmt", 20L,
+                "promotionDiscountAmt", 0L, "employeeDiscountAmt", 0L, "paymentMethodDiscountAmt", 3L);
+        m.put("salesDt", LocalDate.parse(date));
+        return m;
+    }
+
+    @Test
+    @DisplayName("매출: 날짜별로 채널을 더하고, 합계·가장 높은 날·앞 기간과의 차이와 비율을 서버가 낸다")
+    void sales() {
+        when(stats.sales(LocalDate.parse("2026-11-29"), LocalDate.parse("2026-12-05"), null)).thenReturn(List.of(sale("2026-12-04", "PC", 100_000, 2, 0), sale("2026-12-04", "APP", 50_000, 1, 0),
+                sale("2026-12-05", "PC", 300_000, 3, 40_000)));
+        when(stats.sales(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-28"), null)).thenReturn(List.of(sale("2026-11-25", "PC", 600_000, 8, 0)));
+        Rows r = run(stat(500), "sales_stat", "compare", "Y");
+        assertThat(r.rows()).containsExactly(row("date", "2026-12-04", "netSales", 150_000L, "orderCnt", 3L, "discount", 246L, "canceled", 0L),
+                row("date", "2026-12-05", "netSales", 300_000L, "orderCnt", 3L, "discount", 123L, "canceled", 40_000L));
+        assertThat(r.summary()).containsEntry("netSales", 450_000L).containsEntry("bestDate", "2026-12-05").containsEntry("previousNetSales", 600_000L).containsEntry("netSalesDiff", -150_000L)
+                .containsEntry("netSalesDiffRt", new BigDecimal("-25.0")).containsEntry("orderCntDiff", -2L).containsEntry("canceledDiff", 40_000L);
+        // 실제로 쓴 기간을 날짜로 풀어 적는다
+        assertThat(cond(r)).containsEntry("from", "2026-11-29").containsEntry("to", "2026-12-05").containsEntry("previousFrom", "2026-11-22").containsEntry("channel", "전체");
+        assertUnits(r);
+        // 앞 기간이 0원이면 비율을 만들지 않고, 자료가 없으면 비교하지 않는다
+        when(stats.sales(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-28"), null)).thenReturn(List.of(sale("2026-11-25", "PC", 0, 0, 0)));
+        assertThat(run(stat(500), "sales_stat", "compare", "Y").summary()).containsEntry("netSalesDiffRt", null).containsEntry("netSalesDiff", 450_000L);
+        when(stats.sales(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-28"), null)).thenReturn(List.of());
+        Rows none = run(stat(500), "sales_stat", "compare", "Y");
+        assertThat(none.summary()).doesNotContainKey("netSalesDiff");
+        assertThat(cond(none)).containsKey("previousNote");
+    }
+
+    @Test
+    @DisplayName("기간: 앞뒤가 바뀐 기간, 내일, 92일 초과는 거절하고 서비스를 부르지 않는다")
+    void badPeriod() {
+        for (Object[] a : new Object[][]{{"from", day("2026-12-05"), "to", day("2026-12-01")}, {"to", day("2026-12-07")}, {"from", day("2026-09-01"), "to", day("2026-12-05")}})
+            assertThatThrownBy(() -> run(stat(500), "sales_stat", a)).as(List.of(a).toString()).isInstanceOf(IllegalArgumentException.class);
+        org.mockito.Mockito.verifyNoInteractions(stats);
+    }
+
+    @Test
+    @DisplayName("상품 순위: 다 읽지 못했으면 전체 합계를 내지 않고, 앞 기간에 없던 상품은 0원에서 늘어난 것으로 준다")
+    void products() {
+        List<Map<String, Object>> now = IntStream.range(0, 3).mapToObj(i -> row("rank", i + 1, "keyId", (long) i, "keyCd", "MW26FWCT00" + i, "keyNm", "상품" + i, "orderQty", 2L, "orderAmt", 1000L * (3 - i), "canceledQty", 0L, "canceledAmt", 0L)).toList();
+        when(stats.products(eq(LocalDate.parse("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(now);
+        when(stats.products(eq(LocalDate.parse("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(row("keyId", 0L, "orderAmt", 4000L)));
+        Rows r = run(stat(500), "product_stat", "compare", "Y", "limit", 2);
+        assertUnits(r);
+        assertThat(r.rows()).hasSize(2);
+        assertThat(r.totalCnt()).isEqualTo(3);
+        assertThat(r.summary()).containsEntry("salesAmt", 6000L);
+        assertThat(r.rows().get(0)).containsEntry("salesAmtDiff", -1000L).containsEntry("salesAmtDiffRt", new BigDecimal("-25.0")).containsEntry("styleNo", "MW26FWCT000");
+        assertThat(r.rows().get(1)).containsEntry("previousSalesAmt", 0L).containsEntry("salesAmtDiffRt", null);
+        assertThat(run(stat(3), "product_stat").summary()).doesNotContainKey("salesAmt");
+    }
+
+    @Test
+    @DisplayName("가격 요청: 담당하지 않는 브랜드가 하나라도 있으면 없는 번호와 똑같이 0건이다")
+    void priceRequestScope() {
+        List<AiTool> t = new PriceTools(prices, styles, codes, CLOCK).all();
+        when(prices.brandsOfRequest("PCR-20261201-001")).thenReturn(List.of(1L, 2L));
+        Rows hidden = run(t, "price_request", "requestNo", "PCR-20261201-001"), missing = run(t, "price_request", "requestNo", "PCR-20261201-999");
+        assertThat(hidden.rows()).isEmpty();
+        assertThat(hidden.totalCnt()).isZero();
+        assertThat(hidden.conditions().keySet()).isEqualTo(missing.conditions().keySet());
+        org.mockito.Mockito.verify(prices, org.mockito.Mockito.never()).detail(any());
+    }
+
+    private static Map<String, Object> price(long id, String type, Long color, long amt, String start, String end, String reason, String applied, String requestNo) {
+        return with(row("priceHistId", id, "priceRowTypeCd", type, "styleId", 9L, "styleNo", "MW26FWKN103", "styleColorId", color, "colorNm", color == null ? null : "NV Navy", "skuId", null,
+                "amount", BigDecimal.valueOf(amt), "requestNo", requestNo, "priceChangeReasonCd", reason, "endedAt", null, "revokedAt", null),
+                "applyStartAt", time(start), "applyEndAt", time(end), "appliedAt", time(applied));
+    }
+
+    private static LocalDate day(String s) { return LocalDate.parse(s); }
+
+    private static LocalDateTime time(String s) { return s == null ? null : LocalDateTime.parse(s); }
+
+    private static Map<String, Object> with(Map<String, Object> m, Object... kv) {
+        for (int i = 0; i < kv.length; i += 2) m.put((String) kv[i], kv[i + 1]);
+        return m;
+    }
+
+    @Test
+    @DisplayName("가격 요청: 지금 가격, 할인율, 돌아올 가격, 다른 예약을 한 줄에 주고 한도 초과는 저장된 근거를 옮긴다")
+    void priceRequest() {
+        String no = "PCR-20261201-001";
+        var special = price(3, "SALE_PRICE", null, 80_000, "2026-12-10T00:00", "2026-12-20T00:00", "MARKDOWN", null, no);
+        var restore = price(4, "SALE_PRICE", null, 120_000, "2026-12-20T00:00", null, "RESTORE", null, no);
+        var color = price(5, "SALE_PRICE", 31L, 60_000, "2026-12-12T00:00", "2026-12-15T00:00", "MARKDOWN", null, no);
+        List<Map<String, Object>> all = List.of(price(1, "LIST_PRICE", null, 120_000, "2026-09-01T00:00", null, "INITIAL", "2026-09-01T00:00", "PCR-20260901-001"),
+                price(2, "SALE_PRICE", null, 120_000, "2026-09-01T00:00", null, "INITIAL", "2026-09-01T00:00", "PCR-20260901-001"), special, restore, color,
+                price(6, "SALE_PRICE", null, 90_000, "2026-12-25T00:00", null, "MARKDOWN", null, "PCR-20261202-001"));
+        when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
+        when(prices.stylePrices(9)).thenReturn(all);
+        when(prices.detail(no)).thenReturn(row("title", "연말 특가", "approvalStatusCd", "PENDING", "approvalRequired", true, "maxRequestedDiscountRt", 50, "requestDefaultDiscountLimitRt", 40, "overLimitStyleCnt", 1,
+                "targetStyleCnt", 1, "requestedByAdminNm", "김하늘", "approvalComment", "비밀", "approvalBasis", JsonMapper.builder().build().readTree("[{\"스타일 ID\":9,\"최대 할인율\":50.0,\"적용 한도\":40,\"한도 초과\":\"Y\"}]"),
+                "rows", List.of(special, restore, color), "endChanges", List.of()));
+        AiTool tool = new PriceTools(prices, styles, codes, CLOCK).all().get(1);
+        Rows r = tool.query().run(new Call(ME, Map.of("requestNo", no), null, BRAND_1));
+        assertUnits(r);
+        assertThat(r.rows()).hasSize(2);   // 돌아오는 줄은 따로 세지 않는다
+        assertThat(r.rows().get(0)).containsEntry("currentPrice", 120_000L).containsEntry("newPrice", 80_000L).containsEntry("discountRt", new BigDecimal("33.3")).containsEntry("returnPrice", 120_000L)
+                .containsEntry("returnAt", "2026-12-20T00:00").containsEntry("overLimit", "예").containsEntry("otherPlannedCnt", 1L);
+        // 컬러 특가가 끝나는 12-15에는 상품 전체 특가가 돌고 있어 그 가격으로 돌아간다
+        assertThat(r.rows().get(1)).containsEntry("currentPrice", 120_000L).containsEntry("returnPrice", 80_000L).containsEntry("otherPlannedCnt", 0L);
+        assertThat(tool.fields()).doesNotContain("requestedByAdminNm", "approvalComment");
+        assertThat(r.toString()).doesNotContain("김하늘").doesNotContain("비밀");
+    }
+
+    @Test
+    @DisplayName("표시·광고 점검: 찾은 것 전부를 서버가 갖고, 모델에는 8개와 전체 개수만 간다")
+    void adReview() {
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", "MW26FWKN103", "STYLE_ID", 9L))));
+        when(styles.detail(9)).thenReturn(row("style", row("STYLE_NO", "MW26FWKN103", "STYLE_NM", "Cardigan"), "content", row("SUMMARY_DESC", "Guaranteed. ".repeat(30)), "colors", List.of(),
+                "missing", List.of("제조자", "실측 M", "고시 항목")));
+        when(products.detail(any(), any())).thenThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "없음"));
+        AdReviewChecks c = new AdReviewChecks(styles, products, prices, codes, CLOCK);
+        List<AdReviewChecks.Check> checks = c.run(7, "MW26FWKN103");
+        assertThat(checks.get(0).findings()).hasSize(30);
+        assertThat(checks.get(1).findings()).extracting(m -> m.get("item")).containsExactly("제조자", "고시 항목");
+        assertThat(checks.get(2).note()).contains("보이지 않는 상품");
+        Rows r = run(c.all(), "scan_copy", "styleNo", "MW26FWKN103");
+        assertThat(r.rows()).hasSize(8);
+        assertThat(r.totalCnt()).isEqualTo(30);
+        assertThat(c.run(7, "MW26FWKN999")).isNull();
+    }
+
+    @Test
+    @DisplayName("비교 기준가: 앞 20일의 더 낮은 가격이 있었으면 다르다고 알린다")
+    void priceDisplay() {
+        when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", "MW26FWKN103", "STYLE_ID", 9L))));
+        when(styles.detail(9)).thenReturn(row("style", row("STYLE_NO", "MW26FWKN103"), "content", Map.of(), "colors", List.of(), "missing", List.of()));
+        ProductDetail d = new ProductDetail();
+        d.styleId = 9L;
+        ProductDetail.Color col = new ProductDetail.Color();
+        col.styleColorId = 31L;
+        col.colorDisplayNm = "Navy";
+        col.salePriceAmt = BigDecimal.valueOf(80_000);
+        col.comparisonBasePriceAmt = BigDecimal.valueOf(120_000);
+        d.colors.add(col);
+        when(products.detail(any(), any())).thenReturn(d);
+        var usual = with(price(2, "SALE_PRICE", null, 120_000, "2026-09-01T00:00", null, "INITIAL", "2026-09-01T00:00", null), "endedAt", time("2026-12-01T00:00"));
+        var now = price(7, "SALE_PRICE", null, 80_000, "2026-12-01T00:00", null, "MARKDOWN", "2026-12-01T00:00", null);
+        AdReviewChecks c = new AdReviewChecks(styles, products, prices, codes, CLOCK);
+        when(prices.stylePrices(9)).thenReturn(List.of(now, usual));
+        assertThat(c.run(7, "MW26FWKN103").get(2).findings()).containsExactly(row("color", "Navy", "shownPrice", 80_000L, "basePrice", 120_000L, "lowestIn20Days", 120_000L, "ok", "맞음"));
+        // 11-20~11-22에 그 컬러만 90,000원이었다: 화면의 120,000원은 앞 20일 최저가가 아니다
+        var dip = with(price(8, "SALE_PRICE", 31L, 90_000, "2026-11-20T00:00", "2026-11-22T00:00", "MARKDOWN", "2026-11-20T00:00", null), "endedAt", time("2026-11-22T00:00"));
+        when(prices.stylePrices(9)).thenReturn(List.of(now, dip, usual));
+        assertThat(c.run(7, "MW26FWKN103").get(2).findings().getFirst()).containsEntry("lowestIn20Days", 90_000L).containsEntry("ok", "다름");
+        // 21일 전에 끝난 특가는 세지 않는다
+        var old = with(price(8, "SALE_PRICE", 31L, 90_000, "2026-11-01T00:00", "2026-11-11T00:00", "MARKDOWN", "2026-11-01T00:00", null), "endedAt", time("2026-11-11T00:00"));
+        when(prices.stylePrices(9)).thenReturn(List.of(now, old, usual));
+        assertThat(c.run(7, "MW26FWKN103").get(2).findings().getFirst()).containsEntry("ok", "맞음");
+    }
+
+    @Test
+    @DisplayName("사이즈: 가까운 순으로 3개, 품절 표시, 없는 부위면 있는 부위를 알려 주고, 몸무게는 어디에도 없다")
+    void sizes() {
+        ProductDetail d = new ProductDetail();
+        d.styleNo = "MW26FWKN103";
+        d.sizeMeasurementJson = "{\"S\":{\"CHEST_WIDTH\":52},\"M\":{\"CHEST_WIDTH\":55.5},\"L\":{\"CHEST_WIDTH\":59},\"XL\":{\"CHEST_WIDTH\":63}}";
+        d.itemNoticeJson = "{\"소재\":\"Wool 100%\"}";
+        ProductDetail.Color c = new ProductDetail.Color();
+        c.colorDisplayNm = "Navy";
+        c.fittingModelHeightCmVal = 178;
+        c.fittingModelWeightKgVal = 77;
+        c.fittingSizeCd = "M";
+        for (String z : List.of("S", "M", "L")) {
+            ProductDetail.Sku k = new ProductDetail.Sku();
+            k.sizeCd = z;
+            k.purchasable = !z.equals("L");
+            c.skus.add(k);
+        }
+        d.colors.add(c);
+        when(products.detail(SalesChannel.PC, "MW26FWKN103")).thenReturn(d);
+        List<AiTool> t = new SizeTools(products, codes).all();
+        Rows r = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "cm", new BigDecimal("57.0"));
+        assertUnits(r);
+        assertThat(r.rows()).extracting(m -> m.get("size")).containsExactly("M", "L", "S");
+        assertThat(r.rows()).extracting(m -> m.get("differenceCm")).containsExactly(new BigDecimal("-1.5"), new BigDecimal("2.0"), new BigDecimal("-5.0"));
+        assertThat(r.rows().get(1)).containsEntry("inStock", false);
+        assertThat(r.totalCnt()).isEqualTo(4);
+        assertThat(cond(run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "RISE", "cm", new BigDecimal("30.0"))).get("availableParts")).isEqualTo(List.of("CHEST_WIDTH"));
+        assertUnits(run(t, "product_info", "styleNo", "MW26FWKN103"));
+        assertThat(run(t, "product_info", "styleNo", "MW26FWKN103").toString()).contains("178").contains("Wool 100%").doesNotContain("77").doesNotContain("Weight");
+    }
+
+    @Test
+    @DisplayName("모든 도구: 칸마다 이름표가 있고, 사람 정보 칸이 없고, 상품과 가격은 담당 브랜드 범위로 돈다")
+    void contract() {
+        List<AiTool> all = new ArrayList<>(stat(500));
+        all.addAll(new PriceTools(prices, styles, codes, CLOCK).all());
+        all.addAll(new StyleTools(styles, codes).all());
+        all.addAll(new AdReviewChecks(styles, products, prices, codes, CLOCK).all());
+        all.addAll(new SizeTools(products, codes).all());
+        assertThat(all).hasSize(14).extracting(AiTool::name).doesNotHaveDuplicates();
+        for (AiTool t : all) {
+            java.util.Set<String> own = t.fields();
+            assertThat(AgentTexts.labels().keySet()).as(t.name()).containsAll(own);
+            assertThat(own).as(t.name()).noneMatch(f -> f.matches("(?i).*(memberNo|phone|address|email|adminNm|weight).*"));
+            assertThat(t.maxRows()).isBetween(1, 92);
+        }
+        assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "closest_size");
+        assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(8).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
+        assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat");
+    }
+
+    @Test
+    @DisplayName("지시문이 말하는 도구는 모두 있고, 초안 칸의 이름과 글자 수가 답 검사와 같다")
+    void promptsMatchTools() {
+        java.util.Set<String> names = new java.util.HashSet<>(java.util.Set.of("find_products", "search_docs", "read_doc", "give_up"));
+        for (List<AiTool> l : List.of(stat(500), new PriceTools(prices, styles, codes, CLOCK).all(), new StyleTools(styles, codes).all(), new SizeTools(products, codes).all(),
+                new com.shop.ai.agent.OperationsTools(null, null, null, null, null).all(), new com.shop.ai.agent.BatchTools(null, null, Map.of(), null).all())) l.forEach(t -> names.add(t.name()));
+        for (String a : List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER"))
+            assertThat(java.util.regex.Pattern.compile("\\b[a-z]+(?:_[a-z]+)+\\b").matcher(AgentTexts.system(a)).results().map(java.util.regex.MatchResult::group).toList()).as(a).isSubsetOf(names);
+        assertThat(StyleTools.DRAFTS).hasSize(5).allSatisfy((k, f) -> assertThat(AgentTexts.system("PRODUCT_DRAFT")).contains(k + "(" + f.label() + ") " + f.maxLength()));
+    }
+
+    private static Map<String, Object> cond(Rows r) { return r.conditions(); }
+
+    /** 숫자 칸에는 모두 단위가 있다 (구현 명세 3-0) */
+    static void assertUnits(Rows r) {
+        assertUnits(r.summary());
+        r.rows().forEach(AiBusinessToolTest::assertUnits);
+    }
+
+    private static void assertUnits(Object v) {
+        if (v instanceof Map<?, ?> m) m.forEach((k, x) -> {
+            if (x instanceof Number) assertThat(AgentTexts.labels().get(k.toString())).as("단위: " + k).isNotNull().satisfies(l -> assertThat(l.unit()).as("단위: " + k).isNotNull());
+            assertUnits(x);
+        });
+        else if (v instanceof Iterable<?> l) l.forEach(AiBusinessToolTest::assertUnits);
+    }
+}
