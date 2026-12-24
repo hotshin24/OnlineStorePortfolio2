@@ -141,11 +141,40 @@ class IntegrityServiceTest {
     @DisplayName("모르는 모양의 결과는 하나도 통과가 아니다 (5번 세션 D33)")
     void unknownShapeIsNotNormal() {
         for (String x : List.of("", ",\"violations\":null", ",\"violations\":\"3\"", ",\"violations\":-1", ",\"status\":\"VIOLATED\"", ",\"status\":\"VIOLATED\",\"violations\":0", ",\"status\":\"ABORTED\",\"violations\":0", ",\"status\":null,\"violations\":0",
-                ",\"violations\":0,\"rowsTotal\":100", ",\"violations\":0,\"rowsSeen\":100", ",\"status\":\"PASSED\",\"violations\":0,\"rowsSeen\":50,\"rowsTotal\":50,\"notCompared\":50")) {
+                ",\"violations\":0,\"rowsTotal\":100", ",\"violations\":0,\"rowsSeen\":100", ",\"status\":\"PASSED\",\"violations\":0,\"rowsSeen\":0,\"rowsTotal\":0,\"notCompared\":50", ",\"status\":\"UNVERIFIED\",\"violations\":0,\"rowsSeen\":50,\"rowsTotal\":50,\"notCompared\":50",
+                ",\"violations\":0,\"rowsSeen\":50,\"rowsTotal\":50,\"notCompared\":3")) {
             Rule r = rule(job("SUCCEEDED", NOW.minusHours(6), "[{\"rule\":\"A\"" + x + "}]"), "A");
             assertThat(r.status()).as(x).isEqualTo(Status.UNVERIFIED);
             assertThat(r.why()).as(x).isEqualTo(Why.INCOMPLETE);
         }
+    }
+
+    @Test
+    @DisplayName("대조하지 못한 수가 본 행 수보다 커도, 검사가 통과라고 했으면 통과다 (단위가 다를 수 있음: 반품은 SKU와 주문 상품)")
+    void notComparedHasItsOwnUnit() {
+        Rule r = rule(job("SUCCEEDED", NOW.minusHours(6), "[{\"rule\":\"A\",\"status\":\"PASSED\",\"violations\":0,\"rowsSeen\":50,\"rowsTotal\":50,\"notCompared\":900}]"), "A");
+        assertThat(r.status()).isEqualTo(Status.NORMAL);
+        assertThat(r.extent().notCompared()).isEqualTo(900);
+    }
+
+    @Test
+    @DisplayName("이번에 끝까지 보지 못한 줄이 앞선 성공의 결과를 지우지 않는다. 이번에 찾은 위반이 있으면 그것을 쓴다")
+    void incompleteKeepsPrevious() {
+        CheckJob j = job("PARTIALLY_FAILED", NOW.minusHours(6), "[{\"rule\":\"A\",\"status\":\"UNVERIFIED\",\"violations\":0,\"failedSlices\":[\"1~9\"]},{\"rule\":\"B\",\"status\":\"UNVERIFIED\",\"violations\":4}]");
+        j.successStartedAt = NOW.minusHours(30);
+        j.successEndedAt = NOW.minusHours(29);
+        j.successChecksJson = "[{\"rule\":\"A\",\"status\":\"PASSED\",\"violations\":0},{\"rule\":\"B\",\"status\":\"PASSED\",\"violations\":0}]";
+        Rule a = rule(j, "A"), b = rule(j, "B");
+        assertThat(a.status()).isEqualTo(Status.UNVERIFIED);
+        assertThat(a.why()).isEqualTo(Why.INCOMPLETE);
+        assertThat(a.previous()).isTrue();
+        assertThat(a.checkedAt()).isEqualTo(j.successEndedAt);
+        assertThat(a.extent().failedSlices()).isEqualTo("1~9");
+        assertThat(b.status()).isEqualTo(Status.DEFECT);
+        assertThat(b.violations()).isEqualTo(4);
+        assertThat(b.previous()).isFalse();
+        j.successChecksJson = "[{\"rule\":\"A\",\"violations\":2}]";
+        assertThat(rule(j, "A").status()).as("앞선 위반은 이번에 다시 보지 못했으면 남는다").isIn(Status.DEFECT, Status.KNOWN_EXCEPTION);
     }
 
     @Test
@@ -158,6 +187,8 @@ class IntegrityServiceTest {
         for (Map<String, Object> bad : List.of(recon(IntegrityService.RECONS.getFirst(), "FAILED", NOW.minusHours(6), 0, 0), recon(IntegrityService.RECONS.getFirst(), "COMPLETED", NOW.minusDays(2), 10, 0), recon(IntegrityService.RECONS.getFirst(), "COMPLETED", NOW.minusHours(6), 0, 5)))
             assertThat(stock(j, List.of(bad, done.get(1), done.get(2)))).as(bad.toString()).containsEntry("status", Status.UNVERIFIED).containsEntry("reconUnverifiedCnt", 1L).containsEntry("normalCnt", 1L);
         assertThat(stock(j, List.of())).containsEntry("status", Status.UNVERIFIED).containsEntry("reconUnverifiedCnt", 3L);
+        j.batchRunStatusCd = "PARTIALLY_FAILED";
+        assertThat(stock(j, done)).as("규칙과 대사는 끝났고 창고 이동 신호만 실패").containsEntry("status", Status.UNVERIFIED).containsEntry("jobFailed", true).containsEntry("reconUnverifiedCnt", 0L);
     }
 
     private static Map<String, Object> recon(String type, String status, LocalDateTime startedAt, long compared, long skipped) {
@@ -165,7 +196,7 @@ class IntegrityServiceTest {
     }
 
     private Map<String, Object> stock(CheckJob j, List<Map<String, Object>> last) {
-        return IntegrityService.domains(service.rules(List.of(j)), 0, service.recons(last, j).stream().filter(r -> r.get("why") != null).count()).get(2);
+        return IntegrityService.domains(service.rules(List.of(j)), 0, service.recons(last, j).stream().filter(r -> r.get("why") != null).count(), !"SUCCEEDED".equals(j.batchRunStatusCd)).get(2);
     }
 
     @Test

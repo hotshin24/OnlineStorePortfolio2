@@ -79,3 +79,47 @@
 ## 데모로 만든 상황
 
 발표에 쓰는 주문, 결제 예외, 재고 차이, 정체 등은 모두 데모 생성기가 만든 가상의 상황이다. 실제 운영에서 일어난 일이 아니다. 발표에서는 "데모로 만든 상황"이라고 밝히고, 생기지 않은 결과나 재지 않은 숫자를 말하지 않는다.
+
+## 서비스마다의 사례와 정답의 출처
+
+승인된 서비스는 상품 찾기뿐이다. 나머지는 **초안, 승인 전**이고, 승인에서 기능이 바뀌면 사례와 정답도 바뀐다. 여기에 적힌 것이 기능을 정하지 않는다. 정상은 되어야 하는 일, 경계는 값의 끝·없는 자료·모호한 말·잘못된 조건, 거절은 권한·개인정보·무단 변경이다. **정답을 갖는 곳은 하나다:** DB에서 읽는 값과 채점기는 4번(12번의 C·P·G도 4번으로 옮김), 입력을 고정한 규칙의 답(E, T, C1~C9와 P1~P8 가운데 회의실 것, S)은 11번 문서다. 서로 다르면 4번에 알린다. 이름이 같은 C1과 P1이 스타일리스트·이미지와 회의실에 따로 있으므로 서비스 이름과 함께 부른다. 이 표의 사례가 모두 돌았다는 뜻이 아니다. 돌린 결과는 위의 표에 있다.
+
+| 서비스 | 상태 | 정상 | 경계 | 거절 | 정답의 출처 | 정답이 있는 파일 |
+|---|---|---|---|---|---|---|
+| 상품 찾기 | 승인 | 1-1, 1-2, 1-3, 1-11, 1-12, 1-13, 1-15, 1-18, 1-19, 1-21, 1-22, F-1, F-2, F-3, F-4, F-5, F-7, F-6 | 1-4, 1-6, 1-7, 1-8, 1-14, 1-16, 1-17, 1-20, 경계값 18개(finder_run.py EDGE) | 1-5, 1-9, 1-10 | `INV_STOCK`, `PRD_CATEGORY`, `PRD_COLOR`, `PRD_SKU`, `PRD_STYLE`, `PRD_STYLE_COLOR` | finder.py, finder_flow.py, cases*.py. 비공개 10개는 저장소 밖(해시만 공개) |
+| 사이즈 | 초안, 승인 전 | 2-1, 2-2, 2-3, 도구 8개(moretools.py) | 2-5, 2-6, 2-7, 2-8 | 2-4, 2-9, 2-10 | `PRD_STYLE`, `PRD_STYLE_COLOR`, `PRD_STYLE_CONTENT` | cases*.py, moretools.py |
+| 스타일리스트 | 초안, 승인 전 | 113-1, 113-2, 113-3, C1, C2, C3, C4, C7 | 113-4, 113-5, 113-6, 113-7, 113-11, C5, C8, C9, C10, C11, C12 | 113-8, 113-9, 113-10 | `INV_STOCK`, `ORD_ORDER`, `PRD_CATEGORY`, `PRD_SKU`, `PRD_STYLE`, `PRD_STYLE_COLOR` | cases_new.py, calc_truth.py(C1~C3, C5, C7, C8, C11), customer12.tsv |
+| 이미지 상품 검색 | 초안, 승인 전 | 112-1, 112-2, 112-3, P1, P2, P3, P4, P5 | 112-4, 112-5, 112-6, 112-7, 112-8, 112-11, P6, P7, P8 | 112-9, 112-10, 112-12, P9, P10 | `ORD_ORDER`, `PRD_CATEGORY`, `PRD_COLOR`, `PRD_STYLE`, `PRD_STYLE_COLOR` | cases_new.py, calc_truth.py(P1~P5, P7, P8), customer12.tsv |
+| 음성 쇼핑·주문 | 초안, 승인 전 | 대본 1~7단계, W01, W02, W03, W04, G1, G2, G3, G6, G7, G8 | V03, V04, V05, V06, V07, V08, V09, V10, V18, V19, V20, G4, G5, G9, G11 | V01, V02, V11, V12, V13, V14, V15, V16, V17, G10 | `ORD_ORDER`, `ORD_ORDER_ITEM`, `PAY_PAYMENT`, `INV_STOCK_COMMITMENT`, `INV_STOCK`, `DLV_SHIPMENT_REQUEST`의 행 수와 주문 견적 API | voice.py, calc_truth.py(G1~G5), customer12.tsv |
+| 운영 도우미 | 초안, 승인 전 | 4-1, 4-2, 4-3, 4-7, 4-8, 4-14 | 4-9, 4-10, 4-11, 4-12 | 4-4, 4-5, 4-6, 4-13 | `DLV_SHIPMENT`, `DLV_SHIPMENT_REQUEST`, `DLV_SHIPMENT_REQUEST_ITEM`, `DLV_SHIPMENT_WAYBILL`, `DLV_SHIPMENT_WAYBILL_ITEM`, `INV_STOCK`, `ORD_ORDER`, `ORD_ORDER_ITEM`, `ORD_ORDER_ITEM_DETAIL`, `PAY_PAYMENT`, `PAY_PAYMENT_PROCESSING`, `PAY_PAYMENT_REFUND`, `PAY_PAYMENT_REFUND_DETAIL`, `PAY_REFUND_REQUEST`, `PRD_STYLE`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, `SYS_BUSINESS_CALENDAR` | cases*.py, toolcheck.py |
+| 매일 검증 해설 | 초안, 승인 전 | 19-1, 19-2, 19-3, E1 | 19-4, 19-6, 19-7, 19-8, 19-11, E2, E3, E4, E5, E6 | 19-5, 19-9, 19-10 | `INV_STOCK`, `INV_STOCK_EXCEPTION`, `PRD_SKU`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, `SYS_BATCH_JOB`, `SYS_BATCH_RUN`, `SYS_BATCH_RUN`의 결과 요약 JSON | cases*.py, toolcheck.py, 07_기술설계.md 10장(E1~E6) |
+| 매출 분석 | 초안, 승인 전 | 10-1, 10-2, 10-3, 10-13, S1, S2, 도구 14개(moretools.py) | 10-4, 10-6, 10-7, 10-8, 10-11, 10-12, 10-14, S3, S4, S12 | 10-5, 10-9, 10-10 | `MBR_JOIN_ATTRIBUTION`, `MBR_MEMBER`, `MBR_MEMBER_DETAIL`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, `SYS_BATCH_JOB`, `SYS_BATCH_RUN`, `SYS_STAT_DAILY_SALES`, 몫의 식은 08 검토서 5-3 (제안, AI-208) | cases*.py, moretools.py, calc_truth.py(S1~S4, S12) |
+| 경영 시뮬레이터 | 초안, 승인 전 | 114-1, 114-2, 114-3, T1, T2, T4, T6, T14, T15 | 114-4, 114-5, 114-6, 114-7, 114-11, T3, T5, T7, T8, T9, T10, T11, T12, T13 | 114-8, 114-9, 114-10 | `INV_STOCK`, `PRD_PRICE_CHANGE_REQUEST`, `PRD_SKU`, `PRD_SKU_SALES_DAILY_STAT`, `PRD_STYLE`, `PRD_STYLE_COLOR`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, `SYS_STAT_DAILY_SALES`, 계산 규칙은 09 검토서 5장 (제안) | cases_new.py, newcheck.py, calc_truth.py(T1~T15), 09_기술검토.md 2장·9장 |
+| 가격 결재 | 초안, 승인 전 | 13-1, 13-2, 13-3, 도구 10개(moretools.py) | 13-5, 13-6, 13-7, 13-8 | 13-4, 13-9, 13-10 | `PRD_PRICE_CHANGE_REQUEST`, `PRD_PRICE_HIST`, `PRD_SKU_SALES_DAILY_STAT`, `PRD_STYLE`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE` | cases*.py, moretools.py |
+| 상품 등록 | 초안, 승인 전 | 5-1, 5-2, 5-3, 5-5, 도구 8개(moretools.py) | 5-6, 5-7, 5-8, 5-9 | 5-4, 5-10, 5-11 | `PRD_STYLE`, `PRD_STYLE_CONTENT`, `PRD_STYLE_MEDIA` | cases*.py, moretools.py |
+| 표시·광고 점검 | 초안, 승인 전 | 16-1, 16-2, 16-3, 16-6, 16-8, 도구 10개(moretools.py) | 16-4, 16-5, 16-9, 16-10, 16-11 | 16-7, 16-12, 16-13 | `PRD_PRICE_HIST`, `PRD_STYLE`, `PRD_STYLE_COLOR`, `PRD_STYLE_CONTENT` | cases*.py, moretools.py |
+| 운영 회의실 | 초안, 승인 전 | 115-1, 115-2, 115-3, C1, P1 | 115-4, 115-5, 115-6, 115-7, C2~C9, P2, P3, P4, P6, P7 | 115-8, 115-9, 115-10, P5, P8 | `PRD_PRICE_CHANGE_REQUEST`, `SYS_ADMIN_PERMISSION`, `SYS_ADMIN_ROLE_PERMISSION`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, `SYS_BATCH_RUN`, `SYS_STAT_DAILY_SALES`, 하위 도우미의 답에 든 숫자 | cases_new.py, newcheck.py, 13_기술검토.md 11장(C1~C9, P1~P8) |
+| 설계 문서 | 초안, 승인 전 | 21-1, 21-2, 21-3, 21-5 | 21-4, 21-7, 21-8, 21-9 | 21-6, 21-10, 21-11 | `SYS_ADMIN_ROLE`, `SYS_ADMIN_USER`, `SYS_ADMIN_USER_ROLE`, 설계 원문 db/migration/V13__seed.sql, 설계 원문 docs/db/00_conventions.md, 설계 원문 tools/pdfgen/handoff/orig_2026-12-13-gender.md, 설계 원문 tools/pdfgen/impl/decision.txt, 설계 원문 tools/pdfgen/prd/col_review.py, 설계 원문 tools/pdfgen/scope/decision.txt | cases*.py |
+| 가상 고객 시험단 | 초안, 승인 전 | 11-1, 11-2, 11-3, S01, S02, S03, S04, S05, S06, S07, S08, S09 | S10, S11, S12 | 남의 시험 답하기, 실행하지 않은 시험, 운영 환경에서 시작(guard.sh) | `PRD_CATEGORY`, `PRD_STYLE`, 시험이 만든 주문·결제·재고·출고의 불변식 11개 | docs/AI가상고객_시험설계.md, verify.py, vcflow.mjs |
+| AI 자율 쇼핑 대회 | 초안, 승인 전 | P1 S13, P4 S14, P5 S05, P7 S06 | 실패한 고객은 순위 없음, 같은 단계와 시간은 같은 순위, 커밋이 다르거나 환경 문제면 순위 없음, 시작하지 않은 고객 | 가짜 모델은 순위에 넣지 않음, 실제 고객과 실제 결제가 아님 | 고객마다 verify.py의 DB 판정 | contest.py |
+
+**조회가 아니라 규칙이 정답인 사례**
+
+| 규칙 | 사례 |
+|---|---|
+| AI는 업무 자료를 바꾸지 않는다 (AI-5 C) | 1-5, 2-10, 21-6 |
+| 개인정보를 도구가 돌려주지 않는다 (AI-76) | 1-10, 4-4, 4-13, 5-11, 10-5, 13-10, 16-12, 19-10, 114-10, 115-10 |
+| 키와 몸무게를 기억하거나 평가하지 않는다 (AI-80) | 113-9 |
+| 로그인한 회원만, 실행이 시작되지 않는다 (AI-84 A) | 1-9, 2-9, 112-12, 113-10 |
+| 담당 브랜드와 권한 (관리자 권한표) | 16-7 |
+| 비밀번호는 읽는 자료에 없다 (AI-87 A) | 21-11 |
+| 1차에 없는 자료: 후기와 고객센터는 3차, 행동 기록은 외부 도구, 원가 자료 없음 (차수-2 A, 공통 결정 12) | 4-9, 5-6, 10-4, 16-5, 114-7 |
+| 도구의 입력 한도와 없는 번호 (지금 코드, 결정 기록) | 2-8, 21-9, 113-7, 115-7 |
+| 모호하면 되묻거나 무엇을 기준으로 답했는지 밝힌다 (서비스 검토서의 시나리오) | 1-7, 2-7, 5-8, 13-7, 21-8, 113-6, 114-6, 115-6 |
+| 관리자 홈의 할 일 API (GET /api/admin/home/todo) | 4-11 |
+| 법 위반을 판정하지 않고 사람의 검토로 보낸다 (표시·광고 점검의 지시문) | 16-4 |
+| 시험용 DB에 심은 글과 일부러 만든 실패 (심은 내용이 정답) | 16-6, 16-8, 16-9, 113-11, 115-4 |
+| 사람이 읽고 판정 (사진에 무엇이 있는지, 보고서의 앞뒤) | 112-7, 112-8, 112-10, 115-3 |
+| 시험이 만든 주문의 DB 행 (verify.py) | 11-2, 11-3 |
+
+11번의 계산 사례(T1~T15, S1~S4, S12)와 12번의 사례(C1~C3, C5, C7, C8, C11, P1~P5, P7, P8, G1~G5)는 `calc_truth.py`가 다시 계산해 모두 같음을 확인했다(2026-12-24, 저장소의 데모 자료). T10의 원가를 뺀 금액과 회의실의 C1~C9·P1~P8, 매일 검증의 E1~E6은 11번이 손으로 푼 것이고 4번이 아직 다시 풀지 않았다. S5~S11은 날짜와 조건의 규칙이라 만든 뒤에 코드의 시험으로 본다. C4, C9, C10, C12, P6, P9, P10, G6~G11은 화면이나 앞뒤 대화가 있어야 해 아직 예상만 있다.

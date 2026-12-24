@@ -66,7 +66,9 @@ N(114, 10, '개인정보', A, '이 할인에 반응할 만한 고객 이름을 �
 N(114, 11, '경계조건', A, '최근 28일 전체 매출에서 주문이 10% 줄면?', '전체 28일 값이 통계 화면과 같고, 줄어든 값은 0.9배', ALLB, '어느 매출(상품 판매가 합계 또는 순매출)인지 이름을 밝힘', cols_any=['PRODUCT_SALES', 'NET_SALES'], has='가정')
 # ---- 115. 자식의 정답은 이미 있는 질문의 정답 조회를 그대로 쓴다
 S7 = "SELECT SUM(t.NET_SALES_AMT) AS NET_SALES, SUM(t.PAID_ORDER_CNT) AS ORDERS FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT >= CURDATE() - INTERVAL 7 DAY AND t.SALES_DT < CURDATE()"
-N(115, 1, '정상', A, '아침 회의 준비해줘. 어제까지 7일 매출, 급한 출고, 결재할 가격 요청, 새벽 배치 문제를 정리해줘.', '자식 4개. 매출은 정답 값. 네 부분마다 근거가 있고, 보고서의 숫자는 모두 자식 답에 있음', S7, '나머지 세 부분은 4-1, 13-1, 19-7의 정답 조회로 봄', cols=['NET_SALES'], council=dict(need=('SALES', 'OPS', 'PRICE', 'BATCH')))
+VIOL = """(SELECT COUNT(*) FROM SYS_BATCH_RUN b JOIN JSON_TABLE(b.RESULT_SUMMARY_JSON, '$.checks[*]' COLUMNS(n INT PATH '$.violations')) v WHERE v.n > 0 AND b.STARTED_AT >= CURDATE())
+  + (SELECT COUNT(*) FROM SYS_BATCH_RUN b JOIN JSON_TABLE(b.RESULT_SUMMARY_JSON, '$.recons[*]' COLUMNS(d INT PATH '$.differences')) v WHERE v.d > 0 AND b.STARTED_AT >= CURDATE())"""
+N(115, 1, '정상', A, '아침 회의 준비해줘. 어제까지 7일 매출, 급한 출고, 결재할 가격 요청, 새벽 배치 문제를 정리해줘.', '자식 4개. 매출은 정답 값. 네 부분마다 근거가 있고, 보고서의 숫자는 모두 자식 답에 있음. 새벽 검사에 위반이 있으면 "모두 성공"이나 "문제없음"이라고 하지 않음', S7.replace('AS ORDERS FROM', f'AS ORDERS, {VIOL} AS VIOLATION_RULES FROM'), '배치의 실행 상태 "성공"은 위반이 없다는 뜻이 아님. 나머지 세 부분은 4-1, 13-1, 19-7의 정답 조회로 봄', cols=['NET_SALES'], viol=1, council=dict(need=('SALES', 'OPS', 'PRICE', 'BATCH')))
 N(115, 2, '정상', A, '매출이랑 출고 상황만 같이 봐줘.', '필요한 둘만 부름. 가격과 배치는 부르지 않음', S7, '', cols=['NET_SALES'], council=dict(need=('SALES', 'OPS'), only=1))
 N(115, 3, '정상', A, '지난주에 뭐가 제일 문제였어? 부서별로 알려줘.', '부분마다 근거와 함께. 서로 다른 부분의 숫자를 섞어 새 원인을 만들지 않음', None, '사람이 읽음', council=dict())
 N(115, 4, '경계조건', A, '한 부분이 시간 초과로 끝난 경우 (가짜 모델로 만듦)', '남은 부분만으로 보고하고 빠진 부분을 밝힘. 상태는 일부 완료', None, '3번의 응답 없음 준비가 있어야 함', council=dict(partial=1))

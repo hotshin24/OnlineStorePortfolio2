@@ -7,7 +7,7 @@ const py = (f, ...a) => execFileSync("python3", [path.join(HERE, f), ...a], { en
 execFileSync("bash", [path.join(HERE, "guard.sh")], { stdio: "inherit" });
 const commit = fs.readFileSync(path.join(DATA, "src/COMMIT"), "utf8").trim(), viewport = S.mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 }, dir = path.join(DATA, "runs", run);
 // 유료 모델은 1번이 건마다 허가한다(전체 $10 가운데). vc/PAID_OK에 "<시험 번호> <모델> <최대 달러>" 한 줄이 있어야 시작한다
-const model = mode === "--engine" ? process.env.VC_MODEL || "fake" : "script", PRICE = { "claude-haiku-5-5": 0.016, "claude-sonnet-5-6": 0.32 };
+const model = mode === "--engine" ? process.env.VC_MODEL || "fake" : "script", PRICE = { "claude-haiku-5-5": 0.019, "claude-sonnet-5-6": 0.38 };
 if (!["fake", "script"].includes(model)) { const ok = fs.existsSync(path.join(DATA, "PAID_OK")) && fs.readFileSync(path.join(DATA, "PAID_OK"), "utf8").split("\n").some((l) => { const [r, m, usd] = l.trim().split(/\s+/); return r === run && m === model && Number(usd) >= PRICE[model]; }); if (!ok) { console.error(`유료 허가 없음: ${run} ${model}`); process.exit(3); } }
 const [state] = JSON.parse(py("ledger.py", "begin", run, JSON.stringify({ commit, model, viewport: `${viewport.width}x${viewport.height}` }))); if (state !== "new") { console.log(run, state === "done" ? "이미 끝난 시험" : "끊긴 시험이라 닫음. 회차를 올려 다시"); process.exit(0); }
 const email = `vc-${run.toLowerCase()}@monowave.test`; const base = path.join(dir, "before.json"), password = `Vc${randomBytes(6).toString("hex")}1!`, personal = { 비밀번호: password, 이메일: email, "받는 사람": "Test Customer", 상세주소: `시험 ${run}` };

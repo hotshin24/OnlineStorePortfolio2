@@ -48,6 +48,18 @@ class TestResultServiceTest {
     }
 
     @Test
+    @DisplayName("마지막이 판정 불가면 앞의 통과가 아니라 판정 불가로 나오고, 통과로도 실패로도 세지 않는다. 처음 보는 시험 이름도 나온다")
+    void undecided() throws Exception {
+        String cost = RACE.replace("RACE", "METRICS_COST");
+        var r = read("시험결과_14번.jsonl", cost, cost.replace("PASS", "UNDECIDED"), RACE.replace("RACE", "RESTART_TOOL"));
+        assertThat(r.items()).extracting(TestResultService.Result::block).containsExactly("METRICS_COST", "RESTART_TOOL");
+        assertThat(r.items().get(0).result()).isEqualTo("UNDECIDED");
+        assertThat(r.items().get(0).passed()).isFalse();
+        assertThat(r.items().get(0).failedCnt()).isZero();
+        assertThat(r.unreadableLineCnt()).isZero();
+    }
+
+    @Test
     @DisplayName("깨진 줄, 날짜·환경·커밋이 없는 줄, 값에 글이 든 줄은 쓰지 않고 몇 줄인지 알린다")
     void unreadable() throws Exception {
         var r = read("시험결과_14번.jsonl", "{\"block\":", RACE.replace("2026-12-26 10:00", ""), RACE.replace("격리 DB shop-chaos, 맥북 한 대", " "), RACE.replace("abcdef12", "없음"),

@@ -1,7 +1,7 @@
 // 6번 화면(/ai/test-runs)이 읽을 모양. frontend/admin/src/lib/aiAdmin.ts의 TestCustomer·TestStep과 같은 칸.
 // 3번 백엔드는 runs/<시험 번호>/view.json을 읽기만 한다. 비밀번호 등을 가린 steps.jsonl에서 만들므로 여기서 새로 드러나는 값은 없다
 import fs from "node:fs"; import path from "node:path"; import { PERSONA_NM, SCENARIO_NM } from "./scenarios.mjs";
-const MAXUSD = { "claude-haiku-5-5": 0.016, "claude-sonnet-5-6": 0.32 };
+const MAXUSD = { "claude-haiku-5-5": 0.019, "claude-sonnet-5-6": 0.38 };
 export function buildView(dir) {
   const r = JSON.parse(fs.readFileSync(path.join(dir, "run.json"), "utf8")), f = path.join(dir, "steps.jsonl"), lines = fs.existsSync(f) ? fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [], [, personaCd, scenarioCd] = r.run.split("-"), kb = !!r.keyboard, S = lines.filter((x) => x.n);
   const sum = (k) => S.reduce((n, x) => n + (x[k] ?? 0), 0), u = r.used ?? { steps: S.length, modelCalls: sum("calls"), retries: sum("retries"), inputTokens: sum("inputTokens"), outputTokens: sum("outputTokens") }, max = kb ? 50 : 40, cost = MAXUSD[r.condition.model] ?? 0;
