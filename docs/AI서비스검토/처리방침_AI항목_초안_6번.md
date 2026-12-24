@@ -14,7 +14,9 @@
 > - product information from our shop that is needed for the answer
 > - your photo, if you add one. We make a smaller copy without location data and do not store the photo. `[이미지 검색을 켤 때만]`
 >
-> We do not add your name, mobile number, email address, delivery address or member number to what we send. Please do not type personal details into the chat, because we send your question as you wrote it.
+> We do not add your name, mobile number, email address, delivery address, member number or order number to what we send. Please do not type personal details into the chat: we send your question as you wrote it, and send it again with your next questions in the same chat.
+>
+> Our staff also use AI tools to run the shop, for example to check late deliveries and failed payments. These tools send order numbers and payment numbers to the same provider. They are not names or contact details, but we can link them to your account. We do not add your name, contact details, address or member number.
 >
 > We keep your questions and our answers encrypted for 30 days and then delete them. Encrypted backup records are removed within a further 30 days.
 
@@ -23,12 +25,12 @@
 | Item | Details |
 |---|---|
 | Recipient | Anthropic, PBC (United States), privacy@anthropic.com |
-| Information | The information listed under "Shopping assistant (AI)" |
+| Information | The information listed under "Shopping assistant (AI)", and the order and payment numbers used by our staff tools |
 | Country | Stored in the United States. Processing may take place in the United States, Europe, Asia or Australia |
-| When and how | Each time you send a question, over an encrypted connection |
-| Purpose | To write the answer to your question. It is not used to train AI models |
+| When and how | Each time you send a question, or our staff use an AI tool, over an encrypted connection |
+| Purpose | To write the answer to your question, and to help our staff handle orders and payments. It is not used to train AI models |
 | Retention | Deleted within 30 days. Content flagged as breaking the provider's usage policy may be kept for up to 2 years, and longer where the law requires it |
-| How to refuse | Do not use the shopping assistant. You can use every other part of the Site as usual |
+| How to refuse | Do not use the shopping assistant. You can use every other part of the Site as usual. This does not stop the use of order and payment numbers by our staff tools `[거부 방법을 둘지 정하지 않음, 5장]` |
 
 ## 2. 함께 고쳐야 하는 지금 문장
 
@@ -55,6 +57,10 @@
 | 이름, 연락처, 주소, 회원 번호를 붙이지 않음 | `AnthropicModelClient.params()`가 보내는 것은 지시문, 대화, 도구 목록, 답 형식뿐. 업체의 사용자 식별 칸(`metadata`)도 쓰지 않음. 고객 도우미 둘의 도구는 상품만 읽음 |
 | 사진은 줄여서 다시 그리고 저장하지 않음 | `AiImage` |
 
+| 고객 도우미는 주문번호를 보내지 않음. 관리자 도우미는 주문번호(공급 기한, 결제 예외)와 결제번호(결제 예외)를 보냄 | `OperationsTools`의 `supply_deadlines`, `payment_exceptions` (5번이 찾고 1번이 문장을 정함) |
+
+**확정하지 않음:** 5번이 24일 22:55쯤 실제로 나가는 요청을 잡아 본다. 그 결과가 오기 전에는 위 문장을 확정으로 쓰지 않는다.
+
 코드를 읽은 것이고, 실제 업체로 나가는 요청을 잡아 본 것은 아니다. 첫 유료 시험 때 5번이나 7번이 확인하면 좋다.
 
 **확인되지 않아 적지 않은 것**
@@ -77,3 +83,14 @@
 **6번의 추천: 28일 발표는 B, 실제 고객에게 열기 전에는 A.** 발표에서는 시험 계정만 쓰므로 실제 고객의 글은 나가지 않는다. 실제로 열 때는 동의가 가장 안전하다.
 
 **함께 정할 것:** 처리하는 나라를 미국 하나로 묶을지(`inference_geo: "us"`, 비용 1.1배). 안내가 단순해지고 위 표의 Country 칸이 "United States"로 줄어든다.
+
+## 5. 관리자 도우미가 보내는 주문번호와 결제번호
+
+4장의 답과 상관없이 남는 문제다. 고객이 Ask를 쓰지 않거나 동의하지 않아도, 관리자가 운영 도우미에게 물으면 그 고객의 주문번호와 결제번호가 업체로 나간다. 4장의 A(처음 쓸 때 동의)로는 이것을 막지 못한다.
+
+| 안 | 방식 | 장점 | 단점 |
+|---|---|---|---|
+| A | 처리방침에 적고 그대로 보냄 (위 문안) | 바꿀 것이 없음 | 고객이 거부할 방법이 없음 |
+| B | 업체에는 "주문 1", "주문 2"만 보내고 답을 보일 때 서버가 번호로 되돌림 | 번호가 나가지 않아 이 문단이 필요 없음 | 도구와 답 검사를 고쳐야 함(7번, 3번) |
+
+**6번의 의견:** 발표는 A, 실제 고객의 주문을 다루기 전에는 B. 발표의 주문은 모두 데모 자료다.
