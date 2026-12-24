@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.common.env.NotInProduction;
 import com.shop.admin.domain.AdminUserRow;
 import com.shop.admin.mapper.AdminMapper;
 import com.shop.admin.web.AdminPrincipal;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 고객 데모 본인인증 창(IM-521 A)과 같은 생각이고, 실제 업체로 바꾸면 이 컨트롤러는 뜨지 않는다(경로는 404).
  */
 @RestController
+@NotInProduction
 @ConditionalOnProperty(name = "shop.notification.vendor.client", havingValue = "fake")
 public class FakeAdminMfaDemoController {
 

@@ -26,11 +26,16 @@ public class MemberLockSupport {
         this.mapper = mapper;
     }
 
-    /** 회원 행들을 회원 ID 순으로 공유 잠금한다. null(비회원)은 건너뛴다 */
-    public void lockSharedBeforeStock(Collection<Long> memberIds) {
+    /** 회원 행들을 회원 ID 순으로 공유 잠금한다. null(비회원)은 건너뛴다. 회원 FK가 있는 행(알림, 신고 등)을 넣기 전에, 다른 처리가 회원 뒤에 잡는 행보다 먼저 부른다 */
+    public void lockShared(Collection<Long> memberIds) {
         TreeSet<Long> ids = new TreeSet<>();
         memberIds.stream().filter(Objects::nonNull).forEach(ids::add);
         if (!ids.isEmpty()) mapper.lockSharedBeforeStock(ids);
+    }
+
+    /** 재고 행을 잡기 전의 회원 잠금. 하는 일은 {@link #lockShared(Collection)}과 같다 */
+    public void lockSharedBeforeStock(Collection<Long> memberIds) {
+        lockShared(memberIds);
     }
 
     public void lockSharedBeforeStock(Long memberId) {

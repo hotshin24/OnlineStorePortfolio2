@@ -47,8 +47,8 @@ def doc():
         ok, lack = done(R, A, s); c = [cell(R, s, a) for a, *_ in AX]; o.append(f"| {s} | {'승인' if '사용자 승인' not in lack else '초안'} | " + ' | '.join(f"{x['txt']} ({x['commit']})" if x else '안 함' for x in c) + f" | {'완료' if ok else '아님'} |")
     n = {a: sum(bool((x := cell(R, s, a)) and x['ok']) for s in SVC) for a, *_ in AX}; o += ['', '통과한 서비스 수: ' + ', '.join(f'{nm} {n[a]}/16' for a, nm, _ in AX) + '. 완료 ' + str(sum(done(R, A, s)[0] for s in SVC)) + '/16.']
     bad = [r for r in R if r['비고']]; o += ['', '## 알릴 것', ''] + ([f"- {r['서비스']}, {dict((a, n) for a, n, _ in AX)[r['구분']]} ({r['커밋']}): {r['비고']}" for r in bad] or ['없음'])
-    L = read(H + '/history.tsv'); v = sum(int(r['유효 통과']) for r in L if r['유효 통과'].isdigit() and r['커밋'] == L[-1]['커밋'])
-    o += ['', '## 결과의 이력', '', f"마지막으로 돌린 {L[-1]['커밋']}의 유효한 통과는 **{v}건**이다. 모두 서버 도구·흐름의 확인이고, 실제 AI 모델의 답은 한 건도 없다. 통과한 건수는 서비스의 완료를 뜻하지 않는다.", '', '| 커밋 | 묶음 | 부른 것 | 유효 통과 | 상태 | 설명 |', '|---|---|---:|---:|---|---|', *('| ' + ' | '.join(r.values()) + ' |' for r in L), '', *open(H + '/open.md', encoding='utf-8').read().rstrip().split('\n')]
+    L = read(H + '/history.tsv'); v = {}; [v.__setitem__(r['커밋'], v.get(r['커밋'], 0) + int(r['유효 통과'])) for r in L if r['유효 통과'].isdigit()]
+    o += ['', '## 결과의 이력', '', '커밋마다 유효한 통과: ' + ', '.join(f'{k} **{n}건**' for k, n in v.items()) + ". 커밋이 다르면 같은 확인을 되풀이한 것이 섞여 있어 더하지 않는다. 모두 서버 도구·흐름의 확인이고, 실제 AI 모델의 답은 한 건도 없다. 통과한 건수는 서비스의 완료를 뜻하지 않는다.", '', '| 커밋 | 묶음 | 부른 것 | 유효 통과 | 상태 | 설명 |', '|---|---|---:|---:|---|---|', *('| ' + ' | '.join(r.values()) + ' |' for r in L), '', *open(H + '/open.md', encoding='utf-8').read().rstrip().split('\n')]
     import sources; o += sources.lines({s for s in SVC if '사용자 승인' not in done(R, A, s)[1]})
     open(H + '/../../docs/AI검증_결과구분표.md', 'w', encoding='utf-8').write('\n'.join(o) + '\n'); print('만듦', n)
 def test():
