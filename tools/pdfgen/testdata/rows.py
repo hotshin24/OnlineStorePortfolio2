@@ -2748,7 +2748,7 @@ def _ap(hid, pid, sn, st, trig, basis, cost, rt, req_at, **kw):
              TARGET_JSON=J([{'type': 'CATEGORY', 'id': 4, 'inclusion': 'INCLUDE'}]), RULE_JSON=J({'employeeExcluded': 'N', 'firstPurchaseOnly': 'N'}), APPROVAL_LIMIT_DISCOUNT_RT=50.0, APPROVAL_LIMIT_BUDGET_AMT=10000000,
              DISCOUNT_COST_BASIS_CD=basis, MAX_DISCOUNT_COST_AMT=cost, CREATED_BY_TYPE_CD='ADMIN', CREATED_BY='7', CREATED_AT=req_at)
     r.update(kw); return r
-R['PRM_DISCOUNT_POLICY_APPROVAL_HIST'] = [  # 정책 108: 70%로 올려 반려 → 60%로 고쳐 다시 올림(대기). 예산 결재 한도 1,000만 원은 예시 값이고 정책값은 [미정]
+R['PRM_DISCOUNT_POLICY_APPROVAL_HIST'] = [  # 정책 108: 70%로 올려 반려 → 60%로 고쳐 다시 올림(대기). 예산 결재 한도 1,000만 원은 처음 정책값 (쿠폰-3 A)
  _ap(1, 108, 1, 'REJECTED', 'RATE_COST_EXCEEDED', 'BUDGET_AMOUNT', 20000000, 70.0, '2026-12-04 17:05:00', REQUESTED_POLICY_ROW_VER=1, DECIDED_BY_ADMIN_USER_ID=12, DECIDED_AT='2026-12-04 17:40:00', REJECTION_REASON_CD='DISCOUNT_TOO_HIGH',
      DECISION_COMMENT_DESC='60% 이하로 낮춰 다시 올려 주세요', UPDATED_BY_TYPE_CD='ADMIN', UPDATED_BY='12', UPDATED_AT='2026-12-04 17:40:00'),
  _ap(2, 108, 2, 'PENDING', 'RATE_COST_EXCEEDED', 'BUDGET_AMOUNT', 20000000, 60.0, '2026-12-05 09:30:00', REQUESTED_POLICY_ROW_VER=3),
