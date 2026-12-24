@@ -22,6 +22,9 @@ def table(p, mark):
     return '<table>' + ''.join(r) + '</table>'
 def rec(p): return f'<p class="rec"><b>추천: {p[4]}.</b> {t(p[5])}</p>'
 # 나중에 바뀐 결정: 결정 문서 맨 위에 변경 안내를 붙인다
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+import axis_changes
+AXIS = axis_changes.load('ord')  # CHANGES에 없는 결정은 축별 정리본의 기록을 첫 쪽 안내로 쓴다 (2026-12-25)
 CHANGES = {
  '5-5': ('2026-11-25 주문 컬럼 검토 OC-16 A, 2026-12-01 OC-227 B로 일부 변경',
          '선택한 A(주문자·수령인·배송지를 주문 컬럼으로 둠)는 그대로다. 바뀐 것은 "바꾸면 덮어쓰고 이전 값은 데이터 변경 감사 로그에 남는다" 부분이다. '
@@ -109,9 +112,9 @@ for (g, gi, ps) in F:
         fn = f'주문결정_{int(a):02d}-{int(c):02d}_' + re.sub(r'[^0-9A-Za-z가-힣]', '', p[1])
         m = next(o[1] for o in p[3] if o[0] == p[6])
         chg = ''
-        if p[0] in CHANGES:
-            h, x = CHANGES[p[0]]
-            chg = f'<div class="ans" style="border-left-color:#b03a00;background:#fff6e0">변경 안내: {t(h)}</div><p>{t(x)}</p>'
+        if p[0] in CHANGES or p[0] in AXIS:
+            h, x = CHANGES.get(p[0]) or ('이 결정은 뒤에 바뀌었거나 보완됐다. 아래 본문은 당시 기록이다.', AXIS[p[0]])
+            chg = f'<div class="ans" style="border-left-color:#b03a00;background:#fff6e0">변경 안내: {t(h)}</div><p>{t(x) if p[0] in CHANGES else md.inline(x)}</p>'
         b = [f'<h1>주문 도메인 결정 {p[0]}. {t(p[1])}</h1>',
              f'<div class="meta">{META} · 분야: {t(g)} · 답변 2026-11-24~25 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>',
              chg + f'<h2>결정 요약</h2><table><tr><th style="width:50px">번호</th><th style="width:150px">질문</th><th style="width:34px;white-space:nowrap">결정</th><th>내용</th></tr><tr><td class="lab">{p[0]}</td><td>{t(p[1])}</td><td><b>{p[6]}</b></td><td>{t(m)}</td></tr></table>',
