@@ -56,11 +56,13 @@ def start():
                     '-v', os.path.join(ROOT, 'db', 'conf', 'my.cnf') + ':/etc/mysql/conf.d/shop.cnf:ro', IMAGE], check=True, capture_output=True)
     m = My(pw)
     for _ in range(90):
-        out, err = m.run('SELECT 1;', db=None)
+        # 이미지가 초기화하며 잠깐 띄우는 서버는 skip_networking이 켜져 있다. 거기에 닿으면 다시 켜지며 만든 DB를 잃는다 (17번이 찾음)
+        out, err = m.run('SELECT 1 FROM DUAL WHERE @@skip_networking = 0;', db=None)
         if out.strip() == '1': break
         time.sleep(2)
     else: sys.exit('컨테이너가 준비되지 않음: docker logs ' + NAME)
-    m.run(f'CREATE DATABASE {DB};', db=None)
+    _o, err = m.run(f'CREATE DATABASE {DB};', db=None)
+    if err: sys.exit(f'검증 DB를 만들지 못함: {err[:2]}')
     return m
 
 
