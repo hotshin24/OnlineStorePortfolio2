@@ -357,6 +357,35 @@ class NotificationTest {
         assertThat(sender.claim(1, stuck)).isEmpty();
     }
 
+    @Test
+    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다 (NT-20 A). 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로 (STB-71)")
+    void noResponseAndMixedFailures() {
+        Paid p = paidOrder();
+        String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
+        for (int i = 0; i < 4; i++) vendor.prepareSendFailure(PHONE, "ALIMTALK", "TEMPORARY_ERROR");
+        for (int i = 0; i < 4; i++) {
+            clock.set(NOW.plusMinutes(i));
+            sendScope(scope);
+        }
+        List<Map<String, Object>> chain = jdbc.queryForList("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? ORDER BY SEND_ATTEMPT_SN", scope);
+        assertThat(chain).extracting(r -> r.get("NOTIFICATION_CHANNEL_CD")).containsExactly("ALIMTALK", "LMS");
+        assertThat(chain).extracting(r -> r.get("NOTIFICATION_SEND_STATUS_CD")).containsExactly("FAILED", "ACCEPTED");
+        assertThat(chain.getFirst().get("RETRY_CNT")).isEqualTo(3);
+
+        clock.set(NOW);
+        Paid q = paidOrder();
+        String mixed = "ORD_ORDER_RECEIPT:" + q.orderId();
+        assertThat(sender.claim(1, mixed)).hasSize(1);   // 잡은 뒤 결과를 남기지 못함
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET TEMPLATE_VARIABLE_JSON = '[1]' WHERE SEND_KEY_VAL = ?", mixed);   // 그 뒤로는 호출 전 오류
+        for (int i = 1; i <= 3; i++) {
+            clock.set(NOW.plusMinutes(10L * i));
+            for (Claim c : sender.claim(1, mixed)) sender.send(c);
+        }
+        assertThat(jdbc.queryForList("SELECT NOTIFICATION_CHANNEL_CD FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? ORDER BY SEND_ATTEMPT_SN", String.class, mixed))
+                .containsExactly("ALIMTALK", "LMS");
+        assertThat(send(sendId(q.orderId(), "ORD_ORDER_RECEIPT")).get("RETRY_CNT")).isEqualTo(3);
+    }
+
     private int finalAlerts(long failedId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class,
                 "SYS_NOTIFICATION_FINAL_FAILURE_ALERT:" + failedId + ":%");
