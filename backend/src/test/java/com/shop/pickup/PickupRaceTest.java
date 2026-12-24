@@ -383,6 +383,79 @@ class PickupRaceTest {
         }
     }
 
+    // ---------------------------------------------------------------- 한 박스의 두 반품 (DC-271 A)
+
+    @Test
+    @DisplayName("한 박스의 두 반품을 함께 취소: 거절된 쪽을 다시 하면 둘 다 취소되고, 아무도 취소하지 않은 송장이 남지 않는다")
+    void bothOfMergedCanceled() throws Exception {
+        for (int n = 0; n < TIMES; n++) {
+            Made[] p = pair();
+            Booking b = (Booking) admin(bookAll(p));
+            String no = b.trackingNos().get(0);
+            long v0 = ver(request(p[0])), v1 = ver(request(p[1]));
+            List<String> r = race(() -> requests.cancel(p[0].requestId(), "철회", v0), () -> requests.cancel(p[1].requestId(), "철회", v1));
+            assertThat(ok(r)).as(r.toString()).isGreaterThanOrEqualTo(1);
+            for (Made m : p) if (!request(m).get("PICKUP_REQUEST_STATUS_CD").equals("CANCELED")) admin(() -> requests.cancel(m.requestId(), "다시", ver(request(m))));
+            assertThat(box(boxId(no))).as(r.toString()).containsEntry("PICKUP_WAYBILL_STATUS_CD", "INVOICE_CANCELED");
+            assertThat(courier.isCanceled(no)).as("기사가 헛걸음한다 " + r).isTrue();
+            assertThat(pickup(b.pickupId())).containsEntry("PICKUP_STATUS_CD", "CANCELED");
+        }
+    }
+
+    @Test
+    @DisplayName("한 박스의 두 반품 중 하나 취소 ∥ 기사가 가져감: 남은 반품은 끝까지 가고, 철회한 상품은 반품으로 세지 않는다")
+    void oneOfMergedCanceledAndPickedUp() throws Exception {
+        for (int n = 0; n < TIMES; n++) {
+            Made[] p = pair();
+            Booking b = (Booking) admin(bookAll(p));
+            String no = b.trackingNos().get(0);
+            long box = boxId(no), v = ver(request(p[0]));
+            clock.set(LocalDateTime.of(2026, 12, 11, 12, 0));
+            event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+            List<String> r = race(() -> tracking.refresh(box), () -> requests.cancel(p[0].requestId(), "철회", v));
+            assertThat(r.get(0)).isEqualTo("OK");
+            boolean canceled = r.get(1).equals("OK");
+            assertThat(request(p[0]).get("PICKUP_REQUEST_STATUS_CD").equals("CANCELED")).as(r.toString()).isEqualTo(canceled);
+            assertThat(courier.isCanceled(no)).as("남은 반품의 송장이 취소됨 " + r).isFalse();
+            event(no, "ARRIVE", LocalDateTime.of(2026, 12, 11, 10, 0));
+            track(no);
+            admin(() -> counts.count(box, "MANUAL_COUNT", List.of(new CountLine(p[0].itemId(), 1, 0), new CountLine(p[1].itemId(), 1, 0)), ver(box(box)), ADMIN));
+            assertThat(request(p[1])).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
+            assertThat(item(p[0])).as(r.toString()).containsEntry("ARRIVED_QTY", canceled ? 0 : 1).containsEntry("EXCESS_ARRIVED_QTY", canceled ? 1 : 0);
+            if (canceled) assertThat(request(p[0]).get("PICKUP_MANUAL_CHECK_REASON_CD")).as("철회한 상품이 왔는데 아무도 모름").isNotNull();
+        }
+    }
+
+    // ---------------------------------------------------------------- 반품 확인과 센 수량 (D23-16)
+
+    @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
+
+    private Object confirmReturn(long orderItem, int qty, long ver) {
+        return returns.confirm(orderItem, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 12, 0), LocalDate.of(2026, 12, 11), null, ver));
+    }
+
+    @Test
+    @DisplayName("센 수량을 2에서 1로 정정 ∥ 두 벌의 반품 확인: 센 것보다 많이 재고에 들어가거나 환불되지 않는다 (D23-16)")
+    void correctAndReturn() throws Exception {
+        for (int n = 0; n < TIMES; n++) {
+            Made m = made(2);
+            // 끝나면 고칠 수 없으니, 두 상자로 접수해 한 상자만 세어 회수를 열어 둔다
+            Booking b = book(m, 1, 1);
+            String no = b.trackingNos().get(0);
+            arrived(no);
+            count(m, no, 1);
+            long orderItem = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+            long box = boxId(no), lv = lineVer(box, m.itemId()), ov = num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem);
+            assertThatThrownBy(() -> admin(() -> confirmReturn(orderItem, 2, ov))).as("센 것은 하나").isInstanceOf(BusinessException.class);
+            List<String> r = race(() -> counts.correct(box, m.itemId(), 0, "다시 셈", lv, ADMIN), () -> confirmReturn(orderItem, 1, ov));
+            long counted = num("SELECT ARRIVED_QTY FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ITEM_ID = ?", m.itemId());
+            long returned = num("SELECT RETURNED_QTY FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItem);
+            assertThat(ok(r)).as(r.toString()).isEqualTo(1);
+            assertThat(returned).as("센 것 " + counted + ", 반품 " + returned + " " + r).isLessThanOrEqualTo(counted);
+            assertThat(num("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL LIKE ?", "WITHDRAW:" + orderItem + ":%")).isEqualTo(returned);
+        }
+    }
+
     // ---------------------------------------------------------------- 준비: 함께 시작
 
     /** 두 일을 동시에 시작해 결과(성공이면 OK, 아니면 오류 코드)를 모은다 */
