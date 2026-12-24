@@ -1,6 +1,6 @@
 # 상품평 API 계약 초안 (18번 세션, 승인 전)
 
-신고 대상, 사진 검사, 노출 제한의 영문 코드 값은 임시 이름이다. 9번이 이름을 정하면 바꾼다. 화면은 값을 한 곳에 모아 두고 쓴다.
+영문 코드 값은 9번이 정리한 이름(`docs/db/3차재설계/상품평먼저열기_준비.md` 4장, 승인 전)을 쓴다. 화면은 값을 한 곳에 모아 두고 쓴다.
 
 **확정이 아니다.** 21·22번이 화면을 준비할 때 볼 모양이다. 이름은 답과 DDL이 정해지면 바뀔 수 있다.
 
@@ -42,7 +42,7 @@
 | GET `/api/reviews/{reviewId}/media/{mediaId}` | 사진. **게시된 리뷰의 게시된 사진만**, 아니면 404 |
 | GET `/api/members/me/review-reactions?reviewIds=` | 리뷰마다 `mine`, `helpfulByMe`, `reportedByMe` (최대 30개). 공개 목록은 토큰을 읽지 않고 모두에게 같은 응답을 주어 캐시할 수 있게 나눔 |
 | PUT / DELETE `/api/members/reviews/{reviewId}/helpful` | 누름 / 취소. 여러 번 보내도 결과가 같음 |
-| POST `/api/members/reviews/{reviewId}/reports` | 신고: `reason`, `target` `BODY`·`PHOTO`·`SELLER_REPLY`, `mediaId`, `detail` → 201 |
+| POST `/api/members/reviews/{reviewId}/reports` | 신고: `reason`, `target` `BODY`·`MEDIA`·`SELLER_REPLY`, `mediaId`, `detail` → 201 |
 
 목록 한 줄: `reviewId, writerName, best, rating, sizeFeedback, colorName, sizeName, gradeName, body, edited, photos[{mediaId, width, height}], helpfulCount, sellerReply{content, repliedAt}, compensationText, previousGeneration, createdAt`
 - 임시조치 중인 리뷰는 `{reviewId, notice: "TEMPORARY_MEASURE"}`만 준다. 글과 작성자는 응답에 없다.
@@ -70,7 +70,7 @@
 
 - `actions`: 이 관리자가 지금 할 수 있는 처리와 못 하는 까닭. 예: `[{action:"OBJECTION_ACCEPT", allowed:false, reason:"SAME_ADMIN"}]`. 화면의 단추를 정하는 용도이고, 저장할 때 서버가 다시 검사한다.
 - 신고를 처리하는 사이 새 신고가 들어왔으면(`seenReportIds`와 지금 대기 신고가 다르면) 아무것도 바꾸지 않고 409 `REVIEW_REPORTS_CHANGED`. 보지 않은 신고를 함께 기각하지 않기 위해서다.
-- 목록 한 줄에 `openReports{body, photo, sellerReply, oldestAt}`와 `objection{at, hiddenByAdminName}`을 준다.
+- 목록 한 줄에 `openReports{body, media, sellerReply, oldestAt}`와 `objection{at, hiddenByAdminName}`을 준다.
 - 신고 기각은 `falseReportIds`(기각하는 신고 가운데 거짓으로 볼 것)를 함께 받는다. 인정한 신고에는 표시할 수 없다.
 - 이의 판단은 `resultReason`(167자)을 받고 기각이면 필수다. 고객의 내 리뷰에도 같은 이름으로 보인다.
 - 답을 기다리는 것: 신고를 인정하면 숨기는 범위(PM-422), 판매자 답글의 신고 처리(PM-424), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416).
