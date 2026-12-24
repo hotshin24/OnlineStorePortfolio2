@@ -3,6 +3,7 @@ python3 contest.py <회차, 예 r11> [<저장소 밖 보관 폴더>]   runs/<회
 python3 contest.py --test"""
 import datetime, json, os, re, sys
 PEOPLE = [('P1', 'S13'), ('P4', 'S14'), ('P5', 'S05'), ('P7', 'S06')]; REAL = ('claude-haiku-5-5', 'claude-sonnet-5-6')
+NM = {'P1': '선물을 고르는 30대', 'P4': '키보드만 쓰는 고객', 'P5': '급한 모바일 고객', 'P7': '망설이는 고객'}
 GOAL = {'S13': '20만 원 안의 액세서리 선물 사기', 'S14': '키보드만으로 30만 원 안에서 사기', 'S05': '휴대폰으로 70만 원 안에서 빨리 사기', 'S06': '결제를 한 번 취소했다가 다시 결제해 사기'}
 RULE = '성공한 고객만 순위에 넣는다. 단계가 적은 차례, 같으면 걸린 시간이 짧은 차례. 과제가 서로 달라 모델이나 고객의 실력 순위는 아니다'
 def route(steps):
@@ -16,7 +17,7 @@ def build(no, got):
     C = []
     for p, s in PEOPLE:
         run = f'{no}-{p}-{s}-1'; g = got.get(run)
-        if not g: C.append(dict(testNo=run, personaCd=p, scenarioCd=s, goalNm=GOAL[s], started=False, success=None, rank=None)); continue
+        if not g: C.append(dict(testNo=run, personaCd=p, scenarioCd=s, goalNm=GOAL[s], started=False, success=None, rank=None, personaNm=NM[p])); continue
         v, r = g; c = v['customer']
         C.append(dict(c, goalNm=GOAL[s], started=True, success={'PASSED': True, None: None, 'UNDECIDED': None, 'ENVIRONMENT': None}.get(c['verdictCd'], False), rank=None, elapsedMs=r.get('ms'), route=route(v['steps']), steps=v['steps'], problems=[dict(kind=f['kind'], where=f['where'], note=f.get('evidence')) for f in r.get('findings') or []], commit=r['condition']['commit']))
     on = [c for c in C if c['started']]; models = sorted({c['modelNm'] for c in on}); commits = sorted({c['commit'] for c in on}); real = bool(on) and all(m in REAL for m in models)

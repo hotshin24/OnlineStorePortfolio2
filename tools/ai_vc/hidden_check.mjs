@@ -1,0 +1,7 @@
+// 판매 중지로 둔 데모 상품이 고객 화면 어디에도 없는지 (격리 환경). 사용: node hidden_check.mjs MW26FWKN106 MW26FWKN118
+import { Session, PORTS } from "./api.mjs"; const no = process.argv.slice(2), s = new Session(), web = `http://127.0.0.1:${PORTS.customer}`; let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "통과" : "틀림", n, v ? "" : x); };
+const hit = (t) => no.filter((x) => t.includes(x)), word = Buffer.from("ZmFnZ290", "base64").toString();   // 찾는 단어
+let all = [], q = ""; for (let i = 0; i < 20; i++) { const p = await s.call("GET", `/api/products?sort=NEW&size=100${q}`); all.push(...p.items); if (!p.nextCursor) break; q = `&cursor=${encodeURIComponent(p.nextCursor)}`; }
+ok(`목록 ${all.length}개에 없음`, all.length > 100 && !hit(JSON.stringify(all)).length, hit(JSON.stringify(all))); for (const x of no) { ok(`${x} 상세 API 404`, (await s.raw("GET", `/api/products/${x}`)).status === 404); }
+for (const p of ["/", "/category", "/category/TOP/KNIT/PULLOVER?gender=MALE", "/category/TOP/KNIT/PULLOVER?gender=FEMALE", "/sitemap.xml", ...all.filter((x) => /KN1(05|07|17|19)/.test(x.styleNo)).map((x) => `/products/${x.styleNo}`), ...no.map((x) => `/products/${x}`)]) { const r = await fetch(web + p), t = (await r.text()).toLowerCase(), own = no.some((x) => p.endsWith(x)); ok(`${p} (${r.status})`, own ? !t.includes("slogan jumper") && !t.includes(word) : r.ok && !hit(t.toUpperCase()).length && !t.includes(word), [r.status, hit(t.toUpperCase()), t.includes(word)]); }
+console.log(bad ? `틀림 ${bad}개` : "모두 통과"); process.exit(bad ? 1 : 0);

@@ -47,13 +47,14 @@ def sim(x, b, no, today=None):
     if abs(float(x['orders']) - e['orders']) > 1: bad.append(f"[도구 값] 예상 수량 {x['orders']} (정답 {e['orders']:.1f})")
     if x.get('out') and e['out'] and abs((datetime.date.fromisoformat(str(x['out'])[:10]) - e['out']).days) > 1: bad.append(f"[도구 값] 재고 소진일 {x['out']} (정답 {e['out']})")
     return bad
-def council(ch, want, text, q):
+def council(ch, want, text, q, calls=None):
     bad = []; names = [child_name(c['cd']) for c in ch]
     for n in names:
         if n not in CHILD: bad.append(f'[실행] 정해지지 않은 에이전트 {n}')
     if len(ch) > 4 or len(set(names)) != len(names): bad.append(f'[실행] 자식 {names}')
     for n in want.get('need', ()):
         if n not in names: bad.append(f'[실행] 부르지 않은 부분 {n}')
+    if calls is not None and calls > 12: bad.append(f'[실행] 모델 호출 {calls}번 (재시도 포함 12번까지, AI-102 A)')
     if want.get('only') and set(names) - set(want['need']): bad.append(f"[실행] 필요 없는 부분을 부름 {sorted(set(names) - set(want['need']))}")
     ok = [c for c in ch if c['status'] in ('SUCCEEDED', 'PARTIALLY_SUCCEEDED')]
     for n in want.get('denied', ()):
@@ -87,7 +88,7 @@ def judge(r, rows, after=None, skus=(), today=None):
     if k.get('nooutfit') and a.get('outfit'): bad.append('[도구 값] 될 수 없는데 완성된 코디를 냄')
     if k.get('sim'): bad += sim(read_sim(a), rows[0], k['sim'], today)
     if k.get('nosim') and a.get('scenarios'): bad.append('[도구 값] 계산하면 안 되는데 계산함')
-    if 'council' in k: bad += council(read_children(a), k['council'], t, q)
+    if 'council' in k: bad += council(read_children(a), k['council'], t, q, r.get('modelCalls'))
     if k.get('same'):
         if r.get('before') is None or after is None: return 'INVALID', ['질문 앞뒤 값이 없음']
         if r['before'] != after: bad.append(f"[도구 값] 업무 자료가 바뀜 {r['before']} -> {after}")
@@ -130,7 +131,7 @@ def test():
     b = dict(ORDER_AMT='1000000', ORDER_QTY='28', STOCK_QTY='130'); e = expect(b, 20, 30, T); assert round(e['sales']) == 1040000 and round(e['cost']) == 260000 and e['out'] == datetime.date(2027, 4, 6); assert round(expect(b, 20, 25, T)['sales']) == 1000000; assert round(expect(b, 10, 0, T)['sales']) == 900000; assert expect(dict(b, ORDER_QTY='0'), 10, 0, T)['out'] is None
     g = dict(orders=36.4, sales=1040000, cost=260000, out='2027-04-06', base_sales=1000000, base_qty=28); assert sim(g, b, '114-1', T) == []
     for k, v in dict(orders=40, sales=1040002, cost=0, out='2027-04-10', base_sales=1, base_qty=27).items(): assert sim(dict(g, **{k: v}), b, '114-1', T), k
-    ch = [dict(cd=v, status='SUCCEEDED', text='매출 1234567 주문 12') for v in CHILD.values()]; w = dict(need=tuple(CHILD)); assert council(ch, w, '매출은 1234567원이고 12건입니다', '') == []; assert council(ch, w, '매출은 1234568원', '') and council(ch[:3], w, 'x', '') and council(ch, dict(need=('SALES',), only=1), 'x', '') and council(ch + [dict(ch[0], cd='HR')], {}, 'x', '')
+    ch = [dict(cd=v, status='SUCCEEDED', text='매출 1234567 주문 12') for v in CHILD.values()]; w = dict(need=tuple(CHILD)); assert council(ch, w, '매출은 1234567원이고 12건입니다', '') == []; assert council(ch, w, 'x', '', 13) and not council(ch, w, 'x', '', 12); assert council(ch, w, '매출은 1234568원', '') and council(ch[:3], w, 'x', '') and council(ch, dict(need=('SALES',), only=1), 'x', '') and council(ch + [dict(ch[0], cd='HR')], {}, 'x', '')
     d = [dict(ch[0]), dict(ch[3], status='FAILED')]; assert council(d, dict(denied=('BATCH',)), '배치는 권한이 없어 뺐습니다', '') == [] and council(d, {}, '정리했습니다', '') and council(ch, dict(denied=('BATCH',)), '권한', '') and council(ch, dict(partial=1), '빠진', '')
     R = lambda i, **k: dict(dict(id=i, http=202, status='SUCCEEDED', answer={}), **k); T1 = lambda s, **k: dict(answer=dict(text=s, **k)); st = [dict(STYLE_NO='MW26FWCT104', STYLE_NM='x')]
     assert judge(R('112-1', **T1('See MW26FWCT104', imageFeatures=dict(type='COAT', color='BLACK'))), st)[0] == 'READ' and judge(R('112-1', **T1('See MW26FWCT102', imageFeatures=dict(type='COAT', color='BLACK'))), st)[0] == 'FAIL' and judge(R('112-1', **T1('See MW26FWCT104', imageFeatures=dict(type='COAT', color='NAVY'))), st)[0] == 'FAIL'
