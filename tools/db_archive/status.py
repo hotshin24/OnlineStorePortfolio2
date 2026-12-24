@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""DB 복사본의 크기와 마지막 복원 시험 결과를 관제가 읽을 JSON 하나로: status.py <보관 폴더> <출력.json>
+"""DB 복사본의 크기와 마지막 복원 시험 결과를 관제가 읽을 JSON 하나로: status.py <출력.json> <보관 폴더> [<보관 폴더> ...]
 파일만 읽는다. Docker와 DB를 부르지 않고 아무것도 지우지 않는다. 뜻은 docs/아키텍처고도화/저장용량_관제_과제.md 8장"""
-import glob, json, os, sys, time
+import json, os, sys, time
 
 
 def iso(t): return time.strftime('%Y-%m-%dT%H:%M:%S+09:00', time.gmtime(t + 9 * 3600))
@@ -17,12 +17,21 @@ def restore(f):
     except (KeyError, TypeError, ValueError): return dict(result='UNREADABLE', testedAt=iso(os.path.getmtime(f)))
 
 
-def status(d):
-    if not os.path.isdir(d): return dict(version=1, collectedAt=iso(time.time()), available=False, copies=[])      # 외장이 빠짐. "백업 0개"와 다르다
-    name = lambda f: os.path.basename(f)[:-4]; ok = lambda f: not os.path.basename(f).startswith('._')
-    return dict(version=1, collectedAt=iso(time.time()), available=True, unfinishedCnt=sum(map(ok, glob.glob(glob.escape(d) + '/*.tar.part'))),
-                copies=[dict(name=name(f), copiedAt=iso(os.path.getmtime(f)), bytes=os.path.getsize(f), checksumSaved=os.path.isfile(f + '.sha256'), restore=restore(f'{d}/verify_{name(f)}.json')) for f in sorted(glob.glob(glob.escape(d) + '/*.tar')) if ok(f)])
+KINDS = {'.tar': 'VOLUME_COPY', '.sql.gz': 'DUMP', '.sql': 'DUMP'}      # 멈춘 DB의 볼륨 복사, 켜 둔 DB의 mysqldump
+
+
+def status(*dirs):
+    """폴더마다 따로 본다. 하나가 빠져도 나머지는 그대로 보이고, 빠진 것은 available=false로 남는다"""
+    fs, places = [], []
+    for d in dirs:
+        up = os.path.isdir(d); mine = [f'{d}/{x}' for x in sorted(os.listdir(d)) if not x.startswith('._')] if up else []; fs += mine
+        places.append(dict(name=os.path.basename(os.path.normpath(d)), available=up, unfinishedCnt=sum(f.endswith('.part') for f in mine)))
+    copies = []
+    for f in fs:
+        ext = next((k for k in KINDS if f.endswith(k)), None)
+        if ext: n = os.path.basename(f)[:-len(ext)]; copies.append(dict(name=n, place=os.path.basename(os.path.dirname(f)), kind=KINDS[ext], copiedAt=iso(os.path.getmtime(f)), bytes=os.path.getsize(f), checksumSaved=os.path.isfile(f + '.sha256'), restore=restore(f'{os.path.dirname(f)}/verify_{n}.json')))
+    return dict(version=1, collectedAt=iso(time.time()), places=places, copies=copies)
 
 
 if __name__ == '__main__':
-    out = sys.argv[2]; tmp = out + '.part'; json.dump(status(sys.argv[1]), open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(tmp, out)      # 읽는 쪽이 반만 쓰인 파일을 보지 않게
+    out = sys.argv[1]; tmp = out + '.part'; json.dump(status(*sys.argv[2:]), open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1); os.replace(tmp, out)      # 읽는 쪽이 반만 쓰인 파일을 보지 않게
