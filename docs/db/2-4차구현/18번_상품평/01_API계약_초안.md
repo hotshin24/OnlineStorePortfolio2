@@ -29,7 +29,7 @@
 
 마케팅 활용 동의(PM-147 A)는 처음 값이 꺼짐이고 상품평을 쓰는 조건이 아니다. **끄기는 고칠 기간이 지났거나 숨겨진 리뷰에서도 언제나 된다.** 이미 꺼져 있으면 그대로 성공한다. 세부 평가(두께, 신축성)는 IM-1353이 A일 때 `detailRatings`로 더한다.
 
-사진의 `hiddenReason`은 가려진 사진에만 있고 리뷰의 `hiddenReason`과 같은 값 목록이다(PM-422 A 확정으로 사진 한 장만 가려질 수 있음). 사진 한 장에 이의를 낼 길은 설계에 없어 9번의 답을 기다린다. 신고한 사람이나 신고 수는 주지 않는다.
+사진의 `hiddenReason`은 가려진 사진에만 있고 리뷰의 `hiddenReason`과 같은 값 목록이다(PM-422 A 확정으로 사진 한 장만 가려질 수 있음). 사진 한 장에 이의를 낼 수 있는지는 PM-430의 답을 기다린다. 신고한 사람이나 신고 수는 주지 않는다.
 
 내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status, hiddenReason, marketingUse}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
 
@@ -80,8 +80,9 @@
 - 이의 판단은 `resultReason`(167자)을 받고 기각이면 필수다. 고객의 내 리뷰에도 같은 이름으로 보인다.
 - PM-422 A와 PM-424 A가 확정됐다(2026-12-25). 자동 숨김도 대상마다 따로다. 글을 신고한 회원이 다섯 명이면 리뷰를, 한 사진을 신고한 회원이 다섯 명이면 그 사진만 가린다. 답글 신고는 몇 명이든 아무것도 가리지 않는다.
 - 상세에 `replyHistory[{at, before, after, reason, adminName}]`를 준다. 데이터 변경 로그(3년)에서 읽는다.
-- 답을 기다리는 것: 답글을 쓴 사람이 그 신고를 처리해도 되는지(22번의 `05_남은질문.md`), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416). 신고 대상을 나누는 것 자체는 PM-410이 A일 때이고, B면 PM-422와 PM-424를 다시 여쭌다.
+- 답을 기다리는 것: 답글을 쓴 사람이 그 신고를 처리해도 되는지(PM-431), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416). 신고 대상을 나누는 것 자체는 PM-410이 A일 때이고, B면 PM-422와 PM-424를 다시 여쭌다.
 - 적립이 생기면 상세에 `effects`(거둘 금액)를 더한다. 지금은 없다.
+- **처리하지 않은 이의가 있으면 이의 판단 API로만 결론을 낸다.** 다시 보이기, 관리자 삭제, 다른 사유로 숨기기, 글 신고의 인정·기각은 409 `REVIEW_OBJECTION_PENDING`이다. 사진과 답글의 처리는 막지 않는다.
 - 화면에서 노출 제한 회차를 보고 하는 처리(이의)는 `moderationRowVersion`도 받는다.
 
 바꾸는 처리는 모두 화면에서 본 `rowVersion`을 받고 관리자 작업 로그를 남긴다. 상세에는 작성자의 별명이나 가린 이름만 보인다. 회원 번호로 회원 화면에 가는 것은 회원 조회 권한이 있을 때만이다.
@@ -104,6 +105,7 @@
 | `REVIEW_SELF_REACTION` | 409 | 자기 리뷰에 도움돼요·신고 |
 | `REVIEW_OBJECTION_NOT_ALLOWED` | 409 | 이의를 낼 수 없는 사유거나 이미 냄 |
 | `REVIEW_OBJECTION_SAME_ADMIN` | 409 | 숨긴 관리자가 판단하려 함 |
+| `REVIEW_OBJECTION_PENDING` | 409 | 처리하지 않은 이의가 있어 이의 판단으로만 끝낼 수 있음 |
 
 ## 6. 다른 기능이 읽는 계약 (7번의 검토를 반영한 초안)
 
