@@ -14,7 +14,7 @@
 
 | 메서드와 경로 | 하는 일 | 입력 | 응답 |
 |---|---|---|---|
-| GET `/api/members/me/reviews/writable` | 지금 쓸 수 있는 주문 상품 | `cursor` | 주문번호, 주문 상품 번호, 상품명, 컬러, 사이즈, 사진, 쓸 수 있는 마지막 날 |
+| GET `/api/members/me/reviews/writable` | 지금 쓸 수 있는 주문 상품 | `cursor` | 주문번호, 주문 상품 번호, 상품명, 컬러, 사이즈, 사진, `writableUntil`, `sizeFeedbackRequired`, `limits{bodyMin, bodyMax, photoMax, photoMaxBytes, photoTypes}` |
 | GET `/api/members/me/reviews` | 내 리뷰(숨김 포함, 지운 것 제외) | `cursor` | 아래 "내 리뷰" |
 | POST `/api/members/orders/{주문번호}/items/{주문 상품 번호}/review` | 쓰기 | multipart: `review`(JSON), `photos`(0~5) | 201, 내 리뷰 |
 | PUT `/api/members/me/reviews/{reviewId}` | 고치기 | multipart: `review`(+ `rowVersion`, `keepMediaIds`), `photos` | 내 리뷰 |
@@ -26,16 +26,16 @@
 
 내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
 
-쓰기는 요청 키가 필요 없다. 주문 상품 하나에 리뷰 하나(UK)라서 두 번 눌러도 두 번째는 409 `REVIEW_ALREADY_WRITTEN`이고 본문에 `reviewId`를 준다.
+쓰기는 요청 키가 필요 없다. 주문 상품 하나에 리뷰 하나(UK)라서 두 번 눌러도 두 번째는 409 `REVIEW_ALREADY_WRITTEN`이고 본문에 `reviewId`를 준다. 응답을 못 받고 다시 보낸 경우 화면은 이 번호로 내 리뷰를 읽으면 된다. 글과 사진은 한 요청, 한 트랜잭션이라 글만 저장되는 일은 없다.
 
 ## 3. 고객: 보기와 반응
 
 | 메서드와 경로 | 하는 일 |
 |---|---|
-| GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&skuId=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트가 먼저. `size` 기본 10, 최대 30 |
+| GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&sizeCd=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트가 먼저. `size` 기본 10, 최대 30. 사이즈는 SKU가 아니라 **사이즈 코드**로 거름(같은 M도 컬러마다 SKU가 다름, 21번의 지적). 그 상품의 SKU 가운데 그 사이즈인 것을 먼저 찾아 `SKU_ID IN (…)`으로 읽음 |
 | GET `/api/products/{품번}/reviews/summary` | 리뷰 수, 평균 별점, 사이즈 체감 3개(10분마다 바뀜, `updatedAt`), 별점마다의 수 |
 | GET `/api/reviews/{reviewId}/media/{mediaId}` | 사진. **게시된 리뷰의 게시된 사진만**, 아니면 404 |
-| GET `/api/members/me/review-reactions?reviewIds=` | 내가 도움돼요를 누른 것과 신고한 것 (최대 30개) |
+| GET `/api/members/me/review-reactions?reviewIds=` | 리뷰마다 `mine`, `helpfulByMe`, `reportedByMe` (최대 30개). 공개 목록은 토큰을 읽지 않고 모두에게 같은 응답을 주어 캐시할 수 있게 나눔 |
 | PUT / DELETE `/api/members/reviews/{reviewId}/helpful` | 누름 / 취소. 여러 번 보내도 결과가 같음 |
 | POST `/api/members/reviews/{reviewId}/reports` | 신고: `reason`, `target` `BODY`·`PHOTO`·`SELLER_REPLY`, `mediaId`, `detail` → 201 |
 
