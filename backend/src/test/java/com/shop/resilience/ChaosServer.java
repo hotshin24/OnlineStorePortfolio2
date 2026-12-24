@@ -38,6 +38,7 @@ public final class ChaosServer {
             ctx.close();
             throw new IllegalStateException("시험 설정이 먹지 않음: 결제사 " + pg + ", 정기 배치가 켜졌는지 확인");
         }
+        Probe.start(ctx, System.getenv("CHAOS_PROBE"));
     }
 
     /** 명령줄 값으로 준다. builder.properties()는 가장 약한 기본값이라 application.yml에 진다 (12-24 첫 시험에서 앱 안의 가짜 결제사와 정기 배치가 켜졌던 까닭) */
