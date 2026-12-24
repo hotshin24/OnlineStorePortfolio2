@@ -5,18 +5,27 @@ import json, sys
 import finder, finder_flow
 ARG = dict(CATEGORY='categories', GENDER='gender', MIN_PRICE='minPrice', MAX_PRICE='maxPrice', BELOW='priceBelow', COLOR='colors', SIZE='sizes', MATERIAL='materials', SALE='onSale'); NAME = dict(BELOW='PRICE_BELOW', SALE='ON_SALE')
 KINDS = ('LIST', 'NONE', 'SORT')
+# 경계값과 넓은 조건. 예전 findcheck.py의 17개 가운데 새 도구에도 뜻이 있는 것을 옮김 (AI-105: 지금 살 수 있는 상품만 센다)
+EDGE = [dict(id='E-' + i, kind=k, q=q, hard=h) for i, k, q, h in (
+ ('max', 'LIST', 'Coats up to ₩1,690,000.', [('CATEGORY', 'OUTER/COAT'), ('MAX_PRICE', 1690000)]), ('below', 'LIST', 'Coats under ₩1,690,000.', [('CATEGORY', 'OUTER/COAT'), ('BELOW', 1690000)]),
+ ('hat-max', 'LIST', 'Hats up to ₩190,000.', [('CATEGORY', 'ACC/HAT'), ('MAX_PRICE', 190000)]), ('hat-below', 'LIST', 'Hats under ₩190,000.', [('CATEGORY', 'ACC/HAT'), ('BELOW', 190000)]),
+ ('range', 'LIST', 'Bags from ₩600,000 up to ₩1,200,000.', [('CATEGORY', 'BAG'), ('MIN_PRICE', 600000), ('MAX_PRICE', 1200000)]), ('color', 'LIST', 'Black coats.', [('CATEGORY', 'OUTER/COAT'), ('COLOR', 'BLACK')]),
+ ('yellow', 'LIST', 'Yellow knitwear.', [('CATEGORY', 'TOP/KNIT'), ('COLOR', 'YELLOW')]), ('pink', 'LIST', 'Pink knitwear.', [('CATEGORY', 'TOP/KNIT'), ('COLOR', 'PINK')]), ('men', 'LIST', "Men's knitwear.", [('CATEGORY', 'TOP/KNIT'), ('GENDER', 'MALE')]),
+ ('women', 'LIST', "Women's knitwear.", [('CATEGORY', 'TOP/KNIT'), ('GENDER', 'FEMALE')]), ('size', 'LIST', 'Shirts in size M.', [('CATEGORY', 'TOP/SHIRT'), ('SIZE', 'M')]), ('sale', 'LIST', 'Coats on sale.', [('CATEGORY', 'OUTER/COAT'), ('SALE', 1)]),
+ ('none', 'NONE', 'Coats under ₩10,000.', [('CATEGORY', 'OUTER/COAT'), ('BELOW', 10000)]), ('cheap', 'SORT', 'Cheapest bags first, please.', [('CATEGORY', 'BAG')]))]
+QS = lambda: finder.PUBLIC + finder.hidden() + EDGE
 def args(hard, soft=()):
     """도구가 받을 수 없는 조건이 있으면 None"""
     o = {}
     for k, v in [*hard, *soft]:
         if k not in ARG: return None
-        o[ARG[k]] = v if isinstance(v, int) else 'Y' if k == 'SALE' else ','.join([v] if isinstance(v, str) else v).upper() if k == 'MATERIAL' else ','.join([v] if isinstance(v, str) else v)
+        o[ARG[k]] = 'Y' if k == 'SALE' else v if isinstance(v, int) else ','.join([v] if isinstance(v, str) else v).upper() if k == 'MATERIAL' else ','.join([v] if isinstance(v, str) else v)
     if soft: o['prefer'] = ','.join(NAME.get(k, k) for k, _ in soft)
     return o
 def flows():
     """(부를 걸음, 할 수 없는 것)"""
     L, no = [], []
-    for c in finder.PUBLIC + finder.hidden():
+    for c in QS():
         if c['kind'] not in KINDS: no.append((c['id'], '모델의 되묻기·비교·품절 답이 필요')); continue
         if c.get('before'):
             if c['id'] != '1-22': no.append((c['id'], '앞 질문의 조건을 따로 적어야 함')); continue
@@ -44,7 +53,7 @@ def answer(s):
                 changes=[dict(kind=back.get(o['kind'], o['kind']), count=o['count']) for o in ((s.get('choices') or {}).get('options') or []) if o['op'] == 'REMOVE'], question=(s.get('choices') or {}).get('question'),
                 search=dict(q, conditions=[dict(x, kind='MAX_PRICE' if x['kind'] == 'PRICE_BELOW' else x['kind']) for x in q['conditions']]))
 def grade(rows, R):
-    L, no = flows(); C = {c['id']: c for c in finder.PUBLIC + finder.hidden()}; F = {f['id']: f for f in finder_flow.FLOWS}; n = {}
+    L, no = flows(); C = {c['id']: c for c in QS()}; F = {f['id']: f for f in finder_flow.FLOWS}; n = {}
     for x in L:
         S = R.get(x['id'], []); w = next((s['denial'] for s in S if s.get('denial')), None)
         if w or not S: k, b = 'FAIL', ['거절됨 ' + str(w)]
