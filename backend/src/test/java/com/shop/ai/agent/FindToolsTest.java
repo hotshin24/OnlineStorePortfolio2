@@ -71,7 +71,7 @@ class FindToolsTest {
         return FIND.query().run(new AiTool.Call(null, args, null, null, new AiTool.Talk(said, state)));
     }
 
-    private static Outcome outcome(Rows r) { return new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 24, 21, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false, r.state()); }
+    private static Outcome outcome(Rows r) { return new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 24, 21, 0), r.rows(), r.summary(), r.conditions(), r.totalCnt(), false, r.state(), null); }
 
     private static AiAnswer answer(String json, Rows... searches) {
         Map<String, Outcome> evidence = new LinkedHashMap<>();
