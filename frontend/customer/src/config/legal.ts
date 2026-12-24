@@ -233,7 +233,7 @@ export const privacySections: InfoSection[] = [
     heading: "Transfer of your information outside Korea",
     blocks: [
       "Your personal information is stored in Korea.",
-      "We do not send information about how you use the Site to an analytics company outside Korea, and we do not ask for your consent to such a transfer. If you gave us that consent when you joined, nothing has been sent on the basis of it.",
+      "We do not send information about how you use the Site to an analytics company outside Korea, and we do not ask for your consent to such a transfer. If you gave us that consent when you joined, nothing has been sent on the basis of it, and you can withdraw it in [My Account](/account).",
       "If we start to use such a service, we will first publish a new version of this policy and tell you what is sent, to whom, why and for how long it is kept.",
     ],
   },
