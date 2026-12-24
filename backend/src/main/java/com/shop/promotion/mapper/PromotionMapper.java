@@ -1,0 +1,72 @@
+package com.shop.promotion.mapper;
+
+import com.shop.promotion.domain.PromotionRows.Approval;
+import com.shop.promotion.domain.PromotionRows.Coupon;
+import com.shop.promotion.domain.PromotionRows.CouponHist;
+import com.shop.promotion.domain.PromotionRows.Member;
+import com.shop.promotion.domain.PromotionRows.Policy;
+import com.shop.promotion.domain.PromotionRows.StatChange;
+import com.shop.promotion.domain.PromotionRows.Target;
+import com.shop.promotion.domain.PromotionRows.WalletRow;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Mapper
+public interface PromotionMapper {
+
+    // 할인 정책
+    int findMaxPolicySerial(@Param("prefix") String prefix);
+    void insertPolicy(Policy p);
+    void insertRule(Policy p);
+    int updatePolicy(Policy p);
+    int updateRule(Policy p);
+    int updateApprovalStatus(Policy p);
+    int stopPolicy(Policy p);
+    Long findPolicyId(@Param("policyNo") String policyNo);
+    Long findPolicyIdByCode(@Param("code") String code);
+    Policy findPolicy(@Param("id") long id);
+    /** 정의 행 배타 잠금 (관리자 수정·결정·중지) */
+    Policy lockPolicy(@Param("id") long id);
+    /** 정의 행 공유 잠금 (발급). 중지와 줄을 선다 */
+    Policy lockPolicyShared(@Param("id") long id);
+    List<Policy> findPolicies(@Param("typeCd") String typeCd, @Param("approvalStatusCd") String approvalStatusCd, @Param("size") int size, @Param("offset") int offset);
+    long countPolicies(@Param("typeCd") String typeCd, @Param("approvalStatusCd") String approvalStatusCd);
+
+    void insertTarget(Target t);
+    void deleteTargets(@Param("policyId") long policyId);
+    List<Target> findTargets(@Param("policyId") long policyId, @Param("now") LocalDateTime now);
+
+    int findLastRound(@Param("policyId") long policyId);
+    boolean existsApproved(@Param("policyId") long policyId);
+    void insertApproval(Approval a);
+    Approval lockPendingApproval(@Param("policyId") long policyId);
+    int decideApproval(Approval a);
+    List<Approval> findApprovals(@Param("policyId") long policyId);
+
+    // 발급
+    Member lockMember(@Param("memberId") long memberId);
+    Long findMemberId(@Param("memberNo") String memberNo);
+    boolean existsCouponSanction(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
+    boolean existsConfirmedPurchase(@Param("memberId") long memberId);
+    int countIssued(@Param("policyId") long policyId, @Param("memberId") long memberId, @Param("from") LocalDateTime from);
+    int findMaxIssueSerial(@Param("prefix") String prefix);
+    Coupon findCouponByIssueKey(@Param("key") String key);
+    void insertCoupon(Coupon c);
+    void insertCouponHist(CouponHist h);
+    /** 발급 누계 +1. 한도에 닿았으면 0행. 수정 컬럼과 행 버전을 바꾸지 않는다 (확정설계 2장) */
+    int increaseIssued(@Param("policyId") long policyId);
+    void insertStatChange(StatChange s);
+
+    // 회수
+    List<Coupon> lockAvailableCoupons(@Param("policyId") long policyId, @Param("size") int size);
+    int countAvailable(@Param("policyId") long policyId);
+    int revokeCoupon(Coupon c);
+
+    // 쿠폰함
+    List<WalletRow> findWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now,
+                               @Param("couponId") Long couponId, @Param("cursorAt") LocalDateTime cursorAt, @Param("cursorId") Long cursorId, @Param("size") int size);
+    long countWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now);
+}
