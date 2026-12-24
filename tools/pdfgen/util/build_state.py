@@ -3,6 +3,8 @@
 import glob, os, re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+# 만들었지만 이름을 따로 확정받지 않은 테이블 (docs/db/naming/README.md: 기존 86개는 NS-27~NS-91로 확정, 뒤에 1차가 된 5개는 이름 검토 없이 공통 칸만 맞춤)
+UNCONFIRMED = {'CLM_CLAIM', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_SETTLEMENT', 'CLM_CLAIM_STATUS_HIST', 'MBR_DELIVERY_ADDRESS'}
 _B = None
 
 
@@ -24,7 +26,7 @@ def state(names):
 def sentence(names):
     a, b = state(names); s = []
     if a:
-        s.append((f'이 문서의 테이블 {len(a)}개는' if not b else f'테이블 {len(names)}개 가운데 {len(a)}개는') + ' DB에 만들어져 있다(<code>db/migration</code>). 테이블 이름과 칸 이름은 사용자가 확정했다.')
+        s.append((f'이 문서의 테이블 {len(a)}개는' if not b else f'테이블 {len(names)}개 가운데 {len(a)}개는') + ' DB에 만들어져 있다(<code>db/migration</code>). ' + ('이름은 아직 확정받지 않은 후보다.' if set(a) <= UNCONFIRMED else '테이블 이름과 칸 이름은 사용자가 확정했다' + (f'(뒤에 1차가 된 {", ".join(f"<code>{n}</code>" for n in a if n in UNCONFIRMED)}만 후보).' if set(a) & UNCONFIRMED else '.')))
     if b:
         s.append((f'이 문서의 테이블 {len(b)}개는 모두' if not a else f'나머지 {len(b)}개는') + ' <b>설계만 있고 DB, 서버, 화면에는 아직 없다.</b> 이름과 칸은 <b>제안</b>이다.')
     return ' '.join(s)
@@ -82,10 +84,11 @@ def codes_file(path):
          f'이 문서의 코드 값 {n}개는 모두 <b>설계만 있고 DB에는 아직 없다.</b>' if not k else
          f'이 문서의 코드 값 {n}개 가운데 {k}개가 DB에 들어 있고, 나머지 {n - k}개는 <b>설계만 있다.</b>')
     if k: s += ' DB의 번호는 이 문서의 번호와 같다(<code>db/migration</code>의 공통코드 파일).'
-    a = '<b>검토 방법</b><br>'; assert h.count(a) == 1, path
+    a = '<b>검토 방법</b><br>'
+    if a not in h: return   # AI 문서는 검토 방법 상자가 없고, 머리글에 만든 파일을 이미 적었다
     h = h.replace(a, a + '· ' + s + '<br>')
     if k:
-        h = h.replace('<b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span>', '<b>번호를 매긴 방법</b> (설계 때 정했고, DB에 넣은 값도 이 번호를 쓴다)')
+        h = h.replace('<b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span>', '<b>번호를 매긴 방법</b> (설계 때 정했고, DB에 넣은 값도 이 번호를 쓴다)' + ('. 아래의 시퀀스와 옛 파일 번호는 Oracle로 설계할 때의 가정이고, 지금은 시드 파일이 번호를 직접 넣는다 (CM-9 A)' if 'SEQ_CMM_CODE' in h else ''))
         h = re.sub(r'(<h1>[^<]*?) \(제안\)</h1>', r'\1</h1>', h)
     h = h.replace(' · 그룹과 값은 모두 제안', '')
     open(path, 'w', encoding='utf-8').write(h)
