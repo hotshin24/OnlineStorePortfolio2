@@ -75,7 +75,15 @@ public interface AiMapper {
 
     List<Long> findExpired(@Param("now") LocalDateTime now);
 
-    int extend(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
+    /** 만료를 늘린다. 자식 → 부모 순으로 잠근다: 끝맺음(finishParent)과 진행 표시(progress)도 같은 순서라 1분마다의 연장이 끝맺음과 서로 막지 않는다. 한 트랜잭션에서 부른다 */
+    default void extend(Collection<Long> ids, LocalDateTime expiresAt) {
+        extendChildren(ids, expiresAt);
+        extendOwn(ids, expiresAt);
+    }
+
+    int extendChildren(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
+
+    int extendOwn(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
 
     List<Long> findCancelRequested(@Param("ids") Collection<Long> ids);
 

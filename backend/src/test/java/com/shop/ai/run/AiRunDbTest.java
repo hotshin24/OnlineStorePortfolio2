@@ -726,6 +726,71 @@ class AiRunDbTest {
         }
     }
 
+    /** 도는 부모(모델 앞에서 멈춤)와 자식 둘. 반환은 부모, 자식 1, 자식 2 */
+    private long[] family(String key) throws Exception {
+        blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted a = ask(root, key, "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+        long parent = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
+        return as(root, () -> engine.store().openChildren(() -> new long[]{parent, engine.store().insertChild(parent, 1, null), engine.store().insertChild(parent, 2, null)}));
+    }
+
+    @Test
+    @DisplayName("동시성: 1분마다의 만료 연장이 부모의 끝맺음과 겹쳐도 교착이 나지 않는다 (둘 다 자식 → 부모 순)")
+    void extendMeetsFinish() throws Exception {
+        long[] f = family("key-extend");
+        var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?>[] extending = {null};
+            as(root, () -> {
+                txt.executeWithoutResult(s -> {
+                    mapper.endChild(ended(f[2]));   // 끝맺음이 자식을 먼저 닫고
+                    extending[0] = pool.submit(() -> txt.executeWithoutResult(x -> mapper.extend(List.of(f[0]), NOW.plusMinutes(9))));
+                    try { Thread.sleep(400); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                    assertThat(extending[0].isDone()).as("연장은 자식 행을 기다리는 중").isFalse();
+                    assertThat(mapper.endRun(ended(f[0]))).isEqualTo(1);   // 그다음 부모
+                });
+                return null;
+            });
+            extending[0].get(5, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", String.class, f[0])).isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT EXPIRES_AT FROM SYS_AI_RUN WHERE AI_RUN_ID=?", LocalDateTime.class, f[1])).as("열린 자식은 늘어남").isEqualTo(NOW.plusMinutes(9));
+        as(root, () -> mapper.endChild(ended(f[1])));
+    }
+
+    private static AiRows.Run ended(long id) {
+        AiRows.Run r = new AiRows.Run();
+        r.aiRunId = id;
+        r.aiRunStatusCd = "FAILED";
+        r.failureReasonCd = "TIMEOUT";
+        r.endedAt = NOW;
+        return r;
+    }
+
+    @Test
+    @DisplayName("이미 시간 초과로 닫힌 자식에 늦게 온 답은 답도 근거도 남기지 않는다. 열린 자식은 둘 다 한 번에 남는다")
+    void lateChildLeavesNothing() throws Exception {
+        long[] f = family("key-late");
+        var def = engine.definitions().get(OPS);
+        var stalls = new com.shop.ai.tool.AiToolGate.Outcome("shipment_stalls", null, Map.of(), 0, null, null, NOW, List.of(Map.of("cancelStalled", 0, "dispatchStalled", 0)), Map.of(), Map.of(), 1, false);
+        as(root, () -> {
+            for (int i = 1; i <= 2; i++) {
+                AiRunLoop.Recorder rec = engine.store().recorder(f[i], def);
+                rec.modelStarted(new AiRunLoop.ModelStart(1, 1, 1, null, new com.shop.ai.engine.AiRunAllowance.Charge(FakeAiModelClient.USAGE, new BigDecimal("0.001"), false)));
+                rec.toolStarted(2, 1, "c1", "shipment_stalls");
+                rec.toolEnded(2, stalls, 10);
+            }
+            assertThat(mapper.endChild(ended(f[1]))).isEqualTo(1);
+            var ok = new AiRunLoop.Result(AiRunLoop.End.SUCCEEDED, null, STALLS, Map.of("r2", stalls));
+            assertThat(engine.store().finishChild(f[1], def, (AiSubject.Admin) root, "질문", ok)).isNull();
+            assertThat(engine.store().finishChild(f[2], def, (AiSubject.Admin) root, "질문", ok)).isNotNull();
+            return null;
+        });
+        assertThat(jdbc.queryForList("SELECT AI_RUN_ID FROM SYS_AI_TOOL_CALL WHERE EVIDENCE_JSON IS NOT NULL", Long.class)).containsExactly(f[2]);
+        assertThat(jdbc.queryForList("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE ANSWER_ENC IS NOT NULL", Long.class)).containsExactly(f[2]);
+    }
+
     @Test
     @DisplayName("회원 탈퇴: 질문·답·내용 해시를 비우고 회원 연결을 끊는다. 도는 실행은 끝나고 늦은 답은 저장되지 않으며, 비용 기록은 남는다")
     void memberWithdrawal() throws Exception {

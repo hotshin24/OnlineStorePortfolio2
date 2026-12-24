@@ -215,9 +215,12 @@
         SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND EXPIRES_AT &lt; #{now} ORDER BY AI_RUN_ID LIMIT 200
     </select>
 
-    <update id="extend">
-        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt}
-         WHERE (AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> OR PARENT_AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>) AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+    <update id="extendChildren">
+        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt} WHERE PARENT_AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+    </update>
+
+    <update id="extendOwn">
+        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt} WHERE AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </update>
 
     <select id="findCancelRequested" resultType="long">

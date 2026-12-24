@@ -289,9 +289,8 @@ class AiRunStore {
     AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
                 : AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
-        endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a);
-        if (a != null) save(() -> { saveEvidence(runId, result); return null; });
-        return a;
+        boolean saved = endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
+        return saved ? a : null;
     }
 
     Collection<String> menus(AiSubject.Admin a) { return authz.permissions(a.adminUserId()); }
@@ -307,20 +306,28 @@ class AiRunStore {
     }
 
     /** answer가 null이면 먼저 적어 둔 목록을 그대로 둔다 */
-    void endChild(long runId, End end, Failure failure, AiAnswer answer) {
+    void endChild(long runId, End end, Failure failure, AiAnswer answer) { endChild(runId, end, failure, answer, () -> {}); }
+
+    /** @param more 자식을 이번에 닫았을 때만 같은 트랜잭션에서 할 저장. 이미 닫힌 자식(시간 초과)에는 아무것도 적지 않는다 @return 이번에 닫았으면 true */
+    private boolean endChild(long runId, End end, Failure failure, AiAnswer answer, Runnable more) {
         Run r = run(runId);
         r.endedAt = now();
         r.aiRunStatusCd = end.name();
         r.failureReasonCd = failure == null ? null : failure.name();
         if (answer != null) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        boolean[] closed = {false};
         save(() -> {
-            if (mapper.endChild(r) == 1) closeOpenCalls(runId, r.endedAt);
+            if (mapper.endChild(r) == 0) return null;
+            closeOpenCalls(runId, r.endedAt);
+            more.run();
+            closed[0] = true;
             return null;
         });
+        return closed[0];
     }
 
     /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
-    void extend(long runId) { save(() -> mapper.extend(List.of(runId), now().plus(ALIVE))); }
+    void extend(long runId) { save(() -> { mapper.extend(List.of(runId), now().plus(ALIVE)); return null; }); }
 
     /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
     void closeTestRun(Run r, AiAnswer answer) {

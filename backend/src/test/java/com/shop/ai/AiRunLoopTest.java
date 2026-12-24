@@ -559,4 +559,26 @@ class AiRunLoopTest {
         assertThat(model.requests()).hasSize(1);
         assertThat(log).as("결과 " + r.end() + " " + r.failure()).containsExactly("started");
     }
+
+    @Test
+    @DisplayName("D25: 부르기 앞 확인에서 DB가 끊기면 모델을 부르지 않고 그 호출의 기록을 지운다. 부른 뒤의 예상 밖 오류는 상한 비용을 남긴다")
+    void checkFailsBeforeCall() {
+        for (boolean called : new boolean[]{false, true}) {
+            List<Integer> uncalled = new ArrayList<>();
+            int before = model.requests().size();
+            if (called) model.then(A, r -> { throw new IllegalStateException("예상 밖"); });
+            Result r = ask(loop, budget(5, 5, 2), () -> false, new AiRunLoop.Recorder() {
+                @Override public boolean stillRunning() {
+                    if (!called) throw new org.springframework.dao.DataAccessResourceFailureException("끊김");
+                    return true;
+                }
+                @Override public void modelNotCalled(int seq) { uncalled.add(seq); }
+            });
+            assertThat(r.failure()).isEqualTo(Failure.INTERNAL);
+            assertThat(model.requests().size() - before).isEqualTo(called ? 1 : 0);
+            assertThat(uncalled).isEqualTo(called ? List.of() : List.of(1));
+            assertThat(used.spent().signum()).isEqualTo(called ? 1 : 0);
+            assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
+        }
+    }
 }

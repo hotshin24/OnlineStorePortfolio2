@@ -166,6 +166,12 @@ public class AiRunLoop {
                         if (wait.toNanos() >= end - System.nanoTime()) return Result.failed(Failure.MODEL_ERROR);   // 기다려도 부를 시간이 없다
                         Thread.sleep(wait);
                         continue;
+                    } catch (RuntimeException e) {   // 부르기 바로 앞의 확인에서 DB 오류. 부르지 않은 호출에 상한 비용이 남지 않게 (D25). 부른 뒤의 오류는 상한을 그대로 둔다
+                        if (waited[0] < 0) {
+                            hold.cancel();
+                            recorder.modelNotCalled(modelSeq);
+                        }
+                        throw e;
                     }
                     // try 밖에서 적는다: 끝 기록을 저장하지 못한 것을 "부르지 않음"으로 읽고 과금된 호출의 행을 지우지 않게. 저장에 실패하면 상한 비용의 행이 남는다
                     recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
