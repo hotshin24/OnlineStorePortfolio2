@@ -114,6 +114,8 @@ class StorageTest {
         LocalDate end = LocalDate.of(2026, 12, 24);
         for (int i = 60; i >= 0; i--) d.add(new Day(end.minusDays(i), i >= 7 ? 1000 - i : 993 + (7 - i) * 10L));
         assertThat(StorageAlarm.forecast(d, 100, end)).extracting(StorageAlarm.Forecast::guess, StorageAlarm.Forecast::days, StorageAlarm.Forecast::bytesPerDay).containsExactly(Guess.DAYS, 10L, 10L);
+        // 크게 지운 뒤 하루만 늘어난 것: 전체로는 줄었어도 급증이고, 날마다 는다고 말하지 않는다
+        assertThat(StorageAlarm.forecast(days(1000, 1000, 1000, 500, 500, 500, 500, 700, 700, 700, 700), 100, LocalDate.of(2026, 12, 11)).guess()).isEqualTo(Guess.JUMP);
         assertThat(StorageAlarm.forecast(d, 100, end.plusDays(3)).guess()).isEqualTo(Guess.DAYS);
         assertThat(StorageAlarm.forecast(d, 100, end.plusDays(4)).guess()).isEqualTo(Guess.NO_DATA);
         assertThat(StorageAlarm.forecast(d, 100, end.plusDays(10)).guess()).isEqualTo(Guess.NO_DATA);

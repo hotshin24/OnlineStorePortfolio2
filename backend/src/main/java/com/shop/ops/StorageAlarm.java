@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 /**
  * 저장 공간의 경보 판정 (저장 용량 관제). DB와 시계 없이 값만 받는다: 디스크가 모자란 상태를 실제로 만들지 않고 시험하려는 것이다 (시나리오는 docs/아키텍처고도화/저장용량_관제_과제.md 8-2).
@@ -48,12 +49,17 @@ public final class StorageAlarm {
     public static Forecast forecast(List<Day> days, long freeBytes, LocalDate today) {
         List<Day> d = days.stream().filter(x -> !x.date().isAfter(today) && x.date().isAfter(today.minusDays(WINDOW + 1L))).sorted(Comparator.comparing(Day::date)).toList();
         if (d.size() < MIN_CNT || between(d.getFirst(), d.getLast()) < MIN_SPAN || ChronoUnit.DAYS.between(d.getLast().date(), today) > MAX_GAP) return new Forecast(Guess.NO_DATA, null, null, d.size());
-        long grown = d.getLast().usedBytes() - d.getFirst().usedBytes();
-        for (int i = 1; grown > 0 && i < d.size(); i++) if (speed(d.get(i - 1), d.get(i)) * 2 > grown) return new Forecast(Guess.JUMP, null, null, d.size());
         Day week = d.stream().filter(x -> between(x, d.getLast()) >= MIN_SPAN).reduce((a, b) -> b).orElseThrow();
+        // 두 주 안에 크게 지웠으면 전체로는 늘지 않은 것이 되어 급증이 가려진다. 그래서 마지막 이레 안에서도 따로 본다
+        if (jumped(d) || jumped(d.subList(d.indexOf(week), d.size()))) return new Forecast(Guess.JUMP, null, null, d.size());
         double perDay = Math.max(speed(d.getFirst(), d.getLast()), speed(week, d.getLast()));
         if (perDay <= 0) return new Forecast(Guess.NOT_GROWING, null, null, d.size());
         return new Forecast(Guess.DAYS, (long) Math.floor(freeBytes / perDay), Math.round(perDay), d.size());
+    }
+
+    private static boolean jumped(List<Day> d) {
+        long grown = d.getLast().usedBytes() - d.getFirst().usedBytes();
+        return grown > 0 && IntStream.range(1, d.size()).anyMatch(i -> speed(d.get(i - 1), d.get(i)) * 2 > grown);
     }
 
     private static long between(Day a, Day b) { return ChronoUnit.DAYS.between(a.date(), b.date()); }
