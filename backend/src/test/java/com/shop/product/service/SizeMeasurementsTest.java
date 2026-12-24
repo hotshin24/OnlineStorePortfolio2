@@ -51,5 +51,7 @@ class SizeMeasurementsTest {
         for (String c : java.util.Locale.getISOCountries()) assertThat(DisplayContents.countryNm(c)).as(c).containsPattern("[가-힣]");
         assertThat(DisplayContents.countryNm("ZZ")).isEqualTo("ZZ");
         assertThat(DisplayContents.countryNm("kr")).isEqualTo("kr");
+        assertThat(DisplayContents.countryNms(java.util.List.of("CN", "VN"))).isEqualTo("중국, 베트남 (입고 시기에 따라 다름)");
+        assertThat(DisplayContents.countryNms(java.util.List.of("KR", "KR"))).isEqualTo("대한민국");
     }
 }

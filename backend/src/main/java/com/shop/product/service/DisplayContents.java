@@ -131,7 +131,7 @@ public final class DisplayContents {
         putIf(n, "수입자", s.importerNm);
         if (s.manufacturingCountryJson != null) {
             List<String> codes = JSON.readValue(s.manufacturingCountryJson, new TypeReference<List<String>>() {});
-            n.put("제조국", String.join(", ", codes.stream().map(DisplayContents::countryNm).toList()));
+            n.put("제조국", countryNms(codes));
         }
         String ym = s.earliestStockManufacturedYm;
         if (ym != null && ym.length() == 6) n.put("제조연월", ym.substring(0, 4) + "-" + ym.substring(4));
@@ -144,6 +144,12 @@ public final class DisplayContents {
 
     /** 제조국 코드(ISO 3166-1 alpha-2)의 한글 이름. 공통코드 COUNTRY가 아직 없어 자바에 든 이름을 쓴다. 나라 코드가 아닌 값은 적은 그대로 (STB-82) */
     static String countryNm(String code) { return COUNTRIES.contains(code) ? java.util.Locale.of("", code).getDisplayCountry(java.util.Locale.KOREAN) : code; }
+
+    /** 나라가 둘 이상이면 "중국, 베트남 (입고 시기에 따라 다름)" (상품 정책명세 고시 조, L13 B) */
+    static String countryNms(List<String> codes) {
+        List<String> names = codes.stream().distinct().map(DisplayContents::countryNm).toList();
+        return String.join(", ", names) + (names.size() > 1 ? " (입고 시기에 따라 다름)" : "");
+    }
 
     static Map<String, Object> noticeRefs(DisplaySource.Style s) {
         Map<String, Object> r = new LinkedHashMap<>();
