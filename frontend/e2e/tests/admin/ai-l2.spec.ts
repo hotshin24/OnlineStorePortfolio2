@@ -56,7 +56,7 @@ if (ON.length) {
   test.beforeAll(async () => {
     const root = await request.newContext({ storageState: ADMIN_STATE });
     const all = (await (await send(root, "GET", "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
-    for (const cd of ON.filter((x) => x !== "RECORDS")) {
+    for (const cd of ON.filter((x) => !["RECORDS", "TEST_RUNS"].includes(x))) {
       const mine = all.filter((v) => v.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId);
       expect(mine[0]?.modelVendorCd, `${cd}: 가짜 모델 설정이 아님`).toBe("FAKE");
       if (mine[0].status !== "IN_USE") expect((await send(root, "POST", `/api/admin/ai/agent-versions/${mine[0].aiAgentVersionId}/start`)).ok()).toBe(true);
@@ -85,7 +85,8 @@ if (ON.length) {
       expect(a!.fake, "실제 모델이 연결돼 있음: 시험을 멈춤").toBe(true);
       expect(JSON.stringify(r.answer)).not.toMatch(/01[016789]-?\d{3,4}-?\d{4}|[\w.+-]+@[\w-]+\.\w+/);   // 답에 휴대폰·이메일이 없음
       expect(snapshot(), "AI 실행 뒤 업무 표가 바뀜").toEqual(before);
-      expect(sql(`SELECT AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID) > 0, QUESTION_ENC IS NOT NULL FROM SYS_AI_RUN r WHERE RUN_NO = '${runNo}'`)).toEqual([[r.status, "1", "1"]]);
+      expect(sql(`SELECT AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN c ON c.AI_RUN_ID = m.AI_RUN_ID WHERE r.AI_RUN_ID IN (c.AI_RUN_ID, c.PARENT_AI_RUN_ID)) > 0, QUESTION_ENC IS NOT NULL FROM SYS_AI_RUN r WHERE RUN_NO = '${runNo}'`))
+        .toEqual([[r.status, agentCd === "AD_LABEL_REVIEW" ? expect.stringMatching(/^[01]$/) : "1", "1"]]);   // 표시·광고 점검은 서버 규칙이 보고, 찾은 것이 없으면 모델을 부르지 않는다
       expect(sql(`SELECT COUNT(*) FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL = '${key}'`)).toEqual([["1"]]);   // 세 번 보냈지만 실행은 하나
       await ctx.dispose();
     });
@@ -103,7 +104,7 @@ if (ON.length) {
       for (const a of agents.filter((x) => !open.includes(x))) expect((await send(ctx, "POST", "/api/admin/ai/runs", ask(a), uid())).status(), a).toBe(403);
     }
     expect(rows(), "거절했는데 실행 행이 생김").toBe(had);
-    if (ON.includes("RECORDS")) for (const p of ["/api/admin/ai/usage", "/api/admin/ai/usage/runs", "/api/admin/ai/test-runs"]) {
+    if (ON.includes("RECORDS")) for (const p of ["/api/admin/ai/usage", "/api/admin/ai/usage/runs", ...(ON.includes("TEST_RUNS") ? ["/api/admin/ai/test-runs"] : [])]) {
       expect((await send(none, "GET", p)).status(), p).toBe(401);
       expect((await send(wh, "GET", p)).status(), p).toBe(403);
     }
@@ -196,6 +197,46 @@ if (ON.length) {
       const db = sql(`SELECT i.STYLE_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i USING (ORDER_ID) JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID) WHERE o.ORDER_NO='${orderNo}'`);
       expect(db, `${orderNo} ${color}`).toContainEqual([style, size, dt]);
     }
+  });
+
+  if (ON.includes("RECORDS")) test("L2 화면 값 = DB 값: AI 사용량의 도우미별 줄", async ({ page }) => {
+    await page.goto(`${ADMIN}/ai/usage`);
+    const box = page.getByRole("region", { name: "도우미별" });
+    await expect(box.locator("tbody tr").first()).toBeVisible();
+    // 도우미 이름을 뺀 칸: 실행, 상태별, 모델 호출, 재시도, 입력·출력 토큰
+    const shown = (await box.locator("tbody tr").evaluateAll((rs) => rs.map((r) => [...r.children].slice(1, 7).map((c) => (c.textContent ?? "").replace(/,/g, ""))))).sort();
+    const OWN = "o.ACCEPTED_AT >= CURDATE() - INTERVAL 6 DAY AND (o.CHILD_SN = 0 OR o.EXPECTED_COST_AMT > 0)";
+    const calls = sql(`SELECT v.AI_AGENT_CD, COUNT(*), COUNT(m.RETRY_OF_AI_MODEL_CALL_ID), SUM(m.INPUT_TOKEN_CNT+m.CACHE_READ_TOKEN_CNT+m.CACHE_WRITE_TOKEN_CNT), SUM(m.OUTPUT_TOKEN_CNT) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) JOIN SYS_AI_RUN o ON o.AI_RUN_ID = IF(r.CHILD_SN > 0 AND r.EXPECTED_COST_AMT = 0, r.PARENT_AI_RUN_ID, r.AI_RUN_ID) JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID WHERE ${OWN} GROUP BY 1`);
+    const runs = sql(`SELECT v.AI_AGENT_CD, COUNT(*), CONCAT_WS(' · ', SUM(o.AI_RUN_STATUS_CD='SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='PARTIALLY_SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='FAILED'), SUM(o.AI_RUN_STATUS_CD='CANCELED')) FROM SYS_AI_RUN o JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE ${OWN} GROUP BY 1`);
+    expect(shown).toEqual(runs.map(([cd, n, by]) => [n, by, ...(calls.find((c) => c[0] === cd)?.slice(1) ?? ["0", "0", "0", "0"])]).sort());
+    await expect(page.getByRole("note")).toContainText("모두 가짜 모델의 기록");
+  });
+
+  if (ON.includes("SALES_ANALYST")) test("L2 화면 값 = DB 값: 매출 분석 카드의 날짜별 순매출", async ({ page }) => {
+    // 시험 DB는 정기 배치가 꺼져 있어 집계 표가 비어 있다. 어제까지를 집계한 뒤 비교한다. 오늘은 원천에서 바로 센 값이라 뺀다
+    const ctx = await root();
+    if (sql("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES")[0][0] === "0") expect((await send(ctx, "POST", "/api/admin/batch-jobs/SYS_STAT_DAILY_AGGREGATE/runs", {})).status()).toBe(202);
+    await expect.poll(() => sql("SELECT COUNT(*) > 0 FROM SYS_STAT_DAILY_SALES")[0][0], { timeout: 30_000 }).toBe("1");
+    await ctx.dispose();
+    const today = sql("SELECT CURDATE()")[0][0];
+    await page.goto(`${ADMIN}/stats/sales`);
+    const card = page.locator("section", { has: page.getByRole("heading", { name: "AI 매출 분석" }) }).last();
+    await card.getByRole("button", { name: /이 기간 매출/ }).click();
+    const art = page.getByRole("article", { name: "AI 답" });
+    await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
+    let compared = 0;
+    for (const t of tables) {
+      const day = t.head.findIndex((h) => h.startsWith("일자")), net = t.head.findIndex((h) => h.startsWith("순매출"));
+      if (day < 0 || net < 0) continue;
+      for (const row of t.rows) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row[day]) || row[day] === today) continue;
+        const [[db]] = sql(`SELECT COALESCE(SUM(NET_SALES_AMT),0) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT='${row[day]}'`);
+        expect(Number(row[net].replace(/[^0-9-]/g, "")), row[day]).toBe(Number(db));
+        compared++;
+      }
+    }
+    expect(compared, "DB와 비교한 날").toBeGreaterThan(0);
   });
 
   if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 시간 초과로 끝난 실행의 안내와 다시 묻기", async ({ page }) => {

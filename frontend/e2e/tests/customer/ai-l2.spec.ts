@@ -1,7 +1,8 @@
 import { expect, request, test } from "@playwright/test";
 import { readAnswer } from "../../../admin/src/lib/aiRun";
 import { BACKEND, CUSTOMER } from "../../lib/env";
-import { newMember } from "../../lib/member";
+import { sql } from "../../lib/l2db";
+import { newMember, signedIn } from "../../lib/member";
 
 // 고객 도우미 L2 연결 시험 (실제 백엔드 + 가짜 모델). AI_L2에 PRODUCT_FINDER가 있을 때만 등록 (사이즈 도우미도 함께 켜져 있어야 함). 설명은 tests/admin/ai-l2.spec.ts
 if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
@@ -22,8 +23,27 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
       await expect.poll(async () => ((r = await (await send(a.token, "GET", `/${runNo}`)).json()), r.status), { timeout: 130_000, intervals: [1000, 2000] }).toMatch(/SUCCEEDED|FAILED|CANCELED/);
       expect(r.status).toMatch(/SUCCEEDED/);
       expect(readAnswer(r.answer)?.fake).toBe(true);
-      expect(JSON.stringify(r)).not.toMatch(/token|costUsd/i);   // 고객 응답에 토큰·비용 없음
+      expect(JSON.stringify(r)).not.toMatch(/(input|output|cache\w*)Token|tokenCnt|cost(Usd|Amt)/i);   // 고객 응답에 모델이 쓴 토큰 수와 비용이 없음 (stateToken은 이어 찾기에 쓰는 값)
     }
     await ctx.dispose();
+  });
+
+  test("L2 화면 값 = DB 값: Ask 서랍의 상품 카드", async ({ page }) => {
+    test.setTimeout(180_000);
+    await signedIn(page);
+    await page.goto(CUSTOMER);
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    const d = page.getByRole("dialog", { name: "Shopping assistant" });
+    await d.getByRole("textbox", { name: "Your question" }).fill("Show me women's coats under ₩2,000,000.");
+    await d.getByRole("button", { name: "Send" }).click();
+    const art = d.getByRole("article", { name: "AI answer" });
+    await expect(art).toBeVisible({ timeout: 130_000 });
+    const cards = await art.locator("li article").evaluateAll((as) => as.map((a) => ({ no: a.querySelector("a[href^='/products/']")!.getAttribute("href")!.split(/[/?]/)[2], text: a.textContent ?? "" })));
+    expect(cards.length, "상품 카드가 없어 값을 비교하지 못함").toBeGreaterThan(0);
+    for (const c of cards) {
+      const rows = sql(`SELECT s.STYLE_NM, COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) FROM PRD_STYLE s JOIN PRD_STYLE_COLOR c USING (STYLE_ID) WHERE s.STYLE_NO='${c.no}'`);
+      expect(c.text).toContain(rows[0][0]);
+      expect(rows.some(([, p]) => c.text.includes(`₩${Number(p).toLocaleString("ko-KR")}`)), `${c.no}: ${c.text}`).toBe(true);
+    }
   });
 }

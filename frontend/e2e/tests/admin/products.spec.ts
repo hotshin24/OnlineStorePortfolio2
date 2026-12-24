@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
 import { browserNo, pickStyle } from "../../lib/admin";
 import { dialog, expect, mdAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
 
@@ -14,6 +14,34 @@ const ok = async (page: Page, title: string | RegExp, okText: string) => {
 // 1×1 PNG (서버가 픽셀을 읽으므로 실제 그림 파일)
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
+/** 27SS 카디건 하나를 새로 등록하고 품번을 돌려준다. 상세 화면에 머문다 */
+async function register(page: Page, name: string): Promise<string> {
+  await page.goto("/products/styles");
+  await page.getByRole("button", { name: "스타일 등록" }).click();
+  const c = dialog(page, "스타일 등록 (품번 발급)");
+  await pickOption(c.getByRole("combobox", { name: "브랜드" }), /MONOWAVE/);
+  await pickOption(c.getByRole("combobox", { name: "시즌" }), /27SS/);
+  await c.getByRole("textbox", { name: "상품명" }).fill(name);
+  await pickOption(c.getByRole("combobox", { name: "대분류" }), /상의/);
+  await pickOption(c.getByRole("combobox", { name: "중분류" }), /니트/);
+  await pickOption(c.getByRole("combobox", { name: /^소분류/ }), /카디건/);
+  await choose(c.getByRole("combobox", { name: "대상 성별" }), { index: 1 });
+  await ok(page, "스타일 등록 (품번 발급)", "품번 발급·등록");
+  await expect(page).toHaveURL(/\/products\/styles\/\d+$/);
+  const styleNo = (await page.getByRole("heading", { level: 1 }).textContent())?.match(/[A-Z0-9]{11}/)?.[0];
+  expect(styleNo).toBeTruthy();
+  return styleNo!;
+}
+/** 승인 전 스타일을 화면에서 삭제 */
+async function removeStyle(page: Page, styleNo: string) {
+  await page.getByRole("region", { name: "판매 상태" }).getByRole("button", { name: "삭제" }).click();
+  const del = dialog(page, "스타일 삭제");
+  await expect(del.getByRole("button", { name: "삭제", exact: true })).toBeDisabled();
+  await del.getByRole("textbox", { name: "품번 확인" }).fill(styleNo);
+  await ok(page, "스타일 삭제", "삭제");
+  await expect(page.getByText(`${styleNo}을(를) 삭제했습니다`)).toBeVisible();
+}
+
 test("상품 목록: 조건 검색 → 상세", async ({ page }) => {
   await page.goto("/products/styles");
   const f = page.getByRole("form", { name: "스타일 검색" });
@@ -26,20 +54,7 @@ test("상품 목록: 조건 검색 → 상세", async ({ page }) => {
 });
 
 test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 편집 → 승인 전 삭제", async ({ page, browserName }) => {
-  await page.goto("/products/styles");
-  await page.getByRole("button", { name: "스타일 등록" }).click();
-  const c = dialog(page, "스타일 등록 (품번 발급)");
-  await pickOption(c.getByRole("combobox", { name: "브랜드" }), /MONOWAVE/);
-  await pickOption(c.getByRole("combobox", { name: "시즌" }), /27SS/);
-  await c.getByRole("textbox", { name: "상품명" }).fill(`E2E Test Cardigan ${browserName}`);
-  await pickOption(c.getByRole("combobox", { name: "대분류" }), /상의/);
-  await pickOption(c.getByRole("combobox", { name: "중분류" }), /니트/);
-  await pickOption(c.getByRole("combobox", { name: /^소분류/ }), /카디건/);
-  await choose(c.getByRole("combobox", { name: "대상 성별" }), { index: 1 });
-  await ok(page, "스타일 등록 (품번 발급)", "품번 발급·등록");
-  await expect(page).toHaveURL(/\/products\/styles\/\d+$/);
-  const styleNo = (await page.getByRole("heading", { level: 1 }).textContent())?.match(/[A-Z0-9]{11}/)?.[0];
-  expect(styleNo).toBeTruthy();
+  const styleNo = await register(page, `E2E Test Cardigan ${browserName}`);
 
   // 컬러 추가: 표준 컬러 첫 선택지
   await page.getByRole("button", { name: "컬러 추가" }).click();
@@ -63,12 +78,45 @@ test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 �
   await expect(page.getByRole("heading", { level: 1 })).toContainText("v2");
 
   // 승인 전 삭제: 품번을 따라 써야 실행
-  await page.getByRole("region", { name: "판매 상태" }).getByRole("button", { name: "삭제" }).click();
-  const del = dialog(page, "스타일 삭제");
-  await expect(del.getByRole("button", { name: "삭제", exact: true })).toBeDisabled();
-  await del.getByRole("textbox", { name: "품번 확인" }).fill(styleNo!);
-  await ok(page, "스타일 삭제", "삭제");
-  await expect(page.getByText(`${styleNo}을(를) 삭제했습니다`)).toBeVisible();
+  await removeStyle(page, styleNo);
+});
+
+test("글 칸의 상한 글자 수가 실제로 저장된다: 상품명 67, 사이즈 안내 167, 디자이너 노트·스타일링 팁 667 (STB-46)", async ({ page, admin, browserName }) => {
+  /** 상한보다 하나 모자라게 채우고 두 글자를 더 친다: 마지막 글자는 들어가지 않아야 한다 */
+  const fillUp = async (box: Locator, max: number, head = "") => {
+    const want = head + "가".repeat(max - 1 - head.length) + "나";
+    await box.fill(want.slice(0, -1));
+    await box.press("End");
+    await box.pressSequentially("나다");
+    await expect(box).toHaveValue(want);
+    return want;
+  };
+  const styleNo = await register(page, `E2E 상한 ${browserName}`);
+  const id = page.url().split("/").pop();
+  await page.getByRole("region", { name: "기본 정보·판매 기간" }).getByRole("button", { name: "편집" }).click();
+  const nm = await fillUp(dialog(page, "기본 정보·판매 기간").getByRole("textbox", { name: "상품명" }), 67, `E2E ${browserName} `);
+  await ok(page, "기본 정보·판매 기간", "저장");
+
+  await page.getByRole("button", { name: "컬러 추가" }).click();
+  await choose(dialog(page, "컬러 추가").getByRole("combobox", { name: "표준 컬러" }), { index: 1 });
+  await ok(page, "컬러 추가", "저장");
+  await page.getByRole("button", { name: "SKU 추가" }).click();
+  const sku = dialog(page, /^SKU 추가/);
+  await choose(sku.getByRole("combobox", { name: /^사이즈/ }), { index: 1 });
+  const size = await fillUp(sku.getByRole("textbox", { name: "사이즈 안내 문구" }), 167);
+  await ok(page, /^SKU 추가/, "저장");
+
+  await page.getByRole("region", { name: "상세 콘텐츠" }).getByRole("button", { name: "편집" }).click();
+  const c = dialog(page, "상세 콘텐츠");
+  const note = await fillUp(c.getByRole("textbox", { name: "디자이너 노트" }), 667);
+  const tip = await fillUp(c.getByRole("textbox", { name: "스타일링 팁" }), 667);
+  await ok(page, "상세 콘텐츠", "저장");
+
+  // 화면이 아니라 서버가 다시 읽어 준 값과 비교
+  const d = await admin.call<{ style: { STYLE_NM: string }; content: Record<string, string>; colors: { SKUS: { SIZE_NOTICE_CN: string }[] }[] }>("GET", `/api/admin/styles/${id}`);
+  expect([d.style.STYLE_NM, d.colors[0].SKUS[0].SIZE_NOTICE_CN, d.content.DESIGNER_NOTE_CN, d.content.STYLING_TIP_CN]).toEqual([nm, size, note, tip]);
+  await page.reload();
+  await removeStyle(page, styleNo);
 });
 
 test("판매 중지 → 판매 재개", async ({ page, admin, browserName }) => {
