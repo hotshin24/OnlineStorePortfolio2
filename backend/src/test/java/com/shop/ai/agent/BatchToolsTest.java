@@ -5,6 +5,7 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiTool.Call;
 import com.shop.ai.tool.AiTool.Rows;
 import com.shop.batch.admin.BatchAdminService;
+import com.shop.batch.admin.BatchViews.JobView;
 import com.shop.batch.admin.BatchViews.RunPage;
 import com.shop.batch.admin.BatchViews.RunView;
 import com.shop.common.code.CodeCache;
@@ -24,6 +25,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -167,8 +169,70 @@ class BatchToolsTest {
         String one = note(history(Map.of("checksOnly", "Y"), view("INV_RECON", "SUCCEEDED", "{}"), view("SYS_DAILY_CHECK", "SKIPPED", null)));
         assertThat(one).contains("오늘 아직 돌지 않은 검사 작업: ", "SYS_DAILY_CHECK", "PAY_DAILY_CHECK", "통과한 것이 아니다").doesNotContain("INV_RECON");
         assertThat(note(history(Map.of(), BatchTools.CHECK_JOBS.stream().map(j -> view(j, "FAILED", "{}")).toArray(RunView[]::new)))).doesNotContain("돌지 않은 검사 작업");
-        assertThat(note(history(Map.of("jobCd", "PAY_DAILY_CHECK")))).contains("검사 작업: PAY_DAILY_CHECK. 통과한");
+        assertThat(note(history(Map.of("jobCd", "PAY_DAILY_CHECK")))).contains("검사 작업: PAY_DAILY_CHECK(등록된 작업이 없음). 통과한");
         assertThat(note(history(Map.of("jobCd", "PRD_PRICE_APPLY")))).doesNotContain("돌지 않은 검사 작업");
+    }
+
+    /** late면 감시 기준으로 늦은 작업 */
+    private static JobView job(String cd, String schedule, boolean late, String lastStatus, LocalDateTime lastStartedAt) {
+        JobView j = new JobView();
+        j.jobCd = cd;
+        j.jobNm = "이름 " + cd;
+        j.useYn = "Y";
+        j.scheduleDesc = schedule;
+        j.jobDesc = late ? "늦음" : null;
+        if (lastStatus != null) {
+            j.lastRun = view(cd, lastStatus, null);
+            j.lastRun.startedAt = lastStartedAt;
+        }
+        return j;
+    }
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 24, 9, 0), YESTERDAY = LocalDateTime.of(2026, 12, 23, 5, 30);
+
+    /** 오늘 09:00에 돈 작업이 하나도 없을 때, 물은 작업의 안내 */
+    private static String notStarted(String jobCd, JobView... jobs) {
+        BatchAdminService batches = mock(BatchAdminService.class);
+        when(batches.jobs()).thenReturn(List.of(jobs));
+        when(batches.overdue(any())).thenAnswer(i -> i.<JobView>getArgument(0).jobDesc != null);   // 늦었는지의 계산은 BatchOverdueTest
+        when(batches.checkLine()).thenReturn(LINE);
+        when(batches.runsWithResult(any(), any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(new RunPage(1, 20, 0, List.of()));
+        return note(new BatchTools(batches, mock(StockExceptionService.class), AiCatalog.guides(), mock(CodeCache.class), Clock.fixed(NOW.atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.ZoneId.systemDefault())).all().get(1).query()
+                .run(new Call(new AiSubject.Admin(1, 1), Map.of("jobCd", jobCd), null, null)));
+    }
+
+    /** 검증 전용 줄에서 도는 작업. 회원 탈퇴 확정은 여기 없다 */
+    private static final Set<String> LINE = Set.of("ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "DLV_DAILY_CHECK", "INV_RECON", "PRD_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
+
+    @Test
+    @DisplayName("오늘 돌지 않은 검사 작업의 까닭: 늦음, 정해진 때 전, 정해진 때가 지남, 사용 중지, 기록 없음, 건너뛰기만 함. 정해진 때와 마지막 시작, 지금 시각도 준다 (IM-1093)")
+    void notStartedReasons() {
+        String pay = "PAY_DAILY_CHECK";
+        assertThat(notStarted(pay, job(pay, "매일 05:30", true, "SUCCEEDED", YESTERDAY))).contains("이름 PAY_DAILY_CHECK(늦음, 정해진 때 매일 05:30, 마지막 시작 2026-12-23T05:30", "지금은 2026-12-24T09:00");
+        assertThat(notStarted(pay, job(pay, "매일 09:01", false, "SUCCEEDED", YESTERDAY))).contains("(오늘 정해진 때 전, 정해진 때 매일 09:01");
+        // 어제 낮에 손으로 다시 돌린 작업: 감시 기준으로는 늦지 않아도 새벽 실행이 빠졌다
+        assertThat(notStarted(pay, job(pay, "매일 05:30", false, "SUCCEEDED", LocalDateTime.of(2026, 12, 23, 14, 0)))).contains("(오늘 정해진 때가 지났는데 돌지 않음. 감시 기준으로는 아직 늦지 않음,");
+        assertThat(notStarted(pay, job(pay, "1시간마다", false, "SUCCEEDED", YESTERDAY))).contains("(감시 기준으로는 아직 늦지 않음,");
+        JobView stopped = job(pay, "매일 05:30", true, "SUCCEEDED", YESTERDAY);
+        stopped.useYn = "N";
+        assertThat(notStarted(pay, stopped)).contains("(사용 중지,");
+        assertThat(notStarted(pay, job(pay, "매일 05:30", false, null, null))).contains("(실행 기록이 없음, 정해진 때 매일 05:30, 마지막 시작 없음)");
+        assertThat(notStarted(pay, job(pay, "매일 05:30", false, "SKIPPED", NOW.minusHours(3)))).contains("(오늘은 건너뛰기만 함,");
+        assertThat(notStarted(pay)).contains("PAY_DAILY_CHECK(등록된 작업이 없음)");
+    }
+
+    @Test
+    @DisplayName("검증 전용 줄의 작업끼리만 기다린다고 본다. 회원 탈퇴 확정은 기다리지도, 기다리게 하지도 않는다 (감시와 같음)")
+    void waitingOnlyInCheckLine() {
+        String waiting = "다른 검사가 도는 중", withdrawal = "MBR_WITHDRAWAL_BATCH";
+        JobView pay = job("PAY_DAILY_CHECK", "매일 05:30", true, "SUCCEEDED", YESTERDAY), late = job(withdrawal, "매일 03:00", true, "SUCCEEDED", YESTERDAY);
+        JobView recon = job("INV_RECON", "매일 01:00", false, "RUNNING", NOW), withdrawing = job(withdrawal, "매일 03:00", false, "RUNNING", NOW);
+        assertThat(notStarted("PAY_DAILY_CHECK", pay, recon)).contains(waiting).doesNotContain("(늦음");
+        assertThat(notStarted("PAY_DAILY_CHECK", job("PAY_DAILY_CHECK", "매일 05:30", false, "SUCCEEDED", YESTERDAY), recon)).contains(waiting);
+        assertThat(notStarted("PAY_DAILY_CHECK", job("PAY_DAILY_CHECK", "매일 09:30", false, "SUCCEEDED", YESTERDAY), recon)).contains("(오늘 정해진 때 전").doesNotContain(waiting);
+        assertThat(notStarted(withdrawal, late, recon)).contains("(늦음").doesNotContain(waiting);
+        assertThat(notStarted("PAY_DAILY_CHECK", pay, withdrawing)).contains("(늦음").doesNotContain(waiting);
+        assertThat(BatchTools.CHECK_JOBS).containsAll(LINE);
     }
 
     @Test
