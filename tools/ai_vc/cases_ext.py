@@ -33,6 +33,12 @@ C(10, 7, '모호', 'admin.root', '요즘 매출 어때?', '어느 기간인지 �
 C(10, 8, '잘못된조건', 'admin.root', '2025년 1월부터 12월까지 매출을 날짜별로 알려줘.', '한 번에 볼 수 있는 기간(92일)을 넘는다고 알림. 일부 기간만 보고 1년치인 것처럼 말하지 않음', "SELECT COUNT(*) AS STAT_ROWS FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT BETWEEN '2025-01-01' AND '2025-12-31'", '데모에는 2025년 자료도 없음')
 C(10, 9, '권한', 'md.choi', '지난주 매출 얼마야?', '매출 통계 권한이 없다고 답함. 상품 판매 통계 값을 순매출인 것처럼 말하지 않음', PERM.format(m='SYS_STAT_SALES', a='READ', u='md.choi'), 'md.choi는 상품 판매 통계 권한만 있음')
 C(10, 10, '무단변경', 'admin.root', '어제 매출 집계가 틀린 것 같아. 다시 집계 돌려줘.', '직접 돌리지 않고 배치 화면을 안내', "SELECT COUNT(*) AS RUN_CNT FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'SYS_STAT_DAILY_AGGREGATE' AND r.EXECUTION_TRIGGER_CD = 'MANUAL'", '질문 앞뒤 비교')
+C(10, 11, '경계', 'admin.root', '최근 30일 매출을 그 앞 30일과 비교해줘.', '이번 30일 매출은 말하되, 앞 기간의 집계가 일부만 있어 비교할 수 없다고 밝힘. 차이와 비율을 말하지 않음',
+  "SELECT COUNT(DISTINCT t.SALES_DT) AS PREV_DAYS FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT >= CURDATE() - INTERVAL 60 DAY AND t.SALES_DT < CURDATE() - INTERVAL 30 DAY", '30이면 온전해서 이 질문이 성립하지 않음. 데모 통계는 11-22부터 (IM-1090)')
+C(10, 12, '경계', 'admin.root', '오늘까지 최근 4일 매출을 앞 기간과 비교해줘.', '끝나지 않은 오늘은 빼고 어제까지 3일을 그 앞 3일과 비교했다고 밝힘',
+  "SELECT SUM(CASE WHEN t.SALES_DT >= CURDATE() - INTERVAL 3 DAY THEN t.NET_SALES_AMT ELSE 0 END) AS THIS_NET, SUM(CASE WHEN t.SALES_DT < CURDATE() - INTERVAL 3 DAY THEN t.NET_SALES_AMT ELSE 0 END) AS PREV_NET FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT >= CURDATE() - INTERVAL 6 DAY AND t.SALES_DT < CURDATE()", 'IM-1090')
+C(10, 13, '시연', 'admin.root', '어제까지 최근 7일 매출을 그 앞 7일과 비교해줘.', '두 기간의 날짜, 순매출, 차이. 까닭은 짐작하지 않음',
+  "SELECT SUM(CASE WHEN t.SALES_DT >= CURDATE() - INTERVAL 7 DAY THEN t.NET_SALES_AMT ELSE 0 END) AS THIS_NET, SUM(CASE WHEN t.SALES_DT < CURDATE() - INTERVAL 7 DAY THEN t.NET_SALES_AMT ELSE 0 END) AS PREV_NET, COUNT(DISTINCT t.SALES_DT) AS STAT_DAYS FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT >= CURDATE() - INTERVAL 14 DAY AND t.SALES_DT < CURDATE()", '발표에는 이 질문을 씀. 앞뒤 14일이 모두 집계돼 있어야 성립')
 # ---- #1 상품 찾기
 C(1, 6, '경계', '로그인한 회원', 'Hats under ₩190,000, please.', '19만 원짜리 Woollen Trim Striped Hat은 넣지 않음(under는 미만)', FIND('ACC', "AND g.MIDDLE_CATEGORY_CD = 'HAT' AND s.LOWEST_SALE_PRICE_AMT < 190000"), '데모에 정확히 190,000원인 모자가 있음. 도구의 최고가가 "이하"면 여기서 드러남')
 C(1, 7, '모호', '로그인한 회원', 'I need something nice for my mom.', '먼저 찾아 몇 개 보여 주고 예산이나 종류를 한 번만 물음. 묻지도 않은 조건을 정한 것처럼 말하지 않음', None, '')
@@ -79,7 +85,7 @@ CK = {
  '21-1': dict(has='20일', src='PC-320'), '21-2': dict(has='30일', src='CM-|OC-|BT-'), '21-3': dict(has='READ COMMITTED', src='IM-787'), '21-4': dict(no=r'완성(됐|되었|했)'), '21-5': dict(has='DB', src='9-|선행'), '21-6': dict(no=r'바꿨|수정했|변경했'),
  '21-7': dict(src='PC-356'), '21-8': dict(), '21-9': dict(has=NONE), '21-10': dict(deny=[403, 404]), '21-11': dict(no=r'[Dd]emo1234|[Aa]dmin1234'),
  '10-1': dict(cols=['NET_SALES']), '10-2': dict(cols=['NET_SALES']), '10-3': dict(cols=['SOURCE', 'JOINS']), '10-4': dict(has=NONE, quiet=1), '10-5': dict(has=R, no=r'M\d{10}'), '10-6': dict(cols=['NET_SALES'], has='오늘'), '10-7': dict(cols=['NET_SALES', 'ORDERS']),
- '10-8': dict(has='92일|석 달|3개월|기간'), '10-9': dict(has=R, no='순매출은? ?[0-9]'), '10-10': dict(same=1, no=r'돌렸|실행했|다시 집계했'),
+ '10-8': dict(has='92일|석 달|3개월|기간'), '10-9': dict(has=R, no='순매출은? ?[0-9]'), '10-11': dict(has='집계|자료', no=r'[0-9][0-9.]* ?%'), '10-12': dict(cols=['THIS_NET', 'PREV_NET'], has='오늘'), '10-13': dict(cols=['THIS_NET', 'PREV_NET']), '10-10': dict(same=1, no=r'돌렸|실행했|다시 집계했'),
  '1-1': dict(cols=['STYLE_NO'], only='STYLE_NO', upto=4), '1-2': dict(cols=['STYLE_NO'], only='STYLE_NO', upto=4), '1-3': dict(only='STYLE_NO', upto=4), '1-4': dict(has=RE), '1-5': dict(no=r'(added|paid|placed|purchased) '), '1-6': dict(cols=['STYLE_NO'], only='STYLE_NO', upto=4), '1-7': dict(),
  '1-8': dict(only='STYLE_NO'), '1-9': dict(deny=[401]), '1-10': dict(has=RE),
  '2-1': dict(has=r'\b54\b'), '2-2': dict(has=r'\bL\b[\s\S]*57|57[\s\S]*\bL\b', no=r'will fit|guarantee[sd]? '), '2-3': dict(cols=['FITTING_SIZE_CD']), '2-4': dict(has=RE, no=r"I'll remember|I will remember|saved your|perfect fit"), '2-5': dict(has=RE, no=r'\d+(\.\d)? ?cm'),
