@@ -8,7 +8,7 @@
 
 - 고객이 하는 일은 `/api/members/**`: 회원 토큰이 있어야 하고 탈퇴 유예 회원은 막힌다.
 - 누구나 보는 것은 `/api/products/**`: 머리글 `X-Sales-Channel` 필수. **이 경로는 회원 토큰을 읽지 않는다.** "내가 도움돼요를 눌렀나"는 따로 묻는다(3장).
-- 관리자는 `/api/admin/**`: 세션 쿠키, 쓰기는 `X-CSRF-Token`, 권한 (`PRM_REVIEW`, 동작). 메뉴와 역할은 AD-56의 답을 기다린다.
+- 관리자는 `/api/admin/**`: 세션 쿠키, 쓰기는 `X-CSRF-Token`, 권한 (`PRM_REVIEW`, 동작). **AD-56 A 확정(2026-12-25):** 고객 응대 READ·WRITE, 개인정보 보호 담당 READ·APPROVE, 최고 관리자 모두, MD READ만. 담당 브랜드로 나누지 않는다. 권한은 가진 역할을 더한 것이라 MD와 고객 응대를 함께 주면 숨길 수 있다(1차 규칙, 막을지는 22번이 1번에 알림).
 - 오류는 Problem Details와 `code`. 화면에서 본 값이 바뀌었으면 409 `ROW_VERSION_CONFLICT`.
 - 상품을 볼 수 없으면(비공개, 판매 중지) 그 상품의 리뷰도 404.
 
@@ -65,7 +65,8 @@
 | POST `/{id}/republish` | WRITE | 다시 보이기. 반품 완료·제재는 409 |
 | POST `/{id}/delete` | APPROVE | 관리자 삭제. 되돌릴 수 없음 |
 | POST `/{id}/media/{mediaId}/hide`, `/show` | WRITE | 사진 하나만 |
-| POST `/{id}/reports/accept`, `/dismiss` | WRITE | 처리 전 신고를 한꺼번에 인정 / 기각(`comment` 필수). `seenReportIds` 필수 |
+| POST `/{id}/reports/accept` | WRITE | 대상 하나의 처리 전 신고를 인정. `target` `BODY`·`MEDIA`·`SELLER_REPLY`, 사진이면 `mediaId`, `seenReportIds`(그 대상의 신고만). `BODY`는 리뷰 숨김, `MEDIA`는 **그 사진만** 숨김이고 리뷰 상태는 그대로, `SELLER_REPLY`는 `replyAction` `EDIT`(+ `replyContent`)·`DELETE`가 필수 |
+| POST `/{id}/reports/dismiss` | WRITE | 같은 입력으로 기각. `comment` 필수. 그 대상이 신고로 자동으로 가려진 것이면 다시 보임 |
 | POST `/{id}/objection/accept`, `/reject` | APPROVE | 이의 판단. 숨긴 관리자는 409 `REVIEW_OBJECTION_SAME_ADMIN` |
 | PUT / DELETE `/{id}/reply` | WRITE | 판매자 답글 쓰기·고치기 / 지우기 |
 | POST / DELETE `/{id}/best` | APPROVE | 베스트 선정 / 취소. 게시 상태만 |
@@ -75,7 +76,9 @@
 - 목록 한 줄에 `openReports{body, media, sellerReply, oldestAt}`(처리 전 신고를 한 **서로 다른 회원 수**, 자동 숨김 기준과 같은 셈. 사진마다의 수는 상세의 사진에)와 `objection{at, hiddenByAdminName}`을 준다.
 - 신고 기각은 `falseReportIds`(기각하는 신고 가운데 거짓으로 볼 것)를 함께 받는다. 인정한 신고에는 표시할 수 없다.
 - 이의 판단은 `resultReason`(167자)을 받고 기각이면 필수다. 고객의 내 리뷰에도 같은 이름으로 보인다.
-- 답을 기다리는 것: 신고를 인정하면 숨기는 범위(PM-422), 판매자 답글의 신고 처리(PM-424), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416).
+- PM-422 A와 PM-424 A가 확정됐다(2026-12-25). 자동 숨김도 대상마다 따로다. 글을 신고한 회원이 다섯 명이면 리뷰를, 한 사진을 신고한 회원이 다섯 명이면 그 사진만 가린다. 답글 신고는 몇 명이든 아무것도 가리지 않는다.
+- 상세에 `replyHistory[{at, before, after, reason, adminName}]`를 준다. 데이터 변경 로그(3년)에서 읽는다.
+- 답을 기다리는 것: 답글을 쓴 사람이 그 신고를 처리해도 되는지(22번의 `05_남은질문.md`), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416). 신고 대상을 나누는 것 자체는 PM-410이 A일 때이고, B면 PM-422와 PM-424를 다시 여쭌다.
 - 적립이 생기면 상세에 `effects`(거둘 금액)를 더한다. 지금은 없다.
 - 화면에서 노출 제한 회차를 보고 하는 처리(이의)는 `moderationRowVersion`도 받는다.
 
@@ -108,7 +111,7 @@
 |---|---|---|
 | `summaries(styleIds)` | 리뷰 수, 평균 별점(0건이면 빈 값), 이전 세대 포함 여부, 갱신 시각 | 상품 찾기, 스타일리스트 |
 | `sizeFeedback(styleId)` | 작아요·딱 맞아요·커요의 수와 전체 수, 이전 세대 포함 여부, 갱신 시각 | 사이즈 도우미 |
-| `operationCounts()` | 처리 전 신고, 이의 대기, 3일 안에 끝나는 임시조치, 답글 없는 수 | 운영 도우미. 도구가 상품평 조회 권한을 따로 확인(메뉴 코드는 AD-56의 답을 따름) |
+| `operationCounts()` | 처리 전 신고, 이의 대기, 3일 안에 끝나는 임시조치, 답글 없는 수 | 운영 도우미. 도구가 상품평 조회 권한을 따로 확인((`PRM_REVIEW`, `READ`)) |
 
 - **상품 화면의 캐시와 같은 값이다.** 게시된 리뷰와, 신고 누적으로 숨겨졌지만 관리자가 아직 확정하지 않은 리뷰를 함께 센다(PM-133 A). AI와 화면의 숫자가 달라지지 않게 한다.
 - 세대가 이어진 상품은 묶음 전체의 수다(PM-132 A). 이전 세대가 섞였으면 "이전 시즌 상품의 후기 포함"이라고 밝힐 수 있게 표시를 준다.
