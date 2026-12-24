@@ -446,11 +446,12 @@ public class MemberAccountService {
                 mapper.updateJoinAgeGroup(memberId, com.shop.member.domain.JoinAttributionRow.ageGroup(
                         java.time.Period.between(r.birthDate(), self.joinedAt.toLocalDate()).getYears()), new Write());
             // 데이터 변경 로그: 바뀐 사실만 (26-1, C-16, C-18, 시스템 데이터 변경 대상)
-            if (!java.util.Objects.equals(self.memberNm, r.name())) changes.record(MEMBER, memberId, change("MEMBER_NM", null, null), "SCREEN", null, null, now);
-            Map<String, Object[]> dc = new LinkedHashMap<>();
+            Map<String, Object[]> mc = new LinkedHashMap<>(), dc = new LinkedHashMap<>();   // 회원 행의 칸, 회원 상세 행의 칸
+            if (!java.util.Objects.equals(self.memberNm, r.name())) mc.put("MEMBER_NM", new Object[] {null, null});
+            if (!r.birthDate().equals(self.birthDt)) mc.put("BIRTH_DT", new Object[] {null, null});
+            if (!mc.isEmpty()) changes.record(MEMBER, memberId, mc, "SCREEN", null, null, now);
             if (!Arrays.equals(before.getMobilePhoneNumberHash(), hasher.hmac(before.getHashKeyVer(), phone == null ? "" : phone)))
                 dc.put("MOBILE_PHONE_NUMBER_ENC", new Object[] {null, null});
-            if (!r.birthDate().equals(self.birthDt)) dc.put("BIRTH_DT", new Object[] {null, null});
             if (!java.util.Objects.equals(before.getGenderCd(), r.genderCd())) dc.put("GENDER_CD", new Object[] {null, null});
             if (!java.util.Objects.equals(before.getForeignerYn(), w.foreignerYn)) dc.put("FOREIGNER_YN", new Object[] {null, null});
             if (!dc.isEmpty()) changes.record("MBR_MEMBER_DETAIL", memberId, dc, "SCREEN", null, null, now);
