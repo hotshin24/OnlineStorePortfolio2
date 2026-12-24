@@ -4,7 +4,7 @@ import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
 import { once } from "@/lib/once";
 import type { ApiError } from "@/lib/auth";
-import { accessToken } from "@/components/layout/session";
+import { accessToken, withToken } from "@/components/layout/session";
 import { currentOs } from "@/lib/attribution";
 
 // 회원 주문·결제 API 호출 (고객 07 체크아웃, 구현 IM-490~IM-494). 액세스 토큰은 메모리의 로그인 상태에서 읽는다 (IM-382 A).
@@ -21,8 +21,7 @@ export function memberCall<T>(path: string, init: RequestInit = {}, key?: string
 }
 
 async function send<T>(path: string, init: RequestInit, key?: string): Promise<T> {
-  const token = accessToken();
-  const res = await fetch(path, {
+  const res = await withToken((token) => fetch(path, {
     ...init,
     credentials: "same-origin",
     headers: {
@@ -31,7 +30,7 @@ async function send<T>(path: string, init: RequestInit, key?: string): Promise<T
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(key ? { "Idempotency-Key": key } : {}),
     },
-  });
+  }));
   if (!res.ok) {
     let body: { code?: string; detail?: string; paymentAmt?: number } = {};
     try {
