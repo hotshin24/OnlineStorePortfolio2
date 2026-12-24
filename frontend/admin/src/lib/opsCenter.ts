@@ -1,0 +1,92 @@
+import { adminCall } from "./api";
+import type { CodeList } from "../config/codes";
+import { can, type Me } from "./session";
+import { AI_MENU } from "./aiAdmin";
+
+// 운영 관제센터 조회 (13번 세션). 모두 GET이고 고치는 호출은 없다. 계약은 docs/아키텍처고도화/13번_조사와설계.md 5장.
+// 시각이 둘이다: respondedAt은 서버가 답한 때, at·readAt은 그 값을 잰 때나 DB에서 읽은 때. 화면은 둘을 따로 보인다.
+// null은 "잴 수 없음"이다. 0으로 바꾸지 않는다.
+
+/** 메뉴와 쪽을 보일지. 네 화면 모두 최고 관리자 역할만 (사용자 조건 4). SYS_AI나 SYS_BATCH 조회 권한만으로는 열리지 않고, 서버도 역할까지 본다 */
+export const canOps = (me: Me | undefined) => me?.superAdmin === true && can(me, AI_MENU);
+
+export type Reading<T> = { value: T | null; readAt: string | null; stale: boolean };
+
+export type OpsRun = {
+  runNo: string; parentRunNo: string | null; childSn: number; agentCd: string; agentVer: string; modelNm: string | null; fake: boolean; budgetCd: string; status: string; failureCd: string | null; stepCd: string | null;
+  acceptedAt: string; startedAt: string | null; endedAt: string | null; cancelRequestedAt: string | null; expiresAt: string | null; expectedUsd: number; actualUsd: number | null; overdue?: boolean;
+};
+export type OpsToday = {
+  statuses: { test: boolean; status: string; failureCd: string | null; cnt: number }[];
+  calls: { modelCallCnt: number; retryCnt: number; failedCallCnt: number; inputTokens: number; outputTokens: number; maxPermitWaitMs: number | null };
+  limitUsd: number; settledUsd: number; reservedUsd: number; remainingUsd: number;
+};
+export type OpsAi = {
+  respondedAt: string; enabled: boolean;
+  engine: { running: number; runningMax: number; modelCalls: number; modelCallsMax: number; dbAccesses: number; dbAccessesMax: number };
+  runs: Reading<{ active: OpsRun[]; ended: OpsRun[] }>; today: Reading<OpsToday>;
+};
+export type ModelCall = { kind: "MODEL"; sn: number; turn: number; attempt: number; stopCd: string | null; vendorResult: string | null; waitMs: number; inputTokens: number; outputTokens: number; usageVerified: boolean; costUsd: number };
+export type ToolCall = { kind: "TOOL"; sn: number; askedBySn: number | null; toolCd: string; menuCd: string | null; rejectionCd: string | null; resultCnt: number | null; truncated: boolean };
+export type Call = { status: string; failureCd: string | null; startedAt: string; endedAt: string | null; durationMs: number | null } & (ModelCall | ToolCall);
+export type Used = { modelCallCnt: number; toolCallCnt: number; inputTokens: number; outputTokens: number; costUsd: number };
+export type RunNode = OpsRun & { queueMs: number | null; durationMs: number | null; calls: Call[]; times: { permitWaitMs: number; modelMs: number; toolMs: number; openCallCnt: number }; usage: Used };
+export type RunTree = { run: RunNode; children: RunNode[]; total: Used };
+
+export type Area = "CUSTOMER" | "ADMIN" | "WEBHOOK" | "AI" | "OPS";
+export type ApiPoint = { requests: number; clientErrors: number; serverErrors: number; p50: number | null; p95: number | null; p99: number | null };
+export type SysPoint = {
+  at: string; seconds: number; processCpuPct: number | null; systemCpuPct: number | null; heapUsedMb: number | null; gcCount: number | null; gcMs: number | null; threads: number | null;
+  dbActive: number | null; dbIdle: number | null; dbWaiting: number | null; ai: { dbAccesses: number } | null; api: Record<Area, ApiPoint>;
+};
+export type OpsSystem = {
+  startedAt: string; respondedAt: string; collecting: boolean; everySeconds: number; windowSeconds: number; now: SysPoint | null; points: SysPoint[]; heapMaxMb: number | null; cpuCount: number;
+  db: { max: number | null; timeouts: number | null; acquireAvgMs: number | null; acquireMaxMs: number | null; usageAvgMs: number | null };
+  sinceStart: Record<Area, { requests: number; clientErrors: number; serverErrors: number }>;
+  slowest: { area: Area; method: string; uri: string; requests: number; serverErrors: number; avgMs: number; recentMaxMs: number }[];
+};
+
+export type CheckStatus = "DEFECT" | "UNVERIFIED" | "KNOWN_EXCEPTION" | "NORMAL";
+export type Rule = { domain: string; jobCd: string | null; ruleCd: string; status: CheckStatus; why: string | null; violations: number | null; meaning: string | null; screen: string | null; todo: string | null; knownReason: string | null; knownEvidence: string | null; checkedAt: string | null; extent: { baseAt: string | null; slices: number | null; failedSlices: string | null; rowsSeen: number | null; rowsTotal: number | null; notCompared: number | null; violationsAtLeast: boolean } | null };
+export type Domain = { domain: string; status: CheckStatus; why: string | null; defectCnt: number; unverifiedCnt: number; notRunCnt: number; failedCnt: number; outdatedCnt: number; notBuiltCnt: number; knownExceptionCnt: number; normalCnt: number; openExceptionCnt?: number; reconUnverifiedCnt?: number; rules: Rule[] };
+export type OpsIntegrity = {
+  domains: Domain[];
+  jobs: { jobCd: string; jobNm: string; schedule: string; stopped: boolean; running: boolean; lastRunId: number | null; lastStatus: string | null; lastStartedAt: string | null; lastEndedAt: string | null; lastSuccessAt: string | null; outdated: boolean }[];
+  stockExceptions: { typeCd: string; statusCd: string; cnt: number }[];
+  /** why가 null일 때만 끝까지 돈 새 결과. 기록이 없는 대사는 typeCd와 why만 있다 */
+  recons: { typeCd: string; why: string | null; targetCd?: string; baseDt?: string; status?: string; endedAt?: string | null; comparedCnt?: number | null; skippedCnt?: number | null; differenceCnt?: number | null; newExceptionCnt?: number | null }[];
+  planned: { phase: number; ruleCd: string; meaning: string; designStatus: string }[];
+};
+
+export const fetchOpsAi = () => adminCall<OpsAi>("/api/admin/ops/ai");
+export const fetchOpsRun = (runNo: string) => adminCall<Reading<RunTree>>(`/api/admin/ops/ai/runs/${encodeURIComponent(runNo)}`);
+export const fetchOpsSystem = (points: number) => adminCall<OpsSystem>(`/api/admin/ops/system?points=${points}`);
+export const fetchOpsIntegrity = () => adminCall<Reading<OpsIntegrity>>("/api/admin/ops/integrity");
+
+/** "20:15:03" */
+export const clock = (s: string | null | undefined) => (s && s.length >= 19 ? s.slice(11, 19) : "-");
+/** 서버 시각 두 개의 차이(ms). 브라우저 시계는 쓰지 않는다 */
+export const gap = (from: string, to: string) => Date.parse(to) - Date.parse(from);
+/** 0도 그대로 보이고, 모르면 "-" */
+export function ms(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "-";
+  if (n < 1000) return `${Math.round(n)}ms`;
+  return n < 60_000 ? `${(n / 1000).toFixed(1)}초` : `${Math.floor(n / 60_000)}분 ${Math.floor((n % 60_000) / 1000)}초`;
+}
+
+export const AREA: CodeList = [["CUSTOMER", "고객"], ["ADMIN", "관리자"], ["WEBHOOK", "결제 웹훅"], ["AI", "AI"], ["OPS", "관제 화면"]];
+export const DOMAIN: CodeList = [["ORDER", "주문"], ["PAYMENT", "결제"], ["STOCK", "재고"], ["DELIVERY", "배송"], ["PRODUCT", "상품"], ["MEMBER", "회원"], ["SYSTEM", "운영"], ["AI", "AI 기록"]];
+export const CHECK_STATUS: CodeList = [["DEFECT", "결함"], ["UNVERIFIED", "미검증"], ["KNOWN_EXCEPTION", "정상 예외"], ["NORMAL", "정상"]];
+/** 규칙 한 줄에 보이는 결과. 미검증을 까닭으로 나눈 것이고, 통과는 새 결과가 0건일 때뿐이다 */
+export type Shown = "PASS" | "VIOLATION" | "KNOWN" | "NOT_RUN" | "FAILED" | "OUTDATED" | "NOT_BUILT";
+export const SHOWN: [Shown, string][] = [["PASS", "통과"], ["VIOLATION", "위반"], ["KNOWN", "정상 예외"], ["FAILED", "실패"], ["OUTDATED", "오래된 결과"], ["NOT_RUN", "아직 돌지 않음"], ["NOT_BUILT", "아직 만들지 않음"]];
+const BY_WHY: Record<string, Shown> = { NEVER_RUN: "NOT_RUN", RULE_NOT_RUN: "NOT_RUN", RUN_FAILED: "FAILED", INCOMPLETE: "FAILED", OUTDATED: "OUTDATED", NOT_BUILT: "NOT_BUILT" };
+export const shown = (r: Rule): Shown => (r.status === "NORMAL" ? "PASS" : r.status === "DEFECT" ? "VIOLATION" : r.status === "KNOWN_EXCEPTION" ? "KNOWN" : BY_WHY[r.why ?? ""] ?? "NOT_RUN");
+export const WHY: CodeList = [["NEVER_RUN", "작업이 한 번도 돌지 않음"], ["RULE_NOT_RUN", "마지막 실행에 이 규칙이 없음"], ["RUN_FAILED", "마지막 실행이 실패함"], ["INCOMPLETE", "결과가 온전하지 않음 (일부를 읽지 못함)"], ["OUTDATED", "기대한 간격을 넘김"]];
+export const STOP: CodeList = [["END", "답함"], ["TOOL_USE", "도구 요청"], ["LENGTH", "길이 상한"], ["REFUSED", "거절"]];
+export const REJECTION: CodeList = [["SUBJECT", "이용자 확인 실패"], ["TOOL", "없는 도구"], ["ARGUMENT", "인자가 틀림"], ["PERMISSION", "권한 없음"], ["SCOPE", "담당 범위 밖"]];
+/** "7시간 지남" */
+export function ago(from: string, to: string): string {
+  const m = Math.max(0, Math.floor(gap(from, to) / 60_000));
+  return m < 60 ? `${m}분 지남` : m < 2880 ? `${Math.floor(m / 60)}시간 지남` : `${Math.floor(m / 1440)}일 지남`;
+}

@@ -1,0 +1,187 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { ADMIN, adminSession, json } from "./lib";
+
+// 관제센터 화면 (13번). 가짜 응답이라 여기서 통과해도 실제 연동이 된 것은 아니다. 실제 DB와 HTTP는 백엔드 OpsHttpTest.
+const PERMS = ["SYS_AI:READ", "SYS_BATCH:READ"];
+const T = (s: string) => `2026-12-24T${s}.000000`;
+const run = (o: object) => ({ runNo: "AAAAAAAA-1", parentRunNo: null, childSn: 0, agentCd: "OPERATIONS_ASSISTANT", agentVer: "1", modelNm: "fake-1", fake: true, budgetCd: "ADMIN", status: "RUNNING", failureCd: null, stepCd: null,
+  acceptedAt: T("20:00:00"), startedAt: T("20:00:01"), endedAt: null, cancelRequestedAt: null, expiresAt: T("20:05:00"), expectedUsd: 0.02, actualUsd: null, overdue: false, ...o });
+const ai = {
+  respondedAt: T("20:00:10"), enabled: true, engine: { running: 2, runningMax: 8, modelCalls: 0, modelCallsMax: 8, dbAccesses: 1, dbAccessesMax: 2 },
+  runs: { readAt: T("20:00:08"), stale: false, value: { active: [run({}), run({ runNo: "ZZZZZZZZ-9", agentCd: "SALES_ANALYST", status: "ACCEPTED", startedAt: null }), run({ runNo: "BBBBBBBB-2", parentRunNo: "AAAAAAAA-1", childSn: 1, agentCd: "DAILY_CHECK_EXPLAINER", expectedUsd: 0 })],
+    ended: [run({ runNo: "CCCCCCCC-3", status: "FAILED", failureCd: "TIMEOUT", endedAt: T("20:00:04"), actualUsd: 0 })] } },
+  today: { readAt: T("20:00:03"), stale: false, value: { statuses: [{ test: false, status: "SUCCEEDED", failureCd: null, cnt: 3 }, { test: true, status: "SUCCEEDED", failureCd: null, cnt: 4 }, { test: false, status: "FAILED", failureCd: "TIMEOUT", cnt: 1 }, { test: false, status: "PARTIALLY_SUCCEEDED", failureCd: null, cnt: 2 }], calls: { modelCallCnt: 7, retryCnt: 1, failedCallCnt: 1, inputTokens: 900, outputTokens: 0, maxPermitWaitMs: null }, limitUsd: 1, settledUsd: 0.2, reservedUsd: 0.02, remainingUsd: 0.78 } },
+};
+const model = (o: object) => ({ kind: "MODEL", sn: 1, turn: 1, attempt: 1, status: "SUCCEEDED", stopCd: "TOOL_USE", failureCd: null, vendorResult: null, waitMs: 300, startedAt: T("20:00:01"), endedAt: T("20:00:03"), durationMs: 2000, inputTokens: 100, outputTokens: 20, usageVerified: true, costUsd: 0.001, ...o });
+const tool = { kind: "TOOL", sn: 2, askedBySn: 1, toolCd: "orders_count", menuCd: "ORD_ORDER", status: "REJECTED", rejectionCd: "PERMISSION", failureCd: null, resultCnt: null, truncated: false, startedAt: T("20:00:03"), endedAt: "2026-12-24T20:00:03.040000", durationMs: 40 };
+const used = { modelCallCnt: 1, toolCallCnt: 1, inputTokens: 100, outputTokens: 20, costUsd: 0.001 };
+const node = (o: object) => ({ ...run({ status: "SUCCEEDED", endedAt: T("20:00:06"), actualUsd: 0.003 }), queueMs: 1000, durationMs: 5000, calls: [model({}), tool], times: { permitWaitMs: 300, modelMs: 1700, toolMs: 40, openCallCnt: 0 }, usage: used, ...o });
+const tree = { readAt: T("20:00:09"), stale: false, value: { run: node({}), children: [node({ runNo: "BBBBBBBB-2", parentRunNo: "AAAAAAAA-1", childSn: 1, agentCd: "SALES_ANALYST", usage: { ...used, toolCallCnt: 0, costUsd: 0.002 }, calls: [model({ usageVerified: false, costUsd: 0.002 })] })], total: { modelCallCnt: 2, toolCallCnt: 1, inputTokens: 200, outputTokens: 40, costUsd: 0.003 } } };
+const api = (o = {}) => ({ requests: 0, clientErrors: 0, serverErrors: 0, p50: null, p95: null, p99: null, ...o });
+const point = (i: number, busy: boolean) => ({ at: T(`20:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`), seconds: 5, processCpuPct: 3.2, systemCpuPct: null, heapUsedMb: 300, gcCount: 0, gcMs: 0, threads: 50, dbActive: 0, dbIdle: 10, dbWaiting: 0, ai: { dbAccesses: 0 },
+  api: { CUSTOMER: busy ? api({ requests: 50, p50: 12, p95: 90, p99: 1200 }) : api(), ADMIN: api(), WEBHOOK: api(), AI: api(), OPS: api() } });
+const total = { requests: 10, clientErrors: 1, serverErrors: 0 };
+const system = { startedAt: T("19:00:00"), respondedAt: T("20:15:09"), collecting: true, everySeconds: 5, windowSeconds: 60, now: { ...point(895, true) }, points: Array.from({ length: 180 }, (_, i) => point(i * 5, i < 60 || i >= 120)), heapMaxMb: 4096, cpuCount: 10,
+  db: { max: 10, timeouts: 0, acquireAvgMs: 0.1, acquireMaxMs: 2, usageAvgMs: 3 }, sinceStart: { CUSTOMER: total, ADMIN: total, WEBHOOK: total, AI: total, OPS: total }, slowest: [{ area: "CUSTOMER", method: "GET", uri: "/api/orders/{orderNo}", requests: 4, serverErrors: 0, avgMs: 45.2, recentMaxMs: 300 }] };
+const rule = (o: object) => ({ domain: "ORDER", jobCd: "ORD_DAILY_CHECK", ruleCd: "R1", status: "NORMAL", why: null, violations: 0, meaning: "주문 상세가 있음", screen: "ORDERS", todo: "개발 담당에게 전달", knownReason: null, knownEvidence: null, checkedAt: T("05:00:00"), extent: null, ...o });
+const dom = (domain: string, o: object) => ({ domain, status: "NORMAL", why: null, defectCnt: 0, unverifiedCnt: 0, notRunCnt: 0, failedCnt: 0, outdatedCnt: 0, notBuiltCnt: 0, knownExceptionCnt: 0, normalCnt: 0, rules: [], ...o });
+const integrity = { readAt: T("20:00:00"), stale: false, value: {
+  domains: [dom("ORDER", { status: "DEFECT", defectCnt: 1, normalCnt: 1, notBuiltCnt: 1, rules: [rule({}), rule({ ruleCd: "R2", status: "DEFECT", violations: 1000, extent: { baseAt: null, slices: null, failedSlices: null, rowsSeen: null, rowsTotal: null, notCompared: null, violationsAtLeast: true }, meaning: "금액이 맞음" }), rule({ ruleCd: "ORDER_AMT_SUM", jobCd: null, status: "UNVERIFIED", why: "NOT_BUILT", violations: null, screen: null, todo: null, checkedAt: null, meaning: "주문 금액 = 상품 합계" })] }),
+    dom("PAYMENT", { status: "UNVERIFIED", unverifiedCnt: 4, notRunCnt: 1, failedCnt: 2, outdatedCnt: 1, rules: [rule({ domain: "PAYMENT", ruleCd: "P4", status: "UNVERIFIED", why: "INCOMPLETE", meaning: "나눠 읽는 규칙", extent: { baseAt: T("04:00:00"), slices: 4, failedSlices: "1~100", rowsSeen: 1900, rowsTotal: 2000, notCompared: 3, violationsAtLeast: false } }), rule({ domain: "PAYMENT", ruleCd: "P3", status: "UNVERIFIED", why: "OUTDATED", checkedAt: "2026-12-22T05:00:00", meaning: "옛 통과" }), rule({ domain: "PAYMENT", ruleCd: "P2", status: "UNVERIFIED", why: "RULE_NOT_RUN", violations: null, checkedAt: null, meaning: "새로 만든 규칙" }), rule({ domain: "PAYMENT", ruleCd: "P1", status: "UNVERIFIED", why: "RUN_FAILED", violations: 0, meaning: "취소 합계" })] }), dom("STOCK", { status: "DEFECT", openExceptionCnt: 3, reconUnverifiedCnt: 2 }), dom("AI", { status: "UNVERIFIED", why: "NO_RULE" })],
+  jobs: [{ jobCd: "ORD_DAILY_CHECK", jobNm: "주문 매일 검증", schedule: "매일 05:00", stopped: false, running: false, lastRunId: 77, lastStatus: "SUCCEEDED", lastStartedAt: T("05:00:00"), lastEndedAt: T("05:00:10"), lastSuccessAt: T("05:00:10"), outdated: false }, { jobCd: "PAY_DAILY_CHECK", jobNm: "결제 매일 검증", schedule: "매일 05:20", stopped: true, running: false, lastRunId: null, lastStatus: null, lastStartedAt: null, lastEndedAt: null, lastSuccessAt: null, outdated: false }],
+  stockExceptions: [{ typeCd: "FIELD_DISCOVERY", statusCd: "CHECKING", cnt: 3 }], recons: [{ typeCd: "INTERNAL_RECONCILIATION_COMMITMENT", why: null, targetCd: "STOCK", baseDt: "2026-12-23", status: "COMPLETED", endedAt: T("01:00:00"), comparedCnt: 10, skippedCnt: 0, differenceCnt: 0, newExceptionCnt: 0 }, { typeCd: "INTERNAL_RECONCILIATION_INBOUND_PLAN", why: "RUN_FAILED", targetCd: "INBOUND_PLAN", baseDt: "2026-12-23", status: "FAILED", endedAt: T("01:00:00"), comparedCnt: null, skippedCnt: null, differenceCnt: null, newExceptionCnt: null }, { typeCd: "INTERNAL_RECONCILIATION_TRANSFER", why: "NEVER_RUN" }], planned: [{ phase: 2, ruleCd: "POINT_BALANCE", meaning: "적립금 잔액 = 원장 합계", designStatus: "답 대기" }] } };
+
+const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity]];
+async function open(page: Page, path: string, over: Record<string, unknown> = {}) {
+  await adminSession(page, PERMS, [], 200, true);
+  for (const [k, url, body] of PATHS) await page.route(url, (r) => json(r, over[k] ?? body));
+  await page.goto(`${ADMIN}/ops-center/${path}`);
+}
+
+test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, 없는 값은 0이 아니다", async ({ page }) => {
+  await open(page, "ai");
+  await expect(page.getByText("서버가 답한 때 20:00:10")).toBeVisible();
+  await expect(page.getByText("실행 목록을 읽은 때 20:00:08 · 오늘 합계를 읽은 때 20:00:03")).toBeVisible();
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "실행 중과 대기" }) }).locator("tbody tr");
+  await expect(rows.nth(0)).toContainText("AAAAAAAA");
+  await expect(rows.nth(1)).toContainText("자식 1 · 부모 AAAAAAAA");
+  await expect(rows.nth(1)).toContainText("부모가 예약");
+  await expect(rows.nth(2)).toContainText("대기");
+  const today = page.getByRole("list", { name: "오늘의 실행과 호출" });
+  await expect(today.getByRole("listitem").filter({ hasText: "출력 토큰" })).toContainText("0");
+  await expect(today.getByRole("listitem").filter({ hasText: "가장 오래 기다린 허가" })).toContainText("호출 없음");
+  await expect(page.getByRole("row", { name: /CCCCCCCC/ })).toContainText("시간 초과");
+  await expect(today.getByRole("listitem").filter({ hasText: "일부 성공" })).toContainText("2");
+  await expect(today.getByRole("listitem").first()).toContainText("3");
+  await expect(page.getByText("가상 고객 시험 4명: 성공 4")).toBeVisible();
+});
+
+test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛 값과 함께 알린다", async ({ page }) => {
+  let down = false, gets = 0;
+  await adminSession(page, PERMS, [], 200, true);
+  await page.route("**/api/admin/ops/ai", (r) => (gets++, down ? r.abort() : json(r, { ...ai, runs: { value: null, readAt: null, stale: true } })));
+  await page.goto(`${ADMIN}/ops-center/ai`);
+  await expect(page.getByText("지금 읽을 수 없습니다. 0건이라는 뜻이 아닙니다.").first()).toBeVisible();
+  await expect(page.getByText("지금 도는 실행이 없습니다.")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "지금 쓰는 자리" })).toContainText("읽지 못함");
+  down = true;
+  await expect(page.getByText("연결이 끊겨 마지막으로 받은 값을 보이고 있습니다.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "오늘의 비용" })).toContainText("$0.2000");
+  await page.getByRole("button", { name: "멈춤" }).click();
+  await page.waitForTimeout(300);
+  const n = gets;
+  await page.waitForTimeout(2600);
+  expect(gets).toBe(n);
+});
+
+test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자식이 나뉜다", async ({ page }) => {
+  let gets = 0;
+  page.on("request", (r) => r.url().includes("/ops/ai/runs/") && gets++);
+  await open(page, "ai/AAAAAAAA-1");
+  const time = page.getByRole("list", { name: "시간", exact: true });
+  for (const [k, v] of [["전체 실행 시간", "5.0초"], ["모델 호출 시간", "1.7초"], ["도구 호출 시간", "40ms"], ["허가 대기 시간", "300ms"]]) await expect(time.getByRole("listitem").filter({ hasText: k })).toContainText(v);
+  const cost = page.getByRole("list", { name: "쓴 양" });
+  await expect(cost).toContainText("$0.0030");
+  await expect(cost).toContainText("추정 포함");
+  await expect(page.getByText("부모만: 모델 1번, $0.0010")).toBeVisible();
+  await expect(page.getByRole("row", { name: /orders_count/ })).toContainText("거절: 권한 없음");
+  await expect(page.locator("summary")).toHaveCount(2);
+  await page.locator("summary").nth(1).click();
+  await expect(page.locator("details").nth(1).getByRole("table")).toContainText("추정");
+  await page.waitForTimeout(2600);
+  expect(gets, "끝난 실행은 처음 한 번만 물음").toBe(1);
+});
+
+test("없는 실행 번호는 404 쪽", async ({ page }) => {
+  await adminSession(page, PERMS, [], 200, true);
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { code: "AI_NOT_FOUND" }, 404));
+  await page.goto(`${ADMIN}/ops-center/ai/none`);
+  await expect(page.getByRole("heading", { name: "없는 AI 실행입니다" })).toBeVisible();
+});
+
+test("시스템: 0, 잴 수 없음, 요청 없음이 모두 다르게 보이고, 빈 때는 선이 끊긴다", async ({ page }) => {
+  await open(page, "system");
+  const now = page.getByRole("list", { name: "서버 상태" });
+  await expect(now.getByRole("listitem").filter({ hasText: "컴퓨터 전체 CPU" })).toContainText("잴 수 없음");
+  await expect(now.getByRole("listitem").filter({ hasText: "쓰는 DB 연결" }).locator("b")).toHaveText("0");
+  await expect(page.getByText("서버가 값을 잰 때 20:14:55 (서버는 5초마다 잼)")).toBeVisible();
+  await expect(page.getByText("서버가 답한 때 20:15:09")).toBeVisible();
+  const area = page.getByRole("group", { name: "업무와 AI" });
+  await expect(area.getByRole("row", { name: /^고객 10/ })).toContainText("90ms");
+  await expect(area.getByRole("row", { name: /^결제 웹훅 0/ })).toContainText("요청 없음");
+  const chart = page.getByRole("img", { name: /응답 시간 p95/ });
+  await expect(chart.locator("polyline")).toHaveCount(2);
+  await chart.focus();
+  await page.keyboard.press("Home");
+  await expect(page.locator("figure", { has: chart })).toContainText("90");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.locator("figure", { has: chart })).not.toContainText("고객90");
+});
+
+test("시스템: 재는 일이 멈추면 옛 값이라고 크게 알린다", async ({ page }) => {
+  await open(page, "system", { system: { ...system, collecting: false } });
+  await expect(page.getByRole("alert")).toContainText("20:14:55에 잰 옛 값");
+});
+
+test("무결성: 통과, 미검증, 미구현, 2~4차를 따로 세고 걸러 본다", async ({ page }) => {
+  await open(page, "integrity");
+  await expect(page.getByRole("note").first()).toContainText("정해 둔 규칙 6개 가운데 1개 통과");
+  await expect(page.getByRole("note").first()).toContainText("위반 1 · 정상 예외 0 · 실패 2 · 오래된 결과 1 · 아직 돌지 않음 1");
+  await expect(page.getByRole("note").first()).toContainText("만들지 않은 후보 규칙이 1개");
+  await expect(page.getByRole("button", { name: /^재고/ })).toContainText("확인 중인 재고 예외 3건");
+  const f = page.getByRole("group", { name: "상태로 거르기" });
+  const row = (name: RegExp) => page.getByRole("group", { name: "규칙 목록" }).getByRole("row", { name });
+  const only = async (button: string, yes: RegExp, texts: string[], no: RegExp) => {
+    await f.getByRole("button", { name: button }).click();
+    for (const t of texts) await expect(row(yes)).toContainText(t);
+    await expect(row(no)).toHaveCount(0);
+  };
+  await only("아직 만들지 않음", /ORDER_AMT_SUM/, ["아직 만들지 않음"], /취소 합계/);
+  await only("실패", /취소 합계/, ["실패", "마지막 실행이 실패함", "옛 결과", "15시간 지남"], /옛 통과/);
+  for (const t of ["일부를 읽지 못함", "본 데까지", "2,000행 가운데 1,900행을 봄", "읽지 못한 구간 1~100", "대조하지 못함 3건"]) await expect(row(/나눠 읽는/)).toContainText(t);
+  await only("오래된 결과", /옛 통과/, ["오래된 결과", "기대한 간격을 넘김", "2일 지남"], /주문 상세가/);
+  await only("아직 돌지 않음", /새로 만든 규칙/, ["마지막 실행에 이 규칙이 없음"], /취소 합계/);
+  await only("통과", /주문 상세가/, ["✓"], /옛 통과/);
+  await only("위반", /금액이 맞음/, ["1,000건 이상", "개발 담당에게 전달"], /주문 상세가/);
+  await f.getByRole("button", { name: "전부" }).click();
+  await page.getByRole("button", { name: /^AI 기록/ }).click();
+  await expect(page.getByText("정상이라는 뜻이 아닙니다.")).toBeVisible();
+  const recon = page.getByRole("group", { name: "마지막 재고 대사" });
+  await expect(recon.getByRole("row", { name: /입고 예정/ })).toContainText("마지막 실행이 실패함");
+  await expect(recon.getByRole("row", { name: /창고 이동/ })).toContainText("최근 31일에 돌지 않음");
+  await expect(page.getByRole("button", { name: /^재고/ })).toContainText("끝나지 않은 재고 대사 2개");
+  await expect(page.getByText("POINT_BALANCE")).toBeHidden();
+  await page.getByText("1개 펼치기").click();
+  await expect(page.getByText("POINT_BALANCE")).toBeVisible();
+  await expect(page.getByRole("link", { name: /실행 상세에서/ })).toHaveAttribute("href", "/batches/runs/77");
+});
+
+test("권한: 최고 관리자 역할이 아니면 AI와 배치 조회 권한이 있어도 메뉴도 쪽도 없고, 서버가 거절하면 다시 묻지 않는다", async ({ page }) => {
+  await adminSession(page, PERMS, []);
+  let asked = 0;
+  await page.route("**/api/admin/ops/**", (r) => (asked++, json(r, { code: "ADMIN_PERMISSION_DENIED" }, 403)));
+  for (const path of ["ai", "ai/AAAAAAAA-1", "system", "integrity"]) {
+    await page.goto(`${ADMIN}/ops-center/${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("권한");
+  }
+  expect(asked, "묻지도 않음").toBe(0);
+  await expect(page.getByRole("link", { name: "관제센터", includeHidden: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "배치 이력·수동 실행", includeHidden: true }), "배치 화면은 그대로").toHaveCount(1);
+  let gets = 0;
+  await adminSession(page, PERMS, [], 200, true);
+  await page.route("**/api/admin/ops/integrity", (r) => (gets++, json(r, { code: "ADMIN_PERMISSION_DENIED" }, 403)));
+  await page.goto(`${ADMIN}/ops-center/integrity`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("권한");
+  expect(gets).toBe(1);
+});
+
+for (const [path] of PATHS) test(`접근성과 가로 넘침: ${path}`, async ({ page }) => {
+  await open(page, path);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("불러오는 중…")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).include("main").analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 200)}`)).toEqual([]);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${path.replace("/", "_")}-${test.info().project.name}.png`, fullPage: true });
+});

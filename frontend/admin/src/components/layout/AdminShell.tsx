@@ -12,6 +12,7 @@ import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
 import { AGENT, useAgents } from "../../lib/ai";
 import { AI_MENU } from "../../lib/aiAdmin";
+import { canOps } from "../../lib/opsCenter";
 import { clearAiStorage } from "../../lib/aiRun";
 
 // 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
@@ -70,6 +71,7 @@ export function AdminShell() {
   const aiPages: { path: string; label: string; also?: string }[] = [
     ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
     ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
+    ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center" }] : []),
   ];
 
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
