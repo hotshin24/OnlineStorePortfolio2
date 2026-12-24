@@ -6,6 +6,7 @@
   원문이 저장소에 처음 올라간 날(커밋 날짜)이고 "날짜 근거" 칸에 그렇게 적는다.
 - 뒤에 바뀐 결정 번호: 원문이 스스로 말하는 것만 넣는다(첫 쪽 변경 안내, 반영 칸의 [변경]·[보완], 상품 축별 문서의 변경 안내).
 - 확인 필요: 뒤의 결정이 이 번호를 "변경·바꿈·보완·대신·재확인" 같은 말과 한 문장에서 말한 것. 바뀐 것이 아닐 수도 있다.
+- 상품·회원 기록은 뒤 결정 쪽에도 "바꾼 결정" 칸이 있다. 그 칸에 있는데 이어지지 않은 것도 확인 필요로 낸다.
 - 확인 필요로 뽑힌 문장 보기: --why <파일>. 읽고 판단한 것은 docs/개발기록/결정연결_확인.tsv에 적으면 다음부터 빠진다.
 - 한계: 본문에 도메인 이름 없이 "3-1 B"처럼 적은 것과, 번호 없이 말로만 바뀐 것은 찾지 못한다.
 """
@@ -141,8 +142,13 @@ def main():
             assert no not in R, no
             ti = re.sub(rf'^.*?결정 {re.escape(no.split()[-1])}\. ?', '', ti)
             R[no] = dict(day=days[-1] if days else '자료 부족', basis='결정 PDF', title=ti, src=loc, pdf=pdf[stem], text=t, pick=text(drop(h)), notice=nt)
+    col = []   # 상품·회원 기록 요약표의 마지막 칸: 뒤 결정이 스스로 적은 "[변경] 앞 결정" (앞 결정, 뒤 결정, 글)
     for name, src in RECORD.items():
         h = open(os.path.join(tmp, name, 'r.html'), encoding='utf-8').read()
+        for tr in re.findall(r'<tr>(.*?)</tr>', h, re.S):
+            td = [re.sub(r'\s+', ' ', text(x)).strip() for x in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)]
+            if len(td) > 3 and re.fullmatch(r'(?:C|PC|OC|PYC)-\d+(?: 재확인)?', td[0]) and re.search(r'\[(변경|보완)\]', td[-1]):
+                col += [(a, td[0].split()[0], td[-1]) for a in nums(td[-1])]
         parts = re.split(r'(?=<h[2-4][^>]*>\s*(?:<[^>]+>\s*)*(?:C|PC|OC|PYC|R|M)-\d+(?: 재확인)?\.)', h)[1:]
         got = collections.OrderedDict()
         for q in parts:
@@ -237,6 +243,12 @@ def main():
                                 known[n].setdefault(no, '사람이 읽고 확인')
                         else:
                             maybe[n].setdefault(no, ('반영: ' if done else '') + re.sub(r'\s+', ' ', s[max(0, m.start() - 110):m.end() + 60]))
+    for a, no, t in col:
+        if late(a, no) and no not in known[a] and not before(no, a):
+            if judged.get((a, no)) == '바뀜':
+                known[a].setdefault(no, '사람이 읽고 확인')
+            elif (a, no) not in judged:
+                maybe[a][no] = '뒤 결정의 바꾼 결정 칸: ' + t[:200]
     other = collections.defaultdict(list)   # 9번이 11-21 대화에서 뽑은 목록 (docs/개발기록/추천과다른선택_1121.tsv)
     for l in open(os.path.join(ROOT, 'docs/개발기록/추천과다른선택_1121.tsv'), encoding='utf-8').read().split('\n')[1:]:
         c = l.split('\t')
