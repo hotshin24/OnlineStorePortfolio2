@@ -27228,3 +27228,27 @@ PK가 뒤에 붙는다는 것이 이름에 보이지 않음(정의서 설명에 
 #choice A
 #answer 사용자 "다음 두 인덱스의 추가 방향을 승인했다"(인덱스 추가), 구성 A는 2번·5번 조율로 정함(5번 답 "단일 동의, JM으로 명시할 이유 없음").
 #apply 설계 원본 `cols/data.py` 회원 인덱스 줄(덮어쓰는 `_m['idx']`), `UNCONFIRMED_X`에 `IM-991 A`(확정 칸 비움), 대응 `ddl/sql_MBR.py`, `V6__mbr.sql` 한 줄, 회원 정의서(PDF·엑셀), DDL 엑셀 2개. 기존 인덱스는 지우지 않음.
+
+@@IM-992
+#title 아직 쓰지 않는 정책값 9개도 화면에서 못 고치게 할지
+#target `util/policy_range.py` `EDIT_N_992`, 공통코드 시드 V21·V22·V24 (STB-13, 질문 때 번호 Q31)
+#what
+경위: IM-965 A를 시드에 넣은 뒤 2번 세션의 정책 키 대조에서, 1차에 앱이 읽지 않는데 화면에서 고칠 수 있는 값이 9개 남은 것을 찾아 1번 세션이 물었다.
+무엇을 정하나: 1차 프로그램이 읽지 않는 정책값 9개를 관리자가 화면에서 고칠 수 있다. 고쳐도 아무 일도 일어나지 않는다.
+대상: 원클릭·가상계좌·계좌이체·휴대폰 결제 기한, 결제 제한 시간, 결제대금예치 재시도 횟수·간격, 리오더 조달 일수, 검수 적체 일수.
+기존 결정: IM-965 A는 6개를 이름으로 정했다. 고른 안의 설명에는 "1차에 안 읽는 키는 화면 수정 N"이라는 규칙이 적혀 있었지만, 이 9개는 질문에 나오지 않았다.
+#ex
+관리자가 "가상계좌 결제 기한"을 바꿔도 가상계좌는 2차라 달라지는 것이 없다.
+#opt A
+9개도 화면 수정을 막음
+IM-965의 규칙이 모든 키에 똑같이 적용됨
+시드가 한 번 더 바뀌고, 2차에 쓸 때 다시 풀어야 함
+#opt B
+그대로 둠
+바꿀 것이 없음
+바꾼 값이 적용된 줄 오해할 수 있고, 2차를 열 때 틀린 값이 그대로 쓰일 수 있음
+#rec A
+#reason 로컬 DB를 다시 만들기 전이라 지금 바꾸면 따로 드는 일이 적다.
+#choice A
+#answer "Q31은 A안으로 확정한다. 현재 사용하지 않는 정책값 9개도 관리자 화면 및 수정 API에서 변경할 수 없도록 하라." 조건: 기존 정책 키·코드 ID·기본값은 유지, 수정 가능 표시만 변경하고 백엔드에서도 수정 요청을 차단, 해당 기능이 구현되는 차수에 수정 허용 여부를 다시 검토, 기존 수정 금지 6개와 추가 9개를 구분해 기록.
+#apply `util/policy_range.py`에 IM-965의 6개(`EDIT_N_965`)와 다른 묶음 `EDIT_N_992` 9개: `ORDER_POLICY`의 `PAYMENT_DUE_ONE_CLICK`, `PAYMENT_DUE_VIRTUAL_ACCOUNT`, `PAYMENT_DUE_ACCOUNT_TRANSFER`, `PAYMENT_DUE_MOBILE_PHONE`, `PAYMENT_POLICY`의 `PAYMENT_RESTRICTION_PERIOD`, `ESCROW_REGISTRATION_RETRY_MAX`, `ESCROW_REGISTRATION_RETRY_INTERVAL`, `STOCK_POLICY`의 `REORDER_LEAD_DAYS_SALE`, `INSPECTION_BACKLOG_DAYS`. 시드 V21·V22·V24의 `ADMIN_VALUE_EDIT_YN`이 N. 키, 코드 ID, 값, 허용 범위는 그대로다. 그 기능을 구현하는 차수에 수정 허용을 다시 검토한다. 백엔드는 표시가 N이면 값 수정을 거절하는 코드가 이미 있어 바꾸지 않고, 3번이 `CodeAdminTest`에 거부 사례를 넣는다. 공통코드 정책명세, 정책값 목록, CM-56 변경 안내. `ddl/policy_check.py`가 뒤 차수 키를 화면에서 고칠 수 있으면 오류로 잡는다.

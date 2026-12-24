@@ -51,12 +51,19 @@ EDIT_N_965 = {('PAYMENT_POLICY', 'CASH_RECEIPT_WAIT_DAYS'), ('STOCK_POLICY', 'RE
 assert not (EDIT_N & EDIT_N_965)
 EDIT_N |= EDIT_N_965
 assert not (EDIT_N & set(RANGE)), EDIT_N & set(RANGE)
+# 2026-12-24 구현 IM-992 A로 더한 9개: 1차에 앱이 읽지 않지만 허용 범위는 정해 둔 값. 범위·값·키는 그대로 두고 화면 수정만 막는다. 그 기능을 구현하는 차수에 수정을 다시 허용할지 검토한다
+EDIT_N_992 = {('ORDER_POLICY', 'PAYMENT_DUE_ONE_CLICK'), ('ORDER_POLICY', 'PAYMENT_DUE_VIRTUAL_ACCOUNT'), ('ORDER_POLICY', 'PAYMENT_DUE_ACCOUNT_TRANSFER'), ('ORDER_POLICY', 'PAYMENT_DUE_MOBILE_PHONE'),
+              ('PAYMENT_POLICY', 'PAYMENT_RESTRICTION_PERIOD'), ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_MAX'), ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL'),
+              ('STOCK_POLICY', 'REORDER_LEAD_DAYS_SALE'), ('STOCK_POLICY', 'INSPECTION_BACKLOG_DAYS')}
+assert EDIT_N_992 <= set(RANGE) and not (EDIT_N & EDIT_N_992)
+EDIT_N |= EDIT_N_992
 def rng(gc, k): return RANGE.get((gc, k), ('', ''))
 def edit_yn(gc, k): return 'N' if (gc, k) in EDIT_N else 'Y'
 # 승인 목록(공통 명명 정책 2026-12-21 NS-106)이 설명 전체를 확정한 키: 허용 범위 문장을 붙이지 않는다 (범위는 ATTR4·ATTR5 칸 그대로)
 DESC_FIXED = {('ADMIN_POLICY', 'AUTHENTICATION_FAILURE_LIMIT'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT')}
 def note(gc, k, known=False):
     """설명 끝에 붙는 문장"""
+    if (gc, k) in EDIT_N_992: return ' 화면에서 고칠 수 없고 Flyway로만 바꾼다. 이 기능을 구현하는 차수에 수정 허용을 다시 검토한다 (구현 IM-992 A).'
     if (gc, k) in RANGE and not known and (gc, k) not in DESC_FIXED: return f' 허용 범위 {RANGE[(gc, k)][0]} ~ {RANGE[(gc, k)][1]} (공통코드 CM-56 A).'
     if (gc, k) in EDIT_N: return f" 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 {'IM-965 A' if (gc, k) in EDIT_N_965 else 'IM-571 B'})."
     return ''

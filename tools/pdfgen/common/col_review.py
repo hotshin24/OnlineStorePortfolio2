@@ -229,7 +229,9 @@ for _i, _c in enumerate(C):
 for _i, _c in enumerate(C):
     if _c[0] == 'CM-56':
         C[_i] = _c[:9] + (_c[9] + ' [변경] 2026-12-22 구현 IM-965 A로 화면 수정 금지 목록에 6개를 더해 31개에서 37개가 되었다: 1차에 앱이 읽지 않고 허용 범위도 없는 5개(`CASH_RECEIPT_WAIT_DAYS`, `RESTOCK_NOTIFY_MIN_QTY`, `DAILY_CLOSING_TIME`, `RESTOCK_DEMAND_COUNT`, `INBOUND_WAIT_DUE_DAYS`)와 '
-                          '고시 개정 시행일 `NOTICE_REGULATION_REVISION_DT`. 허용 범위 표는 그대로다.',)
+                          '고시 개정 시행일 `NOTICE_REGULATION_REVISION_DT`. 허용 범위 표는 그대로다. '
+                          '[변경] 2026-12-24 구현 IM-992 A로 9개를 더해 46개가 되었다: 1차에 앱이 읽지 않지만 허용 범위는 정해 둔 원클릭·가상계좌·계좌이체·휴대폰 결제 기한, `PAYMENT_RESTRICTION_PERIOD`, `ESCROW_REGISTRATION_RETRY_MAX`, `ESCROW_REGISTRATION_RETRY_INTERVAL`, '
+                          '`REORDER_LEAD_DAYS_SALE`, `INSPECTION_BACKLOG_DAYS`. 범위와 값은 그대로 두고, 그 기능을 구현하는 차수에 수정 허용을 다시 검토한다.',)
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

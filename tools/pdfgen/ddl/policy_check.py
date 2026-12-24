@@ -2,7 +2,7 @@
 #   시드(ddl/codes.py가 만드는 정책 그룹 값) ↔ 앱 PolicyKey ↔ 프로시저 SYS_POLICY_TEXT·SYS_POLICY_INT ↔ 뒤 차수에 쓰는 키 목록(util/policy_keys_later.tsv)
 # 두 종류로 나눠 돌려준다.
 #   errors  시드·설계 원본 쪽 잘못 (ddl/verify.py가 실패로 셈):
-#           뒤 차수 목록의 키가 시드에 없음 / 뒤 차수 목록의 키를 이미 앱·프로시저가 읽음 / 앱·프로시저가 읽는 키가 시드에 없음 / 단위가 앱이 기대하는 것과 다름
+#           뒤 차수 목록의 키가 시드에 없음 / 뒤 차수 목록의 키를 화면에서 고칠 수 있음 (구현 IM-965 A, IM-992 A) / 뒤 차수 목록의 키를 이미 앱·프로시저가 읽음 / 앱·프로시저가 읽는 키가 시드에 없음 / 단위가 앱이 기대하는 것과 다름
 #           / 프로시저가 정수로 읽는 값이 정수가 아님 / 화면에서 고칠 수 있는 값에 허용 최소나 최대가 없음 / 화면 수정 여부가 policy_range.py와 다름
 #   unread  시드에는 있는데 아무도 읽지 않고 뒤 차수 목록에도 없는 키 (앱 구현을 기다리는 것. verify.py는 경고, 혼자 실행하면 실패)
 #           PolicyKey에 이름만 있고 쓰는 코드가 없는 것도 여기에 넣는다
@@ -57,6 +57,7 @@ def check(groups, root=ROOT):
     nm = lambda k: '.'.join(k)
     for k in later:
         if k not in seed: err.append(f'{nm(k)}: 뒤 차수 목록에 있는데 시드에 없음')
+        if k in seed and seed[k]['edit'] != 'N': err.append(f'{nm(k)}: 1차에 읽지 않는 키인데 화면에서 고칠 수 있음')
         if k in app or k in proc: err.append(f'{nm(k)}: 이미 읽는 키인데 뒤 차수 목록에 남아 있음 (목록에서 지울 것)')
     for k, (c, unit, n) in app.items():
         if k not in rows: err.append(f'{nm(k)}: 앱 PolicyKey.{c}가 읽는데 시드에 없음'); continue
