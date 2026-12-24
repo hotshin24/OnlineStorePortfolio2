@@ -241,7 +241,7 @@
 
 | 유형 | 뜻 | 패턴·예 |
 |---|---|---|
-| `DETAIL` | 본체와 1:1로 나눈 상세. `SUPPLEMENT`(부가), `CONTENT`, `PROCESSING`도 1:1이며 담는 내용으로 이름 붙인다 | `ORD_ORDER_DETAIL` |
+| `DETAIL` | 본체와 1:1로 나눈 상세. `SUPPLEMENT`(부가), `CONTENT`, `PROCESSING`도 1:1이며 담는 내용으로 이름 붙인다. 쓴 순간의 값을 담는 1:1은 `SNAPSHOT`이다 (`PRM_REVIEW_WRITER_SNAPSHOT`, 규칙 5의 예외, 리뷰 PM-407 A) | `ORD_ORDER_DETAIL` |
 | `ITEM` / `LINE` | 주문·배송의 구성 상품 / 발주·입고·작업 문서의 명세 줄 | `ORD_ORDER_ITEM` |
 | `STATUS_HIST` | 상태 이력. 대상을 꼭 넣고, 대상 없는 이름은 범용 `SYS_STATUS_HIST`만 쓴다 | `ORD_ORDER_ITEM_STATUS_HIST` |
 | `CHANGE_HIST` / `HIST` | 변경 전·후 이력 / 버전·적용 기간 이력 | `MBR_MEMBER_GRADE_CHANGE_HIST` / `PRD_PRICE_HIST` |
@@ -412,7 +412,8 @@
 - 행위자 유형: `MEMBER`, `ADMIN`, `SYSTEM`, `BATCH`, `EXTERNAL`, `GUEST`. 모든 테이블에 유형 CHECK를 건다.
 - 식별 값(NS-93, `DELETED_BY`는 "삭제 행위자 식별 값"): 회원·관리자 ID, 처리 이름, 배치 작업 코드, 업체 코드(`EXTERNAL`), 비회원 주문번호(`GUEST`). ID가 아닌 값도 들어가므로 "식별자"가 아니라 "식별 값"이라 부른다.
 - 회원 가입은 INSERT 때 `CREATED_BY`에 임시 값을 넣고 같은 트랜잭션에서 새 `MEMBER_ID`로 바꾼다 (MY-1 A). 수정 감사 칸 3개(`UPDATED_*`)는 처음 만들 때 NULL이고 가입도 예외가 아니다 (최초 수정 전에는 NULL). MY-1 반영 요약에 `UPDATED_BY`도 채운다고 적은 것은 문서 오류다 (NS-94). 관리자 대리 작업은 실제 작업자를 기록한다.
-- **탈퇴한 회원의 AI 기록 (AI 테이블만의 예외, 구현 IM-1026).** 회원 탈퇴가 확정되면 `SYS_AI_CONVERSATION`, `SYS_AI_RUN`, `SYS_AI_MODEL_CALL`, `SYS_AI_TOOL_CALL`의 `CREATED_BY`·`UPDATED_BY`에 있던 그 회원의 번호를 고정 글자 `WITHDRAWN`으로 바꾼다.
+- **탈퇴한 회원의 AI 기록 (예외, 구현 IM-1026).** 회원 탈퇴가 확정되면 `SYS_AI_CONVERSATION`, `SYS_AI_RUN`, `SYS_AI_MODEL_CALL`, `SYS_AI_TOOL_CALL`의 `CREATED_BY`·`UPDATED_BY`에 있던 그 회원의 번호를 고정 글자 `WITHDRAWN`으로 바꾼다.
+- **탈퇴한 회원의 상품평 (위 예외를 넓힘, 리뷰 PM-426 A, 2026-12-25).** 리뷰, 작성 당시 사본, 노출 제한, 미디어와 그 리뷰의 상태 이력에서 만든 사람·고친 사람 칸의 그 회원 번호를 같은 `WITHDRAWN`으로 바꾼다. 비식별화 일시는 탈퇴 시각이 아니라 그날 0시로 적는다. 그 밖의 테이블은 지금처럼 회원 번호를 둔다.
   - 뜻: 탈퇴해 번호를 지운 회원. 행위자 유형은 `MEMBER` 그대로다. 여러 회원이 같은 값을 가지므로 이 값으로 회원 수를 세지 않는다. 새 행의 행위자로 쓰지 않는다.
   - 이 처리에서는 수정 시각(`UPDATED_AT`)을 바꾸지 않는다(시각을 맞춰 보면 회원이 다시 이어지므로). 같은 까닭으로 파기 일시와 연결 끊은 일시에는 탈퇴 시각이 아니라 그날 0시를 넣는다. 진행 중이던 실행과 열린 대화를 닫을 때 끝난 일시에는 그 행의 만료 일시를 넣는다.
   - 남는 한계: 그날 탈퇴한 회원이 한 명뿐이면 날짜로 짐작할 수 있다. 백업과 binlog에는 30일 동안 원래 값이 남는다.

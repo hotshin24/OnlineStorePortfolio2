@@ -128,7 +128,7 @@ public class CodeAdminService {
         checkVer(body, g.rowVer);
         Map<String, Object[]> ch = new LinkedHashMap<>();
         String nm = text(body, "codeGroupNm", g.codeGroupNm, 50, true), en = text(body, "codeGroupEnglishNm", g.codeGroupEnglishNm, 100, true);
-        String desc = text(body, "codeGroupDesc", g.codeGroupDesc, 500, false), use = yn(body, "useYn", g.useYn);
+        String desc = text(body, "codeGroupDesc", g.codeGroupDesc, 1000, false), use = yn(body, "useYn", g.useYn);
         diff(ch, "CODE_GROUP_NM", g.codeGroupNm, nm);
         diff(ch, "CODE_GROUP_ENGLISH_NM", g.codeGroupEnglishNm, en);
         diff(ch, "CODE_GROUP_DESC", g.codeGroupDesc, desc);
