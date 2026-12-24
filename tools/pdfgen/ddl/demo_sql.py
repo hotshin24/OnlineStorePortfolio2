@@ -190,7 +190,14 @@ COLOR_WORDS = [('Black', 'BLACK', '#111111'), ('White', 'WHITE', '#F7F5F0'), ('I
   ('Yellow', 'YELLOW', '#EFCB3A'), ('Citrine', 'YELLOW', '#D9C23A'), ('Mustard', 'YELLOW', '#C49A26'), ('Orange', 'ORANGE', '#E8742A'), ('NeonOrange', 'ORANGE', '#FF6A1A'),
   ('BrightOrange', 'ORANGE', '#F26522'), ('Grey', 'GRAY', '#8C8C8C'), ('GreyMelange', 'GRAY', '#9A9A9A'), ('MidGreyMelange', 'GRAY', '#8F8F8F'),
   ('Charcoal', 'GRAY', '#3C3C3C'), ('CharcoalMelange', 'GRAY', '#4A4A4A'), ('OatmealMelange', 'BEIGE', '#CFC3AE'), ('DarkBrownMelange', 'BROWN', '#4B3628'),
-  ('Gold', 'YELLOW', '#C8A951'), ('Silver', 'GRAY', '#BFC1C2')]
+  ('Gold', 'YELLOW', '#C8A951'), ('Silver', 'GRAY', '#BFC1C2'),
+  # 사진과 대조해 한 가지 색인 것 (AI-109 A, 2026-12-24). 로고나 가는 줄무늬가 있어도 바탕이 한 색이면 그 색
+  ('WashedBlack', 'BLACK', '#1B1B1D'), ('MidBlueSuede', 'BLUE', '#3F62A6'), ('SteelBlue', 'BLUE', '#4F7FA6'), ('PowderBlue', 'BLUE', '#C3D9E6'),
+  ('PineGreenAlligator', 'GREEN', '#0F5A40'), ('BottleGreen', 'GREEN', '#3F5A4C'), ('BrightGreen', 'GREEN', '#0E8F54'), ('Lime', 'GREEN', '#C6D79E'),
+  ('TobaccoBrown', 'BROWN', '#7A5A22'), ('ChestnutBrown', 'BROWN', '#54433B'), ('DarkKhaki', 'KHAKI', '#3E403A'),
+  ('BrightYellow', 'YELLOW', '#EBC63A'), ('NeonYellow', 'YELLOW', '#D7F000'), ('NeonPink', 'PINK', '#FF3FD0')]
+# 두 색 이상인 컬러: 이름에 And가 있거나, 이름은 하나여도 사진이 여러 색인 것 (넓은 줄무늬 니트, 줄무늬 모자, 아가일 니트, 꽃무늬 부츠)
+MULTI_COLORS = {'Multi', 'Monochrome', 'PinkMulti', 'BeigeMelange', 'Marigold', 'SoftYellow', 'MilitaryGreen'}
 _CW = {n: (f, h) for n, f, h in COLOR_WORDS}
 # 메가 메뉴·카테고리 타일 이미지 (고객 화면 공통 레이아웃, 구현 IM-336 A, 고객 앱 config/site.ts navTiles·home.ts categoryTiles와 같은 파일): 대분류 경로 키 → 시안 이미지. 없는 대분류는 나중에 넣음 (사용자 2026-12-13)
 EDITORIAL = {'OUTER': ['mensPatchPocketJacketInBeige_a01.webp', 'womensFittedWaistTailoredJacketInForestGreen_a01.webp'],
@@ -551,8 +558,10 @@ def build(src):
     def color(name):
         if name in color_by_name: return color_by_name[name]
         parts = name.split('And')
-        multi = len(parts) > 1
-        fam, hexv = ('MULTI', None) if multi else _CW.get(name, ('MULTI', None))
+        multi = len(parts) > 1 or name in MULTI_COLORS
+        # 모르는 이름을 여러 색으로 넣지 않는다: 한 가지 색이 색 찾기에서 빠졌던 원인 (AI-109 A). 사진을 보고 COLOR_WORDS나 MULTI_COLORS에 더한다
+        if not multi and name not in _CW: sys.exit(f'컬러 계열을 모르는 이름: {name}')
+        fam, hexv = ('MULTI', None) if multi else _CW[name]
         cap = re.findall(r'[A-Z]', name)
         for cand in [''.join(cap)[:4] if len(cap) > 1 else name[:2].upper(), name[:3].upper(), name[:4].upper()] + [f'{name[:2].upper()}{i}' for i in range(10)]:
             if len(cand) >= 2 and cand not in used_cd and re.fullmatch(r'[A-Z0-9]{2,4}', cand): break
