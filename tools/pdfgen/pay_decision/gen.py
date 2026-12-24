@@ -18,6 +18,9 @@ def plain(s): return re.sub(r'<br>', ' ', s).replace('**', '').replace('`', '')
 # 대화에서 답이 한 글자가 아니었던 것: 2-1은 "1 a, 2 a"의 2번, 7-1은 충돌 확인 뒤 다시 고른 절충안 C, 12-4는 질문 두 개에 "a"
 CHOSEN = {'2-1': 'A', '7-1': 'C', '12-4': 'A'}
 # 나중에 바뀐 결정: 결정 문서 맨 위에 변경 안내를 붙인다 (ord_decision/gen.py의 CHANGES와 같은 방식)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+import axis_changes
+AXIS = axis_changes.load('pay')  # CHANGES에 없는 결정은 축별 정리본의 기록을 첫 쪽 안내로 쓴다 (2026-12-25)
 CHANGES = {
  '7-4': ('2026-12-12 정산 WC-37 B, 결제 컬럼 검토 PYC-214 B로 일부 변경',
          '선택한 A(적립금·예치금을 매일 내부 대사)는 그대로다. 바뀐 것은 예치금 출금이다. 은행에서 실제로 나간 돈과 맞추는 일은 정산의 계좌 대사가 맡아, 결제의 불일치 유형에서 출금 차이(WITHDRAWAL_DIFF)를 뺐다. '
@@ -159,9 +162,9 @@ for (g, gi, ps) in F:
         m = METHOD.get(p[0]) or next(o[1] for o in p[3] if o[0] == p[5])
         q, ans = orig(p[0])
         chg = ''
-        if p[0] in CHANGES:
-            h, x = CHANGES[p[0]]
-            chg = f'<div class="ans" style="border-left-color:#b03a00;background:#fff6e0">변경 안내: {t(h)}</div><p>{t(x)}</p>'
+        if p[0] in CHANGES or p[0] in AXIS:
+            h, x = CHANGES.get(p[0]) or ('이 결정은 뒤에 바뀌었거나 보완됐다. 아래 본문은 당시 기록이다.', AXIS[p[0]])
+            chg = f'<div class="ans" style="border-left-color:#b03a00;background:#fff6e0">변경 안내: {t(h)}</div><p>{t(x) if p[0] in CHANGES else md.inline(x)}</p>'
         b = [f'<h1>결제 도메인 결정 {p[0]}. {t(p[1])}</h1>',
              f'<div class="meta">{META} · 분야: {t(g)} · 답변 2026-11-25 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>',
              chg + f'<h2>결정 요약</h2><table><tr><th style="width:50px">번호</th><th style="width:150px">질문</th><th style="width:34px;white-space:nowrap">결정</th><th>내용</th></tr><tr><td class="lab">{p[0]}</td><td>{t(p[1])}</td><td><b>{p[5]}</b></td><td>{t(m)}</td></tr></table>',
