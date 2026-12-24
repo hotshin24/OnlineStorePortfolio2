@@ -1,5 +1,5 @@
 """장애 도구의 자체 시험. Docker, 실제 DB, 실제 모델, 결제사 없음: python3 -B test_tools.py"""
-import asyncio, contextlib, glob, io, http.client, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
+import ast, asyncio, contextlib, glob, io, http.client, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 import checks, db_proxy, fake_model, fake_pg, report, scenarios, shop
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -195,6 +195,20 @@ class Judge(unittest.TestCase):
     def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, None, False, None, False], [scenarios.judge_down(*x) for x in ((True, 1.1, True, 2), (True, 1.1, True, 1), (True, 1.3, True, 1), (True, 1.3, False, 0), (False, 1.0, True, 2))])
 
     def test_judge5(s): s.assertEqual([True, False, None, None, False], [scenarios.judge5(*x) for x in ((4, 3), (9, 3), (4, 8), (9, 8), (30, 8))]); s.assertEqual(25, scenarios.spread([100, 125, 110]))
+
+    def test_values_fit_the_ops_api(s):
+        """값 이름에 밑줄 하나만 있어도 13번 쪽에서 그 줄 전체가 버려진다. 시험을 돌리기 전에 안다"""
+        f = scenarios.bad_values; s.assertEqual([], f(dict(a=1, b=1.5, c=True))); s.assertEqual(['31개'], f({f'k{i}': 1 for i in range(31)})); s.assertEqual(['a_b', 'c', 'd'], f(dict(a_b=1, c=None, d=float('nan'))))
+        s.assertEqual([], f(scenarios.error_values([dict(fault=k, calls=1, cost=0.) for k in scenarios.ERRORS]))); n = 0
+        for x in ast.walk(ast.parse(open(scenarios.__file__, encoding='utf-8').read())):
+            if isinstance(x, (ast.Assign, ast.AugAssign)) and getattr(x.targets[0] if isinstance(x, ast.Assign) else x.target, 'id', '') == 'v':
+                ks = [k.arg for c in ast.walk(x.value) if isinstance(c, ast.Call) and getattr(c.func, 'id', '') == 'dict' for k in c.keywords if k.arg]; n += len(ks); s.assertEqual([], f(dict.fromkeys(ks, 1)), ks)
+        s.assertGreater(n, 40)
+
+    def test_void_is_counted(s):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
+            open(d + '/commit', 'w').write('abcdef12'); s.assertEqual([2, 2, 2], [scenarios.void(d, b, '까닭') for b in ('RESTART', 'RACE', 'RESTART')])
+        s.assertIn('RESTART 2번째', out.getvalue())
 
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
