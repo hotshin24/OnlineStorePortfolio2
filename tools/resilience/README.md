@@ -13,7 +13,7 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 |---|---|---|
 | `RACE` | 마지막 재고 1개에 50명 | F8 |
 | `DUPLICATE` | 같은 주문·결제·승인·웹훅·AI 요청 20개를 동시에 | F7 |
-| `MODEL_DOWN` | 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 앞뒤 정상 p95가 20% 넘게 다르면 그 비교는 버리고, 남는 비교가 없으면 무효 | F1, F3 |
+| `MODEL_DOWN` | 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 앞뒤 정상 p95가 20% 넘게 다르면 그 비교는 버리고, 2회가 유효하지 않으면 판정 불가 | F1, F3 |
 | `MODEL_ERRORS` | 429, 529, 500, 답 없이 끊김의 재시도와 비용, 5초 늦음 | F1, F2, F3 |
 | `PG_SILENT` | 결제사가 답하지 않음 | F4 |
 | `DB_CUT` | DB 연결 끊김, 멈춤, 지연 | F5 |
@@ -39,3 +39,5 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 `ai_rules.sql`은 5번의 `perf_session5/ai_2026-12-24/ai_db_checks.sql` 사본이다(12-24 21시 판). 5번이 고치면 다시 복사한다.
 
 결과 줄의 `accelerated`는 만료나 간격을 실제보다 앞당겼는지다. 여기의 시나리오는 모두 실제 시간이라 `false`다. 결제 조회 배치는 정기 작업을 끈 채 실제 간격(1분)대로 손으로 부른다.
+
+결과 줄의 `result`는 `PASS`, `FAIL`(기준 미달), `UNDECIDED`(재긴 했으나 가릴 수 없음)다. 시험 조건이 만들어지지 않은 회(끈 순간에 도는 것이 없었음 등)는 아무것도 말해 주지 않으므로 적지 않는다.
