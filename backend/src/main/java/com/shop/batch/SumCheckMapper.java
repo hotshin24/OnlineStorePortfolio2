@@ -18,4 +18,6 @@ public interface SumCheckMapper {
     List<String> find(@Param("rule") String rule, @Param("from") long from, @Param("to") long to, @Param("since") LocalDateTime since, @Param("limit") int limit);
 
     long returnsNotCompared(@Param("from") long from, @Param("to") long to);
+
+    long returnsCompared(@Param("from") long from, @Param("to") long to);
 }

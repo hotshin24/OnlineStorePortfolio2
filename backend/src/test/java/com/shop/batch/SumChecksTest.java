@@ -129,14 +129,22 @@ class SumChecksTest {
     }
 
     @Test
-    @DisplayName("옛 반품을 세는 구간이 실패해도 반품 규칙은 미검증")
+    @DisplayName("반품이 있는데 신청과 하나도 견주지 못했거나 그 수를 세지 못했으면 반품 규칙은 미검증. 일부라도 견줬거나 반품이 없으면 통과")
     void returnsNotCompared() {
+        SumChecks.Rule returns = new SumChecks.Rule("RETURN_THREE_WAY", "PRD_SKU", "SKU_ID", 10);
         when(mapper.returnsNotCompared(anyLong(), anyLong())).thenReturn(3L);
-        checks.check(ctx, SumChecks.ORDER.getFirst(), item);
-        assertThat(item).containsEntry("notCompared", 3L);
+        checks.check(ctx, returns, item);
+        assertThat(item).as("신청과 하나도 견주지 못함").containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("notCompared", 3L).containsEntry("compared", 0L);
+        when(mapper.returnsCompared(anyLong(), anyLong())).thenReturn(1L);
+        checks.check(ctx, returns, item);
+        assertThat(item).as("일부는 견줌").containsEntry("status", DailyChecks.PASSED).containsEntry("notCompared", 3L).containsEntry("compared", 1L);
+        when(mapper.returnsNotCompared(anyLong(), anyLong())).thenReturn(0L);
+        when(mapper.returnsCompared(anyLong(), anyLong())).thenReturn(0L);
+        checks.check(ctx, returns, item);
+        assertThat(item).as("반품이 없음").containsEntry("status", DailyChecks.PASSED);
         when(mapper.returnsNotCompared(anyLong(), anyLong())).thenThrow(new QueryTimeoutException("시간 한도"));
         Map<String, Object> again = new LinkedHashMap<>();
-        checks.check(ctx, SumChecks.ORDER.getFirst(), again);
+        checks.check(ctx, returns, again);
         assertThat(again).containsEntry("status", DailyChecks.UNVERIFIED);
     }
 }

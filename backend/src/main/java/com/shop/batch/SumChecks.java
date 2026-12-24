@@ -20,7 +20,7 @@ import java.util.Map;
  * <ul>
  *   <li>규칙마다 읽기 전용 REPEATABLE READ 트랜잭션 하나. 첫 문장이 기준 시각과 번호의 끝, 전체 행 수를 읽고 모든 구간이 그 순간의 값을 본다.
  *       앱의 기본 READ COMMITTED로 묶으면 구간마다 시점이 달라진다.</li>
- *   <li>구간의 끝은 늘 미만이다. 본 행 수가 전체와 다르거나, 못 읽은 구간이 있거나, 시간을 넘기거나, 멈추면 통과가 아니라 미검증이다. 그때까지 찾은 위반은 남긴다.</li>
+ *   <li>구간의 끝은 늘 미만이다. 본 행 수가 전체와 다르거나, 못 읽은 구간이 있거나, 견줄 상대가 하나도 없거나, 시간을 넘기거나, 멈추면 통과가 아니라 미검증이다. 그때까지 찾은 위반은 남긴다.</li>
  *   <li>문장 하나가 시간 한도로 멈춰도 접속이 그대로면 같은 순간의 자료가 남아 다음 구간을 잇는다. 접속이 바뀌었으면 멈춘다.</li>
  *   <li>진행 일시는 다른 접속으로 바로 커밋한다. 이 트랜잭션은 읽기 전용이다.</li>
  * </ul>
@@ -67,7 +67,7 @@ public class SumChecks {
     }
 
     private static final class Read {
-        long violations, seen, notCompared;
+        long violations, seen, notCompared, compared;
         int slices;
         boolean atLeast;
         final List<String> failed = new ArrayList<>();
@@ -104,7 +104,11 @@ public class SumChecks {
                     found.stream().limit(Math.max(0, DailyChecks.SAMPLE_MAX - rows.size())).forEach(rows::add);
                 });
                 if (rule.code().equals("RETURN_THREE_WAY") && r.stopped == null) {
-                    slices(ctx, NOT_COMPARED, mapper.head(NOT_COMPARED.table(), NOT_COMPARED.idCol()), r, (from, to) -> r.notCompared += mapper.returnsNotCompared(from, to));
+                    slices(ctx, NOT_COMPARED, mapper.head(NOT_COMPARED.table(), NOT_COMPARED.idCol()), r, (from, to) -> {
+                        r.notCompared += mapper.returnsNotCompared(from, to);
+                        r.compared += mapper.returnsCompared(from, to);
+                    });
+                    item.put("compared", r.compared);
                     item.put("notCompared", r.notCompared);
                 }
             });
@@ -112,7 +116,8 @@ public class SumChecks {
             log.warn("합계 검증 {} 멈춤", rule.code(), DbErrors.forLog(e));
             r.stopped = e.getClass().getSimpleName();
         }
-        boolean complete = r.stopped == null && r.failed.isEmpty() && (total[0] < 0 || r.seen == total[0]);
+        boolean nothingCompared = r.compared == 0 && r.notCompared > 0;   // 반품이 있는데 신청과 하나도 견주지 못했으면 통과라고 하지 않는다 (5번 D37)
+        boolean complete = !nothingCompared && r.stopped == null && r.failed.isEmpty() && (total[0] < 0 || r.seen == total[0]);
         item.put("violations", r.violations);
         if (r.atLeast) item.put("violationsAtLeast", true);
         if (!rows.isEmpty()) item.put("rows", rows);
