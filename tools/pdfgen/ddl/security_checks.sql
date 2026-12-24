@@ -57,7 +57,7 @@ SELECT COUNT(*) FROM (SELECT c.PARENT_AI_RUN_ID, COUNT(*) N FROM SYS_AI_RUN c WH
 -- C19 | 자식의 비용 몫이 부모와 다름 | 다른 몫의 하루 한도에 잡힘
 SELECT COUNT(*) FROM SYS_AI_RUN c JOIN SYS_AI_RUN p ON p.AI_RUN_ID = c.PARENT_AI_RUN_ID WHERE c.AI_BUDGET_TYPE_CD <> p.AI_BUDGET_TYPE_CD;
 -- 깨기 UPDATE SYS_AI_RUN SET AI_USER_TYPE_CD = 'ADMIN', MEMBER_ID = NULL, ADMIN_USER_ID = 1, AI_BUDGET_TYPE_CD = 'ADMIN' WHERE AI_RUN_ID = 903;
--- C20 | 부모가 끝났는데 자식이 끝나지 않음 | 끝맺음이 반쪽만 됨. 서버 중단 정리가 도는 짧은 사이에는 잠깐 보일 수 있음
+-- C20 | 부모가 끝났는데 자식이 끝나지 않음 | 끝맺음이 반쪽만 됨. 부모와 자식은 한 트랜잭션에서 닫으므로 잠깐이라도 보이면 안 됨
 SELECT COUNT(*) FROM SYS_AI_RUN c JOIN SYS_AI_RUN p ON p.AI_RUN_ID = c.PARENT_AI_RUN_ID WHERE p.ENDED_AT IS NOT NULL AND c.ENDED_AT IS NULL;
 -- 깨기 UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'RUNNING', ENDED_AT = NULL WHERE AI_RUN_ID = 903;
 -- C21 | 모델 호출과 도구 호출의 순번이 겹침 | 호출 순서를 알 수 없음. 테이블이 둘이라 DB 제약으로 막지 못함
