@@ -37,7 +37,7 @@ RULES = [
     (r'결정/운영기반결정/', '기록', P + 'util/split_decisions.py', '2번', ''),
     (r'결정/(회원|선행)결정/', '기록', P + 'decision_change', '10번', ''),
     (r'결정/', '기록', P + 'util/split_decisions.py', '10번', ''),
-    (r'API/운영_API', '현재', P + 'api|backend/src/main/java', '3번', 'API 380 → 397개. AI와 사용량 API가 없음'),
+    (r'API/운영_API', '현재', P + 'api|backend/src/main/java', '3번', 'API 380 → 403개. 원본은 11번이 채움(12-24), PDF는 26일'),
     (r'API/자동_배치', '현재', P + 'api/batch.py|' + P + 'bat|' + P + 'aidb', '3번', ''),
     (r'구현/DB제약', '현재', P + 'impl/neg_report.py|' + P + 'ddl/neg', '2번', '위반 사례 245 → 292개, 테이블 이름이 바뀌기 전 것'),
     (r'구현/V파일', '현재', P + 'impl/vfiles.py|db/migration', '2번', ''),

@@ -6,7 +6,7 @@ python3 tools/pdfgen/api/gen.py <출력.html>  → swift tools/pdfgen/util/wkpdf
 import html, os, re, sys, datetime
 sys.path.insert(0, os.path.dirname(__file__))
 from parse import parse, ROOT
-from desc import D
+from desc import D, AUTH, AUTH_MORE, TEST_ONLY, AI_SWITCH, AI_RECORD
 
 SRC = {}
 for d, _, fs in os.walk(ROOT):
@@ -21,6 +21,7 @@ SECTIONS = [
     ('A', '고객 · 내 정보·수신 동의·탈퇴', '회원 액세스 토큰 필요', lambda p: p.startswith('/api/members/me')),
     ('A', '고객 · 상품·분류', '로그인 없이 부름, 머리글 X-Sales-Channel', lambda p: p.startswith(('/api/products', '/api/categories'))),
     ('A', '고객 · 주문·결제·구매 확정', '회원 액세스 토큰 필요', lambda p: p.startswith(('/api/members/orders', '/api/members/payments'))),
+    ('A', '고객 · AI 도우미', '회원 액세스 토큰 필요 (기기 번호가 없는 옛 토큰은 다시 로그인). ' + AI_SWITCH + ' ' + AI_RECORD, lambda p: p.startswith('/api/members/ai')),
     ('A', '고객 · 비회원 주문 조회', '로그인 없이 부름 (주문번호·우편번호·이메일, IM-954 A)', lambda p: p.startswith('/api/orders/lookup')),
     ('A', '외부 연동 · PG 웹훅', '인증 없음, PG가 부름', lambda p: p.startswith('/api/pg')),
     ('B', '관리자 · 로그인·2차 인증', '세션 쿠키 + CSRF 머리글 X-CSRF-Token', lambda p: p.startswith('/api/admin/auth') or p == '/api/admin/me'),
@@ -41,6 +42,9 @@ SECTIONS = [
     ('B', '관리자 · 알림 템플릿·발송 조회', '', lambda p: p.startswith('/api/admin/notification')),
     ('B', '관리자 · 관리자 계정·역할·권한 점검', '', lambda p: p.startswith(('/api/admin/admin-users', '/api/admin/admin-roles', '/api/admin/admin-permissions', '/api/admin/permission-review'))),
     ('B', '관리자 · 감사 기록', '개인정보 접속 기록, 작업 로그, 데이터 변경 로그, 파기 결과 확인, 유출 대응', lambda p: p.startswith(('/api/admin/pii-access', '/api/admin/admin-action-logs', '/api/admin/data-change-logs', '/api/admin/audit', '/api/admin/pii-purge-review', '/api/admin/pii-breaches'))),
+    ('B', '관리자 · AI 도우미·설정 버전·사용량', '권한은 도우미마다 다름. 메뉴 SYS_AI는 사용량과 시험 결과용. ' + AI_SWITCH + ' ' + AI_RECORD, lambda p: p.startswith('/api/admin/ai') and '/test-runs' not in p and not p.endswith(('/customers', '/steps'))),
+    ('B', '관리자 · 가상 고객 시험', '시작과 다음 행동은 SHOP_AI_VIRTUAL_CUSTOMER_DB에 시험 DB의 주소:포트를 적고 AI도 켠 서버에서만 되고, 아니면 404. 운영 프로필이거나 DB가 다르거나 실제 외부 업체가 켜져 있으면 앱이 뜨지 않음. 목록과 이력은 읽기만 하며 판정은 SHOP_AI_TEST_RECORDS_DIR의 기록에서 읽음. 접속 기록 없음.', lambda p: p.startswith('/api/admin/ai')),
+    ('B', '관리자 · 관제센터', '읽기만 하고 고치는 API는 없음. 메뉴 권한에 더해 최고 관리자 역할까지 확인. 숫자와 코드만 나가 열람 사유와 접속 기록이 없음. 미리 잰 시험 결과는 SHOP_OPS_RESULTS_DIR로 폴더를 정한 서버에서만 나오고 기본은 꺼짐.', lambda p: p.startswith('/api/admin/ops')),
 ]
 PUBLIC = ('/api/members/social', '/api/orders/lookup', '/api/members/identity-verifications', '/api/members/signup', '/api/members/login', '/api/members/token', '/api/members/account')
 PII = {'BULK_VIEW': '대량 조회', 'VIEW': '조회', 'UNMASK': '가림 해제', 'DOWNLOAD': '다운로드', 'UPDATE': '수정'}
@@ -78,6 +82,9 @@ def fields(typ, cls):
 
 def auth(x):
     p = x['path']
+    k = x['method'] + ' ' + p
+    if k in AUTH:
+        return AUTH[k]
     if p.startswith('/api/pg') or p.startswith(('/api/products', '/api/categories')):
         return '공개'
     if p.startswith('/api/members'):
@@ -89,7 +96,7 @@ def auth(x):
     if p in ('/api/admin/auth/password', '/api/admin/me'):
         return '관리자 세션'
     if x['perm']:
-        return '권한 ' + x['perm'][0] + ' · ' + x['perm'][1]
+        return '권한 ' + x['perm'][0] + ' · ' + x['perm'][1] + AUTH_MORE.get(k, '')
     return '관리자 세션'
 
 
@@ -150,6 +157,11 @@ def main(out):
     for x in rows:
         if 'Fake' in x['cls']:
             x['demo'] = True
+    keys = {x['method'] + ' ' + x['path'] for x in rows}
+    gone = [k for k in list(D) + list(AUTH) + list(AUTH_MORE) + list(TEST_ONLY) if k not in keys]
+    assert not gone, ('코드에 없는 API의 설명', gone)
+    empty = [x['method'] + ' ' + x['path'] for x in rows if not desc(x)]
+    assert not empty, ('설명이 없는 API', empty)
     used = set()
     secs = []
     for grp, title, note, f in SECTIONS:
@@ -187,7 +199,7 @@ code,.p{font-family:Monaco;font-size:7.5pt}.m{font-family:Monaco;font-size:7.5pt
 <li><b>접속 기록</b>: 개인정보를 보여 주는 관리자 API는 부를 때마다 개인정보 접속 기록 1행을 남긴다(대량 조회·조회·가림 해제·다운로드). 사유 고정이 아니면 머리글 X-Access-Reason(기타면 X-Access-Reason-Desc)이 필수다.</li>
 <li><b>고객 API 공통</b>: 머리글 X-Sales-Channel(PC, MOBILE_WEB, APP). 주문·결제 생성은 머리글 Idempotency-Key로 같은 요청을 한 번만 처리한다.</li>
 <li><b>오류 응답</b>: Problem Details(JSON) + code. 행 버전 충돌·중복 409, 제약 위반 422, 입력 오류 400.</li>
-<li><b>입력</b> 칸: 조회 = 쿼리 문자열(? = 선택), 본문 {…} = JSON 본문의 칸 이름. 경로의 <i>{…}</i>는 경로 변수. 주황 줄은 데모 전용(가짜 업체일 때만 켜짐).</li>
+<li><b>입력</b> 칸: 조회 = 쿼리 문자열(? = 선택), 본문 {…} = JSON 본문의 칸 이름. 경로의 <i>{…}</i>는 경로 변수. 주황 줄은 데모 전용(가짜 업체일 때만 켜짐)이거나 시험 환경 전용.</li>
 <li>경로·메서드·권한·접속 기록·입력은 컨트롤러 코드에서 그대로 읽었고, 설명은 코드 주석 또는 이 문서용으로 쓴 한 줄이다.</li></ul></div>''')
     h.append('<table class="toc"><tr><td valign="top"><b>고객 · 외부</b><br>')
     for i, (g, t, n, it) in enumerate(secs):
@@ -209,7 +221,7 @@ code,.p{font-family:Monaco;font-size:7.5pt}.m{font-family:Monaco;font-size:7.5pt
                 t2 = re.search(r'type\s*=\s*"(\w+)"', x['pii']).group(1)
                 fx = 'fixedReason' in x['pii']
                 a += '<br>접속 기록 ' + PII[t2] + (' (사유 고정)' if fx else ' (사유 머리글 필수)')
-            cls = ' class="demo"' if x.get('demo') else ''
+            cls = ' class="demo"' if x.get('demo') or x['method'] + ' ' + x['path'] in TEST_ONLY else ''
             d = esc(desc(x))
             if x.get('demo') and not d.startswith('[데모'):
                 d = '[데모 전용] ' + d

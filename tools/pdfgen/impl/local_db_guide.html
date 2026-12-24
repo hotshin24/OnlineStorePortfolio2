@@ -281,4 +281,19 @@ python3 verify_restore.py &lt;이름&gt; &lt;새 볼륨&gt; shop perf5-work 3390
 <li>시험이 끝나면 결과를 파일로 남기고 복사본을 지운다. 기준 DB는 그대로다.</li>
 </ol></div>
 
+<div class="sec"><h2>11-3. 암호화 키를 따로 보관하기</h2>
+<p>키 파일은 6KB뿐이지만, 잃으면 외장의 대용량 DB 복사본을 다시 열 수 없다. 반대로 키와 DB를 한 곳에 두면 암호화한 뜻이 없다. 그래서 <b>DB는 외장 SSD, 키는 다른 두 곳</b>에 둔다.</p>
+<ol>
+<li>키 폴더를 암호가 걸린 파일 하나로 묶는다. 암호는 화면에서 직접 정하고, 다른 곳에 글로 적어 두지 않는다.
+<pre>hdiutil create -srcfolder ~/OnlineStorePortfolio2-data/db_keys \
+  -encryption AES-256 -volname db_keys ~/Desktop/db_keys.dmg</pre></li>
+<li>만든 파일을 <b>비밀번호 관리 앱의 첨부 파일</b>(1Password, Bitwarden 등)에 넣는다. 묶음의 암호도 같은 앱의 다른 항목에 둔다. 앱이 없으면 외장 SSD와 떨어진 곳에 두는 USB에 넣고, 암호는 USB와 다른 곳에 둔다.</li>
+<li>한 번 열어 본다. 더블클릭해 암호를 넣고, 안의 <code>SHA256.txt</code>와 값이 같은지 본다: <code>cd /Volumes/db_keys &amp;&amp; shasum -a 256 -c SHA256.txt</code></li>
+<li>확인한 뒤 바탕 화면의 묶음을 지운다. 새 DB를 보관해 키가 늘면 다시 만든다.</li>
+</ol>
+<ul>
+<li><b>두지 않는 곳:</b> GitHub, DB 복사본이 있는 외장 SSD, 메일과 메신저. 커밋할 때 키 파일은 자동으로 막힌다(<code>tools/git-hooks</code>).</li>
+<li><code>.env</code>의 암호화 키도 같은 묶음에 넣는 것이 좋다. DB를 열어도 이 키가 없으면 이름, 연락처, 주소 칸은 읽을 수 없다.</li>
+</ul></div>
+
 </body></html>

@@ -1,5 +1,7 @@
 # 종합점검 현황 PDF의 숫자를 뽑던 조회 (2026-12-21 원문, 대화 기록에서 되살림)
 # $Q = 대용량 DB(shop-scale, 포트 3320)에 붙는 mysql. 접속 값은 .env에서 읽고 여기에 적지 않는다. 읽기만 한다
+# 2026-12-24 바뀐 것: 다시 셀 때의 대상은 perf5-work다(새 테이블 이름). shop-scale은 외장에만 있다. 되살리기는 로컬DB_사용법.pdf 11장
+#   이름은 지금 DDL과 견주어 맞춤(바뀐 것은 운송장 테이블 하나). perf5-work의 이천 창고 상품 200줄에는 부하 시험용 재고가 1,000,000개씩 더해져 있으니 재고 합계에서 뺀다
 # 그 뒤 이름이 바뀐 칸이 있을 수 있으니 DB의 실제 칸 이름과 맞춘 뒤 돌린다
 
 ## 대용량 DB: 시즌, 상품, 회원
@@ -17,7 +19,7 @@ select year(ORDERED_AT) 연도, count(*) 주문, sum(PAYMENT_AMT) 결제액, rou
 select ORDER_STATUS_CD, count(*) from ORD_ORDER group by 1 order by 2 desc;
 select min(ORDERED_AT), max(ORDERED_AT) from ORD_ORDER;
 select year(SALES_DT) 연도, round(sum(NET_SALES_AMT)/1e8) 순매출_억 from SYS_STAT_DAILY_SALES group by 1 order by 1;
-select (select count(*) from ORD_ORDER_ITEM) 주문상품,(select count(*) from PAY_PAYMENT) 결제,(select count(*) from PAY_REFUND_REQUEST) 환불요청,(select count(*) from DLV_SHIPMENT) 출고,(select count(*) from DLV_WAYBILL) 운송장,(select count(*) from INV_STOCK) 현재고행,(select count(*) from INV_STOCK_LEDGER) 재고원장;
+select (select count(*) from ORD_ORDER_ITEM) 주문상품,(select count(*) from PAY_PAYMENT) 결제,(select count(*) from PAY_REFUND_REQUEST) 환불요청,(select count(*) from DLV_SHIPMENT) 출고,(select count(*) from DLV_SHIPMENT_WAYBILL) 운송장,(select count(*) from INV_STOCK) 현재고행,(select count(*) from INV_STOCK_LEDGER) 재고원장;
 select round(sum(data_length+index_length)/1024/1024/1024,1) GB, sum(table_rows) rows_est, count(*) tables from information_schema.tables where table_schema='shop';
 "
 
