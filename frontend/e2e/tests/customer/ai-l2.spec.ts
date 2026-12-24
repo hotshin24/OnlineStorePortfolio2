@@ -23,7 +23,7 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
       await expect.poll(async () => ((r = await (await send(a.token, "GET", `/${runNo}`)).json()), r.status), { timeout: 130_000, intervals: [1000, 2000] }).toMatch(/SUCCEEDED|FAILED|CANCELED/);
       expect(r.status).toMatch(/SUCCEEDED/);
       expect(readAnswer(r.answer)?.fake).toBe(true);
-      expect(JSON.stringify(r)).not.toMatch(/token|costUsd/i);   // 고객 응답에 토큰·비용 없음
+      expect(JSON.stringify(r)).not.toMatch(/(input|output|cache\w*)Token|tokenCnt|cost(Usd|Amt)/i);   // 고객 응답에 모델이 쓴 토큰 수와 비용이 없음 (stateToken은 이어 찾기에 쓰는 값)
     }
     await ctx.dispose();
   });
