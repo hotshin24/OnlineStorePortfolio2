@@ -1,5 +1,6 @@
 package com.shop.member.api;
 
+import com.shop.common.env.NotInProduction;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.social.DemoSocialProviderClient;
@@ -24,7 +25,8 @@ import java.util.Map;
  * 실제 제공자처럼 이 브라우저가 마지막으로 고른 사람을 쿠키(제공자마다 30일)로 기억해 "다시 그 사람으로"를 보인다.
  */
 @RestController
-@ConditionalOnProperty(name = "shop.member.social.client", havingValue = "demo", matchIfMissing = true)
+@NotInProduction
+@ConditionalOnProperty(name = "shop.member.social.client", havingValue = "demo")
 public class DemoSocialController {
 
     private static final Map<String, String[]> LOOK = Map.of(

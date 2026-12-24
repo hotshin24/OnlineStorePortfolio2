@@ -44,6 +44,10 @@ def proc_keys(root):
         for kind, args in calls:
             m = re.match(r"\s*'(\w+)'\s*,\s*'(\w+)'\s*,", args)
             if m: out.setdefault((m.group(1), m.group(2)), set()).add(kind)
+            elif args.replace(' ', '') == 'v_group,v_key,v_keep':  # V34: 표마다 돌며 v_key = ELT(i, …), v_group = IF(i = n, 가, 나)
+                keys = re.findall(r"'(\w+)'", re.search(r'v_key = ELT\(i, ([^)]*)\)', sql).group(1))
+                n, a, b = re.search(r"v_group = IF\(i = (\d+), '(\w+)', '(\w+)'\)", sql).groups()
+                for i, k in enumerate(keys, 1): out.setdefault((a if i == int(n) else b, k), set()).add(kind)
             else: assert args.replace(' ', '') == 'p_group,p_code,v_text', f'{os.path.basename(f)}: 키를 알 수 없는 호출 {args}'  # SYS_POLICY_INT 안의 전달
     return out
 

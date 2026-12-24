@@ -276,6 +276,8 @@ public class StockTransferService {
         String n = note == null ? "" : note.strip();
         if (n.isEmpty() || n.length() > 334) throw invalid("정정 사유는 1~334자입니다.");
         if (good < 0 || defective < 0 || good + defective > 100_000) throw invalid("양품·불량 수는 0 이상입니다.");
+        found(id);
+        outcome.lock(orderItemIds(mapper.findWaiting(id)));   // 기다리는 주문 먼저: 고객 취소(주문 → 현재고 → 입고 예정)와 엇갈리지 않게 (STB-50, 도착 처리와 같은 순서)
         TransferPlanRow p = locked(id);
         if (p.qtySettledAt != null)
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "수량 정리를 마친 이동은 도착 수량을 고치지 않습니다. 차이는 실사 조정으로 맞춥니다.");

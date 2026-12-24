@@ -34,13 +34,13 @@ DO = {
     'ORD_WRITTEN_NOTICE_RESEND': '계약 서면이 모든 수단에서 실패한 회원 주문을 마지막 실패 뒤 1·6·24시간에 다시 보낸다 (자동 3번까지).',
     'ORD_REQUEST_IP_PURGE': '주문 요청 IP는 3개월, 결제 요청 IP는 6개월이 지나면 지운다.',
     'ORD_TEN_YEAR_PURGE': '10년 보관이 끝난 주문을 주문 1건 = 트랜잭션 1개로 지운다 (결제·환불·출고 행 함께, 합포장 출고는 마지막 주문 때).',
-    'ORD_DAILY_CHECK': '주문 데이터 규칙 대조 (주문마다 상세 행이 있는지, 상품·가격 행의 소속과 사본 금액, 할인과 결제 분담액의 합, 수령인 필수 칸, 상태 이력의 이어짐, 탈퇴 회원 주문의 개인정보 등). 위반이 있으면 알림.',
+    'ORD_DAILY_CHECK': '주문 데이터 규칙 대조 (주문마다 상세 행이 있는지, 상품·가격 행의 소속과 사본 금액, 할인과 결제 분담액의 합, 수령인 필수 칸, 상태 이력의 이어짐, 탈퇴 회원 주문의 개인정보 등). 반품은 주문, 재고 기록, 반품 신청의 수량을 견준다(STB-52). 위반이 있으면 알림.',
     'PAY_CANCEL_INQUIRY': '결과 불명인 PG 취소를 PG에 조회해 확정하고, PG에 거래가 없거나 재시도 예정인 실패 취소는 같은 취소번호로 다시 보낸다. 거래 없음이나 우리 쪽 반영 실패가 되풀이돼 한도를 넘으면 예외 수동 처리로.',
     'PAY_WEBHOOK_INBOX_PURGE': '받은 지 1년이 지난 PG 웹훅 수신함 행 중 처리가 끝난 것(반영, 무시, 서명 무효)을 지운다. 남은 미처리 행은 결제 감시가 알림.',
-    'PAY_DAILY_CHECK': '결제 데이터 규칙 대조 (결제 수단마다 채우거나 비울 칸, 간편결제 금액의 합, 승인 거래번호, 수동 확정의 사유, 취소 사유와 환불 요청의 근거, 환불 계좌 등). 위반 행에는 예외 수동 처리 표시. 취소 합계와 처리 중 금액의 대조는 아직 없다(STB-52).',
+    'PAY_DAILY_CHECK': '결제 데이터 규칙 대조 (결제 수단마다 채우거나 비울 칸, 간편결제 금액의 합, 승인 거래번호, 수동 확정의 사유, 취소 사유와 환불 요청의 근거, 환불 계좌 등). 위반 행에는 예외 수동 처리 표시. 취소 누계, 처리 중 금액, 환불 완료 금액을 실제 취소의 합계와 견주고, 결품은 재고 해제·출고 요청·환불 요청의 세 곳을 견준다(STB-52).',
     'DLV_CANCELED_REQUEST_PURGE': '출고 없이 취소된 출고 요청을 취소 + 5년 뒤 지운다.',
-    'DLV_DAILY_CHECK': '배송 데이터 규칙 대조 (묶음 배송을 할 수 없는 상품이 든 운송장에는 그 상품 줄 하나만 있는지). 위반이 있으면 알림. 결품 수량과 재고 해제의 대조는 아직 없다(STB-52).',
-    'INV_RECON': '재고 대사: 매일 검증 규칙과 내부 대사(예약·할당 = 남은 확보, 입고 예정 확보, 창고 이동 출발·도착 원장)를 돌려 차이를 재고 예외로 등록하고 도착 기한 지난 이동을 표시. 실패하면 2번 재시도.',
+    'DLV_DAILY_CHECK': '배송 데이터 규칙 대조 (묶음 배송을 할 수 없는 상품이 든 운송장에는 그 상품 줄 하나만 있는지). 위반이 있으면 알림. 결품 수량과 재고 해제의 대조는 결제 매일 검증이 한다(STB-52).',
+    'INV_RECON': '재고 대사: 매일 검증 규칙(재고 수량 = 입출고 기록의 합계, STB-52 포함)과 내부 대사(예약·할당 = 남은 확보, 입고 예정 확보, 창고 이동 출발·도착 원장)를 돌려 차이를 재고 예외로 등록하고 도착 기한 지난 이동을 표시. 실패하면 2번 재시도.',
     'INV_COMMITMENT_PURGE': '확보한 지 5년이 지난 닫힌 재고 확보 행과 그 해제·전환 이력을 지운다 (진행 중인 확보는 남김).',
     'SYS_ADMIN_INACTIVE_LOCK': '정한 기간(90일) 동안 로그인하지 않은 관리자 계정을 잠근다.',
     'SYS_ADMIN_RETENTION_PURGE': '보관 기간이 지난 관리자 세션, 회수된 역할·범위 부여 행, 권한 변경 이력을 정리한다.',
@@ -73,6 +73,41 @@ GROUPS = [('SYS', '운영 기반 (배치·공통코드·관리자·알림·시�
           ('PAY', '결제'), ('DLV', '배송'), ('INV', '재고')]
 
 
+# 학습용 설명 (사용자 요청 2026-12-24, STB-56). 스프링 쪽은 3번, DB 쪽은 2번 세션의 글을 옮겼다
+LEARN = """<h2 style="break-before:page">매일 검증을 따로 돌리기: 무엇을 왜 바꿨나 <span class="k">(STB-56)</span></h2>
+<p class="sub">상태: 구현했고, 다른 세션(5번)이 앞뒤를 세 번씩 견주었다(2026-12-25, 데모 자료, 가짜 PG, 검증을 일부러 90초 늦춤). <b>10초마다 도는 알림 발송의 최장 간격은 97초에서 10초로, 1분마다 도는 결제 작업은 128초에서 60초로 줄었다.</b> 쓰는 접속은 1~2개로 같고, 앱의 CPU 시간은 1.59초에서 1.65초, DB는 2.09초에서 2.26초(8% 늘었지만 세 번이라 흔들림과 가리지 못함)다. 실제 자료 크기에서 검증이 걸리는 시간과 서버 두 대는 재지 않았다. 아래 숫자(50분, 10초, 40초)는 제안값이다.</p>
+<p>정기 작업은 모두 스레드 하나에서 차례로 돌았다. 그래서 05:30 결제 매일 검증이 4분 걸리면, 1분마다 도는 환불 처리와 결제 결과 조회가 05:34까지 기다렸다. 급한 일이 급하지 않은 일 뒤에 줄을 서 있었던 것이다. 검증만 다른 줄로 옮겼다.</p>
+<table><colgroup><col style="width:22%"><col style="width:36%"><col style="width:42%"></colgroup>
+<tr><th></th><th>바꾸기 전</th><th>바꾼 뒤</th></tr>
+<tr><td>결제, 환불, 알림, 만료, 감시</td><td>스레드 <code>scheduling-1</code> 하나</td><td>그대로 <code>scheduling-1</code> 하나. 업무 작업끼리는 지금도 겹치지 않는다</td></tr>
+<tr><td>매일 검증 6개와 재고 대사</td><td>위와 같은 스레드</td><td>따로 둔 스레드 <code>batch-check-1</code> 하나</td></tr>
+<tr><td>검증이 4분 걸리면</td><td>환불 처리가 최대 4분 늦음</td><td>환불 처리는 제시간에 돈다</td></tr>
+<tr><td>오래 걸리는 검증을 감시가 보면</td><td>감시도 같은 줄이라 검증이 끝난 뒤에야 돌았다</td><td>감시가 제때 돈다. 그래서 검증이 규칙마다 진행 시각을 적는다. 적지 않으면 감시가 멀쩡한 검증을 멈춘 것으로 잘못 안다</td></tr>
+<tr><td>중단으로 적힌 검증</td><td>스레드는 끝까지 돌았다</td><td>다음 규칙을 시작하지 않고 스스로 멈춘다. 실행 50분이 지났거나 앱을 끄는 중일 때도 같다</td></tr>
+<tr><td>규칙의 결과</td><td>위반 수만 남고, 오류가 난 규칙은 실패 목록에만 있었다</td><td>규칙마다 <code>PASSED</code>(끝까지 보고 0건), <code>VIOLATED</code>(위반 있음), <code>UNVERIFIED</code>(보지 못함). 보지 못한 것을 통과로 세지 않는다</td></tr></table>
+<h2>쓴 스프링 기능</h2>
+<div class="box"><ul>
+<li><b>@Scheduled</b>: 메서드를 정해진 때에 부른다. <code>cron</code>은 시각, <code>fixedDelay</code>는 앞 실행이 끝난 뒤의 간격이다. 부르는 일은 <b>TaskScheduler</b>가 하고, 스레드가 하나면 한 번에 하나만 부른다.</li>
+<li><b>scheduler 속성</b>: <code>@Scheduled(cron = ..., scheduler = "checkTaskScheduler")</code>처럼 적으면 그 이름의 스케줄러가 부른다. 적지 않으면 이름이 <code>taskScheduler</code>인 것이 부른다.</li>
+<li><b>빈을 둘 다 직접 만든 까닭</b>: 스프링 부트는 앱에 TaskScheduler 빈이 하나도 없을 때만 기본 스케줄러를 만든다. 검증용만 만들면 기본 것이 생기지 않아 결제와 환불까지 검증용 스레드에서 돈다. 이름을 붙이지 않은 설정 하나가 반대 결과를 만드는 자리라 시험으로 지킨다.</li>
+<li><b>ThreadPoolTaskScheduler</b>: 스레드 수, 이름 앞머리, 앱을 끌 때 기다릴 시간을 정한다. 다음 날 예약까지 기다리지 않게 <code>executeExistingDelayedTasksAfterShutdownPolicy</code>를 끈다.</li>
+<li><b>@DependsOn("dataSource")</b>: 끌 때는 만든 차례의 거꾸로 닫힌다. 검증이 실행 결과를 적고 끝낸 뒤에 접속 풀이 닫히게 차례를 정한다.</li>
+<li><b>ContextClosedEvent</b>: 앱이 닫히기 시작했다는 알림. 받으면 새 규칙을 시작하지 않는다.</li></ul></div>
+<h2>스레드와 트랜잭션의 관계</h2>
+<div class="box"><ul>
+<li>스프링의 트랜잭션은 <b>스레드에 묶인다</b>. 트랜잭션을 시작하면 접속 하나를 빌려 그 스레드의 보관함(ThreadLocal)에 넣고, 같은 스레드의 매퍼 호출은 모두 그 접속을 쓴다. 그래서 스레드를 나누면 접속과 트랜잭션도 저절로 나뉜다. 검증이 접속을 쥐고 있어도 환불 처리는 자기 접속으로 돈다.</li>
+<li>스레드를 나누면 <b>처음으로 함께 도는 짝</b>이 생긴다. 결제 검증은 위반한 결제에 "사람이 확인" 표시를 적고, 환불 처리도 같은 표를 고친다. 여러 행을 한 트랜잭션에서 고치면 서로 상대가 쥔 행을 기다리는 교착이 날 수 있다. 그래서 검증은 한 행씩 따로 커밋한다. 잠금을 하나만 쥐면 고리가 생기지 않는다.</li>
+<li>같은 작업이 두 번 도는 것은 스레드가 아니라 <b>DB의 작업 행 잠금</b>이 막는다. 서버가 둘이면 스레드는 서로를 모르기 때문이다.</li>
+<li>READ COMMITTED는 문장마다, REPEATABLE READ는 트랜잭션의 첫 읽기 때 <b>스냅샷</b>(그 순간의 모습)을 만든다. 대조가 문장 하나로 끝나면 앞의 것으로 충분하다. 큰 표를 나눠 읽는 합계 규칙(STB-52)은 구간 사이에 자료가 바뀌므로 한 스레드, 한 트랜잭션에서 REPEATABLE READ로 읽는다. 여러 스레드로 나누면 접속이 달라져 기준 시각이 섞인다.</li>
+<li>진행 시각은 읽기 전용 트랜잭션 안에서 적을 수 없고, 적어도 끝날 때까지 남에게 보이지 않는다. 그런 규칙에서는 <code>REQUIRES_NEW</code>로 잠깐 다른 접속을 빌려 바로 커밋한다.</li>
+<li>스냅샷이 열려 있으면 InnoDB는 그 뒤에 바뀐 행의 <b>옛 값(Undo)</b>을 지우지 못한다. 오래 열수록 쌓인다. 검증 스레드를 하나로 둔 까닭의 하나다.</li></ul></div>
+<h2>남은 한계</h2>
+<div class="box"><ul>
+<li>멈추는 것은 규칙과 규칙 사이뿐이다. 도는 문장은 최대 30초 더 돌고, 위반이 있는 규칙은 문장이 둘이라 더 걸릴 수 있다.</li>
+<li>도중에 꺼진 검증은 그날 자동으로 다시 돌지 않는다(재고 대사만 2번 다시 돈다). 화면에 실패나 중단으로 보이고, 관리자가 다시 돌릴 수 있다.</li>
+<li>검증 스레드가 하나라 앞 검증이 늦으면 뒤 검증도 늦게 시작한다. 하나가 도는 동안에는 나머지를 "빠진 실행"으로 알리지 않는다.</li></ul></div>"""
+
+
 def yml_values():
     v = {}
     for l in open(YML, encoding='utf-8'):
@@ -80,6 +115,9 @@ def yml_values():
         if m:
             v[m.group(1)] = m.group(2).strip()
     return v
+
+
+CHECKS = set()   # 검증 전용 스케줄러에서 도는 작업 (코드에서 읽음)
 
 
 def app_jobs():
@@ -93,6 +131,7 @@ def app_jobs():
             consts = {}
             for cm in re.finditer(r'static final String ([^;]*);', s):
                 consts.update(re.findall(r'(\w+)\s*=\s*"([^"]*)"', cm.group(1)))
+            s = re.sub(r'/\*.*?\*/|//[^\n]*', '', s, flags=re.S)   # 설명 글에 적힌 @Scheduled는 빼고
             for m in re.finditer(r'@Scheduled\(([^)]*)\)', s):
                 a = m.group(1)
                 k = re.search(r'\$\{shop\.batch\.schedule\.([a-z-]+):([^}]*)\}', a)
@@ -102,6 +141,9 @@ def app_jobs():
                 code = bj.group(2) if bj.group(1) else consts[bj.group(2)]
                 assert code not in out, code
                 out[code] = (sched_text(kind, val), f[:-5], 'shop.batch.schedule.' + k.group(1))
+                if 'scheduler' in a:
+                    assert 'BatchScheduling.CHECK' in a, a
+                    CHECKS.add(code)
     return out
 
 
@@ -191,11 +233,14 @@ tr{break-inside:avoid}code,.p{font-family:Monaco;font-size:7.5pt}.box{border:1px
                 note.append('<span class="pii">파기</span>')
             if j[9]:
                 note.append(f'실패 시 {j[9]}회 재시도 ({j[10]}분 뒤)')
+            if code in CHECKS:
+                note.append('검증 전용 스레드')
             if code == 'BATCH_MONITOR':
                 note.append('화면에서 멈출 수 없음')
             h.append(f'<tr><td>{no}</td><td><code>{code}</code><br>{e(nm)}</td><td class="{mcls}">{mtxt}</td><td>{e(sc)}</td>'
                      f'<td>{e(DO[code])}</td><td class="p">{where}' + ('<br>' + ' · '.join(note) if note else '') + '</td></tr>')
         h.append('</table>')
+    h.append(LEARN)
     h.append('</body></html>')
     open(out, 'w', encoding='utf-8').write('\n'.join(h))
     print('작업', len(jobs), '앱', na, 'DB', len(jobs) - na, '주기 다름', mism)
