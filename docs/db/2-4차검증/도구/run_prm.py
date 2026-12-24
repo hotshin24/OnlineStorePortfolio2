@@ -5,6 +5,7 @@
 import os, re, subprocess, sys, tempfile, time
 import run_dlv as R; from run_dlv import V, VN, TS, N, HERE, ROOT, GROW, shape, cons, photo, lines
 G2 = ('GRADE_COUPON_PACK_ID', 'BIRTHDAY_COUPON_DISCOUNT_POLICY_ID')      # 쿠폰-2 A: 이 두 칸만 비운다
+GROW = (*GROW, 'SYS_ADMIN_PERMISSION', 'SYS_ADMIN_ROLE_PERMISSION', 'SYS_BATCH_JOB', 'SYS_NOTIFICATION_TEMPLATE')   # 행만 늘어도 되는 표. 옛 행이 그대로인지는 행으로 견준다
 rd = lambda f: open(f, encoding='utf-8').read()
 
 def compare(p, q, ok=()):

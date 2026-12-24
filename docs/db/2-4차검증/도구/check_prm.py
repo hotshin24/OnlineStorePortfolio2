@@ -45,12 +45,12 @@ def rule_approval(r):
     bad = []; g = lambda c, ok: ok or bad.append(c); s, who, at = r['APPROVAL_STATUS_CD'], r['DECIDED_BY_ADMIN_USER_ID'], r['DECIDED_AT']
     g('회차', r['APPROVAL_ROUND_SN'] >= 1); g('대기면 결정 없음', (s == 'PENDING') == n(who) == n(at) if s == 'PENDING' or n(who) or n(at) else True); g('결정 짝', same(who, at) and (s == 'PENDING') == n(who))
     g('다른 사람', s not in ('APPROVED', 'REJECTED') or n(who) or who != r['REQUESTED_BY_ADMIN_USER_ID']); g('회수는 본인', s != 'REVOKED' or n(who) or who == r['REQUESTED_BY_ADMIN_USER_ID'])
-    g('시각', at is None or at >= r['REQUESTED_AT']); g('반려 사유', (s == 'REJECTED') == f(r['REJECTION_REASON_CD'])); g('기타면 의견', r['REJECTION_REASON_CD'] != 'OTHER' or f(r['DECISION_COMMENT_DESC']))   # 의견 규칙은 PM-187
+    g('시각', at is None or at >= r['REQUESTED_AT']); g('반려 사유', (s == 'REJECTED') == f(r['REJECTION_REASON_CD'])); g('반려면 글도', n(r['REJECTION_REASON_CD']) or bool((r['DECISION_COMMENT_DESC'] or '').strip()))   # PM-187 B: 코드와 글 모두, 공백 글은 안 됨
     b, c = r['DISCOUNT_COST_BASIS_CD'], r['MAX_DISCOUNT_COST_AMT']; g('비용', (b in NC) == n(c) and (c is None or c >= 0)); g('사유와 근거', ('NOT_CALCULABLE' in r['APPROVAL_TRIGGER_CD']) == (b in NC))
     return bad
 APP = {'APPROVAL_ROUND_SN': [0, 1, 2], 'APPROVAL_REQUEST_TYPE_CD': ['INITIAL_START', 'CHANGE_BEFORE_START', 'CHANGE_AFTER_START'], 'APPROVAL_STATUS_CD': ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'],
        'APPROVAL_TRIGGER_CD': ['RATE_EXCEEDED', 'COST_EXCEEDED', 'COST_NOT_CALCULABLE', 'RATE_COST_EXCEEDED', 'RATE_EXCEEDED_COST_NOT_CALCULABLE'], 'REQUESTED_BY_ADMIN_USER_ID': [1, 2], 'REQUESTED_AT': [T1, T2], 'DECIDED_BY_ADMIN_USER_ID': ID, 'DECIDED_AT': AT,
-       'REJECTION_REASON_CD': [None, 'COST_TOO_HIGH', 'OTHER'], 'DECISION_COMMENT_DESC': [None, '의견'], 'DISCOUNT_COST_BASIS_CD': ['BUDGET_AMOUNT', 'ISSUE_LIMIT', *NC], 'MAX_DISCOUNT_COST_AMT': [None, 0, 1000]}
+       'REJECTION_REASON_CD': [None, 'COST_TOO_HIGH', 'OTHER'], 'DECISION_COMMENT_DESC': [None, '의견', '', '   '], 'DISCOUNT_COST_BASIS_CD': ['BUDGET_AMOUNT', 'ISSUE_LIMIT', *NC], 'MAX_DISCOUNT_COST_AMT': [None, 0, 1000]}
 a0 = dict({c: None for c in APP}, APPROVAL_ROUND_SN=1, APPROVAL_REQUEST_TYPE_CD='INITIAL_START', APPROVAL_STATUS_CD='PENDING', APPROVAL_TRIGGER_CD='COST_EXCEEDED', REQUESTED_BY_ADMIN_USER_ID=1, REQUESTED_AT=T1, DISCOUNT_COST_BASIS_CD='BUDGET_AMOUNT', MAX_DISCOUNT_COST_AMT=1000)
 a1 = dict(a0, APPROVAL_STATUS_CD='APPROVED', DECIDED_BY_ADMIN_USER_ID=2, DECIDED_AT=T2); a2 = dict(a1, APPROVAL_STATUS_CD='REJECTED', REJECTION_REASON_CD='OTHER', DECISION_COMMENT_DESC='의견')
 a3 = dict(a1, APPROVAL_STATUS_CD='REVOKED', DECIDED_BY_ADMIN_USER_ID=1); a4 = dict(a0, APPROVAL_TRIGGER_CD='COST_NOT_CALCULABLE', DISCOUNT_COST_BASIS_CD='NO_BUDGET', MAX_DISCOUNT_COST_AMT=None)

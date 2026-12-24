@@ -23,12 +23,12 @@ def main():
         put('UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL;', '운임 칸 비우기')
         P.clear(m, put, mid)
         for f in mid: put(rd(f), os.path.basename(f))
-        s0, c0 = shape(m), cons(m); p0 = photo(m, s0); print(f'① 준비 {time.time() - t0:.0f}초, 앞에 있던 표 {len(s0)}개')
+        s0, c0 = shape(m), cons(m); p0 = photo(m, s0); o0 = {t: P.lines(m, t, s0[t]) for t in P.GROW}; print(f'① 준비 {time.time() - t0:.0f}초, 앞에 있던 표 {len(s0)}개')
         for f in new:
             _o, e = m.run(rd(f)); print(f'② {os.path.basename(f)}: 오류 {len(e)}', *e[:3])
             if e: sys.exit('실패: V 파일이 들어가지 않음. 뒤 단계는 시험 무효')
         s1, c1 = shape(m), cons(m); old = [t for t in s0 if t in s1]; p1 = photo(m, {t: s0[t] for t in old})
-        chg = [(t, c) for t in s0 for c in s0[t] if s0[t][c] != s1.get(t, {}).get(c)]; add = [(t, c) for t in old for c in s1[t] if c not in s0[t]]; diff = P.compare(p0, p1); grow = [t for t in diff if t.startswith('SYS_')]
+        chg = [(t, c) for t in s0 for c in s0[t] if s0[t][c] != s1.get(t, {}).get(c)]; add = [(t, c) for t in old for c in s1[t] if c not in s0[t]]; diff = P.compare(p0, p1); grow = [t for t in diff if t in P.GROW]; lost = {t: len(o0[t] - P.lines(m, t, s0[t])) for t in P.GROW}; print('   옛 행 중 바뀌거나 없어진 것', lost); bad += any(lost.values())
         print(f'   자료가 달라진 표 {[(t, p0[t].split("|")[0], p1.get(t, "없음").split("|")[0]) for t in diff]}, 바뀌거나 없어진 칸 {chg[:5]}, 더해진 칸 {add[:5]}, 없어진 제약 {sorted(c0 - c1)[:5]}, 새 테이블 {len(set(s1) - set(s0))}')
         bad += bool(set(diff) - set(grow)) + bool(chg) + bool(c0 - c1) + (set(s1) - set(s0) != made)
         t = time.time(); r = subprocess.run([sys.executable, os.path.join(HERE, 'check_real.py'), new[0], '--run', f'docker exec -i -e MYSQL_PWD={m.pw} {V.NAME} mysql -uroot {V.DB}', 'check_rvw'], capture_output=True, text=True)
