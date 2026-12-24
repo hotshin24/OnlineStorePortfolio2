@@ -46,7 +46,7 @@ down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg
 # 차례를 잡기 전에 본다 (12-24, 1번과 정함): 스왑 7GB 아래, 내장 디스크 여유 20GB 이상
 roomy() { local m g; m=${CHAOS_SWAP_MB:-$(sysctl -n vm.swapusage | sed -E 's/.*used = ([0-9]+).*/\1/')}; g=$(df -g "$HOME" | awk 'END{print $4}')
   [ "$m" -lt 7168 ] || die "스왑이 ${m}MB로 7GB 이상. 차례를 잡지 않음. 1번에 알릴 것"; [ "$g" -ge 20 ] || die "내장 디스크 여유가 ${g}GB로 20GB 아래. 차례를 잡지 않음. 1번에 알릴 것"; }
-free() { local p; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 $p를 누가 쓰는 중"; done; }
+free() { local p; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 ${p}를 누가 쓰는 중"; done; }
 clean() { [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] || die "커밋하지 않은 백엔드 변경이 있음. 어느 코드를 쟀는지 적을 수 없다"; }
 # 차례를 잡기 전에 끝낼 수 있는 확인. Docker를 부르지 않는다. 컴파일도 여기서 해 두면 막혀도 배정 시간을 버리지 않는다
 ready() { roomy; free; clean; mkdir -p "$W"; [ -n "${CHAOS_NO_BUILD:-}" ] || classpath || die "시험 코드가 컴파일되지 않음"; echo "사전 확인 끝"; }
