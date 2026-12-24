@@ -5,6 +5,8 @@ import os, sys, re, html, importlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import src
+sys.path.insert(1, os.path.join(HERE, '..', 'util'))
+from naming_note import current  # 결정 기록에서 읽은 옛 이름을 지금 이름으로 (2026-12-21 명명규칙 표준화)
 
 CSS = open(os.path.join(HERE, '..', 'ord_decision', 'style.css'), encoding='utf-8').read()
 CSS += ('td.no { white-space: nowrap; width: 34px; } td.ti { width: 118px; } td.ch { width: 64px; } td.bs { width: 150px; } '
@@ -95,7 +97,7 @@ def main(dom, out):
     b.append('</table>')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(m.TITLE)}</title>'
            f'<style>{CSS}{getattr(m, "EXTRA_CSS", "")}</style></head><body>{"".join(b)}</body></html>')
-    open(out, 'w', encoding='utf-8').write(doc)
+    open(out, 'w', encoding='utf-8').write(current(doc))
     print(out, len(nums))
 
 
@@ -160,7 +162,7 @@ def compact(dom, out):
     if cp.get('end'): b.append(f'<div class="end">{t(cp["end"])}</div>')
     doc = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{t(cp["title"])}</title>'
            f'<style>{CCSS}</style></head><body>{"".join(b)}</body></html>')
-    open(out, 'w', encoding='utf-8').write(doc)
+    open(out, 'w', encoding='utf-8').write(current(doc))
     print(out, sum(cnt.values()))
 
 
