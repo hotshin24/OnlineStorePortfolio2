@@ -26,7 +26,7 @@ def main():
     cks = C.load(); bad = 0
     for t, rule, dom, bases in TABLES:
         name = {c: c for c in dom}
-        if 'REJECT_REASON' in dom: name['REJECT_REASON'] = next(x for x in ('COMPENSATION_REJECT_REASON_DESC', 'COMPENSATION_REJECTION_REASON_CN') if x in SRC)
+        if 'REJECT_REASON' in dom: name['REJECT_REASON'] = next(x for x in ('COMPENSATION_REJECTION_REASON_CN', 'COMPENSATION_REJECT_REASON_DESC') if x in SRC)
         extra = required(t, set(name.values())); data = list(bases) + list(C.rows(dom, bases))
         head = f"INSERT INTO {t} ({', '.join([name[c] for c in dom] + list(extra))}) VALUES "
         L = ['SET FOREIGN_KEY_CHECKS = 0; SET NAMES utf8mb4; SET @n = 0;']                    # 행마다 되돌려 UK와 섞이지 않게 한다. 1줄 = 1행이라 오류의 줄 번호가 행 번호다

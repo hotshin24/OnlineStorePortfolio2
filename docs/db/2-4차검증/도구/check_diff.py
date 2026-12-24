@@ -164,8 +164,8 @@ def main():
         cks = {k: e for k, e in CKS.get(t, {}).items() if not k.endswith('BY_TYPE_CD') and '_EXPECTED_COMPENSATION_METHOD' not in k and '_DETECTION_METHOD' not in k and '_DETECTED_BY_CD' not in k}
         if not cks: print(f'\n== {t}: CHECK를 찾지 못함 (미검증)'); fail += 1; continue
         col = {c: c for c in dom}
-        if 'REJECT_REASON' in dom:                       # 이름이 아직 정해지지 않아 둘 다 받는다
-            col['REJECT_REASON'] = next(x for x in ('COMPENSATION_REJECT_REASON_DESC', 'COMPENSATION_REJECTION_REASON_CN') if any(x in e for e in cks.values()))
+        if 'REJECT_REASON' in dom:                       # 확정 이름은 앞의 것 (NS-117). next가 바뀔 때까지 옛 이름도 받는다
+            col['REJECT_REASON'] = next(x for x in ('COMPENSATION_REJECTION_REASON_CN', 'COMPENSATION_REJECT_REASON_DESC') if any(x in e for e in cks.values()))
         used = lambda e: set(re.findall(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b', re.sub(r"'[^']*'", '', e)))
         gen = {'SHORTAGE_QTY': 'CASE WHEN COUNTED_QTY < BOOKED_QTY THEN BOOKED_QTY - COUNTED_QTY WHEN COUNTED_QTY IS NULL THEN NULL ELSE 0 END',
                'EXCESS_QTY': 'CASE WHEN COUNTED_QTY > BOOKED_QTY THEN COUNTED_QTY - BOOKED_QTY WHEN COUNTED_QTY IS NULL THEN NULL ELSE 0 END'}
