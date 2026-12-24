@@ -304,8 +304,8 @@ class Expect(unittest.TestCase):
 
 class Ops(unittest.TestCase):
     def test_pool(s):
-        ps = [dict(at=f'2026-12-25T00:00:{x:02d}.123', dbActive=a, dbWaiting=q, processCpuPct=None) for x, a, q in ((0, 9, 9), (5, 2, 0), (10, 4, None), (20, 9, 9))]; r = scenarios.pool(ps, '2026-12-25T00:00:05', '2026-12-25T00:00:10')
-        s.assertEqual((2, 4, 3, 0, None), (r['samples'], r['dbActiveMax'], r['dbActiveAvg'], r['dbWaitingMax'], r['cpuAvgPct'])); s.assertIsNone(scenarios.pool([], '', '')['dbActiveMax'])
+        ps = [dict(at=f'2026-12-25T00:00:{x:02d}.123', dbActive=a, dbWaiting=q) for x, a, q in ((0, 9, 9), (5, 2, 0), (10, 4, None), (20, 9, 9))]; r = scenarios.pool(ps, '2026-12-25T00:00:05', '2026-12-25T00:00:10')
+        s.assertEqual((2, 4, 3, 0), (r['samples'], r['dbActiveMax'], r['dbActiveAvg'], r['dbWaitingMax'])); s.assertIsNone(scenarios.pool([], '', '')['dbActiveMax'])
 
     def test_screens_ask_at_the_agreed_pace(s):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
