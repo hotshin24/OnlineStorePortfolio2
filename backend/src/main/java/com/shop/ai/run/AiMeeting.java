@@ -37,6 +37,10 @@ import java.util.stream.Stream;
  */
 class AiMeeting {
 
+    /** 행을 만들지 않은 부분을 missingParts에 적는 글. 화면의 children이 이 글로 까닭을 읽는다 */
+    static final String NOT_PERMITTED = " (권한 없음)", NOT_AVAILABLE = " (지금 쓸 수 없음)";
+
+
     private static final Logger log = LoggerFactory.getLogger(AiMeeting.class);
 
     /** 부를 수 있는 도우미. 총괄이 다른 이름을 적으면 버린다 */
@@ -116,8 +120,8 @@ class AiMeeting {
             if (!store.alive(me)) return false;
             for (Task t : tasks) {
                 Long version = versions.usable(t.def());
-                if (t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p))) missing.add(t.def().name() + " (권한 없음)");
-                else if (version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor())) missing.add(t.def().name() + " (지금 쓸 수 없음)");
+                if (t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p))) missing.add(t.def().name() + NOT_PERMITTED);
+                else if (version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor())) missing.add(t.def().name() + NOT_AVAILABLE);
                 else if (parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
                 else parts.add(new Part(t, store.insertChild(runId, parts.size() + 1, version, t.question(), null), null, null));
             }

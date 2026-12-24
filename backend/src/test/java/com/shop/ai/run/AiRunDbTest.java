@@ -526,6 +526,23 @@ class AiRunDbTest {
         assertThat(money("SELECT SUM(ACTUAL_COST_AMT) FROM SYS_AI_RUN WHERE CHILD_SN = 0")).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL")).isPositive();
         assertThat(count("SYS_AI_RUN WHERE CHILD_SN > 0 AND (EXPECTED_COST_AMT <> 0 OR ACTUAL_COST_AMT <> 0 OR QUESTION_ENC IS NULL)")).isZero();
         assertThat(count("SYS_AI_TOOL_CALL WHERE EVIDENCE_JSON IS NOT NULL")).isEqualTo(1);
+
+        List<Map<String, Object>> parts = parts(root, r);
+        assertThat(parts).extracting(p -> p.get("agentCd")).containsExactly(OPS, SALES, DAILY, PRICE);
+        assertThat(parts).allSatisfy(p -> assertThat(p).containsEntry("status", "SUCCEEDED").containsEntry("failure", null).doesNotContainEntry("question", null).doesNotContainEntry("elapsedMs", null));
+        assertThat(parts.get(1)).containsEntry("text", "매출 정리");
+        assertThat((List<?>) parts.getFirst().get("tables")).hasSize(1);
+        assertThat(parts.stream().map(p -> (BigDecimal) p.get("costUsd")).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL JOIN SYS_AI_RUN USING (AI_RUN_ID) WHERE CHILD_SN > 0"));
+        // 다른 관리자의 지금 권한으로 보면: 볼 수 없는 부분은 내용이 없고, 토큰과 비용은 SYS_AI 조회 권한자에게만
+        AiSubject md = login(3);
+        assertThat(engine.store().permitted((AiSubject.Admin) md, "SYS_AI:READ")).isFalse();
+        assertThat(parts(md, r)).allSatisfy(p -> assertThat(p).containsEntry("costUsd", null).containsEntry("inputTokens", null))
+                .filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED").containsEntry("text", null).containsEntry("question", null));
+    }
+
+    /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
+    private List<Map<String, Object>> parts(AiSubject who, Map<String, Object> run) {
+        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")), (List<?>) run.get("missingParts"));
     }
 
     @Test
@@ -540,6 +557,7 @@ class AiRunDbTest {
         assertThat(r.get("missingParts").toString()).contains("매일 검증 해설 (권한 없음)");
         assertThat(r.get("answer").toString()).doesNotContain("777").doesNotContain("888").doesNotContain("검증 정리");
         assertThat(children()).doesNotContain(DAILY);
+        assertThat(parts(md, r)).filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED"));
         assertThat(model.requests().stream().skip(before).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(DAILY);
     }
 
@@ -554,6 +572,7 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("매출 분석 (시간 초과)"));
         assertThat(children()).isEqualTo("1:" + SALES + ":FAILED:TIMEOUT 2:" + DAILY + ":SUCCEEDED");
         assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo("검증만 정리했습니다.");
+        assertThat(parts(root, r).getFirst()).containsEntry("status", "FAILED").containsEntry("failure", "시간 안에 답을 만들지 못했습니다. 다시 질문해 주세요.").containsEntry("text", null);
 
         model.clear();
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, "회의를 시작하겠습니다");

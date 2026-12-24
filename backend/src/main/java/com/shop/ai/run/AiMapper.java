@@ -75,6 +75,9 @@ public interface AiMapper {
 
     List<Long> findExpired(@Param("now") LocalDateTime now);
 
+    /** 화면에 보일 자식: 도우미, 상태, 질문, 답, 시각, 그 자식의 모델 호출이 쓴 토큰과 비용(actualCostAmt) */
+    List<Run> findChildViews(@Param("parentId") long parentId);
+
     /** 만료를 늘린다. 자식 → 부모 순으로 잠근다: 끝맺음(finishParent)과 진행 표시(progress)도 같은 순서라 1분마다의 연장이 끝맺음과 서로 막지 않는다. 한 트랜잭션에서 부른다 */
     default void extend(Collection<Long> ids, LocalDateTime expiresAt) {
         extendChildren(ids, expiresAt);
