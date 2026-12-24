@@ -18,7 +18,7 @@ def il(s):
     p = html.escape(str(s)).split('`'); return ''.join(f'<code>{x.replace("_", "_<wbr>").replace(".", ".<wbr>")}</code>' if i % 2 else x for i, x in enumerate(p))
 def pn(p): return html.escape(p).replace('_', '_<wbr>')
 CSS = open(os.path.join(H, '..', 'prd', 'style.css'), encoding='utf-8').read()
-b = ('<h1>공통코드 (SYS_CODE) — AI 코드</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-24 · AI 결정 AI-75~AI-94 기준 · 시드 <code>V29__code_ai.sql</code></div>'
+b = ('<h1>공통코드 (SYS_CODE) — AI 코드</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-24 · AI 결정 AI-75~AI-95 기준 · 시드 <code>V29__code_ai.sql</code></div>'
      f'<div class="box">새 코드 그룹 {len(G)}개, 정책 그룹 1개, 값 {sum(map(len, G.values()))}개, 정책값 {len(POLICY)}개. 기존 그룹에 더한 값 {sum(map(len, ADDED.values()))}개. 다시 쓰는 그룹: 판매 채널, 관리자 권한 동작, 행위자 유형.<br>'
      f'그룹 번호 {AI_FIRST_G}~{max(GID.values())} (자리 {AI_LAST_G}까지), 값 번호 {AI_FIRST_C}~{max(CODEID.values())} (자리 {AI_LAST_C}까지).</div>')
 TH = '<table style="table-layout:fixed"><colgroup><col style="width:9%"><col style="width:26%"><col style="width:20%"><col style="width:22%"><col style="width:23%"></colgroup><tr><th>CODE_ID (코드 ID)</th><th>코드</th><th>한글 이름</th><th>영문 이름</th><th>설명</th></tr>'

@@ -1,5 +1,5 @@
 # AI 공통 테이블·컬럼 정의 (운영 기반 묶음의 "AI" 부, 접두어 SYS_AI_). 2번 세션.
-# 근거: AI 결정 AI-1~AI-27, AI-75~AI-91 (원문 tools/pdfgen/ai/decision.txt), 명명 NS-116 A.
+# 근거: AI 결정 AI-1~AI-27, AI-75~AI-95 (원문 tools/pdfgen/ai/decision.txt), 명명 NS-116 A.
 # 2026-12-24 사용자 승인: 설정 버전 38, 대화 24, 실행 39, 모델 호출 27, 도구 호출 29칸 (전체 157칸). 칸이나 제약을 바꾸려면 다시 승인을 받는다.
 # 모든 AI 테이블은 공통 컬럼을 포함해 20~40칸이어야 한다 (사용자 지시 2026-12-22, 예외 없음). 끝의 검사가 지킨다.
 # DDL은 V28__sys_ai.sql (ddl/model.py TAIL). 기존 V1~V27은 바꾸지 않는다.
@@ -516,7 +516,9 @@ POLICY = [
  ('TEST_DAILY_COST_LIMIT', '시험 몫 하루 비용 한도', 'Test Daily Cost Limit', '2', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '가상 고객 시험이 하루에 쓸 수 있는 비용'),
  ('CONTENT_RETENTION_PERIOD', '질문·답 본문 보관 기간', 'Content Retention Period', '30', 'DAY', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 질문·답 본문과 내용 해시를 비운다'),
  ('RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '12', 'MONTH', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 실행과 딸린 호출 기록을 지운다'),
+ ('RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '30', 'SECOND', 'INTEGER', 'AI-95 B', '실시간 실행이 접수된 뒤 차례를 기다리는 최대 시간. 넘으면 모델을 부르지 않고 시간 초과 실패로 끝내고 예약한 비용을 돌려준다. 뒤에서 도는 실행과 가상 고객에는 쓰지 않는다. 허용 범위는 [제안]'),
 ]
+POLICY_LATE = ['RUN_QUEUE_WAIT_LIMIT']  # 번호를 매긴 뒤 더한 정책값: 먼저 매긴 번호를 지키려고 맨 끝 번호를 받는다
 # 다른 부의 그룹에 더하는 값: 원래 그룹 번호를 쓰고 값 번호만 이 블록에서 받는다
 ADDED = {'POLICY_UNIT': vals(('USD', '달러', 'US Dollar', 'AI 비용. 업체가 달러로 청구한다 (AI-88 A)')),
          'PII_RETENTION_REASON': vals(('AI_CONTENT', 'AI 질문·답', 'AI Question and Answer', 'AI 실행 접수일부터 정책값 AI_POLICY.CONTENT_RETENTION_PERIOD (AI-80 A)'))}
@@ -532,8 +534,9 @@ assert list(GROUP_NM) == list(G)
 GID = {g: AI_FIRST_G + i for i, g in enumerate(list(G) + ['AI_POLICY'])}
 _n = iter(range(AI_FIRST_C, AI_LAST_C + 1))
 CODEID = {(g, v[0]): next(_n) for g in G for v in G[g]}
-CODEID.update({('AI_POLICY', r[0]): next(_n) for r in POLICY})
+CODEID.update({('AI_POLICY', r[0]): next(_n) for r in POLICY if r[0] not in POLICY_LATE})
 CODEID.update({(g, v[0]): next(_n) for g in ADDED for v in ADDED[g]})
+CODEID.update({('AI_POLICY', k): next(_n) for k in POLICY_LATE})
 assert max(GID.values()) <= AI_LAST_G
 
 CONFIRM = [
