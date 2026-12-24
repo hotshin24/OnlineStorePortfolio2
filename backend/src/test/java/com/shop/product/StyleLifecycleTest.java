@@ -233,6 +233,7 @@ class StyleLifecycleTest {
     @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
     @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', textBlock = """
             스타일 판매 종료 | UPDATE PRD_STYLE SET SALE_END_AT = '2026-11-20 21:59:00' WHERE STYLE_ID = 1
+            스타일이 먼저 끝남 (컬러 종료일은 뒤) | UPDATE PRD_STYLE s JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID SET s.SALE_END_AT = '2026-11-20 21:59:00', c.SALE_END_AT = '2026-12-31 00:00:00' WHERE c.STYLE_COLOR_ID = 1
             컬러를 내림 | UPDATE PRD_STYLE_COLOR SET DISPLAY_END_AT = '2026-11-20 21:59:00' WHERE STYLE_COLOR_ID = 1
             다른 스타일의 가격 행 | UPDATE ORD_ORDER_ITEM SET PRICE_HIST_ID = 3 WHERE ORDER_ITEM_ID = 5
             다른 스타일의 고시 버전 | UPDATE ORD_ORDER_ITEM SET STYLE_DISPLAY_CONTENT_HIST_ID = 16 WHERE ORDER_ITEM_ID = 5
@@ -242,7 +243,7 @@ class StyleLifecycleTest {
         LocalDateTime now = LocalDateTime.of(2026, 11, 20, 22, 0);
         LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
         productOrders.requirePayable(orderPayments.lines(4), orderedAt, now);   // 고치기 전에는 통과
-        assertThat(jdbc.update(sql)).isEqualTo(1);
+        assertThat(jdbc.update(sql)).isPositive();
         assertError(() -> productOrders.requirePayable(orderPayments.lines(4), orderedAt, now), ErrorCode.PRODUCT_NOT_ORDERABLE);
     }
 

@@ -93,7 +93,7 @@ public class ProductOrderService {
         if (k.styleFirstDisplayedAt == null || k.colorFirstDisplayedAt == null) return false;
         if (k.colorDisplayEndAt != null && !now.isBefore(k.colorDisplayEndAt)) return false;
         return "ON_SALE".equals(ProductQueryService.state(now, ProductQueryService.worst(k.styleSaleStatusCd, k.colorSaleStatusCd, k.skuSaleStatusCd),
-                first(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt), first(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt)));
+                SalePeriod.start(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt), SalePeriod.end(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt)));
     }
 
     private static BusinessException notPayable(String message, List<Long> skuIds) {
