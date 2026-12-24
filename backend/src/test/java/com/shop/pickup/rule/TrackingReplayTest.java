@@ -32,6 +32,8 @@ class TrackingReplayTest {
         Event moving = ev("m", 3, null, IN_TRANSIT), arrived = ev("d", 5, null, ARRIVED);
         assertThat(TrackingReplay.decide(ISSUED, List.of(moving))).isEqualTo(new Outcome(ISSUED, true, null));
         assertThat(TrackingReplay.decide(ISSUED, List.of(moving, arrived))).isEqualTo(new Outcome(ISSUED, true, null));
+        assertThat(TrackingReplay.decide(ISSUED, List.of(ev("l", 5, null, LOST)))).isEqualTo(new Outcome(ISSUED, true, null));
+        assertThat(TrackingReplay.decide(ISSUED, List.of(PICK, ev("l", 5, null, LOST)))).isEqualTo(new Outcome(LOST, false, T0));
         assertThat(TrackingReplay.decide(ISSUED, List.of(moving, arrived, PICK))).isEqualTo(new Outcome(ARRIVED, false, T0));
     }
 
