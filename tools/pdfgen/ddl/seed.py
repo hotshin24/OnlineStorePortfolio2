@@ -13,6 +13,11 @@ _spec.loader.exec_module(TD)
 _pspec = importlib.util.spec_from_file_location('prd_data_seed2', os.path.join(os.path.dirname(HERE), 'prd', 'data.py'))
 _pd = importlib.util.module_from_spec(_pspec); _pspec.loader.exec_module(_pd)
 
+TAIL_FILE = 'V30__seed_ai.sql'  # V13을 만든 뒤에 더한 행. 기존 V13을 바꾸지 않게 따로 둔다 (2026-12-24 AI)
+HAND_FILE = 'V31__sys_ai_batch_events.sql'  # 손으로 쓴 파일. 작업 행을 프로시저·이벤트와 함께 넣는다. 아래 행의 INSERT 문장이 그대로 있어야 한다 (hand_check)
+HAND_SEED = {'SYS_BATCH_JOB': lambda r: r['JOB_CD'] == 'SYS_AI_RETENTION_PURGE'}
+TAIL_SEED = {'SYS_ADMIN_PERMISSION': lambda r: r['MENU_CD'] == 'SYS_AI',
+             'SYS_ADMIN_ROLE_PERMISSION': lambda r: r['ADMIN_PERMISSION_ID'] == 66}
 FILE = 'V13__seed.sql'  # 배치를 V3(IM-72 A), 시스템 2개를 V4(IM-116 A·IM-118 A)에 더해 V12는 역방향 FK
 # (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
 SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
@@ -111,9 +116,30 @@ def match_sql(t, row):
     return f"SELECT '{t['t']}', {lit(row.get(cs[0][0]), cs[0][2])}, COUNT(*) FROM {t['t']} WHERE {cond};"
 
 
+def hand_check(sql):
+    """손으로 쓴 V31에 HAND_SEED 행의 INSERT가 그대로 있는지 보고 행 수를 돌려준다"""
+    n = 0
+    for t, rows, _d in seed_rows(TD.build()[0])[0]:
+        for r in rows:
+            if t['t'] in HAND_SEED and HAND_SEED[t['t']](r): assert insert(t, r) in sql, '작업 행이 rows.py와 다름:\n' + insert(t, r); n += 1
+    return n
+
+
+def build_tail():
+    """V30: TAIL_SEED에 걸린 행만"""
+    seeds, _ = seed_rows(TD.build()[0])
+    out, n = ['-- 기준 데이터 시드 추가 (AI, 2026-12-24): 메뉴 권한은 최고 관리자에게만 (구현 IM-1004 A). 생성기 tools/pdfgen/ddl/seed.py 출력이라 직접 고치지 않는다.',
+              '-- 보관 정리 작업 행은 프로시저·이벤트와 함께 V31에 있다.', 'SET NAMES utf8mb4;', ''], 0
+    for t, rows, _d in seeds:
+        rs = [r for r in rows if t['t'] in TAIL_SEED and TAIL_SEED[t['t']](r)]
+        if rs: out += [f'-- {t["t"]} {len(rs)}행'] + [insert(t, r) for r in rs] + ['']; n += len(rs)
+    return '\n'.join(out), n
+
+
 def build():
     data, warn = TD.build()
     seeds, _ = seed_rows(data)
+    seeds = [(t, [r for r in rows if not any(t['t'] in S and S[t['t']](r) for S in (TAIL_SEED, HAND_SEED))], d) for t, rows, d in seeds]
     out = ['-- 기준 데이터 시드 (구현 결정 IM-27 B, IM-28 A, IM-29 A). 생성기 tools/pdfgen/ddl/seed.py 출력이라 직접 고치지 않는다.',
            '-- 행은 테스트 데이터(tools/pdfgen/testdata/rows.py)와 같다. 정식 배포 전까지 다시 만들어 덮어쓴다(IM-4 A).', 'SET NAMES utf8mb4;', '']
     n = 0
@@ -129,3 +155,4 @@ if __name__ == '__main__':
     p = os.path.join(sys.argv[1], FILE)
     open(p, 'w', encoding='utf-8').write(sql)
     print(f'{FILE}: {n}행 → {p}')
+    sql, n = build_tail(); p = os.path.join(sys.argv[1], TAIL_FILE); open(p, 'w', encoding='utf-8').write(sql); print(f'{TAIL_FILE}: {n}행 → {p}')

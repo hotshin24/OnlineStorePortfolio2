@@ -1,0 +1,37 @@
+---
+title: 운영 기반 묶음 · AI (SYS_AI_) 관계 요약
+---
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/aidb/erd_ai.py (2026-12-24). 컬럼 없이 테이블과 관계만 그렸다. AI 공통 테이블 5개(2026-12-24 확정, AI-75~AI-94). 자기 자신을 가리키는 선은 자식 실행 → 부모 실행, 재시도 → 원래 호출이다.
+%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)
+erDiagram
+    %% ---- 설정
+    SYS_AI_AGENT_VERSION["SYS_AI_AGENT_VERSION AI 에이전트 설정 버전"] {
+    }
+    %% ---- 대화·실행
+    SYS_AI_CONVERSATION["SYS_AI_CONVERSATION AI 대화"] {
+    }
+    SYS_AI_RUN["SYS_AI_RUN AI 실행"] {
+    }
+    %% ---- 호출
+    SYS_AI_MODEL_CALL["SYS_AI_MODEL_CALL AI 모델 호출"] {
+    }
+    SYS_AI_TOOL_CALL["SYS_AI_TOOL_CALL AI 도구 호출"] {
+    }
+    %% ---- 다른 도메인
+    MBR_MEMBER["MBR_MEMBER (회원 도메인)"] {
+    }
+    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음)"] {
+    }
+    %% ---- 관계
+    SYS_ADMIN_USER |o--o{ SYS_AI_AGENT_VERSION : "USE_STARTED_BY_ADMIN_USER_ID"
+    MBR_MEMBER |o--o{ SYS_AI_CONVERSATION : "MEMBER_ID"
+    SYS_ADMIN_USER |o--o{ SYS_AI_CONVERSATION : "ADMIN_USER_ID"
+    SYS_AI_CONVERSATION |o--o{ SYS_AI_RUN : "AI_CONVERSATION_ID"
+    SYS_AI_AGENT_VERSION ||--o{ SYS_AI_RUN : "AI_AGENT_VERSION_ID"
+    MBR_MEMBER |o--o{ SYS_AI_RUN : "MEMBER_ID"
+    SYS_ADMIN_USER |o--o{ SYS_AI_RUN : "ADMIN_USER_ID"
+    SYS_AI_RUN ||--o{ SYS_AI_MODEL_CALL : "AI_RUN_ID"
+    SYS_AI_RUN ||--o{ SYS_AI_TOOL_CALL : "AI_RUN_ID"
+    SYS_AI_RUN |o--o{ SYS_AI_RUN : "PARENT_AI_RUN_ID"
+    SYS_AI_MODEL_CALL |o--o{ SYS_AI_MODEL_CALL : "RETRY_OF_AI_MODEL_CALL_ID"
+    SYS_AI_MODEL_CALL |o--o{ SYS_AI_TOOL_CALL : "AI_MODEL_CALL_ID"

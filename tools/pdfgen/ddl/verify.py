@@ -173,6 +173,11 @@ def main():
     files = list(files) + [(SEED.FILE, seed_sql)]
     _cg, _cc, _ = CODES.collect()
     files += list(CODES.files(_cg, _cc).items())  # V14~V17(프로시저·이벤트)은 손으로 쓴 파일이라 넣지 않는다
+    files += list(CODES.ai_files(_cg).items())  # AI 공통코드 V29
+    _cg = CODES.ai_collect(_cg)[3]
+    tail_sql, ntail = SEED.build_tail(); files.append((SEED.TAIL_FILE, tail_sql)); nseed += ntail
+    hand_sql = open(os.path.join(ROOT, 'db', 'migration', SEED.HAND_FILE), encoding='utf-8').read(); nseed += SEED.hand_check(hand_sql); files.append((SEED.HAND_FILE, hand_sql))  # 손으로 쓴 V31: 작업 행 때문에 넣는다(프로시저는 여기서 부르지 않음)
+    files.sort(key=lambda f: int(re.match(r'V(\d+)', f[0]).group(1)))
     differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
         p = os.path.join(ROOT, 'db', 'migration', name)
@@ -206,7 +211,7 @@ def main():
         fail += bool(err)
         out, err = m.run('\n'.join(match))
         diff = [l for l in out.splitlines() if not l.endswith('\t1')]
-        print(f'   시드 행 {len(match)}개 (V13 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
+        print(f'   시드 행 {len(match)}개 (V13·V30·V31 {nseed}행) 중 테스트 행과 다른 행 {len(diff)}' + (f', 오류 {len(err)}' if err else ''))
         for l in diff[:10]: print('   ', l)
         fail += bool(diff or err or len(match) != nseed)
         # ③ 고아 행

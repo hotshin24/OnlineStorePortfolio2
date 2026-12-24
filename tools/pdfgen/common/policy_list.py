@@ -1,5 +1,5 @@
 """정책값 목록 PDF (2026-12-16 사용자 지시 "정책값만 따로 모아서 pdf 만들어놔", 공통코드 CM-56 A 허용 범위 확인 때).
-도메인 공통코드 생성기를 차례로 돌려 정책 그룹 11개의 모든 값을 읽고(ddl/codes.py policies), 값·단위·형식·허용 범위·화면 수정·차수·근거를 한 표에 모은다.
+도메인 공통코드 생성기를 차례로 돌려 정책 그룹 12개의 모든 값을 읽고(ddl/codes.py policies, AI는 policies_ai), 값·단위·형식·허용 범위·화면 수정·차수·근거를 한 표에 모은다.
 사용: python3 tools/pdfgen/common/policy_list.py <출력.html>  → 같은 이름의 .pdf (WebKit 출력, util/wkpdf.swift)"""
 import os, sys, html, re, subprocess, tempfile, datetime
 HERE = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(HERE)
@@ -7,10 +7,10 @@ sys.path.insert(0, os.path.join(R, 'ddl'))
 import codes as CD
 OUT = sys.argv[1]
 G = CD.generators(tempfile.mkdtemp(prefix='policy_list_'))
-GROUPS = CD.policies(G)
+GROUPS = CD.policies(G) + [CD.policies_ai()]
 UNIT = {'MINUTE': '분', 'HOUR': '시간', 'DAY': '일', 'MONTH': '개월', 'YEAR': '년', 'SECOND': '초', 'COUNT': '회', 'PIECE': '개', 'PERCENT': '%', 'KRW': '원',
-        'TIME_OF_DAY': '시각', 'MULTIPLE': '배', 'MEGABYTE': 'MB'}
-ORDER = ['MEMBER_POLICY', 'PRODUCT_POLICY', 'ORDER_POLICY', 'PAYMENT_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY', 'ADMIN_POLICY', 'SYSTEM_POLICY', 'BATCH_POLICY', 'NOTIFICATION_POLICY', 'STAT_POLICY']
+        'TIME_OF_DAY': '시각', 'MULTIPLE': '배', 'MEGABYTE': 'MB', 'USD': '달러'}
+ORDER = ['MEMBER_POLICY', 'PRODUCT_POLICY', 'ORDER_POLICY', 'PAYMENT_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY', 'ADMIN_POLICY', 'SYSTEM_POLICY', 'BATCH_POLICY', 'NOTIFICATION_POLICY', 'STAT_POLICY', 'AI_POLICY']
 GROUPS.sort(key=lambda g: ORDER.index(g['gc']))
 def e(s): return html.escape(str(s or ''))
 def code(s): return f'<code>{e(s)}</code>' if s else ''
@@ -27,7 +27,7 @@ h = ['<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>정책�
      'th { background: #e8eef5; font-weight: 400; } tr { break-inside: avoid; } .n { text-align: right; } .c { text-align: center; } .lock { background: #fbeaea; } .undec { color: #999; }',
      '.box { border: 1px solid #c9d6e4; background: #f5f8fb; padding: 5px 8px; margin: 6px 0; line-height: 1.5; } .p2 { color: #2856a3; } .p3 { color: #8a5a2b; } .p4 { color: #6a3d9a; }',
      '</style></head><body>',
-     f'<h1>정책값 목록 (공통코드 정책 그룹 11개)</h1><div class="meta">기준일 {today} · 정책 그룹 {len(GROUPS)}개, 정책값 {n_all}개 (1차 {n_p1}, 값 [미정] {n_undec}) · 허용 범위가 있는 값 {n_rng}개 · 화면 수정 불가 {n_lock}개 · 1차 공통코드 시드에 든 값 {n_seed}개</div>',
+     f'<h1>정책값 목록 (공통코드 정책 그룹 12개)</h1><div class="meta">기준일 {today} · 정책 그룹 {len(GROUPS)}개, 정책값 {n_all}개 (1차 {n_p1}, 값 [미정] {n_undec}) · 허용 범위가 있는 값 {n_rng}개 · 화면 수정 불가 {n_lock}개 · 1차 공통코드 시드에 든 값 {n_seed}개</div>',
      '<div class="box">· 정책값은 공통코드 정책 그룹(<code>{도메인}_POLICY</code>)의 값 행이다: <code>ATTR1_VAL</code> 값, <code>ATTR2_VAL</code> 단위, <code>ATTR3_VAL</code> 형식, <code>ATTR4_VAL</code>·<code>ATTR5_VAL</code> 허용 최소·최대 (공통코드 CM-15 A~CM-17 A).<br>'
      '· 허용 범위는 공통코드 CM-56 A로 정한 표(<code>tools/pdfgen/util/policy_range.py</code>)이고, 앱은 기동할 때와 관리자가 저장할 때 같은 범위로 막는다 (구현 IM-569 A, IM-572 A).<br>'
      '· 화면 수정 N(붉은 행): 삭제에 쓰는 보관 기간, 업무 CHECK에 같은 숫자가 든 값, 웹훅 중복 방지 규칙 버전, 1차에 앱이 읽지 않는 값, 고시 개정 시행일은 Flyway로만 바꾼다 (공통코드 CM-19 A, 구현 IM-571 B, IM-965 A, IM-992 A).<br>'

@@ -47,6 +47,8 @@ _spec = importlib.util.spec_from_file_location('erd_stl', os.path.join(HERE, '..
 STL = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(STL)
 _spec = importlib.util.spec_from_file_location('erd_sou', os.path.join(HERE, '..', 'sou', 'erd_sou.py'))  # 생산·소싱 (2026-12-12 WC-201~WC-265)
 SOU = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(SOU)
+_spec = importlib.util.spec_from_file_location('erd_ai', os.path.join(HERE, '..', 'aidb', 'erd_ai.py'))  # AI (2026-12-24 AI-75~AI-94)
+AID = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(AID)
 
 TODAY = date.today().isoformat()
 BY = {t['t']: t for t in T}
@@ -342,6 +344,7 @@ def drawio():
             + diagram('stat-summary', '운영 기반 · 통계 (SYS_STAT_) 관계 요약', STD.summary_cells(), 1000, 300)  # 기존 쪽 번호를 지키려고 끝에 (2026-12-10)
             + diagram('stl-summary', '공급·정산 · 정산 (SCM_SETTLEMENT_) 관계 요약', STL.summary_cells(), 1700, 1150)  # 끝에 (2026-12-12)
             + diagram('sou-summary', '공급·정산 · 생산·소싱 (SCM_) 관계 요약', SOU.summary_cells(), 2900, 1250)  # 끝에 (2026-12-12)
+            + diagram('ai-summary', '운영 기반 · AI (SYS_AI_) 관계 요약', AID.summary_cells(), 1400, 900)  # 끝에 (2026-12-24)
             + '</mxfile>\n')
 
 if __name__ == '__main__':
@@ -391,6 +394,7 @@ if __name__ == '__main__':
     open(p20, 'w', encoding='utf-8').write(STL.mmd_summary())
     p21 = os.path.join(ROOT, 'docs', 'mmd', '공급정산_생산소싱_관계요약.mmd')
     open(p21, 'w', encoding='utf-8').write(SOU.mmd_summary())
+    open(os.path.join(ROOT, 'docs', 'mmd', '운영기반_AI_관계요약.mmd'), 'w', encoding='utf-8').write(AID.mmd_summary())
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')

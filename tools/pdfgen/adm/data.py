@@ -493,9 +493,11 @@ LATE_ACTIONS = [('INV_STOCK', _A),  # 실사 조정·관리자 정정·이동 �
                 ('ORD_ORDER', _W)]  # 주문 보류 걸기·해제, 출고 요청 뒤 배송지 변경 (AD-50 A, 2026-12-13). 반품 확인은 (DLV_SHIPMENT, WRITE) + 담당 창고 (AD-51 A)
 assert all(m in _mn and x not in _mn[m] and x in {y[0] for y in CODES['PERMISSION_ACTION_CD']} for m, x in LATE_ACTIONS)
 # AD-54 A (2026-12-19): 메뉴 목록 뒤에 더한 메뉴. 권한 ID는 늦게 더한 동작 뒤에 이어 매기고(권한 59·60번), 최고 관리자에게만 준다(반영 해석). MENUS 튜플은 그대로 둔다.
+# 2026-12-24 AI 메뉴 SYS_AI(구현 IM-1004 A)는 V13을 바꾸지 않고 V30에 넣는다 (ddl/seed.py TAIL_SEED)
 LATE_MENUS = [('PAY_PG_SETTING', 'PG 라우팅·카드사 계약', '없음', (_R, _W)),  # PG 라우팅·카드사 계약·코드 대응 행 등록 (결제 PG 선택 조)
               ('MBR_REQUEST', '고객 요청 처리', '없음', (_R, _W)),  # 모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 회원 상세의 단추 (AD-55 A, 구현 IM-882 A)
-              ('SYS_PII_BREACH', '개인정보 유출 대응', '없음', (_R, _W, _A))]  # 사고 등록·통지 대상·단계 기록은 개인정보 보호 담당, 발송(승인)은 최고 관리자 (시스템 SY-44 A, 구현 IM-899 A)  # 모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 회원 상세의 단추 (AD-55 A, 구현 IM-882 A)
+              ('SYS_PII_BREACH', '개인정보 유출 대응', '없음', (_R, _W, _A)),
+              ('SYS_AI', 'AI 사용량·시험 결과·설계 문서', '없음', (_R,))]  # 사고 등록·통지 대상·단계 기록은 개인정보 보호 담당, 발송(승인)은 최고 관리자 (시스템 SY-44 A, 구현 IM-899 A)  # 모든 기기 로그아웃·탈퇴 대리 접수·광고 수신 대리 거부, 회원 상세의 단추 (AD-55 A, 구현 IM-882 A)
 assert not {m for m, *_x in LATE_MENUS} & set(_mn)
 MENU_ACTIONS = {m: tuple(a) + tuple(x for mm, x in LATE_ACTIONS if mm == m) for m, a in _mn.items()}
 MENU_ACTIONS.update({m: tuple(a) for m, _n, _s, a in LATE_MENUS})

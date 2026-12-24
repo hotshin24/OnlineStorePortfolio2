@@ -504,3 +504,40 @@ for _t in T:
     _n = sum(len(c) for _g, c in _t['cols']) + 6 + (4 if _t['pii'] else 0)
     assert 20 <= _n <= 40, (_t['t'], _n, 'AI 테이블은 전체 컬럼 20~40개')
 DDL_BASIS = 'AI 결정 AI-75~AI-91, 명명 NS-116 A, 2026-12-24 사용자 승인 (157칸)'
+
+# ---- 정책값 (AI-83 A 묶음, AI-80 A). 하루 금액은 2026-12-24에 확정한 처음 값이고 시험 뒤 조정한다
+# (키, 한글, 영문, 값, 단위, 형식, 근거, 설명)
+POLICY = [
+ ('MEMBER_DAILY_RUN_LIMIT', '회원 하루 실행 횟수', 'Member Daily Run Limit', '30', 'COUNT', 'INTEGER', 'AI-83 A', '회원 한 사람이 하루에 시작할 수 있는 AI 실행 수. 접수할 때 확인한다. 허용 범위는 [제안]'),
+ ('ADMIN_DAILY_RUN_LIMIT', '관리자 하루 실행 횟수', 'Administrator Daily Run Limit', '100', 'COUNT', 'INTEGER', 'AI-83 A', '관리자 한 사람이 하루에 시작할 수 있는 AI 실행 수. 접수할 때 확인한다. 허용 범위는 [제안]'),
+ ('DAILY_COST_LIMIT', '하루 전체 비용 한도', 'Daily Total Cost Limit', '10', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '하루에 쓸 수 있는 AI 비용 전체. 끝난 실행의 실제 비용과 진행 중인 실행의 예상 비용을 더해 확인한다'),
+ ('CUSTOMER_DAILY_COST_LIMIT', '고객 몫 하루 비용 한도', 'Customer Daily Cost Limit', '4', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '고객용 에이전트가 하루에 쓸 수 있는 비용'),
+ ('ADMIN_DAILY_COST_LIMIT', '관리자 몫 하루 비용 한도', 'Administrator Daily Cost Limit', '4', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '관리자용 에이전트가 하루에 쓸 수 있는 비용'),
+ ('TEST_DAILY_COST_LIMIT', '시험 몫 하루 비용 한도', 'Test Daily Cost Limit', '2', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '가상 고객 시험이 하루에 쓸 수 있는 비용'),
+ ('CONTENT_RETENTION_PERIOD', '질문·답 본문 보관 기간', 'Content Retention Period', '30', 'DAY', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 질문·답 본문과 내용 해시를 비운다'),
+ ('RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '12', 'MONTH', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 실행과 딸린 호출 기록을 지운다'),
+]
+# 다른 부의 그룹에 더하는 값: 원래 그룹 번호를 쓰고 값 번호만 이 블록에서 받는다
+ADDED = {'POLICY_UNIT': vals(('USD', '달러', 'US Dollar', 'AI 비용. 업체가 달러로 청구한다 (AI-88 A)')),
+         'PII_RETENTION_REASON': vals(('AI_CONTENT', 'AI 질문·답', 'AI Question and Answer', 'AI 실행 접수일부터 정책값 AI_POLICY.CONTENT_RETENTION_PERIOD (AI-80 A)'))}
+# ---- 공통코드 번호: 회원 V9 블록(그룹 1942, 값 104760까지) 다음. 그룹 자리 1980까지, 값 자리 104960까지. 더할 때는 끝에 더해 기존 번호를 지킨다
+AI_FIRST_G, AI_LAST_G, AI_FIRST_C, AI_LAST_C = 1943, 1980, 104761, 104960
+GROUP_NM = {'AI_AGENT': ('AI 에이전트', 'AI Agent'), 'AI_AGENT_VERSION_STATUS': ('AI 에이전트 버전 상태', 'AI Agent Version Status'), 'AI_USER_TYPE': ('AI 이용자 유형', 'AI User Type'),
+ 'AI_BUDGET_TYPE': ('AI 비용 몫', 'AI Budget Type'), 'AI_CONVERSATION_STATUS': ('AI 대화 상태', 'AI Conversation Status'), 'AI_CONVERSATION_CLOSE_REASON': ('AI 대화 종료 사유', 'AI Conversation Close Reason'),
+ 'AI_RUN_STATUS': ('AI 실행 상태', 'AI Run Status'), 'AI_RUN_FAILURE_REASON': ('AI 실행 실패 사유', 'AI Run Failure Reason'), 'AI_MODEL_CALL_STATUS': ('AI 모델 호출 상태', 'AI Model Call Status'),
+ 'AI_MODEL_STOP_REASON': ('AI 모델 종료 사유', 'AI Model Stop Reason'), 'AI_MODEL_CALL_FAILURE_REASON': ('AI 모델 호출 실패 사유', 'AI Model Call Failure Reason'), 'AI_TOOL_CALL_STATUS': ('AI 도구 호출 상태', 'AI Tool Call Status'),
+ 'AI_TOOL_REJECTION_REASON': ('AI 도구 거절 사유', 'AI Tool Rejection Reason'), 'AI_TOOL_CALL_FAILURE_REASON': ('AI 도구 호출 실패 사유', 'AI Tool Call Failure Reason'), 'AI_EXECUTION_LEVEL': ('AI 도구 실행 수준', 'AI Execution Level'),
+ 'AI_MODEL_VENDOR': ('AI 모델 업체', 'AI Model Vendor')}
+assert list(GROUP_NM) == list(G)
+GID = {g: AI_FIRST_G + i for i, g in enumerate(list(G) + ['AI_POLICY'])}
+_n = iter(range(AI_FIRST_C, AI_LAST_C + 1))
+CODEID = {(g, v[0]): next(_n) for g in G for v in G[g]}
+CODEID.update({('AI_POLICY', r[0]): next(_n) for r in POLICY})
+CODEID.update({(g, v[0]): next(_n) for g in ADDED for v in ADDED[g]})
+assert max(GID.values()) <= AI_LAST_G
+
+CONFIRM = [
+ ('탈퇴 회원 본문 비우기', '회원 탈퇴가 확정되면 본문을 바로 비우고 회원 연결을 끊는 일은 탈퇴 확정 앱 배치에 넣는다. 30일·1년 정리는 V31의 DB 이벤트가 한다 (AI-80 A)', '실행, 대화'),
+ ('동시 중복 요청 시험', '같은 요청 키 두 번, 같은 단계 두 번이 동시에 올 때 하나만 남는지 구현 뒤 시험한다 (AI-77 B, AI-90 B)', '실행, 모델 호출'),
+ ('제안·승인 테이블', '이번 범위에서는 만들지 않는다. 사람이 기존 화면에서 직접 저장한다 (AI-79 A). 28일 이후 다시 정한다', '-'),
+]

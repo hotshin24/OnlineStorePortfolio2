@@ -92,7 +92,7 @@ SKIP_COLS = {('MBR_DELIVERY_ADDRESS', 'SIGUNGU_CD'),  # 시군구는 법정동 �
 # 컬럼이 없는 1차 그룹 (JSON 안의 값, 앱 판단, 공통코드 자체 참조)
 NOCOL = {'CARE_SYMBOL', 'MEASUREMENT_PART', 'FIBER', 'SALE_SUSPENSION_REASON', 'TOP_SIZE', 'BOTTOM_SIZE', 'WAIST_SIZE', 'SHOE_SIZE', 'FREE_SIZE', 'POLICY_UNIT', 'ATTR_VALUE_TYPE',
          'DATA_CHANGE_TARGET', 'DATA_CHANGE_RECORD_MODE', 'OWNER_DOMAIN', 'PREFERENCE_DIMENSION'} - {'PREFERENCE_DIMENSION'}
-POLICY = ['MEMBER_POLICY', 'PRODUCT_POLICY', 'ORDER_POLICY', 'PAYMENT_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY', 'ADMIN_POLICY', 'SYSTEM_POLICY', 'BATCH_POLICY', 'NOTIFICATION_POLICY', 'STAT_POLICY']
+POLICY = ['MEMBER_POLICY', 'PRODUCT_POLICY', 'ORDER_POLICY', 'PAYMENT_POLICY', 'DELIVERY_POLICY', 'STOCK_POLICY', 'ADMIN_POLICY', 'SYSTEM_POLICY', 'BATCH_POLICY', 'NOTIFICATION_POLICY', 'STAT_POLICY', 'AI_POLICY']
 POLICY_ATTR = [('정책값', 'TEXT', None), ('단위', 'CODE', 'POLICY_UNIT'), ('값 형식', 'CODE', 'ATTR_VALUE_TYPE'), ('허용 최소', 'TEXT', None), ('허용 최대', 'TEXT', None)]
 
 
@@ -370,8 +370,65 @@ def files(groups, cols):
     return out
 
 
+# ---- AI 공통코드 V29 (2026-12-24). 기존 V18~V25·V27을 바꾸지 않도록 따로 만든다. 그룹·값·번호의 원본은 aidb/data.py
+AI_FILE = 'V29__code_ai.sql'
+def policies_ai():
+    """정책값 목록 PDF용 (policies()와 같은 모양)"""
+    import importlib.util as u
+    sp = u.spec_from_file_location('aidb_policy', os.path.join(R, 'aidb', 'data.py')); m = u.module_from_spec(sp); sp.loader.exec_module(m); out = []
+    for k, ko, en, val, unit, ty, basis, desc in m.POLICY:
+        a, b = PR.rng('AI_POLICY', k)
+        out.append(dict(id=m.CODEID[('AI_POLICY', k)], cd=k, ko=ko, en=en, val=val, unit=unit, type=ty, min=str(a), max=str(b), desc=desc + '.', basis=basis, uses=['SYS_AI_RUN'], phase='1차', edit=PR.edit_yn('AI_POLICY', k), seed=True))
+    return dict(gid=m.GID['AI_POLICY'], gc='AI_POLICY', ko='AI 정책 기준값', en='AI Policy Threshold', own='SYS', vals=out)
+def ai_collect(groups):
+    """(새 그룹, 다른 그룹에 더하는 값, 사용 컬럼). groups는 collect()의 그룹 목록"""
+    import importlib.util as u
+    sp = u.spec_from_file_location('aidb_codes', os.path.join(R, 'aidb', 'data.py')); m = u.module_from_spec(sp); sp.loader.exec_module(m)
+    have = {g['gc']: g for g in groups}
+    used = {v['id'] for g in groups for v in g['vals']}
+    assert not (set(m.G) | {'AI_POLICY'}) & set(have) and not set(m.GID.values()) & {g['gid'] for g in groups} and not set(m.CODEID.values()) & used
+    row = lambda g, v, attr=None, edit='Y': dict(id=m.CODEID[(g, v[0])], cd=v[0], ko=v[1], en=v[2], desc=cut(v[3], 500), attr=attr or [None] * 5, edit=edit)
+    new = [dict(gid=m.GID[g], gc=g, ko=m.GROUP_NM[g][0], en=m.GROUP_NM[g][1], own='SYS', attrs=[None] * 5, desc='', vals=[row(g, v) for v in m.G[g]]) for g in m.G]
+    pol = [row('AI_POLICY', (k, ko, en, f'{desc} ({basis}).' + PR.note('AI_POLICY', k)), [val, unit, ty] + [None if x == '' else str(x) for x in PR.rng('AI_POLICY', k)], PR.edit_yn('AI_POLICY', k))
+           for k, ko, en, val, unit, ty, basis, desc in m.POLICY]
+    new.append(dict(gid=m.GID['AI_POLICY'], gc='AI_POLICY', ko='AI 정책 기준값', en='AI Policy Threshold', own='SYS', attrs=POLICY_ATTR, desc='AI 실행 접수와 파기의 판단 기준값 (AI-80 A, AI-83 A)', vals=pol))
+    add = []
+    for g, vs in m.ADDED.items():
+        assert not {v[0] for v in vs} & {v['cd'] for v in have[g]['vals']}
+        add.append((have[g], len(have[g]['vals']), [row(g, v, edit='N' if g == 'PII_RETENTION_REASON' else 'Y') for v in vs]))
+    allg = {**have, **{g['gc']: g for g in new}}
+    merged = [dict(g, vals=g['vals'] + next((a[2] for a in add if a[0] is g), [])) for g in groups] + new
+    check(merged)  # 형식·길이·번호 중복·범위 (USD를 더한 단위 그룹 기준)
+    cols = []
+    for t in m.T:
+        cs = [c for _g, cc in t['cols'] for c in cc]
+        for c in cs:
+            g = m.GROUP_OF_TABLE.get((t['t'], c[0])) or m.GROUP_OF.get(c[0]) or m.REUSE.get(c[0])
+            if not g: continue
+            vs = {v[0] for v in m.CODES_BY_TABLE.get((t['t'], c[0]), m.CODES.get(c[0], []))}
+            cols.append((t['t'], c[0], g, 'Y' if vs == {v['cd'] for v in allg[g]['vals']} else 'N'))
+        if t['pii']: cols.append((t['t'], 'PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON', 'N'))
+        cols += [(t['t'], c, 'ACTOR_TYPE', 'Y') for c in ('CREATED_BY_TYPE_CD', 'UPDATED_BY_TYPE_CD')]
+    return new, add, cols, merged
+def ai_files(groups):
+    new, add, cols, merged = ai_collect(groups); by = "'SYSTEM', 'FLYWAY:V29'"; gid = {g['gc']: g['gid'] for g in merged}
+    VC = 'INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES'
+    vr = lambda g, k, v: '(' + ', '.join([str(v['id']), str(g['gid']), q(g['gc']), q(v['cd']), q(v['ko']), q(v['en']), q(v['desc'] or None), str(k * 10), q(v['edit'])] + [q(z) for z in v['attr']] + [by]) + ')'
+    o = [f'-- {AI_FILE}: AI 공통코드 그룹 {len(new)}개, 값 {sum(len(g["vals"]) for g in new)}개, 기존 그룹에 더하는 값 {sum(len(a[2]) for a in add)}개. 생성기 tools/pdfgen/ddl/codes.py 출력이라 직접 고치지 않는다.',
+         '-- 근거: AI 결정 AI-75~AI-91, 원본 tools/pdfgen/aidb/data.py. 기존 V18~V25·V27은 바꾸지 않는다.', 'SET NAMES utf8mb4;', '', '-- 기존 그룹에 더하는 값']
+    for g, n, vs in add: o += [VC, ',\n'.join(vr(g, n + k, v) for k, v in enumerate(vs, 1)) + ';']
+    o += ['', 'INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ' + ', '.join(f'ATTR{i}_NM, ATTR{i}_TYPE_CD, ATTR{i}_REF_GROUP_CD' for i in range(1, 6)) + ', CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES',
+          ',\n'.join('(' + ', '.join([str(g['gid']), q(g['gc']), q(g['ko']), q(g['en']), q('SYS')] + [q(z) for a in g['attrs'] for z in (a or (None, None, None))] + [q(g['desc'] or None), by]) + ')' for g in new) + ';', '']
+    for g in new: o += [f'-- {g["gc"]} {g["ko"]}', VC, ',\n'.join(vr(g, k, v) for k, v in enumerate(g['vals'], 1)) + ';']
+    o += ['', '-- 그룹을 쓰는 업무 컬럼 (CM-13 A). CHECK가 그룹의 값 전부와 같으면 Y. 실행 수준은 자동 실행을 DB가 막으므로 N (AI-4 B)',
+          'INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES',
+          ',\n'.join(f"({gid[c[2]]}, {q(c[0])}, {q(c[1])}, {q(c[3])}, {by})" for c in cols) + ';']
+    return {AI_FILE: '\n'.join(o) + '\n'}
+
+
 if __name__ == '__main__':
     groups, cols, _ = collect()
+    for fn, s in ai_files(groups).items(): open(os.path.join(sys.argv[1], fn), 'w', encoding='utf-8').write(s)
     for fn, s in files(groups, cols).items():
         open(os.path.join(sys.argv[1], fn), 'w', encoding='utf-8').write(s)
     print(f'그룹 {len(groups)}, 값 {sum(len(g["vals"]) for g in groups)}, 사용 컬럼 {len(cols)} (CHECK {sum(c[3] == "Y" for c in cols)})')

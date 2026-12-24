@@ -94,7 +94,7 @@ if __name__ == '__main__':
             b = f'<div class="{"np" if body else ""}"><div class="part">{html.escape(ko)}</div>{b}</div>'
         body.append(b)
     head = (f'<h1>공통코드 (SYS_CODE) — {name} 코드 (1차)</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS · 2026-12-20 · '
-            f'1차 코드 그룹 {len(stat["g"])}개 (다른 도메인 그룹 재사용 포함) · 1차 코드 값 {len(stat["c"])}개 (정책값 포함) · 1차 DB에 넣는 행(Flyway 공통코드 시드 V18~V25)만 싣는다. '
+            f'1차 코드 그룹 {len(stat["g"])}개 (다른 도메인 그룹 재사용 포함) · 1차 코드 값 {len(stat["c"])}개 (정책값 포함) · 1차 DB에 넣는 행(Flyway 공통코드 시드 V18~V25·V27·V29)만 싣는다. '
             f'관련 정보·검토 방법·확인 사항은 전체 문서(<code>{full}</code>)에 있다. 번호는 전체 문서와 같다.</div>')
     css = '.np{page-break-before:always;break-before:page} .part{color:#fff;background:#555;font-size:9pt;padding:2px 8px;margin:0 0 4px}'
     open(dst, 'w', encoding='utf-8').write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>공통코드 ' + name + ' (1차)</title>'
