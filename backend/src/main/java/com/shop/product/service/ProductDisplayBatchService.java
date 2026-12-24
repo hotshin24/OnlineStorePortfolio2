@@ -3,6 +3,7 @@ package com.shop.product.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
 import com.shop.product.mapper.ProductDisplayMapper;
@@ -77,9 +78,9 @@ public class ProductDisplayBatchService {
         });
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.prd-daily-check:0 10 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.prd-daily-check:0 10 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(CHECK_JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(CHECK_JOB, ctx -> checks.run(ctx, CHECK_JOB, "상품 매일 검증", RULES, mapper::countCheck, mapper::check, null));
+        return runner.runCheck(CHECK_JOB, ctx -> checks.run(ctx, CHECK_JOB, "상품 매일 검증", RULES, mapper::countCheck, mapper::check, null));
     }
 }

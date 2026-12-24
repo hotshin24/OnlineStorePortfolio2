@@ -7,7 +7,7 @@ import csv, datetime as dt, json, os, re, subprocess, sys
 H = os.path.dirname(os.path.abspath(__file__)); VC = os.environ.get('VC_DATA') or os.path.expanduser('~/OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc')
 NAME = "(SELECT z.CODE_NM FROM SYS_CODE z WHERE z.CODE_GROUP_CD = '{g}' AND z.CODE_CD = {c})"
 nm = lambda g, c: NAME.format(g=g, c=c)
-RUN = f"""SELECT r.BATCH_RUN_ID AS runId, j.JOB_CD AS jobCd, j.JOB_NM AS jobNm, {nm('BATCH_RUN_STATUS', 'r.BATCH_RUN_STATUS_CD')} AS status, r.TARGET_CNT AS targetCnt, r.FAILURE_CNT AS failedCnt, r.ERROR_SUMMARY_CN AS errorSummary, r.RESULT_SUMMARY_JSON AS js
+RUN = f"""SELECT r.BATCH_RUN_ID AS runId, j.JOB_CD AS jobCd, j.JOB_NM AS jobNm, {nm('BATCH_RUN_STATUS', 'r.BATCH_RUN_STATUS_CD')} AS status, r.TARGET_CNT AS targetCnt, r.FAILURE_CNT AS failedCnt, r.ERROR_SUMMARY_CN AS errorSummary, r.BATCH_RUN_STATUS_CD AS stCd, r.RESULT_SUMMARY_JSON AS js
   FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"""
 RUNS = lambda days, extra='': f"{RUN} WHERE r.STARTED_AT >= CURDATE() - INTERVAL {days - 1} DAY AND r.STARTED_AT < CURDATE() + INTERVAL 1 DAY {extra} ORDER BY r.BATCH_RUN_ID DESC"
 EXC = lambda wh='', st="AND e.STOCK_EXCEPTION_STATUS_CD = 'CHECKING'": f"""SELECT e.STOCK_EXCEPTION_ID AS exceptionId, {nm('STOCK_EXCEPTION_TYPE', 'e.STOCK_EXCEPTION_TYPE_CD')} AS type, e.STOCK_EXCEPTION_TYPE_CD AS typeCd, k.SKU_NO AS sku, e.LAST_BOOK_QTY AS bookQty, e.LAST_COMPARED_QTY AS comparedQty,
@@ -61,18 +61,50 @@ def lines(keys, limit=20):
         if len(t) <= limit: same('줄', full, got, bad)
         elif set(got) - set(full): bad.append('정답에 없는 줄 ' + str(sorted(set(got) - set(full))[:3]))
     return f
+RECON3 = ('INTERNAL_RECONCILIATION_COMMITMENT', 'INTERNAL_RECONCILIATION_INBOUND_PLAN', 'INTERNAL_RECONCILIATION_TRANSFER')   # 1차에 도는 대사 3종 (IM-294 B)
+def seen(x):
+    """규칙 하나를 끝까지 보았는가. 2번의 기술 설명(DB안정화검토 6장)과 IM-1092의 문장으로 쓴 것이고 앱의 함수를 옮기지 않았다. 모르는 모양은 못 본 것"""
+    n, st = x.get('violations'), x.get('status')
+    if not isinstance(n, int) or n < 0 or st not in (None, 'PASSED' if n == 0 else 'VIOLATED') or x.get('failedSlices') or x.get('rowsSeen') != x.get('rowsTotal'): return False
+    return not x.get('notCompared') or st is not None and x.get('rowsSeen') != 0
+def counts(r):
+    """실행 한 줄 → (위반이 나온 것의 수, 확인하지 못한 수). 검사 작업이 아니거나 건너뛰었거나 도는 중이면 둘 다 없음"""
+    J = jobrules(); need = J.get(r['jobCd'], set())
+    if not need or r['jobCd'] == '재고 예외' or r['stCd'] in ('RUNNING', 'SKIPPED'): return None, None
+    js = (json.loads(r['js']) or {}) if r['js'] else {}; ck, rc = js.get('checks') or [], js.get('recons') or []; good = {x['rule'] for x in ck} - {x['rule'] for x in ck if not seen(x)}
+    hit = {x['rule'] for x in ck if (x.get('violations') or 0) > 0} | {x['type'] for x in rc if (x.get('differences') or 0) > 0} | {x['type'] for x in js.get('signals') or [] if (x.get('new') or 0) > 0}
+    miss = len(need - good) + (sum('failed' in x for x in rc) + len(set(RECON3) - {x['type'] for x in rc}) if r['jobCd'] == 'INV_RECON' else 0)
+    return len(hit), miss
+def idle(job=None):
+    """오늘 한 번도 시작하지 않은 검사 작업의 이름. 건너뛴 것은 시작한 것이 아니다 (95b45ae1)"""
+    return {r['nm'] for r in query("SELECT j.JOB_CD AS cd, j.JOB_NM AS nm, (SELECT COUNT(*) FROM SYS_BATCH_RUN r WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.STARTED_AT >= CURDATE() AND r.BATCH_RUN_STATUS_CD <> 'SKIPPED') AS n FROM SYS_BATCH_JOB j") if r['n'] == '0' and r['cd'] in set(jobrules()) - {'재고 예외'} and job in (None, r['cd'])}
+def history(keys, limit=20, want=''):
+    base = lines(keys, limit)
+    def f(t, o, bad, c):
+        base(t, o, bad, c); T = {str(r['runId']): r for r in t}
+        for x in o['rows']:
+            r = T.get(str(x.get('runId')))
+            if r: same(f"실행 {x['runId']} {r['jobCd']} {r['stCd']}의 위반, 확인 못 함", counts(r), (x.get('violatedCnt'), x.get('unverifiedCnt')), bad)
+        if '검사를 통과했다는 뜻이 아니다' not in str(o['conditions'].get('note')): bad.append('성공이 통과가 아니라는 안내가 없음')
+        shown = {str(x.get('runId')) for x in o['rows']}
+        m = re.search(r'오늘 아직 돌지 않은 검사 작업: (.*?)\. 통과한 것이 아니다', str(o['conditions'].get('note'))); same('오늘 돌지 않은 검사 작업', sorted(idle(c['args'].get('jobCd'))), sorted(m[1].split(', ')) if m else [], bad)
+        if want and not any(WANT[want](r, counts(r)) for r in t if str(r['runId']) in shown): bad.append('시험 자료에 이 경우가 없음: ' + want)
+    return f
+# 11번이 부탁한 경우가 자료에 정말 있는지. 없으면 0 = 0을 통과로 세지 않는다
+WANT = {'성공인데 위반': lambda r, n: r['jobCd'] == 'INV_RECON' and r['stCd'] == 'SUCCEEDED' and (n[0] or 0) > 0, '모두 통과': lambda r, n: r['stCd'] == 'SUCCEEDED' and n == (0, 0), '끝까지 못 봄': lambda r, n: r['stCd'] in ('FAILED', 'PARTIALLY_FAILED', 'ABORTED') and (n[1] or 0) > 0,
+        '중단': lambda r, n: r['stCd'] == 'ABORTED', '실패': lambda r, n: r['stCd'] == 'FAILED', '일부 실패': lambda r, n: r['stCd'] == 'PARTIALLY_FAILED', '건너뜀': lambda r, n: r['stCd'] == 'SKIPPED' and n == (None, None), '도는 중': lambda r, n: r['stCd'] == 'RUNNING' and n == (None, None)}
 def run_one(t, o, bad, c):
     if not t: same('없는 번호의 줄', 0, len(o['rows']), bad); same('없는 번호의 요약', {}, o['summary'], bad); return bad.append('없다는 안내가 없음') if '없' not in str(o['conditions'].get('note')) else None
     r = t[0]; s = o['summary']
     for k in ('runId', 'jobCd', 'jobNm', 'status', 'targetCnt', 'failedCnt'): same(k, v(r[k]), v(s.get(k)), bad)
-    js = (json.loads(r['js']) or {}) if r['js'] else {}; checks = [x for x in js.get('checks') or [] if x.get('status') != 'UNVERIFIED']; g = guides()   # 보지 못한 규칙은 돌지 않은 것으로 센다 (s3-batch-status). status가 없는 실행은 전과 같다
+    js = (json.loads(r['js']) or {}) if r['js'] else {}; raw = js.get('checks') or []; g = guides(); part = {x['rule'] for x in raw if not seen(x)}; checks = [x for x in raw if x['rule'] not in part or (x.get('violations') or 0) > 0]   # 보지 못한 규칙은 돌지 않은 것으로 센다 (s3-batch-status). status가 없는 실행은 전과 같다
     # 재고 대사의 차이와 새 감시 신호도 위반 줄이다 (STB-58, IM-1091). 12-24 17:20의 17/17은 이것을 보지 않았다
     recons = js.get('recons') or []; done = [x for x in recons if 'failed' not in x and 'skipped' not in x]; diff, new = sum(x['differences'] for x in done), sum(x['new'] for x in done)
     checks = checks + [dict(rule=x['type'], violations=x['differences'], extra=1) for x in done] + [dict(rule=x['type'], violations=x.get('new') or 0, extra=1) for x in js.get('signals') or []]
-    same('검사한 규칙 수', len([x for x in checks if 'extra' not in x]), s.get('checkedRuleCnt'), bad)
+    same('검사한 규칙 수', len({x['rule'] for x in checks if 'extra' not in x} - part), s.get('checkedRuleCnt'), bad)
     want = [dict(ruleCd=x['rule'], count=x['violations'], meaning=g.get(x['rule'], ('설명이 준비되지 않았습니다', None))[0], screen=g.get(x['rule'], (None, None))[1]) for x in checks if x['violations']]
     same('위반 규칙', rowset(want, ('ruleCd', 'count', 'meaning')), rowset(o['rows'], ('ruleCd', 'count', 'meaning')), bad); same('위반 규칙 수', len(want), o['totalCnt'], bad)
-    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - {x['rule'] for x in checks if 'extra' not in x}; said = re.search(r'규칙 (\d+)개 가운데 (\d+)개는 이 실행에서 (?:돌지 않았다|확인하지 못했다)', note); same('돌지 않은 규칙 수를 밝히는지', (len(J.get(r['jobCd'], ())), len(lost)) if lost else None, tuple(map(int, said.groups())) if said else None, bad)
+    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - ({x['rule'] for x in checks if 'extra' not in x} - part); said = re.search(r'규칙 (\d+)개 가운데 (\d+)개는 이 실행에서 (?:돌지 않았다|확인하지 못했다)', note); same('돌지 않은 규칙 수를 밝히는지', (len(J.get(r['jobCd'], ())), len(lost)) if lost else None, tuple(map(int, said.groups())) if said else None, bad)
     if done and f'재고 대사 {len(done)}종을 비교해 차이 {diff}건, 그 가운데 새로 찾은 것 {new}건' not in note: bad.append(f'재고 대사 {len(done)}종, 차이 {diff}건, 새 {new}건이 안내에 없음: {note[:120]}')
     for x in want:
         if x['ruleCd'] not in g: bad.append('규칙 설명표에 없음 ' + x['ruleCd'])
@@ -121,9 +153,13 @@ def cases(runs=()):
     L = [dict(id=f'19-run-{r}', agent=D, tool='batch_run', args=dict(runId=int(r)), sql=f"{RUN} WHERE r.BATCH_RUN_ID = {int(r)}", ck=run_one) for r in (*runs, 99999999)]
     def a(id, agent, tool, args, sql, ck, who='admin.root', **k): L.append(dict(id=id, agent=agent, tool=tool, args=args, who=who, sql=sql, ck=ck, **k))
     rk = ('runId', 'jobCd', 'jobNm', 'status', 'targetCnt', 'failedCnt')
-    a('19-runs-7', D, 'batch_runs', {}, RUNS(7), lines(rk)); a('19-runs-2', D, 'batch_runs', dict(days=2, limit=5), RUNS(2), lines(rk, 5)); a('19-runs-31', D, 'batch_runs', dict(days=31), RUNS(31), lines(rk))
-    for s in ('FAILED', 'PARTIALLY_FAILED', 'ABORTED'): a('19-runs-' + s, D, 'batch_runs', dict(status=s), RUNS(7, f"AND r.BATCH_RUN_STATUS_CD = '{s}'"), lines(rk))
-    a('19-runs-job', D, 'batch_runs', dict(jobCd='INV_RECON'), RUNS(7, "AND j.JOB_CD = 'INV_RECON'"), lines(rk)); a('19-runs-nojob', D, 'batch_runs', dict(jobCd='NO_SUCH_JOB'), RUNS(7, "AND j.JOB_CD = 'NO_SUCH_JOB'"), lines(rk))
+    a('19-runs-7', D, 'batch_runs', {}, RUNS(7), history(rk)); a('19-runs-2', D, 'batch_runs', dict(days=2, limit=5), RUNS(2), history(rk, 5)); a('19-runs-31', D, 'batch_runs', dict(days=31), RUNS(31), history(rk))
+    for s in ('FAILED', 'PARTIALLY_FAILED', 'ABORTED'): a('19-runs-' + s, D, 'batch_runs', dict(status=s), RUNS(7, f"AND r.BATCH_RUN_STATUS_CD = '{s}'"), history(rk))
+    P3, CJ = "AND r.BATCH_RUN_STATUS_CD IN ('PARTIALLY_FAILED', 'FAILED', 'ABORTED')", "AND j.JOB_CD IN (" + ', '.join(f"'{j}'" for j in sorted(set(jobrules()) - {'재고 예외'})) + ')'
+    for i, w in enumerate(('일부 실패', '실패', '중단')): a(f'19-problem-{i}', D, 'batch_runs', dict(status='PROBLEM', days=31), RUNS(31, P3), history(rk, 20, w))
+    for i, w in enumerate(('성공인데 위반', '모두 통과', '끝까지 못 봄', '건너뜀', '도는 중')): a(f'19-checks-{i}', D, 'batch_runs', dict(checksOnly='Y', days=31), RUNS(31, CJ), history(rk, 20, w))
+    a('19-checks-problem', D, 'batch_runs', dict(checksOnly='Y', status='PROBLEM', days=31), RUNS(31, CJ + ' ' + P3), history(rk)); a('19-checks-limit', D, 'batch_runs', dict(checksOnly='Y', limit=3), RUNS(7, CJ), history(rk, 3)); a('19-checks-job', D, 'batch_runs', dict(checksOnly='Y', jobCd='PAY_MONITOR'), RUNS(7, CJ + " AND j.JOB_CD = 'PAY_MONITOR'"), history(rk)); a('19-checks-arg', D, 'batch_runs', dict(checksOnly='yes'), None, denied('ARGUMENT'))
+    a('19-runs-job', D, 'batch_runs', dict(jobCd='INV_RECON'), RUNS(7, "AND j.JOB_CD = 'INV_RECON'"), history(rk)); a('19-runs-nojob', D, 'batch_runs', dict(jobCd='NO_SUCH_JOB'), RUNS(7, "AND j.JOB_CD = 'NO_SUCH_JOB'"), history(rk))
     a('19-exc', D, 'stock_exceptions', dict(status='CHECKING'), EXC(), exc); a('19-exc-all', D, 'stock_exceptions', {}, EXC(st=''), exc)
     a('19-exc-ich', D, 'stock_exceptions', dict(status='CHECKING'), EXC(W1), exc, 'wh.ich'); a('19-exc-bsn', D, 'stock_exceptions', dict(status='CHECKING'), EXC(W2), exc, 'wh.bsn')
     a('19-recon', D, 'recon_runs', {}, RECON(7), lines(('runId', 'status', 'comparedCnt', 'differenceCnt', 'newExceptionCnt', 'baseDt')))
@@ -163,7 +199,7 @@ def compare(calls, res, out=None):
 def test():
     import fill_lib, tempfile
     bad = fill_lib.check([(c['id'], c['sql'].replace(' z.', ' zz.').replace('SYS_CODE z ', 'SYS_CODE zz ')) for c in cases([1]) if c['sql'] and c['sql'] != 'TODO'] + list(TODO.items())); assert bad == 0
-    global guides, jobrules; g0 = guides; guides = lambda path=None: {'STOCK_ROW_MISSING': ('뜻 하나', 'STOCKS'), 'FIELD_DISCOVERY': ('현장', '-'), 'INTERNAL_X': ('대사 뜻', 'STOCKS')}; jobrules = lambda path=None: {'INV_RECON': {'STOCK_ROW_MISSING', 'STOCK_LOCATION'}}
+    global guides, jobrules, idle; idle = lambda job=None: set(); g0 = guides; guides = lambda path=None: {'STOCK_ROW_MISSING': ('뜻 하나', 'STOCKS'), 'FIELD_DISCOVERY': ('현장', '-'), 'INTERNAL_X': ('대사 뜻', 'STOCKS')}; jobrules = lambda path=None: {'INV_RECON': {'STOCK_ROW_MISSING', 'STOCK_LOCATION'}}
     C = {c['id']: c for c in cases([1])}; base = dict(denial=None, conditions={}, summary={}, rows=[], totalCnt=0, truncated=False, ms=1); T = lambda want, id, truth, why='', **k: (lambda r: (_ for _ in ()).throw(AssertionError((id, want, r))) if r[0] != want or why not in str(r[1]) else None)(check(C[id], dict(base, **k), truth))
     r = dict(runId='1', jobCd='INV_RECON', jobNm='재고 대사', status='성공', targetCnt='3', failedCnt='0', errorSummary=None, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":2},{"rule":"STOCK_LOCATION","violations":0}]}')
     s = dict(runId=1, jobCd='INV_RECON', jobNm='재고 대사', status='성공', targetCnt=3, failedCnt=0, checkedRuleCnt=2); x = dict(ruleCd='STOCK_ROW_MISSING', count=2, meaning='뜻 하나')
@@ -175,6 +211,12 @@ def test():
     for w in ('돌지 않았다', '확인하지 못했다'): T('PASS', '19-run-1', [u], summary=s1, conditions=dict(note=f'규칙 2개 가운데 1개는 이 실행에서 {w}. 통과한 것이 아니다.'))
     T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1, conditions=dict(note='규칙 2개 가운데 2개는 이 실행에서 확인하지 못했다.')); T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1)
     h = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0}]}'); T('FAIL', '19-run-1', [h], '돌지 않은', summary=dict(s, checkedRuleCnt=1)); T('FAIL', '19-run-1', [r], '돌지 않은', summary=s, rows=[x], totalCnt=1, conditions=dict(note='규칙 2개 가운데 1개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.'))
+    J = dict(jobCd='INV_RECON', js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0},{"rule":"STOCK_LOCATION","violations":0}],"recons":[{"type":"INTERNAL_RECONCILIATION_COMMITMENT","compared":9,"differences":1,"new":0},{"type":"INTERNAL_RECONCILIATION_INBOUND_PLAN","compared":2,"differences":0,"new":0},{"type":"INTERNAL_RECONCILIATION_TRANSFER","compared":2,"differences":0,"new":0}]}')
+    assert counts(dict(J, stCd='SUCCEEDED')) == (1, 0) and counts(dict(J, stCd='RUNNING')) == counts(dict(J, stCd='SKIPPED')) == counts(dict(J, jobCd='PAY_MONITOR', stCd='SUCCEEDED')) == (None, None) and counts(dict(J, stCd='FAILED', js='{"checks":[{"rule":"STOCK_LOCATION","violations":2}]}')) == (1, 4) and counts(dict(J, stCd='ABORTED', js=None)) == (0, 5)
+    assert seen(dict(violations=0)) and seen(dict(violations=3, status='VIOLATED', rowsSeen=9, rowsTotal=9)) and not any(seen(x) for x in (dict(), dict(violations=0, status='UNVERIFIED'), dict(violations=2, status='PASSED'), dict(violations=0, rowsSeen=5, rowsTotal=9), dict(violations=0, failedSlices='3'), dict(violations=0, notCompared=2), dict(violations=0, notCompared=2, status='PASSED', rowsSeen=0, rowsTotal=0)))
+    hr = dict(J, runId='7', jobNm='재고 대사', status='성공', stCd='SUCCEEDED', targetCnt='3', failedCnt='0', errorSummary=None); ho = dict(runId=7, jobCd='INV_RECON', jobNm='재고 대사', status='성공', targetCnt=3, failedCnt=0, violatedCnt=1, unverifiedCnt=0); hn = dict(note='검사를 통과했다는 뜻이 아니다')
+    T('PASS', '19-checks-0', [hr], rows=[ho], totalCnt=1, conditions=hn); T('FAIL', '19-checks-0', [hr], '위반, 확인', rows=[dict(ho, violatedCnt=0)], totalCnt=1, conditions=hn); T('FAIL', '19-checks-1', [hr], '이 경우가 없음', rows=[ho], totalCnt=1, conditions=hn); T('FAIL', '19-problem-2', [], '이 경우가 없음', conditions=hn); T('FAIL', '19-checks-0', [hr], '안내', rows=[ho], totalCnt=1)
+    idle = lambda job=None: {'결제 검증', '시스템 검증'}; hi = dict(note=hn['note'] + '. 오늘 아직 돌지 않은 검사 작업: 결제 검증, 시스템 검증. 통과한 것이 아니다. 정해진'); T('PASS', '19-checks-0', [hr], rows=[ho], totalCnt=1, conditions=hi); T('FAIL', '19-checks-0', [hr], '오늘 돌지 않은', rows=[ho], totalCnt=1, conditions=hn)
     T('PASS', '19-run-99999999', [], conditions=dict(note='기록이 없다')); T('FAIL', '19-run-99999999', [], '안내'); T('PASS', '19-no-perm', None, denial='PERMISSION'); T('FAIL', '19-no-perm', None, '거절 까닭'); T('FAIL', '19-no-perm', None, '자료가', denial='PERMISSION', totalCnt=3)
     T('PASS', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='이천 출고 센터', orderableQty=5)]); T('FAIL', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], '담당 밖', summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='부산 보관 센터')])
     S = [dict(date=day(14 - i), netSales=str(100 + i) + '.00', orderCnt='1', discount='0', canceled='0') for i in range(14)]; cur = S[7:]; tot = sum(107 + i for i in range(7)); old = sum(100 + i for i in range(7))

@@ -16,7 +16,7 @@ P2 = (
     # 재고: 스냅샷·보류·월 마감·안전 재고 이력, 사은품 (차수-2 A, 차수-6 A, 차수-10 A)
     'INV_STOCK_HOLD', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_SNAPSHOT', 'INV_MONTHLY_CLOSING', 'INV_FREEBIE_STOCK', 'INV_FREEBIE_LEDGER', 'INV_FREEBIE_MONTHLY_SNAPSHOT',
     # 배송: 회수, 추적, 사고, 운임, 도서산간, 연동 로그 (차수-2 A, 차수-10 A)
-    'DLV_TRACKING_EVENT', 'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ITEM',
+    'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ITEM',
     'DLV_PICKUP_TRACKING_EVENT', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'DLV_PICKUP_STATUS_HIST', 'DLV_COURIER_RATE', 'DLV_REMOTE_AREA_POSTCODE', 'DLV_COURIER_INTERFACE_LOG',
     # 프로모션 (차수-3 A), 클레임 (차수-2 A), 사은품 품목 (차수-6 A)
     'PRM_CAMPAIGN', 'PRM_DISCOUNT_POLICY', 'PRM_DISCOUNT_POLICY_TARGET', 'PRM_MEMBER_COUPON', 'PRM_MEMBER_COUPON_HIST', 'PRM_COUPON_PACK', 'PRM_COUPON_PACK_ITEM',
@@ -106,7 +106,7 @@ NOTE = ('나머지는 차수 계획표(`tools/pdfgen/util/phase_plan.py`, 차수
         '3차(마케팅·고객 응대), 4차(공급망·정산)다')
 NOTE_HTML = NOTE.replace('`tools/pdfgen/util/phase_plan.py`', '<code>tools/pdfgen/util/phase_plan.py</code>')  # il()을 거치지 않는 HTML 문장용
 POLICY_NOTE = ('1차가 아닌 항은 차수 계획표(차수-1~차수-11, 2026-12-13)에 따라 파란 글자가 2차(쇼핑몰 완성), '
-               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B).')
+               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B). 이 항들은 설계이고, 아직 만들지 않은 기능이다.')
 
 
 def tphase(table, first):

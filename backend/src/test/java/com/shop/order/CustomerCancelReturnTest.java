@@ -108,6 +108,7 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.order.mapper.OrderCheckMapper orderChecks;
     @Autowired com.shop.system.service.PiiArchive piiArchive;
     @Autowired com.shop.admin.query.AdminQueryService adminQueries;
+    @Autowired com.shop.batch.SumChecks sumChecks;
 
     long maxMemberId;
     long maxOrderId;
@@ -1317,5 +1318,42 @@ class CustomerCancelReturnTest {
         jdbc.update("UPDATE ORD_ORDER_DETAIL SET POSTAL_CODE_VAL = '63309', ROAD_ADDR = '제주특별자치도 제주시 첨단로 242' WHERE ORDER_ID = ?", p.orderId());
         long w = ship(p, 1, NOW);
         assertThat(jdbc.queryForObject("SELECT s.POSTAL_CODE_VAL FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = ?", String.class, w)).isEqualTo("63309");
+    }
+
+    /** 규칙마다 상태, 위반 수, 표본. 다른 시험 자료가 걸려도 앞뒤를 견준다 */
+    private Map<String, Object> sums(Runnable between, String ruleCd) {
+        Map<String, Object> m = com.shop.batch.SumCheckProbe.run(sumChecks, com.shop.batch.SumCheckProbe.ALL.stream().filter(r -> r.code().equals(ruleCd)).findFirst().orElseThrow(),
+                clock.instant().atZone(KST).toLocalDateTime(), between);
+        return Map.of("status", m.get("status"), "violations", m.get("violations"), "rows", m.getOrDefault("rows", List.of()));
+    }
+
+    @Test
+    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 고객이 주문을 취소해 환불까지 끝나도 거짓 위반이 없고, 다음 검증에서도 맞다 (STB-52)")
+    void sumChecksWhileCanceling() {
+        for (String rule : List.of("STOCK_LEDGER_SUM", "PAYMENT_CANCELED_SUM", "REFUND_PENDING_SUM")) {
+            Paid p = paid(1);
+            Map<String, Object> before = sums(null, rule);
+            assertThat(sums(() -> cancelAsMember(p.orderNo()), rule)).as(rule).isEqualTo(before);
+            assertThat(orderStatus(p.orderId())).isEqualTo("ALL_CANCELED");
+            assertThat(refunds(p.orderId())).hasSize(1);
+            for (var r : com.shop.batch.SumCheckProbe.ALL) assertThat(sums(null, r.code()).get("rows").toString()).as(r.code()).doesNotContain("PAY_PAYMENT:" + p.paymentId(), "ORD_ORDER_ITEM:" + p.orderItemId());
+            assertThat(sums(null, rule)).as(rule + " 다음 검증").isEqualTo(before);
+        }
+    }
+
+    @Test
+    @DisplayName("합계 검증이 앞 구간을 읽은 뒤 반품이 도착해 재고, 주문, 환불이 함께 바뀌어도 거짓 위반이 없고, 다음 검증에서도 맞다 (STB-52)")
+    void sumChecksWhileReturning() {
+        Paid p = deliveredTwo();
+        for (int i = 0; i < 2; i++) {
+            String rule = List.of("RETURN_THREE_WAY", "STOCK_LEDGER_SUM").get(i);
+            int minute = i * 10;
+            Map<String, Object> before = sums(null, rule);
+            assertThat(sums(() -> giveBack(p, 1, 1, 0, LocalDateTime.of(2026, 12, 7, 11, minute), LocalDate.of(2026, 12, 7)), rule)).as(rule).isEqualTo(before);
+            assertThat(item(p.orderItemId())).containsEntry("RETURNED_QTY", i + 1);
+            for (var r : com.shop.batch.SumCheckProbe.ALL)
+                assertThat(sums(null, r.code()).get("rows").toString()).as(r.code()).doesNotContain("ORD_ORDER_ITEM:" + p.orderItemId());
+            assertThat(sums(null, rule)).as(rule + " 다음 검증").isEqualTo(before);
+        }
     }
 }

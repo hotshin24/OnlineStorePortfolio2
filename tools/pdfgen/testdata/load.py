@@ -31,6 +31,7 @@ def load():
         for key, vals in m.CODES.items():
             for c in key.split(' (')[0].split('/'):
                 codes[c.strip()] = [(v[0], v[1]) for v in vals]
+        by_table = {k: [(v[0], v[1]) for v in vs] for k, vs in getattr(m, 'CODES_BY_TABLE', {}).items()}  # 같은 이름 칸인데 값 목록이 다른 테이블 (2차)
         for c, g in getattr(m, 'REUSE', {}).items():
             if isinstance(g, tuple): g = g[-1]  # (원래 도메인, 그룹) 형식 (고객센터 cs/data.py)
             src = [k for k in m.CODES if k.replace('_CD', '') == g or k == g + '_CD']
@@ -58,7 +59,7 @@ def load():
             if t.get('pii'): cols += [x + ('', '개인정보 보유') for x in PII]
             cols += [x + ('', '시스템') for x in SYS]
             if t.get('ldel'): cols += [x + ('', '논리 삭제') for x in DEL]
-            out.append((dom, dict(t=t['t'], ko=t['ko'], cols=cols, codes={c[0]: codes[c[0]] for c in cols if c[0] in codes})))
+            out.append((dom, dict(t=t['t'], ko=t['ko'], cols=cols, codes={c[0]: by_table.get((t['t'], c[0]), codes.get(c[0])) for c in cols if c[0] in codes})))
     return out
 
 

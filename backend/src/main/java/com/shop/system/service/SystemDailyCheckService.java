@@ -4,6 +4,7 @@ import com.shop.ai.run.AiDailyChecks;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
 import com.shop.system.mapper.SystemDailyCheckMapper;
 import com.shop.system.mapper.SystemMasterMapper;
@@ -102,10 +103,10 @@ public class SystemDailyCheckService {
         this.clock = clock;
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.sys-daily-check:0 50 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.sys-daily-check:0 50 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(JOB, ctx -> checks.run(ctx, JOB, "시스템 매일 검증", RULES, this::count, this::sample, null));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "시스템 매일 검증", RULES, this::count, this::sample, null));
     }
 
     public long count(String rule) {

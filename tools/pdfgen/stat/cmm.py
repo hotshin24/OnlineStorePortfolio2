@@ -59,7 +59,7 @@ CONFIRM = [
  ('정책값', f'통계 정책 그룹 `STAT_POLICY` 값 {NPV}개는 질문의 제안값이었고 공통코드 CM-51 A로 확정했다 (ST-8 A, ST-23 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 통계 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-10 · 통계 결정 ST-1~ST-38 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-38)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-10 · 통계 결정 ST-1~ST-41 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>, CM-1~CM-38)를 따른다</div>'
         f'<div class="box">새 코드 그룹 0개 + 통계 정책 그룹 1개 · 정책값 {NPV}개 · 회원 그룹 재사용 1개(<code>SALES_CHANNEL</code> 1001, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 두 테이블 모두 1차라 그룹·값 차수는 모두 1차다. 확정 칸은 이 문서에서 따로 확정하지 않았다.</div>')
@@ -93,3 +93,4 @@ open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype htm
 json.dump({'groups': {'STAT_POLICY': {'gid': PGID, 'codes': dict(CODEID)}}, 'col_codes': COLMAP, 'added_values': {}},
           open(os.path.join(OUT, 'code_ids_stat.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', 1, 'policy', NPV, 'gid', PGID, 'cid', STAT_FIRST_C, LC, 'prev', MG, MC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

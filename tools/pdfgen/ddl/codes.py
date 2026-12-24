@@ -159,7 +159,7 @@ def collect(work=None, sql=None, later=()):
             if c.endswith('_YN') or not (c.endswith('_CD') or c in COL_GROUP) or (t, c) in SKIP_COLS: continue
             gc = 'ACTOR_TYPE' if c.endswith('_BY_TYPE_CD') else COL_GROUP.get(c)
             if not gc:
-                cm = g.get('COLMAP', {}).get(c)
+                cm = g.get('COLMAP_T', {}).get((t, c)) or g.get('COLMAP', {}).get(c)  # COLMAP_T: 이름은 같고 값 목록이 다른 칸 (테이블, 칸)
                 cand = {byid[i] for i in cm.values() if i in byid} if cm else {x[0] for x in g.get('G', []) if isinstance(x, tuple) and any(isinstance(y, str) and f'`{t}.{c}`' in y for y in x)}
                 if len(cand) == 1: gc = cand.pop()
             if not gc:

@@ -15,6 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -85,13 +86,16 @@ public class BatchMonitorService {
                 found.add(new Finding(j, "STALLED_RUN", r.batchRunId, "실행 한도 초과", null));
             }
         }
-        java.util.Set<Long> runningJobs = running.stream().map(r -> r.batchJobId).collect(Collectors.toSet());
+        Set<Long> runningJobs = running.stream().map(r -> r.batchJobId).collect(Collectors.toSet());
+        // 검증은 한 줄로 돈다. 하나가 도는 동안 나머지는 차례를 기다리는 것이라 빠진 실행이 아니다 (STB-56)
+        Set<String> checks = jobBodies.checkCodes();
+        boolean checkRunning = jobs.values().stream().anyMatch(j -> checks.contains(j.jobCd) && runningJobs.contains(j.batchJobId));
         for (MonitorJob j : jobs.values().stream().sorted(java.util.Comparator.comparingLong(x -> x.batchJobId)).toList()) {
             if (j.jobCd.equals(JOB) || j.lastStartedAt == null) continue;
             boolean pii = "Y".equals(j.piiPurgeYn);
             LocalDateTime base = j.useStatusChangedAt != null && j.useStatusChangedAt.isAfter(j.lastStartedAt) ? j.useStatusChangedAt : j.lastStartedAt;
             LocalDateTime due = base.plusMinutes(j.expectedIntervalMinuteCnt).plus(pii ? java.time.Duration.ZERO : m.missedRunMargin());
-            if (!runningJobs.contains(j.batchJobId) && due.isBefore(now)) {
+            if (!runningJobs.contains(j.batchJobId) && due.isBefore(now) && !(checkRunning && checks.contains(j.jobCd))) {
                 found.add(new Finding(j, "MISSED_RUN", j.lastRunId, "마지막 시작 " + j.lastStartedAt.withNano(0), null));
             }
             int n = pii ? 1 : m.consecutiveFailureCount();
@@ -130,6 +134,7 @@ public class BatchMonitorService {
     private boolean handle(BatchContext ctx, Finding f, LocalDateTime now) {
         String by = ActorContext.current().id();
         Boolean alerted = tx.execute(s -> {
+            if (f.abortRunId != null) mapper.lockJobRow(f.job.batchJobId);   // 작업 행 → 실행 행 순서
             if (f.abortRunId != null && mapper.abortRun(f.abortRunId, now, BatchRunner.ABORT_SUMMARY, by) == 1) {
                 mapper.releaseLockOfRun(f.job.batchJobId, f.abortRunId, now, by);
                 ctx.count("aborted_runs");

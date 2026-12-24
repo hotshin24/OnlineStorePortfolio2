@@ -11,6 +11,7 @@ from PIL import Image, ImageChops
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 SHOTS = os.path.join(ROOT, 'tools/pdfgen/screen/frontend/img')
 WIRES = os.path.join(ROOT, 'tools/pdfgen/manual/img')
+NEW = os.path.join(ROOT, 'tools/pdfgen/manual/shots')   # 새로 찍은 사진. 같은 이름이 있으면 태그 트리 사진 대신 쓰고 자르지 않는다 (목록은 shots/README.md)
 
 CSS = '''
 @page { size: A4 portrait; margin: 14mm 16mm; }
@@ -58,6 +59,7 @@ table .btn { font-size: 8pt; }
 
 class Doc:
     def __init__(self, app, title, sub, meta, out):
+        self.missing = []
         self.app, self.title, self.sub, self.meta, self.out = app, title, sub, meta, out
         self.body, self.toc, self.no, self.labels, self._img = [], [], 0, [], 0
         os.makedirs(out + '/i', exist_ok=True)
@@ -68,6 +70,8 @@ class Doc:
         s = html.escape(s, quote=False)
         s = re.sub(r'\[\[(.+?)\]\]|\{\{(.+?)\}\}', lambda m: f'<span class="btn">{m.group(1) or m.group(2)}</span>', s)
         return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
+
+    missing = None   # 찍을 사진 (이름, 설명). __init__에서 새 목록
 
     def add(self, h, keep=True):
         """바로 앞 작은 제목이 남아 있으면 이 조각과 한 덩어리로 묶는다(제목만 쪽 끝에 남지 않게)"""
@@ -114,8 +118,18 @@ class Doc:
                  + ''.join('<tr>' + ''.join(f'<td>{self.il(str(x))}</td>' for x in r) + '</tr>' for r in rows) + '</table></div>')
 
     # ---- 사진
+    def _new(self, name):
+        return next((f for x in ('.png', '.jpg') if os.path.exists(f := os.path.join(NEW, name + x))), None)
+
+    def shot(self, name, cap, w=100):
+        """아직 찍지 않은 사진의 자리. shots/에 그 이름의 파일을 넣으면 나오고, 없으면 자리를 비우지 않고 빠진 이름만 남긴다"""
+        if self._new(name): self.fig(name, cap, None, w)
+        else: self.missing.append((name, cap))
+
     def _pic(self, name, crop):
-        f = os.path.join(WIRES if name.startswith('wf:') else SHOTS, name.replace('wf:', '') + '.png')
+        new = self._new(name)
+        if new: crop = None
+        f = new or os.path.join(WIRES if name.startswith('wf:') else SHOTS, name.replace('wf:', '') + '.png')
         if not os.path.exists(f): f = f[:-4] + '.jpg'
         a = Image.open(f).convert('RGB'); w, h = a.size
         if crop == 'dlg':   # 어두운 배경 위의 창만 남긴다

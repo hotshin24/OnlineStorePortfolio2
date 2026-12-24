@@ -9,20 +9,29 @@ sys.path.insert(0, HERE)
 import seed as SEED
 
 
-def migration_columns():
-    cols = {}
-    for f in sorted(glob.glob(os.path.join(ROOT, 'db', 'migration', 'V*.sql'))):
-        s = open(f, encoding='utf-8').read()
-        for m in re.finditer(r'CREATE TABLE (\w+) \((.*?)\n\) ', s, re.S):
-            cols[m.group(1)] = {x.group(1) for x in re.finditer(r'^  ([A-Z][A-Z0-9_]*) [A-Z]', m.group(2), re.M) if x.group(1) not in ('CONSTRAINT', 'UNIQUE', 'KEY', 'INDEX', 'PRIMARY')}
-    return cols
+def migration_columns(folder=os.path.join(ROOT, 'db', 'migration')):
+    """V 파일을 번호순으로 모두 읽은 뒤의 {테이블: 칸}. 뒤 파일의 ALTER로 더한 칸과 V50 이후의 새 테이블도 들어간다"""
+    import gen_next
+    return {t: set(x.cols) for t, x in gen_next.state(folder)[0].items()}
+
+
+def seeded(data):
+    """시드 V 파일이 이미 넣는 행 {(테이블, 순번)}. V50 이후의 시드 행은 next/plan.py의 SEEDED가 정한다"""
+    skip = SEED.seed_rows(data)[1]
+    p = os.path.join(HERE, 'next', 'plan.py')
+    if os.path.exists(p):
+        ns = {}; exec(open(p, encoding='utf-8').read(), ns)
+        for _, t, d in data:
+            f = ns.get('SEEDED', {}).get(t['t'])
+            if f: skip |= {(t['t'], i) for i, (r, _a) in enumerate(d) if f(r)}
+    return skip
 
 
 if __name__ == '__main__':
     have = migration_columns()
     data, warn = SEED.TD.build()
     if warn: sys.exit('테스트 데이터 경고: ' + '; '.join(warn[:5]))
-    _, skip = SEED.seed_rows(data)
+    skip = seeded(data)
     out, n, dropped = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 0;'], 0, set()
     for _, t, d in data:
         if t['t'] not in have: continue  # 1차 DDL 밖 테이블
