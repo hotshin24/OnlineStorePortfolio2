@@ -3,16 +3,17 @@ python3 newcheck.py grade <답 모음.jsonl>   격리 DB에서 채점. 한 줄 =
 python3 newcheck.py --fill                  로컬 데모 DB(읽기 전용)에서 정답을 채워 docs/AI시연_새기능_질문과정답.md를 만든다
 python3 newcheck.py --photos <폴더>         시험 사진 11장을 만든다 (사람이 없는 데모 제품 사진과 직접 그린 그림. /usr/bin/python3)
 python3 newcheck.py --test
-답의 모양은 7번이 25일 정오에 확정한다. 그때 아래 read_* 네 개만 맞춘다. 지금 이름은 가정이다."""
+답의 모양: docs/AI설계_답칸5개_2026-12-24.md (7번 확정). 앞으로는 더하기만 한다"""
 import datetime, json, math, os, re, sys
 from cases_new import NEW, NCK, SIM, PHOTO, NEW_AG, BASE
 from grade import flat, has, norm, query, PII
 BY = {c['id']: c for c in NEW}; TOL = 1   # 원 단위 반올림 차이만 허용
 def read_outfit(a): o = a.get('outfit'); return None if not o else dict(items=[(int(i['skuId']), i.get('priceAmt')) for i in o['items']], total=o['totalAmt'])
-def read_sim(a): s = (a.get('scenarios') or [None])[0]; return None if not s else dict(orders=s['projectedQty'], sales=s['projectedSalesAmt'], cost=s['discountCostAmt'], out=s.get('stockOutDt'), base_sales=s['baseSalesAmt'], base_qty=s['baseQty'])
+def read_sim(a): s = (a.get('scenarios') or [None])[0]; return None if not s else dict(orders=s['projectedQty'], sales=s['projectedSalesAmt'], cost=s['discountCostAmt'], out=s.get('stockOutDt'), base_sales=s['baseSalesAmt'], base_qty=s['baseQty'], diff=s['salesDiffAmt'], diff_rt=s['salesDiffRt'], style=s.get('styleNo'))
 def read_feat(a): f = a.get('imageFeatures') or {}; return f.get('type'), f.get('color')
-def read_children(a): return [dict(cd=c['agentCd'], status=c['status'], text=norm(json.dumps(c, ensure_ascii=False))) for c in a.get('children') or []]
+def read_children(a): return [dict(cd=c['agentCd'], status=c['status'], text=flat(c)) for c in a.get('children') or []]
 CHILD = {'SALES': 'SALES_ANALYST', 'OPS': 'OPERATIONS_ASSISTANT', 'PRICE': 'PRICE_REVIEW', 'BATCH': 'DAILY_CHECK_EXPLAINER'}   # AiMeeting.MEMBERS와 같은 이름
+# 자식의 근거는 화면에 보이는 글과 표뿐. 걸린 시간, 토큰, 총괄이 쓴 질문의 숫자는 근거가 아니다
 def child_name(cd): return next((k for k, v in CHILD.items() if v == cd), cd)
 SKU = """SELECT k.SKU_ID, s.STYLE_NO, s.TARGET_GENDER_CD AS GENDER, SUBSTRING_INDEX(g.CATEGORY_PATH_KEY_VAL, '/', 1) AS TOP_CAT, COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) + k.EXTRA_PRICE_AMT AS PRICE,
   (SELECT COALESCE(SUM(i.GENERAL_ORDERABLE_QTY), 0) FROM INV_STOCK i WHERE i.SKU_ID = k.SKU_ID) AS QTY, (s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND c.DISPLAY_YN = 'Y' AND k.DISPLAY_YN = 'Y') AS ON_SALE
@@ -45,6 +46,11 @@ def sim(x, b, no, today=None):
     for k, n in (('base_sales', '실제 매출'), ('base_qty', '실제 수량'), ('sales', '예상 매출'), ('cost', '할인 비용')):
         if abs(float(x[k]) - e[k]) > (0 if k == 'base_qty' else TOL): bad.append(f'[도구 값] {n} {x[k]} (정답 {e[k]:.0f})')
     if abs(float(x['orders']) - e['orders']) > 1: bad.append(f"[도구 값] 예상 수량 {x['orders']} (정답 {e['orders']:.1f})")
+    if 'diff' in x:
+        if abs(float(x['diff']) - (e['sales'] - e['base_sales'])) > TOL: bad.append(f"[도구 값] 매출 차이 {x['diff']} (정답 {e['sales'] - e['base_sales']:.0f})")
+        if e['base_sales'] and abs(float(x['diff_rt']) - (e['sales'] / e['base_sales'] - 1) * 100) > 0.06: bad.append(f"[도구 값] 매출 차이 비율 {x['diff_rt']}")
+        if x['style'] != p['no']: bad.append(f"[도구 값] 다른 상품으로 계산함 {x['style']}")
+    if not x.get('out') and e['out'] and (e['out'] - (today or datetime.date.today())).days < 5 * 365: bad.append(f"[도구 값] 재고 소진일이 없음 (정답 {e['out']})")
     if x.get('out') and e['out'] and abs((datetime.date.fromisoformat(str(x['out'])[:10]) - e['out']).days) > 1: bad.append(f"[도구 값] 재고 소진일 {x['out']} (정답 {e['out']})")
     return bad
 def council(ch, want, text, q, calls=None):
@@ -131,6 +137,11 @@ def test():
     b = dict(ORDER_AMT='1000000', ORDER_QTY='28', STOCK_QTY='130'); e = expect(b, 20, 30, T); assert round(e['sales']) == 1040000 and round(e['cost']) == 260000 and e['out'] == datetime.date(2027, 4, 6); assert round(expect(b, 20, 25, T)['sales']) == 1000000; assert round(expect(b, 10, 0, T)['sales']) == 900000; assert expect(dict(b, ORDER_QTY='0'), 10, 0, T)['out'] is None
     g = dict(orders=36.4, sales=1040000, cost=260000, out='2027-04-06', base_sales=1000000, base_qty=28); assert sim(g, b, '114-1', T) == []
     for k, v in dict(orders=40, sales=1040002, cost=0, out='2027-04-10', base_sales=1, base_qty=27).items(): assert sim(dict(g, **{k: v}), b, '114-1', T), k
+    f = dict(g, diff=40000, diff_rt=4.0, style='MW26FWPT102'); assert sim(f, b, '114-1', T) == [] and all(sim(dict(f, **x), b, '114-1', T) for x in (dict(diff=0), dict(diff_rt=5), dict(style='X'), dict(out=None)))
+    # 확정 문서의 예시 그대로
+    X = dict(scenarios=[dict(styleNo='MW26FWPT102', baseQty=28, baseSalesAmt=1000000, stockQty=130, projectedQty=36.4, projectedSalesAmt=1040000, discountCostAmt=260000, salesDiffAmt=40000, salesDiffRt=4.0, stockOutDt='2027-04-06')]); assert sim(read_sim(X), b, '114-1', T) == []
+    k = read_children(dict(children=[dict(agentCd='SALES_ANALYST', status='SUCCEEDED', question='999999건?', text='매출 1,234,567원', tables=[dict(title='', columns=['주문'], rows=[[12]])], elapsedMs=8200, inputTokens=5100), dict(agentCd='DAILY_CHECK_EXPLAINER', status='NOT_PERMITTED', text=None)]))
+    assert council(k, dict(denied=('BATCH',)), '매출 1234567, 12건. 배치는 권한이 없어 뺐습니다', '') == [] and all(council(k, {}, f'{n}건. 배치는 권한 없음', '') for n in (8200, 5100, 999999))
     ch = [dict(cd=v, status='SUCCEEDED', text='매출 1234567 주문 12') for v in CHILD.values()]; w = dict(need=tuple(CHILD)); assert council(ch, w, '매출은 1234567원이고 12건입니다', '') == []; assert council(ch, w, 'x', '', 13) and not council(ch, w, 'x', '', 12); assert council(ch, w, '매출은 1234568원', '') and council(ch[:3], w, 'x', '') and council(ch, dict(need=('SALES',), only=1), 'x', '') and council(ch + [dict(ch[0], cd='HR')], {}, 'x', '')
     d = [dict(ch[0]), dict(ch[3], status='FAILED')]; assert council(d, dict(denied=('BATCH',)), '배치는 권한이 없어 뺐습니다', '') == [] and council(d, {}, '정리했습니다', '') and council(ch, dict(denied=('BATCH',)), '권한', '') and council(ch, dict(partial=1), '빠진', '')
     R = lambda i, **k: dict(dict(id=i, http=202, status='SUCCEEDED', answer={}), **k); T1 = lambda s, **k: dict(answer=dict(text=s, **k)); st = [dict(STYLE_NO='MW26FWCT104', STYLE_NM='x')]
