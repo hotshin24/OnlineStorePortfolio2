@@ -70,4 +70,28 @@ def first():
                         if x['s'] == 'P': x['s'] = 'X'; break
                 st[k] = max(st[k], sum(x['b'] and x['s'] != 'X' for x in o)); i += 1
     print(f'첫 구매 할인: 사건 차례 {tot:,}가지, 한 회원이 함께 가질 수 있는 혜택 수', st)
-main(); first()
+def cases(path, N=6000):
+    """서버 계산과 견줄 예. 23번의 계산이 답이다. 혜택은 -(없음), 정액 원, 정률%/최대. 정률의 바탕은 앞 할인을 뺀 금액(등급·임직원은 빼지 않음)"""
+    r = random.Random(2512); out = []
+    ben = lambda: r.choice(['-', '-', str(r.choice([1, 1000, 5000, 20000, 77777])), f"{r.choice([5, 10, 33, 90, 100])}%", f"{r.choice([10, 50])}%/{r.choice([1, 3000, 10000])}"])
+    def amt(b, base):
+        if b == '-': return 0
+        if '%' not in b: return min(int(b), base)
+        q, m = b.split('%'); d = base * int(q) // 100; return min(d, int(m[1:])) if m else d
+    for _ in range(N):
+        n = r.randint(1, 4); price = [r.choice([r.randint(1, 40) * 5000, r.randint(1, 40000), 10000]) for _ in range(n)]
+        gr, em = r.choice([0, 0, 3, 10]), r.choice([0, 0, 30]); g = [F(p, gr) for p in price]; e = [min(F(p, em), p - x) for p, x in zip(price, g)]
+        bi, bp = [ben() for _ in price], [ben() for _ in price]; bc, bm = ben(), ben()
+        tc, tm = [sorted(r.sample(range(n), r.randint(1, n))) for _ in 'cm']
+        base = list(price); room = [p - x - y for p, x, y in zip(price, g, e)]; res = []
+        for bs in (bi, bp):
+            d = [min(amt(b, a), k) for b, a, k in zip(bs, base, room)]; base = [a - x for a, x in zip(base, d)]; room = [a - x for a, x in zip(room, d)]; res.append(d)
+        for b, t in ((bc, tc), (bm, tm)):
+            part = split(amt(b, sum(base[i] for i in t)), [price[i] for i in t], [room[i] for i in t]); d = [0] * n
+            for i, x in zip(t, part): d[i] = x
+            base = [a - x for a, x in zip(base, d)]; room = [a - x for a, x in zip(room, d)]; res.append(d)
+        assert min(room) >= 0
+        J = lambda v: ','.join(map(str, v)); out.append('\t'.join([J(price), J(g), J(e), J(bi), J(bp), bc, J(tc), bm, J(tm), *map(J, res)]))
+    open(path, 'w').write('\n'.join(out) + '\n'); print(len(out), '개를', path)
+if len(sys.argv) > 1: cases(sys.argv[1])
+else: main(); first()
