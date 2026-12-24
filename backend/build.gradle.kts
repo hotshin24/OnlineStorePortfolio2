@@ -17,6 +17,8 @@ repositories { mavenCentral() }
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
+    // 관측 (구현 IM-1050): JVM·GC·연결 풀·API 지표. 관리 주소는 HTTP로 열지 않는다 (application.yml management)
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
     // 인증 (IM-7 A, IM-20 A Spring Security + 리소스 서버, IM-21 A Nimbus HS256, IM-22 A Argon2PasswordEncoder + BouncyCastle)
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")

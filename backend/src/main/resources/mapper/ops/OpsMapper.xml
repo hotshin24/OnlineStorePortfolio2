@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 관제 조회 (구현 IM-1053). 보통 SELECT만 쓰고 행을 잠그지 않는다. 문장마다 2초 제한 -->
+<mapper namespace="com.shop.ops.OpsMapper">
+
+    <sql id="run">r.AI_RUN_ID AS id, r.RUN_NO AS runNo, p.RUN_NO AS parentRunNo, r.CHILD_SN AS childSn, v.AI_AGENT_CD AS agentCd, v.AGENT_VER AS agentVer, v.MODEL_VENDOR_CD AS vendorCd, v.MODEL_NM AS modelNm,
+               r.AI_BUDGET_TYPE_CD AS budgetCd, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, r.PROGRESS_STEP_CD AS stepCd, r.ACCEPTED_AT AS acceptedAt, r.STARTED_AT AS startedAt, r.ENDED_AT AS endedAt,
+               r.CANCEL_REQUESTED_AT AS cancelRequestedAt, r.EXPIRES_AT AS expiresAt, r.EXPECTED_COST_AMT AS expectedUsd, r.ACTUAL_COST_AMT AS actualUsd</sql>
+    <sql id="runFrom">SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_RUN p ON p.AI_RUN_ID = r.PARENT_AI_RUN_ID</sql>
+    <!-- 건수로 세는 실행: 보통 실행과 가상 고객 한 명씩. 시험(TEST)의 부모는 고객을 묶는 줄일 뿐이고 고객이 모두 실패해도 성공으로 끝날 수 있어 세지 않는다 (5번 세션 D26) -->
+    <sql id="owner">(r.CHILD_SN = 0 AND r.AI_BUDGET_TYPE_CD != 'TEST' OR r.CHILD_SN &gt; 0 AND r.EXPECTED_COST_AMT &gt; 0)</sql>
+
+    <select id="findActiveRuns" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT <include refid="run"/>, r.EXPIRES_AT &lt; #{now} AS overdue
+          FROM <include refid="runFrom"/>
+         WHERE r.AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') ORDER BY r.ACCEPTED_AT, r.AI_RUN_ID LIMIT #{max}
+    </select>
+
+    <select id="findEndedRuns" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT <include refid="run"/>
+          FROM <include refid="runFrom"/>
+         WHERE r.ACCEPTED_AT &gt;= #{from} AND r.ENDED_AT IS NOT NULL AND r.CHILD_SN = 0 ORDER BY r.ACCEPTED_AT DESC, r.AI_RUN_ID DESC LIMIT #{max}
+    </select>
+
+    <!-- 오늘 합계의 범위: 건수는 위 owner만(회의실의 자식은 부모 하나로, 가상 고객은 따로), 금액과 호출은 자식까지 모두.
+         금액에 owner 조건이 없어도 합이 같다: 부모가 비용을 맡는 자식은 예상·실제가 모두 0으로 저장된다 (AiMapper의 cost) -->
+    <select id="countRunsByStatus" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.AI_BUDGET_TYPE_CD = 'TEST' AS test, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt
+          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND <include refid="owner"/> GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+    </select>
+
+    <!-- 접수가 하루 한도를 볼 때와 같은 셈: 끝난 것은 실제, 도는 것은 예약 (AiMapper.sumSpentSince) -->
+    <select id="sumSpent" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.AI_BUDGET_TYPE_CD AS budgetCd, COALESCE(SUM(CASE WHEN r.ENDED_AT IS NOT NULL THEN r.ACTUAL_COST_AMT END), 0) AS settledUsd,
+               COALESCE(SUM(CASE WHEN r.ENDED_AT IS NULL THEN r.EXPECTED_COST_AMT END), 0) AS reservedUsd
+          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} GROUP BY r.AI_BUDGET_TYPE_CD
+    </select>
+
+    <select id="sumCalls" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT COUNT(m.AI_MODEL_CALL_ID) AS modelCallCnt, COUNT(m.RETRY_OF_AI_MODEL_CALL_ID) AS retryCnt, COUNT(CASE WHEN m.MODEL_CALL_STATUS_CD = 'FAILED' THEN 1 END) AS failedCallCnt,
+               COALESCE(SUM(m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT), 0) AS inputTokens, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS outputTokens,
+               MAX(m.PERMIT_WAIT_MILLISECOND_CNT) AS maxPermitWaitMs
+          FROM SYS_AI_RUN r JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since}
+    </select>
+
+    <!-- 자기와 자식을 OR로 묶지 않고 나눠 찾는다 (2번 세션 검토: OR은 표 전체를 읽을 수 있다). 물어본 실행이 늘 첫 줄 -->
+    <select id="findRunTree" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT <include refid="run"/>
+          FROM (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO = #{runNo}
+                UNION ALL SELECT c.AI_RUN_ID FROM SYS_AI_RUN a JOIN SYS_AI_RUN c ON c.PARENT_AI_RUN_ID = a.AI_RUN_ID WHERE a.RUN_NO = #{runNo}) k
+          JOIN SYS_AI_RUN r ON r.AI_RUN_ID = k.AI_RUN_ID
+          JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_RUN p ON p.AI_RUN_ID = r.PARENT_AI_RUN_ID
+         ORDER BY r.RUN_NO &lt;&gt; #{runNo}, r.CHILD_SN
+    </select>
+
+    <select id="findModelCalls" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT m.AI_RUN_ID AS runId, 'MODEL' AS kind, m.CALL_SN AS sn, m.MODEL_TURN_SN AS turn, m.ATTEMPT_SN AS attempt, m.MODEL_CALL_STATUS_CD AS status, m.STOP_REASON_CD AS stopCd, m.FAILURE_REASON_CD AS failureCd,
+               m.VENDOR_RESULT_CODE_RAW_VAL AS vendorResult, m.PERMIT_WAIT_MILLISECOND_CNT AS waitMs, m.REQUESTED_AT AS startedAt, m.RESPONDED_AT AS endedAt,
+               m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT AS inputTokens, m.OUTPUT_TOKEN_CNT AS outputTokens, m.USAGE_VERIFIED_YN = 'Y' AS usageVerified, m.COST_AMT AS costUsd
+          FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID IN <foreach collection="runIds" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY m.AI_RUN_ID, m.CALL_SN
+    </select>
+
+    <select id="findToolCalls" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT t.AI_RUN_ID AS runId, 'TOOL' AS kind, t.CALL_SN AS sn, m.CALL_SN AS askedBySn, t.TOOL_CD AS toolCd, t.MENU_CD AS menuCd, t.TOOL_CALL_STATUS_CD AS status, t.REJECTION_REASON_CD AS rejectionCd, t.FAILURE_REASON_CD AS failureCd,
+               t.STARTED_AT AS startedAt, t.ENDED_AT AS endedAt, t.RESULT_CNT AS resultCnt, t.SENT_CHARACTER_CNT AS sentChars, t.RESULT_TRUNCATED_YN = 'Y' AS truncated
+          FROM SYS_AI_TOOL_CALL t LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_MODEL_CALL_ID = t.AI_MODEL_CALL_ID
+         WHERE t.AI_RUN_ID IN <foreach collection="runIds" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY t.AI_RUN_ID, t.CALL_SN
+    </select>
+
+    <select id="findCheckJobs" resultType="com.shop.ops.OpsMapper$CheckJob" timeout="2">
+        SELECT j.JOB_CD, j.JOB_NM, j.USE_YN, j.SCHEDULE_DESC, j.EXPECTED_INTERVAL_MINUTE_CNT, l.BATCH_RUN_ID, l.BATCH_RUN_STATUS_CD, l.STARTED_AT, l.ENDED_AT, l.RESULT_SUMMARY_JSON -&gt; '$.checks' AS CHECKS_JSON,
+               s.STARTED_AT AS SUCCESS_STARTED_AT, s.ENDED_AT AS SUCCESS_ENDED_AT, s.RESULT_SUMMARY_JSON -&gt; '$.checks' AS SUCCESS_CHECKS_JSON,
+               EXISTS (SELECT 1 FROM SYS_BATCH_RUN x WHERE x.BATCH_JOB_ID = j.BATCH_JOB_ID AND x.BATCH_RUN_STATUS_CD = 'RUNNING') AS RUNNING
+          FROM SYS_BATCH_JOB j
+          LEFT JOIN LATERAL (SELECT r.BATCH_RUN_ID, r.BATCH_RUN_STATUS_CD, r.STARTED_AT, r.ENDED_AT, r.RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r
+                              WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.BATCH_RUN_STATUS_CD NOT IN ('SKIPPED', 'RUNNING') ORDER BY r.STARTED_AT DESC, r.BATCH_RUN_ID DESC LIMIT 1) l ON TRUE
+          LEFT JOIN LATERAL (SELECT r.STARTED_AT, r.ENDED_AT, r.RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r
+                              WHERE r.BATCH_JOB_ID = j.BATCH_JOB_ID AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED' ORDER BY r.STARTED_AT DESC, r.BATCH_RUN_ID DESC LIMIT 1) s ON TRUE
+         WHERE j.DELETED_AT IS NULL AND j.JOB_CD IN <foreach collection="jobCds" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </select>
+
+    <select id="countStockExceptions" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT STOCK_EXCEPTION_TYPE_CD AS typeCd, STOCK_EXCEPTION_STATUS_CD AS statusCd, COUNT(*) AS cnt FROM INV_STOCK_EXCEPTION GROUP BY STOCK_EXCEPTION_TYPE_CD, STOCK_EXCEPTION_STATUS_CD
+    </select>
+
+    <select id="findLastRecons" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT q.typeCd, q.targetCd, q.baseDt, q.status, q.startedAt, q.endedAt, q.comparedCnt, q.skippedCnt, q.differenceCnt, q.newExceptionCnt
+          FROM (SELECT RECONCILIATION_TYPE_CD AS typeCd, RECONCILIATION_TARGET_CD AS targetCd, RECONCILIATION_DT AS baseDt, RECONCILIATION_RUN_STATUS_CD AS status, STARTED_AT AS startedAt, ENDED_AT AS endedAt,
+                       ACTUAL_COMPARISON_CNT AS comparedCnt, SKIPPED_COMPARISON_CNT AS skippedCnt, DIFFERENCE_CNT AS differenceCnt, NEW_EXCEPTION_CNT AS newExceptionCnt,
+                       ROW_NUMBER() OVER (PARTITION BY RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD ORDER BY RECONCILIATION_RUN_ID DESC) AS n
+                  FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_DT &gt;= #{from} AND RECONCILIATION_RUN_STATUS_CD != 'RUNNING') q
+         WHERE q.n = 1 ORDER BY q.typeCd, q.targetCd
+    </select>
+</mapper>

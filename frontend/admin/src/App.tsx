@@ -34,6 +34,11 @@ import { AiUsagePage } from "./pages/ai/AiUsagePage";
 import { TestRunListPage } from "./pages/ai/TestRunListPage";
 import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
 import { AI_MENU } from "./lib/aiAdmin";
+import { AiOpsPage } from "./pages/ops-center/AiOpsPage";
+import { AiRunOpsPage } from "./pages/ops-center/AiRunOpsPage";
+import { IntegrityOpsPage } from "./pages/ops-center/IntegrityOpsPage";
+import { OpsOnly } from "./pages/ops-center/OpsFrame";
+import { SystemOpsPage } from "./pages/ops-center/SystemOpsPage";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
@@ -221,6 +226,12 @@ const router = createBrowserRouter([
           { path: "ai/usage", element: <RequireMenu menu={AI_MENU}><AiUsagePage /></RequireMenu> },
           { path: "ai/test-runs", element: <RequireMenu menu={AI_MENU}><TestRunListPage /></RequireMenu> },
           { path: "ai/test-runs/:runNo", element: <RequireMenu menu={AI_MENU}><TestRunDetailPage /></RequireMenu> },
+          // 관제센터 (13번): 최고 관리자 역할만. 메뉴 권한으로는 열리지 않고 서버도 역할을 확인한다
+          { path: "ops-center", element: <Navigate to="/ops-center/ai" replace /> },
+          { path: "ops-center/ai", element: <OpsOnly><AiOpsPage /></OpsOnly> },
+          { path: "ops-center/ai/:runNo", element: <OpsOnly><AiRunOpsPage /></OpsOnly> },
+          { path: "ops-center/system", element: <OpsOnly><SystemOpsPage /></OpsOnly> },
+          { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],

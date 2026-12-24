@@ -11,6 +11,8 @@ export type Me = {
   stage: "ACTIVE" | "PASSWORD_CHANGE" | "MFA_PENDING";
   permissions: string[];
   warehouseScopes: number[];
+  /** 최고 관리자 역할이 지금 유효한가. 메뉴 권한으로 나눌 수 없는 화면(관제센터)만 쓴다. 거절은 서버가 한다 */
+  superAdmin?: boolean;
 };
 
 export const ME_KEY = ["me"] as const;

@@ -1,0 +1,49 @@
+package com.shop.ops;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** 관제 화면의 조회 (구현 IM-1053). 읽기만 한다. 질문·답 본문, 회원·관리자 번호, 도구 인자와 근거, 위반한 행의 키는 고르지 않는다 */
+@Mapper
+public interface OpsMapper {
+
+    // ---- AI ----
+    List<Map<String, Object>> findActiveRuns(@Param("now") LocalDateTime now, @Param("max") int max);
+
+    List<Map<String, Object>> findEndedRuns(@Param("from") LocalDateTime from, @Param("max") int max);
+
+    List<Map<String, Object>> countRunsByStatus(@Param("since") LocalDateTime since);
+
+    List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since);
+
+    Map<String, Object> sumCalls(@Param("since") LocalDateTime since);
+
+    /** 실행 하나와 그 자식 */
+    List<Map<String, Object>> findRunTree(@Param("runNo") String runNo);
+
+    List<Map<String, Object>> findModelCalls(@Param("runIds") List<Long> runIds);
+
+    List<Map<String, Object>> findToolCalls(@Param("runIds") List<Long> runIds);
+
+    // ---- 무결성 ----
+    /** 작업마다 마지막으로 끝난 실행 (건너뜀 제외) */
+    List<CheckJob> findCheckJobs(@Param("jobCds") List<String> jobCds);
+
+    List<Map<String, Object>> countStockExceptions();
+
+    /** 유형·대상마다 마지막 대사 */
+    List<Map<String, Object>> findLastRecons(@Param("from") LocalDate from);
+
+    class CheckJob {
+        public String jobCd, jobNm, useYn, scheduleDesc, batchRunStatusCd, checksJson, successChecksJson;
+        public int expectedIntervalMinuteCnt;
+        public Long batchRunId;
+        public LocalDateTime startedAt, endedAt, successStartedAt, successEndedAt;
+        public boolean running;
+    }
+}

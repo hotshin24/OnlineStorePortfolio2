@@ -27,7 +27,7 @@
 상품 등록	TOOL	5	5	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	
 표시·광고 점검	PERM	1	1	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	
 표시·광고 점검	TOOL	9	9	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	
-가상 고객 시험단	INTEG	24	36	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	"틀림: r92-P1-S13-1 세 단계, 호출 3번, 화면 글 저장 안 함 [null,{""steps"":3,""modelCalls"":3,""retries"":0,""inputTokens"":2700,""outputTokens"":360,""estimated"":false,""costUsd"":0.00045,""reservedUsd"":0,""estimatedUsd"":0}], r92-P1-S"
+가상 고객 시험단	INTEG	24	35	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	"틀림: r92-P1-S13-1 세 단계, 호출 3번, 화면 글 저장 안 함 [null,{""steps"":3,""modelCalls"":3,""retries"":0,""inputTokens"":2700,""outputTokens"":360,""estimated"":false,""costUsd"":0.00045,""reservedUsd"":0,""estimatedUsd"":0}], r92-P1-S"
 가상 고객 시험단	PERM	3	3	3ea96a6e	12-24 22:01	격리 DB, 모델 없음 또는 가짜	3ea96a6e/	
 상품 찾기	TOOL	35	35	d6f89f21	12-24 22:30	격리 DB, 모델 없음 또는 가짜	d6f89f21/	처음 채점은 34/37. 틀린 3개는 내 정답과 준비의 잘못: F-1은 설계 문장(5-2)대로 고쳐 저장한 답을 다시 채점, F-4와 1-13은 세지 않음(F-4는 다시 돌릴 것)
 사이즈	PERM	3	3	d6f89f21	12-24 22:30	격리 DB, 모델 없음 또는 가짜	d6f89f21/	

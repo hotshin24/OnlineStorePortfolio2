@@ -32,9 +32,9 @@ export async function fakeAi(page: Page, base: "admin" | "members", steps: Run[]
 export const ok = (answer: unknown, extra = {}): Run => ({ status: "SUCCEEDED", answer, ...extra });
 export const running: Run = { status: "RUNNING", progress: { step: "재고를 읽는 중", toolCallCnt: 2 } };
 
-export async function adminSession(page: Page, permissions: string[], agents: unknown = [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }], agentStatus = 200) {
+export async function adminSession(page: Page, permissions: string[], agents: unknown = [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }], agentStatus = 200, superAdmin = false) {
   await page.route("**/api/admin/**", (r) => json(r, { code: "NOT_MOCKED", detail: "가짜 응답 없음" }, 404));
-  await page.route("**/api/admin/me", (r) => json(r, { adminUserId: 1, loginId: "admin.root", adminNm: "시험", adminUserStatusCd: "ACTIVE", stage: "ACTIVE", permissions, warehouseScopes: [1, 2] }));
+  await page.route("**/api/admin/me", (r) => json(r, { adminUserId: 1, loginId: "admin.root", adminNm: "시험", adminUserStatusCd: "ACTIVE", stage: "ACTIVE", permissions, warehouseScopes: [1, 2], superAdmin }));
   await page.route("**/api/admin/ai/agents", (r) => json(r, agents, agentStatus));
 }
 

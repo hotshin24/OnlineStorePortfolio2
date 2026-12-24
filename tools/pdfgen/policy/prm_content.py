@@ -195,7 +195,7 @@ P = [
 ]
 HANDOFF = [
  ('주문', '주문 상품 상세 `PRODUCT_MEMBER_COUPON_ID`·`CART_MEMBER_COUPON_ID` → `PRM_MEMBER_COUPON`, `PRODUCT_DISCOUNT_POLICY_ID`·`PAYMENT_METHOD_DISCOUNT_POLICY_ID` → `PRM_DISCOUNT_POLICY`, 주문 `DELIVERY_FEE_MEMBER_COUPON_ID` → `PRM_MEMBER_COUPON`, '
-  '주문 부가 정보 사은품 근거 `PROMOTION_ID` → `PRM_DISCOUNT_POLICY`, 장바구니 `SELECTED_MEMBER_COUPON_ID` → `PRM_MEMBER_COUPON`(2차 FK, 1차-6 A, PM-15 B, PM-41 A). 주문 `PROMOTION_ID` 설명에 가리키는 테이블 이름. '
+  '주문 부가 정보 사은품 근거 `PROMOTION_ID` → `PRM_DISCOUNT_POLICY`, 장바구니 `SELECTED_MEMBER_COUPON_ID` → `PRM_MEMBER_COUPON`(2차 FK, 1차-6 A, PM-15 B, PM-41 A). 주문 상품 상세 `PRODUCT_DISCOUNT_POLICY_ID` 설명에 가리키는 테이블 이름. '
   '기획전 소속은 전시로 정해 OC-45 C 닫힘 (PM-30 A). 주문 10년 삭제 배치 순서에 회원 쿠폰 이력 → 회원 쿠폰 (PM-40 A) [반영] 주문 OC-343 A(7칸 FK, 제약 2차, 주문이 가리키는 쿠폰은 주문과 함께 남김, PM-48 A), OC-344 A(10년 삭제 순서), OC-345 A(기획전 ID 설명, OC-45 C 닫힘) (2026-12-06)'),
  ('상품', '스타일 컬러 표시 가격 캐시·적용 정책 ID·갱신 일시와 갱신 배치 (PM-23 B), 캐시에 비교 기준가·기준 시점(정책 시작 전 20일 안 최저 판매가, PM-42 A)과 적용 종료 일시·조회식 비교·종료 시각 갱신 (PM-44 A). '
   '상품 화면의 정가 대비 할인율도 정가가 20일 이상 실제로 팔린 가격이어야 함(부당한 표시·광고 고시 3-가(1)·3-나(1), 상품 결정 번호로 물음). 외부 게시 건 캠페인 이름을 `PRM_CAMPAIGN` FK로 (PM-31 B, PC-177 A). 신상품 선구매·응모 우선(회원 C-162)은 판매 기간·구매 자격 규칙으로 상품에서 (PM-20 질문 참고) [반영] 상품 PC-320 A(컬러 표시 비교 기준가·비교 기간 시작, 1차, 정가 대비 할인율 표시를 바꿈), PC-321 A·PC-322 A(컬러 즉시 할인 표시 캐시 4개, 1차 생성 2차 사용), PC-323 A(외부 게시 건 `CAMPAIGN_ID` FK) (2026-12-06). 신상품 선구매·응모 우선은 아직'),
