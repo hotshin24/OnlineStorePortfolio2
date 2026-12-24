@@ -20,9 +20,9 @@ public class ProductReviewController {
 
     @GetMapping
     public ListPage list(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo, @RequestParam(defaultValue = "NEW") Sort sort,
-                         @RequestParam(required = false) Long colorId, @RequestParam(required = false) String sizeCd,
+                         @RequestParam(required = false) Long colorId, @RequestParam(required = false) String sizeCd, @RequestParam(defaultValue = "false") boolean photoOnly,
                          @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "10") int size) {
-        return queries.list(channel, styleNo, sort, colorId, sizeCd, cursor, size);
+        return queries.list(channel, styleNo, sort, colorId, sizeCd, photoOnly, cursor, size);
     }
 
     @GetMapping("/summary")

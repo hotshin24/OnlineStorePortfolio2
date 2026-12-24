@@ -7,6 +7,7 @@ import com.shop.common.web.SalesChannel;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.review.ReviewPolicy;
 import com.shop.review.domain.ReviewRows;
+import com.shop.review.domain.ReviewRows.Media;
 import com.shop.review.domain.ReviewRows.Report;
 import com.shop.review.domain.ReviewRows.Review;
 import com.shop.review.domain.ReviewRows.Writer;
@@ -25,7 +26,7 @@ import java.util.Set;
  * 상품평 신고 (PM-124 A, PM-125 A, PM-410 A, PM-422 A). 처리 전 신고를 한 서로 다른 회원이 기준 수가 되면 숨긴다. 삭제하지 않는다.
  * 회원 둘(신고한 사람, 쓴 사람)을 ID 순으로 공유 잠금한 뒤 리뷰를 배타로 잡고 신고 행을 넣는다. 신고 행을 먼저 넣으면 FK가 리뷰를 공유로 잡아
  * 두 사람이 동시에 신고할 때 서로 기다린다.
- * 지금은 글만 신고할 수 있다. 사진은 사진 기능과, 판매자 답글은 PM-431의 답과 함께 연다.
+ * 글과 사진마다 따로 센다. 사진 한 장을 신고한 회원이 기준 수가 되면 그 사진만 가린다. 판매자 답글은 아직 열지 않아 받지 않는다 (PM-431).
  */
 @Service
 public class ReviewReportService {
@@ -49,8 +50,10 @@ public class ReviewReportService {
     }
 
     @Transactional
-    public void report(long memberId, long reviewId, String target, String reason, String detail, SalesChannel channel) {
-        if (!"BODY".equals(target)) throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "지금은 글만 신고할 수 있습니다.");
+    public void report(long memberId, long reviewId, String target, Long mediaId, String reason, String detail, SalesChannel channel) {
+        boolean photo = "MEDIA".equals(target);
+        if (!photo && !"BODY".equals(target) || photo != (mediaId != null))
+            throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "신고할 글이나 사진을 골라 주세요.");
         if (reason == null || !REASONS.contains(reason)) throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "신고 사유를 골라 주세요.");
         String text = detail == null || detail.isBlank() ? null : detail.strip();
         if (text != null && text.codePointCount(0, text.length()) > DETAIL_MAX)
@@ -65,6 +68,10 @@ public class ReviewReportService {
         Review r = visible(mapper.lock(reviewId));
         if (r.memberId != null && r.memberId == memberId) throw new BusinessException(ErrorCode.REVIEW_SELF_REACTION, "자기 상품평은 신고할 수 없습니다.");
 
+        Media m = photo ? mapper.findOneMedia(reviewId, mediaId) : null;
+        if (photo && (m == null || !"PUBLISHED".equals(m.mediaDisplayStatusCd) || !"PASSED".equals(m.scanStatusCd)))
+            throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
+
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
         Report p = new Report();
         p.reviewId = reviewId;
@@ -73,16 +80,21 @@ public class ReviewReportService {
         p.reportReasonCd = reason;
         p.reportDetailCn = text;
         p.reportTargetCd = target;
+        p.reviewMediaId = mediaId;
         p.salesChannelCd = channel.name();
         try {
             mapper.insertReport(p);
         } catch (DuplicateKeyException e) {
             if (!"UK_PRM_REVIEW_REPORT_ONCE".equals(DbErrors.constraintName(e))) throw e;
-            throw new BusinessException(ErrorCode.REVIEW_ALREADY_REPORTED, "이미 신고한 상품평입니다.");
+            throw new BusinessException(ErrorCode.REVIEW_ALREADY_REPORTED, "이미 신고했습니다.");
         }
-        r.openReportCnt = mapper.countReporters(reviewId, target, null);   // 1을 더하지 않고 다시 센다: 같은 회원이 고친 뒤 또 신고해도 한 명
-        mapper.updateOpenReportCnt(r);
-        if (r.openReportCnt >= limit) states.hide(r, ReviewRows.PUBLISHED, "REPORT_ACCUMULATED", "REPORT_ACCUMULATED", r.openReportCnt, now);
+        if (photo) {   // 1을 더하지 않고 다시 센다
+            int members = states.reporters(r, mediaId, now);
+            if (members >= limit) states.hidePhoto(r, m, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, members), now);
+            return;
+        }
+        states.refreshReportCnt(r, now);
+        if (r.openReportCnt >= limit) states.hide(r, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, r.openReportCnt), now);
     }
 
     /** 숨겨졌거나 지운 것은 고객에게 없는 것과 같다 */

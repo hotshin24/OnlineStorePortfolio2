@@ -165,6 +165,15 @@ class PhotoSanitizerTest {
         BufferedImage clear = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
         BufferedImage out = ImageIO.read(new ByteArrayInputStream(sut.sanitize(bytes(clear, "png")).jpeg()));
         assertThat(new Color(out.getRGB(10, 10))).isEqualTo(Color.WHITE);
-        assertThat(sut.sanitize(bytes(marked(30000, 3), "png")).width()).isLessThanOrEqualTo(2000);
+        assertThat(sut.sanitize(bytes(marked(6000, 300), "png")).width()).isLessThanOrEqualTo(2000);
+    }
+
+    @Test
+    @DisplayName("픽셀 수가 한도 안이어도 한 변이 너무 길거나 아주 길쭉하면 풀지 않고 거절한다")
+    void extremeShape() throws IOException {
+        for (int[] size : new int[][]{{1, 200}, {4100, 200}, {200, 4100}, {12_001, 1000}})
+            for (String f : new String[]{"png", "jpg"})
+                assertThat(rejected(bytes(new BufferedImage(size[0], size[1], BufferedImage.TYPE_INT_RGB), f))).as(size[0] + "x" + size[1] + " " + f)
+                        .isEqualTo(PhotoException.Reason.TOO_MANY_PIXELS);
     }
 }

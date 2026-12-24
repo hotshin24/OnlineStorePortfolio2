@@ -6,6 +6,8 @@ import com.shop.common.web.SalesChannel;
 import com.shop.review.service.ReviewQueryService;
 import com.shop.review.service.ReviewQueryService.*;
 import com.shop.review.service.ReviewReportService;
+import com.shop.review.service.ReviewObjectionService;
+import com.shop.review.service.ReviewSubmitService;
 import com.shop.review.service.ReviewWriteService;
 import com.shop.review.service.ReviewWriteService.Input;
 import org.springframework.http.HttpStatus;
@@ -23,26 +25,36 @@ import java.util.Map;
 @RestController
 public class MemberReviewController {
 
-    public record ReviewBody(Integer rating, String sizeFeedback, String body, Integer rowVersion) {
+    public record NewPhoto(Boolean marketingUse) {}
+    public record ReviewBody(Integer rating, String sizeFeedback, Map<String, String> detailRatings, String body, Integer rowVersion, List<Long> keepMediaIds,
+                             List<NewPhoto> newPhotos) {
         Input input() {
-            return new Input(rating == null ? 0 : rating, sizeFeedback, body);
+            return new Input(rating == null ? 0 : rating, sizeFeedback, detailRatings, body,
+                    newPhotos == null ? List.of() : newPhotos.stream().map(n -> n != null && Boolean.TRUE.equals(n.marketingUse())).toList());
         }
     }
-    public record ReportBody(String target, String reason, String detail) {}
+    public record ReportBody(String target, Long mediaId, String reason, String detail) {}
+    public record ObjectionBody(Long mediaId, String content) {}
+    public record ConsentBody(boolean consent) {}
 
+    private final ReviewSubmitService submits;
+    private final ReviewObjectionService objections;
     private final ReviewWriteService writes;
     private final ReviewReportService reports;
     private final ReviewQueryService queries;
 
-    public MemberReviewController(ReviewWriteService writes, ReviewReportService reports, ReviewQueryService queries) {
+    public MemberReviewController(ReviewObjectionService objections, ReviewSubmitService submits, ReviewWriteService writes, ReviewReportService reports, ReviewQueryService queries) {
+        this.submits = submits;
+        this.objections = objections;
         this.writes = writes;
         this.reports = reports;
         this.queries = queries;
     }
 
     @GetMapping("/api/members/me/reviews/writable")
-    public WritablePage writable(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String cursor) {
-        return queries.writable(id(jwt), cursor);
+    public WritablePage writable(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String orderNo,
+                                 @RequestParam(required = false) String orderItemNo, @RequestParam(required = false) String cursor) {
+        return queries.writable(id(jwt), orderNo, orderItemNo, cursor);
     }
 
     @GetMapping("/api/members/me/reviews")
@@ -50,33 +62,49 @@ public class MemberReviewController {
         return queries.mine(id(jwt), cursor);
     }
 
+    @GetMapping("/api/members/me/reviews/{reviewId}")
+    public MyReview one(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId) {
+        return queries.mineOne(id(jwt), reviewId);
+    }
+
     @PostMapping(value = "/api/members/orders/{orderNo}/items/{orderItemNo}/review", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<MyReview> write(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo, @PathVariable String orderItemNo,
                                           @RequestPart("review") ReviewBody body, @RequestPart(value = "photos", required = false) List<MultipartFile> photos) {
-        noPhotos(photos);
-        long reviewId = writes.write(id(jwt), orderNo, orderItemNo, body.input());
+        long reviewId = submits.write(id(jwt), orderNo, orderItemNo, body.input(), files(photos));
         return ResponseEntity.status(HttpStatus.CREATED).body(queries.mineOne(id(jwt), reviewId));
     }
 
     @PutMapping(value = "/api/members/me/reviews/{reviewId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MyReview edit(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId, @RequestPart("review") ReviewBody body,
                          @RequestPart(value = "photos", required = false) List<MultipartFile> photos) {
-        noPhotos(photos);
         if (body.rowVersion() == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "화면에서 본 rowVersion이 필요합니다.");
-        writes.edit(id(jwt), reviewId, body.rowVersion(), body.input());
+        submits.edit(id(jwt), reviewId, body.rowVersion(), body.input(), body.keepMediaIds(), files(photos));
         return queries.mineOne(id(jwt), reviewId);
     }
 
     @DeleteMapping("/api/members/me/reviews/{reviewId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId) {
-        writes.delete(id(jwt), reviewId);
+        submits.delete(id(jwt), reviewId);
+    }
+
+    /** 숨긴 상품평이나 사진의 이의. 권리침해로 가린 것이면 재게시 요청 */
+    @PostMapping("/api/members/me/reviews/{reviewId}/objection")
+    public MyReview object(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId, @RequestBody ObjectionBody body) {
+        objections.object(id(jwt), reviewId, body.mediaId(), body.content());
+        return queries.mineOne(id(jwt), reviewId);
+    }
+
+    @PutMapping("/api/members/me/reviews/{reviewId}/media/{mediaId}/marketing-consent")
+    public MyReview marketing(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId, @PathVariable long mediaId, @RequestBody ConsentBody body) {
+        writes.marketingConsent(id(jwt), reviewId, mediaId, body.consent());
+        return queries.mineOne(id(jwt), reviewId);
     }
 
     @PostMapping("/api/members/reviews/{reviewId}/reports")
     @ResponseStatus(HttpStatus.CREATED)
     public void report(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable long reviewId, @RequestBody ReportBody body) {
-        reports.report(id(jwt), reviewId, body.target(), body.reason(), body.detail(), channel);
+        reports.report(id(jwt), reviewId, body.target(), body.mediaId(), body.reason(), body.detail(), channel);
     }
 
     @GetMapping("/api/members/me/review-reactions")
@@ -84,10 +112,8 @@ public class MemberReviewController {
         return queries.reactions(id(jwt), reviewIds);
     }
 
-    /** 사진은 검사 방법(PM-418)이 정해진 뒤에 연다. 조용히 버리면 고객은 올라간 줄 안다 */
-    private static void noPhotos(List<MultipartFile> photos) {
-        if (photos != null && !photos.isEmpty())
-            throw new BusinessException(ErrorCode.REVIEW_PHOTO_INVALID, "지금은 사진을 올릴 수 없습니다.", Map.of("reason", "NOT_OPEN"));
+    private static List<MultipartFile> files(List<MultipartFile> photos) {
+        return photos == null ? List.of() : photos;
     }
 
     private static long id(Jwt jwt) {

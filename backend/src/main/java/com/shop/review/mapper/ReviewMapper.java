@@ -14,8 +14,13 @@ public interface ReviewMapper {
     Long lockOrderShared(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
     Long lockOrderOfItemShared(@Param("orderItemId") long orderItemId);
     Purchase lockPurchase(@Param("orderId") long orderId, @Param("orderItemNo") String orderItemNo, @Param("orderItemId") Long orderItemId);
-    List<Purchase> findWritable(@Param("memberId") long memberId, @Param("deliveredAfter") LocalDateTime deliveredAfter,
-                                @Param("beforeId") Long beforeId, @Param("limit") int limit);
+    Purchase findPurchaseById(@Param("orderItemId") long orderItemId);
+    Purchase findPurchase(@Param("memberId") long memberId, @Param("orderNo") String orderNo, @Param("orderItemNo") String orderItemNo);
+    List<Purchase> findWritable(@Param("memberId") long memberId, @Param("deliveredAfter") LocalDateTime deliveredAfter, @Param("orderNo") String orderNo,
+                                @Param("orderItemNo") String orderItemNo, @Param("beforeId") Long beforeId, @Param("limit") int limit);
+    int countWritable(@Param("memberId") long memberId, @Param("deliveredAfter") LocalDateTime deliveredAfter);
+    /** 그 주문에서 이미 쓴 것 (지운 것도) */
+    List<Purchase> findWritten(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
     Writer findWriter(@Param("memberId") long memberId);
 
     // ---- 쓰기, 고치기, 상태
@@ -34,13 +39,47 @@ public interface ReviewMapper {
     void insertModeration(Moderation m);
     Moderation findModeration(@Param("reviewModerationId") long reviewModerationId);
     int closeModeration(Moderation m);
+    List<Moderation> findModerations(@Param("reviewId") long reviewId);
+    int saveObjection(Moderation m);
+    int judgeObjection(Moderation m);
+    int updateCurrentModeration(Review r);
+    int notifyApplicant(Moderation m);
+
+    // ---- 사진
+    void insertMedia(Media m);
+    List<Media> findMedia(@Param("reviewIds") List<Long> reviewIds);
+    Media findOneMedia(@Param("reviewId") long reviewId, @Param("reviewMediaId") long reviewMediaId);
+    int nextSortSn(@Param("reviewId") long reviewId);
+    int removeMedia(Media m);
+    int hideMedia(Media m);
+    int showMedia(Media m);
+    int updateFileDue(Media m);
+    /** 처리가 끝난 뺀 사진의 삭제 예정을 지금으로 당긴다 (PM-434 A) */
+    int expediteRemoved(Media m);
+    /** 뺀 사진(증거로 남긴 것)까지. 관리자 화면용 */
+    List<Media> findAllMedia(@Param("reviewId") long reviewId);
+    Media findAnyMedia(@Param("reviewId") long reviewId, @Param("reviewMediaId") long reviewMediaId);
+    int updateMarketing(Media m);
+    int refreshPhotoYn(Review r);
+    Moderation findActiveMediaModeration(@Param("reviewId") long reviewId, @Param("reviewMediaId") long reviewMediaId);
+    List<Media> findRemovedMedia(@Param("due") LocalDateTime due, @Param("reviewId") Long reviewId, @Param("limit") int limit);
+    int deleteMedia(@Param("reviewMediaId") long reviewMediaId);
 
     // ---- 신고
     void insertReport(Report r);
-    int countReporters(@Param("reviewId") long reviewId, @Param("target") String target, @Param("reviewMediaId") Long reviewMediaId);
+    List<Report> findPendingReports(@Param("reviewId") long reviewId);
+    int processReport(Report r);
+    /** 그 제한에 이어진 인정된 신고가 있는가. adminUserId를 주면 그 관리자가 인정한 것만 (PM-433 A) */
+    boolean acceptedReport(@Param("reviewModerationId") long reviewModerationId, @Param("adminUserId") Long adminUserId);
+    /** 자동 숨김에 세는 회원 수. editCnt는 글 신고일 때 지금 판 */
+    int countReporters(@Param("reviewId") long reviewId, @Param("target") String target, @Param("reviewMediaId") Long reviewMediaId, @Param("editCnt") int editCnt,
+                       @Param("falseSince") LocalDateTime falseSince, @Param("falseLimit") int falseLimit);
+    /** 이 사진을 바로 지우면 안 되는가: 권리침해로 가렸거나 처리 전 신고·이의가 있음 (PM-434 A) */
+    boolean isPreserved(@Param("reviewId") long reviewId, @Param("reviewMediaId") long reviewMediaId);
 
     // ---- 조회
     List<Mine> findMine(@Param("memberId") long memberId, @Param("reviewId") Long reviewId, @Param("beforeId") Long beforeId, @Param("limit") int limit);
+    int countMine(@Param("memberId") long memberId);
     VisibleStyle findVisibleStyle(@Param("styleNo") String styleNo, @Param("channel") String channel, @Param("now") LocalDateTime now);
     List<Long> findSkuIds(@Param("groupStyleId") long groupStyleId, @Param("sizeCd") String sizeCd);
     List<Listed> findList(ListQuery q);
@@ -48,12 +87,12 @@ public interface ReviewMapper {
     Summary findSummary(@Param("styleId") long styleId);
     List<Reaction> findReactions(@Param("memberId") long memberId, @Param("reviewIds") List<Long> reviewIds);
 
-    /** 목록 조건. skuIds는 사이즈를 고르지 않았으면 null */
-    record ListQuery(long groupStyleId, long styleId, String sort, Long styleColorId, List<Long> skuIds,
-                     String afterVal, Long afterId, int limit) {
+    /** 목록 조건. afterVal·afterId는 최신순(값이 바뀌지 않음), seen은 그 밖의 정렬에서 이미 보여 준 번호. skuIds는 사이즈를 고르지 않았으면 null */
+    record ListQuery(long groupStyleId, long styleId, String sort, Long styleColorId, List<Long> skuIds, boolean photoOnly,
+                     String afterVal, Long afterId, List<Long> seen, int limit) {
         /** 가려진 자리의 안내는 최신순이고 거르지 않을 때만 준다. 별점순이나 사이즈로 거른 목록에 끼면 가린 글의 별점·사이즈가 드러난다 */
         public boolean isWithNotice() {
-            return "NEW".equals(sort) && styleColorId == null && skuIds == null;
+            return "NEW".equals(sort) && styleColorId == null && skuIds == null && !photoOnly;
         }
     }
 }

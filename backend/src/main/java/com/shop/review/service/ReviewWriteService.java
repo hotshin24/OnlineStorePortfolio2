@@ -7,6 +7,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.review.ReviewPolicy;
+import com.shop.review.domain.DetailRatings;
 import com.shop.review.domain.PersonalInfoPatterns;
 import com.shop.review.domain.ReviewRows;
 import com.shop.review.domain.ReviewRows.*;
@@ -18,14 +19,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 고객의 상품평 쓰기·고치기·지우기 (PM-101 A~PM-104 A, PM-112 A, PM-113 A, PM-115 A, PM-116 A, PM-123 A, PM-127 A).
  * 자격은 주문과 주문 상품 상세를 공유로 잠근 뒤 본다. 반품·배송 처리가 같은 행을 배타로 잡으므로 "반품이 끝난 순간 쓰는" 일이 없다.
  * 회원 번호, 상품, 대가 유형은 요청에서 받지 않고 주문에서 읽는다.
- * 금칙어 검사(PM-116 A의 앞부분)는 사전 표가 3차 전시라 아직 없다. 여는 때는 PM-419의 답을 따른다.
+ * 금칙어 검사(PM-116 A의 앞부분)는 사전 표가 3차 전시라 아직 없고, 그동안은 신고로 처리한다 (임시-1 조건부 A).
  */
 @Service
 public class ReviewWriteService {
@@ -34,24 +38,45 @@ public class ReviewWriteService {
     private static final Set<String> SIZE_FEEDBACK = Set.of("SMALL", "TRUE_TO_SIZE", "LARGE");
     private static final Set<String> RECEIVED = Set.of("DELIVERED", "PURCHASE_CONFIRMED");
 
-    public record Input(int rating, String sizeFeedback, String body) {}
+    /** newPhotoConsents: 이번에 보낸 사진 순서대로의 마케팅 활용 동의. 모자라면 동의하지 않은 것 (PM-147 A) */
+    public record Input(int rating, String sizeFeedback, Map<String, String> detailRatings, String body, List<Boolean> newPhotoConsents) {}
 
     private final ReviewMapper mapper;
     private final ReviewStateService states;
     private final MemberLockSupport memberLocks;
     private final ReviewPolicy policy;
+    private final DetailRatings details;
     private final Clock clock;
 
-    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewPolicy policy, Clock clock) {
+    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewPolicy policy, DetailRatings details, Clock clock) {
         this.mapper = mapper;
         this.states = states;
         this.memberLocks = memberLocks;
         this.policy = policy;
+        this.details = details;
         this.clock = clock;
     }
 
+    /** 사진을 풀기 전에 한 번 본다: 어차피 거절할 요청에 메모리를 쓰지 않으려는 것이다. 잠그지 않으므로 저장할 때 다시 본다 */
+    @Transactional(readOnly = true)
+    public void precheckWrite(long memberId, String orderNo, String orderItemNo, Input in) {
+        checkBody(in);
+        Purchase p = mapper.findPurchase(memberId, orderNo, orderItemNo);
+        if (p == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다.");
+        requireNotWritten(p.orderItemId);
+        requireWritable(p, now());
+        checkSizeFeedback(p, in.sizeFeedback());
+        details.toJson(p.largeCategoryCd, in.detailRatings());
+    }
+
+    @Transactional(readOnly = true)
+    public void precheckEdit(long memberId, long reviewId, int rowVersion, Input in) {
+        checkBody(in);
+        requireEditable(own(memberId, mapper.find(reviewId)), rowVersion);
+    }
+
     @Transactional
-    public long write(long memberId, String orderNo, String orderItemNo, Input in) {
+    public long write(long memberId, String orderNo, String orderItemNo, Input in, List<Media> photos) {
         String body = checkBody(in);
         LocalDateTime now = now();
         Long orderId = mapper.lockOrderShared(memberId, orderNo);
@@ -67,7 +92,9 @@ public class ReviewWriteService {
         r.memberId = memberId;
         r.ratingVal = in.rating();
         r.sizeFeedbackCd = in.sizeFeedback();
+        r.detailRatingJson = details.toJson(p.largeCategoryCd, in.detailRatings());
         r.reviewBodyCn = body;
+        r.photoReviewYn = photos.isEmpty() ? "N" : "Y";
         r.reviewStatusCd = ReviewRows.PUBLISHED;
         r.statusChangedAt = now;
         r.aggregateChangedAt = now;
@@ -84,14 +111,15 @@ public class ReviewWriteService {
             throw e;
         }
         mapper.insertSnapshot(snapshot(r.reviewId, p, w));
-        if (PersonalInfoPatterns.found(body)) states.hide(r, null, "AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0, now);
+        addPhotos(r.reviewId, photos, 1, in.newPhotoConsents(), now);
+        if (PersonalInfoPatterns.found(body)) states.hideNew(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
         else states.recordPublished(r);
         return r.reviewId;
     }
 
     /** 게시 중인 것만, 쓸 수 있는 기간 안에서 덮어쓴다. 상품·등급 사본은 고친 때의 값으로 다시 정한다 (선행 17-6 A, PM-127 A) */
     @Transactional
-    public void edit(long memberId, long reviewId, int rowVersion, Input in) {
+    public void edit(long memberId, long reviewId, int rowVersion, Input in, List<Long> keepMediaIds, List<Media> photos) {
         String body = checkBody(in);
         LocalDateTime now = now();
         Review seen = own(memberId, mapper.find(reviewId));   // 잠그지 않고 읽어 주문을 찾는다. 주문 번호는 바뀌지 않는다
@@ -99,14 +127,13 @@ public class ReviewWriteService {
         Purchase p = mapper.lockPurchase(orderId, null, seen.orderItemId);
         Writer w = lockWriter(memberId);
         Review r = own(memberId, mapper.lock(reviewId));
-        if (r.rowVer != rowVersion) throw new RowVersionConflictException("PRM_REVIEW", reviewId);
-        if (!ReviewRows.PUBLISHED.equals(r.reviewStatusCd))
-            throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "숨겨졌거나 지운 상품평은 고칠 수 없습니다.");
+        requireEditable(r, rowVersion);
         requireWritable(p, now);
         checkSizeFeedback(p, in.sizeFeedback());
 
         r.ratingVal = in.rating();
         r.sizeFeedbackCd = in.sizeFeedback();
+        r.detailRatingJson = details.toJson(p.largeCategoryCd, in.detailRatings());
         r.reviewBodyCn = body;
         r.lastEditedAt = now;
         r.aggregateChangedAt = now;
@@ -114,7 +141,8 @@ public class ReviewWriteService {
         RowVersions.requireUpdated(mapper.updateContent(r), "PRM_REVIEW", reviewId);
         r.rowVer++;
         RowVersions.requireUpdated(mapper.updateSnapshot(snapshot(reviewId, p, w)), "PRM_REVIEW_WRITER_SNAPSHOT", reviewId);
-        if (PersonalInfoPatterns.found(body)) states.hide(r, ReviewRows.PUBLISHED, "AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0, now);
+        editPhotos(r, keepMediaIds, photos, in.newPhotoConsents(), now);
+        if (PersonalInfoPatterns.found(body)) states.hide(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
     }
 
     /** 이미 지웠으면 아무것도 하지 않는다. 숨겨진 것도 지울 수 있다 */
@@ -126,7 +154,57 @@ public class ReviewWriteService {
         states.deleteByWriter(r, now());
     }
 
+    /** 사진의 마케팅 활용 동의 (PM-147 A). 기간이 지났거나 숨겨졌어도 끌 수 있다 */
+    @Transactional
+    public void marketingConsent(long memberId, long reviewId, long mediaId, boolean consent) {
+        memberLocks.lockShared(memberId);
+        Review r = own(memberId, mapper.lock(reviewId));
+        Media m = ReviewRows.DELETED_BY_WRITER.equals(r.reviewStatusCd) ? null : mapper.findOneMedia(reviewId, mediaId);
+        if (m == null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
+        if ("Y".equals(m.marketingUseConsentYn) == consent) return;
+        m.marketingUseConsentYn = consent ? "Y" : "N";
+        if (consent) {
+            m.marketingUseConsentedAt = now();
+            m.marketingUseRevokedAt = null;
+        } else m.marketingUseRevokedAt = now();
+        RowVersions.requireUpdated(mapper.updateMarketing(m), "PRM_REVIEW_MEDIA", mediaId);
+    }
+
     // ----------------------------------------------------------------
+
+    private void addPhotos(long reviewId, List<Media> photos, int firstSn, List<Boolean> consents, LocalDateTime now) {
+        for (int i = 0; i < photos.size(); i++) {
+            Media m = photos.get(i);
+            m.reviewId = reviewId;
+            m.sortSn = firstSn + i;
+            m.scannedAt = now;
+            if (consents != null && i < consents.size() && Boolean.TRUE.equals(consents.get(i))) {
+                m.marketingUseConsentYn = "Y";
+                m.marketingUseConsentedAt = now;
+            }
+            mapper.insertMedia(m);
+        }
+    }
+
+    /** 남길 사진 번호에 없는 것은 뺀 것이다. 새 사진은 늘 뒤에 붙는다 */
+    private void editPhotos(Review r, List<Long> keep, List<Media> photos, List<Boolean> consents, LocalDateTime now) {
+        List<Media> old = mapper.findMedia(List.of(r.reviewId));
+        Set<Long> keepIds = keep == null ? Set.of() : new HashSet<>(keep);
+        if (!old.stream().map(m -> m.reviewMediaId).collect(Collectors.toSet()).containsAll(keepIds))
+            throw new BusinessException(ErrorCode.REVIEW_INPUT_INVALID, "이 상품평의 사진이 아닙니다.", Map.of("field", "keepMediaIds"));
+        if (keepIds.size() + photos.size() > policy.photoMax())
+            throw new BusinessException(ErrorCode.REVIEW_PHOTO_INVALID, "사진은 " + policy.photoMax() + "장까지입니다.", Map.of("reason", "TOO_MANY"));
+        old.stream().filter(m -> !keepIds.contains(m.reviewMediaId)).forEach(m -> states.removePhoto(m, now));
+        addPhotos(r.reviewId, photos, mapper.nextSortSn(r.reviewId), consents, now);
+        mapper.refreshPhotoYn(r);
+        r.photoReviewYn = mapper.find(r.reviewId).photoReviewYn;   // 이어서 숨기면 상태 UPDATE가 이 값을 함께 쓴다
+    }
+
+    private static void requireEditable(Review r, int rowVersion) {
+        if (r.rowVer != rowVersion) throw new RowVersionConflictException("PRM_REVIEW", r.reviewId);
+        if (!ReviewRows.PUBLISHED.equals(r.reviewStatusCd))
+            throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "숨겨졌거나 지운 상품평은 고칠 수 없습니다.");
+    }
 
     private String checkBody(Input in) {
         if (in.rating() < 1 || in.rating() > 5) throw invalid("rating", "별점은 1점에서 5점까지입니다.");

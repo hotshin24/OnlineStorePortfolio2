@@ -5,7 +5,7 @@ import com.shop.common.persistence.Audited;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** 상품평 표의 행과 조회 결과. 아직 쓰지 않는 칸(세부 평가, 체형, 답글, 베스트)은 넣지 않는다 */
+/** 상품평 표의 행과 조회 결과. 아직 쓰지 않는 칸(체형, 답글, 베스트)은 넣지 않는다 */
 public final class ReviewRows {
 
     private ReviewRows() {}
@@ -23,7 +23,9 @@ public final class ReviewRows {
         public long reviewGroupStyleId;
         public int ratingVal;
         public String sizeFeedbackCd;
+        public String detailRatingJson;
         public String reviewBodyCn;
+        public String photoReviewYn = "N";
         public String reviewStatusCd;
         public LocalDateTime statusChangedAt;
         public Long currentReviewModerationId;
@@ -60,9 +62,16 @@ public final class ReviewRows {
         public LocalDateTime hiddenAt;
         public Long hiddenByAdminUserId;
         public int reportCnt;
+        public LocalDateTime writerNotifiedAt;
+        public LocalDateTime rightsRequestReceivedAt;
+        public LocalDateTime rightsApplicantNotifiedAt;
         public LocalDateTime tempMeasureEndAt;
         public LocalDateTime objectionAt;
+        public String objectionCn;
         public String objectionResultCd;
+        public String objectionResultCn;
+        public LocalDateTime objectionProcessedAt;
+        public Long objectionProcessedByAdminUserId;
         public String moderationStatusCd;
         public LocalDateTime closedAt;
         public int rowVer;
@@ -79,6 +88,12 @@ public final class ReviewRows {
         public String reportTargetCd;
         public Long reviewMediaId;
         public String salesChannelCd;
+        public String reportResultCd;
+        public Long reviewModerationId;
+        public String processCommentCn;
+        public String falseReportYn = "N";
+        public LocalDateTime processedAt;
+        public Long processedByAdminUserId;
     }
 
     /** 쓰거나 고칠 때 필요한 주문 상품의 지금 값 */
@@ -92,10 +107,15 @@ public final class ReviewRows {
         public long reviewGroupStyleId;
         public String orderItemStatusCd;
         public int remainingQty;
+        /** 배송 완료된 박스로 실제 받은 수량 (확정 미수령을 뺌) */
+        public int receivedQty;
+        public int returnedQty;
         public LocalDateTime deliveredAt;
         public String colorDisplayNm;
         public String sizeNm;
         public String sizeSystemCd;
+        public String largeCategoryCd;
+        public Long reviewId;
         public boolean employeePurchase;
         // 목록 화면용
         public String styleNo;
@@ -109,6 +129,31 @@ public final class ReviewRows {
         public String gradeNm;
     }
 
+    /** PRM_REVIEW_MEDIA. 사진만 (영상은 받지 않는다, PM-415 A 조건 2) */
+    public static class Media extends Audited {
+        public Long reviewMediaId;
+        public long reviewId;
+        public int sortSn;
+        public String fileUrl;
+        public byte[] fileSha256Hash;
+        public long fileSizeByteVal;
+        public int widthPixelVal;
+        public int heightPixelVal;
+        public String scanStatusCd = "PASSED";
+        public LocalDateTime scannedAt;
+        public String marketingUseConsentYn = "N";
+        public LocalDateTime marketingUseConsentedAt;
+        public LocalDateTime marketingUseRevokedAt;
+        public String mediaDisplayStatusCd = "PUBLISHED";
+        public String hiddenReasonCd;
+        public LocalDateTime hiddenAt;
+        public Long hiddenByAdminUserId;
+        public LocalDateTime fileDeleteDueAt;
+        public LocalDateTime objectionAt;
+        public String objectionResultCd;
+        public String objectionResultCn;
+    }
+
     /** 내 상품평 한 건 */
     public static class Mine {
         public long reviewId;
@@ -119,11 +164,16 @@ public final class ReviewRows {
         public String styleNm;
         public String colorDisplayNm;
         public String sizeDisplayNm;
+        public String productImageUrl;
+        public String largeCategoryCd;
+        public String sizeSystemCd;
         public int ratingVal;
         public String sizeFeedbackCd;
+        public String detailRatingJson;
         public String reviewBodyCn;
         public String reviewStatusCd;
         public String hiddenReasonCd;
+        public LocalDateTime hiddenAt;
         public LocalDateTime objectionAt;
         public String objectionResultCd;
         public String objectionResultCn;
@@ -143,6 +193,7 @@ public final class ReviewRows {
         public String colorDisplayNm;
         public String sizeDisplayNm;
         public String gradeNm;
+        public String detailRatingJson;
         public String reviewBodyCn;
         public LocalDateTime lastEditedAt;
         public int helpfulCnt;
