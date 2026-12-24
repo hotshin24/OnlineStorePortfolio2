@@ -21,10 +21,13 @@
 | DELETE `/api/members/me/reviews/{reviewId}` | 지우기(다시 쓸 수 없음) | - | 204. 이미 지웠으면 204 |
 | POST `/api/members/me/reviews/{reviewId}/objection` | 숨김에 이의 | `content` (334자) | 내 리뷰 |
 | GET `/api/members/me/reviews/{reviewId}/media/{mediaId}` | 내 리뷰의 사진(숨김 포함) | - | 그림 |
+| PUT `/api/members/me/reviews/{reviewId}/media/{mediaId}/marketing-consent` | 사진의 마케팅 활용 동의를 켜고 끄기 | `consent` true·false | 내 리뷰 |
 
-`review` 본문: `rating` 1~5, `sizeFeedback` `SMALL`·`TRUE_TO_SIZE`·`LARGE`(사이즈가 없는 상품만 null), `body` 10~1,000자. 회원 번호, SKU, 컬러, 대가 유형은 받지 않는다. 서버가 주문에서 읽는다.
+`review` 본문: `rating` 1~5, `sizeFeedback` `SMALL`·`TRUE_TO_SIZE`·`LARGE`(사이즈가 없는 상품만 null), `body` 10~1,000자. 새 사진마다 `newPhotos[{marketingUse}]`(보낸 순서대로, 없으면 false). 회원 번호, SKU, 컬러, 대가 유형은 받지 않는다. 서버가 주문에서 읽는다.
 
-내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
+마케팅 활용 동의(PM-147 A)는 처음 값이 꺼짐이고 상품평을 쓰는 조건이 아니다. **끄기는 고칠 기간이 지났거나 숨겨진 리뷰에서도 언제나 된다.** 이미 꺼져 있으면 그대로 성공한다. 세부 평가(두께, 신축성)는 IM-1353이 A일 때 `detailRatings`로 더한다.
+
+내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status, marketingUse}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
 
 쓰기는 요청 키가 필요 없다. 주문 상품 하나에 리뷰 하나(UK)라서 두 번 눌러도 두 번째는 409 `REVIEW_ALREADY_WRITTEN`이고 본문에 `reviewId`를 준다. 응답을 못 받고 다시 보낸 경우 화면은 이 번호로 내 리뷰를 읽으면 된다. 글과 사진은 한 요청, 한 트랜잭션이라 글만 저장되는 일은 없다.
 
@@ -33,7 +36,7 @@
 | 메서드와 경로 | 하는 일 |
 |---|---|
 | GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&sizeCd=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트가 먼저. `size` 기본 10, 최대 30. 사이즈는 SKU가 아니라 **사이즈 코드**로 거름(같은 M도 컬러마다 SKU가 다름, 21번의 지적). 그 상품의 SKU 가운데 그 사이즈인 것을 먼저 찾아 `SKU_ID IN (…)`으로 읽음 |
-| GET `/api/products/{품번}/reviews/summary` | 리뷰 수, 평균 별점, 사이즈 체감 3개(10분마다 바뀜, `updatedAt`), 별점마다의 수 |
+| GET `/api/products/{품번}/reviews/summary` | 리뷰 수, 평균 별점, 사이즈 체감 3개(10분마다 바뀜, `updatedAt`). 별점마다의 수는 정한 결정이 없어 뺌 |
 | GET `/api/reviews/{reviewId}/media/{mediaId}` | 사진. **게시된 리뷰의 게시된 사진만**, 아니면 404 |
 | GET `/api/members/me/review-reactions?reviewIds=` | 리뷰마다 `mine`, `helpfulByMe`, `reportedByMe` (최대 30개). 공개 목록은 토큰을 읽지 않고 모두에게 같은 응답을 주어 캐시할 수 있게 나눔 |
 | PUT / DELETE `/api/members/reviews/{reviewId}/helpful` | 누름 / 취소. 여러 번 보내도 결과가 같음 |
