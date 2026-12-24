@@ -95,6 +95,7 @@ class ShortageReshipTest {
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
+    @Autowired com.shop.delivery.carrier.FakeCourierClient carrier;
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
