@@ -37,9 +37,7 @@ public final class DisplayContents {
 
     static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
     static final Map<String, String> NOTICE_GROUP_NM = Map.of("CLOTHING", "의류", "SHOES", "신발", "BAG", "가방", "FASHION_ACCESSORY", "패션잡화");
-    /** 제조국 표시 이름. 공통코드 COUNTRY 시드 전이라 자주 쓰는 나라만 두고 나머지는 코드 그대로 (IM-171 A 반영 해석) */
-    static final Map<String, String> COUNTRY_NM = Map.of("KR", "대한민국", "CN", "중국", "VN", "베트남", "IT", "이탈리아", "JP", "일본",
-            "BD", "방글라데시", "ID", "인도네시아", "MM", "미얀마", "TR", "튀르키예", "IN", "인도");
+    private static final java.util.Set<String> COUNTRIES = java.util.Set.of(java.util.Locale.getISOCountries());
     /** 대표 이미지 자리 (테스트 데이터: 썸네일이 대표 이미지). 나머지 배치 유형은 상세 이미지·영상 */
     static final List<String> MAIN_TYPES = List.of("THUMBNAIL", "MAIN");
 
@@ -133,7 +131,7 @@ public final class DisplayContents {
         putIf(n, "수입자", s.importerNm);
         if (s.manufacturingCountryJson != null) {
             List<String> codes = JSON.readValue(s.manufacturingCountryJson, new TypeReference<List<String>>() {});
-            n.put("제조국", String.join(", ", codes.stream().map(c -> COUNTRY_NM.getOrDefault(c, c)).toList()));
+            n.put("제조국", countryNms(codes));
         }
         String ym = s.earliestStockManufacturedYm;
         if (ym != null && ym.length() == 6) n.put("제조연월", ym.substring(0, 4) + "-" + ym.substring(4));
@@ -142,6 +140,15 @@ public final class DisplayContents {
             n.put("A/S 책임자와 전화번호", String.join(" ", java.util.stream.Stream.of(s.afterServiceManagerNm, s.afterServicePhoneNo)
                     .filter(java.util.Objects::nonNull).toList()));
         return n;
+    }
+
+    /** 제조국 코드(ISO 3166-1 alpha-2)의 한글 이름. 공통코드 COUNTRY가 아직 없어 자바에 든 이름을 쓴다. 나라 코드가 아닌 값은 적은 그대로 (STB-82) */
+    static String countryNm(String code) { return COUNTRIES.contains(code) ? java.util.Locale.of("", code).getDisplayCountry(java.util.Locale.KOREAN) : code; }
+
+    /** 나라가 둘 이상이면 "중국, 베트남 (입고 시기에 따라 다름)" (상품 정책명세 고시 조, L13 B) */
+    static String countryNms(List<String> codes) {
+        List<String> names = codes.stream().distinct().map(DisplayContents::countryNm).toList();
+        return String.join(", ", names) + (names.size() > 1 ? " (입고 시기에 따라 다름)" : "");
     }
 
     static Map<String, Object> noticeRefs(DisplaySource.Style s) {

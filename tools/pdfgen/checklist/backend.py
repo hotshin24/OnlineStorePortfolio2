@@ -5,7 +5,7 @@
 양식·CSS는 프론트엔드 점검표(checklist/frontend.py)와 같다.
 
 1차 정책명세 항(각 policy/*_content.py의 P1, 공통코드는 차수 표시가 없어 전부)을 조 단위로 묶어 판정을 붙이고,
-1차 배치 작업(bat/data.py JOBS_P1)과 1차 테이블(db/migration V1~V12)은 코드에서 자동으로 확인한다.
+1차 배치 작업(bat/data.py JOBS_P1)과 테이블(db/migration의 모든 CREATE TABLE, AI 테이블 포함)은 코드에서 자동으로 확인한다.
 
 판정은 JUDGE(도메인, 조 제목) → (판정, 메모)에 손으로 적는다. 적지 않은 조는 TITLE_NA 제목이면 "해당 없음", 나머지는 "구현됨"이고
 근거는 도메인별 구현 결정 범위(EVID)다. 정책명세 조 제목이 바뀌면 JUDGE 키가 맞지 않아 멈춘다(assert).
@@ -74,7 +74,7 @@ JUDGE = {
     # 2026-12-19 1차 정책 항을 처음부터 끝까지 코드와 대조해 찾은 17개 (choineiu24): 11개는 구현, 6개는 2차 (차수-19 A)
     ('회원', '개인정보 접근 기록'): ('구현됨', '조회·마스킹 해제·다운로드, 주문 배송지·관리자 연락처를 고친 일은 접속 기록 수정(UPDATE) 1행 (IM-900 A)'),
     ('시스템', '기록 단위'): ('구현됨', '상태 이력, 접속 기록 업무 유형 수정은 배송지·연락처 변경(IM-900 A). 1차에 관리자가 개인정보를 지우는 화면은 없어 삭제 유형은 쓰지 않음'),
-    ('시스템', '관리자 작업 로그'): ('구현됨', '파기 결과 확인 완료 PII_PURGE_REVIEW(배치 BT-31 A)와 유출 대응 단계 PII_BREACH_RESPONSE(IM-898 A·IM-899 A)'),
+    ('시스템', '관리자 작업 로그'): ('구현됨', '파기 결과 확인 완료 PII_PURGE_REVIEW(배치 BT-31 A), 유출 대응 단계 PII_BREACH_RESPONSE(IM-898 A·IM-899 A), 창고·재고·상품·가격을 바꾸는 작업 68개(STB-85). 작업이 끝난 뒤 따로 저장하므로 로그 저장이 실패하면 그 로그는 빠짐'),
     ('배치', '개인정보 파기 작업'): ('구현됨', '파기 작업과 보호책임자의 파기 결과 확인 조회·완료 API (BT-31 A)'),
     ('배치', '자동 재시도'): ('구현됨', '배치 감시가 작업 행 재시도 횟수·간격대로 관리자 없는 재실행 (BT-15 A, IM-897 A)'),
     ('알림', '알림 종류'): ('구현됨', '개인정보 유출 통지 SYS_PII_BREACH_NOTICE: 담당 등록·대상 → 최고 관리자 발송 (NT-31 A, IM-898 A·IM-899 A)'),
@@ -93,7 +93,7 @@ JUDGE = {
 
 STATUS_ORDER = ['빠짐', '일부', '미룸', '차수 확인', '구현됨', '해당 없음']
 DONE = {'구현됨', '해당 없음'}
-DAY = '2026-12-19'
+DAY = '2026-12-19'   # 조 판정(JUDGE)을 맞춘 날. 배치와 테이블은 만들 때마다 다시 센다
 
 
 def items():
@@ -151,24 +151,25 @@ def render():
     sys.path.insert(0, os.path.join(R, 'tools/pdfgen/bat'))
     bat = importlib.import_module('data')
     java = read(['backend/src/main/java/**/*.java'])
-    procs = read(['db/migration/V1[4-7]__*.sql', 'db/migration/V26__*.sql'])
+    vf = {int(re.search(r'V(\d+)__', f).group(1)): open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(R, 'db/migration/V*.sql'))}
+    procs = '\n'.join(s for v, s in sorted(vf.items()) if 'CREATE PROCEDURE' in s)   # DB 자동 작업
     jobs = [(j[0], j[1], j[3], f'"{j[0]}"' in java) for j in bat.JOBS_P1]
 
     # 1차 테이블: 행을 쓰는 곳
     code = read(['backend/src/main/resources/mapper/**/*.xml', 'backend/src/main/java/**/*.java']) + procs
-    seed = read(['db/migration/V13__*.sql', 'db/migration/V1[89]__*.sql', 'db/migration/V2[0-5]__*.sql'])
+    seed = '\n'.join(s for v, s in sorted(vf.items()) if 'CREATE PROCEDURE' not in s)   # 기준 데이터
     dyn = re.findall(r'"(PRD_[A-Z_]+)"', read(['backend/src/main/java/com/shop/product/service/ProductMasterService.java']))   # 공용 매퍼에 테이블 이름 상수로 넘김
     later = '1차에 만들어 두고 2차부터 씀 (결제 PYC-228 A)'
-    manual = {'PAY_PG_SETTING': '관리자 PG 설정 API (구현 IM-878 A)', 'MBR_SAVED_PAYMENT_METHOD': later, 'PAY_CASH_RECEIPT': later, 'PAY_PAYMENT_SUPPLEMENT': later}
+    manual = {'PAY_PG_SETTING': '관리자 PG 설정 API (구현 IM-878 A)', 'MBR_SAVED_PAYMENT_METHOD': later, 'PAY_CASH_RECEIPT': later, 'PAY_PAYMENT_SUPPLEMENT': later,
+              'CLM_CLAIM_SETTLEMENT': '1차에 만들어 두고 2차부터 씀 (클레임 CL-116 A)'}
     # 2026-12-19 1차로 올려 테이블만 먼저 만든 것 (코드가 생기면 위 INSERT 검사가 먼저 잡는다)
     waiting = {}
     tabs, lname = [], {}
-    for f in sorted(glob.glob(os.path.join(R, 'db/migration/V*.sql')), key=lambda f: int(re.search(r'V(\d+)__', f).group(1))):
-        if int(re.search(r'V(\d+)__', f).group(1)) <= 12:
-            ddl = open(f, encoding='utf-8').read()
-            tabs += re.findall(r'CREATE TABLE (\w+)', ddl)
-            # 테이블 COMMENT = '한글 논리명 | 영문 논리명 | 설명' (지시 규칙 2)
-            lname.update({m.group(1): m.group(2).strip() for m in re.finditer(r"CREATE TABLE (\w+) \(.*?\n\)[^;]*?COMMENT\s*=\s*'([^'|]*)", ddl, re.S)})
+    for v, ddl in sorted(vf.items()):
+        tabs += re.findall(r'CREATE TABLE (\w+)', ddl)
+        # 테이블 COMMENT = '한글 논리명 | 영문 논리명 | 설명' (지시 규칙 2)
+        lname.update({m.group(1): m.group(2).strip() for m in re.finditer(r"CREATE TABLE (\w+) \(.*?\n\)[^;]*?COMMENT\s*=\s*'([^'|]*)", ddl, re.S)})
+    nai = sum(t.startswith('SYS_AI_') for t in tabs)
     assert all(t in lname for t in tabs), [t for t in tabs if t not in lname]
     tabrows = []
     for t in tabs:
@@ -232,9 +233,9 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
     done = len(rows) - len(left) + jobs_ok + tabs_ok
     return f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 백엔드 완료 점검표</title><style>{css}</style></head><body>
 <h1>1차 백엔드 완료 점검표</h1>
-<div class="meta">점검일 {DAY} · 저장소 {HEAD} · reviewelio24 계정 · 대상: Spring Boot 백엔드(backend/), Flyway V1~V26(db/migration), 1차 정책명세 15개 · 생성기 tools/pdfgen/checklist/backend.py</div>
+<div class="meta">조 판정 {DAY} · 배치와 테이블은 저장소 {HEAD}에서 다시 셈 · 대상: Spring Boot 백엔드(backend/), Flyway V1~V{max(vf)}(db/migration), 1차 정책명세 15개 · 생성기 tools/pdfgen/checklist/backend.py</div>
 <div class="box"><b>판정</b>: 점검 항목 {total}개(정책명세 조 {len(rows)}, 배치 작업 {len(jobs)}, 테이블 {len(tabrows)}) 중 {done}개 완료.
-1차 배치 작업 {len(jobs)}개 중 {jobs_ok}개에 코드가 있고, 1차 테이블 {len(tabrows)}개는 모두 DDL에 있으며 그중 {tabs_ok}개는 코드나 시드·손 SQL로 행이 들어간다.
+1차 배치 작업 {len(jobs)}개 중 {jobs_ok}개에 코드가 있고, 테이블 {len(tabrows)}개(1차 {len(tabrows) - nai}, AI {nai})는 모두 DDL에 있으며 그중 {tabs_ok}개는 코드나 시드·손 SQL로 행이 들어가거나, 만들어만 두고 2차부터 쓴다.
 남은 일은 정책명세 조 {len(left)}개(빠짐 {c.get("빠짐", 0)}, 일부 {c.get("일부", 0)}, 미룸 {c.get("미룸", 0)}, 차수 확인 {c.get("차수 확인", 0)})다.
 미룸은 1차·2차 중 어디에 둘지, 차수 확인은 설계 표시를 고칠지 사용자가 정한다. 1차 백엔드를 어디서 닫을지는 사용자가 정한다.</div>
 <div class="box"><b>판정 기준</b>: ① 1차 정책명세 항(정책명세에서 초록 글자, 공통코드는 차수 표시가 없어 전부 {sum(len(r[3]) for r in rows)}항)을 조 단위로 묶어, 조마다 구현 기록(CLAUDE.md 구현 단계 줄, 결정 원문)과 대조
@@ -247,7 +248,7 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
 <div class="sec"><h2>2. 1차 배치 작업 {len(jobs)}개 (tools/pdfgen/bat/data.py JOBS_P1, 앱 배치 @BatchJob·DB 이벤트 BatchAdminService.PROCEDURES)</h2>
 {table(['작업 코드', '이름', '실행 수단', '상태'], jobrows, [30, 46, 14, 10])}</div>
 
-<div class="sec"><h2>3. 1차 테이블 {len(tabrows)}개 (db/migration V1~V12)</h2>
+<div class="sec"><h2>3. 테이블 {len(tabrows)}개 (1차 {len(tabrows) - nai}, AI {nai}, db/migration V1~V{max(vf)})</h2>
 {table(['테이블', '한글 논리명', '행을 쓰는 곳', '상태'], tabrws, [26, 26, 38, 10])}</div>
 
 {secs.replace('<h2>3-', '<h2>4-')}

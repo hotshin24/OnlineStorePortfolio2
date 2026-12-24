@@ -110,7 +110,7 @@ class StyleLifecycleTest {
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
 
-    long maxStyle, maxColor, maxSku, maxStatus, maxPrice, maxReq, maxReserved, maxChange, maxSession, maxCode, maxLog;
+    long maxStyle, maxColor, maxSku, maxStatus, maxPrice, maxReq, maxReserved, maxChange, maxSession, maxCode, maxLog, maxAction;
     List<Map<String, Object>> savedStyles, savedColors, savedSkus, savedSet, savedAdmins, savedColorMaster;
 
     @BeforeEach
@@ -127,6 +127,7 @@ class StyleLifecycleTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         savedStyles = jdbc.queryForList("SELECT STYLE_ID, " + STATUS_COLS + " FROM PRD_STYLE");
         savedColors = jdbc.queryForList("SELECT STYLE_COLOR_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_STYLE_COLOR");
         savedSkus = jdbc.queryForList("SELECT SKU_ID, SALE_STATUS_CHANGED_AT, " + STATUS_COLS + " FROM PRD_SKU");
@@ -164,6 +165,7 @@ class StyleLifecycleTest {
         restoreRows("PRD_COLOR", "COLOR_ID", savedColorMaster);
         restoreRows("SYS_ADMIN_USER", "ADMIN_USER_ID", savedAdmins);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
     }
@@ -434,6 +436,16 @@ class StyleLifecycleTest {
                         .content("{\"action\": \"SUSPEND\", \"reasonCd\": \"QUALITY_ISSUE\"}"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         assertThat(saleStatus("PRD_SKU", "SKU_ID", 7)).isEqualTo("ON_SALE");
+        // 된 작업만 1행씩, 거절된 요청은 남지 않음 (STB-85)
+        assertThat(actionLogs()).containsExactly("STATUS_CHANGE PRD_STYLE 판매 상태 변경");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(TARGET_ROW_ID, ' ', REFERENCE_JSON->>'$.\"동작\"', ' ', REFERENCE_JSON->>'$.\"사유코드\"') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?",
+                String.class, maxAction)).isEqualTo("4 SUSPEND QUALITY_ISSUE");
+    }
+
+    /** 이 시험이 남긴 관리자 작업 로그: 유형, 대상 테이블, 작업 (STB-85) */
+    private List<String> actionLogs() {
+        return jdbc.queryForList("SELECT CONCAT(ACTION_TYPE_CD, ' ', TARGET_TABLE_NM, ' ', REFERENCE_JSON->>'$.\"작업\"') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID",
+                String.class, maxAction);
     }
 
     // ---------------------------------------------------------------- 도우미

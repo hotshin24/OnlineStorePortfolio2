@@ -176,6 +176,7 @@ public class ProductQueryService {
                 c.discountRt = PriceBatchService.rate(c.comparisonBasePriceAmt, c.salePriceAmt);
                 c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), SalePeriod.start(c.saleStartAt, d.styleSaleStartAt), SalePeriod.end(c.saleEndAt, d.styleSaleEndAt));
                 c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
+                c.sizeMeasurementJson = SizeMeasurements.ofColor(d.sizeMeasurementJson, c);
                 if (!c.soldOut) d.soldOut = false;
             }
         }
