@@ -3,10 +3,10 @@
 격리 DB `shop-chaos`(3367)에서만 돈다. 모델과 결제사는 가짜이고 유료 호출은 없다. 운영 코드에는 장애를 켜는 기능이 없다: 장애는 모두 앱 바깥에서 넣는다.
 
 ```
-bash tools/resilience/chaos.sh up                 # DB, 데모 자료, 회원 68명, 서버까지 준비하고 기준 상태를 저장
-bash tools/resilience/chaos.sh run RACE DUPLICATE # 시나리오마다 기준으로 되돌리고(모든 표 CHECKSUM 대조) 돌린다
-bash tools/resilience/chaos.sh down               # 내가 만든 것만 내림
+bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODEL_ERRORS MODEL_DOWN
 ```
+`round`가 차례 잡기, 준비, 시험, 정리, 차례 놓기를 모두 한다. 중간에 실패하거나 끊겨도 `shop-chaos`와 자기가 띄운 것만 내리고 차례를 놓는다(가짜 docker로 시험함). `run` 자리에 `demo`를 쓰면 한 회만 돌고 결과 파일에 적지 않는다. 나눠 쓸 때는 `up`, `run`, `down`.
+
 `up`과 `run`은 차례표가 14번일 때만 돈다. 결과: `docs/아키텍처고도화/시험결과_14번.jsonl`(한 줄씩), 자세한 자료와 그림 `~/OnlineStorePortfolio2-data/s14/run/`(`report.html`).
 
 | 시나리오 | 무엇 | 계획서 |
