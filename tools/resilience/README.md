@@ -14,7 +14,7 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 | `RACE` | 마지막 재고 1개에 50명 | F8 |
 | `DUPLICATE` | 같은 주문·결제·승인·웹훅·AI 요청 20개를 동시에 | F7 |
 | `MODEL_DOWN` | 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 앞뒤 정상 p95가 20% 넘게 다르면 그 비교는 버리고, 남는 비교가 없으면 무효 | F1, F3 |
-| `MODEL_ERRORS` | 429, 529, 500의 재시도와 비용 | F2 |
+| `MODEL_ERRORS` | 429, 529, 500, 답 없이 끊김의 재시도와 비용, 5초 늦음 | F1, F2, F3 |
 | `PG_SILENT` | 결제사가 답하지 않음 | F4 |
 | `DB_CUT` | DB 연결 끊김, 멈춤, 지연 | F5 |
 | `RESTART` | 주문·결제·AI가 진행 중일 때 `kill -9` | F6 |
