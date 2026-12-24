@@ -66,6 +66,32 @@ class NonOrderPurgeTest {
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = 3")).isEqualTo(1);
     }
 
+    /** 출고 1을 본떠 송장 없는 출고를 만든다 */
+    private long empty(String no, String status, int days) {
+        boolean canceled = status.equals("CANCELED_BEFORE_DISPATCH");
+        String at = "CURDATE() - INTERVAL " + days + " DAY";
+        jdbc.update("INSERT INTO DLV_SHIPMENT (SHIPMENT_NO, SHIPMENT_STATUS_CD, STATUS_CHANGED_AT, CLOSED_AT, CANCEL_REQUESTED_AT, CANCELED_AT, SHIPMENT_CANCEL_REASON_CD, RECIPIENT_NM, RECIPIENT_MOBILE_PHONE_NUMBER_ENC,"
+                + " POSTAL_CODE_VAL, ROAD_ADDR, DETAIL_ADDRESS_ENC, DELIVERY_PLACE_CD, REMOTE_AREA_CD, WAREHOUSE_ID, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT ?, ?, " + at + ", " + (canceled ? at + ", " + at + ", " + at + ", 'OTHER'" : "NULL, NULL, NULL, NULL") + ", '홍길동', X'01', '04524', '세종대로 110', X'02', 'DOOR', 'NONE', WAREHOUSE_ID, 'ADMIN', '7' FROM DLV_SHIPMENT WHERE SHIPMENT_ID = 1", no, status);
+        return jdbc.queryForObject("SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_NO = ?", Long.class, no);
+    }
+
+    @Test
+    @DisplayName("송장을 받지 못한 빈 출고: 7일이 지나면 받는 사람 정보를 비우고 행은 남김. 7일째와 상품이 담긴 출고는 그대로 (V34)")
+    void purgesEmptyShipments() {
+        long waiting = empty("20261101-AAAAAA", "AWAITING_DISPATCH", 8), canceled = empty("20261101-BBBBBB", "CANCELED_BEFORE_DISPATCH", 8), recent = empty("20261101-CCCCCC", "AWAITING_DISPATCH", 7);
+        int others = count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE RECIPIENT_NM IS NOT NULL") - 2;
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        Map<String, Object> run = lastRun();
+        assertThat(run.get("BATCH_RUN_STATUS_CD")).as(String.valueOf(run.get("ERROR_SUMMARY_CN"))).isEqualTo("SUCCEEDED");
+        assertThat(run.get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedEmptyShipments\": 2");
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?) AND RECIPIENT_NM IS NULL AND RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NULL AND POSTAL_CODE_VAL IS NULL AND ROAD_ADDR IS NULL AND DETAIL_ADDRESS_ENC IS NULL AND PII_PURGED_AT IS NOT NULL", waiting, canceled)).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND RECIPIENT_NM IS NOT NULL AND PII_PURGED_AT IS NULL", recent)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE RECIPIENT_NM IS NOT NULL")).as("상품이 담긴 출고는 그대로").isEqualTo(others);
+        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        assertThat(lastRun().get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedEmptyShipments\": 0");
+    }
+
     @Test
     @DisplayName("1년이 안 되면 아무것도 바꾸지 않음")
     void keepsWithinOneYear() {
