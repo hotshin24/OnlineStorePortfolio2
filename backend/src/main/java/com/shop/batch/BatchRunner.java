@@ -10,6 +10,7 @@ import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.InetAddress;
@@ -63,6 +64,8 @@ public class BatchRunner {
 
     private final BatchMapper mapper;
     private final TransactionTemplate tx;
+    /** 진행 일시는 부르는 쪽이 트랜잭션 안(읽기 전용)이어도 따로 바로 커밋한다 */
+    private final TransactionTemplate separate;
     private final Clock clock;
     private final BatchPolicy props;
     private final String instance;
@@ -71,6 +74,8 @@ public class BatchRunner {
     public BatchRunner(BatchMapper mapper, PlatformTransactionManager tm, Clock clock, BatchPolicy props) {
         this.mapper = mapper;
         this.tx = new TransactionTemplate(tm);
+        this.separate = new TransactionTemplate(tm);
+        this.separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
         this.props = props;
         this.instance = props.instanceName() != null && !props.instanceName().isBlank() ? props.instanceName() : host();
@@ -333,15 +338,19 @@ public class BatchRunner {
         void progress() {
             run.lastProgressAt = now();
             if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
-            Integer n = tx.execute(s -> mapper.updateProgress(run));
+            Integer n = separate.execute(s -> mapper.updateProgress(run));
             aborted = n == null || n == 0;   // 감시가 이미 중단으로 적었다
         }
 
         private void stopIfNeeded() {
-            if (checkUntil == null) return;
-            if (aborted) throw new StoppedException(CHECK_ABORTED);
-            if (closing) throw new StoppedException(CHECK_CLOSING);
-            if (now().isAfter(checkUntil)) throw new StoppedException(CHECK_LIMIT);
+            String why = stopReason();
+            if (why != null) throw new StoppedException(why);
+        }
+
+        /** 검증이 여기서 멈춰야 하는 까닭. 없으면 null */
+        String stopReason() {
+            if (checkUntil == null) return null;
+            return aborted ? CHECK_ABORTED : closing ? CHECK_CLOSING : now().isAfter(checkUntil) ? CHECK_LIMIT : null;
         }
 
         List<String> firstErrors() {
