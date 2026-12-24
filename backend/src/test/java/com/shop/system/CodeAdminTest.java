@@ -182,6 +182,60 @@ class CodeAdminTest {
                 .contains("POLICY_VALUE_INVALID");
     }
 
+    @Test
+    @DisplayName("CHECK 대조 (STB-87): CHECK 칸의 값 목록을 하나도 빠짐없이 읽고, 한쪽에만 있는 값을 양쪽 방향 모두 찾는다")
+    void checkListsAreRead() {
+        List<Map<String, Object>> cols = jdbc.queryForList("SELECT u.TABLE_NM, u.COLUMN_NM FROM SYS_CODE_GROUP_COLUMN u WHERE u.CHECK_CONSTRAINT_YN = 'Y'");
+        Map<String, java.util.Set<String>> lists = dailyCheck.checkLists();
+        assertThat(cols).hasSizeGreaterThan(500).allSatisfy(c -> assertThat(lists.get(c.get("TABLE_NM") + "." + c.get("COLUMN_NM"))).as(c.toString()).isNotEmpty());
+        assertThat(lists.get("MBR_MEMBER.MEMBER_STATUS_CD")).contains("ACTIVE", "WITHDRAWN").allMatch(v -> v.matches("[A-Z0-9_]+"));
+
+        jdbc.update("UPDATE SYS_CODE SET CODE_CD = 'ACTIVE_X' WHERE CODE_GROUP_CD = 'MEMBER_STATUS' AND CODE_CD = 'ACTIVE'");
+        assertThat(dailyCheck.sample(CodeDailyCheckService.CHECK_VALUE_NOT_IN_CODE, 20))
+                .contains("MBR_MEMBER.MEMBER_STATUS_CD=ACTIVE", "MEMBER_STATUS.ACTIVE_X: 받는 CHECK가 없음");
+        jdbc.update("UPDATE SYS_CODE SET CODE_CD = 'ACTIVE' WHERE CODE_GROUP_CD = 'MEMBER_STATUS' AND CODE_CD = 'ACTIVE_X'");
+        assertThat(dailyCheck.count(CodeDailyCheckService.CHECK_VALUE_NOT_IN_CODE)).isZero();
+
+        // CHECK 없는 칸을 CHECK가 있다고 적으면 조용히 통과하지 않는다
+        long id = jdbc.queryForObject("SELECT MIN(CODE_GROUP_COLUMN_ID) FROM SYS_CODE_GROUP_COLUMN WHERE CHECK_CONSTRAINT_YN = 'N' AND TABLE_NM = 'MBR_MEMBER'"
+                + " AND COLUMN_NM = 'WITHDRAWAL_REASON_CD'", Long.class);
+        try {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET CHECK_CONSTRAINT_YN = 'Y' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+            assertThat(dailyCheck.count(CodeDailyCheckService.CHECK_VALUE_NOT_IN_CODE)).isPositive();
+        } finally {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET CHECK_CONSTRAINT_YN = 'N' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+        }
+    }
+
+    @Test
+    @DisplayName("매일 검증: DB에 없는 칸을 가리키는 사용 컬럼 행과, CHECK 없는 칸에 든 모르는 코드 값을 찾는다")
+    void columnAndUnknownValue() {
+        Long id = jdbc.queryForObject("SELECT CODE_GROUP_COLUMN_ID FROM SYS_CODE_GROUP_COLUMN WHERE TABLE_NM = 'MBR_MEMBER' AND COLUMN_NM = 'PII_RETENTION_REASON_CD'", Long.class);
+        long missing = dailyCheck.count(CodeDailyCheckService.USAGE_COLUMN_MISSING), unknown = dailyCheck.count(CodeDailyCheckService.UNKNOWN_CODE_VALUE);
+        Map<String, Object> old = jdbc.queryForMap("SELECT MEMBER_ID, PII_RETENTION_REASON_CD FROM MBR_MEMBER ORDER BY MEMBER_ID LIMIT 1");
+        try {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'NO_SUCH_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+            assertThat(dailyCheck.count(CodeDailyCheckService.USAGE_COLUMN_MISSING)).isEqualTo(missing + 1);
+            assertThat(dailyCheck.sample(CodeDailyCheckService.USAGE_COLUMN_MISSING, 20)).contains("MBR_MEMBER.NO_SUCH_CD");
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'PII_RETENTION_REASON_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+
+            jdbc.update("UPDATE MBR_MEMBER SET PII_RETENTION_REASON_CD = 'NO_SUCH_REASON' WHERE MEMBER_ID = ?", old.get("MEMBER_ID"));
+            assertThat(dailyCheck.count(CodeDailyCheckService.UNKNOWN_CODE_VALUE)).isEqualTo(unknown + 1);
+            assertThat(dailyCheck.sample(CodeDailyCheckService.UNKNOWN_CODE_VALUE, 20)).contains("MBR_MEMBER.PII_RETENTION_REASON_CD=NO_SUCH_REASON");
+        } finally {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'PII_RETENTION_REASON_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+            jdbc.update("UPDATE MBR_MEMBER SET PII_RETENTION_REASON_CD = ? WHERE MEMBER_ID = ?", old.get("PII_RETENTION_REASON_CD"), old.get("MEMBER_ID"));
+        }
+    }
+
+    @Test
+    @DisplayName("그룹 설명은 1,000자까지 저장되고 1,001자는 거절된다")
+    void groupDescLength() {
+        Map<String, Object> g = jdbc.queryForMap("SELECT ROW_VER FROM SYS_CODE_GROUP WHERE CODE_GROUP_CD = 'MEMBER_STATUS'");
+        assertError(() -> codes.updateGroup("MEMBER_STATUS", Map.of("codeGroupDesc", "가".repeat(1001), "rowVer", g.get("ROW_VER"))), ErrorCode.CODE_INPUT_INVALID);
+        assertThat(codes.updateGroup("MEMBER_STATUS", Map.of("codeGroupDesc", "가".repeat(1000), "rowVer", g.get("ROW_VER")))).containsExactly("CODE_GROUP_DESC");
+    }
+
     // ---------------------------------------------------------------- 그룹·값 (CM-19 A, SY-78 A)
 
     @Test
