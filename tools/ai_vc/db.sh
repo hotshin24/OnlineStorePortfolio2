@@ -47,7 +47,10 @@ case "${1:-}" in
   front) # 고객 앱 운영 빌드 3289 (복사본 폴더에서만)
     bash "$VC_CODE/guard.sh"; cd "$VC/src/frontend/customer"; [ -d node_modules ] || npm ci --no-audit --no-fund; NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" npm run build
     (NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" nohup npm start -- -p "$E2E_CUSTOMER_PORT" -H 127.0.0.1 >"$VC/out/front.log" 2>&1 &); for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$E2E_CUSTOMER_PORT/" && { echo "고객 앱 3289 켜짐"; exit 0; }; sleep 1; done; exit 1 ;;
-  down) [ "$E2E_DB_CONTAINER" = shop-vc ]; drop; for p in $(lsof -nP -t -iTCP:"$E2E_CUSTOMER_PORT" -sTCP:LISTEN 2>/dev/null || true); do lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src" && kill "$p"; done; bash "$VC/src/frontend/e2e/scripts/db.sh" down; rm -f "$VC/out/admin.json" "$VC/out/backend.log" "$VC/src/frontend/e2e/.logs/"* ;;   # 세션 쿠키와 가짜 문자 번호가 든 로그도 지움
+  down) [ "$E2E_DB_CONTAINER" = shop-vc ]; drop; for p in $(lsof -nP -t -iTCP:"$E2E_CUSTOMER_PORT" -sTCP:LISTEN 2>/dev/null || true); do lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src" && kill "$p"; done; bash "$VC/src/frontend/e2e/scripts/db.sh" down; rm -f "$VC/out/admin.json" "$VC/out/"admin_*.json "$VC/out/backend.log" "$VC/src/frontend/e2e/.logs/"* ;;   # 세션 쿠키와 가짜 문자 번호가 든 로그도 지움
   version) version ;;
+  envcheck) # 켜진 백엔드가 기준 커밋 번호를 실제로 받았는지. 그 변수 하나만 읽는다
+    C="$(cat "$COMMIT_F")"; p="$(lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN | head -1)"; [ -n "$p" ] || { echo "백엔드가 꺼져 있음" >&2; exit 1; }
+    v="$(ps eww -o command= -p "$p" | tr ' ' '\n' | sed -n 's/^SHOP_AI_APPLICATION_VERSION=//p' | head -1)"; [ "$v" = "$C" ] && echo "백엔드 버전 = $C" || { echo "백엔드 버전이 다름: '$v' (기준 $C)" >&2; exit 1; } ;;
   *) echo "사용: db.sh up <커밋>|save|restore|stop|start [paid]|front|down" >&2; exit 2 ;;
 esac

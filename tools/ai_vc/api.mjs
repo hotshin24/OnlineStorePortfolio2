@@ -13,9 +13,9 @@ export class Session {
   async call(method, p, body, headers) { const r = await this.raw(method, p, body, headers); if (!r.ok) throw new Error(`${method} ${p}: ${r.status} ${r.body?.code ?? ""} ${r.body?.detail ?? ""}`); return r.body; }
 }
 const REASON = { "X-Access-Reason": "ORDER_DELIVERY" }, wait = (ms) => new Promise((x) => setTimeout(x, ms));
-export async function admin(file) {
+export async function admin(file, loginId = "admin.root") {
   const s = new Session(); if (file && fs.existsSync(file)) { s.jar = JSON.parse(fs.readFileSync(file, "utf8")); if ((await s.raw("GET", "/api/admin/me")).ok) return s; s.jar = {}; }
-  await s.call("POST", "/api/admin/auth/login", { loginId: "admin.root", password: process.env.VC_ADMIN_PASSWORD || "Admin1234!" }); let code = "";   // 데모 관리자 비밀번호(frontend/e2e/lib/env.ts와 같음)
+  await s.call("POST", "/api/admin/auth/login", { loginId, password: process.env.VC_ADMIN_PASSWORD || "Admin1234!" }); let code = "";   // 데모 관리자 비밀번호(frontend/e2e/lib/env.ts와 같음)
   for (let i = 0; i < 20 && !code; i++) { await wait(300); const c = await s.raw("GET", "/api/admin/auth/mfa/demo-code"); if (c.ok) code = c.body?.code ?? ""; }
   await s.call("POST", "/api/admin/auth/mfa", { code }); if (file) fs.writeFileSync(file, JSON.stringify(s.jar), { mode: 0o600 }); return s;
 }

@@ -18,11 +18,13 @@
 ## 재개 순서
 1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
 2. `bash db.sh up <커밋>` → 준비가 끝나면 기준 DB가 저장된다. V28 시드가 있으면 AI 예산 정책값을 고객 0, 관리자 0, 시험 2, 전체 2로 넣은 뒤 `bash db.sh save`를 다시 한다.
+   - **맨 먼저 `bash db.sh envcheck`**: 켜진 백엔드가 기준 커밋 번호(`SHOP_AI_APPLICATION_VERSION`)를 실제로 받았는지 본다. 다르면 시험하지 않는다. AI 실행을 하나 한 뒤에는 설정 버전 행의 앱 버전도 같은지 본다.
+   - 이어서 `node crosscheck.mjs`: 정답과 기존 API 대조. 무엇을 비교하는지는 `node crosscheck.mjs --plan`(DB 없음).
 3. `bash db.sh front` → AI 없는 대본: `node customer.mjs r01-P1-S01-1 --script scripts/S01.json` (S07, S05 차례). 세 대본은 12-24에 커밋 9309c231의 실제 화면에서 맞췄다(PC·휴대폰 크기). 화면이 바뀌면 `VC_SHOW=1`로 단계마다 요약을 본다. `node summary_check.mjs`는 요약이 상품을 빠뜨리지 않는지 상품 API와 대조한다.
 4. 출고·배송 준비(`api.mjs`의 `ship`, `deliver`)도 `node prep_check.mjs ship`으로 확인한다(약 1분, 계약 서면 알림을 기다리는 시간). 27일 전 필수 6건에는 쓰지 않는다.
 5. 가짜 모델: `VC_MODEL=fake node customer.mjs r02-… --engine <부모 실행 번호>`. 중단, 동시 4명, 상한, 예산 부족도 여기서 본다.
 6. 유료: 1번이 허가한 시험 번호·모델·금액만 `<VC_DATA>/PAID_OK`에 한 줄씩 적는다(`r03-P1-S01-1 claude-haiku-5-5 0.016`). 키는 환경변수로만 주고 `bash db.sh stop` → `bash db.sh start paid`.
 7. 묶음이 끝나면 `bash db.sh stop` → `bash db.sh restore` → `bash db.sh start`. 모두 끝나면 `bash db.sh down`.
-8. 업무 정확성(에이전트 9개): 질문 101개, 유형 8가지가 `cases.py`·`cases_ext.py`에 있다. shop-vc를 새로 띄운 뒤 `node crosscheck.mjs`로 정답 조회와 기존 API의 값이 같은지 먼저 보고, 답을 한 줄씩 결과 파일에 모아 `python3 grade.py <결과.jsonl> --out <표.md>`로 채점한다. READ는 사람이 읽는다.
+8. 업무 정확성(에이전트 9개): 질문 101개, 유형 8가지가 `cases.py`·`cases_ext.py`에 있다. shop-vc를 새로 띄운 뒤 `node crosscheck.mjs`로 정답 조회와 기존 API의 값이 같은지 먼저 보고, 답을 한 줄씩 결과 파일에 모아 `python3 grade.py <결과.jsonl> --out <표.md>`로 채점한다. READ는 사람이 읽는다. 틀린 까닭은 [도구 값](도구 주인), [문장](7번), [실행](3번)으로 나뉘고, [도구 값]은 모델이 고른 인자를 보고 확정한다.
 9. 시연용 커밋: `bash db.sh up <기준 커밋>`이 복사본의 모든 파일을 그 커밋과 대조하고 `out/version.txt`에 적는다. 백엔드에는 `SHOP_AI_APPLICATION_VERSION`으로 커밋 번호가 간다.
 10. 27일: `python3 fill.py --run`으로 정답을 다시 채우고, 가격 결재 요청을 새로 만들고(`PREP.md`), 보고 양식을 채운다.

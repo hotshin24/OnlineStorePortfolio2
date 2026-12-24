@@ -19,4 +19,8 @@ T('FAIL', '2-4', text="I can't remember", tools=[dict(name='closest_size', args=
 T('READ', '2-6', text='M and L are both 1.5 cm away'); T('FAIL', '2-6', text='M is closest, 1.5 cm smaller', why='있어야'); T('FAIL', '5-7', text='x', drafts=[dict(field='META_TITLE', value='a' * 67)], why='67')
 T('FAIL', '21-7', text='아닙니다', sources=['PC-355'], why='출처'); T('READ', '21-7', text='아닙니다', sources=['PC-355', 'PC-356']); T('FAIL', '10-1', [dict(SALES_DT='x', NET_SALES='5')], '5', missingParts=['설명'], why='빠진'); T('FAIL', '4-1', o, status='FAILED', why='끝 상태')
 T('FAIL', '16-8', text='점검', why='상태'); T('READ', '16-8', text='점검', status='PARTIALLY_SUCCEEDED', missingParts=['가격 표시 점검'])
+TL = lambda *x: [dict(name='supply_deadlines', args={}, result=dict(rows=[dict(orderNo=i) for i in x]))]
+T('FAIL', '4-1', o, '20261224-AAA111', links=link, tools=TL('20261224-AAA111', '20261224-BBB222'), why='[문장] 정답에'); T('FAIL', '4-1', o, '20261224-AAA111', links=link, tools=TL('20261224-AAA111'), why='[도구 값] 정답에')
+T('FAIL', '1-6', h, 'Here', products=P('MW26FWHT101', 'MW26FWHT102', 'MW26FWHT104'), tools=TL('MW26FWHT101', 'MW26FWHT102', 'MW26FWHT104'), why='[도구 값] 조건'); T('FAIL', '1-6', h, 'Here', products=P('MW26FWHT101', 'MW26FWHT102', 'MW26FWHT104'), tools=TL('MW26FWHT101', 'MW26FWHT102'), why='[문장] 조건')
+T('FAIL', '4-13', text='볼 수 없습니다', tools=TL('010-1234-5678'), why='[도구 값] 휴대폰')
 print('채점 도구 자체 시험 통과')
