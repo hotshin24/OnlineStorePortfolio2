@@ -109,6 +109,7 @@
 | 새 패키지: `review`, `inquiry`, `display` / `pickup`, `closing`, `freebie` / `promotion`, `point`, `cart` / `sourcing`, `warehousework`, `supply`, `settlement` | 18 / 16 / 16 / 20 | |
 | `frontend/tokens.css`, 두 앱의 `components/ui` | 6 | 필요한 부품을 6번에 알림 |
 | `frontend/customer`의 새 쪽 / `frontend/admin`의 새 쪽 | 21 / 22 | |
+| 1차 정리 작업 프로시저를 바꾸는 파일(`ORD_TEN_YEAR_PURGE_ONE`, `ORD_EXPIRED_ORDER_PURGE_RUN` 등) | 2 | 상품평(17), 고객센터(17), 배송(8)이 넣을 단계를 2번에 알림. 나중 파일이 앞의 것을 덮어쓰므로 `next`에 합칠 때마다 모든 단계를 담은 하나로 다시 만든다 |
 | `CLAUDE.md`, 과제목록, 승인 대기 문서 | 1 | 1번에 알림 |
 
 ## 7. 완료 기준 (기능 하나마다)
