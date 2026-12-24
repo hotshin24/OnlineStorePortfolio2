@@ -173,7 +173,7 @@ class PickupEndingsTest {
 
     void event(long waybillId, String code, LocalDateTime when, String failure) {
         at = when;
-        tracking.receive(waybillId, List.of(new ReturnCourierClient.Event("E" + (events.size() + 1), code, code, when, null, null, failure, null)), "POLLING", new CourierLog());
+        tracking.receive(waybillId, List.of(new ReturnCourierClient.Event(code, code, when, null, "E" + (events.size() + 1), null, failure, null)), "POLLING", new CourierLog());
     }
 
     String status(long requestId) { return requests.get(requestId).pickupRequestStatusCd; }
