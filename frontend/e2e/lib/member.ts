@@ -9,7 +9,7 @@ export const H = { "X-Sales-Channel": "PC" };
 export const CONSENTS = [
   ["TERMS_OF_SERVICE", true], ["PRIVACY_NOTICE", true], ["ADVERTISING_SMS", false], ["ADVERTISING_EMAIL", false], ["ADVERTISING_PUSH", false],
   ["NIGHT_ADVERTISING", false], ["MARKETING_PRIVACY_COLLECTION", false], ["BODY_INFORMATION", false], ["ADVERTISING_PLATFORM_SHARE", false],
-  ["PRIVACY_USAGE_NOTICE", true], ["REFUND_ACCOUNT_STORAGE", false],
+  ["ANALYTICS_OVERSEAS_TRANSFER", false], ["PRIVACY_USAGE_NOTICE", true], ["REFUND_ACCOUNT_STORAGE", false],
 ].map(([item, agreed]) => ({ item, agreed }));
 
 export type Member = { email: string; password: string; memberNo: string; token: string };
