@@ -95,6 +95,11 @@ public class AiEngine implements DisposableBean {
     /** 꺼져 있으면 빈 것 */
     public Map<String, AiDefinition> definitions() { return definitions; }
 
+    /** 지금 쓰는 자리 (관측용, 읽기만) */
+    public record Load(int runs, int modelCalls, int dbAccesses) {}
+
+    public Load load() { return new Load(executor.runningCount(), permits.modelInUse(), permits.toolDbInUse()); }
+
     @EventListener(ApplicationReadyEvent.class)
     public void ready() {
         definitions.values().forEach(versions::register);
