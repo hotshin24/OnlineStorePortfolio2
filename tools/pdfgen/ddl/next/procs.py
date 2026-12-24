@@ -25,6 +25,7 @@ FILES = [
 
 
 def proc(f, name):
+    P.latest(name, f)
     s = open(os.path.join(P.MIG, f), encoding='utf-8').read()
     m = re.search(r'CREATE PROCEDURE ' + name + r'\(.*?\nEND\$\$\n', s, re.S); assert m, (f, name); return m[0]
 
