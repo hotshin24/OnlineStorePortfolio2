@@ -112,3 +112,9 @@ POLICY_NOTE = ('1차가 아닌 항은 차수 계획표(차수-1~차수-11, 2026-
 def tphase(table, first):
     """도메인 렌더러의 테이블 차수: first(도메인 PHASE)가 1차면 '1차', 아니면 계획표 (차수-1 B)."""
     return '1차' if str(first.get(table, '')).startswith('1차') else PLAN[table]
+
+
+def name_note(table):
+    """ERD 상자의 이름 표시 (2026-12-25): 1차 테이블 이름은 공통 명명 정책(NS-1~NS-116)으로 확정해 DB에 만들었고, 2~4차는 아직 후보다."""
+    if table not in PLAN: return ''
+    return f', {PLAN[table]}' + ('' if table.startswith('MBR_') else ', 이름 후보')  # 회원은 2차 이후 테이블 이름도 설계 때 확정했다

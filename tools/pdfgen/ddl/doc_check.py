@@ -229,6 +229,10 @@ def main():
         cols = re.findall(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b', label)
         if '미정' in label: add(doc, 'FK 미정으로 그린 선', chi, ','.join(cols), label, sorted(x for cs in fkcol[(par, chi)] for x in cs) or 'FK 없음 (값 참조)'); return
         have = {x for cs in fkcol[(par, chi)] for x in cs}
+        if '값 참조' in label:   # FK를 두지 않기로 정한 선. DB에 FK가 있으면 틀린 것이다
+            for c in cols:
+                if c in have: add(doc, '값 참조로 그렸는데 FK가 있는 선', chi, c, label, sorted(have))
+            return
         for c in cols or ['']:
             if c and c not in have: add(doc, 'FK가 없는 선', chi, c, f'{par} → {chi}', sorted(have) or 'FK 없음')
         if opt is not None and cols and all(c in have for c in cols):   # 복합 FK는 한 칸이라도 NULL이면 선택

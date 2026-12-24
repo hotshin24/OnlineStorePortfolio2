@@ -37,16 +37,17 @@ for ch, col, p in REF:
 EXT = sorted({r[2] for r in RELS if r[2] not in BY} | {r[2] for r in REF})
 CONFIRMED_EXT = {'PRD_SKU'}
 DOM = {'PRD': '상품 도메인', 'SCM': '공급·정산 묶음', 'SYS': '운영 기반 묶음', 'CLM': '고객 지원 묶음'}  # CLM: 보류 건 문의 FK (IC-523 A)
-def ext_note(n): return DOM[n.split('_')[0]] + ('' if n in CONFIRMED_EXT else ', 이름 후보')
+import os as _npo, sys as _nps; _nps.path.insert(0, _npo.path.join(_npo.path.dirname(_npo.path.abspath(__file__)), '..', 'util')); from phase_plan import name_note as _nn  # 이름 후보 표시
+def ext_note(n): return DOM[n.split('_')[0]] + _nn(n)
 
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 재고 도메인 (INV) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개). 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/inv/erd_inv.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 재고 테이블 18개(1차 테이블 이름은 확정(공통 명명 정책), 2~4차는 후보). 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A). FK 없이 두는 참조(다른 도메인 ID 2-4 A, 재고 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않았다',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼',
-         '%% 다른 도메인 상자: 상품, WMS 창고·로케이션, WMS 사은품·운영자재 품목 (후보)',
+         '%% 다른 도메인 상자: 상품, WMS 창고·로케이션, WMS 사은품·운영자재 품목',
          'erDiagram']
     for g, ns in GROUPS:
         L.append(f'    %% ---- {g}')
@@ -158,7 +159,7 @@ def summary_cells():
     assert not missing, missing
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("재고 도메인 (INV) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-260" y="140" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(물리명 7개는 T-10 A에서 고른 안, 나머지 11개는 후보, 확정 6개) · 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → inv/erd_inv.py ({TODAY}) · 재고 테이블 {sum(1 for n in BY if n.startswith("INV_"))}개(1차 테이블 이름은 확정(공통 명명 정책), 2~4차는 후보) · 창고·로케이션 마스터는 공급·정산 묶음 상자(IC-381 A) · 사은품·운영자재 현재고의 창고 FK와 사은품 현재고의 대표 로케이션 FK는 선이 겹쳐 그리지 않음 · 컬럼 없이 테이블과 관계만 표시 · FK 없이 두는 참조(다른 도메인 ID 2-4 A, 예외의 확보 ID T-1 A, 정정의 원래 원장 ID T-6 B)는 그리지 않음 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-260" y="180" width="1960" height="40" as="geometry"/></mxCell>')
     lx = -260
