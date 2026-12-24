@@ -4,6 +4,8 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.OrderableSku;
+import com.shop.product.domain.OrderedLine;
+import com.shop.product.domain.PayCheckSku;
 import com.shop.product.mapper.ProductMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -58,14 +60,48 @@ public class ProductOrderService {
     }
 
     /**
-     * 결제 시작 때 다시 확인 (구현 IM-268 A): 주문 뒤 판매 중지·단종·출시 전 취소된 SKU가 있으면 PRODUCT_NOT_ORDERABLE.
+     * 결제 시작 때 다시 확인 (구현 IM-268 A, STB-69). 주문을 만든 뒤 결제할 때까지 바뀐 것을 잡는다.
+     * <ul>
+     *   <li>지금 기준: 공개된 적이 있는지, 판매 상태, 판매 기간, 컬러를 내리는 시각 (OC-327 A), 1회 구매 한도 (OC-333 A).</li>
+     *   <li>주문 때 기준: 가격과 고시 사본이 원본과 같은지 (OC-303 A, OC-328 A). 그 뒤 값이 오르거나 내려도 주문한 금액으로 결제한다.</li>
+     * </ul>
      * 진행 중 주문·확보는 그대로 두고 결제만 막으며, 막힌 주문은 결제 기한이 지나면 만료 배치가 확보를 푼다.
+     * 채널 노출과 숨김(DISPLAY_YN)은 보지 않는다: 정책이 정한 조건이 아니고, 이미 주문한 고객은 다른 기기로도 결제할 수 있다.
      */
-    public void requireStillSellable(Collection<Long> skuIds) {
-        if (skuIds.isEmpty()) return;
-        List<Long> blocked = mapper.findBlockedSkus(skuIds);
-        if (!blocked.isEmpty())
-            throw new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, "판매가 중지된 상품이 있어 결제할 수 없습니다. SKU " + blocked, Map.of("skuIds", blocked));
+    public void requirePayable(Collection<OrderedLine> lines, LocalDateTime orderedAt, LocalDateTime now) {
+        if (lines.isEmpty()) return;
+        Map<Long, PayCheckSku> byId = mapper.findPayCheckSkus(lines.stream().map(l -> l.skuId).toList()).stream()
+                .collect(Collectors.toMap(k -> k.skuId, Function.identity()));
+        List<Long> blocked = lines.stream().filter(l -> !onSale(byId.get(l.skuId), now)).map(l -> l.skuId).toList();
+        if (!blocked.isEmpty()) throw notPayable("지금은 판매하지 않는 상품이 있어 결제할 수 없습니다. SKU " + blocked, blocked);
+
+        Map<Long, Integer> styleQty = new LinkedHashMap<>();
+        for (OrderedLine l : lines) {
+            PayCheckSku k = byId.get(l.skuId);
+            if (k.skuPerOrderLimitQty != null && l.qty > k.skuPerOrderLimitQty) throw limit(k, k.skuPerOrderLimitQty);
+            int q = styleQty.merge(k.styleId, l.qty, Integer::sum);
+            if (k.perOrderLimitQty != null && q > k.perOrderLimitQty) throw limit(k, k.perOrderLimitQty);
+        }
+        List<Long> mismatched = lines.stream()
+                .filter(l -> byId.get(l.skuId).styleId != l.styleId || mapper.countMatchingOrderLine(l, byId.get(l.skuId).styleColorId, orderedAt) != 1)
+                .map(l -> l.skuId).toList();
+        if (!mismatched.isEmpty()) throw notPayable("상품 정보가 주문과 맞지 않아 결제할 수 없습니다. SKU " + mismatched, mismatched);
+    }
+
+    private static boolean onSale(PayCheckSku k, LocalDateTime now) {
+        if (k == null || "PRE_LAUNCH_CANCELED".equals(k.styleStageCd)) return false;
+        if (k.styleFirstDisplayedAt == null || k.colorFirstDisplayedAt == null) return false;
+        if (k.colorDisplayEndAt != null && !now.isBefore(k.colorDisplayEndAt)) return false;
+        return "ON_SALE".equals(ProductQueryService.state(now, ProductQueryService.worst(k.styleSaleStatusCd, k.colorSaleStatusCd, k.skuSaleStatusCd),
+                first(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt), first(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt)));
+    }
+
+    private static BusinessException notPayable(String message, List<Long> skuIds) {
+        return new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, message, Map.of("skuIds", skuIds));
+    }
+
+    private static BusinessException limit(PayCheckSku k, int max) {
+        return new BusinessException(ErrorCode.PURCHASE_LIMIT_EXCEEDED, "한 번에 " + max + "개까지 살 수 있습니다. " + k.styleNo);
     }
 
     /** 출고 요청 상품에 복사할 묶음 배송 가능 여부 (배송 DC-176 A). 판매 상세가 없는 SKU는 오류 (1:1 필수, PC-297 A) */

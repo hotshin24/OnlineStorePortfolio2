@@ -55,9 +55,9 @@ public class OrderPaymentSupport {
         return mapper.lockForPaymentByNo(orderNo);
     }
 
-    /** 주문 상품 SKU (결제 시작 때 판매 상태 다시 확인, 구현 IM-268 A) */
-    public List<Long> skuIds(long orderId) {
-        return mapper.findOrderSkuIds(orderId);
+    /** 주문 상품 줄과 주문 때 복사한 값 (결제 시작 때 판매 조건 다시 확인, 구현 IM-268 A, STB-69) */
+    public List<com.shop.product.domain.OrderedLine> lines(long orderId) {
+        return mapper.findOrderedLines(orderId);
     }
 
     /** 결제 시작 때 배송할 수 있는 지역인지 다시 확인 (구현 IM-993) */

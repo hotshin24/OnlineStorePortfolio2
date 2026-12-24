@@ -226,6 +226,40 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = 4", String.class)).isEqualTo("PAYMENT_PENDING");
     }
 
+    @Autowired com.shop.order.service.OrderPaymentSupport orderPayments;
+    @Autowired com.shop.product.service.ProductOrderService productOrders;
+
+    /** 결제 시작 때 다시 확인 (STB-69). 고친 값은 트랜잭션과 함께 되돌린다. 주문 4 = 코트 블랙 L(SKU 2) 1장, 가격 이력 1, 고시 2 */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', textBlock = """
+            스타일 판매 종료 | UPDATE PRD_STYLE SET SALE_END_AT = '2026-11-20 21:59:00' WHERE STYLE_ID = 1
+            컬러를 내림 | UPDATE PRD_STYLE_COLOR SET DISPLAY_END_AT = '2026-11-20 21:59:00' WHERE STYLE_COLOR_ID = 1
+            다른 스타일의 가격 행 | UPDATE ORD_ORDER_ITEM SET PRICE_HIST_ID = 3 WHERE ORDER_ITEM_ID = 5
+            다른 스타일의 고시 버전 | UPDATE ORD_ORDER_ITEM SET STYLE_DISPLAY_CONTENT_HIST_ID = 16 WHERE ORDER_ITEM_ID = 5
+            """)
+    @org.springframework.transaction.annotation.Transactional
+    void payableRecheck(String name, String sql) {
+        LocalDateTime now = LocalDateTime.of(2026, 11, 20, 22, 0);
+        LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
+        productOrders.requirePayable(orderPayments.lines(4), orderedAt, now);   // 고치기 전에는 통과
+        assertThat(jdbc.update(sql)).isEqualTo(1);
+        assertError(() -> { productOrders.requirePayable(orderPayments.lines(4), orderedAt, now); return null; }, ErrorCode.PRODUCT_NOT_ORDERABLE);
+    }
+
+    @Test
+    @DisplayName("결제 시작 다시 확인: 주문 뒤 줄어든 1회 한도를 넘으면 거절, 주문 뒤 끝난 가격은 주문한 금액 그대로 통과 (STB-69)")
+    @org.springframework.transaction.annotation.Transactional
+    void payableRecheckLimitAndEndedPrice() {
+        LocalDateTime now = LocalDateTime.of(2026, 11, 20, 22, 0);
+        LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET APPLY_END_AT = ?, ENDED_AT = ? WHERE PRICE_HIST_ID = 1", now.minusMinutes(1), now.minusMinutes(1));
+        productOrders.requirePayable(orderPayments.lines(4), orderedAt, now);
+        var lines = orderPayments.lines(4);
+        lines.getFirst().qty = 2;
+        jdbc.update("UPDATE PRD_SKU SET PER_ORDER_LIMIT_QTY = 1 WHERE SKU_ID = 2");
+        assertError(() -> { productOrders.requirePayable(lines, orderedAt, now); return null; }, ErrorCode.PURCHASE_LIMIT_EXCEEDED);
+    }
+
     // ---------------------------------------------------------------- 출시 전 취소 (IM-269 A)
 
     @Test

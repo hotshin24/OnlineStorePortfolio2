@@ -119,7 +119,7 @@ public class PaymentService {
             if (!now.isBefore(due))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제 기한이 지난 주문입니다.");
             orders.requireDeliverable(o.orderId, areas);   // 막기 전에 만든 결제 대기 주문도 여기서 멈춘다 (구현 IM-993)
-            products.requireStillSellable(orders.skuIds(o.orderId));   // 주문 뒤 판매 중지·단종 (구현 IM-268 A)
+            products.requirePayable(orders.lines(o.orderId), o.orderedAt, now);   // 주문 뒤 바뀐 판매 조건, 한도, 사본 (구현 IM-268 A, STB-69)
 
             List<PaymentRow> ps = mapper.lockOrderPayments(o.orderId);
             if (ps.stream().anyMatch(PaymentService::inProgress))
