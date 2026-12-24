@@ -255,5 +255,18 @@ ok('T21 원장 키만으로는 다른 정책의 두 번째 적립을 못 막음(
 two = rej(d, "INSERT INTO w VALUES(1,'WRITE','GRANTED','ACCRUAL:EVENT:502:1:1')"); d.execute("UPDATE w SET st='REVOKED'"); d.execute("INSERT INTO w VALUES(1,'WRITE','GRANTED','ACCRUAL:EVENT:501:1:2')")
 ok('T21 리뷰마다 살아 있는 작성 적립 하나로 막고, 회수 뒤 재적립은 됨', two)
 
+# T22. 회수: 원인이 다른 두 회수의 합이 준 금액을 넘지 않고, 같은 원인은 한 번
+def claw(events, by_cause, cap):
+    grant, keys, out, n = 1000, set(), 0, 0
+    for cause, want in events:
+        n += 1; k = f'CLAWBACK:77:{cause}' if by_cause else f'CLAWBACK:77:{n}'
+        if k in keys: continue
+        amt = min(want, grant - out) if cap else want
+        if amt > 0: keys.add(k); out += amt
+    return out
+ev = [('PHOTO_REMOVED:1', 500), ('CLAIM_ITEM:9', 1000), ('CLAIM_ITEM:9', 1000)]  # 사진 삭제 → 반품 → 반품을 다시 처리
+ok('T22 순번 키는 같은 반품을 두 번 거두고, 원인 키만으로도 준 금액을 넘음(결함 재현)', claw(ev, 0, 0) == 2500 and claw(ev, 1, 0) == 1500)
+ok('T22 원인 키 + 남은 금액까지만 거두면 어떤 순서든 1,000원', all(claw(p, 1, 1) == 1000 for p in itertools.permutations(ev)))
+
 for n, c in R: print('통과' if c else '실패', n)
 print(f'{sum(c for _, c in R)}/{len(R)}'); sys.exit(any(not c for _, c in R))
