@@ -2,7 +2,7 @@
 """가짜 모델 서버 (비용 0). POST /v1/messages 의 요청·응답 모양만 흉내 낸다. 외부로 나가지 않고 127.0.0.1에만 연다.
 사용: fake_llm.py [포트=8497]. 설정 POST /_config, 집계 GET /_stats, 초기화 POST /_reset
 설정: ttft_ms(첫 글자까지 중앙값), sigma(로그정규 퍼짐), tok_per_s, calls(도구를 부르는 횟수 + 마지막 답), tools(한 번에 부를 도구 수), out(출력 토큰), cache_read·cache_5m·cache_1h(입력 가운데 비율 0~1), seed, drip_s(답 본문을 이 시간에 걸쳐 조금씩 보냄),
-      fault: {"429":p, "529":p, "500":p, "hang":p, "drop":p, "spend":p} (p=확률). 같은 seed면 같은 순서로 같은 결과"""
+      fault: {"429":p, "529":p, "500":p, "hang":p, "cut":p, "drop":p, "spend":p} (p=확률). 같은 seed면 같은 순서로 같은 결과"""
 import sys, json, time, uuid, math, random, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ANSWER = json.dumps(dict(text='가짜 모델의 답입니다.', tables=[], links=[], checkPoints=[], drafts=[], products=[], sources=[]), ensure_ascii=False)   # AiAnswerReader가 받는 모양
@@ -37,6 +37,7 @@ class H(BaseHTTPRequestHandler):
                 if k == 'spend': return s.js(429, err('rate_limit_error', 'fake spend cap', details=dict(error_code='enforced_spend_limit_reached')), rid)   # retry-after 없음: 다시 시도하면 안 된다
                 if k == '529': return s.js(529, err('overloaded_error', 'fake overloaded'), rid)
                 if k == '500': return s.js(500, err('api_error', 'fake error'), rid)
+                if k == 'cut': s.close_connection = True; return      # 요청을 받고 답 없이 끊음
                 if k == 'hang': time.sleep(c['hang_s']); s.close_connection = True; return
         ntool = sum(1 for m in b.get('messages', []) if m['role'] == 'user' and isinstance(m['content'], list) and any(y.get('type') == 'tool_result' for y in m['content']))
         last = ntool >= c['calls'] - 1 or not b.get('tools'); inp = len(json.dumps(b, ensure_ascii=False)) // 3; cr, c5, c1 = (int(inp * c[k]) for k in ('cache_read', 'cache_5m', 'cache_1h'))

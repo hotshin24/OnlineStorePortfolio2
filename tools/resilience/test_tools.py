@@ -89,6 +89,12 @@ class Model(unittest.TestCase):
         for _ in range(3): post(p, '/_reset', {}); ids.append(post(p, '/v1/messages', dict(messages=[]))[1]['id'])
         h.shutdown(); h.server_close(); s.assertEqual(3, len(set(ids)))
 
+    def test_cut_gives_no_answer(s):
+        h = fake_model.serve(0); threading.Thread(target=h.serve_forever, daemon=True).start(); p = h.server_address[1]; post(p, '/_config', dict(fault=dict(cut=1)))
+        try:
+            with s.assertRaises((http.client.RemoteDisconnected, ConnectionError)): post(p, '/v1/messages', dict(messages=[]))
+        finally: h.shutdown(); h.server_close()
+
     def test_answer_shape(s): s.assertEqual({'text', 'tables', 'links', 'checkPoints', 'drafts', 'products', 'sources'}, set(json.loads(fake_model.ANSWER)))
 
 
@@ -171,6 +177,10 @@ class Judge(unittest.TestCase):
 
     def test_valid_rounds(s):
         t, f = dict(usable=True), dict(usable=False); s.assertEqual([2, 1, 0], [scenarios.valid_rounds(x) for x in ([t, t, t, t], [t, t, f, t], [t, f, f, t])])
+
+    def test_error_ok(s):
+        g = dict(fault='cut', calls=2, status='FAILED', cost=.1, sec=1, bad={}); f = scenarios.error_ok; s.assertTrue(f(g)); s.assertFalse(f(g | dict(calls=3))); s.assertFalse(f(g | dict(cost=0))); s.assertFalse(f(g | dict(bad={'x': 1})))
+        q = dict(fault='slow5', calls=1, status='SUCCEEDED', cost=.1, sec=5.2, bad={}); s.assertTrue(f(q)); s.assertFalse(f(q | dict(sec=.9)))
 
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
