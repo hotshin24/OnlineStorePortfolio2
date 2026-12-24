@@ -484,7 +484,7 @@ class PickupFlowTest {
         clock.set(LocalDateTime.of(2026, 12, 9, 15, 0));
         event(b.trackingNos().get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
         track(b.trackingNos().get(0));
-        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-12"));
+        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-14"));   // 12-09 + 2일 + 제주 1일, 토·일은 빼고
     }
 
     @Test
@@ -664,6 +664,7 @@ class PickupFlowTest {
         long orderId = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
         admin(() -> new org.springframework.transaction.support.TransactionTemplate(tm).execute(t -> {
             jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", orderId);
+            jdbc.queryForList("SELECT STOCK_ID FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1 FOR UPDATE");   // 반품 확인은 재고를 먼저 잠근 뒤 여기로 온다 (3번의 지적)
             retention.apply(orderId, null, base, base.plusYears(5));
             return true;
         }));
