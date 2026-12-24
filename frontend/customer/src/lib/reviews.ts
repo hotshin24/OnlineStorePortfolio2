@@ -2,7 +2,7 @@
 
 import type { ApiError } from "@/lib/auth";
 import { channelFromUserAgent } from "@/lib/channel";
-import { accessToken } from "@/components/layout/session";
+import { withToken } from "@/components/layout/session";
 
 // 상품평 API (3차, IM-1350~1355 A, 2026-12-25). 모양은 18번 계약
 // (docs/db/2-4차구현/18번_상품평/01_API계약_초안.md)과 18번이 2026-12-25에 답한 칸이다. 실제 서버와는 아직 연결해 보지 않았다.
@@ -92,40 +92,6 @@ export type ReviewError = ApiError & { reviewId?: number; photoIndex?: number; r
 
 // ---------------------------------------------------------------- 호출
 
-// 액세스 토큰은 15분이라 긴 글을 쓰는 사이 끝날 수 있다. 401이면 한 번만 새로 받아 다시 보낸다.
-// 로그인 상태(session.ts)는 바꾸지 않는다: 로그아웃으로 바뀌면 내 계정 틀이 쓰던 글과 함께 화면을 닫기 때문이다.
-let renewed: { from: string; to: string } | null = null;
-let renewing: Promise<string | null> | null = null;
-
-function token(): string | null {
-  const t = accessToken();
-  return renewed && renewed.from === t ? renewed.to : t;
-}
-
-function renew(): Promise<string | null> {
-  renewing ??= (async () => {
-    const from = accessToken();
-    for (let i = 0; from && i < 2; i++) {
-      const res = await fetch("/api/members/token/refresh", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) },
-      });
-      if (res.ok) {
-        const to = (await res.json()).accessToken as string;
-        renewed = { from, to };
-        return to;
-      }
-      if (res.status !== 409) return null; // 409: 다른 탭이 같은 순간 새로 받음 (C-111 B)
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-    return null;
-  })()
-    .catch(() => null)
-    .finally(() => (renewing = null));
-  return renewing;
-}
-
 type Init = { method?: string; body?: BodyInit; signal?: AbortSignal; open?: boolean };
 
 /** open: 회원 토큰을 읽지 않는 공개 API. 연결이 끊기면 status 0으로 던진다 */
@@ -145,11 +111,8 @@ async function request(path: string, { method, body, signal, open }: Init = {}):
     });
   let res: Response;
   try {
-    res = await go(open ? null : token());
-    if (res.status === 401 && !open) {
-      const t = await renew();
-      if (t) res = await go(t);
-    }
+    // 토큰(15분)이 만료됐으면 공용 withToken이 새로 받아 한 번만 다시 보낸다. 긴 글을 쓰는 사이 끝나는 일이 잦다
+    res = open ? await go(null) : await withToken(go);
   } catch (e) {
     if (signal?.aborted) throw e;
     throw { status: 0 } satisfies ReviewError;

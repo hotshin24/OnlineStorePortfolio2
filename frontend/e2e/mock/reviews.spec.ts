@@ -262,8 +262,12 @@ test.describe("쓰기와 고치기", () => {
 
   test("사진 오류는 그 사진 옆에, 토큰이 끝나면 새로 받아 한 번 더 보낸다", async ({ page }) => {
     await mine(page);
-    let n = 0;
-    await page.route("**/api/members/orders/*/items/*/review", (r) => (++n === 1 ? json(r, {}, 401) : err(r, d.errors.photoTooLarge)));
+    // 공용 withToken(STB-95): 같은 회원의 새 토큰일 때만 한 번 다시 보낸다
+    const tok = (n: number) => `h.${Buffer.from(JSON.stringify({ sub: "1", n })).toString("base64url")}.s`;
+    let got = 0, n = 0;
+    const used: (string | undefined)[] = [];
+    await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: tok(++got), identityReverificationRequired: false }));
+    await page.route("**/api/members/orders/*/items/*/review", (r) => (used.push(r.request().headers().authorization), ++n === 1 ? json(r, { code: "UNAUTHORIZED" }, 401) : err(r, d.errors.photoTooLarge)));
     await page.goto(NEW);
     await page.getByRole("radio", { name: "5 stars" }).check();
     await page.getByRole("radio", { name: "True to size" }).check();
@@ -272,7 +276,8 @@ test.describe("쓰기와 고치기", () => {
     await expect(page.getByRole("img", { name: "Selected photo 1" })).toBeVisible();
     await page.getByRole("button", { name: "Post review" }).click();
     await expect(page.getByRole("listitem").filter({ has: page.getByRole("img", { name: "Selected photo 1" }) })).toContainText("This photo is too large.");
-    expect(n).toBe(2);
+    expect(used).toEqual([`Bearer ${tok(1)}`, `Bearer ${tok(2)}`]);
+    await expect(page.getByLabel("Your review (required)")).toHaveValue("A review with one photo.");
   });
 
   test("쓰던 글이 있으면 떠나기 전에 묻는다", async ({ page }) => {
