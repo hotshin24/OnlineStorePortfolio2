@@ -388,3 +388,28 @@ test("로그인이 저절로 풀리면 탭에 남은 질문을 지워, 다음에
   await expect(page.getByText("앞 사람의 질문")).toHaveCount(0);
   expect(log.starts).toEqual([]);
 });
+
+test("저장 단추를 빠르게 두 번 눌러도 요청은 한 번만 나가고, 실패한 뒤에는 다시 보낼 수 있다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3 }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  let n = 0, fail = true;
+  await page.route("**/api/admin/styles/1/content", async (r) => {
+    n++;
+    await new Promise((x) => setTimeout(x, 300));
+    await (fail ? json(r, { code: "X", detail: "저장하지 못했습니다." }, 500) : json(r, { id: 1, rowVer: 4 }));
+  });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("region", { name: "상세 콘텐츠" }).getByRole("button", { name: "편집" }).click();
+  const d = page.getByRole("dialog", { name: "상세 콘텐츠" });
+  await d.getByRole("textbox", { name: "디자이너 노트", exact: true }).fill("노트");
+  const twice = () => d.getByRole("button", { name: "저장" }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await twice();
+  await expect(d.getByRole("alert")).toBeVisible();
+  expect(n).toBe(1);
+  fail = false;
+  await twice();
+  await expect(d).toBeHidden();
+  expect(n).toBe(2);
+});
