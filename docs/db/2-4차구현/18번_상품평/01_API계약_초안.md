@@ -29,7 +29,9 @@
 
 마케팅 활용 동의(PM-147 A)는 처음 값이 꺼짐이고 상품평을 쓰는 조건이 아니다. **끄기는 고칠 기간이 지났거나 숨겨진 리뷰에서도 언제나 된다.** 이미 꺼져 있으면 그대로 성공한다. 세부 평가(두께, 신축성)는 IM-1353이 A일 때 `detailRatings`로 더한다.
 
-내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status, marketingUse}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
+사진의 `hiddenReason`은 가려진 사진에만 있고 리뷰의 `hiddenReason`과 같은 값 목록이다(PM-422 A 확정으로 사진 한 장만 가려질 수 있음). 사진 한 장에 이의를 낼 길은 설계에 없어 9번의 답을 기다린다. 신고한 사람이나 신고 수는 주지 않는다.
+
+내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status, hiddenReason, marketingUse}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
 
 **크기 한도 (21번·6번의 지적).** 지금의 파일 한도는 관리자 영상에 맞춘 값 하나뿐이라 상품평에는 따로 둔다. 요청 전체는 `limits.photoMaxBytes × photoMax`에 글 몫 1MB를 더한 값이고, 응답에 `limits.requestMaxBytes`로 준다. 값은 PM-423의 답을 따른다. 서버가 본문을 다 받지 않고 끊으면 브라우저에는 413이 아니라 연결 오류로 보일 수 있다. 화면은 사진이 든 요청의 연결 오류에서도 크기를 확인하라고 안내한다.
 
