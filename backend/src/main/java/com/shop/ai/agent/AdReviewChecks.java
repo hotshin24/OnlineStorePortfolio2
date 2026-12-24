@@ -72,13 +72,14 @@ public class AdReviewChecks {
     }
 
     public List<AiTool> all() {
-        return List.of(tool("scan_copy", "상품 문구에서 사람이 근거를 확인할 낱말", Set.of("field", "sentence", "word", "group"), this::copy),
-                tool("check_notice", "상품 고시에서 빠진 항목", Set.of("item"), this::notice),
-                tool("check_price_display", "할인으로 보이는 컬러의 비교 기준가가 앞 20일의 최저 판매가와 맞는지", Set.of("color", "shownPrice", "basePrice", "lowestIn20Days", "ok"), this::price));
+        return List.of(tool("scan_copy", "상품 문구에서 사람이 근거를 확인할 낱말", StyleTools.MENU, Set.of("field", "sentence", "word", "group"), this::copy),
+                tool("check_notice", "상품 고시에서 빠진 항목", StyleTools.MENU, Set.of("item"), this::notice),
+                tool("check_price_display", "할인으로 보이는 컬러의 비교 기준가가 앞 20일의 최저 판매가와 맞는지", "PRD_PRICE_CHANGE", Set.of("color", "shownPrice", "basePrice", "lowestIn20Days", "ok"), this::price));
     }
 
-    private AiTool tool(String name, String description, Set<String> fields, java.util.function.Function<Map<String, Object>, Check> check) {
-        return ToolKit.tool(name, description, List.of(ToolKit.styleNo(true)), StyleTools.MENU, Scope.BRAND, true, fields, FOR_MODEL, c -> {
+    /** 가격 점검만 가격 조회 권한이 필요하다 (구현 명세 4장 #16) */
+    private AiTool tool(String name, String description, String menu, Set<String> fields, java.util.function.Function<Map<String, Object>, Check> check) {
+        return ToolKit.tool(name, description, List.of(ToolKit.styleNo(true)), menu, Scope.BRAND, true, fields, FOR_MODEL, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             Map<String, Object> d = styles.detail(ToolKit.admin(c), c.code("styleNo"));
             if (d == null) return Found.none(cond);

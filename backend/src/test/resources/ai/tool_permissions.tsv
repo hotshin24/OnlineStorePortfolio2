@@ -1,0 +1,33 @@
+AGENT	OPERATIONS_ASSISTANT	관리자	DLV_SHIPMENT:READ 또는 INV_STOCK:READ 또는 ORD_ORDER:READ 또는 PAY_PAYMENT:READ 또는 SYS_STAT_SALES:READ	모델 8, 도구 12, 자식 0	입력 60000, 출력 6000, 요청 출력 3000	$0.010500	호출 60초, 전체 120초	초안 []
+TOOL	OPERATIONS_ASSISTANT	today_todo	없음	NONE	읽기 전용	50		code,count
+TOOL	OPERATIONS_ASSISTANT	supply_deadlines	ORD_ORDER:READ	NONE	읽기 전용	20	reason [CONTRACT_NOT_ISSUED, NOT_RELEASED, NO_REQUEST, REQUEST_HELD, SHORTAGE_PENDING, WAITING_STOCK, WAREHOUSE_WORKING]; limit 1~20	colorNm,dueDt,dueTodayCnt,orderNo,overdueCnt,reason,remainingQty,sizeNm,styleNm,timing
+TOOL	OPERATIONS_ASSISTANT	shipment_stalls	DLV_SHIPMENT:READ	WAREHOUSE	읽기 전용	1		cancelStalled,cutoffMissed,cutoffPassed,cutoffTime,dispatchStalled
+TOOL	OPERATIONS_ASSISTANT	hold_reasons	ORD_ORDER:READ	NONE	읽기 전용	10		count,reason,total
+TOOL	OPERATIONS_ASSISTANT	payment_exceptions	PAY_PAYMENT:READ	NONE	읽기 전용	20	kind [PAYMENT, REFUND]; limit 1~20	amount,kind,orderNo,paymentAmt,paymentCnt,paymentNo,raisedAt,reason,refundAmt,refundCnt,status
+TOOL	OPERATIONS_ASSISTANT	stock_search	INV_STOCK:READ	WAREHOUSE	읽기 전용	20	styleNo [A-Z0-9]{8,12}; soldOut [Y]; limit 1~20	allocatedQty,color,orderableQty,reservedQty,size,skuNo,styleNm,styleNo,warehouse
+TOOL	OPERATIONS_ASSISTANT	sales_stat	SYS_STAT_SALES:READ	NONE	읽기 전용 아님	92	from 날짜; to 날짜; channel [APP, MOBILE_WEB, PC]; compare [Y]	bestDate,bestNetSales,canceled,canceledDiff,channels,date,discount,netSales,netSalesDiff,netSalesDiffRt,orderCnt,orderCntDiff,orderCntDiffRt,previousCanceled,previousNetSales,previousOrderCnt
+AGENT	DAILY_CHECK_EXPLAINER	관리자	SYS_BATCH:READ	모델 8, 도구 12, 자식 0	입력 48000, 출력 6000, 요청 출력 3000	$0.009000	호출 60초, 전체 120초	초안 []
+TOOL	DAILY_CHECK_EXPLAINER	batch_run	SYS_BATCH:READ	NONE	읽기 전용	100	runId* 1~2147483647	checkedRuleCnt,count,endedAt,errorSummary,failedCnt,jobCd,jobNm,meaning,ruleCd,runId,screen,startedAt,status,targetCnt
+TOOL	DAILY_CHECK_EXPLAINER	batch_runs	SYS_BATCH:READ	NONE	읽기 전용	20	jobCd [A-Z_]{3,50}; status [ABORTED, FAILED, PARTIALLY_FAILED, RUNNING, SKIPPED, SUCCEEDED]; days 1~31; limit 1~20	endedAt,errorSummary,failedCnt,jobCd,jobNm,runId,startedAt,status,targetCnt
+TOOL	DAILY_CHECK_EXPLAINER	stock_exceptions	INV_STOCK:READ	WAREHOUSE	읽기 전용	20	status [ADJUSTED, CHECKING, NO_ADJUSTMENT, RESOLVED]; type [FIELD_DISCOVERY, INTERNAL_RECONCILIATION_COMMITMENT, INTERNAL_RECONCILIATION_INBOUND_PLAN, INTERNAL_RECONCILIATION_TRANSFER, OVERDUE_INBOUND_PLAN]; limit 1~20	bookQty,comparedQty,detectedAt,differenceQty,exceptionId,meaning,sku,status,styleNm,type,warehouse
+TOOL	DAILY_CHECK_EXPLAINER	recon_runs	INV_STOCK:READ	NONE	읽기 전용	20	days 1~31; limit 1~20	baseDt,comparedCnt,differenceCnt,newExceptionCnt,runId,status,target,type
+AGENT	SALES_ANALYST	관리자	SYS_STAT_MEMBER:READ 또는 SYS_STAT_PRODUCT:READ 또는 SYS_STAT_SALES:READ	모델 8, 도구 12, 자식 0	입력 40000, 출력 6000, 요청 출력 3000	$0.008000	호출 60초, 전체 120초	초안 []
+TOOL	SALES_ANALYST	sales_stat	SYS_STAT_SALES:READ	NONE	읽기 전용 아님	92	from 날짜; to 날짜; channel [APP, MOBILE_WEB, PC]; compare [Y]	bestDate,bestNetSales,canceled,canceledDiff,channels,date,discount,netSales,netSalesDiff,netSalesDiffRt,orderCnt,orderCntDiff,orderCntDiffRt,previousCanceled,previousNetSales,previousOrderCnt
+TOOL	SALES_ANALYST	product_stat	SYS_STAT_PRODUCT:READ	NONE	읽기 전용 아님	20	from 날짜; to 날짜; groupBy [BRAND, CATEGORY, STYLE]; compare [Y]; limit 1~20	canceledAmt,canceledQty,name,previousSalesAmt,rank,salesAmt,salesAmtDiff,salesAmtDiffRt,soldQty,styleNo
+TOOL	SALES_ANALYST	member_stat	SYS_STAT_MEMBER:READ	NONE	읽기 전용 아님	92	from 날짜; to 날짜; channel [APP, MOBILE_WEB, PC]	date,joinCnt,withdrawnCnt
+TOOL	SALES_ANALYST	attribution_stat	SYS_STAT_MEMBER:READ	NONE	읽기 전용	20	from 날짜; to 날짜; basis [FIRST_VISIT, JOIN]; groupBy [CAMPAIGN, SOURCE, SOURCE_MEDIUM]; limit 1~20	group,joinCnt,joinRt
+AGENT	PRICE_REVIEW	관리자	PRD_PRICE_CHANGE:READ	모델 8, 도구 12, 자식 0	입력 32000, 출력 4000, 요청 출력 3000	$0.006000	호출 60초, 전체 120초	초안 []
+TOOL	PRICE_REVIEW	price_requests	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	20	approval [APPROVED, EXPIRED, NOT_REQUIRED, PENDING, REJECTED]; waitingForMe [Y]; styleNo [A-Z][A-Z0-9]{7,11}; limit 1~20	approvalStatus,maxDiscountRt,overLimitStyleCnt,requestNo,requestedAt,styleCnt,title
+TOOL	PRICE_REVIEW	price_request	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	50	requestNo* PCR-[0-9]{8}-[0-9]{3}	approvalRequired,approvalStatus,beforeEndAt,currentPrice,decidedAt,discountRt,endAt,limitRt,maxDiscountRt,newPrice,otherPlannedCnt,overLimit,overLimitStyleCnt,reason,requestNo,requestedAt,returnAt,returnPrice,startAt,state,styleCnt,styleLimitRt,styleMaxDiscountRt,styleNo,target,title,type,withdrawn
+TOOL	PRICE_REVIEW	style_prices	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	30	styleNo* [A-Z][A-Z0-9]{7,11}	amount,approvalStatus,endAt,plannedCnt,reason,requestNo,startAt,state,target,type
+AGENT	PRODUCT_DRAFT	관리자	PRD_STYLE:WRITE	모델 8, 도구 12, 자식 0	입력 32000, 출력 8000, 요청 출력 3000	$0.008000	호출 60초, 전체 120초	초안 [designerNote, metaDescription, metaTitle, stylingTip, summaryDesc]
+TOOL	PRODUCT_DRAFT	styles	PRD_STYLE:READ	BRAND	읽기 전용	20	stage [PLANNING, PRE_LAUNCH_CANCELED, PRODUCTION, SALES_REGISTRATION]; status [APPROVED, DRAFT, MODIFICATION_REQUESTED, REJECTED, REVIEW_REQUESTED]; keyword 글 1~20자; limit 1~20	saleStatus,stage,status,styleNm,styleNo
+TOOL	PRODUCT_DRAFT	style_info	PRD_STYLE:READ	BRAND	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	care,category,colors,designerNote,fit,gender,measurements,metaDescription,metaTitle,missing,missingCnt,notice,rowVer,sizes,status,styleNm,styleNo,stylingTip,summaryDesc
+AGENT	SIZE_HELPER	회원	로그인	모델 8, 도구 12, 자식 0	입력 20000, 출력 2000, 요청 출력 2000	$0.003500	호출 60초, 전체 120초	초안 []
+TOOL	SIZE_HELPER	product_info	없음	NONE	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	category,colors,deliveryFee,fit,materials,measurements,modelInfo,styleNm,styleNo
+TOOL	SIZE_HELPER	closest_size	없음	NONE	읽기 전용	3	styleNo* [A-Z][A-Z0-9]{7,11}; part* 글 2~30자; cm* 1~300 소수 1자리	cm,differenceCm,inStock,part,partNm,piece,size
+TOOL	(등록 전)	scan_copy	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	field,group,sentence,word
+TOOL	(등록 전)	check_notice	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	item
+TOOL	(등록 전)	check_price_display	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	basePrice,color,lowestIn20Days,ok,shownPrice
+TOOL	(등록 전)	search_docs	SYS_AI:READ	NONE	읽기 전용	10	words* 글 2~60자	id,snippet,source,title
+TOOL	(등록 전)	read_doc	SYS_AI:READ	NONE	읽기 전용	1	id* 글 1~60자	changedBy,cut,id,line,source,text,title

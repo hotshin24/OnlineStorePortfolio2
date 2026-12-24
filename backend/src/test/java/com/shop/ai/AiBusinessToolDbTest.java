@@ -148,7 +148,8 @@ class AiBusinessToolDbTest {
         assertThat(call(ich, "style_prices", "styleNo", COAT).denial()).isEqualTo(Denial.PERMISSION);
         // 물류는 상품 메뉴를 볼 수 있지만 담당 브랜드가 없다: 전체가 아니라 거절
         assertThat(call(ich, "styles").denial()).isEqualTo(Denial.SCOPE);
-        for (String t : List.of("style_info", "scan_copy", "check_notice", "check_price_display")) assertThat(call(ich, t, "styleNo", COAT).denial()).as(t).isEqualTo(Denial.SCOPE);
+        assertThat(call(ich, "check_price_display", "styleNo", COAT).denial()).isEqualTo(Denial.PERMISSION);
+        for (String t : List.of("style_info", "scan_copy", "check_notice")) assertThat(call(ich, t, "styleNo", COAT).denial()).as(t).isEqualTo(Denial.SCOPE);
         assertThat(call(root, "sales_stat", "memberNo", "M1").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(call(root, "sales_stat", "from", "2026-02-30").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(call(root, "price_request", "requestNo", "1 OR 1=1").denial()).isEqualTo(Denial.ARGUMENT);
@@ -218,6 +219,11 @@ class AiBusinessToolDbTest {
         assertThat(k.rows()).isNotEmpty();
         assertThat(k.args().toString() + k.conditions()).doesNotContain("코트");
         assertThat(k.freeTextChars()).isEqualTo(2);
+        // 번호나 코드 자리에 쓴 사람 정보: 품번에는 휴대폰 번호가 들어갈 수 없고, 부위 자리의 글은 기록할 인자에도 조건에도 남지 않는다
+        assertThat(call(root, "style_info", "styleNo", "01012345678").denial()).isEqualTo(Denial.ARGUMENT);
+        Outcome part = call(root, "closest_size", "styleNo", COAT, "part", "김하늘", "cm", 60);
+        assertThat(part.ok()).isTrue();
+        assertThat(part.args().toString() + part.conditions()).doesNotContain("김하늘");
     }
 
     @Test

@@ -20,7 +20,8 @@ import java.util.Set;
 final class ToolKit {
 
     static final int MAX_ROWS = 20;
-    static final String STYLE_NO = "[A-Z0-9]{8,12}";
+    /** 글자로 시작해야 한다: 숫자 11자리(휴대폰 번호)가 품번으로 통과해 호출 기록에 남지 않게 */
+    static final String STYLE_NO = "[A-Z][A-Z0-9]{7,11}";
 
     private ToolKit() {}
 
