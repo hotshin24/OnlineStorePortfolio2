@@ -68,11 +68,13 @@ public class PickupBookingService {
     private final ExternalVendors vendors;
     private final DeliveryProperties props;
     private final FieldCipher cipher;
+    private final PickupFreightService freight;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     public PickupBookingService(PickupMapper mapper, PickupLocks locks, PickupSync sync, PickupAreas areas, CourierLogs logs, ReturnCourierClient courier,
-                                PickupRequestService requests, ExternalVendors vendors, DeliveryProperties props, FieldCipher cipher, PlatformTransactionManager tm, Clock clock) {
+                                PickupRequestService requests, ExternalVendors vendors, DeliveryProperties props, FieldCipher cipher, PickupFreightService freight,
+                                PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.locks = locks;
         this.sync = sync;
@@ -83,6 +85,7 @@ public class PickupBookingService {
         this.vendors = vendors;
         this.props = props;
         this.cipher = cipher;
+        this.freight = freight;
         this.tx = new TransactionTemplate(tm);
         this.clock = clock;
     }
@@ -305,7 +308,7 @@ public class PickupBookingService {
         if (customer == null) throw conflict("이 창고에는 택배사 고객 코드가 없습니다.");
         return new ReturnCourierClient.Booking(p.pickupBookingKeyVal, customer, p.senderNm, cipher.decryptToString(p.senderMobilePhoneNumberEnc), p.postalCodeVal, p.roadAddr,
                 cipher.decryptToString(p.detailAddressEnc), p.pickupPlaceCd, cipher.decryptToString(p.pickupRequestEnc), desired,
-                boxes.stream().map(b -> new ReturnCourierClient.Box(b.boxSizeCd(), ref(b))).toList());
+                boxes.stream().map(b -> new ReturnCourierClient.Box(b.boxSizeCd(), ref(b), freight.declaredValue(b.lines()))).toList());
     }
 
     private static String ref(Box b) {
@@ -396,6 +399,7 @@ public class PickupBookingService {
                 w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.ISSUED);
                 w.waybillIssuedAt = now;
                 w.boxSizeCd = r.boxes().get(n).boxSizeCd();
+                w.declaredValueAmt = freight.declaredValue(plans.get(n));
                 mapper.insertWaybill(w);
                 k.waybills.put(w.pickupWaybillId, w);
                 for (BoxLine x : plans.get(n)) {

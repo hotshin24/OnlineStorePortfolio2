@@ -690,4 +690,63 @@ class PickupFlowTest {
             assertThat(request(b)).containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(early.plusYears(5)));
         }
     }
+
+    @Autowired com.shop.courier.service.AccidentService accidents;
+    @Autowired com.shop.courier.service.AccidentQueryService accidentQueries;
+
+    @Test
+    @DisplayName("회수 박스의 일부 분실 사고: 부족을 택배사 분실로 확정한 상품만 잇고, 이은 뒤에는 센 수량을 고치지 못한다. 창고 도착일부터 기한을 센다")
+    void pickupPartialLossAccident() {
+        for (String[] v : new String[][]{{"990001", "ACCIDENT_NOTICE_PERIOD", "14"}, {"990002", "COMPENSATION_DUE_PERIOD", "30"}, {"990003", "COURIER_LIABILITY_PERIOD", "12"}})
+            jdbc.update("""
+                    INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ATTR1_VAL, CREATED_BY_TYPE_CD, CREATED_BY)
+                    SELECT ?, g.CODE_GROUP_ID, g.CODE_GROUP_CD, ?, '시험', 'Test', '시험', 900, ?, 'SYSTEM', 'TEST' FROM SYS_CODE_GROUP g
+                     WHERE g.CODE_GROUP_CD = 'DELIVERY_POLICY' AND NOT EXISTS (SELECT 1 FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DELIVERY_POLICY' AND c.CODE_CD = ?)""", Long.valueOf(v[0]), v[1], v[2], v[1]);
+        codes.reload();
+        var kind = com.shop.courier.domain.AccidentKind.PICKUP;
+        Made m = made(3);
+        String no = book(m, 3).trackingNos().get(0);
+        arrived(no);
+        count(m, no, 2);
+        long box = boxId(no);
+        var r = admin(() -> accidents.register(kind, box, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", clock.at.get().atZone(KST).toLocalDateTime(), null, null, null, null, false)));
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));   // 원인을 나누기 전
+        admin(() -> counts.resolve(box, m.itemId(), 1, 0, 0, lineVer(box, m.itemId()), ADMIN));
+        var l = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));
+        var d = accidentQueries.detail(kind, r.accidentId());
+        assertThat(d.lines()).singleElement().satisfies(x -> {
+            assertThat(x.orderNo).isEqualTo(m.orderNo());
+            assertThat(x.itemNm).isNotNull();
+            assertThat(x.lostQty).isEqualTo(1);
+            assertThat(x.lossAccidentId).isEqualTo(r.accidentId());
+        });
+        assertThat(d.accident().deadlineBaseDt).isEqualTo(java.time.LocalDate.of(2026, 12, 11));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(box, m.itemId(), 3, "다시 셈", lineVer(box, m.itemId()), ADMIN));
+        LocalDateTime now = clock.at.get().atZone(KST).toLocalDateTime();
+        var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), now, l.rowVersion()));
+        var a = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P-1", now, n.rowVersion()));
+        assertThat(admin(() -> accidents.claim(kind, r.accidentId(), 50_000, now, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
+    }
+
+    @Autowired com.shop.pickup.service.PickupFreightService freight;
+
+    @Test
+    @DisplayName("무게를 재면 회수 단가를 복사한다. 단순 변심이면 고객 부담이고, 맞는 단가가 없으면 비운다. 신고 가액은 상품 값이 기준을 넘을 때만")
+    void weightAndFreight() {
+        Made m = made(3);
+        Booking b = admin(() -> bookings.book(List.of(m.requestId()), List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))), new Box("MEDIUM", List.of(new BoxLine(m.itemId(), 2))))));
+        String small = b.trackingNos().get(0), medium = b.trackingNos().get(1);
+        long unit = num("SELECT FLOOR(oi.ITEM_PAYMENT_AMT / oi.ORDER_QTY) FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        assertThat(box(boxId(small)).get("DECLARED_VALUE_AMT")).as("한 벌 값 " + unit).isEqualTo(unit > 500_000 ? java.math.BigDecimal.valueOf(unit) : null);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> freight.measure(boxId(small), 700, ver(box(boxId(small)))));
+        arrived(small);
+        arrived(medium);
+        admin(() -> freight.measure(boxId(small), 700, ver(box(boxId(small)))));
+        assertThat(box(boxId(small))).containsEntry("WEIGHT_GRAM_VAL", 700).containsEntry("COURIER_RATE_ID", 4L).containsEntry("BASE_FREIGHT_AMT", java.math.BigDecimal.valueOf(3000)).containsEntry("FREIGHT_BEARER_CD", "CUSTOMER");
+        assertThat(num("SELECT COUNT(*) FROM DLV_COURIER_RATE WHERE COURIER_RATE_ID = 4 AND FIRST_APPLIED_AT IS NOT NULL")).isEqualTo(1);
+        admin(() -> freight.measure(boxId(small), 6000, ver(box(boxId(small)))));   // 5kg을 넘는 단가가 없다
+        assertThat(box(boxId(small))).containsEntry("COURIER_RATE_ID", null).containsEntry("FREIGHT_BEARER_CD", null);
+        admin(() -> freight.measure(boxId(medium), 900, ver(box(boxId(medium)))));
+        assertThat(box(boxId(medium))).containsEntry("COURIER_RATE_ID", null);
+    }
 }

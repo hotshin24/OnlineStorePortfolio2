@@ -222,6 +222,11 @@ public class PickupQueryService {
         m.put("PICKUP_ID", w.pickupId);
         m.put("TRACKING_NO", w.trackingNo);
         m.put("BOX_SIZE_CD", w.boxSizeCd);
+        m.put("WEIGHT_GRAM_VAL", w.weightGramVal);
+        m.put("DECLARED_VALUE_AMT", w.declaredValueAmt);
+        m.put("BASE_FREIGHT_AMT", w.baseFreightAmt);
+        m.put("SURCHARGE_FREIGHT_AMT", w.surchargeFreightAmt);
+        m.put("FREIGHT_BEARER_CD", w.freightBearerCd);
         m.put("PICKUP_WAYBILL_STATUS_CD", w.pickupWaybillStatusCd);
         m.put("PICKED_UP_AT", w.pickedUpAt);
         m.put("EXPECTED_DELIVERY_DT", w.expectedDeliveryDt);
@@ -237,7 +242,7 @@ public class PickupQueryService {
         m.put("lines", lines.stream().map(l -> line(k, w, l, requestId, names.getOrDefault(l.pickupRequestItemId, Map.of()), admins)).toList());
         m.put("events", events);
         m.put("actions", map("ARRIVAL", PickupCountService.arrivalBlocked(k, w), "COUNT", PickupCountService.countBlocked(k, w), "CONFIRM_LOSS", PickupCountService.lossBlocked(k, w),
-                "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
+                "WEIGHT", PickupFreightService.measureBlocked(w), "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
         return m;
     }
 

@@ -12,7 +12,8 @@ import java.util.Optional;
 public interface ReturnCourierClient {
 
     /** ref는 박스 구성(요청 상품 번호와 수량)이다. 응답을 잃어도 조회 결과로 박스를 되살리려고 함께 보낸다 */
-    record Box(String boxSizeCd, String ref) {}
+    /** @param declaredValueAmt 신고 가액. 기준 금액을 넘지 않으면 null */
+    record Box(String boxSizeCd, String ref, Long declaredValueAmt) {}
 
     record Booking(String key, String customerCd, String senderNm, String senderPhone, String postalCode, String roadAddr, String detailAddr,
                    String placeCd, String requestNote, LocalDate desiredDt, List<Box> boxes) {

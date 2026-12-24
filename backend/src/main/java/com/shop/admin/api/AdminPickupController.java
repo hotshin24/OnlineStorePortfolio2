@@ -13,6 +13,7 @@ import com.shop.pickup.service.PickupBookingService;
 import com.shop.pickup.service.PickupBookingService.Booking;
 import com.shop.pickup.service.PickupBookingService.Box;
 import com.shop.pickup.service.PickupCountService;
+import com.shop.pickup.service.PickupFreightService;
 import com.shop.pickup.service.PickupCountService.CountLine;
 import com.shop.pickup.service.PickupQueryService;
 import com.shop.pickup.service.PickupRequestService;
@@ -55,19 +56,21 @@ public class AdminPickupController {
     private final PickupBookingService bookings;
     private final PickupTrackingService tracking;
     private final PickupCountService counts;
+    private final PickupFreightService freight;
     private final AdminAuthorization authz;
     private final PiiAccessLogger accessLog;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
     public AdminPickupController(PickupQueryService queries, PickupQueryMapper find, PickupRequestService requests, PickupBookingService bookings, PickupTrackingService tracking,
-                                 PickupCountService counts, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
+                                 PickupCountService counts, PickupFreightService freight, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
         this.queries = queries;
         this.find = find;
         this.requests = requests;
         this.bookings = bookings;
         this.tracking = tracking;
         this.counts = counts;
+        this.freight = freight;
         this.authz = authz;
         this.accessLog = accessLog;
         this.actionLog = actionLog;
@@ -83,6 +86,7 @@ public class AdminPickupController {
     public record BookRequest(@NotNull List<Long> pickupRequestIds, @NotNull List<Box> boxes) {}
     public record BoxesRequest(List<Box> boxes) {}
     public record ArrivalRequest(@NotNull LocalDateTime arrivedAt, @NotBlank @Size(max = 167) String basis, @NotNull Long rowVersion) {}
+    public record WeightRequest(@NotNull Integer weightGram, @NotNull Long rowVersion) {}
     public record CountRequest(@NotBlank String methodCd, @NotNull List<CountLine> lines, @NotNull Long rowVersion) {}
     public record CorrectionRequest(@NotNull Integer countedQty, @NotBlank @Size(max = 167) String reason, @NotNull Long rowVersion) {}
     public record DifferenceRequest(int courierLostQty, int notPackedQty, int otherBoxQty, @NotNull Long rowVersion) {}
@@ -218,6 +222,15 @@ public class AdminPickupController {
         scope(p, find.warehouseOfWaybill(id));
         PickupResult r = tracking.refresh(id);
         log(p, req, "DLV_PICKUP_WAYBILL", id, "택배사 기록 다시 읽기", null, Map.of());
+        return r;
+    }
+
+    @PostMapping("/pickup-waybills/{id}/weight")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public PickupResult weight(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody WeightRequest b) {
+        scope(p, find.warehouseOfWaybill(id));
+        PickupResult r = freight.measure(id, b.weightGram(), b.rowVersion());
+        log(p, req, "DLV_PICKUP_WAYBILL", id, "회수 박스 무게", null, Map.of("그램", b.weightGram()));
         return r;
     }
 

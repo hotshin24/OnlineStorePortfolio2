@@ -127,6 +127,12 @@ public final class PickupRows {
         public LocalDateTime manualDeliveryInputAt;
         public Long manualDeliveryInputByAdminUserId;
         public String boxSizeCd;
+        public Integer weightGramVal;
+        public Long declaredValueAmt;
+        public Long courierRateId;
+        public Long baseFreightAmt;
+        public Long surchargeFreightAmt;
+        public String freightBearerCd;
         public String pickupWaybillManualCheckReasonCd;
         public LocalDateTime manualCheckFlaggedAt;
         public LocalDateTime manualCheckResolvedAt;
@@ -212,6 +218,7 @@ public final class PickupRows {
     /** 택배사 연동 요약 로그 (DC-264 A). 개인정보와 원문은 넣지 않는다 */
     public static class CourierLog extends Audited {
         public Long courierInterfaceLogId;
+        public Long batchRunId;
         public LocalDateTime requestedAt;
         public long externalVendorId;
         public String courierApiTypeCd;

@@ -87,6 +87,7 @@
 | 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
 | 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
 | 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonDesc":"고객이 철회","rowVersion":2}` |
+| 박스 무게 | `POST …/pickup-waybills/{id}/weight` | `{"weightGram":700,"rowVersion":3}` 도착한 박스만. 회수 단가를 골라 운임을 함께 적는다. 상세의 박스에 `WEIGHT_GRAM_VAL`, `DECLARED_VALUE_AMT`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`(CUSTOMER, COMPANY, MIXED)와 단추 `WEIGHT`를 더했다 |
 | 추적 다시 읽기 | `POST …/pickup-waybills/{id}/tracking-refresh` | 없음 |
 
 접수 응답: `{"pickupId":20,"resultPending":false,"courierBookingNo":"B68…","scheduledVisitDt":"2026-12-11","trackingNos":["68…"]}`. 택배사 답을 받지 못하면 `resultPending: true`이고 201이다. 이때 다시 접수하면 409.
@@ -156,7 +157,7 @@
 - 사유 `INITIAL`, `RENEWAL`, `RATE_ADJUSTMENT`, `INPUT_CORRECTION`(이미 쓴 단가가 틀렸을 때. 조건·무게·기간은 이전 단가와 같아야 함). `correctedByCourierRateId`가 있으면 정정된 옛 행이다.
 - 도서산간 "확인 필요"(`UNVERIFIED`)는 조건 칸을 모두 비운다. "가정"(`ASSUMPTION`)은 저장되지만 실제 업무에 쓰지 않는다. 일반 지역(`NONE`)은 법정동을 적은 예외에만 넣는다.
 - 오류 `COURIER_BASIS_NOT_FOUND` 404, `COURIER_BASIS_INVALID` 400, `COURIER_BASIS_CONFLICT` 409(겹침, 이미 씀), `COURIER_BASIS_SELF_VERIFY` 409.
-- 아직 연결하지 않은 것: 운송장에 단가를 복사하는 것, 주문서와 도착 예정일이 도서산간 기준을 읽는 것.
+- 회수 박스는 무게를 잴 때 단가를 복사한다. 아직 연결하지 않은 것: 출고 운송장에 단가를 복사하는 것, 주문서와 도착 예정일이 도서산간 기준을 읽는 것.
 
 ## 바뀐 것
 
@@ -167,4 +168,4 @@
   줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
 - 2026-12-25 합친 박스의 줄에 `ITEM_NM`, `COLOR_NM`, `SIZE_NM`. 상세에 `mergedItems`(지금 접수에 묶인 다른 회수의 상품: `PICKUP_REQUEST_ITEM_ID`, `PICKUP_REQUEST_ID`, 이름 3칸, `BOOKABLE_QTY`). 오류 `PICKUP_BOXES_REQUIRED`.
 - 2026-12-25 회수 요청 만들기에서 목표일 칸을 뺐다(서버가 계산, DC-54 A). 한 박스에 두 반품이면 정정과 원인 확정은 그 상품의 회수가 끝났는지만 본다. 끝난 회수의 박스가 뒤늦게 오면 회수는 그대로이고 박스가 예외 처리함에 오른다. 5묶음(사고)과 6묶음(운임표·도서산간)을 더했다.
-- 다음 묶음: 환급 기한과 세기 늦음, 가림 해제, 예외 처리 완료, 반품 확인에 넘길 칸, 박스 무게.
+- 다음 묶음: 환급 기한과 세기 늦음, 가림 해제, 예외 처리 완료, 반품 확인에 넘길 칸.
