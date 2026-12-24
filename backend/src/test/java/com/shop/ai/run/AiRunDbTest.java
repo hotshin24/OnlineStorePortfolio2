@@ -1103,6 +1103,6 @@ class AiRunDbTest {
 
         model.thenText(OPS, "{\"text\":\"네\"}");
         assertThat(done(root, no(ask(root, "phone-key-ok", "주문 20261213-010123, 회원 M0837965194, 송장 123456789012 상태는?")))).containsEntry("status", "SUCCEEDED");
-        assertThat(model.requests().getLast().messages().toString()).contains("20261213-010123", "M0837965194", "123456789012");
+        assertThat(model.requests().getLast().messages().toString()).as("모델에는 임시 이름으로 간다 (대기-20)").contains("REF-").doesNotContain("20261213-010123", "M0837965194", "123456789012");
     }
 }
