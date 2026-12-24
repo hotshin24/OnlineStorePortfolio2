@@ -7,11 +7,14 @@
 import glob, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import gen_next as N
+sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'dlv'))
+import purge_p2 as DLV2   # 배송 2차의 단계 (주인 8번)
 MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
 # 끼우는 자리: V26의 문장 바로 앞. 이 문장이 바뀌면 멈춘다
 SLOT = {
     'SKIP': "  -- 번호 보관 (",                                    # 밖에서 가리키는 행이 있으면 주문을 건너뛰는 조건의 끝
     'BEFORE_SHIPMENT': "  DELETE FROM DLV_SHIPMENT_STATUS_HIST\n",   # 배송 행을 지우기 전 (번호 보관은 끝난 뒤)
+    **DLV2.NEW_SLOT,                                                 # 출고 요청을 지운 뒤, 운송장을 지우기 전
     'BEFORE_PAYMENT': "  DELETE FROM PAY_CASH_RECEIPT ",
     'BEFORE_CLAIM': "  DELETE FROM CLM_CLAIM_STATUS_HIST ",
     'BEFORE_ORDER': "  DELETE FROM ORD_ORDER_ITEM_DETAIL ",
@@ -19,10 +22,22 @@ SLOT = {
 # (이름, 자리, 차수, 근거, SQL[, 필요한 작업 코드들]). 필요한 작업은 이 단계보다 먼저 돌아야 하는 배치이고, 그 작업 행을 넣는 V 파일이 없으면 검사가 실패한다.
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
+    *DLV2.STEPS,
 ]
 # 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
 NOT_NEEDED = {
+    **DLV2.NOT_NEEDED,
 }
+# 건너뛰는 단계(SKIP)가 막는 참조: {단계 이름: {(자식, 부모)}}. SQL에 표 이름이 나온다고 막은 것으로 보지 않고 여기 적은 것만 본다 (8번이 찾은 빈틈)
+GUARDS = {
+    DLV2.STEPS[0][0]: {('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),
+                       ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'), ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST_ITEM')},
+}
+# 자식도 이 프로시저가 지우지만 다른 주문의 행이 가리킬 수 있어, 건너뛰는 단계가 꼭 있어야 하는 참조
+CROSS = [
+    ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),
+    ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'), ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST_ITEM'),
+]
 # FK 없이 값으로 가리키는 자식: (자식, 부모). FK 자식과 똑같이 본다
 REFS = [
     ('DLV_PICKUP_REQUEST', 'ORD_ORDER'), ('DLV_PICKUP_REQUEST', 'CLM_CLAIM'), ('DLV_PICKUP_REQUEST_ITEM', 'CLM_CLAIM_ITEM'),  # 배송 2차: 주문·클레임 번호를 값으로 가짐 (DC-194 A)
@@ -43,18 +58,22 @@ def assemble(steps, folder=MIG):
     return s
 
 
-def deleted(sql): return set(re.findall(r'\bDELETE\s+(?:\w+\s+)?FROM\s+(\w+)', sql)) - {'TMP_ORD10_SHIPMENT'}
+def deleted(sql): return set(x for x in re.findall(r'\bDELETE\s+(?:\w+\s+)?FROM\s+(\w+)', sql) if not x.startswith('TMP_'))
 
 
-def check(steps, folder=MIG, not_needed=None, refs=None):
+def check(steps, folder=MIG, not_needed=None, refs=None, guards=None, cross=None):
     not_needed = NOT_NEEDED if not_needed is None else not_needed; refs = REFS if refs is None else refs
-    tabs, fks = N.state(folder); sql = N.strip_comments(assemble(steps, folder)); gone = deleted(sql); head = sql[:sql.index('INSERT INTO SYS_RETIRED_KEY')]; bad = []
+    guards = GUARDS if guards is None else guards; cross = CROSS if cross is None else cross
+    guarded = set().union(*(guards.get(x[0], ()) for x in steps if x[1] == 'SKIP'))
+    tabs, fks = N.state(folder); sql = N.strip_comments(assemble(steps, folder)); gone = deleted(sql); first = N.strip_comments(base(folder)); head = first[:first.index('INSERT INTO SYS_RETIRED_KEY')]; bad = []
     for t in sorted(gone - set(tabs)): bad.append(f'없는 테이블을 지움: {t}')
     kids = {(c, p) for c, _x, p, _y in fks.values()} | {(c, p) for c, p in refs if c in tabs}
     for c, p in sorted(kids):
-        if p not in gone or c in gone or c == p or (c, p) in not_needed: continue
-        if re.search(rf'\b{c}\b', head): continue      # 남아 있으면 건너뛰는 조건에서 봄
+        if p not in gone or c in gone or (c, p) in guarded or c == p or (c, p) in not_needed: continue
+        if re.search(rf'\b{c}\b', head): continue      # 1차(V26)의 건너뛰는 조건에서 봄
         bad.append(f'빠진 단계: {c}가 지우는 테이블 {p}를 가리킴')
+    for c, p in cross:
+        if c in tabs and p in gone and (c, p) not in guarded: bad.append(f'빠진 단계: 다른 주문의 {c}가 {p}를 가리키면 건너뛰는 조건이 없음')
     seed = ''.join(m for f in glob.glob(os.path.join(folder, 'V*__*.sql')) if not os.path.basename(f).startswith('._') for m in re.findall(r'INSERT INTO SYS_BATCH_JOB .*?;[ \t]*\n', open(f, encoding='utf-8').read(), re.S))
     for x in steps:
         for j in (x[5] if len(x) > 5 else ()):
