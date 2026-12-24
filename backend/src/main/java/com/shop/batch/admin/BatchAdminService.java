@@ -5,6 +5,7 @@ import com.shop.batch.BatchJobs;
 import com.shop.batch.BatchLaunch;
 import com.shop.batch.BatchMapper;
 import com.shop.batch.BatchMonitorService;
+import com.shop.batch.BatchPolicy;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.admin.BatchViews.Accepted;
 import com.shop.batch.admin.BatchViews.JobView;
@@ -88,14 +89,16 @@ public class BatchAdminService {
     private final BatchJobs jobs;
     private final ThreadPoolTaskExecutor executor;
     private final Clock clock;
+    private final BatchPolicy policy;
 
     public BatchAdminService(BatchAdminMapper mapper, BatchMapper batch, BatchJobs jobs,
-                             @Qualifier("batchManualExecutor") ThreadPoolTaskExecutor executor, Clock clock) {
+                             @Qualifier("batchManualExecutor") ThreadPoolTaskExecutor executor, Clock clock, BatchPolicy policy) {
         this.mapper = mapper;
         this.batch = batch;
         this.jobs = jobs;
         this.executor = executor;
         this.clock = clock;
+        this.policy = policy;
     }
 
     // ---------------------------------------------------------------- 조회
@@ -109,6 +112,15 @@ public class BatchAdminService {
             j.lastRun = last.get(j.batchJobId);
         }
         return list;
+    }
+
+    /** 돌아야 할 때가 지났는데 시작하지 않았는가. 배치 감시의 빠진 실행과 같은 기준이다: 마지막 시작(그 뒤 다시 켰으면 켠 때) + 기대 간격 + 여유. 시작한 적이 없으면 말할 수 없어 거짓이다 (구현 IM-1093) */
+    public boolean overdue(JobView j) { return overdue(j, policy.monitor().missedRunMargin(), LocalDateTime.now(clock)); }
+
+    static boolean overdue(JobView j, java.time.Duration margin, LocalDateTime now) {
+        if (j.lastRun == null || j.expectedIntervalMinuteCnt == null || !"Y".equals(j.useYn)) return false;
+        LocalDateTime base = j.useStatusChangedAt != null && j.useStatusChangedAt.isAfter(j.lastRun.startedAt) ? j.useStatusChangedAt : j.lastRun.startedAt;
+        return base.plusMinutes(j.expectedIntervalMinuteCnt).plus("Y".equals(j.piiPurgeYn) ? java.time.Duration.ZERO : margin).isBefore(now);
     }
 
     /** 운영 칸 담당 관리자 고를 값: 사용 중 관리자 (구현 IM-719 A) */
