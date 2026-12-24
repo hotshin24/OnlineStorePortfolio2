@@ -4,7 +4,10 @@
 
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;   // [제안]
-const MAX_W = 768, MAX_H = 1024, MAX_PIXELS = 50_000_000, MIN_SIDE = 64;
+/** 줄인 뒤의 최대 크기. 쓰는 곳마다 다르면 plan·shrinkPhoto에 넘긴다 (예: 크게 보는 상품평 사진) */
+export type MaxSize = { w: number; h: number };
+export const SEARCH_PHOTO: MaxSize = { w: 768, h: 1024 };
+const MAX_PIXELS = 50_000_000, MIN_SIDE = 64;
 
 export type PhotoProblem = "type" | "size" | "broken" | "small";
 /** 원본에서 고른 부분. 0~1 비율 */
@@ -19,15 +22,15 @@ export function fileProblem(f: { type: string; size: number }): PhotoProblem | n
 const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
 
 /** 원본 크기와 고른 부분 → 잘라 낼 자리와 그릴 크기. 키우지는 않는다. 너무 작으면 null */
-export function plan(width: number, height: number, c: Crop) {
+export function plan(width: number, height: number, c: Crop, max: MaxSize = SEARCH_PHOTO) {
   const x = Math.round(clamp(c.x, 0, 1) * width), y = Math.round(clamp(c.y, 0, 1) * height);
   const sw = Math.min(width - x, Math.round(clamp(c.w, 0, 1) * width)), sh = Math.min(height - y, Math.round(clamp(c.h, 0, 1) * height));
   if (sw < MIN_SIDE || sh < MIN_SIDE) return null;
-  const k = Math.min(1, MAX_W / sw, MAX_H / sh);
+  const k = Math.min(1, max.w / sw, max.h / sh);
   return { x, y, sw, sh, w: Math.max(1, Math.round(sw * k)), h: Math.max(1, Math.round(sh * k)) };
 }
 
-export async function shrinkPhoto(file: Blob, crop: Crop = WHOLE): Promise<{ blob: Blob } | { problem: PhotoProblem }> {
+export async function shrinkPhoto(file: Blob, crop: Crop = WHOLE, max: MaxSize = SEARCH_PHOTO): Promise<{ blob: Blob } | { problem: PhotoProblem }> {
   const bad = fileProblem(file);
   if (bad) return { problem: bad };
   let bmp: ImageBitmap;
@@ -38,7 +41,7 @@ export async function shrinkPhoto(file: Blob, crop: Crop = WHOLE): Promise<{ blo
   }
   try {
     if (bmp.width * bmp.height > MAX_PIXELS) return { problem: "size" };
-    const p = plan(bmp.width, bmp.height, crop);
+    const p = plan(bmp.width, bmp.height, crop, max);
     if (!p) return { problem: "small" };
     const canvas = Object.assign(document.createElement("canvas"), { width: p.w, height: p.h });
     const g = canvas.getContext("2d");
