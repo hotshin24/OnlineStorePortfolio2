@@ -463,8 +463,8 @@ class AiRunDbTest {
         engine.definitions().values().forEach(versions::register);
         assertThat(count("SYS_AI_AGENT_VERSION")).isEqualTo(before);
         assertThat(catchThrowableOfType(BusinessException.class, () -> versions.list(21)).code()).isEqualTo(ErrorCode.ADMIN_PERMISSION_DENIED);
-        assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(OPS, "DAILY_CHECK_EXPLAINER");
-        assertThat(runs.agents(new AiSubject.Member(1, 1))).isEmpty();
+        assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(OPS, "DAILY_CHECK_EXPLAINER", "SALES_ANALYST", "PRICE_REVIEW", "PRODUCT_DRAFT");
+        assertThat(runs.agents(new AiSubject.Member(1, 1))).extracting(AiRunService.Agent::agentCd).containsExactly("SIZE_HELPER");
         byte[] hash = jdbc.queryForObject("SELECT CONTENT_HASH FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", byte[].class, OPS);
         jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=RANDOM_BYTES(32) WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", OPS);
         try {

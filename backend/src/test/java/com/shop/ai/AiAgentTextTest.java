@@ -36,8 +36,8 @@ class AiAgentTextTest {
     @DisplayName("지금 있는 도구의 모든 칸에 이름표가 있다")
     void labels() {
         var labels = AgentTexts.labels();
-        var tools = new java.util.ArrayList<>(new OperationsTools(null, null, null, null, null).all());
-        tools.addAll(new BatchTools(null, null, Map.of(), null).all());
+        var tools = new java.util.ArrayList<>(new OperationsTools(null, null, null, null, null, null).all());
+        tools.addAll(new BatchTools(null, null, Map.of(), null, null).all());
         for (AiTool t : tools) assertThat(labels.keySet()).as(t.name()).containsAll(t.fields());
         assertThat(labels.get("amount").unit()).isEqualTo("원");
         assertThat(labels.get("orderNo").unit()).isNull();

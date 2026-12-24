@@ -42,8 +42,12 @@ public class AiAnswerReader {
      * @param menus      이 사람이 볼 수 있는 메뉴 (권한 "메뉴:동작" 목록에서 READ)
      * @param labels     칸 이름 → 화면에 보일 이름표
      * @param draftFields 초안을 허용한 칸. 초안을 쓰지 않는 에이전트는 빈 것
+     * @param toolNames  도구 → 출처에 보일 이름
+     * @param forAdmin   관리자 화면이면 한국어, 고객 화면이면 영어로 안내한다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields) {}
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) {
+        String say(String korean, String english) { return forAdmin ? korean : english; }
+    }
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
     public static AiAnswer read(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
@@ -68,14 +72,14 @@ public class AiAnswerReader {
             if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) links.add(new Link(s.label, s.path));
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
         for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
-        if (points.size() < a.path("checkPoints").size()) missing.add("확인할 점 일부");
+        if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
         for (JsonNode d : a.path("drafts")) {
             DraftField f = rules.draftFields().get(d.path("field").asString());
             String v = d.path("value").asString().strip();
             if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) drafts.add(new Draft(d.path("field").asString(), f.label(), v));
         }
-        if (drafts.size() < a.path("drafts").size()) missing.add("초안 일부");
+        if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
         List<Product> products = new ArrayList<>();
         for (JsonNode p : a.path("products")) {
             String no = p.path("styleNo").asString(), why = p.path("why").asString();
@@ -83,12 +87,12 @@ public class AiAnswerReader {
         }
         List<Source> sources = new ArrayList<>();
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
-        evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(o.tool(), null, o.asOf().toString())); });
+        evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
         if (!ok.text(text) || text.isEmpty()) {
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty()) return null;
-            if (!text.isEmpty()) missing.add("설명");
-            text = "아래 자료를 확인해 주세요.";
+            if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
+            text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
     }
@@ -133,17 +137,23 @@ public class AiAnswerReader {
         List<String> cols = new ArrayList<>();
         for (JsonNode c : t.path("columns")) {
             if (o.rows().stream().noneMatch(r -> r.containsKey(c.asString()))) return null;
+            if (o.rows().stream().anyMatch(r -> r.get(c.asString()) instanceof Map || r.get(c.asString()) instanceof Collection)) return null;   // 묶음 칸은 표의 한 칸에 쓸 수 없다
             cols.add(c.asString());
         }
         List<List<String>> rows = new ArrayList<>();
         for (JsonNode n : t.path("rows")) {
             if (!n.isInt() || n.asInt() < 0 || n.asInt() >= o.rows().size()) return null;
             Map<String, Object> r = o.rows().get(n.asInt());
-            rows.add(cols.stream().map(c -> r.get(c) == null ? "-" : r.get(c).toString()).toList());
+            rows.add(cols.stream().map(c -> r.get(c) == null ? "-" : c.equals("screen") ? screen(r.get(c).toString()) : r.get(c).toString()).toList());
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
         String title = t.path("title").asString("").strip();
         return new Table(ok.text(title) ? title : "", cols.stream().map(c -> labels.getOrDefault(c, c)).toList(), rows);
+    }
+
+    private static String screen(String code) {
+        for (AiScreen s : AiScreen.values()) if (s.name().equals(code)) return s.label;
+        return code;
     }
 
     /** 이번 실행의 자료와 질문에 있는 값 */

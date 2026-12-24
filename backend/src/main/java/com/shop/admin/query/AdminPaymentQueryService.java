@@ -39,7 +39,7 @@ public class AdminPaymentQueryService {
     /** 결제 예외 사유의 급한 순서 (돈 → 상태 → 외부 처리 → 문의·기타, PYC-18 A, 관리자 결제 화면 예외 처리함 정렬) */
     static final List<String> PAYMENT_REASON_ORDER = List.of("DEPOSIT_CORRECTION", "DEPOSIT_AMOUNT_MISMATCH", "INQUIRY_LIMIT_EXCEEDED",
             "STATUS_MISMATCH", "PG_CODE_UNMAPPED", "PG_CONSOLE_CANCEL_CHECK_FAILED", "ESCROW_REGISTRATION_FAILED", "CUSTOMER_INQUIRY", "OTHER");
-    static final int EXCEPTION_LIMIT = 200;
+    public static final int EXCEPTION_LIMIT = 200;
 
     public record PaymentSearch(LocalDate from, LocalDate to, String status, String orderNo, String paymentNo,
                                 String memberNo, String method, String purpose, String failureReason, boolean manualOpen, boolean abnormal,

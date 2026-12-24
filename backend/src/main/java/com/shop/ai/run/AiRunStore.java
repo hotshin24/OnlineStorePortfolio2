@@ -1,6 +1,7 @@
 package com.shop.ai.run;
 
 import com.shop.admin.service.AdminAuthorization;
+import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswerReader;
@@ -209,7 +210,7 @@ class AiRunStore {
             AiAnswer answer = null;
             if (result.end() == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts()));
+                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin()));
                 if (answer == null) {
                     r.aiRunStatusCd = End.FAILED.name();
                     r.failureReasonCd = Failure.BAD_REPLY.name();

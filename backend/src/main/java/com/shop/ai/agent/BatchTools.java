@@ -6,6 +6,7 @@ import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.batch.admin.BatchAdminService;
 import com.shop.batch.admin.BatchViews.RunView;
+import com.shop.common.code.CodeCache;
 import com.shop.common.web.BusinessException;
 import com.shop.inventory.domain.StockExceptionView;
 import com.shop.inventory.service.StockExceptionService;
@@ -41,12 +42,14 @@ public class BatchTools {
     private final BatchAdminService batches;
     private final StockExceptionService exceptions;
     private final Map<String, Guide> guides;
+    private final CodeCache codes;
     private final Clock clock;
 
-    public BatchTools(BatchAdminService batches, StockExceptionService exceptions, Map<String, Guide> guides, Clock clock) {
+    public BatchTools(BatchAdminService batches, StockExceptionService exceptions, Map<String, Guide> guides, CodeCache codes, Clock clock) {
         this.batches = batches;
         this.exceptions = exceptions;
         this.guides = guides;
+        this.codes = codes;
         this.clock = clock;
     }
 
@@ -59,8 +62,8 @@ public class BatchTools {
         return m;
     }
 
-    private static Map<String, Object> view(RunView r, String jobNm) {
-        return row("runId", r.batchRunId, "jobCd", r.jobCd, "jobNm", jobNm, "status", r.batchRunStatusCd, "startedAt", r.startedAt, "endedAt", r.endedAt,
+    private Map<String, Object> view(RunView r, String jobNm) {
+        return row("runId", r.batchRunId, "jobCd", r.jobCd, "jobNm", jobNm, "status", ToolKit.name(codes, "BATCH_RUN_STATUS", r.batchRunStatusCd), "startedAt", ToolKit.at(r.startedAt), "endedAt", ToolKit.at(r.endedAt),
                 "targetCnt", r.targetCnt, "failedCnt", r.failureCnt, "errorSummary", safe(r.errorSummaryCn));
     }
 
@@ -72,13 +75,13 @@ public class BatchTools {
     }
 
     private AiTool run() {
-        return new AiTool("batch_run", "배치 실행 하나와 매일 검증에서 위반이 나온 규칙. meaning이 규칙의 뜻", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
-                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "rules", "checkedRuleCnt"), 1, c -> {
+        return new AiTool("batch_run", "배치 실행 하나. summary가 실행 결과이고, rows는 매일 검증에서 위반이 나온 규칙과 건수, 규칙의 뜻(meaning), 확인할 화면(screen)", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
+                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "checkedRuleCnt", "ruleCd", "count", "meaning", "screen"), 100, c -> {
             RunView r;
             try {
                 r = batches.run(c.number("runId", 0));
             } catch (BusinessException e) {   // 없는 번호
-                return Rows.of(List.of());
+                return new Rows(List.of(), 0, Map.of(), row("runId", c.number("runId", 0), "note", "그 번호의 실행 기록이 없다."));
             }
             Map<String, Object> m = view(r, jobNames().get(r.jobCd));
             List<Map<String, Object>> rules = new ArrayList<>();
@@ -91,33 +94,35 @@ public class BatchTools {
                 rules.add(row("ruleCd", n.path("rule").asString(), "count", cnt, "meaning", g == null ? NO_MEANING : g.meaning(), "screen", g == null ? null : g.screen()));
             }
             m.put("checkedRuleCnt", checked);
-            m.put("rules", rules);
-            return Rows.of(List.of(m));
+            return new Rows(rules, rules.size(), m, row("runId", r.batchRunId, "note", checked == 0 ? "규칙을 검사하는 작업이 아니거나 검사 결과가 남지 않았다." : "rows에는 위반이 있는 규칙만 있다."));
         });
     }
 
     private AiTool runs() {
-        return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태", false, RUN_STATUS),
+        return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀", false, RUN_STATUS),
                 Param.number("days", "오늘까지 며칠", false, 1, 31), limit()),
                 "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
             var p = batches.runs(c.code("jobCd"), c.code("status"), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS));
             Map<String, String> names = jobNames();
-            return new Rows(p.items().stream().map(r -> view(r, names.get(r.jobCd))).toList(), p.totalCnt());
+            return new Rows(p.items().stream().map(r -> view(r, names.get(r.jobCd))).toList(), p.totalCnt(), Map.of(),
+                    row("from", today.minusDays(c.number("days", 7) - 1), "to", today, "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
+                            "status", c.code("status") == null ? "전체" : ToolKit.name(codes, "BATCH_RUN_STATUS", c.code("status"))));
         });
     }
 
     private AiTool stockExceptions() {
-        return new AiTool("stock_exceptions", "담당 창고의 재고 예외. bookQty는 장부, comparedQty는 비교한 수량", List.of(Param.code("status", "처리 상태. CHECKING이 확인 중", false, EXCEPTION_STATUS),
-                Param.code("type", "예외 유형", false, EXCEPTION_TYPE), limit()),
+        return new AiTool("stock_exceptions", "담당 창고의 재고 예외. bookQty는 장부, comparedQty는 비교한 수량", List.of(Param.code("status", "처리 상태: CHECKING 확인 중, ADJUSTED 조정 완료, NO_ADJUSTMENT 조정 없음, RESOLVED 처리 완료", false, EXCEPTION_STATUS),
+                Param.code("type", "예외 유형: INTERNAL_RECONCILIATION_COMMITMENT 내부 대사 확보, INTERNAL_RECONCILIATION_INBOUND_PLAN 내부 대사 입고 예정, INTERNAL_RECONCILIATION_TRANSFER 내부 대사 창고 이동, FIELD_DISCOVERY 현장 발견, OVERDUE_INBOUND_PLAN 예정일 지난 미입고", false, EXCEPTION_TYPE), limit()),
                 "INV_STOCK", Scope.WAREHOUSE, true, Set.of("exceptionId", "type", "meaning", "warehouse", "sku", "styleNm", "bookQty", "comparedQty", "differenceQty", "status", "detectedAt"), MAX_ROWS, c -> {
             List<StockExceptionView> l = exceptions.list(c.code("type"), c.code("status"), c.warehouses().forService(), null, null);
             return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(e -> {
                 Guide g = guides.get(e.stockExceptionTypeCd);
-                return row("exceptionId", e.stockExceptionId, "type", e.stockExceptionTypeCd, "meaning", g == null ? NO_MEANING : g.meaning(), "warehouse", e.warehouseNm,
+                return row("exceptionId", e.stockExceptionId, "type", ToolKit.name(codes, "STOCK_EXCEPTION_TYPE", e.stockExceptionTypeCd), "meaning", g == null ? NO_MEANING : g.meaning(), "warehouse", e.warehouseNm,
                         "sku", e.skuNo, "styleNm", e.styleNm, "bookQty", e.lastBookQty, "comparedQty", e.lastComparedQty, "differenceQty", e.lastDifferenceQty,
-                        "status", e.stockExceptionStatusCd, "detectedAt", e.detectedAt);
-            }).toList(), l.size());
+                        "status", ToolKit.name(codes, "STOCK_EXCEPTION_STATUS", e.stockExceptionStatusCd), "detectedAt", ToolKit.at(e.detectedAt));
+            }).toList(), l.size(), Map.of(), row("status", c.code("status") == null ? "전체" : ToolKit.name(codes, "STOCK_EXCEPTION_STATUS", c.code("status")),
+                    "type", c.code("type") == null ? "전체" : ToolKit.name(codes, "STOCK_EXCEPTION_TYPE", c.code("type"))));
         });
     }
 
@@ -126,9 +131,9 @@ public class BatchTools {
                 "INV_STOCK", Scope.NONE, true, Set.of("runId", "type", "target", "baseDt", "status", "comparedCnt", "differenceCnt", "newExceptionCnt"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
             var l = exceptions.runs(null, today.minusDays(c.number("days", 7) - 1), today);
-            return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(r -> row("runId", r.reconciliationRunId, "type", r.reconciliationTypeCd, "target", r.reconciliationTargetCd,
-                    "baseDt", r.reconciliationDt, "status", r.reconciliationRunStatusCd, "comparedCnt", r.actualComparisonCnt, "differenceCnt", r.differenceCnt,
-                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size());
+            return new Rows(l.stream().limit(c.number("limit", MAX_ROWS)).map(r -> row("runId", r.reconciliationRunId, "type", ToolKit.name(codes, "STOCK_EXCEPTION_TYPE", r.reconciliationTypeCd), "target", ToolKit.name(codes, "STOCK_RECONCILIATION_TARGET", r.reconciliationTargetCd),
+                    "baseDt", r.reconciliationDt, "status", ToolKit.name(codes, "STOCK_RECONCILIATION_RUN_STATUS", r.reconciliationRunStatusCd), "comparedCnt", r.actualComparisonCnt, "differenceCnt", r.differenceCnt,
+                    "newExceptionCnt", r.newExceptionCnt)).toList(), l.size(), Map.of(), row("from", today.minusDays(c.number("days", 7) - 1), "to", today));
         });
     }
 }

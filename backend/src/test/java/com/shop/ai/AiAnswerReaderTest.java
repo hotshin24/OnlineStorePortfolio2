@@ -23,7 +23,7 @@ class AiAnswerReaderTest {
             Map.of("overdueCnt", 3), Map.of(), 3, true);
     private static final Outcome R2 = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0),
             List.of(Map.of("styleNo", "MW26FWCT101", "price", 350000)), Map.of(), Map.of(), 1, false);
-    private static final Rules RULES = new Rules(List.of("ORD_ORDER:READ"), Map.of("orderNo", "주문번호", "dueDt", "기한"), Map.of("META_DESC", new DraftField("메타 설명", 20)));
+    private static final Rules RULES = new Rules(List.of("ORD_ORDER:READ"), Map.of("orderNo", "주문번호", "dueDt", "기한"), Map.of("META_DESC", new DraftField("메타 설명", 20)), Map.of("supply_deadlines", "공급 기한"), true);
 
     private static AiAnswer read(String json) { return AiAnswerReader.read(json, "지난 7일 알려줘", Map.of("r1", R1, "r2", R2), RULES); }
 
@@ -93,5 +93,16 @@ class AiAnswerReaderTest {
         for (String ok : List.of("2026-11-29부터 2026-12-08까지 순매출은 450000원입니다.", "11월 29일부터 12월 8일까지 450,000원", "10일 동안 450,000원"))
             assertThat(r.apply(ok)).as(ok).isNotNull();
         for (String no : List.of("2026-11-28부터 450000원", "14일 동안 450,000원")) assertThat(r.apply(no)).as(no).isNull();
+    }
+
+    @Test
+    @DisplayName("E10: 출처에는 도구 이름이, 화면 칸에는 화면 이름이 나간다. 묶음 칸을 고른 표는 뺀다")
+    void namesInTables() {
+        Outcome run = new Outcome("supply_deadlines", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0),
+                List.of(Map.of("orderNo", "A1", "screen", "STOCKS", "list", List.of(Map.of("x", 1)))), Map.of(), Map.of(), 1, false);
+        java.util.function.Function<String, AiAnswer> r = c -> AiAnswerReader.read("{\"text\":\"보세요\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"" + c + "\"],\"rows\":[0]}]}", "", Map.of("r1", run), RULES);
+        assertThat(r.apply("screen").tables().getFirst().rows()).containsExactly(List.of("재고 목록"));
+        assertThat(r.apply("screen").sources()).extracting(s -> s.label()).containsExactly("공급 기한");
+        assertThat(r.apply("list").tables()).isEmpty();
     }
 }

@@ -37,4 +37,18 @@ class AiCatalogTest {
             if (g.screen() != null) assertThat(screens).contains(g.screen());
         });
     }
+
+    @Test
+    @DisplayName("등록 목록: 모든 도구에 이름이 있고, 상품 등록 도우미는 수정 권한으로만 시작하며, 고객 도우미에는 관리자 메뉴를 쓰는 도구가 없다")
+    void definitions() {
+        Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
+        assertThat(all.values()).allSatisfy(d -> {
+            assertThat(AiCatalog.TOOL_NAMES.keySet()).containsAll(d.tools().stream().map(t -> t.name()).toList());
+            if (d.forAdmin()) assertThat(d.startPermissions()).isNotEmpty();
+            else assertThat(d.tools()).allSatisfy(t -> assertThat(t.menu()).isNull());
+        });
+        assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
+        assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
+        assertThat(AiCatalog.step("product_info", false) + AiCatalog.step("?", false)).doesNotContainPattern("[가-힣]");
+    }
 }

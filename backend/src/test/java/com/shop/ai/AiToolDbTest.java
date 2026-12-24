@@ -84,6 +84,7 @@ class AiToolDbTest {
     @Autowired com.shop.batch.admin.BatchAdminService batches;
     @Autowired com.shop.inventory.service.StockExceptionService exceptions;
     @Autowired com.shop.member.service.MemberGuard members;
+    @Autowired com.shop.common.code.CodeCache codes;
     @Autowired Clock clock;
     @Autowired SqlSessionFactory sqlSessions;
 
@@ -98,8 +99,8 @@ class AiToolDbTest {
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID IN (1, 21)", NOW.minusDays(1));
         AiEngineLimits l = new AiEngineLimits(new AiEngineLimits.Lane(2, 2), new AiEngineLimits.Lane(1, 1), 2, 1, Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(2), false);
         gate = new AiToolGate(new AiCallPermits(l, tx), authz, new com.shop.ai.tool.AiSubjects(sessions, members, clock), clock);
-        tools = AiToolGate.index(java.util.stream.Stream.concat(new OperationsTools(home, supply, queries, payments, stocks).all().stream(),
-                new com.shop.ai.agent.BatchTools(batches, exceptions, Map.of(), clock).all().stream()).toList());
+        tools = AiToolGate.index(java.util.stream.Stream.concat(new OperationsTools(home, supply, queries, payments, stocks, codes).all().stream(),
+                new com.shop.ai.agent.BatchTools(batches, exceptions, Map.of(), codes, clock).all().stream()).toList());
         root = login(1);
         ich = login(21);
     }
@@ -141,6 +142,18 @@ class AiToolDbTest {
         assertThat(d.rows()).isNotEmpty().allSatisfy(r -> assertThat(r.keySet()).contains("orderNo", "dueDt").doesNotContain("shipmentRequestId", "orderItemId"));
         assertThat(call(root, "today_todo").rows()).hasSize(home.todo(1).counts().size());
         assertThat(((Number) call(ich, "shipment_stalls").rows().getFirst().get("cutoffMissed")).longValue()).isEqualTo(queries.shipmentStallCounts(List.of(1L)).cutoffMissedCnt());
+    }
+
+    @Test
+    @DisplayName("E10: 표에 나가는 값에 영문 코드가 남지 않는다. 다시 부를 때 쓰는 작업 코드와 규칙 이름, 화면 코드만 그대로")
+    void koreanNames() {
+        for (String t : tools.keySet()) {
+            Outcome o = call(root, tools, t, t.equals("batch_run") ? Map.of("runId", 1) : t.equals("batch_runs") || t.equals("recon_runs") ? Map.of("days", 31) : Map.of());
+            java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary(), o.conditions())).forEach(r -> r.forEach((k, v) -> {
+                if (v instanceof String s && !Set.of("jobCd", "ruleCd", "screen", "skuNo", "sku", "styleNo", "orderNo", "paymentNo", "size", "errorSummary").contains(k)) assertThat(s).as(t + "." + k).doesNotMatch("[A-Z][A-Z_]{2,}");
+            }));
+        }
+        assertThat(OperationsTools.TODO_CODES).containsAll(home.todo(1).counts().keySet());
     }
 
     @Test
@@ -270,12 +283,15 @@ class AiToolDbTest {
             Outcome h = call(root, "hold_reasons");
             long held = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE HOLD_YN = 'Y'", Long.class);
             assertThat(((Number) h.summary().get("total")).longValue()).isEqualTo(held).isGreaterThanOrEqualTo(3);
-            assertThat(h.rows()).contains(Map.of("reason", "CUSTOMER_REQUEST", "count", 2L), Map.of("reason", "RESALE_SUSPECTED", "count", 1L));
+            assertThat(h.rows()).contains(Map.of("reason", codes.find("ORDER_HOLD_REASON", "CUSTOMER_REQUEST").codeNm, "count", 2L), Map.of("reason", codes.find("ORDER_HOLD_REASON", "RESALE_SUSPECTED").codeNm, "count", 1L));
         } finally {
             for (Map<String, Object> b : before) jdbc.update(set, b.get("HELD_AT"), b.get("HOLD_REASON_CD"), b.get("HOLD_RELEASED_AT"), b.get("HOLD_RELEASE_REASON_CD"), b.get("HOLD_RELEASED_BY_ADMIN_USER_ID"), b.get("ORDER_ID"));
         }
         assertThat(call(root, "payment_exceptions").totalCnt()).isEqualTo(((Number) home.todo(1).counts().get("PAYMENT_EXCEPTION")).longValue());
-        assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).rows()).allSatisfy(r -> assertThat(r.get("kind")).isEqualTo("REFUND"));
+        assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).rows()).allSatisfy(r -> assertThat(r.get("kind")).isEqualTo("환불"));
+        Outcome p = call(root, "payment_exceptions");
+        assertThat(((Number) p.summary().get("paymentCnt")).longValue() + ((Number) p.summary().get("refundCnt")).longValue()).isEqualTo(p.totalCnt());
+        assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).summary()).containsOnlyKeys("refundCnt", "refundAmt");
     }
 
     @Test
@@ -302,9 +318,8 @@ class AiToolDbTest {
             jdbc.update("UPDATE SYS_BATCH_RUN SET RESULT_SUMMARY_JSON = ? WHERE BATCH_RUN_ID = ?",
                     "{\"checks\":[{\"rule\":\"PRICE_CACHE\",\"violations\":2,\"rows\":[\"ORDER 20261201-ABCDEF\"]},{\"rule\":\"SELF_REFERENCE\",\"violations\":0}]}", id);
             Outcome o = call(root, tools, "batch_run", Map.of("runId", (int) id));
-            Map<String, Object> r = o.rows().getFirst();
-            assertThat(r.get("checkedRuleCnt")).isEqualTo(2);
-            assertThat(r.get("rules").toString()).contains("PRICE_CACHE", "count=2", "설명이 준비되지 않았습니다").doesNotContain("20261201", "SELF_REFERENCE");
+            assertThat(o.summary()).containsEntry("checkedRuleCnt", 2).containsEntry("status", "성공");
+            assertThat(o.rows().toString()).contains("PRICE_CACHE", "count=2", "설명이 준비되지 않았습니다").doesNotContain("20261201", "SELF_REFERENCE");
         } finally {
             jdbc.update("UPDATE SYS_BATCH_RUN SET RESULT_SUMMARY_JSON = ? WHERE BATCH_RUN_ID = ?", before, id);
         }

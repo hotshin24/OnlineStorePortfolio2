@@ -4,6 +4,7 @@ import com.shop.admin.home.AdminHomeService;
 import com.shop.admin.query.AdminPaymentQueryService;
 import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.query.AdminStockQueryService;
+import com.shop.ai.answer.AiAnswerReader.DraftField;
 import com.shop.ai.answer.AiScreen;
 import com.shop.ai.engine.AiRunAllowance.Caps;
 import com.shop.ai.engine.AiRunAllowance.Prices;
@@ -12,8 +13,14 @@ import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.model.AiModelClient.Options;
 import com.shop.ai.tool.AiTool;
 import com.shop.batch.admin.BatchAdminService;
+import com.shop.common.code.CodeCache;
 import com.shop.inventory.service.StockExceptionService;
 import com.shop.order.service.SupplyDeadlineService;
+import com.shop.product.service.PriceChangeService;
+import com.shop.product.service.ProductQueryService;
+import com.shop.product.service.StyleAdminService;
+import com.shop.stat.StatProperties;
+import com.shop.stat.service.StatService;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -23,6 +30,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,11 +46,18 @@ public class AiCatalog {
             마지막 답의 JSON: text는 짧은 답. tables의 ref는 도구 결과의 ref, columns는 그 결과의 칸 이름, rows는 줄 번호 i. links는 화면 코드(%s). 쓸 것이 없는 칸은 빈 배열로 둔다.
             """.formatted(String.join(", ", Arrays.stream(AiScreen.values()).map(Enum::name).toList()));
 
-    /** 도구가 도는 동안 화면에 보일 문구 */
-    private static final Map<String, String> STEPS = Map.ofEntries(Map.entry("today_todo", "오늘 할 일을 조회하는 중"), Map.entry("supply_deadlines", "공급 기한을 조회하는 중"),
-            Map.entry("shipment_stalls", "출고 지연을 조회하는 중"), Map.entry("hold_reasons", "주문 보류를 조회하는 중"), Map.entry("payment_exceptions", "결제 예외를 조회하는 중"),
-            Map.entry("stock_search", "재고를 조회하는 중"), Map.entry("batch_run", "실행 결과를 조회하는 중"), Map.entry("batch_runs", "실행 이력을 조회하는 중"),
-            Map.entry("stock_exceptions", "재고 예외를 조회하는 중"), Map.entry("recon_runs", "재고 대사를 조회하는 중"));
+    private static final String CUSTOMER_FORMAT = """
+
+            Final JSON: "text" is your short reply. In "products" put up to 6 items, each with the styleNo from a tool result and one short reason. "tables" may point to a tool result: "ref" is its ref, "columns" are its field names, "rows" are its row numbers i. Leave "links", "checkPoints", "drafts" and "sources" as empty arrays.
+            """;
+
+    /** 도구 이름. 답의 출처와 "조회 중" 표시에 쓴다. 고객 도구는 영어 */
+    public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
+            Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"),
+            Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
+            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
+            Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
@@ -59,29 +74,57 @@ public class AiCatalog {
 
     private final OperationsTools operations;
     private final BatchTools batches;
+    private final StatTools stats;
+    private final PriceTools prices;
+    private final StyleTools styles;
+    private final SizeTools sizes;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
-                     BatchAdminService batches, StockExceptionService exceptions, Clock clock) {
-        this.operations = new OperationsTools(home, supply, queries, payments, stocks);
-        this.batches = new BatchTools(batches, exceptions, guides(), clock);
+                     BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
+                     StyleAdminService styles, ProductQueryService products, CodeCache codes, Clock clock) {
+        this.operations = new OperationsTools(home, supply, queries, payments, stocks, codes);
+        this.batches = new BatchTools(batches, exceptions, guides(), codes, clock);
+        this.stats = new StatTools(stats, statProps, codes, clock);
+        this.prices = new PriceTools(prices, styles, codes, clock);
+        this.styles = new StyleTools(styles, codes);
+        this.sizes = new SizeTools(products, codes);
     }
 
-    public static String step(String progress) { return STEPS.getOrDefault(progress, "답을 만드는 중"); }
+    public static String step(String progress, boolean forAdmin) {
+        String name = TOOL_NAMES.get(progress);
+        return forAdmin ? name == null ? "답을 만드는 중" : name + " 조회 중" : name == null ? "Preparing your answer" : "Checking: " + name;
+    }
 
     /** @param vendor ANTHROPIC 또는 FAKE */
     public Map<String, AiDefinition> definitions(String vendor) {
+        List<AiTool> forOperations = new ArrayList<>(operations.all());
+        forOperations.add(stats.all().stream().filter(t -> t.name().equals("sales_stat")).findFirst().orElseThrow());
+        List<AiTool> forDraft = styles.all(), forStats = stats.all();
         Map<String, AiDefinition> m = new LinkedHashMap<>();
         for (AiDefinition d : List.of(
-                admin("OPERATIONS_ASSISTANT", "운영 도우미", List.of("오늘 급한 일부터 알려 주세요.", "공급 기한이 지난 주문이 있나요?", "품절된 재고를 보여 주세요."), operations.all(), 60_000, 6_000, vendor),
-                admin("DAILY_CHECK_EXPLAINER", "매일 검증 해설", List.of("이 실행 결과를 설명해 주세요.", "어젯밤 실패한 작업이 있나요?"), batches.all(), 48_000, 6_000, vendor)))
+                admin("OPERATIONS_ASSISTANT", "운영 도우미", List.of("오늘 급한 일부터 알려 주세요.", "공급 기한이 지난 주문이 있나요?", "품절된 재고를 보여 주세요."), forOperations, readMenus(forOperations), Map.of(), 60_000, 6_000, vendor),
+                admin("DAILY_CHECK_EXPLAINER", "매일 검증 해설", List.of("이 실행 결과를 설명해 주세요.", "어젯밤 실패한 작업이 있나요?"), batches.all(), List.of("SYS_BATCH:READ"), Map.of(), 48_000, 6_000, vendor),
+                admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 40_000, 6_000, vendor),
+                admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
+                admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
+                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", sizes.all(), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
         return m;
     }
 
-    private static AiDefinition admin(String code, String name, List<String> examples, List<AiTool> tools, long input, long output, String vendor) {
-        Caps full = new Caps(8, 12, input, output, input, 3_000, BigDecimal.ZERO, PRICES);
-        Caps caps = new Caps(8, 12, input, output, input, 3_000, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
-        return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + FORMAT, tools, readMenus(tools), LABELS, UNITS, Map.of(), caps, 0,
+    /** 초안을 쓸 수 있는 칸. 이름은 style_info의 칸, 글자 수는 저장할 때의 한도와 같다 */
+    private static final Map<String, DraftField> DRAFTS = Map.of("summaryDesc", new DraftField("요약 설명", 333), "designerNote", new DraftField("디자이너 노트", 667), "stylingTip", new DraftField("스타일링 팁", 667),
+            "metaTitle", new DraftField("검색 노출 제목", 66), "metaDescription", new DraftField("검색 노출 설명", 166));
+
+    private static AiDefinition admin(String code, String name, List<String> examples, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
+        return define(code, name, examples, true, "ADMIN", tools, start, drafts, input, output, vendor);
+    }
+
+    private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
+        int reply = (int) Math.min(output, 3_000);
+        Caps full = new Caps(8, 12, input, output, input, reply, BigDecimal.ZERO, PRICES);
+        Caps caps = new Caps(8, 12, input, output, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
+        return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, LABELS, UNITS, drafts, caps, 0,
                 vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 

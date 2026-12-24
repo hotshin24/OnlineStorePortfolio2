@@ -24,8 +24,8 @@ final class ToolKit {
 
     private ToolKit() {}
 
-    /** 모양은 맞지만 쓸 수 없는 인자(끝이 앞선 기간, 내일, 너무 긴 기간). 관문이 인자 거절로 답하게 할 것 (3번 연결) */
-    static class BadArgument extends IllegalArgumentException {
+    /** 모양은 맞지만 쓸 수 없는 인자(끝이 앞선 기간, 내일, 너무 긴 기간). 관문이 인자 거절로 답한다 */
+    static class BadArgument extends AiTool.BadArgument {
         BadArgument(String why) { super(why); }
     }
 

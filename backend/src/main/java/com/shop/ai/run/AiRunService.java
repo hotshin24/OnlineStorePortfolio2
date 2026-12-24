@@ -303,7 +303,7 @@ public class AiRunService {
         m.put("status", r.aiRunStatusCd);
         m.put("question", r.questionEnc == null ? null : cipher.decryptToString(r.questionEnc));
         boolean running = "RUNNING".equals(r.aiRunStatusCd);
-        m.put("progress", running ? Map.of("step", AiCatalog.step(text(r.progressStepCd)), "toolCallCnt", r.toolCallCnt) : null);
+        m.put("progress", running ? Map.of("step", AiCatalog.step(text(r.progressStepCd), def.forAdmin()), "toolCallCnt", r.toolCallCnt) : null);
         if (r.answerEnc != null) {
             @SuppressWarnings("unchecked")
             Map<String, Object> a = AiRunStore.JSON.readValue(cipher.decryptToString(r.answerEnc), LinkedHashMap.class);
