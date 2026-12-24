@@ -14,7 +14,7 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103401, 1731, 'REVIEW_POLICY', 'REVIEW_MEDIA_MAX_CNT', '리뷰 미디어 최대 개수', 'Review Media Maximum Count', '리뷰 하나의 사진 수 (PM-117 A, PM-415 A).', 30, 'Y', '5', 'PIECE', 'INTEGER', '1', '10', 'SYSTEM', 'FLYWAY:V92'),
 (103403, 1731, 'REVIEW_POLICY', 'REVIEW_REPORT_HIDE_CNT', '신고 누적 자동 숨김 기준', 'Review Report Hide Count', '처리 전 신고를 낸 서로 다른 회원 수가 이 값 이상이면 자동 숨김 (PM-125 A, PM-415 A, PM-422 A).', 40, 'Y', '5', 'COUNT', 'INTEGER', '2', '100', 'SYSTEM', 'FLYWAY:V92'),
 (103404, 1731, 'REVIEW_POLICY', 'REVIEW_AGGREGATE_INTERVAL', '상품 리뷰 캐시 갱신 주기', 'Review Aggregate Interval', '상품 판매 상세 리뷰 캐시 DB 배치 주기 (PM-131 A, PM-415 A).', 50, 'N', '10', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V92'),
-(103405, 1731, 'REVIEW_POLICY', 'REVIEW_DELETED_MEDIA_RETENTION', '삭제 리뷰 미디어 파일 보관 기간', 'Deleted Review Media Retention', '작성자가 지운 리뷰의 글을 비우기까지. 사진은 바로 파기하므로 해당하지 않는다 (415-사진 A) (PM-123 A, PM-415 A).', 60, 'N', '30', 'DAY', 'INTEGER', '1', '90', 'SYSTEM', 'FLYWAY:V92'),
+(103405, 1731, 'REVIEW_POLICY', 'REVIEW_DELETED_CONTENT_RETENTION', '삭제 리뷰 내용 보관 기간', 'Deleted Review Content Retention', '작성자가 지운 리뷰의 글을 비우기까지. 사진은 바로 파기하므로 해당하지 않는다 (415-사진 A) (PM-123 A, PM-415 A).', 60, 'N', '30', 'DAY', 'INTEGER', '1', '90', 'SYSTEM', 'FLYWAY:V92'),
 (103406, 1731, 'REVIEW_POLICY', 'REVIEW_TEMP_MEASURE_PERIOD', '권리침해 임시조치 기간', 'Review Temporary Measure Period', '숨김 시각부터 임시조치 종료까지. 정보통신망법 44조의2 4항 상한 30일 이하 (리뷰 노출 제한 CK) (PM-143 A, PM-415 A).', 70, 'Y', '30', 'DAY', 'INTEGER', '1', '30', 'SYSTEM', 'FLYWAY:V92'),
 (103407, 1731, 'REVIEW_POLICY', 'REVIEW_TEMP_MEASURE_ALERT_DAYS', '임시조치 만료 사전 알림 일수', 'Review Temporary Measure Alert Days', '만료 이 일수 전에 담당에게 알림 (PM-144 A, PM-415 A).', 80, 'Y', '3', 'DAY', 'INTEGER', '1', '29', 'SYSTEM', 'FLYWAY:V92'),
 (103439, 1731, 'REVIEW_POLICY', 'REVIEW_MEDIA_MAX_SIZE', '리뷰 사진 최대 크기', 'Review Media Maximum Size', '사진 한 장의 크기 상한 (PM-415 A).', 90, 'Y', '10', 'MEGABYTE', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V92');
@@ -34,22 +34,22 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 
 -- 메뉴와 권한 (AD-56 A): 숨기기·신고 처리 = WRITE, 이의 심사·삭제 확정 = APPROVE
 INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(67, 'PRM_REVIEW', 'READ', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92'),
-(68, 'PRM_REVIEW', 'WRITE', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92'),
-(69, 'PRM_REVIEW', 'APPROVE', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92');
+(110, 'PRM_REVIEW', 'READ', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92'),
+(111, 'PRM_REVIEW', 'WRITE', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92'),
+(112, 'PRM_REVIEW', 'APPROVE', '상품평 관리', 270, 'Y', 'N', 'SYSTEM', 'FLYWAY:V92');
 -- 역할: 1 최고 관리자 READ·WRITE·APPROVE / 3 MD READ / 7 고객 응대 READ·WRITE / 8 개인정보 보호 담당 READ·APPROVE
 INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(1, 67, 'SYSTEM', 'FLYWAY:V92'),
-(1, 68, 'SYSTEM', 'FLYWAY:V92'),
-(1, 69, 'SYSTEM', 'FLYWAY:V92'),
-(3, 67, 'SYSTEM', 'FLYWAY:V92'),
-(7, 67, 'SYSTEM', 'FLYWAY:V92'),
-(7, 68, 'SYSTEM', 'FLYWAY:V92'),
-(8, 67, 'SYSTEM', 'FLYWAY:V92'),
-(8, 69, 'SYSTEM', 'FLYWAY:V92');
+(1, 110, 'SYSTEM', 'FLYWAY:V92'),
+(1, 111, 'SYSTEM', 'FLYWAY:V92'),
+(1, 112, 'SYSTEM', 'FLYWAY:V92'),
+(3, 110, 'SYSTEM', 'FLYWAY:V92'),
+(7, 110, 'SYSTEM', 'FLYWAY:V92'),
+(7, 111, 'SYSTEM', 'FLYWAY:V92'),
+(8, 110, 'SYSTEM', 'FLYWAY:V92'),
+(8, 112, 'SYSTEM', 'FLYWAY:V92');
 
 -- 배치 작업
 INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(52, 'PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개) (리뷰 PM-131 A·PM-132 A, BT-46 A)', 'PRM', 'DB_EVENT', 'Y', 5, 3, '10분마다', 10, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V92'),
-(53, 'PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진·영상 파일 삭제, 권리침해 임시조치 만료 삭제)', '리뷰 정리 (작성자 삭제 내용 비움, 사진·영상 파일 삭제, 권리침해 임시조치 만료 삭제) (리뷰 PM-123 A, PM-139 A, PM-144 A, BT-46 A·BT-47 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 03:50', 1440, 'Y', 0, 'Y', 'SYSTEM', 'FLYWAY:V92'),
-(54, 'PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속) (리뷰 PM-118 A, PM-120 A, PM-132 A, BT-46 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 06:30', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V92');
+(80, 'PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개) (리뷰 PM-131 A·PM-132 A, BT-46 A)', 'PRM', 'DB_EVENT', 'Y', 5, 3, '10분마다', 10, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V92'),
+(81, 'PRM_REVIEW_PURGE', '리뷰 정리 (작성자 삭제 내용 비움, 사진·영상 파일 삭제, 권리침해 임시조치 만료 삭제)', '리뷰 정리 (작성자 삭제 내용 비움, 사진·영상 파일 삭제, 권리침해 임시조치 만료 삭제) (리뷰 PM-123 A, PM-139 A, PM-144 A, BT-46 A·BT-47 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 03:50', 1440, 'Y', 0, 'Y', 'SYSTEM', 'FLYWAY:V92'),
+(82, 'PRM_REVIEW_DAILY_CHECK', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속)', '리뷰 매일 검증 (포토 여부·신고·도움돼요 수, 세대 묶음 키, SKU 소속) (리뷰 PM-118 A, PM-120 A, PM-132 A, BT-46 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 06:30', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V92');

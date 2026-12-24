@@ -20,8 +20,8 @@ GC = ('INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, 
       'ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n')
 # 허용 최소·최대. 임시조치 기간의 30은 법정 상한(정보통신망법 44조의2 4항), 나머지 범위는 제안값이다
 RANGE = {'REVIEW_WRITE_PERIOD': (1, 365), 'REVIEW_MIN_BODY_LENGTH': (1, 100), 'REVIEW_MEDIA_MAX_CNT': (1, 10), 'REVIEW_MEDIA_MAX_SIZE': (1, 20), 'REVIEW_REPORT_HIDE_CNT': (2, 100),
-         'REVIEW_AGGREGATE_INTERVAL': (1, 60), 'REVIEW_DELETED_MEDIA_RETENTION': (1, 90), 'REVIEW_TEMP_MEASURE_PERIOD': (1, 30), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': (1, 29)}
-EDIT_N = {'REVIEW_DELETED_MEDIA_RETENTION', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
+         'REVIEW_AGGREGATE_INTERVAL': (1, 60), 'REVIEW_DELETED_CONTENT_RETENTION': (1, 90), 'REVIEW_TEMP_MEASURE_PERIOD': (1, 30), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': (1, 29)}
+EDIT_N = {'REVIEW_DELETED_CONTENT_RETENTION', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
 P = [r for r in D.POLICY if r[3] != '']; assert {r[0] for r in P} == set(RANGE)
 G = RV['REVIEW_POLICY']; o = [f'-- V92__prm_review_seed.sql: 상품평 정책값 {len(P)}개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 3개',
  '-- tools/pdfgen/rvw/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
@@ -36,7 +36,7 @@ o += ['-- REVIEW_DETAIL_RATING_ITEM 세부 평가 항목 (IM-1353 A). ATTR1 = �
    ('SHEERNESS', '비침', 'Sheerness', CLOTH, 'NONE,SLIGHT,HIGH'), ('WEIGHT_FEEL', '무게감', 'Weight Feel', 'OUTER', 'LIGHT,MEDIUM,HEAVY')), 1)) + ';', '']
 S = SY['STATUS_HIST_TARGET']
 o += ['-- STATUS_HIST_TARGET 상태 이력 대상', CC + row(S['codes']['PRM_REVIEW'], S['gid'], 'STATUS_HIST_TARGET', 'PRM_REVIEW', '리뷰', 'Review', '리뷰 상태 REVIEW_STATUS_CD (리뷰 PM-121 A). 보관: 원래 행과 같이, 주문 10년 삭제의 리뷰 단계가 함께 지운다 (SY-57 A)', 120, 'Y', None, None, None, None, None) + ';', '']
-PID = {'READ': 67, 'WRITE': 68, 'APPROVE': 69}  # next의 작업용 번호. main에 올릴 때 다시 받는다
+PID = {'READ': 110, 'WRITE': 111, 'APPROVE': 112}  # 3차 자리 110~139, 작업 행은 80~99 (2번이 나눔)
 ROLE = [(1, ('READ', 'WRITE', 'APPROVE'), '최고 관리자'), (3, ('READ',), 'MD'), (7, ('READ', 'WRITE'), '고객 응대'), (8, ('READ', 'APPROVE'), '개인정보 보호 담당')]
 o += ['-- 메뉴와 권한 (AD-56 A): 숨기기·신고 처리 = WRITE, 이의 심사·삭제 확정 = APPROVE', 'INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
   + ',\n'.join(row(i, 'PRM_REVIEW', a, '상품평 관리', 270, 'Y', 'N') for a, i in PID.items()) + ';',
@@ -44,5 +44,5 @@ o += ['-- 메뉴와 권한 (AD-56 A): 숨기기·신고 처리 = WRITE, 이의 �
  'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, PID[a]) for r, aa, _n in ROLE for a in aa) + ';', '']
 B = load('bat'); J = [j for j in B.JOBS if j[0].startswith('PRM_REVIEW_')]; assert len(J) == 3
 o += ['-- 배치 작업', 'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
-  + ',\n'.join(row(52 + k, j[0], j[1], f'{j[1]} ({j[-1]})', j[2], j[3], 'Y', j[6], j[7], j[4], j[5], j[8], j[9], 'Y' if j[0] in B.PII_PURGE_JOBS else 'N') for k, j in enumerate(J)) + ';', '']
+  + ',\n'.join(row(80 + k, j[0], j[1], f'{j[1]} ({j[-1]})', j[2], j[3], 'Y', j[6], j[7], j[4], j[5], j[8], j[9], 'Y' if j[0] in B.PII_PURGE_JOBS else 'N') for k, j in enumerate(J)) + ';', '']
 open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(o))
