@@ -50,9 +50,8 @@ restore() {
 down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py
   for p in $(port 8499); do lsof -a -p "$p" -d cwd -Fn | grep -q "$ROOT/backend" && kill "$p"; done      # 준비 중에 Gradle이 띄운 서버. 이 작업 트리의 것만
   docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W"; }
-# 차례를 잡기 전에 본다 (12-24, 1번과 정함): 스왑 7GB 아래, 내장 디스크 여유 20GB 이상
-roomy() { local m g; m=${CHAOS_SWAP_MB:-$(sysctl -n vm.swapusage | sed -E 's/.*used = ([0-9]+).*/\1/')}; g=$(df -g "$HOME" | awk 'END{print $4}')
-  [ "$m" -lt 7168 ] || die "스왑이 ${m}MB로 7GB 이상. 차례를 잡지 않음. 1번에 알릴 것"; [ "$g" -ge 20 ] || die "내장 디스크 여유가 ${g}GB로 20GB 아래. 차례를 잡지 않음. 1번에 알릴 것"; }
+# 차례를 잡기 전에 본다 (12-25, 1번과 정함): 10초 동안 새로 밀려난 메모리 50MB 미만, 여유 30% 이상, 내장 디스크 20GB 이상. 쌓인 스왑의 크기는 보지 않는다
+roomy() { local o; o=$(bash "${CHAOS_MEM_OK:-$ROOT/tools/mem_ok.sh}") || die "자원이 모자람: ${o}. 차례를 잡지 않음. 1번에 알릴 것"; echo "$o"; }
 free() { local p; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 ${p}를 누가 쓰는 중"; done; }
 clean() { [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] || die "커밋하지 않은 백엔드 변경이 있음. 어느 코드를 쟀는지 적을 수 없다"; }
 # 차례를 잡기 전에 끝낼 수 있는 확인. Docker를 부르지 않는다. 컴파일도 여기서 해 두면 막혀도 배정 시간을 버리지 않는다
