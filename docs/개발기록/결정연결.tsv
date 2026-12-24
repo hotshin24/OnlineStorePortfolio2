@@ -57,7 +57,7 @@ IM-55	2026-12-06	결정 PDF	결제 수단 범위	tools/pdfgen/impl/decision.txt	
 IM-56	2026-12-06	결정 PDF	PG 라우팅 행을 어디서 읽나	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-56_PG라우팅행을어디서읽나.pdf	IM-839, AD-54	첫 쪽 변경 안내, 사람이 읽고 확인		
 IM-57	2026-12-06	결정 PDF	API 모양	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-57_API모양.pdf				
 IM-58	2026-12-06	결정 PDF	승인·만료를 주문과 재고에 반영하는 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-58_승인만료를주문과재고에반영하는범위.pdf				
-IM-59	2026-12-06	결정 PDF	결제 정책값	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-59_결제정책값.pdf				
+IM-59	2026-12-06	결정 PDF	결제 정책값	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-59_결제정책값.pdf	IM-568	첫 쪽 변경 안내		
 IM-60	2026-12-06	결정 PDF	반복 실패 제한·부정 결제·미성년 한도 검사	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-60_반복실패제한부정결제미성년한도검사.pdf				
 IM-61	2026-12-06	결정 PDF	테스트 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-61_테스트범위.pdf				
 IM-62	2026-12-06	결정 PDF	배송 첫 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-62_배송첫범위.pdf				
@@ -172,7 +172,7 @@ IM-170	2026-12-10	결정 PDF	첫 버전 유형	tools/pdfgen/impl/decision.txt	do
 IM-171	2026-12-10	결정 PDF	표시 내용 JSON	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-171_표시내용JSON.pdf				
 IM-172	2026-12-10	결정 PDF	내용 해시	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-172_내용해시.pdf				
 IM-173	2026-12-10	결정 PDF	트랜잭션과 게시 시각	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-173_트랜잭션과게시시각.pdf				
-IM-174	2026-12-10	결정 PDF	첫 버전 근거 칸	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-174_첫버전근거칸.pdf				
+IM-174	2026-12-10	결정 PDF	첫 버전 근거 칸	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-174_첫버전근거칸.pdf	IM-178	첫 쪽 변경 안내		
 IM-175	2026-12-10	결정 PDF	매일 검증 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-175_매일검증범위.pdf				
 IM-176	2026-12-10	결정 PDF	테스트	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-176_테스트.pdf				
 IM-177	2026-12-10	결정 PDF	구현 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-177_구현범위.pdf				
@@ -210,15 +210,15 @@ IM-208	2026-12-10	결정 PDF	퇴사·잠금 처리	tools/pdfgen/impl/decision.tx
 IM-209	2026-12-10	결정 PDF	DB 이벤트 작업의 실행 수단	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-209_DB이벤트작업의실행수단.pdf				
 IM-210	2026-12-10	결정 PDF	정리 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-210_정리범위.pdf				
 IM-211	2026-12-10	결정 PDF	API 목록과 테스트	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-211_API목록과테스트.pdf				
-IM-212	2026-12-11	결정 PDF	통계 구현 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-212_통계구현범위.pdf				
+IM-212	2026-12-11	결정 PDF	통계 구현 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-212_통계구현범위.pdf	IM-735, IM-429, IM-430, IM-431, IM-432, IM-433, IM-434, IM-435, IM-436, IM-437	첫 쪽 변경 안내		
 IM-213	2026-12-11	결정 PDF	통계 테이블 DDL 위치	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-213_통계테이블DDL위치.pdf				
-IM-214	2026-12-11	결정 PDF	일 회원 통계의 가입 채널 원천	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-214_일회원통계의가입채널원천.pdf				
+IM-214	2026-12-11	결정 PDF	일 회원 통계의 가입 채널 원천	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-214_일회원통계의가입채널원천.pdf	IM-757, IM-760, IM-768, IM-770	첫 쪽 변경 안내		
 IM-215	2026-12-11	결정 PDF	내려받기 기록 테이블	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-215_내려받기기록테이블.pdf				
-IM-216	2026-12-11	결정 PDF	실행 수단	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-216_실행수단.pdf				
+IM-216	2026-12-11	결정 PDF	실행 수단	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-216_실행수단.pdf	IM-433	첫 쪽 변경 안내		
 IM-217	2026-12-11	결정 PDF	오늘 숫자 조회식	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-217_오늘숫자조회식.pdf				
 IM-218	2026-12-11	결정 PDF	처음 만드는 날짜의 회원 상태별 수	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-218_처음만드는날짜의회원상태별수.pdf				
 IM-219	2026-12-11	결정 PDF	판매 일 집계의 취소 원천	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-219_판매일집계의취소원천.pdf				
-IM-220	2026-12-11	결정 PDF	권한 시드	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-220_권한시드.pdf				
+IM-220	2026-12-11	결정 PDF	권한 시드	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-220_권한시드.pdf	IM-313, AD-40, AD-45	첫 쪽 변경 안내		
 IM-221	2026-12-11	결정 PDF	API 모양	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-221_API모양.pdf				
 IM-222	2026-12-11	결정 PDF	조회 기간 상한	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-222_조회기간상한.pdf				
 IM-223	2026-12-11	결정 PDF	내려받기 파일 형식	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-223_내려받기파일형식.pdf				
@@ -417,7 +417,7 @@ IM-415	2026-12-13	결정 PDF	구매 버튼과 수량	tools/pdfgen/impl/decision.
 IM-416	2026-12-13	결정 PDF	You may also like	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-416_Youmayalsolike.pdf				
 IM-417	2026-12-13	결정 PDF	데모 상품 상세 문구 채우기	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-417_데모상품상세문구채우기.pdf				
 IM-418	2026-12-13	결정 PDF	특가 종료 일시와 그 뒤 가격	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-418_특가종료일시와그뒤가격.pdf				
-IM-429	2026-12-13	결정 PDF	배치 운영 API 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-429_배치운영API범위.pdf				
+IM-429	2026-12-13	결정 PDF	배치 운영 API 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-429_배치운영API범위.pdf	IM-654, IM-656, IM-600, IM-601, IM-602, IM-603, IM-604, IM-605, IM-606, IM-607, IM-608, IM-609, IM-610	첫 쪽 변경 안내		
 IM-430	2026-12-13	결정 PDF	수동 실행 방식	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-430_수동실행방식.pdf				
 IM-431	2026-12-13	결정 PDF	앱 배치를 찾는 방법	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-431_앱배치를찾는방법.pdf				
 IM-432	2026-12-13	결정 PDF	기준 일자	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-432_기준일자.pdf				
@@ -435,7 +435,7 @@ IM-443	2026-12-13	결정 PDF	연락처 변경	tools/pdfgen/impl/decision.txt	doc
 IM-444	2026-12-13	결정 PDF	계정 조회 접속 기록	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-444_계정조회접속기록.pdf				
 IM-445	2026-12-13	결정 PDF	역할 만들기·정보 수정·사용 중지·재개	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-445_역할만들기정보수정사용중지재개.pdf	AD-52	첫 쪽 변경 안내		
 IM-446	2026-12-13	결정 PDF	역할별 권한 수정	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-446_역할별권한수정.pdf				
-IM-447	2026-12-13	결정 PDF	정기 점검	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-447_정기점검.pdf				
+IM-447	2026-12-13	결정 PDF	정기 점검	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-447_정기점검.pdf	IM-568	첫 쪽 변경 안내		
 IM-448	2026-12-13	결정 PDF	관리자 계정·역할 API 모양	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-448_관리자계정역할API모양.pdf				
 IM-449	2026-12-13	결정 PDF	테스트	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-449_테스트.pdf				
 IM-450	2026-12-13	결정 PDF	장바구니 쪽 사이즈 바꾸기	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-450_장바구니쪽사이즈바꾸기.pdf				
@@ -499,7 +499,7 @@ IM-510	2026-12-14	결정 PDF	내 계정 쪽 구성	tools/pdfgen/impl/decision.tx
 IM-511	2026-12-14	결정 PDF	배송 조회 정보	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-511_배송조회정보.pdf				
 IM-512	2026-12-14	결정 PDF	주문 취소 버튼 표시	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-512_주문취소버튼표시.pdf				
 IM-513	2026-12-14	결정 PDF	정보 수정 쪽 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-513_정보수정쪽범위.pdf				
-IM-514	2026-12-14	결정 PDF	마케팅 수신 동의 구역	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-514_마케팅수신동의구역.pdf				
+IM-514	2026-12-14	결정 PDF	마케팅 수신 동의 구역	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-514_마케팅수신동의구역.pdf	IM-534, IM-537	첫 쪽 변경 안내		
 IM-515	2026-12-14	결정 PDF	탈퇴 화면	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-515_탈퇴화면.pdf				
 IM-516	2026-12-14	결정 PDF	결제 대기 주문의 다시 결제	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-516_결제대기주문의다시결제.pdf				
 IM-517	2026-12-15	결정 PDF	계정 찾기 쪽 구성	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-517_계정찾기쪽구성.pdf				
@@ -772,7 +772,7 @@ IM-801	2026-12-19	결정 PDF	API·권한·사유 기록	tools/pdfgen/impl/decisi
 IM-802	2026-12-19	결정 PDF	테스트	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-802_테스트.pdf				
 IM-803	2026-12-19	결정 PDF	상세 카드 묶음(.grid) 고치는 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-803_상세카드묶음grid고치는범위.pdf				
 IM-804	2026-12-19	결정 PDF	조건 줄 입력 칸 묶음(.field) 고치는 방식	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-804_조건줄입력칸묶음field고치는방식.pdf				
-IM-805	2026-12-19	결정 PDF	점검 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-805_점검범위.pdf				
+IM-805	2026-12-19	결정 PDF	점검 범위	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-805_점검범위.pdf	IM-806	첫 쪽 변경 안내		
 IM-806	2026-12-19	결정 PDF	IM-805 재확인: 꺾임 정리 방식	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-806_IM805재확인꺾임정리방식.pdf				
 IM-807	2026-12-19	결정 PDF	되돌리기 단추 자리	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-807_되돌리기단추자리.pdf				
 IM-808	2026-12-19	결정 PDF	취소 확정 창의 "창고 작업도 취소" 처음 값	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-808_취소확정창의창고작업도취소처음값.pdf				
@@ -917,12 +917,12 @@ IM-955	2026-12-20	결정 PDF	회원 배송지 주소록을 1차로 당겨 Addres
 IM-956	2026-12-20	결정 PDF	체크아웃에서 주소록을 쓸지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-956_체크아웃에서주소록을쓸지.pdf				
 IM-957	2026-12-20	결정 PDF	대용량 사이트(3195)와 로컬 데모 DB에 어떻게 넣을지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-957_대용량사이트3195와로컬데모DB에어떻게넣을지.pdf				
 IM-958	2026-12-21	결정 PDF	관리자 반품 목록을 어디에 둘지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-958_관리자반품목록을어디에둘지.pdf				
-IM-959	2026-12-21	결정 PDF	개인정보 파기·결제 만료 삭제의 하루 500건 상한	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-959_개인정보파기결제만료삭제의하루500건상한.pdf				
-IM-960	2026-12-21	결정 PDF	지울 수 없는 만료 주문이 앞에 쌓여 삭제가 멈추는 문제	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-960_지울수없는만료주문이앞에쌓여삭제가멈추는문제.pdf				
-IM-961	2026-12-21	결정 PDF	건너뛴 만료 주문을 실행 결과에 어떻게 보일지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-961_건너뛴만료주문을실행결과에어떻게보일지.pdf				
-IM-962	2026-12-21	결정 PDF	출고 개인정보 파기를 묶음으로 나눌지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-962_출고개인정보파기를묶음으로나눌지.pdf				
-IM-963	2026-12-21	결정 PDF	결제 수단별 결제 기한을 읽을지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-963_결제수단별결제기한을읽을지.pdf				
-IM-964	2026-12-21	결정 PDF	출고 기한 임박과 당일 출고 마감	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-964_출고기한임박과당일출고마감.pdf				
+IM-959	2026-12-21	결정 PDF	개인정보 파기·결제 만료 삭제의 하루 500건 상한	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-959_개인정보파기결제만료삭제의하루500건상한.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
+IM-960	2026-12-21	결정 PDF	지울 수 없는 만료 주문이 앞에 쌓여 삭제가 멈추는 문제	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-960_지울수없는만료주문이앞에쌓여삭제가멈추는문제.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
+IM-961	2026-12-21	결정 PDF	건너뛴 만료 주문을 실행 결과에 어떻게 보일지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-961_건너뛴만료주문을실행결과에어떻게보일지.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
+IM-962	2026-12-21	결정 PDF	출고 개인정보 파기를 묶음으로 나눌지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-962_출고개인정보파기를묶음으로나눌지.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
+IM-963	2026-12-21	결정 PDF	결제 수단별 결제 기한을 읽을지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-963_결제수단별결제기한을읽을지.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
+IM-964	2026-12-21	결정 PDF	출고 기한 임박과 당일 출고 마감	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-964_출고기한임박과당일출고마감.pdf	번호 없음	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)		
 IM-965	2026-12-21	결정 PDF	화면에서 고칠 수 없게 할 정책값	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-965_화면에서고칠수없게할정책값.pdf				
 IM-966	2026-12-21	결정 PDF	전체 정책 키 대조 검사를 어디에 둘지	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-966_전체정책키대조검사를어디에둘지.pdf				
 IM-967	2026-12-21	결정 PDF	재고 확보의 논리 참조 단절을 의도된 설계로 명시	tools/pdfgen/impl/decision.txt	docs/pdf/결정/구현결정/구현결정_IM-967_재고확보의논리참조단절을의도된설계로명시.pdf				
