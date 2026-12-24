@@ -5,13 +5,15 @@ import { SelectField } from "../../components/ui/DialogParts";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { LoadingRow } from "../../components/ui/Loading";
 import { Pagination } from "../../components/ui/Pagination";
-import { label, PICKUP_MANUAL_CHECK_REASON, PICKUP_REASON, PICKUP_REQUEST_STATUS } from "../../config/codes";
+import { label, PICKUP_MANUAL_CHECK_REASON, PICKUP_REASON, PICKUP_REQUEST_STATUS, WAREHOUSE } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, num, shortDateTime } from "../../lib/format";
 import { fetchPickupCounts, fetchPickups, findBox, PICKUP_KEYS, type FoundBox, type NextAction } from "../../lib/pickups";
 import { useSearchForm } from "../../lib/useSearchForm";
+import { can, useMe } from "../../lib/session";
 import { ShipmentTabs } from "../shipments/ShipmentTabs";
+import { CreateDialog } from "./PickupDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -19,6 +21,10 @@ import own from "./Pickups.module.css";
 
 // 회수 목록 (22번 IM-1403 A·IM-1404 A). 개인정보가 없어 열람 사유를 받지 않는다. 담당 창고만 서버가 준다.
 const COLS = 9;
+const STATUS = [["OPEN", "끝나지 않은 것"], ["ALL", "전체"], ...PICKUP_REQUEST_STATUS] as const;
+
+/** 번호로 찾으면 끝난 회수도 나와야 한다 */
+const defaults = (p: URLSearchParams) => (p.get("status") ? {} : { status: p.get("orderNo") || p.get("claimNo") ? "ALL" : "OPEN" });
 
 /** 바로 열지 않고 먼저 알려야 하는 박스 (확정 설계 20-4) */
 const STOP: Partial<Record<NextAction, string>> = {
@@ -83,7 +89,10 @@ function BoxFinder() {
 }
 
 export function PickupListPage() {
-  const sf = useSearchForm(PICKUP_KEYS, () => ({}));
+  const sf = useSearchForm(PICKUP_KEYS, defaults, ["orderNo", "claimNo"]);
+  const navigate = useNavigate();
+  const { data: me } = useMe();
+  const [creating, setCreating] = useState(false);
   const { draft, query, set, go } = sf;
   const counts = useQuery({ queryKey: ["pickupCounts"], queryFn: fetchPickupCounts, staleTime: 60_000 });
   const { data, error, isFetching, isLoading, refetch, dataUpdatedAt } = useQuery({ queryKey: ["pickups", query.toString()], queryFn: () => fetchPickups(query), placeholderData: keepPreviousData });
@@ -104,17 +113,27 @@ export function PickupListPage() {
         <KpiGrid
           label="회수 요약"
           items={[
-            kpi("count", "도착, 세기 전", c.COUNT_WAITING, "countWaiting=true"),
+            kpi("count", "도착, 세기 전", c.COUNT_WAITING, "status=ALL&countWaiting=true"),
             kpi("checking", "수량 확인 중", c.ARRIVAL_CHECKING, "status=ARRIVAL_CHECKING"),
             kpi("failed", "회수 실패", c.PICKUP_FAILED, "status=PICKUP_FAILED"),
-            kpi("pending", "접수 결과 확인 중", c.RESULT_PENDING, "resultPending=true"),
+            kpi("pending", "접수 결과 확인 중", c.RESULT_PENDING, "status=ALL&resultPending=true"),
           ]}
         />
       </div>
       <BoxFinder />
       <form className={styles.filters} onSubmit={sf.submit(refetch)} aria-label="회수 검색">
         <div className={styles.filterRow}>
-          <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} list={PICKUP_REQUEST_STATUS} empty="전체" />
+          <SelectField label="상태" value={draft.status} onChange={(v) => set("status", v)} list={STATUS} />
+          <SelectField label="원인" value={draft.reason} onChange={(v) => set("reason", v)} list={PICKUP_REASON} empty="전체" />
+          <SelectField label="도착 창고" value={draft.warehouseId} onChange={(v) => set("warehouseId", v)} list={WAREHOUSE} empty="전체" />
+          <label className={form.field}>
+            <span>요청 일자</span>
+            <span className={styles.range}>
+              <input type="date" className={form.control} value={draft.from} onChange={(e) => set("from", e.target.value)} aria-label="시작일" />
+              ~
+              <input type="date" className={form.control} value={draft.to} onChange={(e) => set("to", e.target.value)} aria-label="종료일" />
+            </span>
+          </label>
           <label className={form.field}>
             <span>주문번호</span>
             <input className={form.control} value={draft.orderNo} onChange={(e) => set("orderNo", e.target.value)} placeholder="20261216-2KHP88" />
@@ -145,9 +164,12 @@ export function PickupListPage() {
       {(data || isLoading) && (
         <section aria-label="회수 목록 결과" aria-busy={isFetching}>
           {data && (
-            <p className={styles.count}>
-              목록 <b>{num(data.totalCnt)}</b>건 <span>내부 목표일이 이른 순 · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
-            </p>
+            <div className={styles.countRow}>
+              <p className={styles.count}>
+                목록 <b>{num(data.totalCnt)}</b>건 <span>내부 목표일이 이른 순 · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+              </p>
+              {can(me, "DLV_SHIPMENT", "WRITE") && <button type="button" className={styles.toolSmall} onClick={() => setCreating(true)}>회수 요청 만들기</button>}
+            </div>
           )}
           <div className={table.wrap}>
             <table className={table.table}>
@@ -173,7 +195,7 @@ export function PickupListPage() {
                     <td className={table.nowrap}>
                       <span className={r.PICKUP_REQUEST_STATUS_CD === "PICKUP_FAILED" ? table.badgeStrong : table.badge}>{label(PICKUP_REQUEST_STATUS, r.PICKUP_REQUEST_STATUS_CD)}</span>
                       {r.RESULT_PENDING_YN === "Y" && <span className={table.badgeStrong}>접수 결과 확인 중</span>}
-                      {Number(r.COUNT_WAITING_BOX_CNT ?? 0) > 0 && <div className={styles.muted}>세지 않은 박스 {num(r.COUNT_WAITING_BOX_CNT)}개</div>}
+                      {Number(r.BOX_CNT ?? 0) > 0 && <div className={styles.muted}>박스 {num(r.BOX_CNT)}개 중 {num(r.ARRIVED_BOX_CNT)}개 도착{Number(r.COUNT_WAITING_BOX_CNT ?? 0) > 0 && ` · 세지 않음 ${num(r.COUNT_WAITING_BOX_CNT)}개`}</div>}
                     </td>
                     <td className={table.nowrap}>{shortDateTime(r.FIRST_BOX_ARRIVED_AT)}</td>
                     <td>
@@ -188,6 +210,7 @@ export function PickupListPage() {
           {data && <Pagination page={data.page} size={data.size} total={data.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(s) => go({ size: String(s), page: "" })} />}
         </section>
       )}
+      {creating && <CreateDialog claimNo={query.get("claimNo") ?? ""} onClose={() => setCreating(false)} onDone={(x) => navigate(`/pickups/${x}`)} />}
     </>
   );
 }

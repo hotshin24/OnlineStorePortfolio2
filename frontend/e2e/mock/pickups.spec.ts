@@ -5,7 +5,7 @@ import { ADMIN, adminSession, json } from "./lib";
 // 회수 화면 (22번). 가짜 응답이라 여기서 통과해도 실제 연동이 된 것이 아니다. 서버 권한·잠금·수량 계산은 백엔드(16번) 시험의 몫이다.
 const READ = ["DLV_SHIPMENT:READ"], WRITE = [...READ, "DLV_SHIPMENT:WRITE"];
 const row = { PICKUP_REQUEST_ID: 123, CLAIM_NO: "C20261222-482913", ORDER_NO: "20261216-2KHP88", PICKUP_REASON_CD: "RETURN_PICKUP", PICKUP_REQUEST_STATUS_CD: "ARRIVAL_CHECKING", RESULT_PENDING_YN: "N", WAREHOUSE_ID: 1,
-  REQUESTED_AT: "2026-12-22T10:00:00", INTERNAL_PICKUP_TARGET_DT: "2026-12-24", OVERDUE_YN: "Y", FIRST_BOX_ARRIVED_AT: "2026-12-24T09:10:00", ITEM_NM: "울 코트", ITEM_CNT: 2, REQUEST_QTY: 3, ARRIVED_QTY: 1, COUNT_WAITING_BOX_CNT: 1, ROW_VER: 4 };
+  REQUESTED_AT: "2026-12-22T10:00:00", INTERNAL_PICKUP_TARGET_DT: "2026-12-24", OVERDUE_YN: "Y", FIRST_BOX_ARRIVED_AT: "2026-12-24T09:10:00", ITEM_NM: "울 코트", ITEM_CNT: 2, REQUEST_QTY: 3, ARRIVED_QTY: 1, BOX_CNT: 2, ARRIVED_BOX_CNT: 1, COUNT_WAITING_BOX_CNT: 1, ROW_VER: 4 };
 const item = (id: number, nm: string, o = {}) => ({ PICKUP_REQUEST_ITEM_ID: id, ORDER_ITEM_ID: 900 + id, ITEM_NM: nm, COLOR_NM: "블랙", SIZE_NM: "M", PICKUP_REQUEST_ITEM_STATUS_CD: "IN_PROGRESS", REQUEST_QTY: 2, CANCELED_QTY: 0, BOOKED_QTY: 2, ARRIVED_QTY: 0, EXCESS_ARRIVED_QTY: 0, BOOKABLE_QTY: 0, ROW_VER: 1, actions: {}, ...o });
 const line = (id: number, o = {}) => ({ PICKUP_REQUEST_ITEM_ID: id, BOOKED_QTY: 2, COUNTED_QTY: null, SHORTAGE_QTY: null, ROW_VER: 1, actions: {}, ...o });
 const box = (id: number, no: string, lines: object[], actions: object, o = {}) => ({ PICKUP_WAYBILL_ID: id, PICKUP_ID: 7, TRACKING_NO: no, BOX_SIZE_CD: "MEDIUM", PICKUP_WAYBILL_STATUS_CD: "DELIVERED", DELIVERED_AT: "2026-12-24T09:10:00", ROW_VER: 5, lines, events: [], actions, ...o });
@@ -55,6 +55,9 @@ test("목록: 숫자 칸이 조건으로 가고, 열람 사유는 보내지 않�
   await expect(tr).toContainText("울 코트 외 1개");
   await expect(tr).toContainText("3 / 1");
   await expect(tr).toContainText("목표일 지남");
+  await expect(tr).toContainText("박스 2개 중 1개 도착 · 세지 않음 1개");
+  const first = reads.find((x) => x.url.pathname.endsWith("/pickup-requests"))!.url.searchParams;
+  expect([first.get("openOnly"), first.get("status")]).toEqual(["true", null]);   // 화면의 값 OPEN은 서버로 가지 않는다
   await page.getByRole("list", { name: "회수 요약" }).getByRole("listitem").filter({ hasText: "도착, 세기 전" }).getByRole("link").click();
   await expect(page).toHaveURL(/countWaiting=true/);
   await expect(page.getByRole("checkbox", { name: "도착, 세기 전" })).toBeChecked();
@@ -68,6 +71,76 @@ test("목록: 읽지 못한 건수는 0이 아니라 -, 목록 실패는 오류�
   await expect(page.getByRole("list", { name: "회수 요약" }).getByRole("listitem").first()).toContainText("-");
   await expect(page.getByRole("alert")).toContainText("가짜 응답 없음");
   await expect(page.getByText("조건에 맞는 회수가 없습니다.")).toHaveCount(0);
+});
+
+test("목록: 번호로 찾으면 끝난 회수까지, 기간 없이 찾는다", async ({ page }) => {
+  const { reads } = await setup(page);
+  await page.goto(`${ADMIN}/pickups?claimNo=C20261222-482913`);
+  await expect(page.getByRole("combobox", { name: "상태" })).toContainText("전체");
+  await expect.poll(() => reads.filter((x) => x.url.pathname.endsWith("/pickup-requests")).map((x) => x.url.search)).toEqual(["?claimNo=C20261222-482913"]);
+});
+
+test("회수 요청 만들기: 신청 번호와 목표일이 있어야 보내고, 거절되면 쓴 값이 남는다", async ({ page }) => {
+  const { sent } = await setup(page);
+  let first = true;
+  await page.route("**/api/admin/pickup-requests", (r) => {
+    sent.push({ method: r.request().method(), path: "create", body: r.request().postDataJSON() });
+    if (!first) return json(r, { pickupRequestId: 123 }, 201);
+    first = false;
+    return json(r, { code: "PICKUP_STATE_CONFLICT", detail: "이미 회수 요청이 있는 반품입니다." }, 409);
+  });
+  await page.goto(`${ADMIN}/pickups?claimNo=C1`);
+  await btn(page, "회수 요청 만들기").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "만들기", exact: true });
+  await expect(d.getByRole("textbox", { name: "반품 신청 번호 (필수)" })).toHaveValue("C1");
+  await expect(ok).toBeDisabled();
+  await d.getByLabel("목표 접수일 (필수)").fill("2026-12-28");
+  await ok.click();
+  await expect(d.getByRole("alert")).toContainText("이미 회수 요청이 있는 반품입니다.");
+  await expect(d.getByLabel("목표 접수일 (필수)")).toHaveValue("2026-12-28");
+  await ok.click();
+  await expect(page).toHaveURL(/\/pickups\/123$/);
+  expect(sent.at(-1)!.body).toEqual({ claimNo: "C1", internalPickupTargetDt: "2026-12-28", desiredPickupDt: null, requestNote: null });
+  await setup(page, READ);
+  await page.goto(`${ADMIN}/pickups`);
+  await expect(page.getByRole("row", { name: /#123/ })).toBeVisible();
+  await expect(btn(page, "회수 요청 만들기")).toHaveCount(0);
+});
+
+test("결과 확인: 아직 모르면 그대로 알리고, 박스 구성이 필요하면 적어서 다시 보낸다", async ({ page }) => {
+  const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [], items: [item(1, "울 코트", { BOOKABLE_QTY: 2 })], request: { ...base.request, RESULT_PENDING_YN: "Y" }, actions: { CHECK_RESULT: null } }));
+  let n = 0;
+  const res = (resultPending: boolean) => ({ pickupId: 7, resultPending, courierBookingNo: resultPending ? null : "B-1", scheduledVisitDt: null, trackingNos: resultPending ? [] : ["600000000001"] });
+  await page.route("**/pickups/7/result-check", (r) => {
+    sent.push({ method: "POST", path: "check", body: r.request().postDataJSON() });
+    n++;
+    return n === 1 ? json(r, res(true)) : n === 2 ? json(r, { code: "PICKUP_STATE_CONFLICT", detail: "박스 구성을 적어 주세요." }, 409) : json(r, res(false));
+  });
+  await open(page);
+  await btn(page, "접수 결과 확인").click();
+  await expect(page.getByRole("status").filter({ hasText: "답을 받지 못했습니다" })).toBeVisible();
+  await btn(page, "접수 결과 확인").click();
+  await btn(page, "담았던 박스를 적어 다시 확인").click();
+  await dialog(page).getByRole("button", { name: "확인", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "택배 접수를 마쳤습니다" })).toBeVisible();
+  expect(sent.map((x) => x.body)).toEqual([null, null, { boxes: [{ boxSizeCd: "MEDIUM", lines: [{ pickupRequestItemId: 1, qty: 2 }] }] }]);
+});
+
+test("합친 박스와 이력: 다른 회수의 상품임을 보이고 함께 세며, 접수의 이력은 접수 상태로 읽는다", async ({ page }) => {
+  const other = { OTHER_REQUEST_YN: "Y", PICKUP_REQUEST_ID: 124 };
+  const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [box(71, "600000000001", [line(1), line(8, { ...other, ITEM_NM: "셔츠", COLOR_NM: "화이트", SIZE_NM: "L" }), line(9, other)], { COUNT: null })],
+    history: [{ CHANGED_AT: "2026-12-24T09:10:00", PICKUP_ID: 7, BEFORE_STATUS_CD: "IN_TRANSIT", AFTER_STATUS_CD: "DELIVERED", PICKUP_STATUS_CHANGE_REASON_CD: "WAREHOUSE_ARRIVED", CREATED_BY_TYPE_CD: "ADMIN", CREATED_BY_ADMIN_USER_NM: "박물류" }] }));
+  await open(page);
+  await expect(page.getByRole("row", { name: /접수 #7/ })).toContainText("배송 중 → 창고 도착");
+  await expect(page.getByRole("row", { name: /접수 #7/ })).toContainText("박물류");
+  await btn(page, "수량 세기").click();
+  const d = dialog(page);
+  await expect(d.getByRole("textbox", { name: "셔츠 · 화이트 / L (회수 #124) 센 수량" })).toBeVisible();
+  await expect(d.getByRole("textbox", { name: "상품 번호 9 (회수 #124) 센 수량" })).toBeVisible();
+  for (const t of await d.getByRole("textbox").all()) await t.fill("0");
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect(d).toHaveCount(0);
+  expect((sent[0].body.lines as unknown[]).length).toBe(3);
 });
 
 test("송장 찾기: 바코드의 Enter로 그 박스까지 연다", async ({ page }) => {

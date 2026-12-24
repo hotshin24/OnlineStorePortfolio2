@@ -6,7 +6,8 @@ import { BOX_SIZE, COUNT_METHOD, DELIVERY_PLACE, EXCESS_HANDLING } from "../../c
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
 import {
-  bookPickup, cancelBooking, cancelPickupRequest, changeSender, closeNotBooked, confirmLoss, correctCount, countBox, handleExcess, inputArrival, pickupItemName, qtyOf, resendBooking, resolveDifference,
+  bookPickup, cancelBooking,
+  checkBooking, createPickup, lineName, cancelPickupRequest, changeSender, closeNotBooked, confirmLoss, correctCount, countBox, handleExcess, inputArrival, pickupItemName, qtyOf, resendBooking, resolveDifference,
   usePickupAction, type Acted, type BookResult, type PickupBox,
 } from "../../lib/pickups";
 import type { Row } from "../../lib/orders";
@@ -96,7 +97,7 @@ export function CountDialog({ box, items, onClose, onDone }: Props & { box: Pick
           <thead><tr><th>상품</th><th className={table.num}>담기로</th><th className={table.num}>센 수량</th><th className={table.num}>그중 훼손</th>{already && <th className={table.num}>이미 센 수량</th>}</tr></thead>
           <tbody>
             {box.lines.map((l) => {
-              const name = pickupItemName(items.find((i) => i.PICKUP_REQUEST_ITEM_ID === l.PICKUP_REQUEST_ITEM_ID));
+              const name = lineName(l, items);
               return (
                 <tr key={id(l)}>
                   <td>{name}</td>
@@ -172,7 +173,7 @@ export function LossDialog({ box, items, onClose, onDone }: Props & { box: Picku
     <Shell id="pickup-loss" title={`박스 분실로 확정 · ${box.TRACKING_NO}`} okText="분실로 확정" ok busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>이 박스는 센 수량 0으로 남습니다. 택배사에 분실을 확인한 뒤 확정하세요.</p>
       <ul className={form.small}>
-        {box.lines.map((l) => <li key={String(l.PICKUP_REQUEST_ITEM_ID)}>{pickupItemName(items.find((i) => i.PICKUP_REQUEST_ITEM_ID === l.PICKUP_REQUEST_ITEM_ID))} {num(l.BOOKED_QTY)}개</li>)}
+        {box.lines.map((l) => <li key={String(l.PICKUP_REQUEST_ITEM_ID)}>{lineName(l, items)} {num(l.BOOKED_QTY)}개</li>)}
       </ul>
     </Shell>
   );
@@ -201,8 +202,14 @@ export function ExcessDialog({ item, onClose, onDone }: Props & { item: Acted })
 
 type BoxDraft = { size: string; qty: Record<string, string> };
 
-/** 택배 접수, 같은 접수 다시 보내기. 접수할 수 있는 수량은 서버 값(BOOKABLE_QTY) */
-export function BookDialog({ requestId, resendPickupId, items, onClose, onDone }: Omit<Props, "onDone"> & { requestId: number; resendPickupId?: number; items: Acted[]; onDone: (r: BookResult) => void }) {
+const BOOK_TEXT = {
+  book: { title: "택배 접수", ok: "접수", lead: "박스마다 송장번호를 하나씩 받습니다. 접수한 수량은 나중에 고칠 수 없습니다." },
+  resend: { title: "같은 접수 다시 보내기", ok: "다시 보내기", lead: "택배사에 접수가 없을 때만 다시 보냅니다. 보내기 전에 서버가 한 번 더 확인합니다." },
+  check: { title: "박스 구성을 넣어 접수 결과 확인", ok: "확인", lead: "택배사는 접수를 받았지만 박스에 무엇을 담았는지는 알려 주지 않았습니다. 접수할 때 담았던 그대로 적으세요." },
+};
+
+/** 택배 접수, 다시 보내기, 박스 구성을 넣은 결과 확인. 접수할 수 있는 수량은 서버 값(BOOKABLE_QTY) */
+export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Props, "onDone"> & { kind: keyof typeof BOOK_TEXT; /** 접수면 회수 번호, 아니면 접수 번호 */ targetId: number; items: Acted[]; onDone: (r: BookResult) => void }) {
   const list = items.filter((i) => Number(i.BOOKABLE_QTY ?? 0) > 0);
   const id = (i: Row) => String(i.PICKUP_REQUEST_ITEM_ID);
   const [boxes, setBoxes] = useState<BoxDraft[]>([{ size: "MEDIUM", qty: Object.fromEntries(list.map((i) => [id(i), String(i.BOOKABLE_QTY)])) }]);
@@ -212,10 +219,10 @@ export function BookDialog({ requestId, resendPickupId, items, onClose, onDone }
   const valid = boxes.every((b) => list.every((i) => q(b, i) !== null) && list.some((i) => q(b, i)! > 0));
   const over = list.filter((i) => boxes.reduce((s, b) => s + (q(b, i) ?? 0), 0) > Number(i.BOOKABLE_QTY));
   const body = () => boxes.map((b) => ({ boxSizeCd: b.size, lines: list.filter((i) => q(b, i)! > 0).map((i) => ({ pickupRequestItemId: Number(i.PICKUP_REQUEST_ITEM_ID), qty: q(b, i)! })) }));
-  const m = usePickupAction(() => (resendPickupId === undefined ? bookPickup(requestId, body()) : resendBooking(resendPickupId, body())), onDone);
+  const m = usePickupAction(() => ({ book: bookPickup, resend: resendBooking, check: checkBooking })[kind](targetId, body()), onDone);
   return (
-    <Shell id="pickup-book" title={resendPickupId === undefined ? "택배 접수" : "같은 접수 다시 보내기"} okText="접수" ok={list.length > 0 && valid && over.length === 0} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
-      <p className={styles.lead}>박스마다 송장번호를 하나씩 받습니다. 접수한 수량은 나중에 고칠 수 없습니다.</p>
+    <Shell id="pickup-book" title={BOOK_TEXT[kind].title} okText={BOOK_TEXT[kind].ok} ok={list.length > 0 && valid && over.length === 0} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
+      <p className={styles.lead}>{BOOK_TEXT[kind].lead}</p>
       {boxes.map((b, n) => (
         <fieldset key={n} className={own.box}>
           <legend className={form.legend}>박스 {n + 1}</legend>
@@ -286,5 +293,39 @@ export function SenderDialog({ request, onClose, onDone }: Props & { request: Ro
         }}
       />
     </>
+  );
+}
+
+/** 승인된 반품 신청으로 회수 요청 만들기. 회수지는 서버가 주문의 배송지를 복사한다 */
+export function CreateDialog({ claimNo: first, onClose, onDone }: Omit<Props, "onDone"> & { claimNo: string; onDone: (pickupRequestId: number) => void }) {
+  const [a, setA] = useState({ claimNo: first, target: "", desired: "", note: "" });
+  const put = (p: Partial<typeof a>) => setA((x) => ({ ...x, ...p }));
+  const m = usePickupAction(
+    () => createPickup({ claimNo: a.claimNo.trim(), internalPickupTargetDt: a.target, desiredPickupDt: a.desired || null, requestNote: a.note.trim() || null }),
+    (r) => onDone(r.pickupRequestId),
+  );
+  return (
+    <Shell id="pickup-create" title="회수 요청 만들기" okText="만들기" ok={a.claimNo.trim() !== "" && a.target !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+      <p className={styles.lead}>승인된 반품 신청 하나에 회수 요청을 하나 만듭니다. 가지러 갈 주소는 주문의 배송지입니다. 다르면 만든 뒤 [회수지 바꾸기]를 쓰세요.</p>
+      <label className={form.field}>
+        <span>반품 신청 번호 (필수)</span>
+        <input className={form.control} value={a.claimNo} onChange={(e) => put({ claimNo: e.target.value })} autoComplete="off" placeholder="C20261222-482913" />
+      </label>
+      <div className={styles.pair}>
+        <label className={form.field}>
+          <span>목표 접수일 (필수)</span>
+          <input type="date" className={form.control} value={a.target} onChange={(e) => put({ target: e.target.value })} />
+        </label>
+        <label className={form.field}>
+          <span>고객이 바라는 방문일</span>
+          <input type="date" className={form.control} value={a.desired} onChange={(e) => put({ desired: e.target.value })} />
+        </label>
+      </div>
+      <p className={form.small}>목표 접수일은 회사 기준 일수가 아직 정해지지 않아 직접 고릅니다.</p>
+      <label className={form.field}>
+        <span>기사에게 전할 말</span>
+        <input className={form.control} maxLength={100} value={a.note} onChange={(e) => put({ note: e.target.value })} autoComplete="off" />
+      </label>
+    </Shell>
   );
 }

@@ -12,7 +12,7 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num } from "../../lib/format";
-import { bookedText, checkBooking, countedText, fetchPickup, pickupItemName, refreshTracking, usePickupAction, type Actions, type PickupBox } from "../../lib/pickups";
+import { bookedText, checkBooking, countedText, fetchPickup, lineName, pickupItemName, refreshTracking, usePickupAction, type Actions, type PickupBox } from "../../lib/pickups";
 import type { Row } from "../../lib/orders";
 import { can, useMe } from "../../lib/session";
 import { ArrivalDialog, BookDialog, CorrectDialog, CountDialog, DifferenceDialog, ExcessDialog, LossDialog, ReasonDialog, SenderDialog } from "./PickupDialogs";
@@ -25,7 +25,7 @@ import own from "./Pickups.module.css";
 // 창에는 행이 아니라 번호만 들고 있다가 지금 읽은 상세에서 찾는다: 409 뒤 다시 읽으면 열린 창도 새 행 버전을 쓴다.
 type Open =
   | { k: "sender" | "cancel" | "book" }
-  | { k: "cancelBooking" | "notBooked" | "resend"; pickup: number }
+  | { k: "cancelBooking" | "notBooked" | "resend" | "check"; pickup: number }
   | { k: "arrival" | "count" | "loss"; box: number }
   | { k: "correct" | "difference"; box: number; item: number }
   | { k: "excess"; item: number }
@@ -76,7 +76,7 @@ export function PickupDetailPage() {
   const [open, setOpen] = useState<Open>(null);
   const [notice, setNotice] = useState("");
   const { data, error } = useQuery({ queryKey: ["pickup", id, reason?.code, reason?.desc], queryFn: () => fetchPickup(id, reason!), enabled: ready });
-  const check = usePickupAction((pickup: number) => checkBooking(pickup), () => setNotice("접수 결과를 다시 확인했습니다."));
+  const check = usePickupAction((pickup: number) => checkBooking(pickup), (x) => setNotice(bookedText(x)));
   const track = usePickupAction((box: number) => refreshTracking(box), () => setNotice("택배사 추적을 다시 읽었습니다."));
 
   // 송장번호로 들어왔으면 그 박스로 (한 번만)
@@ -116,12 +116,16 @@ export function PickupDetailPage() {
   };
   const err = check.error ?? track.error;
 
+  // 이력에는 회수 요청의 상태와 택배 접수의 상태가 함께 온다 (접수의 이력이면 PICKUP_ID가 있음)
+  const histStatus = (h: Row, v: unknown) => label(h.PICKUP_ID ? PICKUP_STATUS : PICKUP_REQUEST_STATUS, v);
+
   const boxView = (b: PickupBox) => {
     const bid = Number(b.PICKUP_WAYBILL_ID);
     return (
       <article key={bid} id={`box-${bid}`} tabIndex={-1} className={`${own.box} ${wanted === String(bid) ? own.target : ""}`} aria-label={`박스 ${b.TRACKING_NO}`}>
         <h3 className={own.boxTitle}>{String(b.TRACKING_NO)} <span className={table.badge}>{label(PICKUP_WAYBILL_STATUS, b.PICKUP_WAYBILL_STATUS_CD)}</span></h3>
-        <Info rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)]]} />
+        <Info rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
+          ...(b.MANUAL_DELIVERY_BASIS_CN ? [["도착 근거", `${b.MANUAL_DELIVERY_BASIS_CN} (${b.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM ?? "담당자"} 입력)`] as [string, ReactNode]] : [])]} />
         {write && (
           <ActionButtons id={`box-${bid}`} actions={b.actions} busy={track.isPending} list={[
             ["ARRIVAL", "도착 입력", () => setOpen({ k: "arrival", box: bid })],
@@ -140,7 +144,7 @@ export function PickupDetailPage() {
                 return (
                   <tr key={item}>
                     <td className={own.item}>
-                      {pickupItemName(itemOf(l.PICKUP_REQUEST_ITEM_ID))}
+                      {lineName(l, data.items)}
                       {write && (
                         <ActionButtons id={`line-${bid}-${item}`} actions={l.actions} list={[
                           ["CORRECT", "센 수량 정정", () => setOpen({ k: "correct", box: bid, item })],
@@ -208,9 +212,16 @@ export function PickupDetailPage() {
     <>
       {title(<span className={table.badgeStrong}>{label(PICKUP_REQUEST_STATUS, r.PICKUP_REQUEST_STATUS_CD)}</span>)}
       {notice && <p className={form.notice} role="status">{notice}</p>}
-      {(err || error) && <p className={form.alert} role="alert">{errorText(err ?? error)}</p>}
+      {(err || error) && (
+        <p className={form.alert} role="alert">
+          {errorText(err ?? error)}{" "}
+          {write && pending && isApiError(check.error) && check.error.code === "PICKUP_STATE_CONFLICT" && (
+            <button type="button" className={form.textLink} onClick={() => setOpen({ k: "check", pickup: current })}>담았던 박스를 적어 다시 확인</button>
+          )}
+        </p>
+      )}
       {pending && <p className={form.alert}>접수됐는지 확인하는 중입니다. 다시 접수하지 마세요. 기사가 두 번 갈 수 있습니다.</p>}
-      {r.PICKUP_MANUAL_CHECK_REASON_CD && <p className={form.alert}>예외: {label(PICKUP_MANUAL_CHECK_REASON, r.PICKUP_MANUAL_CHECK_REASON_CD)}</p>}
+      {r.PICKUP_MANUAL_CHECK_REASON_CD && !r.MANUAL_CHECK_RESOLVED_AT && <p className={form.alert}>예외: {label(PICKUP_MANUAL_CHECK_REASON, r.PICKUP_MANUAL_CHECK_REASON_CD)}</p>}
       {!write && <p className={form.small}>회수 처리 권한(쓰기)이 없어 보기만 합니다.</p>}
 
       <div className={styles.grid}>
@@ -279,13 +290,15 @@ export function PickupDetailPage() {
         <h2 id="pickup-history">상태 이력</h2>
         <div className={table.wrap} tabIndex={0} role="region" aria-label="회수 상태 이력">
           <table className={table.table}>
-            <thead><tr><th>일시</th><th>상태</th><th>까닭</th></tr></thead>
+            <thead><tr><th>일시</th><th>대상</th><th>상태</th><th>까닭</th><th>처리</th></tr></thead>
             <tbody>
               {data.history.map((h, n) => (
                 <tr key={n}>
                   <td className={table.nowrap}>{dateTime(h.CHANGED_AT)}</td>
-                  <td>{h.BEFORE_STATUS_CD === h.AFTER_STATUS_CD ? label(PICKUP_REQUEST_STATUS, h.AFTER_STATUS_CD) : `${h.BEFORE_STATUS_CD ? label(PICKUP_REQUEST_STATUS, h.BEFORE_STATUS_CD) : ""} → ${label(PICKUP_REQUEST_STATUS, h.AFTER_STATUS_CD)}`}</td>
+                  <td className={table.nowrap}>{h.PICKUP_ID ? `접수 #${h.PICKUP_ID}` : "회수"}</td>
+                  <td>{!h.BEFORE_STATUS_CD || h.BEFORE_STATUS_CD === h.AFTER_STATUS_CD ? histStatus(h, h.AFTER_STATUS_CD) : `${histStatus(h, h.BEFORE_STATUS_CD)} → ${histStatus(h, h.AFTER_STATUS_CD)}`}</td>
                   <td>{label(PICKUP_CHANGE_REASON, h.PICKUP_STATUS_CHANGE_REASON_CD)}{h.CHANGE_REASON_CN && ` · ${h.CHANGE_REASON_CN}`}</td>
+                  <td className={table.nowrap}>{h.CREATED_BY_TYPE_CD === "ADMIN" ? String(h.CREATED_BY_ADMIN_USER_NM ?? "관리자") : "자동"}</td>
                 </tr>
               ))}
             </tbody>
@@ -296,12 +309,12 @@ export function PickupDetailPage() {
       {open?.k === "cancel" && <ReasonDialog kind="cancel" id={Number(id)} rowVersion={Number(r.ROW_VER)} onClose={close} onDone={done} />}
       {(open?.k === "cancelBooking" || open?.k === "notBooked") && <ReasonDialog kind={open.k} id={open.pickup} rowVersion={0} onClose={close} onDone={done} />}
       {open?.k === "sender" && <SenderDialog request={r} onClose={close} onDone={done} />}
-      {(open?.k === "book" || open?.k === "resend") && <BookDialog requestId={Number(id)} resendPickupId={open.k === "resend" ? open.pickup : undefined} items={data.items} onClose={close} onDone={(x) => done(bookedText(x))} />}
+      {(open?.k === "book" || open?.k === "resend" || open?.k === "check") && <BookDialog kind={open.k} targetId={"pickup" in open ? open.pickup : Number(id)} items={data.items} onClose={close} onDone={(x) => done(bookedText(x))} />}
       {open?.k === "arrival" && box && <ArrivalDialog box={box} onClose={close} onDone={done} />}
       {open?.k === "count" && box && <CountDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "loss" && box && <LossDialog box={box} items={data.items} onClose={close} onDone={done} />}
-      {open?.k === "correct" && box && line && <CorrectDialog box={box} line={line} name={pickupItemName(itemOf(line.PICKUP_REQUEST_ITEM_ID))} onClose={close} onDone={done} />}
-      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} name={pickupItemName(itemOf(line.PICKUP_REQUEST_ITEM_ID))} onClose={close} onDone={done} />}
+      {open?.k === "correct" && box && line && <CorrectDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
+      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
       {excess && <ExcessDialog item={excess} onClose={close} onDone={done} />}
     </>
   );
