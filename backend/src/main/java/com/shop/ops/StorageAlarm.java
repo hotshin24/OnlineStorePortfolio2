@@ -7,7 +7,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * 저장 공간의 경보 판정 (저장 용량 관제). DB와 시계 없이 값만 받는다: 디스크가 모자란 상태를 실제로 만들지 않고 시험하려는 것이다 (시나리오는 docs/아키텍처고도화/저장용량_관제_과제.md 8-2).
@@ -24,9 +25,9 @@ public final class StorageAlarm {
 
     public enum Level { DANGER, WARN, UNKNOWN }
 
-    public enum Kind { DISK_FREE, DISK_DAYS, DISK_UNREADABLE, COLLECT_STOPPED, BACKUP_NONE, BACKUP_OLD, BACKUP_PLACE_UNREADABLE, RESTORE_FAILED, RESTORE_NOT_VERIFIED }
+    public enum Kind { DISK_FREE, DISK_DAYS, DISK_UNREADABLE, COLLECT_STOPPED, BACKUP_NONE, BACKUP_OLD, BACKUP_UNFINISHED, BACKUP_PLACE_UNREADABLE, RESTORE_FAILED, RESTORE_NOT_VERIFIED }
 
-    /** @param target 디스크 코드나 복사본 이름 @param value 남은 비율(%), 남은 날수, 지난 날수. 없으면 null */
+    /** @param target 디스크 코드, DB 이름, 폴더 이름이나 복사본 이름 @param value 남은 비율(%), 남은 날수, 지난 날수, 멈춘 파일 수. 없으면 null */
     public record Alarm(Kind kind, Level level, String target, Double value) {}
 
     /** 하루에 하나, 날짜 차례. 빠진 날은 줄이 없다 */
@@ -37,27 +38,27 @@ public final class StorageAlarm {
 
     public record Forecast(Guess guess, Long days, Long bytesPerDay, int dayCnt) {}
 
-    /** 예측에 필요한 기록: 이레에 걸친 닷새 이상 */
-    static final int MIN_SPAN = 7, MIN_CNT = 5;
+    /** 예측에 쓰는 기록: 최근 14일 가운데 이레에 걸친 닷새 이상. 마지막 기록이 사흘 넘게 지났으면 쓰지 않는다. 재기 전에 정한 값이고 결과를 보고 바꾸지 않는다 */
+    static final int WINDOW = 14, MIN_SPAN = 7, MIN_CNT = 5, MAX_GAP = 3;
 
     /**
-     * 지금처럼 늘면 며칠 뒤 가득 차나. 처음과 끝의 차이를 지난 날수로 나누므로 빠진 날을 0으로 보지 않는다.
-     * 늘어난 양의 절반 넘게가 한 번에 몰렸으면(가져오기, 색인 다시 만들기) 날마다 그만큼 는다고 볼 수 없어 날짜를 말하지 않는다.
+     * 지금처럼 늘면 며칠 뒤 가득 차나. 지난 날수로 나누므로 빠진 날을 0으로 보지 않는다. 두 주의 속도와 마지막 이레의 속도 가운데 빠른 쪽으로 말한다: 요즘 빨라졌는데 긴 평균으로 날짜를 늦추지 않게.
+     * 늘어난 양의 절반 넘게가 한 번에 몰렸으면(가져오기, 색인 다시 만들기) 날마다 그만큼 는다고 볼 수 없어 날짜를 말하지 않는다. 경보도 아니고 화면이 글로 알린다.
      */
-    public static Forecast forecast(List<Day> days, long freeBytes) {
-        List<Day> d = days.stream().sorted(Comparator.comparing(Day::date)).toList();
-        long span = d.isEmpty() ? 0 : ChronoUnit.DAYS.between(d.getFirst().date(), d.getLast().date());
-        if (d.size() < MIN_CNT || span < MIN_SPAN) return new Forecast(Guess.NO_DATA, null, null, d.size());
+    public static Forecast forecast(List<Day> days, long freeBytes, LocalDate today) {
+        List<Day> d = days.stream().filter(x -> !x.date().isAfter(today) && x.date().isAfter(today.minusDays(WINDOW + 1L))).sorted(Comparator.comparing(Day::date)).toList();
+        if (d.size() < MIN_CNT || between(d.getFirst(), d.getLast()) < MIN_SPAN || ChronoUnit.DAYS.between(d.getLast().date(), today) > MAX_GAP) return new Forecast(Guess.NO_DATA, null, null, d.size());
         long grown = d.getLast().usedBytes() - d.getFirst().usedBytes();
-        if (grown <= 0) return new Forecast(Guess.NOT_GROWING, null, null, d.size());
-        for (int i = 1; i < d.size(); i++) {
-            long gap = ChronoUnit.DAYS.between(d.get(i - 1).date(), d.get(i).date());
-            double perDay = (d.get(i).usedBytes() - d.get(i - 1).usedBytes()) / (double) gap;
-            if (perDay * 2 > grown) return new Forecast(Guess.JUMP, null, null, d.size());
-        }
-        double perDay = grown / (double) span;
+        for (int i = 1; grown > 0 && i < d.size(); i++) if (speed(d.get(i - 1), d.get(i)) * 2 > grown) return new Forecast(Guess.JUMP, null, null, d.size());
+        Day week = d.stream().filter(x -> between(x, d.getLast()) >= MIN_SPAN).reduce((a, b) -> b).orElseThrow();
+        double perDay = Math.max(speed(d.getFirst(), d.getLast()), speed(week, d.getLast()));
+        if (perDay <= 0) return new Forecast(Guess.NOT_GROWING, null, null, d.size());
         return new Forecast(Guess.DAYS, (long) Math.floor(freeBytes / perDay), Math.round(perDay), d.size());
     }
+
+    private static long between(Day a, Day b) { return ChronoUnit.DAYS.between(a.date(), b.date()); }
+
+    private static double speed(Day a, Day b) { return (b.usedBytes() - a.usedBytes()) / (double) between(a, b); }
 
     /** 디스크마다 따로 본다. 둘을 더하거나 평균 내지 않는다 */
     public static List<Alarm> disk(String code, Long totalBytes, Long freeBytes, Forecast f, Limits l) {
@@ -74,36 +75,44 @@ public final class StorageAlarm {
         else if (warn != null && v <= warn) out.add(new Alarm(k, Level.WARN, target, v));
     }
 
-    /** 수집이 멈췄으면 그 안의 값으로는 아무것도 판정하지 않는다. 옛 값의 "정상"이 멈춤을 가리지 않게 */
-    public static List<Alarm> outside(StorageOutside.View v, LocalDateTime now, Limits l) {
+    /**
+     * @param expectedDbs 복사본이 있어야 하는 DB. 하나도 없는 DB는 여기에 적혀 있어야만 알 수 있다
+     * 수집이 멈췄으면 그 안의 값으로는 아무것도 판정하지 않는다. 옛 값의 "정상"이 멈춤을 가리지 않게
+     */
+    public static List<Alarm> outside(StorageOutside.View v, List<String> expectedDbs, LocalDateTime now, Limits l) {
         if (v.state() == StorageOutside.State.OFF) return List.of();
         if (v.state() != StorageOutside.State.OK) return List.of(new Alarm(Kind.COLLECT_STOPPED, Level.UNKNOWN, null, v.collectedAt() == null ? null : (double) ChronoUnit.DAYS.between(v.collectedAt(), now)));
         List<Alarm> out = new ArrayList<>();
         if (v.disks() == null) out.add(new Alarm(Kind.DISK_UNREADABLE, Level.UNKNOWN, null, null));
         else v.disks().forEach(d -> out.addAll(disk(d.code(), d.totalBytes(), d.freeBytes(), null, l)));
-        out.addAll(backup(v.places(), v.copies(), now, l));
+        out.addAll(backup(v.places(), v.copies(), expectedDbs, now, l));
         return out;
     }
 
-    /** 복사본마다 복원 시험을 본다: 다른 복사본의 통과가 실패를 가리지 않는다. 폴더를 볼 수 없으면 "없음"이라고 하지 않는다 */
-    static List<Alarm> backup(List<StorageOutside.Place> places, List<StorageOutside.Copy> copies, LocalDateTime now, Limits l) {
-        if (places == null || copies == null) return List.of(new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, null, null));
+    /**
+     * DB마다 따로 본다: 한 DB의 새 복사본이 다른 DB의 오래된 것을 가리지 않는다. 복원해 보지 않은 것은 DB마다 가장 새 복사본만, 실패는 모든 복사본에서 알린다.
+     * 폴더를 하나라도 볼 수 없으면 거기에 복사본이 있을 수 있으므로 "없음"과 "오래됨"을 말하지 않는다.
+     */
+    static List<Alarm> backup(List<StorageOutside.Place> places, List<StorageOutside.Copy> copies, List<String> expectedDbs, LocalDateTime now, Limits l) {
+        if (places == null || copies == null || places.isEmpty()) return List.of(new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, null, null));
         List<Alarm> out = new ArrayList<>();
         places.stream().filter(p -> !p.available()).forEach(p -> out.add(new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, p.name(), null)));
-        boolean allSeen = out.isEmpty() && !places.isEmpty();
-        if (copies.isEmpty()) {
-            if (allSeen) out.add(new Alarm(Kind.BACKUP_NONE, Level.DANGER, null, null));
-            else if (places.isEmpty()) out.add(new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, null, null));
-            return out;
-        }
-        LocalDateTime last = copies.stream().map(StorageOutside.Copy::copiedAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElseThrow();
-        // 볼 수 없는 폴더에 더 새 복사본이 있을 수 있으므로, 다 보았을 때만 오래됐다고 말한다
-        if (allSeen && l.backupAge() != null && !last.plus(l.backupAge()).isAfter(now)) out.add(new Alarm(Kind.BACKUP_OLD, Level.WARN, null, (double) ChronoUnit.DAYS.between(last, now)));
-        for (StorageOutside.Copy c : copies) switch (c.restoreResult()) {
-            case "PASSED" -> { }
-            case "NOT_VERIFIED" -> out.add(new Alarm(Kind.RESTORE_NOT_VERIFIED, Level.WARN, c.name(), null));
-            default -> out.add(new Alarm(Kind.RESTORE_FAILED, Level.DANGER, c.name(), null));   // FAILED, UNREADABLE
-        }
+        boolean allSeen = out.isEmpty();
+        places.stream().filter(p -> p.unfinishedCnt() > 0).forEach(p -> out.add(new Alarm(Kind.BACKUP_UNFINISHED, Level.WARN, p.name(), (double) p.unfinishedCnt())));
+        if (allSeen && copies.isEmpty() && expectedDbs.isEmpty()) out.add(new Alarm(Kind.BACKUP_NONE, Level.DANGER, null, null));
+        Map<String, List<StorageOutside.Copy>> byDb = new TreeMap<>();
+        expectedDbs.forEach(db -> byDb.put(db, new ArrayList<>()));
+        copies.forEach(c -> byDb.computeIfAbsent(c.db(), k -> new ArrayList<>()).add(c));
+        byDb.forEach((db, mine) -> {
+            if (mine.isEmpty()) {
+                if (allSeen) out.add(new Alarm(Kind.BACKUP_NONE, Level.DANGER, db, null));
+                return;
+            }
+            StorageOutside.Copy last = mine.stream().max(Comparator.comparing(StorageOutside.Copy::copiedAt)).orElseThrow();
+            if (allSeen && l.backupAge() != null && !last.copiedAt().plus(l.backupAge()).isAfter(now)) out.add(new Alarm(Kind.BACKUP_OLD, Level.WARN, db, (double) ChronoUnit.DAYS.between(last.copiedAt(), now)));
+            if ("NOT_VERIFIED".equals(last.restoreResult())) out.add(new Alarm(Kind.RESTORE_NOT_VERIFIED, Level.WARN, last.name(), null));
+            mine.stream().filter(c -> List.of("FAILED", "UNREADABLE").contains(c.restoreResult())).forEach(c -> out.add(new Alarm(Kind.RESTORE_FAILED, Level.DANGER, c.name(), null)));
+        });
         return out;
     }
 }

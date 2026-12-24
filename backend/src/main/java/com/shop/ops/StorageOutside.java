@@ -33,7 +33,7 @@ public class StorageOutside {
     private static final Logger log = LoggerFactory.getLogger(StorageOutside.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final long MAX_BYTES = 1_000_000;
-    private static final int VERSION = 1, MAX_ITEMS = 50;
+    private static final int VERSION = 1, MAX_ITEMS = 1000;   // 날마다 복사해도 몇 해치. 파일 크기 한도가 먼저 막는다
     /** 수집은 1시간마다. 세 번을 거르면 멈춘 것으로 본다 */
     static final Duration OLD = Duration.ofHours(3);
 
@@ -50,11 +50,12 @@ public class StorageOutside {
     public record Place(String name, boolean available, int unfinishedCnt) {}
 
     /**
+     * @param db 어느 DB의 복사본인가. 백업의 나이와 없음은 DB마다 따로 본다
      * @param kind VOLUME_COPY, DUMP. 방법이 달라 크기를 서로 견주지 않는다
      * @param restoreResult PASSED, FAILED, NOT_VERIFIED(복원해 보지 않음), UNREADABLE. PASSED는 켜지고 표가 읽히고 외래 키가 맞았다는 뜻이다
      * @param ledgerMismatchRows 그 자료의 재고와 원장이 다른 행. 복원의 성패가 아니다. 재지 않았으면 null
      */
-    public record Copy(String name, String place, String kind, LocalDateTime copiedAt, long bytes, boolean checksumSaved, String restoreResult, LocalDateTime restoreTestedAt, Long ledgerMismatchRows) {}
+    public record Copy(String name, String db, String place, String kind, LocalDateTime copiedAt, long bytes, boolean checksumSaved, String restoreResult, LocalDateTime restoreTestedAt, Long ledgerMismatchRows) {}
 
     /** 값은 collectedAt의 것이다. disks, docker, places가 null이면 이번에 재지 못한 것이고 비었다는 뜻이 아니다 */
     public record View(State state, LocalDateTime collectedAt, List<Disk> disks, List<Docker> docker, List<Place> places, List<Copy> copies) {
@@ -95,7 +96,7 @@ public class StorageOutside {
             List<Place> places = known ? list(b, "places", p -> new Place(name(p, "name"), bool(p, "available"), (int) size(p, "unfinishedCnt"))) : null;
             List<Copy> copies = known ? list(b, "copies", c -> {
                 JsonNode r = c.path("restore");
-                return new Copy(name(c, "name"), name(c, "place"), code(c, "kind", "VOLUME_COPY|DUMP"), must(time(c, "copiedAt")), size(c, "bytes"), bool(c, "checksumSaved"),
+                return new Copy(name(c, "name"), name(c, "db"), name(c, "place"), code(c, "kind", "VOLUME_COPY|DUMP"), must(time(c, "copiedAt")), size(c, "bytes"), bool(c, "checksumSaved"),
                         code(r, "result", "PASSED|FAILED|NOT_VERIFIED|UNREADABLE"), time(r, "testedAt"), r.path("ledgerMismatchRows").isIntegralNumber() ? r.path("ledgerMismatchRows").asLong() : null);
             }) : null;
             return new View(at.plus(OLD).isBefore(now) ? State.OUTDATED : State.OK, at, disks, docker, places, copies);

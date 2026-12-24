@@ -44,8 +44,11 @@ class StorageTest {
              "disks":[{"code":"INTERNAL","available":true,"totalBytes":1000,"freeBytes":500},{"code":"EXTERNAL","available":true,"totalBytes":1000,"freeBytes":50}],
              "docker":[{"type":"VOLUMES","count":25,"bytes":40800,"reclaimableBytes":2800}],
              "backup":{"version":1,"places":[{"name":"db_archive","available":true,"unfinishedCnt":0}],
-              "copies":[{"name":"shop-scale_2026-12-24","place":"db_archive","kind":"VOLUME_COPY","copiedAt":"2026-12-24T20:00:00+09:00","bytes":44300,"checksumSaved":true,"restore":{"result":"PASSED","testedAt":"2026-12-24T22:00:00+09:00","ledgerMismatchRows":0}},
-                        {"name":"perf5","place":"db_archive","kind":"DUMP","copiedAt":"2026-12-24T21:00:00+09:00","bytes":300,"checksumSaved":false,"restore":{"result":"NOT_VERIFIED"}}]}}""";
+              "copies":[{"name":"shop-scale_2026-12-24","db":"shop-scale","place":"db_archive","kind":"VOLUME_COPY","copiedAt":"2026-12-24T20:00:00+09:00","bytes":44300,"checksumSaved":true,"restore":{"result":"PASSED","testedAt":"2026-12-24T22:00:00+09:00","ledgerMismatchRows":0}},
+                        {"name":"perf5","db":"perf5-work","place":"db_archive","kind":"DUMP","copiedAt":"2026-12-24T21:00:00+09:00","bytes":300,"checksumSaved":false,"restore":{"result":"NOT_VERIFIED"}}]}}""";
+
+    /** days(…)의 마지막 날(12-08)과 같은 날 */
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 8);
 
     @TempDir Path dir;
 
@@ -53,7 +56,7 @@ class StorageTest {
 
     private static StorageOutside.View parse(String s) { return new StorageOutside("", CLOCK).parse(s); }
 
-    private static List<Alarm> alarms(String s) { return StorageAlarm.outside(parse(s), NOW, L); }
+    private static List<Alarm> alarms(String s) { return StorageAlarm.outside(parse(s), List.of(), NOW, L); }
 
     @Test
     @DisplayName("S1 남은 비율: 기준보다 많으면 없음, 같거나 적으면 경보. 기준을 정하지 않았으면 판정하지 않는다")
@@ -77,16 +80,16 @@ class StorageTest {
     @Test
     @DisplayName("S4~S8 예측: 고르게 늘면 날수, 하루에 몰리면 급증, 며칠치뿐이면 자료 부족, 줄거나 그대로면 늘지 않음, 빠진 날은 0이 아니다")
     void forecast() {
-        var even = StorageAlarm.forecast(days(100, 110, 120, 130, 140, 150, 160, 170), 100);
+        var even = StorageAlarm.forecast(days(100, 110, 120, 130, 140, 150, 160, 170), 100, TODAY);
         assertThat(even).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 8));
         assertThat(StorageAlarm.disk("INTERNAL", 1000L, 500L, even, L)).containsExactly(new Alarm(Kind.DISK_DAYS, Level.WARN, "INTERNAL", 10.0));
-        assertThat(StorageAlarm.forecast(days(100, 100, 100, 500, 500, 500, 500, 500), 100).guess()).isEqualTo(Guess.JUMP);
-        assertThat(StorageAlarm.forecast(days(100), 100).guess()).isEqualTo(Guess.NO_DATA);
-        assertThat(StorageAlarm.forecast(days(100, 200), 100).guess()).isEqualTo(Guess.NO_DATA);
-        assertThat(StorageAlarm.forecast(List.of(), 100).guess()).isEqualTo(Guess.NO_DATA);
-        assertThat(StorageAlarm.forecast(days(100, 100, 100, 100, 100, 100, 100, 100), 100).guess()).isEqualTo(Guess.NOT_GROWING);
-        assertThat(StorageAlarm.forecast(days(200, 190, 180, 170, 160, 150, 140, 130), 100)).isEqualTo(new StorageAlarm.Forecast(Guess.NOT_GROWING, null, null, 8));
-        assertThat(StorageAlarm.forecast(days(100, 110, -1, -1, 140, 150, 160, 170), 100)).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 6));
+        assertThat(StorageAlarm.forecast(days(100, 100, 100, 500, 500, 500, 500, 500), 100, TODAY).guess()).isEqualTo(Guess.JUMP);
+        assertThat(StorageAlarm.forecast(days(100), 100, TODAY).guess()).isEqualTo(Guess.NO_DATA);
+        assertThat(StorageAlarm.forecast(days(100, 200), 100, TODAY).guess()).isEqualTo(Guess.NO_DATA);
+        assertThat(StorageAlarm.forecast(List.of(), 100, TODAY).guess()).isEqualTo(Guess.NO_DATA);
+        assertThat(StorageAlarm.forecast(days(100, 100, 100, 100, 100, 100, 100, 100), 100, TODAY).guess()).isEqualTo(Guess.NOT_GROWING);
+        assertThat(StorageAlarm.forecast(days(200, 190, 180, 170, 160, 150, 140, 130), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.NOT_GROWING, null, null, 8));
+        assertThat(StorageAlarm.forecast(days(100, 110, -1, -1, 140, 150, 160, 170), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 6));
     }
 
     @Test
@@ -94,7 +97,7 @@ class StorageTest {
     void backup() {
         assertThat(alarms(FILE)).extracting(Alarm::kind).contains(Kind.RESTORE_NOT_VERIFIED).doesNotContain(Kind.BACKUP_OLD, Kind.BACKUP_NONE, Kind.RESTORE_FAILED);
         String old = FILE.replace("2026-12-24T20", "2026-12-20T20").replace("2026-12-24T21", "2026-12-20T21");
-        assertThat(alarms(old)).filteredOn(a -> a.kind() == Kind.BACKUP_OLD).extracting(Alarm::value).containsExactly(4.0);
+        assertThat(alarms(old)).filteredOn(a -> a.kind() == Kind.BACKUP_OLD).extracting(Alarm::target).containsExactly("perf5-work", "shop-scale");
         for (String bad : List.of("FAILED", "UNREADABLE"))
             assertThat(alarms(FILE.replace("NOT_VERIFIED", bad))).contains(new Alarm(Kind.RESTORE_FAILED, Level.DANGER, "perf5", null));
         String away = old.replace("\"db_archive\",\"available\":true", "\"db_archive\",\"available\":false");
@@ -102,6 +105,33 @@ class StorageTest {
         String none = FILE.replaceFirst("(?s)\"copies\":\\[.*]}}$", "\"copies\":[]}}");
         assertThat(alarms(none)).extracting(Alarm::kind).contains(Kind.BACKUP_NONE);
         assertThat(alarms(none.replace("\"db_archive\",\"available\":true", "\"db_archive\",\"available\":false"))).extracting(Alarm::kind).contains(Kind.BACKUP_PLACE_UNREADABLE).doesNotContain(Kind.BACKUP_NONE);
+    }
+
+    @Test
+    @DisplayName("S7-1 요즘 빨라졌으면 긴 평균이 아니라 요즘 속도로, S7-2 기록이 끊겼으면 날짜를 말하지 않는다")
+    void recentSpeed() {
+        List<Day> d = new java.util.ArrayList<>();
+        LocalDate end = LocalDate.of(2026, 12, 24);
+        for (int i = 60; i >= 0; i--) d.add(new Day(end.minusDays(i), i >= 7 ? 1000 - i : 993 + (7 - i) * 10L));
+        assertThat(StorageAlarm.forecast(d, 100, end)).extracting(StorageAlarm.Forecast::guess, StorageAlarm.Forecast::days, StorageAlarm.Forecast::bytesPerDay).containsExactly(Guess.DAYS, 10L, 10L);
+        assertThat(StorageAlarm.forecast(d, 100, end.plusDays(3)).guess()).isEqualTo(Guess.DAYS);
+        assertThat(StorageAlarm.forecast(d, 100, end.plusDays(4)).guess()).isEqualTo(Guess.NO_DATA);
+        assertThat(StorageAlarm.forecast(d, 100, end.plusDays(10)).guess()).isEqualTo(Guess.NO_DATA);
+    }
+
+    private static StorageOutside.Copy copy(String db, int daysAgo, String restore) { return new StorageOutside.Copy(db + "_" + daysAgo, db, "p", "DUMP", NOW.minusDays(daysAgo), 1, true, restore, null, null); }
+
+    @Test
+    @DisplayName("S13-1~3 백업은 DB마다: 다른 DB의 새 복사본이 가리지 않고, 있어야 할 DB의 것이 없으면 알리고, 복원 안 해 본 것은 가장 새것만, 멈춘 복사도 알린다")
+    void backupByDb() {
+        var here = List.of(new StorageOutside.Place("p", true, 0));
+        var old = List.of(copy("a", 9, "PASSED"), copy("b", 0, "PASSED"));
+        assertThat(StorageAlarm.backup(here, old, List.of("a", "b"), NOW, L)).containsExactly(new Alarm(Kind.BACKUP_OLD, Level.WARN, "a", 9.0));
+        assertThat(StorageAlarm.backup(here, old, List.of("b", "c"), NOW, L)).contains(new Alarm(Kind.BACKUP_NONE, Level.DANGER, "c", null));
+        assertThat(StorageAlarm.backup(List.of(new StorageOutside.Place("p", false, 0)), old, List.of("c"), NOW, L)).extracting(Alarm::kind).containsExactly(Kind.BACKUP_PLACE_UNREADABLE);
+        assertThat(StorageAlarm.backup(here, List.of(copy("a", 0, "NOT_VERIFIED"), copy("a", 1, "NOT_VERIFIED"), copy("a", 2, "PASSED")), List.of(), NOW, L)).containsExactly(new Alarm(Kind.RESTORE_NOT_VERIFIED, Level.WARN, "a_0", null));
+        assertThat(StorageAlarm.backup(here, List.of(copy("a", 0, "PASSED"), copy("a", 5, "FAILED")), List.of(), NOW, L)).containsExactly(new Alarm(Kind.RESTORE_FAILED, Level.DANGER, "a_5", null));
+        assertThat(StorageAlarm.backup(List.of(new StorageOutside.Place("p", true, 2)), List.of(copy("a", 0, "PASSED")), List.of(), NOW, L)).containsExactly(new Alarm(Kind.BACKUP_UNFINISHED, Level.WARN, "p", 2.0));
     }
 
     @Test
@@ -159,7 +189,7 @@ class StorageTest {
             @Override public Clock withZone(ZoneId z) { return this; }
             @Override public Instant instant() { return at[0]; }
         };
-        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), moving, false);
+        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), moving, false, List.of("shop-mysql", " "));
         s.ready();
         assertThat((Map<String, Object>) s.view().get("database")).containsEntry("readAt", null).doesNotContainKey("total");
         verify(mapper, times(0)).findTableSizes();

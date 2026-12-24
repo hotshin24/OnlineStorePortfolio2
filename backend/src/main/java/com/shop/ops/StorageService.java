@@ -45,17 +45,20 @@ public class StorageService implements DisposableBean {
     private final StorageOutside outside;
     private final Clock clock;
     private final boolean enabled;
+    private final List<String> expectedDbs;
     private final List<Rule> rules = rules();
     private volatile Db db;
     private volatile LocalDateTime readAt, failedAt;
     private Thread thread;
 
-    public StorageService(OpsMapper mapper, OpsReader reader, StorageOutside outside, Clock clock, @Value("${SHOP_OPS_STORAGE_ENABLED:false}") boolean enabled) {
+    public StorageService(OpsMapper mapper, OpsReader reader, StorageOutside outside, Clock clock, @Value("${SHOP_OPS_STORAGE_ENABLED:false}") boolean enabled,
+                          @Value("${SHOP_OPS_BACKUP_DBS:}") List<String> expectedDbs) {
         this.mapper = mapper;
         this.reader = reader;
         this.outside = outside;
         this.clock = clock;
         this.enabled = enabled;
+        this.expectedDbs = expectedDbs.stream().map(String::strip).filter(x -> !x.isEmpty()).toList();
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -114,7 +117,8 @@ public class StorageService implements DisposableBean {
         m.put("database", database(now));
         StorageOutside.View out = outside.read();
         m.put("outside", out);
-        m.put("alarms", StorageAlarm.outside(out, now, StorageAlarm.Limits.UNDECIDED));
+        m.put("expectedBackupDbs", expectedDbs);
+        m.put("alarms", StorageAlarm.outside(out, expectedDbs, now, StorageAlarm.Limits.UNDECIDED));
         m.put("retention", retention());
         // 아직 정하지 않은 것. 화면은 "0"이나 "정상"이 아니라 까닭을 보인다
         m.put("undecided", List.of("DAILY_RECORD", "FILE_SIZES", "ALARM_LIMITS"));
