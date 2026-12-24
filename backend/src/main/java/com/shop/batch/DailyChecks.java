@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.ToLongFunction;
+import java.util.stream.Stream;
 
 /**
  * 매일 검증 공통 도우미 (구현 IM-250 A). 규칙은 도메인마다 규칙 이름 목록과 매퍼 SQL(위반 수 세기, 표본 키)로 둔다.
@@ -38,8 +39,10 @@ public class DailyChecks {
     private final BatchMapper batchMapper;
     private final BatchAlerts alerts;
     private final TransactionTemplate tx;
+    private final SumChecks sums;
 
-    public DailyChecks(BatchMapper batchMapper, BatchAlerts alerts, PlatformTransactionManager tm) {
+    public DailyChecks(BatchMapper batchMapper, BatchAlerts alerts, PlatformTransactionManager tm, SumChecks sums) {
+        this.sums = sums;
         this.batchMapper = batchMapper;
         this.alerts = alerts;
         this.tx = new TransactionTemplate(tm);
@@ -52,8 +55,14 @@ public class DailyChecks {
      */
     public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
                    BiFunction<String, Integer, List<String>> sample, OnViolation onViolation) {
+        return run(ctx, jobCd, label, rules, count, sample, onViolation, List.of());
+    }
+
+    /** @param sumRules 이어서 볼 합계 규칙 (STB-52). 위반을 기록하고 알리기만 하고 행에 표시하지 않는다 */
+    public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
+                   BiFunction<String, Integer, List<String>> sample, OnViolation onViolation, List<SumChecks.Rule> sumRules) {
         Map<String, Map<String, Object>> items = new LinkedHashMap<>();
-        for (String rule : rules) {
+        for (String rule : Stream.concat(rules.stream(), sumRules.stream().map(SumChecks.Rule::code)).toList()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("rule", rule);
             item.put("status", UNVERIFIED);
@@ -82,6 +91,16 @@ public class DailyChecks {
                     item.put("error", e.getClass().getSimpleName());
                     throw e;
                 }
+            });
+            ctx.each(sumRules, r -> "RULE:" + r.code(), rule -> {
+                Map<String, Object> item = items.get(rule.code());
+                long n = sums.check(ctx, rule, item);
+                if (n > 0) {
+                    violated.put(rule.code(), n);
+                    ctx.count("rules_violated");
+                    log.warn("{} 위반 {} {}건: {}", label, rule.code(), n, item.get("rows"));
+                }
+                return UNVERIFIED.equals(item.get("status")) ? Outcome.failed(UNVERIFIED) : Outcome.SUCCESS;
             });
         } finally {   // 도중에 멈춰도 이미 찾은 위반은 알린다
             items.values().stream().filter(i -> UNVERIFIED.equals(i.get("status"))).forEach(i -> ctx.count("rules_unverified"));

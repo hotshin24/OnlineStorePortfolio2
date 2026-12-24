@@ -174,6 +174,7 @@ shop:
       thread-name-prefix: batch-check-
       shutdown-wait: 40s              # 앱을 끌 때 도는 규칙을 기다리는 시간. 문장 제한 30초보다 길게
       run-limit: 50m                  # 이 시간이 지나면 새 규칙을 시작하지 않음
+      rule-limit: 5m                  # 나눠 읽는 합계 규칙 하나의 최대 시간 (STB-52). 넘으면 미검증
     schedule:
       ord-payment-expiry: PT5M        # 결제 기한 경과 주문 만료 (작업 목록 5분마다)
       pay-approval-inquiry: PT1M      # 결과 불명 승인 조회 (IM-74 A, 1분마다)

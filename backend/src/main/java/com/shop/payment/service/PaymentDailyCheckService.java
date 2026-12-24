@@ -5,6 +5,7 @@ import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
+import com.shop.batch.SumChecks;
 import com.shop.common.persistence.IdRow;
 import com.shop.payment.mapper.PaymentCheckMapper;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -46,7 +47,7 @@ public class PaymentDailyCheckService {
     @Scheduled(cron = "${shop.batch.schedule.pay-daily-check:0 30 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "결제 매일 검증", RULES, mapper::countCheck, mapper::check, this::flag));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "결제 매일 검증", RULES, mapper::countCheck, mapper::check, this::flag, SumChecks.PAYMENT));
     }
 
     /** 위반 행에 예외 수동 처리 표시. 표시한 행 수 */

@@ -10,6 +10,7 @@ import com.shop.batch.BatchScheduling;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
+import com.shop.batch.SumChecks;
 import com.shop.common.persistence.IdRow;
 import com.shop.inventory.domain.*;
 import com.shop.inventory.mapper.InventoryCheckMapper;
@@ -90,7 +91,7 @@ public class InventoryReconService {
     @BatchJob(JOB)
     public BatchRunRow recon() {
         return runner.runCheck(JOB, ctx -> {
-            checks.run(ctx, JOB, "재고 매일 검증", RULES, mapper::countCheck, mapper::check, this::mark);
+            checks.run(ctx, JOB, "재고 매일 검증", RULES, mapper::countCheck, mapper::check, this::mark, SumChecks.INVENTORY);
             reconcile(ctx);
         });
     }

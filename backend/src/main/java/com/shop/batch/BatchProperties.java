@@ -20,8 +20,10 @@ public record BatchProperties(String instanceName, String applicationVersion, in
     /**
      * @param threadNamePrefix 검증 스레드 이름의 앞머리
      * @param shutdownWait     앱을 끌 때 도는 검증을 기다리는 시간. 문장 제한(30초)보다 길게. 스프링의 종료 단계 시간과 더해지지 않는다
+     * @param ruleLimit        나눠 읽는 규칙 하나가 쓸 수 있는 시간. 넘으면 그 규칙은 미검증이다 (STB-52)
      * @param runLimit         이 시간이 지나면 새 규칙을 시작하지 않는다. 작업 행의 실행 한도 - 10분이 더 짧으면 그것을 쓴다
      */
-    public record Check(@DefaultValue("batch-check-") String threadNamePrefix, @DefaultValue("40s") Duration shutdownWait, @DefaultValue("50m") Duration runLimit) {
+    public record Check(@DefaultValue("batch-check-") String threadNamePrefix, @DefaultValue("40s") Duration shutdownWait, @DefaultValue("50m") Duration runLimit,
+                        @DefaultValue("5m") Duration ruleLimit) {
     }
 }
