@@ -103,6 +103,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>장부(매출 인식 원장, 월 집계, 원가, 운임 배분, 손실·조정, 지급 대장, 마감, 잔액, 부가세, 전기 자료)는 결산 확정 + 10년, 대사 자료(외부 자료, PG 건별·지급, 계좌 거래, 대사 실행, 차이 건)는 신고 기한 + 5년 뒤 배치가 지운다 (WC-49 A). 파티션은 없다 (MY-7 A).</li>'
          '<li>주문 상품·결제·운송장 같은 거래 행은 FK 없이 값으로 가리키고 매일 검증한다. 외부 업체·관리자·브랜드·제휴처와 정산 테이블끼리는 FK다 (WC-50 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('정산 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

@@ -1,0 +1,64 @@
+"""주문 10년 삭제를 실제 MySQL에서 테스트 데이터의 모든 주문으로 돌린다 (Docker 차례 안에서, 약 1분).
+① 주문마다 하나만 지우고 되돌림: 오류 없이 DELETED 또는 REFERENCED ② 번호 순·거꾸로 모두 지움: 남은 주문이 0이고, 값으로 가리키는 표(REFS)에 끊긴 참조가 없음
+③ 단계를 하나씩 뺀 프로시저로 ②를 다시 하면 오류나 끊긴 참조가 나옴 (이 시험이 단계를 정말 보는지)
+사용: python3 tools/pdfgen/ddl/next/test_purge_db.py"""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
+import purge as P, verify as V, verify_next as VN
+fail = 0
+def say(n, ok, more=''):
+    global fail; fail += not ok; print('○' if ok else '×', n, '' if ok else f'→ {str(more)[:600]}', flush=True)
+TMP = 'DROP TEMPORARY TABLE IF EXISTS TMP_ORD10_SHIPMENT; CREATE TEMPORARY TABLE TMP_ORD10_SHIPMENT (SHIPMENT_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;'
+# 알림 발송이 주문을 가리키면 건너뛰므로 먼저 지운다 (보관 기한이 더 짧아 실제로도 먼저 지워진다)
+CLEAN = 'SET FOREIGN_KEY_CHECKS=0; DELETE FROM SYS_NOTIFICATION_SEND WHERE ORDER_ID IS NOT NULL; SET FOREIGN_KEY_CHECKS=1;'
+def dangling():
+    q = []
+    for c, p in P.REFS:
+        if not c.startswith('DLV_'): continue   # 마케팅 표는 합칠 때 칸 이름과 함께 더한다
+        k = {'ORD_ORDER': 'ORDER_ID', 'CLM_CLAIM': 'CLAIM_ID', 'CLM_CLAIM_ITEM': 'CLAIM_ITEM_ID'}[p]
+        q.append(f"SELECT CONCAT('끊긴 참조 {c}.{k} ', COUNT(*)) FROM {c} x WHERE NOT EXISTS (SELECT 1 FROM {p} y WHERE y.{k} = x.{k}) HAVING COUNT(*) > 0;")
+    return ''.join(q)
+def sweep(m, ids, twice=True):
+    s = 'SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + ''.join(f"CALL ORD_TEN_YEAR_PURGE_ONE({i}, @r, @n);" for i in (ids + ids if twice else ids))
+    o, e = m.run(s + "SELECT CONCAT('남은 주문 ', COUNT(*)) FROM ORD_ORDER;" + dangling() + 'ROLLBACK;'); return o.strip().split('\n'), e
+def install(m, steps):
+    _o, e = m.run(f'SET NAMES utf8mb4;\nDROP PROCEDURE {P.PROC};\nDELIMITER $$\n{P.assemble(steps)}DELIMITER ;\n'); return e
+m = V.start()
+try:
+    er = [(os.path.basename(f), x) for f in VN.vfiles() for x in m.run(open(f, encoding='utf-8').read())[1][:2]]; say('V 파일 전부 오류 0', not er, er)
+    e = m.run(open(os.path.join(P.N.ROOT, 'backend/src/test/resources/db/testdata/afterMigrate.sql'), encoding='utf-8').read())[1]; say('테스트 데이터 오류 0', not e, e[:2])
+    ids = [int(x) for x in m.run('SELECT ORDER_ID FROM ORD_ORDER ORDER BY 1;')[0].split()]; print('   테스트 주문', len(ids))
+    for i in ids:
+        o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + f'CALL ORD_TEN_YEAR_PURGE_ONE({i}, @r, @n); SELECT @r;' + dangling() + 'ROLLBACK;')
+        say(f'주문 {i} 하나만: {o.strip()}', not e and o.strip() in ('DELETED', 'REFERENCED'), (o, e))
+    for nm, x in (('번호 순', ids), ('거꾸로', ids[::-1])):
+        o, e = sweep(m, x); say(f'{nm}으로 모두 지움', not e and o == ['남은 주문 0'], (o, e))
+    # 다른 주문의 회수 상품이 주문 1의 회수 상품을 가리키면 주문 1은 건너뛰어야 한다. 테스트 데이터에는 이런 행이 없어 여기서 만든다
+    CROSSED = "UPDATE DLV_PICKUP_REQUEST SET ORDER_ID = 2 WHERE PICKUP_REQUEST_ID = 2; UPDATE DLV_PICKUP_REQUEST_ITEM SET ORIGIN_PICKUP_REQUEST_ITEM_ID = 1 WHERE PICKUP_REQUEST_ITEM_ID = 2;"
+    def crossed():
+        o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + CROSSED + 'CALL ORD_TEN_YEAR_PURGE_ONE(1, @r, @n); SELECT @r; ROLLBACK;'); return o.strip(), e
+    r = crossed(); say('다른 주문의 회수가 가리키면 주문 1을 건너뜀', r == ('REFERENCED', []), r)
+    for i, st in enumerate(P.STEPS):
+        e0 = install(m, P.STEPS[:i] + P.STEPS[i + 1:]); r = [sweep(m, x, False) for x in (ids, ids[::-1])]
+        say(f'단계 "{st[0]}"를 빼면 탈이 남', not e0 and (any(e or len(o) > 1 for o, e in r) or crossed() != ('REFERENCED', [])), (e0, r))
+    install(m, P.STEPS)
+    # V52: 합친 접수의 개인정보, 취소된 회수 요청
+    N = [0]
+    def job(cd):
+        N[0] += 1; o0 = m.run(f"SELECT MIN(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = '{cd}' AND r.CREATED_AT > NOW(6) - INTERVAL 1 HOUR;")[0].strip()
+        o, e = m.run(f"SET NAMES utf8mb4; CALL {cd}_RUN(" + ("'SCHEDULED', NULL, CURDATE(), NULL" if o0 in ('', 'NULL') else f"'RERUN', 7, CURDATE(), {o0}") + ');')
+        r = m.run(f"SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = '{cd}' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
+        return r, e
+    due = lambda i: f"UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY, PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE ORDER_ID = {i};"
+    _o, e = m.run('UPDATE DLV_PICKUP_REQUEST SET ORDER_ID = 2, CURRENT_PICKUP_ID = 1 WHERE PICKUP_REQUEST_ID = 2;' + due(1)); say('합친 접수 준비', not e, e)
+    left = "SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT('요청', PICKUP_REQUEST_ID) x FROM DLV_PICKUP_REQUEST WHERE SENDER_NM IS NOT NULL OR DETAIL_ADDRESS_ENC IS NOT NULL OR SENDER_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR PII_PURGED_AT IS NULL UNION ALL SELECT CONCAT('접수', PICKUP_ID) FROM DLV_PICKUP WHERE SENDER_NM IS NOT NULL OR PICKUP_REQUEST_ENC IS NOT NULL OR PII_PURGED_AT IS NULL) t;"
+    r = job('ORD_PII_PURGE'); o = m.run('SET NAMES utf8mb4;' + left)[0].strip(); say('주문 1의 날: 요청 1만 비우고 합친 접수 1은 기다림', not r[1] and r[0].startswith('SUCCEEDED') and o == '요청2,접수1,접수2,접수3', (r, o))
+    m.run(due(2)); r = job('ORD_PII_PURGE'); o = m.run('SET NAMES utf8mb4;' + left)[0].strip(); say('마지막 주문 2의 날: 접수까지 모두 비움', not r[1] and r[0].startswith('SUCCEEDED') and o == 'NULL', (r, o))
+    cp = lambda i, at, pk: (f"DROP TEMPORARY TABLE IF EXISTS T1; CREATE TEMPORARY TABLE T1 SELECT * FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = 1; UPDATE T1 SET PICKUP_REQUEST_ID = {i}, PICKUP_REQUEST_KEY_VAL = 'T:{i}', PICKUP_REQUEST_STATUS_CD = 'CANCELED',"
+        f" PICKUP_REQUEST_CANCEL_REASON_CD = 'CLAIM_WITHDRAWN', STATUS_CHANGED_AT = {at}, CURRENT_PICKUP_ID = {pk}; INSERT INTO DLV_PICKUP_REQUEST SELECT * FROM T1;"
+        f"INSERT INTO DLV_PICKUP_STATUS_HIST (PICKUP_REQUEST_ID, TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, AFTER_STATUS_CD, PICKUP_STATUS_CHANGE_REASON_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ({i}, 0, 'CREATED', 'PICKUP_READY', 'PICKUP_REQUEST_CREATED', NOW(6), 'SYSTEM', 't');")
+    _o, e = m.run(cp(91, 'CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND', 'NULL') + cp(92, 'CURDATE() - INTERVAL 5 YEAR', 'NULL') + cp(93, 'CURDATE() - INTERVAL 6 YEAR', '1')); say('취소된 요청 준비', not e, e)
+    r = job('DLV_CANCELED_REQUEST_PURGE'); o = m.run('SELECT GROUP_CONCAT(PICKUP_REQUEST_ID ORDER BY 1) FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID > 90;')[0].strip()
+    say('5년 지난 것만 지우고, 딱 5년과 접수가 있는 것은 남김', not r[1] and '"deletedPickupRequests": 1' in r[0] and o == '92,93', (r, o))
+finally: V.stop() if hasattr(V, 'stop') else os.system(f'docker rm -fv {V.NAME} >/dev/null 2>&1')
+print('실패', fail); sys.exit(1 if fail else 0)

@@ -34,13 +34,14 @@ PII_TABLES = [t['t'] for t in ORDER if t['pii']]
 MBR_REUSE = {'PAYMENT_METHOD_CD': 'PAYMENT_METHOD', 'AFFECTED_PAYMENT_METHOD_CD': 'PAYMENT_METHOD',  # 회원 C-225 B
              'CARD_COMPANY_CD': 'CARD_COMPANY', 'CARD_ACQUIRER_CD': 'CARD_COMPANY', 'MOBILE_CARRIER_CD': 'MOBILE_CARRIER'}  # 답 2 A
 DLV_REUSE = {'API_CALL_RESULT_CD': 'API_CALL_RESULT', 'SIGNATURE_VERIFICATION_RESULT_CD': 'SIGNATURE_VERIFICATION_RESULT'}  # 답 3 A
+DLV_ONLY = {('API_CALL_RESULT', 'IN_PROGRESS')}  # 배송 연동 로그만 쓰는 값 (배송 DC-264 A). 결제 CHECK에는 없다
 DLV_ADD = {('SIGNATURE_VERIFICATION_RESULT', 'PENDING')}  # 배송 그룹에 결제가 더하는 공통 값 (결제 블록에서 번호)
 PAY_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in MBR_REUSE}  # 결제 안 재사용 (다른 이름 컬럼이 같은 값 목록)
 GROUP_NAME = {'PAYMENT_AUTHENTICATION_METHOD_CD': 'PAYMENT_AUTHENTICATION_METHOD'}  # 답 2 A: 회원 본인인증 수단 그룹과 뜻이 다름
 GROUP_NAME.update({'MANUAL_CHECK_REASON_CD': 'PAYMENT_MANUAL_CHECK_REASON', 'ROUTING_SCOPE_CD': 'PG_ROUTING_SCOPE', 'SETTLEMENT_METHOD_CD': 'PG_SETTLEMENT_METHOD', 'LAST_FAILURE_STAGE_CD': 'WEBHOOK_FAILURE_STAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in DLV_REUSE.items():
-    assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == list(DLV[g]['codes']), (c, g)
+    assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == [v for v in DLV[g]['codes'] if (g, v) not in DLV_ONLY], (c, g)
 for c, s in PAY_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 assert not (set(v[0] for v in CODES[PII_COL]) & (set(MBR[PII_GROUP]['codes']) | set(ORD_PII)))
 
@@ -134,7 +135,7 @@ CONFIRM = [
  ('개인정보 보유 사유 값', '결제 값 2개는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 결제 블록 끝에서 번호를 받았다 (답 4 A). 회원 공통코드 문서의 그룹 설명에 결제 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 결제 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 결제 도메인 결정(12개 분야, 컬럼 검토 PYC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-05 · 결제 도메인 결정(12개 분야, 컬럼 검토 PYC-n) 기준 · 테이블 구조는 공통코드 정의서(<code>운영기반_컬럼정의서_검토용.pdf</code>)에 있다 · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G) + len(PAY_LATE_GROUPS)}개 · 새 코드 값 {NV}개 (배송 그룹에 더한 값 {len(DLV_ADD)}개, 회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 {len(CODES[PII_COL])}개 포함) · '
         f'다른 그룹 재사용 컬럼 {len(MBR_REUSE) + len(DLV_REUSE) + len(PAY_SAME)}개 (회원 {len(MBR_REUSE)}, 배송 {len(DLV_REUSE)}, 결제 안 {len(PAY_SAME)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
@@ -196,3 +197,4 @@ json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0
            'col_codes': COLMAP},
           open(os.path.join(OUT, 'code_ids_pay.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + len(PAY_LATE_GROUPS), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

@@ -199,7 +199,7 @@ def shape_sql(tabs):
 def codes_sql(g, tabs, sqls, fname, bad):
     """지금 테이블 모양이 쓰는 공통코드 가운데 아직 없는 그룹·값·사용 칸만 INSERT"""
     import codes as C
-    C.FOLDER.clear(); C.FOLDER.update({t: g.folder[t] for t in tabs if t in g.folder and t not in g.p1})
+    C.FOLDER.clear(); C.FOLDER.update({t: {'cols': 'cmm'}.get(g.folder[t], g.folder[t]) for t in tabs if t in g.folder and t not in g.p1})
     base = {t: s for t, s in tabs.items() if not t.startswith('SYS_AI_')}   # AI 공통코드는 V29가 따로 만든다
     groups, cols, _G = C.collect(sql=shape_sql(base), later=sorted(set(C.FOLDER.values()) & set(C.LATER_DOMS)))
     grp, code, col, top = code_rows(sqls); q = C.q; by = f"'SYSTEM', 'FLYWAY:{fname.split('__')[0]}'"

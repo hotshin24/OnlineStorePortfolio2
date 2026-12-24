@@ -104,6 +104,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>외화 금액은 <code>DECIMAL(18,4)</code>에 통화 코드와 환율을 함께 둔다 (선행 3). 원화 단가는 소수 4자리 예외다.</li>'
          '<li>재고 입고 예정·상품 마스터·창고·외부 업체·관리자는 FK, 재고 원장 행은 값 참조다.</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('생산·소싱 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

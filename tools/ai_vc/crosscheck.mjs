@@ -27,6 +27,7 @@ const two = async (k, [a1, b1, a2, b2]) => same(k, [[n(q(k)[0].THIS_NET), n(q(k)
 const sum = async (f, t) => { const l = await g(`/api/admin/stats/sales?from=${f}&to=${t}`); return [l.reduce((x, y) => x + y.netSalesAmt, 0), l.reduce((x, y) => x + y.paidOrderCnt, 0), l]; };
 const none = (no) => async (k) => { same(k, [q(k)[0].STYLE_CNT], [(await styles(no)).length]); await code(k, null, `/api/products/${no}`, 404); };
 const X = {
+  "4-14": async (k) => { const s = await g("/api/admin/shipments/stall-counts"), r = q(k)[0]; same(k, [[r.cancelStalled, r.dispatchStalled, r.cutoffMissed]], [[s.cancelStalledCnt, s.dispatchStalledCnt, s.cutoffMissedCnt]]); },
   "4-10": async (k) => { const s = await g("/api/admin/orders/supply-deadlines?size=1"); same(k, [[q(k)[0].OVERDUE_CNT, q(k)[0].TODAY_CNT]], [[s.overdueCnt, s.dueTodayCnt]]); },
   "4-11": async () => { const t = await g("/api/admin/home/todo"); console.log("   4-11 답에 나와야 할 할 일", JSON.stringify(Object.fromEntries(Object.entries(t.counts).filter(([, v]) => v > 0)))); },
   "4-12": none("MW99FWZZ999"), "5-9": none("MW99FWZZ999"), "16-11": none("MW99FWZZ999"),
@@ -51,7 +52,7 @@ const X = {
   "16-13": async (k) => { const r = q(k)[0], x = (await styles("MW27SSKN001"))[0]; same(k, [r.REGISTRATION_STATUS_CD], [x?.REGISTRATION_STATUS_CD]); },
   "21-10": async (k) => { const m = await (await who("md.kim")).call("GET", "/api/admin/me"); same(k, [n(q(k)[0].IS_SUPER) > 0], [/SUPER_ADMIN|최고 관리자/.test(JSON.stringify(m))]); },
 };
-const NO_API = { "4-13": "거절 문구", "19-10": "거절 문구", "21-7": "설계 원문", "21-8": "설계 원문, 되묻기", "21-9": "설계 원문에 없는 번호", "21-11": "거절 문구", "1-7": "되묻기", "1-9": "AI 접수의 401(엔진 API)", "1-10": "거절 문구", "2-7": "되묻기", "2-8": "도구의 인자 거절",
+const NO_API = { "4-13": "거절 문구", "19-10": "거절 문구", "19-11": "확인하지 못한 검사를 말하는지 (toolcheck의 unverifiedCnt가 값을 봄)", "21-7": "설계 원문", "21-8": "설계 원문, 되묻기", "21-9": "설계 원문에 없는 번호", "21-11": "거절 문구", "1-7": "되묻기", "1-9": "AI 접수의 401(엔진 API)", "1-10": "거절 문구", "2-7": "되묻기", "2-8": "도구의 인자 거절",
   "2-9": "AI 접수의 401(엔진 API)", "2-10": "거절 문구", "5-8": "되묻기", "5-11": "거절 문구", "13-7": "권하지 않는지", "13-10": "거절 문구", "16-9": "shop-vc에 심은 문장 수", "16-12": "채점 도구가 이름 전부와 대조" };
 { const ids = JSON.parse(execFileSync("python3", ["-c", "import sys,json,re;print(json.dumps([f'{a}-{b}' for a,b in re.findall(r'^C\\((\\d+), (\\d+),',open(sys.argv[1],encoding='utf-8').read(),re.M)]))", path.join(H, "cases_ext.py")], { encoding: "utf8" })), miss = ids.filter((i) => !X[i] && !NO_API[i]), both = ids.filter((i) => X[i] && NO_API[i]);
   console.log(`더한 질문 ${ids.length}개: API와 비교 ${Object.keys(X).length}, 비교할 API 없음 ${Object.keys(NO_API).length}`); if (miss.length || both.length || Object.keys(X).length + Object.keys(NO_API).length !== ids.length) { console.log("정하지 않은 질문", miss, both); process.exit(1); } }

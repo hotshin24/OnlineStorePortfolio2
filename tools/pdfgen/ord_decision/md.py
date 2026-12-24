@@ -6,7 +6,7 @@ def inline(s):
     s = html.escape(s, quote=False)
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
-    return s
+    return s.replace('&lt;br&gt;', '<br>')  # 표 칸 안 줄바꿈은 원문의 <br> 그대로 줄바꿈으로
 
 def _cells(line):
     return [c.strip() for c in line.strip().strip('|').split('|')]

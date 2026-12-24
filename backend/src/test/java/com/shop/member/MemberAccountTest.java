@@ -233,6 +233,10 @@ class MemberAccountTest {
         for (Member m : List.of(a, b))
             assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"LOW_USAGE\"}").getResponse().getStatus()).isEqualTo(200);
 
+        // 동의 행의 요청 IP: a는 확정 때 비우고, 이미 탈퇴한 회원의 남은 값은 배치가 정리한다 (STB-70)
+        jdbc.update("UPDATE MBR_CONSENT SET REQUEST_IP = '203.0.113.7' WHERE MEMBER_ID = ?", a.id());
+        String evidence = "SELECT CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD FROM MBR_CONSENT WHERE MEMBER_ID = ? ORDER BY CONSENT_ID";
+        List<Map<String, Object>> evidenceBefore = jdbc.queryForList(evidence, a.id());
         jdbc.update("UPDATE MBR_MEMBER SET MANUAL_GRADE_YN = 'Y', MANUAL_GRADE_END_DT = '2099-01-01', MANUAL_GRADE_REASON_CN = '보상' WHERE MEMBER_ID = ?", a.id());
         clock.offset = Duration.ofDays(6);   // 예정 전: 대상 아님
         batch.confirmWithdrawals();
@@ -261,6 +265,15 @@ class MemberAccountTest {
         for (String t : List.of("MBR_MEMBER_DETAIL", "MBR_LOGIN_ACCOUNT", "MBR_DEVICE_SESSION", "MBR_MEMBER_GRADE_CHANGE_HIST"))
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + t + " WHERE MEMBER_ID = ?", Integer.class, a.id())).as(t).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ?", Integer.class, a.id())).isEqualTo(2);   // 동의 행은 남김
+        String open = "SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND (CURRENT_YN = 'Y' OR REQUEST_IP IS NOT NULL OR LAST_NOTICE_SENT_AT IS NOT NULL)";
+        assertThat(jdbc.queryForObject(open, Integer.class, a.id())).isZero();
+        assertThat(jdbc.queryForList(evidence, a.id())).isEqualTo(evidenceBefore);
+        jdbc.update("UPDATE MBR_CONSENT SET REQUEST_IP = '203.0.113.7' WHERE MEMBER_ID = ?", a.id());   // 예전에 확정된 회원처럼
+        clock.offset = Duration.ofDays(8).plusMinutes(1);   // 하루 한 번 작업이라 같은 날 두 번째 실행은 건너뛴다 (BT-14 A)
+        assertThat(batch.confirmWithdrawals().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        clock.offset = Duration.ofDays(7).plusMinutes(1);
+        assertThat(jdbc.queryForObject(open, Integer.class, a.id())).isZero();
+        assertThat(jdbc.queryForList(evidence, a.id())).isEqualTo(evidenceBefore);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", Integer.class, a.id())).isEqualTo(1);
         assertThat(statusHist(a.id())).containsExactly("->ACTIVE", "ACTIVE>WITHDRAWAL_PENDING", "WITHDRAWAL_PENDING>WITHDRAWN");
         // 알림: 대기 행 취소, 모든 행 수신처 해시 NULL (C-262)
