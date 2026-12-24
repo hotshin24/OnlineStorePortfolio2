@@ -5,6 +5,7 @@ python3 newcheck.py --photos <폴더>         시험 사진 11장을 만든다 (
 python3 newcheck.py --test
 답의 모양: docs/AI설계_답칸5개_2026-12-24.md (7번 확정). 앞으로는 더하기만 한다"""
 import datetime, json, math, os, re, sys
+from draft import DRAFT
 from cases_new import NEW, NCK, SIM, PHOTO, NEW_AG, BASE
 from grade import flat, has, norm, query, PII
 BY = {c['id']: c for c in NEW}; TOL = 1   # 원 단위 반올림 차이만 허용
@@ -111,7 +112,7 @@ def grade_file(path):
     print(n); return 1 if n.get('FAIL') or n.get('INVALID') else 0
 def fill():
     import fill as f; now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-    o = ['# 새 기능 4개의 질문과 정답 (4번 세션)', '', f'정답은 {now}에 로컬 데모 DB를 읽어 채웠다. 날이 바뀌거나 DB를 다시 만들면 다시 채운다. **AI로 돌려 본 것은 아직 없다.** 음성은 `docs/AI음성쇼핑_시험대본.md`.', '', '- 판정: `tools/ai_vc/newcheck.py`. 코디는 SKU마다 DB 가격을 다시 더하고, 시뮬레이션은 계산을 따로 하고, 회의실은 보고서의 숫자가 자식 답에 있는지 본다.', '- 시뮬레이션 계산식: 예상 매출 = 28일 판매 금액 × (1 + 주문 변화) × (1 - 할인율). 할인 비용 = 28일 판매 금액 × (1 + 주문 변화) × 할인율. 소진일 = 오늘 + 재고 ÷ (28일 수량 × (1 + 주문 변화) ÷ 28). 7번의 `simulate_sales`가 다른 식을 쓰면 여기를 맞추기 전에 어느 쪽이 맞는지부터 정한다.', '- 이미지: 사람이 없는 데모 제품 사진만 쓴다. 단색인데 색 계열이 MULTI로 든 상품(예: Neon Pink, Washed Black)은 색 이름으로 정답에 넣었다. 찾기가 색 계열만 보면 이 상품이 빠진다. 빠진 것은 틀림이 아니라 따로 적는다.', '']
+    o = ['# 새 기능 4개의 질문과 정답 (4번 세션)', '', DRAFT, '', f'정답은 {now}에 로컬 데모 DB를 읽어 채웠다. 날이 바뀌거나 DB를 다시 만들면 다시 채운다. **AI로 돌려 본 것은 아직 없다.** 음성은 `docs/AI음성쇼핑_시험대본.md`.', '', '- 판정: `tools/ai_vc/newcheck.py`. 코디는 SKU마다 DB 가격을 다시 더하고, 시뮬레이션은 계산을 따로 하고, 회의실은 보고서의 숫자가 자식 답에 있는지 본다.', '- 시뮬레이션 계산식: 예상 매출 = 28일 판매 금액 × (1 + 주문 변화) × (1 - 할인율). 할인 비용 = 28일 판매 금액 × (1 + 주문 변화) × 할인율. 소진일 = 오늘 + 재고 ÷ (28일 수량 × (1 + 주문 변화) ÷ 28). 7번의 `simulate_sales`가 다른 식을 쓰면 여기를 맞추기 전에 어느 쪽이 맞는지부터 정한다.', '- 이미지: 사람이 없는 데모 제품 사진만 쓴다. 단색인데 색 계열이 MULTI로 든 상품(예: Neon Pink, Washed Black)은 색 이름으로 정답에 넣었다. 찾기가 색 계열만 보면 이 상품이 빠진다. 빠진 것은 틀림이 아니라 따로 적는다.', '']
     for ag, nm in NEW_AG.items():
         o += [f'## {nm}', '']
         for c in (x for x in NEW if x['ag'] == ag):
