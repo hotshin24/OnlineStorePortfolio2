@@ -60,7 +60,7 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await expect(dock(page).getByRole("status").filter({ hasText: "검은" })).toBeVisible();
   await page.evaluate(() => (window as unknown as Win).say("검은색 코트 보여 줘"));
   await expect(dock(page).getByRole("article", { name: "AI answer" })).toContainText("No. 1");
-  expect(log.starts[0].body).toMatchObject({ agentCd: "VOICE_SHOPPER", question: "검은색 코트 보여 줘", context: { screenCd: "VOICE_LIST" } });
+  expect(log.starts[0].body).toMatchObject({ agentCd: "VOICE_SHOPPING", question: "검은색 코트 보여 줘", context: { screenCd: "VOICE_LIST" } });
   await expect(page.locator("article[data-ai-focus]").first()).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as Win).spoken)).toEqual(["검은색 코트를 찾았습니다."]);
 
@@ -75,18 +75,21 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   }).toBe(true);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/voice-${test.info().project.name}.png` });
 
-  steps[0] = ok({ text: "이 상품을 담을까요?", actions: [add] });
+  // 보고 있는 상품의 골라 둔 사이즈: 바로 담고 되돌리기 (AI-100 A)
+  steps[0] = ok({ text: "장바구니에 담았습니다.", actions: [add] });
   await say(page, "이거 담아 줘");
   const offer = dock(page).getByRole("group", { name: "Add to bag?" });
-  await expect(offer).toContainText("₩199,000");
-  expect(await bagQty(page)).toBe(0);
-  await offer.getByRole("button", { name: "Add to bag" }).click();
   await expect(dock(page).getByText(/Added Mock Wool Coat, Black, M × 1/)).toBeVisible();
   expect(await bagQty(page)).toBe(1);
   await dock(page).getByRole("button", { name: "Undo" }).click();
   expect(await bagQty(page)).toBe(0);
+  // 고객이 상품 쪽에서 직접 다른 것을 눌러 강조가 지워졌으면 확실하지 않으므로 단추로
+  await page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "Black", exact: true }).click();
   await say(page, "다시 담아 줘");
+  await expect(offer).toContainText("₩199,000");
+  expect(await bagQty(page)).toBe(0);
   await offer.getByRole("button", { name: "Add to bag" }).click();
+  await expect.poll(() => bagQty(page)).toBe(1);
 
   const quote = { paymentAmt: 202000, productTotalAmt: 199000, gradeDiscountAmt: 0, deliveryFeeAmt: 3000, appliedTermsVer: "2026-12-01", lines: [{ skuId: 11, qty: 1, productAmt: 199000 }] };
   const addr = { deliveryAddressId: 1, defaultYn: true, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };

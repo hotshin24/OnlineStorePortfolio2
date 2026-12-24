@@ -17,7 +17,7 @@ import { TurnState } from "./AiConversation";
 import styles from "./VoiceDock.module.css";
 
 // 음성 쇼핑 막대 (#9). 화면을 덮지 않아 도우미가 가리킨 상품이 보인다. 태그 트리: docs/AI설계_6번인계_음성화면_2026-12-24.md [사용자 확인 전]
-// 지키는 것: 마이크는 단추를 누를 때만 켜짐 · 막는 화면에서는 단추가 없음 · 담기는 고객이 단추를 눌러야 함(AI-100 답 전) · 주문과 결제는 이 막대에 없음
+// 지키는 것: 마이크는 단추를 누를 때만 켜짐 · 막는 화면에서는 단추가 없음 · 담기는 고객이 보고 있는 바로 그 사이즈만 바로, 나머지는 단추로(AI-100 A) · 주문과 결제는 이 막대에 없음
 const SILENCE_MS = 15_000, MAX_SPOKEN = 300;
 const ERRORS: Record<VoiceError, string> = {
   denied: "The microphone is blocked. You can allow it in your browser settings, or type below.",
@@ -67,6 +67,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const goingTo = useRef<string | null>(null);
+  const seen = useRef<number | null>(null);   // 마지막 질문을 할 때 화면에 골라져 있던 사이즈
   const last = c.turns[c.turns.length - 1];
 
   const micOff = useCallback(() => {
@@ -121,6 +122,18 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     [router],
   );
 
+  /** 담는 순간의 판매 가능과 한도를 다시 보고 담는다. 되돌리면 담기 전 수량으로 */
+  const add = useCallback(async (skuId: number, qty: number) => {
+    const now = await readSku(skuId), before = inBag(skuId);
+    const bad = addProblem(now, qty, before);
+    if (bad || addToBag(skuId, qty) === "full") {
+      setError(bad === "limit" ? "You've reached the limit for this item." : bad ? "That size isn't available." : "Your bag is full.");
+      return;
+    }
+    setAiFocus({ styleNo: now!.styleNo, skuId });
+    setDone({ text: `Added ${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} × ${qty} to your bag.`, undo: { skuId, qty: before } });
+  }, []);
+
   const perform = useCallback(
     async (actions: AiAction[]) => {
       for (const a of actions) {
@@ -135,6 +148,8 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
           const sku = await readSku(a.skuId);
           const bad = addProblem(sku, a.qty, inBag(a.skuId));
           if (bad) setError(bad === "limit" ? "You've reached the limit for this item." : "That size isn't available.");
+          // 확실할 때만 바로 담는다: 묻기 전에 이미 골라져 있던 사이즈이고, 그 상품 쪽을 보고 있음. 아니면 무엇을 담는지 보이고 단추로
+          else if (seen.current === a.skuId && window.location.pathname === `/products/${sku!.styleNo}`) await add(a.skuId, a.qty);
           else setOffer({ sku: sku!, qty: a.qty });
         } else if (a.type === "OPEN_BAG") go("/bag");
         else {
@@ -143,7 +158,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         }
       }
     },
-    [go],
+    [go, add],
   );
 
   // 끝난 답: 읽어 주고, 동작은 한 번만 (createActionGate)
@@ -187,6 +202,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     }
     setDone(null);
     setOffer(null);
+    seen.current = focus?.skuId ?? null;
     setAiFocus(null);
     const styleNo = /^\/products\/([A-Z0-9]+)$/.exec(path)?.[1];
     const context: AiContext = styleNo ? { screenCd: "VOICE_PRODUCT", targetNo: styleNo } : { screenCd: path === "/bag" ? "VOICE_BAG" : "VOICE_LIST" };
@@ -226,19 +242,6 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     });
   }
 
-  async function add() {
-    if (!offer) return;
-    const { skuId } = offer.sku, before = inBag(skuId);
-    const now = await readSku(skuId);   // 누른 순간의 판매 가능과 한도를 다시 본다
-    const bad = addProblem(now, offer.qty, before);
-    setOffer(null);
-    if (bad || addToBag(skuId, offer.qty) === "full") {
-      setError(bad === "limit" ? "You've reached the limit for this item." : bad ? "That size isn't available." : "Your bag is full.");
-      return;
-    }
-    setAiFocus({ styleNo: now!.styleNo, skuId });
-    setDone({ text: `Added ${now!.styleNm}, ${now!.colorDisplayNm}, ${now!.sizeCd} × ${offer.qty} to your bag.`, undo: { skuId, qty: before } });
-  }
   function undo(u: NonNullable<Done["undo"]>) {
     if (u.qty) setBagQty(u.skuId, u.qty);
     else removeFromBag(u.skuId);
@@ -316,7 +319,10 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
               {offer.sku.styleNm} · {offer.sku.colorDisplayNm} · Size {offer.sku.sizeCd} × {offer.qty}
               {offer.sku.salePriceAmt != null && ` · ${formatPrice(offer.sku.salePriceAmt * offer.qty)}`}
             </p>
-            <button type="button" className={styles.small} onClick={() => void add()}>
+            <button type="button" className={styles.small} onClick={() => {
+                setOffer(null);
+                void add(offer.sku.skuId, offer.qty);
+              }}>
               Add to bag
             </button>
             <button type="button" className={form.textLink} onClick={() => setOffer(null)}>
