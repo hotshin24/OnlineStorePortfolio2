@@ -74,6 +74,15 @@ class ErrorResponseTest {
     }
 
     @Test
+    @DisplayName("있는 주소에 받지 않는 메서드는 405와 Allow 머리글 (STB-41)")
+    void unsupportedMethodIs405() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/test/conflict"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Allow", org.hamcrest.Matchers.containsString("GET")))
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+    }
+
+    @Test
     @DisplayName("없는 주소는 404")
     void unknownPathIs404() throws Exception {
         mvc.perform(get("/no-such-path"))

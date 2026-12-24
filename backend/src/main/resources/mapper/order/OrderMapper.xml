@@ -486,7 +486,8 @@
          남은 수량 = 주문 − 취소 − 주문 원인 출고 요청 상품의 출고 합계(재발송 제외). 배송 완료는 필요한 수량이 모두 인도된 것이라(DC-50 A) 출고까지의 상태만 본다.
          차단 사유는 앞에서부터 하나. 조회·배치가 이 문장을 함께 쓴다 (구현 IM-606 A) -->
     <select id="findSupplyDeadlineItems" resultType="com.shop.order.domain.SupplyDeadlineItem">
-        SELECT t.*,
+        SELECT t.ORDER_ITEM_ID, t.ORDER_ID, t.ORDER_NO, t.ORDER_ITEM_NO, t.STYLE_NM, t.COLOR_DISPLAY_NM, t.SIZE_NM, t.SUPPLY_ACTION_DUE_DT,
+               t.ORDER_QTY, t.CANCELED_QTY, t.SHIPPED_QTY, t.SHIPMENT_REQUEST_ID, t.SHIPMENT_REQUEST_STATUS_CD, t.HOLD_REASON_CD,
                CASE WHEN t.SHIPMENT_REQUEST_ID IS NULL THEN 'NO_REQUEST'
                     WHEN t.WAREHOUSE_RELEASED_AT IS NULL AND t.CONTRACT_DOCUMENT_ISSUED_AT IS NULL THEN 'CONTRACT_NOT_ISSUED'
                     WHEN t.ACTIVE_HOLD_CNT &gt; 0 THEN 'REQUEST_HELD'

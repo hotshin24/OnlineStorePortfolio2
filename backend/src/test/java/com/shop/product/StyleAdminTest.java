@@ -402,6 +402,8 @@ class StyleAdminTest {
         assertThat(d.get("missing").toString()).contains("컬러 1개 이상", "제조자", "고시 항목");
         assertThat(d.get("priceReady")).isEqualTo(false);
         assertThat(d.get("inspectionRequestedBy")).isNull();
+        jdbc.update("UPDATE PRD_STYLE SET DISCOUNT_LIMIT_RT = 35 WHERE STYLE_ID = ?", c.styleId());
+        assertThat(((Number) ((Map<?, ?>) styles.detail(c.styleId()).get("style")).get("DISCOUNT_LIMIT_RT")).intValue()).isEqualTo(35);   // 가격 요청 화면의 할인 한도 (STB-39)
         assertThat(((Map<?, ?>) d.get("names")).get("BRAND_NM")).isNotNull();
     }
 

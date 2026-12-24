@@ -12,6 +12,7 @@ public enum ErrorCode {
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED),              // 토큰 없음·만료·서명 오류
     FORBIDDEN(HttpStatus.FORBIDDEN),                    // 다른 경로의 토큰(회원 토큰으로 관리자 경로 등)
     NOT_FOUND(HttpStatus.NOT_FOUND),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED),  // 있는 주소지만 그 HTTP 메서드는 받지 않음
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
     SALES_CHANNEL_REQUIRED(HttpStatus.BAD_REQUEST),     // 판매 채널 헤더 X-Sales-Channel 없음·잘못된 값 (IM-36 A)
 

@@ -98,6 +98,13 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "없는 주소입니다.");
     }
 
+    /** 있는 주소에 받지 않는 메서드: 405와 Allow 머리글 (RFC 9110, 전에는 처리하지 못한 오류 500, STB-41) */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public org.springframework.http.ResponseEntity<ProblemDetail> methodNotAllowed(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(e.getHeaders())
+                .body(problem(ErrorCode.METHOD_NOT_ALLOWED, "이 주소는 " + e.getMethod() + " 요청을 받지 않습니다."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ProblemDetail unexpected(Exception e) {
         log.error("처리하지 못한 오류", e);
