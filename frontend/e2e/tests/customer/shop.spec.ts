@@ -1,4 +1,4 @@
-import { test, expect } from "../../lib/fixtures";
+import { fakePostcode, jejuPostcode, test, expect } from "../../lib/fixtures";
 import { buyableSku, newMember, uniqueDetail } from "../../lib/member";
 import { seedBag, submitLogin } from "../../lib/ui";
 import { Admin } from "../../lib/admin";
@@ -79,6 +79,34 @@ test("체크아웃: 배송지(우편번호 찾기) → 결제 수단·동의 →
   } finally {
     await a.close();
   }
+});
+
+test("체크아웃: 제주 주소는 Continue에서 서버가 거절하고 주문이 생기지 않으며, 서울 주소로 바꾸면 이어 간다 (IM-993)", async ({ page }) => {
+  await jejuPostcode(page);
+  const m = await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/checkout");
+  await page.getByLabel("Recipient*").fill("테스트 받는 사람");
+  await page.getByLabel("Phone number*").fill("010-1234-5678");
+  await page.getByLabel("Street address*").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "테스트 주소 고르기" }).click();
+  await expect(page.getByLabel("Zip code*")).toHaveValue("63122");
+  await page.getByLabel("Apt, suite or floor*").fill(uniqueDetail());
+  const quoted = page.waitForResponse((r) => r.url().endsWith("/orders/quote") && !!r.request().postDataJSON().postalCode);
+  await page.getByRole("button", { name: "Continue" }).click();
+  const res = await quoted;
+  expect([res.status(), (await res.json()).code]).toEqual([409, "DELIVERY_AREA_NOT_SUPPORTED"]);
+  await expect(page.getByRole("alert").filter({ hasText: "We can't deliver to this address yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Pay now/ })).toHaveCount(0);
+  const orders = await page.request.get("/api/members/orders", { headers: { "X-Sales-Channel": "PC", Authorization: `Bearer ${m.token}` } });
+  expect(await orders.json()).toEqual([]);
+
+  // 우편번호 스크립트는 한 번 읽으면 남으므로 쪽을 다시 열어 서울 주소로
+  await fakePostcode(page);
+  await page.reload();
+  await fillAddress(page);
+  await expect(page.getByRole("button", { name: /Pay now/ })).toBeVisible();
 });
 
 test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목록의 Pay now로 다시 결제", async ({ page }) => {
