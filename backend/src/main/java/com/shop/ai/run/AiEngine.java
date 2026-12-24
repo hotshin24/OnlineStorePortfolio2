@@ -15,6 +15,7 @@ import com.shop.ai.model.AiModelSettings;
 import com.shop.ai.model.anthropic.AnthropicModelClient;
 import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiSubjects;
+import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiToolGate;
 import com.shop.common.code.PolicyKey;
 import com.shop.common.code.PolicyValues;
@@ -144,14 +145,14 @@ public class AiEngine implements DisposableBean {
     int closeExpired() throws Exception { return store.closeExpired(); }
 
     /** 접수 트랜잭션 안에서. 커밋되면 시작한다. 자리가 없으면 AiRejectedException이고 접수도 되돌려진다 */
-    void submit(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AiImage image, Object state) {
+    void submit(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AiImage image, AiTool.Talk talk) {
         AtomicBoolean canceled = new AtomicBoolean();
         AiRunExecutor.Ticket[] ticket = {null};
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { mine.put(runId, new Mine(canceled, ticket[0])); }
         });
         ticket[0] = executor.submitAfterCommit(def.lane(), def.lane() == AiRunExecutor.Lane.REALTIME ? policies.duration(PolicyKey.AI_RUN_QUEUE_WAIT_LIMIT) : null,
-                () -> execute(runId, def, subject, prompt, targetNo, image, state, canceled), () -> queueTimedOut(runId));
+                () -> execute(runId, def, subject, prompt, targetNo, image, talk, canceled), () -> queueTimedOut(runId));
     }
 
     private void queueTimedOut(long runId) {
@@ -166,7 +167,7 @@ public class AiEngine implements DisposableBean {
         }
     }
 
-    private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AiImage image, Object state, AtomicBoolean canceled) {
+    private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AiImage image, AiTool.Talk talk, AtomicBoolean canceled) {
         try {
             if (!store.start(runId)) return;
             if (def.review()) {
@@ -179,7 +180,7 @@ public class AiEngine implements DisposableBean {
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());
             String asked = withContext(def, prompt);
-            AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, asked, image, state, canceled::get, store.recorder(runId, def));
+            AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, asked, image, talk, canceled::get, store.recorder(runId, def));
             allowance.close();
             boolean stopping = Thread.interrupted();   // 끄는 중이어도 끝맺음은 저장해 본다. 못 하면 다시 켠 뒤 만료 정리가 닫는다
             store.finish(runId, def, subject, asked, r);

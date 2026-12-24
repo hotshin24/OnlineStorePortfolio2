@@ -9,6 +9,7 @@ import com.shop.ai.model.AiImage;
 import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiTool;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
 import com.shop.common.code.PolicyKey;
@@ -273,7 +274,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, turn.state());
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state()));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -283,7 +284,7 @@ public class AiRunService {
 
     /** 앞선 답에 이어진 것(단추, 상태, 고른 상품)이 이 회원의 이 대화, 마지막 성공한 답의 것인지 본다. 하나라도 아니면 까닭을 가르지 않고 거절한다 */
     private Turn turn(AiSubject subject, SalesChannel channel, Start req, String question, String conversationNo, List<Run> before, AiDefinition def, LocalDateTime now) {
-        AiConversationState states = this.states.stream().filter(s -> s.supports(def.code())).findFirst().orElse(null);
+        AiConversationState states = states(def);
         if (!(subject instanceof AiSubject.Member me) || states == null && !req.follows()) return new Turn(new AiAsked(question, null, null), null, "");
         Run last = before.isEmpty() ? null : before.getFirst();   // 최근 것부터
         JsonNode answer = last == null ? null : AiRunStore.JSON.readTree(cipher.decryptToString(last.answerEnc));
@@ -296,7 +297,7 @@ public class AiRunService {
         if (states == null && (req.stateToken() != null || req.choice() != null)) throw changed();
         Object state = null;
         if (states != null) try {
-            state = states.open(new AiConversationState.Opening(me.memberId(), req.conversationNo() == null ? null : conversationNo, last == null ? null : last.runNo, answer, req.stateToken(), option, now));
+            state = states.open(new AiConversationState.Opening(me, req.conversationNo() == null ? null : conversationNo, last == null ? null : last.runNo, answer, req.stateToken(), option, now));
         } catch (AiConversationState.Refused e) {
             throw changed();
         }
@@ -312,6 +313,8 @@ public class AiRunService {
         }
         return new Turn(new AiAsked(option == null ? question : option.path("label").asString(""), choice, selected), state, state == null ? "" : states.note(state));
     }
+
+    private AiConversationState states(AiDefinition def) { return states.stream().filter(s -> s.supports(def.code())).findFirst().orElse(null); }
 
     private static BusinessException changed() { return new BusinessException(ErrorCode.AI_STATE_CHANGED, "Your results have changed. Please check the latest answer and try again."); }
 
@@ -427,6 +430,8 @@ public class AiRunService {
             m.put("missingParts", a.remove("missingParts"));
             a.put("fake", "FAKE".equals(r.modelVendorCd));
             if (!def.forAdmin()) a.put("products", cards(a.get("products")));
+            AiConversationState states = states(def);
+            if (states != null && subject instanceof AiSubject.Member me) states.present(me, r.conversationNo, r.runNo, r.acceptedAt.plus(CONVERSATION), a);
             m.put("answer", a);
         }
         if ((def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {

@@ -1,8 +1,10 @@
 package com.shop.ai.run;
 
+import com.shop.ai.tool.AiSubject;
 import tools.jackson.databind.JsonNode;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * 대화에 이어지는 상태(상품 찾기의 조건, 보인 상품, 뺀 상품)를 여는 곳 (AI-108 B, AI-110 C). 상태의 모양은 엔진이 모른다.
@@ -22,13 +24,21 @@ public interface AiConversationState {
     boolean shown(Object state, String styleNo);
 
     /**
+     * 본인에게 답을 보여 줄 때마다: 화면에 줄 토큰을 새로 만들어 답에 붙인다. 토큰은 저장하지 않는다
+     *
+     * @param expiresAt 이 답 뒤로 이어 물을 수 있는 끝 시각
+     * @param answer    화면에 줄 답 (고쳐도 저장한 답은 그대로)
+     */
+    void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer);
+
+    /**
      * @param conversationNo 새 대화면 null
      * @param lastRunNo      같은 대화의 마지막 성공한 실행, 없으면 null
      * @param lastAnswer     그 답의 저장한 본문, 없으면 null
      * @param stateToken     화면이 보낸 것, 없으면 null
      * @param choice         고른 단추. 엔진이 lastAnswer에서 찾은 것이고 없으면 null
      */
-    record Opening(long memberId, String conversationNo, String lastRunNo, JsonNode lastAnswer, String stateToken, JsonNode choice, LocalDateTime now) {}
+    record Opening(AiSubject.Member member, String conversationNo, String lastRunNo, JsonNode lastAnswer, String stateToken, JsonNode choice, LocalDateTime now) {}
 
     /** 남의 것, 끝난 대화, 고친 토큰, 바탕 실행이나 조건이 바뀐 것. 까닭은 고객에게 가르지 않는다 */
     class Refused extends RuntimeException {

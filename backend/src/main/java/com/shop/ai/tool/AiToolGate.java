@@ -68,10 +68,9 @@ public class AiToolGate {
         this.clock = clock;
     }
 
-    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException { return call(subject, agentTools, asked, rawArgs, null); }
+    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException { return call(subject, agentTools, asked, rawArgs, AiTool.Talk.NONE); }
 
-    /** @param state 접수 때 연 대화 상태, 없으면 null */
-    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs, Object state) throws InterruptedException {
+    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs, AiTool.Talk talk) throws InterruptedException {
         AiTool tool = agentTools.get(asked);
         String name = nameForRecord(agentTools, asked);
         if (!subject.actor().equals(ActorContext.current())) return Outcome.denied(name, Denial.SUBJECT);
@@ -101,7 +100,7 @@ public class AiToolGate {
                     }
                 }
                 LocalDateTime asOf = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b, state));
+                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b, talk));
                 boolean cut = r.rows().size() > tool.maxRows();
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
                 Map<String, Object> kept = new LinkedHashMap<>(args);

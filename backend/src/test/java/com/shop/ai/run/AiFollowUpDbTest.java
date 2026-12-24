@@ -70,6 +70,7 @@ class AiFollowUpDbTest {
             return o.stateToken() == null ? "" : o.stateToken();
         }
         @Override public String note(Object state) { return "[지금 조건 " + state + "]"; }
+        @Override public void present(AiSubject.Member m, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) { answer.put("token", m.memberId() + ":" + conversationNo + ":" + runNo + ":" + expiresAt); }
         @Override public boolean shown(Object state, String styleNo) { return state.equals("more:" + styleNo); }
     }
 
@@ -181,8 +182,10 @@ class AiFollowUpDbTest {
         model.thenText(AGENT, "{\"text\":\"Ok\"}");
         Map<String, Object> r = finish(accept(me, "key-fu-2", next(conv, null, null, new Choice(no, 1), null)));
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", "Up to 300,000");
+        assertThat(((Map<?, ?>) r.get("answer")).get("token")).isEqualTo("1:" + conv + ":" + r.get("runNo") + ":2026-12-06T12:30");
+        assertThat(cipher.decryptToString(jdbc.queryForObject("SELECT ANSWER_ENC FROM SYS_AI_RUN WHERE RUN_NO=?", byte[].class, r.get("runNo")))).as("토큰은 저장하지 않음").doesNotContain("token");
         AiConversationState.Opening o = states.opened.getLast();
-        assertThat(o.memberId()).isEqualTo(me.memberId());
+        assertThat(o.member()).isEqualTo(me);
         assertThat(o.conversationNo()).isEqualTo(conv);
         assertThat(o.lastRunNo()).isEqualTo(no);
         assertThat(o.choice().path("value").asString()).isEqualTo("300000");
