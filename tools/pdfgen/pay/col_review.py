@@ -3380,6 +3380,16 @@ from q1219back import entry as _h1219b
 C.append(_h1219b('PYC-228', '1차 결제 수단을 카드·간편결제로 되돌리기', '정책명세 결제 수단·가상계좌·PG 밖 환불·환불 계좌·현금영수증·결제대금예치 조, `PAY_CASH_RECEIPT`·`PAY_PAYMENT_SUPPLEMENT`·`PAY_PAYMENT_CANCEL_DETAIL` 이체 칸',
   'PYC-220·PYC-221 재확인 A, PYC-224 A, PYC-225 A를 바꿈. 원클릭·가상계좌·계좌이체·휴대폰 결제, PG 밖 계좌 송금 환불, 현금영수증, 결제대금예치를 2차로. 테이블과 컬럼·CHECK·정책값(PYC-226 A)은 이미 DDL에 있고 파기 작업이 읽으므로 1차에 만든 채 두고 2차부터 쓴다(1차 생성 · 2차 사용, 1차 테이블 수 그대로). '
   '정책명세 항 색과 1차 안내, 테이블·이체 칸 설명. 함께: 회원 C-308, 알림 NT-71, 차수-18. 1차에 남는 법적 의무에는 영향이 없다: 카드·간편결제만 받으므로 현금영수증·결제대금예치 대상 결제가 생기지 않는다(간편결제의 현금성 금액은 [확인 필요: 세무]).', first=True))
+# 뒤에 바뀐 결정: 반영 칸 끝에 달라진 점과 번호만 덧붙인다 (2026-12-24 대조)
+_LATER = {
+ 'PYC-103': '[변경] 2026-12-04 PYC-157 A로 바뀜(배송 DC-107 A): 중복 방지 UK가 출고 요청 상품 하나에서 (출고 요청 상품, 결품 처리 키)로 바뀌어 한 상품의 두 번째 결품도 환불된다.',
+ 'PYC-105': '[변경] 2026-12-03 PYC-155 A로 바뀜: DB 전환으로 이름 잠금 수단이 `DBMS_LOCK`에서 MySQL `GET_LOCK`이 됐다. 막는 대상과 이름 규칙은 그대로다.',
+ 'PYC-212': '[변경] 2026-12-19 PYC-221 재확인 A로 1차부터 쓰기로 했다가 같은 날 PYC-228 A로 다시 2차가 됐다. 지금은 2차부터 쓴다.',
+ 'PYC-221': '[변경] 2026-12-19 PYC-228 A로 바뀜: PG 밖 계좌 송금 환불은 다시 2차다.',
+}
+assert set(_LATER) <= {c[0] for c in C}
+C = [c[:9] + (c[9] + ' ' + _LATER[c[0]],) + c[10:] if c[0] in _LATER else c for c in C]
+
 if __name__ == '__main__':
     CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)
