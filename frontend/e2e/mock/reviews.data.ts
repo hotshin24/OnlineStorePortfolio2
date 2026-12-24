@@ -11,7 +11,7 @@ export const summary = {
 export const emptySummary = { reviewCount: 0, averageRating: null, sizeFeedback: { small: 0, trueToSize: 0, large: 0 }, updatedAt: "2026-12-25T09:50:00" };
 
 const row = {
-  reviewId: 9001, writerName: "minji", rating: 5, sizeFeedback: "TRUE_TO_SIZE", colorName: "Black", sizeName: "M", gradeName: "Silver",
+  reviewId: 9001, writerName: "minji" as string | null, writerWithdrawn: false, rating: 5, sizeFeedback: "TRUE_TO_SIZE", colorName: "Black", sizeName: "M", gradeName: "Silver",
   body: "Fits well on the shoulders and keeps me warm.", edited: false, photos: [] as { mediaId: number; width: number; height: number }[],
   helpfulCount: 12, sellerReply: null, compensationText: null as string | null, previousGeneration: false, createdAt: "2026-12-20T14:05:00",
 };
@@ -21,7 +21,7 @@ export const page1 = {
   totalCount: 12, nextCursor: "c2",
   items: [
     { ...row, photos: [{ mediaId: 501, width: 1500, height: 2000 }, { mediaId: 502, width: 2000, height: 1500 }] },
-    { ...row, reviewId: 9002, writerName: "", rating: 4, sizeFeedback: "LARGE", edited: true, helpfulCount: 0 }, // 별명 없음: 보일 이름은 IM-1355의 답 뒤
+    { ...row, reviewId: 9002, writerName: null, rating: 4, sizeFeedback: "LARGE", edited: true, helpfulCount: 0 }, // 별명 없음: 보일 이름은 IM-1355의 답 뒤
     { reviewId: 9003, notice: "TEMPORARY_MEASURE" }, // 권리침해 임시조치: 글과 작성자가 응답에 없음
     { ...row, reviewId: 9004, body: "아주 긴 글입니다. ".repeat(90).trim() }, // 1,000자 가까이, 한국어 그대로
     { ...row, reviewId: 9005, previousGeneration: true },
@@ -29,7 +29,7 @@ export const page1 = {
     { ...row, reviewId: 9007, compensationText: "임직원 구매 후기" },
     { ...row, reviewId: 9008, rating: 1, body: "<b>not bold</b> <script>alert(1)</script>" }, // 글자 그대로 보여야 함
     { ...row, reviewId: 9009 },
-    { ...row, reviewId: 9010 },
+    { ...row, reviewId: 9010, writerName: null, writerWithdrawn: true }, // 탈퇴한 회원
   ],
 };
 export const page2 = { nextCursor: null, items: [{ ...row, reviewId: 9011 }, { ...row, reviewId: 9012 }] }; // totalCount는 첫 쪽에만
@@ -75,6 +75,7 @@ export const myReviews = {
   photoBlocked: { ...mine, photos: [{ ...photo, inspection: "BLOCKED" }] },
   photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // POST …/{reviewId}/media/{mediaId}/objection
   hiddenByReports: { ...hidden, hiddenReason: "REPORT_ACCUMULATED", objection: { ...mine.objection, allowed: true } },
+  savedButHidden: { ...hidden, hiddenReason: "PERSONAL_INFO_EXPOSED", objection: { ...mine.objection, allowed: true } }, // 쓰기·고치기의 201 답으로도 옴 (PM-116 A)
   objectionPending: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: null, resultReason: null } },
   objectionAccepted: { ...mine, objection: { allowed: false, at: "2026-12-22T09:00:00", result: "ACCEPTED", resultReason: null } },
   objectionRejected: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: "REJECTED", resultReason: "It contains abusive language." } },
