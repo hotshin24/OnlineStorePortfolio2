@@ -7,5 +7,6 @@ public class BatchJobRow {
     public String useYn;
     public String executionMeansCd;
     public int executionLimitMinuteCnt;
+    public int noProgressLimitMinuteCnt;
     public String oncePerBaseDateYn;
 }
