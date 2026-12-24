@@ -38,12 +38,13 @@ COLLATION_KEEP = {
     ('PAY_PAYMENT_PROCESSING', 'PG_RESULT_CODE_RAW_VAL'): True, ('PAY_PAYMENT_REFUND_DETAIL', 'PG_RESULT_CODE_RAW_VAL'): True,
     ('PAY_CASH_RECEIPT', 'PG_RESULT_CODE_RAW_VAL'): True, ('PAY_PAYMENT_SUPPLEMENT', 'PG_PROMOTION_CODE_RAW_VAL'): True,
     ('DLV_SHIPMENT_WAYBILL', 'DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL'): True,
-    ('DLV_PICKUP_WAYBILL', 'DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL'): True,  # NS-117 이름 변경 전과 같게 (23번이 찾음)
     ('SCM_WAREHOUSE', 'REPRESENTATIVE_PHONE_NO'): False, ('MBR_SAVED_PAYMENT_METHOD', 'MASKED_CARD_NO'): False,
     ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_CARD_NO'): False, ('PAY_PAYMENT_METHOD_DETAIL', 'VIRTUAL_ACCOUNT_NO'): False,
     ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_TRANSFER_ACCOUNT_NO'): False, ('PAY_PAYMENT_METHOD_DETAIL', 'MASKED_MOBILE_PHONE_NO'): False,
     ('PAY_PAYMENT_REFUND_DETAIL', 'MASKED_REFUND_ACCOUNT_NO'): False}
 assert len(COLLATION_KEEP) == 14
+# 2차 이후에 이름을 바꾼 칸 (승인 목록 14행 밖). 이름이 바뀌어도 정렬은 그대로 둔다
+COLLATION_KEEP[('DLV_PICKUP_WAYBILL', 'DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL')] = True  # NS-117
 def binary_collation(name, mysql_type, table=None):
     """utf8mb4_bin 여부. table을 주면 (테이블, 컬럼) 정렬 보존 예외를 먼저 본다. table 없이 예외 컬럼 이름을 부르면 어느 테이블인지 몰라 멈춘다."""
     if not mysql_type.startswith(('VARCHAR', 'CHAR(')) or mysql_type.startswith('CHAR(1)'): return False
