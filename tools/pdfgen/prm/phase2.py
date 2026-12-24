@@ -2,7 +2,7 @@
 # 원문은 docs/db/2차재설계/확정설계_마케팅전시.md. data.py 앞쪽의 정의를 이름으로 가져와 순서와 바뀐 칸만 여기에 적는다.
 # CHECK·인덱스 문장과 SQL을 한 자리에 적는다. `python3 tools/pdfgen/util/p2_sql.py prm`이 SQL을 ddl/next/sql_prm.py로 옮긴다.
 # 이름 5개와 행 버전 타입은 답을 기다린다(결정 대기 39번). 답이 A면 아래 두 스위치만 True로 바꾸고 다시 만든다.
-P2_NEW_NAMES = False    # 질문 2
+P2_NEW_NAMES = True    # 질문 2
 P2_ROW_VER_BIGINT = False   # 질문 3
 P2_RENAME = {'PROMOTION_NO': 'DISCOUNT_POLICY_NO', 'AUTHOR_ADMIN_USER_ID': 'REGISTERED_BY_ADMIN_USER_ID', 'COUPON_PACK_NM': 'CUSTOMER_DISPLAY_NM',
              'REVOKE_REASON_CD': 'REVOCATION_REASON_CD', 'ISSUE_ADMIN_USER_ID': 'ISSUED_BY_ADMIN_USER_ID'}
