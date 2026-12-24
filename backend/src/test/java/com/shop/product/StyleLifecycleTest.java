@@ -243,7 +243,7 @@ class StyleLifecycleTest {
         LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
         productOrders.requirePayable(orderPayments.lines(4), orderedAt, now);   // 고치기 전에는 통과
         assertThat(jdbc.update(sql)).isEqualTo(1);
-        assertError(() -> { productOrders.requirePayable(orderPayments.lines(4), orderedAt, now); return null; }, ErrorCode.PRODUCT_NOT_ORDERABLE);
+        assertError(() -> productOrders.requirePayable(orderPayments.lines(4), orderedAt, now), ErrorCode.PRODUCT_NOT_ORDERABLE);
     }
 
     @Test
@@ -257,7 +257,7 @@ class StyleLifecycleTest {
         var lines = orderPayments.lines(4);
         lines.getFirst().qty = 2;
         jdbc.update("UPDATE PRD_SKU SET PER_ORDER_LIMIT_QTY = 1 WHERE SKU_ID = 2");
-        assertError(() -> { productOrders.requirePayable(lines, orderedAt, now); return null; }, ErrorCode.PURCHASE_LIMIT_EXCEEDED);
+        assertError(() -> productOrders.requirePayable(lines, orderedAt, now), ErrorCode.PURCHASE_LIMIT_EXCEEDED);
     }
 
     // ---------------------------------------------------------------- 출시 전 취소 (IM-269 A)
