@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { startPayment } from "@/lib/order";
-import { PAY_METHODS } from "@/lib/payment";
+import { PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
@@ -20,6 +20,7 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
+  const startKey = useRef<StartKey>(null); // 결제 시작 요청 키 (STB-37)
 
   async function start() {
     if (!target) return;
@@ -27,7 +28,9 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const p = await startPayment(crypto.randomUUID(), target.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      startKey.current = startKeyFor(startKey.current, target.orderNo, pay.code);
+      const p = await startPayment(startKey.current.key, target.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      startKey.current = null;
       setPayment({ paymentNo: p.paymentNo!, orderNo: target.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError)?.code;

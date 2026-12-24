@@ -16,6 +16,14 @@ export const PAY_METHODS: PayMethod[] = [
   { code: "APPLE_PAY", label: "Apple Pay", paymentMethodCd: "EASY_PAY", easyPayProviderCd: "APPLE_PAY" },
 ];
 
+/** 결제 시작 요청 키 (STB-37): 같은 주문·같은 수단이면 시작이 성공할 때까지 같은 키로 보낸다. 응답만 끊겨도 결제 시도가 하나 더 생기지 않는다.
+ *  수단을 바꾸면 새 키 — 같은 키면 서버가 앞 수단의 결제를 돌려준다. 시작이 성공하면 쓰는 쪽이 null로 비운다. */
+export type StartKey = { target: string; key: string } | null;
+export function startKeyFor(prev: StartKey, orderNo: string, methodCode: string): NonNullable<StartKey> {
+  const target = `${orderNo}|${methodCode}`;
+  return prev?.target === target ? prev : { target, key: crypto.randomUUID() };
+}
+
 /** 데모 PG가 돌려주는 결제 키 (실제 PG는 결제창이 돌려준다) */
 export function demoPaymentKey(): string {
   return `DEMO-${crypto.randomUUID()}`;

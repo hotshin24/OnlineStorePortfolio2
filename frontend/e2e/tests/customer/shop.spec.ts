@@ -107,3 +107,30 @@ test("체크아웃: 데모 PG에서 Cancel → 결제 취소 안내, 주문 목�
   await pg2.getByRole("button", { name: /^Pay / }).click();
   await expect(page.getByRole("main").getByText("Preparing").first()).toBeVisible();
 });
+
+test("체크아웃: 결제 시작 응답이 끊겨도 같은 요청 키로 다시 보내 결제가 하나만 생김 (STB-37)", async ({ page }) => {
+  await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  const keys: string[] = [];
+  await page.route("**/api/members/orders/*/payments", async (route) => {
+    keys.push((await route.request().allHeaders())["idempotency-key"]);
+    if (keys.length > 1) return route.continue();
+    await route.fetch();   // 서버는 결제를 만들었는데 응답만 못 받은 상황
+    await route.abort();
+  });
+  await page.goto("/checkout");
+  await fillAddress(page);
+  await page.getByLabel(/I have checked the items/).check();
+  await page.getByLabel(/I agree to the Terms of Service/).check();
+  const pay = page.getByRole("button", { name: /Pay now/ });
+  await pay.click();
+  await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
+  const started = page.waitForResponse((r) => /\/orders\/[^/]+\/payments$/.test(r.url()));
+  await pay.click();
+  const r = await started;
+  expect(r.status()).toBe(200);   // 새로 만들었으면 201, 같은 키 재요청이면 200
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  await expect(page.locator("dialog[open]").filter({ hasText: "Demo PG" })).toBeVisible();
+});

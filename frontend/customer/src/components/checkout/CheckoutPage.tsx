@@ -10,7 +10,7 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
-import { PAY_METHODS } from "@/lib/payment";
+import { PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
 import { useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
@@ -41,6 +41,7 @@ const ERROR_TEXT: Record<string, string> = {
   IDENTITY_REVERIFICATION_REQUIRED: "Please verify your mobile number in My Account before ordering.",
   ORDER_AMOUNT_CHANGED: "The total has changed. Please check the new amount and try again.",
   PAYMENT_ATTEMPT_LIMIT_EXCEEDED: "Too many payment attempts for this order. Please start again from your bag.",
+  PAYMENT_IN_PROGRESS: "A payment for this order is already in progress. Please check again in a moment.",
   PG_ROUTING_NOT_FOUND: "Payment is temporarily unavailable. Please try again later.",
 };
 const errorText = (e: unknown) => ERROR_TEXT[(e as ApiError).code ?? ""] ?? "Something went wrong. Please try again in a moment.";
@@ -72,6 +73,7 @@ export function CheckoutPage() {
   const [saveDefault, setSaveDefault] = useState(false);
   // 만든 주문: 같은 줄·배송지·금액이면 다시 누를 때 같은 주문에 결제만 다시 시작한다
   const pending = useRef<{ sig: string; orderNo: string; key: string } | null>(null);
+  const startKey = useRef<StartKey>(null); // 결제 시작 요청 키 (STB-37)
   const asked = useRef(false);
 
   // 로그인 전이면 로그인 팝업을 열고, 끝나면 이 쪽으로 (IM-467 A)
@@ -215,7 +217,9 @@ export function CheckoutPage() {
         });
         pending.current.orderNo = o.orderNo!;
       }
-      const p = await startPayment(newKey(), pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
+      const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd);
+      startKey.current = null;
       setPayment({ paymentNo: p.paymentNo!, orderNo: pending.current.orderNo, amount: p.requestAmt!, methodLabel: pay.label });
     } catch (e) {
       const code = (e as ApiError).code;
