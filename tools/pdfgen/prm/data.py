@@ -529,3 +529,6 @@ CONFIRM = [
 
 PHASE = {t['t']: '2차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
 PHASE_COL = {('PRM_DISCOUNT_POLICY', 'EXHIBITION_ID'): '2차 생성 (3차 사용)'}  # 기획전이 3차 (차수-8 A)
+
+# 2차 확정 12개 (PM-154~PM-186)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
