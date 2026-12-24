@@ -97,7 +97,7 @@ try:
     q("UPDATE SYS_CODE SET ATTR1_VAL='12' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='RUN_RETENTION_PERIOD';")
 
     print('\n[5] 30일 뒤 남은 행에서 사람을 찾을 수 없는지')
-    clean(); MB, OR, KEY, VR = 987654321, '20261101-QZX7K9', 'cust-key-55501', 'req-vendor-77123'
+    clean(); MB, OR, KEY, VR, REF, RNO, CNO = 987654321, '20261101-QZX7K9', 'cust-key-55501', 'req-vendor-77123', 'toolu-88412', 'runno-91', 'talkno-92'
     AI = ['SYS_AI_CONVERSATION', 'SYS_AI_RUN', 'SYS_AI_MODEL_CALL', 'SYS_AI_TOOL_CALL']
     who = f"'MEMBER','{MB}'"
     def person(i, conv, days, tm, kind='MEMBER', parent=None, st='SUCCEEDED', gone=False):
@@ -105,10 +105,10 @@ try:
         if gone: m, by = 'NULL', "'MEMBER','WITHDRAWN'"
         body = ("NULL,NULL,NULL,NULL,'2026-11-20 00:00:00'" if gone else "'q','ans',REPEAT('a',32),'1',NULL")
         return (f"INSERT INTO SYS_AI_RUN (AI_RUN_ID,RUN_NO,AI_CONVERSATION_ID,AI_AGENT_VERSION_ID,PARENT_AI_RUN_ID,CHILD_SN,AI_USER_TYPE_CD,MEMBER_ID,ADMIN_USER_ID,REQUEST_KEY_VAL,TARGET_TABLE_NM,TARGET_ROW_ID,AI_RUN_STATUS_CD,ACCEPTED_AT,STARTED_AT,ENDED_AT,EXPIRES_AT,AI_BUDGET_TYPE_CD,ACTUAL_COST_AMT,QUESTION_ENC,ANSWER_ENC,REQUEST_CONTENT_HASH,HASH_KEY_VER,PII_PURGED_AT,PII_RETENTION_REASON_CD,PII_RETENTION_BASE_DT,PII_RETENTION_END_DT,CREATED_BY_TYPE_CD,CREATED_BY,CREATED_AT) "
-                f"SELECT {i},'n{i}',{conv or 'NULL'},900,{parent or 'NULL'},{1 if parent else 0},'{kind}',{m},{7 if kind == 'ADMIN' else 'NULL'},{'NULL' if parent else repr(f'{KEY}-{i}')},'ORD_ORDER',{MB},'{st}',a,a + INTERVAL 1 SECOND,{'a + INTERVAL 9 SECOND' if done else 'NULL'},a + INTERVAL 60 SECOND,'{'CUSTOMER' if kind == 'MEMBER' else 'ADMIN'}',0.0{i % 9 + 1},{body},'AI_CONTENT',DATE(a),DATE(a)+INTERVAL 30 DAY,{by},a FROM (SELECT {a} a) z;"
+                f"SELECT {i},'{RNO}-{i}',{conv or 'NULL'},900,{parent or 'NULL'},{1 if parent else 0},'{kind}',{m},{7 if kind == 'ADMIN' else 'NULL'},{'NULL' if parent else repr(f'{KEY}-{i}')},'ORD_ORDER',{MB},'{st}',a,a + INTERVAL 1 SECOND,{'a + INTERVAL 9 SECOND' if done else 'NULL'},a + INTERVAL 60 SECOND,'{'CUSTOMER' if kind == 'MEMBER' else 'ADMIN'}',0.0{i % 9 + 1},{body},'AI_CONTENT',DATE(a),DATE(a)+INTERVAL 30 DAY,{by},a FROM (SELECT {a} a) z;"
                 f"INSERT INTO SYS_AI_MODEL_CALL (AI_MODEL_CALL_ID,AI_RUN_ID,CALL_SN,MODEL_TURN_SN,VENDOR_REQUEST_NO,REQUESTED_AT,INPUT_TOKEN_CNT,OUTPUT_TOKEN_CNT,COST_AMT,CREATED_BY_TYPE_CD,CREATED_BY,UPDATED_BY_TYPE_CD,UPDATED_BY) SELECT {i},{i},1,1,'{VR}',a + INTERVAL 2 SECOND,1,1,0,{by},{by} FROM (SELECT {a} a) z;"
-                f"INSERT INTO SYS_AI_TOOL_CALL (AI_RUN_ID,CALL_SN,TOOL_CD,AI_EXECUTION_LEVEL_CD,TOOL_CALL_STATUS_CD,PARAMETER_JSON,EVIDENCE_JSON,RESULT_CNT,STARTED_AT,ENDED_AT,CREATED_BY_TYPE_CD,CREATED_BY,UPDATED_BY_TYPE_CD,UPDATED_BY) SELECT {i},2,'order_lookup','QUERY','SUCCEEDED',JSON_OBJECT('orderNo','{OR}'),JSON_ARRAY(JSON_OBJECT('orderNo','{OR}')),1,a + INTERVAL 3 SECOND,a + INTERVAL 5 SECOND,{by},{by} FROM (SELECT {a} a) z;")
-    def talk(i, days): return f"INSERT INTO SYS_AI_CONVERSATION (AI_CONVERSATION_ID,CONVERSATION_NO,AI_USER_TYPE_CD,MEMBER_ID,AI_AGENT_CD,SALES_CHANNEL_CD,START_SCREEN_FUNCTION_CD,START_TARGET_TABLE_NM,START_TARGET_ROW_ID,STARTED_AT,LAST_QUESTION_AT,EXPIRES_AT,CREATED_BY_TYPE_CD,CREATED_BY,UPDATED_BY_TYPE_CD,UPDATED_BY) SELECT {i},'t{i}','MEMBER',{MB},'SIZE_HELPER','PC','S','ORD_ORDER',{MB},a,a,a,{who},{who} FROM (SELECT TIMESTAMP(CURDATE() - INTERVAL {days} DAY, '14:03:07.123456') a) z;"
+                f"INSERT INTO SYS_AI_TOOL_CALL (AI_RUN_ID,CALL_SN,AI_MODEL_CALL_ID,REPLY_CALL_SN,MODEL_CALL_REF_VAL,TOOL_CD,AI_EXECUTION_LEVEL_CD,TOOL_CALL_STATUS_CD,PARAMETER_JSON,EVIDENCE_JSON,RESULT_CNT,STARTED_AT,ENDED_AT,CREATED_BY_TYPE_CD,CREATED_BY,UPDATED_BY_TYPE_CD,UPDATED_BY) SELECT {i},2,{i},1,'{REF}','order_lookup','QUERY','SUCCEEDED',JSON_OBJECT('orderNo','{OR}'),JSON_ARRAY(JSON_OBJECT('orderNo','{OR}')),1,a + INTERVAL 3 SECOND,a + INTERVAL 5 SECOND,{by},{by} FROM (SELECT {a} a) z;")
+    def talk(i, days): return f"INSERT INTO SYS_AI_CONVERSATION (AI_CONVERSATION_ID,CONVERSATION_NO,AI_USER_TYPE_CD,MEMBER_ID,AI_AGENT_CD,SALES_CHANNEL_CD,START_SCREEN_FUNCTION_CD,START_TARGET_TABLE_NM,START_TARGET_ROW_ID,STARTED_AT,LAST_QUESTION_AT,EXPIRES_AT,CREATED_BY_TYPE_CD,CREATED_BY,UPDATED_BY_TYPE_CD,UPDATED_BY) SELECT {i},'{CNO}-{i}','MEMBER',{MB},'SIZE_HELPER','PC','S','ORD_ORDER',{MB},a,a,a,{who},{who} FROM (SELECT TIMESTAMP(CURDATE() - INTERVAL {days} DAY, '14:03:07.123456') a) z;"
     q('SET FOREIGN_KEY_CHECKS=0;' + talk(1, 31) + talk(2, 1) + talk(3, 40)
       + person(1, 1, 31, '23:59:59.999999') + person(2, None, 31, '23:59:59.999999', parent=1)     # 31일, 자식 실행도
       + person(3, None, 30, '00:00:00.000001') + person(4, None, 29, '23:59:59')                    # 30일째, 29일
@@ -125,8 +125,8 @@ try:
             ids = convs if t == 'SYS_AI_CONVERSATION' else runs
             if ids: out += q(f"SELECT CONCAT_WS('~',{col}) FROM {t} WHERE {'AI_CONVERSATION_ID' if t == 'SYS_AI_CONVERSATION' else 'AI_RUN_ID'} IN ({ids});") + '\n'
         return out
-    d = dump('1,2,5,8,9', '1,3'); found = [v for v in (str(MB), OR, KEY, VR, '14:03:07', '23:59:59', '09:09:09', '11:11:11') if v in d]
-    ok('고객·탈퇴 회원의 31일 지난 행: 회원 번호, 주문번호, 요청 키, 업체 번호, 시각이 값으로 하나도 없음', r['st'] == 'SUCCEEDED' and len(d) > 500 and not found, (found, r))
+    d = dump('1,2,5,8,9', '1,3'); found = [v for v in (str(MB), OR, KEY, VR, REF, RNO, CNO, '14:03:07', '23:59:59', '09:09:09', '11:11:11') if v in d]
+    ok('고객·탈퇴 회원의 31일 지난 행: 회원 번호, 주문번호, 요청 키, 업체 번호, 실행·대화 번호 글자, 시각이 값으로 하나도 없음', r['st'] == 'SUCCEEDED' and len(d) > 500 and not found, (found, r))
     keep = dump('3,4,6', '2'); ok('30일째, 29일, 어제 것은 그대로', keep.count(str(MB)) >= 20 and keep.count(OR) == 6 and one('SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID IN (3,4,6) AND MEMBER_ID IS NOT NULL AND QUESTION_ENC IS NOT NULL AND PII_PURGED_AT IS NULL;') == 3, keep[:600])
     d = dump('7'); ok('관리자 실행: 내용과 고객 주문번호는 없고 관리자 번호와 시각은 남음', OR not in d and q("SELECT CONCAT_WS('|',ADMIN_USER_ID,CREATED_BY,TIME(ACCEPTED_AT),QUESTION_ENC IS NULL) FROM SYS_AI_RUN WHERE AI_RUN_ID=7;") == '7|7|10:10:10.500000|1', d[:600])
     ok('걸린 시간은 그대로', q("SELECT GROUP_CONCAT(CONCAT_WS('/',TIME_FORMAT(ACCEPTED_AT,'%H%i%s%f'),TIMESTAMPDIFF(MICROSECOND,ACCEPTED_AT,STARTED_AT),TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)) ORDER BY AI_RUN_ID) FROM SYS_AI_RUN WHERE AI_RUN_ID IN (1,5);") == '000000000000/1000000/8000000,000000000000/1000000/8000000')
@@ -135,6 +135,13 @@ try:
     ok('끝나지 않은 실행은 내용만 비우고 주인은 남김', q('SELECT CONCAT_WS("|",MEMBER_ID,QUESTION_ENC IS NULL) FROM SYS_AI_RUN WHERE AI_RUN_ID=10;') == f'{MB}|1' and OR not in dump('10'))
     before = dump('1,2,5,7,8,9', '1,3'); r = event(f"'RERUN', 7, CURDATE(), {r['id']}"); ok('다시 돌려도 바뀌는 것이 없음', r['st'] == 'SUCCEEDED' and r['j']['purgedContents'] == 0 and r['j']['unlinkedConversations'] == 0 and dump('1,2,5,7,8,9', '1,3') == before, r)
     q("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED',FAILURE_REASON_CD='SERVER_STOPPED',ENDED_AT=EXPIRES_AT WHERE AI_RUN_ID=10;"); r = event(f"'RERUN', 7, CURDATE(), {r['id']}"); ok('닫힌 뒤에는 연결도 끊음', r['j']['purgedContents'] == 1 and str(MB) not in dump('10'), r)
+    if '--big' in sys.argv:   # 이미 정리한 실행 10만 건 위에서 하룻밤에 걸리는 시간 (도구 호출 30만)
+        clean(); print('\n[6] 이미 정리한 실행 10만 건 + 새 대상 1,000건')
+        q("SET SESSION cte_max_recursion_depth=200000; SET FOREIGN_KEY_CHECKS=0; INSERT INTO SYS_AI_RUN (AI_RUN_ID,RUN_NO,AI_AGENT_VERSION_ID,AI_USER_TYPE_CD,MEMBER_ID,REQUEST_KEY_VAL,AI_RUN_STATUS_CD,ACCEPTED_AT,STARTED_AT,ENDED_AT,EXPIRES_AT,AI_BUDGET_TYPE_CD,PII_PURGED_AT,PII_RETENTION_REASON_CD,PII_RETENTION_BASE_DT,PII_RETENTION_END_DT,CREATED_BY_TYPE_CD,CREATED_BY)"
+          " WITH RECURSIVE s AS (SELECT 1 n UNION ALL SELECT n+1 FROM s WHERE n<101000) SELECT n,CONCAT('b',n),900,'MEMBER',IF(n>100000,1,NULL),CONCAT('b',n),'SUCCEEDED',a,a,a,a,'CUSTOMER',IF(n>100000,NULL,NOW(6)),'AI_CONTENT',DATE(a),DATE(a)+INTERVAL 30 DAY,'SYSTEM','t' FROM (SELECT n, TIMESTAMP(CURDATE() - INTERVAL 40 + n % 300 DAY, IF(n>100000,'10:00:01','00:00:00')) a FROM s) z;"
+          "INSERT INTO SYS_AI_TOOL_CALL (AI_RUN_ID,CALL_SN,TOOL_CD,AI_EXECUTION_LEVEL_CD,TOOL_CALL_STATUS_CD,PARAMETER_JSON,RESULT_CNT,STARTED_AT,ENDED_AT,CREATED_BY_TYPE_CD,CREATED_BY) SELECT r.AI_RUN_ID,k.c,'order_lookup','QUERY','SUCCEEDED',IF(r.AI_RUN_ID>100000,JSON_OBJECT('a',1),JSON_OBJECT()),1,r.ACCEPTED_AT,r.ACCEPTED_AT,'SYSTEM','t' FROM SYS_AI_RUN r JOIN (SELECT 1 c UNION SELECT 2 UNION SELECT 3) k; ANALYZE TABLE SYS_AI_RUN, SYS_AI_TOOL_CALL;")
+        t = time.time(); r = event(); print('   ', r, f'{time.time() - t:.1f}초'); ok('새 대상 1,000건만 정리', r['st'] == 'SUCCEEDED' and r['j']['purgedContents'] == 1000, r)
+        t = time.time(); r = event(f"'RERUN', 7, CURDATE(), {r['id']}"); ok(f'할 일이 없는 밤 {time.time() - t:.1f}초', r['j']['purgedContents'] == 0, r)
     print('\n모두 통과' if not bad else f'\n실패 {bad}개')
 finally: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
 sys.exit(1 if bad else 0)

@@ -2,14 +2,15 @@
 -- 손으로 쓴 파일. V31의 프로시저를 지우고 다시 만든다. 이벤트(EV_SYS_AI_RETENTION_PURGE, 매일 04:15)와 작업 행, 테이블 칸, 정책값은 그대로다. 이미 쌓인 행에도 다음 04:15부터 적용된다.
 -- 바뀐 것은 1단계뿐이다. 2단계(12개월 지난 기록 지우기)와 3단계(빈 대화 지우기)는 V31과 같다.
 --   모든 실행(고객·관리자): 질문·답·내용 해시에 더해 도구 호출의 근거를 비우고 인자를 {}로 바꾼다. 인자를 NULL로 하지 않는 것은 성공한 도구 호출에 인자가 있어야 하는 CHECK 때문이다.
---   끝난 고객 실행: 회원 번호, 대상 번호, 업체 요청 번호를 비우고, 요청 키를 PURGED-{실행 번호}로, 네 테이블의 생성·수정 행위자에 든 회원 번호를 탈퇴 때와 같은 익명 값 WITHDRAWN(수정 행위자는 이 작업)으로 바꾼다.
+--   끝난 고객 실행: 회원 번호, 대상 번호, 업체 요청 번호를 비우고, 실행 번호 글자(RUN_NO)와 요청 키, 업체가 준 호출 번호를 PURGED-{번호}로, 네 테이블의 생성·수정 행위자에 든 회원 번호를 탈퇴 때와 같은 익명 값 WITHDRAWN(수정 행위자는 이 작업)으로 바꾼다. RUN_NO는 앱 로그에 접수 시각과 함께 남아서, 그대로 두면 원래 시각을 되찾을 수 있다.
 --     시각은 한 실행의 모든 칸을 접수 시각만큼 당긴다. 접수 일시는 그날 00:00:00이 되고 걸린 시간은 그대로다. 주문이나 접속 시각과 맞춰 보기 어렵게 하려는 것이다.
 --     예: 접수 14:03:07, 시작 14:03:08, 종료 14:03:15 → 00:00:00, 00:00:01, 00:00:08
---   고객 대화: 마지막 질문이 30일을 넘으면 회원 번호와 시작 대상을 비우고 날짜만 남긴다. 아직 이어지는 대화에 든 옛 실행은 대화에서 뗀다.
+--   고객 대화: 마지막 질문이 30일을 넘으면 회원 번호와 시작 대상을 비우고 대화 번호를 바꾸고 날짜만 남긴다. 아직 이어지는 대화에 든 옛 실행은 대화에서 뗀다.
 --   끝나지 않은 고객 실행: 내용만 비운다. 회원 연결은 만료 정리가 실행을 닫은 뒤에 끊는다(도는 실행의 주인을 없애면 주인 확인과 동시 실행 검사가 깨짐).
 --   관리자 실행의 관리자 번호는 비용과 책임을 확인하려고 12개월 남긴다.
 -- 남는 것: 날짜, 걸린 시간, 에이전트 버전, 모델, 토큰, 비용, 상태, 도구 이름과 건수. 하루 한도와 비용 합계는 접수 날짜와 비용으로 세므로 정리 앞뒤가 같다.
 -- 남은 한계: 실행 번호가 차례로 커지고 관리자 실행은 시각이 그대로라, 앞뒤 관리자 실행으로 고객 실행의 시간대를 좁힐 수 있다. 그래서 "익명"이 아니라 "회원과의 연결을 끊은 기록"이다. 익명 값 WITHDRAWN만 보고 탈퇴 회원으로 읽지 않는다.
+--   실행 식별 번호(AI_RUN_ID)는 바꿀 수 없고 앱의 오류 로그에 시각과 함께 남는다. 그래서 앱 로그의 보관은 30일 이하여야 한다.
 --   앱이 켜진 직후 업체 지출 한도 오류를 찾는 조회는 전체 기간의 종료 일시를 본다. 30일 넘게 풀지 않은 차단은 같은 날 안에서 해제 일시와 앞뒤가 바뀔 수 있다.
 -- 되돌릴 수 없다(지운 값은 백업과 binlog의 보관 30일이 지나야 완전히 없어짐).
 
@@ -98,6 +99,7 @@ BEGIN
         -- 끝난 고객 실행: 회원과의 연결을 끊고, 시각을 접수 시각만큼 당겨 날짜와 걸린 시간만 남긴다
         UPDATE SYS_AI_TOOL_CALL x JOIN TMP_AI_WORK t ON t.ID = x.AI_RUN_ID AND t.UNLINK_YN = 'Y'
            SET x.CREATED_BY = IF(x.CREATED_BY_TYPE_CD = 'MEMBER', 'WITHDRAWN', x.CREATED_BY),
+               x.MODEL_CALL_REF_VAL = IF(x.MODEL_CALL_REF_VAL IS NULL, NULL, CONCAT('PURGED-', x.CALL_SN)),
                x.STARTED_AT = x.STARTED_AT - INTERVAL t.SHIFT_US MICROSECOND, x.ENDED_AT = x.ENDED_AT - INTERVAL t.SHIFT_US MICROSECOND,
                x.QUERY_BASE_AT = x.QUERY_BASE_AT - INTERVAL t.SHIFT_US MICROSECOND, x.CREATED_AT = x.CREATED_AT - INTERVAL t.SHIFT_US MICROSECOND;
         UPDATE SYS_AI_MODEL_CALL x JOIN TMP_AI_WORK t ON t.ID = x.AI_RUN_ID AND t.UNLINK_YN = 'Y'
@@ -110,7 +112,7 @@ BEGIN
            SET r.AI_CONVERSATION_ID = NULL WHERE c.LAST_QUESTION_AT >= v_cut_day;
         UPDATE SYS_AI_RUN r JOIN TMP_AI_WORK t ON t.ID = r.AI_RUN_ID AND t.UNLINK_YN = 'Y'
            SET r.MEMBER_ID = NULL, r.CREATED_BY = IF(r.CREATED_BY_TYPE_CD = 'MEMBER', 'WITHDRAWN', r.CREATED_BY),
-               r.REQUEST_KEY_VAL = IF(r.CHILD_SN = 0, CONCAT('PURGED-', r.AI_RUN_ID), NULL), r.TARGET_TABLE_NM = NULL, r.TARGET_ROW_ID = NULL,
+               r.RUN_NO = CONCAT('PURGED-', r.AI_RUN_ID), r.REQUEST_KEY_VAL = IF(r.CHILD_SN = 0, CONCAT('PURGED-', r.AI_RUN_ID), NULL), r.TARGET_TABLE_NM = NULL, r.TARGET_ROW_ID = NULL,
                r.ACCEPTED_AT = r.ACCEPTED_AT - INTERVAL t.SHIFT_US MICROSECOND, r.STARTED_AT = r.STARTED_AT - INTERVAL t.SHIFT_US MICROSECOND,
                r.ENDED_AT = r.ENDED_AT - INTERVAL t.SHIFT_US MICROSECOND, r.EXPIRES_AT = r.EXPIRES_AT - INTERVAL t.SHIFT_US MICROSECOND,
                r.CANCEL_REQUESTED_AT = r.CANCEL_REQUESTED_AT - INTERVAL t.SHIFT_US MICROSECOND, r.CREATED_AT = r.CREATED_AT - INTERVAL t.SHIFT_US MICROSECOND;
@@ -136,7 +138,7 @@ BEGIN
       SET v_n = ROW_COUNT();
       UPDATE SYS_AI_CONVERSATION c JOIN TMP_AI_ROOT t ON t.ID = c.AI_CONVERSATION_ID
          SET c.CLOSE_REASON_CD = COALESCE(c.CLOSE_REASON_CD, 'EXPIRED'), c.CLOSED_AT = DATE(COALESCE(c.CLOSED_AT, c.EXPIRES_AT)), c.AI_CONVERSATION_STATUS_CD = 'CLOSED',
-             c.MEMBER_ID = NULL, c.MEMBER_UNLINKED_AT = v_today, c.START_TARGET_TABLE_NM = NULL, c.START_TARGET_ROW_ID = NULL,
+             c.CONVERSATION_NO = CONCAT('PURGED-', c.AI_CONVERSATION_ID), c.MEMBER_ID = NULL, c.MEMBER_UNLINKED_AT = v_today, c.START_TARGET_TABLE_NM = NULL, c.START_TARGET_ROW_ID = NULL,
              c.CREATED_BY = IF(c.CREATED_BY_TYPE_CD = 'MEMBER', 'WITHDRAWN', c.CREATED_BY),
              c.STARTED_AT = DATE(c.STARTED_AT), c.LAST_QUESTION_AT = DATE(c.LAST_QUESTION_AT), c.EXPIRES_AT = DATE(c.EXPIRES_AT), c.CREATED_AT = DATE(c.CREATED_AT),
              c.UPDATED_BY_TYPE_CD = 'BATCH', c.UPDATED_BY = 'SYS_AI_RETENTION_PURGE', c.UPDATED_AT = NOW(6);
