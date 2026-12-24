@@ -3,8 +3,8 @@
 python3 tools/pdfgen/ledger/ledger.py [--disk <공용 폴더>]   → docs/문서관리/PDF_관리대장.tsv, 요약은 화면
 - 저장소에 없는 PDF(법률, 질문 등)는 --disk로 준 폴더에서 센다. 이름만 적고 내용은 적지 않는다.
 - 규칙(RULES)이 원본, 갈래, 담당, 반영할 것을 정한다. 맞는 규칙이 없는 PDF가 있으면 멈춘다.
-- 업데이트를 마치면 docs/문서관리/PDF_완료기록.tsv에 한 줄을 더한다(경로, 기준 커밋, 확인한 세션, 확인한 것).
-  그 뒤에 원본이나 PDF가 바뀌지 않았으면 "담당 확인 완료, 독립 확인 전"으로 나온다.
+- 업데이트를 마치면 docs/문서관리/PDF_완료기록.tsv에 한 줄을 더한다(경로, 기준 커밋, 확인한 세션, 확인한 것, 단계 1~4).
+  그 뒤에 원본이나 PDF가 바뀌지 않았으면 적은 단계로 나온다. 1단계(글자만 확인)는 완료가 아니다.
 """
 import collections, os, re, subprocess, sys, unicodedata
 
@@ -76,6 +76,17 @@ DOM = {'01': 'cols', '02': 'prd', '03': 'ord', '04': 'pay', '05': 'inv', '06': '
        '09': 'wms|stl|sou', '10': 'common|adm|sys|bat|ntf|stat|aidb'}
 
 
+# 확인 단계 (2026-12-24 사용자 지시: 글자가 같은 것만으로 완료로 보지 않는다)
+LEVEL = {1: '1단계 글자만 확인, 내용 대조 대기', 2: '2단계 내용 확인, 연결 확인 대기', 3: '3단계 담당 완료, 독립 확인 전', 4: '4단계 독립 확인 완료'}
+
+
+def level(d):
+    """완료 기록의 다섯째 칸(단계). 비어 있으면 적은 글로 정하고, 모르면 낮은 쪽으로 본다."""
+    if len(d) > 4 and d[4].strip() in ('1', '2', '3', '4'):
+        return int(d[4])
+    return 2 if len(d) > 3 and re.search('본문을 읽고|전 조항을 DDL', d[3]) else 1
+
+
 def main():
     disk = sys.argv[sys.argv.index('--disk') + 1] if '--disk' in sys.argv else ROOT
     tracked = {nf(x) for x in git('ls-files', 'docs/pdf').split('\n') if x.lower().endswith('.pdf')}
@@ -129,7 +140,7 @@ def main():
         elif kind == '보류':
             st = '보류 (사용자 지시 때만)'
         elif d and h and times.get(d[1][:7], 0) >= max(int(h[1]), int(s[0]) if s else 0):
-            st = '담당 확인 완료, 독립 확인 전'
+            st = LEVEL[level(d)]
         elif kind == '기록':
             st = '기록 유지, 내용 대조 대기' if who != '-' else '기록 유지'
         elif todo:
