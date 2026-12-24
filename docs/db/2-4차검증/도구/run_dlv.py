@@ -57,7 +57,8 @@ def main():
     if '--static' in sys.argv: return 0
     bad = 0; t0 = time.time(); m = V.start()
     try:
-        m.run('SET GLOBAL event_scheduler = OFF;', db=None)
+        _o, e = m.run('SET GLOBAL event_scheduler = OFF;', db=None)
+        if e: sys.exit(f'시험 무효: 정기 작업을 끄지 못함 {e[0]}')
         for f in old:
             _o, e = m.run(open(f, encoding='utf-8').read())
             if e: sys.exit(f'시험 무효: 1차 {os.path.basename(f)} 오류 {e[0]}')
@@ -75,16 +76,26 @@ def main():
             k = int(m.run(f"SELECT COUNT(*) FROM {t} WHERE {' AND '.join(c + ' IS NOT NULL' for c in cs)};")[0])
             if k:
                 print(f'② [주의] {t}.{",".join(cs)}: 부모 표 {p}가 없던 때의 값 {k}행. 그대로 두면 새 FK가 걸리지 않는다. 이 시험 DB에서만 비우고 계속한다')
-                m.run(f"UPDATE {t} SET {', '.join(c + ' = NULL' for c in cs)};")
+                both = cs + (['BASE_FREIGHT_AMT', 'SURCHARGE_FREIGHT_AMT', 'FREIGHT_BEARER_CD'] if cs == ['COURIER_RATE_ID'] else [])   # 운임 4칸은 함께 비워야 한다 (1차 CHECK)
+                _o, e = m.run(f"UPDATE {t} SET {', '.join(c + ' = NULL' for c in both)};")
+                if e: sys.exit(f'시험 무효: 값을 비우지 못함 {e[0]}')
         for t, cs, p in fks if 'SIGNAL' in gate else []:       # 여섯 칸을 하나씩: 한 행에만 값을 넣고 문 부분만 돌린다
-            c = cs[0]; _o, e = m.run(f'UPDATE {t} SET {c} = 1 LIMIT 1;')
-            k = int(m.run(f'SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL;')[0])
-            if e or not k: print(f'② 문 {t}.{c}: 미검증 (값을 넣지 못함: {e[:1] or "행 없음"})'); continue
-            _o, e = m.run(gate); hit = bool(e) and f'{t}.{c}' in e[0]; bad += not hit
-            print(f'② 문 {t}.{c}: {"멈춤" if hit else "실패 " + str(e[:1])}'); m.run(f'UPDATE {t} SET {c} = NULL;')
+            c = cs[0]; off = []                                 # 다른 CHECK가 막으면 그 CHECK만 잠시 끄고(시험 DB에서만) 값을 넣은 뒤 되돌린다
+            for _ in range(6):
+                _o, e = m.run(f'UPDATE {t} SET {c} = 1 LIMIT 1;'); k = e and re.search(r"constraint '(\w+)' is violated", e[0])
+                if not k: break
+                off.append(k[1]); m.run(f'ALTER TABLE {t} ALTER CHECK {k[1]} NOT ENFORCED;')
+            if e or m.run(f'SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL;')[0].strip() != '1': sys.exit(f'시험 무효: {t}.{c}에 값을 넣지 못함 {e[:1]}')
+            _o, e = m.run(gate); hit = bool(e) and f'{t}.{c} ' in e[0]; bad += not hit
+            print(f'② 문 {t}.{c}: {"멈춤" if hit else "실패 " + str(e[:1])}')
+            _o, e = m.run(f'UPDATE {t} SET {c} = NULL;' + ''.join(f'ALTER TABLE {t} ALTER CHECK {x} ENFORCED;' for x in off))
+            if e: sys.exit(f'시험 무효: 되돌리지 못함 {e[0]}')
+        if 'SIGNAL' in gate:
+            _o, e = m.run(gate); print('② 문: 여섯 칸이 비면', '통과' if not e else f'실패 {e[0]}'); bad += bool(e)
         s0, c0 = shape(m), cons(m); p0 = photo(m, s0); g0 = {t: lines(m, t, s0[t]) for t in GROW}
         for f in new:
-            t = time.time(); _o, e = m.run(open(f, encoding='utf-8').read()); print(f'④ {os.path.basename(f)}: 오류 {len(e)}, {time.time() - t:.1f}초', *e[:3]); bad += bool(e)
+            t = time.time(); _o, e = m.run(open(f, encoding='utf-8').read()); print(f'④ {os.path.basename(f)}: 오류 {len(e)}, {time.time() - t:.1f}초', *e[:3])
+            if e: sys.exit('실패: V 파일이 들어가지 않음. 뒤 단계는 시험 무효')
         s1, c1 = shape(m), cons(m); p1 = photo(m, {t: s0[t] for t in s0 if t in s1})
         gone = set(s0) - set(s1); chg = [(t, c) for t in s0 if t in s1 for c in set(s0[t]) | set(s1[t]) if s0[t].get(c) != s1[t].get(c)]
         diff = [t for t in p1 if p0[t] != p1[t] and t not in GROW]; same = sum(p0[t] == p1[t] for t in p1)
@@ -95,6 +106,7 @@ def main():
             print(f'   {t}: {p0[t].split("|")[0]} → {p1[t].split("|")[0]}행, 옛 행 중 바뀌거나 없어진 것 {lost_n}')
         add = set(s1) - set(s0); print(f'   새 테이블 {len(add)}개 (파일에서 셈 {len(created)}), 없어진 제약 {len(c0 - c1)} {sorted(c0 - c1)[:5]}, 1차 표에 생긴 제약 {len([x for x in c1 - c0 if x.split()[0] in s0])}')
         bad += bool(gone) + bool(chg) + bool(diff) + (add != created) + bool(c0 - c1)
+        if add != created: sys.exit('실패: 새 테이블이 다 만들어지지 않음. 제약 대조는 시험 무효')
         t = time.time(); v50 = next(f for f in new if 'dlv_phase2.sql' in f and 'code' not in f)
         r = subprocess.run([sys.executable, os.path.join(HERE, 'check_real.py'), v50, '--run', f'docker exec -i -e MYSQL_PWD={m.pw} {V.NAME} mysql -uroot {V.DB}'], capture_output=True, text=True)
         print(f'⑥ 실제 DB 대조 {time.time() - t:.0f}초\n' + r.stdout + r.stderr[-800:]); bad += r.returncode != 0
