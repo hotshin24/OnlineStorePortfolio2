@@ -60,8 +60,8 @@ public final class ThreadCompare {
             Out o = batch(loop, executor, noTx, runs, together);
             double sec = (System.nanoTime() - t0) / 1e9;
             long[] ms = o.nanos.stream().mapToLong(x -> x).sorted().toArray();
-            System.out.printf(Locale.ROOT, "{\"mode\":\"%s\",\"together\":%d,\"runs\":%d,\"succeeded\":%d,\"seconds\":%.3f,\"perSecond\":%.2f,\"p50Ms\":%.1f,\"p95Ms\":%.1f,\"cpuMsPerRun\":%.2f,\"peakPlatformThreads\":%d,\"memoryPeakKb\":%d}%n",
-                    a[0], together, runs, o.ok.get(), sec, runs / sec, at(ms, .5), at(ms, .95), (os.getProcessCpuTime() - cpu0) / 1e6 / runs, threads.getPeakThreadCount(), memoryPeakKb());
+            System.out.printf(Locale.ROOT, "{\"mode\":\"%s\",\"together\":%d,\"runs\":%d,\"succeeded\":%d,\"seconds\":%.3f,\"perSecond\":%.2f,\"p50Ms\":%.1f,\"p95Ms\":%.1f,\"p99Ms\":%s,\"cpuMsPerRun\":%.2f,\"peakPlatformThreads\":%d,\"memoryPeakKb\":%d}%n",
+                    a[0], together, runs, o.ok.get(), sec, runs / sec, at(ms, .5), at(ms, .95), runs < 100 ? "null" : String.format(Locale.ROOT, "%.1f", at(ms, .99)), (os.getProcessCpuTime() - cpu0) / 1e6 / runs, threads.getPeakThreadCount(), memoryPeakKb());
         }
         System.exit(0);   // SDK의 연결 스레드를 기다리지 않는다
     }
