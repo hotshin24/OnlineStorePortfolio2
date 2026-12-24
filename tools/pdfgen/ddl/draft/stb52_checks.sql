@@ -3,8 +3,10 @@
 -- "구간"이 적힌 규칙은 번호를 [#{from}, #{to})로 잘라 여러 번 부른다. 표가 커져도 문장 하나가 쿼리 한도(30초)를 넘지 않게 하려는 것이다.
 --   시작할 때 그 칸의 최솟값과 최댓값을 한 번 읽고, 최솟값부터 폭만큼씩 최댓값 + 1까지 부른다. 끝은 늘 미만(<)이라 빠지거나 두 번 세는 번호가 없다. 도는 동안 새로 생긴 번호는 다음 날 본다.
 --   한 구간이라도 실패하면 그 규칙은 통과가 아니라 "미검증"이다.
--- 값이 바뀌는 동안의 거짓 위반: 견주는 두 쪽을 언제나 문장 하나, 같은 구간에서 읽는다. MySQL은 문장 하나가 한 순간의 값을 읽고, 앱은 두 쪽을 한 트랜잭션에서 고친다.
---   그래서 구간 사이에 값이 바뀌어도 어긋나 보이지 않고, 걸린 행을 다시 확인하는 문장이 필요 없다.
+-- 기준 시점(추천안 A, 1번 확정 전): 규칙 하나의 모든 구간을 읽기 전용 REPEATABLE READ 트랜잭션 하나에서 읽는다. 첫 문장이 기준 시각과 범위, 전체 행 수를 읽고, 그 뒤 구간은 모두 그 시각의 값을 본다.
+--   첫 문장: SELECT NOW(6), MIN(칸), MAX(칸), (전체 행 수) FROM 표. 구간마다 본 행 수를 더해 전체 행 수와 같아야 "다 읽음"이다.
+--   견주는 두 쪽은 문장 하나, 같은 구간에서 읽는다. 앱이 두 쪽을 한 트랜잭션에서 고치므로(3번 확인) 어느 시점을 보아도 둘은 함께 바뀌어 있다.
+--   구간의 폭이 결과를 바꾸면 안 된다. 그래서 짝이 다른 구간에 있을 수 있는 칸(신청 상품의 SKU 등)으로 자르지 않는다.
 
 -- STOCK_LEDGER_SUM | 현재고의 정상·검수 대기·불량·보류 수량이 원장 증감의 합과 다름 | INV_RECON | 구간 INV_STOCK.STOCK_ID 1000
 SELECT CONCAT('INV_STOCK:', s.STOCK_ID) AS K FROM INV_STOCK s
@@ -56,16 +58,16 @@ UNION SELECT CONCAT('DLV_SHIPMENT_REQUEST_ITEM:', MIN(ri.SHIPMENT_REQUEST_ITEM_I
 -- 상품이 둘인 신청은 하나만 도착하면 신청은 끝나지 않은 채 반품 수량이 늘어난다. 그래서 끝난 신청만 세지 않고 신청 상품의 승인 수량을 모두 센다 (ReturnRequestService.onArrival).
 -- 반품 신청 행이 없는 옛 반품(2026-12-20 전)은 원장과만 견준다. 신청과의 대조는 통과가 아니라 아래 RETURN_NOT_COMPARED로 따로 센다.
 -- 원장: 1차의 고객 철회 반품은 키에 주문 상품이 있고, 회수를 거친 반품(2차)은 반품 검수 행이 신청 상품을 가리킨다(검수 대기에서 뺀 수량이 반품 수량).
--- SKU로 자르는 까닭: 원장에는 주문 상품 칸이 없어 주문 상품 번호로 자르면 구간마다 원장 전체를 훑는다. 주문 상품, 현재고, 신청 상품은 모두 SKU 인덱스가 있고 반품은 산 SKU의 현재고로 돌아온다. 다른 SKU로 돌아왔으면 원장이 0으로 보여 위반으로 잡힌다.
+-- SKU로 자르는 까닭: 원장에는 주문 상품 칸이 없어 주문 상품 번호로 자르면 구간마다 원장 전체를 훑는다. 주문 상품과 현재고는 SKU 인덱스가 있고 반품은 산 SKU의 현재고로 돌아온다. 다른 SKU로 돌아왔으면 원장이 0으로 보여 위반으로 잡힌다.
 SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
-  LEFT JOIN (SELECT ci.ORDER_ITEM_ID, SUM(ci.APPROVED_QTY) AS QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
-              WHERE ci.SKU_ID >= #{from} AND ci.SKU_ID < #{to} AND c.CLAIM_TYPE_CD = 'RETURN' AND ci.ORDER_ITEM_ID IS NOT NULL GROUP BY ci.ORDER_ITEM_ID) q ON q.ORDER_ITEM_ID = d.ORDER_ITEM_ID
-  LEFT JOIN (SELECT ORDER_ITEM_ID, SUM(QTY) AS QTY FROM (
-               SELECT CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(o.LEDGER_KEY_VAL, ':', 2), ':', -1) AS UNSIGNED) AS ORDER_ITEM_ID, l.PHYSICAL_TOTAL_DELTA_QTY AS QTY
+  LEFT JOIN (SELECT ci.ORDER_ITEM_ID, SUM(ci.APPROVED_QTY) AS QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+              WHERE oi.SKU_ID >= #{from} AND oi.SKU_ID < #{to} AND c.CLAIM_TYPE_CD = 'RETURN' GROUP BY ci.ORDER_ITEM_ID) q ON q.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+  LEFT JOIN (SELECT ORDER_ITEM_ID, SKU_ID, SUM(QTY) AS QTY FROM (
+               SELECT CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(o.LEDGER_KEY_VAL, ':', 2), ':', -1) AS UNSIGNED) AS ORDER_ITEM_ID, s.SKU_ID, l.PHYSICAL_TOTAL_DELTA_QTY AS QTY
                  FROM INV_STOCK s JOIN INV_STOCK_LEDGER l ON l.STOCK_ID = s.STOCK_ID JOIN INV_STOCK_LEDGER o ON o.STOCK_LEDGER_ID = COALESCE(l.REVERSED_STOCK_LEDGER_ID, l.REPOSTED_FROM_STOCK_LEDGER_ID, l.STOCK_LEDGER_ID)
                 WHERE s.SKU_ID >= #{from} AND s.SKU_ID < #{to} AND l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN'
-               UNION ALL SELECT ci.ORDER_ITEM_ID, -l.INSPECTION_PENDING_DELTA_QTY FROM CLM_CLAIM_ITEM ci JOIN INV_STOCK_LEDGER l ON l.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
-                WHERE ci.SKU_ID >= #{from} AND ci.SKU_ID < #{to} AND l.STOCK_LEDGER_REASON_CD = 'RETURN_INSPECTION') t GROUP BY ORDER_ITEM_ID) l ON l.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+               UNION ALL SELECT ci.ORDER_ITEM_ID, oi.SKU_ID, -l.INSPECTION_PENDING_DELTA_QTY FROM CLM_CLAIM_ITEM ci JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID JOIN INV_STOCK_LEDGER l ON l.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
+                WHERE oi.SKU_ID >= #{from} AND oi.SKU_ID < #{to} AND l.STOCK_LEDGER_REASON_CD = 'RETURN_INSPECTION') t GROUP BY ORDER_ITEM_ID, SKU_ID) l ON l.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND l.SKU_ID = i.SKU_ID
  WHERE i.SKU_ID >= #{from} AND i.SKU_ID < #{to} AND (d.RETURNED_QTY <> COALESCE(l.QTY, 0) OR (q.QTY IS NOT NULL AND d.RETURNED_QTY <> q.QTY));
 -- 깨기 UPDATE ORD_ORDER_ITEM_DETAIL d JOIN CLM_CLAIM_ITEM ci ON ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID AND c.CLAIM_TYPE_CD = 'RETURN' SET d.RETURNED_QTY = d.RETURNED_QTY - 1 WHERE d.RETURNED_QTY > 0;
 
