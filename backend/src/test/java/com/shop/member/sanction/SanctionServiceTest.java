@@ -40,12 +40,20 @@ class SanctionServiceTest {
     @Autowired SanctionService service;
     @Autowired SanctionGuard guard;
     @Autowired SanctionMapper mapper;
+    @Autowired SanctionBatchService batch;
+    @Autowired com.shop.member.service.MemberOrderSupport orders;
+    @Autowired com.shop.member.service.MemberAccountService accounts;
+    @Autowired com.shop.payment.service.PaymentService payments;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
 
     @AfterEach
     void clean() {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ?", SanctionBatchService.JOB);
+        jdbc.update("DELETE FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = 9001");
         jdbc.update("UPDATE MBR_SANCTION SET PREVIOUS_SANCTION_ID = NULL WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID = ?", MEMBER);
-        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE' WHERE MEMBER_ID = ?", MEMBER);
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE', WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_TYPE_CD = NULL,"
+                + " WITHDRAWAL_REVOKED_AT = NULL WHERE MEMBER_ID = ?", MEMBER);
     }
 
     private static <T> T as(long adminId, Callable<T> c) {
@@ -163,6 +171,135 @@ class SanctionServiceTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    @DisplayName("전체 정지의 기간을 줄이면 승인을 다시 기다리지 않는다. 줄이는 사람이 승인한 사람이면 다른 관리자가 승인한다. 늘리면 승인을 기다린다")
+    void shorten() {
+        Result a = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(a.sanctionId(), 0, APPROVER));
+        Result b = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(5), a.sanctionId());
+        assertThat(b.statusCd()).isEqualTo("ACTIVE");
+        SanctionRow old = row(a.sanctionId()), next = row(b.sanctionId());
+        assertThat(old.releasedAt).isEqualTo(next.sanctionStartAt);
+        assertThat(next.approvedByAdminUserId).isEqualTo(APPROVER);
+        assertThat(next.approvedAt).isEqualTo(old.approvedAt);
+        assertThat(memberStatus()).isEqualTo("SUSPENDED");
+        Result c = as(APPROVER, () -> service.request(memberNo(), new Request("ACCOUNT_SUSPENSION", "OTHER", null, LocalDateTime.now().plusDays(2), "알림", "메모", null, null, b.sanctionId()), APPROVER));
+        assertThat(c.statusCd()).isEqualTo("PENDING");
+        assertThat(row(b.sanctionId()).sanctionStatusCd).isEqualTo("ACTIVE");
+        as(ASKER, () -> service.reject(c.sanctionId(), 0));
+        assertThat(ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(9), b.sanctionId()).statusCd()).isEqualTo("PENDING");
+    }
+
+    @Test
+    @DisplayName("늘리는 요청이 반려되어도 다시 요청할 수 있고, 승인하면 원래 제재가 끝난다")
+    void askAgainAfterReject() {
+        Result a = ask("ORDER", LocalDateTime.now().plusDays(1), null);
+        Result no1 = ask("ORDER", null, a.sanctionId());
+        as(APPROVER, () -> service.reject(no1.sanctionId(), 0));
+        Result no2 = ask("ORDER", null, a.sanctionId());
+        as(APPROVER, () -> service.reject(no2.sanctionId(), 0));
+        Result yes = ask("ORDER", null, a.sanctionId());
+        assertThat(row(yes.sanctionId()).previousSanctionId).isEqualTo(no2.sanctionId());
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> ask("ORDER", null, a.sanctionId()));
+        as(APPROVER, () -> service.approve(yes.sanctionId(), 0, APPROVER));
+        assertThat(row(a.sanctionId()).sanctionStatusCd).isEqualTo("RELEASED");
+        assertThat(row(a.sanctionId()).releasedAt).isEqualTo(row(yes.sanctionId()).sanctionStartAt);
+        assertThat(row(no1.sanctionId()).sanctionStatusCd).isEqualTo("REJECTED");
+        assertThat(row(no2.sanctionId()).sanctionStatusCd).isEqualTo("REJECTED");
+    }
+
+    @Test
+    @DisplayName("근거는 그 회원의 주문이나 결제여야 한다")
+    void evidence() {
+        long mine = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE MEMBER_ID = ?", Long.class, MEMBER);
+        long other = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE MEMBER_ID IS NULL OR MEMBER_ID <> ?", Long.class, MEMBER);
+        LocalDateTime end = LocalDateTime.now().plusDays(1);
+        as(ASKER, () -> service.request(memberNo(), new Request("ORDER", "RETURN_ABUSE", null, end, "알림", null, "ORDER", mine, null), ASKER));
+        fails(ErrorCode.SANCTION_INPUT_INVALID, () -> as(ASKER, () -> service.request(memberNo(), new Request("ORDER", "RETURN_ABUSE", null, end, "알림", null, "ORDER", other, null), ASKER)));
+    }
+
+    @Test
+    @DisplayName("주문 제한은 주문을, 결제 제한은 결제 시작을 막는다. 서로는 막지 않는다")
+    void blocksRequests() {
+        LocalDateTime end = LocalDateTime.now().plusDays(1);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        String orderNo = jdbc.queryForObject("SELECT MIN(ORDER_NO) FROM ORD_ORDER WHERE MEMBER_ID = ? AND ORDER_STATUS_CD <> 'PAYMENT_PENDING'", String.class, MEMBER);
+        Runnable order = () -> tx.executeWithoutResult(s -> { orders.lockForOrder(MEMBER, today); s.setRollbackOnly(); });
+        Runnable pay = () -> payments.start(MEMBER, orderNo, com.shop.common.web.SalesChannel.PC, java.util.UUID.randomUUID().toString(), "127.0.0.1",
+                new com.shop.payment.service.PaymentStartRequest("CARD", null));
+        order.run();
+        fails(ErrorCode.ORDER_NOT_PAYABLE, pay);
+        Result o = ask("ORDER", end, null);
+        fails(ErrorCode.MEMBER_RESTRICTED, order);
+        fails(ErrorCode.ORDER_NOT_PAYABLE, pay);
+        as(ASKER, () -> service.release(o.sanctionId(), "MISJUDGMENT", "잘못 보았음", 0));
+        ask("PAYMENT", end, null);
+        order.run();
+        fails(ErrorCode.MEMBER_RESTRICTED, pay);
+    }
+
+    @Test
+    @DisplayName("동시성: 주문 제한을 거는 중에 온 주문은 기다렸다가 막힌다")
+    void orderWaitsForSanction() throws Exception {
+        java.util.concurrent.CountDownLatch locked = new java.util.concurrent.CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> sanction = pool.submit(() -> tx.executeWithoutResult(s -> {
+                ask("ORDER", LocalDateTime.now().plusDays(1), null);
+                locked.countDown();
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            locked.await();
+            Future<Boolean> order = pool.submit(() -> {
+                try {
+                    tx.executeWithoutResult(s -> orders.lockForOrder(MEMBER, java.time.LocalDate.now()));
+                    return false;
+                } catch (BusinessException e) {
+                    return e.code() == ErrorCode.MEMBER_RESTRICTED;
+                }
+            });
+            sanction.get();
+            assertThat(order.get()).isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("탈퇴 유예 중에 정지된 회원이 탈퇴를 철회하면 바로 정지다. 탈퇴를 확정하면 적은 글만 비운다")
+    void withdrawal() {
+        jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY,"
+                + " WITHDRAWAL_TYPE_CD = 'SELF' WHERE MEMBER_ID = ?", MEMBER);
+        Result r = ask("ACCOUNT_SUSPENSION", null, null);
+        as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER));
+        assertThat(memberStatus()).isEqualTo("WITHDRAWAL_PENDING");
+        accounts.revokeWithdrawal(MEMBER);
+        assertThat(memberStatus()).isEqualTo("SUSPENDED");
+        tx.executeWithoutResult(s -> service.forget(MEMBER));
+        SanctionRow after = row(r.sanctionId());
+        assertThat(after.customerNoticeCn).isNull();
+        assertThat(after.sanctionMemoDesc).isNull();
+        assertThat(after.sanctionStatusCd).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("배치: 기간이 끝난 전체 정지를 끝내고 회원을 정상으로 돌린다. 두 번 돌려도 같다")
+    void batch() {
+        jdbc.update("INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT,"
+                + " SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (9001, ?, '제재 끝내기', '시험', 'MBR', 'APPLICATION', 'Y', 10, 5, '1분마다', 1, 'N', 0, 'N', 'SYSTEM', 'TEST')", SanctionBatchService.JOB);
+        Result r = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(1), null);
+        as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER));
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = SANCTION_START_AT - INTERVAL 3 DAY, SANCTION_END_AT = SANCTION_END_AT - INTERVAL 3 DAY WHERE SANCTION_ID = ?", r.sanctionId());
+        assertThat(batch.expire().successCnt).isEqualTo(1);
+        assertThat(memberStatus()).isEqualTo("ACTIVE");
+        assertThat(batch.expire().successCnt).isZero();
     }
 
     @Test
