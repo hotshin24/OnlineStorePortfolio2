@@ -111,9 +111,14 @@ class FindTools {
      */
     private Rows run(Call c) {
         if (c.args().get("maxPrice") != null && c.args().get("priceBelow") != null) throw new BadArgument("maxPrice와 priceBelow");
+        List<List<com.shop.product.domain.CategoryNode>> read = new ArrayList<>(1);
+        java.util.function.Supplier<List<com.shop.product.domain.CategoryNode>> tree = () -> {   // 한 번 부를 때 분류 목록은 한 번만 읽는다
+            if (read.isEmpty()) read.add(products.categories(SalesChannel.PC));
+            return read.getFirst();
+        };
         // 있는 분류만: 분류 자리에 쓴 다른 말(성별 등)이 도구 기록에 남지 않고, 모델이 고쳐 다시 부른다 (AI-126)
-        if (c.code("categories") != null && !keys(products.categories(SalesChannel.PC)).toList().containsAll(list(c, "categories"))) throw new BadArgument("없는 분류");
-        Said said = new Said(c.talk().said(), () -> products.categories(SalesChannel.PC));
+        if (c.code("categories") != null && !keys(tree.get()).toList().containsAll(list(c, "categories"))) throw new BadArgument("없는 분류");
+        Said said = new Said(c.talk().said(), tree);
         Set<Kind> soft = said.prefers() ? list(c, "prefer").stream().map(Kind::valueOf).collect(Collectors.toSet()) : Set.of();   // 고객이 "되도록"이라고 하지 않았으면 모두 필수
         SearchState s = c.talk().state() instanceof SearchState x ? x : SearchState.EMPTY;
         for (Change x : earlier(c)) s = s.set(x.kind, x.values, x.must);
