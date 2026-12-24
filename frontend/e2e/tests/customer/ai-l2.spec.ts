@@ -34,7 +34,7 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
     await page.goto(CUSTOMER);
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     const d = page.getByRole("dialog", { name: "Shopping assistant" });
-    await d.getByRole("textbox", { name: "Your question" }).fill("Show me women's coats.");
+    await d.getByRole("textbox", { name: "Your question" }).fill("Show me women's coats under ₩2,000,000.");
     await d.getByRole("button", { name: "Send" }).click();
     const art = d.getByRole("article", { name: "AI answer" });
     await expect(art).toBeVisible({ timeout: 130_000 });

@@ -85,7 +85,8 @@ if (ON.length) {
       expect(a!.fake, "실제 모델이 연결돼 있음: 시험을 멈춤").toBe(true);
       expect(JSON.stringify(r.answer)).not.toMatch(/01[016789]-?\d{3,4}-?\d{4}|[\w.+-]+@[\w-]+\.\w+/);   // 답에 휴대폰·이메일이 없음
       expect(snapshot(), "AI 실행 뒤 업무 표가 바뀜").toEqual(before);
-      expect(sql(`SELECT AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID) > 0, QUESTION_ENC IS NOT NULL FROM SYS_AI_RUN r WHERE RUN_NO = '${runNo}'`)).toEqual([[r.status, "1", "1"]]);
+      expect(sql(`SELECT AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN c ON c.AI_RUN_ID = m.AI_RUN_ID WHERE r.AI_RUN_ID IN (c.AI_RUN_ID, c.PARENT_AI_RUN_ID)) > 0, QUESTION_ENC IS NOT NULL FROM SYS_AI_RUN r WHERE RUN_NO = '${runNo}'`))
+        .toEqual([[r.status, agentCd === "AD_LABEL_REVIEW" ? expect.stringMatching(/^[01]$/) : "1", "1"]]);   // 표시·광고 점검은 서버 규칙이 보고, 찾은 것이 없으면 모델을 부르지 않는다
       expect(sql(`SELECT COUNT(*) FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL = '${key}'`)).toEqual([["1"]]);   // 세 번 보냈지만 실행은 하나
       await ctx.dispose();
     });
@@ -212,6 +213,12 @@ if (ON.length) {
   });
 
   if (ON.includes("SALES_ANALYST")) test("L2 화면 값 = DB 값: 매출 분석 카드의 날짜별 순매출", async ({ page }) => {
+    // 시험 DB는 정기 배치가 꺼져 있어 집계 표가 비어 있다. 어제까지를 집계한 뒤 비교한다. 오늘은 원천에서 바로 센 값이라 뺀다
+    const ctx = await root();
+    if (sql("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES")[0][0] === "0") expect((await send(ctx, "POST", "/api/admin/batch-jobs/SYS_STAT_DAILY_AGGREGATE/runs", {})).status()).toBe(202);
+    await expect.poll(() => sql("SELECT COUNT(*) > 0 FROM SYS_STAT_DAILY_SALES")[0][0], { timeout: 30_000 }).toBe("1");
+    await ctx.dispose();
+    const today = sql("SELECT CURDATE()")[0][0];
     await page.goto(`${ADMIN}/stats/sales`);
     const card = page.locator("section", { has: page.getByRole("heading", { name: "AI 매출 분석" }) }).last();
     await card.getByRole("button", { name: /이 기간 매출/ }).click();
@@ -223,7 +230,7 @@ if (ON.length) {
       const day = t.head.findIndex((h) => h.startsWith("일자")), net = t.head.findIndex((h) => h.startsWith("순매출"));
       if (day < 0 || net < 0) continue;
       for (const row of t.rows) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(row[day])) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row[day]) || row[day] === today) continue;
         const [[db]] = sql(`SELECT COALESCE(SUM(NET_SALES_AMT),0) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT='${row[day]}'`);
         expect(Number(row[net].replace(/[^0-9-]/g, "")), row[day]).toBe(Number(db));
         compared++;

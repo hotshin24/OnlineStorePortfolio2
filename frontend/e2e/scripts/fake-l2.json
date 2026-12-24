@@ -1,0 +1,5 @@
+[
+  {"agent": "PRODUCT_FINDER", "contains": "coats", "tools": [{"name": "find_products", "args": {"categories": "OUTER/COAT", "gender": "FEMALE", "priceBelow": 2000000}}],
+   "reply": {"text": "(Demo model) Here are women's coats that are in stock.", "tables": [], "links": [], "checkPoints": [], "drafts": [], "sources": [],
+     "products": [{"styleNo": "MW26FWCT105", "why": "In stock"}, {"styleNo": "MW26FWCT101", "why": "In stock"}]}}
+]
