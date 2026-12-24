@@ -75,6 +75,7 @@ must('숨긴 리뷰를 작성자가 삭제', seq(R, M, H1, WDEL.replace('SET ', 
 must('게시 중인 리뷰를 관리자가 바로 삭제', seq(R, lambda x: mod(x, 1, 1, MODERATION_STATUS_CD='DELETION_CONFIRMED', CLOSED_AT='2026-12-26 11:00:00'), "UPDATE PRM_REVIEW SET REVIEW_STATUS_CD='DELETED_BY_ADMIN', CURRENT_REVIEW_MODERATION_ID=1"))
 must('탈퇴 비식별화 (숨긴 리뷰, 이의 내용만 비움)', seq(R, M, H1, "UPDATE PRM_REVIEW_MODERATION SET OBJECTION_AT='2026-12-26 12:00:00', OBJECTION_CN='x'", "UPDATE PRM_REVIEW_MODERATION SET OBJECTION_CN=NULL", "UPDATE PRM_REVIEW SET MEMBER_ID=NULL, WRITER_DEIDENTIFIED_AT='2027-01-01 00:00:00'"))
 must('기각된 뒤 고친 리뷰를 다시 신고', seq(R, lambda x: report(x, 1, 1, 2), lambda x: report(x, 2, 1, 2, REPORTED_EDIT_CNT=1)))
+must('한 회원이 같은 리뷰의 다른 사진 두 장을 신고', seq(R, lambda x: report(x, 1, 1, 2, REPORT_TARGET_CD='MEDIA', REVIEW_MEDIA_ID=1), lambda x: report(x, 2, 1, 2, REPORT_TARGET_CD='MEDIA', REVIEW_MEDIA_ID=2)))
 must('임시조치 30일', seq(R, lambda x: mod(x, 1, 1, MODERATION_TRIGGER_CD='RIGHTS_REQUEST', HIDDEN_REASON_CD='RIGHTS_INFRINGEMENT_TEMP', HIDDEN_REASON_CN='12-26 전화', TEMP_MEASURE_END_AT='2027-01-25 11:00:00')))
 
 print('막아야 하는 행')
@@ -87,7 +88,8 @@ must('임시조치 31일', seq(R, lambda x: mod(x, 1, 1, MODERATION_TRIGGER_CD='
 must('관리자 숨김인데 관리자 없음', seq(R, lambda x: mod(x, 1, 1, HIDDEN_BY_ADMIN_USER_ID=None)), 'HIDDEN_BY')
 must('숨긴 관리자가 자기 판단을 심사', seq(R, M, "UPDATE PRM_REVIEW_MODERATION SET OBJECTION_AT='2026-12-26 12:00:00', OBJECTION_RESULT_CD='ACCEPTED', OBJECTION_PROCESSED_AT='2026-12-26 13:00:00', OBJECTION_PROCESSED_BY_ADMIN_USER_ID=7"), 'OBJECTION_OTHER_ADMIN')
 must('같은 주문 상품에 리뷰 두 개', seq(R, lambda x: review(x, 2, ORDER_ITEM_ID=1)), 'ORDER_ITEM_ID')
-must('같은 내용을 두 번 신고', seq(R, lambda x: report(x, 1, 1, 2), lambda x: report(x, 2, 1, 2)), 'PRM_REVIEW_REPORT')
+must('같은 내용을 두 번 신고', seq(R, lambda x: report(x, 1, 1, 2), lambda x: report(x, 2, 1, 2)), 'UK_PRM_REVIEW_REPORT_ONCE')
+must('같은 사진을 두 번 신고', seq(R, *[lambda x, i=i: report(x, i, 1, 2, REPORT_TARGET_CD='MEDIA', REVIEW_MEDIA_ID=1) for i in (1, 2)]), 'UK_PRM_REVIEW_REPORT_ONCE')
 must('기각인데 처리 의견 없음', seq(R, lambda x: report(x, 1, 1, 2, REPORT_RESULT_CD='DISMISSED', PROCESSED_AT='2026-12-27 00:00:00')), 'PROCESSED')
 must('별점 6', lambda x: review(x, 1, RATING_VAL=6), 'RATING_VAL')
 must('본문 없는 게시 리뷰', lambda x: review(x, 1, REVIEW_BODY_CN=None), 'CONTENT_PURGE')

@@ -32,7 +32,7 @@ def table(t, ko, cols):
     for n, e in D.CK.get(t, {}).items(): assert n not in ck, (t, n); ck[n] = e
     o += [f'CONSTRAINT CK_{t}_{n} CHECK ({e})' for n, e in ck.items()]
     for kind, n, c in D.IX[t]:
-        if not c.startswith('('): assert set(x.strip() for x in c.split(',')) <= names, (t, c)
+        if not c.startswith('('): assert set(x.strip() for x in re.sub(r', \(COALESCE\((\w+), 0\)\)', r', \1', c).split(',')) <= names, (t, c)
         o.append(f"{'UNIQUE KEY UK' if kind == 'UK' else 'KEY IX'}_{t}_{n} ({c})")
     return f'CREATE TABLE {t} (\n  ' + ',\n  '.join(o) + f"\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='{ko}';\n"
 
