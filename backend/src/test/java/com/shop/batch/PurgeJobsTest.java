@@ -302,11 +302,11 @@ class PurgeJobsTest {
             jdbc.update(c[2]);
         }
         // 반품 신청: 끝난 신청 1을 열어 주문 1로 본다
-        age(7, "NOW(6)", true);
+        age(7, "CURDATE() - INTERVAL 1 YEAR", true);   // 아직 10년이 안 된 주문으로
         age(1, "CURDATE() - INTERVAL 11 YEAR", true);
         jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'PROCESSING', COMPLETED_AT = NULL WHERE ORDER_ID = 1");
         assertThat(run("ORD_TEN_YEAR_PURGE")).as("반품 신청").contains("\"skippedUnfinishedOrders\": 1");
-        age(1, "NOW(6)", true);
+        age(1, "CURDATE() - INTERVAL 1 YEAR", true);
         age(7, "CURDATE() - INTERVAL 11 YEAR", true);
         assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"deletedOrders\": 1").contains("\"skippedUnfinishedOrders\": 0");
     }
