@@ -15,6 +15,13 @@
   }
 }
 
+/* AI 도우미를 열면 오른쪽 400px 칸 (1024px 미만은 전체 화면 창이라 칸이 없음) */
+@media (min-width: 1024px) {
+  .withAi {
+    grid-template-columns: 240px minmax(0, 1fr) 400px;
+  }
+}
+
 .loading {
   padding: var(--sp40);
 }
@@ -61,7 +68,11 @@
     display: none;
   }
 
-  .logout {
+  .wideOnly {
+    display: none;
+  }
+
+  .top .who + button {
     margin-left: auto;
   }
 
@@ -76,6 +87,7 @@
 }
 
 .logout,
+.aiButton,
 .menuButton {
   composes: btn line small from "../ui/Button.module.css";
   flex: none;

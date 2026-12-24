@@ -14,6 +14,8 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
+import { AI_ENABLED } from "@/lib/ai";
+import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
 
@@ -76,7 +78,7 @@ export function ProductView({
   product: ProductDetailData;
   initialColorCd: string | null;
 }) {
-  const { setBagOpen } = useShell();
+  const { setBagOpen, openAi } = useShell();
   const colors = useMemo(() => product.colors ?? [], [product.colors]);
   const [colorIdx, setColorIdx] = useState(() =>
     Math.max(
@@ -294,6 +296,11 @@ export function ProductView({
               +
             </button>
           </div>
+          {AI_ENABLED && (
+            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
+              Find my size
+            </button>
+          )}
           {/* 버튼 하나 (시안 chooseBox: 사이즈 전 btnSelectSize 회색 "Select size" → 고르면 btnAddToCart, IM-415 A [변경]) */}
           <button
             type="button"

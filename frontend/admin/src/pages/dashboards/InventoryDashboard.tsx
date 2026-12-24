@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { date, num, shortDateTime } from "../../lib/format";
+import type { ShipCutoff } from "../../lib/shipments";
 import { LineChart } from "../../components/ui/LineChart";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
 import { label, RECON_OUTCOME, RECON_RUN_STATUS, RECON_TYPE_P1 } from "../../config/codes";
@@ -16,19 +17,25 @@ export function InventoryDashboard() {
         const stocks = data.sections.stocks === undefined ? undefined : rows(data.sections.stocks);
         const todo = sec<Row>(data, "todo") ?? {};
         const hours = sec<Row>(data, "stallHours");
+        const cutoff = sec<ShipCutoff>(data, "shipCutoff");
+        const soon = data.sections.dueSoonHours;
         const trend = data.sections.trend === undefined ? undefined : rows(data.sections.trend);
         const recon = data.sections.recon === undefined ? undefined : rows(data.sections.recon);
         const cells: TodoCell[] = ([
           ["SHIPMENT_READY", "작업 지시 전 출고 요청", "/shipments?status=READY&openOnly=true"],
           ["SHIPMENT_WAREHOUSE_WORKING", "창고 작업 중", "/shipments?status=WAREHOUSE_WORKING&openOnly=true"],
-          ["DUE_SOON", "출고 기한 임박", "/shipments?dueSoon=true"],
+          ["CUTOFF_MISSED", `당일 출고 마감 넘김${cutoff ? ` (${cutoff.time})` : ""}`, "/shipments?cutoffMissed=true"],
+          ["DUE_SOON", `출고 기한 임박${soon === undefined ? "" : ` (${n(soon)}시간)`}`, "/shipments?dueSoon=true"],
           ["DISPATCH_STALLED", `출발 대기 정체 (${n(hours?.dispatch)}시간)`, "/shipments?dispatchStalled=true"],
           ["CANCEL_STALLED", `취소 확인 지연 (${n(hours?.cancel)}시간)`, "/shipments?cancelStalled=true"],
           ["EXCEPTION_CHECKING", "확인 중 재고 예외", "/stock-exceptions?status=CHECKING"],
           ["TRANSFER_PLANNED", "출발 전 창고 이동", "/stock-transfers?status=PLANNED"],
           ["TRANSFER_OVERDUE", "도착 기한 지난 이동", "/stock-transfers?overdue=true"],
           ["TRANSFER_LOSS_PENDING", "분실 정리 대기", "/stock-transfers?lossPending=true"],
-        ] as [string, string, string][]).filter(([k]) => k in todo).map(([key, lb, to]) => ({ key, label: lb, count: n(todo[key]), to }));
+        ] as [string, string, string][]).filter(([k]) => k in todo).map(([key, lb, to]) => ({
+          key, label: lb, count: n(todo[key]), to,
+          text: key !== "CUTOFF_MISSED" || !cutoff || cutoff.passed ? undefined : cutoff.shipmentWorkDay ? "마감 전" : "출고 쉬는 날",
+        }));
         return (
           <>
             {stocks && (

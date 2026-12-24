@@ -1,0 +1,42 @@
+import type { AiApi, AiError, AiTurn } from "./aiRun";
+import { memberCall } from "./order";
+
+// 고객 AI 도우미 (IM-1001 A). 로그인한 회원만 (AI-84 A). 계약은 docs/AI설계_3번인계_실행엔진_2026-12-24.md 7장 [초안].
+export const aiApi: AiApi = {
+  start: (body, key) => memberCall("/api/members/ai/runs", { method: "POST", body: JSON.stringify(body) }, key),
+  get: (runNo) => memberCall(`/api/members/ai/runs/${encodeURIComponent(runNo)}`),
+  cancel: (runNo) => memberCall(`/api/members/ai/runs/${encodeURIComponent(runNo)}/cancel`, { method: "POST" }),
+};
+
+/** 백엔드가 연결되기 전에는 단추를 숨긴다: 빌드할 때 NEXT_PUBLIC_AI_ASSISTANT=on일 때만 보임 */
+export const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ASSISTANT === "on";
+
+export type AiTab = "find" | "size";
+/** 에이전트 코드 [제안: 3번이 정하면 여기만 바꿈] */
+export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER" };   // #1, #2
+
+export function sendErrorText(e: AiError): string {
+  if (e.status === 401) return "Your session has ended. Please sign in again.";
+  if (e.status === 403 || e.status === 404) return "This answer isn't available.";
+  if (e.status === 409) return "This request has expired. Please ask again.";
+  if (e.status === 429) return "The assistant is busy, or you've reached today's limit. Please try again later.";
+  if (e.status === 503) return "The assistant isn't available right now. Please try again later.";
+  if (e.status === 400) return "Please check your question and try again.";
+  return "The connection was lost. Try again to pick up the same request.";
+}
+
+// 실패 안내는 사유 코드로 영문을 고른다 (서버 문구는 관리자용 한글)
+const SPLIT = "That was too much to answer at once. Try splitting your question.";
+const FAILURE: Record<string, string> = {
+  TOKEN_LIMIT: SPLIT,
+  COST_LIMIT: SPLIT,
+  ANSWER_CUT: SPLIT,
+  TIMEOUT: "This took too long, so we stopped it. Try a shorter question.",
+  MODEL_REFUSED: "The assistant can't answer this question.",
+  SPEND_LIMIT: "The assistant isn't available right now. Please try again later.",
+  SUBJECT_REVOKED: "Your session has ended. Please sign in again.",
+};
+export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "We couldn't create an answer. Please ask again.";
+
+export const canRetry = (t: AiTurn) =>
+  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");

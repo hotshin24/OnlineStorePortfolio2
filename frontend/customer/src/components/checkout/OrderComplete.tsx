@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
-import { getOrder, takePlaced, type OrderView } from "@/lib/order";
+import { getOrder, getPayment, takePlaced, type OrderView } from "@/lib/order";
 import { removeFromBag } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
@@ -16,14 +16,25 @@ import { Loading } from "@/components/ui/Loading";
 
 // 고객 07 주문 완료 (시안 checkoutCompleted.html, 구현 IM-493 A): 주문 상세 API로 그리고,
 // 결제를 마친 주문이면 그 SKU 줄을 장바구니에서 뺀다 (주문 OC-367 A). 새로 고침해도 주문 내용이 다시 보인다.
+// 결제 결과를 아직 모르면(주소의 payment) 결제 상태만 15초마다 최대 5분 조회한다. PG는 다시 부르지 않는다.
+// 5분이 지나도 확정되지 않으면 실패로 보지 않고 "확인 중"을 유지한다 (IM-1007 A).
+const POLL_MS = 15_000;
+const POLLS = 20;
 const PAID = new Set(["PAID", "SHIPMENT_REQUESTED", "PREPARING", "SHIPPED", "DELIVERED", "PURCHASE_CONFIRMED"]);
 
+const isPaid = (o: OrderView) => o.items?.some((i) => PAID.has(i.orderItemStatusCd ?? "")) ?? false;
+
 export function OrderComplete() {
-  const orderNo = useSearchParams().get("order") ?? "";
+  const params = useSearchParams();
+  const orderNo = params.get("order") ?? "";
+  const paymentNo = params.get("payment") ?? "";
   const session = useSession();
   const { openAuth } = useShell();
   const [order, setOrder] = useState<OrderView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [payStatus, setPayStatus] = useState<string | null>(null);
+  const [waited, setWaited] = useState(false); // 5분을 다 기다림
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (session.status === "signedOut") openAuth("login", `/checkout/complete?order=${encodeURIComponent(orderNo)}`);
@@ -31,10 +42,43 @@ export function OrderComplete() {
     getOrder(orderNo)
       .then((o) => {
         setOrder(o);
-        takePlaced(orderNo).forEach(removeFromBag);
+        if (isPaid(o)) takePlaced(orderNo).forEach(removeFromBag); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
       })
       .catch(() => setFailed(true));
   }, [session.status, orderNo, openAuth]);
+
+  /** 결제 상태를 한 번 조회. 끝난 상태면 주문도 다시 읽고 true */
+  const checkPayment = useCallback(async () => {
+    const st = (await getPayment(paymentNo).catch(() => null))?.paymentStatusCd ?? null;
+    if (st !== "APPROVED" && st !== "FAILED" && st !== "EXPIRED") return false;
+    const o = await getOrder(orderNo).catch(() => null);
+    if (!o) return false;
+    if (isPaid(o)) takePlaced(orderNo).forEach(removeFromBag);
+    setOrder(o);
+    setPayStatus(st);
+    return true;
+  }, [orderNo, paymentNo]);
+
+  const unresolved = !!order && !!paymentNo && !isPaid(order) && payStatus === null;
+  useEffect(() => {
+    if (!unresolved || waited) return;
+    let left = POLLS;
+    let timer: ReturnType<typeof setTimeout>;
+    let alive = true;
+    const next = () => {
+      timer = setTimeout(async () => {
+        const finished = await checkPayment();
+        if (!alive || finished) return;
+        if (--left > 0) next();
+        else setWaited(true);
+      }, POLL_MS);
+    };
+    next();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [unresolved, waited, checkPayment]);
 
   if (failed || !orderNo)
     return (
@@ -47,18 +91,45 @@ export function OrderComplete() {
     );
   if (!order) return <Loading />;
 
-  const paid = order.items?.some((i) => PAID.has(i.orderItemStatusCd ?? "")) ?? false;
+  const paid = isPaid(order);
+  const declined = payStatus === "FAILED" || payStatus === "EXPIRED";
   const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   return (
     <div className={`container ${styles.page}`}>
-      <h1 className={styles.thanks}>{paid ? "Thank you!" : "Your order is waiting for payment"}</h1>
+      <h1 className={styles.thanks}>{paid ? "Thank you!" : unresolved ? "We're confirming your payment" : declined ? "Your payment didn't go through" : "Your order is waiting for payment"}</h1>
       <p className={styles.lead}>
         Your order #{order.orderNo} {paid ? "has been placed successfully." : "has been created."}
       </p>
       {paid ? (
         <p className={styles.small}>We will send you an order confirmation. You can check your order status in My Account.</p>
+      ) : unresolved ? (
+        <div className={form.notice} role="status">
+          <p>
+            {waited
+              ? "This is taking longer than usual. We're still confirming your payment, so please don't pay again. You can check the result later in My Account."
+              : "This can take a few minutes. Please don't pay again. This page updates by itself."}
+          </p>
+          {waited && (
+            <button
+              type="button"
+              className={styles.btnLine}
+              disabled={checking}
+              onClick={async () => {
+                setChecking(true);
+                await checkPayment();
+                setChecking(false);
+              }}
+            >
+              {checking ? "Checking…" : "Check again"}
+            </button>
+          )}
+        </div>
+      ) : payStatus === "APPROVED" ? (
+        <p className={form.notice}>This order could not be completed. Your payment will be canceled automatically.</p>
       ) : (
-        <p className={form.notice}>We are still confirming your payment. Please check your order again in a few minutes.</p>
+        <p className={form.notice}>
+          {declined ? "You have not been charged. " : ""}You can pay for this order from Order details before the payment deadline.
+        </p>
       )}
 
       <h2 className={styles.sectionTitle}>Order confirmation</h2>

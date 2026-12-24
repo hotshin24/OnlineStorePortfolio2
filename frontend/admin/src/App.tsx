@@ -30,6 +30,7 @@ import { HomePage } from "./pages/HomePage";
 import { MenuPage, NotFound } from "./pages/MenuPage";
 import { PageError, RootError } from "./pages/ErrorPage";
 import { DashboardPage } from "./pages/dashboards/DashboardPage";
+import { DesignDocPage } from "./pages/ai/DesignDocPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
@@ -213,6 +214,7 @@ const router = createBrowserRouter([
           { path: "dashboards/:name", element: <DashboardPage /> },
           // 관리자 35 반품 목록 (IM-958 A): 주문 조회 또는 출고 조회
           { path: RETURNS_PAGE.path.slice(1), element: <RequireMenu menu={RETURNS_PAGE.anyOf}><ReturnListPage /></RequireMenu> },
+          { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],
       },

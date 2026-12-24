@@ -1,0 +1,33 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// 화면만 보는 시험 (L1): DB·Docker·실제 모델 없이 정해 둔 응답으로 권한·실패·시간 초과·중복·모바일·키보드를 본다.
+// 여기서 통과해도 실제 연동이 된 것이 아니다. 실제 DB 시험은 tests/ (playwright.config.ts).
+// 실행: npx playwright test -c playwright.mock.config.ts
+const MOCK = 8199, CUSTOMER = 3199, ADMIN = 5198;
+const out = process.env.E2E_OUTPUT_DIR ?? "/tmp/monowave-e2e-mock";
+
+export default defineConfig({
+  testDir: "mock",
+  outputDir: `${out}/mock-results`,
+  fullyParallel: true,
+  workers: 5,
+  timeout: 45_000,
+  expect: { timeout: 8_000 },
+  reporter: [["list"]],
+  use: { trace: "retain-on-failure", actionTimeout: 10_000, locale: "ko-KR", timezoneId: "Asia/Seoul" },
+  projects: [["chromium", devices["Desktop Chrome"]], ["firefox", devices["Desktop Firefox"]], ["webkit", devices["Desktop Safari"]]].flatMap(([name, device]) =>
+    [["pc", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]].map(([v, viewport]) => ({ name: `${name}-${v}`, use: { ...(device as object), viewport: viewport as { width: number; height: number } } })),
+  ),
+  webServer: [
+    { command: `MOCK_PORT=${MOCK} node mock/server.mjs`, url: `http://127.0.0.1:${MOCK}/ready`, reuseExistingServer: false },
+    {
+      command: `npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${CUSTOMER} -H 127.0.0.1`,
+      url: `http://127.0.0.1:${CUSTOMER}`, timeout: 600_000, reuseExistingServer: false,
+      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on" },
+    },
+    {
+      command: `cd ../admin && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${ADMIN} --strictPort --host 127.0.0.1`,
+      url: `http://127.0.0.1:${ADMIN}`, timeout: 300_000, reuseExistingServer: false, env: { BACKEND_URL: `http://127.0.0.1:${MOCK}` },
+    },
+  ],
+});

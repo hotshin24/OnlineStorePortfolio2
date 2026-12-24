@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { logout } from "@/lib/auth";
+import { clearAiStorage } from "@/lib/aiRun";
 import { clearBag } from "./bag";
 import { signedOut } from "./session";
 
@@ -16,6 +17,7 @@ export function useSignOut(): () => Promise<void> {
     }
     signedOut();
     clearBag();
+    clearAiStorage();
     router.push("/");
   };
 }

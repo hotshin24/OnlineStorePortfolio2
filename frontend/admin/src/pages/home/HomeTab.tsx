@@ -169,6 +169,11 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
       {stall.data && (
         <SectionCard title="출고 정체">
           <ul className={h.sideList}>
+            <li>
+              {!stall.data.cutoff.shipmentWorkDay ? "오늘은 출고 쉬는 날" : !stall.data.cutoff.passed ? `당일 출고 ${stall.data.cutoff.time} 마감 전`
+                : <Link to="/shipments?cutoffMissed=true&sort=DUE">당일 마감 넘김 {num(stall.data.cutoffMissedCnt)}건</Link>}
+              {" "}<small>{stall.data.cutoff.shipmentWorkDay ? `${stall.data.cutoff.time}까지 결제한 오늘 출고분` : "영업일 달력 기준"}</small>
+            </li>
             <li><Link to="/shipments?cancelStalled=true&sort=DUE">출발 전 취소 확인 지연 {num(stall.data.cancelStalledCnt)}건</Link> <small>요청 후 {stall.data.cancelStalledHours}시간</small></li>
             <li><Link to="/shipments?dispatchStalled=true&sort=DUE">출발 대기 정체 {num(stall.data.dispatchStalledCnt)}건</Link> <small>{stall.data.dispatchStalledHours}시간</small></li>
           </ul>

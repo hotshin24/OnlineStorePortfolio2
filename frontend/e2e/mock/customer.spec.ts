@@ -1,0 +1,109 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+
+const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePriceAmt: 199000, soldOut: false, colors: [{ colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, purchasable: true }] }] };
+
+test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히며 그 쪽으로 간다", async ({ page }) => {
+  await memberSession(page);
+  const log = await fakeAi(page, "members", [{ status: "RUNNING", progress: { step: "상품을 찾는 중", toolCallCnt: 1 } }, ok({ text: "This coat fits your budget.", products: [card, { bad: 1 }] })]);
+  await page.goto(CUSTOMER);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await d.getByRole("button", { name: /A warm coat/ }).click();
+  await expect(d.getByText("Checking products…")).toBeVisible();
+  await expect(d.getByRole("article", { name: "AI answer" })).toContainText("₩199,000");
+  expect(log.starts[0].body).toMatchObject({ agentCd: "PRODUCT_FINDER" });
+  expect(await d.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).include("dialog[open]").analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+  await d.getByRole("link", { name: "Mock Wool Coat" }).last().click();
+  await expect(page).toHaveURL(/MOCK001/);
+  await expect(d).toBeHidden();
+});
+
+test("사이즈 도우미: 상품 번호를 함께 보내고 Esc로 닫으면 단추로 초점", async ({ page }) => {
+  await memberSession(page);
+  const log = await fakeAi(page, "members", [ok({ text: "Choose M." })]);
+  await page.goto(`${CUSTOMER}/products/MOCK001`);
+  await page.getByRole("button", { name: "Find my size" }).click();
+  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await d.getByRole("textbox", { name: "Your question" }).fill("I wear a medium.");
+  await d.getByRole("textbox", { name: "Your question" }).press("Enter");
+  await expect(d.getByText("Choose M.")).toBeVisible();
+  expect(log.starts[0].body).toMatchObject({ agentCd: "SIZE_HELPER", context: { screenCd: "PRODUCT_DETAIL", targetNo: "MOCK001" } });
+  await page.keyboard.press("Escape");
+  await expect(d).toBeHidden();
+  await expect(page.getByRole("button", { name: "Find my size" })).toBeFocused();
+});
+
+test("로그인하지 않으면 접수하지 않고 로그인을 안내한다", async ({ page }) => {
+  await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
+  await page.goto(CUSTOMER);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText("Please sign in to use the assistant.")).toBeVisible();
+  await expect(page.getByLabel("Your question")).toHaveCount(0);
+});
+
+// 결제 결과를 못 받았을 때 (IM-1006 A, IM-1007 A): 승인 API는 한 번만, 그 뒤는 조회만
+async function checkout(page: Page, status: () => string, confirm: (n: number, r: Route) => Promise<void>) {
+  await memberSession(page);
+  const n = { confirm: 0, get: 0, keys: [] as string[] };
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  await page.route("**/api/members/orders/quote", (r) => json(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] }));
+  const addr = { deliveryAddressId: 1, defaultYn: true, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [addr] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, addr));
+  await page.route("**/api/members/orders", (r) => json(r, { orderNo: "O1" }, 201));
+  await page.route("**/api/members/orders/O1", (r) => json(r, { orderNo: "O1", paymentAmt: 199000, items: [{ orderItemNo: "O1-1", orderItemStatusCd: status() === "APPROVED" ? "SHIPMENT_REQUESTED" : "PAYMENT_PENDING" }] }));
+  await page.route("**/api/members/orders/O1/payments", (r) => json(r, { paymentNo: "P1", requestAmt: 199000, paymentStatusCd: "READY" }, 201));
+  await page.route("**/api/members/payments/P1", (r) => (n.get++, json(r, { paymentNo: "P1", paymentStatusCd: status() })));
+  await page.route("**/api/members/payments/P1/confirm", async (r) => {
+    n.keys.push(r.request().postDataJSON().paymentKey);
+    await confirm(++n.confirm, r);
+  });
+  await page.goto(`${CUSTOMER}/checkout`);
+  await page.getByRole("button", { name: "Continue" }).click();
+  for (const c of await page.getByRole("checkbox").all()) await c.check();
+  await page.getByRole("button", { name: /^(Pay|Place)/ }).click();
+  await page.getByRole("dialog", { name: "Payment" }).getByRole("button", { name: /^Pay/ }).click();
+  return n;
+}
+
+test("승인 응답이 끊기고 결과 불명이면 다시 결제하지 않고 확인 중 쪽으로", async ({ page }) => {
+  let st = "UNKNOWN";
+  await page.clock.install();
+  const n = await checkout(page, () => st, (_n, r) => r.abort());
+  const d = page.getByRole("dialog", { name: "Payment" });
+  await expect(d.getByRole("status")).toContainText("Checking your payment…");
+  await page.keyboard.press("Escape");
+  await expect(d).toBeVisible();   // 확인 중에는 닫히지 않음
+  for (let i = 0; i < 4; i++) { await page.clock.runFor(2100); await page.waitForTimeout(150); }
+  await expect(page.getByRole("heading", { name: "We're confirming your payment" })).toBeVisible();
+  await expect(page.getByText("Please don't pay again")).toBeVisible();
+  expect(n.confirm).toBe(1);
+  // 5분이 지나도 확인 중 그대로, 자동 조회는 멈추고 손으로 확인
+  for (let i = 0; i < 21; i++) { await page.clock.runFor(15_100); await page.waitForTimeout(60); }
+  await expect(page.getByText("This is taking longer than usual.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We're confirming your payment" })).toBeVisible();
+  st = "APPROVED";
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  expect(n.confirm).toBe(1);
+});
+
+test("승인 응답이 끊겼지만 승인됐으면 바로 완료", async ({ page }) => {
+  const n = await checkout(page, () => "APPROVED", (_n, r) => json(r, {}, 500));
+  await expect(page.getByRole("heading", { name: "Thank you!" })).toBeVisible();
+  expect(n.confirm).toBe(1);
+});
+
+test("잠금 충돌로 PG를 부르지 못했으면 같은 결제 키로 다시 누를 수 있다", async ({ page }) => {
+  const n = await checkout(page, () => "READY", (i, r) => (i === 1 ? json(r, { code: "LOCK_CONFLICT_RETRY" }, 409) : json(r, { paymentNo: "P1", paymentStatusCd: "FAILED" })));
+  await expect(page.getByText("Your payment hasn't gone through yet.")).toBeVisible();
+  await page.getByRole("dialog", { name: "Payment" }).getByRole("button", { name: /^Pay/ }).click();
+  await expect(page.getByText("Your payment was declined.")).toBeVisible();
+  expect(n.confirm).toBe(2);
+  expect(n.keys[1]).toBe(n.keys[0]);
+});

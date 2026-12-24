@@ -14,6 +14,8 @@ import table from "../../components/ui/Table.module.css";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import { Loading } from "../../components/ui/Loading";
+import { AiCard } from "../../components/ai/AiCard";
+import { AGENT } from "../../lib/ai";
 
 // 관리자 09 가격 변경 요청 상세 (설계 관리자_가격_화면.pdf ③⑤⑥⑦⑧⑨). 결재는 승인 권한이 있고 요청자가 아닌 사람 (PC-48 재확인 A, IM-149).
 // 철회는 작성 권한. 최종 판단(재계산·잠금)은 서버가 하고, 화면은 결과를 다시 읽어 보인다.
@@ -155,6 +157,8 @@ export function PriceRequestDetailPage() {
           {pending && <p className={form.small}>결재 기한은 가장 이른 적용 시작이고, 지나면 배치가 "결재 기한 경과"로 정리합니다 (PC-63 A).</p>}
         </section>
       </div>
+
+      {pending && approver && <AiCard agentCd={AGENT.PRICE} title="AI 검토" context={{ screenCd: "PRICE_REQUEST", targetNo: requestNo }} examples={["결재 전에 확인할 점을 알려 주세요."]} />}
 
       <section className={styles.block} aria-labelledby="sec-rows">
         <h2 id="sec-rows">가격 행 {r.rows.length}개</h2>

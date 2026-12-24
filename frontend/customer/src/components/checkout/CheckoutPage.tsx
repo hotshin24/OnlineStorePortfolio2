@@ -10,7 +10,7 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
-import { PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
+import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
 import { useBagLines } from "@/components/layout/bag";
 import { useSession } from "@/components/layout/session";
@@ -41,6 +41,7 @@ const ERROR_TEXT: Record<string, string> = {
   IDENTITY_REVERIFICATION_REQUIRED: "Please verify your mobile number in My Account before ordering.",
   ORDER_AMOUNT_CHANGED: "The total has changed. Please check the new amount and try again.",
   PAYMENT_ATTEMPT_LIMIT_EXCEEDED: "Too many payment attempts for this order. Please start again from your bag.",
+  LOCK_CONFLICT_RETRY: LOCK_RETRY_TEXT,
   PAYMENT_IN_PROGRESS: "A payment for this order is already in progress. Please check again in a moment.",
   PG_ROUTING_NOT_FOUND: "Payment is temporarily unavailable. Please try again later.",
 };
@@ -161,6 +162,14 @@ export function CheckoutPage() {
   const needsCode = draftNeedsCode(d);
   const addressOk = draftOk(d);
   const bookFull = !!book && book.items.length >= book.max;
+
+  function finish(orderNo: string, paymentNo?: string) {
+    rememberPlaced(
+      orderNo,
+      lines.map((l) => l.skuId),
+    );
+    router.push(completeHref(orderNo, paymentNo));
+  }
 
   if (session.status === "unknown") return <Loading />;
   if (session.status === "signedOut")
@@ -409,13 +418,8 @@ export function CheckoutPage() {
       <PaymentDialog
         payment={payment}
         onClose={() => setPayment(null)}
-        onApproved={(orderNo) => {
-          rememberPlaced(
-            orderNo,
-            lines.map((l) => l.skuId),
-          );
-          router.push(`/checkout/complete?order=${encodeURIComponent(orderNo)}`);
-        }}
+        onApproved={(orderNo) => finish(orderNo)}
+        onUnresolved={finish}
         onFailed={(message) => {
           setPayment(null);
           setError(message);

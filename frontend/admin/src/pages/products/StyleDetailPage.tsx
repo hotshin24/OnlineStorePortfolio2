@@ -12,6 +12,8 @@ import { date, dateTime, num, won } from "../../lib/format";
 import { label } from "../../config/codes";
 import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
 import { ContentDialog } from "./ContentDialog";
+import { AiCard } from "../../components/ai/AiCard";
+import { AGENT } from "../../lib/ai";
 import { MediaPanel } from "./MediaPanel";
 import { PriceTimeline } from "../prices/PriceTimeline";
 import { fetchStylePrices } from "../../lib/prices";
@@ -27,7 +29,7 @@ import { Loading } from "../../components/ui/Loading";
 // 단추는 권한·상태로 보이고 최종 판단은 서버. 관리자 08(IM-611~IM-616): 승인된 스타일의 구역 편집은 수정안으로, 수정안 승인·반려·철회,
 // 이미지·영상(MediaPanel), 판매 상태·출시 전 취소·삭제, 세트 구성. 관리자 09: 가격 행 표와 [가격 변경 요청] (IM-628 A).
 type Open =
-  | { k: "basic" } | { k: "original" } | { k: "sale" } | { k: "content" } | { k: "stage" } | { k: "inspect" }
+  | { k: "basic" } | { k: "original" } | { k: "sale" } | { k: "content"; draft?: { field: string; value: string } } | { k: "stage" } | { k: "inspect" }
   | { k: "saleStatus"; target: SaleTarget; id: number; name: string; status: string; cascade: { colors: number; skus: number } }
   | { k: "drop" } | { k: "delete" } | { k: "revision"; kind: "approve" | "reject" | "withdraw" } | { k: "set"; sku: Row }
   | { k: "decide"; target: "style" | "color"; id: number; name: string; approve: boolean }
@@ -477,6 +479,12 @@ export function StyleDetailPage() {
         </div>
       </section>
 
+      {write && (editable || revising) && (
+        <AiCard agentCd={AGENT.PRODUCT_DRAFT} title="AI 상품 설명 초안" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }}
+          examples={["요약 설명과 검색엔진 문구 초안을 만들어 주세요."]} drafts={{ put: (field, value) => setOpen({ k: "content", draft: { field, value } }), filled: (field) => !!content[field] }} />
+      )}
+      <AiCard agentCd={AGENT.AD_REVIEW} title="AI 표시·광고 점검" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }} examples={["표시·광고 문구에서 고칠 곳을 찾아 주세요."]} />
+
       <section className={styles.block} aria-labelledby="sec-content">
         <div className={styles.countRow}>
           <h2 id="sec-content">상세 콘텐츠</h2>
@@ -631,7 +639,7 @@ export function StyleDetailPage() {
 
       {open?.k === "basic" && <StyleBasicDialog options={o} style={s} onClose={() => setOpen(null)} onDone={(_id, text) => done(text)} />}
       {open?.k === "sale" && <SaleDetailDialog options={o} style={s} detail={data.saleDetail} onClose={() => setOpen(null)} onDone={done} />}
-      {open?.k === "content" && <ContentDialog options={o} style={s} content={content} names={n} sizes={sizes} onClose={() => setOpen(null)} onDone={done} />}
+      {open?.k === "content" && <ContentDialog options={o} style={s} content={content} names={n} sizes={sizes} draft={open.draft} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "original" && (
         <OriginalStyleDialog style={s} current={firstGen && String(firstGen.STYLE_ID) !== String(s.STYLE_ID) ? String(firstGen.STYLE_NO) : ""} onClose={() => setOpen(null)} onDone={done} />
       )}

@@ -15,6 +15,8 @@ import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import split from "../../components/ui/Split.module.css";
 import { Loading } from "../../components/ui/Loading";
+import { AiCard } from "../../components/ai/AiCard";
+import { AGENT } from "../../lib/ai";
 
 // 관리자 14 배치 실행 상세 (설계 운영 ③ 12·15, BT-6 A·BT-13 A, 구현 IM-434 A, 결과 요약 보기 IM-718 A).
 // 재실행은 끝난 실행의 마지막 시도만 (서버가 최종 판단)
@@ -57,6 +59,7 @@ export function BatchRunDetailPage() {
         </SectionCard>
         <SectionCard title="결과 요약"><JsonView text={r.resultSummaryJson} /></SectionCard>
         <SectionCard title="실패 건"><JsonView text={r.failedItemJson} fold label="실패 건 원문" /></SectionCard>
+        {ended && <AiCard agentCd={AGENT.DAILY_CHECK} title="AI 해설" context={{ screenCd: "BATCH_RUN", targetNo: String(r.batchRunId) }} examples={["이 실행 결과를 설명해 주세요."]} />}
         {r.parameterJson && <SectionCard title="파라미터"><JsonView text={r.parameterJson} /></SectionCard>}
         {(r.reruns ?? []).length > 0 && (
           <SectionCard title="재실행">

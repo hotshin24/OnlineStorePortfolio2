@@ -16,6 +16,15 @@ export const PAY_METHODS: PayMethod[] = [
   { code: "APPLE_PAY", label: "Apple Pay", paymentMethodCd: "EASY_PAY", easyPayProviderCd: "APPLE_PAY" },
 ];
 
+/** 잠금 충돌로 처리하지 못함 (409, 서버가 이미 3번 시도). 고객이 다시 누른다 (구현 IM-1005 A) */
+export const LOCK_RETRY = "LOCK_CONFLICT_RETRY";
+export const LOCK_RETRY_TEXT = "We're handling a lot of orders right now. Please try again in a moment.";
+
+/** 완료 쪽 주소. paymentNo를 주면 결과를 아직 모르는 결제라 그 쪽이 이어서 확인한다 (IM-1007 A) */
+export function completeHref(orderNo: string, paymentNo?: string): string {
+  return `/checkout/complete?order=${encodeURIComponent(orderNo)}${paymentNo ? `&payment=${encodeURIComponent(paymentNo)}` : ""}`;
+}
+
 /** 결제 시작 요청 키 (STB-37): 같은 주문·같은 수단이면 시작이 성공할 때까지 같은 키로 보낸다. 응답만 끊겨도 결제 시도가 하나 더 생기지 않는다.
  *  수단을 바꾸면 새 키 — 같은 키면 서버가 앞 수단의 결제를 돌려준다. 시작이 성공하면 쓰는 쪽이 null로 비운다. */
 export type StartKey = { target: string; key: string } | null;

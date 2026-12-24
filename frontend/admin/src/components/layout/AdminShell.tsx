@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
@@ -7,6 +7,9 @@ import { can, useMe } from "../../lib/session";
 import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
+import { AiPanel } from "../ai/AiPanel";
+import { AGENT, useAgents } from "../../lib/ai";
+import { clearAiStorage } from "../../lib/aiRun";
 
 // 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
 // 메뉴는 권한 "메뉴:READ"이 있을 때만 보인다. /me를 읽기 전에는 틀을 그리지 않고, 401·2차 인증 전이면 lib/queryClient가 로그인 쪽으로 보낸다.
@@ -16,6 +19,10 @@ export function AdminShell() {
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const agents = useAgents();
+  const [aiOpen, setAiOpen] = useState(false);
+  const aiButton = useRef<HTMLButtonElement>(null);
+  const closeAi = useCallback(() => setAiOpen(false), []);
 
   if (isPending) return <Loading />;
   if (isError || !me) return <p className={styles.loading}>로그인 정보를 확인하지 못했습니다.</p>;
@@ -26,6 +33,7 @@ export function AdminShell() {
       await adminCall("/api/admin/auth/logout", { method: "POST" });
     } finally {
       sessionStorage.removeItem(SIGNED_IN);
+      clearAiStorage();
       qc.clear();   // 다른 관리자가 같은 창으로 로그인할 때 앞사람 데이터가 남지 않게
       window.location.assign("/login?reason=logout");
     }
@@ -50,7 +58,7 @@ export function AdminShell() {
   })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${aiOpen ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
           메뉴
@@ -61,6 +69,11 @@ export function AdminShell() {
         <span className={styles.who}>
           {me.adminNm} <span>({me.loginId})</span>
         </span>
+        {agents.length > 0 && (
+          <button ref={aiButton} type="button" className={styles.aiButton} aria-label="AI 도우미" aria-expanded={aiOpen} aria-controls="ai-panel" onClick={() => setAiOpen(!aiOpen)}>
+            AI<span className={styles.wideOnly}> 도우미</span>
+          </button>
+        )}
         <button type="button" className={styles.logout} onClick={logout}>
           로그아웃
         </button>
@@ -89,6 +102,14 @@ export function AdminShell() {
                       </Link>
                     </li>
                   ))}
+                  {g.name === "운영" && agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) && (
+                    <li>
+                      <Link to="/ai/docs" className={location.pathname === "/ai/docs" ? styles.active : undefined}
+                        aria-current={location.pathname === "/ai/docs" ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+                        설계 문서 도우미
+                      </Link>
+                    </li>
+                  )}
                   {g.items.map((m) => (
                     <Fragment key={m.code}>
                     <li>
@@ -115,6 +136,7 @@ export function AdminShell() {
       <main className={styles.content}>
         <Outlet />
       </main>
+      {aiOpen && agents.length > 0 && <AiPanel agents={agents} opener={aiButton} onClose={closeAi} />}
     </div>
   );
 }

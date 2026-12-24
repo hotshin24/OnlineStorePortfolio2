@@ -79,6 +79,11 @@ export function confirmPayment(paymentNo: string, paymentKey: string, amount: nu
   });
 }
 
+/** 결제 상태 조회. 승인 결과를 못 받았을 때 PG를 다시 부르지 않고 이것으로만 확인한다 (구현 IM-1006 A) */
+export function getPayment(paymentNo: string): Promise<PaymentView> {
+  return memberCall(`/api/members/payments/${encodeURIComponent(paymentNo)}`);
+}
+
 export function failPayment(paymentNo: string, code: string, message: string) {
   return memberCall<PaymentView>(`/api/members/payments/${encodeURIComponent(paymentNo)}/fail`, {
     method: "POST",

@@ -1,0 +1,90 @@
+import { useState, type KeyboardEvent } from "react";
+import { aiApi, canRetry, examplesOf, failureText, sendErrorText, type AiAgent } from "../../lib/ai";
+import { isDone, readAnswer, useAiConversation, type AiContext, type AiTurn } from "../../lib/aiRun";
+import { AiAnswerView, type DraftTarget } from "./AiAnswerView";
+import form from "../ui/Form.module.css";
+import page from "../ui/Page.module.css";
+import styles from "./Ai.module.css";
+
+const MAX_QUESTION = 1000;
+
+/** 대화 하나 (패널·업무 카드·설계 문서 쪽이 함께 씀). 도우미나 대상이 바뀌면 key로 새로 만든다 */
+export function AiConversation({ agent, context, examples, drafts }: {
+  agent: AiAgent; context?: AiContext; examples?: string[]; drafts?: DraftTarget;
+}) {
+  const c = useAiConversation(aiApi, agent.agentCd, `${agent.agentCd}.${context?.screenCd ?? ""}.${context?.targetNo ?? ""}`);
+  const [text, setText] = useState("");
+  const samples = examples ?? examplesOf(agent);
+
+  function submit() {
+    if (!text.trim() || c.busy) return;
+    c.ask(text, context);
+    setText("");
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    // Enter로 보내고 Shift+Enter로 줄을 바꾼다. 한글 조합 중의 Enter는 보내지 않는다
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  }
+
+  return (
+    <section className={styles.conversation} aria-label={`${agent.agentNm} 대화`}>
+      {c.turns.length === 0 && samples.length > 0 && (
+        <ul className={styles.examples} aria-label="예시 질문">
+          {samples.map((q) => <li key={q}><button type="button" className={page.toolSmall} onClick={() => c.ask(q, context)}>{q}</button></li>)}
+        </ul>
+      )}
+      <div role="log" aria-label="질문과 답">
+        <ol className={styles.turns}>
+        {c.turns.map((t) => (
+          <li key={t.key}>
+            <p className={styles.question}>{t.question || "(질문을 불러오는 중)"}</p>
+            <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} drafts={drafts} />
+          </li>
+        ))}
+      </ol>
+      </div>
+      <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
+        <label className={form.field}>
+          <span>질문</span>
+          <textarea className={form.control} rows={3} maxLength={MAX_QUESTION} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
+        </label>
+        <div className={page.rowTools}>
+          {c.turns.length > 0 && <button type="button" className={page.toolSmall} disabled={c.busy} onClick={c.reset}>새 대화</button>}
+          <button type="submit" className={page.search} disabled={c.busy || !text.trim()}>{c.busy ? "답하는 중…" : "보내기"}</button>
+        </div>
+      </form>
+      <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 확인하고 저장하세요. 질문과 답은 30일 뒤 지워집니다.</p>
+    </section>
+  );
+}
+
+function TurnState({ turn: t, busy, onRetry, onCancel, drafts }: {
+  turn: AiTurn; busy: boolean; onRetry: () => void; onCancel: () => void; drafts?: DraftTarget;
+}) {
+  const fail = (text: string, action = "다시 시도") => (
+    <p className={form.alert} role="alert">
+      {text} {canRetry(t) && <button type="button" className={form.textLink} disabled={busy} onClick={onRetry}>{action}</button>}
+    </p>
+  );
+  if (t.error) return fail(sendErrorText(t.error));
+  if (t.stalled) return fail("답이 늦어지고 있습니다. 실행이 아직 끝나지 않았습니다.", "계속 확인");
+  const r = t.run;
+  if (r && isDone(r)) {
+    if (r.status === "FAILED") return fail(failureText(r.failure), "다시 묻기");
+    if (r.status === "CANCELED") return <p className={form.small}>취소했습니다. <button type="button" className={form.textLink} disabled={busy} onClick={onRetry}>다시 묻기</button></p>;
+    const answer = readAnswer(r.answer);
+    if (!answer) return fail("답의 형식이 잘못되어 보여 드릴 수 없습니다.", "다시 묻기");
+    return <AiAnswerView answer={answer} missing={r.status === "PARTIALLY_SUCCEEDED" ? (r.missingParts?.length ? r.missingParts : ["일부 자료를 읽지 못했습니다."]) : null} drafts={drafts} />;
+  }
+  const step = r?.progress?.step;
+  const cnt = r?.progress?.toolCallCnt ?? 0;
+  return (
+    <div className={styles.state} role="status">
+      <span>{t.canceling ? "취소하는 중…" : !r ? "질문을 보내는 중…" : r.status === "ACCEPTED" ? "차례를 기다리는 중…" : `${step ?? "답을 만드는 중"}…${cnt ? ` (자료 ${cnt}번 조회)` : ""}`}</span>
+      {t.runNo && !t.canceling && <button type="button" className={page.toolSmall} onClick={onCancel}>취소</button>}
+    </div>
+  );
+}

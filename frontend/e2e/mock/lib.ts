@@ -1,0 +1,44 @@
+import type { Page, Route } from "@playwright/test";
+
+export const CUSTOMER = "http://127.0.0.1:3199";
+export const ADMIN = "http://127.0.0.1:5198";
+export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+type Run = Record<string, unknown> & { status: string };
+/** 가짜 AI 실행: steps를 조회할 때마다 하나씩 돌려주고 마지막 것을 되풀이한다. starts에 접수 요청(키·본문)이 쌓인다 */
+export async function fakeAi(page: Page, base: "admin" | "members", steps: Run[], onStart?: (n: number, route: Route) => Promise<boolean>) {
+  const log = { starts: [] as { key: string; body: Record<string, unknown> }[], gets: 0, cancels: 0 };
+  let canceled = false;
+  await page.route(`**/api/${base}/ai/runs`, async (route) => {
+    log.starts.push({ key: route.request().headers()["idempotency-key"], body: route.request().postDataJSON() });
+    log.gets = 0;
+    canceled = false;
+    if (onStart && (await onStart(log.starts.length, route))) return;
+    await json(route, { runNo: `R${log.starts.length}`, conversationNo: "C1", status: "ACCEPTED" }, 202);
+  });
+  await page.route(`**/api/${base}/ai/runs/*`, async (route) => {
+    const runNo = route.request().url().split("/").pop();
+    const step = canceled ? { status: "CANCELED" } : steps[Math.min(log.gets++, steps.length - 1)];
+    await json(route, { runNo, conversationNo: "C1", ...step });
+  });
+  await page.route(`**/api/${base}/ai/runs/*/cancel`, async (route) => {
+    log.cancels++;
+    canceled = true;
+    await json(route, {}, 202);
+  });
+  return log;
+}
+
+export const ok = (answer: unknown, extra = {}): Run => ({ status: "SUCCEEDED", answer, ...extra });
+export const running: Run = { status: "RUNNING", progress: { step: "재고를 읽는 중", toolCallCnt: 2 } };
+
+export async function adminSession(page: Page, permissions: string[], agents: unknown = [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }], agentStatus = 200) {
+  await page.route("**/api/admin/**", (r) => json(r, { code: "NOT_MOCKED", detail: "가짜 응답 없음" }, 404));
+  await page.route("**/api/admin/me", (r) => json(r, { adminUserId: 1, loginId: "admin.root", adminNm: "시험", adminUserStatusCd: "ACTIVE", stage: "ACTIVE", permissions, warehouseScopes: [1, 2] }));
+  await page.route("**/api/admin/ai/agents", (r) => json(r, agents, agentStatus));
+}
+
+export async function memberSession(page: Page) {
+  await page.route("**/api/members/**", (r) => json(r, { code: "NOT_MOCKED" }, 404));
+  await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t", identityReverificationRequired: false }));
+}

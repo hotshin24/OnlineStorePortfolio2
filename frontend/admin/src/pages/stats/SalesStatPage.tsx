@@ -15,6 +15,8 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import { SortHead, type SortDir } from "../../components/ui/SortHead";
+import { AiCard } from "../../components/ai/AiCard";
+import { AGENT } from "../../lib/ai";
 
 // 관리자 17 매출 통계 (설계 통계 ① 2~5, ST-6 A·ST-9 A·ST-14 A, 구현 IM-221 A, 화면 IM-739~IM-743).
 // 채널 전체면 날짜마다 합계 1행, 누르면 채널별 행 (IM-740 A). 오늘처럼 집계 전 날짜는 원천에서 바로 센 값(live)
@@ -74,6 +76,7 @@ export function SalesStatPage() {
             )}
             <HBarChart title="할인 출처별 금액" format={won} bars={DISCOUNT_KEYS.map(([k, l]) => ({ label: l, value: n0(total[k]) }))} />
           </div>
+          <AiCard agentCd={AGENT.SALES} title="AI 매출 분석" context={{ screenCd: "SALES_STAT", targetNo: `${query.get("from")}~${query.get("to")}` }} examples={["이 기간 매출에서 눈에 띄는 점을 알려 주세요."]} />
           <div className={table.wrap}>
             <table className={table.table}>
               <thead>

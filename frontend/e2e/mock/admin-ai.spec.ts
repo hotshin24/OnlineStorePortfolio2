@@ -1,0 +1,246 @@
+import { expect, test } from "@playwright/test";
+import { ADMIN, adminSession, fakeAi, json, ok, running } from "./lib";
+
+const ask = async (page: import("@playwright/test").Page, q = "막힌 출고가 있나요?") => {
+  await page.getByRole("textbox", { name: "질문" }).fill(q);
+  await page.getByRole("button", { name: "보내기" }).click();
+};
+const open = async (page: import("@playwright/test").Page) => {
+  await page.goto(ADMIN);
+  await page.getByRole("button", { name: "AI 도우미" }).click();
+};
+
+test("도우미가 없거나 백엔드가 없으면 단추가 없다", async ({ page }) => {
+  await adminSession(page, [], [], 404);
+  await page.goto(ADMIN);
+  await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "AI 도우미" })).toHaveCount(0);
+  await page.goto(`${ADMIN}/ai/docs`);
+  await expect(page.getByText("이 도우미를 쓸 권한이 없거나")).toBeVisible();
+});
+
+test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출처로 보이고 조회를 멈춘다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [running, running, ok({
+    text: "<img src=x onerror=alert(1)> 1건입니다.", tables: [{ columns: ["출고", "상태"], rows: [["S1", "보류"], ["깨진 줄"]] }],
+    links: [{ label: "출고 목록", path: "/shipments?holdOnly=true" }, { label: "나쁜 링크", path: "https://evil.test" }, { label: "나쁜 링크2", path: "//evil.test" }],
+    sources: [{ label: "출고 조회", readAt: "2026-12-24T16:00:00" }], checkPoints: ["보류 사유"], fake: true })]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중… (자료 2번 조회)" })).toBeVisible();
+  const answer = page.getByRole("article", { name: "AI 답" });
+  await expect(answer).toContainText("가짜 모델 답 · 시험용");
+  await expect(answer).toContainText("<img src=x");   // 글자로만
+  await expect(answer.locator("img")).toHaveCount(0);
+  await expect(answer.getByRole("link", { name: "출고 목록" })).toHaveAttribute("href", "/shipments?holdOnly=true");
+  await expect(answer).not.toContainText("나쁜 링크");
+  await expect(answer).not.toContainText("깨진 줄");
+  const n = log.gets;
+  await page.waitForTimeout(2500);
+  expect(log.gets).toBe(n);
+});
+
+test("키보드: Enter로 보내고 두 번 눌러도 한 번만 접수, Esc로 닫으면 단추로 초점", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [running]);
+  await open(page);
+  const box = page.getByRole("textbox", { name: "질문" });
+  await box.fill("재고 알려 주세요");
+  await box.press("Shift+Enter");
+  expect(log.starts).toHaveLength(0);
+  await box.press("Enter");
+  await box.press("Enter");
+  await expect(page.getByRole("button", { name: "답하는 중…" })).toBeDisabled();
+  await box.fill("또 질문");
+  await box.press("Enter");
+  expect(log.starts).toHaveLength(1);
+  await box.press("Escape");
+  await expect(page.locator("#ai-panel")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "AI 도우미" })).toBeFocused();
+});
+
+test("취소: 서버가 취소로 바꾼 뒤에 취소로 보인다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [running]);
+  await open(page);
+  await ask(page);
+  await page.getByRole("status").getByRole("button", { name: "취소" }).click();
+  await expect(page.getByText("취소했습니다.")).toBeVisible();
+  expect(log.cancels).toBe(1);
+});
+
+test("접수 응답이 끊기면 같은 요청 키, 409와 실패한 실행은 새 키", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "시간이 초과되었습니다." } }], async (n, route) => {
+    if (n === 1) return route.abort().then(() => true);
+    if (n === 2) return json(route, { code: "X" }, 409).then(() => true);
+    return false;
+  });
+  await open(page);
+  await ask(page);
+  await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
+  await expect(page.getByText("오래된 요청입니다.")).toBeVisible();
+  await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
+  await expect(page.getByText("시간이 초과되었습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "다시 묻기" }).click();
+  await expect.poll(() => log.starts.length).toBe(4);
+  const k = log.starts.map((s) => s.key);
+  expect(k[1]).toBe(k[0]);
+  expect(new Set(k).size).toBe(3);
+});
+
+for (const [status, text, retry] of [[403, "이 도우미를 쓸 권한이 없습니다.", false], [429, "지금 이용이 많습니다.", true], [503, "지금은 AI 도우미를 쓸 수 없습니다.", true]] as const)
+  test(`접수 거절 ${status}`, async ({ page }) => {
+    await adminSession(page, []);
+    await fakeAi(page, "admin", [running], async (_n, route) => json(route, {}, status).then(() => true));
+    await open(page);
+    await ask(page);
+    await expect(page.getByRole("alert")).toContainText(text);
+    await expect(page.getByRole("alert").getByRole("button")).toHaveCount(retry ? 1 : 0);
+  });
+
+test("잘못된 형식의 답은 성공으로 보이지 않고, 일부 성공은 빠진 부분을 알린다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [ok({ html: "<b>x</b>" })]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByText("답의 형식이 잘못되어")).toBeVisible();
+  await expect(page.getByRole("article", { name: "AI 답" })).toHaveCount(0);
+  expect(log.starts).toHaveLength(1);
+  await fakeAi(page, "admin", [{ status: "PARTIALLY_SUCCEEDED", answer: { text: "반만 답함" }, missingParts: ["부산 창고 재고"] }]);
+  await page.getByRole("button", { name: "다시 묻기" }).click();
+  await expect(page.getByRole("article", { name: "AI 답" })).toContainText("부산 창고 재고");
+});
+
+test("새로고침하면 같은 실행을 이어 본다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [running, running, running, running, ok({ text: "끝났습니다." }, { question: "막힌 출고가 있나요?" })]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중" })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("막힌 출고");   // 실행 번호를 받은 뒤에는 질문을 브라우저에 두지 않음
+  await page.reload();
+  await page.getByRole("button", { name: "AI 도우미" }).click();
+  await expect(page.getByText("끝났습니다.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("막힌 출고가 있나요?")).toBeVisible();
+  expect(log.starts).toHaveLength(1);
+});
+
+test("화면이 가로로 넘치지 않는다", async ({ page }) => {
+  await adminSession(page, []);
+  await fakeAi(page, "admin", [ok({ text: "긴낱말".repeat(60), tables: [{ columns: Array(12).fill("열 이름"), rows: [Array(12).fill("값값값값")] }] })]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("article", { name: "AI 답" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  const p = page.locator("#ai-panel");
+  expect(await p.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+// 당일 출고 마감 (IM-1008 A): 시각·시간은 응답 값 그대로
+for (const [name, cutoff, home] of [
+  ["마감 전", { time: "15:30", shipmentWorkDay: true, passed: false }, "당일 출고 15:30 마감 전"],
+  ["쉬는 날", { time: "15:30", shipmentWorkDay: false, passed: false }, "오늘은 출고 쉬는 날"],
+  ["마감 뒤", { time: "15:30", shipmentWorkDay: true, passed: true }, "당일 마감 넘김 7건"],
+] as const)
+  test(`출고 마감 ${name}`, async ({ page }) => {
+    await adminSession(page, ["DLV_SHIPMENT:READ"], []);
+    await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" })));
+    await page.route("**/api/admin/shipments/stall-counts", (r) => json(r, { cancelStalledCnt: 0, dispatchStalledCnt: 0, cancelStalledHours: 5, dispatchStalledHours: 30, cutoffMissedCnt: 7, cutoff, dueSoonHours: 36 }));
+    await page.goto(ADMIN);
+    await expect(page.getByText(home)).toBeVisible();
+    await expect(page.getByText("이천 출고 센터, 부산 보관 센터")).toBeVisible();   // 담당 창고 이름 (원래 정상)
+    let asked = "";
+    await page.route("**/api/admin/shipments?*", (r) => ((asked = r.request().url()), json(r, { page: 1, size: 50, totalCnt: 0, items: [] })));
+    await page.goto(`${ADMIN}/shipments`);
+    await expect(page.getByText("기한 임박 (36시간 안)")).toBeVisible();
+    await expect(page.getByText("취소 확인 지연 (요청 후 5시간)")).toBeVisible();
+    await page.getByLabel("당일 마감 넘김 (15:30)").check();
+    await page.getByRole("button", { name: "검색", exact: true }).click();
+    await expect.poll(() => asked).toContain("cutoffMissed=true");
+  });
+
+test("배치 해설 카드: 대상 번호를 함께 보내고 처리 단추는 두지 않는다", async ({ page }) => {
+  await adminSession(page, ["SYS_BATCH:READ"], [{ agentCd: "DAILY_CHECK_EXPLAINER", agentNm: "매일 검증 해설" }]);
+  await page.route("**/api/admin/batch-runs/77", (r) => json(r, { batchRunId: 77, jobCd: "INV_RECON", batchRunStatusCd: "SUCCEEDED", executionTriggerCd: "SCHEDULED", attemptSn: 1, targetCnt: 1, successCnt: 1, failureCnt: 0, skipCnt: 0, reruns: [] }));
+  const log = await fakeAi(page, "admin", [ok({ text: "위반 1건" })]);
+  await page.goto(`${ADMIN}/batches/runs/77`);
+  await page.getByRole("button", { name: "이 실행 결과를 설명해 주세요." }).click();
+  await expect(page.getByRole("article", { name: "AI 답" })).toContainText("AI 제안 · 확정 전");
+  expect(log.starts[0].body).toMatchObject({ agentCd: "DAILY_CHECK_EXPLAINER", context: { screenCd: "BATCH_RUN", targetNo: "77" } });
+});
+
+test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도 보내지 않는다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], [{ agentCd: "PRODUCT_DRAFT", agentNm: "상품 등록 도우미" }]);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "예전 설명" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  await fakeAi(page, "admin", [ok({ drafts: [{ field: "SUMMARY_DESC", label: "요약 설명", value: "가벼운 울 코트" }] })]);
+  const writes: string[] = [];
+  let saved: Record<string, unknown> | undefined;
+  await page.route("**/api/admin/styles/1/content", (r) => ((saved = r.request().postDataJSON()), json(r, { id: 1, rowVer: 4 })));
+  page.on("request", (r) => { if (r.method() !== "GET" && !r.url().includes("/ai/")) writes.push(r.url()); });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("button", { name: "요약 설명과 검색엔진 문구 초안을 만들어 주세요." }).click();
+  await page.getByRole("button", { name: "이 칸에 넣기" }).click();
+  await expect(page.getByText("이미 적어 둔 글이 있습니다.")).toBeVisible();
+  await page.getByRole("button", { name: "바꿔 넣기" }).click();
+  const d = page.getByRole("dialog", { name: "상세 콘텐츠" });
+  await expect(d.getByRole("textbox", { name: "요약 설명 · AI 제안 (확정 전)" })).toHaveValue("가벼운 울 코트");
+  await d.getByRole("button", { name: "취소" }).click();
+  await expect(page.getByText("예전 설명")).toBeVisible();
+  expect(writes).toEqual([]);
+  await page.getByRole("button", { name: "이 칸에 넣기" }).click();
+  await page.getByRole("button", { name: "바꿔 넣기" }).click();
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => saved?.summaryDesc).toBe("가벼운 울 코트");
+  expect(writes).toHaveLength(1);
+});
+
+test("150초가 지나도 끝나지 않으면 자동 조회를 멈추고, 손으로 이어 확인한다", async ({ page }) => {
+  await page.clock.install();
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [running]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("status").filter({ hasText: "차례를 기다리는 중" })).toBeVisible();
+  for (let i = 0; i < 40 && (await page.getByText("답이 늦어지고 있습니다.").count()) === 0; i++) { await page.clock.runFor(5000); await page.waitForTimeout(50); }
+  await expect(page.getByText("답이 늦어지고 있습니다.")).toBeVisible();
+  const n = log.gets;
+  await page.clock.runFor(20_000);
+  expect(log.gets).toBe(n);
+  await page.getByRole("button", { name: "계속 확인" }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => log.gets).toBeGreaterThan(n);
+  expect(log.starts).toHaveLength(1);
+});
+
+for (const [name, path, perms, agent, routes, button, target] of [
+  ["매출 분석", "/stats/sales?from=2026-12-01&to=2026-12-02", ["SYS_STAT_SALES:READ"], "SALES_ANALYST", { "**/api/admin/stats/sales?*": [] }, "이 기간 매출에서 눈에 띄는 점을 알려 주세요.", "2026-12-01~2026-12-02"],
+  ["가격 검토", "/products/price-changes/PCR-1", ["PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE"], "PRICE_REVIEW",
+    { "**/api/admin/styles/options": { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }, "**/api/admin/price-change-requests/PCR-1": { requestNo: "PCR-1", requestTitleNm: "시험", approvalStatusCd: "PENDING", revokedAt: null, requestedByAdminUserId: 9, rows: [], endChanges: [], approvalBasis: [] } }, "결재 전에 확인할 점을 알려 주세요.", "PCR-1"],
+] as const)
+  test(`업무 카드: ${name}`, async ({ page }) => {
+    await adminSession(page, [...perms], [{ agentCd: agent, agentNm: name }]);
+    for (const [u, body] of Object.entries(routes)) await page.route(u, (r) => json(r, body));
+    const log = await fakeAi(page, "admin", [ok({ text: "답" })]);
+    await page.goto(ADMIN + path);
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByRole("article", { name: "AI 답" })).toBeVisible();
+    expect(log.starts[0].body).toMatchObject({ agentCd: agent, context: { targetNo: target } });
+  });
+
+test("차례를 오래 기다려도 포기하지 않는다 (시간은 실행이 시작된 뒤부터)", async ({ page }) => {
+  await page.clock.install();
+  await adminSession(page, []);
+  let done = false;
+  await fakeAi(page, "admin", []);
+  await page.route("**/api/admin/ai/runs/*", (r) => json(r, { runNo: "R1", ...(done ? ok({ text: "늦게 끝남" }) : { status: "ACCEPTED" }) }));
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("status").filter({ hasText: "차례를 기다리는 중" })).toBeVisible();
+  for (let i = 0; i < 40; i++) { await page.clock.runFor(5000); await page.waitForTimeout(20); }
+  await expect(page.getByText("답이 늦어지고 있습니다.")).toHaveCount(0);
+  done = true;
+  await expect(async () => { await page.clock.runFor(5000); await expect(page.getByText("늦게 끝남")).toBeVisible({ timeout: 300 }); }).toPass();
+});

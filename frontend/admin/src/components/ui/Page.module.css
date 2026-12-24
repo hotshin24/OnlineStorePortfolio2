@@ -62,11 +62,17 @@
   width: 100%;
 }
 
+/* 자리가 모자라면 조건째로 줄을 바꾼다 (AI 도우미를 열어 본문이 좁아질 때도) */
 .checks {
   display: flex;
-  gap: var(--sp15);
-  height: 36px;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+  min-height: 36px;
   align-items: center;
+}
+
+.checks label {
+  white-space: nowrap;
 }
 
 .buttons {

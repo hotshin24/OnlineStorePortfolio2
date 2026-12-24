@@ -1,0 +1,65 @@
+import { Link } from "react-router";
+import { useState } from "react";
+import type { AiAnswer, AiDraft } from "../../lib/aiRun";
+import form from "../ui/Form.module.css";
+import table from "../ui/Table.module.css";
+import styles from "./Ai.module.css";
+
+// AI 답 한 개 (IM-1003 A). 모두 글자로만 그린다: HTML·모델이 쓴 주소는 링크가 되지 않고, 링크는 서버가 준 사이트 안 경로뿐이다.
+/** 초안을 넣을 편집 창. put은 저장하지 않고 창을 채워 열기만 한다. filled: 이미 적어 둔 글이 있는 칸인지 */
+export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
+
+export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget }) {
+  return (
+    <article className={styles.answer} aria-label="AI 답">
+      <span className={styles.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 제안 · 확정 전"}</span>
+      {answer.text && <p>{answer.text}</p>}
+      {answer.tables.map((t, i) => (
+        <div key={i} className={table.wrap}>
+          <table className={table.table}>
+            {t.title && <caption>{t.title}</caption>}
+            <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
+            <tbody>
+              {t.rows.length === 0 && <tr><td colSpan={t.columns.length} className={table.empty}>결과가 없습니다.</td></tr>}
+              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {answer.drafts.length > 0 && (
+        <dl className={styles.draft}>
+          {answer.drafts.map((d) => (
+            <div key={d.field}>
+              <dt>{d.label}</dt>
+              <dd>
+                {d.value}
+                {drafts && <PutDraft draft={d} target={drafts} />}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {answer.checkPoints.length > 0 && <><h3>확인할 곳</h3><ul>{answer.checkPoints.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
+      {!!missing?.length && <><h3>답하지 못한 부분</h3><ul>{missing.map((c, i) => <li key={i}>{c}</li>)}</ul></>}
+      {answer.links.length > 0 && <><h3>관련 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link to={l.path}>{l.label}</Link></li>)}</ul></>}
+      {answer.sources.length > 0 && (
+        <details className={styles.sources}>
+          <summary>출처 {answer.sources.length}개</summary>
+          <ul>{answer.sources.map((s, i) => <li key={i}>{s.path ? <Link to={s.path}>{s.label}</Link> : s.label}{s.readAt && ` · ${s.readAt.replace("T", " ").slice(0, 16)} 기준`}</li>)}</ul>
+        </details>
+      )}
+    </article>
+  );
+}
+
+/** "이 칸에 넣기". 적어 둔 글이 있으면 바꾸기 전에 한 번 묻는다 */
+function PutDraft({ draft: d, target }: { draft: AiDraft; target: DraftTarget }) {
+  const [asking, setAsking] = useState(false);
+  const link = (text: string, onClick: () => void) => <button type="button" className={form.textLink} onClick={onClick}>{text}</button>;
+  if (!asking) return <div>{link("이 칸에 넣기", () => (target.filled(d.field) ? setAsking(true) : target.put(d.field, d.value)))}</div>;
+  return (
+    <div role="status">
+      이미 적어 둔 글이 있습니다. 편집 창에서 바꿔 넣을까요? {link("바꿔 넣기", () => (setAsking(false), target.put(d.field, d.value)))} {link("그만두기", () => setAsking(false))}
+    </div>
+  );
+}

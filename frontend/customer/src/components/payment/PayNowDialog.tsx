@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { startPayment } from "@/lib/order";
-import { PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
+import { completeHref, LOCK_RETRY, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
 import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
@@ -16,6 +17,7 @@ export type PayTarget = { orderNo: string; amount: number };
 type Props = { target: PayTarget | null; onClose: () => void; onPaid: (orderNo: string) => void };
 
 export function PayNowDialog({ target, onClose, onPaid }: Props) {
+  const router = useRouter();
   const [method, setMethod] = useState("CARD");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,9 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
           ? "This order can no longer be paid. The payment deadline may have passed."
           : code === "PAYMENT_IN_PROGRESS"
             ? "A payment for this order is already in progress. Please check again in a moment."
-            : "We couldn't start the payment. Please try again.",
+            : code === LOCK_RETRY
+              ? LOCK_RETRY_TEXT
+              : "We couldn't start the payment. Please try again.",
       );
     } finally {
       setBusy(false);
@@ -80,6 +84,10 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
         onApproved={(orderNo) => {
           setPayment(null);
           onPaid(orderNo);
+        }}
+        onUnresolved={(orderNo, paymentNo) => {
+          close();
+          router.push(completeHref(orderNo, paymentNo));
         }}
         onFailed={(message) => {
           setPayment(null);

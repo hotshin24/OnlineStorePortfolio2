@@ -9,7 +9,7 @@ import { useColumnWidths } from "../../lib/useColumnWidths";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
-import { fetchShipments, SHIPMENT_KEYS } from "../../lib/shipments";
+import { fetchShipments, fetchStallCounts, SHIPMENT_KEYS } from "../../lib/shipments";
 import { date, daysAgo, num, shortDateTime } from "../../lib/format";
 import { DELIVERY_SERVICE_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_REQUEST_STATUS, WAREHOUSE } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
@@ -54,6 +54,9 @@ export function ShipmentListPage() {
     enabled: ready,
     placeholderData: keepPreviousData,
   });
+  // 조건 이름의 시간·마감 시각은 정책값에서 (홈 "출고 정체" 카드와 같은 조회)
+  const { data: st } = useQuery({ queryKey: ["shipmentStallCounts"], queryFn: fetchStallCounts, enabled: can(me, "DLV_SHIPMENT"), staleTime: 60_000 });
+  const note = (v: string | number | undefined, f: (v: string | number) => string) => (v === undefined ? "" : ` (${f(v)})`);
   const cols = useColumnWidths("shipments", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const select = (k: (typeof SHIPMENT_KEYS)[number], title: string, list: readonly (readonly [string, string])[]) => (
     <SelectField label={title} value={draft[k]} onChange={(v) => set(k, v)} list={list} empty="전체" />
@@ -105,11 +108,12 @@ export function ShipmentListPage() {
           <div className={styles.checks}>
             {check("openOnly", "미출고만")}
             {check("overdue", "기한 초과")}
-            {check("dueSoon", "기한 임박 (오늘·내일)")}
+            {check("dueSoon", `기한 임박${note(st?.dueSoonHours, (h) => `${h}시간 안`)}`)}
             {check("holdOnly", "보류 중")}
             {check("shortageOnly", "결품 있음")}
-            {check("cancelStalled", "취소 확인 지연 (요청 후 4시간)")}
-            {check("dispatchStalled", "출발 대기 정체 (24시간)")}
+            {check("cutoffMissed", `당일 마감 넘김${note(st?.cutoff.time, String)}`)}
+            {check("cancelStalled", `취소 확인 지연${note(st?.cancelStalledHours, (h) => `요청 후 ${h}시간`)}`)}
+            {check("dispatchStalled", `출발 대기 정체${note(st?.dispatchStalledHours, (h) => `${h}시간`)}`)}
           </div>
           <div className={styles.buttons}>
             <button type="submit" className={styles.search} disabled={!ready || isFetching}>
@@ -121,6 +125,12 @@ export function ShipmentListPage() {
           </div>
         </div>
       </form>
+      {draft.cutoffMissed === "true" && st && (
+        <p className={form.small}>
+          {!st.cutoff.shipmentWorkDay ? "오늘은 출고 쉬는 날이라 결과가 없습니다." : !st.cutoff.passed ? `아직 ${st.cutoff.time} 마감 전이라 결과가 없습니다.` : `${st.cutoff.time}까지 결제한 오늘 출고분 가운데 아직 작업 지시하지 않은 요청입니다.`}
+          {" "}어제까지의 마감분은 들어가지 않습니다.
+        </p>
+      )}
       {(draft.cancelStalled === "true" || draft.dispatchStalled === "true") && (
         <p className={form.small}>정체 조건(관리자 24 IM-811 B)은 기간 칸을 쓰지 않고 지금 출발 대기인 출고 전체에서 찾습니다. 기준 시간은 정책값입니다.</p>
       )}

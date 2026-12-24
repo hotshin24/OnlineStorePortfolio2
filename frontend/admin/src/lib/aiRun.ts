@@ -1,0 +1,227 @@
+// AI 실행 공용 로직 (두 앱이 같이 씀). 단일 출처는 frontend/shared/aiRun.ts이고 scripts/sync-tokens.mjs가 두 앱 src/lib로 복사한다. 복사본은 고치지 않는다.
+// 계약 [초안]: docs/AI설계_3번인계_실행엔진_2026-12-24.md 7장. 접수(202) → 실행 번호로 상태 조회 → 끝 상태에서 멈춤 (AI-77 B, 구현 IM-1002 A).
+// 진행 문구는 서버가 준 단계만 보인다. 시간으로 만든 진행률은 두지 않는다.
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type AiStatus = "ACCEPTED" | "RUNNING" | "SUCCEEDED" | "PARTIALLY_SUCCEEDED" | "FAILED" | "CANCELED";
+export type AiContext = { screenCd: string; targetNo?: string };
+export type AiLink = { label: string; path: string };
+export type AiSource = { label: string; path?: string; readAt?: string };
+export type AiTable = { title?: string; columns: string[]; rows: string[][] };
+export type AiDraft = { field: string; label: string; value: string };
+/** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 3번과 확정 전 [초안] */
+export type AiAnswer<P = unknown> = {
+  text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean;
+};
+export type AiRun = {
+  runNo: string; conversationNo?: string; status: AiStatus;
+  /** 주인에게만 돌려주는 질문 글: 새로고침 뒤 화면이 이것으로 다시 그린다 */
+  question?: string;
+  progress?: { step?: string; toolCallCnt?: number } | null;
+  answer?: unknown; missingParts?: string[] | null;
+  failure?: { code?: string; message?: string } | null;
+  startedAt?: string; finishedAt?: string;
+};
+export type AiStart = { agentCd: string; conversationNo?: string; question: string; context?: AiContext };
+export type AiApi = {
+  start: (body: AiStart, key: string) => Promise<AiRun>;
+  get: (runNo: string) => Promise<AiRun>;
+  cancel: (runNo: string) => Promise<unknown>;
+};
+export type AiError = { status?: number; code?: string; detail?: string };
+export type AiTurn = { key: string; question: string; context?: AiContext; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean };
+
+const TERMINAL: readonly string[] = ["SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELED"];
+const STATUSES: readonly string[] = ["ACCEPTED", "RUNNING", ...TERMINAL];
+const PREFIX = "ai.";
+const MAX_TURNS = 10;
+const FIRST_POLL_MS = 1000;
+const MAX_POLL_MS = 5000;
+/** 실행이 시작된 뒤(차례를 기다린 시간은 빼고) 서버 한도 120초(AI-85 B)를 넘겨도 끝나지 않으면 조회를 멈추고 사람이 이어 확인한다 */
+export const GIVE_UP_MS = 150_000;
+
+export const isDone = (r?: AiRun) => !!r && TERMINAL.includes(r.status);
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
+const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => typeof x === "object" && x !== null) : []);
+/** 사이트 안 경로만 링크로 만든다 (다른 사이트·스크립트 주소는 글자로도 링크로도 쓰지 않음) */
+export const safePath = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : undefined);
+
+/** 답을 화면이 아는 모양으로만 읽는다. 읽을 것이 하나도 없으면 null (잘못된 결과) */
+export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const a = raw as Record<string, unknown>;
+  const tables = list(a.tables).flatMap((t) => {
+    if (!Array.isArray(t.columns) || !Array.isArray(t.rows)) return [];
+    const columns = t.columns.map(String);
+    const rows = t.rows.filter((r): r is unknown[] => Array.isArray(r) && r.length === columns.length).map((r) => r.map((c) => (c === null || c === undefined ? "-" : String(c))));
+    return [{ title: str(t.title), columns, rows }];
+  });
+  const out: AiAnswer<P> = {
+    text: str(a.text) ?? "",
+    tables,
+    links: list(a.links).flatMap((l) => (str(l.label) && safePath(l.path) ? [{ label: str(l.label)!, path: safePath(l.path)! }] : [])),
+    checkPoints: Array.isArray(a.checkPoints) ? a.checkPoints.filter((c): c is string => !!str(c)) : [],
+    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)! }] : [])),
+    products: list(a.products).filter((p) => str(p.styleNo)) as P[],
+    sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
+    fake: a.fake === true,
+  };
+  return out.text || out.tables.length || out.drafts.length || out.products.length || out.checkPoints.length ? out : null;
+}
+
+function newKey(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ai-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+// 새로고침해도 이어 보도록 이 탭에 요청 키와 실행 번호만 둔다. 질문에는 키·몸무게가 들 수 있어 실행 번호를 받을 때까지만 두고,
+// 그 뒤에는 조회 응답의 질문으로 그린다. 답은 저장하지 않는다 (AI-80 A)
+function load(k: string): AiTurn[] {
+  try {
+    const v: unknown = JSON.parse(sessionStorage.getItem(PREFIX + k) ?? "[]");
+    return Array.isArray(v) ? (v as AiTurn[]).filter((t) => t && typeof t.key === "string" && (t.question || t.runNo)).map((t) => ({ ...t, question: t.question ?? "" })) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 로그아웃할 때 부른다: 같은 탭을 쓰는 다음 사람에게 질문이 보이지 않게 */
+export function clearAiStorage(): void {
+  try {
+    Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // 저장소를 못 쓰는 브라우저
+  }
+}
+
+const asError = (e: unknown): AiError => (typeof e === "object" && e !== null && "status" in e ? (e as AiError) : {});
+
+export type AiConversationState = {
+  turns: AiTurn[];
+  busy: boolean;
+  ask: (question: string, context?: AiContext) => void;
+  /** 전송 실패·연결 끊김은 같은 요청 키로 이어 가고, 끝난 실행과 409는 새 키로 다시 묻는다 */
+  retry: (turn: AiTurn) => void;
+  cancel: () => void;
+  reset: () => void;
+};
+
+export function useAiConversation(api: AiApi, agentCd: string, storageKey: string): AiConversationState {
+  const [turns, setTurns] = useState<AiTurn[]>(() => load(storageKey));
+  const [pollSeq, setPollSeq] = useState(0);
+  const sending = useRef(false);
+  const last = turns[turns.length - 1];
+  const waiting = !!last && !last.error && !last.stalled && !isDone(last.run);
+  const pollNo = waiting ? last.runNo : undefined;
+  const pollKey = last?.key;
+
+  const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "" } : t))), []);
+
+  useEffect(() => {
+    try {
+      const slim = turns.slice(-MAX_TURNS).map(({ key, question, context, runNo }) => ({ key, context, runNo, question: runNo ? undefined : question }));
+      if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
+      else sessionStorage.removeItem(PREFIX + storageKey);
+    } catch {
+      // 저장소가 막혀 있으면 새로고침 뒤에만 이어 보지 못한다
+    }
+  }, [turns, storageKey]);
+
+  const send = useCallback(
+    async (turn: AiTurn, conversationNo?: string) => {
+      sending.current = true;
+      try {
+        const run = await api.start({ agentCd, conversationNo, question: turn.question, context: turn.context }, turn.key);
+        if (!run?.runNo || !STATUSES.includes(run.status)) throw { status: 502 };
+        patch(turn.key, { run, runNo: run.runNo, error: undefined });
+      } catch (e) {
+        patch(turn.key, { error: asError(e) });
+      } finally {
+        sending.current = false;
+      }
+    },
+    [api, agentCd, patch],
+  );
+
+  // 처음 열 때: 앞 답을 다시 읽고, 접수 응답을 못 받은 마지막 질문은 같은 키로 이어 보낸다 (서버가 같은 실행을 돌려줌)
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current) return;
+    mounted.current = true;
+    turns.forEach((t, i) => {
+      if (t.runNo) {
+        if (i < turns.length - 1) api.get(t.runNo).then((run) => patch(t.key, { run }), (e) => patch(t.key, { error: asError(e) }));
+      } else if (i === turns.length - 1) void send(t);
+    });
+  });
+
+  // 끝날 때까지 조회: 1초에서 시작해 5초까지 늘림. 잠깐 끊긴 연결은 5번까지 참는다
+  useEffect(() => {
+    if (!pollNo || !pollKey) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = FIRST_POLL_MS;
+    let fails = 0;
+    let began = 0;   // 실행이 시작된 것을 처음 본 때
+    const tick = async () => {
+      if (document.hidden) return document.addEventListener("visibilitychange", tick, { once: true });   // 가려진 탭은 쉬었다가 돌아오면 바로
+      try {
+        const run = await api.get(pollNo);
+        if (!alive) return;
+        if (!STATUSES.includes(run?.status)) throw { status: 502 };
+        fails = 0;
+        patch(pollKey, { run });
+        if (isDone(run)) return;
+        if (run.status === "RUNNING") began ||= Date.now();
+      } catch (e) {
+        if (!alive) return;
+        const err = asError(e);
+        const final = !!err.status && err.status < 500 && err.status !== 429;
+        if (final || ++fails >= 5) return patch(pollKey, { error: err });
+      }
+      if (began && Date.now() - began > GIVE_UP_MS) return patch(pollKey, { stalled: true });
+      timer = setTimeout(tick, delay);
+      delay = Math.min(delay * 1.5, MAX_POLL_MS);
+    };
+    timer = setTimeout(tick, FIRST_POLL_MS);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [api, pollNo, pollKey, pollSeq, patch]);
+
+  const conversationNo = [...turns].reverse().find((t) => t.run?.conversationNo)?.run?.conversationNo;
+
+  const add = (question: string, context?: AiContext) => {
+    const turn: AiTurn = { key: newKey(), question, context };
+    setTurns((ts) => [...ts, turn].slice(-MAX_TURNS));
+    void send(turn, conversationNo);
+  };
+
+  return {
+    turns,
+    busy: waiting,
+    ask: (question, context) => {
+      const q = question.trim();
+      if (q && !waiting && !sending.current) add(q, context);
+    },
+    retry: (t) => {
+      if (sending.current || (waiting && t.key !== last?.key)) return;
+      if (t.stalled || (t.runNo && t.error && !isDone(t.run))) {
+        patch(t.key, { stalled: false, error: undefined });
+        setPollSeq((n) => n + 1);
+      } else if (isDone(t.run) || t.error?.status === 409) add(t.question, t.context);
+      else {
+        patch(t.key, { error: undefined });
+        void send(t, conversationNo);
+      }
+    },
+    cancel: () => {
+      if (!last?.runNo || last.canceling) return;
+      patch(last.key, { canceling: true });
+      api.cancel(last.runNo).catch(() => patch(last.key, { canceling: false }));   // 취소 결과는 상태 조회가 알려 준다
+    },
+    reset: () => setTurns([]),
+  };
+}

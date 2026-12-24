@@ -35,6 +35,9 @@ const COUNTRIES: [string, string][] = [
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
 
+/** AI 초안을 넣을 수 있는 칸: 문구만. 고시·인증·실측 같은 사실 값은 사람이 직접 적는다 */
+const AI_FIELDS = ["SUMMARY_DESC", "DESIGNER_NOTE_CN", "STYLING_TIP_CN", "META_TITLE_NM", "META_DESC"];
+
 type Kv = { key: string; value: string };
 
 function toRows(obj: Record<string, unknown>, template: string[]): Kv[] {
@@ -133,14 +136,18 @@ function TagInput({ value, onChange, disabled }: { value: string[]; onChange: (v
   );
 }
 
-export function ContentDialog({ options: o, style: s, content: c, names, sizes, onClose, onDone }: {
+export function ContentDialog({ options: o, style: s, content: c, names, sizes, draft, onClose, onDone }: {
   options: StyleOptions | undefined; style: Row; content: Record<string, unknown>; names: Row; sizes: string[];
+  /** AI 초안에서 "이 칸에 넣기"로 연 칸 하나 (IM-1003 A). 창을 채우기만 하고 저장은 사람이 누른다 */
+  draft?: { field: string; value: string };
   onClose: () => void; onDone: (text: string) => void;
 }) {
   const refresh = useStyleRefresh();
   const revising = revisionMode(s);
   const locked = !styleEditable(s) && !revising;
-  const str = (k: string) => (c[k] === null || c[k] === undefined ? "" : String(c[k]));
+  const drafted = draft && AI_FIELDS.includes(draft.field) ? draft : undefined;
+  const str = (k: string) => (drafted?.field === k ? drafted.value : c[k] === null || c[k] === undefined ? "" : String(c[k]));
+  const ai = (k: string, name: string) => (drafted?.field === k ? `${name} · AI 제안 (확정 전)` : name);
   const group = String(names.ITEM_NOTICE_GROUP_CD ?? "CLOTHING");
   const parts = parseJson<string[]>(names.SIZE_MEASUREMENT_PART_JSON, []);
   const requiredAttrs = parseJson<string[]>(names.REQUIRED_DETAIL_ATTRIBUTE_JSON, []);
@@ -223,6 +230,11 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
           </p>
         )}
         <RevisionNotice style={s} />
+        {draft && (
+          <p className={form.notice} role="status">
+            {drafted ? "AI가 제안한 문구를 아래 문구 칸에 넣었습니다. 내용을 확인하고 저장해야 반영됩니다." : "이 창에 넣을 수 없는 칸의 제안입니다. 필요하면 직접 적어 주세요."}
+          </p>
+        )}
 
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>제조·수입</legend>
@@ -361,19 +373,19 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
 
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>문구</legend>
-          <MemoField label="요약 설명" value={summary} onChange={setSummary} maxLength={333} />
-          <MemoField label="디자이너 노트" value={note} onChange={setNote} maxLength={1000} />
-          <MemoField label="스타일링 팁" value={tip} onChange={setTip} maxLength={1000} />
+          <MemoField label={ai("SUMMARY_DESC", "요약 설명")} value={summary} onChange={setSummary} maxLength={333} />
+          <MemoField label={ai("DESIGNER_NOTE_CN", "디자이너 노트")} value={note} onChange={setNote} maxLength={1000} />
+          <MemoField label={ai("STYLING_TIP_CN", "스타일링 팁")} value={tip} onChange={setTip} maxLength={1000} />
           <TagInput value={tags} onChange={setTags} disabled={locked} />
         </fieldset>
 
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>검색엔진 표시</legend>
           <label className={form.field}>
-            <span>메타 제목</span>
+            <span>{ai("META_TITLE_NM", "메타 제목")}</span>
             <input className={form.control} value={metaTitle} onChange={(e) => setMetaTitle(e.target.value)} disabled={locked} maxLength={66} />
           </label>
-          <MemoField label="메타 설명" value={metaDesc} onChange={setMetaDesc} maxLength={166} />
+          <MemoField label={ai("META_DESC", "메타 설명")} value={metaDesc} onChange={setMetaDesc} maxLength={166} />
         </fieldset>
       </form>
     </Dialog>
