@@ -3,7 +3,7 @@
 import json, os, re, signal, statistics, subprocess, sys, threading, time, traceback, uuid
 from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
-from shop import MODEL, PG, Admin, Client, Order, ask, one, sql, tool, until
+from shop import MODEL, PG, Admin, Client, Order, ask, beside, one, sql, tool, until
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); RESULT = ROOT + '/docs/아키텍처고도화/시험결과_14번.jsonl'; RECORD = os.environ.get('CHAOS_RECORD') or ROOT + '/docs/아키텍처고도화/시험기록_14번.jsonl'
 DEMO = os.environ.get('CHAOS_DEMO') == '1'; ROUNDS = 1 if DEMO else 3      # 시연은 한 번만 보이고 시험결과 파일에 적지 않는다
 BUYERS, AI_USERS = 50, 18           # 실시간 AI 자리 6 + 대기 12 = 18을 모두 채운다
@@ -49,9 +49,9 @@ def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 # 시각이나 만료를 앞당기는 시나리오는 두지 않는다. 그래서 결과 줄의 accelerated는 늘 False다 (13번과의 약속, 필수 칸)
 # ok: True 통과, False 기준 미달, None 판정 불가(UNDECIDED). 판정 불가도 적는다: 빼면 앞의 통과가 최신으로 보인다 (13번과 정함)
 def save(w, block, rounds, values, ok, model, note, raw):
-    f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
+    f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; near = beside(); json.dump(dict(rounds=rounds, beside=near, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
     if bad_values(values): print('★13번이 받지 못하는 값이 있음:', bad_values(values))      # 잰 것을 잃지 않게 적기는 한다
-    row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
+    row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대' + (', 시연 사이트를 켜 둔 채' if near['demoPorts'] else ''), model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
     LAST.update(verdict=row['result'], why=note, evidence=row['evidence'])
     if DEMO: print('시연 결과(결과 파일에는 적지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
@@ -74,7 +74,7 @@ def record(w, block, seconds, code):
     """모든 회를 시험기록_14번.jsonl에 한 줄씩: 통과, 실패, 판정 불가, 무효, 중단, 시연. 회차와 까닭, 다시 돌릴 명령을 남긴다. 발표와 관제는 이 파일을 읽지 않는다"""
     old = [json.loads(x) for x in open(RECORD, encoding='utf-8') if x.strip()] if os.path.exists(RECORD) else []; c = w + '/commit'
     row = dict(no=sum(x['block'] == block for x in old) + 1, block=block, verdict=LAST.get('verdict', 'VOID'), why=LAST.get('why', '판정을 남기지 못하고 끝남' if code else ''), demo=DEMO, at=time.strftime('%Y-%m-%d %H:%M'), seconds=round(seconds), commit=open(c).read().strip() if os.path.exists(c) else '',
-               rounds=ROUNDS, load1=round(os.getloadavg()[0], 1), evidence=LAST.get('evidence', ''), command=f'bash tools/resilience/chaos.sh {"demo" if DEMO else "run"} {block}')
+               rounds=ROUNDS, beside=beside(), load1=round(os.getloadavg()[0], 1), evidence=LAST.get('evidence', ''), command=f'bash tools/resilience/chaos.sh {"demo" if DEMO else "run"} {block}')
     open(RECORD, 'a', encoding='utf-8').write(json.dumps(row, ensure_ascii=False) + '\n'); print(f"원본 기록: {block} {row['no']}회차 {row['verdict']} {row['why']}"); return row
 
 
