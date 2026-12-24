@@ -57,3 +57,35 @@ def mark(h, names):
 def wrap(page, T):
     names = [t['t'] if isinstance(t, dict) else t for t in T]
     return lambda title, body, *x, **k: mark(page(title, body, *x, **k), names)
+
+
+# ---- 공통코드 문서: 값이 DB에 들어 있는지 (db/migration의 SYS_CODE 시드에서 CODE_ID를 읽음)
+_C = None
+
+
+def seeded():
+    global _C
+    if _C is None:
+        _C = set()
+        for f in glob.glob(os.path.join(ROOT, 'db', 'migration', 'V*.sql')):
+            for m in re.finditer(r'INSERT INTO SYS_CODE \([^;]*?VALUES\n(.*?);\n', open(f, encoding='utf-8').read(), re.S):
+                _C |= set(re.findall(r'^\((\d+),', m.group(1), re.M))
+        assert len(_C) > 1500, '공통코드 시드를 읽지 못함'
+    return _C
+
+
+def codes_file(path):
+    h = open(path, encoding='utf-8').read()
+    ids = set(re.findall(r'<td[^>]*>\s*(?:<code>)?(1\d{5})(?:</code>)?\s*</td>', h)); n, k = len(ids), len(ids & seeded())
+    if not n: return
+    s = (f'이 문서의 코드 값 {n}개는 모두 DB에 들어 있다.' if k == n else
+         f'이 문서의 코드 값 {n}개는 모두 <b>설계만 있고 DB에는 아직 없다.</b>' if not k else
+         f'이 문서의 코드 값 {n}개 가운데 {k}개가 DB에 들어 있고, 나머지 {n - k}개는 <b>설계만 있다.</b>')
+    if k: s += ' DB의 번호는 이 문서의 번호와 같다(<code>db/migration</code>의 공통코드 파일).'
+    a = '<b>검토 방법</b><br>'; assert h.count(a) == 1, path
+    h = h.replace(a, a + '· ' + s + '<br>')
+    if k:
+        h = h.replace('<b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span>', '<b>번호를 매긴 방법</b> (설계 때 정했고, DB에 넣은 값도 이 번호를 쓴다)')
+        h = re.sub(r'(<h1>[^<]*?) \(제안\)</h1>', r'\1</h1>', h)
+    h = h.replace(' · 그룹과 값은 모두 제안', '')
+    open(path, 'w', encoding='utf-8').write(h)
