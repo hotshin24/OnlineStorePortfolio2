@@ -35,3 +35,4 @@ for g, vs in ADDED.items(): b += f'<h3>{grp[g]["gid"]} · {g}</h3>' + TH + rows(
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE AI 코드</title><style>{CSS}</style></head><body>{b}</body></html>')
 json.dump({'groups': {g: {'gid': GID[g], 'codes': {k[1]: i for k, i in CODEID.items() if k[0] == g}} for g in GID}, 'reuse': {g: grp[g]['codes'] for g in REUSE.values()}}, open(os.path.join(OUT, 'code_ids_ai.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(GID), 'values', len(CODEID))
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

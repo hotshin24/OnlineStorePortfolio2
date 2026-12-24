@@ -3,7 +3,9 @@ package com.shop.order.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
+import com.shop.batch.SumChecks;
 import com.shop.order.mapper.OrderCheckMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -33,9 +35,9 @@ public class OrderDailyCheckService {
         this.mapper = mapper;
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.ord-daily-check:0 20 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.ord-daily-check:0 20 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(JOB, ctx -> checks.run(ctx, JOB, "주문 매일 검증", RULES, mapper::countCheck, mapper::check, null));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "주문 매일 검증", RULES, mapper::countCheck, mapper::check, null, SumChecks.ORDER));
     }
 }

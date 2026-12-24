@@ -48,7 +48,7 @@ export function AiDrawer() {
         </button>
       </div>
       <div className={styles.body}>
-        <p className={form.notice}>AI can make mistakes. Check the product page before you buy. Your questions and answers are deleted after 30 days.</p>
+        <p className={form.notice}>AI can make mistakes. Check the product page before you buy. Your questions, our answers and the details behind them are deleted after 30 days.</p>
         {ai && status === "signedOut" && (
           <p>
             Please sign in to use the assistant.{" "}

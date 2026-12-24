@@ -45,6 +45,7 @@ public class FakeNotificationVendorClient implements NotificationVendorClient {
         calls.add(r);
         Object next = take(r.recipient(), r.channelCd(), true);
         if (next instanceof VendorFailure f) throw f;
+        if (next == NO_RESPONSE) throw new IllegalStateException("가짜 응답 없음");
         String no = byRequestKey.computeIfAbsent(r.requestKey(), k -> "FAKE" + run + String.format("%010d", seq.incrementAndGet()));
         accepted.put(no, r);
         lastVariables.put(r.recipient(), r.variables());
@@ -66,6 +67,12 @@ public class FakeNotificationVendorClient implements NotificationVendorClient {
     // ---------------------------------------------------------------- 테스트용
 
     private static final Object PENDING = new Object();
+    private static final Object NO_RESPONSE = new Object();
+
+    /** 다음 send에 응답 없음 (접수됐는지 모름): 거절이 아니라 일반 오류로 끝난다 */
+    public void prepareNoResponse(String recipient, String channelCd) {
+        queue(recipient, channelCd, true).add(NO_RESPONSE);
+    }
 
     /** 다음 send를 거절 (일시 오류 TEMPORARY_ERROR, 업체 오류 VENDOR_ERROR 등) */
     public void prepareSendFailure(String recipient, String channelCd, String failureReasonCd) {

@@ -80,9 +80,9 @@ SYS_CODE_DAILY_CHECK	POLICY_VALUE_INVALID	정책값이 비었거나 형식 또�
 재고 예외	INTERNAL_RECONCILIATION_TRANSFER	창고 사이에 보낸 수량과 받은 수량의 기록이 맞지 않음	STOCK_EXCEPTIONS	출발·도착 기록 확인
 재고 예외	FIELD_DISCOVERY	창고에서 실제 수량이 다른 것을 직접 발견해 등록함	STOCK_EXCEPTIONS	실제로 세어 조정하거나 조정 없이 마무리
 재고 예외	OVERDUE_INBOUND_PLAN	보낸 창고 이동 물량이 도착 확인 기한을 넘김	STOCK_EXCEPTIONS	도착했는지 받는 창고에 확인
-SYS_DAILY_CHECK	AI_CONTENT_OVERDUE	보관 기간이 지난 AI 질문과 답이 지워지지 않고 남음	-	AI 기록 보관 정리 작업이 성공했는지 확인
+SYS_DAILY_CHECK	AI_CONTENT_OVERDUE	보관 기간이 지난 AI 기록에 질문·답, 근거, 회원 연결이 남음	-	AI 기록 보관 정리 작업이 성공했는지 확인
 SYS_DAILY_CHECK	AI_CONTENT_RETENTION	AI 질문과 답의 보관 만료일이 정한 기간보다 늦음	-	AI 접수가 보관 기간 정책값을 제대로 읽는지 확인
-SYS_DAILY_CHECK	AI_WITHDRAWN_MEMBER	탈퇴가 끝난 회원의 AI 실행이나 대화가 회원과 이어져 있음	-	회원 탈퇴 확정 작업의 결과 확인
+SYS_DAILY_CHECK	AI_WITHDRAWN_MEMBER	탈퇴했거나 보관 기간이 지나 연결을 끊은 회원의 AI 실행이나 대화에 회원 번호가 남음	-	회원 탈퇴 확정 작업과 AI 기록 보관 정리 작업의 결과 확인
 SYS_DAILY_CHECK	AI_CONVERSATION_OWNER	AI 대화의 주인과 그 안에 든 실행의 주인이 다름	-	개발 담당자에게 알리고 그 대화를 확인
 SYS_DAILY_CHECK	AI_CONVERSATION_AGENT	AI 대화의 도우미와 그 안에 든 실행의 도우미가 다름	-	개발 담당자에게 알리고 그 대화를 확인
 SYS_DAILY_CHECK	AI_CHILD_OWNER	함께 돈 AI 실행의 부모와 자식이 서로 다른 사람의 것임	-	개발 담당자에게 알리고 그 실행을 확인
@@ -102,3 +102,9 @@ SYS_DAILY_CHECK	AI_CHILD_OVER_LIMIT	나눠 돌린 AI 실행의 자식 수가 설
 SYS_DAILY_CHECK	AI_CHILD_BUDGET	나눠 돌린 AI 실행의 자식이 부모와 다른 비용 몫에 잡힘	-	하루 금액이 다른 몫에서 빠졌는지 확인
 SYS_DAILY_CHECK	AI_CHILD_LEFT_OPEN	부모 AI 실행은 끝났는데 자식이 끝나지 않음	-	그 자식의 모델 호출이 아직 열려 있는지 확인
 SYS_DAILY_CHECK	AI_CALL_SN_TWICE	AI 실행 안에서 모델 호출과 도구 호출의 순번이 겹침	-	그 실행의 호출 순서를 확인
+INV_RECON	STOCK_LEDGER_SUM	재고의 정상, 검수 대기, 불량, 보류 수량이 입출고 기록을 모두 더한 값과 다름	STOCKS	재고 상세에서 최근 입출고 기록을 보고 개발 담당에게 전달
+PAY_DAILY_CHECK	PAYMENT_CANCELED_SUM	결제에 적힌 취소 금액이 실제로 끝난 카드·간편결제 취소를 더한 값과 다름	-	결제 목록에서 그 결제의 상세를 열어 취소 내역을 PG 기록과 비교
+PAY_DAILY_CHECK	REFUND_PENDING_SUM	결제에 적힌 환불 처리 중 금액이 아직 끝나지 않은 환불을 더한 값과 다름	-	결제 목록에서 그 결제의 상세를 열어 취소 내역 상태를 확인하고 개발 담당에게 전달
+PAY_DAILY_CHECK	REFUND_REQUEST_DONE_SUM	환불 요청에 적힌 완료 금액이 그 요청으로 실제로 끝난 환불을 더한 값과 다름	REFUNDS	환불 요청 상세의 취소 내역과 비교
+PAY_DAILY_CHECK	SHORTAGE_THREE_WAY	팔았는데 보내지 못한 상품의 재고 해제, 출고 요청의 부족 수량, 환불 요청이 서로 맞지 않음. 모두 잡지는 못함: 돌려줄 상품 금액이 0원에 가깝거나, 배송비만 돌려주거나, 뒤의 다른 환불로 남은 돈이 없으면 빠진 환불 요청을 못 봄	REFUNDS	그 주문의 환불 요청이 빠졌는지 확인
+ORD_DAILY_CHECK	RETURN_THREE_WAY	반품된 상품의 주문 기록, 재고로 돌아온 수량, 반품 신청의 승인 수량이 서로 다름. 신청 기록이 없는 옛 반품은 재고 기록과만 비교함	ORDERS	주문 상세의 반품 수량과 재고 기록을 비교
