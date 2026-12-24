@@ -11,7 +11,7 @@ export function engineDecider(a, runNo, { pollMs = 400, maxMs = 90_000 } = {}) {
     let r; try { r = await a.raw("POST", `/api/admin/ai/runs/${runNo}/steps`, body); } catch { await wait(1000); r = await a.raw("POST", `/api/admin/ai/runs/${runNo}/steps`, body); }
     if (!r.ok && r.status !== 409) throw new Error(`단계 요청: ${r.status} ${r.body?.code ?? ""}`);
     for (;;) {
-      const s = await a.call("GET", `/api/admin/ai/runs/${runNo}`), u = s.used ?? prev, d = { calls: u.modelCalls - prev.modelCalls, retries: u.retries - prev.retries, inputTokens: u.inputTokens - prev.inputTokens, outputTokens: u.outputTokens - prev.outputTokens, waitMs: Date.now() - t, costUsd: u.costUsd };
+      const s = await a.call("GET", `/api/admin/ai/runs/${runNo}`), u = s.used ?? prev, d = { calls: u.modelCalls - prev.modelCalls, retries: u.retries - prev.retries, inputTokens: u.inputTokens - prev.inputTokens, outputTokens: u.outputTokens - prev.outputTokens, waitMs: Date.now() - t, costUsd: u.costUsd, reservedUsd: u.reservedUsd, estimatedUsd: u.estimatedUsd };
       if (s.failure) { prev = u; return { ...d, end: s.failure.code, modelError: MODEL.has(s.failure.code) ? s.failure.code : null }; }
       if (s.status === "CANCELED") { prev = u; return { ...d, end: "CANCELED" }; }
       if (s.next?.stepNo === stepNo) { prev = u; return { ...d, action: s.next.action, value: s.next.value, reason: s.next.reason }; }

@@ -14,7 +14,7 @@ export class Session {
 }
 const REASON = { "X-Access-Reason": "ORDER_DELIVERY" }, wait = (ms) => new Promise((x) => setTimeout(x, ms));
 export async function admin(file) {
-  const s = new Session(); if (file && fs.existsSync(file)) { s.jar = JSON.parse(fs.readFileSync(file, "utf8")); if ((await s.raw("GET", "/api/admin/auth/me")).ok) return s; s.jar = {}; }
+  const s = new Session(); if (file && fs.existsSync(file)) { s.jar = JSON.parse(fs.readFileSync(file, "utf8")); if ((await s.raw("GET", "/api/admin/me")).ok) return s; s.jar = {}; }
   await s.call("POST", "/api/admin/auth/login", { loginId: "admin.root", password: process.env.VC_ADMIN_PASSWORD || "Admin1234!" }); let code = "";   // 데모 관리자 비밀번호(frontend/e2e/lib/env.ts와 같음)
   for (let i = 0; i < 20 && !code; i++) { await wait(300); const c = await s.raw("GET", "/api/admin/auth/mfa/demo-code"); if (c.ok) code = c.body?.code ?? ""; }
   await s.call("POST", "/api/admin/auth/mfa", { code }); if (file) fs.writeFileSync(file, JSON.stringify(s.jar), { mode: 0o600 }); return s;
@@ -41,6 +41,8 @@ export async function order(m, skuId, run) {
 }
 const job = async (a, cd) => { for (let i = 0; i < 20; i++) { const r = await a.raw("POST", `/api/admin/batch-jobs/${cd}/runs`, {}); if (r.ok) return; if (!/BATCH_JOB_RUNNING|BATCH_QUEUE/.test(r.text)) throw new Error(`배치 ${cd}: ${r.status} ${r.body?.code}`); await wait(500); } throw new Error(`배치 ${cd}가 끝나지 않음`); };
 const reqOf = async (a, no) => { const p = await a.call("GET", `/api/admin/shipments?orderNo=${no}`, undefined, REASON); if (!p.items.length) throw new Error(`출고 요청 없음 ${no}`); return p.items[0].SHIPMENT_REQUEST_ID; };
+/** 알림 결과 조회 대기를 1분(허용 최소)으로. 계약 서면이 교부돼야 작업 지시가 된다. 시험 DB에서만 */
+export async function quickNotice(a) { const g = await a.call("GET", "/api/admin/codes/groups/NOTIFICATION_POLICY"), v = g.values.find((x) => x.codeCd === "RESULT_INQUIRY_WAIT"); if (v.attr1Val !== "1") await a.call("PUT", `/api/admin/codes/policies/${v.codeId}`, { value: "1", rowVer: v.rowVer }); }
 /** 출고: 계약 서면 → 작업 지시 → 출고 생성 → 송장·포장 확인 → 출발 (frontend/e2e/lib/admin.ts와 같은 차례) */
 export async function ship(a, no) {
   for (let i = 0; ; i++) { await job(a, "SYS_NOTIFICATION_SEND"); await job(a, "SYS_NOTIFICATION_RESULT_INQUIRY"); if (JSON.stringify(await a.call("GET", `/api/admin/orders/${no}`, undefined, REASON)).includes('"CONTRACT_DOCUMENT_ISSUED_AT":"')) break; if (i >= 80) throw new Error("계약 서면이 교부되지 않음"); await wait(5000); }
