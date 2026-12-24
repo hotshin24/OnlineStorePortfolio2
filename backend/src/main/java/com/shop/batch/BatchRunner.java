@@ -1,5 +1,6 @@
 package com.shop.batch;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import org.slf4j.Logger;
@@ -151,7 +152,7 @@ public class BatchRunner {
                 body.run(ctx);
             } catch (RuntimeException e) {
                 error = e;
-                log.error("배치 {} 실행 {} 오류", jobCd, run.batchRunId, e);
+                log.error("배치 {} 실행 {} 오류", jobCd, run.batchRunId, DbErrors.forLog(e));
             } finally {
                 MDC.remove("batchRun");
             }
@@ -264,7 +265,7 @@ public class BatchRunner {
                 try {
                     o = work.apply(it);
                 } catch (RuntimeException e) {
-                    log.warn("배치 대상 {} 실패", key.apply(it), e);
+                    log.warn("배치 대상 {} 실패", key.apply(it), DbErrors.forLog(e));
                     o = Outcome.failed(e.getClass().getSimpleName());
                 }
                 if (o.success()) run.successCnt++;

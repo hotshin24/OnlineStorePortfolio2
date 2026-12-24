@@ -1,5 +1,6 @@
 package com.shop.batch.admin;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.batch.BatchJobs;
 import com.shop.batch.BatchLaunch;
 import com.shop.batch.BatchMapper;
@@ -270,7 +271,7 @@ public class BatchAdminService {
                 BatchRunner.withLaunch(launch, () -> jobs.run(j.jobCd));
             }
         } catch (RuntimeException e) {
-            log.error("배치 {} {} 실행 오류", j.jobCd, launch.triggerCd(), e);
+            log.error("배치 {} {} 실행 오류", j.jobCd, launch.triggerCd(), DbErrors.forLog(e));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.shop.common.web;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.common.persistence.RowVersionConflictException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,18 +13,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 /**
  * 오류 응답 형식: RFC 9457 Problem Details(application/problem+json)에 code를 더한다.
- * DB 제약 위반은 제약 이름만 돌려주고 SQL·값은 로그에만 남긴다(개인정보가 든 값이 응답에 나가지 않게).
+ * DB 제약 위반은 제약 이름만 돌려주고 SQL·값은 응답에도 로그에도 남기지 않는다.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-    private static final Pattern CONSTRAINT = Pattern.compile("(?:constraint '|CONSTRAINT `|for key '(?:\\w+\\.)?)(\\w+)");
 
     @ExceptionHandler(BusinessException.class)
     public ProblemDetail business(BusinessException e) {
@@ -46,17 +43,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateKeyException.class)
     public ProblemDetail duplicate(DuplicateKeyException e) {
-        log.warn("UK 중복: {}", e.getMostSpecificCause().getMessage());
+        log.warn("UK 중복: {}", DbErrors.brief(e));
         ProblemDetail p = problem(HttpStatus.CONFLICT, ErrorCode.DUPLICATE, "이미 있는 값입니다.");
-        p.setProperty("constraint", constraintName(e));
+        p.setProperty("constraint", DbErrors.constraintName(e));
         return p;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ProblemDetail integrity(DataIntegrityViolationException e) {
-        log.warn("DB 제약 위반: {}", e.getMostSpecificCause().getMessage());
+        log.warn("DB 제약 위반: {}", DbErrors.brief(e));
         ProblemDetail p = problem(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.CONSTRAINT_VIOLATION, "저장할 수 없는 값입니다.");
-        p.setProperty("constraint", constraintName(e));
+        p.setProperty("constraint", DbErrors.constraintName(e));
         return p;
     }
 
@@ -107,7 +104,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail unexpected(Exception e) {
-        log.error("처리하지 못한 오류", e);
+        log.error("처리하지 못한 오류", DbErrors.forLog(e));
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "처리 중 오류가 났습니다.");
     }
 
@@ -119,13 +116,5 @@ public class GlobalExceptionHandler {
         ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
         p.setProperty("code", code.name());
         return p;
-    }
-
-    static String constraintName(Throwable e) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            Matcher m = CONSTRAINT.matcher(String.valueOf(t.getMessage()));
-            if (m.find()) return m.group(1);
-        }
-        return null;
     }
 }

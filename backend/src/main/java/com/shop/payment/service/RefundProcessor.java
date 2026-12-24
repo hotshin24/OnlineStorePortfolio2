@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
@@ -103,7 +104,7 @@ public class RefundProcessor {
         try {
             ActorContext.callAs(new Actor(ActorType.SYSTEM, REFUND_JOB), () -> process(refundRequestId));
         } catch (RuntimeException e) {
-            log.warn("환불 요청 {} 즉시 처리 실패, 환불 요청 처리 배치가 다시 집는다", refundRequestId, e);
+            log.warn("환불 요청 {} 즉시 처리 실패, 환불 요청 처리 배치가 다시 집는다", refundRequestId, DbErrors.forLog(e));
         }
     }
 
