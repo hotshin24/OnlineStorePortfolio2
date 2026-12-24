@@ -122,7 +122,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INQUIRY_EVERY', 'CHAOS_RECORD', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -207,10 +207,23 @@ class Judge(unittest.TestCase):
                 ks = [k.arg for c in ast.walk(x.value) if isinstance(c, ast.Call) and getattr(c.func, 'id', '') == 'dict' for k in c.keywords if k.arg]; n += len(ks); s.assertEqual([], f(dict.fromkeys(ks, 1)), ks)
         s.assertGreater(n, 40)
 
-    def test_void_is_counted(s):
-        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
-            open(d + '/commit', 'w').write('abcdef12'); s.assertEqual([2, 2, 2], [scenarios.void(d, b, '까닭') for b in ('RESTART', 'RACE', 'RESTART')])
-        s.assertIn('RESTART 2번째', out.getvalue())
+    def test_every_round_is_recorded(s):
+        """통과, 실패, 판정 불가, 무효, 중단이 모두 회차와 까닭과 함께 남는다. 결과 파일에는 앞의 셋만"""
+        def boom(w): raise AssertionError('8499가 답하지 않음')
+        out = lambda ok: lambda w: scenarios.save(w, 'RACE', [{}], dict(x=1), ok, '없음', '', [])
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.multiple(scenarios, RESULT=d + '/r.jsonl', RECORD=d + '/all.jsonl', DEMO=False), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            open(d + '/commit', 'w').write('abcdef12'); old = signal.getsignal(signal.SIGTERM); codes = []
+            for f in (out(True), out(False), out(None), lambda w: scenarios.void(w, 'RACE', '끈 순간에 도는 것이 없음'), boom):
+                with unittest.mock.patch.dict(scenarios.ALL, RACE=f): codes.append(scenarios.main('RACE', d))
+            signal.signal(signal.SIGTERM, old); a = [json.loads(x) for x in open(d + '/all.jsonl')]; n = len(open(d + '/r.jsonl').readlines())
+        s.assertEqual([0, 1, 2, 2, 1], codes); s.assertEqual(['PASS', 'FAIL', 'UNDECIDED', 'VOID', 'VOID'], [x['verdict'] for x in a]); s.assertEqual([1, 2, 3, 4, 5], [x['no'] for x in a]); s.assertEqual(3, n)
+        s.assertIn('끈 순간', a[3]['why']); s.assertIn('AssertionError 8499', a[4]['why']); s.assertTrue(all(x['commit'] and x['command'] for x in a))
+
+    def test_stopped_from_outside_is_recorded(s):
+        with tempfile.TemporaryDirectory() as d:
+            code = "import sys,time;sys.path.insert(0,sys.argv[1]);import scenarios as x;x.ALL['RACE']=lambda w:(print('go',flush=True),time.sleep(30));x.main('RACE',sys.argv[2])"
+            p = subprocess.Popen([sys.executable, '-B', '-c', code, HERE, d], env=os.environ | dict(CHAOS_RECORD=d + '/all.jsonl'), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True); p.stdout.readline(); p.terminate(); p.communicate(timeout=20); r = json.loads(open(d + '/all.jsonl').read())
+        s.assertEqual('VOID', r['verdict']); s.assertIn('밖에서 멈춤', r['why'])
 
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
@@ -223,6 +236,35 @@ class Judge(unittest.TestCase):
         s.assertEqual((5, 6, 1.0, 50), (r['samples'], r['dbActiveMax'], r['appCores'], r['machineCpuPct']))
 
 
+class Contract(unittest.TestCase):
+    """같은 결과 줄을 13번 관제 API와 4번 발표 도구가 같은 뜻으로 읽는지. 13번의 규칙은 Java 원본에서 꺼내고, 4번의 것은 그 코드를 부른다"""
+    JAVA = open(HERE + '/../../backend/src/main/java/com/shop/ops/TestResultService.java', encoding='utf-8').read()
+
+    def ops(s, r):
+        """13번이 그 줄을 어떻게 읽나: 버림 / 통과 / 통과 아님. 규칙이 바뀌면 아래 문장을 못 찾아 실패한다"""
+        for x in ('block.matches("[A-Z][A-Z0-9_]{1,49}")', 'commit.matches("[0-9a-f]{8,40}")', 'matches("[A-Za-z][A-Za-z0-9]{0,49}")', 'MAX_TEXT = 200, MAX_VALUES = 30', 'n.path("accelerated").isBoolean()', '"PASS".equals(result)'): s.assertIn(x, s.JAVA, '13번의 규칙이 바뀜. 이 시험과 scenarios.py를 함께 고칠 것')
+        names = re.findall(r'"([A-Z]+)"', re.search(r'List\.of\(("PASS"[^)]*)\)\.contains', s.JAVA)[1]); txt = all(isinstance(r.get(k), str) and 0 < len(r[k].strip()) <= 200 for k in ('commit', 'at', 'env', 'model', 'block'))
+        good = txt and r['result'] in names and re.fullmatch('[A-Z][A-Z0-9_]{1,49}', r['block']) and re.fullmatch('[0-9a-f]{8,40}', r['commit']) and isinstance(r['runs'], int) and r['runs'] >= 1 and isinstance(r.get('accelerated'), bool) and not scenarios.bad_values(r['values'])
+        return '버림' if not good else '통과' if r['result'] == 'PASS' else '통과 아님'
+
+    def line(s, block, ok, **v):
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.multiple(scenarios, RESULT=d + '/r', DEMO=False), contextlib.redirect_stdout(io.StringIO()): open(d + '/commit', 'w').write('abcdef12'); scenarios.save(d, block, [{}], v, ok, '가짜 모델', '', []); return json.loads(open(d + '/r').read())
+
+    def test_three_readers_agree(s):
+        sys.path.insert(0, HERE + '/../ai_vc'); import talk
+        V = dict(RACE=dict(buyers=50, sold=1, stockNegative=0, duplicateOrders=0, duplicatePayments=0), MODEL_DOWN=dict(orderSuccessPct=100., p95Ratio=1.1, unclosedRuns=0, doubleCost=0), RESTART=dict(kills=3, closedWithinMin=6.2, openCommitments=0, duplicatePayments=0, missingReservations=0))
+        for b, v in V.items():
+            p = s.line(b, True, **v); s.assertEqual('통과', s.ops(p), b); s.assertEqual([], talk.check(p), b)
+            f = s.line(b, False, **v); s.assertEqual('통과 아님', s.ops(f)); s.assertTrue(talk.check(f))
+            u = s.line(b, None, **v); s.assertNotEqual('통과', s.ops(u)); s.assertTrue(talk.check(u))
+            if '"UNDECIDED"' in s.JAVA: s.assertEqual('통과 아님', s.ops(u))
+        for k in ('commit', 'accelerated'): bare = s.line('RACE', True, **V['RACE']); del bare[k]; s.assertEqual('버림', s.ops(bare)); s.assertTrue(talk.check(bare))
+
+    def test_record_file_is_read_by_nobody(s):
+        """무효와 중단이 든 원본 기록은 발표나 관제에 나오지 않는다"""
+        name = os.path.basename(scenarios.RECORD); s.assertNotIn(name, s.JAVA); s.assertNotRegex(name, '^시험결과_1[34]번'); s.assertIn("시험결과_1[34]번.jsonl", open(HERE + '/../ai_vc/talk.py', encoding='utf-8').read())
+
+
 class Safety(unittest.TestCase):
     """준비가 중간에 실패해도 shop-chaos만 정리하고 차례를 놓는지. docker 자리에 부른 말을 적기만 하는 가짜를 둔다"""
     def go(s, *args, busy=False, run='exit 1', **env):
@@ -231,7 +273,7 @@ class Safety(unittest.TestCase):
             open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'
             open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect) exit 1;; run) {run};; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
             if busy: subprocess.run(['bash', d + '/turn.sh', 'take', '2번', '5', '시험'], check=True, capture_output=True)
-            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000', CHAOS_NO_BUILD='1') | env, capture_output=True, text=True, timeout=60)
+            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000', CHAOS_NO_BUILD='1', CHAOS_RECORD=d + '/record.jsonl') | env, capture_output=True, text=True, timeout=60)
             calls = open(log).read().splitlines() if os.path.exists(log) else []; owner = open(d + '/turn/owner').read() if os.path.exists(d + '/turn/owner') else None; return r, calls, owner
 
     def test_swap_full_does_not_take_the_turn(s):
