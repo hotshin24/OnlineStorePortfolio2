@@ -147,8 +147,9 @@ class PriceChangeTest {
                 jdbc.update("UPDATE " + t[0] + " SET " + set + " WHERE " + t[1] + " = ?", args.toArray());
             }
         });
-        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, REVOKED_AT = NULL, REVOKED_BY_ADMIN_USER_ID = NULL,"
-                + " PRICE_REVOCATION_REASON_CD = NULL, PRICE_REVOCATION_REASON_CN = NULL WHERE PRICE_HIST_ID > ?", maxHist);
+        // 철회를 풀면 같은 시작 시각의 행과 UK가 겹칠 수 있어, 서로 가리키는 칸만 비운다
+        jdbc.update("UPDATE PRD_PRICE_HIST SET SUPERSEDED_BY_PRICE_HIST_ID = NULL, PRICE_REVOCATION_REASON_CD = 'INPUT_ERROR'"
+                + " WHERE PRICE_HIST_ID > ? AND PRICE_REVOCATION_REASON_CD = 'SUPERSEDED'", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID > ?", maxHist);
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
@@ -220,7 +221,7 @@ class PriceChangeTest {
         Created b = create(MD, "새 가격", sale(3, null, 62_100, D10, null));
         assertThat(hist(back).get("REVOKED_AT")).as("새 가격이 시작하기 전에는 그대로").isNull();
         // 12-20 뒤의 판매가는 62,100원이므로 정가를 65,000원으로 내려도 판매가가 정가보다 높아지지 않는다
-        Created list = create(MD, "정가 인하", new Line("LIST_PRICE", 3L, null, null, won(65_000), D12.plusDays(10), null, "MARKDOWN"));
+        Created list = create(MD, "정가 인하", new Line("LIST_PRICE", 3L, null, null, won(65_000), D12.plusDays(10), null, "LIST_PRICE_DECREASE"));
         as(MD, () -> prices.withdrawRequest(MD, list.requestNo(), "INPUT_ERROR", null));
 
         assertThat(priceAt(D10)).isEqualTo(62_100);
