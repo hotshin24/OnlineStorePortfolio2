@@ -169,9 +169,9 @@ def main():
         used = lambda e: set(re.findall(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b', re.sub(r"'[^']*'", '', e)))
         gen = {'SHORTAGE_QTY': 'CASE WHEN COUNTED_QTY < BOOKED_QTY THEN BOOKED_QTY - COUNTED_QTY WHEN COUNTED_QTY IS NULL THEN NULL ELSE 0 END',
                'EXCESS_QTY': 'CASE WHEN COUNTED_QTY > BOOKED_QTY THEN COUNTED_QTY - BOOKED_QTY WHEN COUNTED_QTY IS NULL THEN NULL ELSE 0 END'}
-        skip = {k: used(e) - set(col.values()) - set(gen) for k, e in cks.items() if used(e) - set(col.values()) - set(gen)}
+        skip = {k: used(e) - set(col.values()) - set(gen) - {'LAST_DAY', 'REGEXP_LIKE'} for k, e in cks.items() if used(e) - set(col.values()) - set(gen) - {'LAST_DAY', 'REGEXP_LIKE'}}
         ex = {k: re.sub(r'\bDATE\(', 'date(', e) for k, e in cks.items() if k not in skip}
-        d = sqlite3.connect(':memory:'); d.create_function('GREATEST', -1, lambda *v: None if None in v else max(v)); d.create_function('REGEXP', 2, lambda p, x: None if x is None or p is None else int(bool(re.search(p, x)))); d.create_function('LEAST', -1, lambda *v: None if None in v else min(v))
+        d = sqlite3.connect(':memory:'); d.create_function('GREATEST', -1, lambda *v: None if None in v else max(v)); d.create_function('REGEXP_LIKE', 3, lambda x, p, m: None if x is None else int(bool(re.search(p, x)))); d.create_function('LAST_DAY', 1, lambda x: x and '%s-%02d' % (x[:7], __import__('calendar').monthrange(int(x[:4]), int(x[5:7]))[1])); d.create_function('DAYOFMONTH', 1, lambda x: x and int(x[8:10])); d.create_function('DAY', 1, lambda x: x and int(x[8:10])); d.create_function('REGEXP', 2, lambda p, x: None if x is None or p is None else int(bool(re.search(p, x)))); d.create_function('LEAST', -1, lambda *v: None if None in v else min(v))
         cn = list(dom); d.execute('create table t(%s%s)' % (','.join(col[c] for c in cn), ''.join(f', {g} generated always as ({e}) virtual' for g, e in gen.items()) if t == 'DLV_PICKUP_WAYBILL_ITEM' else ''))
         data = list(rows(dom, bases)); d.executemany('insert into t(%s) values(%s)' % (','.join(col[c] for c in cn), ','.join('?' * len(cn))), [[r[c] for c in cn] for r in data])
         names = list(ex); res = d.execute('select %s from t order by rowid' % ','.join('(%s)' % ex[k] for k in names)).fetchall()
