@@ -61,5 +61,6 @@ P1은 하나라도 남으면 열지 않는다. P2는 1번이 받아들인다고 
 python3 docs/db/2-4차검증/도구/pickup_deadend.py                    # 회수에 끝낼 수 없는 상태가 있는지 (모형)
 python3 docs/db/2-4차검증/도구/done_rule.py                          # 회수 완료 규칙 후보를 모든 순서로 견줌 (모형)
 python3 docs/db/2-4차검증/도구/check_diff.py [V 파일] [--tsv 폴더]    # 배송 제약을 두 길로 판정해 견줌 (모형)
+python3 docs/db/2-4차검증/도구/run_dlv.py [--static]                   # 배송 2차: 1차 자료가 그대로인지와 위 대조를 한 번에. 시험 차례 안에서만 (아직 돌리지 않음)
 python3 docs/db/2-4차검증/도구/check_real.py <V 파일> --run "<mysql 명령>"   # 같은 행을 실제 MySQL에 넣어 견줌. 시험 차례 안에서만 (아직 돌리지 않음)
 ```
