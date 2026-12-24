@@ -44,11 +44,6 @@ public final class SanctionRules {
         return type == Type.ACCOUNT_SUSPENSION || end == null;
     }
 
-    /** 같은 기능의 제한을 더 빨리 끝내는 것인가. 줄이는 것은 권한자가 바로 한다 (2-16) */
-    public static boolean shortens(Sanction previous, Type type, LocalDateTime end) {
-        return previous.type() == type && end != null && (previous.end() == null || end.isBefore(previous.end()));
-    }
-
     /**
      * 제재를 적용 상태로 바꾸기 전의 검사. 승인자는 DB도 막고(CK_MBR_SANCTION_APPROVER_REQUIRED), 사유는 앱만 막는다
      * (사유는 탈퇴할 때 비우므로 DB에 넣으면 적용 중인 제재가 있는 회원의 탈퇴가 막힌다).

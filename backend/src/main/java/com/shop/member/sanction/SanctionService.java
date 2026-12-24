@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * 회원 제재: 걸기, 승인, 반려, 풀기, 이어지는 제재, 기간이 지난 제재 끝내기와 회원 상태 맞추기 (회원 C-314 A, C-315 A, 확정설계_회원.md 2장).
  * <ul>
- *   <li>전체 정지와 무기한 제한은 다른 관리자가 승인해야 적용된다. 나머지는 바로 적용된다.</li>
+ *   <li>전체 정지와 무기한 제한은 다른 관리자가 승인해야 적용되고, 바꾸는 것도 승인이 필요하다 (C-315 A, AD-58 고친 A). 나머지는 바로 처리한다.</li>
  *   <li>기간이나 유형을 바꾸면 새 행을 만들고, 새 행이 적용되는 순간 이전 행을 끝낸다. 이전 행의 해제 일시 = 새 행의 시작 일시라 빈틈도 겹침도 없다.</li>
  *   <li>전체 정지는 회원 상태와 같은 트랜잭션에서 바꾼다. 진행 중인 주문은 그대로 둔다.</li>
  *   <li>잠금은 회원 행 → 그 회원의 제재(번호 순). AI와 자동 규칙은 이 서비스를 부르지 않는다. 자동 결제 제한은 아직 만들지 않았다.</li>
@@ -97,15 +97,8 @@ public class SanctionService {
         s.evidenceTargetId = in.evidenceId();
         s.previousSanctionId = linkTo;
         s.requestedByAdminUserId = adminId;
-        boolean wait = SanctionRules.needsApproval(type, in.endAt());
-        if (wait && previous != null && SanctionRules.shortens(previous.rule(), type, in.endAt()) && previous.approvedByAdminUserId != null
-                && previous.approvedByAdminUserId != adminId) {
-            // 기간을 줄이는 것은 바로 처리한다 (2-16). 더 긴 제재를 승인한 사람과 때를 옮겨 적는다.
-            // 줄이는 사람이 그 승인자면 요청자와 승인자가 같아져 (DB도 막음) 다른 관리자의 승인을 기다린다
-            wait = false;
-            s.approvedByAdminUserId = previous.approvedByAdminUserId;
-            s.approvedAt = previous.approvedAt;
-        }
+        // 중대한 제재를 잇는 것은 새 제재가 가벼워도 승인을 받는다. 정지를 하루짜리 제한으로 바꿔 혼자 푸는 것을 막는다 (AD-58 고친 A, 2-16)
+        boolean wait = SanctionRules.needsApproval(type, in.endAt()) || (previous != null && severe(previous));
         s.sanctionStatusCd = wait ? "PENDING" : "ACTIVE";
         if (!wait) replace(s, all, now);   // 이전 행을 먼저 끝낸다
         mapper.insert(s);
@@ -154,6 +147,7 @@ public class SanctionService {
         Locked k = locked(id, rowVersion);
         SanctionRow s = k.row();
         if (!s.sanctionStatusCd.equals("ACTIVE") || (s.sanctionEndAt != null && !s.sanctionEndAt.isAfter(k.now()))) throw conflict("적용 중인 제재만 풀 수 있습니다.");
+        if (severe(s)) throw conflict("전체 정지와 무기한 제한은 다른 관리자의 승인을 받아야 풀 수 있습니다. 끝나는 때를 정해 바꾸는 요청을 올려 주세요.");   // 해제 승인을 적을 칸은 C-325 답 대기
         released(s, k.now(), reasonCd, reasonDesc.strip(), k.now());
         write(s);
         syncMember(s.memberId, k.memberStatus(), k.all(), null, k.now());
@@ -248,6 +242,9 @@ public class SanctionService {
     private static SanctionRow byId(List<SanctionRow> all, Long id) {
         return all.stream().filter(x -> x.sanctionId.equals(id)).findFirst().orElseThrow(SanctionService::notFound);
     }
+
+    /** 중대한 제재 = 전체 정지와 무기한 제한. 걸 때, 바꿀 때, 풀 때 모두 다른 관리자의 승인이 필요하다 */
+    private static boolean severe(SanctionRow s) { return SanctionRules.needsApproval(Type.valueOf(s.restrictionTypeCd), s.sanctionEndAt); }
 
     /** 근거는 그 회원의 것이어야 한다. 상품평과 문의는 아직 표가 없다 (3차) */
     private void requireEvidence(String type, long id, long memberId) {

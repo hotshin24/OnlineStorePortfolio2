@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * 회원 제재 (2차 회원, C-314 A, C-315 A). 메뉴 MBR_SANCTION.
- * 누가 걸고 승인할지(AD-58)가 정해지지 않아 이 메뉴의 권한 행이 아직 없다. 그래서 지금은 최고 관리자를 포함해 모두 403이다.
+ * 고객 응대가 걸고 요청하며 최고 관리자가 승인한다. 요청한 사람은 누구든 승인하지 못한다 (AD-58 고친 A, 권한 행 V67).
  */
 @RestController
 public class AdminSanctionController {

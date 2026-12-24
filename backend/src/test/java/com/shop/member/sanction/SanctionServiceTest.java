@@ -95,7 +95,7 @@ class SanctionServiceTest {
     }
 
     @Test
-    @DisplayName("전체 정지는 다른 관리자가 승인해야 적용되고 회원 상태가 함께 바뀐다. 풀면 돌아온다")
+    @DisplayName("전체 정지는 다른 관리자가 승인해야 적용되고 회원 상태가 함께 바뀐다. 끝나면 돌아온다")
     void suspension() {
         Result r = ask("ACCOUNT_SUSPENSION", null, null);
         assertThat(r.statusCd()).isEqualTo("PENDING");
@@ -106,7 +106,8 @@ class SanctionServiceTest {
         assertThat(memberStatus()).isEqualTo("SUSPENDED");
         fails(ErrorCode.MEMBER_RESTRICTED, () -> guard.require(MEMBER, SanctionRules.Type.ORDER));
         assertThatThrownBy(() -> as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER))).isInstanceOf(RowVersionConflictException.class);
-        as(ASKER, () -> service.release(r.sanctionId(), "APPEAL_ACCEPTED", "이의를 받아들임", 1));
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = SANCTION_START_AT - INTERVAL 3 DAY, SANCTION_END_AT = NOW(6) - INTERVAL 1 DAY WHERE SANCTION_ID = ?", r.sanctionId());
+        service.sync(MEMBER);
         assertThat(memberStatus()).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = ? AND STATUS_CHANGE_REASON_CN LIKE '전체 정지%'", Integer.class, MEMBER)).isGreaterThanOrEqualTo(2);
     }
@@ -174,22 +175,25 @@ class SanctionServiceTest {
     }
 
     @Test
-    @DisplayName("전체 정지의 기간을 줄이면 승인을 다시 기다리지 않는다. 줄이는 사람이 승인한 사람이면 다른 관리자가 승인한다. 늘리면 승인을 기다린다")
-    void shorten() {
+    @DisplayName("전체 정지는 줄이거나 가벼운 제한으로 바꿀 때도 다른 관리자의 승인이 필요하고, 혼자 풀 수 없다. 승인 전에는 이전 정지가 그대로다")
+    void severeNeedsApproval() {
         Result a = ask("ACCOUNT_SUSPENSION", null, null);
         as(APPROVER, () -> service.approve(a.sanctionId(), 0, APPROVER));
-        Result b = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(5), a.sanctionId());
-        assertThat(b.statusCd()).isEqualTo("ACTIVE");
-        SanctionRow old = row(a.sanctionId()), next = row(b.sanctionId());
-        assertThat(old.releasedAt).isEqualTo(next.sanctionStartAt);
-        assertThat(next.approvedByAdminUserId).isEqualTo(APPROVER);
-        assertThat(next.approvedAt).isEqualTo(old.approvedAt);
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(ASKER, () -> service.release(a.sanctionId(), "MISJUDGMENT", "혼자 풀기", 1)));
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> as(APPROVER, () -> service.release(a.sanctionId(), "MISJUDGMENT", "혼자 풀기", 1)));
+        Result b = ask("REVIEW", LocalDateTime.now().plusDays(1), a.sanctionId());
+        assertThat(b.statusCd()).isEqualTo("PENDING");
         assertThat(memberStatus()).isEqualTo("SUSPENDED");
-        Result c = as(APPROVER, () -> service.request(memberNo(), new Request("ACCOUNT_SUSPENSION", "OTHER", null, LocalDateTime.now().plusDays(2), "알림", "메모", null, null, b.sanctionId()), APPROVER));
-        assertThat(c.statusCd()).isEqualTo("PENDING");
-        assertThat(row(b.sanctionId()).sanctionStatusCd).isEqualTo("ACTIVE");
-        as(ASKER, () -> service.reject(c.sanctionId(), 0));
-        assertThat(ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(9), b.sanctionId()).statusCd()).isEqualTo("PENDING");
+        fails(ErrorCode.SANCTION_SELF_APPROVAL, () -> as(ASKER, () -> service.approve(b.sanctionId(), 0, ASKER)));
+        as(APPROVER, () -> service.approve(b.sanctionId(), 0, APPROVER));
+        assertThat(memberStatus()).isEqualTo("ACTIVE");
+        assertThat(row(a.sanctionId()).releasedAt).isEqualTo(row(b.sanctionId()).sanctionStartAt);
+        fails(ErrorCode.MEMBER_RESTRICTED, () -> guard.require(MEMBER, SanctionRules.Type.REVIEW));
+        guard.require(MEMBER, SanctionRules.Type.ORDER);
+        // 가벼운 제한은 권한자가 바로 줄인다
+        Result c = ask("ORDER", LocalDateTime.now().plusDays(7), null);
+        assertThat(ask("ORDER", LocalDateTime.now().plusDays(2), c.sanctionId()).statusCd()).isEqualTo("ACTIVE");
+        assertThat(row(c.sanctionId()).sanctionStatusCd).isEqualTo("RELEASED");
     }
 
     @Test
