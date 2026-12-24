@@ -254,6 +254,7 @@ class AiWithdrawalDbTest {
         jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL, ANSWER_ENC=NULL, REQUEST_CONTENT_HASH=NULL, HASH_KEY_VER=NULL, PII_PURGED_AT=? WHERE AI_RUN_ID=?", purged, done);   // 보관 기간이 지나 이미 비운 실행
         withdraw(me);
         clock.now = clock.now.plusSeconds(7 * 86_400 + 4_321);
+        assertThat(jdbc.update("UPDATE SYS_AI_TOOL_CALL SET PARAMETER_JSON=JSON_OBJECT('orderNo','20261101-QZX7K9'), EVIDENCE_JSON=JSON_ARRAY('20261101-QZX7K9') WHERE AI_RUN_ID=? AND TOOL_CALL_STATUS_CD='SUCCEEDED'", done)).isPositive();
         List<String> tables = List.of("SYS_AI_CONVERSATION", "SYS_AI_RUN", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL");
         java.util.Map<String, Object> before = new java.util.TreeMap<>(), others = new java.util.TreeMap<>();
         for (String t : tables) {
@@ -274,6 +275,7 @@ class AiWithdrawalDbTest {
             assertThat(jdbc.queryForList("SELECT " + t.substring(4) + "_ID, UPDATED_AT, UPDATED_BY_TYPE_CD, CREATED_BY_TYPE_CD FROM " + t + " ORDER BY 1")).as(t + "의 수정 일시").isEqualTo(before.get(t));
             assertThat(rowsOf(t, other)).as(t + "의 다른 회원").isEqualTo(others.get(t));
         }
+        assertThat(count("SYS_AI_TOOL_CALL WHERE AI_RUN_ID=? AND (EVIDENCE_JSON IS NOT NULL OR JSON_LENGTH(PARAMETER_JSON) > 0)", done)).as("탈퇴하면 도구의 인자와 근거도 바로 비움").isZero();
         var at = jdbc.queryForMap("SELECT WITHDRAWN_AT, MEMBER_STATUS_CHANGED_AT FROM MBR_MEMBER WHERE MEMBER_ID=?", me.memberId());
         assertThat(at.values()).doesNotContainNull();
         var columns = jdbc.queryForList("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'SYS\\_AI\\_%' AND DATA_TYPE='datetime'");
