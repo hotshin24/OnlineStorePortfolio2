@@ -484,7 +484,7 @@ class PickupFlowTest {
         clock.set(LocalDateTime.of(2026, 12, 9, 15, 0));
         event(b.trackingNos().get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
         track(b.trackingNos().get(0));
-        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-12"));
+        assertThat(box(boxId(b.trackingNos().get(0)))).containsEntry("EXPECTED_DELIVERY_DT", java.sql.Date.valueOf("2026-12-14"));   // 12-09 + 2일 + 제주 1일, 토·일은 빼고
     }
 
     @Test
@@ -664,6 +664,7 @@ class PickupFlowTest {
         long orderId = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
         admin(() -> new org.springframework.transaction.support.TransactionTemplate(tm).execute(t -> {
             jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", orderId);
+            jdbc.queryForList("SELECT STOCK_ID FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1 FOR UPDATE");   // 반품 확인은 재고를 먼저 잠근 뒤 여기로 온다 (3번의 지적)
             retention.apply(orderId, null, base, base.plusYears(5));
             return true;
         }));
@@ -772,5 +773,31 @@ class PickupFlowTest {
         assertThat(contact).containsEntry("SENDER_NM", "김주문").containsEntry("SENDER_MOBILE_PHONE_NUMBER", "01012345678").doesNotContainKeys("ROAD_ADDR", "PICKUP_REQUEST_NOTE");
         assertThat(queries.unmask(m.requestId(), List.of("PICKUP_REQUEST_NOTE")).body()).containsEntry("PICKUP_REQUEST_NOTE", "경비실에 맡겨 주세요");
         fails(ErrorCode.PICKUP_INPUT_INVALID, () -> queries.unmask(m.requestId(), List.of("EMAIL")));
+    }
+
+    @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
+
+    @Test
+    @DisplayName("반품 확인은 창고에서 센 수량까지만 받는다: 두 벌 신청, 한 벌 도착이면 두 벌은 거절하고 한 벌만 재고와 환불에 들어간다 (D23-16)")
+    void returnUpToCounted() {
+        Made m = made(2);
+        long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        String no = book(m, 2).trackingNos().get(0);
+        arrived(no);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));   // 아직 세지 않음
+        count(m, no, 1);
+        long stock = num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 2));
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock);
+        assertThat(confirmReturn(item, 1).returnedQty()).isEqualTo(1);
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock + 1);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(boxId(no), m.itemId(), 0, "다시 셈", lineVer(boxId(no), m.itemId()), ADMIN));   // 확인한 뒤에는 센 수량을 고치지 못한다
+    }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
+        return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId))));
     }
 }

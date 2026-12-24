@@ -104,4 +104,20 @@ class EmployeeLimitTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("한도 낮추기 (C-324 A): 쓴 30만 + 넘어온 50만 = 80만 원 아래로는 못 낮춘다. 결제 대기 금액도 센다")
+    void lowerLimit() {
+        EmployeeLimit e = new EmployeeLimit(EmployeeLimit.State.AVAILABLE, 1_000_000, 0, 300_000, 500_000, 0);
+        assertThat(e.canChangeLimit(800_000)).isTrue();
+        assertThat(e.canChangeLimit(799_999)).isFalse();
+        assertThat(e.canChangeLimit(600_000)).isFalse();
+        EmployeeLimit waiting = new EmployeeLimit(EmployeeLimit.State.AVAILABLE, 1_000_000, 100_000, 300_000, 500_000, 0);
+        assertThat(waiting.canChangeLimit(899_999)).isFalse();
+        assertThat(waiting.canChangeLimit(900_000)).isTrue();
+        // 이미 한도를 넘은 회원: 올리기만
+        EmployeeLimit over = new EmployeeLimit(EmployeeLimit.State.AVAILABLE, 1_000_000, 0, 300_000, 900_000, 0);
+        assertThat(over.canChangeLimit(1_000_000)).isFalse();
+        assertThat(over.canChangeLimit(1_100_000)).isTrue();
+    }
 }
