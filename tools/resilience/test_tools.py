@@ -116,7 +116,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'INVALID_MODEL_DOWN', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -165,6 +165,21 @@ class Shop(unittest.TestCase):
         finally: shop.API = old; h.shutdown(); h.server_close()
 
 
+class Judge(unittest.TestCase):
+    def test_compare(s):
+        c = scenarios.compare([('normal', 100), ('slow30', 130), ('normal', 100), ('silent', 100), ('normal', 200)]); s.assertEqual([('slow30', 1.3, True), ('silent', .667, False)], [(x['arm'], x['ratio'], x['usable']) for x in c])
+
+    def test_after_kill(s):
+        done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
+        s.assertEqual({}, f({'1': done, '2': open_}, {'1': done, '2': closed}, [('2', '0.05')])); s.assertEqual({'먼저 끝난 실행이 바뀜': 1}, f({'1': done}, {'1': closed}, []))
+        s.assertEqual({'열려 있던 실행이 서버 중단으로 닫히지 않음': 1}, f({'2': open_}, {'2': done}, [])); s.assertEqual({'답을 못 받은 호출의 비용이 없음': 1}, f({}, {}, [('2', '0')]))
+
+    def test_waits_reads_only_the_window(s):
+        with tempfile.TemporaryDirectory() as d:
+            open(d + '/probe.jsonl', 'w').write(''.join(json.dumps(dict(t=t, dbActive=t, dbWaiting=0, http=1, threads=9, cpuMs=t * 1000, systemCpu=.5, gcMs=0, aiRuns=0, aiCalls=0, aiDb=0)) + '\n' for t in range(10)) + '{"t":5,"dbAc'); r = scenarios.waits(d, 2, 6)
+        s.assertEqual((5, 6, 1.0, 50), (r['samples'], r['dbActiveMax'], r['appCores'], r['machineCpuPct']))
+
+
 class Safety(unittest.TestCase):
     """준비가 중간에 실패해도 shop-chaos만 정리하고 차례를 놓는지. docker 자리에 부른 말을 적기만 하는 가짜를 둔다"""
     def go(s, *args, busy=False, run='exit 1', **env):
@@ -190,7 +205,7 @@ class Safety(unittest.TestCase):
 class Expect(unittest.TestCase):
     def test_ai(s):
         f = scenarios.ai_expected
-        s.assertTrue(f('slow30', [('SUCCEEDED', '', 30.4)])); s.assertFalse(f('slow30', [('FAILED', 'TIMEOUT', 30)])); s.assertTrue(f('silent', [('FAILED', 'TIMEOUT', 60.1)])); s.assertFalse(f('silent', [('SUCCEEDED', '', 1)])); s.assertFalse(f('normal', []))
+        s.assertTrue(f('slow30', [('SUCCEEDED', '', 30.4)])); s.assertFalse(f('slow30', [('FAILED', 'TIMEOUT', 30)])); s.assertTrue(f('silent', [('FAILED', 'TIMEOUT', 60.1)])); s.assertFalse(f('silent', [('SUCCEEDED', '', 1)])); s.assertFalse(f('slow30', []))
 
 
 class Ops(unittest.TestCase):
@@ -213,7 +228,7 @@ class Ops(unittest.TestCase):
 class Report(unittest.TestCase):
     def test_empty_is_not_a_result(s):
         with tempfile.TemporaryDirectory() as d: old, report.RESULT = report.RESULT, d + '/none'; h = report.page(d); report.RESULT = old
-        s.assertGreaterEqual(h.count('아직 재지 않음'), 13); s.assertNotIn('>통과<', h)
+        s.assertGreaterEqual(h.count('아직 재지 않음'), 14); s.assertNotIn('>통과<', h)
 
 
 if __name__ == '__main__':      # 묶음끼리 서로 기대지 않아 함께 돌린다. 하나라도 실패하면 1
