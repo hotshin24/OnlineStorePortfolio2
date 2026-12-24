@@ -5,6 +5,7 @@ import com.shop.ai.tool.AiTool.Param;
 import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.batch.admin.BatchAdminService;
+import com.shop.batch.admin.BatchViews.JobView;
 import com.shop.batch.admin.BatchViews.RunView;
 import com.shop.common.code.CodeCache;
 import com.shop.common.web.BusinessException;
@@ -21,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -73,8 +75,12 @@ public class BatchTools {
 
     /** 작업 이름은 부를 때마다 읽는다. 목록은 작업 행이라 앱이 뜬 뒤 바뀌지 않지만 만들 때 DB를 읽지 않으려는 것이다 */
     private Map<String, String> jobNames() {
+        return names(batches.jobs());
+    }
+
+    private static Map<String, String> names(List<JobView> jobs) {
         Map<String, String> m = new LinkedHashMap<>();
-        batches.jobs().forEach(j -> m.put(j.jobCd, j.jobNm));
+        jobs.forEach(j -> m.put(j.jobCd, j.jobNm));
         return m;
     }
 
@@ -186,15 +192,26 @@ public class BatchTools {
 
     /**
      * 오늘 아직 돌지 않은 검사 작업. 돌지 않은 작업은 이력에 줄이 없어, 이력만 보면 "돈 것은 모두 통과"를 "모두 통과"로 말하게 된다 (STB-61, 5번의 검토).
-     * 작업 하나만 물었으면 그 작업만 본다
+     * 늦었는지는 배치 감시와 같은 기준으로 본다 (구현 IM-1093). 작업 하나만 물었으면 그 작업만 본다
      */
-    private String notStartedToday(String jobCd, LocalDate today, Map<String, String> names) {
-        Set<String> asked = jobCd == null ? CHECK_JOBS : CHECK_JOBS.contains(jobCd) ? Set.of(jobCd) : Set.of();
+    private String notStartedToday(String jobCd, LocalDate today, List<JobView> jobs) {
+        List<String> asked = CHECK_JOBS.stream().filter(cd -> jobCd == null || cd.equals(jobCd)).sorted().toList();
         if (asked.isEmpty()) return "";
+        Map<String, JobView> byCd = jobs.stream().collect(Collectors.toMap(j -> j.jobCd, j -> j));
         Set<String> started = batches.runsWithResult(jobCd, STARTED_STATUS, today, today, 1, 100, CHECK_JOBS, true).items().stream().map(r -> r.jobCd).collect(Collectors.toSet());
-        List<String> none = asked.stream().filter(j -> !started.contains(j)).sorted().map(j -> names.getOrDefault(j, j)).toList();
+        boolean running = jobs.stream().anyMatch(j -> CHECK_JOBS.contains(j.jobCd) && j.lastRun != null && "RUNNING".equals(j.lastRun.batchRunStatusCd));
+        List<String> none = asked.stream().filter(cd -> !started.contains(cd)).map(cd -> byCd.get(cd) instanceof JobView j ? j.jobNm + "(" + why(j, today, running) + ", 정해진 때 " + j.scheduleDesc
+                + ", 마지막 시작 " + (j.lastRun == null ? "없음" : ToolKit.at(j.lastRun.startedAt)) + ")" : cd + "(등록된 작업이 없음)").toList();
         if (none.isEmpty()) return "";
-        return " 오늘 아직 돌지 않은 검사 작업: " + String.join(", ", none) + ". 통과한 것이 아니다. 정해진 시각 전이면 아직 돌지 않은 것이 맞다.";
+        return " 오늘 아직 돌지 않은 검사 작업: " + String.join("; ", none) + ". 통과한 것이 아니다. 지금은 " + ToolKit.at(LocalDateTime.now(clock)) + "이다.";
+    }
+
+    private String why(JobView j, LocalDate today, boolean checkRunning) {
+        if (!"Y".equals(j.useYn)) return "사용 중지";
+        if (j.lastRun == null) return "실행 기록이 없음";
+        if ("SKIPPED".equals(j.lastRun.batchRunStatusCd) && j.lastRun.startedAt.toLocalDate().equals(today)) return "오늘은 건너뛰기만 함";
+        if (!batches.overdue(j)) return "아직 늦지 않음";
+        return checkRunning ? "다른 검사가 도는 중이라 차례를 기다리는 것일 수 있음" : "늦음";   // 검증은 한 줄로 돈다 (STB-56)
     }
 
     private AiTool runs() {
@@ -205,11 +222,12 @@ public class BatchTools {
             LocalDate today = LocalDate.now(clock);
             String status = c.code("status");
             var p = batches.runsWithResult(c.code("jobCd"), status == null ? null : status.equals(PROBLEM) ? PROBLEM_STATUS : Set.of(status), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));
-            Map<String, String> names = jobNames();
+            List<JobView> jobs = batches.jobs();
+            Map<String, String> names = names(jobs);
             return new Rows(p.items().stream().map(r -> history(r, names.get(r.jobCd))).toList(), p.totalCnt(), Map.of(),
                     row("from", today.minusDays(c.number("days", 7) - 1), "to", today, "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
                             "status", status == null ? "전체" : status.equals(PROBLEM) ? "일부 실패, 실패, 중단" : ToolKit.name(codes, "BATCH_RUN_STATUS", status),
-                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE + notStartedToday(c.code("jobCd"), today, names)));
+                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE + notStartedToday(c.code("jobCd"), today, jobs)));
         });
     }
 
