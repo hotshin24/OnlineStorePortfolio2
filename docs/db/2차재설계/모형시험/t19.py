@@ -164,11 +164,11 @@ def purge(c, now, grace, stop):
 res = []
 for stop in range(0, 12):
     c = db(); c.execute("UPDATE d SET amt=-90 WHERE k='USE:8'")      # 8번은 틀린 건
-    try: purge(c, 10, 3, stop)
+    try: purge(c, 6, 0, stop)
     except Stop: pass
-    purge(c, 7, 3, 0); mid = [x[0] for x in c.execute('SELECT id FROM a WHERE rem=0')]; purge(c, 10, 3, 0)
+    purge(c, 6, 0, 0)
     res.append((c.execute('SELECT COUNT(*) FROM a WHERE rem=0').fetchone()[0], sorted(x[0] for x in c.execute("SELECT k FROM d WHERE k LIKE 'PROOF%'"))))
 ok('B4 파기: 기록과 삭제가 한 트랜잭션이라 기록 없는 삭제가 없고, 어디서 꺼져도 결과가 같음', all(x == (0, ['PROOF:12:OK', 'PROOF:4:OK', 'PROOF:8:UNRESOLVED']) for x in res))
-c = db(); c.execute("UPDATE d SET amt=-90 WHERE k='USE:8'"); purge(c, 7, 3, 0)
-ok('B5 틀린 건은 유예 동안만 남고 유예가 끝나면 "미해결" 기록과 함께 지워짐', [x[0] for x in c.execute('SELECT id FROM a WHERE rem=0')] == [8])
+c = db(); c.execute("UPDATE d SET amt=-90 WHERE k='USE:8'"); purge(c, 5, 0, 0); before = c.execute('SELECT COUNT(*) FROM a WHERE rem=0').fetchone()[0]; purge(c, 6, 0, 0)
+ok('B5 기한 전에는 모두 남고, 기한이 되면 틀린 건도 "미해결" 기록과 함께 지워짐 (보관 5년을 넘기지 않음)', before == 3 and c.execute('SELECT COUNT(*) FROM a WHERE rem=0').fetchone()[0] == 0)
 print('실패', fail)
