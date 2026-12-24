@@ -16,6 +16,7 @@ st = [('시험', 'BEFORE_ORDER', '2차', '시험', '  DELETE x FROM PRM_T x JOIN
 s = P.assemble(st, d); say('지우는 단계를 넣으면 통과하고, 주문 상품보다 먼저 지운다', not P.check(st, d, {}, [])[0] and s.index('PRM_T') < s.index('DELETE FROM ORD_ORDER_ITEM WHERE'))
 say('남아 있으면 건너뛰는 조건으로도 통과한다', not P.check([('시험', 'SKIP', '2차', '시험', '  IF EXISTS (SELECT 1 FROM PRM_T x JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = x.ORDER_ITEM_ID WHERE i.ORDER_ID = p_order) THEN LEAVE one; END IF;')], d, {}, [])[0])
 say('값으로 가리키는 표도 REFS에 적으면 찾는다', any('SYS_CODE' in b for b in P.check(st, d, {}, [('PRM_T', 'ORD_ORDER'), ('SYS_CODE', 'ORD_ORDER')])[0]))
+say('필요한 작업 행이 없으면 실패하고, 있으면 통과한다', any('NO_JOB' in b for b in P.check([st[0] + (('NO_JOB',),)], d, {}, [])[0]) and not P.check([st[0] + (('ORD_TEN_YEAR_PURGE',),)], d, {}, [])[0])
 shutil.rmtree(d)
 bad, _g = P.check(P.STEPS); say('지금 저장소의 단계에 문제가 없다', not bad, bad)
 for i, x in enumerate(P.STEPS): say(f'단계 "{x[0]}"를 빼면 실패한다', bool(P.check(P.STEPS[:i] + P.STEPS[i + 1:])[0]), '빼도 통과함: 이 단계의 참조를 REFS에 적는다')

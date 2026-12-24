@@ -16,7 +16,8 @@ SLOT = {
     'BEFORE_CLAIM': "  DELETE FROM CLM_CLAIM_STATUS_HIST ",
     'BEFORE_ORDER': "  DELETE FROM ORD_ORDER_ITEM_DETAIL ",
 }
-# (이름, 자리, 차수, 근거, SQL). SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
+# (이름, 자리, 차수, 근거, SQL[, 필요한 작업 코드들]). 필요한 작업은 이 단계보다 먼저 돌아야 하는 배치이고, 그 작업 행을 넣는 V 파일이 없으면 검사가 실패한다.
+# SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
 ]
 # 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
@@ -37,7 +38,7 @@ def assemble(steps, folder=MIG):
     s = base(folder)
     for slot, mark in SLOT.items():
         assert s.count(mark) == 1, (slot, '끼울 자리를 찾지 못함')
-        add = ''.join(f'  -- [{ph}] {name} ({basis})\n{sql.strip(chr(10))}\n' for name, sl, ph, basis, sql in steps if sl == slot)
+        add = ''.join(f'  -- [{ph}] {name} ({basis})\n{sql.strip(chr(10))}\n' for name, sl, ph, basis, sql, *_j in steps if sl == slot)
         if add: s = s.replace(mark, add + '\n' + mark)
     return s
 
@@ -54,6 +55,10 @@ def check(steps, folder=MIG, not_needed=None, refs=None):
         if p not in gone or c in gone or c == p or (c, p) in not_needed: continue
         if re.search(rf'\b{c}\b', head): continue      # 남아 있으면 건너뛰는 조건에서 봄
         bad.append(f'빠진 단계: {c}가 지우는 테이블 {p}를 가리킴')
+    seed = ''.join(m for f in glob.glob(os.path.join(folder, 'V*__*.sql')) if not os.path.basename(f).startswith('._') for m in re.findall(r'INSERT INTO SYS_BATCH_JOB .*?;[ \t]*\n', open(f, encoding='utf-8').read(), re.S))
+    for x in steps:
+        for j in (x[5] if len(x) > 5 else ()):
+            if f"'{j}'" not in seed: bad.append(f'단계 "{x[0]}"에 필요한 작업 행이 없음: {j}')
     for k in not_needed:
         if k not in kids: bad.append(f'NOT_NEEDED에 있으나 그런 참조가 없음: {k}')
     return bad, gone
@@ -65,7 +70,7 @@ def main():
     print(f'단계 {len(STEPS)}개, 지우는 테이블 {len(gone)}개, 문제 {len(bad)}개')
     if '--out' in sys.argv and not bad:
         f = sys.argv[sys.argv.index('--out') + 1]; n = os.path.basename(f)
-        names = '\n'.join(f'--   [{ph}] {name}: {basis}' for name, _s, ph, basis, _q in STEPS)
+        names = '\n'.join(f'--   [{ph}] {name}: {basis}' for name, _s, ph, basis, _q, *_j in STEPS)
         open(f, 'w', encoding='utf-8').write(f'-- {n}: 주문 10년 삭제 프로시저를 지금까지의 모든 단계로 다시 만든다 (주인 2번).\n-- tools/pdfgen/ddl/next/purge.py가 만든다. 손으로 고치지 않고 STEPS를 고친다. 1차 단계(V26)에 더한 것:\n{names}\n\n'
                                               f'SET NAMES utf8mb4;\nDROP PROCEDURE {PROC};\nDELIMITER $$\n{assemble(STEPS)}DELIMITER ;\n')
         print('만듦', f)
