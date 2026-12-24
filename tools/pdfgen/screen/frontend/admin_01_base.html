@@ -62,14 +62,22 @@ createBrowserRouter
    ├─ nav#admin-nav.side  (240px, --c-surface, 1024px 미만은 메뉴 단추로 펼침, IM-540 A)
    │    section.group × 6 &gt; h2 &gt; button[aria-expanded] 그룹 이름 (--fs15, 홈 그룹 제목과 같음, 펼치기·접기)
    │      ul &gt; li &gt; NavLink 메뉴 이름  (권한 메뉴:READ 있는 것만, 활성은 굵게+--c-bg)
-   │    상품 3 · 회원·주문 3 · 재고·물류 4 · 통계 3 · 운영 5 · 관리자·보안 4
-   │    그룹마다 맨 위 대시보드 (관리자 33) · 회원·주문에 반품 목록 (관리자 35) · 운영에 설계 문서 도우미 /ai/docs (AI)
+   │    상품 3 · 회원·주문 4 · 재고·물류 4 · 통계 3 · 운영 5 · 관리자·보안 5  (메뉴 24개)
+   │      처음 22개 + PG 라우팅·카드사 계약(관리자 25) + 개인정보 유출 대응(관리자 26)
+   │    그룹마다 맨 위 대시보드 (관리자 33) · 회원·주문에 반품 목록 (관리자 35) · 운영에 AI 쪽 셋
+   │      설계 문서 도우미 /ai/docs · AI 사용량·시험 /ai/usage · 관제센터 /ops-center/ai
+   │      (도우미 목록, 권한 메뉴, 최고 관리자 역할로 따로 판단해 권한 표의 메뉴에는 넣지 않음)
    └─ main.content  Outlet
-      ├─ index  HomePage  h1 "안녕하세요, {이름}님" · 담당 창고 · 그룹별 바로가기 카드(--c-surface)
-      ├─ 메뉴 경로 22개  MenuPage (IM-541 A)
+      ├─ index  HomePage  h1 "안녕하세요, {이름}님" · 탭 [홈 | 메뉴]  (관리자 29, IM-942 C)
+      │    처음의 그룹별 바로가기 카드(--c-surface)는 [메뉴] 탭 /?tab=menu에 있음
+      ├─ 메뉴 경로 24개  RequireMenu로 READ를 확인하고 그 메뉴의 화면 (App.tsx SCREENS)
       │    READ 없음 → Forbidden "권한이 없습니다"
-      │    있음 → h1 메뉴 이름 · "준비 중인 화면입니다." · 메뉴 코드 · 설계 화면 PDF
+      │    MenuPage(IM-541 A)는 화면이 없는 메뉴의 자리: h1 메뉴 이름 · "준비 중인 화면입니다."
+      │      · 메뉴 코드 · 설계 화면 PDF. 지금은 24개 모두 화면이 있어 쓰이지 않음
+      ├─ /dashboards/:name (관리자 33) · /returns (관리자 35) · /ai/… · /ops-center/…
+      ├─ 화면 오류 PageError, 틀까지 실패하면 RootError (관리자 18)
       └─ *  NotFound
+   [서버가 답하지 않음] StatePage "서버가 답하지 않습니다"  5초마다 다시 확인, 돌아오면 이어짐
 
 lib/api.ts       adminCall: same-origin 쿠키, GET 아니면 X-CSRF-Token = 쿠키 SHOP_ADMIN_CSRF
                  오류 {status, code, detail}
@@ -77,7 +85,7 @@ lib/queryClient  QueryCache·MutationCache onError (IM-543 A)
                  401 → /login?reason=expired&amp;next=…  (이 탭에서 로그인한 적 있을 때만 expired)
                  403 ADMIN_MFA_REQUIRED·ADMIN_PASSWORD_CHANGE_REQUIRED → /login?next=…
 lib/session.ts   useMe ["me"] · can(me, 메뉴, 동작)
-config/menu.ts   메뉴 22개 (코드·이름·경로·설계 화면), adm/data.py MENUS와 같은 이름
+config/menu.ts   메뉴 24개 (코드·이름·경로·설계 화면), adm/data.py MENUS와 같은 이름
 
 백엔드
 GET /api/admin/auth/mfa/demo-code → {code}   FakeAdminMfaDemoController
@@ -91,7 +99,7 @@ CSRF 인증 전략 끔 NullAuthenticatedSessionStrategy  (GET마다 CSRF 쿠키�
 <tr><td>IM-538 A</td><td>React Router 7 <code>createBrowserRouter</code>, <code>/login</code>은 틀 밖, 나머지는 <code>AdminShell</code> 아래</td></tr>
 <tr><td>IM-539 A</td><td>TanStack Query, 저장 뒤 해당 키 무효화, 로그아웃·다시 로그인 때 캐시 비움</td></tr>
 <tr><td>IM-540 A</td><td>왼쪽 세로 메뉴, 그룹 6개(펼치기·접기), READ 없는 메뉴는 숨김</td></tr>
-<tr><td>IM-541 A</td><td>메뉴 22개 모두 경로가 있고 화면 전에는 "준비 중"(설계 화면 PDF 이름)</td></tr>
+<tr><td>IM-541 A</td><td>메뉴 22개 모두 경로가 있고 화면 전에는 "준비 중"(설계 화면 PDF 이름). 관리자 02~17에서 화면이 모두 생김</td></tr>
 <tr><td>IM-542 B</td><td>가짜 문자 업체일 때만 데모 API가 방금 보낸 인증번호를 돌려주고 2차 인증 화면에 보임</td></tr>
 <tr><td>IM-543 A</td><td>401이면 로그인 쪽 + 만료 안내, 다시 로그인하면 원래 주소</td></tr>
 </table>
@@ -129,4 +137,7 @@ CSRF 인증 전략 끔 NullAuthenticatedSessionStrategy  (GET마다 CSRF 쿠키�
 <div class="shot"><img src="img/admin_01_home_wh.png" style="width:105mm">물류 담당 wh.ich (메뉴 6개)</div>
 <div class="shot"><img src="img/admin_01_mobile.png" style="height:130mm">모바일 390px</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진(12-16)은 처음 모양이다. 그 뒤 바뀐 것: 바탕은 밝은 회색, 상자와 왼쪽 메뉴는 흰색에 1px 선(관리자 30, IM-943 B, 토큰 이름은 그대로이고 관리자 앱에서만 값이 다름), 홈은 [홈 | 메뉴] 탭(관리자 29), 메뉴 24개와 대시보드(관리자 25, 26, 33). 지금 모양은 <code>관리자_29_홈_태그트리.pdf</code>와 <code>관리자_30_색그래프_태그트리.pdf</code>의 사진에 있다.</li>
+</ul>
 </body></html>

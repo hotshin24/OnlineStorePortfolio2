@@ -31,8 +31,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 ├─ h1 &quot;주문 목록&quot;
 ├─ AccessReasonBar  (새 공용 ui, IM-553 A)  조회 사유 ▾ 9개 · 기타면 설명 칸
 │    sessionStorage adminAccessReason → 머리글 X-Access-Reason(-Desc)
+├─ OrderTabs  [주문 | 공급 기한 n]  (관리자 22, IM-790 A)
 ├─ form.filters [aria-label=주문 검색]  (--c-surface, 주소 ?…와 같게 IM-557 A)
 │   label.field × 5  주문 일시 from~to (기본 최근 7일, 최대 92일)
+│                    결제 완료일 from~to (통계와 같은 기준, 관리자 28 IM-937 B)
 │                    주문번호 · 회원번호 · 주문자 휴대폰 · 수령인 휴대폰
 │   label.field × 3  주문 상태 ▾ 12 · 판매 채널 ▾ · 공급 기한 ▾ 오늘/1~3영업일
 │   label.check × 2  보류 중만 · 비회원만              (IM-555 A)
@@ -45,7 +47,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │    · 결제 금액 · 상태(한글) · 표시(보류·선물·채널)    행 클릭 → 상세
 ├─ Pagination (새 공용 ui)  이전 · 번호 · 다음 · 쪽 크기 50/100
 └─ p.small &quot;이름은 가려 보이고 … 접속 기록(대량 조회)&quot; (⑪)
-   [엑셀 다운로드 없음, IM-556 A]
+   [개인정보 다운로드] → PiiDownloadDialog  지금 조건 그대로, 암호 걸린 엑셀, 최고 관리자만
+   (이때는 엑셀 다운로드가 없었고(IM-556 A) 관리자 12의 IM-705 A~IM-708 A에서 만듦)
 
 /orders/:orderNo  OrderDetailPage  (설계 상세 ①~⑮ 중 1차)
 ├─ Link &quot;← 주문 목록&quot; · h1 주문번호 + 상태·보류 상자 · p 일시·회원·채널
@@ -55,6 +58,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │  │    · 계약 서면 교부(수단) · 주문 당시 등급   [계약 서면 다시 보내기]
 │  └─ section.card 보류 (②④): 보류 중 사유·시각 / 마지막 보류→해제
 │       [보류 걸기] / [보류 해제]  (ORD_ORDER WRITE, 보류 가능 상태)
+│       재판매 의심이면 근거 표: 품번 · 같은 회원 · 같은 배송지 · 함께 센 주문 (관리자 25)
 ├─ section 주문 상품 (⑤⑥): 번호 · 상품·컬러/사이즈·SKU · 수량 · 결제 분담
 │    · 상태 · 취소·반품 · 공급 기한(yyyy-MM-dd) · 출고·배송
 │    · [반품 확인] (DLV_SHIPMENT WRITE, 배송 완료·구매 확정, 남은 수량)
@@ -77,6 +81,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
                  · 도로명·상세 · 배송 장소·공동현관 · 요청자·경로·본인 확인 → PUT delivery-address
   ReturnDialog.tsx (관리자 04와 같이 씀, IM-728 A)  반품 수량·정상 · 접수 경로(전화·이메일)·고객센터 접수 일시(비워 둠, 필수) · 창고 도착 일자
                                                           → POST order-items/{id}/withdrawal-returns
+  ProxyReturnDialog  [대리 신청] 고객 대신 반품을 신청 (고객 18, 관리자 35)
   ResendDialog   → POST contract-document/resend (3번까지)
   저장 성공: 응답 상세로 캐시 교체 + 목록 무효 · 409 행 버전: 상세 다시 읽고 안내
 
@@ -90,7 +95,7 @@ config/codes.ts (설계 CODES의 한글 이름) · components/layout/RequireMenu
 <tr><td>IM-553 A</td><td>쪽 위 조회 사유 칸, 이 탭에서 유지하고 조회마다 머리글로</td></tr>
 <tr><td>IM-554 A</td><td>백엔드가 DATE를 <code>"2026-12-21"</code> 글자로 (전역 <code>JsonDates</code>), 키는 대문자 그대로</td></tr>
 <tr><td>IM-555 A</td><td>목록 API 조건 4개: 보류 중, 공급 기한 n영업일 이내, 비회원, 판매 채널</td></tr>
-<tr><td>IM-556 A</td><td>엑셀 다운로드는 이번에 빼고 개인정보 다운로드를 따로</td></tr>
+<tr><td>IM-556 A</td><td>엑셀 다운로드는 이번에 빼고 개인정보 다운로드를 따로 (2026-12-17 IM-705 A에서 만듦)</td></tr>
 <tr><td>IM-559 A</td><td>조회 사유 칸을 "열람 사유 (개인정보 접속 기록용)"로, 쪽 제목 줄 오른쪽에, "목록 결과에는 영향이 없습니다" (검색 조건 오해, 사용자 지적 뒤)</td></tr>
 <tr><td>IM-557 A</td><td>상세는 별도 주소 <code>/orders/:orderNo</code>, 검색 조건·쪽은 목록 주소에</td></tr>
 </table>
