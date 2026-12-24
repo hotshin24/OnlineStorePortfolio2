@@ -55,7 +55,10 @@ public class AiEngine implements DisposableBean {
     private final Map<String, AiDefinition> definitions;
     private final AiVersionService versions;
     /** 이 서버가 맡은 실행 → 취소 표시 */
-    private final Map<Long, AtomicBoolean> mine = new ConcurrentHashMap<>();
+    private final Map<Long, Mine> mine = new ConcurrentHashMap<>();
+
+    private record Mine(AtomicBoolean canceled, AiRunExecutor.Ticket ticket) {}
+
     private Thread keeper;
 
     public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiVersionService versions, AiMapper mapper, AdminAuthorization authz,
@@ -65,8 +68,9 @@ public class AiEngine implements DisposableBean {
         AiEngineLimits limits = AiEngineLimits.initial();
         AiCallPermits permits = new AiCallPermits(limits, tx);
         this.executor = new AiRunExecutor(limits);
-        this.store = new AiRunStore(mapper, permits, authz, cipher, clock);
-        this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, new AiSubjects(sessions, members, clock), clock), executor);
+        AiSubjects subjects = new AiSubjects(sessions, members, clock);
+        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
+        this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
         this.definitions = client == null ? Map.of() : catalog.definitions(client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE");
         this.versions = versions;
         log.info("AI 모델 {}", props.model());
@@ -101,21 +105,39 @@ public class AiEngine implements DisposableBean {
         }
     }
 
+    AiRunStore store() { return store; }
+
     int closeExpired() throws Exception { return store.closeExpired(); }
 
     /** 접수 트랜잭션 안에서. 커밋되면 시작한다. 자리가 없으면 AiRejectedException이고 접수도 되돌려진다 */
     void submit(long runId, AiDefinition def, AiSubject subject, String prompt) {
         AtomicBoolean canceled = new AtomicBoolean();
+        AiRunExecutor.Ticket[] ticket = {null};
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() { mine.put(runId, canceled); }
+            @Override public void afterCommit() { mine.put(runId, new Mine(canceled, ticket[0])); }
         });
-        executor.submitAfterCommit(def.lane(), () -> execute(runId, def, subject, prompt, canceled));
+        ticket[0] = executor.submitAfterCommit(def.lane(), def.lane() == AiRunExecutor.Lane.REALTIME ? AiEngineLimits.QUEUE_WAIT : null,
+                () -> execute(runId, def, subject, prompt, canceled), () -> queueTimedOut(runId));
+    }
+
+    private void queueTimedOut(long runId) {
+        try {
+            store.queueTimedOut(runId);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("AI 대기 만료 저장 실패. 만료되면 서버 중단으로 닫힘: 실행 {} {}", runId, e.getClass().getSimpleName());
+        } finally {
+            mine.remove(runId);
+        }
     }
 
     private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, AtomicBoolean canceled) {
         try {
             if (!store.start(runId)) return;
-            AiRunLoop.Result r = loop.run(def.agent(), new AiRunAllowance(def.caps()), subject, prompt, canceled::get, store.recorder(runId, def));
+            AiRunAllowance allowance = new AiRunAllowance(def.caps());
+            AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, prompt, canceled::get, store.recorder(runId, def));
+            allowance.close();
             boolean stopping = Thread.interrupted();   // 끄는 중이어도 끝맺음은 저장해 본다. 못 하면 다시 켠 뒤 만료 정리가 닫는다
             store.finish(runId, def, subject, prompt, r);
             if (stopping) Thread.currentThread().interrupt();
@@ -129,8 +151,11 @@ public class AiEngine implements DisposableBean {
     }
 
     void cancel(long runId) {
-        AtomicBoolean c = mine.get(runId);
-        if (c != null) c.set(true);
+        Mine m = mine.get(runId);
+        if (m == null) return;
+        m.canceled().set(true);
+        m.ticket().abandon();
+        if (m.ticket().abandoned()) mine.remove(runId);
     }
 
     @Override

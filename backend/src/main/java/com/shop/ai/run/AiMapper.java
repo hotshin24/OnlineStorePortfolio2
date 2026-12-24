@@ -64,7 +64,10 @@ public interface AiMapper {
 
     int cancelAccepted(Run r);
 
-    /** 끝 상태로. 실제 비용은 그 실행의 모델 호출 비용 합이다 */
+    /** 차례를 기다리다 시간이 지남 */
+    int queueTimeout(Run r);
+
+    /** 끝 상태로. 성공은 취소를 요청하지 않았을 때만 된다. 실제 비용은 그 실행의 모델 호출 비용 합이다 */
     int endRun(Run r);
 
     /** 만료된 실행을 서버 중단으로 닫음 */

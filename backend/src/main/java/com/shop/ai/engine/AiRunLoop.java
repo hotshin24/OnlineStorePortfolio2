@@ -103,7 +103,7 @@ public class AiRunLoop {
     /** @param allowance 이 실행의 몫. 자식 실행에는 부모의 것을 그대로 넘긴다 */
     public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) {
         Timing b = agent.timing();
-        long end = System.nanoTime() + b.total().toNanos();
+        long end = allowance.deadline(b.total());
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
         List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
@@ -123,7 +123,7 @@ public class AiRunLoop {
                     modelSeq = ++seq;
                     recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
                     long asked = System.nanoTime();
-                    long[] waited = {0};
+                    long[] waited = {-1};   // 허가를 받아 부르기 시작했으면 기다린 시간
                     try {
                         reply = permits.model(left, rest -> {
                             waited[0] = System.nanoTime() - asked;
@@ -131,6 +131,12 @@ public class AiRunLoop {
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
                         recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
+                    } catch (InterruptedException e) {
+                        if (waited[0] < 0) {
+                            hold.cancel();
+                            recorder.modelNotCalled(modelSeq);
+                        } else recorder.modelEnded(new ModelEnd(modelSeq, hold.settleUnknown(), null, AiModelException.Kind.INTERRUPTED, null, null, null, Duration.ofNanos(waited[0])));
+                        throw e;
                     } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
                         hold.cancel();
                         recorder.modelNotCalled(modelSeq);
@@ -150,6 +156,7 @@ public class AiRunLoop {
                         Thread.sleep(wait);
                     }
                 }
+                if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
                 if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
                 if (reply.calls().isEmpty()) {

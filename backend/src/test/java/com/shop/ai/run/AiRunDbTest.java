@@ -1,6 +1,7 @@
 package com.shop.ai.run;
 
 import com.shop.TestcontainersConfiguration;
+import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.model.AiModelClient.ToolCall;
 import com.shop.ai.model.AiModelException.Kind;
 import com.shop.ai.model.FakeAiModelClient;
@@ -336,6 +337,44 @@ class AiRunDbTest {
         });
         AiRunService.Accepted b = ask(root, "key-fail-2", "질문");
         assertThat(((Map<?, ?>) done(root, no(b)).get("failure")).get("code")).isEqualTo("SUBJECT_REVOKED");
+    }
+
+    @Test
+    @DisplayName("P0 D8: 답이 온 뒤 저장하기 바로 전에 취소를 누르거나 로그아웃하면 성공으로 저장되지 않는다")
+    void cancelRightBeforeSave() {
+        AiRunLoop.Result ok = new AiRunLoop.Result(AiRunLoop.End.SUCCEEDED, null, "{\"text\":\"답\"}");
+        AiRunStore store = engine.store();
+        for (boolean logout : new boolean[]{false, true}) {
+            CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+            AiRunService.Accepted a = ask(root, "key-d8-" + logout, "질문");
+            waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+            long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
+            if (logout) jdbc.update("UPDATE SYS_ADMIN_SESSION SET ENDED_AT=?, SESSION_END_REASON_CD='LOGOUT' WHERE CREATED_BY='ai-test'", NOW);
+            else jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=? WHERE AI_RUN_ID=?", NOW, id);   // 다른 서버에서 누른 취소: 이 서버의 표시는 없다
+            as(root, () -> { store.finish(id, engine.definitions().get(OPS), root, "질문", ok); return null; });
+            go.countDown();
+            Map<String, Object> r = done(root, no(a));
+            assertThat(r).containsEntry("status", logout ? "FAILED" : "CANCELED").doesNotContainKey("answer");
+            if (logout) assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("SUBJECT_REVOKED");
+        }
+    }
+
+    @Test
+    @DisplayName("P0 D7: 차례가 오지 않은 실행은 시작 일시 없는 시간 초과이고 비용은 0, 화면 코드는 QUEUE_TIMEOUT. 이미 시작한 실행은 바꾸지 않는다")
+    void queueTimeout() throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted a = ask(root, "key-d7-1", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL") == 1);
+        long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN", Long.class);
+        engine.store().queueTimedOut(id);
+        assertThat(runs.get(root, no(a))).containsEntry("status", "RUNNING");
+        go.countDown();
+        done(root, no(a));
+        jdbc.update("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='ACCEPTED', STARTED_AT=NULL, ENDED_AT=NULL, ANSWER_ENC=NULL, ACTUAL_COST_AMT=0");
+        engine.store().queueTimedOut(id);
+        Map<String, Object> r = runs.get(root, no(a));
+        assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("QUEUE_TIMEOUT");
+        assertThat(count("SYS_AI_RUN WHERE FAILURE_REASON_CD='TIMEOUT' AND STARTED_AT IS NULL AND ACTUAL_COST_AMT=0")).isEqualTo(1);
     }
 
     @Test

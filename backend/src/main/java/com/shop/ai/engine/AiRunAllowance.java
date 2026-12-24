@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 
 /**
  * 실행 한 건이 쓸 수 있는 몫 (AI-83, AI-85). 부모와 자식이 <b>이 객체 하나를 함께</b> 써서, 동시에 불러도 합계가 넘지 않는다.
@@ -31,6 +32,11 @@ public class AiRunAllowance {
     /** 설정 버전에 적힌 상한 */
     public record Caps(int modelCalls, int toolCalls, long inputTokens, long outputTokens, long requestInputTokens, int requestOutputTokens,
                        BigDecimal cost, Prices prices) {
+        /** 입력이 10만 토큰부터 비싸지는 모델이 있어 그 아래로만 둔다 */
+        public Caps {
+            requestInputTokens = Math.min(requestInputTokens, 99_999);
+        }
+
         /** 토큰을 끝까지 쓸 때의 비용. 접수할 때 예약할 금액의 기준 (6자리 올림) */
         public BigDecimal fullCost() {
             return prices.highestInput().multiply(BigDecimal.valueOf(inputTokens)).add(prices.output().multiply(BigDecimal.valueOf(outputTokens)))
@@ -73,6 +79,7 @@ public class AiRunAllowance {
         public Charge settle(Usage actual) {
             synchronized (AiRunAllowance.this) {
                 if (charge != null) return charge;
+                if (closed) return charge = upper();   // 이미 상한으로 정산이 끝남
                 BigDecimal real = caps.prices().of(actual);
                 input += inputOf(actual) - max.input();
                 output += actual.output() - max.output();
@@ -103,13 +110,32 @@ public class AiRunAllowance {
     private int modelCalls, toolCalls;
     private long input, output;
     private BigDecimal spent = BigDecimal.ZERO;
+    private long deadline;
+    private boolean closed;
 
     public AiRunAllowance(Caps caps) {
         this.caps = caps;
     }
 
+    /**
+     * 실행 전체의 마감 (System.nanoTime 기준). 처음 부른 쪽이 정하고 자식은 같은 마감을 쓴다: 부모가 끝난 뒤 자식만 계속하지 않는다 (P0 D11)
+     */
+    synchronized long deadline(Duration total) {
+        if (deadline == 0) deadline = System.nanoTime() + total.toNanos();
+        return deadline;
+    }
+
+    /** 실행이 끝났다. 남은 갈래는 모델도 도구도 새로 부르지 못하고, 늦게 온 답은 금액을 바꾸지 못한다 (P0 D11·D12) */
+    public synchronized void close() { closed = true; }
+
+    private void requireOpen() {
+        if (closed) throw new AiRunLoop.StoppedException();
+        if (deadline != 0 && System.nanoTime() - deadline >= 0) throw new ExhaustedException(Failure.TIMEOUT);
+    }
+
     /** @param inputUpper 입력 토큰의 상한. 보낼 요청의 바이트 수를 넣는다 (토큰 하나는 적어도 1바이트) */
     public synchronized Hold reserveModel(long inputUpper) {
+        requireOpen();
         if (modelCalls >= caps.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
         long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - output);
         if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
@@ -125,6 +151,7 @@ public class AiRunAllowance {
 
     /** 답 하나가 부른 도구를 한꺼번에. 넘으면 하나도 부르지 않는다 */
     public synchronized void reserveTools(int count) {
+        requireOpen();
         if (toolCalls + count > caps.toolCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
         toolCalls += count;
     }

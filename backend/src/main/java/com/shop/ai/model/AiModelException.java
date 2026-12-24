@@ -13,7 +13,9 @@ public class AiModelException extends RuntimeException {
         SERVER_ERROR(false, false), TIMEOUT(false, false),
         /** 업체 지출 한도: 다시 불러도 계속 실패한다 */
         SPEND_LIMIT(false, true),
-        REFUSED(false, false), BAD_REPLY(false, false), BAD_REQUEST(false, true);
+        REFUSED(false, false), BAD_REPLY(false, false), BAD_REQUEST(false, true),
+        /** 우리가 끊음 (앱을 끄거나 부모의 시간이 다 됨). 업체는 요금을 매겼을 수 있다 */
+        INTERRUPTED(false, false);
 
         /** 한 번 다시 부르는 오류 (AI-85 B) */
         public final boolean retryable;

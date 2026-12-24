@@ -17,6 +17,7 @@ import com.shop.ai.model.AiModelClient.Message;
 import com.shop.ai.model.AiModelClient.Reply;
 import com.shop.ai.model.AiModelClient.Stop;
 import com.shop.ai.model.AiModelClient.ToolCall;
+import com.shop.ai.model.AiModelClient;
 import com.shop.ai.model.AiModelException;
 import com.shop.ai.model.AiModelException.Kind;
 import com.shop.ai.model.FakeAiModelClient;
@@ -322,7 +323,7 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName("모델을 기다리는 중에 앱이 꺼지면 서버 중단으로 끝나고, 그 호출은 시작 기록만 남는다")
+    @DisplayName("모델을 기다리는 중에 앱이 꺼지면 서버 중단으로 끝나고, 그 호출은 우리가 끊은 것으로, 상한 비용의 추정이 남는다 (D13)")
     void serverStopped() throws Exception {
         var waiting = new java.util.concurrent.CountDownLatch(1);
         model.then(A, r -> { waiting.countDown(); Thread.sleep(5000); return null; });
@@ -332,7 +333,8 @@ class AiRunLoopTest {
         run.interrupt();
         run.join(2000);
         assertThat(result.get()).isEqualTo(new Result(End.FAILED, Failure.SERVER_STOPPED, null));
-        assertThat(order).containsExactly("M1+");
+        assertThat(order).containsExactly("M1+", "M1-");
+        assertThat(charges.getFirst().confirmed()).isFalse();
         assertThat(permits.modelInUse()).isZero();
     }
 
@@ -451,5 +453,64 @@ class AiRunLoopTest {
         AiRunAllowance a = new AiRunAllowance(new Caps(1000, 0, 90_000, 8_000, 10, 1, BigDecimal.ONE, new Prices(new BigDecimal("0.1"), new BigDecimal("0.4"), BigDecimal.ZERO, BigDecimal.ZERO)));
         for (int i = 0; i < 1000; i++) a.reserveModel(1).settle(new com.shop.ai.model.AiModelClient.Usage(1, 0, 0, 0));
         assertThat(a.spent()).isEqualByComparingTo("0.001");
+    }
+
+    private AiModelClient.Reply late(AiModelClient.Reply r, long ms) {
+        long end = System.nanoTime() + ms * 1_000_000;
+        while (System.nanoTime() < end) Thread.onSpinWait();   // 끊어도 멈추지 않는 모델
+        return r;
+    }
+
+    @Test
+    @DisplayName("P0 D6: 전체 시간이 지난 뒤 온 답은 성공이 아니고, 도구 요청이면 도구를 부르지 않는다. 사용량은 남는다")
+    void lateReplyIsTimeout() {
+        model.then(A, r -> late(new AiModelClient.Reply("답", List.of(), AiModelClient.Stop.END, FakeAiModelClient.USAGE, "f", "f"), 250));
+        assertThat(ask(new Budget(caps(8, 12), timing(0, 150))).failure()).isEqualTo(Failure.TIMEOUT);
+        assertThat(charges.getFirst().confirmed()).isTrue();
+        allow(List.of(1L));
+        model.then(A, r -> late(new AiModelClient.Reply(null, List.of(new ToolCall("a", "stock", Map.of())), AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f"), 250));
+        assertThat(ask(new Budget(caps(8, 12), timing(0, 150))).failure()).isEqualTo(Failure.TIMEOUT);
+        assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("P0 D11·D12: 부모가 끝나면 끊기를 무시하는 자식도 모델과 도구를 새로 부르지 못하고, 늦은 답은 금액을 바꾸지 못한다")
+    void childStopsWithParent() throws Exception {
+        allow(List.of(1L));
+        for (int i = 0; i < 8; i++) model.then(A, r -> late(new AiModelClient.Reply(null, List.of(new ToolCall("a", "stock", Map.of())), AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f"), 100));
+        AiRunAllowance shared = new AiRunAllowance(caps(8, 12));
+        Budget b = new Budget(caps(8, 12), timing(0, 5000));
+        var child = new java.util.concurrent.atomic.AtomicReference<Result>();
+        ActorContext.runAs(ME.actor(), () -> {
+            try {
+                executor.fork(List.of(() -> {
+                    child.set(loop.run(new Agent(A, "fake", "도우미", List.of(stock), b.timing(), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of()), shared, ME, "질문", () -> false, new AiRunLoop.Recorder() {}));
+                    return 1;
+                }), Duration.ofMillis(150));
+            } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        });
+        shared.close();
+        BigDecimal total = shared.spent();
+        int calls = model.requests().size();
+        Thread.sleep(600);
+        assertThat(calls).isPositive();
+        assertThat(model.requests()).as("부모가 끝난 뒤 새 호출 0").hasSize(calls);
+        assertThat(shared.spent()).isEqualByComparingTo(total);
+        assertThat(child.get().end()).isNotEqualTo(End.SUCCEEDED);
+    }
+
+    @Test
+    @DisplayName("P0 D11: 닫지 않아도 자식은 부모의 마감을 넘겨 부르지 못한다")
+    void childSharesDeadline() {
+        AiRunAllowance shared = new AiRunAllowance(caps(8, 12));
+        Agent quick = new Agent(A, "fake", "도우미", List.of(), timing(0, 60), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of());
+        Agent slow = new Agent(A, "fake", "도우미", List.of(), timing(0, 9000), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of());
+        model.then(A, r -> late(new AiModelClient.Reply("답", List.of(), AiModelClient.Stop.END, FakeAiModelClient.USAGE, "f", "f"), 100));
+        ActorContext.runAs(ME.actor(), () -> {
+            loop.run(quick, shared, ME, "질문", () -> false, recorder);
+            int before = model.requests().size();
+            assertThat(loop.run(slow, shared, ME, "질문", () -> false, recorder).failure()).isEqualTo(Failure.TIMEOUT);
+            assertThat(model.requests()).hasSize(before);
+        });
     }
 }

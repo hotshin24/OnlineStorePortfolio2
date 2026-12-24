@@ -15,6 +15,7 @@ import com.shop.ai.run.AiRows.ModelCall;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.run.AiRows.ToolCall;
 import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiSubjectCheck;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiToolGate;
 import com.shop.ai.tool.AiToolGate.Outcome;
@@ -48,9 +49,11 @@ class AiRunStore {
     private final AiCallPermits permits;
     private final AdminAuthorization authz;
     private final FieldCipher cipher;
+    private final AiSubjectCheck subjects;
     private final Clock clock;
 
-    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, FieldCipher cipher, Clock clock) {
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock) {
+        this.subjects = subjects;
         this.mapper = mapper;
         this.permits = permits;
         this.authz = authz;
@@ -65,6 +68,13 @@ class AiRunStore {
         Run r = run(runId);
         r.startedAt = now();
         return permits.save(() -> mapper.startRun(r)) == 1;
+    }
+
+    /** 정한 시간 안에 차례가 오지 않음. 모델을 부르지 않았으므로 비용은 0이고, 시작 일시가 없는 시간 초과로 남는다 (AI-95 B) */
+    void queueTimedOut(long runId) throws Exception {
+        Run r = run(runId);
+        r.endedAt = now();
+        permits.save(() -> mapper.queueTimeout(r));
     }
 
     private Run run(long runId) {
@@ -205,9 +215,20 @@ class AiRunStore {
                     r.failureReasonCd = Failure.BAD_REPLY.name();
                 } else r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
             }
-            if (mapper.endRun(r) == 0) return null;
+            if (r.answerEnc != null && !subjects.alive(subject)) {   // 답을 저장하는 바로 그 트랜잭션에서 한 번 더 (P0 D8·E6)
+                r.aiRunStatusCd = End.FAILED.name();
+                r.failureReasonCd = Failure.SUBJECT_REVOKED.name();
+                r.answerEnc = null;
+            }
+            if (mapper.endRun(r) == 0) {
+                // 이미 닫혔거나, 답이 온 뒤 저장하기 전에 취소를 눌렀다. 취소라면 취소로 끝낸다
+                r.aiRunStatusCd = End.CANCELED.name();
+                r.failureReasonCd = null;
+                r.answerEnc = null;
+                if (mapper.endRun(r) == 0) return null;
+            }
             closeOpenCalls(runId, r.endedAt);
-            if (answer != null) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
+            if (r.answerEnc != null) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
                 ToolCall c = new ToolCall();
                 c.aiRunId = runId;
                 c.callSn = Integer.parseInt(ref.substring(1));

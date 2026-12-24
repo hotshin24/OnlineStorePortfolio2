@@ -232,4 +232,29 @@ class AiRunExecutorTest {
             free.countDown();
         }
     }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("P0 D7: 차례를 정한 시간까지만 기다리고, 넘으면 실행 대신 만료 처리가 한 번 돈다. 기다리는 중에 취소하면 자리가 바로 빈다")
+    void queueWait() throws Exception {
+        try (AiRunExecutor ex = new AiRunExecutor(limits(false, 1, 5, 1, 1))) {
+            var free = new java.util.concurrent.CountDownLatch(1);
+            var log = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+            accept(ex, () -> { try { free.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } });
+            until(() -> ex.runningCount() == 1);
+            java.util.function.BiFunction<String, Duration, AiRunExecutor.Ticket> go = (n, wait) -> ActorContext.callAs(ADMIN, () -> new TransactionTemplate(tx).execute(s ->
+                    ex.submitAfterCommit(AiRunExecutor.Lane.REALTIME, wait, () -> log.add(n + " 실행"), () -> log.add(n + " 만료"))));
+            go.apply("짧게", Duration.ofMillis(150));
+            var canceled = go.apply("취소", Duration.ofSeconds(9));
+            go.apply("오래", Duration.ofSeconds(9));
+            assertThat(ex.admittedCount()).isEqualTo(4);
+            canceled.abandon();
+            assertThat(ex.admittedCount()).as("취소하자마자").isEqualTo(3);
+            until(() -> log.contains("짧게 만료"));
+            until(() -> ex.admittedCount() == 2);
+            free.countDown();
+            until(() -> log.contains("오래 실행") && ex.admittedCount() == 0);
+            assertThat(log).containsExactly("짧게 만료", "오래 실행");
+            assertThat(ex.runningCount()).isZero();
+        }
+    }
 }

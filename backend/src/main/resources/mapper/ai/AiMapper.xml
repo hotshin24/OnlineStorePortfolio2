@@ -139,10 +139,16 @@
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'
     </update>
 
+    <update id="queueTimeout">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'TIMEOUT', ENDED_AT = #{endedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'
+    </update>
+
     <update id="endRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = #{aiRunStatusCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt}, ANSWER_ENC = #{answerEnc}, PROGRESS_STEP_CD = NULL,
                ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING'
+        <if test="aiRunStatusCd == 'SUCCEEDED' or aiRunStatusCd == 'PARTIALLY_SUCCEEDED'">AND CANCEL_REQUESTED_AT IS NULL</if>
     </update>
 
     <update id="expireRun">

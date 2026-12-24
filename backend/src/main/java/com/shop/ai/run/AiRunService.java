@@ -278,7 +278,10 @@ public class AiRunService {
             a.put("fake", "FAKE".equals(r.modelVendorCd));
             m.put("answer", a);
         }
-        if (r.failureReasonCd != null) m.put("failure", Map.of("code", r.failureReasonCd, "message", message(r.failureReasonCd, def.forAdmin())));
+        if (r.failureReasonCd != null) {
+            String code = r.failureReasonCd.equals("TIMEOUT") && r.startedAt == null ? "QUEUE_TIMEOUT" : r.failureReasonCd;   // 차례가 오지 않음 (AI-95 B)
+            m.put("failure", Map.of("code", code, "message", message(code, def.forAdmin())));
+        }
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
@@ -286,8 +289,9 @@ public class AiRunService {
     }
 
     private static String message(String failure, boolean admin) {
-        if (!admin) return "Sorry, something went wrong. Please try again.";
+        if (!admin) return failure.equals("QUEUE_TIMEOUT") ? "It's busy right now. Please try again in a moment." : "Sorry, something went wrong. Please try again.";
         return switch (failure) {
+            case "QUEUE_TIMEOUT" -> "지금은 요청이 많습니다. 잠시 뒤 다시 물어보세요.";
             case "TIMEOUT" -> "시간 안에 답을 만들지 못했습니다. 다시 질문해 주세요.";
             case "TOKEN_LIMIT", "COST_LIMIT", "CALL_LIMIT", "ANSWER_CUT" -> "한 번에 답하기에는 내용이 많습니다. 질문을 나눠 다시 물어보세요.";
             case "MODEL_REFUSED" -> "이 질문에는 답할 수 없습니다.";
