@@ -5,7 +5,7 @@
 "ko": "회원 기본 정보 및 계정 상태",
 "biz": 38,
 "on": 130,
-"off": 0,
+"off": 1,
 "td": 5,
 "nm": "☐"
 },
@@ -27,16 +27,6 @@
 "on": 50,
 "off": 0,
 "td": 3,
-"nm": "☐"
-},
-{
-"t": "MBR_EXTERNAL_AUTHENTICATION_LOG",
-"d": "cmm",
-"ko": "회원 외부 인증 연동 로그 (본인인증·소셜)",
-"biz": 19,
-"on": 79,
-"off": 0,
-"td": 6,
 "nm": "☐"
 },
 {
@@ -97,6 +87,26 @@
 "on": 0,
 "off": 42,
 "td": 1,
+"nm": "☐"
+},
+{
+"t": "MBR_EXTERNAL_IDENTITY_LOG",
+"d": "cmm",
+"ko": "회원 외부 신원 확인·연동 로그 (본인인증·소셜)",
+"biz": 19,
+"on": 79,
+"off": 1,
+"td": 6,
+"nm": "☐"
+},
+{
+"t": "MBR_DELIVERY_ADDRESS",
+"d": "cmm",
+"ko": "회원 배송지 주소록",
+"biz": 19,
+"on": 0,
+"off": 53,
+"td": 3,
 "nm": "☐"
 },
 {
@@ -190,36 +200,6 @@
 "nm": "☑"
 },
 {
-"t": "PRD_PRICE_END_CHANGE",
-"d": "prd",
-"ko": "가격 종료 변경 (컬러 특가 연장·조기 종료 요청 대상)",
-"biz": 29,
-"on": 74,
-"off": 1,
-"td": 4,
-"nm": "☐"
-},
-{
-"t": "PRD_DISPLAY_CONTENT_HIST",
-"d": "prd",
-"ko": "상품 표시 내용 버전 이력 (표시·광고 기록)",
-"biz": 30,
-"on": 75,
-"off": 4,
-"td": 19,
-"nm": "☐"
-},
-{
-"t": "PRD_SALES_DAILY_STAT",
-"d": "prd",
-"ko": "SKU 일별 판매 집계",
-"biz": 11,
-"on": 0,
-"off": 20,
-"td": 2,
-"nm": "☐"
-},
-{
 "t": "PRD_CATEGORY",
 "d": "prd",
 "ko": "상품 관리 분류 (대·중·소 고정 깊이)",
@@ -260,12 +240,42 @@
 "nm": "☐"
 },
 {
+"t": "PRD_PRICE_APPLY_END_CHANGE",
+"d": "prd",
+"ko": "상품 가격 적용 종료 변경 (컬러 특가 연장·조기 종료·종료 지정)",
+"biz": 29,
+"on": 74,
+"off": 1,
+"td": 4,
+"nm": "☐"
+},
+{
+"t": "PRD_STYLE_DISPLAY_CONTENT_HIST",
+"d": "prd",
+"ko": "상품 표시 내용 버전 이력 (표시·광고 기록)",
+"biz": 30,
+"on": 75,
+"off": 4,
+"td": 19,
+"nm": "☐"
+},
+{
+"t": "PRD_SKU_SALES_DAILY_STAT",
+"d": "prd",
+"ko": "SKU 일별 판매 집계",
+"biz": 11,
+"on": 0,
+"off": 20,
+"td": 2,
+"nm": "☐"
+},
+{
 "t": "ORD_ORDER",
 "d": "ord",
 "ko": "주문",
 "biz": 47,
 "on": 111,
-"off": 2,
+"off": 3,
 "td": 7,
 "nm": "☐"
 },
@@ -315,7 +325,7 @@
 "ko": "주문 상품 상태 이력",
 "biz": 37,
 "on": 113,
-"off": 3,
+"off": 4,
 "td": 39,
 "nm": "☐"
 },
@@ -370,26 +380,6 @@
 "nm": "☐"
 },
 {
-"t": "PAY_PAYMENT_CANCEL",
-"d": "pay",
-"ko": "결제 취소 (부분 취소·PG 밖 환불·차지백 포함)",
-"biz": 25,
-"on": 66,
-"off": 1,
-"td": 5,
-"nm": "☐"
-},
-{
-"t": "PAY_PAYMENT_CANCEL_DETAIL",
-"d": "pay",
-"ko": "결제 취소 상세 (결제 취소와 1:1)",
-"biz": 29,
-"on": 53,
-"off": 5,
-"td": 5,
-"nm": "☐"
-},
-{
 "t": "PAY_PG_SETTING",
 "d": "pay",
 "ko": "PG 설정 (라우팅·카드사 계약·코드 대응)",
@@ -430,6 +420,26 @@
 "nm": "☐"
 },
 {
+"t": "PAY_PAYMENT_REFUND",
+"d": "pay",
+"ko": "결제 환불 (PG 취소·계좌 송금·예치금 적립·차지백)",
+"biz": 25,
+"on": 66,
+"off": 1,
+"td": 5,
+"nm": "☐"
+},
+{
+"t": "PAY_PAYMENT_REFUND_DETAIL",
+"d": "pay",
+"ko": "결제 환불 상세 (결제 환불과 1:1)",
+"biz": 29,
+"on": 53,
+"off": 5,
+"td": 5,
+"nm": "☐"
+},
+{
 "t": "INV_STOCK",
 "d": "inv",
 "ko": "현재고 (창고별 판매 상품 수량)",
@@ -464,7 +474,7 @@
 "d": "inv",
 "ko": "출고용 재고 확보 해제·전환 이력 (일반 흐름이 아닌 해제와 전환)",
 "biz": 24,
-"on": 83,
+"on": 81,
 "off": 5,
 "td": 8,
 "nm": "☑"
@@ -494,7 +504,7 @@
 "d": "inv",
 "ko": "재고 대사 실행 (대사 1회의 결과)",
 "biz": 28,
-"on": 75,
+"on": 72,
 "off": 2,
 "td": 5,
 "nm": "☐"
@@ -540,7 +550,7 @@
 "nm": "☐"
 },
 {
-"t": "DLV_WAYBILL",
+"t": "DLV_SHIPMENT_WAYBILL",
 "d": "dlv",
 "ko": "출고 운송장 (택배 박스 1개에 붙인 송장 1장)",
 "biz": 35,
@@ -550,7 +560,7 @@
 "nm": "☐"
 },
 {
-"t": "DLV_WAYBILL_ITEM",
+"t": "DLV_SHIPMENT_WAYBILL_ITEM",
 "d": "dlv",
 "ko": "출고 운송장 상품 (어느 박스에 무엇을 몇 개)",
 "biz": 27,
@@ -560,7 +570,7 @@
 "nm": "☐"
 },
 {
-"t": "DLV_STATUS_HIST",
+"t": "DLV_SHIPMENT_STATUS_HIST",
 "d": "dlv",
 "ko": "출고 요청·출고 상태 이력",
 "biz": 30,
@@ -636,7 +646,7 @@
 "biz": 8,
 "on": 0,
 "off": 22,
-"td": 65,
+"td": 66,
 "nm": "☐"
 },
 {
@@ -646,7 +656,7 @@
 "biz": 2,
 "on": 0,
 "off": 9,
-"td": 129,
+"td": 130,
 "nm": "☐"
 },
 {
@@ -670,9 +680,9 @@
 "nm": "☐"
 },
 {
-"t": "SYS_ADMIN_PERMISSION_CHANGE_HIST",
+"t": "SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST",
 "d": "adm",
-"ko": "관리자 권한 변경 이력",
+"ko": "관리자 접근 권한 변경 이력",
 "biz": 17,
 "on": 0,
 "off": 61,
@@ -740,16 +750,6 @@
 "nm": "☐"
 },
 {
-"t": "SYS_RESERVED_KEY",
-"d": "sys",
-"ko": "재사용 금지 값",
-"biz": 7,
-"on": 0,
-"off": 30,
-"td": 0,
-"nm": "☐"
-},
-{
 "t": "SYS_VERIFICATION_CODE",
 "d": "sys",
 "ko": "인증번호",
@@ -780,13 +780,23 @@
 "nm": "☐"
 },
 {
+"t": "SYS_RETIRED_KEY",
+"d": "sys",
+"ko": "재사용 금지 값",
+"biz": 7,
+"on": 0,
+"off": 30,
+"td": 0,
+"nm": "☐"
+},
+{
 "t": "SYS_BATCH_JOB",
 "d": "bat",
 "ko": "배치 작업",
 "biz": 24,
 "on": 0,
 "off": 56,
-"td": 49,
+"td": 51,
 "nm": "☐"
 },
 {
@@ -850,13 +860,103 @@
 "nm": "☐"
 },
 {
-"t": "SCM_LOCATION",
+"t": "SCM_WAREHOUSE_LOCATION",
 "d": "wms",
-"ko": "로케이션 (창고 안 선반 위치)",
+"ko": "창고 로케이션 (창고 안 보관·작업 위치)",
 "biz": 15,
 "on": 0,
 "off": 39,
 "td": 21,
+"nm": "☐"
+},
+{
+"t": "CLM_CLAIM",
+"d": "clm",
+"ko": "클레임",
+"biz": 51,
+"on": 0,
+"off": 121,
+"td": 2,
+"nm": "☐"
+},
+{
+"t": "CLM_CLAIM_ITEM",
+"d": "clm",
+"ko": "클레임 상품",
+"biz": 48,
+"on": 0,
+"off": 102,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "CLM_CLAIM_STATUS_HIST",
+"d": "clm",
+"ko": "클레임 상태 이력",
+"biz": 12,
+"on": 0,
+"off": 46,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "CLM_CLAIM_SETTLEMENT",
+"d": "clm",
+"ko": "클레임 정산 상세 (클레임과 1:1)",
+"biz": 32,
+"on": 0,
+"off": 51,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_AI_AGENT_VERSION",
+"d": "aidb",
+"ko": "AI 에이전트 설정 버전",
+"biz": 32,
+"on": 69,
+"off": 0,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_AI_CONVERSATION",
+"d": "aidb",
+"ko": "AI 대화",
+"biz": 18,
+"on": 57,
+"off": 0,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_AI_RUN",
+"d": "aidb",
+"ko": "AI 실행",
+"biz": 29,
+"on": 90,
+"off": 0,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_AI_MODEL_CALL",
+"d": "aidb",
+"ko": "AI 모델 호출",
+"biz": 21,
+"on": 54,
+"off": 0,
+"td": 0,
+"nm": "☐"
+},
+{
+"t": "SYS_AI_TOOL_CALL",
+"d": "aidb",
+"ko": "AI 도구 호출",
+"biz": 23,
+"on": 68,
+"off": 0,
+"td": 0,
 "nm": "☐"
 }
 ]

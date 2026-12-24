@@ -108,7 +108,10 @@ public class AiRunLoop {
     public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) { return run(agent, allowance, subject, question, null, canceled, recorder); }
 
     /** @param image 질문에 붙인 사진, 없으면 null */
-    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, BooleanSupplier canceled, Recorder recorder) {
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, BooleanSupplier canceled, Recorder recorder) { return run(agent, allowance, subject, question, image, AiTool.Talk.NONE, canceled, recorder); }
+
+    /** @param talk 도구에 그대로 넘긴다 */
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, AiTool.Talk talk, BooleanSupplier canceled, Recorder recorder) {
         Timing b = agent.timing();
         long end = allowance.deadline(b.total());
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
@@ -191,7 +194,7 @@ public class AiRunLoop {
                 int firstToolSeq = seq + 1;
                 for (AiModelClient.ToolCall c : reply.calls()) {
                     recorder.toolStarted(++seq, modelSeq, c.id(), AiToolGate.nameForRecord(tools, c.name()));
-                    work.add(() -> gate.call(subject, tools, c.name(), c.args()));
+                    work.add(() -> gate.call(subject, tools, c.name(), c.args(), talk));
                 }
                 List<AiRunExecutor.Branch<Outcome>> done = new ArrayList<>();
                 for (int i = 0; i < work.size(); i += TOOLS_AT_ONCE)

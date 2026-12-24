@@ -11,13 +11,14 @@ import gen as G
 from gen import Gen, clean
 from model import DOMAINS
 DOMAINS = DOMAINS + [('CLM', 'clm')]  # 주문 V9에 이어 붙는 클레임 (차수-20, model.EXTRA)
+DOMAINS = DOMAINS + [('AI', 'aidb')]  # V28로 따로 둔 AI 실행 기록 (AI-81 A, model.TAIL)
 import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)  # 엑셀 작성 함수(write_xlsx, sheet_xml)만 쓴다
 
-DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'BAT': '배치', 'SYS': '시스템', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송', 'CLM': '클레임'}
+DOM_KO = {'CMM': '공통코드', 'ADM': '관리자', 'BAT': '배치', 'SYS': '시스템', 'WMS': '창고', 'MBR': '회원', 'PRD': '상품', 'INV': '재고', 'ORD': '주문', 'PAY': '결제', 'DLV': '배송', 'CLM': '클레임', 'AI': 'AI'}
 # 표에 보이는 접두어 (도메인 통합 DG-4 A 뒤 테이블 접두어, 대응 파일 키 CMM·ADM·WMS는 그대로)
-PFX = {'CMM': 'SYS', 'ADM': 'SYS', 'BAT': 'SYS', 'WMS': 'SCM'}
+PFX = {'CMM': 'SYS', 'ADM': 'SYS', 'BAT': 'SYS', 'WMS': 'SCM', 'AI': 'SYS'}
 SECT_KO = {('ROWS', 'ck'): 'CHECK 행', ('ROWS', 'ix'): '인덱스·제약 행', ('COL', None): '컬럼 제약 칸', ('GEN', None): '생성 컬럼 식'}
 KIND_KO = {'CK': 'DB CHECK', 'UK': 'DB UK', 'IX': 'DB 인덱스', 'FK': 'DB FK', 'APP': '앱 검사', 'BATCH': '매일 검증',
            'NOTE': '설명 (해석)', 'AUTO': '다른 칸에서 생성', None: '미대응', 'GEN': 'DB 생성 컬럼'}
@@ -102,7 +103,7 @@ def main(out):
            [('정의서 CHECK·인덱스 행과 정형이 아닌 컬럼 제약 칸·생성 컬럼 식마다 대응 파일 tools/pdfgen/ddl/sql_<접두어>.py의 분류와 V 파일에 실제로 나온 SQL을 나란히 둔다. '
              '한 문장이 여러 SQL로 나뉘면 행이 여러 개다. 앱 검사·매일 검증은 SQL 주석 -- [APP]·-- [BATCH]이고 백엔드 구현 목록으로 옮긴다(IM-11 A). '
              '"설명 (해석)"은 정의서 문장을 SQL로 옮기며 해석한 내용이다. 값 목록·Y/N·범위 CHECK, 단순 FK, 단일 컬럼 UK·IX처럼 컬럼 칸에서 바로 만든 제약은 마지막 시트에 있다. '
-             '관리자·창고·공통코드는 2026-12-06 보류 중이라 미대응이 남아 있다. 생성기 출력이라 손으로 고치지 않는다: python3 tools/pdfgen/ddl/xref.py <출력.xlsx>', 11)], [('', 0)],
+             '생성기 출력이라 손으로 고치지 않는다: python3 tools/pdfgen/ddl/xref.py <출력.xlsx>', 11)], [('', 0)],
            [(h, 1) for h in head]]
     for pre, _ in DOMAINS:
         grid, cnt, nt = rows_by_dom[pre]

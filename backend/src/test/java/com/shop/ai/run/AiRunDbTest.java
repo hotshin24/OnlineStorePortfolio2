@@ -90,6 +90,7 @@ class AiRunDbTest {
         for (String t : List.of("SYS_AI_TOOL_CALL", "SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL", "SYS_AI_MODEL_CALL", "SYS_AI_RUN WHERE PARENT_AI_RUN_ID IS NOT NULL", "SYS_AI_RUN", "SYS_AI_CONVERSATION")) jdbc.update("DELETE FROM " + t);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE CREATED_BY = 'ai-test'");
         jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE CREATED_BY = 'ai-test'");
+        jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE CREATED_BY = 'ai-test'");
         jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE CREATED_BY = 'ai-test'");
     }
 
@@ -399,7 +400,7 @@ class AiRunDbTest {
             long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
             if (logout) jdbc.update("UPDATE SYS_ADMIN_SESSION SET ENDED_AT=?, SESSION_END_REASON_CD='LOGOUT' WHERE CREATED_BY='ai-test'", NOW);
             else jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=? WHERE AI_RUN_ID=?", NOW, id);   // 다른 서버에서 누른 취소: 이 서버의 표시는 없다
-            as(root, () -> { store.finish(id, engine.definitions().get(OPS), root, "질문", ok); return null; });
+            as(root, () -> { store.finish(id, engine.definitions().get(OPS), root, "질문", ok, x -> x); return null; });
             go.countDown();
             Map<String, Object> r = done(root, no(a));
             assertThat(r).containsEntry("status", logout ? "FAILED" : "CANCELED").doesNotContainKey("answer");
@@ -445,6 +446,89 @@ class AiRunDbTest {
         Map<String, Object> r = runs.get(root, no(a));
         assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("QUEUE_TIMEOUT");
         assertThat(count("SYS_AI_RUN WHERE FAILURE_REASON_CD='TIMEOUT' AND STARTED_AT IS NULL AND ACTUAL_COST_AMT=0")).isEqualTo(1);
+    }
+
+    /** 시험 관리자의 역할과 담당 범위를 바꾼다. 번호가 -1이면 전체 */
+    private void duty(long adminId, String role, long warehouse, long brand) {
+        jdbc.update("UPDATE SYS_ADMIN_USER_ROLE SET ADMIN_ROLE_ID=(SELECT ADMIN_ROLE_ID FROM SYS_ADMIN_ROLE WHERE ROLE_CD=?) WHERE ADMIN_USER_ID=?", role, adminId);
+        jdbc.update("DELETE FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_ID=?", adminId);
+        String scope = "INSERT INTO SYS_ADMIN_USER_SCOPE (ADMIN_USER_ID, SCOPE_TYPE_CD, ALL_TARGET_YN, WAREHOUSE_ID, BRAND_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, ?, ?, ?, ?, 'SYSTEM', 'ai-test')";
+        jdbc.update(scope, adminId, "WAREHOUSE", warehouse < 0 ? "Y" : "N", warehouse < 0 ? null : warehouse, null, NOW.minusDays(1));
+        jdbc.update(scope, adminId, "BRAND", brand < 0 ? "Y" : "N", null, brand < 0 ? null : brand, NOW.minusDays(1));
+    }
+
+    private boolean seen(AiSubject who, String runNo) {
+        Map<String, Object> r = runs.get(who, runNo);
+        assertThat(r.get("question")).as("자기가 쓴 질문은 보인다").isNotNull();
+        if (r.get("answer") != null) return true;
+        assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("NOT_PERMITTED");
+        return false;
+    }
+
+    @Test
+    @DisplayName("끝난 답은 그 답이 읽은 메뉴, 창고, 브랜드를 지금도 모두 맡고 있을 때만 보인다. 가린 답은 이어 묻는 모델에도 가지 않고, 다시 맡으면 보인다 (IM-1027)")
+    void answerAccess() {
+        long id = newAdmin(9600);
+        duty(id, "SUPER_ADMIN", -1, -1);
+        AiSubject me = login(id);
+        model.thenTools(OPS, new ToolCall("c1", "supply_deadlines", Map.of())).thenText(OPS, "{\"text\":\"" + MARK + " 주문\"}");
+        Map<String, Object> orders = done(me, no(ask(me, "key-ac-1", "기한은?")));
+        String order = (String) orders.get("runNo");
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, "{\"text\":\"출고\"}");
+        String stall = no(ask(me, "key-ac-2", "정체는?"));
+        done(me, stall);
+        model.thenTools(OPS, new ToolCall("c1", "today_todo", Map.of())).thenText(OPS, "{\"text\":\"할 일\"}");
+        String todo = no(ask(me, "key-ac-3", "할 일은?"));
+        done(me, todo);
+        model.thenText(OPS, "{\"text\":\"자료 없이\"}");
+        String plain = no(ask(me, "key-ac-4", "안녕"));
+        done(me, plain);
+        for (String r : List.of(order, stall, todo, plain)) assertThat(seen(me, r)).as("그대로인 경우").isTrue();
+
+        duty(id, "LOGISTICS", -1, -1);   // 주문 메뉴를 잃음
+        assertThat(seen(me, order)).as("메뉴 회수").isFalse();
+        assertThat(seen(me, todo)).as("칸마다 권한이 다른 도구").isFalse();
+        assertThat(seen(me, stall)).isTrue();
+        assertThat(seen(me, plain)).as("자료를 읽지 않은 답").isTrue();
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        done(me, no(ask(me, "key-ac-5", "그럼 다음은?", (String) orders.get("conversationNo"))));
+        assertThat(model.requests().getLast().messages().toString()).contains("그럼 다음은?").doesNotContain(MARK);
+
+        duty(id, "SUPER_ADMIN", 1, -1);
+        assertThat(seen(me, order)).as("다시 맡음").isTrue();
+        assertThat(seen(me, stall)).as("전체 창고에서 일부로").isFalse();
+        model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of())).thenText(OPS, "{\"text\":\"재고\"}");
+        String stock = no(ask(me, "key-ac-6", "재고는?"));
+        done(me, stock);
+        assertThat(jdbc.queryForObject("SELECT CAST(APPLIED_SCOPE_JSON AS CHAR) FROM SYS_AI_TOOL_CALL WHERE TOOL_CD='stock_search' AND TOOL_CALL_STATUS_CD='SUCCEEDED'", String.class)).contains("[1]");
+        assertThat(seen(me, stock)).isTrue();
+        duty(id, "SUPER_ADMIN", 2, -1);
+        assertThat(seen(me, stock)).as("다른 창고로").isFalse();
+        duty(id, "SUPER_ADMIN", -1, 1);
+        assertThat(seen(me, stock)).as("넓어짐").isTrue();
+        assertThat(seen(me, todo)).as("전체 브랜드에서 일부로").isFalse();
+        jdbc.update("UPDATE SYS_AI_TOOL_CALL SET APPLIED_SCOPE_JSON=NULL WHERE TOOL_CD='stock_search'");
+        assertThat(seen(me, stock)).as("범위 기록이 없음").isFalse();
+    }
+
+    @Test
+    @DisplayName("표시·광고 점검의 답도 그 상품의 브랜드와 가격 메뉴를 지금도 맡고 있을 때만 보인다 (IM-1027)")
+    void reviewAccess() {
+        long id = newAdmin(9601);
+        duty(id, "SUPER_ADMIN", -1, -1);
+        AiSubject me = login(id);
+        for (int i = 0; i < 3; i++) model.thenText(REVIEW, ONE_POINT);
+        String no = no(review(me, "key-ra-1", COAT));
+        done(me, no);
+        long brand = jdbc.queryForObject("SELECT BRAND_ID FROM PRD_STYLE WHERE STYLE_NO=?", Long.class, COAT), another = jdbc.queryForObject("SELECT MIN(BRAND_ID) FROM PRD_BRAND WHERE PARENT_BRAND_ID=?", Long.class, brand);
+        assertThat(seen(me, no)).isTrue();
+        duty(id, "SUPER_ADMIN", -1, brand);
+        assertThat(seen(me, no)).as("그 브랜드").isTrue();
+        duty(id, "SUPER_ADMIN", -1, another);
+        assertThat(seen(me, no)).as("그 브랜드의 라인만 맡으면 상위 브랜드 상품은 안 보인다").isFalse();
+        duty(id, "SUPER_ADMIN", -1, brand);
+        jdbc.update("UPDATE SYS_AI_RUN SET TARGET_TABLE_NM=NULL, TARGET_ROW_ID=NULL WHERE RUN_NO=?", no);
+        assertThat(seen(me, no)).as("상품 기록이 없음").isFalse();
     }
 
     @Test
@@ -840,6 +924,8 @@ class AiRunDbTest {
         });
         waitUntil(() -> engine.load().runs() == 0);
         assertThat(count("SYS_AI_RUN WHERE AI_RUN_STATUS_CD='FAILED' AND ANSWER_ENC IS NOT NULL")).as("서버가 멈춘 점검의 자식에 남은 목록").isPositive();
+        // f는 자식이 없는 도우미에 억지로 자식을 붙인 준비라 그 버전의 상한만 맞춰 준다. 끝에서 되돌린다
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=2 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=?)", f[0]);
         for (String r : AiDailyChecks.RULES) assertThat(checks.sample(r, 20)).as(r).isEmpty();
 
         long run = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL='key-dc-1'", Long.class);
@@ -864,6 +950,10 @@ class AiRunDbTest {
         broken.put("AI_VERSION_NOT_STARTED", "UPDATE SYS_AI_AGENT_VERSION SET USE_STARTED_AT='2026-12-07' WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN" + of + ")");
         broken.put("AI_RUN_OVERDUE", "UPDATE SYS_AI_RUN SET ACCEPTED_AT='2025-10-01'" + of);
         broken.put("AI_ANSWER_ON_FAILURE", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT'" + of);
+        broken.put("AI_CHILD_OVER_LIMIT", "UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=0 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=" + f[0] + ")");
+        broken.put("AI_CHILD_BUDGET", "UPDATE SYS_AI_RUN SET AI_BUDGET_TYPE_CD='TEST' WHERE AI_RUN_ID=" + f[1]);
+        broken.put("AI_CHILD_LEFT_OPEN", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='RUNNING', ENDED_AT=NULL, FAILURE_REASON_CD=NULL WHERE AI_RUN_ID=" + f[1]);
+        broken.put("AI_CALL_SN_TWICE", "UPDATE SYS_AI_TOOL_CALL SET CALL_SN=1" + tool);
         assertThat(broken.keySet()).containsExactlyElementsOf(AiDailyChecks.RULES);
         var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
         List<String> missed = new ArrayList<>();
@@ -876,6 +966,7 @@ class AiRunDbTest {
                 missed.add(rule + ": " + e.getMostSpecificCause().getMessage());
             }
         }));
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=0 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=?)", f[0]);
         assertThat(missed).isEmpty();
     }
 

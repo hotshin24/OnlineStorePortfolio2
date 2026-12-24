@@ -128,7 +128,7 @@ CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NV = LC - C0 + 1
 CONFIRM = [
- ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 결제 인증 방식만 회원 본인인증 수단 그룹(`IDENTITY_VERIFICATION_METHOD`)과 뜻이 달라 `CARD_AUTHENTICATION_METHOD`로 했다 (2026-12-05 답 2 A). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 결제 인증 방식만 회원 본인인증 수단 그룹(`IDENTITY_VERIFICATION_METHOD`)과 뜻이 달라 `PAYMENT_AUTHENTICATION_METHOD`로 했다 (2026-12-05 답 2 A). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
  ('카드사·휴대폰 통신사 값', '회원 그룹(`CARD_COMPANY` 1004, `MOBILE_CARRIER` 1024)의 값으로 맞췄다 (답 2 A): `KB` → `KB_KOOKMIN`, `NH` → `NH_NONGHYUP`, `LGU` → `LG_UPLUS`, 알뜰폰 `MVNO` → 망별 3개. PG가 주는 값은 애플리케이션이 바꿔 넣는다. PG가 알뜰폰 망을 구분해 주는지는 계약 PG 확인.'),
  ('배송 그룹 공유', 'API 호출 결과(1288)·서명 검증 결과(1289)는 배송 그룹을 함께 쓰고 소유 도메인은 `SYS`이다 (답 3 A). 결제가 더한 검증 대기 `PENDING`은 배송 CHECK에는 넣지 않는다.'),
  ('개인정보 보유 사유 값', '결제 값 2개는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 결제 블록 끝에서 번호를 받았다 (답 4 A). 회원 공통코드 문서의 그룹 설명에 결제 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),

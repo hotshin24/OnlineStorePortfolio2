@@ -8,9 +8,9 @@ from collections import Counter
 H = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(H, '..', '..', '..'))
 e = html.escape
-RESULT = '2026-12-19 실행: 245개 모두 기대한 제약에서 거부 (입고 수량이 예정보다 많은 사례를 고친 뒤 다시 실행)'
+RESULT = '2026-12-24 실행: 292개 모두 기대한 제약에서 거부 (275개는 전체 검증에서, 뒤에 더한 AI 사례 17개는 같은 날 AI 사례만 돌려서)'
 DOMS = [('MBR', '회원'), ('PRD', '상품'), ('INV', '재고'), ('ORD', '주문'), ('PAY', '결제'), ('DLV', '배송'), ('CMM', '공통코드'),
-        ('ADM', '관리자'), ('BAT', '배치'), ('SYS', '시스템·알림·통계'), ('WMS', '창고·로케이션')]
+        ('ADM', '관리자'), ('BAT', '배치'), ('SYS', '시스템·알림·통계'), ('WMS', '창고·로케이션'), ('AI', 'AI 실행 기록')]
 KIND = {'CK': ('값 검사', 'CHECK', '한 행 안의 값이 규칙에 맞는지 (범위, 형식, 칸끼리의 관계)'),
         'UK': ('중복 금지', 'UNIQUE', '같은 값이나 같은 상태의 행이 두 개 생기지 않는지'),
         'FK': ('참조 확인', 'FOREIGN KEY', '가리키는 행이 실제로 있고, 짝이 맞는지'),
@@ -99,7 +99,7 @@ table{border-collapse:collapse;width:99.6%;table-layout:fixed;margin:5px 0}th,td
 tr,.sec{break-inside:avoid}.pg{break-before:page}thead{display:table-header-group}.n{text-align:right}.t td{background:#f7f7f7}code{font-family:Monaco,monospace;font-size:7.4pt}'''
     page = f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>DB 제약 위반 사례 {n}개</title><style>{css}</style></head><body>
 <h1>DB 제약 위반 사례 {n}개</h1>
-<div class="m">기준일 2026-12-19 · MySQL 8.4 · 1차 테이블 · 사례 원본 tools/pdfgen/ddl/neg/ · 실행 tools/pdfgen/ddl/verify.py · 생성기 tools/pdfgen/impl/neg_report.py</div>
+<div class="m">기준일 2026-12-24 · MySQL 8.4 · 1차 테이블 · 사례 원본 tools/pdfgen/ddl/neg/ · 실행 tools/pdfgen/ddl/verify.py · 생성기 tools/pdfgen/impl/neg_report.py</div>
 <div class="b"><b>한 줄 요약:</b> 들어가면 안 되는 데이터 {n}개를 일부러 DB에 넣어 보고, DB가 모두 막는지 확인하는 시험입니다. <b>실제로 생긴 오류가 아닙니다.</b><br>{e(RESULT)}</div>
 <h2>1. 왜 하나</h2>
 <div>잘못된 값은 먼저 프로그램이 거르지만, 프로그램에 실수가 있거나 사람이 SQL로 직접 고치면 잘못된 값이 들어올 수 있습니다. 그래서 테이블에도 규칙(제약)을 걸어 마지막에 DB가 막게 했습니다.

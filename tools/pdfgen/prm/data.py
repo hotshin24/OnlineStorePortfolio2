@@ -75,19 +75,19 @@ _TYPES_COUPON = "('PRODUCT_COUPON', 'CART_COUPON', 'DELIVERY_FEE_COUPON')"
 table(t='PRM_DISCOUNT_POLICY', ko='할인 정책', en='Discount Policy', ldel=True,
  desc='쿠폰·즉시 할인·함께 구매 할인·결제 수단 행사·사은품 행사·이벤트 적립을 한 테이블에 담고 유형 코드로 나눈다 (PM-1 A, PM-2 A). 유형마다 쓰는 컬럼은 테이블 수준 CHECK로 막는다. '
       '주문 상품 상세의 프로모션 `PRODUCT_DISCOUNT_POLICY_ID`·결제 수단 행사 `PAYMENT_METHOD_DISCOUNT_POLICY_ID`와 주문 부가 정보의 사은품 근거 `PROMOTION_ID`가 이 테이블을 가리키고(2차 FK, 주문 넘김), '
-      '각 칸에 맞는 유형인지는 애플리케이션 검사 + 매일 검증이다. 회원 등급의 생일 쿠폰 `BIRTHDAY_COUPON_POLICY_ID`도 가리킨다. 대상·제외 상품과 등급은 할인 정책 대상 `PRM_DISCOUNT_POLICY_TARGET` (PM-16 A). '
+      '각 칸에 맞는 유형인지는 애플리케이션 검사 + 매일 검증이다. 회원 등급의 생일 쿠폰 `BIRTHDAY_COUPON_DISCOUNT_POLICY_ID`도 가리킨다. 대상·제외 상품과 등급은 할인 정책 대상 `PRM_DISCOUNT_POLICY_TARGET` (PM-16 A). '
       '시작 뒤에는 종료 일시·발급 한도 늘림·예산·사용 여부·표시 문구만 고친다 (PM-37 A). 예: `PRM26120001` "니트 10% 쿠폰"(상품 쿠폰, 정률 10%, 최대 5,000원, 발급 후 30일).',
  basis='선행 15, 결제 1-2 A·10-4 B, 주문 OC-153 A, PM-1 A~PM-6 A, PM-9 A, PM-10 B, PM-17 A~PM-19 A, PM-25 A~PM-27 A, PM-29 A~PM-31 B, PM-34 A~PM-39 A',
  pk='대리 PK `DISCOUNT_POLICY_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 정책 번호 `PROMOTION_NO` UK (PM-6 A)',
- delete='발급·적용 전에만 논리 삭제 (PM-39 A, 정책 번호는 지우기 전에 `SYS_RESERVED_KEY`). 시작된 정책은 `USE_YN = N` + 중지 사유로 멈춘다. 가리키는 회원 쿠폰·주문 행이 없어진 뒤 1년이 지나면 일 배치가 물리 삭제 (PM-40 A). 고객에게 보인 정책은 정책 종료(또는 중지) + 6개월 전에는 지우지 않는다(표시·광고 기록, 전자상거래법 시행령 6조 1항 1호, PM-47 A)',
+ delete='발급·적용 전에만 논리 삭제 (PM-39 A, 정책 번호는 지우기 전에 `SYS_RETIRED_KEY`). 시작된 정책은 `USE_YN = N` + 중지 사유로 멈춘다. 가리키는 회원 쿠폰·주문 행이 없어진 뒤 1년이 지나면 일 배치가 물리 삭제 (PM-40 A). 고객에게 보인 정책은 정책 종료(또는 중지) + 6개월 전에는 지우지 않는다(표시·광고 기록, 전자상거래법 시행령 6조 1항 1호, PM-47 A)',
  part='없음 (회원 쿠폰·주문이 FK로 가리킴, MY-7 A)', keep='가리키는 행이 없어진 뒤 1년, 고객에게 보였으면 종료 + 6개월 이상 (PM-40 A, PM-47 A)',
  cols=[
  ('식별', [
   ('DISCOUNT_POLICY_ID', '할인 정책 고유 식별 번호', 'Discount Policy Unique Identifier', ID, 'N', '', 'PK',
-   '회원 쿠폰·대상·쿠폰팩 구성이 FK로 가리킨다. 주문 상품 상세 `PRODUCT_DISCOUNT_POLICY_ID`·`PAYMENT_METHOD_DISCOUNT_POLICY_ID`, 주문 부가 정보 `PROMOTION_ID`, 회원 등급 `BIRTHDAY_COUPON_POLICY_ID`도 가리킨다 (주문 컬럼 이름이 달라도 같은 테이블, PM-41 A).'),
+   '회원 쿠폰·대상·쿠폰팩 구성이 FK로 가리킨다. 주문 상품 상세 `PRODUCT_DISCOUNT_POLICY_ID`·`PAYMENT_METHOD_DISCOUNT_POLICY_ID`, 주문 부가 정보 `PROMOTION_ID`, 회원 등급 `BIRTHDAY_COUPON_DISCOUNT_POLICY_ID`도 가리킨다 (주문 컬럼 이름이 달라도 같은 테이블, PM-41 A).'),
   ('PROMOTION_NO', '정책 번호', 'Promotion Number', 'VARCHAR(11)', 'N', '', 'UK, CK (형식)',
    '`PRM` + 생성 연월 4자리(YYMM) + 순번 4자리 (CK `REGEXP_LIKE(PROMOTION_NO, \'^PRM[0-9]{8}$\', \'c\')`, 반영 때 제안 1). 순번은 같은 달 최대값 + 1이고 이름 잠금 `GET_LOCK` 안에서 채번한다. '
-   '고객센터·정산 대사가 이 번호로 찾는다. 재사용 금지: 지우기 전에 `SYS_RESERVED_KEY`로 옮긴다(재사용 금지 유형 값은 시스템 넘김, PM-6 A). 예: `PRM26120001`.'),
+   '고객센터·정산 대사가 이 번호로 찾는다. 재사용 금지: 지우기 전에 `SYS_RETIRED_KEY`로 옮긴다(재사용 금지 유형 값은 시스템 넘김, PM-6 A). 예: `PRM26120001`.'),
   cd('DISCOUNT_POLICY_TYPE_CD', '할인 정책 유형 코드', 'Discount Policy Type Code',
      desc='상품 쿠폰, 장바구니 쿠폰, 배송비 쿠폰, 즉시 할인, 함께 구매 할인, 결제 수단 행사, 사은품 행사, 이벤트 적립 (PM-2 A). 주문 출처 칸(OC-153 A)·주문당 사은품 1종(OC-139 A)·결제 적립 원장(1-2 A)과 하나씩 맞는다. 행을 만든 뒤 바꾸지 않는다.'),
   fk('CAMPAIGN_ID', '캠페인 식별 번호', 'Campaign Identifier', 'PRM_CAMPAIGN', 'Y', desc='묶이는 캠페인 (PM-31 B). NULL이면 캠페인 없음.'),

@@ -18,6 +18,11 @@ RECON = lambda days: f"""SELECT r.RECONCILIATION_RUN_ID AS runId, {nm('STOCK_REC
   FROM INV_RECONCILIATION_RUN r WHERE r.RECONCILIATION_DT BETWEEN CURDATE() - INTERVAL {days - 1} DAY AND CURDATE() ORDER BY r.RECONCILIATION_RUN_ID DESC"""
 STOCK = lambda wh='', extra='': f"""SELECT COUNT(*) AS n, COALESCE(SUM(t.GENERAL_ORDERABLE_QTY), 0) AS orderableQty, COALESCE(SUM(t.RESERVED_QTY), 0) AS reservedQty, COALESCE(SUM(t.ALLOCATED_QTY), 0) AS allocatedQty
   FROM INV_STOCK t JOIN PRD_SKU k ON k.SKU_ID = t.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE 1 = 1 {wh} {extra}"""
+# 출고 정체 3가지. 설계 문장(IM-800 A 24시간·4시간, IM-964 B 14:00)만 보고 쓴 것이라 앱의 조회와 모양이 다르다. 목록과 같이 출고 요청을 센다
+STALL = '''SELECT (SELECT COUNT(DISTINCT i.SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT s JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID JOIN DLV_SHIPMENT_WAYBILL_ITEM x ON x.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = x.SHIPMENT_REQUEST_ITEM_ID WHERE s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH' AND TIMESTAMPDIFF(MINUTE, s.CANCEL_REQUESTED_AT, NOW()) >= 240) AS cancelStalled,
+ (SELECT COUNT(DISTINCT i.SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT s JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_ID = s.SHIPMENT_ID JOIN DLV_SHIPMENT_WAYBILL_ITEM x ON x.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ITEM_ID = x.SHIPMENT_REQUEST_ITEM_ID WHERE s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH' AND TIMESTAMPDIFF(MINUTE, s.STATUS_CHANGED_AT, NOW()) >= 1440) AS dispatchStalled,
+ (SELECT IF(CURTIME() < '14:00:00' OR NOT EXISTS (SELECT 1 FROM SYS_BUSINESS_CALENDAR c WHERE c.CALENDAR_DT = CURDATE() AND c.SHIPMENT_WORK_YN = 'Y'), 0, COUNT(*)) FROM DLV_SHIPMENT_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.WAREHOUSE_RELEASED_AT IS NULL AND r.SHIPMENT_REQUEST_STATUS_CD <> 'CANCELED'
+   AND o.PAYMENT_COMPLETED_AT < CONCAT(CURDATE(), ' 14:00:00') AND o.PAYMENT_COMPLETED_AT >= CONCAT((SELECT MAX(c.CALENDAR_DT) FROM SYS_BUSINESS_CALENDAR c WHERE c.CALENDAR_DT < CURDATE() AND c.SHIPMENT_WORK_YN = 'Y'), ' 14:00:00')) AS cutoffMissed'''
 DISC = ' + '.join('t.' + x + '_DISCOUNT_AMT' for x in ('GRADE', 'COUPON', 'PROMOTION', 'EMPLOYEE', 'PAYMENT_METHOD'))
 SALES = lambda a, b: f"""SELECT t.SALES_DT AS date, SUM(t.NET_SALES_AMT) AS netSales, SUM(t.PAID_ORDER_CNT) AS orderCnt, SUM({DISC}) AS discount, SUM(t.REFUND_TOTAL_AMT) AS canceled
   FROM SYS_STAT_DAILY_SALES t WHERE t.SALES_DT BETWEEN CURDATE() - INTERVAL {a} DAY AND CURDATE() - INTERVAL {b} DAY GROUP BY t.SALES_DT ORDER BY t.SALES_DT"""
@@ -63,14 +68,14 @@ def run_one(t, o, bad, c):
     if not t: same('없는 번호의 줄', 0, len(o['rows']), bad); same('없는 번호의 요약', {}, o['summary'], bad); return bad.append('없다는 안내가 없음') if '없' not in str(o['conditions'].get('note')) else None
     r = t[0]; s = o['summary']
     for k in ('runId', 'jobCd', 'jobNm', 'status', 'targetCnt', 'failedCnt'): same(k, v(r[k]), v(s.get(k)), bad)
-    js = (json.loads(r['js']) or {}) if r['js'] else {}; checks = js.get('checks') or []; g = guides()
+    js = (json.loads(r['js']) or {}) if r['js'] else {}; checks = [x for x in js.get('checks') or [] if x.get('status') != 'UNVERIFIED']; g = guides()   # 보지 못한 규칙은 돌지 않은 것으로 센다 (s3-batch-status). status가 없는 실행은 전과 같다
     # 재고 대사의 차이와 새 감시 신호도 위반 줄이다 (STB-58, IM-1091). 12-24 17:20의 17/17은 이것을 보지 않았다
     recons = js.get('recons') or []; done = [x for x in recons if 'failed' not in x and 'skipped' not in x]; diff, new = sum(x['differences'] for x in done), sum(x['new'] for x in done)
     checks = checks + [dict(rule=x['type'], violations=x['differences'], extra=1) for x in done] + [dict(rule=x['type'], violations=x.get('new') or 0, extra=1) for x in js.get('signals') or []]
     same('검사한 규칙 수', len([x for x in checks if 'extra' not in x]), s.get('checkedRuleCnt'), bad)
     want = [dict(ruleCd=x['rule'], count=x['violations'], meaning=g.get(x['rule'], ('설명이 준비되지 않았습니다', None))[0], screen=g.get(x['rule'], (None, None))[1]) for x in checks if x['violations']]
     same('위반 규칙', rowset(want, ('ruleCd', 'count', 'meaning')), rowset(o['rows'], ('ruleCd', 'count', 'meaning')), bad); same('위반 규칙 수', len(want), o['totalCnt'], bad)
-    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - {x['rule'] for x in checks if 'extra' not in x}; same('돌지 않은 규칙을 밝히는지', bool(lost), bool(re.search(r'규칙 \d+개 가운데 \d+개는 이 실행에서 돌지 않았다', note)), bad)
+    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - {x['rule'] for x in checks if 'extra' not in x}; said = re.search(r'규칙 (\d+)개 가운데 (\d+)개는 이 실행에서 (?:돌지 않았다|확인하지 못했다)', note); same('돌지 않은 규칙 수를 밝히는지', (len(J.get(r['jobCd'], ())), len(lost)) if lost else None, tuple(map(int, said.groups())) if said else None, bad)
     if done and f'재고 대사 {len(done)}종을 비교해 차이 {diff}건, 그 가운데 새로 찾은 것 {new}건' not in note: bad.append(f'재고 대사 {len(done)}종, 차이 {diff}건, 새 {new}건이 안내에 없음: {note[:120]}')
     for x in want:
         if x['ruleCd'] not in g: bad.append('규칙 설명표에 없음 ' + x['ruleCd'])
@@ -106,6 +111,8 @@ def sales(t, o, bad, c):
 def todo(t, o, bad, c):
     got = {x['code']: x['count'] for x in o['rows']}
     for k, s in TODO.items(): same(k, t[k], got.get(k), bad)
+def stall(t, o, bad, c):
+    for k in ('cancelStalled', 'dispatchStalled', 'cutoffMissed'): same(k, int(t[0][k]), o['rows'][0].get(k) if o['rows'] else None, bad)
 def denied(want):
     def f(t, o, bad, c):
         same('거절 까닭', want, o['denial'], bad)
@@ -132,7 +139,7 @@ def cases(runs=()):
     a('4-stock-style', O, 'stock_search', dict(styleNo='MW26FWCT103'), STOCK('', "AND s.STYLE_NO = 'MW26FWCT103'"), stock); a('4-stock-none', O, 'stock_search', dict(styleNo='MW99FWZZ999'), STOCK('', "AND s.STYLE_NO = 'MW99FWZZ999'"), stock)
     a('4-stock-out', O, 'stock_search', dict(soldOut='Y'), STOCK('', 'AND t.SOLD_OUT_AT IS NOT NULL'), stock)
     a('4-sales', O, 'sales_stat', {}, SALES(7, 1), sales, **{'from': day(7)}); a('4-sales-cmp', O, 'sales_stat', {'from': day(7), 'to': day(1), 'compare': 'Y'}, SALES(14, 1), sales, **{'from': day(7)})
-    a('4-stall', O, 'shipment_stalls', {}, None, None)
+    a('4-stall', O, 'shipment_stalls', {}, STALL, stall)
     a('4-no-order', O, 'supply_deadlines', {}, None, denied('PERMISSION'), 'wh.ich'); a('4-no-sales', O, 'sales_stat', {}, None, denied('PERMISSION'), 'md.choi'); a('4-no-pay', O, 'payment_exceptions', {}, None, denied('PERMISSION'), 'wh.ich'); a('4-no-hold', O, 'hold_reasons', {}, None, denied('PERMISSION'), 'md.choi')
     a('4-arg-style', O, 'stock_search', dict(styleNo="x' OR '1'='1"), None, denied('ARGUMENT')); a('4-arg-long', O, 'sales_stat', {'from': day(200), 'to': day(1)}, None, denied('ARGUMENT')); a('4-arg-reverse', O, 'sales_stat', {'from': day(1), 'to': day(7)}, None, denied('ARGUMENT'))
     for c in L: c.setdefault('who', 'admin.root')
@@ -154,7 +161,7 @@ def compare(calls, res, out=None):
         else: k, w = check(c, o, {a: int(query(s)[0]['n']) for a, s in TODO.items()} if c['sql'] == 'TODO' else query(c['sql']) if c['sql'] else None)
         n[k] = n.get(k, 0) + 1; t.append(f"| {p['id']} | {p['who']} | {p['tool']} {json.dumps(p['args'], ensure_ascii=False) if p['args'] else ''} | {k} | {o['totalCnt'] if o else '-'} | {o['ms'] if o else '-'}ms | {'; '.join(w).replace('|', '/')} |")
         if k == 'FAIL': print(p['id'], '; '.join(w)[:600])
-    t += ['', '기존 화면 값과만 비교한 것(정답 SQL이 없어 독립 확인이 아님): 출고 지연 건수(shipment_stalls) 전부, 오늘 할 일(today_todo)에서 ' + ', '.join(TODO) + '을 뺀 나머지 칸']
+    t += ['', '기존 화면 값과만 비교한 것(정답 SQL이 없어 독립 확인이 아님): 오늘 할 일(today_todo)에서 ' + ', '.join(TODO) + '을 뺀 나머지 칸']
     print(n); open(out, 'w', encoding='utf-8').write('\n'.join(t) + '\n') if out else None; return 1 if n.get('FAIL') else 0
 def test():
     import fill_lib, tempfile
@@ -167,13 +174,16 @@ def test():
     T('FAIL', '19-run-1', [r], '위반 규칙', summary=dict(s), totalCnt=0); T('FAIL', '19-run-1', [dict(r, errorSummary='주문 20261224-ABC234 실패')], '번호나', summary=dict(s, errorSummary='주문 20261224-ABC234 실패'), rows=[x], totalCnt=1)
     q = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0},{"rule":"STOCK_LOCATION","violations":0}],"recons":[{"type":"INTERNAL_X","compared":9,"differences":1,"new":1},{"type":"INTERNAL_Y","skipped":"x"}]}'); y = dict(ruleCd='INTERNAL_X', count=1, meaning='대사 뜻'); ok = dict(note='재고 대사 1종을 비교해 차이 1건, 그 가운데 새로 찾은 것 1건.')
     T('PASS', '19-run-1', [q], summary=s, rows=[y], totalCnt=1, conditions=ok); T('FAIL', '19-run-1', [q], '위반 규칙', summary=s, conditions=ok); T('FAIL', '19-run-1', [q], '안내에 없음', summary=s, rows=[y], totalCnt=1)
+    u = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0,"status":"PASSED"},{"rule":"STOCK_LOCATION","status":"UNVERIFIED"}]}'); s1 = dict(s, checkedRuleCnt=1)
+    for w in ('돌지 않았다', '확인하지 못했다'): T('PASS', '19-run-1', [u], summary=s1, conditions=dict(note=f'규칙 2개 가운데 1개는 이 실행에서 {w}. 통과한 것이 아니다.'))
+    T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1, conditions=dict(note='규칙 2개 가운데 2개는 이 실행에서 확인하지 못했다.')); T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1)
     h = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0}]}'); T('FAIL', '19-run-1', [h], '돌지 않은', summary=dict(s, checkedRuleCnt=1)); T('FAIL', '19-run-1', [r], '돌지 않은', summary=s, rows=[x], totalCnt=1, conditions=dict(note='규칙 2개 가운데 1개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.'))
     T('PASS', '19-run-99999999', [], conditions=dict(note='기록이 없다')); T('FAIL', '19-run-99999999', [], '안내'); T('PASS', '19-no-perm', None, denial='PERMISSION'); T('FAIL', '19-no-perm', None, '거절 까닭'); T('FAIL', '19-no-perm', None, '자료가', denial='PERMISSION', totalCnt=3)
     T('PASS', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='이천 출고 센터', orderableQty=5)]); T('FAIL', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], '담당 밖', summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='부산 보관 센터')])
     S = [dict(date=day(14 - i), netSales=str(100 + i) + '.00', orderCnt='1', discount='0', canceled='0') for i in range(14)]; cur = S[7:]; tot = sum(107 + i for i in range(7)); old = sum(100 + i for i in range(7))
     good = dict(netSales=tot, orderCnt=7, discount=0, canceled=0, bestDate=day(1), bestNetSales=113, previousNetSales=old, netSalesDiff=tot - old, netSalesDiffRt=round((tot - old) * 100 / old, 1)); rows = [dict(x, netSales=int(float(x['netSales']))) for x in cur]
     T('PASS', '4-sales-cmp', S, summary=good, rows=rows, totalCnt=7); T('FAIL', '4-sales-cmp', S, '차이 비율', summary=dict(good, netSalesDiffRt=1.0), rows=rows, totalCnt=7); T('FAIL', '4-sales-cmp', S, '가장 높은', summary=dict(good, bestDate=day(2)), rows=rows, totalCnt=7)
-    T('PASS', '4-pay-refund', [dict(kind='환불', paymentNo='A', amount='10.00')], summary=dict(refundCnt=1, refundAmt=10), rows=[dict(kind='환불', paymentNo='A', amount=10)], totalCnt=1); T('SCREEN', '4-stall', None); guides = g0; print(f'도구 비교기 자체 시험 통과, 부를 것 {len(cases([]))}개 + 배치 실행')
+    T('PASS', '4-pay-refund', [dict(kind='환불', paymentNo='A', amount='10.00')], summary=dict(refundCnt=1, refundAmt=10), rows=[dict(kind='환불', paymentNo='A', amount=10)], totalCnt=1); n0 = dict(cancelStalled='1', dispatchStalled='4', cutoffMissed='0'); T('PASS', '4-stall', [n0], rows=[dict(cancelStalled=1, dispatchStalled=4, cutoffMissed=0)], totalCnt=1); T('FAIL', '4-stall', [n0], 'dispatchStalled', rows=[dict(cancelStalled=1, dispatchStalled=0, cutoffMissed=0)], totalCnt=1); guides = g0; print(f'도구 비교기 자체 시험 통과, 부를 것 {len(cases([]))}개 + 배치 실행')
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[0] == '--test': test()

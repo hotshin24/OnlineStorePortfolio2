@@ -111,14 +111,29 @@ public interface AiMapper {
 
     int saveEvidence(ToolCall c);
 
-    List<Long> findActiveOfMember(@Param("memberId") long memberId);
+    /** 탈퇴 확정: 이 회원의 실행을 모두 잠근다 */
+    List<Run> lockOfMember(@Param("memberId") long memberId);
+
+    int revokeModelCalls(@Param("aiRunId") long runId, @Param("at") LocalDateTime at);
+
+    int revokeToolCalls(@Param("aiRunId") long runId, @Param("at") LocalDateTime at);
+
+    /** 이 실행과 그 자식이 읽은 업무 자료: 성공한 도구 호출의 메뉴와 적용한 담당 범위 */
+    List<AiRows.Read> findReads(@Param("runId") long runId);
+
+    /** 점검한 상품의 브랜드와 자식 수. 접수 때 상품을 적지 못했으면 브랜드가 null */
+    AiRows.Reviewed findReviewed(@Param("runId") long runId);
 
     /** 도는 실행을 권한 회수로 끝냄 (탈퇴) */
-    int revokeRun(Run r);
+    int revokeRun(@Param("aiRunId") long runId, @Param("at") LocalDateTime at);
 
-    int unlinkRuns(Run r);
+    int unlinkModelCalls(@Param("memberId") long memberId);
 
-    int unlinkConversations(Conversation c);
+    int unlinkToolCalls(@Param("memberId") long memberId);
+
+    int unlinkRuns(@Param("memberId") long memberId, @Param("day") LocalDateTime day);
+
+    int unlinkConversations(@Param("memberId") long memberId, @Param("day") LocalDateTime day);
 
     int closeOpenModelCalls(ModelCall c);
 

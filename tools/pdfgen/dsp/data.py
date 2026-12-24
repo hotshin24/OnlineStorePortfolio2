@@ -80,7 +80,7 @@ table(t='PRM_DISPLAY_CATEGORY', ko='전시 카테고리', en='Display Category',
       '상품은 편입 규칙 + 예외로 들어오고 결과는 편입 결과 캐시에 있다 (PM-51 C, PM-54 A). 예: `women/outer/coat` "코트".',
  basis='상품 결정 5 C, PM-50 A, PM-51 C, PM-55 A, PM-80 A',
  pk='대리 PK `DISPLAY_CATEGORY_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 경로 키 `DISPLAY_CATEGORY_PATH_KEY_VAL` UK',
- delete='사용 중지가 기본이다(후속 카테고리로 넘김, PM-55 A). 논리 삭제는 편입 규칙·예외·캐시·편성 페이지가 가리키지 않을 때만. 경로 키는 지우기 전에 `SYS_RESERVED_KEY`로 옮긴다',
+ delete='사용 중지가 기본이다(후속 카테고리로 넘김, PM-55 A). 논리 삭제는 편입 규칙·예외·캐시·편성 페이지가 가리키지 않을 때만. 경로 키는 지우기 전에 `SYS_RETIRED_KEY`로 옮긴다',
  part='없음', keep='논리 삭제 뒤 1년 (선행 4)',
  cols=[
  ('식별·경로', [
@@ -90,7 +90,7 @@ table(t='PRM_DISPLAY_CATEGORY', ko='전시 카테고리', en='Display Category',
   ('DEPTH2_CD', '2단계 경로 코드', 'Depth 2 Path Code', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '2단계 이하 메뉴만. 형식은 1단계와 같음. 예: `outer`.'),
   ('DEPTH3_CD', '3단계 경로 코드', 'Depth 3 Path Code', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '3단계 메뉴만. 3단계가 있으면 2단계 필수 (CK). 예: `coat`.'),
   ('DISPLAY_CATEGORY_PATH_KEY_VAL', '전시 카테고리 경로 키 (생성)', 'Display Category Path Key Value', 'VARCHAR(62)', 'N', '', 'UK, 생성 컬럼 (STORED)',
-   '`CONCAT_WS(\'/\', DEPTH1_CD, DEPTH2_CD, DEPTH3_CD)` (MY-10 A). 고객 주소 `/c/{경로 키}`. 재사용 금지: 지우기 전에 `SYS_RESERVED_KEY` 유형 `DISPLAY_CATEGORY_PATH`로 옮긴다(시스템 넘김, PM-55 A). 예: `women/outer/coat`.'),
+   '`CONCAT_WS(\'/\', DEPTH1_CD, DEPTH2_CD, DEPTH3_CD)` (MY-10 A). 고객 주소 `/c/{경로 키}`. 재사용 금지: 지우기 전에 `SYS_RETIRED_KEY` 유형 `DISPLAY_CATEGORY_PATH`로 옮긴다(시스템 넘김, PM-55 A). 예: `women/outer/coat`.'),
   ('PARENT_PATH_KEY_VAL', '상위 경로 키 (생성)', 'Parent Path Key Value', 'VARCHAR(62)', 'Y', '', '생성 컬럼 (STORED), FK (자기 참조)',
    '`CASE WHEN DEPTH3_CD IS NOT NULL THEN CONCAT(DEPTH1_CD, \'/\', DEPTH2_CD) WHEN DEPTH2_CD IS NOT NULL THEN DEPTH1_CD END`. 1단계는 NULL. 자기 FK → `DISPLAY_CATEGORY_PATH_KEY_VAL` UK로 부모 행이 있어야 한다(PC-209 A 방식).'),
  ]),
@@ -254,7 +254,7 @@ table(t='PRM_EXHIBITION', ko='기획전', en='Exhibition', ldel=True,
       '할인 정책 `EXHIBITION_ID`가 FK로 가리키고(PM-60 A), 장바구니·위시리스트가 FK, 주문 상품은 값 참조 + 번호 사본이다 (PM-87 A, 주문·회원 넘김). 예: `EXH2611-0004` "블랙프라이데이" 세일, 12-20~12-27.',
  basis='상품 결정 10 B, 프로모션 PM-30 A·PM-31 B, 주문 OC-36 B, PM-56 A~PM-62 B, PM-76 A~PM-79 A, PM-85 A~PM-90 A, PM-95 A, PM-96 A',
  pk='대리 PK `EXHIBITION_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 기획전 번호 `EXHIBITION_NO` UK (PM-56 A)',
- delete='상태로 종료·철회한다. 마지막 게시 버전의 최소 보존 일시가 지나고 연결된 할인 정책이 없으면 일 배치가 자식(섹션·규칙·예외·캐시·노출 대상)부터 물리 삭제 (PM-86 A, PM-88 A, PM-89 A). 기획전 번호는 지우기 전에 `SYS_RESERVED_KEY` 유형 `EXHIBITION_NO`(시스템 넘김). 작성 중(공개 전) 행은 논리 삭제',
+ delete='상태로 종료·철회한다. 마지막 게시 버전의 최소 보존 일시가 지나고 연결된 할인 정책이 없으면 일 배치가 자식(섹션·규칙·예외·캐시·노출 대상)부터 물리 삭제 (PM-86 A, PM-88 A, PM-89 A). 기획전 번호는 지우기 전에 `SYS_RETIRED_KEY` 유형 `EXHIBITION_NO`(시스템 넘김). 작성 중(공개 전) 행은 논리 삭제',
  part='없음 (할인 정책·장바구니·위시리스트가 FK로 가리킴, MY-7 A)', keep='게시 종료 + 6개월 이상, 연결된 할인 정책이 없어진 뒤 (PM-86 A, PM-88 A)',
  cols=[
  ('식별', [
@@ -321,7 +321,7 @@ table(t='PRM_DISPLAY_PAGE', ko='전시 편성 페이지', en='Display Page', lde
       '예: 메인 1행, 여성·남성 카테고리 메인 2행, 브랜드관 4행.',
  basis='상품 결정 20 C, PM-63 A, PM-64 A, PM-73 A, PM-74 A',
  pk='대리 PK `DISPLAY_PAGE_ID` `AUTO_INCREMENT` (MY-1 A)',
- delete='논리 삭제 (마스터, 선행 4). 브랜드 중지 때 자동으로 지우지 않는다 (PM-74 A). 랜딩 경로 키는 지우기 전에 `SYS_RESERVED_KEY`',
+ delete='논리 삭제 (마스터, 선행 4). 브랜드 중지 때 자동으로 지우지 않는다 (PM-74 A). 랜딩 경로 키는 지우기 전에 `SYS_RETIRED_KEY`',
  part='없음', keep='논리 삭제 뒤 1년 (선행 4)',
  cols=[
  ('식별·유형', [
@@ -330,7 +330,7 @@ table(t='PRM_DISPLAY_PAGE', ko='전시 편성 페이지', en='Display Page', lde
   fk('DISPLAY_CATEGORY_ID', '전시 카테고리 식별 번호', 'Display Category Identifier', 'PRM_DISPLAY_CATEGORY', 'Y', extra='CK (테이블 수준)', desc='카테고리 메인이면 필수, 아니면 NULL (CK).'),
   fk('BRAND_ID', '브랜드 식별 번호', 'Brand Identifier', 'PRD_BRAND', 'Y', extra='CK (테이블 수준)', desc='브랜드관이면 필수, 아니면 NULL (CK). 고객 주소는 브랜드 공개 경로 키 (상품 PC-223 A).'),
   ('LANDING_PATH_KEY_VAL', '랜딩 경로 키', 'Landing Path Key Value', 'VARCHAR(50)', 'Y', '', 'UK, CK (형식), CK (테이블 수준)',
-   '랜딩이면 필수, 아니면 NULL (CK). 영문 소문자·숫자·하이픈 2~50자. 고객 주소 `/p/{키}`. 재사용 금지 (`SYS_RESERVED_KEY` 유형 `DISPLAY_PAGE_PATH`, 시스템 넘김). 예: `winter-outer-guide`.'),
+   '랜딩이면 필수, 아니면 NULL (CK). 영문 소문자·숫자·하이픈 2~50자. 고객 주소 `/p/{키}`. 재사용 금지 (`SYS_RETIRED_KEY` 유형 `DISPLAY_PAGE_PATH`, 시스템 넘김). 예: `winter-outer-guide`.'),
   ('ACTIVE_PAGE_KEY_VAL', '사용 중 페이지 키 (생성)', 'Active Page Key Value', 'VARCHAR(40)', 'Y', '', 'UK, 생성 컬럼 (STORED)',
    '`CASE WHEN USE_YN = \'Y\' AND DELETED_AT IS NULL THEN CONCAT(PAGE_TYPE_CD, \':\', COALESCE(DISPLAY_CATEGORY_ID, BRAND_ID, LANDING_PATH_KEY_VAL, 0)) END`. UK로 (유형, 대상)당 사용 중 페이지 1개 (PM-64 A). 메인은 `HOME:0` 하나.'),
  ]),
@@ -428,7 +428,7 @@ table(t='PRM_DISPLAY_CONTENT', ko='전시 콘텐츠', en='Display Content', ldel
       '모델·촬영물 사용 허용 기간이 지나면 일 배치가 종료하고 담당에게 알린다 (PM-72 A). 예: `CNT2612-0001` "출근룩 코디" 매거진.',
  basis='주문 OC-36 B, PM-59 A, PM-69 A~PM-72 A, PM-76 A~PM-78 A, PM-85 A~PM-87 A, PM-90 A, PM-98 A',
  pk='대리 PK `DISPLAY_CONTENT_ID` `AUTO_INCREMENT` (MY-1 A). 업무 키는 콘텐츠 번호 `CONTENT_NO` UK',
- delete='상태로 종료·철회. 마지막 게시 버전의 최소 보존 일시가 지나면 일 배치가 태그·노출 대상부터 물리 삭제 (PM-86 A, PM-89 A). 콘텐츠 번호는 `SYS_RESERVED_KEY` 유형 `DISPLAY_CONTENT_NO`. 공개 전은 논리 삭제',
+ delete='상태로 종료·철회. 마지막 게시 버전의 최소 보존 일시가 지나면 일 배치가 태그·노출 대상부터 물리 삭제 (PM-86 A, PM-89 A). 콘텐츠 번호는 `SYS_RETIRED_KEY` 유형 `DISPLAY_CONTENT_NO`. 공개 전은 논리 삭제',
  part='없음', keep='게시 종료 + 6개월 이상 (PM-86 A)',
  cols=[
  ('식별', [

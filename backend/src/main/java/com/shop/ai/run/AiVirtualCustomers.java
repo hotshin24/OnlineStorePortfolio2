@@ -302,7 +302,9 @@ public class AiVirtualCustomers {
 
     /** 부모를 취소하면 고객도 모두 끝낸다 */
     public void cancelAll(AiSubject.Admin me, String parentNo) {
-        long parentId = parent(me, parentNo).aiRunId;
+        Run p = mapper.findOwn(parentNo, null, me.adminUserId());
+        if (p == null) return;   // 보통 실행의 취소도 여기를 지난다. 가상 고객 시험이 아니면 함께 멈출 고객이 없다
+        long parentId = p.aiRunId;
         sessions.values().stream().filter(s -> s.parentId == parentId).forEach(s -> cancel(me, s.runNo));
     }
 
@@ -343,18 +345,31 @@ public class AiVirtualCustomers {
             List<String> no = List.copyOf(refused.getOrDefault(p.aiRunId, List.of()));
             AiSubject.Admin me = new AiSubject.Admin(p.adminUserId, 0);
             try (ActorContext.Scope ignored = ActorContext.open(me.actor())) {
-                closeParent(p, children.size(), no);
+                closeParent(p, children, no);
             }
-            refused.remove(p.aiRunId);
         }
     }
 
-    private void closeParent(Run p, int started, List<String> missing) {
+    /**
+     * 부모의 상태는 고객들의 끝을 따른다 (구현 명세): 모두 성공 = 성공, 하나 이상 성공 = 일부 성공, 성공이 없음 = 실패. 고객의 성공은 실행이 끝났다는 뜻이고 살 수 있었는지는 판정(verdictCd)에 있다.
+     * 실패 사유는 고객에게 가장 많은 것, 같은 수면 앞 순번의 것. 아무도 시작하지 못했으면 시작하지 못한 까닭. 사람이 고객을 모두 멈춘 시험은 취소
+     */
+    private void closeParent(Run p, List<Run> children, List<String> missing) {
+        long good = children.stream().filter(c -> "SUCCEEDED".equals(c.aiRunStatusCd)).count();
+        List<String> why = children.stream().map(c -> c.failureReasonCd).filter(java.util.Objects::nonNull).toList();
         Run r = new Run();
         r.aiRunId = p.aiRunId;
         r.endedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
-        r.aiRunStatusCd = p.cancelRequestedAt != null ? "CANCELED" : missing.isEmpty() ? "SUCCEEDED" : "PARTIALLY_SUCCEEDED";
-        engine.store().closeTestRun(r, new AiAnswer("고객 " + started + "명을 시작했습니다.", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missing));
+        if (p.cancelRequestedAt != null) r.aiRunStatusCd = "CANCELED";
+        else if (good > 0) r.aiRunStatusCd = good == children.size() && missing.isEmpty() ? "SUCCEEDED" : "PARTIALLY_SUCCEEDED";
+        else if (why.isEmpty() && !children.isEmpty()) r.aiRunStatusCd = "CANCELED";
+        else {
+            r.aiRunStatusCd = "FAILED";
+            r.failureReasonCd = !why.isEmpty() ? why.stream().max(java.util.Comparator.comparingInt((String w) -> java.util.Collections.frequency(why, w)).thenComparing(w -> -why.indexOf(w))).orElseThrow()
+                    : !missing.isEmpty() && missing.stream().allMatch(x -> x.endsWith(" BUDGET")) ? "COST_LIMIT" : "INTERNAL";
+        }
+        engine.store().closeTestRun(r, new AiAnswer("고객 " + children.size() + "명: 실행 끝남 " + good + ", 실행 실패 " + why.size() + ", 취소 " + (children.size() - good - why.size()) + ". 과업을 해냈는지는 고객마다의 판정을 보세요.", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missing));
+        if (good > 0) refused.remove(p.aiRunId);   // 답에 적었다. 성공이 없으면 답이 없으므로 시작하지 못한 고객은 메모리에 남긴다
     }
 
     List<String> refused(long parentId) { return List.copyOf(refused.getOrDefault(parentId, List.of())); }

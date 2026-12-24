@@ -88,10 +88,10 @@
 | `AUTO_CONFIRM_BASIS_STATUS_HIST_ID` | `ACB_SH_ID` (주문 OC-293 A, 2026-12-04. 컬럼 이름이 `AUTO_CONFIRM_BASIS_ORDER_ITEM_STATUS_HIST_ID`로 바뀌면 `ACB_OISH_ID`(NS-60)) |
 | `OUT_OF_STOCK_PROCESS_KEY_VAL` | `OOS_PROCESS_KEY_VAL` (결제 PYC-157 A, 2026-12-04) |
 | `MANUAL_CHECK_RESOLVER_ADMIN_USER_ID` | `MCR_ADMIN_USER_ID` (결제 PYC-215 A, 2026-12-12). 2차 예치금 출금 요청이 쓴다 |
-| `MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID` | `MCR_ADMIN_USER_ID` (NS-69, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓰고 위 옛 이름과 함께 둔다) |
-| `SOURCE_SHIPMENT_REQUEST_ITEM_ID` | `SOURCE_SRI_ID` (NS-69, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓴다) |
-| `DISPLAY_CONTENT_TYPE_CD` | `DCT` (NS-31, 2026-12-20. 지금 제약 이름은 `DCT_CD`(상품 PC-197 A)이고, 테이블명을 실제로 바꿀 때부터 `DCT`를 쓴다. 컬럼 이름이 `STYLE_DISPLAY_CONTENT_TYPE_CD`로 바뀌면 `SDCT`(NS-56)) |
-| `STYLE_DISPLAY_CONTENT_HIST_ID` | `SDCH_ID` (NS-31, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓴다) |
+| `MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID` | `MCR_ADMIN_USER_ID` (NS-69, 2026-12-20. 2026-12-21부터 씀. 위 옛 이름도 2차 표가 쓰므로 함께 둔다) |
+| `SOURCE_SHIPMENT_REQUEST_ITEM_ID` | `SOURCE_SRI_ID` (NS-69, 2026-12-20. 2026-12-21부터 씀) |
+| `DISPLAY_CONTENT_TYPE_CD` | `DCT` (NS-31, 2026-12-20. 전에는 `DCT_CD`, 상품 PC-197 A. 2026-12-21에 컬럼 이름이 `STYLE_DISPLAY_CONTENT_TYPE_CD`로 바뀌어 지금 제약 이름은 `SDCT`다(NS-56)) |
+| `STYLE_DISPLAY_CONTENT_HIST_ID` | `SDCH_ID` (NS-31, 2026-12-20. 2026-12-21부터 씀) |
 | `CONTENT_VERSION_NO` | `CV_NO` (상품 PC-197 A, 2026-12-04) |
 | `DISPLAY_END_AT` | `DE_AT` (상품 PC-197 A, 2026-12-04) |
 | `ORIGINAL_ADJUSTMENT_LEDGER_ID` | `OAL_ID` (정산 WC-16 A, 2026-12-12) |
@@ -100,10 +100,10 @@
 | `DIFFERENCE_RESOLUTION_CD` | `DRS_CD` (정산 WC-16 A, 2026-12-12) |
 | `SUBJECT_TYPE_CD` | `ST_CD` (시스템 SY-79 A, 2026-12-17) |
 | `SUBJECT_REF_VAL` | `SR_VAL` (시스템 SY-79 A, 2026-12-17) |
-| `WAREHOUSE_LOCATION_ID` | `WL_ID` (NS-47, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓴다) |
+| `WAREHOUSE_LOCATION_ID` | `WL_ID` (NS-47, 2026-12-20. 2026-12-21부터 씀) |
 | `RETURNED_QTY_CONFIRMED_ADMIN_USER_ID` | `RQC_ADMIN_USER_ID` (NS-39, 2026-12-20. [대체] 컬럼명이 `COURIER_RETURNED_QTY_CONFIRMED_BY_ADMIN_USER_ID`로 정해져 아래 `CRQC_BY_ADMIN_USER_ID`로 바뀐다, NS-85) |
-| `COURIER_RETURNED_QTY_CONFIRMED_BY_ADMIN_USER_ID` | `CRQC_BY_ADMIN_USER_ID` (NS-85, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓴다) |
-| `SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID` | `SDC_BY_ADMIN_USER_ID` (NS-85, 2026-12-20. 컬럼명을 실제로 바꿀 때부터 쓴다) |
+| `COURIER_RETURNED_QTY_CONFIRMED_BY_ADMIN_USER_ID` | `CRQC_BY_ADMIN_USER_ID` (NS-85, 2026-12-20. 2026-12-21부터 씀) |
+| `SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID` | `SDC_BY_ADMIN_USER_ID` (NS-85, 2026-12-20. 2026-12-21부터 씀) |
 | `VERIFICATION_PURPOSE_CD` | `VP_CD` (시스템 SY-17 A, 2026-12-05) |
 | `VERIFICATION_TARGET_TYPE_CD` | `VTT_CD` (시스템 SY-17 A, 2026-12-05) |
 
@@ -245,11 +245,11 @@
 | `ITEM` / `LINE` | 주문·배송의 구성 상품 / 발주·입고·작업 문서의 명세 줄 | `ORD_ORDER_ITEM` |
 | `STATUS_HIST` | 상태 이력. 대상을 꼭 넣고, 대상 없는 이름은 범용 `SYS_STATUS_HIST`만 쓴다 | `ORD_ORDER_ITEM_STATUS_HIST` |
 | `CHANGE_HIST` / `HIST` | 변경 전·후 이력 / 버전·적용 기간 이력 | `MBR_MEMBER_GRADE_CHANGE_HIST` / `PRD_PRICE_HIST` |
-| `CHANGE` | 적용 대기·반영·철회를 처리하는 변경 1건. 지난 변경을 남기는 `CHANGE_HIST`와 구분 (NS-29) | `PRD_PRICE_APPLY_END_CHANGE` (지금 물리명 `PRD_PRICE_END_CHANGE`) |
+| `CHANGE` | 적용 대기·반영·철회를 처리하는 변경 1건. 지난 변경을 남기는 `CHANGE_HIST`와 구분 (NS-29) | `PRD_PRICE_APPLY_END_CHANGE` (옛 이름 `PRD_PRICE_END_CHANGE`) |
 | `LOG` | 시스템 실행·접근·외부 연동 기록 | `SYS_ADMIN_ACTION_LOG` |
 | `EVENT` / `RECORD` | 사건 자체의 내용을 담는 행 / 변경과 메모를 함께 담는 처리 기록 | `INV_STOCK_COMMITMENT_EVENT` / `ORD_ORDER_RECORD` |
 | `LEDGER` | 증감 거래와 정정 | `INV_STOCK_LEDGER` |
-| `STAT` / `SNAPSHOT` | 집계 / 특정 시점의 복사본. 주기가 있으면 유형 앞에 적는다. 운영 기반 통계는 아래 예외를 따른다 (NS-42) | `PRD_SKU_SALES_DAILY_STAT` (지금 물리명 `PRD_SALES_DAILY_STAT`), `INV_STOCK_SNAPSHOT` |
+| `STAT` / `SNAPSHOT` | 집계 / 특정 시점의 복사본. 주기가 있으면 유형 앞에 적는다. 운영 기반 통계는 아래 예외를 따른다 (NS-42) | `PRD_SKU_SALES_DAILY_STAT` (옛 이름 `PRD_SALES_DAILY_STAT`), `INV_STOCK_SNAPSHOT` |
 | `REQUEST` / `RUN` | 처리할 요청 / 실행 1회 | `PAY_REFUND_REQUEST` / `INV_RECONCILIATION_RUN` |
 | `INBOX` / `OUTBOX` | 외부에서 받은 이벤트 / 나중에 처리할 변경 신호 | `PAY_PG_WEBHOOK_INBOX` |
 | `PLAN` / `STANDARD` / `EXCEPTION` / `SETTING` / `ARCHIVE` | 예정 / 기준 / 예외 / 설정 / 분리 보관 | `INV_INBOUND_PLAN` |
@@ -349,9 +349,9 @@
 - **업무 참조 유형 값의 영문명 (NS-114).** 업무 참조 유형(`NOTIFICATION_BUSINESS_REF_TYPE`) 값은 코드값과 영문명 모두 확정 테이블 이름이다 (`DLV_SHIPMENT_WAYBILL`).
 - **관리자 화면 문구 (NS-115).** 상품 메뉴는 "상품 등록·심사"이고, 결제 상세 금액은 "환불 처리 중 금액"·"환불 가능 잔액", 주문 대시보드는 "청약철회 반품 확인 (주문 상품)"이다. 상품 사진·영상 검수, 입고 검수, 알림 문구 검수는 "검수" 그대로다.
 
-### 컬럼명 검토와 함께 확정한 설계 결정 [확정, 반영 대기, NS-64, NS-65, NS-70~NS-72, NS-76~NS-78, NS-81, NS-86, NS-87, NS-90, NS-91, NS-94~NS-109]
+### 컬럼명 검토와 함께 확정한 설계 결정 [확정, NS-64, NS-65, NS-70~NS-72, NS-76~NS-78, NS-81, NS-86, NS-87, NS-90, NS-91, NS-94~NS-109]
 
-방향만 정했고 정의서, DDL, 프로그램, 처리방침은 아직 고치지 않았다. 반영을 마치기 전에는 해결된 것으로 표시하지 않는다. 자세한 내용은 결정 기록 9장이다.
+이름, 공통코드, 칸 길이, 정책 키, 미확정 표시는 2026-12-21에 반영했다(승인 목록 v2). 동작을 바꾸는 항목(NS-64, NS-65, NS-77 등)이 끝났는지는 `docs/db/stabilization/과제목록_1차안정화.tsv`에서 본다. 거기서 닫히기 전에는 해결된 것으로 표시하지 않는다. 자세한 내용은 결정 기록 9장이다.
 
 - **주문 이미지 보존 (NS-64).** 주문 데이터가 남아 있는 동안 구매 당시 이미지를 지우지 않는다. 정리 배치는 지우기 직전에 그 이미지를 쓰는 주문을 확인하고, 남아 있으면 `FILE_RETAIN_UNTIL_AT`을 그 주문들의 실제 보존 만료일 중 가장 늦은 날로 미룬다. 날짜가 지나도 주문이 남아 있으면 지우지 않는다. 주문마다 복사하지 않고 새 테이블·컬럼·인덱스도 두지 않는다 (주문 5-3 A 보완, 상품 PC-179 A·구현 IM-747 A 변경, 배치 BT-77 A 보완).
 - **사용 권리가 끝난 이미지 (NS-64).** 대체 이미지로 보이고, API 응답에 원래 주소를 넣지 않으며, 직접 주소와 캐시·CDN으로도 열리지 않게 한다. 이미 삭제 처리한 이미지에도 권리 철회와 허용 종료일을 기록할 수 있게 한다. 파일을 보관해도 되는지는 법률 확인 사항이다.
@@ -412,6 +412,10 @@
 - 행위자 유형: `MEMBER`, `ADMIN`, `SYSTEM`, `BATCH`, `EXTERNAL`, `GUEST`. 모든 테이블에 유형 CHECK를 건다.
 - 식별 값(NS-93, `DELETED_BY`는 "삭제 행위자 식별 값"): 회원·관리자 ID, 처리 이름, 배치 작업 코드, 업체 코드(`EXTERNAL`), 비회원 주문번호(`GUEST`). ID가 아닌 값도 들어가므로 "식별자"가 아니라 "식별 값"이라 부른다.
 - 회원 가입은 INSERT 때 `CREATED_BY`에 임시 값을 넣고 같은 트랜잭션에서 새 `MEMBER_ID`로 바꾼다 (MY-1 A). 수정 감사 칸 3개(`UPDATED_*`)는 처음 만들 때 NULL이고 가입도 예외가 아니다 (최초 수정 전에는 NULL). MY-1 반영 요약에 `UPDATED_BY`도 채운다고 적은 것은 문서 오류다 (NS-94). 관리자 대리 작업은 실제 작업자를 기록한다.
+- **탈퇴한 회원의 AI 기록 (AI 테이블만의 예외, 구현 IM-1026).** 회원 탈퇴가 확정되면 `SYS_AI_CONVERSATION`, `SYS_AI_RUN`, `SYS_AI_MODEL_CALL`, `SYS_AI_TOOL_CALL`의 `CREATED_BY`·`UPDATED_BY`에 있던 그 회원의 번호를 고정 글자 `WITHDRAWN`으로 바꾼다.
+  - 뜻: 탈퇴해 번호를 지운 회원. 행위자 유형은 `MEMBER` 그대로다. 여러 회원이 같은 값을 가지므로 이 값으로 회원 수를 세지 않는다. 새 행의 행위자로 쓰지 않는다.
+  - 이 처리에서는 수정 시각(`UPDATED_AT`)을 바꾸지 않는다(시각을 맞춰 보면 회원이 다시 이어지므로). 같은 까닭으로 파기 일시와 연결 끊은 일시에는 탈퇴 시각이 아니라 그날 0시를 넣는다. 진행 중이던 실행과 열린 대화를 닫을 때 끝난 일시에는 그 행의 만료 일시를 넣는다.
+  - 남는 한계: 그날 탈퇴한 회원이 한 명뿐이면 날짜로 짐작할 수 있다. 백업과 binlog에는 30일 동안 원래 값이 남는다.
 - 값은 애플리케이션 공통 코드가 채운다. DB 이벤트 배치(Event Scheduler)는 저장 프로시저에서 직접 채운다 (MY-12 A).
 
 ## 6. 삭제·이력 정책 [확정]

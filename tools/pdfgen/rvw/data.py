@@ -305,7 +305,7 @@ _HIDDEN = vals(
 CODES = {
  'SIZE_FEEDBACK_CD': vals(
    ('SMALL', '작아요', 'Small', '상품 `SIZE_FEEDBACK_SMALL_CNT`'),
-   ('TRUE_TO_SIZE', '정사이즈', 'True to Size', '상품 `SIZE_FEEDBACK_TRUE_CNT`'),
+   ('TRUE_TO_SIZE', '정사이즈', 'True to Size', '상품 `SIZE_FEEDBACK_TRUE_TO_SIZE_CNT`'),
    ('LARGE', '커요', 'Large', '상품 `SIZE_FEEDBACK_LARGE_CNT`')),
  'REVIEW_STATUS_CD': vals(
    ('PUBLISHED', '게시', 'Published', '집계에 들어감 (PM-133 A)'),

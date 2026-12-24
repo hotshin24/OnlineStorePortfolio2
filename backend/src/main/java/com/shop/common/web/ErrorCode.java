@@ -310,6 +310,7 @@ public enum ErrorCode {
     AI_NOT_ALLOWED(HttpStatus.FORBIDDEN),                  // 쓸 수 있는 도구가 하나도 없는 AI 도우미
     AI_NOT_FOUND(HttpStatus.NOT_FOUND),                    // 없거나 남의 AI 실행·대화 (구분하지 않음)
     AI_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),            // 같은 요청 키에 다른 질문, 또는 본문이 지워진 오래된 요청
+    AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)

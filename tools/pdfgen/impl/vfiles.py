@@ -41,6 +41,11 @@ DESC = {
     25: ('공통코드 값을 넣는다. 창고 코드.', CODE),
     26: ('나머지 정리 작업을 만든다. 요청 IP 삭제, 웹훅 수신함·확보·실행 기록 정리, 주문 10년 삭제, 재고·회원 보관 정리 등.', HAND),
     27: ('공통코드 값을 넣는다. 고객 반품 신청(클레임)이 쓰는 코드.', CODE),
+    28: ('AI 실행 기록 테이블 5개를 만든다. 에이전트 설정 버전, 대화, 실행, 모델 호출, 도구 호출.', GEN),
+    29: ('공통코드 값을 넣는다. AI가 쓰는 코드와 정책값.', CODE),
+    30: ('기준 행을 더 넣는다. AI 메뉴의 권한과 그 권한을 가진 역할.', SEED),
+    31: ('AI 기록을 정리하는 자동 작업 1개와 그 작업 행을 만든다. 질문·답 본문은 30일, 기록은 12개월 뒤에 지운다.', HAND),
+    32: ('배송할 수 없는 지역(제주, 울릉)의 우편번호 구간을 넣는다.', HAND),
 }
 
 
@@ -101,7 +106,7 @@ def build():
             body += '<table class="in"><tr><th style="width:38%">자동 작업 코드</th><th style="width:34%">이름</th><th>도는 때</th></tr>' + ''.join(
                 f'<tr><td><code>{e(c)}</code></td><td>{e(nm)}</td><td>{e(w)}</td></tr>' for c, nm, w in x['ev']) + '</table>'
         if x['n'] == 14:
-            body += '<p class="s">이 파일에는 모든 자동 작업이 같이 쓰는 실행 기록 장치(시작·진행·끝을 기록하는 프로시저)와 정책값을 읽는 함수도 들어 있다. 뒤의 V15~V17, V26 작업도 이것을 쓴다.</p>'
+            body += '<p class="s">이 파일에는 모든 자동 작업이 같이 쓰는 실행 기록 장치(시작·진행·끝을 기록하는 프로시저)와 정책값을 읽는 함수도 들어 있다. 뒤의 V15~V17, V26, V31 작업도 이것을 쓴다.</p>'
         if x['n'] == 12:
             body += f'<p class="s">FK {x["fks"]}개. 1차에 없는 테이블을 가리키는 FK는 만들지 않고 파일 안에 주석으로만 적어 두었다(그 테이블이 생길 때 건다).</p>'
         if x['codes']:
@@ -115,14 +120,14 @@ th{background:#eee;font-weight:normal}.no{white-space:nowrap}.v{break-inside:avo
 ol li,ul li{margin:2px 0}'''
     gen = sum(1 for x in V if DESC[x['n']][1] != HAND)
     b = [f'<h1>V 파일 안내 (db/migration, V1~V{len(V)})</h1>',
-         f'<div class="meta">자체 브랜드 패션 온라인몰 · MySQL 8.4 LTS · 2026-12-20 · 파일 {len(V)}개, 테이블 {ntab}개, DB 자동 작업 {nev}개 · 생성기 <code>tools/pdfgen/impl/vfiles.py</code> (내용은 V 파일에서 직접 읽음)</div>',
+         f'<div class="meta">자체 브랜드 패션 온라인몰 · MySQL 8.4 LTS · 2026-12-24 · 파일 {len(V)}개, 테이블 {ntab}개, DB 자동 작업 {nev}개 · 생성기 <code>tools/pdfgen/impl/vfiles.py</code> (내용은 V 파일에서 직접 읽음)</div>',
          '<div class="box"><b>V 파일이 무엇인가.</b> 빈 MySQL DB를 이 쇼핑몰이 쓰는 DB로 만드는 SQL 파일이다. 백엔드를 켜면 Flyway가 V1부터 V' + str(len(V)) + '까지 번호 순서대로 한 번씩 실행하고, 어디까지 실행했는지를 DB 안 <code>flyway_schema_history</code> 표에 적는다.<br>'
          '<b>이름 읽는 법.</b> <code>V6__mbr.sql</code> = 6번째로 실행하는 파일, 내용은 회원(MBR). 번호가 실행 순서다.<br>'
-         '<b>네 종류.</b> ① V1~V12: 테이블과 FK를 만든다 ② V13: 처음부터 있어야 하는 기준 행을 넣는다 ③ V18~V25, V27: 공통코드 값을 넣는다 ④ V14~V17, V26: DB가 정해진 시각에 스스로 도는 작업(파기·정리·통계)을 만든다.<br>'
-         f'<b>누가 만드나.</b> {gen}개는 설계 원본(<code>tools/pdfgen/*/data.py</code>)에서 생성기가 만든다. 손으로 고치지 않고 설계를 고친 뒤 다시 만든다. 나머지 {len(V) - gen}개(V14~V17, V26)는 손으로 쓴 파일이다.</div>',
+         '<b>네 종류.</b> ① V1~V12, V28: 테이블과 FK를 만든다 ② V13, V30: 처음부터 있어야 하는 기준 행을 넣는다 ③ V18~V25, V27, V29, V32: 공통코드 값을 넣는다 ④ V14~V17, V26, V31: DB가 정해진 시각에 스스로 도는 작업(파기·정리·통계)을 만든다.<br>'
+         f'<b>누가 만드나.</b> {gen}개는 설계 원본(<code>tools/pdfgen/*/data.py</code>)에서 생성기가 만든다. 손으로 고치지 않고 설계를 고친 뒤 다시 만든다. 나머지 {len(V) - gen}개(V14~V17, V26, V31, V32)는 손으로 쓴 파일이다.</div>',
          '<h2>한눈에 보기</h2><table><tr><th style="width:4%">번호</th><th style="width:20%">파일</th><th>하는 일</th><th style="width:20%">개수</th><th style="width:13%">만드는 방법</th></tr>' + ''.join(rows) + '</table>',
          '<h2>알아 둘 것</h2><ul>'
-         '<li><b>실행 순서가 중요하다.</b> FK는 가리킬 테이블이 먼저 있어야 걸 수 있어서, 테이블은 V1~V11에서 만들고 도메인 사이 FK는 V12에서 한꺼번에 건다. 기준 행(V13)과 코드 값(V18~V25, V27)은 테이블이 다 생긴 뒤에 넣는다.</li>'
+         '<li><b>실행 순서가 중요하다.</b> FK는 가리킬 테이블이 먼저 있어야 걸 수 있어서, 테이블은 V1~V11에서 만들고 도메인 사이 FK는 V12에서 한꺼번에 건다. AI 테이블(V28)은 나중에 더해져 뒤 번호다. 기준 행(V13, V30)과 코드 값(V18~V25, V27, V29, V32)은 테이블이 다 생긴 뒤에 넣는다.</li>'
          '<li><b>정식 배포 전이라 덮어쓴다.</b> 원래 Flyway는 한 번 실행한 파일을 고치지 않고 새 번호를 붙여 바꾼다. 이 프로젝트는 아직 배포 전이라 설계가 바뀌면 같은 번호 파일을 다시 만들어 덮어쓴다(구현 결정 IM-4 A).</li>'
          '<li><b>그래서 로컬 DB를 다시 만들어야 할 때가 있다.</b> 이미 실행한 파일이 바뀌면 Flyway가 "파일이 달라졌다"며 백엔드를 켜지 않는다. 그때는 로컬 DB를 비우고 처음부터 다시 만든다: <code>docker compose down -v</code> → 백엔드 켜기(V1~V' + str(len(V)) + ' 실행) → <code>./gradlew demoSeed</code> → <code>demoOrders</code> → <code>demoProducts</code>(데모 데이터).</li>'
          '<li><b>2·3·4차 테이블은 아직 없다.</b> V 파일에는 1차 테이블만 있다. 2차 테이블은 2차를 시작할 때 파일을 더한다.</li>'

@@ -66,4 +66,14 @@ public final class AiRows {
         public String aiBudgetTypeCd;
         public BigDecimal amount;
     }
+
+    /** 끝난 답이 읽은 업무 자료 한 종류 (IM-1027) */
+    public static class Read {
+        public String toolCd, menuCd, appliedScopeJson;
+    }
+
+    public static class Reviewed {
+        public Long brandId;
+        public int childCnt;
+    }
 }

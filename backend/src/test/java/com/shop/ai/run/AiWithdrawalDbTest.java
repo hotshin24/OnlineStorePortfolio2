@@ -83,6 +83,7 @@ class AiWithdrawalDbTest {
     @Autowired MemberAccountService accounts;
     @Autowired MemberWithdrawalBatchService batch;
     @Autowired FakeIdentityVerificationClient idv;
+    @Autowired com.shop.system.service.SystemDailyCheckService checks;
     @Autowired DayClock clock;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
@@ -232,5 +233,65 @@ class AiWithdrawalDbTest {
             if (no != null) assertThat(count("SYS_AI_RUN WHERE RUN_NO=? AND QUESTION_ENC IS NULL AND REQUEST_CONTENT_HASH IS NULL", no)).isEqualTo(1);
             clock.now = clock.now.plusSeconds(86_400);
         }
+    }
+
+    @Test
+    @DisplayName("탈퇴 뒤 AI 기록에서 회원 번호와 탈퇴 시각을 찾을 수 없고, 수정 일시와 사용량 숫자와 다른 회원의 행은 그대로다 (IM-1026)")
+    void nothingLeadsBack() throws Exception {
+        AiSubject.Member me = member(), other = member();
+        model.clear();
+        for (AiSubject.Member m : List.of(me, other)) {
+            model.thenTools(AGENT, new com.shop.ai.model.AiModelClient.ToolCall("c1", "find_products", java.util.Map.of("category", "OUTER"))).thenText(AGENT, "{\"text\":\"Here\"}");
+            ask(m, "key-un-" + m.memberId() + "-1");
+            waitUntil(() -> engine.load().runs() == 0);
+        }
+        CountDownLatch go = blockModel();   // 서버가 멈춘 채 7일이 지난 것처럼, 도는 실행 하나
+        String stuck = ask(me, "key-un-stuck");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+        long done = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL=?", Long.class, "key-un-" + me.memberId() + "-1");
+        assertThat(count("SYS_AI_TOOL_CALL WHERE AI_RUN_ID=? AND UPDATED_BY=?", done, "" + me.memberId())).as("도구 호출에도 회원 번호가 있었음").isPositive();
+        LocalDateTime purged = now().minusDays(3);
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL, ANSWER_ENC=NULL, REQUEST_CONTENT_HASH=NULL, HASH_KEY_VER=NULL, PII_PURGED_AT=? WHERE AI_RUN_ID=?", purged, done);   // 보관 기간이 지나 이미 비운 실행
+        withdraw(me);
+        clock.now = clock.now.plusSeconds(7 * 86_400 + 4_321);
+        List<String> tables = List.of("SYS_AI_CONVERSATION", "SYS_AI_RUN", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL");
+        java.util.Map<String, Object> before = new java.util.TreeMap<>(), others = new java.util.TreeMap<>();
+        for (String t : tables) {
+            before.put(t, jdbc.queryForList("SELECT " + t.substring(4) + "_ID, UPDATED_AT, UPDATED_BY_TYPE_CD, CREATED_BY_TYPE_CD FROM " + t + " ORDER BY 1"));
+            others.put(t, rowsOf(t, other));
+        }
+        String usage = "SELECT COUNT(*) N, SUM(AI_USER_TYPE_CD='MEMBER') M, SUM(EXPECTED_COST_AMT) E, (SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL) C, (SELECT SUM(INPUT_TOKEN_CNT) FROM SYS_AI_MODEL_CALL) T FROM SYS_AI_RUN";
+        var used = jdbc.queryForMap(usage);
+
+        confirmed(batch.confirmWithdrawals(), me);
+        go.countDown();
+        waitUntil(() -> engine.load().runs() == 0);
+
+        forgotten(stuck);
+        for (String t : tables) {
+            assertThat(count(t + " WHERE CREATED_BY=? OR UPDATED_BY=?", "" + me.memberId(), "" + me.memberId())).as(t).isZero();
+            assertThat(count(t + " WHERE CREATED_BY='WITHDRAWN' AND CREATED_BY_TYPE_CD='MEMBER'")).as(t).isPositive();
+            assertThat(jdbc.queryForList("SELECT " + t.substring(4) + "_ID, UPDATED_AT, UPDATED_BY_TYPE_CD, CREATED_BY_TYPE_CD FROM " + t + " ORDER BY 1")).as(t + "의 수정 일시").isEqualTo(before.get(t));
+            assertThat(rowsOf(t, other)).as(t + "의 다른 회원").isEqualTo(others.get(t));
+        }
+        var at = jdbc.queryForMap("SELECT WITHDRAWN_AT, MEMBER_STATUS_CHANGED_AT FROM MBR_MEMBER WHERE MEMBER_ID=?", me.memberId());
+        assertThat(at.values()).doesNotContainNull();
+        var columns = jdbc.queryForList("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME LIKE 'SYS\\_AI\\_%' AND DATA_TYPE='datetime'");
+        assertThat(columns).hasSizeGreaterThan(20);
+        for (var c : columns) assertThat(count(c.get("TABLE_NAME") + " WHERE " + c.get("COLUMN_NAME") + " IN (?, ?)", at.get("WITHDRAWN_AT"), at.get("MEMBER_STATUS_CHANGED_AT"))).as("" + c).isZero();
+        assertThat(jdbc.queryForObject("SELECT PII_PURGED_AT FROM SYS_AI_RUN WHERE AI_RUN_ID=?", LocalDateTime.class, done)).isEqualTo(jdbc.queryForObject("SELECT CAST(? AS DATETIME(6))", LocalDateTime.class, purged));
+        assertThat(jdbc.queryForMap(usage)).as("횟수와 비용").isEqualTo(used);
+        assertThat(checks.count("AI_WITHDRAWN_MEMBER")).isZero();
+        jdbc.update("UPDATE SYS_AI_TOOL_CALL SET CREATED_BY=? WHERE AI_RUN_ID=?", "" + me.memberId(), done);
+        assertThat(checks.count("AI_WITHDRAWN_MEMBER")).as("회원 번호가 남은 도구 호출을 매일 검증이 찾음").isPositive();
+        jdbc.update("UPDATE SYS_AI_TOOL_CALL SET CREATED_BY='WITHDRAWN' WHERE AI_RUN_ID=?", done);
+    }
+
+    private String rowsOf(String table, AiSubject.Member m) {
+        StringBuilder b = new StringBuilder();
+        for (var row : jdbc.queryForList("SELECT * FROM " + table + " WHERE CREATED_BY=? ORDER BY 1", "" + m.memberId()))
+            row.forEach((k, v) -> b.append(k).append('=').append(v instanceof byte[] x ? java.util.HexFormat.of().formatHex(x) : v).append('\n'));
+        assertThat(b).as(table).isNotEmpty();
+        return b.toString();
     }
 }

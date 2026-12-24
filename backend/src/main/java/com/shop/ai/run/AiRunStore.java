@@ -174,8 +174,11 @@ class AiRunStore {
                     c.resultCnt = o.rows().size();
                     c.queryBaseAt = o.asOf();
                     c.freeTextCharacterCnt = o.freeTextChars();
-                    if (o.warehouses() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids()));
-                    if (o.brands() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("brands", o.brands().all() ? "ALL" : o.brands().ids()));
+                    Map<String, Object> scope = new java.util.LinkedHashMap<>();   // 끝난 답을 다시 볼 때 AiAnswerAccess가 읽는다
+                    if (o.menus() != null) scope.put("menus", o.menus());
+                    if (o.warehouses() != null) scope.put("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids());
+                    if (o.brands() != null) scope.put("brands", o.brands().all() ? "ALL" : o.brands().ids());
+                    if (!scope.isEmpty()) c.appliedScopeJson = JSON.writeValueAsString(scope);
                 } else switch (o.denial()) {
                     case BUSY, FAILED, INTERRUPTED -> {
                         c.toolCallStatusCd = "FAILED";
@@ -208,7 +211,7 @@ class AiRunStore {
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
 
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
-    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result) throws Exception {
+    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result, java.util.function.UnaryOperator<AiAnswer> keep) throws Exception {
         permits.save(() -> {
             AiRunLoop.End end = result.end();
             Failure failure = result.failure();
@@ -219,7 +222,7 @@ class AiRunStore {
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;
-                }
+                } else answer = keep.apply(answer);
             }
             if (close(runId, subject, end, failure, answer)) saveEvidence(runId, result);
             return null;
@@ -329,9 +332,9 @@ class AiRunStore {
     /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
     void extend(long runId) { save(() -> { mapper.extend(List.of(runId), now().plus(ALIVE)); return null; }); }
 
-    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
+    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명이 끝냈는지뿐이고 성공이 있을 때만 남긴다 */
     void closeTestRun(Run r, AiAnswer answer) {
-        if (!"CANCELED".equals(r.aiRunStatusCd)) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        if (r.aiRunStatusCd.endsWith("SUCCEEDED")) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
         save(() -> mapper.endRun(r));
     }
 
@@ -339,9 +342,7 @@ class AiRunStore {
 
     boolean permitted(AiSubject.Admin a, String permission) { return authz.permissions(a.adminUserId()).contains(permission); }
 
-    private void closeOpenCalls(long runId, LocalDateTime at) { closeOpenCalls(mapper, runId, at); }
-
-    static void closeOpenCalls(AiMapper mapper, long runId, LocalDateTime at) {
+    private void closeOpenCalls(long runId, LocalDateTime at) {
         ModelCall m = new ModelCall();
         m.aiRunId = runId;
         m.respondedAt = at;

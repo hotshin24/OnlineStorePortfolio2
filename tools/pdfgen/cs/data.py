@@ -56,7 +56,7 @@ table(t='CLM_INQUIRY', ko='1:1 문의', en='One-to-One Inquiry', pii=True,
   ('INQUIRY_ID', '1:1 문의 고유 식별 번호', 'Inquiry Unique Identifier', ID, 'N', '', 'PK', '메시지·주문 상태 이력·재고 보류 건·리뷰가 FK로 가리킨다 (CL-53 A).'),
   ('INQUIRY_NO', '문의 번호', 'Inquiry Number', 'VARCHAR(16)', 'N', '', 'UK, CK (형식)',
    '`Q` + 접수일 8자리 + `-` + 무작위 숫자 6자리 (CK `REGEXP_LIKE(INQUIRY_NO, \'^Q[0-9]{8}-[0-9]{6}$\', \'c\')`, CL-46 A). UK가 충돌하면 다시 만든다. '
-   '재사용 금지 값이라 행을 지우기 전에 `SYS_RESERVED_KEY`(유형 `INQUIRY_NO`, 시스템 넘김)로 옮긴다. 예: `Q20261209-482913`.'),
+   '재사용 금지 값이라 행을 지우기 전에 `SYS_RETIRED_KEY`(유형 `INQUIRY_NO`, 시스템 넘김)로 옮긴다. 예: `Q20261209-482913`.'),
   cd('INQUIRY_KIND_CD', '업무 구분 코드', 'Inquiry Kind Code', n=30, ck='CK (값 목록), CK (테이블 수준)',
      desc='처리 절차와 필수 칸이 다른 문의 4종 (CL-44 A): 일반, 권리침해 요청(대상 리뷰 필수, 리뷰 PM-143 A), A/S 접수(대상 주문 상품 또는 스타일 필수, 상품 PC-231 A), 개인정보 요구(요구 종류 필수, 법정 10일). 주제는 문의 유형 `INQUIRY_TYPE_CD`.'),
   ('INQUIRY_TYPE_CD', '문의 유형 코드', 'Inquiry Type Code', 'VARCHAR(30)', 'N', '', '',

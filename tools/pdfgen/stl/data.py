@@ -151,7 +151,7 @@ table(t='SHIPPING_COST_ALLOCATION', ko='운임 배분 (출고·회수)', en='Set
  cols=[
  ('식별', [
   ('SHIPPING_COST_ALLOCATION_ID', '운임 배분 고유 식별 번호', 'Shipping Cost Allocation Unique Identifier', ID, 'N', '', 'PK', ''),
-  ref('WAYBILL_ID', '출고 운송장 식별 번호', 'Waybill Identifier', desc='배송 `DLV_WAYBILL`. 회수 운임 행이면 NULL (CHECK). 같은 운송장 행의 배분 운임 합계 = 운송장 운임 (매일 검증, 회수도 같음).', extra='UK, CK (테이블 수준)'),
+  ref('WAYBILL_ID', '출고 운송장 식별 번호', 'Waybill Identifier', desc='배송 `DLV_SHIPMENT_WAYBILL`. 회수 운임 행이면 NULL (CHECK). 같은 운송장 행의 배분 운임 합계 = 운송장 운임 (매일 검증, 회수도 같음).', extra='UK, CK (테이블 수준)'),
   ref('SHIPMENT_REQUEST_ITEM_ID', '출고 요청 상품 식별 번호', 'Shipment Request Item Identifier', desc='배송 `DLV_SHIPMENT_REQUEST_ITEM`. 회수 운임 행이면 NULL (CHECK).', extra='UK, CK (테이블 수준)'),
   ref('PICKUP_WAYBILL_ID', '회수 운송장 식별 번호', 'Pickup Waybill Identifier', desc='배송 `DLV_PICKUP_WAYBILL`. 회수 운임 행이면 필수 (CHECK, WC-63 B).', extra='UK, CK (테이블 수준)'),
   ref('PICKUP_REQUEST_ITEM_ID', '회수 요청 상품 식별 번호', 'Pickup Request Item Identifier', desc='배송 `DLV_PICKUP_REQUEST_ITEM`. 회수 운임 행이면 필수 (CHECK, WC-63 B).', extra='UK, CK (테이블 수준)'),
@@ -243,7 +243,7 @@ table(t='ADJUSTMENT_LEDGER', ko='손실·조정 원장', en='Settlement Adjustme
   cd('ACCOUNT_CD', '전기 계정 코드', 'Posting Account Code', ck='', desc='공통코드 그룹 `SETTLEMENT_ACCOUNT` 값 (CHECK 없음, 관리자가 더하는 그룹). 계정 이름은 [확인 필요: 회계].'),
  ]),
  ('원인', [
-  ('SOURCE_TABLE_NM', '원천 테이블 물리명', 'Source Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `PAY_CHARGEBACK`, `PAY_PAYMENT_CANCEL`, `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`, `SCM_SETTLEMENT_AFFILIATE_PAYOUT`, `SCM_DISPOSAL_WORK`(일괄 매각) (값 참조, WC-50 A, WC-65 A, WC-270 A).'),
+  ('SOURCE_TABLE_NM', '원천 테이블 물리명', 'Source Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `PAY_CHARGEBACK`, `PAY_PAYMENT_REFUND`, `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`, `SCM_SETTLEMENT_AFFILIATE_PAYOUT`, `SCM_DISPOSAL_WORK`(일괄 매각) (값 참조, WC-50 A, WC-65 A, WC-270 A).'),
   ref('SOURCE_ROW_ID', '원천 행 식별 번호', 'Source Row Identifier', desc='원천 테이블 ⇔ 원천 행 (CHECK).', extra='CK (테이블 수준)'),
   fk('RECONCILIATION_DIFFERENCE_ID', '근거 차이 건 식별 번호', 'Basis Reconciliation Difference Identifier', P + 'RECONCILIATION_DIFFERENCE', 'Y', desc='대사 차이를 처리하며 만든 조정이면 그 차이 건.'),
   fk('ORIGINAL_ADJUSTMENT_LEDGER_ID', '원래 조정 식별 번호', 'Original Adjustment Ledger Identifier', P + 'ADJUSTMENT_LEDGER', 'Y', extra='CK (테이블 수준)', desc='손실 회수이면 처음 손실 행 (CHECK).'),
@@ -326,7 +326,7 @@ table(t='EXTERNAL_FILE_LINE', ko='외부 정산 자료 행', en='Settlement Exte
  ]),
  ('대사 결과', [
   cd('MATCH_STATUS_CD', '맞춤 상태 코드', 'Match Status Code', n=20, desc='우리 기록과 맞춘 결과. 다르면 차이 건이 생긴다.', d="'UNMATCHED'"),
-  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `DLV_WAYBILL`, `DLV_PICKUP_WAYBILL`, 배상 상계 줄은 `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT` (값 참조, WC-64 A).'),
+  ('MATCHED_TABLE_NM', '맞춘 테이블 물리명', 'Matched Table Physical Name', 'VARCHAR(64)', 'Y', '', 'CK (테이블 수준)', '예: `DLV_SHIPMENT_WAYBILL`, `DLV_PICKUP_WAYBILL`, 배상 상계 줄은 `DLV_WAYBILL_ACCIDENT`, `DLV_PICKUP_WAYBILL_ACCIDENT` (값 참조, WC-64 A).'),
   ref('MATCHED_ROW_ID', '맞춘 행 식별 번호', 'Matched Row Identifier', extra='CK (테이블 수준)'),
  ]),
  ],
@@ -563,7 +563,7 @@ table(t='AFFILIATE', ko='제휴처 (크리에이터·제휴 사이트)', en='Set
  cols=[
  ('식별', [
   ('AFFILIATE_ID', '제휴처 고유 식별 번호', 'Affiliate Unique Identifier', ID, 'N', '', 'PK', ''),
-  ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', 'VARCHAR(20)', 'N', '', 'UK, CK (영문 대문자·숫자 4~20자)', '제휴 링크에 들어가는 값. 재사용 금지라 지울 때 `SYS_RESERVED_KEY`로 옮긴다(시스템 넘김). 예: `MINJI01`.'),
+  ('AFFILIATE_CD', '제휴처 코드', 'Affiliate Code', 'VARCHAR(20)', 'N', '', 'UK, CK (영문 대문자·숫자 4~20자)', '제휴 링크에 들어가는 값. 재사용 금지라 지울 때 `SYS_RETIRED_KEY`로 옮긴다(시스템 넘김). 예: `MINJI01`.'),
   ('AFFILIATE_NM', '제휴처 표시 이름', 'Affiliate Display Name', 'VARCHAR(67)', 'N', '', '', '활동명·사이트 이름. 실명이 아니어도 된다.'),
   cd('AFFILIATE_KIND_CD', '제휴처 구분 코드', 'Affiliate Kind Code', n=20, desc='크리에이터 / 제휴 사이트.'),
   cd('AFFILIATE_TYPE_CD', '제휴처 사업자 유형 코드', 'Affiliate Business Type Code', n=20, ck='CK (값 목록), CK (테이블 수준)', desc='사업자등록 없는 개인이면 원천징수, 개인사업자·법인이면 세금계산서를 받는다 (WC-53 A, WC-54 A).'),
@@ -802,8 +802,8 @@ CODES = {
  'TAXATION_TYPE_CD': _TT,
  'FREIGHT_TARGET_CD': vals(('ORDER_ITEM', '주문 출고', 'Order Item', '매출을 인식한 줄에 붙임'), ('RESHIP', '재발송', 'Reshipment', '원래 주문 상품 줄에 원인과 함께'), ('NON_ORDER', '비주문 출고', 'Non Order', '협찬·샘플·보상품. 비용 계정으로'), ('PICKUP', '회수', 'Pickup', '반품·교환·수선 회수 운송장. 원래 주문 상품 줄에 (WC-63 B)')),
  'RESHIP_CAUSE_CD': vals(
-   ('EXCHANGE', '교환', 'Exchange', '배송 `EXCHANGE_RESHIP`'), ('ACCIDENT', '배송 사고', 'Accident', '배송 `ACCIDENT_RESHIP`'), ('RETURNED', '반송', 'Returned', '배송 `RETURNED_RESHIP`'),
-   ('MISSING', '출고 누락', 'Missing', '배송 `MISSING_RESHIP`'), ('REPAIR', '수선', 'Repair', '배송 `REPAIR_RESHIP`')),
+   ('EXCHANGE', '교환', 'Exchange', '배송 `EXCHANGE_RESHIPMENT`'), ('ACCIDENT', '배송 사고', 'Accident', '배송 `ACCIDENT_RESHIPMENT`'), ('RETURNED', '반송', 'Returned', '배송 `COURIER_RETURN_RESHIPMENT`'),
+   ('MISSING', '출고 누락', 'Missing', '배송 `MISSING_ITEM_RESHIPMENT`'), ('REPAIR', '수선', 'Repair', '배송 `REPAIR_RESHIPMENT`')),
  'ADJUSTMENT_TYPE_CD': vals(
    ('CHARGEBACK_LOSS', '차지백 손실', 'Chargeback Loss', '결제 차지백 인용 (결제 9-3 A). 매출 차감으로 세지 않음 (WC-28 A)'),
    ('REFUND_OVERPAYMENT_LOSS', '과다 환불 손실', 'Refund Overpayment Loss', '회수 포기 확정 (결제 5-7 A)'),

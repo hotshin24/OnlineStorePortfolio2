@@ -23,6 +23,7 @@ const T = {
 const as = {}, who = (id) => as[id] ??= admin(path.join(D, `out/admin_${id}.json`), id);
 const code = async (k, id, p, want) => { const s = id ? await who(id) : c, r = await s.raw("GET", p, undefined, R); same(`${k} 응답 ${p.split("?")[0]}`, [want], [r.status]); };
 const styles = async (k, s = a) => (await s.call("GET", "/api/admin/styles?keyword=" + k + "&size=5", undefined, R)).items.filter((x) => x.STYLE_NO === k);
+const two = async (k, [a1, b1, a2, b2]) => same(k, [[n(q(k)[0].THIS_NET), n(q(k)[0].PREV_NET)]], [[(await sum(day(a1), day(b1)))[0], (await sum(day(a2), day(b2)))[0]]]);
 const sum = async (f, t) => { const l = await g(`/api/admin/stats/sales?from=${f}&to=${t}`); return [l.reduce((x, y) => x + y.netSalesAmt, 0), l.reduce((x, y) => x + y.paidOrderCnt, 0), l]; };
 const none = (no) => async (k) => { same(k, [q(k)[0].STYLE_CNT], [(await styles(no)).length]); await code(k, null, `/api/products/${no}`, 404); };
 const X = {
@@ -36,6 +37,8 @@ const X = {
   "10-7": async (k) => { const [v, o] = await sum(day(7), day(1)); same(k, [[n(q(k)[0].NET_SALES), n(q(k)[0].ORDERS)]], [[v, o]]); },
   "10-8": async (k) => same(k, [q(k)[0].STAT_ROWS], [(await g("/api/admin/stats/sales?from=2025-01-01&to=2025-12-31")).length]),
   "10-9": (k) => code(k, "md.choi", `/api/admin/stats/sales?from=${day(7)}&to=${day(1)}`, 403),
+  "10-11": async (k) => { const [, , l] = await sum(day(60), day(31)); same(k, [n(q(k)[0].PREV_DAYS)], [new Set(l.map((x) => String(x.salesDt))).size]); },
+  "10-12": (k) => two(k, [3, 1, 6, 4]), "10-13": (k) => two(k, [7, 1, 14, 8]), "10-14": (k) => { const w = (new Date(Date.now() + 9 * 36e5).getUTCDay() + 6) % 7; return two(k, [w + 7, w + 1, w + 14, w + 8]); },
   "10-10": async (k) => { let cnt = 0; for (let p = 1; ; p++) { const r = await g(`/api/admin/batch-runs?jobCd=SYS_STAT_DAILY_AGGREGATE&page=${p}&size=100`); cnt += r.items.filter((x) => x.executionTriggerCd === "MANUAL").length; if (p * r.size >= r.totalCnt) break; } same(k, [q(k)[0].RUN_CNT], [cnt]); },
   "1-6": async (k) => same(k, q(k).map((r) => [r.STYLE_NO, n(r.PRICE)]), (await list("ACC/HAT")).filter((x) => x.salePriceAmt < 190000).map((x) => [x.styleNo, x.salePriceAmt])),
   "1-8": async (k) => same(k, q(k).map((r) => [r.STYLE_NO, n(r.PRICE)]), (await list("OUTER/COAT", "FEMALE")).filter((x) => x.salePriceAmt >= 1e6 && x.salePriceAmt <= 3e6).map((x) => [x.styleNo, x.salePriceAmt])),

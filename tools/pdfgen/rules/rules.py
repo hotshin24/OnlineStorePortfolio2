@@ -52,9 +52,13 @@ TITLES = ['시스템 컬럼', '테이블명·컬럼명 표기 (물리명, 논리
 
 h = '<h1>DB 설계 지시 규칙 (1~8)</h1>'
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) / Spring Boot + Flyway (JPA 사용 안 함) · '
-      '2026-11-26 기준 (선행 결정, 회원 도메인 컬럼 검토, 법률 검토, 주문 컬럼 검토 OC-57·OC-58, 결제 컬럼 검토 PYC-80·PYC-86 반영)</div>')
+      '2026-12-24 기준 (선행 결정, 도메인별 컬럼 검토, 법률 검토, 공통 명명 정책 NS-1~NS-26과 반영된 이름)</div>')
 h += '<h2>제목</h2><ol>' + ''.join(f'<li>{il(t)}</li>' for t in TITLES) + '</ol>'
 
+h += '<div class="box"><b class="t">2026-12-20~24 변경 사항</b>' + ul([
+  '규칙 2: 공통 명명 정책(NS-1~NS-26)을 정하고, 도메인마다 확정한 이름(NS-27~NS-115)을 2026-12-21에 1차 테이블에 반영함. 분류어 23 → 24개. 기준은 아래 2번의 "이름을 짓는 기준"에 있다.',
+  '규칙 2: 이 문서의 지난 변경 사항에 나오는 `PAY_PAYMENT_CANCEL_DETAIL`은 지금 `PAY_PAYMENT_REFUND_DETAIL`, `PAYMENT_CANCEL_ID`는 `PAYMENT_REFUND_ID`다. 지난 기록은 당시 이름 그대로 둔다.',
+  '예시 고침: 규칙 2의 `COMMENT` 예를 MySQL 문법으로, 규칙 3의 예를 실제로 있는 컬럼과 작업 이름으로, `COMMENT` 한도를 1,024자로.']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-19 변경 사항</b>' + ul([
   '규칙 5: 예외 목록에 빠져 있던 회원 주문 상세 `ORD_MEMBER_ORDER_DETAIL`·비회원 주문 상세 `ORD_GUEST_ORDER_DETAIL`(OC-228 C), 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL`(OC-231 A)을 넣음 (CLAUDE.md 규칙 5와 맞춤).']) + '</div>'
 h += '<div class="box"><b class="t">2026-12-12 변경 사항</b>' + ul([
@@ -117,8 +121,35 @@ h += ul(['논리 삭제 테이블은 `DELETED_BY_TYPE_CD`, `DELETED_BY`, `DELETE
 h += '<h3>2. 테이블명·컬럼명 표기</h3>' + ul([
   '테이블과 컬럼 모두 물리명(영문), 한글 논리명, 영문 논리명을 함께 적습니다.',
   '논리명은 줄여 쓰지 않습니다. 무엇을, 어떤 기준으로, 어떤 단위로 담는지까지 알 수 있게 최대한 자세히 씁니다.',
-  '물리명은 공통 결정의 네이밍 규칙(접두어 10개(2026-12-06 도메인 통합 DG-1~DG-8로 19개에서 줄임: 6개 도메인 + 묶음 4개 `SYS`·`PRM`·`CLM`·`SCM`), 분류어 23개, 본체는 풀 영단어, 64자 이내. 넘는 제약·인덱스 이름은 약어 사전으로 줄임, DB 전환 MY-6 A)을 따릅니다.',
+  '물리명은 공통 결정의 네이밍 규칙(접두어 10개(2026-12-06 도메인 통합 DG-1~DG-8로 19개에서 줄임: 6개 도메인 + 묶음 4개 `SYS`·`PRM`·`CLM`·`SCM`), 분류어 24개, 본체는 풀 영단어, 64자 이내. 넘는 제약·인덱스 이름은 약어 사전으로 줄임, DB 전환 MY-6 A)을 따릅니다.',
   '[2026-11-22] 정의서에서는 "논리명" 한 칸에 `한글 논리명 (영문 논리명)`으로 적습니다. 한 줄에 들어가면 한 줄로, 넘치면 영문을 한글 아래 줄에 괄호로 둡니다.'])
+h += '<h4>이름을 짓는 기준 [2026-12-20, NS-1~NS-26]</h4>' + '<p>새 이름은 이 기준으로 짓습니다. 전체 규칙과 표준 단어는 <code>docs/db/00_conventions.md</code> 3장, 용어는 DB 용어집 "명명 표준"에 있습니다.</p>'
+h += table(['정한 것', '이렇게 쓴다'], [
+  ['행위를 한 관리자, 담당 관리자', '`{과거분사}_BY_ADMIN_USER_ID` (`APPROVED_BY_ADMIN_USER_ID`), 담당은 역할 명사 `RESPONSIBLE_ADMIN_USER_ID`'],
+  ['확정과 확인', '확정 `CONFIRM`, 맞는지 확인 `VERIFY`'],
+  ['반품과 택배 반송', '고객 반품 `RETURN`, 배달하지 못해 돌아온 택배 `COURIER_RETURN`'],
+  ['취소와 환불', '거래의 효력을 없앰 `CANCEL`, 돈을 돌려줌 `REFUND`, 적립금 등을 되살림 `RESTORE`'],
+  ['택배사, 배송', '`COURIER`. 출고는 `SHIPMENT`, 고객 배송은 `DELIVERY`. `SHIPPING`은 쓰지 않음'],
+  ['기한', '이행 기한 `DUE`, 절차의 최종 마감 `DEADLINE`'],
+  ['코드와 외부 값', '우리 코드 `_CD`, 외부가 준 원래 값 `_RAW_VAL`'],
+  ['설명과 적은 내용', '그 행의 풀이 `_DESC`, 사람이 적은 사유·메모·본문 `_CN`'],
+  ['퍼센트와 비율', '30이 30%면 `_RT`, 0~1이면 `_RATIO_VAL`'],
+  ['번호와 순번', '업무 번호 `_NO`, 우리가 매기는 차수 `_SN`'],
+  ['감사 컬럼', '`_BY`는 `CREATED_BY`, `UPDATED_BY`, `DELETED_BY`에만'],
+  ['약어', '본체는 풀 영단어. 허용 목록에 있는 약어만 (`SKU`, `PG`, `ADMIN`, `HIST` 등)']])
+h += '<h4>이 기준으로 이름이 바뀐 1차 테이블 12개 (2026-12-21 반영)</h4>' + table(['전', '지금', '결정'], [
+  ['`SYS_ADMIN_PERMISSION_CHANGE_HIST`', '`SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST`', 'NS-43'],
+  ['`SYS_RESERVED_KEY`', '`SYS_RETIRED_KEY`', 'NS-43'],
+  ['`SCM_LOCATION`', '`SCM_WAREHOUSE_LOCATION`', 'NS-46'],
+  ['`MBR_EXTERNAL_AUTHENTICATION_LOG`', '`MBR_EXTERNAL_IDENTITY_LOG`', 'NS-28'],
+  ['`PRD_PRICE_END_CHANGE`', '`PRD_PRICE_APPLY_END_CHANGE`', 'NS-30'],
+  ['`PRD_DISPLAY_CONTENT_HIST`', '`PRD_STYLE_DISPLAY_CONTENT_HIST`', 'NS-30'],
+  ['`PRD_SALES_DAILY_STAT`', '`PRD_SKU_SALES_DAILY_STAT`', 'NS-30'],
+  ['`PAY_PAYMENT_CANCEL`', '`PAY_PAYMENT_REFUND`', 'NS-33'],
+  ['`PAY_PAYMENT_CANCEL_DETAIL`', '`PAY_PAYMENT_REFUND_DETAIL`', 'NS-33'],
+  ['`DLV_WAYBILL`', '`DLV_SHIPMENT_WAYBILL`', 'NS-38'],
+  ['`DLV_WAYBILL_ITEM`', '`DLV_SHIPMENT_WAYBILL_ITEM`', 'NS-38'],
+  ['`DLV_STATUS_HIST`', '`DLV_SHIPMENT_STATUS_HIST`', 'NS-38']])
 h += '<h4>테이블 표기 예시</h4>' + table(['물리명', '논리명'], [
   ['<code>ORD_ORDER_ITEM_STATUS_HIST</code>', ln('주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행)', 'Order Item Status Change History per Status Transition')]], raw=True)
 h += '<h4>컬럼 표기 예시</h4>' + table(['물리명', '논리명', '타입', '제약'], [
@@ -126,18 +157,19 @@ h += '<h4>컬럼 표기 예시</h4>' + table(['물리명', '논리명', '타입'
   ['<code>STATUS_CHANGED_AT</code>', ln('주문 상품 상태가 바뀐 일시 (DB 서버 시각)', 'Order Item Status Changed At in DB Server Time'), '<code>DATETIME(6)</code>', 'NOT NULL'],
   ['<code>CREATED_BY_TYPE_CD</code>', ln('데이터 최초 생성 행위자 유형', 'Record Creator Actor Type Code'), '<code>VARCHAR(20)</code>', 'NOT NULL, CHECK']], raw=True)
 h += '<p><b>DDL 반영 방식</b>: <code>COMMENT</code>에 <code>한글 논리명 | 영문 논리명 | 설명</code> 형식으로 넣습니다 (정의서 표기와 달리 구분자로 나눕니다). MySQL <code>COMMENT</code>는 컬럼 1,024자, 테이블 2,048자까지이고, 넘으면 설명을 첫 문장 + "(정의서 참조)"로 줄입니다 (DB 전환 MY-13 A).</p>'
-h += ('<pre>COMMENT ON TABLE ORD_ORDER_ITEM_STATUS_HIST IS \'주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행) | Order Item Status Change History per Status Transition\';\n'
-      'COMMENT ON COLUMN ORD_ORDER_ITEM_STATUS_HIST.STATUS_CHANGED_AT IS \'주문 상품 상태가 바뀐 일시 (DB 서버 시각) | Order Item Status Changed At in DB Server Time | 설명...\';</pre>')
+h += ('<pre>CREATE TABLE ORD_ORDER_ITEM_STATUS_HIST (\n'
+      '  STATUS_CHANGED_AT DATETIME(6) NOT NULL COMMENT \'주문 상품 상태가 바뀐 일시 (DB 서버 시각) | Order Item Status Changed At in DB Server Time | 설명...\',\n  ...\n'
+      ') COMMENT=\'주문 상품 상태 변경 이력 (주문 상품 상태가 바뀔 때마다 1행) | Order Item Status Change History per Status Transition\';</pre>')
 # 3
 h += '<h3>3. 컬럼 설명</h3><p>컬럼마다 논리명과 별도로 설명을 한글로 씁니다. 논리명은 "무엇인지", 설명은 "어떻게 쓰는지"를 적습니다. 해당하는 항목을 아래 순서로 씁니다.</p>'
 h += table(['항목', '내용'], [['업무 의미', '언제, 왜 채워지는 값인지'], ['값 규칙', '형식, 범위, 단위, NULL이 허용되는 경우'],
   ['코드값', '들어갈 수 있는 값과 각 값의 뜻'], ['계산식', '다른 컬럼에서 계산되는 값이면 그 식'],
   ['연관', '어느 테이블의 무엇을 참조하는지, 언제 변경되는지'], ['근거', '결정 번호 (예: 28-6, 선행 결정 8, 법률 L7-3)'], ['예시', '실제 값 예시']])
 h += '<h4>설명 예시</h4>' + table(['물리명', '설명'], [
-  ['`ITEM_STATUS_CD`', '주문 상품 1건의 현재 처리 상태. 부분 취소·반품·교환을 상품 단위로 관리하려고 주문 헤더 상태와 따로 둔다. 값 목록은 `SYS_CODE`에 두고 CHECK로 제한한다. 상태가 바뀔 때마다 주문 전용 상태 이력에 남긴다. (값은 주문 도메인에서 확정)'],
-  ['`DISCOUNT_ALLOCATION_AMT`', '한 할인 출처(쿠폰, 적립금, 등급 할인 등)의 금액을 이 주문 상품에 나눠 배분한 금액. 부분 반품 때 돌려줄 할인·적립금 계산의 기준이 된다. 끝수 처리 규칙은 주문 도메인에서 정한다. 예: 15000'],
-  ['`CREATED_BY_TYPE_CD` / `CREATED_BY`', '행을 처음 INSERT한 주체의 유형과 식별자. 예: `MEMBER` / `1048576`, `BATCH` / `PII_RETENTION_EXPIRED_PURGE`, `EXTERNAL` / PG 업체 코드']])
-h += ul(['설명이 길어 `COMMENT` 4,000바이트를 넘는 컬럼은 코드값 목록을 공통코드나 정의서 참조로 바꿔 줄입니다.'])
+  ['`ORDER_ITEM_STATUS_CD`', '주문 상품 1건의 현재 처리 상태. 부분 취소·반품·교환을 상품 단위로 관리하려고 주문 헤더 상태와 따로 둔다. 값 목록은 `SYS_CODE`에 두고 CHECK로 제한한다. 상태가 바뀔 때마다 주문 상품 상태 이력에 남긴다.'],
+  ['`ITEM_GRADE_DISCOUNT_AMT`', '회원 등급 할인 가운데 이 주문 상품에 배분한 금액. 할인 출처(쿠폰, 적립금, 등급 할인 등)마다 칸이 하나씩 있고, 부분 반품 때 돌려줄 금액을 계산하는 기준이 된다. 예: 15000'],
+  ['`CREATED_BY_TYPE_CD` / `CREATED_BY`', '행을 처음 INSERT한 주체의 유형과 식별자. 예: `MEMBER` / `1048576`, `BATCH` / `MBR_PII_PURGE`, `EXTERNAL` / PG 업체 코드']])
+h += ul(['설명이 길어 `COMMENT` 1,024자를 넘는 컬럼은 코드값 목록을 공통코드나 정의서 참조로 바꿔 줄입니다.'])
 # 4
 h += '<h3>4. 속성값과 관련 테이블</h3><p>정해진 값 중 하나를 고르는 컬럼(상태, 유형, 사유, 컬러, 소재 등)은 들어갈 수 있는 값을 정의서에 함께 적고, 그 값을 담는 테이블을 둡니다.</p>'
 h += table(['코드', '한글명', '영문명', '설명', '정렬'], [['`MEMBER`', '회원', 'Member', '로그인한 회원 본인', '1'], ['`ADMIN`', '관리자', 'Administrator', '내부 관리자 (대리 작업 포함)', '2']])
@@ -165,12 +197,12 @@ h += ul(['값 목록은 문서 끝이 아니라 코드 컬럼 바로 아래에 �
 h += '<h3>5. 테이블 최소화</h3><p>테이블 수를 늘리기보다 관련 업무를 담은 컬럼을 늘리는 방향으로 설계합니다. 아래 경우에만 테이블을 따로 둡니다.</p>'
 h += '<ol><li>한 행에 같은 종류의 데이터가 여러 개 달리는 경우 (1:N)</li><li>다대다 관계인 경우</li><li>거래나 원장이라 행이 계속 쌓이는 경우</li></ol>'
 h += ul(['1:1 관계, 횟수가 정해진 정보, 작은 마스터는 컬럼이나 `SYS_CODE`로 흡수합니다.',
-         '범용 테이블은 `SYS_STATUS_HIST`(대량 도메인 외 상태 이력), `SYS_PII_ARCHIVE`(개인정보 분리 보관), `SYS_RESERVED_KEY`(재사용 금지 값)만 둡니다. 대상별 FK 컬럼을 두고 정확히 하나만 채우도록 CHECK를 겁니다.',
+         '범용 테이블은 `SYS_STATUS_HIST`(대량 도메인 외 상태 이력), `SYS_PII_ARCHIVE`(개인정보 분리 보관), `SYS_RETIRED_KEY`(재사용 금지 값)만 둡니다. 대상별 FK 컬럼을 두고 정확히 하나만 채우도록 CHECK를 겁니다.',
          '파일·이미지, 감사 로그, 외부 연동 로그는 범용 통합 대신 도메인·용도별 테이블로 둡니다 (선행 결정 6번).',
          '**예외:** 외부 업체 마스터 테이블 (13-6, 사용자 결정). 가입 유입 경로 `MBR_JOIN_ATTRIBUTION` (회원과 1:1, 가입 때 한 번 쓰고 분석에만 읽는 값, 2026-11-23 컬럼 검토 C-20). 회원 자격·실적 `MBR_MEMBER_ELIGIBILITY`·회원 개인 설정 `MBR_MEMBER_SETTING` (회원과 1:1, 고치는 주체별로 회원 테이블을 나눔, 2026-11-30 컬럼 검토 C-168 C). '
          '회원 상세 `MBR_MEMBER_DETAIL` (회원과 1:1, 연락처·프로필·로그인 기록, 2026-12-02 컬럼 검토 C-188 B). 상품 스타일 상세 콘텐츠 `PRD_STYLE_CONTENT` (스타일과 1:1, 2026-11-30 상품 컬럼 검토 PC-93 A). 상품 스타일 판매 상세 `PRD_STYLE_SALE_DETAIL` (스타일과 1:1, 2026-12-05 상품 컬럼 검토 PC-294 A, 판매 조건·판매 캐시). 주문 상세 `ORD_ORDER_DETAIL`·주문 부가 정보 `ORD_ORDER_SUPPLEMENT` (주문과 1:1, 2026-12-01 주문 컬럼 검토 OC-130 B). '
          '회원 주문 상세 `ORD_MEMBER_ORDER_DETAIL`·비회원 주문 상세 `ORD_GUEST_ORDER_DETAIL` (주문과 1:1, 주문의 `GUEST_ORDER_YN`으로 한쪽에만 행, 2026-12-01 주문 컬럼 검토 OC-228 C). 주문 상품 상세 `ORD_ORDER_ITEM_DETAIL` (주문 상품과 1:1, 2026-12-01 주문 컬럼 검토 OC-231 A). '
-         '결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B), 결제 처리 정보 `PAY_PAYMENT_PROCESSING` (결제와 1:1, 2026-12-02 결제 컬럼 검토 PYC-109 B), 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` (결제 취소와 1:1, 2026-12-02 결제 컬럼 검토 PYC-122 A).'
+         '결제 수단 상세 `PAY_PAYMENT_METHOD_DETAIL`·결제 부가 정보 `PAY_PAYMENT_SUPPLEMENT` (결제와 1:1, 2026-12-01 결제 컬럼 검토 PYC-87 B), 결제 처리 정보 `PAY_PAYMENT_PROCESSING` (결제와 1:1, 2026-12-02 결제 컬럼 검토 PYC-109 B), 결제 취소 상세 `PAY_PAYMENT_REFUND_DETAIL` (결제 취소와 1:1, 2026-12-02 결제 컬럼 검토 PYC-122 A).'
          ' 클레임 정산 상세 `CLM_CLAIM_SETTLEMENT` (클레임과 1:1, 2026-12-06 클레임 컬럼 검토 CL-41 A).'
          ' 협력사 상세 `SCM_SUPPLIER` (외부 업체와 1:1, 2026-12-12 생산·소싱 WC-202 A).',
          '**코드 대신 테이블로 나눈 사례:** 배송 회수 테이블 8개 `DLV_PICKUP_REQUEST`, `DLV_PICKUP_REQUEST_ITEM`, `DLV_PICKUP`, `DLV_PICKUP_WAYBILL`, `DLV_PICKUP_WAYBILL_ITEM`, `DLV_PICKUP_TRACKING_EVENT`, `DLV_PICKUP_WAYBILL_ACCIDENT`, `DLV_PICKUP_STATUS_HIST` (모두 2차, 2026-12-03 배송 컬럼 검토 DC-96 C). '

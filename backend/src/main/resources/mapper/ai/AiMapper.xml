@@ -46,7 +46,7 @@
     </update>
 
     <select id="findOpenConversation" resultType="com.shop.ai.run.AiRows$Conversation">
-        SELECT AI_CONVERSATION_ID, CONVERSATION_NO
+        SELECT AI_CONVERSATION_ID, CONVERSATION_NO, EXPIRES_AT
           FROM SYS_AI_CONVERSATION r
          WHERE CONVERSATION_NO = #{no} AND AI_AGENT_CD = #{agentCd} AND AI_CONVERSATION_STATUS_CD = 'OPEN' AND EXPIRES_AT &gt; #{now}
            AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>
@@ -66,7 +66,7 @@
     </update>
 
     <select id="findPreviousTurns" resultType="com.shop.ai.run.AiRows$Run">
-        SELECT QUESTION_ENC, ANSWER_ENC
+        SELECT AI_RUN_ID, RUN_NO, QUESTION_ENC, ANSWER_ENC
           FROM SYS_AI_RUN
          WHERE AI_CONVERSATION_ID = #{conversationId} AND AI_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_SUCCEEDED') AND ANSWER_ENC IS NOT NULL
          ORDER BY AI_RUN_ID DESC LIMIT #{limit}
@@ -144,7 +144,7 @@
           FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
     </insert>
 
-    <select id="findChildren" resultType="com.shop.ai.run.AiRows$Run">SELECT AI_RUN_ID, RUN_NO, CHILD_SN, AI_RUN_STATUS_CD, ENDED_AT FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} ORDER BY CHILD_SN</select>
+    <select id="findChildren" resultType="com.shop.ai.run.AiRows$Run">SELECT AI_RUN_ID, RUN_NO, CHILD_SN, AI_RUN_STATUS_CD, FAILURE_REASON_CD, ENDED_AT FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} ORDER BY CHILD_SN</select>
 
     <select id="findOpenTestRuns" resultType="com.shop.ai.run.AiRows$Run">
         SELECT AI_RUN_ID, ADMIN_USER_ID, STARTED_AT, CANCEL_REQUESTED_AT FROM SYS_AI_RUN WHERE AI_BUDGET_TYPE_CD = 'TEST' AND CHILD_SN = 0 AND AI_RUN_STATUS_CD = 'RUNNING' ORDER BY AI_RUN_ID
@@ -285,24 +285,59 @@
         UPDATE SYS_AI_TOOL_CALL SET EVIDENCE_JSON = #{evidenceJson}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE AI_RUN_ID = #{aiRunId} AND CALL_SN = #{callSn}
     </update>
 
-    <select id="findActiveOfMember" resultType="long">
-        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE MEMBER_ID = #{memberId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') ORDER BY AI_RUN_ID
+    <!-- 여기부터 탈퇴 확정 (IM-1026). 탈퇴한 회원으로 다시 이어지지 않게: 행위자 칸의 회원 번호는 'WITHDRAWN'으로, 탈퇴 시각과 같은 값은 어느 칸에도 넣지 않는다.
+         끝난 일시는 그 행의 만료 일시, 비운 일시는 그날 0시(day), 수정 일시는 전 값 그대로. 그래서 감사 칸을 채우는 행 객체를 받지 않는다 -->
+    <!-- 자식(번호가 더 큼) → 부모 순으로 잠근다 -->
+    <select id="lockOfMember" resultType="com.shop.ai.run.AiRows$Run">
+        SELECT AI_RUN_ID, AI_RUN_STATUS_CD, EXPIRES_AT FROM SYS_AI_RUN WHERE MEMBER_ID = #{memberId} ORDER BY AI_RUN_ID DESC FOR UPDATE
+    </select>
+
+    <update id="revokeModelCalls">
+        UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'INTERRUPTED', RESPONDED_AT = #{at} WHERE AI_RUN_ID = #{aiRunId} AND MODEL_CALL_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <update id="revokeToolCalls">
+        UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'INTERRUPTED', ENDED_AT = #{at} WHERE AI_RUN_ID = #{aiRunId} AND TOOL_CALL_STATUS_CD = 'RUNNING'
+    </update>
+
+    <select id="findReads" resultType="com.shop.ai.run.AiRows$Read">
+        SELECT DISTINCT t.TOOL_CD, t.MENU_CD, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS APPLIED_SCOPE_JSON FROM SYS_AI_TOOL_CALL t
+         WHERE t.TOOL_CALL_STATUS_CD = 'SUCCEEDED' AND (t.AI_RUN_ID = #{runId} OR t.AI_RUN_ID IN (SELECT c.AI_RUN_ID FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = #{runId}))
+    </select>
+
+    <select id="findReviewed" resultType="com.shop.ai.run.AiRows$Reviewed">
+        SELECT s.BRAND_ID, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) AS CHILD_CNT
+          FROM SYS_AI_RUN r LEFT JOIN PRD_STYLE s ON r.TARGET_TABLE_NM = 'PRD_STYLE' AND s.STYLE_ID = r.TARGET_ROW_ID WHERE r.AI_RUN_ID = #{runId}
     </select>
 
     <update id="revokeRun">
-        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SUBJECT_REVOKED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
-               ACTUAL_COST_AMT = <include refid="cost"/>, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SUBJECT_REVOKED', ENDED_AT = #{at}, PROGRESS_STEP_CD = NULL, ACTUAL_COST_AMT = <include refid="cost"/>
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </update>
 
+    <!-- 호출에는 회원 칸이 없어 실행의 회원 칸을 비우기 전에 먼저 -->
+    <update id="unlinkModelCalls">
+        UPDATE SYS_AI_MODEL_CALL c JOIN SYS_AI_RUN r ON r.AI_RUN_ID = c.AI_RUN_ID
+           SET c.CREATED_BY = CASE WHEN c.CREATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE c.CREATED_BY END, c.UPDATED_BY = CASE WHEN c.UPDATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE c.UPDATED_BY END
+         WHERE r.MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="unlinkToolCalls">
+        UPDATE SYS_AI_TOOL_CALL c JOIN SYS_AI_RUN r ON r.AI_RUN_ID = c.AI_RUN_ID
+           SET c.CREATED_BY = CASE WHEN c.CREATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE c.CREATED_BY END, c.UPDATED_BY = CASE WHEN c.UPDATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE c.UPDATED_BY END
+         WHERE r.MEMBER_ID = #{memberId}
+    </update>
+
     <update id="unlinkRuns">
-        UPDATE SYS_AI_RUN SET MEMBER_ID = NULL, QUESTION_ENC = NULL, ANSWER_ENC = NULL, REQUEST_CONTENT_HASH = NULL, HASH_KEY_VER = NULL, PII_PURGED_AT = COALESCE(PII_PURGED_AT, #{endedAt}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        UPDATE SYS_AI_RUN SET MEMBER_ID = NULL, QUESTION_ENC = NULL, ANSWER_ENC = NULL, REQUEST_CONTENT_HASH = NULL, HASH_KEY_VER = NULL, PII_PURGED_AT = COALESCE(PII_PURGED_AT, #{day}),
+               CREATED_BY = CASE WHEN CREATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE CREATED_BY END, UPDATED_BY = CASE WHEN UPDATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE UPDATED_BY END
          WHERE MEMBER_ID = #{memberId}
     </update>
 
     <update id="unlinkConversations">
         UPDATE SYS_AI_CONVERSATION SET CLOSE_REASON_CD = CASE WHEN AI_CONVERSATION_STATUS_CD = 'OPEN' THEN 'MEMBER_WITHDRAWN' ELSE CLOSE_REASON_CD END,
-               CLOSED_AT = COALESCE(CLOSED_AT, #{startedAt}), AI_CONVERSATION_STATUS_CD = 'CLOSED', MEMBER_ID = NULL, MEMBER_UNLINKED_AT = #{startedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+               CLOSED_AT = COALESCE(CLOSED_AT, EXPIRES_AT), AI_CONVERSATION_STATUS_CD = 'CLOSED', MEMBER_ID = NULL, MEMBER_UNLINKED_AT = #{day},
+               CREATED_BY = CASE WHEN CREATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE CREATED_BY END, UPDATED_BY = CASE WHEN UPDATED_BY_TYPE_CD = 'MEMBER' THEN 'WITHDRAWN' ELSE UPDATED_BY END
          WHERE MEMBER_ID = #{memberId}
     </update>
 

@@ -126,7 +126,7 @@ CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd',
 NV = LC - C0 + 1
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
- ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사). `SCOPE_TYPE`·`REVOKE_REASON`은 두 테이블이 함께 쓴다(같은 이름 컬럼).'),
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사). `ADMIN_SCOPE_TYPE`·`REVOCATION_REASON`은 두 테이블이 함께 쓴다(같은 이름 컬럼).'),
  ('권한 동작 ATTR1', '`PERMISSION_ACTION`의 `ATTR1`은 개인정보 권한 여부(Y/N)다: 다운로드·개인정보 마스킹 해제만 Y (AD-9 A). 자료 내려받기 `EXPORT`(통계 ST-38 B, 늦은 블록 번호)는 N. 점검 때 개인정보 권한 보유자를 뽑는 데 쓴다. 값 설명 끝에 적었다.'),
  ('개인정보 보유 사유 값', '관리자 퇴사 값 `ADMIN_RETIRED` 1개는 회원 그룹 `PII_RETENTION_REASON`(1007)에 더하는 값으로 관리자 블록에서 번호를 받았다 (결제와 같은 방식). 회원 공통코드 문서의 그룹 설명에 관리자 컬럼을 더해야 한다 (회원 도메인을 다시 열 때).'),
  ('정책값', f'관리자 정책 그룹 `ADMIN_POLICY` 값 {NPV}개 중 [미정]은 {NPU}개다. 구현 설정값으로 [예]였던 값은 공통코드 CM-51 A로 확정했다 (CM-40 A).'),
