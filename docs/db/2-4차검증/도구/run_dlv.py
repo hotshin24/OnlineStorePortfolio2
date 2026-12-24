@@ -64,7 +64,7 @@ def main():
         _o, e = m.run(rows, force=True)
         if e: sys.exit(f'시험 무효: 테스트 데이터 오류 {len(e)} {e[0]}')
         print(f'① 1차 준비 {time.time() - t0:.0f}초')
-        # 문: 부모 없는 값이 있으면 V50이 표를 만들기 전에 멈춰야 한다 (1번이 2번에 부탁). 문이 없으면 반만 들어가므로 해 보지 않는다
+        # 문: 부모 없는 값이 있으면 V50이 표를 만들기 전에 멈춰야 한다 (V50의 NEXT_FK_PRECHECK). 문이 없으면 반만 들어가므로 해 보지 않는다
         gate = open(new[0], encoding='utf-8').read(); gate = gate[:gate.index('CREATE TABLE ')]
         if 'SIGNAL' in gate or 'PREPARE' in gate or 'CALL ' in gate:
             b = (shape(m), cons(m)); _o, e = m.run(open(new[0], encoding='utf-8').read()); a = (shape(m), cons(m))
@@ -76,6 +76,12 @@ def main():
             if k:
                 print(f'② [주의] {t}.{",".join(cs)}: 부모 표 {p}가 없던 때의 값 {k}행. 그대로 두면 새 FK가 걸리지 않는다. 이 시험 DB에서만 비우고 계속한다')
                 m.run(f"UPDATE {t} SET {', '.join(c + ' = NULL' for c in cs)};")
+        for t, cs, p in fks if 'SIGNAL' in gate else []:       # 여섯 칸을 하나씩: 한 행에만 값을 넣고 문 부분만 돌린다
+            c = cs[0]; _o, e = m.run(f'UPDATE {t} SET {c} = 1 LIMIT 1;')
+            k = int(m.run(f'SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL;')[0])
+            if e or not k: print(f'② 문 {t}.{c}: 미검증 (값을 넣지 못함: {e[:1] or "행 없음"})'); continue
+            _o, e = m.run(gate); hit = bool(e) and f'{t}.{c}' in e[0]; bad += not hit
+            print(f'② 문 {t}.{c}: {"멈춤" if hit else "실패 " + str(e[:1])}'); m.run(f'UPDATE {t} SET {c} = NULL;')
         s0, c0 = shape(m), cons(m); p0 = photo(m, s0); g0 = {t: lines(m, t, s0[t]) for t in GROW}
         for f in new:
             t = time.time(); _o, e = m.run(open(f, encoding='utf-8').read()); print(f'④ {os.path.basename(f)}: 오류 {len(e)}, {time.time() - t:.1f}초', *e[:3]); bad += bool(e)
