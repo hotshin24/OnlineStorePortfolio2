@@ -152,6 +152,13 @@ def load():
     return recs
 
 
+def plain(h):
+    """사용자에게 묻지 않은 결함 수정: 빈 선택지 표와 "추천 없음", "추천과 다른 선택이다"를 뺀다"""
+    h, n = re.subn(r'<table><tr><th[^>]*>선택지</th>.*?</table><div><b>추천 없음\.</b></div>', '', h, flags=re.S)
+    assert n == 1
+    return h.replace('<p><b>추천과 다른 선택이다.</b></p>', '')
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     for c in load():
@@ -161,7 +168,7 @@ def main(out):
         body = (f'<h1>구현 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
                 '굵은 기호가 추천안, 파란 행이 고른 안이다. 2026-12-05 사용자 답 "a"(IM-9 A)로 대화 원문을 옮겨 적었다(대화의 제목 줄은 굵은 글씨로).</div>'
-                + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + one(c))
+                + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + (one(c) if c[5] else plain(one(c))))
         pad = re.sub(r'-(\d)$', r'-0\1', no)
         n = f"구현결정_{pad}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(
