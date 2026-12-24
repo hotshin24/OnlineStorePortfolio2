@@ -118,7 +118,7 @@ class AiFollowUpDbTest {
     }
 
     private AiSubject.Member member(long id) {
-        List<Long> d = jdbc.queryForList("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=? AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REVOKED_AT IS NULL ORDER BY 1 DESC LIMIT 1", Long.class, id);
+        List<Long> d = jdbc.queryForList("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=? AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL ORDER BY 1 DESC LIMIT 1", Long.class, id);
         return new AiSubject.Member(id, d.isEmpty() ? 0 : d.getFirst());
     }
 

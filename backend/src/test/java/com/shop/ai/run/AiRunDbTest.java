@@ -520,12 +520,12 @@ class AiRunDbTest {
         for (int i = 0; i < 3; i++) model.thenText(REVIEW, ONE_POINT);
         String no = no(review(me, "key-ra-1", COAT));
         done(me, no);
-        long brand = jdbc.queryForObject("SELECT BRAND_ID FROM PRD_STYLE WHERE STYLE_NO=?", Long.class, COAT), another = jdbc.queryForObject("SELECT MIN(b.BRAND_ID) FROM PRD_BRAND b JOIN PRD_BRAND s ON s.BRAND_ID=? WHERE b.BRAND_ID NOT IN (s.BRAND_ID, IFNULL(s.PARENT_BRAND_ID, 0)) AND IFNULL(b.PARENT_BRAND_ID, 0) <> s.BRAND_ID", Long.class, brand);
+        long brand = jdbc.queryForObject("SELECT BRAND_ID FROM PRD_STYLE WHERE STYLE_NO=?", Long.class, COAT), another = jdbc.queryForObject("SELECT MIN(BRAND_ID) FROM PRD_BRAND WHERE PARENT_BRAND_ID=?", Long.class, brand);
         assertThat(seen(me, no)).isTrue();
         duty(id, "SUPER_ADMIN", -1, brand);
         assertThat(seen(me, no)).as("그 브랜드").isTrue();
         duty(id, "SUPER_ADMIN", -1, another);
-        assertThat(seen(me, no)).as("다른 브랜드").isFalse();
+        assertThat(seen(me, no)).as("그 브랜드의 라인만 맡으면 상위 브랜드 상품은 안 보인다").isFalse();
         duty(id, "SUPER_ADMIN", -1, brand);
         jdbc.update("UPDATE SYS_AI_RUN SET TARGET_TABLE_NM=NULL, TARGET_ROW_ID=NULL WHERE RUN_NO=?", no);
         assertThat(seen(me, no)).as("상품 기록이 없음").isFalse();
