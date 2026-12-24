@@ -47,23 +47,32 @@ class PickupItemTallyTest {
         Box failed = new Box(false, 1, null, 0, 0, 0, 0, false);
         Result r = tally(3, 0, true, false, List.of(counted(2, 2, 0, 0, 0), failed));
         assertThat(r.state()).isEqualTo(State.EXCEPTION);
-        assertThat(r.bookableQty(3, 0)).isEqualTo(1);
+        assertThat(r.openQty(3, 0)).isEqualTo(1);
         assertThat(tally(3, 0, true, false, List.of(failed)).state()).isEqualTo(State.COLLECTING);
         assertThat(tally(3, 1, true, false, List.of(counted(2, 2, 0, 0, 0), failed)).state()).isEqualTo(State.COMPLETED);   // 남은 1벌 취소
     }
 
-    /** 확정 설계의 빈 곳 (23번 D23-1, 답 대기). 기대는 2벌 도착으로 완료지만 완료 조건이 "취소 + 접수 = 요청"(10-9)이라 끝낼 수 없다. 답이 오면 이 시험을 바꾼다 */
     @Test
-    @DisplayName("[답 대기] 한 박스에 2벌이 다 들어 있고 다른 박스는 회수 실패: 지금 규칙으로는 예외 확인 중에 머문다")
+    @DisplayName("DC-268 A: 한 박스에 2벌이 다 들어 있으면 다른 박스가 회수 실패여도 도착 2로 완료, 더 접수하거나 취소할 것이 없다")
     void allArrivedInOneBoxWhileOtherFailed() {
         List<Box> boxes = List.of(counted(1, 2, 0, 0, 0), new Box(false, 1, null, 0, 0, 0, 0, false));
         Result r = tally(2, 0, true, false, boxes);
-        assertThat(r.arrivedQty()).isEqualTo(2);
-        assertThat(r.excessQty()).isZero();
-        assertThat(r.state()).isEqualTo(State.EXCEPTION);
-        Result canceledOne = tally(2, 1, true, true, boxes);   // 1벌을 취소하면 끝나지만 1벌만 인정된다
-        assertThat(canceledOne.state()).isEqualTo(State.COMPLETED);
-        assertThat(canceledOne.arrivedQty()).isEqualTo(1);
+        assertThat(r).isEqualTo(new Result(State.COMPLETED, 1, 2, 0, 0, 0, 0));
+        assertThat(r.openQty(2, 0)).isZero();
+        // 다른 박스가 아직 오는 중이면 끝내지 않는다
+        assertThat(tally(2, 0, true, false, List.of(counted(1, 2, 0, 0, 0), notCounted(1))).state()).isEqualTo(State.COLLECTING);
+    }
+
+    @Test
+    @DisplayName("DC-268 A: 접수하지 않은 1벌이 고객에게 있으면 원인을 어떻게 나눠도 완료되지 않는다")
+    void unbookedStaysOpen() {
+        for (Box empty : List.of(counted(1, 0, 0, 0, 1), counted(1, 0, 0, 1, 0), counted(1, 0, 1, 0, 0))) {
+            Result r = tally(3, 0, true, true, List.of(empty, counted(1, 2, 0, 0, 0)));
+            assertThat(r.state()).isEqualTo(State.EXCEPTION);
+            assertThat(r.arrivedQty()).isEqualTo(2);
+            assertThat(r.openQty(3, 0)).isEqualTo(1);
+        }
+        assertThat(tally(3, 1, true, false, List.of(counted(1, 0, 0, 0, 1), counted(1, 2, 0, 0, 0))).state()).isEqualTo(State.COMPLETED);   // 남은 1벌 취소
     }
 
     @Test
@@ -97,6 +106,8 @@ class PickupItemTallyTest {
                         if (r.excessQty() > 0) assertThat(cancel + r.arrivedQty()).isEqualTo(req);
                         if (r.state() != State.COMPLETED) continue;
                         completed++;
+                        assertThat(cancel).isLessThan(req);
+                        assertThat(r.notArrivedQty() == 0 || cancel + r.bookedQty() == req).isTrue();   // DB CHECK와 같은 조건
                         assertThat(cancel + r.arrivedQty() + r.notArrivedQty()).isEqualTo(req);
                         assertThat(r.courierLostQty()).isLessThanOrEqualTo(r.notArrivedQty());
                     }

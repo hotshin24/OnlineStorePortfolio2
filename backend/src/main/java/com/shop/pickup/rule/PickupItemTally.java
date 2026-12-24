@@ -3,7 +3,7 @@ package com.shop.pickup.rule;
 import java.util.List;
 
 /**
- * 회수 요청 상품 한 줄의 수량을 박스 줄에서 다시 합산한다 (배송 DC-244 A~DC-250 A, 확정설계_배송.md 6·7·10·12장).
+ * 회수 요청 상품 한 줄의 수량을 박스 줄에서 다시 합산한다 (배송 DC-244 A~DC-250 A, DC-268 A, 확정설계_배송.md 6·7·10·12장).
  * 요청 상품 행을 먼저 잠그고 박스 줄을 다시 읽은 값으로 불러야 한다. 잠그지 않으면 두 박스를 동시에 셀 때 합계가 틀린다(검증기록 12장).
  */
 public final class PickupItemTally {
@@ -31,15 +31,19 @@ public final class PickupItemTally {
     }
 
     public record Result(State state, int bookedQty, int arrivedQty, int notArrivedQty, int excessQty, int courierLostQty, int courierDamagedQty) {
-        /** 새로 접수할 수 있는 수량 = 요청 − 취소 − 접수 */
-        public int bookableQty(int requestedQty, int canceledQty) {
-            return requestedQty - canceledQty - bookedQty;
+        /** 새로 접수하거나 취소할 수 있는 수량. 이미 도착한 상품은 다시 접수하지도 취소하지도 못한다 (DC-268 A) */
+        public int openQty(int requestedQty, int canceledQty) {
+            int need = requestedQty - canceledQty;
+            return Math.min(need - bookedQty, need - arrivedQty);
         }
     }
 
     private PickupItemTally() {}
 
     /**
+     * 완료: 모든 박스를 세고 차이를 나눴고, 요청한 수량이 다 왔거나 남은 수량이 모두 접수된 것이어야 한다 (DC-268 A).
+     * 접수하지 않은 상품은 아직 고객에게 있을 수 있어 미도착으로 끝내지 않는다. 박스가 회수 실패나 송장 취소가 될 때도 다시 부른다.
+     *
      * @param started       한 번이라도 접수했는지 (접수 대기로 되돌아가지 않는다, 12장)
      * @param excessHandled 초과 도착 상품을 반송이나 새 반품으로 처리했는지 (DC-249 A)
      */
@@ -64,7 +68,7 @@ public final class PickupItemTally {
             state = started ? State.COLLECTING : State.WAITING;
         } else if (live.stream().anyMatch(b -> b.countedQty() == null)) {
             state = State.COLLECTING;
-        } else if (booked == need && live.stream().allMatch(Box::resolved) && lost + notPacked == need - arrived && (excess == 0 || excessHandled)) {
+        } else if ((arrived == need || booked == need) && live.stream().allMatch(Box::resolved) && lost + notPacked == need - arrived && (excess == 0 || excessHandled)) {
             state = State.COMPLETED;
             notArrived = need - arrived;
         } else {
