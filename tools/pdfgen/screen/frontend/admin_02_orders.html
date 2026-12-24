@@ -38,6 +38,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │                    주문번호 · 회원번호 · 주문자 휴대폰 · 수령인 휴대폰
 │   label.field × 3  주문 상태 ▾ 12 · 판매 채널 ▾ · 공급 기한 ▾ 오늘/1~3영업일
 │   label.check × 2  보류 중만 · 비회원만              (IM-555 A)
+│   label.check × 2  재판매 의심만 (관리자 25 IM-890 A) · 테스트 계정 주문 빼기 (관리자 28)
 │   button.search &quot;검색&quot; (사유 없으면 막음) · button.reset &quot;초기화&quot;
 ├─ p.count &quot;목록 n건&quot; + 조회 조건 원문
 ├─ table (새 공용 Table.module.css, fixed + colgroup)
@@ -62,6 +63,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 ├─ section 주문 상품 (⑤⑥): 번호 · 상품·컬러/사이즈·SKU · 수량 · 결제 분담
 │    · 상태 · 취소·반품 · 공급 기한(yyyy-MM-dd) · 출고·배송
 │    · [반품 확인] (DLV_SHIPMENT WRITE, 배송 완료·구매 확정, 남은 수량)
+├─ ReturnRequestsSection  고객의 반품 신청과 상태 · [대리 신청]  (관리자 35, CL-114 A)
 ├─ div.grid
 │  ├─ section.card 주문자·배송지 (⑩⑪): 가린 값 / 가림 해제한 원문
 │  │    탈퇴 회원 주문: "분리 보관 중 (파기 예정 …)" · 가림 해제는 최고 관리자만 (IM-864 B)

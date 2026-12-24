@@ -6,7 +6,7 @@
 # 컬럼 없는 그룹: 데이터 변경 대상 DATA_CHANGE_TARGET과 기록 방식 DATA_CHANGE_RECORD_MODE(SY-6 A), 시스템 정책 SYSTEM_POLICY(CM-15 A 형식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, LATE_VALS12, DCT_LATE7, DCT_LATE8, DCT_LATE9, DCT_LATE10, DCT_LATE11, DCT_LATE12
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, REUSE, GROUP_NAME, DATA_CHANGE_TARGET, DATA_CHANGE_RECORD_MODE, LATE_VALS, RETIRED_VALS, DCT_LATE, LATE_VALS2, DCT_LATE3, LATE_VALS3, DCT_LATE4, LATE_VALS5, DCT_LATE5, LATE_VALS6, DCT_LATE6, LATE_VALS7, LATE_VALS8, LATE_VALS9, LATE_VALS10, LATE_VALS11, LATE_VALS12, LATE_VALS13, DCT_LATE7, DCT_LATE8, DCT_LATE9, DCT_LATE10, DCT_LATE11, DCT_LATE12
 OUT = sys.argv[1]
 J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[2:11]]
 MBR = J[0]
@@ -75,7 +75,7 @@ GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12: continue
+        if (x[0], v[0]) in LATE_VALS or (x[0], v[0]) in LATE_VALS2 or (x[0], v[0]) in LATE_VALS3 or (x[0], v[0]) in LATE_VALS5 or (x[0], v[0]) in LATE_VALS6 or (x[0], v[0]) in LATE_VALS7 or (x[0], v[0]) in LATE_VALS8 or (x[0], v[0]) in LATE_VALS9 or (x[0], v[0]) in LATE_VALS10 or (x[0], v[0]) in LATE_VALS11 or (x[0], v[0]) in LATE_VALS12 + LATE_VALS13: continue
         CODEID[(x[0], v[0])] = c; c += 1
     c += len(RETIRED_VALS.get(x[0], []))  # 뺀 값의 번호는 다시 쓰지 않는다 (SY-39 B)
 GID['DATA_CHANGE_TARGET'] = g; g += 1
@@ -188,6 +188,11 @@ assert not any(L10_FIRST_C <= x <= L10_LAST_C for x in _other), f'다른 도메�
 _l10 = L10_FIRST_C
 for r in DCT[NDCT11:]: CODEID[('DATA_CHANGE_TARGET', r[0])] = _l10; _l10 += 1
 assert _l10 - 1 <= L10_LAST_C, '시스템 늦은 블록 10 값 자리를 넘음'
+# 늦은 블록 11 (2026-12-25 마케팅·전시 2차 확정): 회원 V10 블록(값 105230까지) 뒤 105231~105240. 상태 이력 대상 1개, 재사용 금지 유형 2개.
+assert not any(105231 <= x <= 105240 for x in _other), '다른 도메인 번호가 시스템 늦은 블록 11과 겹침'
+for _i, k in enumerate(LATE_VALS13):
+    assert k not in CODEID, k
+    CODEID[k] = 105231 + _i
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)
@@ -208,7 +213,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2) + len(LATE_VALS3) + len(LATE_VALS5) + len(LATE_VALS6) + len(LATE_VALS7) + len(LATE_VALS8) + len(LATE_VALS10) + len(LATE_VALS11) + len(LATE_VALS12) + len(LATE_VALS9); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
+NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2) + len(LATE_VALS3) + len(LATE_VALS5) + len(LATE_VALS6) + len(LATE_VALS7) + len(LATE_VALS8) + len(LATE_VALS10) + len(LATE_VALS11) + len(LATE_VALS12) + len(LATE_VALS13) + len(LATE_VALS9); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALIDATION_REASON`(생성기가 겹침을 검사).'),
  ('재사용 그룹', '판매 채널(1001)·운영체제(1002)는 회원 그룹 번호 그대로 쓴다. 앱 운영체제는 운영체제 값 중 iOS·Android만 CHECK로 허용한다. 분리 보관의 개인정보 보유 사유는 회원 그룹 1007(주문·결제·관리자 값 포함)을 그대로 쓰고 새 값을 더하지 않았다.'),
@@ -217,7 +222,7 @@ CONFIRM = [
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-69 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-81 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
@@ -288,3 +293,4 @@ _grp['DATA_CHANGE_TARGET'] = {'gid': GID['DATA_CHANGE_TARGET'], 'codes': {r[0]: 
 _grp['SYSTEM_POLICY'] = {'gid': GID['SYSTEM_POLICY'], 'codes': {r[0]: CODEID[('SYSTEM_POLICY', r[0])] for r in POLICY}}
 json.dump({'groups': _grp, 'col_codes': COLMAP}, open(os.path.join(OUT, 'code_ids_sys.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + 2, 'values', NV, 'dct', len(DCT), 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

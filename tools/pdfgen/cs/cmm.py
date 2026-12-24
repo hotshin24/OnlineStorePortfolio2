@@ -139,7 +139,7 @@ CONFIRM = [
  ('정책값', f'고객센터 정책 그룹 `INQUIRY_POLICY` 값 {NPV}개 중 [미정] {NPU}개 (CM-26 A). 첨부 크기 단위는 메가바이트 `MEGABYTE` (공통코드 CM-38 A).'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 고객센터 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · 고객센터 컬럼 검토 CL-43~CL-91 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · 고객센터 컬럼 검토 CL-43~CL-106 기준 · 테이블 구조는 공통코드 정의서(<code>SYS_CODE_GROUP</code>, <code>SYS_CODE</code>)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개(컬럼 없는 문의 유형 그룹 포함) + 고객센터 정책 그룹 1개 · 새 코드 값 {NV - NPV}개(주문 그룹에 더하는 <code>EMAIL</code> 1개 포함) + 정책값 {NPV}개 · 다른 도메인 그룹 재사용 4개(회원 3, 주문 1, 원래 번호)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -190,3 +190,4 @@ _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x
 _grp['INQUIRY_POLICY'] = {'gid': PGID, 'codes': {r[0]: CODEID[('INQUIRY_POLICY', r[0])] for r in POLICY}}
 json.dump({'groups': _grp, 'col_codes': COLMAP, 'added_values': {f'{c}:{v}': i for (c, v), i in ADDID.items()}}, open(os.path.join(OUT, 'code_ids_cs.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + 1, 'values', NV, 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

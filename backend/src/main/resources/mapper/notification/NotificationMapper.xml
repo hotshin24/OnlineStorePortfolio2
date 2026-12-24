@@ -74,7 +74,8 @@
 
     <update id="markSending">
         UPDATE SYS_NOTIFICATION_SEND
-           SET NOTIFICATION_SEND_STATUS_CD = 'SENDING', STATUS_CHANGED_AT = #{now}, LOCK_EXPIRES_AT = #{lockExpiresAt}, LOCK_OWNER_INSTANCE_NM = #{instance},
+           SET RETRY_CNT = RETRY_CNT + #{addRetry},
+               NOTIFICATION_SEND_STATUS_CD = 'SENDING', STATUS_CHANGED_AT = #{now}, LOCK_EXPIRES_AT = #{lockExpiresAt}, LOCK_OWNER_INSTANCE_NM = #{instance},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{now}
          WHERE NOTIFICATION_SEND_ID = #{id}
     </update>

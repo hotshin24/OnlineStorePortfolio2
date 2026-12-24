@@ -15,7 +15,11 @@ case "$C" in "${O:0:8}") ;; *) [ -d "$VC/src" ] && rm -rf "${VC:?}/src"; [ -d "$
 trap finish EXIT
 step up bash db.sh up "$C" || exit 1; cp "$VC"/src/frontend/e2e/.logs/demo*.log "$N/" 2>/dev/null || true; step envcheck bash db.sh envcheck || exit 1
 step stats_prep node stats_prep.mjs; sleep 15; bash db.sh save > "$N/save.log" 2>&1
-step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step finder_run bash finder_run.sh; step finder_truth python3 finder.py truth; step finder_hidden python3 finder.py truth --hidden; step blind python3 blind.py check; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
-if [ "$F" = front ]; then step front bash db.sh front && { step hidden node hidden_check.mjs MW26FWKN106 MW26FWKN118; n=$((RANDOM % 50 + 40)); for x in "P1 S13" "P5 S05" "P7 S06"; do set -- $x; step "대본_$2" node customer.mjs "r$n-$1-$2-1" --script "scripts/$2.json"; grep -q PASSED "$N/대본_$2.log" || say "대본_$2 판정" 틀림 "PASSED가 아님"; done; }; step vcflow node vcflow.mjs; fi
+if [ "$F" != short ]; then step batch_fail python3 batch_fail.py put; step toolcheck bash toolcheck.sh; step opscheck_fail python3 opscheck.py run "$N/ops_fail.json"; step batch_fail_drop python3 batch_fail.py drop; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step finder_run bash finder_run.sh; step finder_truth python3 finder.py truth; step finder_hidden python3 finder.py truth --hidden; step blind python3 blind.py check; step aiflow node aiflow.mjs; sleep 61; fi
+[ "$F" = short ] && sleep 61   # 관리자 로그인 번호는 60초에 한 번
+step crosscheck node crosscheck.mjs
+if [ "$F" = front ] || [ "$F" = short ]; then step front bash db.sh front && { step hidden node hidden_check.mjs MW26FWKN106 MW26FWKN118; n=; for i in $(seq -w 1 99); do ls -d "$VC/runs/r$i-"* >/dev/null 2>&1 || { n=$i; break; }; done; [ -n "$n" ] || say 대본 틀림 "빈 회차 번호가 없음"; for x in "P1 S13" "P5 S05" "P7 S06"; do set -- $x; step "대본_$2" node customer.mjs "r$n-$1-$2-1" --script "scripts/$2.json"; grep -q PASSED "$N/대본_$2.log" || say "대본_$2 판정" 틀림 "PASSED가 아님"; done; }; [ "$F" = short ] || step vcflow node vcflow.mjs; fi
+[ "$F" = short ] && exit 0   # short: 앞에서 돌지 않은 화면 API 비교와 대본만. 나머지는 이 커밋에서 보지 않은 것이다
 step normal env VC_BACKEND=http://127.0.0.1:8289 node "$H/../sec_env/normal.mjs" "$N/normal.json"
+step opscheck python3 opscheck.py run "$N/ops.json"
 step integrity python3 verify.py all "$N/integrity.json"

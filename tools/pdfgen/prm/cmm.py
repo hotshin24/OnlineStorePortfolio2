@@ -5,7 +5,7 @@
 # 프로모션 정책 그룹 PROMOTION_POLICY(CM-15 A~CM-17 A 형식)도 같은 블록에서 받는다.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY
+from data import T, CODES, TABLE_GROUPS, PHASE, PHASE_COL, CODE_PHASE, POLICY, CODES_BY_TABLE as CBT, GROUP_BY_TABLE as GBT, P2_NEW_NAMES, P2_RENAME
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -30,7 +30,7 @@ USES = {}
 for t in ORDER:
     for _g, cs in t['cols']:
       for c in cs:
-        if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
+        if c[0] in CODES and (t['t'], c[0]) not in GBT: USES.setdefault(c[0], []).append((t['t'], c))  # GBT: 이름은 같고 값 목록이 다른 칸 (쿠폰팩·구성의 중지 사유)
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 # 다른 도메인 그룹 재사용 (원래 번호): 결제 수단·카드사는 회원 그룹, 간편결제사는 결제 그룹 (PM-27 A)
 MBR_REUSE = {'CONDITION_PAYMENT_METHOD_CD': 'PAYMENT_METHOD', 'CONDITION_CARD_COMPANY_CD': 'CARD_COMPANY'}
@@ -41,11 +41,15 @@ GROUP_NAME = {'DISCOUNT_POLICY_TYPE_CD': 'DISCOUNT_POLICY_TYPE', 'BENEFIT_METHOD
               'APPROVAL_STATUS_CD': 'DISCOUNT_POLICY_APPROVAL_STATUS', 'STOP_REASON_CD': 'DISCOUNT_POLICY_STOP_REASON', 'TARGET_TYPE_CD': 'DISCOUNT_TARGET_TYPE',
               'INCLUSION_TYPE_CD': 'DISCOUNT_TARGET_INCLUSION', 'COUPON_STATUS_CD': 'MEMBER_COUPON_STATUS', 'ISSUE_ROUTE_CD': 'COUPON_ISSUE_ROUTE',
               'REVOKE_REASON_CD': 'COUPON_REVOKE_REASON', 'COUPON_EVENT_TYPE_CD': 'MEMBER_COUPON_EVENT'}
+# 2차 확정 12개 (PM-154~PM-186): 다른 도메인과 겹치기 쉬운 이름에 접두어를 붙인다
+GROUP_NAME.update({'APPROVAL_REQUEST_TYPE_CD': 'DISCOUNT_APPROVAL_REQUEST_TYPE', 'APPROVAL_TRIGGER_CD': 'DISCOUNT_APPROVAL_TRIGGER', 'REJECTION_REASON_CD': 'DISCOUNT_POLICY_REJECTION_REASON', 'EXCLUSION_REASON_CD': 'DISCOUNT_TARGET_EXCLUSION_REASON',
+                   'CHANGE_SOURCE_TYPE_CD': 'STAT_CHANGE_SOURCE_TYPE', 'PROCESS_STATUS_CD': 'STAT_CHANGE_PROCESS_STATUS', 'FAILURE_REASON_CD': 'STAT_CHANGE_FAILURE_REASON'})
+if P2_NEW_NAMES: GROUP_NAME = {P2_RENAME.get(k, k): v for k, v in GROUP_NAME.items()}
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in PAY_REUSE.items(): assert list(PAY[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
-def vph(col, code): return _PP.earliest([CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]) if col else DPH  # 값 차수는 기능 차수 (차수-8 A)
+def vph(col, code): return DPH if col and '.' in col else _PP.earliest([CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]) if col else DPH  # 값 차수는 기능 차수 (차수-8 A)
 DPH = '2차'  # 컬럼 없는 그룹·정책 그룹 차수
 
 G = []
@@ -58,6 +62,7 @@ for col in USES:
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
     cols = ', '.join(f'`{t}.{c[0]}`' for t, c in ucols)
     G.append((gc, col, ko, en, cols, ck, _PP.earliest(cphase(t, c[0]) for t, c in ucols), [(v[0], v[1], v[2], v[3], v[4]) for v in CODES[col]]))
+for (t, c), (gc, ko, en) in GBT.items(): G.append((gc, f'{t}.{c}', ko, en, f'`{t}.{c}`', 'Y', DPH, [(v[0], v[1], v[2], v[3], v[4]) for v in CBT[t, c]]))
 assert len({x[0] for x in G}) == len(G)
 _clash = {x[0] for x in G} & (set(MBR) | set(PRD) | set(DLV) | set(ORD) | set(PAY) | set(INV) | set(WMS) | set(CMMJ) | set(ADM) | set(SYSG) | set(BATG) | set(NTFG) | set(CLMG) | {'PROMOTION_POLICY'})
 assert not _clash, f'다른 도메인 그룹 이름과 겹침: {_clash} (GROUP_NAME에 다른 그룹 이름을 준다)'
@@ -68,25 +73,60 @@ MG = max(v['gid'] for v in ALL if v['gid'] < 1681); MC = max(x for v in ALL for 
 # 시작 번호 고정: 클레임 그룹(1661~1680) 다음, 회원 V8 블록 값 자리(103000) 다음.
 PRM_FIRST_G, PRM_FIRST_C = 1681, 103001
 PRM_LAST_G, PRM_LAST_C = 1700, 103140
+# 처음 번호를 받은 그룹과 값의 순서 (2026-12-06). 2차 재설계로 테이블 순서와 값이 바뀌어도 이 번호는 그대로이고, 뺀 값의 자리는 비워 둔다.
+PRM_FIRST = [
+ ('DISCOUNT_POLICY_TYPE', ['PRODUCT_COUPON', 'CART_COUPON', 'DELIVERY_FEE_COUPON', 'INSTANT_DISCOUNT', 'BUNDLE_DISCOUNT', 'PAYMENT_METHOD_DISCOUNT', 'FREEBIE', 'POINT_ACCRUAL']),
+ ('DISCOUNT_BENEFIT_METHOD', ['FIXED_AMOUNT', 'RATE', 'FREE_SHIPPING']),
+ ('COUPON_USAGE_PERIOD_METHOD', ['FIXED_END', 'DAYS_AFTER_ISSUE']),
+ ('COUPON_ISSUE_METHOD', ['AUTO', 'DOWNLOAD', 'CODE_ENTRY', 'ADMIN_GRANT']),
+ ('COUPON_MEMBER_LIMIT_PERIOD', ['ALL', 'YEAR', 'MONTH']),
+ ('POINT_ACCRUAL_TRIGGER', ['PURCHASE_CONFIRMED', 'REVIEW_WRITTEN', 'PHOTO_REVIEW_WRITTEN', 'JOIN']),
+ ('DISCOUNT_POLICY_APPROVAL_STATUS', ['PENDING', 'APPROVED', 'REJECTED']),
+ ('DISCOUNT_POLICY_STOP_REASON', ['PLANNED_END', 'INPUT_ERROR', 'BUDGET_EXCEEDED', 'OTHER']),
+ ('DISCOUNT_TARGET_TYPE', ['STYLE', 'CATEGORY', 'BRAND', 'SEASON', 'MEMBER_GRADE']),
+ ('DISCOUNT_TARGET_INCLUSION', ['INCLUDE', 'EXCLUDE']),
+ ('MEMBER_COUPON_STATUS', ['AVAILABLE', 'RESERVED', 'USED', 'EXPIRED', 'REVOKED']),
+ ('COUPON_ISSUE_ROUTE', ['JOIN', 'FIRST_PURCHASE', 'BIRTHDAY', 'GRADE_COUPON_PACK', 'DOWNLOAD', 'CODE_ENTRY', 'ADMIN_GRANT', 'CLAIM_COMPENSATION']),
+ ('COUPON_REVOKE_REASON', ['MERGE_LIMIT', 'POLICY_STOPPED', 'ADMIN_REVOKED']),
+ ('MEMBER_COUPON_EVENT', ['ISSUED', 'RESERVED', 'RESERVATION_RELEASED', 'USED', 'RESTORED', 'EXPIRED', 'REVOKED', 'MEMBER_MERGED']),
+]
+# 2차 확정 12개가 더한 그룹과 값 (2026-12-25): 배송 2차 블록(그룹 2020, 값 105080까지) 다음. 더할 때는 끝에 더한다.
+PRM_LATE_G, PRM_LATE_C, PRM_LATE_LAST_G, PRM_LATE_LAST_C = 2021, 105081, 2040, 105200
+PRM_LATE_GROUPS = ['CAMPAIGN_TYPE', 'CAMPAIGN_STATUS', 'DISCOUNT_TARGET_EXCLUSION_REASON', 'DISCOUNT_APPROVAL_REQUEST_TYPE', 'DISCOUNT_APPROVAL_TRIGGER', 'DISCOUNT_POLICY_REJECTION_REASON', 'DISCOUNT_COST_BASIS', 'BUDGET_EVENT_TYPE', 'BUDGET_EVENT_REASON',
+                   'STAT_CHANGE_SOURCE_TYPE', 'STAT_APPLY_METHOD', 'STAT_METRIC', 'STAT_CHANGE_PROCESS_STATUS', 'STAT_CHANGE_FAILURE_REASON', 'COUPON_PACK_TYPE', 'COUPON_PACK_STOP_REASON', 'COUPON_PACK_ITEM_STOP_REASON', 'COUPON_EVENT_REASON']
+PRM_LATE_VALS = [('DISCOUNT_POLICY_APPROVAL_STATUS', 'REVOKED'), ('DISCOUNT_TARGET_TYPE', 'STYLE_COLOR'), ('DISCOUNT_TARGET_TYPE', 'BUNDLE_GROUP')]
 g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
 GID, CODEID = {}, {}
-for x in G:
-    GID[x[0]] = g; g += 1
-    for v in x[7]:
-        CODEID[(x[0], v[0])] = c; c += 1
+_byg = {x[0]: x for x in G}
+for gc, vs in PRM_FIRST:
+    GID[gc] = g; g += 1
+    for v in vs:
+        if any(y[0] == v for y in _byg[gc][7]): CODEID[(gc, v)] = c
+        c += 1  # 뺀 값도 자리는 지킨다
 PGID = g; g += 1
 for r in POLICY:
     CODEID[('PROMOTION_POLICY', r[0])] = c; c += 1
 assert c - 1 <= PRM_LAST_C, f'프로모션 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
 assert g - 1 <= PRM_LAST_G, f'프로모션 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
 LG, LC = g - 1, c - 1
+g2, c2 = PRM_LATE_G, PRM_LATE_C
+for gc in PRM_LATE_GROUPS: GID[gc] = g2; g2 += 1
+for k in [(gc, v[0]) for gc in PRM_LATE_GROUPS for v in _byg[gc][7]] + PRM_LATE_VALS:
+    assert k not in CODEID and any(v[0] == k[1] for v in _byg[k[0]][7]), k
+    CODEID[k] = c2; c2 += 1
+assert g2 - 1 <= PRM_LATE_LAST_G and c2 - 1 <= PRM_LATE_LAST_C, (g2, c2)
+assert {x[0] for x in G} <= set(GID) and all((x[0], v[0]) in CODEID for x in G for v in x[7]), '번호를 받지 못한 그룹이나 값'
+assert not [1 for v in ALL if PRM_LATE_G <= v['gid'] <= PRM_LATE_LAST_G] and not [1 for v in ALL for x in v['codes'].values() if PRM_LATE_C <= x <= PRM_LATE_LAST_C], '프로모션 2차 블록이 겹침'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= PRM_LAST_G)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= PRM_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 프로모션 블록(그룹 {G0}~{PRM_LAST_G}, 값 {C0}~{PRM_LAST_C})과 겹침: 그룹 {_og}, 값 {_oc}'
 
-COLMAP = {}
-for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+COLMAP, COLMAP_T = {}, {}  # COLMAP_T: (테이블, 컬럼) → 값 번호, 같은 이름 칸과 다른 그룹을 쓰는 곳
+for x in G:
+    m = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+    if '.' in x[1]: COLMAP_T[tuple(x[1].split('.'))] = m
+    else: COLMAP[x[1]] = m
 for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR[gname]['codes'])
 for col, gname in PAY_REUSE.items(): COLMAP[col] = dict(PAY[gname]['codes'])
 for col, src in SAME.items(): COLMAP[col] = dict(COLMAP[src])
@@ -101,7 +141,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1
+NV = sum(len(x[7]) for x in G) + len(POLICY)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이고, 다른 도메인과 겹치기 쉬운 이름은 `DISCOUNT_`·`COUPON_`·`MEMBER_COUPON_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 13개 도메인 그룹 이름과 겹치지 않는지 검사).'),
@@ -156,5 +196,6 @@ body += '</table>'
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 프로모션 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
 _grp['PROMOTION_POLICY'] = {'gid': PGID, 'codes': {r[0]: CODEID[('PROMOTION_POLICY', r[0])] for r in POLICY}}
-json.dump({'groups': _grp, 'col_codes': COLMAP, 'added_values': {}}, open(os.path.join(OUT, 'code_ids_prm.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+json.dump({'groups': _grp, 'col_codes': COLMAP, 'added_values': {}, 'col_codes_by_table': {'.'.join(k): v for k, v in COLMAP_T.items()}}, open(os.path.join(OUT, 'code_ids_prm.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + 1, 'values', NV, 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

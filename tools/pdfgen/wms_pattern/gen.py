@@ -46,7 +46,7 @@ def main(out):
     n = sum(len(v) for v in D.values())
     used = {d for v in D.values() for r in v for d in r[3]}
     assert used == set(DEC), sorted(set(DEC) ^ used)
-    b = [S.head('창고 본 설계', len(AXES), '축', n, '패턴 검토·결정 2026-12-12 · 테이블 이름은 모두 후보 · 모두 2차', [
+    b = [S.head('창고 본 설계', len(AXES), '축', n, '패턴 검토·결정 2026-12-12 · 테이블 이름은 모두 후보 · 검토할 때는 모두 2차(지금은 4차)', [
         f'공급·정산 묶음의 창고 본 설계 패턴 {n}개({len(AXES)}개 축)다. 패턴 검토 원문과 결정 WC-129~WC-194를 패턴마다 실었다. 2-1·2-2와 5-1·5-4는 질문 하나로 물었다.',
         S.GUIDE,
         '각 축 머리의 패턴 비교 표와 "맞는 안"은 검토 단계 원문이고, 세부 패턴 아래 선택지 표·추천·결정은 결정 기록(WC-n)의 원문이다.',

@@ -4,6 +4,13 @@ import glob, os, re, shutil, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_next as N
 MIG = os.path.join(N.ROOT, 'db', 'migration'); fail = 0
+_ns = {}; exec(open(os.path.join(N.HERE, 'next', 'plan.py'), encoding='utf-8').read(), _ns)
+PLANNED = [tuple(c) for u in _ns['UNITS'] for c in u.get('changes', [])]
+# 시험은 1차 파일(V49까지)만 읽는다. next에 이미 있는 V50 이후와 같은 번호·표를 예로 쓰기 때문이다
+_d = tempfile.mkdtemp()
+for _f in glob.glob(os.path.join(MIG, 'V*__*.sql')):
+    if not os.path.basename(_f).startswith('._') and N.vno(_f) < 50: shutil.copy(_f, _d)
+MIG = _d
 
 
 def say(name, ok, more=''):
@@ -17,7 +24,9 @@ def run(edit, units):
     if edit:
         fn, a, b = edit; p = glob.glob(os.path.join(d, fn))[0]; s = open(p, encoding='utf-8').read()
         s2 = re.sub(a, b, s, count=1, flags=re.S | re.M); assert s2 != s, ('바꿀 곳을 찾지 못함', a); open(p, 'w', encoding='utf-8').write(s2)
-    r = N.build(N.Next(units), units, d); shutil.rmtree(d); return r
+    fs, bad, wait = N.build(N.Next(units), units, d); shutil.rmtree(d)
+    # 1차 표를 고치기로 plan.py에 적은 것은 V49까지의 파일에 없는 것이 맞다
+    return fs, [b for b in bad if not any(t + '.' in b and n in ('*', re.search(r'\.(\w+)', b[b.index(t):])[1]) for t, n in PLANNED)], wait
 
 
 U = lambda ch, tb=(): [{'file': 'V50__t.sql', 'basis': '시험', 'tables': list(tb), 'changes': ch}]

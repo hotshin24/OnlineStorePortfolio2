@@ -120,6 +120,13 @@ add('SANCTION_REASON','제재 사유','Sanction Reason','`MBR_SANCTION.SANCTION_
     [('RETURN_ABUSE','반품 남용','Return Abuse','12-4 후보 확정',[]),('PAYMENT_FAILURE_REPEATED','결제 연속 실패','Repeated Payment Failure','46-2 자동 제한 (처리자 SYSTEM)',[]),
      ('PAYMENT_FRAUD','부정 결제','Payment Fraud','',[]),('COUPON_POINT_ABUSE','쿠폰·적립금 부정 사용','Coupon and Point Abuse','',[]),
      ('REVIEW_ABUSE','리뷰 부정 작성','Review Abuse','광고성·허위 리뷰',[]),('ABUSIVE_INQUIRY','고객센터 악성 문의','Abusive Inquiry','',[]),('OTHER','기타','Other','메모 필수',[])],'[제안: 값은 결정 항목 아님]')
+add('EMPLOYEE_LIMIT_STATUS','임직원 할인 한도 상태','Employee Discount Limit Status','`MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT.LIMIT_STATUS_CD`','Y',[],from_codes('LIMIT_STATUS_CD'),'컬럼 검토 C-312 A')
+add('EMPLOYEE_LIMIT_ADJUST_REASON','임직원 할인 한도 조정 사유','Employee Discount Limit Adjustment Reason','`MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT.LIMIT_ADJUST_REASON_CD`','Y',[],from_codes('LIMIT_ADJUST_REASON_CD'),'컬럼 검토 C-312 A')
+add('SANCTION_SOURCE','제재 경로','Sanction Source','`MBR_SANCTION.SANCTION_SOURCE_CD`','Y',[],from_codes('SANCTION_SOURCE_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_STATUS','제재 상태','Sanction Status','`MBR_SANCTION.SANCTION_STATUS_CD`','Y',[],from_codes('SANCTION_STATUS_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_EVIDENCE_TARGET_TYPE','제재 근거 대상 유형','Sanction Evidence Target Type','`MBR_SANCTION.EVIDENCE_TARGET_TYPE_CD`','Y',[],from_codes('EVIDENCE_TARGET_TYPE_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_APPEAL_RESULT','제재 이의제기 결과','Sanction Appeal Result','`MBR_SANCTION.APPEAL_RESULT_CD`','Y',[],from_codes('APPEAL_RESULT_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_RELEASE_REASON','제재 조기 해제 사유','Sanction Early Release Reason','`MBR_SANCTION.RELEASE_REASON_CD`','Y',[],from_codes('RELEASE_REASON_CD'),'컬럼 검토 C-314 A')
 add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`','Y',['필수 여부'],
     [(c,k,e,d,['Y' if d.split('\x1e')[0]=='필수' else 'N']) for c,k,e,d,_ in from_codes('CONSENT_ITEM_CD')],'17-3, 38-10, 43-3, 법률 L7-1, L9-1, L9 후속')
 add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
@@ -222,13 +229,13 @@ NOT_CMM = [
  ('`MBR_SAVED_PAYMENT_METHOD.PG_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
- ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다.'),
- ('`CODE_GROUP_CD` 중복 저장', '`SYS_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다.'),
+ ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다. → 정함: 운영 기반 정의서의 공통코드 부 (CM-1~CM-25).'),
+ ('`CODE_GROUP_CD` 중복 저장', '`SYS_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다. → 정함: 함께 두고 복합 FK로 지킨다 (CM-2 B).'),
  ('`ATTR1~5` 이름', '규칙 4의 `ATTR1`~`ATTR5`를 분류어 규칙에 맞춰 `ATTR1_VAL`~`ATTR5_VAL`로 제안. 그룹별 의미는 `SYS_CODE_GROUP.ATTR1_NM` 등에 둔다.'),
- ('정책 기준값 그룹', '휴면 기준, 결제 실패 기준 등 숫자 설정을 `MEMBER_POLICY` 코드 그룹에 담는 방식. 별도 설정 테이블로 둘지 정해야 한다.'),
+ ('정책 기준값 그룹', '휴면 기준, 결제 실패 기준 등 숫자 설정을 `MEMBER_POLICY` 코드 그룹에 담는 방식. 별도 설정 테이블로 둘지 정해야 한다. → 정함: 코드 그룹에 둔다 (CM-15 A).'),
  ('결정에 없던 값', '제재 사유, 탈퇴 사유, 연령대 구간, 무드·핏 값, 카드사 목록, 로그인 잠금 횟수, 반품 남용 기준값은 결정 항목이 아니었다.'),
  ('외부 표준 코드', '은행·시도 코드는 외부 표준이라 적재 전에 최신 목록과 대조해야 한다. 시군구는 파일로 적재한다.'),
- ('Flyway 시드 행위자', '시드 행의 `CREATED_BY_TYPE_CD`/`CREATED_BY` 값 (`BATCH` + 마이그레이션 버전 등).'),
+ ('Flyway 시드 행위자', '시드 행의 `CREATED_BY_TYPE_CD`/`CREATED_BY` 값 (`BATCH` + 마이그레이션 버전 등). → 정함: `SYSTEM` + `FLYWAY:{버전}` (CM-11 A).'),
 ]
 
 def il(s):
@@ -311,6 +318,7 @@ LATE_FINAL7 = [('REFRESH_TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 LATE_GROUPS6 = ['EXTERNAL_IDENTITY_LOG_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
+LATE_GROUPS10 = ['EMPLOYEE_LIMIT_STATUS', 'EMPLOYEE_LIMIT_ADJUST_REASON', 'SANCTION_SOURCE', 'SANCTION_STATUS', 'SANCTION_EVIDENCE_TARGET_TYPE', 'SANCTION_APPEAL_RESULT', 'SANCTION_RELEASE_REASON']  # 2026-12-25 2차 확정 2개 (C-312 A~C-315 A): V10 블록
 ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
@@ -328,7 +336,7 @@ def attr_fmt(gc, i):
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -452,6 +460,13 @@ for gc9 in LATE_GROUPS9:
     for v in x[6]:
         CODEID[(x[0], v[0])] = c; c += 1
 assert c - 1 <= V9_LAST_LIMIT, '회원 V9 값 블록(20개)을 넘음'
+# 회원 V10 블록 (2026-12-25 임직원 한도와 제재, C-312 A~C-315 A): 그룹 2041~2050, 값 105201~105230. 프로모션 2차 블록(그룹 2040, 값 105200까지) 다음.
+_g10, _c10 = 2041, 105201
+for gc10 in LATE_GROUPS10:
+    x = next(y for y in G if y[0] == gc10)
+    GID[x[0]] = _g10; _g10 += 1; CID[x[0]] = _c10
+    for v in x[6]: CODEID[(x[0], v[0])] = _c10; _c10 += 1
+assert _g10 - 1 <= 2050 and _c10 - 1 <= 105230, '회원 V10 블록을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
@@ -513,3 +528,4 @@ json.dump({gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals
 # 컬럼정의서(cols/render.py)가 CHECK 없는 공통코드 그룹의 값 행을 그리려고 읽는다 (2026-11-30, 지시 규칙 4)
 json.dump({gc: {'ko': ko, 'cols': cols, 'vals': [[v[0], v[1], v[2], v[3]] for v in vals]} for gc, ko, en, cols, ck, attrs, vals, note in G},
           open(os.path.join(os.path.dirname(OUT), 'code_values.json'), 'w'), ensure_ascii=False)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(OUT)  # DB에 들어 있는 값 수 (2026-12-25)

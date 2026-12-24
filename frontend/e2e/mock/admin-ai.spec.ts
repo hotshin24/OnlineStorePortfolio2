@@ -367,3 +367,24 @@ test("30분이 지나 끝난 대화에 이어 물으면 같은 요청 키로 새
   await expect(page.getByText("지금은 요청이 많습니다. 잠시 뒤 다시 물어보세요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "다시 묻기" })).toBeVisible();
 });
+
+test("로그인이 저절로 풀리면 탭에 남은 질문을 지워, 다음에 로그인한 관리자의 이름으로 다시 나가지 않는다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [ok({ text: "답" })]);
+  await page.addInitScript(() => sessionStorage.getItem("seeded") ?? (sessionStorage.setItem("seeded", "1"), sessionStorage.setItem("ai.OPERATIONS_ASSISTANT.", JSON.stringify([{ key: "old-admin-key", question: "앞 사람의 질문" }]))));
+  const left = () => page.evaluate(() => sessionStorage.getItem("ai.OPERATIONS_ASSISTANT."));
+  let status = 502;
+  await page.route("**/api/admin/me", (r) => (status === 200 ? r.fallback() : json(r, {}, status)));
+  await page.goto(ADMIN);
+  await expect(page.getByRole("heading", { name: "서버가 답하지 않습니다" })).toBeVisible();
+  expect(await left(), "서버 오류로는 지우지 않음").toContain("앞 사람");
+  status = 401;
+  await page.reload();
+  await expect(page).toHaveURL(/\/login/);
+  await expect.poll(left).toBeNull();
+  status = 200;
+  await open(page);
+  await expect(page.getByRole("textbox", { name: "질문" })).toBeVisible();
+  await expect(page.getByText("앞 사람의 질문")).toHaveCount(0);
+  expect(log.starts).toEqual([]);
+});

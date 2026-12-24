@@ -50,13 +50,15 @@ STATE = {'SYS_BATCH_JOB': {'USE_YN': 'Y', 'USE_STATUS_CHANGED_AT': None, 'STOP_R
                                       'STORAGE_DEFAULT_REORDER_POINT_QTY': None, 'DEFAULTS_APPLIED_AT': None, 'DEFAULTS_APPLIED_STOCK_CNT': None,
                                       'CREATED_BY_TYPE_CD': 'SYSTEM', 'CREATED_BY': 'FLYWAY'},
          'SCM_WAREHOUSE': {'LOCATION_STOCK_STARTED_AT': None}}  # 선반 재고 시작(2차, 창고 WC-188 A)은 처음에 비우고 테스트 데이터가 시드 뒤 채움 (IM-80 B와 같은 방식)
+# 이미 적용된 시드(V13)는 고치지 않고 뒤 V 파일이 바꾼 칸: {테이블: (키 칸, {키: {칸: 시드에 있던 값}})}. 원본과 테스트 행은 바뀐 값을 가진다
+OLD = {'SYS_BATCH_JOB': ('JOB_CD', {'MBR_SOCIAL_TOKEN_REVOKE': {'ONCE_PER_BASE_DATE_YN': 'Y'}})}   # V35에서 N으로 (1시간마다 도는 작업)
 UPD = ('UPDATED_BY_TYPE_CD', 'UPDATED_BY', 'UPDATED_AT')
 
 
 def seed_row(tn, row):
     """시드에 넣는 처음 모양의 행 (STATE가 없는 테이블은 테스트 행 그대로)"""
     if tn not in STATE: return row
-    r = dict(row, **STATE[tn])
+    r = dict(row, **STATE[tn], **(OLD[tn][1].get(row.get(OLD[tn][0]), {}) if tn in OLD else {}))
     for u in UPD: r[u] = None  # 수정 전에는 NULL (규칙 1)
     return r
 
@@ -66,7 +68,7 @@ def state_updates(t, row):
     tn = t['t']
     if tn not in STATE: return None
     first = seed_row(tn, row)
-    cs = [c for c in t['cols'] if c[0] in tuple(STATE[tn]) + UPD and row.get(c[0]) != first.get(c[0])]
+    cs = [c for c in t['cols'] if (c[0] in tuple(STATE[tn]) + UPD or tn in OLD and c[0] in OLD[tn][1].get(row.get(OLD[tn][0]), {})) and row.get(c[0]) != first.get(c[0])]
     if not cs: return None
     pk = t['cols'][0]
     return f"UPDATE {tn} SET {', '.join(f'{c[0]} = {lit(row.get(c[0]), c[2])}' for c in cs)} WHERE {pk[0]} = {lit(row[pk[0]], pk[2])};"

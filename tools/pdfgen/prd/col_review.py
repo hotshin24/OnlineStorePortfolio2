@@ -29,7 +29,7 @@ code { font-family: Monaco, monospace; font-size:8.6pt; background:#f1f1f1; padd
 
 def il(s):
     s = html.escape(s); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p)).replace('\n', '<br>')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p)).replace('\n', '<br>')
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     return s.replace('[변경]', '<span class="chg">[변경]</span>')
 
