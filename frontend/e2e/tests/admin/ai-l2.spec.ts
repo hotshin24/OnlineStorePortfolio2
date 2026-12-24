@@ -3,9 +3,11 @@ import { readAnswer } from "../../../admin/src/lib/aiRun";
 import { adminLogin } from "../../lib/admin";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
+import { snapshot, sql } from "../../lib/l2db";
 
 // AI L2 연결 시험: 실제 백엔드 + 가짜 모델 (비용 0). AI_L2에 적은 에이전트만 등록한다: 백엔드 API가 없는 동안 "건너뜀"이 통과처럼 보이지 않게.
 //   AI_L2=OPERATIONS_ASSISTANT,DAILY_CHECK_EXPLAINER SHOP_AI_MODEL_MODE=FAKE … npx playwright test ai-l2 --project admin-chromium
+// 업무 데이터 전후 비교는 모든 표의 CHECKSUM이라 다른 시험과 함께 돌리지 않는다: --workers=1
 // 사용량·시험 결과 API([임시 계약])가 나오면 AI_L2에 RECORDS를 더한다. 실제 모델로 바뀌면 fake 확인에서 멈춘다 (A1 승인 전 유료 호출 금지).
 type Run = { runNo: string; status: string; question?: string; answer?: unknown; failure?: { code: string } };
 const DONE = ["SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELED"];
@@ -50,8 +52,7 @@ if (ON.length) {
   for (const [agentCd, question, context] of AGENTS.filter(([cd]) => ON.includes(cd)))
     test(`L2 ${agentCd} "${question.slice(0, 12)}…": 가짜 모델로 끝나고 업무 데이터는 그대로`, async () => {
       const ctx = await request.newContext({ storageState: ADMIN_STATE });
-      const look = async () => Promise.all(["/api/admin/price-change-requests?approvalStatusCd=PENDING", "/api/admin/styles?keyword=MW26FWCT101", "/api/admin/home/todo"].map(async (p) => (await send(ctx, "GET", p)).text()));
-      const before = await look();
+      const before = snapshot();
       const key = uid(), body = { agentCd, question, context };
       const res = await send(ctx, "POST", "/api/admin/ai/runs", body, key);
       expect(res.status(), await res.text()).toBe(202);
@@ -66,7 +67,9 @@ if (ON.length) {
       expect(a).not.toBeNull();
       expect(a!.fake, "실제 모델이 연결돼 있음: 시험을 멈춤").toBe(true);
       expect(JSON.stringify(r.answer)).not.toMatch(/01[016789]-?\d{3,4}-?\d{4}|[\w.+-]+@[\w-]+\.\w+/);   // 답에 휴대폰·이메일이 없음
-      expect(await look()).toEqual(before);
+      expect(snapshot(), "AI 실행 뒤 업무 표가 바뀜").toEqual(before);
+      expect(sql(`SELECT AI_RUN_STATUS_CD, (SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID) > 0, QUESTION_ENC IS NOT NULL FROM SYS_AI_RUN r WHERE RUN_NO = '${runNo}'`)).toEqual([[r.status, "1", "1"]]);
+      expect(sql(`SELECT COUNT(*) FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL = '${key}'`)).toEqual([["1"]]);   // 세 번 보냈지만 실행은 하나
       await ctx.dispose();
     });
 
@@ -74,7 +77,7 @@ if (ON.length) {
     const none = await request.newContext(), root = await request.newContext({ storageState: ADMIN_STATE }), md = await request.newContext({ storageState: MD_STATE }), wh = await request.newContext();
     await adminLogin(wh, "wh.ich", ADMIN_PASSWORD);
     const ask = (agentCd: string) => ({ agentCd, question: "시험" });
-    const agents = AGENTS.map(([cd]) => cd).filter((cd, i, l) => ON.includes(cd) && l.indexOf(cd) === i), first = agents[0];
+    const agents = AGENTS.map(([cd]) => cd).filter((cd, i, l) => ON.includes(cd) && l.indexOf(cd) === i);
     expect((await send(none, "POST", "/api/admin/ai/runs", ask(first), uid())).status()).toBe(401);
     // 도우미 목록에 없는 사람이 주소로 바로 접수해도 거절
     for (const ctx of [md, wh]) {
@@ -92,11 +95,85 @@ if (ON.length) {
     await Promise.all([none, root, md, wh].map((c) => c.dispose()));
   });
 
-  if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 패널에서 묻고 답을 본다", async ({ page }) => {
+  const first = AGENTS.map(([cd]) => cd).find((cd) => ON.includes(cd))!;
+  const root = () => request.newContext({ storageState: ADMIN_STATE });
+  const start = async (ctx: APIRequestContext, question = "시험", conversationNo?: string) => send(ctx, "POST", "/api/admin/ai/runs", { agentCd: first, question, conversationNo }, uid());
+
+  test("L2 대기·실행·취소: 도는 동안 두 번째 질문은 429, 취소하면 CANCELED로 끝나고 답이 남지 않는다", async () => {
+    const ctx = await root();
+    const run = (await (await start(ctx)).json()) as Run;
+    expect(["ACCEPTED", "RUNNING"]).toContain(run.status);
+    expect((await start(ctx)).status()).toBe(429);
+    const seen = new Set<string>();
+    expect((await send(ctx, "POST", `/api/admin/ai/runs/${run.runNo}/cancel`)).status()).toBe(202);
+    await expect.poll(async () => { const r = (await (await send(ctx, "GET", `/api/admin/ai/runs/${run.runNo}`)).json()) as Run; seen.add(r.status); return DONE.includes(r.status); }, { timeout: 30_000 }).toBe(true);
+    expect([...seen].at(-1)).toBe("CANCELED");
+    await new Promise((r) => setTimeout(r, 2000));   // 늦은 답이 저장되지 않는지
+    expect(sql(`SELECT AI_RUN_STATUS_CD, ANSWER_ENC IS NULL FROM SYS_AI_RUN WHERE RUN_NO='${run.runNo}'`)).toEqual([["CANCELED", "1"]]);
+    expect((await send(ctx, "POST", `/api/admin/ai/runs/${run.runNo}/cancel`)).status()).toBe(200);
+    await ctx.dispose();
+  });
+
+  test("L2 대화: 이어 물으면 같은 대화, 30분이 지난 대화는 404이고 화면은 새 대화로 이어 간다", async () => {
+    const ctx = await root();
+    const a = (await (await start(ctx)).json()) as Run & { conversationNo: string };
+    await finish(ctx, a.runNo);
+    const b = (await (await start(ctx, "이어서", a.conversationNo)).json()) as Run & { conversationNo: string };
+    expect(b.conversationNo).toBe(a.conversationNo);
+    await finish(ctx, b.runNo);
+    sql(`UPDATE SYS_AI_CONVERSATION SET EXPIRES_AT = STARTED_AT WHERE CONVERSATION_NO='${a.conversationNo}'`);   // 30분을 기다리는 대신
+    expect((await start(ctx, "또", a.conversationNo)).status()).toBe(404);
+    await ctx.dispose();
+  });
+
+  if (first === "DAILY_CHECK_EXPLAINER" || ON.includes("DAILY_CHECK_EXPLAINER"))
+    test("L2 화면 값 = DB 값: 배치 실행 상세의 해설 카드", async ({ page }) => {
+      const id = sql("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN")[0][0];
+      const before = snapshot();
+      const posts: string[] = [];
+      page.on("request", (r) => { if (r.method() !== "GET") posts.push(new URL(r.url()).pathname); });
+      let answer: unknown;
+      page.on("response", async (r) => { if (/\/ai\/runs\/[^/]+$/.test(r.url()) && r.request().method() === "GET") { const b = await r.json().catch(() => null); if (b?.answer) answer = b.answer; } });
+      await page.goto(`${ADMIN}/batches/runs/${id}`);
+      await page.getByRole("button", { name: "이 실행 결과를 설명해 주세요." }).click();
+      const art = page.getByRole("article", { name: "AI 답" });
+      await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+      await expect.poll(() => answer).toBeTruthy();
+      const tables = readAnswer(answer)!.tables;
+      expect(tables.length, "표가 없어 값을 비교하지 못함").toBeGreaterThan(0);
+      // ① 화면의 칸 = API가 준 칸
+      for (const [i, t] of tables.entries()) expect(await art.getByRole("table").nth(i).locator("tbody tr").evaluateAll((rs) => rs.map((x) => [...x.children].map((c) => c.textContent)))).toEqual(t.rows);
+      // ② API가 준 칸 = DB
+      let compared = 0;
+      for (const t of tables) {
+        const at = (name: string) => t.columns.findIndex((c) => c.startsWith(name));
+        if (at("작업 코드") < 0 || at("실행 번호") < 0) continue;
+        for (const row of t.rows) {
+          const no = row[at("실행 번호")].replace(/[^0-9]/g, "");
+          const [db] = sql(`SELECT j.BATCH_JOB_CD, r.TARGET_CNT, r.FAILURE_CNT FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE r.BATCH_RUN_ID=${no}`);
+          expect(row[at("작업 코드")], `실행 ${no}`).toBe(db[0]);
+          for (const [name, v] of [["대상", db[1]], ["실패", db[2]]] as const) if (at(name) >= 0 && row[at(name)] !== "-") expect(Number(row[at(name)].replace(/[^0-9]/g, "")), `실행 ${no} ${name}`).toBe(Number(v));
+          compared++;
+        }
+      }
+      expect(compared, "DB와 비교한 줄").toBeGreaterThan(0);
+      expect(posts).toEqual(["/api/admin/ai/runs"]);
+      expect(snapshot()).toEqual(before);
+    });
+
+  if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 시간 초과로 끝난 실행의 안내와 다시 묻기", async ({ page }) => {
+    // 가짜 모델은 0.4초 만에 답해 진짜 시간 초과를 만들 수 없다(엔진의 시간 초과는 3번·5번 시험 몫). 끝난 실행의 행을 바꿔 API → 화면만 본다
     await page.goto(ADMIN);
     await page.getByRole("button", { name: "AI 도우미" }).click();
-    await page.getByRole("textbox", { name: "질문" }).fill("오늘 처리할 일을 알려 주세요.");
+    await page.getByRole("textbox", { name: "질문" }).fill("시간 초과 시험");
     await page.getByRole("button", { name: "보내기" }).click();
     await expect(page.getByRole("article", { name: "AI 답" })).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    sql("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT', ANSWER_ENC=NULL WHERE AI_RUN_ID=(SELECT m FROM (SELECT MAX(AI_RUN_ID) m FROM SYS_AI_RUN) x)");
+    await page.reload();
+    await page.getByRole("button", { name: "AI 도우미" }).click();
+    await expect(page.getByText("시간이 오래 걸려 멈췄습니다.")).toBeVisible();
+    await expect(page.getByText("시간 초과 시험")).toBeVisible();   // 질문은 서버에서 다시 읽음
+    await page.getByRole("button", { name: "다시 묻기" }).click();
+    await expect(page.getByRole("article", { name: "AI 답" })).toBeVisible({ timeout: 130_000 });
   });
 }
