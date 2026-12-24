@@ -270,6 +270,29 @@ class Environment(unittest.TestCase):
         s.assertEqual('${SHOP_ENVIRONMENT:}', have['shop.environment']); s.assertEqual([], [k for k in keys if not have.get(k)])
 
 
+class Deadlock(unittest.TestCase):
+    """5번이 잰 교착 전후 자료를 옮기는 그림과 결과 한 줄"""
+    def test_numbers_come_from_the_table(s):
+        import deadlock; rows = deadlock.load(); v = deadlock.values(rows); s.assertEqual((5767, 0, 5767, 0, 0, 12000), tuple(v[k] for k in ('deadlocksBefore', 'deadlocksAfter', 'errors500Before', 'errors500After', 'brokenRules', 'sameMemberOrders')))
+        r = deadlock.line(rows); s.assertEqual('PASS', r['result']); s.assertEqual('통과', Contract('test_three_readers_agree').ops(r)); s.assertIn('5,767', deadlock.outcomes(rows)); s.assertIn('39.1', deadlock.speed(rows))
+
+    def test_bad_table_is_not_drawn(s):
+        import deadlock, copy; rows = deadlock.load(); bad = copy.deepcopy(rows); [x for x in bad if x['판'] == deadlock.NEW][0]['교착'] = 1; s.assertEqual('FAIL', deadlock.line(bad)['result'])
+        s.assertEqual('UNDECIDED', deadlock.line([dict(x, 교착=0) for x in rows])['result'])
+        with tempfile.TemporaryDirectory() as d:
+            open(d + '/t', 'w', encoding='utf-8').write(open(deadlock.TSV, encoding='utf-8').read().replace('\t584\t', '\t585\t', 1))
+            with s.assertRaises(AssertionError): deadlock.load(d + '/t')
+
+    def test_sides_share_the_tables(s):
+        """앞뒤 두 판을 같은 DB로 견주려면: 더하기만 했고 표를 바꾸지 않은 마이그레이션만"""
+        sh = open(HERE + '/chaos.sh', encoding='utf-8').read(); f = sh[sh.index('same_tables() {'):]; f = f[:f.index('db/migration); }') + 16]
+        def ask(name, body):
+            with tempfile.TemporaryDirectory() as d:
+                g = lambda *a: subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', *a], check=True, capture_output=True); g('init', '-q'); os.makedirs(d + '/db/migration'); w = lambda n, b: open(f'{d}/db/migration/{n}', 'w').write(b); w('V1.sql', 'CREATE TABLE A (X INT);\n'); g('add', '.'); g('commit', '-qm', '1'); w(name, body); g('add', '.'); g('commit', '-qm', '2')
+                return subprocess.run(['bash', '-c', f'set -Eeuo pipefail; ROOT="{d}"; {f}\nif same_tables HEAD~1; then echo yes; else echo no; fi'], capture_output=True, text=True).stdout.strip()
+        s.assertEqual('yes', ask('V2.sql', 'DROP PROCEDURE P;\n    CREATE TEMPORARY TABLE T (X INT);\nUPDATE A SET X = 1;\n')); s.assertEqual('no', ask('V2.sql', 'ALTER TABLE A ADD Y INT;\n' + '-- x\n' * 60000)); s.assertEqual('no', ask('V1.sql', 'CREATE TABLE A (X BIGINT);\n'))
+
+
 class Contract(unittest.TestCase):
     """같은 결과 줄을 13번 관제 API와 4번 발표 도구가 같은 뜻으로 읽는지. 13번의 규칙은 Java 원본에서 꺼내고, 4번의 것은 그 코드를 부른다"""
     JAVA = open(HERE + '/../../backend/src/main/java/com/shop/ops/TestResultService.java', encoding='utf-8').read()

@@ -25,10 +25,13 @@ helpers() {
 }
 export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false"      # 데몬은 여러 세션이 함께 쓴다. 우리 빌드는 붙지도 남기지도 않고, 남의 데몬을 끄지도 않는다
 classpath() { (cd "$ROOT/backend" && sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath); }
-# 두 커밋의 서버를 견주려고 각각의 작업 트리에 우리 시험 코드만 얹어 컴파일한다. Docker 없음, 차례 전에. DB 파일이 지금과 같은 커밋만
+# 그 커밋 뒤에 마이그레이션이 더해지기만 했고 더한 파일이 표를 만들거나 바꾸지 않으면 같은 DB로 켤 수 있다(Flyway는 모르는 뒤 번호를 넘긴다). 있던 파일이 바뀌면 안 된다. 프로시저 안의 임시 표는 세지 않는다
+same_tables() { local st f; while read -r st f; do [ -n "$st" ] || continue; [ "$st" = A ] || return 1
+  if git -C "$ROOT" show "HEAD:$f" | grep -iE '^[[:space:]]*(CREATE|ALTER|DROP|RENAME|TRUNCATE)[[:space:]]+(UNIQUE[[:space:]]+)?(TABLE|INDEX)' >/dev/null; then return 1; fi; done < <(git -C "$ROOT" diff --no-renames --name-status "$1" HEAD -- db/migration); }
+# 두 커밋의 서버를 견주려고 각각의 작업 트리에 우리 시험 코드만 얹어 컴파일한다. Docker 없음, 차례 전에. 표 구조가 지금과 같은 커밋만
 sides() { local s c d; d="$(dirname "$ROOT")/sides"; mkdir -p "$d" "$W"; : >"$W/sides"
   for s in before after; do c="$(git -C "$ROOT" rev-parse --short=8 "$1^{commit}")" || die "커밋이 없음: $1"; shift
-    git -C "$ROOT" diff --quiet "$c" HEAD -- db/migration || die "${c}의 마이그레이션이 지금과 달라 같은 DB로 견줄 수 없음"
+    same_tables "$c" || die "${c}의 마이그레이션이 지금과 달라 같은 DB로 견줄 수 없음"
     [ -d "$d/$s" ] || git -C "$ROOT" worktree add -q --detach "$d/$s" "$c"; git -C "$d/$s" checkout -q --detach "$c" || die "작업 트리를 옮기지 못함: $d/$s"
     rm -rf "$d/$s/backend/src/test/java/com/shop/resilience"; cp -R "$ROOT/backend/src/test/java/com/shop/resilience" "$d/$s/backend/src/test/java/com/shop/"
     (cd "$d/$s/backend" && CHAOS_CP="$W/cp-$s.txt" sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath) || die "${s}(${c})가 컴파일되지 않음"; echo "$s $c" >>"$W/sides"; done; cat "$W/sides"; }
