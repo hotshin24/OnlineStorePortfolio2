@@ -169,6 +169,9 @@ class Judge(unittest.TestCase):
     def test_compare(s):
         c = scenarios.compare([('normal', 100), ('slow30', 130), ('normal', 100), ('silent', 100), ('normal', 200)]); s.assertEqual([('slow30', 1.3, True), ('silent', .667, False)], [(x['arm'], x['ratio'], x['usable']) for x in c])
 
+    def test_valid_rounds(s):
+        t, f = dict(usable=True), dict(usable=False); s.assertEqual([2, 1, 0], [scenarios.valid_rounds(x) for x in ([t, t, t, t], [t, t, f, t], [t, f, f, t])])
+
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
         s.assertEqual({}, f({'1': done, '2': open_}, {'1': done, '2': closed}, [('2', '0.05')])); s.assertEqual({'먼저 끝난 실행이 바뀜': 1}, f({'1': done}, {'1': closed}, []))
@@ -188,8 +191,11 @@ class Safety(unittest.TestCase):
             open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'
             open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect) exit 1;; run) {run};; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
             if busy: subprocess.run(['bash', d + '/turn.sh', 'take', '2번', '5', '시험'], check=True, capture_output=True)
-            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run') | env, capture_output=True, text=True, timeout=60)
+            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000') | env, capture_output=True, text=True, timeout=60)
             calls = open(log).read().splitlines() if os.path.exists(log) else []; owner = open(d + '/turn/owner').read() if os.path.exists(d + '/turn/owner') else None; return r, calls, owner
+
+    def test_swap_full_does_not_take_the_turn(s):
+        r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', CHAOS_SWAP_MB='7168'); s.assertNotEqual(0, r.returncode); s.assertIn('스왑', r.stdout + r.stderr); s.assertEqual([], calls); s.assertIsNone(owner)
 
     def test_failed_up_cleans_and_releases(s):
         r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE'); s.assertNotEqual(0, r.returncode, r.stdout); s.assertIsNone(owner); s.assertTrue(any(c.startswith('run ') for c in calls), (calls, r.stderr)); s.assertEqual('rm -fv shop-chaos', calls[-1])
