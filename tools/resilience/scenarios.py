@@ -226,16 +226,53 @@ def pool(points, t0, t1):
     return dict(samples=len(xs), dbActiveMax=max(a, default=None), dbActiveAvg=round(statistics.mean(a), 2) if a else None, dbWaitingMax=max(w, default=None), cpuAvgPct=round(statistics.mean(c), 1) if c else None)
 
 
-def ops_burden(w, sec=40):
-    """관제 화면을 0개, 1개(AI), 5개(AI 3, 시스템, 무결성) 열어 둔 동안의 일반 업무. 8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 순서를 바꿔 3회. 13번의 코드가 든 커밋에서만"""
-    a = Admin(); st, d = a.call('GET', OPS + 'system?points=0'); assert st == 200, f'관제 주소가 없음 ({st}). 13번 코드가 든 커밋에서 돌린다'
-    buy = logins(w, 0, 8); ss = skus(20); items = [x['styleNo'] for x in Client().must('GET', '/api/products?size=40')['items']]; count = iter(range(10 ** 9)); lk = threading.Lock(); rounds = []; ai_on(w)
+def shoppers(buy, ss):
+    """8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 돌려주는 함수(끝낼 때, 기록)를 부르면 그때까지 돈다"""
+    items = [x['styleNo'] for x in Client().must('GET', '/api/products?size=40')['items']]; count = iter(range(10 ** 9)); lk = threading.Lock()
     def shopping(until_, log):
         def go(c):
             while time.monotonic() < until_:
                 with lk: i = next(count)
                 t = time.perf_counter(); ok = c.call('GET', '/api/products?size=40')[0] == 200 and c.call('GET', '/api/products/' + items[i % len(items)])[0] == 200; o = Order(c, ss[i % len(ss)]); o.run() if i % 4 == 0 else o.quote(); good = ok and (o.ok if i % 4 == 0 else o.steps[-1][1] == 200); log.append((i % 4 == 0, good, (time.perf_counter() - t) * 1000))
         with ThreadPoolExecutor(8) as ex: list(ex.map(go, buy))
+    return shopping
+
+
+def judge5(worst, noise):
+    """늘어난 p95가 5% 이하인가. 같은 조건끼리의 흔들림이 5%를 넘으면 5%를 가릴 수 없다: 흔들림을 빼고도 넘으면 미달(False), 아니면 판정 불가(None). 재기 전에 정함"""
+    return False if worst - noise > 5 else None if noise > 5 else worst <= 5
+
+
+def spread(xs): return round((max(xs) / min(xs) - 1) * 100, 2)
+
+
+def unclear(w, block, rounds, v): f = f'{w}/INVALID_{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, values=v), open(f, 'w'), ensure_ascii=False); print('★판정 불가: 같은 조건끼리의 흔들림이 5%를 넘어 5% 차이를 가릴 수 없음. 결과 파일에 적지 않음', v); return 2
+
+
+def metrics_cost(w, sec=40):
+    """지표 코드(13번)를 넣기 전과 뒤의 커밋. 같은 DB에 두 판의 서버를 번갈아 띄워 같은 일반 업무를 돌린다. 앞뒤-뒤앞-앞뒤-뒤앞 순서. 서버는 먼저 `chaos.sh sides <앞> <뒤>`로 만든다. 약 12분"""
+    buy = logins(w, 0, 8); ss = skus(20); pairs = []
+    for i in range(1 if DEMO else 4):
+        r = {}
+        for side in (('before', 'after'), ('after', 'before'))[i % 2]:
+            chaos('stop'); os.environ['CHAOS_SIDE'] = side
+            try: chaos('start')
+            finally: os.environ.pop('CHAOS_SIDE')
+            st = Admin().call('GET', OPS + 'system?points=0')[0]; assert (st == 200) == (side == 'after'), (side, st, '판이 바뀌지 않음')
+            shopping = shoppers(buy, ss); shopping(time.monotonic() + 15, []); b = checks.base(); log = []; shopping(time.monotonic() + sec, log)
+            r[side] = dict(done=len(log), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), load1=round(os.getloadavg()[0], 1), bad=checks.bad(checks.run(b, w + '/pg.db'))); print(side, r[side], flush=True)
+        pairs.append(r)
+    more = {k: [round((r['after'][k] / r['before'][k] - 1) * 100, 2) for r in pairs] for k in ('browseP95', 'orderP95')}
+    v = dict(browseP95Pct=max(more['browseP95']), orderP95Pct=max(more['orderP95']), browseP95PctMedian=statistics.median(more['browseP95']), orderP95PctMedian=statistics.median(more['orderP95']), noisePct=max(spread([r['before'][k] for r in pairs]) for k in more), failed=max(x['failed'] for r in pairs for x in r.values()), brokenRules=max(len(x['bad']) for r in pairs for x in r.values()))
+    v['p95Pct'] = max(v['browseP95Pct'], v['orderP95Pct']); ok = judge5(v['p95Pct'], v['noisePct']); wrong = v['failed'] or v['brokenRules']
+    if ok is None and not wrong and not DEMO: return unclear(w, 'METRICS_COST', pairs, v)
+    return save(w, 'METRICS_COST', pairs, v, bool(ok) and not wrong, '가짜 모델', '지표 코드를 넣기 전 커밋과 뒤 커밋. ' + open(w + '/sides').read().strip(), [])
+
+
+def ops_burden(w, sec=40):
+    """관제 화면을 0개, 1개(AI), 5개(AI 3, 시스템, 무결성) 열어 둔 동안의 일반 업무. 8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 순서를 바꿔 3회. 13번의 코드가 든 커밋에서만"""
+    a = Admin(); st, d = a.call('GET', OPS + 'system?points=0'); assert st == 200, f'관제 주소가 없음 ({st}). 13번 코드가 든 커밋에서 돌린다'
+    buy = logins(w, 0, 8); ss = skus(20); rounds = []; ai_on(w); shopping = shoppers(buy, ss)
     shopping(time.monotonic() + 10, [])                                                       # 처음 부르는 코드의 몫을 뺀다
     for i in range(ROUNDS):
         r = {}; names = list(OPEN)
@@ -247,7 +284,10 @@ def ops_burden(w, sec=40):
     more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in rounds), 2); top = lambda arm, k: max((r[arm][k] for r in rounds if r[arm][k] is not None), default=-1)
     v = {f'{k}{n}': more(arm, m) for n, arm in (('One', 'one'), ('Many', 'many')) for k, m in (('browseP95Pct', 'browseP95'), ('orderP95Pct', 'orderP95'))} | {f'perSecPct{n}': round(min((r[arm]['perSec'] / r['none']['perSec'] - 1) * 100 for r in rounds), 2) for n, arm in (('One', 'one'), ('Many', 'many'))}
     v |= {f'{k}{n}': top(arm, m) for n, arm in (('None', 'none'), ('One', 'one'), ('Many', 'many')) for k, m in (('dbActive', 'dbActiveMax'), ('dbWaiting', 'dbWaitingMax'))} | dict(failed=max(x['failed'] for r in rounds for x in r.values()), opsErrors=max(x['opsErrors'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
-    ok = all(v[k] <= 5 for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')) and not (v['failed'] or v['opsErrors'] or v['brokenRules']) and all(x['samples'] >= 5 for r in rounds for x in r.values())
+    v |= dict(p95Pct=max(v[k] for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')), noisePct=max(spread([r['none'][k] for r in rounds]) for k in ('browseP95', 'orderP95')))
+    clear = judge5(v['p95Pct'], v['noisePct']); wrong = v['failed'] or v['opsErrors'] or v['brokenRules'] or not all(x['samples'] >= 5 for r in rounds for x in r.values())
+    if clear is None and not wrong and not DEMO: return unclear(w, 'OPS_BURDEN', rounds, v)
+    ok = bool(clear) and not wrong
     return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 지표 코드 자체의 부담(넣기 전 커밋과의 비교)은 따로', [])
 
 
@@ -357,5 +397,5 @@ def restart_tool(w):
     return save(w, 'RESTART_TOOL', [r], v, v['closedWithinMin'] <= 7 and not any(v[x] for x in ('toolsLeft', 'aiWrong', 'modelCalledAgain', 'brokenRules')), '가짜 모델', '실제 시간, 한 번', [])
 
 
-ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool)
+ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost)
 if __name__ == '__main__': sys.exit(ALL[sys.argv[1]](sys.argv[2]))
