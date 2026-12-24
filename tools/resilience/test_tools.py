@@ -1,5 +1,5 @@
 """장애 도구의 자체 시험. Docker, 실제 DB, 실제 모델, 결제사 없음: python3 -B test_tools.py"""
-import asyncio, glob, http.client, json, os, re, signal, subprocess, sys, tempfile, threading, time, unittest
+import asyncio, glob, http.client, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, unittest
 import checks, db_proxy, fake_model, fake_pg, report, scenarios, shop
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -191,11 +191,17 @@ class Safety(unittest.TestCase):
             open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'
             open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect) exit 1;; run) {run};; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
             if busy: subprocess.run(['bash', d + '/turn.sh', 'take', '2번', '5', '시험'], check=True, capture_output=True)
-            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000') | env, capture_output=True, text=True, timeout=60)
+            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run', CHAOS_SWAP_MB='1000', CHAOS_NO_BUILD='1') | env, capture_output=True, text=True, timeout=60)
             calls = open(log).read().splitlines() if os.path.exists(log) else []; owner = open(d + '/turn/owner').read() if os.path.exists(d + '/turn/owner') else None; return r, calls, owner
 
     def test_swap_full_does_not_take_the_turn(s):
         r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', CHAOS_SWAP_MB='7168'); s.assertNotEqual(0, r.returncode); s.assertIn('스왑', r.stdout + r.stderr); s.assertEqual([], calls); s.assertIsNone(owner)
+
+    def test_used_port_does_not_take_the_turn(s):
+        h = socket.socket(); h.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); h.bind(('127.0.0.1', 8497)); h.listen()
+        try: r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE')
+        finally: h.close()
+        s.assertNotEqual(0, r.returncode); s.assertIn('8497', r.stdout + r.stderr); s.assertEqual([], calls); s.assertIsNone(owner)
 
     def test_failed_up_cleans_and_releases(s):
         r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE'); s.assertNotEqual(0, r.returncode, r.stdout); s.assertIsNone(owner); s.assertTrue(any(c.startswith('run ') for c in calls), (calls, r.stderr)); s.assertEqual('rm -fv shop-chaos', calls[-1])
