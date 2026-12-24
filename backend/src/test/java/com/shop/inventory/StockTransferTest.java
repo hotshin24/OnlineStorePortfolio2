@@ -236,34 +236,104 @@ class StockTransferTest {
     }
 
     @Test
-    @DisplayName("검수 양품 부족: 2장 이동에 양품 1·불량 1 → 그 도착에서 공급 곤란 해제 2·출고 요청 결품·취소·주문 취소·QUALITY_ISSUE·환불 요청 → 접수 종료 전량 입고·정리")
+    @DisplayName("검수 양품 부족: 2장 주문의 2장 이동에 양품 1·불량 1 → 넘는 1장만 결품·일부 취소·환불 요청, 남은 1장은 실물 전환·출고 대기 → 접수 종료 전량 입고·정리 (IC-471 A)")
     void inspectionShortage() {
         Paid b = paid(2);
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
         as(() -> transfers.dispatch(t.inboundPlanId(), 2));
-        int ichDefective = defective(ICH_STOCK);
+        int ichNormal = normal(ICH_STOCK), ichAlloc = allocated(ICH_STOCK), ichDefective = defective(ICH_STOCK);
         ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 1, 1, UUID.randomUUID().toString()));
-        assertThat(r.converted()).isEmpty();
-        assertThat(r.shortages()).hasSize(1).first().satisfies(s -> {
-            assertThat(s.qty()).isEqualTo(2);
-            assertThat(s.eventKey()).isEqualTo("INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        String key = "INSPECT_SHORT:" + t.inboundPlanId() + ":";
+        assertThat(r.shortages()).singleElement().satisfies(s -> {
+            assertThat(s.qty()).isEqualTo(1);
+            assertThat(s.eventKey()).isEqualTo(key);
         });
+        assertThat(r.converted()).singleElement().satisfies(c -> assertThat(c.qty()).isEqualTo(1));
+        assertThat(r.transfer().committedQty()).isZero();
+        assertThat(normal(ICH_STOCK)).isEqualTo(ichNormal + 1);
+        assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc + 1);
         assertThat(defective(ICH_STOCK)).isEqualTo(ichDefective + 1);
-        assertThat(commitment(b.orderItemId())).isNull();   // 종결 (진행 중 확보 없음)
-        assertThat(jdbc.queryForMap("SELECT OUT_OF_STOCK_QTY, LAST_OUT_OF_STOCK_REASON_CD FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", b.requestItemId()))
-                .containsEntry("OUT_OF_STOCK_QTY", 2).containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "INSPECTION_SHORTAGE");
-        assertThat(requestStatus(b.requestId())).isEqualTo("CANCELED");
-        assertThat(jdbc.queryForMap("SELECT ORDER_ITEM_STATUS_CD, CANCELED_QTY, SUPPLY_DIFFICULTY_REASON_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", b.orderItemId()))
-                .containsEntry("ORDER_ITEM_STATUS_CD", "CANCELED").containsEntry("CANCELED_QTY", 2).containsEntry("SUPPLY_DIFFICULTY_REASON_CD", "QUALITY_ISSUE");
-        assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_PROCESS_KEY_VAL FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", String.class, b.orderId()))
-                .isEqualTo("INSPECT_SHORT:" + t.inboundPlanId() + ":");
-        assertThat(jdbc.queryForObject("SELECT BEFORE_REMAINING_INSPECTED_NORMAL_QTY FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class,
-                "INSPECT_SHORT:" + t.inboundPlanId() + ":")).isEqualTo(1);
+        assertThat(commitment(b.orderItemId())).containsEntry("STOCK_ID", ICH_STOCK).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED");
+        assertShort(b, 1, 1, key);
+        assertThat(requestStatus(b.requestId())).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT BEFORE_REMAINING_INSPECTED_NORMAL_QTY FROM INV_STOCK_COMMITMENT_EVENT WHERE EVENT_KEY_VAL = ?", Integer.class, key)).isEqualTo(1);
+        assertSku1StockMatchesCommitments();
 
         var c = as(() -> transfers.close(t.inboundPlanId()));
         assertThat(c.transfer().closeReasonCd()).isEqualTo("FULL_RECEIPT");
         assertThat(c.transfer().settledAt()).isNotNull();
         assertThat(c.transfer().lostQty()).isZero();
+        assertThat(c.shortages()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("검수 양품 0: 전부 불량이면 확보를 모두 풀고 주문 상품·출고 요청 취소")
+    void inspectionAllDefective() {
+        Paid b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 2, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 2));
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 0, 2, UUID.randomUUID().toString()));
+        assertThat(r.converted()).isEmpty();
+        assertThat(commitment(b.orderItemId())).isNull();   // 종결 (진행 중 확보 없음)
+        assertShort(b, 2, 1, "INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        assertThat(requestStatus(b.requestId())).isEqualTo("CANCELED");
+        assertThat(jdbc.queryForObject("SELECT ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, b.orderItemId())).isEqualTo("CANCELED");
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("정책 예시 (재고 정책명세 43조 9항): 주문 둘(2장, 2장)에 4장 출발·3장 도착 → 뒤 주문의 1장만 결품, 3장은 출고 대기 → 접수 종료는 이동 도착 차이, 더 푸는 수량 없음")
+    void inspectionShortageOnlyOver() {
+        Paid a = paid(2), b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 4, LocalDate.of(2026, 12, 8)));
+        assertThat(as(() -> transfers.dispatch(t.inboundPlanId(), 4)).moved()).hasSize(2);
+        int ichAlloc = allocated(ICH_STOCK);
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 3, 0, UUID.randomUUID().toString()));
+        assertThat(r.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(a.orderItemId() + ":2", b.orderItemId() + ":1");
+        assertThat(r.shortages()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
+        assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc + 3);
+        assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+        assertThat(requestStatus(b.requestId())).isEqualTo("READY");
+        assertShort(b, 1, 1, "INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, a.orderId())).isZero();
+        var c = as(() -> transfers.close(t.inboundPlanId()));
+        assertThat(c.transfer().closeReasonCd()).isEqualTo("TRANSFER_SHORTAGE");
+        assertThat(c.shortages()).isEmpty();
+        assertThat(c.converted()).isEmpty();
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("양품이 남은 채 접수 종료: 2장 주문이 1장만 받고 기다리다 닫히면 1장은 출고 대기, 1장만 결품")
+    void closeConvertsLeftGood() {
+        Paid b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 4, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 4));
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, UUID.randomUUID().toString()));   // 더 올 3장 ≥ 기다리는 2장
+        assertThat(r.converted()).isEmpty();
+        assertThat(r.shortages()).isEmpty();
+        assertThat(requestStatus(b.requestId())).isEqualTo("WAITING_STOCK");
+        var c = as(() -> transfers.close(t.inboundPlanId()));
+        assertThat(c.converted()).singleElement().satisfies(x -> assertThat(x.qty()).isEqualTo(1));
+        assertThat(c.shortages()).singleElement().satisfies(x -> assertThat(x.qty()).isEqualTo(1));
+        assertThat(c.transfer().committedQty()).isZero();
+        assertThat(requestStatus(b.requestId())).isEqualTo("READY");
+        assertShort(b, 1, 1, "INSPECT_SHORT:" + t.inboundPlanId() + ":");
+        assertSku1StockMatchesCommitments();
+    }
+
+    /** 결품이 출고 요청 상품·주문 상품·환불 요청에 같은 수량과 키로 남았는지. 환불 금액 = 주문 상품 결제 금액 × 결품 ÷ 주문 수량 (전량이면 전부, 배송비는 빼고 봄) */
+    private void assertShort(Paid b, int qty, int refunds, String key) {
+        assertThat(jdbc.queryForMap("SELECT OUT_OF_STOCK_QTY, LAST_OUT_OF_STOCK_REASON_CD FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", b.requestItemId()))
+                .containsEntry("OUT_OF_STOCK_QTY", qty).containsEntry("LAST_OUT_OF_STOCK_REASON_CD", "INSPECTION_SHORTAGE");
+        assertThat(jdbc.queryForMap("SELECT CANCELED_QTY, SUPPLY_DIFFICULTY_REASON_CD FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", b.orderItemId()))
+                .containsEntry("CANCELED_QTY", qty).containsEntry("SUPPLY_DIFFICULTY_REASON_CD", "QUALITY_ISSUE");
+        List<Map<String, Object>> rr = jdbc.queryForList("SELECT OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", b.orderId());
+        assertThat(rr).hasSize(refunds);
+        assertThat(rr.get(0)).containsEntry("OUT_OF_STOCK_PROCESS_KEY_VAL", key);
+        Map<String, Object> i = jdbc.queryForMap("SELECT i.ITEM_PAYMENT_AMT, d.ORDER_QTY FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ITEM_ID = ?", b.orderItemId());
+        long expected = ((Number) i.get("ITEM_PAYMENT_AMT")).longValue() * qty / ((Number) i.get("ORDER_QTY")).longValue();
+        assertThat(((Number) rr.get(0).get("REFUND_TOTAL_AMT")).longValue()).isGreaterThanOrEqualTo(expected).isLessThanOrEqualTo(expected + 3000);
     }
 
     @Test
