@@ -31,6 +31,8 @@ final class AiLongNumber {
             + "|(?<![0-9-])(?:19|20)[0-9]{2}[-./](?:0?[1-9]|1[0-2])(?![0-9-])"
             + "|(?<![0-9-])(?:[1-9][0-9]{0,6}-)?[1-9][0-9]{0,6} ?(?:개|건|명|장|벌|원|%|퍼센트|만|천|년)", Pattern.CASE_INSENSITIVE);
     private static final Pattern FOUR = Pattern.compile("(?<![0-9])[0-9]{3,4}-[0-9]{4}(?![0-9])");
+    /** 네 자리씩 네 묶음을 쉼표로 나눈 것. 업무 번호 목록과 구별하려고 카드번호의 검사 숫자가 맞을 때만 막는다 */
+    private static final Pattern CARD = Pattern.compile("(?<![0-9])(?<![0-9] ?, ?)[0-9]{4}(?: ?, ?[0-9]{4}){3}(?! ?,? ?[0-9])");
     private static final String KO = "공영일이삼사오육륙칠팔구", KO_DIGIT = "001234566789";
 
     private AiLongNumber() {}
@@ -49,7 +51,20 @@ final class AiLongNumber {
     private static boolean phone(String plain) { return AiPhoneNumber.in(plain) || AiPhoneNumber.in(AiPhoneNumber.plain(digits(plain))); }
 
     private static boolean tooLong(String s) {
-        return NINE.matcher(s).find() || READ_KO.matcher(s).find() || READ_EN.matcher(s).find() || NINE.matcher(digits(s)).find();
+        return NINE.matcher(s).find() || READ_KO.matcher(s).find() || READ_EN.matcher(s).find() || NINE.matcher(digits(s)).find() || CARD.matcher(s).results().anyMatch(m -> cardNumber(m.group()));
+    }
+
+    /** 카드번호의 검사 숫자(룬 방식)가 맞고 연도 목록이 아닌지 */
+    private static boolean cardNumber(String text) {
+        if (text.matches("(?:(?:19|20)[0-9]{2}[ ,]*){4}")) return false;
+        String n = text.replaceAll("[^0-9]", "");
+        int sum = 0;
+        for (int i = 0; i < n.length(); i++) {
+            int d = n.charAt(n.length() - 1 - i) - '0';
+            if (i % 2 == 1 && (d *= 2) > 9) d -= 9;
+            sum += d;
+        }
+        return sum % 10 == 0;
     }
 
     /** "010 일이삼사 5678"처럼 섞어 적은 것 */

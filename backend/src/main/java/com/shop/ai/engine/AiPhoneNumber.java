@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
  */
 public final class AiPhoneNumber {
     public static final String HIDDEN = "[전화번호]";
-    /** 전화번호로 보지 않는 것: 주문번호 모양과 거기서 나온 번호, 회원번호 */
-    private static final String NOT = "(?<![A-Za-z0-9])(?:[A-Z]?20[0-9]{6}-[A-Z0-9]{3,9}(?:-C[0-9]{3})?|M[0-9]{10})(?![A-Za-z0-9])";
+    /** 전화번호로 보지 않는 것: 주문번호 모양과 거기서 나온 번호, 회원번호, 실행 번호(UUID) */
+    private static final String NOT = "(?<![A-Za-z0-9])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[A-Z]?20[0-9]{6}-[A-Z0-9]{3,9}(?:-C[0-9]{3})?|M[0-9]{10})(?![A-Za-z0-9])";
     private static final String LINE = "(?<![0-9])(?<![0-9][.-])(?:0(?:2|[3-6][1-5]|70|80|50[0-9]?)|[+]82[ .-]{0,2}(?:2|[3-6][1-5]|70))[ .)-]{1,3}[0-9]{3,4}[ .-]{1,2}[0-9]{4}(?![0-9])";
     /** 받을 때는 쉼표로 끊은 것도 보고, 보낼 때는 숫자 목록을 가리지 않게 쉼표는 잇지 않는다 */
     private static final Pattern ASKED = phone("[^\\p{L}\\p{N}\"]{0,3}"), SENT = phone("[^\\p{L}\\p{N}\",]{0,3}");
