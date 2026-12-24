@@ -26,5 +26,7 @@ public interface AccidentMapper {
     List<Map<String, Object>> list(@Param("k") AccidentKind kind, @Param("f") Map<String, Object> filter);
     long count(@Param("k") AccidentKind kind, @Param("f") Map<String, Object> filter);
     List<Map<String, Object>> history(@Param("table") String table, @Param("id") long accidentId);
+    List<Map<String, Object>> activeAdmins();
+    String adminName(long id);
     int countActiveAdmin(long adminUserId);
 }

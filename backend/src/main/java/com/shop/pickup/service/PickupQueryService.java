@@ -135,6 +135,30 @@ public class PickupQueryService {
         return new Detail(member == null ? null : ((Number) member).longValue(), (String) head.get("ORDER_NO"), body);
     }
 
+    public static final java.util.Set<String> UNMASK_GROUPS = java.util.Set.of("SENDER_CONTACT", "PICKUP_ADDRESS", "PICKUP_REQUEST_NOTE");
+
+    /** 고른 항목만 원래 값으로. 파기되었거나 없으면 null */
+    @Transactional(readOnly = true)
+    public Detail unmask(long requestId, java.util.Collection<String> groups) {
+        if (groups == null || groups.isEmpty() || !UNMASK_GROUPS.containsAll(groups)) throw PickupRequestService.invalid("가림을 풀 항목을 골라 주세요.");
+        Request r = locks.peek(requestId).request(requestId);
+        Map<String, Object> head = mapper.head(requestId);
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (groups.contains("SENDER_CONTACT")) {
+            m.put("SENDER_NM", r.senderNm);
+            m.put("SENDER_MOBILE_PHONE_NUMBER", cipher.decryptToString(r.senderMobilePhoneNumberEnc));
+        }
+        if (groups.contains("PICKUP_ADDRESS")) {
+            m.put("POSTAL_CODE_VAL", r.postalCodeVal);
+            m.put("ROAD_ADDR", r.roadAddr);
+            m.put("LOT_NUMBER_ADDR", r.lotNumberAddr);
+            m.put("DETAIL_ADDRESS", cipher.decryptToString(r.detailAddressEnc));
+        }
+        if (groups.contains("PICKUP_REQUEST_NOTE")) m.put("PICKUP_REQUEST_NOTE", cipher.decryptToString(r.pickupRequestEnc));
+        Object member = head.get("MEMBER_ID");
+        return new Detail(member == null ? null : ((Number) member).longValue(), (String) head.get("ORDER_NO"), m);
+    }
+
     private Map<String, Object> request(Request r, Map<String, Object> head) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("PICKUP_REQUEST_ID", r.pickupRequestId);
@@ -222,6 +246,11 @@ public class PickupQueryService {
         m.put("PICKUP_ID", w.pickupId);
         m.put("TRACKING_NO", w.trackingNo);
         m.put("BOX_SIZE_CD", w.boxSizeCd);
+        m.put("WEIGHT_GRAM_VAL", w.weightGramVal);
+        m.put("DECLARED_VALUE_AMT", w.declaredValueAmt);
+        m.put("BASE_FREIGHT_AMT", w.baseFreightAmt);
+        m.put("SURCHARGE_FREIGHT_AMT", w.surchargeFreightAmt);
+        m.put("FREIGHT_BEARER_CD", w.freightBearerCd);
         m.put("PICKUP_WAYBILL_STATUS_CD", w.pickupWaybillStatusCd);
         m.put("PICKED_UP_AT", w.pickedUpAt);
         m.put("EXPECTED_DELIVERY_DT", w.expectedDeliveryDt);
@@ -237,7 +266,7 @@ public class PickupQueryService {
         m.put("lines", lines.stream().map(l -> line(k, w, l, requestId, names.getOrDefault(l.pickupRequestItemId, Map.of()), admins)).toList());
         m.put("events", events);
         m.put("actions", map("ARRIVAL", PickupCountService.arrivalBlocked(k, w), "COUNT", PickupCountService.countBlocked(k, w), "CONFIRM_LOSS", PickupCountService.lossBlocked(k, w),
-                "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
+                "WEIGHT", PickupFreightService.measureBlocked(w), "RESOLVE_CHECK", PickupManualCheckService.blocked(w), "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
         return m;
     }
 
@@ -278,7 +307,7 @@ public class PickupQueryService {
         String cancel = PickupRequestService.cancelBlocked(k, r);
         if (cancel == null && PickupRequestService.mixed(k, r)) cancel = PickupRequestService.MIXED;
         return map("BOOK", book, "CHANGE_SENDER", PickupRequestService.changeBlocked(k, r), "CANCEL_BOOKING", p == null ? "접수한 것이 없습니다." : PickupBookingService.cancelBookingBlocked(k, p),
-                "CANCEL", cancel, "CHECK_RESULT", notPending, "RESEND", notPending, "NOT_BOOKED", notPending);
+                "CANCEL", cancel, "CHECK_RESULT", notPending, "RESEND", notPending, "NOT_BOOKED", notPending, "RESOLVE_CHECK", PickupManualCheckService.blocked(k, r));
     }
 
     /** 값이 null이어도 칸을 꼭 보낸다. null이면 지금 할 수 있다는 뜻이다 */

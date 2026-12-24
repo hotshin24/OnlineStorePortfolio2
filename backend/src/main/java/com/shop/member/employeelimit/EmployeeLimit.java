@@ -31,6 +31,16 @@ public record EmployeeLimit(State state, long limit, long reserved, long used, l
         return state == State.AVAILABLE && amt > 0 && remaining() >= amt;
     }
 
+    /** 이보다 낮은 한도로는 바꿀 수 없다: 쓴 금액 + 결제 대기 주문이 잡은 금액 + 병합으로 넘어온 금액 (C-312 A, C-324 A) */
+    public long minimumLimit() {
+        return Math.addExact(Math.addExact(reserved, used), mergedUsed);
+    }
+
+    /** 관리자가 한도를 바꿈. 넘어온 금액 때문에 이미 한도를 넘은 회원은 낮출 수 없고, 올리는 것은 된다 */
+    public boolean canChangeLimit(long newLimit) {
+        return state == State.AVAILABLE && newLimit >= 0 && (newLimit > limit || newLimit >= minimumLimit());
+    }
+
     /** 주문 생성 */
     public EmployeeLimit reserve(long amt) {
         if (!canReserve(amt)) throw new IllegalStateException("임직원 할인 한도가 모자라거나 쓸 수 없는 상태다");

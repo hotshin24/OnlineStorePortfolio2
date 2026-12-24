@@ -46,7 +46,7 @@
                i.CANCELED_QTY, i.BOOKED_QTY, i.PICKED_UP_QTY, i.ARRIVED_QTY, i.NOT_ARRIVED_QTY, i.EXCESS_ARRIVED_QTY, i.COURIER_LOST_QTY, i.COURIER_DAMAGED_QTY,
                i.FIRST_ARRIVED_AT, i.LAST_ARRIVED_AT, i.LAST_CANCELED_AT, i.LAST_CANCEL_REASON_CD, i.EXCESS_HANDLING_CD, i.EXCESS_HANDLED_AT,
                i.EXCESS_HANDLED_BY_ADMIN_USER_ID, i.ROW_VER,
-               ci.INSPECTED_AT
+               COALESCE(ci.INSPECTED_AT, CASE WHEN ci.APPROVED_QTY &gt; 0 THEN ci.UPDATED_AT END) AS INSPECTED_AT
           FROM DLV_PICKUP_REQUEST_ITEM i
           JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID
          WHERE i.PICKUP_REQUEST_ID IN <include refid="ids"/>
@@ -68,8 +68,9 @@
     <select id="lockWaybills" resultType="com.shop.pickup.domain.PickupRows$Waybill">
         SELECT w.PICKUP_WAYBILL_ID, w.PICKUP_ID, w.TRACKING_NO, w.EXTERNAL_VENDOR_ID, w.COURIER_CUSTOMER_CD, w.PICKUP_WAYBILL_STATUS_CD, w.STATUS_EVENT_OCCURRED_AT,
                w.WAYBILL_ISSUED_AT, w.PICKED_UP_AT, w.EXPECTED_DELIVERY_DT, w.DELIVERED_AT, w.DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, w.MANUAL_DELIVERY_BASIS_CN,
-               w.MANUAL_DELIVERY_INPUT_AT, w.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, w.BOX_SIZE_CD, w.PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD,
-               w.MANUAL_CHECK_FLAGGED_AT, w.MANUAL_CHECK_RESOLVED_AT, w.ROW_VER
+               w.MANUAL_DELIVERY_INPUT_AT, w.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, w.BOX_SIZE_CD, w.WEIGHT_GRAM_VAL, w.DECLARED_VALUE_AMT, w.COURIER_RATE_ID,
+               w.BASE_FREIGHT_AMT, w.SURCHARGE_FREIGHT_AMT, w.FREIGHT_BEARER_CD, w.PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD, w.MANUAL_CHECK_FLAGGED_AT,
+               w.MANUAL_CHECK_RESOLVED_AT, w.ROW_VER
           FROM DLV_PICKUP_WAYBILL w
          WHERE w.PICKUP_ID IN <include refid="ids"/>
          ORDER BY w.PICKUP_WAYBILL_ID
@@ -162,12 +163,14 @@
     <insert id="insertWaybill" useGeneratedKeys="true" keyProperty="pickupWaybillId">
         INSERT INTO DLV_PICKUP_WAYBILL (PICKUP_ID, TRACKING_NO, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, PICKUP_WAYBILL_STATUS_CD, STATUS_EVENT_OCCURRED_AT, WAYBILL_ISSUED_AT, PICKED_UP_AT,
             EXPECTED_DELIVERY_DT, DELIVERED_AT, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, MANUAL_DELIVERY_BASIS_CN, MANUAL_DELIVERY_INPUT_AT,
-            MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, BOX_SIZE_CD, PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER,
-            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+            MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, BOX_SIZE_CD, WEIGHT_GRAM_VAL, DECLARED_VALUE_AMT, COURIER_RATE_ID, BASE_FREIGHT_AMT, SURCHARGE_FREIGHT_AMT,
+            FREIGHT_BEARER_CD, PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
         VALUES (#{pickupId}, #{trackingNo}, #{externalVendorId}, #{courierCustomerCd}, #{pickupWaybillStatusCd}, #{statusEventOccurredAt}, #{waybillIssuedAt},
             #{pickedUpAt}, #{expectedDeliveryDt}, #{deliveredAt}, #{deliveryEvidenceCourierEventRawVal}, #{manualDeliveryBasisCn}, #{manualDeliveryInputAt},
-            #{manualDeliveryInputByAdminUserId}, #{boxSizeCd}, #{pickupWaybillManualCheckReasonCd}, #{manualCheckFlaggedAt}, #{manualCheckResolvedAt}, #{rowVer},
-            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+            #{manualDeliveryInputByAdminUserId}, #{boxSizeCd}, #{weightGramVal}, #{declaredValueAmt}, #{courierRateId}, #{baseFreightAmt}, #{surchargeFreightAmt},
+            #{freightBearerCd}, #{pickupWaybillManualCheckReasonCd}, #{manualCheckFlaggedAt}, #{manualCheckResolvedAt}, #{rowVer}, #{createdByTypeCd},
+            #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertLine">
@@ -203,10 +206,10 @@
     </insert>
 
     <insert id="insertCourierLog" useGeneratedKeys="true" keyProperty="courierInterfaceLogId">
-        INSERT INTO DLV_COURIER_INTERFACE_LOG (REQUESTED_AT, EXTERNAL_VENDOR_ID, COURIER_API_TYPE_CD, REQUEST_KEY_VAL, API_CALL_RESULT_CD, COURIER_RESULT_CD, RESPONDED_AT, ELAPSED_MILLISECOND_CNT,
-            RECEIVED_EVENT_CNT, STORED_EVENT_CNT, DUPLICATE_EVENT_CNT, REJECTED_EVENT_CNT, PICKUP_REQUEST_ID, PICKUP_ID, PICKUP_WAYBILL_ID, TRACKING_NO,
-            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{requestedAt}, #{externalVendorId}, #{courierApiTypeCd}, #{requestKeyVal}, #{apiCallResultCd}, #{courierResultCd}, #{respondedAt},
+        INSERT INTO DLV_COURIER_INTERFACE_LOG (BATCH_RUN_ID, REQUESTED_AT, EXTERNAL_VENDOR_ID, COURIER_API_TYPE_CD, REQUEST_KEY_VAL, API_CALL_RESULT_CD, COURIER_RESULT_CD, RESPONDED_AT,
+            ELAPSED_MILLISECOND_CNT, RECEIVED_EVENT_CNT, STORED_EVENT_CNT, DUPLICATE_EVENT_CNT, REJECTED_EVENT_CNT, PICKUP_REQUEST_ID, PICKUP_ID,
+            PICKUP_WAYBILL_ID, TRACKING_NO, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{batchRunId}, #{requestedAt}, #{externalVendorId}, #{courierApiTypeCd}, #{requestKeyVal}, #{apiCallResultCd}, #{courierResultCd}, #{respondedAt},
             #{elapsedMillisecondCnt}, #{receivedEventCnt}, #{storedEventCnt}, #{duplicateEventCnt}, #{rejectedEventCnt}, #{pickupRequestId}, #{pickupId},
             #{pickupWaybillId}, #{trackingNo}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -251,6 +254,8 @@
                EXPECTED_DELIVERY_DT = #{expectedDeliveryDt}, DELIVERED_AT = #{deliveredAt},
                DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL = #{deliveryEvidenceCourierEventRawVal}, MANUAL_DELIVERY_BASIS_CN = #{manualDeliveryBasisCn},
                MANUAL_DELIVERY_INPUT_AT = #{manualDeliveryInputAt}, MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = #{manualDeliveryInputByAdminUserId},
+               WEIGHT_GRAM_VAL = #{weightGramVal}, COURIER_RATE_ID = #{courierRateId}, BASE_FREIGHT_AMT = #{baseFreightAmt},
+               SURCHARGE_FREIGHT_AMT = #{surchargeFreightAmt}, FREIGHT_BEARER_CD = #{freightBearerCd},
                PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = #{pickupWaybillManualCheckReasonCd}, MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
                MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
                UPDATED_AT = #{updatedAt}
