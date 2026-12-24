@@ -469,6 +469,42 @@ class AdminAccountTest {
         assertThat(lastRun("PARTITION_MAINTENANCE").get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
     }
 
+    @Test
+    @DisplayName("정리 작업은 한 테이블이 실패해도 나머지를 계속하고 일부 실패로 끝난다 (STB-86, 배치 BT-19 A·BT-32 A)")
+    void purgeContinuesOnTableFailure() {
+        long maxRun = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
+        String keep = jdbc.queryForObject("SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_GROUP_CD = 'SYSTEM_POLICY' AND CODE_CD = 'VERIFICATION_CODE_RETENTION_PERIOD'", String.class);
+        try {
+            // 첫 단계(인증번호)의 정책값을 읽을 수 없게 하고, 뒤 단계가 지울 스타일 상태 이력을 하나 둔다
+            jdbc.update("INSERT INTO SYS_RETIRED_KEY (RETIRED_KEY_TYPE_CD, RETIRED_KEY_VAL, SOURCE_TABLE_NM, SOURCE_ROW_ID, RETIREMENT_REASON_CD, SOURCE_CREATED_AT, CREATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " VALUES ('STYLE_NO', 'STB86TEST', 'PRD_STYLE', 990086, 'PRE_APPROVAL_DELETE', NOW(6) - INTERVAL 2 YEAR, NOW(6) - INTERVAL 2 YEAR, 'ADMIN', '1')");
+            jdbc.update("INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " VALUES ('PRD_STYLE', 990086, 'STYLE_STAGE_CD', 'READY', NOW(6) - INTERVAL 2 YEAR, 'ADMIN', '1')");
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'x' WHERE CODE_GROUP_CD = 'SYSTEM_POLICY' AND CODE_CD = 'VERIFICATION_CODE_RETENTION_PERIOD'");
+            jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+            Map<String, Object> r = lastRun("SYS_RETENTION_PURGE");
+            assertThat(r.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+            assertThat(r.get("FAILURE_CNT")).isEqualTo(1);
+            assertThat(r.get("FAILED_ITEM_JSON").toString()).contains("TABLE:SYS_VERIFICATION_CODE").contains("1644");
+            assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = ?", 990086L)).isZero();
+
+            // 두 번째 테이블의 보관 기간을 읽을 수 없어도 나머지 네 테이블은 처리한다
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = CONCAT('x', ATTR1_VAL) WHERE CODE_GROUP_CD = 'PII_RETENTION_REASON' AND CODE_CD = 'EXTERNAL_INTERFACE_LOG'");
+            jdbc.execute("CALL PARTITION_MAINTENANCE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+            Map<String, Object> p = lastRun("PARTITION_MAINTENANCE");
+            assertThat(p.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+            assertThat(p.get("FAILED_ITEM_JSON").toString()).contains("TABLE:MBR_EXTERNAL_IDENTITY_LOG");
+            assertThat(p.get("RESULT_SUMMARY_JSON").toString()).contains("\"MBR_EXTERNAL_IDENTITY_LOG\": {\"added\": null")
+                    .doesNotContain("\"SYS_DATA_CHANGE_LOG\": {\"added\": null").doesNotContain("\"SYS_PII_ACCESS_LOG_SUBJECT\": {\"added\": null");
+        } finally {
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'SYSTEM_POLICY' AND CODE_CD = 'VERIFICATION_CODE_RETENTION_PERIOD'", keep);
+            jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = TRIM(LEADING 'x' FROM ATTR1_VAL) WHERE CODE_GROUP_CD = 'PII_RETENTION_REASON' AND CODE_CD = 'EXTERNAL_INTERFACE_LOG'");
+            jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRD_STYLE' AND TARGET_ROW_ID = 990086");
+            jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_VAL = 'STB86TEST'");
+            jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
+        }
+    }
+
     private Map<String, Object> lastRun(String jobCd) {
         return jdbc.queryForMap("SELECT r.* FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ?"
                 + " ORDER BY r.BATCH_RUN_ID DESC LIMIT 1", jobCd);

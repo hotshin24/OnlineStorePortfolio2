@@ -11,6 +11,16 @@ FILES = [
         ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL, '2차 회수의 개인정보')], []),
         ('V26__purge_batch_events.sql', 'DLV_CANCELED_REQUEST_PURGE_RUN', [(D.CANCEL_SLOT, D.CANCEL_SQL, '2차 취소된 회수 요청')], [D.CANCEL_RESULT]),
     ]),
+    ('V53__dlv_phase2_partitions.sql', '월 파티션 관리에 배송 추적 이벤트 2개와 택배사 연동 로그를 더함 (보관 12개월: DC-14 B, DC-19 A, DC-100 A, DC-191 A)', '', [
+        ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [
+            ('WHILE i <= 5 DO', 'WHILE i <= 8 DO'),
+            ("'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT'),", "'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',\n                        'DLV_COURIER_INTERFACE_LOG', 'DLV_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT'),"),
+            ("v_group = IF(i = 2, 'PII_RETENTION_REASON', 'SYSTEM_POLICY'), v_unit = IF(i = 2, 1, 12),", "v_group = CASE i WHEN 2 THEN 'PII_RETENTION_REASON' WHEN 6 THEN 'DELIVERY_POLICY' ELSE 'SYSTEM_POLICY' END, v_unit = IF(i IN (2, 6, 7, 8), 1, 12),"),
+            ("'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD'),", "'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD', 'COURIER_LOG_RETENTION'),"),
+            ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
+            ("WHEN 5 THEN 'FAILED'", "WHEN 8 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 8개)'),
+        ]),
+    ]),
 ]
 
 
@@ -21,11 +31,13 @@ def proc(f, name):
 
 def build(file, head, pre, parts):
     out = [f'-- {file}: {head}\n-- tools/pdfgen/ddl/next/procs.py가 1차 프로시저에 문장을 끼워 만든다. 손으로 고치지 않는다 (주인 2번, 문장은 8번).\n\nSET NAMES utf8mb4;\n{pre.strip()}\n']
-    for f, name, adds, subs in parts:
+    for f, name, adds, subs, *once in parts:
         s = proc(f, name)
         for slot, sql, nm in adds:
             assert s.count(slot) == 1, (name, '끼울 자리가 하나가 아님', s.count(slot))
             s = s.replace(slot, f'    -- [{nm}]\n{sql.strip(chr(10))}\n{slot}')
+        for a, b in (once[0] if once else ()):
+            assert s.count(a) == 1, (name, a, s.count(a)); s = s.replace(a, b)
         for a, b in subs:
             i = s.rindex(a); s = s[:i] + b + s[i + len(a):]
         out.append(f'-- {f}의 {name}에 더함\nDROP PROCEDURE {name};\nDELIMITER $$\n{s}DELIMITER ;\n')
