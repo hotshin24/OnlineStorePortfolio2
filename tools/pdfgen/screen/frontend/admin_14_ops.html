@@ -67,6 +67,7 @@ BatchTabs  LinkTabs &quot;작업 목록&quot; (/batches) · &quot;실행 이력&
       [재실행] (끝났고 재실행이 없을 때만) → RerunDialog → POST /api/admin/batch-runs/{runId}/rerun (202)
   SectionCard 결과 요약  JsonView (맨 위 키 → 값 표, 안쪽은 들여 쓴 원문, IM-718 A)
   SectionCard 실패 건    JsonView fold (접힌 원문)
+  AiCard "AI 해설" (끝난 실행)  (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
   SectionCard 파라미터 (있을 때) · SectionCard 재실행 목록 Link · 차수 · 결과
 
 NotificationTabs  LinkTabs &quot;발송 조회&quot; (/notifications) · &quot;템플릿&quot; (/notifications/templates)

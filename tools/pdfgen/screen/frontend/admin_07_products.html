@@ -56,6 +56,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │   div.alert[role=note] "심사 요청 전에 채울 것 n개" ul missing (작성 중·반려일 때, 같은 검사를 서버가 다시 함)
 │   p.small 최초 가격 안내 (priceReady = false면 승인 막힘 → 관리자 09 가격 변경 요청)
 │   (관리자 08) 수정 심사 진행 중이면 div.revision 수정안 표
+├─ AiCard "AI 상품 설명 초안" (WRITE, 고칠 수 있을 때) · AiCard "AI 표시·광고 점검"
+│   (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
 │   ol.steps  ① 단계 (기획 → 생산 → 판매 등록) [단계 바꾸기] (WRITE) → StageDialog
 │             ② 심사 요청 [심사 요청] (판매 등록 단계 + 빠진 항목 0) → InspectionDialog
 │             ③ 승인·반려 [승인] (priceReady) [반려] (APPROVE, 요청자 아님 → "요청한 사람은 승인할 수 없습니다") → DecisionDialog
@@ -88,6 +90,7 @@ StyleDialogs.tsx (공용 Dialog + DialogParts, 파일 안 도우미 Pick · Num 
                     · 박스 규격 예외 · 광고 피드 번호 · ☐ 노출 · 사이즈 안내 문구
                     → POST /api/admin/style-colors/{id}/skus / PUT /api/admin/skus/{id}
 ContentDialog.tsx (wide, IM-597 A)
+  AI 제안을 넣어 열면 p.notice "AI가 제안한 문구를 … 저장해야 반영됩니다." · 칸 이름에 "· AI 제안 (확정 전)"
   fieldset 제조·수입  제조자 · 수입자 · 최초 입고분 제조연월 · 제조국 ☐ 12개국 + 다른 나라 코드 [더하기]
   fieldset 상품정보제공 고시 (품목군)  줄 표 항목 | 값 | [지우기] (품목군별 처음 항목 이름) · [줄 더하기]
   fieldset 세탁·취급 기호  ☐ CARE_SYMBOL 값 (own.checkWrap)

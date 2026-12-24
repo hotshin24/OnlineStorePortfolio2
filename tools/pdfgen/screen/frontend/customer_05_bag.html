@@ -80,7 +80,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>담긴 줄</td><td><code>components/layout/bag.ts</code> localStorage <code>monowave.bag</code>: SKU ID·수량·담은 시각, 50줄, 수량 1~99 (주문 OC-369 A, IM-385 A). 서랍·헤더 개수와 같은 값을 함께 씀</td></tr>
 <tr><td>상품 정보</td><td><code>GET /api/products/skus?ids=</code> (서랍과 같음, IM-383 A) + 새 <code>sizes[]</code>(같은 컬러의 보이는 SKU: SKU ID·사이즈·최종가·품절·구매 가능, IM-450 A). 담긴 SKU가 바뀔 때마다 다시 읽음</td></tr>
 <tr><td>사이즈 바꾸기</td><td><code>replaceBagSku(전, 후)</code>: 그 SKU 줄이 있으면 수량을 합침(99까지), 없으면 줄의 SKU만 바꿈 (주문 OC-48 A의 합침)</td></tr>
-<tr><td>배송비·반품</td><td>새 <code>GET /api/products/delivery-policy</code> → <code>baseDeliveryFeeAmt</code> 3,000 · <code>freeShippingThresholdAmt</code> 50,000 · <code>returnDeliveryFeeAmt</code> · <code>withdrawalDays</code> 7 (주문 설정값, 상품 상세 <code>deliveryFee</code>와 같은 출처, IM-451 A). 등급 무료배송·도서산간은 주문서</td></tr>
+<tr><td>배송비·반품</td><td>새 <code>GET /api/products/delivery-policy</code> → <code>baseDeliveryFeeAmt</code> 3,000 · <code>freeShippingThresholdAmt</code> 50,000 · <code>returnDeliveryFeeAmt</code> · <code>withdrawalDays</code> 7 (주문 설정값, 상품 상세 <code>deliveryFee</code>와 같은 출처, IM-451 A). 도서산간은 배송하지 않는다고 안내 (IM-993). 등급 무료배송·도서산간은 주문서</td></tr>
 <tr><td>로그인 상태</td><td><code>useSession()</code> (헤더와 같음, IM-382 A)</td></tr>
 </table>
 

@@ -57,10 +57,13 @@ createBrowserRouter
    ├─ header.top  (56px, --c-surface, 선 없음)
    │    button.menuButton "메뉴" (1024px 미만) · a.brand "MONOWAVE 관리자"
    │    span.who 이름 (로그인 ID)  (768px 미만 숨김) · button.logout "로그아웃"
+   │    button.aiButton "AI 도우미" [aria-expanded · aria-controls=ai-panel]  (1024px 미만은 "AI")
+   │      → aside AiPanel, 1024px부터 오른쪽 400px 칸  (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
    ├─ nav#admin-nav.side  (240px, --c-surface, 1024px 미만은 메뉴 단추로 펼침, IM-540 A)
    │    section.group × 6 &gt; h2 &gt; button[aria-expanded] 그룹 이름 (--fs15, 홈 그룹 제목과 같음, 펼치기·접기)
    │      ul &gt; li &gt; NavLink 메뉴 이름  (권한 메뉴:READ 있는 것만, 활성은 굵게+--c-bg)
    │    상품 3 · 회원·주문 3 · 재고·물류 4 · 통계 3 · 운영 5 · 관리자·보안 4
+   │    그룹마다 맨 위 대시보드 (관리자 33) · 회원·주문에 반품 목록 (관리자 35) · 운영에 설계 문서 도우미 /ai/docs (AI)
    └─ main.content  Outlet
       ├─ index  HomePage  h1 "안녕하세요, {이름}님" · 담당 창고 · 그룹별 바로가기 카드(--c-surface)
       ├─ 메뉴 경로 22개  MenuPage (IM-541 A)
