@@ -61,6 +61,7 @@ pages/stats/AttributionStatPage.tsx   새                    (설계 관리자_�
 ├ p.alert[role=alert]  errorText — 400 STAT_PERIOD_INVALID "유입 경로는 한 번에 3개월까지 조회할 수 있습니다."
 │                      (정책값 STAT_UTM_QUERY_MAX_PERIOD 3개월, 서버가 판정)
 └ (data 있을 때)
+   │ 관리자 30부터 HBarChart(가로 막대, IM-946). 막대에 담는 값과 순서는 아래와 같음
    ├ BarChart (공용)  title="가입 n명"  format=n명
    │    bars: 위에서 10개(TOP) { label: 출처 | "출처 / 매체" | "출처 / 캠페인", value: joinCnt, note: "joinRt%" }
    │          11번째부터는 한 막대 { label: "기타 n개", value: 나머지 합계 }                         (IM-772 A)

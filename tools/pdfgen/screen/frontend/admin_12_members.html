@@ -66,6 +66,8 @@ MemberTabs  nav[aria-label=회원 메뉴] LinkTabs &quot;회원 목록&quot; (/m
 │   등급 (㉓)  dl 지금 등급(적용 일시) · 수동 등급(만료일·사유) · 원래 등급
 │             [수동 등급 연장·바꾸기] → /members/manual-grades?memberNo=…  (지정 창이 열린 채)
 │   탈퇴·휴면 (⑱)  dl 탈퇴 유형·사유 · 신청·확정 예정 · 확정 · 휴면 전환·해제 · &quot;관리자는 철회를 대신하지 않습니다&quot;
+│   회원 대신 처리 (관리자 26, IM-901 A, 본인 확인 방법·메모 필수): 탈퇴 카드 [탈퇴 대리 접수] → WithdrawalDialog (정상 회원만)
+│     · 회원 정보 카드 [테스트 계정 지정·해제] → TestAccountDialog · 동의 현황 [광고 수신 대리 거부] → AdRefusalDialog
 ├─ section 동의 현황 (⑮)  table 항목 | 동의 | 약관 버전 | 바뀐 일시 | 경로 | 채널
 ├─ section 최근 주문  table 주문번호(Link /orders/:no) | 주문 일시 | 상태 | 대표 상품 | 결제 금액
 └─ section 등급 변경 이력 (최근 20)  table 일시 | 이전 → 새 | 사유 | 메모 | 행위자

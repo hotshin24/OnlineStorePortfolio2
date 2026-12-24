@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 09 가격 변경 요청·결재 태그 트리</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 10 상품 마스터 태그 트리</title>
 <style>
 @page { size: A4 landscape; margin: 10mm; }
 h1, h2, h3, h4 { font-weight:400 !important; }
@@ -42,7 +42,8 @@ MasterShell (pages/masters/MasterShell.tsx)                               (IM-64
 ├─ div.pageHead  h1 &quot;브랜드·시즌·컬러·관리 분류&quot;
 ├─ LinkTabs (공용) 브랜드 · 시즌 · 관리 분류 · 컬러 [승인 대기 n] (컬러 목록에서 승인 전·사용 시작 전 행 수, IM-643 A)
 ├─ p.notice[role=status]
-└─ div.masterGrid (PC 목록 2 : 상세 3, 1024px 미만 위아래)
+└─ SplitView → div.split (공용 ui/Split.module.css, 1280px부터 목록 1 : 상세 1, 그 아래는 위아래)
+    처음에는 이 쪽만의 masterGrid(2 : 3, 1024px)였고, 관리자 13에서 공용으로 옮기고 관리자 19에서 폭을 고침 (IM-765 A)
     section[aria-label=목록] · section[aria-label=상세][aria-live=polite] (고른 행 = 주소 ?id=, 없으면 &quot;목록에서 …을 고르세요&quot;)
     Card (구역 카드: h2 + 오른쪽 [편집]·처리 단추) · EmptyDetail
 
@@ -164,4 +165,7 @@ pages/masters/ MasterShell · BrandPage · SeasonPage · CategoryPage · ColorPa
 <div class="shot"><img src="img/admin_10_color_approved.png" style="width:66mm">승인 뒤 (WI)</div>
 <div class="shot"><img src="img/admin_10_m_brand.png" style="height:100mm">390px</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 목록과 상세의 폭(관리자 19)만 처음 사진과 다르다.</li>
+</ul>
 </body></html>

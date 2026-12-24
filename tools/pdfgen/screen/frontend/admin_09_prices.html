@@ -44,7 +44,7 @@ layout/RequireMenu (PRD_PRICE_CHANGE READ) · 개인정보가 없어 열람 사�
 │     div.checks label.check ☐ 철회한 요청 포함 (status=ALL) · ☐ 내가 결재할 것만 (waitingForMe, APPROVE일 때만 보임)
 │     div.buttons button.search "검색" · button.reset "초기화"
 ├─ section[aria-label=가격 변경 요청 목록 결과][aria-busy]
-│   div.countRow p.count "요청 n건 · 조회 시각" · button.textLink "열 너비 처음대로" · Link.toolSmall "새 요청" (WRITE)
+│   div.countRow p.count "요청 n건 · 조회 시각" · button.textLink "열 너비 처음대로" · Link.toolSmall "새 요청" · "엑셀로 요청 만들기" (WRITE)
 │   table.fixed (공용 Table + ColumnResizer, useColumnWidths "priceRequests")
 │     요청 번호(Link) | 제목 | 대상 품번 ("MW26FWFS101 외 7") | 요청자 | 요청 일시 | 스타일·행 | 최대 할인율 | 한도 초과(badgeStrong)
 │     | 결재 상태 (결재 대기 badgeStrong / 철회 · 사유) | 결재 (일시 · 결재자)
@@ -82,6 +82,7 @@ layout/RequireMenu (PRD_PRICE_CHANGE READ) · 개인정보가 없어 열람 사�
 ├─ Link.back "← 요청 목록" · h1 요청 번호 제목 + badge 결재 상태 / 철회
 │   p.sub 요청자 이름 · 요청 일시 · 스타일 n · 행 n · 설명       GET /api/admin/price-change-requests/{no} (담당 범위 403)
 ├─ p.notice[role=status] 저장·결재·철회 결과
+│   엑셀로 만든 요청이면 머리 줄에 [원본 엑셀 받기] (관리자 21, IM-785 A)
 ├─ div.grid
 │   section.card 결재 근거 (⑥)  dl 요청 최대 할인율 · 한도 초과 스타일 · 기본 한도
 │     table 품번 | 최대 할인율 | 근거 행 (판매가 #n / 정가 #n) | 적용 한도 + 한도 출처 (DISCOUNT_LIMIT_SOURCE 이름) | 한도 초과
@@ -164,4 +165,7 @@ pages/prices/Prices.module.css (크기만: styleBox · amount · problem) · 배
 <div class="shot"><img src="img/admin_09_style_prices.png" style="width:84mm">상품 상세 가격 행</div>
 <div class="shot"><img src="img/admin_09_m_new.png" style="height:110mm">390px 새 요청</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 엑셀로 요청을 만드는 쪽(<code>/products/price-changes/upload</code>)은 12-18에 만들었다(<code>관리자_21_가격엑셀업로드_태그트리.pdf</code>).</li>
+</ul>
 </body></html>
