@@ -1453,7 +1453,7 @@ for _k, _v in list(REUSE_NO_ROWS.items()):
 
 # =========================================================== 결제 취소 분리 (PYC-122~PYC-127, 2026-12-02)
 # 사용자 지시 "5 결제 취소도 테이블이 좀 무겁다. 2개 테이블로 분리하는 방안 검토해." (외부 검토 27+27안).
-# 기본 `PAY_PAYMENT_CANCEL` 27 + 1:1 결제 취소 상세 `PAY_PAYMENT_CANCEL_DETAIL` 27(PK 포함, 1차, 취소 행과 함께 항상 만듦).
+# 기본 `PAY_PAYMENT_REFUND` 27 + 1:1 결제 취소 상세 `PAY_PAYMENT_REFUND_DETAIL` 27(PK 포함, 1차, 취소 행과 함께 항상 만듦).
 _C = next(x for x in T if x['t'] == 'PAY_PAYMENT_REFUND')
 _CG = {c[0]: c for g, cs in _C['cols'] for c in cs}
 def _pick(names): return [_CG[n] for n in names.split()]

@@ -178,7 +178,7 @@ P1 = {(10, '법정 문서'): [3, 4, 5]}
 P1_NOTE = ('초록 글자는 1차(코드로 처음 구현하는 범위, 2026-11-28 사용자 결정)에 반영되는 항이다. 고객센터 테이블 7개는 모두 3차이고(CL-85 A, 차수-5 B), 1차에 법정 문서 행 없이 사업자 정보와 약관 본문을 두는 대체 항(CL-103 A), 배송·반품 안내 쪽(CL-104 A), 처리방침·약관 내용 대조표(CL-105 A)만 1차다. ' + _PP.POLICY_NOTE)
 PDEFAULT = '3차'  # 4단계 (2026-12-15, 차수-9 B)
 HANDOFF = [
- ('주문', '상태 이력 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY`(제약 3차) (CL-53 A), 주문 처리 기록에 상담 문의 FK (CL-69 A, OC-205 A), 접수 경로 그룹 `REQUEST_CHANNEL`에 이메일 `EMAIL`(번호 103569는 고객센터 블록)과 공유 소유 `SYS` (CL-47 A, CM-3 B) [반영: 주문 OC-354 A~OC-356 A]'),
+ ('주문', '상태 이력 `SOURCE_INQUIRY_ID`를 FK → `CLM_INQUIRY`(제약 3차) (CL-53 A), 주문 처리 기록에 상담 문의 FK (CL-69 A, OC-205 A), 접수 경로 그룹 `REQUEST_CHANNEL`에 이메일 `EMAIL`(번호 103569는 고객센터 블록)과 공유 소유 `SYS` (CL-47 A, CM-3 B) [반영: 주문 OC-354 A~OC-356 A]'),
  ('배송', '배송 사고(출고·회수)의 근거 고객 문의 `SOURCE_INQUIRY_ID` FK와 파기 때 칸 비움 (CL-98 A) [반영: 배송 DC-220 B]'),
  ('재고', '보류 건 `CS_INQUIRY_ID`를 FK → `CLM_INQUIRY` (CL-53 A) [반영: 재고 IC-523 A]'),
  ('리뷰', '`RIGHTS_REQUEST_INQUIRY_ID`를 FK → `CLM_INQUIRY`, `CONFIRM` "권리침해 접수"를 닫음(문의 업무 구분·결과 통지 수단·신청인 통지 일시) (CL-53 A, CL-83 A) [반영: 리뷰 PM-148 A]'),

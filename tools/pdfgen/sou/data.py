@@ -344,7 +344,7 @@ table(t='PURCHASE_ORDER', ko='발주', en='Purchase Order',
       '하도급 적용 발주는 서면 기재사항(납품 장소, 검사 방법·시기, 지급 방법·기일, 사급 원재료)과 대금 연동 사항을 칸으로 둔다 (하도급법 3조, WC-259 A, WC-260 A). '
       '예: PO2612-0007 한빛어패럴 코트 1차 임가공 240장, 납기 10-20, 장당 공임 38,000원, 이천 출고 센터 납품.',
  basis='WC-208 A, WC-214 A~WC-222 A, WC-232 A, WC-235 A, WC-244 A, WC-258 A~WC-260 A, WC-262 A, WC-264 A', pk='대리 PK `PURCHASE_ORDER_ID` `AUTO_INCREMENT`. 발주 번호 UK',
- delete='상태로 처리 (취소). 발주 번호는 재사용 금지 (`SYS_RESERVED_KEY` 유형 `PURCHASE_ORDER_NO`, 시스템 SY-66 A)', part='없음', keep=_DOC,
+ delete='상태로 처리 (취소). 발주 번호는 재사용 금지 (`SYS_RETIRED_KEY` 유형 `PURCHASE_ORDER_NO`, 시스템 SY-66 A)', part='없음', keep=_DOC,
  cols=[
  ('식별', [
   ('PURCHASE_ORDER_ID', '발주 고유 식별 번호', 'Purchase Order Unique Identifier', ID, 'N', '', 'PK', ''),
