@@ -18,7 +18,8 @@ export default defineConfig({
   projects: [["chromium", devices["Desktop Chrome"]], ["firefox", devices["Desktop Firefox"]], ["webkit", devices["Desktop Safari"]]].flatMap(([name, device]) =>
     [["pc", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]].map(([v, viewport]) => ({ name: `${name}-${v}`, use: { ...(device as object), viewport: viewport as { width: number; height: number } } })),
   ),
-  webServer: [
+  // 화면을 열지 않는 함수 시험(voice, ai-extras)만 돌릴 때: MOCK_NO_SERVER=1 (빌드와 서버를 건너뜀)
+  webServer: process.env.MOCK_NO_SERVER ? undefined : [
     { command: `MOCK_PORT=${MOCK} node mock/server.mjs`, url: `http://127.0.0.1:${MOCK}/ready`, reuseExistingServer: false },
     {
       // 앞 실행의 조회 결과(가짜 응답 포함)가 빌드 캐시에 남아 섞이지 않게 먼저 지운다
