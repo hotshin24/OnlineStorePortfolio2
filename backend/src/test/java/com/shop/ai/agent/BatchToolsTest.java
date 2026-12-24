@@ -148,10 +148,10 @@ class BatchToolsTest {
     @Test
     @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업, 건너뛴 실행, 도는 실행은 비운다 (STB-61, IM-1092)")
     void historyShowsViolations() {
-        int all = InventoryReconService.RULES.size();
-        Rows r = history(Map.of(), view("INV_RECON", "SUCCEEDED", "{" + checks(InventoryReconService.RULES) + ", " + RECONS + "}"),
+        int all = INVENTORY.size();
+        Rows r = history(Map.of(), view("INV_RECON", "SUCCEEDED", "{" + checks(INVENTORY) + ", " + RECONS + "}"),
                 view("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"),
-                view("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"),
+                view("INV_RECON", "FAILED", "{" + checks(INVENTORY.subList(0, 2)) + "}"),
                 view("INV_RECON", "SKIPPED", null), view("INV_RECON", "RUNNING", null), view("PRD_PRICE_APPLY", "SUCCEEDED", null));
         assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + 3), "null/null", "null/null", "null/null");
         assertThat(note(r)).contains("검사를 통과했다는 뜻이 아니다");
@@ -179,7 +179,7 @@ class BatchToolsTest {
         Rows r = run("ORD_DAILY_CHECK", "SUCCEEDED", some);
         assertThat(r.summary()).containsEntry("checkedRuleCnt", 3);
         assertThat(r.rows()).extracting(x -> x.get("ruleCd") + "=" + x.get("count")).containsExactly("B=2");
-        int expected = OrderDailyCheckService.RULES.size();
+        int expected = OrderDailyCheckService.RULES.size() + SumChecks.ORDER.size();
         assertThat(note(r)).contains("규칙 " + expected + "개 가운데 " + (expected - 1) + "개는 이 실행에서 확인하지 못했다");
     }
 
