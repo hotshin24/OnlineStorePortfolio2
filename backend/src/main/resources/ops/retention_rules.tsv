@@ -1,4 +1,4 @@
-# 표마다 보관 기간과 지우는 작업 (저장 용량 관제). 프로시저(V14, V16, V17, V26, V31)와 ProductRetentionService에서 옮김, 2026-12-25. 2번 세션이 프로시저와 대조함(저장용량_조회와권한_2번.md). 기간이 정책값이면 화면은 그 값을 보인다
+# 표마다 보관 기간과 지우는 작업 (저장 용량 관제). 프로시저(V14, V16, V17, V26, V31, V33, V34)와 ProductRetentionService에서 옮김, 2026-12-25. 2번 세션이 프로시저와 대조함(저장용량_조회와권한_2번.md). 기간이 정책값이면 화면은 그 값을 보인다
 table	what	period	policyGroup	policyCode	jobCd	basis
 ORD_ORDER	결제하지 않고 만료된 주문 (딸린 주문·결제 행까지)	만료일부터	ORDER_POLICY	EXPIRED_ORDER_RETENTION_PERIOD	ORD_EXPIRED_ORDER_PURGE	OC 3-5 A, CM-42 A
 ORD_ORDER	끝난 주문 (결제, 환불, 출고, 클레임 행까지)	10년	-	-	ORD_TEN_YEAR_PURGE	주문 10-10 C
@@ -39,6 +39,7 @@ SYS_STATUS_HIST	승인 전에 지운 스타일의 상태 이력	지운 때부터
 SYS_PII_ARCHIVE	분리 보관한 개인정보	파기 예정일까지	-	-	SYS_RETENTION_PURGE	SY-13 A
 SYS_NOTIFICATION_SEND	알림 발송 (법정 통지는 더 길게)	보통 알림	NOTIFICATION_POLICY	DEFAULT_SEND_RETENTION_PERIOD	SYS_NOTIFICATION_PURGE	NT-23 A
 SYS_BATCH_RUN	배치 실행 이력 (작업마다 정한 개월 수가 있으면 그것이 먼저, 개인정보 파기 작업은 더 길게)	시작한 때부터	BATCH_POLICY	DEFAULT_RUN_RETENTION_PERIOD	BATCH_RUN_PURGE	BT-23 A, BT-26 A
-SYS_AI_RUN	AI 질문과 답의 본문 (값만 지움)	접수한 때부터	AI_POLICY	CONTENT_RETENTION_PERIOD	SYS_AI_RETENTION_PURGE	AI-80 A
+SYS_AI_RUN	AI 질문과 답의 본문, 도구 호출의 인자와 근거, 고객 실행의 회원 연결 (값만 지움)	접수한 때부터	AI_POLICY	CONTENT_RETENTION_PERIOD	SYS_AI_RETENTION_PURGE	AI-80 A
 SYS_AI_RUN	AI 실행 기록 (모델·도구 호출까지)	접수한 때부터	AI_POLICY	RUN_RETENTION_PERIOD	SYS_AI_RETENTION_PURGE	AI-80 A
+SYS_AI_CONVERSATION	마지막 질문이 오래된 고객 대화의 회원 연결 (값만 지움)	마지막 질문부터	AI_POLICY	CONTENT_RETENTION_PERIOD	SYS_AI_RETENTION_PURGE	AI-80 A
 SYS_AI_CONVERSATION	실행 기록이 모두 지워진 AI 대화	실행 기록과 함께	AI_POLICY	RUN_RETENTION_PERIOD	SYS_AI_RETENTION_PURGE	AI-80 A

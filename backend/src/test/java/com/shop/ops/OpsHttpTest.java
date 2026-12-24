@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OpsHttpTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final List<String> PATHS = List.of("/api/admin/ops/system", "/api/admin/ops/ai", "/api/admin/ops/ai/runs/none", "/api/admin/ops/integrity", "/api/admin/ops/test-results");
+    private static final List<String> PATHS = List.of("/api/admin/ops/system", "/api/admin/ops/ai", "/api/admin/ops/ai/runs/none", "/api/admin/ops/integrity", "/api/admin/ops/test-results", "/api/admin/ops/storage");
     private static final String QUESTION = "관제에 나오면 안 되는 질문 글";
 
     @LocalServerPort int port;
@@ -43,6 +43,7 @@ class OpsHttpTest {
     @Autowired DataSource dataSource;
     @Autowired SystemMonitor monitor;
     @Autowired OpsReader reader;
+    @Autowired StorageService storage;
 
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -282,6 +283,54 @@ class OpsHttpTest {
         assertThat(v.at("/value/stockExceptions")).isNotEmpty();
         assertThat(v.toString()).doesNotContain("SECRET-ORDER-KEY").doesNotContain("rows");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN", Long.class)).isEqualTo(runs);
+    }
+
+    @Test
+    @DisplayName("저장 용량: 켜지 않으면 값이 없다고 답하고, 읽으면 표와 합계가 실제 DB와 맞는다. 보관 목록의 표, 정책값, 작업이 모두 실제로 있고 화면을 열어도 새로 읽지 않는다")
+    void storage() throws Exception {
+        String root = login(1);
+        JsonNode off = get(root, "/api/admin/ops/storage");
+        assertThat(off.path("enabled").asBoolean(true)).as("기본은 꺼짐").isFalse();
+        assertThat(off.at("/database/readAt").isNull()).isTrue();
+        assertThat(off.path("database").has("total")).as("읽지 않았으면 0이 아니라 칸이 없음").isFalse();
+        assertThat(off.at("/outside/state").asString()).isEqualTo("OFF");
+
+        String run = "INSERT INTO SYS_BATCH_RUN (BATCH_JOB_ID, BATCH_RUN_STATUS_CD, STARTED_AT, ENDED_AT, LAST_PROGRESS_AT, EXECUTION_TRIGGER_CD, TARGET_CNT, SUCCESS_CNT, EXECUTION_SERVER_NM, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT BATCH_JOB_ID, ?, NOW(6), NOW(6), NOW(6), 'SCHEDULED', ?, ?, 'ops-test', 'SYSTEM', 'ops-test' FROM SYS_BATCH_JOB WHERE JOB_CD = 'ORD_PII_PURGE'";
+        jdbc.update(run, "SUCCEEDED", 7, 7);
+        assertThat(storage.refresh()).isTrue();
+        JsonNode v = get(root, "/api/admin/ops/storage"), db = v.path("database");
+        List<String> names = jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'", String.class);
+        List<String> shown = new ArrayList<>();
+        long data = 0, index = 0, domainTotal = 0, domainTables = 0;
+        for (JsonNode t : db.path("tables")) {
+            shown.add(t.path("name").asString());
+            data += t.path("dataBytes").asLong();
+            index += t.path("indexBytes").asLong();
+            assertThat(t.path("domain").asString()).as(t.path("name").asString()).isNotEqualTo(t.path("name").asString().startsWith("flyway") ? "" : "OTHER");
+        }
+        for (JsonNode d : db.path("domains")) {
+            domainTotal += d.path("totalBytes").asLong();
+            domainTables += d.path("tableCnt").asLong();
+        }
+        assertThat(shown).containsExactlyInAnyOrderElementsOf(names);
+        assertThat(data).isPositive();
+        assertThat(db.at("/total/totalBytes").asLong()).as("전체 = 표의 합 = 도메인의 합").isEqualTo(data + index).isEqualTo(domainTotal);
+        assertThat(db.at("/total/tableCnt").asLong()).isEqualTo(names.size()).isEqualTo(domainTables);
+
+        JsonNode mine = null;
+        for (JsonNode r : v.path("retention")) {
+            assertThat(names).contains(r.path("table").asString());
+            if (!r.path("jobCd").isNull()) assertThat(r.at("/job/jobNm").asString()).as(r.toString()).isNotBlank();
+            if ("ORD_PII_PURGE".equals(r.path("jobCd").asString())) mine = r;
+            if (r.path("periodText").asString().matches(".*(부터|함께)$|보통 알림")) assertThat(r.path("periodValue").asString("")).as("정책값이 있어야 하는 줄 " + r).isNotBlank();
+        }
+        assertThat(mine.at("/job/lastStatus").asString()).isEqualTo("SUCCEEDED");
+        assertThat(mine.at("/job/successCnt").asInt()).isEqualTo(7);
+        jdbc.update(run, "FAILED", 0, 0);
+        assertThat(get(root, "/api/admin/ops/storage").at("/database/readAt").asString()).as("화면을 열어도 새로 읽지 않음").isEqualTo(db.path("readAt").asString());
+        storage.refresh();
+        for (JsonNode r : get(root, "/api/admin/ops/storage").path("retention")) if ("ORD_PII_PURGE".equals(r.path("jobCd").asString())) assertThat(r.at("/job/lastStatus").asString()).isEqualTo("FAILED");
     }
 
     @Test
