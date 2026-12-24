@@ -8,13 +8,14 @@ from board import APP, SVC, TSV, done, read
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../docs/아키텍처고도화')
 # 토막: (이름, 초, 맡은 곳, 값마다의 통과 조건). 조건은 계획서 6장·7장의 것이고 여기서 새로 정하지 않는다. 26일 정오에 기준이 바뀌면 계획서를 따라 고친다
 Z, ONE = (lambda v: v == 0), (lambda v: v == 1)
+# RESTART의 7분은 서버를 끈 때부터이고, 재기 전에 정했다(작업판 4장: 만료 5분 + 정리 1분 + 여유 1분). 결과를 보고 바꾸지 않는다
 SYS = {
  'OPS_AI': ('AI 에이전트 실행 관제', 60, '13번', dict(callsMatchDb=lambda v: v is True, noPermissionStatus=lambda v: v == 403, bodyExposed=Z)),
  'OPS_SYSTEM': ('실시간 서버·DB 모니터링', 45, '13번', dict(requestsMatch=lambda v: v is True, noPermissionStatus=lambda v: v == 403, publicActuator=Z, p95IncreasePct=lambda v: v <= 5)),
  'INTEGRITY': ('무결성 관제', 45, '13번', dict(unverifiedShownAsNormal=Z, noPermissionStatus=lambda v: v == 403)),
  'RACE': ('동시 주문과 재고', 75, '14번', dict(buyers=lambda v: v == 50, sold=ONE, stockNegative=Z, duplicateOrders=Z, duplicatePayments=Z)),
- 'MODEL_DOWN': ('외부 모델 장애와 업무 격리', 60, '14번', dict(orderSuccessPct=lambda v: v == 100, p95Ratio=lambda v: v <= 1.2, unclosedRuns=Z, doubleCost=Z)),
- 'RESTART': ('서버 재시작과 실행 기록 복구', 60, '14번', dict(kills=lambda v: v >= 1, closedWithinMin=lambda v: v <= 5, openCommitments=Z, duplicatePayments=Z, missingReservations=Z)),
+ 'MODEL_DOWN': ('외부 모델 장애와 업무 격리', 90, '14번', dict(orderSuccessPct=lambda v: v == 100, p95Ratio=lambda v: v <= 1.2, unclosedRuns=Z, doubleCost=Z)),
+ 'RESTART': ('서버 재시작과 실행 기록 복구', 60, '14번', dict(kills=lambda v: v >= 1, closedWithinMin=lambda v: v <= 7, openCommitments=Z, duplicatePayments=Z, missingReservations=Z)),
 }
 AI = [('음성 쇼핑·주문', 150), ('운영 회의실', 120), ('AI 자율 쇼핑 대회', 135)]; BASE = 240
 def check(r):
@@ -44,7 +45,7 @@ def pick(R, rows, apps, head=None):
 def test():
     good = dict(RACE=dict(buyers=50, sold=1, stockNegative=0, duplicateOrders=0, duplicatePayments=0), RESTART=dict(kills=3, closedWithinMin=4, openCommitments=0, duplicatePayments=0, missingReservations=0), MODEL_DOWN=dict(orderSuccessPct=100, p95Ratio=1.1, unclosedRuns=0, doubleCost=0), OPS_AI=dict(callsMatchDb=True, noPermissionStatus=403, bodyExposed=0), OPS_SYSTEM=dict(requestsMatch=True, noPermissionStatus=403, publicActuator=0, p95IncreasePct=3), INTEGRITY=dict(unverifiedShownAsNormal=0, noPermissionStatus=403))
     L = lambda k, **v: dict(block=k, result='PASS', commit='abcdef12', at='t', env='e', model='없음', runs=3, evidence='f', values={**good[k], **v}); assert all(check(L(k)) == [] for k in SYS) and set(good) == set(SYS)
-    assert check(L('RACE', sold=2)) and check(L('RACE', stockNegative=1)) and check(L('RESTART', closedWithinMin=6)) and check(L('MODEL_DOWN', orderSuccessPct=99)) and check(dict(L('RACE'), result='FAIL')) and check(dict(L('RACE'), commit='')) and check(dict(L('RACE'), values={})) and check(dict(L('OPS_AI'), block='X')) and check(L('RACE', sold='1건'))
+    assert check(L('RACE', sold=2)) and check(L('RACE', stockNegative=1)) and check(L('RESTART', closedWithinMin=8)) and not check(L('RESTART', closedWithinMin=7)) and check(L('MODEL_DOWN', orderSuccessPct=99)) and check(dict(L('RACE'), result='FAIL')) and check(dict(L('RACE'), commit='')) and check(dict(L('RACE'), values={})) and check(dict(L('OPS_AI'), block='X')) and check(L('RACE', sold='1건'))
     p = {x[0]: x for x in pick([L('RACE')], [], [], 'abcdef1234')}; assert p['동시 주문과 재고'][1] == 75 and not p['동시 주문과 재고'][3] and p['무결성 관제'][1] == 0 and p['운영 회의실'][2] == '뺌'; assert pick([L('RACE')], [], [], 'ffffffff00')[3][3]; print('발표 고르기 자체 시험 통과')
 if __name__ == '__main__':
     if '--test' in sys.argv: test(); sys.exit()
