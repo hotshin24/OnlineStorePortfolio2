@@ -278,7 +278,7 @@ CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read(
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p))
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
 def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 굵게, 코드)
