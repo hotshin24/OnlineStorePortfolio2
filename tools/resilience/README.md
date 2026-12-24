@@ -13,11 +13,12 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 |---|---|---|
 | `RACE` | 마지막 재고 1개에 50명 | F8 |
 | `DUPLICATE` | 같은 주문·결제·승인·웹훅·AI 요청 20개를 동시에 | F7 |
-| `MODEL_DOWN` | 모델이 30초 늦거나 답이 없는 동안 주문~결제 | F1, F3 |
+| `MODEL_DOWN` | 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 앞뒤 정상 p95가 20% 넘게 다르면 그 비교는 버리고, 남는 비교가 없으면 무효 | F1, F3 |
 | `MODEL_ERRORS` | 429, 529, 500의 재시도와 비용 | F2 |
 | `PG_SILENT` | 결제사가 답하지 않음 | F4 |
 | `DB_CUT` | DB 연결 끊김, 멈춤, 지연 | F5 |
 | `RESTART` | 주문·결제·AI가 진행 중일 때 `kill -9` | F6 |
+| `RESTART_TOOL` | AI 도구가 DB를 조회하는 중에 `kill -9` 한 번, 약 8분 | F6 |
 | `AI_FLOOD` | AI 요청 폭주와 주문 | F9 |
 | `OPS_BURDEN` | 관제 화면 0개, 1개, 5개를 연 동안의 일반 업무 (13번 코드가 든 커밋에서만) | 6장 |
 
@@ -32,3 +33,6 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 | `test_tools.py` | 자체 시험. Docker 없음: `python3 -B test_tools.py` |
 
 서버는 `backend/src/test/java/com/shop/resilience/ChaosServer`가 실제 앱을 띄우고 모델과 결제사의 주소만 가짜로 바꾼 것이다. DB가 3367·3368이 아니거나 실제 모델 키가 있으면 켜지지 않는다.
+
+서버가 켜질 때 `run/probe.jsonl`에 0.25초마다 연결 풀(쓰는 수, 기다리는 수), 요청 스레드, CPU, GC, AI의 DB 조회 수를 적는다. 느려졌을 때 어디서 기다렸는지 보는 자료다.
+`ai_rules.sql`은 5번의 `perf_session5/ai_2026-12-24/ai_db_checks.sql` 사본이다(12-24 21시 판). 5번이 고치면 다시 복사한다.

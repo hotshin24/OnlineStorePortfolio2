@@ -27,8 +27,9 @@ def base(): return {x: shop.one(f'SELECT COALESCE(MAX({c}),0) FROM {t}') for x, 
 
 
 def ai_rules():
-    """5번 파일에서 규칙 문장만. C18(27일까지의 캐시 규칙)은 뺀다"""
-    q = open(HERE + '/ai_rules.sql', encoding='utf-8').read(); return q[q.index("SELECT 'C01"):q.index("UNION ALL SELECT 'C18")]
+    """5번 파일(perf_session5/ai_2026-12-24/ai_db_checks.sql의 사본)에서 규칙 문장만. C18(27일까지의 캐시 규칙)은 뺀다"""
+    q = open(HERE + '/ai_rules.sql', encoding='utf-8').read(); i = q.index("SELECT 'C01"); xs = q[i:q.index(';\n', q.index("'C19"))].split('\nUNION ALL SELECT '); xs = xs[:1] + [x for x in xs[1:] if not x.startswith("'C18")]
+    assert len(xs) == 18, len(xs); return '\nUNION ALL SELECT '.join(xs)
 
 
 def ledger(path):
