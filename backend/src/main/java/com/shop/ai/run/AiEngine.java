@@ -15,6 +15,8 @@ import com.shop.ai.model.anthropic.AnthropicModelClient;
 import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiSubjects;
 import com.shop.ai.tool.AiToolGate;
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.member.service.MemberGuard;
 import org.slf4j.Logger;
@@ -54,6 +56,7 @@ public class AiEngine implements DisposableBean {
     private final AiRunLoop loop;
     private final Map<String, AiDefinition> definitions;
     private final AiVersionService versions;
+    private final PolicyValues policies;
     /** 이 서버가 맡은 실행 → 취소 표시 */
     private final Map<Long, Mine> mine = new ConcurrentHashMap<>();
 
@@ -61,7 +64,7 @@ public class AiEngine implements DisposableBean {
 
     private Thread keeper;
 
-    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiVersionService versions, AiMapper mapper, AdminAuthorization authz,
+    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
                     AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env) {
         if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 가짜 AI 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
@@ -73,6 +76,7 @@ public class AiEngine implements DisposableBean {
         this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
         this.definitions = client == null ? Map.of() : catalog.definitions(client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE");
         this.versions = versions;
+        this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }
 
@@ -116,7 +120,7 @@ public class AiEngine implements DisposableBean {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { mine.put(runId, new Mine(canceled, ticket[0])); }
         });
-        ticket[0] = executor.submitAfterCommit(def.lane(), def.lane() == AiRunExecutor.Lane.REALTIME ? AiEngineLimits.QUEUE_WAIT : null,
+        ticket[0] = executor.submitAfterCommit(def.lane(), def.lane() == AiRunExecutor.Lane.REALTIME ? policies.duration(PolicyKey.AI_RUN_QUEUE_WAIT_LIMIT) : null,
                 () -> execute(runId, def, subject, prompt, canceled), () -> queueTimedOut(runId));
     }
 
