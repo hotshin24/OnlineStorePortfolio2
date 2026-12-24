@@ -6,4 +6,9 @@ Spring	트랜잭션 전파	호출자의 트랜잭션이 꼭 있어야 하는 서
 데이터 모델링	원장	재고 수량은 원장 증감의 합계	INV_STOCK_LEDGER	결정 확인	2번
 SQL	함수 인덱스와 조건부 UNIQUE	같은 조건의 행이 하나만 있게 함	DB전환결정 MY-8 A	결정 확인	2번
 프론트엔드	디자인 토큰	두 앱이 색·간격을 한 파일에서 가져옴	frontend/tokens.css	코드 확인	6번
+프론트엔드	멱등 요청(화면 쪽)	AI 질문마다 키를 만들어 보내고, 접수 응답을 못 받으면 같은 키로 다시 보내 두 번 실행되지 않게 함	frontend/shared/aiRun.ts	코드 확인	6번
+프론트엔드	외부 저장소 구독	로그인 상태를 컴포넌트 밖에 두고 useSyncExternalStore로 읽음. 서버 그림은 언제나 "모름"이라 하이드레이션이 어긋나지 않음	frontend/customer/src/components/layout/session.ts, IM-382 A	코드 확인	6번
+프론트엔드	서버 데이터 캐시	관리자 앱의 조회를 한 곳에서 캐시하고, 저장한 뒤 그 키만 다시 읽음	frontend/admin/src/lib/queryClient.ts, IM-539 A	코드 확인	6번
+프론트엔드	접근성 자동 점검	고객 쪽을 axe로 점검해 위반이 있으면 시험이 실패함. 사진 위 글자 대비는 재지 못함	frontend/e2e/tests/customer/a11y.spec.ts, IM-921 C	코드 확인	6번
+프론트엔드	접근 가능한 드롭다운	보이는 상자 하나에 초점을 두고 목록의 고른 줄을 aria-activedescendant로 알림	frontend/customer/src/components/ui/ListboxSelect.tsx	코드 확인	6번
 운영	CI	화면 시험을 자동으로 돌림	.github/workflows/e2e.yml, IM-845 B	코드 확인	6번
