@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
-import type { AiAnswer, AiDraft } from "../../lib/aiRun";
+import { cellText, type AiAnswer, type AiDraft } from "../../lib/aiRun";
 import form from "../ui/Form.module.css";
 import table from "../ui/Table.module.css";
 import styles from "./Ai.module.css";
@@ -16,12 +16,12 @@ export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; mi
       {answer.text && <p>{answer.text}</p>}
       {answer.tables.map((t, i) => (
         <div key={i} className={table.wrap}>
-          <table className={table.table}>
+          <table className={table.table} aria-label={t.title ? undefined : `답의 표 ${i + 1}`}>
             {t.title && <caption>{t.title}</caption>}
             <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
             <tbody>
               {t.rows.length === 0 && <tr><td colSpan={t.columns.length} className={table.empty}>결과가 없습니다.</td></tr>}
-              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}
+              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{cellText(c, "예", "아니오")}</td>)}</tr>)}
             </tbody>
           </table>
         </div>

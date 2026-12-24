@@ -237,7 +237,7 @@ export function StyleBasicDialog({ options: o, style: s, onClose, onDone }: {
           <Text label="재출시라면 맨 처음 상품 품번 (선택)" value={origNo} onChange={setOrigNo} maxLength={20} placeholder="예: MW25FWKN101 · 같은 브랜드, 승인된 적 있는 상품" />
         )}
         <CategoryPicker o={o} value={category} onChange={setCategory} disabled={fixed} sameMiddleOf={creating ? undefined : String(s.CATEGORY_ID)} />
-        <Text label={nameByRevision ? "상품명 (바꾸면 수정 심사)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={100} placeholder="예: Merino Crew Cardigan" />
+        <Text label={nameByRevision ? "상품명 (바꾸면 수정 심사)" : "상품명"} value={nm} onChange={setNm} disabled={fixed && !nameByRevision} maxLength={67} placeholder="예: Merino Crew Cardigan" />
         <div className={styles.pair}>
           <Pick label="대상 성별" value={gender} onChange={setGender} list={columnCodes(o, "PRD_STYLE.TARGET_GENDER_CD")} empty="고르세요" disabled={fixed} />
           <Pick label="운영 구분" value={op} onChange={setOp} list={columnCodes(o, "PRD_STYLE.STYLE_OPERATION_TYPE_CD")} disabled={fixed} />
@@ -596,7 +596,7 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
           <Text label="광고 피드 상품 번호" value={feed} onChange={setFeed} disabled={!full} />
         </div>
         <Check label="고객 화면에 노출" checked={display} onChange={setDisplay} />
-        <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={333} />
+        <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={167} />
         {adding && <p className={form.small}>SKU 코드는 품번-컬러-사이즈로 서버가 만듭니다. 추가 금액은 가격 변경 요청으로만 바뀝니다.</p>}
       </form>
     </Dialog>

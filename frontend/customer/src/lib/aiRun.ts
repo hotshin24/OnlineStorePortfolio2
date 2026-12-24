@@ -49,6 +49,14 @@ const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.fi
 /** 사이트 안 경로만 링크로 만든다 (다른 사이트·스크립트 주소는 글자로도 링크로도 쓰지 않음) */
 export const safePath = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])[^\s\\]*$/.test(v) ? v : undefined);
 
+/** 답 표의 한 칸을 읽기 쉽게. 서버가 준 값에서 모양만 바꾼다: 시각은 분까지("2026-12-24 18:11"), 참·거짓은 그 화면의 말로. 시간대가 붙은 시각과 다른 글자는 그대로 */
+export function cellText(v: string, yes: string, no: string): string {
+  if (v === "true") return yes;
+  if (v === "false") return no;
+  const t = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(v);
+  return t ? `${t[1]} ${t[2]}` : v;
+}
+
 /** 답을 화면이 아는 모양으로만 읽는다. 읽을 것이 하나도 없으면 null (잘못된 결과) */
 export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   if (typeof raw !== "object" || raw === null) return null;
