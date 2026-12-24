@@ -70,8 +70,8 @@ export function AiDrawer() {
                   key="find"
                   agentCd={AGENT.find}
                   label="Find products"
-                  placeholder="A warm coat for work under ₩300,000"
-                  examples={["A warm coat for work under ₩300,000", "A bag that goes with a black dress"]}
+                  placeholder="A warm wool coat under ₩2,000,000"
+                  examples={["A warm wool coat under ₩2,000,000", "A bag that goes with a black dress"]}
                 />
               ) : (
                 <AiConversation

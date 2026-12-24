@@ -10,7 +10,7 @@ test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히�
   await page.goto(CUSTOMER);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const d = page.getByRole("dialog", { name: "Shopping assistant" });
-  await d.getByRole("button", { name: /A warm coat/ }).click();
+  await d.getByRole("button", { name: /A warm wool coat/ }).click();
   await expect(d.getByText("Checking products…")).toBeVisible();
   await expect(d.getByRole("article", { name: "AI answer" })).toContainText("₩199,000");
   expect(log.starts[0].body).toMatchObject({ agentCd: "PRODUCT_FINDER" });

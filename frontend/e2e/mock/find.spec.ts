@@ -26,7 +26,7 @@ async function open(page: Page, replies: ((sent: Record<string, unknown>) => Rep
   await page.goto(CUSTOMER);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const d = page.getByRole("dialog", { name: "Shopping assistant" });
-  await d.getByRole("button", { name: /A warm coat/ }).click();
+  await d.getByRole("button", { name: /A warm wool coat/ }).click();
   const art = d.getByRole("article", { name: "AI answer" });
   await expect(art.getByRole("link", { name: "Coat 1" })).toBeVisible();
   return { d, art, log, sent };

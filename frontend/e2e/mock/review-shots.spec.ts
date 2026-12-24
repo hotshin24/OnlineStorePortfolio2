@@ -28,9 +28,9 @@ test.describe("검토 자료 사진", () => {
     await fakeAi(page, "members", steps);
     await page.goto(CUSTOMER);
     await ask(page);
-    await drawer(page).getByRole("button", { name: /A warm coat/ }).waitFor();
+    await drawer(page).getByRole("button", { name: /A warm wool coat/ }).waitFor();
     await snap(page, "01_시작");
-    await drawer(page).getByRole("button", { name: /A warm coat/ }).click();
+    await drawer(page).getByRole("button", { name: /A warm wool coat/ }).click();
     await drawer(page).getByText("Checking products…").waitFor();
     await snap(page, "01_찾는중");
     steps[0] = ok({ text: "These three coats are under ₩300,000 and warm enough for a winter commute.", products, sources: [{ label: "Product search", readAt: "2026-12-24T20:00:00" }] });
@@ -49,7 +49,7 @@ test.describe("검토 자료 사진", () => {
     await fakeAi(page, "members", [{ status: "FAILED", failure: { code: "TIMEOUT" } }]);
     await page.goto(CUSTOMER);
     await ask(page);
-    await drawer(page).getByRole("button", { name: /A warm coat/ }).click();
+    await drawer(page).getByRole("button", { name: /A warm wool coat/ }).click();
     await drawer(page).getByRole("alert").waitFor();
     await snap(page, "01_실패");
     await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));

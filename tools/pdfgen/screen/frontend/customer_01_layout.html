@@ -159,4 +159,75 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <li>메뉴·푸터 링크가 가리키는 <code>/category/…</code>, <code>/account</code>, <code>/bag</code>, <code>/terms</code> 등은 그 쪽 차례에 만듭니다.</li>
 </ul>
 </div>
+<div class="pg">
+<h2>도우미 서랍 "Find products" (2026-12-24 사용자 승인 "A, B, B"와 조건, 실제 AI 모델은 아직 연결 전)</h2>
+<div class="wrap"><div style="width:62%"><pre style="font-size:5.7pt;line-height:1.24">AiDrawer (있는 것) dialog[aria-labelledby=ai-title] › Tabs › TabPanel &quot;Find products&quot;
+└ AiConversation agentCd=PRODUCT_FINDER   section[aria-label=&quot;Find products&quot;]
+   ├ ul.examples[aria-label=&quot;Example questions&quot;]                    질문 전에만
+   ├ div[role=log] &gt; ol.turns &gt; li (질문마다)
+   │  ├ p.question
+   │  ├ TurnState (있는 것) 접수·대기·&quot;Checking products…&quot;·취소·오류
+   │  └ [새] FindAnswer  article.answer[aria-label=&quot;AI answer&quot;][aria-busy]     search가 없으면 보통 답 Answer
+   │     ├ span.badge &quot;AI answer&quot; | &quot;Test answer (not a real AI)&quot;
+   │     ├ div.search
+   │     │  ├ ul.conditions[aria-label=&quot;What we looked for&quot;]
+   │     │  │  ├ li.condition &quot;Up to ₩2,000,000&quot;
+   │     │  │  │    button.edit[aria-label=&quot;Change Up to ₩2,000,000&quot;] &quot;Edit&quot;      예산만
+   │     │  │  │    button.remove[aria-label=&quot;Remove Up to ₩2,000,000&quot;] ×
+   │     │  │  ├ li.budget &gt; form  label &quot;Highest price (₩)&quot; &gt; input[inputmode=numeric]
+   │     │  │  │    button &quot;Update&quot; · &quot;Cancel&quot; · p &quot;Up to ₩1,500,000&quot; | p[role=alert]
+   │     │  │  └ li.condition &quot;Wool (nice to have)&quot;  ×                              선호 조건
+   │     │  ├ p &quot;Nothing matched your preference, so we left out: Wool.&quot;              서버가 푼 선호 조건만
+   │     │  ├ p.count[role=status][tabindex=-1] &quot;13 matches · showing 4&quot;             정확하지 않으면 &quot;501+&quot;
+   │     │  └ div[role=group][aria-label=&quot;Sort&quot;] &gt; button[aria-pressed]
+   │     │       &quot;Best match&quot; · &quot;New In&quot; · &quot;Price: Low to High&quot;                     2개 이상일 때
+   │     ├ p 답 글 · AnswerTables                                                   조건을 바꾸면 지움
+   │     ├ ol.list &gt; li &gt; [새 공용] CompactCard  article
+   │     │     ├ Link.media[aria-hidden][tabindex=-1] &gt; Image 88×110
+   │     │     ├ label &gt; input[type=checkbox] &quot;Compare&quot;                           비교를 고르는 중일 때만
+   │     │     ├ h3 &gt; Link 상품명                                                   더 보기로 처음 나온 카드에 초점
+   │     │     ├ ul[aria-label=&quot;Colour&quot;] &gt; li &gt; button[aria-pressed]               색이 둘 이상일 때, 서버가 고른 색으로 열림
+   │     │     ├ p.price  s 비교 기준가 · span 판매가 · em 할인율
+   │     │     ├ p 까닭 · &quot;Wool is in the lining only.&quot;
+   │     │     ├ div[role=group][aria-label=&quot;Size of …&quot;] &gt; button[aria-pressed]    품절은 disabled + &quot;sold out&quot;
+   │     │     ├ button &quot;Add to Bag&quot; | &quot;Sold out&quot;
+   │     │     └ p.message[aria-live=polite]
+   │     ├ button &quot;Compare these&quot;                                                 상품이 2개 이상일 때
+   │     │    → p[role=status] &quot;Choose 2 to 4 items to compare.&quot;
+   │     │      button &quot;Compare 2 items&quot; · button &quot;Close comparison&quot;
+   │     │      div[role=region][aria-label=&quot;Comparison&quot;][tabindex=-1] &gt; table
+   │     │        caption &quot;From the product pages, checked just now&quot;
+   │     │        Colour · Price · Sizes in stock · Material · Chest (size M) …     없는 값은 &quot;Not provided&quot;
+   │     ├ button &quot;Show 4 more&quot; | p &quot;You&#x27;ve seen them all.&quot;
+   │     ├ p[role=alert] 조회 오류 · button &quot;Try again&quot;
+   │     ├ [새 공용] Choices  fieldset &gt; legend 질문
+   │     │     button.choice  &quot;Up to ₩1,690,000 (instead of Under ₩1,000)&quot; · &quot;1 item&quot;
+   │     └ AnswerNotes  확인할 것 · 링크 · 출처
+   └ form.ask  label &quot;Your question&quot; &gt; textarea · button &quot;Send&quot; · button &quot;Start over&quot;
+</pre></div><div class="side" style="width:38%">
+<table>
+<tr><th style="width:26%">누르는 것</th><th>보내는 곳</th></tr>
+<tr><td>질문, 글 단추</td><td><code>POST /api/members/ai/runs</code> (대화 상태 토큰, 단추 번호)</td></tr>
+<tr><td>더 보기, 정렬, 조건</td><td><code>POST /api/members/ai/product-search</code>. AI를 부르지 않음</td></tr>
+<tr><td>비교</td><td>고른 상품마다 <code>GET /api/products/{품번}</code>. AI를 부르지 않음</td></tr>
+<tr><td>담기</td><td>브라우저 장바구니 (상품 카드와 같은 함수)</td></tr>
+</table>
+<ul class="note">
+<li>더 보기는 앞 상품을 두고 아래에 붙입니다. 서버가 본 상품을 빼고, 화면도 품번으로 한 번 더 거릅니다.</li>
+<li>조건을 바꾸면 마지막으로 받은 토큰을 보내고, 응답의 조건 전부와 건수로 다시 그립니다. 토큰은 메모리에만 둡니다.</li>
+<li>필수 조건은 고객이 누를 때만 바뀝니다. 선택 단추에 무엇이 바뀌는지 함께 적습니다.</li>
+<li>비교 표의 값은 상품 상세와 같은 서버 값이고, 없으면 "Not provided"입니다.</li>
+<li>이어 갈 수 없는 찾기(409)는 답을 다시 읽어 처음 상태로 돌리고, 스스로 다시 보내지 않습니다.</li>
+<li>지난 답에서는 조건, 정렬, 더 보기, 선택을 누를 수 없고 담기, 링크, 비교는 됩니다.</li>
+</ul>
+</div></div></div>
+<div class="pg"><h2>실제 화면 (2026-12-24, 실제 서버와 데모 자료, 답 글만 시험용 가짜 모델)</h2>
+<div class="shots" style="flex-wrap:nowrap">
+<div class="shot"><img src="img/customer_01_find_pc_1.jpg" style="height:84mm">PC: 답과 조건 줄</div>
+<div class="shot"><img src="img/customer_01_find_pc_3.jpg" style="height:84mm">PC: 고른 두 상품 비교</div>
+</div><div class="shots" style="flex-wrap:nowrap;margin-top:6px">
+<div class="shot"><img src="img/customer_01_find_mobile_1.jpg" style="height:80mm">390px: 답</div>
+<div class="shot"><img src="img/customer_01_find_mobile_2.jpg" style="height:80mm">390px: 더 보기 뒤</div>
+<div class="shot"><img src="img/customer_01_find_mobile_3.jpg" style="height:80mm">390px: 비교</div>
+</div></div>
 </body></html>
