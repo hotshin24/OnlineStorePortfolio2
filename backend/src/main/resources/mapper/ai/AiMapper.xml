@@ -46,7 +46,7 @@
     </update>
 
     <select id="findOpenConversation" resultType="com.shop.ai.run.AiRows$Conversation">
-        SELECT AI_CONVERSATION_ID, CONVERSATION_NO
+        SELECT AI_CONVERSATION_ID, CONVERSATION_NO, EXPIRES_AT
           FROM SYS_AI_CONVERSATION r
          WHERE CONVERSATION_NO = #{no} AND AI_AGENT_CD = #{agentCd} AND AI_CONVERSATION_STATUS_CD = 'OPEN' AND EXPIRES_AT &gt; #{now}
            AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>

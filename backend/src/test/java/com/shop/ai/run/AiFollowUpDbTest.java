@@ -274,4 +274,24 @@ class AiFollowUpDbTest {
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", "Tell me more");
         assertThat(lastPrompt()).contains("[고른 상품 " + styles.get(2) + ", ", "Tell me more", "[지금 조건 more:" + styles.get(2) + "]");
     }
+
+    @Test
+    @DisplayName("모델을 부르지 않는 창구의 바탕 답: 본인의 열린 대화에서 마지막 성공한 답만 준다. 실패한 실행은 건너뛰고, 남의 것과 끝난 대화와 로그아웃은 거절한다")
+    void lastAnswer() {
+        Map<String, Object> first = firstAnswer("key-la-1");
+        String conv = (String) first.get("conversationNo");
+        model.then(AGENT, r -> { throw new IllegalStateException("업체 오류"); });
+        finish(accept(me, "key-la-2", next(conv, "And?", null, null, null)));
+        assertThat(runs.lastAnswer(me, AGENT, conv)).satisfies(a -> {
+            assertThat(a.runNo()).isEqualTo(first.get("runNo"));
+            assertThat(a.expiresAt()).isEqualTo(LocalDateTime.of(2026, 12, 6, 12, 30));
+            assertThat(a.answer().path("choices").path("options")).hasSize(2);
+        });
+        for (AiSubject.Member who : List.of(other, new AiSubject.Member(me.memberId(), 999_999_999L)))
+            assertThat(catchThrowableOfType(BusinessException.class, () -> runs.lastAnswer(who, AGENT, conv)).code()).isIn(ErrorCode.AI_STATE_CHANGED, ErrorCode.AI_NOT_ALLOWED);
+        assertThat(catchThrowableOfType(BusinessException.class, () -> runs.lastAnswer(me, AGENT, "no-such")).code()).isEqualTo(ErrorCode.AI_STATE_CHANGED);
+        assertThat(catchThrowableOfType(BusinessException.class, () -> runs.lastAnswer(me, "NO_SUCH_AGENT", conv)).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        clock.now = clock.now.plusSeconds(31 * 60);
+        assertThat(catchThrowableOfType(BusinessException.class, () -> runs.lastAnswer(me, AGENT, conv)).code()).isEqualTo(ErrorCode.AI_STATE_CHANGED);
+    }
 }

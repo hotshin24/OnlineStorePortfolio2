@@ -324,6 +324,18 @@ public class AiRunService {
         if (!members.isAlive(me.memberId(), me.deviceId(), LocalDateTime.now(clock))) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "Please sign in again.");
     }
 
+    /** @param expiresAt 이 대화에 이어 물을 수 있는 끝 시각 @param answer 저장한 답 본문 */
+    public record LastAnswer(String runNo, LocalDateTime expiresAt, JsonNode answer) {}
+
+    /** 모델을 부르지 않는 고객 창구가 바탕으로 삼을 답: 본인의 열린 대화에서 마지막으로 성공한 것. 없거나 끝났거나 남의 것이면 같은 거절이다. 읽기만 한다 */
+    public LastAnswer lastAnswer(AiSubject.Member me, String agentCd, String conversationNo) {
+        requireSignedIn(me, agentCd);
+        Conversation conv = conversationNo == null ? null : mapper.findOpenConversation(conversationNo, me.memberId(), null, agentCd, LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS));
+        List<Run> last = conv == null ? List.of() : mapper.findPreviousTurns(conv.aiConversationId, 1);
+        if (last.isEmpty()) throw changed();
+        return new LastAnswer(last.getFirst().runNo, conv.expiresAt, AiRunStore.JSON.readTree(cipher.decryptToString(last.getFirst().answerEnc)));
+    }
+
     /** 탈퇴 확정이나 로그아웃과 겹쳐도 그 회원의 질문이 남지 않게: 접수 트랜잭션에서 회원 행을 공유 잠금한 뒤 지금도 로그인한 회원인지 본다 */
     void requireLiveMember(AiSubject subject, LocalDateTime now) {
         if (!(subject instanceof AiSubject.Member m)) return;
