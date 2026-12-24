@@ -111,7 +111,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -182,10 +182,27 @@ class Expect(unittest.TestCase):
         s.assertTrue(f('slow30', [('SUCCEEDED', '', 30.4)])); s.assertFalse(f('slow30', [('FAILED', 'TIMEOUT', 30)])); s.assertTrue(f('silent', [('FAILED', 'TIMEOUT', 60.1)])); s.assertFalse(f('silent', [('SUCCEEDED', '', 1)])); s.assertFalse(f('normal', []))
 
 
+class Ops(unittest.TestCase):
+    def test_pool(s):
+        ps = [dict(at=f'2026-12-25T00:00:{x:02d}.123', dbActive=a, dbWaiting=q, processCpuPct=None) for x, a, q in ((0, 9, 9), (5, 2, 0), (10, 4, None), (20, 9, 9))]; r = scenarios.pool(ps, '2026-12-25T00:00:05', '2026-12-25T00:00:10')
+        s.assertEqual((2, 4, 3, 0, None), (r['samples'], r['dbActiveMax'], r['dbActiveAvg'], r['dbWaitingMax'], r['cpuAvgPct'])); s.assertIsNone(scenarios.pool([], '', '')['dbActiveMax'])
+
+    def test_screens_ask_at_the_agreed_pace(s):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        class A(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+            def log_message(self, *a): pass
+            def do_GET(self): self.send_response(200 if self.headers.get('Cookie') == 'SHOP_ADMIN_SESSION=x' else 401); self.send_header('Content-Length', '0'); self.end_headers()
+        h = ThreadingHTTPServer(('127.0.0.1', 0), A); h.daemon_threads = True; threading.Thread(target=h.serve_forever, daemon=True).start(); old, shop.API = shop.API, h.server_address[1]; stop, seen = threading.Event(), []
+        try: th = scenarios.watch(dict(SHOP_ADMIN_SESSION='x'), scenarios.OPEN['many'], stop, seen); time.sleep(5.5); stop.set(); [t.join() for t in th]
+        finally: shop.API = old; h.shutdown(); h.server_close()
+        n = lambda p: sum(x[0] == p for x in seen); s.assertEqual((9, 2, 1, 1), (n('ai'), n('system?points=0'), n('system?points=180'), n('integrity'))); s.assertEqual({200}, {x[1] for x in seen})
+
+
 class Report(unittest.TestCase):
     def test_empty_is_not_a_result(s):
         with tempfile.TemporaryDirectory() as d: old, report.RESULT = report.RESULT, d + '/none'; h = report.page(d); report.RESULT = old
-        s.assertGreaterEqual(h.count('아직 재지 않음'), 12); s.assertNotIn('>통과<', h)
+        s.assertGreaterEqual(h.count('아직 재지 않음'), 13); s.assertNotIn('>통과<', h)
 
 
 if __name__ == '__main__': unittest.main()
