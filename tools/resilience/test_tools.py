@@ -114,6 +114,10 @@ class Checks(unittest.TestCase):
 
     def test_second_was_canceled(s): s.assertEqual(set(), s.hit(dict(n1=[['k1', 100]], n2=[['k2', 0]]), [s.P, ['n2', '10', 'APPROVED', 'k2', 'Y']]))
 
+    def test_earlier_payments_are_known(s):
+        led = dict(n1=[['k1', 100]], n2=[['k2', 100]]); pays = [['demo', 1, 'APPROVED', 'x', 'N'], ['n1', 2, 'APPROVED', 'k1', 'N'], ['n2', 3, 'APPROVED', 'k2', 'N']]
+        s.assertFalse(any(checks.compare_pg(led, pays, {'n2'}).values())); s.assertEqual(1, checks.compare_pg(led | dict(n9=[['k9', 1]]), pays, {'n2'})['결제사에만 있는 결제번호']); s.assertEqual(1, checks.compare_pg(dict(n1=led['n1']), pays, {'n2'})['우리는 승인인데 결제사에 없음'])
+
     def test_order_lost(s): s.assertEqual({'결제사에만 있는 결제번호'}, s.hit(dict(n9=[['k9', 100]]), []))
 
 
