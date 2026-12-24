@@ -65,6 +65,8 @@ DO = {
     'MBR_MANUAL_GRADE_EXPIRY': '만료일이 지난 수동 등급 회원을 수동 지정 전 등급으로 되돌리고 등급 변경 이력을 남긴다.',
     'INV_RETENTION_PURGE': '재고 예외(처리 완료 1년) → 대사 실행(5년) → 입고 예정(완료·취소 5년)과 그 상태 이력 순으로 지운다. 가리키는 행이 있으면 남김.',
     'PRD_RETENTION_PURGE': '보존 일시가 지난 표시 내용 이력과 그 상태 이력을 지우고, 파일 보존 일시가 지난 삭제 사진·영상 파일과 행을 지운다.',
+    'MBR_SOCIAL_TOKEN_REVOKE': '탈퇴·연결 해제 때 소셜 제공자 쪽 연결 끊기에 실패한 행을 다시 시도한다. 모두 3번까지 하고 행을 지운다.',
+    'SYS_AI_RETENTION_PURGE': 'AI 질문·답 본문을 보관 기간(30일)이 지나면 비우고, 실행 기록은 12개월이 지나면 모델·도구 호출, 자식 실행, 실행 순으로 지운다. 끝나지 않은 실행의 행은 지우지 않는다.',
 }
 
 GROUPS = [('SYS', '운영 기반 (배치·공통코드·관리자·알림·시스템·통계)'), ('MBR', '회원'), ('PRD', '상품'), ('ORD', '주문'),
@@ -110,6 +112,8 @@ def sched_text(kind, val):
         return f'{n}{ {"S": "초", "M": "분", "H": "시간"}[u]}마다 (끝난 뒤 간격)'
     sec, mi, hr, dom, mon, dow = val.split()
     assert dom == mon == dow == '*' and sec == '0', val
+    if hr == '*':
+        return f'1시간마다 (매시 {int(mi):02d}분)'
     return f'매일 {int(hr):02d}:{int(mi):02d}'
 
 
