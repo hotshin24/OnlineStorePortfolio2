@@ -6,6 +6,7 @@ import com.shop.common.web.SalesChannel;
 import com.shop.review.service.ReviewQueryService;
 import com.shop.review.service.ReviewQueryService.*;
 import com.shop.review.service.ReviewReportService;
+import com.shop.review.service.ReviewHelpfulService;
 import com.shop.review.service.ReviewObjectionService;
 import com.shop.review.service.ReviewSubmitService;
 import com.shop.review.service.ReviewWriteService;
@@ -39,13 +40,15 @@ public class MemberReviewController {
 
     private final ReviewSubmitService submits;
     private final ReviewObjectionService objections;
+    private final ReviewHelpfulService helpful;
     private final ReviewWriteService writes;
     private final ReviewReportService reports;
     private final ReviewQueryService queries;
 
-    public MemberReviewController(ReviewObjectionService objections, ReviewSubmitService submits, ReviewWriteService writes, ReviewReportService reports, ReviewQueryService queries) {
+    public MemberReviewController(ReviewHelpfulService helpful, ReviewObjectionService objections, ReviewSubmitService submits, ReviewWriteService writes, ReviewReportService reports, ReviewQueryService queries) {
         this.submits = submits;
         this.objections = objections;
+        this.helpful = helpful;
         this.writes = writes;
         this.reports = reports;
         this.queries = queries;
@@ -99,6 +102,19 @@ public class MemberReviewController {
     public MyReview marketing(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId, @PathVariable long mediaId, @RequestBody ConsentBody body) {
         writes.marketingConsent(id(jwt), reviewId, mediaId, body.consent());
         return queries.mineOne(id(jwt), reviewId);
+    }
+
+    /** 도움돼요를 누르거나(PUT) 뗀다(DELETE). 수는 1분 안에 바뀐다 */
+    @PutMapping("/api/members/reviews/{reviewId}/helpful")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void helpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) String channel, @PathVariable long reviewId) {
+        helpful.react(id(jwt), reviewId, true, SalesChannel.of(channel));
+    }
+
+    @DeleteMapping("/api/members/reviews/{reviewId}/helpful")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void notHelpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) String channel, @PathVariable long reviewId) {
+        helpful.react(id(jwt), reviewId, false, SalesChannel.of(channel));
     }
 
     @PostMapping("/api/members/reviews/{reviewId}/reports")

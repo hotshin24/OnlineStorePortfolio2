@@ -487,7 +487,8 @@
     <select id="findReactions" resultType="com.shop.review.domain.ReviewRows$Reaction">
         SELECT r.REVIEW_ID, COALESCE(r.MEMBER_ID = #{memberId}, FALSE) AS MINE,
                EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId}
-                          AND p.REPORTED_EDIT_CNT = r.EDIT_CNT AND p.REPORT_TARGET_CD = 'BODY') AS REPORTED_BY_ME
+                          AND p.REPORTED_EDIT_CNT = r.EDIT_CNT AND p.REPORT_TARGET_CD = 'BODY') AS REPORTED_BY_ME,
+               EXISTS (SELECT 1 FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.MEMBER_ID = #{memberId} AND h.HELPFUL_YN = 'Y') AS HELPFUL_BY_ME
           FROM PRM_REVIEW r
          WHERE r.REVIEW_STATUS_CD = 'PUBLISHED'
            AND r.REVIEW_ID IN <foreach collection="reviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>

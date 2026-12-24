@@ -54,7 +54,7 @@ public class ReviewQueryService {
                                String compensationText, Boolean previousGeneration, LocalDateTime createdAt) {}
     public record ListPage(List<ListedReview> items, String nextCursor, Integer totalCount) {}
     public record SummaryView(int reviewCount, BigDecimal averageRating, int sizeSmall, int sizeTrueToSize, int sizeLarge, LocalDateTime updatedAt) {}
-    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe) {}
+    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe, boolean helpfulByMe) {}
 
     private final ReviewMapper mapper;
     private final ReviewPolicy policy;
@@ -112,7 +112,7 @@ public class ReviewQueryService {
     public List<ReactionView> reactions(long memberId, List<Long> reviewIds) {
         if (reviewIds.isEmpty()) return List.of();
         if (reviewIds.size() > LIST_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "한 번에 " + LIST_MAX + "개까지입니다.");
-        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe)).toList();
+        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe, r.helpfulByMe)).toList();
     }
 
     // ----------------------------------------------------------------

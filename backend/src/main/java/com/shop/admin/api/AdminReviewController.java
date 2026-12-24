@@ -12,6 +12,7 @@ import com.shop.common.web.ErrorCode;
 import com.shop.review.service.ReviewAdminQueryService;
 import com.shop.review.service.ReviewAdminQueryService.*;
 import com.shop.review.service.ReviewAdminService;
+import com.shop.review.service.ReviewHelpfulService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
@@ -45,17 +46,21 @@ public class AdminReviewController {
     public record RightsBody(Long mediaId, LocalDateTime receivedAt, String detail, Integer rowVersion) {}
     /** result: REMOVE(지우기) 또는 RESTORE(다시 보이기) */
     public record RightsJudgeBody(Long moderationId, String result, String resultReason, Integer rowVersion) {}
+    /** memberNo가 없으면 이 상품평에서 거른 것 모두 */
+    public record RestoreBody(String memberNo, String reason) {}
     public record NotifiedBody(Long moderationId, String method) {}
 
     private final ReviewAdminQueryService queries;
     private final ReviewAdminService commands;
+    private final ReviewHelpfulService helpful;
     private final AdminAuthorization auth;
     private final PiiAccessLogger access;
     private final AdminWorkLog workLog;
 
-    public AdminReviewController(ReviewAdminQueryService queries, ReviewAdminService commands, AdminAuthorization auth, PiiAccessLogger access, AdminWorkLog workLog) {
+    public AdminReviewController(ReviewAdminQueryService queries, ReviewAdminService commands, ReviewHelpfulService helpful, AdminAuthorization auth, PiiAccessLogger access, AdminWorkLog workLog) {
         this.queries = queries;
         this.commands = commands;
+        this.helpful = helpful;
         this.auth = auth;
         this.access = access;
         this.workLog = workLog;
@@ -216,6 +221,17 @@ public class AdminReviewController {
         scope(p, id);
         commands.applicantNotified(id, b.moderationId());
         return done(p, req, id, "권리침해 신청인에게 알림", Map.of("노출제한", b.moderationId(), "방법", b.method()));
+    }
+
+    /** 잘못 거른 도움돼요를 되돌린다 (PM-435 A) */
+    @PostMapping("/{id}/helpful/restore")
+    @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> restoreHelpful(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody RestoreBody b, HttpServletRequest req) {
+        if (blank(b.reason()) == null || b.reason().length() > 167) throw invalid("되돌리는 까닭을 167자까지 적어 주세요.");
+        scope(p, id);
+        int n = helpful.restore(id, blank(b.memberNo()), p.adminUserId());
+        return done(p, req, id, "도움돼요 되돌림", Map.of("수", n, "모두", blank(b.memberNo()) == null, "까닭", b.reason()));
     }
 
     // ----------------------------------------------------------------

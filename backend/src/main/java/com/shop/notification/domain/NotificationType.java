@@ -31,6 +31,9 @@ public enum NotificationType {
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
+    PRM_REVIEW_OBJECTION_RESULT(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 이의 결과 (리뷰 PM-126 A)
+    PRM_REVIEW_RIGHTS_ACTION(false, List.of("ALIMTALK", "LMS"), 3, null, true, true),   // 권리침해 임시조치 통지. 결과 반영: 작성자 통지 일시 (PM-416 A)
+    PRM_REVIEW_TEMP_MEASURE_EXPIRING(false, List.of("EMAIL"), 3, null, false, false),   // 관리자: 임시조치 기한 (확정표 8-5)
     MBR_PASSWORD_RESET_LINK(false, List.of("EMAIL"), 1, null, false, false),   // 알림 NT-57 A, 구현 IM-373 B
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
