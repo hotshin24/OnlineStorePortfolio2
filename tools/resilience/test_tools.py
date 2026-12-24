@@ -1,5 +1,5 @@
 """장애 도구의 자체 시험. Docker, 실제 DB, 실제 모델, 결제사 없음: python3 -B test_tools.py"""
-import asyncio, glob, http.client, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, unittest
+import asyncio, contextlib, glob, io, http.client, json, os, re, signal, socket, subprocess, sys, tempfile, threading, time, unittest, unittest.mock
 import checks, db_proxy, fake_model, fake_pg, report, scenarios, shop
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,7 +122,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'INVALID_MODEL_DOWN', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'INVALID_MODEL_DOWN', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -174,6 +174,16 @@ class Shop(unittest.TestCase):
 class Judge(unittest.TestCase):
     def test_compare(s):
         c = scenarios.compare([('normal', 100), ('slow30', 130), ('normal', 100), ('silent', 100), ('normal', 200)]); s.assertEqual([('slow30', 1.3, True), ('silent', .667, False)], [(x['arm'], x['ratio'], x['usable']) for x in c])
+
+    def test_result_row(s):
+        """13번 관제 API가 읽는 칸. 하나라도 없으면 그 줄이 버려진다"""
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.multiple(scenarios, RESULT=d + '/r.jsonl', DEMO=False), contextlib.redirect_stdout(io.StringIO()):
+            open(d + '/commit', 'w').write('abcdef12'); scenarios.save(d, 'RACE', [{}], dict(x=1), True, '없음', '', []); r = json.loads(open(d + '/r.jsonl').read())
+        s.assertEqual({'block', 'result', 'commit', 'at', 'env', 'model', 'accelerated', 'runs', 'values', 'evidence', 'note'}, set(r)); s.assertIs(False, r['accelerated'])
+
+    def test_inquiry_runs_at_the_real_interval(s):
+        """앱의 실제 간격이 바뀌면 여기서 알게 된다"""
+        s.assertIn(f'pay-approval-inquiry: PT{scenarios.INQUIRY_EVERY // 60}M', open(HERE + '/../../backend/src/main/resources/application.yml', encoding='utf-8').read())
 
     def test_valid_rounds(s):
         t, f = dict(usable=True), dict(usable=False); s.assertEqual([2, 1, 0], [scenarios.valid_rounds(x) for x in ([t, t, t, t], [t, t, f, t], [t, f, f, t])])
