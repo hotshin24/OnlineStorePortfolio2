@@ -10,7 +10,7 @@ down() {
   if [ -f "$PIDFILE" ]; then kill "$(cat "$PIDFILE")" 2>/dev/null || true; rm -f "$PIDFILE"; fi
   # bootRun이 띄운 자바 프로세스 (포트로 찾음)
   for p in $(lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN 2>/dev/null || true); do kill "$p" 2>/dev/null || true; done
-  docker rm -f "$E2E_DB_CONTAINER" >/dev/null 2>&1 || true
+  docker rm -fv "$E2E_DB_CONTAINER" >/dev/null 2>&1 || true
 }
 
 wait_db() {
