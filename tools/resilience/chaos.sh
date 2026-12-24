@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"; W="${C
 TURN_SH="${CHAOS_TURN_SH:-/Volumes/Extreme SSD/fastcampus/stability_session1/tools/turn.sh}"
 export E2E_DB_CONTAINER=shop-chaos E2E_DB_PORT=3367 E2E_BACKEND_PORT=8499 E2E_OUTPUT_DIR="$W/e2e"
 . "$ROOT/frontend/e2e/scripts/env.sh"
-export SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt" CHAOS_PROBE="$W/probe.jsonl"
+export SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp${CHAOS_SIDE:+-$CHAOS_SIDE}.txt" CHAOS_PROBE="$W/probe.jsonl"
 unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED SHOP_AI_MODEL_MODE
 die() { echo "$*" >&2; exit 1; }
 turn() { local o; o="$(bash "$TURN_SH" show)"; o="${o%%$'\n'*}"; case "$o" in "14번 시작 "*) ;; *) die "14번 차례가 아님: $o" ;; esac; }
@@ -25,6 +25,13 @@ helpers() {
 }
 export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false"      # 데몬은 여러 세션이 함께 쓴다. 우리 빌드는 붙지도 남기지도 않고, 남의 데몬을 끄지도 않는다
 classpath() { (cd "$ROOT/backend" && sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath); }
+# 두 커밋의 서버를 견주려고 각각의 작업 트리에 우리 시험 코드만 얹어 컴파일한다. Docker 없음, 차례 전에. DB 파일이 지금과 같은 커밋만
+sides() { local s c d; d="$(dirname "$ROOT")/sides"; mkdir -p "$d" "$W"; : >"$W/sides"
+  for s in before after; do c="$(git -C "$ROOT" rev-parse --short=8 "$1^{commit}")" || die "커밋이 없음: $1"; shift
+    git -C "$ROOT" diff --quiet "$c" HEAD -- db/migration || die "${c}의 마이그레이션이 지금과 달라 같은 DB로 견줄 수 없음"
+    [ -d "$d/$s" ] || git -C "$ROOT" worktree add -q --detach "$d/$s" "$c"; git -C "$d/$s" checkout -q --detach "$c" || die "작업 트리를 옮기지 못함: $d/$s"
+    rm -rf "$d/$s/backend/src/test/java/com/shop/resilience"; cp -R "$ROOT/backend/src/test/java/com/shop/resilience" "$d/$s/backend/src/test/java/com/shop/"
+    (cd "$d/$s/backend" && CHAOS_CP="$W/cp-$s.txt" sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath) || die "${s}(${c})가 컴파일되지 않음"; echo "$s $c" >>"$W/sides"; done; cat "$W/sides"; }
 start() {
   [ -z "$(port 8499)" ] || die "8499가 이미 쓰이는 중"; helpers
   # DB에는 중계(3368)를 거쳐 붙는다. 이 프로세스를 바로 끌 수 있게 Gradle을 거치지 않고 띄운다
@@ -64,6 +71,7 @@ round() { ready
 }
 case "${1:-}" in
   ready) ready ;;
+  sides) shift; [ $# -eq 2 ] || die 'chaos.sh sides <앞 커밋> <뒤 커밋>'; sides "$@" ;;
   round) shift; [ $# -ge 4 ] || die 'chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>'; round "$@" ;;
   up) turn; free
     if docker inspect shop-chaos >/dev/null 2>&1; then die "shop-chaos가 이미 있음. 앞 시험의 것이면 chaos.sh down 뒤에 다시"; fi
@@ -83,5 +91,5 @@ case "${1:-}" in
   kill) halt server com.shop.resilience.ChaosServer -KILL ;;
   down) down ;;
   status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
-  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN|RESTART_TOOL> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
+  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD|OPS_BURDEN|RESTART_TOOL|METRICS_COST> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
 esac
