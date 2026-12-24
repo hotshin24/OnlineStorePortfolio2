@@ -61,7 +61,7 @@ export function MyProfile() {
         <div className={form.notice} role="status">
           <strong>Account deletion scheduled{withdrawal?.scheduledAt ? ` on ${ymd(withdrawal.scheduledAt)}` : ""}</strong>
           {withdrawal && withdrawal.pendingTransactionCnt! > 0
-            ? `You have ${withdrawal.pendingTransactionCnt} order item(s), return(s) or refund(s) still in progress. Your account will be deleted after they are finished. `
+            ? `You have ${withdrawal.pendingTransactionCnt} order item(s) or refund(s) still in progress. Your account will be deleted after they are finished. `
             : "Until then you can still cancel the deletion. "}
           Most account features are paused while deletion is scheduled.
           {withdrawal?.revocable !== false && (
