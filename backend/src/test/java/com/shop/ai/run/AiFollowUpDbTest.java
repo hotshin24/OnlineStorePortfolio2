@@ -176,7 +176,7 @@ class AiFollowUpDbTest {
 
     private int count(String sql) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + sql, Integer.class); }
 
-    private long sku(String styleNo) { return jdbc.queryForObject("SELECT MIN(k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID=k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID=c.STYLE_ID WHERE s.STYLE_NO=? AND k.SKU_SALE_STATUS_CD='ON_SALE'", Long.class, styleNo); }
+    private long sku(String styleNo) { return jdbc.queryForObject("SELECT MIN(k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID=k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID=c.STYLE_ID WHERE s.STYLE_NO=? AND k.SALE_STATUS_CD='ON_SALE'", Long.class, styleNo); }
 
     @Test
     @DisplayName("단추: 번호만 받아 저장해 둔 단추를 쓰고, 상태를 여는 곳에 그 단추와 앞 답이 가며, 화면에는 글자만 나간다. 보인 상품은 보인 차례대로 모델에 간다")
