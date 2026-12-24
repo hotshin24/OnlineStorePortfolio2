@@ -7,12 +7,16 @@ import com.shop.payment.pg.PgClient;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.classreading.MetadataReaderFactory;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 장애 시험용 서버 (구현 IM-1072). 실제 앱을 그대로 띄우고 바깥 연결 두 개만 바꾼다: 모델은 실제 SDK 연결부를 가짜 서버 주소로, 결제사는 {@link HttpPgClient}로.
@@ -27,11 +31,19 @@ public final class ChaosServer {
     public static void main(String[] args) {
         Loopback.requireChaosDb(System.getenv("MYSQL_HOST"), System.getenv("MYSQL_PORT"));
         if (System.getenv("SHOP_AI_ANTHROPIC_API_KEY") != null) throw new IllegalStateException("실제 모델 키가 있는 환경에서는 켜지 않습니다");
-        new SpringApplicationBuilder(ShopApplication.class, Outside.class)
-                .properties("spring.config.location=classpath:/application.yml", "spring.main.banner-mode=off", "server.address=127.0.0.1",
-                        "shop.batch.scheduling.enabled=false", "shop.payment.pg.client=outside", "shop.ai.model.mode=OFF")
-                .initializers(c -> c.getBeanFactory().registerSingleton("chaosTestClassExclude", new NoTestClasses()))
-                .run(args);
+        ConfigurableApplicationContext ctx = new SpringApplicationBuilder(ShopApplication.class, Outside.class)
+                .initializers(c -> c.getBeanFactory().registerSingleton("chaosTestClassExclude", new NoTestClasses())).run(withOurs(args));
+        List<PgClient> pg = List.copyOf(ctx.getBeansOfType(PgClient.class).values());
+        if (pg.size() != 1 || !(pg.getFirst() instanceof HttpPgClient) || !ctx.getBeansOfType(ScheduledAnnotationBeanPostProcessor.class).isEmpty()) {
+            ctx.close();
+            throw new IllegalStateException("시험 설정이 먹지 않음: 결제사 " + pg + ", 정기 배치가 켜졌는지 확인");
+        }
+    }
+
+    /** 명령줄 값으로 준다. builder.properties()는 가장 약한 기본값이라 application.yml에 진다 (12-24 첫 시험에서 앱 안의 가짜 결제사와 정기 배치가 켜졌던 까닭) */
+    static String[] withOurs(String... args) {
+        return Stream.concat(Stream.of("--spring.config.location=classpath:/application.yml", "--spring.main.banner-mode=off", "--server.address=127.0.0.1",
+                "--shop.batch.scheduling.enabled=false", "--shop.payment.pg.client=outside", "--shop.ai.model.mode=OFF"), Stream.of(args)).toArray(String[]::new);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
