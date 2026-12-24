@@ -58,6 +58,14 @@ class OrderDiscountsTest {
     }
 
     @Test
+    @DisplayName("등급 할인의 몫을 먼저 비워 둔다: 5,000원(즉시 90%)과 13,645원, 등급 10%, 장바구니 쿠폰 1,000원이면 낼 돈 11,281원 (23번이 찾은 예)")
+    void gradeRoomFirst() {
+        Result r = OrderDiscounts.calculate(List.of(new Line(5_000, 500, 0, pct("90"), null), new Line(13_645, 1_364, 0, null, null)), new Shared(won(1_000), Set.of(0, 1)), null);
+        assertThat(r.lines()).extracting(LineResult::cartCouponAmt).containsExactly(0L, 1_000L);
+        assertThat(5_000 + 13_645 - r.total()).isEqualTo(11_281);
+    }
+
+    @Test
     @DisplayName("등급 할인 때문에 상품값을 넘으면 뒤에 매긴 할인부터 줄이고, 0원이 된 쿠폰은 쓰지 않은 것이다")
     void reduceFromTheBack() {
         // 10,000: 등급 2,000 + 즉시 7,000 + 쿠폰 3,000(남은 전부) + 장바구니 0 = 12,000 → 쿠폰을 1,000으로
@@ -76,7 +84,7 @@ class OrderDiscountsTest {
     }
 
     @Test
-    @DisplayName("무작위 20만 주문: 상품마다 할인 ≤ 상품값, 등급·임직원은 그대로, 장바구니 할인의 합은 줄이지 않은 주문에서 매긴 금액과 꼭 같다")
+    @DisplayName("무작위 20만 주문: 상품마다 할인 ≤ 상품값, 등급·임직원은 그대로, 장바구니 할인의 합은 따로 셈한 금액과 꼭 같다(남은 자리가 모자랄 때만 그만큼)")
     void random() {
         Random rnd = new Random(20261225);
         for (int k = 0; k < 200_000; k++) {
@@ -101,9 +109,10 @@ class OrderDiscountsTest {
                 assertThat(x.employeeAmt()).isEqualTo(lines.get(i).employeeAmt());
                 if (!targets.contains(i)) assertThat(x.cartCouponAmt() + x.paymentMethodAmt()).isZero();
             }
-            if (!fixedPart && c != null) {
+            if (c != null) {
                 long base = IntStream.range(0, n).filter(targets::contains).mapToLong(i -> lines.get(i).saleAmt() - r.lines().get(i).promotionAmt() - r.lines().get(i).couponAmt()).sum();
-                assertThat(r.cartCouponTotal()).isEqualTo(expected(cart, base));
+                long room = base - IntStream.range(0, n).filter(targets::contains).mapToLong(i -> lines.get(i).gradeAmt() + lines.get(i).employeeAmt()).sum();
+                assertThat(r.cartCouponTotal()).isEqualTo(Math.min(expected(cart, base), room));
             }
         }
     }
