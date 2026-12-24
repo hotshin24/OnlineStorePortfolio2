@@ -1,0 +1,59 @@
+#!/bin/bash
+# 장애 시험 환경 한 번에 준비 (구현 IM-1072). 사용: chaos.sh up | run <시나리오…> | start | stop | kill | save | restore | down | status
+# DB는 shop-chaos(3367) 하나만 만들고 지운다. up과 run은 차례표에서 14번 차례일 때만 돈다. 저장소와 다른 세션의 컨테이너는 건드리지 않는다.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"; W="${CHAOS_DATA:-$HOME/OnlineStorePortfolio2-data/s14/run}"; mkdir -p "$W"
+TURN="/Volumes/Extreme SSD/fastcampus/stability_session1/turn/owner"
+export E2E_DB_CONTAINER=shop-chaos E2E_DB_PORT=3367 E2E_BACKEND_PORT=8499 E2E_OUTPUT_DIR="$W/e2e"
+. "$ROOT/frontend/e2e/scripts/env.sh"
+export SHOP_MEDIA_ROOT="$W/media" SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt"
+unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED SHOP_AI_MODEL_MODE
+die() { echo "$*" >&2; exit 1; }
+turn() { grep -q '^14번 ' "$TURN" 2>/dev/null || die "14번 차례가 아님: $(cat "$TURN" 2>/dev/null || echo '차례표가 비어 있음. 1번이 알린 뒤 잡는다')"; }
+root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" shop-chaos "$@"; }
+port() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
+# 이 스크립트가 띄운 것만: PID 파일이 있고 그 PID의 명령이 우리 것일 때
+mine() { local p; p="$(cat "$W/$1.pid" 2>/dev/null)" && ps -p "$p" -o command= 2>/dev/null | grep -q "$2" && echo "$p" || true; }
+halt() { local p; p="$(mine "$1" "$2")"; if [ -n "$p" ]; then kill "${3:--TERM}" "$p"; for _ in $(seq 1 60); do ps -p "$p" >/dev/null || break; sleep .5; done; fi; rm -f "$W/$1.pid"; }
+wait_http() { for _ in $(seq 1 240); do curl -s -o /dev/null "http://127.0.0.1:$1/" && return 0; sleep .5; done; tail -30 "$W/server.log"; die "$1 포트가 열리지 않음"; }
+helpers() {
+  [ -n "$(mine model fake_model.py)" ] || { nohup python3 -B "$HERE/fake_model.py" 8497 >"$W/model.log" 2>&1 & echo $! >"$W/model.pid"; }
+  [ -n "$(mine pg fake_pg.py)" ] || { nohup python3 -B "$HERE/fake_pg.py" "$W/pg.db" 8498 >"$W/pg.log" 2>&1 & echo $! >"$W/pg.pid"; }
+  [ -n "$(mine proxy db_proxy.py)" ] || { nohup python3 -B "$HERE/db_proxy.py" >"$W/proxy.log" 2>&1 & echo $! >"$W/proxy.pid"; }
+  wait_http 8497; wait_http 8498
+}
+classpath() { (cd "$ROOT/backend" && sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath); }
+start() {
+  [ -z "$(port 8499)" ] || die "8499가 이미 쓰이는 중"; helpers
+  # DB에는 중계(3368)를 거쳐 붙는다. 이 프로세스를 바로 끌 수 있게 Gradle을 거치지 않고 띄운다
+  MYSQL_PORT=3368 nohup "$(cat "$CHAOS_CP.java")" -Xms512m -Xmx1g -cp "$(cat "$CHAOS_CP")" com.shop.resilience.ChaosServer --server.port=8499 >>"$W/server.log" 2>&1 & echo $! >"$W/server.pid"
+  wait_http 8499; echo "서버 8499 켜짐 (PID $(cat "$W/server.pid"))"
+}
+stop() { halt server com.shop.resilience.ChaosServer; }
+sums() { root mysql -uroot -N -B shop -e "SET SESSION group_concat_max_len=1000000; SELECT CONCAT('CHECKSUM TABLE ', GROUP_CONCAT(TABLE_NAME ORDER BY TABLE_NAME)) FROM information_schema.TABLES WHERE TABLE_SCHEMA='shop' AND TABLE_TYPE='BASE TABLE'" | root mysql -uroot -N -B shop; }
+save() { [ -z "$(port 8499)" ] || die "서버를 먼저 끄세요 (chaos.sh stop)"; root mysqldump -uroot --single-transaction --routines --events --triggers --hex-blob --no-tablespaces shop | gzip -1 >"$W/base.tmp"; gunzip -c "$W/base.tmp" | tail -1 | grep -q 'Dump completed' || die "저장이 끝까지 되지 않음"; mv "$W/base.tmp" "$W/base.sql.gz"; sums >"$W/base.sums"; echo "기준 저장: 표 $(wc -l <"$W/base.sums" | tr -d ' ')개"; }
+restore() {
+  stop; halt pg fake_pg.py; rm -f "$W/pg.db" "$W/pg.db-wal" "$W/pg.db-shm"      # 결제사 장부도 처음부터
+  root mysql -uroot -e 'DROP DATABASE shop; CREATE DATABASE shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci'
+  gunzip -c "$W/base.sql.gz" | root mysql -uroot --default-character-set=utf8mb4 shop
+  sums >"$W/now.sums"; cmp -s "$W/base.sums" "$W/now.sums" || { diff "$W/base.sums" "$W/now.sums" | head -5; die "되돌린 자료가 기준과 다름"; }; echo "기준과 같게 되돌림: 표 $(wc -l <"$W/now.sums" | tr -d ' ')개"
+}
+case "${1:-}" in
+  up) turn; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 $p를 누가 쓰는 중"; done
+    if docker inspect shop-chaos >/dev/null 2>&1; then die "shop-chaos가 이미 있음. 앞 시험의 것이면 chaos.sh down 뒤에 다시"; fi
+    [ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"
+    docker stats --no-stream --format '{{.MemUsage}}' | awk '{v=$1; if (v ~ /GiB/) m+=v*1024; else m+=v} END{exit !(m < 4710)}' || die "Docker 메모리 합계가 4.6GB 이상"
+    [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] || die "커밋하지 않은 백엔드 변경이 있음. 어느 코드를 쟀는지 적을 수 없다"
+    git -C "$ROOT" rev-parse --short=8 HEAD >"$W/commit"; : >"$W/server.log"
+    (for _ in $(seq 1 120); do docker update --memory 1536m --memory-swap 1536m shop-chaos >/dev/null 2>&1 && exit 0; sleep .5; done) &
+    bash "$ROOT/frontend/e2e/scripts/db.sh" up; for p in $(port 8499); do kill "$p"; done; for _ in $(seq 1 60); do [ -z "$(port 8499)" ] && break; sleep .5; done; rm -f "$ROOT/frontend/e2e/.backend.pid"
+    [ "$(docker inspect -f '{{.HostConfig.Memory}}' shop-chaos)" = 1610612736 ] || die "메모리 제한이 걸리지 않음"
+    classpath; rm -f "$W"/pg.db*; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; echo "준비 끝. 다음: chaos.sh run RACE" ;;
+  run) turn; shift; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"
+    for s in "$@"; do restore; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; done; python3 -B "$HERE/report.py" "$W" ;;
+  start) start ;; stop) stop ;; save) save ;; restore) restore; start ;;
+  kill) halt server com.shop.resilience.ChaosServer -KILL ;;
+  down) stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py; docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W" ;;
+  status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
+  *) die "사용: chaos.sh up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD> | start | stop | kill | save | restore | down | status" ;;
+esac
