@@ -61,8 +61,10 @@
 `docs/아키텍처고도화/시험결과_13번.jsonl`, `시험결과_14번.jsonl`에 시험마다 한 줄. 다시 재면 줄을 더한다(마지막 줄을 쓴다). 실패한 결과도 지우지 않는다.
 
 ```json
-{"block":"RACE","result":"PASS","commit":"커밋 8자 이상","at":"2026-12-26 10:00","env":"격리 DB shop-chaos, 맥북 한 대","model":"없음","runs":3,"values":{"buyers":50,"sold":1,"stockNegative":0,"duplicateOrders":0,"duplicatePayments":0},"evidence":"결과 파일 이름","note":""}
+{"block":"RACE","result":"PASS","commit":"커밋 8자 이상","at":"2026-12-26 10:00","env":"격리 DB shop-chaos, 맥북 한 대","model":"없음","accelerated":false,"runs":3,"values":{"buyers":50,"sold":1,"stockNegative":0,"duplicateOrders":0,"duplicatePayments":0},"evidence":"결과 파일 이름","note":""}
 ```
+
+`accelerated`는 시각을 앞당기는 등 실제보다 빨리 돌린 시험이면 `true`다. 그런 결과와 이 칸이 없는 결과는 발표에서 실제 시간의 결과로 쓰지 않는다.
 
 | 토막 | `values`에 넣을 것 (통과 조건) |
 |---|---|

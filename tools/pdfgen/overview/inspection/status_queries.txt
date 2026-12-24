@@ -1,0 +1,112 @@
+# 종합점검 현황 PDF의 숫자를 뽑던 조회 (2026-12-21 원문, 대화 기록에서 되살림)
+# $Q = 대용량 DB(shop-scale, 포트 3320)에 붙는 mysql. 접속 값은 .env에서 읽고 여기에 적지 않는다. 읽기만 한다
+# 그 뒤 이름이 바뀐 칸이 있을 수 있으니 DB의 실제 칸 이름과 맞춘 뒤 돌린다
+
+## 대용량 DB: 시즌, 상품, 회원
+Q=<임시 폴더>/q.sh; $Q -t -e "
+select se.SEASON_CD 시즌, se.SEASON_NM, se.SEASON_STATUS_CD, count(st.STYLE_ID) 스타일, sum(st.SALE_STATUS_CD='ON_SALE') 판매중, sum(st.SALE_STATUS_CD='DISCONTINUED') 단종, sum(st.SALE_STATUS_CD='SUSPENDED') 판매중지 from PRD_SEASON se left join PRD_STYLE st on st.SEASON_ID=se.SEASON_ID group by se.SEASON_ID order by se.SEASON_CD;
+select (select count(*) from PRD_STYLE) 스타일,(select count(*) from PRD_STYLE_COLOR) 컬러,(select count(*) from PRD_SKU) SKU,(select count(*) from PRD_STYLE_MEDIA) 사진,(select count(*) from PRD_BRAND) 브랜드,(select count(*) from PRD_CATEGORY) 관리분류;
+select MEMBER_STATUS_CD, count(*) from MBR_MEMBER group by 1;
+select year(JOINED_AT) y, count(*) from MBR_MEMBER group by 1 order by 1;
+select GENDER_CD, count(*) from MBR_MEMBER group by 1;
+"
+
+## 대용량 DB: 주문, 매출, 표마다 건수, 크기
+Q=<임시 폴더>/q.sh; $Q -t -e "
+select year(ORDERED_AT) 연도, count(*) 주문, sum(PAYMENT_AMT) 결제액, round(avg(PAYMENT_AMT)) 객단가, sum(GUEST_ORDER_YN='Y') 비회원 from ORD_ORDER group by 1 order by 1;
+select ORDER_STATUS_CD, count(*) from ORD_ORDER group by 1 order by 2 desc;
+select min(ORDERED_AT), max(ORDERED_AT) from ORD_ORDER;
+select year(SALES_DT) 연도, round(sum(NET_SALES_AMT)/1e8) 순매출_억 from SYS_STAT_DAILY_SALES group by 1 order by 1;
+select (select count(*) from ORD_ORDER_ITEM) 주문상품,(select count(*) from PAY_PAYMENT) 결제,(select count(*) from PAY_REFUND_REQUEST) 환불요청,(select count(*) from DLV_SHIPMENT) 출고,(select count(*) from DLV_WAYBILL) 운송장,(select count(*) from INV_STOCK) 현재고행,(select count(*) from INV_STOCK_LEDGER) 재고원장;
+select round(sum(data_length+index_length)/1024/1024/1024,1) GB, sum(table_rows) rows_est, count(*) tables from information_schema.tables where table_schema='shop';
+"
+
+## 시즌별 SKU: 26FW, 27SS
+Q=<임시 폴더>/q.sh; B="with t as (select se.SEASON_CD season, st.STYLE_ID, st.SALE_STATUS_CD st_status, st.TARGET_GENDER_CD gender, c1.CATEGORY_NM big, sc.STYLE_COLOR_ID, k.SKU_ID, k.SIZE_CD, k.SALE_STATUS_CD k_status, k.DISPLAY_YN k_disp from PRD_SEASON se join PRD_STYLE st on st.SEASON_ID=se.SEASON_ID join PRD_CATEGORY c on c.CATEGORY_ID=st.CATEGORY_ID join PRD_CATEGORY c1 on c1.CATEGORY_LEVEL_VAL=1 and c1.LARGE_CATEGORY_CD=c.LARGE_CATEGORY_CD left join PRD_STYLE_COLOR sc on sc.STYLE_ID=st.STYLE_ID left join PRD_SKU k on k.STYLE_COLOR_ID=sc.STYLE_COLOR_ID where se.SEASON_CD in ('26FW','27SS'))"; $Q -t -e "
+$B select season, count(distinct STYLE_ID) 스타일, count(distinct STYLE_COLOR_ID) 컬러, count(SKU_ID) SKU from t group by season;
+$B select season, st_status, count(distinct STYLE_ID) 스타일, count(distinct STYLE_COLOR_ID) 컬러, count(SKU_ID) SKU from t group by season, st_status;
+$B select season, k_status, k_disp, count(*) SKU from t where SKU_ID is not null group by season,k_status,k_disp;
+$B select season, big, count(distinct STYLE_ID) 스타일, count(distinct STYLE_COLOR_ID) 컬러, count(SKU_ID) SKU, sum(st_status='ON_SALE') 판매중SKU from t group by season,big order by season, SKU desc;
+$B select season, gender, count(distinct STYLE_ID) 스타일, count(SKU_ID) SKU, sum(st_status='ON_SALE') 판매중SKU from t group by season,gender;
+$B select season, SIZE_CD, count(*) n from t where SKU_ID is not null group by season,SIZE_CD order by season, n desc;
+"
+
+## 시즌별 SKU: 재고
+Q=<임시 폴더>/q.sh; $Q -t -e "
+with s as (select se.SEASON_CD season, st.SALE_STATUS_CD st_status, k.SKU_ID, coalesce(sum(i.NORMAL_QTY),0) normal, coalesce(sum(i.NORMAL_QTY-i.RESERVED_QTY-i.ALLOCATED_QTY),0) sellable, count(i.STOCK_ID) rows_n from PRD_SEASON se join PRD_STYLE st on st.SEASON_ID=se.SEASON_ID join PRD_STYLE_COLOR sc on sc.STYLE_ID=st.STYLE_ID join PRD_SKU k on k.STYLE_COLOR_ID=sc.STYLE_COLOR_ID left join INV_STOCK i on i.SKU_ID=k.SKU_ID where se.SEASON_CD in ('26FW','27SS') group by se.SEASON_CD, st.SALE_STATUS_CD, k.SKU_ID)
+select season, st_status, count(*) SKU, sum(rows_n) 현재고행, sum(normal) 정상수량, sum(sellable) 판매가능, sum(sellable<=0) 품절SKU, sum(sellable between 1 and 5) 소량1_5 from s group by season, st_status;"
+
+## 시즌별 SKU: 26SS
+Q=<임시 폴더>/q.sh; B="with t as (select se.SEASON_CD season, st.STYLE_ID, st.SALE_STATUS_CD st_status, st.TARGET_GENDER_CD gender, c1.CATEGORY_NM big, sc.STYLE_COLOR_ID, k.SKU_ID, k.SIZE_CD, k.SALE_STATUS_CD k_status, k.DISPLAY_YN k_disp from PRD_SEASON se join PRD_STYLE st on st.SEASON_ID=se.SEASON_ID join PRD_CATEGORY c on c.CATEGORY_ID=st.CATEGORY_ID join PRD_CATEGORY c1 on c1.CATEGORY_LEVEL_VAL=1 and c1.LARGE_CATEGORY_CD=c.LARGE_CATEGORY_CD left join PRD_STYLE_COLOR sc on sc.STYLE_ID=st.STYLE_ID left join PRD_SKU k on k.STYLE_COLOR_ID=sc.STYLE_COLOR_ID where se.SEASON_CD='26SS')"; $Q -t -e "
+$B select st_status, count(distinct STYLE_ID) 스타일, count(distinct STYLE_COLOR_ID) 컬러, count(SKU_ID) SKU from t group by st_status;
+$B select k_status, k_disp, count(*) from t where SKU_ID is not null group by 1,2;
+$B select big, count(distinct STYLE_ID) 스타일, count(distinct STYLE_COLOR_ID) 컬러, count(SKU_ID) SKU, sum(st_status='ON_SALE') 판매중SKU from t group by big order by SKU desc;
+$B select gender, count(distinct STYLE_ID) 스타일, count(SKU_ID) SKU, sum(st_status='ON_SALE') 판매중SKU from t group by gender;
+$B select SIZE_CD, count(*) n from t where SKU_ID is not null group by SIZE_CD order by n desc;
+with s as (select st.SALE_STATUS_CD st_status, k.SKU_ID, coalesce(sum(i.NORMAL_QTY),0) normal, coalesce(sum(i.NORMAL_QTY-i.RESERVED_QTY-i.ALLOCATED_QTY),0) sellable, count(i.STOCK_ID) rows_n from PRD_SEASON se join PRD_STYLE st on st.SEASON_ID=se.SEASON_ID join PRD_STYLE_COLOR sc on sc.STYLE_ID=st.STYLE_ID join PRD_SKU k on k.STYLE_COLOR_ID=sc.STYLE_COLOR_ID left join INV_STOCK i on i.SKU_ID=k.SKU_ID where se.SEASON_CD='26SS' group by st.SALE_STATUS_CD, k.SKU_ID)
+select st_status, count(*) SKU, sum(rows_n) 현재고행, sum(normal) 정상, sum(sellable) 판매가능, sum(sellable<=0) 품절, sum(sellable between 1 and 5) 소량 from s group by st_status;"
+
+## 쇼핑몰 전시: 상품 목록 API로 카드 모두 받기
+S=<임시 폴더>; python3 - <<'EOF' > $S/shop.json
+import json,urllib.request
+H={'X-Sales-Channel':'PC'}
+def get(u):
+    return json.load(urllib.request.urlopen(urllib.request.Request('http://localhost:8089'+u,headers=H)))
+items=[];cur=None
+while True:
+    d=get('/api/products?size=100'+(f'&cursor={cur}' if cur else ''))
+    items+=d['items']; cur=d.get('nextCursor')
+    if not cur: break
+cats=get('/api/categories')
+print(json.dumps({'items':items,'cats':cats},ensure_ascii=False))
+EOF
+python3 - $S/shop.json <<'EOF'
+import json,sys,collections
+d=json.load(open(sys.argv[1])); it=d['items']
+print('cards',len(it)); print(list(it[0].keys()))
+print('color keys',list(it[0]['colors'][0].keys())); print('size keys', list(it[0]['colors'][0]['sizes'][0].keys()))
+print(json.dumps(d['cats'],ensure_ascii=False)[:600])
+EOF
+
+## 쇼핑몰 전시: 시즌, 성별, 분류
+S=<임시 폴더>; python3 - $S/shop.json > $S/shop_nos.txt <<'EOF'
+import json,sys; print(','.join("'%s'"%i['styleNo'] for i in json.load(open(sys.argv[1]))['items']))
+EOF
+for g in MALE FEMALE; do printf "$g "; curl -s -H 'X-Sales-Channel: PC' "http://localhost:8089/api/products?size=1&gender=$g" | python3 -c 'import sys,json;print(json.load(sys.stdin)["totalCnt"])'; done
+Q=$S/q.sh; N=$(cat $S/shop_nos.txt); $Q -t -e "
+select se.SEASON_CD, count(*) from PRD_STYLE st join PRD_SEASON se on se.SEASON_ID=st.SEASON_ID where st.STYLE_NO in ($N) group by 1;
+select st.TARGET_GENDER_CD, count(*) from PRD_STYLE st where st.STYLE_NO in ($N) group by 1;
+select c1.CATEGORY_NM, count(*) from PRD_STYLE st join PRD_CATEGORY c on c.CATEGORY_ID=st.CATEGORY_ID join PRD_CATEGORY c1 on c1.CATEGORY_LEVEL_VAL=1 and c1.LARGE_CATEGORY_CD=c.LARGE_CATEGORY_CD where st.STYLE_NO in ($N) group by 1 order by 2 desc;
+select b.BRAND_NM, count(*) from PRD_STYLE st join PRD_BRAND b on b.BRAND_ID=st.BRAND_ID where st.STYLE_NO in ($N) group by 1;
+select st.STYLE_COMPOSITION_TYPE_CD, count(*) from PRD_STYLE st where st.STYLE_NO in ($N) group by 1;" 2>&1 | grep -v Warning
+
+## 쇼핑몰 전시: 가격, 할인, 품절
+S=<임시 폴더>; python3 - $S/shop.json <<'EOF'
+import json,sys,collections,statistics as st
+it=json.load(open(sys.argv[1]))['items']
+cols=[c for i in it for c in i['colors']]; skus=[s for c in cols for s in c['sizes']]
+print('colors',len(cols),'skus',len(skus))
+print('color per card',collections.Counter(len(i['colors']) for i in it))
+print('sku soldout',sum(s['soldOut'] for s in skus),'purchasable',sum(s['purchasable'] for s in skus))
+print('card soldout',sum(i['soldOut'] for i in it))
+ps=[i['salePriceAmt'] for i in it]; print('price min',min(ps),'max',max(ps),'median',st.median(ps),'mean',round(st.mean(ps)))
+b=[(0,100000),(100000,300000),(300000,500000),(500000,1000000),(1000000,10**9)]
+print([(lo,hi,sum(lo<=p<hi for p in ps)) for lo,hi in b])
+print('discount cards',sum((i['discountRt'] or 0)>0 for i in it), collections.Counter(i['discountRt'] for i in it if i['discountRt']))
+print('compare base colors',sum(1 for c in cols if c['compareBasePriceAmt']))
+print('no thumb',sum(1 for i in it if not i['thumbnailUrl']),'no hover',sum(1 for i in it if not i['hoverImageUrl']))
+fd=[i['firstDisplayedAt'][:10] for i in it]; print('first displayed',min(fd),max(fd))
+print('cards with some sku soldout', sum(any(s['soldOut'] for c in i['colors'] for s in c['sizes']) for i in it))
+EOF
+Q=$S/q.sh; $Q -t -e "select count(*) img from PRD_STYLE_MEDIA m join PRD_STYLE st on st.STYLE_ID=m.STYLE_ID where st.STYLE_NO in ($(cat $S/shop_nos.txt)) and m.DELETED_AT is null" 2>&1|grep -v Warn
+
+## 쇼핑몰 전시: 컬러와 SKU 수
+S=<임시 폴더>; python3 - $S/shop.json <<'EOF'
+import json,sys
+it=json.load(open(sys.argv[1]))['items']
+own={c['styleColorId'] for i in it for c in i['colors'] if c['styleId']==i['styleId']}
+allc={c['styleColorId'] for i in it for c in i['colors']}
+sk={s['skuId'] for i in it for c in i['colors'] for s in c['sizes']}
+print('own colors',len(own),'distinct chips',len(allc),'distinct skus',len(sk))
+print('own skus',len({s['skuId'] for i in it for c in i['colors'] if c['styleId']==i['styleId'] for s in c['sizes']}))
+EOF

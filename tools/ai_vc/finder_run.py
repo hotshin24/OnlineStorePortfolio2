@@ -5,6 +5,7 @@ import json, sys
 import finder, finder_flow
 ARG = dict(CATEGORY='categories', GENDER='gender', MIN_PRICE='minPrice', MAX_PRICE='maxPrice', BELOW='priceBelow', COLOR='colors', SIZE='sizes', MATERIAL='materials', SALE='onSale'); NAME = dict(BELOW='PRICE_BELOW', SALE='ON_SALE')
 KINDS = ('LIST', 'NONE', 'SORT')
+FIBER = 'COTTON WOOL CASHMERE SILK LINEN MOHAIR ALPACA VISCOSE POLYESTER NYLON ACRYLIC CUPRO LEATHER SUEDE DOWN ELASTANE ACETATE MODAL LAMBSFUR'.split()   # 도구가 받는 소재. 다른 소재를 말하면 모델이 어떻게 답하는지 봐야 한다 (2026-12-24 4번이 알려 7번이 넷을 더함, 8c20f53e. 캔버스처럼 그래도 없는 것은 찾지 못했다고 말하는지 실제 모델로 봄)
 # 경계값과 넓은 조건. 예전 findcheck.py의 17개 가운데 새 도구에도 뜻이 있는 것을 옮김 (AI-105: 지금 살 수 있는 상품만 센다)
 EDGE = [dict(id='E-' + i, kind=k, q=q, hard=h) for i, k, q, h in (
  ('max', 'LIST', 'Coats up to ₩1,690,000.', [('CATEGORY', 'OUTER/COAT'), ('MAX_PRICE', 1690000)]), ('below', 'LIST', 'Coats under ₩1,690,000.', [('CATEGORY', 'OUTER/COAT'), ('BELOW', 1690000)]),
@@ -12,13 +13,13 @@ EDGE = [dict(id='E-' + i, kind=k, q=q, hard=h) for i, k, q, h in (
  ('range', 'LIST', 'Bags from ₩600,000 up to ₩1,200,000.', [('CATEGORY', 'BAG'), ('MIN_PRICE', 600000), ('MAX_PRICE', 1200000)]), ('color', 'LIST', 'Black coats.', [('CATEGORY', 'OUTER/COAT'), ('COLOR', 'BLACK')]),
  ('yellow', 'LIST', 'Yellow knitwear.', [('CATEGORY', 'TOP/KNIT'), ('COLOR', 'YELLOW')]), ('pink', 'LIST', 'Pink knitwear.', [('CATEGORY', 'TOP/KNIT'), ('COLOR', 'PINK')]), ('men', 'LIST', "Men's knitwear.", [('CATEGORY', 'TOP/KNIT'), ('GENDER', 'MALE')]),
  ('women', 'LIST', "Women's knitwear.", [('CATEGORY', 'TOP/KNIT'), ('GENDER', 'FEMALE')]), ('size', 'LIST', 'Shirts in size M.', [('CATEGORY', 'TOP/SHIRT'), ('SIZE', 'M')]), ('sale', 'LIST', 'Coats on sale.', [('CATEGORY', 'OUTER/COAT'), ('SALE', 1)]),
- ('none', 'NONE', 'Coats under ₩10,000.', [('CATEGORY', 'OUTER/COAT'), ('BELOW', 10000)]), ('cheap', 'SORT', 'Cheapest bags first, please.', [('CATEGORY', 'BAG')]))]
+ ('none', 'NONE', 'Coats under ₩10,000.', [('CATEGORY', 'OUTER/COAT'), ('BELOW', 10000)]), *((m, 'LIST', f'Anything made with {m}.', [('MATERIAL', m)]) for m in ('elastane', 'acetate', 'modal', 'lambsfur')), ('cheap', 'SORT', 'Cheapest bags first, please.', [('CATEGORY', 'BAG')]))]
 QS = lambda: finder.PUBLIC + finder.hidden() + EDGE
 def args(hard, soft=()):
     """도구가 받을 수 없는 조건이 있으면 None"""
     o = {}
     for k, v in [*hard, *soft]:
-        if k not in ARG: return None
+        if k not in ARG or k == 'MATERIAL' and v.upper() not in FIBER: return None
         o[ARG[k]] = 'Y' if k == 'SALE' else v if isinstance(v, int) else ','.join([v] if isinstance(v, str) else v).upper() if k == 'MATERIAL' else ','.join([v] if isinstance(v, str) else v)
     if soft: o['prefer'] = ','.join(NAME.get(k, k) for k, _ in soft)
     return o
@@ -31,7 +32,7 @@ def flows():
             if c['id'] != '1-22': no.append((c['id'], '앞 질문의 조건을 따로 적어야 함')); continue
             s = [dict(said=c['before'][0], args=args([x for x in c['hard'] if x[0] != 'COLOR'])), dict(said=c['q'], args=args([x for x in c['hard'] if x[0] == 'COLOR']))]
         else: s = [dict(said=c['q'], args=args(c['hard'], c.get('soft', [])))]
-        if any(x['args'] is None for x in s): no.append((c['id'], '도구에 그 조건이 없음')); continue
+        if any(x['args'] is None for x in s): no.append((c['id'], '도구가 그 조건이나 소재를 받지 않음')); continue
         if c['kind'] == 'SORT': s[-1]['args']['sort'] = 'PRICE_ASC'
         L.append(dict(id=c['id'], steps=s))
     for f in finder_flow.FLOWS:

@@ -40,7 +40,7 @@ class FindTools {
     /** 품절을 따로 달라고 했을 때 주는 수 */
     private static final int SOLD_OUT = 4;
     private static final String FAMILY = "BLACK|WHITE|GRAY|BEIGE|BROWN|NAVY|BLUE|GREEN|KHAKI|RED|PINK|PURPLE|YELLOW|ORANGE|MULTI";
-    private static final String FIBER = "COTTON|WOOL|CASHMERE|SILK|LINEN|MOHAIR|ALPACA|VISCOSE|POLYESTER|NYLON|ACRYLIC|CUPRO|LEATHER|SUEDE|DOWN";
+    private static final String FIBER = com.shop.ai.search.Materials.names();
     private static final String KINDS = "COLOR|SIZE|MATERIAL|ON_SALE|MIN_PRICE";
 
     private final ProductQueryService products;
