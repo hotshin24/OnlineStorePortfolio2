@@ -219,6 +219,15 @@ public class AiRunLoop {
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */
+    /** 숫자 칸마다 단위. 실측처럼 안쪽에 든 칸도 본다 */
+    private static void units(Object v, Map<String, String> labels, Map<String, String> out) {
+        if (v instanceof Map<?, ?> m) m.forEach((k, x) -> {
+            if (x instanceof Number && labels.containsKey(k.toString())) out.put(k.toString(), labels.get(k.toString()));
+            else units(x, labels, out);
+        });
+        else if (v instanceof java.util.Collection<?> c) c.forEach(x -> units(x, labels, out));
+    }
+
     private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
@@ -228,7 +237,8 @@ public class AiRunLoop {
             m.put("asOf", o.asOf().toString());
             m.put("conditions", o.conditions());
             Map<String, String> units = new LinkedHashMap<>();
-            java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).forEach(r -> r.forEach((k, v) -> { if (v instanceof Number && labels.containsKey(k)) units.put(k, labels.get(k)); }));
+            units(o.summary(), labels, units);
+            units(o.rows(), labels, units);
             m.put("units", units);
             m.put("totalCnt", o.totalCnt());
             m.put("truncated", o.truncated());

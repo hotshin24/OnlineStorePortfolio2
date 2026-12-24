@@ -106,6 +106,8 @@ public class AiToolGate {
             return Outcome.denied(name, Denial.BUSY);
         } catch (InterruptedException e) {
             throw e;
+        } catch (AiTool.BadArgument e) {
+            return Outcome.denied(name, Denial.ARGUMENT);
         } catch (Exception e) {
             // 오류 글에는 조회한 값이 들어 있을 수 있어 종류만 남긴다
             log.warn("AI 도구 실패 {} {}", name, e.getClass().getSimpleName());

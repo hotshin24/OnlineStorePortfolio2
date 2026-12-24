@@ -160,6 +160,9 @@ public class AiAnswerReader {
                 numbers.add(BigDecimal.valueOf(o.rows().size()));
                 add(o.asOf().toString());
                 collect(o.summary());
+                collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
+                if (o.conditions().get("from") instanceof String f && o.conditions().get("to") instanceof String t)
+                    numbers.add(BigDecimal.valueOf(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(f), java.time.LocalDate.parse(t)) + 1));   // "7일 동안"
                 o.rows().forEach(this::collect);
             }
         }

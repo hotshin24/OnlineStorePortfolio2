@@ -102,6 +102,11 @@ public record AiTool(String name, String description, List<Param> params, String
         return m;
     }
 
+    /** 모양은 맞지만 쓸 수 없는 인자(끝이 앞선 기간, 내일 등). 관문이 "인자가 맞지 않음"으로 답해 모델이 고쳐 다시 부를 수 있다 */
+    public static class BadArgument extends IllegalArgumentException {
+        public BadArgument(String why) { super(why); }
+    }
+
     public interface Query {
         Rows run(Call call);
     }

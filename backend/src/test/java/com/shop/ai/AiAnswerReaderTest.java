@@ -83,4 +83,15 @@ class AiAnswerReaderTest {
         assertThat(a.products()).extracting(p -> p.styleNo()).containsExactly("MW26FWCT101");
         assertThat(a.missingParts()).containsExactly("초안 일부");
     }
+
+    @Test
+    @DisplayName("E11: 실제로 적용한 조회 기간과 그 날수는 답에 쓸 수 있고, 기간 밖의 날짜나 다른 날수는 안 된다")
+    void conditionsAreEvidence() {
+        Outcome sales = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2027, 1, 30, 10, 0), List.of(Map.of("netSales", 450000)), Map.of("netSales", 450000),
+                Map.of("from", "2026-11-29", "to", "2026-12-08", "channel", "전체"), 1, false);
+        java.util.function.Function<String, AiAnswer> r = t -> AiAnswerReader.read("{\"text\":\"" + t + "\"}", "매출 알려줘", Map.of("r1", sales), RULES);
+        for (String ok : List.of("2026-11-29부터 2026-12-08까지 순매출은 450000원입니다.", "11월 29일부터 12월 8일까지 450,000원", "10일 동안 450,000원"))
+            assertThat(r.apply(ok)).as(ok).isNotNull();
+        for (String no : List.of("2026-11-28부터 450000원", "14일 동안 450,000원")) assertThat(r.apply(no)).as(no).isNull();
+    }
 }

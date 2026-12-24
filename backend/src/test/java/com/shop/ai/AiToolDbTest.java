@@ -144,6 +144,12 @@ class AiToolDbTest {
     }
 
     @Test
+    @DisplayName("E12: 도구가 쓸 수 없다고 한 인자는 조회 실패가 아니라 인자 거절")
+    void badArgument() {
+        assertThat(call(root, one("p", true, c -> { throw new AiTool.BadArgument("기간"); }), "p").denial()).isEqualTo(Denial.ARGUMENT);
+    }
+
+    @Test
     @DisplayName("이천 물류는 주문 조회 권한이 없어 공급 기한을 못 보고, 담당 창고 기간이 끝나면 출고 건수도 바로 막힌다")
     void permissionAndScope() {
         assertThat(call(ich, "supply_deadlines").denial()).isEqualTo(Denial.PERMISSION);
