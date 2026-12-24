@@ -40,6 +40,19 @@ test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출�
   expect(log.gets).toBe(n);
 });
 
+test("답 표의 시각은 분까지 한 모양, 참·거짓은 예·아니오, 제목 없는 표에도 이름이 있다", async ({ page }) => {
+  await adminSession(page, []);
+  await fakeAi(page, "admin", [ok({ text: "표 둘", tables: [
+    { columns: ["읽은 시각", "마감", "지남", "비고"], rows: [["2026-12-24T18:11:23.123456", "2026-12-24T13:05", "true", "-"], ["2026-12-24T18:11:23+09:00", "2026-12-24", false, "true 아님"]] },
+    { title: "제목 있음", columns: ["칸"], rows: [["값"]] }] })]);
+  await open(page);
+  await ask(page);
+  await expect(page.getByRole("table", { name: "답의 표 1" })).toBeVisible();
+  const cells = await page.getByRole("table", { name: "답의 표 1" }).locator("tbody tr").evaluateAll((rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+  expect(cells).toEqual([["2026-12-24 18:11", "2026-12-24 13:05", "예", "-"], ["2026-12-24T18:11:23+09:00", "2026-12-24", "아니오", "true 아님"]]);
+  await expect(page.getByRole("table", { name: "제목 있음" })).toBeVisible();
+});
+
 test("키보드: Enter로 보내고 두 번 눌러도 한 번만 접수, Esc로 닫으면 단추로 초점", async ({ page }) => {
   await adminSession(page, []);
   const log = await fakeAi(page, "admin", [running]);
@@ -202,6 +215,30 @@ test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도
   await d.getByRole("button", { name: "저장" }).click();
   await expect.poll(() => saved?.summaryDesc).toBe("가벼운 울 코트");
   expect(writes).toHaveLength(1);
+});
+
+test("상세 콘텐츠: 디자이너 노트와 스타일링 팁은 DB 칸 길이(667자)까지만 들어가고, 넘으면 알린다 (STB-46)", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3 }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  let saved: Record<string, unknown> | undefined;
+  await page.route("**/api/admin/styles/1/content", (r) => ((saved = r.request().postDataJSON()), json(r, { id: 1, rowVer: 4 })));
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("region", { name: "상세 콘텐츠" }).getByRole("button", { name: "편집" }).click();
+  const d = page.getByRole("dialog", { name: "상세 콘텐츠" });
+  const limit = d.getByText("최대 667자까지 적을 수 있습니다.");
+  for (const [i, name] of ["디자이너 노트", "스타일링 팁"].entries()) {
+    const box = d.getByRole("textbox", { name, exact: true });
+    await box.fill("가".repeat(666));
+    await expect(limit).toHaveCount(i);
+    await box.press("End");
+    await box.pressSequentially("나다");   // 667번째는 들어가고 668번째는 들어가지 않는다
+    await expect(box).toHaveValue("가".repeat(666) + "나");
+    await expect(limit).toHaveCount(i + 1);
+  }
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => [String(saved?.designerNoteCn).length, String(saved?.stylingTipCn).length]).toEqual([667, 667]);
 });
 
 test("150초가 지나도 끝나지 않으면 자동 조회를 멈추고, 손으로 이어 확인한다", async ({ page }) => {

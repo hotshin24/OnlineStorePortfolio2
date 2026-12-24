@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { request, type APIRequestContext } from "@playwright/test";
-import { readAnswer } from "../../../admin/src/lib/aiRun";
+import { cellText, readAnswer } from "../../../admin/src/lib/aiRun";
 import { adminLogin } from "../../lib/admin";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
@@ -161,7 +161,7 @@ if (ON.length) {
       const tables = readAnswer(answer)!.tables;
       expect(tables.length, "표가 없어 값을 비교하지 못함").toBeGreaterThan(0);
       // ① 화면의 칸 = API가 준 칸
-      for (const [i, t] of tables.entries()) expect(await art.getByRole("table").nth(i).locator("tbody tr").evaluateAll((rs) => rs.map((x) => [...x.children].map((c) => c.textContent)))).toEqual(t.rows);
+      for (const [i, t] of tables.entries()) expect(await art.getByRole("table").nth(i).locator("tbody tr").evaluateAll((rs) => rs.map((x) => [...x.children].map((c) => c.textContent)))).toEqual(t.rows.map((r) => r.map((c) => cellText(c, "예", "아니오"))));
       // ② API가 준 칸 = DB
       let compared = 0;
       for (const t of tables) {

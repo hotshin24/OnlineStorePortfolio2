@@ -5,7 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
 import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
-import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "@/lib/aiRun";
+import { cellText, isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import styles from "./Ai.module.css";
 
@@ -115,7 +115,7 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
       {a.text && <p>{a.text}</p>}
       {a.tables.map((t, i) => (
         <div key={i} className={styles.tableWrap}>
-          <table className={styles.table}>
+          <table className={styles.table} aria-label={t.title ?? `Table ${i + 1}`}>
             <thead>
               <tr>
                 {t.columns.map((h, j) => (
@@ -129,7 +129,7 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
               {t.rows.map((r, j) => (
                 <tr key={j}>
                   {r.map((v, k) => (
-                    <td key={k}>{v}</td>
+                    <td key={k}>{cellText(v, "Yes", "No")}</td>
                   ))}
                 </tr>
               ))}

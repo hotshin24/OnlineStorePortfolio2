@@ -374,8 +374,8 @@ export function ContentDialog({ options: o, style: s, content: c, names, sizes, 
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>문구</legend>
           <MemoField label={ai("SUMMARY_DESC", "요약 설명")} value={summary} onChange={setSummary} maxLength={333} />
-          <MemoField label={ai("DESIGNER_NOTE_CN", "디자이너 노트")} value={note} onChange={setNote} maxLength={1000} />
-          <MemoField label={ai("STYLING_TIP_CN", "스타일링 팁")} value={tip} onChange={setTip} maxLength={1000} />
+          <MemoField label={ai("DESIGNER_NOTE_CN", "디자이너 노트")} value={note} onChange={setNote} maxLength={667} />
+          <MemoField label={ai("STYLING_TIP_CN", "스타일링 팁")} value={tip} onChange={setTip} maxLength={667} />
           <TagInput value={tags} onChange={setTags} disabled={locked} />
         </fieldset>
 
