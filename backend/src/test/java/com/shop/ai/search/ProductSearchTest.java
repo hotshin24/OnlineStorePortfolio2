@@ -142,12 +142,17 @@ class ProductSearchTest {
     }
 
     @Test
-    @DisplayName("전체 건수는 후보 20개와 다르고, 읽기 한도에 걸리면 정확하지 않다고 알린다")
+    @DisplayName("전체 건수는 후보 20개와 다르고, 500개가 넘어도 끝까지 읽는다(AI-124). 마지막 선에 걸리면 정확하지 않다고 알린다")
     void totalIsNotCandidates() {
         List<ProductCard> many = new ArrayList<>();
         for (int i = 1; i <= 130; i++) many.add(card(i + 100, "MANY%04d".formatted(i), "BK", 1_000 + i, "M"));
         assertThat(over(many).search(SearchState.EMPTY, false, false, ProductSearch.CANDIDATES)).satisfies(r -> { assertThat(r.total()).isEqualTo(130); assertThat(r.hits()).hasSize(20); assertThat(r.exact()).isTrue(); });
         for (int i = 131; i <= 650; i++) many.add(card(i + 100, "MANY%04d".formatted(i), "BK", 1_000 + i, "M"));
+        many.add(card(9_999, "LAST0001", "WH", 500, "M"));
+        assertThat(over(many).search(SearchState.EMPTY, false, false, 20)).satisfies(r -> { assertThat(r.total()).isEqualTo(651); assertThat(r.exact()).isTrue(); });
+        assertThat(nos(over(many).search(SearchState.EMPTY.set(Kind.COLOR, List.of("WHITE"), true), false, false, 20).hits())).as("651번째 상품").containsExactly("LAST0001");
+        assertThat(nos(over(many).search(SearchState.EMPTY.sort(Sort.PRICE_ASC), false, false, 1).hits())).containsExactly("LAST0001");
+        for (int i = 651; i <= ProductSearch.MAX_CARDS + 100; i++) many.add(card(i + 100_000, "MANY%05d".formatted(i), "BK", 1_000 + i, "M"));
         assertThat(over(many).search(SearchState.EMPTY, false, false, 20).exact()).isFalse();
     }
 }

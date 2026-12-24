@@ -29,8 +29,11 @@ import java.util.Set;
 @Service
 public class ProductSearch {
 
-    /** ponytail: 분류와 성별만 SQL로 거르고 나머지는 카드에서 고른다. 상품이 이 수를 넘으면 건수를 정확하다고 하지 않고, 자주 넘으면 조건을 SQL로 옮긴다 */
-    static final int MAX_CARDS = 500;
+    /**
+     * 끝까지 읽는다(AI-124 A: 일치 상품과 건수가 빠지지 않게). 이 수는 서버 메모리를 지키는 마지막 선이고, 걸리면 exact=false로 밝힌다.
+     * ponytail: 분류와 성별만 SQL로 거르고 나머지는 카드에서 고른다. SQL로 옮기는 기준은 검토서 01_기술설계의 AI-124
+     */
+    static final int MAX_CARDS = 10_000;
     /** 모델에 주는 후보의 수 (AI-107 B). 전체 검색 결과가 아니다 */
     public static final int CANDIDATES = 20;
     /** 화면에 보이는 상품의 수, 단추의 수 */
@@ -50,7 +53,7 @@ public class ProductSearch {
      * @param hits       앞에서부터 limit개
      * @param exact      읽기 한도에 걸리지 않아 건수가 정확한가
      * @param soldOut    다른 조건은 맞지만 품절인 수. soldOutHits는 고객이 달라고 했을 때만 찬다
-     * @param options    0건이거나 조건을 빼 달라고 했을 때 바꿀 수 있는 조건
+     * @param options    0건이거나 고객에게 물어야 할 때 바꿀 수 있는 조건
      * @param categories 지금 상품이 있는 분류: 경로 → 이름
      */
     public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories) {
@@ -64,22 +67,23 @@ public class ProductSearch {
 
     public ProductSearch(ProductQueryService products) { this.products = products; }
 
+    /** 한 번 읽은 것. 조건을 바꿔 가며 세는 동안 다시 읽지 않는다 */
+    private record Read(List<ProductCard> cards, Map<String, String> families, Map<Long, SearchText> texts, boolean cut) {}
+
+    public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit) { return search(asked, more, withSoldOut, limit, List.of(), List.of()); }
+
     /**
      * @param more        이미 보인 상품을 뺀다 (더 보기). 아니면 안 보인 상품을 앞에 두고 보인 것에 표시한다
      * @param withSoldOut 품절도 따로
+     * @param remove      고객이 빼고 싶어 하는 필수 조건. 빼지 않고, 빼면 몇 개인지만 센다. 누르는 것이 동의다 (AI-104 B)
+     * @param change      고객이 말한 것을 확인하지 못한 필수 조건의 새 값. 마찬가지로 세기만 한다
      */
-    public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit) {
-        boolean[] cut = {false};
-        List<ProductCard> cards = load(asked, cut);
-        Map<String, String> families = products.colorFamilies();
-        Map<Long, SearchText> texts = new HashMap<>();
-        products.searchTexts(cards.stream().map(p -> p.styleId).toList()).forEach(t -> texts.put(t.styleId(), t));
-        Set<String> not = new HashSet<>(asked.excluded());
-        cards.removeIf(p -> not.contains(p.styleNo));
+    public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit, Collection<Kind> remove, Collection<Condition> change) {
+        Read read = read(asked);
 
         SearchState used = asked;
         List<Condition> relaxed = new ArrayList<>();
-        List<Hit> all = match(cards, used, families, texts, true);
+        List<Hit> all = match(read, used, true);
         // 선호 조건만 뒤에서부터 하나씩 푼다. 필수는 풀지 않는다 (AI-104 B)
         List<Condition> soft = asked.conditions().stream().filter(c -> !c.must()).toList().reversed();
         for (Condition c : soft) {
@@ -87,21 +91,31 @@ public class ProductSearch {
             if (c.kind() == Kind.CATEGORY || c.kind() == Kind.GENDER) continue;   // 읽을 때 이미 거른 조건
             used = used.remove(c.kind(), c.value());
             if (used.has(c.kind())) continue;   // "그중 하나"인 나머지 선호 값과 함께 풀려야 한다
-            all = match(cards, used, families, texts, true);
+            all = match(read, used, true);
             relaxed.addAll(asked.conditions().stream().filter(x -> x.kind() == c.kind()).toList());
         }
         if (all.isEmpty()) {   // 다 풀어도 없으면 고객이 말한 조건을 그대로 둔다
             used = asked;
             relaxed.clear();
         }
-        List<Hit> sold = match(cards, used, families, texts, false);
+        List<Hit> sold = match(read, used, false);
         Set<String> seen = new HashSet<>(asked.shown());
         int remaining = (int) all.stream().filter(h -> !seen.contains(h.styleNo)).count();
         List<Hit> rows = new ArrayList<>(all.stream().map(h -> seen.contains(h.styleNo) ? seen(h) : h).toList());
         if (more) rows.removeIf(Hit::seen);
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
-        return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !cut[0], sold.size(),
-                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), all.isEmpty() ? options(cards, asked, families, texts) : List.of(), categories());
+        return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
+                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories());
+    }
+
+    private Read read(SearchState s) {
+        boolean[] cut = {false};
+        List<ProductCard> cards = load(s, cut);
+        Set<String> not = new HashSet<>(s.excluded());
+        cards.removeIf(p -> not.contains(p.styleNo));
+        Map<Long, SearchText> texts = new HashMap<>();
+        products.searchTexts(cards.stream().map(p -> p.styleId).toList()).forEach(t -> texts.put(t.styleId(), t));
+        return new Read(cards, products.colorFamilies(), texts, cut[0]);
     }
 
     private Map<String, String> categories() {
@@ -114,13 +128,6 @@ public class ProductSearch {
         if (n.styleCnt == 0) return;
         out.put(n.pathKey, n.name);
         n.children.forEach(c -> walk(c, out));
-    }
-
-    /** 고객이 필수 조건을 빼고 싶어 할 때: 풀지 않고, 빼면 몇 개인지만 센다. 누르는 것이 동의다 (AI-104 B) */
-    public Result withRemovals(Result r, Collection<Kind> kinds) {
-        List<Option> out = new ArrayList<>(r.options);
-        for (Kind k : kinds) if (r.state.has(k) && out.stream().noneMatch(o -> o.kind == k)) out.add(new Option("REMOVE", k, null, search(r.state.remove(k, null), false, false, 0).total()));
-        return new Result(r.state, r.relaxed, r.total, r.remaining, r.hits, r.exact, r.soldOut, r.soldOutHits, List.copyOf(out.subList(0, Math.min(OPTIONS, out.size()))), r.categories);
     }
 
     private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true); }
@@ -147,13 +154,13 @@ public class ProductSearch {
     }
 
     /** @param buyable true면 지금 살 수 있는 상품, false면 조건은 맞지만 품절인 상품 */
-    private static List<Hit> match(List<ProductCard> cards, SearchState s, Map<String, String> families, Map<Long, SearchText> texts, boolean buyable) {
+    private static List<Hit> match(Read read, SearchState s, boolean buyable) {
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE), below = s.price(Kind.PRICE_BELOW);
         List<String> colors = s.values(Kind.COLOR), sizes = s.values(Kind.SIZE), materials = s.values(Kind.MATERIAL);
         boolean sale = s.has(Kind.ON_SALE);
         List<Hit> out = new ArrayList<>();
-        for (ProductCard p : cards) {
-            SearchText t = texts.get(p.styleId);
+        for (ProductCard p : read.cards) {
+            SearchText t = read.texts.get(p.styleId);
             boolean lining = false;
             if (!materials.isEmpty()) {
                 List<Materials.Where> at = t == null ? List.of() : materials.stream().map(m -> Materials.find(t.materials(), m)).filter(java.util.Objects::nonNull).toList();
@@ -166,7 +173,7 @@ public class ProductSearch {
             boolean anyBuyable = false;
             Set<String> names = new java.util.LinkedHashSet<>(), left = new java.util.LinkedHashSet<>();
             for (ColorChip ch : p.colors) {
-                if (!colors.isEmpty() && !colors.contains(families.get(ch.colorCd))) continue;
+                if (!colors.isEmpty() && !colors.contains(read.families.get(ch.colorCd))) continue;
                 int rate = ch.discountRt == null ? 0 : ch.discountRt;
                 if (sale && rate == 0) continue;
                 BigDecimal best = null;
@@ -197,26 +204,37 @@ public class ProductSearch {
         return out;
     }
 
-    /** 이미 읽은 카드로 센다. 예산은 나머지 조건에 맞는 가장 싼 값으로 올려 본다. 성별만 한 번 다시 읽는다: 모자나 스카프처럼 모두 공용이면 성별을 고른 목록에 없다 */
-    private List<Option> options(List<ProductCard> cards, SearchState s, Map<String, String> families, Map<Long, SearchText> texts) {
+    /** 바꿀 수 있는 조건. 0건이면 하나씩 풀어 보고, 아니면 고객에게 물을 것만 센다 */
+    private List<Option> options(Read read, SearchState s, boolean none, Collection<Kind> remove, Collection<Condition> change) {
         List<Option> out = new ArrayList<>();
-        Kind top = s.has(Kind.MAX_PRICE) ? Kind.MAX_PRICE : s.has(Kind.PRICE_BELOW) ? Kind.PRICE_BELOW : null;
-        if (top != null) {
-            BigDecimal cheapest = match(cards, s.remove(top, null), families, texts, true).stream().map(Hit::price).min(Comparator.naturalOrder()).orElse(null);
+        for (Condition c : change) {
+            int n = count(read, s.set(c.kind(), List.of(c.value()), true), c.kind());
+            if (n > 0) out.add(new Option("SET", c.kind(), c.value(), n));
+        }
+        for (Kind k : remove) if (s.has(k)) out.add(new Option("REMOVE", k, null, count(read, s.remove(k, null), k)));
+        if (none) {
+            if (s.has(Kind.GENDER)) removal(out, read, s, Kind.GENDER);
+            Kind top = s.has(Kind.MAX_PRICE) ? Kind.MAX_PRICE : s.has(Kind.PRICE_BELOW) ? Kind.PRICE_BELOW : null;
+            // 예산은 나머지 조건에 맞는 가장 싼 값으로 올려 본다
+            BigDecimal cheapest = top == null ? null : match(read, s.remove(top, null), true).stream().map(Hit::price).min(Comparator.naturalOrder()).orElse(null);
             if (cheapest != null) {
-                SearchState up = s.set(Kind.MAX_PRICE, List.of(cheapest.toBigInteger().toString()), true);
-                out.add(new Option("SET", Kind.MAX_PRICE, cheapest.toBigInteger().toString(), match(cards, up, families, texts, true).size()));
+                String won = cheapest.toBigInteger().toString();
+                out.add(new Option("SET", Kind.MAX_PRICE, won, match(read, s.set(Kind.MAX_PRICE, List.of(won), true), true).size()));
             }
+            for (Kind k : List.of(Kind.COLOR, Kind.SIZE, Kind.MATERIAL, Kind.ON_SALE, Kind.MIN_PRICE)) removal(out, read, s, k);
         }
-        for (Kind k : List.of(Kind.COLOR, Kind.SIZE, Kind.MATERIAL, Kind.ON_SALE, Kind.MIN_PRICE)) {
-            if (!s.has(k)) continue;
-            int n = match(cards, s.remove(k, null), families, texts, true).size();
-            if (n > 0) out.add(new Option("REMOVE", k, null, n));
-        }
-        if (s.has(Kind.GENDER)) {
-            int n = search(s.remove(Kind.GENDER, null), false, false, 0).total();
-            if (n > 0) out.add(0, new Option("REMOVE", Kind.GENDER, null, n));
-        }
-        return List.copyOf(out.subList(0, Math.min(OPTIONS, out.size())));
+        List<Option> one = new ArrayList<>();
+        for (Option o : out) if (one.stream().noneMatch(x -> x.op.equals(o.op) && x.kind == o.kind && java.util.Objects.equals(x.value, o.value))) one.add(o);
+        return List.copyOf(one.subList(0, Math.min(OPTIONS, one.size())));
+    }
+
+    private void removal(List<Option> out, Read read, SearchState s, Kind k) {
+        int n = s.has(k) ? count(read, s.remove(k, null), k) : 0;
+        if (n > 0) out.add(new Option("REMOVE", k, null, n));
+    }
+
+    /** 이미 읽은 카드로 센다. 분류와 성별은 읽을 때 거르는 조건이라 다시 읽는다: 모자처럼 모두 공용이면 성별을 고른 목록에 없다 */
+    private int count(Read read, SearchState to, Kind changed) {
+        return match(changed == Kind.CATEGORY || changed == Kind.GENDER ? read(to) : read, to, true).size();
     }
 }

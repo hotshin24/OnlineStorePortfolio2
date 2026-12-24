@@ -96,10 +96,65 @@ class FindToolsTest {
     @DisplayName("예산은 고객이 말한 값으로만 올린다: 말하지 않은 금액이면 받지 않고, 낮추는 것은 된다")
     void budget() {
         SearchState s = SearchState.EMPTY.set(Kind.MAX_PRICE, List.of("300000"), true);
-        assertThatThrownBy(() -> run(s, "show me nicer ones", "maxPrice", 1_000_000)).isInstanceOf(AiTool.BadArgument.class);
+        Rows kept = run(s, "show me nicer ones", "maxPrice", 1_000_000);
+        assertThat(kept.conditions()).containsEntry("MAX_PRICE", "300000");
+        assertThat(kept.summary()).containsEntry("notApplied", List.of("MAX_PRICE=1000000"));
+        assertThat(answer("{\"text\":\"Ok.\"}", kept).choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Up to ₩1,000,000", 5));
         for (String said : List.of("up to 1,000,000 is fine", "100만 원까지 괜찮아요", "up to 1m won", "₩1000k")) assertThat(run(s, said, "maxPrice", 1_000_000).conditions()).as(said).containsEntry("MAX_PRICE", "1000000");
         assertThat(run(s, "cheaper", "priceBelow", 200_000).conditions()).containsEntry("PRICE_BELOW", "200000").doesNotContainKey("MAX_PRICE");
         assertThatThrownBy(() -> run(SearchState.EMPTY, "", "maxPrice", 1, "priceBelow", 2)).isInstanceOf(AiTool.BadArgument.class);
+    }
+
+    @Test
+    @DisplayName("D28: 모델의 인자는 필수 조건을 좁힐 수만 있다. 종류마다 바꾸거나 넓히거나 선호로 낮추려 하면 그대로 두고 알린다")
+    void modelCannotLoosen() {
+        SearchState all = SearchState.EMPTY.set(Kind.CATEGORY, List.of("OUTER"), true).set(Kind.GENDER, List.of("MALE"), true).set(Kind.COLOR, List.of("BLACK"), true).set(Kind.SIZE, List.of("M"), true)
+                .set(Kind.MATERIAL, List.of("COTTON"), true).set(Kind.MIN_PRICE, List.of("190000"), true).set(Kind.MAX_PRICE, List.of("300000"), true).exclude(List.of("MW26FWCT105"));
+        Map<String, Object> before = run(all, "").conditions();
+        for (Object[] bad : new Object[][]{{"categories", "ACC/HAT"}, {"categories", "OUTER,ACC/HAT"}, {"gender", "FEMALE"}, {"colors", "NAVY"}, {"colors", "BLACK,NAVY"}, {"colors", "NAVY", "prefer", "COLOR"}, {"colors", "BLACK", "prefer", "COLOR"}, {"sizes", "L"}, {"sizes", "M,L"},
+                {"materials", "WOOL"}, {"materials", "WOOL,COTTON", "prefer", "MATERIAL"}, {"minPrice", 0}, {"minPrice", 100_000, "prefer", "MIN_PRICE"}, {"minPrice", 300_001}, {"maxPrice", 300_001}, {"priceBelow", 500_000}, {"maxPrice", 100_000}}) {
+            Rows r = run(all, "show me something nicer", bad);
+            assertThat(r.conditions()).as(List.of(bad).toString()).isEqualTo(before);
+            assertThat(r.rows()).extracting(m -> m.get("styleNo")).as("뺀 상품").doesNotContain("MW26FWCT105");
+            assertThat(r.summary().containsKey("notApplied")).as(List.of(bad).toString()).isEqualTo(!List.of(bad).equals(List.of("colors", "BLACK", "prefer", "COLOR")));
+        }
+        assertThat(run(all, "", "maxPrice", 250_000).conditions()).as("좁히는 것은 된다").containsEntry("MAX_PRICE", "250000");
+        assertThat(run(SearchState.EMPTY, "wool coat", "materials", "WOOL", "prefer", "MATERIAL").conditions()).as("되도록이라고 하지 않았으면 필수").containsEntry("MATERIAL", "WOOL");
+        assertThat(run(SearchState.EMPTY, "wool if possible", "materials", "WOOL", "prefer", "MATERIAL").conditions()).containsEntry("MATERIAL (preferred)", "WOOL");
+    }
+
+    @Test
+    @DisplayName("고객이 새 값을 직접 말했으면 필수도 바뀐다. 부정한 말, 퍼센트, 사이즈 숫자는 말한 것이 아니다")
+    void shopperChanges() {
+        SearchState s = SearchState.EMPTY.set(Kind.MATERIAL, List.of("WOOL"), true).set(Kind.COLOR, List.of("BLACK"), true).set(Kind.SIZE, List.of("M"), true).set(Kind.GENDER, List.of("MALE"), true).set(Kind.MIN_PRICE, List.of("200000"), true).set(Kind.CATEGORY, List.of("TOP"), true);
+        for (Object[] t : new Object[][]{{"cotton is fine too", "materials", "WOOL,COTTON", "MATERIAL"}, {"면도 괜찮아요", "materials", "WOOL,COTTON", "MATERIAL"}, {"make it navy instead", "colors", "NAVY", "COLOR"}, {"검정 말고 네이비로", "colors", "NAVY", "COLOR"},
+                {"large please", "sizes", "L", "SIZE"}, {"it's for my girlfriend", "gender", "FEMALE", "GENDER"}, {"show me outerwear", "categories", "OUTER", "CATEGORY"}})
+            assertThat(run(s, (String) t[0], t[1], t[2]).conditions()).as((String) t[0]).containsEntry((String) t[3], t[2]);
+        assertThat(run(s, "from 150,000 won", "minPrice", 150_000).conditions()).containsEntry("MIN_PRICE", "150000");
+        for (Object[] t : new Object[][]{{"not navy", "colors", "NAVY", "COLOR=NAVY"}, {"네이비 말고요", "colors", "NAVY", "COLOR=NAVY"}, {"without cotton or silk", "materials", "SILK", "MATERIAL=SILK"}, {"100% real please", "minPrice", 100, "MIN_PRICE=100"}, {"I'm not sure", "sizes", "L", "SIZE=L"}})
+            assertThat(run(s, (String) t[0], t[1], t[2]).summary()).as((String) t[0]).containsEntry("notApplied", List.of(t[3]));
+    }
+
+    @Test
+    @DisplayName("같은 실행에서 다시 찾아도 고객이 이번 말에서 한 조건은 남고, 모델이 짐작한 조건만 버릴 수 있다")
+    void secondCallInOneRun() {
+        AiTool.Talk talk = new AiTool.Talk("a wool coat", SearchState.EMPTY);
+        java.util.function.Function<Map<String, Object>, Map<String, Object>> call = a -> FIND.query().run(new AiTool.Call(null, a, null, null, talk)).conditions();
+        assertThat(call.apply(Map.of("materials", "WOOL", "colors", "RED"))).containsEntry("COLOR", "RED");
+        assertThat(call.apply(Map.of())).containsEntry("MATERIAL", "WOOL").doesNotContainKey("COLOR");
+        assertThat(call.apply(Map.of("materials", "COTTON"))).containsEntry("MATERIAL", "WOOL");
+    }
+
+    @Test
+    @DisplayName("품절은 고객이 말했을 때만, 제외는 보인 상품이나 품번으로 말한 상품만. 뺀 상품은 품번으로 다시 찾으면 풀린다")
+    void soldOutAndExclude() {
+        SearchState s = SearchState.EMPTY.show(List.of("MW26FWCT101")).exclude(List.of("MW26FWCT102"));
+        java.util.function.Function<Rows, SearchState> after = r -> ((SearchAnswer.Turn) r.state()).result().state();
+        assertThat(after.apply(run(s, "not this one", "exclude", "MW26FWCT101,MW26FWCT104")).excluded()).containsExactly("MW26FWCT102", "MW26FWCT101");
+        assertThat(after.apply(run(s, "show MW26FWCT102 again")).excluded()).isEmpty();
+        assertThat(after.apply(run(s, "not MW26FWCT102")).excluded()).containsExactly("MW26FWCT102");
+        assertThat(new com.shop.ai.search.Said("show sold out ones too").soldOut()).isTrue();
+        assertThat(new com.shop.ai.search.Said("something nicer").soldOut()).isFalse();
     }
 
     @Test

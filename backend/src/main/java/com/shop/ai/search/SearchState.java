@@ -45,7 +45,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         boolean alwaysMust() { return this == MAX_PRICE || this == PRICE_BELOW; }
 
         /** 값이 하나뿐인 종류 */
-        boolean single() { return this != CATEGORY && this != COLOR && this != SIZE && this != MATERIAL; }
+        public boolean single() { return this != CATEGORY && this != COLOR && this != SIZE && this != MATERIAL; }
     }
 
     /** @param must 필수면 true. 선호(false)만 서버가 풀 수 있다 */
@@ -80,7 +80,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         if (values.isEmpty() || values.size() > (kind.single() ? 1 : MAX_VALUES)) throw new IllegalArgumentException("조건 값의 수");
         List<Condition> next = new ArrayList<>(conditions);
         next.removeIf(c -> c.kind == kind || kind.alwaysMust() && c.kind.alwaysMust());
-        if (kind == Kind.CATEGORY && has(Kind.CATEGORY) && !tops(values).equals(tops(values(Kind.CATEGORY)))) next.removeIf(c -> c.kind == Kind.SIZE);
+        if (kind == Kind.CATEGORY && has(Kind.CATEGORY) && !tops(values(Kind.CATEGORY)).containsAll(tops(values))) next.removeIf(c -> c.kind == Kind.SIZE);
         new LinkedHashSet<>(values).forEach(v -> next.add(new Condition(kind, v, must)));
         SearchState s = new SearchState(next, shown, last, excluded, sort);
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE) != null ? s.price(Kind.MAX_PRICE) : s.price(Kind.PRICE_BELOW);
@@ -90,6 +90,23 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         }
         return s;
     }
+
+    /** 그 종류가 필수로 정해져 있는가. 예산은 "이하"와 "미만"을 함께 본다 */
+    public boolean required(Kind k) { return conditions.stream().anyMatch(c -> c.must && (c.kind == k || k.alwaysMust() && c.kind.alwaysMust())); }
+
+    /** 새 값이 지금 값을 좁히기만 하는가. 좁히는 것은 고객의 필수 조건을 어기지 않는다 */
+    public boolean narrows(Kind k, Collection<String> values) {
+        List<String> now = values(k);
+        return switch (k) {
+            case MAX_PRICE, PRICE_BELOW -> values.stream().allMatch(v -> over(k, v) <= conditions.stream().filter(c -> c.kind.alwaysMust()).mapToLong(c -> over(c.kind, c.value)).min().orElse(Long.MAX_VALUE));
+            case MIN_PRICE -> values.stream().allMatch(v -> now.stream().allMatch(n -> Long.parseLong(v) >= Long.parseLong(n)));
+            case CATEGORY -> values.stream().allMatch(v -> now.stream().anyMatch(n -> v.equals(n) || v.startsWith(n + "/")));
+            default -> now.containsAll(values);
+        };
+    }
+
+    /** 살 수 없게 되는 첫 금액 */
+    private static long over(Kind k, String won) { return Long.parseLong(won) + (k == Kind.MAX_PRICE ? 1 : 0); }
 
     private static Set<String> tops(Collection<String> paths) {
         Set<String> out = new LinkedHashSet<>();

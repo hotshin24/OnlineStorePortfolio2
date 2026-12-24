@@ -29,6 +29,7 @@ class SearchStateTest {
         assertThat(S.set(Kind.MIN_PRICE, List.of("400000"), true).has(Kind.MAX_PRICE)).as("뒤집힌 범위는 새로 말한 쪽").isFalse();
         assertThat(S.set(Kind.CATEGORY, List.of("SHOES"), true).has(Kind.SIZE)).isFalse();
         assertThat(S.set(Kind.CATEGORY, List.of("TOP/SHIRT"), true).values(Kind.SIZE)).containsExactly("M");
+        assertThat(S.set(Kind.CATEGORY, List.of("TOP", "BAG"), true).set(Kind.SIZE, List.of("M"), true).set(Kind.CATEGORY, List.of("TOP"), true).values(Kind.SIZE)).as("좁히면 사이즈가 남는다").containsExactly("M");
         for (Runnable bad : List.<Runnable>of(() -> S.set(Kind.COLOR, List.of("검정"), true), () -> S.set(Kind.GENDER, List.of("MALE", "FEMALE"), true), () -> S.set(Kind.SIZE, List.of("S", "M", "L", "XL"), true), () -> S.set(Kind.MAX_PRICE, List.of("1e9"), true)))
             assertThatThrownBy(bad::run).isInstanceOf(IllegalArgumentException.class);
     }
