@@ -299,5 +299,8 @@ class FindToolsTest {
             assertThat(kept.contains("XS")).as(tool).isEqualTo(tool.equals("stock_search"));
             assertThat(kept.contains("51.5")).as(tool).isEqualTo(tool.equals("stock_search"));
         }
+        Rows found = run(SearchState.EMPTY, "coat in size M", "sizes", "M");   // 찾은 줄의 사이즈는 고객이 말한 것만 담긴다
+        assertThat(found.rows().getFirst().get("sizesInStock").toString()).contains("M");
+        assertThat(AiAnswerReader.usedRows(raw.replace("measurements", "sizesInStock"), Map.of("r1", outcome(found))).toString()).contains("styleNo").doesNotContain("sizesInStock");
     }
 }

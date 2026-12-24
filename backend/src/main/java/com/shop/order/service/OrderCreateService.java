@@ -11,7 +11,6 @@ import com.shop.common.web.SalesChannel;
 import com.shop.inventory.service.StockCommitmentService;
 import com.shop.member.domain.OrderMemberSnapshot;
 import com.shop.member.service.MemberOrderSupport;
-import com.shop.member.service.Normalize;
 import com.shop.order.OrderPolicy;
 import com.shop.order.domain.*;
 import com.shop.order.mapper.OrderMapper;
@@ -492,14 +491,15 @@ public class OrderCreateService {
                 req.makeDefaultAddress());
     }
 
+    /**
+     * 같은 키로 다른 상품이나 금액을 보냈는지만 본다. 주문과 함께 10년 남으므로 배송지와 연락처는 넣지 않는다 (OC-81 A, 구현 IM-1110).
+     * 그래서 같은 키로 배송지만 바꿔 보내면 기존 주문을 돌려준다. 고객 화면은 배송지가 바뀌면 새 키를 만든다
+     */
     static byte[] contentHash(OrderCreateRequest req) {
-        StringBuilder sb = new StringBuilder("v1");
+        StringBuilder sb = new StringBuilder("v2");
         req.items().stream().sorted(Comparator.comparing(OrderCreateRequest.Line::skuId))
                 .forEach(l -> sb.append('|').append(l.skuId()).append(':').append(l.qty()));
         sb.append("|coupon:|point:0|deposit:0|pay:").append(req.expectedPaymentAmt()).append("|path:").append(req.orderEntryPath());
-        OrderCreateRequest.Address ad = req.address();
-        sb.append("|addr:").append(ad.postalCode()).append(':').append(ad.roadAddr()).append(':').append(ad.detailAddress())
-                .append(':').append(ad.recipientNm()).append(':').append(Normalize.phone(ad.recipientPhone()));
         return Hasher.sha256(sb.toString());
     }
 
