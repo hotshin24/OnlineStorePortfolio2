@@ -4,6 +4,7 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiTool.Call;
 import com.shop.ai.tool.AiTool.Rows;
 import com.shop.batch.admin.BatchAdminService;
+import com.shop.batch.admin.BatchViews.RunPage;
 import com.shop.batch.admin.BatchViews.RunView;
 import com.shop.common.code.CodeCache;
 import com.shop.inventory.mapper.ReconMapper;
@@ -22,11 +23,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +60,30 @@ class BatchToolsTest {
                 .run(new Call(new AiSubject.Admin(1, 1), Map.of("runId", 15), null, null));
     }
 
+    /** 실행 이력 도구. runs의 순서대로 돌려준다 */
+    private static Rows history(Map<String, Object> args, RunView... runs) {
+        BatchAdminService batches = mock(BatchAdminService.class);
+        when(batches.runsWithResult(any(), any(), any(), any(), any(), any(), any(), anyBoolean())).thenAnswer(i -> {
+            assertThat(i.<Collection<String>>getArgument(6)).isEqualTo(BatchTools.CHECK_JOBS);
+            Object s = args.get("status");
+            assertThat(i.<Object>getArgument(1)).isEqualTo(s == null ? null : s.equals("PROBLEM") ? Set.of("PARTIALLY_FAILED", "FAILED", "ABORTED") : Set.of(s));
+            assertThat(i.<Boolean>getArgument(7)).isEqualTo(args.containsKey("checksOnly"));
+            return new RunPage(1, 20, runs.length, List.of(runs));
+        });
+        CodeCache codes = mock(CodeCache.class);
+        return new BatchTools(batches, mock(StockExceptionService.class), AiCatalog.guides(), codes, Clock.systemDefaultZone()).all().get(1).query()
+                .run(new Call(new AiSubject.Admin(1, 1), args, null, null));
+    }
+
+    private static RunView view(String job, String status, String json) {
+        RunView r = new RunView();
+        r.batchRunId = 15L;
+        r.jobCd = job;
+        r.batchRunStatusCd = status;
+        r.resultSummaryJson = json;
+        return r;
+    }
+
     private static String note(Rows r) { return r.conditions().get("note").toString(); }
 
     @Test
@@ -80,8 +109,8 @@ class BatchToolsTest {
     @DisplayName("실패하거나 도는 중이라 일부 규칙만 돌았으면 돌지 않은 수를 알리고 통과라고 하지 않는다. 결과가 아예 없어도 같다")
     void notRun() {
         int all = InventoryReconService.RULES.size();
-        assertThat(note(run("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"))).contains("규칙 " + all + "개 가운데 " + (all - 2) + "개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.");
-        assertThat(note(run("INV_RECON", "RUNNING", null))).contains("아직 도는 중", all + "개는 이 실행에서 돌지 않았다");
+        assertThat(note(run("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"))).contains("규칙 " + all + "개 가운데 " + (all - 2) + "개는 이 실행에서 확인하지 못했다. 통과한 것이 아니다.");
+        assertThat(note(run("INV_RECON", "RUNNING", null))).contains("아직 도는 중", all + "개는 이 실행에서 확인하지 못했다");
         assertThat(note(run("INV_RECON", "SUCCEEDED", "{" + checks(InventoryReconService.RULES) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다. 재고 대사 3종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
         assertThat(note(run("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다.");
     }
@@ -94,6 +123,34 @@ class BatchToolsTest {
         InventoryReconService service = new InventoryReconService(null, null, null, mock(ReconMapper.class), null, null, null, mock(PlatformTransactionManager.class));
         List<?> specs = (List<?>) ReflectionTestUtils.getField(service, "specs");
         assertThat(specs).extracting(x -> (Object) ReflectionTestUtils.invokeMethod(x, "typeCd")).containsExactlyInAnyOrderElementsOf(BatchTools.RECON_TYPES);
+    }
+
+    @Test
+    @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업, 건너뛴 실행, 도는 실행은 비운다 (STB-61, IM-1092)")
+    void historyShowsViolations() {
+        int all = InventoryReconService.RULES.size();
+        Rows r = history(Map.of(), view("INV_RECON", "SUCCEEDED", "{" + checks(InventoryReconService.RULES) + ", " + RECONS + "}"),
+                view("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"),
+                view("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"),
+                view("INV_RECON", "SKIPPED", null), view("INV_RECON", "RUNNING", null), view("PRD_PRICE_APPLY", "SUCCEEDED", null));
+        assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + 3), "null/null", "null/null", "null/null");
+        assertThat(note(r)).contains("검사를 통과했다는 뜻이 아니다");
+        assertThat(history(Map.of("checksOnly", "Y")).conditions()).containsEntry("checksOnly", "매일 검증과 재고 대사만");
+        assertThat(history(Map.of("status", "PROBLEM")).conditions()).containsEntry("status", "일부 실패, 실패, 중단");
+        assertThat(history(Map.of("status", "FAILED")).rows()).isEmpty();
+        assertThat(BatchTools.CHECK_JOBS).containsExactlyInAnyOrder("ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "DLV_DAILY_CHECK", "INV_RECON", "MBR_WITHDRAWAL_BATCH", "PRD_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
+    }
+
+    @Test
+    @DisplayName("끝까지 확인했는지는 무결성 관제와 같은 판정을 쓴다: 상태가 미검증이거나, 읽지 못한 구간이 있거나, 위반 수가 없으면 확인하지 못한 것이다")
+    void sameJudgementAsIntegrity() {
+        String some = "{\"checks\": [{\"rule\": \"REMOTE_AREA_FEE\", \"violations\": 0}, {\"rule\": \"A\", \"status\": \"PASSED\", \"violations\": 0}, {\"rule\": \"B\", \"status\": \"VIOLATED\", \"violations\": 2},"
+                + " {\"rule\": \"C\", \"status\": \"UNVERIFIED\"}, {\"rule\": \"D\", \"violations\": 0, \"rowsSeen\": 5, \"rowsTotal\": 9}, {\"rule\": \"E\", \"violations\": 0, \"failedSlices\": \"2\"}]}";
+        Rows r = run("ORD_DAILY_CHECK", "SUCCEEDED", some);
+        assertThat(r.summary()).containsEntry("checkedRuleCnt", 3);
+        assertThat(r.rows()).extracting(x -> x.get("ruleCd") + "=" + x.get("count")).containsExactly("B=2");
+        int expected = OrderDailyCheckService.RULES.size();
+        assertThat(note(r)).contains("규칙 " + expected + "개 가운데 " + (expected - 1) + "개는 이 실행에서 확인하지 못했다");
     }
 
     @Test
