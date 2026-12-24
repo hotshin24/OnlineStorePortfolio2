@@ -57,6 +57,8 @@ public class AccidentRow extends Audited {
     public static class BoxLine extends Audited {
         public long waybillId;
         public long requestItemId;
+        /** 주문 상품, 사은품 등. 사은품은 이름이 없다(사은품 표가 아직 없다) */
+        public String targetTypeCd;
         public String orderNo;
         public String itemNm;
         public String colorNm;

@@ -209,7 +209,10 @@ class AccidentAndBasisTest {
             assertThat(queries.list(k, new AccidentQueryService.Search("561234567801", "CJ", "RECEIVED", "DELAY", 7L, true, true, 3, 1, 20), List.of(1L)).items()).isEmpty();
             assertThat(queries.list(k, new AccidentQueryService.Search(null, null, null, null, null, false, false, null, null, null), List.of()).totalCnt()).isZero();
         }
-        assertThat(queries.box(SHIPMENT, 1).lines()).allSatisfy(l -> assertThat(l.itemNm).isNotNull());
+        assertThat(queries.box(SHIPMENT, 1).lines()).isNotEmpty().allSatisfy(l -> {
+            assertThat(l.orderNo).isNotNull();
+            if (!l.targetTypeCd.equals("ORDER_FREEBIE")) assertThat(l.itemNm).isNotNull();
+        });
     }
 
     // ---------------------------------------------------------------- 운임표

@@ -122,7 +122,7 @@ class PickupFlowTest {
         // 시험마다 같은 상품을 다시 사므로 재고를 넉넉히 두고 재판매 의심 보류를 끈다
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 500, SOLD_OUT_AT = NULL WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET DAILY_LIMIT_QTY = NULL, PER_MEMBER_TOTAL_LIMIT_QTY = NULL, PER_ORDER_LIMIT_QTY = NULL");
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999', ATTR5_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '1' WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'RETURN_PICKUP'");   // DC-272 A. V57이 합쳐지기 전이라 시험에서 넣는다
         codes.reload();
     }
@@ -192,6 +192,11 @@ class PickupFlowTest {
         clock.set(DAY8);
         long id = admin(() -> requests.create(claimNo, null, "경비실에 맡겨 주세요"));
         return new Made(claimNo, orderNo, id, num("SELECT PICKUP_REQUEST_ITEM_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ID = ?", id));
+    }
+
+    /** 한 번에 신청한 것으로 만든다 */
+    private void sameGroup(Made a, Made b) {
+        jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.claimNo(), b.claimNo());
     }
 
     private static String key() { return UUID.randomUUID().toString(); }
@@ -510,7 +515,7 @@ class PickupFlowTest {
         Made a = made(1), b = made(2);
         List<Box> one = List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 2))));
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(a.requestId(), b.requestId()), one));
-        jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.claimNo(), b.claimNo());
+        sameGroup(a, b);
         Booking first = admin(() -> bookings.book(List.of(b.requestId(), a.requestId()), one));
         fails(ErrorCode.PICKUP_NOT_DECIDED, () -> requests.cancel(a.requestId(), "하나만 철회", ver(request(a))));
         admin(() -> bookings.cancelBooking(first.pickupId(), "방문일 변경"));
@@ -670,6 +675,7 @@ class PickupFlowTest {
     void retentionOfMergedPickup() throws Exception {
         for (boolean together : new boolean[]{false, true}) {
             Made a = made(1), b = made(1);
+            sameGroup(a, b);
             Booking k = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("MEDIUM", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1))))));
             java.time.LocalDate early = java.time.LocalDate.of(2026, 12, 12), late = java.time.LocalDate.of(2026, 12, 15);
             if (together) {
