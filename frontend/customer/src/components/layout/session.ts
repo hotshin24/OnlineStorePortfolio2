@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { clearAiStorage } from "@/lib/aiRun";
 import { channelFromUserAgent } from "@/lib/channel";
 
 // 회원 로그인 상태 (구현 IM-382 A): 앱을 열 때 재발급 API를 한 번 불러 성공하면 로그인.
@@ -43,6 +44,8 @@ async function refresh(retry: boolean): Promise<void> {
       await new Promise((r) => setTimeout(r, 1500));
       return refresh(false);
     }
+    // 로그인이 저절로 풀림(기한, 다른 기기에서 로그아웃): 같은 탭의 다음 사람에게 앞 사람의 질문이 이어지지 않게 지운다. 서버 오류(5xx)면 아직 모르므로 둔다
+    if (res.status < 500) clearAiStorage();
   } catch {
     // 백엔드가 꺼져 있으면 로그인하지 않은 것으로 본다
   }
@@ -74,6 +77,7 @@ export function signedIn(
   identityReverificationRequired: boolean,
 ): void {
   started = true;
+  clearAiStorage();   // 앞에 누가 썼든 새로 로그인하면 도우미는 빈 화면에서 시작한다
   set({ status: "signedIn", accessToken, identityReverificationRequired });
 }
 
