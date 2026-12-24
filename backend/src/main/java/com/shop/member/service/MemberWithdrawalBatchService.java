@@ -61,12 +61,15 @@ public class MemberWithdrawalBatchService {
     private final com.shop.ai.run.AiMemberSupport ai;
     private final com.shop.member.mapper.ConsentMapper consents;
 
+    private final com.shop.member.sanction.SanctionService sanctions;
+
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
-                                        com.shop.member.mapper.ConsentMapper consents) {
+                                        com.shop.member.mapper.ConsentMapper consents, com.shop.member.sanction.SanctionService sanctions) {
+        this.sanctions = sanctions;
         this.consents = consents;
         this.ai = ai;
         this.runner = runner;
@@ -150,6 +153,7 @@ public class MemberWithdrawalBatchService {
         history.record(MemberAccountService.MEMBER, memberId, MemberAccountService.STATUS, "WITHDRAWAL_PENDING", "WITHDRAWN", "탈퇴 확정 배치", now);
         archiveContact(memberId, contact, now);
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
+        sanctions.forget(memberId);   // 제재 행은 남기고 자유롭게 적은 칸만 비움 (C-245 A)
         mapper.deleteDetail(memberId);
         consents.closeOnWithdrawal(memberId, new Write());   // 동의 행은 증빙만 남김: 현재 표시·안내 일시·요청 IP를 비움 (C-200 A, STB-70)
         addresses.deleteAll(memberId);   // 배송지 주소록은 상세 행(기본 배송지 FK)을 지운 뒤 모두 지움 (28-4, C-189 B, 1차 C-311 A)
