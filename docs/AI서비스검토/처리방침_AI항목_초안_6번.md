@@ -18,7 +18,23 @@
 >
 > Our staff also use AI tools to run the shop, for example to check late deliveries and failed payments. These tools send order numbers and payment numbers to the same provider. They are not names or contact details, but we can link them to your account. We do not add your name, contact details, address or member number.
 >
-> We keep your questions and our answers encrypted for 30 days and then delete them. Encrypted backup records are removed within a further 30 days.
+> We keep your questions and our answers encrypted for 30 days and then delete them. If you delete your account, we delete them when the deletion is completed, even if 30 days have not passed.
+>
+> We keep a record of when you used the assistant, without your questions or our answers, for 12 months. `[아래 보관 방법에 따라 한 구절을 더함]` When you delete your account, we remove the link between that record and you.
+
+**보관 방법은 사용자가 정한다 (1번이 물음, 9번이 찾음).** 지금은 도구 기록(찾은 조건, 답의 표에 쓴 값)이 회원과 이어진 채 12개월 남는다.
+
+| 안 | 문안에 더할 것 |
+|---|---|
+| 30일에 함께 비움 | 없음 |
+| 일부 칸만 저장하지 않음 | "including the products it looked up" |
+| 그대로 둠 | "This record includes the conditions used for the search, such as gender, size and budget." 도우미 서랍의 안내에도 한 문장 |
+
+**뺀 문장:** 백업이 30일 안에 지워진다는 말. 확인된 것은 DB 변경 기록(binlog) 설정까지이고, 백업 파일을 지우는 코드는 없다 [확인 필요].
+
+**쓰지 않는 말:** "탈퇴하면 AI 기록을 모두 지운다"(관리자 답에 든 주문번호는 남음), "익명으로 바꾼다"(회원 연결을 끊는 것까지만 확인), "우리가 지우면 업체도 지운다"(업체에 삭제를 요청하는 코드가 없음).
+
+처리방침의 보관 기간 표에도 두 줄을 더한다: 도우미의 질문과 답 30일, 도우미 이용 기록 12개월.
 
 **(2) "Transfer of your information outside Korea" 절에 더할 표**
 
@@ -59,9 +75,20 @@
 
 | 고객 도우미는 주문번호를 보내지 않음. 관리자 도우미는 주문번호(공급 기한, 결제 예외)와 결제번호(결제 예외)를 보냄 | `OperationsTools`의 `supply_deadlines`, `payment_exceptions` (5번이 찾고 1번이 문장을 정함) |
 
-**확정하지 않음:** 5번이 24일 22:55쯤 실제로 나가는 요청을 잡아 본다. 그 결과가 오기 전에는 위 문장을 확정으로 쓰지 않는다.
+**나가는 요청을 잡아 본 결과 (5번, 24일 밤, `main` b7996a9b, 실제 DB, 받는 쪽만 가짜 서버. 실제 업체로는 보내지 않음)**
 
-코드를 읽은 것이고, 실제 업체로 나가는 요청을 잡아 본 것은 아니다. 첫 유료 시험 때 5번이나 7번이 확인하면 좋다.
+| 본 것 | 결과 |
+|---|---|
+| 고객 도우미에 저장된 이름, 회원번호, 주소, 주문번호가 나가는가 | 0건. 문안과 맞음 |
+| 고객이 질문에 직접 쓴 이름과 이메일 | 나가고, 같은 대화의 다음 질문에도 다시 나감. 문안과 맞음 |
+| 고객이 쓴 전화번호와 카드번호 | 저장하기 전에 거절되어 나가지 않음 |
+| 관리자 도우미의 주문번호 | 나감. 문안과 맞음 |
+| 관리자 도우미의 결제번호 | 시험 자료가 없어 나가는 것을 보지 못함. 코드로만 확인 |
+| 관리자가 질문에 쓴 고객 전화번호 | **나감.** 막을지는 1번이 정하는 중. 막기 전에 문안을 쓰면 아래 문장을 더해야 한다 |
+| 사진 | 1024px로 줄고 위치 정보가 지워져 나감 |
+| 실행 번호, 대화 번호, `metadata` | 보내지 않음 |
+
+막지 않을 때 "Our staff also use AI tools" 문단 끝에 더할 문장: "If our staff type a customer's details into these tools, those details are sent as well." 이때는 "We do not add your name, contact details…"가 우리가 붙이는 것만 가리킨다는 뜻이 분명해야 한다.
 
 **확인되지 않아 적지 않은 것**
 - 처리하는 나라의 정확한 이름. 업체는 지역까지만 밝힌다. 나라를 "United States" 하나로 적으려면 `inference_geo: "us"`를 켜야 한다(지금 코드는 주지 않음).
