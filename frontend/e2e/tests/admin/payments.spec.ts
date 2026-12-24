@@ -44,6 +44,8 @@ test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상�
 test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으로 끝냄", async ({ page, browserName }) => {
   await page.goto("/payment-exceptions");
   await expect(page.getByRole("navigation", { name: "결제 메뉴" }).getByRole("link", { name: /예외 처리함/ })).toBeVisible();
+  // 표가 채워진 뒤(행 또는 "없습니다" 줄) 센다: 읽기 전에 세면 0이라 "이미 처리됨"으로 조용히 건너뜀 (CI 50836622500 WebKit)
+  await expect(page.getByRole("region", { name: "취소 행" }).locator("tbody tr").first()).toBeVisible();
   const memo = "화면 테스트 처리";
   if (browserName === "chromium") {
     const row = page.getByRole("region", { name: "결제 행" }).getByRole("row", { name: /조회 한도 초과/ }).first();
