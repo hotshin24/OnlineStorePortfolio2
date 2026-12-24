@@ -20,6 +20,7 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 | `RESTART` | 주문·결제·AI가 진행 중일 때 `kill -9` | F6 |
 | `RESTART_TOOL` | AI 도구가 DB를 조회하는 중에 `kill -9` 한 번, 약 8분 | F6 |
 | `AI_FLOOD` | AI 요청 폭주와 주문 | F9 |
+| `METRICS_COST` | 지표 코드를 넣기 전 커밋과 뒤 커밋의 일반 업무. 먼저 `chaos.sh sides ac4139dc ad639413` (약 12분) | 6장 |
 | `OPS_BURDEN` | 관제 화면 0개, 1개, 5개를 연 동안의 일반 업무 (13번 코드가 든 커밋에서만) | 6장 |
 
 | 파일 | 하는 일 |
