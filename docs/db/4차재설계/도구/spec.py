@@ -27,17 +27,17 @@ T('INV_SUPPLY_STOCK', O, q=['IC-601'], add=[
   TS('LAST_COUNTED_AT', '마지막 실사 일시', '실사 대상 고르기 (WC-178 A와 같은 기준)'), RV],
   chk=['`(SHORTAGE_STARTED_AT IS NULL) = (NORMAL_QTY > 0)`'],
   prob=['전체 12개로 기준 미달', '하루 포장재를 차감할 선반을 정할 값이 없다', '리오더 기준만 있고 사는 수량이 없다'])
-T('INV_SUPPLY_LEDGER', O, q=['IC-602'], add=[],
+T('INV_SUPPLY_LEDGER', O, q=['IC-602', 'IC-603'], add=[],
   prob=['창고 처분 작업은 운영자재도 업체 반품·매각할 수 있는데(WC-180 A) 원장 사유는 폐기뿐이다', '창고가 2곳인데 박스를 이천에서 부산으로 옮길 사유가 없다'],
-  chk=['사유 값 추가 후보: 업체 반품, 일괄 매각, 창고 이동 보냄, 창고 이동 받음. 이동은 두 행을 한 트랜잭션에 넣고 키 `TRANSFER:{이동 입고 예정 ID}:{OUT 또는 IN}:{현재고 ID}`'])
-T('INV_SUPPLY_MONTHLY_SNAPSHOT', O, q=['IC-601', 'WC-425'], drop=['MONTH_INBOUND_QTY', 'MONTH_USE_QTY', 'MONTH_DISPOSAL_QTY', 'MONTH_ADJUST_QTY'], add=[
+  chk=['사유 값 추가 후보: 업체 반품, 일괄 매각 (IC-602)', '창고 이동을 두기로 하면 사유 2개(보냄, 받음)를 더하고 두 행을 한 트랜잭션에 넣는다. 키 `TRANSFER:{요청 키}:{OUT 또는 IN}:{현재고 ID}`. 입고 예정은 만들지 않는다. 입고 예정의 창고 이동은 판매 상품만이고 CHECK가 막는다 (IC-358 C, IC-371 A). 선반 이동 기록에도 같은 사유가 필요하다 (IC-603)'])
+T('INV_SUPPLY_MONTHLY_SNAPSHOT', O, q=['IC-601', 'IC-603', 'WC-425'], drop=['MONTH_INBOUND_QTY', 'MONTH_USE_QTY', 'MONTH_DISPOSAL_QTY', 'MONTH_ADJUST_QTY'], add=[
   Q('OPENING_QTY', '월초 수량', '행 하나로 월말 수량을 검산'),
   Q('MONTH_OPENING_STOCK_QTY', '월 기초 재고 입력 수량', '산 것과 처음 넣은 것을 가름', c=''),
   Q('MONTH_PURCHASE_QTY', '월 구매 입고 수량', '구매 원가 대조', c=''),
   Q('MONTH_PACKAGING_USE_QTY', '월 포장재 사용 수량', '운반비로 보냄 (WC-59 A)', c=''),
   Q('MONTH_REPAIR_USE_QTY', '월 수선 사용 수량', '수선비로 보냄 (WC-59 A). 지금은 포장재와 합쳐 있어 계정을 나눌 수 없다', c=''),
   Q('MONTH_DISPOSED_QTY', '월 처분 수량', '폐기·업체 반품·매각', c=''),
-  Q('MONTH_TRANSFER_NET_QTY', '월 창고 이동 순증감 수량', '창고 두 곳의 차이를 설명', c=''),
+  Q('MONTH_TRANSFER_NET_QTY', '월 창고 이동 순증감 수량', '창고 두 곳의 차이를 설명. 원장에 이동 사유를 더할 때만 둔다 (IC-603). 두지 않으면 이 표는 19개가 된다', c=''),
   Q('MONTH_STOCKTAKE_NET_QTY', '월 실사 조정 수량', '잃거나 찾은 수량 (부호 있음)', c=''),
   FK('MONTHLY_CLOSING_ID', '재고 월 마감 식별 번호', 'INV_MONTHLY_CLOSING', '어느 마감에서 만든 값인지, 보관 기산', 'N'),
   TS('CALCULATED_AT', '계산 일시', '마감 수정 뒤 다시 계산했는지', 'N')],
