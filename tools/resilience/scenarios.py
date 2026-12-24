@@ -120,21 +120,31 @@ def orders(cs, ss, n):
     return out
 
 
+def ai_expected(arm, ran):
+    """시작한 실행 [(상태, 사유, 초)]이 그 장애에서 나와야 하는 모습인가"""
+    if not ran: return False
+    if arm == 'normal': return all(s == 'SUCCEEDED' for s, _, _ in ran)
+    if arm == 'slow30': return all(s == 'SUCCEEDED' and 29 <= t < 60 for s, _, t in ran)
+    return all((s, why) == ('FAILED', 'TIMEOUT') and 59 <= t <= 65 for s, why, t in ran)
+
+
 def model_down(w, n=80):
-    """F1·F3 AI 18건이 돌거나 기다리는 동안 주문~결제. 정상 모델, 30초 늦음, 답 없음을 번갈아 3회. 비교는 같은 회의 정상 모델과 한다"""
+    """F1·F3 AI 18건이 돌거나 기다리는 동안 주문~결제. 정상 모델, 30초 늦음, 답 없음을 번갈아 3회. 비교는 같은 회의 정상 모델과 한다.
+    AI 쪽 기대: 정상은 모두 성공. 30초 늦음은 시작한 실행이 30초 뒤 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
     buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); rounds = []; raw = []; arms = [('normal', {}), ('slow30', dict(ttft_ms=30000, sigma=0)), ('silent', dict(fault=dict(hang=1)))]
     orders(buy, ss, 40)                                                                       # 처음 부르는 코드의 몫을 뺀다
-    for i in range(3):
+    for i in range(ROUNDS):
         r = {}
         for name, conf in arms[i % 3:] + arms[:i % 3]:                                         # 순서를 회마다 바꾼다
             ai_on(w, **conf); b = checks.base(); asked = [x[0] for x in together(AI_USERS, lambda j: ask(ai[j]))]; time.sleep(1); busy = one(OPEN_AI); os_ = orders(buy, ss, n); still = one(OPEN_AI)
             until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ends = dict(sql(f"SELECT CONCAT(AI_RUN_STATUS_CD,' ',COALESCE(FAILURE_REASON_CD,'')), COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} GROUP BY 1"))
-            r[name] = dict(ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), aiAccepted=asked.count(202), aiOpenAtStart=busy, aiOpenAtEnd=still, aiEnds=ends, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
+            ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
+            r[name] = dict(ok=sum(o.ok for o in os_), n=n, aiAsExpected=ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran], p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), aiAccepted=asked.count(202), aiOpenAtStart=busy, aiOpenAtEnd=still, aiEnds=ends, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
         rounds.append(r)
     down = [r[a] for r in rounds for a in ('slow30', 'silent')]; ratio = max(r[a]['p95'] / r['normal']['p95'] for r in rounds for a in ('slow30', 'silent'))
     v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=round(ratio, 3), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
-             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
-    ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
+             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
+    ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
     return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'회마다 주문 {n}건 (8명), 정상·30초 지연·무응답', raw)
 
 
