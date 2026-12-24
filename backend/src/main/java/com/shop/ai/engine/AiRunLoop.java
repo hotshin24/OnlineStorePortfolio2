@@ -1,5 +1,6 @@
 package com.shop.ai.engine;
 
+import com.shop.ai.model.AiImage;
 import com.shop.ai.model.AiModelClient;
 import com.shop.ai.model.AiModelClient.Message;
 import com.shop.ai.model.AiModelClient.Reply;
@@ -101,12 +102,15 @@ public class AiRunLoop {
     }
 
     /** @param allowance 이 실행의 몫. 자식 실행에는 부모의 것을 그대로 넘긴다 */
-    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) {
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) { return run(agent, allowance, subject, question, null, canceled, recorder); }
+
+    /** @param image 질문에 붙인 사진, 없으면 null */
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, BooleanSupplier canceled, Recorder recorder) {
         Timing b = agent.timing();
         long end = allowance.deadline(b.total());
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
-        List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
+        List<Message> messages = new ArrayList<>(List.of(Message.user(question, image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
@@ -215,7 +219,8 @@ public class AiRunLoop {
      */
     private static long inputUpper(Agent agent, List<Message> messages, List<AiModelClient.ToolSpec> specs) {
         long bytes = JSON.writeValueAsBytes(List.of(agent.system(), messages, specs, agent.resultSchema() == null ? Map.of() : agent.resultSchema())).length;
-        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum();
+        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum()
+                + messages.stream().filter(m -> m.image() != null).mapToLong(m -> m.image().tokensUpper()).sum();
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */

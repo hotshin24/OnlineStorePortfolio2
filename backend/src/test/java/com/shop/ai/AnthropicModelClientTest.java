@@ -1,5 +1,6 @@
 package com.shop.ai;
 
+import com.shop.ai.model.AiImage;
 import com.shop.ai.model.AiModelClient;
 import com.shop.ai.model.AiModelClient.Message;
 import com.shop.ai.model.AiModelClient.Options;
@@ -80,6 +81,18 @@ class AnthropicModelClientTest {
 
     private static Request request(List<Message> messages, Options o, Map<String, Object> schema, Duration timeout) {
         return new Request("OPS", "claude-haiku-5-5", "너는 도우미다", messages, List.of(new ToolSpec("stock_search", "재고", Map.of("limit", Map.of("type", "integer")), List.of("limit"))), 500, timeout, o, schema);
+    }
+
+    @Test
+    @DisplayName("사진: 다시 그린 JPEG와 글을 한 질문으로 보낸다")
+    void image() throws Exception {
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(30, 40, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+        AiImage photo = AiImage.of(java.util.Base64.getEncoder().encodeToString(png.toByteArray()));
+        client.call(request(List.of(Message.user("이 옷", photo)), Options.DEFAULT, null, Duration.ofSeconds(5)));
+        JsonNode c = bodies.getLast().at("/messages/0/content");
+        assertThat(c.at("/0/type").asString() + " " + c.at("/0/source/media_type").asString() + " " + c.at("/1/text").asString()).isEqualTo("image image/jpeg 이 옷");
+        assertThat(java.util.Base64.getDecoder().decode(c.at("/0/source/data").asString())).isEqualTo(photo.jpeg());
     }
 
     private Reply call() throws InterruptedException { return client.call(request(List.of(Message.user("재고")), Options.DEFAULT, null, Duration.ofSeconds(5))); }

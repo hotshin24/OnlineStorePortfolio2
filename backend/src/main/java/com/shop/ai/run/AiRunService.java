@@ -5,6 +5,7 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.engine.AiRejectedException;
+import com.shop.ai.model.AiImage;
 import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.tool.AiSubject;
@@ -58,7 +59,18 @@ public class AiRunService {
 
     public record Context(String screenCd, String targetNo) {}
 
-    public record Start(String agentCd, String conversationNo, String question, Context context) {}
+    /** @param image 사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다 */
+    public record Start(String agentCd, String conversationNo, String question, Context context, String image) {
+        public Start(String agentCd, String conversationNo, String question, Context context) { this(agentCd, conversationNo, question, context, null); }
+
+        /** 사진이 오류 글이나 기록에 나오지 않게 */
+        @Override public String toString() { return "Start[" + agentCd + "]"; }
+    }
+
+    /** 카드번호, 전화번호, 계좌번호처럼 이어진 숫자 9개부터. 사이의 빈칸과 -는 하나까지 본다. 주문번호는 뺀다 */
+    private static final java.util.regex.Pattern LONG_NUMBER = java.util.regex.Pattern.compile("[0-9](?:[ -]?[0-9]){8,}"), ORDER_NO = java.util.regex.Pattern.compile("\\b20[0-9]{6}-[A-Z0-9]{6}\\b");
+
+    static boolean hasLongNumber(String s) { return LONG_NUMBER.matcher(ORDER_NO.matcher(s).replaceAll("#")).find(); }
 
     public record Accepted(Map<String, Object> run, boolean created) {}
 
@@ -111,7 +123,8 @@ public class AiRunService {
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
-        String question = req.question() == null ? "" : req.question().strip();
+        String text = req.question() == null ? "" : req.question().strip();
+        String question = text.isEmpty() && req.image() != null ? "(photo)" : text;   // 사진만 보낸 질문도 받는다
         if (question.isEmpty() || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
         Context c = req.context() == null ? new Context(null, null) : req.context();
         if (c.screenCd() != null && !c.screenCd().matches("[A-Z0-9_]{1,50}") || c.targetNo() != null && (c.screenCd() == null || !c.targetNo().matches("[A-Za-z0-9~_.-]{1,40}")))
@@ -120,6 +133,17 @@ public class AiRunService {
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
+        if (subject instanceof AiSubject.Member && hasLongNumber(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
+        AiImage image = null;
+        if (req.image() != null) {
+            if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
+            try {
+                image = AiImage.of(req.image());
+            } catch (IllegalArgumentException e) {
+                throw invalid("We couldn't read that photo. Please use a JPEG or PNG under 5 MB.");
+            }
+        }
+        AiImage photo = image;
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -129,7 +153,7 @@ public class AiRunService {
         }
         if (!mine) throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
         try {
-            return tx.execute(s -> insert(subject, channel, key, req, question, c, def));
+            return tx.execute(s -> insert(subject, channel, key, req, question, c, def, photo));
         } catch (AiRejectedException e) {
             if (e.reason() == AiRejectedException.Reason.SHUTTING_DOWN) throw unavailable();
             throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -138,10 +162,11 @@ public class AiRunService {
         }
     }
 
-    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def) {
+    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
         names.lock(List.of("AI_ACCEPT"));
         Long memberId = memberId(subject), adminId = adminId(subject);
         String content = String.join("\n", def.code(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
+        if (photo != null) content += "\n" + java.util.HexFormat.of().formatHex(Hasher.sha256(req.image()));
         Run old = mapper.findByRequestKey(memberId, adminId, key);
         if (old != null) {
             // 본문을 지운 뒤(30일)에는 같은 질문인지 알 수 없어 거절한다
@@ -216,7 +241,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo());
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo(), photo);
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(r, def), true);
     }
