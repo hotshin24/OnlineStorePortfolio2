@@ -251,6 +251,39 @@ class StyleAdminTest {
         assertThat((List<?>) detail.get("history")).hasSizeGreaterThanOrEqualTo(6);
     }
 
+    private static ColorInput colorPeriod(Long colorId, Long rowVersion, String nm, LocalDateTime start, LocalDateTime end) {
+        return new ColorInput(colorId, rowVersion, nm, null, null, start, end, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    private static SkuInput skuPeriod(String size, Long rowVersion, LocalDateTime start, LocalDateTime end) {
+        return new SkuInput(size, rowVersion, null, null, null, start, end, null, null, null, null, null, null, null);
+    }
+
+    private static Basic basicPeriod(LocalDateTime start, LocalDateTime end) {
+        return new Basic("울 카디건", CARDIGAN, "UNISEX", null, null, null, null, MD, start, end, null, null, null, null);
+    }
+
+    @Test
+    @DisplayName("판매 기간 저장 (STB-81): 컬러와 사이즈는 상위 기간 안이어야 하고, 상품 기간은 앞당길 수 있으며 그 뒤 기간을 그대로 두면 다른 칸은 고칠 수 있다")
+    void salePeriodWithinOuter() {
+        Created c = as(MD, () -> styles.create(MD, BRAND, SEASON, basicPeriod(SALE, SALE.plusDays(30))));
+        assertError(() -> as(MD, () -> styles.addColor(MD, c.styleId(), colorPeriod(3L, null, "네이비", SALE.minusDays(1), null))), ErrorCode.STYLE_INPUT_INVALID);
+        assertError(() -> as(MD, () -> styles.addColor(MD, c.styleId(), colorPeriod(3L, null, "네이비", null, SALE.plusDays(31)))), ErrorCode.STYLE_INPUT_INVALID);
+        Saved nv = as(MD, () -> styles.addColor(MD, c.styleId(), colorPeriod(3L, null, "네이비", SALE, SALE.plusDays(20))));
+        // 상품 기간 안이어도 컬러 기간 밖이면 안 된다
+        assertError(() -> as(MD, () -> styles.addSku(MD, nv.id(), skuPeriod("M", null, null, SALE.plusDays(25)))), ErrorCode.STYLE_INPUT_INVALID);
+        Saved m = as(MD, () -> styles.addSku(MD, nv.id(), skuPeriod("M", null, SALE.plusDays(2), SALE.plusDays(15))));
+
+        as(MD, () -> styles.updateBasic(MD, c.styleId(), l(style(c.styleId()).get("ROW_VER")), basicPeriod(SALE, SALE.plusDays(10))));
+        assertThat(style(c.styleId()).get("SALE_END_AT")).isEqualTo(SALE.plusDays(10));
+        Saved named = as(MD, () -> styles.updateColor(MD, nv.id(), colorPeriod(null, nv.rowVer(), "딥 네이비", SALE, SALE.plusDays(20))));
+        Saved sameSku = as(MD, () -> styles.updateSku(MD, m.id(), skuPeriod(null, m.rowVer(), SALE.plusDays(2), SALE.plusDays(15))));
+        // 기간을 바꾸면 그때의 상품 기간으로 다시 본다
+        assertError(() -> as(MD, () -> styles.updateColor(MD, nv.id(), colorPeriod(null, named.rowVer(), "딥 네이비", SALE, SALE.plusDays(19)))), ErrorCode.STYLE_INPUT_INVALID);
+        assertError(() -> as(MD, () -> styles.updateSku(MD, m.id(), skuPeriod(null, sameSku.rowVer(), SALE.plusDays(2), SALE.plusDays(14)))), ErrorCode.STYLE_INPUT_INVALID);
+        as(MD, () -> styles.updateColor(MD, nv.id(), colorPeriod(null, named.rowVer(), "딥 네이비", SALE, SALE.plusDays(9))));
+    }
+
     @Test
     @DisplayName("생성 검증: 발급 마감 시즌 409, 중지 브랜드·중분류·중지 컬러 400, 같은 컬러 두 번 409")
     void validation() {
