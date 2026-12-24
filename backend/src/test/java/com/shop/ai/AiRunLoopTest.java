@@ -3,10 +3,13 @@ package com.shop.ai;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.ai.engine.AiCallPermits;
 import com.shop.ai.engine.AiEngineLimits;
+import com.shop.ai.engine.AiRunAllowance;
+import com.shop.ai.engine.AiRunAllowance.Caps;
+import com.shop.ai.engine.AiRunAllowance.Prices;
 import com.shop.ai.engine.AiRunExecutor;
 import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.engine.AiRunLoop.Agent;
-import com.shop.ai.engine.AiRunLoop.Budget;
+import com.shop.ai.engine.AiRunLoop.Timing;
 import com.shop.ai.engine.AiRunLoop.End;
 import com.shop.ai.engine.AiRunLoop.Failure;
 import com.shop.ai.engine.AiRunLoop.Result;
@@ -14,6 +17,7 @@ import com.shop.ai.model.AiModelClient.Message;
 import com.shop.ai.model.AiModelClient.Reply;
 import com.shop.ai.model.AiModelClient.Stop;
 import com.shop.ai.model.AiModelClient.ToolCall;
+import com.shop.ai.model.AiModelException;
 import com.shop.ai.model.AiModelException.Kind;
 import com.shop.ai.model.FakeAiModelClient;
 import com.shop.ai.tool.AiSubject;
@@ -32,6 +36,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +61,7 @@ class AiRunLoopTest {
         @Override protected void doRollback(DefaultTransactionStatus s) {}
     }
 
-    private final AiEngineLimits limits = new AiEngineLimits(4, 4, 4, 2, Duration.ofMillis(300), Duration.ofSeconds(5), false);
+    private final AiEngineLimits limits = new AiEngineLimits(new AiEngineLimits.Lane(4, 4), new AiEngineLimits.Lane(1, 1), 4, 2, Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofSeconds(5), false);
     private final AiCallPermits permits = new AiCallPermits(limits, new NoTx());
     private final AiRunExecutor executor = new AiRunExecutor(limits);
     private final AdminAuthorization authz = Mockito.mock(AdminAuthorization.class);
@@ -70,9 +75,10 @@ class AiRunLoopTest {
     private final Map<Integer, Integer> toolOf = new java.util.HashMap<>();
     private final AiRunLoop.Recorder recorder = new AiRunLoop.Recorder() {
         @Override public void modelStarted(int seq, int attempt) { order.add("M" + seq + "+"); }
-        @Override public void modelEnded(int seq, int attempt, com.shop.ai.model.AiModelClient.Usage u, Kind error, String id) {
+        @Override public void modelEnded(int seq, int attempt, AiRunAllowance.Charge c, Kind error, String id) {
             order.add("M" + seq + "-");
             modelLog.add(seq + "/" + attempt + (error == null ? "" : " " + error));
+            charges.add(c);
         }
         @Override public void toolStarted(int seq, int modelSeq, String callId, String tool) {
             order.add("T" + seq + "+" + tool);
@@ -96,14 +102,27 @@ class AiRunLoopTest {
     @AfterEach
     void close() { executor.close(); }
 
-    private static Budget budget(int models, int tools, int retries) {
-        return new Budget(models, tools, retries, Duration.ofMillis(5), Duration.ofSeconds(1), Duration.ofSeconds(5), 500);
-    }
+    /** 시험 한 번의 상한과 시간. 토큰·비용은 넉넉하게 */
+    private record Budget(Caps caps, Timing timing) {}
+
+    private static final Prices PRICES = new Prices(new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.3"), new BigDecimal("3.75"));
+
+    private static Caps caps(int models, int tools) { return new Caps(models, tools, 90_000, 8_000, 90_000, 500, new BigDecimal("1"), PRICES); }
+
+    private static Timing timing(int retries, long totalMs) { return new Timing(retries, Duration.ofMillis(5), Duration.ofMillis(6), Duration.ofSeconds(9), Duration.ofMillis(totalMs)); }
+
+    private static Budget budget(int models, int tools, int retries) { return new Budget(caps(models, tools), timing(retries, 5000)); }
+
+    private final List<AiRunAllowance.Charge> charges = new ArrayList<>();
+    private AiRunAllowance used;
 
     private Result ask(Budget b) { return ask(b, () -> false); }
 
-    private Result ask(Budget b, java.util.function.BooleanSupplier canceled) {
-        return ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b), ME, "재고 보여줘", canceled, recorder));
+    private Result ask(Budget b, java.util.function.BooleanSupplier canceled) { return ask(loop, b, canceled, recorder); }
+
+    private Result ask(AiRunLoop on, Budget b, java.util.function.BooleanSupplier canceled, AiRunLoop.Recorder to) {
+        used = new AiRunAllowance(b.caps());
+        return ActorContext.callAs(ME.actor(), () -> on.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b.timing()), used, ME, "재고 보여줘", canceled, to));
     }
 
     private void allow(List<Long> warehouses) {
@@ -218,7 +237,7 @@ class AiRunLoopTest {
         assertThat(asked).isEmpty();
         assertThat(model.requests()).hasSize(1);
         model.then(A, r -> { Thread.sleep(80); return new Reply(null, List.of(call("c", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
-        assertThat(ask(new Budget(5, 5, 0, Duration.ofMillis(1), Duration.ofSeconds(1), Duration.ofMillis(60), 500)).failure()).isEqualTo(Failure.TIMEOUT);
+        assertThat(ask(new Budget(caps(5, 5), timing(0, 60))).failure()).isEqualTo(Failure.TIMEOUT);
         model.thenText(A, " ");
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.BAD_REPLY);
         assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
@@ -240,10 +259,9 @@ class AiRunLoopTest {
     @Test
     @DisplayName("모델 허가가 비지 않으면 남은 시간까지만 기다리고 시간 초과로 끝난다. 기다린 만큼 호출 제한 시간이 준다")
     void waitingForModelCountsAgainstTheRun() throws Exception {
-        AiCallPermits one = new AiCallPermits(new AiEngineLimits(4, 4, 1, 2, Duration.ofMillis(300), Duration.ofSeconds(5), false), new NoTx());
+        AiCallPermits one = new AiCallPermits(new AiEngineLimits(new AiEngineLimits.Lane(4, 4), new AiEngineLimits.Lane(1, 1), 1, 2, Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofSeconds(5), false), new NoTx());
         AiRunLoop tight = new AiRunLoop(model, one, new AiToolGate(one, authz, s -> true), executor);
-        java.util.function.Function<Long, Result> go = ms -> ActorContext.callAs(ME.actor(), () -> tight.run(new Agent(A, "fake", "도우미", List.of(stock),
-                new Budget(5, 5, 0, Duration.ofMillis(5), Duration.ofSeconds(9), Duration.ofMillis(ms), 500)), ME, "질문", () -> false, recorder));
+        java.util.function.Function<Long, Result> go = ms -> ask(tight, new Budget(caps(5, 5), timing(0, ms)), () -> false, recorder);
         var held = new java.util.concurrent.CountDownLatch(1);
         var free = new java.util.concurrent.CountDownLatch(1);
         Thread other = Thread.ofVirtual().start(() -> {
@@ -292,7 +310,7 @@ class AiRunLoopTest {
         var broken = new AiRunLoop.Recorder() {
             @Override public void modelStarted(int seq, int attempt) { throw new IllegalStateException("저장 실패"); }
         };
-        Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(stock), budget(5, 5, 0)), ME, "질문", () -> false, broken));
+        Result r = ask(loop, budget(5, 5, 0), () -> false, broken);
         assertThat(r.failure()).isEqualTo(Failure.INTERNAL);
         assertThat(model.requests()).hasSize(before);
     }
@@ -321,5 +339,85 @@ class AiRunLoopTest {
         Thread.ofVirtual().start(() -> result.set(ask(budget(5, 5, 0)))).join(2000);
         assertThat(result.get().failure()).isEqualTo(Failure.SERVER_STOPPED);
         assertThat(asked).isEmpty();
+    }
+
+    @Test
+    @DisplayName("다시 부르는 것은 속도 제한·과부하·연결 끊김뿐이다. 시간 초과와 서버 오류는 요금이 두 번 나갈 수 있어 한 번에 끝난다")
+    void onlySafeErrorsAreRetried() {
+        for (Kind k : Kind.values()) {
+            modelLog.clear();
+            model.thenError(A, k).thenText(A, "답");
+            boolean again = k == Kind.RATE_LIMIT || k == Kind.OVERLOADED || k == Kind.CONNECTION;
+            assertThat(ask(budget(5, 5, 1)).end()).as(k.name()).isEqualTo(again ? End.SUCCEEDED : End.FAILED);
+            assertThat(modelLog).as(k.name()).hasSize(again ? 2 : 1);
+            if (!again) ask(budget(5, 5, 0));   // 남은 답을 비운다
+        }
+    }
+
+    @Test
+    @DisplayName("업체가 기다리라고 한 시간이 남은 시간보다 길면 기다리지 않고 끝난다. 짧으면 그만큼 기다린다")
+    void retryAfter() {
+        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofSeconds(60)); });
+        long t = System.nanoTime();
+        assertThat(ask(budget(5, 5, 1)).failure()).isEqualTo(Failure.MODEL_ERROR);
+        assertThat(Duration.ofNanos(System.nanoTime() - t)).isLessThan(Duration.ofSeconds(1));
+        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofMillis(200)); }).thenText(A, "답");
+        t = System.nanoTime();
+        assertThat(ask(budget(5, 5, 1)).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(Duration.ofNanos(System.nanoTime() - t)).isGreaterThan(Duration.ofMillis(190));
+    }
+
+    @Test
+    @DisplayName("정산: 답을 받으면 실제 비용, 속도 제한은 0, 시간 초과는 그 호출의 최대 비용을 추정으로 남긴다")
+    void charges() {
+        model.thenError(A, Kind.RATE_LIMIT).thenText(A, "답");
+        ask(budget(5, 5, 1));
+        assertThat(charges).extracting(c -> c.confirmed()).containsExactly(true, true);
+        assertThat(charges.get(0).cost()).isEqualByComparingTo("0");
+        assertThat(charges.get(1).cost()).isEqualByComparingTo("0.0006");   // 입력 100 × $3 + 출력 20 × $15, 100만당
+        assertThat(used.spent()).isEqualByComparingTo("0.0006");
+        assertThat(used.modelCalls()).as("재시도도 센다").isEqualTo(2);
+        charges.clear();
+        model.thenError(A, Kind.TIMEOUT);
+        ask(budget(5, 5, 1));
+        assertThat(charges.getFirst().confirmed()).isFalse();
+        assertThat(charges.getFirst().usage().output()).isEqualTo(500);
+        assertThat(used.spent()).isGreaterThan(new BigDecimal("0.0075"));   // 출력 500만으로 $0.0075
+    }
+
+    @Test
+    @DisplayName("요청이 크거나 남은 토큰·비용이 모자라면 모델을 부르지 않고 끝난다. 남은 출력이 요청 상한이 된다")
+    void tokenAndCostLimits() {
+        assertThat(ask(new Budget(new Caps(5, 5, 90_000, 8_000, 100, 500, BigDecimal.ONE, PRICES), timing(0, 5000))).failure()).isEqualTo(Failure.TOKEN_LIMIT);
+        assertThat(ask(new Budget(new Caps(5, 5, 90_000, 8_000, 90_000, 500, new BigDecimal("0.0074"), PRICES), timing(0, 5000))).failure()).isEqualTo(Failure.COST_LIMIT);
+        assertThat(model.requests()).isEmpty();
+        assertThat(used.spent()).isEqualByComparingTo("0");
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "stock", Map.of())).thenText(A, "답");
+        ask(new Budget(new Caps(5, 5, 90_000, 520, 90_000, 510, BigDecimal.ONE, PRICES), timing(0, 5000)));
+        assertThat(model.requests()).extracting(r -> r.maxOutputTokens()).containsExactly(510, 500);   // 520 가운데 20을 씀
+    }
+
+    @Test
+    @DisplayName("자식 4개가 한 몫을 나눠 써도 모델 호출 수·토큰·비용 합계가 상한을 넘지 않는다")
+    void sharedAllowance() throws Exception {
+        AiRunAllowance one = new AiRunAllowance(new Caps(8, 12, 10_000, 1_000, 5_000, 300, new BigDecimal("0.05"), PRICES));
+        AtomicInteger got = new AtomicInteger();
+        List<Thread> ts = new ArrayList<>();
+        for (int i = 0; i < 40; i++) ts.add(Thread.ofVirtual().start(() -> {
+            try { one.reserveModel(100); got.incrementAndGet(); } catch (AiRunAllowance.ExhaustedException e) { /* 몫이 다 참 */ }
+        }));
+        for (Thread t : ts) t.join();
+        assertThat(got.get()).as("출력 1,000 = 300 + 300 + 300 + 100").isEqualTo(4);
+        assertThat(one.outputTokens()).isEqualTo(1_000);
+        assertThat(one.spent()).isLessThanOrEqualTo(new BigDecimal("0.05"));
+        assertThat(caps(1, 1).fullCost()).isEqualByComparingTo("0.4575");   // 9만 × $3.75(캐시 쓰기) + 8천 × $15
+    }
+
+    @Test
+    @DisplayName("도구를 부르지 않고 끝난 답도 그 사이 계정이 막혔으면 내주지 않는다")
+    void revokedBeforeAnswer() {
+        model.then(A, r -> { alive.set(false); return new Reply("답", List.of(), Stop.END, FakeAiModelClient.USAGE, "x"); });
+        assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.FAILED, Failure.SUBJECT_REVOKED, null));
     }
 }

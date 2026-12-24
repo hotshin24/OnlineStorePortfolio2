@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -30,14 +31,23 @@ public class AiRunLoop {
     private static final Logger log = LoggerFactory.getLogger(AiRunLoop.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    /** 호출 수·재시도·시간 제한. AI-83·AI-85 답 전이라 지금은 시험 코드가 넣는 임시값만 있다 */
-    public record Budget(int maxModelCalls, int maxToolCalls, int maxRetries, Duration retryWait, Duration modelTimeout, Duration total, int maxOutputTokens) {}
+    private static final int TOOLS_AT_ONCE = 4;   // 초안: DB 허가 2개에 몰리지 않게 함께 부르는 도구 수
 
-    public record Agent(String code, String model, String system, List<AiTool> tools, Budget budget) {}
+    /** 시간과 재시도 (AI-85 B). 재시도는 호출마다 maxRetries번, 업체가 기다릴 시간을 알려 주지 않으면 retryMin~retryMax 사이 무작위 */
+    public record Timing(int maxRetries, Duration retryMin, Duration retryMax, Duration modelTimeout, Duration total) {
+        /** 확정한 초기값 */
+        public static Timing initial() { return new Timing(1, Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(60), Duration.ofSeconds(120)); }
+
+        Duration waitFor(AiModelException e) {
+            return e.retryAfter() != null ? e.retryAfter() : Duration.ofNanos(ThreadLocalRandom.current().nextLong(retryMin.toNanos(), retryMax.toNanos() + 1));
+        }
+    }
+
+    public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing) {}
 
     public enum End { SUCCEEDED, CANCELED, FAILED }
 
-    public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
+    public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
     public record Result(End end, Failure failure, String answer) {
         static Result failed(Failure f) { return new Result(End.FAILED, f, null); }
@@ -48,7 +58,7 @@ public class AiRunLoop {
         /** 부르기 바로 전(모델 허가를 받은 뒤). 저장에 실패하면 부르지 않는다. 끝난 기록이 없으면 비용이 나갔을 수 있는 호출이다 */
         default void modelStarted(int seq, int attempt) {}
 
-        default void modelEnded(int seq, int attempt, AiModelClient.Usage usage, AiModelException.Kind error, String requestId) {}
+        default void modelEnded(int seq, int attempt, AiRunAllowance.Charge charge, AiModelException.Kind error, String requestId) {}
 
         /** seq는 모델 호출과 이어지는 실행 안 순번. 함께 부르는 도구도 답에 적힌 차례대로 이 스레드가 시작 전에 매긴다 */
         default void toolStarted(int seq, int modelSeq, String callId, String tool) {}
@@ -68,13 +78,14 @@ public class AiRunLoop {
         this.executor = executor;
     }
 
-    public Result run(Agent agent, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) {
-        Budget b = agent.budget();
+    /** @param allowance 이 실행의 몫. 자식 실행에는 부모의 것을 그대로 넘긴다 */
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) {
+        Timing b = agent.timing();
         long end = System.nanoTime() + b.total().toNanos();
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
         List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
-        int seq = 0, modelSeq = 0, modelCalls = 0, toolCalls = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
+        int seq = 0, modelSeq = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
                 Reply reply = null;
@@ -82,22 +93,22 @@ public class AiRunLoop {
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                     Duration left = Duration.ofNanos(end - System.nanoTime());
                     if (left.isNegative() || left.isZero()) return Result.failed(Failure.TIMEOUT);
-                    if (modelCalls == b.maxModelCalls()) return Result.failed(Failure.CALL_LIMIT);
-                    modelCalls++;
+                    List<Message> soFar = List.copyOf(messages);
+                    AiRunAllowance.Hold hold = allowance.reserveModel(JSON.writeValueAsBytes(List.of(agent.system(), soFar, specs)).length);
                     modelSeq = ++seq;
                     int callSeq = modelSeq, callAttempt = attempt;
-                    List<Message> soFar = List.copyOf(messages);
                     try {
                         reply = permits.model(left, rest -> {
                             recorder.modelStarted(callSeq, callAttempt);
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
-                                b.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout()));
+                                hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout()));
                         });
-                        recorder.modelEnded(modelSeq, attempt, reply.usage(), null, reply.requestId());
+                        recorder.modelEnded(modelSeq, attempt, hold.settle(reply.usage()), null, reply.requestId());
                     } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
+                        hold.cancel();
                         return Result.failed(Failure.TIMEOUT);
                     } catch (AiModelException e) {
-                        recorder.modelEnded(modelSeq, attempt, null, e.kind(), null);
+                        recorder.modelEnded(modelSeq, attempt, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), e.kind(), null);
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
                             case SPEND_LIMIT -> Failure.SPEND_LIMIT;
                             case REFUSED -> Failure.MODEL_REFUSED;
@@ -105,23 +116,29 @@ public class AiRunLoop {
                             case TIMEOUT -> Failure.TIMEOUT;
                             default -> Failure.MODEL_ERROR;
                         });
-                        Thread.sleep(b.retryWait());
+                        Duration wait = b.waitFor(e);
+                        if (wait.toNanos() >= end - System.nanoTime()) return Result.failed(Failure.MODEL_ERROR);   // 기다려도 부를 시간이 없다
+                        Thread.sleep(wait);
                     }
                 }
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
                 if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
-                if (reply.calls().isEmpty())
-                    return reply.text() == null || reply.text().isBlank() ? Result.failed(Failure.BAD_REPLY) : new Result(End.SUCCEEDED, null, reply.text());
+                if (reply.calls().isEmpty()) {
+                    if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
+                    if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
+                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, reply.text()) : Result.failed(Failure.SUBJECT_REVOKED);
+                }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
-                if ((toolCalls += reply.calls().size()) > b.maxToolCalls()) return Result.failed(Failure.CALL_LIMIT);
+                allowance.reserveTools(reply.calls().size());
                 List<Callable<Outcome>> work = new ArrayList<>();
                 int firstToolSeq = seq + 1;
                 for (AiModelClient.ToolCall c : reply.calls()) {
                     recorder.toolStarted(++seq, modelSeq, c.id(), AiToolGate.nameForRecord(tools, c.name()));
                     work.add(() -> gate.call(subject, tools, c.name(), c.args()));
                 }
-                Duration left = Duration.ofNanos(Math.max(1_000_000, end - System.nanoTime()));
-                List<AiRunExecutor.Branch<Outcome>> done = executor.fork(work, left);
+                List<AiRunExecutor.Branch<Outcome>> done = new ArrayList<>();
+                for (int i = 0; i < work.size(); i += TOOLS_AT_ONCE)
+                    done.addAll(executor.fork(work.subList(i, Math.min(i + TOOLS_AT_ONCE, work.size())), Duration.ofNanos(Math.max(1_000_000, end - System.nanoTime()))));
                 List<ToolResult> results = new ArrayList<>();
                 boolean revoked = false;
                 for (int i = 0; i < done.size(); i++) {
@@ -135,6 +152,8 @@ public class AiRunLoop {
                 messages.add(Message.model(reply));
                 messages.add(Message.tools(results));
             }
+        } catch (AiRunAllowance.ExhaustedException e) {
+            return Result.failed(e.failure());
         } catch (InterruptedException e) {
             // 지금 실행 스레드를 끊는 것은 앱을 끌 때뿐이다 (취소는 canceled로 온다). 자식 실행을 붙이면 부모의 시간 초과와 나눠야 한다
             Thread.currentThread().interrupt();

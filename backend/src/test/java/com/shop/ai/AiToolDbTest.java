@@ -90,7 +90,7 @@ class AiToolDbTest {
     void ready() {
         maxSession = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_SESSION_ID), 0) FROM SYS_ADMIN_SESSION", Long.class);
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID IN (1, 21)", NOW.minusDays(1));
-        AiEngineLimits l = new AiEngineLimits(2, 2, 2, 1, Duration.ofMillis(500), Duration.ofSeconds(2), false);
+        AiEngineLimits l = new AiEngineLimits(new AiEngineLimits.Lane(2, 2), new AiEngineLimits.Lane(1, 1), 2, 1, Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(2), false);
         gate = new AiToolGate(new AiCallPermits(l, tx), authz, s -> s instanceof AiSubject.Admin a && sessions.isAlive(a.adminUserId(), a.adminSessionId()));
         tools = AiToolGate.index(new OperationsTools(home, supply, queries).all());
         root = login(1);

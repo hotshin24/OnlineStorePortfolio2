@@ -1,0 +1,137 @@
+package com.shop.ai.engine;
+
+import com.shop.ai.model.AiModelClient.Usage;
+import com.shop.ai.engine.AiRunLoop.Failure;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * 실행 한 건이 쓸 수 있는 몫 (AI-83, AI-85). 부모와 자식이 <b>이 객체 하나를 함께</b> 써서, 동시에 불러도 합계가 넘지 않는다.
+ * 모델을 부르기 전에 그 호출의 최대치를 빼 두고 답이 오면 실제 값으로 고친다. 답을 못 받은 호출은 요금이 나갔을 수 있어 최대치 그대로 둔다.
+ */
+public class AiRunAllowance {
+
+    private static final Logger log = LoggerFactory.getLogger(AiRunAllowance.class);
+    private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+
+    /** 100만 토큰당 단가 (USD) */
+    public record Prices(BigDecimal input, BigDecimal output, BigDecimal cacheRead, BigDecimal cacheWrite) {
+        BigDecimal of(Usage u) {
+            return input.multiply(BigDecimal.valueOf(u.input())).add(output.multiply(BigDecimal.valueOf(u.output())))
+                    .add(cacheRead.multiply(BigDecimal.valueOf(u.cacheRead()))).add(cacheWrite.multiply(BigDecimal.valueOf(u.cacheWrite()))).divide(MILLION);
+        }
+
+        BigDecimal highestInput() { return input.max(cacheRead).max(cacheWrite); }
+    }
+
+    /** 설정 버전에 적힌 상한 */
+    public record Caps(int modelCalls, int toolCalls, long inputTokens, long outputTokens, long requestInputTokens, int requestOutputTokens,
+                       BigDecimal cost, Prices prices) {
+        /** 토큰을 끝까지 쓸 때의 비용. 접수할 때 예약할 금액의 기준 (6자리 올림) */
+        public BigDecimal fullCost() {
+            return prices.highestInput().multiply(BigDecimal.valueOf(inputTokens)).add(prices.output().multiply(BigDecimal.valueOf(outputTokens)))
+                    .divide(MILLION).setScale(6, RoundingMode.CEILING);
+        }
+    }
+
+    /** 호출 하나의 정산. confirmed가 false면 사용량을 몰라 최대치로 적은 추정 */
+    public record Charge(Usage usage, BigDecimal cost, boolean confirmed) {}
+
+    /** 몫이 모자라 부르지 않는다. 실행이 이 까닭으로 끝난다 */
+    public static class ExhaustedException extends RuntimeException {
+        private final transient Failure failure;
+
+        ExhaustedException(Failure failure) {
+            super(failure.name());
+            this.failure = failure;
+        }
+
+        public Failure failure() { return failure; }
+    }
+
+    /** 부르기 전에 빼 둔 몫 */
+    public final class Hold {
+        private final Usage max;
+        private final BigDecimal cost;
+        private Charge charge;
+
+        private Hold(Usage max, BigDecimal cost) {
+            this.max = max;
+            this.cost = cost;
+        }
+
+        public int maxOutputTokens() { return (int) max.output(); }
+
+        /** 답이 왔거나, 업체가 처리하지 않은 것이 확실한 오류(사용량 0) */
+        public Charge settle(Usage actual) {
+            synchronized (AiRunAllowance.this) {
+                if (charge != null) return charge;
+                BigDecimal real = caps.prices().of(actual);
+                input += inputOf(actual) - max.input();
+                output += actual.output() - max.output();
+                spent = spent.add(real).subtract(cost);
+                if (inputOf(actual) > max.input() || real.compareTo(cost) > 0) log.warn("AI 호출이 빼 둔 몫을 넘음: 입력 {}/{}", inputOf(actual), max.input());
+                return charge = new Charge(actual, real, true);
+            }
+        }
+
+        /** 답을 못 받음 (시간 초과, 끊김, 서버 오류). 몫을 돌려주지 않는다 */
+        public Charge settleUnknown() {
+            synchronized (AiRunAllowance.this) {
+                return charge != null ? charge : (charge = new Charge(max, cost, false));
+            }
+        }
+
+        /** 부르지도 않음 */
+        void cancel() {
+            synchronized (AiRunAllowance.this) {
+                if (charge != null) return;
+                settle(new Usage(0, 0, 0, 0));
+                modelCalls--;
+            }
+        }
+    }
+
+    private final Caps caps;
+    private int modelCalls, toolCalls;
+    private long input, output;
+    private BigDecimal spent = BigDecimal.ZERO;
+
+    public AiRunAllowance(Caps caps) {
+        this.caps = caps;
+    }
+
+    /** @param inputUpper 입력 토큰의 상한. 보낼 요청의 바이트 수를 넣는다 (토큰 하나는 적어도 1바이트) */
+    public synchronized Hold reserveModel(long inputUpper) {
+        if (modelCalls >= caps.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
+        long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - output);
+        if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
+        BigDecimal cost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper)).add(caps.prices().output().multiply(BigDecimal.valueOf(out))).divide(MILLION);
+        if (spent.add(cost).compareTo(caps.cost()) > 0) throw new ExhaustedException(Failure.COST_LIMIT);
+        modelCalls++;
+        input += inputUpper;
+        output += out;
+        spent = spent.add(cost);
+        return new Hold(new Usage(inputUpper, out, 0, 0), cost);
+    }
+
+    /** 답 하나가 부른 도구를 한꺼번에. 넘으면 하나도 부르지 않는다 */
+    public synchronized void reserveTools(int count) {
+        if (toolCalls + count > caps.toolCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
+        toolCalls += count;
+    }
+
+    /** 지금까지의 비용. 답을 기다리는 호출은 최대치로 센다. 실행이 끝난 뒤에는 정산할 금액 */
+    public synchronized BigDecimal spent() { return spent.setScale(6, RoundingMode.CEILING); }
+
+    public synchronized long inputTokens() { return input; }
+
+    public synchronized long outputTokens() { return output; }
+
+    public synchronized int modelCalls() { return modelCalls; }
+
+    static long inputOf(Usage u) { return u.input() + u.cacheRead() + u.cacheWrite(); }
+}

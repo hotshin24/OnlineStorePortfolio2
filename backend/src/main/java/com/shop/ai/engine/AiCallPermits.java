@@ -26,7 +26,7 @@ public class AiCallPermits {
         this.limits = limits;
         this.tx = tx;
         this.model = new Semaphore(limits.maxModelCalls(), true);
-        this.toolDb = new Semaphore(limits.maxToolQueries(), true);
+        this.toolDb = new Semaphore(limits.maxDbAccess(), true);
     }
 
     public interface ModelCall<T> {
@@ -53,9 +53,14 @@ public class AiCallPermits {
      * 도구의 DB 조회. 허가를 정한 시간만 기다리고, 시간 제한이 있는 트랜잭션으로 감싼다. 제한은 SQL 하나가 아니라 도구 조회 전체의 합이다.
      * @param readOnly 통계처럼 임시 테이블을 만드는 조회만 false
      */
-    public <T> T toolQuery(boolean readOnly, Callable<T> query) throws Exception {
+    public <T> T toolQuery(boolean readOnly, Callable<T> query) throws Exception { return db(limits.toolPermitWait(), readOnly, query); }
+
+    /** 상태·호출 저장과 답을 저장하기 직전의 확인. 결과를 잃으면 안 되므로 허가를 더 오래 기다린다 */
+    public <T> T save(Callable<T> work) throws Exception { return db(limits.savePermitWait(), false, work); }
+
+    private <T> T db(Duration wait, boolean readOnly, Callable<T> query) throws Exception {
         requireFree();
-        if (!toolDb.tryAcquire(limits.toolPermitWait().toMillis(), TimeUnit.MILLISECONDS))
+        if (!toolDb.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS))
             throw new AiRejectedException(AiRejectedException.Reason.TOOL_BUSY);
         TransactionTemplate t = new TransactionTemplate(tx);
         t.setReadOnly(readOnly);
@@ -73,7 +78,7 @@ public class AiCallPermits {
 
     public int modelInUse() { return limits.maxModelCalls() - model.availablePermits(); }
 
-    public int toolDbInUse() { return limits.maxToolQueries() - toolDb.availablePermits(); }
+    public int toolDbInUse() { return limits.maxDbAccess() - toolDb.availablePermits(); }
 
     private static void requireFree() {
         if (TransactionSynchronizationManager.isActualTransactionActive())

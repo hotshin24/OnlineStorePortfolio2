@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -26,16 +27,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class AiRunExecutor implements AutoCloseable {
 
-    private final AiEngineLimits limits;
-    private final Semaphore admitted;
-    private final Semaphore running;
+    /** 바로 답을 기다리는 실행과 뒤에서 도는 실행(관리자가 시작한 점검, 가상 고객)은 자리를 나눈다 (AI-83) */
+    public enum Lane { REALTIME, BACKGROUND }
+
+    private record Seats(AiEngineLimits.Lane size, Semaphore admitted, Semaphore running) {
+        Seats(AiEngineLimits.Lane size) { this(size, new Semaphore(size.running() + size.waiting()), new Semaphore(size.running(), true)); }
+    }
+
+    private final Map<Lane, Seats> seats;
     private final ExecutorService threads;
     private volatile boolean closing;
 
     public AiRunExecutor(AiEngineLimits limits) {
-        this.limits = limits;
-        this.admitted = new Semaphore(limits.maxRunning() + limits.maxWaiting());
-        this.running = new Semaphore(limits.maxRunning(), true);
+        this.seats = Map.of(Lane.REALTIME, new Seats(limits.realtime()), Lane.BACKGROUND, new Seats(limits.background()));
         this.threads = Executors.newThreadPerTaskExecutor(limits.platformThreads()
                 ? Thread.ofPlatform().name("ai-run-", 0).factory() : Thread.ofVirtual().name("ai-run-", 0).factory());
     }
@@ -43,9 +47,12 @@ public class AiRunExecutor implements AutoCloseable {
     /** 접수 허가. 어떻게 끝나든 한 번만 돌려준다 */
     public final class Ticket {
         private final AtomicBoolean released = new AtomicBoolean();
+        private final Seats lane;
+
+        private Ticket(Seats lane) { this.lane = lane; }
 
         void release() {
-            if (released.compareAndSet(false, true)) admitted.release();
+            if (released.compareAndSet(false, true)) lane.admitted().release();
         }
     }
 
@@ -53,12 +60,13 @@ public class AiRunExecutor implements AutoCloseable {
      * 접수 트랜잭션 안에서 부른다. 자리가 없으면 바로 거절하고, 커밋된 뒤에만 work를 시작한다. 되돌려지면 시작하지 않고 자리를 돌려준다.
      * work는 접수한 사람의 행위자로 돈다. 행위자가 없으면(SYSTEM) 시작하지 않는다.
      */
-    public Ticket submitAfterCommit(Runnable work) {
+    public Ticket submitAfterCommit(Lane lane, Runnable work) {
         Actor actor = requirePerson();
         if (!TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("접수 트랜잭션 안에서만 부른다");
         if (closing) throw new AiRejectedException(AiRejectedException.Reason.SHUTTING_DOWN);
-        if (!admitted.tryAcquire()) throw new AiRejectedException(AiRejectedException.Reason.RUN_QUEUE_FULL);
-        Ticket t = new Ticket();
+        Seats s = seats.get(lane);
+        if (!s.admitted().tryAcquire()) throw new AiRejectedException(AiRejectedException.Reason.RUN_QUEUE_FULL);
+        Ticket t = new Ticket(s);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
@@ -79,11 +87,11 @@ public class AiRunExecutor implements AutoCloseable {
 
     private void run(Ticket t, Actor actor, Runnable work) {
         try {
-            running.acquire();
+            t.lane.running().acquire();
             try {
                 ActorContext.runAs(actor, work);
             } finally {
-                running.release();
+                t.lane.running().release();
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -138,9 +146,9 @@ public class AiRunExecutor implements AutoCloseable {
         return a;
     }
 
-    public int runningCount() { return limits.maxRunning() - running.availablePermits(); }
+    public int runningCount() { return seats.values().stream().mapToInt(s -> s.size().running() - s.running().availablePermits()).sum(); }
 
-    public int admittedCount() { return limits.maxRunning() + limits.maxWaiting() - admitted.availablePermits(); }
+    public int admittedCount() { return seats.values().stream().mapToInt(s -> s.size().running() + s.size().waiting() - s.admitted().availablePermits()).sum(); }
 
     @Override
     public void close() {

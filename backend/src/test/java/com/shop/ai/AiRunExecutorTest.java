@@ -47,11 +47,11 @@ class AiRunExecutorTest {
     private final CountingTx tx = new CountingTx();
 
     private static AiEngineLimits limits(boolean platform, int run, int wait, int model, int db) {
-        return new AiEngineLimits(run, wait, model, db, Duration.ofMillis(200), Duration.ofSeconds(5), platform);
+        return new AiEngineLimits(new AiEngineLimits.Lane(run, wait), new AiEngineLimits.Lane(1, 0), model, db, Duration.ofMillis(200), Duration.ofSeconds(5), Duration.ofSeconds(5), platform);
     }
 
     private void accept(AiRunExecutor ex, Runnable work) {
-        ActorContext.runAs(ADMIN, () -> new TransactionTemplate(tx).executeWithoutResult(s -> ex.submitAfterCommit(work)));
+        ActorContext.runAs(ADMIN, () -> new TransactionTemplate(tx).executeWithoutResult(s -> ex.submitAfterCommit(AiRunExecutor.Lane.REALTIME, work)));
     }
 
     private static void until(java.util.function.BooleanSupplier c) throws Exception {
@@ -69,7 +69,7 @@ class AiRunExecutorTest {
         try (AiRunExecutor ex = new AiRunExecutor(limits(platform, 1, 0, 1, 1))) {
             AtomicBoolean started = new AtomicBoolean();
             ActorContext.runAs(ADMIN, () -> new TransactionTemplate(tx).executeWithoutResult(s -> {
-                ex.submitAfterCommit(() -> started.set(true));
+                ex.submitAfterCommit(AiRunExecutor.Lane.REALTIME, () -> started.set(true));
                 try { Thread.sleep(100); } catch (InterruptedException e) { throw new IllegalStateException(e); }
                 assertThat(started).as("커밋 전").isFalse();
                 s.setRollbackOnly();
@@ -124,7 +124,7 @@ class AiRunExecutorTest {
             assertThat(seen.get()).extracting(Branch::value).containsExactly(ADMIN, Actor.admin(7), ADMIN);
             assertThat(after.get()).isEqualTo(ADMIN);
             assertThat(ActorContext.current()).isEqualTo(Actor.SYSTEM);
-            assertThatThrownBy(() -> new TransactionTemplate(tx).executeWithoutResult(s -> ex.submitAfterCommit(() -> {})))
+            assertThatThrownBy(() -> new TransactionTemplate(tx).executeWithoutResult(s -> ex.submitAfterCommit(AiRunExecutor.Lane.REALTIME, () -> {})))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("행위자");
             assertThat(ex.admittedCount()).isLessThanOrEqualTo(1);
         }
@@ -175,7 +175,7 @@ class AiRunExecutorTest {
     @ValueSource(booleans = {false, true})
     @DisplayName("도구 DB 허가 2개면 실행 10개가 몰려도 트랜잭션은 동시에 2개까지, 모델을 기다리는 동안은 0개. 허가를 못 얻으면 TOOL_BUSY")
     void toolQueriesAreCapped(boolean platform) throws Exception {
-        AiEngineLimits l = new AiEngineLimits(10, 0, 10, 2, Duration.ofSeconds(3), Duration.ofSeconds(5), platform);
+        AiEngineLimits l = new AiEngineLimits(new AiEngineLimits.Lane(10, 0), new AiEngineLimits.Lane(1, 0), 10, 2, Duration.ofSeconds(3), Duration.ofSeconds(5), Duration.ofSeconds(5), platform);
         AiCallPermits calls = new AiCallPermits(l, tx);
         try (AiRunExecutor ex = new AiRunExecutor(l)) {
             for (int i = 0; i < 10; i++) accept(ex, () -> {
@@ -215,5 +215,21 @@ class AiRunExecutorTest {
         })).hasMessageContaining("트랜잭션 안에서");
         assertThatThrownBy(() -> calls.model(Duration.ofSeconds(5), left -> calls.toolQuery(true, () -> 1))).hasMessageContaining("함께 쥐지");
         assertThat(calls.modelInUse() + calls.toolDbInUse()).isZero();
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("뒤에서 도는 실행이 자리를 다 채워도 바로 답을 기다리는 실행은 접수되고 바로 돈다")
+    void lanesAreSeparate() throws Exception {
+        try (AiRunExecutor ex = new AiRunExecutor(limits(false, 1, 0, 1, 1))) {
+            var free = new java.util.concurrent.CountDownLatch(1);
+            var ran = new java.util.concurrent.CountDownLatch(1);
+            java.util.function.BiConsumer<AiRunExecutor.Lane, Runnable> go = (lane, w) ->
+                    ActorContext.runAs(ADMIN, () -> new TransactionTemplate(tx).executeWithoutResult(s -> ex.submitAfterCommit(lane, w)));
+            go.accept(AiRunExecutor.Lane.BACKGROUND, () -> { try { free.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } });
+            assertThatThrownBy(() -> go.accept(AiRunExecutor.Lane.BACKGROUND, () -> {})).isInstanceOf(AiRejectedException.class);
+            go.accept(AiRunExecutor.Lane.REALTIME, ran::countDown);
+            assertThat(ran.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            free.countDown();
+        }
     }
 }

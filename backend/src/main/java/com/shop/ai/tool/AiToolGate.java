@@ -83,6 +83,11 @@ public class AiToolGate {
         }
     }
 
+    /** 답을 저장하기 바로 전에 한 번 더. 도구 없이 끝난 답도 권한이 회수된 사람에게 가지 않게 한다 (교차검토 E6) */
+    public boolean stillAlive(AiSubject subject) throws Exception {
+        return subject.actor().equals(ActorContext.current()) && permits.save(() -> subjects.alive(subject));
+    }
+
     public static String nameForRecord(Map<String, AiTool> agentTools, String asked) {
         return agentTools.containsKey(asked) ? asked : UNKNOWN_TOOL;
     }
