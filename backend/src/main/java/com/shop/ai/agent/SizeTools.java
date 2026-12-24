@@ -39,23 +39,10 @@ public class SizeTools {
 
     private ProductDetail detail(String styleNo) { return ToolKit.visible(products, SalesChannel.PC, styleNo); }
 
-    /**
-     * 고객 화면은 영어라 세트의 구성품 번호도 영어로. 컬러마다 실측이 다르면(PC-148 A) 표마다 어느 컬러의 값인지 color에 적는다.
-     * inStock은 그 표를 쓰는 컬러 가운데 이 사이즈를 살 수 있는 것이 있는가
-     */
+    /** 고객 화면은 영어라 세트의 구성품 번호도 영어로. 실측은 화면의 표와 같은 상품 실측만 쓴다: 컬러별 예외(colors[].sizeMeasurementJson)는 화면과 표시 기록이 담기 전까지 쓰지 않는다 */
     private List<Map<String, Object>> measurements(ProductDetail d) {
-        Map<String, List<ProductDetail.Color>> tables = new java.util.LinkedHashMap<>();
-        for (ProductDetail.Color c : d.colors) tables.computeIfAbsent(c.sizeMeasurementJson == null ? "" : c.sizeMeasurementJson, k -> new java.util.ArrayList<>()).add(c);
-        if (tables.isEmpty()) tables.put("", List.of());
-        List<Map<String, Object>> all = new java.util.ArrayList<>();
-        tables.forEach((json, colors) -> {
-            for (Map<String, Object> m : Measurements.read(json.isEmpty() ? d.sizeMeasurementJson : json, p -> english("MEASUREMENT_PART", p))) {
-                m.computeIfPresent("piece", (k, v) -> "Piece " + v.toString().replace("번 구성품", ""));
-                if (tables.size() > 1) m.put("color", colors.stream().map(c -> c.colorDisplayNm).collect(java.util.stream.Collectors.joining(", ")));
-                m.put("inStock", colors.stream().flatMap(c -> c.skus.stream()).anyMatch(k -> k.sizeCd.equals(m.get("size")) && k.purchasable));
-                all.add(m);
-            }
-        });
+        List<Map<String, Object>> all = Measurements.read(d.sizeMeasurementJson, p -> english("MEASUREMENT_PART", p));
+        all.forEach(m -> m.computeIfPresent("piece", (k, v) -> "Piece " + v.toString().replace("번 구성품", "")));
         return all;
     }
 
@@ -79,7 +66,7 @@ public class SizeTools {
             for (int i = 0; i < all.size(); i++) {
                 ProductDetail d = all.get(i);
                 List<ProductDetail.Sku> stock = d.colors.stream().flatMap(x -> x.skus.stream()).filter(k -> k.purchasable).toList();
-                String measured = cm.get(i).stream().filter(m -> m.get("size").equals(size)).map(m -> (m.containsKey("color") ? m.get("color") + ": " : "") + (m.containsKey("piece") ? m.get("piece") + " " : "") + m.get("partNm") + " " + m.get("cm") + " cm").collect(java.util.stream.Collectors.joining(", "));
+                String measured = cm.get(i).stream().filter(m -> m.get("size").equals(size)).map(m -> (m.containsKey("piece") ? m.get("piece") + " " : "") + m.get("partNm") + " " + m.get("cm") + " cm").collect(java.util.stream.Collectors.joining(", "));
                 rows.add(row("styleNo", d.styleNo, "styleNm", d.styleNm, "price", stock.stream().map(k -> k.salePriceAmt).min(Comparator.naturalOrder()).map(ToolKit::won).orElse(null), "materials", material(d),
                         "fit", english("FIT", d.fitCd), "size", measured.isEmpty() ? null : size, "measurements", measured.isEmpty() ? null : measured,
                         "sizesInStock", stock.isEmpty() ? "Sold out" : stock.stream().map(k -> k.sizeCd).distinct().collect(java.util.stream.Collectors.joining(", "))));
@@ -88,13 +75,16 @@ public class SizeTools {
         });
     }
 
+    /** 이 사이즈를 살 수 있는 컬러가 하나라도 있는가 */
+    private static boolean inStock(ProductDetail d, Object size) { return d.colors.stream().flatMap(c -> c.skus.stream()).anyMatch(k -> k.sizeCd.equals(size) && k.purchasable); }
+
     AiTool info() {
         return ToolKit.tool("product_info", "One product: fit, materials, garment measurements in cm, the model's height and size, and stock per color and size", List.of(ToolKit.styleNo(true)),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "fit", "materials", "measurements", "modelInfo", "colors", "deliveryFee"), 1, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c.code("styleNo"));
             if (d == null) return Found.none(cond);
-            return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d).stream().peek(m -> m.remove("inStock")).toList(),
+            return new Found(List.of(row("styleNo", d.styleNo, "styleNm", d.styleNm, "category", d.categoryNm, "fit", english("FIT", d.fitCd), "materials", material(d), "measurements", measurements(d),
                     "modelInfo", d.colors.stream().filter(x -> x.fittingModelHeightCmVal != null).map(x -> row("color", x.colorDisplayNm, "heightCm", x.fittingModelHeightCmVal, "size", x.fittingSizeCd)).toList(),
                     "colors", d.colors.stream().map(x -> row("color", x.colorDisplayNm, "sizes", x.skus.stream().map(k -> row("size", k.sizeCd, "inStock", k.purchasable)).toList())).toList(),
                     "deliveryFee", d.deliveryFee == null ? null : row("baseFee", d.deliveryFee.baseDeliveryFeeAmt(), "freeFrom", d.deliveryFee.freeShippingThresholdAmt()))), 1, Map.of(), cond);
@@ -103,9 +93,9 @@ public class SizeTools {
 
     AiTool closest() {
         return ToolKit.tool("closest_size", "The sizes of this product closest to a measurement of clothes the shopper owns. differenceCm = this product minus the shopper's clothes. "
-                        + "part must be one of the parts in product_info measurements. color is given only when colors of this product measure differently", List.of(ToolKit.styleNo(true),
+                        + "part must be one of the parts in product_info measurements", List.of(ToolKit.styleNo(true),
                         Param.text("part", "Measured part code, e.g. CHEST_WIDTH", true, 2, 30), Param.decimal("cm", "The shopper's garment measurement in cm, e.g. 56.5", true, 1, 300)),
-                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "color", "cm", "differenceCm", "inStock"), 3, c -> {
+                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "inStock"), 3, c -> {
             BigDecimal own = c.decimal("cm");
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c.code("styleNo"));
@@ -116,6 +106,7 @@ public class SizeTools {
             List<Map<String, Object>> rows = hit.stream().map(m -> {
                 Map<String, Object> r = new java.util.LinkedHashMap<>(m);
                 r.put("differenceCm", ToolKit.dec(m.get("cm")).subtract(own).setScale(1, RoundingMode.HALF_UP));
+                r.put("inStock", inStock(d, m.get("size")));
                 return r;
             }).sorted(Comparator.comparing(r -> ((BigDecimal) r.get("differenceCm")).abs())).toList();
             return new Found(rows.stream().limit(3).toList(), rows.size(), Map.of(), cond);

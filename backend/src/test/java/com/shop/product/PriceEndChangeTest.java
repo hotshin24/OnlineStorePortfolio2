@@ -284,6 +284,15 @@ class PriceEndChangeTest {
 
     // ---------------------------------------------------------------- 스타일 전체 특가 연장
 
+    /** 매일 검증: 제대로 된 연장·앞당기기 행은 통과하고, 대체 칸이 비면 잡는다 (STB-45) */
+    private void missingReplacedIsCaught(long restoreId, long oldBack) {
+        String key = "PRD_PRICE_HIST:" + restoreId;
+        assertThat(daily.check("EXTENSION_SHAPE", 1000)).doesNotContain(key);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET REPLACED_RESTORE_PRICE_HIST_ID = NULL WHERE PRICE_HIST_ID = ?", restoreId);
+        assertThat(daily.check("EXTENSION_SHAPE", 1000)).contains(key);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET REPLACED_RESTORE_PRICE_HIST_ID = ? WHERE PRICE_HIST_ID = ?", oldBack, restoreId);
+    }
+
     @Test
     @DisplayName("스타일 전체 특가 연장(결재 없음): 새 복귀 행, 기존 복귀 행 할인 연장 철회, 특가 종료 변경, 반영된 연장은 요청·복귀 행 철회 409, 배치가 새 종료에 복귀")
     void styleExtension() {
@@ -307,6 +316,7 @@ class PriceEndChangeTest {
         assertThat(nb.get("APPLY_START_AT")).isEqualTo(D12);
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(l(nb.get("REPLACED_RESTORE_PRICE_HIST_ID"))).isEqualTo(oldBack);
+        missingReplacedIsCaught(r.restorePriceHistId(), oldBack);
         assertThat(hist(oldBack).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("DISCOUNT_EXTENDED");
         assertThat(l(hist(oldBack).get("REVOKED_BY_ADMIN_USER_ID"))).isEqualTo(MD);
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
@@ -345,6 +355,7 @@ class PriceEndChangeTest {
         assertThat(nb.get("APPLY_START_AT")).isEqualTo(D10);
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(l(nb.get("REPLACED_RESTORE_PRICE_HIST_ID"))).isEqualTo(oldBack);
+        missingReplacedIsCaught(r.restorePriceHistId(), oldBack);
         assertThat(hist(oldBack).get("PRICE_REVOCATION_REASON_CD")).isEqualTo("SUPERSEDED");
         assertThat(l(hist(oldBack).get("SUPERSEDED_BY_PRICE_HIST_ID"))).isEqualTo(r.restorePriceHistId());
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D10);
