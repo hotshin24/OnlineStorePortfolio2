@@ -2,7 +2,9 @@
 -- 출고는 운송장의 상품 줄로만 주문과 이어진다. 첫 송장을 받지 못한 출고에는 줄이 없어 주문 기준의 파기가 찾지 못하므로 여기서 비운다. 이미 쌓인 행에도 적용된다.
 -- 비우는 것은 출고 행의 사본뿐이다. 원본은 주문(비주문이면 출고 요청이나 마지막 출고)에 있어 출고를 다시 만들 수 있다. 행과 상태 이력은 남긴다.
 -- 7일: 창고가 송장 받기를 다시 시도할 수 있는 시간. 그 뒤에 다시 받으려 하면 앱이 출고를 새로 만들라고 안내한다. 출발 대기 정체 알림(24시간)보다 길게 두었다.
--- 바뀐 것은 ②-2 단계, 결과 요약의 piiPurgedEmptyShipments, 맨 앞의 격리 수준이다. 나머지는 V16과 같다.
+-- 끝나지 않은 일은 빼고 지운다: 열려 있는 예외 처리(출고, 운송장), 출발 전 취소 요청 중, 끝나지 않은 출고 요청이 담긴 비주문 출고(다시 보낼 때 마지막 출고의 받는 사람을 읽는다, DC-234 A).
+-- 빈 출고는 배송된 적이 없어 거래나 공급의 증빙이 아니고(보존 의무 없음), 비우는 것도 사본뿐이다. 근거와 시험은 docs/db/stabilization/파기대상_검증_2026-12-25.md
+-- 바뀐 것은 ①-2, ②-2 단계, 결과 요약의 piiPurgedEmptyShipments·keptUnfinishedShipments, 맨 앞의 격리 수준이다. 나머지는 V16과 같다.
 
 SET NAMES utf8mb4;
 
@@ -19,6 +21,7 @@ BEGIN
   DECLARE v_skip INT DEFAULT 0;
   DECLARE v_merged INT DEFAULT 0;
   DECLARE v_empty INT DEFAULT 0;
+  DECLARE v_kept INT DEFAULT 0;
   DECLARE k_tax VARCHAR(200);
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -48,6 +51,21 @@ BEGIN
       JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
      WHERE r.SHIPMENT_REQUEST_REASON_CD = 'NON_ORDER' AND w.SHIPMENT_ID NOT IN (SELECT SHIPMENT_ID FROM TMP_DLV_NO_SHIP);
 
+    -- ①-2 끝나지 않은 일이 있는 출고는 개인정보도 행도 지우지 않는다. 기한이 지났는데 남긴 수를 요약에 적는다
+    SELECT COUNT(*) INTO v_kept FROM DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
+     WHERE s.CLOSED_AT < CURDATE() - INTERVAL 1 YEAR AND s.PII_PURGED_AT IS NULL
+       AND ((s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
+         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
+         OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
+                      JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                     WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')));
+    DELETE t FROM TMP_DLV_NO_SHIP t JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = t.SHIPMENT_ID
+     WHERE (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
+        OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND w.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND w.MANUAL_CHECK_RESOLVED_AT IS NULL)
+        OR EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
+                     JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = ri.SHIPMENT_REQUEST_ID
+                    WHERE w.SHIPMENT_ID = s.SHIPMENT_ID AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED'));
+
     -- ② 개인정보: 종결 + 1년 (DC-41 A, DC-229 A)
     UPDATE DLV_SHIPMENT s JOIN TMP_DLV_NO_SHIP t ON t.SHIPMENT_ID = s.SHIPMENT_ID
        SET s.RECIPIENT_NM = NULL, s.RECIPIENT_MOBILE_PHONE_NUMBER_ENC = NULL, s.POSTAL_CODE_VAL = NULL, s.ROAD_ADDR = NULL,
@@ -63,6 +81,9 @@ BEGIN
            s.LOT_NUMBER_ADDR = NULL, s.DETAIL_ADDRESS_ENC = NULL, s.DELIVERY_REQUEST_ENC = NULL, s.PII_PURGED_AT = NOW(6),
            s.UPDATED_BY_TYPE_CD = 'BATCH', s.UPDATED_BY = 'DLV_NON_ORDER_PURGE', s.UPDATED_AT = NOW(6)
      WHERE s.SHIPMENT_STATUS_CD IN ('AWAITING_DISPATCH', 'CANCELED_BEFORE_DISPATCH') AND s.STATUS_CHANGED_AT < CURDATE() - INTERVAL 7 DAY AND s.PII_PURGED_AT IS NULL
+       AND s.VALID_WAYBILL_CNT = 0   -- 잠금을 기다리는 사이 첫 송장을 받은 출고. 아래 NOT EXISTS는 기다리기 전의 모습을 보므로 출고 행의 칸으로도 본다
+       AND NOT (s.MANUAL_CHECK_FLAGGED_AT IS NOT NULL AND s.MANUAL_CHECK_RESOLVED_AT IS NULL)
+       AND NOT (s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH' AND s.CANCEL_REQUESTED_AT IS NOT NULL)
        AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID WHERE w.SHIPMENT_ID = s.SHIPMENT_ID);
     SET v_empty = ROW_COUNT();
     CALL SYS_BATCH_RUN_PROGRESS(v_run, v_empty);
@@ -122,7 +143,7 @@ BEGIN
 
     DROP TEMPORARY TABLE IF EXISTS TMP_DLV_NO_SHIP, TMP_DLV_NO_DEL, TMP_DLV_NO_REQ;
     CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
-         JSON_OBJECT('piiPurgedShipments', v_pii, 'piiPurgedEmptyShipments', v_empty, 'deletedShipments', v_ship, 'deletedRequests', v_req,
+         JSON_OBJECT('piiPurgedShipments', v_pii, 'piiPurgedEmptyShipments', v_empty, 'keptUnfinishedShipments', v_kept, 'deletedShipments', v_ship, 'deletedRequests', v_req,
                      'skippedReferencedShipments', v_skip, 'mergedWithOrderShipments', v_merged));
   END IF;
 END$$

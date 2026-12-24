@@ -562,7 +562,7 @@ public class WarehouseWorkService {
     private void checkPackable(ShipmentRow s, List<PackLine> lines, List<ShipmentRequestItemRow> items) {
         if (!"AWAITING_DISPATCH".equals(s.shipmentStatusCd) || s.cancelRequestedAt != null)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "출발 대기 출고에만 박스를 더할 수 있습니다.");
-        if (s.detailAddressEnc == null)   // 송장 없이 7일이 지나 받는 사람 정보를 비운 출고 (V34)
+        if (s.detailAddressEnc == null)   // 송장 없이 7일이 지나 받는 사람 정보를 비운 출고 (V36)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장을 받지 않은 채 7일이 지나 받는 사람 정보를 지운 출고입니다. 출고를 새로 만드세요.");
         if (items.size() != lines.size()) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "없는 요청 상품이 있습니다.");
         Map<Long, ShipmentRequestItemRow> byId = new HashMap<>();
