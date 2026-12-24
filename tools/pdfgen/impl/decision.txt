@@ -27529,7 +27529,7 @@ AI가 쓴 상품 설명 초안과 이미 저장된 설명이 함께 보이는 �
 #reason 빠뜨린 설정이 사고로 이어지지 않는다. 로컬과 시험 설정에 한 줄씩 더하면 된다.
 #choice A
 #answer 2026-12-24 사용자 확정(1번 세션 기록): 시험·데모에서만 가짜 외부 업체를 명시적으로 허용하고, 운영 설정이 잘못되면 서버가 기동을 거부. 시험 전용 인증번호 조회도 운영에서 차단되는지 검증
-#apply 새 `common/env/ShopEnvironment`가 `SHOP_ENVIRONMENT`(local, test, demo, production)를 읽는다. 비우면 production으로 보고, 모르는 값이면 시작하지 않는다. `FakeVendorGuard`가 production에서 가짜 업체와 가짜 AI의 이름을 모아 시작을 거절하고, `@NotInProduction`이 붙은 데모 주소 3곳(2차 인증번호 조회, 데모 본인인증 사람 고르기, 데모 소셜 동의 화면)은 production에서 등록하지 않는다. `.env.example`과 시험 설정에 값을 먼저 넣었고(동작 그대로), 거절하는 코드는 모든 실행 설정에 값이 들어간 뒤 올렸다(2026-12-25). 5번 세션이 서버를 실제로 켜서 확인했다. 값의 이름은 구현이 정했다(기록 주).
+#apply 새 `common/env/ShopEnvironment`가 `SHOP_ENVIRONMENT`(local, test, demo, production)를 읽는다. 비우면 production으로 보고, 모르는 값이면 시작하지 않는다. `FakeVendorGuard`가 production에서 가짜 업체와 가짜 AI의 이름을 모아 시작을 거절하고, `@NotInProduction`이 붙은 데모 주소 3곳(2차 인증번호 조회, 데모 본인인증 사람 고르기, 데모 소셜 동의 화면)은 production에서 등록하지 않는다. `.env.example`과 시험 설정에 값을 먼저 넣었고(동작 그대로), 거절하는 코드는 모든 실행 설정에 값이 들어간 뒤 올렸다(2026-12-25). 거절은 5번 세션이 서버를 실제로 켜서 확인했다. 데모 주소 3곳은 웹 서버와 이 주소들만 켜고 실제로 요청해, 운영에서 404이고 시험 환경에서 404가 아닌 것을 시험한다(`FakeVendorGuardTest.demoAddressesOverHttp`). 앱 전체를 운영으로 켠 요청은 실제 업체 구현이 없어 확인하지 못했다. 값의 이름은 구현이 정했다(기록 주).
 
 
 @@IM-1021
