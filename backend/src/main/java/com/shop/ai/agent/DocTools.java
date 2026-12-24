@@ -70,9 +70,9 @@ public class DocTools {
     public List<AiTool> all() { return List.of(search(), read()); }
 
     private AiTool search() {
-        return new AiTool("search_docs", "설계 기록에서 낱말로 찾는다. 결정 번호(예: PC-320)를 넣으면 그 기록이 맨 위에 온다", List.of(Param.no("words", "찾을 낱말 2~60자", true, "[^\\r\\n]{2,60}")),
+        return new AiTool("search_docs", "설계 기록에서 낱말로 찾는다. 결정 번호(예: PC-320)를 넣으면 그 기록이 맨 위에 온다", List.of(Param.text("words", "찾을 낱말", true, 2, 60)),
                 menu, Scope.NONE, true, Set.of("id", "title", "snippet", "source"), HITS, c -> {
-            List<Doc> hits = find(c.code("words"));
+            List<Doc> hits = find(c.text("words"));
             return Rows.of(hits.stream().map(d -> row("id", d.id(), "title", d.title(), "snippet", cut(d.text(), SNIPPET), "source", d.source())).toList());
         });
     }
