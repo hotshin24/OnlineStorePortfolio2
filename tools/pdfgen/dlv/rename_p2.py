@@ -1,7 +1,9 @@
-"""배송 2차 이름 변경 후보 대응표 (결정 대기 38번, 사용자 승인 전). 지금 원본과 V50은 왼쪽(지금 이름)을 쓴다.
-승인되면 이 표로 phase2.py·data.py·related.py·testdata/rows.py·ddl/neg/neg_DLV2.sql을 바꾸고 util/p2_sql.py와 gen_next.py를 다시 돌린다. 승인 전에는 아무것도 하지 않는다."""
+"""배송 2차 이름 변경 대응표 (옛 이름 → 확정 이름). 결정 대기 38번 A, 사용자 승인 2026-12-25 07:12 (1번 창). 2026-12-25에 원본, V50, V51, 테스트 데이터, 거절 사례에 모두 반영했다.
+칸 20개와 테이블 1개가 38번이고, NS39의 2칸은 2026-12-21에 이미 승인된 것(명명 NS-39의 연계 참조 칸)인데 대응표에서 빠져 있어 함께 반영했다. 코드 값 53개는 이름을 바꾸지 않고 그대로 확정했다."""
 TABLES = {'DLV_TRACKING_EVENT': 'DLV_SHIPMENT_TRACKING_EVENT'}
 _ACC = {'DETECTED_BY_CD': 'DETECTION_METHOD_CD', 'ACCIDENT_DESC': 'ACCIDENT_CN', 'COMPENSATION_REJECT_REASON_DESC': 'COMPENSATION_REJECTION_REASON_CN'}
+NS39 = {'DLV_TRACKING_EVENT': {'WAYBILL_ID': 'SHIPMENT_WAYBILL_ID'}, 'DLV_COURIER_INTERFACE_LOG': {'WAYBILL_ID': 'SHIPMENT_WAYBILL_ID'}}
+GROUPS = {'DETECTED_BY': 'DETECTION_METHOD', 'LAST_PICKUP_FAIL_REASON': 'LAST_PICKUP_FAILURE_REASON', 'COURIER_PROCESS_FAIL_REASON': 'COURIER_PROCESS_FAILURE_REASON'}  # 칸 이름을 따라 바뀐 공통코드 그룹 이름 (번호는 그대로)
 COLUMNS = {
     'DLV_WAYBILL_ACCIDENT': {'WAYBILL_ID': 'SHIPMENT_WAYBILL_ID', **_ACC},
     'DLV_PICKUP_WAYBILL_ACCIDENT': _ACC,
@@ -15,9 +17,10 @@ COLUMNS = {
     'DLV_COURIER_INTERFACE_LOG': {'PROCESS_FAIL_REASON_CD': 'PROCESS_FAILURE_REASON_CD'},
     'DLV_REMOTE_AREA_POSTCODE': {'BASIS_CHECKED_DT': 'BASIS_VERIFIED_DT'},
 }
-if __name__ == '__main__':  # 대응표의 지금 이름이 원본에 있고 새 이름과 겹치지 않는지 본다
+if __name__ == '__main__':  # 원본에 확정 이름만 있고 옛 이름이 남지 않았는지 본다
     import data
     B = {t['t']: {c[0] for g in t['cols'] for c in (g[1] if isinstance(g[1], list) else [g])} for t in data.T}
-    for t, m in COLUMNS.items():
-        for a, b in m.items(): assert a in B[t] and b not in B[t], (t, a, b)
-    print('대응', sum(map(len, COLUMNS.values())), '칸, 테이블', len(TABLES))
+    for M in (COLUMNS, NS39):
+        for t, m in M.items():
+            for a, b in m.items(): assert b in B[TABLES.get(t, t)] and a not in B[TABLES.get(t, t)], (t, a, b)
+    print('확정', sum(map(len, COLUMNS.values())), '+', sum(map(len, NS39.values())), '칸, 테이블', len(TABLES))
