@@ -388,6 +388,7 @@ public class StyleAdminService {
         c.styleId = styleId;
         c.colorId = in.colorId();
         c.saleStatusChangedAt = now;
+        requirePeriod(c.saleStartAt, c.saleEndAt, null, st.saleStartAt, st.saleEndAt, "상품");
         mapper.insertColor(c);
         StyleAdminRows.Transition a = new StyleAdminRows.Transition();
         mapper.markColorFirstUsed(in.colorId(), now, a);   // 첫 사용 일시는 한 번만 (PC-263 A)
@@ -410,6 +411,7 @@ public class StyleAdminService {
         c.rowVer = rv;
         if (colorEditable(st, cur)) {
             if (blank(in.colorDisplayNm()) == null) throw invalid("컬러 표시 이름은 필수입니다.");
+            requirePeriod(c.saleStartAt, c.saleEndAt, cur, st.saleStartAt, st.saleEndAt, "상품");
             RowVersions.requireUpdated(mapper.updateColor(c), "PRD_STYLE_COLOR", styleColorId);
             rv++;
         } else {
@@ -492,6 +494,7 @@ public class StyleAdminService {
         k.skuNo = st.styleNo + "-" + color.get("COLOR_CD") + "-" + in.sizeCd();
         k.saleStatusChangedAt = now;
         if (k.barcodeNo != null) k.barcodeAssignedAt = now;
+        requirePeriod(k.saleStartAt, k.saleEndAt, null, periodStart(st, color), periodEnd(st, color), "상품과 컬러");
         mapper.insertSku(k);
         stockRows.createForSku(k.skuId);   // 창고마다 수량 0인 현재고 행 (재고 2-2 A, 구현 IM-620 A)
         return new Saved(k.skuId, 0);
@@ -515,6 +518,7 @@ public class StyleAdminService {
         boolean barcodeChanged = !Objects.equals(cur.get("BARCODE_NO"), k.barcodeNo);
         k.barcodeAssignedAt = barcodeChanged ? (k.barcodeNo == null ? null : now) : (LocalDateTime) norm(cur.get("BARCODE_ASSIGNED_AT"));
         if (colorEditable(st, color)) {
+            requirePeriod(k.saleStartAt, k.saleEndAt, cur, periodStart(st, color), periodEnd(st, color), "상품과 컬러");
             RowVersions.requireUpdated(mapper.updateSku(k), "PRD_SKU", skuId);
             changes.skuOverride(skuId, cur.get("SIZE_MEASUREMENT_OVERRIDE_JSON"), k.sizeMeasurementOverrideJson);
             rv++;
@@ -837,6 +841,20 @@ public class StyleAdminService {
     }
 
     /** 비교용 값: JDBC 날짜·시각·숫자를 같은 모양으로 */
+    private static LocalDateTime periodStart(State st, Map<String, Object> color) { return SalePeriod.start(st.saleStartAt, (LocalDateTime) norm(color.get("SALE_START_AT"))); }
+
+    private static LocalDateTime periodEnd(State st, Map<String, Object> color) { return SalePeriod.end(st.saleEndAt, (LocalDateTime) norm(color.get("SALE_END_AT"))); }
+
+    /**
+     * 컬러와 SKU의 판매 기간은 상위 기간 안이어야 한다 (PC-126 A, PC-139 A). 기간을 새로 넣거나 바꿀 때만 본다:
+     * 상품 기간을 앞당긴 뒤 다른 칸을 고칠 수 있어야 하고, 벗어난 기간은 판매 판정(SalePeriod)이 이미 막는다.
+     */
+    private static void requirePeriod(LocalDateTime start, LocalDateTime end, Map<String, Object> cur, LocalDateTime outerStart, LocalDateTime outerEnd, String outer) {
+        if (cur != null && Objects.equals(start, norm(cur.get("SALE_START_AT"))) && Objects.equals(end, norm(cur.get("SALE_END_AT")))) return;
+        if (!SalePeriod.within(start, end, outerStart, outerEnd))
+            throw invalid("판매 기간은 " + outer + "의 판매 기간 안이어야 합니다 (" + (outerStart == null ? "시작 없음" : outerStart) + " ~ " + (outerEnd == null ? "종료 없음" : outerEnd) + ").");
+    }
+
     private static Object norm(Object v) {
         if (v instanceof Timestamp t) return t.toLocalDateTime();
         if (v instanceof java.sql.Date d) return d.toLocalDate();

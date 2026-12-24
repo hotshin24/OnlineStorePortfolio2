@@ -418,6 +418,20 @@ class AccountRecoveryTest {
     }
 
     @Test
+    @DisplayName("이름과 생년월일이 바뀌면 회원 행(MBR_MEMBER)의 변경 로그 한 줄에 바뀐 사실만 남는다 (STB-84)")
+    void identityChangeLogOnMemberRow() throws Exception {
+        Member m = newMember();
+        IdentityResult changed = new IdentityResult(true, null, "박지은", LocalDate.of(1994, 5, 19), "FEMALE", false, m.phone(), "SKT", m.ci());
+        Cookie c = verify("UPDATE_IDENTITY_INFO", changed, m.access());
+        assertThat(mvc.perform(post("/api/members/me/identity-update").header(CH, "PC").header("Authorization", "Bearer " + m.access()).cookie(c))
+                .andReturn().getResponse().getStatus()).isEqualTo(204);
+        Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER' AND TARGET_ROW_ID = ?", m.id());
+        assertThat(log.get("CHANGED_COLUMN_JSON").toString()).contains("MEMBER_NM", "BIRTH_DT");
+        assertThat(log.get("AFTER_VALUE_JSON").toString()).doesNotContain("박지은", "1994");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_MEMBER_DETAIL' AND TARGET_ROW_ID = ?", Integer.class, m.id())).isZero();
+    }
+
+    @Test
     @DisplayName("데모 본인 정보 다시 인증 (IM-513 A): 가짜 업체는 결과를 정하지 않으면 그 회원의 지금 값과 CI DEMO-CI-{회원 ID}를 돌려줘 데모 회원은 통과한다")
     void demoIdentityReverification() throws Exception {
         Member m = newMember();

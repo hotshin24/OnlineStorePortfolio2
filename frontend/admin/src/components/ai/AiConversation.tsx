@@ -57,7 +57,7 @@ export function AiConversation({ agent, context, examples, drafts }: {
           <button type="submit" className={page.search} disabled={c.busy || !text.trim()}>{c.busy ? "답하는 중…" : "보내기"}</button>
         </div>
       </form>
-      <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 확인하고 저장하세요. 질문과 답은 30일 뒤 지워집니다.</p>
+      <p className={form.small}>AI 답은 틀릴 수 있습니다. 업무 처리는 관련 화면에서 직접 확인하고 저장하세요. 질문과 답, 답의 근거는 30일 뒤 지워집니다.</p>
     </section>
   );
 }

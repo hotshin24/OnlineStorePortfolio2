@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 테스트는 {@link #failNextRevoke}로 폐기 실패를 만든다.
  */
 @Component
-@ConditionalOnProperty(name = "shop.member.social.client", havingValue = "demo", matchIfMissing = true)
+@ConditionalOnProperty(name = "shop.member.social.client", havingValue = "demo")
 public class DemoSocialProviderClient implements SocialProviderClient {
 
     static final Set<String> PROVIDERS = Set.of("KAKAO", "NAVER", "GOOGLE", "APPLE");

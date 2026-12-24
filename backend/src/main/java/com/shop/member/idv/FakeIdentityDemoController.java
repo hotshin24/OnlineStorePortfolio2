@@ -1,5 +1,6 @@
 package com.shop.member.idv;
 
+import com.shop.common.env.NotInProduction;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 새 사람(NEW_PERSON)은 아무것도 하지 않아 지금처럼 거래번호로 만든 새 사람이 된다. 실제 업체로 바꾸면 이 컨트롤러는 뜨지 않는다.
  */
 @RestController
+@NotInProduction
 @ConditionalOnProperty(name = "shop.member.identity-verification.client", havingValue = "fake")
 public class FakeIdentityDemoController {
 
