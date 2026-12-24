@@ -1,0 +1,155 @@
+"""PDF 관리대장을 만든다 (2026-12-24 사용자 지시 "docs/pdf 하위의 모든 PDF를 전수 조사하고 업데이트 대상으로 관리하라").
+
+python3 tools/pdfgen/ledger/ledger.py [--disk <공용 폴더>]   → docs/문서관리/PDF_관리대장.tsv, 요약은 화면
+- 저장소에 없는 PDF(법률, 질문 등)는 --disk로 준 폴더에서 센다. 이름만 적고 내용은 적지 않는다.
+- 규칙(RULES)이 원본, 갈래, 담당, 반영할 것을 정한다. 맞는 규칙이 없는 PDF가 있으면 멈춘다.
+- 업데이트를 마치면 docs/문서관리/PDF_완료기록.tsv에 한 줄을 더한다(경로, 기준 커밋, 확인한 세션, 확인한 것).
+  그 뒤에 원본이나 PDF가 바뀌지 않았으면 "검증 완료"로 나온다.
+"""
+import collections, os, re, subprocess, sys, unicodedata
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
+OUT, DONE = 'docs/문서관리/PDF_관리대장.tsv', 'docs/문서관리/PDF_완료기록.tsv'
+nf = lambda s: unicodedata.normalize('NFC', s)
+P = 'tools/pdfgen/'
+
+
+def git(*a):
+    return subprocess.run(['git', '-c', 'core.quotepath=off', *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+# (경로 정규식, 갈래, 원본, 담당, 반영할 것). 갈래: 현재 = 지금 상태를 설명, 기록 = 당시 기록, 제외, 보류
+# 반영할 것이 비어 있으면 원본이 PDF보다 새것인지로만 판단한다.
+RULES = [
+    (r'법률/', '제외', '법령 원문', '-', '올리지 않음, 고치지 않음 (사용자 지시, CLAUDE.md Git 절)'),
+    (r'법률검토/_src/', '제외', '법률검토 생성기의 원본', '-', '올리지 않음 (사용자 지시)'),
+    (r'법률검토/', '제외', '법률검토/_src', '-', '저장소에 올리지 않음 (사용자 지시). 법률 결정이 바뀔 때만 이 컴퓨터에서 고침'),
+    (r'질문/', '제외', P + 'interview (올리지 않음)', '-', '저장소에 올리지 않음 (2026-12-20 사용자 지시). 내용은 사용자가 말할 때 고침'),
+    (r'학습/', '제외', P + 'study (올리지 않음)', '-', '사용자 개인 학습 자료'),
+    (r'결정/[^/]+/chatgpt', '제외', '외부 검토 자료', '-', '올리지 않음 (Git 절의 검사 대상)'),
+    (r'스케줄/', '보류', '생성기 없음', '-', '사용자가 스케줄을 말할 때만 고침 (2026-12-09 사용자 지시)'),
+    (r'후보테이블/', '기록', '생성기 없음', '-', '2026-11-21 기준 기록. 지금 기준은 테이블_컬럼'),
+    (r'설계패턴/공급정산_정산_패턴검토', '기록', '생성기 없음', '-', '결정 전의 검토본'),
+    (r'결정/AI결정/', '기록', P + 'ai', '7번', ''),
+    (r'결정/구현결정/', '기록', P + 'impl', '3번', ''),
+    (r'결정/명명규칙결정/', '기록', P + 'naming', '1번', ''),
+    (r'결정/운영기반결정/', '기록', P + 'util/split_decisions.py', '2번', ''),
+    (r'결정/(회원|선행)결정/', '기록', P + 'decision_change', '10번', ''),
+    (r'결정/', '기록', P + 'util/split_decisions.py', '10번', ''),
+    (r'API/운영_API', '현재', P + 'api|backend/src/main/java', '3번', 'API 380 → 397개. AI와 사용량 API가 없음'),
+    (r'API/자동_배치', '현재', P + 'api/batch.py|' + P + 'bat|' + P + 'aidb', '3번', ''),
+    (r'구현/DB제약', '현재', P + 'impl/neg_report.py|' + P + 'ddl/neg', '2번', '위반 사례 245 → 292개, 테이블 이름이 바뀌기 전 것'),
+    (r'구현/V파일', '현재', P + 'impl/vfiles.py|db/migration', '2번', ''),
+    (r'구현/로컬DB', '현재', P + 'impl/local_db_guide.html|compose.yaml', '2번', ''),
+    (r'구현/백엔드시험', '현재', P + 'impl/test_report.py|backend/src/test/java', '3번', '시험 547개 → 26일 통합 기준의 수. AI 시험이 없음'),
+    (r'구현/대용량DB', '현재', '생성기 없음', '4번', '대용량 DB의 회원 목록과 대조'),
+    (r'구현/화면테스트', '기록', '생성기 없음', '6번', '1~5단계 기록. 뒤에 생긴 시험은 프론트엔드 현황에 적음'),
+    (r'메뉴얼/', '현재', P + 'manual', '6번', 'AI 도우미, 반품 신청, 주소록, 대시보드 등 12-19 뒤의 화면이 없음'),
+    (r'시나리오/', '현재', P + 'scenario/gen.py', '3번', '바뀐 테이블 이름, 반품 신청(클레임 1차), 테이블과 작업 수'),
+    (r'용어집/DB', '현재', P + 'glossary', '2번', ''),
+    (r'용어집/업무', '현재', P + 'glossary', '8번', '12-16 뒤의 용어(소셜 로그인, 반품 신청, AI 도우미)와 바뀐 테이블 이름'),
+    (r'점검표/프론트', '현재', P + 'checklist/frontend.py', '6번', '12-20 뒤의 화면(반품, 주소록, 대시보드, AI)'),
+    (r'점검표/백엔드', '현재', P + 'checklist/backend.py', '3번', '바뀐 테이블 이름, 테이블·작업 수'),
+    (r'점검표/', '현재', P + 'checklist', '2번', '바뀐 테이블 이름, 1차 테이블 수'),
+    (r'정책명세/정책값', '현재', P + 'common/policy_list.py', '2번', ''),
+    (r'정책명세/운영기반', '현재', P + 'policy', '2번', ''),
+    (r'정책명세/', '현재', P + 'policy', '8번', '12-22 뒤의 구현(1차 안정화 STB, 도서산간)과 대조. AI 조항은 승인된 것만'),
+    (r'종합점검/테이블_컬럼', '현재', P + 'overview/counts.py', '2번', ''),
+    (r'종합점검/답변한', '현재', P + 'overview/inspection', '1번', '12-21 뒤에 답한 질문'),
+    (r'종합점검/백엔드', '현재', '생성기 없음 (손으로 적은 HTML)', '3번', 'API·시험·작업 수, AI'),
+    (r'종합점검/프론트', '현재', '생성기 없음 (손으로 적은 HTML)', '6번', '화면과 시험 수, AI 화면'),
+    (r'종합점검/종합점검', '현재', '생성기 없음 (손으로 적은 HTML)', '1번', '다른 현황을 고친 뒤 마지막에'),
+    (r'종합점검/', '현재', '생성기 없음 (손으로 적은 HTML)', '4번', '26일 오전 대용량 DB를 켤 때 다시 조회'),
+    (r'지시규칙/', '현재', P + 'rules/rules.py|docs/db/00_conventions.md', '2번', '공통 명명 정책(NS-1~NS-26)과 바뀐 이름'),
+    (r'설계패턴/전체도메인', '현재', P + 'overview/gen.py', '2번', ''),
+    (r'설계패턴/', '현재', P + 'axes', '10번', '12-20 뒤의 결정 번호 범위와 바뀐 결정'),
+    (r'테이블_컬럼/검토/', '기록', P + 'review', '2번', '12-18 기준 검토. 이름 변경은 명명 결정에 있음'),
+    (r'테이블_컬럼/[^/]*공통/', '현재', P + 'common|' + P + 'cmm', '2번', ''),
+    (r'테이블_컬럼/[^/]+/.*결정\.pdf', '기록', '도메인의 결정 기록 원본(col_review 등)', '2번', ''),
+    (r'테이블_컬럼/', '현재', '도메인의 data.py', '2번', ''),
+    (r'화면/AI서비스/', '현재', P + 'screen/ai_review', '12번', '승인 전 검토 자료. 서비스가 승인될 때마다 고침'),
+    (r'화면/프론트엔드/', '현재', P + 'screen/frontend', '6번', '12-21 뒤에 바뀐 화면만 (체크아웃, 결제, 레이아웃, 상품, 출고, 결제 관리). AI 화면은 승인 뒤'),
+    (r'화면/', '현재', P + 'screen', '6번', '12-21 뒤에 바뀐 화면과 바뀐 컬럼 이름. AI는 승인된 것만'),
+]
+DOM = {'01': 'cols', '02': 'prd', '03': 'ord', '04': 'pay', '05': 'inv', '06': 'dlv', '07': 'clm|cs', '08': 'prm|dsp|rvw',
+       '09': 'wms|stl|sou', '10': 'common|adm|sys|bat|ntf|stat|aidb'}
+
+
+def main():
+    disk = sys.argv[sys.argv.index('--disk') + 1] if '--disk' in sys.argv else ROOT
+    tracked = {nf(x) for x in git('ls-files', 'docs/pdf').split('\n') if x.lower().endswith('.pdf')}
+    local = set()
+    for r, _, fs in os.walk(os.path.join(disk, 'docs/pdf')):
+        for f in fs:
+            if f.lower().endswith('.pdf') and not f.startswith('._'):
+                local.add(nf(os.path.relpath(os.path.join(r, f), disk)))
+    last, cur = {}, None
+    for l in git('log', '--format=@%h|%ct|%cd', '--date=format:%Y-%m-%d %H:%M', '--name-only', '--', 'docs/pdf').split('\n'):
+        if l.startswith('@'):
+            cur = l[1:].split('|')
+        elif l:
+            last.setdefault(nf(l), cur)
+    memo = {}
+
+    def src_time(src):
+        if src not in memo:
+            paths = [p for p in src.split('|') if os.path.exists(os.path.join(ROOT, p))]
+            o = git('log', '-1', '--format=%ct|%h', '--', *paths).strip() if paths else ''
+            memo[src] = o.split('|') if o else None
+        return memo[src]
+
+    done = {}
+    if os.path.exists(os.path.join(ROOT, DONE)):
+        for l in open(os.path.join(ROOT, DONE), encoding='utf-8').read().split('\n')[1:]:
+            if l.strip():
+                c = l.split('\t')
+                done[c[0]] = c
+    rows, miss = [], []
+    for p in sorted(tracked | (local - tracked)):
+        q = p[len('docs/pdf/'):]
+        rule = next((r for r in RULES if re.match(r[0], q)), None)
+        if not rule:
+            miss.append(p)
+            continue
+        _, kind, src, who, todo = rule
+        m = re.match(r'테이블_컬럼/(\d\d)_', q)
+        if m and m.group(1) in DOM and '결정.pdf' not in q:
+            src = '|'.join(P + d for d in DOM[m.group(1)].split('|'))
+        h = last.get(p) if p in tracked else None
+        s = src_time(src) if '/' in src and kind in ('현재', '기록') else None
+        newer = bool(h and s and int(s[0]) > int(h[1]))
+        d = done.get(p)
+        if kind == '제외':
+            st = '제외'
+        elif kind == '보류':
+            st = '보류 (사용자 지시 때만)'
+        elif d and h and git('merge-base', d[1], 'HEAD').strip().startswith(git('rev-parse', d[1]).strip()) and int(git('log', '-1', '--format=%ct', d[1]).strip()) >= max(int(h[1]), int(s[0]) if s else 0):
+            st = '검증 완료'
+        elif kind == '기록':
+            st = '기록 유지, 내용 대조 대기' if who != '-' else '기록 유지'
+        elif todo:
+            st = '업데이트 필요'
+        elif newer:
+            st = '확인 필요 (원본이 더 새것)'
+        else:
+            st = '최신으로 봄, 확인 전'
+        note = todo or ('원본의 마지막 변경 ' + s[1] if newer else '')
+        rows.append([p, src.replace('|', ', '), kind, h[2] if h else '저장소에 없음', h[0] if h else '-', note, who, st, (d[3] if d else '')])
+    assert not miss, miss[:20]
+    os.makedirs(os.path.join(ROOT, 'docs/문서관리'), exist_ok=True)
+    with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
+        f.write('\t'.join(['파일 경로', '원본 문서', '갈래', '마지막 업데이트', '기준 커밋', '반영할 변경, 제외 근거', '담당', '상태', '확인한 것']) + '\n')
+        for r in rows:
+            f.write('\t'.join(r) + '\n')
+    print('모두', len(rows), '| 저장소', len(tracked), '| 이 컴퓨터에만', len(rows) - len(tracked))
+    for i, name in ((2, '갈래'), (7, '상태')):
+        print(name, dict(collections.Counter(r[i] for r in rows).most_common()))
+    t = collections.defaultdict(collections.Counter)
+    for r in rows:
+        if r[6] != '-':
+            t[r[6]][r[7].split(' (')[0]] += 1
+    for k in sorted(t, key=lambda x: int(x[:-1])):
+        print(k, dict(t[k]))
+
+
+main()
