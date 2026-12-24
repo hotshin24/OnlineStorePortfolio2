@@ -180,7 +180,7 @@ export function BagPage() {
                   <strong>{formatPrice(subtotal + shipping)}</strong>
                 </dd>
               </dl>
-              <p className={styles.note}>VAT included. Member benefits and remote-area fees are applied at checkout.</p>
+              <p className={styles.note}>VAT included. Member benefits are applied at checkout. We cannot deliver to remote islands and mountain areas at the moment.</p>
               {unavailable.length > 0 && (
                 <div className={styles.unavailableBox}>
                   <p>Unavailable items are not included.</p>
