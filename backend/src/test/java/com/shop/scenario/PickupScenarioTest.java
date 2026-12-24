@@ -255,7 +255,7 @@ class PickupScenarioTest extends Phase2Shop {
     }
 
     long create(Claim c) {
-        return admin(WAREHOUSE, "POST", "/pickup-requests", Map.of("claimNo", c.no(), "internalPickupTargetDt", c.at().toLocalDate().plusDays(1).toString()), 201).get("pickupRequestId").asLong();
+        return admin(WAREHOUSE, "POST", "/pickup-requests", Map.of("claimNo", c.no()), 201).get("pickupRequestId").asLong();
     }
 
     Map<String, Object> bookBody(long requestId, int... qtyByBox) {

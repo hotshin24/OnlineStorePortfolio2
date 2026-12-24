@@ -4502,8 +4502,11 @@ def _q25(no, target, fn, sel, ans, ref):
     s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'docs', 'db', '2차구현', fn), encoding='utf-8').read()
     ti = re.match(r'# (.+?) \(DC-', s)[1]; b = s[s.index('**무엇을 정하나:**'):s.index('\n## ')]; rec = re.search(r'\*\*([A-D]) \(추천\)\*\*', b)[1]
     w, opts, r2, rs = _split(re.sub(r'\*\*추천 이유:\*\*', f'**추천 {rec}.**', re.sub(r'^\| \*\*([A-D]) \(추천\)\*\* \|', r'| \1 |', b, flags=re.M))); assert opts and r2 == rec
-    return (no, ti, target, f'경위: 2026-12-25 23번 세션이 배송 2차를 검증하다 찾은 빈 곳. 원문은 `docs/db/2차구현/{fn}`.\n\n[질문 원문]\n' + w, opts, rec, rs, sel, ans + (', 추천안' if sel == rec else ''), ref)
+    return (no, ti, target, f'경위: 2026-12-25 배송 2차를 구현하고 검증하다 찾은 빈 곳(DC-268은 23번, DC-272는 16번 세션). 원문은 `docs/db/2차구현/{fn}`.\n\n[질문 원문]\n' + w, opts, rec, rs, sel, ans + (', 추천안' if sel == rec else ''), ref)
 C.append(_q25('DC-268', '`DLV_PICKUP_REQUEST_ITEM`', '질문_회수완료_DC-268.md', 'A', '"a"',
   '`CK_DLV_PICKUP_REQUEST_ITEM_COMPLETED`의 "취소 + 접수 = 요청"을 미도착이 있을 때만 보게 바꿈(V56). 컬럼 32개 그대로. 앱 규칙: 다시 접수·취소할 수 있는 수량은 요청 − 취소 − 접수와 요청 − 취소 − 도착 가운데 작은 값이고, '
   '박스가 회수 실패가 되는 처리에서도 완료할 수 있는지 다시 본다.'))
 _chg('DC-249', '2026-12-25 DC-268 A로 바뀜: 요청한 상품이 다 왔으면 접수 수량을 따지지 않고 완료한다. 덜 왔을 때만 취소 + 접수 = 요청이어야 완료한다.')
+C.append(_q25('DC-272', '`DLV_PICKUP_REQUEST` `INTERNAL_PICKUP_TARGET_DT`', '질문_회수목표일_DC-272.md', 'A',
+  '"272 A: 1영업일을 내부 운영 목표 초기값으로 설정하며 고객과의 배송 약속이나 법정 기한과 분리한다."',
+  '회수 원인 3개의 `ATTR1` = 1(V57)과 칸 설명(V58). 컬럼은 그대로. 고객 화면, 고객 알림, 환불 기한 계산에는 쓰지 않는다. 서버가 계산하는 방식은 DC-54 A 그대로다.'))
