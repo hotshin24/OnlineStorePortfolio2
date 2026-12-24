@@ -63,7 +63,7 @@ try:
     # V53: 2028-02-01에 도는 것처럼 세션 시각을 옮겨 파티션을 더하고 지운다 (12개월 지난 2026-12, 2027-01을 지우고 2028-05까지 더함)
     _o, e = m.run("SET NAMES utf8mb4; SET TIMESTAMP = UNIX_TIMESTAMP('2028-02-01 01:00:00'); CALL PARTITION_MAINTENANCE_RUN('SCHEDULED', NULL, CURDATE(), NULL);")
     o = m.run("SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'PARTITION_MAINTENANCE' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
-    want = all(f'"{t}": {{"added": 13, "dropped": 2}}' in o for t in ('DLV_COURIER_INTERFACE_LOG', 'DLV_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT'))
+    want = all(f'"{t}": {{"added": 13, "dropped": 2}}' in o for t in ('DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT'))
     say('파티션: 8개 표 모두 성공, 배송 3개는 13개 더하고 2개 지움', not e and o.startswith('SUCCEEDED') and o.count('"added"') == 8 and want, (e, o))
 finally: V.stop() if hasattr(V, 'stop') else os.system(f'docker rm -fv {V.NAME} >/dev/null 2>&1')
 print('실패', fail); sys.exit(1 if fail else 0)
