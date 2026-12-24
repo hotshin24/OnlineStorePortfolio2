@@ -107,7 +107,8 @@ public class OrderCreateService {
                     return new Result(existing.orderNo, false);
                 throw keyReused();
             }
-            areas.requireDeliverable(req.address().postalCode());   // 같은 키의 기존 주문은 위에서 그대로 돌려준다 (구현 IM-993)
+            var ad = req.address();
+            areas.requireDeliverable(ad.postalCode(), ad.roadAddr(), ad.lotNumberAddr(), ad.legalDongCd());   // 같은 키의 기존 주문은 위에서 그대로 돌려준다 (구현 IM-993)
 
             // ③ 상품 판매 조건 (보이는지, 판매 중, 가격 행, 고시 버전, 예약 판매 아님)
             List<Long> skuIds = req.items().stream().map(OrderCreateRequest.Line::skuId).toList();

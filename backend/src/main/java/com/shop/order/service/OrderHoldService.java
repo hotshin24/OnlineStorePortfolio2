@@ -127,7 +127,7 @@ public class OrderHoldService {
         if (!BEFORE_SHIP.contains(o.orderStatusCd))
             throw new BusinessException(ErrorCode.ADDRESS_CHANGE_NOT_ALLOWED, "출고 전 결제 완료 주문만 배송지를 바꿀 수 있습니다. 지금 " + o.orderStatusCd);
         warehouse.requireBeforeWarehouseWork(o.orderId);
-        areas.requireDeliverable(ad.postalCode());   // 구현 IM-993
+        areas.requireDeliverable(ad.postalCode(), ad.roadAddr(), ad.lotNumberAddr(), ad.legalDongCd());   // 구현 IM-993
         OrderDetailRow before = mapper.findDeliveryAddress(o.orderId);
         OrderDetailRow d = new OrderDetailRow();
         d.orderId = o.orderId;

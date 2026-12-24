@@ -103,7 +103,7 @@ public class NonOrderShipmentService {
         r.nonOrderReasonCn = desc;
         r.memberId = memberId;
         NonOrderRecipient to = clean(in.recipient());
-        areas.requireDeliverable(to.postalCode());   // 구현 IM-993
+        areas.requireDeliverable(to.postalCode(), to.roadAddr(), to.lotNumberAddr(), null);   // 구현 IM-993
         r.nonOrderRecipientJsonEnc = to.encrypt(cipher);
         r.shipmentRequestStatusCd = "READY";
         r.requestedAt = now;

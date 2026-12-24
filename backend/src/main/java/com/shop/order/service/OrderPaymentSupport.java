@@ -61,8 +61,9 @@ public class OrderPaymentSupport {
     }
 
     /** 결제 시작 때 배송할 수 있는 지역인지 다시 확인 (구현 IM-993) */
-    public String postalCode(long orderId) {
-        return mapper.findDeliveryAddress(orderId).postalCodeVal;
+    public void requireDeliverable(long orderId, com.shop.delivery.service.DeliveryAreas areas) {
+        var d = mapper.findDeliveryAddress(orderId);
+        areas.requireDeliverable(d.postalCodeVal, d.roadAddr, d.lotNumberAddr, d.legalDongCd);
     }
 
     public OrderPaymentState lockById(long orderId) {

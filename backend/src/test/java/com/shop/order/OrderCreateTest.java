@@ -447,4 +447,19 @@ class OrderCreateTest {
         assertThat(body[1]).isEqualTo(body[0]);
         assertThat(body[2]).contains("DELIVERY_AREA_NOT_SUPPORTED");
     }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 우편번호를 육지 번호로 바꿔 적어도 도로명·지번 주소의 앞부분이나 법정동 코드가 제주·울릉이면 거절. 길 이름·건물 이름·상세 주소의 '제주', '울릉'은 막지 않는다")
+    void remoteAreaByAddress(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
+        String[][] no = {{"제주특별자치도 제주시 첨단로 242", null, null}, {" 제주특별자치도  서귀포시 중앙로 1", null, null}, {"경상북도 울릉군 울릉읍 도동1길 1", null, null}, {"경상북도울릉군 울릉읍 도동1길 1", null, null},
+                {"서울 강남구 테헤란로 152", "제주특별자치도 제주시 연동 312-1", null}, {"제주시 첨단로 242", null, "5011010100"}, {"경북 울릉군 울릉읍 도동1길 1", null, "4794025021"}};
+        for (String[] a : no)
+            assertThatThrownBy(() -> areas.requireDeliverable("06236", a[0], a[1], a[2])).as(String.join("/", a[0], a[1], a[2])).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
+        for (String[] a : new String[][]{{"서울 강남구 제주로 1", "서울 강남구 역삼동 737 제주식당", "1168010100"}, {"경상북도 포항시 북구 울릉로 5", null, "4711310100"}, {"제주로 12", "울릉빌딩", null}})
+            areas.requireDeliverable("06236", a[0], a[1], a[2]);
+        var ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "제주특별자치도 제주시 첨단로 242", null, "101호", "DOOR", "FREE_ACCESS", null, null, "1168010100");
+        MvcResult r = order(1, newKey(), new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), 351_820L, ad, "TERMS-2026-11"));
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat((String) read(r, "$.code")).isEqualTo("DELIVERY_AREA_NOT_SUPPORTED");
+    }
 }

@@ -7,8 +7,8 @@
 SET NAMES utf8mb4;
 
 INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR1_REF_GROUP_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, ATTR4_NM, ATTR4_TYPE_CD, ATTR4_REF_GROUP_CD, ATTR5_NM, ATTR5_TYPE_CD, ATTR5_REF_GROUP_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(1981, 'REMOTE_AREA_POSTAL_CODE', '배송 제한 지역 우편번호 구간', 'Undeliverable Area Postal Code Range', 'DLV', '도서산간 구분', 'CODE', 'REMOTE_AREA', '시작 우편번호', 'TEXT', NULL, '끝 우편번호', 'TEXT', NULL, '출처', 'TEXT', NULL, '출처 자료 기준일', 'TEXT', NULL, '1차에는 도서산간으로 배송하지 않는다 (차수 결정 1차-9 B). 주문, 결제 시작, 배송지 변경, 비주문 출고가 이 구간의 우편번호를 거절한다. 행이 하나도 없거나 값이 틀리면 통과시키지 않고 모두 거절한다', 'SYSTEM', 'FLYWAY:V32');
+(1981, 'REMOTE_AREA_POSTAL_CODE', '배송 제한 지역 우편번호 구간', 'Undeliverable Area Postal Code Range', 'DLV', '도서산간 구분', 'CODE', 'REMOTE_AREA', '시작 우편번호', 'TEXT', NULL, '끝 우편번호', 'TEXT', NULL, '주소 앞부분', 'TEXT', NULL, '법정동 코드 앞자리', 'TEXT', NULL, '1차에는 도서산간으로 배송하지 않는다 (차수 결정 1차-9 B). 주문, 결제 시작, 배송지 변경, 비주문 출고가 이 구간의 우편번호, 이 앞부분으로 시작하는 도로명·지번 주소, 이 앞자리의 법정동 코드를 거절한다. 출처는 우정사업본부 우편번호 고시파일(2026-12-07 기준). 행이 하나도 없거나 값이 틀리면 통과시키지 않고 모두 거절한다', 'SYSTEM', 'FLYWAY:V32');
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(104961, 1981, 'REMOTE_AREA_POSTAL_CODE', 'JEJU', '제주특별자치도', 'Jeju', '제주시와 서귀포시 전체 (추자면, 우도면 포함)', 10, 'N', 'JEJU', '63000', '63644', '우정사업본부 우편번호 고시파일', '2026-12-07', 'SYSTEM', 'FLYWAY:V32'),
-(104962, 1981, 'REMOTE_AREA_POSTAL_CODE', 'ULLEUNG', '울릉군', 'Ulleung', '경상북도 울릉군 전체 (독도 포함)', 20, 'N', 'ISLAND_MOUNTAIN', '40200', '40240', '우정사업본부 우편번호 고시파일', '2026-12-07', 'SYSTEM', 'FLYWAY:V32');
+(104961, 1981, 'REMOTE_AREA_POSTAL_CODE', 'JEJU', '제주특별자치도', 'Jeju', '제주시와 서귀포시 전체 (추자면, 우도면 포함)', 10, 'N', 'JEJU', '63000', '63644', '제주특별자치도', '50', 'SYSTEM', 'FLYWAY:V32'),
+(104962, 1981, 'REMOTE_AREA_POSTAL_CODE', 'ULLEUNG', '울릉군', 'Ulleung', '경상북도 울릉군 전체 (독도 포함)', 20, 'N', 'ISLAND_MOUNTAIN', '40200', '40240', '경상북도 울릉군', '47940', 'SYSTEM', 'FLYWAY:V32');
