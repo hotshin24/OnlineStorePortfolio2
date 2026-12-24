@@ -304,6 +304,12 @@
 
 .helpful {
   composes: btn line from "../ui/Button.module.css";
+}
+
+/* 작은 단추: 공용 단추 파일이 뒤에 실려도 지지 않게 부모와 함께 적는다 */
+.actions .helpful,
+.viewerBar .close,
+.viewerNav .turn {
   height: 44px;
   font-size: var(--fs14);
   line-height: 42px;
@@ -383,12 +389,12 @@
   object-fit: contain;
 }
 
-.close,
+.close {
+  composes: btn line from "../ui/Button.module.css";
+}
+
 .turn {
   composes: btn line from "../ui/Button.module.css";
-  height: 44px;
-  font-size: var(--fs14);
-  line-height: 42px;
 }
 
 @media (min-width: 768px) {

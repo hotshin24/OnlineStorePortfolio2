@@ -55,11 +55,11 @@
   cursor: pointer;
 }
 
-.add label {
+.addButton {
   composes: btn line from "./Button.module.css";
 }
 
-.add input:focus-visible + label {
+.add input:focus-visible + .addButton {
   outline: 2px solid var(--c-text-strong);
   outline-offset: 2px;
 }
@@ -68,7 +68,7 @@
   cursor: default;
 }
 
-.off label {
+.off .addButton {
   opacity: 0.5;
 }
 

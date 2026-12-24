@@ -82,7 +82,7 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
             if (files.length) onAdd(files);
           }}
         />
-        <label htmlFor={id}>{busy ? "Preparing photos…" : "Add photos"}</label>
+        <label htmlFor={id} className={styles.addButton}>{busy ? "Preparing photos…" : "Add photos"}</label>
       </div>
       {error && (
         <p id={`${id}-err`} className={styles.error} role="alert">

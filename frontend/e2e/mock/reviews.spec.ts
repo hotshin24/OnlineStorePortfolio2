@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { CUSTOMER, json, memberSession } from "./lib";
@@ -39,6 +40,7 @@ test.describe("상품 상세", () => {
     await expect(page.getByRole("link", { name: "Rated 4.6 out of 5 (13 reviews)" })).toHaveAttribute("href", "#reviews");
     await expect(s.getByText("Showing 10 of 12")).toBeVisible();
     await expect(s.getByText("75%")).toBeVisible();
+    expect((await s.getByRole("button", { name: /^Helpful/ }).first().boundingBox())!.height).toBe(44);
     await expect(s.getByText("This review is temporarily hidden following a rights infringement request.")).toBeVisible();
     await expect(s.getByRole("heading", { name: "Former member" })).toBeVisible();
     await expect(s.getByRole("heading", { name: "MONOWAVE member" })).toHaveCount(1);
@@ -98,7 +100,11 @@ test.describe("상품 상세", () => {
     const s = section(page);
     await expect(s.getByRole("alert")).toContainText("Reviews couldn't be loaded.");
     await expect(page.getByRole("link", { name: /Rated/ })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "M", exact: true })).toBeEnabled();
+    await page.route("**/api/products/skus?**", (r) => json(r, []));
+    await page.getByRole("button", { name: "M", exact: true }).click();
+    await page.getByRole("button", { name: "Add to Bag" }).click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("monowave.bag") ?? "[]").length)).toBe(1);
+    await page.keyboard.press("Escape");
     fail = false;
     await s.getByRole("button", { name: "Try again" }).click();
     await expect(s.getByText("No reviews yet.")).toBeVisible();
@@ -127,11 +133,11 @@ test.describe("상품 상세", () => {
     const w = page.getByRole("dialog", { name: "Report this review" });
     await w.getByRole("button", { name: "Send report" }).click();
     await expect(w.getByRole("alert")).toHaveText("Choose a reason.");
-    await w.getByText("Photo", { exact: true }).click();
+    await w.getByRole("radio", { name: "Photo", exact: true }).check();
     await w.getByLabel("Other").check();
     await w.getByRole("button", { name: "Send report" }).click();
     await expect(w.getByRole("alert")).toHaveText("Choose the photo you are reporting.");
-    await w.getByText("Photo 2").click();
+    await w.getByRole("radio", { name: "Photo 2" }).check();
     await w.getByLabel(/Details/).fill("This is my photo.");
     await axe(page, "dialog[open]");
     await w.getByRole("button", { name: "Send report" }).click();
@@ -212,7 +218,7 @@ test.describe("쓰기와 고치기", () => {
     await page.getByRole("radio", { name: "Thick", exact: true }).check();
     await page.getByLabel("Your review (required)").fill("Warm and light. 따뜻해요.");
     await expect(page.getByText(/shown as .MONOWAVE member/)).toBeVisible();
-    await page.getByLabel("Add photos").setInputFiles([PHOTO, { name: "a.webp", mimeType: "image/webp", buffer: PIXEL }]);
+    await page.getByLabel("Add photos").setInputFiles([{ name: "a.jpg", mimeType: "image/jpeg", buffer: readFileSync(PHOTO) }, { name: "a.webp", mimeType: "image/webp", buffer: PIXEL }]);
     await expect(page.getByText("Please choose a JPEG or PNG photo.")).toBeVisible();
     await expect(page.getByRole("img", { name: "Selected photo 1" })).toBeVisible();
     await page.getByLabel(/MONOWAVE may use this photo/).check();
@@ -390,4 +396,29 @@ test.describe("내 상품평", () => {
     await expect(page.getByText(/points/i)).toHaveCount(0);
     await axe(page, "main");
   });
+});
+
+// 태그 트리 문서에 넣을 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
+test("화면 사진", async ({ page }, info) => {
+  const dir = process.env.SHOTS;
+  test.skip(!dir);
+  const snap = (n: string) => page.screenshot({ path: `${dir}/${n}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
+  await mine(page, Object.values(d.myReviews).map((r, i) => ({ ...r, reviewId: 100 + i })), null);
+  await open(page);
+  await page.route("**/api/members/me/review-reactions?**", (r) => json(r, d.reactions));
+  await page.goto(`${CUSTOMER}/products/MOCK001`);
+  await expect(section(page).getByText("Showing 10 of 12")).toBeVisible();
+  await snap("1_detail");
+  await page.locator("#rv-9001").getByRole("button", { name: /Report/ }).click();
+  await page.screenshot({ path: `${dir}/2_report_${info.project.name}.jpg`, type: "jpeg", quality: 75 });
+  await page.goto(NEW);
+  await page.getByRole("radio", { name: "4 stars" }).check();
+  await page.getByLabel("Your review (required)").fill("Warm and light. 따뜻해요.");
+  await page.getByLabel("Add photos").setInputFiles(PHOTO);
+  await expect(page.getByRole("img", { name: "Selected photo 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Post review" }).click();
+  await snap("3_write");
+  await page.goto(`${CUSTOMER}/account/reviews?tab=reviewed&saved=posted`);
+  await expect(page.getByText("Your review is posted.")).toBeVisible();
+  await snap("4_mine");
 });

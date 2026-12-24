@@ -35,7 +35,7 @@ export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onP
         <dl className={styles.details}>
           {details.map((d) => (
             <div key={d.label}>
-              <dt>{d.label}</dt>
+              <dt>{d.label}:</dt>
               <dd>{d.value}</dd>
             </div>
           ))}
