@@ -47,26 +47,29 @@ public class DailyChecks {
     public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
                    BiFunction<String, Integer, List<String>> sample, OnViolation onViolation) {
         Map<String, Long> violated = new LinkedHashMap<>();
-        ctx.each(rules, r -> "RULE:" + r, rule -> {
-            long n = count.applyAsLong(rule);
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("rule", rule);
-            item.put("violations", n);
-            if (n > 0) {
-                List<String> rows = sample.apply(rule, SAMPLE_MAX);
-                item.put("rows", rows);
-                if (onViolation != null) {
-                    int marked = onViolation.apply(rule);
-                    if (marked > 0) item.put("marked", marked);
+        try {
+            ctx.each(rules, r -> "RULE:" + r, rule -> {
+                long n = count.applyAsLong(rule);
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rule", rule);
+                item.put("violations", n);
+                if (n > 0) {
+                    List<String> rows = sample.apply(rule, SAMPLE_MAX);
+                    item.put("rows", rows);
+                    if (onViolation != null) {
+                        int marked = onViolation.apply(rule);
+                        if (marked > 0) item.put("marked", marked);
+                    }
+                    log.warn("{} 위반 {} {}건: {}", label, rule, n, rows);
+                    ctx.count("rules_violated");
+                    violated.put(rule, n);
                 }
-                log.warn("{} 위반 {} {}건: {}", label, rule, n, rows);
-                ctx.count("rules_violated");
-                violated.put(rule, n);
-            }
-            ctx.note("checks", item);
-            return Outcome.SUCCESS;
-        });
-        if (!violated.isEmpty()) alert(ctx, jobCd, violated);
+                ctx.note("checks", item);
+                return Outcome.SUCCESS;
+            });
+        } finally {   // 도중에 멈춰도 이미 찾은 위반은 알린다
+            if (!violated.isEmpty()) alert(ctx, jobCd, violated);
+        }
         return violated.size();
     }
 

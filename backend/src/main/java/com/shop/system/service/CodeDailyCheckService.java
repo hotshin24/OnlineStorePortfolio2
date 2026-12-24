@@ -3,6 +3,7 @@ package com.shop.system.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
 import com.shop.common.code.CodeMapper;
 import com.shop.common.code.CodeRows;
@@ -52,10 +53,10 @@ public class CodeDailyCheckService {
         this.mapper = mapper;
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.sys-code-daily-check:0 0 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.sys-code-daily-check:0 0 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(JOB, ctx -> checks.run(ctx, JOB, "공통코드 매일 검증", RULES, this::count, this::sample, null));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "공통코드 매일 검증", RULES, this::count, this::sample, null));
     }
 
     public long count(String rule) {
