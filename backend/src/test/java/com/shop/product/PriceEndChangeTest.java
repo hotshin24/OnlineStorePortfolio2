@@ -91,6 +91,7 @@ class PriceEndChangeTest {
     @Autowired MovableClock clock;
     @Autowired PriceChangeService prices;
     @Autowired PriceBatchService batch;
+    @Autowired com.shop.product.mapper.ProductDisplayMapper daily;
     @Autowired MockMvc mvc;
     @Autowired FakeNotificationVendorClient sms;
     @Autowired PasswordEncoder passwords;
@@ -381,6 +382,12 @@ class PriceEndChangeTest {
         assertThat(l(nb.get("PREVIOUS_PRICE_HIST_ID"))).isEqualTo(14);
         assertThat(l(nb.get("EXTENDED_SALE_PRICE_HIST_ID"))).isEqualTo(special);
         assertThat(nb.get("REPLACED_RESTORE_PRICE_HIST_ID")).isNull();
+        // 매일 검증: 대체할 복귀 행이 없는 것은 맞는 모양이고, 복귀 행이 아닌 행을 가리키면 잡는다 (STB-45)
+        String key = "PRD_PRICE_HIST:" + r.restorePriceHistId();
+        assertThat(daily.check("EXTENSION_SHAPE", 1000)).doesNotContain(key);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET REPLACED_RESTORE_PRICE_HIST_ID = ? WHERE PRICE_HIST_ID = ?", special, r.restorePriceHistId());
+        assertThat(daily.check("EXTENSION_SHAPE", 1000)).contains(key);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET REPLACED_RESTORE_PRICE_HIST_ID = NULL WHERE PRICE_HIST_ID = ?", r.restorePriceHistId());
         assertThat(hist(special).get("APPLY_END_AT")).isEqualTo(D12);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRD_PRICE_HIST' AND TARGET_ROW_ID = ? AND DATA_CHANGE_LOG_ID > ?",
                 Integer.class, special, maxChange)).isEqualTo(1);

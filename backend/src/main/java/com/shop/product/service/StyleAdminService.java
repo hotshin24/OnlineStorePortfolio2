@@ -520,7 +520,7 @@ public class StyleAdminService {
         if (colorEditable(st, color)) {
             requirePeriod(k.saleStartAt, k.saleEndAt, cur, periodStart(st, color), periodEnd(st, color), "상품과 컬러");
             RowVersions.requireUpdated(mapper.updateSku(k), "PRD_SKU", skuId);
-            changes.skuOverride(skuId, cur.get("SIZE_MEASUREMENT_OVERRIDE_JSON"), k.sizeMeasurementOverrideJson);
+            changes.sku(skuId, cur, k.sizeNoticeCn, k.sizeMeasurementOverrideJson);
             rv++;
         } else {
             if (barcodeChanged && cur.get("BARCODE_NO") != null) throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "배정된 바코드는 바꿀 수 없습니다.");

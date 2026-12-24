@@ -344,6 +344,32 @@ class AiBusinessToolTest {
     }
 
     @Test
+    @DisplayName("사이즈: 컬러마다 실측이 다르면 표마다 어느 컬러인지 적고, 재고도 그 컬러의 것이다 (STB-74)")
+    void sizesByColor() {
+        ProductDetail d = new ProductDetail();
+        d.styleNo = "MW26FWKN103";
+        d.sizeMeasurementJson = "{\"XL\":{\"TOTAL_LENGTH\":68}}";
+        for (String nm : List.of("Navy", "Cream")) {
+            ProductDetail.Color c = new ProductDetail.Color();
+            c.colorDisplayNm = nm;
+            if (nm.equals("Navy")) c.sizeMeasurementJson = "{\"XL\":{\"TOTAL_LENGTH\":66}}";
+            ProductDetail.Sku k = new ProductDetail.Sku();
+            k.sizeCd = "XL";
+            k.purchasable = nm.equals("Cream");
+            k.salePriceAmt = new BigDecimal("118000");
+            c.skus.add(k);
+            d.colors.add(c);
+        }
+        when(products.cards(SalesChannel.PC, List.of("MW26FWKN103"))).thenReturn(List.of(new com.shop.product.domain.ProductCard()));
+        when(products.detail(SalesChannel.PC, "MW26FWKN103")).thenReturn(d);
+        List<AiTool> t = new SizeTools(products, codes).all();
+        Rows r = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "TOTAL_LENGTH", "cm", new BigDecimal("66.0"));
+        assertThat(r.rows()).extracting(m -> m.get("color")).containsExactly("Navy", "Cream");
+        assertThat(r.rows()).extracting(m -> m.get("inStock")).containsExactly(false, true);
+        assertThat(run(t, "product_info", "styleNo", "MW26FWKN103").rows().getFirst().get("measurements").toString()).contains("Navy", "66", "Cream", "68").doesNotContain("inStock");
+    }
+
+    @Test
     @DisplayName("사이즈: 가까운 순으로 3개, 품절 표시, 없는 부위면 있는 부위를 알려 주고, 몸무게는 어디에도 없다")
     void sizes() {
         ProductDetail d = new ProductDetail();
