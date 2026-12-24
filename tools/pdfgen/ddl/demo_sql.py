@@ -69,6 +69,9 @@ STYLES = [
 # 2026-12-20 사용자 "여기 있는거 다 올리라고.." (시안 images 폴더의 상품 전부, 주얼리·선글라스·지갑 17개는 맞는 분류가 없어 뺌, 답 C).
 # 기존 49개 뒤에 이어 붙여 기존 품번·세트 품번(MW26FWTS107)을 지킨다. 이름에 실제 브랜드(JW Anderson·Moncler·Pringle)와 모욕적인 단어는 쓰지 않는다.
 ORIG_STYLES = len(STYLES)
+# 사진에 모욕적인 단어가 찍힌 상품은 판매 중지로 두어 고객 화면 어디에도 나오지 않게 한다 (2026-12-24 사용자 결정). 행과 사진은 지우지 않고, 저장되는 파일 이름에서는 그 단어를 뺀다
+HIDDEN_STYLES = {'Anonymous Slogan Jumper'}
+def file_nm(f): return re.sub(r'(?i)faggots', 'Slogan', os.path.basename(f))
 STYLES += [
  ('acc', 'FourWayFastenedScarf', 'Four Way Fastened Scarf', 'ACC/SCARF/SCARF', 'UNISEX', 320000, 9),
  ('acc', 'WinnerFootballKnittedScarf', 'Winner Football Knitted Scarf', 'ACC/SCARF/MUFFLER', 'UNISEX', 260000, 9),
@@ -609,6 +612,7 @@ def build(src):
                   MAX_DISPLAY_DISCOUNT_RT=md_pct or 0, DISCOUNT_LIMIT_RT=50, **CREATED)
         at = launch[n]
         st.update(SALE_START_AT=at, DISPLAY_START_AT=at, FIRST_SALE_STARTED_AT=at, FIRST_DISPLAYED_AT=at)
+        if name in HIDDEN_STYLES: st['SALE_STATUS_CD'] = 'SUSPENDED'
         rows['PRD_STYLE'].append(st)
         sizes = SIZES[small['SIZE_SYSTEM_CD']]
         chosen = avail[:max_colors]
@@ -691,12 +695,12 @@ def build(src):
             story_media = {}
             for j, (f, typ) in enumerate(plan):
                 mid_ = nxt('MEDIA')
-                rel = f'demo/{style_no}/{os.path.basename(f)}'
+                rel = f'demo/{style_no}/{file_nm(f)}'
                 image_list.append((f, rel))
                 m = copy.deepcopy(tmpl['MEDIA'])
                 m.update(STYLE_MEDIA_ID=mid_, STYLE_ID=sid, STYLE_COLOR_ID=scid, MEDIA_TYPE_CD=typ, MEDIA_TITLE_NM=f'{name} {disp} {j + 1}',
-                         ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=os.path.basename(f), MIME_TYPE_VAL='image/webp',
-                         FILE_SIZE_BYTE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else (os.path.join(DS.GEN_DIR, f[10:]) if f.startswith('generated/') else os.path.join(src, f))), FILE_SHA256_HASH=f'SHA256({os.path.basename(f)})', WIDTH_PIXEL_VAL=None, HEIGHT_PIXEL_VAL=None,
+                         ALTERNATIVE_TEXT_CN=f'{name} in {disp}', SORT_SN=j + 1, MEDIA_URL=rel, ORIGINAL_FILE_NM=file_nm(f), MIME_TYPE_VAL='image/webp',
+                         FILE_SIZE_BYTE_VAL=os.path.getsize(os.path.join(THUMB_DIR, f[7:]) if f.startswith('thumbs/') else (os.path.join(DS.GEN_DIR, f[10:]) if f.startswith('generated/') else os.path.join(src, f))), FILE_SHA256_HASH=f'SHA256({file_nm(f)})', WIDTH_PIXEL_VAL=None, HEIGHT_PIXEL_VAL=None,
                          FILE_RETAIN_UNTIL_AT=None, DELETED_BY_TYPE_CD=None, DELETED_BY=None, DELETED_AT=None, CAPTURED_AT=None,
                          FOCAL_X_RATIO_VAL=None, FOCAL_Y_RATIO_VAL=None, CREATED_AT='2026-10-20 11:00:00', FILE_REVIEWED_AT='2026-10-20 11:00:00')
                 rows['PRD_STYLE_MEDIA'].append(m)
