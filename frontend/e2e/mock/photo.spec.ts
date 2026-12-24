@@ -7,6 +7,8 @@ import { fileProblem, plan, WHOLE } from "../../customer/src/lib/photo";
 // 사진 줄이기(#12)의 규칙과 실제 브라우저의 그리기. 화면은 아직 없다
 test("자를 자리: 768×1024 안으로 줄이고 키우지 않으며, 벗어난 값은 안으로 당긴다", () => {
   expect(plan(3000, 4000, WHOLE)).toMatchObject({ w: 768, h: 1024 });
+  expect(plan(3000, 4000, WHOLE, { w: 1536, h: 2048 }), "쓰는 곳이 최대 크기를 정할 수 있음").toMatchObject({ w: 1536, h: 2048 });
+  expect(plan(1000, 1000, WHOLE, { w: 1536, h: 2048 })).toMatchObject({ w: 1000, h: 1000 });
   expect(plan(4000, 1000, WHOLE)).toMatchObject({ w: 768, h: 192 });
   expect(plan(300, 200, WHOLE)).toMatchObject({ w: 300, h: 200 });
   expect(plan(1000, 1000, { x: 0.5, y: 0.5, w: 9, h: 9 })).toMatchObject({ x: 500, y: 500, sw: 500, sh: 500 });
@@ -34,8 +36,9 @@ test("다시 그린 사진: JPEG이고, 원본에 숨은 글(위치 정보 자�
     const bmp = await createImageBitmap(blob), d = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
     d.drawImage(bmp, 0, 0, 1, 1);
     const [r, , b] = d.getImageData(0, 0, 1, 1).data;
-    return { before: await has(file), after: await has(blob), type: blob.type, w: bmp.width, h: bmp.height, blue: b > 200 && r < 60,
+    const small = await shrinkPhoto(file, undefined, { w: 50, h: 50 }), sm = await createImageBitmap(small.blob);
+    return { max: [sm.width, sm.height], before: await has(file), after: await has(blob), type: blob.type, w: bmp.width, h: bmp.height, blue: b > 200 && r < 60,
       fake: await shrinkPhoto(new File(["<script>alert(1)</script>"], "x.png", { type: "image/png" })), stored: localStorage.length + sessionStorage.length };
   }, photo);
-  expect(out).toEqual({ before: [true, true], after: [false, false], type: "image/jpeg", w: 200, h: 200, blue: true, fake: { problem: "broken" }, stored: 0 });
+  expect(out).toEqual({ max: [25, 50], before: [true, true], after: [false, false], type: "image/jpeg", w: 200, h: 200, blue: true, fake: { problem: "broken" }, stored: 0 });
 });
