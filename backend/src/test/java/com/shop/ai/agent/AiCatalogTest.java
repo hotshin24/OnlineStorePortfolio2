@@ -1,5 +1,6 @@
 package com.shop.ai.agent;
 
+import com.shop.batch.SumChecks;
 import com.shop.ai.answer.AiScreen;
 import com.shop.delivery.service.DeliveryDailyCheckService;
 import com.shop.inventory.service.InventoryReconService;
@@ -30,6 +31,7 @@ class AiCatalogTest {
         Set<String> rules = new HashSet<>(Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER", "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN"));
         Stream.of(OrderDailyCheckService.RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
                 ProductDisplayBatchService.RULES, CodeDailyCheckService.RULES, SystemDailyCheckService.RULES).forEach(rules::addAll);
+        Stream.of(SumChecks.INVENTORY, SumChecks.PAYMENT, SumChecks.ORDER).flatMap(List::stream).map(SumChecks.Rule::code).forEach(rules::add);
         assertThat(guides.keySet()).containsExactlyInAnyOrderElementsOf(rules);
         List<String> screens = Arrays.stream(AiScreen.values()).map(Enum::name).toList();
         assertThat(guides.values()).allSatisfy(g -> {

@@ -4495,3 +4495,15 @@ _chg('DC-26', '2026-12-24 DC-254 A로 바뀜: 2차부터 도서산간은 고정 
 _chg('DC-134', '2026-12-24 DC-263 A로 바뀜: 반영 여부 칸은 판정이 "반영"인지와 늘 같아서 뺐다. 먼저 일어난 이벤트가 늦게 오면 그 운송장의 이벤트를 발생 순서로 다시 판정한다(2차).')
 _chg('DC-213', '2026-12-24 DC-240 A로 바뀜: 기산 구분 칸은 사고 유형으로 정해져 뺐다. 기산 일자는 그대로다.')
 _chg('DC-218', '2026-12-24 DC-237 A로 바뀜: 종결 일시 칸은 상태 변경 일시와 늘 같은 값이라 뺐다. 종결한 사고는 다시 열지 않는다.')
+# 2026-12-25 회수 요청 상품의 완료 규칙 (DC-268, 원문 docs/db/2차구현/질문_회수완료_DC-268.md, 사용자 답은 23번 세션 창)
+def _q25(no, target, fn, sel, ans, ref):
+    import re
+    from q1210 import _split
+    s = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'docs', 'db', '2차구현', fn), encoding='utf-8').read()
+    ti = re.match(r'# (.+?) \(DC-', s)[1]; b = s[s.index('**무엇을 정하나:**'):s.index('\n## ')]; rec = re.search(r'\*\*([A-D]) \(추천\)\*\*', b)[1]
+    w, opts, r2, rs = _split(re.sub(r'\*\*추천 이유:\*\*', f'**추천 {rec}.**', re.sub(r'^\| \*\*([A-D]) \(추천\)\*\* \|', r'| \1 |', b, flags=re.M))); assert opts and r2 == rec
+    return (no, ti, target, f'경위: 2026-12-25 23번 세션이 배송 2차를 검증하다 찾은 빈 곳. 원문은 `docs/db/2차구현/{fn}`.\n\n[질문 원문]\n' + w, opts, rec, rs, sel, ans + (', 추천안' if sel == rec else ''), ref)
+C.append(_q25('DC-268', '`DLV_PICKUP_REQUEST_ITEM`', '질문_회수완료_DC-268.md', 'A', '"a"',
+  '`CK_DLV_PICKUP_REQUEST_ITEM_COMPLETED`의 "취소 + 접수 = 요청"을 미도착이 있을 때만 보게 바꿈(V56). 컬럼 32개 그대로. 앱 규칙: 다시 접수·취소할 수 있는 수량은 요청 − 취소 − 접수와 요청 − 취소 − 도착 가운데 작은 값이고, '
+  '박스가 회수 실패가 되는 처리에서도 완료할 수 있는지 다시 본다.'))
+_chg('DC-249', '2026-12-25 DC-268 A로 바뀜: 요청한 상품이 다 왔으면 접수 수량을 따지지 않고 완료한다. 덜 왔을 때만 취소 + 접수 = 요청이어야 완료한다.')

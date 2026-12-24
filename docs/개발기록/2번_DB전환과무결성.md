@@ -48,7 +48,7 @@
 | CHECK, UK, FK | 한 행 안의 모순, 중복, 없는 부모 | `db/migration`, 위반 사례 `tools/pdfgen/ddl/neg/`, `verify.py` |
 | 복합 FK | 다른 상품의 가격 행을 가리키는 것 | PC-266 A, OC-232 B(주문 수량 사본) |
 | 앱 검사와 조건부 UPDATE | 두 테이블에 걸친 조건, 동시에 바꾸는 것 | `docs/db/DDL_백엔드_구현목록.xlsx` |
-| 매일 검증 | 위에서 놓친 것 | 각 `*CheckMapper.xml`, STB-52(시험 중, 완료 아님) |
+| 매일 검증 | 위에서 놓친 것 | 각 `*CheckMapper.xml`, STB-52(합계 6가지, 12-25 main) |
 
 **배운 것:** CHECK는 결과가 NULL이면 통과한다. 반드시 막아야 하면 `IS NOT NULL AND`를 붙인다(IC-283, 같은 실수를 PC-303에서 다시 함).
 
