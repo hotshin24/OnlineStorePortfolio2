@@ -51,7 +51,7 @@ public interface AiMapper {
 
     List<Spent> sumSpentSince(@Param("since") LocalDateTime since);
 
-    int countSpendLimitAfter(@Param("after") LocalDateTime after);
+    int countSpendLimitAfter(@Param("after") LocalDateTime after, @Param("acceptedFrom") LocalDateTime acceptedFrom);
 
     void insertRun(Run r);
 
@@ -70,7 +70,13 @@ public interface AiMapper {
     /** 끝 상태로. 성공은 취소를 요청하지 않았을 때만 된다. 실제 비용은 그 실행의 모델 호출 비용 합이다 */
     int endRun(Run r);
 
-    /** 만료된 실행을 서버 중단으로 닫음 */
+    /** 끝나지 않은 자식을 번호 순으로 잠그고 돌려준다. 부모보다 먼저 부른다 */
+    List<Long> lockOpenChildren(@Param("parentId") long parentId);
+
+    /** 끝나지 않은 실행을 잠근다. 이미 끝났거나, expiredAt을 주었는데 아직 만료되지 않았으면 null */
+    Long lockOpen(@Param("runId") long runId, @Param("expiredAt") LocalDateTime expiredAt);
+
+    /** 서버 중단으로 닫음. lockOpen으로 확인하고, 호출을 먼저 닫은 뒤 부른다(비용을 여기서 더한다) */
     int expireRun(Run r);
 
     List<Long> findExpired(@Param("now") LocalDateTime now);

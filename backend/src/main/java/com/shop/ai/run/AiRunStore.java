@@ -361,20 +361,29 @@ class AiRunStore {
         });
     }
 
-    /** 만료된 접수·실행을 서버 중단으로 닫는다. 모델을 다시 부르지 않고 그때까지의 비용을 남긴다 */
+    /** 만료된 접수·실행을 서버 중단으로 닫는다. 모델을 다시 부르지 않고 그때까지의 비용을 남긴다. 부모는 남은 자식과 한 트랜잭션에서 닫는다 */
     int closeExpired() throws Exception {
         int n = 0;
-        for (long id : permits.save(() -> mapper.findExpired(now()))) {
-            Run r = run(id);
-            r.endedAt = now();
-            n += permits.save(() -> {
-                int closed = mapper.expireRun(r);
-                if (closed == 1) closeOpenCalls(id, r.endedAt);
-                return closed;
-            });
-        }
+        for (long id : permits.save(() -> mapper.findExpired(now()))) n += permits.save(() -> expire(id));
         if (n > 0) log.warn("서버 중단으로 닫은 AI 실행 {}건", n);
         return n;
+    }
+
+    /** 자식 → 부모 순으로 잠그고, 늦은 답이 비용을 바꾸지 못하게 호출을 모두 닫은 뒤 비용을 더한다 */
+    private int expire(long id) {
+        List<Long> children = mapper.lockOpenChildren(id);
+        LocalDateTime at = now();
+        if (mapper.lockOpen(id, at) == null) return 0;   // 그사이 끝났거나 만료가 늘었다
+        for (long c : children) stop(c, at);
+        stop(id, at);
+        return 1 + children.size();
+    }
+
+    private void stop(long id, LocalDateTime at) {
+        closeOpenCalls(id, at);
+        Run r = run(id);
+        r.endedAt = at;
+        mapper.expireRun(r);
     }
 
     private void save(Callable<?> work) {

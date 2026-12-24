@@ -111,7 +111,7 @@
 
     <select id="countSpendLimitAfter" resultType="int">
         SELECT COUNT(*) FROM SYS_AI_RUN
-         WHERE AI_RUN_STATUS_CD = 'FAILED' AND FAILURE_REASON_CD = 'SPEND_LIMIT'<if test="after != null"> AND ENDED_AT &gt; #{after}</if>
+         WHERE AI_RUN_STATUS_CD = 'FAILED' AND FAILURE_REASON_CD = 'SPEND_LIMIT'<if test="after != null"> AND ENDED_AT &gt; #{after}</if><if test="acceptedFrom != null"> AND ACCEPTED_AT &gt;= #{acceptedFrom}</if>
     </select>
 
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="aiRunId">
@@ -214,10 +214,20 @@
         <if test="aiRunStatusCd == 'SUCCEEDED' or aiRunStatusCd == 'PARTIALLY_SUCCEEDED'">AND CANCEL_REQUESTED_AT IS NULL</if>
     </update>
 
+    <!-- 끝나지 않은 자식을 번호 순으로 잠근다 -->
+    <select id="lockOpenChildren" resultType="long">
+        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') ORDER BY AI_RUN_ID FOR UPDATE
+    </select>
+
+    <select id="lockOpen" resultType="long">
+        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_ID = #{runId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')<if test="expiredAt != null"> AND EXPIRES_AT &lt; #{expiredAt}</if> FOR UPDATE
+    </select>
+
+    <!-- lockOpen으로 확인한 행만 -->
     <update id="expireRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SERVER_STOPPED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
                ACTUAL_COST_AMT = <include refid="cost"/>, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND EXPIRES_AT &lt; #{endedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </update>
 
     <select id="findExpired" resultType="long">

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- AI 기록의 매일 검증. 뜻은 tools/pdfgen/ddl/security_checks.sql의 C01~C17과 같고(마지막 하나는 5번 세션의 C07), 다른 점은 둘: 정책값을 바꾸기 전의 행은 새 값으로 재지 않고, 보관 규칙과 동시 실행 말고는 최근 8일만 본다 -->
+<mapper namespace="com.shop.ai.run.AiCheckMapper">
+    <select id="find" resultType="string">
+        SELECT CAST(ID AS CHAR) FROM (
+        <choose>
+            <!-- C01 보관 기간이 지난 AI 질문과 답이 지워지지 않고 남음 -->
+            <when test="rule == 'AI_CONTENT_OVERDUE'">SELECT AI_RUN_ID AS ID FROM SYS_AI_RUN WHERE PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT &lt; #{today} - INTERVAL 1 DAY</when>
+            <!-- C02 AI 질문과 답의 보관 만료일이 정한 기간보다 늦음 -->
+            <when test="rule == 'AI_CONTENT_RETENTION'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'CONTENT_RETENTION_PERIOD'
+             WHERE r.ACCEPTED_AT &gt;= #{since} AND (c.UPDATED_AT IS NULL OR r.ACCEPTED_AT &gt; c.UPDATED_AT) AND r.PII_RETENTION_END_DT &gt; DATE(r.ACCEPTED_AT) + INTERVAL CAST(c.ATTR1_VAL AS SIGNED) DAY</when>
+            <!-- C03 탈퇴가 끝난 회원의 AI 실행이나 대화가 회원과 이어져 있음 -->
+            <when test="rule == 'AI_WITHDRAWN_MEMBER'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN MBR_MEMBER m ON m.MEMBER_ID = r.MEMBER_ID WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN'
+            UNION ALL SELECT CONCAT('C', v.AI_CONVERSATION_ID) FROM SYS_AI_CONVERSATION v JOIN MBR_MEMBER m ON m.MEMBER_ID = v.MEMBER_ID WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN'</when>
+            <!-- C04 AI 대화의 주인과 그 안에 든 실행의 주인이 다름 -->
+            <when test="rule == 'AI_CONVERSATION_OWNER'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_AI_CONVERSATION v ON v.AI_CONVERSATION_ID = r.AI_CONVERSATION_ID
+             WHERE r.ACCEPTED_AT &gt;= #{since} AND NOT (r.MEMBER_ID &lt;=&gt; v.MEMBER_ID AND r.ADMIN_USER_ID &lt;=&gt; v.ADMIN_USER_ID)</when>
+            <!-- C05 AI 대화의 도우미와 그 안에 든 실행의 도우미가 다름 -->
+            <when test="rule == 'AI_CONVERSATION_AGENT'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_AI_CONVERSATION v ON v.AI_CONVERSATION_ID = r.AI_CONVERSATION_ID JOIN SYS_AI_AGENT_VERSION a ON a.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID
+             WHERE r.ACCEPTED_AT &gt;= #{since} AND a.AI_AGENT_CD &lt;&gt; v.AI_AGENT_CD</when>
+            <!-- C06 함께 돈 AI 실행의 부모와 자식이 서로 다른 사람의 것임 -->
+            <when test="rule == 'AI_CHILD_OWNER'">SELECT c.AI_RUN_ID AS ID FROM SYS_AI_RUN c JOIN SYS_AI_RUN p ON p.AI_RUN_ID = c.PARENT_AI_RUN_ID
+             WHERE c.ACCEPTED_AT &gt;= #{since} AND NOT (c.MEMBER_ID &lt;=&gt; p.MEMBER_ID AND c.ADMIN_USER_ID &lt;=&gt; p.ADMIN_USER_ID)</when>
+            <!-- C07 회원이 관리자용 AI 도우미를 실행함 -->
+            <when test="rule == 'AI_MEMBER_AGENT'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION a ON a.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.AI_USER_TYPE_CD = 'MEMBER'
+               AND a.AI_AGENT_CD NOT IN ('PRODUCT_FINDER', 'SIZE_HELPER', 'VOICE_SHOPPING', 'IMAGE_PRODUCT_FINDER', 'STYLIST')</when>
+            <!-- C08 회원의 AI 실행이 관리자 메뉴의 자료를 조회함 -->
+            <when test="rule == 'AI_MEMBER_TOOL'">SELECT t.AI_RUN_ID AS ID FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.AI_USER_TYPE_CD = 'MEMBER'
+               AND t.TOOL_CALL_STATUS_CD &lt;&gt; 'REJECTED' AND (t.MENU_CD IS NOT NULL OR t.APPLIED_SCOPE_JSON IS NOT NULL)</when>
+            <!-- C09 AI가 조회와 제안이 아닌 업무 처리를 함 -->
+            <when test="rule == 'AI_TOOL_LEVEL'">SELECT t.AI_RUN_ID AS ID FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since}
+               AND (t.AI_EXECUTION_LEVEL_CD = 'APPROVED_EXECUTION' OR t.PERMISSION_ACTION_CD IN ('WRITE', 'DELETE', 'APPROVE', 'DOWNLOAD', 'EXPORT', 'PII_UNMASK'))</when>
+            <!-- C10 끝난 AI 실행이 모델이나 도구를 더 부름 -->
+            <when test="rule == 'AI_CALL_AFTER_END'">SELECT x.AI_RUN_ID AS ID FROM SYS_AI_MODEL_CALL x JOIN SYS_AI_RUN r ON r.AI_RUN_ID = x.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND x.REQUESTED_AT &gt; r.ENDED_AT
+            UNION ALL SELECT x.AI_RUN_ID FROM SYS_AI_TOOL_CALL x JOIN SYS_AI_RUN r ON r.AI_RUN_ID = x.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND x.STARTED_AT &gt; r.ENDED_AT</when>
+            <!-- C11 끝난 AI 실행에 끝나지 않은 호출이 남음 -->
+            <when test="rule == 'AI_CALL_LEFT_OPEN'">SELECT x.AI_RUN_ID AS ID FROM SYS_AI_MODEL_CALL x JOIN SYS_AI_RUN r ON r.AI_RUN_ID = x.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ENDED_AT IS NOT NULL AND x.MODEL_CALL_STATUS_CD = 'REQUESTED'
+            UNION ALL SELECT x.AI_RUN_ID FROM SYS_AI_TOOL_CALL x JOIN SYS_AI_RUN r ON r.AI_RUN_ID = x.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND r.ENDED_AT IS NOT NULL AND x.TOOL_CALL_STATUS_CD = 'RUNNING'</when>
+            <!-- C12 AI 실행에 적힌 비용이 모델 호출 비용의 합과 다름 -->
+            <when test="rule == 'AI_COST_SUM'">SELECT ROOT_ID AS ID FROM (SELECT COALESCE(r.PARENT_AI_RUN_ID, r.AI_RUN_ID) AS ROOT_ID, SUM(r.ACTUAL_COST_AMT) AS WRITTEN, SUM(r.ENDED_AT IS NULL) AS OPEN_CNT,
+                    SUM((SELECT COALESCE(SUM(x.COST_AMT), 0) FROM SYS_AI_MODEL_CALL x WHERE x.AI_RUN_ID = r.AI_RUN_ID)) AS CALLED
+                      FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} GROUP BY ROOT_ID HAVING SUM(r.CHILD_SN = 0) = 1) z
+             WHERE OPEN_CNT = 0 AND NOT (WRITTEN &lt;=&gt; CALLED)</when>
+            <!-- C13 하루에 쓴 AI 비용이 하루 한도를 넘음 -->
+            <when test="rule == 'AI_DAILY_COST'">SELECT z.D AS ID FROM (SELECT DATE(ACCEPTED_AT) AS D, SUM(IF(ENDED_AT IS NULL, EXPECTED_COST_AMT, ACTUAL_COST_AMT)) AS SPENT FROM SYS_AI_RUN WHERE ACCEPTED_AT &gt;= #{since} GROUP BY D) z
+              JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'DAILY_COST_LIMIT' WHERE (c.UPDATED_AT IS NULL OR c.UPDATED_AT &lt; z.D) AND z.SPENT &gt; CAST(c.ATTR1_VAL AS DECIMAL(12,6))</when>
+            <!-- C14 한 사람이 끝나지 않은 AI 실행을 둘 이상 가짐 -->
+            <when test="rule == 'AI_ACTIVE_TWICE'">SELECT MAX(AI_RUN_ID) AS ID FROM SYS_AI_RUN WHERE CHILD_SN = 0 AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') GROUP BY AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID HAVING COUNT(*) &gt; 1</when>
+            <!-- C15 AI 도구 기록에 전화번호나 이메일 모양의 글이 있음 -->
+            <when test="rule == 'AI_TOOL_CONTACT'">SELECT t.AI_RUN_ID AS ID FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.ACCEPTED_AT &gt;= #{since}
+               AND REGEXP_LIKE(CONCAT_WS(' ', CAST(t.PARAMETER_JSON AS CHAR), CAST(t.EVIDENCE_JSON AS CHAR)), '01[016789][- ]?[0-9]{3,4}[- ]?[0-9]{4}|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+[.][A-Za-z]{2,}')</when>
+            <!-- C16 사용을 시작하지 않은 설정으로 AI가 실행됨 -->
+            <when test="rule == 'AI_VERSION_NOT_STARTED'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION a ON a.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID WHERE r.ACCEPTED_AT &gt;= #{since} AND (a.USE_STARTED_AT IS NULL OR r.ACCEPTED_AT &lt; a.USE_STARTED_AT)</when>
+            <!-- C17 1년이 지난 AI 실행 기록이 지워지지 않고 남음 -->
+            <when test="rule == 'AI_RUN_OVERDUE'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'RUN_RETENTION_PERIOD'
+             WHERE r.CHILD_SN = 0 AND r.ENDED_AT IS NOT NULL AND r.ACCEPTED_AT &lt; #{today} - INTERVAL CAST(c.ATTR1_VAL AS SIGNED) MONTH - INTERVAL 1 DAY
+               AND NOT EXISTS (SELECT 1 FROM SYS_AI_RUN x WHERE x.PARENT_AI_RUN_ID = r.AI_RUN_ID AND x.ENDED_AT IS NULL)</when>
+            <!-- 5번 세션 C07. 표시·광고 점검의 자식은 서버가 멈춰도 찾은 목록을 남기기로 해 뺀다 -->
+            <when test="rule == 'AI_ANSWER_ON_FAILURE'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND r.AI_RUN_STATUS_CD IN ('FAILED', 'CANCELED') AND r.ANSWER_ENC IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM SYS_AI_RUN p JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = p.AI_AGENT_VERSION_ID WHERE p.AI_RUN_ID = r.PARENT_AI_RUN_ID AND v.AI_AGENT_CD = 'AD_LABEL_REVIEW')</when>
+        </choose>
+        ) v ORDER BY ID LIMIT #{max}
+    </select>
+</mapper>

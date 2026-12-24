@@ -216,8 +216,57 @@ for nm, ck, want in (('처음 초안은 파기가 막힘(결함 재현)', "reaso
 d = DB("""CREATE TABLE rv(id INTEGER PRIMARY KEY, st TEXT, cur INT REFERENCES md(id), CHECK((st='HIDDEN')=(cur IS NOT NULL))); CREATE TABLE md(id INTEGER PRIMARY KEY, rid INT REFERENCES rv(id));
 INSERT INTO rv VALUES(1,'PUBLISHED',NULL); INSERT INTO md VALUES(1,1); UPDATE rv SET st='HIDDEN',cur=1;""")
 stuck = rej(d, 'DELETE FROM md') and rej(d, 'DELETE FROM rv') and rej(d, 'UPDATE rv SET cur=NULL')
-d.execute("UPDATE rv SET st='PUBLISHED',cur=NULL"); d.execute('DELETE FROM md'); d.execute('DELETE FROM rv')
-ok('T18 숨긴 리뷰는 그냥 지울 수 없고, 상태를 바꾼 뒤에는 지워짐', stuck)
+d.execute("UPDATE rv SET st='PURGING',cur=NULL"); d.execute('DELETE FROM md'); d.execute('DELETE FROM rv')
+ok('T18 숨긴 리뷰는 그냥 지울 수 없고, 파기 중으로 바꾼 뒤에는 지워짐', stuck)
+
+# T19. 주문 파기와 문의: 연결을 끊고 구조적 기록만 남김. 허용하지 않은 항목은 저장되지 않음
+import json
+OKEY = {'expiredDt', 'purgedDt', 'paymentFailureCd', 'salesChannelCd'}
+d = DB("""CREATE TABLE o(id INTEGER PRIMARY KEY, no, nm); CREATE TABLE q(id INTEGER PRIMARY KEY, st, oid INT REFERENCES o(id));
+CREATE TABLE m(id INTEGER PRIMARY KEY, qid INT REFERENCES q(id), ev, js); INSERT INTO o VALUES(1,'20261201-ABCDEF','김하늘'),(2,'20261201-XYZXYZ','이바다'); INSERT INTO q VALUES(1,'IN_PROGRESS',1),(2,'CLOSED',1);""")
+ok('T19 문의를 모르면 주문 파기가 막힘(결함 재현)', rej(d, 'DELETE FROM o WHERE id=1'))
+def purge(oid, js):
+    if set(js) - OKEY: raise ValueError('허용하지 않은 항목')
+    d.execute('BEGIN')
+    for (q,) in d.execute('SELECT id FROM q WHERE oid=? ORDER BY id', (oid,)).fetchall():
+        d.execute("INSERT INTO m(qid,ev,js) VALUES(?,'UNPAID_ORDER_PURGED',?)", (q, json.dumps(js)))
+    d.execute('UPDATE q SET oid=NULL WHERE oid=?', (oid,)); d.execute('DELETE FROM o WHERE id=?', (oid,)); d.execute('COMMIT')
+purge(1, dict(expiredDt='2026-12-01', purgedDt='2027-01-01', paymentFailureCd='PG_DECLINED', salesChannelCd='PC'))
+ok('T19 진행 중이든 끝났든 같은 날 지우고 기록이 문의마다 하나', d.execute('SELECT count(*) FROM o').fetchone()[0] == 1 and d.execute('SELECT count(DISTINCT qid) FROM m').fetchone()[0] == 2)
+allm = str(d.execute('SELECT js FROM m').fetchall()); ok('T19 남은 기록에 주문번호·이름이 없음', 'ABCDEF' not in allm and '김하늘' not in allm)
+try: purge(2, dict(orderNo='20261201-XYZXYZ')); no = False
+except ValueError: no = True
+ok('T19 주문번호를 넣으면 거절하고 주문도 그대로', no and d.execute('SELECT count(*) FROM o').fetchone()[0] == 1)
+
+# T20. 원장이 지워진 뒤의 대조: 정상·위반·미검증
+def judge(rw, led, today, mark=None):  # rw (지급액, 지급 연도, 회수액, 회수 연도), led {'g': 금액, 'r': 금액}
+    g, gy, r, ry = rw; need = {'g': g, **({'r': r} if r else {})}; last = max(gy, ry or gy)
+    if any(led[k] != need.get(k) for k in led): return '위반'
+    if set(led) == set(need): return '정상'
+    if today < last + 5 or mark == 'MISMATCHED': return '위반'
+    return '정상(파기 전 확인)' if mark == 'MATCHED' else '미검증'
+ok('T20 기록이 없다는 이유로 정상이 되지 않음', [judge((1000, 2027, 0, None), {}, y, m) for y, m in ((2029, None), (2033, None), (2033, 'MATCHED'), (2033, 'MISMATCHED'))] == ['위반', '미검증', '정상(파기 전 확인)', '위반'])
+ok('T20 한쪽만 남으면 미검증, 금액이 다르면 위반', judge((1000, 2027, 300, 2028), {'g': 1000}, 2034) == '미검증' and judge((1000, 2027, 300, 2028), {'r': 200}, 2034) == '위반')
+
+# T21. 적립 키에 정책 번호가 있으면 정책이 바뀔 때 같은 리뷰에 두 번 적립
+d = DB("CREATE TABLE l(k UNIQUE); CREATE TABLE w(rv,ty,st,k UNIQUE); CREATE UNIQUE INDEX a ON w(rv) WHERE ty IN('WRITE','PHOTO') AND st<>'REVOKED';")
+d.execute("INSERT INTO l VALUES('ACCRUAL:EVENT:501:1:1')"); d.execute("INSERT INTO w VALUES(1,'WRITE','GRANTED','ACCRUAL:EVENT:501:1:1')")
+ok('T21 원장 키만으로는 다른 정책의 두 번째 적립을 못 막음(결함 재현)', not rej(d, "INSERT INTO l VALUES('ACCRUAL:EVENT:502:1:1')"))
+two = rej(d, "INSERT INTO w VALUES(1,'WRITE','GRANTED','ACCRUAL:EVENT:502:1:1')"); d.execute("UPDATE w SET st='REVOKED'"); d.execute("INSERT INTO w VALUES(1,'WRITE','GRANTED','ACCRUAL:EVENT:501:1:2')")
+ok('T21 리뷰마다 살아 있는 작성 적립 하나로 막고, 회수 뒤 재적립은 됨', two)
+
+# T22. 회수: 원인이 다른 두 회수의 합이 준 금액을 넘지 않고, 같은 원인은 한 번
+def claw(events, by_cause, cap):
+    grant, keys, out, n = 1000, set(), 0, 0
+    for cause, want in events:
+        n += 1; k = f'CLAWBACK:77:{cause}' if by_cause else f'CLAWBACK:77:{n}'
+        if k in keys: continue
+        amt = min(want, grant - out) if cap else want
+        if amt > 0: keys.add(k); out += amt
+    return out
+ev = [('PHOTO_REMOVED:1', 500), ('CLAIM_ITEM:9', 1000), ('CLAIM_ITEM:9', 1000)]  # 사진 삭제 → 반품 → 반품을 다시 처리
+ok('T22 순번 키는 같은 반품을 두 번 거두고, 원인 키만으로도 준 금액을 넘음(결함 재현)', claw(ev, 0, 0) == 2500 and claw(ev, 1, 0) == 1500)
+ok('T22 원인 키 + 남은 금액까지만 거두면 어떤 순서든 1,000원', all(claw(p, 1, 1) == 1000 for p in itertools.permutations(ev)))
 
 for n, c in R: print('통과' if c else '실패', n)
 print(f'{sum(c for _, c in R)}/{len(R)}'); sys.exit(any(not c for _, c in R))

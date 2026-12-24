@@ -1,5 +1,6 @@
 package com.shop.system.service;
 
+import com.shop.ai.run.AiDailyChecks;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
@@ -55,9 +56,11 @@ public class SystemDailyCheckService {
     public static final String BATCH_SELF_RERUN = "BATCH_SELF_RERUN";
     public static final String NOTIFICATION_FALLBACK = "NOTIFICATION_FALLBACK";
     public static final String PG_VENDOR = "PG_VENDOR";
-    public static final List<String> RULES = List.of(CALENDAR_COVERAGE, DOWNLOAD_SUBJECT_CNT, STATUS_HIST_TARGET, STATUS_HIST_VALUE, CHANGE_LOG_TARGET,
+    private static final List<String> OWN = List.of(CALENDAR_COVERAGE, DOWNLOAD_SUBJECT_CNT, STATUS_HIST_TARGET, STATUS_HIST_VALUE, CHANGE_LOG_TARGET,
             ACTION_LOG_TARGET, ACTION_LOG_REF, LOG_ADMIN, RESERVED_KEY_REUSED, STAT_SALES, STAT_MEMBER, STAT_PRODUCT, STAT_GRADE_SUM, CHANGE_TARGET_LIST,
             ROLE_READ, BATCH_RUN_REF, BATCH_SELF_RERUN, NOTIFICATION_FALLBACK, PG_VENDOR);
+    /** 이 서비스의 규칙과 AI 기록의 규칙 */
+    public static final List<String> RULES = java.util.stream.Stream.concat(OWN.stream(), AiDailyChecks.RULES.stream()).toList();
     public static final int LOG_CHECK_DAYS = 8;
     public static final int CALENDAR_AHEAD_DAYS = 60;
     /** 위반 수는 여기까지만 센다 (표본은 20개) */
@@ -86,9 +89,11 @@ public class SystemDailyCheckService {
     private final SystemDailyCheckMapper mapper;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final AiDailyChecks ai;
 
     public SystemDailyCheckService(BatchRunner runner, DailyChecks checks, SystemMasterMapper master, SystemDailyCheckMapper mapper,
-                                   PlatformTransactionManager tm, Clock clock) {
+                                   PlatformTransactionManager tm, Clock clock, AiDailyChecks ai) {
+        this.ai = ai;
         this.runner = runner;
         this.checks = checks;
         this.master = master;
@@ -108,6 +113,7 @@ public class SystemDailyCheckService {
     }
 
     public List<String> sample(String rule, int max) {
+        if (AiDailyChecks.RULES.contains(rule)) return ai.sample(rule, LocalDate.now(clock), LOG_CHECK_DAYS, max);
         LocalDateTime since = LocalDate.now(clock).minusDays(LOG_CHECK_DAYS).atStartOfDay();
         return switch (rule) {
             case CALENDAR_COVERAGE -> missingDates(max);
