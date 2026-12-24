@@ -33,6 +33,9 @@
 9. 시연용 커밋: `bash db.sh up <기준 커밋>`이 복사본의 모든 파일을 그 커밋과 대조하고 `out/version.txt`에 적는다. 백엔드에는 `SHOP_AI_APPLICATION_VERSION`으로 커밋 번호가 간다.
 10. 27일: `python3 fill.py --run`으로 정답을 다시 채우고, 가격 결재 요청을 새로 만들고(`PREP.md`), 보고 양식을 채운다.
 
+## 차례를 잡기 전
+`bash pre.sh origin/main` (Docker 없음, 2~3분): 디스크, 포트, 자체 시험, 표·칸 이름, 서버와 `VcToolDump` 컴파일, 고객 앱 꾸러미. 막히면 차례를 잡지 않는다. 같은 커밋이면 `round.sh`가 이 복사본을 그대로 쓴다.
+
 ## 결과를 모으고 발표로 잇기
 - `python3 board.py add <VC_DATA>/night/<커밋>` → `python3 board.py doc`: 도구, 업무, 권한, 무결성, 실제 모델로 나눈 `docs/AI검증_결과구분표.md`. 사용자 승인과 1번의 L4 판정은 `approved.tsv`에 답이 있을 때만 적는다.
 - `python3 talk.py`: 발표에 넣을 수 있는 토막과 "완료"라고 말할 수 있는 서비스. 13번·14번 결과 양식은 `docs/AI발표시연_시스템고도화.md` 3장.
