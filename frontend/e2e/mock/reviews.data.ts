@@ -1,7 +1,7 @@
 // 상품평 화면의 가짜 응답 자료 (21번). 실제 서버의 답이 아니라 18번 계약 초안
 // (docs/db/2-4차구현/18번_상품평/01_API계약_초안.md, 2026-12-25 81aabe7f, 승인 전)의 모양이다.
 // 계약이 바뀌면 이 파일부터 고친다. 여기로 통과한 시험은 실제 연동이 아니다.
-// [임시] 표시: 계약에 아직 값이나 칸이 적혀 있지 않아 21번이 정해 둔 것. 18번의 답이 오면 맞춘다.
+// 사진의 두 칸(status 노출, inspection 검사), 사진의 이의, reason 값, word 칸은 18번이 2026-12-25에 답한 것. 계약 문서에는 곧 적힌다.
 
 export const summary = {
   reviewCount: 13, averageRating: 4.6,
@@ -59,21 +59,21 @@ export const writable = {
 const mine = {
   reviewId: 9009, rowVersion: 3, orderNo: "20261110-EF34GH", orderItemNo: "20261110-EF34GH-01", styleNo: "MOCK001", productName: "Wool Coat",
   colorName: "Black", sizeName: "M", rating: 4, sizeFeedback: "TRUE_TO_SIZE", body: "Warm enough for December.",
-  photos: [] as { mediaId: number; width: number; height: number; status: string; hiddenReason: string | null; marketingUse: boolean }[],
+  photos: [] as { mediaId: number; width: number; height: number; status: string; inspection: string; hiddenReason: string | null; marketingUse: boolean; objection?: object }[],
   status: "PUBLISHED", hiddenReason: null as string | null,
   objection: { allowed: false, at: null as string | null, result: null as string | null, resultReason: null as string | null },
   sellerReply: null, editable: true, editableUntil: "2027-02-10T23:59:59", createdAt: "2026-12-01T10:00:00", editedAt: null as string | null,
 };
-const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", hiddenReason: null as string | null, marketingUse: false };
+const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", inspection: "PASSED", hiddenReason: null as string | null, marketingUse: false };
 const hidden = { ...mine, status: "HIDDEN", editable: false };
 
 /** 문서의 "상태마다 보이는 것" 표와 한 줄씩 짝이다 */
 export const myReviews = {
   published: { ...mine, photos: [photo, { ...photo, mediaId: 602, marketingUse: true }] },
   periodEnded: { ...mine, editable: false, editableUntil: "2026-12-10T23:59:59" },
-  photoChecking: { ...mine, photos: [{ ...photo, status: "PENDING" }] }, // [임시] 검사 상태가 이 칸에 오는지
-  photoBlocked: { ...mine, photos: [{ ...photo, status: "BLOCKED" }] }, // [임시]
-  photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // [임시] 사진의 objection
+  photoNotReady: { ...mine, photos: [{ ...photo, inspection: "PENDING" }] }, // PM-418이 A면 저장하는 요청 안에서 검사가 끝나 나오지 않음. 와도 "Not visible"만 보임
+  photoBlocked: { ...mine, photos: [{ ...photo, inspection: "BLOCKED" }] },
+  photoHidden: { ...mine, photos: [{ ...photo, status: "HIDDEN", hiddenReason: "COPYRIGHT_PORTRAIT", objection: { allowed: true, at: null, result: null, resultReason: null } }, { ...photo, mediaId: 602 }] }, // POST …/{reviewId}/media/{mediaId}/objection
   hiddenByReports: { ...hidden, hiddenReason: "REPORT_ACCUMULATED", objection: { ...mine.objection, allowed: true } },
   objectionPending: { ...hidden, hiddenReason: "ABUSIVE", objection: { allowed: false, at: "2026-12-22T09:00:00", result: null, resultReason: null } },
   objectionAccepted: { ...mine, objection: { allowed: false, at: "2026-12-22T09:00:00", result: "ACCEPTED", resultReason: null } },
@@ -88,8 +88,9 @@ export const myReviews = {
 export const errors = {
   alreadyWritten: [409, { code: "REVIEW_ALREADY_WRITTEN", reviewId: 9009 }],
   periodEnded: [409, { code: "REVIEW_PERIOD_ENDED" }],
-  notWritable: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NO_QTY_LEFT" }], // [임시] reason 값
-  blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], // [임시] 칸 이름
+  notWritable: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NO_REMAINING_QTY" }],
+  notDelivered: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NOT_DELIVERED" }],
+  blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], // PM-419 답 전이라 처음에는 나오지 않을 수 있음
   photoType: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 1, reason: "TYPE" }],
   photoTooLarge: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 0, reason: "TOO_LARGE" }],
   requestTooLarge: [413, { code: "REVIEW_REQUEST_TOO_LARGE" }],
