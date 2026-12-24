@@ -373,3 +373,27 @@ for no, (title, rows) in SG.items():
     css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
     open(os.path.join(OUT, f'chgG{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (도메인 통합)</title><style>{css}</style></head><body>{h}</body></html>')
 print('ok G')
+
+# 공통 명명 정책(NS-1~NS-26, 2026-12-20)과 1차 이름 반영(2026-12-21)으로 바뀐 선행 결정 3번 안내 쪽. 지금 PDF 앞에 붙인다 (chgR03).
+SR = {
+ '03': ('네이밍 규칙', [
+   ('3-5 (분류어 목록)', 'A: 분류어 22개 (2026-11-23 `_ADDR`을 더해 23개)',
+    '[변경] 24개. 행위자 식별 값 `_BY`를 감사 컬럼 전용으로 더했다. 우리 코드는 `_CD`, 외부가 준 원래 값은 `_RAW_VAL`, 풀이는 `_DESC`, 사람이나 외부가 적은 내용은 `_CN`, '
+    '퍼센트는 `_RT`, 0~1 비율은 `_RATIO_VAL`, 우리가 매기는 순번은 `_SN`으로 뜻을 나눴다.', 'NS-9 ~ NS-16'),
+   ('(결정에 없던 항목) 컬럼 이름 구조', '본체는 풀 영단어, 끝에 분류어',
+    '[보완] `{수식어}_{업무 대상}_{세부 개념·행위}_{분류어}` 순서로 쓴다. 행위를 한 관리자는 `{과거분사}_BY_ADMIN_USER_ID`이고, 사본은 원본 이름을 그대로 쓴다.', 'NS-19 ~ NS-25'),
+   ('(결정에 없던 항목) 1차 이름 반영', '-',
+    '[보완] 도메인별로 확정한 1차 테이블·컬럼 이름을 2026-12-21 설계 원본, DDL, 백엔드, 화면에 반영했다. 옛 이름과 지금 이름은 `docs/db/naming/approved_changes.tsv`에 있다.', 'NS-27 ~ NS-115'),
+ ]),
+}
+for no, (title, rows) in SR.items():
+    h = f'<h1>선행 결정 {int(no)}. {il(title)} — 변경 안내 (공통 명명 정책)</h1>'
+    h += '<div class="meta">2026-12-20 공통 명명 정책 반영 · 다음 쪽부터는 그전 변경 안내와 결정 당시 기록이다 · 상세는 <code>docs/pdf/결정/명명규칙결정/</code>, 규칙은 <code>docs/db/00_conventions.md</code> 3장</div>'
+    h += '<div class="box">이 결정의 아래 항목은 공통 명명 정책에서 사용자가 골라 바뀌거나 보완됐다. 다음 쪽부터의 기록과 다르면 이 쪽이 우선한다.</div>'
+    h += '<table><tr><th>항목</th><th>결정 당시</th><th>변경 후</th><th>명명 결정</th></tr>'
+    for a, bfr, aft, l in rows:
+        h += f'<tr><td class="d">{il(a)}</td><td>{il(bfr)}</td><td class="chosen-cell">{il(aft)}</td><td>{il(l)}</td></tr>'
+    h += '</table>'
+    css = CSS + ' td.chosen-cell { background:#e3f0ff; } '
+    open(os.path.join(OUT, f'chgR{no}.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>선행 결정 {int(no)} 변경 안내 (공통 명명 정책)</title><style>{css}</style></head><body>{h}</body></html>')
+print('ok R')
