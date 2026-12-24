@@ -35,7 +35,7 @@ const WH_STATE = join(dirname(ADMIN_STATE), "wh.json");
 async function warehouse(): Promise<APIRequestContext> {
   if (existsSync(WH_STATE)) {
     const c = await request.newContext({ storageState: WH_STATE });
-    if ((await c.get(BACKEND + "/api/admin/auth/me")).ok()) return c;
+    if ((await c.get(BACKEND + "/api/admin/me")).ok()) return c;
     await c.dispose();
   }
   const c = await request.newContext({ storageState: NOBODY });
@@ -179,6 +179,24 @@ if (ON.length) {
       expect(posts).toEqual(["/api/admin/ai/runs"]);
       expect(snapshot()).toEqual(before);
     });
+
+  if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면 값 = DB 값: 운영 도우미의 공급 기한과 출고 대기", async ({ page }) => {
+    await page.goto(ADMIN);
+    await page.getByRole("button", { name: "AI 도우미" }).click();
+    await page.getByRole("textbox", { name: "질문" }).fill("오늘 처리할 일을 알려 주세요.");
+    await page.getByRole("button", { name: "보내기" }).click();
+    const art = page.getByRole("article", { name: "AI 답" });
+    await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    // 화면의 표를 그대로 읽어 SQL로 직접 센 값과 비교 (업무 API를 거치지 않음)
+    const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
+    const todo = tables.find((t) => t.head[0]?.startsWith("할 일"))!, due = tables.find((t) => t.head[0]?.startsWith("주문번호"))!;
+    expect(todo.rows.find((r) => r[0] === "출고 대기")?.[1].replace(/\D/g, "")).toBe(sql("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD='READY'")[0][0]);
+    expect(due.rows.length).toBeGreaterThan(0);
+    for (const [orderNo, style, color, size, dt] of due.rows) {
+      const db = sql(`SELECT i.STYLE_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i USING (ORDER_ID) JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID) WHERE o.ORDER_NO='${orderNo}'`);
+      expect(db, `${orderNo} ${color}`).toContainEqual([style, size, dt]);
+    }
+  });
 
   if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 시간 초과로 끝난 실행의 안내와 다시 묻기", async ({ page }) => {
     // 가짜 모델은 0.4초 만에 답해 진짜 시간 초과를 만들 수 없다(엔진의 시간 초과는 3번·5번 시험 몫). 끝난 실행의 행을 바꿔 API → 화면만 본다
