@@ -38,7 +38,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 <h1>관리자 통계 화면 ① 첫 화면 요약·매출 통계 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-10 · 운영 기반 묶음 통계 정의서(이름 후보, ST-1~ST-38)와 상품 PC-334~PC-338 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12-10 오전 11시, 매출 담당자가 12월 1~9일 매출을 채널별로 보고 엑셀로 내려받음</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-10 (2026-12-24 지금 화면과 맞춤) · 운영 기반 묶음 통계 정의서(ST-1~ST-41)와 상품 PC-334~PC-338 기준 · 관리자 화면 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 12-10 오전 11시, 매출 담당자가 12월 1~9일 매출을 채널별로 보고 엑셀로 내려받음</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">통계 &gt; <b>매출</b></span></div>
  <div class="cols"><div class="left">
@@ -98,4 +98,18 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">12</td><td>개인정보</td><td>통계 행에 회원 ID·개인정보 없음, 가림 없음, 보관 영구. 화면에 정보주체가 나오지 않아 접속 기록 대상이 아님</td><td>ST-26 A, ST-27 A, ST-29 A, ST-36 A, ST-37 A</td></tr>
 </table></div>
 </div></div>
+<div class="pg"></div><h1>관리자 통계 화면 ④ 그래프·유입 경로 탭·홈과 대시보드</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-24 · 구현한 화면을 옮긴 것 (구현 IM-739~IM-745·IM-771~IM-772·IM-933~IM-947·IM-951~IM-953) · 예시 값은 설명용</div><div class="wrap"><div class="screen"><div class="bar"><span>OUR BRAND 관리자</span><span>통계 &gt; <b>회원 &gt; 유입 경로</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">13</span>그래프</h3><div>매출: 일별 순매출·결제·환불 꺾은선 · 채널별 원 · 할인 출처 가로 막대<br>상품: 순판매 금액 위 10개 가로 막대 · 회원: 가입·탈퇴·휴면 꺾은선, 상태 원, 등급 막대</div></div>
+<div class="sec"><h3><span class="n">14</span>유입 경로 탭</h3><div>기간 (최대 3개월) · 기준 ▾ 가입 직전 / 첫 방문 · 묶음 ▾ 출처 / 출처·매체 / 캠페인<br>insta 120명 (32.1%) · naver 74명 (19.8%) · (direct) 180명 (48.1%)</div></div>
+<div class="sec"><h3><span class="n">15</span>홈</h3><div>오늘 요약 → 오늘의 할 일(주문·출고·결제·환불·재고·상품) → 현황(최근 14일)<br>오른쪽: 내 정보, 공급 기한, 출고 정체, 최근 실패 배치, 발송 실패</div></div>
+<div class="sec"><h3><span class="n">16</span>대시보드 8개</h3><div>상품 · 회원 · 주문 · 재고·물류 · 통계 · 애널리틱스 · 메시지 · 관리자·보안</div></div>
+<div class="sec"><h3><span class="n">17</span>AI 매출 분석 · 확정 전</h3><div>고른 기간을 풀어 설명함. 숫자는 위 표가 기준</div></div>
+</div></div><div class="map"><table><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>조회·저장 위치</th><th>근거</th></tr>
+<tr><td class="k">13</td><td>그래프</td><td>새 조회 없이 같은 화면의 표 값을 그림. 표는 그대로 두어 정확한 숫자를 읽게 함. 원 그래프는 전체를 나눈 몫에만 씀</td><td>구현 IM-741 A, IM-945 C~IM-946</td></tr>
+<tr><td class="k">14</td><td>유입 경로</td><td><code>MBR_JOIN_ATTRIBUTION</code>을 바로 묶음. 출처가 없으면 들어온 사이트 주소, 그것도 없으면 (direct). 탈퇴한 회원도 셈. 주문의 유입 경로는 2차(설계, 구현 전)</td><td>ST-23 A, 구현 IM-761 A~IM-762 A, IM-771 A</td></tr>
+<tr><td class="k">15</td><td>홈</td><td>볼 권한이 있는 칸만 나옴. 할 일의 건수는 그 칸이 여는 목록과 같은 조건으로 세어, 눌렀을 때 건수가 같음. 오늘 주문을 누르면 통계가 아니라 그 주문 목록으로 감</td><td>구현 IM-933 A~IM-942</td></tr>
+<tr><td class="k">16</td><td>대시보드</td><td>메뉴 그룹마다 맨 위에 하나씩(통계는 둘). 권한 없는 구역은 서버가 빼고 보냄. 프로모션과 게시판은 그 기능을 만들 때 더함</td><td>구현 IM-951 A~IM-953 B</td></tr>
+<tr><td class="k">17</td><td>AI 매출 분석</td><td>설명일 뿐이고 통계 값을 바꾸지 않음. 쓸 수 있는 관리자에게만 보임</td><td>구현 IM-1000 A</td></tr>
+</table>
+<div class="note"><b>처음 설계와 달라진 것:</b> ⑧ 상품 순위는 분류와 브랜드로 거르는 대신, 스타일·SKU·분류·브랜드 가운데 무엇으로 묶을지 고릅니다. ④ 결제 수단별 금액은 결제 칸에 마우스를 올리면 나옵니다. ⑤ 비회원과 ⑦ 집계 정보는 값은 저장하지만 지금 화면에는 없습니다(비회원 주문은 2차). 오늘처럼 아직 집계하지 않은 날은 "집계 전"으로 표시하고 원천에서 바로 센 값을 보입니다.</div></div></div>
 </body></html>

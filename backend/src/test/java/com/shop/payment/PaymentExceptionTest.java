@@ -37,6 +37,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -508,6 +510,24 @@ class PaymentExceptionTest {
         assertThat(code(() -> exceptions.inquire(ROOT, a))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
     }
 
+    @Test
+    @DisplayName("앞 예외를 확정 없이 끝낸 결제가 뒤에 승인됐는데 카드사 코드에 대응이 없으면 새 예외로 다시 나온다 (PYC-185 A)")
+    void unmappedCardAfterResolved() {
+        String pk = "pk-" + key();
+        String no = unknownPayment(pk);
+        exceptions.manualConfirm(ROOT, no, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "고객 안내만 함", null));
+        long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, no);
+        pg.prepareInquiry(pk, r -> {
+            PgPayment a = FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), pk, r.orderId(), amt), OffsetDateTime.now());
+            PgPayment.Card c = a.card();
+            return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
+                    new PgPayment.Card(c.amount(), "ZZ", c.acquirerCode(), c.number(), c.installmentPlanMonths(), c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
+                    a.easyPay(), a.receiptUrl());
+        });
+        assertThat(exceptions.inquire(ROOT, no).resolved()).isFalse();
+        assertThat(processing(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("MANUAL_CHECK_REASON_CD", "PG_CODE_UNMAPPED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+    }
+
     // ---------------------------------------------------------------- 동시성
 
     private List<String> race(Callable<?> x, Callable<?> y) throws Exception {
@@ -555,10 +575,182 @@ class PaymentExceptionTest {
         pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
         long id = cancelId(cno);
         jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_RETRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);   // 배치가 집을 수 있게 보이도록
+        jdbc.update("UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = ? WHERE PAYMENT_ID = ?", cancel(cno).get("REFUND_AMT"), p.paymentId());   // 재시도를 기다리는 실패는 금액을 잡고 있다
         List<String> outs = race(() -> refunds.resend(id, ROOT, null), () -> refunds.retryCancel(id));
         assertThat(outs).contains("SKIPPED");
         assertThat(pg.cancelCalls(cno)).isEqualTo(5);
         assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertAmounts(p, 0, l(cancel(cno).get("REFUND_AMT")));
+    }
+
+    // ---------------------------------------------------------------- 재전송 뒤 PG에 거래가 없을 때 (5-9 A, PYC-172 A)
+
+    private void due(String cno) {
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW.minusSeconds(1), cno);
+    }
+
+    private void assertAmounts(Paid p, long pending, long canceled) {
+        Map<String, Object> pay = payment(p.paymentId());
+        assertThat(l(pay.get("REFUND_PENDING_AMT"))).isEqualTo(pending);
+        assertThat(l(pay.get("PG_CANCELED_AMT"))).isEqualTo(canceled);
+    }
+
+    /** 재전송했으나 응답을 받지 못한 취소 (PG에도 거래 없음) */
+    private String resentButLost(Paid p, long item) {
+        String cno = failedException(p, item);
+        pg.prepareCancel(cno, r -> { throw new PgUnknownResultException("timeout"); });
+        assertThat(refunds.resend(cancelId(cno), ROOT, "FAILED").sent()).isEqualTo(Result.UNKNOWN);
+        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y").containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT);
+        return cno;
+    }
+
+    @ParameterizedTest(name = "멈춘 상태 {0}")
+    @ValueSource(strings = {"UNKNOWN", "REQUESTED"})
+    @DisplayName("재전송 → 응답 없음(UNKNOWN) 또는 PG를 부르기 전 서버 중단(REQUESTED) → 조회에서 거래 없음 → 같은 취소번호로 다시 보내 완료, 금액은 한 번")
+    void resendLostThenSentAgain(String stopped) {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = resentButLost(p, item);
+        long amt = l(cancel(cno).get("REFUND_AMT"));
+        assertAmounts(p, amt, 0);
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET PAYMENT_REFUND_PROCESS_STATUS_CD = ? WHERE CANCEL_NO = ?", stopped, cno);
+        pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
+        due(cno);
+
+        assertThat(refunds.inquireCancel(cancelId(cno))).isEqualTo(Result.COMPLETED);
+        assertThat(pg.cancelCalls(cno)).isEqualTo(6);   // 처음 1 + 재시도 3 + 재전송 1 + 이번 1
+        assertThat(pg.cancelCalls(p.cancelNo(2))).isZero();
+        assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("COMPLETED");
+        assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "COMPLETED");
+        assertAmounts(p, 0, amt);
+    }
+
+    @Test
+    @DisplayName("거래 없음이 되풀이되면 조회 한도에서 멈추고 예외를 다시 연다 → 화면에서 실패 확정 → 새 취소번호로 한 번만 환불")
+    void notFoundRepeatsUntilLimit() {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = resentButLost(p, item);
+        long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+        assertThat(l(cancel(cno).get("INQUIRY_CNT"))).isZero();
+        for (int i = 1; i <= 9; i++) {
+            due(cno);
+            assertThat(refunds.inquireCancel(id)).as("%d번째 조회", i).isEqualTo(Result.UNKNOWN);
+        }
+        due(cno);
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.INQUIRY_LIMIT);
+        assertThat(pg.cancelCalls(cno)).isEqualTo(14);   // 앞의 5 + 다시 보내기 9, 한도에서는 보내지 않음
+        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", null)
+                .containsEntry("REFUND_MANUAL_CHECK_REASON_CD", "OTHER");
+        assertThat(String.valueOf(detail(cno).get("PG_RESULT_MESSAGE_CN"))).contains("거래 없음");
+        assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("NEXT_INQUIRY_AT", null);
+        assertThat(refundOf(item)).containsEntry("REFUND_REQUEST_STATUS_CD", "ON_HOLD").containsEntry("REFUND_HOLD_REASON_CD", "EXECUTION_UNKNOWN");
+        assertAmounts(p, amt, 0);   // 결과를 모르므로 잡아 둔다
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.SKIPPED);
+
+        long refundId = l(refundOf(item).get("REFUND_REQUEST_ID"));
+        assertThat(refunds.confirmFailed(id, ROOT, "UNKNOWN").refund().refundRequestStatusCd()).isEqualTo("REQUESTED");
+        assertAmounts(p, 0, 0);
+        assertThat(refunds.process(refundId)).isEqualTo(Result.COMPLETED);
+        assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
+        assertAmounts(p, 0, amt);
+    }
+
+    @Test
+    @DisplayName("취소 조회: PG는 취소됐다는데 우리 쪽 반영이 거듭 실패하면 금액은 그대로 두고 한도에서 예외로 → 완료 확정으로 한 번만 반영")
+    void cancelApplyErrorReachesLimit() {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = resentButLost(p, item);
+        long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+        pg.prepareCancelInquiry(cno, r -> new PgCancel("DONE", "tx-late", amt, null, -1, 0, 0, null, null));   // 음수 할인이라 CHECK에 걸린다
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET INQUIRY_CNT = 8 WHERE CANCEL_NO = ?", cno);
+        due(cno);
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.STILL_UNKNOWN);
+        assertAmounts(p, amt, 0);
+        due(cno);
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.INQUIRY_LIMIT);
+        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        assertAmounts(p, amt, 0);
+        assertThat(refunds.confirmCompleted(id, ROOT, "tx-late", "UNKNOWN").refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
+        assertAmounts(p, 0, amt);
+    }
+
+    @Test
+    @DisplayName("동시성: 재전송이 응답 없이 끝난 취소를 조회 두 건이 동시에 → 한 건만 다시 보내고 금액은 한 번")
+    void concurrentInquiryAfterResend() throws Exception {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = resentButLost(p, item);
+        long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+        pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
+        due(cno);
+        assertThat(race(() -> refunds.inquireCancel(id), () -> refunds.inquireCancel(id))).containsExactlyInAnyOrder("COMPLETED", "SKIPPED");
+        assertThat(pg.cancelCalls(cno)).isEqualTo(6);
+        assertAmounts(p, 0, amt);
+    }
+
+    @Test
+    @DisplayName("동시성: 재전송이 PG 답을 기다리는 동안 조회 배치가 거래 없음을 받아 다시 보냄 → 같은 취소번호라 PG 취소 한 건, 늦은 답은 건너뛰고 금액은 한 번")
+    void inquiryWhileResendWaits() throws Exception {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = failedException(p, item);
+        long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+        CountDownLatch waiting = new CountDownLatch(1), release = new CountDownLatch(1);
+        pg.prepareCancel(cno, r -> {
+            if (r.call() == 5) {   // 운영자 재전송의 PG 호출
+                waiting.countDown();
+                try {
+                    if (!release.await(30, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalStateException("풀어 주지 않음");
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            return FakePgClient.doneCancel(r, OffsetDateTime.now());
+        });
+        ExecutorService ex = Executors.newSingleThreadExecutor();
+        try {
+            Future<RefundProcessor.ManualResult> resend = ex.submit(() -> refunds.resend(id, ROOT, null));
+            assertThat(waiting.await(30, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            due(cno);   // 응답 대기 한도가 지남
+            assertThat(refunds.inquireCancel(id)).isEqualTo(Result.COMPLETED);
+            release.countDown();
+            assertThat(resend.get(30, java.util.concurrent.TimeUnit.SECONDS).sent()).isEqualTo(Result.SKIPPED);
+        } finally {
+            release.countDown();
+            ex.shutdown();
+        }
+        assertThat(pg.cancelCalls(cno)).isEqualTo(6);
+        assertThat(count("SELECT COUNT(*) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ?", p.paymentId())).isEqualTo(1);
+        assertAmounts(p, 0, amt);
+        assertThat(refundOf(item).get("REFUND_REQUEST_STATUS_CD")).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    @DisplayName("자동 재시도를 기다리던 실패에 예외가 걸림(매일 검증): 재전송은 처리 중 금액을 두 번 잡지 않고, 실패 확정은 재시도를 멈추고 금액을 푼다")
+    void exceptionOnRetryPending() {
+        for (boolean resend : new boolean[]{true, false}) {
+            Paid p = paidOrder(1, 2);
+            long item = requestItems(p.orderId()).get(0);
+            String cno = p.cancelNo(1);
+            pg.prepareCancel(cno, r -> { throw new PgDeclinedException("PROVIDER_ERROR", "카드사 일시 오류"); });
+            shortage(item, 1, notice());
+            long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+            assertThat(cancel(cno).get("NEXT_RETRY_AT")).isNotNull();
+            assertAmounts(p, amt, 0);
+            jdbc.update("UPDATE PAY_PAYMENT_REFUND_DETAIL SET MANUAL_CHECK_REQUIRED_YN = 'Y', REFUND_MANUAL_CHECK_REASON_CD = 'OTHER' WHERE PAYMENT_REFUND_ID = ?", id);
+            pg.prepareCancel(cno, r -> FakePgClient.doneCancel(r, OffsetDateTime.now()));
+            if (resend) {
+                assertThat(refunds.resend(id, ROOT, "FAILED").sent()).isEqualTo(Result.COMPLETED);
+                assertAmounts(p, 0, amt);
+            } else {
+                refunds.confirmFailed(id, ROOT, "FAILED");
+                assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "FAILED").containsEntry("NEXT_RETRY_AT", null);
+                assertAmounts(p, 0, 0);
+                assertThat(refunds.retryCancel(id)).isEqualTo(Result.SKIPPED);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- HTTP

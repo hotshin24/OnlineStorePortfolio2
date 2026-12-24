@@ -175,6 +175,7 @@ class ProductSearchDbTest {
         assertThat(search(r).get("excluded")).isEqualTo(List.of(first));
         String asked = model.requests().getLast().messages().toString();
         assertThat(asked).contains("MAX_PRICE=90000000", "Not wanted: " + first).doesNotContain("Up to ₩90,000,000");
+        assertThat(jdbc.queryForList("SELECT CONCAT_WS(' ', PARAMETER_JSON, EVIDENCE_JSON) FROM SYS_AI_TOOL_CALL", String.class).toString()).as("도구 기록에는 예산이 없다 (AI-126)").contains(first).doesNotContain("90000000", "maxPrice");
         clock.now = clock.now.plusSeconds(31 * 60);
         assertThat(refused(me, act(search(r).get("stateToken"), "MORE", null, null, null))).isEqualTo(ErrorCode.AI_STATE_CHANGED);
     }

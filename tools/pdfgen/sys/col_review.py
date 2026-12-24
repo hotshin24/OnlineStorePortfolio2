@@ -278,7 +278,7 @@ CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read(
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p))
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
 def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 굵게, 코드)
@@ -311,10 +311,36 @@ def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 
         elif l.strip(): out.append(f'<p style="margin:3px 0">{il(l)}</p>')
         i += 1
     return '<div class="md">' + ''.join(out) + '</div>'
+# 뒤에 바뀐 결정의 첫 쪽 변경 안내 (2026-12-25, 본문은 당시 기록 그대로 둔다)
+CHANGED = {
+ 'SY-2': ('2026-12-19 SY-81 A로 바뀜: 사유 칸 이름이 `CHANGE_REASON_CD`에서 `STATUS_CHANGE_REASON_CD`가 됐다. 뜻은 그대로다. 아래 본문은 당시 기록이다.'),
+ 'SY-3': ('2026-12-13 SY-73 A~SY-76 A로 정해짐: 회원 이력은 탈퇴 확정 + 3년, 상품 이력은 지우지 않음(승인 전 삭제한 스타일은 삭제 + 1년), 표시 내용과 입고 예정의 이력은 원래'
+         ' 행을 지울 때 함께 지운다. 아래 본문은 당시 기록이다.'),
+ 'SY-7': ('2026-12-06 SY-37 B로 바뀜: 작업 유형 제안값에 상태 변경을 더해 12개로 확정했다. 그 뒤에도 늘어 지금은 17개다(2026-12-25 원본에서 셈). 아래 본문은 당시 기록이다.'),
+ 'SY-8': ('2026-12-06 SY-43 A로 바뀜: 3년을 기록한 날이 아니라 기록한 달의 말일부터 센다. 아래 본문은 당시 기록이다.'),
+ 'SY-9': ('2026-12-06 SY-38 B, SY-39 B로 바뀜: 조회 사유는 정보주체 요구 처리를 더해 9개, 접속 실패 사유는 접근이 허용되지 않은 IP를 빼 7개로 확정했다. 아래 본문은 당시 '
+         '기록이다.'),
+ 'SY-10': ('2026-12-17 SY-79 A로 바뀜: 상세 테이블의 회원 ID 칸을 정보주체 유형과 참조 값 두 칸으로 바꾸고 PK도 이 두 칸을 넣어 고쳤다. 비회원 주문의 정보주체도 적을 수 있다. 아래 '
+         '본문은 당시 기록이다.'),
+ 'SY-11': ('2026-12-06 SY-43 A로 보완: 보관 3년은 그대로이고, 기록한 달의 말일부터 센다. 아래 본문은 당시 기록이다.'),
+ 'SY-19': ('2026-12-13 SY-77 A로 확정: 예로 든 7일이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'SY-23': ('2026-12-06 SY-43 A로 바뀜: 보관 1년을 기록한 달의 말일부터 센다. 2026-12-13 차수-10 A로 검색어 로그는 2차에서 3차로 옮겼다. 아래 본문은 당시 기록이다.'),
+ 'SY-25': ('2026-12-13 차수-10 A로 바뀜: 2차로 둔 앱 버전, 검색어 로그와 뒤에 더한 접근 차단 IP 예외(SY-27)는 모두 3차다. 아래 본문은 당시 기록이다.'),
+ 'SY-30': ('2026-12-13 SY-77 A로 확정: 예로 든 점검 주기 1개월이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'SY-35': ('2026-12-13 SY-70 A~SY-72 A로 정해짐: [미정]이던 값은 업무 시간 08:00~20:00, 다량 다운로드 1,000명, 연속 로그인 실패 3회다. 아래 본문은 당시 기록이다.'),
+ 'SY-44': ('2026-12-10 SY-61 A로 닫음: 전시 설계로 넘긴 홈페이지 게시 화면은 전시 PM-75 A의 공지 유형으로 정해졌다. 아래 본문은 당시 기록이다.'),
+ 'SY-47': ('2026-12-06 SY-49 A로 넓힘: 문자뿐 아니라 이메일 인증번호도 같은 방식으로 보낸다. 아래 본문은 당시 기록이다.'),
+ 'SY-48': ('2026-12-06 도메인 통합 DG-7 C로 바뀜: 그룹 이름의 앞부분이 `NTF_RESULT_`에서 `SYS_NOTIFICATION_RESULT_`로, 소유가 `NTF`에서 `SYS`로 '
+         '바뀌었다. 아래 본문은 당시 기록이다.'),
+ 'SY-65': ('2026-12-19 물리명 맞추기(상품 PC-362)로 바뀜: 담당 관리자 칸 이름이 `RESPONSIBLE_ADMIN_ID`에서 `RESPONSIBLE_ADMIN_USER_ID`가 됐다. 기록하는'
+         ' 항목은 그대로다. 아래 본문은 당시 기록이다.'),
+}
+
+
 def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
     (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
     b = []
-    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {il(CHANGED[no])}</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
     b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
     for (l, m, p, n) in opts:
         st = ' style="background:#e3eefb"' if l == sel else ''

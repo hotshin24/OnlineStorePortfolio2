@@ -36,9 +36,12 @@ td.k { width: 18px; text-align: center; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.btn2 { display:inline-block; border:1px solid #1f4e79; color:#1f4e79; font-size:7pt; border-radius:3px; padding:0 5px; }
+.b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #adb5bd; }
+.grid { width:100%; border-collapse:collapse; font-size:7.4pt; margin:4px 0; } .grid th, .grid td { border:1px solid #d5d9df; padding:2px 4px; } .grid th { background:#f1f3f5; }
 </style></head><body>
 <h1>관리자 가격 변경 요청·결재 화면 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 (2026-12-13 보완) · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-354 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 니트 정가 159,000원, 특가 109,000원(12-07~12-14, 이후 129,000원 복귀), 네이비 컬러 특가 연장</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 (2026-12-24 지금 화면과 맞춤) · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-362 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · 예: 니트 정가 159,000원, 특가 109,000원(12-07~12-14, 이후 129,000원 복귀), 네이비 컬러 특가 연장</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND 관리자</span><span class="steps">상품 관리 &gt; <b>가격 변경 요청</b></span></div>
@@ -58,13 +61,13 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
   <div class="sec"><h3><span class="n">5</span>컬러 특가 종료 변경</h3>
    <table><tr><th>대상</th><th>변경 전</th><th>변경 후</th><th>유형</th><th>반영 마감</th><th>결과</th></tr>
    <tr><td>네이비 99,000</td><td>12-10 23:59</td><td>12-17 23:59</td><td>연장</td><td>12-10 23:59</td><td>반영 대기</td></tr></table>
-   <div class="muted">처음 고지한 종료 12-10 23:59 · 연장 구간 최대 할인율 38% (한도 30% 초과)</div>
+   <div class="muted">처음 고지한 종료 12-10 23:59 · 연장 구간 최대 할인율 38% (이 스타일 한도 30% 초과)</div>
   </div>
  </div>
  <div class="right">
   <div class="sec"><h3><span class="n">6</span>결재 근거</h3>
    <div>요청 최대 할인율 <b>38%</b></div>
-   <div class="muted">한도 초과 스타일 1 · 기본 한도 30%</div>
+   <div class="muted">한도 초과 스타일 1 · 기본 한도 40%, 이 스타일 30%</div>
    <div class="muted">스타일별: MS26STS001 37.8% (판매가 행 99,000 / 정가 행 159,000)</div>
   </div>
   <div class="sec"><h3><span class="n">7</span>결재</h3>
@@ -103,6 +106,20 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">9</td><td>반영 결과</td><td>앱 배치 <code>PRD_PRICE_APPLY</code>(1분마다)가 SKU → 스타일 → 가격 행 순으로 잠근 뒤 <code>APPLIED_AT</code>·<code>ENDED_AT</code>을 채우고 스타일·컬러·SKU 가격 캐시와 <code>CURRENT_PRICE_HIST_ID</code>를 한 트랜잭션에서 갱신. 적용 기간이 지난 반영 전 행은 먼저 자동 철회, 판매가 ≤ 정가와 할인율을 다시 확인해 어기면 원인 행 자동 철회 후 MD 알림. 종료 지연·미반영은 감시 알림</td><td>PC-50 A, PC-276 A, PC-285 A, PC-286 A, PC-288 B, PC-290 A, 구현 IM-139 A~IM-141 A</td></tr>
 <tr><td class="k">10</td><td>업로드 원본</td><td>2와 같음. 가격 이력과 요청은 지우지 않음(주문 상품이 가격 이력 행을 가리킴)</td><td>PC-16 A</td></tr>
 </table>
-<div class="note"><b>예:</b> 스타일 전체 특가 109,000원(정가 159,000원, 31%)은 한도 30%를 넘어 결재를 받습니다. 결재 대기 중 12-07 00:00이 지나면 배치가 "결재 기한 경과"로 정리하고, 같은 저장의 129,000원 복귀 행도 함께 철회됩니다(PC-63 A, PC-268 A, PC-293 A).</div>
+<div class="note"><b>예:</b> 스타일 전체 특가 109,000원(정가 159,000원, 31%)은 이 스타일에 정한 한도 30%를 넘어 결재를 받습니다. 결재 대기 중 12-07 00:00이 지나면 배치가 "결재 기한 경과"로 정리하고, 같은 저장의 129,000원 복귀 행도 함께 철회됩니다(PC-63 A, PC-268 A, PC-293 A).</div>
 </div>
+<div class="pg"></div><h1>관리자 가격 변경 요청 목록 · 새 요청 · 엑셀 업로드 (와이어프레임) · 화면 요소별 저장·조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-24 · 구현한 화면을 옮긴 것 (구현 IM-626~IM-631·IM-773~IM-786) · 메뉴 <code>PRD_PRICE_CHANGE</code> · 동그라미 번호 = 오른쪽 표 · 예시 값은 설명용</div><div class="wrap"><div class="screen"><div class="bar"><span>OUR BRAND 관리자</span><span>상품 &gt; <b>가격 변경 요청</b></span></div><div style="padding:10px">
+<div class="sec"><h3><span class="n">11</span>요청 목록</h3><div>요청 기간 · 결재 상태 ▾ · 품번 · ☐ 철회한 요청 포함 · ☐ 내가 결재할 것만 <span class="btn2">검색</span></div><table class="grid"><tr><th>요청 번호</th><th>제목</th><th>대상 품번</th><th>요청자</th><th>최대 할인율</th><th>한도 초과</th><th>결재 상태</th></tr><tr><td>PCR-20261205-003</td><td>26FW 니트 연말 특가</td><td>MS26STS001</td><td>김하늘</td><td>38%</td><td>1</td><td>결재 대기</td></tr></table><div><span class="btn2">새 요청</span> <span class="btn2">엑셀로 요청 만들기</span></div></div>
+<div class="sec"><h3><span class="n">12</span>새 요청</h3><div>제목 (필수) · 설명<br>품번으로 스타일 찾기 → 지금 가격 행을 보고 [가격 행 더하기] / 특가 행의 [종료 바꾸기]<br><span class="btn2">요청 저장</span></div></div>
+<div class="sec"><h3><span class="n">13</span>겹침 (저장할 때 409)</h3><div>MS26STS001: 12-10 ~ 12-20 예약과 겹침 → ◉ 이 품번 빼기 ○ 기존 예약 철회 <span class="btn2">다시 저장</span></div></div>
+<div class="sec"><h3><span class="n">14</span>엑셀로 요청 만들기</h3><div>1. 파일: [양식 받기] · 제목 · 파일 고르기 → <span class="btn2">검사</span> (저장 안 함)<br>2. 검사 결과: 줄 12 · 품번 5 · 결재 필요 · 최대 할인율 38%, 틀린 줄이 있으면 줄 번호와 까닭<br>3. 겹치면 품번마다 고르고 다시 검사 → <span class="btn2">요청 저장</span></div></div>
+<div class="sec"><h3><span class="n">15</span>AI 검토 · 확정 전 (결재 대기이고 결재할 사람에게만)</h3><div>"결재 전에 확인할 점을 알려 주세요."</div></div>
+</div></div><div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+<tr><td class="k">11</td><td>요청 목록</td><td><code>PRD_PRICE_CHANGE_REQUEST</code>. 요청 안의 스타일이 모두 담당 브랜드일 때만 보임. 최근 요청부터. "내가 결재할 것만"은 결재 대기이면서 내가 요청하지 않은 것</td><td>관리자 AD-44 B, 구현 IM-627 A</td></tr>
+<tr><td class="k">12</td><td>새 요청</td><td>가격 행과 종료 변경을 모아 한 번에 저장. 할인율과 결재 필요 여부는 화면이 계산하지 않고 서버가 저장할 때 정함. 두 곳에서 계산하면 값이 어긋날 수 있기 때문. 쓰다가 저장해 두는 기능(작성 중)은 <span class="b2">화면에 없음</span></td><td>PC-55 재확인 A, 구현 IM-626 A, IM-629 A</td></tr>
+<tr><td class="k">13</td><td>겹침</td><td>같은 스타일·같은 기간의 예약이 이미 있으면 저장하지 않고 품번마다 고르게 함. 빼기는 이번 요청에서 그 품번을 빼고, 철회는 기존 예약을 대체(④)</td><td>PC-58 A, 구현 IM-630 A</td></tr>
+<tr><td class="k">14</td><td>엑셀 업로드</td><td>가격 행만 받음(종료 변경은 화면에서). 파일 하나가 요청 하나. 틀린 줄이 하나라도 있으면 전체를 저장하지 않음. 파일이나 고른 것을 바꾸면 다시 검사해야 함. 원본은 요청 상세에서 권한이 있는 사람만 받음</td><td>PC-73 A, 구현 IM-773~IM-781, IM-782 A~IM-785 A</td></tr>
+<tr><td class="k">15</td><td>AI 검토</td><td>결재자가 참고할 의견일 뿐이고 승인과 반려는 ⑦의 단추로 사람이 함. AI가 결재하거나 가격을 바꾸는 길은 없음</td><td>구현 IM-1000 A</td></tr>
+</table>
+<div class="note"><b>요청한 사람과 결재한 사람이 다른 까닭:</b> 한 사람이 할인을 넣고 스스로 승인하면 잘못된 가격이 그대로 고객에게 보입니다. 그래서 한도를 넘는 할인은 다른 관리자가 한 번 더 봅니다(PC-48 재확인 A).</div></div></div>
 </body></html>

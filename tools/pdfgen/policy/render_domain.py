@@ -17,7 +17,7 @@ h3 { font-size: 10.6pt; margin:12px 0 3px; color:#1f4e79; page-break-after: avoi
 ol.c { margin:2px 0 6px; padding-left:26px; } ol.c li { margin:2px 0; page-break-inside: avoid; }
 .b { color:#888; font-size:8pt; white-space:nowrap; }
 code { font-family: Monaco, monospace; font-size:8.6pt; background:#f1f1f1; padding:0 2px; }
-table { border-collapse: collapse; width:100%; margin:4px 0 8px; } tr { page-break-inside: avoid; }
+table { border-collapse: collapse; width:100%; margin:4px 0 8px; } thead { display: table-header-group; }
 th, td { border:1px solid #bbb; padding:3px 6px; vertical-align:top; text-align:left; } th { background:#eef2f7; }
 .box { border:1px solid #c9d6e6; background:#f6f9fc; padding:6px 10px; margin:6px 0; }
 .toc td { border:none; padding:1px 6px; }

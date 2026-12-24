@@ -138,7 +138,7 @@ CONFIRM = [
  ('2차 테이블 코드', '회수 테이블 등 2차 테이블에만 쓰는 그룹도 지금 번호를 받았다. 2차 확정 검토 때 값이 바뀌면 뒤 번호가 밀리지 않게 늦은 블록에서 받는다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 배송 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 공통코드 정의서(<code>운영기반_컬럼정의서_검토용.pdf</code>)에 있다 · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) · 다른 그룹 재사용 컬럼 {len(REUSE)}개 (회원 {len(MBR_REUSE)}, 상품 {len(PRD_REUSE)}, 주문 {len(ORD_REUSE)}, 배송 안 {len(DLV_REUSE)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -189,7 +189,25 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3]) for v in vals])
 _v = next(v for v in CODES[PII_COL] if v[0] == 'NON_ORDER_DELIVERY')
 body += vtable(MBR_IDS[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 배송 값만)', 'Y', [(CODEID[(PII_GROUP, _v[0])], _v[0], _v[1], _v[2], _v[3])])
+# 4. 배송 제한 지역 (손으로 쓴 V32, STB-47 A 2026-12-24): 값을 다시 적지 않고 그 파일의 행을 읽는다. G에 넣지 않아 codes.py가 V23에 또 만들지 않는다
+def _v32():
+    import ast, glob
+    p = glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'db', 'migration', 'V32__*.sql'))
+    assert len(p) == 1, p
+    out = {}
+    for t, cols, rows in re.findall(r'INSERT INTO (\w+) \(([^)]*)\) VALUES\n(.*?);\n', open(p[0], encoding='utf-8').read() + '\n', re.S):
+        out[t] = [dict(zip(cols.split(', '), ast.literal_eval(re.sub(r'\bNULL\b', 'None', r.rstrip(','))))) for r in rows.split('\n')]
+    return out['SYS_CODE_GROUP'][0], out['SYS_CODE']
+_rg, _rc = _v32()
+_rn = [_rg[f'ATTR{k}_NM'] for k in range(1, 6)]
+body += '<h2 class="g t">4. 배송 제한 지역 (V32에서 더한 그룹)</h2>'
+body += f'<div class="box">{il(_rg["CODE_GROUP_DESC"])}. 제주와 울릉 밖의 섬은 공식 목록을 찾지 못해 넣지 않았다 (STB-47 A, 2026-12-24). 값은 화면에서 고치지 못하고 Flyway 파일로만 바꾼다.</div>'
+body += ('<table><tr>' + th('CODE_GROUP_ID', '그룹 ID') + th('CODE_GROUP_CD', '그룹 코드') + th('CODE_GROUP_NM', '한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD', '소유 도메인') + '<th>차수</th><th>확정</th><th>메모</th></tr>'
+         f'<tr><td class="n">{_rg["CODE_GROUP_ID"]}</td><td class="p">{pn(_rg["CODE_GROUP_CD"])}</td><td>{ln(_rg["CODE_GROUP_NM"], _rg["CODE_GROUP_ENGLISH_NM"])}</td><td class="ty">{_rg["OWNER_DOMAIN_CD"]}</td><td class="n">1차</td>{CKS}</tr></table>')
+body += vtable(_rg['CODE_GROUP_ID'], _rg['CODE_GROUP_CD'], _rg['CODE_GROUP_NM'], 'N', [
+    (r['CODE_ID'], r['CODE_CD'], r['CODE_NM'], r['CODE_ENGLISH_NM'], r['CODE_DESC'] + ' · ' + ' · '.join(f'{n}: {r[f"ATTR{k}_VAL"]}' for k, n in enumerate(_rn, 1))) for r in _rc])
 open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_dlv.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(OUT)  # DB에 들어 있는 값 수 (2026-12-25)

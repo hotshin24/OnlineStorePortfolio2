@@ -56,7 +56,7 @@ public class SizeTools {
     AiTool compare() {
         return ToolKit.tool("compare_products", "Compare 2 to 4 products side by side: price in KRW, materials, fit, garment measurements in cm for one size, and the sizes in stock", List.of(
                         Param.no("styleNos", "2 to 4 styleNo, comma separated", true, "(?:" + ToolKit.STYLE_NO + ")(?:,(?:" + ToolKit.STYLE_NO + ")){1,3}"),
-                        Param.no("size", "Compare measurements in this size. Default: the first size they all have", false, "[A-Z0-9]{1,10}")),
+                        Param.no("size", "Compare measurements in this size. Default: the first size they all have", false, "[A-Z0-9]{1,10}").notKept()),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "materials", "fit", "size", "measurements", "sizesInStock"), 4, c -> {
             List<ProductDetail> all = java.util.Arrays.stream(c.code("styleNos").split(",")).distinct().map(this::detail).filter(java.util.Objects::nonNull).toList();
             List<List<Map<String, Object>>> cm = all.stream().map(this::measurements).toList();

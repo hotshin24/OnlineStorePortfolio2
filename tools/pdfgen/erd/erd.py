@@ -56,6 +56,7 @@ for t in T:  # 컬럼정의서와 같은 순서 (규칙 8)
     cm = {c[0]: c for c in t['cols']}
     t['cols'] = [cm[n] for g, ns in COL_GROUPS[t['t']] for n in ns]
 
+import os as _npo, sys as _nps; _nps.path.insert(0, _npo.path.join(_npo.path.dirname(_npo.path.abspath(__file__)), '..', 'util')); from phase_plan import name_note as _nn  # 이름 후보 표시
 EXT_NOTE = {'SYS_ADMIN_USER': '운영 기반 묶음', 'SYS_EXTERNAL_VENDOR': '운영 기반 묶음 (외부 업체 마스터)',
             'PRD_STYLE_COLOR': '상품 도메인', 'PRD_SKU': '상품 도메인', 'PRD_PRICE_HIST': '상품 도메인', 'PRD_CATEGORY': '상품 도메인', 'PRM_DISCOUNT_POLICY': '프로모션 도메인', 'PRM_COUPON_PACK': '프로모션 도메인', 'PRM_EXHIBITION': '전시 도메인'}
 
@@ -102,7 +103,7 @@ def mmd():
     L = ['---', 'title: 회원 도메인 (MBR) ERD', '---',
          f'%% 생성: tools/pdfgen/erd/erd.py ({TODAY}). 단일 출처는 tools/pdfgen/cols/data.py',
          f'%% 테이블 {len(T)}개. 업무 컬럼만 그렸다. 모든 테이블 끝의 공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 생략했다 (규칙 1, 8-A).',
-         '%% 다른 도메인 테이블(' + ', '.join(EXT) + ')은 FK 대상만 표시한 후보 이름이다.',
+         '%% 다른 도메인 테이블(' + ', '.join(EXT) + ')은 FK 대상만 표시했다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1 (공유 PK)',
          'erDiagram']
     for g, ns in TABLE_GROUPS:
@@ -117,9 +118,9 @@ def mmd():
                 if c[4] == 'Y': cm += ' · NULL 허용'
                 L.append(f'        {mtype(c[3])} {c[0]}' + (f' {", ".join(k)}' if k else '') + f' "{cm}"')
             L.append('    }')
-    L.append('    %% ---- 다른 도메인 (후보, FK 대상만)')
+    L.append('    %% ---- 다른 도메인 (FK 대상만)')
     for e in EXT:
-        L.append(f'    {e}["{e} ({EXT_NOTE.get(e, "다른 도메인")}, 후보)"] {{')
+        L.append(f'    {e}["{e} ({EXT_NOTE.get(e, "다른 도메인")}{_nn(e)})"] {{')
         L.append('    }')
     L.append('    %% ---- 관계')
     for ch, col, p, req, o2o in RELS:
@@ -143,7 +144,7 @@ def drawio_page():
     x = 40
     cells.append(f'<mxCell id="title" value="{esc("회원 도메인 (MBR) ERD")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1"><mxGeometry x="40" y="0" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py ({TODAY}), 단일 출처 tools/pdfgen/cols/data.py · 테이블 {len(T)}개 · 업무 컬럼만 표시, '
-            '공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 표 맨 아래 줄에 개수만 적음 · 회색 점선은 다른 도메인 후보 테이블 · '
+            '공통 컬럼(개인정보 보유 4, 시스템 6, 논리 삭제 3)은 표 맨 아래 줄에 개수만 적음 · 회색 점선은 다른 도메인 테이블 · '
             '선: 실선 끝 = 필수 FK, 0 표시 = NULL 허용 FK, 1:1은 공유 PK')
     cells.append(f'<mxCell id="note" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="40" y="40" width="{6 * (W + GAP_X)}" height="36" as="geometry"/></mxCell>')
     top = 130
@@ -186,10 +187,10 @@ def drawio_page():
         x += W + GAP_X
     # 다른 도메인 후보 테이블
     y = top
-    cells.append(f'<mxCell id="{new("g")}" value="{esc("다른 도메인 (후보, FK 대상)")}" style="text;html=1;fontSize=16;fontStyle=1;align=left;fontColor=#666666;" vertex="1" parent="1"><mxGeometry x="{x}" y="{top - 40}" width="360" height="30" as="geometry"/></mxCell>')
+    cells.append(f'<mxCell id="{new("g")}" value="{esc("다른 도메인 (FK 대상)")}" style="text;html=1;fontSize=16;fontStyle=1;align=left;fontColor=#666666;" vertex="1" parent="1"><mxGeometry x="{x}" y="{top - 40}" width="360" height="30" as="geometry"/></mxCell>')
     for e in EXT:
         tid = new('t')
-        label = f'<b>{esc(e)}</b><br><span style="font-size:11px">{esc(EXT_NOTE.get(e, "다른 도메인"))} · 후보 이름</span>'
+        label = f'<b>{esc(e)}</b><br><span style="font-size:11px">{esc(EXT_NOTE.get(e, "다른 도메인"))}{_nn(e)}</span>'
         cells.append(f'<mxCell id="{tid}" value="{esc(label)}" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#555555;fontSize=13;" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="360" height="60" as="geometry"/></mxCell>')
         pkrow[e] = tid
         y += 60 + GAP_Y
@@ -216,9 +217,9 @@ def mmd_summary():
         for n in ns:
             L.append(f'    {n}["{n} {short_ko(BY[n])}"] {{')
             L.append('    }')
-    L.append('    %% ---- 다른 도메인 (후보)')
+    L.append('    %% ---- 다른 도메인')
     for e in EXT:
-        L.append(f'    {e}["{e} ({EXT_NOTE.get(e, "다른 도메인")}, 후보)"] {{')
+        L.append(f'    {e}["{e} ({EXT_NOTE.get(e, "다른 도메인")}{_nn(e)})"] {{')
         L.append('    }')
     L.append('    %% ---- 관계')
     for ch, col, p, req, o2o in RELS:
@@ -257,7 +258,7 @@ def drawio_summary_page():
         nid[0] += 1; return f's{prefix}{nid[0]}'
     cells.append(f'<mxCell id="stitle" value="{esc("회원 도메인 (MBR) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="150" y="0" width="900" height="40" as="geometry"/></mxCell>')
     note = (f'생성: tools/pdfgen/erd/erd.py ({TODAY}) · 컬럼 없이 테이블과 관계만 표시 (컬럼은 "회원 (MBR)" 페이지) · 상자 색 = 테이블 그룹 · '
-            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인 후보')
+            '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽 · 회색 점선 상자 = 다른 도메인')
     cells.append(f'<mxCell id="snote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="150" y="40" width="2900" height="30" as="geometry"/></mxCell>')
     # 범례: 그룹 색
     lx = 150
@@ -273,7 +274,7 @@ def drawio_summary_page():
             label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(short_ko(BY[n]))}</span>'
             st = f'rounded=1;whiteSpace=wrap;html=1;fillColor={fill};strokeColor={stroke};fontSize={14 if n == "MBR_MEMBER" else 12};' + ('strokeWidth=2;' if n == 'MBR_MEMBER' else '')
         else:
-            label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(EXT_NOTE.get(n, "다른 도메인"))} · 후보</span>'
+            label = f'<b>{esc(n)}</b><br><span style="font-size:11px">{esc(EXT_NOTE.get(n, "다른 도메인"))}{_nn(n)}</span>'
             st = 'rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#999999;fontColor=#555555;fontSize=12;'
         cells.append(f'<mxCell id="{vid[n]}" value="{esc(label)}" style="{st}" vertex="1" parent="1"><mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
     # 같은 (자식, 부모) FK는 선 하나로 합치고, 반대 방향 쌍은 휘어서 겹치지 않게 한다
@@ -398,7 +399,7 @@ if __name__ == '__main__':
     print(p1); print(p3); print(p4); print(p5); print(p6); print(p7); print(p8); print(p9); print(p10); print(p11); print(p11s); print(p12); print(p13); print(p14); print(p2)
     print(f'배송: 테이블 {len(DLV.BY)}개, 관계 {len(DLV.RELS)}개, FK 예정 참조 {len(DLV.REF)}개, 다른 도메인 {len(DLV.EXT)}개')
     print(f'재고: 테이블 {len(INV.BY)}개, 관계 {len(INV.RELS)}개, FK 예정 참조 {len(INV.REF)}개, 다른 도메인 {len(INV.EXT)}개')
-    print(f'결제: 테이블 {len(PAY.BY)}개, 관계 {len(PAY.RELS)}개, FK 미정 참조 {len(PAY.REF)}개, 다른 도메인 {len(PAY.EXT)}개')
-    print(f'주문: 테이블 {len(ORD.BY)}개, 관계 {len(ORD.RELS)}개, FK 미정 참조 {len(ORD.REF)}개, 다른 도메인 {len(ORD.EXT)}개')
+    print(f'결제: 테이블 {len(PAY.BY)}개, 관계 {len(PAY.RELS)}개, 값 참조 {len(PAY.REF)}개, 다른 도메인 {len(PAY.EXT)}개')
+    print(f'주문: 테이블 {len(ORD.BY)}개, 관계 {len(ORD.RELS)}개, 값 참조 {len(ORD.REF)}개, 다른 도메인 {len(ORD.EXT)}개')
     print(f'상품: 테이블 {len(PRD.BY)}개, 관계 {len(PRD.RELS)}개, 다른 도메인 {len(PRD.EXT)}개')
     print(f'테이블 {len(T)}개, 관계 {len(RELS)}개, 다른 도메인 {len(EXT)}개')

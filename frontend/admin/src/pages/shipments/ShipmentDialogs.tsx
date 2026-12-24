@@ -252,7 +252,7 @@ export function DispatchDialog({ shipment, waybillCnt, onClose }: { shipment: Ro
         <p className={styles.lead}>
           출고 {String(shipment.SHIPMENT_NO)} · 박스 {waybillCnt}개가 창고를 떠납니다
         </p>
-        <p className={form.small}>재고가 출고되고 주문 상품이 출고로 바뀌며, 고객에게 출고 안내가 갑니다. 되돌리려면 출고 확정 무효(2차)가 필요합니다.</p>
+        <p className={form.small}>재고가 출고되고 주문 상품이 출고로 바뀌며, 고객에게 출고 안내가 갑니다. 되돌리려면 이 화면의 [출고 확정 무효]를 씁니다(배송 완료 전).</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <Blocked r={res} />
       </form>

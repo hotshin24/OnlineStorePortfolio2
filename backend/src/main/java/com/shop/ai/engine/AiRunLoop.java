@@ -116,7 +116,8 @@ public class AiRunLoop {
         long end = allowance.deadline(b.total());
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
-        List<Message> messages = new ArrayList<>(List.of(Message.user(question, image)));
+        // 접수에서 걸러도 앞선 대화, 상품 글, 시험 화면에 남아 있을 수 있어 보내기 바로 앞에서 한 번 더 (IM-1030)
+        List<Message> messages = new ArrayList<>(List.of(Message.user(AiPhoneNumber.hide(question), image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
@@ -204,7 +205,7 @@ public class AiRunLoop {
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
                     Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
-                    String sent = JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units()));
+                    String sent = AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     revoked |= o.denial() != null && o.denial().fatal;

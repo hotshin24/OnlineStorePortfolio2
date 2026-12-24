@@ -290,7 +290,7 @@ public class RefundProcessor {
 
     // ================================================================ 결과 불명 조회·재시도 (PAY_CANCEL_INQUIRY)
 
-    private record Inquiry(long cancelId, String pgCd, String paymentKey, String cancelNo, long amount, long taxFree, String reason) {}
+    private record Inquiry(long cancelId, String pgCd, String paymentKey, String cancelNo, long amount, long taxFree, String reason, LocalDateTime inquiredAt) {}
 
     /** 다음 조회 예정이 지난 취소 행 하나를 조회한다 (응답 없이 멈춘 요청 상태 행 포함, PYC-172 A) */
     public Result inquireCancel(long cancelId) {
@@ -308,7 +308,7 @@ public class RefundProcessor {
             c.nextInquiryAt = now.plus(props.inquiryInterval());   // 조회 선점
             writeCancel(c);
             return new Inquiry(c.paymentRefundId, c.pgCd, c.pgTransactionNo, c.cancelNo, c.refundAmt, c.taxExemptAmt,
-                    PG_REASON.get(c.refundExecutionReasonCd));
+                    PG_REASON.get(c.refundExecutionReasonCd), now);
         });
         if (q == null) return Result.SKIPPED;
         PgCancel found = null;
@@ -325,13 +325,21 @@ public class RefundProcessor {
             error = e.getClass().getSimpleName();
         }
         if (notFound) {
-            // 취소가 PG에 닿지 않음: 같은 취소번호로 다시 보낸다 (5-9 A)
-            Boolean again = tx.execute(s -> resendClaim(cancelId, "UNKNOWN"));
-            if (!Boolean.TRUE.equals(again)) return Result.SKIPPED;
+            // 취소가 PG에 닿지 않음: 같은 취소번호로 다시 보낸다 (5-9 A). 되풀이되어 조회 한도에 닿으면 보내지 않고 운영자에게 넘긴다
+            Result stop = tx.execute(s -> resendNotFound(cancelId, q.inquiredAt()));
+            if (stop != null) return stop;
             return sendAndApply(new Send(q.cancelId(), q.pgCd(), q.paymentKey(), q.cancelNo(), q.amount(), q.taxFree(), q.reason()));
         }
         PgCancel f = found;
-        if (f != null && f.done()) return tx.execute(s -> apply(cancelId, new PgResult(f, null, null)));
+        if (f != null && f.done()) {
+            try {
+                return tx.execute(s -> apply(cancelId, new PgResult(f, null, null)));
+            } catch (RuntimeException e) {
+                // 반영하다 난 오류는 모두 되돌려지고 조회 횟수는 남는다: 아래에서 다음 조회로 미루거나, 한도에 닿았으면 예외로 올린다
+                log.warn("PG 취소 결과 반영 오류: cancel={}", q.cancelNo(), DbErrors.forLog(e));
+                error = "APPLY_" + e.getClass().getSimpleName();
+            }
+        }
         String err = error;
         return tx.execute(s -> {
             LocalDateTime now = now();
@@ -339,23 +347,39 @@ public class RefundProcessor {
             mapper.lockBalance(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(cancelId);
             if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;
-            c.pgResultCodeRawVal = f != null ? PaymentService.cut(f.cancelStatus(), 50) : err;
-            if (c.inquiryCnt >= props.inquiryMaxCount()) {
-                // 조회 한도 초과: 처리 중 금액은 결과를 모르므로 그대로 두고 운영자가 확인한다 (3-7 A와 같은 방식)
-                c.expectStatusCd = "UNKNOWN";
-                c.nextInquiryAt = null;
-                c.manualCheckRequiredYn = "Y";
-                c.refundManualCheckReasonCd = "OTHER";
-                c.pgResultMessageCn = "취소 조회 한도 초과 (" + c.inquiryCnt + "회)";
-                writeCancel(c);
-                mapper.updateCancelDetail(c);
-                mapper.reopenCancelManual(c.paymentRefundId, "OTHER", new Audited() {});
-                holdForException(c.refundRequestId, now);
-                return Result.INQUIRY_LIMIT;
-            }
+            c.pgResultCodeRawVal = err != null ? PaymentService.cut(err, 50) : PaymentService.cut(f.cancelStatus(), 50);
+            if (c.inquiryCnt >= props.inquiryMaxCount()) return inquiryLimit(c, "", now);
             mapper.updateCancelDetail(c);
             return Result.STILL_UNKNOWN;
         });
+    }
+
+    /** 조회 한도 초과: 처리 중 금액은 결과를 모르므로 그대로 두고 조회를 멈춘 뒤 운영자가 확인한다 (3-7 A와 같은 방식). 끝낸 예외가 있던 행도 다시 연다 */
+    private Result inquiryLimit(PaymentRefundRow c, String text, LocalDateTime now) {
+        c.expectStatusCd = "UNKNOWN";
+        c.nextInquiryAt = null;
+        c.manualCheckRequiredYn = "Y";
+        c.refundManualCheckReasonCd = "OTHER";
+        c.pgResultMessageCn = "취소 조회 한도 초과 (" + c.inquiryCnt + "회)" + text;
+        writeCancel(c);
+        mapper.updateCancelDetail(c);
+        mapper.reopenCancelManual(c.paymentRefundId, "OTHER", new Audited() {});
+        holdForException(c.refundRequestId, now);
+        return Result.INQUIRY_LIMIT;
+    }
+
+    /**
+     * PG에 거래가 없는 취소의 다시 보내기 선점 (결제 행 → 취소 행 잠금). 보내도 되면 null, 아니면 그 결과.
+     * 이 조회 뒤에 다른 조회가 행을 다시 잡았으면(최근 조회 일시가 다름) 오래된 답이라 쓰지 않는다.
+     */
+    private Result resendNotFound(long cancelId, LocalDateTime inquiredAt) {
+        LocalDateTime now = now();
+        PaymentRefundRow c0 = mapper.findCancel(cancelId);
+        mapper.lockBalance(c0.paymentId);
+        PaymentRefundRow c = mapper.lockCancel(cancelId);
+        if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd) || !inquiredAt.equals(c.lastInquiryAt)) return Result.SKIPPED;
+        if (c.inquiryCnt >= props.inquiryMaxCount()) return inquiryLimit(c, ", PG에 거래 없음", now);
+        return resendClaim(cancelId, "UNKNOWN") ? null : Result.SKIPPED;
     }
 
     /** 재시도 예정이 지난 실패 행을 같은 취소번호로 다시 보낸다 (5-9 A, PYC-161 B: 금액을 다시 잡지 않음) */
@@ -367,13 +391,16 @@ public class RefundProcessor {
                 PG_REASON.get(c.refundExecutionReasonCd)));
     }
 
-    /** 다시 보내기 선점: 상태 → 요청, 다음 조회 예정 일시 = 지금 + 응답 대기 한도 (PYC-172 A) */
+    /**
+     * 다시 보내기 선점: 상태 → 요청, 다음 조회 예정 일시 = 지금 + 응답 대기 한도 (PYC-172 A). 운영자가 아직 끝내지 않은 예외만 막는다:
+     * 처리 필요 Y는 끝난 뒤에도 남으므로(PYC-20 A) 운영자가 재전송한 행은 완료 일시까지 봐야 자동 흐름이 이어진다.
+     */
     private boolean resendClaim(long cancelId, String expect) {
         LocalDateTime now = now();
         PaymentRefundRow c0 = mapper.findCancel(cancelId);
         mapper.lockBalance(c0.paymentId);
         PaymentRefundRow c = mapper.lockCancel(cancelId);
-        if (!expect.equals(c.paymentRefundProcessStatusCd) || "Y".equals(c.manualCheckRequiredYn)) return false;
+        if (!expect.equals(c.paymentRefundProcessStatusCd) || openException(c)) return false;
         if ("FAILED".equals(expect)) {
             if (c.nextRetryAt == null || c.nextRetryAt.isAfter(now)) return false;
             c.retryCnt++;
@@ -406,7 +433,8 @@ public class RefundProcessor {
             seen(c, seenStatusCd);
             if (!"FAILED".equals(c.paymentRefundProcessStatusCd) || !openException(c))
                 throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패 취소만 다시 보낼 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
-            if (!"APPROVED".equals(bal.paymentStatusCd) || bal.refundableAmt < c.refundAmt) {
+            boolean held = c.retryPending();   // 자동 재시도를 기다리던 실패는 금액을 이미 잡고 있다 (PYC-161 B)
+            if (!held && (!"APPROVED".equals(bal.paymentStatusCd) || bal.refundableAmt < c.refundAmt)) {
                 long shortage = c.refundAmt - Math.max(0, bal.refundableAmt);
                 throw new BusinessException(ErrorCode.PAYMENT_BALANCE_SHORT, "취소 가능 잔액이 " + shortage + "원 모자랍니다.",
                         Map.of("shortageAmt", shortage, "refundableAmt", bal.refundableAmt));
@@ -415,9 +443,10 @@ public class RefundProcessor {
             c.paymentRefundProcessStatusCd = "REQUESTED";
             c.nextRetryAt = null;
             c.nextInquiryAt = now.plus(props.cancelResponseWait());   // PG 호출 전 커밋 (PYC-172 A)
+            c.inquiryCnt = 0;   // 새로 보내는 것이라 조회 한도도 처음부터 센다
             writeCancel(c);
             mapper.resolveCancelManual(c.paymentRefundId, now, adminId, new Audited() {});
-            mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, c.refundAmt, 0));
+            if (!held) mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, c.refundAmt, 0));
             RefundRequestRow r = mapper.lockRefund(c.refundRequestId);
             if (!"COMPLETED".equals(r.refundRequestStatusCd)) {
                 r.expectStatusCd = r.refundRequestStatusCd;
@@ -472,11 +501,12 @@ public class RefundProcessor {
             boolean unknown = "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
             if (!(unknown || "FAILED".equals(c.paymentRefundProcessStatusCd)) || !openException(c))
                 throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패·결과 불명 취소만 실패로 확정할 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
-            if (unknown) {
-                c.expectStatusCd = "UNKNOWN";
+            if (unknown || c.retryPending()) {   // 처리 중 금액을 잡고 있는 행: 재시도도 멈추고 금액을 푼다
+                c.expectStatusCd = c.paymentRefundProcessStatusCd;
                 c.paymentRefundProcessStatusCd = "FAILED";
-                c.failedAt = now;
+                if (unknown) c.failedAt = now;
                 c.nextInquiryAt = null;
+                c.nextRetryAt = null;
                 writeCancel(c);
                 mapper.addCancelAmounts(new CancelAmountChange(c.paymentId, -c.refundAmt, 0));
             }

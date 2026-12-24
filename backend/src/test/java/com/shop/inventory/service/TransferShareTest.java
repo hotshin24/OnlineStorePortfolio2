@@ -1,0 +1,77 @@
+package com.shop.inventory.service;
+
+import com.shop.inventory.domain.TransferCommitment;
+import com.shop.inventory.service.StockTransferService.Share;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 창고 이동 검수 결과를 기다리는 주문 확보에 나누는 규칙 (재고 정책명세 43조 9항, IC-471 A, IC-473 A). DB 없이 규칙만 본다 */
+class TransferShareTest {
+
+    private static List<TransferCommitment> waiting(String qtys) {
+        List<TransferCommitment> out = new ArrayList<>();
+        for (String q : qtys.trim().split(" ")) {
+            TransferCommitment c = new TransferCommitment();
+            c.remainingCommittedQty = Integer.parseInt(q);
+            out.add(c);
+        }
+        return out;
+    }
+
+    @ParameterizedTest(name = "기다림 {0}, 양품 {1}, 더 올 {2} → 전환 {3}, 해제 {4}")
+    @DisplayName("넘는 만큼만 뒤에서부터 풀고 나머지는 전환하거나 계속 기다린다")
+    @CsvSource({
+            "3 2, 4, 1, 3 1, 0 1",     // 정책 예시: 5장 출발·4장 도착, A 3장·B 2장 → B 1장만 해제
+            "3 2, 4, 0, 3 1, 0 1",     // 나머지 1장이 불량
+            "2, 1, 0, 1, 1",           // 2장 중 양품 1·불량 1
+            "2, 0, 0, 0, 2",           // 모두 불량
+            "3 2, 5, 0, 3 2, 0 0",     // 모두 양품
+            "3, 2, 1, 2, 1",           // 3장 중 2장 먼저 도착: 확보를 나눌 수 없어 적게 푸는 쪽
+            "10, 1, 9, 0, 1",          // 1장만 먼저 도착: 1장만 풀고 9장은 계속 기다림
+            "2, 1, 3, 0, 0",           // 더 올 수량이 충분하면 기다림
+            "3 2, 2, 3, 0 2, 0 0",     // 앞 주문에는 모자라고 뒤 주문에는 맞음
+            "2 2 2, 3, 0, 2 1 0, 0 1 2"})
+    void cases(String waiting, int normal, int capacity, String convert, String release) {
+        List<Share> s = StockTransferService.share(waiting(waiting), normal, capacity);
+        assertThat(String.join(" ", s.stream().map(x -> "" + x.convert).toList())).isEqualTo(convert);
+        assertThat(String.join(" ", s.stream().map(x -> "" + x.release).toList())).isEqualTo(release);
+    }
+
+    @Test
+    @DisplayName("모든 작은 조합: 전환 ≤ 양품, 남은 기다림 ≤ 더 올 수량, 전환은 확보 전체, 접수 종료면 양품을 남긴 채 결품을 내지 않는다")
+    void invariants() {
+        int n = 0;
+        for (int a = 1; a <= 5; a++) for (int b = 0; b <= 5; b++) for (int c = 0; c <= (b == 0 ? 0 : 5); c++)
+            for (int normal = 0; normal <= 8; normal++) for (int capacity = 0; capacity <= 8; capacity++) {
+                String q = a + (b == 0 ? "" : " " + b) + (c == 0 ? "" : " " + c);
+                List<Share> s = StockTransferService.share(waiting(q), normal, capacity);
+                String at = q + " / " + normal + " / " + capacity;
+                int total = a + b + c, convert = 0, release = 0, left = 0;
+                for (Share x : s) {
+                    assertThat(x.release).as(at).isGreaterThanOrEqualTo(0);
+                    assertThat(x.waiting()).as(at).isGreaterThanOrEqualTo(0);
+                    if (x.convert > 0) {
+                        assertThat(x.waiting()).as(at).isZero();
+                        assertThat(x.convert).as(at).isLessThanOrEqualTo(x.normalLeft);   // 이력 CHECK
+                    }
+                    convert += x.convert;
+                    release += x.release;
+                    left += x.waiting();
+                }
+                assertThat(convert + release + left).as(at).isEqualTo(total);
+                assertThat(convert).as(at).isLessThanOrEqualTo(normal);
+                assertThat(left).as(at).isLessThanOrEqualTo(capacity);
+                if (capacity == 0) assertThat(release).as(at).isEqualTo(Math.max(total - normal, 0));
+                if (total <= normal) assertThat(release).as(at).isZero();
+                n++;
+            }
+        assertThat(n).isGreaterThan(5000);
+    }
+}
