@@ -88,7 +88,8 @@ class NonOrderPurgeTest {
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?) AND RECIPIENT_NM IS NULL AND RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NULL AND POSTAL_CODE_VAL IS NULL AND ROAD_ADDR IS NULL AND DETAIL_ADDRESS_ENC IS NULL AND PII_PURGED_AT IS NOT NULL", waiting, canceled)).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ? AND RECIPIENT_NM IS NOT NULL AND PII_PURGED_AT IS NULL", recent)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE RECIPIENT_NM IS NOT NULL")).as("상품이 담긴 출고는 그대로").isEqualTo(others);
-        jdbc.execute("CALL DLV_NON_ORDER_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+        jdbc.update("CALL DLV_NON_ORDER_PURGE_RUN('RERUN', 7, CURDATE(), ?)", run.get("BATCH_RUN_ID"));   // 정기 실행은 하루 한 번이라 같은 날 다시는 재실행으로 (BT-14 A)
+        assertThat(lastRun().get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
         assertThat(lastRun().get("RESULT_SUMMARY_JSON").toString()).contains("\"piiPurgedEmptyShipments\": 0");
     }
 
