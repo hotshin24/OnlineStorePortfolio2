@@ -93,5 +93,6 @@ def cases(path, N=6000):
         assert min(room) >= 0
         J = lambda v: ','.join(map(str, v)); out.append('\t'.join([J(price), J(g), J(e), J(bi), J(bp), bc, J(tc), bm, J(tm), *map(J, res)]))
     open(path, 'w').write('\n'.join(out) + '\n'); print(len(out), '개를', path)
-if len(sys.argv) > 1: cases(sys.argv[1])
-else: main(); first()
+if __name__ == '__main__':
+    if len(sys.argv) > 1: cases(sys.argv[1])
+    else: main(); first()
