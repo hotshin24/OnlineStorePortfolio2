@@ -1,9 +1,11 @@
 # 설계 문서 도우미(#21)의 색인 원본: 결정 기록과 정책명세를 항 단위 JSONL로 낸다 (AI-87 A, 개발 환경 전용)
 # 사용: python3 tools/pdfgen/ai/doc_index.py <출력.jsonl>   (저장소에 올리지 않는다. 원본이 바뀌면 다시 만든다)
 # 한 줄 = {"id": 결정 번호 또는 "도메인 정책명세 장-조-항", "kind": "decision"|"policy", "title", "text", "source": 저장소 안 파일, "line": 그 파일의 줄(찾지 못하면 null)}
-# T-n은 배송과 재고에 같은 번호가 있어 앞에 도메인을 붙인다(INV T-4). 아직 없는 것: 생성기 원본이 PDF뿐인 선행결정 17개·회원결정 본문, 상품·주문·결제의 분야별 결정(prd_decision 등).
-# 허용 목록에 있는 것만 읽는다: 대화 원문(orig/), 법률 원문, CLAUDE.md, 진행메모, 설정 파일은 넣지 않는다.
-import json, os, re, subprocess, sys
+# T-n은 배송과 재고에 같은 번호가 있어 앞에 도메인을 붙인다(INV T-4). 도메인 결정 단계의 번호도 겹쳐 앞에 "주문결정 5-5"처럼 붙인다.
+# pre_decisions.json = 생성기가 저장소에 없던 선행결정 17개·회원결정 47개와 그 변경 안내. 2026-11-21 대화 기록에 남은 원래 생성 스크립트를 다시 돌려 만들었고 당시 PDF의 글자와 대조했다(2026-12-24).
+#   결정이 더 바뀌어 decision_change/chg.py를 고치면 이 파일의 "변경 안내" 항목도 함께 고친다. 줄 번호 대신 PDF 경로와 항목 번호로 찾는다.
+# 허용 목록에 있는 것만 읽는다: 대화 원문(도메인별 orig/, 주문·결제 결정 단계 기록은 예외), 법률 원문, CLAUDE.md, 진행메모, 설정 파일은 넣지 않는다.
+import ast, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 H = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(H); ROOT = os.path.dirname(os.path.dirname(G))
 PY = ['col_decision/col_decision.py', 'prd/col_review.py', 'ord/col_review.py', 'pay/col_review.py', 'dlv/col_review.py', 'inv/decision.py', 'wms/col_review.py',
@@ -62,6 +64,29 @@ def decisions():
             n += b.count('\n')
 
 
+def stage_decisions():
+    """도메인 결정 단계의 기록(상품 1~53, 주문·결제 분야-순번)과 선행·회원 결정"""
+    for k in ('data1', 'data2', 'data3'):
+        rel = f'prd_decision/{k}.py'; src = open(os.path.join(G, rel), encoding='utf-8').read().split('\n')
+        for d in dump(os.path.join(G, rel), ['DEC'])['DEC']:
+            tx = [d['title'], d['intro']]
+            for s in d['subs']:
+                tx += [f"{s['id']} {s['t']}", s['intro']] + [('[고른 안] ' if o[0] in s['chosen'] else '') + ' | '.join(o) for o in s['opts']] + [f"추천 {s['rec']}: {s['why']}", f"선택 {s['chosen']}"]
+            yield dict(id=f"상품결정 {d['no']}", kind='decision', title=clean(d['title']), text=clean('\n'.join(flat(tx + [d['links'], d['process']]))), source='tools/pdfgen/' + rel,
+                       line=next((n for n, l in enumerate(src, 1) if re.match(rf"D\({d['no']}, ", l)), None))
+    for ko, dom in (('주문결정', 'ord_decision'), ('결제결정', 'pay_decision')):
+        tree = ast.parse(open(os.path.join(G, dom, 'gen.py'), encoding='utf-8').read())
+        chg = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'CHANGES')
+        for f in sorted(os.listdir(os.path.join(G, dom, 'orig'))):
+            m = re.match(r'(\d\d)-(\d\d)\.md$', f)
+            if not m: continue
+            no = f'{int(m.group(1))}-{int(m.group(2))}'; s = open(os.path.join(G, dom, 'orig', f), encoding='utf-8').read().replace('<!--ANSWER-->', '\n답과 반영:\n')
+            first = next(x for x in s.split('\n') if x.strip() and not x.startswith('<!--'))
+            c = ''.join('\n[나중에 바뀜] ' + x for x in flat(chg.get(no)))
+            yield dict(id=f'{ko} {no}', kind='decision', title=clean(re.sub(r'[#*]', '', first)), text=clean(s + c), source=f'tools/pdfgen/{dom}/orig/{f}', line=1)
+    for x in json.load(open(os.path.join(H, 'pre_decisions.json'), encoding='utf-8')): yield dict(x, kind='decision', line=None)
+
+
 def policies():
     d = os.path.join(G, 'policy')
     fs = [f for f in sorted(os.listdir(d)) if f.endswith('content.py') and not f.startswith('._')]
@@ -82,7 +107,9 @@ def policies():
 if __name__ == '__main__':
     n = {}
     with open(sys.argv[1], 'w', encoding='utf-8') as o:
-        for r in [*decisions(), *policies()]:
+        rows = [*decisions(), *stage_decisions(), *policies()]
+        for r in rows:
             o.write(json.dumps(r, ensure_ascii=False) + '\n'); key = r['source']; a = n.setdefault(key, [0, 0]); a[0] += 1; a[1] += r['line'] is None
     for k, v in n.items(): print(f'{v[0]:5d}건  줄 번호 없음 {v[1]:4d}  {k}')
     print('합계', sum(v[0] for v in n.values()))
+    ids = [r['id'] for r in rows]; print('번호가 겹침', sorted({i for i in ids if ids.count(i) > 1}) if len(set(ids)) < len(ids) else '없음')
