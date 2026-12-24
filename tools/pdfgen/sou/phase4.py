@@ -1,5 +1,5 @@
-# 생산·소싱 4차 첫 줄 6개 표 (준비본, 10번 2026-12-25). data.py 끝에서 실행한다. 근거: docs/db/4차재설계/핵심한줄_협력사부터재고입고.md
-# 답 대기: WC-435 A(범위, 생산 계획은 처음에 필수 아님), WC-406 A(서면 조건을 발주서로), WC-415 A(발주 변경 5칸), WC-427 A(이름)
+# 생산·소싱 4차 첫 줄 6개 표 (10번 2026-12-25). data.py 끝에서 실행한다. 근거: docs/db/4차재설계/핵심한줄_협력사부터재고입고.md
+# 사용자 승인 2026-12-25 08:18 (1번 창): WC-435 조건부 A(11개 표), WC-406 A(서면 조건을 발주서로), WC-415 A(발주 변경 5칸), WC-427 A(이름)
 import p4_core as _P4
 _B4 = _P4.by(T)
 _PO, _PL, _PC, _PD, _DR, _SU = (_B4['SCM_' + n] for n in ('PURCHASE_ORDER', 'PURCHASE_ORDER_LINE', 'PURCHASE_ORDER_CHANGE', 'PURCHASE_ORDER_DOCUMENT', 'DELIVERY_RECEIPT', 'SUPPLIER'))
@@ -10,13 +10,15 @@ _P4.swap(_PO, 'check', "`PRODUCTION_METHOD_CD IS NULL OR PRODUCTION_METHOD_CD <>
 _P4.swap(_PO, 'check', "`SUBCONTRACT_ACT_APPLIED_YN = 'N' OR (INSPECTION_METHOD_DESC", None)
 _P4.swap(_PO, 'check', "`(PRICE_LINKAGE_CD = 'NOT_LINKED_AGREED')", None)
 _P4.rename(_PO, {'WRITER_ADMIN_USER_ID': 'WRITTEN_BY_ADMIN_USER_ID', 'APPROVED_ADMIN_USER_ID': 'APPROVED_BY_ADMIN_USER_ID', 'CANCEL_REASON_DESC': 'CANCEL_REASON_CN'})
-# --- WC-435 A: 생산 발주에 생산 계획은 처음에 필수가 아니다
-_P4.swap(_PO, 'check', "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID", "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID IS NOT NULL AND PRODUCTION_METHOD_CD IS NOT NULL AND MANUFACTURING_COUNTRY_CD IS NOT NULL)` (생산 칸, WC-220 A, 생산 계획은 WC-435 A로 뺌)")
-_PO['check'].append("`PRODUCTION_PLAN_ID IS NULL OR PURCHASE_ORDER_TYPE_CD = 'PRODUCTION'` (계획은 생산 발주만, WC-435 A)")
-_P4.edit(_PO, 'PRODUCTION_PLAN_ID', add='처음에는 비운다. 생산 계획을 열면 앱이 필수로 확인한다 (WC-435 A).')
+# --- 답 대기: 생산 발주에 생산 계획이 꼭 있어야 하나 (WC-220 A를 바꾸는 일이라 사용자 확인 전). 그동안 이 CHECK 한 줄을 만들지 않는다.
+#     확인되면(빼기로 함) 아래 두 문장을 넣고, 빼지 않기로 하면 SCM_PRODUCTION_PLAN을 12번째 표로 더하고 원래 문장을 살린다.
+#     1) `(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID IS NOT NULL AND PRODUCTION_METHOD_CD IS NOT NULL AND MANUFACTURING_COUNTRY_CD IS NOT NULL)`
+#     2) `PRODUCTION_PLAN_ID IS NULL OR PURCHASE_ORDER_TYPE_CD = 'PRODUCTION'`
+_P4.swap(_PO, 'check', "`(PURCHASE_ORDER_TYPE_CD = 'PRODUCTION') = (STYLE_ID", None)
+CONFIRM.append(('생산 계획 필수 여부', '생산 발주에 스타일·생산 계획·생산 방식·제조국이 모두 있어야 한다는 CHECK(WC-220 A)에서 생산 계획만 뺄지 [확인 필요]. 정해질 때까지 이 CHECK를 만들지 않고 서버가 스타일·생산 방식·제조국을 확인한다.', '`SCM_PURCHASE_ORDER`'))
 # --- 발주서
 _P4.rename(_PD, {'DOCUMENT_VER_NO': 'DOCUMENT_VER', 'FILE_PATH_VAL': 'FILE_URL', 'ISSUED_ADMIN_USER_ID': 'ISSUED_BY_ADMIN_USER_ID'})
-for _n in ('FILE_URL', 'FILE_HASH', 'ISSUED_AT', 'ISSUE_METHOD_CD', 'ISSUED_BY_ADMIN_USER_ID', 'SIGN_METHOD_CD'): _P4.edit(_PD, _n, null='Y', dflt='', add='작성 중에는 비운다 (WC-406 A).')
+for _n in ('FILE_URL', 'FILE_HASH', 'ISSUED_AT', 'ISSUE_METHOD_CD', 'ISSUED_BY_ADMIN_USER_ID', 'SIGN_METHOD_CD'): _P4.edit(_PD, _n, null='Y', dflt='', add='작성 중에는 비운다. 발급한 뒤에는 고치지 않는다 (WC-406 A).')
 _PD['cols'][0][1].append(cd('DOCUMENT_STATUS_CD', '발주서 상태 코드', 'Purchase Order Document Status Code', d="'DRAFT'", ck='CK (값 목록), CK (테이블 수준)', desc='작성 중, 발급, 대체됨. 발주를 결재하는 사람은 작성 중인 이 버전의 조건을 보고 결재하고, 확정 트랜잭션이 발급으로 바꾼다. 새 버전을 발급하면 앞 버전은 대체됨이 된다 (WC-406 A).'))
 _PD['cols'].append(('서면 조건', [c if c[0] not in ('INSPECTION_METHOD_DESC', 'PAYMENT_METHOD_DESC', 'PRICE_LINKAGE_REASON_DESC') else (c[0][:-4] + 'CN',) + c[1:] for c in _MV]))
 _PD['cols'][-1][1].append(yn('SUBCONTRACT_ACT_APPLIED_YN', '하도급법 적용 여부', 'Subcontract Act Applied Flag', "'N'", '발주 행의 사본. 조건이 필수인지를 이 행의 CHECK로 지키려고 둔다 (WC-406 A).', ck='CK (Y/N), CK (테이블 수준)'))
@@ -41,6 +43,8 @@ _PC['check'] += ["`(CHANGE_STATUS_CD = 'APPLIED') = (APPLIED_AT IS NOT NULL)` (W
 _PC['idx'].append('IX `IX_SCM_PURCHASE_ORDER_CHANGE_REQUESTED_BY_ADMIN_USER_ID` (`REQUESTED_BY_ADMIN_USER_ID`, FK)')
 # --- 납품 수령 기록 이름
 _P4.rename(_DR, {'RECEIPT_CERT_ISSUED_AT': 'RECEIPT_CERTIFICATE_ISSUED_AT', 'RECEIPT_CERT_FILE_PATH_VAL': 'RECEIPT_CERTIFICATE_FILE_URL', 'RECEIPT_CERT_FILE_HASH': 'RECEIPT_CERTIFICATE_FILE_HASH', 'INSPECTION_NOTICE_FILE_PATH_VAL': 'INSPECTION_NOTICE_FILE_URL'})
+for _t, _b in ((_SU, 'WC-435 A, WC-427 A'), (_PO, 'WC-435 A, WC-406 A, WC-427 A'), (_PL, 'WC-435 A, WC-427 A'), (_PC, 'WC-415 A, WC-427 A'), (_PD, 'WC-406 A, WC-427 A'), (_DR, 'WC-435 A, WC-427 A')): _t['basis'] += ', ' + _b
+_PD['desc'] += ' 발급한 버전의 조건과 파일은 고치지 않고, 조건이 바뀌면 변경 발주서로 새 버전을 만든다. 조건 칸의 UPDATE는 상태가 작성 중일 때만 되게 하고 매일 검증이 확인한다 (WC-406 A, 2026-12-25 조건).'
 for _t in (_SU, _PO, _PL, _PD): _P4.edit(_t, 'ROW_VER', typ=_BIG)
 CODES['CHANGE_STATUS_CD'] = vals(('REQUESTED', '요청', 'Requested', ''), ('AGREED', '협력사 합의', 'Agreed', ''), ('APPROVED', '결재', 'Approved', ''), ('APPLIED', '반영', 'Applied', '발주와 입고 예정을 고침'), ('REJECTED', '반려', 'Rejected', '사유 필수'))
 CODES['DOCUMENT_STATUS_CD'] = vals(('DRAFT', '작성 중', 'Draft', ''), ('ISSUED', '발급', 'Issued', '발주마다 하나'), ('SUPERSEDED', '대체됨', 'Superseded', '새 버전이 나온 앞 버전'))

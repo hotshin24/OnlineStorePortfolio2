@@ -1,5 +1,5 @@
 # 4차 첫 줄(협력사 → 발주 → 입고·검수 → 재고) 11개 표를 data.py 정의에서 고친다. sou/phase4.py와 wms/phase4.py가 쓴다.
-# **준비본이다. WC-435, WC-406, WC-415(발주 변경), WC-427(이 11개 표)의 사용자 답이 오기 전에는 next에 합치지 않는다.**
+# 사용자 승인: WC-435 조건부 A, WC-406 A, WC-415 A, WC-427 A (2026-12-25 08:18, docs/db/2-4차구현/01_승인묶음.md).
 import re
 def by(T): return {t['t']: t for t in T}
 def cols(t): return [c for g in t['cols'] for c in g[1]]

@@ -290,7 +290,7 @@ _sp = _iu.spec_from_file_location('wms_core', _os.path.join(_os.path.dirname(_os
 POLICY = _core.POLICY
 _core.install(globals())
 
-# 4차 첫 줄 표 (WC-435 등, 답이 온 뒤에만 next에 합친다)
+# 4차 첫 줄 표 (WC-435 조건부 A, 2026-12-25)
 import os as _os4, sys as _sys4
 _sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
