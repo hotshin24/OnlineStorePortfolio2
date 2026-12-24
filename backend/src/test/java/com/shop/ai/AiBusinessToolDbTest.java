@@ -72,6 +72,7 @@ class AiBusinessToolDbTest {
     @Autowired ProductQueryService products;
     @Autowired CodeCache codes;
     @Autowired Clock clock;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
 
     AiToolGate gate;
     Map<String, AiTool> tools;
@@ -229,7 +230,13 @@ class AiBusinessToolDbTest {
             List<Map<String, Object>> all = checks.run(1, COAT).getFirst().findings();
             assertThat(all).hasSize(base + 40);
             var json = JsonMapper.builder().build();
-            assertThat(json.readTree(json.writeValueAsString(all)).size()).isEqualTo(base + 40);   // 저장할 모양으로 바꿔도 그대로
+            // 실제로 저장하는 칸처럼: 답 JSON → 암호문 → 다시 읽기. 40곳이 그대로 남고, 저장한 글에는 평문이 없다
+            var answer = new com.shop.ai.answer.AiAnswer("점검 결과", AdReviewChecks.tables(checks.run(1, COAT)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+            byte[] stored = cipher.encrypt(json.writeValueAsString(answer));
+            assertThat(new String(stored, java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("Waterproof");
+            var back = json.readTree(cipher.decrypt(stored)).path("tables").path(0);
+            assertThat(back.path("rows").size()).isEqualTo(base + 40);
+            assertThat(back.path("title").asString()).isEqualTo("문구 " + (base + 40) + "건");
             Outcome o = call(root, "scan_copy", "styleNo", COAT);
             assertThat(o.rows()).hasSize(8);
             assertThat(o.totalCnt()).isEqualTo(base + 40);

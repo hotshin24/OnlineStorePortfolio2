@@ -1,6 +1,7 @@
 package com.shop.ai.agent;
 
 import com.shop.ai.agent.ToolKit.Found;
+import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
@@ -52,6 +53,22 @@ public class AdReviewChecks {
     public List<Check> run(long adminUserId, String styleNo) {
         Map<String, Object> d = styles.detail(adminUserId, styleNo);
         return d == null ? null : List.of(copy(d), notice(d), price(d));
+    }
+
+    /**
+     * 화면과 저장에 쓸 표: 찾은 것 전부 (줄을 줄이지 않는다). 모델을 부르기 전에 답 칸에 넣어 두면, 모델이 실패하거나 일부만 설명해도 목록이 남는다.
+     * 표 제목에 개수를 적어 저장된 줄 수와 맞춰 볼 수 있다
+     */
+    public static List<Table> tables(List<Check> checks) {
+        Map<String, AgentTexts.Label> labels = AgentTexts.labels();
+        List<Table> out = new ArrayList<>();
+        for (Check c : checks) {
+            if (c.findings().isEmpty()) continue;
+            List<String> keys = List.copyOf(c.findings().getFirst().keySet());
+            out.add(new Table(c.name() + " " + c.findings().size() + "건", keys.stream().map(k -> labels.get(k).name()).toList(),
+                    c.findings().stream().map(f -> keys.stream().map(k -> f.get(k) == null ? "-" : f.get(k).toString()).toList()).toList()));
+        }
+        return out;
     }
 
     public List<AiTool> all() {
