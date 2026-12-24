@@ -66,10 +66,22 @@ class AiRunLoopTest {
 
     private final List<AiTool.Call> asked = Collections.synchronizedList(new ArrayList<>());
     private final List<Actor> actors = Collections.synchronizedList(new ArrayList<>());
-    private final List<String> toolLog = new ArrayList<>(), modelLog = new ArrayList<>();
+    private final List<String> toolLog = new ArrayList<>(), modelLog = new ArrayList<>(), order = Collections.synchronizedList(new ArrayList<>());
+    private final Map<Integer, Integer> toolOf = new java.util.HashMap<>();
     private final AiRunLoop.Recorder recorder = new AiRunLoop.Recorder() {
-        @Override public void model(int seq, int attempt, com.shop.ai.model.AiModelClient.Usage u, Kind error, String id) { modelLog.add(seq + "/" + attempt + (error == null ? "" : " " + error)); }
-        @Override public void tool(int seq, int modelSeq, String callId, AiToolGate.Outcome o) { toolLog.add(seq + "<" + modelSeq + " " + o.tool() + " " + (o.ok() ? "OK" : o.denial())); }
+        @Override public void modelStarted(int seq, int attempt) { order.add("M" + seq + "+"); }
+        @Override public void modelEnded(int seq, int attempt, com.shop.ai.model.AiModelClient.Usage u, Kind error, String id) {
+            order.add("M" + seq + "-");
+            modelLog.add(seq + "/" + attempt + (error == null ? "" : " " + error));
+        }
+        @Override public void toolStarted(int seq, int modelSeq, String callId, String tool) {
+            order.add("T" + seq + "+" + tool);
+            toolOf.put(seq, modelSeq);
+        }
+        @Override public void toolEnded(int seq, AiToolGate.Outcome o) {
+            order.add("T" + seq + "-");
+            toolLog.add(seq + "<" + toolOf.get(seq) + " " + o.tool() + " " + (o.ok() ? "OK" : o.denial()));
+        }
     };
 
     /** 전화번호 칸을 일부러 돌려주는 재고 조회 */
@@ -265,5 +277,49 @@ class AiRunLoopTest {
         model.then(A, r -> { throw new IllegalStateException("김주문 010-1234-5678"); });
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.INTERNAL);
         assertThat(out.getAll()).contains("AI 실행 내부 오류", "java.lang.IllegalStateException").doesNotContain("김주문", "010-1234");
+    }
+
+    @Test
+    @DisplayName("모델과 도구는 시작 기록이 먼저 남는다. 시작 기록을 못 남기면 모델을 부르지 않는다")
+    void startIsRecordedFirst() {
+        allow(List.of(1L));
+        List<String> seen = new ArrayList<>();
+        model.then(A, r -> { seen.addAll(order); return new Reply(null, List.of(call("c1", "stock", Map.of()), call("c2", "이상한 이름", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); }).thenText(A, "답");
+        ask(budget(5, 5, 0));
+        assertThat(seen).containsExactly("M1+");
+        assertThat(order).containsExactly("M1+", "M1-", "T2+stock", "T3+unknown", "T2-", "T3-", "M4+", "M4-");
+        int before = model.requests().size();
+        var broken = new AiRunLoop.Recorder() {
+            @Override public void modelStarted(int seq, int attempt) { throw new IllegalStateException("저장 실패"); }
+        };
+        Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(stock), budget(5, 5, 0)), ME, "질문", () -> false, broken));
+        assertThat(r.failure()).isEqualTo(Failure.INTERNAL);
+        assertThat(model.requests()).hasSize(before);
+    }
+
+    @Test
+    @DisplayName("모델을 기다리는 중에 앱이 꺼지면 서버 중단으로 끝나고, 그 호출은 시작 기록만 남는다")
+    void serverStopped() throws Exception {
+        var waiting = new java.util.concurrent.CountDownLatch(1);
+        model.then(A, r -> { waiting.countDown(); Thread.sleep(5000); return null; });
+        var result = new java.util.concurrent.atomic.AtomicReference<Result>();
+        Thread run = Thread.ofVirtual().start(() -> result.set(ask(budget(5, 5, 2))));
+        waiting.await();
+        run.interrupt();
+        run.join(2000);
+        assertThat(result.get()).isEqualTo(new Result(End.FAILED, Failure.SERVER_STOPPED, null));
+        assertThat(order).containsExactly("M1+");
+        assertThat(permits.modelInUse()).isZero();
+    }
+
+    @Test
+    @DisplayName("도구를 시작하는 순간 앱이 꺼져도 내부 오류가 아니라 서버 중단으로 끝난다")
+    void serverStoppedBeforeTools() throws Exception {
+        allow(List.of(1L));
+        model.then(A, r -> { executor.close(); Thread.currentThread().interrupt(); return new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
+        var result = new java.util.concurrent.atomic.AtomicReference<Result>();
+        Thread.ofVirtual().start(() -> result.set(ask(budget(5, 5, 0)))).join(2000);
+        assertThat(result.get().failure()).isEqualTo(Failure.SERVER_STOPPED);
+        assertThat(asked).isEmpty();
     }
 }
