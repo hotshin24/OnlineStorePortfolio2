@@ -1,8 +1,8 @@
 """시험 결과를 그림이 든 HTML 한 장으로: report.py <작업 폴더> [출력.html]. 잰 값만 그린다. 자료가 없는 칸은 "아직 재지 않음"으로 둔다"""
 import glob, html, json, os, statistics, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); RESULT = os.path.dirname(os.path.dirname(HERE)) + '/docs/아키텍처고도화/시험결과_14번.jsonl'
-NAME = dict(RACE='마지막 재고 1개에 50명', DUPLICATE='같은 요청 20개를 동시에', MODEL_DOWN='모델이 멈춘 동안의 주문', MODEL_ERRORS='모델 오류와 재시도', RESTART='서버를 강제로 끈 뒤의 복구', PG_SILENT='결제사가 답하지 않을 때', DB_CUT='DB 연결이 끊기거나 멈출 때', AI_FLOOD='AI 요청 폭주 중의 주문')
-KO = dict(buyers='동시 구매자', sold='팔린 수', soldOut='품절 안내', otherErrors='그 밖의 오류', stockNegative='재고 음수', duplicateOrders='중복 주문', duplicatePayments='중복 결제', slowestMs='가장 느린 응답 (ms)', orderSuccessPct='주문 성공률 (%)', p95Ratio='정상일 때의 몇 배 (p95)',
+NAME = dict(RACE='마지막 재고 1개에 50명', DUPLICATE='같은 요청 20개를 동시에', MODEL_DOWN='모델이 멈춘 동안의 주문', MODEL_ERRORS='모델 오류와 재시도', RESTART='서버를 강제로 끈 뒤의 복구', PG_SILENT='결제사가 답하지 않을 때', DB_CUT='DB 연결이 끊기거나 멈출 때', AI_FLOOD='AI 요청 폭주 중의 주문', OPS_BURDEN='관제 화면을 켠 부담')
+KO = {f'{k}{n}': f'{ko}, 화면 {c}' for k, ko in (('browseP95Pct', '구경 p95 증가 (%)'), ('orderP95Pct', '주문 p95 증가 (%)'), ('perSecPct', '처리량 변화 (%)'), ('dbActive', '쓰는 DB 연결 최대'), ('dbWaiting', '연결을 기다린 요청 최대')) for n, c in (('None', '0개'), ('One', '1개'), ('Many', '5개'))} | dict(failed='실패한 업무', opsErrors='관제 요청 오류', buyers='동시 구매자', sold='팔린 수', soldOut='품절 안내', otherErrors='그 밖의 오류', stockNegative='재고 음수', duplicateOrders='중복 주문', duplicatePayments='중복 결제', slowestMs='가장 느린 응답 (ms)', orderSuccessPct='주문 성공률 (%)', p95Ratio='정상일 때의 몇 배 (p95)',
           unclosedRuns='닫히지 않은 AI 실행', doubleCost='비용 이중 정산', brokenRules='어긴 검사 규칙', aiBusyDuringOrders='주문이 끝날 때까지 막혀 있던 AI 실행', kills='강제 종료 횟수', closedWithinMin='AI 실행이 닫힌 시간 (분, 끈 때부터)', openCommitments='잘못 남은 재고 확보', missingReservations='비용이 빠진 실행', modelCalledAgain='다시 켠 뒤 모델을 또 부름',
           together='동시 요청', orders='주문', payments='결제', pgApprovals='결제사 승인', webhooks='웹훅 기록', aiRuns='AI 실행', modelCalls='모델 호출',
           unresolved='결과를 끝내 모르는 결제', wrongResult='결제사와 다르게 확정된 결제', recoverSec='다시 주문되기까지 (초)', failedDuring='장애 중 실패한 주문', aiUnexpected='예상과 다르게 끝난 AI 묶음', aiFinished='주문하는 동안 끝난 AI 실행')
