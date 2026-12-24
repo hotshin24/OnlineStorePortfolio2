@@ -71,7 +71,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -261,7 +260,7 @@ class PickupAccessTest {
         String phone = "0105555" + String.format("%04d", id);
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0 WHERE ADMIN_USER_ID = ?", passwords.encode(PW), cipher.encrypt(phone), id);
         String loginId = jdbc.queryForObject("SELECT LOGIN_ID FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = ?", String.class, id);
-        MockHttpServletResponse r = mvc.perform(request("POST", java.net.URI.create("/api/admin/auth/login")).contentType(MediaType.APPLICATION_JSON).content("{\"loginId\":\"" + loginId + "\",\"password\":\"" + PW + "\"}")).andReturn().getResponse();
+        MockHttpServletResponse r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request("POST", java.net.URI.create("/api/admin/auth/login")).contentType(MediaType.APPLICATION_JSON).content("{\"loginId\":\"" + loginId + "\",\"password\":\"" + PW + "\"}")).andReturn().getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         Cookie[] c = {r.getCookie("SHOP_ADMIN_SESSION"), r.getCookie("SHOP_ADMIN_CSRF")};
         MockHttpServletResponse m = mvc.perform(with(c, "POST", "/api/admin/auth/mfa").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + sms.lastCode(phone) + "\"}")).andReturn().getResponse();
@@ -270,7 +269,7 @@ class PickupAccessTest {
     }
 
     private static MockHttpServletRequestBuilder with(Cookie[] c, String method, String path) {
-        MockHttpServletRequestBuilder b = request(method, java.net.URI.create(path));
+        MockHttpServletRequestBuilder b = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(method, java.net.URI.create(path));
         return c == null ? b : b.cookie(c).header("X-CSRF-Token", c[1].getValue());
     }
 
@@ -353,7 +352,7 @@ class PickupAccessTest {
         Made m = made(1);
         Cookie[] c = login(ICHEON);
         String before = photo();
-        assertThat(mvc.perform(request("POST", java.net.URI.create("/api/admin/pickup-requests/" + m.requestId() + "/cancel")).cookie(c).contentType(MediaType.APPLICATION_JSON)
+        assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request("POST", java.net.URI.create("/api/admin/pickup-requests/" + m.requestId() + "/cancel")).cookie(c).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"reasonDesc\":\"시험\",\"rowVersion\":" + ver(request(m)) + "}")).andReturn().getResponse().getStatus()).isEqualTo(403);
         assertThat(photo()).isEqualTo(before);
     }

@@ -161,11 +161,11 @@ class PickupRandomWalkTest {
                     if (!closedAs.get(q.pickupRequestId).equals(now)) return "끝난 회수가 바뀜\n" + now;
                     continue;
                 }
+                int need = i.requestQty - i.canceledQty;   // 모두 철회한 상품은 함께 담은 박스에 남아 있어도 접수 수량에서 뺀다 (DC-271 A)
                 int live = h.lines.values().stream().filter(l -> l.pickupRequestItemId == i.pickupRequestItemId && !List.of("PICKUP_FAILED", "INVOICE_CANCELED").contains(h.waybills.get(l.pickupWaybillId).pickupWaybillStatusCd)).mapToInt(l -> l.bookedQty).sum();
                 int counted = h.lines.values().stream().filter(l -> l.pickupRequestItemId == i.pickupRequestItemId && l.countedQty != null && !List.of("PICKUP_FAILED", "INVOICE_CANCELED").contains(h.waybills.get(l.pickupWaybillId).pickupWaybillStatusCd)).mapToInt(l -> l.countedQty).sum();
-                int need = i.requestQty - i.canceledQty;
-                if (i.bookedQty != live) return "접수 수량이 박스 합과 다름";
-                if (live + i.canceledQty > i.requestQty) return "접수가 요청보다 많음";
+                if (need > 0 && i.bookedQty != live) return "접수 수량이 박스 합과 다름";
+                if (need > 0 && live + i.canceledQty > i.requestQty) return "접수가 요청보다 많음";
                 if (i.arrivedQty != Math.min(counted, need) || i.excessArrivedQty != Math.max(0, counted - need)) return "도착 수량이 박스 합과 다름";
                 if (DONE.contains(q.pickupRequestStatusCd)) {
                     if (q.pickupRequestStatusCd.equals("PICKUP_COMPLETED") && i.arrivedQty + i.notArrivedQty != need) return "완료인데 도착 + 미도착이 요청과 다름";
