@@ -349,7 +349,7 @@ CREATE TABLE DLV_PICKUP_WAYBILL (
   PICKED_UP_AT DATETIME(6) NULL COMMENT '집화 일시 (기사 방문 수거) | Picked Up At | 택배사 책임이 시작되는 때 (택배 표준약관 20조).',
   EXPECTED_DELIVERY_DT DATE NULL COMMENT '창고 도착 예정 일자 | Expected Warehouse Arrival Date | 집화할 때 집화 일자 + 기본 2일(가정) + 지역별 회수 추가 일수로 계산한다. 택배 집화가 없는 날은 건너뛴다. 집화 전에는 NULL. 전부 멸실 사고의 기산 일자다 (DC-255 A, DC-259 A).',
   DELIVERED_AT DATETIME(6) NULL COMMENT '창고 도착 일시 (반환받은 날) | Arrived at Warehouse At (Return Received) | 반품 환급 3영업일(전자상거래법 18조 2항)의 기산점 (DC-21 A). 상태가 배송 완료이면 NOT NULL (CK). 2차에는 창고 고객 반품 입고 작업 SCM_RECEIPT의 도착 확인 트랜잭션이 같은 시각으로 채운다. 택배사 추적 이벤트 도착은 참고이고 매일 검증이 대조한다 (DC-228 A, 창고 WC-146 A). 상태가 배송 완료가 아니면 NULL (CK, DC-259 A).',
-  DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL VARCHAR(30) NULL COMMENT '창고 도착 근거 이벤트 택배사 코드 | Arrival Evidence Courier Event Code | 근거 이벤트의 택배사 원래 코드를 복사한다 (DC-9 A 방식).',
+  DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '창고 도착 근거 이벤트 택배사 코드 | Arrival Evidence Courier Event Code | 근거 이벤트의 택배사 원래 코드를 복사한다 (DC-9 A 방식).',
   MANUAL_DELIVERY_BASIS_CN VARCHAR(167) NULL COMMENT '수기 창고 도착 확인 근거 | Manual Arrival Confirmation Basis | 관리자가 도착을 직접 넣을 때 무엇을 보고 확인했는지. 수기 입력 3개는 모두 NULL이거나 모두 NOT NULL (CK) (DC-70 A와 같은 방식).',
   MANUAL_DELIVERY_INPUT_AT DATETIME(6) NULL COMMENT '수기 창고 도착 입력 일시 | Manual Arrival Input At',
   MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID BIGINT NULL COMMENT '수기 창고 도착 입력 관리자 식별 번호 | Manual Arrival Input Administrator Identifier | SYS_ADMIN_USER.ADMIN_USER_ID FK (DC-196 A).',
