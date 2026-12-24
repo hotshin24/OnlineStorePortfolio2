@@ -9,6 +9,8 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiToolGate;
 import com.shop.ai.tool.AiToolGate.Outcome;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -25,6 +27,7 @@ import java.util.function.BooleanSupplier;
  */
 public class AiRunLoop {
 
+    private static final Logger log = LoggerFactory.getLogger(AiRunLoop.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** 호출 수·재시도·시간 제한. AI-83·AI-85 답 전이라 지금은 시험 코드가 넣는 임시값만 있다 */
@@ -34,7 +37,7 @@ public class AiRunLoop {
 
     public enum End { SUCCEEDED, CANCELED, FAILED }
 
-    public enum Failure { MODEL_ERROR, MODEL_REFUSED, SPEND_LIMIT, TIMEOUT, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
+    public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TIMEOUT, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
     public record Result(End end, Failure failure, String answer) {
         static Result failed(Failure f) { return new Result(End.FAILED, f, null); }
@@ -77,11 +80,13 @@ public class AiRunLoop {
                     if (modelCalls == b.maxModelCalls()) return Result.failed(Failure.CALL_LIMIT);
                     modelCalls++;
                     modelSeq = ++seq;
-                    Duration timeout = left.compareTo(b.modelTimeout()) < 0 ? left : b.modelTimeout();
-                    var request = new AiModelClient.Request(agent.code(), agent.model(), agent.system(), List.copyOf(messages), specs, b.maxOutputTokens(), timeout);
+                    List<Message> soFar = List.copyOf(messages);
                     try {
-                        reply = permits.model(() -> client.call(request));
+                        reply = permits.model(left, rest -> client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
+                                b.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout())));
                         recorder.model(modelSeq, attempt, reply.usage(), null, reply.requestId());
+                    } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
+                        return Result.failed(Failure.TIMEOUT);
                     } catch (AiModelException e) {
                         recorder.model(modelSeq, attempt, null, e.kind(), null);
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
@@ -94,6 +99,8 @@ public class AiRunLoop {
                         Thread.sleep(b.retryWait());
                     }
                 }
+                if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
+                if (reply.stop() == AiModelClient.Stop.LENGTH) return Result.failed(Failure.ANSWER_CUT);   // 끊긴 답도 끊긴 도구 인자도 쓰지 않는다
                 if (reply.calls().isEmpty())
                     return reply.text() == null || reply.text().isBlank() ? Result.failed(Failure.BAD_REPLY) : new Result(End.SUCCEEDED, null, reply.text());
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
@@ -106,7 +113,7 @@ public class AiRunLoop {
                 boolean revoked = false;
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
-                    Outcome o = done.get(i).ok() ? done.get(i).value() : new Outcome(c.name(), AiToolGate.Denial.FAILED, Map.of(), List.of(), 0, false);
+                    Outcome o = done.get(i).ok() ? done.get(i).value() : new Outcome(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.FAILED, Map.of(), List.of(), 0, false);
                     recorder.tool(++seq, modelSeq, c.id(), o);
                     revoked |= o.denial() != null && o.denial().fatal;
                     results.add(new ToolResult(c.id(), !o.ok(), JSON.writeValueAsString(forModel(o))));
@@ -119,6 +126,9 @@ public class AiRunLoop {
             Thread.currentThread().interrupt();
             return Result.failed(Failure.INTERNAL);
         } catch (Exception e) {
+            // 오류 글에는 질문이나 조회한 값이 들어 있을 수 있어 종류와 난 자리만 남긴다
+            StackTraceElement at = e.getStackTrace().length > 0 ? e.getStackTrace()[0] : null;
+            log.error("AI 실행 내부 오류 {} {} {}", agent.code(), e.getClass().getName(), at);
             return Result.failed(Failure.INTERNAL);
         }
     }

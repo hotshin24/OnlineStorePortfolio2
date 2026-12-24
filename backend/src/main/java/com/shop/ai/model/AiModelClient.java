@@ -27,8 +27,10 @@ public interface AiModelClient {
 
     record Usage(long input, long output, long cacheRead, long cacheWrite) {}
 
-    /** calls가 비어 있으면 마지막 답이다 */
-    record Reply(String text, List<ToolCall> calls, Usage usage, String requestId) {}
+    /** 답이 끝난 까닭. LENGTH는 출력 상한에 걸려 중간에 끊긴 것이라 글이 있어도 답으로 쓰지 않는다 */
+    enum Stop { END, TOOL_USE, LENGTH, REFUSED }
+
+    record Reply(String text, List<ToolCall> calls, Stop stop, Usage usage, String requestId) {}
 
     /** 모델을 한 번 부른다. 호출 스레드가 끊기면 InterruptedException으로 끝나야 한다 */
     Reply call(Request request) throws InterruptedException;

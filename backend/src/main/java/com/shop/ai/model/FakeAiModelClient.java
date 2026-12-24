@@ -27,11 +27,11 @@ public class FakeAiModelClient implements AiModelClient {
 
     /** 도구를 부르는 답 */
     public FakeAiModelClient thenTools(String agent, ToolCall... calls) {
-        return then(agent, r -> new Reply(null, List.of(calls), USAGE, "fake"));
+        return then(agent, r -> new Reply(null, List.of(calls), Stop.TOOL_USE, USAGE, "fake"));
     }
 
     public FakeAiModelClient thenText(String agent, String text) {
-        return then(agent, r -> new Reply(text, List.of(), USAGE, "fake"));
+        return then(agent, r -> new Reply(text, List.of(), Stop.END, USAGE, "fake"));
     }
 
     public FakeAiModelClient thenError(String agent, AiModelException.Kind kind) {
@@ -46,6 +46,6 @@ public class FakeAiModelClient implements AiModelClient {
         requests.add(r);
         Queue<Step> q = steps.get(r.agent());
         Step s = q == null ? null : q.poll();
-        return s != null ? s.reply(r) : new Reply("(가짜 모델의 답)", List.of(), USAGE, "fake");
+        return s != null ? s.reply(r) : new Reply("(가짜 모델의 답)", List.of(), Stop.END, USAGE, "fake");
     }
 }

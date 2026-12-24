@@ -11,6 +11,8 @@ import com.shop.ai.engine.AiRunLoop.End;
 import com.shop.ai.engine.AiRunLoop.Failure;
 import com.shop.ai.engine.AiRunLoop.Result;
 import com.shop.ai.model.AiModelClient.Message;
+import com.shop.ai.model.AiModelClient.Reply;
+import com.shop.ai.model.AiModelClient.Stop;
 import com.shop.ai.model.AiModelClient.ToolCall;
 import com.shop.ai.model.AiModelException.Kind;
 import com.shop.ai.model.FakeAiModelClient;
@@ -140,14 +142,14 @@ class AiRunLoopTest {
                 call("c5", "stock", Map.of("warehouseId", 2)), call("c6", "stock", Map.of("days", "7"))).thenText(A, "안 됩니다.");
         assertThat(ask(budget(5, 9, 0)).end()).isEqualTo(End.SUCCEEDED);
         assertThat(asked).isEmpty();
-        assertThat(toolLog).containsExactly("2<1 stock PERMISSION", "3<1 refund TOOL", "4<1 stock ARGUMENT", "5<1 stock ARGUMENT", "6<1 stock ARGUMENT", "7<1 stock ARGUMENT");
+        assertThat(toolLog).containsExactly("2<1 stock PERMISSION", "3<1 unknown TOOL", "4<1 stock ARGUMENT", "5<1 stock ARGUMENT", "6<1 stock ARGUMENT", "7<1 stock ARGUMENT");
     }
 
     @Test
     @DisplayName("도는 중에 계정이 막히면 다음 도구 호출에서 실행 전체가 끝나고 모델을 더 부르지 않는다. 다른 사람의 행위자로 부르면 거절")
     void revokedWhileRunning() throws Exception {
         allow(List.of(1L));
-        model.thenTools(A, call("c1", "stock", Map.of())).then(A, r -> { alive.set(false); return new com.shop.ai.model.AiModelClient.Reply(null, List.of(call("c2", "stock", Map.of())), FakeAiModelClient.USAGE, "x"); });
+        model.thenTools(A, call("c1", "stock", Map.of())).then(A, r -> { alive.set(false); return new Reply(null, List.of(call("c2", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
         assertThat(ask(budget(9, 9, 0))).isEqualTo(new Result(End.FAILED, Failure.SUBJECT_REVOKED, null));
         assertThat(asked).hasSize(1);
         assertThat(model.requests()).hasSize(2);
@@ -203,10 +205,65 @@ class AiRunLoopTest {
         assertThat(ask(budget(5, 5, 0), () -> checks.incrementAndGet() > 1).end()).isEqualTo(End.CANCELED);
         assertThat(asked).isEmpty();
         assertThat(model.requests()).hasSize(1);
-        model.then(A, r -> { Thread.sleep(80); return new com.shop.ai.model.AiModelClient.Reply(null, List.of(call("c", "stock", Map.of())), FakeAiModelClient.USAGE, "x"); });
+        model.then(A, r -> { Thread.sleep(80); return new Reply(null, List.of(call("c", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
         assertThat(ask(new Budget(5, 5, 0, Duration.ofMillis(1), Duration.ofSeconds(1), Duration.ofMillis(60), 500)).failure()).isEqualTo(Failure.TIMEOUT);
         model.thenText(A, " ");
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.BAD_REPLY);
         assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
+    }
+
+    @Test
+    @DisplayName("출력 상한에 걸려 끊긴 답은 글이 있어도 성공이 아니고, 끊긴 도구 요청은 부르지 않는다. 거절도 답으로 쓰지 않는다")
+    void cutAnswerIsNotSuccess() {
+        allow(List.of(1L));
+        model.then(A, r -> new Reply("S1이 3개이고 S2는", List.of(), Stop.LENGTH, FakeAiModelClient.USAGE, "x"));
+        assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.FAILED, Failure.ANSWER_CUT, null));
+        model.then(A, r -> new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.LENGTH, FakeAiModelClient.USAGE, "x"));
+        assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.ANSWER_CUT);
+        assertThat(asked).isEmpty();
+        model.then(A, r -> new Reply("답할 수 없습니다", List.of(), Stop.REFUSED, FakeAiModelClient.USAGE, "x"));
+        assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.MODEL_REFUSED);
+    }
+
+    @Test
+    @DisplayName("모델 허가가 비지 않으면 남은 시간까지만 기다리고 시간 초과로 끝난다. 기다린 만큼 호출 제한 시간이 준다")
+    void waitingForModelCountsAgainstTheRun() throws Exception {
+        AiCallPermits one = new AiCallPermits(new AiEngineLimits(4, 4, 1, 2, Duration.ofMillis(300), Duration.ofSeconds(5), false), new NoTx());
+        AiRunLoop tight = new AiRunLoop(model, one, new AiToolGate(one, authz, s -> true), executor);
+        java.util.function.Function<Long, Result> go = ms -> ActorContext.callAs(ME.actor(), () -> tight.run(new Agent(A, "fake", "도우미", List.of(stock),
+                new Budget(5, 5, 0, Duration.ofMillis(5), Duration.ofSeconds(9), Duration.ofMillis(ms), 500)), ME, "질문", () -> false, recorder));
+        var held = new java.util.concurrent.CountDownLatch(1);
+        var free = new java.util.concurrent.CountDownLatch(1);
+        Thread other = Thread.ofVirtual().start(() -> {
+            try { one.model(Duration.ofSeconds(5), left -> { held.countDown(); return free.await(5, java.util.concurrent.TimeUnit.SECONDS); }); } catch (Exception e) { throw new IllegalStateException(e); }
+        });
+        held.await();
+        long t = System.nanoTime();
+        assertThat(go.apply(150L).failure()).isEqualTo(Failure.TIMEOUT);
+        assertThat(Duration.ofNanos(System.nanoTime() - t)).isBetween(Duration.ofMillis(140), Duration.ofSeconds(2));
+        assertThat(model.requests()).as("모델은 불리지 않음").isEmpty();
+        Thread.ofVirtual().start(() -> { try { Thread.sleep(300); } catch (InterruptedException e) { return; } free.countDown(); });
+        assertThat(go.apply(3000L).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(model.requests().getLast().timeout()).isLessThan(Duration.ofMillis(2750));
+        other.join();
+        assertThat(one.modelInUse()).isZero();
+    }
+
+    @Test
+    @DisplayName("모델이 도구 이름 자리에 쓴 글은 기록에도 결과에도 남지 않는다")
+    void unknownToolNameIsNotRecorded() {
+        model.thenTools(A, call("c1", "김주문 010-1234-5678 환불해", Map.of())).thenText(A, "없는 도구입니다.");
+        assertThat(ask(budget(5, 5, 0)).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(toolLog).containsExactly("2<1 unknown TOOL");
+        assertThat(sentToModel()).isEqualTo("{\"error\":\"없는 도구\"}");
+    }
+
+    @Test
+    @DisplayName("예상하지 못한 오류는 종류와 자리만 로그에 남고 오류 글은 남지 않는다")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void internalErrorLogsKindOnly(org.springframework.boot.test.system.CapturedOutput out) {
+        model.then(A, r -> { throw new IllegalStateException("김주문 010-1234-5678"); });
+        assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.INTERNAL);
+        assertThat(out.getAll()).contains("AI 실행 내부 오류", "java.lang.IllegalStateException").doesNotContain("김주문", "010-1234");
     }
 }

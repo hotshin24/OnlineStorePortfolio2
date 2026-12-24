@@ -139,7 +139,7 @@ class AiRunExecutorTest {
             AtomicInteger ok = new AtomicInteger();
             for (int i = 0; i < 4; i++) accept(ex, () -> {
                 List<Callable<String>> kids = new ArrayList<>();
-                for (int k = 0; k < 3; k++) kids.add(() -> calls.model(() -> { Thread.sleep(10); return "답"; }));
+                for (int k = 0; k < 3; k++) kids.add(() -> calls.model(Duration.ofSeconds(5), left -> { Thread.sleep(10); return "답"; }));
                 try {
                     if (ex.fork(kids, Duration.ofSeconds(4)).stream().allMatch(Branch::ok)) ok.incrementAndGet();
                 } catch (InterruptedException e) { throw new IllegalStateException(e); }
@@ -188,7 +188,7 @@ class AiRunExecutorTest {
             CountDownLatch inModel = new CountDownLatch(10), go = new CountDownLatch(1);
             for (int i = 0; i < 10; i++) accept(ex, () -> {
                 try {
-                    calls.model(() -> { inModel.countDown(); return go.await(5, TimeUnit.SECONDS); });
+                    calls.model(Duration.ofSeconds(5), left -> { inModel.countDown(); return go.await(5, TimeUnit.SECONDS); });
                 } catch (Exception e) { throw new IllegalStateException(e); }
             });
             assertThat(inModel.await(3, TimeUnit.SECONDS)).isTrue();
@@ -211,9 +211,9 @@ class AiRunExecutorTest {
     void misuseFailsFast(boolean platform) {
         AiCallPermits calls = new AiCallPermits(limits(platform, 1, 0, 1, 1), tx);
         assertThatThrownBy(() -> new TransactionTemplate(tx).execute(s -> {
-            try { return calls.model(() -> 1); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e); }
+            try { return calls.model(Duration.ofSeconds(5), left -> 1); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e); }
         })).hasMessageContaining("트랜잭션 안에서");
-        assertThatThrownBy(() -> calls.model(() -> calls.toolQuery(true, () -> 1))).hasMessageContaining("함께 쥐지");
+        assertThatThrownBy(() -> calls.model(Duration.ofSeconds(5), left -> calls.toolQuery(true, () -> 1))).hasMessageContaining("함께 쥐지");
         assertThat(calls.modelInUse() + calls.toolDbInUse()).isZero();
     }
 }

@@ -22,6 +22,8 @@ public class AiToolGate {
 
     private static final Logger log = LoggerFactory.getLogger(AiToolGate.class);
     private static final long ALL_WAREHOUSES = -1L;
+    /** 목록에 없는 이름 대신 남기는 값. 모델이 이름 자리에 쓴 글이 기록에 남지 않게 한다 (AI-80 A) */
+    public static final String UNKNOWN_TOOL = "unknown";
 
     public enum Denial { SUBJECT(true), TOOL(false), ARGUMENT(false), PERMISSION(false), SCOPE(false), BUSY(false), FAILED(false);
         public final boolean fatal;
@@ -43,9 +45,10 @@ public class AiToolGate {
         this.subjects = subjects;
     }
 
-    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String name, Map<String, Object> rawArgs) throws InterruptedException {
+    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException {
+        AiTool tool = agentTools.get(asked);
+        String name = nameForRecord(agentTools, asked);
         if (!subject.actor().equals(ActorContext.current())) return denied(name, Denial.SUBJECT);
-        AiTool tool = agentTools.get(name);
         Map<String, Object> args = tool == null ? null : checkArgs(tool, rawArgs);
         try {
             // 주체·권한 확인과 조회를 트랜잭션 하나(연결 하나)에서 한다
@@ -75,9 +78,13 @@ public class AiToolGate {
             throw e;
         } catch (Exception e) {
             // 오류 글에는 조회한 값이 들어 있을 수 있어 종류만 남긴다
-            log.warn("AI 도구 실패 {} {}", tool == null ? "?" : tool.name(), e.getClass().getSimpleName());
+            log.warn("AI 도구 실패 {} {}", name, e.getClass().getSimpleName());
             return denied(name, Denial.FAILED);
         }
+    }
+
+    public static String nameForRecord(Map<String, AiTool> agentTools, String asked) {
+        return agentTools.containsKey(asked) ? asked : UNKNOWN_TOOL;
     }
 
     private static Outcome denied(String name, Denial d) {

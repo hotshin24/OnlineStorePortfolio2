@@ -4,6 +4,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -28,11 +29,24 @@ public class AiCallPermits {
         this.toolDb = new Semaphore(limits.maxToolQueries(), true);
     }
 
-    /** 모델 호출. 트랜잭션이 열려 있으면 답을 기다리는 동안 DB 연결을 쥐게 되므로 오류로 막는다 */
-    public <T> T model(Callable<T> call) throws Exception {
+    public interface ModelCall<T> {
+        /** left = 허가를 기다린 시간을 뺀 남은 시간. 호출의 시간 제한은 이것을 넘지 않아야 한다 */
+        T run(Duration left) throws Exception;
+    }
+
+    /**
+     * 모델 호출. 트랜잭션이 열려 있으면 답을 기다리는 동안 DB 연결을 쥐게 되므로 오류로 막는다.
+     * 허가는 실행에 남은 시간까지만 기다린다. 못 얻으면 MODEL_BUSY이고 모델은 부르지 않는다
+     */
+    public <T> T model(Duration left, ModelCall<T> call) throws Exception {
         requireFree();
-        model.acquire();
-        return hold(model, call);
+        long end = System.nanoTime() + left.toNanos();
+        if (!model.tryAcquire(left.toNanos(), TimeUnit.NANOSECONDS)) throw new AiRejectedException(AiRejectedException.Reason.MODEL_BUSY);
+        return hold(model, () -> {
+            Duration rest = Duration.ofNanos(end - System.nanoTime());
+            if (rest.isNegative() || rest.isZero()) throw new AiRejectedException(AiRejectedException.Reason.MODEL_BUSY);
+            return call.run(rest);
+        });
     }
 
     /**
