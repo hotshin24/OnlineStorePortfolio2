@@ -57,6 +57,13 @@
 
 지금 처리방침에는 확인되지 않은 문장도 하나 있다. "Copies of our databases kept for recovery are deleted after 30 days."(`legal.ts`의 "How we delete your data") 확인된 것은 DB의 변경 기록이 암호화되고 30일 뒤 지워지는 설정까지이고, 백업 파일을 지우는 코드는 저장소에 없다(9번 확인). 고칠 문장: "Encrypted database change logs are deleted after 30 days." 공개된 문장이라 사용자 확인 뒤에 AI 항목과 함께 바꾼다.
 
+사실과 다른 곳도 두 군데 있다(8번이 찾고 6번이 코드로 확인). 이것도 사용자 확인 뒤에 함께 바꾼다.
+
+- "If you do not sign in for 12 months, your account becomes dormant …"(`legal.ts` 224줄): 휴면 전환은 2차 기능이라 회원을 휴면으로 바꾸는 작업이 1차에 없다. 이 문장은 뺀다.
+- 위탁 업체 표의 "Demo Receipt Co., Ltd."(현금영수증)와 "Demo Captcha Inc."(자동 가입 방지, 149~150줄): 외부 업체 시드(`V13__seed.sql`) 6곳에 없다. 현금영수증 발급은 2차이고, 자동 가입 방지는 업체 유형 이름만 있고 쓰는 코드가 없다. 두 줄을 뺀다.
+
+본문을 바꾸면 시행일(`effectiveDates`)과 백엔드 `shop.member.terms-versions`를 같은 날짜로 맞춘다(회원 C-299 A). 그 뒤 가입하는 회원의 동의 버전도 이 날짜가 된다.
+
 ## 3. 근거
 
 **업체 공식 문서 (2026-12-24에 열어 확인)**

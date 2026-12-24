@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 09 가격 변경 요청·결재 태그 트리</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>관리자 11 창고·기초 재고·재고 등급 기준 태그 트리</title>
 <style>
 @page { size: A4 landscape; margin: 10mm; }
 h1, h2, h3, h4 { font-weight:400 !important; }
@@ -92,7 +92,7 @@ config/menu.ts INV_STOCK also += &quot;/opening-stocks&quot; · layout/RequireMe
 
 /stocks/grade-standards  GradeStandardPage                        (IC-449~IC-465 A, IM-632~IM-638 A, IM-662 A)
 ├─ h1 &quot;재고 등급 기준&quot; · p.small &quot;1차에는 등급 없음(NONE)만 발행, A·B·C는 2차 월 등급 배치와 함께 (IM-632 A)&quot;
-├─ div.masterGrid (관리자 10 Masters.module.css 배치)
+├─ div.split (공용 ui/Split.module.css, 처음에는 관리자 10의 masterGrid. 1280px부터 1 : 1, IM-765 A)
 │  ├─ 목록 SelectField 등급 · ☐ 재검토 예정일 지난 기준만 · [등급 없음 새 버전 발행] (APPROVE, 예약 버전 없을 때)
 │  │   table 등급 | 적용 기간 | 상태 (지금 진하게·예약·끝남·취소 + 재검토 지남) | 출고 안전·리오더 | 보관 안전·리오더 → ?id=
 │  │                                                         GET /api/admin/stock-grade-standards?grade&amp;reviewOverdue
@@ -168,4 +168,7 @@ lib/stockSetup.ts (새) useWarehouseOptions·fetchWarehouses·fetchWarehouse·fe
 <div class="shot"><img src="img/admin_11_loc_after.png" style="width:66mm">재고 상세 대표 로케이션</div>
 <div class="shot"><img src="img/admin_11_m_wh.png" style="height:100mm">390px 창고 상세</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 목록과 상세의 폭(관리자 19)만 처음 사진과 다르다.</li>
+</ul>
 </body></html>
