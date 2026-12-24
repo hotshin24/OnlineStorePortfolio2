@@ -648,7 +648,7 @@
 주문	13	5	주문 행 생성	1차	승인	통과	같음	OrderCheckMapper 18~52행의 규칙들. 선물·미성년은 2차
 주문	14	1	주문번호	1차	승인	통과	같음	OrderCreateService 385~403행, V9 59·107행
 주문	15	1	중복 주문 방지	1차	승인	통과	같음	V9 108행, OrderCreateService 102~109행
-주문	15	2	중복 주문 방지	1차	승인	통과	다름	수령인 이름·휴대폰·주소를 해시에 넣음(OrderCreateService 495~504행). 정책은 개인정보 제외. 승인 대기 문서 4장
+주문	15	2	중복 주문 방지	1차	승인	통과	같음	OrderCreateService 498~504행. 12-24 a53c9b0d에서 이름·휴대폰·주소를 뺌 (STB-75). 실제 DB 시험은 아직
 주문	16	1	결제 기한	1차	승인	통과	같음	OrderPaymentSupport 76~87·115~137행, PaymentBatchService. 가상계좌는 2차
 주문	17	1	결제 만료 주문	1차	승인	통과	같음	V17__ord_batch_events.sql 24~151행. 5년 보존 대상이 아니라는 해석은 [확인 필요: 법무] 그대로
 주문	18	1	유입 정보	1차	승인	통과	같음	V9 66·67행, OrderCreateService 362~364·411행
