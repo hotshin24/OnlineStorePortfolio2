@@ -31,6 +31,8 @@
 
 내 리뷰: `reviewId, rowVersion, orderNo, orderItemNo, styleNo, productName, colorName, sizeName, rating, sizeFeedback, body, photos[{mediaId, width, height, status, marketingUse}], status, hiddenReason, objection{allowed, at, result, resultReason}, sellerReply, editable, editableUntil, createdAt, editedAt`
 
+**크기 한도 (21번·6번의 지적).** 지금의 파일 한도는 관리자 영상에 맞춘 값 하나뿐이라 상품평에는 따로 둔다. 요청 전체는 `limits.photoMaxBytes × photoMax`에 글 몫 1MB를 더한 값이고, 응답에 `limits.requestMaxBytes`로 준다. 값은 PM-423의 답을 따른다. 서버가 본문을 다 받지 않고 끊으면 브라우저에는 413이 아니라 연결 오류로 보일 수 있다. 화면은 사진이 든 요청의 연결 오류에서도 크기를 확인하라고 안내한다.
+
 쓰기는 요청 키가 필요 없다. 주문 상품 하나에 리뷰 하나(UK)라서 두 번 눌러도 두 번째는 409 `REVIEW_ALREADY_WRITTEN`이고 본문에 `reviewId`를 준다. 응답을 못 받고 다시 보낸 경우 화면은 이 번호로 내 리뷰를 읽으면 된다. 글과 사진은 한 요청, 한 트랜잭션이라 글만 저장되는 일은 없다.
 
 ## 3. 고객: 보기와 반응
@@ -89,7 +91,8 @@
 | `REVIEW_ALREADY_WRITTEN` | 409 | 이미 썼음(지운 것 포함) |
 | `REVIEW_INPUT_INVALID` | 400 | 별점, 글 길이, 사이즈 체감 |
 | `REVIEW_BLOCKED_WORD` | 400 | 금칙어. 어느 말인지 알려 줌 |
-| `REVIEW_PHOTO_INVALID` | 400 | 형식, 크기, 장수. 몇 번째 사진인지 알려 줌 |
+| `REVIEW_PHOTO_INVALID` | 400 | 사진 **한 장**의 형식·크기·픽셀 또는 장수. `photoIndex`와 `reason`(`TYPE`·`TOO_LARGE`·`TOO_MANY_PIXELS`·`TOO_MANY`)을 줌 |
+| `REVIEW_REQUEST_TOO_LARGE` | 413 | 요청 **전체**가 한도를 넘음. 본문을 읽기 전에 거절하므로 어느 사진인지는 모름 |
 | `REVIEW_STATE_CONFLICT` | 409 | 지금 상태에서 할 수 없는 처리 |
 | `REVIEW_ALREADY_REPORTED` | 409 | 같은 내용을 이미 신고함 |
 | `REVIEW_REPORTS_CHANGED` | 409 | 처리하는 사이 새 신고가 들어옴 |
