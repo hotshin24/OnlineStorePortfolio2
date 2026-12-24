@@ -50,6 +50,7 @@
         <if test="jobCd != null"> AND j.JOB_CD = #{jobCd}</if>
         <if test="status != null"> AND r.BATCH_RUN_STATUS_CD = #{status}</if>
         <if test="onlyJobs != null"> AND j.JOB_CD IN <foreach collection="onlyJobs" item="x" open="(" separator=", " close=")">#{x}</foreach></if>
+        <if test="statuses != null"> AND r.BATCH_RUN_STATUS_CD IN <foreach collection="statuses" item="x" open="(" separator=", " close=")">#{x}</foreach></if>
     </sql>
 
     <select id="findRuns" resultType="com.shop.batch.admin.BatchViews$RunView">
