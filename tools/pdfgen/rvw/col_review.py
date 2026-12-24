@@ -154,7 +154,15 @@ C += [
   '새 고객 화면 `screen/member_main.html` → `docs/pdf/화면/회원/메인_화면.pdf`(1쪽, 구현 IM-353 B·IM-354 A의 순서: 히어로 → Women\'s New In → 배너 → Men\'s New In → 배너 → Shop by Category). 성별 줄이 읽는 성별 조건은 상품 PC-355(reviewelio24 계정 커밋 뒤 반영).'),
 ]
 assert [c[0] for c in C] == [f'PM-{i}' for i in range(101, 101 + len(C))], [c[0] for c in C]
-CHANGED = {}
+CHANGED = {   # 2026-12-25 상품평 확정(사용자 답 1번 창 07:30·07:35, 22번 창)으로 바뀐 앞선 결정. 본문은 당시 기록이라 고치지 않는다. 출처 docs/db/3차재설계/상품평_확정표_2026-12-25.md 7-1장
+ 'PM-107': '작성 당시 사본은 리뷰 행이 아니라 1:1 테이블 `PRM_REVIEW_WRITER_SNAPSHOT`에 둔다. 내용은 같다 (PM-407 A).', 'PM-108': '체형 사본은 1:1 테이블 `PRM_REVIEW_WRITER_SNAPSHOT`에 둔다 (PM-407 A). 체형을 받는 것은 PM-417의 답 뒤로 미뤘다.', 'PM-110': '등급 사본은 1:1 테이블 `PRM_REVIEW_WRITER_SNAPSHOT`에 둔다. 내용은 같다 (PM-407 A).',
+ 'PM-117': '사진만 받는다. 최대 5장, JPG·PNG, 한 장 10MB이고 영상은 이번 범위에서 뺐다 (PM-415 A, PM-418 A).', 'PM-119': '노출 제한 행 `PRM_REVIEW_MODERATION`이 원본이고 사진 행의 숨김 칸은 사본이다. 사진의 숨김에도 이의를 낼 수 있다 (PM-430 A).',
+ 'PM-120': '고객이 지운 사진은 30일을 기다리지 않고 바로 접근을 막고 파기한다 (PM-425 A, PM-415 A 조건 4). 숨긴 사진의 보관 기간은 다시 정한다.', 'PM-121': '상태가 5개다. 10년 삭제가 지우는 중인 "파기 중" `PURGING`을 더했다 (PM-407 A).',
+ 'PM-122': '숨김 사유가 11개다. "배송 완료 취소" `DELIVERY_REVERTED`를 더했고 이의를 받지 않는다 (PM-427 A).', 'PM-123': '사진은 바로 파기하고 글만 30일 뒤에 비운다 (PM-415 A 조건 4).', 'PM-124': '글이 바뀌면 같은 회원이 다시 신고할 수 있고, 글·사진·답글을 따로 신고한다. 복합 PK 대신 대리 PK와 함수 UK를 쓴다 (PM-410 A).',
+ 'PM-125': '건수가 아니라 서로 다른 회원 5명으로 센다. 사진 신고는 그 사진만 숨기고 답글 신고는 세지 않는다 (PM-422 A, PM-424 A, PM-415 A).', 'PM-126': '이의는 숨김 회차마다 1건씩 남긴다. 숨긴 관리자와 신고를 인정한 관리자는 심사하지 못하고, 결과를 적어야 다시 보인다. 작성 기한이 지나도 낼 수 있다 (PM-407 A, AD-56 A, PM-433 A, PM-414 A 조건 1).',
+ 'PM-128': '취소해도 행을 남긴다. 의심되는 누름은 수에서 빼고 되돌릴 수 있으며, 수는 1분마다 모아서 반영한다 (PM-409 A).', 'PM-139': '만든 사람과 고친 사람 칸도 `WITHDRAWN`으로 바꾸고, 비식별화 일시는 날짜만 적는다 (PM-426 A).',
+ 'PM-140': '사진 파일을 리뷰 정리 작업이 먼저 지우고, 노출 제한과 작성 당시 사본도 지우는 차례에 넣는다 (PM-421 A).', 'PM-143': '문의 기능을 열기 전에는 전화와 이메일로 받고 접수 시각과 신청인 통지 시각을 남긴다. 30일은 숨긴 때부터 센다 (PM-416 A).', 'PM-147': '철회해도 동의 일시를 지우지 않고 철회 일시를 함께 남긴다 (PM-412 A).',
+}
 
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
@@ -197,7 +205,7 @@ def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 
 def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
     (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
     b = []
-    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내 (2026-12-25): {il(CHANGED[no])} 아래 본문은 당시 기록이다.</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
     b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
     for (l, m, p, n) in opts:
         st = ' style="background:#e3eefb"' if l == sel else ''
@@ -212,7 +220,7 @@ if __name__ == '__main__':
     nb = sum(1 for c in C if c[7] != c[5])
     b = ['<h1>리뷰 (마케팅·전시) 컬럼 검토 결정 (PM-101~%s)</h1>' % C[-1][0],
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-08 · {done}개 결정, {len(C)-done}개 답변 전 · 추천과 다른 선택 {nb}개 (모두 추천안)</div>',
-         '<div class="box">마케팅·전시 묶음의 리뷰 도메인 테이블 4개(모두 2차)의 결정이다. 패턴 검토(축 8개) 뒤 결정 단계에서 7개 그룹으로 물은 질문 41개(PM-101~PM-141)와, 답을 모두 받은 뒤 반영 범위를 알리며 물은 확인 질문 1개(PM-142 전시 공지 유형), 법률 검토 대조로 물은 질문 5개(PM-143~PM-147)다. '
+         '<div class="box">마케팅·전시 묶음의 리뷰 도메인 처음 테이블 4개의 결정이다(차수는 3차, 차수-2 A). 2026-12-25 확정으로 테이블이 6개가 되었고, 바뀐 결정에는 변경 안내가 있다. 패턴 검토(축 8개) 뒤 결정 단계에서 7개 그룹으로 물은 질문 41개(PM-101~PM-141)와, 답을 모두 받은 뒤 반영 범위를 알리며 물은 확인 질문 1개(PM-142 전시 공지 유형), 법률 검토 대조로 물은 질문 5개(PM-143~PM-147)다. '
          '패턴 검토 원문과 전체 질문 목록은 PM-101 경위에, 반영 범위 원문은 PM-142 경위에, 법률 대조 결과는 PM-143 경위에 있다. 질문 원문은 대화에서 낸 메시지를 줄이지 않고 옮겼다. 굵은 기호가 추천안이고, 추천은 참고용이다. 고른 안은 파란 행이다.</div>',
          '<h2>목록</h2><table><tr><th>번호</th><th>제목</th><th>대상</th><th>추천</th><th>선택</th></tr>']
     for c in C:
