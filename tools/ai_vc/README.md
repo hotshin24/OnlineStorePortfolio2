@@ -13,7 +13,7 @@
 | `cases.py`, `fill.py`, `fill_lib.py`, `PREP.md`, `DENY.md`, `DATA.md` | 시연 질문, 정답 채우기, 시연 준비, 권한 거부 사례, 시험 데이터 |
 
 ## 자체 시험 (Docker·DB·모델 없음, 함께 돌려도 됨)
-`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `python3 newcheck.py --test` · `python3 contest.py --test` · `bash guard_test.sh`
+`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `python3 newcheck.py --test` · `python3 contest.py --test` · `python3 board.py --test` · `python3 chain.py --test` · `python3 talk.py --test` · `bash guard_test.sh`
 
 ## 재개 순서
 0. **한 번에 돌리기**: 차례표를 잡고 `bash round.sh <커밋> front`. 띄우기부터 정리까지 하고 `<VC_DATA>/night/<커밋>/summary.md`에 적는다. 아래는 하나씩 할 때의 순서다.
@@ -32,6 +32,12 @@
 8. 업무 정확성(에이전트 9개): 질문 101개, 유형 8가지가 `cases.py`·`cases_ext.py`에 있다. shop-vc를 새로 띄운 뒤 `node crosscheck.mjs`로 정답 조회와 기존 API의 값이 같은지 먼저 보고, 답을 한 줄씩 결과 파일에 모아 `python3 grade.py <결과.jsonl> --out <표.md>`로 채점한다. READ는 사람이 읽는다. 틀린 까닭은 [도구 값](도구 주인), [문장](7번), [실행](3번)으로 나뉘고, [도구 값]은 모델이 고른 인자를 보고 확정한다.
 9. 시연용 커밋: `bash db.sh up <기준 커밋>`이 복사본의 모든 파일을 그 커밋과 대조하고 `out/version.txt`에 적는다. 백엔드에는 `SHOP_AI_APPLICATION_VERSION`으로 커밋 번호가 간다.
 10. 27일: `python3 fill.py --run`으로 정답을 다시 채우고, 가격 결재 요청을 새로 만들고(`PREP.md`), 보고 양식을 채운다.
+
+## 결과를 모으고 발표로 잇기
+- `python3 board.py add <VC_DATA>/night/<커밋>` → `python3 board.py doc`: 도구, 업무, 권한, 무결성, 실제 모델로 나눈 `docs/AI검증_결과구분표.md`. 사용자 승인과 1번의 L4 판정은 `approved.tsv`에 답이 있을 때만 적는다.
+- `python3 talk.py`: 발표에 넣을 수 있는 토막과 "완료"라고 말할 수 있는 서비스. 13번·14번 결과 양식은 `docs/AI발표시연_시스템고도화.md` 3장.
+- `python3 chain.py judge <흐름.json>`: 서비스 둘 이상이 이어지는 흐름의 공통 판정 10가지. 서비스가 무엇을 하는지는 정하지 않는다. 승인된 서비스부터 흐름 자료를 만든다.
+- 서비스가 승인되면: ① `approved.tsv`에 결정 번호 ② 그 서비스의 질문과 정답(`cases*.py`)과 완료 기준을 검토서에 맞춤 ③ `fill.py --run` ④ `chain.py`의 해당 흐름 ⑤ `talk.py`.
 
 ## 음성 쇼핑·주문 도우미
 대본과 시험 목록은 `docs/AI음성쇼핑_시험대본.md`(`python3 voice.py doc`이 만듦). 정답은 `node voice_truth.mjs <truth.json>`, 판정은 `python3 voice.py count|expect0|expect1`(DB의 행 수). 화면 연결 전이라 아직 돌리지 않았다.
