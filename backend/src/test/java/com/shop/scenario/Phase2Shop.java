@@ -115,8 +115,8 @@ abstract class Phase2Shop {
     void prepareShop() {
         clock.set(day(7, 10, 0));
         String hash = passwords.encode(ADMIN_PW);
-        ADMIN_IDS.forEach((loginId, id) -> assertThat(jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0"
-                + " WHERE ADMIN_USER_ID = ? AND LOGIN_ID = ?", hash, cipher.encrypt(adminPhone(id)), id, loginId)).isEqualTo(1));
+        ADMIN_IDS.forEach((loginId, id) -> assertThat(jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT = 0, PASSWORD_CHANGED_AT = ?"
+                + " WHERE ADMIN_USER_ID = ? AND LOGIN_ID = ?", hash, cipher.encrypt(adminPhone(id)), day(7, 9, 0), id, loginId)).isEqualTo(1));
 
         // 1-2 등록: 품번 발번, 컬러, SKU, 상세 콘텐츠, 검수 요청
         JsonNode style = admin(MD, "POST", "/styles", Map.of("brandId", 1, "seasonId", 4, "basic", basic(null, null)), 201);
