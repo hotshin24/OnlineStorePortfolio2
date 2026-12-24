@@ -255,7 +255,7 @@ public class IntegrityService {
         Known k = null;
         if (f != null && f.violations() != null && f.violations() > 0) {   // 오래된 결과라도 위반은 위반이다
             LocalDate today = LocalDate.now(clock);
-            boolean exact = f.extent() == null || !f.extent().violationsAtLeast();   // 정확한 수를 모르면 확인해 둔 건수 안이라고 할 수 없다
+            boolean exact = !f.incomplete() && (f.extent() == null || !f.extent().violationsAtLeast());   // 상한에 닿았거나 끝까지 보지 못해 정확한 수를 모르면 확인해 둔 건수 안이라고 할 수 없다
             k = !exact ? null : known.stream().filter(x -> x.jobCd().equals(g.jobCd()) && x.ruleCd().equals(g.ruleCd()) && f.violations() <= x.max() && !today.isAfter(x.until())).findFirst().orElse(null);
             s = k == null ? Status.DEFECT : Status.KNOWN_EXCEPTION;
         }

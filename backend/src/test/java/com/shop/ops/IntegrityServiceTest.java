@@ -205,6 +205,8 @@ class IntegrityServiceTest {
         Rule r = rule(job("SUCCEEDED", NOW.minusHours(6), "[{\"rule\":\"A\",\"violations\":2,\"violationsAtLeast\":true}]"), "A");
         assertThat(r.status()).isEqualTo(Status.DEFECT);
         assertThat(r.extent().violationsAtLeast()).isTrue();
+        assertThat(rule(job("SUCCEEDED", NOW.minusHours(6), "[{\"rule\":\"A\",\"violations\":2}]"), "A").status()).as("끝까지 봤으면 정상 예외").isEqualTo(Status.KNOWN_EXCEPTION);
+        assertThat(rule(job("PARTIALLY_FAILED", NOW.minusHours(6), "[{\"rule\":\"A\",\"status\":\"UNVERIFIED\",\"violations\":2,\"failedSlices\":[\"1~9\"]}]"), "A").status()).as("못 본 곳에 더 있을 수 있다").isEqualTo(Status.DEFECT);
     }
 
     @Test
