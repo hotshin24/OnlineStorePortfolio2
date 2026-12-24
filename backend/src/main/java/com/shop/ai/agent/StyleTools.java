@@ -18,7 +18,7 @@ import java.util.Set;
 import static com.shop.ai.agent.ToolKit.name;
 import static com.shop.ai.tool.AiTool.row;
 
-/** 상품 등록 초안(#13)의 도구 (구현 명세 3-1). 상품 등록 화면과 같은 서비스를 읽는다. 담당 MD 이름과 상태 이력은 보내지 않는다 */
+/** 상품 등록 초안(#5)의 도구 (구현 명세 3-1). 상품 등록 화면과 같은 서비스를 읽는다. 담당 MD 이름과 상태 이력은 보내지 않는다 */
 public class StyleTools {
 
     static final String MENU = "PRD_STYLE";

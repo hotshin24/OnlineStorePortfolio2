@@ -27,7 +27,7 @@ import static com.shop.ai.agent.ToolKit.won;
 import static com.shop.ai.tool.AiTool.row;
 
 /**
- * 가격 변경 결재 검토(#5)의 도구 (구현 명세 3-1). 요청·결재 화면과 같은 서비스를 읽고 승인·반려는 없다.
+ * 가격 변경 결재 검토(#13)의 도구 (구현 명세 3-1). 요청·결재 화면과 같은 서비스를 읽고 승인·반려는 없다.
  * 한도 초과는 요청이 저장한 결재 근거를 옮기고 다시 판정하지 않는다. 관리자 이름, 결재 의견, 철회 사유 글은 보내지 않는다.
  */
 public class PriceTools {
