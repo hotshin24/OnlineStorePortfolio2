@@ -45,10 +45,10 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
                 {p.removed ? (
                   <p className={styles.note}>
                     Will be removed{" "}
-                    <button id={`${id}-${p.key}`} type="button" className={form.textLink} disabled={full} aria-describedby={full ? `${id}-full` : undefined} onClick={() => act(p.key, onUndo)}>
+                    <button id={`${id}-${p.key}`} type="button" className={form.textLink} disabled={full} aria-describedby={full ? `${id}-full-${p.key}` : undefined} onClick={() => act(p.key, onUndo)}>
                       Undo<span className={styles.srOnly}> removing photo {i + 1}</span>
                     </button>
-                    {full && <span id={`${id}-full`}> Remove another photo first to undo.</span>}
+                    {full && <span id={`${id}-full-${p.key}`}> Remove another photo first to undo.</span>}
                   </p>
                 ) : (
                   <>
