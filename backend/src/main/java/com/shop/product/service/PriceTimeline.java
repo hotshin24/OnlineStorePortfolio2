@@ -53,10 +53,10 @@ final class PriceTimeline {
         return x.isSale() && x.styleColorId == null && "RESTORE".equals(x.priceChangeReasonCd);
     }
 
-    /** 새 스타일 전체 판매가 r이 복귀 예약 restore의 시작 시각까지 이어지는가. 복귀 행끼리는 보지 않는다 (STB-80) */
+    /** 새 스타일 전체 판매가 r이 복귀 예약 restore의 시작 시각까지 이어지는가. 배치가 밀려 늦게 반영했어도 예약한 시작으로 본다. 복귀 행끼리는 보지 않는다 (STB-80) */
     static boolean outlives(PriceRow r, PriceRow restore) {
         return r.isSale() && r.styleColorId == null && !"RESTORE".equals(r.priceChangeReasonCd) && restoreRow(restore)
-                && eff(r).isBefore(restore.applyStartAt) && (r.applyEndAt == null || !r.applyEndAt.isBefore(restore.applyStartAt));
+                && r.applyStartAt.isBefore(restore.applyStartAt) && (r.applyEndAt == null || !r.applyEndAt.isBefore(restore.applyStartAt));
     }
 
     /** 반영 때 대체로 철회될 복귀 예약: 원래 특가 뒤에 시작해 복귀 시각까지 이어지는 판매가가 있다 (STB-80) */
