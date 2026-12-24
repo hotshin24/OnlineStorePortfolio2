@@ -45,7 +45,7 @@ public final class SanctionRules {
     }
 
     /**
-     * 제재를 적용 상태로 바꾸기 전의 검사. DB에는 승인자와 사유가 필수라는 규칙이 없다
+     * 제재를 적용 상태로 바꾸기 전의 검사. 승인자는 DB도 막고(CK_MBR_SANCTION_APPROVER_REQUIRED), 사유는 앱만 막는다
      * (사유는 탈퇴할 때 비우므로 DB에 넣으면 적용 중인 제재가 있는 회원의 탈퇴가 막힌다).
      *
      * @param requester 요청 관리자. 자동 제재면 null
