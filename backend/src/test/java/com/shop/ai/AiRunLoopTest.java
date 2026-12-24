@@ -513,4 +513,18 @@ class AiRunLoopTest {
             assertThat(model.requests()).hasSize(before);
         });
     }
+
+    @Test
+    @DisplayName("S1 재현: 답을 받은 뒤 끝 기록이 DB 허가를 못 얻어도, 부른 호출의 기록을 지우지 않는다")
+    void s1EndedBusy() {
+        List<String> log = new ArrayList<>();
+        model.thenText(A, "답");
+        Result r = ask(loop, budget(5, 5, 0), () -> false, new AiRunLoop.Recorder() {
+            @Override public void modelStarted(AiRunLoop.ModelStart m) { log.add("started"); }
+            @Override public void modelNotCalled(int seq) { log.add("DELETED"); }
+            @Override public void modelEnded(AiRunLoop.ModelEnd m) { throw new com.shop.ai.engine.AiRejectedException(com.shop.ai.engine.AiRejectedException.Reason.TOOL_BUSY); }
+        });
+        assertThat(model.requests()).hasSize(1);
+        assertThat(log).as("결과 " + r.end() + " " + r.failure()).containsExactly("started");
+    }
 }

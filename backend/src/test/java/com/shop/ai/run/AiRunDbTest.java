@@ -340,6 +340,44 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("S1: 모델이 답한 뒤 끝 기록을 저장하지 못해도 그 호출의 행이 남고, 상한 비용으로 실행과 하루 합계에 잡힌다")
+    void endRecordFails() {
+        // 음수 토큰은 CHECK에 걸려 끝 기록이 저장되지 않는다
+        model.then(OPS, r -> new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"답\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, new com.shop.ai.model.AiModelClient.Usage(-5, 1, 0, 0), "fake", "fake"));
+        AiRunService.Accepted a = ask(root, "key-s1-1", "질문");
+        assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("INTERNAL");
+        BigDecimal upper = money("SELECT COST_AMT FROM SYS_AI_MODEL_CALL WHERE FAILURE_REASON_CD='INTERRUPTED' AND USAGE_VERIFIED_YN='N'");
+        assertThat(upper).isPositive().isEqualByComparingTo(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount);
+    }
+
+    @Test
+    @DisplayName("S2: 접수가 회원 행을 기다리는 사이 그 회원의 로그인이 끝나고 커밋되면 접수하지 않는다")
+    void acceptDuringWithdrawal() throws Exception {
+        Map<String, Object> t = jdbc.queryForList("SELECT DEVICE_SESSION_ID, PARENT_DEVICE_SESSION_ID, REFRESH_TOKEN_EXPIRES_AT, REFRESH_TOKEN_REVOKED_AT, REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t"
+                + " WHERE DEVICE_SESSION_TYPE_CD='REFRESH_TOKEN' AND MEMBER_ID=1 AND DEVICE_SESSION_ID=(SELECT MAX(x.DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION x WHERE x.PARENT_DEVICE_SESSION_ID=t.PARENT_DEVICE_SESSION_ID) LIMIT 1").getFirst();
+        String token = "UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_EXPIRES_AT=?, REFRESH_TOKEN_REVOKED_AT=?, REFRESH_TOKEN_REVOCATION_REASON_CD=? WHERE DEVICE_SESSION_ID=?";
+        long id = (long) t.get("DEVICE_SESSION_ID");
+        AiSubject me = new AiSubject.Member(1, (long) t.get("PARENT_DEVICE_SESSION_ID"));
+        var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            jdbc.update(token, NOW.plusDays(1), null, null, id);
+            txt.executeWithoutResult(s -> runs.requireLiveMember(me, NOW));
+            Future<?>[] waiting = {null};
+            txt.executeWithoutResult(s -> {
+                jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID=1 FOR UPDATE", Long.class);
+                waiting[0] = pool.submit(() -> txt.executeWithoutResult(x -> runs.requireLiveMember(me, NOW)));
+                try { Thread.sleep(300); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                assertThat(waiting[0].isDone()).as("회원 행을 기다리는 중").isFalse();
+                jdbc.update(token, NOW.plusDays(1), NOW, "LOGOUT", id);
+            });
+            Throwable e = org.assertj.core.api.Assertions.catchThrowable(() -> waiting[0].get(5, TimeUnit.SECONDS)).getCause();
+            assertThat(((BusinessException) e).code()).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
+        } finally {
+            jdbc.update(token, t.get("REFRESH_TOKEN_EXPIRES_AT"), t.get("REFRESH_TOKEN_REVOKED_AT"), t.get("REFRESH_TOKEN_REVOCATION_REASON_CD"), id);
+        }
+    }
+
+    @Test
     @DisplayName("P0 D8: 답이 온 뒤 저장하기 바로 전에 취소를 누르거나 로그아웃하면 성공으로 저장되지 않는다")
     void cancelRightBeforeSave() {
         AiRunLoop.Result ok = new AiRunLoop.Result(AiRunLoop.End.SUCCEEDED, null, "{\"text\":\"답\"}");

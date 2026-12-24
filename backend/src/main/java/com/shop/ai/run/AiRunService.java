@@ -13,6 +13,8 @@ import com.shop.common.persistence.NamedLock;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.member.service.MemberGuard;
+import com.shop.member.service.MemberLockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -64,13 +66,15 @@ public class AiRunService {
     private final AiProperties props;
     private final AdminAuthorization authz;
     private final NamedLock names;
+    private final MemberLockSupport memberLocks;
+    private final MemberGuard members;
     private final FieldCipher cipher;
     private final Hasher hasher;
     private final TransactionTemplate tx;
     private final Clock clock;
     private final ReentrantLock line = new ReentrantLock(true);
 
-    public AiRunService(AiEngine engine, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names,
+    public AiRunService(AiEngine engine, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members,
                         FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock) {
         this.engine = engine;
         this.versions = versions;
@@ -78,6 +82,8 @@ public class AiRunService {
         this.props = props;
         this.authz = authz;
         this.names = names;
+        this.memberLocks = memberLocks;
+        this.members = members;
         this.cipher = cipher;
         this.hasher = hasher;
         this.tx = new TransactionTemplate(tx);
@@ -146,6 +152,7 @@ public class AiRunService {
             throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
         reserve(def.budgetType(), def.caps().cost(), today);
 
+        requireLiveMember(subject, now);
         Conversation conv;
         String target = c.targetNo() != null && c.targetNo().matches("[0-9]{1,18}") ? TARGET_TABLES.get(c.screenCd()) : null;
         Long targetId = target == null ? null : Long.valueOf(c.targetNo());
@@ -197,6 +204,13 @@ public class AiRunService {
         r.aiRunStatusCd = "ACCEPTED";
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(r, def), true);
+    }
+
+    /** 탈퇴 확정이나 로그아웃과 겹쳐도 그 회원의 질문이 남지 않게: 접수 트랜잭션에서 회원 행을 공유 잠금한 뒤 지금도 로그인한 회원인지 본다 */
+    void requireLiveMember(AiSubject subject, LocalDateTime now) {
+        if (!(subject instanceof AiSubject.Member m)) return;
+        memberLocks.lockShared(m.memberId());
+        if (!members.isAlive(m.memberId(), m.deviceId(), now)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "Please sign in again.");
     }
 
     /** 오늘 쓴 돈(끝난 것은 실제, 도는 것은 예약) + 이번 예약이 자기 몫과 전체 한도 안인지. 예산 일자는 접수한 날이다 */

@@ -130,7 +130,6 @@ public class AiRunLoop {
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
-                        recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
                     } catch (InterruptedException e) {
                         if (waited[0] < 0) {
                             hold.cancel();
@@ -154,7 +153,10 @@ public class AiRunLoop {
                         Duration wait = b.waitFor(e);
                         if (wait.toNanos() >= end - System.nanoTime()) return Result.failed(Failure.MODEL_ERROR);   // 기다려도 부를 시간이 없다
                         Thread.sleep(wait);
+                        continue;
                     }
+                    // try 밖에서 적는다: 끝 기록을 저장하지 못한 것을 "부르지 않음"으로 읽고 과금된 호출의 행을 지우지 않게. 저장에 실패하면 상한 비용의 행이 남는다
+                    recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
                 }
                 if (System.nanoTime() - end >= 0) return Result.failed(Failure.TIMEOUT);   // 늦게 온 답은 답으로도 도구 요청으로도 쓰지 않는다. 사용량은 위에서 적었다 (P0 D6)
                 if (reply.stop() == AiModelClient.Stop.REFUSED) return Result.failed(Failure.MODEL_REFUSED);
