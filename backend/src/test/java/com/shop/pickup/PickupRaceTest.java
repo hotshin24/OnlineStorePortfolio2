@@ -238,11 +238,20 @@ class PickupRaceTest {
         assertThatThrownBy(() -> admin(c)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).as(e.getMessage()).isEqualTo(code));
     }
 
-    static final int TIMES = 12;
+    static final int TIMES = 24;
+    private int round;
     private final Map<String, Integer> seen = new TreeMap<>();
 
     private List<String> race(Callable<?>... jobs) throws Exception {
-        List<String> r = together(List.of(jobs));
+        // 시작을 0~24ms씩 어긋나게 해 어느 쪽이 먼저인 경우도 나오게 한다
+        int gap = (round++ % 12) * 4 - 20;
+        List<Callable<?>> late = new ArrayList<>();
+        for (int i = 0; i < jobs.length; i++) {
+            Callable<?> j = jobs[i];
+            int wait = i == 0 ? Math.max(gap, 0) : Math.max(-gap, 0);
+            late.add(() -> { Thread.sleep(wait); return j.call(); });
+        }
+        List<String> r = together(late);
         seen.merge(String.join(" / ", r), 1, Integer::sum);
         return r;
     }
