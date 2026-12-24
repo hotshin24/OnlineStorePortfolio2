@@ -4,6 +4,11 @@ import glob, os, re, shutil, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_next as N
 MIG = os.path.join(N.ROOT, 'db', 'migration'); fail = 0
+# 시험은 1차 파일(V49까지)만 읽는다. next에 이미 있는 V50 이후와 같은 번호·표를 예로 쓰기 때문이다
+_d = tempfile.mkdtemp()
+for _f in glob.glob(os.path.join(MIG, 'V*__*.sql')):
+    if not os.path.basename(_f).startswith('._') and N.vno(_f) < 50: shutil.copy(_f, _d)
+MIG = _d
 
 
 def say(name, ok, more=''):
