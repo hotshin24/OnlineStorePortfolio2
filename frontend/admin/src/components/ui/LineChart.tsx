@@ -1,10 +1,22 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import styles from "./Chart.module.css";
 import { useChartWidth } from "./useChartWidth";
 
 // 꺾은선 그래프 (새 공용, 관리자 30 IM-945 C): 여러 값을 날짜 순으로. 세로축은 하나라 같은 단위만 함께 그린다 (원·건·명을 섞지 않음).
-// 범례(2개 이상), 선 2px·점 8px, 마우스를 올리거나 초점을 두면 그날 세로선과 값 전부. 계열 색은 --c-series-n 순서 그대로.
-export type LineSeries = { name: string; values: number[] };
+// 범례(2개 이상), 선 2px·점 8px, 마우스를 올리면 그날 세로선과 값 전부. 키보드는 그래프 하나에 초점을 두고 ←/→·Home/End로 옮긴다(칸마다 Tab을 누르지 않게). 계열 색은 --c-series-n 순서 그대로.
+// 값이 null이면 "재지 못함·자료 없음": 0으로 그리지 않고 그 칸에서 선을 끊는다. 앞뒤가 모두 빈 값 하나는 점으로 보인다 (13번 관제 화면).
+export type LineSeries = { name: string; values: (number | null)[] };
+
+/** 이어진 값끼리 나눈 자리 번호 */
+function runs(values: (number | null)[]): number[][] {
+  const out: number[][] = [];
+  values.forEach((v, i) => {
+    if (v === null) return;
+    if (i > 0 && values[i - 1] !== null) out[out.length - 1].push(i);
+    else out.push([i]);
+  });
+  return out;
+}
 
 const COLOR = (i: number) => `var(--c-series-${(i % 5) + 1})`;
 
@@ -16,14 +28,24 @@ function niceStep(span: number, n: number): number {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 }
 
-export function LineChart({ title, labels, series, format, tick }: {
-  title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string;
+export function LineChart({ title, labels, series, format, tick, empty = "자료 없음", hint = "마우스를 올리거나 ←/→를 누르면 그날 값이 모두 보입니다" }: {
+  title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
   if (labels.length === 0 || series.length === 0) return null;
+  if (series.every((s) => s.values.every((v) => v === null)))
+    return <figure className={styles.chart}><figcaption className={styles.caption}>{title}</figcaption><p className={styles.value}>{empty}</p></figure>;
+  const n = labels.length;
+  const at = hover === null ? null : Math.min(hover, n - 1);   // 다시 읽어 칸이 줄어도 범위 안
+  const onKey = (e: KeyboardEvent) => {
+    const to = { ArrowLeft: (at ?? n) - 1, ArrowRight: (at ?? -1) + 1, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setHover(Math.max(0, Math.min(n - 1, to)));
+  };
   const W = width, H = 220, L = 64, R = 12, T = 12, B = 26;
-  const all = series.flatMap((s) => s.values);
+  const all = series.flatMap((s) => s.values).filter((v) => v !== null);
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all);
   const step = niceStep(hi - lo || 1, 4);
   const min = Math.floor(lo / step) * step, max = Math.ceil(hi / step) * step || step;
@@ -34,11 +56,12 @@ export function LineChart({ title, labels, series, format, tick }: {
   const every = Math.ceil(labels.length / Math.max(2, Math.floor(W / 70)));
   const colW = (W - L - R) / Math.max(1, labels.length - 1);
   const shortTick = tick ?? format;
+  const shown = (v: number | null) => (v === null ? empty : format(v));
   return (
     <figure className={styles.chart}>
       <figcaption className={styles.caption}>
         {title}
-        <span className={styles.value}>점이나 날짜에 마우스를 올리면 그날 값이 모두 보입니다</span>
+        <span className={styles.value}>{hint}</span>
       </figcaption>
       {series.length > 1 && (
         <ul className={styles.legend} aria-label="범례">
@@ -46,42 +69,47 @@ export function LineChart({ title, labels, series, format, tick }: {
         </ul>
       )}
       <div ref={ref}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={styles.svg} role="img" aria-label={`${title}: ${series.map((s) => s.name).join(", ")}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={styles.svg} role="img" tabIndex={0} onKeyDown={onKey} onBlur={() => setHover(null)}
+        aria-label={`${title}: ${series.map((s) => s.name).join(", ")}. 왼쪽·오른쪽 화살표로 값을 봅니다.`}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={v === 0 ? styles.axis : styles.grid} />
             <text x={L - 8} y={y(v) + 4} className={styles.yTick}>{shortTick(v)}</text>
           </g>
         ))}
-        {labels.map((l, i) => i % every === 0 || i === labels.length - 1 ? <text key={l} x={x(i)} y={H - 6} className={styles.tick}>{l}</text> : null)}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className={styles.cross} />}
+        {labels.map((l, i) => i % every === 0 || i === labels.length - 1 ? <text key={i} x={x(i)} y={H - 6} className={styles.tick}>{l}</text> : null)}
+        {at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className={styles.cross} />}
         {series.map((s, si) => (
           <g key={s.name}>
-            <polyline className={styles.line} stroke={COLOR(si)} points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
-            {s.values.map((v, i) => (hover === i || labels.length <= 10) && (
-              <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill={COLOR(si)} className={styles.point} />
+            {runs(s.values).map((at) => at.length > 1
+              ? <polyline key={at[0]} className={styles.line} stroke={COLOR(si)} points={at.map((i) => `${x(i)},${y(s.values[i]!)}`).join(" ")} />
+              : <circle key={at[0]} cx={x(at[0])} cy={y(s.values[at[0]]!)} r={4} fill={COLOR(si)} className={styles.point} />)}
+            {s.values.map((v, i) => v !== null && (at === i || labels.length <= 10) && (
+              <circle key={i} cx={x(i)} cy={y(v)} r={at === i ? 5 : 4} fill={COLOR(si)} className={styles.point} />
             ))}
           </g>
         ))}
-        {labels.map((l, i) => (
-          <rect key={l} x={x(i) - colW / 2} y={T} width={colW} height={H - T - B} className={styles.hit} tabIndex={0}
-            aria-label={`${l}: ${series.map((s) => `${s.name} ${format(s.values[i])}`).join(", ")}`}
-            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
+        {labels.map((_, i) => (
+          <rect key={i} x={x(i) - colW / 2} y={T} width={colW} height={H - T - B} className={styles.hit}
+            onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} />
         ))}
       </svg>
       </div>
-      {hover !== null && (
-        <div className={styles.tip} aria-live="polite">
-          <b>{labels[hover]}</b>
-          {series.map((s, i) => (
-            <span key={s.name} style={{ display: "contents" }}>
-              <span className={styles.dot} style={{ background: COLOR(i) }} />
-              <span>{s.name}</span>
-              <span className={styles.tipValue}>{format(s.values[hover])}</span>
-            </span>
-          ))}
-        </div>
-      )}
+      {/* 읽어 주는 자리는 늘 두고 안만 바꾼다: 함께 생기면 화면 읽기 도구가 첫 값을 놓친다 */}
+      <div className={at === null ? undefined : styles.tip} aria-live="polite">
+        {at !== null && (
+          <>
+            <b>{labels[at]}</b>
+            {series.map((s, i) => (
+              <span key={s.name} style={{ display: "contents" }}>
+                <span className={styles.dot} style={{ background: COLOR(i) }} />
+                <span>{s.name}</span>
+                <span className={styles.tipValue}>{shown(s.values[at])}</span>
+              </span>
+            ))}
+          </>
+        )}
+      </div>
     </figure>
   );
 }
