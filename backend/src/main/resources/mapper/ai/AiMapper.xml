@@ -66,7 +66,7 @@
     </update>
 
     <select id="findPreviousTurns" resultType="com.shop.ai.run.AiRows$Run">
-        SELECT QUESTION_ENC, ANSWER_ENC
+        SELECT RUN_NO, QUESTION_ENC, ANSWER_ENC
           FROM SYS_AI_RUN
          WHERE AI_CONVERSATION_ID = #{conversationId} AND AI_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_SUCCEEDED') AND ANSWER_ENC IS NOT NULL
          ORDER BY AI_RUN_ID DESC LIMIT #{limit}

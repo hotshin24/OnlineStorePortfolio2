@@ -41,10 +41,16 @@ public class AiToolGate {
 
     /**
      * denial이 null이면 성공. args는 검사를 통과한 값만이고 글 인자는 뺐다(freeTextChars = 그 글자 수, 없으면 null). warehouses·brands는 적용한 담당 범위, asOf는 조회를 시작한 시각.
-     * conditions는 실제로 적용한 조건. rows, summary, conditions는 모델에만 가고 기록하지 않는다
+     * conditions는 실제로 적용한 조건. rows, summary, conditions는 모델에만 가고 기록하지 않는다.
+     * state는 조회 뒤의 대화 상태로, 모델에도 기록에도 가지 않는다
      */
     public record Outcome(String tool, Denial denial, Map<String, Object> args, Integer freeTextChars, AiTool.Warehouses warehouses, AiTool.Brands brands, LocalDateTime asOf,
-                          List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated) {
+                          List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated, Object state) {
+        public Outcome(String tool, Denial denial, Map<String, Object> args, Integer freeTextChars, AiTool.Warehouses warehouses, AiTool.Brands brands, LocalDateTime asOf,
+                       List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated) {
+            this(tool, denial, args, freeTextChars, warehouses, brands, asOf, rows, summary, conditions, totalCnt, truncated, null);
+        }
+
         public boolean ok() { return denial == null; }
 
         public static Outcome denied(String tool, Denial d) { return new Outcome(tool, d, null, null, null, null, null, List.of(), Map.of(), Map.of(), 0, false); }
@@ -62,7 +68,10 @@ public class AiToolGate {
         this.clock = clock;
     }
 
-    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException {
+    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException { return call(subject, agentTools, asked, rawArgs, null); }
+
+    /** @param state 접수 때 연 대화 상태, 없으면 null */
+    public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs, Object state) throws InterruptedException {
         AiTool tool = agentTools.get(asked);
         String name = nameForRecord(agentTools, asked);
         if (!subject.actor().equals(ActorContext.current())) return Outcome.denied(name, Denial.SUBJECT);
@@ -92,7 +101,7 @@ public class AiToolGate {
                     }
                 }
                 LocalDateTime asOf = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b));
+                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b, state));
                 boolean cut = r.rows().size() > tool.maxRows();
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
                 Map<String, Object> kept = new LinkedHashMap<>(args);
@@ -101,7 +110,7 @@ public class AiToolGate {
                 for (AiTool.Param p : tool.params()) if (p.type() == AiTool.Type.TEXT && kept.remove(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
                 Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? kept : r.conditions());
                 if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
-                return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size());
+                return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size(), r.state());
             });
         } catch (AiRejectedException e) {
             return Outcome.denied(name, Denial.BUSY);

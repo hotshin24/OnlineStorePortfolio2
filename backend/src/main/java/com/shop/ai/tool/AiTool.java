@@ -50,8 +50,10 @@ public record AiTool(String name, String description, List<Param> params, String
         }
     }
 
-    /** 조회가 받는 것. warehouses와 brands는 그 범위를 정한 도구에서만 채워진다 */
-    public record Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses, Brands brands) {
+    /** 조회가 받는 것. warehouses와 brands는 그 범위를 정한 도구에서만 채워진다. state는 접수 때 연 대화 상태(AiConversationState), 없으면 null */
+    public record Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses, Brands brands, Object state) {
+        public Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses, Brands brands) { this(subject, args, warehouses, brands, null); }
+
         public Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses) { this(subject, args, warehouses, null); }
 
         public int number(String name, int otherwise) { return args.get(name) instanceof Integer i ? i : otherwise; }
@@ -85,9 +87,12 @@ public record AiTool(String name, String description, List<Param> params, String
 
     /**
      * rows = 모델에 보낼 줄, totalCnt = 조건에 맞는 전체 건수(모르면 줄 수), summary = 잘리기 전 전체에 대한 합계 같은 값.
-     * conditions = 실제로 적용한 조건(기본값도 풀어서). 주지 않으면 관문이 받은 인자로 채운다. 담당 범위(scope)는 관문이 붙인다. 글 인자, 사람 이름, 관리자 번호는 넣지 않는다
+     * conditions = 실제로 적용한 조건(기본값도 풀어서). 주지 않으면 관문이 받은 인자로 채운다. 담당 범위(scope)는 관문이 붙인다. 글 인자, 사람 이름, 관리자 번호는 넣지 않는다.
+     * state = 이 조회 뒤의 대화 상태. 모델에도 기록에도 가지 않고 답을 만드는 곳만 읽는다
      */
-    public record Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary, Map<String, Object> conditions) {
+    public record Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary, Map<String, Object> conditions, Object state) {
+        public Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary, Map<String, Object> conditions) { this(rows, totalCnt, summary, conditions, null); }
+
         public Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary) { this(rows, totalCnt, summary, Map.of()); }
 
         public Rows(List<Map<String, Object>> rows, long totalCnt) { this(rows, totalCnt, Map.of()); }

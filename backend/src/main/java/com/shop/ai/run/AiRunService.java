@@ -22,9 +22,12 @@ import com.shop.member.service.MemberLockSupport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.shop.product.service.ProductQueryService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
 import java.security.MessageDigest;
@@ -59,13 +62,27 @@ public class AiRunService {
 
     public record Context(String screenCd, String targetNo) {}
 
-    /** @param image 사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다 */
-    public record Start(String agentCd, String conversationNo, String question, Context context, String image) {
-        public Start(String agentCd, String conversationNo, String question, Context context) { this(agentCd, conversationNo, question, context, null); }
+    /**
+     * @param image      사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다
+     * @param stateToken 서버가 준 대화 상태 (더 보기나 정렬을 한 뒤 새로 물을 때)
+     * @param choice     답의 선택 단추를 눌렀을 때. 이때 question은 비운다: 글은 서버가 저장해 둔 단추에서 읽는다
+     * @param selected   화면에서 고른 상품. 이 대화의 마지막 답에 보인 것만
+     */
+    public record Start(String agentCd, String conversationNo, String question, Context context, String image, String stateToken, Choice choice, Selected selected) {
+        public Start(String agentCd, String conversationNo, String question, Context context) { this(agentCd, conversationNo, question, context, null, null, null, null); }
+
+        public Start(String agentCd, String conversationNo, String question, Context context, String image) { this(agentCd, conversationNo, question, context, image, null, null, null); }
+
+        /** 앞선 답에 이어진 것이 있는가 */
+        boolean follows() { return stateToken != null || choice != null || selected != null; }
 
         /** 사진이 오류 글이나 기록에 나오지 않게 */
         @Override public String toString() { return "Start[" + agentCd + "]"; }
     }
+
+    public record Choice(String runNo, int optionNo) {}
+
+    public record Selected(String runNo, long skuId) {}
 
     /** 카드번호, 전화번호, 계좌번호처럼 이어진 숫자 9개부터. 사이의 빈칸과 -는 하나까지 본다. 주문번호는 뺀다 */
     private static final java.util.regex.Pattern LONG_NUMBER = java.util.regex.Pattern.compile("[0-9](?:[ -]?[0-9]){8,}"), ORDER_NO = java.util.regex.Pattern.compile("\\b20[0-9]{6}-[A-Z0-9]{6}\\b");
@@ -90,6 +107,7 @@ public class AiRunService {
     private final Hasher hasher;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final List<AiConversationState> states;
     private final ReentrantLock line = new ReentrantLock(true);
     /**
      * 업체 지출 한도에 걸린 실행이 없음을 마지막으로 확인한 접수 시각. 서버를 켠 뒤 첫 접수만 전체를 보고, 다음부터는 그 하루 전부터 접수된 것만 본다
@@ -98,7 +116,7 @@ public class AiRunService {
     private LocalDateTime spendCheckedAt;
 
     public AiRunService(AiEngine engine, ProductQueryService products, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members, PolicyValues policies,
-                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock) {
+                        FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock, ObjectProvider<AiConversationState> states) {
         this.engine = engine;
         this.products = products;
         this.versions = versions;
@@ -113,6 +131,7 @@ public class AiRunService {
         this.hasher = hasher;
         this.tx = new TransactionTemplate(tx);
         this.clock = clock;
+        this.states = states.orderedStream().toList();
     }
 
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
@@ -130,7 +149,10 @@ public class AiRunService {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
         String text = req.question() == null ? "" : req.question().strip();
         String question = text.isEmpty() && req.image() != null ? "(photo)" : text;   // 사진만 보낸 질문도 받는다
-        if (question.isEmpty() || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
+        if (req.follows() && !(subject instanceof AiSubject.Member)) throw invalid("이 도우미에서 쓸 수 없는 값입니다.");
+        if (req.choice() != null && (!question.isEmpty() || req.selected() != null)) throw invalid("Please choose an option or type a question, not both.");
+        if (!AiAsked.clean(question)) throw invalid("질문에 쓸 수 없는 문자가 있습니다.");
+        if (question.isEmpty() && req.choice() == null || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
         Context c = req.context() == null ? new Context(null, null) : req.context();
         if (c.screenCd() != null && !c.screenCd().matches("[A-Z0-9_]{1,50}") || c.targetNo() != null && (c.screenCd() == null || !c.targetNo().matches("[A-Za-z0-9~_.-]{1,40}")))
             throw invalid("화면 값이 맞지 않습니다.");
@@ -158,7 +180,9 @@ public class AiRunService {
         }
         if (!mine) throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
         try {
-            return tx.execute(s -> insert(subject, channel, key, req, question, c, def, photo));
+            Accepted a = tx.execute(s -> insert(subject, channel, key, req, question, c, def, photo));
+            if (a.created()) log.info("AI 실행 접수 {}", a.run().get("runNo"));   // 질문, 회원 번호, 도구 인자는 적지 않는다
+            return a;
         } catch (AiRejectedException e) {
             if (e.reason() == AiRejectedException.Reason.SHUTTING_DOWN) throw unavailable();
             throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -172,6 +196,7 @@ public class AiRunService {
         Long memberId = memberId(subject), adminId = adminId(subject);
         String content = String.join("\n", def.code(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
         if (photo != null) content += "\n" + java.util.HexFormat.of().formatHex(Hasher.sha256(req.image()));
+        if (req.follows()) content += "\n" + String.join("\n", text(req.stateToken()), String.valueOf(req.choice()), String.valueOf(req.selected()));
         Run old = mapper.findByRequestKey(memberId, adminId, key);
         if (old != null) {
             // 본문을 지운 뒤(30일)에는 같은 질문인지 알 수 없어 거절한다
@@ -220,6 +245,7 @@ public class AiRunService {
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.insertConversation(conv);
         }
+        Turn turn = turn(subject, channel, req, question, conv.conversationNo, before, def, now);
         Run r = new Run();
         r.runNo = UUID.randomUUID().toString();
         r.aiConversationId = conv.aiConversationId;
@@ -237,7 +263,7 @@ public class AiRunService {
         r.expiresAt = now.plus(AiRunStore.ALIVE);
         r.aiBudgetTypeCd = def.budgetType();
         r.expectedCostAmt = cost;
-        r.questionEnc = cipher.encrypt(question);
+        r.questionEnc = cipher.encrypt(turn.asked().write());
         r.piiRetentionBaseDt = now.toLocalDate();
         r.piiRetentionEndDt = now.toLocalDate().plusDays(policies.number(PolicyKey.AI_CONTENT_RETENTION_PERIOD));   // 본문 보관 (AI-80 A)
         mapper.insertRun(r);
@@ -247,9 +273,52 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo(), photo);
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, turn.state());
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
+    }
+
+    /** 이번 질문. note는 상태에서 읽어 모델에 알려 줄 것 */
+    private record Turn(AiAsked asked, Object state, String note) {}
+
+    /** 앞선 답에 이어진 것(단추, 상태, 고른 상품)이 이 회원의 이 대화, 마지막 성공한 답의 것인지 본다. 하나라도 아니면 까닭을 가르지 않고 거절한다 */
+    private Turn turn(AiSubject subject, SalesChannel channel, Start req, String question, String conversationNo, List<Run> before, AiDefinition def, LocalDateTime now) {
+        AiConversationState states = this.states.stream().filter(s -> s.supports(def.code())).findFirst().orElse(null);
+        if (!(subject instanceof AiSubject.Member me) || states == null && !req.follows()) return new Turn(new AiAsked(question, null, null), null, "");
+        Run last = before.isEmpty() ? null : before.getFirst();   // 최근 것부터
+        JsonNode answer = last == null ? null : AiRunStore.JSON.readTree(cipher.decryptToString(last.answerEnc));
+        JsonNode option = null;
+        if (req.choice() != null) {
+            if (last == null || !last.runNo.equals(req.choice().runNo())) throw changed();
+            for (JsonNode o : answer.path("choices").path("options")) if (o.path("optionNo").asInt(0) == req.choice().optionNo()) option = o;
+            if (option == null || option.path("label").asString("").isBlank()) throw changed();
+        }
+        if (states == null && (req.stateToken() != null || req.choice() != null)) throw changed();
+        Object state = null;
+        if (states != null) try {
+            state = states.open(new AiConversationState.Opening(me.memberId(), req.conversationNo() == null ? null : conversationNo, last == null ? null : last.runNo, answer, req.stateToken(), option, now));
+        } catch (AiConversationState.Refused e) {
+            throw changed();
+        }
+        ObjectNode choice = option == null ? null : AiRunStore.JSON.createObjectNode().put("runNo", last.runNo).setAll((ObjectNode) option);
+        ObjectNode selected = null;
+        if (req.selected() != null) {
+            if (last == null || !last.runNo.equals(req.selected().runNo())) throw changed();
+            var sku = products.bagSkus(channel, List.of(req.selected().skuId())).stream().findFirst().orElseThrow(AiRunService::changed);   // 지금 보이는 상품만
+            boolean seen = state != null && states.shown(state, sku.styleNo);
+            for (JsonNode p : answer.path("products")) seen |= sku.styleNo.equals(p.path("styleNo").asString(""));
+            if (!seen) throw changed();
+            selected = AiRunStore.JSON.createObjectNode().put("skuId", sku.skuId).put("styleNo", sku.styleNo).put("label", String.join(", ", sku.styleNo, sku.styleNm, sku.colorDisplayNm, sku.sizeCd));
+        }
+        return new Turn(new AiAsked(option == null ? question : option.path("label").asString(""), choice, selected), state, state == null ? "" : states.note(state));
+    }
+
+    private static BusinessException changed() { return new BusinessException(ErrorCode.AI_STATE_CHANGED, "Your results have changed. Please check the latest answer and try again."); }
+
+    /** 모델을 부르지 않는 고객 창구(더 보기, 정렬)도 지나는 문: AI가 켜져 있고 지금도 로그인한 회원인지. 비상 정지와 한도는 보지 않는다 */
+    public void requireSignedIn(AiSubject.Member me, String agentCd) {
+        if (!engine.definitions().containsKey(agentCd)) throw unavailable();
+        if (!members.isAlive(me.memberId(), me.deviceId(), LocalDateTime.now(clock))) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "Please sign in again.");
     }
 
     /** 탈퇴 확정이나 로그아웃과 겹쳐도 그 회원의 질문이 남지 않게: 접수 트랜잭션에서 회원 행을 공유 잠금한 뒤 지금도 로그인한 회원인지 본다 */
@@ -295,18 +364,24 @@ public class AiRunService {
     }
 
     /** 지시문은 늘 같아야 하므로 지금 시각과 화면은 질문 앞에 붙인다 (구현 명세 1장) */
-    private String prompt(LocalDateTime now, Context c, List<Run> before, String question) {
+    private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn) {
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);
         java.util.Collections.reverse(old);
         for (Run r : old) {
-            String a = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("text").asString("");
-            b.append("[앞선 질문] ").append(cipher.decryptToString(r.questionEnc)).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
+            JsonNode answer = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc));
+            String a = answer.path("text").asString("");
+            b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
+            // "두 번째 거"를 알아듣게 보여 준 차례대로
+            StringBuilder shown = new StringBuilder();
+            int n = 0;
+            for (JsonNode p : answer.path("products")) shown.append(n++ == 0 ? "" : ", ").append(n).append(") ").append(p.path("styleNo").asString(""));
+            if (n > 0) b.append("[앞선 답에 보인 상품] ").append(shown).append('\n');
         }
         b.append("[지금 ").append(NOW.format(now)).append(" KST");
         if (c.screenCd() != null) b.append(", 화면 ").append(c.screenCd());
         if (c.targetNo() != null) b.append(' ').append(c.targetNo());
-        return b.append("]\n").append(question).toString();
+        return b.append("]\n").append(turn.note().isBlank() ? "" : turn.note().strip() + "\n").append(turn.asked().forModel()).toString();
     }
 
     public Map<String, Object> get(AiSubject subject, String runNo) {
@@ -343,7 +418,7 @@ public class AiRunService {
         m.put("runNo", r.runNo);
         m.put("conversationNo", r.conversationNo);
         m.put("status", r.aiRunStatusCd);
-        m.put("question", r.questionEnc == null ? null : cipher.decryptToString(r.questionEnc));
+        m.put("question", r.questionEnc == null ? null : AiAsked.read(cipher.decryptToString(r.questionEnc)).text());
         boolean running = "RUNNING".equals(r.aiRunStatusCd);
         m.put("progress", running ? Map.of("step", AiCatalog.step(text(r.progressStepCd), def.forAdmin()), "toolCallCnt", r.toolCallCnt) : null);
         if (r.answerEnc != null) {
