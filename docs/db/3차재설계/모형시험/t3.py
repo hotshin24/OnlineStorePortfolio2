@@ -185,5 +185,25 @@ d = DB('CREATE TABLE o(s,p,part,f,PRIMARY KEY(s,p,part,f)); CREATE TABLE w(s,c,p
 d.execute("INSERT INTO w VALUES(1,10,1,'SHELL',100),(1,11,1,'SHELL',200)")
 ok('T16 컬러별 원단을 담고 같은 줄은 한 번(컬러 NULL도)', d.execute("INSERT INTO w VALUES(1,NULL,1,'LINING',300)") and rej(d, "INSERT INTO w VALUES(1,NULL,1,'LINING',300)"))
 
+# T17. 리뷰 적립의 잠금 순서: FK로 잡히는 회원·정의까지 넣고 교착이 나는 순서가 있는지 모두 찾음
+def dead(txs):
+    todo, seen = [(0,) * len(txs)], set()
+    while todo:
+        p = todo.pop()
+        if p in seen: continue
+        seen.add(p); nxt = []
+        for i, t in enumerate(txs):
+            if p[i] == len(t): continue
+            r, m = t[p[i]]
+            held = [x for j, u in enumerate(txs) if j != i and p[j] < len(u) for x in u[:p[j]] if x[0] == r]  # 끝난 트랜잭션은 잠금을 놓음
+            if all(m == x[1] == 'S' for x in held): nxt.append(p[:i] + (p[i] + 1,) + p[i + 1:])
+        if not nxt and any(p[i] < len(t) for i, t in enumerate(txs)): return True
+        todo += nxt
+    return False
+order, admin = [('회원', 'X'), ('규칙', 'X')], [('정의', 'X'), ('규칙', 'X')]
+old = [('리뷰', 'X'), ('규칙', 'X'), ('회원', 'S'), ('정의', 'S')]; new = [('회원', 'X'), ('리뷰', 'X'), ('정의', 'S'), ('규칙', 'X'), ('회원', 'S'), ('정의', 'S')]
+ok('T17 처음 순서는 주문 생성·관리자 저장과 각각 교착', dead([old, order]) and dead([old, admin]))
+ok('T17 고친 순서는 셋을 함께 돌려도 교착 없음', not dead([new, new, order, admin]))
+
 for n, c in R: print('통과' if c else '실패', n)
 print(f'{sum(c for _, c in R)}/{len(R)}'); sys.exit(any(not c for _, c in R))
