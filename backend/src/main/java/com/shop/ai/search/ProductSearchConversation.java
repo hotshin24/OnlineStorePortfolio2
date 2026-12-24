@@ -1,5 +1,6 @@
 package com.shop.ai.search;
 
+import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.run.AiConversationState;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.tool.AiSubject;
@@ -71,6 +72,14 @@ public class ProductSearchConversation implements AiConversationState {
         } catch (JacksonException | IllegalArgumentException e) {
             return SearchState.EMPTY;   // 옛 모양의 답
         }
+    }
+
+    /** 새로 찾지 않은 답("두 번째 거 소재가 뭐야?")에도 조건, 본 상품, 뺀 상품을 이어 적는다 */
+    @Override
+    public AiAnswer keep(Object state, AiAnswer a) {
+        if (a.search() != null || !(state instanceof SearchState s)) return a;
+        return new AiAnswer(a.text(), a.tables(), a.links(), a.checkPoints(), a.drafts(), a.products(), a.sources(), a.missingParts(), SearchAnswer.carried(s, a.products().stream().map(AiAnswer.Product::styleNo).toList()),
+                a.choices() == null ? null : new SearchAnswer.Choices(a.choices().question(), a.choices().options(), s.conditionHash()));
     }
 
     @Override public String note(Object state) { return state instanceof SearchState s ? s.describe() : ""; }

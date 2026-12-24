@@ -148,4 +148,19 @@ class FindToolsTest {
                 .extracting(SearchAnswer.Button::label).containsExactly("Men", "Women");
         assertThat(answer(ask.formatted("{\"kind\":\"GENDER\",\"value\":\"MALE\"}"), wide).choices()).isNull();
     }
+
+    @Test
+    @DisplayName("새로 찾지 않은 답에도 조건과 뺀 상품이 이어지고 건수는 비운다. 이때 낸 단추도 이어진 조건에서 눌린다")
+    void keep() {
+        SearchState s = SearchState.EMPTY.set(Kind.COLOR, List.of("BLACK"), true).exclude(List.of("MW26FWCT105")).show(List.of("MW26FWCT101", "MW26FWCT103"));
+        ProductSearchConversation talk = new ProductSearchConversation(null);
+        AiAnswer plain = answer("{\"text\":\"It is wool.\",\"choices\":{\"question\":\"Who is it for?\",\"options\":[{\"kind\":\"GENDER\",\"value\":\"MALE\"},{\"kind\":\"GENDER\",\"value\":\"FEMALE\"}]}}");
+        JsonNode saved = saved(talk.keep(s, plain));
+        SearchState next = ProductSearchConversation.saved(saved);
+        assertThat(next).isEqualTo(s);
+        assertThat(saved.path("search").path("totalCount").isNull()).isTrue();
+        assertThat(ProductSearchConversation.choose(next, saved, saved.path("choices").path("options").get(0)).values(Kind.GENDER)).containsExactly("MALE");
+        AiAnswer found = answer("{\"text\":\"Hi\"}", run(SearchState.EMPTY, ""));
+        assertThat(talk.keep(s, found)).as("찾은 답은 그대로").isSameAs(found);
+    }
 }

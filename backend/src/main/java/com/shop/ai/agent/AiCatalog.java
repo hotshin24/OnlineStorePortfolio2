@@ -57,13 +57,18 @@ public class AiCatalog {
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
-            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("find_products", "Product search"));
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
     private static final Prices PRICES = new Prices(new BigDecimal("0.10"), new BigDecimal("0.50"), new BigDecimal("0.01"), new BigDecimal("0.125"));
     private static final LocalDate PRICE_VERIFIED = LocalDate.of(2026, 12, 24);
 
+    /** 고객 화면의 표 머리. 고객 화면의 말은 영어다 */
+    private static final Map<String, String> CUSTOMER_LABELS = Map.ofEntries(Map.entry("styleNo", "Style no."), Map.entry("styleNm", "Product"), Map.entry("category", "Category"), Map.entry("fit", "Fit"), Map.entry("materials", "Materials"),
+            Map.entry("measurements", "Measurements"), Map.entry("modelInfo", "Model"), Map.entry("colors", "Colors"), Map.entry("deliveryFee", "Delivery fee"), Map.entry("size", "Size"), Map.entry("part", "Part code"), Map.entry("partNm", "Measured part"),
+            Map.entry("piece", "Piece"), Map.entry("cm", "This product (cm)"), Map.entry("differenceCm", "Difference (cm)"), Map.entry("inStock", "In stock"), Map.entry("price", "Price (KRW)"), Map.entry("sizesInStock", "Sizes in stock"),
+            Map.entry("discountRt", "Discount (%)"), Map.entry("summary", "Summary"), Map.entry("note", "Note"));
     private static final Map<String, String> LABELS = new LinkedHashMap<>(), UNITS = new LinkedHashMap<>();
     static {
         AgentTexts.labels().forEach((k, v) -> {
@@ -117,8 +122,8 @@ public class AiCatalog {
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
-                define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
-                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", sizes.all(), List.of(), Map.of(), 20_000, 2_000, vendor)))
+                define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
+                define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", List.of(sizes.info(), sizes.closest()), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
         return m;
     }
@@ -152,7 +157,7 @@ public class AiCatalog {
         int reply = (int) Math.min(output, 3_000);
         Caps full = new Caps(8, 12, input, output, input, reply, BigDecimal.ZERO, PRICES);
         Caps caps = new Caps(8, 12, input, output, input, reply, full.fullCost(), PRICES);   // 비용 상한 = 토큰을 끝까지 쓸 때의 금액
-        return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, LABELS, UNITS, drafts, caps, 0,
+        return new AiDefinition(code, name, examples, forAdmin, Lane.REALTIME, budget, AgentTexts.system(code) + (forAdmin ? FORMAT : CUSTOMER_FORMAT), tools, start, forAdmin ? LABELS : CUSTOMER_LABELS, UNITS, drafts, caps, 0,
                 vendor, MODEL, Options.DEFAULT, forAdmin ? RESULT : CUSTOMER_RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
