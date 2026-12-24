@@ -269,7 +269,9 @@ class MemberAccountTest {
         assertThat(jdbc.queryForObject(open, Integer.class, a.id())).isZero();
         assertThat(jdbc.queryForList(evidence, a.id())).isEqualTo(evidenceBefore);
         jdbc.update("UPDATE MBR_CONSENT SET REQUEST_IP = '203.0.113.7' WHERE MEMBER_ID = ?", a.id());   // 예전에 확정된 회원처럼
-        batch.confirmWithdrawals();
+        clock.offset = Duration.ofDays(8).plusMinutes(1);   // 하루 한 번 작업이라 같은 날 두 번째 실행은 건너뛴다 (BT-14 A)
+        assertThat(batch.confirmWithdrawals().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        clock.offset = Duration.ofDays(7).plusMinutes(1);
         assertThat(jdbc.queryForObject(open, Integer.class, a.id())).isZero();
         assertThat(jdbc.queryForList(evidence, a.id())).isEqualTo(evidenceBefore);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_JOIN_ATTRIBUTION WHERE MEMBER_ID = ?", Integer.class, a.id())).isEqualTo(1);
