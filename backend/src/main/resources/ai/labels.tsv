@@ -1,0 +1,123 @@
+code	할 일	
+count	건수	건
+name	이름	
+orderNo	주문번호	
+styleNo	품번	
+styleNm	상품명	
+skuNo	SKU	
+sku	SKU	
+colorNm	컬러	
+color	컬러	
+sizeNm	사이즈	
+size	사이즈	
+dueDt	공급 기한	
+timing	기한 상태	
+remainingQty	남은 수량	개
+reason	사유	
+overdueCnt	기한 지남	건
+dueTodayCnt	오늘까지	건
+cancelStalled	취소 확인 지연	건
+dispatchStalled	출발 대기 정체	건
+cutoffMissed	당일 출고 마감 뒤 미지시	건
+cutoffTime	당일 출고 마감	
+cutoffPassed	마감 지남	
+total	합계	건
+kind	구분	
+paymentNo	결제번호	
+status	상태	
+amount	금액	원
+raisedAt	바뀐 시각	
+paymentCnt	결제	건
+refundCnt	환불	건
+paymentAmt	결제 금액 합계	원
+refundAmt	환불 금액 합계	원
+warehouse	창고	
+orderableQty	일반 주문 가능	개
+reservedQty	예약	개
+allocatedQty	할당	개
+runId	실행 번호	번호
+jobCd	작업 코드	
+jobNm	작업	
+startedAt	시작	
+endedAt	끝	
+targetCnt	대상	건
+failedCnt	실패	건
+errorSummary	오류 요약	
+rules	위반 규칙	
+checkedRuleCnt	검사한 규칙	개
+ruleCd	규칙	
+meaning	뜻	
+screen	확인할 화면	
+exceptionId	예외 번호	번호
+type	유형	
+bookQty	장부 수량	개
+comparedQty	비교한 수량	개
+differenceQty	차이	개
+detectedAt	찾은 시각	
+target	대상	
+baseDt	기준 일자	
+comparedCnt	비교	건
+differenceCnt	차이	건
+newExceptionCnt	새로 찾은 예외	건
+date	일자	
+netSales	순매출	원
+orderCnt	결제 완료 주문	건
+discount	할인	원
+canceled	취소·환불	원
+previousNetSales	앞 기간 순매출	원
+netSalesDiff	순매출 차이	원
+netSalesDiffRt	순매출 변화율	%
+bestDate	가장 높은 날	
+channel	판매 채널	
+rank	순위	위
+soldQty	판매 수량 (반품을 빼지 않음)	개
+salesAmt	판매 금액	원
+joinCnt	가입	명
+withdrawnCnt	탈퇴	명
+group	유입 경로	
+joinRt	가입 비율	%
+requestNo	요청 번호	
+title	제목	
+approvalStatus	결재 상태	
+styleCnt	상품 수	개
+maxDiscountRt	최대 할인율	%
+requestedAt	요청 시각	
+approvalRequired	결재 필요	
+limitRt	할인 한도	%
+overLimitStyleCnt	한도 초과 상품	개
+currentPrice	지금 가격	원
+newPrice	바뀔 가격	원
+startAt	시작	
+endAt	끝	
+discountRt	할인율	%
+overLimit	한도 초과	
+returnPrice	돌아올 가격	원
+returnAt	돌아오는 때	
+updatedAt	마지막 수정	
+applied	반영됨	
+stage	단계	
+saleStatus	판매 상태	
+category	분류	
+gender	성별	
+fit	핏	
+materials	소재	
+measurements	실측	
+missing	빠진 항목	
+rowVer	행 버전	번호
+price	판매가	원
+part	부위	
+cm	실측	cm
+differenceCm	차이	cm
+heightCm	모델 키	cm
+inStock	재고 있음	
+id	문서 번호	
+source	문서	
+snippet	앞부분	
+field	칸	
+sentence	문장	
+word	낱말	
+found	찾은 곳	건
+shownPrice	보이는 가격	원
+basePrice	비교 기준가	원
+lowestIn20Days	앞 20일 최저가	원
+ok	기준과 맞음	
