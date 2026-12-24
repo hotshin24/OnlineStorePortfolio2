@@ -1049,7 +1049,7 @@ class AiRunDbTest {
         for (String q : List.of("고객 010-1234-5678 건 확인해 주세요", "고객 +82 10 1234 5678", "０１０－１２３４－５６７８ 주문", "송장 01012345678", "계좌 110-234-567890")) {
             String key = "phone-key-" + i++;
             assertThatThrownBy(() -> ask(root, key, q)).isInstanceOfSatisfying(BusinessException.class, e -> {
-                assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST);
+                assertThat(e.code()).isEqualTo(ErrorCode.AI_INPUT_INVALID);
                 assertThat(e.getMessage()).contains("주문번호", "회원번호").doesNotContain("1234");
             });
         }
