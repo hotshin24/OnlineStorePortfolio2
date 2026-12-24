@@ -61,7 +61,7 @@ RULES = [
     (r'종합점검/프론트', '현재', P + 'overview/inspection/status_docs.py', '6번', '화면과 시험 수, AI 화면'),
     (r'종합점검/종합점검', '현재', P + 'overview/inspection/status_docs.py', '1번', '다른 현황을 고친 뒤 마지막에'),
     (r'종합점검/', '현재', P + 'overview/inspection/status_docs.py', '4번', '26일 오전 대용량 DB를 켤 때 다시 조회'),
-    (r'지시규칙/', '현재', P + 'rules/rules.py|docs/db/00_conventions.md', '2번', '공통 명명 정책(NS-1~NS-26)과 바뀐 이름'),
+    (r'지시규칙/', '현재', P + 'rules/rules.py|docs/db/00_conventions.md', '10번', '공통 명명 정책(NS-1~NS-26)과 바뀐 이름'),
     (r'설계패턴/전체도메인', '현재', P + 'overview/gen.py', '10번', ''),
     (r'설계패턴/', '현재', P + 'axes', '10번', '12-20 뒤의 결정 번호 범위와 바뀐 결정'),
     (r'테이블_컬럼/검토/', '기록', P + 'review', '2번', '12-18 기준 검토. 이름 변경은 명명 결정에 있음'),
