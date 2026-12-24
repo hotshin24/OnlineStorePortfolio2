@@ -3,6 +3,8 @@
 import glob, os, re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+# 만들었지만 이름을 따로 확정받지 않은 테이블 (docs/db/naming/README.md: 기존 86개는 NS-27~NS-91로 확정, 뒤에 1차가 된 5개는 이름 검토 없이 공통 칸만 맞춤)
+UNCONFIRMED = {'CLM_CLAIM', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_SETTLEMENT', 'CLM_CLAIM_STATUS_HIST', 'MBR_DELIVERY_ADDRESS'}
 _B = None
 
 
@@ -24,7 +26,7 @@ def state(names):
 def sentence(names):
     a, b = state(names); s = []
     if a:
-        s.append((f'이 문서의 테이블 {len(a)}개는' if not b else f'테이블 {len(names)}개 가운데 {len(a)}개는') + ' DB에 만들어져 있다(<code>db/migration</code>). 테이블 이름과 칸 이름은 사용자가 확정했다.')
+        s.append((f'이 문서의 테이블 {len(a)}개는' if not b else f'테이블 {len(names)}개 가운데 {len(a)}개는') + ' DB에 만들어져 있다(<code>db/migration</code>). ' + ('이름은 아직 확정받지 않은 후보다.' if set(a) <= UNCONFIRMED else '테이블 이름과 칸 이름은 사용자가 확정했다' + (f'(뒤에 1차가 된 {", ".join(f"<code>{n}</code>" for n in a if n in UNCONFIRMED)}만 후보).' if set(a) & UNCONFIRMED else '.')))
     if b:
         s.append((f'이 문서의 테이블 {len(b)}개는 모두' if not a else f'나머지 {len(b)}개는') + ' <b>설계만 있고 DB, 서버, 화면에는 아직 없다.</b> 이름과 칸은 <b>제안</b>이다.')
     return ' '.join(s)
