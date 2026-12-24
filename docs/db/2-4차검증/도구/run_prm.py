@@ -1,6 +1,6 @@
 # 할인·쿠폰·회원 제재(V60~V69)를 1차 자료와 배송 2차가 든 MySQL에 넣어 본다. 23번의 독립 확인.
 #   ① V59까지 + 1차 테스트 데이터  ② V60 없이 V61을 넣으면 표를 만들기 전에 멈추는가  ③ V60: 회원 등급의 두 칸만 비고 나머지는 그대로인가
-#   ④ V61부터 하나씩: 1차 표와 배송 표의 칸·자료·제약이 그대로인가  ⑤ 14개 테이블의 제약 대조 (check_real.py)
+#   ④ V61부터 하나씩: 1차 표와 배송 표의 칸·자료·제약이 그대로인가  ⑤ 14개 테이블의 제약 대조 (check_real.py)  ⑦ 배송 4개 테이블의 제약 대조
 # 1번이 준 시험 차례 안에서만 돌린다. 컨테이너 shop-s23만 쓰고 지운다. 사용: python3 run_prm.py [--static | --keep]
 import os, re, subprocess, sys, tempfile, time
 import run_dlv as R; from run_dlv import V, VN, TS, N, HERE, ROOT, GROW, shape, cons, photo, lines
@@ -59,6 +59,9 @@ def main():
             for f in new: os.symlink(f, os.path.join(d, os.path.basename(f)))
             t = time.time(); r = subprocess.run([sys.executable, os.path.join(HERE, 'check_real.py'), d, '--run', f'docker exec -i -e MYSQL_PWD={m.pw} {V.NAME} mysql -uroot {V.DB}', 'check_prm', 'check_prm2', 'check_prm3'], capture_output=True, text=True)
         print(f'⑥ 실제 DB 대조 {time.time() - t:.0f}초\n' + r.stdout + r.stderr[-800:]); bad += r.returncode != 0
+        # 배송 4개 테이블도 같은 DB에서 (07:45 확인이 여기 앞에서 끊겼다)
+        t = time.time(); r = subprocess.run([sys.executable, os.path.join(HERE, 'check_real.py'), dlv[0], '--run', f'docker exec -i -e MYSQL_PWD={m.pw} {V.NAME} mysql -uroot {V.DB}'], capture_output=True, text=True)
+        print(f'⑦ 배송 4개 테이블 대조 {time.time() - t:.0f}초\n' + r.stdout + r.stderr[-800:]); bad += r.returncode != 0
     finally:
         if '--keep' not in sys.argv: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
     print(f'끝: {"모두 맞음" if not bad else f"다른 곳 {bad}"}, 모두 {time.time() - t0:.0f}초'); return bool(bad)

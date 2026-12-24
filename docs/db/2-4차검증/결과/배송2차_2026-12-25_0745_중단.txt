@@ -1,0 +1,23 @@
+[23번] 새 이름(NS-117)의 배송 2차. ①~⑤ 통과, ⑥은 23번이 건 170초 제한에 걸려 돌지 않음 (종료 코드 142). ⑥은 미검증
+커밋 010c9d7d2c3542ebe7dd5382de7453067412794e
+1차 V 파일 35개, 테이블 96개, 테스트 행 641개 / 2차 ['V50__dlv_phase2.sql', 'V51__code_dlv_phase2.sql', 'V52__dlv_phase2_purge.sql', 'V53__dlv_phase2_partitions.sql', 'V55__ord_ten_year_purge.sql'], 새 테이블 13개, 1차 표에 거는 FK 6개
+① 1차 준비 100초
+② 문: 값을 둔 채 넣음 → 오류 ['ERROR 1644 (45000) at line 20: DLV_SHIPMENT_WAYBILL.COURIER_RATE_ID has rows before DLV_COURIER_RATE exists'], 만들어진 표 0개, 제약 변화 0
+② [주의] DLV_SHIPMENT_WAYBILL.COURIER_RATE_ID: 부모 표 DLV_COURIER_RATE가 없던 때의 값 4행. 그대로 두면 새 FK가 걸리지 않는다. 이 시험 DB에서만 비우고 계속한다
+② 문 DLV_SHIPMENT_REQUEST.SOURCE_WAYBILL_ACCIDENT_ID: 멈춤
+② 문 DLV_SHIPMENT_REQUEST.PRECEDING_PICKUP_REQUEST_ID: 멈춤
+② 문 DLV_SHIPMENT.REMOTE_AREA_POSTCODE_ID: 멈춤
+② 문 DLV_SHIPMENT_WAYBILL.COURIER_RATE_ID: 멈춤
+② 문 DLV_SHIPMENT_WAYBILL_ITEM.WAYBILL_ACCIDENT_ID: 멈춤
+② 문 DLV_SHIPMENT_STATUS_HIST.SOURCE_WAYBILL_ACCIDENT_ID: 멈춤
+② 문: 여섯 칸이 비면 통과
+④ V50__dlv_phase2.sql: 오류 0, 8.8초
+④ V51__code_dlv_phase2.sql: 오류 0, 0.5초
+④ V52__dlv_phase2_purge.sql: 오류 0, 0.2초
+④ V53__dlv_phase2_partitions.sql: 오류 0, 0.2초
+④ V55__ord_ten_year_purge.sql: 오류 0, 0.3초
+⑤ 1차 테이블 96개: 없어짐 0, 칸 정의가 바뀜 0 [], 자료가 그대로 93, 늘어도 되는 표 ['SYS_CODE', 'SYS_CODE_GROUP', 'SYS_CODE_GROUP_COLUMN'], 달라지면 안 되는데 달라짐 []
+   SYS_CODE: 2019 → 2184행, 옛 행 중 바뀌거나 없어진 것 0
+   SYS_CODE_GROUP: 321 → 354행, 옛 행 중 바뀌거나 없어진 것 0
+   SYS_CODE_GROUP_COLUMN: 602 → 695행, 옛 행 중 바뀌거나 없어진 것 0
+   새 테이블 13개 (파일에서 셈 13), 없어진 제약 0 [], 1차 표에 생긴 제약 6
