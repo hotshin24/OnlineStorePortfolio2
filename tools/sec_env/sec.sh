@@ -2,7 +2,9 @@
 # 독립 보안 검증용 격리 환경 (계획: docs/보안검증_Codex_계획_2026-12-27.md 7장). 이름·포트가 정해져 있고 이 환경만 만들고 지운다.
 # 사용: sec.sh clone <커밋> | up | check | stop | restore | start | front | down      띄우기(up)는 1번 세션의 시작 확인 뒤에만
 set -euo pipefail
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"; S="${SEC_DATA:-$HOME/OnlineStorePortfolio2-data/2026-12-27_security}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
+ENVF="$(dirname "$(cd "$REPO" && git rev-parse --path-format=absolute --git-common-dir)")/.env"   # 로컬 .env. 값이 같은지만 견주고 쓰지 않는다
+S="${SEC_DATA:-$HOME/OnlineStorePortfolio2-data/2026-12-27_security}"
 N=shop-sec DB=3347 BE=8299 CU=3299 AD=5299; CODE="$S/code"; SEC="$S/secrets.env"; BASE="$S/base.sql.gz"
 # 셸에 있던 값(.env, 키)이 섞이지 않게 비운 환경에서 다시 시작한다
 if [ -z "${SEC_CLEAN:-}" ]; then exec env -i SEC_CLEAN=1 HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" LANG=en_US.UTF-8 SEC_DATA="$S" bash "$0" "$@"; fi
@@ -18,11 +20,11 @@ wait_http() { for i in $(seq 1 120); do curl -s -o /dev/null "http://127.0.0.1:$
 backend() { cd "$CODE/backend"; nohup bash ./gradlew -q bootRun --args="--server.port=$BE --shop.batch.scheduling.enabled=false" > "$S/logs/backend.log" 2>&1 & wait_http $BE; }
 clean_tree() { [ -z "$(git -C "$CODE" status --porcelain)" ] || { git -C "$CODE" status --short | head; die "복제한 코드에 바뀐 파일이 있음"; }; }
 case "${1:-}" in
-  clone) # 기준 커밋만 새로 복제. 원래 저장소로 밀어 넣을 수 없게 막는다. 결정 PDF(1.2GB)는 폴더에 풀지 않는다
+  clone) # 기준 커밋만 새로 복제. 원래 저장소로 밀어 넣을 수 없게 막는다. docs/pdf는 업무 규칙 대조용 정책명세만 푼다
     C="$(git -C "$REPO" rev-parse --verify "${2:?커밋}^{commit}")"; [ ! -e "$CODE" ] || die "$CODE가 이미 있음. 이름을 바꾼 뒤 다시"; mkdir -p "$S"; chmod 700 "$S"
     export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=uploadpack.allowAnySHA1InWant GIT_CONFIG_VALUE_0=true
     git init -q "$CODE"; cd "$CODE"; git config core.quotepath false; git remote add origin "file://$REPO"; git remote set-url --push origin DISABLED
-    git sparse-checkout set --no-cone '/*' '!/docs/pdf/'; git fetch -q --depth 1 origin "$C"; git checkout -q --detach FETCH_HEAD; clean_tree; echo "복제 $C, $(du -sh "$CODE" | cut -f1)" ;;
+    git sparse-checkout set --no-cone '/*' '!/docs/pdf/*' '/docs/pdf/정책명세/'; git fetch -q --depth 1 origin "$C"; git checkout -q --detach FETCH_HEAD; clean_tree; echo "복제 $C, $(du -sh "$CODE" | cut -f1)" ;;
   up) [ -f "$S/GO" ] || die "1번 시작 확인 기록($S/GO)이 없음"; [ -d "$CODE/.git" ] || die "먼저 sec.sh clone <커밋>"; clean_tree
     for p in $DB $BE $CU $AD; do [ -z "$(mine $p)" ] || die "포트 $p를 누가 쓰는 중"; done; ! docker inspect $N >/dev/null 2>&1 || die "$N 컨테이너가 이미 있음. 확인하고 down 뒤 다시"
     [ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"; docker stats --no-stream --format '{{.MemUsage}}' | awk '{v=$1; if (v ~ /GiB/) m+=v*1024; else m+=v} END{exit !(m < 5120)}' || die "Docker 메모리 합계가 5GB 이상"
@@ -44,7 +46,7 @@ case "${1:-}" in
     for x in $BE $CU $AD; do t "포트 $x가 127.0.0.1에만" "[ -n \"\$(mine $x)\" ] && ! lsof -nP -iTCP:$x -sTCP:LISTEN | tail -n +2 | grep -qv '127.0.0.1:$x '"; done
     t "외부 업체가 모두 가짜" '[ "$(grep -cE "^ +client: +(fake|demo)" "$Y")" -ge 5 ] && ! grep -E "^ +client:" "$Y" | grep -qvE "client: +(fake|demo)" && ! echo "$E" | grep -E "^SHOP_.*CLIENT=" | grep -qvE "=(fake|demo)$"'
     t "AI는 가짜, 유료 꺼짐, 키 없음" 'echo "$E" | grep -qx SHOP_AI_MODEL_MODE=FAKE && echo "$E" | grep -qx SHOP_AI_PAID_ENABLED=false && ! echo "$E" | grep -q "ANTHROPIC_API_KEY="'
-    t "백엔드 버전 = 기준 커밋" 'echo "$E" | grep -qx "SHOP_AI_APPLICATION_VERSION=$(git -C "$CODE" rev-parse HEAD)"'; t "비밀값이 로컬 .env, 화면 시험 값과 다름" '! cut -d= -f2- "$SEC" | grep -qxFf <(cat "$REPO/.env" "$CODE/frontend/e2e/scripts/env.sh" "$CODE/backend/src/test/resources/config/application.yml" 2>/dev/null | grep -oE "[A-Za-z0-9+/=-]{8,}")'
+    t "백엔드 버전 = 기준 커밋" 'echo "$E" | grep -qx "SHOP_AI_APPLICATION_VERSION=$(git -C "$CODE" rev-parse HEAD)"'; t "비밀값이 로컬 .env, 화면 시험 값과 다름" '! cut -d= -f2- "$SEC" | grep -qxFf <(cat "$ENVF" "$CODE/frontend/e2e/scripts/env.sh" "$CODE/backend/src/test/resources/config/application.yml" 2>/dev/null | grep -oE "[A-Za-z0-9+/=-]{8,}")'
     t "비밀값 파일을 나만 읽음" '[ "$(stat -f %Lp "$SEC")" = 600 ] && [ "$(stat -f %Lp "$S/accounts.json")" = 600 ]'; t "처음 상태 사본이 온전함" '(cd "$S" && shasum -a 256 -c base.sql.gz.sha256 >/dev/null)'
     VC_BACKEND="http://127.0.0.1:$BE" node "$HERE/accounts.mjs" --check "$S/accounts.json" || bad=1; exit $bad ;;
   down) for p in $BE $CU $AD; do kill_port $p; done; docker inspect $N >/dev/null 2>&1 && docker rm -f -v $N >/dev/null || true; echo "$N 컨테이너와 그 볼륨을 지움. 코드·기록은 $S에 남음" ;;

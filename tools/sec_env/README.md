@@ -2,7 +2,7 @@
 
 조건은 `docs/보안검증_Codex_계획_2026-12-27.md` 7장. 컨테이너 `shop-sec`, DB 3347, 백엔드 8299, 고객 3299, 관리자 5299, 모두 127.0.0.1. **아직 띄워 본 적 없음**(복제와 시작 잠금만 확인, 2026-12-24).
 
-1. `bash sec.sh clone <기준 커밋>`: 새로 복제. 원래 저장소로 푸시할 수 없다. 이력은 이 커밋 하나이고 `docs/pdf`는 풀지 않는다.
+1. `bash sec.sh clone <기준 커밋>`: 새로 복제. 원래 저장소로 푸시할 수 없다. 이력은 이 커밋 하나이고 `docs/pdf`는 정책명세만 푼다.
 2. 1번 세션의 시작 확인을 받고 `~/OnlineStorePortfolio2-data/2026-12-27_security/GO`를 만든 뒤 `bash sec.sh up`: 비밀값 새로 만듦 → 빈 DB에 Flyway → 데모 → 시험 계정 → 처음 상태 사본.
 3. `bash sec.sh front` → `bash sec.sh check`(모두 "맞음"이어야 넘긴다).
 4. 되돌리기: `stop` → `restore` → `start`. 끝나면 `down`(이 컨테이너와 그 볼륨만 지움).
