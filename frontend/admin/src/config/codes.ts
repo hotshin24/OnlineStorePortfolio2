@@ -1043,3 +1043,18 @@ export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO
 export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
 export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
 export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];
+
+// ---------------------------------------------------------------- 배송 사고 (13번, 값은 배송 정의서와 16번의 계약 5장)
+export const ACCIDENT_KIND: CodeList = [["shipment", "출고 박스"], ["pickup", "회수 박스"]];
+export const ACCIDENT_TYPE: CodeList = [["TOTAL_LOSS", "전부 분실"], ["PARTIAL_LOSS", "일부 분실"], ["DAMAGE", "훼손"], ["DELAY", "연착"], ["MISDELIVERY", "오배송"]];
+/** 처리 순서 그대로 */
+export const ACCIDENT_STATUS: CodeList = [
+  ["RECEIVED", "접수"], ["COURIER_NOTIFIED", "택배사 통지"], ["COURIER_ACCEPTED", "접수 확인"], ["COMPENSATION_CLAIMED", "배상 청구"], ["COMPENSATION_DECIDED", "배상 결정"], ["CLOSED", "종결"],
+];
+export const ACCIDENT_DETECTION: CodeList = [["COURIER_NOTICE", "택배사가 알려 줌"], ["CUSTOMER_REPORT", "고객이 알려 줌"], ["RETURN_INSPECTION", "반품 확인 중 발견"], ["INTERNAL_CHECK", "우리가 확인"]];
+export const ACCIDENT_METHOD: CodeList = [["BANK_TRANSFER", "계좌 이체"], ["FREIGHT_OFFSET", "운임에서 뺌"], ["MIXED", "섞어서"]];
+export const ACCIDENT_DECISION: CodeList = [["APPROVED_FULL", "전액 승인"], ["APPROVED_PARTIAL", "일부 승인"], ["REJECTED", "거절"]];
+export const ACCIDENT_CLOSE_REASON: CodeList = [
+  ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
+];
+export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT", "서류 보완"], ["COMPENSATION", "배상"], ["LIABILITY", "책임 소멸"]];

@@ -56,6 +56,8 @@ import { ReviewListPage } from "./pages/reviews/ReviewListPage";
 import { ReviewDetailPage } from "./pages/reviews/ReviewDetailPage";
 import { PickupListPage } from "./pages/pickups/PickupListPage";
 import { PickupDetailPage } from "./pages/pickups/PickupDetailPage";
+import { AccidentListPage } from "./pages/accidents/AccidentListPage";
+import { AccidentDetailPage } from "./pages/accidents/AccidentDetailPage";
 import { StockListPage } from "./pages/stocks/StockListPage";
 import { StockDetailPage } from "./pages/stocks/StockDetailPage";
 import { StockExceptionListPage } from "./pages/stocks/StockExceptionListPage";
@@ -196,6 +198,9 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     // 회수 (22번, IM-1403 A: 출고 메뉴 안의 탭)
     { path: "pickups", element: <PickupListPage /> },
     { path: "pickups/:id", element: <PickupDetailPage /> },
+    // 배송 사고 (13번, IM-1403 A: 출고 메뉴 안의 탭)
+    { path: "delivery-accidents", element: <AccidentListPage /> },
+    { path: "delivery-accidents/:kind/:id", element: <AccidentDetailPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
