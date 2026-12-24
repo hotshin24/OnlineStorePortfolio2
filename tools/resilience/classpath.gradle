@@ -1,0 +1,4 @@
+// build.gradle.kts를 고치지 않고 시험 클래스 경로를 얻는다: gradlew -I classpath.gradle chaosClasspath
+allprojects { afterEvaluate { tasks.register('chaosClasspath') { dependsOn 'testClasses'
+  def cp = sourceSets.test.runtimeClasspath; def out = System.getenv('CHAOS_CP'); def java = javaToolchains.launcherFor(project.java.toolchain)
+  doLast { new File(out).text = cp.asPath; new File(out + '.java').text = java.get().executablePath.asFile.path } } } }
