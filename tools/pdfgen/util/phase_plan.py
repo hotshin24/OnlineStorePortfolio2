@@ -106,7 +106,7 @@ NOTE = ('나머지는 차수 계획표(`tools/pdfgen/util/phase_plan.py`, 차수
         '3차(마케팅·고객 응대), 4차(공급망·정산)다')
 NOTE_HTML = NOTE.replace('`tools/pdfgen/util/phase_plan.py`', '<code>tools/pdfgen/util/phase_plan.py</code>')  # il()을 거치지 않는 HTML 문장용
 POLICY_NOTE = ('1차가 아닌 항은 차수 계획표(차수-1~차수-11, 2026-12-13)에 따라 파란 글자가 2차(쇼핑몰 완성), '
-               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B).')
+               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B). 이 항들은 설계이고, 아직 만들지 않은 기능이다.')
 
 
 def tphase(table, first):
