@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { isApiError } from "./api";
+import { clearAiStorage } from "./aiRun";
 
 /** 이 탭에서 로그인을 마쳤다는 표시 (세션 만료 안내를 보일지 정함) */
 export const SIGNED_IN = "adminSignedIn";
@@ -15,6 +16,7 @@ function onAuthError(e: unknown) {
     // 이 탭에서 로그인한 적이 있을 때만 "만료" 안내 (처음 연 경우는 그냥 로그인 쪽)
     const expired = sessionStorage.getItem(SIGNED_IN) === "1";
     sessionStorage.removeItem(SIGNED_IN);
+    clearAiStorage();   // 다음에 다른 관리자가 이 탭에서 로그인해도 앞 사람의 질문이 이어지지 않게
     location.assign(`/login?${expired ? "reason=expired&" : ""}next=${encodeURIComponent(here)}`);
   }
   else if (e.code === "ADMIN_MFA_REQUIRED" || e.code === "ADMIN_PASSWORD_CHANGE_REQUIRED")

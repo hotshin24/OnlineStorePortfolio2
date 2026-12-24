@@ -52,6 +52,8 @@
 
 지금 처리방침은 "We transfer information outside Korea **only if you give a separate, optional consent.**"라고 적고 있다. AI 항목만 더하면 서로 어긋난다. 어떻게 고칠지는 4장의 질문에 달려 있다.
 
+지금 처리방침에는 확인되지 않은 문장도 하나 있다. "Copies of our databases kept for recovery are deleted after 30 days."(`legal.ts`의 "How we delete your data") 확인된 것은 DB의 변경 기록이 암호화되고 30일 뒤 지워지는 설정까지이고, 백업 파일을 지우는 코드는 저장소에 없다(9번 확인). 고칠 문장: "Encrypted database change logs are deleted after 30 days." 공개된 문장이라 사용자 확인 뒤에 AI 항목과 함께 바꾼다.
+
 ## 3. 근거
 
 **업체 공식 문서 (2026-12-24에 열어 확인)**
@@ -84,11 +86,11 @@
 | 고객이 쓴 전화번호와 카드번호 | 저장하기 전에 거절되어 나가지 않음 |
 | 관리자 도우미의 주문번호 | 나감. 문안과 맞음 |
 | 관리자 도우미의 결제번호 | 시험 자료가 없어 나가는 것을 보지 못함. 코드로만 확인 |
-| 관리자가 질문에 쓴 고객 전화번호 | **나감.** 막을지는 1번이 정하는 중. 막기 전에 문안을 쓰면 아래 문장을 더해야 한다 |
+| 관리자가 질문에 쓴 고객 전화번호 | 잡아 볼 때는 나갔음. 그 뒤 서버에서 거절하기로 정함(사용자 승인 2026-12-24, IM-1030). 실제 DB 시험은 25일 |
 | 사진 | 1024px로 줄고 위치 정보가 지워져 나감 |
 | 실행 번호, 대화 번호, `metadata` | 보내지 않음 |
 
-막지 않을 때 "Our staff also use AI tools" 문단 끝에 더할 문장: "If our staff type a customer's details into these tools, those details are sent as well." 이때는 "We do not add your name, contact details…"가 우리가 붙이는 것만 가리킨다는 뜻이 분명해야 한다.
+전화번호는 막지만 관리자가 질문에 적은 이름이나 주소는 모양으로 가려낼 수 없어 나갈 수 있다. 그래서 "Our staff also use AI tools" 문단 끝에 더할지 정해야 한다: "If our staff type a customer's name or address into these tools, it is sent as well."
 
 **확인되지 않아 적지 않은 것**
 - 처리하는 나라의 정확한 이름. 업체는 지역까지만 밝힌다. 나라를 "United States" 하나로 적으려면 `inference_geo: "us"`를 켜야 한다(지금 코드는 주지 않음).
