@@ -235,7 +235,7 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
 <h1>1차 백엔드 완료 점검표</h1>
 <div class="meta">조 판정 {DAY} · 배치와 테이블은 저장소 {HEAD}에서 다시 셈 · 대상: Spring Boot 백엔드(backend/), Flyway V1~V{max(vf)}(db/migration), 1차 정책명세 15개 · 생성기 tools/pdfgen/checklist/backend.py</div>
 <div class="box"><b>판정</b>: 점검 항목 {total}개(정책명세 조 {len(rows)}, 배치 작업 {len(jobs)}, 테이블 {len(tabrows)}) 중 {done}개 완료.
-1차 배치 작업 {len(jobs)}개 중 {jobs_ok}개에 코드가 있고, 테이블 {len(tabrows)}개(1차 {len(tabrows) - nai}, AI {nai})는 모두 DDL에 있으며 그중 {tabs_ok}개는 코드나 시드·손 SQL로 행이 들어간다.
+1차 배치 작업 {len(jobs)}개 중 {jobs_ok}개에 코드가 있고, 테이블 {len(tabrows)}개(1차 {len(tabrows) - nai}, AI {nai})는 모두 DDL에 있으며 그중 {tabs_ok}개는 코드나 시드·손 SQL로 행이 들어가거나, 만들어만 두고 2차부터 쓴다.
 남은 일은 정책명세 조 {len(left)}개(빠짐 {c.get("빠짐", 0)}, 일부 {c.get("일부", 0)}, 미룸 {c.get("미룸", 0)}, 차수 확인 {c.get("차수 확인", 0)})다.
 미룸은 1차·2차 중 어디에 둘지, 차수 확인은 설계 표시를 고칠지 사용자가 정한다. 1차 백엔드를 어디서 닫을지는 사용자가 정한다.</div>
 <div class="box"><b>판정 기준</b>: ① 1차 정책명세 항(정책명세에서 초록 글자, 공통코드는 차수 표시가 없어 전부 {sum(len(r[3]) for r in rows)}항)을 조 단위로 묶어, 조마다 구현 기록(CLAUDE.md 구현 단계 줄, 결정 원문)과 대조
