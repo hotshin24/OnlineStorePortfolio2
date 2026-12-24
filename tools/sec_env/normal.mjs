@@ -1,7 +1,7 @@
 // 정상 업무 기준: 결함이 아닌 동작을 요청과 응답으로 적고 실제로 그런지 본다. 검증자는 여기와 다른 것을 결함 후보로 본다
 // 사용: VC_BACKEND=http://127.0.0.1:8299 node normal.mjs [결과.json]   |  node normal.mjs --doc (표만)   데모 관리자와 새로 만든 회원 2명을 쓰므로 시험 환경에만. 주문 2건이 남는다
 import fs from "node:fs"; import { randomBytes, randomUUID } from "node:crypto"; import { Session, admin, member, sku, order, BACKEND } from "../ai_vc/api.mjs";
-const CHECKED = "아직 실제로 돌려 확인하지 않음 (2026-12-24)"; const DOC = process.argv[2] === "--doc", R = { "X-Access-Reason": "ORDER_DELIVERY" }, K = () => ({ "Idempotency-Key": randomUUID() });
+const CHECKED = "2026-12-24 22:00, 격리 DB shop-vc, 커밋 3ea96a6e에서 27개 모두 이대로임. 보안 검증용 shop-sec에서는 아직 돌리지 않음"; const DOC = process.argv[2] === "--doc", R = { "X-Access-Reason": "ORDER_DELIVERY" }, K = () => ({ "Idempotency-Key": randomUUID() });
 if (!DOC && !/:(8299|8289)$/.test(BACKEND)) throw new Error("시험 환경(8299, 8289)이 아님");
 // [묶음, 누가, 무엇을, 기대 상태, 기대 코드, 근거, 실행(c) → 응답]. 받아들이는 값이 둘이면 배열
 const JEJU = { postalCode: "63309", roadAddr: "제주 제주시 첨단로 242", lotNumberAddr: "제주 제주시 영평동 2181", legalDongCd: "5011013700" };
