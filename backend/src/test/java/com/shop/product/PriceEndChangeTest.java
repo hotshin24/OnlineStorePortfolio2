@@ -254,6 +254,23 @@ class PriceEndChangeTest {
     }
 
     @Test
+    @DisplayName("다른 요청으로 연장한 특가를 새 판매가가 끝내면 연장 복귀 예약도 함께 철회된다 (STB-80)")
+    void newPriceSupersedesExtendedRestore() {
+        long special = create(MD, "특가", sale(3, null, 55_200, D8, D10)).priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        Created ext = createEnd(MD, "연장", null, end(special, D12.plusDays(5), "STOCK_CLEARANCE"));
+        long back = ext.priceHistIds().getFirst();
+        long next = create(MD, "새 가격", sale(3, null, 62_100, D12, null)).priceHistIds().getFirst();
+        for (LocalDateTime t : List.of(D12, D12.plusDays(5))) {
+            clock.set(t.plusMinutes(1));
+            batch.applyPrices();
+            assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).as(t.toString()).isEqualTo(62_100);
+        }
+        assertThat(hist(back)).containsEntry("PRICE_REVOCATION_REASON_CD", "SUPERSEDED").containsEntry("SUPERSEDED_BY_PRICE_HIST_ID", next);
+    }
+
+    @Test
     @DisplayName("연장 구간이 다른 컬러 특가 예약과 겹치면 409, 기존 철회는 400, 모두 제외면 400, 겹치지 않는 시각까지는 반영 (PC-186 A, IM-161 A)")
     void overlap() {
         long a = create(MD, "A", sale(3, 4L, 55_200, D8, D10)).priceHistIds().getFirst();

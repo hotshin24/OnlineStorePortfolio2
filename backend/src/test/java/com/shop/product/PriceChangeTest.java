@@ -204,6 +204,60 @@ class PriceChangeTest {
         assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).isEqualTo(69_000);
     }
 
+    /** t 1분 뒤에 배치를 돌린 뒤의 파자마 3 판매가 */
+    private long priceAt(LocalDateTime t) {
+        clock.set(t.plusMinutes(1));
+        batch.applyPrices();
+        return l(style(3).get("CURRENT_SALE_PRICE_AMT"));
+    }
+
+    @Test
+    @DisplayName("진행 중인 특가 위에 새 판매가를 걸면 옛 특가의 복귀 예약이 새 가격을 덮지 않는다 (STB-80): 종료 없는 새 가격, 정가를 낮추는 요청도 막지 않음")
+    void newPriceKeepsAfterOldSpecialEnd() {
+        Created a = create(MD, "특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
+        long back = a.priceHistIds().get(1);
+        assertThat(priceAt(D8)).isEqualTo(55_200);
+        Created b = create(MD, "새 가격", sale(3, null, 62_100, D10, null));
+        assertThat(hist(back).get("REVOKED_AT")).as("새 가격이 시작하기 전에는 그대로").isNull();
+        // 12-20 뒤의 판매가는 62,100원이므로 정가를 65,000원으로 내려도 판매가가 정가보다 높아지지 않는다
+        Created list = create(MD, "정가 인하", new Line("LIST_PRICE", 3L, null, null, won(65_000), D12.plusDays(10), null, "MARKDOWN"));
+        as(MD, () -> prices.withdrawRequest(MD, list.requestNo(), "INPUT_ERROR", null));
+
+        assertThat(priceAt(D10)).isEqualTo(62_100);
+        assertThat(hist(back)).containsEntry("PRICE_REVOCATION_REASON_CD", "SUPERSEDED").containsEntry("REVOKED_BY_ADMIN_USER_ID", MD)
+                .containsEntry("SUPERSEDED_BY_PRICE_HIST_ID", b.priceHistIds().getFirst());
+        assertThat(priceAt(D12.plusDays(8))).as("옛 특가의 종료일이 지나도 새 가격").isEqualTo(62_100);
+        assertThat(hist(b.priceHistIds().getFirst()).get("ENDED_AT")).isNull();
+    }
+
+    @Test
+    @DisplayName("더 늦게 끝나는 새 특가는 자기 종료일까지, 새 가격이 철회되면 옛 특가의 복귀 예약이 그대로 산다, 배치가 밀려 함께 처리해도 같다 (STB-80)")
+    void longerSpecialAndWithdrawnAndLateBatch() {
+        Created a = create(MD, "특가", sale(3, null, 55_200, D8, D12));
+        assertThat(priceAt(D8)).isEqualTo(55_200);
+        Created gone = create(MD, "철회할 새 가격", sale(3, null, 60_000, D10, null));
+        as(MD, () -> prices.withdrawRequest(MD, gone.requestNo(), "INPUT_ERROR", null));
+        create(MD, "더 긴 특가", sale(3, null, 62_100, D10, D12.plusDays(5)));
+        // 배치가 멈췄다가 옛 특가의 종료 뒤에 한 번에 돈다
+        assertThat(priceAt(D12.plusDays(1))).isEqualTo(62_100);
+        assertThat(hist(a.priceHistIds().get(1))).containsEntry("PRICE_REVOCATION_REASON_CD", "SUPERSEDED");
+        assertThat(priceAt(D12.plusDays(5))).as("새 특가가 끝나면 원래 판매가").isEqualTo(69_000);
+    }
+
+    @Test
+    @DisplayName("새 가격이 철회되면 옛 특가는 제날짜에 원래 가격으로 돌아온다, 긴 특가 안의 짧은 특가는 긴 특가 가격을 거쳐 원래 가격으로 돌아온다 (STB-80)")
+    void nestedSpecialStillReturns() {
+        Created a = create(MD, "긴 특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
+        assertThat(priceAt(D8)).isEqualTo(55_200);
+        Created gone = create(MD, "철회할 새 가격", sale(3, null, 60_000, D10, null));
+        as(MD, () -> prices.withdrawRequest(MD, gone.requestNo(), "INPUT_ERROR", null));
+        create(MD, "짧은 특가", sale(3, null, 48_300, D10, D12));
+        assertThat(priceAt(D10)).isEqualTo(48_300);
+        assertThat(priceAt(D12)).as("짧은 특가가 끝나면 아직 진행 중인 긴 특가 가격").isEqualTo(55_200);
+        assertThat(hist(a.priceHistIds().get(1)).get("REVOKED_AT")).isNull();
+        assertThat(priceAt(D12.plusDays(8))).as("긴 특가의 종료일에 원래 판매가").isEqualTo(69_000);
+    }
+
     @Test
     @DisplayName("한도 초과는 결재 대기, 자기 결재 403, 승인 뒤에만 반영 · 정가 인상도 걸친 판매가 할인율로 결재 (PC-268 A)")
     void approvalFlow() {
