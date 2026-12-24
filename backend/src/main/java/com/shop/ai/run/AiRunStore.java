@@ -339,9 +339,7 @@ class AiRunStore {
 
     boolean permitted(AiSubject.Admin a, String permission) { return authz.permissions(a.adminUserId()).contains(permission); }
 
-    private void closeOpenCalls(long runId, LocalDateTime at) { closeOpenCalls(mapper, runId, at); }
-
-    static void closeOpenCalls(AiMapper mapper, long runId, LocalDateTime at) {
+    private void closeOpenCalls(long runId, LocalDateTime at) {
         ModelCall m = new ModelCall();
         m.aiRunId = runId;
         m.respondedAt = at;
