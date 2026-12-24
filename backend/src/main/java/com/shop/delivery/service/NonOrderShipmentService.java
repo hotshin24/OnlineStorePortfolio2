@@ -54,9 +54,11 @@ public class NonOrderShipmentService {
     private final BusinessCalendar calendar;
     private final FieldCipher cipher;
     private final Clock clock;
+    private final DeliveryAreas areas;
 
     public NonOrderShipmentService(DeliveryMapper mapper, DeliveryHistory history, StockCommitmentService commitments, ProductOrderService products,
-                                   DeliveryPolicy policy, BusinessCalendar calendar, FieldCipher cipher, Clock clock) {
+                                   DeliveryPolicy policy, BusinessCalendar calendar, FieldCipher cipher, Clock clock, DeliveryAreas areas) {
+        this.areas = areas;
         this.mapper = mapper;
         this.history = history;
         this.commitments = commitments;
@@ -100,7 +102,9 @@ public class NonOrderShipmentService {
         r.nonOrderTypeCd = in.typeCd();
         r.nonOrderReasonCn = desc;
         r.memberId = memberId;
-        r.nonOrderRecipientJsonEnc = clean(in.recipient()).encrypt(cipher);
+        NonOrderRecipient to = clean(in.recipient());
+        areas.requireDeliverable(to.postalCode(), to.roadAddr(), to.lotNumberAddr(), null);   // 구현 IM-993
+        r.nonOrderRecipientJsonEnc = to.encrypt(cipher);
         r.shipmentRequestStatusCd = "READY";
         r.requestedAt = now;
         r.statusChangedAt = now;

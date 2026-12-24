@@ -29,6 +29,6 @@ public record NonOrderRecipient(String recipientNm, String mobilePhone, String p
         s.detailAddressEnc = cipher.encrypt(detailAddress);
         s.deliveryPlaceCd = deliveryPlaceCd;
         s.deliveryRequestEnc = deliveryRequest == null ? null : cipher.encrypt(deliveryRequest);
-        s.remoteAreaCd = "NONE";
+        s.remoteAreaCd = "NONE";   // 등록할 때 도서산간을 거절한다 (구현 IM-993)
     }
 }

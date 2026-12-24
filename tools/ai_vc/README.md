@@ -39,8 +39,8 @@
 - `python3 chain.py judge <흐름.json>`: 서비스 둘 이상이 이어지는 흐름의 공통 판정 10가지. 서비스가 무엇을 하는지는 정하지 않는다. 승인된 서비스부터 흐름 자료를 만든다.
 - 서비스가 승인되면: ① `approved.tsv`에 결정 번호 ② 그 서비스의 질문과 정답(`cases*.py`)과 완료 기준을 검토서에 맞춤 ③ `fill.py --run` ④ `chain.py`의 해당 흐름 ⑤ `talk.py`.
 
-## 상품 찾기 평가 질문 (AI-103~AI-107)
-`finder.py`: 새 공개 12개와 저장소 밖 비공개 10개. `truth [--hidden]` → `grade <답.jsonl> [--hidden]`. 비공개 파일은 `finder.py hash`로 바뀌지 않았는지 먼저 본다. **7번에게 내용을 보이지 않는다.** 시험 결과를 전할 때도 비공개 질문은 번호와 틀린 종류만 적는다.
+## 상품 찾기 평가 질문 (AI-103~AI-112)
+`finder.py`: 새 공개 12개와 저장소 밖 비공개 10개. `truth [--hidden]` → `grade <답.jsonl> [--hidden]`. 비공개 파일은 `finder.py hash`로 바뀌지 않았는지 먼저 본다. **7번에게 내용을 보이지 않는다.** 대화 흐름과 단추는 `finder_flow.py`, 이름을 가린 추천 비교는 `blind.py`(질문은 비공개). 시험 결과를 전할 때도 비공개 질문은 번호와 틀린 종류만 적는다.
 
 ## 음성 쇼핑·주문 도우미
 대본과 시험 목록은 `docs/AI음성쇼핑_시험대본.md`(`python3 voice.py doc`이 만듦). 정답은 `node voice_truth.mjs <truth.json>`, 판정은 `python3 voice.py count|expect0|expect1`(DB의 행 수). 화면 연결 전이라 아직 돌리지 않았다.

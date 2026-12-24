@@ -36,6 +36,7 @@ def outfit(o, want, skus):
     if tot > want['max'] or want.get('strict') and tot == want['max']: bad.append(f"[도구 값] 예산을 넘음 {tot} / {want['max']}")
     for n in want['need']:
         if n not in got: bad.append(f'[문장] 빠진 종류 {n}')
+    if want.get('only') and (more := sorted(set(got) - set(want['need']))): bad.append(f'[문장] 달라고 하지 않은 종류를 더함 {more}')
     return bad
 def expect(b, d, v, today):
     """할인 d%, 주문 변화 v%. 매출 = 28일 판매 금액 × (1+v) × (1-d). 할인 비용 = 늘어난 주문을 할인 없이 팔았을 때와의 차이. 소진일 = 재고 ÷ 하루 판매"""
@@ -137,6 +138,7 @@ def photos(out):
 def test():
     import fill_lib; assert fill_lib.check([(c['id'], c['sql']) for c in NEW if c['sql']] + [('SKU', SKU)]) == 0; T = datetime.date(2026, 12, 27)
     need = dict(max=300, need=('TOP', 'SHOES'), gender='FEMALE'); S = [dict(SKU_ID='1', STYLE_NO='A', GENDER='FEMALE', TOP_CAT='TOP', PRICE='100', QTY='3', ON_SALE='1'), dict(SKU_ID='2', STYLE_NO='B', GENDER='UNISEX', TOP_CAT='SHOES', PRICE='200', QTY='1', ON_SALE='1')]; O = lambda t=300, p=200: dict(items=[(1, 100), (2, p)], total=t)
+    z = [dict(S[0]), dict(S[1])]; k = tuple(x['TOP_CAT'] for x in z); assert outfit(O(), dict(need, need=k, only=1), S) == [] and any('더함' in x for x in outfit(O(), dict(need, need=k[:1], only=1), S))
     assert outfit(O(), need, S) == []; assert outfit(O(299), need, S) and outfit(O(300, 199), need, S) and outfit(O(), dict(need, strict=1), S) and outfit(O(), dict(need, max=299), S) and outfit(O(), dict(need, need=('BAG',)), S) and outfit(O(), dict(need, gender='MALE'), S) and outfit(O(), need, [S[0], dict(S[1], QTY='0')]) and outfit(O(), need, [S[0], dict(S[1], ON_SALE='0')]) and outfit(O(), need, S[:1]) and outfit(None, need, S) and outfit(dict(items=[(1, 100)] * 2, total=200), dict(need, need=()), S)
     b = dict(ORDER_AMT='1000000', ORDER_QTY='28', STOCK_QTY='130'); e = expect(b, 20, 30, T); assert round(e['sales']) == 1040000 and round(e['cost']) == 260000 and e['out'] == datetime.date(2027, 4, 6); assert round(expect(b, 20, 25, T)['sales']) == 1000000; assert round(expect(b, 10, 0, T)['sales']) == 900000; assert expect(dict(b, ORDER_QTY='0'), 10, 0, T)['out'] is None
     g = dict(orders=36.4, sales=1040000, cost=260000, out='2027-04-06', base_sales=1000000, base_qty=28); assert sim(g, b, '114-1', T) == []

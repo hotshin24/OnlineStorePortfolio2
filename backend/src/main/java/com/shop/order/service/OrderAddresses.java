@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets;
 /**
  * 주문 배송지 칸 채우기. 주문 생성(구현 IM-47 A)과 관리자 배송지 변경(구현 IM-406 A)이 같은 규칙을 쓴다:
  * 수령인·주소·수령 장소·공동현관·요청 문구 전부를 덮어쓰고, 휴대폰 해시와 정규화 주소 해시를 지금 키 버전으로 다시 계산한다.
- * 도서산간은 1차 판정 전이라 NONE (OC-103 A의 [APP] 규칙: NULL 아님).
+ * 도서산간은 부르는 쪽이 DeliveryAreas로 먼저 거절하므로 NONE (1차-9 B, 구현 IM-993. OC-103 A의 [APP] 규칙: NULL 아님).
  */
 final class OrderAddresses {
 

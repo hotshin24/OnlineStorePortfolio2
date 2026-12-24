@@ -578,7 +578,7 @@ class PaymentBatchTest {
                     rs.next();
                     if (rs.getInt(1) > 0) return true;
                 }
-                Thread.sleep(50);
+                Thread.sleep(150);   // INNODB_TRX는 0.1초 안에 다시 읽으면 예전 값을 돌려주고, 자주 읽는 동안은 갱신되지 않는다
             }
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -621,5 +621,21 @@ class PaymentBatchTest {
         assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST h JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = h.ORDER_ITEM_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ? AND h.STATUS_CHANGE_REASON_CD = 'PAYMENT_TIMEOUT'", Integer.class, orderNo)).isZero();
+    }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 막기 전에 제주로 만든 미결제 주문은 결제를 시작할 수 없고, 결제 기한이 지나면 만료 배치가 주문을 만료하고 재고를 처음 수량으로 되돌린다")
+    void remoteAreaOrderExpires() {
+        String avail = "SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK WHERE SKU_ID = 1";
+        long before = jdbc.queryForObject(avail, Long.class);
+        String no = newOrder();
+        assertThat(jdbc.queryForObject(avail, Long.class)).isEqualTo(before - 1);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL d JOIN ORD_ORDER o ON o.ORDER_ID = d.ORDER_ID SET d.POSTAL_CODE_VAL = '63309', d.ROAD_ADDR = '제주특별자치도 제주시 첨단로 242' WHERE o.ORDER_NO = ?", no);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> startCard(no)).hasMessageContaining("도서산간");
+        assertThat(orderStatus(no)).isEqualTo("PAYMENT_PENDING");
+        overdue(no);
+        batch.expireOverdueOrders();
+        assertThat(orderStatus(no)).isEqualTo("PAYMENT_EXPIRED");
+        assertThat(jdbc.queryForObject(avail, Long.class)).isEqualTo(before);
     }
 }

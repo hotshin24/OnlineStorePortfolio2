@@ -1304,4 +1304,18 @@ class CustomerCancelReturnTest {
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
         }
     }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 결제한 주문의 배송지를 제주로 바꾸면 409이고 주소가 그대로다. 막기 전에 제주로 결제된 주문은 출고되고, 서울로 바꿀 수도 있다")
+    void remoteAreaAddress() {
+        Paid p = paid(1);
+        var jeju = new OrderCreateRequest.Address("이수령", "010-9876-5432", "63309", "제주특별자치도 제주시 첨단로 242", null, "2층", "DOOR", null, null, null, "5011010100");
+        String before = jdbc.queryForObject("SELECT POSTAL_CODE_VAL FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", String.class, p.orderId());
+        assertThatThrownBy(() -> asWorker(() -> holds.changeAddress(p.orderNo(), jeju, null, PHONE_ORDERER, orderVer(p.orderId()))))
+                .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_NOT_SUPPORTED));
+        assertThat(jdbc.queryForObject("SELECT POSTAL_CODE_VAL FROM ORD_ORDER_DETAIL WHERE ORDER_ID = ?", String.class, p.orderId())).isEqualTo(before);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET POSTAL_CODE_VAL = '63309', ROAD_ADDR = '제주특별자치도 제주시 첨단로 242' WHERE ORDER_ID = ?", p.orderId());
+        long w = ship(p, 1, NOW);
+        assertThat(jdbc.queryForObject("SELECT s.POSTAL_CODE_VAL FROM DLV_SHIPMENT_WAYBILL w JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = w.SHIPMENT_ID WHERE w.SHIPMENT_WAYBILL_ID = ?", String.class, w)).isEqualTo("63309");
+    }
 }

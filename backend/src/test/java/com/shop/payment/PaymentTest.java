@@ -631,4 +631,17 @@ class PaymentTest {
     private static String code(Throwable e) {
         return e instanceof BusinessException bx ? bx.code().name() : e.getClass().getSimpleName();
     }
+
+    @Test
+    @DisplayName("도서산간 (IM-993): 막기 전에 제주로 만든 결제 대기 주문은 결제를 시작할 수 없고 결제 행이 생기지 않는다. 이미 시작한 결제를 같은 키로 다시 물으면 그대로 돌려준다")
+    void remoteArea() throws Exception {
+        String started = newOrder(), jeju = newOrder(), k = key();
+        assertThat(start(started, k, "CARD", null).getResponse().getStatus()).isEqualTo(201);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET POSTAL_CODE_VAL = '63309' WHERE ORDER_ID IN (SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO IN (?, ?))", started, jeju);
+        MvcResult r = start(jeju, key(), "CARD", null);
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat((String) read(r, "$.code")).isEqualTo("DELIVERY_AREA_NOT_SUPPORTED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID WHERE o.ORDER_NO = ?", Integer.class, jeju)).isZero();
+        assertThat(start(started, k, "CARD", null).getResponse().getStatus()).isEqualTo(200);
+    }
 }
