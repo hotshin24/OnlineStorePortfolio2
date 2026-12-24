@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("testdata")
 @Import(TestcontainersConfiguration.class)
-@TestPropertySource(properties = "shop.admin.cookie-secure=false")
+@TestPropertySource(properties = {"shop.admin.cookie-secure=false", "spring.servlet.multipart.max-file-size=100KB", "spring.servlet.multipart.max-request-size=200KB"})
 class AdminHttpTest {
 
     static final String PW = "Shop!Pass2026";
@@ -113,6 +113,44 @@ class AdminHttpTest {
             assertThat(jdbc.queryForObject("SELECT ACCESS_IP FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ? ORDER BY PII_ACCESS_LOG_ID DESC LIMIT 1", String.class, maxLog))
                     .as(String.valueOf(c[0])).isEqualTo(c[1]);
         }
+    }
+
+    @Test
+    @DisplayName("파일 올리기 (STB-88): 파일을 받지 않는 주소는 415, CSRF 머리글이 없으면 403, 한도를 넘으면 413, 한도 안이면 본문을 읽음. 오류 로그는 남지 않음")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void uploads(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
+        assertThat(upload("/auth/login", null, null, 300_000)).startsWith("415 ").contains("UNSUPPORTED_MEDIA_TYPE");
+        assertThat(upload("/no-such", null, null, 300_000)).startsWith("401 ");
+
+        HttpClient http = HttpClient.newHttpClient();
+        String base = "http://127.0.0.1:" + port + "/api/admin";
+        HttpResponse<String> login = http.send(HttpRequest.newBuilder(URI.create(base + "/auth/login")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"loginId\": \"wh.ich\", \"password\": \"" + PW + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        String session = value(login.headers().allValues("Set-Cookie"), "SHOP_ADMIN_SESSION"), csrf = value(login.headers().allValues("Set-Cookie"), "SHOP_ADMIN_CSRF");
+        String cookie = "SHOP_ADMIN_SESSION=" + session + "; SHOP_ADMIN_CSRF=" + csrf;
+        String shown = http.send(HttpRequest.newBuilder(URI.create(base + "/auth/mfa/demo-code")).header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString()).body();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{6}").matcher(shown);
+        assertThat(m.find()).as(shown).isTrue();
+        HttpResponse<String> mfa = http.send(HttpRequest.newBuilder(URI.create(base + "/auth/mfa")).header("Cookie", cookie).header("X-CSRF-Token", csrf)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"code\": \"" + m.group() + "\"}")).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(mfa.statusCode()).as(mfa.body()).isLessThan(300);
+
+        String path = "/opening-stocks/excel/check";
+        assertThat(upload(path, cookie, null, 300_000)).startsWith("403 ").contains("CSRF_INVALID");
+        assertThat(upload(path, cookie, csrf, 300_000)).startsWith("413 ").contains("CONTENT_TOO_LARGE");
+        assertThat(upload(path, cookie, csrf, 1_000)).startsWith("400 ").contains("EXCEL_FILE_INVALID");   // 엑셀이 아닌 파일: 본문을 읽고 업무 검사까지 감
+        assertThat(out.getAll()).doesNotContain("처리하지 못한 오류");
+    }
+
+    /** 파일 한 개를 multipart로 보낸 응답 "상태 본문" */
+    private String upload(String path, String cookie, String csrf, int size) throws Exception {
+        String head = "--b0\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.xlsx\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/admin" + path)).header("Content-Type", "multipart/form-data; boundary=b0")
+                .POST(HttpRequest.BodyPublishers.ofString(head + "x".repeat(size) + "\r\n--b0--\r\n"));
+        if (cookie != null) b.header("Cookie", cookie);
+        if (csrf != null) b.header("X-CSRF-Token", csrf);
+        HttpResponse<String> r = HttpClient.newHttpClient().send(b.build(), HttpResponse.BodyHandlers.ofString());
+        return r.statusCode() + " " + r.body();
     }
 
     private static String value(List<String> cookies, String name) {

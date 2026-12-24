@@ -90,6 +90,25 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "필수 값이 없습니다: " + name);
     }
 
+    /** 올린 파일이 한도를 넘음: 413 (전에는 처리하지 못한 오류 500, STB-88) */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ProblemDetail tooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return problem(ErrorCode.CONTENT_TOO_LARGE, "올린 파일이 받을 수 있는 크기를 넘습니다.");
+    }
+
+    /** 올린 본문을 풀 수 없음(중간에 끊김, 잘못된 모양): 400 (STB-88) */
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    public ProblemDetail badMultipart(org.springframework.web.multipart.MultipartException e) {
+        return problem(ErrorCode.INVALID_REQUEST, "올린 파일을 읽을 수 없습니다.");
+    }
+
+    /** 이 주소가 받지 않는 본문 형식: 415와 Accept 머리글 (전에는 처리하지 못한 오류 500, STB-88) */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public org.springframework.http.ResponseEntity<ProblemDetail> unsupportedType(org.springframework.web.HttpMediaTypeNotSupportedException e) {
+        return org.springframework.http.ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).headers(e.getHeaders())
+                .body(problem(ErrorCode.UNSUPPORTED_MEDIA_TYPE, "이 주소가 받지 않는 본문 형식입니다."));
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ProblemDetail notFound(NoResourceFoundException e) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "없는 주소입니다.");
