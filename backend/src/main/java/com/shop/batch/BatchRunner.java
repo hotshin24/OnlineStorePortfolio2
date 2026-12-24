@@ -324,13 +324,15 @@ public class BatchRunner {
                         failed.add(f);
                     }
                 }
-                if (!run.lastProgressAt.plus(PROGRESS_EVERY).isAfter(now())) progress();
+                if (checkUntil != null || !run.lastProgressAt.plus(PROGRESS_EVERY).isAfter(now())) progress();
             }
             progress();
         }
 
-        private void progress() {
+        /** 진행 일시와 건수를 적는다. 검증은 그때까지의 결과도 함께 적는다 */
+        void progress() {
             run.lastProgressAt = now();
+            if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
             Integer n = tx.execute(s -> mapper.updateProgress(run));
             aborted = n == null || n == 0;   // 감시가 이미 중단으로 적었다
         }

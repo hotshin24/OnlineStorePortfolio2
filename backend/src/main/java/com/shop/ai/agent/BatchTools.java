@@ -113,7 +113,7 @@ public class BatchTools {
             JsonNode result = r.resultSummaryJson == null ? JSON.createObjectNode() : JSON.readTree(r.resultSummaryJson);
             Set<String> ran = new HashSet<>();
             for (JsonNode n : result.path("checks")) {
-                ran.add(n.path("rule").asString());
+                if (!"UNVERIFIED".equals(n.path("status").asString(""))) ran.add(n.path("rule").asString());   // 보지 못한 규칙은 돌지 않은 것으로 센다
                 if (n.path("violations").asLong() > 0) rules.add(found(n.path("rule").asString(), n.path("violations").asLong()));
             }
             // 재고 대사의 차이와 감시 신호는 checks에 없다. 빼면 차이를 찾은 실행을 위반 없음으로 설명하게 된다 (STB-58, IM-1091)
@@ -138,7 +138,7 @@ public class BatchTools {
             if ("RUNNING".equals(r.batchRunStatusCd)) notes.add("아직 도는 중이라 끝난 결과가 아니다.");
             if (ran.isEmpty() && expected.isEmpty() && result.path("recons").isEmpty()) notes.add("규칙을 검사하는 작업이 아니거나 검사 결과가 남지 않았다.");
             else notes.add("rows에는 위반이 있는 규칙" + (result.has("recons") ? "과 재고 대사의 차이, 새 감시 신호" : "") + "만 있다.");
-            if (notRun > 0) notes.add("규칙 " + expected.size() + "개 가운데 " + notRun + "개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.");
+            if (notRun > 0) notes.add("규칙 " + expected.size() + "개 가운데 " + notRun + "개는 이 실행에서 확인하지 못했다. 통과한 것이 아니다.");
             if (compared > 0) notes.add("재고 대사 " + compared + "종을 비교해 차이 " + differences + "건, 그 가운데 새로 찾은 것 " + news + "건.");
             if (failed > 0) notes.add("재고 대사 " + failed + "종은 실패해 비교하지 못했다.");
             long reconNotRun = InventoryReconService.JOB.equals(r.jobCd) ? RECON_TYPES.stream().filter(x -> !reconTypes.contains(x)).count() : 0;

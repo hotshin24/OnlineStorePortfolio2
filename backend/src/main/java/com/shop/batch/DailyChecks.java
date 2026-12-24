@@ -26,6 +26,8 @@ import java.util.function.ToLongFunction;
 public class DailyChecks {
 
     public static final int SAMPLE_MAX = 20;
+    /** 규칙 하나의 결과 */
+    public static final String PASSED = "PASSED", VIOLATED = "VIOLATED", UNVERIFIED = "UNVERIFIED";
     private static final Logger log = LoggerFactory.getLogger(DailyChecks.class);
 
     /** 위반이 있는 규칙을 처리하는 도메인 쪽 동작 (표시 등). 돌려준 수는 결과 요약 marked에 */
@@ -43,31 +45,46 @@ public class DailyChecks {
         this.tx = new TransactionTemplate(tm);
     }
 
-    /** 규칙 전부를 대조하고 위반 알림까지. 위반 규칙 수를 돌려준다 */
+    /**
+     * 규칙 전부를 대조하고 위반 알림까지. 위반 규칙 수를 돌려준다.
+     * 결과 요약 checks에는 규칙이 모두 있고 상태가 셋이다: PASSED 끝까지 보고 0건, VIOLATED 위반 있음, UNVERIFIED 보지 못함(오류, 중단, 차례가 오지 않음).
+     * 처음에 모두 UNVERIFIED로 적어 두고 끝낸 규칙만 바꾼다. 앱이 갑자기 꺼져도 보지 못한 규칙이 통과로 보이지 않고, 앞에서 찾은 위반은 남는다 (STB-56)
+     */
     public int run(BatchContext ctx, String jobCd, String label, List<String> rules, ToLongFunction<String> count,
                    BiFunction<String, Integer, List<String>> sample, OnViolation onViolation) {
+        Map<String, Map<String, Object>> items = new LinkedHashMap<>();
+        for (String rule : rules) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("rule", rule);
+            item.put("status", UNVERIFIED);
+            items.put(rule, item);
+            ctx.note("checks", item);
+        }
+        ctx.progress();
         Map<String, Long> violated = new LinkedHashMap<>();
         try {
             ctx.each(rules, r -> "RULE:" + r, rule -> {
-                long n = count.applyAsLong(rule);
-                Map<String, Object> item = new LinkedHashMap<>();
-                item.put("rule", rule);
-                item.put("violations", n);
-                if (n > 0) {
+                Map<String, Object> item = items.get(rule);
+                try {
+                    long n = count.applyAsLong(rule);
+                    item.put("violations", n);
+                    item.put("status", n > 0 ? VIOLATED : PASSED);
+                    if (n == 0) return Outcome.SUCCESS;
+                    violated.put(rule, n);   // 표본이나 표시가 실패해도 찾은 위반은 남긴다
+                    ctx.count("rules_violated");
                     List<String> rows = sample.apply(rule, SAMPLE_MAX);
                     item.put("rows", rows);
-                    if (onViolation != null) {
-                        int marked = onViolation.apply(rule);
-                        if (marked > 0) item.put("marked", marked);
-                    }
                     log.warn("{} 위반 {} {}건: {}", label, rule, n, rows);
-                    ctx.count("rules_violated");
-                    violated.put(rule, n);
+                    int marked = onViolation == null ? 0 : onViolation.apply(rule);
+                    if (marked > 0) item.put("marked", marked);
+                    return Outcome.SUCCESS;
+                } catch (RuntimeException e) {
+                    item.put("error", e.getClass().getSimpleName());
+                    throw e;
                 }
-                ctx.note("checks", item);
-                return Outcome.SUCCESS;
             });
         } finally {   // 도중에 멈춰도 이미 찾은 위반은 알린다
+            items.values().stream().filter(i -> UNVERIFIED.equals(i.get("status"))).forEach(i -> ctx.count("rules_unverified"));
             if (!violated.isEmpty()) alert(ctx, jobCd, violated);
         }
         return violated.size();
