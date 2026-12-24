@@ -245,6 +245,28 @@ class SanctionServiceTest {
     }
 
     @Test
+    @DisplayName("동시성: 탈퇴 철회와 전체 정지 승인이 겹쳐도 마지막 상태는 정지다 (10번)")
+    void revokeWithdrawalRace() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 10; i++) {
+                clean();
+                jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY,"
+                        + " WITHDRAWAL_TYPE_CD = 'SELF' WHERE MEMBER_ID = ?", MEMBER);
+                Result r = ask("ACCOUNT_SUSPENSION", null, null);
+                CyclicBarrier gate = new CyclicBarrier(2);
+                Future<?> a = pool.submit(() -> { gate.await(); accounts.revokeWithdrawal(MEMBER); return null; });
+                Future<?> b = pool.submit(() -> { gate.await(); return as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER)); });
+                a.get();
+                b.get();
+                assertThat(memberStatus()).isEqualTo("SUSPENDED");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     @DisplayName("근거는 그 회원의 주문이나 결제여야 한다")
     void evidence() {
         long mine = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE MEMBER_ID = ?", Long.class, MEMBER);
