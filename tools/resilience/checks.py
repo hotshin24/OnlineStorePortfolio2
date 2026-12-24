@@ -39,8 +39,9 @@ def ledger(path):
     db.close(); return out
 
 
-def compare_pg(led, pays):
-    """pays = [결제번호, 주문 ID, 상태, 결제 키, 이상 승인]. 우리와 결제사가 서로 아는 것이 같은가"""
+def compare_pg(led, pays, new=None):
+    """pays = [결제번호, 주문 ID, 상태, 결제 키, 이상 승인], 우리의 결제 전부. new = 이번 구간에 생긴 결제번호(없으면 전부). 우리와 결제사가 서로 아는 것이 같은가.
+    장부는 되돌린 때부터의 전부라 우리 쪽도 전부와 견준다. 이번 구간의 것만 주면 앞 구간의 정상 결제가 "결제사에만 있는 결제번호"가 된다(25일에 겪음). 가짜 결제사를 거치지 않은 데모 결제가 있어 "결제사에 없음"만 이번 것으로 본다"""
     v = {'결제사는 승인했는데 우리는 승인 아님': 0, '우리는 승인인데 결제사에 없음': 0, '한 주문에서 돈이 두 번 나감': 0, '결제사에만 있는 결제번호': 0}; mine = {p[0]: p for p in pays}; paid = {}
     for no, xs in led.items():
         if no not in mine: v['결제사에만 있는 결제번호'] += 1; continue
@@ -49,13 +50,13 @@ def compare_pg(led, pays):
             paid[mine[no][1]] = paid.get(mine[no][1], 0) + 1
             if mine[no][2] != 'APPROVED' or mine[no][3] != key: v['결제사는 승인했는데 우리는 승인 아님'] += 1
     v['한 주문에서 돈이 두 번 나감'] = sum(n > 1 for n in paid.values())
-    v['우리는 승인인데 결제사에 없음'] = sum(p[2] == 'APPROVED' and p[3] not in [k for k, _ in led.get(p[0], [])] for p in pays); return v
+    v['우리는 승인인데 결제사에 없음'] = sum(p[2] == 'APPROVED' and p[3] not in [k for k, _ in led.get(p[0], [])] for p in pays if new is None or p[0] in new); return v
 
 
 def run(b, pg_file):
     out = {k: len(shop.sql(q.format(**b))) for k, q in RULES.items()}
     out['예약·할당이 확보 합계와 다른 재고 (늘어난 수)'] = max(0, shop.one(DRIFT) - b['drift'])
-    out |= compare_pg(ledger(pg_file), shop.sql(f"SELECT PAYMENT_NO,ORDER_ID,PAYMENT_STATUS_CD,COALESCE(PG_TRANSACTION_NO,''),ABNORMAL_APPROVAL_YN FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']}"))
+    pays = shop.sql("SELECT PAYMENT_NO,ORDER_ID,PAYMENT_STATUS_CD,COALESCE(PG_TRANSACTION_NO,''),ABNORMAL_APPROVAL_YN,PAYMENT_ID FROM PAY_PAYMENT"); out |= compare_pg(ledger(pg_file), pays, {p[0] for p in pays if int(p[5]) > int(b['p'])})
     return out | {'AI ' + n: int(v) for n, v in shop.sql(ai_rules())}
 
 
