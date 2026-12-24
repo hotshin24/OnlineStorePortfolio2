@@ -56,6 +56,16 @@ class SanctionRulesTest {
     }
 
     @Test
+    @DisplayName("적용 전 검사: 전체 정지는 다른 관리자의 승인, 회원에게 보일 사유는 언제나")
+    void beforeActivation() {
+        assertThat(problemsBeforeActivation(Type.ACCOUNT_SUSPENSION, T, 7L, null, "사유")).containsExactly(Problem.APPROVER_REQUIRED);
+        assertThat(problemsBeforeActivation(Type.ACCOUNT_SUSPENSION, T, 1007L, 1007L, "사유")).containsExactly(Problem.APPROVER_IS_REQUESTER);
+        assertThat(problemsBeforeActivation(Type.ACCOUNT_SUSPENSION, T, 7L, 9L, "사유")).isEmpty();
+        assertThat(problemsBeforeActivation(Type.REVIEW, T, 7L, null, " ")).containsExactly(Problem.CUSTOMER_NOTICE_REQUIRED);
+        assertThat(problemsBeforeActivation(Type.PAYMENT, T, null, null, "사유")).isEmpty();
+    }
+
+    @Test
     @DisplayName("승인이 늦으면 승인한 때부터 시작하고, 기간이 이미 끝났으면 적용하지 않는다")
     void lateApproval() {
         assertThat(startWhenApplied(T, T.plusDays(7), T.plusDays(2))).isEqualTo(T.plusDays(2));

@@ -13,6 +13,9 @@ public final class SanctionRules {
 
     public enum Type { ORDER, COUPON_POINT, REVIEW, PAYMENT, INQUIRY, ACCOUNT_SUSPENSION }
 
+    /** 적용할 수 없는 까닭 */
+    public enum Problem { APPROVER_REQUIRED, APPROVER_IS_REQUESTER, CUSTOMER_NOTICE_REQUIRED }
+
     public enum State { PENDING, ACTIVE, REJECTED, RELEASED, ENDED }
 
     /** @param end null이면 무기한. 시작은 포함하고 끝은 포함하지 않는다 */
@@ -39,6 +42,21 @@ public final class SanctionRules {
     /** 전체 정지와 무기한 제한은 다른 관리자의 승인이 필요하다. 장기 제한과 반복 연장은 C-316 답 대기라 넣지 않았다 */
     public static boolean needsApproval(Type type, LocalDateTime end) {
         return type == Type.ACCOUNT_SUSPENSION || end == null;
+    }
+
+    /**
+     * 제재를 적용 상태로 바꾸기 전의 검사. DB에는 승인자와 사유가 필수라는 규칙이 없다
+     * (사유는 탈퇴할 때 비우므로 DB에 넣으면 적용 중인 제재가 있는 회원의 탈퇴가 막힌다).
+     *
+     * @param requester 요청 관리자. 자동 제재면 null
+     * @param approver  승인 관리자. 승인 없이 바로 적용하면 null
+     */
+    public static Set<Problem> problemsBeforeActivation(Type type, LocalDateTime end, Long requester, Long approver, String customerNotice) {
+        Set<Problem> out = EnumSet.noneOf(Problem.class);
+        if (needsApproval(type, end) && approver == null) out.add(Problem.APPROVER_REQUIRED);
+        if (approver != null && approver.equals(requester)) out.add(Problem.APPROVER_IS_REQUESTER);
+        if (customerNotice == null || customerNotice.isBlank()) out.add(Problem.CUSTOMER_NOTICE_REQUIRED);
+        return out;
     }
 
     /**
