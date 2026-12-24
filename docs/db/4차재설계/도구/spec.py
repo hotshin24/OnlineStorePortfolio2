@@ -243,8 +243,9 @@ T('SCM_PURCHASE_LEDGER', P, q=['WC-407', 'WC-413', 'WC-429'], add=[
   idx=['UK (`ORIGINAL_PURCHASE_LEDGER_ID`) (한 행은 한 번만 정정)'],
   chk=['사건 값에 선급 반환(`PREPAYMENT_REFUND`)을 더한다 (WC-429)', '확정 키: `CONFIRM:RECEIPT:{입고 줄 ID}` (지금 `CONFIRM:INBOUND:{입고 예정 ID}`)', '선급 상계 키: `OFFSET:{선급 지급 건 ID}:{상계한 지급 건 ID}:{발주 라인 ID}` (지금은 지급 건이 없음). 한 선급의 상계 합계가 선급액을 넘지 않는지는 선급 지급 건 행을 잠그고 앱이 검사', '환율 사본은 통화 1단위당 원화로 바꿔 `DECIMAL(18,6)`에 둔다 (WC-413)'],
   prob=['국내 매입 확정 키가 입고 예정마다 하나다. 240장이 140장, 100장으로 나눠 오면 두 번째 100장의 대금을 넣을 수 없다', '선급 상계 키가 (선급, 발주 라인)마다 하나라, 나눠 온 납품의 잔금마다 선급을 조금씩 뺄 수 없다', '환율은 엔·동이 100단위인데 사본에는 단위가 적혀 있지 않다'])
-T('SCM_SUPPLIER_PAYMENT', P, q=['WC-408', 'WC-428', 'WC-429'], add=[
+T('SCM_SUPPLIER_PAYMENT', P, q=['WC-408', 'WC-432', 'WC-428', 'WC-429'], add=[
   A('LEDGER_TOTAL_KRW_AMT', '근거 매입 원장 원화 합계', '갚을 돈(부가세 제외)과 실제 보낼 돈(부가세 포함)을 나눔. 선급·지연 이자는 0')],
+  idx=['UK (`TRANSFER_REFERENCE_NO`) (지금은 일반 인덱스. 다른 세 가지 이체는 이미 UK, WC-432)'],
   chk=["`CURRENCY_CD <> 'KRW' OR SUPPLIER_PAYMENT_TYPE_CD NOT IN ('BALANCE', 'MONTHLY') OR PAYMENT_KRW_AMT IS NULL OR PAYMENT_KRW_AMT = LEDGER_TOTAL_KRW_AMT + COALESCE(VAT_AMT, 0)`", '환차손익은 외화 잔금·월 정산에만 만든다. 선급은 원장 행이 없어 지금 식대로면 보낸 돈 전부가 환차손이 된다', '승인 뒤 은행이 거절하면 승인 → 협력사 확인으로 돌아가는 전이를 더한다 (WC-428)'],
   prob=['국내 협력사 대금에 부가세가 빠져 있다. 원장 합계 9,120,000원인데 세금계산서는 912,000원이 더 있다. 10,032,000원을 보내면 계좌 대사가 금액이 다르다고 본다', '국내 지급이나 외화 선급에도 환차손익 식을 쓰면 부가세나 선급금 전부가 환차손으로 잡힌다', '승인한 지급은 지급 완료로만 갈 수 있다. 계좌가 틀려 은행이 돌려보내면 고칠 길이 없다'])
 T('SCM_PRODUCTION_SCHEDULE', P, q=['WC-415'], add=[
@@ -276,10 +277,12 @@ T('SCM_SEASON_PLAN', P, q=['WC-415'], add=[
 
 # ───────── 정산
 B = '정산'; ST = 'SCM_SETTLEMENT_'
-T(ST+'REVENUE_LEDGER', B, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
+T(ST+'REVENUE_LEDGER', B, q=['WC-431'], chk=['배송비 키를 나눈다: 처음 인식 `DELIVERY_FEE:{주문 ID}`, 뒤에 더하거나 환불 `DELIVERY_FEE:{환불 요청 ID}:{WAIVED 또는 REFUND}`'],
+  prob=['반품 때 환불에서 뺀 면제 배송비가 어느 매출인지 정하지 않았다 (주문 OC-373 B)', '배송비 키가 주문마다 하나라, 배송비를 환불하는 − 행도 넣을 수 없다'])
 T(ST+'MONTHLY_REVENUE', B, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
 T(ST+'SHIPPING_COST_ALLOCATION', B, q=['WC-427'], prob=['이름의 `SHIPPING`은 표준 단어에서 뺀 말이다 (이름 변경 후보)'], note='유지')
-T(ST+'SKU_MONTHLY_COST', B, q=['WC-425'],
+T(ST+'SKU_MONTHLY_COST', B, q=['WC-425', 'WC-433'], add=[
+  CD('OPENING_BASIS_CD', '월초 값 근거 코드', '앞 달 월말에서 왔는지, 정산을 처음 여는 달에 사람이 넣었는지', d="'PREVIOUS_MONTH'")],
   chk=['`INBOUND_QTY`, `INBOUND_AMT`의 `>= 0`을 뺀다', '평균 단가: 월초 + 입고 수량이 0 이하이면 앞 달 단가를 쓴다', '`CLOSING_QTY > 0 OR CLOSING_AMT = 0` (수량이 없으면 금액도 없음)'],
   prob=['마감한 달의 입고를 다음 달에 정정하면 입고 수량이 음수가 되어 저장이 막힌다', '월말 수량이 0인데 금액이 남아도 막지 않는다'])
 T(ST+'ADJUSTMENT_LEDGER', B, q=['WC-405'], add=[
@@ -306,7 +309,7 @@ T(ST+'PG_PAYOUT', B, q=['WC-419'], add=[
   prob=['전체 18개로 기준 미달', '취소가 승인보다 많은 날은 받을 돈이 음수인데 입금이 없어 영원히 "입금 전"으로 남는다. PG가 다음 지급에서 빼는 방식은 가정이다'])
 T(ST+'PG_FEE_CONTRACT', B, q=['WC-418'], add=[CD('EASY_PAY_PROVIDER_CD', '간편결제 제공사 코드', '제공사마다 계약 수수료가 다르다', 'Y')],
   idx=['함수 UK와 기간 겹침 검사에 제공사를 더함'], prob=['간편결제 수수료를 제공사별로 적을 수 없다'])
-T(ST+'BANK_TRANSACTION', B, q=['WC-422', 'WC-428', 'WC-429'], chk=['맞춤 대상에 협력사 환급(`SUPPLIER_REFUND`)을 더한다 (WC-429)', '같은 협력사의 지난 지급과 상대 계좌(가린 값)가 다르면 차이 건을 만든다 (WC-428)'],
+T(ST+'BANK_TRANSACTION', B, q=['WC-422', 'WC-432', 'WC-428', 'WC-429'], chk=['맞춤 대상에 협력사 환급(`SUPPLIER_REFUND`)을 더한다 (WC-429)', '같은 협력사의 지난 지급과 상대 계좌(가린 값)가 다르면 차이 건을 만든다 (WC-428)'],
   idx=["함수 UK `((CASE WHEN BANK_DIRECTION_CD = 'WITHDRAWAL' AND MATCH_STATUS_CD = 'MATCHED' THEN CONCAT(MATCHED_TABLE_NM, ':', MATCHED_ROW_ID) END))` (지급 1건에 맞는 출금은 하나)"],
   prob=['같은 지급을 두 번 보내도 두 출금이 모두 "맞음"이 된다. 두 번째 출금은 주인 없는 출금이나 차이 건으로 드러나야 한다'])
 T(ST+'RECONCILIATION_RUN', B, q=['WC-424'], add=[
@@ -315,19 +318,19 @@ T(ST+'RECONCILIATION_RUN', B, q=['WC-424'], add=[
 T(ST+'RECONCILIATION_DIFFERENCE', B, q=['WC-424'], chk=['상태에 "대체됨"을 더한다. 마감의 미해결 건수는 대체되지 않은 실행의 차이만 센다', '이미 사람이 처리한 차이는 대체하지 않고, 새 실행이 같은 대상을 만들지 않는다'],
   prob=['다시 대사하면 같은 차이가 두 건이 된다'])
 T(ST+'AFFILIATE', B, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
-T(ST+'AFFILIATE_PAYOUT', B, q=['WC-420'], add=[
+T(ST+'AFFILIATE_PAYOUT', B, q=['WC-420', 'WC-432'], add=[
   A('RETURN_COMMISSION_AMT', '반품 차감 수수료', '반품은 팔았을 때의 수수료율로 뺀다', c='CK (>= 0)'),
   TS('TRANSFER_STARTED_AT', '이체 시작 일시', '보내고 답을 못 받았을 때 다시 보내지 않고 먼저 조회. 예치금 출금과 같은 방식 (결제 PYC-213 A)')],
   chk=['`COMMISSION_AMT = 대상 매출 × 적용 수수료율(버림) - RETURN_COMMISSION_AMT` (앱 계산 + 매일 검증)', "`AFFILIATE_PAYOUT_STATUS_CD <> 'TRANSFERRING' OR (TRANSFER_STARTED_AT IS NOT NULL AND TRANSFER_REFERENCE_NO IS NOT NULL)`"],
   prob=['수수료율을 5%에서 7%로 올린 뒤 예전 주문이 반품되면, 5만 원을 주고 7만 원을 뺀다', '이체 결과를 못 받았을 때 얼마나 지났는지 알 수 없다'])
 T(ST+'MONTHLY_CLOSING', B, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
-T(ST+'MONTHLY_BALANCE', B, q=['WC-423'], drop=['INCREASE_AMT', 'DECREASE_AMT'], add=[
+T(ST+'MONTHLY_BALANCE', B, q=['WC-423', 'WC-433'], drop=['INCREASE_AMT', 'DECREASE_AMT'], add=[
   FK('SETTLEMENT_CLOSING_ID', '월 정산 마감 식별 번호', 'SCM_SETTLEMENT_MONTHLY_CLOSING', '어느 마감의 값인지, 보관 기산', 'N'),
   A('EARNED_AMT', '새로 생긴 금액', '예치금 입금, 적립, 출발한 운임'), A('RESTORED_AMT', '되돌아온 금액', '주문 취소로 돌려준 사용분'),
   A('USED_AMT', '쓴 금액', '주문에 쓴 돈, 매출로 인식한 운임'), A('WITHDRAWN_AMT', '출금 금액', '예치금만. 사용과 회계 계정이 다름'),
   A('REVOKED_AMT', '회수 금액', '반품으로 거둔 적립금'), A('ADJUSTED_AMT', '조정 금액', '관리자 지급·차감 (부호 있음)'),
-  A('LEDGER_TOTAL_AMT', '원천 원장 합계', '월말 잔액과 대조한 값을 남김. 지금은 대조했다는 기록이 없다')],
-  chk=['`CLOSING_BALANCE_AMT = OPENING_BALANCE_AMT + EARNED_AMT + RESTORED_AMT - USED_AMT - WITHDRAWN_AMT - REVOKED_AMT - EXPIRED_AMT + ADJUSTED_AMT`', "`BALANCE_TYPE_CD = 'DEPOSIT' OR WITHDRAWN_AMT = 0`", '금액 칸에는 `>= 0`을 걸지 않는다 (WC-425와 같은 이유)'],
+  A('LEDGER_TOTAL_AMT', '그 달 원천 원장 증감 합계', '이유별 금액과 대조한 값을 남김. 처음부터의 합계가 아니라 그 달 것만 더한다. 원장이 5년 뒤 지워져도 맞기 때문이다')],
+  chk=['`CLOSING_BALANCE_AMT = OPENING_BALANCE_AMT + EARNED_AMT + RESTORED_AMT - USED_AMT - WITHDRAWN_AMT - REVOKED_AMT - EXPIRED_AMT + ADJUSTED_AMT`', '`LEDGER_TOTAL_AMT = CLOSING_BALANCE_AMT - OPENING_BALANCE_AMT`', '이번 달 월초 = 앞 달 월말 (매일 검증)', "`BALANCE_TYPE_CD = 'DEPOSIT' OR WITHDRAWN_AMT = 0`", '금액 칸에는 `>= 0`을 걸지 않는다 (WC-425와 같은 이유)'],
   prob=['전체 14개로 기준 미달', '감소가 사용인지 출금인지 나뉘지 않는다. 설명의 예시(사용 0.8억, 출금 0.2억)도 이 칸으로는 적을 수 없다'])
 T(ST+'MONTHLY_VAT', B, q=['WC-421', 'WC-423'], add=[
   FK('SETTLEMENT_CLOSING_ID', '월 정산 마감 식별 번호', 'SCM_SETTLEMENT_MONTHLY_CLOSING', '어느 마감의 값인지, 보관 기산', 'N'),
