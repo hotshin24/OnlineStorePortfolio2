@@ -276,7 +276,7 @@ class PickupAccessTest {
 
     private MockHttpServletResponse call(Cookie[] c, Call x, boolean reason) throws Exception {
         MockHttpServletRequestBuilder b = with(c, x.method(), x.path());
-        if (reason) b.header("X-Access-Reason", "ORDER_PROCESSING");
+        if (reason) b.header("X-Access-Reason", "CLAIM");
         if (x.body() != null) b.contentType(MediaType.APPLICATION_JSON).content(x.body());
         MockHttpServletResponse r = mvc.perform(b).andReturn().getResponse();
         r.setCharacterEncoding("UTF-8");
