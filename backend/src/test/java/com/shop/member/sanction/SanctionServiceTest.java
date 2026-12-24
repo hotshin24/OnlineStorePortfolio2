@@ -49,7 +49,6 @@ class SanctionServiceTest {
     @AfterEach
     void clean() {
         jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ?", SanctionBatchService.JOB);
-        jdbc.update("DELETE FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = 9001");
         jdbc.update("UPDATE MBR_SANCTION SET PREVIOUS_SANCTION_ID = NULL WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID = ?", MEMBER);
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'ACTIVE', WITHDRAWAL_REQUESTED_AT = NULL, WITHDRAWAL_SCHEDULED_AT = NULL, WITHDRAWAL_TYPE_CD = NULL,"
@@ -347,9 +346,6 @@ class SanctionServiceTest {
     @Test
     @DisplayName("배치: 기간이 끝난 전체 정지를 끝내고 회원을 정상으로 돌린다. 두 번 돌려도 같다")
     void batch() {
-        jdbc.update("INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT,"
-                + " SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES (9001, ?, '제재 끝내기', '시험', 'MBR', 'APPLICATION', 'Y', 10, 5, '1분마다', 1, 'N', 0, 'N', 'SYSTEM', 'TEST')", SanctionBatchService.JOB);
         Result r = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(1), null);
         as(APPROVER, () -> service.approve(r.sanctionId(), 0, APPROVER));
         jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = SANCTION_START_AT - INTERVAL 3 DAY, SANCTION_END_AT = SANCTION_END_AT - INTERVAL 3 DAY WHERE SANCTION_ID = ?", r.sanctionId());
