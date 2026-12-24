@@ -18,3 +18,15 @@ AI 검증	정답을 만드는 쪽의 분리	도구를 만든 세션이 아닌 �
 AI 검증	결과를 나눠 세기	도구 값, 업무 결과, 권한, 데이터, 실제 모델의 답을 따로 셈. 하나가 다른 것을 대신하지 않음	docs/AI검증_결과구분표.md, tools/ai_vc/board.py	코드 확인	4번
 AI 검증	0 = 0의 함정	정답과 값이 모두 0이면 맞은 것이 아니라 사례가 없는 것일 수 있음. 미검증으로 둠	tools/ai_vc/open.md, history.tsv	기록 확인	4번
 AI 검증	비공개 질문	만든 쪽이 보지 않은 질문을 따로 두고 내용의 해시만 저장소에 둠	tools/ai_vc/finder_hidden.sha256	코드 확인	4번
+Java	가상 스레드	AI 실행마다 가상 스레드 하나. 고객 요청을 받는 톰캣은 플랫폼 스레드 그대로	ai/engine/AiRunExecutor, 계획서 4-1장	코드 확인, 측정 전	14번
+Java	스레드 수와 자원 한도는 다른 것	스레드 방식을 바꿔도 모델 호출 8, AI의 DB 조회 2, DB 연결 10은 그대로	AiCallPermits, AiEngineLimits, 계획서 4-1장	코드 확인, 측정 전	14번
+Java	Semaphore로 자원 격리(Bulkhead)	모델 호출 허가와 DB 조회 허가를 따로 세고 부르는 순간에만 쥠	ai/engine/AiCallPermits, AI-77 B·AI-78 B	코드 확인, 측정 전	14번
+Java	스레드 풀	정기 배치의 수동 실행은 스레드 하나와 대기열 20. 정기 실행은 스프링 기본값(1개)	batch/BatchConfig, IM-430 A	코드 확인	14번
+장애 대응	시간 제한	모델 호출 60초, 실행 120초, 자리 대기 30초, 조회 30초(AI 도구는 5초)	AiRunLoop.Timing, application.yml, 구성도 7장	코드 확인, 측정 전	14번
+장애 대응	다시 해도 안전한 것만 재시도	429·529·연결 끊김만 한 번. 500과 시간 초과는 요금이 두 번 나갈 수 있어 다시 부르지 않음	AiModelException.Kind, AI-85 B	코드 확인, 측정 전	14번
+장애 대응	결과 불명 상태	결제사 응답이 없으면 실패가 아니라 모름으로 두고 조회와 웹훅으로 맞춤	PaymentBatchService, PgUnknownResultException, 구성도 6장 F4	코드 확인, 측정 전	14번
+장애 대응	서버가 꺼진 뒤의 복구	실행 행에 만료 시각을 두고 1분마다 5분 뒤로 늘림. 다시 켠 서버가 만료된 것을 닫음. 기준 7분	AiEngine.keep, AiRunStore.closeExpired, 구성도 6장 F6	코드 확인, 측정 전	14번
+장애 대응	요청 제한	자리가 다 차면 줄을 세우지 않고 바로 거절. 한 사람은 동시에 1건	AiRunExecutor, AiRunService	코드 확인, 측정 전	14번
+장애 대응	Circuit Breaker	쓰지 않음. 검토만 함. 업체가 계속 실패하면 매번 시간 제한까지 기다리는 것이 지금의 약점	계획서 4장	검토만 함	14번
+시험	장애 주입	운영 코드가 아니라 앱 바깥에서 넣음: 가짜 모델, 서버 밖 가짜 결제사, DB 앞 중계, 강제 종료	tools/resilience (브랜치 s14-resilience-3), IM-1070~1076	도구 자체 시험만 통과. 실제 DB의 결과는 측정 전	14번
+시험	p50·p95·p99와 흔들림	p95로 판정. 100건이 안 되면 p99를 말하지 않음. 앞뒤 정상값이 20% 넘게 다르면 판정 불가	계획서 4-1장, 14번_시작안내 실행표	규칙만 정함, 측정 전	14번
