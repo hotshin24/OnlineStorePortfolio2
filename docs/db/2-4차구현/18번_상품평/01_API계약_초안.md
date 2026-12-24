@@ -41,7 +41,7 @@
 
 | 메서드와 경로 | 하는 일 |
 |---|---|
-| GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&sizeCd=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트가 먼저. `size` 기본 10, 최대 30. 사이즈는 SKU가 아니라 **사이즈 코드**로 거름(같은 M도 컬러마다 SKU가 다름, 21번의 지적). 그 상품의 SKU 가운데 그 사이즈인 것을 먼저 찾아 `SKU_ID IN (…)`으로 읽음 |
+| GET `/api/products/{품번}/reviews?sort=&photoOnly=&colorId=&sizeCd=&cursor=&size=` | 목록. `sort` = `NEW`(기본), `HELPFUL`, `RATING_HIGH`, `RATING_LOW`. 베스트 먼저 보이기는 적립금과 함께(IM-1402 A). `size` 기본 10, 최대 30. 사이즈는 SKU가 아니라 **사이즈 코드**로 거름(같은 M도 컬러마다 SKU가 다름, 21번의 지적). 그 상품의 SKU 가운데 그 사이즈인 것을 먼저 찾아 `SKU_ID IN (…)`으로 읽음 |
 | GET `/api/products/{품번}/reviews/summary` | 리뷰 수, 평균 별점, 사이즈 체감 3개(10분마다 바뀜, `updatedAt`). 별점마다의 수는 정한 결정이 없어 뺌 |
 | GET `/api/reviews/{reviewId}/media/{mediaId}` | 사진. **게시된 리뷰의 게시된 사진만**, 아니면 404 |
 | GET `/api/members/me/review-reactions?reviewIds=` | 리뷰마다 `mine`, `helpfulByMe`, `reportedByMe` (최대 30개). 공개 목록은 토큰을 읽지 않고 모두에게 같은 응답을 주어 캐시할 수 있게 나눔 |
@@ -59,9 +59,9 @@
 
 | 메서드와 경로 | 동작 | 하는 일 |
 |---|---|---|
-| GET `/api/admin/reviews` | READ | 목록: 상태, 숨김 사유, 별점, 품번, 신고 있음, 이의 대기, 임시조치 끝나는 날, 답글 없음, 기간, 쪽 번호 |
+| GET `/api/admin/reviews` | READ | 목록: 상태, 숨김 사유, 별점, 품번, 신고 있음, 이의 대기, 임시조치 끝나는 날, 답글 없음, 기간, 쪽 번호. 회원번호·별명·이름을 주지 않고 열람 사유도 받지 않음(IM-1401 A) |
 | GET `/api/admin/reviews/counts` | READ | 처리할 건수: 신고 대기, 이의 대기, 3일 안에 끝나는 임시조치, 답글 없음 |
-| GET `/api/admin/reviews/{id}` | READ | 상세: 리뷰, 사본, 사진(검사 상태), 노출 제한 회차, 신고, 상태 이력, `actions` |
+| GET `/api/admin/reviews/{id}` | READ | 상세: 리뷰, 사본, 사진(검사 상태), 노출 제한 회차, 신고, 상태 이력, `actions`. **열람 사유 머리글 필수**, 접속 기록 `VIEW` 1행(IM-1401 A) |
 | GET `/api/admin/reviews/{id}/media/{mediaId}` | READ | 숨긴 사진 포함 |
 | POST `/{id}/hide` | WRITE | `reason, detail, rowVersion`. 이유가 임시조치면 `periodDays` 1~30 |
 | POST `/{id}/republish` | WRITE | 다시 보이기. 반품 완료·제재는 409 |
@@ -69,9 +69,9 @@
 | POST `/{id}/media/{mediaId}/hide`, `/show` | WRITE | 사진 하나만 |
 | POST `/{id}/reports/accept` | WRITE | 대상 하나의 처리 전 신고를 인정. `target` `BODY`·`MEDIA`·`SELLER_REPLY`, 사진이면 `mediaId`, `seenReportIds`(그 대상의 신고만). `BODY`는 리뷰 숨김, `MEDIA`는 **그 사진만** 숨김이고 리뷰 상태는 그대로, `SELLER_REPLY`는 `replyAction` `EDIT`(+ `replyContent`)·`DELETE`가 필수 |
 | POST `/{id}/reports/dismiss` | WRITE | 같은 입력으로 기각. `comment` 필수. 그 대상이 신고로 자동으로 가려진 것이면 다시 보임 |
-| POST `/{id}/objection/accept`, `/reject` | APPROVE | 이의 판단. 숨긴 관리자는 409 `REVIEW_OBJECTION_SAME_ADMIN` |
+| POST `/{id}/objection/accept`, `/reject` | APPROVE | 이의 판단. 숨긴 관리자와 그 숨김의 신고를 인정한 관리자는 409 `REVIEW_OBJECTION_SAME_ADMIN`(PM-433 A) |
 | PUT / DELETE `/{id}/reply` | WRITE | 판매자 답글 쓰기·고치기 / 지우기 |
-| POST / DELETE `/{id}/best` | APPROVE | 베스트 선정 / 취소. 게시 상태만 |
+| ~~POST / DELETE `/{id}/best`~~ | APPROVE | **처음에는 만들지 않는다**(IM-1402 A). 적립금을 열 때 함께 |
 
 - `actions`: 이 관리자가 지금 할 수 있는 처리와 못 하는 까닭. 예: `[{action:"OBJECTION_ACCEPT", allowed:false, reason:"SAME_ADMIN"}]`. 화면의 단추를 정하는 용도이고, 저장할 때 서버가 다시 검사한다.
 - 신고를 처리하는 사이 새 신고가 들어왔으면(`seenReportIds`와 지금 대기 신고가 다르면) 아무것도 바꾸지 않고 409 `REVIEW_REPORTS_CHANGED`. 보지 않은 신고를 함께 기각하지 않기 위해서다.
@@ -85,7 +85,7 @@
 - **처리하지 않은 이의가 있으면 이의 판단 API로만 결론을 낸다.** 다시 보이기, 관리자 삭제, 다른 사유로 숨기기는 409 `REVIEW_OBJECTION_PENDING`이다(권리침해와 제재로 숨기는 것은 됨). 신고는 처리할 수 있지만 리뷰의 상태는 바뀌지 않고, 기각해도 저절로 다시 보이지 않는다. 응답의 `stillHidden: "OBJECTION_PENDING"`으로 알린다.
 - 화면에서 노출 제한 회차를 보고 하는 처리(이의)는 `moderationRowVersion`도 받는다.
 
-바꾸는 처리는 모두 화면에서 본 `rowVersion`을 받고 관리자 작업 로그를 남긴다. 상세에는 작성자의 별명이나 가린 이름만 보인다. 회원 번호로 회원 화면에 가는 것은 회원 조회 권한이 있을 때만이다.
+바꾸는 처리는 모두 화면에서 본 `rowVersion`을 받고 관리자 작업 로그를 남긴다. 상세에는 작성자의 별명이나 가린 이름과 작성자·신고자의 회원번호를 준다(IM-1401 A). 접속 기록 1행의 정보주체는 작성자이고 조회 조건에 `review={리뷰 번호}`를 적는다. 신고자마다 따로 남기지 않으므로 신고자는 리뷰 번호로만 되짚는다. 회원 화면으로 가는 링크는 회원 조회 권한이 있을 때만이다. 관리자가 사진을 읽는 API는 접속 기록을 따로 남기지 않는다.
 
 ## 5. 오류 코드 (새로 더할 것)
 
