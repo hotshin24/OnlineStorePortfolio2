@@ -74,7 +74,7 @@ MasterShell (pages/masters/MasterShell.tsx)                               (IM-64
     Card 시즌 목표 (⑫) dl 순매출 원 · 재고 판매율 % · 매출총이익률 % [편집]
     Card 운영 상태 (⑬) ol.steps 기획 중 → 운영 중 → 마감 검토 중 → 운영 마감 (+ 기획 취소)
          다음 단추만 (SEASON_NEXT): [운영 시작] (계획 확정 전이면 끔) [기획 취소] / [마감 검토] / [운영 마감]
-         → TransitDialog (마감: PLANNED_CLOSE·EARLY_CLOSE·OTHER, 취소: PLAN_CANCELLED·OTHER, 조기·기타 상세 필수) → POST …/{id}/status
+         → TransitDialog (마감: PLANNED_CLOSE·EARLY_CLOSE·OTHER, 취소: PLAN_CANCELED·OTHER, 조기·기타 상세 필수) → POST …/{id}/status
   창: SeasonCreate (연도·구분 SS/FW·이름·시작·종료 필수, 발급 마감·계획 목표일) → POST …/seasons 201 (기획 중)
 
 /products/masters/categories  CategoryPage                                (설계 ② 14~16, PC-209~PC-221 A)

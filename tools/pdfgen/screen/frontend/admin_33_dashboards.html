@@ -122,8 +122,8 @@ section.card#ord-trend &quot;최근 14일 주문·결제&quot;
   품절 SKU     판매 중 스타일의 SKU 중 두 창고 판매 가능 합계 0 (재고 StockQueryService와 같은 판정)
                small.sub &quot;판매 중 SKU n개 중&quot;   → /stocks?soldOut=true&amp;saleStatus=ON_SALE  [INV_STOCK READ일 때만 링크]
 section.card#prd-todo &quot;처리할 일&quot;   TodoGrid
-  새 상품 검수 요청   REGISTRATION_STATUS_CD = INSPECTION_REQUESTED   → /products/styles?status=INSPECTION_REQUESTED
-  수정 검수 요청      MODIFICATION_REQUESTED                          → /products/styles?status=MODIFICATION_REQUESTED
+  새 상품 심사 요청   REGISTRATION_STATUS_CD = REVIEW_REQUESTED   → /products/styles?status=REVIEW_REQUESTED
+  수정 심사 요청      MODIFICATION_REQUESTED                          → /products/styles?status=MODIFICATION_REQUESTED
   반려됨             REJECTED                                        → /products/styles?status=REJECTED
   작성 중            DRAFT                                           → /products/styles?status=DRAFT
   사진 검수 대기      PRD_STYLE_MEDIA.FILE_REVIEW_STATUS_CD = PENDING, 사진 수 → 링크 없음 (목록 조건 없음)
@@ -134,7 +134,7 @@ section.card#prd-season &quot;시즌별 상품&quot;   div.grid2
   table: 시즌 · 운영 상태 · 판매 중 · 판매 예정 · 판매 중지·단종 · 합계 (시즌 링크 → /products/styles?seasonId=)
 section.card#prd-low &quot;품절 임박 SKU&quot;  small &quot;판매 중 · 두 창고 판매 가능 1~5개&quot;   [INV_STOCK READ일 때만 구역]
   RankTable 10줄: 순위 · 상품명 (컬러/사이즈) a → /products/styles/{id} · 판매 가능 n개 · 막대(5개 기준)
-  아래 a.textLink &quot;재고 목록에서 보기 ›&quot; → /stocks?saleStatus=ON_SALE&amp;sort=AVAILABLE_ASC
+  아래 a.textLink &quot;재고 목록에서 보기 ›&quot; → /stocks?saleStatus=ON_SALE&amp;sort=AVAILABLE_QTY
 응답 sections: status{…}, todo{…}, seasons[{seasonId,seasonAbbr,statusCd,onSale,ready,stopped,total}], lowStock[{styleId,styleNm,colorNm,sizeCd,availableQty}]</pre></div>
 <div class="side"><div class="shot">화면 /dashboards/products (1440px)<img src="img/admin_33_products.jpg" ></div></div></div></div>
 <div class="pg"><h2>3. 회원 대시보드 (처음 이름 "고객 대시보드") <code>/dashboards/members</code> · 권한 <code>MBR_MEMBER</code> READ</h2><div class="wrap"><div class="tree"><pre>section.card#mbr-status &quot;회원 현황&quot;  a.textLink &quot;회원 목록 ›&quot;
@@ -160,7 +160,7 @@ section.card#mbr-recent &quot;최근 가입 회원&quot;  small &quot;최근 10�
  KpiGrid 채널 4칸 (참고 이미지의 알림톡·SMS·LMS·대량메일 자리)
   알림톡 · SMS · LMS · 이메일   SYS_NOTIFICATION_SEND, NOTIFICATION_CHANNEL_CD별, REQUESTED_AT 오늘
    b 접수 이상(SENT·DELIVERED) 건수 · small.sub &quot;실패 n · 대기 n&quot;
-  대체 발송   ORIGINAL_SEND_ID 있는 행 오늘 (알림톡 실패 → LMS 등)
+  대체 발송   FALLBACK_OF_NOTIFICATION_SEND_ID 있는 행 오늘 (알림톡 실패 → LMS 등)
   발송 안 함  상태 SKIPPED (동의 없음·수신처 없음)
   링크 없음 (발송 조회는 회원번호·주문번호가 있어야 함, IM-476 A)
 section.card#ntf-consent &quot;수신 가능 고객 현황&quot;   [MBR_MEMBER READ일 때만]
@@ -198,7 +198,7 @@ div.grid2  RankTable 구역 6개 (모두 &quot;더보기 ›&quot; 링크)
    칸: 순위 · 상품명 · 옵션 · 수량
  #st-week-cancel-rate &quot;주간 취소·반품 TOP 5 (비율)&quot;  같은 7일, 판매 5개 이상 SKU 중 (취소+반품)/판매
    칸: 순위 · 상품명 · 옵션 · 비율 % (small &quot;판매 n&quot;)
- #st-week-cat &quot;주간 관리 분류별 판매 TOP 5&quot;  최근 7일 PRD_SALES_DAILY_STAT 중분류 합   더보기 → /stats/products?groupBy=CATEGORY
+ #st-week-cat &quot;주간 관리 분류별 판매 TOP 5&quot;  최근 7일 PRD_SKU_SALES_DAILY_STAT 중분류 합   더보기 → /stats/products?groupBy=CATEGORY
  #st-month-cat &quot;전월 관리 분류별 판매 TOP 5&quot;  지난달 1일~말일
  (참고 이미지의 &quot;장바구니 담긴 순위&quot; 자리 없음: 장바구니가 브라우저에만 있음, OC-366 A)
 응답 sections: today{netSalesAmt, deltaAmt, paidAmt, refundAmt, paidCnt, cancelReturnQty, shippedCnt, deliveredCnt}, trend{daily, weekly, monthly, byMethod}, ranks{todayTop, weekCancelQty, weekCancelRate, weekCategory, monthCategory}</pre></div>
@@ -225,7 +225,7 @@ section.card#an-customer &quot;고객 비교&quot;
    첫 구매자 vs 재구매자 (기간 내 결제 회원 중, 그 전 구매 이력 유무) · 명수와 %, 이전 기간 대비
    (참고 이미지의 &quot;첫 방문자 vs 재방문자&quot;는 외부 분석 도구 → span.empty)
 section.card#an-product &quot;상품 요약&quot;   [SYS_STAT_PRODUCT]   div.grid2
-  RankTable &quot;매출 높은 상품 TOP 3&quot;   PRD_SALES_DAILY_STAT 기간 순판매 금액
+  RankTable &quot;매출 높은 상품 TOP 3&quot;   PRD_SKU_SALES_DAILY_STAT 기간 순판매 금액
   RankTable &quot;매출 급상승 상품 TOP 3&quot; 이전 기간 대비 증가액 (이전 기간 0이면 &quot;새로 팔림&quot; badge)
   빈 상태: 참고 이미지처럼 아이콘 없이 td.empty &quot;조회 기간에 결제된 주문이 없습니다.&quot;
 응답 sections: sales{totalAmt, perOrderAmt, deltaPct, trend[…]}, utm{top5[…], bestJoin, bestFirstBuy, bestRate}, funnel{orderCreated, paid, rate, medianMinutes}, customer{first, repeat, prevFirst, prevRepeat}, products{top[…], rising[…]}</pre></div>
@@ -257,7 +257,7 @@ section.card#inv-recon &quot;최근 대사 실행&quot;   [INV_STOCK]   a &quot;
   장기 미사용 임박: 마지막 로그인 후 80일 넘음(잠금 기준 90일 정책값) → 링크 없음
 section.card#sec-today &quot;오늘 보안&quot;   [SYS_PII_ACCESS_LOG]   a &quot;접속 기록 ›&quot; → /pii-access-logs
  KpiGrid
-  로그인 실패      SYS_PII_ACCESS_LOG 접속 유형 로그인·2차 인증, 결과 실패, 오늘   → /pii-access-logs?from=오늘&amp;to=오늘&amp;resultCd=FAILURE
+  로그인 실패      SYS_PII_ACCESS_LOG 접속 유형 로그인·2차 인증, 결과 실패, 오늘   → /pii-access-logs?from=오늘&amp;to=오늘&amp;resultCd=FAILED
   업무 시간 밖 조회 개인정보 처리 6유형 성공, 법정 영업일 08:00~20:00 밖 (점검 요약과 같은 계산) → 링크 없음
   개인정보 다운로드 접속 유형 DOWNLOAD 오늘                                      → /pii-access-logs?accessTypeCd=DOWNLOAD&amp;from=오늘&amp;to=오늘
   가림 해제        UNMASK 오늘                                                → ?accessTypeCd=UNMASK

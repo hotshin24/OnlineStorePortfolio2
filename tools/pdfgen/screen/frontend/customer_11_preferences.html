@@ -64,7 +64,7 @@ PUT /api/members/me/consents   ← {items: [{item, agreed, seenChangedAt}]}
   ├─ 회원 행 FOR UPDATE · 정상 회원만 → 현재 행 다시 읽기
   ├─ seenChangedAt ≠ 지금 값 → 409 CONSENT_CHANGED
   ├─ 야간 = 문자·앱 푸시 중 하나가 Y일 때만               (IM-537 A)
-  ├─ 바뀐 항목마다: 이전 현재 행 N(NOTICE_SENT_AT 비움) → 새 행 Y
+  ├─ 바뀐 항목마다: 이전 현재 행 N(LAST_NOTICE_SENT_AT 비움) → 새 행 Y
   │    (경로 MY_PAGE, 채널, IP, 같은 의사 표시 일시, 버전·안내 일시 옮김)
   └─ AdConsentNotices.request: 바뀐 광고 행이 있으면 통지 1건
        키 MBR_AD_CONSENT_RESULT:{가장 작은 동의 행 ID}

@@ -35,7 +35,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 config/menu.ts MBR_MEMBER &quot;/members&quot; · layout/RequireMenu (MBR_MEMBER READ) · 수동 등급 저장·끝내기 = (MBR_MEMBER, WRITE) 최고 관리자 (AD-40 B)
 열람 사유: 목록·상세·가림 해제만 (공용 lib/accessReason + ui/AccessReasonBar, 머리글 X-Access-Reason → 접속 기록 BULK_VIEW·VIEW·UNMASK)
            수동 등급 쪽·창은 이름·연락처가 없어 사유 없음 (IM-680 C)
-API lib/members.ts · 코드 이름 config/codes.ts (MEMBER_STATUS, MEMBER_TYPE, GENDER, MOBILE_CARRIER, SALES_CHANNEL, WITHDRAWAL_TYPE·REASON …)
+API lib/members.ts · 코드 이름 config/codes.ts (MEMBER_STATUS, MEMBER_TYPE, GENDER, MOBILE_CARRIER, SALES_CHANNEL, MEMBER_WITHDRAWAL_TYPE·REASON …)
 공용: ui/LinkTabs (+ end, 새로) · ui/Table.module.css · ui/Pagination · ui/ColumnResizer + lib/useColumnWidths · ui/Dialog · ui/DialogParts
       lib/useSearchForm (+ exactKeys, 새로: 한 건 조건이면 기간을 보내지 않음, 관리자 02 주문 목록도 씀)
 

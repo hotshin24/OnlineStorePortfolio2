@@ -90,7 +90,7 @@ API: lib/opsSettings.ts · 코드 이름 config/codes.ts OWNER_DOMAIN · ATTR_VA
         │       POST /api/admin/external-vendors · PUT …/{id} {…, expectUpdatedAt}
         └─ SectionCard 사용 상태 [사용 중지]/[다시 사용] → UseDialog (중지 사유 200자 필수, 503 안내) → POST …/{id}/stop · …/resume
 고를 값 (IM-702 A, 새 API): useVendorOptions() → GET /api/admin/external-vendors/options
-   { types: [코드, 공통코드 VENDOR_TYPE 이름] (서버가 받는 18개), admins: 사용 중 관리자 } · 목록·상세 응답에 responsibleAdminNm</pre></div>
+   { types: [코드, 공통코드 EXTERNAL_VENDOR_TYPE 이름] (서버가 받는 18개), admins: 사용 중 관리자 } · 목록·상세 응답에 responsibleAdminNm</pre></div>
 <div class="pg"></div>
 <div class="wrap solo"><div class="side">
 <h2>정한 것</h2>
