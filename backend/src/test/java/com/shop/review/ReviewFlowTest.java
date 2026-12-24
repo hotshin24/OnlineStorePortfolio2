@@ -18,7 +18,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,12 +35,15 @@ import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
  * 상품평 서버의 흐름을 실제 MySQL로 본다. 23번의 기대값과는 따로 만든 것이다.
  * 테스트 데이터의 주문 1(회원 1, 배송 완료)을 본떠 회원 10명과 배송 완료된 주문 상품을 만들고, 끝나면 만든 행만 지운다.
  */
 @SpringBootTest
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, ReviewFlowTest.Clocks.class})
 class ReviewFlowTest {
@@ -74,7 +81,181 @@ class ReviewFlowTest {
     @Autowired ReviewPhotoQueryService photos;
     @Autowired MediaStorage storage;
 
+    @Autowired ReviewHelpfulService helpful;
+    @Autowired ReviewLinkService links;
+    @Autowired ReviewRetentionService retention;
+    @Autowired ReviewMonitorService monitor;
+    @Autowired com.shop.review.mapper.ReviewJobMapper jobMapper;
+    @Autowired com.shop.common.code.CodeCache codes;
+    @Autowired com.shop.batch.BatchRunner batches;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
+
+    @Autowired MockMvc mvc;
+    @Autowired com.shop.common.security.JwtProperties jwtProps;
+    @Autowired com.shop.notification.vendor.FakeNotificationVendorClient sms;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwords;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
+
     String styleNo;
+
+    private void inTx(Runnable r) {
+        new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(s -> r.run());
+    }
+
+    private int helpfulCnt(long reviewId) {
+        return jdbc.queryForObject("SELECT HELPFUL_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", Integer.class, reviewId);
+    }
+
+    private void applyHelpful() {
+        assertThat(helpful.apply().batchRunStatusCd).isEqualTo("SUCCEEDED");
+    }
+
+    /** 매일 검증의 모든 규칙. 시험이 만든 상품평에서 찾은 것만 "규칙:번호"로 */
+    private List<String> violations(LocalDateTime at) {
+        Set<String> mine = new HashSet<>(jdbc.queryForList("SELECT CAST(REVIEW_ID AS CHAR) FROM PRM_REVIEW WHERE ORDER_ITEM_ID > ? UNION SELECT CAST(REVIEW_MODERATION_ID AS CHAR)"
+                + " FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID IN (SELECT REVIEW_ID FROM PRM_REVIEW WHERE ORDER_ITEM_ID > ?)", String.class, BASE, BASE));
+        List<String> out = new ArrayList<>();
+        for (String rule : ReviewMonitorService.RULES) {
+            assertThat(jobMapper.countCheck(rule, at, at.minusYears(1), 3)).isGreaterThanOrEqualTo(0);
+            jobMapper.check(rule, at, at.minusYears(1), 3, 1000).stream().filter(mine::contains).forEach(id -> out.add(rule + ":" + id));
+        }
+        return out;
+    }
+
+    @Test
+    @DisplayName("주문 연결: 반품하면 숨기고 배송 완료를 되돌리면 숨기고, 다시 받으면 푼다. 신고로 숨긴 것은 풀지 않는다. 두 번 불러도 같다")
+    void orderLink() {
+        Item i = buy(1);
+        long id = write(i);
+        int before = ver(id);
+        inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+        assertThat(ver(id)).as("바뀐 것이 없으면 그대로").isEqualTo(before);
+
+        jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", i.orderItemId);
+        inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+        inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+        assertThat(rounds(id)).containsExactly("DELIVERY_REVERTED/ACTIVE");
+        box(i.orderItemId);
+        inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
+
+        admin.hide(id, ver(id), "OTHER", "다른 상품 이야기", HIDER);
+        inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+        assertThat(statusOf(id)).as("관리자가 숨긴 것은 그대로").isEqualTo("HIDDEN");
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("도움돼요: 두 번 눌러도 하나, 취소하면 빠지고, 자기 글은 거절, 수는 모아서 반영한다. 거르기가 꺼져 있으면 되풀이해도 센다")
+    void helpfulCount() {
+        Item i = buy(1);
+        long id = write(i);
+        refused(ErrorCode.REVIEW_SELF_REACTION, () -> helpful.react(i.memberId, id, true, SalesChannel.PC));
+        helpful.react(BASE + 2, id, true, SalesChannel.PC);
+        helpful.react(BASE + 2, id, true, SalesChannel.PC);
+        for (int n = 0; n < 12; n++) helpful.react(BASE + 3, id, n % 2 == 0, SalesChannel.APP);
+        helpful.react(BASE + 3, id, true, SalesChannel.APP);
+        assertThat(helpfulCnt(id)).as("누를 때는 글을 고치지 않음").isZero();
+        applyHelpful();
+        assertThat(helpfulCnt(id)).isEqualTo(2);
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().helpfulByMe()).isTrue();
+        helpful.react(BASE + 2, id, false, SalesChannel.PC);
+        applyHelpful();
+        assertThat(helpfulCnt(id)).isEqualTo(1);
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("도움돼요 거르기를 켜면: 되풀이한 누름은 수에서 빠지고, 관리자가 되돌리면 다시 세고 다시 거르지 않는다")
+    void helpfulGuard() {
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'Y' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
+        codes.reload();
+        long id = write(buy(1));
+        for (int n = 0; n < 13; n++) helpful.react(BASE + 3, id, n % 2 == 0, SalesChannel.PC);
+        helpful.react(BASE + 4, id, true, SalesChannel.PC);
+        applyHelpful();
+        assertThat(helpfulCnt(id)).isEqualTo(1);
+        assertThat(jobMapper.findExcludedHelpful(id)).singleElement().satisfies(x -> assertThat(x).containsEntry("reason", "EXCESSIVE_REACTION"));
+        assertThat(helpful.restore(id, null, HIDER)).isEqualTo(1);
+        applyHelpful();
+        assertThat(helpfulCnt(id)).isEqualTo(2);
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> helpful.restore(id, null, HIDER));
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("탈퇴: 글과 별점은 남고 쓴 사람과 이의 내용은 없어진다. 사진은 막히고, 그 회원의 신고와 도움돼요는 빠진다. 숨김은 풀리지 않는다")
+    void withdrawal() {
+        Item i = buy(1), j = buy(2);
+        long mine = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(5, GOOD), List.of(photo(40, 40)));
+        long others = write(j);
+        report(1, others, null);
+        helpful.react(i.memberId, others, true, SalesChannel.PC);
+        applyHelpful();
+        admin.hide(mine, ver(mine), "OTHER", "다른 상품 이야기", HIDER);
+        objections.object(i.memberId, mine, null, "제 번호는 이렇습니다");
+        LocalDateTime at = NOW.plusHours(5);
+        inTx(() -> links.onWithdrawn(i.memberId, at));
+
+        Map<String, Object> r = jdbc.queryForMap("SELECT MEMBER_ID, WRITER_DEIDENTIFIED_AT, REVIEW_BODY_CN, REVIEW_STATUS_CD, CREATED_BY FROM PRM_REVIEW WHERE REVIEW_ID = ?", mine);
+        assertThat(r).containsEntry("MEMBER_ID", null).containsEntry("REVIEW_BODY_CN", GOOD).containsEntry("REVIEW_STATUS_CD", "HIDDEN");
+        assertThat(r.get("WRITER_DEIDENTIFIED_AT")).isEqualTo(NOW.toLocalDate().atStartOfDay());
+        assertThat(rounds(mine)).containsExactly("OTHER/ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ? AND OBJECTION_CN IS NOT NULL", Integer.class, mine)).isZero();
+        assertThat(jdbc.queryForList("SELECT DISTINCT MEDIA_DISPLAY_STATUS_CD FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID = ?", String.class, mine)).containsExactly("REMOVED_BY_WRITER");
+        assertThat(pending(others)).isEmpty();
+        assertThat(helpfulCnt(others)).isZero();
+        String no = String.valueOf(i.memberId);
+        for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_WRITER_SNAPSHOT", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA", "PRM_REVIEW_REPORT", "PRM_REVIEW_HELPFUL"))
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + t + " WHERE ? IN (CREATED_BY, COALESCE(UPDATED_BY, ''))", Integer.class, no)).as(t).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND CREATED_BY = ?", Integer.class, no)).isZero();
+        assertThat(violations(at)).isEmpty();
+        admin.judgeObjection(mine, ver(mine), active(mine, null), modVer(active(mine, null)), true, "이 상품 이야기가 맞음", List.of(), APPROVER);
+        assertThat(statusOf(mine)).as("탈퇴 뒤에도 심사는 이어지고 알림은 보내지 않음").isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    @DisplayName("정리: 지운 글은 30일 뒤 비우고, 숨긴 사진은 기한이 지나면 파일까지 지운다. 권리침해로 가린 글은 기한이 지나도 그대로다")
+    void purge() {
+        Item i = buy(1), j = buy(2), k = buy(3);
+        long deleted = write(i), hidden = submits.write(j.memberId, j.orderNo, j.orderItemNo, input(4, GOOD), List.of(photo(40, 40))), rights = write(k);
+        long photo = mine(j, hidden).photos().getFirst().mediaId();
+        String path = jdbc.queryForObject("SELECT FILE_URL FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = ?", String.class, photo);
+        submits.delete(i.memberId, deleted);
+        admin.hidePhoto(hidden, photo, ver(hidden), "PORTRAIT_RIGHT", null, HIDER);
+        admin.startRights(rights, null, ver(rights), NOW.minusHours(1), "상호를 지워 달라는 이메일", HIDER);
+        assertThat(jobMapper.findOldPhotos(NOW.plusYears(1), 0, 1000)).contains(photo);
+        assertThat(jobMapper.findOldPhotos(NOW.minusYears(10), 0, 1000)).doesNotContain(photo);
+
+        clock.set(NOW.plusDays(29));
+        assertThat(retention.purge().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT REVIEW_BODY_CN FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, deleted)).isEqualTo(GOOD);
+        clock.set(NOW.plusDays(120));
+        assertThat(retention.purge().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForObject("SELECT REVIEW_BODY_CN FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, deleted)).isNull();
+        assertThat(jdbc.queryForList("SELECT 1 FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = ?", Integer.class, photo)).isEmpty();
+        assertThatThrownBy(() -> storage.read(path)).isInstanceOf(Exception.class);
+        assertThat(statusOf(rights)).isEqualTo("HIDDEN");
+        assertThat(violations(NOW.plusDays(120))).extracting(v -> v.substring(0, v.indexOf(':'))).containsOnly("RIGHTS_OVERDUE", "RIGHTS_NOT_NOTIFIED");
+    }
+
+    @Test
+    @DisplayName("임시조치 알림: 가린 다음 날과 7일 전, 3일 전부터는 매일 승인 권한자에게, 하루 전부터와 지난 뒤에는 최고 관리자에게도 간다")
+    void tempMeasureAlerts() {
+        long id = write(buy(1));
+        admin.startRights(id, null, ver(id), NOW.minusHours(1), "상호를 지워 달라는 이메일", HIDER);
+        LocalDateTime end = jdbc.queryForObject("SELECT TEMP_MEASURE_END_AT FROM PRM_REVIEW_MODERATION WHERE REVIEW_MODERATION_ID = ?", LocalDateTime.class, active(id, null));
+        Map<Integer, Boolean> sent = new LinkedHashMap<>();
+        for (int left : List.of(8, 7, 5, 3, 1, -2)) {
+            clock.set(end.toLocalDate().minusDays(left).atTime(9, 15));
+            assertThat(monitor.tempMeasures().batchRunStatusCd).isEqualTo("SUCCEEDED");
+            sent.put(left, jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class,
+                    "PRM_REVIEW_TEMP_MEASURE_EXPIRING:" + clock.instant().atZone(clock.getZone()).toLocalDate().toString().replace("-", "") + ":%") > 0);
+        }
+        assertThat(sent).containsExactly(Map.entry(8, false), Map.entry(7, true), Map.entry(5, false), Map.entry(3, true), Map.entry(1, true), Map.entry(-2, true));
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        assertThat(monitor.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");
+    }
 
     @BeforeEach
     void rows() {
@@ -97,7 +278,7 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE REVIEW_ID IN " + mine);
-        jdbc.update("UPDATE PRM_REVIEW SET CURRENT_REVIEW_MODERATION_ID = NULL, REVIEW_STATUS_CD = 'DELETED_BY_WRITER' WHERE ORDER_ITEM_ID > ?", BASE);
+        jdbc.update("UPDATE PRM_REVIEW SET CURRENT_REVIEW_MODERATION_ID = NULL, REVIEW_STATUS_CD = 'DELETED_BY_WRITER', CONTENT_PURGE_DUE_AT = COALESCE(CONTENT_PURGE_DUE_AT, NOW(6)) WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_REVIEW WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID > ?", BASE);
@@ -105,6 +286,10 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", BASE);
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD LIKE 'PRM_REVIEW%'");
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_REVIEW%')");
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
+        codes.reload();
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", BASE);
     }
@@ -130,8 +315,13 @@ class ReviewFlowTest {
         String at = "'" + DELIVERED.toString().replace('T', ' ') + ":00'";
         clone("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "DELIVERED_AT", at, "PURCHASE_CONFIRMED_AT", at, "FINAL_STATUS_REACHED_AT", at));
         clone("DLV_SHIPMENT_REQUEST_ITEM", "SHIPMENT_REQUEST_ITEM_ID = 1", Map.of("SHIPMENT_REQUEST_ITEM_ID", "" + id, "ORDER_ITEM_ID", "" + id));
-        clone("DLV_SHIPMENT_WAYBILL_ITEM", "SHIPMENT_WAYBILL_ID = 1 AND SHIPMENT_REQUEST_ITEM_ID = 1", Map.of("SHIPMENT_REQUEST_ITEM_ID", "" + id, "STOCK_COMMITMENT_ID", "NULL"));
+        box(id);
         return new Item(member, id, no, no + "-01");
+    }
+
+    /** 배송 완료된 박스에 담긴 줄 */
+    private void box(long id) {
+        clone("DLV_SHIPMENT_WAYBILL_ITEM", "SHIPMENT_WAYBILL_ID = 1 AND SHIPMENT_REQUEST_ITEM_ID = 1", Map.of("SHIPMENT_REQUEST_ITEM_ID", "" + id, "STOCK_COMMITMENT_ID", "NULL"));
     }
 
     private static Input input(int rating, String body) {
@@ -158,7 +348,7 @@ class ReviewFlowTest {
         return queries.mineOne(i.memberId, reviewId);
     }
 
-    private String status(long reviewId) {
+    private String statusOf(long reviewId) {
         return jdbc.queryForObject("SELECT REVIEW_STATUS_CD FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, reviewId);
     }
 
@@ -215,7 +405,7 @@ class ReviewFlowTest {
 
         submits.delete(i.memberId, id);
         submits.delete(i.memberId, id);
-        assertThat(status(id)).isEqualTo("DELETED_BY_WRITER");
+        assertThat(statusOf(id)).isEqualTo("DELETED_BY_WRITER");
         refused(ErrorCode.REVIEW_ALREADY_WRITTEN, () -> write(i));
     }
 
@@ -281,14 +471,14 @@ class ReviewFlowTest {
         refused(ErrorCode.REVIEW_SELF_REACTION, () -> report(1, id, null));
         for (int m = 2; m <= 5; m++) report(m, id, null);
         refused(ErrorCode.REVIEW_ALREADY_REPORTED, () -> report(2, id, null));
-        assertThat(status(id)).isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
 
         submits.edit(i.memberId, id, ver(id), input(5, GOOD + " 추천"), List.of(), List.of());
         assertThat(jdbc.queryForObject("SELECT OPEN_REPORT_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", Integer.class, id)).isZero();
         report(6, id, null);
-        assertThat(status(id)).as("고치기 전 신고 4건과 합치지 않음").isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).as("고치기 전 신고 4건과 합치지 않음").isEqualTo("PUBLISHED");
         for (int m = 2; m <= 4; m++) report(m, id, null);
-        assertThat(status(id)).isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
 
         // 회원 7은 다른 글 셋에서 고의적인 허위로 확정됨
         for (int n = 2; n <= 4; n++) {
@@ -297,13 +487,13 @@ class ReviewFlowTest {
             admin.dismissReports(other, ver(other), "BODY", null, pending(other), pending(other), "없는 일을 적은 신고", HIDER);
         }
         report(7, id, null);
-        assertThat(status(id)).as("허위 3번인 회원은 기록만 남음").isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).as("허위 3번인 회원은 기록만 남음").isEqualTo("PUBLISHED");
         List<Map<String, Object>> seen = list(adminQueries.detail(id, ROOT, List.of()).body(), "reports");
         assertThat(seen).filteredOn(x -> Boolean.TRUE.equals(x.get("counted"))).hasSize(4);
         assertThat(seen).extracting(x -> x.get("notCountedReason")).contains("FALSE_REPORTER", "OLD_VERSION");
 
         report(8, id, null);
-        assertThat(status(id)).isEqualTo("HIDDEN");
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
         assertThat(rounds(id)).containsExactly("REPORT_ACCUMULATED/ACTIVE");
     }
 
@@ -349,10 +539,10 @@ class ReviewFlowTest {
         for (int m = 2; m <= 6; m++) report(m, id, null);
         List<Long> all = pending(id);
         admin.dismissReports(id, ver(id), "BODY", null, all.subList(0, 2), List.of(), "상품에 관한 글임", HIDER);
-        assertThat(status(id)).isEqualTo("HIDDEN");
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
         refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> admin.dismissReports(id, ver(id), "BODY", null, all, List.of(), "상품에 관한 글임", HIDER));
         admin.dismissReports(id, ver(id), "BODY", null, all.subList(2, 5), List.of(), "상품에 관한 글임", HIDER);
-        assertThat(status(id)).isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
         assertThat(rounds(id)).containsExactly("REPORT_ACCUMULATED/REPUBLISHED");
 
         long other = write(buy(2));
@@ -362,7 +552,7 @@ class ReviewFlowTest {
         admin.acceptReports(other, ver(other), "BODY", null, two.subList(0, 1), "ADVERTISEMENT", null, HIDER);
         assertThat(rounds(other)).containsExactly("ADVERTISEMENT/ACTIVE");
         admin.dismissReports(other, ver(other), "BODY", null, two.subList(1, 2), List.of(), "중복 신고", HIDER);
-        assertThat(status(other)).as("인정한 숨김은 남은 신고를 기각해도 풀리지 않음").isEqualTo("HIDDEN");
+        assertThat(statusOf(other)).as("인정한 숨김은 남은 신고를 기각해도 풀리지 않음").isEqualTo("HIDDEN");
     }
 
     @Test
@@ -381,7 +571,7 @@ class ReviewFlowTest {
         long m = active(id, null);
         refused(ErrorCode.REVIEW_OBJECTION_SAME_ADMIN, () -> admin.judgeObjection(id, ver(id), m, modVer(m), true, null, all, HIDER));
         admin.judgeObjection(id, ver(id), m, modVer(m), true, null, all, APPROVER);
-        assertThat(status(id)).isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
         assertThat(pending(id)).isEmpty();
         assertThat(mine(i, id).status()).isEqualTo("PUBLISHED");
 
@@ -421,7 +611,7 @@ class ReviewFlowTest {
         long m = active(id, null);
         admin.judgeObjection(id, ver(id), m, modVer(m), true, null, List.of(), APPROVER);
         assertThat(rounds(id)).containsExactly("ABUSIVE/REPUBLISHED", "ORDER_RETURNED/ACTIVE");
-        assertThat(status(id)).isEqualTo("HIDDEN");
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
 
         // 다른 사유로 대체된 숨김은 뒤의 까닭이 풀리면 되살아난다
         Item j = buy(2);
@@ -432,7 +622,7 @@ class ReviewFlowTest {
         admin.judgeRights(b, ver(b), active(b, null), false, "본인이 아님을 확인함", APPROVER);
         assertThat(rounds(b)).containsExactly("ADVERTISEMENT/SUPERSEDED", "RIGHTS_INFRINGEMENT_TEMP/REPUBLISHED", "ADVERTISEMENT/ACTIVE");
         admin.republish(b, ver(b));
-        assertThat(status(b)).as("이어진 회차에서 판단했으므로 끝남").isEqualTo("PUBLISHED");
+        assertThat(statusOf(b)).as("이어진 회차에서 판단했으므로 끝남").isEqualTo("PUBLISHED");
     }
 
     @Test
@@ -471,7 +661,7 @@ class ReviewFlowTest {
         long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(5, GOOD), List.of(photo(50, 50), photo(60, 60)));
         long a = mine(i, id).photos().get(0).mediaId(), b = mine(i, id).photos().get(1).mediaId();
         for (int m = 2; m <= 6; m++) report(m, id, a);
-        assertThat(status(id)).isEqualTo("PUBLISHED");
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
         refused(ErrorCode.REVIEW_NOT_FOUND, () -> photos.requirePublic(id, a));
         assertThat(photos.requirePublic(id, b)).isNotNull();
         assertThat(jdbc.queryForObject("SELECT FILE_DELETE_DUE_AT FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = ?", LocalDateTime.class, a)).isEqualTo(NOW.plusDays(90));
@@ -539,6 +729,72 @@ class ReviewFlowTest {
         assertThat(list(d, "actions")).filteredOn(x -> "OBJECTION_JUDGE".equals(x.get("action"))).singleElement().satisfies(x -> assertThat(x).containsEntry("reason", "SAME_ADMIN"));
         assertThat(list(d, "history")).hasSize(2);
         assertThat(list(d, "moderations").getFirst()).containsEntry("reason", "OTHER");
+    }
+
+    private String token(long memberId) {
+        return "Bearer " + new com.shop.common.security.JwtService(jwtProps, clock).issue(com.shop.common.security.TokenAudience.MEMBER, memberId).value();
+    }
+
+    record Login(jakarta.servlet.http.Cookie session, jakarta.servlet.http.Cookie csrf) {
+        MockHttpServletRequestBuilder with(MockHttpServletRequestBuilder b) {
+            return b.cookie(session, csrf).header("X-CSRF-Token", csrf.getValue());
+        }
+    }
+
+    private Login login(String loginId, long adminId) throws Exception {
+        MvcResult r = mvc.perform(post("/api/admin/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"loginId\": \"" + loginId + "\", \"password\": \"Shop!Pass2026\"}")).andReturn();
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(200);
+        Login l = new Login(r.getResponse().getCookie("SHOP_ADMIN_SESSION"), r.getResponse().getCookie("SHOP_ADMIN_CSRF"));
+        mvc.perform(l.with(post("/api/admin/auth/mfa")).contentType(MediaType.APPLICATION_JSON).content("{\"code\": \"" + sms.lastCode("0109000" + String.format("%04d", adminId)) + "\"}"))
+                .andExpect(status().isNoContent());
+        return l;
+    }
+
+    @Test
+    @DisplayName("HTTP: 로그인 없이 쓸 수 없고, 사진과 함께 쓰면 201, 숨긴 사진은 바로 404. MD는 보기만 되고 처리는 403, 열람 사유가 없으면 400, 상세를 열면 접속 기록이 남는다")
+    void http() throws Exception {
+        List<Map<String, Object>> saved = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (1, 7)");
+        try {
+            String hash = passwords.encode("Shop!Pass2026");
+            for (long id : new long[]{1, 7})
+                jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ? WHERE ADMIN_USER_ID = ?", hash, cipher.encrypt("0109000" + String.format("%04d", id)), id);
+            Item i = buy(1);
+            String url = "/api/members/orders/" + i.orderNo + "/items/" + i.orderItemNo + "/review";
+            MockMultipartFile body = new MockMultipartFile("review", "", "application/json",
+                    ("{\"rating\": 5, \"sizeFeedback\": \"TRUE_TO_SIZE\", \"body\": \"" + GOOD + "\", \"newPhotos\": [{\"marketingUse\": false}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            MockMultipartFile jpg = (MockMultipartFile) photo(60, 60);
+            mvc.perform(multipart(url).file(body).file(jpg)).andExpect(status().isUnauthorized());
+            mvc.perform(multipart(url).file(body).file(new MockMultipartFile("photos", "a.jpg", "image/jpeg", "<svg/>".getBytes())).header("Authorization", token(i.memberId)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REVIEW_PHOTO_INVALID"));
+            MvcResult w = mvc.perform(multipart(url).file(body).file(jpg).header("Authorization", token(i.memberId))).andExpect(status().isCreated()).andReturn();
+            int id = com.jayway.jsonpath.JsonPath.read(w.getResponse().getContentAsString(), "$.reviewId"), photo = com.jayway.jsonpath.JsonPath.read(w.getResponse().getContentAsString(), "$.photos[0].mediaId");
+            String image = "/api/reviews/" + id + "/media/" + photo;
+            mvc.perform(get(image)).andExpect(status().isOk()).andExpect(header().string("X-Content-Type-Options", "nosniff")).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache")));
+            mvc.perform(get("/api/products/" + styleNo + "/reviews").header("X-Sales-Channel", "PC")).andExpect(status().isOk())
+                    .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(i.orderNo))));
+            mvc.perform(put("/api/members/reviews/" + id + "/helpful").header("Authorization", token(BASE + 2)).header("X-Sales-Channel", "PC")).andExpect(status().isNoContent());
+
+            String admins = "/api/admin/reviews/" + id, hide = "{\"reason\": \"OTHER\", \"detail\": \"다른 상품 이야기\", \"rowVersion\": 0}";
+            Login md = login("md.kim", 7);
+            mvc.perform(md.with(get("/api/admin/reviews"))).andExpect(status().isOk());
+            mvc.perform(md.with(get(admins))).andExpect(status().isBadRequest());
+            int seen = jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 7", Integer.class);
+            mvc.perform(md.with(get(admins)).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isOk());
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_PII_ACCESS_LOG WHERE ADMIN_USER_ID = 7", Integer.class)).isEqualTo(seen + 1);
+            for (String path : List.of("/hide", "/republish", "/delete", "/reports/accept", "/reports/dismiss", "/objection/accept", "/media/" + photo + "/hide", "/rights", "/rights/judge", "/helpful/restore"))
+                mvc.perform(md.with(post(admins + path)).header("X-Access-Reason", "CUSTOMER_INQUIRY").contentType(MediaType.APPLICATION_JSON).content(hide)).andExpect(status().isForbidden());
+            assertThat(statusOf(id)).isEqualTo("PUBLISHED");
+            Login root = login("admin.root", 1);
+            mvc.perform(post(admins + "/hide").cookie(root.session, root.csrf).header("X-Access-Reason", "CUSTOMER_INQUIRY").contentType(MediaType.APPLICATION_JSON).content(hide)).andExpect(status().isForbidden());
+            mvc.perform(root.with(post(admins + "/hide")).header("X-Access-Reason", "CUSTOMER_INQUIRY").contentType(MediaType.APPLICATION_JSON).content(hide)).andExpect(status().isOk());
+            mvc.perform(get(image)).andExpect(status().isNotFound());
+            mvc.perform(get("/api/members/me/reviews/" + id + "/media/" + photo).header("Authorization", token(i.memberId))).andExpect(status().isOk());
+            mvc.perform(get("/api/members/me/reviews/" + id + "/media/" + photo).header("Authorization", token(BASE + 2))).andExpect(status().isNotFound());
+        } finally {
+            for (Map<String, Object> a : saved)
+                jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_HASH = ?, MOBILE_PHONE_NUMBER_ENC = ?, LAST_LOGIN_AT = ? WHERE ADMIN_USER_ID = ?", a.get("PASSWORD_HASH"), a.get("MOBILE_PHONE_NUMBER_ENC"),
+                        a.get("LAST_LOGIN_AT"), a.get("ADMIN_USER_ID"));
+        }
     }
 
     @SuppressWarnings("unchecked")

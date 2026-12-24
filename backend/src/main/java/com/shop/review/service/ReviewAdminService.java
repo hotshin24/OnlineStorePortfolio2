@@ -31,13 +31,15 @@ public class ReviewAdminService {
     private final ReviewMapper mapper;
     private final ReviewStateService states;
     private final MemberLockSupport memberLocks;
+    private final ReviewNotices notices;
     private final ReviewPolicy policy;
     private final Clock clock;
 
-    public ReviewAdminService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewPolicy policy, Clock clock) {
+    public ReviewAdminService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, ReviewNotices notices, ReviewPolicy policy, Clock clock) {
         this.mapper = mapper;
         this.states = states;
         this.memberLocks = memberLocks;
+        this.notices = notices;
         this.policy = policy;
         this.clock = clock;
     }
@@ -175,6 +177,7 @@ public class ReviewAdminService {
         m.objectionProcessedAt = x.now;
         m.objectionProcessedByAdminUserId = adminUserId;
         RowVersions.requireUpdated(mapper.judgeObjection(m), "PRM_REVIEW_MODERATION", moderationId);
+        notices.objectionResult(x.r, m);
 
         if (accept && REPORTED.equals(m.hiddenReasonCd) && seenReportIds != null && !seenReportIds.isEmpty()) {
             for (Report r : mapper.findPendingReports(reviewId))
@@ -230,6 +233,7 @@ public class ReviewAdminService {
                 throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "이미 권리침해로 가린 상품평입니다.");
             states.hide(x.r, m, x.now);
         }
+        notices.rightsAction(x.r, m);
     }
 
     /**

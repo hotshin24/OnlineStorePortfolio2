@@ -121,12 +121,18 @@ public class ReviewStateService {
 
     private List<Moderation> holds(Review r, Purchase p, LocalDateTime now) {
         List<Moderation> out = new ArrayList<>();
-        if (p.remainingQty < 1) out.add(cause(RETURNED, RETURNED, 0));
-        else if (p.receivedQty < 1) out.add(cause(UNDELIVERED, UNDELIVERED, 0));
+        String fact = factualHold(p);
+        if (fact != null) out.add(cause(fact, fact, 0));
         out.addAll(superseded(r, null));
         int members = reporters(r, null, now);
         if (members >= policy.reportHideMembers()) out.add(cause(REPORTED, REPORTED, members));
         return out;
+    }
+
+    /** 주문 쪽의 사실 때문에 보일 수 없는 까닭: 남은 것이 없으면 반품, 받은 것이 없으면 배송 완료 취소 (PM-103 A, PM-427 A) */
+    static String factualHold(Purchase p) {
+        if (p.remainingQty < 1) return p.returnedQty > 0 ? RETURNED : UNDELIVERED;
+        return p.receivedQty < 1 ? UNDELIVERED : null;
     }
 
     /** 다른 제한으로 대체되어 아직 판단이 끝나지 않은 숨김. 이어 갈 새 회차의 모양으로 돌려준다 */
@@ -181,8 +187,10 @@ public class ReviewStateService {
 
     private void end(Review r, String status, String closeAs, LocalDateTime now) {
         Long moderationId = r.currentReviewModerationId;
-        r.currentReviewModerationId = null;
-        r.contentPurgeDueAt = now.plusDays(policy.deletedRetentionDays());
+        if (ReviewRows.DELETED_BY_WRITER.equals(status)) {   // 관리자 삭제는 사유를 볼 수 있게 제한을 계속 가리키고 글도 남긴다
+            r.currentReviewModerationId = null;
+            r.contentPurgeDueAt = now.plusDays(policy.deletedRetentionDays());
+        }
         change(r, status, now);
         if (moderationId != null) close(moderationId, closeAs, now);
     }

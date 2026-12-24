@@ -38,6 +38,7 @@ public class ReviewAdminQueryService {
 
     private final ReviewAdminMapper admin;
     private final ReviewMapper mapper;
+    private final com.shop.review.mapper.ReviewJobMapper jobs;
     private final ReviewStateService states;
     private final ReviewAdminService commands;
     private final ReviewPolicy policy;
@@ -45,10 +46,11 @@ public class ReviewAdminQueryService {
     private final ReviewPhotoStore photos;
     private final Clock clock;
 
-    public ReviewAdminQueryService(ReviewAdminMapper admin, ReviewMapper mapper, ReviewStateService states, ReviewAdminService commands, ReviewPolicy policy,
+    public ReviewAdminQueryService(ReviewAdminMapper admin, ReviewMapper mapper, com.shop.review.mapper.ReviewJobMapper jobs, ReviewStateService states, ReviewAdminService commands, ReviewPolicy policy,
                                    DetailRatings details, ReviewPhotoStore photos, Clock clock) {
         this.admin = admin;
         this.mapper = mapper;
+        this.jobs = jobs;
         this.states = states;
         this.commands = commands;
         this.policy = policy;
@@ -131,6 +133,9 @@ public class ReviewAdminQueryService {
         out.put("compensationText", r.compensationDisclosureDesc);
         out.put("gradeName", d.get("gradeName"));
         out.put("helpfulCount", d.get("helpfulCount"));
+        List<Map<String, Object>> excluded = jobs.findExcludedHelpful(reviewId);
+        excluded.forEach(x -> x.put("restorable", yes(x.get("restorable"))));
+        out.put("helpful", map("count", d.get("helpfulCount"), "excludedCount", excluded.stream().filter(x -> yes(x.get("restorable"))).count(), "filterEnabled", policy.helpfulGuard(), "excluded", excluded));
         out.put("createdAt", d.get("createdAt"));
         out.put("editedAt", r.lastEditedAt);
         out.put("editCount", r.editCnt);

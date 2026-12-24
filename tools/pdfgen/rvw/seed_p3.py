@@ -26,9 +26,9 @@ RANGE = {'REVIEW_WRITE_PERIOD': (1, 365), 'REVIEW_MIN_BODY_LENGTH': (1, 100), 'R
          'REVIEW_HELPFUL_NEW_MEMBER_RATE': (1, 99), 'REVIEW_HELPFUL_DAILY_LIMIT': (10, 10000), 'REVIEW_HELPFUL_TOGGLE_LIMIT': (2, 1000)}
 EDIT_N = {'REVIEW_DELETED_CONTENT_RETENTION', 'REVIEW_HIDDEN_MEDIA_RETENTION', 'REVIEW_OBJECTION_PERIOD', 'REVIEW_REJECTED_MEDIA_RETENTION', 'REVIEW_ADMIN_DELETED_MEDIA_RETENTION', 'REVIEW_REMOVED_MEDIA_HOLD_PERIOD', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
 P = D.POLICY; assert all(r[3] != '' for r in P); assert {r[0] for r in P} == set(RANGE)
-G = RV['REVIEW_POLICY']; o = [f'-- V92__prm_review_seed.sql: 상품평 정책값 {len(P)}개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 3개, 알림 문구 5개',
+G = RV['REVIEW_POLICY']; o = [f'-- V92__prm_review_seed.sql: 상품평 정책값 {len(P)}개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 5개, 알림 문구 5개',
  '-- tools/pdfgen/rvw/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
- '-- 근거: PM-415 A·PM-422 A·PM-428 A·PM-434 A~PM-436 A(정책값), IM-1353 A(세부 평가), PM-121 A·SY-57 A(상태 이력), AD-56 A(권한), PM-131 A·BT-46 A·BT-47 A(작업). 사용자 승인 2026-12-25.',
+ '-- 근거: PM-415 A·PM-422 A·PM-428 A·PM-434 A~PM-436 A(정책값), IM-1353 A(세부 평가), PM-121 A·SY-57 A(상태 이력), AD-56 A(권한), PM-131 A·PM-409 A·BT-46 A·BT-47 A(작업). 사용자 승인 2026-12-25.',
  '-- 넣지 않은 것: 권리침해의 저절로 공개·삭제(PM-432 보류), 판매자 답글의 변경 기록 대상(답글을 열 때).', '', 'SET NAMES utf8mb4;', '',
  '-- REVIEW_POLICY 정책값', GC + row(G['gid'], 'REVIEW_POLICY', '리뷰 정책 기준값', 'Review Policy Threshold', 'PRM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)') + ';',
  CC + ',\n'.join(row(G['codes'][c], G['gid'], 'REVIEW_POLICY', c, ko, en, f'{d} ({b}).', n * 10, 'N' if c in EDIT_N else 'Y', v, u, 'YN' if c.endswith('_YN') else 'INTEGER', str(RANGE[c][0]), str(RANGE[c][1])) for n, (c, ko, en, v, u, b, d) in enumerate(P, 1)) + ';', '']
@@ -45,7 +45,7 @@ o += ['-- 메뉴와 권한 (AD-56 A): 숨기기·신고 처리 = WRITE, 이의 �
   + ',\n'.join(row(i, 'PRM_REVIEW', a, '상품평 관리', 270, 'Y', 'N') for a, i in PID.items()) + ';',
  '-- 역할: ' + ' / '.join(f'{r} {n} {"·".join(a)}' for r, a, n in ROLE),
  'INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n' + ',\n'.join(row(r, PID[a]) for r, aa, _n in ROLE for a in aa) + ';', '']
-B = load('bat'); J = [j for j in B.JOBS if j[0].startswith('PRM_REVIEW_')]; assert len(J) == 3
+B = load('bat'); J = [j for j in B.JOBS if j[0].startswith('PRM_REVIEW_')]; assert len(J) == 5
 o += ['-- 배치 작업', 'INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
   + ',\n'.join(row(80 + k, j[0], j[1], f'{j[1]} ({j[-1]})', j[2], j[3], 'Y', j[6], j[7], j[4], j[5], j[8], j[9], 'Y' if j[0] in B.PII_PURGE_JOBS else 'N') for k, j in enumerate(J)) + ';', '']
 # 알림 문구. 변수는 서버(18번)가 정한 이름이다. 업체 코드는 1차 시드와 같은 예시이고 카카오 검수는 [확인 필요: 알림 업체 계약]

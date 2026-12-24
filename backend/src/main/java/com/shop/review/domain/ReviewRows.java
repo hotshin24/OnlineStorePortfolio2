@@ -220,5 +220,6 @@ public final class ReviewRows {
         public long reviewId;
         public boolean mine;
         public boolean reportedByMe;
+        public boolean helpfulByMe;
     }
 }

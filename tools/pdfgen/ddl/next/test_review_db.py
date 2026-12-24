@@ -17,8 +17,9 @@ SHOW = "UPDATE PRM_REVIEW SET REVIEW_STATUS_CD = 'PUBLISHED', CURRENT_REVIEW_MOD
 CLOSE = "UPDATE PRM_REVIEW_MODERATION SET MODERATION_STATUS_CD = 'REPUBLISHED', CLOSED_AT = NOW(6){} WHERE REVIEW_MODERATION_ID = {};"
 m = V.start()
 try:
-    m.run('SET GLOBAL event_scheduler = OFF;', db=None)
+    m.run('SET GLOBAL event_scheduler = ON;', db=None)   # 켠 채로 넣어, 만든 순간 도는 이벤트가 있으면 찾는다
     er = [(os.path.basename(f), x) for f in VN.vfiles() for x in m.run(open(f, encoding='utf-8').read())[1][:2]]; say('V 파일 전부 오류 0', not er, er)
+    o = m.run('DO SLEEP(3); SELECT COUNT(*) FROM SYS_BATCH_RUN;')[0].strip(); say('파일을 넣은 직후 저절로 돈 작업이 없음', o == '0', o); m.run('SET GLOBAL event_scheduler = OFF;', db=None)
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; say(f'테스트 데이터 {n}행 오류 0', not e, e[:3])
     def step(name, q, want, style=1):   # 커밋하면서 이어 간다
         e1 = m.run('SET NAMES utf8mb4;START TRANSACTION;' + q + 'COMMIT;')[1] if q else []; e2 = m.run(RUN)[1]; o = m.run(GET.format(style))[0].strip()
