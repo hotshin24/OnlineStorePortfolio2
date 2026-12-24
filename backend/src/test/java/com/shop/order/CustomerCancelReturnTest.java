@@ -1179,6 +1179,7 @@ class CustomerCancelReturnTest {
 
     /** 12-07 배송 완료, 구매 확정까지 마친 한 벌 */
     private Paid confirmedOne(long member, String address) {
+        clock.set(NOW);   // 앞 주문의 배송 완료 뒤 시각에서 되돌린다
         Paid p = paid(member, 1, address);
         long w = ship(p, 1, NOW);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));

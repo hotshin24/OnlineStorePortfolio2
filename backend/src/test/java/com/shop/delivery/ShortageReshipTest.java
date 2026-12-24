@@ -296,6 +296,7 @@ class ShortageReshipTest {
 
     /** 2벌을 한 박스로 보내 12-07 10:00 배송 완료, 지금 시각 12-07 12:00 */
     private Shipped deliveredTwo() {
+        clock.set(NOW);
         Shipped s = shipped(2, 2);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
