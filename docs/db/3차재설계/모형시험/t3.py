@@ -205,5 +205,8 @@ old = [('리뷰', 'X'), ('규칙', 'X'), ('회원', 'S'), ('정의', 'S')]; new 
 ok('T17 처음 순서는 주문 생성·관리자 저장과 각각 교착', dead([old, order]) and dead([old, admin]))
 ok('T17 고친 순서는 셋을 함께 돌려도 교착 없음', not dead([new, new, order, admin]))
 
+pay, claim = [('주문', 'X'), ('회원', 'X')], [('회원', 'X'), ('주문', 'X')]
+ok('T17 결제(주문→회원)와 클레임 설계(회원→주문)는 교착', dead([pay, claim]) and not dead([pay, pay]))
+
 for n, c in R: print('통과' if c else '실패', n)
 print(f'{sum(c for _, c in R)}/{len(R)}'); sys.exit(any(not c for _, c in R))
