@@ -46,6 +46,13 @@ def text(h):
     return html.unescape(re.sub(r'<[^>]+>', '', h))
 
 
+def drop(h):
+    """고르지 않은 선택지 줄을 뺀다 ("이 안이면 …을 바꾼다"는 문장이 실제로 바뀐 것처럼 잡히지 않게). 고른 줄은 배경색이나 chosen 표시가 있다."""
+    if not re.search(r'<tr (?:style="background:#e3eefb"|class="chosen")', h):
+        return h
+    return re.sub(r'<tr>\s*<td[^>]*>(?:<b>)?[A-F](?:</b>)?</td>.*?</tr>', '', h, flags=re.S)
+
+
 def cut(s, a, b):
     """a~b 구간. 끝에서 번호가 잘리지 않게 넓힌다('IM-848'이 'IM-8'이 되지 않게)."""
     a, b = max(0, a), min(len(s), b)
@@ -133,7 +140,7 @@ def main():
                 assert os.path.exists(os.path.join(ROOT, loc)), loc
             assert no not in R, no
             ti = re.sub(rf'^.*?결정 {re.escape(no.split()[-1])}\. ?', '', ti)
-            R[no] = dict(day=days[-1] if days else '자료 부족', basis='결정 PDF', title=ti, src=loc, pdf=pdf[stem], text=t, notice=nt)
+            R[no] = dict(day=days[-1] if days else '자료 부족', basis='결정 PDF', title=ti, src=loc, pdf=pdf[stem], text=t, pick=text(drop(h)), notice=nt)
     for name, src in RECORD.items():
         h = open(os.path.join(tmp, name, 'r.html'), encoding='utf-8').read()
         parts = re.split(r'(?=<h[2-4][^>]*>\s*(?:<[^>]+>\s*)*(?:C|PC|OC|PYC|R|M)-\d+(?: 재확인)?\.)', h)[1:]
@@ -144,8 +151,9 @@ def main():
             no = ('상품 ' if m[1][:2] in ('R-', 'M-') else '') + m[1]
             if no in got:
                 got[no]['text'] += '\n' + text(body)
+                got[no]['pick'] += '\n' + text(drop(body))
             else:
-                got[no] = dict(title=m[3].strip(), text=text(body))
+                got[no] = dict(title=m[3].strip(), text=text(body), pick=text(drop(body)))
         seen = first_seen(P + src, [k.split()[-1] for k in got])
         for no, d in got.items():
             td = re.search(r'\((2026-\d\d-\d\d)\)$', d['title'])   # 제목 끝에 결정한 날을 적은 것
@@ -216,7 +224,9 @@ def main():
         for s in re.findall(r'\[(?:변경|보완)\][^\n\[]*', d['text']):
             add(s, '원문의 [변경]·[보완] 표시')
     for no, d in R.items():
-        for s in re.split(r'\n|(?<=[다요음함됨])\. ', d['text']):
+        done = False   # 답을 받은 뒤의 글(반영)인가
+        for s in re.split(r'\n|(?<=[다요음함됨])\. ', d.get('pick', '')):
+            done = done or '사용자 답변' in s
             if NOISE.search(s):
                 continue
             for m in WORD.finditer(s):   # 바꿈을 뜻하는 말의 바로 앞(45자)이나 뒤(15자)에 나온 번호만
@@ -226,7 +236,7 @@ def main():
                             if judged[n, no] == '바뀜':
                                 known[n].setdefault(no, '사람이 읽고 확인')
                         else:
-                            maybe[n].setdefault(no, re.sub(r'\s+', ' ', s[max(0, m.start() - 110):m.end() + 60]))
+                            maybe[n].setdefault(no, ('반영: ' if done else '') + re.sub(r'\s+', ' ', s[max(0, m.start() - 110):m.end() + 60]))
     other = collections.defaultdict(list)   # 9번이 11-21 대화에서 뽑은 목록 (docs/개발기록/추천과다른선택_1121.tsv)
     for l in open(os.path.join(ROOT, 'docs/개발기록/추천과다른선택_1121.tsv'), encoding='utf-8').read().split('\n')[1:]:
         c = l.split('\t')
