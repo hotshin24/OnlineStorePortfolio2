@@ -125,6 +125,9 @@ public class PriceChangeService {
         return brandsOfStyles(s);
     }
 
+    /** 작업 로그의 대상 ID */
+    public long requestId(String requestNo) { return mapper.findRequestByNo(requestNo).priceChangeRequestId; }
+
     public List<Long> brandsOfRequest(String requestNo) {
         return brandsOfStyles(mapper.findRequestStyleIds(request(requestNo).priceChangeRequestId));
     }
