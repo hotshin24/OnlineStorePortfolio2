@@ -13,7 +13,7 @@
 | `cases.py`, `fill.py`, `fill_lib.py`, `PREP.md`, `DENY.md`, `DATA.md` | 시연 질문, 정답 채우기, 시연 준비, 권한 거부 사례, 시험 데이터 |
 
 ## 자체 시험 (Docker·DB·모델 없음, 함께 돌려도 됨)
-`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `bash guard_test.sh`
+`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `python3 newcheck.py --test` · `python3 contest.py --test` · `bash guard_test.sh`
 
 ## 재개 순서
 1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
