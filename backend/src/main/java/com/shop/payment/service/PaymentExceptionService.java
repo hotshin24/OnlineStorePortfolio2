@@ -92,7 +92,8 @@ public class PaymentExceptionService {
             if (!undecided(p)) return view(p, false, "다른 처리가 먼저 확정했습니다");
             boolean changed = payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
             boolean resolved = false;
-            if (changed && open(pr)) resolved = mapper.resolveProcessing(p.paymentId, now, adminId, null, new Audited() {}) == 1;
+            // 이 조회가 새 예외(금액·상태 불일치)를 열었으면 끝낸 것으로 두지 않는다
+            if (changed && open(pr) && !pr.manualCheckOpened) resolved = mapper.resolveProcessing(p.paymentId, now, adminId, null, new Audited() {}) == 1;
             return view(p, resolved, changed ? "PG 결과로 확정" : "PG 상태 " + pr.pgPaymentStatusRawVal + ", 그대로");
         });
     }

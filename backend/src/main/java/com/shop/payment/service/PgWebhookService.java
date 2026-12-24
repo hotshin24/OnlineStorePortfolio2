@@ -162,25 +162,35 @@ public class PgWebhookService {
         PgPayment result = r;
         long paymentId = p.paymentId;
         long orderId = p.orderId;
-        Outcome out = tx.execute(s -> {
-            LocalDateTime now = ctx.now();
-            OrderPaymentState o = orders.lockById(orderId);
-            List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
-            PaymentRow cur = PaymentService.pick(ps, paymentId);
-            PaymentProcessingRow pr = mapper.lockProcessing(paymentId);
-            boolean changed = payments.applyPgResult(o, ps, cur, pr, result, "WEBHOOK", now);
-            w.matchedPaymentId = paymentId;
-            w.processedAt = now;
-            w.nextRetryAt = null;
-            w.webhookProcessingStatusCd = changed ? "APPLIED" : "IGNORED";
-            w.webhookProcessingReasonCd = changed ? null : "ALREADY_APPLIED";
-            if (mapper.updateWebhookResult(w) == 0) {   // 선점 기한이 지나 다른 처리기가 인수함: 반영을 되돌린다 (PYC-129 B)
-                s.setRollbackOnly();
-                return Outcome.SKIPPED;
-            }
-            ctx.count(changed ? "applied" : "already_applied");
-            return Outcome.SUCCESS;
-        });
+        Outcome out;
+        try {
+            out = tx.execute(s -> {
+                LocalDateTime now = ctx.now();
+                OrderPaymentState o = orders.lockById(orderId);
+                List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
+                PaymentRow cur = PaymentService.pick(ps, paymentId);
+                PaymentProcessingRow pr = mapper.lockProcessing(paymentId);
+                boolean changed = payments.applyPgResult(o, ps, cur, pr, result, "WEBHOOK", now);
+                w.matchedPaymentId = paymentId;
+                w.processedAt = now;
+                w.nextRetryAt = null;
+                w.webhookProcessingStatusCd = changed ? "APPLIED" : "IGNORED";
+                w.webhookProcessingReasonCd = changed ? null : "ALREADY_APPLIED";
+                if (mapper.updateWebhookResult(w) == 0) {   // 선점 기한이 지나 다른 처리기가 인수함: 반영을 되돌린다 (PYC-129 B)
+                    s.setRollbackOnly();
+                    return Outcome.SKIPPED;
+                }
+                ctx.count(changed ? "applied" : "already_applied");
+                return Outcome.SUCCESS;
+            });
+        } catch (RuntimeException e) {
+            // 반영하다 난 오류: 결제 쪽은 모두 되돌려졌다. 횟수를 세어 다시 하고, 한도를 넘으면 운영 검토로 (정책명세 50조 4항·5항, PYC-131 A)
+            log.warn("웹훅 {} 결제 반영 오류", id, com.shop.common.persistence.DbErrors.forLog(e));
+            WebhookInboxRow again = mapper.findWebhook(id);   // 되돌려진 트랜잭션에서 바꾼 값을 버리고 저장된 행부터
+            again.claimedAt = claimedAt;
+            again.matchedPaymentId = paymentId;
+            return retry(ctx, again, "INQUIRY_FAILED", null, "APPLY", PaymentService.cut(e.getClass().getSimpleName(), 100));
+        }
         return out;
     }
 

@@ -149,8 +149,9 @@ public class AiAnswerReader {
         return out.size() < 2 ? null : new Choices(question, out, search == null ? SearchState.EMPTY.conditionHash() : search.state().conditionHash());
     }
 
-    /** 회원이 말한 치수를 되짚을 수 있는 칸. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6) */
-    private static final java.util.Set<String> NOT_KEPT = java.util.Set.of("differenceCm");
+    /** 고객 도구마다, 회원이 말한 치수나 사이즈를 되짚을 수 있는 칸. 옷 실측은 공개 값이지만 고른 한 줄의 값은 그 사이즈를 알려 준다. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6, AI-126) */
+    private static final Map<String, java.util.Set<String>> NOT_KEPT = Map.of("closest_size", java.util.Set.of("differenceCm", "size", "cm"), "compare_products", java.util.Set.of("size", "measurements"),
+            "find_products", java.util.Set.of("sizesInStock"));
 
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
@@ -163,7 +164,7 @@ public class AiAnswerReader {
                 int i = r.asInt(-1);
                 if (i < 0 || i >= o.rows().size() || left-- <= 0) continue;
                 Map<String, Object> values = new java.util.LinkedHashMap<>();
-                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString()) && !NOT_KEPT.contains(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
+                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString()) && !NOT_KEPT.getOrDefault(o.tool(), java.util.Set.of()).contains(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
                 out.computeIfAbsent(t.path("ref").asString(), k -> new ArrayList<>()).add(Map.of("row", i, "values", values));
             }
         }

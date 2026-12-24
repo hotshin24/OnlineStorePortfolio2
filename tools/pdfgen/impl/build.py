@@ -90,6 +90,7 @@ DAYS.update({f'IM-{n}': '2026-12-20' for n in range(917, 925)})   # 대용량 �
 DAYS.update({f'IM-{n}': '2026-12-21' for n in range(970, 975)})   # 회원 → 재고 잠금 순서·잠금 충돌 재시도 (3번 세션)
 DAYS.update({f'IM-{n}': '2026-12-22' for n in range(990, 992)})   # 결제 완료 일시·회원 가입일 인덱스 (2번 세션)
 DAYS['IM-992'] = '2026-12-24'   # 쓰지 않는 정책값 9개 수정 막기 (질문 1번 세션 Q31, 반영 2번 세션)
+DAYS['IM-1110'] = '2026-12-24'   # 주문 요청 내용 해시에서 받는 사람 정보를 뺌 (7번 세션, 질문 없이 수정)
 DAYS.update({'IM-993': '2026-12-24'})   # 도서산간 주문 차단 (2번 세션)
 DAYS.update({'IM-1090': '2026-12-24', 'IM-1091': '2026-12-24'})   # AI 매출 비교 결함 (11번 세션, 질문 없이 수정)
 DAYS.update({f'IM-{n}': '2026-12-24' for n in range(1000, 1009)})   # AI 화면·결제 결과 불명·출고 마감 표시 (6번 세션)
@@ -151,6 +152,13 @@ def load():
     return recs
 
 
+def plain(h):
+    """사용자에게 묻지 않은 결함 수정: 빈 선택지 표와 "추천 없음", "추천과 다른 선택이다"를 뺀다"""
+    h, n = re.subn(r'<table><tr><th[^>]*>선택지</th>.*?</table><div><b>추천 없음\.</b></div>', '', h, flags=re.S)
+    assert n == 1
+    return h.replace('<p><b>추천과 다른 선택이다.</b></p>', '')
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     for c in load():
@@ -160,7 +168,7 @@ def main(out):
         body = (f'<h1>구현 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고, 반영은 답을 받은 뒤 알린 내용이다. '
                 '굵은 기호가 추천안, 파란 행이 고른 안이다. 2026-12-05 사용자 답 "a"(IM-9 A)로 대화 원문을 옮겨 적었다(대화의 제목 줄은 굵은 글씨로).</div>'
-                + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + one(c))
+                + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + (one(c) if c[5] else plain(one(c))))
         pad = re.sub(r'-(\d)$', r'-0\1', no)
         n = f"구현결정_{pad}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(

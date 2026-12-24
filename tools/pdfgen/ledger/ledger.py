@@ -45,7 +45,7 @@ RULES = [
     (r'구현/백엔드시험', '현재', P + 'impl/test_report.py|backend/src/test/java', '3번', '시험 547개 → 26일 통합 기준의 수. AI 시험이 없음'),
     (r'구현/대용량DB', '현재', '생성기 없음', '4번', '대용량 DB의 회원 목록과 대조'),
     (r'구현/화면테스트', '기록', '생성기 없음', '6번', '1~5단계 기록. 뒤에 생긴 시험은 프론트엔드 현황에 적음'),
-    (r'메뉴얼/', '현재', P + 'manual', '6번', 'AI 도우미, 반품 신청, 주소록, 대시보드 등 12-19 뒤의 화면이 없음'),
+    (r'메뉴얼/', '현재', P + 'manual', '11번', '원본은 지금 화면에 맞춤(12-24, 11번). 새 사진과 PDF는 25~26일'),
     (r'시나리오/', '현재', P + 'scenario/gen.py', '3번', '바뀐 테이블 이름, 반품 신청(클레임 1차), 테이블과 작업 수'),
     (r'용어집/DB', '현재', P + 'glossary', '2번', ''),
     (r'용어집/업무', '현재', P + 'glossary', '8번', '12-16 뒤의 용어(소셜 로그인, 반품 신청, AI 도우미)와 바뀐 테이블 이름'),
@@ -74,6 +74,42 @@ RULES = [
 ]
 DOM = {'01': 'cols', '02': 'prd', '03': 'ord', '04': 'pay', '05': 'inv', '06': 'dlv', '07': 'clm|cs', '08': 'prm|dsp|rvw',
        '09': 'wms|stl|sou', '10': 'common|adm|sys|bat|ntf|stat|aidb'}
+
+
+# 폴더 하나에 원본이 여럿인 문서는 자기 원본만 본다 (2026-12-25: 옆 파일이 바뀌었다고 다시 만든 문서까지 "업데이트 필요"로 돌아가던 것)
+SCREEN = {
+    '관리자_계정': 'admin_account', '관리자_장바구니': 'admin_cart', '관리자_배송': 'admin_delivery', '관리자_전시': 'admin_display',
+    '관리자_고객센터': 'admin_inquiry', '관리자_재고_입고': 'admin_inventory_inbound', '관리자_재고입고': 'admin_inventory_inbound',
+    '관리자_재고': 'admin_inventory', '관리자_회원': 'admin_member', '관리자_운영': 'admin_operations', '관리자_주문': 'admin_order',
+    '관리자_결제': 'admin_payment', '관리자_가격': 'admin_price', '관리자_상품마스터': 'admin_product_master', '관리자_상품': 'admin_product',
+    '관리자_프로모션': 'admin_promotion', '관리자_리뷰': 'admin_review', '관리자_정산': 'admin_settlement', '관리자_출고작업': 'admin_shipment_work',
+    '관리자_생산소싱': 'admin_sourcing', '관리자_통계': 'admin_stat', '관리자_시스템': 'admin_system', '관리자_창고': 'admin_warehouse',
+    '장바구니': 'cart', '회원계정': 'member_account', '회원_계정': 'member_account', '쿠폰': 'member_coupon', '배송조회': 'member_delivery', '전시': 'member_display',
+    '고객센터': 'member_inquiry', '로그인_가입': 'member_login', '메인': 'member_main', '주문목록': 'member_order_list',
+    '개인정보처리방침': 'member_privacy_terms', '상품목록': 'member_product_list', '상품상세': 'member_product', '리뷰': 'member_review',
+    '배송반품안내': 'member_shipping_returns', '주문상세': 'order_detail', '주문서': 'order', '결제': 'payment'}
+POLICY = {'회원': 'content', '상품': 'prd_content', '주문': 'ord_content', '결제': 'pay_content', '배송': 'dlv_content', '재고': 'inv_content',
+          '마케팅전시': 'prm_content|dsp_content|rvw_content', '고객지원': 'clm_content|cs_content', '공급정산': 'wms_content|stl_content|sou_content',
+          '운영기반': 'common_content|adm_content|sys_content|bat_content|ntf_content|stat_content'}
+
+
+def own_source(q, src):
+    """이 PDF의 원본 파일. 못 찾으면 멈춘다 (폴더 전체로 되돌아가 숫자가 틀리는 것보다 낫다)."""
+    n = os.path.basename(q)
+    m = re.match(r'화면/프론트엔드/(관리자|고객)_(\d\d)_', q)
+    if m:
+        d = os.path.join(ROOT, P + 'screen/frontend')
+        f = [x for x in os.listdir(d) if x.startswith(('admin_' if m.group(1) == '관리자' else 'customer_') + m.group(2) + '_') and x.endswith('.html')]
+        assert len(f) == 1, (q, f)
+        return P + 'screen/frontend/' + f[0]
+    if re.match(r'화면/(관리자|회원)/', q):
+        k = [x for x in SCREEN if n.startswith(x + '_화면')]
+        assert len(k) == 1, (q, k)
+        return P + 'screen/' + SCREEN[k[0]] + '.html'
+    m = re.match(r'정책명세/(.+?)(도메인)?_정책명세\.pdf', q)
+    if m:
+        return '|'.join(P + 'policy/' + x + '.py' for x in POLICY[m.group(1)].split('|'))
+    return src
 
 
 # 확인 단계 (2026-12-24 사용자 지시: 글자가 같은 것만으로 완료로 보지 않는다)
@@ -118,6 +154,14 @@ def main():
             if l.strip():
                 c = l.split('\t')
                 done[c[0]] = c
+    noted = {}   # 완료 기록의 줄이 올라간 시각. PDF가 그 뒤에 바뀌면 다시 확인해야 한다
+    if done:
+        t = 0
+        for l in git('blame', '--line-porcelain', '--', DONE).split('\n'):
+            if l.startswith('committer-time '):
+                t = int(l.split()[1])
+            elif l.startswith('\t'):
+                noted[l[1:].split('\t')[0]] = t
     times = {}   # HEAD에 든 커밋의 시각 (앞 7자리)
     for l in git('log', '--format=%H %ct').split('\n'):
         if l:
@@ -133,6 +177,7 @@ def main():
         m = re.match(r'테이블_컬럼/(\d\d)_', q)
         if m and m.group(1) in DOM and '결정.pdf' not in q:
             src = '|'.join(P + d for d in DOM[m.group(1)].split('|'))
+        src = own_source(q, src)
         h = last.get(p) if p in tracked else None
         s = src_time(src) if '/' in src and kind in ('현재', '기록') else None
         newer = bool(h and s and int(s[0]) > int(h[1]))
@@ -141,7 +186,7 @@ def main():
             st = '제외'
         elif kind == '보류':
             st = '보류 (사용자 지시 때만)'
-        elif d and h and times.get(d[1][:7], 0) >= max(int(h[1]), int(s[0]) if s and kind == '현재' else 0):   # 결정 기록은 원본 하나를 수백 개가 함께 써서 자기 PDF의 시각만 본다. 원본과 글자가 같은지는 26일 통합 커밋에서 다시 비교한다
+        elif d and h and noted.get(p, 0) >= int(h[1]) and times.get(d[1][:7], 0) >= (int(s[0]) if s and kind == '현재' else 0):   # PDF는 완료 줄보다 먼저(또는 함께) 올라가고, 적은 기준 커밋에 원본의 마지막 변경이 들어 있어야 한다. 결정 기록은 원본 하나를 수백 개가 함께 써서 원본의 시각은 보지 않는다. 원본과 글자가 같은지는 26일 통합 커밋에서 다시 비교한다
             st = LEVEL[level(d)]
         elif kind == '기록':
             st = '기록 유지, 내용 대조 대기' if who != '-' else '기록 유지'
