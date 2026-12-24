@@ -71,7 +71,8 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
   );
 }
 
-function TurnState({ turn: t, busy, onRetry, onCancel }: { turn: AiTurn; busy: boolean; onRetry: () => void; onCancel: () => void }) {
+/** numbered: 음성 쇼핑에서 "두 번째 거"라고 말할 수 있게 상품에 번호를 붙인다 */
+export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel }: { turn: AiTurn; busy: boolean; numbered?: boolean; onRetry: () => void; onCancel: () => void }) {
   const fail = (text: string, action = "Try again") => (
     <p className={form.alert} role="alert">
       {text}{" "}
@@ -89,7 +90,7 @@ function TurnState({ turn: t, busy, onRetry, onCancel }: { turn: AiTurn; busy: b
     if (r.status === "FAILED") return fail(failureText(r.failure?.code), "Ask again");
     if (r.status === "CANCELED") return fail("Canceled.", "Ask again");
     const answer = readAnswer<ProductCardData>(r.answer);
-    return answer ? <Answer answer={answer} partial={r.status === "PARTIALLY_SUCCEEDED"} /> : fail("We couldn't read this answer.", "Ask again");
+    return answer ? <Answer answer={answer} numbered={numbered} partial={r.status === "PARTIALLY_SUCCEEDED"} /> : fail("We couldn't read this answer.", "Ask again");
   }
   const looked = r?.progress?.toolCallCnt ?? 0;
   return (
@@ -107,7 +108,7 @@ function TurnState({ turn: t, busy, onRetry, onCancel }: { turn: AiTurn; busy: b
 }
 
 /** 답은 글자로만 그린다. 상품은 서버가 고른 상품 카드 자료를 기존 카드로 보인다 (가격·품절은 서버 값) */
-function Answer({ answer: a, partial }: { answer: AiAnswer<ProductCardData>; partial: boolean }) {
+function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
     <article className={styles.answer} aria-label="AI answer">
       <span className={styles.badge}>{a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
@@ -138,8 +139,9 @@ function Answer({ answer: a, partial }: { answer: AiAnswer<ProductCardData>; par
       ))}
       {a.products.length > 0 && (
         <ul className={styles.products}>
-          {a.products.map((p) => (
+          {a.products.map((p, i) => (
             <li key={p.styleNo}>
+              {numbered && <span className={styles.badge}>No. {i + 1}</span>}
               <ProductCard product={p} sizeOpen="float" />
             </li>
           ))}

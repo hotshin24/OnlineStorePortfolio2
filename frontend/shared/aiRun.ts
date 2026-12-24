@@ -104,9 +104,10 @@ const asError = (e: unknown): AiError => (typeof e === "object" && e !== null &&
 export type AiConversationState = {
   turns: AiTurn[];
   busy: boolean;
-  ask: (question: string, context?: AiContext) => void;
+  /** 보낸 질문의 키. 보내지 못했으면 undefined */
+  ask: (question: string, context?: AiContext) => string | undefined;
   /** 전송 실패·연결 끊김은 같은 요청 키로 이어 가고, 끝난 실행과 409는 새 키로 다시 묻는다 */
-  retry: (turn: AiTurn) => void;
+  retry: (turn: AiTurn) => string | undefined;
   cancel: () => void;
   reset: () => void;
 };
@@ -210,6 +211,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     const turn: AiTurn = { key: newKey(), question, context };
     setTurns((ts) => [...ts, turn].slice(-MAX_TURNS));
     void send(turn, conversationNo);
+    return turn.key;
   };
 
   return {
@@ -217,18 +219,19 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     busy: waiting,
     ask: (question, context) => {
       const q = question.trim();
-      if (q && !waiting && !sending.current) add(q, context);
+      return q && !waiting && !sending.current ? add(q, context) : undefined;
     },
     retry: (t) => {
-      if (sending.current || (waiting && t.key !== last?.key)) return;
+      if (sending.current || (waiting && t.key !== last?.key)) return undefined;
       if (t.stalled || (t.runNo && t.error && !isDone(t.run))) {
         patch(t.key, { stalled: false, error: undefined });
         setPollSeq((n) => n + 1);
-      } else if (isDone(t.run) || t.error?.status === 409) add(t.question, t.context);
+      } else if (isDone(t.run) || t.error?.status === 409) return add(t.question, t.context);
       else {
         patch(t.key, { error: undefined });
         void send(t, conversationNo);
       }
+      return t.key;
     },
     cancel: () => {
       if (!last?.runNo || last.canceling) return;
