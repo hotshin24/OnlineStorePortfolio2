@@ -33,14 +33,14 @@ import static org.mockito.Mockito.when;
 class SumChecksDbTest {
 
     static final List<SumChecks.Rule> ALL = Stream.of(SumChecks.INVENTORY, SumChecks.PAYMENT, SumChecks.ORDER).flatMap(List::stream).toList();
-    /** 규칙 → 그 규칙만 깨는 SQL */
+    /** 규칙 → 그 규칙을 깨는 SQL (2번 세션의 stb52_checks.sql) */
     static final Map<String, String> BREAK = Map.of(
             "STOCK_LEDGER_SUM", "UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 1 ORDER BY STOCK_ID LIMIT 1",
             "PAYMENT_CANCELED_SUM", "UPDATE PAY_PAYMENT SET PG_CANCELED_AMT = PG_CANCELED_AMT + 1 WHERE REFUNDABLE_AMT > 0 ORDER BY PAYMENT_ID LIMIT 1",
             "REFUND_PENDING_SUM", "UPDATE PAY_PAYMENT SET REFUND_PENDING_AMT = REFUND_PENDING_AMT + 1 WHERE REFUNDABLE_AMT > 0 ORDER BY PAYMENT_ID LIMIT 1",
-            "REFUND_REQUEST_DONE_SUM", "UPDATE PAY_PAYMENT_REFUND SET REFUND_AMT = REFUND_AMT + 1 WHERE PAYMENT_REFUND_ID = 4",
+            "REFUND_REQUEST_DONE_SUM", "DELETE d, c FROM PAY_PAYMENT_REFUND c JOIN PAY_PAYMENT_REFUND_DETAIL d ON d.PAYMENT_REFUND_ID = c.PAYMENT_REFUND_ID JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_ID = c.REFUND_REQUEST_ID WHERE r.PAYMENT_REFUND_COMPLETED_AMT > 0",
             "SHORTAGE_THREE_WAY", "UPDATE DLV_SHIPMENT_REQUEST_ITEM SET OUT_OF_STOCK_EVENT_CNT = OUT_OF_STOCK_EVENT_CNT + 1 WHERE OUT_OF_STOCK_QTY > 0 ORDER BY SHIPMENT_REQUEST_ITEM_ID LIMIT 1",
-            "RETURN_THREE_WAY", "DELETE FROM INV_STOCK_LEDGER WHERE STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN'");
+            "RETURN_THREE_WAY", "UPDATE CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID AND c.CLAIM_TYPE_CD = 'RETURN' SET ci.REQUESTED_QTY = ci.REQUESTED_QTY + 1, ci.APPROVED_QTY = ci.APPROVED_QTY + 1, ci.INSPECTED_NORMAL_QTY = ci.INSPECTED_NORMAL_QTY + 1 WHERE ci.APPROVED_QTY > 0");
 
     @Autowired SumChecks checks;
     @Autowired JdbcTemplate jdbc;
@@ -83,7 +83,12 @@ class SumChecksDbTest {
         TransactionTemplate tx = new TransactionTemplate(tm);
         assertThat(ALL).extracting(SumChecks.Rule::code).containsExactlyInAnyOrderElementsOf(BREAK.keySet());
         for (SumChecks.Rule r : ALL) tx.executeWithoutResult(s -> {
-            assertThat(jdbc.update(BREAK.get(r.code()))).as(r.code() + " 깨기").isPositive();
+            jdbc.execute("SET FOREIGN_KEY_CHECKS = 0");   // 완료된 환불 행을 지울 때 가리키는 행이 막는다. 같은 접속이라 바로 되돌린다
+            try {
+                assertThat(jdbc.update(BREAK.get(r.code()))).as(r.code() + " 깨기").isPositive();
+            } finally {
+                jdbc.execute("SET FOREIGN_KEY_CHECKS = 1");
+            }
             Map<String, Object> whole = run(r);
             assertThat(whole).as(r.code() + " " + whole).containsEntry("status", DailyChecks.VIOLATED);
             assertThat(run(narrow(r)).get("rows")).as(r.code()).isEqualTo(whole.get("rows"));
