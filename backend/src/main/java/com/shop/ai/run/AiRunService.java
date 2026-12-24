@@ -92,8 +92,7 @@ public class AiRunService {
     private boolean allowed(AiSubject subject, AiDefinition d) {
         if (d.forAdmin() != subject instanceof AiSubject.Admin) return false;
         if (!(subject instanceof AiSubject.Admin a)) return true;
-        List<String> mine = authz.permissions(a.adminUserId());
-        return d.tools().stream().anyMatch(t -> t.menu() != null && mine.contains(t.menu() + ":READ"));
+        return !java.util.Collections.disjoint(d.startPermissions(), authz.permissions(a.adminUserId()));
     }
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {

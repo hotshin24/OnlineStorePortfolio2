@@ -82,6 +82,8 @@ public interface AdminMapper {
     int countBrandScope(@org.apache.ibatis.annotations.Param("adminUserId") long adminUserId, @org.apache.ibatis.annotations.Param("brandId") long brandId,
                         @org.apache.ibatis.annotations.Param("now") java.time.LocalDateTime now);
 
+    List<Long> findBrandScopes(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
+
     /** 관리자 작업 로그 (구현 IM-215 A) */
     int insertActionLog(com.shop.admin.domain.ActionLogRow row);
 }

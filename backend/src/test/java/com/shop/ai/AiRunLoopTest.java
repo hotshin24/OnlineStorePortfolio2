@@ -126,7 +126,7 @@ class AiRunLoopTest {
 
     private Result ask(AiRunLoop on, Budget b, java.util.function.BooleanSupplier canceled, AiRunLoop.Recorder to) {
         used = new AiRunAllowance(b.caps());
-        return ActorContext.callAs(ME.actor(), () -> on.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b.timing(), com.shop.ai.model.AiModelClient.Options.DEFAULT, null), used, ME, "재고 보여줘", canceled, to));
+        return ActorContext.callAs(ME.actor(), () -> on.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b.timing(), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of("QTY", "개")), used, ME, "재고 보여줘", canceled, to));
     }
 
     private void allow(List<Long> warehouses) {

@@ -196,6 +196,48 @@ class AiToolDbTest {
     }
 
     @Test
+    @DisplayName("담당 브랜드: 전체 담당은 전체, 담당이 끝나면 거절, 상위 브랜드를 담당하면 라인도 함께. 결과가 기존 검사(hasBrand)와 같다")
+    void brandScope() {
+        List<Long> all = jdbc.queryForList("SELECT BRAND_ID FROM PRD_BRAND", Long.class);
+        for (long admin : jdbc.queryForList("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER", Long.class)) {
+            List<Long> ids = authz.brandScopes(admin);
+            for (long b : all) assertThat(ids.contains(-1L) || ids.contains(b)).as(admin + "/" + b).isEqualTo(authz.hasBrand(admin, b));
+        }
+        List<AiTool.Brands> seen = new java.util.ArrayList<>();
+        Map<String, AiTool> t = AiToolGate.index(List.of(new AiTool("b", "b", List.of(), "INV_STOCK", Scope.BRAND, true, Set.of("v"), 5, c -> { seen.add(c.brands()); return Rows.of(List.of()); })));
+        Outcome o = call(root, t, "b");
+        assertThat(o.denial()).isNull();
+        assertThat(o.conditions()).containsEntry("scope", "전체");
+        assertThat(seen.getFirst().forService()).isNull();
+        jdbc.update("UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = VALID_FROM_AT + INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 1 AND SCOPE_TYPE_CD='BRAND'");
+        try {
+            assertThat(call(root, t, "b").denial()).isEqualTo(Denial.SCOPE);
+            assertThat(seen).as("담당이 없으면 조회하지 않는다").hasSize(1);
+        } finally {
+            jdbc.update("UPDATE SYS_ADMIN_USER_SCOPE SET VALID_FROM_AT = VALID_FROM_AT - INTERVAL 100 YEAR WHERE ADMIN_USER_ID = 1 AND SCOPE_TYPE_CD='BRAND'");
+        }
+    }
+
+    @Test
+    @DisplayName("날짜·소수·글 인자: 형식과 범위를 벗어나면 거절. 글의 값은 결과와 조건에 남지 않고 길이만 남는다")
+    void newArguments() {
+        List<AiTool.Call> seen = new java.util.ArrayList<>();
+        Map<String, AiTool> t = AiToolGate.index(List.of(new AiTool("a", "a", List.of(AiTool.Param.date("from", "시작", true), AiTool.Param.decimal("cm", "길이", false, 1, 300), AiTool.Param.text("words", "찾을 말", false, 2, 10)),
+                null, Scope.NONE, true, Set.of("v"), 5, c -> { seen.add(c); return Rows.of(List.of()); })));
+        Outcome o = call(root, t, "a", Map.of("from", "2026-12-01", "cm", 52.5, "words", "비밀글"));
+        assertThat(o.denial()).isNull();
+        assertThat(seen.getFirst().date("from")).isEqualTo(java.time.LocalDate.of(2026, 12, 1));
+        assertThat(seen.getFirst().decimal("cm")).isEqualByComparingTo("52.5");
+        assertThat(seen.getFirst().text("words")).isEqualTo("비밀글");
+        assertThat(o.freeTextChars()).isEqualTo(3);
+        assertThat(o.toString()).doesNotContain("비밀글");
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("from", "2026-02-30"), Map.of("from", "26-12-01"), Map.of("from", "2026-12-01", "cm", 52.55), Map.of("from", "2026-12-01", "cm", 301),
+                Map.of("from", "2026-12-01", "words", "가"), Map.of("from", "2026-12-01", "words", "가나\n다"), Map.of("from", 20261201)))
+            assertThat(call(root, t, "a", bad).denial()).as(bad.toString()).isEqualTo(Denial.ARGUMENT);
+        assertThat(seen).hasSize(1);
+    }
+
+    @Test
     @DisplayName("기본은 꺼짐: 모델도 도우미도 없고 접수는 503이며 설정 버전도 등록하지 않는다. AI 스레드와 허가를 Bean으로 내놓지 않는다")
     void offByDefault(@Autowired org.springframework.context.ApplicationContext app, @Autowired com.shop.ai.run.AiEngine engine, @Autowired com.shop.ai.run.AiRunService runs) {
         assertThat(engine.definitions()).isEmpty();

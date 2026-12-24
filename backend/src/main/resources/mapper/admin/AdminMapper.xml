@@ -216,6 +216,17 @@
            AND VALID_FROM_AT &lt;= #{now} AND (VALID_TO_AT IS NULL OR VALID_TO_AT &gt; #{now})
     </select>
 
+    <!-- countBrandScope와 같은 조건을 목록으로 -->
+    <select id="findBrandScopes" resultType="long">
+        SELECT -1 FROM SYS_ADMIN_USER_SCOPE
+         WHERE ADMIN_USER_ID = #{adminUserId} AND SCOPE_TYPE_CD = 'BRAND' AND REVOKED_AT IS NULL AND ALL_TARGET_YN = 'Y'
+           AND VALID_FROM_AT &lt;= #{now} AND (VALID_TO_AT IS NULL OR VALID_TO_AT &gt; #{now})
+         UNION
+        SELECT b.BRAND_ID FROM SYS_ADMIN_USER_SCOPE s JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID OR b.PARENT_BRAND_ID = s.BRAND_ID
+         WHERE s.ADMIN_USER_ID = #{adminUserId} AND s.SCOPE_TYPE_CD = 'BRAND' AND s.REVOKED_AT IS NULL
+           AND s.VALID_FROM_AT &lt;= #{now} AND (s.VALID_TO_AT IS NULL OR s.VALID_TO_AT &gt; #{now})
+    </select>
+
     <select id="countBrandScope" resultType="int">
         SELECT COUNT(*) FROM SYS_ADMIN_USER_SCOPE
          WHERE ADMIN_USER_ID = #{adminUserId} AND SCOPE_TYPE_CD = 'BRAND' AND REVOKED_AT IS NULL

@@ -18,11 +18,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 마지막 답의 검사 (구현 명세 2장): 자료에 없는 값은 화면에 나가지 않는다. 모델 없음, DB 없음 */
 class AiAnswerReaderTest {
 
-    private static final Outcome R1 = new Outcome("supply_deadlines", null, Map.of(), null, LocalDateTime.of(2026, 12, 27, 10, 0),
+    private static final Outcome R1 = new Outcome("supply_deadlines", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0),
             List.of(Map.of("orderNo", "20261201-AB12CD", "dueDt", "2026-12-24", "amount", new BigDecimal("199000")), Map.of("orderNo", "20261202-EF34GH", "dueDt", "2026-12-26", "amount", 84000)),
-            Map.of("overdueCnt", 3), 3, true);
-    private static final Outcome R2 = new Outcome("find_products", null, Map.of(), null, LocalDateTime.of(2026, 12, 27, 10, 0),
-            List.of(Map.of("styleNo", "MW26FWCT101", "price", 350000)), Map.of(), 1, false);
+            Map.of("overdueCnt", 3), Map.of(), 3, true);
+    private static final Outcome R2 = new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 27, 10, 0),
+            List.of(Map.of("styleNo", "MW26FWCT101", "price", 350000)), Map.of(), Map.of(), 1, false);
     private static final Rules RULES = new Rules(List.of("ORD_ORDER:READ"), Map.of("orderNo", "주문번호", "dueDt", "기한"), Map.of("META_DESC", new DraftField("메타 설명", 20)));
 
     private static AiAnswer read(String json) { return AiAnswerReader.read(json, "지난 7일 알려줘", Map.of("r1", R1, "r2", R2), RULES); }

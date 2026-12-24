@@ -193,7 +193,7 @@
 
     <update id="endToolCall">
         UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD = #{toolCallStatusCd}, REJECTION_REASON_CD = #{rejectionReasonCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt},
-               APPLIED_SCOPE_JSON = #{appliedScopeJson}, PARAMETER_JSON = #{parameterJson}, RESULT_CNT = #{resultCnt}, SENT_CHARACTER_CNT = #{sentCharacterCnt},
+               APPLIED_SCOPE_JSON = #{appliedScopeJson}, PARAMETER_JSON = #{parameterJson}, FREE_TEXT_CHARACTER_CNT = #{freeTextCharacterCnt}, RESULT_CNT = #{resultCnt}, SENT_CHARACTER_CNT = #{sentCharacterCnt},
                RESULT_TRUNCATED_YN = #{resultTruncatedYn}, QUERY_BASE_AT = #{queryBaseAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND CALL_SN = #{callSn} AND TOOL_CALL_STATUS_CD = 'RUNNING'
     </update>

@@ -48,6 +48,11 @@ public class AdminAuthorization {
         return mapper.findWarehouseScopes(adminUserId, LocalDateTime.now(clock));
     }
 
+    /** 담당 브랜드 ID 목록. 상위 브랜드를 담당하면 그 라인도 들어 있다 (전체 담당이면 -1) */
+    public List<Long> brandScopes(long adminUserId) {
+        return mapper.findBrandScopes(adminUserId, LocalDateTime.now(clock));
+    }
+
     /** 대상 창고가 모두 담당 범위 안이어야 한다. 대상이 없으면(없는 행) 검사하지 않고 서비스가 404를 낸다 */
     public void requireWarehouses(long adminUserId, Collection<Long> warehouseIds) {
         List<Long> targets = warehouseIds.stream().filter(Objects::nonNull).distinct().toList();

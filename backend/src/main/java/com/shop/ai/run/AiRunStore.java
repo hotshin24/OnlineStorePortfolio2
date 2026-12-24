@@ -155,7 +155,9 @@ class AiRunStore {
                     c.parameterJson = JSON.writeValueAsString(o.args());
                     c.resultCnt = o.rows().size();
                     c.queryBaseAt = o.asOf();
-                    c.appliedScopeJson = o.warehouses() == null ? null : JSON.writeValueAsString(Map.of("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids()));
+                    c.freeTextCharacterCnt = o.freeTextChars();
+                    if (o.warehouses() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids()));
+                    if (o.brands() != null) c.appliedScopeJson = JSON.writeValueAsString(Map.of("brands", o.brands().all() ? "ALL" : o.brands().ids()));
                 } else switch (o.denial()) {
                     case BUSY, FAILED, INTERRUPTED -> {
                         c.toolCallStatusCd = "FAILED";

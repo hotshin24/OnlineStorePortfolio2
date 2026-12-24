@@ -44,7 +44,8 @@ public class AiRunLoop {
         }
     }
 
-    public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing, AiModelClient.Options options, Map<String, Object> resultSchema) {}
+    /** units = 숫자 칸 이름 → 단위. 도구 결과에 나온 칸의 것만 모델에 함께 준다 */
+    public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing, AiModelClient.Options options, Map<String, Object> resultSchema, Map<String, String> units) {}
 
     public enum End { SUCCEEDED, CANCELED, FAILED }
 
@@ -173,7 +174,7 @@ public class AiRunLoop {
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
                     Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
-                    String sent = JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i)));
+                    String sent = JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units()));
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     revoked |= o.denial() != null && o.denial().fatal;
@@ -209,13 +210,17 @@ public class AiRunLoop {
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */
-    private static Map<String, Object> forModel(Outcome o, String ref) {
+    private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
             // 마지막 답은 ref와 줄 번호 i로 자료를 가리킨다. 값은 서버가 채운다 (구현 명세 2장)
             m.put("ref", ref);
             m.put("tool", o.tool());
             m.put("asOf", o.asOf().toString());
+            m.put("conditions", o.conditions());
+            Map<String, String> units = new LinkedHashMap<>();
+            java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).forEach(r -> r.forEach((k, v) -> { if (v instanceof Number && labels.containsKey(k)) units.put(k, labels.get(k)); }));
+            m.put("units", units);
             m.put("totalCnt", o.totalCnt());
             m.put("truncated", o.truncated());
             if (!o.summary().isEmpty()) m.put("summary", o.summary());

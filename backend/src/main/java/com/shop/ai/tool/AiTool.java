@@ -1,5 +1,7 @@
 package com.shop.ai.tool;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,11 +18,14 @@ import java.util.Set;
 public record AiTool(String name, String description, List<Param> params, String menu, Scope scope, boolean readOnly,
                      Set<String> fields, int maxRows, Query query) {
 
-    public enum Scope { NONE, WAREHOUSE }
+    public enum Scope { NONE, WAREHOUSE, BRAND }
 
-    public enum Type { CODE, INT, NO }
+    public enum Type { CODE, INT, NO, DATE, DECIMAL, TEXT }
 
-    /** CODE는 values 가운데 하나, INT는 min~max, NO는 정한 형식의 번호(values에 정규식 하나) */
+    /**
+     * CODE는 values 가운데 하나, INT는 min~max, NO는 정한 형식의 번호(values에 정규식 하나), DATE는 YYYY-MM-DD, DECIMAL은 min~max이고 소수 첫째 자리까지,
+     * TEXT는 min~max글자의 글. TEXT의 값은 어디에도 기록하지 않고 길이만 남긴다 (AI-80 A)
+     */
     public record Param(String name, String description, Type type, boolean required, Set<String> values, int min, int max) {
         public static Param code(String name, String description, boolean required, Set<String> values) {
             return new Param(name, description, Type.CODE, required, values, 0, 0);
@@ -33,13 +38,32 @@ public record AiTool(String name, String description, List<Param> params, String
         public static Param number(String name, String description, boolean required, int min, int max) {
             return new Param(name, description, Type.INT, required, Set.of(), min, max);
         }
+
+        public static Param date(String name, String description, boolean required) { return new Param(name, description, Type.DATE, required, Set.of(), 0, 0); }
+
+        public static Param decimal(String name, String description, boolean required, int min, int max) {
+            return new Param(name, description, Type.DECIMAL, required, Set.of(), min, max);
+        }
+
+        public static Param text(String name, String description, boolean required, int minLength, int maxLength) {
+            return new Param(name, description, Type.TEXT, required, Set.of(), minLength, maxLength);
+        }
     }
 
-    /** 조회가 받는 것. warehouses는 담당 범위가 있는 도구에서만 채워진다 */
-    public record Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses) {
+    /** 조회가 받는 것. warehouses와 brands는 그 범위를 정한 도구에서만 채워진다 */
+    public record Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses, Brands brands) {
+        public Call(AiSubject subject, Map<String, Object> args, Warehouses warehouses) { this(subject, args, warehouses, null); }
+
         public int number(String name, int otherwise) { return args.get(name) instanceof Integer i ? i : otherwise; }
 
+        /** CODE와 NO */
         public String code(String name) { return (String) args.get(name); }
+
+        public LocalDate date(String name) { return (LocalDate) args.get(name); }
+
+        public BigDecimal decimal(String name) { return (BigDecimal) args.get(name); }
+
+        public String text(String name) { return (String) args.get(name); }
     }
 
     /** 담당 창고. "전체"를 null로 나타내지 않아 범위를 빠뜨린 것과 헷갈리지 않는다 */
@@ -51,8 +75,21 @@ public record AiTool(String name, String description, List<Param> params, String
         public List<Long> withAllMark() { return all ? List.of(-1L) : ids; }
     }
 
-    /** rows = 모델에 보낼 줄, totalCnt = 조건에 맞는 전체 건수(모르면 줄 수), summary = 목록 전체에 대한 합계 같은 값 */
-    public record Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary) {
+    /** 담당 브랜드. 상위 브랜드를 담당하면 그 라인도 ids에 들어 있다. 모양은 담당 창고와 같다 */
+    public record Brands(boolean all, List<Long> ids) {
+        /** 전체면 null */
+        public List<Long> forService() { return all ? null : ids; }
+
+        public boolean contains(long brandId) { return all || ids.contains(brandId); }
+    }
+
+    /**
+     * rows = 모델에 보낼 줄, totalCnt = 조건에 맞는 전체 건수(모르면 줄 수), summary = 잘리기 전 전체에 대한 합계 같은 값.
+     * conditions = 실제로 적용한 조건(기본값도 풀어서). 주지 않으면 관문이 받은 인자로 채운다. 담당 범위(scope)는 관문이 붙인다. 글 인자, 사람 이름, 관리자 번호는 넣지 않는다
+     */
+    public record Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary, Map<String, Object> conditions) {
+        public Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary) { this(rows, totalCnt, summary, Map.of()); }
+
         public Rows(List<Map<String, Object>> rows, long totalCnt) { this(rows, totalCnt, Map.of()); }
 
         public static Rows of(List<Map<String, Object>> rows) { return new Rows(rows, rows.size()); }
@@ -76,6 +113,9 @@ public record AiTool(String name, String description, List<Param> params, String
             out.put(p.name(), switch (p.type()) {
                 case CODE -> Map.of("type", "string", "description", p.description(), "enum", p.values().stream().sorted().toList());
                 case NO -> Map.of("type", "string", "description", p.description(), "pattern", p.values().iterator().next());
+                case DATE -> Map.of("type", "string", "description", p.description() + " (YYYY-MM-DD)", "format", "date");
+                case DECIMAL -> Map.of("type", "number", "description", p.description(), "minimum", p.min(), "maximum", p.max());
+                case TEXT -> Map.of("type", "string", "description", p.description() + " (" + p.min() + "~" + p.max() + "자)");
                 case INT -> Map.of("type", "integer", "description", p.description(), "minimum", p.min(), "maximum", p.max());
             });
         return out;

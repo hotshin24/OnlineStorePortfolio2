@@ -7,8 +7,12 @@ import com.shop.common.actor.ActorContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,7 +28,7 @@ import java.util.Set;
 public class AiToolGate {
 
     private static final Logger log = LoggerFactory.getLogger(AiToolGate.class);
-    private static final long ALL_WAREHOUSES = -1L;
+    private static final long ALL_TARGETS = -1L;
     /** 목록에 없는 이름 대신 남기는 값. 모델이 이름 자리에 쓴 글이 기록에 남지 않게 한다 (AI-80 A) */
     public static final String UNKNOWN_TOOL = "UNKNOWN";
 
@@ -36,14 +40,14 @@ public class AiToolGate {
     }
 
     /**
-     * denial이 null이면 성공. args는 검사를 통과한 값만(글 인자 없음), warehouses는 적용한 담당 범위, asOf는 자료를 읽은 시각.
-     * rows와 summary는 모델에만 가고 기록하지 않는다
+     * denial이 null이면 성공. args는 검사를 통과한 값만이고 글 인자는 뺐다(freeTextChars = 그 글자 수, 없으면 null). warehouses·brands는 적용한 담당 범위, asOf는 조회를 시작한 시각.
+     * conditions는 실제로 적용한 조건. rows, summary, conditions는 모델에만 가고 기록하지 않는다
      */
-    public record Outcome(String tool, Denial denial, Map<String, Object> args, AiTool.Warehouses warehouses, LocalDateTime asOf,
-                          List<Map<String, Object>> rows, Map<String, Object> summary, long totalCnt, boolean truncated) {
+    public record Outcome(String tool, Denial denial, Map<String, Object> args, Integer freeTextChars, AiTool.Warehouses warehouses, AiTool.Brands brands, LocalDateTime asOf,
+                          List<Map<String, Object>> rows, Map<String, Object> summary, Map<String, Object> conditions, long totalCnt, boolean truncated) {
         public boolean ok() { return denial == null; }
 
-        public static Outcome denied(String tool, Denial d) { return new Outcome(tool, d, null, null, null, List.of(), Map.of(), 0, false); }
+        public static Outcome denied(String tool, Denial d) { return new Outcome(tool, d, null, null, null, null, null, List.of(), Map.of(), Map.of(), 0, false); }
     }
 
     private final AiCallPermits permits;
@@ -70,21 +74,33 @@ public class AiToolGate {
                 if (tool == null) return Outcome.denied(name, Denial.TOOL);
                 if (args == null) return Outcome.denied(name, Denial.ARGUMENT);
                 AiTool.Warehouses w = null;
+                AiTool.Brands b = null;
                 if (tool.menu() != null || tool.scope() != AiTool.Scope.NONE) {
                     if (!(subject instanceof AiSubject.Admin a)) return Outcome.denied(name, Denial.PERMISSION);
                     if (tool.menu() != null && !authz.permissions(a.adminUserId()).contains(tool.menu() + ":READ")) return Outcome.denied(name, Denial.PERMISSION);
                     if (tool.scope() == AiTool.Scope.WAREHOUSE) {
                         List<Long> ids = authz.warehouseScopes(a.adminUserId());
                         if (ids == null || ids.isEmpty()) return Outcome.denied(name, Denial.SCOPE);
-                        boolean all = ids.contains(ALL_WAREHOUSES);
+                        boolean all = ids.contains(ALL_TARGETS);
                         w = new AiTool.Warehouses(all, all ? List.of() : List.copyOf(ids));
+                    }
+                    if (tool.scope() == AiTool.Scope.BRAND) {
+                        List<Long> ids = authz.brandScopes(a.adminUserId());
+                        if (ids == null || ids.isEmpty()) return Outcome.denied(name, Denial.SCOPE);
+                        boolean all = ids.contains(ALL_TARGETS);
+                        b = new AiTool.Brands(all, all ? List.of() : List.copyOf(ids));
                     }
                 }
                 LocalDateTime asOf = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w));
+                AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b));
                 boolean cut = r.rows().size() > tool.maxRows();
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
-                return new Outcome(name, null, args, w, asOf, rows, pick(r.summary(), tool.fields()), r.totalCnt(), cut || r.totalCnt() > rows.size());
+                Map<String, Object> kept = new LinkedHashMap<>(args);
+                Integer chars = null;
+                for (AiTool.Param p : tool.params()) if (p.type() == AiTool.Type.TEXT && kept.remove(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
+                Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? kept : r.conditions());
+                if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
+                return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size());
             });
         } catch (AiRejectedException e) {
             return Outcome.denied(name, Denial.BUSY);
@@ -115,15 +131,31 @@ public class AiToolGate {
                 if (p.required()) return null;
                 continue;
             }
-            if (p.type() != AiTool.Type.INT) {
-                if (!(v instanceof String s) || !(p.type() == AiTool.Type.CODE ? p.values().contains(s) : s.matches(p.values().iterator().next()))) return null;
-                out.put(p.name(), s);
-            } else {
-                if (!(v instanceof Number n) || n.doubleValue() != Math.rint(n.doubleValue()) || n.doubleValue() < p.min() || n.doubleValue() > p.max()) return null;
-                out.put(p.name(), n.intValue());
-            }
+            Object ok = switch (p.type()) {
+                case CODE -> v instanceof String s && p.values().contains(s) ? s : null;
+                case NO -> v instanceof String s && s.matches(p.values().iterator().next()) ? s : null;
+                case INT -> v instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue()) && n.doubleValue() >= p.min() && n.doubleValue() <= p.max() ? n.intValue() : null;
+                case DATE -> v instanceof String s ? date(s) : null;
+                case DECIMAL -> v instanceof Number n && n.doubleValue() >= p.min() && n.doubleValue() <= p.max() ? oneDecimal(n) : null;
+                case TEXT -> v instanceof String s && s.strip().length() >= p.min() && s.strip().length() <= p.max() && s.chars().noneMatch(Character::isISOControl) ? s.strip() : null;
+            };
+            if (ok == null) return null;
+            out.put(p.name(), ok);
         }
         return left.isEmpty() ? out : null;
+    }
+
+    private static LocalDate date(String s) {
+        try {
+            return s.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}") ? LocalDate.parse(s) : null;
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static BigDecimal oneDecimal(Number n) {
+        BigDecimal d = new BigDecimal(n.toString()).stripTrailingZeros();
+        return d.scale() > 1 ? null : d.setScale(1, RoundingMode.UNNECESSARY);
     }
 
     private static Map<String, Object> pick(Map<String, Object> row, Set<String> fields) {

@@ -54,7 +54,7 @@ public final class AiRows {
         public Long aiToolCallId, aiModelCallId;
         public long aiRunId;
         public int callSn;
-        public Integer replyCallSn, resultCnt, sentCharacterCnt;
+        public Integer replyCallSn, resultCnt, sentCharacterCnt, freeTextCharacterCnt;
         public String modelCallRefVal, toolCd, aiExecutionLevelCd, menuCd, permissionActionCd, rejectionReasonCd, appliedScopeJson, parameterJson,
                 toolCallStatusCd, failureReasonCd, resultTruncatedYn, evidenceJson;
         public LocalDateTime startedAt, endedAt, queryBaseAt;
