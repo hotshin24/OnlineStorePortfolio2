@@ -8,9 +8,11 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.InetAddress;
@@ -280,10 +282,13 @@ public class BatchRunner {
         private final LocalDateTime checkUntil;
         private final int lockMinutes;
         private boolean aborted;
+        /** 이 실행이 쥔 작업 잠금의 만료 */
+        private LocalDateTime lockUntil;
 
         BatchContext(BatchRunRow run, int lockMinutes, LocalDateTime checkUntil) {
             this.run = run;
             this.lockMinutes = lockMinutes;
+            this.lockUntil = run.startedAt.plusMinutes(lockMinutes);
             this.checkUntil = checkUntil;
         }
 
@@ -333,9 +338,22 @@ public class BatchRunner {
                         failed.add(f);
                     }
                 }
-                if (checkUntil != null || !run.lastProgressAt.plus(PROGRESS_EVERY).isAfter(now())) progress();
+                if (checkUntil != null || !run.lastProgressAt.plus(PROGRESS_EVERY).isAfter(now())) keepAlive();
             }
-            progress();
+            keepAlive();
+        }
+
+        /**
+         * 업무 작업은 진행 적기가 한 번 실패해도(잠금 대기 초과, 접속 끊김) 남은 대상을 버리지 않고 다음 대상 뒤에 다시 적는다.
+         * 이미 잡은 잠금의 만료가 지났으면 다른 실행이 넘겨받을 수 있어 그대로 실패한다. 검증은 전처럼 바로 실패한다
+         */
+        private void keepAlive() {
+            try {
+                progress();
+            } catch (DataAccessException | TransactionException e) {
+                if (checkUntil != null || !now().isBefore(lockUntil)) throw e;
+                log.warn("배치 실행 {}: 진행을 적지 못함, 다음 대상 뒤에 다시 적음", run.batchRunId, DbErrors.forLog(e));
+            }
         }
 
         /**
@@ -345,6 +363,7 @@ public class BatchRunner {
         void progress() {
             LocalDateTime at = now();
             Integer mine = separate.execute(s -> mapper.extendLock(run.batchJobId, run.batchRunId, at.plusMinutes(lockMinutes), at, ActorContext.current().id()));
+            lockUntil = at.plusMinutes(lockMinutes);
             run.lastProgressAt = at;
             if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
             Integer n = separate.execute(s -> mapper.updateProgress(run));
