@@ -1,7 +1,6 @@
 package com.shop.scenario;
 
 import com.shop.TestcontainersConfiguration;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -135,7 +134,6 @@ class ReviewScenarioTest extends Phase2Shop {
 
     @Test
     @Order(5)
-    @Disabled("반품이 상품평을 숨기는 1차 연결(18번의 6단계) 뒤에 켠다")
     @DisplayName("2벌 중 1벌만 반품하면 상품평은 그대로, 모두 반품하면 숨고 수에서 빠진다 (23번 X-6)")
     void returnedAll() {
         Member m = join();
