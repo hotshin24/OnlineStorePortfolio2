@@ -67,7 +67,7 @@ class AiRunLoopTest {
     private final AdminAuthorization authz = Mockito.mock(AdminAuthorization.class);
     private final AtomicBoolean alive = new AtomicBoolean(true);
     private final FakeAiModelClient model = new FakeAiModelClient();
-    private final AiRunLoop loop = new AiRunLoop(model, permits, new AiToolGate(permits, authz, s -> alive.get()), executor);
+    private final AiRunLoop loop = new AiRunLoop(model, permits, new AiToolGate(permits, authz, s -> alive.get(), java.time.Clock.systemDefaultZone()), executor);
 
     private final List<AiTool.Call> asked = Collections.synchronizedList(new ArrayList<>());
     private final List<Actor> actors = Collections.synchronizedList(new ArrayList<>());
@@ -87,7 +87,7 @@ class AiRunLoopTest {
             order.add("T" + seq + "+" + tool);
             toolOf.put(seq, modelSeq);
         }
-        @Override public void toolEnded(int seq, AiToolGate.Outcome o) {
+        @Override public void toolEnded(int seq, AiToolGate.Outcome o, int sentChars) {
             order.add("T" + seq + "-");
             toolLog.add(seq + "<" + toolOf.get(seq) + " " + o.tool() + " " + (o.ok() ? "OK" : o.denial()));
         }
@@ -177,7 +177,7 @@ class AiRunLoopTest {
                 call("c5", "stock", Map.of("warehouseId", 2)), call("c6", "stock", Map.of("days", "7"))).thenText(A, "안 됩니다.");
         assertThat(ask(budget(5, 9, 0)).end()).isEqualTo(End.SUCCEEDED);
         assertThat(asked).isEmpty();
-        assertThat(toolLog).containsExactly("2<1 stock PERMISSION", "3<1 unknown TOOL", "4<1 stock ARGUMENT", "5<1 stock ARGUMENT", "6<1 stock ARGUMENT", "7<1 stock ARGUMENT");
+        assertThat(toolLog).containsExactly("2<1 stock PERMISSION", "3<1 UNKNOWN TOOL", "4<1 stock ARGUMENT", "5<1 stock ARGUMENT", "6<1 stock ARGUMENT", "7<1 stock ARGUMENT");
     }
 
     @Test
@@ -189,7 +189,7 @@ class AiRunLoopTest {
         assertThat(asked).hasSize(1);
         assertThat(model.requests()).hasSize(2);
         alive.set(true);
-        var gate = new AiToolGate(permits, authz, s -> true);
+        var gate = new AiToolGate(permits, authz, s -> true, java.time.Clock.systemDefaultZone());
         try (ActorContext.Scope ignored = ActorContext.open(Actor.admin(22))) {
             assertThat(gate.call(ME, AiToolGate.index(List.of(stock)), "stock", Map.of()).denial()).isEqualTo(AiToolGate.Denial.SUBJECT);
         }
@@ -264,7 +264,7 @@ class AiRunLoopTest {
     @DisplayName("모델 허가가 비지 않으면 남은 시간까지만 기다리고 시간 초과로 끝난다. 기다린 만큼 호출 제한 시간이 준다")
     void waitingForModelCountsAgainstTheRun() throws Exception {
         AiCallPermits one = new AiCallPermits(new AiEngineLimits(new AiEngineLimits.Lane(4, 4), new AiEngineLimits.Lane(1, 1), 1, 2, Duration.ofMillis(300), Duration.ofSeconds(5), Duration.ofSeconds(5), false), new NoTx());
-        AiRunLoop tight = new AiRunLoop(model, one, new AiToolGate(one, authz, s -> true), executor);
+        AiRunLoop tight = new AiRunLoop(model, one, new AiToolGate(one, authz, s -> true, java.time.Clock.systemDefaultZone()), executor);
         java.util.function.Function<Long, Result> go = ms -> ask(tight, new Budget(caps(5, 5), timing(0, ms)), () -> false, recorder);
         var held = new java.util.concurrent.CountDownLatch(1);
         var free = new java.util.concurrent.CountDownLatch(1);
@@ -288,7 +288,7 @@ class AiRunLoopTest {
     void unknownToolNameIsNotRecorded() {
         model.thenTools(A, call("c1", "김주문 010-1234-5678 환불해", Map.of())).thenText(A, "없는 도구입니다.");
         assertThat(ask(budget(5, 5, 0)).end()).isEqualTo(End.SUCCEEDED);
-        assertThat(toolLog).containsExactly("2<1 unknown TOOL");
+        assertThat(toolLog).containsExactly("2<1 UNKNOWN TOOL");
         assertThat(sentToModel()).isEqualTo("{\"error\":\"없는 도구\"}");
     }
 
@@ -309,7 +309,7 @@ class AiRunLoopTest {
         model.then(A, r -> { seen.addAll(order); return new Reply(null, List.of(call("c1", "stock", Map.of()), call("c2", "이상한 이름", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); }).thenText(A, "답");
         ask(budget(5, 5, 0));
         assertThat(seen).containsExactly("M1+");
-        assertThat(order).containsExactly("M1+", "M1-", "T2+stock", "T3+unknown", "T2-", "T3-", "M4+", "M4-");
+        assertThat(order).containsExactly("M1+", "M1-", "T2+stock", "T3+UNKNOWN", "T2-", "T3-", "M4+", "M4-");
         int before = model.requests().size();
         var broken = new AiRunLoop.Recorder() {
             @Override public void modelStarted(AiRunLoop.ModelStart m) { throw new IllegalStateException("저장 실패"); }

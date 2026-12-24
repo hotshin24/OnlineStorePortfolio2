@@ -410,4 +410,12 @@
          WHERE s.SHIPMENT_ID IN (SELECT wb.SHIPMENT_ID FROM DLV_SHIPMENT_WAYBILL wb WHERE wb.SHIPMENT_WAYBILL_ID IN (<include refid="requestWaybillIds"/>))
          ORDER BY s.SHIPMENT_ID
     </select>
+    <!-- 지금 보류 중인 주문을 사유로 묶은 건수 (AI 도구 hold_reasons). 보류 조건은 목록의 holdOnly와 같은 식 -->
+    <select id="countHoldsByReason" resultType="java.util.LinkedHashMap">
+        SELECT o.HOLD_REASON_CD AS HOLD_REASON_CD, COUNT(*) AS HOLD_CNT
+          FROM ORD_ORDER o
+         WHERE (CASE WHEN o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL THEN o.HOLD_REASON_CD END) &gt; ''
+         GROUP BY o.HOLD_REASON_CD
+         ORDER BY HOLD_CNT DESC, o.HOLD_REASON_CD
+    </select>
 </mapper>

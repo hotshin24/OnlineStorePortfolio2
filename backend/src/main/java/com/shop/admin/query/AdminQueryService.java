@@ -365,6 +365,9 @@ public class AdminQueryService {
         return policies.number(PolicyKey.DELIVERY_SHIP_DUE_APPROACHING_HOURS);
     }
 
+    /** 지금 보류 중인 주문의 사유별 건수 (AI 도구). 개인정보가 없어 열람 사유를 받지 않는다 */
+    public List<Map<String, Object>> holdReasonCounts() { return mapper.countHoldsByReason(); }
+
     public StallCounts shipmentStallCounts(List<Long> warehouseScopes) {
         long ch = policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS), dh = policies.number(PolicyKey.DELIVERY_DISPATCH_STALLED_HOURS);
         if (warehouseScopes != null && warehouseScopes.isEmpty()) return new StallCounts(0, 0, ch, dh, 0, shipCutoff(), shipDueSoonHours());

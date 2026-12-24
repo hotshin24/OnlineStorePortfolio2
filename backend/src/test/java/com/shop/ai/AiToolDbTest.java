@@ -79,6 +79,11 @@ class AiToolDbTest {
     @Autowired SupplyDeadlineService supply;
     @Autowired AdminQueryService queries;
     @Autowired StatService stats;
+    @Autowired com.shop.admin.query.AdminPaymentQueryService payments;
+    @Autowired com.shop.admin.query.AdminStockQueryService stocks;
+    @Autowired com.shop.batch.admin.BatchAdminService batches;
+    @Autowired com.shop.inventory.service.StockExceptionService exceptions;
+    @Autowired Clock clock;
     @Autowired SqlSessionFactory sqlSessions;
 
     AiToolGate gate;
@@ -91,8 +96,9 @@ class AiToolDbTest {
         maxSession = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_SESSION_ID), 0) FROM SYS_ADMIN_SESSION", Long.class);
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID IN (1, 21)", NOW.minusDays(1));
         AiEngineLimits l = new AiEngineLimits(new AiEngineLimits.Lane(2, 2), new AiEngineLimits.Lane(1, 1), 2, 1, Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(2), false);
-        gate = new AiToolGate(new AiCallPermits(l, tx), authz, s -> s instanceof AiSubject.Admin a && sessions.isAlive(a.adminUserId(), a.adminSessionId()));
-        tools = AiToolGate.index(new OperationsTools(home, supply, queries).all());
+        gate = new AiToolGate(new AiCallPermits(l, tx), authz, s -> s instanceof AiSubject.Admin a && sessions.isAlive(a.adminUserId(), a.adminSessionId()), clock);
+        tools = AiToolGate.index(java.util.stream.Stream.concat(new OperationsTools(home, supply, queries, payments, stocks).all().stream(),
+                new com.shop.ai.agent.BatchTools(batches, exceptions, Map.of(), clock).all().stream()).toList());
         root = login(1);
         ich = login(21);
     }
@@ -111,9 +117,11 @@ class AiToolDbTest {
         return new AiSubject.Admin(adminUserId, jdbc.queryForObject("SELECT MAX(ADMIN_SESSION_ID) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ?", Long.class, adminUserId));
     }
 
-    private Outcome call(AiSubject who, Map<String, AiTool> from, String name) {
+    private Outcome call(AiSubject who, Map<String, AiTool> from, String name) { return call(who, from, name, Map.of()); }
+
+    private Outcome call(AiSubject who, Map<String, AiTool> from, String name, Map<String, Object> args) {
         return ActorContext.callAs(who.actor(), () -> {
-            try { return gate.call(who, from, name, Map.of()); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            try { return gate.call(who, from, name, args); } catch (InterruptedException e) { throw new IllegalStateException(e); }
         });
     }
 
@@ -126,7 +134,7 @@ class AiToolDbTest {
     @Test
     @DisplayName("운영 도구는 모두 연결 하나로 끝나고, 화면이 쓰는 서비스와 같은 값을 준다")
     void toolsUseOneConnection() {
-        for (String t : tools.keySet()) assertThat(call(root, t).denial()).as(t).isNull();
+        for (String t : tools.keySet()) if (!t.equals("batch_run")) assertThat(call(root, t).denial()).as(t).isNull();
         Outcome d = call(root, "supply_deadlines");
         assertThat(d.totalCnt()).isEqualTo(supply.list(null, 1, 20).totalCnt());
         assertThat(d.rows()).isNotEmpty().allSatisfy(r -> assertThat(r.keySet()).contains("orderNo", "dueDt").doesNotContain("shipmentRequestId", "orderItemId"));
@@ -193,5 +201,60 @@ class AiToolDbTest {
         assertThat(java.util.Arrays.stream(app.getBeanDefinitionNames()).map(app::getType).filter(java.util.Objects::nonNull)
                 .map(Class::getName).filter(n -> n.startsWith("com.shop.ai.") && !n.contains("Test"))).isEmpty();
         assertThat(app.getBeansOfType(java.util.concurrent.ScheduledExecutorService.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("보류 사유별 건수의 합 = 주문 목록의 보류 중 건수, 결제 예외 건수 = 오늘 할 일의 결제 예외")
+    void operationsToolsMatchScreens() {
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT ORDER_ID, HELD_AT, HOLD_REASON_CD, HOLD_RELEASED_AT, HOLD_RELEASE_REASON_CD, HOLD_RELEASED_BY_ADMIN_USER_ID FROM ORD_ORDER WHERE ORDER_ID IN (1, 2, 3)");
+        String set = "UPDATE ORD_ORDER SET HELD_AT = ?, HOLD_REASON_CD = ?, HOLD_RELEASED_AT = ?, HOLD_RELEASE_REASON_CD = ?, HOLD_RELEASED_BY_ADMIN_USER_ID = ? WHERE ORDER_ID = ?";
+        try {
+            jdbc.update(set, NOW, "CUSTOMER_REQUEST", null, null, null, 1);
+            jdbc.update(set, NOW, "CUSTOMER_REQUEST", null, null, null, 2);
+            jdbc.update(set, NOW, "RESALE_SUSPECTED", null, null, null, 3);
+            Outcome h = call(root, "hold_reasons");
+            long held = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE HOLD_YN = 'Y'", Long.class);
+            assertThat(((Number) h.summary().get("total")).longValue()).isEqualTo(held).isGreaterThanOrEqualTo(3);
+            assertThat(h.rows()).contains(Map.of("reason", "CUSTOMER_REQUEST", "count", 2L), Map.of("reason", "RESALE_SUSPECTED", "count", 1L));
+        } finally {
+            for (Map<String, Object> b : before) jdbc.update(set, b.get("HELD_AT"), b.get("HOLD_REASON_CD"), b.get("HOLD_RELEASED_AT"), b.get("HOLD_RELEASE_REASON_CD"), b.get("HOLD_RELEASED_BY_ADMIN_USER_ID"), b.get("ORDER_ID"));
+        }
+        assertThat(call(root, "payment_exceptions").totalCnt()).isEqualTo(((Number) home.todo(1).counts().get("PAYMENT_EXCEPTION")).longValue());
+        assertThat(call(root, tools, "payment_exceptions", Map.of("kind", "REFUND")).rows()).allSatisfy(r -> assertThat(r.get("kind")).isEqualTo("REFUND"));
+    }
+
+    @Test
+    @DisplayName("재고 도구: 이천 담당에게는 이천 행만, 전체 담당에게는 모든 창고. 합계는 줄이 아니라 조건 전체의 합")
+    void stockScope() {
+        Outcome all = call(root, "stock_search"), mine = call(ich, "stock_search");
+        String cnt = "SELECT COUNT(*) FROM INV_STOCK", sum = "SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK";
+        assertThat(all.totalCnt()).isEqualTo(jdbc.queryForObject(cnt, Long.class));
+        assertThat(mine.totalCnt()).isEqualTo(jdbc.queryForObject(cnt + " WHERE WAREHOUSE_ID = 1", Long.class)).isLessThan(all.totalCnt());
+        assertThat(((Number) mine.summary().get("orderableQty")).longValue()).isEqualTo(jdbc.queryForObject(sum + " WHERE WAREHOUSE_ID = 1", Long.class));
+        assertThat(mine.rows()).allSatisfy(r -> assertThat(r).hasSize(9).doesNotContainValue(null));
+        assertThat(mine.warehouses().ids()).containsExactly(1L);
+        assertThat(all.warehouses().all()).isTrue();
+        assertThat(call(root, tools, "stock_search", Map.of("styleNo", "' OR 1=1 --")).denial()).isEqualTo(Denial.ARGUMENT);
+        assertThat(call(ich, "stock_exceptions").totalCnt()).isEqualTo(exceptions.list(null, null, List.of(1L), null, null).size());
+    }
+
+    @Test
+    @DisplayName("배치 도구: 위반 규칙은 이름·건수·뜻만 나오고 위반한 행 번호는 나오지 않는다. 없는 실행은 0건, 권한이 없으면 거절")
+    void batchRun() {
+        long id = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN WHERE BATCH_RUN_STATUS_CD = 'SUCCEEDED'", Long.class);
+        String before = jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, id);
+        try {
+            jdbc.update("UPDATE SYS_BATCH_RUN SET RESULT_SUMMARY_JSON = ? WHERE BATCH_RUN_ID = ?",
+                    "{\"checks\":[{\"rule\":\"PRICE_CACHE\",\"violations\":2,\"rows\":[\"ORDER 20261201-ABCDEF\"]},{\"rule\":\"SELF_REFERENCE\",\"violations\":0}]}", id);
+            Outcome o = call(root, tools, "batch_run", Map.of("runId", (int) id));
+            Map<String, Object> r = o.rows().getFirst();
+            assertThat(r.get("checkedRuleCnt")).isEqualTo(2);
+            assertThat(r.get("rules").toString()).contains("PRICE_CACHE", "count=2", "설명이 준비되지 않았습니다").doesNotContain("20261201", "SELF_REFERENCE");
+        } finally {
+            jdbc.update("UPDATE SYS_BATCH_RUN SET RESULT_SUMMARY_JSON = ? WHERE BATCH_RUN_ID = ?", before, id);
+        }
+        assertThat(call(root, tools, "batch_run", Map.of("runId", 999_999_999)).rows()).isEmpty();
+        assertThat(call(ich, tools, "batch_run", Map.of("runId", (int) id)).denial()).isEqualTo(Denial.PERMISSION);
+        assertThat(call(root, tools, "batch_runs", Map.of("days", 31)).totalCnt()).isEqualTo(batches.runs(null, null, NOW.toLocalDate().minusDays(30), NOW.toLocalDate(), 1, 1).totalCnt());
     }
 }

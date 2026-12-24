@@ -7,6 +7,9 @@ import com.shop.common.actor.ActorContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,63 +26,74 @@ public class AiToolGate {
     private static final Logger log = LoggerFactory.getLogger(AiToolGate.class);
     private static final long ALL_WAREHOUSES = -1L;
     /** 목록에 없는 이름 대신 남기는 값. 모델이 이름 자리에 쓴 글이 기록에 남지 않게 한다 (AI-80 A) */
-    public static final String UNKNOWN_TOOL = "unknown";
+    public static final String UNKNOWN_TOOL = "UNKNOWN";
 
-    public enum Denial { SUBJECT(true), TOOL(false), ARGUMENT(false), PERMISSION(false), SCOPE(false), BUSY(false), FAILED(false);
+    public enum Denial { SUBJECT(true), TOOL(false), ARGUMENT(false), PERMISSION(false), SCOPE(false), BUSY(false), FAILED(false),
+        /** 실행에 남은 시간이 다 됐거나 앱이 꺼져 끊김 */
+        INTERRUPTED(false);
         public final boolean fatal;
         Denial(boolean fatal) { this.fatal = fatal; }
     }
 
-    /** denial이 null이면 성공. args는 검사를 통과한 값만 */
-    public record Outcome(String tool, Denial denial, Map<String, Object> args, List<Map<String, Object>> rows, long totalCnt, boolean truncated) {
+    /**
+     * denial이 null이면 성공. args는 검사를 통과한 값만(글 인자 없음), warehouses는 적용한 담당 범위, asOf는 자료를 읽은 시각.
+     * rows와 summary는 모델에만 가고 기록하지 않는다
+     */
+    public record Outcome(String tool, Denial denial, Map<String, Object> args, AiTool.Warehouses warehouses, LocalDateTime asOf,
+                          List<Map<String, Object>> rows, Map<String, Object> summary, long totalCnt, boolean truncated) {
         public boolean ok() { return denial == null; }
+
+        public static Outcome denied(String tool, Denial d) { return new Outcome(tool, d, null, null, null, List.of(), Map.of(), 0, false); }
     }
 
     private final AiCallPermits permits;
     private final AdminAuthorization authz;
     private final AiSubjectCheck subjects;
+    private final Clock clock;
 
-    public AiToolGate(AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects) {
+    public AiToolGate(AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, Clock clock) {
         this.permits = permits;
         this.authz = authz;
         this.subjects = subjects;
+        this.clock = clock;
     }
 
     public Outcome call(AiSubject subject, Map<String, AiTool> agentTools, String asked, Map<String, Object> rawArgs) throws InterruptedException {
         AiTool tool = agentTools.get(asked);
         String name = nameForRecord(agentTools, asked);
-        if (!subject.actor().equals(ActorContext.current())) return denied(name, Denial.SUBJECT);
+        if (!subject.actor().equals(ActorContext.current())) return Outcome.denied(name, Denial.SUBJECT);
         Map<String, Object> args = tool == null ? null : checkArgs(tool, rawArgs);
         try {
             // 주체·권한 확인과 조회를 트랜잭션 하나(연결 하나)에서 한다
             return permits.toolQuery(tool == null || tool.readOnly(), () -> {
-                if (!subjects.alive(subject)) return denied(name, Denial.SUBJECT);
-                if (tool == null) return denied(name, Denial.TOOL);
-                if (args == null) return denied(name, Denial.ARGUMENT);
+                if (!subjects.alive(subject)) return Outcome.denied(name, Denial.SUBJECT);
+                if (tool == null) return Outcome.denied(name, Denial.TOOL);
+                if (args == null) return Outcome.denied(name, Denial.ARGUMENT);
                 AiTool.Warehouses w = null;
                 if (tool.menu() != null || tool.scope() != AiTool.Scope.NONE) {
-                    if (!(subject instanceof AiSubject.Admin a)) return denied(name, Denial.PERMISSION);
-                    if (tool.menu() != null && !authz.permissions(a.adminUserId()).contains(tool.menu() + ":READ")) return denied(name, Denial.PERMISSION);
+                    if (!(subject instanceof AiSubject.Admin a)) return Outcome.denied(name, Denial.PERMISSION);
+                    if (tool.menu() != null && !authz.permissions(a.adminUserId()).contains(tool.menu() + ":READ")) return Outcome.denied(name, Denial.PERMISSION);
                     if (tool.scope() == AiTool.Scope.WAREHOUSE) {
                         List<Long> ids = authz.warehouseScopes(a.adminUserId());
-                        if (ids == null || ids.isEmpty()) return denied(name, Denial.SCOPE);
+                        if (ids == null || ids.isEmpty()) return Outcome.denied(name, Denial.SCOPE);
                         boolean all = ids.contains(ALL_WAREHOUSES);
                         w = new AiTool.Warehouses(all, all ? List.of() : List.copyOf(ids));
                     }
                 }
+                LocalDateTime asOf = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
                 AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w));
                 boolean cut = r.rows().size() > tool.maxRows();
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
-                return new Outcome(name, null, args, rows, r.totalCnt(), cut || r.totalCnt() > rows.size());
+                return new Outcome(name, null, args, w, asOf, rows, pick(r.summary(), tool.fields()), r.totalCnt(), cut || r.totalCnt() > rows.size());
             });
         } catch (AiRejectedException e) {
-            return denied(name, Denial.BUSY);
+            return Outcome.denied(name, Denial.BUSY);
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
             // 오류 글에는 조회한 값이 들어 있을 수 있어 종류만 남긴다
             log.warn("AI 도구 실패 {} {}", name, e.getClass().getSimpleName());
-            return denied(name, Denial.FAILED);
+            return Outcome.denied(name, Denial.FAILED);
         }
     }
 
@@ -92,10 +106,6 @@ public class AiToolGate {
         return agentTools.containsKey(asked) ? asked : UNKNOWN_TOOL;
     }
 
-    private static Outcome denied(String name, Denial d) {
-        return new Outcome(name, d, Map.of(), List.of(), 0, false);
-    }
-
     /** 약속한 인자만, 약속한 범위 안에서. 하나라도 어긋나면 null */
     static Map<String, Object> checkArgs(AiTool tool, Map<String, Object> raw) {
         Map<String, Object> left = new LinkedHashMap<>(raw == null ? Map.of() : raw), out = new LinkedHashMap<>();
@@ -105,8 +115,8 @@ public class AiToolGate {
                 if (p.required()) return null;
                 continue;
             }
-            if (p.type() == AiTool.Type.CODE) {
-                if (!(v instanceof String s) || !p.values().contains(s)) return null;
+            if (p.type() != AiTool.Type.INT) {
+                if (!(v instanceof String s) || !(p.type() == AiTool.Type.CODE ? p.values().contains(s) : s.matches(p.values().iterator().next()))) return null;
                 out.put(p.name(), s);
             } else {
                 if (!(v instanceof Number n) || n.doubleValue() != Math.rint(n.doubleValue()) || n.doubleValue() < p.min() || n.doubleValue() > p.max()) return null;

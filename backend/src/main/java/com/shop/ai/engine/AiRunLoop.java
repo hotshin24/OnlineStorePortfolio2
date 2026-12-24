@@ -73,7 +73,8 @@ public class AiRunLoop {
         /** seq는 모델 호출과 이어지는 실행 안 순번. 함께 부르는 도구도 답에 적힌 차례대로 이 스레드가 시작 전에 매긴다 */
         default void toolStarted(int seq, int modelSeq, String callId, String tool) {}
 
-        default void toolEnded(int seq, Outcome outcome) {}
+        /** sentChars = 모델에 돌려준 글자 수 */
+        default void toolEnded(int seq, Outcome outcome, int sentChars) {}
     }
 
     private final AiModelClient client;
@@ -159,10 +160,11 @@ public class AiRunLoop {
                 boolean revoked = false;
                 for (int i = 0; i < done.size(); i++) {
                     AiModelClient.ToolCall c = reply.calls().get(i);
-                    Outcome o = done.get(i).ok() ? done.get(i).value() : new Outcome(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.FAILED, Map.of(), List.of(), 0, false);
-                    recorder.toolEnded(firstToolSeq + i, o);
+                    Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
+                    String sent = JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i)));
+                    recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     revoked |= o.denial() != null && o.denial().fatal;
-                    results.add(new ToolResult(c.id(), !o.ok(), JSON.writeValueAsString(forModel(o))));
+                    results.add(new ToolResult(c.id(), !o.ok(), sent));
                 }
                 if (revoked) return Result.failed(Failure.SUBJECT_REVOKED);
                 messages.add(Message.model(reply));
@@ -184,19 +186,31 @@ public class AiRunLoop {
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */
-    private static Map<String, Object> forModel(Outcome o) {
+    private static Map<String, Object> forModel(Outcome o, String ref) {
         Map<String, Object> m = new LinkedHashMap<>();
         if (o.ok()) {
-            m.put("rows", o.rows());
+            // 마지막 답은 ref와 줄 번호 i로 자료를 가리킨다. 값은 서버가 채운다 (구현 명세 2장)
+            m.put("ref", ref);
+            m.put("tool", o.tool());
+            m.put("asOf", o.asOf().toString());
             m.put("totalCnt", o.totalCnt());
             m.put("truncated", o.truncated());
+            if (!o.summary().isEmpty()) m.put("summary", o.summary());
+            List<Map<String, Object>> rows = new ArrayList<>();
+            for (Map<String, Object> r : o.rows()) {
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("i", rows.size());
+                x.putAll(r);
+                rows.add(x);
+            }
+            m.put("rows", rows);
         } else {
             m.put("error", switch (o.denial()) {
                 case PERMISSION, SCOPE, SUBJECT -> "권한 없음";
                 case TOOL -> "없는 도구";
                 case ARGUMENT -> "인자가 맞지 않음";
                 case BUSY -> "지금 바쁨";
-                case FAILED -> "조회 실패";
+                case FAILED, INTERRUPTED -> "조회 실패";
             });
         }
         return m;

@@ -124,4 +124,7 @@ public interface AdminQueryMapper {
         public String gradeCd;
         public boolean excludeTest;
     }
+
+    /** 지금 보류 중인 주문의 사유별 건수: HOLD_REASON_CD, HOLD_CNT */
+    java.util.List<java.util.Map<String, Object>> countHoldsByReason();
 }

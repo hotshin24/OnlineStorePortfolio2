@@ -11,19 +11,23 @@ import java.util.Set;
  *
  * @param menu     관리자 메뉴 권한 (READ). 공개 자료면 null
  * @param readOnly 임시 테이블을 만드는 통계 조회만 false
- * @param fields   모델에 보낼 칸. 서비스가 칸을 더해도 여기 없으면 가지 않는다
+ * @param fields   모델에 보낼 칸(줄과 요약 모두). 서비스가 칸을 더해도 여기 없으면 가지 않는다
  */
 public record AiTool(String name, String description, List<Param> params, String menu, Scope scope, boolean readOnly,
                      Set<String> fields, int maxRows, Query query) {
 
     public enum Scope { NONE, WAREHOUSE }
 
-    public enum Type { CODE, INT }
+    public enum Type { CODE, INT, NO }
 
-    /** CODE는 values 가운데 하나, INT는 min~max */
+    /** CODE는 values 가운데 하나, INT는 min~max, NO는 정한 형식의 번호(values에 정규식 하나) */
     public record Param(String name, String description, Type type, boolean required, Set<String> values, int min, int max) {
         public static Param code(String name, String description, boolean required, Set<String> values) {
             return new Param(name, description, Type.CODE, required, values, 0, 0);
+        }
+
+        public static Param no(String name, String description, boolean required, String pattern) {
+            return new Param(name, description, Type.NO, required, Set.of(pattern), 0, 0);
         }
 
         public static Param number(String name, String description, boolean required, int min, int max) {
@@ -42,11 +46,23 @@ public record AiTool(String name, String description, List<Param> params, String
     public record Warehouses(boolean all, List<Long> ids) {
         /** 기존 조회 서비스가 받는 모양: 전체면 null */
         public List<Long> forService() { return all ? null : ids; }
+
+        /** 전체를 -1로 받는 서비스에 넘길 모양 */
+        public List<Long> withAllMark() { return all ? List.of(-1L) : ids; }
     }
 
-    /** rows = 모델에 보낼 줄, totalCnt = 조건에 맞는 전체 건수(모르면 줄 수) */
-    public record Rows(List<Map<String, Object>> rows, long totalCnt) {
+    /** rows = 모델에 보낼 줄, totalCnt = 조건에 맞는 전체 건수(모르면 줄 수), summary = 목록 전체에 대한 합계 같은 값 */
+    public record Rows(List<Map<String, Object>> rows, long totalCnt, Map<String, Object> summary) {
+        public Rows(List<Map<String, Object>> rows, long totalCnt) { this(rows, totalCnt, Map.of()); }
+
         public static Rows of(List<Map<String, Object>> rows) { return new Rows(rows, rows.size()); }
+    }
+
+    /** 이름, 값을 번갈아 받아 한 줄을 만든다. 날짜와 시각은 글로 바꾼다 */
+    public static Map<String, Object> row(Object... pairs) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) m.put((String) pairs[i], pairs[i + 1] instanceof java.time.temporal.Temporal t ? t.toString() : pairs[i + 1]);
+        return m;
     }
 
     public interface Query {
@@ -57,9 +73,11 @@ public record AiTool(String name, String description, List<Param> params, String
     public Map<String, Object> schema() {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Param p : params)
-            out.put(p.name(), p.type() == Type.CODE
-                    ? Map.of("type", "string", "description", p.description(), "enum", p.values().stream().sorted().toList())
-                    : Map.of("type", "integer", "description", p.description(), "minimum", p.min(), "maximum", p.max()));
+            out.put(p.name(), switch (p.type()) {
+                case CODE -> Map.of("type", "string", "description", p.description(), "enum", p.values().stream().sorted().toList());
+                case NO -> Map.of("type", "string", "description", p.description(), "pattern", p.values().iterator().next());
+                case INT -> Map.of("type", "integer", "description", p.description(), "minimum", p.min(), "maximum", p.max());
+            });
         return out;
     }
 
