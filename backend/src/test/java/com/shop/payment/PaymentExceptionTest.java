@@ -510,6 +510,24 @@ class PaymentExceptionTest {
         assertThat(code(() -> exceptions.inquire(ROOT, a))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
     }
 
+    @Test
+    @DisplayName("앞 예외를 확정 없이 끝낸 결제가 뒤에 승인됐는데 카드사 코드에 대응이 없으면 새 예외로 다시 나온다 (PYC-185 A)")
+    void unmappedCardAfterResolved() {
+        String pk = "pk-" + key();
+        String no = unknownPayment(pk);
+        exceptions.manualConfirm(ROOT, no, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "고객 안내만 함", null));
+        long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, no);
+        pg.prepareInquiry(pk, r -> {
+            PgPayment a = FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), pk, r.orderId(), amt), OffsetDateTime.now());
+            PgPayment.Card c = a.card();
+            return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
+                    new PgPayment.Card(c.amount(), "ZZ", c.acquirerCode(), c.number(), c.installmentPlanMonths(), c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
+                    a.easyPay(), a.receiptUrl());
+        });
+        assertThat(exceptions.inquire(ROOT, no).resolved()).isFalse();
+        assertThat(processing(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("MANUAL_CHECK_REASON_CD", "PG_CODE_UNMAPPED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+    }
+
     // ---------------------------------------------------------------- 동시성
 
     private List<String> race(Callable<?> x, Callable<?> y) throws Exception {
