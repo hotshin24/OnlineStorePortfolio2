@@ -117,6 +117,9 @@ public class BatchAdminService {
     /** 돌아야 할 때가 지났는데 시작하지 않았는가. 배치 감시의 빠진 실행과 같은 기준이다: 마지막 시작(그 뒤 다시 켰으면 켠 때) + 기대 간격 + 여유. 시작한 적이 없으면 말할 수 없어 거짓이다 (구현 IM-1093) */
     public boolean overdue(JobView j) { return overdue(j, policy.monitor().missedRunMargin(), LocalDateTime.now(clock)); }
 
+    /** 검증 전용 줄에서 차례로 도는 작업. 하나가 도는 동안 나머지는 기다린다 (STB-56) */
+    public java.util.Set<String> checkLine() { return jobs.checkCodes(); }
+
     static boolean overdue(JobView j, java.time.Duration margin, LocalDateTime now) {
         if (j.lastRun == null || j.expectedIntervalMinuteCnt == null || !"Y".equals(j.useYn)) return false;
         LocalDateTime base = j.useStatusChangedAt != null && j.useStatusChangedAt.isAfter(j.lastRun.startedAt) ? j.useStatusChangedAt : j.lastRun.startedAt;
