@@ -1,10 +1,10 @@
 package com.shop.ai.agent;
 
 import com.shop.ai.agent.ToolKit.Found;
+import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
-import com.shop.common.web.BusinessException;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.PriceChangeService;
@@ -54,14 +54,31 @@ public class AdReviewChecks {
         return d == null ? null : List.of(copy(d), notice(d), price(d));
     }
 
-    public List<AiTool> all() {
-        return List.of(tool("scan_copy", "상품 문구에서 사람이 근거를 확인할 낱말", Set.of("field", "sentence", "word", "group"), this::copy),
-                tool("check_notice", "상품 고시에서 빠진 항목", Set.of("item"), this::notice),
-                tool("check_price_display", "할인으로 보이는 컬러의 비교 기준가가 앞 20일의 최저 판매가와 맞는지", Set.of("color", "shownPrice", "basePrice", "lowestIn20Days", "ok"), this::price));
+    /**
+     * 화면과 저장에 쓸 표: 찾은 것 전부 (줄을 줄이지 않는다). 모델을 부르기 전에 답 칸에 넣어 두면, 모델이 실패하거나 일부만 설명해도 목록이 남는다.
+     * 표 제목에 개수를 적어 저장된 줄 수와 맞춰 볼 수 있다
+     */
+    public static List<Table> tables(List<Check> checks) {
+        Map<String, AgentTexts.Label> labels = AgentTexts.labels();
+        List<Table> out = new ArrayList<>();
+        for (Check c : checks) {
+            if (c.findings().isEmpty()) continue;
+            List<String> keys = List.copyOf(c.findings().getFirst().keySet());
+            out.add(new Table(c.name() + " " + c.findings().size() + "건", keys.stream().map(k -> labels.get(k).name()).toList(),
+                    c.findings().stream().map(f -> keys.stream().map(k -> f.get(k) == null ? "-" : f.get(k).toString()).toList()).toList()));
+        }
+        return out;
     }
 
-    private AiTool tool(String name, String description, Set<String> fields, java.util.function.Function<Map<String, Object>, Check> check) {
-        return ToolKit.tool(name, description, List.of(ToolKit.styleNo(true)), StyleTools.MENU, Scope.BRAND, true, fields, FOR_MODEL, c -> {
+    public List<AiTool> all() {
+        return List.of(tool("scan_copy", "상품 문구에서 사람이 근거를 확인할 낱말", StyleTools.MENU, Set.of("field", "sentence", "word", "group"), this::copy),
+                tool("check_notice", "상품 고시에서 빠진 항목", StyleTools.MENU, Set.of("item"), this::notice),
+                tool("check_price_display", "할인으로 보이는 컬러의 비교 기준가가 앞 20일의 최저 판매가와 맞는지", "PRD_PRICE_CHANGE", Set.of("color", "shownPrice", "basePrice", "lowestIn20Days", "ok"), this::price));
+    }
+
+    /** 가격 점검만 가격 조회 권한이 필요하다 (구현 명세 4장 #16) */
+    private AiTool tool(String name, String description, String menu, Set<String> fields, java.util.function.Function<Map<String, Object>, Check> check) {
+        return ToolKit.tool(name, description, List.of(ToolKit.styleNo(true)), menu, Scope.BRAND, true, fields, FOR_MODEL, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             Map<String, Object> d = styles.detail(ToolKit.admin(c), c.code("styleNo"));
             if (d == null) return Found.none(cond);
@@ -93,12 +110,7 @@ public class AdReviewChecks {
     private Check price(Map<String, Object> d) {
         String name = "할인 표시", styleNo = (String) StyleTools.map(d.get("style")).get("STYLE_NO");
         ProductDetail p = null;
-        for (SalesChannel ch : SalesChannel.values()) try {
-            p = products.detail(ch, styleNo);
-            break;
-        } catch (BusinessException e) {
-            // 이 채널에는 보이지 않음
-        }
+        for (SalesChannel ch : SalesChannel.values()) if ((p = ToolKit.visible(products, ch, styleNo)) != null) break;
         if (p == null) return new Check("check_price_display", name, List.of(), "고객에게 보이지 않는 상품이라 할인 표시를 보지 않았다.");
         LocalDateTime now = LocalDateTime.now(clock);
         List<Map<String, Object>> rows = prices.stylePrices(p.styleId), out = new ArrayList<>();

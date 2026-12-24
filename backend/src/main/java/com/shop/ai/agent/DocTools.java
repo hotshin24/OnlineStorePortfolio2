@@ -78,9 +78,9 @@ public class DocTools {
     }
 
     private AiTool read() {
-        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다", List.of(Param.no("id", "search_docs가 준 번호", true, "[^\\r\\n]{1,60}")),
+        return new AiTool("read_doc", "설계 기록 하나의 전문. changedBy는 이 기록을 뒤에 바꾼 번호이니 함께 읽는다", List.of(Param.text("id", "search_docs가 준 번호", true, 1, 60)),
                 menu, Scope.NONE, true, Set.of("id", "title", "text", "source", "line", "changedBy", "cut"), 1, c -> {
-            Integer i = byId.get(key(c.code("id")));
+            Integer i = byId.get(key(c.text("id")));
             if (i == null) return Rows.of(List.of());
             Doc d = docs.get(i);
             return Rows.of(List.of(row("id", d.id(), "title", d.title(), "text", cut(d.text(), MAX_TEXT), "source", d.source(), "line", d.line(),

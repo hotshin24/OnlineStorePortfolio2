@@ -36,6 +36,13 @@ public class AiAnswerReader {
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
     private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
+    // 날짜와 시각은 숫자와 따로 본다: 자료에 있는 날짜는 쓸 수 있지만, 11월 29일이 있다고 "29건"이 되지는 않는다
+    private static final Pattern ISO_DATE = Pattern.compile("(?<![0-9-])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9-])T?");
+    private static final Pattern DATE = Pattern.compile("(?:([0-9]{4})년\\s*)?(?<![0-9])([0-9]{1,2})월\\s*([0-9]{1,2})일");
+    private static final Pattern SHORT_DATE = Pattern.compile("(?<![0-9/.-])([0-9]{1,2})[/-]([0-9]{1,2})(?![0-9/-])");
+    private static final Pattern CLOCK = Pattern.compile("(?<![0-9:])([0-9]{1,2}):([0-9]{2})(?::[0-9]{2}(?:\\.[0-9]+)?)?(?![0-9:])");
+    private static final Pattern HOUR = Pattern.compile("(오전|오후)?\\s*(?<![0-9])([0-9]{1,2})시(?!간)(?:\\s*([0-9]{1,2})분)?");
+    private static final Pattern YEAR = Pattern.compile("(?<![0-9])([0-9]{4})년"), MONTH = Pattern.compile("(?<![0-9])([0-9]{1,2})월"), DAY = Pattern.compile("(?<![0-9])([0-9]{1,2})일(?!\\s*(?:동안|간|치|째|연속|이내|전|뒤|후))");
     private static final Pattern LIST_MARK = Pattern.compile("(?m)^\\s*[0-9]{1,2}[.)]\\s");
 
     /** 초안을 쓸 수 있는 칸: 이름표와 글자 수. 편집 창의 길이와 같다 */
@@ -100,6 +107,9 @@ public class AiAnswerReader {
         return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
     }
 
+    /** 회원이 말한 치수를 되짚을 수 있는 칸. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6) */
+    private static final java.util.Set<String> NOT_KEPT = java.util.Set.of("differenceCm");
+
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
         Map<String, List<Map<String, Object>>> out = new java.util.LinkedHashMap<>();
@@ -111,7 +121,7 @@ public class AiAnswerReader {
                 int i = r.asInt(-1);
                 if (i < 0 || i >= o.rows().size() || left-- <= 0) continue;
                 Map<String, Object> values = new java.util.LinkedHashMap<>();
-                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
+                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString()) && !NOT_KEPT.contains(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
                 out.computeIfAbsent(t.path("ref").asString(), k -> new ArrayList<>()).add(Map.of("row", i, "values", values));
             }
         }
@@ -164,6 +174,9 @@ public class AiAnswerReader {
         private final Set<BigDecimal> numbers = new HashSet<>();
         private final Set<String> codes = new HashSet<>();
         private final Map<String, Set<String>> byField = new java.util.HashMap<>();
+        /** "2026-12-05"와 해를 적지 않은 "12-05", 시각은 "14:00" */
+        private final Set<String> dates = new HashSet<>(), clocks = new HashSet<>();
+        private final Set<Integer> years = new HashSet<>(), months = new HashSet<>(), days = new HashSet<>();
 
         Allowed(String given, Collection<Outcome> outcomes) {
             add(given);
@@ -199,21 +212,61 @@ public class AiAnswerReader {
         }
 
         private void add(String s) {
-            Matcher m = CODE.matcher(s);
+            String rest = ISO_DATE.matcher(s).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
+            rest = DATE.matcher(rest).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
+            rest = CLOCK.matcher(rest).replaceAll(m -> { clocks.add(clock(m.group(1), m.group(2))); return " "; });
+            rest = MONTH.matcher(rest).replaceAll(m -> { months.add(Integer.valueOf(m.group(1))); return " "; });
+            Matcher m = CODE.matcher(rest);
             while (m.find()) codes.add(m.group());
-            m = NUMBER.matcher(s);
+            // 요청 번호 같은 긴 번호의 숫자는 업무 수치가 아니다. S250 같은 짧은 이름의 숫자는 쓸 수 있다
+            m = NUMBER.matcher(CODE.matcher(rest).replaceAll(c -> c.group().length() >= 8 ? " " : c.group()));
             while (m.find()) numbers.add(number(m.group()));
         }
+
+        private String date(String y, String m, String d) {
+            if (y != null) {
+                dates.add(y + "-" + two(m) + "-" + two(d));
+                years.add(Integer.valueOf(y));
+            }
+            dates.add(two(m) + "-" + two(d));
+            months.add(Integer.valueOf(m));
+            days.add(Integer.valueOf(d));
+            return " ";
+        }
+
+        private static String two(String n) { return n.length() == 1 ? "0" + n : n; }
+
+        private static String clock(String h, String m) { return two(h) + ":" + m; }
 
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
             String rest = LIST_MARK.matcher(s).replaceAll("");
+            for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
+                Matcher d = p.matcher(rest);
+                while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;
+                rest = d.replaceAll(" ");
+            }
+            Matcher c = CLOCK.matcher(rest);
+            while (c.find()) if (!clocks.contains(clock(c.group(1), c.group(2)))) return false;
+            rest = c.replaceAll(" ");
+            // 일부만 적은 날짜: 자료의 날짜와 맞으면 지우고, 아니면 아래에서 보통 숫자로 본다
+            rest = SHORT_DATE.matcher(rest).replaceAll(x -> dates.contains(two(x.group(1)) + "-" + two(x.group(2))) ? " " : x.group());
+            rest = HOUR.matcher(rest).replaceAll(x -> known(x.group(1), Integer.parseInt(x.group(2)), x.group(3)) ? " " : x.group());
+            rest = YEAR.matcher(rest).replaceAll(x -> years.contains(Integer.valueOf(x.group(1))) ? " " : x.group());
+            rest = MONTH.matcher(rest).replaceAll(x -> months.contains(Integer.valueOf(x.group(1))) ? " " : x.group());
+            rest = DAY.matcher(rest).replaceAll(x -> days.contains(Integer.valueOf(x.group(1))) ? " " : x.group());
             Matcher m = CODE.matcher(rest);
             while (m.find()) if (!codes.contains(m.group())) return false;
             m = NUMBER.matcher(CODE.matcher(rest).replaceAll(" "));
             while (m.find()) if (!numbers.contains(number(m.group()))) return false;
             return true;
+        }
+
+        /** "오후 2시", "14시", "10시 41분" */
+        private boolean known(String half, int hour, String minute) {
+            int h = "오후".equals(half) && hour < 12 ? hour + 12 : "오전".equals(half) && hour == 12 ? 0 : hour;
+            return clocks.stream().anyMatch(k -> Integer.parseInt(k.substring(0, 2)) == h && (minute == null || Integer.parseInt(k.substring(3)) == Integer.parseInt(minute)));
         }
 
         /** 1,000 = 1000 = 1000.0, 07 = 7 */

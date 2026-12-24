@@ -6,7 +6,6 @@ import com.shop.ai.tool.AiTool.Param;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
 import com.shop.common.code.CodeRows;
-import com.shop.common.web.BusinessException;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.ProductQueryService;
@@ -38,13 +37,7 @@ public class SizeTools {
         return v == null || v.codeEnglishNm == null ? code : v.codeEnglishNm;
     }
 
-    private ProductDetail detail(String styleNo) {
-        try {
-            return products.detail(SalesChannel.PC, styleNo);
-        } catch (BusinessException e) {   // 없거나 고객에게 보이지 않는 상품
-            return null;
-        }
-    }
+    private ProductDetail detail(String styleNo) { return ToolKit.visible(products, SalesChannel.PC, styleNo); }
 
     private List<Map<String, Object>> measurements(ProductDetail d) { return Measurements.read(d.sizeMeasurementJson, p -> english("MEASUREMENT_PART", p)); }
 
@@ -69,14 +62,15 @@ public class SizeTools {
     private AiTool closest() {
         return ToolKit.tool("closest_size", "The sizes of this product closest to a measurement of clothes the shopper owns. differenceCm = this product minus the shopper's clothes. "
                         + "part must be one of the parts in product_info measurements", List.of(ToolKit.styleNo(true),
-                        Param.no("part", "Measured part code, e.g. CHEST_WIDTH", true, "[A-Z_]{3,30}|[가-힣]{2,10}"), Param.decimal("cm", "The shopper's garment measurement in cm, e.g. 56.5", true, 1, 300)),
+                        Param.text("part", "Measured part code, e.g. CHEST_WIDTH", true, 2, 30), Param.decimal("cm", "The shopper's garment measurement in cm, e.g. 56.5", true, 1, 300)),
                 null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "inStock"), 3, c -> {
             BigDecimal own = c.decimal("cm");
-            Map<String, Object> cond = row("styleNo", c.code("styleNo"), "part", c.code("part"));
+            Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             ProductDetail d = detail(c.code("styleNo"));
             if (d == null) return Found.none(cond);
-            List<Map<String, Object>> all = measurements(d), hit = all.stream().filter(m -> c.code("part").equals(m.get("part"))).toList();
+            List<Map<String, Object>> all = measurements(d), hit = all.stream().filter(m -> c.text("part").equals(m.get("part"))).toList();
             if (hit.isEmpty()) cond.put("availableParts", all.stream().map(m -> m.get("part")).distinct().toList());   // 없는 부위: 있는 것을 알려 준다
+            else cond.put("part", c.text("part"));   // 아는 부위일 때만 적는다: 부위 자리에 쓴 글이 조건에 남지 않게
             List<Map<String, Object>> rows = hit.stream().map(m -> {
                 Map<String, Object> r = new java.util.LinkedHashMap<>(m);
                 r.put("differenceCm", ToolKit.dec(m.get("cm")).subtract(own).setScale(1, RoundingMode.HALF_UP));

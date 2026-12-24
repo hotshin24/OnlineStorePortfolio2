@@ -33,6 +33,7 @@ import static com.shop.ai.tool.AiTool.row;
 public class PriceTools {
 
     private static final String MENU = "PRD_PRICE_CHANGE";
+    private static final int REQUEST_ROWS = 50;
     private static final String STATE_NOTE = "정가 대비 할인율이고 소수 첫째 자리까지다.";
 
     private final PriceChangeService prices;
@@ -67,24 +68,24 @@ public class PriceTools {
                 List.of(Param.no("requestNo", "요청 번호", true, "PCR-[0-9]{8}-[0-9]{3}")), MENU, Scope.BRAND, true,
                 Set.of("requestNo", "title", "approvalStatus", "approvalRequired", "requestedAt", "decidedAt", "withdrawn", "styleCnt", "maxDiscountRt", "limitRt", "overLimitStyleCnt",
                         "styleNo", "type", "target", "reason", "state", "currentPrice", "newPrice", "startAt", "endAt", "beforeEndAt", "discountRt", "styleMaxDiscountRt", "styleLimitRt", "overLimit", "returnPrice", "returnAt", "otherPlannedCnt"),
-                50, c -> {
+                REQUEST_ROWS, c -> {
             String no = c.code("requestNo");
             Map<String, Object> cond = row("requestNo", no, "note", STATE_NOTE + " 한도 초과는 요청할 때 저장한 근거다.");
-            List<Long> brands = prices.brandsOfRequest(no);
-            if (brands.isEmpty() || !brands.stream().allMatch(c.brands()::contains)) return Found.none(cond);
-            Map<String, Object> d;
+            List<Long> brands;
             try {
-                d = prices.detail(no);
-            } catch (BusinessException e) {   // 없는 번호
+                brands = prices.brandsOfRequest(no);
+            } catch (BusinessException e) {   // 없는 번호도 남의 번호와 똑같이 0건 (D20). 이 메서드에는 @Transactional이 없어 잡아도 되돌림 표시가 남지 않는다
                 return Found.none(cond);
             }
+            if (brands.isEmpty() || !brands.stream().allMatch(c.brands()::contains)) return Found.none(cond);
+            Map<String, Object> d = prices.detail(no);
             Map<Long, JsonNode> basis = new HashMap<>();
             if (d.get("approvalBasis") instanceof JsonNode n) for (JsonNode e : n) basis.put(e.path("스타일 ID").asLong(), e);
             LocalDateTime now = LocalDateTime.now(clock);
             Map<Long, List<Map<String, Object>>> all = new HashMap<>();
-            List<Map<String, Object>> hists = maps(d.get("rows")), rows = new ArrayList<>();
-            for (Map<String, Object> h : hists) {
-                if (back(h, hists)) continue;   // 돌아오는 줄은 그 특가 줄에 붙인다
+            // 돌아오는 줄은 그 특가 줄에 붙인다. 상품 가격은 돌려줄 줄의 상품만 읽는다 (D22)
+            List<Map<String, Object>> hists = maps(d.get("rows")), ends = maps(d.get("endChanges")), shown = hists.stream().filter(h -> !back(h, hists)).toList(), rows = new ArrayList<>();
+            for (Map<String, Object> h : shown.subList(0, Math.min(REQUEST_ROWS, shown.size()))) {
                 List<Map<String, Object>> style = all.computeIfAbsent(id(h, "styleId"), prices::stylePrices);
                 Map<String, Object> cur = shown(style, h, now), ret = returned(h, hists, style);
                 boolean sale = "SALE_PRICE".equals(h.get("priceRowTypeCd"));
@@ -95,7 +96,7 @@ public class PriceTools {
                 limits(m, basis.get(id(h, "styleId")));
                 rows.add(m);
             }
-            for (Map<String, Object> e : maps(d.get("endChanges"))) {
+            for (Map<String, Object> e : ends.subList(0, Math.min(REQUEST_ROWS - rows.size(), ends.size()))) {
                 Map<String, Object> m = row("styleNo", e.get("styleNo"), "type", "종료 바꾸기", "target", e.get("colorNm") == null ? "상품 전체" : e.get("colorNm"),
                         "state", e.get("revokedAt") != null ? "철회" : e.get("appliedAt") != null ? "반영됨" : e.get("applyFailedAt") != null ? "반영하지 않음" : "예정",
                         "newPrice", won(e.get("salePriceAmt")), "beforeEndAt", at(e.get("beforeApplyEndAt")), "endAt", at(e.get("afterApplyEndAt")));
@@ -105,7 +106,7 @@ public class PriceTools {
             Map<String, Object> sum = row("requestNo", no, "title", d.get("title"), "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
                     "approvalRequired", yes(d.get("approvalRequired")), "requestedAt", at(d.get("requestedAt")), "decidedAt", at(d.get("approvalDecidedAt")), "withdrawn", d.get("revokedAt") == null ? "아니오" : "예",
                     "styleCnt", d.get("targetStyleCnt"), "maxDiscountRt", d.get("maxRequestedDiscountRt"), "limitRt", d.get("requestDefaultDiscountLimitRt"), "overLimitStyleCnt", d.get("overLimitStyleCnt"));
-            return new Found(rows, rows.size(), sum, cond);
+            return new Found(rows, shown.size() + ends.size(), sum, cond);
         });
     }
 
@@ -167,12 +168,17 @@ public class PriceTools {
         return "RESTORE".equals(h.get("priceChangeReasonCd")) && hists.stream().anyMatch(x -> x != h && same(x, h) && h.get("applyStartAt").equals(x.get("applyEndAt")));
     }
 
-    /** 끝난 뒤 돌아올 가격 줄. 컬러 특가는 복귀 줄 없이 그때의 상품 전체 판매가로 돌아간다 (PC-119 A) */
+    /**
+     * 끝난 뒤 돌아올 가격 줄. 컬러 특가는 복귀 줄 없이 그때의 상품 전체 판매가로 돌아간다 (PC-119 A).
+     * 상품 전체 특가의 끝을 다른 요청이 바꿨으면 복귀 줄이 그 요청에 있으므로 상품의 모든 줄에서 찾는다. 특가보다 먼저 시작한 옛 가격은 저절로 돌아오지 않으니 세지 않는다
+     */
     private static Map<String, Object> returned(Map<String, Object> h, List<Map<String, Object>> hists, List<Map<String, Object>> style) {
         if (h.get("applyEndAt") == null || !"SALE_PRICE".equals(h.get("priceRowTypeCd"))) return null;
         LocalDateTime end = time(h.get("applyEndAt"));
-        if (h.get("styleColorId") == null) return hists.stream().filter(x -> back(x, hists) && same(x, h) && end.equals(time(x.get("applyStartAt")))).findFirst().orElse(null);
-        return latest(style, "SALE_PRICE", null, end);
+        Map<String, Object> then = latest(style, "SALE_PRICE", null, end);
+        if (h.get("styleColorId") != null) return then;
+        return hists.stream().filter(x -> back(x, hists) && same(x, h) && end.equals(time(x.get("applyStartAt")))).findFirst()
+                .orElse(then == null || time(then.get("applyStartAt")).isBefore(time(h.get("applyStartAt"))) || id(then, "priceHistId").equals(id(h, "priceHistId")) ? null : then);
     }
 
     /** 그 시각에 적용되는(될) 살아 있는 줄 가운데 가장 늦게 시작한 것 */

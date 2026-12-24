@@ -8,6 +8,9 @@ import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
 import com.shop.common.code.CodeRows;
+import com.shop.common.web.SalesChannel;
+import com.shop.product.domain.ProductDetail;
+import com.shop.product.service.ProductQueryService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -20,7 +23,8 @@ import java.util.Set;
 final class ToolKit {
 
     static final int MAX_ROWS = 20;
-    static final String STYLE_NO = "[A-Z0-9]{8,12}";
+    /** 글자로 시작해야 한다: 숫자 11자리(휴대폰 번호)가 품번으로 통과해 호출 기록에 남지 않게 */
+    static final String STYLE_NO = "[A-Z][A-Z0-9]{7,11}";
 
     private ToolKit() {}
 
@@ -41,6 +45,14 @@ final class ToolKit {
             Found f = find.run(c);
             return new Rows(f.rows(), f.totalCnt(), f.summary(), f.conditions());
         });
+    }
+
+    /**
+     * 고객에게 보이는 상품의 상세. 없거나 이 채널에 보이지 않으면 null.
+     * detail의 예외를 잡으면 안 된다: 함께 쓰는 트랜잭션이 이미 되돌림으로 표시되어 도구 전체가 실패한다 (D21). 그래서 보이는지부터 본다
+     */
+    static ProductDetail visible(ProductQueryService products, SalesChannel channel, String styleNo) {
+        return products.cards(channel, List.of(styleNo)).isEmpty() ? null : products.detail(channel, styleNo);
     }
 
     static long admin(Call c) { return ((AiSubject.Admin) c.subject()).adminUserId(); }
