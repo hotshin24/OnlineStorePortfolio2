@@ -50,3 +50,7 @@
 
 ## 고치고 올리는 곳 (2026-12-24 규칙)
 공용 폴더에서는 커밋하지 않는다. 4번의 작업 트리는 `~/OnlineStorePortfolio2-data/s4-wt`(브랜치 `s4-ai-verify`). `git fetch` → `git rebase origin/main` → 자체 시험 → `git push origin HEAD:main`. 규칙: `docs/작업규칙_공용폴더와_브랜치.md`
+
+## 유료 모델 시험 (승인 뒤에만)
+
+`paid_run.mjs`가 질문을 하나 보내고 `paid_judge.py`가 바로 채점한다. 멈추는 조건은 `docs/AI유료시험_승인표.md` 5장이다. 첫 질문 뒤에는 늘 멈추고, 사람이 Console과 견준 내용을 `confirm`으로 남겨야 둘째로 간다. 결과를 모르는 질문은 다시 보내지 않는다. 유료는 1번이 쓴 `PAID_OK`, 낮춘 하루 한도, 실제로 답한 모델 이름이 모두 맞아야 한다. 자체 시험: `node paid_run.mjs test`, `python3 -B paid_judge.py --test`. **실제 서버와 가짜 모델로 도는 시험은 아직 하지 않았다.**
