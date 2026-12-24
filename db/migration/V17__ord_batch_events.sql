@@ -13,6 +13,9 @@
 --   마감 = 실행 시작 + GREATEST(작업 행 EXECUTION_LIMIT_MINUTE_CNT − 5, 0)분. 단계(주문·출고)마다 두 번째 묶음부터 시작 전에 본다(단계마다 최소 한 묶음).
 --   마감으로 멈추고 대상이 남으면 PARTIALLY_FAILED, 오류 요약 "시간 한도로 멈춤, 남은 n건", 결과 요약 remainingCnt·stoppedByTimeLimit.
 --   주문 하나가 잠금 대기 한도(1205)·교착(1213)에 걸리면 그 주문만 되돌리고 lockTimeoutOrders로 센 뒤 다음 주문으로 넘어간다(실행은 PARTIALLY_FAILED, 다음 날 다시 집음).
+--   격리 수준: 두 프로시저는 맨 앞에서 세션을 READ COMMITTED로 바꾼다(앱 연결과 같음, IM-787 A). 이벤트 세션은 서버 기본 REPEATABLE READ라
+--     INSERT INTO 임시 테이블 … SELECT가 원본 행에 공유 잠금을 걸어, 주문 상세나 출고 하나가 오래 잠겨 있으면 1205가 주문별 처리기 밖에서 나 실행 전체가 FAILED였다
+--     (1번 교차 검증 2026-12-24). READ COMMITTED에서는 대상 고르기가 잠그지 않고, 잠긴 주문은 주문별 처리기가 하나만 건너뛴다. 잠근 뒤 대상인지 다시 보는 것은 그대로다.
 --   묶음마다 SYS_BATCH_RUN_PROGRESS로 진행 시각을 고친다(진행 정체 감시). 출고 개인정보는 SHIPMENT_ID 범위 500행 묶음마다 커밋한다.
 -- 예: 2026-12-01 결제 만료 주문은 2026-12-31이 지난 2027-01-01 03:45에 지워진다. 2026-12-05 구매 확정 주문은 2031-12-05가 지난 다음 날 03:50에 개인정보를 지운다.
 
@@ -42,6 +45,7 @@ BEGIN
          JSON_OBJECT('deletedOrders', v_deleted, 'skippedReferencedOrders', v_skipped, 'skippedOrderNos', COALESCE(v_skipped_nos, JSON_ARRAY()),
                      'lockTimeoutOrders', v_lockfail, 'batchCnt', v_batches));
   END;
+  SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 대상 고르기가 원본 행을 잠그지 않게 (머리 주석 "격리 수준")
   SET v_skipped_nos = JSON_ARRAY();
   CALL SYS_BATCH_RUN_START('ORD_EXPIRED_ORDER_PURGE', COALESCE(p_base_dt, v_today), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
@@ -177,6 +181,7 @@ BEGIN
          JSON_OBJECT('purgedOrders', v_orders, 'purgedShipments', v_ships, 'lockTimeoutOrders', v_lockfail,
                      'batchCnt', v_batches + v_ship_batches, 'orderBatchCnt', v_batches, 'shipmentBatchCnt', v_ship_batches));
   END;
+  SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 대상 고르기가 원본 행을 잠그지 않게 (머리 주석 "격리 수준")
   CALL SYS_BATCH_RUN_START('ORD_PII_PURGE', COALESCE(p_base_dt, v_today), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
     SELECT r.STARTED_AT + INTERVAL GREATEST(j.EXECUTION_LIMIT_MINUTE_CNT - 5, 0) MINUTE INTO v_deadline

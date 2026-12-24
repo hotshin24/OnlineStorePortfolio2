@@ -701,6 +701,64 @@ class PurgeJobsTest {
         assertThat(summary(call("ORD_PII_PURGE"))).containsEntry("purgedOrders", 1);
     }
 
+    /** 실제 DB 이벤트로 한 번 돌린다: 이벤트 세션의 격리 수준은 서버 기본(REPEATABLE READ) 그대로 두고, 그동안 lockSql의 행을 다른 연결이 쥔다 */
+    private Map<String, Object> runByEvent(String job, String lockSql) throws Exception {
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = ? AND r.BASE_DT = CURDATE()", job);
+        jdbc.execute("DROP TABLE IF EXISTS ZZ_PURGE_EVENT");
+        jdbc.execute("CREATE TABLE ZZ_PURGE_EVENT (SN INT AUTO_INCREMENT PRIMARY KEY, ISOLATION_VAL VARCHAR(40))");
+        try (java.sql.Connection holder = jdbc.getDataSource().getConnection()) {
+            holder.setAutoCommit(false);
+            try (Statement st = holder.createStatement()) {
+                st.executeQuery(lockSql).close();
+                jdbc.execute("CREATE EVENT EV_ZZ_PURGE ON SCHEDULE AT NOW() DO BEGIN SET SESSION innodb_lock_wait_timeout = 2;"
+                        + " INSERT INTO ZZ_PURGE_EVENT (ISOLATION_VAL) VALUES (@@session.transaction_isolation);"
+                        + " CALL " + job + "_RUN('SCHEDULED', NULL, CURDATE(), NULL);"
+                        + " INSERT INTO ZZ_PURGE_EVENT (ISOLATION_VAL) VALUES ('END'); END");
+                long end = System.currentTimeMillis() + 60_000;
+                while (count("SELECT COUNT(*) FROM ZZ_PURGE_EVENT") < 2) {
+                    assertThat(System.currentTimeMillis()).as(job + " 이벤트가 60초 안에 끝남").isLessThan(end);
+                    Thread.sleep(200);
+                }
+            } finally {
+                holder.rollback();
+            }
+            assertThat(jdbc.queryForObject("SELECT ISOLATION_VAL FROM ZZ_PURGE_EVENT WHERE SN = 1", String.class)).as("이벤트 세션의 처음 격리 수준").isEqualTo("REPEATABLE-READ");
+            Map<String, Object> r = lastRun(job);
+            System.out.println("[파기 T13 이벤트] " + job + " " + r.get("BATCH_RUN_STATUS_CD") + " " + r.get("ERROR_SUMMARY_CN") + " " + r.get("RESULT_SUMMARY_JSON"));
+            return r;
+        } finally {
+            jdbc.execute("DROP EVENT IF EXISTS EV_ZZ_PURGE");
+            jdbc.execute("DROP TABLE IF EXISTS ZZ_PURGE_EVENT");
+        }
+    }
+
+    @Test
+    @DisplayName("T13 실제 이벤트: 주문 상세·출고 1건이 잠겨 있어도 실행 전체가 실패하지 않고 그 주문(묶음)만 건너뜀, 대상이 아닌 행이 잠긴 것은 영향 없음")
+    void lockTimeoutInRealEvent() throws Exception {
+        for (String table : List.of("ORD_ORDER", "ORD_ORDER_DETAIL")) {
+            List<Long> ids = orders("ORD_ORDER".equals(table) ? "19990124" : "19990125", 5, true, -1);
+            Map<String, Object> r = runByEvent("ORD_EXPIRED_ORDER_PURGE", "SELECT ORDER_ID FROM " + table + " WHERE ORDER_ID = " + ids.get(2) + " FOR UPDATE");
+            assertThat(r.get("BATCH_RUN_STATUS_CD")).as(table).isEqualTo("PARTIALLY_FAILED");
+            assertThat(summary(r)).containsEntry("deletedOrders", 4).containsEntry("lockTimeoutOrders", 1);
+            assertThat(alive(ids)).isEqualTo(1);
+            call("ORD_EXPIRED_ORDER_PURGE");
+        }
+        List<Long> pii = orders("19990126", 5, false, -1);
+        Map<String, Object> p = runByEvent("ORD_PII_PURGE", "SELECT ORDER_ID FROM ORD_ORDER_DETAIL WHERE ORDER_ID = " + pii.get(2) + " FOR UPDATE");
+        assertThat(p.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(summary(p)).containsEntry("purgedOrders", 4).containsEntry("lockTimeoutOrders", 1);
+
+        shipments("19990127", 5, -1);
+        Map<String, Object> s = runByEvent("ORD_PII_PURGE", "SELECT SHIPMENT_ID FROM DLV_SHIPMENT WHERE SHIPMENT_NO LIKE '19990127-%' LIMIT 1 FOR UPDATE");
+        assertThat(s.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(summary(s)).containsEntry("purgedOrders", 1).containsEntry("remainingShipments", 5);   // 앞에서 건너뛴 주문 1건은 처리됨
+
+        List<Long> notYet = orders("19990128", 3, false, 100);
+        Map<String, Object> n = runByEvent("ORD_PII_PURGE", "SELECT ORDER_ID FROM ORD_ORDER_DETAIL WHERE ORDER_ID = " + notYet.get(1) + " FOR UPDATE");
+        assertThat(n.get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
+        assertThat(summary(n)).containsEntry("purgedShipments", 5);
+    }
+
     @Test
     @DisplayName("T12 처리 중 상태 변경: 기다리는 동안 다른 연결이 그 주문의 파기 예정일을 늦추면 잠근 뒤 다시 확인해 처리하지 않음")
     void recheckAfterLock() throws Exception {
