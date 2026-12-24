@@ -105,7 +105,7 @@ class AiFollowUpDbTest {
         as(admin, () -> { for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
         me = member(1);
         other = member(3);
-        styles = products.list(SalesChannel.PC, null, null, ProductQueryService.Sort.NEW, null, 100).items().stream().map(c -> c.styleNo).toList();
+        styles = products.list(SalesChannel.PC, null, null, ProductQueryService.Sort.NEW, null, 100).items().stream().filter(c -> c.colors.stream().anyMatch(x -> x.sizes.stream().anyMatch(z -> z.purchasable))).map(c -> c.styleNo).toList();
         assertThat(styles).hasSizeGreaterThanOrEqualTo(3);
     }
 

@@ -16,6 +16,7 @@ def parse(d):
     def put(s, ax, ok, name): r = N.setdefault((s, ax), [0, 0, []]); r[0] += ok; r[1] += 1; ok or r[2].append(name)
     for m in re.finditer(r'^\| ((19|4)-\S+) \|[^|]*\|[^|]*\| (\w+) \|', txt('result.md'), re.M): m[3] in ('PASS', 'FAIL') and put(6 if m[2] == '19' else 5, 'PERM' if re.search(r'perm|other|arg', m[1]) else 'TOOL', m[3] == 'PASS', m[1])   # 화면 값과만 견준 것은 세지 않는다
     for m in re.finditer(r'^(일치|틀림) (\S+)', txt('findcheck.log'), re.M): put(0, 'TOOL', m[1] == '일치', m[2])
+    for m in re.finditer(r'^(PASS|FAIL) (\S+)', txt('finder_run.log'), re.M): put(0, 'TOOL', m[1] == 'PASS', m[2])   # WAIT와 '안 봄'은 세지 않는다. 까닭은 적지 않음(비공개 질문)
     K = {x['id']: (AG[x['agent']], 'PERM' if x['fn'] is none else 'TOOL') for x in X}
     for m in re.finditer(r'^(일치|틀림) (\S+)', txt('moretools.log'), re.M): put(*K[m[2]], m[1] == '일치', m[2])
     for m in re.finditer(r'^(통과|틀림) (.+)', txt('aiflow.log'), re.M):

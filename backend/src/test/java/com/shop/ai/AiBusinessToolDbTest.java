@@ -124,7 +124,7 @@ class AiBusinessToolDbTest {
         String before = footprint();
         Map<String, Object[]> args = Map.of("price_request", new Object[]{"requestNo", "PCR-20261105-002"}, "style_prices", new Object[]{"styleNo", KNIT}, "style_info", new Object[]{"styleNo", COAT},
                 "scan_copy", new Object[]{"styleNo", COAT}, "check_notice", new Object[]{"styleNo", COAT}, "check_price_display", new Object[]{"styleNo", KNIT}, "product_info", new Object[]{"styleNo", COAT},
-                "closest_size", new Object[]{"styleNo", COAT, "part", "가슴단면", "cm", 60});
+                "closest_size", new Object[]{"styleNo", COAT, "part", "가슴단면", "cm", 60}, "compare_products", new Object[]{"styleNos", COAT + "," + KNIT});
         for (String t : tools.keySet()) {
             Outcome o = call(root, t, args.getOrDefault(t, new Object[0]));
             assertThat(o.denial()).as(t).isNull();

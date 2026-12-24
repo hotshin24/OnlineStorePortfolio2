@@ -359,6 +359,7 @@ class AiBusinessToolTest {
             ProductDetail.Sku k = new ProductDetail.Sku();
             k.sizeCd = z;
             k.purchasable = !z.equals("L");
+            k.salePriceAmt = new BigDecimal(z.equals("S") ? "120000" : "118000");
             c.skus.add(k);
         }
         d.colors.add(c);
@@ -374,6 +375,14 @@ class AiBusinessToolTest {
         assertThat(cond(run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "RISE", "cm", new BigDecimal("30.0"))).get("availableParts")).isEqualTo(List.of("CHEST_WIDTH"));
         assertUnits(run(t, "product_info", "styleNo", "MW26FWKN103"));
         assertThat(run(t, "product_info", "styleNo", "MW26FWKN103").toString()).contains("178").contains("Wool 100%").doesNotContain("77").doesNotContain("Weight");
+
+        Rows one = run(t, "compare_products", "styleNos", "MW26FWKN103,MW26FWKN999");
+        assertUnits(one);
+        assertThat(one.rows()).as("보이지 않는 상품은 빠진다").singleElement().satisfies(m -> {
+            assertThat(m).containsEntry("size", "S").containsEntry("sizesInStock", "S, M").containsEntry("materials", "Wool 100%").containsEntry("price", 118_000L);
+            assertThat(m.get("measurements").toString()).endsWith(" cm");
+        });
+        assertThat(run(t, "compare_products", "styleNos", "MW26FWKN103,MW26FWKN999", "size", "XXL").rows().getFirst()).as("없는 사이즈의 실측은 비운다").doesNotContainEntry("size", "XXL");
     }
 
     @Test
@@ -384,14 +393,14 @@ class AiBusinessToolTest {
         all.addAll(new StyleTools(styles, codes).all());
         all.addAll(new AdReviewChecks(styles, products, prices, codes, CLOCK).all());
         all.addAll(new SizeTools(products, codes).all());
-        assertThat(all).hasSize(14).extracting(AiTool::name).doesNotHaveDuplicates();
+        assertThat(all).hasSize(15).extracting(AiTool::name).doesNotHaveDuplicates();
         for (AiTool t : all) {
             java.util.Set<String> own = t.fields();
             assertThat(AgentTexts.labels().keySet()).as(t.name()).containsAll(own);
             assertThat(own).as(t.name()).noneMatch(f -> f.matches("(?i).*(memberNo|phone|address|email|adminNm|weight).*"));
             assertThat(t.maxRows()).isBetween(1, 92);
         }
-        assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "closest_size");
+        assertThat(all).filteredOn(t -> t.menu() == null).extracting(AiTool::name).containsExactlyInAnyOrder("product_info", "closest_size", "compare_products");
         assertThat(all).filteredOn(t -> t.menu() != null && t.menu().startsWith("PRD_")).hasSize(8).allMatch(t -> t.scope() == AiTool.Scope.BRAND);
         assertThat(all).filteredOn(t -> !t.readOnly()).extracting(AiTool::name).containsExactlyInAnyOrder("sales_stat", "product_stat", "member_stat");
     }

@@ -107,6 +107,19 @@ public class ProductQueryService {
         return styleNos.stream().distinct().map(byNo::get).filter(java.util.Objects::nonNull).toList();
     }
 
+    /** @param materials 고시의 소재 글 원문. 적지 않은 상품은 null */
+    public record SearchText(Long styleId, String materials, String summary) {}
+
+    private static final tools.jackson.databind.json.JsonMapper NOTICE = tools.jackson.databind.json.JsonMapper.builder().build();
+
+    /** 이미 보이는 것으로 고른 상품의 소재와 요약 설명 (AI-103 B) */
+    public List<SearchText> searchTexts(List<Long> styleIds) {
+        if (styleIds.isEmpty()) return List.of();
+        return mapper.findStyleTexts(styleIds).stream().map(t -> new SearchText(t.styleId(), t.itemNoticeJson() == null ? null
+                : NOTICE.readTree(t.itemNoticeJson()).properties().stream().filter(e -> e.getKey().contains("소재")).map(e -> e.getValue().asString("")).filter(v -> !v.isBlank()).findFirst().orElse(null),
+                t.summaryDesc())).toList();
+    }
+
     /** 컬러 코드 → 표준 컬러 계열 (고객 컬러 조건용) */
     public Map<String, String> colorFamilies() {
         return mapper.findColorFamilies().stream().collect(Collectors.toMap(ProductMapper.ColorFamily::colorCd, ProductMapper.ColorFamily::colorFamilyCd));

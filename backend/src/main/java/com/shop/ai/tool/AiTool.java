@@ -62,9 +62,12 @@ public record AiTool(String name, String description, List<Param> params, String
      *
      * @param said  고객이 직접 쓴 글. 단추를 눌렀으면 빈 글이다. 모델이 고객이 말하지 않은 조건을 만들었는지 도구가 확인할 때만 쓴다
      * @param state 접수 때 연 대화 상태(AiConversationState), 없으면 null
+     * @param run   이 실행 안에서 도구가 다음 호출에 넘길 것. 저장하지 않는다. 없으면 null
      */
-    public record Talk(String said, Object state) {
-        public static final Talk NONE = new Talk("", null);
+    public record Talk(String said, Object state, java.util.concurrent.atomic.AtomicReference<Object> run) {
+        public static final Talk NONE = new Talk("", null, null);
+
+        public Talk(String said, Object state) { this(said, state, new java.util.concurrent.atomic.AtomicReference<>()); }
     }
 
     /** 조회가 받는 것. warehouses와 brands는 그 범위를 정한 도구에서만 채워진다. */

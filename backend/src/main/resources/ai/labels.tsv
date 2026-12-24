@@ -160,3 +160,7 @@ baseFee	기본 배송비	원
 freeFrom	무료배송 기준	원
 sizesInStock	살 수 있는 사이즈	
 relaxed	푼 조건	
+totalCount	맞는 상품	개
+remainingCount	남은 상품	개
+candidateCount	후보	개
+soldOutCount	품절	개

@@ -1,6 +1,7 @@
 package com.shop.member.api;
 
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.search.ProductSearchDesk;
 import com.shop.ai.tool.AiSubject;
 import com.shop.common.security.JwtService;
 import com.shop.common.web.BusinessException;
@@ -28,7 +29,18 @@ public class MemberAiController {
 
     private final AiRunService runs;
 
-    public MemberAiController(AiRunService runs) { this.runs = runs; }
+    private final ProductSearchDesk desk;
+
+    public MemberAiController(AiRunService runs, ProductSearchDesk desk) {
+        this.runs = runs;
+        this.desk = desk;
+    }
+
+    /** 상품 찾기의 더 보기, 정렬, 조건 바꾸기. 모델을 부르지 않고 저장하지 않는다 (AI-108 B) */
+    @PostMapping("/product-search")
+    public ProductSearchDesk.Response search(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestBody ProductSearchDesk.Request body) {
+        return desk.search(subject(jwt), channel, body);
+    }
 
     /** 지금 쓸 수 있는 도우미 */
     @GetMapping("/agents")
@@ -52,7 +64,7 @@ public class MemberAiController {
     private static ResponseEntity<Map<String, Object>> respond(AiRunService.Accepted a) { return ResponseEntity.status(a.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(a.run()); }
 
     /** 기기 번호가 없는 옛 토큰으로는 로그아웃을 확인할 수 없어 다시 로그인하게 한다 */
-    private static AiSubject subject(Jwt jwt) {
+    private static AiSubject.Member subject(Jwt jwt) {
         if (!(jwt.getClaim(JwtService.DEVICE) instanceof Number n)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "Please sign in again.");
         return new AiSubject.Member(Long.parseLong(jwt.getSubject()), n.longValue());
     }

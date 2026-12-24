@@ -5,6 +5,16 @@ import com.shop.ai.answer.AiAnswer.Link;
 import com.shop.ai.answer.AiAnswer.Product;
 import com.shop.ai.answer.AiAnswer.Source;
 import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.search.Amounts;
+import com.shop.ai.search.Materials;
+import com.shop.ai.search.ProductSearch;
+import com.shop.ai.search.ProductSearch.Hit;
+import com.shop.ai.search.ProductSearch.Result;
+import com.shop.ai.search.SearchAnswer;
+import com.shop.ai.search.SearchAnswer.Button;
+import com.shop.ai.search.SearchAnswer.Choices;
+import com.shop.ai.search.SearchAnswer.Search;
+import com.shop.ai.search.SearchState;
 import com.shop.ai.tool.AiToolGate.Outcome;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -31,7 +41,7 @@ import java.util.regex.Pattern;
 public class AiAnswerReader {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources");
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices");
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"));
     /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
     private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
@@ -91,20 +101,52 @@ public class AiAnswerReader {
         }
         if (drafts.size() < a.path("drafts").size()) missing.add(rules.say("초안 일부", "Some drafts"));
         List<Product> products = new ArrayList<>();
+        Result found = found(evidence);
         for (JsonNode p : a.path("products")) {
             String no = p.path("styleNo").asString(), why = p.path("why").asString();
-            if (ok.has("styleNo", no)) products.add(new Product(no, ok.text(why) ? why.strip() : ""));
+            if (!ok.has("styleNo", no) || products.stream().anyMatch(x -> x.styleNo().equals(no))) continue;
+            // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
+            Hit hit = found == null ? null : SearchAnswer.hit(found, no);
+            if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
+            products.add(new Product(no, reason(no, why, evidence) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         List<Source> sources = new ArrayList<>();
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
-        if (!ok.text(text) || text.isEmpty()) {
-            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty()) return null;
+        Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
+        Choices choices = found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : asked(a.path("choices"), ok, found, search);
+        if (!ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing, search, choices);
+    }
+
+    /** 마지막으로 성공한 상품 찾기. 도구를 여러 번 불렀으면 부른 차례로 뒤의 것 */
+    private static Result found(Map<String, Outcome> evidence) {
+        return evidence.entrySet().stream().filter(e -> e.getValue().ok() && e.getValue().state() instanceof SearchAnswer.Turn)
+                .max(java.util.Comparator.comparingInt(e -> Integer.parseInt(e.getKey().replaceAll("[^0-9]", "")))).map(e -> ((SearchAnswer.Turn) e.getValue().state()).result()).orElse(null);
+    }
+
+    /** 까닭은 그 상품의 줄에 있는 숫자와 소재만 말할 수 있다. 다른 상품의 값을 붙이면 뺀다 */
+    private static boolean reason(String styleNo, String why, Map<String, Outcome> evidence) {
+        List<Outcome> own = evidence.values().stream().filter(Outcome::ok).filter(o -> o.rows().stream().anyMatch(r -> styleNo.equals(r.get("styleNo"))))
+                .map(o -> new Outcome(o.tool(), null, Map.of(), null, null, null, o.asOf(), o.rows().stream().filter(r -> styleNo.equals(r.get("styleNo"))).toList(), Map.of(), Map.of(), 1, false)).toList();
+        return new Allowed("", own).text(why) && Materials.supported(why, own.stream().map(Outcome::rows).toList().toString());
+    }
+
+    /** 모델이 낸 질문 하나와 단추 2~5개. 우리 값이 아닌 단추는 빼고, 둘보다 적게 남으면 묻지 않는다 */
+    private static Choices asked(JsonNode c, Allowed ok, Result found, Search search) {
+        String question = c.path("question").asString("").strip();
+        if (question.isEmpty() || question.length() > 200 || !ok.text(question)) return null;
+        List<Button> out = new ArrayList<>();
+        for (JsonNode o : c.path("options")) {
+            Button b = SearchAnswer.proposed(out.size() + 1, o.path("kind").asString(""), o.path("value").asString(""), found == null ? Map.of() : found.categories());
+            if (b != null && out.size() < ProductSearch.OPTIONS && (!b.kind().equals("TEXT") || ok.text(b.label())) && out.stream().noneMatch(x -> x.label().equals(b.label()))) out.add(b);
+        }
+        return out.size() < 2 ? null : new Choices(question, out, search == null ? SearchState.EMPTY.conditionHash() : search.state().conditionHash());
     }
 
     /** 회원이 말한 치수를 되짚을 수 있는 칸. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6) */
@@ -133,6 +175,10 @@ public class AiAnswerReader {
         for (Map.Entry<String, JsonNode> e : a.properties()) {
             if (!KEYS.contains(e.getKey())) return false;
             if (e.getKey().equals("text")) continue;
+            if (e.getKey().equals("choices")) {
+                if (!e.getValue().isObject() && !e.getValue().isNull()) return false;
+                continue;
+            }
             if (!e.getValue().isArray()) return false;
             Set<String> child = CHILD_KEYS.get(e.getKey());
             for (JsonNode x : e.getValue()) {
@@ -211,7 +257,8 @@ public class AiAnswerReader {
             else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v.toString());
         }
 
-        private void add(String s) {
+        private void add(String given) {
+            String s = Amounts.spelledOut(given);
             String rest = ISO_DATE.matcher(s).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
             rest = DATE.matcher(rest).replaceAll(m -> date(m.group(1), m.group(2), m.group(3)));
             rest = CLOCK.matcher(rest).replaceAll(m -> { clocks.add(clock(m.group(1), m.group(2))); return " "; });
@@ -241,7 +288,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
-            String rest = LIST_MARK.matcher(s).replaceAll("");
+            String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);
                 while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;

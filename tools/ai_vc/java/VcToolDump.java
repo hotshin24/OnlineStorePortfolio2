@@ -71,7 +71,7 @@ public class VcToolDump {
     }
 
     /** 이 실행만 쓰는 관리자 세션. 로그인 화면을 거치지 않으므로 격리 DB에서만 쓴다 */
-    private static AiSubject.Admin login(JdbcTemplate db, String loginId) {
+    static AiSubject.Admin login(JdbcTemplate db, String loginId) {
         long id = db.queryForObject("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = ?", Long.class, loginId);
         db.update("INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, SECOND_FACTOR_VERIFIED_AT, LOGIN_IP, CREATED_BY_TYPE_CD, CREATED_BY)"
                 + " VALUES (?, UNHEX(SHA2(UUID(), 256)), NOW(6), NOW(6) + INTERVAL 1 HOUR, NOW(6), NOW(6), '127.0.0.1', 'ADMIN', ?)", id, String.valueOf(id));

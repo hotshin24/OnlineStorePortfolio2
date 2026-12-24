@@ -537,7 +537,8 @@ class AiRunDbTest {
     void productFinder(@Autowired com.shop.product.service.ProductQueryService products) {
         AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
         List<com.shop.product.domain.ProductCard> all = products.list(com.shop.common.web.SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items();
-        String no = all.getFirst().styleNo;
+        com.shop.product.domain.ProductCard first = all.stream().filter(p -> p.colors.stream().anyMatch(c -> c.sizes.stream().anyMatch(z -> z.purchasable))).findFirst().orElseThrow();   // 답에는 지금 살 수 있는 상품만 나온다 (AI-105 B)
+        String no = first.styleNo;
         model.thenTools("PRODUCT_FINDER", new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000)));
         model.thenText("PRODUCT_FINDER", "{\"text\":\"Here you go\",\"products\":[{\"styleNo\":\"" + no + "\",\"why\":\"New in\"},{\"styleNo\":\"MW26FWZZ999\",\"why\":\"made up\"}]}");
         AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-pf-1", new AiRunService.Start("PRODUCT_FINDER", null, "Anything new?", null)));
@@ -548,8 +549,8 @@ class AiRunDbTest {
         List<Map<String, Object>> cards = (List<Map<String, Object>>) ((Map<String, Object>) r.get("answer")).get("products");
         assertThat(cards).singleElement().satisfies(c -> {
             assertThat(c).containsEntry("styleNo", no).containsEntry("why", "New in").containsKeys("salePriceAmt", "soldOut", "thumbnailUrl");
-            assertThat(new BigDecimal(c.get("salePriceAmt").toString())).isEqualByComparingTo(all.getFirst().salePriceAmt);
-            assertThat((List<?>) c.get("colors")).hasSameSizeAs(all.getFirst().colors);
+            assertThat(new BigDecimal(c.get("salePriceAmt").toString())).isEqualByComparingTo(first.salePriceAmt);
+            assertThat((List<?>) c.get("colors")).hasSameSizeAs(first.colors);
         });
         jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N', MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_NO=?", no);
         try {

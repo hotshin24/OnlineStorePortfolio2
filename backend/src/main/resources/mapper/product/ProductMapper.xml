@@ -101,6 +101,12 @@
          LIMIT #{limit}
     </select>
 
+    <!-- 자연어 찾기 (AI-103 B): 이미 보이는 것으로 고른 상품의 소재와 요약 설명 -->
+    <select id="findStyleTexts" resultType="com.shop.product.mapper.ProductMapper$StyleText">
+        SELECT STYLE_ID, ITEM_NOTICE_JSON, SUMMARY_DESC FROM PRD_STYLE_CONTENT
+         WHERE STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <select id="findColorFamilies" resultType="com.shop.product.mapper.ProductMapper$ColorFamily">SELECT COLOR_CD, COLOR_FAMILY_CD FROM PRD_COLOR</select>
 
     <!-- 컬러 사진 서브쿼리는 STYLE_ID와 STYLE_COLOR_ID를 함께 조건으로 쓴다 (성능 P0-1 A안, 2026-12-21).

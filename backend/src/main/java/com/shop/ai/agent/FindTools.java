@@ -1,5 +1,14 @@
 package com.shop.ai.agent;
 
+import com.shop.ai.search.ProductSearch;
+import com.shop.ai.search.ProductSearch.Hit;
+import com.shop.ai.search.ProductSearch.Result;
+import com.shop.ai.search.Said;
+import com.shop.ai.search.SearchAnswer;
+import com.shop.ai.search.SearchState;
+import com.shop.ai.search.SearchState.Condition;
+import com.shop.ai.search.SearchState.Kind;
+import com.shop.ai.search.SearchState.Sort;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.BadArgument;
 import com.shop.ai.tool.AiTool.Call;
@@ -8,36 +17,39 @@ import com.shop.ai.tool.AiTool.Rows;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.CategoryNode;
-import com.shop.product.domain.ProductCard;
-import com.shop.product.domain.ProductCard.ColorChip;
-import com.shop.product.domain.ProductCard.Size;
 import com.shop.product.service.ProductQueryService;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.shop.ai.tool.AiTool.row;
 
 /**
- * 고객 상품 찾기(#1)의 도구 (구현 명세 3-2). 상품 목록과 같은 서비스를 읽으므로 보이는 상품, 가격, 품절 판정이 화면과 같다.
- * 컬러, 사이즈, 가격은 같은 컬러 안에서 함께 맞아야 한다: 검은색은 L만 있고 M은 흰색뿐이면 "검은색 M"에 맞지 않는다.
+ * 고객 상품 찾기(#1)의 도구 (AI-103~AI-110, 검토서 01의 5장). 모델은 이번 말에서 달라진 조건만 준다.
+ * 말하지 않은 조건은 대화 상태에서 이어지고, 필수 조건은 모델의 인자만으로 풀리지 않는다.
  */
 class FindTools {
 
-    /** ponytail: 분류와 성별만 SQL로 거르고 나머지는 카드에서 고른다. 한 조건의 상품이 이 수를 넘으면 컬러·가격 조건을 SQL로 옮긴다 */
-    private static final int MAX_CARDS = 500;
-    private static final Set<String> FAMILIES = Set.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
     private static final int WON = 100_000_000;
+    /** 품절을 따로 달라고 했을 때 주는 수 */
+    private static final int SOLD_OUT = 4;
+    private static final String FAMILY = "BLACK|WHITE|GRAY|BEIGE|BROWN|NAVY|BLUE|GREEN|KHAKI|RED|PINK|PURPLE|YELLOW|ORANGE|MULTI";
+    private static final String FIBER = "COTTON|WOOL|CASHMERE|SILK|LINEN|MOHAIR|ALPACA|VISCOSE|POLYESTER|NYLON|ACRYLIC|CUPRO|LEATHER|SUEDE|DOWN";
+    private static final String KINDS = "COLOR|SIZE|MATERIAL|ON_SALE|MIN_PRICE";
 
     private final ProductQueryService products;
+    private final ProductSearch search;
 
-    FindTools(ProductQueryService products) { this.products = products; }
+    FindTools(ProductQueryService products, ProductSearch search) {
+        this.products = products;
+        this.search = search;
+    }
 
     /** 질문과 함께 줄 분류 목록: 지금 상품이 있는 것만 */
     String categories() {
@@ -52,85 +64,125 @@ class FindTools {
         n.children.forEach(c -> walk(c, out));
     }
 
-    private record Filter(BigDecimal min, BigDecimal max, BigDecimal below, String family, String size, boolean inStock) {
-        boolean price(BigDecimal p) {
-            return p != null && (min == null || p.compareTo(min) >= 0) && (max == null || p.compareTo(max) <= 0) && (below == null || p.compareTo(below) < 0);
-        }
+    /** 쉼표로 1~max개 */
+    private static String some(String one, int max) { return "(?:" + one + ")(?:,(?:" + one + ")){0," + (max - 1) + "}"; }
 
-        boolean hasPrice() { return min != null || max != null || below != null; }
+    private static final Map<String, Kind> LISTS = new LinkedHashMap<>(), PRICES = new LinkedHashMap<>();
+    static {
+        LISTS.put("categories", Kind.CATEGORY);
+        LISTS.put("gender", Kind.GENDER);
+        LISTS.put("colors", Kind.COLOR);
+        LISTS.put("sizes", Kind.SIZE);
+        LISTS.put("materials", Kind.MATERIAL);
+        LISTS.put("onSale", Kind.ON_SALE);
+        PRICES.put("minPrice", Kind.MIN_PRICE);
+        PRICES.put("maxPrice", Kind.MAX_PRICE);
+        PRICES.put("priceBelow", Kind.PRICE_BELOW);
     }
 
     AiTool find() {
-        return new AiTool("find_products", "Search products on sale. Give only the filters the shopper asked for. category must be a key from [Categories]. \"under X\" is priceBelow, \"up to X\" is maxPrice; use one of them. "
-                + "If nothing matches, one filter is dropped (size, then color, then price) and \"relaxed\" names it",
-                List.of(Param.no("category", "Category key, e.g. TOP/KNIT", false, "[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}"), Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")),
+        return new AiTool("find_products", "Search products that can be bought now. Give only what the shopper just added or changed; earlier filters stay on. Lists use commas and mean any of them. "
+                + "\"under X\" is priceBelow, \"up to X\" is maxPrice. The rows are the first candidates, not all matches: totalCount is the number of matches. "
+                + "Filters are required unless named in prefer; only preferred ones are dropped when nothing matches, and \"relaxed\" names them. You cannot drop a required filter: name it in askToRemove and the shopper gets a button. \"notApplied\" lists changes that were not made because the shopper did not say them; the shopper gets a button for those too",
+                List.of(Param.no("categories", "1-3 keys from [Categories], e.g. ACC/HAT,ACC/SCARF", false, some("[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}", 3)),
+                        Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")),
                         Param.number("minPrice", "At least, in won", false, 0, WON), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON),
-                        Param.code("colorFamily", "Color", false, FAMILIES), Param.no("size", "Size code: XS to XXL, FREE, or shoes like S250", false, "[A-Z0-9]{1,10}"), Param.code("inStockOnly", "Y to skip sold-out sizes", false, Set.of("Y")),
-                        Param.code("sort", "NEW (default) or PRICE_ASC (cheapest first)", false, Set.of("NEW", "PRICE_ASC")), Param.number("limit", "Rows, default 6", false, 1, 6)),
-                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "relaxed"), 6, this::run);
+                        Param.no("colors", "1-3 of " + FAMILY.replace("|", ", "), false, some(FAMILY, 3)), Param.no("sizes", "1-3 sizes: XS to XXL, FREE, waist like W30, shoes like S250", false, some("[A-Z0-9]{1,10}", 3)),
+                        Param.no("materials", "1-3 of " + FIBER.replace("|", ", "), false, some(FIBER, 3)), Param.code("onSale", "Y for discounted items only", false, Set.of("Y")),
+                        Param.no("prefer", "Which of these filters the shopper only prefers (\"ideally\", \"if possible\", \"되도록\"): " + KINDS.replace("|", ", "), false, some(KINDS, 5)),
+                        Param.no("askToRemove", "Required filters the shopper may want to drop: " + KINDS.replace("|", ", ") + ", GENDER, MAX_PRICE", false, some(KINDS + "|GENDER|MAX_PRICE", 5)),
+                        Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
+                        Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
+                        Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC"))),
+                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
+                ProductSearch.CANDIDATES + SOLD_OUT, this::run);
     }
 
-    private static BigDecimal won(Call c, String name) { return c.args().get(name) instanceof Integer i ? BigDecimal.valueOf(i) : null; }
+    private static List<String> list(Call c, String name) { return c.code(name) == null ? List.of() : List.of(c.code(name).split(",")); }
 
+    /** 이 말에서 받아들인 조건 가운데 고객이 직접 말한 것. 같은 실행의 다음 호출에도 이어진다 */
+    private record Change(Kind kind, List<String> values, boolean must) {}
+
+    /**
+     * 필수 조건은 서버의 상태가 기준이다 (AI-104 B, 검토서 01의 5-7). 좁히는 것까지 고객이 그 값으로 바꿔 달라고 했을 때만 바꾼다.
+     * 아니면 그대로 두고, 바꾸면 몇 개인지 단추로 묻는다. 새로 더하는 조건은 고객의 글에 있으면 필수, 모델이 짐작했으면 선호다.
+     */
     private Rows run(Call c) {
-        Filter f = new Filter(won(c, "minPrice"), won(c, "maxPrice"), won(c, "priceBelow"), c.code("colorFamily"), c.code("size"), c.code("inStockOnly") != null);
-        if (f.max() != null && f.below() != null) throw new BadArgument("maxPrice와 priceBelow");
-        BigDecimal top = f.max() != null ? f.max() : f.below();
-        if (f.min() != null && top != null && f.min().compareTo(top) > 0) throw new BadArgument("minPrice");
-
-        List<ProductCard> cards = new ArrayList<>();
-        ProductQueryService.Gender gender = c.code("gender") == null ? null : ProductQueryService.Gender.valueOf(c.code("gender"));
-        String cursor = null;
-        do {
-            ProductQueryService.Page p = products.list(SalesChannel.PC, c.code("category"), gender, ProductQueryService.Sort.NEW, cursor, 100);
-            cards.addAll(p.items());
-            cursor = p.nextCursor();
-        } while (cursor != null && cards.size() < MAX_CARDS);
-
-        Map<String, String> families = f.family() == null ? Map.of() : products.colorFamilies();
-        boolean cheapest = "PRICE_ASC".equals(c.code("sort"));
-        // 맞는 것이 없으면 조건 하나만 풀어 본다
-        Map<String, Filter> tries = new LinkedHashMap<>();
-        tries.put("", f);
-        if (f.size() != null) tries.put("size", new Filter(f.min(), f.max(), f.below(), f.family(), null, f.inStock()));
-        if (f.family() != null) tries.put("colorFamily", new Filter(f.min(), f.max(), f.below(), null, f.size(), f.inStock()));
-        if (f.hasPrice()) tries.put("price", new Filter(null, null, null, f.family(), f.size(), f.inStock()));
-        Map<String, Object> applied = new LinkedHashMap<>(c.args());
-        applied.put("sort", cheapest ? "PRICE_ASC" : "NEW");
-        for (Map.Entry<String, Filter> t : tries.entrySet()) {
-            List<Map<String, Object>> rows = match(cards, t.getValue(), families, cheapest);
-            if (rows.isEmpty()) continue;
-            if (t.getKey().equals("price")) applied.keySet().removeAll(Set.of("minPrice", "maxPrice", "priceBelow"));
-            else applied.remove(t.getKey());
-            return new Rows(rows.stream().limit(c.number("limit", 6)).toList(), rows.size(), t.getKey().isEmpty() ? Map.of() : row("relaxed", t.getKey()), applied);
+        if (c.args().get("maxPrice") != null && c.args().get("priceBelow") != null) throw new BadArgument("maxPrice와 priceBelow");
+        Said said = new Said(c.talk().said(), () -> products.categories(SalesChannel.PC));
+        Set<Kind> soft = said.prefers() ? list(c, "prefer").stream().map(Kind::valueOf).collect(Collectors.toSet()) : Set.of();   // 고객이 "되도록"이라고 하지 않았으면 모두 필수
+        SearchState s = c.talk().state() instanceof SearchState x ? x : SearchState.EMPTY;
+        for (Change x : earlier(c)) s = s.set(x.kind, x.values, x.must);
+        List<Change> accepted = new ArrayList<>();
+        List<Condition> asked = new ArrayList<>();
+        List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
+        try {
+            for (Change x : wanted(c, soft)) {
+                boolean required = s.required(x.kind), told = told(said, x, s);
+                if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
+                boolean must = required || x.must && told;
+                SearchState next = s.set(x.kind, x.values, must);
+                // 최소 가격이 예산을 넘는 것처럼 서로 어긋나면 한쪽을 조용히 지우지 않는다
+                boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
+                        || s.required(Kind.SIZE) && !next.required(Kind.SIZE) && x.kind == Kind.CATEGORY && !x.values.stream().allMatch(v -> said.wants(Kind.CATEGORY, v));   // 짐작한 분류로 바꾸며 필수 사이즈를 잃지 않게
+                boolean guess = x.kind.alwaysMust() && !required && !told && !said.money();   // 예산은 늘 필수라, 금액 이야기가 없는데 짐작한 예산은 넣지 않는다
+                if (drops || guess || required && !told) {
+                    SearchState now = s;
+                    x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v) || now.values(x.kind).containsAll(x.values)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
+                    x.values.forEach(v -> notApplied.add(x.kind + "=" + v));
+                    continue;
+                }
+                if (s.has(Kind.SIZE) && !next.has(Kind.SIZE)) dropped.addAll(s.values(Kind.SIZE).stream().map(v -> "SIZE=" + v).toList());   // 대분류가 바뀌면 사이즈 이름의 뜻이 달라진다
+                s = next;
+                if (told) accepted.add(new Change(x.kind, x.values, must));
+            }
+        } catch (IllegalArgumentException e) {
+            throw new BadArgument(e.getMessage());
         }
-        return new Rows(List.of(), 0, Map.of(), applied);
+        if (c.talk().run() != null && !accepted.isEmpty()) c.talk().run().updateAndGet(old -> Stream.concat(old instanceof List<?> l ? l.stream() : Stream.empty(), accepted.stream()).toList());
+        for (String no : s.excluded()) if (said.styleNo(no) && !said.rejects()) s = s.include(no);   // 뺀 상품을 품번으로 다시 찾았다
+        SearchState seen = s;
+        List<String> not = !said.rejects() ? List.of() : list(c, "exclude").stream().filter(no -> seen.shown().contains(no) || said.styleNo(no)).toList();   // 싫다는 말이 있고, 보였거나 품번으로 말한 상품만
+        if (!not.isEmpty()) s = s.exclude(not);
+        if (c.code("sort") != null) s = s.sort(Sort.valueOf(c.code("sort")));
+
+        SearchState state = s;
+        List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();
+        Result r = search.search(s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked);
+        List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
+                r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();
+        Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
+        if (!r.relaxed().isEmpty()) summary.put("relaxed", r.relaxed().stream().map(x -> x.kind() + "=" + x.value()).toList());
+        if (!r.exact()) summary.put("moreThanCounted", true);
+        if (!dropped.isEmpty()) summary.put("dropped", dropped);
+        if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
+        Map<String, Object> used = new LinkedHashMap<>();
+        r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), x.value(), (a, b) -> a + "," + b));
+        used.put("sort", r.state().sort().name());
+        return new Rows(rows, r.total() + r.soldOutHits().size(), summary, used, new SearchAnswer.Turn(r));
     }
 
-    /** 조건에 맞는 컬러가 있는 상품. 가격은 맞은 컬러(사이즈를 골랐으면 그 사이즈) 가운데 가장 싼 값 */
-    private static List<Map<String, Object>> match(List<ProductCard> cards, Filter f, Map<String, String> families, boolean cheapest) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (ProductCard p : cards) {
-            BigDecimal price = null;
-            int discount = 0;
-            Set<String> colors = new LinkedHashSet<>(), sizes = new LinkedHashSet<>();
-            for (ColorChip ch : p.colors) {
-                if (f.family() != null && !f.family().equals(families.get(ch.colorCd))) continue;
-                BigDecimal at = ch.salePriceAmt == null ? p.salePriceAmt : ch.salePriceAmt;
-                if (f.size() != null || f.inStock()) {
-                    List<Size> hit = ch.sizes.stream().filter(z -> (f.size() == null || f.size().equals(z.sizeCd)) && (!f.inStock() || z.purchasable)).toList();
-                    if (hit.isEmpty()) continue;
-                    if (f.size() != null && hit.getFirst().salePriceAmt != null) at = hit.getFirst().salePriceAmt;
-                }
-                if (f.hasPrice() ? !f.price(at) : at == null) continue;
-                price = price == null ? at : price.min(at);
-                discount = Math.max(discount, ch.discountRt == null ? 0 : ch.discountRt);
-                colors.add(ch.colorDisplayNm);
-                ch.sizes.stream().filter(z -> z.purchasable).map(z -> z.sizeCd).forEach(sizes::add);
-            }
-            if (!colors.isEmpty()) out.add(row("styleNo", p.styleNo, "styleNm", p.styleNm, "price", price, "discountRt", discount, "colors", List.copyOf(colors), "sizesInStock", List.copyOf(sizes)));
-        }
-        if (cheapest) out.sort(Comparator.comparing(m -> (BigDecimal) m.get("price")));
+    /** 모델이 준 조건들 */
+    private static List<Change> wanted(Call c, Set<Kind> soft) {
+        List<Change> out = new ArrayList<>();
+        LISTS.forEach((name, k) -> { if (c.code(name) != null) out.add(new Change(k, list(c, name).stream().distinct().toList(), !soft.contains(k))); });
+        PRICES.forEach((name, k) -> { if (c.args().get(name) instanceof Integer v) out.add(new Change(k, List.of(v.toString()), !soft.contains(k))); });
         return out;
+    }
+
+    private static List<Change> earlier(Call c) { return c.talk().run() != null && c.talk().run().get() instanceof List<?> l ? l.stream().map(x -> (Change) x).toList() : List.of(); }
+
+    /** 새 조건이면 낱말이 있는지, 필수를 바꾸는 것이면 바꿔 달라고 했는지. 더 넓히는 것이면 더해지는 값만 본다 */
+    private static boolean told(Said said, Change x, SearchState s) {
+        if (!s.required(x.kind)) return x.values.stream().allMatch(v -> said.mentions(x.kind, v));
+        List<String> now = s.values(x.kind), added = x.values.stream().filter(v -> !now.contains(v)).toList();
+        return (added.isEmpty() || !x.values.containsAll(now) ? x.values : added).stream().allMatch(v -> said.wants(x.kind, v));
+    }
+
+    private static Map<String, Object> line(Hit h, String note) {
+        String text = h.summary() == null || h.summary().length() <= 200 ? h.summary() : h.summary().substring(0, 200);
+        Map<String, Object> m = row("styleNo", h.styleNo(), "styleNm", h.styleNm(), "price", h.price(), "discountRt", h.discountRt(), "colors", h.colors(), "sizesInStock", h.sizesInStock(), "materials", h.materials(), "summary", text);
+        if (note != null) m.put("note", note);
+        return m;
     }
 }
