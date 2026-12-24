@@ -18,7 +18,23 @@
 >
 > Our staff also use AI tools to run the shop, for example to check late deliveries and failed payments. These tools send order numbers and payment numbers to the same provider. They are not names or contact details, but we can link them to your account. We do not add your name, contact details, address or member number.
 >
-> We keep your questions and our answers encrypted for 30 days and then delete them. Encrypted backup records are removed within a further 30 days.
+> We keep your questions and our answers encrypted for 30 days and then delete them. If you delete your account, we delete them when the deletion is completed, even if 30 days have not passed.
+>
+> We keep a record of when you used the assistant, without your questions or our answers, for 12 months. `[아래 보관 방법에 따라 한 구절을 더함]` When you delete your account, we remove the link between that record and you.
+
+**보관 방법은 사용자가 정한다 (1번이 물음, 9번이 찾음).** 지금은 도구 기록(찾은 조건, 답의 표에 쓴 값)이 회원과 이어진 채 12개월 남는다.
+
+| 안 | 문안에 더할 것 |
+|---|---|
+| 30일에 함께 비움 | 없음 |
+| 일부 칸만 저장하지 않음 | "including the products it looked up" |
+| 그대로 둠 | "This record includes the conditions used for the search, such as gender, size and budget." 도우미 서랍의 안내에도 한 문장 |
+
+**뺀 문장:** 백업이 30일 안에 지워진다는 말. 확인된 것은 DB 변경 기록(binlog) 설정까지이고, 백업 파일을 지우는 코드는 없다 [확인 필요].
+
+**쓰지 않는 말:** "탈퇴하면 AI 기록을 모두 지운다"(관리자 답에 든 주문번호는 남음), "익명으로 바꾼다"(회원 연결을 끊는 것까지만 확인), "우리가 지우면 업체도 지운다"(업체에 삭제를 요청하는 코드가 없음).
+
+처리방침의 보관 기간 표에도 두 줄을 더한다: 도우미의 질문과 답 30일, 도우미 이용 기록 12개월.
 
 **(2) "Transfer of your information outside Korea" 절에 더할 표**
 
