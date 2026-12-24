@@ -20,17 +20,17 @@
 >
 > We keep your questions and our answers encrypted for 30 days and then delete them. If you delete your account, we delete them when the deletion is completed, even if 30 days have not passed.
 >
-> `[미확정: 찾은 조건]` The gender, size and budget used for a search are kept with that answer, encrypted, and deleted with it after 30 days. We do not keep them in any other record.
+> `[사용자에게 해석을 알리는 중, 25일 정오까지 초안]` The gender, size and budget used for a search are kept with that answer, encrypted, and deleted with it after 30 days. We do not keep them in any other record.
 >
-> `[2번의 30일 정리가 main에 오른 뒤에만]` After that we keep a usage record for up to 12 months, such as the time, the cost and whether an answer was given. It no longer contains your question, our answer or your account number.
+> `[2번의 30일 정리가 main에 오른 뒤에만]` After that we keep a usage record for up to 12 months, such as the date, the cost and whether an answer was given. It no longer contains your question, our answer or your account number.
 
 **정해진 것 (사용자 승인 2026-12-24 23:33, 승인 목록 26번).** 성별·사이즈·예산은 저장하지 않고 그 대화 중에만 쓴다. 질문·답·근거는 30일 뒤 지운다. 개인정보 없는 비용·실행 통계는 따로 남긴다.
 
 **아직 맞지 않는 것 (9번이 코드와 대조).**
 
-- 지금 코드는 찾은 조건을 답과 함께 암호화해 저장하므로 30일 동안 남는다. 승인은 "그 대화 중에만"이라, 코드를 바꿀지 문장을 바꿀지 1번이 정하고 있다. 위 문장은 코드를 그대로 둘 때의 것이다.
+- 지금 코드는 찾은 조건을 답과 함께 암호화해 저장하므로 30일 동안 남는다. 1번이 승인 문구를 "답과 함께 30일 보관"으로 해석해 위 문장으로 정했고, 이 해석을 사용자에게 알리는 중이다. 사용자가 다르게 답하면 바꾼다.
 - 고객이 질문 글에 직접 적은 사이즈나 예산은 어느 쪽이든 질문의 일부라 30일 남는다. 그래서 "저장하지 않는다"고만 쓰지 않는다.
-- 이용 기록은 회원번호를 비워도 시각이 남아 다른 기록과 맞추면 추정할 수 있다. 그래서 "알아볼 수 없다"고 쓰지 않는다.
+- 이용 기록은 회원번호를 비워도 언제 썼는지가 남아(2번이 날짜까지만 남기는 것을 보고 있음) 다른 기록과 맞추면 추정할 수 있다. 그래서 "알아볼 수 없다"고 쓰지 않는다.
 - 지금 `main`은 회원번호가 12개월 남는다. 화면의 안내 문구도 정리가 `main`에 오르기 전에 올리면 틀린 말이 된다.
 
 **뺀 문장:** 백업이 30일 안에 지워진다는 말. 확인된 것은 DB 변경 기록(binlog) 설정까지이고, 백업 파일을 지우는 코드는 없다 [확인 필요].
@@ -56,6 +56,13 @@
 지금 처리방침은 "We transfer information outside Korea **only if you give a separate, optional consent.**"라고 적고 있다. AI 항목만 더하면 서로 어긋난다. 어떻게 고칠지는 4장의 질문에 달려 있다.
 
 지금 처리방침에는 확인되지 않은 문장도 하나 있다. "Copies of our databases kept for recovery are deleted after 30 days."(`legal.ts`의 "How we delete your data") 확인된 것은 DB의 변경 기록이 암호화되고 30일 뒤 지워지는 설정까지이고, 백업 파일을 지우는 코드는 저장소에 없다(9번 확인). 고칠 문장: "Encrypted database change logs are deleted after 30 days." 공개된 문장이라 사용자 확인 뒤에 AI 항목과 함께 바꾼다.
+
+사실과 다른 곳도 두 군데 있다(8번이 찾고 6번이 코드로 확인). 이것도 사용자 확인 뒤에 함께 바꾼다.
+
+- "If you do not sign in for 12 months, your account becomes dormant …"(`legal.ts` 224줄): 휴면 전환은 2차 기능이라 회원을 휴면으로 바꾸는 작업이 1차에 없다. 이 문장은 뺀다.
+- 위탁 업체 표의 "Demo Receipt Co., Ltd."(현금영수증)와 "Demo Captcha Inc."(자동 가입 방지, 149~150줄): 외부 업체 시드(`V13__seed.sql`) 6곳에 없다. 현금영수증 발급은 2차이고, 자동 가입 방지는 업체 유형 이름만 있고 쓰는 코드가 없다. 두 줄을 뺀다.
+
+본문을 바꾸면 시행일(`effectiveDates`)과 백엔드 `shop.member.terms-versions`를 같은 날짜로 맞춘다(회원 C-299 A). 그 뒤 가입하는 회원의 동의 버전도 이 날짜가 된다.
 
 ## 3. 근거
 
