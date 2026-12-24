@@ -47,7 +47,7 @@ public class CouponWalletService {
                 throw new BusinessException(ErrorCode.INVALID_CURSOR, "목록 위치가 올바르지 않습니다.");
             }
         }
-        List<WalletRow> rows = mapper.findWallet(memberId, ended, now, null, at, id, s + 1);
+        List<WalletRow> rows = mapper.findWallet(memberId, ended, now, at, id, s + 1);
         boolean more = rows.size() > s;
         if (more) rows = rows.subList(0, s);
         String next = more ? Base64.getUrlEncoder().withoutPadding().encodeToString((rows.getLast().sortAt + "|" + rows.getLast().memberCouponId).getBytes(StandardCharsets.UTF_8)) : null;
@@ -55,9 +55,9 @@ public class CouponWalletService {
     }
 
     public CouponView one(long memberId, long memberCouponId) {
-        List<WalletRow> r = mapper.findWallet(memberId, false, LocalDateTime.now(clock), memberCouponId, null, null, 1);
-        if (r.isEmpty()) throw new IllegalStateException("방금 받은 쿠폰을 찾지 못함: " + memberCouponId);
-        return view(r.getFirst(), false);
+        WalletRow r = mapper.findWalletOne(memberId, memberCouponId, LocalDateTime.now(clock));
+        if (r == null) throw new IllegalStateException("방금 받은 쿠폰을 찾지 못함: " + memberCouponId);
+        return view(r, false);
     }
 
     private static CouponView view(WalletRow r, boolean ended) {

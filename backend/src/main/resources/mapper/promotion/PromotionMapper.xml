@@ -132,8 +132,8 @@
         SELECT COALESCE(MAX(APPROVAL_ROUND_SN), 0) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId}
     </select>
 
-    <select id="existsApproved" resultType="boolean">
-        SELECT EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId} AND APPROVAL_STATUS_CD = 'APPROVED')
+    <select id="findLastApproved" resultType="com.shop.promotion.domain.PromotionRows$Approval">
+        SELECT * FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId} AND APPROVAL_STATUS_CD = 'APPROVED' ORDER BY APPROVAL_ROUND_SN DESC LIMIT 1
     </select>
 
     <insert id="insertApproval" useGeneratedKeys="true" keyProperty="discountPolicyApprovalHistId">
@@ -187,6 +187,10 @@
         <if test="from != null">AND ISSUED_AT &gt;= #{from}</if>
     </select>
 
+    <select id="findLatestCouponId" resultType="long">
+        SELECT MAX(MEMBER_COUPON_ID) FROM PRM_MEMBER_COUPON WHERE DISCOUNT_POLICY_ID = #{policyId} AND MEMBER_ID = #{memberId}
+    </select>
+
     <select id="findMaxIssueSerial" resultType="int">
         SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(ISSUE_KEY_VAL, ':', -1) AS UNSIGNED)), 0) FROM PRM_MEMBER_COUPON WHERE ISSUE_KEY_VAL LIKE CONCAT(#{prefix}, '%')
     </select>
@@ -204,10 +208,10 @@
     </insert>
 
     <insert id="insertCouponHist" useGeneratedKeys="true" keyProperty="memberCouponHistId">
-        INSERT INTO PRM_MEMBER_COUPON_HIST (MEMBER_COUPON_ID, AFTER_MEMBER_COUPON_ROW_VER, COUPON_EVENT_TYPE_CD, COUPON_EVENT_REASON_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-               OCCURRED_AT, PROCESSED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{memberCouponId}, #{afterMemberCouponRowVer}, #{couponEventTypeCd}, #{couponEventReasonCd}, #{beforeStatusCd}, #{afterStatusCd},
-               #{occurredAt}, #{processedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        INSERT INTO PRM_MEMBER_COUPON_HIST (MEMBER_COUPON_ID, AFTER_MEMBER_COUPON_ROW_VER, COUPON_EVENT_TYPE_CD, COUPON_EVENT_REASON_CD, EVENT_DETAIL_DESC, BEFORE_STATUS_CD, AFTER_STATUS_CD,
+               OCCURRED_AT, ORDER_ID, PROCESSED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberCouponId}, #{afterMemberCouponRowVer}, #{couponEventTypeCd}, #{couponEventReasonCd}, #{eventDetailDesc}, #{beforeStatusCd}, #{afterStatusCd},
+               #{occurredAt}, #{orderId}, #{processedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="increaseIssued">
@@ -238,6 +242,35 @@
          WHERE MEMBER_COUPON_ID = #{memberCouponId} AND COUPON_STATUS_CD = 'AVAILABLE' AND ROW_VER = #{rowVer}
     </update>
 
+    <!-- ================================ 주문이 부르는 상태 변경 (9-3) -->
+    <sql id="coupon">
+        SELECT MEMBER_COUPON_ID, DISCOUNT_POLICY_ID, DISCOUNT_POLICY_TYPE_CD, MEMBER_ID, COUPON_STATUS_CD, STATUS_CHANGED_AT, USAGE_START_AT, EXPIRES_AT,
+               RESERVED_ORDER_ID, RESERVED_AT, USED_ORDER_ID, USED_AT, REVOCATION_REASON_CD, ROW_VER
+          FROM PRM_MEMBER_COUPON
+    </sql>
+
+    <sql id="couponIds">WHERE MEMBER_COUPON_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY MEMBER_COUPON_ID</sql>
+
+    <select id="findCouponsByIds" resultType="com.shop.promotion.domain.PromotionRows$Coupon"><include refid="coupon"/> <include refid="couponIds"/></select>
+
+    <select id="lockCouponsByIds" resultType="com.shop.promotion.domain.PromotionRows$Coupon"><include refid="coupon"/> <include refid="couponIds"/> FOR UPDATE</select>
+
+    <select id="findCouponsByOrder" resultType="com.shop.promotion.domain.PromotionRows$Coupon">
+        <include refid="coupon"/>
+        <choose>
+            <when test="statusCd == 'RESERVED'">WHERE RESERVED_ORDER_ID = #{orderId}</when>
+            <otherwise>WHERE USED_ORDER_ID = #{orderId}</otherwise>
+        </choose>
+    </select>
+
+    <update id="updateCouponStatus">
+        UPDATE PRM_MEMBER_COUPON
+           SET COUPON_STATUS_CD = #{couponStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, RESERVED_ORDER_ID = #{reservedOrderId}, RESERVED_AT = #{reservedAt},
+               USED_ORDER_ID = #{usedOrderId}, USED_AT = #{usedAt}, REVOCATION_REASON_CD = #{revocationReasonCd}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_COUPON_ID = #{memberCouponId} AND ROW_VER = #{rowVer}
+    </update>
+
     <!-- ================================ 쿠폰함. 만료 배치 전이라도 지금 시각으로 끝난 쿠폰을 가린다 -->
     <sql id="walletWhere">
         c.MEMBER_ID = #{memberId}
@@ -249,14 +282,24 @@
 
     <sql id="sortAt"><choose><when test="ended">(CASE WHEN c.COUPON_STATUS_CD IN ('USED', 'REVOKED') THEN c.STATUS_CHANGED_AT ELSE c.EXPIRES_AT END)</when><otherwise>c.EXPIRES_AT</otherwise></choose></sql>
 
-    <select id="findWallet" resultType="com.shop.promotion.domain.PromotionRows$WalletRow">
+    <sql id="walletCols">
         SELECT c.MEMBER_COUPON_ID, c.DISCOUNT_POLICY_TYPE_CD, p.CUSTOMER_DISPLAY_NM, p.NOTICE_DESC, p.BENEFIT_METHOD_CD, p.DISCOUNT_AMT, p.DISCOUNT_RT, p.MAX_DISCOUNT_AMT,
                p.MIN_PURCHASE_AMT, IF(c.COUPON_STATUS_CD = 'AVAILABLE' AND c.EXPIRES_AT &lt;= #{now}, 'EXPIRED', c.COUPON_STATUS_CD) STATUS_CD,
-               c.USAGE_START_AT, c.EXPIRES_AT, c.ISSUE_ROUTE_CD, o.ORDER_NO, c.USED_AT, <include refid="sortAt"/> SORT_AT
+               c.USAGE_START_AT, c.EXPIRES_AT, c.ISSUE_ROUTE_CD, o.ORDER_NO, c.USED_AT
+    </sql>
+
+    <sql id="walletFrom">
           FROM PRM_MEMBER_COUPON c JOIN PRM_DISCOUNT_POLICY p ON p.DISCOUNT_POLICY_ID = c.DISCOUNT_POLICY_ID
           LEFT JOIN ORD_ORDER o ON o.ORDER_ID = COALESCE(c.USED_ORDER_ID, c.RESERVED_ORDER_ID)
+    </sql>
+
+    <select id="findWalletOne" resultType="com.shop.promotion.domain.PromotionRows$WalletRow">
+        <include refid="walletCols"/> <include refid="walletFrom"/> WHERE c.MEMBER_ID = #{memberId} AND c.MEMBER_COUPON_ID = #{couponId}
+    </select>
+
+    <select id="findWallet" resultType="com.shop.promotion.domain.PromotionRows$WalletRow">
+        <include refid="walletCols"/>, <include refid="sortAt"/> SORT_AT <include refid="walletFrom"/>
          WHERE <include refid="walletWhere"/>
-        <if test="couponId != null">AND c.MEMBER_COUPON_ID = #{couponId}</if>
         <if test="cursorAt != null">
             <choose>
                 <when test="ended">AND (<include refid="sortAt"/>, c.MEMBER_COUPON_ID) &lt; (#{cursorAt}, #{cursorId})</when>

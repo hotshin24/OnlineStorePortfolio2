@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
-/** 쿠폰 상태가 바뀐 트랜잭션에서 이력 1행과 실적 증감 1행을 함께 남긴다 (확정설계 9-2, 10-4) */
+/** 쿠폰 상태가 바뀐 트랜잭션에서 이력 1행과, 세는 지표가 있으면 실적 증감 1행을 함께 남긴다 (확정설계 9-2, 10-4) */
 @Component
 public class CouponRecorder {
 
@@ -22,17 +22,20 @@ public class CouponRecorder {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void record(Coupon c, String event, String reason, String before, String after, long afterRowVer, Long adminId, String metric, LocalDateTime at) {
+    public void record(Coupon c, String event, String reason, String before, String after, long afterRowVer, Long adminId, Long orderId, String metric, LocalDateTime at) {
         CouponHist h = new CouponHist();
         h.memberCouponId = c.memberCouponId;
         h.afterMemberCouponRowVer = afterRowVer;
         h.couponEventTypeCd = event;
         h.couponEventReasonCd = reason;
+        h.eventDetailDesc = c.eventDetailDesc;
         h.beforeStatusCd = before;
         h.afterStatusCd = after;
         h.occurredAt = at;
         h.processedByAdminUserId = adminId;
+        h.orderId = orderId;
         mapper.insertCouponHist(h);
+        if (metric == null) return;   // 예약과 예약 해제는 세는 지표가 없다
         StatChange s = new StatChange();
         s.discountPolicyId = c.discountPolicyId;
         s.statDt = at.toLocalDate();

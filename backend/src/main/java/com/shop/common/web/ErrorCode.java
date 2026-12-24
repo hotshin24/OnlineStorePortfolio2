@@ -319,6 +319,7 @@ public enum ErrorCode {
     COUPON_LIMIT_REACHED(HttpStatus.CONFLICT),             // 1인 발급 한도만큼 받음 (PM-35 A)
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
+    COUPON_NOT_USABLE(HttpStatus.CONFLICT),                // 주문에 쓸 수 없는 쿠폰 (남의 것, 예약·사용·만료·회수됨)
     COUPON_ISSUE_CONFLICT(HttpStatus.CONFLICT),            // 같은 발급 키인데 내용이 다름 (확정설계 9-1)
     AI_INPUT_INVALID(HttpStatus.BAD_REQUEST),              // AI 질문·요청 키·화면 값 오류
     AI_NOT_ALLOWED(HttpStatus.FORBIDDEN),                  // 쓸 수 있는 도구가 하나도 없는 AI 도우미

@@ -50,19 +50,30 @@ public class CouponIssueService {
     /** @param resultCd ISSUED, ALREADY_ISSUED 또는 거절한 오류 코드 */
     public record Granted(String memberNo, String resultCd, Long memberCouponId) {}
 
+    /**
+     * 코드 입력의 결과. issued가 false면 앞서 받은 쿠폰이 있어 새로 주지 않은 것이다.
+     * @param ownedCnt 이 한도 기간에 받은 장수(회수한 장 포함). 한 장 더 받으려면 화면이 이 값을 그대로 보낸다
+     * @param canReceiveMore 1인 한도가 남았는가
+     */
+    public record Entered(long memberCouponId, boolean issued, int ownedCnt, boolean canReceiveMore) {}
+
     static String normalize(String code) {
         return code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
     }
 
-    /** 고객이 코드를 넣어 받는다. 없는 코드, 멈춘 정책, 결재 전, 기간 밖은 까닭을 나누지 않고 같은 오류로 답한다 */
-    public long enterCode(long memberId, String rawCode) {
+    /**
+     * 고객이 코드를 넣어 받는다. ownedCnt는 화면이 아는 "이 정책으로 받은 장수"이고 처음에는 0이다. 실제가 더 많으면 앞 요청이 이미 된 것이라
+     * 새로 주지 않고 가진 쿠폰을 돌려준다. 답이 끊겨 다시 눌러도 한 장만 나간다 (확정설계 9-1).
+     * 없는 코드, 멈춘 정책, 결재 전, 기간 밖은 까닭을 나누지 않고 같은 오류로 답한다
+     */
+    public Entered enterCode(long memberId, String rawCode, int ownedCnt) {
         String code = normalize(rawCode);
         String key = Long.toString(memberId);
         if (!limiter.acquire(key)) throw new BusinessException(ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS, "코드를 여러 번 틀렸습니다. 잠시 뒤 다시 하세요.");
         Long policyId = code.matches("[A-Z0-9]{4,30}") ? mapper.findPolicyIdByCode(code) : null;
         if (policyId == null) throw badCode();
         try {
-            long id = selfIssue(memberId, policyId, "CODE_ENTRY", "CODE");
+            Entered id = selfIssue(memberId, policyId, "CODE_ENTRY", "CODE", ownedCnt);
             limiter.release(key);
             return id;
         } catch (BusinessException e) {
@@ -72,15 +83,17 @@ public class CouponIssueService {
         }
     }
 
-    private long selfIssue(long memberId, long policyId, String route, String keyRoute) {
+    private Entered selfIssue(long memberId, long policyId, String route, String keyRoute, int ownedCnt) {
         return LockConflictRetry.run("쿠폰 발급", () -> Objects.requireNonNull(tx.execute(s -> {
             LocalDateTime now = now();
             Member m = mapper.lockMember(memberId);
             Policy p = openPolicy(policyId, now);
             if (!route.equals(p.defaultIssueMethodCd)) throw notIssuable();
+            int actual = mapper.countIssued(policyId, memberId, periodStart(p, now));
+            if (actual > ownedCnt) return new Entered(mapper.findLatestCouponId(policyId, memberId), false, actual, more(p, actual));
             String prefix = keyRoute + ":" + policyId + ":" + memberId + ":" + periodKey(p, now) + ":";
             check(m, p, now);
-            return insert(m, p, route, prefix + (mapper.findMaxIssueSerial(prefix) + 1), null, now);
+            return new Entered(insert(m, p, route, prefix + (mapper.findMaxIssueSerial(prefix) + 1), null, null, now), true, actual + 1, more(p, actual + 1));
         })));
     }
 
@@ -92,14 +105,14 @@ public class CouponIssueService {
         Long policyId = mapper.findPolicyId(policyNo);
         if (policyId == null) throw new BusinessException(ErrorCode.DISCOUNT_POLICY_NOT_FOUND, "없는 할인 정책입니다.");
         List<Granted> out = new ArrayList<>();
-        for (String no : new LinkedHashSet<>(memberNos)) out.add(grantOne(adminId, policyId, requestKey, no));
+        for (String no : new LinkedHashSet<>(memberNos)) out.add(grantOne(adminId, policyId, requestKey, no, reason.strip()));
         long issued = out.stream().filter(g -> "ISSUED".equals(g.resultCd())).count();
         actions.writeWithReason(adminId, "CREATE", DiscountPolicyService.MENU, ip,
                 "{\"policyNo\":\"" + policyNo + "\",\"requestKey\":\"" + requestKey + "\",\"requested\":" + out.size() + ",\"issued\":" + issued + "}", reason.strip(), now());
         return out;
     }
 
-    private Granted grantOne(long adminId, long policyId, UUID requestKey, String memberNo) {
+    private Granted grantOne(long adminId, long policyId, UUID requestKey, String memberNo, String reason) {
         Long memberId = mapper.findMemberId(memberNo);
         if (memberId == null) return new Granted(memberNo, ErrorCode.MEMBER_NOT_FOUND.name(), null);
         String key = "ADMIN:" + requestKey + ":" + memberId + ":" + policyId + ":1";
@@ -115,7 +128,7 @@ public class CouponIssueService {
                 }
                 Policy p = openPolicy(policyId, now);
                 check(m, p, now);
-                return new Granted(memberNo, "ISSUED", insert(m, p, "ADMIN_GRANT", key, adminId, now));
+                return new Granted(memberNo, "ISSUED", insert(m, p, "ADMIN_GRANT", key, adminId, reason, now));
             }));
         } catch (BusinessException e) {
             return new Granted(memberNo, e.code().name(), null);
@@ -165,7 +178,7 @@ public class CouponIssueService {
         return !anyInclude || included;
     }
 
-    private long insert(Member m, Policy p, String route, String key, Long adminId, LocalDateTime now) {
+    private long insert(Member m, Policy p, String route, String key, Long adminId, String detail, LocalDateTime now) {
         Coupon c = new Coupon();
         c.discountPolicyId = p.discountPolicyId;
         c.discountPolicyTypeCd = p.discountPolicyTypeCd;
@@ -178,10 +191,15 @@ public class CouponIssueService {
         c.issueKeyVal = key;
         c.issuedAt = now;
         c.issuedByAdminUserId = adminId;
+        c.eventDetailDesc = detail;
         mapper.insertCoupon(c);
         if (mapper.increaseIssued(p.discountPolicyId) == 0) throw new BusinessException(ErrorCode.COUPON_SOLD_OUT, "준비한 쿠폰이 모두 나갔습니다.");
-        recorder.record(c, "ISSUED", null, null, "AVAILABLE", 0, adminId, "ISSUED_COUPON_CNT", now);
+        recorder.record(c, "ISSUED", null, null, "AVAILABLE", 0, adminId, null, "ISSUED_COUPON_CNT", now);
         return c.memberCouponId;
+    }
+
+    private static boolean more(Policy p, int owned) {
+        return p.perMemberIssueLimitQty == null || owned < p.perMemberIssueLimitQty;
     }
 
     private static String periodKey(Policy p, LocalDateTime now) {
@@ -193,7 +211,7 @@ public class CouponIssueService {
     }
 
     private static LocalDateTime periodStart(Policy p, LocalDateTime now) {
-        return switch (p.perMemberLimitPeriodCd) {
+        return switch (p.perMemberLimitPeriodCd == null ? "ALL" : p.perMemberLimitPeriodCd) {
             case "YEAR" -> now.toLocalDate().withDayOfYear(1).atStartOfDay();
             case "MONTH" -> now.toLocalDate().withDayOfMonth(1).atStartOfDay();
             default -> null;

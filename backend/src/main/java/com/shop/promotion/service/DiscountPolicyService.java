@@ -184,7 +184,7 @@ public class DiscountPolicyService {
         return detail(p.discountPolicyNo);
     }
 
-    /** 시작 전 수정. 결재 대기 중이면 먼저 회수한다. 이름과 유의 사항만 바꾸면 결재를 다시 받지 않는다 */
+    /** 시작 전 수정. 결재 대기 중이면 먼저 회수한다. 마지막으로 승인받은 값보다 커진 곳이 없으면 승인을 그대로 둔다 (8-1) */
     @Transactional
     public Detail update(long adminId, String policyNo, long seenRowVer, PolicyInput in, String ip) {
         LocalDateTime now = now();
@@ -197,11 +197,12 @@ public class DiscountPolicyService {
         p.discountPolicyNo = old.discountPolicyNo;
         p.rowVer = old.rowVer;
         Judged j = judge(p);
-        boolean approvedBefore = mapper.existsApproved(p.discountPolicyId);
+        Approval approved = mapper.findLastApproved(p.discountPolicyId);
+        boolean approvedBefore = approved != null;
         boolean sameTerms = terms(old, inputs(oldTargets)).equals(terms(p, in.targets()));
-        boolean keep = "APPROVED".equals(old.approvalStatusCd) && sameTerms;
-        // 결재받았던 정책은 조건을 바꾸면 다시 결재받는데(8-1), 한도 아래로 내려온 경우에 적을 결재 까닭 값이 없다. 틀린 까닭을 적지 않고 거절한다
-        if (approvedBefore && !keep && !j.required) throw state("결재받았던 정책을 결재가 필요 없는 조건으로 바꿀 수 없습니다. 이 정책을 중지하고 새로 만드세요.");
+        boolean keep = "APPROVED".equals(old.approvalStatusCd) && !enlarged(approved, p, in.targets());
+        // 줄인 뒤 다른 조건을 키웠는데 어느 한도도 넘지 않으면 결재 필요 사유로 고를 값이 없다. 저장을 거절한다 (8-1)
+        if (approvedBefore && !keep && !j.required) throw state("결재받은 조건보다 커진 곳이 있지만 결재 사유를 고를 수 없습니다. 이 정책을 중지하고 새로 만드세요.");
         boolean ask = !keep && j.required;
         if (ask) requireReason(j, in.requestReason());
         p.approvalRequiredYn = yn(keep || ask);
@@ -295,7 +296,7 @@ public class DiscountPolicyService {
             c.revocationReasonCd = "POLICY_STOPPED";
             c.statusChangedAt = now;
             RowVersions.requireUpdated(mapper.revokeCoupon(c), "PRM_MEMBER_COUPON", c.memberCouponId);
-            recorder.record(c, "REVOKED", "POLICY_STOPPED", "AVAILABLE", "REVOKED", c.rowVer + 1, adminId, "REVOKED_COUPON_CNT", now);
+            recorder.record(c, "REVOKED", "POLICY_STOPPED", "AVAILABLE", "REVOKED", c.rowVer + 1, adminId, null, "REVOKED_COUPON_CNT", now);
         }
         return rows.size();
     }
@@ -340,10 +341,7 @@ public class DiscountPolicyService {
         a.policyStartAt = p.policyStartAt;
         a.policyEndAt = p.policyEndAt;
         a.targetJson = JSON.writeValueAsString(in.targets() == null ? List.of() : in.targets());
-        Map<String, String> rule = terms(p, List.of());
-        // 따로 칸이 있는 할인율, 금액, 예산, 기간은 넣지 않는다
-        for (String k : List.of("discountRt", "discountAmt", "maxDiscountAmt", "budgetAmt", "policyStartAt", "policyEndAt")) rule.remove(k);
-        a.ruleJson = JSON.writeValueAsString(rule);
+        a.ruleJson = JSON.writeValueAsString(rule(p));
         a.approvalLimitDiscountRt = j.rateLimit;
         a.approvalLimitBudgetAmt = j.costLimit;
         a.discountCostBasisCd = j.basis;
@@ -439,7 +437,42 @@ public class DiscountPolicyService {
                 t.exclusionReasonCd)).toList();
     }
 
-    /** 결재 대상이 되는 조건 (이름과 유의 사항을 뺀 나머지) */
+    /**
+     * 마지막으로 승인받은 회차보다 하나라도 커졌는가 (8-1). 크고 작음을 말할 수 없는 것(할인·사용 기간·발급 방식, 코드, 대상)은 달라지면 커진 것으로 본다.
+     */
+    @SuppressWarnings("unchecked")
+    private static boolean enlarged(Approval a, Policy p, List<TargetInput> targets) {
+        if (a == null) return true;
+        Map<String, String> was = JSON.readValue(a.ruleJson, Map.class), now = rule(p);
+        for (String k : List.of("benefitMethodCd", "usagePeriodMethodCd", "defaultIssueMethodCd", "publicCouponCd", "perMemberLimitPeriodCd"))
+            if (!Objects.equals(was.get(k), now.get(k))) return true;
+        for (String k : List.of("firstPurchaseOnlyYn", "rejoinRestrictionAppliedYn")) if ("Y".equals(was.get(k)) && "N".equals(now.get(k))) return true;
+        for (String k : List.of("gradeDiscountStackableYn", "employeeDiscountStackableYn")) if ("N".equals(was.get(k)) && "Y".equals(now.get(k))) return true;
+        if (Long.parseLong(now.get("minPurchaseAmt")) < Long.parseLong(was.get("minPurchaseAmt"))) return true;
+        for (String k : List.of("maxIssueQty", "perMemberIssueLimitQty", "newMemberJoinDayCnt", "usageDayCnt")) if (looser(num(was.get(k)), num(now.get(k)))) return true;
+        if (now.containsKey("usageEndAt") && p.usageEndAt.isAfter(LocalDateTime.parse(was.get("usageEndAt")))) return true;
+        if (p.discountAmt != null && p.discountAmt > a.discountAmt || p.discountRt != null && p.discountRt.compareTo(a.discountRt) > 0) return true;
+        if (looser(a.maxDiscountAmt, p.maxDiscountAmt) || looser(a.budgetAmt, p.budgetAmt)) return true;
+        if (p.policyStartAt.isBefore(a.policyStartAt) || p.policyEndAt.isAfter(a.policyEndAt)) return true;
+        List<TargetInput> before = List.of(JSON.readValue(a.targetJson, TargetInput[].class));
+        return !java.util.Set.copyOf(before).equals(java.util.Set.copyOf(targets == null ? List.of() : targets));
+    }
+
+    /** 상한이 커졌거나 없어졌는가. null은 상한 없음 */
+    private static boolean looser(Long was, Long now) {
+        return was != null && (now == null || now > was);
+    }
+
+    private static Long num(String v) { return v == null ? null : Long.valueOf(v); }
+
+    /** 따로 칸이 있는 할인율, 금액, 예산, 기간을 뺀 규칙 */
+    private static Map<String, String> rule(Policy p) {
+        Map<String, String> r = terms(p, List.of());
+        for (String k : List.of("discountRt", "discountAmt", "maxDiscountAmt", "budgetAmt", "policyStartAt", "policyEndAt")) r.remove(k);
+        return r;
+    }
+
+    /** 혜택의 조건 (이름과 유의 사항을 뺀 나머지) */
     private static Map<String, String> terms(Policy p, List<TargetInput> targets) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("benefitMethodCd", p.benefitMethodCd);

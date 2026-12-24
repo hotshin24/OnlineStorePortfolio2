@@ -13,6 +13,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.promotion.service.CouponIssueService;
 import com.shop.promotion.service.CouponIssueService.Granted;
+import com.shop.promotion.service.CouponOrderService;
 import com.shop.promotion.service.CouponWalletService;
 import com.shop.promotion.service.DiscountPolicyService;
 import com.shop.promotion.service.DiscountPolicyService.Detail;
@@ -32,6 +33,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -105,21 +108,29 @@ class CouponPolicyTest {
     @Autowired DiscountPolicyService policies;
     @Autowired CouponIssueService issue;
     @Autowired CouponWalletService wallet;
+    @Autowired CouponOrderService orders;
+    @Autowired TransactionTemplate tx;
+    @Autowired com.shop.promotion.service.CouponCodeLimiter limiter;
 
-    long maxChange, maxLog;
+    long maxChange, maxLog, maxPolicy, maxCoupon, maxStat;
 
     @BeforeEach
     void save() {
         clock.set(NOW);
         limits.cost = 10_000_000L;
         maxChange = jdbc.queryForObject("SELECT COALESCE(MAX(DATA_CHANGE_LOG_ID), 0) FROM SYS_DATA_CHANGE_LOG", Long.class);
+        maxPolicy = jdbc.queryForObject("SELECT COALESCE(MAX(DISCOUNT_POLICY_ID), 0) FROM PRM_DISCOUNT_POLICY", Long.class);
+        maxCoupon = jdbc.queryForObject("SELECT COALESCE(MAX(MEMBER_COUPON_ID), 0) FROM PRM_MEMBER_COUPON", Long.class);
+        maxStat = jdbc.queryForObject("SELECT COALESCE(MAX(DISCOUNT_POLICY_DAILY_STAT_CHANGE_ID), 0) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", Long.class);
+        ((java.util.Map<?, ?>) ReflectionTestUtils.getField(limiter, "attempts")).clear();
         maxLog = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_ACTION_LOG_ID), 0) FROM SYS_ADMIN_ACTION_LOG", Long.class);
     }
 
     @AfterEach
     void clean() {
-        for (String t : List.of("PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_MEMBER_COUPON_HIST", "PRM_MEMBER_COUPON", "PRM_DISCOUNT_POLICY_APPROVAL_HIST",
-                "PRM_DISCOUNT_POLICY_TARGET", "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY")) jdbc.update("DELETE FROM " + t);
+        jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
+        for (String t : List.of("PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_MEMBER_COUPON", "PRM_DISCOUNT_POLICY_APPROVAL_HIST", "PRM_DISCOUNT_POLICY_TARGET",
+                "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY")) jdbc.update("DELETE FROM " + t + " WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_REASON_CD = 'COUPONTEST'");
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxLog);
@@ -140,11 +151,11 @@ class CouponPolicyTest {
     void createWithoutApproval() {
         Detail a = create(code("WELCOME26").targets(new TargetInput("MEMBER_GRADE", "INCLUDE", 1, null)).build());
         Detail b = create(code("WELCOME27").build());
-        assertThat(a.policy().discountPolicyNo).isEqualTo("PRM26120001");
-        assertThat(b.policy().discountPolicyNo).isEqualTo("PRM26120002");
+        assertThat(a.policy().discountPolicyNo).isEqualTo("PRM26120003");   // 테스트 데이터에 12월 정책이 2개 있다
+        assertThat(b.policy().discountPolicyNo).isEqualTo("PRM26120004");
         assertThat(a.policy().approvalRequiredYn + a.policy().approvalStatusCd + a.policy().displayStatusCd).isEqualTo("NnullSCHEDULED");
         assertThat(a.targets()).singleElement().satisfies(t -> assertThat(t.targetApplyStartAt).isEqualTo(START));
-        assertThat(policies.list(null, null, 1, 50).totalCnt()).isEqualTo(2);
+        assertThat(policies.list(null, null, 1, 2).items()).extracting(p -> p.discountPolicyNo).containsExactly("PRM26120004", "PRM26120003");
         assertThatThrownBy(() -> create(code("WELCOME26").build())).isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
         assertThat(count("PRM_DISCOUNT_POLICY")).isEqualTo(2);   // 규칙이 막히면 정의도 남지 않는다
         assertError(() -> create(code("bad!").build()), ErrorCode.DISCOUNT_POLICY_INVALID);
@@ -154,10 +165,10 @@ class CouponPolicyTest {
     @Test
     @DisplayName("결재: 한도 초과·계산 불가면 저장이 곧 요청. 본인 승인·대기 중 수정·남의 회수는 거절, 승인 뒤 이름은 그대로 조건은 재결재")
     void approval() {
-        PolicyInput big = code("BIG").max(3_000).build();   // 5,000원 × 3,000장 = 1,500만 원
+        PolicyInput big = code("BIGG").max(3_000).build();   // 5,000원 × 3,000장 = 1,500만 원
         assertThat(policies.check(big)).isEqualTo(new DiscountPolicyService.Checked(true, "COST_EXCEEDED", "ISSUE_LIMIT", 15_000_000L));
         assertError(() -> create(big), ErrorCode.DISCOUNT_POLICY_INVALID);   // 사유 없음
-        String no = create(code("BIG").max(3_000).reason("연말 행사").build()).policy().discountPolicyNo;
+        String no = create(code("BIGG").max(3_000).reason("연말 행사").build()).policy().discountPolicyNo;
         assertError(() -> as(1, () -> policies.approve(1, no, 0, null, null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertError(() -> as(1, () -> policies.update(1, no, 0, big, null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertError(() -> as(7, () -> policies.revokeRequest(7, no, 0, null)), ErrorCode.DISCOUNT_POLICY_STATE);
@@ -170,14 +181,14 @@ class CouponPolicyTest {
         assertThatThrownBy(() -> as(7, () -> policies.approve(7, no, 9, null, null))).isInstanceOf(RowVersionConflictException.class);
 
         clock.set(START.plusMinutes(1));   // 승인 전에는 시작 시각이 지나도 쓸 수 없다
-        assertError(() -> issue.enterCode(3, "BIG"), ErrorCode.COUPON_CODE_INVALID);
+        assertError(() -> enter(3, "BIGG"), ErrorCode.COUPON_CODE_INVALID);
         clock.set(NOW);
         Detail ok = as(7, () -> policies.approve(7, no, 0, "확인", null));
         assertThat(ok.policy().displayStatusCd).isEqualTo("SCHEDULED");
-        Detail renamed = as(1, () -> policies.update(1, no, 1, code("BIG").max(3_000).name("새 이름").build(), null));
+        Detail renamed = as(1, () -> policies.update(1, no, 1, code("BIGG").max(3_000).name("새 이름").build(), null));
         assertThat(renamed.policy().approvalStatusCd).isEqualTo("APPROVED");
         assertThat(renamed.approvals()).hasSize(1);
-        Detail more = as(1, () -> policies.update(1, no, 2, code("BIG").max(4_000).reason("더 많이").build(), null));
+        Detail more = as(1, () -> policies.update(1, no, 2, code("BIGG").max(4_000).reason("더 많이").build(), null));
         assertThat(more.policy().displayStatusCd).isEqualTo("APPROVAL_PENDING");
         assertThat(more.approvals().getFirst()).satisfies(a -> {
             assertThat(a.approvalRoundSn).isEqualTo(2);
@@ -185,9 +196,9 @@ class CouponPolicyTest {
             assertThat(a.requestedPolicyRowVer).isEqualTo(3);
         });
         assertThat(as(1, () -> policies.revokeRequest(1, no, 3, null)).policy().displayStatusCd).isEqualTo("APPROVAL_REVOKED");
-        assertError(() -> as(1, () -> policies.update(1, no, 4, code("BIG").max(10).build(), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        assertError(() -> as(1, () -> policies.update(1, no, 4, code("BIGG").max(10).build(), null)), ErrorCode.DISCOUNT_POLICY_STATE);
 
-        assertThat(policies.check(code("X1").max(null).build()).approvalTriggerCd()).isEqualTo("COST_NOT_CALCULABLE");
+        assertThat(policies.check(code("X100").max(null).build()).approvalTriggerCd()).isEqualTo("COST_NOT_CALCULABLE");
         assertThat(policies.check(code("X123").rate("60", null).build()))
                 .isEqualTo(new DiscountPolicyService.Checked(true, "RATE_EXCEEDED_COST_NOT_CALCULABLE", "NO_MAX_DISCOUNT", null));
     }
@@ -214,17 +225,18 @@ class CouponPolicyTest {
     @DisplayName("코드 등록: 소문자도 받고 쿠폰·이력·누계·실적이 함께 남는다. 실적 기록에 회원 번호가 없다")
     void enterCode() {
         String no = create(code("WELCOME26").perMember(1, "ALL").build()).policy().discountPolicyNo;
-        assertError(() -> issue.enterCode(3, "WELCOME26"), ErrorCode.COUPON_CODE_INVALID);   // 시작 전
+        assertError(() -> enter(3, "WELCOME26"), ErrorCode.COUPON_CODE_INVALID);   // 시작 전
         clock.set(START);
-        long id = ActorContext.callAs(Actor.member(3), () -> issue.enterCode(3, " welcome26 "));
+        long id = ActorContext.callAs(Actor.member(3), () -> enter(3, " welcome26 "));
         assertThat(jdbc.queryForObject("SELECT ISSUE_KEY_VAL FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = ?", String.class, id)).matches("CODE:\\d+:3:ALL:1");
         assertThat(jdbc.queryForObject("SELECT COUPON_EVENT_TYPE_CD FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? AND AFTER_MEMBER_COUPON_ROW_VER = 0", String.class, id)).isEqualTo("ISSUED");
-        assertThat(jdbc.queryForObject("SELECT CONCAT(CREATED_BY_TYPE_CD, ':', STAT_METRIC_CD, ':', METRIC_DELTA_VAL) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", String.class))
+        assertThat(jdbc.queryForObject("SELECT CONCAT(CREATED_BY_TYPE_CD, ':', STAT_METRIC_CD, ':', METRIC_DELTA_VAL) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_DAILY_STAT_CHANGE_ID > ?", String.class, maxStat))
                 .isEqualTo("SYSTEM:ISSUED_COUPON_CNT:1");
         assertThat(issued(no)).isEqualTo(1);
-        assertError(() -> issue.enterCode(3, "WELCOME26"), ErrorCode.COUPON_LIMIT_REACHED);
+        assertThat(issue.enterCode(3, "WELCOME26", 0)).isEqualTo(new CouponIssueService.Entered(id, false, 1, false));   // 답이 끊겨 다시 보낸 것
+        assertError(() -> enter(3, "WELCOME26", 1), ErrorCode.COUPON_LIMIT_REACHED);
         clock.set(END);
-        assertError(() -> issue.enterCode(1, "WELCOME26"), ErrorCode.COUPON_CODE_INVALID);   // 끝나는 시각부터
+        assertError(() -> enter(1, "WELCOME26"), ErrorCode.COUPON_CODE_INVALID);   // 끝나는 시각부터
     }
 
     @Test
@@ -235,21 +247,21 @@ class CouponPolicyTest {
         create(code("ANYONE").build());
         create(code("FIRST").firstPurchase().build());
         clock.set(START);
-        assertError(() -> issue.enterCode(1, "GRADE1"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
-        assertThat(issue.enterCode(3, "GRADE1")).isPositive();
-        assertError(() -> issue.enterCode(3, "NEWB"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);   // 2025-06 가입
-        assertThat(issue.enterCode(2, "NEWB")).isPositive();                                      // 2026-09-01 가입
-        assertError(() -> issue.enterCode(4, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+        assertError(() -> enter(1, "GRADE1"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+        assertThat(enter(3, "GRADE1")).isPositive();
+        assertError(() -> enter(3, "NEWB"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);   // 2025-06 가입
+        assertThat(enter(2, "NEWB")).isPositive();                                      // 2026-09-01 가입
+        assertError(() -> enter(4, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
         Long buyer = jdbc.queryForObject("SELECT MIN(o.MEMBER_ID) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN MBR_MEMBER m ON m.MEMBER_ID = o.MEMBER_ID"
                 + " WHERE i.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED' AND m.MEMBER_STATUS_CD = 'ACTIVE'", Long.class);
         assertThat(buyer).as("구매 확정이 있는 회원").isNotNull();
-        assertError(() -> issue.enterCode(buyer, "FIRST"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+        assertError(() -> enter(buyer, "FIRST"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
         jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
                 + " REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (2, 'COUPON_POINT', 'ADMIN', 'COUPONTEST', 'ACTIVE', ?, ?, ?, 1, 'ADMIN', '1')", NOW, NOW, END);
-        assertError(() -> issue.enterCode(2, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+        assertError(() -> enter(2, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
         jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'Y' WHERE MEMBER_ID = 3");
         try {
-            assertError(() -> issue.enterCode(3, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
+            assertError(() -> enter(3, "ANYONE"), ErrorCode.COUPON_MEMBER_NOT_ELIGIBLE);
         } finally {
             jdbc.update("UPDATE MBR_MEMBER SET TEST_ACCOUNT_YN = 'N' WHERE MEMBER_ID = 3");
         }
@@ -260,11 +272,11 @@ class CouponPolicyTest {
     void codeAttempts() {
         create(code("RIGHT").build());
         clock.set(START);
-        for (int i = 0; i < 10; i++) assertError(() -> issue.enterCode(3, "WRONG"), ErrorCode.COUPON_CODE_INVALID);
-        assertError(() -> issue.enterCode(3, "RIGHT"), ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS);
-        assertThat(issue.enterCode(1, "RIGHT")).isPositive();   // 다른 회원은 상관없다
+        for (int i = 0; i < 10; i++) assertError(() -> enter(3, "WRONG"), ErrorCode.COUPON_CODE_INVALID);
+        assertError(() -> enter(3, "RIGHT"), ErrorCode.COUPON_CODE_TOO_MANY_ATTEMPTS);
+        assertThat(enter(1, "RIGHT")).isPositive();   // 다른 회원은 상관없다
         clock.set(START.plusMinutes(31));
-        assertThat(issue.enterCode(3, "RIGHT")).isPositive();
+        assertThat(enter(3, "RIGHT")).isPositive();
     }
 
     @Test
@@ -277,6 +289,7 @@ class CouponPolicyTest {
         assertThat(results(as(1, () -> issue.grant(1, no, key, who, "사과 보상", null)))).containsExactly("ISSUED", "COUPON_MEMBER_NOT_ELIGIBLE", "MEMBER_NOT_FOUND");
         assertThat(results(as(1, () -> issue.grant(1, no, key, who, "사과 보상", null)))).containsExactly("ALREADY_ISSUED", "COUPON_MEMBER_NOT_ELIGIBLE", "MEMBER_NOT_FOUND");
         assertThat(count("PRM_MEMBER_COUPON")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT CONCAT(EVENT_DETAIL_DESC, PROCESSED_BY_ADMIN_USER_ID) FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", String.class, maxCoupon)).isEqualTo("사과 보상1");
         assertThat(issued(no)).isEqualTo(1);
     }
 
@@ -285,16 +298,96 @@ class CouponPolicyTest {
     void stop() {
         String no = create(code("STOPME").build()).policy().discountPolicyNo;
         clock.set(START);
-        issue.enterCode(1, "STOPME");
-        issue.enterCode(3, "STOPME");
+        enter(1, "STOPME");
+        enter(3, "STOPME");
         assertThat(policies.detail(no).availableCouponCnt()).isEqualTo(2);
         assertThat(as(7, () -> policies.stop(7, no, 0, "INPUT_ERROR", null, true, null)).revokedCnt()).isEqualTo(2);
         assertThat(jdbc.queryForList("SELECT CONCAT(c.COUPON_STATUS_CD, c.ROW_VER, h.AFTER_STATUS_CD, h.AFTER_MEMBER_COUPON_ROW_VER) FROM PRM_MEMBER_COUPON c JOIN PRM_MEMBER_COUPON_HIST h"
-                + " ON h.MEMBER_COUPON_ID = c.MEMBER_COUPON_ID AND h.COUPON_EVENT_TYPE_CD = 'REVOKED'", String.class)).containsExactly("REVOKED1REVOKED1", "REVOKED1REVOKED1");
-        assertError(() -> issue.enterCode(2, "STOPME"), ErrorCode.COUPON_CODE_INVALID);
+                + " ON h.MEMBER_COUPON_ID = c.MEMBER_COUPON_ID AND h.COUPON_EVENT_TYPE_CD = 'REVOKED' WHERE c.MEMBER_COUPON_ID > ?", String.class, maxCoupon)).containsExactly("REVOKED1REVOKED1", "REVOKED1REVOKED1");
+        assertError(() -> enter(2, "STOPME"), ErrorCode.COUPON_CODE_INVALID);
         assertThat(as(7, () -> policies.stop(7, no, 1, "INPUT_ERROR", null, true, null)).revokedCnt()).isZero();
         assertError(() -> as(7, () -> policies.stop(7, no, 1, "INPUT_ERROR", null, false, null)), ErrorCode.DISCOUNT_POLICY_STATE);
-        assertThat(wallet.list(3, true, null, 10).items()).singleElement().satisfies(v -> assertThat(v.status()).isEqualTo("REVOKED"));
+        assertThat(wallet.list(3, true, null, 10).items()).first().satisfies(v -> assertThat(v.status()).isEqualTo("REVOKED"));
+    }
+
+    // ---------------------------------------------------------------- 주문이 부르는 상태 변경
+
+    @Test
+    @DisplayName("예약 → 사용 → 복원: 두 번 불러도 한 번만 바뀌고, 남의 쿠폰과 섞이면 아무것도 예약하지 않는다")
+    void reserveUseRestore() {
+        create(code("ORDERA").build());
+        clock.set(START);
+        long mine = enter(3, "ORDERA"), others = enter(1, "ORDERA");
+        assertError(() -> run(() -> orders.reserve(3, 900, List.of(mine, others), START)), ErrorCode.COUPON_NOT_USABLE);
+        assertThat(state(mine)).isEqualTo("AVAILABLE0");
+        assertThat(run(() -> orders.reserve(3, 900, List.of(mine), START))).isEqualTo(1);
+        assertThat(run(() -> orders.reserve(3, 900, List.of(mine), START))).isZero();
+        assertError(() -> run(() -> orders.reserve(3, 901, List.of(mine), START)), ErrorCode.COUPON_NOT_USABLE);
+        assertThat(run(() -> orders.use(900, START))).isEqualTo(1);
+        assertThat(run(() -> orders.use(900, START))).isZero();
+        assertThat(run(() -> orders.release(900, "PAYMENT_FAILED", START))).isZero();   // 승인 뒤에 온 만료·실패는 사용을 되돌리지 않는다
+        assertThat(run(() -> orders.restore(900, List.of(mine), "ORDER_CANCELED", START))).isEqualTo(1);
+        assertThat(run(() -> orders.restore(900, List.of(mine), "ORDER_CANCELED", START))).isZero();
+        assertThat(state(mine)).isEqualTo("AVAILABLE3");
+        assertThat(events(mine)).containsExactly("ISSUED", "RESERVED", "USED", "RESTORED");
+        assertThat(metrics()).containsExactly("ISSUED_COUPON_CNT", "ISSUED_COUPON_CNT", "USED_COUPON_CNT", "RESTORED_COUPON_CNT");
+    }
+
+    @Test
+    @DisplayName("예약 해제와 복원의 갈래: 회수된 정책이면 이어서 회수, 만료가 지났으면 해제는 만료·복원은 사용 그대로. 회수된 뒤에도 예약한 주문은 결제된다")
+    void releaseRestorePaths() {
+        String no = create(code("ORDERB").build()).policy().discountPolicyNo;
+        clock.set(START);
+        long a = enter(3, "ORDERB"), b = enter(3, "ORDERB", 1), c = enter(1, "ORDERB"), d = enter(2, "ORDERB");
+        run(() -> orders.reserve(3, 901, List.of(a), START));
+        run(() -> orders.reserve(3, 902, List.of(b), START));
+        run(() -> orders.reserve(1, 903, List.of(c), START));
+        run(() -> orders.reserve(2, 904, List.of(d), START));
+        run(() -> orders.use(903, START));
+        LocalDateTime late = START.plusDays(7);   // 받은 뒤 7일이면 만료
+        run(() -> orders.release(904, "PAYMENT_EXPIRED", late));
+        assertThat(state(d)).isEqualTo("EXPIRED2");
+        assertThat(run(() -> orders.restore(903, List.of(c), "ORDER_RETURNED", late))).isZero();
+        assertThat(state(c)).isEqualTo("USED2");
+        assertThat(as(7, () -> policies.stop(7, no, 0, "INPUT_ERROR", null, true, null)).revokedCnt()).isZero();   // 예약·사용 중인 것은 건드리지 않는다
+        assertThat(run(() -> orders.use(901, START))).isEqualTo(1);
+        run(() -> orders.release(902, "PAYMENT_FAILED", START));
+        assertThat(state(b)).isEqualTo("REVOKED3");
+        assertThat(events(b)).containsExactly("ISSUED", "RESERVED", "RESERVATION_RELEASED", "REVOKED");
+        run(() -> orders.restore(901, List.of(a), "ORDER_CANCELED", START));
+        assertThat(events(a)).containsExactly("ISSUED", "RESERVED", "USED", "RESTORED", "REVOKED");
+    }
+
+    @Test
+    @DisplayName("동시성: 같은 쿠폰을 두 주문이 함께 예약하면 하나만, 결제 승인과 만료가 겹치면 사용이나 해제 중 하나만")
+    void orderRaces() throws Exception {
+        create(code("ORDERC").build());
+        clock.set(START);
+        for (int i = 0; i < 6; i++) {
+            long id = enter(3, "ORDERC", i), o1 = 1000 + i * 2, o2 = o1 + 1;
+            assertThat(together(List.of(() -> outcome(() -> run(() -> orders.reserve(3, o1, List.of(id), START))),
+                    () -> outcome(() -> run(() -> orders.reserve(3, o2, List.of(id), START)))))).containsExactlyInAnyOrder("OK", "COUPON_NOT_USABLE");
+            long won = jdbc.queryForObject("SELECT RESERVED_ORDER_ID FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = ?", Long.class, id);
+            List<String> r = together(List.of(() -> "" + run(() -> orders.use(won, START)), () -> "" + run(() -> orders.release(won, "PAYMENT_EXPIRED", START))));
+            assertThat(r).containsExactlyInAnyOrder("1", "0");
+            assertThat(state(id)).isEqualTo("1".equals(r.getFirst()) ? "USED2" : "AVAILABLE2");
+        }
+    }
+
+    private int run(java.util.function.IntSupplier work) {
+        return tx.execute(s -> work.getAsInt());
+    }
+
+    private String state(long couponId) {
+        return jdbc.queryForObject("SELECT CONCAT(COUPON_STATUS_CD, ROW_VER) FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID = ?", String.class, couponId);
+    }
+
+    private List<String> events(long couponId) {
+        return jdbc.queryForList("SELECT COUPON_EVENT_TYPE_CD FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? ORDER BY AFTER_MEMBER_COUPON_ROW_VER", String.class, couponId);
+    }
+
+    private List<String> metrics() {
+        return jdbc.queryForList("SELECT STAT_METRIC_CD FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_DAILY_STAT_CHANGE_ID > ? ORDER BY DISCOUNT_POLICY_DAILY_STAT_CHANGE_ID", String.class, maxStat);
     }
 
     // ---------------------------------------------------------------- 동시성
@@ -305,26 +398,56 @@ class CouponPolicyTest {
         for (int i = 0; i < 5; i++) {
             String cd = "LAST" + i, no = create(code(cd).max(1).build()).policy().discountPolicyNo;
             clock.set(START);
-            List<String> r = together(List.of(() -> outcome(() -> issue.enterCode(1, cd)), () -> outcome(() -> issue.enterCode(2, cd)), () -> outcome(() -> issue.enterCode(3, cd))));
+            List<String> r = together(List.of(() -> outcome(() -> enter(1, cd)), () -> outcome(() -> enter(2, cd)), () -> outcome(() -> enter(3, cd))));
             assertThat(r).containsExactlyInAnyOrder("OK", "COUPON_SOLD_OUT", "COUPON_SOLD_OUT");
             assertThat(issued(no)).isEqualTo(1);
             clock.set(NOW);
         }
         assertThat(count("PRM_MEMBER_COUPON")).isEqualTo(5);
-        assertThat(count("PRM_MEMBER_COUPON_HIST")).isEqualTo(5);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isEqualTo(5);
     }
 
     @Test
-    @DisplayName("동시성: 같은 회원이 네 번 함께 누르면 1인 한도만큼만")
+    @DisplayName("동시성: 1인 2장 쿠폰을 같은 회원이 네 번 함께 눌러도 한 장만. 한 장 더 받겠다고 하면 그때 두 번째 장, 세 번째는 거절")
     void sameMember() throws Exception {
         for (int i = 0; i < 5; i++) {
             String cd = "ONCE" + i;
             create(code(cd).perMember(2, "MONTH").build());
             clock.set(START);
-            Callable<String> c = () -> outcome(() -> issue.enterCode(3, cd));
-            assertThat(together(List.of(c, c, c, c))).containsExactlyInAnyOrder("OK", "OK", "COUPON_LIMIT_REACHED", "COUPON_LIMIT_REACHED");
+            Callable<String> first = () -> outcome(() -> enter(3, cd)), more = () -> outcome(() -> enter(3, cd, 1));
+            assertThat(together(List.of(first, first, first, first))).containsExactlyInAnyOrder("OK", "EXISTING", "EXISTING", "EXISTING");
+            assertThat(together(List.of(more, more, more, more))).containsExactlyInAnyOrder("OK", "EXISTING", "EXISTING", "EXISTING");
+            assertThat(outcome(() -> enter(3, cd, 2))).isEqualTo("COUPON_LIMIT_REACHED");
             clock.set(NOW);
         }
+    }
+
+    @Test
+    @DisplayName("빈틈 재현(PM-195 답 대기): 구매 확정 전 회원은 첫 구매 쿠폰을 정책마다, 1인 한도가 없으면 여러 장 받는다")
+    void firstPurchaseTwice() {
+        create(code("FIRSTA").firstPurchase().build());
+        create(code("FIRSTB").firstPurchase().perMember(1, "ALL").build());
+        clock.set(START);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE o.MEMBER_ID = 3 AND i.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED'",
+                Integer.class)).isZero();
+        enter(3, "FIRSTA");
+        enter(3, "FIRSTA", 1);
+        enter(3, "FIRSTB");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = 3 AND COUPON_STATUS_CD = 'AVAILABLE' AND MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("결재받은 정책: 줄이면 승인 그대로, 승인값보다 커지면 재결재, 줄이고 다른 곳을 키워 한도 안이면 거절")
+    void shrinkApproved() {
+        String no = create(code("SHRINK").max(3_000).perMember(1, "ALL").reason("연말").build()).policy().discountPolicyNo;
+        as(7, () -> policies.approve(7, no, 0, null, null));
+        Detail less = as(1, () -> policies.update(1, no, 1, code("SHRINK").max(10).perMember(1, "ALL").build(), null));
+        assertThat(less.policy().approvalStatusCd + less.policy().approvalRequiredYn + less.approvals().size()).isEqualTo("APPROVEDY1");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? AND TARGET_TABLE_NM = 'PRM_DISCOUNT_POLICY_RULE'", Integer.class, maxChange)).isEqualTo(1);
+        // 다시 승인값까지 되돌리는 것은 키운 것이 아니다
+        assertThat(as(1, () -> policies.update(1, no, 2, code("SHRINK").max(3_000).perMember(1, "ALL").build(), null)).policy().approvalStatusCd).isEqualTo("APPROVED");
+        assertError(() -> as(1, () -> policies.update(1, no, 3, code("SHRINK").max(10).build(), null)), ErrorCode.DISCOUNT_POLICY_STATE);   // 1인 한도를 없앰
+        assertThat(as(1, () -> policies.update(1, no, 3, code("SHRINK").max(3_000).reason("한도 없앰").build(), null)).policy().approvalStatusCd).isEqualTo("PENDING");
     }
 
     @Test
@@ -333,11 +456,11 @@ class CouponPolicyTest {
         for (int i = 0; i < 6; i++) {
             String cd = "RACE" + i, no = create(code(cd).build()).policy().discountPolicyNo;
             clock.set(START);
-            List<String> r = together(List.of(() -> outcome(() -> issue.enterCode(1, cd)), () -> outcome(() -> issue.enterCode(3, cd)),
+            List<String> r = together(List.of(() -> outcome(() -> enter(1, cd)), () -> outcome(() -> enter(3, cd)),
                     () -> outcome(() -> as(7, () -> policies.stop(7, no, 0, "OTHER", null, true, null)))));
             assertThat(r.get(2)).isEqualTo("OK");
             assertThat(r.subList(0, 2)).allMatch(x -> x.equals("OK") || x.equals("COUPON_CODE_INVALID"));
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE COUPON_STATUS_CD = 'AVAILABLE'", Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE COUPON_STATUS_CD = 'AVAILABLE' AND MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isZero();
             clock.set(NOW);
         }
     }
@@ -349,29 +472,31 @@ class CouponPolicyTest {
     void walletHttp() throws Exception {
         for (String c : List.of("AAAA", "BBBB", "CCCC")) create(code(c).build());
         clock.set(START);
-        String body = mvc.perform(post("/api/members/me/coupons/code").header("Authorization", token(3)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"aaaa\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.benefit.method").value("FIXED_AMOUNT")).andExpect(jsonPath("$.benefit.value").value(5000))
-                .andExpect(jsonPath("$.issueRoute").value("CODE_ENTRY")).andReturn().getResponse().getContentAsString();
+        String body = mvc.perform(post("/api/members/me/coupons/code").header("Authorization", token(2)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"aaaa\"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.coupon.benefit.method").value("FIXED_AMOUNT")).andExpect(jsonPath("$.coupon.benefit.value").value(5000))
+                .andExpect(jsonPath("$.issued").value(true)).andExpect(jsonPath("$.ownedCnt").value(1)).andExpect(jsonPath("$.coupon.issueRoute").value("CODE_ENTRY")).andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain("discountPolicyId");
-        issue.enterCode(3, "BBBB");
-        issue.enterCode(3, "CCCC");
-        mvc.perform(post("/api/members/me/coupons/code").header("Authorization", token(3)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"none\"}"))
+        mvc.perform(post("/api/members/me/coupons/code").header("Authorization", token(2)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"AAAA\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issued").value(false)).andExpect(jsonPath("$.canReceiveMore").value(true));
+        enter(2, "BBBB");
+        enter(2, "CCCC");
+        mvc.perform(post("/api/members/me/coupons/code").header("Authorization", token(2)).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"none\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("COUPON_CODE_INVALID"));
-        String p1 = mvc.perform(get("/api/members/me/coupons?group=AVAILABLE&size=2").header("Authorization", token(3))).andExpect(status().isOk())
+        String p1 = mvc.perform(get("/api/members/me/coupons?group=AVAILABLE&size=2").header("Authorization", token(2))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.totalCount").value(3)).andReturn().getResponse().getContentAsString();
         String cursor = JsonPath.read(p1, "$.nextCursor");
-        String p2 = mvc.perform(get("/api/members/me/coupons?group=AVAILABLE&size=2&cursor=" + cursor).header("Authorization", token(3)))
+        String p2 = mvc.perform(get("/api/members/me/coupons?group=AVAILABLE&size=2&cursor=" + cursor).header("Authorization", token(2)))
                 .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.nextCursor").doesNotExist()).andReturn().getResponse().getContentAsString();
         List<Object> ids = new ArrayList<>(JsonPath.<List<Object>>read(p1, "$.items[*].memberCouponId"));
         ids.addAll(JsonPath.<List<Object>>read(p2, "$.items[*].memberCouponId"));
         assertThat(ids).doesNotHaveDuplicates().hasSize(3);
-        mvc.perform(get("/api/members/me/coupons").header("Authorization", token(1))).andExpect(jsonPath("$.items.length()").value(0));
-        mvc.perform(get("/api/members/me/coupons?cursor=zzz").header("Authorization", token(3))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/members/me/coupons").header("Authorization", token(1))).andExpect(jsonPath("$.items[?(@.name == '5,000원 할인')]").isEmpty());
+        mvc.perform(get("/api/members/me/coupons?cursor=zzz").header("Authorization", token(2))).andExpect(status().isBadRequest());
         mvc.perform(get("/api/members/me/coupons")).andExpect(status().isUnauthorized());
         clock.set(START.plusDays(10));
-        mvc.perform(get("/api/members/me/coupons?group=ENDED").header("Authorization", token(3))).andExpect(jsonPath("$.items.length()").value(3))
+        mvc.perform(get("/api/members/me/coupons?group=ENDED").header("Authorization", token(2))).andExpect(jsonPath("$.items.length()").value(4))
                 .andExpect(jsonPath("$.items[0].status").value("EXPIRED"));
-        mvc.perform(get("/api/admin/discount-policies").header("Authorization", token(3))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/discount-policies").header("Authorization", token(2))).andExpect(status().isUnauthorized());
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -398,6 +523,19 @@ class CouponPolicyTest {
                     "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", code, max, per, period, null, targets, reason);
         }
     }
+
+    /** 처음 넣는 코드. 새로 받지 못하면 EXISTING을 던져 결과에 드러나게 한다 */
+    private long enter(long memberId, String code) {
+        return enter(memberId, code, 0);
+    }
+
+    private long enter(long memberId, String code, int owned) {
+        CouponIssueService.Entered e = issue.enterCode(memberId, code, owned);
+        if (!e.issued()) throw new Existing();
+        return e.memberCouponId();
+    }
+
+    static class Existing extends RuntimeException {}
 
     private static In code(String c) {
         In i = new In();
@@ -426,8 +564,9 @@ class CouponPolicyTest {
                 Integer.class, policyNo);
     }
 
+    /** 이 시험이 만든 정책에 딸린 행 수 */
     private int count(String table) {
-        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE DISCOUNT_POLICY_ID > ?", Integer.class, maxPolicy);
     }
 
     private static List<String> results(List<Granted> g) {
@@ -458,6 +597,8 @@ class CouponPolicyTest {
             return "OK";
         } catch (BusinessException e) {
             return e.code().name();
+        } catch (Existing e) {
+            return "EXISTING";
         }
     }
 

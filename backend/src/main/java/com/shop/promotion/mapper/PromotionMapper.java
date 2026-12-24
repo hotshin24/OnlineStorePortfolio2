@@ -40,7 +40,7 @@ public interface PromotionMapper {
     List<Target> findTargets(@Param("policyId") long policyId, @Param("now") LocalDateTime now);
 
     int findLastRound(@Param("policyId") long policyId);
-    boolean existsApproved(@Param("policyId") long policyId);
+    Approval findLastApproved(@Param("policyId") long policyId);
     void insertApproval(Approval a);
     Approval lockPendingApproval(@Param("policyId") long policyId);
     int decideApproval(Approval a);
@@ -52,6 +52,7 @@ public interface PromotionMapper {
     boolean existsCouponSanction(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
     boolean existsConfirmedPurchase(@Param("memberId") long memberId);
     int countIssued(@Param("policyId") long policyId, @Param("memberId") long memberId, @Param("from") LocalDateTime from);
+    Long findLatestCouponId(@Param("policyId") long policyId, @Param("memberId") long memberId);
     int findMaxIssueSerial(@Param("prefix") String prefix);
     Coupon findCouponByIssueKey(@Param("key") String key);
     void insertCoupon(Coupon c);
@@ -65,8 +66,16 @@ public interface PromotionMapper {
     int countAvailable(@Param("policyId") long policyId);
     int revokeCoupon(Coupon c);
 
+    // 주문이 부르는 상태 변경
+    List<Coupon> findCouponsByIds(@Param("ids") java.util.Collection<Long> ids);
+    /** @param statusCd RESERVED면 예약 주문, USED면 사용 주문으로 찾는다 */
+    List<Coupon> findCouponsByOrder(@Param("statusCd") String statusCd, @Param("orderId") long orderId);
+    List<Coupon> lockCouponsByIds(@Param("ids") java.util.Collection<Long> ids);
+    int updateCouponStatus(Coupon c);
+
     // 쿠폰함
+    WalletRow findWalletOne(@Param("memberId") long memberId, @Param("couponId") long couponId, @Param("now") LocalDateTime now);
     List<WalletRow> findWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now,
-                               @Param("couponId") Long couponId, @Param("cursorAt") LocalDateTime cursorAt, @Param("cursorId") Long cursorId, @Param("size") int size);
+                               @Param("cursorAt") LocalDateTime cursorAt, @Param("cursorId") Long cursorId, @Param("size") int size);
     long countWallet(@Param("memberId") long memberId, @Param("ended") boolean ended, @Param("now") LocalDateTime now);
 }

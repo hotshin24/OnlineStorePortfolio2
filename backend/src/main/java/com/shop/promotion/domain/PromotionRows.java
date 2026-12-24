@@ -130,7 +130,13 @@ public final class PromotionRows {
         public String issueKeyVal;
         public LocalDateTime issuedAt;
         public Long issuedByAdminUserId;
+        public Long reservedOrderId;
+        public LocalDateTime reservedAt;
+        public Long usedOrderId;
+        public LocalDateTime usedAt;
         public String revocationReasonCd;
+        /** 칸이 아님: 다음 이력에 남길 경위 (관리자 지급 사유) */
+        public String eventDetailDesc;
         public long rowVer;
     }
 
@@ -140,9 +146,11 @@ public final class PromotionRows {
         public long afterMemberCouponRowVer;
         public String couponEventTypeCd;
         public String couponEventReasonCd;
+        public String eventDetailDesc;
         public String beforeStatusCd;
         public String afterStatusCd;
         public LocalDateTime occurredAt;
+        public Long orderId;
         public Long processedByAdminUserId;
     }
 
