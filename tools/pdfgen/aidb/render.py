@@ -104,6 +104,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>질문과 답의 본문은 실행 테이블에만 있고 암호화한다. 30일 뒤 비우고 행은 1년 뒤 지운다 (AI-80 A).</li>'
          '<li>파티션은 없다. 다른 행이 FK로 가리키기 때문이다 (MY-7 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('AI 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

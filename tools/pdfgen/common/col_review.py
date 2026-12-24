@@ -239,12 +239,35 @@ for m in re.finditer(r'^### (R-[A-C]) ([^\n]+)\n(.*?)(?=^### |^---|\Z)', ORIG[8]
     RQ.append((m.group(1), m.group(2).strip(), m.group(3).strip()))
 assert [r[0] for r in RQ] == ['R-A', 'R-B', 'R-C']
 
+# 뒤에 바뀐 결정의 첫 쪽 변경 안내 (2026-12-25, 본문은 당시 기록 그대로 둔다)
+CHANGED = {
+ 'CM-1': ('2026-12-06 도메인 통합 DG-4 A로 바뀜: 테이블 이름은 `SYS_CODE_GROUP`과 `SYS_CODE`다(뒤에 더한 연결 테이블은 `SYS_CODE_GROUP_COLUMN`). '
+         '구조는 그대로다. 아래 본문은 당시 기록이다.'),
+ 'CM-3': ('2026-12-06 도메인 통합 DG-7 C로 바뀜: 여러 도메인이 함께 쓰는 그룹의 소유는 `CMM`이 아니라 `SYS`이고, 소유 도메인 값은 19개에서 10개가 됐다. 아래 본문은 당시 '
+         '기록이다.'),
+ 'CM-17': ('그 뒤 단위가 늘었다: 2026-12-05 CM-30 A(초), 2026-12-07 CM-35 A(배), 2026-12-10 CM-38 A(메가바이트)로 13개다. 속성 배치는 그대로다. 아래 '
+         '본문은 당시 기록이다.'),
+ 'CM-19': ('2026-12-16 구현 IM-571 B로 넓힘: 업무 CHECK와 같은 숫자뿐 아니라 삭제에 쓰는 보관 기간도 화면에서 고칠 수 없다. 2026-12-20 CM-57 A로 보완: 코드 문자열은 '
+         '정식 배포 전 명명 표준화에서만 바꾼다. 아래 본문은 당시 기록이다.'),
+ 'CM-21': ('2026-12-16 구현 IM-570 A로 구체화: 다시 읽는 주기 1분은 정책값이 아니라 앱 설정값이고, 저장한 서버는 바로 다시 읽는다. 아래 본문은 당시 기록이다.'),
+ 'CM-34': ('2026-12-13 CM-51 A, CM-54 A로 바뀜: [예]로 표시한 구현 설정값을 모두 지금 값으로 확정했다. 아래 본문은 당시 기록이다.'),
+ 'CM-36': ('2026-12-13 CM-51 A로 확정: [예]이던 두 배송비 3,000원이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'CM-37': ('2026-12-13 CM-51 A로 확정: [예]이던 3개월이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'CM-39': ('2026-12-13 CM-51 A로 확정: [예]이던 3일, 2일, 30일이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'CM-40': ('2026-12-13 CM-51 A와 상품 PC-349 A로 확정: [예]로 적은 값이 모두 정책값이 됐다. 출고 누락 재발송 목표 2영업일은 2026-12-19 배송 DC-233 A로 확정했다. '
+         '아래 본문은 당시 기록이다.'),
+ 'CM-44': ('2026-12-19 구현 IM-851 B로 바뀜: 표시만 하지 않고 결제가 끝나면 주문을 자동으로 보류하며, 담당자가 확인하고 푼다. 7일과 10개는 그대로다. 아래 본문은 당시 기록이다.'),
+ 'CM-51': ('2026-12-13 CM-54 A, CM-55 A로 이어짐: [예]로 남겨 둔 결제 14개도 지금 값으로 확정했다. 아래 본문은 당시 기록이다.'),
+ 'CM-57': ('2026-12-21 1차 명명 표준화로 반영함: 아래에 "아직 반영하지 않았다"고 적힌 1차 이름은 그날 설계 원본, DDL, 시드, 프로그램에 모두 들어갔다. 아래 본문은 당시 기록이다.'),
+}
+
+
 if __name__ == '__main__':
     CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
     CSS += '\ncode { overflow-wrap:anywhere; } .md td { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
     def il(s):
         s = html.escape(str(s)); p = s.split('`')
-        s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+        s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p))
         s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
         return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
     def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 굵게, 코드)
@@ -289,7 +312,7 @@ if __name__ == '__main__':
         b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7] or "답변 전"}</td></tr>')
     b.append('</table>')
     for (no, ti, tg, why, opts, rec, rs, sel, ans, ref) in C:
-        b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+        b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {il(CHANGED[no])}</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
         b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
         for (l, m, p, n) in opts:
             st = ' style="background:#e3eefb"' if l == sel else ''
