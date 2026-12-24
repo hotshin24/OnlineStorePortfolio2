@@ -1,0 +1,28 @@
+# 구현/대용량DB_로그인회원_목록.pdf를 만들던 명령 (2026-12-20 원문). targets_email.txt(회원 ID, 회원번호, 이름, 출생 연도, 이메일)는 남아 있지 않아 26일에 지금 PDF의 표에서 다시 만든다
+cd "/Volumes/Extreme SSD/fastcampus/OnlineStorePortfolio2" && set -a; . ./.env; set +a; S=<임시 폴더>/scale; docker exec shop-scale mysql --default-character-set=utf8mb4 -N -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" shop -e "SELECT m.MEMBER_ID, IF(d.GENDER_CD='MALE','남','여'), COUNT(o.ORDER_ID) FROM MBR_MEMBER m JOIN MBR_MEMBER_DETAIL d USING(MEMBER_ID) LEFT JOIN ORD_ORDER o ON o.MEMBER_ID=m.MEMBER_ID WHERE m.MEMBER_ID IN ($(cut -f1 $S/login_targets.txt | paste -sd, -)) GROUP BY m.MEMBER_ID, d.GENDER_CD" 2>/dev/null > $S/g30.txt
+python3 - "$S" <<'EOF'
+import sys, html
+S = sys.argv[1]
+g = {l.split('\t')[0]: l.rstrip('\n').split('\t')[1:] for l in open(f"{S}/g30.txt", encoding='utf-8')}
+rows = [l.rstrip('\n').split('\t') for l in open(f"{S}/targets_email.txt", encoding='utf-8')]
+rows.sort(key=lambda r: -int(g[r[0]][1]))
+tr = ''.join(f"<tr><td>{i}</td><td class=c>{html.escape(e)}</td><td>{nm}</td><td>{g[mid][0]}</td><td>{yy}</td><td class=c>{no}</td><td class=n>{g[mid][1]}</td></tr>" for i, (mid, no, nm, yy, e) in enumerate(rows, 1))
+doc = f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>
+body{{font-family:AppleGothic;font-size:11px;color:#222;margin:0}} h1{{font-size:18px;font-weight:normal;margin:0 0 6px}}
+p{{margin:3px 0}} table{{border-collapse:collapse;width:100%;margin-top:10px}} th,td{{border:1px solid #999;padding:3px 6px}}
+th{{background:#eee;font-weight:normal}} .c{{font-family:Monaco;font-size:10px}} .n{{text-align:right}} .box{{border:1px solid #bbb;padding:6px 8px;background:#f7f7f7}}
+</style></head><body>
+<h1>대용량 DB 로그인 회원 목록</h1>
+<div class=box>
+<p>대용량 DB(컨테이너 shop-scale, 포트 3320)에서 고객 사이트에 로그인해 볼 수 있는 회원 30명입니다. 2026-12-20 기준.</p>
+<p>비밀번호: 30명 모두 <span class=c>Member1234!</span></p>
+<p>고객 사이트: 대용량 DB 백엔드를 보는 고객 앱(예: http://localhost:3195). 평소 데모 DB(3306)에는 이 회원이 없습니다.</p>
+<p>주문 수는 2024-01-01 ~ 2026-12-19 주문입니다. 고객 화면 내 주문 목록은 한 번에 최대 12개월까지 조회됩니다.</p>
+<p>성별은 이름에 맞췄고, 주문 상품도 성별에 맞는 상품(또는 공용)만 있습니다. 휴대폰 번호와 배송지는 30명이 같은 값입니다(대용량 회원을 만들 때 원본 회원 한 명의 암호문을 복사했기 때문).</p>
+<p>대용량으로 만든 나머지 회원 약 50만 명은 로그인할 수 없습니다.</p>
+</div>
+<table><tr><th>#</th><th>이메일</th><th>이름</th><th>성별</th><th>출생 연도</th><th>회원번호</th><th>주문 수</th></tr>{tr}</table>
+</body></html>"""
+open(f"{S}/login30.html", "w", encoding="utf-8").write(doc)
+EOF
+swift tools/pdfgen/util/wkpdf.swift $S/login30.html "docs/pdf/구현/대용량DB_로그인회원_목록.pdf" portrait 14 14 && swift tools/pdfgen/util/pg.swift "docs/pdf/구현/대용량DB_로그인회원_목록.pdf" | head -2; find docs/pdf -name '._*' -exec rm -f {} + 2>/dev/null; head -3 <(sort -t$'\t' -k3 -nr $S/g30.txt)
