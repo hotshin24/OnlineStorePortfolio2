@@ -164,7 +164,7 @@ def main(out):
         n = f"구현결정_{pad}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
         open(os.path.join(out, n + '.html'), 'w', encoding='utf-8').write(
             f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>구현 결정 {no}. {il(ti)}</title>'
-            f'<style>{CSS}{EXTRA_CSS}</style></head><body>{body}</body></html>')
+            f'<style>{CSS}{EXTRA_CSS} code{{overflow-wrap:break-word;word-break:break-word}}</style></head><body>{body}</body></html>')
         print(n)
 
 
