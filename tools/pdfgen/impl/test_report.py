@@ -30,7 +30,7 @@ CLASSES = OrderedDict([
     ('알림', [('NotificationTest', '알림 발송과 법정 통지'), ('NotificationTemplateTest', '알림 문구 관리·발송 조회')]),
     ('관리자', [('AdminAuthTest', '관리자 로그인·권한·담당 창고'), ('AdminHttpTest', '실제 서버에서 쿠키·고객 IP'), ('AdminAccountTest', '관리자 계정 관리'), ('AdminRoleTest', '역할·권한 관리'),
              ('AdminQueryTest', '주문·회원·출고 조회와 열람 기록'), ('AdminMemberRequestTest', '고객 요청 대신 처리'), ('AdminPiiDownloadTest', '개인정보 다운로드'), ('AdminExportTest', '결제·출고 엑셀'),
-             ('AdminAuditTest', '감사 기록 조회'), ('AdminPiiBreachTest', '개인정보 유출 대응·파기 확인'),
+             ('AdminActionLogTest', '관리자 작업 로그에 넣지 않는 것'), ('AdminAuditTest', '감사 기록 조회'), ('AdminPiiBreachTest', '개인정보 유출 대응·파기 확인'),
              ('ShipCutoffTest', '출고 기한 임박과 당일 출고 마감')]),
     ('배치', [('BatchAdminTest', '자동 작업 수동 실행·재실행'), ('BatchJobSettingsTest', '자동 작업 중지·설정'), ('BatchOverdueTest', '돌 때가 지난 자동 작업 판정'), ('DailyCheckMonitorTest', '매일 검증과 작업 감시'), ('PurgeJobsTest', '보관 기한이 지난 기록 정리'),
             ('BatchSchedulingTest', '매일 검증을 따로 돌리는 스레드'), ('BatchProgressFailureTest', '진행을 적지 못했을 때'), ('SumChecksTest', '합계 검증을 나눠 읽는 법'), ('SumChecksDbTest', '돈과 재고의 합계 검증')]),
