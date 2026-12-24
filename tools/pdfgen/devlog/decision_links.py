@@ -30,7 +30,7 @@ RECORD_PDF = {'col': '01_회원/회원_컬럼검토_결정.pdf', 'prd': '02_상�
 AXIS = {'prdd': '상품', 'ordd': '주문', 'payd': '결제', 'inv': '재고', 'dlv': '배송'}   # 번호가 겹치는 축 결정은 앞에 도메인을 붙인다
 PRE = '차수|1차|전제|IM|AI|MY|DG|AD|BT|NT|CM|SY|ST|WC|CL|PM|DC|IC|NS|PYC|PC|OC|C'
 NUM = re.compile(rf'(?<![A-Za-z0-9-])({PRE})-(\d+)(?:~(?:\1-)?(\d+))?(?![\d-])')
-AXN = re.compile(r'(선행|회원|상품|주문|결제|배송|재고) ?(?:결정 ?)?(\d{1,2}(?:-\d{1,2})?)(?= [A-F]\b|번| \(|\)|$| 분류어)')
+AXN = re.compile(r'(선행|회원|상품|주문|결제|배송|재고) ?(?:결정 ?)?(\d{1,2}(?:-\d{1,2})?)(?= [A-F](?![A-Za-z])|번| \(|\)|$| 분류어)')
 WORD = re.compile(r'변경|바꾼|바꾸|바꿨|바꿈|바뀌|바뀐|보완|대신한|재확인|뒤집')
 
 
@@ -190,7 +190,7 @@ def main():
             if no in nums(a.replace('선행결정', '선행')):
                 add(b, '명명 기록의 관계 표')
         own = {'IC': '재고', 'DC': '배송'}.get(kind(no).strip(), kind(no).strip())   # 안내 상자의 "8-2 C"는 같은 도메인의 축 결정
-        add(re.sub(r'(?<![\w-])(\d{1,2}-\d{1,2})(?= [A-F]\b)', own + r' \1', d['notice']) if own in AXIS.values() else d['notice'], '첫 쪽 변경 안내')
+        add(re.sub(r'(?<![\w-])(\d{1,2}-\d{1,2})(?= [A-F](?![A-Za-z]))', own + r' \1', d['notice']) if own in AXIS.values() else d['notice'], '첫 쪽 변경 안내')
         if d['notice'].strip() and not known[no]:
             known[no]['번호 없음'] = '첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽)'
         add(d.get('axis', ''), '축별 문서의 변경 안내')

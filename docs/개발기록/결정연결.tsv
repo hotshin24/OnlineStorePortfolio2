@@ -1090,22 +1090,22 @@ DG-8	2026-12-06	결정 PDF	결정 번호	tools/pdfgen/dgrp/decision.txt	docs/pdf
 재고 3-6	2026-11-27	결정 PDF	보류 재고의 사유 기록	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_03-06_보류재고의사유기록.pdf	IC-52, IC-55, IC-54	첫 쪽 변경 안내	
 재고 3-7	2026-11-27	결정 PDF	B급 재고와 이월 재고	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_03-07_B급재고와이월재고.pdf			
 재고 3-8	2026-11-27	결정 PDF	수선 회수품	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_03-08_수선회수품.pdf	IC-46, IC-511, CL-30	첫 쪽 변경 안내	
-재고 4-2	2026-11-27	결정 PDF	확보 건별 테이블	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-02_확보건별테이블.pdf	IC-45	첫 쪽 변경 안내	
-재고 4-3	2026-11-27	결정 PDF	확보 행의 상태와 부분 처리	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-03_확보행의상태와부분처리.pdf	IC-176, IC-177, IC-180, IC-182, IC-186, IC-188	첫 쪽 변경 안내	
+재고 4-2	2026-11-27	결정 PDF	확보 건별 테이블	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-02_확보건별테이블.pdf	IC-45, 재고 4-10	첫 쪽 변경 안내	
+재고 4-3	2026-11-27	결정 PDF	확보 행의 상태와 부분 처리	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-03_확보행의상태와부분처리.pdf	IC-176, IC-177, IC-180, IC-182, IC-186, IC-188, 재고 6-2, 재고 5-9	첫 쪽 변경 안내	
 재고 4-5	2026-11-27	결정 PDF	예약을 할당으로 바꾸는 시점	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-05_예약을할당으로바꾸는시점.pdf			
 재고 4-7	2026-11-27	결정 PDF	출고 전 취소	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-07_출고전취소.pdf			
 재고 4-8	2026-11-27	결정 PDF	출고 때 실물이 모자랄 때	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-08_출고때실물이모자랄때.pdf	IC-177, IC-179, IC-181	첫 쪽 변경 안내	
 재고 4-9	2026-11-27	결정 PDF	선물 수락 때 옵션 변경	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-09_선물수락때옵션변경.pdf	IC-151	첫 쪽 변경 안내	
 재고 4-10	2026-11-27	결정 PDF	주문 없는 확보	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-10_주문없는확보.pdf			
-재고 4-12	2026-11-27	결정 PDF	여러 품목을 잠그는 순서	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-12_여러품목을잠그는순서.pdf	IC-45	첫 쪽 변경 안내	
+재고 4-12	2026-11-27	결정 PDF	여러 품목을 잠그는 순서	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_04-12_여러품목을잠그는순서.pdf	IC-45, 재고 5-6	첫 쪽 변경 안내	
 재고 5-1	2026-11-27	결정 PDF	안전 재고	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-01_안전재고.pdf			
 재고 5-3	2026-11-27	결정 PDF	품절 판정과 상품 목록 표시	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-03_품절판정과상품목록표시.pdf			
 재고 5-4	2026-11-27	결정 PDF	"n개 남음" 표시	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-04_n개남음표시.pdf			
 재고 5-5	2026-11-27	결정 PDF	재입고 알림 계기	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-05_재입고알림계기.pdf			
 재고 5-6	2026-11-27	결정 PDF	사은품 소진	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-06_사은품소진.pdf	IC-45, IC-383, IC-395, OC-139	첫 쪽 변경 안내	
-재고 5-9	2026-11-27	결정 PDF	입고 지연·부족 때 예약 판매 주문	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-09_입고지연부족때예약판매주문.pdf	IC-179, IC-293	첫 쪽 변경 안내	
+재고 5-9	2026-11-27	결정 PDF	입고 지연·부족 때 예약 판매 주문	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_05-09_입고지연부족때예약판매주문.pdf	IC-179, IC-293	첫 쪽 변경 안내	WC-247
 재고 6-1	2026-11-27	결정 PDF	입고 예정 수량을 어디에 둘지	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-01_입고예정수량을어디에둘지.pdf	IC-49, IC-434, IC-447	첫 쪽 변경 안내	WC-201
-재고 6-2	2026-11-27	결정 PDF	확보가 입고 예정에 걸리는 방식	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-02_확보가입고예정에걸리는방식.pdf	IC-8, IC-176	첫 쪽 변경 안내	
+재고 6-2	2026-11-27	결정 PDF	확보가 입고 예정에 걸리는 방식	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-02_확보가입고예정에걸리는방식.pdf	IC-8, IC-176, 재고 6-3	첫 쪽 변경 안내	
 재고 6-3	2026-11-27	결정 PDF	입고가 확정되는 흐름	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-03_입고가확정되는흐름.pdf	IC-154	첫 쪽 변경 안내	
 재고 6-4	2026-11-27	결정 PDF	입고 때 입고 대기 확보를 할당으로 옮기는 순서	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-04_입고때입고대기확보를할당으로옮기는순서.pdf			
 재고 6-5	2026-11-27	결정 PDF	원가(재고 금액)를 INV에 둘지	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_06-05_원가재고금액를INV에둘지.pdf			
@@ -1115,7 +1115,7 @@ DG-8	2026-12-06	결정 PDF	결정 번호	tools/pdfgen/dgrp/decision.txt	docs/pdf
 재고 7-4	2026-11-27	결정 PDF	불량 처분	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_07-04_불량처분.pdf	IC-97, IC-98	첫 쪽 변경 안내	
 재고 7-7	2026-11-27	결정 PDF	실사 조정의 사유와 승인	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_07-07_실사조정의사유와승인.pdf	IC-48, IC-110, IC-111, IC-113	첫 쪽 변경 안내	
 재고 7-8	2026-11-27	결정 PDF	사유별 회계 구분	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_07-08_사유별회계구분.pdf	IC-106	첫 쪽 변경 안내	
-재고 8-1	2026-11-27	결정 PDF	재고 스냅샷	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_08-01_재고스냅샷.pdf	IC-14, IC-24, IC-42, IC-47, IC-61, IC-78	첫 쪽 변경 안내	
+재고 8-1	2026-11-27	결정 PDF	재고 스냅샷	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_08-01_재고스냅샷.pdf	IC-14, IC-24, IC-42, IC-47, IC-61, IC-78, 재고 8-2	첫 쪽 변경 안내	
 재고 8-2	2026-11-27	결정 PDF	마감 뒤 수정	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_08-02_마감뒤수정.pdf	IC-15, IC-47, IC-260, IC-262, IC-263	첫 쪽 변경 안내	
 재고 8-3	2026-11-27	결정 PDF	현재고·원장·확보 내부 대사	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_08-03_현재고원장확보내부대사.pdf	IC-7, IC-12, IC-52, BT-59	첫 쪽 변경 안내	
 재고 8-6	2026-11-27	결정 PDF	원장·스냅샷 보존 기간과 파티션	tools/pdfgen/inv/decision.py	docs/pdf/결정/재고결정/재고결정_08-06_원장스냅샷보존기간과파티션.pdf	IC-46, IC-47, IC-291, IC-292, IC-400, IC-401, IC-404	첫 쪽 변경 안내	
@@ -2057,9 +2057,9 @@ ST-40	2026-12-13	결정 PDF	창고 작업 일 집계 통계	tools/pdfgen/stat/co
 ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-6 재확인)	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-41_1차물리명을한쪽으로맞추는방향216재확인.pdf			
 상품 1	2026-11-23	결정 PDF	상품 구조	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_01_상품구조.pdf			
 상품 2	2026-11-23	결정 PDF	상품 코드 체계	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_02_상품코드체계.pdf			
-상품 3	2026-11-23	결정 PDF	사이즈 체계	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_03_사이즈체계.pdf			
+상품 3	2026-11-23	결정 PDF	사이즈 체계	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_03_사이즈체계.pdf			PC-3, PC-14
 상품 4	2026-11-23	결정 PDF	카테고리 계층 구조	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_04_카테고리계층구조.pdf	PC-112	축별 문서의 변경 안내	
-상품 5	2026-11-23	결정 PDF	상품과 카테고리의 관계	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_05_상품과카테고리관계.pdf			
+상품 5	2026-11-23	결정 PDF	상품과 카테고리의 관계	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_05_상품과카테고리관계.pdf			PM-50
 상품 6	2026-11-24	결정 PDF	상품 속성	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_06_상품속성.pdf			
 상품 7	2026-11-24	결정 PDF	상품정보제공고시	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_07_상품정보제공고시.pdf			
 상품 8	2026-11-24	결정 PDF	가격 관리	tools/pdfgen/prd_decision/data1~3.py	docs/pdf/결정/상품결정/상품결정_08_가격관리.pdf	PC-60, PC-65, PC-16, PC-113	축별 문서의 변경 안내	
@@ -2126,7 +2126,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 주문 2-7	2026-11-24~25	결정 PDF	옵션 변경	tools/pdfgen/ord_decision/orig/02-07.md	docs/pdf/결정/주문결정/주문결정_02-07_옵션변경.pdf			
 주문 2-8	2026-11-24~25	결정 PDF	주문 뒤 장바구니 정리 시점	tools/pdfgen/ord_decision/orig/02-08.md	docs/pdf/결정/주문결정/주문결정_02-08_주문뒤장바구니정리시점.pdf			
 주문 2-9	2026-11-24~25	결정 PDF	바로 구매	tools/pdfgen/ord_decision/orig/02-09.md	docs/pdf/결정/주문결정/주문결정_02-09_바로구매.pdf			
-주문 3-1	2026-11-24~25	결정 PDF	주문 행을 만드는 시점	tools/pdfgen/ord_decision/orig/03-01.md	docs/pdf/결정/주문결정/주문결정_03-01_주문행을만드는시점.pdf			
+주문 3-1	2026-11-24~25	결정 PDF	주문 행을 만드는 시점	tools/pdfgen/ord_decision/orig/03-01.md	docs/pdf/결정/주문결정/주문결정_03-01_주문행을만드는시점.pdf			결제 3-3
 주문 3-2	2026-11-24~25	결정 PDF	주문번호 체계	tools/pdfgen/ord_decision/orig/03-02.md	docs/pdf/결정/주문결정/주문결정_03-02_주문번호체계.pdf			
 주문 3-3	2026-11-24~25	결정 PDF	중복 주문 방지	tools/pdfgen/ord_decision/orig/03-03.md	docs/pdf/결정/주문결정/주문결정_03-03_중복주문방지.pdf			
 주문 3-4	2026-11-24~25	결정 PDF	결제 기한과 결제 수단별 차이	tools/pdfgen/ord_decision/orig/03-04.md	docs/pdf/결정/주문결정/주문결정_03-04_결제기한과결제수단별차이.pdf			
@@ -2154,7 +2154,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 주문 6-1	2026-11-24~25	결정 PDF	금액 컬럼 구성	tools/pdfgen/ord_decision/orig/06-01.md	docs/pdf/결정/주문결정/주문결정_06-01_금액컬럼구성.pdf			
 주문 6-2	2026-11-24~25	결정 PDF	주문 금액 불변 원칙	tools/pdfgen/ord_decision/orig/06-02.md	docs/pdf/결정/주문결정/주문결정_06-02_주문금액불변원칙.pdf			
 주문 6-3	2026-11-24~25	결정 PDF	할인 기준가 (정가 / 판매가)	tools/pdfgen/ord_decision/orig/06-03.md	docs/pdf/결정/주문결정/주문결정_06-03_할인기준가정가판매가.pdf			
-주문 6-4	2026-11-24~25	결정 PDF	할인 배분 대상과 방식	tools/pdfgen/ord_decision/orig/06-04.md	docs/pdf/결정/주문결정/주문결정_06-04_할인배분대상과방식.pdf	OC-152, OC-153, OC-158, OC-154, OC-155, OC-156, OC-157, OC-159	첫 쪽 변경 안내	
+주문 6-4	2026-11-24~25	결정 PDF	할인 배분 대상과 방식	tools/pdfgen/ord_decision/orig/06-04.md	docs/pdf/결정/주문결정/주문결정_06-04_할인배분대상과방식.pdf	OC-152, OC-153, OC-158, OC-154, OC-155, OC-156, OC-157, OC-159	첫 쪽 변경 안내	결제 2-3
 주문 6-5	2026-11-24~25	결정 PDF	끝수 처리 단위	tools/pdfgen/ord_decision/orig/06-05.md	docs/pdf/결정/주문결정/주문결정_06-05_끝수처리단위.pdf			
 주문 6-6	2026-11-24~25	결정 PDF	배송비 위치	tools/pdfgen/ord_decision/orig/06-06.md	docs/pdf/결정/주문결정/주문결정_06-06_배송비위치.pdf			
 주문 6-7	2026-11-24~25	결정 PDF	과세·면세 금액 분리	tools/pdfgen/ord_decision/orig/06-07.md	docs/pdf/결정/주문결정/주문결정_06-07_과세면세금액분리.pdf			
@@ -2169,7 +2169,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 주문 7-6	2026-11-24~25	결정 PDF	주문 보류	tools/pdfgen/ord_decision/orig/07-06.md	docs/pdf/결정/주문결정/주문결정_07-06_주문보류.pdf			
 주문 7-7	2026-11-24~25	결정 PDF	주요 시각 컬럼	tools/pdfgen/ord_decision/orig/07-07.md	docs/pdf/결정/주문결정/주문결정_07-07_주요시각컬럼.pdf			
 주문 8-1	2026-11-24~25	결정 PDF	구매 수량 한도 검사	tools/pdfgen/ord_decision/orig/08-01.md	docs/pdf/결정/주문결정/주문결정_08-01_구매수량한도검사.pdf			
-주문 8-2	2026-11-24~25	결정 PDF	선착순 발매 동시성	tools/pdfgen/ord_decision/orig/08-02.md	docs/pdf/결정/주문결정/주문결정_08-02_선착순발매동시성.pdf			
+주문 8-2	2026-11-24~25	결정 PDF	선착순 발매 동시성	tools/pdfgen/ord_decision/orig/08-02.md	docs/pdf/결정/주문결정/주문결정_08-02_선착순발매동시성.pdf			재고 2-2
 주문 8-3	2026-11-24~25	결정 PDF	대량·재판매 의심 주문 탐지	tools/pdfgen/ord_decision/orig/08-03.md	docs/pdf/결정/주문결정/주문결정_08-03_대량재판매의심주문탐지.pdf	OC-227	첫 쪽 변경 안내	
 주문 8-4	2026-11-24~25	결정 PDF	공급 시기와 공급 지연·불가 통지	tools/pdfgen/ord_decision/orig/08-04.md	docs/pdf/결정/주문결정/주문결정_08-04_공급시기와공급지연불가통지.pdf			
 주문 9-1	2026-11-24~25	결정 PDF	결정 요약	tools/pdfgen/ord_decision/orig/09-01.md	docs/pdf/결정/주문결정/주문결정_09-01_비회원주문전본인인증결과기록.pdf			
@@ -2207,7 +2207,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 결제 3-2	2026-11-25	결정 PDF	결제 상태 이력	tools/pdfgen/pay_decision/orig/03-02.md	docs/pdf/결정/결제결정/결제결정_03-02_결제상태이력.pdf			
 결제 3-3	2026-11-25	결정 PDF	인증·승인 분리와 금액 검증	tools/pdfgen/pay_decision/orig/03-03.md	docs/pdf/결정/결제결정/결제결정_03-03_인증승인분리와금액검증.pdf			
 결제 3-4	2026-11-25	결정 PDF	중복 요청 방지	tools/pdfgen/pay_decision/orig/03-04.md	docs/pdf/결정/결제결정/결제결정_03-04_중복요청방지.pdf			
-결제 3-5	2026-11-25	결정 PDF	결과 수신 경로와 웹훅 순서 역전	tools/pdfgen/pay_decision/orig/03-05.md	docs/pdf/결정/결제결정/결제결정_03-05_결과수신경로와웹훅순서역전.pdf			
+결제 3-5	2026-11-25	결정 PDF	결과 수신 경로와 웹훅 순서 역전	tools/pdfgen/pay_decision/orig/03-05.md	docs/pdf/결정/결제결정/결제결정_03-05_결과수신경로와웹훅순서역전.pdf			DC-174
 결제 3-6	2026-11-25	결정 PDF	트랜잭션 경계와 잠금 순서	tools/pdfgen/pay_decision/orig/03-06.md	docs/pdf/결정/결제결정/결제결정_03-06_트랜잭션경계와잠금순서.pdf			
 결제 3-7	2026-11-25	결정 PDF	결과 불명 처리	tools/pdfgen/pay_decision/orig/03-07.md	docs/pdf/결정/결제결정/결제결정_03-07_결과불명처리.pdf			
 결제 3-8	2026-11-25	결정 PDF	만료·실패 뒤에 승인이 확인된 경우	tools/pdfgen/pay_decision/orig/03-08.md	docs/pdf/결정/결제결정/결제결정_03-08_만료실패뒤에승인이확인된경우.pdf			
@@ -2238,7 +2238,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 결제 7-1	2026-11-25	결정 PDF	PG 연동 로그	tools/pdfgen/pay_decision/orig/07-01.md	docs/pdf/결정/결제결정/결제결정_07-01_PG연동로그.pdf			
 결제 7-2	2026-11-25	결정 PDF	웹훅 수신 기록과 처리	tools/pdfgen/pay_decision/orig/07-02.md	docs/pdf/결정/결제결정/결제결정_07-02_웹훅수신기록과처리.pdf			
 결제 7-3	2026-11-25	결정 PDF	PG 거래 대사와 불일치 유형	tools/pdfgen/pay_decision/orig/07-03.md	docs/pdf/결정/결제결정/결제결정_07-03_PG거래대사와불일치유형.pdf			
-결제 7-4	2026-11-25	결정 PDF	적립금·예치금 대사	tools/pdfgen/pay_decision/orig/07-04.md	docs/pdf/결정/결제결정/결제결정_07-04_적립금예치금대사.pdf			
+결제 7-4	2026-11-25	결정 PDF	적립금·예치금 대사	tools/pdfgen/pay_decision/orig/07-04.md	docs/pdf/결정/결제결정/결제결정_07-04_적립금예치금대사.pdf			WC-37
 결제 7-5	2026-11-25	결정 PDF	결정 요약	tools/pdfgen/pay_decision/orig/07-05.md	docs/pdf/결정/결제결정/결제결정_07-05_PG장애대응과전환기록.pdf	PYC-114, PYC-115, PYC-116, PYC-117, PYC-118, PYC-119, PYC-120, PYC-121	첫 쪽 변경 안내	
 결제 7-6	2026-11-25	결정 PDF	결제 감시 지표	tools/pdfgen/pay_decision/orig/07-06.md	docs/pdf/결정/결제결정/결제결정_07-06_결제감시지표.pdf			
 결제 8-1	2026-11-25	결정 PDF	카드 정보 저장 범위	tools/pdfgen/pay_decision/orig/08-01.md	docs/pdf/결정/결제결정/결제결정_08-01_카드정보저장범위.pdf			
@@ -2255,7 +2255,7 @@ ST-41	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-
 결제 10-1	2026-11-25	결정 PDF	카드사·간편결제사 즉시 할인	tools/pdfgen/pay_decision/orig/10-01.md	docs/pdf/결정/결제결정/결제결정_10-01_카드사간편결제사즉시할인.pdf	PYC-11, PYC-15	첫 쪽 변경 안내	
 결제 10-2	2026-11-25	결정 PDF	결정 요약	tools/pdfgen/pay_decision/orig/10-02.md	docs/pdf/결정/결제결정/결제결정_10-02_할부와무이자할부기록.pdf			
 결제 10-3	2026-11-25	결정 PDF	간편결제사 외부 적립 혜택	tools/pdfgen/pay_decision/orig/10-03.md	docs/pdf/결정/결제결정/결제결정_10-03_간편결제사외부적립혜택.pdf			
-결제 10-4	2026-11-25	결정 PDF	우리 부담 결제 수단 할인	tools/pdfgen/pay_decision/orig/10-04.md	docs/pdf/결정/결제결정/결제결정_10-04_우리부담결제수단할인.pdf			
+결제 10-4	2026-11-25	결정 PDF	우리 부담 결제 수단 할인	tools/pdfgen/pay_decision/orig/10-04.md	docs/pdf/결정/결제결정/결제결정_10-04_우리부담결제수단할인.pdf			OC-158
 결제 11-1	2026-11-25	결정 PDF	결제 테이블의 파티션과 행 삭제	tools/pdfgen/pay_decision/orig/11-01.md	docs/pdf/결정/결제결정/결제결정_11-01_결제테이블의파티션과행삭제.pdf			
 결제 11-2	2026-11-25	결정 PDF	로그·대사 테이블의 보관 기간과 인덱스	tools/pdfgen/pay_decision/orig/11-02.md	docs/pdf/결정/결제결정/결제결정_11-02_로그대사테이블의보관기간과인덱스.pdf			
 결제 11-3	2026-11-25	결정 PDF	시퀀스 CACHE와 고빈도 테이블	tools/pdfgen/pay_decision/orig/11-03.md	docs/pdf/결정/결제결정/결제결정_11-03_시퀀스CACHE와고빈도테이블.pdf			
@@ -4471,12 +4471,12 @@ NS-116	2026-12-24	원문이 처음 올라간 날	허용 약어에 `AI` 추가	to
 선행 3	2026-11-21	선행 결정 확정일(CLAUDE.md)	네이밍규칙	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_03_네이밍규칙.pdf	NS-9, NS-10, NS-11, NS-12, NS-13, NS-14, NS-15, NS-16, NS-24, NS-19, NS-25, NS-27, NS-115, C-1, C-70, C-76, C-75, C-80, DG-1, DG-2, DG-3, DG-4, DG-5, DG-6, DG-7, DG-8, CM-3, 전제-1, MY-1, MY-2, MY-3, MY-4, MY-5, MY-6, MY-7, MY-8, MY-9, MY-10, MY-11, MY-12, MY-13, MY-14	명명 기록의 관계 표, 첫 쪽 변경 안내	OC-181
 선행 4	2026-11-21	선행 결정 확정일(CLAUDE.md)	논리삭제방식	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_04_논리삭제방식.pdf	MY-7	첫 쪽 변경 안내	재고 8-2
 선행 5	2026-11-21	선행 결정 확정일(CLAUDE.md)	개인정보암호화해시	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_05_개인정보암호화해시.pdf	전제-1, MY-1, MY-2, MY-3, MY-4, MY-5, MY-6, MY-7, MY-8, MY-9, MY-10, MY-11, MY-12, MY-13, MY-14, C-72, C-73, C-1, C-25, C-39, C-63, C-49, C-70	첫 쪽 변경 안내	
-선행 6	2026-11-21	선행 결정 확정일(CLAUDE.md)	범용테이블채택	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_06_범용테이블채택.pdf	C-193, C-194, C-195, C-196, C-197, SY-1, SY-2, SY-3, SY-4, SY-5, SY-6, SY-7, SY-8, SY-9, SY-10, SY-11, SY-12, SY-13, SY-14, SY-15, SY-16, SY-17, SY-18, SY-19, SY-20, SY-21, SY-22, SY-23, SY-24, SY-25, SY-26, SY-27, SY-28	첫 쪽 변경 안내	재고 2-1, SY-55, 주문 5-5, 주문 6-2, 주문 7-6, 결제 7-1, PC-213
+선행 6	2026-11-21	선행 결정 확정일(CLAUDE.md)	범용테이블채택	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_06_범용테이블채택.pdf	C-193, C-194, C-195, C-196, C-197, SY-1, SY-2, SY-3, SY-4, SY-5, SY-6, SY-7, SY-8, SY-9, SY-10, SY-11, SY-12, SY-13, SY-14, SY-15, SY-16, SY-17, SY-18, SY-19, SY-20, SY-21, SY-22, SY-23, SY-24, SY-25, SY-26, SY-27, SY-28	첫 쪽 변경 안내	재고 2-1, SY-55, 주문 5-5, 주문 6-2, 주문 7-6, 결제 7-1, PC-213, OC-339
 선행 7	2026-11-21	선행 결정 확정일(CLAUDE.md)	개인정보보유공통컬럼	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_07_개인정보보유공통컬럼.pdf			AD-7
 선행 8	2026-11-21	선행 결정 확정일(CLAUDE.md)	행위자컬럼형식	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_08_행위자컬럼형식.pdf	NS-93, 전제-1, MY-1, MY-2, MY-3, MY-4, MY-5, MY-6, MY-7, MY-8, MY-9, MY-10, MY-11, MY-12, MY-13, MY-14	명명 기록의 관계 표, 첫 쪽 변경 안내	
 선행 9	2026-11-21	선행 결정 확정일(CLAUDE.md)	Redis사용여부	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_09_Redis사용여부.pdf	SY-24, MY-12, MY-7	첫 쪽 변경 안내	
 선행 10	2026-11-21	선행 결정 확정일(CLAUDE.md)	앱운영	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_10_앱운영.pdf			
-선행 11	2026-11-21	선행 결정 확정일(CLAUDE.md)	배치방식	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_11_배치방식.pdf	전제-1, MY-1, MY-2, MY-3, MY-4, MY-5, MY-6, MY-7, MY-8, MY-9, MY-10, MY-11, MY-12, MY-13, MY-14	첫 쪽 변경 안내	상품 32
+선행 11	2026-11-21	선행 결정 확정일(CLAUDE.md)	배치방식	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_11_배치방식.pdf	전제-1, MY-1, MY-2, MY-3, MY-4, MY-5, MY-6, MY-7, MY-8, MY-9, MY-10, MY-11, MY-12, MY-13, MY-14	첫 쪽 변경 안내	ST-7, 상품 32
 선행 12	2026-11-21	선행 결정 확정일(CLAUDE.md)	외부분석도구	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_12_외부분석도구.pdf	SY-23, SY-31, C-20, C-21	첫 쪽 변경 안내	AI-19, AI-27
 선행 13	2026-11-21	선행 결정 확정일(CLAUDE.md)	외부업체	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_13_외부업체.pdf	NT-1, NT-2, NT-3, NT-4, NT-5, NT-6, NT-7, NT-8, NT-9, NT-10, NT-11, NT-12, NT-13, NT-14, NT-15, NT-16, NT-17, NT-18, NT-19, NT-20, NT-21, NT-22, NT-23, NT-24, NT-25, NT-26, NT-27, NT-28, MY-7	첫 쪽 변경 안내	DC-132
 선행 14	2026-11-21	선행 결정 확정일(CLAUDE.md)	비회원주문	원본 없음 (PDF만, 변경 안내는 tools/pdfgen/decision_change/chg.py)	docs/pdf/결정/선행결정/선행결정_14_비회원주문.pdf	OC-83, C-1, C-84, C-85	첫 쪽 변경 안내	
