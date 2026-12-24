@@ -76,7 +76,7 @@ export function replacedBy(o: ChoiceOption, now: Condition[]): string | null {
 
 // ---- 비교: 고객이 고른 상품을 상품 상세 API로 지금 다시 읽는다. 서버에 없는 값은 "Not provided"로 두고 채우지 않는다
 export const NOT_PROVIDED = "Not provided";
-export type CompareTable = { heads: { styleNo: string; name: string; colorCd?: string; gone: boolean }[]; rows: { label: string; cells: string[] }[]; note: string | null };
+export type CompareTable = { heads: { styleNo: string; name: string; colorCd?: string; gone: boolean }[]; rows: { label: string; cells: string[] }[]; /** 실측은 모두에게 있는 한 사이즈로만 견준다 */ size: string | null; measures: { label: string; cells: string[] }[]; note: string | null };
 
 function json(v: unknown): Row | null {
   try {
@@ -131,8 +131,9 @@ export function compareTable(picks: { styleNo: string; name: string; colorCd?: s
         const m = (json(d.itemNotice) ?? {})["소재"] ?? (json(d.itemNoticeJson) ?? {})["소재"];
         return typeof m === "string" ? m : null;
       }),
-      ...parts.map((part) => row(`${part} (size ${size})`, (_, i) => (sizes[i].get(size!)?.has(part) ? `${sizes[i].get(size!)!.get(part)} cm` : null))),
     ],
+    size: size ?? null,
+    measures: parts.map((part) => row(part, (_, i) => (sizes[i].get(size!)?.has(part) ? `${sizes[i].get(size!)!.get(part)} cm` : null))),
     note: size ? null : "We don't have measurements in a shared size for these items.",
   };
 }

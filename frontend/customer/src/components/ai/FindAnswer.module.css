@@ -161,9 +161,24 @@
   composes: table from "../ui/Table.module.css";
 }
 
+/* 둘이면 390px에도 한눈에, 셋부터는 옆으로 민다 */
+.compareTable {
+  table-layout: fixed;
+}
+
 .compareTable th,
 .compareTable td {
-  min-width: 120px;
+  padding: var(--sp10) var(--sp05);
+}
+
+.compareWide {
+  composes: table from "../ui/Table.module.css";
+}
+
+.compareWide th,
+.compareWide td {
+  min-width: 110px;
+  padding: var(--sp10) var(--sp05);
 }
 
 .choices {

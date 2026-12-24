@@ -174,7 +174,8 @@ test("비교: 고객이 고른 상품만, 상품 상세의 값으로. 없는 값
   await expect(t).toBeFocused();
   const rows = async () => Object.fromEntries((await t.locator("tbody tr").evaluateAll((l) => l.map((r) => [...r.children].map((c) => c.textContent ?? "")))).map(([k, ...v]) => [k, v]));
   expect(await t.locator("thead th").allTextContents()).toEqual(["Coat 1", "Coat 3"]);
-  expect(await rows()).toEqual({ Colour: ["Navy", "Navy"], Price: ["₩777,001", "₩777,003"], "Sizes in stock": ["M", "M"], Material: ["Shell: wool 10%", "Not provided"], "Chest (size M)": ["51 cm", "53 cm"], "Length (size M)": ["100 cm", "Not provided"] });
+  expect(await rows()).toEqual({ Colour: ["Navy", "Navy"], Price: ["₩777,001", "₩777,003"], "Sizes in stock": ["M", "M"], Material: ["Shell: wool 10%", "Not provided"], "Measurements, size M": [], Chest: ["51 cm", "53 cm"], Length: ["100 cm", "Not provided"] });
+  expect(await t.evaluate((e) => e.scrollWidth - e.clientWidth), "두 상품은 밀지 않고 보임").toBeLessThanOrEqual(0);
   expect(asked.sort()).toEqual(["1", "3"]);
   await art.getByRole("checkbox", { name: "Compare Coat 4" }).check();
   await art.getByRole("button", { name: "Compare 3 items" }).click();

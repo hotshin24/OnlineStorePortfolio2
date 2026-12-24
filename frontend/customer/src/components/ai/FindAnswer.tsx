@@ -233,7 +233,7 @@ function Results({ found, fresh }: { found: Found; fresh: string | null }) {
       )}
       {table && (
         <div ref={tableRef} tabIndex={-1} className={styles.compareWrap} role="region" aria-label="Comparison">
-          <table className={styles.compareTable}>
+          <table className={table.heads.length > 2 ? styles.compareWide : styles.compareTable}>
             <caption>From the product pages, checked just now</caption>
             <thead>
               <tr>
@@ -247,19 +247,37 @@ function Results({ found, fresh }: { found: Found; fresh: string | null }) {
             </thead>
             <tbody>
               {table.rows.map((r) => (
-                <tr key={r.label}>
-                  <th scope="row">{r.label}</th>
-                  {r.cells.map((c, i) => (
-                    <td key={table.heads[i].styleNo}>{c}</td>
-                  ))}
-                </tr>
+                <CompareRow key={r.label} {...r} />
               ))}
             </tbody>
+            {table.size && (
+              <tbody>
+                <tr>
+                  <th scope="rowgroup" colSpan={table.heads.length + 1}>
+                    Measurements, size {table.size}
+                  </th>
+                </tr>
+                {table.measures.map((r) => (
+                  <CompareRow key={r.label} {...r} />
+                ))}
+              </tbody>
+            )}
           </table>
           {table.note && <p className={styles.small}>{table.note}</p>}
         </div>
       )}
     </>
+  );
+}
+
+function CompareRow({ label, cells }: { label: string; cells: string[] }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      {cells.map((c, i) => (
+        <td key={i}>{c}</td>
+      ))}
+    </tr>
   );
 }
 

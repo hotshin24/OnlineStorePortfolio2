@@ -99,12 +99,12 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER"))
       const cell = (label: RegExp) => table.locator("tbody tr").filter({ has: page.getByRole("rowheader", { name: label }) }).first().locator("td").nth(i);
       await expect(cell(/^Price/)).toContainText(`₩${Number(won).toLocaleString("en-US")}`);
       if (material !== "-") await expect(cell(/^Material/)).toHaveText(material);
-      const label = await table.getByRole("rowheader", { name: /\(size/ }).first().textContent();
-      const [, part, size] = /^(\w+) \(size (\w+)\)$/.exec(label!)!;
+      const size = /size (\w+)$/.exec((await table.locator("th[scope=rowgroup]").textContent())!)![1];
+      const part = (await table.locator("tbody").nth(1).locator("th[scope=row]").first().textContent())!;
       const code = { Length: "TOTAL_LENGTH", Shoulder: "SHOULDER_WIDTH", Chest: "CHEST_WIDTH", Sleeve: "SLEEVE_LENGTH" }[part];
       expect(code, part).toBeTruthy();
       const [[cm]] = sql(`SELECT JSON_EXTRACT(t.SIZE_MEASUREMENT_JSON, '$."${size}"."${code}"') FROM PRD_STYLE_CONTENT t JOIN PRD_STYLE s USING (STYLE_ID) WHERE s.STYLE_NO = '${no}'`);
-      await expect(cell(new RegExp(`^${part} `))).toHaveText(`${Number(cm)} cm`);
+      await expect(cell(new RegExp(`^${part}$`))).toHaveText(`${Number(cm)} cm`);
     }
     expect(await d.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   });
