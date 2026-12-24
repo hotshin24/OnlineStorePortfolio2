@@ -10,7 +10,8 @@ import decision as D
 from decision import CSS, EXTRA_CSS, il, md
 
 DAY = '2026-12-21'
-DAYS = {f'AI-{n}': '2026-12-22' for n in range(20, 200)}  # AI-19는 12-21 질문·12-22 답이라 질문 날짜
+DAYS = {f'AI-{n}': '2026-12-22' for n in range(20, 75)}  # AI-19는 12-21 질문·12-22 답이라 질문 날짜
+DAYS.update({f'AI-{n}': '2026-12-24' for n in [*range(75, 200), '83-1', '83-2', '83-3', '83-4']})  # 집중 개발 결정
 CHANGED = {}
 
 
@@ -88,7 +89,7 @@ def main(out):
         body = (f'<h1>AI 결정 {no}. {il(ti)}</h1><div class="meta">{meta}</div>'
                 '<div class="box">질문, 설명·예시, 선택지, 추천 이유는 당시 대화 원문 그대로이고(원문 tools/pdfgen/ai/orig/), 반영은 답을 받은 뒤 정리한 내용이다. '
                 '굵은 기호가 추천안, 파란 행이 고른 안이다. 표의 칸 안 줄바꿈은 한 줄로 옮겼다. '
-                '테이블·컬럼은 아직 정하지 않았다(사용자 승인 전).</div>'
+                '테이블·컬럼은 따로 승인받는다.</div>'
                 + (f'<div class="box" style="border:2px solid #c00;color:#900"><b>변경 안내</b><br>{il(CHANGED[no])}</div>' if no in CHANGED else '') + one(c))
         pad = re.sub(r'-(\d)$', r'-0\1', no)
         n = f"AI결정_{pad}_{re.sub(r'[^0-9A-Za-z가-힣]', '', ti)}"
