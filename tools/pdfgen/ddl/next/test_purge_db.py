@@ -32,16 +32,21 @@ try:
         say(f'주문 {i} 하나만: {o.strip()}', not e and o.strip() in ('DELETED', 'REFERENCED'), (o, e))
     for nm, x in (('번호 순', ids), ('거꾸로', ids[::-1])):
         o, e = sweep(m, x); say(f'{nm}으로 모두 지움', not e and o == ['남은 주문 0'], (o, e))
+    # 다른 주문의 회수 상품이 주문 1의 회수 상품을 가리키면 주문 1은 건너뛰어야 한다. 테스트 데이터에는 이런 행이 없어 여기서 만든다
+    CROSSED = "UPDATE DLV_PICKUP_REQUEST SET ORDER_ID = 2 WHERE PICKUP_REQUEST_ID = 2; UPDATE DLV_PICKUP_REQUEST_ITEM SET ORIGIN_PICKUP_REQUEST_ITEM_ID = 1 WHERE PICKUP_REQUEST_ITEM_ID = 2;"
+    def crossed():
+        o, e = m.run('SET NAMES utf8mb4;' + TMP + 'START TRANSACTION;' + CLEAN + CROSSED + 'CALL ORD_TEN_YEAR_PURGE_ONE(1, @r, @n); SELECT @r; ROLLBACK;'); return o.strip(), e
+    r = crossed(); say('다른 주문의 회수가 가리키면 주문 1을 건너뜀', r == ('REFERENCED', []), r)
     for i, st in enumerate(P.STEPS):
         e0 = install(m, P.STEPS[:i] + P.STEPS[i + 1:]); r = [sweep(m, x, False) for x in (ids, ids[::-1])]
-        say(f'단계 "{st[0]}"를 빼면 탈이 남', not e0 and any(e or len(o) > 1 for o, e in r), (e0, r))
+        say(f'단계 "{st[0]}"를 빼면 탈이 남', not e0 and (any(e or len(o) > 1 for o, e in r) or crossed() != ('REFERENCED', [])), (e0, r))
     install(m, P.STEPS)
     # V52: 합친 접수의 개인정보, 취소된 회수 요청
     N = [0]
     def job(cd):
-        N[0] += 1; o0 = m.run(f"SELECT MIN(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.BATCH_JOB_CD = '{cd}' AND r.CREATED_AT > NOW(6) - INTERVAL 1 HOUR;")[0].strip()
+        N[0] += 1; o0 = m.run(f"SELECT MIN(r.BATCH_RUN_ID) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = '{cd}' AND r.CREATED_AT > NOW(6) - INTERVAL 1 HOUR;")[0].strip()
         o, e = m.run(f"SET NAMES utf8mb4; CALL {cd}_RUN(" + ("'SCHEDULED', NULL, CURDATE(), NULL" if o0 in ('', 'NULL') else f"'RERUN', 7, CURDATE(), {o0}") + ');')
-        r = m.run(f"SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.BATCH_JOB_CD = '{cd}' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
+        r = m.run(f"SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = '{cd}' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
         return r, e
     due = lambda i: f"UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 DAY, PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE ORDER_ID = {i};"
     _o, e = m.run('UPDATE DLV_PICKUP_REQUEST SET ORDER_ID = 2, CURRENT_PICKUP_ID = 1 WHERE PICKUP_REQUEST_ID = 2;' + due(1)); say('합친 접수 준비', not e, e)
