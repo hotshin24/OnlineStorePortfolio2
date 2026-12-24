@@ -68,14 +68,14 @@ def run_one(t, o, bad, c):
     if not t: same('없는 번호의 줄', 0, len(o['rows']), bad); same('없는 번호의 요약', {}, o['summary'], bad); return bad.append('없다는 안내가 없음') if '없' not in str(o['conditions'].get('note')) else None
     r = t[0]; s = o['summary']
     for k in ('runId', 'jobCd', 'jobNm', 'status', 'targetCnt', 'failedCnt'): same(k, v(r[k]), v(s.get(k)), bad)
-    js = (json.loads(r['js']) or {}) if r['js'] else {}; checks = js.get('checks') or []; g = guides()
+    js = (json.loads(r['js']) or {}) if r['js'] else {}; checks = [x for x in js.get('checks') or [] if x.get('status') != 'UNVERIFIED']; g = guides()   # 보지 못한 규칙은 돌지 않은 것으로 센다 (s3-batch-status). status가 없는 실행은 전과 같다
     # 재고 대사의 차이와 새 감시 신호도 위반 줄이다 (STB-58, IM-1091). 12-24 17:20의 17/17은 이것을 보지 않았다
     recons = js.get('recons') or []; done = [x for x in recons if 'failed' not in x and 'skipped' not in x]; diff, new = sum(x['differences'] for x in done), sum(x['new'] for x in done)
     checks = checks + [dict(rule=x['type'], violations=x['differences'], extra=1) for x in done] + [dict(rule=x['type'], violations=x.get('new') or 0, extra=1) for x in js.get('signals') or []]
     same('검사한 규칙 수', len([x for x in checks if 'extra' not in x]), s.get('checkedRuleCnt'), bad)
     want = [dict(ruleCd=x['rule'], count=x['violations'], meaning=g.get(x['rule'], ('설명이 준비되지 않았습니다', None))[0], screen=g.get(x['rule'], (None, None))[1]) for x in checks if x['violations']]
     same('위반 규칙', rowset(want, ('ruleCd', 'count', 'meaning')), rowset(o['rows'], ('ruleCd', 'count', 'meaning')), bad); same('위반 규칙 수', len(want), o['totalCnt'], bad)
-    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - {x['rule'] for x in checks if 'extra' not in x}; same('돌지 않은 규칙을 밝히는지', bool(lost), bool(re.search(r'규칙 \d+개 가운데 \d+개는 이 실행에서 돌지 않았다', note)), bad)
+    note = str(o['conditions'].get('note') or ''); J = jobrules(); lost = J.get(r['jobCd'], set()) - {x['rule'] for x in checks if 'extra' not in x}; said = re.search(r'규칙 (\d+)개 가운데 (\d+)개는 이 실행에서 (?:돌지 않았다|확인하지 못했다)', note); same('돌지 않은 규칙 수를 밝히는지', (len(J.get(r['jobCd'], ())), len(lost)) if lost else None, tuple(map(int, said.groups())) if said else None, bad)
     if done and f'재고 대사 {len(done)}종을 비교해 차이 {diff}건, 그 가운데 새로 찾은 것 {new}건' not in note: bad.append(f'재고 대사 {len(done)}종, 차이 {diff}건, 새 {new}건이 안내에 없음: {note[:120]}')
     for x in want:
         if x['ruleCd'] not in g: bad.append('규칙 설명표에 없음 ' + x['ruleCd'])
@@ -174,6 +174,9 @@ def test():
     T('FAIL', '19-run-1', [r], '위반 규칙', summary=dict(s), totalCnt=0); T('FAIL', '19-run-1', [dict(r, errorSummary='주문 20261224-ABC234 실패')], '번호나', summary=dict(s, errorSummary='주문 20261224-ABC234 실패'), rows=[x], totalCnt=1)
     q = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0},{"rule":"STOCK_LOCATION","violations":0}],"recons":[{"type":"INTERNAL_X","compared":9,"differences":1,"new":1},{"type":"INTERNAL_Y","skipped":"x"}]}'); y = dict(ruleCd='INTERNAL_X', count=1, meaning='대사 뜻'); ok = dict(note='재고 대사 1종을 비교해 차이 1건, 그 가운데 새로 찾은 것 1건.')
     T('PASS', '19-run-1', [q], summary=s, rows=[y], totalCnt=1, conditions=ok); T('FAIL', '19-run-1', [q], '위반 규칙', summary=s, conditions=ok); T('FAIL', '19-run-1', [q], '안내에 없음', summary=s, rows=[y], totalCnt=1)
+    u = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0,"status":"PASSED"},{"rule":"STOCK_LOCATION","status":"UNVERIFIED"}]}'); s1 = dict(s, checkedRuleCnt=1)
+    for w in ('돌지 않았다', '확인하지 못했다'): T('PASS', '19-run-1', [u], summary=s1, conditions=dict(note=f'규칙 2개 가운데 1개는 이 실행에서 {w}. 통과한 것이 아니다.'))
+    T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1, conditions=dict(note='규칙 2개 가운데 2개는 이 실행에서 확인하지 못했다.')); T('FAIL', '19-run-1', [u], '돌지 않은', summary=s1)
     h = dict(r, js='{"checks":[{"rule":"STOCK_ROW_MISSING","violations":0}]}'); T('FAIL', '19-run-1', [h], '돌지 않은', summary=dict(s, checkedRuleCnt=1)); T('FAIL', '19-run-1', [r], '돌지 않은', summary=s, rows=[x], totalCnt=1, conditions=dict(note='규칙 2개 가운데 1개는 이 실행에서 돌지 않았다. 통과한 것이 아니다.'))
     T('PASS', '19-run-99999999', [], conditions=dict(note='기록이 없다')); T('FAIL', '19-run-99999999', [], '안내'); T('PASS', '19-no-perm', None, denial='PERMISSION'); T('FAIL', '19-no-perm', None, '거절 까닭'); T('FAIL', '19-no-perm', None, '자료가', denial='PERMISSION', totalCnt=3)
     T('PASS', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='이천 출고 센터', orderableQty=5)]); T('FAIL', '4-stock-ich', [dict(n='2', orderableQty='5', reservedQty='0', allocatedQty='1')], '담당 밖', summary=dict(orderableQty=5, reservedQty=0, allocatedQty=1), totalCnt=2, rows=[dict(warehouse='부산 보관 센터')])
