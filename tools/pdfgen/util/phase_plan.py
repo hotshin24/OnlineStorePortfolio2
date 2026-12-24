@@ -106,9 +106,15 @@ NOTE = ('나머지는 차수 계획표(`tools/pdfgen/util/phase_plan.py`, 차수
         '3차(마케팅·고객 응대), 4차(공급망·정산)다')
 NOTE_HTML = NOTE.replace('`tools/pdfgen/util/phase_plan.py`', '<code>tools/pdfgen/util/phase_plan.py</code>')  # il()을 거치지 않는 HTML 문장용
 POLICY_NOTE = ('1차가 아닌 항은 차수 계획표(차수-1~차수-11, 2026-12-13)에 따라 파란 글자가 2차(쇼핑몰 완성), '
-               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B).')
+               '갈색 글자가 3차(마케팅·고객 응대), 보라 글자가 4차(공급망·정산)다 (차수-9 B). 이 항들은 설계이고, 아직 만들지 않은 기능이다.')
 
 
 def tphase(table, first):
     """도메인 렌더러의 테이블 차수: first(도메인 PHASE)가 1차면 '1차', 아니면 계획표 (차수-1 B)."""
     return '1차' if str(first.get(table, '')).startswith('1차') else PLAN[table]
+
+
+def name_note(table):
+    """ERD 상자의 이름 표시 (2026-12-25): 1차 테이블 이름은 공통 명명 정책(NS-1~NS-116)으로 확정해 DB에 만들었고, 2~4차는 아직 후보다."""
+    if table not in PLAN: return ''
+    return f', {PLAN[table]}' + ('' if table.startswith('MBR_') else ', 이름 후보')  # 회원은 2차 이후 테이블 이름도 설계 때 확정했다

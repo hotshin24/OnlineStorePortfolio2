@@ -12,6 +12,7 @@
 -- 남은 한계: 실행 번호가 차례로 커지고 관리자 실행은 시각이 그대로라, 앞뒤 관리자 실행으로 고객 실행의 시간대를 좁힐 수 있다. 그래서 "익명"이 아니라 "회원과의 연결을 끊은 기록"이다. 익명 값 WITHDRAWN만 보고 탈퇴 회원으로 읽지 않는다.
 --   실행 식별 번호(AI_RUN_ID)는 바꿀 수 없고 앱의 오류 로그에 시각과 함께 남는다. 그래서 운영 배포 때 AI 실행 로그는 30일 이하로 따로 보관해야 한다. 지금은 로그 보관 설정이 없다(콘솔로만 나감).
 --   앱이 켜진 직후 업체 지출 한도 오류를 찾는 조회는 전체 기간의 종료 일시를 본다. 30일 넘게 풀지 않은 차단은 같은 날 안에서 해제 일시와 앞뒤가 바뀔 수 있다.
+-- 이미 날짜만 남긴 행인지는 일시 <> DATE(일시)로 본다. TIME(일시) <> '00:00:00'은 글자로 비교되어 00:00:00.000000도 다르다고 나온다(밤마다 다시 정리하던 결함, 2026-12-25 시험에서 찾음).
 -- 되돌릴 수 없다(지운 값은 백업과 binlog의 보관 30일이 지나야 완전히 없어짐).
 
 SET NAMES utf8mb4;
@@ -80,7 +81,7 @@ BEGIN
           SELECT r.AI_RUN_ID FROM SYS_AI_RUN r
            WHERE r.PII_RETENTION_END_DT < v_today AND r.AI_RUN_ID > v_last
              AND (r.PII_PURGED_AT IS NULL
-                OR (r.AI_USER_TYPE_CD = 'MEMBER' AND r.ENDED_AT IS NOT NULL AND (r.MEMBER_ID IS NOT NULL OR r.TARGET_ROW_ID IS NOT NULL OR TIME(r.ACCEPTED_AT) <> '00:00:00'))
+                OR (r.AI_USER_TYPE_CD = 'MEMBER' AND r.ENDED_AT IS NOT NULL AND (r.MEMBER_ID IS NOT NULL OR r.TARGET_ROW_ID IS NOT NULL OR r.ACCEPTED_AT <> DATE(r.ACCEPTED_AT)))
                 OR EXISTS (SELECT 1 FROM SYS_AI_TOOL_CALL x WHERE x.AI_RUN_ID = r.AI_RUN_ID AND (x.EVIDENCE_JSON IS NOT NULL OR JSON_LENGTH(x.PARAMETER_JSON) > 0)))
            ORDER BY r.AI_RUN_ID LIMIT 500;
         SELECT COUNT(*), COALESCE(MAX(ID), v_last) INTO v_n, v_last FROM TMP_AI_ROOT;
@@ -132,7 +133,7 @@ BEGIN
       INSERT INTO TMP_AI_ROOT
         SELECT c.AI_CONVERSATION_ID FROM SYS_AI_CONVERSATION c
          WHERE c.AI_USER_TYPE_CD = 'MEMBER' AND c.LAST_QUESTION_AT < v_cut_day AND c.AI_CONVERSATION_ID > v_last
-           AND (c.MEMBER_ID IS NOT NULL OR c.START_TARGET_ROW_ID IS NOT NULL OR TIME(c.STARTED_AT) <> '00:00:00')
+           AND (c.MEMBER_ID IS NOT NULL OR c.START_TARGET_ROW_ID IS NOT NULL OR c.STARTED_AT <> DATE(c.STARTED_AT))
            AND NOT EXISTS (SELECT 1 FROM SYS_AI_RUN r WHERE r.AI_CONVERSATION_ID = c.AI_CONVERSATION_ID AND r.MEMBER_ID IS NOT NULL)
          ORDER BY c.AI_CONVERSATION_ID LIMIT 500 FOR UPDATE OF c SKIP LOCKED;
       SET v_n = ROW_COUNT();
@@ -216,7 +217,7 @@ BEGIN
        AND (r.ENDED_AT IS NULL OR EXISTS (SELECT 1 FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID AND c.ENDED_AT IS NULL));
     SELECT (SELECT COUNT(*) FROM SYS_AI_RUN r WHERE r.PII_RETENTION_END_DT < v_today
                AND (r.PII_PURGED_AT IS NULL
-                OR (r.AI_USER_TYPE_CD = 'MEMBER' AND r.ENDED_AT IS NOT NULL AND (r.MEMBER_ID IS NOT NULL OR r.TARGET_ROW_ID IS NOT NULL OR TIME(r.ACCEPTED_AT) <> '00:00:00'))
+                OR (r.AI_USER_TYPE_CD = 'MEMBER' AND r.ENDED_AT IS NOT NULL AND (r.MEMBER_ID IS NOT NULL OR r.TARGET_ROW_ID IS NOT NULL OR r.ACCEPTED_AT <> DATE(r.ACCEPTED_AT)))
                 OR EXISTS (SELECT 1 FROM SYS_AI_TOOL_CALL x WHERE x.AI_RUN_ID = r.AI_RUN_ID AND (x.EVIDENCE_JSON IS NOT NULL OR JSON_LENGTH(x.PARAMETER_JSON) > 0))))
          + (SELECT COUNT(*) FROM SYS_AI_CONVERSATION c WHERE c.AI_USER_TYPE_CD = 'MEMBER' AND c.MEMBER_ID IS NOT NULL AND c.LAST_QUESTION_AT < v_cut_day)
          + (SELECT COUNT(*) FROM SYS_AI_RUN r WHERE r.CHILD_SN = 0 AND r.ACCEPTED_AT < v_cut AND r.ENDED_AT IS NOT NULL

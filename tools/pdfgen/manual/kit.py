@@ -116,6 +116,7 @@ class Doc:
     # ---- 사진
     def _pic(self, name, crop):
         f = os.path.join(WIRES if name.startswith('wf:') else SHOTS, name.replace('wf:', '') + '.png')
+        if not os.path.exists(f): f = f[:-4] + '.jpg'
         a = Image.open(f).convert('RGB'); w, h = a.size
         if crop == 'dlg':   # 어두운 배경 위의 창만 남긴다
             g = a.convert('L').point(lambda v: 255 if v > 222 else 0)

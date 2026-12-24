@@ -31,9 +31,15 @@ public record AiTool(String name, String description, List<Param> params, String
 
     /**
      * CODE는 values 가운데 하나, INT는 min~max, NO는 정한 형식의 번호(values에 정규식 하나), DATE는 YYYY-MM-DD, DECIMAL은 min~max이고 소수 첫째 자리까지,
-     * TEXT는 min~max글자의 글. TEXT의 값은 어디에도 기록하지 않고 길이만 남긴다 (AI-80 A)
+     * TEXT는 min~max글자의 글. TEXT의 값은 어디에도 기록하지 않고 길이만 남긴다 (AI-80 A).
+     * kept가 false면 값을 도구 기록에 남기지 않는다. DECIMAL(회원이 말한 옷 치수)과 TEXT는 늘 false다
      */
-    public record Param(String name, String description, Type type, boolean required, Set<String> values, int min, int max) {
+    public record Param(String name, String description, Type type, boolean required, Set<String> values, int min, int max, boolean kept) {
+        public Param(String name, String description, Type type, boolean required, Set<String> values, int min, int max) { this(name, description, type, required, values, min, max, type != Type.DECIMAL && type != Type.TEXT); }
+
+        /** 값을 도구 기록에 남기지 않는 인자. 고객이 말한 성별, 사이즈, 예산 (AI-126) */
+        public Param notKept() { return new Param(name, description, type, required, values, min, max, false); }
+
         public static Param code(String name, String description, boolean required, Set<String> values) {
             return new Param(name, description, Type.CODE, required, values, 0, 0);
         }

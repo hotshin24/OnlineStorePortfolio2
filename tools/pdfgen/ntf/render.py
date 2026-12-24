@@ -95,6 +95,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>발송 행은 결과 확정 + 알림 종류의 보관 개월(법정 통지 60개월, 그 밖 12개월) 뒤 일 정리 작업이 지운다. 대체 발송 자기 FK·중복 방지 UK를 지키려고 파티션이 없다 (MY-7 A, NT-3 B로 선행 13-4 A의 월 파티션을 바꿈, NT-23 A). 템플릿은 지우지 않는다 (NT-10 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('알림 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

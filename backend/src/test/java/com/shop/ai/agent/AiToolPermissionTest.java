@@ -52,6 +52,6 @@ class AiToolPermissionTest {
                     case INT, DECIMAL -> p.min() + "~" + p.max() + (p.type() == AiTool.Type.DECIMAL ? " 소수 1자리" : "");
                     case DATE -> "날짜";
                     case TEXT -> "글 " + p.min() + "~" + p.max() + "자";
-                }).collect(Collectors.joining("; ")), String.join(",", new TreeSet<>(t.fields())));
+                } + (p.kept() ? "" : " (기록 안 함)")).collect(Collectors.joining("; ")), String.join(",", new TreeSet<>(t.fields())));
     }
 }
