@@ -36,3 +36,5 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 
 서버가 켜질 때 `run/probe.jsonl`에 0.25초마다 연결 풀(쓰는 수, 기다리는 수), 요청 스레드, CPU, GC, AI의 DB 조회 수를 적는다. 느려졌을 때 어디서 기다렸는지 보는 자료다.
 `ai_rules.sql`은 5번의 `perf_session5/ai_2026-12-24/ai_db_checks.sql` 사본이다(12-24 21시 판). 5번이 고치면 다시 복사한다.
+
+결과 줄의 `accelerated`는 만료나 간격을 실제보다 앞당겼는지다. 여기의 시나리오는 모두 실제 시간이라 `false`다. 결제 조회 배치는 정기 작업을 끈 채 실제 간격(1분)대로 손으로 부른다.
