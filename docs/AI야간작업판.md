@@ -134,3 +134,19 @@ ls ~/OnlineStorePortfolio2-data/checkpoint/
 | 전체 $10 | 코드에는 하루 한도만 있음 | Console 한도와 1번의 건별 허가 |
 
 일정은 그대로다: 26일 저녁 통합 기준 커밋, 27일 Codex 검증, 28일 발표.
+
+## 컴퓨터를 껐다 켠 뒤 (12-24 18:30 종료 준비)
+
+**1번이 먼저 하는 것:** ① 외장 SSD와 Docker 확인 ② `docker start shop-mysql shop-scale`(필요할 때) ③ `stability_session1/turn.stop` 파일을 지워 차례표 풀기 ④ `git worktree prune`은 쓰지 않고, 사라진 `/private/tmp` 작업 트리는 각 세션이 자기 브랜치로 새로 만듦 ⑤ 20분 자동 백업 다시 켜기
+
+| 세션 | 브랜치와 커밋 | 다시 켜면 첫 할 일 |
+|---|---|---|
+| 2번 | `s2-remote-area` 8e7d69d9 (미완성) | 도서산간: `PaymentBatchTest` 동시성 시험 1개 실패의 원인 확인, 합친 뒤 DB 시험. `main`의 MigrationTest 값 2,017도 아직 안 돌림 |
+| 3번 | `s3-ai-next` 01bb0596 | 실제 DB 시험 4개 클래스 뒤 `main`에 올림 |
+| 4번 | `s4-ai-verify` | 나머지 도구의 정답 비교 |
+| 5번 | 저장소 밖 `perf_session5/ai_2026-12-24` | **차례 1순위.** D16 실제 DB 시험(`427a2338` 기준), 서버 강제 종료 시험 |
+| 6번 | `s6-frontend` 685e2049 | 나머지 6개 화면 연결 시험 |
+| 7번 | `s7-ai-drafts` 5bd21a7d | D20~D22, 색 찾기 |
+| 8번 | `s8-phase2-design` 545fec93 | 사용자 답 대기 |
+
+대기하던 명령(차례 기다리기, 20분 백업)은 전원을 끄면 사라지므로 각 세션이 다시 건다. 세션별 자세한 명령은 `/Volumes/Extreme SSD/fastcampus/night/`에 있다.
