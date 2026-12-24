@@ -28,11 +28,11 @@ def together(n, f):
 def p95(xs): xs = sorted(xs); return xs[min(len(xs) - 1, int(len(xs) * .95))] if xs else None
 
 
-def skus(least):
+def skus(least, limit=60):
     """한도와 추가 조건이 없고 이천에 재고가 least개 이상인 SKU"""
     return [int(r[0]) for r in sql(f"""SELECT s.SKU_ID FROM INV_STOCK s JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID=s.WAREHOUSE_ID AND w.WAREHOUSE_ROLE_CD='FULFILLMENT' JOIN PRD_SKU p ON p.SKU_ID=s.SKU_ID JOIN PRD_STYLE_COLOR k ON k.STYLE_COLOR_ID=p.STYLE_COLOR_ID
       JOIN PRD_STYLE y ON y.STYLE_ID=k.STYLE_ID JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID=k.STYLE_ID WHERE d.PER_ORDER_LIMIT_QTY IS NULL AND d.DAILY_LIMIT_QTY IS NULL AND d.PER_MEMBER_TOTAL_LIMIT_QTY IS NULL AND d.MIN_PURCHASE_GRADE_CD IS NULL
-      AND p.PER_ORDER_LIMIT_QTY IS NULL AND y.SALE_STATUS_CD='ON_SALE' AND k.SALE_STATUS_CD='ON_SALE' AND p.SALE_STATUS_CD='ON_SALE' AND p.DISPLAY_YN='Y' AND k.DISPLAY_YN='Y' AND s.GENERAL_ORDERABLE_QTY>={least} ORDER BY s.GENERAL_ORDERABLE_QTY DESC, s.SKU_ID LIMIT 60""")]
+      AND p.PER_ORDER_LIMIT_QTY IS NULL AND y.SALE_STATUS_CD='ON_SALE' AND k.SALE_STATUS_CD='ON_SALE' AND p.SALE_STATUS_CD='ON_SALE' AND p.DISPLAY_YN='Y' AND k.DISPLAY_YN='Y' AND s.GENERAL_ORDERABLE_QTY>={least} ORDER BY s.GENERAL_ORDERABLE_QTY DESC, s.SKU_ID LIMIT {limit}""")]
 
 
 def left(sku): return one(f'SELECT COALESCE(SUM(GREATEST(GENERAL_ORDERABLE_QTY,0)),0) FROM INV_STOCK WHERE SKU_ID={sku}')
@@ -200,17 +200,18 @@ def judge_down(others, ratio, usable, valid):
     return True if valid >= 2 else None
 
 
-def model_down(w, n=120):
+def model_down(w, n=480, warm=40):
     """F1·F3 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 장애 때는 AI 18건이 돌거나 기다리는 동안 주문하고, 정상 때는 주문만 한다. 비교는 바로 앞뒤 정상과 한다.
-    AI 쪽 기대: 30초 지연은 시작한 실행이 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
-    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); rounds = []; raw = []; arms = [('normal', {}), ('slow30', dict(ttft_ms=30000, sigma=0)), ('normal', {}), ('silent', dict(fault=dict(hang=1))), ('normal', {})]
+    AI 쪽 기대: 30초 지연은 시작한 실행이 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과.
+    모든 칸은 재기 바로 앞에 몸풀기 주문 40건을 하고 그 시간은 버린다: AI가 끝나기를 기다린 뒤의 첫 요청들은 느린데, AI 칸은 AI 접수가 서버를 데워 정상 칸만 느려 보였다(25일 무효 회). 칸마다 480건으로 늘려 한 번의 멈칫이 p95를 정하지 않게 한다. 둘 다 다시 재기 전에 정했고 기준(1.2배, 20%)은 그대로다"""
+    buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20, n + warm); assert len(ss) == n + warm, f'재고 20개 이상인 SKU가 {len(ss)}개뿐'; rounds = []; raw = []; arms = [('normal', {}), ('slow30', dict(ttft_ms=30000, sigma=0)), ('normal', {}), ('silent', dict(fault=dict(hang=1))), ('normal', {})]
     ai_on(w); [ask(c) for c in ai[:6]]; orders(buy, ss, 240); until(lambda: one(OPEN_AI) == 0, 60, 'AI 실행 닫힘')       # 처음 부르는 코드의 몫을 뺀다
     for i in range(1 if DEMO else 2):
         r = []
         for name, conf in arms:
-            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])) if conf else []; time.sleep(1); lock = lock_ms(); t0 = time.time(); os_, mb = during(lambda: orders(buy, ss, n)); t1 = time.time(); lock = lock_ms() - lock; still = one(OPEN_AI)
+            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])) if conf else []; time.sleep(1); heat = orders(buy, ss[n:], warm); lock = lock_ms(); t0 = time.time(); os_, mb = during(lambda: orders(buy, ss, n)); t1 = time.time(); lock = lock_ms() - lock; still = one(OPEN_AI)
             until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
-            r.append(dict(arm=name, ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), perSec=round(n / (t1 - t0), 2), aiAccepted=sum(x[0] == 202 for x in said), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), aiOpenAtEnd=still, aiAsExpected=not conf or ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran],
+            r.append(dict(arm=name, warmOk=sum(o.ok for o in heat), ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), perSec=round(n / (t1 - t0), 2), aiAccepted=sum(x[0] == 202 for x in said), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), aiOpenAtEnd=still, aiAsExpected=not conf or ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran],
                           load1=round(os.getloadavg()[0], 1), swapOutMb=mb, rowLockMs=lock, waits=waits(w, t0, t1), bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) | dict(arm=name) for o in os_]; print(r[-1], flush=True)
         rounds.append(r)
     cs = [c for r in rounds for c in compare([(x['arm'], x['p95'], x['swapOutMb']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
@@ -218,7 +219,7 @@ def model_down(w, n=120):
              aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r), swapOutMb10s=max(x['swapOutMb'] for r in rounds for x in r))
     others = v['orderSuccessPct'] == 100 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
     ok = judge_down(others, v['p95Ratio'], bool(good), v['validRounds'])
-    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + (', 발표용 확정 아님' if v['validRounds'] < 2 else ''), raw)
+    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명, 앞에 몸풀기 {warm}건), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + (', 발표용 확정 아님' if v['validRounds'] < 2 else ''), raw)
 
 
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
