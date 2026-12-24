@@ -130,7 +130,7 @@ class BatchAdminTest {
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         assertThat(list).allMatch(j -> j.runnable);   // 1차 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)
-        assertThat(BatchAdminService.PROCEDURES).hasSize(19);
+        assertThat(BatchAdminService.PROCEDURES).hasSize(20);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                 + " WHERE r.BATCH_RUN_ID = ?", String.class, running);

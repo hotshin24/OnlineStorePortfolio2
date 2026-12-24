@@ -52,6 +52,7 @@ public class BatchAdminService {
             Map.entry("MBR_PII_PURGE", "MBR_PII_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETENTION_PURGE", "SYS_ADMIN_RETENTION_PURGE_RUN"),
             Map.entry("SYS_ADMIN_RETIRED_PII_PURGE", "SYS_ADMIN_RETIRED_PII_PURGE_RUN"),
+            Map.entry("SYS_AI_RETENTION_PURGE", "SYS_AI_RETENTION_PURGE_RUN"),
             Map.entry("SYS_NOTIFICATION_PURGE", "SYS_NOTIFICATION_PURGE_RUN"),
             Map.entry("SYS_RETENTION_PURGE", "SYS_RETENTION_PURGE_RUN"),
             Map.entry("SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_AGGREGATE_RUN"),

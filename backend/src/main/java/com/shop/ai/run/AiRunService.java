@@ -9,6 +9,8 @@ import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.tool.AiSubject;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.crypto.Hasher;
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.persistence.NamedLock;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -66,6 +68,7 @@ public class AiRunService {
     private final AiProperties props;
     private final AdminAuthorization authz;
     private final NamedLock names;
+    private final PolicyValues policies;
     private final MemberLockSupport memberLocks;
     private final MemberGuard members;
     private final FieldCipher cipher;
@@ -74,7 +77,7 @@ public class AiRunService {
     private final Clock clock;
     private final ReentrantLock line = new ReentrantLock(true);
 
-    public AiRunService(AiEngine engine, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members,
+    public AiRunService(AiEngine engine, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members, PolicyValues policies,
                         FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock) {
         this.engine = engine;
         this.versions = versions;
@@ -82,6 +85,7 @@ public class AiRunService {
         this.props = props;
         this.authz = authz;
         this.names = names;
+        this.policies = policies;
         this.memberLocks = memberLocks;
         this.members = members;
         this.cipher = cipher;
@@ -148,7 +152,7 @@ public class AiRunService {
             throw unavailable();
         }
         if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
-        if (mapper.countAcceptedSince(memberId, adminId, today) >= (subject instanceof AiSubject.Member ? props.memberDailyCount() : props.adminDailyCount()))
+        if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
             throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
         reserve(def.budgetType(), def.caps().cost(), today);
 
@@ -198,7 +202,7 @@ public class AiRunService {
         r.expectedCostAmt = def.caps().cost();
         r.questionEnc = cipher.encrypt(question);
         r.piiRetentionBaseDt = now.toLocalDate();
-        r.piiRetentionEndDt = now.toLocalDate().plusDays(30);   // 본문 보관 30일 (AI-80 A)
+        r.piiRetentionEndDt = now.toLocalDate().plusDays(policies.number(PolicyKey.AI_CONTENT_RETENTION_PERIOD));   // 본문 보관 (AI-80 A)
         mapper.insertRun(r);
         engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question));
         r.aiRunStatusCd = "ACCEPTED";
@@ -220,8 +224,23 @@ public class AiRunService {
             total = total.add(s.amount);
             if (s.aiBudgetTypeCd.equals(budgetType)) own = own.add(s.amount);
         }
-        check(budgetType, own, cost, props.dailyCost(budgetType));
-        check("전체", total, cost, props.totalDailyCost());
+        check(budgetType, own, cost, limit(switch (budgetType) {
+            case "CUSTOMER" -> PolicyKey.AI_CUSTOMER_DAILY_COST_LIMIT;
+            case "ADMIN" -> PolicyKey.AI_ADMIN_DAILY_COST_LIMIT;
+            case "TEST" -> PolicyKey.AI_TEST_DAILY_COST_LIMIT;
+            default -> throw new IllegalArgumentException(budgetType);
+        }));
+        check("전체", total, cost, limit(PolicyKey.AI_DAILY_COST_LIMIT));
+    }
+
+    /** 한도는 캐시(최대 1분 늦음)가 아니라 DB의 지금 값이다: 0으로 낮추면 다음 접수부터 막힌다. 읽을 수 없는 값이면 받지 않는다 */
+    private BigDecimal limit(PolicyKey k) {
+        String v = mapper.findPolicyValue(k.group, k.code);
+        if (PolicyKey.check("DECIMAL", v, "0", null) != null) {
+            log.error("AI 정책값이 없거나 틀려 접수하지 않음: {}.{}", k.group, k.code);
+            throw unavailable();
+        }
+        return new BigDecimal(v);
     }
 
     private static void check(String name, BigDecimal spent, BigDecimal cost, BigDecimal limit) {

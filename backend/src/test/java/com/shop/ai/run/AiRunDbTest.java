@@ -37,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 접수, 저장, 정산, 취소, 서버 중단을 실제 DB로 (인계 10장 3·5·8·11번, 12-7의 15·16·17·19·20번). 모델은 가짜 */
@@ -395,6 +396,28 @@ class AiRunDbTest {
             assertThat(r).containsEntry("status", logout ? "FAILED" : "CANCELED").doesNotContainKey("answer");
             if (logout) assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("SUBJECT_REVOKED");
         }
+    }
+
+    @Test
+    @DisplayName("하루 한도는 접수할 때 DB의 지금 값: 0으로 낮추면 바로 거절하고, 되돌리면 바로 받는다. 읽을 수 없는 값이면 받지 않는다")
+    void limitsFromPolicy() {
+        String set = "UPDATE SYS_CODE SET ATTR1_VAL=? WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD=?";
+        try {
+            for (String[] p : new String[][]{{"DAILY_COST_LIMIT", "10"}, {"ADMIN_DAILY_COST_LIMIT", "4"}, {"ADMIN_DAILY_RUN_LIMIT", "100"}}) {
+                jdbc.update(set, "0", p[0]);
+                assertThatCode(() -> ask(root, "key-pol-" + p[0], "질문")).as(p[0]).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AI_LIMITED));
+                jdbc.update(set, "없음", p[0]);
+                assertThatCode(() -> ask(root, "key-pol-" + p[0], "질문")).as(p[0]).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AI_UNAVAILABLE));
+                jdbc.update(set, p[1], p[0]);
+            }
+        } finally {
+            jdbc.update(set, "10", "DAILY_COST_LIMIT");
+            jdbc.update(set, "4", "ADMIN_DAILY_COST_LIMIT");
+            jdbc.update(set, "100", "ADMIN_DAILY_RUN_LIMIT");
+        }
+        assertThat(count("SYS_AI_RUN")).isZero();
+        model.thenText(OPS, "{\"text\":\"답\"}");
+        assertThat(done(root, no(ask(root, "key-pol-ok", "질문")))).containsEntry("status", "SUCCEEDED");
     }
 
     @Test

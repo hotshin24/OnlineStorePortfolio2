@@ -103,4 +103,7 @@ public interface AiMapper {
     int closeOpenModelCalls(ModelCall c);
 
     int closeOpenToolCalls(ToolCall c);
+
+    /** 공통코드 정책값의 지금 값 */
+    String findPolicyValue(@org.apache.ibatis.annotations.Param("group") String group, @org.apache.ibatis.annotations.Param("code") String code);
 }
