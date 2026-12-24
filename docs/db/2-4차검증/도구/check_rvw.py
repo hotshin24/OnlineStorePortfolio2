@@ -47,7 +47,7 @@ H0, H30, H31 = '2026-12-09 09:00:00', '2027-01-09 09:00:00', '2027-01-09 09:00:0
 def rule_mod(r):
     bad = []; g = lambda c, ok: ok or bad.append(c); t, w, s, h, a = (r[c] for c in ('MODERATION_TRIGGER_CD', 'HIDDEN_REASON_CD', 'MODERATION_STATUS_CD', 'HIDDEN_AT', 'HIDDEN_BY_ADMIN_USER_ID')); e, rec = r['TEMP_MEASURE_END_AT'], r['RIGHTS_REQUEST_RECEIVED_AT']
     g('회차', r['MODERATION_SN'] >= 1); g('상세', w not in ('OTHER', 'RIGHTS_INFRINGEMENT_TEMP') or f(r['HIDDEN_REASON_CN'])); g('숨긴 관리자', t not in ('ADMIN', 'RIGHTS_REQUEST') or f(a)); g('0 이상', r['REPORT_CNT'] >= 0 and r['ROW_VER'] >= 0)
-    g('접수', (t != 'RIGHTS_REQUEST' or f(r['RIGHTS_REQUEST_INQUIRY_ID']) or f(rec)) and (n(rec) or rec <= h)); g('신청인 통지', ge(r['RIGHTS_APPLICANT_NOTIFIED_AT'], rec))
+    g('접수', (t != 'RIGHTS_REQUEST' or f(rec)) and (n(rec) or rec <= h)); g('신청인 통지', ge(r['RIGHTS_APPLICANT_NOTIFIED_AT'], rec))
     g('임시조치', (w == 'RIGHTS_INFRINGEMENT_TEMP') == f(e) and (e is None or e <= (H30 if h == T1 else '2027-01-11 09:00:00')))
     o, res, pa, pb = r['OBJECTION_AT'], r['OBJECTION_RESULT_CD'], r['OBJECTION_PROCESSED_AT'], r['OBJECTION_PROCESSED_BY_ADMIN_USER_ID']
     g('이의', ge(o, h) and (n(r['OBJECTION_CN']) or f(o))); g('이의 결과', same(res, pa, pb) and (n(res) or f(o)) and (res != 'REJECTED' or f(r['OBJECTION_RESULT_CN']))); g('같은 사람', n(pb) or n(a) or pa is not None and pb != a or pb != a)
