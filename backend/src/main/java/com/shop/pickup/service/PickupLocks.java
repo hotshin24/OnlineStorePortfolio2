@@ -68,6 +68,17 @@ class PickupLocks {
             return s.equals("PICKUP_COMPLETED") || s.equals("CANCELED");
         }
 
+        /** 철회했지만 다른 반품과 한 박스에 담기로 했던 상품인지. 박스가 오면 세고, 들어 있으면 더 온 상품으로 처리한다 (DC-271 A) */
+        boolean withdrawn(long itemId) {
+            return requests.get(items.get(itemId).pickupRequestId).pickupRequestStatusCd.equals("CANCELED");
+        }
+
+        /** 끝난 회수의 박스가 뒤늦게 움직인 것인지. 한 박스의 반품 가운데 하나만 철회된 박스는 아니다 */
+        boolean late(Waybill w) {
+            List<Line> ls = linesOf(w.pickupWaybillId);
+            return ls.stream().allMatch(l -> closed(l.pickupRequestItemId)) || ls.stream().anyMatch(l -> closed(l.pickupRequestItemId) && !withdrawn(l.pickupRequestItemId));
+        }
+
         /**
          * 회수 실패로 끝난 박스가 뒤늦게 움직이면 접수 수량이 요청 수량을 넘는지. 이미 다른 박스로 다시 접수한 상품이면 넘는다.
          * 끝난 회수의 상품은 다시 세지 않으므로 보지 않는다.

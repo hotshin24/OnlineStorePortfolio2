@@ -164,7 +164,7 @@ public class PickupTrackingService {
         }
         boolean held = next != o.state();
         // 끝난 회수의 박스가 뒤늦게 움직였다. 박스의 상태는 따라가되 회수의 수량은 그대로 두고 사람이 본다
-        boolean late = next != current && next != PickupWaybillState.FAILED && k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> k.closed(l.pickupRequestItemId));
+        boolean late = next != current && next != PickupWaybillState.FAILED && k.late(w);
 
         boolean changed = false;
         if (!held && o.pickedUpAt() != null && w.pickedUpAt == null) {
