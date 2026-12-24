@@ -69,6 +69,11 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await expect(page).toHaveURL(/\/products\/MOCK001/);
   await expect(page.getByRole("region", { name: "Purchase options" }).getByRole("button", { name: "M", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await bagQty(page)).toBe(0);                      // 고르기만 하고 담지 않음
+  await expect.poll(async () => {                          // 고른 사이즈가 막대에 가리지 않음
+    const [m, bar] = [await page.locator("main [data-ai-focus]").boundingBox(), await dock(page).boundingBox()];
+    return !!m && !!bar && m.y >= 0 && m.y + m.height <= bar.y;
+  }).toBe(true);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/voice-${test.info().project.name}.png` });
 
   steps[0] = ok({ text: "이 상품을 담을까요?", actions: [add] });
   await say(page, "이거 담아 줘");

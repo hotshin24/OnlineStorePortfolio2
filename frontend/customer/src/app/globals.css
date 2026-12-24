@@ -78,13 +78,14 @@ img {
   position: relative;
   outline: 3px solid var(--c-accent);
   outline-offset: 3px;
+  scroll-margin: 100px 0 calc(50dvh + 40px);   /* 머리줄과 음성 막대에 가리지 않는 자리까지 굴린다 */
 }
 
 [data-ai-focus]::after {
   content: "AI pick" / ""; /* 단추 이름에 섞여 읽히지 않게 */
   position: absolute;
   z-index: 1;
-  bottom: calc(100% + var(--sp05));
+  top: calc(100% + var(--sp05));   /* 위에 두면 "Size" 같은 제목을 가린다 */
   left: 0;
   padding: 0 var(--sp05);
   font-family: var(--font-sans);

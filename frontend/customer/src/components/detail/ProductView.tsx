@@ -216,7 +216,7 @@ export function ProductView({
                     type="button"
                     className={styles.chip}
                     aria-pressed={i === colorIdx}
-                    data-ai-focus={(picked && (picked.colorCd || picked.skuId) && i === colorIdx) || undefined}
+                    data-ai-focus={(picked?.colorCd && i === colorIdx) || undefined}
                     title={c.colorDisplayNm}
                     onClick={() => chooseColor(i)}
                     style={

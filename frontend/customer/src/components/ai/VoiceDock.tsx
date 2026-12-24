@@ -12,7 +12,7 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
 import { hasLongNumber, isStopWord, listen, micAllowed, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
-import { closeDock, markVoiceCheckout, setAiFocus, useDock } from "@/lib/voiceStore";
+import { closeDock, markVoiceCheckout, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
 import { TurnState } from "./AiConversation";
 import styles from "./VoiceDock.module.css";
 
@@ -99,6 +99,19 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       gate.disarm();
     };
   }, [micOff, gate]);
+
+  // 가리킨 것이 막대 뒤에 있으면 보이는 자리까지만 굴린다. 옮겨 간 쪽이 그려질 때까지 잠깐 기다린다. 막대 안의 카드는 뺀다
+  const focus = useAiFocus();
+  useEffect(() => {
+    if (!focus) return;
+    let left = 20;
+    const t = setInterval(() => {
+      const el = document.querySelector("main [data-ai-focus]");
+      if (el) el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (el || !--left) clearInterval(t);
+    }, 150);
+    return () => clearInterval(t);
+  }, [focus, path]);
 
   const go = useCallback(
     (href: string) => {
