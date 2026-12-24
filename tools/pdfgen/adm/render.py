@@ -100,6 +100,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>관리자 계정은 지우지 않고 상태 코드로 처리한다(선행 4-2). 역할은 논리 삭제, 권한은 지우지 않음, 역할-권한은 물리 삭제, 관리자-역할·범위는 회수 뒤 1년, 세션은 종료 뒤 90일, 권한 변경 이력은 3년 뒤 일 배치가 지운다. 파티션은 없다.</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('관리자 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

@@ -53,7 +53,8 @@ class AnthropicModelClientTest {
     private final List<String> keys = new CopyOnWriteArrayList<>();
     private volatile int status = 200;
     private volatile String body = TOOL_REPLY, retryAfter;
-    private volatile long delayMs;
+    /** 있으면 풀어 줄 때까지 답하지 않는다. 걸린 시간을 재지 않고도 "답을 기다리지 않고 끊었다"를 볼 수 있다 */
+    private volatile java.util.concurrent.CountDownLatch hold;
     private AiModelClient client;
 
     @BeforeEach
@@ -63,7 +64,8 @@ class AnthropicModelClientTest {
         server.createContext("/", x -> {
             bodies.add(JSON.readTree(x.getRequestBody().readAllBytes()));
             x.getRequestHeaders().forEach((k, v) -> { if (v.toString().contains(KEY)) keys.add(k.toLowerCase()); });
-            try { Thread.sleep(delayMs); } catch (InterruptedException e) { return; }
+            var h = hold;
+            if (h != null) try { h.await(); } catch (InterruptedException e) { return; }
             if (status == 0) { x.close(); return; }   // 답 없이 끊음
             if (retryAfter != null) x.getResponseHeaders().add("retry-after", retryAfter);
             x.getResponseHeaders().add("content-type", "application/json");
@@ -173,17 +175,30 @@ class AnthropicModelClientTest {
     @Test
     @DisplayName("시간 초과는 정한 시간에 끊기고, 답 없이 끊긴 연결은 연결 끊김이다. 앱을 끌 때 끊으면 바로 돌아온다")
     void timeoutAndDisconnect() throws Exception {
-        delayMs = 3_000;
-        long t = System.nanoTime();
-        assertThat(catchThrowableOfType(AiModelException.class, () -> client.call(request(List.of(Message.user("x")), Options.DEFAULT, null, Duration.ofMillis(300)))).kind()).isEqualTo(Kind.TIMEOUT);
-        assertThat(Duration.ofNanos(System.nanoTime() - t)).isLessThan(Duration.ofMillis(1500));
-        var seen = new java.util.concurrent.atomic.AtomicReference<Throwable>();
-        Thread run = Thread.ofVirtual().start(() -> { try { call(); } catch (Throwable e) { seen.set(e); } });
-        Thread.sleep(300);
-        run.interrupt();
-        run.join(1000);
-        assertThat(seen.get()).isInstanceOf(InterruptedException.class);
-        delayMs = 0;
+        var release = new java.util.concurrent.CountDownLatch(1);
+        hold = release;
+        try {
+            int before = bodies.size();
+            long t = System.nanoTime();
+            Kind kind = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30), () -> catchThrowableOfType(AiModelException.class,
+                    () -> client.call(request(List.of(Message.user("x")), Options.DEFAULT, null, Duration.ofMillis(300)))).kind());
+            assertThat(kind).as("서버는 아직 답하지 않았다").isEqualTo(Kind.TIMEOUT);
+            assertThat(Duration.ofNanos(System.nanoTime() - t)).as("정한 시간보다 먼저 끊지 않는다").isGreaterThanOrEqualTo(Duration.ofMillis(300));
+            assertThat(bodies.size() - before).as("시간 초과는 스스로 다시 부르지 않는다").isLessThanOrEqualTo(1);
+
+            var seen = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+            int sent = bodies.size();
+            Thread run = Thread.ofVirtual().start(() -> { try { client.call(request(List.of(Message.user("재고")), Options.DEFAULT, null, Duration.ofSeconds(60))); } catch (Throwable e) { seen.set(e); } });
+            for (int i = 0; i < 3_000 && bodies.size() == sent; i++) Thread.sleep(10);   // 요청이 서버에 닿은 뒤에 끊는다
+            assertThat(bodies).hasSizeGreaterThan(sent);
+            run.interrupt();
+            run.join(30_000);
+            assertThat(run.isAlive()).as("서버가 답하지 않아도 돌아온다").isFalse();
+            assertThat(seen.get()).isInstanceOf(InterruptedException.class);
+        } finally {
+            release.countDown();
+            hold = null;
+        }
         status = 0;
         assertThat(catchThrowableOfType(AiModelException.class, this::call).kind()).isEqualTo(Kind.CONNECTION);
     }

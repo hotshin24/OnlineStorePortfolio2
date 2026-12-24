@@ -8,6 +8,7 @@
 - 확인 필요: 뒤의 결정이 이 번호를 "변경·바꿈·보완·대신·재확인" 같은 말과 한 문장에서 말한 것. 바뀐 것이 아닐 수도 있다.
 - 상품·회원 기록은 뒤 결정 쪽에도 "바꾼 결정" 칸이 있다. 그 칸에 있는데 이어지지 않은 것도 확인 필요로 낸다.
 - 확인 필요로 뽑힌 문장 보기: --why <파일>. 읽고 판단한 것은 docs/개발기록/결정연결_확인.tsv에 적으면 다음부터 빠진다.
+  규칙에 뽑히지 않은 짝도 본문을 읽고 "바뀜"으로 적으면 이어진다.
 - 한계: 본문에 도메인 이름 없이 "3-1 B"처럼 적은 것과, 번호 없이 말로만 바뀐 것은 찾지 못한다.
 """
 import collections, concurrent.futures, html, os, re, subprocess, sys, tempfile, unicodedata
@@ -185,8 +186,8 @@ def main():
     note = collections.defaultdict(str)
     for f in os.listdir(os.path.join(tmp, 'chg')):
         m = re.match(r'chg([A-Z]?)(\d\d)\.html', f)
-        if m:   # W는 회원의 나중 안내, 다른 글자는 선행
-            who = '회원' if m[1] in ('', 'W') else '선행'
+        if m:   # W, Z는 회원의 나중 안내, 다른 글자는 선행
+            who = '회원' if m[1] in ('', 'W', 'Z') else '선행'
             note[f'{who} {int(m[2])}'] += '\n' + text(open(os.path.join(tmp, 'chg', f), encoding='utf-8').read())
     for stem, p in sorted(pdf.items()):
         m = re.match(r'(선행|회원)결정_(\d\d)_(.*)', stem)
@@ -249,6 +250,13 @@ def main():
                 known[a].setdefault(no, '사람이 읽고 확인')
             elif (a, no) not in judged:
                 maybe[a][no] = '뒤 결정의 바꾼 결정 칸: ' + t[:200]
+    for (a, no), v in judged.items():   # 사람이 본문을 읽고 "바뀜"으로 적은 짝은 위의 규칙에 걸리지 않아도 잇는다
+        if v == '바뀜':
+            if a in R and no in R:
+                known[a].setdefault(no, '사람이 읽고 확인')
+                maybe[a].pop(no, None)
+            else:
+                print('판단 파일의 번호가 목록에 없음:', a, no)
     other = collections.defaultdict(list)   # 9번이 11-21 대화에서 뽑은 목록 (docs/개발기록/추천과다른선택_1121.tsv)
     for l in open(os.path.join(ROOT, 'docs/개발기록/추천과다른선택_1121.tsv'), encoding='utf-8').read().split('\n')[1:]:
         c = l.split('\t')

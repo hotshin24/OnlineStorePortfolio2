@@ -49,10 +49,13 @@
         WHERE r.STARTED_AT &gt;= #{from} AND r.STARTED_AT &lt; #{to}
         <if test="jobCd != null"> AND j.JOB_CD = #{jobCd}</if>
         <if test="status != null"> AND r.BATCH_RUN_STATUS_CD = #{status}</if>
+        <if test="onlyJobs != null"> AND j.JOB_CD IN <foreach collection="onlyJobs" item="x" open="(" separator=", " close=")">#{x}</foreach></if>
+        <if test="statuses != null"> AND r.BATCH_RUN_STATUS_CD IN <foreach collection="statuses" item="x" open="(" separator=", " close=")">#{x}</foreach></if>
     </sql>
 
     <select id="findRuns" resultType="com.shop.batch.admin.BatchViews$RunView">
         SELECT <include refid="runCols"/>
+        <if test="resultJobs != null">, CASE WHEN j.JOB_CD IN <foreach collection="resultJobs" item="x" open="(" separator=", " close=")">#{x}</foreach> THEN r.RESULT_SUMMARY_JSON END AS RESULT_SUMMARY_JSON</if>
           FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
         <include refid="runWhere"/>
          ORDER BY r.BATCH_RUN_ID DESC LIMIT #{limit} OFFSET #{offset}

@@ -2359,3 +2359,454 @@
 공급정산(생산소싱)	32	1	보관 기간	4차	승인	통과	해당 차수에서	
 공급정산(생산소싱)	32	2	보관 기간	4차	승인	통과	해당 차수에서	
 공급정산(생산소싱)	32	3	보관 기간	4차	승인	통과	해당 차수에서	
+운영기반(공통코드)	1	1	목적	1차	총칙 문장	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	2	1	적용 범위	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	2	2	적용 범위	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	2	3	적용 범위	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	3	1	그룹과 값	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	3	2	그룹과 값	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	3	3	그룹과 값	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	3	4	그룹과 값	1차	승인	통과	다름	그룹 설명은 1,000자까지라고 했으나 관리자 화면 저장은 500자에서 막음 (CodeAdminService.updateGroup)
+운영기반(공통코드)	4	1	소유 도메인	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	4	2	소유 도메인	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	4	3	소유 도메인	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	5	1	정렬과 계층	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	5	2	정렬과 계층	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	6	1	추가 속성	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	6	2	추가 속성	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	6	3	추가 속성	1차	승인	통과	다름	매일 검증이 형식을 보는 것은 정책 그룹뿐. 다른 그룹의 추가 속성 형식과 코드 형식 칸의 참조는 보지 않음 (CodeDailyCheckService POLICY_VALUE_INVALID)
+운영기반(공통코드)	7	1	식별 번호	1차	승인	통과	같음	V18~V25 시드 번호, V25 50·51행 AUTO_INCREMENT 9001·900001
+운영기반(공통코드)	7	2	식별 번호	1차	승인	통과	같음	V18~V25 시드 번호, V25 50·51행 AUTO_INCREMENT 9001·900001
+운영기반(공통코드)	7	3	식별 번호	1차	승인	통과	같음	V18~V25 시드 번호, V25 50·51행 AUTO_INCREMENT 9001·900001
+운영기반(공통코드)	8	1	시드	1차	승인	통과	같음	V18~V25, V27, V29, V32 시드 파일
+운영기반(공통코드)	8	2	시드	1차	승인	통과	같음	V18~V25, V27, V29, V32 시드 파일
+운영기반(공통코드)	8	3	시드	1차	승인	통과	같음	V18~V25, V27, V29, V32 시드 파일
+운영기반(공통코드)	8	4	시드	1차	승인	통과	같음	V18~V25, V27, V29, V32 시드 파일
+운영기반(공통코드)	9	1	코드 값 검증	1차	승인	통과	다름	캐시로 확인하는 곳은 PG 설정·SKU 사이즈·도서산간 3곳. 탈퇴 사유는 앱 상수로 확인해, 화면에서 더한 값을 고객이 고르지 못함 (MemberAccountService SELF_REASONS)
+운영기반(공통코드)	9	2	코드 값 검증	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	10	1	사용 컬럼 목록	1차	승인	통과	같음	V1 SYS_CODE_GROUP_COLUMN, CodeDailyCheckService
+운영기반(공통코드)	10	2	사용 컬럼 목록	1차	승인	통과	같음	V1 SYS_CODE_GROUP_COLUMN, CodeDailyCheckService
+운영기반(공통코드)	10	3	사용 컬럼 목록	1차	승인	통과	같음	V1 SYS_CODE_GROUP_COLUMN, CodeDailyCheckService
+운영기반(공통코드)	11	1	CHECK 대조	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	11	2	CHECK 대조	1차	승인	통과	같음	V1 테이블·UK·복합 FK, CodeCache, CodeAdminService, CodeDailyCheckService
+운영기반(공통코드)	11	3	CHECK 대조	1차	승인	통과	다름	CHECK에 있는 값이 그룹에 있는지만 봄. 그룹에만 있는 값은 찾지 못하고, 다른 조건과 묶인 CHECK 5칸은 읽지 못해 빠짐 (CodeDailyCheckService IN_LIST)
+운영기반(공통코드)	12	1	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	12	2	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	12	3	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	12	4	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	12	5	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	12	6	저장 위치	1차	승인	통과	같음	util/policy_range.py RANGE·EDIT_N, PolicyKey.check, CodeAdminService.updatePolicy
+운영기반(공통코드)	13	1	변경과 과거 값	1차	승인	통과	같음	CodeAdminService 데이터 변경 로그, EDIT_N
+운영기반(공통코드)	13	2	변경과 과거 값	1차	승인	통과	같음	CodeAdminService 데이터 변경 로그, EDIT_N
+운영기반(공통코드)	13	3	변경과 과거 값	1차	승인	통과	같음	CodeAdminService 데이터 변경 로그, EDIT_N
+운영기반(공통코드)	14	1	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	2	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	3	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	4	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	5	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	6	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	7	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	14	8	정책값 목록	1차	승인	통과	같음	V18~V24 정책 그룹 시드
+운영기반(공통코드)	15	1	변경 경로	1차	승인	통과	같음	CodeAdminService.updateGroup·addValue·updateValue·updatePolicy
+운영기반(공통코드)	15	2	변경 경로	1차	승인	통과	같음	CodeAdminService.updateGroup·addValue·updateValue·updatePolicy
+운영기반(공통코드)	15	3	변경 경로	1차	승인	통과	같음	CodeAdminService.updateGroup·addValue·updateValue·updatePolicy
+운영기반(공통코드)	15	4	변경 경로	1차	승인	통과	같음	CodeAdminService.updateGroup·addValue·updateValue·updatePolicy
+운영기반(공통코드)	16	1	변경 이력	1차	승인	통과	같음	DataChangeLog 공통코드 14칸
+운영기반(공통코드)	16	2	변경 이력	1차	승인	통과	같음	DataChangeLog 공통코드 14칸
+운영기반(공통코드)	17	1	캐시	1차	승인	통과	같음	CodeCache.start·load, CodeMapper.xml stamp, V14 SYS_POLICY_TEXT·INT
+운영기반(공통코드)	17	2	캐시	1차	승인	통과	같음	CodeCache.start·load, CodeMapper.xml stamp, V14 SYS_POLICY_TEXT·INT
+운영기반(공통코드)	18	1	사용 중지	1차	승인	통과	같음	CodeCache.selectable
+운영기반(공통코드)	18	2	사용 중지	1차	승인	통과	같음	CodeCache.selectable
+운영기반(공통코드)	19	1	삭제 금지	1차	승인	통과	같음	그룹·값을 지우는 API가 없음
+운영기반(공통코드)	19	2	삭제 금지	1차	승인	통과	같음	그룹·값을 지우는 API가 없음
+운영기반(공통코드)	19	3	삭제 금지	1차	승인	통과	같음	그룹·값을 지우는 API가 없음
+운영기반(관리자)	1	1	목적	1차	승인	통과	같음	V2 테이블·CHECK·UK
+운영기반(관리자)	2	1	적용 범위	1차	승인	통과	같음	V2 테이블·CHECK·UK
+운영기반(관리자)	2	2	적용 범위	1차	승인	통과	같음	V2 테이블·CHECK·UK
+운영기반(관리자)	2	3	적용 범위	1차	승인	통과	같음	V2 테이블·CHECK·UK
+운영기반(관리자)	3	1	계정 식별	1차	승인	통과	같음	V2 LOGIN_ID CHECK·UK 3개, AdminAccountService.create
+운영기반(관리자)	3	2	계정 식별	1차	승인	통과	같음	V2 LOGIN_ID CHECK·UK 3개, AdminAccountService.create
+운영기반(관리자)	3	3	계정 식별	1차	승인	통과	같음	V2 LOGIN_ID CHECK·UK 3개, AdminAccountService.create
+운영기반(관리자)	3	4	계정 식별	1차	승인	통과	같음	V2 LOGIN_ID CHECK·UK 3개, AdminAccountService.create
+운영기반(관리자)	4	1	연락처	1차	승인	통과	같음	AdminAccountService.create·changeContact·detail, AdminAccountController
+운영기반(관리자)	4	2	연락처	1차	승인	통과	같음	AdminAccountService.create·changeContact·detail, AdminAccountController
+운영기반(관리자)	4	3	연락처	1차	승인	통과	같음	AdminAccountService.create·changeContact·detail, AdminAccountController
+운영기반(관리자)	4	4	연락처	1차	승인	통과	같음	AdminAccountService.create·changeContact·detail, AdminAccountController
+운영기반(관리자)	5	1	계정 상태	1차	승인	통과	같음	V2 CK_LOCK_REASON, AdminAccountService.suspend·unlock·resetPassword·setStatus
+운영기반(관리자)	5	2	계정 상태	1차	승인	통과	같음	V2 CK_LOCK_REASON, AdminAccountService.suspend·unlock·resetPassword·setStatus
+운영기반(관리자)	5	3	계정 상태	1차	승인	통과	같음	V2 CK_LOCK_REASON, AdminAccountService.suspend·unlock·resetPassword·setStatus
+운영기반(관리자)	6	1	비밀번호	1차	승인	통과	같음	AdminAuthService.changePassword, PasswordRules
+운영기반(관리자)	6	2	비밀번호	1차	승인	통과	같음	AdminAuthService.changePassword, PasswordRules
+운영기반(관리자)	6	3	비밀번호	1차	승인	통과	같음	AdminAuthService.changePassword, PasswordRules
+운영기반(관리자)	7	1	퇴사	1차	승인	통과	같음	AdminAccountService.retire, V14 SYS_ADMIN_RETIRED_PII_PURGE_RUN
+운영기반(관리자)	7	2	퇴사	1차	승인	통과	같음	AdminAccountService.retire, V14 SYS_ADMIN_RETIRED_PII_PURGE_RUN
+운영기반(관리자)	7	3	퇴사	1차	승인	통과	같음	AdminAccountService.retire, V14 SYS_ADMIN_RETIRED_PII_PURGE_RUN
+운영기반(관리자)	8	1	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	2	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	3	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	4	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	5	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	6	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	7	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	8	8	역할과 권한	3차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	9	역할과 권한	3차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	10	역할과 권한	4차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	11	역할과 권한	4차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	12	역할과 권한	4차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	13	역할과 권한	4차	승인	통과	해당 차수에서	
+운영기반(관리자)	8	14	역할과 권한	1차	승인	통과	같음	V13 역할 8·권한 65·역할별 권한 129행, AdminAuthorization
+운영기반(관리자)	9	1	1차 메뉴와 동작	1차	승인	통과	같음	V13 권한 25개 메뉴 + V30 AI 메뉴. 25 → 26으로 고침
+운영기반(관리자)	9	2	1차 메뉴와 동작	1차	승인	통과	같음	V13 권한 행(READ 없는 동작 0건), GradeStandardService 88행, SystemDailyCheckService ROLE_READ
+운영기반(관리자)	9	3	1차 메뉴와 동작	1차	승인	통과	같음	V13 권한 행(READ 없는 동작 0건), GradeStandardService 88행, SystemDailyCheckService ROLE_READ
+운영기반(관리자)	9	4	1차 메뉴와 동작	1차	승인	통과	같음	V13 권한 행(READ 없는 동작 0건), GradeStandardService 88행, SystemDailyCheckService ROLE_READ
+운영기반(관리자)	9	5	1차 메뉴와 동작	1차	승인	통과	다름	되돌림은 사유를 받고 주문 상태 이력에 남지만 관리자 작업 로그에는 남지 않음 (AdminWarehouseController 151행)
+운영기반(관리자)	9	6	1차 메뉴와 동작	1차	승인	통과	같음	V13 권한 행(READ 없는 동작 0건), GradeStandardService 88행, SystemDailyCheckService ROLE_READ
+운영기반(관리자)	10	1	관리 경로	1차	승인	통과	같음	V13, AdminRoleService
+운영기반(관리자)	10	2	관리 경로	1차	승인	통과	같음	V13, AdminRoleService
+운영기반(관리자)	10	3	관리 경로	1차	승인	통과	미룸	사용 중지·재개는 같음. 역할 삭제 기능은 2차 (차수-19 A)
+운영기반(관리자)	11	1	부여와 회수	1차	승인	통과	같음	AdminAccountService 부여·회수·기간, V2 함수 UK, V14 SYS_ADMIN_RETENTION_PURGE_RUN
+운영기반(관리자)	11	2	부여와 회수	1차	승인	통과	같음	AdminAccountService 부여·회수·기간, V2 함수 UK, V14 SYS_ADMIN_RETENTION_PURGE_RUN
+운영기반(관리자)	11	3	부여와 회수	1차	승인	통과	같음	AdminAccountService 부여·회수·기간, V2 함수 UK, V14 SYS_ADMIN_RETENTION_PURGE_RUN
+운영기반(관리자)	12	1	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	12	2	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	12	3	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	12	4	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	12	5	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	12	6	담당 범위	1차	승인	통과	같음	AdminAuthorization, V2 CK_SCOPE_TARGET·함수 UK
+운영기반(관리자)	13	1	정기 점검	1차	승인	통과	같음	AdminRoleService 정기 점검, AdminRoleController
+운영기반(관리자)	13	2	정기 점검	1차	승인	통과	같음	AdminRoleService 정기 점검, AdminRoleController
+운영기반(관리자)	13	3	정기 점검	1차	승인	통과	같음	AdminRoleService 정기 점검, AdminRoleController
+운영기반(관리자)	14	1	로그인과 잠금	1차	승인	통과	같음	AdminMapper.xml recordFailure, AdminInactiveLockService
+운영기반(관리자)	14	2	로그인과 잠금	1차	승인	통과	같음	AdminInactiveLockService. 풀어 준 계정이 다음 날 다시 잠기지 않게 상태 변경 일시도 함께 봄 (IM-209 A, 조항에는 없는 조건)
+운영기반(관리자)	14	3	로그인과 잠금	1차	승인	통과	같음	AdminMapper.xml recordFailure, AdminInactiveLockService
+운영기반(관리자)	15	1	2차 인증	1차	승인	통과	같음	AdminAuthService.login·verifyMfa, AdminSessionService 단계
+운영기반(관리자)	15	2	2차 인증	1차	승인	통과	같음	AdminAuthService.login·verifyMfa, AdminSessionService 단계
+운영기반(관리자)	16	1	세션	1차	승인	통과	같음	AdminSessionService.authenticate, V14
+운영기반(관리자)	16	2	세션	1차	승인	통과	같음	AdminSessionService.authenticate, V14
+운영기반(관리자)	16	3	세션	1차	승인	통과	같음	AdminSessionService.authenticate, V14
+운영기반(관리자)	17	1	기록	1차	승인	통과	같음	V2 이력 CHECK. 유형 수를 14 → 15로 고침 (AD-52 A)
+운영기반(관리자)	17	2	기록	1차	승인	통과	같음	V2 이력 CHECK(유형 15개), AdminAccountService.hist
+운영기반(관리자)	17	3	기록	1차	승인	통과	같음	V2 이력 CHECK(유형 15개), AdminAccountService.hist
+운영기반(관리자)	17	4	기록	1차	승인	통과	같음	V2 이력 CHECK(유형 15개), AdminAccountService.hist
+운영기반(관리자)	18	1	보관	1차	승인	통과	같음	V14 SYS_ADMIN_RETENTION_PURGE_RUN
+운영기반(시스템)	1	1	목적	1차	승인	통과	같음	V4 테이블
+운영기반(시스템)	2	1	적용 범위	1차	승인	통과	같음	V4 테이블
+운영기반(시스템)	2	2	적용 범위	1차	승인	통과	같음	V4 테이블
+운영기반(시스템)	3	1	다른 테이블 행을 가리키는 방법	1차	승인	통과	같음	SystemDailyCheckService 규칙 19개
+운영기반(시스템)	3	2	다른 테이블 행을 가리키는 방법	1차	승인	통과	같음	SystemDailyCheckService 규칙 19개
+운영기반(시스템)	3	3	다른 테이블 행을 가리키는 방법	1차	승인	통과	같음	SystemDailyCheckService 규칙 19개
+운영기반(시스템)	3	4	다른 테이블 행을 가리키는 방법	1차	승인	통과	같음	SystemDailyCheckService 규칙 19개
+운영기반(시스템)	4	1	기록 단위	1차	승인	통과	같음	StatusHistory.record, StatusHistMapper
+운영기반(시스템)	4	2	기록 단위	1차	승인	통과	같음	StatusHistory.record, StatusHistMapper
+운영기반(시스템)	4	3	기록 단위	1차	승인	통과	다름	저장할 때는 대상 테이블 이름만 확인하고 상태·사유 값은 보지 않음. 틀린 상태 값은 매일 검증 STATUS_HIST_VALUE가 찾음 (StatusHistory.record)
+운영기반(시스템)	5	1	대상 목록	1차	승인	통과	다름	코드가 쓰는 대상은 회원·시즌·스타일·스타일 컬러·SKU 5개. 표시 내용 이력 검수와 입고 예정 예약 중지는 1차에 그 기능이 없어 행이 생기지 않음 (StatusHistory.TARGETS)
+운영기반(시스템)	5	2	대상 목록	1차	승인	통과	같음	StatusHistory.TARGETS
+운영기반(시스템)	6	1	보관과 삭제	1차	승인	통과	같음	V14 SYS_RETENTION_PURGE_RUN, V26 INV_RETENTION_PURGE_RUN, ProductRetentionService
+운영기반(시스템)	6	2	보관과 삭제	1차	승인	통과	같음	V14 SYS_RETENTION_PURGE_RUN, V26 INV_RETENTION_PURGE_RUN, ProductRetentionService
+운영기반(시스템)	6	3	보관과 삭제	1차	승인	통과	같음	V14 SYS_RETENTION_PURGE_RUN, V26 INV_RETENTION_PURGE_RUN, ProductRetentionService
+운영기반(시스템)	6	4	보관과 삭제	1차	승인	통과	같음	V14 SYS_RETENTION_PURGE_RUN, V26 INV_RETENTION_PURGE_RUN, ProductRetentionService
+운영기반(시스템)	7	1	데이터 변경 로그	1차	승인	통과	같음	DataChangeLog.record
+운영기반(시스템)	7	2	데이터 변경 로그	1차	승인	통과	다름	값·사실 구분은 같음. 다만 생년월일을 바꾼 기록이 회원 행이 아니라 회원 상세(MBR_MEMBER_DETAIL)로 남음. 칸은 MBR_MEMBER에 있음 (MemberAccountService 453~456행, DataChangeLog.TARGETS)
+운영기반(시스템)	7	3	데이터 변경 로그	1차	승인	통과	다름	변경 경로는 같음. 관리자 작업 로그 ID는 모든 호출에서 비어 있음 (record 호출 18곳)
+운영기반(시스템)	7	4	데이터 변경 로그	1차	승인	통과	같음	DataChangeLog.record
+운영기반(시스템)	8	1	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	2	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	3	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	4	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	5	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	6	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	7	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	8	8	데이터 변경 대상 지정	1차	승인	통과	같음	DataChangeLog.TARGETS, SystemDailyCheckService CHANGE_TARGET_LIST
+운영기반(시스템)	9	1	관리자 작업 로그	1차	승인	통과	다름	작업 로그를 남기지 않는 쓰기 API가 있음: 상품 34, 창고 작업 12, 가격 8, 창고 이동 7, 재고 예외 5, 세트 풀기 3
+운영기반(시스템)	9	2	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	9	3	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	9	4	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	9	5	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	9	6	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	9	7	관리자 작업 로그	1차	승인	통과	같음	ActionLogWriter와 부르는 컨트롤러
+운영기반(시스템)	10	1	파티션과 보관	1차	승인	통과	같음	V4 월 파티션, V14 SYS_PARTITION_MAINTAIN
+운영기반(시스템)	10	2	파티션과 보관	1차	승인	통과	같음	V4 월 파티션, V14 SYS_PARTITION_MAINTAIN
+운영기반(시스템)	11	1	기록 단위	1차	승인	통과	같음	AccessLogWriter·PiiAccessLogger. 삭제 유형은 1차에 관리자가 개인정보를 지우는 화면이 없어 쓰는 곳 없음
+운영기반(시스템)	11	2	기록 단위	1차	승인	통과	같음	V4 CK_PII_ACCESS_LOG 7개, AccessLogWriter, PiiAccessLogger
+운영기반(시스템)	11	3	기록 단위	1차	승인	통과	같음	V4 CK_PII_ACCESS_LOG 7개, AccessLogWriter, PiiAccessLogger
+운영기반(시스템)	11	4	기록 단위	1차	승인	통과	같음	V4 CK_PII_ACCESS_LOG 7개, AccessLogWriter, PiiAccessLogger
+운영기반(시스템)	11	5	기록 단위	1차	승인	통과	같음	V4 CK_PII_ACCESS_LOG 7개, AccessLogWriter, PiiAccessLogger
+운영기반(시스템)	12	1	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	12	2	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	12	3	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	12	4	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	12	5	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	12	6	대량 조회와 다운로드	1차	승인	통과	같음	AccessLogWriter.writeDownload, SystemDailyCheckService DOWNLOAD_SUBJECT_CNT
+운영기반(시스템)	13	1	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	2	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	3	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	4	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	5	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	6	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	13	7	보관과 점검	1차	승인	통과	같음	AdminAuditService, AuditPolicy, V14, afterMigrate__app_grants.sql
+운영기반(시스템)	14	1	대상과 저장 모양	1차	승인	통과	같음	PiiArchive, V4 CK_PII_ARCHIVE
+운영기반(시스템)	14	2	대상과 저장 모양	1차	승인	통과	같음	PiiArchive, V4 CK_PII_ARCHIVE
+운영기반(시스템)	14	3	대상과 저장 모양	1차	승인	통과	같음	PiiArchive, V4 CK_PII_ARCHIVE
+운영기반(시스템)	15	1	해제와 파기	1차	승인	통과	코드 없음	휴면 전환·해제는 1차 코드에 없음
+운영기반(시스템)	15	2	해제와 파기	1차	승인	통과	같음	V14 SYS_RETENTION_PURGE_RUN
+운영기반(시스템)	16	1	옮기기	1차	승인	통과	같음	StyleLifecycleMapper·ProductMasterMapper·V17·V26의 SYS_RETIRED_KEY 저장, V4 UK
+운영기반(시스템)	16	2	옮기기	1차	승인	통과	같음	StyleLifecycleMapper·ProductMasterMapper·V17·V26의 SYS_RETIRED_KEY 저장, V4 UK
+운영기반(시스템)	17	1	발번과 보관	1차	승인	통과	같음	StyleAdminMapper.xml 30~40행
+운영기반(시스템)	17	2	발번과 보관	1차	승인	통과	같음	StyleAdminMapper.xml 30~40행
+운영기반(시스템)	18	1	범위	1차	승인	통과	같음	V4 인증번호 CHECK
+운영기반(시스템)	18	2	범위	1차	승인	통과	같음	V4 인증번호 CHECK
+운영기반(시스템)	19	1	발급과 확인	1차	승인	통과	같음	AdminMapper.xml verifyCode·recordCodeFailure·invalidateOpenCodes, NotificationService.sendDirectNow
+운영기반(시스템)	19	2	발급과 확인	1차	승인	통과	같음	AdminMapper.xml verifyCode·recordCodeFailure·invalidateOpenCodes, NotificationService.sendDirectNow
+운영기반(시스템)	19	3	발급과 확인	1차	승인	통과	같음	AdminMapper.xml verifyCode·recordCodeFailure·invalidateOpenCodes, NotificationService.sendDirectNow
+운영기반(시스템)	19	4	발급과 확인	1차	승인	통과	같음	AdminMapper.xml verifyCode·recordCodeFailure·invalidateOpenCodes, NotificationService.sendDirectNow
+운영기반(시스템)	20	1	삭제	1차	승인	통과	같음	V14 250행
+운영기반(시스템)	21	1	예외 등록	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	21	2	예외 등록	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	22	1	판정	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	23	1	외부 업체	1차	승인	통과	같음	ExternalVendors, SystemMasterService
+운영기반(시스템)	23	2	외부 업체	1차	승인	통과	같음	ExternalVendors, SystemMasterService
+운영기반(시스템)	23	3	외부 업체	1차	승인	통과	같음	ExternalVendors, SystemMasterService
+운영기반(시스템)	23	4	외부 업체	1차	승인	통과	같음	ExternalVendors, SystemMasterService
+운영기반(시스템)	24	1	영업일 달력	1차	승인	통과	같음	BusinessCalendar, SystemMasterService, V13 달력
+운영기반(시스템)	24	2	영업일 달력	1차	승인	통과	같음	BusinessCalendar, SystemMasterService, V13 달력
+운영기반(시스템)	24	3	영업일 달력	1차	승인	통과	같음	BusinessCalendar, SystemMasterService, V13 달력
+운영기반(시스템)	25	1	앱 버전	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	26	1	기록과 보관	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	26	2	기록과 보관	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	26	3	기록과 보관	3차	승인	통과	해당 차수에서	
+운영기반(시스템)	27	1	중복 요청 방지	1차	승인	통과	같음	V9·V10·V8의 요청 키 UK
+운영기반(시스템)	28	1	요청 실패 기록	1차	승인	통과	같음	SYS 테이블에 공통 실패 로그 없음
+운영기반(시스템)	29	1	정책값	1차	승인	통과	같음	V18 SYSTEM_POLICY
+운영기반(시스템)	29	2	정책값	1차	승인	통과	같음	V18 SYSTEM_POLICY
+운영기반(시스템)	30	1	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	2	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	3	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	4	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	5	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	6	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	7	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(시스템)	30	8	코드 번호	1차	승인	통과	같음	V18 코드 번호
+운영기반(배치)	1	1	목적	1차	승인	통과	같음	V3 테이블·CHECK
+운영기반(배치)	2	1	적용 범위	1차	승인	통과	같음	V3 테이블·CHECK
+운영기반(배치)	2	2	적용 범위	1차	승인	통과	같음	V3 테이블·CHECK
+운영기반(배치)	2	3	적용 범위	1차	승인	통과	같음	V3 테이블·CHECK
+운영기반(배치)	3	1	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	2	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	3	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	4	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	5	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	6	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	3	7	작업 행	1차	승인	통과	같음	V13·V30 작업 51행
+운영기반(배치)	4	1	사용 중지와 한도	1차	승인	통과	같음	BatchRunner.run, BatchAdminService.stop·updateSettings, BatchAlerts
+운영기반(배치)	4	2	사용 중지와 한도	1차	승인	통과	같음	BatchRunner.run, BatchAdminService.stop·updateSettings, BatchAlerts
+운영기반(배치)	4	3	사용 중지와 한도	1차	승인	통과	같음	BatchRunner.run, BatchAdminService.stop·updateSettings, BatchAlerts
+운영기반(배치)	5	1	실행 일정	1차	승인	통과	같음	@Scheduled 설정과 V14~V17·V26 이벤트
+운영기반(배치)	6	1	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	6	2	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	6	3	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	6	4	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	6	5	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	6	6	실행 행	1차	승인	통과	같음	V3 CK_BATCH_RUN, BatchRunner.finish·mask
+운영기반(배치)	7	1	실행 계기	1차	승인	통과	같음	V3 CK_EXECUTED_BY, BatchAdminService.manualRun·rerun
+운영기반(배치)	7	2	실행 계기	1차	승인	통과	같음	V3 CK_EXECUTED_BY, BatchAdminService.manualRun·rerun
+운영기반(배치)	7	3	실행 계기	1차	승인	통과	같음	V3 CK_EXECUTED_BY, BatchAdminService.manualRun·rerun
+운영기반(배치)	8	1	진행과 실행 환경	1차	승인	통과	다름	진행 일시는 갱신하지만 잠금 만료는 늘리지 않음 (BatchRunner.each). STB-83
+운영기반(배치)	8	2	진행과 실행 환경	1차	승인	통과	같음	BatchRunner.each, V14 PROGRESS
+운영기반(배치)	9	1	애플리케이션 배치	1차	승인	통과	같음	BatchRunner.run 잠금, V3 CK_JOB_LOCK
+운영기반(배치)	9	2	애플리케이션 배치	1차	승인	통과	같음	BatchRunner.run 잠금, V3 CK_JOB_LOCK
+운영기반(배치)	10	1	이벤트 배치	1차	승인	통과	같음	V14 SYS_BATCH_RUN_START
+운영기반(배치)	11	1	하루 한 번 작업	1차	승인	통과	같음	V3 UK_ONCE_PER_BASE_DT
+운영기반(배치)	11	2	하루 한 번 작업	1차	승인	통과	같음	V3 UK_ONCE_PER_BASE_DT
+운영기반(배치)	12	1	재실행	1차	승인	통과	같음	V3 복합 FK, SystemDailyCheckService BATCH_SELF_RERUN
+운영기반(배치)	12	2	재실행	1차	승인	통과	같음	V3 복합 FK, SystemDailyCheckService BATCH_SELF_RERUN
+운영기반(배치)	13	1	자동 재시도	1차	승인	통과	같음	BatchMonitorService.retry
+운영기반(배치)	13	2	자동 재시도	1차	승인	통과	같음	BatchMonitorService.retry
+운영기반(배치)	14	1	감시	1차	승인	통과	같음	BatchMonitorService.check
+운영기반(배치)	14	2	감시	1차	승인	통과	같음	BatchMonitorService.check
+운영기반(배치)	14	3	감시	1차	승인	통과	같음	BatchMonitorService.check
+운영기반(배치)	14	4	감시	1차	승인	통과	읽음	인프라 몫이라 코드로 볼 것이 없음
+운영기반(배치)	14	5	감시	1차	승인	통과	같음	BatchMonitorService.check
+운영기반(배치)	14	6	감시	1차	승인	통과	같음	BatchMonitorService.check
+운영기반(배치)	15	1	죽은 실행 정리	1차	승인	통과	같음	BatchRunner abortExpiredCurrentRun, BatchMonitorService.handle
+운영기반(배치)	15	2	죽은 실행 정리	1차	승인	통과	같음	BatchRunner abortExpiredCurrentRun, BatchMonitorService.handle
+운영기반(배치)	16	1	공통 프로시저	1차	승인	통과	같음	V14 공통 프로시저
+운영기반(배치)	16	2	공통 프로시저	1차	승인	통과	같음	V14 공통 프로시저
+운영기반(배치)	16	3	공통 프로시저	1차	승인	통과	같음	V14~V17·V26 핸들러. 순서는 GET DIAGNOSTICS가 먼저이고 ROLLBACK은 여러 문장을 묶는 프로시저에만 있음
+운영기반(배치)	16	4	공통 프로시저	1차	승인	통과	같음	V14 공통 프로시저
+운영기반(배치)	17	1	파티션 관리	1차	승인	통과	같음	V14 PARTITION_MAINTENANCE_RUN
+운영기반(배치)	17	2	파티션 관리	1차	승인	통과	다름	오류 하나로 프로시저 전체가 끝나 남은 테이블을 처리하지 않고 상태도 실패. 실패 건 목록도 없음 (V14 PARTITION_MAINTENANCE_RUN의 EXIT HANDLER)
+운영기반(배치)	17	3	파티션 관리	1차	승인	통과	같음	V14 PARTITION_MAINTENANCE_RUN
+운영기반(배치)	18	1	다른 도메인 참조	1차	승인	통과	같음	SystemDailyCheckService BATCH_RUN_REF
+운영기반(배치)	18	2	다른 도메인 참조	1차	승인	통과	같음	SystemDailyCheckService BATCH_RUN_REF
+운영기반(배치)	19	1	행위자	1차	승인	통과	같음	Actor.batch, V14
+운영기반(배치)	20	1	보관	1차	승인	통과	같음	V26 BATCH_RUN_PURGE_RUN
+운영기반(배치)	20	2	보관	1차	승인	통과	같음	V26 BATCH_RUN_PURGE_RUN
+운영기반(배치)	21	1	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	21	2	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	21	3	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	21	4	개인정보 파기 작업	1차	승인	통과	다름	차례와 건수 요약은 같음. 한 테이블이 실패하면 나머지를 하지 않고 실패로 끝남 (V14 SYS_RETENTION_PURGE_RUN의 EXIT HANDLER)
+운영기반(배치)	21	5	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	21	6	개인정보 파기 작업	3차	승인	통과	해당 차수에서	
+운영기반(배치)	21	7	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	21	8	개인정보 파기 작업	1차	승인	통과	읽음	운영 절차. 수동 실행 길은 BatchAdminService.manualRun에 있음
+운영기반(배치)	21	9	개인정보 파기 작업	1차	승인	통과	같음	V14·V17·V26 파기 프로시저, V13 PII_PURGE_YN
+운영기반(배치)	22	1	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	2	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	3	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	4	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	5	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	6	클레임 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	22	7	클레임 작업 (2차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	23	1	프로모션 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	23	2	프로모션 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	23	3	프로모션 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	23	4	프로모션 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	23	5	프로모션 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	24	1	전시·리뷰·고객센터 작업 (3차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	24	2	전시·리뷰·고객센터 작업 (3차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	24	3	전시·리뷰·고객센터 작업 (3차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	24	4	전시·리뷰·고객센터 작업 (3차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	24	5	전시·리뷰·고객센터 작업 (3차)	3차	승인	통과	해당 차수에서	
+운영기반(배치)	25	1	정산·이체 작업 (4차, 이체 2차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	25	2	정산·이체 작업 (4차, 이체 2차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	25	3	정산·이체 작업 (4차, 이체 2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	25	4	정산·이체 작업 (4차, 이체 2차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	26	1	배송 사고 작업 (2차)	2차	승인	통과	해당 차수에서	
+운영기반(배치)	27	1	생산·소싱 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	27	2	생산·소싱 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	27	3	생산·소싱 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	28	1	창고 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	28	2	창고 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	28	3	창고 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(배치)	28	4	창고 작업 (4차)	4차	승인	통과	해당 차수에서	
+운영기반(알림)	1	1	목적	1차	승인	통과	같음	V4 발송·템플릿 테이블
+운영기반(알림)	2	1	적용 범위	1차	승인	통과	같음	V4 발송·템플릿 테이블
+운영기반(알림)	2	2	적용 범위	1차	승인	통과	같음	V4 발송·템플릿 테이블
+운영기반(알림)	2	3	적용 범위	1차	승인	통과	같음	V4 발송·템플릿 테이블
+운영기반(알림)	2	4	적용 범위	1차	승인	통과	같음	V4 발송·템플릿 테이블
+운영기반(알림)	3	1	발송 행	1차	승인	통과	같음	NotificationService.request
+운영기반(알림)	3	2	발송 행	1차	승인	통과	같음	NotificationService.request
+운영기반(알림)	3	3	발송 행	1차	승인	통과	같음	NotificationService.request
+운영기반(알림)	4	1	중복 발송 방지	1차	승인	통과	같음	V4 UK, NotificationService.request, OrderNotices
+운영기반(알림)	4	2	중복 발송 방지	1차	승인	통과	같음	V4 UK, NotificationService.request, OrderNotices
+운영기반(알림)	5	1	발송 상태	1차	승인	통과	같음	NotificationSender 상태 전이
+운영기반(알림)	5	2	발송 상태	1차	승인	통과	미룸	접수가 끝인 채널은 같음. 이메일 반송을 받는 주소는 2차 (차수-19 A)
+운영기반(알림)	5	3	발송 상태	1차	승인	통과	같음	NotificationSender 상태 전이
+운영기반(알림)	6	1	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	2	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	3	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	4	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	5	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	6	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	6	7	잡기와 재시도	1차	승인	통과	같음	NotificationMapper.xml lockClaimable, NotificationSender.claim·finishFailure, NotificationService.sendDirectNow
+운영기반(알림)	7	1	예약 발송	1차	승인	통과	같음	V4 SCHEDULED_SEND_AT
+운영기반(알림)	7	2	예약 발송	1차	승인	통과	코드 없음	1차에 예약 발송하는 종류가 없음
+운영기반(알림)	8	1	알림 종류	1차	승인	통과	같음	NotificationType, V18
+운영기반(알림)	8	2	알림 종류	1차	승인	통과	같음	NotificationType, V18
+운영기반(알림)	8	3	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	4	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	5	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	6	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	7	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	8	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	9	알림 종류	3차	승인	통과	해당 차수에서	
+운영기반(알림)	8	10	알림 종류	3차	승인	통과	해당 차수에서	
+운영기반(알림)	8	11	알림 종류	3차	승인	통과	해당 차수에서	
+운영기반(알림)	8	12	알림 종류	3차	승인	통과	해당 차수에서	
+운영기반(알림)	8	13	알림 종류	2차	승인	통과	해당 차수에서	
+운영기반(알림)	8	14	알림 종류	4차	승인	통과	해당 차수에서	
+운영기반(알림)	8	15	알림 종류	4차	승인	통과	해당 차수에서	
+운영기반(알림)	8	16	알림 종류	4차	승인	통과	해당 차수에서	
+운영기반(알림)	9	1	템플릿 버전	1차	승인	통과	같음	NotificationTemplateService
+운영기반(알림)	9	2	템플릿 버전	1차	승인	통과	같음	NotificationTemplateService
+운영기반(알림)	9	3	템플릿 버전	1차	승인	통과	같음	NotificationTemplateService
+운영기반(알림)	9	4	템플릿 버전	1차	승인	통과	같음	NotificationTemplateService
+운영기반(알림)	9	5	템플릿 버전	1차	승인	통과	같음	NotificationTemplateService
+운영기반(알림)	10	1	보낸 내용	1차	승인	통과	같음	NotificationSender.call, TemplateRules
+운영기반(알림)	10	2	보낸 내용	1차	승인	통과	같음	NotificationSender.call, TemplateRules
+운영기반(알림)	10	3	보낸 내용	1차	승인	통과	같음	NotificationSender.call, TemplateRules
+운영기반(알림)	11	1	광고성 표기	1차	승인	통과	같음	TemplateRules.checkAdvertisingLabels
+운영기반(알림)	11	2	광고성 표기	1차	승인	통과	같음	TemplateRules.checkAdvertisingLabels
+운영기반(알림)	11	3	광고성 표기	1차	승인	통과	미룸	표기 검사 함수는 있으나 전송자 이름·연락처는 검사하지 않음. 1차에 광고성 종류가 없어 쓰이지 않음 (TemplateRules)
+운영기반(알림)	11	4	광고성 표기	1차	승인	통과	미룸	(광고) 표시와 무료 수신거부만 검사. 전송자 이름·전화번호는 검사하지 않음. 1차에 광고성 종류가 없음 (TemplateRules)
+운영기반(알림)	11	5	광고성 표기	1차	승인	통과	같음	TemplateRules.checkAdvertisingLabels
+운영기반(알림)	12	1	수신 대상	1차	승인	통과	같음	NotificationService.setRecipient, NotificationSendQueryService
+운영기반(알림)	12	2	수신 대상	1차	승인	통과	같음	NotificationService.setRecipient, NotificationSendQueryService
+운영기반(알림)	12	3	수신 대상	1차	승인	통과	코드 없음	1차에 앱 푸시를 쓰는 종류가 없음
+운영기반(알림)	12	4	수신 대상	1차	승인	통과	같음	NotificationService.setRecipient, NotificationSendQueryService
+운영기반(알림)	12	5	수신 대상	1차	승인	통과	같음	NotificationService.setRecipient, NotificationSendQueryService
+운영기반(알림)	13	1	수신 동의 판단	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	13	2	수신 동의 판단	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	13	3	수신 동의 판단	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	13	4	수신 동의 판단	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	14	1	발송 안 함	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	14	2	발송 안 함	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없어 발송 직전 판단 코드가 없음
+운영기반(알림)	15	1	법정 통지 의무	2차	승인	통과	해당 차수에서	
+운영기반(알림)	15	2	법정 통지 의무	2차	승인	통과	해당 차수에서	
+운영기반(알림)	15	3	법정 통지 의무	2차	승인	통과	해당 차수에서	
+운영기반(알림)	16	1	대체 발송	1차	승인	통과	같음	NotificationSender.afterFailure, NotificationDeadlineMonitorService
+운영기반(알림)	16	2	대체 발송	1차	승인	통과	같음	NotificationSender.afterFailure, NotificationDeadlineMonitorService
+운영기반(알림)	16	3	대체 발송	1차	승인	통과	같음	NotificationSender.afterFailure, NotificationDeadlineMonitorService
+운영기반(알림)	16	4	대체 발송	1차	승인	통과	코드 없음	업체 자동 대체 결과를 받는 코드가 없음
+운영기반(알림)	17	1	업체 결과	2차	승인	통과	해당 차수에서	
+운영기반(알림)	17	2	업체 결과	1차	승인	통과	같음	NotificationSender.inquire
+운영기반(알림)	17	3	업체 결과	1차	승인	통과	미룸	업체 코드 대응 그룹은 업체 계약 때 만듦. 지금은 어댑터가 실패 사유를 줌
+운영기반(알림)	17	4	업체 결과	1차	승인	통과	같음	NotificationSender.inquire
+운영기반(알림)	18	1	업무 반영	1차	승인	통과	같음	NotificationSender.applyInResult·applyRetry, OrderNotices 114행, AdConsentNotices
+운영기반(알림)	18	2	업무 반영	1차	승인	통과	같음	NotificationSender.applyInResult·applyRetry, OrderNotices 114행, AdConsentNotices
+운영기반(알림)	18	3	업무 반영	1차	승인	통과	같음	NotificationSender.applyInResult·applyRetry, OrderNotices 114행, AdConsentNotices
+운영기반(알림)	18	4	업무 반영	1차	승인	통과	같음	NotificationSender.applyInResult·applyRetry, OrderNotices 114행, AdConsentNotices
+운영기반(알림)	18	5	업무 반영	1차	승인	통과	같음	NotificationSender.applyInResult·applyRetry, OrderNotices 114행, AdConsentNotices
+운영기반(알림)	19	1	참조	1차	승인	통과	같음	V4 FK
+운영기반(알림)	19	2	참조	1차	승인	통과	같음	V4 FK
+운영기반(알림)	20	1	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	20	2	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	20	3	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	20	4	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	20	5	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	20	6	보관과 삭제	1차	승인	통과	같음	V14 SYS_NOTIFICATION_PURGE_RUN, NotificationType 보관 개월
+운영기반(알림)	21	1	탈퇴·휴면 회원	1차	승인	통과	같음	NotificationMapper.xml 157~187행
+운영기반(알림)	21	2	탈퇴·휴면 회원	1차	승인	통과	코드 없음	1차에 광고성·주제 알림이 없음
+운영기반(통계)	1	1	목적	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	2	1	적용 범위	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	2	2	적용 범위	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	2	3	적용 범위	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	2	4	적용 범위	2차	승인	통과	해당 차수에서	
+운영기반(통계)	2	5	적용 범위	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	3	1	매출 일자와 채널	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	3	2	매출 일자와 채널	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	4	1	금액 구성	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	4	2	금액 구성	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	4	3	금액 구성	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	4	4	금액 구성	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	5	1	늦게 온 취소·환불	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	5	2	늦게 온 취소·환불	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	5	3	늦게 온 취소·환불	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	6	1	정산 매출과의 관계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	6	2	정산 매출과의 관계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	7	1	행과 사건 수	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	7	2	행과 사건 수	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	8	1	그날 끝 상태와 등급 분포	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	8	2	그날 끝 상태와 등급 분포	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	8	3	그날 끝 상태와 등급 분포	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	9	1	일 집계 배치	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	9	2	일 집계 배치	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	9	3	일 집계 배치	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	10	1	오늘 숫자	1차	승인	통과	같음	StatService.salesRows·memberRows
+운영기반(통계)	11	1	매일 검증	1차	승인	통과	같음	SystemDailyCheckService.stat
+운영기반(통계)	12	1	제외 대상	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	13	1	개인을 알아볼 수 없는 집계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	13	2	개인을 알아볼 수 없는 집계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	13	3	개인을 알아볼 수 없는 집계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	13	4	개인을 알아볼 수 없는 집계	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	14	1	보관과 저장 구조	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	14	2	보관과 저장 구조	1차	승인	통과	같음	V4 통계 테이블, V15 계산 프로시저
+운영기반(통계)	15	1	통계 화면	1차	승인	통과	같음	StatService, AdminStatController
+운영기반(통계)	15	2	통계 화면	1차	승인	통과	같음	StatService, AdminStatController
+운영기반(통계)	15	3	통계 화면	1차	승인	통과	같음	StatService, AdminStatController
+운영기반(통계)	15	4	통계 화면	1차	승인	통과	같음	StatService, AdminStatController
+운영기반(통계)	16	1	권한	1차	승인	통과	같음	AdminStatController 권한
+운영기반(통계)	16	2	권한	1차	승인	통과	같음	AdminStatController 권한
+운영기반(통계)	17	1	다운로드와 기록	1차	승인	통과	같음	StatService 173행, AdminStatController
+운영기반(통계)	17	2	다운로드와 기록	1차	승인	통과	같음	StatService 173행, AdminStatController
+운영기반(통계)	17	3	다운로드와 기록	1차	승인	통과	같음	StatService 173행, AdminStatController

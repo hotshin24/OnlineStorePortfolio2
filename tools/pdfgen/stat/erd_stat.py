@@ -23,7 +23,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 운영 기반 묶음 · 통계 (SYS_STAT_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/stat/erd_stat.py ({TODAY}). 통계 1차 테이블 {len(BY)}개(이름 후보, ST-1~ST-38). FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A).',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/stat/erd_stat.py ({TODAY}). 통계 1차 테이블 {len(BY)}개(이름 확정, ST-1~ST-38). FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A).',
          '%% ' + SRC.replace('`', ''),
          'erDiagram']
     for g, ns in GROUPS:
@@ -39,7 +39,7 @@ def summary_cells():
     cells = []
     assert set(BY) == set(POS)
     cells.append(f'<mxCell id="sttitle" value="{esc("운영 기반 묶음 · 통계 (SYS_STAT_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → stat/erd_stat.py ({TODAY}) · 통계 1차 테이블 {len(BY)}개(이름 후보, ST-1~ST-38) · FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A) · ' + SRC.replace('`', ''))
+    note = (f'생성: tools/pdfgen/erd/erd.py → stat/erd_stat.py ({TODAY}) · 통계 1차 테이블 {len(BY)}개(이름 확정, ST-1~ST-38) · FK를 걸지도 받지도 않아 관계선이 없다 (ST-28 A) · ' + SRC.replace('`', ''))
     cells.append(f'<mxCell id="stnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="900" height="70" as="geometry"/></mxCell>')
     for k, n in enumerate(BY, 1):
         x, y, w, h = POS[n]

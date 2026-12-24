@@ -36,7 +36,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 운영 기반 묶음 · 알림 (SYS_NOTIFICATION_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ntf/erd_ntf.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 알림 1차 테이블 {len(BY)}개(이름 후보, NT-1~NT-28). 다른 도메인 상자는 수신 대상(회원·주문·관리자)과 업체(시스템 외부 업체 마스터) FK가 가리키는 테이블이다. 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않았다.',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/ntf/erd_ntf.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 알림 1차 테이블 {len(BY)}개(이름 확정, NT-1~NT-28). 다른 도메인 상자는 수신 대상(회원·주문·관리자)과 업체(시스템 외부 업체 마스터) FK가 가리키는 테이블이다. 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않았다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -85,7 +85,7 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="ntitle" value="{esc("운영 기반 묶음 · 알림 (SYS_NOTIFICATION_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → ntf/erd_ntf.py ({TODAY}) · 알림 1차 테이블 {len(BY)}개(이름 후보, NT-1~NT-28) · 회색 점선 상자 = 다른 도메인(회원, 주문, 관리자, 시스템) · 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않음 · 아래 고리 = 대체 발송 자기 FK · 발송 → 템플릿은 복합 FK(같은 종류·채널) · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → ntf/erd_ntf.py ({TODAY}) · 알림 1차 테이블 {len(BY)}개(이름 확정, NT-1~NT-28) · 회색 점선 상자 = 다른 도메인(회원, 주문, 관리자, 시스템) · 업무 참조·동의·기기 행 값 참조(FK 없음)는 그리지 않음 · 아래 고리 = 대체 발송 자기 FK · 발송 → 템플릿은 복합 FK(같은 종류·채널) · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="nnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1000" height="56" as="geometry"/></mxCell>')
     vid = {}

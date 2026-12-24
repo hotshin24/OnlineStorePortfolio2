@@ -94,6 +94,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>그룹·값 행은 지우지 않고 <code>USE_YN = N</code>으로만 멈춘다(CM-22 A, 선행 4의 예외). 사용 컬럼 행은 단순 매핑이라 물리 삭제. 파티션은 없다. 시드는 도메인마다 Flyway 파일 하나 (CM-11 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('공통코드 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

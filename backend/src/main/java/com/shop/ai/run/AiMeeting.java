@@ -33,6 +33,7 @@ import java.util.stream.Stream;
 /**
  * 운영 회의실(#15). 총괄이 정해진 네 도우미 가운데 필요한 것을 고르고 질문을 나눈다 → 고른 도우미가 자식 실행으로 각자의 도구를 써서 답한다 → 총괄이 모은다.
  * 호출 수, 토큰, 비용, 시간은 한 몫이다. 자식은 요청한 관리자의 권한으로 돌고, 볼 수 없는 부분은 실행하지 않고 빠진 부분에 적는다.
+ * 결과를 낸 부분 = 답이 검사를 통과했고 성공한 도구 조회가 하나 이상인 자식. 조회가 0건이어도 결과다. 하나도 없으면 회의는 실패다(일부 성공이 아니다).
  * 보고서의 숫자는 자식의 답과 질문에 있는 것만 통과한다. 표와 출처는 자식의 것을 서버가 그대로 옮긴다. 하나가 실패해도 보고서는 나온다.
  */
 class AiMeeting {
@@ -72,7 +73,10 @@ class AiMeeting {
 
     private record Task(AiDefinition def, String question) {}
 
-    private record Part(Task task, long runId, AiAnswer answer, Failure failure) {}
+    private record Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read) {
+        /** 결과를 냈는가 */
+        boolean produced() { return answer != null && read; }
+    }
 
     private record Outcome(End end, Failure failure, AiAnswer answer) {}
 
@@ -123,13 +127,13 @@ class AiMeeting {
                 if (t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p))) missing.add(t.def().name() + NOT_PERMITTED);
                 else if (version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor())) missing.add(t.def().name() + NOT_AVAILABLE);
                 else if (parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
-                else parts.add(new Part(t, store.insertChild(runId, parts.size() + 1, version, t.question(), null), null, null));
+                else parts.add(new Part(t, store.insertChild(runId, parts.size() + 1, version, t.question(), null), null, null, false));
             }
             return true;
         });
         if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
         parts.forEach(p -> children.add(p.runId()));
-        if (parts.isEmpty()) return new Outcome(End.PARTIALLY_SUCCEEDED, null, text("물어본 부분의 자료를 볼 수 없어 정리하지 못했습니다.", missing));
+        if (parts.isEmpty()) return new Outcome(End.FAILED, Failure.INTERNAL, null);   // 실패한 실행에는 답을 저장하지 않으므로 빠진 까닭도 남지 않는다
 
         List<Callable<Part>> work = parts.stream().map(p -> (Callable<Part>) () -> answer(p, allowance.share(CHILD_CALLS, new Keep(1, REPORT_INPUT, reply)), me, prompt, canceled)).toList();
         List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, end - forReport - System.nanoTime())));
@@ -138,14 +142,14 @@ class AiMeeting {
             if (done.get(i).ok()) parts.set(i, done.get(i).value());
             else {
                 store.endChild(p.runId(), End.FAILED, Failure.TIMEOUT, null);
-                parts.set(i, new Part(p.task(), p.runId(), null, Failure.TIMEOUT));
+                parts.set(i, new Part(p.task(), p.runId(), null, Failure.TIMEOUT, false));
             }
         }
         if (canceled.getAsBoolean()) return new Outcome(End.CANCELED, null, null);
         if (parts.stream().anyMatch(p -> p.failure() == Failure.SUBJECT_REVOKED)) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
-        for (Part p : parts) if (p.answer() == null) missing.add(p.task().def().name() + (p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
-        List<Part> good = parts.stream().filter(p -> p.answer() != null).toList();
-        if (good.isEmpty()) return new Outcome(End.FAILED, parts.getFirst().failure(), null);
+        for (Part p : parts) if (!p.produced()) missing.add(p.task().def().name() + (p.answer() != null ? " (조회한 자료 없음)" : p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
+        List<Part> good = parts.stream().filter(Part::produced).toList();
+        if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
         // 3. 모으기
         String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", good.stream().map(AiMeeting::told).toList(), "missing", missing));
@@ -167,7 +171,14 @@ class AiMeeting {
         AiRunLoop.Result r = loop.run(d.agent(), share, me, prompt + "\n[맡은 부분] " + p.task().question() + "\n맡은 부분만 답한다. 자료는 한 번에 모두 조회한다.", canceled, store.recorder(p.runId(), d));
         // 총괄이 쓴 질문의 숫자는 근거가 아니다. 원래 질문과 도구 결과에 있는 숫자만 통과한다
         AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r);
-        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure());
+        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty());
+    }
+
+    /** 가장 많은 실패 사유, 같은 수면 앞 순번의 것. 자료 없이 답만 한 자식은 쓸 답을 만들지 못한 것으로 센다 */
+    private static Failure most(List<Part> parts) {
+        Map<Failure, Integer> n = new LinkedHashMap<>();
+        for (Part p : parts) n.merge(p.failure() == null ? Failure.BAD_REPLY : p.failure(), 1, Integer::sum);
+        return n.entrySet().stream().reduce((a, b) -> b.getValue() > a.getValue() ? b : a).orElseThrow().getKey();
     }
 
     /** 읽을 수 없으면 null. 모르는 이름, 두 번 적은 이름, 빈 질문은 버린다 */

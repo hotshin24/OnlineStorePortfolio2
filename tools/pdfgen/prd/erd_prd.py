@@ -50,9 +50,9 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 상품 도메인 (PRD) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/prd/erd_prd.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 1차 테이블 이름은 확정(공통 명명 정책), 2~4차는 후보',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, ||--o| 1:1(공유 PK). 선 이름은 FK 컬럼',
-         '%% 다른 도메인 상자: 상품을 참조하는 회원 테이블(확정 이름, 재입고 알림 신청은 후보)과 운영 기반 묶음(관리자, 후보)',
+         '%% 다른 도메인 상자: 상품을 참조하는 회원 테이블과 운영 기반 묶음(관리자)',
          'erDiagram']
     for g, ns in GROUPS:
         L.append(f'    %% ---- {g}')
@@ -133,7 +133,7 @@ def summary_cells():
     assert not missing, missing
     grp = {n: gi for gi, (g, ns) in enumerate(GROUPS) for n in ns}
     cells.append(f'<mxCell id="ptitle" value="{esc("상품 도메인 (PRD) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="-150" y="0" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → prd/erd_prd.py ({TODAY}) · 상품 테이블 {len(BY)}개, 이름은 모두 후보 · 컬럼 없이 테이블과 관계만 표시 · 상자 색 = 테이블 그룹 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → prd/erd_prd.py ({TODAY}) · 상품 테이블 {len(BY)}개, 1차 테이블 이름은 확정(공통 명명 정책), 2~4차는 후보 · 컬럼 없이 테이블과 관계만 표시 · 상자 색 = 테이블 그룹 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽, 까마귀발 없는 선 = 1:1(공유 PK) · 회색 점선 상자 = 다른 도메인')
     cells.append(f'<mxCell id="pnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="-150" y="40" width="2900" height="30" as="geometry"/></mxCell>')
     lx = -150
