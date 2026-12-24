@@ -1,0 +1,63 @@
+package com.shop.member.sanction;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.EnumSet;
+import java.util.Set;
+
+/**
+ * 회원 제재가 지금 유효한지, 승인이 필요한지, 언제부터 시작하는지 (회원 C-314 A·C-315 A, 확정설계_회원.md 2-11, 2-15, 2-16).
+ * 부르는 쪽은 회원 행을 잠근 뒤 제재 행을 다시 읽어 넘긴다. 모든 시각은 한 번 읽은 now를 같이 쓴다.
+ */
+public final class SanctionRules {
+
+    public enum Type { ORDER, COUPON_POINT, REVIEW, PAYMENT, INQUIRY, ACCOUNT_SUSPENSION }
+
+    public enum State { PENDING, ACTIVE, REJECTED, RELEASED, ENDED }
+
+    /** @param end null이면 무기한. 시작은 포함하고 끝은 포함하지 않는다 */
+    public record Sanction(Type type, State state, LocalDateTime start, LocalDateTime end) {
+        public Sanction {
+            if (end != null && !end.isAfter(start)) throw new IllegalArgumentException("종료는 시작보다 뒤여야 한다");
+        }
+
+        /** 종료 배치가 늦어도 기간이 지나면 풀린 것이다. 상태 값만 보고 막지 않는다 */
+        public boolean effectiveAt(LocalDateTime now) {
+            return state == State.ACTIVE && !now.isBefore(start) && (end == null || now.isBefore(end));
+        }
+    }
+
+    private SanctionRules() {}
+
+    /** 지금 막힌 기능. 자격 테이블의 Y/N 캐시와 회원 상태(전체 정지)는 이 결과로 다시 계산한다. 겹친 제재 하나를 풀어도 남은 것이 있으면 그대로 막힌다 */
+    public static Set<Type> restricted(Collection<Sanction> all, LocalDateTime now) {
+        Set<Type> out = EnumSet.noneOf(Type.class);
+        for (Sanction s : all) if (s.effectiveAt(now)) out.add(s.type());
+        return out;
+    }
+
+    /** 전체 정지와 무기한 제한은 다른 관리자의 승인이 필요하다. 장기 제한과 반복 연장은 C-316 답 대기라 넣지 않았다 */
+    public static boolean needsApproval(Type type, LocalDateTime end) {
+        return type == Type.ACCOUNT_SUSPENSION || end == null;
+    }
+
+    /**
+     * 승인하거나 바로 적용할 때의 시작 일시. 승인이 늦어도 지난 기간을 소급해 막지 않는다.
+     *
+     * @throws IllegalStateException 적용하기 전에 기간이 이미 끝났다. 요청을 다시 만들어야 한다
+     */
+    public static LocalDateTime startWhenApplied(LocalDateTime requestedStart, LocalDateTime end, LocalDateTime now) {
+        LocalDateTime start = requestedStart.isBefore(now) ? now : requestedStart;
+        if (end != null && !end.isAfter(start)) throw new IllegalStateException("적용하기 전에 제재 기간이 끝났다");
+        return start;
+    }
+
+    /**
+     * 이전 제재를 새 제재로 바꿀 때 이전 행에 적을 해제 일시 = 새 행의 시작 일시. 빈틈도 겹침도 없다.
+     *
+     * @return 이전 제재가 이미 끝났거나 유효하지 않으면 null. 이때는 이전 행을 고치지 않는다
+     */
+    public static LocalDateTime releaseForReplacement(Sanction previous, LocalDateTime newStart) {
+        return previous.effectiveAt(newStart) ? newStart : null;
+    }
+}

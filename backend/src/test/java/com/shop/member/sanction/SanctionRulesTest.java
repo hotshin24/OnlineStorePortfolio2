@@ -1,0 +1,89 @@
+package com.shop.member.sanction;
+
+import com.shop.member.sanction.SanctionRules.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Random;
+
+import static com.shop.member.sanction.SanctionRules.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class SanctionRulesTest {
+
+    private static final LocalDateTime T = LocalDateTime.of(2026, 12, 10, 9, 0);
+
+    private static Sanction active(Type type, int from, Integer to) {
+        return new Sanction(type, State.ACTIVE, T.plusDays(from), to == null ? null : T.plusDays(to));
+    }
+
+    @Test
+    @DisplayName("시작 시각은 막고 끝 시각은 풀린다. 종료 배치가 늦어 상태가 적용이어도 풀린 것이다")
+    void boundary() {
+        Sanction s = active(Type.ORDER, 0, 7);
+        assertThat(s.effectiveAt(T.minusNanos(1000))).isFalse();
+        assertThat(s.effectiveAt(T)).isTrue();
+        assertThat(s.effectiveAt(T.plusDays(7).minusNanos(1000))).isTrue();
+        assertThat(s.effectiveAt(T.plusDays(7))).isFalse();
+        assertThat(active(Type.ORDER, 0, null).effectiveAt(T.plusYears(10))).isTrue();
+        assertThatThrownBy(() -> active(Type.ORDER, 0, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("승인 대기·반려·조기 해제·종료는 막지 않는다")
+    void onlyActive() {
+        for (State st : State.values()) assertThat(new Sanction(Type.REVIEW, st, T, null).effectiveAt(T)).isEqualTo(st == State.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("같은 기능의 제재가 겹치면 하나를 풀어도 남은 제재로 막힌다")
+    void overlap() {
+        Sanction other = active(Type.PAYMENT, 0, 5);
+        assertThat(restricted(List.of(new Sanction(Type.PAYMENT, State.RELEASED, T, null), other, active(Type.REVIEW, 1, 2)), T))
+                .containsExactly(Type.PAYMENT);
+        assertThat(restricted(List.of(other), T.plusDays(5))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("전체 정지와 무기한만 승인이 필요하다")
+    void approval() {
+        assertThat(needsApproval(Type.ACCOUNT_SUSPENSION, T.plusDays(1))).isTrue();
+        assertThat(needsApproval(Type.REVIEW, null)).isTrue();
+        assertThat(needsApproval(Type.REVIEW, T.plusDays(7))).isFalse();
+    }
+
+    @Test
+    @DisplayName("승인이 늦으면 승인한 때부터 시작하고, 기간이 이미 끝났으면 적용하지 않는다")
+    void lateApproval() {
+        assertThat(startWhenApplied(T, T.plusDays(7), T.plusDays(2))).isEqualTo(T.plusDays(2));
+        assertThat(startWhenApplied(T.plusDays(3), null, T)).isEqualTo(T.plusDays(3));
+        assertThatThrownBy(() -> startWhenApplied(T, T.plusDays(7), T.plusDays(7))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("연장 5,000번: 이전 제재가 유효할 때 바꾸면 빈틈과 겹침이 없고, 끝난 뒤 승인하면 그 사이는 막지 않는다")
+    void replacement() {
+        Random r = new Random(16);
+        int replaced = 0, late = 0;
+        for (int n = 0; n < 5_000; n++) {
+            Sanction old = active(Type.ORDER, 0, 1 + r.nextInt(10));
+            LocalDateTime now = T.plusDays(r.nextInt(15));
+            Sanction next = new Sanction(Type.ORDER, State.ACTIVE, startWhenApplied(T, T.plusDays(30), now), T.plusDays(30));
+            LocalDateTime release = releaseForReplacement(old, next.start());
+            for (int d = 0; d < 30; d++) {
+                LocalDateTime at = T.plusDays(d);
+                boolean byOld = release == null ? old.effectiveAt(at) : old.effectiveAt(at) && at.isBefore(release);
+                boolean byNew = next.effectiveAt(at);
+                assertThat(byOld && byNew).as("겹침").isFalse();
+                if (release != null) assertThat(byOld || byNew).as("빈틈").isTrue();
+                else if (!at.isBefore(old.end()) && at.isBefore(now)) assertThat(byOld || byNew).as("소급").isFalse();
+            }
+            if (release == null) late++; else replaced++;
+        }
+        assertThat(replaced).isPositive();
+        assertThat(late).isPositive();
+    }
+}
