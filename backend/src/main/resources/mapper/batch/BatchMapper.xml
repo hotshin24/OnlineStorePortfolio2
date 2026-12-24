@@ -3,7 +3,7 @@
 <mapper namespace="com.shop.batch.BatchMapper">
 
     <select id="findJob" resultType="com.shop.batch.BatchJobRow">
-        SELECT BATCH_JOB_ID, JOB_CD, USE_YN, EXECUTION_MEANS_CD, EXECUTION_LIMIT_MINUTE_CNT, ONCE_PER_BASE_DATE_YN
+        SELECT BATCH_JOB_ID, JOB_CD, USE_YN, EXECUTION_MEANS_CD, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, ONCE_PER_BASE_DATE_YN
           FROM SYS_BATCH_JOB WHERE JOB_CD = #{jobCd} AND DELETED_AT IS NULL
     </select>
 

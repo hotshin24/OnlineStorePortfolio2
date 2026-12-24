@@ -35,7 +35,8 @@ class BatchProgressFailureTest {
         job.batchJobId = 1;
         job.jobCd = "PAY_REFUND_PROCESS";
         job.useYn = "Y";
-        job.executionLimitMinuteCnt = 30;
+        job.executionLimitMinuteCnt = 60;
+        job.noProgressLimitMinuteCnt = 10;
         job.oncePerBaseDateYn = "N";
         when(mapper.findJob(any())).thenReturn(job);
         when(mapper.acquireLock(anyLong(), anyLong(), any(), any(), any(), any(), any())).thenReturn(1);
@@ -71,13 +72,27 @@ class BatchProgressFailureTest {
     }
 
     @Test
-    @DisplayName("업무 작업: 진행을 계속 적지 못한 채 잠금의 만료가 지나면 남은 대상을 두고 실패한다 (다른 실행이 넘겨받을 수 있으므로)")
+    @DisplayName("업무 작업: 진행을 계속 적지 못하면, 감시가 잠금을 풀 수 있는 진행 없음 한도(10분)의 절반에서 멈추고 실패한다. 두 실행이 겹치지 않는다")
     void expired() {
         when(mapper.extendLock(anyLong(), anyLong(), any(), any(), any())).thenThrow(new CannotAcquireLockException("잠금 대기 초과"));
         List<Integer> done = new ArrayList<>();
-        BatchRunRow r = run(done, 16);
+        Instant start = now;
+        BatchRunRow r = run(done, 3);
+        assertThat(done).containsExactly(1, 2);   // 3분에는 이어 가고 6분에는 멈춤
+        assertThat(Duration.between(start, now)).isLessThan(Duration.ofMinutes(10));
+        assertThat(r.batchRunStatusCd).isEqualTo("FAILED");
+        assertThat(r.failureCnt).isZero();
+    }
+
+    @Test
+    @DisplayName("업무 작업: 적기에 실패한 뒤 다시 적어 보니 잠금이 다른 실행 것이면(0행) 남은 대상을 시작하지 않는다")
+    void lostAfterFailure() {
+        when(mapper.extendLock(anyLong(), anyLong(), any(), any(), any())).thenThrow(new CannotAcquireLockException("잠금 대기 초과")).thenReturn(0);
+        List<Integer> done = new ArrayList<>();
+        BatchRunRow r = run(done, 1);
         assertThat(done).containsExactly(1, 2);
         assertThat(r.batchRunStatusCd).isEqualTo("FAILED");
+        assertThat(r.errorSummaryCn).isEqualTo(BatchRunner.LOCK_LOST);
     }
 
     @Test

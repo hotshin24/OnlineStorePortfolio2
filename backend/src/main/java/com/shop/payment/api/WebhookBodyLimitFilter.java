@@ -26,7 +26,11 @@ import java.nio.charset.StandardCharsets;
 public class WebhookBodyLimitFilter extends OncePerRequestFilter {
 
     static final String PATH = "/api/pg/webhooks/";
-    static final int MAX_BYTES = 64 * 1024;   // [제안] 토스 결제 상태 웹훅은 결제 한 건의 내용이라 몇 KB다
+    /**
+     * [제안] 토스 문서에는 본문의 최대 크기가 없다 (2026-12-25 확인). 결제 상태 웹훅은 결제 한 건 전체(Payment 객체)이고 취소 이력이 부분 취소마다 는다.
+     * 적힌 최대 길이로 어림하면 metadata(값 2,000자 5개)가 한글로 약 31KB, 취소 한 번이 1~2KB라 64KB는 빠듯하다. 진짜 웹훅을 거절하면 7번 뒤 끊기므로 넉넉히 둔다
+     */
+    static final int MAX_BYTES = 256 * 1024;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest req) {

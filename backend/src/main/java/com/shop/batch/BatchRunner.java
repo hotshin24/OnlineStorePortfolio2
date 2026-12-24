@@ -173,7 +173,7 @@ public class BatchRunner {
                 log.debug("배치 {}: 다른 실행이 잠금을 쥐고 있어 건너뜀", jobCd);
                 return null;
             }
-            BatchContext ctx = new BatchContext(run, job.executionLimitMinuteCnt, check ? checkUntil(job, start) : null);
+            BatchContext ctx = new BatchContext(run, job, check ? checkUntil(job, start) : null);
             RuntimeException error = null;
             String stopped = null;
             MDC.put("batchRun", run.logTraceKeyVal);
@@ -282,13 +282,16 @@ public class BatchRunner {
         private final LocalDateTime checkUntil;
         private final int lockMinutes;
         private boolean aborted;
-        /** 이 실행이 쥔 작업 잠금의 만료 */
-        private LocalDateTime lockUntil;
+        /** 진행을 적고 잠금이 내 것임을 마지막으로 확인한 때 */
+        private LocalDateTime confirmedAt;
+        /** 확인하지 못한 채 새 대상을 시작해도 되는 시간. 감시와 다음 실행이 잠금을 넘겨받는 한도의 절반이라 그 전에 멈춘다 */
+        private final Duration unconfirmedLimit;
 
-        BatchContext(BatchRunRow run, int lockMinutes, LocalDateTime checkUntil) {
+        BatchContext(BatchRunRow run, BatchJobRow job, LocalDateTime checkUntil) {
             this.run = run;
-            this.lockMinutes = lockMinutes;
-            this.lockUntil = run.startedAt.plusMinutes(lockMinutes);
+            this.lockMinutes = job.executionLimitMinuteCnt;
+            this.unconfirmedLimit = Duration.ofMinutes(Math.min(job.executionLimitMinuteCnt, job.noProgressLimitMinuteCnt)).dividedBy(2);
+            this.confirmedAt = run.startedAt;
             this.checkUntil = checkUntil;
         }
 
@@ -345,13 +348,14 @@ public class BatchRunner {
 
         /**
          * 업무 작업은 진행 적기가 한 번 실패해도(잠금 대기 초과, 접속 끊김) 남은 대상을 버리지 않고 다음 대상 뒤에 다시 적는다.
-         * 이미 잡은 잠금의 만료가 지났으면 다른 실행이 넘겨받을 수 있어 그대로 실패한다. 검증은 전처럼 바로 실패한다
+         * 확인하지 못한 시간이 {@link #unconfirmedLimit}에 이르면 잠금이 남아 있어도 새 대상을 시작하지 않고 실패한다: 두 실행이 겹치지 않게 (BT-3 A, BT-17 A).
+         * 대상은 모두 처리한 것이므로 적기 실패는 실패 건수에 넣지 않는다. 검증은 전처럼 바로 실패한다
          */
         private void keepAlive() {
             try {
                 progress();
             } catch (DataAccessException | TransactionException e) {
-                if (checkUntil != null || !now().isBefore(lockUntil)) throw e;
+                if (checkUntil != null || !now().isBefore(confirmedAt.plus(unconfirmedLimit))) throw e;
                 log.warn("배치 실행 {}: 진행을 적지 못함, 다음 대상 뒤에 다시 적음", run.batchRunId, DbErrors.forLog(e));
             }
         }
@@ -363,11 +367,11 @@ public class BatchRunner {
         void progress() {
             LocalDateTime at = now();
             Integer mine = separate.execute(s -> mapper.extendLock(run.batchJobId, run.batchRunId, at.plusMinutes(lockMinutes), at, ActorContext.current().id()));
-            lockUntil = at.plusMinutes(lockMinutes);
             run.lastProgressAt = at;
             if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
             Integer n = separate.execute(s -> mapper.updateProgress(run));
             aborted = n == null || n == 0 || mine == null || mine == 0;   // 감시가 중단으로 적었거나 다른 실행이 잠금을 넘겨받았다
+            confirmedAt = at;
         }
 
         private void stopIfNeeded() {
