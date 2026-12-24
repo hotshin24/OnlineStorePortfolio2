@@ -134,11 +134,38 @@ public class AiRunAllowance {
     }
 
     /** @param inputUpper 입력 토큰의 상한. 보낼 요청의 바이트 수를 넣는다 (토큰 하나는 적어도 1바이트) */
-    public synchronized Hold reserveModel(long inputUpper) {
+    public Hold reserveModel(long inputUpper) { return reserveModel(inputUpper, Keep.NONE); }
+
+    /** 이만큼은 다른 갈래가 쓰게 남긴다 */
+    public record Keep(int modelCalls, long input, long output) {
+        static final Keep NONE = new Keep(0, 0, 0);
+    }
+
+    /** 같은 몫을 함께 쓰되, 이 갈래는 모델을 calls번까지만 부르고 keep만큼은 건드리지 못한다. 한 갈래가 다 써서 마지막 정리를 못 하는 일을 막는다 */
+    public AiRunAllowance share(int calls, Keep keep) {
+        AiRunAllowance whole = this;
+        return new AiRunAllowance(caps) {
+            private int left = calls;
+
+            @Override public long deadline(Duration total) { return whole.deadline(total); }
+            @Override public void close() { throw new IllegalStateException("갈래가 전체를 닫지 않는다"); }
+            @Override public BigDecimal spent() { return whole.spent(); }
+            @Override public void reserveTools(int count) { whole.reserveTools(count); }
+
+            @Override public synchronized Hold reserveModel(long inputUpper) {
+                if (left <= 0) throw new ExhaustedException(Failure.CALL_LIMIT);
+                Hold h = whole.reserveModel(inputUpper, keep);
+                left--;
+                return h;
+            }
+        };
+    }
+
+    private synchronized Hold reserveModel(long inputUpper, Keep keep) {
         requireOpen();
-        if (modelCalls >= caps.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
-        long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - output);
-        if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
+        if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
+        long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - keep.output() - output);
+        if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() - keep.input() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
         BigDecimal cost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper)).add(caps.prices().output().multiply(BigDecimal.valueOf(out)))
                 .divide(MILLION).setScale(6, RoundingMode.CEILING);
         if (spent.add(cost).compareTo(caps.cost()) > 0) throw new ExhaustedException(Failure.COST_LIMIT);

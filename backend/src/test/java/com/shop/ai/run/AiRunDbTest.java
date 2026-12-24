@@ -474,6 +474,122 @@ class AiRunDbTest {
     }
 
     /** 코트의 디자이너 노트에 근거를 확인할 낱말 25개를 심는다 */
+    // ---- 운영 회의실 (#15). 이름을 DB 값 목록에 더하기 전(AI-96)이라 다른 도우미의 실행 행을 빌려 엔진 부분만 본다
+
+    private static final String MEETING = "OPERATIONS_MEETING", SALES = "SALES_ANALYST", DAILY = "DAILY_CHECK_EXPLAINER", PRICE = "PRICE_REVIEW";
+
+    private static String plan(String... agents) {
+        return "{\"parts\":[" + String.join(",", java.util.Arrays.stream(agents).map(a -> "{\"agent\":\"" + a + "\",\"question\":\"" + a + "에게 777건을 물음\"}").toList()) + "]}";
+    }
+
+    private static String said(String text) { return "{\"text\":\"" + text + "\"}"; }
+
+    /** OPS의 첫 답 하나를 행을 만드는 데 쓴다 */
+    private Map<String, Object> meetAfterBlank(AiSubject me, String key, int seconds, java.util.function.BooleanSupplier canceled) {
+        String no = no(ask(me, key, "회의 준비해줘"));
+        done(me, no);
+        long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no);
+        jdbc.update("DELETE FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID=?", id);
+        jdbc.update("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='RUNNING', ENDED_AT=NULL, ANSWER_ENC=NULL, ACTUAL_COST_AMT=0 WHERE AI_RUN_ID=?", id);
+        com.shop.ai.agent.AiDefinition o = engine.definitions().get(OPS);
+        com.shop.ai.engine.AiRunAllowance.Caps c = o.caps();
+        var t = o.timing();
+        com.shop.ai.agent.AiDefinition def = new com.shop.ai.agent.AiDefinition(MEETING, "운영 회의실", List.of(), true, o.lane(), o.budgetType(), "회의실", List.of(), o.startPermissions(), o.labels(), o.units(), Map.of(),
+                new com.shop.ai.engine.AiRunAllowance.Caps(12, 12, 120_000, 8_000, 60_000, 1_200, new BigDecimal("0.02"), c.prices()), 4, o.vendor(), o.model(), o.options(), o.resultSchema(),
+                new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofSeconds(seconds)), o.priceVerified());
+        assertThat(def.meeting()).isTrue();
+        as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.executor(), engine.definitions(), versions).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
+        assertThat(count("SYS_AI_RUN WHERE ENDED_AT IS NULL")).as("남는 실행이 없다").isZero();
+        return runs.get(me, no);
+    }
+
+    private String children() {
+        return String.join(" ", jdbc.queryForList("SELECT CONCAT(r.CHILD_SN, ':', v.AI_AGENT_CD, ':', r.AI_RUN_STATUS_CD, IFNULL(CONCAT(':', r.FAILURE_REASON_CD), '')) FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID)"
+                + " WHERE r.PARENT_AI_RUN_ID IS NOT NULL ORDER BY r.CHILD_SN", String.class));
+    }
+
+    @Test
+    @DisplayName("#15 회의실: 총괄이 고른 넷이 자기 도구로 답하고 총괄이 모은다. 모델 12번 안, 비용은 부모에만, 자식마다 자기 설정 버전·질문·근거. 없는 도우미와 두 번 고른 도우미는 만들지 않는다")
+    void meeting() {
+        model.thenText(OPS, said("빈 실행"));
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
+        model.thenText(SALES, said("매출 정리")).thenText(DAILY, said("검증 정리")).thenText(PRICE, said("결재 정리"));
+        model.thenText(MEETING, plan(OPS, "HR", SALES, OPS, DAILY, PRICE)).thenText(MEETING, said("모두 정리했습니다."));
+        int before = model.requests().size();
+        Map<String, Object> r = meetAfterBlank("key-mt-1", 60);
+        assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("missingParts", List.of());
+        assertThat(children()).isEqualTo("1:" + OPS + ":SUCCEEDED 2:" + SALES + ":SUCCEEDED 3:" + DAILY + ":SUCCEEDED 4:" + PRICE + ":SUCCEEDED");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo("모두 정리했습니다.");
+        assertThat(((List<?>) ((Map<?, ?>) r.get("answer")).get("tables")).getFirst().toString()).contains("운영 도우미: ");
+        assertThat(model.requests().size() - before).as("빈 실행 1 + 나누기 1 + 자식 2·1·1·1 + 모으기 1").isEqualTo(8);
+        assertThat(jdbc.queryForList("SELECT CALL_SN FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) WHERE r.CHILD_SN = 0 ORDER BY 1", Integer.class)).containsExactly(1, 2);
+        assertThat(money("SELECT SUM(ACTUAL_COST_AMT) FROM SYS_AI_RUN WHERE CHILD_SN = 0")).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL")).isPositive();
+        assertThat(count("SYS_AI_RUN WHERE CHILD_SN > 0 AND (EXPECTED_COST_AMT <> 0 OR ACTUAL_COST_AMT <> 0 OR QUESTION_ENC IS NULL)")).isZero();
+        assertThat(count("SYS_AI_TOOL_CALL WHERE EVIDENCE_JSON IS NOT NULL")).isEqualTo(1);
+
+        List<Map<String, Object>> parts = parts(root, r);
+        assertThat(parts).extracting(p -> p.get("agentCd")).containsExactly(OPS, SALES, DAILY, PRICE);
+        assertThat(parts).allSatisfy(p -> assertThat(p).containsEntry("status", "SUCCEEDED").containsEntry("failure", null).doesNotContainEntry("question", null).doesNotContainEntry("elapsedMs", null));
+        assertThat(parts.get(1)).containsEntry("text", "매출 정리");
+        assertThat((List<?>) parts.getFirst().get("tables")).hasSize(1);
+        assertThat(parts.stream().map(p -> (BigDecimal) p.get("costUsd")).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL JOIN SYS_AI_RUN USING (AI_RUN_ID) WHERE CHILD_SN > 0"));
+        // 다른 관리자의 지금 권한으로 보면: 볼 수 없는 부분은 내용이 없고, 토큰과 비용은 SYS_AI 조회 권한자에게만
+        AiSubject md = login(3);
+        assertThat(engine.store().permitted((AiSubject.Admin) md, "SYS_AI:READ")).isFalse();
+        assertThat(parts(md, r)).allSatisfy(p -> assertThat(p).containsEntry("costUsd", null).containsEntry("inputTokens", null))
+                .filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED").containsEntry("text", null).containsEntry("question", null));
+    }
+
+    /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
+    private List<Map<String, Object>> parts(AiSubject who, Map<String, Object> run) {
+        return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")), (List<?>) run.get("missingParts"));
+    }
+
+    @Test
+    @DisplayName("#15 회의실: 볼 수 없는 부분은 실행 행도 모델 호출도 없이 '권한 없음'. 총괄이 지어낸 숫자는 자식에서도 보고서에서도 통과하지 못하고, 모으지 못해도 부분별 답이 나온다")
+    void meetingPermission() {
+        AiSubject md = login(3);
+        assertThat(engine.store().permitted((AiSubject.Admin) md, "SYS_BATCH:READ")).isFalse();
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(DAILY, SALES, PRICE)).thenText(SALES, said("주문은 777건입니다.")).thenText(PRICE, said("결재할 요청을 정리했습니다.")).thenText(MEETING, said("모두 888건입니다."));
+        int before = model.requests().size();
+        Map<String, Object> r = meetAfterBlank(md, "key-mt-2", 60, () -> false);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+        assertThat(r.get("missingParts").toString()).contains("매일 검증 해설 (권한 없음)");
+        assertThat(r.get("answer").toString()).doesNotContain("777").doesNotContain("888").doesNotContain("검증 정리");
+        assertThat(children()).doesNotContain(DAILY);
+        assertThat(parts(md, r)).filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED"));
+        assertThat(model.requests().stream().skip(before).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(DAILY);
+    }
+
+    @Test
+    @DisplayName("#15 회의실: 한 부분이 시간을 넘겨도 남은 부분으로 보고하고 '시간 초과'를 밝힌다. 나누기 답을 읽을 수 없으면 실패, 고른 것이 없으면 안내만, 취소하면 자식도 끝난다")
+    void meetingBroken() {
+        CountDownLatch go = new CountDownLatch(1);
+        latches.add(go);
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY));
+        model.then(SALES, q -> { go.await(); return null; }).thenText(DAILY, said("검증 정리")).thenText(MEETING, said("검증만 정리했습니다."));
+        Map<String, Object> r = meetAfterBlank("key-mt-3", 4);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("매출 분석 (시간 초과)"));
+        assertThat(children()).isEqualTo("1:" + SALES + ":FAILED:TIMEOUT 2:" + DAILY + ":SUCCEEDED");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo("검증만 정리했습니다.");
+        assertThat(parts(root, r).getFirst()).containsEntry("status", "FAILED").containsEntry("failure", "시간 안에 답을 만들지 못했습니다. 다시 질문해 주세요.").containsEntry("text", null);
+
+        model.clear();
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, "회의를 시작하겠습니다");
+        assertThat(((Map<?, ?>) meetAfterBlank("key-mt-4", 60).get("failure")).get("code")).isEqualTo("BAD_REPLY");
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan("HR"));
+        assertThat(((Map<?, ?>) meetAfterBlank("key-mt-5", 60).get("answer")).get("text").toString()).contains("어느 부분을 볼지");
+
+        java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean();
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY));
+        for (String a : List.of(SALES, DAILY)) model.then(a, q -> { cancel.set(true); return new com.shop.ai.model.AiModelClient.Reply(said("늦음"), List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "f", "f"); });
+        int before = model.requests().size();
+        assertThat(meetAfterBlank(root, "key-mt-6", 60, cancel::get)).containsEntry("status", "CANCELED").doesNotContainKey("answer");
+        assertThat(model.requests().stream().skip(before).filter(q -> q.agent().equals(MEETING))).as("취소 뒤에는 모으지 않는다").hasSize(1);
+    }
+
+    private Map<String, Object> meetAfterBlank(String key, int seconds) { return meetAfterBlank(root, key, seconds, () -> false); }
+
     private void withClaims(Runnable test) {
         String at = " WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = '" + COAT + "')";
         String before = jdbc.queryForObject("SELECT DESIGNER_NOTE_CN FROM PRD_STYLE_CONTENT" + at, String.class);
@@ -515,6 +631,26 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("D21: 점검에서 예상 밖 오류가 나도 부모를 바로 닫는다. D16: 닫힌 실행은 도는 것으로 보지 않는다. D23: 늦게 온 비용은 로그에 남는다")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void reviewBroken(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted a = ask(root, "key-d21-1", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+        long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
+        assertThat(mapper.countRunning(id)).isEqualTo(1);
+        var checks = org.mockito.Mockito.mock(com.shop.ai.agent.AdReviewChecks.class);
+        org.mockito.Mockito.when(checks.run(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString())).thenThrow(new IllegalStateException("비밀 상품"));
+        as(root, () -> { new AiReview(engine.store(), engine.loop(), engine.executor(), checks).run(id, engine.definitions().get(REVIEW), (AiSubject.Admin) root, COAT, () -> false); return null; });
+        assertThat(jdbc.queryForMap("SELECT AI_RUN_STATUS_CD, FAILURE_REASON_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", id).values()).containsExactly("FAILED", "INTERNAL");
+        assertThat(mapper.countRunning(id)).isZero();
+        go.countDown();
+        waitUntil(() -> out.getAll().contains("닫힌 AI 호출에 늦게 온 결과: 실행 " + id));
+        assertThat(out.getAll()).doesNotContain("비밀 상품");
+        assertThat(jdbc.queryForObject("SELECT USAGE_VERIFIED_YN FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID=?", String.class, id)).isEqualTo("N");
+    }
+
+    @Test
     @DisplayName("#16: 도는 중에 서버가 멈춘 것으로 닫혀도 찾은 목록은 보인다. 취소하면 자식도 함께 끝난다")
     void reviewStopped() {
         withClaims(() -> {
@@ -534,6 +670,11 @@ class AiRunDbTest {
 
             AiRunService.Accepted b = review(root, "key-rv-4", COAT);
             waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") >= 1);
+            long child = jdbc.queryForObject("SELECT MIN(c.AI_RUN_ID) FROM SYS_AI_RUN c JOIN SYS_AI_RUN p ON p.AI_RUN_ID=c.PARENT_AI_RUN_ID WHERE p.RUN_NO=?", Long.class, no(b));
+            assertThat(mapper.countRunning(child)).isEqualTo(1);
+            jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=? WHERE RUN_NO=?", NOW, no(b));
+            assertThat(mapper.countRunning(child)).as("부모만 취소되어도 자식은 모델을 부르지 않는다 (D16)").isZero();
+            jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=NULL WHERE RUN_NO=?", no(b));
             as(root, () -> { runs.cancel(root, no(b)); return null; });
             go.countDown();
             assertThat(done(root, no(b))).containsEntry("status", "CANCELED").doesNotContainKey("answer");
@@ -602,6 +743,71 @@ class AiRunDbTest {
         } finally {
             for (Map<String, Object> p : price) jdbc.update("INSERT INTO SYS_ADMIN_ROLE_PERMISSION (" + String.join(",", p.keySet()) + ") VALUES (" + String.join(",", java.util.Collections.nCopies(p.size(), "?")) + ")", p.values().toArray());
         }
+    }
+
+    /** 도는 부모(모델 앞에서 멈춤)와 자식 둘. 반환은 부모, 자식 1, 자식 2 */
+    private long[] family(String key) throws Exception {
+        blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted a = ask(root, key, "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+        long parent = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
+        return as(root, () -> engine.store().openChildren(() -> new long[]{parent, engine.store().insertChild(parent, 1, null), engine.store().insertChild(parent, 2, null)}));
+    }
+
+    @Test
+    @DisplayName("동시성: 1분마다의 만료 연장이 부모의 끝맺음과 겹쳐도 교착이 나지 않는다 (둘 다 자식 → 부모 순)")
+    void extendMeetsFinish() throws Exception {
+        long[] f = family("key-extend");
+        var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?>[] extending = {null};
+            as(root, () -> {
+                txt.executeWithoutResult(s -> {
+                    mapper.endChild(ended(f[2]));   // 끝맺음이 자식을 먼저 닫고
+                    extending[0] = pool.submit(() -> txt.executeWithoutResult(x -> mapper.extend(List.of(f[0]), NOW.plusMinutes(9))));
+                    try { Thread.sleep(400); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                    assertThat(extending[0].isDone()).as("연장은 자식 행을 기다리는 중").isFalse();
+                    assertThat(mapper.endRun(ended(f[0]))).isEqualTo(1);   // 그다음 부모
+                });
+                return null;
+            });
+            extending[0].get(5, TimeUnit.SECONDS);
+        }
+        assertThat(jdbc.queryForObject("SELECT AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", String.class, f[0])).isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT EXPIRES_AT FROM SYS_AI_RUN WHERE AI_RUN_ID=?", LocalDateTime.class, f[1])).as("열린 자식은 늘어남").isEqualTo(NOW.plusMinutes(9));
+        as(root, () -> mapper.endChild(ended(f[1])));
+    }
+
+    private static AiRows.Run ended(long id) {
+        AiRows.Run r = new AiRows.Run();
+        r.aiRunId = id;
+        r.aiRunStatusCd = "FAILED";
+        r.failureReasonCd = "TIMEOUT";
+        r.endedAt = NOW;
+        return r;
+    }
+
+    @Test
+    @DisplayName("이미 시간 초과로 닫힌 자식에 늦게 온 답은 답도 근거도 남기지 않는다. 열린 자식은 둘 다 한 번에 남는다")
+    void lateChildLeavesNothing() throws Exception {
+        long[] f = family("key-late");
+        var def = engine.definitions().get(OPS);
+        var stalls = new com.shop.ai.tool.AiToolGate.Outcome("shipment_stalls", null, Map.of(), 0, null, null, NOW, List.of(Map.of("cancelStalled", 0, "dispatchStalled", 0)), Map.of(), Map.of(), 1, false);
+        as(root, () -> {
+            for (int i = 1; i <= 2; i++) {
+                AiRunLoop.Recorder rec = engine.store().recorder(f[i], def);
+                rec.modelStarted(new AiRunLoop.ModelStart(1, 1, 1, null, new com.shop.ai.engine.AiRunAllowance.Charge(FakeAiModelClient.USAGE, new BigDecimal("0.001"), false)));
+                rec.toolStarted(2, 1, "c1", "shipment_stalls");
+                rec.toolEnded(2, stalls, 10);
+            }
+            assertThat(mapper.endChild(ended(f[1]))).isEqualTo(1);
+            var ok = new AiRunLoop.Result(AiRunLoop.End.SUCCEEDED, null, STALLS, Map.of("r2", stalls));
+            assertThat(engine.store().finishChild(f[1], def, (AiSubject.Admin) root, "질문", ok)).isNull();
+            assertThat(engine.store().finishChild(f[2], def, (AiSubject.Admin) root, "질문", ok)).isNotNull();
+            return null;
+        });
+        assertThat(jdbc.queryForList("SELECT AI_RUN_ID FROM SYS_AI_TOOL_CALL WHERE EVIDENCE_JSON IS NOT NULL", Long.class)).containsExactly(f[2]);
+        assertThat(jdbc.queryForList("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE ANSWER_ENC IS NOT NULL", Long.class)).containsExactly(f[2]);
     }
 
     @Test

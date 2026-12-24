@@ -5,6 +5,7 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.engine.AiRejectedException;
+import com.shop.ai.model.AiImage;
 import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.tool.AiSubject;
@@ -58,7 +59,18 @@ public class AiRunService {
 
     public record Context(String screenCd, String targetNo) {}
 
-    public record Start(String agentCd, String conversationNo, String question, Context context) {}
+    /** @param image 사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다 */
+    public record Start(String agentCd, String conversationNo, String question, Context context, String image) {
+        public Start(String agentCd, String conversationNo, String question, Context context) { this(agentCd, conversationNo, question, context, null); }
+
+        /** 사진이 오류 글이나 기록에 나오지 않게 */
+        @Override public String toString() { return "Start[" + agentCd + "]"; }
+    }
+
+    /** 카드번호, 전화번호, 계좌번호처럼 이어진 숫자 9개부터. 사이의 빈칸과 -는 하나까지 본다. 주문번호는 뺀다 */
+    private static final java.util.regex.Pattern LONG_NUMBER = java.util.regex.Pattern.compile("[0-9](?:[ -]?[0-9]){8,}"), ORDER_NO = java.util.regex.Pattern.compile("\\b20[0-9]{6}-[A-Z0-9]{6}\\b");
+
+    static boolean hasLongNumber(String s) { return LONG_NUMBER.matcher(ORDER_NO.matcher(s).replaceAll("#")).find(); }
 
     public record Accepted(Map<String, Object> run, boolean created) {}
 
@@ -111,7 +123,8 @@ public class AiRunService {
 
     public Accepted accept(AiSubject subject, SalesChannel channel, String key, Start req) {
         if (key == null || !key.matches("[A-Za-z0-9_-]{8,64}")) throw invalid("요청 키(Idempotency-Key)는 영문, 숫자, -, _ 8~64자입니다.");
-        String question = req.question() == null ? "" : req.question().strip();
+        String text = req.question() == null ? "" : req.question().strip();
+        String question = text.isEmpty() && req.image() != null ? "(photo)" : text;   // 사진만 보낸 질문도 받는다
         if (question.isEmpty() || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
         Context c = req.context() == null ? new Context(null, null) : req.context();
         if (c.screenCd() != null && !c.screenCd().matches("[A-Z0-9_]{1,50}") || c.targetNo() != null && (c.screenCd() == null || !c.targetNo().matches("[A-Za-z0-9~_.-]{1,40}")))
@@ -120,6 +133,17 @@ public class AiRunService {
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
+        if (subject instanceof AiSubject.Member && hasLongNumber(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
+        AiImage image = null;
+        if (req.image() != null) {
+            if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
+            try {
+                image = AiImage.of(req.image());
+            } catch (IllegalArgumentException e) {
+                throw invalid("We couldn't read that photo. Please use a JPEG or PNG under 5 MB.");
+            }
+        }
+        AiImage photo = image;
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -129,7 +153,7 @@ public class AiRunService {
         }
         if (!mine) throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
         try {
-            return tx.execute(s -> insert(subject, channel, key, req, question, c, def));
+            return tx.execute(s -> insert(subject, channel, key, req, question, c, def, photo));
         } catch (AiRejectedException e) {
             if (e.reason() == AiRejectedException.Reason.SHUTTING_DOWN) throw unavailable();
             throw limited("지금 이용이 많습니다. 잠시 뒤 다시 시도해 주세요.");
@@ -138,16 +162,17 @@ public class AiRunService {
         }
     }
 
-    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def) {
+    private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
         names.lock(List.of("AI_ACCEPT"));
         Long memberId = memberId(subject), adminId = adminId(subject);
         String content = String.join("\n", def.code(), text(req.conversationNo()), text(c.screenCd()), text(c.targetNo()), question);
+        if (photo != null) content += "\n" + java.util.HexFormat.of().formatHex(Hasher.sha256(req.image()));
         Run old = mapper.findByRequestKey(memberId, adminId, key);
         if (old != null) {
             // 본문을 지운 뒤(30일)에는 같은 질문인지 알 수 없어 거절한다
             if (old.requestContentHash == null || !MessageDigest.isEqual(old.requestContentHash, hasher.hmac(old.hashKeyVer, content)))
                 throw new BusinessException(ErrorCode.AI_REQUEST_KEY_REUSED, "이미 쓴 요청 키입니다. 다시 질문해 주세요.");
-            return new Accepted(view(old, def), false);
+            return new Accepted(view(subject, old, def), false);
         }
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), today = now.toLocalDate().atStartOfDay();
         Long versionId = versions.usable(def);
@@ -216,9 +241,9 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo());
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo(), photo);
         r.conversationNo = conv.conversationNo;
-        return new Accepted(view(r, def), true);
+        return new Accepted(view(subject, r, def), true);
     }
 
     /** 탈퇴 확정이나 로그아웃과 겹쳐도 그 회원의 질문이 남지 않게: 접수 트랜잭션에서 회원 행을 공유 잠금한 뒤 지금도 로그인한 회원인지 본다 */
@@ -280,14 +305,14 @@ public class AiRunService {
 
     public Map<String, Object> get(AiSubject subject, String runNo) {
         Run r = own(subject, runNo);
-        return view(r, engine.definitions().get(r.aiAgentCd));
+        return view(subject, r, engine.definitions().get(r.aiAgentCd));
     }
 
     /** 새로 취소를 요청했으면 true, 이미 끝난 실행이면 false. 시작 전이면 바로 취소되고, 도는 중이면 다음 확인 때 멈춘다 */
     public Accepted cancel(AiSubject subject, String runNo) {
         Run r = own(subject, runNo);
         r.cancelRequestedAt = r.endedAt == null ? LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS) : null;
-        if (r.cancelRequestedAt == null) return new Accepted(view(r, engine.definitions().get(r.aiAgentCd)), false);
+        if (r.cancelRequestedAt == null) return new Accepted(view(subject, r, engine.definitions().get(r.aiAgentCd)), false);
         r.endedAt = r.cancelRequestedAt;
         tx.executeWithoutResult(s -> {
             mapper.requestCancel(r);
@@ -306,8 +331,8 @@ public class AiRunService {
         return r;
     }
 
-    /** 화면 계약 frontend/shared/aiRun.ts. 토큰과 비용은 주지 않는다 */
-    private Map<String, Object> view(Run r, AiDefinition def) {
+    /** 화면 계약 frontend/shared/aiRun.ts. 토큰과 비용은 주지 않는다 (회의실의 부분별 값만 SYS_AI 조회 권한자에게) */
+    private Map<String, Object> view(AiSubject subject, Run r, AiDefinition def) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("runNo", r.runNo);
         m.put("conversationNo", r.conversationNo);
@@ -323,7 +348,7 @@ public class AiRunService {
             if (!def.forAdmin()) a.put("products", cards(a.get("products")));
             m.put("answer", a);
         }
-        if (def.review() && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+        if ((def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
             // 서버가 꺼져 합치지 못했어도 검사가 찾은 목록은 자식 행에 남아 있다
             List<AiAnswer> found = mapper.findChildAnswers(r.aiRunId).stream().map(k -> AiRunStore.JSON.readValue(cipher.decryptToString(k.answerEnc), AiAnswer.class)).toList();
             if (!found.isEmpty()) {
@@ -334,12 +359,62 @@ public class AiRunService {
                 m.put("answer", a);
             }
         }
+        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId, (List<?>) m.get("missingParts")));
         if (r.failureReasonCd != null) {
             m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
         }
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
+        return m;
+    }
+
+    /** 회의실의 부분별 상태와 답. 저장하지 않고 볼 때 자식 행에서 읽는다(도는 중에도). 지금 그 부분을 볼 권한이 없으면 내용은 주지 않는다 */
+    List<Map<String, Object>> children(AiSubject.Admin me, long parentId, List<?> missing) {
+        java.util.Collection<String> mine = authz.permissions(me.adminUserId());
+        boolean usage = mine.contains("SYS_AI:READ");
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Run c : mapper.findChildViews(parentId)) {
+            AiDefinition d = engine.definitions().get(c.aiAgentCd);
+            if (d == null || !allowed(me, d)) {
+                out.add(child(c.aiAgentCd, d == null ? c.aiAgentCd : d.name(), "NOT_PERMITTED"));
+                continue;
+            }
+            Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
+            if (c.answerEnc != null) {
+                AiAnswer a = AiRunStore.JSON.readValue(cipher.decryptToString(c.answerEnc), AiAnswer.class);
+                m.put("text", a.text());
+                m.put("tables", a.tables());
+                m.put("checkPoints", a.checkPoints());
+                m.put("sources", a.sources());
+            }
+            if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
+            if (c.endedAt != null) m.put("elapsedMs", java.time.Duration.between(c.startedAt, c.endedAt).toMillis());
+            if (usage) {
+                m.put("inputTokens", c.inputTokens);
+                m.put("outputTokens", c.outputTokens);
+                m.put("costUsd", c.actualCostAmt);
+            }
+            out.add(m);
+        }
+        // 행을 만들지 않은 부분: 까닭은 부모 답의 missingParts에 있다
+        for (AiDefinition d : engine.definitions().values()) {
+            if (missing == null) break;
+            if (missing.contains(d.name() + AiMeeting.NOT_PERMITTED)) out.add(child(d.code(), d.name(), "NOT_PERMITTED"));
+            if (missing.contains(d.name() + AiMeeting.NOT_AVAILABLE)) out.add(child(d.code(), d.name(), "NOT_AVAILABLE"));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> child(String code, String name, String status) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("agentCd", code);
+        m.put("name", name);
+        m.put("status", status);
+        for (String k : List.of("question", "text")) m.put(k, null);
+        for (String k : List.of("tables", "checkPoints", "sources")) m.put(k, List.of());
+        for (String k : List.of("failure", "elapsedMs", "inputTokens", "outputTokens", "costUsd")) m.put(k, null);
         return m;
     }
 

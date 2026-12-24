@@ -235,12 +235,44 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("P0 D16: 모델 허가를 기다리는 동안 취소되거나 실행이 닫히면, 허가를 얻은 뒤에도 모델을 부르지 않고 예약한 비용을 푼다")
+    void endedWhileWaitingForPermit() throws Exception {
+        for (boolean closed : new boolean[]{false, true}) {
+            var hold = new java.util.concurrent.CountDownLatch(1);
+            var held = new java.util.concurrent.CountDownLatch(limits.maxModelCalls());
+            for (int i = 0; i < limits.maxModelCalls(); i++) Thread.ofVirtual().start(() -> {
+                try { permits.model(Duration.ofSeconds(5), () -> true, left -> { held.countDown(); hold.await(); return 1; }); } catch (Exception e) { throw new IllegalStateException(e); }
+            });
+            held.await();
+            AtomicBoolean canceled = new AtomicBoolean(), running = new AtomicBoolean(true);
+            var started = new java.util.concurrent.CountDownLatch(1);
+            List<Integer> uncalled = Collections.synchronizedList(new ArrayList<>());
+            var result = new java.util.concurrent.atomic.AtomicReference<Result>();
+            Thread run = Thread.ofVirtual().start(() -> result.set(ask(loop, budget(5, 5, 2), canceled::get, new AiRunLoop.Recorder() {
+                @Override public void modelStarted(AiRunLoop.ModelStart m) { started.countDown(); }
+                @Override public boolean stillRunning() { return running.get(); }
+                @Override public void modelNotCalled(int seq) { uncalled.add(seq); }
+            })));
+            started.await();
+            if (closed) running.set(false);   // 서버 중단 정리, 탈퇴, 다른 서버의 취소, 부모가 닫힘
+            else canceled.set(true);
+            hold.countDown();
+            run.join(3000);
+            assertThat(result.get()).isEqualTo(new Result(End.CANCELED, null, null));
+            assertThat(model.requests()).isEmpty();
+            assertThat(uncalled).containsExactly(1);
+        }
+        for (int i = 0; i < 100 && permits.modelInUse() > 0; i++) Thread.sleep(10);
+        assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
+    }
+
+    @Test
     @DisplayName("취소하면 다음 모델 호출도 도구 호출도 하지 않는다. 전체 시간이 지나면 시간 초과, 빈 답은 형식 오류")
     void cancelAndTimeout() {
         allow(List.of(1L));
         AtomicInteger checks = new AtomicInteger();
         model.thenTools(A, call("c1", "stock", Map.of()));
-        assertThat(ask(budget(5, 5, 0), () -> checks.incrementAndGet() > 1).end()).isEqualTo(End.CANCELED);
+        assertThat(ask(budget(5, 5, 0), () -> checks.incrementAndGet() > 2).end()).isEqualTo(End.CANCELED);
         assertThat(asked).isEmpty();
         assertThat(model.requests()).hasSize(1);
         model.then(A, r -> { Thread.sleep(80); return new Reply(null, List.of(call("c", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); });
@@ -272,7 +304,7 @@ class AiRunLoopTest {
         var held = new java.util.concurrent.CountDownLatch(1);
         var free = new java.util.concurrent.CountDownLatch(1);
         Thread other = Thread.ofVirtual().start(() -> {
-            try { one.model(Duration.ofSeconds(5), left -> { held.countDown(); return free.await(5, java.util.concurrent.TimeUnit.SECONDS); }); } catch (Exception e) { throw new IllegalStateException(e); }
+            try { one.model(Duration.ofSeconds(5), () -> true, left -> { held.countDown(); return free.await(5, java.util.concurrent.TimeUnit.SECONDS); }); } catch (Exception e) { throw new IllegalStateException(e); }
         });
         held.await();
         long t = System.nanoTime();
@@ -526,5 +558,27 @@ class AiRunLoopTest {
         });
         assertThat(model.requests()).hasSize(1);
         assertThat(log).as("결과 " + r.end() + " " + r.failure()).containsExactly("started");
+    }
+
+    @Test
+    @DisplayName("D25: 부르기 앞 확인에서 DB가 끊기면 모델을 부르지 않고 그 호출의 기록을 지운다. 부른 뒤의 예상 밖 오류는 상한 비용을 남긴다")
+    void checkFailsBeforeCall() {
+        for (boolean called : new boolean[]{false, true}) {
+            List<Integer> uncalled = new ArrayList<>();
+            int before = model.requests().size();
+            if (called) model.then(A, r -> { throw new IllegalStateException("예상 밖"); });
+            Result r = ask(loop, budget(5, 5, 2), () -> false, new AiRunLoop.Recorder() {
+                @Override public boolean stillRunning() {
+                    if (!called) throw new org.springframework.dao.DataAccessResourceFailureException("끊김");
+                    return true;
+                }
+                @Override public void modelNotCalled(int seq) { uncalled.add(seq); }
+            });
+            assertThat(r.failure()).isEqualTo(Failure.INTERNAL);
+            assertThat(model.requests().size() - before).isEqualTo(called ? 1 : 0);
+            assertThat(uncalled).isEqualTo(called ? List.of() : List.of(1));
+            assertThat(used.spent().signum()).isEqualTo(called ? 1 : 0);
+            assertThat(permits.modelInUse() + permits.toolDbInUse()).isZero();
+        }
     }
 }

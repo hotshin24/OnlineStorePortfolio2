@@ -173,7 +173,7 @@ class AiVirtualCustomerTest {
         jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
         assertThat(refused(() -> start(a))).as("1분이 지나면 새 고객을 받지 않는다").isEqualTo(ErrorCode.AI_LIMITED);
         customers.tidy();
-        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).contains("PARTIALLY_SUCCEEDED").contains("시작하지 못함");
+        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).contains("PARTIALLY_SUCCEEDED").contains("P1 S01 CUSTOMER_LIMIT");
     }
 
     @Test
@@ -243,6 +243,28 @@ class AiVirtualCustomerTest {
     }
 
     @Test
+    @DisplayName("시험 결과 화면: 상태와 쓴 양은 DB, 판정과 행동은 기록 파일. 기록이 없어도 보이고, 이름이 다른 폴더와 바로 가기는 읽지 않는다. 남의 차례 고객은 404")
+    void results(@Autowired AiUsageMapper usage, @Autowired com.shop.common.crypto.FieldCipher cipher, @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        String p = open("vc-parent-6"), no = start(p), other = start(p);
+        model.thenText(VC, act("done"));
+        step(no, 1);
+        answered(no, 1);
+        java.nio.file.Path rec = java.nio.file.Files.createDirectories(dir.resolve("r01-P1-S01-1")), bad = java.nio.file.Files.createDirectories(dir.resolve("etc"));
+        String view = "{\"customer\":{\"runNo\":\"" + no + "\",\"personaCd\":\"P1\",\"verdictCd\":\"PASSED\",\"status\":\"RUNNING\"},\"steps\":[{\"stepNo\":1,\"action\":\"done\"}]}";
+        java.nio.file.Files.writeString(rec.resolve("view.json"), view);
+        java.nio.file.Files.writeString(bad.resolve("view.json"), view.replace(no, other));
+        java.nio.file.Files.createSymbolicLink(dir.resolve("r02-P1-S01-1"), bad);
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", dir.toString(), null));
+        Map<String, Object> r = tests.get(p);
+        assertThat(r).containsEntry("customerCnt", 2).containsEntry("activeCnt", 1L).containsEntry("passedCnt", 1L).containsEntry("fake", true).containsEntry("environmentNm", "시험");
+        assertThat((List<?>) r.get("customers")).extracting(c -> ((Map<?, ?>) c).get("status") + "/" + ((Map<?, ?>) c).get("verdictCd")).containsExactly("SUCCEEDED/PASSED", "RUNNING/null");
+        assertThat(tests.steps(p, no)).hasSize(1);
+        assertThat(tests.steps(p, other)).isEmpty();
+        assertThat(catchThrowableOfType(BusinessException.class, () -> tests.steps(open("vc-parent-7"), no)).code()).isEqualTo(ErrorCode.AI_NOT_FOUND);
+        assertThat((List<?>) tests.list(1, 20).get("items")).hasSize(2);
+    }
+
+    @Test
     @DisplayName("환경 셋을 하나씩 어긋나게 하면 켜지지 않는다: 운영 프로필, 다른 DB, 실제 외부 업체")
     void environment() {
         String db = "127.0.0.1:3337", url = "jdbc:mysql://127.0.0.1:3337/shop?x=1";
@@ -252,4 +274,30 @@ class AiVirtualCustomerTest {
         assertThat(AiTestEnvironment.problem(false, db, url, List.of("fake", "toss"))).isNotNull();
         assertThat(AiTestEnvironment.problem(false, db, url, java.util.Arrays.asList("fake", null))).isNotNull();
     }
+    @Test
+    @DisplayName("시험 결과의 비용: 사용량을 못 받은 호출은 추정이고, 화면이 '그중 추정'이라고 적으므로 고객 비용과 차례 합계에 들어 있다. 30일 뒤 본문이 비어도 보인다 (2번 세션 검토)")
+    void resultCost(@Autowired AiUsageMapper usage, @Autowired com.shop.common.crypto.FieldCipher cipher) {
+        String p = open("vc-parent-8"), no = start(p);
+        model.thenText(VC, act("a1")).thenText(VC, act("done"));
+        step(no, 1);
+        answered(no, 1);
+        step(no, 2);
+        answered(no, 2);
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'TIMEOUT', STOP_REASON_CD = NULL, USAGE_VERIFIED_YN = 'N', COST_AMT = 0.003 WHERE CALL_SN = 2");
+        BigDecimal all = jdbc.queryForObject("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL", BigDecimal.class);
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", null, null));
+        Map<String, Object> r = tests.get(p);
+        Map<?, ?> c = (Map<?, ?>) ((List<?>) r.get("customers")).getFirst();
+        assertThat((BigDecimal) c.get("estimatedUsd")).isEqualByComparingTo("0.003");
+        assertThat((BigDecimal) ((Map<?, ?>) c.get("used")).get("costUsd")).isEqualByComparingTo(all);
+        assertThat((BigDecimal) r.get("costUsd")).isEqualByComparingTo(all);
+        assertThat(((Map<?, ?>) c.get("used")).get("steps")).as("기록 파일이 없어도 물은 단계 수는 DB에 있다").isEqualTo(2L);
+        jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
+        customers.tidy();
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = NULL, ANSWER_ENC = NULL, REQUEST_CONTENT_HASH = NULL, HASH_KEY_VER = NULL, PII_PURGED_AT = NOW(6) WHERE CHILD_SN = 0");
+        assertThat(tests.get(p)).containsEntry("customerCnt", 1).containsEntry("notStartedCnt", 0);
+        assertThat(((Map<?, ?>) tests.list(1, 20)).get("totalCnt")).isEqualTo(1L);
+        assertThat((List<?>) tests.list(2, 20).get("items")).isEmpty();
+    }
+
 }

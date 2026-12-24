@@ -4,6 +4,7 @@ import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.ai.run.AiEngine;
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.run.AiTestRunService;
 import com.shop.ai.run.AiUsageService;
 import com.shop.ai.run.AiVersionService;
 import com.shop.ai.run.AiVirtualCustomers;
@@ -44,13 +45,15 @@ public class AdminAiController {
     private final AiEngine engine;
     private final AiUsageService usage;
     private final AiVirtualCustomers customers;
+    private final AiTestRunService tests;
 
-    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers) {
+    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers, AiTestRunService tests) {
         this.runs = runs;
         this.versions = versions;
         this.engine = engine;
         this.usage = usage;
         this.customers = customers;
+        this.tests = tests;
     }
 
     /** 내가 쓸 수 있는 도우미 */
@@ -143,6 +146,21 @@ public class AdminAiController {
                                          @RequestParam(required = false) String status, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
         return usage.runs(from, to, agentCd, status, page, size);
     }
+
+    /** 가상 고객 시험 차례 목록. 읽기만 한다 */
+    @GetMapping("/test-runs")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> testRuns(@RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) { return tests.list(page, size); }
+
+    /** 시험 한 차례: 고객마다 상태, 판정, 쓴 양 */
+    @GetMapping("/test-runs/{runNo}")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> testRun(@PathVariable String runNo) { return tests.get(runNo); }
+
+    /** 고객 한 명의 행동 이력 */
+    @GetMapping("/test-runs/{runNo}/customers/{customerNo}/steps")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public List<?> testSteps(@PathVariable String runNo, @PathVariable String customerNo) { return tests.steps(runNo, customerNo); }
 
     private static ResponseEntity<Map<String, Object>> respond(AiRunService.Accepted a) { return ResponseEntity.status(a.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(a.run()); }
 

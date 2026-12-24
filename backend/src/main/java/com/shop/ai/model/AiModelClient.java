@@ -17,10 +17,12 @@ public interface AiModelClient {
     record ToolResult(String callId, boolean error, String json) {}
 
     /** 대화 한 토막: 사람의 질문(text), 모델의 답(text + calls), 도구 결과(results) 가운데 하나 */
-    record Message(Role role, String text, List<ToolCall> calls, List<ToolResult> results, @JsonIgnore Turn turn) {
-        public static Message user(String text) { return new Message(Role.USER, text, List.of(), List.of(), null); }
-        public static Message model(Reply r) { return new Message(Role.MODEL, r.text(), r.calls(), List.of(), r.turn()); }
-        public static Message tools(List<ToolResult> results) { return new Message(Role.TOOL, null, List.of(), results, null); }
+    record Message(Role role, String text, List<ToolCall> calls, List<ToolResult> results, @JsonIgnore Turn turn, @JsonIgnore AiImage image) {
+        public static Message user(String text) { return user(text, null); }
+        /** @param image 붙인 사진, 없으면 null */
+        public static Message user(String text, AiImage image) { return new Message(Role.USER, text, List.of(), List.of(), null, image); }
+        public static Message model(Reply r) { return new Message(Role.MODEL, r.text(), r.calls(), List.of(), r.turn(), null); }
+        public static Message tools(List<ToolResult> results) { return new Message(Role.TOOL, null, List.of(), results, null, null); }
     }
 
     /**

@@ -1,0 +1,97 @@
+@SYS_SEARCH_KEYWORD_LOG | 검색어 원본 로그 | 
+>역할: 검색 1번 = 1행. 결과 없는 검색어, 동의어 작업, 최근 검색어에 쓴다.
+>찾은 문제: ① 테이블 설명은 "탈퇴 확정 때 회원 ID는 지우지 않는다"인데 컬럼 설명과 SY-31 A, 회원 C-260 A는 "NULL로 바꾼다"이다. **SY-31 A가 맞고 설명 문장이 틀렸다.** ② 비회원의 이어지는 검색을 이을 값이 없어 "울 코트 → 울코트"처럼 고쳐 찾은 것을 동의어 후보로 못 뽑는다. ③ 결과가 있어도 아무것도 누르지 않은 검색어(품질이 나쁜 결과)를 찾지 못한다.
+>개인정보: 검색창에 전화번호나 이메일을 넣는 사람이 있다. 저장하기 전에 그 모양이면 가린다. 세션 값은 브라우저 무작위 값의 해시이고 회원 ID와 이어 쓰지 않는다.
+>동시성: INSERT만 하고 고객 응답과 따로 넣는다. 클릭은 처음 1번만 조건부 UPDATE. 파티션 테이블이라 화면이 (ID, 검색 일시)를 함께 돌려보낸다.
+>경계: 화면 이동·체류 같은 행동 로그는 외부 도구에 그대로 둔다(선행 결정 12). 클릭을 넣을지는 질문 SY-102.
+[식별]
+=SEARCH_KEYWORD_LOG_ID
+=SEARCHED_AT
+=SEARCH_KEYWORD_CN :: 연락처 모양은 가려서 저장
+=NORMALIZED_SEARCH_KEYWORD_CN
++CORRECTED_SEARCH_KEYWORD_CN | 교정된 검색어 | v(100) | Y | | | 오타 교정·동의어로 실제 찾은 말. 교정이 맞았는지 확인
++SEARCH_BLOCKED_YN | 금칙어 차단 여부 | yn | N | 'N' | CK Y/N, Y면 결과 0 | 결과 0건 집계에서 금칙어를 뺌
+[결과]
+=RESULT_CNT
++SORT_METHOD_CD | 적용 정렬 방식 코드 | v(20) | N | | CK 전시 정렬과 같은 값 | 정렬마다 클릭 위치의 뜻이 다름
+=FILTER_JSON
++RESPONSE_MILLISECOND_VAL | 검색 응답 시간 밀리초 | int | Y | | CK 0 이상 | 느린 검색어를 찾음
+[클릭]
++CLICKED_STYLE_ID | 처음 누른 스타일 식별 번호 | id | Y | | 값 참조 | 검색 결과가 맞았는지
++CLICKED_RESULT_SN | 처음 누른 결과 순위 | int | Y | | CK 1 이상, 스타일과 짝 | 10번째를 눌렀으면 순서가 나쁨
++FIRST_CLICKED_AT | 처음 누른 일시 | ts | Y | | CK 스타일과 짝, 검색 뒤 | 위와 같음
+[환경]
+=SALES_CHANNEL_CD
+=OS_CD
+=SEARCH_ENTRY_POINT_CD
+=MEMBER_ID :: 탈퇴 확정 뒤 NULL (SY-31 A)
++SEARCH_SESSION_HASH | 검색 세션 해시 | hash | Y | | | 비회원의 이어진 검색을 묶음. 하루마다 값이 바뀌어 사람을 따라가지 못함
+!UK PK (`SEARCH_KEYWORD_LOG_ID`, `SEARCHED_AT`) 월 파티션
+!IX (`NORMALIZED_SEARCH_KEYWORD_CN`, `SEARCHED_AT`), (`MEMBER_ID`, `SEARCHED_AT`), (`SEARCH_SESSION_HASH`, `SEARCHED_AT`)
+
+@SYS_APP_VERSION | 앱 버전 | 
+>역할: 지금은 운영체제마다 1행에 최신·권장·최소 버전 값만 있다. 제안은 **출시한 버전 1개 = 1행**이다.
+>찾은 문제: ① 값 세 개를 덮어써서 언제 어떤 버전이 나왔는지 알 수 없다(데이터 변경 로그를 거꾸로 읽어야 함). ② 최소 ≤ 권장 ≤ 최신을 DB가 지키지 못한다(원본에도 [확인 필요]). ③ 강제 업데이트를 미리 예고할 칸이 없다. ④ 회원 기기의 앱 버전이 실제로 있는 버전인지 확인할 목록이 없다.
+>생명주기: 준비 → 스토어 심사 → 출시 → 지원 종료 또는 철회. 지우지 않는다.
+>동시성: 최소·권장을 바꾸는 저장은 그 운영체제의 행을 버전 순서 값 순으로 모두 잠근 뒤 옛 표시를 N, 새 표시를 Y로 바꾼다. 함수 UK가 둘이 되는 것을 막는다.
+>앱의 판단: 앱이 자기 버전을 보내면 서버가 순서 값으로 비교해 "그대로 / 안내 / 강제"를 돌려준다. 앱이 직접 비교하던 방식(SY-22 B)을 바꾼다.
+[식별]
+=APP_VERSION_ID
+*APP_OS_CD | 앱 운영체제 코드 | v(20) | N | | CK iOS·Android, UK | 운영체제마다 1행이던 UK를 (운영체제, 버전)으로
++APP_VER | 앱 버전 | v(20) | N | | UK, CK 숫자.숫자.숫자 | 예: 2.3.0
++BUILD_NO | 앱 빌드 번호 | v(20) | N | | UK (운영체제와) | 같은 버전을 다시 올릴 때 구분
++VERSION_ORDER_VAL | 버전 순서 값 | id | N | | 생성 컬럼 | 2.3.0 → 2003000. 문자로 비교하면 2.10.0이 2.9.0보다 작아짐
+[출시]
++APP_VERSION_STATUS_CD | 앱 버전 상태 코드 | cd | N | 'PREPARING' | CK 준비·심사 중·출시·지원 종료·철회 | 출시 전 버전을 최신으로 안내하지 않음
++STORE_REVIEW_REQUESTED_AT | 스토어 심사 요청 일시 | ts | Y | | | 심사가 며칠 걸리는지. 배포 일정
++RELEASED_AT | 출시 일시 | ts | Y | | CK 출시 뒤 상태면 필수 | 최신 버전 = 출시 상태 중 순서 값이 가장 큰 행
++ROLLOUT_RT | 단계 배포 비율 | int | N | 100 | CK 1~100 | 10%만 배포 중이면 나머지에게 업데이트를 안내하지 않음
++STORE_URL | 스토어 주소 | url | N | | CK https로 시작 | 안내 단추가 여는 곳
++RELEASE_NOTE_CN | 업데이트 내용 | TEXT | Y | | | 고객에게 보일 바뀐 점
+[지원 기준]
++RECOMMENDED_YN | 권장 버전 여부 | yn | N | 'N' | CK Y/N, 출시 상태만 Y | 옛 권장 버전 값을 행 표시로
++MIN_SUPPORTED_YN | 최소 지원 버전 여부 | yn | N | 'N' | CK Y/N, 출시 상태만 Y | 옛 최소 버전 값을 행 표시로
++FORCED_UPDATE_START_AT | 강제 업데이트 시작 일시 | ts | Y | | CK 최소 지원 Y만 | 예고 기간. 이 시각 전에는 안내만
++UPDATE_MESSAGE_CN | 업데이트 안내 문구 | v(167) | Y | | | 강제 업데이트 이유
++MIN_OS_VER | 최소 운영체제 버전 | v(20) | N | | | 휴대폰이 낮으면 업데이트할 수 없으니 강제하지 않음
++SUPPORT_END_DT | 지원 종료 일자 | dt | Y | | | 옛 버전 회원 안내
+[운영]
++REVOKED_AT | 철회 일시 | ts | Y | | CK 철회 ⇔ 필수 | 오류 난 버전을 내림
++REVOCATION_REASON_CN | 철회 사유 | v(167) | Y | | CK 철회 ⇔ 필수 | 위와 같음
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 강제 업데이트는 모든 앱 고객에 영향
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+-LATEST_APP_VER | 출시 행 중 순서 값이 가장 큰 행으로 계산
+-RECOMMENDED_APP_VER | `RECOMMENDED_YN`으로
+-MIN_SUPPORTED_APP_VER | `MIN_SUPPORTED_YN`으로
+!UK (`APP_OS_CD`, `APP_VER`), (`APP_OS_CD`, `BUILD_NO`)
+!UK 함수 UK `UK_SYS_APP_VERSION_RECOMMENDED` (권장 Y면 운영체제), `UK_SYS_APP_VERSION_MIN_SUPPORTED` (최소 Y면 운영체제): 운영체제마다 하나
+!IX (`APP_OS_CD`, `APP_VERSION_STATUS_CD`, `VERSION_ORDER_VAL`)
+!CK 최소 ≤ 권장은 행 사이 조건이라 저장 때 앱 검사 + 매일 검증
+
+@SYS_IP_ACCESS_EXCEPTION | 접근 차단 IP 예외 | del
+>역할: IP 차단에서 뺄 주소. 넣으면 그 주소는 비회원 주문 조회 차단을 받지 않으므로 보안 예외다.
+>찾은 문제: ① 관리자 한 사람이 넣으면 바로 적용된다. ② 넓은 대역(예: /8)을 막는 규칙이 없다. ③ 실제로 쓰이는 예외인지 알 수 없어 정리하지 못한다. ④ `REGISTERED_ADMIN_USER_ID`는 1차 이름 규칙(`…_BY_ADMIN_USER_ID`)과 다르고, 사유는 사람이 적은 글이라 `_CN`이다(NS-13).
+>동시성: 판정은 읽기만 한다. 사용 기록은 판정 트랜잭션과 따로, 1분에 한 번만 고친다(요청마다 고치면 한 행에 잠금이 몰린다).
+[식별]
+=IP_ACCESS_EXCEPTION_ID
+=TARGET_FUNCTION_CD
+=IP_RANGE_VAL
+=RANGE_START_ADDRESS_VAL
+=RANGE_END_ADDRESS_VAL
+[사유·기간]
+~EXCEPTION_REASON_CN<EXCEPTION_REASON_DESC | 사람이 적은 사유 (NS-13)
++SOURCE_INQUIRY_ID | 근거 고객 문의 식별 번호 | id | Y | | 값 참조 | 기업 고객이 요청한 예외면 그 문의
+=APPLY_START_AT
+=APPLY_END_AT
+[승인]
+~REGISTERED_BY_ADMIN_USER_ID<REGISTERED_ADMIN_USER_ID | 행위자 이름 규칙
++APPROVED_BY_ADMIN_USER_ID | 승인 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER`, CK ≠ 등록 관리자 | 보안 예외를 혼자 만들지 못하게
++APPROVED_AT | 승인 일시 | ts | Y | | CK 승인 관리자와 짝 | 승인 전 예외는 적용하지 않음
+[사용]
+=USE_YN
++STOP_REASON_CN | 사용 중지 사유 | v(167) | Y | | CK 사용 N이면 필수 | 왜 껐는지
++LAST_APPLIED_AT | 마지막 적용 일시 | ts | Y | | | 쓰이지 않는 예외 정리
++APPLIED_CNT | 적용 횟수 | int | N | 0 | CK 0 이상 | 갑자기 늘면 악용 의심. 1분 단위로 모아 더함
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!IX (`TARGET_FUNCTION_CD`, `RANGE_START_ADDRESS_VAL`)
+!CK 지금 CHECK 2개 그대로. 대역 넓이 한도(IPv4 /24, IPv6 /48 [제안])는 저장 때 앱 검사

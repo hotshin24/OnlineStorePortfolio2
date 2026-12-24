@@ -10,10 +10,11 @@ import java.time.LocalDateTime;
  * AI 설정. 하루 횟수와 금액, 본문 보관 기간은 공통코드 AI_POLICY에서 읽는다 (AI-80 A, AI-83 A).
  *
  * @param environmentNm       사용량 화면에 보일 이 서버의 이름 (예: 로컬 데모). DB마다 사용액이 따로라 어느 것인지 알린다
+ * @param testRecordsDir      가상 고객 시험 기록 폴더 (4번 도구의 runs). 읽기만 한다. 비우면 기록 없이 실행 상태만 보인다
  * @param spendLimitClearedAt 업체 지출 한도로 막힌 접수를 푸는 때. 이 시각보다 뒤에 지출 한도로 끝난 실행이 있으면 새 접수를 받지 않는다.
  *                            막힘을 실행 행에서 읽으므로 서버를 다시 켜도 그대로 막혀 있다 (인계 12-5)
  */
 @ConfigurationProperties("shop.ai")
-public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm,
+public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt) {
 }

@@ -39,6 +39,7 @@ public final class AiRows {
         /** 조회할 때만 */
         public String conversationNo, aiAgentCd, modelVendorCd;
         public Integer toolCallCnt;
+        public Long inputTokens, outputTokens;
     }
 
     public static class ModelCall extends Audited {

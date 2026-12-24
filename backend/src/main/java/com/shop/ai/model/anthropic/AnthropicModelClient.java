@@ -12,6 +12,9 @@ import com.anthropic.errors.RateLimitException;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.JsonOutputFormat;
+import com.anthropic.models.messages.Base64ImageSource;
+import com.anthropic.models.messages.ImageBlockParam;
+import com.anthropic.models.messages.TextBlockParam;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.OutputConfig;
@@ -26,6 +29,7 @@ import com.shop.ai.model.AiModelException.Kind;
 import java.io.InterruptedIOException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -64,7 +68,13 @@ public class AnthropicModelClient implements AiModelClient {
     private static MessageCreateParams params(Request r) {
         MessageCreateParams.Builder b = MessageCreateParams.builder().model(r.model()).maxTokens(r.maxOutputTokens()).system(r.system());
         for (Message m : r.messages()) switch (m.role()) {
-            case USER -> b.addUserMessage(m.text());
+            case USER -> {
+                if (m.image() == null) b.addUserMessage(m.text());
+                else b.addMessage(MessageParam.ofUserOfContentBlockParams(List.of(
+                        ContentBlockParam.ofImage(ImageBlockParam.builder().source(Base64ImageSource.builder().mediaType(Base64ImageSource.MediaType.IMAGE_JPEG)
+                                .data(Base64.getEncoder().encodeToString(m.image().jpeg())).build()).build()),
+                        ContentBlockParam.ofText(TextBlockParam.builder().text(m.text()).build()))));
+            }
             case MODEL -> b.addMessage((com.anthropic.models.messages.Message) m.turn().vendorValue());
             case TOOL -> b.addMessage(MessageParam.ofUserOfContentBlockParams(m.results().stream().map(x -> ContentBlockParam.ofToolResult(
                     ToolResultBlockParam.builder().toolUseId(x.callId()).content(x.json()).isError(x.error()).build())).toList()));

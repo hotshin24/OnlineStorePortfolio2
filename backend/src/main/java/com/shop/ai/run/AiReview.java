@@ -6,6 +6,7 @@ import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.engine.AiRunAllowance;
 import com.shop.ai.engine.AiRunExecutor;
 import com.shop.ai.engine.AiRunLoop;
@@ -29,6 +30,8 @@ import java.util.stream.Collectors;
  * 시간, 호출 수, 토큰, 비용은 부모와 자식이 한 몫을 함께 쓰고 비용은 부모 행이 맡는다.
  */
 class AiReview {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiReview.class);
 
     private static final int EXPLAIN = 8;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
@@ -92,6 +95,11 @@ class AiReview {
             interrupted = true;
             end = End.FAILED;
             failure = Failure.SERVER_STOPPED;
+        } catch (Exception e) {   // 어떤 오류에도 아래에서 부모와 자식을 닫는다 (D21). 화면이 만료까지 기다리지 않게
+            StackTraceElement at = e.getStackTrace().length > 0 ? e.getStackTrace()[0] : null;
+            log.error("표시·광고 점검 내부 오류: 실행 {} {} {}", runId, e.getClass().getName(), at);
+            end = End.FAILED;
+            failure = e instanceof AiRejectedException ? Failure.TIMEOUT : Failure.INTERNAL;
         } finally {
             allowance.close();
         }

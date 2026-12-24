@@ -111,6 +111,9 @@ class AiRunStore {
             }
 
             @Override
+            public boolean stillRunning() { return mapper.countRunning(runId) == 1; }
+
+            @Override
             public void modelNotCalled(int seq) { save(() -> mapper.deleteUncalled(runId, seq)); }
 
             @Override
@@ -129,7 +132,11 @@ class AiRunStore {
                 usage(c, e.charge().usage());
                 c.usageVerifiedYn = e.charge().confirmed() ? "Y" : "N";
                 c.costAmt = e.charge().cost();
-                save(() -> mapper.endModelCall(c));
+                save(() -> {
+                    // 이미 닫힌 실행에 늦게 온 답. 행에는 미리 적은 상한이 남고 실제 비용은 여기에만 남는다 (D23)
+                    if (mapper.endModelCall(c) == 0) log.warn("닫힌 AI 호출에 늦게 온 결과: 실행 {} 순번 {} 비용 {} 확인 {}", runId, e.seq(), c.costAmt, c.usageVerifiedYn);
+                    return null;
+                });
             }
 
             @Override
@@ -214,13 +221,7 @@ class AiRunStore {
                     failure = Failure.BAD_REPLY;
                 }
             }
-            if (close(runId, subject, end, failure, answer)) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
-                ToolCall c = new ToolCall();
-                c.aiRunId = runId;
-                c.callSn = Integer.parseInt(ref.substring(1));
-                c.evidenceJson = JSON.writeValueAsString(rows);
-                mapper.saveEvidence(c);
-            });
+            if (close(runId, subject, end, failure, answer)) saveEvidence(runId, result);
             return null;
         });
     }
@@ -267,33 +268,66 @@ class AiRunStore {
     <T> T openChildren(Callable<T> work) throws Exception { return permits.toolQuery(false, work); }
 
     /** openChildren 안에서. 부모가 이미 닫혔거나 취소되었으면 StoppedException */
-    long insertChild(long parentId, int childSn, AiAnswer answer) {
+    long insertChild(long parentId, int childSn, AiAnswer answer) { return insertChild(parentId, childSn, null, null, answer); }
+
+    /** @param versionId 자식의 설정 버전, 부모와 같으면 null @param question 자식에게 나눠 준 질문, 없으면 null */
+    long insertChild(long parentId, int childSn, Long versionId, String question, AiAnswer answer) {
         Run r = run(0);
         r.aiRunId = null;
         r.runNo = java.util.UUID.randomUUID().toString();
         r.parentAiRunId = parentId;
         r.childSn = childSn;
+        r.aiAgentVersionId = versionId;
+        if (question != null) r.questionEnc = cipher.encrypt(question);
         r.startedAt = now();
-        r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        if (answer != null) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
         if (mapper.insertChild(r) == 0) throw new AiRunLoop.StoppedException();
         return r.aiRunId;
     }
 
+    /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
+    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
+        AiAnswer a = result.end() != End.SUCCEEDED ? null
+                : AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
+        boolean saved = endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
+        return saved ? a : null;
+    }
+
+    Collection<String> menus(AiSubject.Admin a) { return authz.permissions(a.adminUserId()); }
+
+    private void saveEvidence(long runId, AiRunLoop.Result result) {
+        AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
+            ToolCall c = new ToolCall();
+            c.aiRunId = runId;
+            c.callSn = Integer.parseInt(ref.substring(1));
+            c.evidenceJson = JSON.writeValueAsString(rows);
+            mapper.saveEvidence(c);
+        });
+    }
+
     /** answer가 null이면 먼저 적어 둔 목록을 그대로 둔다 */
-    void endChild(long runId, End end, Failure failure, AiAnswer answer) {
+    void endChild(long runId, End end, Failure failure, AiAnswer answer) { endChild(runId, end, failure, answer, () -> {}); }
+
+    /** @param more 자식을 이번에 닫았을 때만 같은 트랜잭션에서 할 저장. 이미 닫힌 자식(시간 초과)에는 아무것도 적지 않는다 @return 이번에 닫았으면 true */
+    private boolean endChild(long runId, End end, Failure failure, AiAnswer answer, Runnable more) {
         Run r = run(runId);
         r.endedAt = now();
         r.aiRunStatusCd = end.name();
         r.failureReasonCd = failure == null ? null : failure.name();
         if (answer != null) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        boolean[] closed = {false};
         save(() -> {
-            if (mapper.endChild(r) == 1) closeOpenCalls(runId, r.endedAt);
+            if (mapper.endChild(r) == 0) return null;
+            closeOpenCalls(runId, r.endedAt);
+            more.run();
+            closed[0] = true;
             return null;
         });
+        return closed[0];
     }
 
     /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
-    void extend(long runId) { save(() -> mapper.extend(List.of(runId), now().plus(ALIVE))); }
+    void extend(long runId) { save(() -> { mapper.extend(List.of(runId), now().plus(ALIVE)); return null; }); }
 
     /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
     void closeTestRun(Run r, AiAnswer answer) {

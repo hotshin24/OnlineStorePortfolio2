@@ -1,0 +1,237 @@
+package com.shop.ai.run;
+
+import com.shop.ai.agent.AiCatalog;
+import com.shop.ai.agent.AiDefinition;
+import com.shop.ai.answer.AiAnswer;
+import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.engine.AiRejectedException;
+import com.shop.ai.engine.AiRunAllowance;
+import com.shop.ai.engine.AiRunAllowance.Keep;
+import com.shop.ai.engine.AiRunExecutor;
+import com.shop.ai.engine.AiRunLoop;
+import com.shop.ai.engine.AiRunLoop.End;
+import com.shop.ai.engine.AiRunLoop.Failure;
+import com.shop.ai.tool.AiSubject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
+
+/**
+ * 운영 회의실(#15). 총괄이 정해진 네 도우미 가운데 필요한 것을 고르고 질문을 나눈다 → 고른 도우미가 자식 실행으로 각자의 도구를 써서 답한다 → 총괄이 모은다.
+ * 호출 수, 토큰, 비용, 시간은 한 몫이다. 자식은 요청한 관리자의 권한으로 돌고, 볼 수 없는 부분은 실행하지 않고 빠진 부분에 적는다.
+ * 보고서의 숫자는 자식의 답과 질문에 있는 것만 통과한다. 표와 출처는 자식의 것을 서버가 그대로 옮긴다. 하나가 실패해도 보고서는 나온다.
+ */
+class AiMeeting {
+
+    /** 행을 만들지 않은 부분을 missingParts에 적는 글. 화면의 children이 이 글로 까닭을 읽는다 */
+    static final String NOT_PERMITTED = " (권한 없음)", NOT_AVAILABLE = " (지금 쓸 수 없음)";
+
+
+    private static final Logger log = LoggerFactory.getLogger(AiMeeting.class);
+
+    /** 부를 수 있는 도우미. 총괄이 다른 이름을 적으면 버린다 */
+    static final List<String> MEMBERS = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER");
+
+    /** 자식 하나가 모델을 부르는 수. 보통 자료를 읽고(1) 답한다(1). 1(나누기) + 2 × 4 + 1(모으기) = 10이고 상한은 재시도를 더해 모두 12 (AI-102 A) */
+    private static final int CHILD_CALLS = 3, QUESTION = 1_000;
+    private static final long REPORT_INPUT = 30_000;
+
+    /** 총괄에게 지금 어느 단계인지 알리는 말. 지시문(resources/ai)이 이 말로 두 단계를 나눈다 */
+    static final String PLAN = "[단계: 나누기]\n", REPORT = "[단계: 모으기]\n";
+
+    static final Map<String, Object> PLAN_SCHEMA = Map.of("type", "object", "additionalProperties", false, "required", List.of("parts"), "properties", Map.of("parts", Map.of("type", "array", "items",
+            Map.of("type", "object", "additionalProperties", false, "required", List.of("agent", "question"), "properties", Map.of("agent", Map.of("type", "string", "enum", MEMBERS), "question", Map.of("type", "string"))))));
+
+    private final AiRunStore store;
+    private final AiRunLoop loop;
+    private final AiRunExecutor executor;
+    private final Map<String, AiDefinition> definitions;
+    private final AiVersionService versions;
+
+    AiMeeting(AiRunStore store, AiRunLoop loop, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions) {
+        this.store = store;
+        this.loop = loop;
+        this.executor = executor;
+        this.definitions = definitions;
+        this.versions = versions;
+    }
+
+    private record Task(AiDefinition def, String question) {}
+
+    private record Part(Task task, long runId, AiAnswer answer, Failure failure) {}
+
+    private record Outcome(End end, Failure failure, AiAnswer answer) {}
+
+    void run(long runId, AiDefinition def, AiSubject.Admin me, String prompt, BooleanSupplier canceled) throws Exception {
+        AiRunAllowance allowance = new AiRunAllowance(def.caps());
+        List<Long> children = new ArrayList<>();
+        Outcome o;
+        boolean interrupted = false;
+        try {
+            o = meet(runId, def, me, prompt, canceled, allowance, children);
+        } catch (AiRunLoop.StoppedException e) {
+            o = new Outcome(End.CANCELED, null, null);
+        } catch (InterruptedException e) {   // 앱을 끄는 중
+            interrupted = true;
+            o = new Outcome(End.FAILED, Failure.SERVER_STOPPED, null);
+        } catch (Exception e) {
+            StackTraceElement at = e.getStackTrace().length > 0 ? e.getStackTrace()[0] : null;
+            log.error("운영 회의실 내부 오류: 실행 {} {} {}", runId, e.getClass().getName(), at);
+            o = new Outcome(End.FAILED, e instanceof AiRejectedException ? Failure.TIMEOUT : Failure.INTERNAL, null);
+        } finally {
+            allowance.close();
+        }
+        interrupted |= Thread.interrupted();
+        if (canceled.getAsBoolean()) o = new Outcome(End.CANCELED, null, null);
+        store.finishParent(runId, children, me, o.end(), o.failure(), o.answer());
+        if (interrupted) Thread.currentThread().interrupt();
+    }
+
+    private Outcome meet(long runId, AiDefinition def, AiSubject.Admin me, String prompt, BooleanSupplier canceled, AiRunAllowance allowance, List<Long> children) throws Exception {
+        long end = allowance.deadline(def.timing().total()), forReport = def.timing().total().toNanos() / 4;
+        int most = def.childLimit(), reply = def.caps().requestOutputTokens();
+
+        // 1. 나누기
+        AiRunLoop.Recorder own = numbered(store.recorder(runId, def));
+        AiRunLoop.Result planned = loop.run(chief(def, PLAN_SCHEMA), allowance.share(2, new Keep(1 + CHILD_CALLS, REPORT_INPUT, 2L * reply)), me, PLAN + prompt, canceled, own);
+        if (planned.end() != End.SUCCEEDED) return new Outcome(planned.end(), planned.failure(), null);
+        List<Task> tasks = tasks(planned.answer());
+        if (tasks == null) return new Outcome(End.FAILED, Failure.BAD_REPLY, null);
+        if (tasks.isEmpty()) return new Outcome(End.SUCCEEDED, null, text("매출, 주문·재고 운영, 가격 결재, 매일 검증을 정리할 수 있습니다. 어느 부분을 볼지 알려 주세요.", List.of()));
+
+        // 2. 자식: 볼 수 없는 부분은 행을 만들지 않는다
+        List<String> missing = new ArrayList<>();
+        List<Part> parts = new ArrayList<>();
+        Boolean alive = store.openChildren(() -> {
+            if (!store.alive(me)) return false;
+            for (Task t : tasks) {
+                Long version = versions.usable(t.def());
+                if (t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p))) missing.add(t.def().name() + NOT_PERMITTED);
+                else if (version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor())) missing.add(t.def().name() + NOT_AVAILABLE);
+                else if (parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
+                else parts.add(new Part(t, store.insertChild(runId, parts.size() + 1, version, t.question(), null), null, null));
+            }
+            return true;
+        });
+        if (!alive) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
+        parts.forEach(p -> children.add(p.runId()));
+        if (parts.isEmpty()) return new Outcome(End.PARTIALLY_SUCCEEDED, null, text("물어본 부분의 자료를 볼 수 없어 정리하지 못했습니다.", missing));
+
+        List<Callable<Part>> work = parts.stream().map(p -> (Callable<Part>) () -> answer(p, allowance.share(CHILD_CALLS, new Keep(1, REPORT_INPUT, reply)), me, prompt, canceled)).toList();
+        List<AiRunExecutor.Branch<Part>> done = executor.fork(work, Duration.ofNanos(Math.max(1_000_000, end - forReport - System.nanoTime())));
+        for (int i = 0; i < done.size(); i++) {
+            Part p = parts.get(i);
+            if (done.get(i).ok()) parts.set(i, done.get(i).value());
+            else {
+                store.endChild(p.runId(), End.FAILED, Failure.TIMEOUT, null);
+                parts.set(i, new Part(p.task(), p.runId(), null, Failure.TIMEOUT));
+            }
+        }
+        if (canceled.getAsBoolean()) return new Outcome(End.CANCELED, null, null);
+        if (parts.stream().anyMatch(p -> p.failure() == Failure.SUBJECT_REVOKED)) return new Outcome(End.FAILED, Failure.SUBJECT_REVOKED, null);
+        for (Part p : parts) if (p.answer() == null) missing.add(p.task().def().name() + (p.failure() == Failure.TIMEOUT ? " (시간 초과)" : " (답을 만들지 못함)"));
+        List<Part> good = parts.stream().filter(p -> p.answer() != null).toList();
+        if (good.isEmpty()) return new Outcome(End.FAILED, parts.getFirst().failure(), null);
+
+        // 3. 모으기
+        String given = REPORT + prompt + "\n[부분별 답]\n" + AiRunStore.JSON.writeValueAsString(Map.of("parts", good.stream().map(AiMeeting::told).toList(), "missing", missing));
+        AiRunLoop.Result r = loop.run(chief(def, def.resultSchema()), allowance, me, given, canceled, own);
+        if (r.end() == End.CANCELED || r.failure() == Failure.SUBJECT_REVOKED || r.failure() == Failure.SERVER_STOPPED) return new Outcome(r.end(), r.failure(), null);
+        AiAnswer report = r.end() != End.SUCCEEDED ? null
+                : AiAnswerReader.read(r.answer(), given, Map.of(), new AiAnswerReader.Rules(store.menus(me), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
+        if (report == null) missing.add("종합 보고");
+        else missing.addAll(report.missingParts());
+        return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, whole(report, good, missing));
+    }
+
+    private static AiRunLoop.Agent chief(AiDefinition def, Map<String, Object> schema) {
+        return new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), schema, def.units());
+    }
+
+    private Part answer(Part p, AiRunAllowance share, AiSubject.Admin me, String prompt, BooleanSupplier canceled) {
+        AiDefinition d = p.task().def();
+        AiRunLoop.Result r = loop.run(d.agent(), share, me, prompt + "\n[맡은 부분] " + p.task().question() + "\n맡은 부분만 답한다. 자료는 한 번에 모두 조회한다.", canceled, store.recorder(p.runId(), d));
+        // 총괄이 쓴 질문의 숫자는 근거가 아니다. 원래 질문과 도구 결과에 있는 숫자만 통과한다
+        AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r);
+        return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure());
+    }
+
+    /** 읽을 수 없으면 null. 모르는 이름, 두 번 적은 이름, 빈 질문은 버린다 */
+    private List<Task> tasks(String raw) {
+        JsonNode parts;
+        try {
+            parts = AiRunStore.JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("parts");
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!parts.isArray()) return null;
+        List<Task> out = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (JsonNode p : parts) {
+            String code = p.path("agent").asString(""), q = p.path("question").asString("").strip();
+            if (!MEMBERS.contains(code) || q.isEmpty() || definitions.get(code) == null || !seen.add(code)) continue;
+            out.add(new Task(definitions.get(code), q.length() > QUESTION ? q.substring(0, QUESTION) : q));
+        }
+        return out;
+    }
+
+    private static Map<String, Object> told(Part p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", p.task().def().name());
+        m.put("text", p.answer().text());
+        m.put("tables", p.answer().tables());
+        m.put("checkPoints", p.answer().checkPoints());
+        m.put("missing", p.answer().missingParts());
+        return m;
+    }
+
+    private static AiAnswer text(String t, List<String> missing) { return new AiAnswer(t, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.copyOf(missing)); }
+
+    /** 총괄이 모으지 못했으면 부분별 답을 이어 붙인다 */
+    private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing) {
+        String text = report != null ? report.text() : String.join("\n\n", parts.stream().map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList());
+        List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows()))).toList();
+        List<String> points = report != null ? report.checkPoints() : parts.stream().flatMap(p -> p.answer().checkPoints().stream()).toList();
+        return new AiAnswer(text, tables, Stream.concat(report == null ? Stream.of() : report.links().stream(), parts.stream().flatMap(p -> p.answer().links().stream())).distinct().toList(), points, List.of(), List.of(),
+                parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList());
+    }
+
+    /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */
+    private static AiRunLoop.Recorder numbered(AiRunLoop.Recorder to) {
+        return new AiRunLoop.Recorder() {
+            private int last, base, turns, turnBase;
+
+            private int seq(int s) { return base + s; }
+
+            @Override public void modelStarted(AiRunLoop.ModelStart m) {
+                if (m.seq() == 1 && last > 0) {
+                    base = last;
+                    turnBase = turns;
+                }
+                last = seq(m.seq());
+                turns = turnBase + m.turn();
+                to.modelStarted(new AiRunLoop.ModelStart(last, turns, m.attempt(), m.retryOfSeq() == null ? null : seq(m.retryOfSeq()), m.upper()));
+            }
+
+            @Override public boolean stillRunning() { return to.stillRunning(); }
+            @Override public void modelNotCalled(int s) { to.modelNotCalled(seq(s)); }
+            @Override public void modelEnded(AiRunLoop.ModelEnd m) {
+                to.modelEnded(new AiRunLoop.ModelEnd(seq(m.seq()), m.charge(), m.stop(), m.error(), m.vendorCode(), m.requestId(), m.model(), m.permitWait()));
+            }
+        };
+    }
+}

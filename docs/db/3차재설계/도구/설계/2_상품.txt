@@ -1,0 +1,188 @@
+@PRD_FABRIC | 원단 | del
+>역할: 고시 소재 문구의 원천이 되는 원단. 단가와 공급처는 4차 생산 도메인이 같은 원단 ID로 따로 둔다.
+>찾은 문제: ① 혼용률을 고치면 이미 팔고 있는 스타일의 고시와 어긋나는데, 바뀐 것을 알 방법이 없다. ② 혼용률의 근거(시험성적서, 확인한 사람)가 없다. ③ 대체된 원단을 알 수 없다.
+>생명주기: 등록 → 혼용률 확인 → 사용 → 중지(후속 원단 안내). 스타일이나 4차 자재가 가리키면 삭제하지 못한다.
+>동시성: 혼용률을 고치는 트랜잭션이 원단 행을 배타로 잠그고 버전을 올린 뒤, 이 원단을 쓰는 스타일 원단 행에 재확인 표시를 한다. 스타일 원단 등록은 원단 행 공유 잠금으로 그 사이에 옛 버전을 읽지 않는다.
+[식별]
+=FABRIC_ID
+=FABRIC_CD
+=FABRIC_NM
++FABRIC_STRUCTURE_CD | 원단 조직 코드 | cd | N | | CK 직물·편물·가죽·모피·충전재·기타 | 세탁·실측 허용 오차와 가죽·모피 표시 의무가 다름
+[혼용률]
+=COMPOSITION_JSON
++COMPOSITION_VER | 혼용률 버전 | int | N | 1 | CK 1 이상 | 스타일 원단이 확인한 버전과 비교
++COMPOSITION_CHANGED_AT | 혼용률 변경 일시 | ts | N | CURRENT_TIMESTAMP(6) | | 언제부터 고시를 고쳐야 했는지
++COMPOSITION_EVIDENCE_FILE_URL | 혼용률 시험성적서 파일 경로 | url | Y | | | 고시 내용의 근거
++COMPOSITION_VERIFIED_BY_ADMIN_USER_ID | 혼용률 확인 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER` | 등록과 확인을 나눔
++COMPOSITION_VERIFIED_AT | 혼용률 확인 일시 | ts | Y | | CK 확인 관리자와 짝 | 확인 전 원단은 판매 등록을 막음
+[물성]
+~FABRIC_WEIGHT_GRAM_PER_SQUARE_METER_VAL<FABRIC_WEIGHT_VAL | 측정값은 단위를 적음 (NS-10)
+=THICKNESS_CD
+=STRETCH_CD
++SHEERNESS_CD | 원단 비침 코드 | v(10) | Y | | CK 스타일 비침과 같은 값 | 두께·신축성처럼 스타일 등록 때 기본값 제안
+=RECOMMENDED_CARE_SYMBOL_JSON
+=FABRIC_DESC
+[운영]
++RESPONSIBLE_ADMIN_USER_ID | 담당 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER` | 재확인 요청을 받을 사람
+=USE_YN
++STOP_REASON_CD | 사용 중지 사유 코드 | cd | Y | | CK 사용 N ⇔ 필수: 단종·품질 문제·후속 원단·사용 시작 전·기타 | 품질 문제면 쓰고 있는 스타일도 봐야 함
++STOP_REASON_CN | 사용 중지 상세 | v(167) | Y | | CK 기타면 필수 | 위와 같음
++USE_STATUS_CHANGED_AT | 사용 상태 변경 일시 | ts | Y | | | 다른 상품 마스터와 같은 방식
++SUCCESSOR_FABRIC_ID | 후속 원단 식별 번호 | id | Y | | FK → `PRD_FABRIC` | 리오더 때 대체 원단 안내
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK `UK_PRD_FABRIC_FABRIC_CD` (`FABRIC_CD`)
+!IX (`SUCCESSOR_FABRIC_ID`)
+
+@PRD_STYLE_FABRIC | 스타일 사용 원단 | 
+>역할: 스타일의 어느 부위에 어떤 원단을 썼는지. 고시 소재 문구를 만든다.
+>찾은 문제: ① 컬러마다 혼용률이 다른 옷을 담지 못한다. 예: 니트 네이비는 울 100%, 같은 스타일의 멜란지 그레이는 울 80%·나일론 20%. 지금 구조면 한쪽 고시가 틀린다. ② 리오더에서 원단이 바뀌면 옛 재고와 새 재고의 소재가 다른데 구분이 없다. ③ 원단 혼용률이 바뀐 뒤 다시 확인했는지 알 수 없다.
+>4차와의 경계: 4차 `SCM_STYLE_BOM`은 소요량과 원가, 이 표는 고객에게 보이는 소재다. 부위와 원단이 같은지는 4차가 생긴 뒤 매일 검증으로 대조한다(10번과 조율).
+>동시성: 원단 행 공유 잠금 뒤 저장. 고시를 바꾸는 저장은 상품 표시 내용 교체 규칙(PC-265 A)의 잠금 순서(SKU → 스타일)를 먼저 따른다.
+[식별]
++STYLE_FABRIC_ID | 스타일 사용 원단 고유 식별 번호 | id | N | | PK | 컬러가 NULL일 수 있어 복합 PK를 쓸 수 없음
+=STYLE_ID :: PK에서 FK로
++STYLE_COLOR_ID | 적용 스타일 컬러 식별 번호 | id | Y | | 복합 FK → `PRD_STYLE_COLOR` | 컬러마다 혼용률이 다른 옷. NULL이면 모든 컬러
+=PIECE_SN
+=FABRIC_PART_CD
++FABRIC_PART_NM | 원단 부위 표시 이름 | v(34) | Y | | | 고시에 "소매 배색"처럼 자세히 적을 때
+=FABRIC_ID
+[고시]
++NOTICE_INCLUDED_YN | 고시 소재 문구 포함 여부 | yn | N | 'Y' | CK Y/N | 아주 작은 부속은 고시에 넣지 않음
++FINISHED_COMPOSITION_JSON | 완제품 표기 혼용률 | json | Y | | | 원단 값과 완제품 시험 값이 다를 때만. NULL이면 원단 값
++FABRIC_COMPOSITION_VER | 확인한 원단 혼용률 버전 | int | N | | CK 1 이상 | 원단 버전과 다르면 다시 확인
++COMPOSITION_RECHECK_REQUIRED_YN | 혼용률 재확인 필요 여부 | yn | N | 'N' | CK Y/N | 원단 혼용률이 바뀐 스타일 목록
++VERIFIED_BY_ADMIN_USER_ID | 소재 확인 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER` | 고시 책임
++VERIFIED_AT | 소재 확인 일시 | ts | Y | | CK 확인 관리자와 짝 | 위와 같음
+[적용 생산분]
++APPLY_START_MANUFACTURED_YM | 적용 시작 제조 연월 | ym | Y | | CK 연월 형식 | 리오더로 원단이 바뀐 때부터. NULL이면 처음부터
++APPLY_END_MANUFACTURED_YM | 적용 종료 제조 연월 | ym | Y | | CK 시작 이상 | 옛 재고가 남은 동안 두 소재를 함께 고지
+=SORT_SN
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 확인 관리자와 다른 사람인지 검사
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK 함수 UK `UK_PRD_STYLE_FABRIC_USAGE` (`STYLE_ID`, (COALESCE(컬러, 0)), `PIECE_SN`, `FABRIC_PART_CD`, `FABRIC_ID`, (COALESCE(시작 연월, '')))
+!FK 복합 (`STYLE_ID`, `STYLE_COLOR_ID`) → `PRD_STYLE_COLOR` UK
+!IX (`FABRIC_ID`), (`COMPOSITION_RECHECK_REQUIRED_YN`, `STYLE_ID`)
+!CK `VERIFIED_BY_ADMIN_USER_ID` ≠ `REGISTERED_BY_ADMIN_USER_ID`
+
+@PRD_STYLE_MEDIA_USAGE | 스타일 미디어 외부 게시 건 | 
+>역할: 쇼핑몰 밖(광고, SNS)에 올린 1건. 24개로 기준 안이다.
+>찾은 문제: ① `EXTERNAL_POST_IDENTIFIER`는 분류어로 끝나지 않는다. ② 관리자가 고치는 행인데 행 버전이 없어 내림 요청과 문구 수정이 겹치면 하나를 잃는다. ③ 어느 주소로 보냈는지가 없어 8번이 확정한 캠페인 UTM 값과 맞춰 볼 수 없다.
+>동시성: 매일 종료 배치는 `USAGE_STATUS_CD`가 게시 중인 행만 조건부로 내림 요청으로 바꾼다. 관리자 저장은 행 버전 조건.
+[식별]
+=STYLE_MEDIA_USAGE_ID
+=STYLE_MEDIA_ID
+=USAGE_PURPOSE_CD
+=USAGE_CHANNEL_CD
+=PLACEMENT_CD
+=CAMPAIGN_ID
+[게시]
+=USAGE_STATUS_CD
+=PLANNED_START_AT
+=PLANNED_END_AT
+=POSTED_AT
+=TAKEDOWN_REQUESTED_AT
+=TAKEN_DOWN_AT
+=TAKEDOWN_REASON_CD
+~EXTERNAL_POST_IDENTIFIER_VAL<EXTERNAL_POST_IDENTIFIER | 분류어를 붙임 (NS-9)
+=EXTERNAL_POST_URL
++LANDING_URL | 광고 연결 주소 | url | Y | | CK https로 시작 | 캠페인 UTM이 맞게 붙었는지, 끝난 기획전으로 보내지 않는지 확인
+=POST_CAPTION_CN
+=CHANNEL_CAPTION_URL
+=REGISTERED_BY_ADMIN_USER_ID
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK (`USAGE_CHANNEL_CD`, `EXTERNAL_POST_IDENTIFIER_VAL`)
+!IX 지금 정의서의 인덱스 5개 그대로, CHECK 6개 그대로: (`STYLE_MEDIA_ID`), (`CAMPAIGN_ID`), (`REGISTERED_BY_ADMIN_USER_ID`)
+
+@PRD_STYLE_FUNCTIONAL_CLAIM | 스타일 기능성 표시와 실증자료 | del
+>역할: "방수" 같은 사실 주장과 시험성적서. 표시광고법 5조의 실증 자료다.
+>찾은 문제: ① UK (스타일, 유형)이 논리 삭제된 행도 막아, **표시를 내렸다가 새 성적서로 다시 올릴 수 없다**. ② 등록하면 검수 없이 바로 보인다. ③ 성적서가 낡아도 알 수 없다. ④ 실증자료 보관 기간이 [확인 필요]로 남아 있다.
+>생명주기: 작성 → 검수 대기 → 게시 → 중지. 유효 종료일이 지나면 배치가 담당에게 알리고 중지한다.
+>동시성: 승인은 상태 조건 UPDATE(검수 대기일 때만). 게시·중지는 상품 표시 내용 이력을 함께 바꾸므로 그 잠금 순서를 따른다.
+[식별]
+=STYLE_FUNCTIONAL_CLAIM_ID
+=STYLE_ID
+=FUNCTIONAL_CLAIM_CD
+=CLAIM_TEXT_CN
+=SORT_SN
+[실증]
+=TEST_TARGET_CD
++FABRIC_ID | 시험 대상 원단 식별 번호 | id | Y | | FK → `PRD_FABRIC`, CK 원단 시험 ⇔ 필수 | 원단 시험으로 완제품을 주장할 때 그 원단이 맞는지
+=TEST_REPORT_FILE_URL
++TEST_REPORT_FILE_SHA256_HASH | 시험성적서 파일 해시 | hash | N | | | 게시한 파일이 나중에 바뀌지 않았다는 증빙
+=TEST_AGENCY_NM
+=TEST_REPORT_NO
+=TEST_ISSUED_DT
++TEST_METHOD_NM | 시험 방법 이름 | v(67) | N | | | 예: KS K ISO 4920. 객관적 시험 방법이라는 요건(시행령 4조)
++TEST_RESULT_CN | 시험 결과 | v(167) | N | | | 예: 발수도 4급. 문구가 결과보다 센지 검수
++REPORT_VALID_UNTIL_DT | 성적서 유효 종료 일자 | dt | Y | | CK 발급일보다 뒤 | 낡은 성적서로 계속 주장하는 것을 막음
+[검수·게시]
++CLAIM_DISPLAY_STATUS_CD | 표시 상태 코드 | cd | N | 'DRAFT' | CK 작성·검수 대기·게시·중지 | 검수 없이 보이지 않게
++STATUS_CHANGED_AT | 상태 변경 일시 | ts | N | | | 위와 같음
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 승인자와 다른 사람인지
++APPROVED_BY_ADMIN_USER_ID | 승인 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER`, CK ≠ 등록 관리자 | 표시·광고 책임
++APPROVED_AT | 승인 일시 | ts | Y | | CK 게시면 필수 | 위와 같음
++DISPLAY_START_AT | 표시 시작 일시 | ts | Y | | CK 게시면 필수 | 언제부터 주장했는지
++DISPLAY_END_AT | 표시 종료 일시 | ts | Y | | CK 중지면 필수, 시작 뒤 | 보존 기간의 기산점
++STOP_REASON_CD | 표시 중지 사유 코드 | cd | Y | | CK 중지 ⇔ 필수: 성적서 만료·문구 오류·원단 변경·실증 부족·판매 종료 | 실증 부족이면 다른 상품도 점검
++RETAIN_UNTIL_AT | 최소 보존 일시 | ts | Y | | CK 종료 ⇔ 필수 | 실증자료 보관 기간을 정하는 칸. 기간은 질문 PC-402
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK 함수 UK `UK_PRD_STYLE_FUNCTIONAL_CLAIM_ACTIVE` (`STYLE_ID`, `FUNCTIONAL_CLAIM_CD`, (삭제되지 않고 중지 전이면 1)): 살아 있는 표시만 하나
+!IX (`FABRIC_ID`), (`REPORT_VALID_UNTIL_DT`), (`RETAIN_UNTIL_AT`)
+
+@PRD_STYLE_RELATION | 스타일 연관 상품 | 
+>역할: 코디, 셋업 짝, 품절 대체, 후속 상품. 상품 상세의 추천 영역이 읽는다.
+>찾은 문제: ① 컬러를 고를 수 없어 "블랙 코트에 아이보리 니트" 같은 코디를 담지 못한다. ② MD가 고른 것과 배치가 뽑은 것을 구분할 수 없어 배치가 MD의 선택을 지울 수 있다. ③ 시즌이 끝난 코디를 자동으로 내리지 못한다.
+>다른 연결과의 경계: 리오더 세대는 스타일의 `ORIGINAL_STYLE_ID`가 갖는다. 후속 상품은 여기 두고, A → B → A처럼 도는 것은 저장할 때 앱이 막고 매일 검증한다.
+>동시성: 배치는 출처가 배치인 행만 지우고 넣는다. 같은 관계를 MD가 이미 넣었으면 UK 충돌로 건너뛴다.
+[식별]
++STYLE_RELATION_ID | 스타일 연관 고유 식별 번호 | id | N | | PK | 컬러가 NULL일 수 있어 복합 PK를 쓸 수 없음
+=STYLE_ID :: PK에서 FK로
++STYLE_COLOR_ID | 기준 스타일 컬러 식별 번호 | id | Y | | 복합 FK → `PRD_STYLE_COLOR` | 컬러 단위 코디. NULL이면 모든 컬러
+=RELATED_STYLE_ID :: PK에서 FK로
++RELATED_STYLE_COLOR_ID | 연관 스타일 컬러 식별 번호 | id | Y | | 복합 FK → `PRD_STYLE_COLOR` | 추천할 컬러. 카드 사진과 링크에 씀
+=RELATION_TYPE_CD
+[출처]
++RELATION_SOURCE_CD | 연관 출처 코드 | cd | N | 'ADMIN' | CK 관리자·배치 | 배치가 MD 선택을 지우지 않게
++RECOMMENDATION_SCORE_VAL | 추천 점수 | DECIMAL(7,4) | Y | | CK 배치 ⇔ 필수 | 배치 결과의 순서
++RECOMMENDATION_RULE_VER | 추천 규칙 버전 | v(30) | Y | | CK 배치 ⇔ 필수 | 규칙을 바꾼 앞뒤 비교
++BATCH_RUN_ID | 추천 배치 실행 식별 번호 | id | Y | | 값 참조 | 잘못 돈 결과만 되돌림
+[노출]
++RELATION_TITLE_NM | 연관 문구 | v(50) | Y | | | 예: 함께 입으면 좋은 니트
+=SORT_SN
++DISPLAY_START_AT | 노출 시작 일시 | ts | Y | | | 시즌 코디 예약
++DISPLAY_END_AT | 노출 종료 일시 | ts | Y | | CK 시작 뒤 | 시즌이 끝나면 자동으로 내림
++USE_YN | 사용 여부 | yn | N | 'Y' | CK Y/N | 지우지 않고 잠시 숨김
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | Y | | FK → `SYS_ADMIN_USER`, CK 관리자 ⇔ 필수 | 누가 고른 코디인지
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK 함수 UK `UK_PRD_STYLE_RELATION_PAIR` (`STYLE_ID`, (COALESCE(기준 컬러, 0)), `RELATED_STYLE_ID`, (COALESCE(연관 컬러, 0)), `RELATION_TYPE_CD`)
+!FK 복합 2개 (`STYLE_ID`, `STYLE_COLOR_ID`), (`RELATED_STYLE_ID`, `RELATED_STYLE_COLOR_ID`) → `PRD_STYLE_COLOR` UK
+!CK `STYLE_ID` ≠ `RELATED_STYLE_ID`
+
+@PRD_SEARCH_INDEX_OUTBOX | 상품 검색 색인 아웃박스 | 
+>역할: 상품이 바뀐 것을 적어 두고 배치가 검색 엔진에 반영한다.
+>찾은 문제: ① **순서가 뒤바뀔 수 있다.** 처리기 두 개가 같은 스타일의 수정과 삭제를 나눠 잡고 삭제가 먼저 끝나면, 지운 상품이 검색에 되살아난다. ② 실패한 행을 언제 다시 할지, 누가 잡고 있는지가 없어 처리기가 죽으면 그 행이 멈춘다. ③ 삭제된 스타일은 엔진 문서 번호를 알 길이 없다. ④ 설명은 "동의어는 검색 엔진이 직접 관리(M-8 B)"인데 전시 설계(PM-83 A)는 검색 사전 테이블이 관리한다. 나중 결정인 PM-83 A로 문장을 고쳐야 한다.
+>해결: 아웃박스 ID를 문서 버전으로 보내 엔진이 더 작은 버전을 거절하게 한다. 같은 스타일의 대기 행은 가장 뒤 행 하나로 합친다.
+>동시성: 대기 행을 ID 순 `FOR UPDATE SKIP LOCKED`로 잡고 잠금 만료 일시를 적어 커밋한 뒤 엔진을 부른다. 잠금이 만료되면 다른 처리기가 다시 잡는다. 엔진 쪽 버전 비교가 있어 두 번 보내도 안전하다.
+>보관: 생성한 달 말일 + 3개월 파티션 제거(지금 그대로). 실패 행이 있으면 파티션을 남긴다.
+[식별]
+=SEARCH_INDEX_OUTBOX_ID
+=STYLE_ID
++STYLE_NO | 스타일 번호 | v(20) | N | | | 스타일이 지워진 뒤에도 엔진 문서를 찾음
+=SEARCH_INDEX_EVENT_TYPE_CD
++CHANGE_SOURCE_CD | 변경 원천 코드 | cd | N | | CK 상품·가격·재고·리뷰·미디어 | 재고 품절처럼 급한 것을 먼저 처리
+[처리]
+=OUTBOX_PROCESS_STATUS_CD :: 값 "합침"을 더함
+=RETRY_CNT
++NEXT_RETRY_AT | 다음 재시도 일시 | ts | Y | | | 간격을 늘려 가며 다시 시도
++LOCK_OWNER_INSTANCE_NM | 처리 서버 이름 | v(100) | Y | | CK 잠금 만료와 짝 | 어느 처리기가 잡았는지
++LOCK_EXPIRES_AT | 잠금 만료 일시 | ts | Y | | | 죽은 처리기의 행을 되찾음
+=PROCESSED_AT
++BATCH_RUN_ID | 처리 배치 실행 식별 번호 | id | Y | | 값 참조 | 실행별 성공·실패
++MERGED_INTO_SEARCH_INDEX_OUTBOX_ID | 합쳐진 이벤트 식별 번호 | id | Y | | 값 참조, CK 합침 ⇔ 필수 | 같은 스타일 100번 변경을 1번만 보냄
+[결과]
++SEARCH_INDEX_NM | 반영한 색인 이름 | v(67) | Y | | CK 완료면 필수 | 색인을 새로 만들어 바꿀 때 어느 쪽에 들어갔는지
++APPLIED_DOCUMENT_VER | 반영한 문서 버전 | id | Y | | CK 완료면 필수 | 순서 뒤바뀜을 막는 값. 아웃박스 ID를 그대로 씀
++ENGINE_RESULT_RAW_VAL | 검색 엔진 원래 결과 값 | v(50) | Y | | | 버전 충돌(정상)과 진짜 오류를 구분
+~ERROR_SUMMARY_CN<LAST_ERROR_CN | 1차 이름과 맞춤
+!UK PK (`SEARCH_INDEX_OUTBOX_ID`, `CREATED_AT`) 월 파티션
+!IX (`OUTBOX_PROCESS_STATUS_CD`, `NEXT_RETRY_AT`, `CREATED_AT`), (`STYLE_ID`, `OUTBOX_PROCESS_STATUS_CD`) 합치기

@@ -31,4 +31,10 @@ public interface AiUsageMapper {
 
     List<Map<String, Object>> findRunList(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until, @Param("agentCd") String agentCd, @Param("status") String status,
                                           @Param("size") int size, @Param("offset") long offset);
+
+    long countTestRuns();
+
+    List<Map<String, Object>> findTestRuns(@Param("runNo") String runNo, @Param("size") int size, @Param("offset") long offset);
+
+    List<Map<String, Object>> findTestCustomers(@Param("parentIds") List<Long> parentIds);
 }

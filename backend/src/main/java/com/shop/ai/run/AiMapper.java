@@ -75,13 +75,27 @@ public interface AiMapper {
 
     List<Long> findExpired(@Param("now") LocalDateTime now);
 
-    int extend(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
+    /** 화면에 보일 자식: 도우미, 상태, 질문, 답, 시각, 그 자식의 모델 호출이 쓴 토큰과 비용(actualCostAmt) */
+    List<Run> findChildViews(@Param("parentId") long parentId);
+
+    /** 만료를 늘린다. 자식 → 부모 순으로 잠근다: 끝맺음(finishParent)과 진행 표시(progress)도 같은 순서라 1분마다의 연장이 끝맺음과 서로 막지 않는다. 한 트랜잭션에서 부른다 */
+    default void extend(Collection<Long> ids, LocalDateTime expiresAt) {
+        extendChildren(ids, expiresAt);
+        extendOwn(ids, expiresAt);
+    }
+
+    int extendChildren(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
+
+    int extendOwn(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
 
     List<Long> findCancelRequested(@Param("ids") Collection<Long> ids);
 
     void insertModelCall(ModelCall c);
 
     int endModelCall(ModelCall c);
+
+    /** 실행 중이고 취소되지 않았으면 1. 자식이면 부모도 본다 */
+    int countRunning(@Param("runId") long runId);
 
     int deleteUncalled(@Param("runId") long runId, @Param("callSn") int callSn);
 

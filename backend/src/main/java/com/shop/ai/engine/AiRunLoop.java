@@ -1,5 +1,6 @@
 package com.shop.ai.engine;
 
+import com.shop.ai.model.AiImage;
 import com.shop.ai.model.AiModelClient;
 import com.shop.ai.model.AiModelClient.Message;
 import com.shop.ai.model.AiModelClient.Reply;
@@ -76,6 +77,9 @@ public class AiRunLoop {
          */
         default void modelStarted(ModelStart start) {}
 
+        /** 모델 허가를 얻은 뒤, 부르기 바로 앞. 짧은 조회 트랜잭션 안에서 불린다. 실행이나 부모가 이미 닫혔거나 취소되었으면 false (P0 D16) */
+        default boolean stillRunning() { return true; }
+
         /** 시작을 적었지만 남은 시간 안에 모델 허가를 못 얻어 부르지 않았다 */
         default void modelNotCalled(int seq) {}
 
@@ -101,12 +105,15 @@ public class AiRunLoop {
     }
 
     /** @param allowance 이 실행의 몫. 자식 실행에는 부모의 것을 그대로 넘긴다 */
-    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) {
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, BooleanSupplier canceled, Recorder recorder) { return run(agent, allowance, subject, question, null, canceled, recorder); }
+
+    /** @param image 질문에 붙인 사진, 없으면 null */
+    public Result run(Agent agent, AiRunAllowance allowance, AiSubject subject, String question, AiImage image, BooleanSupplier canceled, Recorder recorder) {
         Timing b = agent.timing();
         long end = allowance.deadline(b.total());
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
-        List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
+        List<Message> messages = new ArrayList<>(List.of(Message.user(question, image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
@@ -125,11 +132,16 @@ public class AiRunLoop {
                     long asked = System.nanoTime();
                     long[] waited = {-1};   // 허가를 받아 부르기 시작했으면 기다린 시간
                     try {
-                        reply = permits.model(left, rest -> {
+                        reply = permits.model(left, () -> !canceled.getAsBoolean() && recorder.stillRunning(), rest -> {
                             waited[0] = System.nanoTime() - asked;
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
+                        if (reply == null) throw new StoppedException();
+                    } catch (StoppedException e) {   // 허가를 기다리는 동안 끝난 실행. 모델은 부르지 않았다
+                        hold.cancel();
+                        recorder.modelNotCalled(modelSeq);
+                        throw e;
                     } catch (InterruptedException e) {
                         if (waited[0] < 0) {
                             hold.cancel();
@@ -154,6 +166,12 @@ public class AiRunLoop {
                         if (wait.toNanos() >= end - System.nanoTime()) return Result.failed(Failure.MODEL_ERROR);   // 기다려도 부를 시간이 없다
                         Thread.sleep(wait);
                         continue;
+                    } catch (RuntimeException e) {   // 부르기 바로 앞의 확인에서 DB 오류. 부르지 않은 호출에 상한 비용이 남지 않게 (D25). 부른 뒤의 오류는 상한을 그대로 둔다
+                        if (waited[0] < 0) {
+                            hold.cancel();
+                            recorder.modelNotCalled(modelSeq);
+                        }
+                        throw e;
                     }
                     // try 밖에서 적는다: 끝 기록을 저장하지 못한 것을 "부르지 않음"으로 읽고 과금된 호출의 행을 지우지 않게. 저장에 실패하면 상한 비용의 행이 남는다
                     recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
@@ -215,7 +233,8 @@ public class AiRunLoop {
      */
     private static long inputUpper(Agent agent, List<Message> messages, List<AiModelClient.ToolSpec> specs) {
         long bytes = JSON.writeValueAsBytes(List.of(agent.system(), messages, specs, agent.resultSchema() == null ? Map.of() : agent.resultSchema())).length;
-        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum();
+        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum()
+                + messages.stream().filter(m -> m.image() != null).mapToLong(m -> m.image().tokensUpper()).sum();
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */

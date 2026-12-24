@@ -1,0 +1,460 @@
+@PRM_DISPLAY_CATEGORY | 전시 카테고리 | del
+>역할: 고객 메뉴 트리. 26개로 기준 안이고 뜻도 분명하다. 이름 2곳만 고친다.
+>찾은 문제: 지우기 전에 옮기는 곳을 옛 이름 `SYS_RESERVED_KEY`로 적었다. 지금은 `SYS_RETIRED_KEY`다(기획전, 편성 페이지, 콘텐츠, 문의도 같음).
+>동시성: 하위부터 중지하는 규칙은 상위 행 배타 잠금 → 하위 행 잠금 읽기로 지킨다(1차 상품 관리 분류와 같은 방식). 하위를 다시 켤 때는 상위를 공유 잠금으로 확인한다.
+[식별]
+=DISPLAY_CATEGORY_ID
+=DEPTH1_CD
+=DEPTH2_CD
+=DEPTH3_CD
+=DISPLAY_CATEGORY_PATH_KEY_VAL
+=PARENT_PATH_KEY_VAL
+[표시]
+=DISPLAY_CATEGORY_NM
+=DISPLAY_CATEGORY_EN_NM
+=SORT_SN
+=DEFAULT_SORT_METHOD_CD
+[운영]
+=USE_YN
+=USE_STATUS_CHANGED_AT
+=STOP_REASON_CD
+~STOP_REASON_CN<STOP_REASON_DETAIL_CN | 1차 상품 마스터와 같은 이름
+=SUCCESSOR_DISPLAY_CATEGORY_ID
+=RESPONSIBLE_ADMIN_USER_ID
+=ROW_VER
+!UK, 자기 FK, CHECK는 지금 정의서 그대로: (`SUCCESSOR_DISPLAY_CATEGORY_ID`), (`RESPONSIBLE_ADMIN_USER_ID`)
+
+@PRM_DISPLAY_RULE | 전시 편입 규칙 | 
+>역할: 메뉴와 기획전 조건 섹션에 어떤 상품이 들어올지 정하는 조건 1개.
+>찾은 문제: ① 고치면 바로 고객 메뉴가 바뀌는데 누가 왜 넣었는지 없다. ② 시즌을 바꿀 때 새 조건을 미리 넣어 둘 수 없어 그 시각에 사람이 고쳐야 한다. ③ 규칙 행을 두 관리자가 동시에 고치면 하나를 잃는다.
+>동시성: 규칙을 저장하는 트랜잭션은 부모 행(카테고리 또는 섹션)을 먼저 배타로 잠그고 편입 아웃박스에 부모 1행을 넣는다. 적용 시작·종료 시각이 되면 배치가 같은 방식으로 1행을 넣는다.
+[부모]
+=DISPLAY_RULE_ID
+=DISPLAY_CATEGORY_ID
+=EXHIBITION_SECTION_ID
+=PARENT_KEY_VAL
+[조건]
+=RULE_CONDITION_TYPE_CD
+=INCLUSION_TYPE_CD
+=CATEGORY_ID
+=TARGET_GENDER_CD
+=BRAND_ID
+=SEASON_ID
+=COLOR_ID
+=CONDITION_KEY_VAL
+[적용]
++APPLY_START_AT | 규칙 적용 시작 일시 | ts | Y | | | 시즌 전환을 미리 넣어 둠. NULL이면 바로
++APPLY_END_AT | 규칙 적용 종료 일시 | ts | Y | | CK 시작 뒤 | 끝난 시즌 조건이 저절로 빠짐
++USE_YN | 사용 여부 | yn | N | 'Y' | CK Y/N | 지우지 않고 잠시 끔. 잘못 껐을 때 되돌리기
++RULE_REASON_CN | 규칙 등록 사유 | v(167) | Y | | | 제외 조건은 이유를 모르면 지우지 못함
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 메뉴가 갑자기 비었을 때 확인
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK `UK_PRM_DISPLAY_RULE_PARENT_TYPE_KEY` (`PARENT_KEY_VAL`, `RULE_CONDITION_TYPE_CD`, `CONDITION_KEY_VAL`)
+!IX (`APPLY_START_AT`), (`APPLY_END_AT`) 기간 도래 배치. 나머지 인덱스와 CHECK 3개는 지금 그대로
+
+@PRM_DISPLAY_EXCEPTION | 전시 편입 예외 | 
+>역할: 규칙과 상관없이 넣거나 빼는 상품, 수동 섹션 구성, 맨 앞 고정(핀).
+>찾은 문제: ① 핀 기간은 있지만 강제 포함·제외 기간이 없어 "이번 주만 여성 메뉴에도 노출"을 사람이 되돌려야 한다. ② 같은 부모에 핀 순서 1이 두 개 있어도 막지 못한다. ③ 사유가 자유 글뿐이라 종류별로 볼 수 없다.
+>핀 겹침: 기간이 있어 UK로 막을 수 없다. 부모 행을 잠근 뒤 같은 순서의 기간이 겹치는지 앱이 검사하고 매일 다시 본다. 겹치면 ID가 작은 행이 앞이다.
+[부모]
+=DISPLAY_EXCEPTION_ID
+=DISPLAY_CATEGORY_ID
+=EXHIBITION_SECTION_ID
+=PARENT_KEY_VAL
+[대상]
+=STYLE_ID
+=STYLE_COLOR_ID
+=COLOR_KEY_ID
+=INCLUSION_TYPE_CD
+[순서·핀]
+=MANUAL_SORT_SN
+=PIN_SN
+=PIN_START_AT
+=PIN_END_AT
+[적용]
++APPLY_END_AT | 예외 적용 종료 일시 | ts | Y | | | 기간이 정해진 강제 포함·제외가 저절로 풀림. NULL이면 계속
++EXCEPTION_REASON_CD | 예외 사유 코드 | cd | N | | CK 수동 구성·공용 상품·품질 문제·촬영 전·판촉·기타 | 품질 문제로 뺀 상품을 다시 넣지 않게 구분
+*EXCEPTION_REASON_CN | 예외 사유 상세 | v(167) | Y | | CK 기타면 필수 | 코드와 나눔
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 누가 뺐는지
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK `UK_PRM_DISPLAY_EXCEPTION_PARENT_STYLE_COLOR` (`PARENT_KEY_VAL`, `STYLE_ID`, `COLOR_KEY_ID`)
+!IX (`APPLY_END_AT`) 기간 도래 배치. 나머지는 지금 그대로
+
+@PRM_DISPLAY_MAPPING | 전시 편입 결과 | 
+>역할: 규칙과 예외를 계산한 결과 캐시. 고객 목록이 이 행만 읽는다.
+>찾은 문제: ① 핀 순서만 복사하고 핀 기간은 예외 행에서 읽게 되어 있어, 목록 조회가 "이 행만 읽는다"는 목적과 어긋난다. 끝난 핀이 다음 계산까지 맨 앞에 남는다. ② **옛 계산이 새 계산을 덮을 수 있다.** 처리기 두 개가 같은 메뉴를 계산하면 늦게 끝난 옛 결과가 남는다. ③ "새로 들어온 순"을 보여 줄 값이 없다(계산할 때마다 시각이 바뀜).
+>동시성: 처리기는 부모 키 이름 잠금을 얻은 **뒤에** 규칙과 예외를 읽는다. 결과 행에는 계산 근거 아웃박스 ID를 적고, 더 큰 번호로 계산된 행은 고치지 않는다.
+[부모]
+=DISPLAY_MAPPING_ID
+=DISPLAY_CATEGORY_ID
+=EXHIBITION_SECTION_ID
+=PARENT_KEY_VAL
+[상품]
+=STYLE_ID
+=STYLE_COLOR_ID
+=COLOR_KEY_ID
+=MAPPING_SOURCE_CD
++DISPLAY_EXCEPTION_ID | 근거 편입 예외 식별 번호 | id | Y | | 값 참조, CK 출처 예외 ⇔ 필수 | 왜 이 메뉴에 있는지 관리자 화면에서 바로 확인
+[순서]
+=MANUAL_SORT_SN
+=PIN_SN
++PIN_START_AT | 핀 시작 일시 | ts | Y | | CK 핀 있을 때만 | 예외 행을 다시 읽지 않고 핀을 판단
++PIN_END_AT | 핀 종료 일시 | ts | Y | | CK 핀 있을 때만 | 위와 같음
++FIRST_MAPPED_AT | 처음 편입 일시 | ts | N | | | 다시 계산해도 바뀌지 않음. "새로 들어온 순"과 신상품 알림
+[계산]
++SOURCE_DISPLAY_MAPPING_OUTBOX_ID | 계산 근거 아웃박스 식별 번호 | id | N | | 값 참조 | 옛 계산이 새 결과를 덮지 못하게 비교
+~CALCULATED_AT<COMPUTED_AT | 1차 캐시 시각 이름과 맞춤
+!UK `UK_PRM_DISPLAY_MAPPING_PARENT_STYLE_COLOR` (`PARENT_KEY_VAL`, `STYLE_ID`, `COLOR_KEY_ID`)
+!IX (`PARENT_KEY_VAL`, `PIN_SN`, `MANUAL_SORT_SN`), (`PARENT_KEY_VAL`, `FIRST_MAPPED_AT`). 나머지는 지금 그대로
+
+@PRM_DISPLAY_MAPPING_OUTBOX | 전시 편입 아웃박스 | 
+>역할: 편입 결과를 다시 계산할 일을 적는다. 상품 검색 색인 아웃박스와 따로 두는 결정(PM-94 A)은 그대로 둔다. 처리 속도와 보관이 다르다.
+>찾은 문제: ① 처리기가 죽으면 잡은 행이 멈추는데 되찾을 칸이 없다. ② 상품 1,000개를 한 번에 고치면 같은 메뉴를 1,000번 계산한다. ③ 규칙 실수로 메뉴가 통째로 비어도 알 수 없다.
+>동시성: 상품 검색 아웃박스와 같은 방식(잠금 만료, 재시도 시각, 합치기). 처리 순서는 ID 순이고, 계산은 처리 시각의 규칙을 읽으므로 건너뛴 행이 있어도 마지막 결과는 같다.
+>안전장치 [제안]: 한 번 계산에 메뉴 상품의 절반 넘게 빠지면 결과를 넣지 않고 실패로 두어 담당에게 알린다.
+[계기]
+=DISPLAY_MAPPING_OUTBOX_ID
+=MAPPING_EVENT_SOURCE_CD :: 값 "기간 도래"를 더함
+=STYLE_ID
+=DISPLAY_CATEGORY_ID
+=EXHIBITION_SECTION_ID
+[처리]
+=OUTBOX_PROCESS_STATUS_CD :: 값 "합침"을 더함
+~RETRY_CNT<PROCESS_ATTEMPT_CNT | 상품 아웃박스와 같은 이름
++NEXT_RETRY_AT | 다음 재시도 일시 | ts | Y | | | 간격을 늘려 다시 시도
++LOCK_OWNER_INSTANCE_NM | 처리 서버 이름 | v(100) | Y | | CK 잠금 만료와 짝 | 어느 처리기가 잡았는지
++LOCK_EXPIRES_AT | 잠금 만료 일시 | ts | Y | | | 죽은 처리기의 행을 되찾음
+=PROCESSED_AT
++BATCH_RUN_ID | 처리 배치 실행 식별 번호 | id | Y | | 값 참조 | 실행별 결과
++MERGED_INTO_DISPLAY_MAPPING_OUTBOX_ID | 합쳐진 계산 요청 식별 번호 | id | Y | | 값 참조, CK 합침 ⇔ 필수 | 같은 부모·스타일의 대기 행을 한 번만 계산
+[결과]
++ADDED_MAPPING_CNT | 새로 편입된 수 | int | Y | | CK 완료면 필수, 0 이상 | 규칙을 바꾼 효과
++REMOVED_MAPPING_CNT | 빠진 수 | int | Y | | CK 완료면 필수, 0 이상 | 메뉴가 비는 사고를 찾음
+~ERROR_SUMMARY_CN<LAST_ERROR_CN | 1차 이름과 맞춤
+!IX (`OUTBOX_PROCESS_STATUS_CD`, `NEXT_RETRY_AT`, `CREATED_AT`), (`PROCESSED_AT`)
+!CK 계기 ⇔ 대상, 완료 ⇔ 처리 완료 일시 (지금 그대로)
+
+@PRM_EXHIBITION | 기획전 | del
+>역할: 기획전 화면 1개. 33개로 기준 안이지만 검수 흐름에 빈 곳이 있다.
+>찾은 문제: ① **검수에서 돌려보내면 이유를 남길 칸이 없다.** 철회 사유만 있다. ② 고객에게 숨기는 방법이 상태(철회)와 `USE_YN` 두 가지라, 공개 상태인데 보이지 않는 기획전이 생기고 게시 버전 이력에는 "보였음"으로 남는다. 표시·광고 증빙이 사실과 달라진다. ③ 이미지 경로가 `_VAL`이다(주소·경로는 `_URL`). ④ 관리자 이름이 1차와 다르다.
+>2차와의 연결: 캠페인은 8번이 확정한 `PRM_CAMPAIGN`(28개)이다. 캠페인도 `USE_YN`을 없애고 상태만 쓴다(PM-170 A). 할인 정책의 기획전 FK는 3차에 건다.
+>동시성: 승인·철회·기간 도래 배치가 겹칠 수 있다. 모두 이전 상태를 조건으로 UPDATE하고 0행이면 멈춘다. 종료·철회 트랜잭션은 기획전 → 섹션 아이템(ID 순) 순으로 잠근다.
+[식별]
+=EXHIBITION_ID
+=EXHIBITION_NO
+=EXHIBITION_TYPE_CD
+=CAMPAIGN_ID
+[내용]
+=EXHIBITION_NM
+=CUSTOMER_DISPLAY_NM
+=SUMMARY_DESC
+=BENEFIT_NOTICE_DESC
+=BENEFIT_MAX_DISCOUNT_RT
+~PC_BANNER_IMAGE_URL<PC_BANNER_IMAGE_PATH_VAL | 주소·경로는 `_URL`
+~MOBILE_BANNER_IMAGE_URL<MOBILE_BANNER_IMAGE_PATH_VAL | 위와 같음
+[노출]
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=DISPLAY_CHANNEL_JSON
+=DISPLAY_STATUS_CD
+=STATUS_CHANGED_AT
+~REVOCATION_REASON_CN<WITHDRAWN_REASON_CN | 철회는 REVOKE (NS-59)
+=DETAIL_PAGE_DISPLAY_YN
+=DETAIL_PAGE_PRIORITY_SN
+[검수]
+~WRITTEN_BY_ADMIN_USER_ID<AUTHOR_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
++REVIEW_REQUESTED_AT | 검수 요청 일시 | ts | Y | | CK 검수 대기면 필수 | 오래 기다리는 검수를 찾음
++REJECTION_REASON_CN | 검수 반려 사유 | v(167) | Y | | CK 작성 상태에서만 | 돌려보낸 이유. 다시 요청하면 비움
+~APPROVED_BY_ADMIN_USER_ID<APPROVER_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
+=APPROVED_AT
+=ROW_VER
+-USE_YN | 숨기는 방법을 상태 하나로. 질문 PM-406
+!UK, IX, CHECK는 지금 정의서 그대로(이름 바뀐 칸만 고침): (`CAMPAIGN_ID`), (`WRITTEN_BY_ADMIN_USER_ID`), (`APPROVED_BY_ADMIN_USER_ID`)
+
+@PRM_EXHIBITION_SECTION | 기획전 섹션 | 
+>역할: 기획전 화면의 탭.
+>찾은 문제: ① 탭에 설명이나 이미지를 넣을 수 없어 큰 기획전을 탭마다 다르게 꾸미지 못한다. ② 조건 탭이 상품 0개가 되어도 빈 탭이 고객에게 보인다. ③ 행 버전이 없다.
+>동시성: 섹션 저장은 기획전 행을 먼저 잠근다. 공개 중 기획전의 섹션을 바꾸면 새 게시 버전이 필요하므로 기획전 상태 변경과 같은 순서를 쓴다.
+[식별]
+=EXHIBITION_SECTION_ID
+=EXHIBITION_ID
+=SECTION_NM
++SECTION_DESC | 섹션 설명 | v(167) | Y | | | 탭 아래 한 줄
++PC_IMAGE_URL | PC 섹션 이미지 경로 | url | Y | | | 탭마다 다른 대표 이미지
++MOBILE_IMAGE_URL | 모바일 섹션 이미지 경로 | url | Y | | CK PC 이미지와 짝 | 위와 같음
++ALTERNATIVE_TEXT_CN | 대체 텍스트 | v(167) | Y | | CK 이미지가 있으면 필수 | 웹접근성
+[구성]
+=SORT_SN
+=COMPOSITION_METHOD_CD
+=DEFAULT_SORT_METHOD_CD
++MAPPED_STYLE_CNT | 편입 상품 수 | int | N | 0 | CK 0 이상 | 0이면 탭을 숨기고 담당에게 알림. 편입 처리기가 씀
++MAPPED_STYLE_CNT_CALCULATED_AT | 편입 상품 수 계산 일시 | ts | Y | | | 캐시가 언제 값인지
+[노출]
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=DISPLAY_CHANNEL_JSON
+=USE_YN
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 기획전 작성자와 다른 MD가 탭을 만듦
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 탭마다 담당이 달라 동시 수정이 잦음
+!IX (`EXHIBITION_ID`, `SORT_SN`). CHECK 2개는 지금 그대로
+
+@PRM_DISPLAY_PAGE | 전시 편성 페이지 | del
+>역할: 메인, 카테고리 메인, 브랜드관, 랜딩.
+>찾은 문제: ① 랜딩은 광고로 들어오는 첫 화면인데 검색·공유용 제목과 이미지가 없다(상품 상세는 1차에 있음). ② 페이지를 내린 이유와 넘길 곳이 없다. 카테고리에는 있다.
+>동시성: 사용 중 페이지는 생성 컬럼 UK로 대상마다 하나. 메인을 바꿀 때는 한 트랜잭션에서 옛 페이지를 끈 뒤 새 페이지를 켠다.
+[식별]
+=DISPLAY_PAGE_ID
+=PAGE_TYPE_CD
+=DISPLAY_CATEGORY_ID
+=BRAND_ID
+=LANDING_PATH_KEY_VAL
+=ACTIVE_PAGE_KEY_VAL
+=PAGE_NM
+[검색·공유]
++META_TITLE_NM | 검색용 제목 | v(100) | Y | | | 상품 상세 1차와 같은 이름. NULL이면 페이지 이름이 아니라 대상 이름
++META_DESC | 검색용 설명 | v(200) | Y | | | 위와 같음
++SHARE_IMAGE_URL | 공유 대표 이미지 경로 | url | Y | | | 메신저로 보낸 링크의 그림
+[운영]
+=USE_YN
++USE_STATUS_CHANGED_AT | 사용 상태 변경 일시 | ts | Y | | | 언제 바뀐 메인인지
++STOP_REASON_CN | 사용 중지 사유 | v(167) | Y | | CK 사용 N이면 필수 | 왜 내렸는지
++SUCCESSOR_DISPLAY_PAGE_ID | 후속 페이지 식별 번호 | id | Y | | FK → `PRM_DISPLAY_PAGE` | 끝난 랜딩 주소로 들어온 고객을 넘김
+=RESPONSIBLE_ADMIN_USER_ID
+=ROW_VER
+!UK 2개와 CHECK는 지금 그대로. IX (`SUCCESSOR_DISPLAY_PAGE_ID`), (`DISPLAY_CATEGORY_ID`), (`BRAND_ID`), (`RESPONSIBLE_ADMIN_USER_ID`)
+!CK 사용 여부 기본값 'Y'이면 만들자마자 보인다. 사용 전으로 만들게 'N' [제안], 사유는 "사용 시작 전"
+
+@PRM_DISPLAY_SECTION | 전시 편성 섹션 | 
+>역할: 페이지의 한 구역. 지금 딱 20개다.
+>찾은 문제: ① 메인 화면은 여러 MD가 함께 고치는데 행 버전이 없어 한 사람의 저장이 다른 사람의 저장을 지운다. ② 자동 목록 섹션의 "전체 보기" 주소를 둘 곳이 없다(지금 1차 메인에는 있음).
+>동시성: 순서를 바꾸는 저장은 페이지 행을 잠그고 그 페이지의 섹션을 한 번에 고친다. 섹션 하나만 고치는 저장은 행 버전만 본다.
+[식별]
+=DISPLAY_SECTION_ID
+=DISPLAY_PAGE_ID
+=SECTION_TYPE_CD
+=SECTION_TITLE_NM
+=SORT_SN
+[내용]
+=SECTION_TEXT_CN
+=AUTO_SORT_METHOD_CD
+=AUTO_SOURCE_DISPLAY_CATEGORY_ID
+=AUTO_ITEM_LIMIT_CNT
+=SALES_AGGREGATE_DAY_CNT
++MORE_LINK_URL | 전체 보기 주소 | url | Y | | CK 사이트 안 경로(`/`로 시작) | 신상품 줄 옆 "View all"
+[노출]
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=DISPLAY_CHANNEL_JSON
+=USE_YN
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 데이터 변경 로그가 지워진 뒤에도 담당을 앎
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 메인 동시 수정
+!UK (`DISPLAY_SECTION_ID`, `SECTION_TYPE_CD`) 아이템이 가리킴. 나머지 IX·CHECK는 지금 그대로: (`AUTO_SOURCE_DISPLAY_CATEGORY_ID`)
+
+@PRM_DISPLAY_SECTION_ITEM | 전시 편성 섹션 아이템 | 
+>역할: 섹션 안의 배너·상품·기획전·콘텐츠 한 칸. 24개로 기준 안.
+>찾은 문제: 섹션과 같이 행 버전이 없다. 게다가 기획전 종료 트랜잭션이 이 행의 노출 종료를 당기므로(PM-96 A), MD가 화면을 열어 둔 사이 종료 시각이 당겨지면 MD의 저장이 옛 시각으로 되돌릴 수 있다. 끝난 세일 배너가 다시 보인다.
+>동시성: 종료 트랜잭션도 이 행의 행 버전을 올린다. 다른 배치와 달리 관리자의 저장이 반드시 충돌해야 하기 때문이다.
+[식별]
+=DISPLAY_SECTION_ITEM_ID
+=DISPLAY_SECTION_ID
+=SECTION_TYPE_CD
+[대상]
+=STYLE_ID
+=STYLE_COLOR_ID
+=EXHIBITION_ID
+=DISPLAY_CONTENT_ID
+=LINK_DISPLAY_CATEGORY_ID
+=EXTERNAL_LINK_URL
+[표시]
+=ITEM_TITLE_NM
+~PC_IMAGE_URL<PC_IMAGE_PATH_VAL | 주소·경로는 `_URL`
+~MOBILE_IMAGE_URL<MOBILE_IMAGE_PATH_VAL | 위와 같음
+=ALTERNATIVE_TEXT_CN
+=SORT_SN
+[노출]
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=DISPLAY_CHANNEL_JSON
+=USE_YN
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 배너 담당
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 종료로 당겨진 시각을 되돌리지 않게
+!FK 복합 2개와 IX·CHECK는 지금 그대로: (`STYLE_ID`), (`EXHIBITION_ID`), (`DISPLAY_CONTENT_ID`), (`LINK_DISPLAY_CATEGORY_ID`)
+
+@PRM_DISPLAY_CONTENT | 전시 콘텐츠 | del
+>역할: 스냅·코디·매거진·영상. 33개로 기준 안.
+>찾은 문제: 기획전과 같다. 반려 사유가 없고, `USE_YN`과 상태로 숨기는 방법이 둘이고, 이미지 경로와 관리자 이름이 규칙과 다르다. 대표 이미지의 대체 텍스트도 없다.
+>동시성: 기획전과 같은 상태 조건 UPDATE. 리뷰 사진의 마케팅 동의 철회는 콘텐츠 → 섹션 아이템 순으로 잠근다. 리뷰 미디어 행을 먼저 잡으므로 순서는 리뷰 미디어 → 콘텐츠 → 섹션 아이템이다.
+[식별]
+=DISPLAY_CONTENT_ID
+=CONTENT_NO
+=CONTENT_TYPE_CD
+=CAMPAIGN_ID
+[내용]
+=CONTENT_TITLE_NM
+=SUMMARY_DESC
+~THUMBNAIL_IMAGE_URL<THUMBNAIL_IMAGE_PATH_VAL | 주소·경로는 `_URL`
++THUMBNAIL_ALTERNATIVE_TEXT_CN | 대표 이미지 대체 텍스트 | v(167) | N | | | 웹접근성. 섹션 아이템에는 있는데 여기는 없음
+=BODY_BLOCK_JSON
+~BODY_SCHEMA_VER<BODY_JSON_STRUCTURE_VER | 1차 `CONTENT_SCHEMA_VER`와 같은 단어
+[권리·표시]
+=USAGE_ALLOWED_UNTIL_AT
+=USAGE_CONDITION_MEMO_CN
+=SPONSORED_YN
+=SPONSORSHIP_DISCLOSURE_DESC
+[노출]
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=DISPLAY_CHANNEL_JSON
+=DISPLAY_STATUS_CD
+=STATUS_CHANGED_AT
+~REVOCATION_REASON_CN<WITHDRAWN_REASON_CN | 철회는 REVOKE (NS-59)
+[검수]
+~WRITTEN_BY_ADMIN_USER_ID<AUTHOR_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
++REVIEW_REQUESTED_AT | 검수 요청 일시 | ts | Y | | CK 검수 대기면 필수 | 기획전과 같음
++REJECTION_REASON_CN | 검수 반려 사유 | v(167) | Y | | CK 작성 상태에서만 | 기획전과 같음
+~APPROVED_BY_ADMIN_USER_ID<APPROVER_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
+=APPROVED_AT
+=ROW_VER
+-USE_YN | 숨기는 방법을 상태 하나로. 질문 PM-406
+!UK, IX, CHECK는 지금 정의서 그대로: (`CAMPAIGN_ID`), (`WRITTEN_BY_ADMIN_USER_ID`), (`APPROVED_BY_ADMIN_USER_ID`)
+
+@PRM_DISPLAY_CONTENT_PRODUCT | 전시 콘텐츠 상품 태그 | 
+>역할: 코디 사진 속 상품. 좌표에 태그 점을 그린다.
+>찾은 문제: ① UK가 없어 저장 단추를 두 번 누르면 같은 자리에 태그가 두 개 생긴다. ② 스냅은 "모델이 입은 사이즈"가 가장 많이 묻는 정보인데 없다. ③ 상품이 품절·종료되면 태그가 빠져 사진 속 옷을 살 길이 없어진다.
+>동시성: 콘텐츠 행을 잠그고 태그 목록을 통째로 바꾼다. 태그 하나만 고칠 때는 행 버전을 본다.
+[식별]
+=DISPLAY_CONTENT_PRODUCT_ID
+=DISPLAY_CONTENT_ID
+=STYLE_ID
+=STYLE_COLOR_ID
++WORN_SKU_ID | 착용 사이즈 SKU 식별 번호 | id | Y | | 복합 FK → `PRD_SKU`, CK 컬러가 있을 때만 | "모델 착용 M"
+[표시]
+=TAG_IMAGE_KEY_VAL
+=TAG_POSITION_X_RT
+=TAG_POSITION_Y_RT
++TAG_LABEL_NM | 태그 문구 | v(34) | Y | | | "이너", "가방"처럼 점 옆에 보이는 말. NULL이면 상품명
++SUBSTITUTE_STYLE_ID | 대체 상품 스타일 식별 번호 | id | Y | | FK → `PRD_STYLE`, CK ≠ 태그 상품 | 품절되면 비슷한 상품으로 안내
+=SORT_SN
+[운영]
++USE_YN | 사용 여부 | yn | N | 'Y' | CK Y/N | 공개 콘텐츠에서 태그 하나만 잠시 숨김
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 콘텐츠 작성자와 태그 담당이 다름
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정
+!UK 함수 UK `UK_PRM_DISPLAY_CONTENT_PRODUCT_TAG` (`DISPLAY_CONTENT_ID`, (COALESCE(이미지 키, '')), `STYLE_ID`, (COALESCE(컬러, 0)))
+!FK 복합 (`STYLE_ID`, `STYLE_COLOR_ID`) → `PRD_STYLE_COLOR` UK, (`WORN_SKU_ID`, `STYLE_COLOR_ID`) → `PRD_SKU` UK
+!IX (`DISPLAY_CONTENT_ID`, `SORT_SN`), (`STYLE_ID`), (`SUBSTITUTE_STYLE_ID`)
+
+@PRM_NOTICE | 공지 | del
+>역할: 고객 공지. 25개로 기준 안.
+>찾은 문제: ① 반려 사유가 없다. ② 유출 공지는 30일 동안 내릴 수 없는데 `USE_YN`을 N으로 바꾸는 것을 앱만 막는다. `USE_YN`을 없애면 DB의 상태와 기간 CHECK만으로 지켜진다. ③ 법정 문서의 사전 공지가 이 행을 값으로 가리키는데, 공지는 종료 6개월 뒤 지워진다. 사전 공지를 했다는 증빙이 사라진다.
+>해결: ③은 공지 유형에 "약관·처리방침 변경"을 더하고, 법정 문서가 가리키는 공지는 지우지 않는다(앱 검사 + 매일 검증).
+[식별]
+=NOTICE_ID
+=NOTICE_TYPE_CD :: 값 "약관·처리방침 변경"을 더함
+=PII_BREACH_INCIDENT_NO
+=NOTICE_TITLE_NM
+=NOTICE_BODY_CN
+=TOP_FIXED_YN
+[게시]
+=POST_START_AT
+=POST_END_AT
+=DISPLAY_STATUS_CD
+=STATUS_CHANGED_AT
+~REVOCATION_REASON_CN<WITHDRAWN_REASON_CN | 철회는 REVOKE (NS-59)
+[검수]
+~WRITTEN_BY_ADMIN_USER_ID<AUTHOR_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
++REVIEW_REQUESTED_AT | 검수 요청 일시 | ts | Y | | CK 검수 대기면 필수 | 유출 공지는 72시간이 걸려 있어 대기 시간을 봄
++REJECTION_REASON_CN | 검수 반려 사유 | v(167) | Y | | CK 작성 상태에서만 | 기획전과 같음
+~APPROVED_BY_ADMIN_USER_ID<APPROVER_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
+=APPROVED_AT
+=ROW_VER
+-USE_YN | 숨기는 방법을 상태 하나로. 질문 PM-406
+!IX, CHECK는 지금 정의서 그대로. 유출 공지는 종료 전에 철회 상태가 될 수 없다는 CHECK를 더함: (`WRITTEN_BY_ADMIN_USER_ID`), (`APPROVED_BY_ADMIN_USER_ID`)
+
+@PRM_DISPLAY_TARGET | 전시 노출 대상 | 
+>역할: 특정 회원에게만 보이는 기획전·섹션·아이템·콘텐츠의 대상.
+>찾은 문제: ① 포함만 되고 제외가 안 된다("임직원은 빼고"). ② 회원 태그(3차)를 만들어도 태그로 대상을 고를 수 없다. 태그의 쓸모가 광고뿐이 된다. ③ 신규 회원의 기준 일수가 전체 정책값 하나라 행사마다 다르게 할 수 없다.
+>판정: 제외 행에 하나라도 맞으면 보이지 않는다. 포함 행이 있으면 그중 하나에 맞아야 보인다. 포함 행이 없으면 모두에게 보인다.
+>주의: 등급은 버전 행을 가리킨다. 등급 기준이 바뀌면 새 버전 행이 없는 대상이 조용히 안 보인다. 지금은 앱이 함께 넣기로 되어 있어 매일 검증을 더한다. 8번의 할인 대상도 같은 방식이라 바꾸려면 함께 바꿔야 한다.
+[부모]
+=DISPLAY_TARGET_ID
+=EXHIBITION_ID
+=DISPLAY_SECTION_ID
+=DISPLAY_SECTION_ITEM_ID
+=DISPLAY_CONTENT_ID
+=TARGET_PARENT_KEY_VAL
+[대상]
++INCLUSION_TYPE_CD | 포함·제외 코드 | v(10) | N | 'INCLUDE' | CK 포함·제외 | 임직원 제외 같은 조건
+=AUDIENCE_TYPE_CD :: 값 "회원 태그"를 더함
+=GRADE_ID
++TAG_ID | 회원 태그 식별 번호 | id | Y | | FK → `MBR_TAG`, CK 대상 구분이 태그 ⇔ 필수 | 아우터 애호 회원에게만 보이는 배너
++NEW_MEMBER_DAY_CNT | 신규 회원 기준 일수 | int | Y | | CK 신규 회원 ⇔ 1 이상 | 행사마다 7일, 30일
+=AUDIENCE_KEY_VAL :: 식에 태그 ID를 더함
+[적용]
++APPLY_START_AT | 대상 적용 시작 일시 | ts | Y | | | VIP 먼저, 일반은 하루 뒤 공개
++APPLY_END_AT | 대상 적용 종료 일시 | ts | Y | | CK 시작 뒤 | 위와 같음
++TARGET_REASON_CN | 대상 지정 사유 | v(167) | Y | | | 특정 회원을 빼는 근거
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 왜 안 보이느냐는 문의에 답할 사람
+!UK `UK_PRM_DISPLAY_TARGET_PARENT_AUDIENCE` (`TARGET_PARENT_KEY_VAL`, `AUDIENCE_KEY_VAL`)
+!IX (`TAG_ID`). 나머지는 지금 그대로: (`EXHIBITION_ID`), (`DISPLAY_SECTION_ID`), (`DISPLAY_SECTION_ITEM_ID`), (`DISPLAY_CONTENT_ID`), (`GRADE_ID`)
+
+@PRM_SEARCH_DICTIONARY | 검색 사전 | del
+>역할: 동의어, 추천 검색어, 금칙어. 저장한 뒤 검색 엔진으로 내보내야 효과가 난다.
+>찾은 문제: ① **엔진에 반영됐는지 알 수 없다.** 저장은 됐는데 내보내기가 실패하면 관리자는 적용된 줄 안다. ② 동의어의 방향이 없다. "아우터 → 코트"는 되지만 "코트 → 아우터"는 결과가 너무 넓어진다. ③ 상품 검색 아웃박스의 설명은 엔진이 동의어를 직접 관리한다고 적혀 있어 이 표와 어긋난다.
+>동시성: 저장하면 반영 상태를 대기로 돌리고 버전을 올린다. 내보내기는 보낸 버전과 지금 버전이 같을 때만 반영 완료로 바꾼다. 보내는 사이 고치면 대기로 남아 다시 보낸다.
+>리뷰와의 연결: 금칙어는 리뷰·문의 저장 검사도 읽는다.
+[식별]
+=SEARCH_DICTIONARY_ID
+=DICTIONARY_TYPE_CD
+=KEYWORD_VAL
+=NORMALIZED_KEYWORD_VAL
+=TARGET_KEYWORD_JSON
++BIDIRECTIONAL_YN | 양방향 동의어 여부 | yn | N | 'N' | CK Y/N, Y는 동의어만 | 자켓 ↔ 재킷은 양방향, 아우터 → 코트는 한 방향
+=ACTIVE_KEYWORD_KEY_VAL
+[노출]
+=SORT_SN
+=DISPLAY_START_AT
+=DISPLAY_END_AT
+=USE_YN
+[엔진 반영]
++ENGINE_APPLY_STATUS_CD | 검색 엔진 반영 상태 코드 | cd | N | 'PENDING' | CK 대기·반영·실패 | 저장과 적용을 구분
++APPLIED_ROW_VER | 반영한 행 버전 | int | Y | | CK 반영 ⇔ 필수 | 보내는 사이 고친 것을 놓치지 않음
++ENGINE_APPLIED_AT | 검색 엔진 반영 일시 | ts | Y | | CK 반영 ⇔ 필수 | 언제부터 효과가 났는지
++ERROR_SUMMARY_CN | 반영 오류 요약 | cn | Y | | CK 실패 ⇔ 필수 | 실패 이유
+[운영]
++REGISTRATION_REASON_CN | 등록 사유 | v(167) | Y | | | 예: 결과 0건 검색어 주 120회
++REGISTERED_BY_ADMIN_USER_ID | 등록 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 금칙어 문의에 답할 사람
++ROW_VER | 행 버전 | int | N | 0 | CK 0 이상 | 관리자 동시 수정과 반영 비교
+!UK, IX, CHECK는 지금 그대로. IX (`ENGINE_APPLY_STATUS_CD`, `ENGINE_APPLIED_AT`)
+
+@PRM_DISPLAY_PUBLISH_HIST | 전시 게시 버전 이력 | 
+>역할: 고객에게 보인 내용의 증빙. 1차 상품 표시 내용 이력(`PRD_STYLE_DISPLAY_CONTENT_HIST`)과 같은 목적인데 칸이 훨씬 적다.
+>찾은 문제: ① 왜 새 버전이 나왔고 왜 끝났는지 없다. 문구 오류로 내린 것과 기간이 끝난 것을 가르지 못한다. ② 실제 화면 캡처가 없어 이미지가 지워지면 JSON만으로 재현해야 한다. ③ 분쟁 중인 증빙을 6개월 뒤에도 남길 방법이 없다. 세 가지 모두 상품 이력에는 있다.
+>동시성: 새 버전은 한 트랜잭션에서 옛 버전 닫기 → 새 버전 넣기. 진행 중 하나는 생성 컬럼 UK가 지킨다. 대상 행(기획전 등)을 먼저 잠근다.
+[대상]
+=DISPLAY_PUBLISH_HIST_ID
+=EXHIBITION_ID
+=DISPLAY_CONTENT_ID
+=NOTICE_ID
+=PUBLISH_TARGET_KEY_VAL
+[버전]
+~PUBLISH_VER<PUBLISH_VER_NO | 버전은 `_VER` (NS-11)
+=PUBLISH_START_AT
+=PUBLISH_END_AT
+=OPEN_VERSION_KEY_VAL
++PUBLISH_CHANGE_REASON_CD | 게시 변경 사유 코드 | cd | N | | CK 최초·문구 수정·혜택 변경·오류 정정·재공개 | 혜택이 바뀐 때를 찾음
++PUBLISH_CHANGE_REASON_CN | 게시 변경 상세 | v(167) | Y | | CK 오류 정정이면 필수 | 무엇이 틀렸는지
++CHANGED_ITEM_KEY_JSON | 바뀐 항목 목록 | json | Y | | CK 최초가 아니면 필수 | 두 버전을 비교하지 않고 바뀐 곳을 봄
++PUBLISH_END_REASON_CD | 게시 종료 사유 코드 | cd | Y | | CK 종료 ⇔ 필수: 새 버전·기간 종료·철회·사용 허용 종료 | 오류로 내린 것과 끝난 것을 구분
+[내용]
+~CONTENT_JSON<CONTENT_SNAPSHOT_JSON | 1차 상품 표시 이력과 같은 이름
++CONTENT_SCHEMA_VER | 내용 JSON 구조 버전 | int | N | 1 | CK 1 이상 | 몇 년 뒤에도 옛 JSON을 읽음
+=CONTENT_HASH
++CAPTURE_FILE_URL | 화면 캡처 파일 경로 | url | Y | | | 고객이 본 화면 그대로
++CAPTURE_FILE_SHA256_HASH | 화면 캡처 파일 해시 | hash | Y | | CK 캡처 경로와 짝 | 캡처가 바뀌지 않았다는 증빙
+[책임·보존]
++WRITTEN_BY_ADMIN_USER_ID | 작성 관리자 식별 번호 | id | N | | FK → `SYS_ADMIN_USER` | 버전마다 작성자가 다를 수 있음
+~APPROVED_BY_ADMIN_USER_ID<APPROVER_ADMIN_USER_ID | 1차 행위자 이름과 맞춤
++APPROVED_AT | 승인 일시 | ts | N | | | 원본 행은 다음 승인 때 덮어씀
+=RETAIN_UNTIL_AT
++RETENTION_HOLD_REASON_CN | 보존 연장 사유 | v(167) | Y | | | 분쟁 중이면 6개월 뒤에도 지우지 않음
+!UK 2개와 CHECK 3개는 지금 그대로. IX (`RETAIN_UNTIL_AT`), (`WRITTEN_BY_ADMIN_USER_ID`), (`APPROVED_BY_ADMIN_USER_ID`)

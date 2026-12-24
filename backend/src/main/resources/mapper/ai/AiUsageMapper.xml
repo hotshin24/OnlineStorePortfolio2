@@ -72,4 +72,22 @@
          GROUP BY p.id, p.runNo, p.agentCd, p.budgetCd, p.status, p.failureCd, p.startedAt, p.vendorCd, p.modelNm, p.acceptedAt, p.finishedAt, p.expected
          ORDER BY p.acceptedAt DESC, p.id DESC
     </select>
+
+    <!-- 가상 고객 시험 한 차례 = 부모 하나 -->
+    <select id="countTestRuns" resultType="long">SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_BUDGET_TYPE_CD = 'TEST' AND CHILD_SN = 0</select>
+
+    <select id="findTestRuns" resultType="java.util.LinkedHashMap">
+        SELECT r.AI_RUN_ID AS id, r.RUN_NO AS runNo, r.ACCEPTED_AT AS openedAt, r.ENDED_AT AS closedAt, v.MODEL_NM AS modelNm, v.MODEL_VENDOR_CD AS vendorCd, r.ANSWER_ENC AS answer
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID
+         WHERE r.AI_BUDGET_TYPE_CD = 'TEST' AND r.CHILD_SN = 0<if test="runNo != null"> AND r.RUN_NO = #{runNo}</if>
+         ORDER BY r.ACCEPTED_AT DESC, r.AI_RUN_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findTestCustomers" resultType="java.util.LinkedHashMap">
+        SELECT r.PARENT_AI_RUN_ID AS parentId, r.RUN_NO AS runNo, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, r.STARTED_AT AS startedAt, r.ENDED_AT AS finishedAt, r.EXPECTED_COST_AMT AS expected, COUNT(DISTINCT m.MODEL_TURN_SN) AS steps,
+               v.MODEL_CALL_LIMIT_CNT AS maxCalls, v.RUN_INPUT_TOKEN_LIMIT_CNT AS maxInput, v.RUN_OUTPUT_TOKEN_LIMIT_CNT AS maxOutput, <include refid="usage"/>
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID
+         WHERE r.PARENT_AI_RUN_ID IN <foreach collection="parentIds" item="p" open="(" separator="," close=")">#{p}</foreach>
+         GROUP BY r.AI_RUN_ID ORDER BY r.PARENT_AI_RUN_ID, r.CHILD_SN
+    </select>
 </mapper>
