@@ -262,7 +262,8 @@ class StorageTest {
             @Override public Clock withZone(ZoneId z) { return this; }
             @Override public Instant instant() { return at[0]; }
         };
-        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), mock(StorageAlert.class), moving, false, List.of("shop-mysql", " "));
+        StorageAlert alert = mock(StorageAlert.class);
+        StorageService s = new StorageService(mapper, new OpsReader(tm, moving), new StorageOutside("", moving), alert, moving, false, List.of("shop-mysql", " "));
         s.ready();
         assertThat((Map<String, Object>) s.view().get("database")).containsEntry("readAt", null).doesNotContainKey("total");
         verify(mapper, times(0)).findTableSizes();
@@ -292,5 +293,8 @@ class StorageTest {
         org.mockito.Mockito.doReturn(List.of(row("ORD_ORDER", 1, 1, 1L))).when(mapper).findTableSizes();
         assertThat(s.refresh()).isTrue();
         assertThat((Map<String, Object>) s.view().get("database")).containsEntry("failedAt", null).containsEntry("outdated", false);
+        assertThat(s.tick()).isEqualTo(StorageService.EVERY);
+        when(alert.send(anyList())).thenThrow(new IllegalStateException("x"));
+        assertThat(s.tick()).as("알림이 실패해도 스레드는 이어지고 곧 다시 본다").isEqualTo(StorageService.RETRY);
     }
 }

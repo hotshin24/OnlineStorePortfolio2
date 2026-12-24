@@ -77,9 +77,7 @@ public class StorageService implements DisposableBean {
         thread = Thread.ofPlatform().daemon().name("ops-storage").start(() -> {
             while (!Thread.currentThread().isInterrupted()) {
                 try {
-                    boolean read = refresh();
-                    alert.send(alarms());
-                    Thread.sleep(read ? EVERY : RETRY);
+                    Thread.sleep(tick());
                 } catch (InterruptedException e) {
                     return;
                 }
@@ -90,6 +88,18 @@ public class StorageService implements DisposableBean {
     @Override
     public void destroy() {
         if (thread != null) thread.interrupt();
+    }
+
+    /** 한 번 읽고 알린다. 어떤 예외에도 읽는 스레드가 끝나지 않는다 @return 다음까지 기다릴 시간 */
+    Duration tick() {
+        boolean read = refresh();
+        try {
+            alert.send(alarms());
+        } catch (RuntimeException e) {
+            log.warn("저장 공간 경보를 판정하지 못함: {}", e.getClass().getSimpleName());
+            return RETRY;
+        }
+        return read ? EVERY : RETRY;
     }
 
     /** 다른 관제 조회와 함께 연결 하나를 나눠 쓰고 3초를 넘기지 않는다(OpsReader). 읽지 못하면 앞의 값과 그때를 그대로 두고 실패한 때를 적는다. DB 오류가 아닌 예외에도 읽는 스레드가 끝나지 않는다 */

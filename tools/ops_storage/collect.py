@@ -55,8 +55,18 @@ def files(db):
     return dict(db=db, available=out['system'] > 0, **out) if out['system'] else dict(db=db, available=False)
 
 
+def backups(places):
+    """폴더마다 따로 읽는다. 폴더가 보여도 맥이 읽기를 막을 수 있다(예약 작업의 외장 디스크). 그때는 그 폴더만 "확인할 수 없음"이고 디스크와 다른 폴더는 그대로 적는다"""
+    out = dict(version=backup.status()['version'], places=[], copies=[])
+    for d in places:
+        try: b = backup.status(d)
+        except OSError: b = dict(places=[dict(name=os.path.basename(os.path.normpath(d)), available=False, unfinishedCnt=0)], copies=[])
+        out['places'] += b['places']; out['copies'] += b['copies']
+    return out
+
+
 def collect(*places, dbs=()):
-    b = backup.status(*places)
+    b = backups(places)
     return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
 
 
