@@ -35,8 +35,8 @@ public class ProductSearch {
     /** 화면에 보이는 상품의 수, 단추의 수 */
     public static final int SHOWN = 4, OPTIONS = 5;
 
-    /** 맞은 상품 하나. colorCd는 조건에 맞은 첫 컬러, 컬러 조건이 없으면 null */
-    public record Hit(String styleNo, String styleNm, BigDecimal price, int discountRt, String colorCd, List<String> colors, List<String> sizesInStock, String materials, String summary, boolean seen) {}
+    /** 맞은 상품 하나. colorCd는 조건에 맞은 첫 컬러, 컬러 조건이 없으면 null. liningOnly는 찾는 소재가 안감에만 있음 */
+    public record Hit(String styleNo, String styleNm, BigDecimal price, int discountRt, String colorCd, List<String> colors, List<String> sizesInStock, String materials, String summary, boolean liningOnly, boolean seen) {}
 
     /** 조건 하나를 바꾸면 몇 개인지. value가 있는 REMOVE는 그 값만 뺀다 */
     public record Option(String op, Kind kind, String value, int count) {}
@@ -97,12 +97,12 @@ public class ProductSearch {
         int remaining = (int) all.stream().filter(h -> !seen.contains(h.styleNo)).count();
         List<Hit> rows = new ArrayList<>(all.stream().map(h -> seen.contains(h.styleNo) ? seen(h) : h).toList());
         if (more) rows.removeIf(Hit::seen);
-        else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen));   // 정렬을 골랐으면 그 차례를 지킨다
+        else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !cut[0], sold.size(),
                 withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), all.isEmpty() ? options(cards, asked, families, texts) : List.of());
     }
 
-    private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, true); }
+    private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true); }
 
     /** 분류가 여럿이면 합쳐 신상품부터. 상위와 하위 분류를 함께 줘도 한 번만 센다 */
     private List<ProductCard> load(SearchState s, boolean[] cut) {
@@ -133,7 +133,12 @@ public class ProductSearch {
         List<Hit> out = new ArrayList<>();
         for (ProductCard p : cards) {
             SearchText t = texts.get(p.styleId);
-            if (!materials.isEmpty() && (t == null || materials.stream().noneMatch(m -> Materials.matches(t.materials(), m)))) continue;
+            boolean lining = false;
+            if (!materials.isEmpty()) {
+                List<Materials.Where> at = t == null ? List.of() : materials.stream().map(m -> Materials.find(t.materials(), m)).filter(java.util.Objects::nonNull).toList();
+                if (at.isEmpty()) continue;
+                lining = !at.contains(Materials.Where.SHELL);
+            }
             BigDecimal price = null;
             int discount = 0;
             String first = null;
@@ -165,7 +170,7 @@ public class ProductSearch {
                 names.add(ch.colorDisplayNm);
             }
             if (names.isEmpty() || !buyable && anyBuyable) continue;
-            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), false));
+            out.add(new Hit(p.styleNo, p.styleNm, price, discount, colors.isEmpty() ? null : first, List.copyOf(names), List.copyOf(left), t == null ? null : t.materials(), t == null ? null : t.summary(), lining, false));
         }
         if (s.sort() == Sort.PRICE_ASC) out.sort(Comparator.comparing(Hit::price));
         return out;

@@ -80,13 +80,14 @@ class ProductSearchTest {
     }
 
     @Test
-    @DisplayName("소재는 겉감에서만 찾는다: 안감만 울이면 빠지고 Lambswool은 울이다. 소재 글이 없는 상품도 오류가 아니다")
+    @DisplayName("소재: 겉감이 앞이고, 안감에만 있으면 뒤에 두고 표시한다. 밑창만이면 빠지고 Lambswool은 울이다. 소재 글이 없는 상품도 오류가 아니다")
     void material() {
-        assertThat(nos(run(with(Kind.MATERIAL, "WOOL", true)).hits())).containsExactly("COAT0001", "KNIT0003");
-        assertThat(nos(run(with(Kind.MATERIAL, "CUPRO", true)).hits())).isEmpty();
-        assertThat(Materials.matches("Main: 100% Polyester; Padding: 100% Down Feathers", "DOWN")).isTrue();
-        assertThat(Materials.matches("Outsole: 100% Calf Leather; Outer: 100% Silk; Lining: 100% Silk", "LEATHER")).isFalse();
-        assertThat(Materials.matches("Main: 64% Cotton | 36% Silk; Contrast 1: 65% Acetate", "SILK")).isTrue();
+        assertThat(run(with(Kind.MATERIAL, "WOOL", true)).hits()).extracting(Hit::styleNo, Hit::liningOnly)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("COAT0001", false), org.assertj.core.groups.Tuple.tuple("KNIT0003", false), org.assertj.core.groups.Tuple.tuple("COAT0002", true));
+        assertThat(run(with(Kind.MATERIAL, "CUPRO", true)).hits()).singleElement().satisfies(h -> assertThat(h.liningOnly()).isTrue());
+        assertThat(Materials.find("Main: 100% Polyester; Padding: 100% Down Feathers", "DOWN")).isEqualTo(Materials.Where.SHELL);
+        assertThat(Materials.find("Outsole: 100% Calf Leather; Outer: 100% Silk; Lining: 100% Silk", "LEATHER")).isNull();
+        assertThat(Materials.find("Main: 64% Cotton | 36% Silk; Contrast 1: 65% Acetate", "SILK")).isEqualTo(Materials.Where.SHELL);
     }
 
     @Test
@@ -105,13 +106,13 @@ class ProductSearchTest {
     @Test
     @DisplayName("필수 때문에 0건이면 조건마다 바꾸면 몇 개인지 세어 주고, 상태는 고객이 말한 그대로 둔다")
     void optionsWhenNone() {
-        SearchState s = with(Kind.MATERIAL, "WOOL", true, Kind.COLOR, "BLACK", true, Kind.PRICE_BELOW, "200000", true, Kind.SIZE, "S", false);
+        SearchState s = with(Kind.MATERIAL, "CASHMERE", true, Kind.COLOR, "BLACK", true, Kind.PRICE_BELOW, "200000", true, Kind.SIZE, "S", false);
         Result r = run(s);
         assertThat(r.total()).isZero();
         assertThat(r.relaxed()).isEmpty();
         assertThat(r.state()).isEqualTo(s);
         SearchState noSize = s.remove(Kind.SIZE, null);
-        assertThat(run(noSize).options()).containsExactly(new Option("SET", Kind.MAX_PRICE, "300000", 1), new Option("REMOVE", Kind.COLOR, null, 1), new Option("REMOVE", Kind.MATERIAL, null, 1));
+        assertThat(run(noSize).options()).containsExactly(new Option("SET", Kind.MAX_PRICE, "300000", 1), new Option("REMOVE", Kind.MATERIAL, null, 1));
         assertThat(run(noSize.set(Kind.MAX_PRICE, List.of("300000"), true)).total()).as("단추의 건수와 누른 결과가 같다").isEqualTo(1);
     }
 

@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /**
  * 고시의 소재 글에서 소재를 찾는다 (AI-103). "Main: 90% Wool | 10% Cashmere; Lining: 100% Cupro"
- * 겉감만 본다: 안감이나 밑창에만 있는 울은 "울 코트"가 아니다. 충전재(다운)만 충전재에서 찾는다.
+ * 겉감과 안감을 나눠 알려 준다: 안감만 울인 코트도 후보지만 안감이라고 밝힌다. 다운은 충전재에서 찾는다.
  */
 final class Materials {
 
@@ -25,15 +25,20 @@ final class Materials {
 
     private Materials() {}
 
-    static boolean matches(String text, String material) {
-        if (text == null) return false;
+    enum Where { SHELL, LINING }
+
+    /** 겉감이 먼저다. 안감에만 있으면 LINING(고객에게 밝힌다), 밑창이나 배색에만 있거나 없으면 null */
+    static Where find(String text, String material) {
+        if (text == null) return null;
         Pattern p = WORDS.get(material);
+        Where found = null;
         for (String seg : text.split(";")) {
             var m = PART.matcher(seg);
             String part = m.matches() ? m.group(1).toLowerCase() : "main", what = m.matches() ? m.group(2) : seg;
-            boolean shell = part.equals("main") || part.equals("outer") || part.equals("shell");
-            if ((shell || material.equals("DOWN") && part.equals("padding")) && p.matcher(what).find()) return true;
+            if (!p.matcher(what).find()) continue;
+            if (part.equals("main") || part.equals("outer") || part.equals("shell") || material.equals("DOWN") && part.equals("padding")) return Where.SHELL;
+            if (part.equals("lining")) found = Where.LINING;
         }
-        return false;
+        return found;
     }
 }
