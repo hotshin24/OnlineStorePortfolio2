@@ -1,11 +1,14 @@
 package com.shop.admin.api;
 
+import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.ai.run.AiEngine;
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.run.AiUsageService;
 import com.shop.ai.run.AiVersionService;
 import com.shop.ai.tool.AiSubject;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,8 +18,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -31,11 +36,13 @@ public class AdminAiController {
     private final AiRunService runs;
     private final AiVersionService versions;
     private final AiEngine engine;
+    private final AiUsageService usage;
 
-    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine) {
+    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage) {
         this.runs = runs;
         this.versions = versions;
         this.engine = engine;
+        this.usage = usage;
     }
 
     /** 내가 쓸 수 있는 도우미 */
@@ -80,6 +87,19 @@ public class AdminAiController {
     public ResponseEntity<Void> startVersion(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
         versions.start(p.adminUserId(), req.getRemoteAddr(), id, engine.definitions());
         return ResponseEntity.noContent().build();
+    }
+
+    /** 사용량과 비용. 기본 최근 7일, 최대 92일 */
+    @GetMapping("/usage")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> usage(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) { return usage.usage(from, to); }
+
+    /** 실행 목록 (질문과 이용자는 없음) */
+    @GetMapping("/usage/runs")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> usageRuns(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, @RequestParam(required = false) String agentCd,
+                                         @RequestParam(required = false) String status, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
+        return usage.runs(from, to, agentCd, status, page, size);
     }
 
     private static ResponseEntity<Map<String, Object>> respond(AiRunService.Accepted a) { return ResponseEntity.status(a.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(a.run()); }

@@ -513,6 +513,48 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("사용량: 실제·추정·예약의 합 = 접수가 보는 하루 사용액, 남은 예산 = 한도 - 합. 자식의 호출은 부모 실행 하나로 센다. 질문과 이용자는 나오지 않는다")
+    @SuppressWarnings("unchecked")
+    void usageScreen(@Autowired AiUsageService usage) {
+        withClaims(() -> {
+            model.thenText(OPS, "{\"text\":\"답\"}");
+            done(root, no(ask(root, "key-us-1", "비밀 질문")));
+            model.thenError(OPS, com.shop.ai.model.AiModelException.Kind.SERVER_ERROR);
+            done(root, no(ask(root, "key-us-2", "비밀 질문")));
+            for (int i = 0; i < 3; i++) model.thenText(REVIEW, ONE_POINT);
+            done(root, no(review(root, "key-us-3", COAT)));
+            CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+            AiRunService.Accepted running = ask(root, "key-us-4", "비밀 질문");
+            waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+
+            Map<String, Object> u = usage.usage(null, null);
+            for (Map<String, Object> b : (List<Map<String, Object>>) u.get("budgets")) {
+                BigDecimal sum = ((BigDecimal) b.get("actualUsd")).add((BigDecimal) b.get("estimatedUsd")).add((BigDecimal) b.get("reservedUsd"));
+                BigDecimal seen = List.of("TOTAL", "ADMIN").contains(b.get("code")) ? mapper.sumSpentSince(NOW.toLocalDate().atStartOfDay()).getFirst().amount : BigDecimal.ZERO;
+                assertThat(sum).as(b.toString()).isEqualByComparingTo(seen);
+                assertThat((BigDecimal) b.get("remainingUsd")).isEqualByComparingTo(((BigDecimal) b.get("limitUsd")).subtract(sum));
+            }
+            assertThat((Map<String, Object>) u.get("cost")).allSatisfy((k, v) -> assertThat((BigDecimal) v).as(k).isPositive());
+            assertThat((Map<String, Object>) u.get("runs")).containsEntry("totalCnt", 4L).containsEntry("activeCnt", 1L).containsEntry("failedCnt", 1L);
+            assertThat((List<Map<String, Object>>) u.get("agents")).extracting(a -> a.get("agentCd") + "/" + a.get("runCnt")).containsExactly(OPS + "/3", REVIEW + "/1");
+            assertThat((List<Map<String, Object>>) u.get("failures")).containsExactly(Map.of("code", "MODEL_ERROR", "cnt", 1L));
+
+            Map<String, Object> page = usage.runs(null, null, null, null, 1, 2);
+            assertThat(page).containsEntry("totalCnt", 4L);
+            List<Map<String, Object>> all = (List<Map<String, Object>>) usage.runs(null, null, null, null, 1, 50).get("items");
+            assertThat((List<?>) page.get("items")).hasSize(2);
+            assertThat(all).hasSize(4).allSatisfy(r -> assertThat(r.toString()).doesNotContain("비밀"));
+            Map<String, Object> rv = all.stream().filter(r -> r.get("agentCd").equals(REVIEW)).findFirst().orElseThrow();
+            assertThat(((Number) rv.get("modelCallCnt")).intValue()).isEqualTo(count("SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) WHERE r.CHILD_SN > 0"));
+            assertThat((List<?>) usage.runs(null, null, OPS, "FAILED", 1, 50).get("items")).hasSize(1);
+            assertThat((List<?>) usage.runs(NOW.toLocalDate().minusDays(9), NOW.toLocalDate().minusDays(1), null, null, 1, 50).get("items")).isEmpty();
+            assertThat(catchThrowableOfType(BusinessException.class, () -> usage.usage(NOW.toLocalDate().minusDays(92), NOW.toLocalDate())).code()).isEqualTo(ErrorCode.AI_INPUT_INVALID);
+            go.countDown();
+            done(root, no(running));
+        });
+    }
+
+    @Test
     @DisplayName("#16: 품번 없이는 시작하지 않는다. 없는 상품은 볼 수 없다고만 답하고 모델을 부르지 않는다. 가격 권한이 없으면 그 점검만 빠진다")
     void reviewLimits() {
         assertThat(catchThrowableOfType(BusinessException.class, () -> as(root, () -> runs.accept(root, null, "key-rv-5", new AiRunService.Start(REVIEW, null, "점검", null)))).code()).isEqualTo(ErrorCode.AI_INPUT_INVALID);

@@ -325,13 +325,18 @@ public class AiRunService {
             }
         }
         if (r.failureReasonCd != null) {
-            String code = r.failureReasonCd.equals("TIMEOUT") && r.startedAt == null ? "QUEUE_TIMEOUT" : r.failureReasonCd;   // 차례가 오지 않음 (AI-95 B)
-            m.put("failure", Map.of("code", code, "message", message(code, def.forAdmin())));
+            m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
         }
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
         return m;
+    }
+
+    /** 화면에 줄 실패 코드와 문구. 시작하지 못한 시간 초과는 차례가 오지 않은 것이다 (AI-95 B) */
+    static Map<String, Object> failure(String reason, boolean started, boolean admin) {
+        String code = reason.equals("TIMEOUT") && !started ? "QUEUE_TIMEOUT" : reason;
+        return Map.of("code", code, "message", message(code, admin));
     }
 
     private static String message(String failure, boolean admin) {
