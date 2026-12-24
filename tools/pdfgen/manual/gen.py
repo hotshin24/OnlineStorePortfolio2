@@ -66,6 +66,8 @@ def main():
     with ThreadPoolExecutor(3) as ex:
         res = list(ex.map(lambda b: make(*b, work), B))
     for (pdf, n, d) in res: print(os.path.basename(pdf), n, '쪽', os.path.getsize(pdf) // 1024, 'KB, 화면 글자', len(set(d.labels)), '개 대조')
+    for (_p, _n, d) in res:
+        for name, cap in d.missing: print('사진 없음:', name, '-', cap)
     if '--install' in sys.argv:
         dst = os.path.join(kit.ROOT, 'docs/pdf/메뉴얼'); os.makedirs(dst, exist_ok=True)
         for pdf, _n, _d in res: shutil.copyfile(pdf, f'{dst}/{os.path.basename(pdf)}')

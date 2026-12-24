@@ -4,13 +4,16 @@
 #   basis   : 사용자가 승인한 결정 번호. 비어 있으면 만들지 않고 멈춘다
 #   tables  : [(단일 출처 폴더, 테이블), ...]  부모를 먼저
 #   changes : 이미 있는 테이블(1차, 앞 파일)에서 이 파일이 바꿀 것 [(테이블, 칸·제약·인덱스 이름), ...]. 이름 대신 '*'면 그 테이블의 바뀐 것 모두
+#   merged  : True면 next에 합친 파일. 다시 만들지 않고 db/migration의 파일을 그대로 읽는다. 뒤에 바뀐 것은 새 번호 파일의 changes에 적는다
 #   codes   : True면 공통코드 파일. 앞 번호까지 만든 테이블이 쓰는 그룹·값·사용 칸 가운데 아직 없는 것을 넣는다 (tables·changes와 함께 쓰지 않는다)
 # FK는 적지 않는다. 자식과 부모가 모두 생기는 첫 파일에 도구가 넣는다(1차 표가 기다리던 FK도).
 UNITS = [
- {'file': 'V50__dlv_phase2.sql', 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인, docs/db/2차재설계/확정설계_배송.md)',
+ {'file': 'V50__dlv_phase2.sql', 'merged': True, 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인, docs/db/2차재설계/확정설계_배송.md)',
   'tables': [('dlv', x) for x in ('DLV_COURIER_RATE', 'DLV_REMOTE_AREA_POSTCODE', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ITEM',
                                   'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_STATUS_HIST', 'DLV_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT', 'DLV_COURIER_INTERFACE_LOG')]},
- {'file': 'V51__code_dlv_phase2.sql', 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인), 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V51__code_dlv_phase2.sql', 'merged': True, 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인), 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V56__dlv_pickup_completed_rule.sql', 'basis': '배송 DC-268 A (2026-12-25 승인, docs/db/2차구현/질문_회수완료_DC-268.md)',
+  'changes': [('DLV_PICKUP_REQUEST_ITEM', 'CK_DLV_PICKUP_REQUEST_ITEM_COMPLETED')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

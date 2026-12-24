@@ -83,7 +83,7 @@ public class ProductQueryService {
                     ProductCard.ColorChip ch = chips.get(k.styleColorId);
                     ProductCard p = byId.get(ch.styleId);
                     judge(now, k, ch.salePriceAmt, av.get(k.skuId), worst(p.saleStatusCd, ch.saleStatusCd, k.saleStatusCd),
-                            first(k.saleStartAt, ch.saleStartAt, p.saleStartAt), first(k.saleEndAt, ch.saleEndAt, p.saleEndAt));
+                            SalePeriod.start(k.saleStartAt, ch.saleStartAt, p.saleStartAt), SalePeriod.end(k.saleEndAt, ch.saleEndAt, p.saleEndAt));
                     ProductCard.Size z = new ProductCard.Size();
                     z.skuId = k.skuId;
                     z.sizeCd = k.sizeCd;
@@ -169,12 +169,12 @@ public class ProductQueryService {
             for (ProductDetail.Sku k : skus) {
                 ProductDetail.Color c = byId.get(k.styleColorId);
                 judge(now, k, c.salePriceAmt, av.get(k.skuId), worst(d.styleSaleStatusCd, c.saleStatusCd, k.saleStatusCd),
-                        first(k.saleStartAt, c.saleStartAt, d.styleSaleStartAt), first(k.saleEndAt, c.saleEndAt, d.styleSaleEndAt));
+                        SalePeriod.start(k.saleStartAt, c.saleStartAt, d.styleSaleStartAt), SalePeriod.end(k.saleEndAt, c.saleEndAt, d.styleSaleEndAt));
                 c.skus.add(k);
             }
             for (ProductDetail.Color c : d.colors) {
                 c.discountRt = PriceBatchService.rate(c.comparisonBasePriceAmt, c.salePriceAmt);
-                c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), first(c.saleStartAt, d.styleSaleStartAt), first(c.saleEndAt, d.styleSaleEndAt));
+                c.saleState = state(now, worst(d.styleSaleStatusCd, c.saleStatusCd), SalePeriod.start(c.saleStartAt, d.styleSaleStartAt), SalePeriod.end(c.saleEndAt, d.styleSaleEndAt));
                 c.soldOut = c.skus.stream().allMatch(k -> k.soldOut);
                 if (!c.soldOut) d.soldOut = false;
             }
@@ -239,7 +239,7 @@ public class ProductQueryService {
             k.skuId = r.skuId;
             k.extraPriceAmt = r.extraPriceAmt;
             judge(now, k, r.colorSalePriceAmt, av.get(r.skuId), worst(r.styleSaleStatusCd, r.colorSaleStatusCd, r.skuSaleStatusCd),
-                    first(r.skuSaleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), first(r.skuSaleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
+                    SalePeriod.start(r.skuSaleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), SalePeriod.end(r.skuSaleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
             r.salePriceAmt = k.salePriceAmt;
             r.saleState = k.saleState;
             r.soldOut = k.soldOut;
@@ -256,7 +256,7 @@ public class ProductQueryService {
             for (ProductDetail.Sku k : skus) {
                 var r = byColor.get(k.styleColorId);
                 judge(now, k, r.colorSalePriceAmt, sav.get(k.skuId), worst(r.styleSaleStatusCd, r.colorSaleStatusCd, k.saleStatusCd),
-                        first(k.saleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), first(k.saleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
+                        SalePeriod.start(k.saleStartAt, r.colorSaleStartAt, r.styleSaleStartAt), SalePeriod.end(k.saleEndAt, r.colorSaleEndAt, r.styleSaleEndAt));
                 ProductCard.Size z = new ProductCard.Size();
                 z.skuId = k.skuId;
                 z.sizeCd = k.sizeCd;
@@ -298,12 +298,6 @@ public class ProductQueryService {
         String w = "ON_SALE";
         for (String s : statuses) if (s != null && order.indexOf(s) < order.indexOf(w)) w = s;
         return w;
-    }
-
-    @SafeVarargs
-    private static <T> T first(T... v) {
-        for (T x : v) if (x != null) return x;
-        return null;
     }
 
     private static String blankToNull(String s) {

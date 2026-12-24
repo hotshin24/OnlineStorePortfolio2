@@ -356,10 +356,40 @@
           LEFT JOIN PRD_PRICE_HIST xp ON xp.PRICE_HIST_ID = k.CURRENT_EXTRA_PRICE_HIST_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
-    <select id="findBlockedSkus" resultType="long">
-        SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+    <!-- 결제 시작 때 다시 볼 판매 조건 (주문 OC-327 A·OC-333 A, STB-69). 숨긴 상품도 읽어 이유를 가린다 -->
+    <select id="findPayCheckSkus" resultType="com.shop.product.domain.PayCheckSku">
+        SELECT k.SKU_ID, c.STYLE_COLOR_ID, s.STYLE_ID, s.STYLE_NO, s.STYLE_STAGE_CD,
+               s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD, c.SALE_STATUS_CD AS COLOR_SALE_STATUS_CD, k.SALE_STATUS_CD AS SKU_SALE_STATUS_CD,
+               s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT,
+               c.SALE_START_AT AS COLOR_SALE_START_AT, c.SALE_END_AT AS COLOR_SALE_END_AT,
+               k.SALE_START_AT AS SKU_SALE_START_AT, k.SALE_END_AT AS SKU_SALE_END_AT,
+               s.FIRST_DISPLAYED_AT AS STYLE_FIRST_DISPLAYED_AT, c.FIRST_DISPLAYED_AT AS COLOR_FIRST_DISPLAYED_AT,
+               c.DISPLAY_END_AT AS COLOR_DISPLAY_END_AT, k.PER_ORDER_LIMIT_QTY AS SKU_PER_ORDER_LIMIT_QTY, d.PER_ORDER_LIMIT_QTY
+          FROM PRD_SKU k
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
          WHERE k.SKU_ID IN <foreach collection="skuIds" item="i" open="(" separator="," close=")">#{i}</foreach>
-           AND (s.STYLE_STAGE_CD = 'PRE_LAUNCH_CANCELED' OR s.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED') OR c.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED')
-                OR k.SALE_STATUS_CD IN ('SUSPENDED', 'DISCONTINUED'))
+    </select>
+
+    <!-- 주문 줄 하나의 사본이 가리키는 원본과 같은가 (OC-303 A·OC-328 A, STB-69). 1이면 같다.
+         판매가 행: 같은 스타일, 같은 컬러이거나 스타일 전체, 같은 금액. 정가·추가 금액: 반영된 적이 있는 행 중 같은 금액(추가 금액 0은 행이 없어도 됨).
+         고시: 같은 스타일의 고시 버전이고 주문 때 이미 게시됨. 가격의 적용 기간은 보지 않는다: 반영 배치가 예정보다 조금 늦게 돌아
+         그 사이의 정상 주문이 막히기 때문이며, 기간은 매일 검증 ITEM_PRICE_OWNERSHIP이 본다 -->
+    <select id="countMatchingOrderLine" resultType="int">
+        SELECT COUNT(*) FROM PRD_PRICE_HIST sp
+         WHERE sp.PRICE_HIST_ID = #{l.priceHistId} AND sp.STYLE_ID = #{l.styleId} AND sp.PRICE_ROW_TYPE_CD = 'SALE_PRICE'
+           AND sp.SKU_ID IS NULL AND (sp.STYLE_COLOR_ID IS NULL OR sp.STYLE_COLOR_ID = #{styleColorId})
+           AND sp.APPLIED_AT IS NOT NULL AND sp.SALE_PRICE_AMT = #{l.salePriceAmt}
+           AND EXISTS (SELECT 1 FROM PRD_PRICE_HIST lp
+                        WHERE lp.STYLE_ID = #{l.styleId} AND lp.PRICE_ROW_TYPE_CD = 'LIST_PRICE' AND lp.APPLIED_AT IS NOT NULL
+                          AND lp.LIST_PRICE_AMT = #{l.listPriceAmt})
+           <if test="l.skuExtraPriceAmt != 0">
+           AND EXISTS (SELECT 1 FROM PRD_PRICE_HIST xp
+                        WHERE xp.STYLE_ID = #{l.styleId} AND xp.SKU_ID = #{l.skuId} AND xp.APPLIED_AT IS NOT NULL AND xp.EXTRA_PRICE_AMT = #{l.skuExtraPriceAmt})
+           </if>
+           AND EXISTS (SELECT 1 FROM PRD_STYLE_DISPLAY_CONTENT_HIST n
+                        WHERE n.STYLE_DISPLAY_CONTENT_HIST_ID = #{l.styleDisplayContentHistId} AND n.STYLE_ID = #{l.styleId}
+                          AND n.STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND n.DISPLAY_START_AT &lt;= #{orderedAt})
     </select>
 </mapper>

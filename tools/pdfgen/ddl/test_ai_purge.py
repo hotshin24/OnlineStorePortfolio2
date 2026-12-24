@@ -115,7 +115,9 @@ try:
       + person(5, 2, 33, '14:03:07.654321') + person(6, 2, 1, '14:03:07.123456')                    # 어제까지 이어진 대화의 옛 실행과 새 실행
       + person(7, None, 35, '10:10:10.5', kind='ADMIN') + person(8, None, 36, '11:11:11.25', gone=True)   # 관리자, 탈퇴한 회원(인자·근거가 남아 있음)
       + person(9, 3, 40, '09:09:09.9') + person(10, None, 34, '08:08:08', st='RUNNING')             # V31이 이미 본문만 비운 행, 끝나지 않은 실행
-      + "UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL,ANSWER_ENC=NULL,REQUEST_CONTENT_HASH=NULL,HASH_KEY_VER=NULL,PII_PURGED_AT=NOW(6) WHERE AI_RUN_ID=9;")
+      + "UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL,ANSWER_ENC=NULL,REQUEST_CONTENT_HASH=NULL,HASH_KEY_VER=NULL,PII_PURGED_AT=NOW(6) WHERE AI_RUN_ID=9;"
+      + "UPDATE SYS_AI_TOOL_CALL SET QUERY_BASE_AT = CAST(DATE_FORMAT(STARTED_AT,'%Y-%m-%d %H:%i:%s') AS DATETIME(6)) WHERE CALL_SN % 2 = 1 OR AI_RUN_ID IN (1,5);")   # 앱은 초 단위로 잘라 넣는다 (5번이 찾음)
+    qba = "SELECT GROUP_CONCAT(DISTINCT CONCAT_WS('/', AI_RUN_ID, DATE_FORMAT(QUERY_BASE_AT,'%Y-%m-%d')) ORDER BY 1) FROM SYS_AI_TOOL_CALL WHERE QUERY_BASE_AT IS NOT NULL AND AI_RUN_ID IN (1,2,5,8,9);"; b0 = q(qba)
     cost = lambda: q("SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT_WS('/',d,b,COUNT(*),SUM(c)) x FROM (SELECT DATE(ACCEPTED_AT) d, AI_BUDGET_TYPE_CD b, ACTUAL_COST_AMT c FROM SYS_AI_RUN) y GROUP BY d,b) z;")
     # 앱의 매일 검증 규칙(AI_CONTENT_OVERDUE)을 매퍼에서 그대로 꺼내 쓴다: 정리와 검증이 '남았다'를 같은 뜻으로 보는지
     xml = open(os.path.join(ROOT, 'backend/src/main/resources/mapper/ai/AiCheckMapper.xml'), encoding='utf-8').read()
@@ -135,6 +137,7 @@ try:
     ok('고객·탈퇴 회원의 31일 지난 행: 회원 번호, 주문번호, 요청 키, 업체 번호, 실행·대화 번호 글자, 시각이 값으로 하나도 없음', r['st'] == 'SUCCEEDED' and len(d) > 500 and not found, (found, r))
     keep = dump('3,4,6', '2'); ok('30일째, 29일, 어제 것은 그대로', keep.count(str(MB)) >= 20 and keep.count(OR) == 6 and one('SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID IN (3,4,6) AND MEMBER_ID IS NOT NULL AND QUESTION_ENC IS NOT NULL AND PII_PURGED_AT IS NULL;') == 3, keep[:600])
     d = dump('7'); ok('관리자 실행: 내용과 고객 주문번호는 없고 관리자 번호와 시각은 남음', OR not in d and q("SELECT CONCAT_WS('|',ADMIN_USER_ID,CREATED_BY,TIME(ACCEPTED_AT),QUESTION_ENC IS NULL) FROM SYS_AI_RUN WHERE AI_RUN_ID=7;") == '7|7|10:10:10.500000|1', d[:600])
+    ok('자료 기준 일시: 날짜는 그대로이고 시각의 흔적이 없음', b0 and b0 == q(qba) and one("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE AI_RUN_ID IN (1,2,5,8,9) AND QUERY_BASE_AT <> DATE(QUERY_BASE_AT);") == 0, (b0, q(qba)))
     ok('걸린 시간은 그대로', q("SELECT GROUP_CONCAT(CONCAT_WS('/',TIME_FORMAT(ACCEPTED_AT,'%H%i%s%f'),TIMESTAMPDIFF(MICROSECOND,ACCEPTED_AT,STARTED_AT),TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)) ORDER BY AI_RUN_ID) FROM SYS_AI_RUN WHERE AI_RUN_ID IN (1,5);") == '000000000000/1000000/8000000,000000000000/1000000/8000000')
     ok('날짜별 비용과 횟수가 정리 앞뒤로 같음', cost() == c0, (c0, cost()))
     ok('이어지는 대화의 옛 실행은 대화에서 떨어지고, 끝난 대화는 이어진 채 회원만 없음', q('SELECT GROUP_CONCAT(COALESCE(AI_CONVERSATION_ID,0) ORDER BY AI_RUN_ID) FROM SYS_AI_RUN WHERE AI_RUN_ID IN (1,5,6,9);') == '1,0,2,3')
