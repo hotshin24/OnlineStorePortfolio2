@@ -58,10 +58,17 @@
          WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
     </update>
 
+    <update id="extendLock">
+        UPDATE SYS_BATCH_JOB
+           SET LOCK_EXPIRES_AT = #{expiresAt},
+               UPDATED_BY_TYPE_CD = 'BATCH', UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE BATCH_JOB_ID = #{jobId} AND CURRENT_BATCH_RUN_ID = #{runId}
+    </update>
+
     <update id="updateProgress">
         UPDATE SYS_BATCH_RUN
            SET LAST_PROGRESS_AT = #{lastProgressAt}, TARGET_CNT = #{targetCnt}, SUCCESS_CNT = #{successCnt},
-               FAILURE_CNT = #{failureCnt}, SKIP_CNT = #{skipCnt},
+               FAILURE_CNT = #{failureCnt}, SKIP_CNT = #{skipCnt}, RESULT_SUMMARY_JSON = COALESCE(#{resultSummaryJson}, RESULT_SUMMARY_JSON),
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE BATCH_RUN_ID = #{batchRunId} AND BATCH_RUN_STATUS_CD = 'RUNNING'
     </update>

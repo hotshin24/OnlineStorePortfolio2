@@ -6,6 +6,7 @@ import com.shop.batch.BatchMapper;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
@@ -85,10 +86,10 @@ public class InventoryReconService {
         this.compareHook = hook == null ? t -> {} : hook;
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.inv-recon:0 0 1 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.inv-recon:0 0 1 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow recon() {
-        return runner.run(JOB, ctx -> {
+        return runner.runCheck(JOB, ctx -> {
             checks.run(ctx, JOB, "재고 매일 검증", RULES, mapper::countCheck, mapper::check, this::mark);
             reconcile(ctx);
         });

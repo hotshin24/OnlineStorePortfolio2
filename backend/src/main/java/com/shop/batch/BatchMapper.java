@@ -36,6 +36,10 @@ public interface BatchMapper {
     int releaseLock(@Param("jobId") long jobId, @Param("runId") long runId,
                     @Param("updatedAt") LocalDateTime updatedAt, @Param("updatedBy") String updatedBy);
 
+    /** 도는 동안 자기 잠금의 만료를 늘린다 (BT-3 A, BT-8 A). 0행이면 다른 실행이 넘겨받았거나 감시가 풀었다 */
+    int extendLock(@Param("jobId") long jobId, @Param("runId") long runId, @Param("expiresAt") LocalDateTime expiresAt,
+                   @Param("updatedAt") LocalDateTime updatedAt, @Param("updatedBy") String updatedBy);
+
     int updateProgress(BatchRunRow row);
 
     int finishRun(BatchRunRow row);
