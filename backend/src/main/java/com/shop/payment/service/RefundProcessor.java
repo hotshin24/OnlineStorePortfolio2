@@ -331,7 +331,15 @@ public class RefundProcessor {
             return sendAndApply(new Send(q.cancelId(), q.pgCd(), q.paymentKey(), q.cancelNo(), q.amount(), q.taxFree(), q.reason()));
         }
         PgCancel f = found;
-        if (f != null && f.done()) return tx.execute(s -> apply(cancelId, new PgResult(f, null, null)));
+        if (f != null && f.done()) {
+            try {
+                return tx.execute(s -> apply(cancelId, new PgResult(f, null, null)));
+            } catch (RuntimeException e) {
+                // 반영하다 난 오류는 모두 되돌려지고 조회 횟수는 남는다: 아래에서 다음 조회로 미루거나, 한도에 닿았으면 예외로 올린다
+                log.warn("PG 취소 결과 반영 오류: cancel={}", q.cancelNo(), DbErrors.forLog(e));
+                error = "APPLY_" + e.getClass().getSimpleName();
+            }
+        }
         String err = error;
         return tx.execute(s -> {
             LocalDateTime now = now();
@@ -339,7 +347,7 @@ public class RefundProcessor {
             mapper.lockBalance(c0.paymentId);
             PaymentRefundRow c = mapper.lockCancel(cancelId);
             if (!"UNKNOWN".equals(c.paymentRefundProcessStatusCd)) return Result.SKIPPED;
-            c.pgResultCodeRawVal = f != null ? PaymentService.cut(f.cancelStatus(), 50) : err;
+            c.pgResultCodeRawVal = err != null ? PaymentService.cut(err, 50) : PaymentService.cut(f.cancelStatus(), 50);
             if (c.inquiryCnt >= props.inquiryMaxCount()) return inquiryLimit(c, "", now);
             mapper.updateCancelDetail(c);
             return Result.STILL_UNKNOWN;

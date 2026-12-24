@@ -451,6 +451,34 @@ class PaymentBatchTest {
                 + " WHERE PAYMENT_NO = ? ORDER BY PG_WEBHOOK_INBOX_ID DESC LIMIT 1", String.class, no)).isEqualTo("IGNORED:ALREADY_APPLIED");
     }
 
+    /** 반영을 막는 승인: 할부 개월이 음수라 결제 수단 상세의 CHECK에 걸린다 */
+    private static PgPayment unapplicable(PgPayment a) {
+        PgPayment.Card c = a.card();
+        return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
+                new PgPayment.Card(c.amount(), c.issuerCode(), c.acquirerCode(), c.number(), -1, c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
+                a.easyPay(), a.receiptUrl());
+    }
+
+    @Test
+    @DisplayName("결과 불명 조회: PG 답은 받았는데 반영이 거듭 실패하면 결제와 주문은 그대로 두고, 조회 한도에 닿으면 예외 수동 처리로 올린다")
+    void inquiryApplyErrorReachesLimit() {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, req -> unapplicable(approval(pk, no)));
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 8, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        BatchRunRow r = batch.inquireUnknownApprovals();
+        assertThat((String) run(r).get("FAILED_ITEM_JSON")).contains("PAYMENT:" + no).contains("APPLY_");
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_REQUIRED_YN", "N").containsEntry("NEXT_INQUIRY_AT", NOW.plusMinutes(1));
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        Map<String, Object> p = payment(no);
+        assertThat(n(p.get("INQUIRY_CNT"))).isEqualTo(10);
+        assertThat(p).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y").containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED")
+                .containsEntry("NEXT_INQUIRY_AT", null);
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+    }
+
     @Test
     @DisplayName("웹훅: 결제에 반영하다 오류가 나면 결제는 그대로 두고 횟수를 세어 다시 하고, 한도를 넘으면 운영 검토 필요. 원인이 사라진 뒤 재처리하면 반영 (정책명세 50조 5항)")
     void webhookApplyErrorCounted() throws Exception {
@@ -458,14 +486,7 @@ class PaymentBatchTest {
         String no = startCard(orderNo);
         String pk = unknownPayment(no);
         jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW.plusDays(1), no);
-        // 반영을 막는 값: 할부 개월이 음수라 결제 수단 상세의 CHECK에 걸린다
-        pg.prepareInquiry(pk, req -> {
-            PgPayment a = approval(pk, no);
-            PgPayment.Card c = a.card();
-            return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
-                    new PgPayment.Card(c.amount(), c.issuerCode(), c.acquirerCode(), c.number(), -1, c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
-                    a.easyPay(), a.receiptUrl());
-        });
+        pg.prepareInquiry(pk, req -> unapplicable(approval(pk, no)));
         postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00.000+09:00"));
         for (int i = 1; i <= 5; i++) {
             BatchRunRow r = webhooks.processInbox();

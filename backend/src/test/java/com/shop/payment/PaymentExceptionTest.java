@@ -657,6 +657,26 @@ class PaymentExceptionTest {
     }
 
     @Test
+    @DisplayName("취소 조회: PG는 취소됐다는데 우리 쪽 반영이 거듭 실패하면 금액은 그대로 두고 한도에서 예외로 → 완료 확정으로 한 번만 반영")
+    void cancelApplyErrorReachesLimit() {
+        Paid p = paidOrder(1, 2);
+        long item = requestItems(p.orderId()).get(0);
+        String cno = resentButLost(p, item);
+        long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+        pg.prepareCancelInquiry(cno, r -> new PgCancel("DONE", "tx-late", amt, null, -1, 0, 0, null, null));   // 음수 할인이라 CHECK에 걸린다
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET INQUIRY_CNT = 8 WHERE CANCEL_NO = ?", cno);
+        due(cno);
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.STILL_UNKNOWN);
+        assertAmounts(p, amt, 0);
+        due(cno);
+        assertThat(refunds.inquireCancel(id)).isEqualTo(Result.INQUIRY_LIMIT);
+        assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        assertAmounts(p, amt, 0);
+        assertThat(refunds.confirmCompleted(id, ROOT, "tx-late", "UNKNOWN").refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
+        assertAmounts(p, 0, amt);
+    }
+
+    @Test
     @DisplayName("동시성: 재전송이 응답 없이 끝난 취소를 조회 두 건이 동시에 → 한 건만 다시 보내고 금액은 한 번")
     void concurrentInquiryAfterResend() throws Exception {
         Paid p = paidOrder(1, 2);
