@@ -432,6 +432,8 @@ class ShortageReshipTest {
         assertThat(stock1().get("ALLOCATED_QTY")).isEqualTo(((Number) before.get("ALLOCATED_QTY")).intValue() + 1);
         code(() -> reship(w, s.requestItemId(), 1), ErrorCode.RESHIP_QTY_EXCEEDED);                                   // 남은 수량 0
         code(() -> confirmLine(w, s.requestItemId(), 0, "NO_SHORTAGE", 0, null), ErrorCode.SHORTAGE_BELOW_RESHIPPED);   // 재발송보다 작게
+        code(() -> ActorContext.callAs(WORKER, () -> work.reportPickShortage(rri, 1, "RESHIPSHORT1")), ErrorCode.SHIPMENT_STATE_CONFLICT);   // 재발송 줄의 결품은 받지 않는다: 원래 요청의 확보가 풀릴 수 있다
+        assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Integer.class, rri)).isZero();
 
         // 출발: 기존 창고 흐름
         clock.set(LocalDateTime.of(2026, 12, 8, 9, 0));
