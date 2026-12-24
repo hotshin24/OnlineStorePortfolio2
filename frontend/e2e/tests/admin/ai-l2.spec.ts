@@ -56,7 +56,7 @@ if (ON.length) {
   test.beforeAll(async () => {
     const root = await request.newContext({ storageState: ADMIN_STATE });
     const all = (await (await send(root, "GET", "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
-    for (const cd of ON.filter((x) => x !== "RECORDS")) {
+    for (const cd of ON.filter((x) => !["RECORDS", "TEST_RUNS"].includes(x))) {
       const mine = all.filter((v) => v.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId);
       expect(mine[0]?.modelVendorCd, `${cd}: 가짜 모델 설정이 아님`).toBe("FAKE");
       if (mine[0].status !== "IN_USE") expect((await send(root, "POST", `/api/admin/ai/agent-versions/${mine[0].aiAgentVersionId}/start`)).ok()).toBe(true);
@@ -103,7 +103,7 @@ if (ON.length) {
       for (const a of agents.filter((x) => !open.includes(x))) expect((await send(ctx, "POST", "/api/admin/ai/runs", ask(a), uid())).status(), a).toBe(403);
     }
     expect(rows(), "거절했는데 실행 행이 생김").toBe(had);
-    if (ON.includes("RECORDS")) for (const p of ["/api/admin/ai/usage", "/api/admin/ai/usage/runs", "/api/admin/ai/test-runs"]) {
+    if (ON.includes("RECORDS")) for (const p of ["/api/admin/ai/usage", "/api/admin/ai/usage/runs", ...(ON.includes("TEST_RUNS") ? ["/api/admin/ai/test-runs"] : [])]) {
       expect((await send(none, "GET", p)).status(), p).toBe(401);
       expect((await send(wh, "GET", p)).status(), p).toBe(403);
     }
@@ -196,6 +196,40 @@ if (ON.length) {
       const db = sql(`SELECT i.STYLE_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i USING (ORDER_ID) JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID) WHERE o.ORDER_NO='${orderNo}'`);
       expect(db, `${orderNo} ${color}`).toContainEqual([style, size, dt]);
     }
+  });
+
+  if (ON.includes("RECORDS")) test("L2 화면 값 = DB 값: AI 사용량의 도우미별 줄", async ({ page }) => {
+    await page.goto(`${ADMIN}/ai/usage`);
+    const box = page.getByRole("region", { name: "도우미별" });
+    await expect(box.locator("tbody tr").first()).toBeVisible();
+    // 도우미 이름을 뺀 칸: 실행, 상태별, 모델 호출, 재시도, 입력·출력 토큰
+    const shown = (await box.locator("tbody tr").evaluateAll((rs) => rs.map((r) => [...r.children].slice(1, 7).map((c) => (c.textContent ?? "").replace(/,/g, ""))))).sort();
+    const OWN = "o.ACCEPTED_AT >= CURDATE() - INTERVAL 6 DAY AND (o.CHILD_SN = 0 OR o.EXPECTED_COST_AMT > 0)";
+    const calls = sql(`SELECT v.AI_AGENT_CD, COUNT(*), COUNT(m.RETRY_OF_AI_MODEL_CALL_ID), SUM(m.INPUT_TOKEN_CNT+m.CACHE_READ_TOKEN_CNT+m.CACHE_WRITE_TOKEN_CNT), SUM(m.OUTPUT_TOKEN_CNT) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) JOIN SYS_AI_RUN o ON o.AI_RUN_ID = IF(r.CHILD_SN > 0 AND r.EXPECTED_COST_AMT = 0, r.PARENT_AI_RUN_ID, r.AI_RUN_ID) JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID WHERE ${OWN} GROUP BY 1`);
+    const runs = sql(`SELECT v.AI_AGENT_CD, COUNT(*), CONCAT_WS(' · ', SUM(o.AI_RUN_STATUS_CD='SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='PARTIALLY_SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='FAILED'), SUM(o.AI_RUN_STATUS_CD='CANCELED')) FROM SYS_AI_RUN o JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE ${OWN} GROUP BY 1`);
+    expect(shown).toEqual(runs.map(([cd, n, by]) => [n, by, ...(calls.find((c) => c[0] === cd)?.slice(1) ?? ["0", "0", "0", "0"])]).sort());
+    await expect(page.getByRole("note")).toContainText("모두 가짜 모델의 기록");
+  });
+
+  if (ON.includes("SALES_ANALYST")) test("L2 화면 값 = DB 값: 매출 분석 카드의 날짜별 순매출", async ({ page }) => {
+    await page.goto(`${ADMIN}/stats/sales`);
+    const card = page.locator("section", { has: page.getByRole("heading", { name: "AI 매출 분석" }) }).last();
+    await card.getByRole("button", { name: /이 기간 매출/ }).click();
+    const art = page.getByRole("article", { name: "AI 답" });
+    await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
+    let compared = 0;
+    for (const t of tables) {
+      const day = t.head.findIndex((h) => h.startsWith("일자")), net = t.head.findIndex((h) => h.startsWith("순매출"));
+      if (day < 0 || net < 0) continue;
+      for (const row of t.rows) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row[day])) continue;
+        const [[db]] = sql(`SELECT COALESCE(SUM(NET_SALES_AMT),0) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT='${row[day]}'`);
+        expect(Number(row[net].replace(/[^0-9-]/g, "")), row[day]).toBe(Number(db));
+        compared++;
+      }
+    }
+    expect(compared, "DB와 비교한 날").toBeGreaterThan(0);
   });
 
   if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 시간 초과로 끝난 실행의 안내와 다시 묻기", async ({ page }) => {
