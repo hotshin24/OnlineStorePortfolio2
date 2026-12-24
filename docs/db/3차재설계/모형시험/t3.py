@@ -208,5 +208,16 @@ ok('T17 고친 순서는 셋을 함께 돌려도 교착 없음', not dead([new, 
 pay, claim = [('주문', 'X'), ('회원', 'X')], [('회원', 'X'), ('주문', 'X')]
 ok('T17 결제(주문→회원)와 클레임 설계(회원→주문)는 교착', dead([pay, claim]) and not dead([pay, pay]))
 
+# T18. 문의 파기와 노출 제한: 3년 뒤 문의 번호를 비울 수 있는가. 숨긴 리뷰를 지울 수 있는가
+for nm, ck, want in (('처음 초안은 파기가 막힘(결함 재현)', "reason<>'TEMP' OR inq IS NOT NULL", True), ('고친 초안은 끝난 임시조치만 비움', "NOT(reason='TEMP' AND st='ACTIVE') OR inq IS NOT NULL", False)):
+    d = DB(f"CREATE TABLE q(id INTEGER PRIMARY KEY); CREATE TABLE md(id INTEGER PRIMARY KEY, reason, st, inq INT REFERENCES q(id), CHECK({ck}));")
+    d.execute("INSERT INTO q VALUES(1),(2)"); d.execute("INSERT INTO md VALUES(1,'TEMP','RESTORED',1),(2,'TEMP','ACTIVE',2)")
+    ok('T18 ' + nm, rej(d, 'UPDATE md SET inq=NULL WHERE id=1') == want and rej(d, 'UPDATE md SET inq=NULL WHERE id=2'))
+d = DB("""CREATE TABLE rv(id INTEGER PRIMARY KEY, st TEXT, cur INT REFERENCES md(id), CHECK((st='HIDDEN')=(cur IS NOT NULL))); CREATE TABLE md(id INTEGER PRIMARY KEY, rid INT REFERENCES rv(id));
+INSERT INTO rv VALUES(1,'PUBLISHED',NULL); INSERT INTO md VALUES(1,1); UPDATE rv SET st='HIDDEN',cur=1;""")
+stuck = rej(d, 'DELETE FROM md') and rej(d, 'DELETE FROM rv') and rej(d, 'UPDATE rv SET cur=NULL')
+d.execute("UPDATE rv SET st='PUBLISHED',cur=NULL"); d.execute('DELETE FROM md'); d.execute('DELETE FROM rv')
+ok('T18 숨긴 리뷰는 그냥 지울 수 없고, 상태를 바꾼 뒤에는 지워짐', stuck)
+
 for n, c in R: print('통과' if c else '실패', n)
 print(f'{sum(c for _, c in R)}/{len(R)}'); sys.exit(any(not c for _, c in R))
