@@ -45,8 +45,10 @@ test("담기 직전 확인: 살 수 없거나 한도를 넘으면 담지 않는�
 test("그만하라는 말, 길게 이어진 숫자, 마이크를 막는 화면", () => {
   for (const t of ["그만", "그만해 줘", "취소", "취소해 줘.", "Stop!", "never mind"]) expect(isStopWord(t), t).toBe(true);
   for (const t of ["주문 취소는 어떻게 해?", "그만한 코트", "nonstop"]) expect(isStopWord(t), t).toBe(false);
-  for (const t of ["010-1234-5678", "카드번호 4111 1111 1111 1111", "공일공 일이삼사 오육칠팔", "zero one zero one two three four"]) expect(hasLongNumber(t), t).toBe(true);
-  for (const t of ["키 175에 68킬로", "30만 원 이하 울 코트", "2026년 겨울 코트 2개", "일이 있어서 이 코트 두 벌"]) expect(hasLongNumber(t), t).toBe(false);
+  // 예문은 서버 시험 AiLongNumberTest와 같다 (막음 19, 통과 21) + 음성으로 자주 할 말
+  for (const t of ["4111 1111 1111 1111", "내 번호는 010-1234-5678이야", "01012345678", "계좌 110-234-567890", "010.1234.5678", "(02) 1234-5678", "call me at 1234-5678", "555-1234", "번호 1234567", "０１０－１２３４－５６７８", "공일공 일이삼사 오육칠팔", "공일공일이삼사오육칠팔", "010 일이삼사 5678", "zero one zero one two three four five six seven eight", "One, two, three, four, five, six, seven", "01012345678원", "010-1234-5678 won", "₩500000 보내 줘 010 1234 5678", "주문 20261213-379212 전화 010-1234-5678"]) expect(hasLongNumber(t), t).toBe(true);
+  for (const t of ["under ₩2,000,000", "under 2000000", "between 1000000 and 2000000", "1000000 - 2000000", "₩1234500 이하", "1234500원 이하", "1590000 won coat", "KRW 1590000", "가슴 52.5cm 키 175", "MW26FWCT001 M 있어?", "주문 20261213-379212 언제 와?", "20261213-Z9C4KD", "between 100000 and 200000", "2026-12-24에 산 것", "20261224 주문", "12월 25일 이전에 받을 수 있어?", "이 코트 사이즈 이 사람한테 맞아?", "이백오십만원 이하", "one or two coats, size three", "size 230 235 240", "일이 삼사일 걸려?",
+    "키 175에 68킬로", "30만 원 이하 울 코트", "삼십만 원 이하 가방 찾아 줘", "2026년 겨울 코트 2개", "일이 있어서 이 코트 두 벌"]) expect(hasLongNumber(t), t).toBe(false);
   for (const p of ["/", "/products/A", "/category/OUTER", "/bag"]) expect(micAllowed(p), p).toBe(true);
   for (const p of ["/checkout", "/checkout/complete", "/login", "/join", "/auth/callback", "/account/orders", "/reset-password", "/find-account", "/track-order"]) expect(micAllowed(p), p).toBe(false);
 });

@@ -7,16 +7,17 @@ const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePr
 const sku = { skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true, perOrderLimitQty: 2 };
 const add = { type: "ADD_TO_BAG", skuId: 11, qty: 1 };
 
-type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; spoken: string[] };
+type Win = Window & { say: (t: string, final?: boolean) => void; micOn: () => number; speechStart: () => void; spoken: string[] };
 /** 가짜 음성 인식기와 읽어 주기. mode: 안에서 처리할 수 있는 브라우저 / 그런 기능이 없는 브라우저 */
 async function voice(page: Page, mode: "ready" | "none" = "ready") {
   await page.addInitScript((mode) => {
     const w = window as unknown as Win & Record<string, unknown>;
-    let live: { onresult?: (e: unknown) => void; onend?: () => void } | null = null;
+    let live: { onresult?: (e: unknown) => void; onend?: () => void; onspeechstart?: () => void } | null = null;
     class Rec { static available = async () => "available"; static install = async () => true; start() { live = this as never; } abort() { live = null; } }
     Object.defineProperty(Rec.prototype, "processLocally", { value: false, writable: true });
     for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(w, k, { configurable: true, value: mode === "ready" ? Rec : undefined });
     w.micOn = () => (live ? 1 : 0);
+    w.speechStart = () => live?.onspeechstart?.();
     w.say = (t, final = true) => { const l = live; l?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: final })] }); if (final) { live = null; l?.onend?.(); } };
     w.spoken = [];
     Object.defineProperty(w, "SpeechSynthesisUtterance", { configurable: true, value: class { constructor(public text: string) {} } });
@@ -219,5 +220,31 @@ test("인식기가 아무 답도 주지 않으면 15초 뒤 마이크를 끄고 
   await dock(page).getByRole("textbox", { name: "Your request" }).fill("가방");
   await page.keyboard.press("Enter");
   await expect(dock(page).getByText("We didn't hear anything.")).toHaveCount(0);
+  await expect.poll(() => log.starts.length).toBe(1);
+});
+
+test("소리가 들어오지 않으면 지금 마이크 이름과 고치는 법을, 알아듣지 못했으면 다른 말을 보이고, 글로 이어 할 수 있다", async ({ page }) => {
+  await page.clock.install();
+  await memberSession(page);
+  await voice(page);
+  await page.addInitScript(() => Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { enumerateDevices: async () => [{ kind: "audioinput", deviceId: "default", label: "Default - Studio Display Microphone" }] } }));
+  const log = await fakeAi(page, "members", [ok({ text: "찾았습니다." })]);
+  await page.goto(CUSTOMER);
+  await open(page);
+  const alert = dock(page).getByRole("alert"), start = dock(page).getByRole("button", { name: "Start listening" });
+  await start.click();
+  await page.clock.runFor(15_500);
+  await expect(alert).toContainText("We didn't hear anything.");
+  await expect(alert).toContainText("Your microphone is set to “Studio Display Microphone”.");
+  await start.click();
+  await expect(alert).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Win).speechStart());
+  await page.clock.runFor(15_500);
+  await expect(alert).toContainText("couldn't make out the words");
+  await expect(alert).not.toContainText("Studio Display");
+  expect(log.starts).toHaveLength(0);
+  await dock(page).getByRole("textbox", { name: "Your request" }).fill("가방");
+  await page.keyboard.press("Enter");
+  await expect(alert).toHaveCount(0);
   await expect.poll(() => log.starts.length).toBe(1);
 });

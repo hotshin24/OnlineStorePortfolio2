@@ -11,7 +11,7 @@ import { isDone, readAnswer, useAiConversation, type AiContext } from "@/lib/aiR
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
-import { hasLongNumber, isStopWord, listen, micAllowed, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
+import { hasLongNumber, isStopWord, listen, micAllowed, micName, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
 import { TurnState } from "./AiConversation";
 import styles from "./VoiceDock.module.css";
@@ -23,6 +23,7 @@ const ERRORS: Record<VoiceError, string> = {
   denied: "The microphone is blocked. You can allow it in your browser settings, or type below.",
   "no-mic": "We couldn't find a microphone. You can type below.",
   "no-speech": "We didn't hear anything. Try again, or type below.",
+  "not-understood": "We heard you but couldn't make out the words. Try again, or type below.",
   failed: "Voice stopped working. You can type below.",
 };
 type Sku = { skuId: number; styleNo: string; styleNm: string; colorCd: string; colorDisplayNm: string; sizeCd: string; salePriceAmt: number | null; purchasable: boolean; perOrderLimitQty?: number };
@@ -63,7 +64,9 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
   const [error, setError] = useState<string | null>(null);
   const [offer, setOffer] = useState<{ sku: Sku; qty: number } | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const [mic, setMic] = useState<string | null>(null);   // 소리가 들어오지 않았을 때만: 지금 골라진 마이크 이름
   const off = useRef<(() => void) | null>(null);
+  const heard = useRef(false);
   const silence = useRef<ReturnType<typeof setTimeout>>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const goingTo = useRef<string | null>(null);
@@ -220,22 +223,32 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
     latest.current = send;
   });
 
+  /** 소리가 들어오지 않은 것과 알아듣지 못한 것을 구분한다. 앞의 것은 입력 장치가 다른 때가 많아 지금 마이크 이름을 함께 알린다 */
+  function micFailed(e: VoiceError) {
+    const why = e === "no-speech" && heard.current ? "not-understood" : e;
+    setError(ERRORS[why]);
+    if (why === "no-speech") void micName().then((n) => setMic(n ?? ""));
+  }
+
   function startMic() {
     quiet();
+    heard.current = false;
+    setMic(null);
     setError(null);
     setInterim("");
     setListening(true);
     const rest = () => {
       clearTimeout(silence.current);
       // 인식기가 오류도 결과도 주지 않는 때가 실제로 있다(Chrome 159에서 봄). 말없이 꺼지지 않게 알린다
-      silence.current = setTimeout(() => (micOff(), setInterim(""), setError(ERRORS["no-speech"])), SILENCE_MS);
+      silence.current = setTimeout(() => (micOff(), setInterim(""), micFailed("no-speech")), SILENCE_MS);
     };
     rest();
     off.current = listen("ko-KR", {
       onInterim: (t) => (rest(), setInterim(t)),
       // 알아들은 글은 입력칸에 넣고 보낸다. "그만"과 긴 숫자는 여기서 걸러진다
       onFinal: (t) => (setText(t), latest.current(t)),
-      onError: (e) => setError(ERRORS[e]),
+      onSpeech: () => (heard.current = true),
+      onError: micFailed,
       onEnd: () => {
         clearTimeout(silence.current);
         setListening(false);
@@ -312,6 +325,12 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         {error && (
           <p className={form.alert} role="alert">
             {error}
+            {mic !== null && error === ERRORS["no-speech"] && (
+              <>
+                <br />
+                {mic ? `Your microphone is set to “${mic}”. ` : ""}If that isn&apos;t the one you&apos;re speaking into, choose another input in your computer&apos;s sound settings and start again.
+              </>
+            )}
           </p>
         )}
         {offer && (

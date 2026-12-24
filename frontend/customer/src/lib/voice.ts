@@ -5,13 +5,14 @@
 export type VoiceLang = "ko-KR" | "en-US";
 /** download: 언어 자료를 한 번 내려받으면 쓸 수 있음 */
 export type VoiceSupport = "ready" | "download" | "unsupported";
-export type VoiceError = "denied" | "no-speech" | "no-mic" | "failed";
-export type VoiceHandlers = { onInterim: (text: string) => void; onFinal: (text: string) => void; onError: (e: VoiceError) => void; onEnd: () => void };
+/** no-speech: 소리가 들어오지 않음(다른 입력 장치가 골라진 때가 많다). not-understood: 말소리는 들었지만 글이 되지 않음 */
+export type VoiceError = "denied" | "no-speech" | "not-understood" | "no-mic" | "failed";
+export type VoiceHandlers = { onInterim: (text: string) => void; onFinal: (text: string) => void; onError: (e: VoiceError) => void; onEnd: () => void; onSpeech?: () => void };
 
 type Recognition = {
   lang: string; continuous: boolean; interimResults: boolean; maxAlternatives: number; processLocally: boolean;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-  onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null;
+  onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null; onspeechstart: (() => void) | null; onnomatch: (() => void) | null;
   start: () => void; abort: () => void;
 };
 type RecognitionClass = {
@@ -73,6 +74,12 @@ export function listen(lang: VoiceLang, on: VoiceHandlers): () => void {
   r.onerror = (e) => {
     if (live && e.error !== "aborted") on.onError(ERRORS[e.error] ?? "failed");
   };
+  r.onspeechstart = () => {
+    if (live) on.onSpeech?.();
+  };
+  r.onnomatch = () => {
+    if (live) on.onError("not-understood");
+  };
   r.onend = end;
   const off = () => {
     end();
@@ -85,6 +92,17 @@ export function listen(lang: VoiceLang, on: VoiceHandlers): () => void {
     off();
   }
   return off;
+}
+
+/** 지금 쓰는 마이크 이름(예: "MacBook Air Microphone"). 고객이 마이크를 허용한 뒤에만 브라우저가 알려 준다. 화면 안내에만 쓰고 저장하거나 보내지 않는다 */
+export async function micName(): Promise<string | null> {
+  try {
+    const mics = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && d.label);
+    const label = (mics.find((d) => d.deviceId === "default") ?? mics[0])?.label;
+    return label ? label.replace(/^(Default|기본값?)\s*-\s*/i, "").replace(/\s*\((Built-in|내장)\)$/i, "") : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 컴퓨터 안의 목소리로만 읽는다. 맞는 목소리가 없으면 false (화면의 글은 그대로 있음). 읽는 동안 마이크를 켜지 않는 것은 부르는 쪽 몫 */
@@ -109,9 +127,22 @@ export const micAllowed = (path: string) => !NO_MIC.some((p) => path === p || pa
 /** 앱이 바로 알아듣는 말. AI를 부르지 않는다 */
 export const isStopWord = (text: string) => /^(그만|그만해|그만해줘|취소|취소해|취소해줘|멈춰|멈춰줘|stop|cancel|never ?mind)$/i.test(text.replace(/[\s.,!?。]+/g, (m) => (/\s/.test(m) ? " " : "")).trim().replace(/([가-힣]) (?=[가-힣])/g, "$1"));
 
-/** 카드·전화·인증번호처럼 숫자가 길게 이어진 말: 보내지 않고 지운다. 한글로 읽은 숫자("공일공 일이삼사")도 본다 */
+// 카드·전화·계좌번호 같은 긴 숫자: 보내지 않고 지운다. 기준은 서버(backend AiLongNumber)이고 같은 정규식이다. 바꿀 때 두 곳을 함께 고친다
+const SAFE = new RegExp(
+  "\\b20[0-9]{6}-[A-Z0-9]{6}\\b" + // 주문번호
+    "|(?<![0-9-])(?:19|20)[0-9]{2}(?:[-./][0-9]{1,2}[-./][0-9]{1,2}|(?:0[1-9]|1[0-2])(?:0[1-9]|[12][0-9]|3[01]))(?![0-9-])" + // 날짜
+    "|(?:₩|\\bKRW|\\bwon) ?[0-9]{1,10}(?![0-9 -]*[0-9])" +
+    "|(?<![0-9])(?<![0-9][ -])(?:2[0-9]|3[01])[05](?: (?:2[0-9]|3[01])[05])+(?![ -]?[0-9])" + // 신발 사이즈 목록
+    "|(?<![0-9])(?<![0-9][ -])[0-9]{1,10} ?(?:원|won\\b|KRW\\b)",
+  "gi",
+);
+const NINE = /[0-9](?:[ .()-]{0,2}[0-9]){8,}/;
+const SEVEN = /(?<![0-9])(?:[0-9]{3,4}-[0-9]{4}|(?![0-9]*000(?![0-9]))[0-9]{7,8})(?![0-9])/;
+const KO = "공영일이삼사오육륙칠팔구", KO_DIGIT = "001234566789";
+const READ_KO = new RegExp(`[${KO}](?:[ -]?[${KO}]){6,}`);
+const EN = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)";
+const READ_EN = new RegExp(`\\b${EN}(?:[ ,-]{1,2}${EN}){6,}\\b`, "i");
 export function hasLongNumber(text: string): boolean {
-  const t = text.replace(/(영|공|일|이|삼|사|오|육|륙|칠|팔|구)(?=[\s\-.]*(영|공|일|이|삼|사|오|육|륙|칠|팔|구)|\b|$|[\s\-.])/g, "0")
-    .replace(/\b(zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/gi, "0");
-  return /\d(?:[\s\-.]*\d){6,}/.test(t);
+  const s = text.normalize("NFKC").replace(SAFE, "#");
+  return [NINE, SEVEN, READ_KO, READ_EN].some((r) => r.test(s)) || NINE.test(s.replace(new RegExp(`[${KO}]`, "g"), (c) => KO_DIGIT[KO.indexOf(c)]));
 }

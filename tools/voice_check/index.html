@@ -40,6 +40,11 @@ $("get").onclick = async () => {
   try { log("내려받기 " + ((await C.install(O)) ? "끝" : "실패")); } catch (e) { log("내려받기 오류: " + e.message); }
   await check();
 };
+// 지금 골라진 마이크 이름 (허용한 뒤에만 보임). 다른 장치가 골라져 있으면 소리가 들어오지 않는다
+async function mic() {
+  try { const d = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === "audioinput" && x.label);
+    log("지금 마이크: " + (d.length ? (d.find((x) => x.deviceId === "default") ?? d[0]).label : "이름을 알 수 없음") + ". 다르면 맥 시스템 설정 → 사운드 → 입력에서 바꾸세요."); } catch {}
+}
 $("talk").onclick = () => {
   if (rec) return rec.stop();
   t0 = performance.now(); $("log").textContent = ""; $("heard").textContent = ""; $("result").textContent = "";
@@ -53,6 +58,7 @@ $("talk").onclick = () => {
   rec.onend = () => {
     clearTimeout(timer); rec = null; log("끝"); $("talk").textContent = "2. 말하기";
     $("result").textContent = got ? "글이 나왔습니다. 말한 문장과 같은지 보세요." : "실패: " + (WHY[err] ?? (spoke ? "말소리는 감지했지만 글이 나오지 않음." : "말소리를 감지하지 못함. 마이크 입력을 확인하세요."));
+    if (!got && !spoke) mic();
   };
   $("talk").textContent = "멈추기";
   try { rec.start(); } catch (e) { log("시작 오류: " + e.message); rec.onend(); }
