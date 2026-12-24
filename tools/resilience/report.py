@@ -1,13 +1,14 @@
 """시험 결과를 그림이 든 HTML 한 장으로: report.py <작업 폴더> [출력.html]. 잰 값만 그린다. 결과가 없는 칸은 "미검증"으로 둔다.
 함께 쓰는 pictures.json이 발표용 그림의 자료다. 모양은 README의 "그림 자료"를 본다"""
 import glob, html, json, os, statistics, sys, time
+from shop import PUSHED
 HERE = os.path.dirname(os.path.abspath(__file__)); RESULT = os.path.dirname(os.path.dirname(HERE)) + '/docs/아키텍처고도화/시험결과_14번.jsonl'
 NAME = dict(RACE='마지막 재고 1개에 50명', DUPLICATE='같은 요청 20개를 동시에', MODEL_DOWN='모델이 멈춘 동안의 주문', MODEL_ERRORS='모델 오류와 재시도', RESTART='서버를 강제로 끈 뒤의 복구', PG_SILENT='결제사가 답하지 않을 때', DB_CUT='DB 연결이 끊기거나 멈출 때', AI_FLOOD='AI 요청 폭주 중의 주문', OPS_BURDEN='관제 화면을 켠 부담', RESTART_TOOL='도구가 조회하는 중에 강제 종료', METRICS_COST='지표 코드 자체의 부담', DEADLOCK='교착 고치기 전과 후')
 STATUS = dict(PASS='검증 완료', FAIL='기준 미달', UNDECIDED='판정 불가'); NONE = '미검증'; CLASS = {v: k for k, v in STATUS.items()}
 KO = {f'{k}{n}': f'{ko}, 화면 {c}' for k, ko in (('browseP95Pct', '구경 p95 증가 (%)'), ('orderP95Pct', '주문 p95 증가 (%)'), ('perSecPct', '처리량 변화 (%)'), ('dbActive', '쓰는 DB 연결 최대'), ('dbWaiting', '연결을 기다린 요청 최대')) for n, c in (('None', '0개'), ('One', '1개'), ('Many', '5개'))} | {f'{k}{n}': f'{ko}, 화면 {c}' for k, ko in (('perSec', '초당 업무 수'), ('browseP95Ms', '구경 p95 (ms)'), ('orderP95Ms', '주문 p95 (ms)')) for n, c in (('None', '0개'), ('One', '1개'), ('Many', '5개'))} | dict(deadlocksBefore='교착, 고치기 전', deadlocksAfter='교착, 고친 뒤', errors500Before='500 오류, 고치기 전', errors500After='500 오류, 고친 뒤', failed='실패한 업무', opsErrors='관제 요청 오류', buyers='동시 구매자', sold='팔린 수', soldOut='품절 안내', otherErrors='그 밖의 오류', stockNegative='재고 음수', duplicateOrders='중복 주문', duplicatePayments='중복 결제', slowestMs='가장 느린 응답 (ms)', orderSuccessPct='주문 성공률 (%)', p95Ratio='정상일 때의 몇 배 (p95)',
           unclosedRuns='닫히지 않은 AI 실행', doubleCost='비용 이중 정산', brokenRules='어긴 검사 규칙', aiBusyDuringOrders='주문이 끝날 때까지 막혀 있던 AI 실행', kills='강제 종료 횟수', closedWithinMin='AI 실행이 닫힌 시간 (분, 끈 때부터)', openCommitments='잘못 남은 재고 확보', missingReservations='비용이 빠진 실행', modelCalledAgain='다시 켠 뒤 모델을 또 부름',
           together='동시 요청', orders='주문', payments='결제', pgApprovals='결제사 승인', webhooks='웹훅 기록', aiRuns='AI 실행', modelCalls='모델 호출',
-          unresolved='결과를 끝내 모르는 결제', wrongResult='결제사와 다르게 확정된 결제', recoverSec='다시 주문되기까지 (초)', failedDuring='장애 중 실패한 주문', aiWrong='AI 기록이 어긋난 종류', callsInFlight='끈 순간의 모델 호출', toolsInFlight='끈 순간의 도구 조회', toolsLeft='닫히지 않은 도구 조회', p95Pct='늘어난 p95 (%, 가장 나쁜 값)', noisePct='같은 조건끼리의 흔들림 (%)', validRounds='유효한 회 수', comparisons='쓴 비교 수', droppedComparisons='버린 비교 수', load1Max='컴퓨터 부하 최대', aiUnexpected='예상과 다르게 끝난 AI 묶음', aiFinished='주문하는 동안 끝난 AI 실행')
+          unresolved='결과를 끝내 모르는 결제', wrongResult='결제사와 다르게 확정된 결제', recoverSec='다시 주문되기까지 (초)', failedDuring='장애 중 실패한 주문', aiWrong='AI 기록이 어긋난 종류', callsInFlight='끈 순간의 모델 호출', toolsInFlight='끈 순간의 도구 조회', toolsLeft='닫히지 않은 도구 조회', p95Pct='늘어난 p95 (%, 가장 나쁜 값)', noisePct='같은 조건끼리의 흔들림 (%)', validRounds='유효한 회 수', comparisons='쓴 비교 수', droppedComparisons='버린 비교 수', load1Max='컴퓨터 부하 최대', aiUnexpected='예상과 다르게 끝난 AI 묶음', aiFinished='주문하는 동안 끝난 AI 실행', droppedRounds='메모리가 밀려 버린 회', swapOutMb10s='10초에 새로 밀려난 메모리 최대 (MB)')
 BLUE, ORANGE, TEAL = '#2563eb', '#c2410c', '#0f766e'; e = html.escape
 
 
@@ -31,7 +32,7 @@ def raw(w, r):
 
 
 ARM = dict(normal='AI 없음', slow30='모델 30초 지연', silent='모델 무응답')
-def draw_down(v, d): return [(f'{i + 1}회 {j + 1}. {ARM[x["arm"]]}', x['p95'], x['arm']) for i, r in enumerate(d['rounds']) for j, x in enumerate(r)]
+def draw_down(v, d): return [(f'{i + 1}회 {j + 1}. {ARM[x["arm"]]}', x['p95'], x['arm']) for i, r in enumerate(d['rounds']) for j, x in enumerate(r) if x.get('swapOutMb', 0) < PUSHED]      # 버린 구간은 그리지 않는다
 def draw_race(v, d): return [x for i, r in enumerate(d['rounds']) for x in ((f'{i + 1}회 구매 성공', r['sold'], 'sold'), (f'{i + 1}회 품절 안내', r['soldOut'], 'soldOut'))]
 def draw_restart(v, d): return [x for i, r in enumerate(d['rounds']) for x in ((f'{i + 1}회 다시 켜짐', r['upSec'], 'up'), (f'{i + 1}회 AI 실행 닫힘', round(r['closedMin'] * 60, 1), 'closed'))]
 def draw_ops(k): return lambda v, d: [(f'화면 {c}', v[k + n], n.lower()) for n, c in (('None', '0개'), ('One', '1개'), ('Many', '5개')) if k + n in v]
@@ -51,8 +52,8 @@ def pictures(w):
         out.append(dict(id=id_, title=title, unit=unit, status=STATUS[r['result']] if r else NONE, at=r and r['at'], commit=r and r['commit'], runs=r and r['runs'], model=r and r['model'], source=r and r['evidence'], note=note if bars_ or not r else note + '. 원본 파일이 없어 그리지 못함', bars=[dict(name=n, value=v, series=c) for n, v, c in bars_]))
     fs = sorted(glob.glob(w + '/THREADS_*.json')); t = json.load(open(fs[-1], encoding='utf-8')) if fs else None
     for id_, k, ko, u in (('threadsPerSec', 'perSecond', '초당 처리 수', '건'), ('threadsOs', 'peakPlatformThreads', '운영체제 스레드 최대', '개'), ('threadsMemory', 'memoryPeakKb', '메모리 최대', 'MB')):
-        g = {}; [g.setdefault((x['modelMs'], x['together'], x['mode']), []).append(x[k] / (1024 if k == 'memoryPeakKb' else 1)) for x in (t or {}).get('rows', [])]
-        out.append(dict(id=id_, title=f'스레드 방식 비교: {ko}', unit=u, status='측정함' if g else NONE, at=t and t['at'], commit=t and t['commit'], runs=t and t['runs'], model=t and '가짜 모델', source=t and os.path.basename(fs[-1]), note='통과 기준이 없는 비교이고 3회의 중앙값. 지금 서버의 모델 동시 호출은 8개까지라 30, 100은 한도를 올렸을 때의 값',
+        g = {}; [g.setdefault((x['modelMs'], x['together'], x['mode']), []).append(x[k] / (1024 if k == 'memoryPeakKb' else 1)) for x in (t or {}).get('rows', []) if x.get('swapOutMb', 0) < PUSHED]; g = {k: v for k, v in g.items() if len(v) > 1}
+        out.append(dict(id=id_, title=f'스레드 방식 비교: {ko}', unit=u, status='측정함' if g else NONE, at=t and t['at'], commit=t and t['commit'], runs=t and t['runs'], model=t and '가짜 모델', source=t and os.path.basename(fs[-1]), note='통과 기준이 없는 비교이고 3회의 중앙값(메모리가 밀린 회는 빼고, 한 회만 남은 조건은 그리지 않음). 지금 서버의 모델 동시 호출은 8개까지라 30, 100은 한도를 올렸을 때의 값',
                         bars=[dict(name=f'동시 {n}, 대기 {ms / 1000:g}초, {"가상" if m == "virtual" else "플랫폼"}', value=round(statistics.median(v), 1), series=m) for (ms, n, m), v in sorted(g.items())]))
     return out
 
