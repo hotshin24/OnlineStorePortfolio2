@@ -1,0 +1,20 @@
+#!/bin/bash
+# 차례를 잡은 뒤 한 커밋의 확인을 처음부터 끝까지 돌리고 정리한다. 모델은 가짜이고 유료 호출이 없다.
+# 사용: round.sh <커밋> [front]   front를 주면 고객 화면까지(대본 시험, 숨긴 상품). 결과: <VC_DATA>/night/<커밋>/summary.md
+# 끊기면 같은 명령을 다시 한다. 끝날 때 이 시험이 띄운 것만 내린다. 차례표는 건드리지 않는다
+set -uo pipefail; H="$(cd "$(dirname "$0")" && pwd)"; . "$H/env.sh"; C="$(git -C "$H" rev-parse --short=8 "$1")"; F="${2:-}"; N="$VC/night/$C"; mkdir -p "$N"; S="$N/summary.md"; cd "$H"
+[ -d "/Volumes/Extreme SSD/fastcampus" ] || { echo "외장 SSD가 없음"; exit 1; }
+[ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || { echo "디스크 여유가 15GB보다 적음"; exit 1; }
+say() { echo "| $1 | $2 | $3 |" | tee -a "$S"; }
+step() { local n="$1" t0=$SECONDS; shift; "$@" > "$N/$n.log" 2>&1; local r=$?; say "$n" "$([ $r = 0 ] && echo 통과 || echo "틀림($r)")" "$(tail -1 "$N/$n.log" | tr '|' '/' | cut -c1-160), $((SECONDS - t0))초"; return $r; }
+finish() { bash db.sh down >> "$N/down.log" 2>&1; docker ps -a --format '{{.Names}}' | grep -qx shop-vc && say 정리 "안 됨" "shop-vc가 남음" || say 정리 완료 "$(date '+%m-%d %H:%M')"; }
+printf '# %s 확인 (%s, 격리 DB shop-vc, 가짜 모델)\n\n| 확인 | 결과 | 끝줄, 시간 |\n|---|---|---|\n' "$C" "$(date '+%Y-%m-%d %H:%M')" > "$S"
+# 지난 커밋의 복사본과 결과는 지우지 않고 이름을 바꾼다
+O="$(cat "$VC/src/COMMIT" 2>/dev/null || echo 없음)"; T="$(date +%H%M%S)"
+case "$C" in "${O:0:8}") ;; *) [ -d "$VC/src" ] && mv "$VC/src" "$VC/src_${O:0:8}_$T"; [ -d "$VC/out" ] && mv "$VC/out" "$VC/out_${O:0:8}_$T"; mkdir -p "$VC/out";; esac
+trap finish EXIT
+step up bash db.sh up "$C" || exit 1; step envcheck bash db.sh envcheck || exit 1
+step stats_prep node stats_prep.mjs; sleep 6; bash db.sh save > "$N/save.log" 2>&1
+step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
+if [ "$F" = front ]; then step front bash db.sh front && { step hidden node hidden_check.mjs MW26FWKN106 MW26FWKN118; n=$((RANDOM % 50 + 40)); for x in "P1 S13" "P5 S05" "P7 S06"; do set -- $x; step "대본_$2" node customer.mjs "r$n-$1-$2-1" --script "scripts/$2.json"; grep -q PASSED "$N/대본_$2.log" || say "대본_$2 판정" 틀림 "PASSED가 아님"; done; }; fi
+step integrity python3 verify.py all "$N/integrity.json"

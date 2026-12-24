@@ -16,6 +16,7 @@
 `node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `python3 newcheck.py --test` · `python3 contest.py --test` · `bash guard_test.sh`
 
 ## 재개 순서
+0. **한 번에 돌리기**: 차례표를 잡고 `bash round.sh <커밋> front`. 띄우기부터 정리까지 하고 `<VC_DATA>/night/<커밋>/summary.md`에 적는다. 아래는 하나씩 할 때의 순서다.
 1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
 2. `bash db.sh up <커밋>` → 준비가 끝나면 기준 DB가 저장된다. V28 시드가 있으면 AI 예산 정책값을 고객 0, 관리자 0, 시험 2, 전체 2로 넣은 뒤 `bash db.sh save`를 다시 한다.
    - **맨 먼저 `bash db.sh envcheck`**: 켜진 백엔드가 기준 커밋 번호(`SHOP_AI_APPLICATION_VERSION`)를 실제로 받았는지 본다. 다르면 시험하지 않는다. AI 실행을 하나 한 뒤에는 설정 버전 행의 앱 버전도 같은지 본다.
