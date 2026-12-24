@@ -121,3 +121,40 @@ shownPrice	보이는 가격	원
 basePrice	비교 기준가	원
 lowestIn20Days	앞 20일 최저가	원
 ok	기준과 맞음	
+bestNetSales	가장 높은 날의 순매출	원
+channels	채널별	
+previousOrderCnt	앞 기간 주문	건
+orderCntDiff	주문 차이	건
+orderCntDiffRt	주문 변화율	%
+previousCanceled	앞 기간 취소·환불	원
+canceledDiff	취소·환불 차이	원
+canceledQty	취소 수량	개
+canceledAmt	취소 금액	원
+previousSalesAmt	앞 기간 판매 금액	원
+salesAmtDiff	판매 금액 차이	원
+salesAmtDiffRt	판매 금액 변화율	%
+decidedAt	결재 시각	
+withdrawn	철회함	
+state	적용 상태	
+beforeEndAt	바꾸기 전 끝	
+styleMaxDiscountRt	상품의 최대 할인율	%
+styleLimitRt	상품의 할인 한도	%
+otherPlannedCnt	다른 요청의 예약	건
+plannedCnt	예약된 가격	건
+care	세탁 방법	
+notice	상품 고시	
+colors	컬러	
+sizes	사이즈	
+missingCnt	빠진 항목 수	개
+summaryDesc	요약 설명	
+designerNote	디자이너 노트	
+stylingTip	스타일링 팁	
+metaTitle	검색 노출 제목	
+metaDescription	검색 노출 설명	
+partNm	부위 이름	
+piece	구성품	
+item	항목	
+modelInfo	착용 모델	
+deliveryFee	배송비	
+baseFee	기본 배송비	원
+freeFrom	무료배송 기준	원
