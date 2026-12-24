@@ -65,6 +65,7 @@ async function checkout(page: Page, status: () => string, confirm: (n: number, r
   });
   await page.goto(`${CUSTOMER}/checkout`);
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /^Pay now/ }).waitFor();
   for (const c of await page.getByRole("checkbox").all()) await c.check();
   await page.getByRole("button", { name: /^(Pay|Place)/ }).click();
   await page.getByRole("dialog", { name: "Payment" }).getByRole("button", { name: /^Pay/ }).click();
@@ -106,4 +107,37 @@ test("잠금 충돌로 PG를 부르지 못했으면 같은 결제 키로 다시 
   await expect(page.getByText("Your payment was declined.")).toBeVisible();
   expect(n.confirm).toBe(2);
   expect(n.keys[1]).toBe(n.keys[0]);
+});
+
+test("배송할 수 없는 지역: Continue에서 알리고 결제 단계로 가지 않으며, 주소를 바꾸면 이어 간다", async ({ page }) => {
+  await memberSession(page);
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: "2026-12-24T00:00:00Z" }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  const base = { deliveryAddressId: 1, defaultYn: true, aliasNm: "Jeju", recipientNm: "Test", recipientPhone: "01012345678", postalCode: "63122", roadAddr: "Jeju", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  const seoul = { ...base, deliveryAddressId: 2, defaultYn: false, aliasNm: "Seoul", postalCode: "04524", roadAddr: "Seoul" };
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [base, seoul] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, base));
+  await page.route("**/api/members/me/addresses/2", (r) => json(r, seoul));
+  let down = false, orders = 0;
+  await page.route("**/api/members/orders", (r) => (orders++, json(r, {}, 500)));
+  await page.route("**/api/members/orders/quote", (r) => {
+    const zip = r.request().postDataJSON().postalCode;
+    if (zip && down) return json(r, { code: "DELIVERY_AREA_CHECK_UNAVAILABLE" }, 503);
+    return zip === "63122" ? json(r, { code: "DELIVERY_AREA_NOT_SUPPORTED" }, 409) : json(r, { paymentAmt: 199000, productTotalAmt: 199000, deliveryFeeAmt: 0, appliedTermsVer: "2026-12-01", lines: [] });
+  });
+  await page.goto(`${CUSTOMER}/checkout`);
+  await expect(page.getByLabel(/Postal|Postcode|ZIP/i).first()).toHaveValue("63122");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "We can't deliver to this address yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Pay now/ })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Saved addresses" }).click();
+  await page.getByRole("option", { name: /Seoul/ }).click();
+  await expect(page.getByText("We can't deliver to this address yet")).toHaveCount(0);
+  down = true;   // 목록을 읽지 못하면 통과시키지 않음
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "couldn't check" })).toBeVisible();
+  down = false;
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: /^Pay now/ })).toBeVisible();
+  expect(orders).toBe(0);
 });

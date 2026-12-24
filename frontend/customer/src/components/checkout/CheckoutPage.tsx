@@ -35,6 +35,8 @@ type Draft = AddressDraft;
 const EMPTY: Draft = EMPTY_ADDRESS;
 
 const ERROR_TEXT: Record<string, string> = {
+  DELIVERY_AREA_NOT_SUPPORTED: "We can't deliver to this address yet. Please use a different delivery address.",
+  DELIVERY_AREA_CHECK_UNAVAILABLE: "We couldn't check whether we deliver to this address. Please try again in a moment.",
   OUT_OF_STOCK: "Some items just sold out. Please review your bag.",
   PRODUCT_NOT_ORDERABLE: "Some items are no longer available. Please review your bag.",
   PURCHASE_LIMIT_EXCEEDED: "You have reached the purchase limit for an item.",
@@ -63,6 +65,8 @@ export function CheckoutPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>(EMPTY);
   const [touched, setTouched] = useState(false);
+  const [areaError, setAreaError] = useState<string | null>(null);   // 배송할 수 없는 지역 (STB-47 A)
+  const [checking, setChecking] = useState(false);
   const [method, setMethod] = useState("CARD");
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
@@ -149,6 +153,7 @@ export function CheckoutPage() {
   }, [session.status]);
 
   async function pickSaved(v: string) {
+    setAreaError(null);
     if (v === "NEW") {
       setChosen(null);
       setD((x) => ({ ...EMPTY, recipientNm: x.recipientNm }));
@@ -209,6 +214,20 @@ export function CheckoutPage() {
     legalDongCd: /^[0-9]{10}$/.test(d.legalDongCd) ? d.legalDongCd : undefined,
   });
 
+  /** 결제 단계로: 배송할 수 있는 지역인지 먼저 확인한다. 막는 것은 지역 오류뿐이고, 다른 오류는 전처럼 주문할 때 알린다 */
+  async function toPayment() {
+    setAreaError(null);
+    setChecking(true);
+    try {
+      setQ(await fetchQuote(lines, d.postalCode));
+    } catch (e) {
+      if ((e as ApiError).code?.startsWith("DELIVERY_AREA_")) return setAreaError(errorText(e));
+    } finally {
+      setChecking(false);
+    }
+    setStep(2);
+  }
+
   async function payNow() {
     if (!q || busy) return;
     setError(null);
@@ -263,7 +282,7 @@ export function CheckoutPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   setTouched(true);
-                  if (addressOk) setStep(2);
+                  if (addressOk && !checking) void toPayment();
                 }}
               >
                 {book && book.items.length > 0 && (
@@ -282,6 +301,7 @@ export function CheckoutPage() {
                   touched={touched}
                   onChange={(next) => {
                     setD(next);
+                    setAreaError(null);
                     if (chosen != null && JSON.stringify(next) !== JSON.stringify(d)) setChosen(null); // 고친 주소는 새 주소로 본다
                   }}
                 />
@@ -299,8 +319,13 @@ export function CheckoutPage() {
                     )}
                   </div>
                 )}
-                <button type="submit" className={`${styles.btnLine} ${styles.full}`}>
-                  Continue
+                {areaError && (
+                  <p className={form.alert} role="alert">
+                    {areaError}
+                  </p>
+                )}
+                <button type="submit" className={`${styles.btnLine} ${styles.full}`} disabled={checking}>
+                  {checking ? "Checking…" : "Continue"}
                 </button>
               </form>
             ) : (

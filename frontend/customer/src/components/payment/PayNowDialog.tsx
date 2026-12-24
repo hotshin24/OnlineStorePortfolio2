@@ -41,9 +41,11 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
           ? "This order can no longer be paid. The payment deadline may have passed."
           : code === "PAYMENT_IN_PROGRESS"
             ? "A payment for this order is already in progress. Please check again in a moment."
-            : code === LOCK_RETRY
-              ? LOCK_RETRY_TEXT
-              : "We couldn't start the payment. Please try again.",
+            : code === "DELIVERY_AREA_NOT_SUPPORTED"
+              ? "We can't deliver to this order's address yet, so it can't be paid. Please place a new order with a different address."
+              : code === LOCK_RETRY
+                ? LOCK_RETRY_TEXT
+                : "We couldn't start the payment. Please try again.",
       );
     } finally {
       setBusy(false);
