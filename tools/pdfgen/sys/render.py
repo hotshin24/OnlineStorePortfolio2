@@ -103,6 +103,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>로그 4개(데이터 변경, 관리자 작업, 개인정보 접속 기록과 그 상세, 검색어)는 월 <code>RANGE COLUMNS</code> 파티션이라 PK에 파티션 키가 들어가고 FK를 받지도 걸지도 않는다 (MY-7 A, SY-8 A). 나머지는 파티션 없이 행 단위로 지운다.</li>'
          '<li>다른 테이블 행은 테이블 물리명 + 행 ID 값 참조로 가리키고(SY-1 B, 선행 6의 예외), 저장 때 앱 검사 + 매일 검증으로 지킨다.</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('시스템 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

@@ -124,7 +124,7 @@ _KO = {t['t']: t['ko'].split(' (')[0] for t in T}
 PBOX = ('<div class="box"><b>1차 범위 (2026-11-28 사용자 결정)</b><br>'
         '· 코드로 처음 구현할 범위부터 확정한다. 재고 1차 테이블: ' + ', '.join(f'{_KO[x]}' for x in PHASE if PHASE[x] == '1차') + ' (안전 재고 변경 이력과 월 마감은 1차-5 A로 더했다가 2026-11-30 1차-9 B로 2차로 옮김. 1차에는 안전 재고를 새 행 값 그대로 두고 바꾸지 않으며, 업무 일자의 마감 검사도 하지 않는다).<br>'
         '· 1차에 먼저 결정할 순서: 현재고(확정) → ' + ' → '.join(f'{_KO[x]}' + ('(확정)' if x in CONFIRMED_TABLES else '') for x in PHASE_ORDER) + '. 나머지 테이블은 2차(안전 재고 변경 이력, 월 마감, 보류, 스냅샷, 사은품)와 4차(운영자재)다(차수 계획표, 차수-6 A).<br>'
-        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 4차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈, 차수-2 A). 1차에는 WMS가 없어 INV·WMS 대사는 4차다(차수-7 A). 창고·로케이션 마스터(`SCM_WAREHOUSE`, `SCM_WAREHOUSE_LOCATION`)도 1차지만 WMS 도메인 테이블이라 WMS 도메인에서 정의한다(IC-381 A).'
+        '· 1차는 창고 2곳(출고 센터, 보관 센터)과 기초 재고로 시작한다. 입고 예정·재고 예외·대사 실행은 창고 이동(이동 입고 예정, 대사 ⑥, 이동 중 분실)을 위해 1차로 옮겼고 생산 입고는 4차다(1차-2 A·1차-9 B를 IC-363 재확인 A로 바꿈, 차수-2 A). 1차에는 WMS가 없어 INV·WMS 대사는 4차다(차수-7 A). 창고·로케이션 마스터(`SCM_WAREHOUSE`, `SCM_WAREHOUSE_LOCATION`)도 1차지만 창고 도메인 테이블이라 창고 정의서(공급·정산 묶음)에서 정의한다(IC-381 A).'
         ' 고객 취소·반품은 2차(1차-1 A, 1차 청약철회 경로는 주문 OC-370·OC-371)다. 차수 칸은 차수만 적고 괄호 설명은 쓰지 않는다(2026-12-05 사용자 지시). ' + _PP.NOTE_HTML + '. 1차 테이블 안에서 부모가 2차 테이블인 FK 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if 'FK ' in v)) + '개와 그 FK 인덱스 행도 "1차"로 적는다: 컬럼·CHECK·인덱스는 1차에 만들고 FK 제약은 부모를 만드는 차수에 건다(1차-6 A, 차수-8 A, 테이블 머리 "FK 제약만 나중 차수" 줄에 컬럼 이름과 차수).'
         ' 나중 차수 사유만 채우는 컬럼 ' + str(sum(1 for v in PHASE_COL.values() if '차 사용' in v)) + '개도 1차에 만들고 그 기능의 차수(2차 또는 4차)부터 쓰므로 "1차"로 적는다(IC-121 A, 차수-8 A, 테이블 머리 "1차 생성 · 나중 차수 사용" 줄에 차수별 개수). 코드 값 가운데 1차에 일부 경우만 쓰는 값 ' + str(sum(1 for v in CODE_PHASE.values() if v.startswith('1차 ('))) + '개(창고 이동 전환만, 이동 중 분실만 등)도 "1차", 자리만 남긴 값(현재고 재배정)은 "2차", 생산 입고·WMS 작업·리오더 값은 "4차", 재입고 수요 값은 "3차"로 적는다. 오픈 뒤 등록한 SKU는 1차 동안 기초 재고를 행마다 1회 받는다(1차-8 A).<br>'
         '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 차수 표시는 확정이 아니다.' + ('<br>· <b>1차 확정</b> (2026-12-05 사용자 지시 "재고 1차 확정 체크해. 2차인데 체크되어 있는건 빈칸으로.."): 1차 테이블에서 차수가 1차인 행(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차에 만들고 2차부터 쓰는 컬럼·부모가 2차인 FK·1차에 일부 경우만 쓰는 코드 값 포함)을 확정으로 체크했다. 차수가 2차인 행(2차 테이블, 2차 값, 자리만 남긴 값)은 전에 확정한 테이블이어도 비웠다. 테이블 이름은 전에 확정한 이름 중 1차 테이블만 체크하고, 확인 사항은 결정이 끝난 항목만 체크했다(2026-12-20 사용자 지시).' if P1_CONFIRMED else '') + '</div>')
@@ -132,8 +132,8 @@ total = sum(len(full_cols(t)) for t in T)
 totb = sum(len(t["cols"]) for t in T)
 longest = sorted(T, key=lambda t: -len(t['t']))[:2]
 META = '자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-11-28 · 재고 도메인 결정(축 8개 결정 %d개, 테이블 T-1~T-%d, 컬럼 IC-1~IC-%d) 기준' % (NAX, NT, NIC)
-INTRO = (f'<div class="meta">{META} · 물리명 7개는 T-10 A에서 고른 안, 나머지는 후보, 논리명·설명은 제안</div>'
-        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (창고·로케이션 마스터 `SCM_WAREHOUSE`·`SCM_WAREHOUSE_LOCATION`은 IC-381 A로 창고 도메인(공급·정산 `SCM`)에서 정의해 여기에 싣지 않는다. 재고 컬럼은 이 둘에 FK를 건다). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐고, 나머지는 후보다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX)
+INTRO = (f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
+        f'<div class="box">재고 도메인 결정 {len(_DC)}개(축 8개 결정 {NAX}, 테이블 {NT}, 컬럼 {NIC})에서 나온 테이블 {len(T)}개다 (창고·로케이션 마스터 `SCM_WAREHOUSE`·`SCM_WAREHOUSE_LOCATION`은 IC-381 A로 창고 도메인(공급·정산 `SCM`)에서 정의해 여기에 싣지 않는다. 재고 컬럼은 이 둘에 FK를 건다). 물리명 7개(현재고, 수불 원장, 출고용 재고 확보, 입고 예정, 재고 스냅샷, 재고 월 마감, 재고 예외)는 테이블 결정 T-10 A에서 골랐다. 확정한 행은 <b>확정</b> 칸에 표시한다. <b>확정</b> 칸은 컬럼 검토에서 확정할 때 표시한다(지금은 {", ".join(sorted(NAME_CONFIRMED)) or "없음"}). 고칠 논리명이나 설명은 메모 칸에 적는다.</div>' + PBOX)
 body = (f'<h1>재고 도메인 테이블 이름 (검토용){SUF}</h1>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 설명</h2>' + drows + '</table>'
@@ -147,11 +147,13 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>다른 도메인 ID(주문 상품·사은품, 배송 출고·운송장·출고 요청 상품, 클레임, WMS 작업, SCM 발주 라인)는 FK 없이 인덱스만 둔다 (2-4 A). FK는 재고 테이블끼리, 상품 SKU, 창고·로케이션 마스터(창고 도메인 1차 테이블, IC-352 B·IC-381 A), 관리자 `SYS_ADMIN_USER`(IC-513 A)에 건다. 사은품·운영자재 마스터(후보 `SCM_FREEBIE_ITEM`·`SCM_SUPPLY_ITEM`)는 FK 예정이다.</li>'
          '<li>개인정보는 없다. 논리 삭제 테이블도 없다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('재고 도메인 테이블 이름' + SUF, body))
 
 # ---------------- 2. 컬럼 정의서
 NOTE = ('<div class="box"><b>검토 방법</b><br>'
-        '· 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 공통코드 <code>CODE_ID</code>는 아직 매기지 않았다. 테이블 물리명 7개는 T-10 A에서 골랐고, 확정 표시는 컬럼 검토 때 한다.<br>'
+        '· 테이블 이름과 모든 컬럼은 <b>제안</b>이다. 확정한 컬럼은 <b>확정</b> 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 코드 값 행의 메모 칸 숫자는 공통코드 <code>CODE_ID</code>다(<code>공통코드_SYS_CODE_재고도메인.pdf</code>).<br>'
         '· 노란 행: 확인이 필요한 컬럼 (설명에 빨간 표시). 결정 단계에서 정할 사항은 아래 "확인이 필요한 사항"에 있고, 지금까지의 결정은 <code>docs/pdf/결정/재고결정/</code>에 결정 하나당 PDF로 있다.<br>'
         '· 회색 행: 공통 컬럼 (개인정보 보유 4개, 시스템 6개, 논리 삭제 3개). 선행 결정으로 정해져 있다. 재고에는 개인정보 보유·논리 삭제 테이블이 없어 시스템 6개만 붙는다.<br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 파기 대상 개인정보 컬럼은 NULL 허용이고 필수 여부는 애플리케이션이 검증한다 (선행 7).<br>'
@@ -225,8 +227,8 @@ for k, (a, b, c) in enumerate([q for q in CONFIRM if not P1 or PHASE_Q.get(q[0],
     conf += f'<tr class="cf"><td class="n">Q{k}</td><td>{il(_CM.txt(a))}</td><td>{il(_CM.txt(b))}</td><td>{il(c)}</td>{_CM.cell(a, b)}' + phcell(PHASE_Q.get(a, '2차')) + '<td class="memo"></td></tr>'
 conf += '</table>'
 conf += '<h2 class="t">공통코드에 둘 정책값</h2><table><tr><th>No</th><th>항목</th><th>내용</th><th>근거</th></tr>' + ''.join(f'<tr><td class="n">P{k}</td><td>{il(a)}</td><td>{il(b)}</td><td>{il(c)}</td></tr>' for k, (a, b, c) in enumerate(POLICY, 1)) + '</table>'
-body = (f'<h1>재고 도메인 컬럼 정의서 (제안){SUF}</h1>'
-        f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 컬럼은 모두 제안</div>'
+body = (f'<h1>재고 도메인 컬럼 정의서{SUF}</h1>'
+        f'<div class="meta">{META} · 테이블 {len(T)}개 · 컬럼 {tot_b+tot_s}개 (업무 {tot_b} + 공통 {tot_s}) · 테이블 이름과 컬럼 모두 제안</div>'
         + NOTE + PBOX.replace('<div class="box">', '<div class="box">', 1) + toc + conf + secs)
 open(os.path.join(OUT, 'columns.html'), 'w').write(page('재고 도메인 컬럼 정의서' + SUF, '<div class="colspec">' + body + '</div>'))
 print(len(T), tot_b, tot_s, tot_b + tot_s)

@@ -96,6 +96,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>전시 카테고리·편성 페이지·검색 사전은 논리 삭제 마스터, 기획전·콘텐츠·공지는 상태로 끝내고 마지막 게시 버전의 최소 보존 일시가 지나면 자식부터 물리 삭제한다. 편입 규칙·예외·캐시·노출 대상은 부모와 함께 지운다. 파티션은 없다 (MY-7 A, PM-86 A, PM-89 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('전시 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

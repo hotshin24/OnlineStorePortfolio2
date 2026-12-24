@@ -135,6 +135,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>관리 분류(상품 결정 4), 브랜드(20), 시즌(10), 컬러(21), 원단(24)은 스타일이 1:N으로 참조하는 내부 기준 정보라 테이블로 둔다 (컬러·시즌은 컬럼 검토 M-10 A, M-11 A로 유지).</li>'
          '<li><code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>는 상품 결정 36-1에서 회원 도메인에 두기로 했다. 회원 테이블 이름 문서·컬럼정의서·ERD·정책명세에는 보완 지시가 있을 때 반영한다.</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹 안은 중요도 순. 그룹 순서는 스타일·상세 콘텐츠만 중요도 순(8-C A, PC-100 A)이고 나머지는 업무 흐름 순이다(각 테이블 확정 검토 때 재정렬). 그룹 구성은 제안. DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('상품 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서
