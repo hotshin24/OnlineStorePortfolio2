@@ -109,7 +109,7 @@ export const RETURNABLE = ["DELIVERED", "PURCHASE_CONFIRMED"];
 
 export type ReturnInput = { qty: number; normalQty: number; defectiveQty: number; receiptChannelCd: string; receivedAt: string; arrivedDt: string; memo: string; rowVersion: number };
 
-export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number };
+export type ReturnResult = { orderItemStatusCd: string; returnedQty: number; seq: number; refundRequestId: number | null; refundAmt: number | null; waivedDeliveryFeeDeductedAmt: number; deliveryFeeRefundedAmt: number };
 
 export function confirmReturn(orderItemId: number, b: ReturnInput): Promise<ReturnResult> {
   return adminCall(`/api/admin/order-items/${orderItemId}/withdrawal-returns`, { method: "POST", body: JSON.stringify(b) });

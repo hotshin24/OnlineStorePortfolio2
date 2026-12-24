@@ -34,6 +34,8 @@ import java.util.*;
 public class ReturnRequestService {
     public static final int WITHDRAWAL_DAYS = 7;   // 정책값 CLAIM_POLICY.SIMPLE_CHANGE_WITHDRAWAL_DAYS, 주문 철회 반품과 같은 값
     /** 판매자 귀책 사유: 반송비를 우리가 낸다. 나머지는 고객 귀책 (CL-110 A, 공통코드 CLAIM_REASON의 기본 귀책) */
+    /** 표시·광고나 계약과 다른 상품의 청약철회 기간 (전자상거래법 17조 3항) */
+    public static final int SELLER_FAULT_MONTHS = 3;
     private static final Set<String> SELLER_REASONS = Set.of("DEFECTIVE", "WRONG_DELIVERY", "MISREPRESENTATION");
     private static final Set<String> CUSTOMER_REASONS = Set.of("SIMPLE_CHANGE_OF_MIND", "SIZE_TOO_SMALL", "SIZE_TOO_LARGE", "COLOR_DESIGN_DIFFERENT", "OTHER");
     private static final DateTimeFormatter YMD = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -76,6 +78,29 @@ public class ReturnRequestService {
         return create(((Number) o.get("ORDER_ID")).longValue(), mid == null ? null : ((Number) mid).longValue(), adminUserId, lines, reasonDetail, at);
     }
 
+    /** 신청할 수 있는 마지막 날. sellerFault: 관리자가 대신 접수한 판매자 잘못 */
+    public static java.time.LocalDate lastDay(LocalDateTime deliveredAt, boolean sellerFault) {
+        return sellerFault ? deliveredAt.toLocalDate().plusMonths(SELLER_FAULT_MONTHS) : deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS);
+    }
+
+    /** 이번에 도착한 qty 가운데 판매자 잘못으로 신청한 수량. onArrival이 신청을 채우는 순서와 같다 (STB-73) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int sellerFaultQty(long orderItemId, int qty) {
+        int left = qty, seller = 0;
+        for (ClaimRows.Item i : mapper.lockOpenItems(orderItemId)) {
+            int take = Math.min(left, i.requestedQty - i.approvedQty);
+            if (SELLER_REASONS.contains(i.customerReasonCd)) seller += take;
+            left -= take;
+        }
+        return seller;
+    }
+
+    /** 이 주문에서 판매자 잘못으로 돌려받은 수량 합계 (onArrival 뒤에 부르면 이번 수량도 든다) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int sellerFaultReturned(long orderId) {
+        return mapper.sumSellerFaultReturned(orderId);
+    }
+
     private Map<String, Object> lockOrder(String orderNo) {
         Map<String, Object> o = mapper.lockOrder(orderNo);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
@@ -97,8 +122,11 @@ public class ReturnRequestService {
             if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "이 주문의 상품이 아닙니다.");
             if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(t.orderItemStatusCd) || t.deliveredAt == null)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송이 끝난 상품만 반품 신청을 받습니다.");
-            if (at.toLocalDate().isAfter(t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS)))
-                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 " + WITHDRAWAL_DAYS + "일 안에 할 수 있습니다.");
+            // 관리자 대신 접수만, 판매자 잘못이면 3개월까지 (결정 대기 35번 A, 전자상거래법 17조 3항). 고객 화면은 7일 그대로
+            boolean longer = proxyAdmin != null && SELLER_REASONS.contains(l.reasonCd());
+            if (at.toLocalDate().isAfter(lastDay(t.deliveredAt, longer)))
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "반품 신청은 배송 완료(" + t.deliveredAt.toLocalDate() + ")부터 "
+                        + (longer ? SELLER_FAULT_MONTHS + "개월" : WITHDRAWAL_DAYS + "일") + " 안에 할 수 있습니다.");
             boolean restricted = t.consumerWithdrawalRestrictionCd != null && !"NONE".equals(t.consumerWithdrawalRestrictionCd);
             if (restricted && !SELLER_REASONS.contains(l.reasonCd()))
                 throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "불량·오배송·설명과 다른 경우에만 반품할 수 있는 상품입니다.");
@@ -132,7 +160,7 @@ public class ReturnRequestService {
             i.customerReasonCd = l.reasonCd();
             i.reasonDetailDesc = detail;
             i.withdrawalBaseAt = t.deliveredAt;
-            i.requestDeadlineAt = t.deliveredAt.toLocalDate().plusDays(WITHDRAWAL_DAYS + 1L).atStartOfDay();
+            i.requestDeadlineAt = lastDay(t.deliveredAt, proxyAdmin != null && SELLER_REASONS.contains(l.reasonCd())).plusDays(1).atStartOfDay();
             i.withdrawalBasisCd = SELLER_REASONS.contains(l.reasonCd()) ? "MISREPRESENTATION_3M" : "SIMPLE_CHANGE_7D";
             i.taxationTypeCd = t.taxationTypeCd;
             mapper.insertItem(i);
