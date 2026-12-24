@@ -34,9 +34,49 @@ td.k { width: 18px; text-align: center; }
 .note { font-size: 7.8pt; color: #444; margin-top: 6px; }
 .pg { break-before: page; }
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.nw { display:flex; gap:12px; align-items:flex-start; } .nw>.scr { width:40%; border:2px solid #333; border-radius:6px; font-size:8pt; break-inside:avoid; } .nw>.mp { width:60%; }
+.nw .hd { background:#222; color:#fff; padding:5px 10px; } .nw .bd { padding:7px; } .nw .bx { border:1px solid #d5d9df; border-radius:4px; padding:5px 7px; margin-bottom:5px; } .nw .bx b.t { display:block; margin-bottom:2px; }
+.nw .rw { display:flex; justify-content:space-between; gap:8px; margin:2px 0; } .nw .f { border:1px solid #ced4da; border-radius:3px; padding:1px 5px; margin:2px 0; background:#fafafa; color:#555; } .nw .bn { background:#1f4e79; color:#fff; text-align:center; padding:5px; border-radius:4px; margin:4px 0; } .nw .bl { border:1px solid #333; text-align:center; padding:4px; border-radius:4px; margin:4px 0; } .nw .mu { color:#777; font-size:7.6pt; } .nw .wr { color:#c92a2a; font-size:7.8pt; }
+.nw table { table-layout:fixed; } .nw td { overflow-wrap:anywhere; word-break:break-all; }
 </style></head><body>
-<h1>주문서 화면 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 (2026-12-13 보완) · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원 주문 기준 (비회원은 표 아래 참고)</div>
+<h1>주문서 화면 ① 지금 화면 (1차) · 화면 요소별 값의 출처</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 · 2026-12-24 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 구현을 옮긴 설명용, 이름과 금액은 예시 · 고객 화면 글자는 영문(구현 IM-345 B) · <span class="b2">2차</span> = 2차 테이블·기능 · 주문 OC-366~OC-369·OC-357, 구현 IM-490~IM-494·IM-955~IM-956·IM-993 기준</div>
+<div class="nw"><div class="scr"><div class="hd">MONOWAVE · Your bag &gt; <b>Checkout</b> &gt; Order complete</div><div class="bd">
+<div class="bx"><b class="t">Delivery address <span class="mu">Step 1/2</span></b>
+<div class="f"><span class="n">1</span>Saved addresses: Home (Default) · 테헤란로 000 ▾</div>
+<div class="f"><span class="n">2</span>Recipient* · Phone number*</div><div class="f"><span class="n">3</span>06236 · 서울 강남구 테헤란로 000 (Zip code*, Street address*)</div><div class="f">Apt, suite or floor*</div>
+<div class="f"><span class="n">4</span>At the door ▾ · Door code ▾ ****</div><div class="f">Delivery request</div>
+<div>☐ <span class="n">5</span>Save to address book</div><div class="wr"><span class="n">6</span>(배송할 수 없는 지역이면 여기서 멈춤)</div><div class="bl">Continue</div></div>
+<div class="bx"><b class="t">Payment method <span class="mu">Step 2/2</span></b>
+<div><span class="n">7</span>◉ Credit or debit card ○ Naver Pay ○ Kakao Pay ○ Toss Pay ○ PAYCO ○ Samsung Pay ○ Apple Pay</div>
+<div style="margin-top:3px">☑ <span class="n">8</span>(Required) I have checked the items, prices, delivery fee, delivery date and cancellation terms …</div><div>☑ (Required) I agree to the Terms of Service (version 2026-12-01). View</div>
+<div class="mu">We share your name, phone number and address with our delivery company …</div><div class="bn"><span class="n">9</span>Pay now · ₩250,260</div></div>
+<div class="bx"><b class="t"><span class="n">10</span>My bag <span class="mu" style="float:right">Modify bag</span></b>
+<div class="rw"><span>Wool Blend Single Jacket<br><span class="mu">Charcoal · Size M · Quantity: 1</span></span><span>₩159,000</span></div><div class="rw"><span>Wide Slacks<br><span class="mu">Charcoal · Size 30 · Quantity: 1</span></span><span>₩99,000</span></div>
+<hr><div class="rw"><span>Subtotal</span><span>₩258,000</span></div><div class="rw"><span><span class="n">11</span>Member discount</span><span>−₩7,740</span></div><div class="rw"><span><span class="n">12</span>Shipping</span><span>Free</span></div><div class="rw"><b>Total</b><b>₩250,260</b></div>
+<div class="mu"><span class="n">13</span>You will earn ₩7,506 in points after purchase confirmation.</div></div>
+</div></div>
+<div class="mp"><table><colgroup><col style="width:4%"><col style="width:15%"><col style="width:62%"><col style="width:19%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>값의 출처와 하는 일</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>저장된 배송지</td><td>회원 주소록 <code>MBR_DELIVERY_ADDRESS</code>(20개까지). 기본 배송지가 있으면 처음부터 채워져 있고, 다른 것을 고르면 칸이 바뀜. 칸을 고치면 새 주소로 봄. 주문에는 주소록을 가리키지 않고 그때의 값을 복사하므로, 나중에 주소록을 고쳐도 지난 주문은 그대로</td><td>회원 C-311, 구현 IM-956 A</td></tr>
+<tr><td class="k">2</td><td>받는 사람</td><td><code>ORD_ORDER_DETAIL</code> <code>RECIPIENT_NM</code>, <code>RECIPIENT_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>. 저장된 배송지가 없으면 이름만 회원 이름으로 채움</td><td>5-5 A, 구현 IM-494 A</td></tr>
+<tr><td class="k">3</td><td>우편번호와 주소</td><td>카카오(다음) 우편번호 찾기로만 채움. 손으로 적지 않는 까닭은 법정동 코드 <code>LEGAL_DONG_CD</code>를 함께 받아 지역을 판단해야 해서. <code>POSTAL_CODE_VAL</code>, <code>ROAD_ADDR</code>, <code>LOT_NUMBER_ADDR</code>, 상세 주소는 암호문 <code>DETAIL_ADDRESS_ENC</code></td><td>OC-101, 구현 IM-491 A</td></tr>
+<tr><td class="k">4</td><td>수령 장소·공동현관</td><td><code>DELIVERY_PLACE_CD</code>, <code>ENTRANCE_ACCESS_METHOD_CD</code>. 비밀번호나 기타일 때만 내용을 받아 <code>ENTRANCE_ACCESS_ENC</code>에. 주문이 끝나면 이 값과 배송 요청은 지움</td><td>5-6 A, 5-8 B</td></tr>
+<tr><td class="k">5</td><td>주소록에 저장</td><td>새 주소일 때만 보임. 주문이 만들어질 때 함께 저장하고, 기본으로 정할 수도 있음. 주소록이 가득 차면 누를 수 없음</td><td>구현 IM-956 A</td></tr>
+<tr><td class="k">6</td><td>배송할 수 없는 지역</td><td>Continue를 누르면 우편번호로 견적 API를 불러 확인함. 제주·도서산간이면 결제 단계로 가지 않고 까닭을 알림. 결제 단추까지 간 뒤에 막으면 고객이 처음부터 다시 해야 하기 때문. 추가 배송비를 받고 보내는 것은 <span class="b2">2차</span></td><td>1차-9 B, 구현 IM-993</td></tr>
+<tr><td class="k">7</td><td>결제 수단</td><td>카드와 간편결제 6개. 가상계좌, 계좌이체, 휴대폰, 저장 카드는 <span class="b2">2차</span></td><td>구현 IM-55 A, 결제 PYC-228 A</td></tr>
+<tr><td class="k">8</td><td>확인·동의</td><td>둘 다 체크해야 주문을 만듦. <code>ORDER_CONTENT_VERIFIED_AT</code>, <code>APPLIED_TERMS_VER</code>. 약관 버전은 서버가 견적에 담아 준 값. 택배사에 맡기는 것은 동의가 아니라 알림</td><td>3-7 A, 구현 IM-490 A</td></tr>
+<tr><td class="k">9</td><td>결제하기</td><td>누르면 ① 주문 생성 ② 결제 시작 ③ 결제 창. 주문 생성은 화면이 준 금액을 믿지 않고 서버가 다시 계산해, 다르면 409와 함께 새 금액을 보임. 같은 내용으로 다시 누르면 요청 키가 같아 주문이 하나만 생김. 결제가 안 되면 같은 주문에 결제만 다시 시작함. 총금액을 단추에도 적음</td><td>3-1 A, OC-357 A, 구현 IM-50 A·IM-51 A</td></tr>
+<tr><td class="k">10</td><td>주문할 상품</td><td>장바구니에서 살 수 있는 줄만. 이 시점까지는 재고를 잡지 않고, 주문이 만들어지는 트랜잭션에서 재고를 예약함. 금액은 <code>POST /api/members/orders/quote</code>(저장도 예약도 하지 않는 미리 계산)</td><td>OC-369 A, 구현 IM-490 A</td></tr>
+<tr><td class="k">11</td><td>등급 할인</td><td>회원 등급의 할인율로 상품마다 버림. 1차에 있는 할인은 이것 하나. 쿠폰, 적립금 사용, 예치금은 <span class="b2">2차</span>라 칸이 없음. 예시는 3%</td><td>구현 IM-45 A</td></tr>
+<tr><td class="k">12</td><td>배송비</td><td>50,000원 이상이거나 등급 혜택이 무료배송이면 Free. 아니면 3,000원</td><td>구현 IM-48 A</td></tr>
+<tr><td class="k">13</td><td>적립 예정</td><td><code>EXPECTED_POINT_EARN_AMT</code> 합. 적립금 원장이 <span class="b2">2차</span>라 1차에는 계산한 값만 주문에 남고 실제로 쌓이지 않음. 0이면 이 줄이 없음</td><td>6-8 A, 1차-4 A</td></tr>
+</table>
+<div class="note"><b>로그인하지 않았으면</b> 주문서 대신 로그인 팝업이 열리고, 끝나면 이 쪽으로 돌아옵니다. 살 수 있는 상품이 없으면 "There is nothing to check out."과 장바구니로 가는 단추만 보입니다.</div><div class="note"><b>주문을 막는 경우 (서버):</b> 만 19세 미만, 1회·하루·누적 구매 한도, 구매 대상이 아닌 상품, 재고 부족, 최소 결제 금액(1,000원) 미만, 배송할 수 없는 지역. 화면은 서버가 준 까닭을 단추 위에 보입니다.</div><div class="note"><b>주문 완료 쪽:</b> 결제가 승인되면 "Thank you!"와 주문번호, 상품, 배송지, 금액, [Order details]·[Continue shopping]을 보이고 장바구니에서 주문한 줄을 뺍니다. 결과를 아직 모르는 경우는 결제 화면 ①에 있습니다.</div>
+</div></div>
+<div class="pg"></div>
+<h1>주문서 화면 ② 전체 설계 (와이어프레임) · 화면 요소별 저장 컬럼</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-25 (2026-12-13 보완) · 주문 도메인 컬럼 정의서(제안) 기준 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> = 2차 테이블·기능 · 회원 주문 기준 (비회원은 표 아래 참고) · 2차까지 모두 연 모습이고, 지금 화면은 앞 쪽 ①</div>
 <div class="wrap">
 <div class="screen">
  <div class="bar"><span>OUR BRAND</span><span class="steps">장바구니 &gt; <b>주문서</b> &gt; 주문 완료</span></div>
@@ -129,7 +169,7 @@ td.k { width: 18px; text-align: center; }
 <tr><td class="k">9</td><td>선물하기</td><td><code>GIFT_ORDER_YN</code>, <code>GIFT_RECIPIENT_NM</code>, <code>GIFT_RECIPIENT_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>, <code>GIFT_MESSAGE_CN</code>(200자). 켜면 8의 주소는 비움. 받는 사람 링크(<code>GIFT_ACCEPT_TOKEN_HASH</code>)와 입력 기한(<code>GIFT_ADDRESS_INPUT_DUE_AT</code> = 결제 완료 + 정책값 일수)은 결제 완료 뒤에 정함. 받는 사람 화면은 아래 참고 [차수: 주문 테이블 컬럼이라 1차에 만들고, 선물 기능을 1차에 열지는 확정 검토 때 정함]</td><td>4-6 B, OC-110, OC-113, OC-115</td></tr>
 <tr><td class="k">10</td><td>도서산간 판단</td><td><code>LEGAL_DONG_CD</code>, <code>REMOTE_AREA_CD</code>. <code>SIDO_CD</code>·<code>SIGUNGU_CD</code>는 법정동 코드에서 계산하는 생성 컬럼 <span class="p1n">1차:</span> 도서산간 주소면 주문을 막고, 추가 배송비(<code>REMOTE_AREA_DELIVERY_FEE_AMT</code>)는 2차 (1차-9 B).</td><td>5-7 A, OC-102</td></tr>
 <tr><td class="k">11</td><td>수령 장소·공동현관·요청 사항</td><td><code>DELIVERY_PLACE_CD</code>, 출입 방법 <code>ENTRANCE_ACCESS_METHOD_CD</code>(비밀번호·경비실 호출·자유 출입·기타), 비밀번호·기타일 때만 <code>ENTRANCE_ACCESS_ENC</code>, <code>DELIVERY_REQUEST_ENC</code></td><td>5-6 A, 5-8 B, OC-100</td></tr>
-<tr><td class="k">12</td><td>쿠폰·프로모션·등급·적립금·예치금<span class="b2">2차</span></td><td>상품마다 주문 상품 상세 <code>ORD_ORDER_ITEM_DETAIL</code>의 출처별 컬럼(상품 쿠폰·장바구니 쿠폰·프로모션·결제 수단 행사·등급·임직원 할인 6개와 구매 적립금·기타 적립금·예치금 사용액 3개), 주문 합계 <code>COUPON_DISCOUNT_AMT</code> 등. 임직원이면 <code>ITEM_EMPLOYEE_DISCOUNT_AMT</code>와 주문 상품 <code>EMPLOYEE_PURCHASE_MARKET_PRICE_AMT</code>. 할인 적용과 적립금·예치금 원장이 2차라 1차에는 0원 (1차-4 A).</td><td>6-4 A, OC-18 A, OC-26 A, 6-9 A, OC-152 A</td></tr>
+<tr><td class="k">12</td><td>쿠폰·프로모션·등급·적립금·예치금<span class="b2">2차</span></td><td>상품마다 주문 상품 상세 <code>ORD_ORDER_ITEM_DETAIL</code>의 출처별 컬럼(상품 쿠폰·장바구니 쿠폰·프로모션·결제 수단 행사·등급·임직원 할인 6개와 구매 적립금·기타 적립금·예치금 사용액 3개), 주문 합계 <code>COUPON_DISCOUNT_AMT</code> 등. 임직원이면 <code>ITEM_EMPLOYEE_DISCOUNT_AMT</code>와 주문 상품 <code>EMPLOYEE_PURCHASE_MARKET_PRICE_AMT</code>. 쿠폰·프로모션·적립금·예치금은 2차라 1차에는 0원이고(1차-4 A), 등급 할인은 1차부터 적용함(구현 IM-45 A).</td><td>6-4 A, OC-18 A, OC-26 A, 6-9 A, OC-152 A</td></tr>
 <tr><td class="k">13</td><td>결제 수단·기한</td><td>결제 수단은 결제 도메인. 주문에는 <code>PAYMENT_DUE_AT</code> = 주문 일시 + 수단별 기한(카드 30분)</td><td>1-2 A, 3-4 A, 공통 CM-41 A</td></tr>
 <tr><td class="k">14</td><td>결제대금예치 선택</td><td>결제 도메인</td><td>1-9 A</td></tr>
 <tr><td class="k">15</td><td>현금영수증·세금계산서</td><td>현금영수증은 결제 도메인. 세금계산서 요청은 <code>TAX_INVOICE_REQUESTED_YN</code>·<code>_AT</code> [차수: 세금계산서 테이블 <code>PAY_TAX_INVOICE</code>는 2차, 요청 컬럼을 1차에 쓸지는 확정 검토 때]</td><td>OC-25 B</td></tr>
