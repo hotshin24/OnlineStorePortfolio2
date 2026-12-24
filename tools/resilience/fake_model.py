@@ -3,7 +3,7 @@
 사용: fake_llm.py [포트=8497]. 설정 POST /_config, 집계 GET /_stats, 초기화 POST /_reset
 설정: ttft_ms(첫 글자까지 중앙값), sigma(로그정규 퍼짐), tok_per_s, calls(도구를 부르는 횟수 + 마지막 답), tools(한 번에 부를 도구 수), out(출력 토큰), cache_read·cache_5m·cache_1h(입력 가운데 비율 0~1), seed, drip_s(답 본문을 이 시간에 걸쳐 조금씩 보냄),
       fault: {"429":p, "529":p, "500":p, "hang":p, "drop":p, "spend":p} (p=확률). 같은 seed면 같은 순서로 같은 결과"""
-import sys, json, time, math, random, threading
+import sys, json, time, uuid, math, random, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 ANSWER = json.dumps(dict(text='가짜 모델의 답입니다.', tables=[], links=[], checkPoints=[], drafts=[], products=[], sources=[]), ensure_ascii=False)   # AiAnswerReader가 받는 모양
 BASE = dict(ttft_ms=800, sigma=.35, tok_per_s=80, calls=3, tools=1, out=300, cache_read=0, cache_5m=0, cache_1h=0, seed=1, hang_s=120, drip_s=0, fault={}); CFG = dict(BASE); LK = threading.Lock(); ST = {}
@@ -28,7 +28,7 @@ class H(BaseHTTPRequestHandler):
     def fault(s, k):
         with LK: ST['faults'][k] = ST['faults'].get(k, 0) + 1
     def answer(s, b, n, c):
-        r = random.Random(f"{c['seed']}:{n}"); x = r.random(); acc = 0; rid = {'request-id': f'req_fake_{n}'}
+        r = random.Random(f"{c['seed']}:{n}"); x = r.random(); acc = 0; rid = {'request-id': f'req_fake_{uuid.uuid4().hex}'}
         for k, p in c['fault'].items():
             acc += p
             if x < acc:
@@ -44,7 +44,7 @@ class H(BaseHTTPRequestHandler):
         with LK: ST['out_tokens'] += c['out']; ST['in_tokens'] += inp
         blocks = [dict(type='text', text=ANSWER)] if last else [dict(type='tool_use', id=f'toolu_{n}_{i}', name=b['tools'][i % len(b['tools'])]['name'], input={}) for i in range(c['tools'])]
         stop = 'end_turn' if last else 'tool_use'; time.sleep(c['ttft_ms'] * math.exp(r.gauss(0, c['sigma'])) / 1000); gen = c['out'] / c['tok_per_s']
-        msg = dict(id=f'msg_fake_{n}', type='message', role='assistant', model=b.get('model'), content=blocks, stop_reason=stop, stop_sequence=None, usage=usage)
+        msg = dict(id=f'msg_fake_{uuid.uuid4().hex}', type='message', role='assistant', model=b.get('model'), content=blocks, stop_reason=stop, stop_sequence=None, usage=usage)
         if not b.get('stream') and c['drip_s']:
             d = json.dumps(msg).encode(); s.send_response(200); s.send_header('Content-Type', 'application/json'); s.send_header('Content-Length', str(len(d))); s.end_headers()
             for z in range(20): s.wfile.write(d[len(d) * z // 20:len(d) * (z + 1) // 20]); s.wfile.flush(); time.sleep(c['drip_s'] / 20)
