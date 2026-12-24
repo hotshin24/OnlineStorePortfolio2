@@ -90,6 +90,10 @@
   composes: table from "../ui/Table.module.css";
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-block;
   margin-bottom: var(--sp10);

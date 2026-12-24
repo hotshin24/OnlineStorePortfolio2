@@ -53,6 +53,31 @@ test("답 표의 시각은 분까지 한 모양, 참·거짓은 예·아니오, 
   await expect(page.getByRole("table", { name: "제목 있음" })).toBeVisible();
 });
 
+test("답 표: 금액에만 쉼표를 넣고 번호는 그대로, 날짜와 숫자는 좁은 화면에서도 한 줄이다", async ({ page }) => {
+  await adminSession(page, []);
+  await fakeAi(page, "admin", [ok({ text: "표", tables: [{ columns: ["일자", "순매출", "취소·환불", "실행 번호", "상품명"], rows: [["2026-12-17", "3003200", "-1568600", "12345", "Curved Hem Cropped Biker Jacket"]] }] })]);
+  await open(page);
+  await ask(page);
+  const cells = page.getByRole("table", { name: "답의 표 1" }).locator("tbody td");
+  await expect(cells).toHaveText(["2026-12-17", "3,003,200", "-1,568,600", "12345", "Curved Hem Cropped Biker Jacket"]);
+  for (const i of [0, 1, 2, 3]) expect(await cells.nth(i).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; })).toBe(1);
+});
+
+test("서버가 잠시 답하지 않으면 그렇다고 알리고, 돌아오면 저절로 이어진다. 로그인이 풀린 것과 구분한다", async ({ page }) => {
+  await adminSession(page, []);
+  let down = true;
+  await page.route("**/api/admin/me", (r) => (down ? r.fulfill({ status: 502, body: "" }) : r.fallback()));
+  await page.goto(ADMIN);
+  await expect(page.getByRole("heading", { name: "서버가 답하지 않습니다" })).toBeVisible();
+  await page.getByRole("button", { name: "다시 시도" }).click();
+  await expect(page.getByRole("heading", { name: "서버가 답하지 않습니다" })).toBeVisible();
+  down = false;
+  await expect(page.getByRole("heading", { name: /안녕하세요/ })).toBeVisible({ timeout: 12_000 });
+  await page.route("**/api/admin/me", (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"code":"UNAUTHORIZED"}' }));
+  await page.goto(ADMIN);
+  await expect(page).toHaveURL(/\/login/);
+});
+
 test("키보드: Enter로 보내고 두 번 눌러도 한 번만 접수, Esc로 닫으면 단추로 초점", async ({ page }) => {
   await adminSession(page, []);
   const log = await fakeAi(page, "admin", [running]);

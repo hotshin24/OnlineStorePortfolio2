@@ -209,13 +209,15 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
 export function HomeTab({ me, statCards }: { me: Me; statCards: React.ReactNode }) {
   const todo = useQuery({ queryKey: ["homeTodo"], queryFn: fetchTodo, staleTime: 60_000 });
   return (
-    <div className={h.grid}>
-      <div className={h.main}>
-        {statCards}
-        <TodoPanel />
-        <FlowPanel me={me} />
+    <div className={h.fit}>
+      <div className={h.grid}>
+        <div className={h.main}>
+          {statCards}
+          <TodoPanel />
+          <FlowPanel me={me} />
+        </div>
+        <SidePanel me={me} roleNms={todo.data?.roleNms} />
       </div>
-      <SidePanel me={me} roleNms={todo.data?.roleNms} />
     </div>
   );
 }
