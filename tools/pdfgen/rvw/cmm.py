@@ -79,7 +79,7 @@ FIXED = {'REVIEW_SIZE_FEEDBACK': (1721, 103362, ['SMALL', 'TRUE_TO_SIZE', 'LARGE
  'REVIEW_OBJECTION_RESULT': (1724, 103379, ['ACCEPTED', 'REJECTED']), 'REVIEW_COMPENSATION_TYPE': (1726, 103383, ['NONE', 'POINT', 'EXPERIENCE_GROUP', 'EMPLOYEE', 'OTHER']),
  'REVIEW_MEDIA_KIND': (1727, 103388, ['IMAGE', 'VIDEO']), 'REVIEW_MEDIA_DISPLAY_STATUS': (1728, 103390, ['PUBLISHED', 'HIDDEN']), 'REVIEW_REPORT_RESULT': (1729, 103392, ['PENDING', 'ACCEPTED', 'DISMISSED']),
  'REVIEW_DETAIL_RATING_ITEM': (1730, 103395, ['THICKNESS', 'STRETCH', 'SHEERNESS', 'WEIGHT_FEEL']),
- 'REVIEW_POLICY': (1731, 103399, ['REVIEW_WRITE_PERIOD', 'REVIEW_MIN_BODY_LENGTH', 'REVIEW_MEDIA_MAX_CNT', 'REVIEW_VIDEO_MAX_CNT', 'REVIEW_REPORT_HIDE_CNT', 'REVIEW_AGGREGATE_INTERVAL', 'REVIEW_DELETED_MEDIA_RETENTION', 'REVIEW_TEMP_MEASURE_PERIOD', 'REVIEW_TEMP_MEASURE_ALERT_DAYS', 'REVIEW_HIDDEN_MEDIA_RETENTION'])}
+ 'REVIEW_POLICY': (1731, 103399, ['REVIEW_WRITE_PERIOD', 'REVIEW_MIN_BODY_LENGTH', 'REVIEW_MEDIA_MAX_CNT', 'REVIEW_VIDEO_MAX_CNT', 'REVIEW_REPORT_HIDE_CNT', 'REVIEW_AGGREGATE_INTERVAL', 'REVIEW_DELETED_CONTENT_RETENTION', 'REVIEW_TEMP_MEASURE_PERIOD', 'REVIEW_TEMP_MEASURE_ALERT_DAYS', 'REVIEW_HIDDEN_MEDIA_RETENTION'])}
 GID, CODEID = {k: v[0] for k, v in FIXED.items()}, {(k, x): v[1] + i for k, v in FIXED.items() for i, x in enumerate(v[2])}
 _now = {(x[0], v[0]) for x in G for v in x[7]} | {('REVIEW_POLICY', r[0]) for r in POLICY}
 assert set(CODEID) <= _now, set(CODEID) - _now
@@ -169,7 +169,7 @@ body += (f'<h3>CODE_GROUP_ID {PGID} · REVIEW_POLICY — 리뷰 정책 기준값
          + th('CODE_DESC','설명 (근거)') + th('SORT_SN','정렬') + '<th>확정</th><th>메모</th></tr>')
 for n, (k, rko, ren, v, u, basis, desc) in enumerate(POLICY, 1):
     body += (f'<tr><td class="n">{CODEID[("REVIEW_POLICY", k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il("[미정]" if v == "" else v)}</td>'
-             f'<td class="n">{pn(u)}</td><td class="n">{"DECIMAL" if u == "PERCENT" else "INTEGER"}</td><td>{il(desc.replace(" [미정]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
+             f'<td class="n">{pn(u)}</td><td class="n">{"YN" if k.endswith("_YN") else "INTEGER"}</td><td>{il(desc.replace(" [미정]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
 body += '</table>'
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 리뷰 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}
