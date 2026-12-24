@@ -1,6 +1,7 @@
 package com.shop.ai.model;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
@@ -29,8 +30,26 @@ public record AiImage(byte[] jpeg, int width, int height) {
     private static final int MAX_SIDE = 8_000, MAX_PIXELS = 40_000_000, SIDE = 1_024;
     private static final Set<String> FORMATS = Set.of("jpeg", "png", "gif");
 
-    /** 형식은 이름이 아니라 내용으로 본다. 쓸 수 없는 사진이면 IllegalArgumentException */
+    /** 한 서버에서 함께 푸는 사진 수. 큰 사진은 푸는 동안 메모리를 많이 쓴다 */
+    private static final java.util.concurrent.Semaphore DECODING = new java.util.concurrent.Semaphore(2);
+
+    /** 자리가 없으면 잠깐 기다리고, 그래도 없으면 거절한다 */
     public static AiImage of(String base64) {
+        try {
+            if (!DECODING.tryAcquire(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IllegalArgumentException("지금은 사진을 받을 수 없습니다");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalArgumentException("지금은 사진을 받을 수 없습니다");
+        }
+        try {
+            return read(base64);
+        } finally {
+            DECODING.release();
+        }
+    }
+
+    /** 형식은 이름이 아니라 내용으로 본다. 쓸 수 없는 사진이면 IllegalArgumentException */
+    private static AiImage read(String base64) {
         if (base64.length() > MAX_BYTES / 3 * 4 + 4) throw new IllegalArgumentException("사진이 너무 큽니다");
         byte[] file;
         try {
@@ -49,7 +68,10 @@ public record AiImage(byte[] jpeg, int width, int height) {
                 r.setInput(in, true, true);
                 int w = r.getWidth(0), h = r.getHeight(0);
                 if (w < 1 || h < 1 || w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) throw new Refused("사진의 가로·세로가 너무 큽니다");
-                return draw(r.read(0), format.equals("jpeg") ? orientation(file) : 1);
+                ImageReadParam p = r.getDefaultReadParam();
+                int skip = Math.max(1, Math.max(w, h) / (SIDE * 2));   // 보낼 크기의 두 배까지는 건너뛰며 푼다
+                p.setSourceSubsampling(skip, skip, 0, 0);
+                return draw(r.read(0, p), w, h, format.equals("jpeg") ? orientation(file) : 1);
             } finally {
                 r.dispose();
             }
@@ -64,9 +86,9 @@ public record AiImage(byte[] jpeg, int width, int height) {
         Refused(String message) { super(message, null, false, false); }
     }
 
-    private static AiImage draw(BufferedImage from, int turn) throws IOException {
-        double k = Math.min(1, (double) SIDE / Math.max(from.getWidth(), from.getHeight()));
-        int w = Math.max(1, (int) Math.round(from.getWidth() * k)), h = Math.max(1, (int) Math.round(from.getHeight() * k));
+    private static AiImage draw(BufferedImage from, int width, int height, int turn) throws IOException {
+        double k = Math.min(1, (double) SIDE / Math.max(width, height));
+        int w = Math.max(1, (int) Math.round(width * k)), h = Math.max(1, (int) Math.round(height * k));
         BufferedImage to = new BufferedImage(turn > 4 ? h : w, turn > 4 ? w : h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = to.createGraphics();
         g.setColor(Color.WHITE);   // 투명한 곳
