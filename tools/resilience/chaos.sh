@@ -51,9 +51,11 @@ case "${1:-}" in
     classpath; rm -f "$W"/pg.db*; start; python3 -B "$HERE/scenarios.py" prepare "$W"; stop; save; start; echo "준비 끝. 다음: chaos.sh run RACE" ;;
   run) turn; shift; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"
     for s in "$@"; do restore; start; python3 -B "$HERE/scenarios.py" "$s" "$W" || echo "★ $s: 기준에 못 미침 또는 중단 (기록은 남김)"; done; python3 -B "$HERE/report.py" "$W" ;;
+  demo) turn; [ -s "$W/base.sql.gz" ] || die "먼저 chaos.sh up"; restore; start; CHAOS_DEMO=1 python3 -B "$HERE/scenarios.py" "${2:-RACE}" "$W" ;;
+  model) case "${2:-}" in normal) c='{"ttft_ms":800,"calls":1}' ;; slow) c='{"ttft_ms":30000,"sigma":0,"calls":1}' ;; silent) c='{"fault":{"hang":1}}' ;; *) die "model normal|slow|silent" ;; esac; curl -s -XPOST 127.0.0.1:8497/_config -d "$c" >/dev/null && echo "가짜 모델: $2" ;;
   start) start ;; stop) stop ;; save) save ;; restore) restore; start ;;
   kill) halt server com.shop.resilience.ChaosServer -KILL ;;
   down) stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py; docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W" ;;
   status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
-  *) die "사용: chaos.sh up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD> | start | stop | kill | save | restore | down | status" ;;
+  *) die "사용: chaos.sh up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
 esac
