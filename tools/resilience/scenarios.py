@@ -159,6 +159,53 @@ def model_errors(w):
     return save(w, 'MODEL_ERRORS', rounds, {'calls' + r['fault']: r['calls'] for r in rounds} | {'cost' + r['fault']: r['cost'] for r in rounds}, ok, '가짜 모델', '실행 한 건씩', [])
 
 
+OPS = '/api/admin/ops/'      # 13번 관제 화면이 부르는 주소와 간격(초). 13번이 24일에 정함
+SCREENS = dict(ai=[('ai', 2)], system=[('system?points=0', 5), ('system?points=180', 30)], integrity=[('integrity', 30)])
+OPEN = dict(none=[], one=['ai'], many=['ai', 'ai', 'ai', 'system', 'integrity'])
+
+
+def watch(cookies, names, stop, seen):
+    """관제 화면을 연 것과 같은 요청을 보낸다. 화면마다 연결 하나, 앞의 답이 늦으면 겹쳐 보내지 않는다"""
+    def screen(calls):
+        c = Client(); c.cookies = dict(cookies); due = [[0, p, every] for p, every in calls]; t0 = time.monotonic()
+        while not stop.is_set():
+            for d in due:
+                if time.monotonic() - t0 >= d[0]: st, _ = c.call('GET', OPS + d[1]); seen.append((d[1], st)); d[0] = max(d[0] + d[2], time.monotonic() - t0)
+            stop.wait(.05)
+    th = [threading.Thread(target=screen, args=(SCREENS[n],)) for n in names]; [t.start() for t in th]; return th
+
+
+def pool(points, t0, t1):
+    """서버가 5초마다 스스로 잰 이력에서 그 사이의 DB 연결. 재지 못한 칸(null)은 빼고, 하나도 없으면 None"""
+    xs = [p for p in points if t0 <= p['at'][:19] <= t1]; f = lambda k: [p[k] for p in xs if p.get(k) is not None]; a, w, c = f('dbActive'), f('dbWaiting'), f('processCpuPct')
+    return dict(samples=len(xs), dbActiveMax=max(a, default=None), dbActiveAvg=round(statistics.mean(a), 2) if a else None, dbWaitingMax=max(w, default=None), cpuAvgPct=round(statistics.mean(c), 1) if c else None)
+
+
+def ops_burden(w, sec=40):
+    """관제 화면을 0개, 1개(AI), 5개(AI 3, 시스템, 무결성) 열어 둔 동안의 일반 업무. 8명이 쉬지 않고 목록, 상세, 금액 확인을 하고 네 번에 한 번 산다. 순서를 바꿔 3회. 13번의 코드가 든 커밋에서만"""
+    a = Admin(); st, d = a.call('GET', OPS + 'system?points=0'); assert st == 200, f'관제 주소가 없음 ({st}). 13번 코드가 든 커밋에서 돌린다'
+    buy = logins(w, 0, 8); ss = skus(20); items = [x['styleNo'] for x in Client().must('GET', '/api/products?size=40')['items']]; count = iter(range(10 ** 9)); lk = threading.Lock(); rounds = []; ai_on(w)
+    def shopping(until_, log):
+        def go(c):
+            while time.monotonic() < until_:
+                with lk: i = next(count)
+                t = time.perf_counter(); ok = c.call('GET', '/api/products?size=40')[0] == 200 and c.call('GET', '/api/products/' + items[i % len(items)])[0] == 200; o = Order(c, ss[i % len(ss)]); o.run() if i % 4 == 0 else o.quote(); good = ok and (o.ok if i % 4 == 0 else o.steps[-1][1] == 200); log.append((i % 4 == 0, good, (time.perf_counter() - t) * 1000))
+        with ThreadPoolExecutor(8) as ex: list(ex.map(go, buy))
+    shopping(time.monotonic() + 10, [])                                                       # 처음 부르는 코드의 몫을 뺀다
+    for i in range(ROUNDS):
+        r = {}; names = list(OPEN)
+        for name in names[i % 3:] + names[:i % 3]:
+            b = checks.base(); stop = threading.Event(); seen = []; log = []; th = watch(a.cookies, OPEN[name], stop, seen); t0 = time.strftime('%Y-%m-%dT%H:%M:%S'); s = time.monotonic(); shopping(s + sec, log); took = time.monotonic() - s; t1 = time.strftime('%Y-%m-%dT%H:%M:%S'); stop.set(); [t.join() for t in th]
+            r[name] = dict(done=len(log), perSec=round(len(log) / took, 2), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), opsCalls=len(seen), opsErrors=sum(x[1] != 200 for x in seen),
+                           bad=checks.bad(checks.run(b, w + '/pg.db'))) | pool(a.must('GET', OPS + 'system?points=180')['points'], t0, t1); print(name, r[name])
+        rounds.append(r)
+    more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in rounds), 2); top = lambda arm, k: max((r[arm][k] for r in rounds if r[arm][k] is not None), default=-1)
+    v = {f'{k}{n}': more(arm, m) for n, arm in (('One', 'one'), ('Many', 'many')) for k, m in (('browseP95Pct', 'browseP95'), ('orderP95Pct', 'orderP95'))} | {f'perSecPct{n}': round(min((r[arm]['perSec'] / r['none']['perSec'] - 1) * 100 for r in rounds), 2) for n, arm in (('One', 'one'), ('Many', 'many'))}
+    v |= {f'{k}{n}': top(arm, m) for n, arm in (('None', 'none'), ('One', 'one'), ('Many', 'many')) for k, m in (('dbActive', 'dbActiveMax'), ('dbWaiting', 'dbWaitingMax'))} | dict(failed=max(x['failed'] for r in rounds for x in r.values()), opsErrors=max(x['opsErrors'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
+    ok = all(v[k] <= 5 for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')) and not (v['failed'] or v['opsErrors'] or v['brokenRules']) and all(x['samples'] >= 5 for r in rounds for x in r.values())
+    return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 지표 코드 자체의 부담(넣기 전 커밋과의 비교)은 따로', [])
+
+
 def unsure(b): return one(f"SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']} AND PAYMENT_STATUS_CD IN ('AUTHENTICATED','UNKNOWN') AND APPROVAL_REQUESTED_AT IS NOT NULL")
 
 
@@ -229,5 +276,5 @@ def restart(w):
     return save(w, 'RESTART', rounds, v, ok, '가짜 모델', '닫힌 시간은 서버를 끈 때부터 (기준 7분, 1번이 24일에 확정)', [])
 
 
-ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood)
+ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden)
 if __name__ == '__main__': sys.exit(ALL[sys.argv[1]](sys.argv[2]))

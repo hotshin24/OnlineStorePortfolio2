@@ -19,6 +19,7 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 | `DB_CUT` | DB 연결 끊김, 멈춤, 지연 | F5 |
 | `RESTART` | 주문·결제·AI가 진행 중일 때 `kill -9` | F6 |
 | `AI_FLOOD` | AI 요청 폭주와 주문 | F9 |
+| `OPS_BURDEN` | 관제 화면 0개, 1개, 5개를 연 동안의 일반 업무 (13번 코드가 든 커밋에서만) | 6장 |
 
 | 파일 | 하는 일 |
 |---|---|
