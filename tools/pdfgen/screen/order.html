@@ -6,7 +6,7 @@ body { font-family: "AppleGothic", "Apple SD Gothic Neo", sans-serif; font-size:
 h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
 .meta { color: #666; font-size: 8pt; margin-bottom: 8px; }
 .wrap { display: flex; gap: 14px; align-items: flex-start; }
-.screen { width: 57%; border: 2px solid #333; border-radius: 6px; background: #fff; }
+.screen { width: 51%; border: 2px solid #333; border-radius: 6px; background: #fff; }
 .bar { background: #222; color: #fff; padding: 6px 12px; font-weight: 700; display: flex; justify-content: space-between; }
 .steps { font-size: 8pt; color: #bbb; } .steps b { color: #fff; }
 .cols { display: flex; gap: 10px; padding: 10px; }
@@ -25,7 +25,7 @@ h1 { font-size: 15pt; color: #1f4e79; margin: 0 0 2px; }
 .chk { margin: 2px 0; font-size: 8.5pt; }
 .btn { background: #1f4e79; color: #fff; text-align: center; padding: 8px; border-radius: 4px; font-weight: 700; font-size: 11pt; }
 .total { font-size: 12pt; font-weight: 700; color: #d9480f; }
-.map { width: 43%; }
+.map { width: 49%; } .map td { padding: 1px 3px; }
 table { border-collapse: collapse; width: 100%; font-size: 7.6pt; }
 th, td { border: 1px solid #c9ced6; padding: 2px 4px; vertical-align: top; text-align: left; }
 th { background: #edf0f4; }
@@ -125,7 +125,7 @@ td.k { width: 18px; text-align: center; }
 <tr><td class="k">5</td><td>청약철회 제한 고지</td><td><code>CONSUMER_WITHDRAWAL_RESTRICTION_CD</code>, <code>CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN</code> (문구 전문)</td><td>5-9 A</td></tr>
 <tr><td class="k">6</td><td>사은품<span class="b2">2차</span></td><td>주문 부가 정보 <code>ORD_ORDER_SUPPLEMENT</code> (<code>FREEBIE_ITEM_ID</code>, <code>FREEBIE_QTY</code>, <code>PROMOTION_ID</code>) 주문 부가 정보 테이블 2차.</td><td>4-4 A, OC-139 A</td></tr>
 <tr><td class="k">7</td><td>주문자</td><td><code>ORDERER_NM</code>, <code>ORDERER_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>, <code>ORDERER_EMAIL_ENC</code></td><td>5-5 A</td></tr>
-<tr><td class="k">8</td><td>배송지</td><td><code>RECIPIENT_NM</code>, <code>RECIPIENT_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>, <code>POSTAL_CODE_VAL</code>, <code>ROAD_ADDR</code>, <code>LOT_NUMBER_ADDR</code>, <code>DETAIL_ADDRESS_ENC</code>, <code>DELIVERY_ADDRESS_HASH</code>, <code>HASH_KEY_VER</code>. 회원 배송지를 가리키지 않고 복사 <span class="p1n">1차:</span> 회원 주소록(<code>MBR_DELIVERY_ADDRESS</code>)이 2차라 주문마다 직접 입력 (1차-9 B).</td><td>5-5 A, OC-101</td></tr>
+<tr><td class="k">8</td><td>배송지</td><td><code>RECIPIENT_NM</code>, <code>RECIPIENT_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>, <code>POSTAL_CODE_VAL</code>, <code>ROAD_ADDR</code>, <code>LOT_NUMBER_ADDR</code>, <code>DETAIL_ADDRESS_ENC</code>, <code>DELIVERY_ADDRESS_HASH</code>, <code>HASH_KEY_VER</code>. 회원 배송지를 가리키지 않고 복사 <span class="p1n">1차:</span> 회원 주소록(<code>MBR_DELIVERY_ADDRESS</code>)에서 고르거나 직접 입력(구현 IM-955·IM-956).</td><td>5-5 A, OC-101</td></tr>
 <tr><td class="k">9</td><td>선물하기</td><td><code>GIFT_ORDER_YN</code>, <code>GIFT_RECIPIENT_NM</code>, <code>GIFT_RECIPIENT_MOBILE_PHONE_NUMBER_ENC</code>·<code>_HASH</code>, <code>GIFT_MESSAGE_CN</code>(200자). 켜면 8의 주소는 비움. 받는 사람 링크(<code>GIFT_ACCEPT_TOKEN_HASH</code>)와 입력 기한(<code>GIFT_ADDRESS_INPUT_DUE_AT</code> = 결제 완료 + 정책값 일수)은 결제 완료 뒤에 정함. 받는 사람 화면은 아래 참고 [차수: 주문 테이블 컬럼이라 1차에 만들고, 선물 기능을 1차에 열지는 확정 검토 때 정함]</td><td>4-6 B, OC-110, OC-113, OC-115</td></tr>
 <tr><td class="k">10</td><td>도서산간 판단</td><td><code>LEGAL_DONG_CD</code>, <code>REMOTE_AREA_CD</code>. <code>SIDO_CD</code>·<code>SIGUNGU_CD</code>는 법정동 코드에서 계산하는 생성 컬럼 <span class="p1n">1차:</span> 도서산간 주소면 주문을 막고, 추가 배송비(<code>REMOTE_AREA_DELIVERY_FEE_AMT</code>)는 2차 (1차-9 B).</td><td>5-7 A, OC-102</td></tr>
 <tr><td class="k">11</td><td>수령 장소·공동현관·요청 사항</td><td><code>DELIVERY_PLACE_CD</code>, 출입 방법 <code>ENTRANCE_ACCESS_METHOD_CD</code>(비밀번호·경비실 호출·자유 출입·기타), 비밀번호·기타일 때만 <code>ENTRANCE_ACCESS_ENC</code>, <code>DELIVERY_REQUEST_ENC</code></td><td>5-6 A, 5-8 B, OC-100</td></tr>
@@ -139,7 +139,7 @@ td.k { width: 18px; text-align: center; }
 <tr><td class="k">19</td><td>미성년 고지·월 한도<span class="b2">2차</span></td><td><code>MINOR_ORDER_YN</code>, <code>MINOR_CANCELLATION_RIGHT_NOTIFIED_AT</code>, <code>LEGAL_GUARDIAN_CONSENT_ID</code>, <code>GUARDIAN_MONTHLY_LIMIT_AMT</code>, <code>MONTH_USED_BEFORE_ORDER_AMT</code> 1차에는 미성년 회원 주문을 주문 생성 전에 막음. 법정대리인 동의 FK 컬럼은 차수 1차이고 FK 제약은 부모와 함께 2차에 건다 (1차-6 A, 1차-7 A).</td><td>9-3 A, 9-5 B</td></tr>
 <tr><td class="k">20</td><td>결제하기</td><td>주문 행 생성: <code>ORDER_NO</code>, <code>ORDER_REQUEST_KEY_VAL</code>(UK, 두 번 눌러도 1건), <code>ORDER_STATUS_CD</code> = 결제 대기, <code>ORDERED_AT</code>. 회원 주문이면 회원 행을 먼저 잠그고(회원 행 → 주문 행 → 결제 행) 회원 주문 상세 <code>ORD_MEMBER_ORDER_DETAIL</code> 1행에 등급 기준 버전·혜택·자격·체형 사본(체형은 동의 행 <code>ORDER_BODY_CONSENT_ID</code>가 있을 때만), 채널·OS·진입 경로는 주문 <code>SALES_CHANNEL_CD</code>, <code>OS_CD</code>, <code>ORDER_ENTRY_PATH_CD</code>, 요청 IP·UTM·참조 도메인은 주문 상세 <code>ORD_ORDER_DETAIL</code>. UTM·참조 도메인은 1차에 컬럼만 만들고 2차에 씀.</td><td>3-1 A, 3-3 A, 5-4 B, 5-10 A, 3-6 B, OC-92, OC-136 A, OC-261~OC-268</td></tr>
 </table>
-<div class="note"><b>1차 주문서 (1차-9 B):</b> 바로 구매와 브라우저 장바구니(<code>CART</code>, OC-366 A)로 들어오고, 배송지는 주문마다 직접 입력해 주문 스냅샷에만 남깁니다(주소록 2차). 도서산간 주소는 주문을 막습니다. 할인 배분·사은품·유입 정보 테이블이 2차라 1차 주문은 할인·적립금·예치금 0원이고, 금액 CHECK에 들어가는 합계 컬럼은 1차에 0으로 만듭니다(1차-4 A). 미성년 회원은 주문 생성 전에 막습니다(1차-7 A).<br><b>화면에 안 보이지만 함께 기록되는 것:</b> 등급·회원 유형(5-4 B), 체형 스냅샷(5-10 A), 진입 경로 장바구니/바로 구매(3-6 B, 유입 정보 테이블 2차), 비회원 장바구니 키 해시(OC-31 B, 장바구니가 2차라 1차에는 NULL), 행 버전(10-7 A).<br>
+<div class="note"><b>1차 주문서 (1차-9 B):</b> 브라우저 장바구니(<code>CART</code>, OC-366 A)로 들어오고(바로 구매 단추는 없음, 구현 IM-415), 배송지는 직접 입력하거나 주소록에서 고릅니다(구현 IM-955·IM-956). 도서산간은 우편번호로 확인해 주문을 막습니다(구현 IM-993). 쿠폰·적립금·예치금·사은품이 2차라 1차 할인은 등급 할인뿐이고(구현 IM-45 A), 금액 CHECK에 들어가는 합계 컬럼은 1차에 0으로 만듭니다(1차-4 A). 미성년 회원은 주문 생성 전에 막습니다(1차-7 A).<br><b>화면에 안 보이지만 함께 기록되는 것:</b> 등급·회원 유형(5-4 B), 체형 스냅샷(5-10 A), 진입 경로 장바구니/바로 구매(3-6 B, 유입 정보 테이블 2차), 비회원 장바구니 키 해시(OC-31 B, 장바구니가 2차라 1차에는 NULL), 행 버전(10-7 A).<br>
 <b>비회원 주문이면:</b> 주문 전 휴대폰 본인인증(<code>GUEST_IDENTITY_*</code>, 회원 연결에 쓰는 CI 해시 포함, 만 19세 미만이면 주문 불가), 개인정보 처리 고지 확인(<code>GUEST_PRIVACY_*</code>), 주문 조회 비밀번호(<code>GUEST_ORDER_PASSWORD_HASH</code>)가 7번 위에 추가됩니다. 쿠폰·적립금·재입고 알림은 없습니다.<br>
 <b>선물 받는 사람 화면(링크):</b> 휴대폰 인증번호로 본인 확인(<code>GIFT_RECIPIENT_VERIFIED_AT</code>) → 배송지 입력, 같은 가격의 다른 옵션으로 변경 가능 → 수락(<code>GIFT_ACCEPTED_AT</code>) 또는 거절. 수락 뒤에는 같은 링크로 배송 조회만 됩니다(주소·연락처는 보이지 않음). 링크 다시 보내기는 <code>GIFT_LINK_SENT_CNT</code>·<code>GIFT_LINK_LAST_SENT_AT</code>로 제한하고, 알림에 수집 출처를 함께 적어 <code>GIFT_RECIPIENT_SOURCE_NOTIFIED_AT</code>을 남깁니다 (OC-108~OC-116).</div>
 </div>

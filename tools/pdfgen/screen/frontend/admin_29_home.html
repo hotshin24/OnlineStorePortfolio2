@@ -61,6 +61,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   │  └ aside.side[aria-label=보조 정보]  SectionCard × (권한 있는 것만)             (IM-941 A)
   │      내 정보 (이름·로그인 ID·역할 roleNms·담당 창고)
   │      공급 기한 (ORD_ORDER) · 출고 정체 (DLV_SHIPMENT)   ← 전에 가운데 있던 카드
+  │        출고 정체에 "당일 마감 넘김 n건" → /shipments?cutoffMissed=true · 마감 전·쉬는 날이면 안내 문장
   │      최근 실패한 배치 5건 (SYS_BATCH, /api/admin/batch-runs?status=FAILED)
   │      최근 7일 발송 실패 n건 (SYS_NOTIFICATION, GET /api/admin/home/failed-sends: 종류·채널·사유·시각만)
   │      바로가기 (내 메뉴 링크 목록)

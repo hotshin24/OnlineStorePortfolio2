@@ -73,7 +73,8 @@ pages/shipments/ShipmentDialogs.tsx   (Shell = Dialog + DialogActions, form#ship
    공통: 409·502 → p.form.alert[role=alert] errorText(서버 문구) + useRefresh(출고·주문·결제 쿼리 무효)
 
 pages/shipments/ShipmentListPage.tsx   /shipments                                                    (IM-811 B)
-├ div.checks + check("cancelStalled","취소 확인 지연 (요청 후 4시간)") · check("dispatchStalled","출발 대기 정체 (24시간)")
+├ div.checks + check("cancelStalled","취소 확인 지연 (요청 후 n시간)") · check("dispatchStalled","출발 대기 정체 (n시간)")
+│   시간은 정책값을 stall-counts 응답에서 읽음. 같은 줄에 "당일 마감 넘김 (hh:mm)"이 더해짐
 │   주소 ?cancelStalled=true · ?dispatchStalled=true (lib SHIPMENT_KEYS)
 └ (둘 중 하나 체크) p.form.small "정체 조건은 기간 칸을 쓰지 않고 지금 출발 대기인 출고 전체에서 찾습니다. 기준 시간은 정책값입니다."
 pages/HomePage.tsx  StallCard (can(me,"DLV_SHIPMENT"))  h2 "출고 정체 (지금 기준)" · ul.cards &gt; li × 2 &gt; Link

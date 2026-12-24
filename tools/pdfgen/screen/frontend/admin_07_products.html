@@ -67,6 +67,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │   table 컬러 | SKU · 사이즈 | 바코드 | 승인 | 노출 | 판매 | 일정 예외 · 출고 예정 | 판매가 · 추가 금액 | 1회 한도 | 처리
 │     컬러 줄: span.swatch 컬러칩 · 코드 이름 · SKU n개   [편집] [SKU 추가] / 나중 컬러: [승인] [반려] (APPROVE, 더한 사람 아님)
 │     SKU 줄 (사이즈 체계 순서): 사이즈 · SKU 번호 …   [편집] → SkuDialog
+├─ AiCard "AI 상품 설명 초안" (WRITE, 고칠 수 있을 때) · AiCard "AI 표시·광고 점검"
+│   (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
 ├─ div.grid  section.card 상세 콘텐츠 (⑦) 요약 dl 제조·수입 · 제조국 · 고시 항목 · 세탁 기호 · 실측 · 속성 · 태그   [편집] → ContentDialog
 ├─ div.grid  section.card 가격 (⑨) 정가 · 판매가 (~종료)   (관리자 09)
 └─ section 변경 이력 (⑫)  table 일시 | 대상(스타일·컬러) | 항목 | 변경 이전 → 다음 | 사유·의견 | 처리 (관리자 이름)
@@ -88,6 +90,7 @@ StyleDialogs.tsx (공용 Dialog + DialogParts, 파일 안 도우미 Pick · Num 
                     · 박스 규격 예외 · 광고 피드 번호 · ☐ 노출 · 사이즈 안내 문구
                     → POST /api/admin/style-colors/{id}/skus / PUT /api/admin/skus/{id}
 ContentDialog.tsx (wide, IM-597 A)
+  AI 제안을 넣어 열면 p.notice "AI가 제안한 문구를 … 저장해야 반영됩니다." · 칸 이름에 "· AI 제안 (확정 전)"
   fieldset 제조·수입  제조자 · 수입자 · 최초 입고분 제조연월 · 제조국 ☐ 12개국 + 다른 나라 코드 [더하기]
   fieldset 상품정보제공 고시 (품목군)  줄 표 항목 | 값 | [지우기] (품목군별 처음 항목 이름) · [줄 더하기]
   fieldset 세탁·취급 기호  ☐ CARE_SYMBOL 값 (own.checkWrap)

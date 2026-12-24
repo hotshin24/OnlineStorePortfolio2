@@ -65,7 +65,8 @@ pages/stats/SalesStatPage.tsx                                   (설계 ① 2~5,
 ├ p.alert[role=alert]  errorText (400: 기간 초과 등)
 └ (data)
    ├ p.sub  기간 · 채널 · 순매출 b · 결제 완료 주문 · 결제(PG·예치금·적립금) · 비회원
-   ├ BarChart title="일별 순매출" bars = 날짜별 netSalesAmt, note "집계 전"(오늘)
+   ├ div.grid2  LineChart "일별 순매출·결제·환불 (원)" · DonutChart 채널 · HBarChart 할인 출처 (관리자 30, IM-946)
+   ├ AiCard "AI 매출 분석"  (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
    ├ div.wrap &gt; table.table
    │   thead 일자 | 채널 | 주문 | 상품 판매가 | 할인 | 배송비 | 결제 | 취소·환불 | 순매출 | 비회원 주문
    │   tbody ├ tr &gt; th "기간 합계" · Cells(합계)

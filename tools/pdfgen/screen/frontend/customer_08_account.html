@@ -35,8 +35,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
    │  │  ├─ button.menuToggle "Your Account" (모바일만, menu_open 아이콘)
    │  │  └─ div#account-menu
    │  │     ├─ h2  b "Welcome {닉네임|이름}"  span "Your Account"
-   │  │     ├─ nav ul  My Profile · Order and Returns  (aria-current, chevron)
-   │  │     │          Address Book은 주소록 2차라 뺌
+   │  │     ├─ nav ul  My Profile · Order and Returns · Address Book  (aria-current, chevron)
+   │  │     │          Address Book → /account/addresses (고객 17)
    │  │     └─ button.btnDarkFull "Sign out"  (새 공용 useSignOut, 헤더와 함께)
    │  └─ section  {재인증 필요면 Form.notice + Verify now (IM-379 B)}
    │     └─ AccountContext(me = GET /api/members/me, reloadMe) {children}
@@ -81,7 +81,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
    ├─ section Refunds (금액·상태·요청/완료일, IM-95 A)
    ├─ details "Return restrictions" (청약철회 제한 고지)
    └─ div.bottomButtons  Pay now · Track order(운송장 1개) ·
-        Cancel order(cancelable, IM-512 A) · Returns &amp; exchanges → /shipping-returns
+        Cancel order(cancelable, IM-512 A) · Request a return → …/return (고객 18)
 
 ⑤ /account/delete  DeleteAccount   (질문 6 B, IM-515 B)
    ├─ a.back   h1 "My Profile" / "Delete Account"
@@ -107,7 +107,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <h2>정한 것</h2>
 <table>
 <colgroup><col style="width:14%"><col style="width:86%"></colgroup>
-<tr><td>IM-510 A</td><td>시안대로 쪽 4개 + 공통 왼쪽 메뉴, Address Book 뺌</td></tr>
+<tr><td>IM-510 A</td><td>시안대로 쪽 4개 + 공통 왼쪽 메뉴, Address Book은 2026-12-20 주소록과 함께 더함</td></tr>
 <tr><td>IM-511 A</td><td>주문 상세에 창고를 떠난 운송장, 택배사 이름·조회 주소는 설정값(데모 상수)</td></tr>
 <tr><td>IM-512 A</td><td>취소 서비스와 같은 판정 <code>cancelable</code>, 참일 때만 버튼</td></tr>
 <tr><td>IM-513 A</td><td>수정 쪽에 폼 4개, 성별 칸 없음. 가짜 본인인증은 데모 회원 CI(<code>DEMO-CI-{회원 ID}</code>)로 맞춤</td></tr>
@@ -120,7 +120,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
 <tr><td>배치</td><td>메뉴 줄 45px·아래 1px 선·지금 쪽 <code>--be02</code>, 제목 29px 500 + 20px 500, 표 머리 50px <code>--c-text</code> 바탕, 상세 상자 <code>--be02</code> 안쪽 20px</td></tr>
 <tr><td>새 공용</td><td><code>ui/Breadcrumb</code>(목록·상세도 이것으로), <code>ui/ConfirmDialog</code>, <code>layout/useSignOut</code>, <code>Form.srOnly</code>(같은 정의 8곳을 이것으로)·<code>fieldset</code>·<code>legend</code>, <code>payment/PaymentDialog</code>·<code>PayNowDialog</code>, <code>lib/orderStatus</code>(상태·수령 장소 문구, 체크아웃과 함께)</td></tr>
-<tr><td>2차·다음</td><td>주소록(Address Book), 수신 동의 구역, 반품·교환 신청(클레임), 비회원 주문 조회</td></tr>
+<tr><td>2차·다음</td><td>교환 신청(클레임), 비회원 주문. 주소록·반품 신청·로그인 없는 주문 조회는 고객 16~18, 수신 동의는 고객 11에서 만듦</td></tr>
 </table>
 </div>
 </div>

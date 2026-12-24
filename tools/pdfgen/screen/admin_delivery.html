@@ -33,7 +33,7 @@ code { font-family: Monaco, monospace; font-size: 6.9pt; }
 td.k { width: 18px; text-align: center; }
 .note { font-size: 7.8pt; color: #444; margin-top: 6px; }
 .pg { break-before: page; }
-table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tight td { padding:1px 3px; }
+table.tight { font-size:6.9pt; } table.tight code { font-size:6.1pt; } table.tight td { padding:0 3px; }
 
 .screen.wide { width: 58%; }
 .grid { width:100%; border-collapse: collapse; font-size: 7.6pt; }
@@ -112,7 +112,7 @@ table.tight { font-size:7.1pt; } table.tight code { font-size:6.4pt; } table.tig
 <div class="muted">수령 장소 문 앞 · 요청 사항 있음 · 도서산간 해당 없음</div></div>
 <div class="sec"><h3><span class="n">11</span>상태 이력</h3>
 <div class="muted">11-26 17:40 창고 작업 중 → 일부 출고</div><div class="muted">11-25 09:00 출고 대기 → 창고 작업 중</div><div class="muted">11-24 22:40 → 출고 대기</div></div>
-</div></div></div><div class="map" style="width:54%"><table class="tight" style="table-layout:fixed;overflow-wrap:anywhere"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:70%"><col style="width:15%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
+</div></div></div><div class="map" style="width:52%"><table class="tight" style="table-layout:fixed;overflow-wrap:anywhere"><colgroup><col style="width:4%"><col style="width:11%"><col style="width:70%"><col style="width:15%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
 <tr><td class="k">1</td><td>요청 요약</td><td><code>SHIPMENT_REQUEST_REASON_CD</code>, <code>ORDER_ID</code>, <code>CLAIM_ID</code>, <code>SOURCE_WAYBILL_ACCIDENT_ID</code>(사고 재발송), <code>SOURCE_SHIPMENT_WAYBILL_ID</code>(반송·누락 재발송), <code>PRECEDING_PICKUP_REQUEST_ID</code>(회수 요청, FK는 2차, 맞교환이면 NULL), <code>NON_ORDER_*</code>·<code>MEMBER_ID</code>(비주문), <code>SHIPMENT_REQUEST_STATUS_CD</code>, <code>REQUESTED_AT</code>, <code>WAREHOUSE_ID</code></td><td>5-1 B, 3-3 C, DC-33 A, DC-34 A, DC-92 A</td></tr>
 <tr><td class="k">2</td><td>기한</td><td><code>LEGAL_SHIP_DUE_BASE_DT</code>(대금 받은 날), <code>LEGAL_SHIP_DUE_DT</code>(+3영업일), <code>CURRENT_PROMISED_SUPPLY_DT</code>, <code>SHIP_DUE_DT</code>. 원인이 주문이면 기산일·법정 기한 NOT NULL (CK)</td><td>DC-3 A</td></tr>
 <tr><td class="k">3</td><td>요청 상품</td><td><code>DLV_SHIPMENT_REQUEST_ITEM</code>: 대상(<code>ORDER_ITEM_ID</code> / <code>FREEBIE_ORDER_ID</code> / <code>CLAIM_ITEM_ID</code> 중 하나), <code>TARGET_TYPE_CD</code>(생성 컬럼), 재발송은 <code>ORIGINAL_*</code> 2개, 실물(<code>SKU_ID</code> / <code>FREEBIE_ITEM_ID</code>), <code>REQUEST_QTY</code>, <code>SHIPPED_QTY</code>(운송장 수량 합계 캐시), <code>OUT_OF_STOCK_QTY</code>, <code>CANCELED_QTY</code>. 세 수량 합 ≤ 요청 (CK). <code>BUNDLE_DELIVERY_YN</code> N이면 박스에 그 줄만. 곤란 통지·지연 안내 버튼은 요청의 일시 컬럼을 채움</td><td>DC-5 A, DC-175 A, 15조 2·3항</td></tr>

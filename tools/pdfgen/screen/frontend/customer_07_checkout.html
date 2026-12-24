@@ -45,7 +45,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  │  │  ├─ ListboxSelect "Delivery place"  "Building entrance"
       │  │  │  │     (+ Field 출입 내용: 비밀번호·기타일 때)
       │  │  │  ├─ Field "Delivery request (optional)"
-      │  │  │  └─ button.btnLine "Continue"  (칸 검사 → 2단계)
+      │  │  │  └─ button.btnLine "Continue"  (칸 검사 → quote에 우편번호를 보내 배송 지역 확인
+      │  │  │       → 2단계). 배송할 수 없는 곳이면 p.alert[role=alert]로 알리고 멈춤 (STB-47 A)
       │  │  └─ [2단계] p 요약 + button.textLink "Edit"
       │  └─ section.panel "Payment method"  "Step 2/2"
       │     ├─ fieldset radio × 7  Card · Naver · Kakao · Toss · PAYCO · Samsung · Apple
@@ -58,8 +59,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │          ① POST /api/members/orders  Idempotency-Key, expectedPaymentAmt
       │          ② POST /orders/{no}/payments  {CARD | EASY_PAY + 제공사}
       │          ③ PaymentDialog (데모 PG, IM-492 A)
-      │             Pay → /payments/{no}/confirm  · Cancel → /fail
+      │             Pay → /payments/{no}/confirm  · Cancel → /fail  (다시 눌러도 같은 결제 키)
+      │             응답을 못 받으면 결제 상태만 조회 "Checking your payment…" (IM-1006 A)
       │          ④ 승인 → 주문한 SKU를 sessionStorage에 → /checkout/complete
+      │             결과를 모르면 → /checkout/complete?order=…&amp;payment=… (IM-1007 A)
       └─ aside.summary "My bag"  a.textLink "Modify bag" → /bag
          ├─ ul 줄 (사진·이름·컬러·사이즈·수량·금액)
          ├─ dl Subtotal · Member discount · Shipping · Total
@@ -72,9 +75,11 @@ app/checkout/complete/page.tsx  ← 메타 "Order placed"   (IM-493 A)
    ├─ div.layout
    │  ├─ ul.doneItems  (사진·이름·컬러·사이즈·수량·결제 금액)
    │  └─ aside  1. Delivery address · 2. Shipping · Subtotal · Total
-   │     a.btnDark "Order details" → /account/orders/{no} (다음 작업)
+   │     결과를 모르면 h1 "We're confirming your payment" + p.notice[role=status],
+   │       15초마다 최대 5분 조회, 그 뒤 button "Check again"
+   │     a.btnDark "Order details" → /account/orders/{no}
    │     a.btnLine "Continue shopping"
-   └─ 장바구니에서 주문한 SKU 줄 빼기 (OC-367 A)</pre>
+   └─ 결제가 확정된 주문만 장바구니에서 주문한 SKU 줄 빼기 (OC-367 A)
 </div>
 <div class="side">
 <h2>읽는 API와 값</h2>
@@ -117,6 +122,6 @@ app/checkout/complete/page.tsx  ← 메타 "Order placed"   (IM-493 A)
 <div class="shot"><img src="img/customer_07_pg.png" style="width:85mm">데모 PG 결제 창</div>
 </div>
 <div class="shots" style="margin-top:6px">
-<div class="shot"><img src="img/customer_07_done.png" style="width:170mm">주문 완료</div>
+<div class="shot"><img src="img/customer_07_done.png" style="width:155mm">주문 완료</div>
 </div>
 </body></html>

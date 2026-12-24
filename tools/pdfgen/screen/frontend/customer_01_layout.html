@@ -34,10 +34,12 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │  ├─ div.container.utilityBar  (13px·700, IM-381 A)
 │  │  ├─ nav.utilityLeft [aria-label=Help]
 │  │  │  └─ a "Customer Service"             → /customer-service   (모바일 숨김)
-│  │  └─ nav.utilityRight [aria-label=Account]
+│  │  └─ nav.utilityRight [aria-label="Account and bag"]
 │  │     ├─ AccountLink                      HeaderActions.tsx ← session.ts (IM-382 A)
 │  │     │    로그인: a "Account" → /account / 아님: a "Sign in" → /login
 │  │     │    확인 전: 같은 폭 빈 자리 (줄이 흔들리지 않게)
+│  │     ├─ button "Ask" [aria-haspopup=dialog] HeaderActions AskButton → AiDrawer
+│  │     │    (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
 │  │     └─ button "Bag (n)" [aria-haspopup=dialog]
 │  │                                         ← localStorage 수량 합 (IM-339 A)
 │  ├─ div.container.brandRow
@@ -86,9 +88,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  ├─ div.brand > a.logo "MONOWAVE" + small "© 2026 MONOWAVE"
       │  ├─ section > h2 "Shop" + ul > li > a × 대분류 ← 같은 트리 API
       │  ├─ section > h2 "Customer Service" + ul
-      │  │     (Track Your Order → /account/orders,
+      │  │     (Track Your Order → /track-order,
       │  │      Shipping &amp; Returns → /shipping-returns, Contact)
-      │  ├─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy Policy)
+      │  ├─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy &amp; Cookies Policy)
       │  └─ section > h2 "Follow us on" + ul > li > a [target=_blank] × 3
       │        (GitHub, Project Repository, Publishing Portfolio) ← site.ts follow
       ├─ dl.business > div × 6 > dt + dd      ← config/site.ts (IM-349 A)

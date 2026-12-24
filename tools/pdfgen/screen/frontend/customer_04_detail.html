@@ -55,6 +55,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  │     │     사이즈 전: .selectButton 회색 "Select size" → 안내 + 첫 사이즈 초점
       │  │     │     고른 뒤:  .addButton 진한 "Add to Bag" → addToBag(SKU, 수량) + 서랍
       │  │     ├─ p.message [aria-live] "Please select a size" …
+      │  │     ├─ button.textLink "Find my size" [aria-haspopup=dialog] → AiDrawer 사이즈 탭
+      │  │     │    (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
       │  │     └─ p.note × (1회 한도 · 청약철회 제한 ⑪ · 쿠폰·적립금 제외 ⑤)
       │  ├─ ProductInfo.tsx  div.info                 (IM-412 A)
       │  │  ├─ details[open] Description   요약·디자이너 노트·팁·공통 상세 이미지 (⑫)
