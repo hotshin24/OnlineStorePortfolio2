@@ -1,6 +1,6 @@
 """장애 도구의 자체 시험. Docker, 실제 DB, 실제 모델, 결제사 없음: python3 -B test_tools.py"""
-import asyncio, http.client, json, os, signal, subprocess, sys, tempfile, threading, time, unittest
-import db_proxy, fake_model, fake_pg
+import asyncio, glob, http.client, json, os, re, signal, subprocess, sys, tempfile, threading, time, unittest
+import checks, db_proxy, fake_model, fake_pg, report, scenarios, shop
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -85,6 +85,40 @@ class Proxy(unittest.TestCase):
 
 class Model(unittest.TestCase):
     def test_answer_shape(s): s.assertEqual({'text', 'tables', 'links', 'checkPoints', 'drafts', 'products', 'sources'}, set(json.loads(fake_model.ANSWER)))
+
+
+class Checks(unittest.TestCase):
+    """결제사 장부와 우리 기록이 어긋난 경우를 하나씩 만들어 그 규칙만 잡는지"""
+    P = ['n1', '10', 'APPROVED', 'k1', 'N']
+
+    def hit(s, led, pays): return {k for k, v in checks.compare_pg(led, pays).items() if v}
+
+    def test_same(s): s.assertEqual(set(), s.hit(dict(n1=[['k1', 100]]), [s.P]))
+
+    def test_unknown_to_us(s): s.assertEqual({'결제사는 승인했는데 우리는 승인 아님'}, s.hit(dict(n1=[['k1', 100]]), [['n1', '10', 'UNKNOWN', 'k1', 'N']]))
+
+    def test_unknown_to_pg(s): s.assertEqual({'우리는 승인인데 결제사에 없음'}, s.hit({}, [s.P]))
+
+    def test_paid_twice(s): s.assertEqual({'한 주문에서 돈이 두 번 나감'}, s.hit(dict(n1=[['k1', 100]], n2=[['k2', 100]]), [s.P, ['n2', '10', 'APPROVED', 'k2', 'Y']]))
+
+    def test_second_was_canceled(s): s.assertEqual(set(), s.hit(dict(n1=[['k1', 100]], n2=[['k2', 0]]), [s.P, ['n2', '10', 'APPROVED', 'k2', 'Y']]))
+
+    def test_order_lost(s): s.assertEqual({'결제사에만 있는 결제번호'}, s.hit(dict(n9=[['k9', 100]]), []))
+
+
+class Names(unittest.TestCase):
+    def test_sql_names_exist(s):
+        """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
+        root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
+        for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD'}
+        for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
+
+
+class Report(unittest.TestCase):
+    def test_empty_is_not_a_result(s):
+        with tempfile.TemporaryDirectory() as d: old, report.RESULT = report.RESULT, d + '/none'; h = report.page(d); report.RESULT = old
+        s.assertGreaterEqual(h.count('아직 재지 않음'), 12); s.assertNotIn('>통과<', h)
 
 
 if __name__ == '__main__': unittest.main()
