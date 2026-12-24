@@ -10,6 +10,16 @@ rd = lambda f: open(f, encoding='utf-8').read()
 def compare(p, q, ok=()):
     return [t for t in p if p[t] != q.get(t) and t not in ok]
 
+def clear(m, put, files, skip=()):
+    """테스트 자료에만 있는 값: 주문 1의 쿠폰 8801 등. 1차 서버와 데모는 쓰지 않는 칸이라 비우고 시작한다 (새 V 파일의 확인 문이 보는 칸, 등급 두 칸은 V60이 비운다)"""
+    for tb, col in sorted({x for f in files for x in re.findall(r'EXISTS \(SELECT 1 FROM (\w+) WHERE (\w+) IS NOT NULL', rd(f))}):
+        if col in skip: continue
+        k = int(m.run(f'SELECT COUNT(*) FROM {tb} WHERE {col} IS NOT NULL;')[0])
+        if not k: continue
+        off = m.run(f"SELECT c.CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS c JOIN information_schema.TABLE_CONSTRAINTS t USING (CONSTRAINT_SCHEMA, CONSTRAINT_NAME) WHERE t.TABLE_SCHEMA = '{V.DB}' AND t.TABLE_NAME = '{tb}' AND c.CHECK_CLAUSE LIKE '%{col}%';")[0].split()
+        put(''.join(f'ALTER TABLE {tb} ALTER CHECK {x} NOT ENFORCED;' for x in off) + f'UPDATE {tb} SET {col} = NULL WHERE {col} IS NOT NULL;', f'{tb}.{col} 비우기')
+        print(f'   준비: {tb}.{col} {k}행을 비움. 그 금액과 짝을 보는 제약 {off}은 이 시험에서 꺼 둠')
+
 def main():
     fs = [f for f in VN.vfiles() if N.vno(f) < 70]; one = [f for f in fs if N.vno(f) < 50]; dlv = [f for f in fs if 50 <= N.vno(f) < 60]; new = [f for f in fs if N.vno(f) >= 60]
     names = [os.path.basename(f) for f in new]; head = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True, cwd=ROOT).stdout.strip()
@@ -31,14 +41,7 @@ def main():
         if e: sys.exit(f'시험 무효: 테스트 데이터 오류 {len(e)} {e[0]}')
         put('UPDATE DLV_SHIPMENT_WAYBILL SET COURIER_RATE_ID = NULL, BASE_FREIGHT_AMT = NULL, SURCHARGE_FREIGHT_AMT = NULL, FREIGHT_BEARER_CD = NULL;', '운임 칸 비우기')
         for f in dlv: put(rd(f), os.path.basename(f))
-        # 테스트 자료에만 있는 값: 주문 1의 쿠폰 8801 등. 1차 서버와 데모는 쓰지 않는 칸이라 비우고 시작한다 (V61~V69의 확인 문이 보는 칸, 등급 두 칸은 V60이 비운다)
-        for tb, col in sorted({x for f in new for x in re.findall(r'EXISTS \(SELECT 1 FROM (\w+) WHERE (\w+) IS NOT NULL', rd(f))}):
-            if col in G2: continue
-            k = int(m.run(f'SELECT COUNT(*) FROM {tb} WHERE {col} IS NOT NULL;')[0])
-            if not k: continue
-            off = m.run(f"SELECT c.CONSTRAINT_NAME FROM information_schema.CHECK_CONSTRAINTS c JOIN information_schema.TABLE_CONSTRAINTS t USING (CONSTRAINT_SCHEMA, CONSTRAINT_NAME) WHERE t.TABLE_SCHEMA = '{V.DB}' AND t.TABLE_NAME = '{tb}' AND c.CHECK_CLAUSE LIKE '%{col}%';")[0].split()
-            put(''.join(f'ALTER TABLE {tb} ALTER CHECK {x} NOT ENFORCED;' for x in off) + f'UPDATE {tb} SET {col} = NULL WHERE {col} IS NOT NULL;', f'{tb}.{col} 비우기')
-            print(f'   준비: {tb}.{col} {k}행을 비움. 그 금액과 짝을 보는 제약 {off}은 이 시험에서 꺼 둠')
+        clear(m, put, new, G2)
         # 등급의 두 칸에 값이 있어야 V60의 시험이 된다
         k = m.run(f"SELECT COUNT(*), SUM({G2[0]} IS NOT NULL), SUM({G2[1]} IS NOT NULL) FROM MBR_GRADE;")[0].split()
         print(f'① 준비 {time.time() - t0:.0f}초, 회원 등급 {k[0]}행 중 쿠폰팩 있음 {k[1]}, 생일 쿠폰 있음 {k[2]}')

@@ -16,9 +16,19 @@ class IndependentDdlCheckTest {
     @Test
     @DisplayName("2차 V파일이 1차 자료를 바꾸지 않고, 제약의 판정이 23번의 기대값과 같다")
     void phase2() throws Exception {
+        run("run_prm.py");
+    }
+
+    @Test
+    @DisplayName("상품평 V파일이 앞의 자료를 바꾸지 않고, 제약의 판정이 23번의 기대값과 같다")
+    void review() throws Exception {
+        run("run_rvw.py");
+    }
+
+    private static void run(String script) throws Exception {
         Path root = Path.of("..").toRealPath();
-        Path log = Path.of("build", "independent.log").toAbsolutePath();
-        Process p = new ProcessBuilder("python3", "-u", "docs/db/2-4차검증/도구/run_prm.py").directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
+        Path log = Path.of("build", script + ".log").toAbsolutePath();
+        Process p = new ProcessBuilder("python3", "-u", "docs/db/2-4차검증/도구/" + script).directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         boolean done = p.waitFor(40, TimeUnit.MINUTES);
         String out = java.nio.file.Files.readString(log);
         System.out.println(out);
