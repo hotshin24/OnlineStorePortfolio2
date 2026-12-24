@@ -173,7 +173,7 @@ class AiVirtualCustomerTest {
         jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
         assertThat(refused(() -> start(a))).as("1분이 지나면 새 고객을 받지 않는다").isEqualTo(ErrorCode.AI_LIMITED);
         customers.tidy();
-        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).contains("PARTIALLY_SUCCEEDED").contains("시작하지 못함");
+        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).contains("PARTIALLY_SUCCEEDED").contains("P1 S01 CUSTOMER_LIMIT");
     }
 
     @Test
@@ -240,6 +240,28 @@ class AiVirtualCustomerTest {
         until(() -> "CANCELED".equals(customers.get(root, slow).get("status")));
         assertThat(count("SYS_AI_MODEL_CALL WHERE USAGE_VERIFIED_YN='N'")).isZero();
         assertThat(count("SYS_AI_RUN WHERE CHILD_SN > 0 AND ENDED_AT IS NULL")).isZero();
+    }
+
+    @Test
+    @DisplayName("시험 결과 화면: 상태와 쓴 양은 DB, 판정과 행동은 기록 파일. 기록이 없어도 보이고, 이름이 다른 폴더와 바로 가기는 읽지 않는다. 남의 차례 고객은 404")
+    void results(@Autowired AiUsageMapper usage, @Autowired com.shop.common.crypto.FieldCipher cipher, @org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        String p = open("vc-parent-6"), no = start(p), other = start(p);
+        model.thenText(VC, act("done"));
+        step(no, 1);
+        answered(no, 1);
+        java.nio.file.Path rec = java.nio.file.Files.createDirectories(dir.resolve("r01-P1-S01-1")), bad = java.nio.file.Files.createDirectories(dir.resolve("etc"));
+        String view = "{\"customer\":{\"runNo\":\"" + no + "\",\"personaCd\":\"P1\",\"verdictCd\":\"PASSED\",\"status\":\"RUNNING\"},\"steps\":[{\"stepNo\":1,\"action\":\"done\"}]}";
+        java.nio.file.Files.writeString(rec.resolve("view.json"), view);
+        java.nio.file.Files.writeString(bad.resolve("view.json"), view.replace(no, other));
+        java.nio.file.Files.createSymbolicLink(dir.resolve("r02-P1-S01-1"), bad);
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", dir.toString(), null));
+        Map<String, Object> r = tests.get(p);
+        assertThat(r).containsEntry("customerCnt", 2).containsEntry("activeCnt", 1L).containsEntry("passedCnt", 1L).containsEntry("fake", true).containsEntry("environmentNm", "시험");
+        assertThat((List<?>) r.get("customers")).extracting(c -> ((Map<?, ?>) c).get("status") + "/" + ((Map<?, ?>) c).get("verdictCd")).containsExactly("SUCCEEDED/PASSED", "RUNNING/null");
+        assertThat(tests.steps(p, no)).hasSize(1);
+        assertThat(tests.steps(p, other)).isEmpty();
+        assertThat(catchThrowableOfType(BusinessException.class, () -> tests.steps(open("vc-parent-7"), no)).code()).isEqualTo(ErrorCode.AI_NOT_FOUND);
+        assertThat((List<?>) tests.list(1, 20).get("items")).hasSize(2);
     }
 
     @Test

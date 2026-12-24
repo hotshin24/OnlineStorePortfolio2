@@ -77,6 +77,9 @@ class AiHttpTest {
             assertThat(v.path("modelVendorCd").asString()).isEqualTo("FAKE");
             assertThat(call(root, post("/api/admin/ai/agent-versions/" + v.path("aiAgentVersionId").asLong() + "/start")).status()).isEqualTo(204);
         }
+        assertThat(call(root, get("/api/admin/ai/test-runs")).status()).isEqualTo(200);
+        assertThat(call(ich, get("/api/admin/ai/test-runs")).status()).isEqualTo(403);
+        assertThat(call(root, get("/api/admin/ai/test-runs/none")).status()).isEqualTo(404);
         for (String u : List.of("/api/admin/ai/usage", "/api/admin/ai/usage/runs")) {
             assertThat(call(ich, get(u)).status()).as(u).isEqualTo(403);
             assertThat(call(root, get(u + "?from=2026-12-01&to=2026-12-06")).status()).as(u).isEqualTo(200);

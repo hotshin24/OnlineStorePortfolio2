@@ -98,7 +98,7 @@ public class AiVirtualCustomers {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final Map<String, Session> sessions = new ConcurrentHashMap<>();
-    /** 부모 → 시작하지 못한 고객 */
+    /** 부모 → 시작하지 못한 고객 "P1 S01 까닭". 부모를 닫을 때 missingParts에 그대로 적는다 */
     private final Map<Long, List<String>> refused = new ConcurrentHashMap<>();
 
     public AiVirtualCustomers(AiEngine engine, AiRunService runs, AiMapper mapper, NamedLock names, PlatformTransactionManager tx, Clock clock) {
@@ -116,14 +116,18 @@ public class AiVirtualCustomers {
         Run parent = parent(me, parentNo);
         AiDefinition def = engine.definitions().get(parent.aiAgentCd);
         if (c.personaCd() == null || !c.personaCd().matches("P[0-9]{1,2}") || c.scenarioCd() == null || !c.scenarioCd().matches("S[0-9]{2}")) throw AiRunService.invalid("고객과 과제 코드가 맞지 않습니다.");
+        String[] why = {"RUN_CLOSED"};   // 화면에 보일 까닭
         try {
             Session s = tx.execute(t -> {
                 names.lock(List.of("AI_ACCEPT"));   // 다른 AI 접수와 같은 잠금: 예산을 함께 센다
                 LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
                 List<Run> mine = mapper.findChildren(parent.aiRunId);
                 if (parent.startedAt == null || now.isAfter(parent.startedAt.plus(OPEN)) || mine.size() >= def.childLimit()) throw AiRunService.limited("이 시험에는 고객을 더 시작할 수 없습니다.");
+                why[0] = "CUSTOMER_LIMIT";
                 if (mapper.countActiveCustomers() >= AT_ONCE) throw AiRunService.limited("가상 고객 " + AT_ONCE + "명이 이미 돌고 있습니다.");
+                why[0] = "BUDGET";
                 runs.reserve("TEST", def.caps().cost(), now.toLocalDate().atStartOfDay());
+                why[0] = "RUN_CLOSED";
                 Run r = new Run();
                 r.runNo = UUID.randomUUID().toString();
                 r.parentAiRunId = parent.aiRunId;
@@ -138,7 +142,7 @@ public class AiVirtualCustomers {
             engine.hold(s.runId, s.canceled);
             return Map.of("runNo", s.runNo, "fake", "FAKE".equals(def.vendor()), "maxSteps", s.maxSteps);
         } catch (BusinessException e) {
-            if (e.code() == ErrorCode.AI_LIMITED) refused.computeIfAbsent(parent.aiRunId, k -> java.util.Collections.synchronizedList(new ArrayList<>())).add(c.personaCd() + " " + c.scenarioCd());
+            if (e.code() == ErrorCode.AI_LIMITED) refused.computeIfAbsent(parent.aiRunId, k -> java.util.Collections.synchronizedList(new ArrayList<>())).add(c.personaCd() + " " + c.scenarioCd() + " " + why[0]);
             throw e;
         }
     }
@@ -336,7 +340,7 @@ public class AiVirtualCustomers {
                 engine.store().extend(p.aiRunId);
                 continue;
             }
-            List<String> no = refused.getOrDefault(p.aiRunId, List.of()).stream().map(x -> x + " 시작하지 못함").toList();
+            List<String> no = List.copyOf(refused.getOrDefault(p.aiRunId, List.of()));
             AiSubject.Admin me = new AiSubject.Admin(p.adminUserId, 0);
             try (ActorContext.Scope ignored = ActorContext.open(me.actor())) {
                 closeParent(p, children.size(), no);
@@ -352,6 +356,8 @@ public class AiVirtualCustomers {
         r.aiRunStatusCd = p.cancelRequestedAt != null ? "CANCELED" : missing.isEmpty() ? "SUCCEEDED" : "PARTIALLY_SUCCEEDED";
         engine.store().closeTestRun(r, new AiAnswer("고객 " + started + "명을 시작했습니다.", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missing));
     }
+
+    List<String> refused(long parentId) { return List.copyOf(refused.getOrDefault(parentId, List.of())); }
 
     private Run parent(AiSubject.Admin me, String runNo) {
         Run p = mapper.findOwn(runNo, null, me.adminUserId());
