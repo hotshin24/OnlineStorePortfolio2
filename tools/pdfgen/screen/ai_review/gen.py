@@ -8,9 +8,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-APPROVED = '서비스 설계 승인됨. 서버 코드는 main에 있음, 실제 AI 확인 전. 화면은 초안'
+APPROVED = '서비스 설계와 화면 승인됨. 서버와 화면을 실제 DB로 확인함, 실제 AI 확인 전'
 MADE, BRANCH, NONE = '화면 초안 있음', '화면 초안 있음 (브랜치에만)', '화면 없음 (글로 쓴 구성안만)'
-NOTE = ('2026-12-24 밤 기준. **1번 상품 찾기는 서비스 설계가 승인됐고 서버 코드가 main에 있다. 실제 AI로는 아직 확인하지 않았다. 나머지 15개는 승인 전 검토용 초안이다.** 화면의 모양은 상품 찾기도 아직 확정이 아니다. '
+NOTE = ('2026-12-24 밤 기준. **1번 상품 찾기는 서비스 설계와 화면이 승인됐고 만들어졌다. 실제 AI로는 아직 확인하지 않았다. 나머지 15개는 승인 전 검토용 초안이다.** '
         '사진의 질문, 답, 상품 이름, 숫자는 화면을 보이려고 지어낸 예시다. 실제 AI가 답한 것이 아니다.')
 
 # 모두에게 같은 것
@@ -36,14 +36,14 @@ def s(no, nm, who, state, **k):
 S = [
  s(1, '상품 찾기', '로그인한 고객', APPROVED, place='모든 쪽의 헤더 [Ask] → 옆 서랍의 첫 탭 "Find products"', kind='옆 서랍 (휴대폰은 거의 전체 화면)',
    flow=['헤더의 [Ask]를 누른다', '예시 질문을 누르거나 직접 쓴다', '"Checking products…"를 보며 기다린다 (취소할 수 있음)', '짧은 글과 상품 카드를 본다', '카드에서 색과 사이즈를 골라 담거나, 상품을 눌러 상세로 간다 (서랍은 닫힘)'],
-   inp='영어나 한국어 문장 하나', out='짧은 글, 상품 카드 4개까지(가격과 품절은 서버 값. 사진의 화면은 6개까지이던 때의 초안), 출처', ops=['예시 질문', '보내기·취소·다시 묻기', '카드의 색·사이즈·Add to Bag', '처음부터 다시(Start over)'],
+   inp='영어나 한국어 문장 하나', out='짧은 글, 찾은 조건과 건수, 작은 상품 카드 4개까지(가격과 품절은 서버 값), 비교 표, 선택 단추', ops=['예시 질문', '보내기·취소·다시 묻기', '조건 빼기·예산 고치기·정렬', '더 보기', '고른 상품 비교', '카드의 색·사이즈·Add to Bag', '처음부터 다시(Start over)'],
    ok=['헤더 Ask로 여는 옆 서랍 (IM-1001 A)', '조회만 하고 담기는 고객이 누름 (AI-5 C)', '소재와 상품 설명까지 찾고 상품끼리 비교 (AI-103 B+)', '예산처럼 꼭 지킬 조건은 풀지 않고, 바꾸려면 고객이 고름 (AI-104 B+)', '살 수 있는 상품만 (AI-105 B+)', '모호하면 질문과 선택 단추 (AI-106 B+)', '4개까지와 고른 까닭, 전체 건수, 더 보기, 정렬 (AI-107 B+)',
-       '더 보기, 정렬, 분명한 조건 변경은 서버가 바로 찾음 (AI-108 B)', '조건과 보인 상품을 대화하는 30분 동안 이어 감. 구매 이력은 쓰지 않음 (AI-110 A)', '영어와 한국어로 답하고 상품명, 가격, 실측은 원본 그대로 (AI-111 C)'],
-   mine=['탭 이름과 예시 문구 2개', '목록과 같은 큰 상품 카드를 한 줄에 하나씩', '상품을 누르면 서랍을 닫음'],
-   open=['작은 카드의 모양: 다음 쪽 그림의 안이 괜찮은지', '작은 카드에서 바로 담게 할지, 상품 상세로 보내기만 할지',
-         '아직 화면에 없는 것: 고른 까닭(서버는 보내지만 보이지 않음), 조건 줄, 건수, 선택 단추, 비교 표. 화면의 답을 받은 뒤 만든다', '예시 문구: 데모에 30만 원 아래 코트가 없어 예시대로 물으면 맞는 상품이 없다. 함께 고친다'],
+       '더 보기, 정렬, 분명한 조건 변경은 서버가 바로 찾음 (AI-108 B)', '조건과 보인 상품을 대화하는 30분 동안 이어 감. 구매 이력은 쓰지 않음 (AI-110 A)', '영어와 한국어로 답하고 상품명, 가격, 실측은 원본 그대로 (AI-111 C)',
+       '더 보기는 아래에 이어 붙임, 조건은 ×와 예산 숫자, 비교는 [Compare these] (사용자 2026-12-24)', '비교는 고객이 고른 상품과 서버의 실제 값만 (사용자 2026-12-24)'],
+   mine=['탭 이름과 예시 문구 2개', '비교할 상품을 고르는 체크 상자는 단추를 누른 뒤에만 보임', '상품을 누르면 서랍을 닫음'],
+   open=['실제 AI의 답을 보고 고칠 것'],
    plan='find',
-   img=[('01_시작', '시작'), ('01_찾는중', '찾는 중'), ('01_답', '답'), ('01_답_아래', '아래로 굴린 답: 카드 하나가 화면을 채움'), ('01_실패', '시간 초과'), ('01_로그인전', '로그인 전')]),
+   img=[('01_시작', '시작'), ('01_찾는중', '찾는 중'), ('01_답', '답과 조건 줄'), ('01_답_아래', '고른 상품 비교'), ('01_실패', '시간 초과'), ('01_로그인전', '로그인 전')]),
  s(2, '사이즈', '로그인한 고객', MADE, place='상품 상세의 수량 칸 옆 [Find my size] → 서랍의 "Find my size" 탭 (품번이 함께 감). 헤더 Ask에서 탭으로도', kind='옆 서랍',
    flow=['상품 상세에서 [Find my size]를 누른다', '가진 옷의 치수나 키·몸무게를 쓴다', '가까운 사이즈와 차이를 표로 본다', '서랍을 닫고 상세에서 사이즈를 직접 고른다'],
    inp='치수(cm) 또는 키·몸무게를 글로', out='추천 사이즈 한 줄, 사이즈별 실측과 차이 표, 주의할 점', ops=['예시 질문', '보내기·취소', '닫으면 [Find my size]로 초점'],
@@ -161,32 +161,10 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px so
 .wb{display:inline-block;border:1px solid #888;padding:0 5px;margin:1px 3px 1px 0;font-size:9px}.wb.on{border:2px solid #222}.wb.dk{background:#222;color:#fff}.wc{border-top:1px solid #ccc;padding:5px 0;display:flex}.wi{width:46px;height:57px;background:#ddd;font-size:8px;text-align:center;padding-top:14px;box-sizing:border-box;margin-right:8px;flex:none}.ww{color:#555}.wr{margin:3px 0}.wm{border:1px solid #888;text-align:center;padding:3px}.wk{margin:6px 0 2px}.wx{border:1px solid #888;height:30px}.shots{display:block;break-before:page}figure{display:inline-block;width:48%;margin:0 1% 8px 0;vertical-align:top;break-inside:avoid}figure img{width:100%;border:1px solid #bbb}figcaption{font-size:11px;color:#555}tr{break-inside:avoid}'''
 
 # 상품 찾기의 답: 확정된 결정(AI-103~AI-107)을 담은 구성안. 그림일 뿐 만든 화면이 아니다
-PLAN_MD = """**답 화면 구성안 [안]** (확정된 AI-103~AI-107을 담음. 만든 화면이 아님)
-
-```
-article.answer "AI answer"
-├ ul.conditions "What we looked for"   Women · Coats · Under ₩2,000,000 · Relaxed: wool   ← 서버가 실제로 쓴 조건
-├ p  짧은 글
-├ div  "4 of 13" · [New in | Price: low to high]                                          ← 움직임은 AI-108
-├ ol.compact > li (4개까지, 한 줄에 하나, 높이 약 116px)
-│  ├ img 88×110 (눌러서 상세로)
-│  ├ Link 상품명 · 색
-│  ├ 가격 · 살 수 있는 사이즈 "S M L"
-│  ├ p.why "100% wool, belted"
-│  └ button "Choose size" → 그 자리에서 사이즈 단추가 펼쳐지고 고르면 "Add to Bag"
-├ button "Show 4 more"
-└ div.choices  question + button 2~5개 + 직접 쓰는 칸은 늘 아래에
-```
-
-지금 카드는 높이 약 480px이라 하나만 보인다. 이 안은 넷이 한 화면(PC 800px)에 거의 들어온다. 휴대폰 390px에서는 둘에서 셋이 보인다."""
+PLAN_MD = """**답 화면** (사용자 승인 2026-12-24, 만들어서 실제 서버로 확인함): 조건 줄과 건수, 정렬, 작은 카드 4개와 까닭, 더 보기, 고른 상품 비교, 선택 단추. 태그 트리는 [01_상품찾기_태그트리_6번.md](01_상품찾기_태그트리_6번.md)"""
 def plan_html():
-    P = [('MW 1', 'Wool Blend Coat', 'Black', '₩1,690,000', 'S M L', '100% wool, belted'), ('2', 'Double-Breasted Coat', 'Navy', '₩1,790,000', 'M L', 'Wool and cashmere, full length'),
-         ('3', 'Cropped Hooded Coat', 'Navy', '₩1,850,000', 'S M', 'Virgin wool, detachable hood'), ('4', 'Oversized Trench', 'Beige', '₩1,950,000', 'S M L', 'Wool lining for winter')]
-    card = lambda p, open_: f'<div class="wc"><div class="wi">사진<br>88×110</div><div class="wt"><u>{p[1]}</u> · {p[2]}<br>{p[3]} · {p[4]}<br><span class="ww">{p[5]}</span><br>' + ('<span class="wb">S</span><span class="wb on">M</span><span class="wb">L</span> <span class="wb dk">Add to Bag</span>' if open_ else '<span class="wb">Choose size</span>') + '</div></div>'
-    left = '<div class="wf"><div class="wh">Shopping assistant<span>CLOSE</span></div><div class="wq">A black wool coat under ₩2,000,000</div><div class="wa"><div class="wl">AI answer</div><div>① <span class="wb">Women</span><span class="wb">Coats</span><span class="wb">Black</span><span class="wb">Under ₩2,000,000</span></div><p>② Four wool coats within your budget.</p><div class="wr">③ 4 of 13 <span>④ <u>New in</u> · Price: low to high</span></div>' + ''.join(card(p, i == 1) for i, p in enumerate(P)) + '<div class="wm">⑦ Show 4 more</div></div></div>'
-    right = '<div class="wf"><div class="wh">Shopping assistant<span>CLOSE</span></div><div class="wq">Something for my mum</div><div class="wa"><div class="wl">AI answer</div><p>Here are two gifts our customers can buy today.</p>' + card(P[0], False) + card(P[3], False) + "<p>⑧ What's your budget?</p><div><span class=\"wb\">Up to ₩300,000</span><span class=\"wb\">Up to ₩1,000,000</span><span class=\"wb\">Over ₩1,000,000</span></div></div><p class=\"wk\">Your question (직접 쓰는 칸은 늘 있음)</p><div class=\"wx\"></div></div>"
-    notes = ['① 서버가 실제로 쓴 조건. 푼 조건은 "Relaxed: wool"처럼 따로 (AI-104)', '② 짧은 글', '③ 전체 가운데 몇 개인지 (AI-107)', '④ 정렬 두 가지. 어떻게 움직일지는 AI-108', '⑤ 카드는 한 줄에 하나, 높이 약 116px. 사진과 이름을 누르면 상세로', '⑥ 고른 까닭. 상품 글에 있는 사실만 (AI-107). [Choose size]를 누르면 그 자리에서 사이즈가 펼쳐지고 고른 뒤 담음', '⑦ 이미 본 상품은 빼고 다음 4개', '⑧ 모호할 때: 보일 것이 있으면 먼저 보이고 질문 하나와 단추 2~5개 (AI-106). 하나만 고름']
-    return '<div class="sec"><h2>1. 상품 찾기: 답 화면 구성안 <span class="tag none">그림만, 만들지 않음</span></h2><p>확정된 AI-103~AI-107을 담았습니다. 지금 카드는 높이가 약 480px이라 하나만 보이는데, 이 안은 넷을 한 번에 견줄 수 있습니다. 상품과 값은 예시입니다.</p><table class="pl"><tr><td>' + left + '</td><td>' + right + '</td><td>' + ul(notes) + '</td></tr></table></div>'
+    notes = ['조건은 ×로 빼고 예산은 숫자로 고칩니다. 누를 때만 바뀝니다', '전체 건수와 보이는 수, 정렬 세 가지', '작은 카드: 색, 사이즈, 고른 까닭, 바로 담기', '더 보기는 아래에 이어 붙이고 같은 상품은 다시 나오지 않습니다', '[Compare these]를 누르고 2~4개를 골라 가격, 재고, 소재, 실측을 견줍니다. 값은 상품 상세와 같은 서버 값입니다', '맞는 상품이 없으면 무엇을 바꿀지 단추로 묻습니다']
+    return '<div class="sec"><h2>1. 상품 찾기: 답 화면</h2><p>2026-12-24에 승인하신 모양으로 만들었습니다. 상품과 값은 데모 자료이고, 답 글은 시험용 가짜 모델입니다.</p>' + ul(notes) + '</div>'
 
 def page():
     o = [f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><h1>AI 서비스 16개의 화면 검토 자료</h1><p class="note">{b(NOTE)}</p>',
