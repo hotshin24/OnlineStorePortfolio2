@@ -130,7 +130,7 @@ PICK = """SELECT x.id FROM (SELECT MAX(r.BATCH_RUN_ID) AS id, r.BATCH_JOB_ID FRO
  UNION SELECT MAX(r.BATCH_RUN_ID), 0 FROM SYS_BATCH_RUN r GROUP BY r.BATCH_RUN_STATUS_CD) x WHERE x.id IS NOT NULL GROUP BY x.id ORDER BY x.id"""
 def check(c, o, truth):
     bad = []
-    if c['ck'] is None: return 'SCREEN', ['화면 값과만 비교: ' + json.dumps(o['rows'], ensure_ascii=False)[:200]]
+    if c['ck'] is None: return 'SCREEN', ['기존 화면 값과만 비교(정답 SQL 없음): ' + json.dumps(o['rows'], ensure_ascii=False)[:200]]
     if o['denial'] and not c['ck'].__qualname__.startswith('denied'): return 'FAIL', ['거절됨 ' + o['denial']]
     c['ck'](truth, o, bad, c); return ('FAIL', bad) if bad else ('PASS', [])
 def compare(calls, res, out=None):
@@ -142,6 +142,7 @@ def compare(calls, res, out=None):
         else: k, w = check(c, o, {a: int(query(s)[0]['n']) for a, s in TODO.items()} if c['sql'] == 'TODO' else query(c['sql']) if c['sql'] else None)
         n[k] = n.get(k, 0) + 1; t.append(f"| {p['id']} | {p['who']} | {p['tool']} {json.dumps(p['args'], ensure_ascii=False) if p['args'] else ''} | {k} | {o['totalCnt'] if o else '-'} | {o['ms'] if o else '-'}ms | {'; '.join(w).replace('|', '/')} |")
         if k == 'FAIL': print(p['id'], '; '.join(w)[:600])
+    t += ['', '기존 화면 값과만 비교한 것(정답 SQL이 없어 독립 확인이 아님): 출고 지연 건수(shipment_stalls) 전부, 오늘 할 일(today_todo)에서 ' + ', '.join(TODO) + '을 뺀 나머지 칸']
     print(n); open(out, 'w', encoding='utf-8').write('\n'.join(t) + '\n') if out else None; return 1 if n.get('FAIL') else 0
 def test():
     import fill_lib, tempfile

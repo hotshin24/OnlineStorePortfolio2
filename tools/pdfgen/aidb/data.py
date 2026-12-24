@@ -516,7 +516,7 @@ POLICY = [
  ('TEST_DAILY_COST_LIMIT', '시험 몫 하루 비용 한도', 'Test Daily Cost Limit', '2', 'USD', 'DECIMAL', 'AI-83 A, AI-88 A', '가상 고객 시험이 하루에 쓸 수 있는 비용'),
  ('CONTENT_RETENTION_PERIOD', '질문·답 본문 보관 기간', 'Content Retention Period', '30', 'DAY', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 질문·답 본문과 내용 해시를 비운다'),
  ('RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '12', 'MONTH', 'INTEGER', 'AI-80 A', '실행을 접수한 날부터 이 기간이 지나면 실행과 딸린 호출 기록을 지운다'),
- ('RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '30', 'SECOND', 'INTEGER', 'AI-95 B', '실시간 실행이 접수된 뒤 차례를 기다리는 최대 시간. 넘으면 모델을 부르지 않고 시간 초과 실패로 끝내고 예약한 비용을 돌려준다. 뒤에서 도는 실행과 가상 고객에는 쓰지 않는다. 허용 범위는 [제안]'),
+ ('RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '30', 'SECOND', 'INTEGER', 'AI-95 B', '실시간 실행이 접수된 뒤 차례를 기다리는 최대 시간. 넘으면 모델을 부르지 않고 시간 초과 실패로 끝내고 예약한 비용을 돌려준다. 뒤에서 도는 실행과 가상 고객에는 쓰지 않는다'),
 ]
 POLICY_LATE = ['RUN_QUEUE_WAIT_LIMIT']  # 번호를 매긴 뒤 더한 정책값: 먼저 매긴 번호를 지키려고 맨 끝 번호를 받는다
 # 다른 부의 그룹에 더하는 값: 원래 그룹 번호를 쓰고 값 번호만 이 블록에서 받는다

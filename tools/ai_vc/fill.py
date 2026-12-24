@@ -32,7 +32,7 @@ def check():
     print('질문', len(CASES), '에이전트', len(n), '시연 최소', min(n.values()), '문제', bad)
     return bad
 def run(s):
-    env = dict(l.strip().split('=', 1) for l in open(REPO + '/.env', encoding='utf-8') if '=' in l and not l.startswith('#'))
+    env = dict(l.strip().split('=', 1) for l in open(os.path.join(os.path.dirname(subprocess.run(['git', '-C', REPO, 'rev-parse', '--path-format=absolute', '--git-common-dir'], capture_output=True, text=True, check=True).stdout.strip()), '.env'), encoding='utf-8') if '=' in l and not l.startswith('#'))
     r = subprocess.run(['docker', 'exec', '-i', '-e', 'MYSQL_PWD', 'shop-mysql', 'mysql', '-uroot', '--default-character-set=utf8mb4',
         '--init-command=SET SESSION transaction_read_only=1, SESSION max_execution_time=30000', env.get('MYSQL_DATABASE', 'shop')],
         input=s + ';', capture_output=True, text=True, env={**os.environ, 'MYSQL_PWD': env['MYSQL_ROOT_PASSWORD'].strip('"\'')})

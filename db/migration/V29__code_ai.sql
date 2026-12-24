@@ -147,7 +147,7 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104844, 1959, 'AI_POLICY', 'TEST_DAILY_COST_LIMIT', '시험 몫 하루 비용 한도', 'Test Daily Cost Limit', '가상 고객 시험이 하루에 쓸 수 있는 비용 (AI-83 A, AI-88 A). 허용 범위 0 ~ 10 (공통코드 CM-56 A).', 60, 'Y', '2', 'USD', 'DECIMAL', '0', '10', 'SYSTEM', 'FLYWAY:V29'),
 (104845, 1959, 'AI_POLICY', 'CONTENT_RETENTION_PERIOD', '질문·답 본문 보관 기간', 'Content Retention Period', '실행을 접수한 날부터 이 기간이 지나면 질문·답 본문과 내용 해시를 비운다 (AI-80 A). 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 70, 'N', '30', 'DAY', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
 (104846, 1959, 'AI_POLICY', 'RUN_RETENTION_PERIOD', '실행 기록 보관 기간', 'Run Retention Period', '실행을 접수한 날부터 이 기간이 지나면 실행과 딸린 호출 기록을 지운다 (AI-80 A). 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).', 80, 'N', '12', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V29'),
-(104849, 1959, 'AI_POLICY', 'RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '실시간 실행이 접수된 뒤 차례를 기다리는 최대 시간. 넘으면 모델을 부르지 않고 시간 초과 실패로 끝내고 예약한 비용을 돌려준다. 뒤에서 도는 실행과 가상 고객에는 쓰지 않는다. 허용 범위는 [제안] (AI-95 B). 허용 범위 5 ~ 60 (공통코드 CM-56 A).', 90, 'Y', '30', 'SECOND', 'INTEGER', '5', '60', 'SYSTEM', 'FLYWAY:V29');
+(104849, 1959, 'AI_POLICY', 'RUN_QUEUE_WAIT_LIMIT', '실시간 실행 접수 대기 한도', 'Real-Time Run Queue Wait Limit', '실시간 실행이 접수된 뒤 차례를 기다리는 최대 시간. 넘으면 모델을 부르지 않고 시간 초과 실패로 끝내고 예약한 비용을 돌려준다. 뒤에서 도는 실행과 가상 고객에는 쓰지 않는다 (AI-95 B). 허용 범위 5 ~ 30 (공통코드 CM-56 A).', 90, 'Y', '30', 'SECOND', 'INTEGER', '5', '30', 'SYSTEM', 'FLYWAY:V29');
 
 -- 그룹을 쓰는 업무 컬럼 (CM-13 A). CHECK가 그룹의 값 전부와 같으면 Y. 실행 수준은 자동 실행을 DB가 막으므로 N (AI-4 B)
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

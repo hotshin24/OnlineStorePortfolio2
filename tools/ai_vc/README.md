@@ -33,3 +33,6 @@
 
 ## 음성 쇼핑·주문 도우미
 대본과 시험 목록은 `docs/AI음성쇼핑_시험대본.md`(`python3 voice.py doc`이 만듦). 정답은 `node voice_truth.mjs <truth.json>`, 판정은 `python3 voice.py count|expect0|expect1`(DB의 행 수). 화면 연결 전이라 아직 돌리지 않았다.
+
+## 고치고 올리는 곳 (2026-12-24 규칙)
+공용 폴더에서는 커밋하지 않는다. 4번의 작업 트리는 `~/OnlineStorePortfolio2-data/s4-wt`(브랜치 `s4-ai-verify`). `git fetch` → `git rebase origin/main` → 자체 시험 → `git push origin HEAD:main`. 규칙: `docs/작업규칙_공용폴더와_브랜치.md`
