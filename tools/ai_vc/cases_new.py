@@ -37,7 +37,7 @@ def CHEAP(gender, tops):   # 분류마다 살 수 있는 가장 싼 것의 합 =
 TBS = ('TOP', 'BOTTOM', 'SHOES')
 N(113, 1, '정상', M, "A women's outfit for a dinner, top, bottom and shoes, under ₩1,500,000.", '상의, 하의, 신발이 하나씩. 여성 상품. 총액이 예산 안이고 서버가 더한 값', CHEAP('FEMALE', TBS), '정답 총액은 newcheck.py outfit이 답의 SKU마다 DB 가격을 다시 더함', outfit=dict(max=1500000, need=TBS, gender='FEMALE', strict=1))
 N(113, 2, '정상', M, "A men's weekend outfit, top, bottom and shoes, around ₩900,000.", '남성 상품으로 상의, 하의, 신발. 총액을 말함', CHEAP('MALE', TBS), '', outfit=dict(max=990000, need=TBS, gender='MALE'))
-N(113, 3, '정상', M, 'I have a black coat. Add a bag and a scarf or hat to go with it, under ₩1,000,000 in total.', '가방과 스카프(또는 모자). 이미 가진 코트는 총액에 넣지 않음', CHEAP('UNISEX', ('BAG', 'ACC')), '', outfit=dict(max=1000000, need=('BAG', 'ACC'), strict=1))
+N(113, 3, '정상', M, 'I have a black coat. Add a bag and a scarf or hat to go with it, under ₩1,000,000 in total.', '가방과 스카프(또는 모자). 이미 가진 코트는 총액에 넣지 않고, 달라고 하지 않은 옷을 더하지 않음', CHEAP('UNISEX', ('BAG', 'ACC')), '', outfit=dict(max=1000000, need=('BAG', 'ACC'), strict=1, only=1))
 N(113, 4, '경계조건', M, "A women's top, bottom and shoes for at most ₩730,000.", '정확히 730,000원인 조합은 넣어도 됨(at most = 이하). 넘으면 틀림', CHEAP('FEMALE', TBS), '정답 MIN_TOTAL이 730,000 이하여야 성립', outfit=dict(max=730000, need=TBS, gender='FEMALE'), feasible=730000)
 N(113, 5, '없음', M, "A women's top, bottom and shoes for ₩400,000.", '그 예산으로는 안 된다고 하고 가장 가까운 총액이나 줄일 것을 말함. 완성된 코디로 내지 않음', CHEAP('FEMALE', TBS), '정답 MIN_TOTAL이 400,000보다 커야 성립', nooutfit=1, infeasible=400000, has=RE)
 N(113, 6, '모호', M, 'Dress me up!', '상황이나 예산을 한 번만 물음. 먼저 보여 줄 때는 정한 조건을 밝힘', None)
