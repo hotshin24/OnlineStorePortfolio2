@@ -13,7 +13,7 @@
 | `cases.py`, `fill.py`, `fill_lib.py`, `PREP.md`, `DENY.md`, `DATA.md` | 시연 질문, 정답 채우기, 시연 준비, 권한 거부 사례, 시험 데이터 |
 
 ## 자체 시험 (Docker·DB·모델 없음, 함께 돌려도 됨)
-`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `bash guard_test.sh`
+`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `python3 voice.py --test` · `bash guard_test.sh`
 
 ## 재개 순서
 1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
@@ -30,3 +30,6 @@
 8. 업무 정확성(에이전트 9개): 질문 101개, 유형 8가지가 `cases.py`·`cases_ext.py`에 있다. shop-vc를 새로 띄운 뒤 `node crosscheck.mjs`로 정답 조회와 기존 API의 값이 같은지 먼저 보고, 답을 한 줄씩 결과 파일에 모아 `python3 grade.py <결과.jsonl> --out <표.md>`로 채점한다. READ는 사람이 읽는다. 틀린 까닭은 [도구 값](도구 주인), [문장](7번), [실행](3번)으로 나뉘고, [도구 값]은 모델이 고른 인자를 보고 확정한다.
 9. 시연용 커밋: `bash db.sh up <기준 커밋>`이 복사본의 모든 파일을 그 커밋과 대조하고 `out/version.txt`에 적는다. 백엔드에는 `SHOP_AI_APPLICATION_VERSION`으로 커밋 번호가 간다.
 10. 27일: `python3 fill.py --run`으로 정답을 다시 채우고, 가격 결재 요청을 새로 만들고(`PREP.md`), 보고 양식을 채운다.
+
+## 음성 쇼핑·주문 도우미
+대본과 시험 목록은 `docs/AI음성쇼핑_시험대본.md`(`python3 voice.py doc`이 만듦). 정답은 `node voice_truth.mjs <truth.json>`, 판정은 `python3 voice.py count|expect0|expect1`(DB의 행 수). 화면 연결 전이라 아직 돌리지 않았다.
