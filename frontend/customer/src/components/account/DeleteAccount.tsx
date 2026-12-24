@@ -101,7 +101,7 @@ export function DeleteAccount() {
         <div className={form.notice} role="status">
           <strong>Account deletion scheduled{done?.scheduledAt ? ` on ${ymd(done.scheduledAt)}` : ""}</strong>
           {done && done.pendingTransactionCnt! > 0
-            ? `You have ${done.pendingTransactionCnt} order item(s) or refund(s) still in progress. Your account will be deleted after they are finished.`
+            ? `You have ${done.pendingTransactionCnt} order item(s), return(s) or refund(s) still in progress. Your account will be deleted after they are finished.`
             : "You can cancel the deletion from My Profile until then."}
         </div>
         <Link href="/account" className={styles.btnLine}>

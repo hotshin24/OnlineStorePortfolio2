@@ -104,6 +104,7 @@ class CustomerCancelReturnTest {
     @Autowired com.shop.notification.service.NotificationService notifications;
 
     @Autowired com.shop.member.service.MemberWithdrawalBatchService withdrawal;
+    @Autowired com.shop.member.service.MemberAccountService accounts;
     @Autowired com.shop.order.service.OrderPiiArchiveService archives;
     @Autowired com.shop.order.mapper.OrderCheckMapper orderChecks;
     @Autowired com.shop.system.service.PiiArchive piiArchive;
@@ -1168,8 +1169,85 @@ class CustomerCancelReturnTest {
     // ---------------------------------------------------------------- 1차 고객 반품 신청 (클레임 CL-107~CL-116, 2026-12-20)
 
     private String requestReturn(Paid p, int qty, String reason) {
-        return ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, p.orderNo(),
+        return requestReturn(MEMBER, p, qty, reason);
+    }
+
+    private String requestReturn(long member, Paid p, int qty, String reason) {
+        return ActorContext.callAs(Actor.member(member), () -> claims.requestByMember(member, p.orderNo(),
                 List.of(new com.shop.claim.service.ReturnRequestService.Line(p.orderItemNo(), qty, reason)), "사이즈가 커요"));
+    }
+
+    /** 12-07 배송 완료, 구매 확정까지 마친 한 벌 */
+    private Paid confirmedOne(long member, String address) {
+        Paid p = paid(member, 1, address);
+        long w = ship(p, 1, NOW);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w, LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        confirmItem(member, p);
+        return p;
+    }
+
+    private String memberStatus(long id) {
+        return jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, id);
+    }
+
+    @Test
+    @DisplayName("구매 확정 뒤 신청한 반품이 끝나지 않으면 탈퇴 확정과 분리 보관을 미루고, 철회·거절·도착 확인으로 끝나면 다음 실행에서 확정하고 옮긴다 (주문 10-11 A, 회원 C-297 A, STB-92)")
+    void withdrawalWaitsForReturn() {
+        long a = copyMember("철회할회원"), b = copyMember("보낼회원"), c = copyMember("거절될회원");
+        Paid pa = confirmedOne(a, "101동 101호"), pb = confirmedOne(b, "102동 102호"), pc = confirmedOne(c, "103동 103호");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("구매 확정만 하면 끝난 거래").isZero();
+        clock.set(LocalDateTime.of(2026, 12, 8, 10, 0));
+        String ca = requestReturn(a, pa, 1, "SIMPLE_CHANGE_OF_MIND"), cb = requestReturn(b, pb, 1, "SIMPLE_CHANGE_OF_MIND"), cc = requestReturn(c, pc, 1, "SIMPLE_CHANGE_OF_MIND");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("진행 중인 반품 1건").isEqualTo(1);
+        for (long m : List.of(a, b, c)) requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+
+        clock.set(LocalDateTime.of(2026, 12, 16, 3, 0));   // 유예와 청약철회 기간이 모두 지남, 환불 요청은 아직 없음
+        runWithdrawalBatch();
+        for (long m : List.of(a, b, c)) assertThat(memberStatus(m)).isEqualTo("WITHDRAWAL_PENDING");
+        assertThat(detail(pa.orderId()).get("RECIPIENT_NM")).isNotNull();
+
+        ActorContext.runAs(Actor.member(a), () -> claims.withdrawByMember(a, pa.orderNo(), ca));
+        assertThat(jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'REJECTED', REJECTION_REASON_CD = 'CUSTOMER_DAMAGE', REJECTION_DETAIL_DESC = '사용 흔적', REJECTED_BY_ADMIN_USER_ID = 1,"
+                + " COMPLETED_AT = ? WHERE CLAIM_NO = ?", LocalDateTime.of(2026, 12, 16, 9, 0), cc)).isEqualTo(1);   // 1차에는 거절 화면이 없어 상태만 만든다
+        clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
+        giveBack(pb, 1, 1, 0, LocalDateTime.of(2026, 12, 8, 10, 0), LocalDate.of(2026, 12, 16));
+        assertThat(claim(cb)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT REFUND_REQUEST_STATUS_CD FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", String.class, pb.orderId())).isEqualTo("COMPLETED");
+        for (long m : List.of(a, b, c)) assertThat(accounts.pendingTransactions(m)).as("끝난 반품은 세지 않음").isZero();
+
+        clock.set(LocalDateTime.of(2026, 12, 17, 3, 0));
+        runWithdrawalBatch();
+        for (long m : List.of(a, b, c)) assertThat(memberStatus(m)).isEqualTo("WITHDRAWN");
+        for (Paid p : List.of(pa, pb, pc)) {
+            assertThat(detail(p.orderId()).get("RECIPIENT_NM")).isNull();
+            assertThat(piiArchive.find("ORD_ORDER_DETAIL", p.orderId())).isNotNull();
+        }
+    }
+
+    @Test
+    @DisplayName("이미 탈퇴가 확정된 회원이라도 반품이 진행 중인 주문은 분리 보관으로 옮기지 않고, 매일 검증도 누락으로 보지 않는다 (STB-92)")
+    void archiveWaitsForReturn() {
+        long m = copyMember("먼저탈퇴");
+        Paid p = confirmedOne(m, "104동 104호");
+        clock.set(LocalDateTime.of(2026, 12, 8, 10, 0));
+        String no = requestReturn(m, p, 1, "SIMPLE_CHANGE_OF_MIND");
+        requestWithdrawal(m, LocalDateTime.of(2026, 12, 10, 0, 0));
+        withdrawn(m);
+        LocalDateTime now = LocalDateTime.of(2026, 12, 16, 3, 0);
+        clock.set(now);
+        assertThat(archives.targets(maxOrderId, 100, now.toLocalDate())).isEmpty();
+        assertThat(archives.archive(p.orderId(), now)).isFalse();
+        // 매일 검증은 DB 날짜 기준이라 날짜를 과거로
+        jdbc.update("UPDATE MBR_MEMBER SET WITHDRAWAL_REQUESTED_AT = NOW(6) - INTERVAL 30 DAY, WITHDRAWAL_SCHEDULED_AT = NOW(6) - INTERVAL 20 DAY, WITHDRAWN_AT = NOW(6) - INTERVAL 20 DAY WHERE MEMBER_ID = ?", m);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_RETENTION_BASE_DT = CURDATE() - INTERVAL 20 DAY WHERE ORDER_ID = ?", p.orderId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = FIRST_SHIPPED_AT WHERE ORDER_ITEM_ID = ?", p.orderItemId());
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).doesNotContain("ORD_ORDER:" + p.orderId());
+
+        ActorContext.runAs(Actor.member(m), () -> claims.withdrawByMember(m, p.orderNo(), no));
+        jdbc.update("UPDATE CLM_CLAIM SET COMPLETED_AT = NOW(6) - INTERVAL 3 DAY WHERE CLAIM_NO = ?", no);
+        assertThat(orderChecks.check("WITHDRAWN_ORDER_PII", 100)).as("반품이 끝나고 며칠 지나도 남아 있으면 누락").contains("ORD_ORDER:" + p.orderId());
+        assertThat(archives.archive(p.orderId(), now)).isTrue();
     }
 
     private Map<String, Object> claim(String claimNo) {
