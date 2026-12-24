@@ -3,10 +3,12 @@
 # 진행 중인 노출 제한은 상품평마다 한 행뿐이라, 뒤에 생긴 까닭을 풀 때 다시 읽지 않으면 잊는다.
 from collections import Counter
 KO = {'R': '5명 신고', 'r': '신고 기각', 'D': '배송 완료 취소', 'd': '다시 배송 완료', 'A': '관리자 숨김', 'a': '관리자가 다시 보임', 'X': '권리침해로 가림', 'x': '가림을 풂'}
-def publish(s, how):
+def publish(s, how, e):
     """다시 보이려 할 때. how: 어느 문서의 확인 목록을 쓰나"""
     if how == '18번 목록': s['now'] = 'D' if 'D' in s['live'] else None                                  # 남은 수량, 받은 수량, 열린 임시조치
     elif how == '9번 목록': s['now'] = 'D' if 'D' in s['live'] else (s['old'].pop() if s['old'] else None)   # 거기에 "대체된 제한이 남지 않음"
+    elif how == '확정표':                                                                                   # 상품평_확정표 5장: 다시 배송 완료는 신고 5명까지, 그 밖에는 9번 목록
+        s['now'] = 'X' if 'X' in s['live'] else s['old'].pop() if s['old'] else 'D' if 'D' in s['live'] else 'R' if e == 'd' and 'R' in s['live'] else None
     else: s['now'] = next((k for k in 'XARD' if k in s['live']), None)                                    # 남은 까닭을 모두 다시 읽음
 def step(s, e, how):
     s = dict(s, live=set(s['live']), old=list(s['old'])); k = e.upper()
@@ -18,7 +20,7 @@ def step(s, e, how):
     else:
         if e in 'ax' and s['now'] != k: return None                        # 사람이 푸는 것은 지금 걸린 제한만
         s['live'].discard(k); s['old'] = [x for x in s['old'] if x != k] if how != '18번 목록' else s['old']
-        if s['now'] == k: publish(s, how)
+        if s['now'] == k: publish(s, how, e)
     return s
 def walk(how):
     n = 0; leak = Counter(); over = 0; ex = {}; auto = 0
@@ -32,6 +34,6 @@ def walk(how):
             if t: go(t, path + e, [x for x in left if x != e] + ([e.lower()] if e.isupper() else []))
     go({'now': None, 'live': set(), 'old': []}, '', list('RDAX')); return n, leak, over, ex, auto
 if __name__ == '__main__':
-    for how in ('18번 목록', '9번 목록', '모두 다시 읽음'):
+    for how in ('18번 목록', '9번 목록', '확정표', '모두 다시 읽음'):
         n, leak, over, ex, auto = walk(how); print(f'{how}: 상황 {n:,}개 | 까닭이 남았는데 보임 {sum(leak.values()):,} (그 순간이 다시 배송 완료로 저절로 보인 것 {auto:,}) | 까닭이 없는데 숨음 {over:,}')
         for k, p in sorted(ex.items(), key=lambda x: len(x[1]))[:4]: print(f'   남은 까닭 {"·".join(KO[c] for c in k)}: {" → ".join(KO[c] for c in p)}')
