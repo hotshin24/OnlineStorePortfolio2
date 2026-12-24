@@ -3,7 +3,7 @@
 import json, os, re, signal, statistics, subprocess, sys, threading, time, traceback, uuid
 from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
-from shop import MODEL, PG, Admin, Client, Order, ask, beside, one, sql, tool, until
+from shop import MODEL, PG, PUSHED, Admin, Client, Order, ask, beside, during, one, sql, tool, until
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); RESULT = ROOT + '/docs/아키텍처고도화/시험결과_14번.jsonl'; RECORD = os.environ.get('CHAOS_RECORD') or ROOT + '/docs/아키텍처고도화/시험기록_14번.jsonl'
 DEMO = os.environ.get('CHAOS_DEMO') == '1'; ROUNDS = 1 if DEMO else 3      # 시연은 한 번만 보이고 시험결과 파일에 적지 않는다
 BUYERS, AI_USERS = 50, 18           # 실시간 AI 자리 6 + 대기 12 = 18을 모두 채운다
@@ -70,21 +70,21 @@ def void(w, block, why):
     LAST.update(verdict='VOID', why=why); print(f'★무효({block}): {why}. 결과 파일에 적지 않음'); return 2
 
 
-def record(w, block, seconds, code):
+def record(w, block, seconds, code, pushed=None):
     """모든 회를 시험기록_14번.jsonl에 한 줄씩: 통과, 실패, 판정 불가, 무효, 중단, 시연. 회차와 까닭, 다시 돌릴 명령을 남긴다. 발표와 관제는 이 파일을 읽지 않는다"""
     old = [json.loads(x) for x in open(RECORD, encoding='utf-8') if x.strip()] if os.path.exists(RECORD) else []; c = w + '/commit'
     row = dict(no=sum(x['block'] == block for x in old) + 1, block=block, verdict=LAST.get('verdict', 'VOID'), why=LAST.get('why', '판정을 남기지 못하고 끝남' if code else ''), demo=DEMO, at=time.strftime('%Y-%m-%d %H:%M'), seconds=round(seconds), commit=open(c).read().strip() if os.path.exists(c) else '',
-               rounds=ROUNDS, beside=beside(), load1=round(os.getloadavg()[0], 1), evidence=LAST.get('evidence', ''), command=f'bash tools/resilience/chaos.sh {"demo" if DEMO else "run"} {block}')
+               rounds=ROUNDS, beside=beside(), swapOutMb10s=pushed, load1=round(os.getloadavg()[0], 1), evidence=LAST.get('evidence', ''), command=f'bash tools/resilience/chaos.sh {"demo" if DEMO else "run"} {block}')
     open(RECORD, 'a', encoding='utf-8').write(json.dumps(row, ensure_ascii=False) + '\n'); print(f"원본 기록: {block} {row['no']}회차 {row['verdict']} {row['why']}"); return row
 
 
 def main(block, w):
     """어떻게 끝나든 원본 기록 한 줄을 남긴다. 중간에 멈춘 것은 제품의 실패가 아니라 무효로 적고 까닭을 남긴다"""
     def cut(*_): raise SystemExit('시간이 다 되었거나 밖에서 멈춤')
-    signal.signal(signal.SIGTERM, cut); t = time.time(); LAST.clear(); code = 1
-    try: code = ALL[block](w) or 0
+    signal.signal(signal.SIGTERM, cut); t = time.time(); LAST.clear(); code = 1; pushed = None
+    try: code, pushed = during(lambda: ALL[block](w) or 0)
     except BaseException as x: LAST.setdefault('verdict', 'VOID'); LAST.setdefault('why', f'중단: {type(x).__name__} {x}'[:300]); traceback.print_exc()
-    if block != 'prepare' or code: record(w, block, time.time() - t, code)
+    if block != 'prepare' or code: record(w, block, time.time() - t, code, pushed)
     return code
 
 
@@ -177,11 +177,16 @@ SAME = .2      # 장애 앞뒤의 정상 p95가 20% 넘게 다르면 그 비교�
 
 
 def compare(seq):
-    """[(이름, p95), …]에서 정상-장애-정상마다 장애 ÷ 앞뒤 정상의 평균. 앞뒤가 다르면 usable=False"""
+    """[(이름, p95, 10초에 밀려난 MB), …]에서 정상-장애-정상마다 장애 ÷ 앞뒤 정상의 평균. 앞뒤가 다르거나 셋 가운데 하나라도 메모리가 밀렸으면 usable=False"""
     out = []
-    for (a, x), (arm, y), (b, z) in zip(seq, seq[1:], seq[2:]):
-        if a == b == 'normal' != arm: out.append(dict(arm=arm, before=x, during=y, after=z, ratio=round(y / ((x + z) / 2), 3), usable=abs(x - z) / min(x, z) <= SAME))
+    for (a, x, m1), (arm, y, m2), (b, z, m3) in zip(seq, seq[1:], seq[2:]):
+        if a == b == 'normal' != arm: out.append(dict(arm=arm, before=x, during=y, after=z, ratio=round(y / ((x + z) / 2), 3), usable=abs(x - z) / min(x, z) <= SAME and max(m1, m2, m3) < PUSHED))
     return out
+
+
+def steady(rounds):
+    """메모리가 밀린 칸이 없는 회만. 응답 시간은 이것으로만 말한다. (쓸 회, 판정할 만큼 있는가). 두 회(시연은 한 회)는 있어야 한다. 자료가 맞는지는 모든 회로 본다"""
+    ok = [r for r in rounds if all(x['swapOutMb'] < PUSHED for x in r.values())]; return ok or rounds, len(ok) >= min(2, len(rounds))
 
 
 def valid_rounds(cs):
@@ -203,14 +208,14 @@ def model_down(w, n=120):
     for i in range(1 if DEMO else 2):
         r = []
         for name, conf in arms:
-            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])) if conf else []; time.sleep(1); lock = lock_ms(); t0 = time.time(); os_ = orders(buy, ss, n); t1 = time.time(); lock = lock_ms() - lock; still = one(OPEN_AI)
+            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])) if conf else []; time.sleep(1); lock = lock_ms(); t0 = time.time(); os_, mb = during(lambda: orders(buy, ss, n)); t1 = time.time(); lock = lock_ms() - lock; still = one(OPEN_AI)
             until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
             r.append(dict(arm=name, ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), perSec=round(n / (t1 - t0), 2), aiAccepted=sum(x[0] == 202 for x in said), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), aiOpenAtEnd=still, aiAsExpected=not conf or ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran],
-                          load1=round(os.getloadavg()[0], 1), rowLockMs=lock, waits=waits(w, t0, t1), bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) | dict(arm=name) for o in os_]; print(r[-1], flush=True)
+                          load1=round(os.getloadavg()[0], 1), swapOutMb=mb, rowLockMs=lock, waits=waits(w, t0, t1), bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) | dict(arm=name) for o in os_]; print(r[-1], flush=True)
         rounds.append(r)
-    cs = [c for r in rounds for c in compare([(x['arm'], x['p95']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
+    cs = [c for r in rounds for c in compare([(x['arm'], x['p95'], x['swapOutMb']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
     v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max((c['ratio'] for c in good or cs)), validRounds=valid_rounds(cs), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
-             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r))
+             aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r), swapOutMb10s=max(x['swapOutMb'] for r in rounds for x in r))
     others = v['orderSuccessPct'] == 100 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
     ok = judge_down(others, v['p95Ratio'], bool(good), v['validRounds'])
     return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + (', 발표용 확정 아님' if v['validRounds'] < 2 else ''), raw)
@@ -293,12 +298,12 @@ def metrics_cost(w, sec=40):
             try: chaos('start')
             finally: os.environ.pop('CHAOS_SIDE')
             st = Admin().call('GET', OPS + 'system?points=0')[0]; assert (st == 200) == (side == 'after'), (side, st, '판이 바뀌지 않음')
-            shopping = shoppers(buy, ss); shopping(time.monotonic() + 15, []); b = checks.base(); log = []; shopping(time.monotonic() + sec, log)
-            r[side] = dict(done=len(log), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), load1=round(os.getloadavg()[0], 1), bad=checks.bad(checks.run(b, w + '/pg.db'))); print(side, r[side], flush=True)
+            shopping = shoppers(buy, ss); shopping(time.monotonic() + 15, []); b = checks.base(); log = []; _, mb = during(lambda: shopping(time.monotonic() + sec, log))
+            r[side] = dict(swapOutMb=mb, done=len(log), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), load1=round(os.getloadavg()[0], 1), bad=checks.bad(checks.run(b, w + '/pg.db'))); print(side, r[side], flush=True)
         pairs.append(r)
-    more = {k: [round((r['after'][k] / r['before'][k] - 1) * 100, 2) for r in pairs] for k in ('browseP95', 'orderP95')}
-    v = dict(browseP95Pct=max(more['browseP95']), orderP95Pct=max(more['orderP95']), browseP95PctMedian=statistics.median(more['browseP95']), orderP95PctMedian=statistics.median(more['orderP95']), noisePct=max(spread([r['before'][k] for r in pairs]) for k in more), failed=max(x['failed'] for r in pairs for x in r.values()), brokenRules=max(len(x['bad']) for r in pairs for x in r.values()))
-    v['p95Pct'] = max(v['browseP95Pct'], v['orderP95Pct']); ok = judge5(v['p95Pct'], v['noisePct'])
+    calm, enough = steady(pairs); more = {k: [round((r['after'][k] / r['before'][k] - 1) * 100, 2) for r in calm] for k in ('browseP95', 'orderP95')}
+    v = dict(browseP95Pct=max(more['browseP95']), orderP95Pct=max(more['orderP95']), browseP95PctMedian=statistics.median(more['browseP95']), orderP95PctMedian=statistics.median(more['orderP95']), droppedRounds=sum(r not in calm for r in pairs) if enough else len(pairs), swapOutMb10s=max(x['swapOutMb'] for r in pairs for x in r.values()), noisePct=max(spread([r['before'][k] for r in calm]) for k in more), failed=max(x['failed'] for r in pairs for x in r.values()), brokenRules=max(len(x['bad']) for r in pairs for x in r.values()))
+    v['p95Pct'] = max(v['browseP95Pct'], v['orderP95Pct']); ok = judge5(v['p95Pct'], v['noisePct']) if enough else None
     return save(w, 'METRICS_COST', pairs, v, False if v['failed'] or v['brokenRules'] else ok, '가짜 모델', '지표 코드를 넣기 전 커밋과 뒤 커밋. ' + open(w + '/sides').read().strip(), [])
 
 
@@ -310,15 +315,15 @@ def ops_burden(w, sec=40):
     for i in range(ROUNDS):
         r = {}; names = list(OPEN)
         for name in names[i % 3:] + names[:i % 3]:
-            b = checks.base(); stop = threading.Event(); seen = []; log = []; th = watch(a.cookies, OPEN[name], stop, seen); t0 = time.strftime('%Y-%m-%dT%H:%M:%S'); s = time.monotonic(); shopping(s + sec, log); took = time.monotonic() - s; t1 = time.strftime('%Y-%m-%dT%H:%M:%S'); stop.set(); [t.join() for t in th]
-            r[name] = dict(done=len(log), perSec=round(len(log) / took, 2), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), opsCalls=len(seen), opsErrors=sum(x[1] != 200 for x in seen),
+            b = checks.base(); stop = threading.Event(); seen = []; log = []; th = watch(a.cookies, OPEN[name], stop, seen); t0 = time.strftime('%Y-%m-%dT%H:%M:%S'); s = time.monotonic(); _, mb = during(lambda: shopping(s + sec, log)); took = time.monotonic() - s; t1 = time.strftime('%Y-%m-%dT%H:%M:%S'); stop.set(); [t.join() for t in th]
+            r[name] = dict(swapOutMb=mb, done=len(log), perSec=round(len(log) / took, 2), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), opsCalls=len(seen), opsErrors=sum(x[1] != 200 for x in seen),
                            bad=checks.bad(checks.run(b, w + '/pg.db'))) | pool(a.must('GET', OPS + 'system?points=180')['points'], t0, t1); print(name, r[name])
         rounds.append(r)
-    more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in rounds), 2); seen_ = lambda arm, k: [r[arm][k] for r in rounds if r[arm][k] is not None]; ARMS = (('None', 'none'), ('One', 'one'), ('Many', 'many'))
-    v = {f'{k}{n}': more(arm, m) for n, arm in (('One', 'one'), ('Many', 'many')) for k, m in (('browseP95Pct', 'browseP95'), ('orderP95Pct', 'orderP95'))} | {f'perSecPct{n}': round(min((r[arm]['perSec'] / r['none']['perSec'] - 1) * 100 for r in rounds), 2) for n, arm in (('One', 'one'), ('Many', 'many'))}
+    calm, enough = steady(rounds); more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in calm), 2); seen_ = lambda arm, k: [r[arm][k] for r in calm if r[arm][k] is not None]; ARMS = (('None', 'none'), ('One', 'one'), ('Many', 'many'))
+    v = {f'{k}{n}': more(arm, m) for n, arm in (('One', 'one'), ('Many', 'many')) for k, m in (('browseP95Pct', 'browseP95'), ('orderP95Pct', 'orderP95'))} | {f'perSecPct{n}': round(min((r[arm]['perSec'] / r['none']['perSec'] - 1) * 100 for r in calm), 2) for n, arm in (('One', 'one'), ('Many', 'many'))}
     v |= {f'{k}{n}': worst_(seen_(arm, m)) for n, arm in ARMS for k, m, worst_ in (('dbActive', 'dbActiveMax', max), ('dbWaiting', 'dbWaitingMax', max), ('perSec', 'perSec', min), ('browseP95Ms', 'browseP95', max), ('orderP95Ms', 'orderP95', max)) if seen_(arm, m)} | dict(failed=max(x['failed'] for r in rounds for x in r.values()), opsErrors=max(x['opsErrors'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
-    v |= dict(p95Pct=max(v[k] for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')), noisePct=max(spread([r['none'][k] for r in rounds]) for k in ('browseP95', 'orderP95')))
-    clear = judge5(v['p95Pct'], v['noisePct']); wrong = v['failed'] or v['opsErrors'] or v['brokenRules'] or not all(x['samples'] >= 5 for r in rounds for x in r.values())
+    v |= dict(p95Pct=max(v[k] for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')), droppedRounds=sum(r not in calm for r in rounds) if enough else len(rounds), noisePct=max(spread([r['none'][k] for r in calm]) for k in ('browseP95', 'orderP95')))
+    clear = judge5(v['p95Pct'], v['noisePct']) if enough else None; wrong = v['failed'] or v['opsErrors'] or v['brokenRules'] or not all(x['samples'] >= 5 for r in rounds for x in r.values())
     ok = False if wrong else clear
     return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 지표 코드 자체의 부담(넣기 전 커밋과의 비교)은 따로', [])
 
@@ -361,9 +366,9 @@ def db_cut(w):
     return save(w, 'DB_CUT', rounds, v, not (v['unresolved'] or v['duplicatePayments'] or v['brokenRules']) and v['failedDuring'] < 160, '없음', '끊김 5초, 멈춤 5초, 100ms 지연 10초를 한 번씩', raw)
 
 
-def judge_flood(others, ratio, quiet):
+def judge_flood(others, ratio, quiet, enough=True):
     """AI가 없을 때의 p95끼리 20% 넘게 다르면 1.2배를 가릴 수 없다. 흔들림의 규칙은 MODEL_DOWN과 같다 (재기 전에 정함)"""
-    return False if not others else None if spread(quiet) > SAME * 100 else ratio <= 1.2
+    return False if not others else None if not enough or spread(quiet) > SAME * 100 else ratio <= 1.2
 
 
 def ai_flood(w, n=80):
@@ -377,11 +382,11 @@ def ai_flood(w, n=80):
                 for _ in range(8):
                     if stop.is_set(): return
                     ask(c); stop.wait(1)
-            th = [threading.Thread(target=keep, args=(c,)) for c in ai] if name == 'flood' else []; [t.start() for t in th]; time.sleep(1); os_ = orders(buy, ss, n); done = one(f"SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND ENDED_AT IS NOT NULL"); busy = one(OPEN_AI); stop.set(); [t.join() for t in th]; until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘')
-            r[name] = dict(ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), aiFinished=done, aiOpenAtEnd=busy, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
+            th = [threading.Thread(target=keep, args=(c,)) for c in ai] if name == 'flood' else []; [t.start() for t in th]; time.sleep(1); os_, mb = during(lambda: orders(buy, ss, n)); done = one(f"SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND ENDED_AT IS NOT NULL"); busy = one(OPEN_AI); stop.set(); [t.join() for t in th]; until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘')
+            r[name] = dict(swapOutMb=mb, ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), aiFinished=done, aiOpenAtEnd=busy, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
         rounds.append(r)
-    f = [r['flood'] for r in rounds]; v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in f) * 100, 2), p95Ratio=round(max(r['flood']['p95'] / r['quiet']['p95'] for r in rounds), 3), aiFinished=min(x['aiFinished'] for x in f), aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in f), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
-    return save(w, 'AI_FLOOD', rounds, v, judge_flood(v['orderSuccessPct'] == 100 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0, v['p95Ratio'], [r['quiet']['p95'] for r in rounds]), '가짜 모델', 'AI 18명이 자리를 계속 채움. 비교는 AI 요청이 없을 때', raw)
+    f = [r['flood'] for r in rounds]; calm, enough = steady(rounds); v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in f) * 100, 2), p95Ratio=round(max(r['flood']['p95'] / r['quiet']['p95'] for r in calm), 3), droppedRounds=sum(r not in calm for r in rounds) if enough else len(rounds), swapOutMb10s=max(x['swapOutMb'] for r in rounds for x in r.values()), aiFinished=min(x['aiFinished'] for x in f), aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in f), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
+    return save(w, 'AI_FLOOD', rounds, v, judge_flood(v['orderSuccessPct'] == 100 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0, v['p95Ratio'], [r['quiet']['p95'] for r in calm], enough), '가짜 모델', 'AI 18명이 자리를 계속 채움. 비교는 AI 요청이 없을 때', raw)
 
 
 def ai_rows(b): return {r[0]: r[1:] for r in sql(f"SELECT AI_RUN_ID, AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), ACTUAL_COST_AMT, COALESCE(ENDED_AT,''), COALESCE(PARENT_AI_RUN_ID,'') FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")}
