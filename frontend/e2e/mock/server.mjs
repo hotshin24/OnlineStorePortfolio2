@@ -5,13 +5,28 @@ const color = { styleColorId: 1, colorCd: "BK", colorDisplayNm: "Black", salePri
   skus: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false, purchasable: true }] };
 const detail = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", brandNm: "MONOWAVE", categoryPathKeyVal: "OUTER/COAT", targetGenderCd: "MALE",
   listPriceAmt: 199000, currentSalePriceAmt: 199000, saleState: "ON_SALE", soldOut: false, colors: [color], media: [] };
+// 검색 로봇용 (AI-93): 특가 + 품절 + 이름에 태그가 든 상품, 판매 기간이 끝난 상품. 숨긴 상품(MOCK404)은 실제 백엔드처럼 404
+const sku = (skuId, sizeCd, salePriceAmt, soldOut, saleState = "ON_SALE") => ({ skuId, sizeCd, salePriceAmt, soldOut, saleState, purchasable: !soldOut && saleState === "ON_SALE" });
+const media = [{ styleMediaId: 1, styleColorId: 2, mediaKindCd: "IMAGE", mediaTypeCd: "THUMBNAIL", mediaUrl: "styles/2/a.webp", alternativeTextCn: null }];
+const sale = { ...detail, styleId: 2, styleNo: "MOCK002", styleNm: "Knit </script><b>Tag</b>", summaryDesc: "Soft \"wool\" knit", metaDescription: "SEO only", media, colors: [
+  { ...color, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 20, compareBasePriceAmt: 100000, compareBaseFromAt: "2026-12-01T00:00:00", priceApplyEndAt: "2026-12-31T23:59:59", skus: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] },
+  { ...color, styleColorId: 3, colorCd: "RD", colorDisplayNm: "Red", salePriceAmt: 100000, preorderYn: "Y", skus: [sku(23, "M", 100000, false)] }] };
+const ended = { ...detail, styleId: 3, styleNo: "MOCK003", saleState: "ENDED", colors: [{ ...color, saleState: "ENDED", skus: [sku(31, "M", 199000, false, "ENDED")] }] };
+const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level: 1, pathKey, name, styleCnt, children });
 const routes = [
+  [/^\/api\/products\/MOCK002/, sale], [/^\/api\/products\/MOCK003/, ended],
+  [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
   [/^\/api\/products\/delivery-policy/, { freeDeliveryThresholdAmt: 50000, baseDeliveryFeeAmt: 3000, returnDeliveryFeeAmt: 3000 }],
   [/^\/api\/products\/MOCK001/, detail],
   [/^\/api\/products\?/, { items: [], nextCursor: null, totalCnt: 0 }],
-  [/^\/api\/categories/, [{ categoryPathKeyVal: "OUTER", categoryNm: "아우터", categoryEnglishNm: "Outerwear", children: [] }]],
+  [/^\/api\/categories/, [cat("OUTER", "Outerwear", 2, [cat("OUTER/COAT", "Coats", 2)]), cat("DRESS", "Dresses", 0)]],
 ];
 createServer((req, res) => {
+  // 사이트맵이 채널마다 끝까지 읽는지: 첫 쪽에 커서, PC에만 보이는 상품 하나
+  if (/size=100/.test(req.url) && !/cursor=/.test(req.url)) {
+    const items = [{ styleNo: "MOCK001" }, ...(req.headers["x-sales-channel"] === "PC" ? [{ styleNo: "PCONLY" }] : [])];
+    return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ items, nextCursor: "next", totalCnt: items.length + 1 }));
+  }
   const hit = req.url === "/ready" ? [null, {}] : routes.find(([re]) => re.test(req.url));
   res.writeHead(hit ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(hit ? hit[1] : { code: "NOT_MOCKED" }));
 }).listen(Number(process.env.MOCK_PORT ?? 8199), "127.0.0.1");

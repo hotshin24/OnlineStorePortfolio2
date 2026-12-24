@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { siteUrl } from "@/config/crawl";
 import { Suspense } from "react";
 import { AuthPopup } from "@/components/auth/AuthPopup";
 import { AttributionCapture } from "@/components/layout/AttributionCapture";
@@ -11,7 +12,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 
 // 공유 미리 보기 사진을 절대 주소로 만드는 기준 주소 (IM-892 B). 운영에서는 환경 변수 SITE_URL로 실제 도메인을 준다.
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3001"),
+  metadataBase: new URL(siteUrl),
   title: { default: "MONOWAVE", template: "%s | MONOWAVE" },
   description: "MONOWAVE online store",
 };

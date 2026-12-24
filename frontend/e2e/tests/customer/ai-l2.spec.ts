@@ -3,8 +3,8 @@ import { readAnswer } from "../../../admin/src/lib/aiRun";
 import { BACKEND, CUSTOMER } from "../../lib/env";
 import { newMember } from "../../lib/member";
 
-// 고객 도우미 L2 연결 시험 (실제 백엔드 + 가짜 모델). AI_L2=1일 때만 등록. 설명은 tests/admin/ai-l2.spec.ts
-if (process.env.AI_L2) {
+// 고객 도우미 L2 연결 시험 (실제 백엔드 + 가짜 모델). AI_L2에 PRODUCT_FINDER가 있을 때만 등록 (사이즈 도우미도 함께 켜져 있어야 함). 설명은 tests/admin/ai-l2.spec.ts
+if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
   test("L2 고객 도우미: 두 도우미가 끝나고, 비회원·다른 회원은 거절, 몸 치수는 브라우저에 남지 않음", async () => {
     test.setTimeout(300_000);
     const ctx = await request.newContext({ baseURL: CUSTOMER });

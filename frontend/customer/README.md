@@ -1,3 +1,12 @@
+# MONOWAVE 고객 앱
+
+개발: `npm run dev` (3001, 백엔드 8089). 운영 빌드: `SITE_URL=https://실제도메인 npm run build`.
+
+- `SITE_URL`은 사이트맵, 구조화 데이터, canonical, 공유 사진의 주소다. 운영 빌드에 없거나 https 도메인이 아니면 빌드가 멈춘다. 빌드할 때 정해지므로 도메인을 바꾸면 다시 빌드한다.
+- 로컬이나 시험용으로 운영 빌드를 만들 때만 `SITE_ENV=test`를 함께 준다. 배포 설정에는 넣지 않는다.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

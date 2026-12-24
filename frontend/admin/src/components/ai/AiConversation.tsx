@@ -40,6 +40,7 @@ export function AiConversation({ agent, context, examples, drafts }: {
         <ol className={styles.turns}>
         {c.turns.map((t) => (
           <li key={t.key}>
+            {t.fresh && <p className={styles.state}>앞 대화가 끝나 새 대화로 물었습니다. 앞 질문의 내용은 이어지지 않습니다.</p>}
             <p className={styles.question}>{t.question || "(질문을 불러오는 중)"}</p>
             <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} drafts={drafts} />
           </li>

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
 import { categoryHref, categoryTrail } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
+import { productJsonLd } from "@/lib/productJsonLd";
 import type { Gender, ProductDetailData } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
 import { ProductView } from "@/components/detail/ProductView";
@@ -81,6 +82,8 @@ async function Detail({ params, searchParams }: Props) {
 
   return (
     <>
+      {/* 검색 로봇·외부 AI용 구조화 데이터. 서버가 그린 HTML에 들어 있어 스크립트를 돌리지 않는 로봇도 읽는다. "<"는 태그로 읽히지 않게 바꾼다 */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd(product)).replace(/</g, "\\u003c") }} />
       <div className={`container ${styles.page}`}>
         <Breadcrumb
           className={styles.breadcrumb}

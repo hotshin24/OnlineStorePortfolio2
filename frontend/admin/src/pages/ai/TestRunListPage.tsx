@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Loading } from "../../components/ui/Loading";
 import { Pagination } from "../../components/ui/Pagination";
-import { fetchTestRuns, usd } from "../../lib/aiAdmin";
+import { fetchTestRuns, modelNotice, usd } from "../../lib/aiAdmin";
 import { errorText } from "../../lib/errors";
 import { num, shortDateTime } from "../../lib/format";
 import { AiTabs } from "./AiTabs";
@@ -23,6 +23,12 @@ export function TestRunListPage() {
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!data ? !error && <Loading /> : (
         <>
+          {data.items.length > 0 && (
+            <div className={form.notice} role="note">
+              <strong>지금 보는 DB: {data.items[0].environmentNm ?? "이름 없음"}</strong>
+              <div>{modelNotice(data.items.map((r) => r.fake))}</div>
+            </div>
+          )}
           <div className={`${table.wrap} ${styles.gapTop}`}>
             <table className={table.table}>
               <thead><tr><th>시험 차례</th><th>시작 ~ 끝</th><th>모델</th><th className={table.num}>고객</th><th className={table.num}>통과</th><th className={table.num}>결함</th><th className={table.num}>상한으로 중단</th><th className={table.num}>시작 못 함</th><th className={table.num}>비용</th></tr></thead>

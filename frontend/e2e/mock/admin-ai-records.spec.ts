@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, fakeAi, json, ok } from "./lib";
 
-// AI 사용량·비용, 가상 고객 시험 결과 [임시 계약]. 권한 이름도 임시 (admin/src/lib/aiAdmin.ts AI_MENU)
+// AI 사용량·비용, 가상 고객 시험 결과 API는 [임시 계약], 권한은 V30의 SYS_AI READ
 const MENU = ["SYS_AI:READ"];
 const use = { modelCallCnt: 12, retryCnt: 1, inputTokens: 40000, outputTokens: 2000, actualUsd: 0.005, estimatedUsd: 0.016 };
 const usage = {
-  budgetDt: "2026-12-27",
+  environmentNm: "로컬 데모", budgetDt: "2026-12-27",
   budgets: [{ code: "TOTAL", limitUsd: 10, actualUsd: 0.5, estimatedUsd: 0.016, reservedUsd: 0.32, remainingUsd: 9.164 }, { code: "TEST", limitUsd: 2, actualUsd: 1.7, estimatedUsd: 0, reservedUsd: 0.32, remainingUsd: -0.02 }],
   runs: { totalCnt: 9, activeCnt: 1, succeededCnt: 4, partialCnt: 1, failedCnt: 2, canceledCnt: 1 },
   tokens: { input: 40000, output: 2000, cacheRead: 100, cacheWrite: 50 }, cost: { actualUsd: 0.5, estimatedUsd: 0.016, reservedUsd: 0.32 },
@@ -17,7 +17,7 @@ const customer = (o: object) => ({
   used: { steps: 31, modelCalls: 33, retries: 2, inputTokens: 119000, outputTokens: 5000, costUsd: 0.014 }, limit: { steps: 40, modelCalls: 40, inputTokens: 120000, outputTokens: 8000, costUsd: 0.016 },
   reservedUsd: 0, estimatedUsd: 0, startedAt: "2026-12-27T10:00:00", finishedAt: "2026-12-27T10:06:00", ...o,
 });
-const run = { runNo: "T1", openedAt: "2026-12-27T10:00:00", closedAt: null, modelNm: "fake-1", fake: true, customerCnt: 2, activeCnt: 1, passedCnt: 0, limitedCnt: 1, defectCnt: 0, notStartedCnt: 1, costUsd: 0.014 };
+const run = { environmentNm: "가상 고객 shop-vc", runNo: "T1", openedAt: "2026-12-27T10:00:00", closedAt: null, modelNm: "fake-1", fake: true, customerCnt: 2, activeCnt: 1, passedCnt: 0, limitedCnt: 1, defectCnt: 0, notStartedCnt: 1, costUsd: 0.014 };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 test("사용량: 실제·추정·예약·남은 예산을 따로 보이고 서버가 준 값을 그대로 쓴다", async ({ page }) => {
@@ -34,6 +34,10 @@ test("사용량: 실제·추정·예약·남은 예산을 따로 보이고 서�
   await expect(page.getByText("<$0.0001")).toBeVisible();   // 아주 작은 금액을 0으로 보이지 않음
   await expect(page.getByText("가짜 모델 · 요금 없음")).toBeVisible();
   await expect(page.getByRole("row", { name: /매출 분석/ })).toContainText("시간 초과");
+  const note = page.getByRole("note");
+  await expect(note).toContainText("지금 보는 DB: 로컬 데모");
+  await expect(note).toContainText("프로젝트 전체 비용이 아닙니다");
+  await expect(note).toContainText("모두 가짜 모델의 기록");
   await noOverflow(page);
   await page.getByRole("combobox", { name: "상태" }).click();
   await page.getByRole("option", { name: "실패", exact: true }).click();
@@ -51,7 +55,9 @@ test("시험 결과: 단계·호출·재시도·토큰·비용·판정과 행동
     { stepNo: 1, at: "2026-12-27T10:00:05", path: "/category/ACC", action: "Sort by price", reason: "<b>cheap first</b>", result: "목록이 바뀜", elapsedMs: 2300, error: null },
     { stepNo: 2, at: "2026-12-27T10:00:09", path: "/bag", action: "Checkout", reason: null, result: null, elapsedMs: null, error: "응답 없음" }]));
   await page.goto(`${ADMIN}/ai/test-runs`);
+  await expect(page.getByRole("note")).toContainText("모두 가짜 모델의 기록");
   await page.getByRole("link", { name: "T1" }).click();
+  await expect(page.getByText("DB 가상 고객 shop-vc")).toBeVisible();
   await expect(page.getByText("가짜 모델 · 실제 AI 결과가 아님")).toBeVisible();
   await expect(page.getByText("시작하지 못한 고객 1명")).toBeVisible();
   await expect(page.getByText(/P4 .*남은 예산 부족/)).toBeVisible();
@@ -98,4 +104,15 @@ test("AI 칸에는 저장·승인·실행 단추가 없고, 묻고 답해도 AI 
   await expect(talk.getByRole("article")).toContainText("AI 제안 · 확정 전");
   expect((await talk.getByRole("button").allTextContents()).sort()).toEqual(["보내기", "새 대화"].sort());
   expect(writes).toEqual(["/api/admin/ai/runs"]);
+});
+
+test("실제 모델과 가짜 모델의 기록이 섞이면 그렇다고 적고, 가짜 줄에만 표지를 둔다", async ({ page }) => {
+  await adminSession(page, MENU, []);
+  await page.route("**/api/admin/ai/usage?*", (r) => json(r, { ...usage, environmentNm: null, models: [usage.models[0], { ...use, vendorNm: "Anthropic", modelNm: "claude-haiku-5-5", fake: false }] }));
+  await page.route("**/api/admin/ai/usage/runs?*", (r) => json(r, { page: 1, size: 50, totalCnt: 0, items: [] }));
+  await page.goto(`${ADMIN}/ai/usage`);
+  await expect(page.getByRole("note")).toContainText("섞여 있습니다");
+  await expect(page.getByRole("note")).toContainText("이름 없음");
+  await expect(page.getByRole("row", { name: /claude-haiku/ })).not.toContainText("가짜 모델");
+  await expect(page.getByRole("row", { name: /fake-1/ })).toContainText("가짜 모델");
 });

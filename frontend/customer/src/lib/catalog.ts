@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import type { CategoryNode } from "./category";
+import { visibleTree, type CategoryNode } from "./category";
 import type { Gender, ProductCardData, ProductDetailData, ProductPage, ProductSort } from "./product";
 import type { SalesChannel } from "./channel";
 
@@ -91,6 +91,35 @@ export async function getProductDetail(channel: SalesChannel, styleNo: string): 
   if (res.status === 404) return null;
   if (!res.ok) throw new BackendError(`product detail ${res.status}`);
   return (await res.json()) as ProductDetailData;
+}
+
+/**
+ * 사이트맵에 넣을 분류와 상품 (AI-93 A). 기존 목록 API를 커서로 끝까지 읽는다: 목록에 보이는 상품만 담기므로 숨김·판매 중지·공개 전은 들어가지 않는다.
+ * 채널마다 노출이 달라 PC와 모바일 웹 모두에서 보이는 것만 담는다: 어느 로봇이 와도 404가 나지 않게. 실패는 던진다
+ */
+export async function getSitemapEntries(): Promise<{ categories: string[]; styleNos: string[] }> {
+  "use cache";
+  cacheLife("minutes");
+  const [pc, mobile] = await Promise.all((["PC", "MOBILE_WEB"] as const).map(async (ch) => {
+    const flat = (nodes: CategoryNode[]): string[] => nodes.flatMap((n) => [n.pathKey!, ...flat(n.children ?? [])]);
+    return { categories: flat(visibleTree(await fetchCategories(ch))), styleNos: await allStyleNos(ch) };
+  }));
+  const both = (k: "categories" | "styleNos") => { const m = new Set(mobile[k]); return [...new Set(pc[k])].filter((x) => m.has(x)); };
+  return { categories: both("categories"), styleNos: both("styleNos") };
+}
+
+async function allStyleNos(channel: SalesChannel): Promise<string[]> {
+  const out: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const params = new URLSearchParams({ sort: "NEW", size: "100", ...(cursor ? { cursor } : {}) });
+    const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
+    if (!res.ok) throw new BackendError(`sitemap ${res.status}`);
+    const page = (await res.json()) as ProductPage;
+    out.push(...(page.items ?? []).map((p) => p.styleNo!));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor && out.length < 50_000);   // 사이트맵 파일 하나의 상한
+  return out;
 }
 
 /** 배송비·반품 정책값 (GET /api/products/delivery-policy, 구현 IM-451 A). 주문 생성과 같은 설정값이라 배송·반품 안내 쪽(고객 10)도 이것을 쓴다. 백엔드가 꺼져 있으면 null */

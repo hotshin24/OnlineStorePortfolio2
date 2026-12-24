@@ -22,7 +22,7 @@ test("도우미가 없거나 백엔드가 없으면 단추가 없다", async ({ 
 test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출처로 보이고 조회를 멈춘다", async ({ page }) => {
   await adminSession(page, []);
   const log = await fakeAi(page, "admin", [running, running, ok({
-    text: "<img src=x onerror=alert(1)> 1건입니다.", tables: [{ columns: ["출고", "상태"], rows: [["S1", "보류"], ["깨진 줄"]] }],
+    text: "<img src=x onerror=alert(1)> 1건입니다.", tables: [{ columns: ["출고", "상태"], rows: [["S1", "보류"]] }],
     links: [{ label: "출고 목록", path: "/shipments?holdOnly=true" }, { label: "나쁜 링크", path: "https://evil.test" }, { label: "나쁜 링크2", path: "//evil.test" }],
     sources: [{ label: "출고 조회", readAt: "2026-12-24T16:00:00" }], checkPoints: ["보류 사유"], fake: true })]);
   await open(page);
@@ -107,8 +107,15 @@ test("잘못된 형식의 답은 성공으로 보이지 않고, 일부 성공은
   await expect(page.getByText("답의 형식이 잘못되어")).toBeVisible();
   await expect(page.getByRole("article", { name: "AI 답" })).toHaveCount(0);
   expect(log.starts).toHaveLength(1);
+  // 글이 있어도 표가 깨졌으면 줄을 빼고 보이지 않는다
+  for (const t of [{ columns: ["출고"], rows: [["S1"], ["S2", "남는 칸"]] }, { columns: [{ key: "a" }], rows: [] }, { columns: ["출고"], rows: [[{ a: 1 }]] }]) {
+    await fakeAi(page, "admin", [ok({ text: "2건입니다.", tables: [t] })]);
+    await page.getByRole("button", { name: "다시 묻기" }).last().click();
+    await expect(page.getByText("답의 형식이 잘못되어").last()).toBeVisible();
+    await expect(page.getByRole("article", { name: "AI 답" })).toHaveCount(0);
+  }
   await fakeAi(page, "admin", [{ status: "PARTIALLY_SUCCEEDED", answer: { text: "반만 답함" }, missingParts: ["부산 창고 재고"] }]);
-  await page.getByRole("button", { name: "다시 묻기" }).click();
+  await page.getByRole("button", { name: "다시 묻기" }).last().click();
   await expect(page.getByRole("article", { name: "AI 답" })).toContainText("부산 창고 재고");
 });
 
@@ -243,4 +250,58 @@ test("차례를 오래 기다려도 포기하지 않는다 (시간은 실행이 
   await expect(page.getByText("답이 늦어지고 있습니다.")).toHaveCount(0);
   done = true;
   await expect(async () => { await page.clock.runFor(5000); await expect(page.getByText("늦게 끝남")).toBeVisible({ timeout: 300 }); }).toPass();
+});
+
+test("설계 문서 도우미: 왼쪽 메뉴로 들어가 묻고, 출처와 함께 답을 본다", async ({ page, viewport }) => {
+  await adminSession(page, [], [{ agentCd: "DESIGN_DOC", agentNm: "설계 문서 도우미" }]);
+  const log = await fakeAi(page, "admin", [running, ok({ text: "Redis는 쓰지 않습니다.", sources: [{ label: "선행결정 9번" }] })]);
+  await page.goto(ADMIN);
+  if (viewport!.width < 1024) await page.getByRole("button", { name: "메뉴" }).first().click();
+  await page.getByRole("link", { name: "설계 문서 도우미" }).click();
+  await expect(page).toHaveURL(/\/ai\/docs$/);
+  await page.getByRole("textbox", { name: "질문" }).fill("Redis를 쓰지 않는 까닭은?");
+  await page.getByRole("button", { name: "보내기" }).click();
+  const a = page.getByRole("article", { name: "AI 답" });
+  await expect(a).toContainText("Redis는 쓰지 않습니다.");
+  await expect(a).toContainText("선행결정 9번");
+  expect(log.starts).toHaveLength(1);
+  expect(log.starts[0].body).toMatchObject({ agentCd: "DESIGN_DOC", question: "Redis를 쓰지 않는 까닭은?" });
+});
+
+test("표시·광고 점검: 조회 권한만으로 상품 하나를 점검하고, 찾은 곳을 표로 보일 뿐 고치는 단추는 없다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ"], [{ agentCd: "AD_LABEL_REVIEW", agentNm: "표시·광고 점검" }]);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "APPROVED", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "100% 방수" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  const log = await fakeAi(page, "admin", [ok({ text: "확인할 곳 1개", tables: [{ title: "확인할 곳", columns: ["칸", "문구"], rows: [["요약 설명", "100% 방수"]] }] })]);
+  const writes: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") writes.push(new URL(r.url()).pathname); });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await expect(page.getByRole("heading", { name: /AI 상품 설명 초안/ })).toHaveCount(0);   // 쓰기 권한이 없으면 초안 카드는 없음
+  const card = page.getByRole("region", { name: "표시·광고 점검 대화" });
+  await card.getByRole("button", { name: "표시·광고 문구에서 고칠 곳을 찾아 주세요." }).click();
+  const a = card.getByRole("article", { name: "AI 답" });
+  await expect(a.getByRole("table")).toContainText("100% 방수");
+  await expect(a.getByRole("button")).toHaveCount(0);
+  expect(log.starts[0].body).toMatchObject({ agentCd: "AD_LABEL_REVIEW", context: { screenCd: "STYLE_DETAIL", targetNo: "MOCK001" } });
+  expect(writes).toEqual(["/api/admin/ai/runs"]);
+});
+
+test("30분이 지나 끝난 대화에 이어 물으면 같은 요청 키로 새 대화를 열고 그렇다고 알린다. 차례를 못 받은 질문은 다시 물을 수 있다", async ({ page }) => {
+  await adminSession(page, []);
+  const log = await fakeAi(page, "admin", [ok({ text: "첫 답" })], async (n, r) => (n === 2 ? (await json(r, { code: "AI_NOT_FOUND", detail: "이어 물을 수 없는 대화입니다." }, 404), true) : false));
+  await open(page);
+  await ask(page);
+  await expect(page.getByText("첫 답")).toBeVisible();
+  await ask(page);
+  await expect(page.getByText("앞 대화가 끝나 새 대화로 물었습니다.")).toBeVisible();
+  await expect(page.getByRole("article", { name: "AI 답" })).toHaveCount(2);
+  expect(log.starts).toHaveLength(3);
+  expect(log.starts[1].body.conversationNo).toBe("C1");
+  expect(log.starts[2].body.conversationNo).toBeUndefined();
+  expect(log.starts[2].key).toBe(log.starts[1].key);
+  await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "QUEUE_TIMEOUT", message: "x" } }]);
+  await ask(page);
+  await expect(page.getByText("지금은 요청이 많습니다. 잠시 뒤 다시 물어보세요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 묻기" })).toBeVisible();
 });

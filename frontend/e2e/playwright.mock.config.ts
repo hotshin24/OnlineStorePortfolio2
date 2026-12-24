@@ -21,9 +21,10 @@ export default defineConfig({
   webServer: [
     { command: `MOCK_PORT=${MOCK} node mock/server.mjs`, url: `http://127.0.0.1:${MOCK}/ready`, reuseExistingServer: false },
     {
-      command: `npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${CUSTOMER} -H 127.0.0.1`,
+      // 앞 실행의 조회 결과(가짜 응답 포함)가 빌드 캐시에 남아 섞이지 않게 먼저 지운다
+      command: `rm -rf ../customer/.next-e2e/cache/fetch-cache && npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${CUSTOMER} -H 127.0.0.1`,
       url: `http://127.0.0.1:${CUSTOMER}`, timeout: 600_000, reuseExistingServer: false,
-      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on" },
+      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on", SITE_URL: "https://shop.example" },
     },
     {
       command: `cd ../admin && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${ADMIN} --strictPort --host 127.0.0.1`,

@@ -5,7 +5,7 @@ import { SelectField } from "../../components/ui/DialogParts";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { Loading } from "../../components/ui/Loading";
 import { Pagination } from "../../components/ui/Pagination";
-import { AI_AGENT, AI_BUDGET, AI_FAILURE, AI_RUN_STATUS, fetchAiRuns, fetchAiUsage, usd } from "../../lib/aiAdmin";
+import { AI_AGENT, AI_BUDGET, AI_FAILURE, AI_RUN_STATUS, fetchAiRuns, fetchAiUsage, modelNotice, usd } from "../../lib/aiAdmin";
 import { label } from "../../config/codes";
 import { errorText } from "../../lib/errors";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
@@ -32,8 +32,13 @@ export function AiUsagePage() {
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!u ? !error && <Loading /> : (
         <>
+          <div className={form.notice} role="note">
+            <strong>지금 보는 DB: {u.environmentNm ?? "이름 없음"}</strong>
+            <div>이 DB에 적힌 실행만 셉니다. 다른 DB(가상 고객 시험 등)에서 쓴 비용은 들어 있지 않아 <b>프로젝트 전체 비용이 아닙니다.</b> 전체 예산과 실제 청구 금액은 AI 업체 콘솔에서 확인하세요.</div>
+            {modelNotice(u.models.map((m) => m.fake)) && <div>{modelNotice(u.models.map((m) => m.fake))}</div>}
+          </div>
           <section className={styles.block} aria-labelledby="ai-budget">
-            <h2 id="ai-budget">하루 예산 · {u.budgetDt}</h2>
+            <h2 id="ai-budget">이 DB의 하루 예산 · {u.budgetDt}</h2>
             <div className={table.wrap}>
               <table className={table.table}>
                 <thead><tr><th>몫</th><th className={table.num}>한도</th><th className={table.num}>실제 비용</th><th className={table.num}>추정 비용</th><th className={table.num}>예약 비용</th><th className={table.num}>남은 예산</th></tr></thead>
@@ -49,7 +54,7 @@ export function AiUsagePage() {
               </table>
             </div>
             <dl className={table.dl}>
-              <dt>실제 비용</dt><dd>업체가 알려 준 토큰 수로 계산한 금액</dd>
+              <dt>실제 비용</dt><dd>업체가 알려 준 토큰 수로 계산한 금액. 업체 청구서와 조금 다를 수 있음</dd>
               <dt>추정 비용</dt><dd>시간 초과나 끊김으로 사용량을 받지 못해 그 호출의 최대 금액으로 적은 것</dd>
               <dt>예약 비용</dt><dd>아직 끝나지 않은 실행이 잡아 둔 최대 금액. 끝나면 쓰지 않은 만큼 풀림</dd>
               <dt>남은 예산</dt><dd>한도에서 위 셋을 뺀 금액 (서버 계산)</dd>

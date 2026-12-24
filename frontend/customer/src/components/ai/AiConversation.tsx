@@ -46,6 +46,7 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
         <ol className={styles.turns}>
         {c.turns.map((t) => (
           <li key={t.key}>
+            {t.fresh && <p className={styles.state}>Your earlier chat has ended, so this started a new one.</p>}
             <p className={styles.question}>{t.question || "Loading your question…"}</p>
             <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} />
           </li>

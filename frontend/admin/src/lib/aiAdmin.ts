@@ -5,7 +5,7 @@ import type { CodeList } from "../config/codes";
 // [임시 계약] 3번 세션의 조회 API가 아직 없어 6번이 정한 모양이다 (docs/AI화면_상태표와임시계약_2026-12-24.md). 바뀌면 이 파일과 두 쪽만 고친다.
 // 비용은 달러(AI-88 A). 질문·답 본문은 어디에도 없다. 숫자는 모두 서버 값이고 화면에서 더하거나 빼지 않는다.
 
-/** 새 메뉴 코드 [임시]: 2번 세션이 NS-116 뒤에 정한다. 서버도 같은 메뉴로 거절해야 한다 (IM-1004 A) */
+/** 메뉴 권한 SYS_AI READ (V30, 최고 관리자만, IM-1004 A). 설계 문서 도우미도 같은 메뉴다. 서버도 같은 메뉴로 거절해야 한다 */
 export const AI_MENU = "SYS_AI";
 
 const q = (v: Record<string, string | number | undefined>) => new URLSearchParams(Object.entries(v).filter(([, x]) => x !== undefined && x !== "").map(([k, x]) => [k, String(x)])).toString();
@@ -15,6 +15,8 @@ type Failure = { code?: string; message?: string } | null;
 type Budget = { code: string; limitUsd: number; actualUsd: number; estimatedUsd: number; reservedUsd: number; remainingUsd: number };
 type Usage = { modelCallCnt: number; retryCnt: number; inputTokens: number; outputTokens: number; actualUsd: number; estimatedUsd: number };
 export type AiUsage = {
+  /** 어느 DB의 기록인지 서버 설정값 (예: "로컬 데모", "가상 고객 shop-vc"). 없으면 화면이 "이름 없음"으로 적는다 */
+  environmentNm: string | null;
   budgetDt: string; budgets: Budget[];
   runs: { totalCnt: number; activeCnt: number; succeededCnt: number; partialCnt: number; failedCnt: number; canceledCnt: number };
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
@@ -32,7 +34,7 @@ export const fetchAiRuns = (from: string, to: string, f: { agentCd?: string; sta
   adminCall<Paged<AiRunRow>>(`/api/admin/ai/usage/runs?${q({ from, to, ...f })}`);
 
 export type Meter = { steps: number; modelCalls: number; retries: number; inputTokens: number; outputTokens: number; costUsd: number };
-export type TestRunRow = { runNo: string; openedAt: string; closedAt: string | null; modelNm: string | null; fake: boolean; customerCnt: number; activeCnt: number; passedCnt: number; limitedCnt: number; defectCnt: number; notStartedCnt: number; costUsd: number };
+export type TestRunRow = { runNo: string; openedAt: string; closedAt: string | null; modelNm: string | null; fake: boolean; environmentNm: string | null; customerCnt: number; activeCnt: number; passedCnt: number; limitedCnt: number; defectCnt: number; notStartedCnt: number; costUsd: number };
 export type TestCustomer = {
   runNo: string; personaCd: string; personaNm: string; scenarioCd: string; scenarioNm: string; keyboardOnly: boolean; status: string; failure?: Failure;
   /** 4번의 확인 코드가 정한 판정. 모델이 한 말이 아니다. 아직 판정 전이면 null */
@@ -49,6 +51,13 @@ export const fetchTestRuns = (page: number, size: number) => adminCall<Paged<Tes
 export const fetchTestRun = (runNo: string) => adminCall<TestRun>(`/api/admin/ai/test-runs/${encodeURIComponent(runNo)}`);
 export const fetchTestSteps = (runNo: string, customerNo: string) =>
   adminCall<TestStep[]>(`/api/admin/ai/test-runs/${encodeURIComponent(runNo)}/customers/${encodeURIComponent(customerNo)}/steps`);
+
+/** 기록이 가짜 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
+export function modelNotice(fakes: boolean[]): string | null {
+  if (fakes.length === 0) return null;
+  if (fakes.every(Boolean)) return "모두 가짜 모델의 기록입니다. 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
+  return fakes.some(Boolean) ? "실제 모델과 가짜 모델의 기록이 섞여 있습니다. \"가짜 모델\" 표지가 있는 줄은 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
+}
 
 /** 달러 소수 4자리. 0보다 크지만 더 작으면 "<$0.0001" */
 export function usd(n: unknown): string {

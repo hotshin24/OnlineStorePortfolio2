@@ -32,6 +32,7 @@ const FAILURE: Record<string, string> = {
   COST_LIMIT: SPLIT,
   ANSWER_CUT: SPLIT,
   CALL_LIMIT: SPLIT,
+  QUEUE_TIMEOUT: "It's busy right now. Please try again in a moment.",
   BAD_REPLY: "We couldn't prepare an answer. Please try again.",
   TIMEOUT: "That took too long. Please try again.",
   MODEL_REFUSED: "I can't help with that request.",

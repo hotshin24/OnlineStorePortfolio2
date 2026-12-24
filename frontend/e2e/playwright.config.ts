@@ -39,11 +39,12 @@ export default defineConfig({
   webServer: [
     {
       // 고객 앱: 운영 빌드를 따로 폴더(.next-e2e)에 만들어 띄움 (같은 앱 폴더의 개발 서버와 겹치지 않게)
-      command: `npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${port("E2E_CUSTOMER_PORT", 3189)} -H 127.0.0.1`,
+      // 앞 실행의 조회 결과(가짜 응답 포함)가 빌드 캐시에 남아 섞이지 않게 먼저 지운다
+      command: `rm -rf ../customer/.next-e2e/cache/fetch-cache && npm --prefix ../customer run build && npm --prefix ../customer start -- -p ${port("E2E_CUSTOMER_PORT", 3189)} -H 127.0.0.1`,
       url: customer,
       timeout: 600_000,
       reuseExistingServer: !process.env.CI,
-      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: backend },
+      env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: backend, SITE_ENV: "test", SITE_URL: customer },
     },
     {
       // 관리자 앱: 운영 빌드를 따로 폴더(dist-e2e)에 만들어 미리 보기로 띄움 (같은 폴더의 개발 서버와 겹치지 않게, 프록시는 server.proxy를 따름)

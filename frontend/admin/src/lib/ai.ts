@@ -60,6 +60,7 @@ const ERROR = "답을 만들지 못했습니다. 화면의 자료는 그대로 �
 const FAILURE: Record<string, string> = {
   TOKEN_LIMIT: SPLIT, COST_LIMIT: SPLIT, ANSWER_CUT: SPLIT, CALL_LIMIT: SPLIT, MODEL_ERROR: ERROR, INTERNAL: ERROR, SERVER_STOPPED: ERROR,
   TIMEOUT: "시간이 오래 걸려 멈췄습니다. 기간이나 범위를 줄여 다시 물어보세요.",
+  QUEUE_TIMEOUT: "지금은 요청이 많습니다. 잠시 뒤 다시 물어보세요.",
   BAD_REPLY: "답의 형식이 맞지 않아 보여 드리지 않습니다.",
   MODEL_REFUSED: "이 질문에는 답할 수 없습니다.",
   SUBJECT_REVOKED: "로그인이나 권한이 바뀌어 멈췄습니다.",

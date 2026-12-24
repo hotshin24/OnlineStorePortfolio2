@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -39,6 +40,18 @@ function listHref(pathKey: string | null, gender: Gender | null, sort: ProductSo
   if (sort !== "NEW") qs.set("sort", sort);
   const q = qs.toString();
   return `${pathKey ? categoryHref(pathKey) : "/category"}${q ? `?${q}` : ""}`;
+}
+
+/** 정렬만 다른 주소는 같은 쪽으로 (canonical). 성별은 상품이 달라 따로 둔다 */
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const pathKey = ((await params).path ?? []).map((p) => decodeURIComponent(p)).join("/") || null;
+  const g = one((await searchParams).gender);
+  const gender = g === "MALE" || g === "FEMALE" ? g : null;
+  const tree = visibleTree(await getCategories(channelFromUserAgent((await headers()).get("user-agent"))));
+  const current = pathKey ? categoryTrail(tree, pathKey).at(-1) : undefined;
+  if (pathKey && !current) return {};
+  const tab = gender && GENDER_TABS.find((t) => t.value === gender)?.label;
+  return { title: [tab, current?.name ?? "All Products"].filter(Boolean).join(" · "), alternates: { canonical: listHref(pathKey, gender, "NEW") } };
 }
 
 export default function CategoryPage(props: Props) {

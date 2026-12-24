@@ -1,14 +1,23 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { PRIVATE_PATHS } from "./src/config/crawl";
+import { resolveSiteUrl } from "./src/config/siteUrl";
 
 // 백엔드 주소: 개발은 bootRun 8089 (구현 IM-343 A). 브라우저는 같은 출처 /api/**만 부르고 Next가 백엔드로 넘긴다.
 // CORS를 열지 않고 회원 리프레시 쿠키 SHOP_RT(경로 /api/members/token)를 그대로 쓴다.
 const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8089";
 
-const nextConfig: NextConfig = {
+const nextConfig = (phase: string): NextConfig => ({
+  // 빌드할 때 코드에 박아 넣는다. 운영 빌드에 SITE_URL이 없거나 localhost면 여기서 멈춘다 (이 빌드 결과를 띄울 때는 다시 묻지 않는다)
+  ...(phase === "phase-production-server" ? {} : { env: { CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD) } }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   cacheComponents: true,
   partialPrefetching: true,
+  // 개인 화면은 색인하지 않는다 (AI-93 A). robots.txt를 읽지 않고 온 로봇에게도 응답 머리글로 알린다
+  async headers() {
+    return PRIVATE_PATHS.map((p) => ({ source: `${p}/:path*`, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }));
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${backendUrl}/api/:path*` },
@@ -16,6 +25,6 @@ const nextConfig: NextConfig = {
       { source: "/media/:path*", destination: `${backendUrl}/media/:path*` },
     ];
   },
-};
+});
 
 export default nextConfig;

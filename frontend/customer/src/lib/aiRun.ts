@@ -29,7 +29,9 @@ export type AiApi = {
   cancel: (runNo: string) => Promise<unknown>;
 };
 export type AiError = { status?: number; code?: string; detail?: string };
-export type AiTurn = { key: string; question: string; context?: AiContext; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean };
+export type AiTurn = { key: string; question: string; context?: AiContext; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
+  /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */
+  fresh?: boolean };
 
 const TERMINAL: readonly string[] = ["SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELED"];
 const STATUSES: readonly string[] = ["ACCEPTED", "RUNNING", ...TERMINAL];
@@ -51,12 +53,15 @@ export const safePath = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])[
 export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   if (typeof raw !== "object" || raw === null) return null;
   const a = raw as Record<string, unknown>;
-  const tables = list(a.tables).flatMap((t) => {
-    if (!Array.isArray(t.columns) || !Array.isArray(t.rows)) return [];
-    const columns = t.columns.map(String);
-    const rows = t.rows.filter((r): r is unknown[] => Array.isArray(r) && r.length === columns.length).map((r) => r.map((c) => (c === null || c === undefined ? "-" : String(c))));
-    return [{ title: str(t.title), columns, rows }];
-  });
+  // 표가 하나라도 깨졌으면 답 전체를 형식 오류로 본다: 줄을 조용히 빼면 숫자가 적게 보이고 "결과가 없습니다"로 읽힌다
+  const cell = (c: unknown) => c === null || c === undefined || ["string", "number", "boolean"].includes(typeof c);
+  const tables: AiTable[] = [];
+  for (const t of list(a.tables)) {
+    if (!Array.isArray(t.columns) || !t.columns.every((c) => str(c)) || !Array.isArray(t.rows)) return null;
+    const n = t.columns.length;
+    if (!t.rows.every((r) => Array.isArray(r) && r.length === n && r.every(cell))) return null;
+    tables.push({ title: str(t.title), columns: t.columns.map(String), rows: (t.rows as unknown[][]).map((r) => r.map((c) => (c === null || c === undefined ? "-" : String(c)))) });
+  }
   const out: AiAnswer<P> = {
     text: str(a.text) ?? "",
     tables,
@@ -131,7 +136,15 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     async (turn: AiTurn, conversationNo?: string) => {
       sending.current = true;
       try {
-        const run = await api.start({ agentCd, conversationNo, question: turn.question, context: turn.context }, turn.key);
+        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.question, context: turn.context }, turn.key);
+        let run: AiRun;
+        try {
+          run = await ask(conversationNo);
+        } catch (e) {
+          if (!conversationNo || asError(e).status !== 404) throw e;   // 이어 물을 수 없는 대화는 404. 접수된 것이 없으므로 같은 키로 새 대화를 연다
+          run = await ask();
+          patch(turn.key, { fresh: true });
+        }
         if (!run?.runNo || !STATUSES.includes(run.status)) throw { status: 502 };
         patch(turn.key, { run, runNo: run.runNo, error: undefined });
       } catch (e) {
