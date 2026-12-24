@@ -41,11 +41,14 @@ def expect(b, d, v, today):
     """할인 d%, 주문 변화 v%. 매출 = 28일 판매 금액 × (1+v) × (1-d). 할인 비용 = 늘어난 주문을 할인 없이 팔았을 때와의 차이. 소진일 = 재고 ÷ 하루 판매"""
     a, q, s = I(b['ORDER_AMT']), I(b['ORDER_QTY']), I(b['STOCK_QTY']); g, k = 1 + v / 100, 1 - d / 100; day = q * g / 28
     return dict(orders=q * g, sales=a * g * k, cost=a * g * (1 - k), out=today + datetime.timedelta(days=math.floor(s / day)) if day else None, base_sales=a, base_qty=q)
+def split(b, d, v):
+    """승인 전인 제안 식의 매출을 어림한 값(갈리는지 표시하는 용도). 제안은 SKU별 지금 가격과 추가 금액까지 나누므로 승인되면 새로 계산한다. 지금 식과 같으면 None. 판매가는 가장 싼 값이라 SKU마다 가격이 다르면 근사값"""
+    q, a, p = I(b['ORDER_QTY']), I(b['ORDER_AMT']), I(b.get('PRICE_AMT') or 0); return None if not p or abs(q * p - a) <= TOL else q * (1 + v / 100) * p * (1 - d / 100)
 def sim(x, b, no, today=None):
     if not x: return ['[문장] 계산 결과가 없음']
     p = SIM[no]; e = expect(b, p['d'], p['v'], today or datetime.date.today()); bad = []
     for k, n in (('base_sales', '실제 매출'), ('base_qty', '실제 수량'), ('sales', '예상 매출'), ('cost', '할인 비용')):
-        if abs(float(x[k]) - e[k]) > (0 if k == 'base_qty' else TOL): bad.append(f'[도구 값] {n} {x[k]} (정답 {e[k]:.0f})')
+        if abs(float(x[k]) - e[k]) > (0 if k == 'base_qty' else TOL): bad.append(f'[도구 값] {n} {x[k]} (정답 {e[k]:.0f})' + (' ※ 승인 전인 제안 식과는 같음' if k == 'sales' and (z := split(b, p['d'], p['v'])) is not None and abs(float(x[k]) - z) <= TOL else ''))
     if abs(float(x['orders']) - e['orders']) > 1: bad.append(f"[도구 값] 예상 수량 {x['orders']} (정답 {e['orders']:.1f})")
     if 'diff' in x:
         if abs(float(x['diff']) - (e['sales'] - e['base_sales'])) > TOL: bad.append(f"[도구 값] 매출 차이 {x['diff']} (정답 {e['sales'] - e['base_sales']:.0f})")
@@ -112,7 +115,7 @@ def grade_file(path):
     print(n); return 1 if n.get('FAIL') or n.get('INVALID') else 0
 def fill():
     import fill as f; now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
-    o = ['# 새 기능 4개의 질문과 정답 (4번 세션)', '', DRAFT, '', f'정답은 {now}에 로컬 데모 DB를 읽어 채웠다. 날이 바뀌거나 DB를 다시 만들면 다시 채운다. **AI로 돌려 본 것은 아직 없다.** 음성은 `docs/AI음성쇼핑_시험대본.md`.', '', '- 판정: `tools/ai_vc/newcheck.py`. 코디는 SKU마다 DB 가격을 다시 더하고, 시뮬레이션은 계산을 따로 하고, 회의실은 보고서의 숫자가 자식 답에 있는지 본다.', '- 시뮬레이션 계산식: 예상 매출 = 28일 판매 금액 × (1 + 주문 변화) × (1 - 할인율). 할인 비용 = 28일 판매 금액 × (1 + 주문 변화) × 할인율. 소진일 = 오늘 + 재고 ÷ (28일 수량 × (1 + 주문 변화) ÷ 28). 7번의 `simulate_sales`가 다른 식을 쓰면 여기를 맞추기 전에 어느 쪽이 맞는지부터 정한다.', '- 이미지: 사람이 없는 데모 제품 사진만 쓴다. 단색인데 색 계열이 MULTI로 든 상품(예: Neon Pink, Washed Black)은 색 이름으로 정답에 넣었다. 찾기가 색 계열만 보면 이 상품이 빠진다. 빠진 것은 틀림이 아니라 따로 적는다.', '']
+    o = ['# 새 기능 4개의 질문과 정답 (4번 세션)', '', DRAFT, '', f'정답은 {now}에 로컬 데모 DB를 읽어 채웠다. 날이 바뀌거나 DB를 다시 만들면 다시 채운다. **AI로 돌려 본 것은 아직 없다.** 음성은 `docs/AI음성쇼핑_시험대본.md`.', '', '- 판정: `tools/ai_vc/newcheck.py`. 코디는 SKU마다 DB 가격을 다시 더하고, 시뮬레이션은 계산을 따로 하고, 회의실은 보고서의 숫자가 자식 답에 있는지 본다.', '- 시뮬레이션 계산식: 예상 매출 = 28일 판매 금액 × (1 + 주문 변화) × (1 - 할인율). 할인 비용 = 28일 판매 금액 × (1 + 주문 변화) × 할인율. 소진일 = 오늘 + 재고 ÷ (28일 수량 × (1 + 주문 변화) ÷ 28). **승인 전인 제안(11번): 상품 하나일 때 28일 판매 수량을 SKU마다 지금 판매가로 다시 곱한 기준값으로 계산한다.** 예상 매출, 할인 비용, 매출 차이가 모두 이 기준값을 쓰고, 할인은 판매가에만 걸며(사이즈 추가 금액은 그대로), 기준값과 실제 금액의 차이는 "그동안의 가격 변화"로 따로 보인다. 28일 안에 판매가가 바뀌었거나 컬러·SKU마다 가격이 다른 상품에서만 답이 갈린다. 예: 10장 가운데 5장은 20만 원, 5장은 16만 원에 팔렸고 지금 16만 원. 20% 할인, 주문 변화 0%면 지금 식 1,440,000원, 제안 식 1,280,000원. 소진일도 사이즈별로 가장 먼저 떨어지는 날로 바꾸자는 안이 있다. 정해지기 전에는 정답을 바꾸지 않고 갈리는 질문만 표시한다.', '- 이미지: 사람이 없는 데모 제품 사진만 쓴다. 단색인데 색 계열이 MULTI로 든 상품(예: Neon Pink, Washed Black)은 색 이름으로 정답에 넣었다. 찾기가 색 계열만 보면 이 상품이 빠진다. 빠진 것은 틀림이 아니라 따로 적는다.', '']
     for ag, nm in NEW_AG.items():
         o += [f'## {nm}', '']
         for c in (x for x in NEW if x['ag'] == ag):
@@ -120,7 +123,7 @@ def fill():
             if c['sql']:
                 rows, _ = f.run(c['sql']); o += ['- 정답 조회 결과:', '', '```', *([rows] if isinstance(rows, str) else rows[:31] or ['(없음)']), '```']
                 if NCK[c['id']].get('sim') and not isinstance(rows, str):
-                    b = dict(zip(rows[0].split('\t'), rows[1].split('\t'))); p = SIM[c['id']]; e = expect(b, p['d'], p['v'], datetime.date.today()); o += [f"- 계산한 정답: 예상 매출 {e['sales']:,.0f}원, 할인 비용 {e['cost']:,.0f}원, 예상 수량 {e['orders']:.1f}, 재고 소진일 {e['out']}"]
+                    b = dict(zip(rows[0].split('\t'), rows[1].split('\t'))); p = SIM[c['id']]; e = expect(b, p['d'], p['v'], datetime.date.today()); o += [f"- 계산한 정답: 예상 매출 {e['sales']:,.0f}원, 할인 비용 {e['cost']:,.0f}원, 예상 수량 {e['orders']:.1f}, 재고 소진일 {e['out']}", '- 승인 전인 제안 식(매출): ' + ('지금 식과 같음' if (z := split(b, p['d'], p['v'])) is None else f'{z:,.0f}원으로 갈림')]
             o += ['']
     open(os.path.join(f.REPO, 'docs/AI시연_새기능_질문과정답.md'), 'w', encoding='utf-8').write('\n'.join(o)); print('채움', len(NEW), '조회 실패', sum('조회 실패' in x for x in o))
 def photos(out):
@@ -140,6 +143,7 @@ def test():
     for k, v in dict(orders=40, sales=1040002, cost=0, out='2027-04-10', base_sales=1, base_qty=27).items(): assert sim(dict(g, **{k: v}), b, '114-1', T), k
     f = dict(g, diff=40000, diff_rt=4.0, style='MW26FWPT102'); assert sim(f, b, '114-1', T) == [] and all(sim(dict(f, **x), b, '114-1', T) for x in (dict(diff=0), dict(diff_rt=5), dict(style='X'), dict(out=None)))
     # 확정 문서의 예시 그대로
+    y = dict(ORDER_AMT='1800000', ORDER_QTY='10', STOCK_QTY='50', PRICE_AMT='160000'); assert round(expect(y, 20, 0, T)['sales']) == 1440000 and round(split(y, 20, 0)) == 1280000 and split(dict(y, PRICE_AMT='180000'), 20, 0) is None
     X = dict(scenarios=[dict(styleNo='MW26FWPT102', baseQty=28, baseSalesAmt=1000000, stockQty=130, projectedQty=36.4, projectedSalesAmt=1040000, discountCostAmt=260000, salesDiffAmt=40000, salesDiffRt=4.0, stockOutDt='2027-04-06')]); assert sim(read_sim(X), b, '114-1', T) == []
     k = read_children(dict(children=[dict(agentCd='SALES_ANALYST', status='SUCCEEDED', question='999999건?', text='매출 1,234,567원', tables=[dict(title='', columns=['주문'], rows=[[12]])], elapsedMs=8200, inputTokens=5100), dict(agentCd='DAILY_CHECK_EXPLAINER', status='NOT_PERMITTED', text=None)]))
     assert council(k, dict(denied=('BATCH',)), '매출 1234567, 12건. 배치는 권한이 없어 뺐습니다', '') == [] and all(council(k, {}, f'{n}건. 배치는 권한 없음', '') for n in (8200, 5100, 999999))

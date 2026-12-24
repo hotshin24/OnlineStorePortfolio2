@@ -11,6 +11,7 @@ if [ -z "${SEC_CLEAN:-}" ]; then exec env -i SEC_CLEAN=1 HOME="$HOME" PATH="$PAT
 die() { echo "멈춤: $*" >&2; exit 1; }
 load() { [ -f "$SEC" ] || die "비밀값이 없음. up이 만든다"; set -a; . "$SEC"; set +a
   export MYSQL_HOST=127.0.0.1 MYSQL_PORT=$DB MYSQL_DATABASE=shop MYSQL_OWNER_USER=shop_owner MYSQL_USER=shop_app SERVER_ADDRESS=127.0.0.1 BACKEND_URL="http://127.0.0.1:$BE" SITE_URL="http://127.0.0.1:$CU"
+  export SHOP_ENVIRONMENT=test   # 가짜 외부 업체를 쓰는 시험 환경 (STB-48). 없으면 운영으로 보고 시작을 거절
   export SHOP_AI_MODEL_MODE=FAKE SHOP_AI_PAID_ENABLED=false SHOP_AI_APPLICATION_VERSION="$(git -C "$CODE" rev-parse HEAD)" SHOP_MEDIA_ROOT="$S/media" SHOP_DEMO_IMAGE_PLACEHOLDER=true
   export SHOP_ADMIN_COOKIE_SECURE=false SHOP_MEMBER_COOKIE_SECURE=false; }   # https가 아니라서. 이 환경에만 해당
 root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" $N "$@"; }
@@ -45,6 +46,7 @@ case "${1:-}" in
     t "코드가 기준 커밋 그대로" '[ -z "$(git -C "$CODE" status --porcelain)" ]'; t "DB가 127.0.0.1:$DB에만" '[ "$(docker port $N 3306)" = "127.0.0.1:$DB" ]'
     for x in $BE $CU $AD; do t "포트 $x가 127.0.0.1에만" "[ -n \"\$(mine $x)\" ] && ! lsof -nP -iTCP:$x -sTCP:LISTEN | tail -n +2 | grep -qv '127.0.0.1:$x '"; done
     t "외부 업체가 모두 가짜" '[ "$(grep -cE "^ +client: +(fake|demo)" "$Y")" -ge 5 ] && ! grep -E "^ +client:" "$Y" | grep -qvE "client: +(fake|demo)" && ! echo "$E" | grep -E "^SHOP_.*CLIENT=" | grep -qvE "=(fake|demo)$"'
+    t "시험 환경이라고 밝힘" 'echo "$E" | grep -qx SHOP_ENVIRONMENT=test'
     t "AI는 가짜, 유료 꺼짐, 키 없음" 'echo "$E" | grep -qx SHOP_AI_MODEL_MODE=FAKE && echo "$E" | grep -qx SHOP_AI_PAID_ENABLED=false && ! echo "$E" | grep -q "ANTHROPIC_API_KEY="'
     t "백엔드 버전 = 기준 커밋" 'echo "$E" | grep -qx "SHOP_AI_APPLICATION_VERSION=$(git -C "$CODE" rev-parse HEAD)"'; t "비밀값이 로컬 .env, 화면 시험 값과 다름" '! cut -d= -f2- "$SEC" | grep -qxFf <(cat "$ENVF" "$CODE/frontend/e2e/scripts/env.sh" "$CODE/backend/src/test/resources/config/application.yml" 2>/dev/null | grep -oE "[A-Za-z0-9+/=-]{8,}")'
     t "비밀값 파일을 나만 읽음" '[ "$(stat -f %Lp "$SEC")" = 600 ] && [ "$(stat -f %Lp "$S/accounts.json")" = 600 ]'; t "처음 상태 사본이 온전함" '(cd "$S" && shasum -a 256 -c base.sql.gz.sha256 >/dev/null)'
