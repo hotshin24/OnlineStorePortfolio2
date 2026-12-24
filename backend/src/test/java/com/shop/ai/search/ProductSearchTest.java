@@ -89,6 +89,10 @@ class ProductSearchTest {
         assertThat(Materials.find("Main: 100% Polyester; Padding: 100% Down Feathers", "DOWN")).isEqualTo(Materials.Where.SHELL);
         assertThat(Materials.find("Outsole: 100% Calf Leather; Outer: 100% Silk; Lining: 100% Silk", "LEATHER")).isNull();
         assertThat(Materials.find("Main: 64% Cotton | 36% Silk; Contrast 1: 65% Acetate", "SILK")).isEqualTo(Materials.Where.SHELL);
+        assertThat(Materials.find("Main: 95% Cotton | 5% Elastane", "ELASTANE")).isEqualTo(Materials.Where.SHELL);
+        assertThat(Materials.supported("A sturdy canvas tote", "100% Cotton")).as("고를 수 없는 소재도 자료에 없으면 지어낸 것").isFalse();
+        assertThat(Materials.supported("A sturdy canvas tote", "Canvas tote in cotton")).isTrue();
+        assertThat(Materials.supported("Soft stretch from spandex", "95% Cotton | 5% Elastane")).isTrue();
     }
 
     @Test

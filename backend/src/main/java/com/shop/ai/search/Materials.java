@@ -13,13 +13,17 @@ public final class Materials {
     /** 고객이 말할 수 있는 소재 → 소재 글의 낱말. Lambswool과 Yak Wool은 울이다 */
     static final Map<String, Pattern> WORDS = new LinkedHashMap<>();
     static {
-        for (String w : new String[]{"COTTON", "SILK", "CASHMERE", "LINEN", "MOHAIR", "ALPACA", "VISCOSE", "POLYESTER", "ACRYLIC", "CUPRO", "LEATHER", "SUEDE"}) word(w, "\\b" + w + "\\b");
+        for (String w : new String[]{"COTTON", "SILK", "CASHMERE", "LINEN", "MOHAIR", "ALPACA", "VISCOSE", "POLYESTER", "ACRYLIC", "CUPRO", "LEATHER", "SUEDE", "ACETATE", "MODAL", "LAMBSFUR"}) word(w, "\\b" + w + "\\b");
         word("WOOL", "\\b(?:lambs)?wool\\b");
         word("NYLON", "\\b(?:nylon|polyamide)\\b");
+        word("ELASTANE", "\\b(?:elastane|spandex|lycra)\\b");
         word("DOWN", "\\bdown\\b");
     }
 
     private static void word(String key, String regex) { WORDS.put(key, Pattern.compile(regex, Pattern.CASE_INSENSITIVE)); }
+
+    /** 조건으로는 찾지 못하지만 답이 말하면 자료에 있는지 봐야 하는 천 이름. 목록 밖의 소재를 지어내면 걸러지지 않는다 (4번이 찾음) */
+    private static final Pattern CLOTH = Pattern.compile("\\b(canvas|denim|velvet|corduroy|tweed|satin|fleece|flannel|jersey|shearling|fur|hemp|rayon|bamboo|vegan)\\b", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern PART = Pattern.compile("^\\s*([A-Za-z][A-Za-z ]*?)\\s*[0-9]?\\s*:\\s*(.+)$", Pattern.DOTALL);
 
@@ -29,10 +33,15 @@ public final class Materials {
 
     private Materials() {}
 
+    /** 조건으로 고를 수 있는 소재. 정규식의 "또는" 모양 */
+    public static String names() { return String.join("|", WORDS.keySet()); }
+
     /** 글이 말한 소재. 낱말이 자료에 없으면 지어낸 것이다. "down"은 "calm down"처럼 다른 뜻이 많아 보지 않는다 */
     static java.util.Set<String> claims(String text) {
         java.util.Set<String> out = new java.util.HashSet<>();
         WORDS.forEach((k, p) -> { if (!k.equals("DOWN") && p.matcher(text).find()) out.add(k); });
+        var cloth = CLOTH.matcher(text);
+        while (cloth.find()) out.add(cloth.group(1).toUpperCase(java.util.Locale.ROOT));
         var m = KOREAN_WORD.matcher(text);
         while (m.find()) out.add(KOREAN.get(m.group(1)));
         return out;
