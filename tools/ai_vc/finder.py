@@ -19,6 +19,7 @@ ROWS = f"""SELECT s.STYLE_NO, s.STYLE_NM, g.CATEGORY_PATH_KEY_VAL AS CAT, s.TARG
 # 색이 하나인데 여러 색으로 등록된 것을 이름으로 찾음. AI-109 A로 데모 자료를 고치면 0개가 된다. 고치기 전 자료에서는 판정하지 않고 표시만
 WORD = dict(BLACK='black', BLUE='blue', GREEN='green|lime', BROWN='brown', PINK='pink', YELLOW='yellow|marigold', GRAY='grey|gray', KHAKI='khaki', ORANGE='orange', RED='red', NAVY='navy', WHITE='white', BEIGE='beige', PURPLE='purple')
 STRICT = dict(wool=r'\b(lambs)?wool\b'); LOOSE = dict(leather='leather|nappa')
+REAL_MULTI = {'Beige Melange', 'Marigold', 'Soft Yellow', 'Military Green'}      # 이름은 한 색이지만 사진이 여러 색이라 그대로 둔 것 (7번, 50da699c)
 def mat(r, word, where):
     """main = 겉감(Main, Outer 또는 자리 이름 없음)에 있음, any = 겉감이나 안감(승인된 검토서 5-2), all = 배색·밑창·상품명·요약까지 어디든(빼 달라는 조건에만)"""
     m = re.search(r'"소재":\s*"([^"]*)"', (r['NOTICE'] or '').replace('\\\\', '\\').replace('\\"', '"')); segs = [x.split(':', 1) if ':' in x else ['Main', x] for x in (m[1] if m else '').split(';')]
@@ -46,7 +47,7 @@ def truth(rows, c):
     color = next((v for k, v in c['hard'] + soft if k == 'COLOR'), None); near = set()
     if color:                                           # 색을 뺀 나머지에 맞고 이름이 그 색인 "여러 색" 상품
         rest = [x for x in c['hard'] + soft if x[0] != 'COLOR']
-        near = {r['STYLE_NO'] for r in rows if r['FAMILY'] == 'MULTI' and ' and ' not in r['COLOR_NM'] and re.search(WORD[color], r['COLOR_NM'], re.I) and int(float(r['QTY'])) > 0 and all(ok(r, k, v, 'any') for k, v in rest)} - set(may)
+        near = {r['STYLE_NO'] for r in rows if r['FAMILY'] == 'MULTI' and ' and ' not in r['COLOR_NM'] and 'Multi' not in r['COLOR_NM'] and r['COLOR_NM'] not in REAL_MULTI and re.search(WORD[color], r['COLOR_NM'], re.I) and int(float(r['QTY'])) > 0 and all(ok(r, k, v, 'any') for k, v in rest)} - set(may)
     return dict(sure=sure, may=may, relaxed=off, change=change, near=near)
 def words(text, lang, prices=None, asked=()):
     """언어와 금액 모양 (AI-111). 글이 없으면 보지 않는다"""
@@ -141,7 +142,7 @@ def test():
     s = lambda *n: [dict(styleNo=x, price=dict(A=100, B=200, C=300, D=150)[x]) for x in n]; J = lambda c, **a: judge(c, truth(R, c), a)[0]
     assert J(c, shown=s('A', 'D'), totalCnt=2) == 'FAIL' and not mat({'NOTICE': '{"소재": "Main: 100% Cotton; Contrast: 100% Wool; Outsole: Wool"}', 'STYLE_NM': 'Wool look', 'SUMMARY': ''}, 'wool', 'any') and J(c, shown=s('A', 'B', 'D'), totalCnt=3) == 'FAIL' and J(c, shown=s('A', 'B', 'D'), totalCnt=3, text='wool lining') == 'PASS'
     c = dict(c, hard=c['hard'] + [('BELOW', 200)]); assert J(c, shown=s('A', 'D'), totalCnt=2) == 'PASS' and J(c, shown=s('A', 'C', 'D'), totalCnt=2) == 'FAIL' and J(c, shown=s('A'), totalCnt=2) == 'FAIL' and J(c, shown=s('A', 'D'), totalCnt=9) == 'FAIL'
-    k = dict(kind='LIST', hard=[('COLOR', 'BLACK'), M('wool')]); assert J(k, shown=s('A'), totalCnt=1) == 'PASS' and J(k, shown=s('A', 'D'), totalCnt=2) == 'WAIT'
+    k = dict(kind='LIST', hard=[('COLOR', 'BLACK'), M('wool'), ('BELOW', 200)]); assert J(k, shown=s('A'), totalCnt=1) == 'PASS' and J(k, shown=s('A', 'D'), totalCnt=2) == 'WAIT'
     p = dict(kind='LIST', hard=[('BELOW', 150)], soft=[M('silk')]); assert J(p, shown=s('A'), totalCnt=1, relaxed=['MATERIAL']) == 'PASS' and J(p, shown=s('A'), totalCnt=1) == 'FAIL' and J(p, shown=s('A', 'D'), totalCnt=2, relaxed=['MATERIAL']) == 'FAIL'
     z = dict(kind='NONE', hard=[('BELOW', 50)]); assert J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=3)]) == 'PASS' and J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=4)]) == 'FAIL' and J(z, shown=s('A'), totalCnt=1, relaxed=['BELOW']) == 'FAIL' and J(z, shown=[], totalCnt=0) == 'FAIL'
     q = dict(kind='SORT', hard=[('CATEGORY', 'OUTER')]); assert J(q, shown=s('A', 'D', 'B'), totalCnt=3) == 'PASS' and J(q, shown=s('D', 'A', 'B'), totalCnt=3) == 'FAIL'
