@@ -17,6 +17,7 @@ FILE = 'V13__seed.sql'  # 배치를 V3(IM-72 A), 시스템 2개를 V4(IM-116 A·
 # (테이블, 앞에서 몇 행) — None이면 전부. FK 순서대로(관리 분류는 대분류 → 중분류 → 소분류 순이라 상위 경로 자기 FK가 먼저 채워짐)
 SEED = [('MBR_GRADE', None, '회원 등급 (C-163 A)'), ('SCM_WAREHOUSE', None, '창고 (WC-11 A, WC-12 A)'),
         ('PRD_CATEGORY', len(_pd.CATEGORY_SEED), '관리 분류 대·중·소 (PC-87~PC-92, PC-221 A)'),
+        ('PRD_COLOR', lambda r: r['COLOR_CD'] == 'NONE', '가상 컬러 NONE 1행: 컬러가 없는 상품용, 처음부터 승인 상태 (상품 결정 47 A, PC-263 A, STB-36)'),
         ('SYS_BATCH_JOB', None, '배치 작업 (BT-12 A, 구현 IM-73 A·IM-74 A·IM-94 A)'),
         ('SYS_ADMIN_ROLE', None, '관리자 역할 8개 (AD-12 A, AD-41 A, 구현 IM-120 A·IM-313 A)'),
         ('SYS_ADMIN_PERMISSION', None, '관리자 권한: 1차 메뉴 22개의 권한 54행 + 늦은 권한 4행(재고 조정 승인, 상품 마스터 승인 PC-354 A, 알림 템플릿 승인 NT-58 A, 주문 쓰기 AD-50 A) + 늦은 메뉴 PG 설정 2행(AD-54 A) (AD-38 A·AD-45 A, 구현 IM-313 A·IM-314 A·IM-387 A)'),

@@ -45,6 +45,11 @@ EDIT_N = {
  'BATCH_POLICY': ['DEFAULT_RUN_RETENTION_PERIOD', 'PII_PURGE_RUN_RETENTION_PERIOD'], 'NOTIFICATION_POLICY': ['DEFAULT_SEND_RETENTION_PERIOD'],
 }
 EDIT_N = {(g, k) for g, ks in EDIT_N.items() for k in ks}
+# 2026-12-22 구현 IM-965 A로 더한 6개: 1차에 앱이 읽지 않고 허용 범위도 없는 5개와, 법령 개정 때만 바뀌는 고시 개정 시행일. 읽는 기능을 열 때 범위를 정하고 다시 Y로 둔다
+EDIT_N_965 = {('PAYMENT_POLICY', 'CASH_RECEIPT_WAIT_DAYS'), ('STOCK_POLICY', 'RESTOCK_NOTIFY_MIN_QTY'), ('STOCK_POLICY', 'DAILY_CLOSING_TIME'),
+              ('STOCK_POLICY', 'RESTOCK_DEMAND_COUNT'), ('STOCK_POLICY', 'INBOUND_WAIT_DUE_DAYS'), ('PRODUCT_POLICY', 'NOTICE_REGULATION_REVISION_DT')}
+assert not (EDIT_N & EDIT_N_965)
+EDIT_N |= EDIT_N_965
 assert not (EDIT_N & set(RANGE)), EDIT_N & set(RANGE)
 def rng(gc, k): return RANGE.get((gc, k), ('', ''))
 def edit_yn(gc, k): return 'N' if (gc, k) in EDIT_N else 'Y'
@@ -53,7 +58,7 @@ DESC_FIXED = {('ADMIN_POLICY', 'AUTHENTICATION_FAILURE_LIMIT'), ('SYSTEM_POLICY'
 def note(gc, k, known=False):
     """설명 끝에 붙는 문장"""
     if (gc, k) in RANGE and not known and (gc, k) not in DESC_FIXED: return f' 허용 범위 {RANGE[(gc, k)][0]} ~ {RANGE[(gc, k)][1]} (공통코드 CM-56 A).'
-    if (gc, k) in EDIT_N: return ' 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 IM-571 B).'
+    if (gc, k) in EDIT_N: return f" 화면에서 고칠 수 없고 Flyway로만 바꾼다 (구현 {'IM-965 A' if (gc, k) in EDIT_N_965 else 'IM-571 B'})."
     return ''
 def apply(gc, rows, di):
     """정책값 행 튜플 목록의 설명 칸(순번 di) 끝에 범위·수정 금지를 붙인다"""

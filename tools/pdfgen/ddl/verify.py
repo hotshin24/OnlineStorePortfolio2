@@ -1,4 +1,5 @@
 # 1차 DDL 적재 검증 (구현 2단계, IM-5 A). 임시 MySQL 8.4 컨테이너 하나에서 아래 4가지를 차례로 하고 결과를 찍는다.
+#   ⓪ 컨테이너를 띄우기 전에 정책 키 대조 (구현 IM-966 B, ddl/policy_check.py): 시드·뒤 차수 목록 쪽 잘못은 실패, 앱이 아직 읽지 않는 키는 경고. --static이면 ⓪과 생성기 출력 비교만 하고 끝낸다
 #   ① ddl/gen.py가 만든 V1~V12와 ddl/seed.py가 만든 V13(기준 데이터 시드, IM-28 A)을 순서대로 실행 (오류 0이어야 함).
 #      이어서 ddl/codes.py가 만든 공통코드 시드 V18~V25 (구현 IM-567 A).
 #      저장소 db/migration/의 파일이 지금 생성기 출력과 다르면 경고(다시 만들지 않은 것)
@@ -11,7 +12,7 @@
 #   기대 제약 이름은 CHECK·UK·FK 이름(NOT NULL이면 컬럼 이름)이고, 실제로 걸린 제약과 다르면 실패다(다른 CHECK에 먼저 걸리면 의도한 제약을 시험하지 못한 것).
 #   --fill: 기대 이름이 없는 사례에 지금 걸린 제약 이름을 적는다(새 사례를 더한 뒤 한 번, 적힌 이름이 설명과 맞는지 눈으로 본다).
 # 컨테이너는 db/conf/my.cnf(로컬 DB와 같은 설정)로 띄우고 끝나면 지운다. --keep이면 남긴다(이름 shop-verify, DB verify).
-# 사용: python3 tools/pdfgen/ddl/verify.py [--keep] [--detail] [--fill] [--only MBR,PRD]
+# 사용: python3 tools/pdfgen/ddl/verify.py [--static] [--keep] [--detail] [--fill] [--only MBR,PRD]
 import os, re, sys, json, time, secrets, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -20,6 +21,7 @@ sys.path.append(os.path.join(os.path.dirname(HERE), 'testdata'))  # testdata/gen
 from gen import Gen
 import seed as SEED
 import codes as CODES  # 공통코드 시드 V18~V25 (구현 IM-567 A)
+import policy_check as PCHK  # 정책 키 대조 (구현 IM-966 B)
 import importlib.util
 _spec = importlib.util.spec_from_file_location('td_gen', os.path.join(os.path.dirname(HERE), 'testdata', 'gen.py'))
 TD = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(TD)
@@ -160,11 +162,18 @@ def main():
     files = list(files) + [(SEED.FILE, seed_sql)]
     _cg, _cc, _ = CODES.collect()
     files += list(CODES.files(_cg, _cc).items())  # V14~V17(프로시저·이벤트)은 손으로 쓴 파일이라 넣지 않는다
+    differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지
         p = os.path.join(ROOT, 'db', 'migration', name)
-        if not os.path.exists(p) or open(p, encoding='utf-8').read() != sql: print(f'[경고] db/migration/{name}이 지금 생성기 출력과 다름 (다시 만들지 않음)')
+        if not os.path.exists(p) or open(p, encoding='utf-8').read() != sql: differ += 1; print(f'[경고] db/migration/{name}이 지금 생성기 출력과 다름 (다시 만들지 않음)')
     tables = set(counts)
-    fail = 0
+    perr, unread, head = PCHK.check(_cg)
+    print(f'⓪ 정책 키 대조: {head}, 오류 {len(perr)}, 읽는 곳 없음 {len(unread)}')
+    for e in perr: print('    ×', e)
+    for e in unread: print('    [경고]', e)
+    fail = int(bool(perr))
+    if '--static' in sys.argv:
+        print(f'생성기 출력과 다른 저장소 파일 {differ}개 / {len(files)}개'); sys.exit(1 if fail or differ else 0)
     m = start()
     try:
         print(f'[MySQL] {m.run("SELECT VERSION(), @@time_zone, @@character_set_server, @@lower_case_table_names;", db=None)[0].strip()}')

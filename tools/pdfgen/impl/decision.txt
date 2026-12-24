@@ -26973,7 +26973,7 @@ CM-47 A 변경, 정책값 이름·단위 바뀜
 #reason A. 규칙이 하나로 정리되고 법령 값을 화면에서 잘못 바꿀 길이 없어집니다.
 #choice A
 #answer IM-959와 같음
-#apply 승인, 구현 전. 2번 `policy_range.py` `EDIT_N`에 6개, 시드 V18~V25 다시 생성(Flyway 체크섬, 로컬 DB 재생성 필요), 공통코드 정의서·정책명세 문장, 3번 `CodeAdminTest` 수정 거부 사례. CM-56 A의 목록을 넓히는 것이라 공통코드 결정 기록 CM-56에 2번이 변경 안내를 붙인다. 과제 STB-13·STB-35.
+#apply 승인, 구현 전. 2번 `policy_range.py` `EDIT_N`에 6개, 시드 V18~V25 다시 생성(Flyway 체크섬, 로컬 DB 재생성 필요), 공통코드 정의서·정책명세 문장, 3번 `CodeAdminTest` 수정 거부 사례. CM-56 A의 목록을 넓히는 것이라 공통코드 결정 기록 CM-56에 2번이 변경 안내를 붙인다. 과제 STB-13·STB-35. [2026-12-24 반영] `util/policy_range.py` `EDIT_N_965` 6개, 시드 V18·V20·V22·V24, 고시 개정 시행일 설명을 "Flyway로만"으로, 공통코드 정책명세 정책값 조, CM-56 변경 안내.
 
 @@IM-966
 #title 전체 정책 키 대조 검사를 어디에 둘지
@@ -26995,7 +26995,7 @@ A + `ddl/verify.py`에 시드 ↔ 2차 표시 목록 대조
 #reason A. 한 곳에서 앱과 프로시저를 함께 봅니다(2번 추천 B는 선택 사항).
 #choice B
 #answer IM-959와 같음 (P8만 추천 A와 다른 B)
-#apply 승인, 구현 전. 3번 백엔드 시험(시드 키 전체 = `PolicyKey` ∪ 프로시저 `SYS_POLICY_TEXT`·`SYS_POLICY_INT` 인자 ∪ 2차 표시 키), 2번 `ddl/verify.py`에 시드 ↔ 2차 표시 키 목록 대조. 2차 표시 키 목록은 한 곳(2번 설계 원본)에 두고 두 검사가 함께 읽는다. 과제 STB-13.
+#apply 승인, 구현 전. 3번 백엔드 시험(시드 키 전체 = `PolicyKey` ∪ 프로시저 `SYS_POLICY_TEXT`·`SYS_POLICY_INT` 인자 ∪ 2차 표시 키), 2번 `ddl/verify.py`에 시드 ↔ 2차 표시 키 목록 대조. 2차 표시 키 목록은 한 곳(2번 설계 원본)에 두고 두 검사가 함께 읽는다. 과제 STB-13. [2026-12-24 반영] 2번 `ddl/policy_check.py`(혼자 실행하면 앱·프로시저·뒤 차수 목록까지 전체 대조)와 `ddl/verify.py` ⓪ 단계.
 
 @@IM-967
 #title 재고 확보의 논리 참조 단절을 의도된 설계로 명시
@@ -27014,7 +27014,7 @@ A + `ddl/verify.py`에 시드 ↔ 2차 표시 목록 대조
 #reason A. 사용자가 8-9에서 이미 고른 보존 정책입니다.
 #choice A (확인)
 #answer IM-959와 같음 ("확인")
-#apply 확인. 2번 재고 정의서 두 칸 설명·재고 정책명세 확보 보존 항에 문장, 4번 judge 허용 목록, 매일 검증에 이 대조를 넣을 때는 대상이 남아 있을 때만. 보존 기간·프로시저 그대로. 과제 STB-12.
+#apply 확인. 2번 재고 정의서 두 칸 설명·재고 정책명세 확보 보존 항에 문장, 4번 judge 허용 목록, 매일 검증에 이 대조를 넣을 때는 대상이 남아 있을 때만. 보존 기간·프로시저 그대로. 과제 STB-12. [2026-12-24 반영] 정의서 두 컬럼 설명과 V8 COMMENT에도 같은 문장을 넣음.
 
 @@IM-968
 #title 재고 원장의 논리 참조 단절을 의도된 설계로 명시
@@ -27032,7 +27032,7 @@ A + `ddl/verify.py`에 시드 ↔ 2차 표시 목록 대조
 #reason A (1번·2번 같음).
 #choice A (확인)
 #answer IM-959와 같음 ("확인")
-#apply 확인. 2번 정의서 설명 문장, 2차 원장 정리 설계 메모. 과제 STB-12.
+#apply 확인. 2번 정의서 설명 문장, 2차 원장 정리 설계 메모. 과제 STB-12. [2026-12-24 반영] 정의서 두 컬럼 설명과 V8 COMMENT에도 같은 문장을 넣음.
 
 @@IM-969
 #title 정책값 단위(횟수·개수)의 기준
@@ -27050,7 +27050,8 @@ A + `ddl/verify.py`에 시드 ↔ 2차 표시 목록 대조
 #reason A (1번·2번 같음).
 #choice A (확인)
 #answer IM-959와 같음 ("확인")
-#apply 확인. 2번 공통코드 정의서 단위 그룹 설명 문장. 과제 STB-13.
+#apply 확인. 2번 공통코드 정의서 단위 그룹 설명 문장. 과제 STB-13. [2026-12-24 반영] `POLICY_UNIT` `COUNT`·`PIECE` 설명(시드 V18), 공통코드 정책명세 단위 항.
+
 @@IM-970
 #title 결제 승인 반영의 순서
 #target `OrderPaymentSupport.markPaid`, `MemberLockSupport`(새), `MemberMapper.lockSharedBeforeStock`(새)

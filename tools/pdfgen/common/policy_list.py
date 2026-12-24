@@ -30,7 +30,7 @@ h = ['<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>정책�
      f'<h1>정책값 목록 (공통코드 정책 그룹 11개)</h1><div class="meta">기준일 {today} · 정책 그룹 {len(GROUPS)}개, 정책값 {n_all}개 (1차 {n_p1}, 값 [미정] {n_undec}) · 허용 범위가 있는 값 {n_rng}개 · 화면 수정 불가 {n_lock}개 · 1차 공통코드 시드에 든 값 {n_seed}개</div>',
      '<div class="box">· 정책값은 공통코드 정책 그룹(<code>{도메인}_POLICY</code>)의 값 행이다: <code>ATTR1_VAL</code> 값, <code>ATTR2_VAL</code> 단위, <code>ATTR3_VAL</code> 형식, <code>ATTR4_VAL</code>·<code>ATTR5_VAL</code> 허용 최소·최대 (공통코드 CM-15 A~CM-17 A).<br>'
      '· 허용 범위는 공통코드 CM-56 A로 정한 표(<code>tools/pdfgen/util/policy_range.py</code>)이고, 앱은 기동할 때와 관리자가 저장할 때 같은 범위로 막는다 (구현 IM-569 A, IM-572 A).<br>'
-     '· 화면 수정 N(붉은 행): 삭제에 쓰는 보관 기간, 업무 CHECK에 같은 숫자가 든 값, 웹훅 중복 방지 규칙 버전은 Flyway로만 바꾼다 (공통코드 CM-19 A, 구현 IM-571 B).<br>'
+     '· 화면 수정 N(붉은 행): 삭제에 쓰는 보관 기간, 업무 CHECK에 같은 숫자가 든 값, 웹훅 중복 방지 규칙 버전, 1차에 앱이 읽지 않고 범위도 없는 값, 고시 개정 시행일은 Flyway로만 바꾼다 (공통코드 CM-19 A, 구현 IM-571 B, IM-965 A).<br>'
      '· 앱과 DB 배치는 설정 파일이 아니라 공통코드에서 읽는다 (구현 IM-568 A). 시드 칸의 ●는 1차 공통코드 시드(V18~V25)에 든 값이다. 값 [미정]은 뒤 차수 기능의 값이라 비어 있다.</div>',
      '<h2>요약</h2><table><colgroup><col style="width:22%"><col style="width:22%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:8%"></colgroup>',
      '<tr><th>정책 그룹</th><th>이름</th><th>그룹 ID</th><th>값</th><th>1차</th><th>[미정]</th><th>범위 있음</th><th>화면 수정 N</th><th>시드</th></tr>']

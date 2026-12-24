@@ -166,7 +166,8 @@ CODES = {
 for _i in range(2, 6): CODES[f'ATTR{_i}_TYPE_CD'] = CODES['ATTR1_TYPE_CD']
 # 정책값 단위 (CM-17 A): 컬럼이 아니라 정책 그룹의 ATTR2_VAL이 참조하는 그룹이라 common/cmm.py가 따로 만든다.
 POLICY_UNIT = [('DAY', '일', 'Day', ''), ('HOUR', '시간', 'Hour', ''), ('MINUTE', '분', 'Minute', ''), ('MONTH', '개월', 'Month', ''), ('YEAR', '년', 'Year', ''),
-               ('COUNT', '회', 'Count', '횟수'), ('PIECE', '개', 'Piece', '개수'), ('PERCENT', '%', 'Percent', '비율을 퍼센트 숫자로 적는다. 30%는 `30`, 소수 첫째 자리까지(`12.5`), 0~100. 계산할 때 100으로 나눈다 (CM-31 A, `_RT` 컬럼과 같은 기준)'),
+               ('COUNT', '회', 'Count', '일어난 횟수. 예: 재시도 3회, 연속 실패 5회. 물건·행의 개수는 `PIECE`. 기준을 정하기 전에 `COUNT`로 둔 개수 값(예: 관리자 비밀번호 최소 길이)은 그대로 둔다 (구현 IM-969 A)'),
+               ('PIECE', '개', 'Piece', '물건·행·글자의 개수. 예: 재고 10개, 배송지 20개. 일어난 횟수는 `COUNT` (구현 IM-969 A)'), ('PERCENT', '%', 'Percent', '비율을 퍼센트 숫자로 적는다. 30%는 `30`, 소수 첫째 자리까지(`12.5`), 0~100. 계산할 때 100으로 나눈다 (CM-31 A, `_RT` 컬럼과 같은 기준)'),
                ('KRW', '원', 'Korean Won', '금액'), ('TIME_OF_DAY', '시각', 'Time of Day', '값 형식 `TIME`과 함께 쓴다'),
                ('SECOND', '초', 'Second', '잠금 대기·동시 요청 허용 간격처럼 1분보다 짧은 값 (CM-30 A, 끝에 더해 기존 번호 그대로)'),
                ('MULTIPLE', '배', 'Multiple', '기준 수량의 몇 배인지. 예: 재입고 알림 발송 배수 5배 (회원 `MEMBER_POLICY.RESTOCK_SEND_MULTIPLIER`, CM-35 A, 끝에 더해 기존 번호 그대로)'),

@@ -226,6 +226,10 @@ C.append(('CM-57', '정식 배포 전 명명 표준화에서는 공통코드 그
 for _i, _c in enumerate(C):
     if _c[0] in ('CM-19', 'CM-22'):
         C[_i] = _c[:9] + (_c[9] + ' [보완] 2026-12-20 CM-57 A: 코드 문자열 변경은 정식 배포 전 명명 표준화에서만 허용하고(ID 유지), 배포 뒤에는 CM-22 A대로 바꾸거나 재사용하지 않으며 뜻이 달라지면 새 코드를 발급한다.',)
+for _i, _c in enumerate(C):
+    if _c[0] == 'CM-56':
+        C[_i] = _c[:9] + (_c[9] + ' [변경] 2026-12-22 구현 IM-965 A로 화면 수정 금지 목록에 6개를 더해 31개에서 37개가 되었다: 1차에 앱이 읽지 않고 허용 범위도 없는 5개(`CASH_RECEIPT_WAIT_DAYS`, `RESTOCK_NOTIFY_MIN_QTY`, `DAILY_CLOSING_TIME`, `RESTOCK_DEMAND_COUNT`, `INBOUND_WAIT_DUE_DAYS`)와 '
+                          '고시 개정 시행일 `NOTICE_REGULATION_REVISION_DT`. 허용 범위 표는 그대로다.',)
 assert [c[0] for c in C] == [f'CM-{i}' for i in range(1, len(C) + 1)]
 # 반영 방법 질문 (번호 없이 기록 끝에)
 RQ = []

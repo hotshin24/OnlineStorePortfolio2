@@ -1697,7 +1697,7 @@ JSON_CODES = {'COMPOSITION_JSON': 'FIBER_CD', 'CARE_SYMBOL_JSON': 'CARE_SYMBOL_C
 # 칸 5개는 공통 정책 그룹과 같다 (공통 CM-17 A). 값은 백엔드가 쓰던 제안값(공통 CM-40 A)을 2026-12-13 PC-349 A로 확정
 POLICY_GROUPS = [('PRODUCT_POLICY', '상품 정책 기준값', 'Product Policy Threshold', '애플리케이션 판단 로직 (컬럼 없음)', ['정책값', '단위 (`POLICY_UNIT`)', '값 형식 (`ATTR_VALUE_TYPE`)', '허용 최소', '허용 최대'],
   [('MAX_DISCOUNT_RATE_DEFAULT', '기본 최대 할인율', 'Default Maximum Discount Rate', '`PRD_STYLE.DISCOUNT_LIMIT_RT`가 NULL일 때. 넘는 변경은 결재 대상 (PC-35 A, PC-48 재확인 A). 값은 구현 IM-150 A 설정값 (공통 CM-40 A, PC-349 A로 확정)', ['40', 'PERCENT', 'INTEGER', '0', '99']),
-   ('NOTICE_REGULATION_REVISION_DT', '적용 상품정보제공고시 개정 시행일', 'Applied Item Notice Regulation Revision Date', '고시 표시 내용 버전을 만들 때 `PRD_STYLE_DISPLAY_CONTENT_HIST.NOTICE_REGULATION_REVISION_DT`에 복사. 고시가 바뀌면 관리자가 고친다 (PC-202 A). 값은 구현 IM-174 A 설정값 (공통 CM-40 A, PC-349 A로 확정)', ['2023-12-29', '', 'DATE', '', ''])]),
+   ('NOTICE_REGULATION_REVISION_DT', '적용 상품정보제공고시 개정 시행일', 'Applied Item Notice Regulation Revision Date', '고시 표시 내용 버전을 만들 때 `PRD_STYLE_DISPLAY_CONTENT_HIST.NOTICE_REGULATION_REVISION_DT`에 복사. 고시가 개정되면 Flyway로만 바꾸고 화면에서는 고칠 수 없다 (PC-202 A, 구현 IM-965 A). 값은 구현 IM-174 A 설정값 (공통 CM-40 A, PC-349 A로 확정)', ['2023-12-29', '', 'DATE', '', ''])]),
   # 컬럼 없는 그룹: 판매 중지 사유 (PC-346 A). 범용 상태 이력 `SYS_STATUS_HIST`의 사유 칸에 들어가 업무 컬럼이 없다
   ('SALE_SUSPENSION_REASON', '판매 중지 사유', 'Sale Suspend Reason', '`SYS_STATUS_HIST`의 사유 칸 (대상 `PRD_STYLE`·`PRD_STYLE_COLOR`·`PRD_SKU`, 컬럼 없음, PC-346 A)', [],
    [('QUALITY_ISSUE', '품질 문제', 'Quality Issue', '예: 세탁 뒤 줄어듦', []), ('CONTENT_ERROR', '표시 정보 오류', 'Content Error', '예: 혼용률을 잘못 적음', []), ('PRICE_ERROR', '가격 오류', 'Price Error', '예: 129,000원을 12,900원으로 올림', []),
