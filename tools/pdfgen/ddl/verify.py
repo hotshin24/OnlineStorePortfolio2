@@ -51,7 +51,7 @@ class My:
 
 def start():
     pw = secrets.token_hex(12)
-    subprocess.run(['docker', 'rm', '-f', NAME], capture_output=True)
+    subprocess.run(['docker', 'rm', '-f', '-v', NAME], capture_output=True)
     subprocess.run(['docker', 'run', '-d', '--name', NAME, '-e', f'MYSQL_ROOT_PASSWORD={pw}', '-e', 'TZ=Asia/Seoul',
                     '-v', os.path.join(ROOT, 'db', 'conf', 'my.cnf') + ':/etc/mysql/conf.d/shop.cnf:ro', IMAGE], check=True, capture_output=True)
     m = My(pw)
@@ -241,8 +241,8 @@ def main():
         fail += (ok != tot)
         print(f'합계: 위반 사례 {ok}/{tot} 기대한 제약에서 거부, ' + ('모두 통과' if not fail else f'실패 항목 {fail}'))
     finally:
-        if keep: print(f'컨테이너 {NAME} 남김 (DB {DB}). 지우기: docker rm -f {NAME}')
-        else: subprocess.run(['docker', 'rm', '-f', NAME], capture_output=True)
+        if keep: print(f'컨테이너 {NAME} 남김 (DB {DB}). 지우기: docker rm -f -v {NAME}')
+        else: subprocess.run(['docker', 'rm', '-f', '-v', NAME], capture_output=True)
     sys.exit(1 if fail else 0)
 
 
