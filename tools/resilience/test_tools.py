@@ -194,6 +194,8 @@ class Judge(unittest.TestCase):
 
     def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, None, False, None, False], [scenarios.judge_down(*x) for x in ((True, 1.1, True, 2), (True, 1.1, True, 1), (True, 1.3, True, 1), (True, 1.3, False, 0), (False, 1.0, True, 2))])
 
+    def test_judge_flood(s): s.assertEqual([True, False, None, False], [scenarios.judge_flood(*x) for x in ((True, 1.1, [100, 110]), (True, 1.3, [100, 110]), (True, 1.3, [100, 150]), (False, 1.0, [100, 150]))])
+
     def test_judge5(s): s.assertEqual([True, False, None, None, False], [scenarios.judge5(*x) for x in ((4, 3), (9, 3), (4, 8), (9, 8), (30, 8))]); s.assertEqual(25, scenarios.spread([100, 125, 110]))
 
     def test_values_fit_the_ops_api(s):
@@ -277,8 +279,19 @@ class Ops(unittest.TestCase):
 
 class Report(unittest.TestCase):
     def test_empty_is_not_a_result(s):
-        with tempfile.TemporaryDirectory() as d: old, report.RESULT = report.RESULT, d + '/none'; h = report.page(d); report.RESULT = old
-        s.assertGreaterEqual(h.count('아직 재지 않음'), 15); s.assertNotIn('>통과<', h)
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(report, 'RESULT', d + '/none'):
+            json.dump(dict(rounds=[[dict(arm='normal', p95=9999)]]), open(d + '/MODEL_DOWN_1224_210143.json', 'w')); h = report.page(d); ps = json.load(open(d + '/pictures.json'))['pictures']      # 결과 줄이 없는 파일(무효, 시연)은 그리지 않는다
+        s.assertGreaterEqual(h.count('미검증'), 20); s.assertNotIn('검증 완료', h); s.assertNotIn('9,999', h); s.assertEqual({('미검증', 0)}, {(p['status'], len(p['bars'])) for p in ps}); s.assertEqual(len(ps), len({p['id'] for p in ps}))
+
+    def test_picture_data(s):
+        """결과 줄이 가리키는 파일만 그리고, 앞당긴 줄은 쓰지 않고, 판정을 그대로 단다"""
+        row = lambda b, res, f, fast=False, **v: json.dumps(dict(block=b, result=res, commit='abcdef12', at='2026-12-25 10:00', env='e', model='가짜 모델', accelerated=fast, runs=2, values=v, evidence=f, note=''))
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(report, 'RESULT', d + '/r'):
+            for n, x in (('A', 100), ('B', 777)): json.dump(dict(rounds=[[dict(arm='normal', p95=x), dict(arm='slow30', p95=x + 10.)]]), open(f'{d}/MODEL_DOWN_{n}.json', 'w'))
+            open(d + '/r', 'w').write('\n'.join([row('MODEL_DOWN', 'UNDECIDED', 'MODEL_DOWN_A.json'), row('MODEL_DOWN', 'PASS', 'MODEL_DOWN_B.json', True), row('RACE', 'PASS', 'no.json'), row('DEADLOCK', 'FAIL', 'x', deadlocksBefore=9, deadlocksAfter=1)]))
+            json.dump(dict(at='a', commit='c', runs=1, rows=[dict(modelMs=500, together=6, mode='virtual', perSecond=1., peakPlatformThreads=30, memoryPeakKb=2048)]), open(d + '/THREADS_1.json', 'w')); h = report.page(d); p = {x['id']: x for x in json.load(open(d + '/pictures.json'))['pictures']}
+        s.assertEqual(('판정 불가', [100, 110.]), (p['modelDown']['status'], [b['value'] for b in p['modelDown']['bars']])); s.assertEqual(('검증 완료', []), (p['race']['status'], p['race']['bars'])); s.assertIn('원본 파일이 없어', p['race']['note'])
+        s.assertEqual(('기준 미달', ['before', 'after']), (p['deadlock']['status'], [b['series'] for b in p['deadlock']['bars']])); s.assertEqual(('측정함', 2.0), (p['threadsMemory']['status'], p['threadsMemory']['bars'][0]['value'])); s.assertEqual('미검증', p['restart']['status']); s.assertNotIn('777', h)
 
 
 if __name__ == '__main__':      # 묶음끼리 서로 기대지 않아 함께 돌린다. 하나라도 실패하면 1
