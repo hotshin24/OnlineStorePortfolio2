@@ -24,7 +24,7 @@ def conv_(i, at): return f"INSERT INTO SYS_AI_CONVERSATION (AI_CONVERSATION_ID,C
 def calls_(r, k): return (f"INSERT INTO SYS_AI_MODEL_CALL (AI_MODEL_CALL_ID,AI_RUN_ID,CALL_SN,MODEL_TURN_SN,ATTEMPT_SN,RETRY_OF_AI_MODEL_CALL_ID,REQUESTED_AT,INPUT_TOKEN_CNT,OUTPUT_TOKEN_CNT,COST_AMT,CREATED_BY_TYPE_CD,CREATED_BY) VALUES ({k},{r},1,1,1,NULL,NOW(6),1,1,0,{B}),({k+1},{r},2,1,2,{k},NOW(6),1,1,0,{B});"
                          f"INSERT INTO SYS_AI_TOOL_CALL (AI_RUN_ID,CALL_SN,AI_MODEL_CALL_ID,REPLY_CALL_SN,MODEL_CALL_REF_VAL,TOOL_CD,AI_EXECUTION_LEVEL_CD,STARTED_AT,CREATED_BY_TYPE_CD,CREATED_BY) VALUES ({r},3,{k+1},1,'t','closest_size','QUERY',NOW(6),{B});")
 def clean():
-    q("DELETE FROM SYS_AI_TOOL_CALL; DELETE FROM SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL; DELETE FROM SYS_AI_MODEL_CALL; DELETE FROM SYS_AI_RUN WHERE CHILD_SN>0; DELETE FROM SYS_AI_RUN; DELETE FROM SYS_AI_CONVERSATION; DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD='SYS_AI_RETENTION_PURGE' AND r.RERUN_OF_BATCH_RUN_ID IS NOT NULL; DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD='SYS_AI_RETENTION_PURGE';")
+    q("DELETE FROM SYS_AI_TOOL_CALL; DELETE FROM SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL; DELETE FROM SYS_AI_MODEL_CALL; DELETE FROM SYS_AI_RUN WHERE CHILD_SN>0; DELETE FROM SYS_AI_RUN; DELETE FROM SYS_AI_CONVERSATION; SET FOREIGN_KEY_CHECKS=0; DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD='SYS_AI_RETENTION_PURGE'; SET FOREIGN_KEY_CHECKS=1;")
 N = 0
 def event(args="'SCHEDULED', NULL, CURDATE(), NULL", wait=True):
     """진짜 DB 이벤트로 한 번 돌리고 마지막 실행 행을 돌려준다"""
@@ -84,11 +84,11 @@ try:
     ok('잠긴 행을 기다리지 않음', el < 5, el); ok('나머지는 지우고 일부 실패로 알림', r['st'] == 'PARTIALLY_FAILED' and r['j']['deletedRuns'] == 2 and '잠겨' in r['e'], r)
     o, e = h.communicate(); ok('들어오던 질문과 그 대화가 남음', b'ERROR' not in e and has(50) and one('SELECT COUNT(*) FROM SYS_AI_CONVERSATION WHERE AI_CONVERSATION_ID=3;') == 1, e)
     r = event(f"'RERUN', 7, CURDATE(), {r['id']}"); print('   ', r); ok('재실행이 남은 본문을 비움', r['st'] == 'SUCCEEDED' and not body(4) and body(50), r)
-    # 2단계에서 호출 행이 오래 잠겨 있으면 그 묶음만 되돌린다
+    # 호출 행이 오래 잠겨 있으면 1단계(내용 비우기)와 2단계(지우기)가 각각 그 묶음을 되돌린다. 남은 것 3 = 비울 실행, 지울 실행, 회원이 남은 대화
     clean(); q(conv_(1, f'{CUT} - INTERVAL 1 DAY') + run_(1, 1, f'{CUT} - INTERVAL 3 DAY') + calls_(1, 10) + 'SET GLOBAL innodb_lock_wait_timeout=2;')
     h = go(bg('START TRANSACTION; SELECT 1 FROM SYS_AI_MODEL_CALL WHERE AI_MODEL_CALL_ID=10 FOR UPDATE; DO SLEEP(7); COMMIT;')); time.sleep(1)
     r = event(); h.communicate(); print('   ', r)
-    ok('호출 행 잠금 대기: 묶음을 되돌려 반쪽 삭제가 없음', r['st'] == 'PARTIALLY_FAILED' and r['j']['lockTimeoutBatches'] == 1 and has(1) and one('SELECT COUNT(*) FROM SYS_AI_TOOL_CALL;') == 1 and one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL;') == 2, r)
+    ok('호출 행 잠금 대기: 묶음을 되돌려 반쪽 삭제가 없음', r['st'] == 'PARTIALLY_FAILED' and r['j']['lockTimeoutBatches'] == 2 and r['j']['remainingCnt'] == 3 and body(1) and has(1) and one('SELECT COUNT(*) FROM SYS_AI_TOOL_CALL;') == 1 and one('SELECT COUNT(*) FROM SYS_AI_MODEL_CALL;') == 2, r)
 
     print('\n[4] 정책값이 잘못되면 지우지 않음')
     clean(); q(run_(1, None, f'{CUT} - INTERVAL 3 DAY') + "UPDATE SYS_CODE SET ATTR1_VAL='0' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='RUN_RETENTION_PERIOD';")
@@ -116,7 +116,7 @@ try:
       + person(7, None, 35, '10:10:10.5', kind='ADMIN') + person(8, None, 36, '11:11:11.25', gone=True)   # 관리자, 탈퇴한 회원(인자·근거가 남아 있음)
       + person(9, 3, 40, '09:09:09.9') + person(10, None, 34, '08:08:08', st='RUNNING')             # V31이 이미 본문만 비운 행, 끝나지 않은 실행
       + "UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL,ANSWER_ENC=NULL,REQUEST_CONTENT_HASH=NULL,HASH_KEY_VER=NULL,PII_PURGED_AT=NOW(6) WHERE AI_RUN_ID=9;")
-    cost = lambda: q("SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT_WS('/',DATE(ACCEPTED_AT),AI_BUDGET_TYPE_CD,COUNT(*),SUM(ACTUAL_COST_AMT)) x FROM SYS_AI_RUN GROUP BY DATE(ACCEPTED_AT),AI_BUDGET_TYPE_CD) z;")
+    cost = lambda: q("SELECT GROUP_CONCAT(x ORDER BY x) FROM (SELECT CONCAT_WS('/',d,b,COUNT(*),SUM(c)) x FROM (SELECT DATE(ACCEPTED_AT) d, AI_BUDGET_TYPE_CD b, ACTUAL_COST_AMT c FROM SYS_AI_RUN) y GROUP BY d,b) z;")
     c0 = cost(); r = event(); print('   ', r)
     def dump(runs, convs=''):
         out = ''

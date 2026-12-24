@@ -241,7 +241,7 @@ class AiWithdrawalDbTest {
         AiSubject.Member me = member(), other = member();
         model.clear();
         for (AiSubject.Member m : List.of(me, other)) {
-            model.thenTools(AGENT, new com.shop.ai.model.AiModelClient.ToolCall("c1", "find_products", java.util.Map.of("category", "OUTER"))).thenText(AGENT, "{\"text\":\"Here\"}");
+            model.thenTools(AGENT, new com.shop.ai.model.AiModelClient.ToolCall("c1", "find_products", java.util.Map.of("maxPrice", 100_000_000))).thenText(AGENT, "{\"text\":\"Here\"}");
             ask(m, "key-un-" + m.memberId() + "-1");
             waitUntil(() -> engine.load().runs() == 0);
         }
