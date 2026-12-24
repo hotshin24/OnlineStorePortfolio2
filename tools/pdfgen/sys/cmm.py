@@ -222,7 +222,7 @@ CONFIRM = [
  ('정책값 [미정]', f'시스템 정책 그룹 `SYSTEM_POLICY` 값 {NPV}개 중 {NPU}개는 값을 정하지 않아 `ATTR1_VAL`을 비웠다(CM-26 A). 보관 기간 값은 회원 결정(26-3, 28-14, 28-16)이 정한 값이다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 시스템 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-69 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (MY-1~MY-14) · 2026-12-05 · 시스템 컬럼 검토 SY-1~SY-81 기준 · 테이블 구조는 공통코드 정의서(CM-1~CM-30)를 따른다</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 + 데이터 변경 대상 그룹 1개 + 시스템 정책 그룹 1개 · 새 값 {NV - len(DCT) - NPV}개 + 데이터 변경 대상 {len(DCT)}개 + 정책값 {NPV}개 · 회원 그룹 재사용 3개(1001, 1002, 1007)</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다. N 그룹(상태 이력 대상, 관리자 작업 유형, 변경 경로)은 앱 검사 + 매일 검증 (CM-12 A).<br>'
@@ -293,3 +293,4 @@ _grp['DATA_CHANGE_TARGET'] = {'gid': GID['DATA_CHANGE_TARGET'], 'codes': {r[0]: 
 _grp['SYSTEM_POLICY'] = {'gid': GID['SYSTEM_POLICY'], 'codes': {r[0]: CODEID[('SYSTEM_POLICY', r[0])] for r in POLICY}}
 json.dump({'groups': _grp, 'col_codes': COLMAP}, open(os.path.join(OUT, 'code_ids_sys.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + 2, 'values', NV, 'dct', len(DCT), 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

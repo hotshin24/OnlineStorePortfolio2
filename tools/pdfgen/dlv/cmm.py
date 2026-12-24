@@ -5,7 +5,7 @@
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import T, CODES, REUSE, TABLE_GROUPS, PHASE, PHASE_COL
-import data as _data; GROUP_NAME = getattr(_data, 'GROUP_NAME', {})  # 컬럼 이름과 다른 그룹 코드 (공통 명명 정책 2026-12-21)
+import data as _data; CBT, GBT = _data.CODES_BY_TABLE, _data.GROUP_BY_TABLE; GROUP_NAME = getattr(_data, 'GROUP_NAME', {})  # 컬럼 이름과 다른 그룹 코드 (공통 명명 정책 2026-12-21)
 OUT = sys.argv[1]
 MBR_IDS = json.load(open(sys.argv[2], encoding='utf-8'))
 PRD_IDS = json.load(open(sys.argv[3], encoding='utf-8'))['groups']
@@ -27,7 +27,7 @@ USES = {}
 for t in ORDER:
     for g, cs in t['cols']:
         for c in cs:
-            if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
+            if c[0] in CODES and (t['t'], c[0]) not in GBT: USES.setdefault(c[0], []).append((t['t'], c))  # GBT: 같은 이름이지만 다른 그룹 (회수 요청 상품 취소 사유, 2차)
 # 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(선행 7: 보유 기간은 SYS_CODE 하나, 법정 보유 코드는 도메인마다 추가)에 값을 더한다.
 # 주문 값 복사(DC-27 B) 값 2개는 주문 도메인 값이라 주문이 번호를 매길 때 채우고(답 2 B), 배송 값 `NON_ORDER_DELIVERY`(DC-41 A)만 배송 블록에서 받는다.
 PII_COL, PII_GROUP = 'PII_RETENTION_REASON_CD', 'PII_RETENTION_REASON'
@@ -55,7 +55,9 @@ for col, uses in USES.items():
     ucols = uses + [(t, c) for rc, g in DLV_REUSE.items() if g == col for t, c in USES[rc]]
     ck = 'Y' if any('CK' in c[6] for _, c in ucols) else 'N'
     ph = '1차' if any(cphase(t, c[0]).startswith('1차') for t, c in ucols) else '2차'
-    G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col]]))
+    more = [v for (t, c), vs in CBT.items() if c == col and (t, c) not in GBT for v in vs if v[0] not in {x[0] for x in CODES[col]}]  # 회수 쪽 칸에만 허용하는 값 (1차 CHECK에는 없음)
+    G.append((gc, col, ko, en, ', '.join(f'`{t}.{c[0]}`' for t, c in ucols), ck, ph, [(v[0], v[1], v[2], v[3]) for v in CODES[col] + more]))
+for (t, c), (gc, ko, en) in GBT.items(): G.append((gc, f'{t}.{c}', ko, en, f'`{t}.{c}`', 'Y', '2차', [(v[0], v[1], v[2], v[3]) for v in CBT[t, c]]))
 assert len({x[0] for x in G}) == len(G)
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 2)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
 _clash = {x[0] for x in G} & (set(MBR_IDS) | set(PRD_IDS))
@@ -79,15 +81,22 @@ DLV_LATE_VALS += [('ACCIDENT_STATUS', 'COURIER_ACCEPTED'), ('ACCIDENT_STATUS', '
 DLV_LATE_VALS += [('SHIPMENT_REQUEST_REASON', 'FREEBIE_FOLLOW_UP')]  # 2026-12-12 DC-227 A 사은품 후속 발송 (101471)
 DLV_RETIRED = {'ACCIDENT_STATUS': ['RECEIVED', 'COURIER_NOTIFIED', 'COMPENSATION_CLAIMED', 'COMPENSATED', 'COMPENSATION_REJECTED', 'CLOSED']}  # 번호 매길 때의 옛 순서
 DLV_RETIRED_VALS = {('ACCIDENT_STATUS', 'COMPENSATED'), ('ACCIDENT_STATUS', 'COMPENSATION_REJECTED')}
-DLV_LATE2_GROUPS = ['DEADLINE_BASE_TYPE', 'COMPENSATION_DECISION', 'EXPECTED_COMPENSATION_METHOD', 'ACCIDENT_CLOSE_REASON']
-DLV_LATE2_G, DLV_LATE2_C, DLV_LATE2_LAST_G, DLV_LATE2_LAST_C = 1821, 104041, 1840, 104060
+DLV_LATE2_GROUPS = ['COMPENSATION_DECISION', 'EXPECTED_COMPENSATION_METHOD', 'ACCIDENT_CLOSE_REASON']
+DLV_LATE2_G, DLV_LATE2_C, DLV_LATE2_LAST_G, DLV_LATE2_LAST_C = 1822, 104043, 1840, 104060  # 1821과 104041~104042는 뺀 그룹 기산 구분(DC-240 A)의 빈 자리
+# 2차 확정 13개 (DC-237 A~DC-266 A, 2026-12-25): 새 그룹과 기존 그룹에 더한 값은 AI 블록(그룹 1980, 값 104960)과 도서산간(1981, 104962) 뒤 새 블록에서 받는다.
+DLV_LATE3_G, DLV_LATE3_C, DLV_LATE3_LAST_G, DLV_LATE3_LAST_C = 2001, 105001, 2020, 105080
+DLV_LATE3_GROUPS = ['PICKUP_BOOKING_CANCEL_REASON', 'PICKUP_REQUEST_ITEM_STATUS', 'PICKUP_REQUEST_ITEM_CANCEL_REASON', 'PICKUP_EXCESS_HANDLING', 'PICKUP_COUNT_METHOD', 'COURIER_RATE_CHANGE_REASON',
+                    'REMOTE_AREA_UNAVAILABLE_REASON', 'REMOTE_AREA_BASIS_SOURCE', 'COURIER_PROCESS_FAIL_REASON']
+DLV_LATE3_VALS = [('DETECTED_BY', 'INTERNAL_CHECK'), ('PICKUP_REQUEST_STATUS', 'ARRIVAL_CHECKING'), ('PICKUP_STATUS', 'CANCELED'), ('PICKUP_STATUS', 'LOST'), ('PICKUP_STATUS', 'CLOSED_MIXED')]
+DLV_LATE3_VALS += [('PICKUP_STATUS_CHANGE_REASON', x) for x in ('COUNT_STARTED', 'COUNT_COMPLETED', 'PICKUP_CANCELED', 'SENDER_ADDRESS_CHANGED', 'NOT_BOOKED_CONFIRMED', 'LOSS_CONFIRMED', 'PICKUP_LINKED')]
+DLV_LATE3_VALS += [('COURIER_API_TYPE', 'PICKUP_BOOKING_INQUIRY'), ('API_CALL_RESULT', 'IN_PROGRESS'), ('SHIPMENT_HISTORY_EVENT_TYPE', 'SENDER_ADDRESS_CHANGED'), ('SHIPMENT_HISTORY_EVENT_TYPE', 'PICKUP_LINKED'), ('FREIGHT_BEARER', 'MIXED')]
 for x in G:
-    if x[0] in DLV_LATE2_GROUPS: continue
+    if x[0] in DLV_LATE2_GROUPS or x[0] in DLV_LATE3_GROUPS: continue
     GID[x[0]] = g; g += 1
     _cur = {v[0] for v in x[7]}
     for v in DLV_RETIRED.get(x[0], [v[0] for v in x[7]]):
         if (x[0], v) in DLV_RETIRED_VALS: assert v not in _cur, v; c += 1; continue
-        if (x[0], v) in DLV_LATE_VALS: continue
+        if (x[0], v) in DLV_LATE_VALS or (x[0], v) in DLV_LATE3_VALS: continue
         CODEID[(x[0], v)] = c; c += 1
     assert set(DLV_RETIRED.get(x[0], [])) - {r for _, r in DLV_RETIRED_VALS} <= _cur
 CODEID[(PII_GROUP, 'NON_ORDER_DELIVERY')] = c; c += 1
@@ -104,13 +113,25 @@ for x in G:
     for v in x[7]: CODEID[(x[0], v[0])] = c2; c2 += 1
 assert len([x for x in G if x[0] in DLV_LATE2_GROUPS]) == len(DLV_LATE2_GROUPS)
 assert g2 - 1 <= DLV_LATE2_LAST_G and c2 - 1 <= DLV_LATE2_LAST_C, (g2, c2)
+_byg = {x[0]: x for x in G}; g3, c3 = DLV_LATE3_G, DLV_LATE3_C
+for gc in DLV_LATE3_GROUPS:  # 목록 순서대로. 더할 때는 끝에 더한다
+    GID[gc] = g3; g3 += 1
+for k in [(gc, v[0]) for gc in DLV_LATE3_GROUPS for v in _byg[gc][7]] + DLV_LATE3_VALS:
+    assert any(v[0] == k[1] for v in _byg[k[0]][7]), k
+    CODEID[k] = c3; c3 += 1
+assert g3 - 1 <= DLV_LATE3_LAST_G and c3 - 1 <= DLV_LATE3_LAST_C, (g3, c3)
+assert set(GID) == set(_byg) and all((x[0], v[0]) in CODEID for x in G for v in x[7]), '번호를 받지 못한 그룹이나 값'
 _og = sorted(v['gid'] for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) if G0 <= v['gid'] <= LG or DLV_LATE2_G <= v['gid'] <= DLV_LATE2_LAST_G)
 _oc = sorted(x for v in list(MBR_IDS.values()) + list(PRD_IDS.values()) for x in v['codes'].values() if C0 <= x <= LC or DLV_LATE2_C <= x <= DLV_LATE2_LAST_C)
 assert not _og and not _oc, f'회원·상품 번호가 배송 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 회원·상품 생성기에서 배송 블록 뒤 번호를 받게 고친다'
 
 # 컬럼 → 값 → CODE_ID (없으면 None: 주문 그룹 값, 주문 값 복사)
 COLMAP = {}
-for x in G: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+COLMAP_T = {}  # (테이블, 컬럼) → 값 번호: 같은 이름 칸과 다른 그룹을 쓰는 곳
+for x in G:
+    m = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
+    if '.' in x[1]: COLMAP_T[tuple(x[1].split('.'))] = m
+    else: COLMAP[x[1]] = m
 for col, gname in MBR_REUSE.items(): COLMAP[col] = dict(MBR_IDS[gname]['codes'])
 for col, gname in PRD_REUSE.items(): COLMAP[col] = dict(PRD_IDS[gname]['codes'])
 for col, gname in DLV_REUSE.items(): COLMAP[col] = dict(COLMAP[gname])
@@ -138,7 +159,7 @@ CONFIRM = [
  ('2차 테이블 코드', '회수 테이블 등 2차 테이블에만 쓰는 그룹도 지금 번호를 받았다. 2차 확정 검토 때 값이 바뀌면 뒤 번호가 밀리지 않게 늦은 블록에서 받는다.'),
 ]
 body = ('<h1>공통코드 (SYS_CODE) — 배송 도메인 코드 (제안)</h1>'
-        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 회원 도메인 문서와 같다 (<code>공통코드_SYS_CODE_회원도메인.pdf</code> 1장) · 그룹과 값은 모두 제안</div>'
+        '<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · MySQL 8.4 LTS (2026-12-03 Oracle 21c XE에서 전환, MY-1~MY-14) · 2026-12-04 · 배송 도메인 결정(전제·축 7개, 테이블 T-1~T-7, 컬럼 검토 DC-n) 기준 · 테이블 구조는 공통코드 정의서(<code>운영기반_컬럼정의서_검토용.pdf</code>)에 있다 · 그룹과 값은 모두 제안</div>'
         f'<div class="box">새 코드 그룹 {len(G)}개 · 새 코드 값 {NV}개 (회원 그룹 <code>PII_RETENTION_REASON</code>에 더한 값 1개 포함) · 다른 그룹 재사용 컬럼 {len(REUSE)}개 (회원 {len(MBR_REUSE)}, 상품 {len(PRD_REUSE)}, 주문 {len(ORD_REUSE)}, 배송 안 {len(DLV_REUSE)})</div>'
         '<div class="box"><b>검토 방법</b><br>· 확정한 행은 확정 칸에 표시하고, 고칠 내용은 메모 칸에 적는다. 그룹은 <code>CODE_GROUP_ID</code>, 값은 <code>CODE_ID</code>로 알려 주면 된다. 컬럼정의서 코드 값 행의 메모 칸 숫자가 이 문서의 <code>CODE_ID</code>다.<br>'
         '· 코드 저장 방식 A (2026-11-22): 업무 테이블의 <code>_CD</code> 컬럼은 코드 문자열을 저장하고 FK는 걸지 않는다. CHECK 적용(Y) 그룹은 값을 업무 컬럼 CHECK에도 나열한다.<br>'
@@ -207,6 +228,7 @@ body += ('<table><tr>' + th('CODE_GROUP_ID', '그룹 ID') + th('CODE_GROUP_CD', 
 body += vtable(_rg['CODE_GROUP_ID'], _rg['CODE_GROUP_CD'], _rg['CODE_GROUP_NM'], 'N', [
     (r['CODE_ID'], r['CODE_CD'], r['CODE_NM'], r['CODE_ENGLISH_NM'], r['CODE_DESC'] + ' · ' + ' · '.join(f'{n}: {r[f"ATTR{k}_VAL"]}' for k, n in enumerate(_rn, 1))) for r in _rc])
 open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
-json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
+json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP, 'col_codes_by_table': {'.'.join(k): v for k, v in COLMAP_T.items()}},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_dlv.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G), 'values', NV, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(OUT)  # DB에 들어 있는 값 수 (2026-12-25)

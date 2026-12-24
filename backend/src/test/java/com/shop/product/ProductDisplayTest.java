@@ -270,6 +270,23 @@ class ProductDisplayTest {
             assertThat(sku()).containsEntry("FIRST_SALE_STARTED_AT", skuStart);
             assertThat(hist(maxStatus, "PRD_SKU", SKU)).isEqualTo(1);
 
+            // 상위 기간 밖이면 자기 기간이 됐어도 시작하지 않는다 (STB-81): 상품 종료를 앞당김, 상품 시작을 늦춤
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_STATUS_CD = 'READY', SALE_START_AT = ?, SALE_END_AT = ? WHERE STYLE_COLOR_ID = ?", start, skuStart.plusDays(9), COLOR);
+            jdbc.update("UPDATE PRD_SKU SET SALE_STATUS_CD = 'READY', SALE_START_AT = ?, SALE_END_AT = ? WHERE SKU_ID = ?", start, skuStart.plusDays(9), SKU);
+            for (LocalDateTime[] outer : new LocalDateTime[][]{{start, skuStart}, {skuStart.plusDays(1), null}}) {
+                jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'ON_SALE', SALE_START_AT = ?, SALE_END_AT = ? WHERE STYLE_ID = ?", outer[0], outer[1], STYLE);
+                batch.startDisplay();
+                assertThat(color()).containsEntry("SALE_STATUS_CD", "READY");
+                jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_STATUS_CD = 'ON_SALE' WHERE STYLE_COLOR_ID = ?", COLOR);   // 컬러가 열려 있어도 사이즈는 열리지 않는다
+                batch.startDisplay();
+                assertThat(sku()).containsEntry("SALE_STATUS_CD", "READY");
+                jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_STATUS_CD = 'READY' WHERE STYLE_COLOR_ID = ?", COLOR);
+            }
+            jdbc.update("UPDATE PRD_STYLE SET SALE_START_AT = ?, SALE_END_AT = NULL WHERE STYLE_ID = ?", start, STYLE);
+            batch.startDisplay();
+            assertThat(color()).containsEntry("SALE_STATUS_CD", "ON_SALE");
+            assertThat(sku()).containsEntry("SALE_STATUS_CD", "ON_SALE");
+
             // 판매 종료가 이미 지난 일정과 승인 전 컬러는 시작하지 않는다
             jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'READY', SALE_END_AT = ? WHERE STYLE_ID = ?", skuStart, STYLE);
             batch.startDisplay();

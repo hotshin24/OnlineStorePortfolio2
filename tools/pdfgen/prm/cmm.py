@@ -198,3 +198,4 @@ _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x
 _grp['PROMOTION_POLICY'] = {'gid': PGID, 'codes': {r[0]: CODEID[('PROMOTION_POLICY', r[0])] for r in POLICY}}
 json.dump({'groups': _grp, 'col_codes': COLMAP, 'added_values': {}, 'col_codes_by_table': {'.'.join(k): v for k, v in COLMAP_T.items()}}, open(os.path.join(OUT, 'code_ids_prm.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 print('groups', len(G) + 1, 'values', NV, 'policy', NPV, 'undecided', NPU, 'gid', G0, LG, 'cid', C0, LC)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(os.path.join(OUT, 'cmm.html'))  # DB에 들어 있는 값 수 (2026-12-25)

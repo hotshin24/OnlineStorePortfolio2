@@ -229,13 +229,13 @@ NOT_CMM = [
  ('`MBR_SAVED_PAYMENT_METHOD.PG_CD`', '결제 대행사는 외부 업체 마스터(선행 13-6)와의 관계를 결제 도메인에서 정의'),
 ]
 CONFIRM = [
- ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다.'),
- ('`CODE_GROUP_CD` 중복 저장', '`SYS_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다.'),
+ ('CMM 도메인 구조', '`SYS_CODE_GROUP`·`SYS_CODE`의 컬럼 구조는 공통코드 도메인 결정 사항이다. 이 문서의 구조는 회원 코드를 담아 보려고 만든 제안이다. → 정함: 운영 기반 정의서의 공통코드 부 (CM-1~CM-25).'),
+ ('`CODE_GROUP_CD` 중복 저장', '`SYS_CODE`에 그룹 ID(FK)와 그룹 코드를 함께 둘지. 함께 두면 조회가 쉽지만 두 값이 어긋날 수 있다. → 정함: 함께 두고 복합 FK로 지킨다 (CM-2 B).'),
  ('`ATTR1~5` 이름', '규칙 4의 `ATTR1`~`ATTR5`를 분류어 규칙에 맞춰 `ATTR1_VAL`~`ATTR5_VAL`로 제안. 그룹별 의미는 `SYS_CODE_GROUP.ATTR1_NM` 등에 둔다.'),
- ('정책 기준값 그룹', '휴면 기준, 결제 실패 기준 등 숫자 설정을 `MEMBER_POLICY` 코드 그룹에 담는 방식. 별도 설정 테이블로 둘지 정해야 한다.'),
+ ('정책 기준값 그룹', '휴면 기준, 결제 실패 기준 등 숫자 설정을 `MEMBER_POLICY` 코드 그룹에 담는 방식. 별도 설정 테이블로 둘지 정해야 한다. → 정함: 코드 그룹에 둔다 (CM-15 A).'),
  ('결정에 없던 값', '제재 사유, 탈퇴 사유, 연령대 구간, 무드·핏 값, 카드사 목록, 로그인 잠금 횟수, 반품 남용 기준값은 결정 항목이 아니었다.'),
  ('외부 표준 코드', '은행·시도 코드는 외부 표준이라 적재 전에 최신 목록과 대조해야 한다. 시군구는 파일로 적재한다.'),
- ('Flyway 시드 행위자', '시드 행의 `CREATED_BY_TYPE_CD`/`CREATED_BY` 값 (`BATCH` + 마이그레이션 버전 등).'),
+ ('Flyway 시드 행위자', '시드 행의 `CREATED_BY_TYPE_CD`/`CREATED_BY` 값 (`BATCH` + 마이그레이션 버전 등). → 정함: `SYSTEM` + `FLYWAY:{버전}` (CM-11 A).'),
 ]
 
 def il(s):
@@ -528,3 +528,4 @@ json.dump({gc: {'gid': GID[gc], 'codes': {v[0]: CODEID[(gc, v[0])] for v in vals
 # 컬럼정의서(cols/render.py)가 CHECK 없는 공통코드 그룹의 값 행을 그리려고 읽는다 (2026-11-30, 지시 규칙 4)
 json.dump({gc: {'ko': ko, 'cols': cols, 'vals': [[v[0], v[1], v[2], v[3]] for v in vals]} for gc, ko, en, cols, ck, attrs, vals, note in G},
           open(os.path.join(os.path.dirname(OUT), 'code_values.json'), 'w'), ensure_ascii=False)
+import sys as _s, os as _o; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), '..', 'util')); import build_state as _bs; _bs.codes_file(OUT)  # DB에 들어 있는 값 수 (2026-12-25)

@@ -94,13 +94,15 @@ body = ('<h1>클레임 도메인 테이블 이름 (검토용)</h1>'
         + srows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>'
         + '<h2 class="t">테이블 상세</h2>'
         f'<div class="meta">{META} · 물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)</div>'
-        f'<div class="box">클레임(CLM) 도메인은 결제 뒤 고객 취소·반품·교환·수선·보증 환급·고객 보상을 맡고, 테이블 {len(T)}개 모두 2차다 (주문 1-1 A, CL-1~CL-42, CL-42 A). '
+        f'<div class="box">클레임(CLM) 도메인은 결제 뒤 고객 취소·반품·교환·수선·보증 환급·고객 보상을 맡고, 테이블 {len(T)}개 모두 1차다 (주문 1-1 A, CL-1~CL-42. 처음에는 2차였고(CL-42 A) 2026-12-20 고객 반품 신청을 1차로 당기며 바뀌었다, CL-107 A, 차수-20 A). 1차에는 반품만 쓰고 교환·수선·보증 환급·고객 보상은 2차부터 쓴다. '
         '클레임 정산 상세는 클레임과 1:1 공유 PK다 (CL-41 A, 규칙 5 예외). 결제 환불 요청·추가 결제는 클레임에 FK(2차), 배송·주문·재고는 값 참조다 (CL-38 A, CL-39 A). 확정한 행은 <b>확정</b> 칸에 표시하고, 고칠 이름이나 내용은 메모 칸에 적는다. <b>차수</b> 칸은 확정 칸과 따로다.</div>'
         + rows + f'</table><p><b>합계: 테이블 {len(T)}개, 컬럼 {total}개 (업무 {totb} + 공통 {total - totb})</b></p>')
 body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>클레임은 지우지 않고 상태 코드로 끝낸다. 주문 10년 삭제 배치가 주문보다 먼저 상태 이력 → 클레임 상품 → 정산 상세 → 클레임 순으로 지운다. 파티션은 없다 (MY-7 A, CL-40 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('클레임 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서
@@ -112,7 +114,7 @@ NOTE = ('<div class="box"><b>검토 방법</b><br>'
         '· NULL 칸: N = NOT NULL, Y = NULL 허용. 코드 컬럼은 바로 아래 └ 행에 값 목록을 둔다. 재사용 그룹(회원 <code>ACTOR_TYPE</code>·<code>PII_RETENTION_REASON</code>, 상품 <code>TAXATION_TYPE</code>, 클레임 안 <code>CLAIM_REASON</code>·<code>CLAIM_STATUS</code>)도 값 행을 펼친다. 은행 코드는 표준 코드라 펼치지 않는다.<br>'
         '· 정책값(법정 기간·이율, 회수·승인·추가 결제 기한, 사진 장수, 보관 기간)은 공통코드 <code>CLAIM_POLICY</code> 그룹에 있다 (CM-15 A). 상태 전이표는 정책명세 부록에 있다 (CL-7 A).<br>'
         '· 테이블 간 조건은 인덱스·제약 표에 "테이블 간 조건"으로 적고 애플리케이션 검사 + 매일 검증 <code>CLM_DAILY_CHECK</code>로 지킨다 (CL-39 A).<br>'
-        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 4개 테이블 모두 2차 (CL-42 A).<br>'
+        '· <b>차수</b> 칸은 <b>확정</b> 칸과 따로다. 4개 테이블 모두 1차 (차수-20 A, 전에는 CL-42 A로 2차). 교환·수선·보상처럼 2차부터 쓰는 칸과 값도 1차 테이블 안에 있다.<br>'
         '· 정렬은 지시 규칙 8 (컬럼 그룹은 초록 줄). PK는 첫 컬럼, 공통 컬럼은 끝.</div>')
 toc = '<h2>목차</h2>'
 THEAD = '<table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:33%"><col style="width:34%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"></colgroup><tr><th>No</th><th>테이블</th><th>논리명</th><th>업무 컬럼</th><th>공통 컬럼</th><th>합계</th><th>차수</th></tr>'

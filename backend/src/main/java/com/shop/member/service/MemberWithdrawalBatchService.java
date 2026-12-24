@@ -59,12 +59,15 @@ public class MemberWithdrawalBatchService {
     private final com.shop.member.social.SocialLoginService social;
     private final com.shop.member.mapper.DeliveryAddressMapper addresses;
     private final com.shop.ai.run.AiMemberSupport ai;
+    private final com.shop.member.mapper.ConsentMapper consents;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
-                                        com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai) {
+                                        com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
+                                        com.shop.member.mapper.ConsentMapper consents) {
+        this.consents = consents;
         this.ai = ai;
         this.runner = runner;
         this.mapper = mapper;
@@ -111,6 +114,20 @@ public class MemberWithdrawalBatchService {
                 after = ids.getLast();
                 if (ids.size() < ctx.pageSize()) break;
             }
+            // STB-70 전에 확정된 회원의 동의 행 정리. 다 비우고 나면 대상이 없다
+            after = 0;
+            while (true) {
+                List<Long> ids = consents.findWithdrawnWithOpenConsents(after, ctx.pageSize());
+                if (ids.isEmpty()) break;
+                ctx.each(ids, id -> "CONSENT_MEMBER:" + id, id -> tx.execute(s -> {
+                    mapper.lockMember(id);   // 회원 행 → 동의 행 순서 (동의 변경과 같음)
+                    consents.closeOnWithdrawal(id, new Write());
+                    ctx.count("closedConsentMembers");
+                    return Outcome.SUCCESS;
+                }));
+                after = ids.getLast();
+                if (ids.size() < ctx.pageSize()) break;
+            }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
             checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
         });
@@ -134,6 +151,7 @@ public class MemberWithdrawalBatchService {
         archiveContact(memberId, contact, now);
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
         mapper.deleteDetail(memberId);
+        consents.closeOnWithdrawal(memberId, new Write());   // 동의 행은 증빙만 남김: 현재 표시·안내 일시·요청 IP를 비움 (C-200 A, STB-70)
         addresses.deleteAll(memberId);   // 배송지 주소록은 상세 행(기본 배송지 FK)을 지운 뒤 모두 지움 (28-4, C-189 B, 1차 C-311 A)
         social.revokeOnWithdrawal(memberId, now);   // 소셜 행: 제공자 연결 폐기 1회, 실패한 행은 재시도 배치가 (28-3 보완, 구현 IM-929 A)
         mapper.deleteLoginAccounts(memberId);   // 이메일 행과 폐기가 끝난 행만 (폐기 대기 행은 남김)
