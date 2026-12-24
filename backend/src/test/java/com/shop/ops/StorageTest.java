@@ -87,7 +87,7 @@ class StorageTest {
         assertThat(StorageAlarm.disk("EXTERNAL", 80 * GIB, 20 * GIB, null, d)).as("외장은 절대 기준 없음").isEmpty();
         assertThat(StorageAlarm.disk("EXTERNAL", 100 * GIB, 30 * GIB, new StorageAlarm.Forecast(Guess.DAYS, 7L, 1L, 8), d)).extracting(Alarm::kind, Alarm::level).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.DISK_DAYS, Level.DANGER));
         assertThat(StorageAlarm.worst(List.of())).isNull();
-        assertThat(StorageAlert.text(Kind.DISK_FREE_BYTES, Level.DANGER, both.subList(1, 2))).isEqualTo("위험: 내장 디스크 남은 공간 20.0GiB");
+        assertThat(StorageAlert.text(both.get(1))).isEqualTo("위험: 내장 디스크 남은 공간 20.0GiB");
     }
 
     @Test
@@ -121,6 +121,10 @@ class StorageTest {
         assertThat(shown.getFirst()).containsEntry("daily", false).containsEntry("totalBytes", 7L);
         assertThat(StorageAlarm.forecast(StorageHistory.used(all, "INTERNAL"), 100, TODAY)).isEqualTo(new StorageAlarm.Forecast(Guess.DAYS, 10L, 10L, 7));
         assertThat(StorageHistory.used(all, "EXTERNAL")).isEmpty();
+        // 앞 실행은 내장과 외장, 다시 돌린 것은 외장이 빠짐: 외장의 앞 값이 남는다
+        var twice = StorageHistory.read(List.of(record("2026-12-08", null, "[{\"code\":\"INTERNAL\",\"usedBytes\":1},{\"code\":\"EXTERNAL\",\"usedBytes\":7}]"), record("2026-12-08", null, disk.formatted(2))));
+        assertThat(twice.getFirst().diskUsed()).isEqualTo(Map.of("INTERNAL", 2L, "EXTERNAL", 7L));
+        assertThat(StorageAlert.key(52, new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, "가".repeat(80), null), Level.UNKNOWN, NOW, Long.MAX_VALUE).length()).as("발송 키 칸 200자").isLessThanOrEqualTo(200);
         assertThat(StorageAlarm.outside(parse(FILE), Map.of("EXTERNAL", new StorageAlarm.Forecast(Guess.DAYS, 5L, 1L, 8)), List.of(), NOW, L)).contains(new Alarm(Kind.DISK_DAYS, Level.DANGER, "EXTERNAL", 5.0));
     }
 

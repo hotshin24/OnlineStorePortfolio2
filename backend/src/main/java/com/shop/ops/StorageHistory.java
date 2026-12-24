@@ -33,9 +33,15 @@ final class StorageHistory {
             LocalDate date = r.get("baseDt") instanceof java.sql.Date d ? d.toLocalDate() : LocalDate.parse(r.get("baseDt").toString());
             Map<String, Long> domains = map((String) r.get("domains"), "domain", "bytes"), disks = map((String) r.get("disks"), "code", "usedBytes");
             if (domains == null && disks == null) continue;
-            out.merge(date, new Record(date, domains, disks == null ? Map.of() : disks), (a, b) -> new Record(date, b.domains() == null ? a.domains() : b.domains(), b.diskUsed().isEmpty() ? a.diskUsed() : b.diskUsed()));
+            out.merge(date, new Record(date, domains, disks == null ? Map.of() : disks), (a, b) -> new Record(date, b.domains() == null ? a.domains() : b.domains(), both(a.diskUsed(), b.diskUsed())));
         }
         return List.copyOf(out.values());
+    }
+
+    private static Map<String, Long> both(Map<String, Long> a, Map<String, Long> b) {
+        Map<String, Long> m = new LinkedHashMap<>(a);
+        m.putAll(b);
+        return m;
     }
 
     private static Map<String, Long> map(String json, String key, String value) {

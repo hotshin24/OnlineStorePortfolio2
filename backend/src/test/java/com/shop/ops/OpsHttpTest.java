@@ -362,7 +362,8 @@ class OpsHttpTest {
     @DisplayName("저장 공간 알림: 최고 관리자에게만, 같은 까닭과 단계는 하루 한 번. 주의가 위험이 되면 다시 보내고, 내려간 것은 다시 보내지 않는다")
     void storageAlert() {
         var warn = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "INTERNAL", 19.0));
-        var danger = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.DANGER, "INTERNAL", 9.0), new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "EXTERNAL", 15.0));
+        var danger = List.of(new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.DANGER, "INTERNAL", 9.0));
+        var external = new StorageAlarm.Alarm(StorageAlarm.Kind.DISK_FREE, StorageAlarm.Level.WARN, "EXTERNAL", 15.0);
         List<Long> supers = jdbc.queryForList("SELECT DISTINCT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u JOIN SYS_ADMIN_USER_ROLE x USING (ADMIN_USER_ID) JOIN SYS_ADMIN_ROLE r USING (ADMIN_ROLE_ID) WHERE r.ROLE_CD = 'SUPER_ADMIN' AND u.ADMIN_USER_STATUS_CD = 'ACTIVE' AND x.REVOKED_AT IS NULL", Long.class);
         assertThat(supers).isNotEmpty();
         assertThat(storageAlert.send(List.of())).isZero();
@@ -371,10 +372,11 @@ class OpsHttpTest {
         assertThat(storageAlert.send(danger)).as("더 심해짐").isEqualTo(supers.size());
         assertThat(storageAlert.send(danger)).isZero();
         assertThat(storageAlert.send(warn)).as("내려간 것").isZero();
+        assertThat(storageAlert.send(List.of(danger.getFirst(), external))).as("내장이 이미 위험이어도 외장의 새 주의는 보냄").isEqualTo(supers.size());
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT ADMIN_USER_ID, NOTIFICATION_CHANNEL_CD, CAST(TEMPLATE_VARIABLE_JSON AS CHAR) AS V FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%:STORAGE\\_%'");
         assertThat(rows).extracting(r -> ((Number) r.get("ADMIN_USER_ID")).longValue()).containsOnlyElementsOf(supers);
         assertThat(rows).allSatisfy(r -> assertThat(r.get("NOTIFICATION_CHANNEL_CD")).isEqualTo("EMAIL"));
-        assertThat(rows.toString()).contains("위험: 내장 디스크 남은 공간 9.0%, 외장 디스크 남은 공간 15.0%");
+        assertThat(rows.toString()).contains("위험: 내장 디스크 남은 공간 9.0%", "주의: 외장 디스크 남은 공간 15.0%");
     }
 
     @Test

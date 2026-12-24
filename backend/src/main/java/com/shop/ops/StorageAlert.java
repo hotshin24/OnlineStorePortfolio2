@@ -14,15 +14,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 저장 공간 경보를 최고 관리자에게 이메일로 (사용자 답 용량-3 A, 구현 IM-1058). 있는 배치 감시 알림(SYS_BATCH_MONITOR_ALERT)을 그대로 쓴다.
- * 같은 까닭과 같은 단계는 하루 한 번이다. 주의가 위험이 되면 같은 날에도 다시 보내고, 위험이 주의로 내려간 것은 그날 다시 알리지 않는다(화면만 바뀐다). 서버를 다시 켜거나 여러 대여도 발송 키가 두 번을 막는다.
+ * 같은 까닭, 같은 대상, 같은 단계는 하루 한 번이다. 주의가 위험이 되면 같은 날에도 다시 보내고, 위험이 주의로 내려간 것은 그날 다시 알리지 않는다(화면만 바뀐다). 서버를 다시 켜거나 여러 대여도 발송 키가 두 번을 막는다.
  */
 @Component
 public class StorageAlert {
@@ -62,29 +60,23 @@ public class StorageAlert {
             log.warn("저장 공간 알림을 받을 최고 관리자나 작업 행이 없음");
             return 0;
         }
-        Map<Kind, List<Alarm>> by = new EnumMap<>(Kind.class);
-        alarms.forEach(a -> by.computeIfAbsent(a.kind(), k -> new java.util.ArrayList<>()).add(a));
         int sent = 0;
-        for (Map.Entry<Kind, List<Alarm>> e : by.entrySet()) {
-            Level level = StorageAlarm.worst(e.getValue());
-            String text = text(e.getKey(), level, e.getValue());
-            for (long admin : to) {
-                String key = key(job, e.getKey(), level, now, admin);
-                if (notifications.requested(key) || level != Level.DANGER && notifications.requested(key(job, e.getKey(), Level.DANGER, now, admin))) continue;
-                notifications.request(NotificationType.SYS_BATCH_MONITOR_ALERT, Recipient.admin(admin), key, "SYS_BATCH_JOB", job, Map.of("작업코드", "저장 공간", "사유", text, "실행번호", "-"));
-                sent++;
-            }
+        for (Alarm a : alarms) for (long admin : to) {
+            String key = key(job, a, a.level(), now, admin);
+            if (notifications.requested(key) || a.level() != Level.DANGER && notifications.requested(key(job, a, Level.DANGER, now, admin))) continue;
+            notifications.request(NotificationType.SYS_BATCH_MONITOR_ALERT, Recipient.admin(admin), key, "SYS_BATCH_JOB", job, Map.of("작업코드", "저장 공간", "사유", text(a), "실행번호", "-"));
+            sent++;
         }
         return sent;
     }
 
-    private static String key(long job, Kind kind, Level level, LocalDateTime now, long admin) {
-        return NotificationType.SYS_BATCH_MONITOR_ALERT.name() + ":" + job + ":STORAGE_" + kind + ":" + level + ":" + now.toLocalDate().toString().replace("-", "") + ":" + admin;
+    /** 대상까지 넣는다: 내장이 먼저 위험해졌다고 같은 날 외장의 위험을 막지 않게. 대상 이름은 80자까지라 키 칸(200자)을 넘지 않는다 */
+    static String key(long job, Alarm a, Level level, LocalDateTime now, long admin) {
+        return NotificationType.SYS_BATCH_MONITOR_ALERT.name() + ":" + job + ":STORAGE_" + a.kind() + ":" + (a.target() == null ? "-" : a.target()) + ":" + level + ":" + now.toLocalDate().toString().replace("-", "") + ":" + admin;
     }
 
-    static String text(Kind kind, Level level, List<Alarm> l) {
-        String who = l.stream().limit(5).map(a -> one(kind, a)).collect(Collectors.joining(", ")) + (l.size() > 5 ? " 외 " + (l.size() - 5) + "건" : "");
-        return switch (level) { case DANGER -> "위험: "; case WARN -> "주의: "; case UNKNOWN -> "확인할 수 없음: "; } + who;
+    static String text(Alarm a) {
+        return switch (a.level()) { case DANGER -> "위험: "; case WARN -> "주의: "; case UNKNOWN -> "확인할 수 없음: "; } + one(a.kind(), a);
     }
 
     private static String one(Kind kind, Alarm a) {
