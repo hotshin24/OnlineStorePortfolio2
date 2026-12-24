@@ -774,4 +774,30 @@ class PickupFlowTest {
         assertThat(queries.unmask(m.requestId(), List.of("PICKUP_REQUEST_NOTE")).body()).containsEntry("PICKUP_REQUEST_NOTE", "경비실에 맡겨 주세요");
         fails(ErrorCode.PICKUP_INPUT_INVALID, () -> queries.unmask(m.requestId(), List.of("EMAIL")));
     }
+
+    @Autowired com.shop.order.service.ConsumerWithdrawalReturnService returns;
+
+    @Test
+    @DisplayName("반품 확인은 창고에서 센 수량까지만 받는다: 두 벌 신청, 한 벌 도착이면 두 벌은 거절하고 한 벌만 재고와 환불에 들어간다 (D23-16)")
+    void returnUpToCounted() {
+        Made m = made(2);
+        long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        String no = book(m, 2).trackingNos().get(0);
+        arrived(no);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));   // 아직 세지 않음
+        count(m, no, 1);
+        long stock = num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 2));
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock);
+        assertThat(confirmReturn(item, 1).returnedQty()).isEqualTo(1);
+        assertThat(num("SELECT NORMAL_QTY FROM INV_STOCK WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1")).isEqualTo(stock + 1);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(boxId(no), m.itemId(), 0, "다시 셈", lineVer(boxId(no), m.itemId()), ADMIN));   // 확인한 뒤에는 센 수량을 고치지 못한다
+    }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
+        return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId))));
+    }
 }
