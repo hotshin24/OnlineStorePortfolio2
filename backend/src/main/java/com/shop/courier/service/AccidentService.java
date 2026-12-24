@@ -249,6 +249,23 @@ public class AccidentService {
         return move(k, State.CLOSED, reasonCd, reasonDesc.strip());
     }
 
+    /**
+     * 도착한 연착의 빈 기한을 채운다 (기한 감시 배치가 부른다). 그사이 끝났거나 이미 채웠으면 아무것도 하지 않는다.
+     *
+     * @return 채웠으면 true
+     */
+    @Transactional
+    public boolean fillDelayDeadline(AccidentKind kind, long id) {
+        Long waybillId = mapper.findWaybillId(kind, id);
+        if (waybillId == null) return false;
+        Box box = mapper.lockBox(kind, waybillId);
+        AccidentRow a = mapper.lockByBox(kind, waybillId).stream().filter(x -> x.accidentId == id).findFirst().orElse(null);
+        if (a == null || !delayUnfilled(a, box)) return false;
+        deadlines(a, Type.DELAY, box.deliveredAt.toLocalDate());
+        RowVersions.requireUpdated(mapper.update(kind, a), kind.getTable(), id);
+        return true;
+    }
+
     // ---------------------------------------------------------------- 지금 할 수 있는지 (조회의 actions와 같이 쓴다)
 
     static String editBlocked(AccidentRow a) { return state(a) == State.CLOSED ? "끝난 사고입니다." : null; }
@@ -319,8 +336,12 @@ public class AccidentService {
         AccidentRow a = all.stream().filter(x -> x.accidentId == id).findFirst().orElseThrow(AccidentService::notFound);
         if (a.rowVer != rowVersion) throw new RowVersionConflictException(kind.getTable(), id);
         // 연착은 등록할 때 도착일을 모를 수 있다. 그 뒤 도착했으면 이때 기한을 채운다
-        if (a.accidentTypeCd.equals("DELAY") && a.deadlineBaseDt == null && box.deliveredAt != null && state(a) != State.CLOSED) deadlines(a, Type.DELAY, box.deliveredAt.toLocalDate());
+        if (delayUnfilled(a, box)) deadlines(a, Type.DELAY, box.deliveredAt.toLocalDate());
         return new Locked(kind, box, lines, all, a, now());
+    }
+
+    private static boolean delayUnfilled(AccidentRow a, Box box) {
+        return a.accidentTypeCd.equals("DELAY") && a.deadlineBaseDt == null && box.deliveredAt != null && state(a) != State.CLOSED;
     }
 
     private Result move(Locked k, State next) { return move(k, next, null, null); }
