@@ -129,3 +129,28 @@ def beside():
         with socket.socket() as k: k.settimeout(.3); return k.connect_ex(('127.0.0.1', p)) == 0
     m = re.search(r'used = ([0-9.]+)M', out('sysctl', '-n', 'vm.swapusage'))
     return dict(containers=sorted(x for x in out('docker', 'ps', '--format', '{{.Names}}').split() if x != 'shop-chaos'), demoPorts=[p for p in (8089, 3001, 5173) if up(p)], swapMb=round(float(m[1])) if m else None)
+
+
+PUSHED = 50      # 10초에 이만큼(MB) 넘게 새로 밀려나면 그 구간의 응답 시간은 쓰지 않는다 (1번과 정함, 12-25, 재기 전)
+
+
+def swapped_out():
+    """켜진 뒤로 디스크에 밀려난 메모리의 누적(MB). 쌓인 스왑의 크기와 달리 지금 밀리고 있는지를 말해 준다"""
+    t = subprocess.run(['vm_stat'], capture_output=True, text=True).stdout.replace('.', ''); n = lambda k: int(t.split(k)[1].split()[0]); return n('Swapouts:') * n('page size of') / 1048576
+
+
+def worst_push(xs):
+    """[(초, 누적 MB)]에서 10초 안에 밀려난 양의 최대"""
+    return round(max((m2 - m1 for i, (t1, m1) in enumerate(xs) for t2, m2 in xs[i:] if t2 - t1 <= 10), default=0), 1)
+
+
+def during(f):
+    """f를 돌리는 동안 10초에 가장 많이 밀려난 양(MB)을 함께 돌려준다"""
+    import threading
+    look = lambda: xs.append((time.monotonic(), swapped_out())); xs = []; look(); end = threading.Event()
+    def go():
+        while not end.wait(2): look()
+    th = threading.Thread(target=go, daemon=True); th.start()
+    try: r = f()
+    finally: end.set(); th.join()
+    look(); return r, worst_push(xs)
