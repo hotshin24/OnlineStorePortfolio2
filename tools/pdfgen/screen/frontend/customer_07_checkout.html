@@ -31,12 +31,17 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 └─ CheckoutPage (client)  로그인 전이면 로그인 팝업(next=/checkout)
    ├─ 읽기: bag.ts 줄 → GET /api/products/skus (구매 가능 줄만, OC-369 A)
    │        → POST /api/members/orders/quote  (새, IM-490 A)
-   │        → GET /api/members/me  (받는 사람 이름, IM-494 A)
+   │        → 주소록 읽기: 기본 배송지가 있으면 그것으로 채움 (IM-956 A)
+   │        → 없으면 GET /api/members/me  (받는 사람 이름, IM-494 A)
+   ├─ [담긴 것이 없음] "There is nothing to check out."  a "Back to bag"
    ├─ h1 "Checkout"
    └─ div.layout  (PC 665 : 468, 1024px 미만 위아래)
       ├─ div.main
       │  ├─ section.panel "Delivery address"  "Step 1/2"
-      │  │  ├─ [1단계] form  div.grid2 (태블릿·PC 두 칸)
+      │  │  ├─ [1단계] form
+      │  │  │  ├─ [주소록이 있으면] ListboxSelect "Saved addresses"  별칭 · 도로명 | "Use a new address"
+      │  │  │  │     고른 주소를 고치면 새 주소로 봄
+      │  │  │  ├─ AddressFields  div.grid2 (태블릿·PC 두 칸, 주소록 창과 함께 씀, IM-955 A)
       │  │  │  ├─ Field "Recipient*"(회원 이름)  Field "Phone number*"
       │  │  │  ├─ Field "Zip code*"(읽기 전용) + button "Find address"
       │  │  │  │     → PostcodeDialog (카카오 우편번호, IM-491 A)
@@ -45,6 +50,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  │  │  ├─ ListboxSelect "Delivery place"  "Building entrance"
       │  │  │  │     (+ Field 출입 내용: 비밀번호·기타일 때)
       │  │  │  ├─ Field "Delivery request (optional)"
+      │  │  │  ├─ [새 주소] Form.check "Save to address book" → "Make this my default address"
+      │  │  │  │     가득 차면 "Your address book is full (20 addresses)"와 함께 막힘
       │  │  │  └─ button.btnLine "Continue"  (칸 검사 → quote에 우편번호를 보내 배송 지역 확인
       │  │  │       → 2단계). 배송할 수 없는 곳이면 p.alert[role=alert]로 알리고 멈춤 (STB-47 A)
       │  │  └─ [2단계] p 요약 + button.textLink "Edit"
@@ -99,14 +106,14 @@ app/checkout/complete/page.tsx  ← 메타 "Order placed"   (IM-493 A)
 <tr><td>IM-491 A</td><td>카카오 우편번호 서비스(<code>t1.kakaocdn.net</code>), 법정동 코드를 주문에</td></tr>
 <tr><td>IM-492 A</td><td>쪽 안 데모 PG 창, 취소는 실패 API·다시 결제</td></tr>
 <tr><td>IM-493 A</td><td>시안처럼 주문 완료 쪽, 장바구니 줄 빼기</td></tr>
-<tr><td>IM-494 A</td><td>받는 사람 이름만 회원 이름으로</td></tr>
+<tr><td>IM-494 A</td><td>받는 사람 이름만 회원 이름으로. 주소록이 생긴 뒤(IM-956 A)에는 기본 배송지가 없을 때만</td></tr>
 </table>
 <h2>시안 값과 1차 범위</h2>
 <table>
 <colgroup><col style="width:26%"><col style="width:74%"></colgroup>
 <tr><td>배치</td><td>제목 29px 500, 칸 바탕 <code>--be02</code> 안쪽 20px, 칸 제목 16px 500 + Step 1/2, PC 폼 : 요약 = 665 : 468</td></tr>
 <tr><td>공용</td><td>입력 칸 <code>ui/Field</code>, 드롭다운 <code>ui/ListboxSelect</code>, 버튼 <code>ui/Button</code>, 체크·오류 <code>ui/Form</code>, 창 <code>ui/DemoDialog</code>(본인인증 창과 함께 씀). 새 공용 없음</td></tr>
-<tr><td>2차</td><td>주소록·저장된 배송지, 쿠폰·적립금·예치금, 선물하기, 비회원 주문, 도서산간 추가 배송비·판정</td></tr>
+<tr><td>2차</td><td>쿠폰·적립금·예치금, 선물하기, 비회원 주문, 도서산간 추가 배송비. 주소록·저장된 배송지도 처음에는 2차였고 2026-12-20에 1차로 당겨 넣음(고객 17). 도서산간 판정은 요금을 받는 대신 배송하지 않는 곳을 알리는 것으로 넣음(STB-47 A)</td></tr>
 </table>
 </div>
 </div>
@@ -124,4 +131,8 @@ app/checkout/complete/page.tsx  ← 메타 "Order placed"   (IM-493 A)
 <div class="shots" style="margin-top:6px">
 <div class="shot"><img src="img/customer_07_done.png" style="width:155mm">주문 완료</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진은 12-13에 찍은 것이라 "Saved addresses"와 "Save to address book"이 없다. 그 모양은 <code>고객_17_주소록_태그트리.pdf</code>의 사진에 있다.</li>
+<li>결제 결과가 실패로 끝나면 제목이 "Your payment didn't go through"이고, 돈이 나가지 않았다는 것과 주문 상세에서 다시 결제할 수 있다는 것을 알린다. 승인은 됐는데 주문이 닫혔으면 "Your payment will be canceled automatically."라고 알린다.</li>
+</ul>
 </body></html>

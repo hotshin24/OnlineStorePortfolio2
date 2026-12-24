@@ -35,11 +35,12 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │  │  ├─ nav.utilityLeft [aria-label=Help]
 │  │  │  └─ a "Customer Service"             → /customer-service   (모바일 숨김)
 │  │  └─ nav.utilityRight [aria-label="Account and bag"]
-│  │     ├─ AccountLink                      HeaderActions.tsx ← session.ts (IM-382 A)
-│  │     │    로그인: a "Account" → /account / 아님: a "Sign in" → /login
-│  │     │    확인 전: 같은 폭 빈 자리 (줄이 흔들리지 않게)
 │  │     ├─ button "Ask" [aria-haspopup=dialog] HeaderActions AskButton → AiDrawer
 │  │     │    (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
+│  │     ├─ AccountLink                      HeaderActions.tsx ← session.ts (IM-382 A)
+│  │     │    로그인: a "Account" → /account + button "Sign out" (IM-466 A)
+│  │     │    아님: a "Sign in" → 로그인 팝업 (IM-467 A), 새 탭이면 /login
+│  │     │    확인 전: 같은 폭 빈 자리 (줄이 흔들리지 않게)
 │  │     └─ button "Bag (n)" [aria-haspopup=dialog]
 │  │                                         ← localStorage 수량 합 (IM-339 A)
 │  ├─ div.container.brandRow
@@ -92,6 +93,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       │  │      Shipping &amp; Returns → /shipping-returns, Contact)
       │  ├─ section > h2 "Legal" + ul (Terms &amp; Conditions, Privacy &amp; Cookies Policy)
       │  └─ section > h2 "Follow us on" + ul > li > a [target=_blank] × 3
+      │        끝에 화면에 안 보이는 "(opens in a new tab)"
       │        (GitHub, Project Repository, Publishing Portfolio) ← site.ts follow
       ├─ dl.business > div × 6 > dt + dd      ← config/site.ts (IM-349 A)
       │  Company, CEO, Address, Business Reg. No.,
@@ -109,7 +111,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>Bag (n)</td><td><code>localStorage</code> 장바구니 줄(<code>{ skuId, qty, addedAt }</code>, 최대 50줄·수량 99) 수량 합 (<code>components/layout/bag.ts</code>, IM-339 A, IM-385 A·주문 OC-369 A, 서버 장바구니 2차 그대로)</td></tr>
 <tr><td>Account / Sign in</td><td><code>components/layout/session.ts</code> <code>useSession()</code>: 처음 한 번 재발급 API(<code>/api/members/token</code>, 리프레시 쿠키 <code>SHOP_RT</code>)를 불러 성공이면 로그인·액세스 토큰은 메모리, <code>REFRESH_RETRY</code>면 1.5초 뒤 한 번 더, 그 밖은 로그인 아님 (IM-382 A)</td></tr>
 <tr><td>서랍 상품 줄</td><td><code>GET /api/products/skus?ids=</code> (판매 채널 머리글, 최대 50개, 넘으면 400 <code>BAG_SKU_LIMIT_EXCEEDED</code>). 응답 <code>BagSku</code>: 품번, 상품명, 컬러 코드·이름, 사이즈, 썸네일, 1회 한도, 판매가(컬러 판매가 + 추가 금액), 판매 상태, 품절, 남은 수량, 구매 가능(판정은 상세와 같은 <code>judge</code>). 보이지 않는 SKU는 빠지고 화면이 구매 불가로 봄. 서랍을 열 때와 담긴 SKU가 바뀔 때 다시 읽음 (IM-383 A)</td></tr>
-<tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지·글자·링크, 사진은 4:5 전신 컷·제품 컷만). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 맞는 이미지가 없어 타일 없음</td></tr>
+<tr><td>타일 이미지</td><td><code>config/site.ts</code> <code>navTiles</code> (대분류 경로 키 → 이미지·글자·링크, 사진은 4:5 전신 컷·제품 컷만). 데모 시드가 시안 에디토리얼 이미지 12장을 <code>local-media/editorial/</code>에 복사 (IM-338 A). Shoes는 처음에는 맞는 이미지가 없어 타일이 없었고, 지금은 다른 분류처럼 남녀 두 장</td></tr>
 <tr><td>푸터 링크·안내문</td><td><code>config/site.ts</code> <code>follow</code>(만든 사람 링크, 새 탭), <code>notice</code>(학습용 포트폴리오 안내 영문·한글)</td></tr>
 <tr><td>사업자 정보</td><td><code>config/site.ts</code> <code>business</code> (데모 값, 전자상거래법 10조 표시 항목)</td></tr>
 </table>
@@ -137,7 +139,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><th>항목</th><th>모바일 ~767</th><th>태블릿 768~1023</th><th>PC 1024~</th></tr>
 <tr><td>컨테이너 좌우 여백</td><td>20px</td><td>32px</td><td>40px, 최대 1280px</td></tr>
 <tr><td>헤더 메뉴</td><td>햄버거 → 세로 펼침</td><td>햄버거 → 세로 펼침</td><td>대분류 줄 + 메가 메뉴</td></tr>
-<tr><td>유틸리티 줄</td><td>Account, Bag</td><td colspan="2">Customer Service, Account, Bag</td></tr>
+<tr><td>유틸리티 줄</td><td>Ask, Account(또는 Sign in), Bag</td><td colspan="2">Customer Service, Ask, Account(또는 Sign in), Bag</td></tr>
 <tr><td>로고</td><td>20px</td><td>24px</td><td>28px</td></tr>
 <tr><td>상품 그리드 (<code>--grid-cols</code>)</td><td>2열</td><td>3열</td><td>4열</td></tr>
 <tr><td>푸터</td><td colspan="2">로고 → 링크 2칸 → 사업자 정보</td><td>로고 → 링크 4칸 → 사업자 정보</td></tr>
@@ -156,7 +158,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 </div>
 <ul class="note">
 <li>시안과 다른 점: 시안은 체크박스로 메뉴를 여닫지만, 여기서는 진짜 <code>button</code> + <code>aria-expanded</code>로 키보드로 열고 Esc·바깥 클릭·링크 클릭으로 닫습니다. 시안의 Collaboration·Stores·Email Sign Up은 설계에 없어 두지 않았습니다.</li>
-<li>메뉴·푸터 링크가 가리키는 <code>/category/…</code>, <code>/account</code>, <code>/bag</code>, <code>/terms</code> 등은 그 쪽 차례에 만듭니다.</li>
+<li>메뉴·푸터 링크가 가리키는 <code>/category/…</code>, <code>/account</code>, <code>/bag</code>, <code>/terms</code> 등은 이 문서를 만들 때는 없었고, 고객 03~18에서 모두 만들었다.</li>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진(12-13)에는 Ask 단추와 Shoes 타일이 없다. Ask는 AI 스위치를 켠 빌드에서만 나온다.</li>
 </ul>
 </div>
 <div class="pg">

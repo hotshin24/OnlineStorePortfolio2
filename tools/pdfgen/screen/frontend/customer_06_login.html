@@ -48,25 +48,35 @@ app/login/page.tsx  (주소로 바로 들어올 때, ?next=/checkout)  ← 메�
       ├─ form
       │  ├─ Field "Email address*"  [autocomplete=username]
       │  ├─ Field "Password*"  [current-password] + 눈 아이콘
-      │  ├─ a "Forgotten email or password?"  → /find-account (다음 작업)
+      │  ├─ a "Forgotten email or password?"  → /find-account (고객 09)
       │  └─ button.btnForm "Sign in"  (다 채우면 진하게)
       │        POST /api/members/login {email, password, deviceIdentifier}
       │        → session.signedIn(token) → next (사이트 안 경로만)
       ├─ p.legal  privacy policy · terms and conditions
       ├─ p.divider "or"
+      ├─ SocialButtons [role=group]  button "Continue with …" × 4    (고객 15, IM-930 A)
+      │     카카오 · 네이버 · 구글 · 애플. 동의 화면은 작은 브라우저 창 (IM-931 A)
+      │     이미 회원 → 로그인 · 처음이면 가입 팝업의 소셜 갈래
       ├─ p "New to MONOWAVE?"  a "Create an account" → /join?next=…
       └─ [재요구 회원] div.notice                 (IM-465 A)
             "Please verify your mobile number" + Go to My Account · Continue
 
 app/join/page.tsx                              ← 메타 "Create an account"
 └─ section.panel > h1 + Suspense > AuthPageForm mode=join > JoinForm
-   ├─ ol.steps  1 Verify identity · 2 Your details · 3 Agreements
+   ├─ [첫 화면] SocialButtons "Sign up with …" × 4 · button "Sign up with email"   (IM-932 C)
+   │     이메일을 고르면 아래가 펼쳐지고 초점이 "Verify your identity" 제목으로
+   │     /join 쪽에 남은 인증 결과가 있으면 첫 화면 없이 바로 아래로
+   ├─ ol.steps [aria-current=step]  1 Verify identity · 2 Your details · 3 Agreements
+   │     소셜 갈래는 1 Verify identity · 2 Agreements (비밀번호 없음, IM-926 A)
    ├─ section "Verify your identity"
    │  ├─ [인증 전] button "Mobile phone" · "Simple authentication"
    │  │     → IdentityDialog (데모 업체 창)            (IM-464 A)
+   │  │        fieldset "Verify as"  Demo member | New person (IM-521 A)
+   │  │        가입은 New person, 계정 찾기는 Demo member가 처음 값
    │  │        POST /identity-verifications {method, purpose: JOIN}
    │  │        → Complete → POST …/{txn}/complete → 쿠키 SHOP_JOIN
    │  ├─ [인증 뒤] GET /api/members/signup/identity  (IM-463 A)
+   │  │     팝업은 닫았다 다시 열면 앞의 결과를 읽지 않고 처음부터
    │  │     p.verified "Verified: 김*늘 · 1998-04-12 · 010-****-5678"
    │  ├─ [이미 회원] div.notice "You already have an account"
    │  │     ha****@example.com + Sign in · Find my email
@@ -78,7 +88,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
    │  ├─ Field "Nickname (optional)"
    │  ├─ fieldset "Agreements"
    │  │  ├─ Agree to all
-   │  │  ├─ (Required) Terms of Service  a View → /terms
+   │  │  ├─ (Required) Terms of Service  a View → /terms (새 탭)
    │  │  ├─ (Required) Collection and use of personal info  → /privacy
    │  │  ├─ (Optional) Marketing · Promotional messages by
    │  │  │     SMS · Email · App push · At night(다른 채널 고를 때만)
@@ -91,6 +101,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
 
 헤더 위쪽 줄 (HeaderActions)                       (IM-466 A)
   로그인 전 "Sign in" · 뒤 "Account" + button "Sign out"
+  로그인 확인 전에는 자리만 차지하는 span [aria-hidden]
   Sign out → POST /token/logout → session.signedOut()
            → bag.clearBag() (OC-368 A) → /</pre>
 </div>
@@ -123,7 +134,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
 <tr><td>제목·안내</td><td>Roboto 31px 400 가운데 / 14px 20px</td></tr>
 <tr><td>입력 칸</td><td>47px, 1px #333, 안쪽 15px 20px, 라벨 14px #666이 값이 있거나 초점이면 위로(11px), 비밀번호 눈 아이콘 23px(시안 <code>visibility_off.svg</code>)</td></tr>
 <tr><td>버튼</td><td>50px, 1px #333, 17px 500, 다 채우면 #333 바탕(시안 <code>.btnForm.active</code>)</td></tr>
-<tr><td>2차</td><td>간편 로그인(소셜), 로그인 유지 체크는 그리지 않음</td></tr>
+<tr><td>2차</td><td>로그인 유지 체크는 그리지 않음. 소셜 로그인도 처음에는 2차라 그리지 않았고, 2026-12-20에 1차로 당겨 넣음 (고객 15, 회원 C-309)</td></tr>
 </table>
 </div>
 </div>
@@ -139,4 +150,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
 <div class="shots">
 <div class="shot"><img src="img/customer_06_join.png" style="height:170mm">가입 팝업 · 인증 뒤 입력과 동의 (안에서 스크롤)</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진은 12-13에 찍은 것이라 소셜 단추 4개, 가입 첫 화면의 "Sign up with email", 인증 창의 "Verify as"가 없다. 지금 모양은 <code>고객_15_소셜로그인_태그트리.pdf</code>와 <code>고객_09_계정찾기_태그트리.pdf</code>의 사진에 있다.</li>
+</ul>
 </body></html>

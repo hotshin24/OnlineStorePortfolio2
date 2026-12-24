@@ -28,7 +28,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="wrap">
 <div class="tree">
 <pre>main#content                                 app/category/[[...path]]/page.tsx ← 시안 listCardContainer
-└─ Suspense (경로·머리글을 읽음)              fallback: div.container.skeleton
+└─ Suspense (경로·머리글을 읽음)              fallback: ListingSkeleton (고객 12)
    └─ div.container.page
       ├─ nav.breadcrumb [aria-label=Breadcrumb] > ol
       │  ├─ li > a "Home"                     → /
@@ -72,7 +72,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>경로 표시·하위 분류</td><td><code>GET /api/categories</code> 트리(보이는 스타일 있는 분류만 <code>visibleTree</code>, IM-350 A). <code>lib/category.ts</code> <code>categoryTrail</code>이 경로 키로 대 → 중 → 소를 찾음</td></tr>
 <tr><td>정렬</td><td><code>lib/product.ts</code> <code>SORT_OPTIONS</code>: <code>NEW</code> 신상품순(최초 공개 일시 내림차순), <code>PRICE_ASC</code> 낮은 가격순(목록 최저가). 판매량순·이름순은 2차 (PC-351 A)</td></tr>
 <tr><td>성별</td><td>그 성별 상품만, 공용 <code>UNISEX</code>는 All에서만 (PC-356 B, IM-363 B)</td></tr>
-<tr><td>소개 문구</td><td><code>config/categoryCopy.ts</code> (대분류 7개 + 전체 <code>ALL</code>, 2차에 전시 편성으로 옮길 자리, IM-354 A)</td></tr>
+<tr><td>소개 문구</td><td><code>config/categoryCopy.ts</code> (대분류 7개 + 전체 <code>ALL</code>, 3차에 전시 편성으로 옮길 자리, IM-354 A)</td></tr>
 <tr><td>주소</td><td><code>/category</code> 전체, <code>/category/OUTER/COAT</code> 분류. 성별·정렬은 <code>?gender=&amp;sort=</code>(기본값은 넣지 않음), 커서는 주소에 넣지 않음. 메인 컬렉션 링크 <code>/category?gender=MALE</code>, 메가 메뉴 타일 <code>?gender=</code>가 그대로 맞음</td></tr>
 </table>
 
@@ -108,8 +108,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="shot"><img src="img/customer_03_mobile.png" style="height:120mm">모바일 390px · Outer</div>
 </div>
 <ul class="note">
-<li>시안과 다른 점: 시안 아래쪽 고정 영상 두 개와 북마크(위시리스트 2차)는 넣지 않음, 정렬은 둘뿐(시안 Best Sellers·가격 높은 순·이름순은 2차), 시안에 없는 성별 탭(화면 ⑨)과 하위 분류 줄(화면 ①, IM-398 A), 쪽 번호 대신 Load more(IM-395 A).</li>
+<li>시안과 다른 점: 시안 아래쪽 고정 영상 두 개와 북마크(위시리스트 3차)는 넣지 않음, 정렬은 둘뿐(시안 Best Sellers·가격 높은 순·이름순은 2차), 시안에 없는 성별 탭(화면 ⑨)과 하위 분류 줄(화면 ①, IM-398 A), 쪽 번호 대신 Load more(IM-395 A).</li>
 <li>반영 중 고친 것: 동적 경로에서 헤더 겉 상자 <code>HeaderFrame</code>(IM-361 A)의 <code>usePathname()</code>이 Suspense 밖이라 Next 개발 오류가 나서, <code>SiteHeader</code>가 Suspense로 감싸고 대체 화면은 보통 헤더(같은 내용)로 그림.</li>
-<li>확인: 49개 → 40개 + Load more → 49개, 정렬 키보드(↓ ↓ Enter) → <code>?sort=PRICE_ASC</code>, Men 탭은 정렬 유지 21개, <code>/category/TOP/KNIT</code> 경로 표시·소개 문구 없음, <code>/category/NOPE</code> 404. 카드 링크 <code>/products/{styleNo}</code>는 다음 쪽(고객 04 상품 상세) 차례.</li>
+<li>확인: 49개 → 40개 + Load more → 49개, 정렬 키보드(↓ ↓ Enter) → <code>?sort=PRICE_ASC</code>, Men 탭은 정렬 유지 21개, <code>/category/TOP/KNIT</code> 경로 표시·소개 문구 없음, <code>/category/NOPE</code> 404. 카드 링크 <code>/products/{styleNo}</code>는 고객 04 상품 상세에서 만들었다.</li>
+<li>2026-12-24 코드와 다시 맞춤. 상품 격자 앞에 화면에 보이지 않는 제목 h2 "Products"가 있다(고객 14, 제목 단계).</li>
 </ul>
 </body></html>
