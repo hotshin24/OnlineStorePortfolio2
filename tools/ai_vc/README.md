@@ -1,0 +1,26 @@
+# AI 가상 고객 시험(#11-A)과 시연 질문 도구 (4번 세션)
+
+설계와 판정 기준: `docs/AI가상고객_시험설계.md`. 시연 질문 57개와 정답: `docs/AI시연_질문과정답.md`. 27일 보고 양식: `docs/AI가상고객_시연보고.md`.
+기록·백업·코드 복사본은 저장소 밖 `~/OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc/`(`VC_DATA`로 바꿈).
+
+| 파일 | 하는 일 |
+|---|---|
+| `customer.mjs` | 가상 고객 한 명: 격리 확인 → 장부 → 시작 조건 → 진행 → 정답 확인 → 기록 |
+| `runner.mjs`, `screen.js` | 화면 요약과 행동 수행. `engine.mjs` 엔진 연결, `api.mjs` 회원·주문·출고 준비, `scripts/` AI 없는 대본 |
+| `verdict.mjs`, `verify.py`, `ledger.py` | 판정, DB 정답 확인(불변식 11개), 시험 번호 장부 |
+| `scrub.mjs`, `view.mjs` | 기록 가림과 남은 것 검사, 관리자 화면용 `view.json` |
+| `guard.sh`, `db.sh`, `env.sh` | 격리 확인, 전용 DB 준비·저장·되돌리기 |
+| `cases.py`, `fill.py`, `fill_lib.py`, `PREP.md`, `DENY.md`, `DATA.md` | 시연 질문, 정답 채우기, 시연 준비, 권한 거부 사례, 시험 데이터 |
+
+## 자체 시험 (Docker·DB·모델 없음, 함께 돌려도 됨)
+`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `bash guard_test.sh`
+
+## 재개 순서
+1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
+2. `bash db.sh up <커밋>` → 준비가 끝나면 기준 DB가 저장된다. V28 시드가 있으면 AI 예산 정책값을 고객 0, 관리자 0, 시험 2, 전체 2로 넣은 뒤 `bash db.sh save`를 다시 한다.
+3. `bash db.sh front` → AI 없는 대본: `node customer.mjs r01-P1-S01-1 --script scripts/S01.json` (S07, S05 차례). **대본의 단추 이름은 실제 화면에서 아직 맞춰 보지 않았다.**
+4. 출고·배송 준비(`api.mjs`의 `ship`, `deliver`)도 이때 한 번 확인한다. 27일 전 필수 6건에는 쓰지 않는다.
+5. 가짜 모델: `VC_MODEL=fake node customer.mjs r02-… --engine <부모 실행 번호>`. 중단, 동시 4명, 상한, 예산 부족도 여기서 본다.
+6. 유료: 1번이 허가한 시험 번호·모델·금액만 `<VC_DATA>/PAID_OK`에 한 줄씩 적는다(`r03-P1-S01-1 claude-haiku-5-5 0.016`). 키는 환경변수로만 주고 `bash db.sh stop` → `bash db.sh start paid`.
+7. 묶음이 끝나면 `bash db.sh stop` → `bash db.sh restore` → `bash db.sh start`. 모두 끝나면 `bash db.sh down`.
+8. 27일: `python3 fill.py --run`으로 정답을 다시 채우고, 가격 결재 요청을 새로 만들고(`PREP.md`), 보고 양식을 채운다.

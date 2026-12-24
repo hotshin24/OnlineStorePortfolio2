@@ -1,0 +1,8 @@
+#!/bin/bash
+# 가상 고객 시험 환경. 화면 시험 환경(frontend/e2e/scripts/env.sh)의 시험 전용 키·계정을 그대로 쓰고 이름과 포트만 다르게 한다
+VC_CODE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_MAIN="$(cd "$VC_CODE/../.." && pwd)"; VC="${VC_DATA:-$HOME/OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc}"   # 코드는 저장소, 기록·백업·코드 복사본은 저장소 밖
+export E2E_DB_CONTAINER=shop-vc E2E_DB_PORT=3337 E2E_BACKEND_PORT=8289 E2E_CUSTOMER_PORT=3289 E2E_ADMIN_PORT=5289
+export E2E_BACKEND_DIR="$VC/src/backend" E2E_OUTPUT_DIR="$VC/out"
+[ -f "$VC/src/frontend/e2e/scripts/env.sh" ] && . "$VC/src/frontend/e2e/scripts/env.sh" || . "$REPO_MAIN/frontend/e2e/scripts/env.sh"
+export VC VC_CODE REPO_MAIN SHOP_MEDIA_ROOT="$VC/out/media"

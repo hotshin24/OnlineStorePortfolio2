@@ -1,0 +1,1 @@
+[{"id":"menu"},{"t":"link \"All Accessories\"|link \"Accessories\""},{"t":"link \".*(Beanie|Cap|Scarf)"},{"id":"back"},{"t":"link \".*(Striped|Waxed)"},{"id":"back"},{"t":"link \".*(Knotted Beanie|Baseball)"},{"id":"done"}]
