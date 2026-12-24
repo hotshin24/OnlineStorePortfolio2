@@ -65,6 +65,10 @@
 
 - `actions`: 이 관리자가 지금 할 수 있는 처리와 못 하는 까닭. 예: `[{action:"OBJECTION_ACCEPT", allowed:false, reason:"SAME_ADMIN"}]`. 화면의 단추를 정하는 용도이고, 저장할 때 서버가 다시 검사한다.
 - 신고를 처리하는 사이 새 신고가 들어왔으면(`seenReportIds`와 지금 대기 신고가 다르면) 아무것도 바꾸지 않고 409 `REVIEW_REPORTS_CHANGED`. 보지 않은 신고를 함께 기각하지 않기 위해서다.
+- 목록 한 줄에 `openReports{body, photo, sellerReply, oldestAt}`와 `objection{at, hiddenByAdminName}`을 준다.
+- 신고 기각은 `falseReportIds`(기각하는 신고 가운데 거짓으로 볼 것)를 함께 받는다. 인정한 신고에는 표시할 수 없다.
+- 이의 판단은 `resultReason`(167자)을 받고 기각이면 필수다. 고객의 내 리뷰에도 같은 이름으로 보인다.
+- 답을 기다리는 것: 신고 처리를 대상별로 나눌지(PM-422), 임시조치로 가릴 때 요청받은 날과 방법을 받을지(PM-416).
 - 적립이 생기면 상세에 `effects`(거둘 금액)를 더한다. 지금은 없다.
 - 화면에서 노출 제한 회차를 보고 하는 처리(이의)는 `moderationRowVersion`도 받는다.
 
