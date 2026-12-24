@@ -9,6 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.di
 import gen_next as N
 sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'dlv'))
 import purge_p2 as DLV2   # 배송 2차의 단계 (주인 8번)
+sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'rvw'))
+import purge_p3 as RVW3   # 상품평의 단계 (순서는 17번)
 MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
 # 끼우는 자리: V26의 문장 바로 앞. 이 문장이 바뀌면 멈춘다
 SLOT = {
@@ -24,6 +26,7 @@ SLOT = {
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
     *DLV2.STEPS,
+    *RVW3.STEPS,
 ]
 # 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
 NOT_NEEDED = {
@@ -33,6 +36,7 @@ NOT_NEEDED = {
 GUARDS = {
     DLV2.STEPS[0][0]: {('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),
                        ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'), ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST_ITEM')},
+    **RVW3.GUARDS,
 }
 # 자식도 이 프로시저가 지우지만 다른 주문의 행이 가리킬 수 있어, 건너뛰는 단계가 꼭 있어야 하는 참조
 CROSS = [
@@ -46,6 +50,10 @@ REFS = [
     ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'ORD_ORDER'), ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'ORD_ORDER_ITEM'), ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'PAY_PAYMENT'),
     ('PRM_MEMBER_COUPON', 'ORD_ORDER'), ('PRM_MEMBER_COUPON', 'CLM_CLAIM'), ('PRM_MEMBER_COUPON_HIST', 'ORD_ORDER'), ('PRM_MEMBER_COUPON_HIST', 'ORD_ORDER_ITEM'), ('PRM_MEMBER_COUPON_HIST', 'CLM_CLAIM'),
 ]
+
+
+# 아직 단계가 없는 것을 아는 표와 까닭. --check는 계속 실패로 알려 main에 올리지 못하게 하고, --out만 이 표들을 빼고 본다. 단계를 받으면 지운다
+WAITING = {t: '15번: 일별 실적 재계산 프로시저 뒤' for t in ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'PRM_MEMBER_COUPON', 'PRM_MEMBER_COUPON_HIST')}
 
 
 def latest(proc, file, folder=MIG):
@@ -99,10 +107,10 @@ def main():
     bad, gone = check(STEPS)
     for b in bad: print('✗', b)
     print(f'단계 {len(STEPS)}개, 지우는 테이블 {len(gone)}개, 문제 {len(bad)}개')
-    if '--out' in sys.argv and not bad:
+    if '--out' in sys.argv and not [b for b in bad if not any(b.startswith(f'빠진 단계: {t}가 ') for t in WAITING)]:
         f = sys.argv[sys.argv.index('--out') + 1]; n = os.path.basename(f)
         names = '\n'.join(f'--   [{ph}] {name}: {basis}' for name, _s, ph, basis, _q, *_j in STEPS)
-        open(f, 'w', encoding='utf-8').write(f'-- {n}: 주문 10년 삭제 프로시저를 지금까지의 모든 단계로 다시 만든다 (주인 2번).\n-- tools/pdfgen/ddl/next/purge.py가 만든다. 손으로 고치지 않고 STEPS를 고친다. 1차 단계(V26)에 더한 것:\n{names}\n\n'
+        open(f, 'w', encoding='utf-8').write(f'-- {n}: 주문 10년 삭제 프로시저를 지금까지의 모든 단계로 다시 만든다 (주인 2번).\n-- tools/pdfgen/ddl/next/purge.py가 만든다. 손으로 고치지 않고 STEPS를 고친다. 1차 단계(V26)에 더한 것:\n{names}\n' + (f'-- 아직 없는 단계: {", ".join(sorted(WAITING))}\n' if bad else '') + '\n'
                                               f'SET NAMES utf8mb4;\nDROP PROCEDURE {PROC};\nDELIMITER $$\n{assemble(STEPS)}DELIMITER ;\n')
         print('만듦', f)
     sys.exit(1 if bad else 0)
