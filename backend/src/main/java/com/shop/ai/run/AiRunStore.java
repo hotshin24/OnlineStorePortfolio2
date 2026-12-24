@@ -329,9 +329,9 @@ class AiRunStore {
     /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
     void extend(long runId) { save(() -> { mapper.extend(List.of(runId), now().plus(ALIVE)); return null; }); }
 
-    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
+    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명이 끝냈는지뿐이고 성공이 있을 때만 남긴다 */
     void closeTestRun(Run r, AiAnswer answer) {
-        if (!"CANCELED".equals(r.aiRunStatusCd)) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        if (r.aiRunStatusCd.endsWith("SUCCEEDED")) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
         save(() -> mapper.endRun(r));
     }
 

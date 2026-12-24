@@ -864,6 +864,10 @@ class AiRunDbTest {
         broken.put("AI_VERSION_NOT_STARTED", "UPDATE SYS_AI_AGENT_VERSION SET USE_STARTED_AT='2026-12-07' WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN" + of + ")");
         broken.put("AI_RUN_OVERDUE", "UPDATE SYS_AI_RUN SET ACCEPTED_AT='2025-10-01'" + of);
         broken.put("AI_ANSWER_ON_FAILURE", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT'" + of);
+        broken.put("AI_CHILD_OVER_LIMIT", "UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=0 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=" + f[0] + ")");
+        broken.put("AI_CHILD_BUDGET", "UPDATE SYS_AI_RUN SET AI_BUDGET_TYPE_CD='TEST' WHERE AI_RUN_ID=" + f[1]);
+        broken.put("AI_CHILD_LEFT_OPEN", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='RUNNING', ENDED_AT=NULL, FAILURE_REASON_CD=NULL WHERE AI_RUN_ID=" + f[1]);
+        broken.put("AI_CALL_SN_TWICE", "UPDATE SYS_AI_TOOL_CALL SET CALL_SN=1" + tool);
         assertThat(broken.keySet()).containsExactlyElementsOf(AiDailyChecks.RULES);
         var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
         List<String> missed = new ArrayList<>();

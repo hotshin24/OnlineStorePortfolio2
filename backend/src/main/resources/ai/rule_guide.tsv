@@ -98,3 +98,7 @@ SYS_DAILY_CHECK	AI_TOOL_CONTACT	AI 도구 기록에 전화번호나 이메일 �
 SYS_DAILY_CHECK	AI_VERSION_NOT_STARTED	사용을 시작하지 않은 설정으로 AI가 실행됨	-	AI 설정 버전의 사용 시작 일시 확인
 SYS_DAILY_CHECK	AI_RUN_OVERDUE	1년이 지난 AI 실행 기록이 지워지지 않고 남음	-	AI 기록 보관 정리 작업이 성공했는지 확인
 SYS_DAILY_CHECK	AI_ANSWER_ON_FAILURE	실패하거나 취소된 AI 실행에 답이 저장되어 있음	-	취소나 시간 초과 뒤에 답이 저장된 것인지 확인
+SYS_DAILY_CHECK	AI_CHILD_OVER_LIMIT	나눠 돌린 AI 실행의 자식 수가 설정의 상한을 넘음	-	그 도우미의 설정 버전에 적힌 자식 수 상한 확인
+SYS_DAILY_CHECK	AI_CHILD_BUDGET	나눠 돌린 AI 실행의 자식이 부모와 다른 비용 몫에 잡힘	-	하루 금액이 다른 몫에서 빠졌는지 확인
+SYS_DAILY_CHECK	AI_CHILD_LEFT_OPEN	부모 AI 실행은 끝났는데 자식이 끝나지 않음	-	그 자식의 모델 호출이 아직 열려 있는지 확인
+SYS_DAILY_CHECK	AI_CALL_SN_TWICE	AI 실행 안에서 모델 호출과 도구 호출의 순번이 겹침	-	그 실행의 호출 순서를 확인

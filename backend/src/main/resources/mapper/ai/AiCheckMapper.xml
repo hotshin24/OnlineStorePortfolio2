@@ -59,6 +59,12 @@
             <!-- 5번 세션 C07. 표시·광고 점검의 자식은 서버가 멈춰도 찾은 목록을 남기기로 해 뺀다 -->
             <when test="rule == 'AI_ANSWER_ON_FAILURE'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND r.AI_RUN_STATUS_CD IN ('FAILED', 'CANCELED') AND r.ANSWER_ENC IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM SYS_AI_RUN p JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = p.AI_AGENT_VERSION_ID WHERE p.AI_RUN_ID = r.PARENT_AI_RUN_ID AND v.AI_AGENT_CD = 'AD_LABEL_REVIEW')</when>
+            <!-- C18~C21. 부모의 접수 일시로 자른다: 자식 기준이면 경계에서 수가 모자란다. 부모와 자식은 한 트랜잭션에서 닫으므로 C20에 여유 시간이 없다 -->
+            <when test="rule == 'AI_CHILD_OVER_LIMIT'">SELECT p.AI_RUN_ID AS ID FROM SYS_AI_RUN p JOIN SYS_AI_AGENT_VERSION a ON a.AI_AGENT_VERSION_ID = p.AI_AGENT_VERSION_ID WHERE p.CHILD_SN = 0 AND p.ACCEPTED_AT &gt;= #{since}
+               AND (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = p.AI_RUN_ID) &gt; a.CHILD_RUN_LIMIT_CNT</when>
+            <when test="rule == 'AI_CHILD_BUDGET'">SELECT c.AI_RUN_ID AS ID FROM SYS_AI_RUN p JOIN SYS_AI_RUN c ON c.PARENT_AI_RUN_ID = p.AI_RUN_ID WHERE p.ACCEPTED_AT &gt;= #{since} AND c.AI_BUDGET_TYPE_CD &lt;&gt; p.AI_BUDGET_TYPE_CD</when>
+            <when test="rule == 'AI_CHILD_LEFT_OPEN'">SELECT c.AI_RUN_ID AS ID FROM SYS_AI_RUN p JOIN SYS_AI_RUN c ON c.PARENT_AI_RUN_ID = p.AI_RUN_ID WHERE p.ACCEPTED_AT &gt;= #{since} AND p.ENDED_AT IS NOT NULL AND c.ENDED_AT IS NULL</when>
+            <when test="rule == 'AI_CALL_SN_TWICE'">SELECT DISTINCT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID JOIN SYS_AI_TOOL_CALL t ON t.AI_RUN_ID = r.AI_RUN_ID AND t.CALL_SN = m.CALL_SN WHERE r.ACCEPTED_AT &gt;= #{since}</when>
         </choose>
         ) v ORDER BY ID LIMIT #{max}
     </select>

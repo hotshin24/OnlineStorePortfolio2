@@ -59,6 +59,7 @@ class AiVirtualCustomerTest {
     @Autowired AiVersionService versions;
     @Autowired AiEngine engine;
     @Autowired FakeAiModelClient model;
+    @Autowired AiUsageService usage;
     @Autowired JdbcTemplate jdbc;
     private AiSubject.Admin root;
 
@@ -173,7 +174,39 @@ class AiVirtualCustomerTest {
         jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
         assertThat(refused(() -> start(a))).as("1분이 지나면 새 고객을 받지 않는다").isEqualTo(ErrorCode.AI_LIMITED);
         customers.tidy();
-        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).contains("PARTIALLY_SUCCEEDED").contains("P1 S01 CUSTOMER_LIMIT");
+        assertThat(List.of(runs.get(root, a), runs.get(root, b)).toString()).as("성공한 고객이 없으면 부모도 성공이 아니다").contains("CANCELED").doesNotContain("SUCCEEDED");
+        assertThat(List.of(customers.refused(id(a)), customers.refused(id(b))).toString()).contains("P1 S01 CUSTOMER_LIMIT");
+    }
+
+    private long id(String no) { return jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no); }
+
+    @Test
+    @DisplayName("부모의 상태는 고객들의 끝을 따른다: 모두 성공 = 성공, 일부 = 일부 성공, 없음 = 실패(가장 많은 까닭, 같은 수면 앞 순번), 사람이 모두 멈춤 = 취소. 집계는 고객만 센다")
+    void parentFollowsCustomers() {
+        assertThat(parentOf("vc-end-1", "SUCCEEDED", "SUCCEEDED")).isEqualTo("SUCCEEDED/null/true");
+        assertThat(parentOf("vc-end-2", "SUCCEEDED", "SERVER_STOPPED")).isEqualTo("PARTIALLY_SUCCEEDED/null/true");
+        assertThat(parentOf("vc-end-3", "SUCCEEDED", "CANCELED")).isEqualTo("PARTIALLY_SUCCEEDED/null/true");
+        assertThat(parentOf("vc-end-4", "SERVER_STOPPED", "SERVER_STOPPED")).isEqualTo("FAILED/SERVER_STOPPED/false");
+        assertThat(parentOf("vc-end-5", "TIMEOUT", "CALL_LIMIT")).isEqualTo("FAILED/TIMEOUT/false");
+        assertThat(parentOf("vc-end-9", "TIMEOUT", "CALL_LIMIT", "CALL_LIMIT", "INTERNAL")).isEqualTo("FAILED/CALL_LIMIT/false");
+        assertThat(parentOf("vc-end-6", "BAD_REPLY", "CANCELED")).isEqualTo("FAILED/BAD_REPLY/false");
+        assertThat(parentOf("vc-end-7", "CANCELED", "CANCELED")).isEqualTo("CANCELED/null/false");
+        assertThat(parentOf("vc-end-8")).isEqualTo("FAILED/INTERNAL/false");
+        assertThat(((Map<?, ?>) usage.runs(null, null, null, null, 1, 50)).get("totalCnt")).as("부모 9행은 빼고 고객 18행만").isEqualTo(18L);
+    }
+
+    /** 고객들을 이 끝으로 닫은 뒤 정리를 돌리고 부모의 상태/까닭/답이 있는지를 돌려준다 */
+    private String parentOf(String key, String... ends) {
+        String p = open(key);
+        for (String e : ends) {
+            String no = start(p);
+            as(() -> customers.cancel(root, no));
+            boolean failed = !List.of("SUCCEEDED", "CANCELED").contains(e);
+            jdbc.update("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = ?, FAILURE_REASON_CD = ?, CANCEL_REQUESTED_AT = IF(? = 'CANCELED', CANCEL_REQUESTED_AT, NULL) WHERE RUN_NO = ?", failed ? "FAILED" : e, failed ? e : null, e, no);
+        }
+        jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0 AND ENDED_AT IS NULL");
+        customers.tidy();
+        return jdbc.queryForObject("SELECT CONCAT(AI_RUN_STATUS_CD, '/', COALESCE(FAILURE_REASON_CD, 'null'), '/', IF(ANSWER_ENC IS NULL, 'false', 'true')) FROM SYS_AI_RUN WHERE RUN_NO=?", String.class, p);
     }
 
     @Test

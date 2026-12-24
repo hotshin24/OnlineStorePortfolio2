@@ -144,7 +144,7 @@
           FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
     </insert>
 
-    <select id="findChildren" resultType="com.shop.ai.run.AiRows$Run">SELECT AI_RUN_ID, RUN_NO, CHILD_SN, AI_RUN_STATUS_CD, ENDED_AT FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} ORDER BY CHILD_SN</select>
+    <select id="findChildren" resultType="com.shop.ai.run.AiRows$Run">SELECT AI_RUN_ID, RUN_NO, CHILD_SN, AI_RUN_STATUS_CD, FAILURE_REASON_CD, ENDED_AT FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} ORDER BY CHILD_SN</select>
 
     <select id="findOpenTestRuns" resultType="com.shop.ai.run.AiRows$Run">
         SELECT AI_RUN_ID, ADMIN_USER_ID, STARTED_AT, CANCEL_REQUESTED_AT FROM SYS_AI_RUN WHERE AI_BUDGET_TYPE_CD = 'TEST' AND CHILD_SN = 0 AND AI_RUN_STATUS_CD = 'RUNNING' ORDER BY AI_RUN_ID
