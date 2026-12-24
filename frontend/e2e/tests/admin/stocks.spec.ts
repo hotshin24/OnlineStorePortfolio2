@@ -89,7 +89,8 @@ test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) =
   await pickOption(page.getByRole("combobox", { name: "창고" }).first(), /ICH01/);
   await page.getByRole("textbox", { name: "세트 수량" }).fill("1");
   await page.getByRole("button", { name: "풀기 실행" }).click();
-  await expect(page.getByText(/풀었습니다|처리했습니다|완료/).first()).toBeVisible();
+  // 성공 안내까지 기다림: 처리 중에 다음 입력을 하면 늦게 온 성공이 수량 칸을 비움 (STB-31). "완료" 같은 글자는 왼쪽 메뉴에도 있어 쓰지 않음
+  await expect(page.getByRole("status").filter({ hasText: "1세트 풀기를 반영했습니다." })).toBeVisible();
   await page.getByRole("radio", { name: "되묶기" }).check();
   // 종류를 바꾸면 수량 칸이 비워지므로, 단추가 바뀐 뒤 넣고 값이 남았는지 확인
   const run = page.getByRole("button", { name: "되묶기 실행" });
@@ -99,7 +100,7 @@ test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) =
     await expect(run).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await run.click();
-  await expect(page.getByText(/되묶었습니다|처리했습니다|완료/).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "1세트 되묶기를 반영했습니다." })).toBeVisible();
 });
 
 test("대사 실행·재고 예외 목록: 조건으로 거르기", async ({ page }) => {

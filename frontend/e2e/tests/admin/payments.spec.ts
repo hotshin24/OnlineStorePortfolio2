@@ -73,5 +73,6 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
     await expect(d).toBeHidden();
   }
   await page.getByRole("checkbox", { name: "처리 완료 포함" }).check();
-  await expect(page.getByText(/예외 처리 완료|완료/).first()).toBeVisible();
+  // 처리한 표 안의 "완료 일시" 칸 ("완료"만 찾으면 왼쪽 메뉴 "출고·배송 완료"에 늘 맞음)
+  await expect(page.getByRole("region", { name: browserName === "chromium" ? "결제 행" : "취소 행" }).getByText(/^완료 \d{4}/).first()).toBeVisible();
 });
