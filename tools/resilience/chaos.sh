@@ -23,6 +23,7 @@ helpers() {
   [ -n "$(mine proxy db_proxy.py)" ] || { nohup python3 -B "$HERE/db_proxy.py" >"$W/proxy.log" 2>&1 & echo $! >"$W/proxy.pid"; }
   wait_http 8497; wait_http 8498
 }
+export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon.idletimeout=60000"      # 새로 뜬 Gradle 데몬은 1분 쉬면 스스로 꺼진다. gradlew --stop은 다른 세션의 데몬까지 끄므로 쓰지 않는다
 classpath() { (cd "$ROOT/backend" && sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath); }
 start() {
   [ -z "$(port 8499)" ] || die "8499가 이미 쓰이는 중"; helpers
