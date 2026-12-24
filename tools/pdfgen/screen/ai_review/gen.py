@@ -35,10 +35,11 @@ S = [
  s(1, '상품 찾기', '로그인한 고객', MADE, place='모든 쪽의 헤더 [Ask] → 옆 서랍의 첫 탭 "Find products"', kind='옆 서랍 (휴대폰은 거의 전체 화면)',
    flow=['헤더의 [Ask]를 누른다', '예시 질문을 누르거나 직접 쓴다', '"Checking products…"를 보며 기다린다 (취소할 수 있음)', '짧은 글과 상품 카드를 본다', '카드에서 색과 사이즈를 골라 담거나, 상품을 눌러 상세로 간다 (서랍은 닫힘)'],
    inp='영어나 한국어 문장 하나', out='짧은 글, 상품 카드 6개까지(가격과 품절은 서버 값), 출처', ops=['예시 질문', '보내기·취소·다시 묻기', '카드의 색·사이즈·Add to Bag', '처음부터 다시(Start over)'],
-   ok=['헤더 Ask로 여는 옆 서랍 (IM-1001 A)', '조회만 하고 담기는 고객이 누름 (AI-5 C)'],
+   ok=['헤더 Ask로 여는 옆 서랍 (IM-1001 A)', '조회만 하고 담기는 고객이 누름 (AI-5 C)', '소재와 상품 설명까지 찾고 상품끼리 비교 (AI-103 B+)', '예산처럼 꼭 지킬 조건은 풀지 않고, 바꾸려면 고객이 고름 (AI-104 B+)', '살 수 있는 상품만 (AI-105 B+)', '모호하면 질문과 선택 단추 (AI-106 B+)', '4개까지와 고른 까닭, 전체 건수, 더 보기, 정렬 (AI-107 B+)'],
    mine=['탭 이름과 예시 문구 2개', '목록과 같은 큰 상품 카드를 한 줄에 하나씩', '상품을 누르면 서랍을 닫음'],
-   open=['알아들은 조건을 카드 위에 보일지 (AI-108)', '모호한 부탁에 고르는 단추를 둘지 (AI-106)', '카드 크기: 지금은 한 화면에 상품이 하나만 보여 셋을 비교하려면 길게 굴려야 한다. 작은 카드로 바꿀지',
-         '고른 까닭: 서버는 상품마다 까닭을 보내는데 화면이 아직 보이지 않는다. 카드 아래에 보일지', '예시 문구: 데모에 30만 원 아래 코트가 없어 예시대로 물으면 맞는 상품이 없다 (AI-103 답 뒤에 고침)'],
+   open=['더 보기·정렬·조건 바꾸기 단추가 AI를 다시 부를지, 서버가 바로 찾을지 (AI-108)', '답하는 언어 (AI-111)', '작은 카드의 모양: 다음 쪽 그림의 안이 괜찮은지', '작은 카드에서 바로 담게 할지, 상품 상세로 보내기만 할지',
+         '아직 화면에 없는 것: 고른 까닭(서버는 보내지만 보이지 않음), 조건 줄, 건수, 선택 단추, 비교 표. 남은 답을 받은 뒤 만든다', '예시 문구: 데모에 30만 원 아래 코트가 없어 예시대로 물으면 맞는 상품이 없다. 함께 고친다'],
+   plan='find',
    img=[('01_시작', '시작'), ('01_찾는중', '찾는 중'), ('01_답', '답'), ('01_답_아래', '아래로 굴린 답: 카드 하나가 화면을 채움'), ('01_실패', '시간 초과'), ('01_로그인전', '로그인 전')]),
  s(2, '사이즈', '로그인한 고객', MADE, place='상품 상세의 수량 칸 옆 [Find my size] → 서랍의 "Find my size" 탭 (품번이 함께 감). 헤더 Ask에서 탭으로도', kind='옆 서랍',
    flow=['상품 상세에서 [Find my size]를 누른다', '가진 옷의 치수나 키·몸무게를 쓴다', '가까운 사이즈와 차이를 표로 본다', '서랍을 닫고 상세에서 사이즈를 직접 고른다'],
@@ -136,6 +137,7 @@ def md():
               '| 이용 흐름 | ' + ' → '.join(x['flow']) + ' |', f"| 입력 | {x['inp']} |", f"| 출력 | {x['out']} |", '| 주요 조작 | ' + ', '.join(x['ops']) + ' |', '']
         for t, k in (('사용자 승인', 'ok'), ('6번 판단 (바꿀 수 있음)', 'mine'), ('미결정', 'open')):
             o += [f'**{t}**', ''] + [f'- {v}' for v in x[k]] + ['']
+        if x.get('plan'): o += [PLAN_MD, '']
         if x['img']:
             o += ['사진: ' + ', '.join(f"[{c}](../../tools/pdfgen/screen/ai_review/img/{f}.jpg)" for f, c in x['img']), '']
     return '\n'.join(o)
@@ -151,7 +153,37 @@ def pic(f, c):
 CSS = '''body{font:12px/1.55 AppleGothic;margin:0 3px 0 1px;color:#222}h1,h2,h3{font-weight:normal;margin:0 0 8px}h1{font-size:24px}h2{font-size:18px;border-bottom:2px solid #222;padding-bottom:4px}h3{font-size:13px;margin-top:10px}
 table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border:1px solid #bbb;padding:4px 7px;vertical-align:top;text-align:left;overflow-wrap:anywhere}th{background:#eef0f4;font-weight:normal}
 .sec{break-before:page}.note{border:1px solid #a64b00;padding:8px 12px;margin:8px 0}ul{margin:2px 0;padding-left:16px}.tag{border:1px solid #222;padding:1px 7px;font-size:11px;margin-left:8px}.none{border-style:dashed}
-.three td{width:33.3%}.shots{display:block;break-before:page}figure{display:inline-block;width:48%;margin:0 1% 8px 0;vertical-align:top;break-inside:avoid}figure img{width:100%;border:1px solid #bbb}figcaption{font-size:11px;color:#555}tr{break-inside:avoid}'''
+.three td{width:33.3%}
+.pl td{border:0;width:35%}.pl td:last-child{width:30%;padding-top:20px}.wf{border:1px solid #888;padding:8px 10px;font-size:10px;line-height:1.45}.wh{font-size:13px;border-bottom:1px solid #aaa;margin-bottom:6px}.wh span,.wr span{float:right;font-size:9px}.wq{background:#eee;padding:4px 7px;margin-bottom:6px}.wa{border:1px dashed #444;padding:6px 8px}.wa p{margin:4px 0}.wl{font-size:9px;color:#555}
+.wb{display:inline-block;border:1px solid #888;padding:0 5px;margin:1px 3px 1px 0;font-size:9px}.wb.on{border:2px solid #222}.wb.dk{background:#222;color:#fff}.wc{border-top:1px solid #ccc;padding:5px 0;display:flex}.wi{width:46px;height:57px;background:#ddd;font-size:8px;text-align:center;padding-top:14px;box-sizing:border-box;margin-right:8px;flex:none}.ww{color:#555}.wr{margin:3px 0}.wm{border:1px solid #888;text-align:center;padding:3px}.wk{margin:6px 0 2px}.wx{border:1px solid #888;height:30px}.shots{display:block;break-before:page}figure{display:inline-block;width:48%;margin:0 1% 8px 0;vertical-align:top;break-inside:avoid}figure img{width:100%;border:1px solid #bbb}figcaption{font-size:11px;color:#555}tr{break-inside:avoid}'''
+
+# 상품 찾기의 답: 확정된 결정(AI-103~AI-107)을 담은 구성안. 그림일 뿐 만든 화면이 아니다
+PLAN_MD = """**답 화면 구성안 [안]** (확정된 AI-103~AI-107을 담음. 만든 화면이 아님)
+
+```
+article.answer "AI answer"
+├ ul.conditions "What we looked for"   Women · Coats · Under ₩2,000,000 · Relaxed: wool   ← 서버가 실제로 쓴 조건
+├ p  짧은 글
+├ div  "4 of 13" · [New in | Price: low to high]                                          ← 움직임은 AI-108
+├ ol.compact > li (4개까지, 한 줄에 하나, 높이 약 116px)
+│  ├ img 88×110 (눌러서 상세로)
+│  ├ Link 상품명 · 색
+│  ├ 가격 · 살 수 있는 사이즈 "S M L"
+│  ├ p.why "100% wool, belted"
+│  └ button "Choose size" → 그 자리에서 사이즈 단추가 펼쳐지고 고르면 "Add to Bag"
+├ button "Show 4 more"
+└ div.choices  question + button 2~5개 + 직접 쓰는 칸은 늘 아래에
+```
+
+지금 카드는 높이 약 480px이라 하나만 보인다. 이 안은 넷이 한 화면(PC 800px)에 거의 들어온다. 휴대폰 390px에서는 둘에서 셋이 보인다."""
+def plan_html():
+    P = [('MW 1', 'Wool Blend Coat', 'Black', '₩1,690,000', 'S M L', '100% wool, belted'), ('2', 'Double-Breasted Coat', 'Navy', '₩1,790,000', 'M L', 'Wool and cashmere, full length'),
+         ('3', 'Cropped Hooded Coat', 'Navy', '₩1,850,000', 'S M', 'Virgin wool, detachable hood'), ('4', 'Oversized Trench', 'Beige', '₩1,950,000', 'S M L', 'Wool lining for winter')]
+    card = lambda p, open_: f'<div class="wc"><div class="wi">사진<br>88×110</div><div class="wt"><u>{p[1]}</u> · {p[2]}<br>{p[3]} · {p[4]}<br><span class="ww">{p[5]}</span><br>' + ('<span class="wb">S</span><span class="wb on">M</span><span class="wb">L</span> <span class="wb dk">Add to Bag</span>' if open_ else '<span class="wb">Choose size</span>') + '</div></div>'
+    left = '<div class="wf"><div class="wh">Shopping assistant<span>CLOSE</span></div><div class="wq">A black wool coat under ₩2,000,000</div><div class="wa"><div class="wl">AI answer</div><div>① <span class="wb">Women</span><span class="wb">Coats</span><span class="wb">Black</span><span class="wb">Under ₩2,000,000</span></div><p>② Four wool coats within your budget.</p><div class="wr">③ 4 of 13 <span>④ <u>New in</u> · Price: low to high</span></div>' + ''.join(card(p, i == 1) for i, p in enumerate(P)) + '<div class="wm">⑦ Show 4 more</div></div></div>'
+    right = '<div class="wf"><div class="wh">Shopping assistant<span>CLOSE</span></div><div class="wq">Something for my mum</div><div class="wa"><div class="wl">AI answer</div><p>Here are two gifts our customers can buy today.</p>' + card(P[0], False) + card(P[3], False) + "<p>⑧ What's your budget?</p><div><span class=\"wb\">Up to ₩300,000</span><span class=\"wb\">Up to ₩1,000,000</span><span class=\"wb\">Over ₩1,000,000</span></div></div><p class=\"wk\">Your question (직접 쓰는 칸은 늘 있음)</p><div class=\"wx\"></div></div>"
+    notes = ['① 서버가 실제로 쓴 조건. 푼 조건은 "Relaxed: wool"처럼 따로 (AI-104)', '② 짧은 글', '③ 전체 가운데 몇 개인지 (AI-107)', '④ 정렬 두 가지. 어떻게 움직일지는 AI-108', '⑤ 카드는 한 줄에 하나, 높이 약 116px. 사진과 이름을 누르면 상세로', '⑥ 고른 까닭. 상품 글에 있는 사실만 (AI-107). [Choose size]를 누르면 그 자리에서 사이즈가 펼쳐지고 고른 뒤 담음', '⑦ 이미 본 상품은 빼고 다음 4개', '⑧ 모호할 때: 보일 것이 있으면 먼저 보이고 질문 하나와 단추 2~5개 (AI-106). 하나만 고름']
+    return '<div class="sec"><h2>1. 상품 찾기: 답 화면 구성안 <span class="tag none">그림만, 만들지 않음</span></h2><p>확정된 AI-103~AI-107을 담았습니다. 지금 카드는 높이가 약 480px이라 하나만 보이는데, 이 안은 넷을 한 번에 견줄 수 있습니다. 상품과 값은 예시입니다.</p><table class="pl"><tr><td>' + left + '</td><td>' + right + '</td><td>' + ul(notes) + '</td></tr></table></div>'
 
 def page():
     o = [f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><h1>AI 서비스 16개의 화면 검토 자료</h1><p class="note">{b(NOTE)}</p>',
@@ -168,6 +200,7 @@ def page():
         o += [f'<tr><th>{a}</th><td>{html.escape(t)}</td></tr>' for a, t in rows]
         o += [f"</table><h3>정해진 것과 정할 것</h3><table class=\"three\"><tr><th>사용자 승인</th><th>6번 판단 (바꿀 수 있음)</th><th>미결정</th></tr><tr><td>{ul(x['ok'])}</td><td>{ul(x['mine'])}</td><td>{ul(x['open'])}</td></tr></table>"]
         o += ['<div class="shots">' + ''.join(pic(*i) for i in x['img']) + '</div>' if x['img'] else '<p>사진 없음: 아직 만들지 않은 화면입니다. 자세한 구성안은 <span>docs/AI설계_6번인계_새화면태그트리_2026-12-24.md</span>에 있습니다.</p>', '</div>']
+        if x.get('plan'): o.append(plan_html())
     return ''.join(o)
 
 if __name__ == '__main__':
