@@ -3,16 +3,14 @@ package com.shop.promotion.rule;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * 할인 정책 하나의 금액 계산과 고르기 (프로모션 PM-3 A·PM-4 A·PM-21 A·PM-22 A·PM-24 A, 주문 6-4 A·OC-98 A).
- * 여러 할인을 어떤 순서로 겹쳐 계산할지는 정해지지 않아(PM-192 답 대기) 여기에 없다. 부르는 쪽이 대상 금액을 준다.
+ * 할인 정책 하나의 금액 계산과 고르기 (프로모션 PM-3 A·PM-4 A·PM-21 A·PM-22 A·PM-24 A, 주문 OC-98 A).
+ * 여러 할인을 겹치는 순서와 상품마다 나누기(PM-192 A, OC-391 A)는 주문 쪽 com.shop.order.discount에 있다. 부르는 쪽이 대상 금액을 준다.
  */
 public final class DiscountRules {
 
@@ -53,34 +51,6 @@ public final class DiscountRules {
     /** 최소 구매 금액은 쿠폰과 프로모션을 빼기 전 대상 상품의 판매가 합계로 본다. 0이면 조건이 없다 */
     public static boolean meetsMinimum(long minPurchaseAmt, long targetSaleAmt) {
         return targetSaleAmt >= minPurchaseAmt;
-    }
-
-    /**
-     * 할인을 상품 금액 비율로 나눈다. 원 미만은 버리고, 남는 원은 금액이 가장 큰 행(같으면 번호가 빠른 행)에 더한다.
-     *
-     * @param itemAmts 주문 상품 번호 순서의 대상 금액
-     * @throws IllegalStateException 남는 원을 더하면 그 행의 할인이 상품 금액을 넘는다. 어느 행으로 넘길지 정해지지 않았다 (OC-391 답 대기)
-     */
-    public static List<Long> allocate(long discountAmt, List<Long> itemAmts) {
-        long total = itemAmts.stream().mapToLong(Long::longValue).reduce(0, Math::addExact);
-        if (itemAmts.stream().anyMatch(a -> a < 0) || discountAmt < 0 || discountAmt > total) throw new IllegalArgumentException("할인은 대상 금액 합계를 넘지 못한다");
-        List<Long> out = new ArrayList<>();
-        if (discountAmt == 0) {
-            itemAmts.forEach(a -> out.add(0L));
-            return out;
-        }
-        long given = 0;
-        int largest = 0;
-        for (int n = 0; n < itemAmts.size(); n++) {
-            long share = BigDecimal.valueOf(discountAmt).multiply(BigDecimal.valueOf(itemAmts.get(n))).divideToIntegralValue(BigDecimal.valueOf(total)).longValueExact();
-            out.add(share);
-            given += share;
-            if (itemAmts.get(n) > itemAmts.get(largest)) largest = n;
-        }
-        long last = out.get(largest) + discountAmt - given;
-        if (last > itemAmts.get(largest)) throw new IllegalStateException("남는 원을 더하면 상품 금액을 넘는다");
-        out.set(largest, last);
-        return out;
     }
 
     /** 할인(사은품은 가액)이 큰 것, 같으면 종료가 이른 것, 그것도 같으면 정책 번호가 작은 것. 0원짜리는 고르지 않는다 */
