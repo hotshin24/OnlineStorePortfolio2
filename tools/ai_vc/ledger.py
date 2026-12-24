@@ -5,7 +5,7 @@ import json, os, re, sys, time
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.environ.get('VC_DATA') or os.path.expanduser('~/OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc')
 ROOT = os.path.join(DATA, 'runs')
-RID = re.compile(r'^r\d{2}-P[1-8]-S(0[1-9]|1[0-2])-\d+$'); KIND = ('환경 오류', '무결성 결함', '기능 결함', '경험 문제', '모델 실수')
+RID = re.compile(r'^r\d{2}-P[1-8]-S(0[1-9]|1[0-4])-\d+$'); KIND = ('환경 오류', '무결성 결함', '기능 결함', '경험 문제', '모델 실수')
 # 시험 회원 이메일은 시험 번호로 만든다(customer.mjs). 기록에는 적지 않는다
 path = lambda r, root=None: os.path.join(root or ROOT, r)
 def _read(r, root): return json.load(open(os.path.join(path(r, root), 'run.json'), encoding='utf-8'))

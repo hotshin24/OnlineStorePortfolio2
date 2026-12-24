@@ -29,7 +29,7 @@ case "${1:-}" in
     # 컨테이너가 생기자마자 메모리를 1.5GB로 묶는다 (준비 스크립트는 공용이라 고치지 않음)
     (for i in $(seq 1 120); do docker update --memory 1536m --memory-swap 1536m shop-vc >/dev/null 2>&1 && exit 0; sleep 0.5; done) &
     bash "$VC/src/frontend/e2e/scripts/db.sh" up; [ "$(docker inspect -f '{{.HostConfig.Memory}}' shop-vc)" = 1610612736 ] || { echo "메모리 제한이 걸리지 않음" >&2; exit 1; }
-    bash "$VC_CODE/guard.sh"; "$0" save ;;
+    bash "$VC_CODE/guard.sh"; bash "$VC_CODE/db.sh" save ;;
   save) bash "$VC_CODE/guard.sh"; root mysqldump -uroot --single-transaction --routines --events --triggers --hex-blob --no-tablespaces shop | gzip > "$BASE.tmp"
     gzip -t "$BASE.tmp"; gunzip -c "$BASE.tmp" | tail -1 | grep -q 'Dump completed'; mv "$BASE.tmp" "$BASE"; shasum -a 256 "$BASE" > "$BASE.sha256"; echo "기준 저장 $(du -h "$BASE" | cut -f1)" ;;
   restore) bash "$VC_CODE/guard.sh"; (cd / && shasum -a 256 -c "$BASE.sha256" >/dev/null)
@@ -45,7 +45,7 @@ case "${1:-}" in
     (cd "$E2E_BACKEND_DIR" && nohup bash ./gradlew -q bootRun --args="--server.port=$E2E_BACKEND_PORT --shop.batch.scheduling.enabled=false" >"$VC/out/backend.log" 2>&1 &)
     for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$E2E_BACKEND_PORT/" && { echo "백엔드 8289 켜짐"; exit 0; }; sleep 2; done; echo "백엔드가 뜨지 않음, $VC/out/backend.log" >&2; exit 1 ;;
   front) # 고객 앱 운영 빌드 3289 (복사본 폴더에서만)
-    bash "$VC_CODE/guard.sh"; cd "$VC/src/frontend/customer"; [ -d node_modules ] || npm ci --no-audit --no-fund; NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" npm run build
+    bash "$VC_CODE/guard.sh"; cd "$VC/src/frontend/customer"; [ -d node_modules ] || npm ci --no-audit --no-fund; NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" SITE_ENV=test SITE_URL="http://127.0.0.1:3289" npm run build
     (NEXT_DIST_DIR=.next-vc BACKEND_URL="$BACKEND_URL" nohup npm start -- -p "$E2E_CUSTOMER_PORT" -H 127.0.0.1 >"$VC/out/front.log" 2>&1 &); for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$E2E_CUSTOMER_PORT/" && { echo "고객 앱 3289 켜짐"; exit 0; }; sleep 1; done; exit 1 ;;
   down) [ "$E2E_DB_CONTAINER" = shop-vc ]; drop; for p in $(lsof -nP -t -iTCP:"$E2E_CUSTOMER_PORT" -sTCP:LISTEN 2>/dev/null || true); do lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src" && kill "$p"; done; bash "$VC/src/frontend/e2e/scripts/db.sh" down; rm -f "$VC/out/admin.json" "$VC/out/"admin_*.json "$VC/out/backend.log" "$VC/src/frontend/e2e/.logs/"* ;;   # 세션 쿠키와 가짜 문자 번호가 든 로그도 지움
   version) version ;;

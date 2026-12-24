@@ -119,7 +119,7 @@ def cases(runs=()):
     a('4-pay', O, 'payment_exceptions', {}, PAYX, payx); a('4-pay-refund', O, 'payment_exceptions', dict(kind='REFUND'), f"SELECT * FROM ({PAYX}) q WHERE q.kind = '환불'", payx)
     a('4-stock', O, 'stock_search', {}, STOCK(), stock); a('4-stock-ich', O, 'stock_search', {}, STOCK(W1), stock, 'wh.ich', wh='이천 출고 센터'); a('4-stock-bsn', O, 'stock_search', {}, STOCK(W2), stock, 'wh.bsn', wh='부산 보관 센터')
     a('4-stock-style', O, 'stock_search', dict(styleNo='MW26FWCT103'), STOCK('', "AND s.STYLE_NO = 'MW26FWCT103'"), stock); a('4-stock-none', O, 'stock_search', dict(styleNo='MW99FWZZ999'), STOCK('', "AND s.STYLE_NO = 'MW99FWZZ999'"), stock)
-    a('4-stock-out', O, 'stock_search', dict(soldOut='Y'), STOCK('', 'AND t.GENERAL_ORDERABLE_QTY <= 0'), stock)
+    a('4-stock-out', O, 'stock_search', dict(soldOut='Y'), STOCK('', 'AND t.SOLD_OUT_AT IS NOT NULL'), stock)
     a('4-sales', O, 'sales_stat', {}, SALES(7, 1), sales, **{'from': day(7)}); a('4-sales-cmp', O, 'sales_stat', {'from': day(7), 'to': day(1), 'compare': 'Y'}, SALES(14, 1), sales, **{'from': day(7)})
     a('4-stall', O, 'shipment_stalls', {}, None, None)
     a('4-no-order', O, 'supply_deadlines', {}, None, denied('PERMISSION'), 'wh.ich'); a('4-no-sales', O, 'sales_stat', {}, None, denied('PERMISSION'), 'md.choi'); a('4-no-pay', O, 'payment_exceptions', {}, None, denied('PERMISSION'), 'wh.ich'); a('4-no-hold', O, 'hold_reasons', {}, None, denied('PERMISSION'), 'md.choi')
