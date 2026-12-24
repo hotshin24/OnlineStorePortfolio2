@@ -27,4 +27,10 @@ public class DeliveryPolicy {
     public int accidentNoticeAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_NOTICE_ALERT_DAYS); }
     public int accidentSupplementAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_SUPPLEMENT_ALERT_DAYS); }
     public int accidentLiabilityAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_LIABILITY_ALERT_DAYS); }
+
+    /** 배송이 끝나지 않은 박스를 택배사에 다시 묻는 간격 (분, DC-274 B) */
+    public int trackingInquiryIntervalMinutes() { return p.number(PolicyKey.DELIVERY_TRACKING_INQUIRY_INTERVAL); }
+
+    /** 이 시간 동안 새 추적 기록이 없으면 추적 멈춤 (DC-275 B) */
+    public int trackingStalledHours() { return p.number(PolicyKey.DELIVERY_TRACKING_STALLED_HOURS); }
 }

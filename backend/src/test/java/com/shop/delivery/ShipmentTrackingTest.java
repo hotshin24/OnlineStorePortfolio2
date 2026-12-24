@@ -525,4 +525,139 @@ class ShipmentTrackingTest {
         assertThat(events(w)).isEmpty();
         assertThat(refresh(w)).isEqualTo(new TrackingResult("WAYBILL_ISSUED", "SHIPPED", 0, 0, 0, false));
     }
+
+    // ---------------------------------------------------------------- 다시 묻기와 멈춤 표시 (DC-274 B, DC-275 B, DC-276 A)
+
+    @Autowired com.shop.courier.service.TrackingMonitorService monitor;
+
+    private static final Map<String, String> TOUCHED = Map.of(
+            "DLV_SHIPMENT_WAYBILL", "SHIPMENT_WAYBILL_ID,SHIPMENT_WAYBILL_STATUS_CD,SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD,MANUAL_CHECK_FLAGGED_AT,MANUAL_CHECK_RESOLVED_AT,ROW_VER,UPDATED_BY_TYPE_CD,UPDATED_BY,UPDATED_AT",
+            "DLV_PICKUP_WAYBILL", "PICKUP_WAYBILL_ID,PICKUP_WAYBILL_STATUS_CD,DELIVERED_AT,DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL,PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD,MANUAL_CHECK_FLAGGED_AT,MANUAL_CHECK_RESOLVED_AT,ROW_VER,UPDATED_BY_TYPE_CD,UPDATED_BY,UPDATED_AT",
+            "DLV_PICKUP_REQUEST", "PICKUP_REQUEST_ID,PICKUP_REQUEST_STATUS_CD,INTERNAL_PICKUP_TARGET_DT,PICKUP_MANUAL_CHECK_REASON_CD,MANUAL_CHECK_FLAGGED_AT,MANUAL_CHECK_RESOLVED_AT,ROW_VER,UPDATED_BY_TYPE_CD,UPDATED_BY,UPDATED_AT");
+
+    /** 두 작업은 모든 박스를 본다. 테스트 데이터의 행을 돌려놓는다 */
+    private void keepingTestdata(Runnable body) {
+        Map<String, List<Map<String, Object>>> saved = new HashMap<>();
+        TOUCHED.forEach((t, cols) -> saved.put(t, jdbc.queryForList("SELECT " + cols + " FROM " + t)));
+        long log = jdbc.queryForObject("SELECT COALESCE(MAX(COURIER_INTERFACE_LOG_ID), 0) FROM DLV_COURIER_INTERFACE_LOG", Long.class);
+        try {
+            body.run();
+        } finally {
+            saved.forEach((t, rows) -> rows.forEach(r -> {
+                List<String> cols = List.of(TOUCHED.get(t).split(","));
+                List<Object> v = new ArrayList<>(cols.stream().skip(1).map(r::get).toList());
+                v.add(r.get(cols.getFirst()));
+                jdbc.update("UPDATE " + t + " SET " + String.join(" = ?, ", cols.subList(1, cols.size())) + " = ? WHERE " + cols.getFirst() + " = ?", v.toArray());
+            }));
+            jdbc.update("DELETE FROM DLV_COURIER_INTERFACE_LOG WHERE COURIER_INTERFACE_LOG_ID > ?", log);
+            jdbc.update("UPDATE SYS_BATCH_JOB SET LOCK_EXPIRES_AT = NULL, LOCK_OWNER_INSTANCE_NM = NULL, CURRENT_BATCH_RUN_ID = NULL, LAST_ALERTED_AT = NULL, UPDATED_BY_TYPE_CD = NULL, UPDATED_BY = NULL, UPDATED_AT = NULL WHERE JOB_CD IN ('DLV_TRACKING_POLL', 'DLV_STALL_MONITOR')");
+        }
+    }
+
+    private int asked(long waybillId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM DLV_COURIER_INTERFACE_LOG WHERE SHIPMENT_WAYBILL_ID = ? AND COURIER_API_TYPE_CD = 'TRACKING_INQUIRY'", Integer.class, waybillId);
+    }
+
+    @Test
+    @DisplayName("다시 묻기: 60분이 지난 박스만 묻고, 하나가 실패해도 나머지는 반영한다. 배송이 끝난 박스는 묻지 않는다. 바로 다시 돌면 아무것도 묻지 않는다")
+    void poll() {
+        Shipped s = shipped(3, 1, 1, 1);
+        long a = s.waybillIds().get(0), b = s.waybillIds().get(1), c = s.waybillIds().get(2);
+        event(a, DONE, dec(7, 9));
+        event(c, PICKED, dec(7, 9));
+        keepingTestdata(() -> {
+            clock.set(dec(7, 12));
+            courier.failNext((String) waybill(b).get("TRACKING_NO"));
+            BatchRunRow r = monitor.poll();
+            assertThat(r.batchRunStatusCd).as(r.errorSummaryCn).isEqualTo("PARTIALLY_FAILED");
+            assertThat(r.failureCnt).isEqualTo(1);
+            assertThat(List.of(step(a), step(b), step(c))).containsExactly("DELIVERED", "WAYBILL_ISSUED", "PICKED_UP");
+            assertThat(shipment(s.shipmentId())).containsEntry("SHIPMENT_STATUS_CD", "PARTIALLY_DELIVERED");
+            clock.set(dec(7, 12).plusMinutes(59));
+            assertThat(monitor.poll().targetCnt).isEqualTo(2);   // 묻는 박스는 없고 예외를 닫는 두 단계만
+            clock.set(dec(7, 13).plusMinutes(1));
+            assertThat(monitor.poll().batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(List.of(asked(a), asked(b), asked(c))).containsExactly(1, 2, 2);
+        });
+    }
+
+    @Test
+    @DisplayName("추적 멈춤: 쉬는 날을 빼고 72시간이 지난 배송 중 박스만, 도서산간은 하루 더. 배송이 끝난 박스는 뺀다. 다시 움직이면 저절로 닫히고, 사람이 닫은 뒤에는 그때부터 다시 센다")
+    void stalled() {
+        Shipped s = shipped(2, 1, 1), far = shipped(1, 1);
+        long a = s.waybillIds().get(0), done = s.waybillIds().get(1), island = far.waybillIds().getFirst();
+        jdbc.update("UPDATE DLV_SHIPMENT SET REMOTE_AREA_CD = 'JEJU' WHERE SHIPMENT_ID = ?", far.shipmentId());
+        for (long w : List.of(a, done, island)) event(w, PICKED, dec(7, 9));   // 월요일 9시
+        event(done, DONE, dec(7, 15));
+        clock.set(dec(7, 18));
+        for (long w : List.of(a, done, island)) refresh(w);
+        keepingTestdata(() -> {
+            clock.set(dec(10, 8).plusMinutes(59));   // 71시간 59분
+            monitor.stall();
+            assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
+            clock.set(dec(11, 9));   // 96시간: 도서산간의 한도(72 + 24)
+            BatchRunRow r = monitor.stall();
+            assertThat(r.batchRunStatusCd).as(r.errorSummaryCn).isEqualTo("SUCCEEDED");
+            assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED").containsEntry("MANUAL_CHECK_FLAGGED_AT", dec(11, 9)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "PICKED_UP");
+            assertThat(waybill(island)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED");
+            assertThat(waybill(done)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
+
+            event(a, MOVE, dec(11, 10));
+            clock.set(dec(11, 12));
+            monitor.poll();
+            assertThat(waybill(a)).containsEntry("SHIPMENT_WAYBILL_STATUS_CD", "IN_TRANSIT").containsEntry("MANUAL_CHECK_RESOLVED_AT", dec(11, 12));
+            assertThat(waybill(island)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+            jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET MANUAL_CHECK_RESOLVED_AT = ? WHERE SHIPMENT_WAYBILL_ID = ?", dec(11, 13), island);
+            clock.set(dec(12, 9));
+            monitor.stall();
+            assertThat(waybill(island)).containsEntry("MANUAL_CHECK_RESOLVED_AT", dec(11, 13));
+        });
+    }
+
+    @Test
+    @DisplayName("쉬는 날은 세지 않는다: 도서산간이 아닌 박스가 금요일 18시에 멈추면 72시간이 지난 월요일 저녁에는 올리지 않는다")
+    void weekend() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        event(w, PICKED, dec(11, 18));   // 금요일
+        clock.set(dec(11, 20));
+        refresh(w);
+        List<Integer> closed = new ArrayList<>();
+        for (int d = 12; d <= 14; d++)
+            if ("N".equals(jdbc.queryForObject("SELECT COURIER_PICKUP_YN FROM SYS_BUSINESS_CALENDAR WHERE CALENDAR_DT = ?", String.class, LocalDate.of(2026, 12, d)))) closed.add(d);
+        assertThat(closed).isNotEmpty();
+        keepingTestdata(() -> {
+            clock.set(dec(14, 19));
+            monitor.stall();
+            assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", null);
+            clock.set(dec(14, 18).plusDays(closed.size()).plusHours(1));
+            monitor.stall();
+            assertThat(waybill(w)).containsEntry("SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD", "TRACKING_STALLED");
+        });
+    }
+
+    @Test
+    @DisplayName("회수: 목표일이 지난 접수 대기 요청을 한 번만 올리고 접수되면 닫는다. 오래 조용한 회수 박스도 올린다")
+    void pickups() {
+        keepingTestdata(() -> {
+            jdbc.update("UPDATE DLV_PICKUP_REQUEST SET PICKUP_REQUEST_STATUS_CD = 'PICKUP_READY', INTERNAL_PICKUP_TARGET_DT = '2026-12-07', PICKUP_MANUAL_CHECK_REASON_CD = NULL, MANUAL_CHECK_FLAGGED_AT = NULL, MANUAL_CHECK_RESOLVED_AT = NULL WHERE PICKUP_REQUEST_ID = 2");
+            jdbc.update("UPDATE DLV_PICKUP_WAYBILL SET PICKUP_WAYBILL_STATUS_CD = 'IN_TRANSIT', DELIVERED_AT = NULL, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL = NULL, PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = NULL, MANUAL_CHECK_FLAGGED_AT = NULL, MANUAL_CHECK_RESOLVED_AT = NULL WHERE PICKUP_WAYBILL_ID = 2");
+            String q = "SELECT CONCAT(COALESCE(PICKUP_MANUAL_CHECK_REASON_CD, '-'), ':', COALESCE(DATE_FORMAT(MANUAL_CHECK_FLAGGED_AT, '%d'), '-'), ':', IF(MANUAL_CHECK_RESOLVED_AT IS NULL, '열림', '닫힘')) FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = 2";
+            clock.set(dec(7, 9));
+            monitor.stall();
+            assertThat(jdbc.queryForObject(q, String.class)).isEqualTo("-:-:열림");   // 목표일 당일
+            assertThat(jdbc.queryForObject("SELECT PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD FROM DLV_PICKUP_WAYBILL WHERE PICKUP_WAYBILL_ID = 2", String.class)).isEqualTo("TRACKING_STALLED");
+            clock.set(dec(8, 9));
+            monitor.stall();
+            assertThat(jdbc.queryForObject(q, String.class)).isEqualTo("INTERNAL_TARGET_EXCEEDED:08:열림");
+            jdbc.update("UPDATE DLV_PICKUP_REQUEST SET PICKUP_REQUEST_STATUS_CD = 'PICKUP_BOOKED' WHERE PICKUP_REQUEST_ID = 2");
+            clock.set(dec(8, 10));
+            monitor.poll();
+            assertThat(jdbc.queryForObject(q, String.class)).isEqualTo("INTERNAL_TARGET_EXCEEDED:08:닫힘");
+            jdbc.update("UPDATE DLV_PICKUP_REQUEST SET PICKUP_REQUEST_STATUS_CD = 'PICKUP_READY' WHERE PICKUP_REQUEST_ID = 2");
+            clock.set(dec(9, 9));
+            monitor.stall();
+            assertThat(jdbc.queryForObject(q, String.class)).isEqualTo("INTERNAL_TARGET_EXCEEDED:08:닫힘");
+        });
+    }
 }

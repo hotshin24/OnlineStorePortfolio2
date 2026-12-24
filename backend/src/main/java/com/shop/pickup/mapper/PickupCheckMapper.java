@@ -11,7 +11,8 @@ public interface PickupCheckMapper {
 
     /** 규칙 이름. SQL에 없는 이름이면 빈 문장이 되어 오류가 난다 */
     List<String> RULES = List.of("PICKUP_ITEM_TOTAL", "PICKUP_STATUS_HIST", "PICKUP_LINK_HIST", "PICKUP_PII", "COURIER_CALL_STUCK",
-            "ACCIDENT_BASE_DATE", "ACCIDENT_RECEIVED_LIMIT", "COURIER_BASIS_OVERLAP", "TRACKING_EVENT_ORPHAN", "TRACKING_NO_BOTH_SIDES");
+            "ACCIDENT_BASE_DATE", "ACCIDENT_RECEIVED_LIMIT", "COURIER_BASIS_OVERLAP", "TRACKING_EVENT_ORPHAN", "TRACKING_NO_BOTH_SIDES",
+            "SHIPMENT_TRACKING_STATE", "RETURN_APPROVED_OVER_ARRIVED");
 
     List<String> check(@Param("rule") String rule, @Param("limit") int limit);
 

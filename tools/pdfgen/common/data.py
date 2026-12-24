@@ -187,7 +187,8 @@ POLICY_LATE = [('ORDER_POLICY', 'BASE_DELIVERY_FEE'), ('ORDER_POLICY', 'RETURN_D
                ('PAYMENT_POLICY', 'MONITOR_BACKLOG_MINUTES'), ('PAYMENT_POLICY', 'MONITOR_BACKLOG_COUNT'),  # 이 2개는 2026-12-13 결제 PYC-217 A
                ('PAYMENT_POLICY', 'ESCROW_REGISTRATION_RETRY_INTERVAL'),  # 2026-12-19 결제 PYC-226 A
                ('PAYMENT_POLICY', 'PAYMENT_FAILURE_IP_LIMIT'),  # 2026-12-19 구현 IM-874 A
-               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD')]  # 이 3개는 2026-12-24 배송 DC-242 A
+               ('DELIVERY_POLICY', 'ACCIDENT_NOTICE_PERIOD'), ('DELIVERY_POLICY', 'COMPENSATION_DUE_PERIOD'), ('DELIVERY_POLICY', 'COURIER_LIABILITY_PERIOD'),  # 이 3개는 2026-12-24 배송 DC-242 A
+               ('DELIVERY_POLICY', 'TRACKING_INQUIRY_INTERVAL')]  # 2026-12-25 배송 DC-274 B
 POLICY_GROUPS = [
  ('ORDER_POLICY', '주문 정책 기준값', 'Order Policy Threshold', 'ORD', [
   _p('CART_MEMBER_RETENTION', '회원 장바구니 보관 기간', 'Member Cart Retention', '90', 'DAY', ['ORD_CART'], '2-4 A, OC-123', '마지막으로 담거나 바꾼 일시부터'),
@@ -262,7 +263,8 @@ POLICY_GROUPS = [
   _p('DECLARED_VALUE_THRESHOLD', '신고 가액 기준 금액', 'Declared Value Threshold', '500000', 'KRW', ['DLV_SHIPMENT_WAYBILL'], 'DC-10 B', '넘는 박스만 신고 가액'),
   _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A'),
   _p('SHIP_DUE_APPROACHING_HOURS', '출고 기한 임박 시간', 'Ship Due Approaching Hours', '24', 'HOUR', ['DLV_SHIPMENT_REQUEST'], 'DC-25 A, CM-47 A', '출고 기한까지 이 시간 이하로 남은 미출고 출고 요청을 출고 기한 임박(예외 사유 SHIP_DUE_APPROACHING)으로 표시한다 (DC-25 A, CM-47 A)'),
-  _p('TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '', 'HOUR', ['DLV_SHIPMENT_WAYBILL'], '세부 4-10', '배송 추적은 2차', ph='2차'),
+  _p('TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '72', 'HOUR', ['DLV_SHIPMENT_WAYBILL', 'DLV_PICKUP_WAYBILL'], '세부 4-10, DC-275 B', '배송이 끝나지 않은 박스에 이 시간 동안 새 추적 기록이 없으면 추적 멈춤으로 예외 처리 목록에 올린다. 택배 집화가 없는 날(주말·공휴일)은 세지 않고, 도서산간은 추가 일수만큼 더 기다린다', ph='2차'),
+  _p('TRACKING_INQUIRY_INTERVAL', '추적 다시 묻는 간격', 'Tracking Inquiry Interval', '60', 'MINUTE', ['DLV_SHIPMENT_WAYBILL', 'DLV_PICKUP_WAYBILL'], 'DC-20 B, DC-274 B', '배송이 끝나지 않은 박스를 마지막으로 물은 뒤 이 시간이 지나면 택배사에 다시 묻는다', ph='2차'),
   _p('DISPATCH_STALLED_HOURS', '출발 대기 정체 시간', 'Dispatch Stalled Hours', '24', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A, CM-48 A', '출발 대기 상태가 이 시간을 넘은 출고를 출발 대기 정체로 목록과 홈에 표시한다 (CM-48 A, 구현 IM-800 A)'),
   _p('DISPATCH_CANCEL_STALLED_HOURS', '출발 전 취소 확인 지연 시간', 'Cancellation Stalled Hours', '4', 'HOUR', ['DLV_SHIPMENT'], 'DC-121 A, CM-48 A', '출발 전 취소 요청 뒤 이 시간 안에 확정·철회되지 않은 출고를 취소 확인 지연으로 표시한다 (CM-48 A, 구현 IM-800 A)'),
   _p('COURIER_LOG_RETENTION', '택배사 연동 로그 보관 기간', 'Courier Interface Log Retention', '12', 'MONTH', ['DLV_COURIER_INTERFACE_LOG'], 'DC-19 A'),
