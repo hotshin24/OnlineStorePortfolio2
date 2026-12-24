@@ -112,13 +112,34 @@ class RequestTraceFilterTest {
         when(ai.load()).thenReturn(new AiEngine.Load(0, 0, 0));
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
-        for (String name : List.of("system.cpu.usage", "process.cpu.usage")) io.micrometer.core.instrument.Gauge.builder(name, () -> reads.incrementAndGet() > 2 ? 0 : 0.97).register(registry);
+        for (String name : List.of("system.cpu.usage", "process.cpu.usage")) io.micrometer.core.instrument.Gauge.builder(name, () -> reads.incrementAndGet() > 4 ? 0 : 0.97).register(registry);
         io.micrometer.core.instrument.Timer.builder("http.server.requests").tag("uri", "/api/products").tag("method", "GET").register(registry).record(java.time.Duration.ZERO);
         SystemMonitor m = new SystemMonitor(registry, metrics, ai, Clock.systemDefaultZone());
         SystemMonitor.Point p = m.sample();
-        assertThat(reads.get()).isEqualTo(2);
+        assertThat(reads.get()).as("켤 때 한 번씩 버리고, 칸마다 한 번씩").isEqualTo(4);
         assertThat(p.systemCpuPct()).isEqualTo(97.0);
         assertThat(p.processCpuPct()).isEqualTo(97.0);
         assertThat(((List<java.util.Map<String, Object>>) m.view(0).get("slowest")).getFirst()).containsEntry("recentMaxMs", null);
+    }
+
+    @Test
+    @DisplayName("첫 칸에 켜는 동안의 GC가 들지 않는다. 상한을 모르는 Heap은 0MB가 아니라 null, 최근에 얻은 연결이 없으면 가장 긴 시간도 null")
+    void unknownIsNotZero() {
+        AiEngine ai = mock(AiEngine.class);
+        when(ai.load()).thenReturn(new AiEngine.Load(0, 0, 0));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        io.micrometer.core.instrument.Timer gc = io.micrometer.core.instrument.Timer.builder("jvm.gc.pause").register(registry);
+        gc.record(java.time.Duration.ofMillis(300));
+        io.micrometer.core.instrument.Gauge.builder("jvm.gc.max.data.size", () -> 1).register(registry);
+        for (String pool : List.of("old", "eden")) io.micrometer.core.instrument.Gauge.builder("jvm.memory.max", () -> -1).tag("area", "heap").tag("id", pool).register(registry);
+        io.micrometer.core.instrument.Timer.builder("hikaricp.connections.acquire").register(registry).record(java.time.Duration.ZERO);
+        SystemMonitor m = new SystemMonitor(registry, metrics, ai, Clock.systemDefaultZone());
+        assertThat(m.sample().gcCount()).isZero();
+        gc.record(java.time.Duration.ofMillis(20));
+        SystemMonitor.Point p = m.sample();
+        assertThat(p.gcCount()).isEqualTo(1);
+        assertThat(p.gcMs()).isEqualTo(20.0);
+        assertThat(m.view(0)).containsEntry("heapMaxMb", null);
+        assertThat((java.util.Map<String, Object>) m.view(0).get("db")).containsEntry("acquireMaxMs", null);
     }
 }

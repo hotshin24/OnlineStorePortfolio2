@@ -18,7 +18,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
@@ -61,15 +60,27 @@ public class SystemMonitor implements DisposableBean {
         this.metrics = metrics;
         this.ai = ai;
         this.clock = clock;
-        for (ApiArea a : ApiArea.values()) before.put(a, metrics.read(a));
-        this.sampledAt = System.nanoTime();
+        baseline();
     }
+
+    /** 첫 칸이 견줄 앞의 값. CPU는 읽은 때부터 다시 재므로 한 번 읽어 버리고, GC와 요청은 지금까지의 합을 적어 둔다. 앱이 다 켜진 뒤 한 번 더 불러 첫 칸에 켜는 동안의 것이 들지 않게 한다 */
+    private synchronized void baseline() {
+        percent("process.cpu.usage");
+        percent("system.cpu.usage");
+        for (ApiArea a : ApiArea.values()) before.put(a, metrics.read(a));
+        gcMsBefore = gcMs();
+        gcCountBefore = gcCount();
+        sampledAt = System.nanoTime();
+    }
+
+    private double gcMs() { return registry.find("jvm.gc.pause").timers().stream().mapToDouble(t -> t.totalTime(TimeUnit.MILLISECONDS)).sum(); }
+
+    private long gcCount() { return registry.find("jvm.gc.pause").timers().stream().mapToLong(Timer::count).sum(); }
 
     @EventListener(ApplicationReadyEvent.class)
     void ready() {
         sampler = Thread.ofPlatform().daemon().name("ops-sampler").start(() -> {
-            percent("process.cpu.usage");   // 첫 값은 견줄 앞의 값이 없어 버린다
-            percent("system.cpu.usage");
+            baseline();
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     Thread.sleep(EVERY);
@@ -95,9 +106,8 @@ public class SystemMonitor implements DisposableBean {
             ApiMetrics.Reading n = metrics.read(a), b = before.put(a, n);
             api.put(a, new Api(n.requests() - b.requests(), n.clientErrors() - b.clientErrors(), n.serverErrors() - b.serverErrors(), n.p50(), n.p95(), n.p99()));
         }
-        Collection<Timer> gc = registry.find("jvm.gc.pause").timers();
-        double gcMs = gc.stream().mapToDouble(t -> t.totalTime(TimeUnit.MILLISECONDS)).sum();
-        long gcCount = gc.stream().mapToLong(Timer::count).sum();
+        double gcMs = gcMs();
+        long gcCount = gcCount();
         boolean gcKnown = !registry.find("jvm.gc.max.data.size").gauges().isEmpty();   // 아직 GC가 없던 것(0)과 잴 수 없는 것(null)을 가른다
         Point p = new Point(LocalDateTime.now(clock), (now - sampledAt) / 1e9, percent("process.cpu.usage"), percent("system.cpu.usage"),
                 megabytes("jvm.memory.used"), gcKnown ? gcCount - gcCountBefore : null, gcKnown ? round(gcMs - gcMsBefore) : null, integer("jvm.threads.live"),
@@ -165,7 +175,7 @@ public class SystemMonitor implements DisposableBean {
         }).filter(m -> (long) m.get("requests") > 0).sorted(Comparator.comparingDouble((Map<String, Object> m) -> ((Number) m.get("avgMs")).doubleValue()).reversed()).limit(TOP).toList();
     }
 
-    /** 한 번만 읽는다. CPU 값은 직전에 읽은 뒤부터의 비율이라 이어서 또 읽으면 0이나 엉뚱한 값이 나온다 */
+    /** 한 번만 읽는다. CPU 값은 직전에 읽은 뒤부터의 비율이라 이어서 또 읽으면 0이나 엉뚱한 값이 나온다. 읽는 곳도 여기 하나여야 한다: 지표를 밖으로 내보내면(Prometheus) 둘이 서로의 값을 망친다 */
     private Double gauge(String name) {
         Gauge g = registry.find(name).gauge();
         double v = g == null ? Double.NaN : g.value();
@@ -184,8 +194,8 @@ public class SystemMonitor implements DisposableBean {
 
     /** Heap만. 상한을 알 수 없는 영역은 뺀다 */
     private Long megabytes(String name) {
-        Collection<Gauge> g = registry.find(name).tag("area", "heap").gauges();
-        return g.isEmpty() ? null : (long) (g.stream().mapToDouble(Gauge::value).filter(v -> v > 0).sum() / 1024 / 1024);
+        double sum = registry.find(name).tag("area", "heap").gauges().stream().mapToDouble(Gauge::value).filter(v -> v > 0).sum();
+        return sum == 0 ? null : (long) (sum / 1024 / 1024);   // 남은 것이 없으면 0MB가 아니라 모르는 것이다
     }
 
     private Double mean(String name) {
@@ -195,7 +205,8 @@ public class SystemMonitor implements DisposableBean {
 
     private Double max(String name) {
         Timer t = registry.find(name).timer();
-        return t == null || t.count() == 0 ? null : round(t.max(TimeUnit.MILLISECONDS));
+        double max = t == null ? 0 : t.max(TimeUnit.MILLISECONDS);
+        return max == 0 ? null : round(max);   // 최근 것이 없으면 0으로 돌아간다
     }
 
     private Long counter(String name) {
