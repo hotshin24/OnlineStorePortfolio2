@@ -36,6 +36,7 @@ def section(src, key):
     t = re.sub(r'^#+ ', '', lines[hit])
     t = re.sub(r'^(\d+\. )', '', t); t = re.sub(r'^' + re.escape(key) + r'[.:]? *', '', t); t = re.sub(r'\s*\(' + re.escape(key) + r'[^)]*\)', '', t)
     b = '\n'.join(body); b = re.sub(r'\*\*답:\*\*\s*', '', b); b = re.sub(r'\n---\s*\n', '\n', b)
+    if key == '회수 접수 목표일': t = '회수 접수 목표일을 누가 정할까'
     return t.strip(), re.sub(r'\n{3,}', '\n\n', b).strip()
 def main():
     o = []; idx = []; n = 0; sess = {}; seen = set(); miss = []
