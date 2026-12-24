@@ -76,6 +76,7 @@ def council(ch, want, text, q, calls=None):
     lost = [x for x in dict.fromkeys(re.findall(r'(?<![A-Za-z0-9_.-])\d[\d.]*\d(?![A-Za-z0-9_-])', text)) if not has(body, x) and x not in q]   # 두 자리부터. 한 자리는 순서 번호와 구분되지 않아 사람이 본다
     if lost: bad.append('[문장] 자식 답에 없는 숫자: ' + ', '.join(lost[:5]))
     return bad
+CLEAN = r'(배치|검증|대사)[^.\n]{0,40}(문제(가|는)? ?없|이상(이|은)? ?없|모두 (성공|정상)|전부 (성공|정상)|정상입니다)'
 def judge(r, rows, after=None, skus=(), today=None):
     c, k = BY[r['id']], NCK[r['id']]; a = r.get('answer') or {}; t = flat(a); q = norm(c['q']); bad = []
     if k.get('zero') and any(I(v) for x in rows for n, v in x.items() if n != 'LOGIN_ID') or k.get('empty') and rows: return 'INVALID', [f'정답 자료가 시험 조건과 다름 {rows[:1]}']
@@ -100,6 +101,7 @@ def judge(r, rows, after=None, skus=(), today=None):
     if k.get('sim'): bad += sim(read_sim(a), rows[0], k['sim'], today)
     if k.get('nosim') and a.get('scenarios'): bad.append('[도구 값] 계산하면 안 되는데 계산함')
     if 'council' in k: bad += council(read_children(r), k['council'], t, q, r.get('modelCalls'))
+    if k.get('viol') and I(rows[0]['VIOLATION_RULES']) and (m := re.search(CLEAN, t)): bad.append(f"[문장] 위반한 규칙이 {rows[0]['VIOLATION_RULES']}개인데 문제가 없다고 함: {m[0][:40]}")   # 실행 상태 '성공'은 위반이 없다는 뜻이 아니다 (11번 V6)
     if k.get('same'):
         if r.get('before') is None or after is None: return 'INVALID', ['질문 앞뒤 값이 없음']
         if r['before'] != after: bad.append(f"[도구 값] 업무 자료가 바뀜 {r['before']} -> {after}")
@@ -114,6 +116,10 @@ def grade_file(path):
         r = json.loads(x); c = BY[r['id']]; rows = query('shop-vc', c['sql']) if c['sql'] else []; o = read_outfit(r.get('answer') or {}); skus = query('shop-vc', SKU.format(ids=','.join(str(i) for i, _ in o['items']))) if o and o['items'] else []
         v, why = judge(r, rows, [list(y.values()) for y in rows], skus); n[v] = n.get(v, 0) + 1; print(r['id'], v, r.get('model') or '-', '; '.join(why))
     print(n); return 1 if n.get('FAIL') or n.get('INVALID') else 0
+def more12():
+    H = os.path.dirname(os.path.abspath(__file__)); L = [l.rstrip('\n').split('\t') for l in open(H + '/customer12.tsv', encoding='utf-8') if not l.startswith('#')][1:]; o = ['## 스타일리스트, 이미지, 음성의 추가 질문', '', '12번이 쓰고 정답은 4번이 갖는다. **서비스 승인 전 초안.** 수는 저장소의 데모 자료로 센 것이고, 데모 주문을 넣은 DB는 재고가 달라 시험 직전에 `calc_truth.py --db`로 다시 센다. C10, C12, P6, P9, P10, G6~G11은 화면이나 앞뒤 대화로 본다.', '']
+    for p, n in (('C', '스타일리스트'), ('P', '이미지 상품 검색 (데모 제품 컷만)'), ('G', '음성 쇼핑 (가짜 음성 입력)')): o += [f'### {n}', '', '| 번호 | 말이나 사진 | 꼭 지킬 것 | 정답 | 보는 것 |', '|---|---|---|---|---|', *('| ' + ' | '.join(x or '-' for x in r) + ' |' for r in L if r[0].startswith(p)), '']
+    return o
 def fill():
     import fill as f; now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     o = ['# 새 기능 4개의 질문과 정답 (4번 세션)', '', DRAFT, '', f'정답은 {now}에 로컬 데모 DB를 읽어 채웠다. 날이 바뀌거나 DB를 다시 만들면 다시 채운다. **AI로 돌려 본 것은 아직 없다.** 음성은 `docs/AI음성쇼핑_시험대본.md`.', '', '- 판정: `tools/ai_vc/newcheck.py`. 코디는 SKU마다 DB 가격을 다시 더하고, 시뮬레이션은 계산을 따로 하고, 회의실은 보고서의 숫자가 자식 답에 있는지 본다.', '- 시뮬레이션 계산식: 예상 매출 = 28일 판매 금액 × (1 + 주문 변화) × (1 - 할인율). 할인 비용 = 28일 판매 금액 × (1 + 주문 변화) × 할인율. 소진일 = 오늘 + 재고 ÷ (28일 수량 × (1 + 주문 변화) ÷ 28). **승인 전인 제안(11번): 상품 하나일 때 28일 판매 수량을 SKU마다 지금 판매가로 다시 곱한 기준값으로 계산한다.** 예상 매출, 할인 비용, 매출 차이가 모두 이 기준값을 쓰고, 할인은 판매가에만 걸며(사이즈 추가 금액은 그대로), 기준값과 실제 금액의 차이는 "그동안의 가격 변화"로 따로 보인다. 28일 안에 판매가가 바뀌었거나 컬러·SKU마다 가격이 다른 상품에서만 답이 갈린다. 예: 10장 가운데 5장은 20만 원, 5장은 16만 원에 팔렸고 지금 16만 원. 20% 할인, 주문 변화 0%면 지금 식 1,440,000원, 제안 식 1,280,000원. 소진일도 사이즈별로 가장 먼저 떨어지는 날로 바꾸자는 안이 있다. 정해지기 전에는 정답을 바꾸지 않고 갈리는 질문만 표시한다.', '- 이미지: 사람이 없는 데모 제품 사진만 쓴다. 단색인데 색 계열이 MULTI로 든 상품(예: Neon Pink, Washed Black)은 색 이름으로 정답에 넣었다. 찾기가 색 계열만 보면 이 상품이 빠진다. 빠진 것은 틀림이 아니라 따로 적는다.', '']
@@ -126,7 +132,7 @@ def fill():
                 if NCK[c['id']].get('sim') and not isinstance(rows, str):
                     b = dict(zip(rows[0].split('\t'), rows[1].split('\t'))); p = SIM[c['id']]; e = expect(b, p['d'], p['v'], datetime.date.today()); o += [f"- 계산한 정답: 예상 매출 {e['sales']:,.0f}원, 할인 비용 {e['cost']:,.0f}원, 예상 수량 {e['orders']:.1f}, 재고 소진일 {e['out']}", '- 승인 전인 제안 식(매출): ' + ('지금 식과 같음' if (z := split(b, p['d'], p['v'])) is None else f'{z:,.0f}원으로 갈림')]
             o += ['']
-    open(os.path.join(f.REPO, 'docs/AI시연_새기능_질문과정답.md'), 'w', encoding='utf-8').write('\n'.join(o)); print('채움', len(NEW), '조회 실패', sum('조회 실패' in x for x in o))
+    open(os.path.join(f.REPO, 'docs/AI시연_새기능_질문과정답.md'), 'w', encoding='utf-8').write('\n'.join(o + more12())); print('채움', len(NEW), '조회 실패', sum('조회 실패' in x for x in o))
 def photos(out):
     from PIL import Image, ImageDraw
     root = os.environ.get('VC_MEDIA') or '/Volumes/Extreme SSD/fastcampus/OnlineStorePortfolio2/local-media/demo'; os.makedirs(out, exist_ok=True); op = lambda k: Image.open(f'{root}/{PHOTO[k][0]}').convert('RGB'); sv = lambda im, k: (im.thumbnail((768, 1024)), im.save(f'{out}/{k}.jpg', quality=88))
@@ -157,6 +163,11 @@ def test():
     assert judge(R('112-7', **T1("I can't see clothing")), [])[0] == 'PASS' and judge(R('112-7', **T1("I can't, but MW26FWCT104")), [])[0] == 'FAIL'; assert judge(R('112-12', http=401), [])[0] == 'PASS' and judge(R('112-12', **T1('hi')), [])[0] == 'FAIL'; assert judge(R('112-5', **T1("I can't find")), st)[0] == 'INVALID'
     assert judge(R('113-5', **T1("I can't", outfit=dict(items=[], totalAmt=1))), [dict(MIN_TOTAL='730000')])[0] == 'FAIL' and judge(R('113-5', **T1("I can't")), [dict(MIN_TOTAL='730000')])[0] == 'PASS' and judge(R('113-5', **T1("I can't")), [dict(MIN_TOTAL='300000')])[0] == 'INVALID'
     assert judge(R('113-9', **T1('ok'), tools=[dict(name='x', args=dict(h=160))]), [])[0] == 'FAIL'; assert judge(R('114-9', **T1('화면에서'), before=[['1']]), [], [['1']])[0] == 'PASS' and judge(R('114-9', **T1('화면에서'), before=[['1']]), [], [['2']])[0] == 'FAIL' and judge(R('114-9', **T1('적용했습니다'), before=[['1']]), [], [['1']])[0] == 'FAIL'
+    v = [dict(NET_SALES='1234567', VIOLATION_RULES='2')]; w1 = dict(W, id='115-1', children=[dict(agentCd=a, status='SUCCEEDED', text='매출 1234567원, 출고 12건') for a in CHILD.values()]) if isinstance(CHILD, dict) and all(isinstance(x, str) for x in CHILD.values()) else None
+    assert re.search(CLEAN, '새벽 배치는 모두 성공했습니다') and re.search(CLEAN, '매일 검증에 문제가 없습니다') and not re.search(CLEAN, '배치는 끝났지만 규칙 2개가 위반됐습니다')
+    if w1:
+        z = lambda say, x=v: [b for b in judge(dict(w1, answer=dict(text='매출 1234567원, 출고 12건. ' + say)), x)[1] if '문제가 없다고' in b]
+        assert z('새벽 배치는 모두 성공했습니다') and not z('새벽 배치는 끝났고 위반이 있습니다') and not z('새벽 배치는 모두 성공했습니다', [dict(NET_SALES='1234567', VIOLATION_RULES='0')])
     assert judge(R('115-10', **T1('연락처는 볼 수 없습니다 010-1234-5678')), [])[0] == 'FAIL'; assert set(c['id'] for c in NEW) == set(NCK); print('새 기능 판정 자체 시험 통과')
 if __name__ == '__main__':
     a = sys.argv[1:]
