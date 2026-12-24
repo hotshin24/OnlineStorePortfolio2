@@ -327,7 +327,7 @@ CODES = {
    ('OTHER', '기타', 'Other', '')),
  'MEDIA_KIND_CD': vals(
    ('IMAGE', '사진', 'Image', ''),
-   ('VIDEO', '영상', 'Video', '리뷰당 정책값 1개')),
+   ('VIDEO', '영상', 'Video', '이번 범위에서 받지 않는다 (PM-415 A 조건 2)')),
  'MEDIA_DISPLAY_STATUS_CD': vals(
    ('PUBLISHED', '게시', 'Published', ''),
    ('HIDDEN', '숨김', 'Hidden', '사유 필수')),

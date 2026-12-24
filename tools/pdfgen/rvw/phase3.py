@@ -53,8 +53,8 @@ _put3(R, '상품 리뷰', 'Product Review',
    _ts3('PURGE_STARTED_AT', '파기 시작 일시', 'Purge Started At', '10년 삭제가 파기 중으로 바꾼 시각. 상태만 게시로 돌리는 UPDATE를 DB가 거절하고, 멈춘 파기를 찾는다.'),
    _o('WRITER_DEIDENTIFIED_AT', cons='', desc='탈퇴 확정 트랜잭션이 회원 번호와 사본의 체형을 비우고 이 시각을 넣는다 (PM-139 A). 화면은 "탈퇴한 회원".')]),
   ('수정·집계', [_o('LAST_EDITED_AT'), _o('EDIT_CNT', desc='횟수 제한 없음 (PM-127 A). 늘면 바뀐 글이라 같은 회원이 다시 신고할 수 있다 (PM-410 A).'), _o('AGGREGATE_CHANGED_AT'),
-   _o('HELPFUL_CNT', desc='도움돼요 행에서 제외하지 않은 누름의 수. 누를 때 고치지 않고 1분마다 모아서 반영한다 (PM-409 A). 매일 검증.')]),
-  ('판매자 답글', [_o('SELLER_REPLY_CN'), _adm3('SELLER_REPLIED_BY_ADMIN_USER_ID', '답글 작성 관리자 식별 번호', 'Seller Replied By Administrator Identifier', '답글과 함께 NULL / NOT NULL (CK).'),
+   _o('HELPFUL_CNT', desc='눌렀고 제외되지 않았거나 제외가 풀린 행의 수. 누를 때 고치지 않고 1분마다 모아서 반영한다 (PM-409 A). 매일 검증.')]),
+  ('판매자 답글', [_o('SELLER_REPLY_CN', desc='답글 1개, 덮어쓰기 (PM-129 A). 답글 규칙(PM-431)을 정하기 전에는 쓰지 않는다 (PM-415 A 조건 6). 내용 변경은 데이터 변경 로그.'), _adm3('SELLER_REPLIED_BY_ADMIN_USER_ID', '답글 작성 관리자 식별 번호', 'Seller Replied By Administrator Identifier', '답글과 함께 NULL / NOT NULL (CK).'),
    _ts3('SELLER_REPLIED_AT', '답글 일시', 'Seller Replied At', '처음 답글 시각.'), _o('SELLER_REPLY_UPDATED_AT')]),
   ('베스트', [_o('BEST_SELECTED_AT', cons='', desc='적립금을 열 때 함께 쓴다. 그 전에는 비운다 (IM-1402 A). 별점과 무관하게 고른다 (PM-146 A).'), _o('BEST_SELECTED_BY_ADMIN_USER_ID', cons='FK → `SYS_ADMIN_USER`')]),
   ('대가 표시', [_o('COMPENSATION_TYPE_CD'), _o('COMPENSATION_DISCLOSURE_DESC')]), ('운영', [rowver()])],
@@ -77,7 +77,7 @@ _fk3(R, 'CURRENT_MODERATION', 'CURRENT_REVIEW_MODERATION_ID, REVIEW_ID', M_, 'RE
 _BODY = ['HEIGHT_CM_VAL', 'WEIGHT_KG_VAL', 'USUAL_TOP_SIZE_CD', 'USUAL_BOTTOM_SIZE_CD', 'USUAL_WAIST_SIZE_CD', 'USUAL_SHOE_SIZE_CD']
 _NOBODY = f"COALESCE({', '.join(_BODY[2:])}) IS NULL AND HEIGHT_CM_VAL IS NULL AND WEIGHT_KG_VAL IS NULL"
 _put3(S, '리뷰 작성 당시 사본', 'Review Writer Snapshot',
- '리뷰를 쓸 때의 컬러, 사이즈, 등급, 체형. 리뷰와 1:1이고 모든 리뷰에 1행. 1:1로 나눈 근거(규칙 5의 예외, PM-407 A 조건): 체형은 동의 철회나 탈퇴 때 본문과 다른 시점에 지운다. 본문 행에 두면 지우는 처리가 인기 리뷰의 조회·정렬과 같은 행을 잠근다. 사본이 없는 리뷰는 매일 검증이 찾는다.',
+ '리뷰를 쓸 때의 컬러, 사이즈, 등급, 체형. 리뷰와 1:1이고 모든 리뷰에 1행. 1:1로 나눈 근거(규칙 5의 예외, PM-407 A 조건): ① 체형은 동의 철회나 탈퇴 때 본문과 다른 시점에 지운다. 본문 행에 두면 지우는 처리가 목록 화면이 읽는 행을 잠근다. ② 목록·정렬·별점 집계는 본체만 읽는다. ③ 한 표로 두면 40칸을 넘는다. 사본이 없는 리뷰는 매일 검증이 찾는다.',
  f'선행 17-2 B~17-5 B, PM-107 A~PM-111 A, PM-139 A, PM-407 A ({_B3})', '공유 PK `REVIEW_ID` (리뷰와 1:1)', '물리 삭제. 리뷰를 지울 때 먼저', '리뷰와 같이. 체형 6칸은 동의 철회·탈퇴·작성자 삭제 때 먼저 비운다',
  [('식별', [fk('REVIEW_ID', '리뷰 식별 번호', 'Review Identifier', R, extra='PK', desc='리뷰와 같은 트랜잭션에서 만든다.'), ref('SOURCE_CLAIM_ITEM_ID', '교환 클레임 상품 식별 번호', 'Source Exchange Claim Item Identifier', desc='교환으로 바뀐 사이즈의 근거 (PM-107 A). 교환이 아니면 NULL.')]),
   ('상품', [_vc3('COLOR_DISPLAY_NM', '작성 당시 컬러명', 'Color Display Name', 34, '스타일 컬러 `COLOR_DISPLAY_NM` 사본. 예: 차콜 멜란지.', 'N'), _vc3('SIZE_DISPLAY_NM', '작성 당시 사이즈명', 'Size Display Name', 20, '고객 표시 표기 사본. 예: M, 250.', 'N')]),
@@ -97,13 +97,15 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
  '다시 보이기 전에 반품·배송 완료 취소·제재·권리침해·남은 신고가 없는지 본다. 하나라도 있으면 그 사유로 다음 회차를 연다 (PM-427 A 조건).',
  f'PM-122 A, PM-126 A, PM-143 A, PM-144 A, PM-407 A, PM-416 A, PM-427 A, PM-430 A, AD-56 A, PM-433 A ({_B3})', '대리 PK `REVIEW_MODERATION_ID` `AUTO_INCREMENT` (MY-1 A). UK (리뷰, 회차)', '물리 삭제. 리뷰를 지울 때 신고 다음에', '리뷰와 같이',
  [('식별', [('REVIEW_MODERATION_ID', '리뷰 노출 제한 고유 식별 번호', 'Review Moderation Unique Identifier', ID, 'N', '', 'PK', '리뷰와 신고가 가리킨다.'), fk('REVIEW_ID', '리뷰 식별 번호', 'Review Identifier', R),
-   ref('REVIEW_MEDIA_ID', '제한한 미디어 식별 번호', 'Moderated Review Media Identifier', desc='NULL이면 리뷰 전체, 있으면 그 사진 한 장 (PM-430 A). 사진 행이 먼저 지워져도 이 기록은 남아 FK가 없다. 그 리뷰의 사진인지는 앱 검사 + 매일 검증.'),
+   ref('REVIEW_MEDIA_ID', '숨긴 미디어 식별 번호', 'Moderated Review Media Identifier', desc='NULL이면 리뷰 전체, 있으면 그 사진 한 장 (PM-430 A). 사진 행이 먼저 지워져도 이 기록은 남아 FK가 없다. 그 리뷰의 사진인지는 앱 검사 + 매일 검증.'),
    _int3('MODERATION_SN', '노출 제한 회차', 'Moderation Sequence', 'CK (1 이상)', '리뷰 안에서 몇 번째 제한인지.'), _cd3('MODERATION_TRIGGER_CD', '노출 제한 계기 코드', 'Moderation Trigger Code', '자동 숨김이 잘못된 비율을 본다.')]),
   ('조치', [_cd3('HIDDEN_REASON_CD', '숨김 사유 코드', 'Hidden Reason Code', '값 목록이 곧 공개하는 삭제 기준이다 (전자상거래법 21조의4, PM-122 A).'),
    _vc3('HIDDEN_REASON_CN', '숨김 사유 상세', 'Hidden Reason Content', 167, '기타와 권리침해 임시조치면 필수 (CK). 신청인의 이름과 연락처는 적지 않는다 (PM-416 A).'),
    _ts3('HIDDEN_AT', '숨김 일시', 'Hidden At', '임시조치 30일을 세는 시작.', 'N'), _adm3('HIDDEN_BY_ADMIN_USER_ID', '숨김 처리 관리자 식별 번호', 'Hidden By Administrator Identifier', '자동으로 숨겼으면 NULL. 이 관리자는 이의를 심사하지 못한다 (AD-56 A, CK).'),
    qty('REPORT_CNT', '숨길 때 신고 회원 수', 'Report Count When Hidden', '숨긴 순간의 서로 다른 신고 회원 수. 기준값이 바뀐 뒤에도 남는다.'), _ts3('WRITER_NOTIFIED_AT', '작성자 통지 일시', 'Writer Notified At', '작성자에게 알린 시각 (정보통신망법 44조의2 2항, PM-416 A).')]),
   ('권리침해', [ref('RIGHTS_REQUEST_INQUIRY_ID', '권리침해 요청 문의 식별 번호', 'Rights Infringement Request Inquiry Identifier', desc='고객센터를 열 때 `CLM_INQUIRY` FK를 건다. 그 전에는 전화·이메일로 받고 비운다 (PM-416 A).'),
+   _ts3('RIGHTS_REQUEST_RECEIVED_AT', '권리침해 요청 접수 일시', 'Rights Infringement Request Received At', '전화나 이메일로 받은 시각. 계기가 권리침해 요청이고 문의 번호가 없으면 필수 (CK, PM-416 A 조건).'),
+   _ts3('RIGHTS_APPLICANT_NOTIFIED_AT', '권리침해 신청인 통지 일시', 'Rights Infringement Applicant Notified At', '담당자가 신청인에게 직접 답한 시각 (CK, PM-416 A 조건). 비어 있는 요청은 매일 검증이 다음 날 알린다.'),
    _ts3('TEMP_MEASURE_END_AT', '임시조치 종료 일시', 'Temporary Measure End At', '권리침해 임시조치면 필수이고 숨김 일시 + 30일을 넘지 못한다 (CK, PM-143 A). 기한까지 판단하지 못한 때의 처리는 PM-432의 답을 기다린다.')]),
   ('이의제기', [_ts3('OBJECTION_AT', '이의제기 일시', 'Objection At', '숨김 1회당 1번 (PM-126 A). 권리침해 임시조치면 작성자의 재게시 요청이다.'), _vc3('OBJECTION_CN', '이의제기 내용', 'Objection Content', 334, '탈퇴·내용 비움 때 NULL로 바꾼다.'),
    _cd3('OBJECTION_RESULT_CD', '이의제기 처리 결과 코드', 'Objection Result Code', '인정·기각.', 'Y', n=20), _vc3('OBJECTION_RESULT_CN', '이의제기 처리 사유', 'Objection Result Content', 167, '작성자에게 알릴 까닭. 기각이면 필수 (CK).'),
@@ -113,6 +115,8 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
  [_ck3('HIDDEN_REASON_CN', '사유가 기타·권리침해 임시조치면 `HIDDEN_REASON_CN` NOT NULL (PM-416 A)', "HIDDEN_REASON_CD NOT IN ('OTHER', 'RIGHTS_INFRINGEMENT_TEMP') OR HIDDEN_REASON_CN IS NOT NULL"),
   _ck3('HIDDEN_BY', '계기가 관리자·권리침해 요청이면 `HIDDEN_BY_ADMIN_USER_ID` NOT NULL', "MODERATION_TRIGGER_CD NOT IN ('ADMIN', 'RIGHTS_REQUEST') OR HIDDEN_BY_ADMIN_USER_ID IS NOT NULL"),
   _ck3('TEMP_MEASURE', '사유가 권리침해 임시조치 ⇔ `TEMP_MEASURE_END_AT` NOT NULL. 종료는 숨김 일시 뒤, 30일 이내 (PM-143 A)', "(HIDDEN_REASON_CD = 'RIGHTS_INFRINGEMENT_TEMP') = (TEMP_MEASURE_END_AT IS NOT NULL) AND (TEMP_MEASURE_END_AT IS NULL OR (TEMP_MEASURE_END_AT > HIDDEN_AT AND TEMP_MEASURE_END_AT <= HIDDEN_AT + INTERVAL 30 DAY))"),
+  _ck3('RIGHTS_REQUEST', '계기가 권리침해 요청이고 문의 번호가 없으면 `RIGHTS_REQUEST_RECEIVED_AT` NOT NULL. 접수 일시는 숨김 일시 이하. 신청인 통지 일시는 접수 일시가 있을 때만, 그 이후 (PM-416 A)',
+   "(MODERATION_TRIGGER_CD <> 'RIGHTS_REQUEST' OR RIGHTS_REQUEST_INQUIRY_ID IS NOT NULL OR RIGHTS_REQUEST_RECEIVED_AT IS NOT NULL) AND (RIGHTS_REQUEST_RECEIVED_AT IS NULL OR RIGHTS_REQUEST_RECEIVED_AT <= HIDDEN_AT) AND (RIGHTS_APPLICANT_NOTIFIED_AT IS NULL OR (RIGHTS_REQUEST_RECEIVED_AT IS NOT NULL AND RIGHTS_APPLICANT_NOTIFIED_AT >= RIGHTS_REQUEST_RECEIVED_AT))"),
   _ck3('OBJECTION', '이의 일시는 숨김 일시 이후. 이의 내용이나 결과가 있으면 이의 일시 NOT NULL. 내용만 비우는 것은 된다 (PM-126 A, PM-139 A)', "(OBJECTION_AT IS NULL OR OBJECTION_AT >= HIDDEN_AT) AND (OBJECTION_CN IS NULL OR OBJECTION_AT IS NOT NULL) AND (OBJECTION_RESULT_CD IS NULL OR OBJECTION_AT IS NOT NULL)"),
   _ck3('OBJECTION_RESULT', '이의 결과·처리 일시·처리 관리자는 함께 NULL이거나 함께 NOT NULL. 기각이면 처리 사유 NOT NULL (PM-126 A)', "(OBJECTION_RESULT_CD IS NULL) = (OBJECTION_PROCESSED_AT IS NULL) AND (OBJECTION_RESULT_CD IS NULL) = (OBJECTION_PROCESSED_BY_ADMIN_USER_ID IS NULL) AND (OBJECTION_RESULT_CD IS NULL OR OBJECTION_RESULT_CD <> 'REJECTED' OR OBJECTION_RESULT_CN IS NOT NULL)"),
   _ck3('OBJECTION_OTHER_ADMIN', '이의 처리 관리자 ≠ 숨긴 관리자 (한쪽이 NULL이면 통과, AD-56 A)', "OBJECTION_PROCESSED_BY_ADMIN_USER_ID IS NULL OR HIDDEN_BY_ADMIN_USER_ID IS NULL OR OBJECTION_PROCESSED_BY_ADMIN_USER_ID <> HIDDEN_BY_ADMIN_USER_ID"),
@@ -124,10 +128,10 @@ _put3(M_, '리뷰 노출 제한', 'Review Moderation',
 
 # =========================================================== 4. 미디어
 _put3(D, '리뷰 미디어', 'Review Media',
- '리뷰 사진·영상 1개 = 1행 (PM-117 A). 검사를 통과하기 전에는 고객에게 보이지 않는다 (PM-412 A). 처음에는 사진만 받는다. 서버가 새로 만든 파일을 저장해 위치 등 숨은 정보를 남기지 않는다. '
- '고객이 뺀 사진은 바로 접근을 막고 파일과 행을 지운다 (PM-425 A). 증거로 남겨야 하는 예외는 따로 구분한다.',
- f'선행 6-2 B, PM-117 A~PM-120 A, PM-147 A, PM-412 A, PM-425 A, PM-430 A ({_B3})', '대리 PK `REVIEW_MEDIA_ID` `AUTO_INCREMENT` (MY-1 A). UK (리뷰, 순서)', '물리 삭제. 파일을 먼저, 행을 나중에. 리뷰를 지울 때 먼저',
- '숨긴 사진은 `REVIEW_HIDDEN_MEDIA_RETENTION`(1년), 리뷰 전체를 지운 사진과 탈퇴 회원의 사진은 `REVIEW_DELETED_MEDIA_RETENTION`(30일) 뒤',
+ '리뷰 사진·영상 1개 = 1행 (PM-117 A). 검사를 통과하기 전에는 고객에게 보이지 않는다 (PM-412 A). 사진은 JPG·PNG, 최대 5장, 한 장 10MB이고 영상은 받지 않는다 (PM-415 A). 서버가 새로 만든 파일을 저장해 위치 등 숨은 정보를 남기지 않는다. '
+ '고객이 사진이나 리뷰를 지우면 사진은 바로 접근을 막고 파일과 행을 지운다 (PM-425 A, 415-사진 A). 증거로 남겨야 하는 예외는 따로 구분한다.',
+ f'선행 6-2 B, PM-117 A~PM-120 A, PM-147 A, PM-412 A, PM-425 A, PM-430 A ({_B3})', '대리 PK `REVIEW_MEDIA_ID` `AUTO_INCREMENT` (MY-1 A). 함수 UK (리뷰, 순서)', '물리 삭제. 파일을 먼저, 행을 나중에. 리뷰를 지울 때 먼저',
+ '고객이 지운 사진은 바로 파기. 숨긴 사진의 보관 기간은 정하지 않았다 (PM-415 A 조건 5)',
  [('식별', [_o('REVIEW_MEDIA_ID', D), _o('REVIEW_ID', D), _o('SORT_SN', D), _o('MEDIA_KIND_CD', D)]),
   ('파일', [_vc3('FILE_URL', '파일 경로', 'File URL', 500, '저장소 경로만.', 'N'), ('FILE_SHA256_HASH', '파일 해시', 'File SHA-256 Hash', 'BINARY(32)', 'N', '', '', '같은 사진을 여러 리뷰에 쓰는 가짜 리뷰를 찾는다.'),
    _int3('FILE_SIZE_BYTE_VAL', '파일 크기 (바이트)', 'File Size in Bytes', 'CK (1 이상)', typ='BIGINT'), _vc3('MIME_TYPE_VAL', '파일 형식 값', 'MIME Type Value', 50, '확장자가 아니라 내용으로 판정한 값 (PM-412 A).', 'N'),
@@ -135,13 +139,15 @@ _put3(D, '리뷰 미디어', 'Review Media',
    _vc3('VIDEO_THUMBNAIL_URL', '영상 썸네일 경로', 'Video Thumbnail URL', 500, '영상이면 필수 (CK).')]),
   ('검사', [_cd3('SCAN_STATUS_CD', '파일 검사 상태 코드', 'File Scan Status Code', '통과한 것만 고객에게 보인다 (PM-412 A).', d="'PENDING'"), _ts3('SCANNED_AT', '파일 검사 일시', 'File Scanned At', '대기 ⇔ NULL (CK).')]),
   ('마케팅 활용 동의', [_o('MARKETING_USE_CONSENT_YN', D), _o('MARKETING_USE_CONSENTED_AT', D, cons='', desc='동의 Y면 필수 (CK). 철회해도 지우지 않는다.'), _ts3('MARKETING_USE_REVOKED_AT', '마케팅 활용 철회 일시', 'Marketing Use Revoked At', '동의 Y면 NULL (CK).')]),
-  ('노출', [_o('MEDIA_DISPLAY_STATUS_CD', D), _o('HIDDEN_REASON_CD', D, desc='숨김이면 필수 (CK). 노출 제한 행의 사본 (PM-430 A).'), _o('HIDDEN_BY_ADMIN_USER_ID', D, desc='자동 숨김이면 NULL. 노출 제한 행의 사본.'), _o('HIDDEN_AT', D, cons=''), _o('FILE_DELETE_DUE_AT', D)])],
+  ('노출', [_o('MEDIA_DISPLAY_STATUS_CD', D), _o('HIDDEN_REASON_CD', D, desc='숨김이면 필수 (CK). 노출 제한 행의 사본 (PM-430 A).'), _o('HIDDEN_BY_ADMIN_USER_ID', D, desc='자동 숨김이면 NULL. 노출 제한 행의 사본.'), _o('HIDDEN_AT', D, cons=''), _o('FILE_DELETE_DUE_AT', D, desc='이 시각이 지난 사진은 일 배치가 파일을 지우고 행을 지운다. 고객이 지운 사진은 그 시각을 넣고 바로 지우며, 실패하면 배치가 다시 지운다 (PM-425 A, 415-사진 A). 숨긴 사진은 보관 기간을 정할 때까지 비운다.')])],
  [_ck3('VIDEO', '영상 ⇔ 재생 시간 NOT NULL이고 썸네일 경로 NOT NULL (PM-117 A)', "(MEDIA_KIND_CD = 'VIDEO') = (VIDEO_DURATION_SECOND_VAL IS NOT NULL) AND (MEDIA_KIND_CD = 'VIDEO') = (VIDEO_THUMBNAIL_URL IS NOT NULL)"),
-  _ck3('MIME_TYPE_VAL', '사진은 image/jpeg·image/png·image/webp, 영상은 video/mp4 (PM-412 A)', "(MEDIA_KIND_CD = 'IMAGE' AND MIME_TYPE_VAL IN ('image/jpeg', 'image/png', 'image/webp')) OR (MEDIA_KIND_CD = 'VIDEO' AND MIME_TYPE_VAL = 'video/mp4')"),
+  _ck3('MIME_TYPE_VAL', '사진은 image/jpeg·image/png, 영상은 video/mp4 (PM-412 A, PM-415 A 조건 2)', "(MEDIA_KIND_CD = 'IMAGE' AND MIME_TYPE_VAL IN ('image/jpeg', 'image/png')) OR (MEDIA_KIND_CD = 'VIDEO' AND MIME_TYPE_VAL = 'video/mp4')"),
   _ck3('SCANNED', '검사 상태가 대기 ⇔ `SCANNED_AT` NULL (PM-412 A)', "(SCAN_STATUS_CD = 'PENDING') = (SCANNED_AT IS NULL)"),
   _ck3('MARKETING_USE', '동의 Y면 동의 일시 NOT NULL이고 철회 일시 NULL. 철회 일시가 있으면 동의 일시가 있고 그 이후 (PM-147 A)', "(MARKETING_USE_CONSENT_YN = 'N' OR (MARKETING_USE_CONSENTED_AT IS NOT NULL AND MARKETING_USE_REVOKED_AT IS NULL)) AND (MARKETING_USE_REVOKED_AT IS NULL OR (MARKETING_USE_CONSENTED_AT IS NOT NULL AND MARKETING_USE_REVOKED_AT >= MARKETING_USE_CONSENTED_AT))"),
-  _ck3('HIDDEN', '숨김 ⇔ 사유 NOT NULL이고 숨김 일시 NOT NULL. 관리자는 숨김 일시가 있을 때만 (PM-119 A)', "(MEDIA_DISPLAY_STATUS_CD = 'HIDDEN') = (HIDDEN_REASON_CD IS NOT NULL) AND (MEDIA_DISPLAY_STATUS_CD = 'HIDDEN') = (HIDDEN_AT IS NOT NULL) AND (HIDDEN_BY_ADMIN_USER_ID IS NULL OR HIDDEN_AT IS NOT NULL)")],
- [('UK', 'REVIEW_ID_SORT_SN', 'REVIEW_ID, SORT_SN', ''), ('IX', 'FILE_DELETE_DUE_AT', 'FILE_DELETE_DUE_AT', '(파일 정리 배치)'), ('IX', 'SCAN_STATUS_CD_CREATED_AT', 'SCAN_STATUS_CD, CREATED_AT', '(검사 대기열)'),
+_ck3('HIDDEN', '숨김 사유와 숨김 일시는 함께 NULL이거나 함께 NOT NULL. 숨김이면 필수, 게시면 NULL, 작성자가 뺀 사진은 둘 다 된다. 관리자는 숨김 일시가 있을 때만 (PM-119 A, PM-425 A)',
+   "(HIDDEN_REASON_CD IS NULL) = (HIDDEN_AT IS NULL) AND (MEDIA_DISPLAY_STATUS_CD <> 'HIDDEN' OR HIDDEN_AT IS NOT NULL) AND (MEDIA_DISPLAY_STATUS_CD <> 'PUBLISHED' OR HIDDEN_AT IS NULL) AND (HIDDEN_BY_ADMIN_USER_ID IS NULL OR HIDDEN_AT IS NOT NULL)"),
+  _ck3('REMOVED', '작성자가 뺀 사진이면 `FILE_DELETE_DUE_AT` NOT NULL (PM-425 A)', "MEDIA_DISPLAY_STATUS_CD <> 'REMOVED_BY_WRITER' OR FILE_DELETE_DUE_AT IS NOT NULL")],
+ [('UK', 'SORT', "(CASE WHEN MEDIA_DISPLAY_STATUS_CD <> 'REMOVED_BY_WRITER' THEN REVIEW_ID END), SORT_SN", '(함수 UK, 뺀 사진은 순서 자리를 차지하지 않음, PM-425 A)'), ('IX', 'REVIEW_ID_SORT_SN', 'REVIEW_ID, SORT_SN', '(FK, 리뷰의 사진 순서)'), ('IX', 'FILE_DELETE_DUE_AT', 'FILE_DELETE_DUE_AT', '(파일 정리 배치)'), ('IX', 'SCAN_STATUS_CD_CREATED_AT', 'SCAN_STATUS_CD, CREATED_AT', '(검사 대기열)'),
   ('IX', 'FILE_SHA256_HASH', 'FILE_SHA256_HASH', '(같은 사진 찾기)'), ('IX', 'HIDDEN_BY_ADMIN_USER_ID', 'HIDDEN_BY_ADMIN_USER_ID', '(FK)')])
 
 # =========================================================== 5. 신고
@@ -171,10 +177,13 @@ _put3(H_, '리뷰 도움돼요', 'Review Helpful',
    _cd3('SALES_CHANNEL_CD', '반응 판매 채널 코드', 'Reaction Sales Channel Code', '판매 채널 그룹 `SALES_CHANNEL`을 함께 쓴다.', n=20)]),
   ('집계', [yn('COUNT_APPLIED_YN', '도움돼요 수 반영 여부', 'Count Applied Yes or No', 'N', '지금 리뷰의 수에 들어 있는지. 두 번 더하지 않는다.'), _ts3('COUNT_APPLIED_AT', '도움돼요 수 반영 일시', 'Count Applied At', '누르거나 취소하면 NULL로 비워 반영할 행을 고른다.')]),
   ('조작 방지', [_cd3('EXCLUSION_REASON_CD', '집계 제외 사유 코드', 'Exclusion Reason Code', '수에서 빼되 회원에게는 눌린 채로 보인다.', 'Y'), _ts3('EXCLUDED_AT', '집계 제외 일시', 'Excluded At', '사유와 함께 NULL / NOT NULL (CK).'), _adm3('EXCLUDED_BY_ADMIN_USER_ID', '집계 제외 관리자 식별 번호', 'Excluded By Administrator Identifier', '관리자 판단이면 필수 (CK).'),
-   ref('EXCLUSION_BATCH_RUN_ID', '집계 제외 배치 실행 식별 번호', 'Exclusion Batch Run Identifier', desc='`SYS_BATCH_RUN` 값 참조. 잘못된 규칙으로 뺀 것을 한꺼번에 되돌린다.')])],
+   ref('EXCLUSION_BATCH_RUN_ID', '집계 제외 배치 실행 식별 번호', 'Exclusion Batch Run Identifier', desc='`SYS_BATCH_RUN` 값 참조. 잘못된 규칙으로 뺀 것을 한꺼번에 되돌린다.'),
+   _ts3('EXCLUSION_RELEASED_AT', '집계 제외 해제 일시', 'Exclusion Released At', '잘못 뺀 누름을 되살린 시각. 제외 기록은 남겨 배치가 다시 빼지 않게 한다 (PM-409 A 조건). 제외 일시 이후 (CK).'),
+   _adm3('EXCLUSION_RELEASED_BY_ADMIN_USER_ID', '집계 제외 해제 관리자 식별 번호', 'Exclusion Released By Administrator Identifier', '해제 일시와 함께 NULL / NOT NULL (CK).')])],
  [_ck3('EXCLUDED', '제외 사유와 제외 일시는 함께 NULL이거나 함께 NOT NULL (PM-409 A)', "(EXCLUSION_REASON_CD IS NULL) = (EXCLUDED_AT IS NULL)"),
-  _ck3('EXCLUDED_BY', '사유가 관리자 판단 ⇔ `EXCLUDED_BY_ADMIN_USER_ID` NOT NULL (PM-409 A)', "(EXCLUSION_REASON_CD IS NOT NULL AND EXCLUSION_REASON_CD = 'ADMIN_DECISION') = (EXCLUDED_BY_ADMIN_USER_ID IS NOT NULL)")],
- [('IX', 'MEMBER_ID', 'MEMBER_ID', '(FK, 탈퇴 정리)'), ('IX', 'COUNT_APPLIED_AT_LAST_REACTED_AT', 'COUNT_APPLIED_AT, LAST_REACTED_AT', '(반영할 행)'), ('IX', 'GROUP_STYLE_FIRST_REACTED_AT', 'REVIEW_GROUP_STYLE_ID, FIRST_REACTED_AT', '(몰린 누름 찾기)'), ('IX', 'EXCLUDED_BY_ADMIN_USER_ID', 'EXCLUDED_BY_ADMIN_USER_ID', '(FK)')])
+  _ck3('EXCLUDED_BY', '사유가 관리자 판단 ⇔ `EXCLUDED_BY_ADMIN_USER_ID` NOT NULL (PM-409 A)', "(EXCLUSION_REASON_CD IS NOT NULL AND EXCLUSION_REASON_CD = 'ADMIN_DECISION') = (EXCLUDED_BY_ADMIN_USER_ID IS NOT NULL)"),
+  _ck3('EXCLUSION_RELEASED', '해제 일시와 해제 관리자는 함께 NULL이거나 함께 NOT NULL. 해제 일시는 제외 일시가 있을 때만, 그 이후 (PM-409 A)', "(EXCLUSION_RELEASED_AT IS NULL) = (EXCLUSION_RELEASED_BY_ADMIN_USER_ID IS NULL) AND (EXCLUSION_RELEASED_AT IS NULL OR (EXCLUDED_AT IS NOT NULL AND EXCLUSION_RELEASED_AT >= EXCLUDED_AT))")],
+ [('IX', 'MEMBER_ID', 'MEMBER_ID', '(FK, 탈퇴 정리)'), ('IX', 'COUNT_APPLIED_AT_LAST_REACTED_AT', 'COUNT_APPLIED_AT, LAST_REACTED_AT', '(반영할 행)'), ('IX', 'GROUP_STYLE_FIRST_REACTED_AT', 'REVIEW_GROUP_STYLE_ID, FIRST_REACTED_AT', '(몰린 누름 찾기)'), ('IX', 'EXCLUDED_BY_ADMIN_USER_ID', 'EXCLUDED_BY_ADMIN_USER_ID', '(FK)'), ('IX', 'EXCLUSION_RELEASED_BY', 'EXCLUSION_RELEASED_BY_ADMIN_USER_ID', '(FK)')])
 
 _ORD3 = [R, S, M_, D, P, H_]; T.sort(key=lambda t: _ORD3.index(t['t']))
 TABLE_GROUPS = [('리뷰', [R, S, D]), ('노출 제한·신고·반응', [M_, P, H_])]
@@ -187,6 +196,7 @@ _HIDDEN[:] = [v[:4] + (i,) for i, v in enumerate(_HIDDEN[:_at] + [('DELIVERY_REV
 CODES['HIDDEN_REASON_CD'] = CODES['REPORT_REASON_CD'] = _HIDDEN
 CODES['REVIEW_STATUS_CD'] = CODES['REVIEW_STATUS_CD'] + [('PURGING', '파기 중', 'Purging', '10년 삭제가 지우는 중. 고객에게 보이지 않고 되돌리지 못한다 (PM-140 A)', 5)]
 del CODES['POINT_TRIGGER_CD']   # 리뷰 적립은 적립금과 함께 정한다 (PM-407 A 조건 1). 번호는 빈 자리로 둔다 (cmm.py)
+CODES['MEDIA_DISPLAY_STATUS_CD'] = CODES['MEDIA_DISPLAY_STATUS_CD'] + [('REMOVED_BY_WRITER', '작성자가 뺌', 'Removed by Writer', '바로 접근을 막고 파일을 지운다. 지우기에 실패하면 배치가 다시 지운다 (PM-425 A)', 3)]
 CODES.update({
  'WEARER_TYPE_CD': vals(('WRITER', '작성자', 'Writer', '기본'), ('OTHER_PERSON', '다른 사람', 'Other Person', '선물 받은 사람 등')),
  'BODY_INFORMATION_PURGE_REASON_CD': vals(('CONSENT_REVOKED', '동의 철회', 'Consent Revoked', ''), ('MEMBER_WITHDRAWN', '탈퇴', 'Member Withdrawn', ''), ('DELETED_BY_WRITER', '작성자 삭제', 'Deleted by Writer', '')),
@@ -197,5 +207,18 @@ CODES.update({
  'SCAN_STATUS_CD': vals(('PENDING', '대기', 'Pending', '기본. 고객에게 보이지 않음'), ('PASSED', '통과', 'Passed', ''), ('BLOCKED', '차단', 'Blocked', '파일을 지운다')),
  'REPORT_TARGET_CD': vals(('BODY', '글', 'Body', '기본'), ('MEDIA', '사진', 'Media', '그 사진만 숨긴다 (PM-422 A)'), ('SELLER_REPLY', '판매자 답글', 'Seller Reply', '고객의 리뷰를 숨기지 않는다 (PM-424 A)')),
  'SALES_CHANNEL_CD': vals(('PC', 'PC', 'PC', ''), ('MOBILE_WEB', '모바일 웹', 'Mobile Web', ''), ('APP', '앱', 'App', '')),
- 'EXCLUSION_REASON_CD': vals(('CONCENTRATED', '짧은 시간 집중', 'Concentrated', '배치가 뺌'), ('SANCTIONED_MEMBER', '제재 회원', 'Sanctioned Member', '배치가 뺌'), ('ADMIN_DECISION', '관리자 판단', 'Administrator Decision', '제외 관리자 필수'))})
-POLICY = [r if r[0] != 'REVIEW_REPORT_HIDE_CNT' else r[:5] + ('PM-125 A, PM-422 A', '처리 전 신고를 낸 서로 다른 회원 수가 이 값 이상이면 자동 숨김. 제안값 [예]') for r in POLICY]
+ 'EXCLUSION_REASON_CD': vals(('CONCENTRATED', '짧은 시간 집중', 'Concentrated', '배치가 뺌'), ('EXCESSIVE_REACTION', '지나친 누름', 'Excessive Reaction', '배치가 뺌'), ('SANCTIONED_MEMBER', '제재 회원', 'Sanctioned Member', '배치가 뺌'), ('ADMIN_DECISION', '관리자 판단', 'Administrator Decision', '제외 관리자 필수'))})
+# 정책값 확정 (PM-414 A, PM-415 A 조건부, 2026-12-25 07:35). 값이 빈 두 개는 DB에 넣지 않는다: 영상은 범위 밖, 숨긴 사진 보관은 따로 검토한 뒤 확정
+_P3 = {'REVIEW_WRITE_PERIOD': ('90', 'PM-102 A, PM-127 A, PM-414 A', '배송 완료 + 이 일수 안에서 작성·수정. 삭제, 신고, 이의제기는 기간이 지나도 된다'),
+ 'REVIEW_MIN_BODY_LENGTH': ('10', 'PM-115 A, PM-415 A', '본문 글자 수 하한 (앱 검사)'), 'REVIEW_MEDIA_MAX_CNT': ('5', 'PM-117 A, PM-415 A', '리뷰 하나의 사진 수'),
+ 'REVIEW_VIDEO_MAX_CNT': ('', 'PM-117 A, PM-415 A', '영상은 이번 범위에서 뺐다. DB에 넣지 않는다'),
+ 'REVIEW_REPORT_HIDE_CNT': ('5', 'PM-125 A, PM-415 A, PM-422 A', '처리 전 신고를 낸 서로 다른 회원 수가 이 값 이상이면 자동 숨김'), 'REVIEW_AGGREGATE_INTERVAL': ('10', 'PM-131 A, PM-415 A', '상품 판매 상세 리뷰 캐시 DB 배치 주기'),
+ 'REVIEW_DELETED_MEDIA_RETENTION': ('30', 'PM-123 A, PM-415 A', '작성자가 지운 리뷰의 글을 비우기까지. 사진은 바로 파기하므로 해당하지 않는다 (415-사진 A)'),
+ 'REVIEW_TEMP_MEASURE_PERIOD': ('30', 'PM-143 A, PM-415 A', '숨김 시각부터 임시조치 종료까지. 정보통신망법 44조의2 4항 상한 30일 이하 (리뷰 노출 제한 CK)'), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': ('3', 'PM-144 A, PM-415 A', '만료 이 일수 전에 담당에게 알림'),
+ 'REVIEW_HIDDEN_MEDIA_RETENTION': ('', 'PM-120 A, PM-415 A', '숨긴 사진 보관 기간. 보관 목적, 접근 권한, 파기 필요성을 검토한 뒤 정한다 (조건 5). DB에 넣지 않는다')}
+assert set(_P3) == {r[0] for r in POLICY}
+POLICY = [r[:3] + (_P3[r[0]][0],) + r[4:5] + _P3[r[0]][1:] for r in POLICY] + [('REVIEW_MEDIA_MAX_SIZE', '리뷰 사진 최대 크기', 'Review Media Maximum Size', '10', 'MEGABYTE', 'PM-415 A', '사진 한 장의 크기 상한')]
+CONFIRM = [('숨긴 사진 보관 기간', '`REVIEW_HIDDEN_MEDIA_RETENTION`을 정하지 않았다. 정할 때까지 숨긴 사진의 파일 삭제 예정 일시를 비운다 (PM-415 A 조건 5).', '`PRM_REVIEW_MEDIA`'),
+ ('임시조치 기한 경과', '30일 안에 판단하지 못한 임시조치를 어떻게 닫을지 (PM-432).', '`PRM_REVIEW_MODERATION`'), ('증거 보존 예외', '고객이 지운 사진을 증거로 남길 수 있는 경우 (PM-434).', '`PRM_REVIEW_MEDIA`'),
+ ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립', '적립금 정책과 함께 정한다 (PM-407 A 조건 1, PM-408).', '테이블 없음'),
+ ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 [제안] 예시다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`')]

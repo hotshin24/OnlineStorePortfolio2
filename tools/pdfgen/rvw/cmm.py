@@ -39,8 +39,11 @@ PRD_REUSE, PRM_REUSE = {}, {}
 SAME = {'REPORT_REASON_CD': 'HIDDEN_REASON_CD'}
 GROUP_NAME = {'SIZE_FEEDBACK_CD': 'REVIEW_SIZE_FEEDBACK', 'REVIEW_STATUS_CD': 'REVIEW_STATUS', 'HIDDEN_REASON_CD': 'REVIEW_HIDDEN_REASON', 'OBJECTION_RESULT_CD': 'REVIEW_OBJECTION_RESULT',
               'POINT_TRIGGER_CD': 'REVIEW_POINT_TRIGGER', 'COMPENSATION_TYPE_CD': 'REVIEW_COMPENSATION_TYPE', 'MEDIA_KIND_CD': 'REVIEW_MEDIA_KIND', 'MEDIA_DISPLAY_STATUS_CD': 'REVIEW_MEDIA_DISPLAY_STATUS',
-              'REPORT_RESULT_CD': 'REVIEW_REPORT_RESULT'}
-MBR_REUSE, PAY_REUSE = PRD_REUSE, PRM_REUSE
+              'REPORT_RESULT_CD': 'REVIEW_REPORT_RESULT', 'WEARER_TYPE_CD': 'REVIEW_WEARER_TYPE', 'BODY_INFORMATION_PURGE_REASON_CD': 'REVIEW_BODY_INFORMATION_PURGE_REASON',
+              'MODERATION_TRIGGER_CD': 'REVIEW_MODERATION_TRIGGER', 'MODERATION_STATUS_CD': 'REVIEW_MODERATION_STATUS', 'SCAN_STATUS_CD': 'REVIEW_MEDIA_SCAN_STATUS', 'REPORT_TARGET_CD': 'REVIEW_REPORT_TARGET',
+              'EXCLUSION_REASON_CD': 'REVIEW_HELPFUL_EXCLUSION_REASON'}
+MBR_REUSE, PAY_REUSE = {'SALES_CHANNEL_CD': 'SALES_CHANNEL'}, PRM_REUSE  # 판매 채널은 회원 그룹을 함께 쓴다 (3차 확정 2026-12-25)
+for c, gn in MBR_REUSE.items(): assert list(MBR[gn]['codes']) == [v[0] for v in CODES[c]], (c, gn)
 for c, s in SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 
 def vph(col, code): return _PP.earliest([CODE_PHASE.get((col, code), cphase(t, c[0])) for t, c in USES[col]]) if col else DPH  # 값 차수는 기능 차수 (차수-8 A)
@@ -70,15 +73,23 @@ PRM_FIRST_G, PRM_FIRST_C = 1721, 103362
 PRM_LAST_G, PRM_LAST_C = 1740, 103500
 g, c = PRM_FIRST_G, PRM_FIRST_C
 G0, C0 = g, c
-GID, CODEID = {}, {}
+# 2026-12-08에 매긴 번호는 그대로 둔다. 뺀 그룹 REVIEW_POINT_TRIGGER(1725, 103381~103382)는 빈 자리다. 2026-12-25에 더한 그룹과 값은 그 뒤 번호를 받는다
+FIXED = {'REVIEW_SIZE_FEEDBACK': (1721, 103362, ['SMALL', 'TRUE_TO_SIZE', 'LARGE']), 'REVIEW_STATUS': (1722, 103365, ['PUBLISHED', 'HIDDEN', 'DELETED_BY_WRITER', 'DELETED_BY_ADMIN']),
+ 'REVIEW_HIDDEN_REASON': (1723, 103369, ['ABUSIVE', 'PERSONAL_INFO_EXPOSED', 'ADVERTISEMENT', 'UNRELATED', 'COPYRIGHT_PORTRAIT', 'REPORT_ACCUMULATED', 'ORDER_RETURNED', 'SANCTIONED', 'RIGHTS_INFRINGEMENT_TEMP', 'OTHER']),
+ 'REVIEW_OBJECTION_RESULT': (1724, 103379, ['ACCEPTED', 'REJECTED']), 'REVIEW_COMPENSATION_TYPE': (1726, 103383, ['NONE', 'POINT', 'EXPERIENCE_GROUP', 'EMPLOYEE', 'OTHER']),
+ 'REVIEW_MEDIA_KIND': (1727, 103388, ['IMAGE', 'VIDEO']), 'REVIEW_MEDIA_DISPLAY_STATUS': (1728, 103390, ['PUBLISHED', 'HIDDEN']), 'REVIEW_REPORT_RESULT': (1729, 103392, ['PENDING', 'ACCEPTED', 'DISMISSED']),
+ 'REVIEW_DETAIL_RATING_ITEM': (1730, 103395, ['THICKNESS', 'STRETCH', 'SHEERNESS', 'WEIGHT_FEEL']),
+ 'REVIEW_POLICY': (1731, 103399, ['REVIEW_WRITE_PERIOD', 'REVIEW_MIN_BODY_LENGTH', 'REVIEW_MEDIA_MAX_CNT', 'REVIEW_VIDEO_MAX_CNT', 'REVIEW_REPORT_HIDE_CNT', 'REVIEW_AGGREGATE_INTERVAL', 'REVIEW_DELETED_MEDIA_RETENTION', 'REVIEW_TEMP_MEASURE_PERIOD', 'REVIEW_TEMP_MEASURE_ALERT_DAYS', 'REVIEW_HIDDEN_MEDIA_RETENTION'])}
+GID, CODEID = {k: v[0] for k, v in FIXED.items()}, {(k, x): v[1] + i for k, v in FIXED.items() for i, x in enumerate(v[2])}
+_now = {(x[0], v[0]) for x in G for v in x[7]} | {('REVIEW_POLICY', r[0]) for r in POLICY}
+assert set(CODEID) <= _now, set(CODEID) - _now
+PGID = GID['REVIEW_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
 for x in G:
-    GID[x[0]] = g; g += 1
+    if x[0] not in GID: GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[1], v[0]) in LATE_VALS: continue
-        CODEID[(x[0], v[0])] = c; c += 1
-PGID = g; g += 1
+        if (x[0], v[0]) not in CODEID: CODEID[(x[0], v[0])] = c; c += 1
 for r in POLICY:
-    CODEID[('REVIEW_POLICY', r[0])] = c; c += 1
+    if ('REVIEW_POLICY', r[0]) not in CODEID: CODEID[('REVIEW_POLICY', r[0])] = c; c += 1
 assert c - 1 <= PRM_LAST_C, f'리뷰 코드 값이 블록 값 자리({PRM_LAST_C})를 넘음'
 assert g - 1 <= PRM_LAST_G, f'리뷰 그룹 블록({PRM_FIRST_G}~{PRM_LAST_G})을 넘음'
 LG, LC = g - 1, c - 1
@@ -94,6 +105,7 @@ COLMAP = {}
 for x in G:
     if x[1]: COLMAP[x[1]] = {v[0]: CODEID[(x[0], v[0])] for v in x[7]}
 for col, src in SAME.items(): COLMAP[col] = dict(COLMAP[src])
+for col, gn in MBR_REUSE.items(): COLMAP[col] = dict(MBR[gn]['codes'])
 assert set(COLMAP) == set(CODES), set(CODES) ^ set(COLMAP)
 
 def il(s):
@@ -105,7 +117,7 @@ def pn(p): return html.escape(p).replace('_', '_<wbr>')
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
-NV = LC - C0 + 1 + len(LATE_VALS)
+NV = len(CODEID)
 NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
  ('코드 그룹 이름', '새 그룹 이름은 다른 도메인과 겹치지 않게 `REVIEW_` 접두어를 붙였다(`GROUP_NAME`, 생성기가 15개 도메인 그룹 이름과 겹치지 않는지 검사).'),
