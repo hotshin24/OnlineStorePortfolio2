@@ -1,15 +1,16 @@
 #!/bin/bash
-# 장애 시험 환경 한 번에 준비 (구현 IM-1072). 사용: chaos.sh up | run <시나리오…> | start | stop | kill | save | restore | down | status
+# 장애 시험 환경 한 번에 준비 (구현 IM-1072). 보통은 round 하나로: chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>
+# round = 차례 잡기 → up → 시험 → down → 차례 놓기. 중간에 실패하거나 끊겨도 자기 것을 내리고 차례를 놓는다. 나눠서: chaos.sh up | run <시나리오…> | start | stop | kill | save | restore | down | status
 # DB는 shop-chaos(3367) 하나만 만들고 지운다. up과 run은 차례표에서 14번 차례일 때만 돈다. 저장소와 다른 세션의 컨테이너는 건드리지 않는다.
-set -euo pipefail
+set -Eeuo pipefail; trap 'echo "중단: chaos.sh ${LINENO}행, 종료 코드 $?" >&2' ERR
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"; W="${CHAOS_DATA:-$HOME/OnlineStorePortfolio2-data/s14/run}"; mkdir -p "$W"
-TURN="/Volumes/Extreme SSD/fastcampus/stability_session1/turn/owner"
+TURN_SH="${CHAOS_TURN_SH:-/Volumes/Extreme SSD/fastcampus/stability_session1/tools/turn.sh}"
 export E2E_DB_CONTAINER=shop-chaos E2E_DB_PORT=3367 E2E_BACKEND_PORT=8499 E2E_OUTPUT_DIR="$W/e2e"
 . "$ROOT/frontend/e2e/scripts/env.sh"
-export SHOP_MEDIA_ROOT="$W/media" SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt"
+export SHOP_ENVIRONMENT=test CHAOS_MODEL_URL=http://127.0.0.1:8497 CHAOS_PG_URL=http://127.0.0.1:8498 CHAOS_CP="$W/cp.txt"
 unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED SHOP_AI_MODEL_MODE
 die() { echo "$*" >&2; exit 1; }
-turn() { grep -q '^14번 ' "$TURN" 2>/dev/null || die "14번 차례가 아님: $(cat "$TURN" 2>/dev/null || echo '차례표가 비어 있음. 1번이 알린 뒤 잡는다')"; }
+turn() { local o; o="$(bash "$TURN_SH" show)"; o="${o%%$'\n'*}"; case "$o" in "14번 시작 "*) ;; *) die "14번 차례가 아님: $o" ;; esac; }
 root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" shop-chaos "$@"; }
 port() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
 # 이 스크립트가 띄운 것만: PID 파일이 있고 그 PID의 명령이 우리 것일 때
@@ -38,7 +39,16 @@ restore() {
   gunzip -c "$W/base.sql.gz" | root mysql -uroot --default-character-set=utf8mb4 shop
   sums >"$W/now.sums"; cmp -s "$W/base.sums" "$W/now.sums" || { diff "$W/base.sums" "$W/now.sums" | head -5; die "되돌린 자료가 기준과 다름"; }; echo "기준과 같게 되돌림: 표 $(wc -l <"$W/now.sums" | tr -d ' ')개"
 }
+down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py
+  for p in $(port 8499); do lsof -a -p "$p" -d cwd -Fn | grep -q "$ROOT/backend" && kill "$p"; done      # 준비 중에 Gradle이 띄운 서버. 이 작업 트리의 것만
+  docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W"; }
+round() {
+  local min="$1" what="$2"; shift 2; bash "$TURN_SH" take 14번 "$min" "$what" || exit 1      # 못 잡으면 아무것도 만들지 않고 끝낸다
+  trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'exit 130' INT TERM HUP
+  bash "$HERE/chaos.sh" up; bash "$HERE/chaos.sh" "$@"
+}
 case "${1:-}" in
+  round) shift; [ $# -ge 4 ] || die 'chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>'; round "$@" ;;
   up) turn; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 $p를 누가 쓰는 중"; done
     if docker inspect shop-chaos >/dev/null 2>&1; then die "shop-chaos가 이미 있음. 앞 시험의 것이면 chaos.sh down 뒤에 다시"; fi
     [ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"
@@ -55,7 +65,7 @@ case "${1:-}" in
   model) case "${2:-}" in normal) c='{"ttft_ms":800,"calls":1}' ;; slow) c='{"ttft_ms":30000,"sigma":0,"calls":1}' ;; silent) c='{"fault":{"hang":1}}' ;; *) die "model normal|slow|silent" ;; esac; curl -s -XPOST 127.0.0.1:8497/_config -d "$c" >/dev/null && echo "가짜 모델: $2" ;;
   start) start ;; stop) stop ;; save) save ;; restore) restore; start ;;
   kill) halt server com.shop.resilience.ChaosServer -KILL ;;
-  down) stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py; docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W" ;;
+  down) down ;;
   status) for x in server:ChaosServer proxy:db_proxy.py model:fake_model.py pg:fake_pg.py; do echo "${x%%:*}: $(mine "${x%%:*}" "${x##*:}")"; done; docker ps -a --filter name=shop-chaos --format '{{.Names}} {{.Status}}' ;;
-  *) die "사용: chaos.sh up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
+  *) die "사용: chaos.sh round <분> <할 일> <run|demo> <시나리오…> | up | run <RACE|DUPLICATE|MODEL_DOWN|MODEL_ERRORS|RESTART|PG_SILENT|DB_CUT|AI_FLOOD> | start | stop | kill | save | restore | down | status | demo <RACE|RESTART> | model <normal|slow|silent>" ;;
 esac
