@@ -172,7 +172,7 @@
 
 | 구분 | 약어 |
 |---|---|
-| 업계·기술 | `SKU` `PG` `API` `UTM` `IP` `OS` `PC` `APP` `VIP` `VAT` `FDS` `CI` `MID` `MIME` `HEX` `SHA256` `MD` `NTS` `PII` `WMS` |
+| 업계·기술 | `SKU` `PG` `API` `UTM` `IP` `OS` `PC` `APP` `VIP` `VAT` `FDS` `CI` `MID` `MIME` `HEX` `SHA256` `MD` `NTS` `PII` `WMS` `AI`(인공지능, NS-116) |
 | 단위 | `CM` `KG` `MM` |
 | 공통 | `ADMIN` `MIN` `MAX` `ABS` `HIST` `STAT` `ATTR` `REF`(값 참조) |
 

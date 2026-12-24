@@ -343,7 +343,7 @@ DB = [
 ]),
 ]
 
-DB.append(('명명 표준 (NS-1~NS-115)', [  # 2026-12-20 공통 명명 정책. 근거는 naming/build.py, 규칙은 docs/db/00_conventions.md 3장
+DB.append(('명명 표준 (NS-1~NS-116)', [  # 2026-12-20 공통 명명 정책. 근거는 naming/build.py, 규칙은 docs/db/00_conventions.md 3장
  ('분류어', '이름 끝에 붙는 값의 종류', 'Classifier Suffix',
   '컬럼 이름 맨 끝에서 값의 종류를 알리는 약어. 같은 분류어라도 업무 뜻과 정밀도가 다르면 타입이 다를 수 있다.',
   '24개다. 2026-12-20에 감사 컬럼 전용 `_BY`를 더했다 (NS-9, 그전 23개는 선행 3·회원 C-76).',
@@ -351,7 +351,7 @@ DB.append(('명명 표준 (NS-1~NS-115)', [  # 2026-12-20 공통 명명 정책. 
  ('허용 약어', '본체에 쓸 수 있는 약어 목록', 'Allowed Abbreviation',
   '테이블·컬럼 본체는 풀 영단어로 쓰고, 목록에 있는 약어만 예외로 쓴다.',
   '목록은 공통 설계 규칙 3장에 있고 새 약어는 목록에 먼저 올린다 (NS-8). 64자를 넘는 제약·인덱스 이름용 약어 사전(MY-6 A)은 컬럼 이름에 쓰지 않는다.',
-  '`SKU`, `PG`, `UTM` 허용 / `PREV`, `CALC`, `AUTH` 금지'),
+  '`SKU`, `PG`, `UTM`, `AI`(인공지능, NS-116) 허용 / `PREV`, `CALC`, `AUTH` 금지'),
  ('_NO · _SN', '번호와 순번', 'Number, Sequence Number',
   '`_NO`는 업무 번호, 전화·계좌·카드번호, 문서에 이미 붙은 번호다. `_SN`은 우리가 매기는 순번·차수·순위다.',
   '전화·계좌번호의 평문·마스킹 값도 `_NO`로 끝내고, 암호문은 `…_NUMBER_ENC`로 둔다 (NS-12, NS-15).',
@@ -1487,7 +1487,7 @@ def il(s):
 
 def main(kind, out):
     title, note, chs = DOCS[kind]
-    day = {'db': '2026-12-21'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-21 명명 NS-110~NS-115)
+    day = {'db': '2026-12-24'}.get(kind, '2026-12-16')  # 문서마다 마지막으로 고친 날 (DB 용어집은 2026-12-24 명명 NS-116)
     terms = [t for _, rows in chs for t in rows]
     names = [t[0] for t in terms]
     assert len(names) == len(set(names)), [n for n in names if names.count(n) > 1]
