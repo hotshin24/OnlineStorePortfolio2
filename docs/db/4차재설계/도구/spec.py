@@ -277,7 +277,7 @@ T('SCM_SEASON_PLAN', P, q=['WC-415'], add=[
 
 # ───────── 정산
 B = '정산'; ST = 'SCM_SETTLEMENT_'
-T(ST+'REVENUE_LEDGER', B, q=['WC-431'], chk=['배송비 키를 나눈다: 처음 인식 `DELIVERY_FEE:{주문 ID}`, 뒤에 더하거나 환불 `DELIVERY_FEE:{환불 요청 ID}:{WAIVED 또는 REFUND}`'],
+T(ST+'REVENUE_LEDGER', B, q=['WC-431'], chk=['배송비 키를 나눈다: 처음 인식, 무료배송 조건이 깨져 받은 배송비 `DELIVERY_FEE:WAIVED:{주문 ID}`, 환불 `FEE_REFUND:{원래 원장 ID}:{환불 요청 ID}`. 환불액이 0원이면 환불 요청이 없어 면제 배송비 키에는 주문 번호를 쓴다. 자세한 구분은 `보완검토_2026-12-24.md` 1장'],
   prob=['반품 때 환불에서 뺀 면제 배송비가 어느 매출인지 정하지 않았다 (주문 OC-373 B)', '배송비 키가 주문마다 하나라, 배송비를 환불하는 − 행도 넣을 수 없다'])
 T(ST+'MONTHLY_REVENUE', B, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
 T(ST+'SHIPPING_COST_ALLOCATION', B, q=['WC-427'], prob=['이름의 `SHIPPING`은 표준 단어에서 뺀 말이다 (이름 변경 후보)'], note='유지')
