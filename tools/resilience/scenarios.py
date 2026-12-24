@@ -47,11 +47,12 @@ def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 
 
 # 시각이나 만료를 앞당기는 시나리오는 두지 않는다. 그래서 결과 줄의 accelerated는 늘 False다 (13번과의 약속, 필수 칸)
+# ok: True 통과, False 기준 미달, None 판정 불가(UNDECIDED). 판정 불가도 적는다: 빼면 앞의 통과가 최신으로 보인다 (13번과 정함)
 def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
-    row = dict(block=block, result='PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
-    if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 0 if ok else 1
-    open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 0 if ok else 1
+    row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
+    if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
+    open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
 
 
 def prepare(w):
@@ -155,9 +156,10 @@ def valid_rounds(cs):
     return sum(a['usable'] and b['usable'] for a, b in zip(cs[::2], cs[1::2]))
 
 
-def recordable(ok, valid):
-    """결과 파일의 PASS는 발표에 그대로 쓰이므로 2회가 유효해야 적는다 (1번과 정함). 기준에 못 미친 결과는 1회라도 숨기지 않고 적는다"""
-    return DEMO or not ok or valid >= 2
+def judge_down(others, ratio, usable, valid):
+    """others = p95 말고 나머지 기준을 모두 지켰는가. p95는 앞뒤 정상이 비슷했던 비교로만 말한다. 2회가 유효해야 통과이고 1회면 판정 불가 (1번과 정함)"""
+    if not others or usable and ratio > 1.2: return False
+    return True if valid >= 2 else None
 
 
 def model_down(w, n=120):
@@ -174,12 +176,11 @@ def model_down(w, n=120):
                           load1=round(os.getloadavg()[0], 1), rowLockMs=lock, waits=waits(w, t0, t1), bad=checks.bad(checks.run(b, w + '/pg.db')))); raw += [dict(round=i, **o.row()) | dict(arm=name) for o in os_]; print(r[-1], flush=True)
         rounds.append(r)
     cs = [c for r in rounds for c in compare([(x['arm'], x['p95']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
-    if {c['arm'] for c in good} != {'slow30', 'silent'}: print('★무효: 앞뒤 정상값이 20% 넘게 달라 비교에 쓸 수 없음. 결과 파일에 적지 않음'); json.dump(dict(rounds=rounds, compare=cs), open(f'{w}/INVALID_MODEL_DOWN_{time.strftime("%m%d_%H%M%S")}.json', 'w'), ensure_ascii=False); return 2
-    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max(c['ratio'] for c in good), validRounds=valid_rounds(cs), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
+    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max((c['ratio'] for c in good or cs)), validRounds=valid_rounds(cs), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
              aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r))
-    ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
-    if not recordable(ok, v['validRounds']): json.dump(dict(rounds=rounds, compare=cs, values=v), open(f'{w}/INVALID_MODEL_DOWN_{time.strftime("%m%d_%H%M%S")}.json', 'w'), ensure_ascii=False); print(f"★{v['validRounds']}회만 유효. 기준은 넘겼지만 발표용 확정이 아니라 결과 파일에 적지 않음", v); return 2
-    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효', raw)
+    others = v['orderSuccessPct'] == 100 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
+    ok = judge_down(others, v['p95Ratio'], bool(good), v['validRounds'])
+    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + (', 발표용 확정 아님' if v['validRounds'] < 2 else ''), raw)
 
 
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
@@ -246,9 +247,6 @@ def judge5(worst, noise):
 def spread(xs): return round((max(xs) / min(xs) - 1) * 100, 2)
 
 
-def unclear(w, block, rounds, v): f = f'{w}/INVALID_{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, values=v), open(f, 'w'), ensure_ascii=False); print('★판정 불가: 같은 조건끼리의 흔들림이 5%를 넘어 5% 차이를 가릴 수 없음. 결과 파일에 적지 않음', v); return 2
-
-
 def metrics_cost(w, sec=40):
     """지표 코드(13번)를 넣기 전과 뒤의 커밋. 같은 DB에 두 판의 서버를 번갈아 띄워 같은 일반 업무를 돌린다. 앞뒤-뒤앞-앞뒤-뒤앞 순서. 서버는 먼저 `chaos.sh sides <앞> <뒤>`로 만든다. 약 12분"""
     buy = logins(w, 0, 8); ss = skus(20); pairs = []
@@ -264,9 +262,8 @@ def metrics_cost(w, sec=40):
         pairs.append(r)
     more = {k: [round((r['after'][k] / r['before'][k] - 1) * 100, 2) for r in pairs] for k in ('browseP95', 'orderP95')}
     v = dict(browseP95Pct=max(more['browseP95']), orderP95Pct=max(more['orderP95']), browseP95PctMedian=statistics.median(more['browseP95']), orderP95PctMedian=statistics.median(more['orderP95']), noisePct=max(spread([r['before'][k] for r in pairs]) for k in more), failed=max(x['failed'] for r in pairs for x in r.values()), brokenRules=max(len(x['bad']) for r in pairs for x in r.values()))
-    v['p95Pct'] = max(v['browseP95Pct'], v['orderP95Pct']); ok = judge5(v['p95Pct'], v['noisePct']); wrong = v['failed'] or v['brokenRules']
-    if ok is None and not wrong and not DEMO: return unclear(w, 'METRICS_COST', pairs, v)
-    return save(w, 'METRICS_COST', pairs, v, bool(ok) and not wrong, '가짜 모델', '지표 코드를 넣기 전 커밋과 뒤 커밋. ' + open(w + '/sides').read().strip(), [])
+    v['p95Pct'] = max(v['browseP95Pct'], v['orderP95Pct']); ok = judge5(v['p95Pct'], v['noisePct'])
+    return save(w, 'METRICS_COST', pairs, v, False if v['failed'] or v['brokenRules'] else ok, '가짜 모델', '지표 코드를 넣기 전 커밋과 뒤 커밋. ' + open(w + '/sides').read().strip(), [])
 
 
 def ops_burden(w, sec=40):
@@ -281,13 +278,12 @@ def ops_burden(w, sec=40):
             r[name] = dict(done=len(log), perSec=round(len(log) / took, 2), failed=sum(not g for _, g, _ in log), browseP95=p95([m for buying, g, m in log if g and not buying]), orderP95=p95([m for buying, g, m in log if g and buying]), opsCalls=len(seen), opsErrors=sum(x[1] != 200 for x in seen),
                            bad=checks.bad(checks.run(b, w + '/pg.db'))) | pool(a.must('GET', OPS + 'system?points=180')['points'], t0, t1); print(name, r[name])
         rounds.append(r)
-    more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in rounds), 2); top = lambda arm, k: max((r[arm][k] for r in rounds if r[arm][k] is not None), default=-1)
+    more = lambda arm, k: round(max((r[arm][k] / r['none'][k] - 1) * 100 for r in rounds), 2); seen_ = lambda arm, k: [r[arm][k] for r in rounds if r[arm][k] is not None]; ARMS = (('None', 'none'), ('One', 'one'), ('Many', 'many'))
     v = {f'{k}{n}': more(arm, m) for n, arm in (('One', 'one'), ('Many', 'many')) for k, m in (('browseP95Pct', 'browseP95'), ('orderP95Pct', 'orderP95'))} | {f'perSecPct{n}': round(min((r[arm]['perSec'] / r['none']['perSec'] - 1) * 100 for r in rounds), 2) for n, arm in (('One', 'one'), ('Many', 'many'))}
-    v |= {f'{k}{n}': top(arm, m) for n, arm in (('None', 'none'), ('One', 'one'), ('Many', 'many')) for k, m in (('dbActive', 'dbActiveMax'), ('dbWaiting', 'dbWaitingMax'))} | dict(failed=max(x['failed'] for r in rounds for x in r.values()), opsErrors=max(x['opsErrors'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
+    v |= {f'{k}{n}': worst_(seen_(arm, m)) for n, arm in ARMS for k, m, worst_ in (('dbActive', 'dbActiveMax', max), ('dbWaiting', 'dbWaitingMax', max), ('perSec', 'perSec', min), ('browseP95Ms', 'browseP95', max), ('orderP95Ms', 'orderP95', max)) if seen_(arm, m)} | dict(failed=max(x['failed'] for r in rounds for x in r.values()), opsErrors=max(x['opsErrors'] for r in rounds for x in r.values()), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
     v |= dict(p95Pct=max(v[k] for k in ('browseP95PctOne', 'browseP95PctMany', 'orderP95PctOne', 'orderP95PctMany')), noisePct=max(spread([r['none'][k] for r in rounds]) for k in ('browseP95', 'orderP95')))
     clear = judge5(v['p95Pct'], v['noisePct']); wrong = v['failed'] or v['opsErrors'] or v['brokenRules'] or not all(x['samples'] >= 5 for r in rounds for x in r.values())
-    if clear is None and not wrong and not DEMO: return unclear(w, 'OPS_BURDEN', rounds, v)
-    ok = bool(clear) and not wrong
+    ok = False if wrong else clear
     return save(w, 'OPS_BURDEN', rounds, v, ok, '가짜 모델', '관제 화면 0개와 견줌. 지표 코드 자체의 부담(넣기 전 커밋과의 비교)은 따로', [])
 
 
