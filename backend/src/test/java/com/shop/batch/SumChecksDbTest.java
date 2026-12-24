@@ -73,7 +73,8 @@ class SumChecksDbTest {
         for (SumChecks.Rule r : ALL) {
             Map<String, Object> whole = run(r), one = run(narrow(r));
             assertThat(whole).as(r.code() + " " + whole).containsEntry("status", DailyChecks.PASSED);
-            assertThat(one).as(r.code() + " " + one).containsEntry("status", DailyChecks.PASSED).containsEntry("rowsSeen", whole.get("rowsSeen"));
+            assertThat(one).as(r.code() + " " + one).containsEntry("status", DailyChecks.PASSED);
+            assertThat(one.get("rowsSeen")).as(r.code()).isEqualTo(whole.get("rowsSeen"));   // 나누지 않는 규칙은 둘 다 없다
         }
     }
 
