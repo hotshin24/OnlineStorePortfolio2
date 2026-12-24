@@ -72,6 +72,11 @@
          ORDER BY AI_RUN_ID DESC LIMIT #{limit}
     </select>
 
+    <!-- 이 행이 책임지는 비용. 예약 없는 자식의 호출은 부모가 맡고 그 자식은 0이다 -->
+    <sql id="cost">CASE WHEN CHILD_SN &gt; 0 AND EXPECTED_COST_AMT = 0 THEN 0 ELSE
+               (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId} OR m.AI_RUN_ID IN
+                   (SELECT x.AI_RUN_ID FROM (SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{aiRunId} AND EXPECTED_COST_AMT = 0) x)) END</sql>
+
     <sql id="view">
         SELECT r.AI_RUN_ID, r.RUN_NO, r.REQUEST_CONTENT_HASH, r.HASH_KEY_VER, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD, r.PROGRESS_STEP_CD, r.ACCEPTED_AT, r.STARTED_AT, r.ENDED_AT,
                r.QUESTION_ENC, r.ANSWER_ENC, c.CONVERSATION_NO, v.AI_AGENT_CD, v.MODEL_VENDOR_CD,
@@ -119,14 +124,37 @@
                #{aiBudgetTypeCd}, #{expectedCostAmt}, #{questionEnc}, 'AI_CONTENT', #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <!-- 부모가 도는 동안 바로 시작하는 자식. 버전, 이용자, 보관 기한은 부모와 같고 비용은 부모가 맡는다 -->
+    <insert id="insertChild" useGeneratedKeys="true" keyProperty="aiRunId">
+        INSERT INTO SYS_AI_RUN
+              (RUN_NO, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID, AI_RUN_STATUS_CD, ACCEPTED_AT, STARTED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD,
+               EXPECTED_COST_AMT, ANSWER_ENC, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{runNo}, p.AI_RUN_ID, #{childSn}, p.AI_AGENT_VERSION_ID, p.AI_USER_TYPE_CD, p.MEMBER_ID, p.ADMIN_USER_ID, 'RUNNING', #{startedAt}, #{startedAt}, #{expiresAt}, p.AI_BUDGET_TYPE_CD,
+               0, #{answerEnc}, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+          FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
+    </insert>
+
+    <!-- 새 답이 없으면 먼저 적어 둔 답(찾은 목록)을 그대로 둔다 -->
+    <update id="endChild">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = #{aiRunStatusCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt}, ANSWER_ENC = COALESCE(#{answerEnc}, ANSWER_ENC), PROGRESS_STEP_CD = NULL,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <select id="findChildAnswers" resultType="com.shop.ai.run.AiRows$Run">
+        SELECT AI_RUN_ID, CHILD_SN, AI_RUN_STATUS_CD, ANSWER_ENC FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} AND ANSWER_ENC IS NOT NULL ORDER BY CHILD_SN
+    </select>
+
     <update id="startRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'RUNNING', STARTED_AT = #{startedAt}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'
     </update>
 
     <update id="progress">
-        UPDATE SYS_AI_RUN SET PROGRESS_STEP_CD = #{progressStepCd}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
-         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING' AND CANCEL_REQUESTED_AT IS NULL
+        UPDATE SYS_AI_RUN r LEFT JOIN SYS_AI_RUN p ON p.AI_RUN_ID = r.PARENT_AI_RUN_ID
+           SET r.PROGRESS_STEP_CD = #{progressStepCd}, r.EXPIRES_AT = #{expiresAt}, r.UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, r.UPDATED_BY = #{updatedBy}, r.UPDATED_AT = #{updatedAt}
+         WHERE r.AI_RUN_ID = #{aiRunId} AND r.AI_RUN_STATUS_CD = 'RUNNING' AND r.CANCEL_REQUESTED_AT IS NULL
+           AND (p.AI_RUN_ID IS NULL OR p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL)
     </update>
 
     <update id="requestCancel">
@@ -146,14 +174,14 @@
 
     <update id="endRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = #{aiRunStatusCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt}, ANSWER_ENC = #{answerEnc}, PROGRESS_STEP_CD = NULL,
-               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+               ACTUAL_COST_AMT = <include refid="cost"/>, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING'
         <if test="aiRunStatusCd == 'SUCCEEDED' or aiRunStatusCd == 'PARTIALLY_SUCCEEDED'">AND CANCEL_REQUESTED_AT IS NULL</if>
     </update>
 
     <update id="expireRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SERVER_STOPPED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
-               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+               ACTUAL_COST_AMT = <include refid="cost"/>, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND EXPIRES_AT &lt; #{endedAt}
     </update>
 
@@ -162,7 +190,8 @@
     </select>
 
     <update id="extend">
-        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt} WHERE AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt}
+         WHERE (AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> OR PARENT_AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>) AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </update>
 
     <select id="findCancelRequested" resultType="long">
@@ -214,7 +243,7 @@
 
     <update id="revokeRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SUBJECT_REVOKED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
-               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+               ACTUAL_COST_AMT = <include refid="cost"/>, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </update>
 

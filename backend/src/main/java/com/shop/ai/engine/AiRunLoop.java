@@ -47,7 +47,7 @@ public class AiRunLoop {
     /** units = 숫자 칸 이름 → 단위. 도구 결과에 나온 칸의 것만 모델에 함께 준다 */
     public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing, AiModelClient.Options options, Map<String, Object> resultSchema, Map<String, String> units) {}
 
-    public enum End { SUCCEEDED, CANCELED, FAILED }
+    public enum End { SUCCEEDED, PARTIALLY_SUCCEEDED, CANCELED, FAILED }
 
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 

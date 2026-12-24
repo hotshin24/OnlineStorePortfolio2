@@ -78,6 +78,7 @@ public class AiCatalog {
     private final PriceTools prices;
     private final StyleTools styles;
     private final SizeTools sizes;
+    private final AdReviewChecks review;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
@@ -88,12 +89,15 @@ public class AiCatalog {
         this.prices = new PriceTools(prices, styles, codes, clock);
         this.styles = new StyleTools(styles, codes);
         this.sizes = new SizeTools(products, codes);
+        this.review = new AdReviewChecks(styles, products, prices, codes, clock);
     }
 
     public static String step(String progress, boolean forAdmin) {
         String name = TOOL_NAMES.get(progress);
         return forAdmin ? name == null ? "답을 만드는 중" : name + " 조회 중" : name == null ? "Preparing your answer" : "Checking: " + name;
     }
+
+    public AdReviewChecks review() { return review; }
 
     /** @param vendor ANTHROPIC 또는 FAKE */
     public Map<String, AiDefinition> definitions(String vendor) {
@@ -107,6 +111,7 @@ public class AiCatalog {
                 admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 40_000, 6_000, vendor),
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
+                review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
                 define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", sizes.all(), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
         return m;
@@ -118,6 +123,13 @@ public class AiCatalog {
 
     private static AiDefinition admin(String code, String name, List<String> examples, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
         return define(code, name, examples, true, "ADMIN", tools, start, drafts, input, output, vendor);
+    }
+
+    /** 부모 1 + 자식 3. 도구는 서버가 직접 돌리고 모델은 부르지 않는다. 몫은 부모와 자식이 함께 쓴다: 자식마다 한 번 묻고 한 번까지 다시 */
+    private static AiDefinition review(String code, String name, List<String> examples, List<AiTool> tools, String vendor) {
+        Caps full = new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, BigDecimal.ZERO, PRICES);
+        return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + FORMAT, tools, List.of("PRD_STYLE:READ"), LABELS, UNITS, Map.of(),
+                new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, full.fullCost(), PRICES), 3, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {

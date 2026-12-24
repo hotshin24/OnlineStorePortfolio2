@@ -106,4 +106,11 @@ public interface AiMapper {
 
     /** 공통코드 정책값의 지금 값 */
     String findPolicyValue(@org.apache.ibatis.annotations.Param("group") String group, @org.apache.ibatis.annotations.Param("code") String code);
+
+    /** 부모가 도는 중이 아니거나 취소를 눌렀으면 0행 */
+    int insertChild(Run r);
+
+    int endChild(Run r);
+
+    List<Run> findChildAnswers(@Param("parentId") long parentId);
 }

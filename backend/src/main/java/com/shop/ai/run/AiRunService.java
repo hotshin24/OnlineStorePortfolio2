@@ -3,6 +3,7 @@ package com.shop.ai.run;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
+import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.Run;
@@ -115,6 +116,7 @@ public class AiRunService {
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
+        if (def.childLimit() > 0 && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -204,7 +206,7 @@ public class AiRunService {
         r.piiRetentionBaseDt = now.toLocalDate();
         r.piiRetentionEndDt = now.toLocalDate().plusDays(policies.number(PolicyKey.AI_CONTENT_RETENTION_PERIOD));   // 본문 보관 (AI-80 A)
         mapper.insertRun(r);
-        engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question));
+        engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo());
         r.aiRunStatusCd = "ACCEPTED";
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(r, def), true);
@@ -310,6 +312,17 @@ public class AiRunService {
             m.put("missingParts", a.remove("missingParts"));
             a.put("fake", "FAKE".equals(r.modelVendorCd));
             m.put("answer", a);
+        }
+        if (def.childLimit() > 0 && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+            // 서버가 꺼져 합치지 못했어도 검사가 찾은 목록은 자식 행에 남아 있다
+            List<AiAnswer> found = mapper.findChildAnswers(r.aiRunId).stream().map(k -> AiRunStore.JSON.readValue(cipher.decryptToString(k.answerEnc), AiAnswer.class)).toList();
+            if (!found.isEmpty()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> a = AiRunStore.JSON.convertValue(AiReview.merge(found, List.of("설명 일부")), LinkedHashMap.class);
+                m.put("missingParts", a.remove("missingParts"));
+                a.put("fake", "FAKE".equals(r.modelVendorCd));
+                m.put("answer", a);
+            }
         }
         if (r.failureReasonCd != null) {
             String code = r.failureReasonCd.equals("TIMEOUT") && r.startedAt == null ? "QUEUE_TIMEOUT" : r.failureReasonCd;   // 차례가 오지 않음 (AI-95 B)

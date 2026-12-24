@@ -54,6 +54,7 @@ public class AiEngine implements DisposableBean {
     private final AiRunExecutor executor;
     private final AiRunStore store;
     private final AiRunLoop loop;
+    private final AiReview review;
     private final Map<String, AiDefinition> definitions;
     private final AiVersionService versions;
     private final PolicyValues policies;
@@ -74,6 +75,7 @@ public class AiEngine implements DisposableBean {
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
         this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
+        this.review = new AiReview(store, loop, executor, catalog.review());
         this.definitions = client == null ? Map.of() : catalog.definitions(client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE");
         this.versions = versions;
         this.policies = policies;
@@ -114,14 +116,14 @@ public class AiEngine implements DisposableBean {
     int closeExpired() throws Exception { return store.closeExpired(); }
 
     /** 접수 트랜잭션 안에서. 커밋되면 시작한다. 자리가 없으면 AiRejectedException이고 접수도 되돌려진다 */
-    void submit(long runId, AiDefinition def, AiSubject subject, String prompt) {
+    void submit(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo) {
         AtomicBoolean canceled = new AtomicBoolean();
         AiRunExecutor.Ticket[] ticket = {null};
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { mine.put(runId, new Mine(canceled, ticket[0])); }
         });
         ticket[0] = executor.submitAfterCommit(def.lane(), def.lane() == AiRunExecutor.Lane.REALTIME ? policies.duration(PolicyKey.AI_RUN_QUEUE_WAIT_LIMIT) : null,
-                () -> execute(runId, def, subject, prompt, canceled), () -> queueTimedOut(runId));
+                () -> execute(runId, def, subject, prompt, targetNo, canceled), () -> queueTimedOut(runId));
     }
 
     private void queueTimedOut(long runId) {
@@ -136,9 +138,13 @@ public class AiEngine implements DisposableBean {
         }
     }
 
-    private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, AtomicBoolean canceled) {
+    private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AtomicBoolean canceled) {
         try {
             if (!store.start(runId)) return;
+            if (def.childLimit() > 0) {
+                review.run(runId, def, (AiSubject.Admin) subject, targetNo, canceled::get);
+                return;
+            }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());
             AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, prompt, canceled::get, store.recorder(runId, def));
             allowance.close();
