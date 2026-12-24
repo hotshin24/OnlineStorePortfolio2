@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 상품평. 잠금 순서: 주문 → 주문 상품 상세 → 회원 → 리뷰 → 노출 제한·신고 (18번_상품평/02_상태_트랜잭션_잠금.md 2장) -->
+<mapper namespace="com.shop.review.mapper.ReviewMapper">
+
+    <!-- 주문과 주문 상품 상세는 공유로만 잡는다: 상품평은 둘을 고치지 않고, 반품·배송 처리가 배타로 잡으므로 그 사이에 수량이 바뀌지 않는다 -->
+    <select id="lockOrderShared" resultType="long">
+        SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} AND MEMBER_ID = #{memberId} FOR SHARE
+    </select>
+
+    <select id="lockOrderOfItemShared" resultType="long">
+        SELECT o.ORDER_ID FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+         WHERE i.ORDER_ITEM_ID = #{orderItemId}
+           FOR SHARE OF o
+    </select>
+
+    <sql id="purchaseColumns">
+        i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, i.STYLE_ID, k.STYLE_COLOR_ID,
+        COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID) AS REVIEW_GROUP_STYLE_ID,
+        d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY AS REMAINING_QTY, d.DELIVERED_AT,
+        i.COLOR_DISPLAY_NM, i.SIZE_NM, cat.SIZE_SYSTEM_CD, d.ITEM_EMPLOYEE_DISCOUNT_AMT > 0 AS EMPLOYEE_PURCHASE
+    </sql>
+
+    <sql id="purchaseFrom">
+          FROM ORD_ORDER_ITEM i
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+          JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID
+          JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
+    </sql>
+
+    <select id="lockPurchase" resultType="com.shop.review.domain.ReviewRows$Purchase">
+        SELECT <include refid="purchaseColumns"/>
+          <include refid="purchaseFrom"/>
+         WHERE i.ORDER_ID = #{orderId}
+        <choose>
+            <when test="orderItemId != null">AND i.ORDER_ITEM_ID = #{orderItemId}</when>
+            <otherwise>AND i.ORDER_ITEM_NO = #{orderItemNo}</otherwise>
+        </choose>
+           FOR SHARE OF d
+    </select>
+
+    <!-- 쓸 수 있는 것: 배송 완료이고 남은 수량이 있고 아직 쓰지 않은 것 (지운 것도 행이 남아 다시 나오지 않는다, PM-123 A) -->
+    <select id="findWritable" resultType="com.shop.review.domain.ReviewRows$Purchase">
+        SELECT <include refid="purchaseColumns"/>, o.ORDER_NO, i.STYLE_NO, i.STYLE_NM, i.PRODUCT_IMAGE_URL
+          <include refid="purchaseFrom"/>
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+         WHERE o.MEMBER_ID = #{memberId}
+           AND d.ORDER_ITEM_STATUS_CD IN ('DELIVERED', 'PURCHASE_CONFIRMED')
+           AND d.DELIVERED_AT >= #{deliveredAfter}
+           AND d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY > 0
+           AND NOT EXISTS (SELECT 1 FROM PRM_REVIEW r WHERE r.ORDER_ITEM_ID = i.ORDER_ITEM_ID)
+        <if test="beforeId != null">AND i.ORDER_ITEM_ID &lt; #{beforeId}</if>
+         ORDER BY i.ORDER_ITEM_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <select id="findWriter" resultType="com.shop.review.domain.ReviewRows$Writer">
+        SELECT m.MEMBER_STATUS_CD, m.GRADE_ID, g.GRADE_NM
+          FROM MBR_MEMBER m JOIN MBR_GRADE g ON g.GRADE_ID = m.GRADE_ID
+         WHERE m.MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="findIdByOrderItem" resultType="long">
+        SELECT REVIEW_ID FROM PRM_REVIEW WHERE ORDER_ITEM_ID = #{orderItemId}
+    </select>
+
+    <sql id="reviewColumns">
+        REVIEW_ID, ORDER_ITEM_ID, MEMBER_ID, STYLE_ID, STYLE_COLOR_ID, SKU_ID, REVIEW_GROUP_STYLE_ID, RATING_VAL, SIZE_FEEDBACK_CD, REVIEW_BODY_CN,
+        REVIEW_STATUS_CD, STATUS_CHANGED_AT, CURRENT_REVIEW_MODERATION_ID, OPEN_REPORT_CNT, CONTENT_PURGE_DUE_AT, LAST_EDITED_AT, EDIT_CNT,
+        AGGREGATE_CHANGED_AT, COMPENSATION_TYPE_CD, COMPENSATION_DISCLOSURE_DESC, ROW_VER, CREATED_AT
+    </sql>
+
+    <select id="find" resultType="com.shop.review.domain.ReviewRows$Review">
+        SELECT <include refid="reviewColumns"/> FROM PRM_REVIEW WHERE REVIEW_ID = #{reviewId}
+    </select>
+
+    <select id="lock" resultType="com.shop.review.domain.ReviewRows$Review">
+        SELECT <include refid="reviewColumns"/> FROM PRM_REVIEW WHERE REVIEW_ID = #{reviewId} FOR UPDATE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="reviewId">
+        INSERT INTO PRM_REVIEW (ORDER_ITEM_ID, MEMBER_ID, STYLE_ID, STYLE_COLOR_ID, SKU_ID, REVIEW_GROUP_STYLE_ID, RATING_VAL, SIZE_FEEDBACK_CD,
+                                REVIEW_BODY_CN, REVIEW_STATUS_CD, STATUS_CHANGED_AT, AGGREGATE_CHANGED_AT, COMPENSATION_TYPE_CD, COMPENSATION_DISCLOSURE_DESC,
+                                ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderItemId}, #{memberId}, #{styleId}, #{styleColorId}, #{skuId}, #{reviewGroupStyleId}, #{ratingVal}, #{sizeFeedbackCd},
+                #{reviewBodyCn}, #{reviewStatusCd}, #{statusChangedAt}, #{aggregateChangedAt}, #{compensationTypeCd}, #{compensationDisclosureDesc},
+                #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertSnapshot">
+        INSERT INTO PRM_REVIEW_WRITER_SNAPSHOT (REVIEW_ID, COLOR_DISPLAY_NM, SIZE_DISPLAY_NM, GRADE_ID, GRADE_NM, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reviewId}, #{colorDisplayNm}, #{sizeDisplayNm}, #{gradeId}, #{gradeNm}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateContent">
+        UPDATE PRM_REVIEW
+           SET RATING_VAL = #{ratingVal}, SIZE_FEEDBACK_CD = #{sizeFeedbackCd}, REVIEW_BODY_CN = #{reviewBodyCn},
+               STYLE_ID = #{styleId}, STYLE_COLOR_ID = #{styleColorId}, SKU_ID = #{skuId}, REVIEW_GROUP_STYLE_ID = #{reviewGroupStyleId},
+               LAST_EDITED_AT = #{lastEditedAt}, EDIT_CNT = EDIT_CNT + 1, AGGREGATE_CHANGED_AT = #{aggregateChangedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_ID = #{reviewId} AND REVIEW_STATUS_CD = 'PUBLISHED' AND ROW_VER = #{rowVer}
+    </update>
+
+    <update id="updateSnapshot">
+        UPDATE PRM_REVIEW_WRITER_SNAPSHOT
+           SET COLOR_DISPLAY_NM = #{colorDisplayNm}, SIZE_DISPLAY_NM = #{sizeDisplayNm}, GRADE_ID = #{gradeId}, GRADE_NM = #{gradeNm},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_ID = #{reviewId}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE PRM_REVIEW
+           SET REVIEW_STATUS_CD = #{reviewStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CURRENT_REVIEW_MODERATION_ID = #{currentReviewModerationId},
+               CONTENT_PURGE_DUE_AT = #{contentPurgeDueAt}, AGGREGATE_CHANGED_AT = #{aggregateChangedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_ID = #{reviewId} AND REVIEW_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
+    </update>
+
+    <!-- 신고 수만 바뀐 것은 작성자가 화면에서 고치는 것과 겹치지 않으므로 행 버전을 올리지 않는다 (올리면 신고 때마다 작성자의 저장이 409) -->
+    <update id="updateOpenReportCnt">
+        UPDATE PRM_REVIEW
+           SET OPEN_REPORT_CNT = #{openReportCnt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_ID = #{reviewId}
+    </update>
+
+    <select id="nextModerationSn" resultType="int">
+        SELECT COALESCE(MAX(MODERATION_SN), 0) + 1 FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = #{reviewId}
+    </select>
+
+    <insert id="insertModeration" useGeneratedKeys="true" keyProperty="reviewModerationId">
+        INSERT INTO PRM_REVIEW_MODERATION (REVIEW_ID, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
+                                           HIDDEN_BY_ADMIN_USER_ID, REPORT_CNT, TEMP_MEASURE_END_AT, MODERATION_STATUS_CD, ROW_VER,
+                                           CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reviewId}, #{reviewMediaId}, #{moderationSn}, #{moderationTriggerCd}, #{hiddenReasonCd}, #{hiddenReasonCn}, #{hiddenAt},
+                #{hiddenByAdminUserId}, #{reportCnt}, #{tempMeasureEndAt}, 'ACTIVE', 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findModeration" resultType="com.shop.review.domain.ReviewRows$Moderation">
+        SELECT REVIEW_MODERATION_ID, REVIEW_ID, REVIEW_MEDIA_ID, MODERATION_SN, MODERATION_TRIGGER_CD, HIDDEN_REASON_CD, HIDDEN_REASON_CN, HIDDEN_AT,
+               HIDDEN_BY_ADMIN_USER_ID, REPORT_CNT, TEMP_MEASURE_END_AT, OBJECTION_AT, OBJECTION_RESULT_CD, MODERATION_STATUS_CD, CLOSED_AT, ROW_VER
+          FROM PRM_REVIEW_MODERATION WHERE REVIEW_MODERATION_ID = #{reviewModerationId}
+    </select>
+
+    <update id="closeModeration">
+        UPDATE PRM_REVIEW_MODERATION
+           SET MODERATION_STATUS_CD = #{moderationStatusCd}, CLOSED_AT = #{closedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE REVIEW_MODERATION_ID = #{reviewModerationId} AND MODERATION_STATUS_CD = 'ACTIVE'
+    </update>
+
+    <insert id="insertReport" useGeneratedKeys="true" keyProperty="reviewReportId">
+        INSERT INTO PRM_REVIEW_REPORT (REVIEW_ID, REPORTER_MEMBER_ID, REPORTED_EDIT_CNT, REPORT_REASON_CD, REPORT_DETAIL_CN, REPORT_TARGET_CD, REVIEW_MEDIA_ID,
+                                       SALES_CHANNEL_CD, REPORT_RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reviewId}, #{reporterMemberId}, #{reportedEditCnt}, #{reportReasonCd}, #{reportDetailCn}, #{reportTargetCd}, #{reviewMediaId},
+                #{salesChannelCd}, 'PENDING', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 신고자를 세는 유일한 식. PM-428(되풀이하는 거짓 신고)과 PM-429(고친 뒤 앞 신고)의 답은 여기의 조건으로만 들어온다 -->
+    <select id="countReporters" resultType="int">
+        SELECT COUNT(DISTINCT REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT
+         WHERE REVIEW_ID = #{reviewId} AND REPORT_RESULT_CD = 'PENDING' AND REPORT_TARGET_CD = #{target}
+        <if test="reviewMediaId != null">AND REVIEW_MEDIA_ID = #{reviewMediaId}</if>
+    </select>
+
+    <select id="findMine" resultType="com.shop.review.domain.ReviewRows$Mine">
+        SELECT r.REVIEW_ID, r.ROW_VER, o.ORDER_NO, i.ORDER_ITEM_NO, i.STYLE_NO, i.STYLE_NM, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM,
+               r.RATING_VAL, r.SIZE_FEEDBACK_CD, r.REVIEW_BODY_CN, r.REVIEW_STATUS_CD, m.HIDDEN_REASON_CD,
+               m.OBJECTION_AT, m.OBJECTION_RESULT_CD, m.OBJECTION_RESULT_CN, d.DELIVERED_AT, r.CREATED_AT, r.LAST_EDITED_AT
+          FROM PRM_REVIEW r
+          JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+          JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+          LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = r.CURRENT_REVIEW_MODERATION_ID
+         WHERE r.MEMBER_ID = #{memberId} AND r.REVIEW_STATUS_CD IN ('PUBLISHED', 'HIDDEN', 'DELETED_BY_ADMIN')
+        <if test="reviewId != null">AND r.REVIEW_ID = #{reviewId}</if>
+        <if test="beforeId != null">AND r.REVIEW_ID &lt; #{beforeId}</if>
+         ORDER BY r.REVIEW_ID DESC
+         LIMIT #{limit}
+    </select>
+
+    <!-- 상품이 보이지 않으면 그 상품평도 보이지 않는다: 상품 조회와 같은 조각을 쓴다 -->
+    <select id="findVisibleStyle" resultType="com.shop.review.domain.ReviewRows$VisibleStyle">
+        SELECT s.STYLE_ID, COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID) AS REVIEW_GROUP_STYLE_ID
+          FROM PRD_STYLE s
+         WHERE s.STYLE_NO = #{styleNo} AND <include refid="com.shop.product.mapper.ProductMapper.visibleStyle"/>
+    </select>
+
+    <!-- 묶음(앞 세대 포함) 상품의 SKU 가운데 그 사이즈인 것 -->
+    <select id="findSkuIds" resultType="long">
+        SELECT k.SKU_ID
+          FROM PRD_STYLE s
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID
+          JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID
+         WHERE (s.STYLE_ID = #{groupStyleId} OR s.ORIGINAL_STYLE_ID = #{groupStyleId}) AND k.SIZE_CD = #{sizeCd}
+    </select>
+
+    <sql id="listFilter">
+        r.REVIEW_GROUP_STYLE_ID = #{groupStyleId}
+        <choose>
+            <when test="withNotice">
+           AND (r.REVIEW_STATUS_CD = 'PUBLISHED' OR (r.REVIEW_STATUS_CD = 'HIDDEN' AND m.HIDDEN_REASON_CD = 'RIGHTS_INFRINGEMENT_TEMP'))
+            </when>
+            <otherwise>AND r.REVIEW_STATUS_CD = 'PUBLISHED'</otherwise>
+        </choose>
+        <if test="styleColorId != null">AND r.STYLE_COLOR_ID = #{styleColorId}</if>
+        <if test="skuIds != null">AND r.SKU_ID IN <foreach collection="skuIds" item="k" open="(" separator="," close=")">#{k}</foreach></if>
+    </sql>
+
+    <select id="findList" resultType="com.shop.review.domain.ReviewRows$Listed">
+        SELECT r.REVIEW_ID, r.REVIEW_STATUS_CD = 'HIDDEN' AS TEMP_MEASURE, md.NICKNAME_NM, r.MEMBER_ID IS NULL AS WRITER_WITHDRAWN,
+               r.RATING_VAL, r.SIZE_FEEDBACK_CD, w.COLOR_DISPLAY_NM, w.SIZE_DISPLAY_NM, w.GRADE_NM, r.REVIEW_BODY_CN, r.LAST_EDITED_AT, r.HELPFUL_CNT,
+               r.COMPENSATION_DISCLOSURE_DESC, r.STYLE_ID != #{styleId} AS PREVIOUS_GENERATION, r.CREATED_AT
+          FROM PRM_REVIEW r
+          JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = r.MEMBER_ID
+          LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = r.CURRENT_REVIEW_MODERATION_ID
+         WHERE <include refid="listFilter"/>
+        <choose>
+            <when test="sort == 'HELPFUL'">
+                <if test="afterId != null">AND (r.HELPFUL_CNT &lt; #{afterVal} OR (r.HELPFUL_CNT = #{afterVal} AND r.REVIEW_ID &lt; #{afterId}))</if>
+         ORDER BY r.HELPFUL_CNT DESC, r.REVIEW_ID DESC
+            </when>
+            <when test="sort == 'RATING_HIGH'">
+                <if test="afterId != null">AND (r.RATING_VAL &lt; #{afterVal} OR (r.RATING_VAL = #{afterVal} AND r.REVIEW_ID &lt; #{afterId}))</if>
+         ORDER BY r.RATING_VAL DESC, r.REVIEW_ID DESC
+            </when>
+            <when test="sort == 'RATING_LOW'">
+                <if test="afterId != null">AND (r.RATING_VAL &gt; #{afterVal} OR (r.RATING_VAL = #{afterVal} AND r.REVIEW_ID &lt; #{afterId}))</if>
+         ORDER BY r.RATING_VAL, r.REVIEW_ID DESC
+            </when>
+            <otherwise>
+                <if test="afterId != null">AND (r.CREATED_AT &lt; #{afterVal} OR (r.CREATED_AT = #{afterVal} AND r.REVIEW_ID &lt; #{afterId}))</if>
+         ORDER BY r.CREATED_AT DESC, r.REVIEW_ID DESC
+            </otherwise>
+        </choose>
+         LIMIT #{limit}
+    </select>
+
+    <select id="countList" resultType="int">
+        SELECT COUNT(*)
+          FROM PRM_REVIEW r
+          LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = r.CURRENT_REVIEW_MODERATION_ID
+         WHERE <include refid="listFilter"/>
+    </select>
+
+    <select id="findSummary" resultType="com.shop.review.domain.ReviewRows$Summary">
+        SELECT REVIEW_CNT, REVIEW_AVERAGE_RATING_VAL, SIZE_FEEDBACK_SMALL_CNT, SIZE_FEEDBACK_TRUE_TO_SIZE_CNT, SIZE_FEEDBACK_LARGE_CNT, REVIEW_CACHE_UPDATED_AT
+          FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = #{styleId}
+    </select>
+
+    <!-- 신고했나는 지금 내용에 대한 것만 본다: 글이 고쳐지면 다시 신고할 수 있다 (PM-410 A) -->
+    <select id="findReactions" resultType="com.shop.review.domain.ReviewRows$Reaction">
+        SELECT r.REVIEW_ID, COALESCE(r.MEMBER_ID = #{memberId}, FALSE) AS MINE,
+               EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORTER_MEMBER_ID = #{memberId}
+                          AND p.REPORTED_EDIT_CNT = r.EDIT_CNT AND p.REPORT_TARGET_CD = 'BODY') AS REPORTED_BY_ME
+          FROM PRM_REVIEW r
+         WHERE r.REVIEW_STATUS_CD = 'PUBLISHED'
+           AND r.REVIEW_ID IN <foreach collection="reviewIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>
