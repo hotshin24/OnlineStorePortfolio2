@@ -337,6 +337,27 @@ class StockTransferTest {
     }
 
     @Test
+    @DisplayName("출고 센터에서 나가는 이동은 주문에 잡힌 재고를 가져가지 않는다 (재고 정책명세 43조 4항): 확보 그대로, 판매 가능 수량까지만 출발")
+    void fulfillmentCenterKeepsOrders() {
+        int before = jdbc.queryForObject("SELECT NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY FROM INV_STOCK WHERE STOCK_ID = ?", Integer.class, ICH_STOCK);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + ?, SOLD_OUT_AT = NULL WHERE STOCK_ID = ?", 30, ICH_STOCK);   // 이천에서 확보되게
+        Paid a = paid(2);
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_ID", ICH_STOCK);
+        assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+        int free = before + 30 - 2, alloc = allocated(ICH_STOCK);
+        TransferView t = as(() -> transfers.register(SKU, ICH, BSN, free + 2, LocalDate.of(2026, 12, 9)));
+        assertError(() -> as(() -> transfers.dispatch(t.inboundPlanId(), free + 1)), ErrorCode.STOCK_NOT_ENOUGH);
+        DispatchResult d = as(() -> transfers.dispatch(t.inboundPlanId(), free));
+        assertThat(d.moved()).isEmpty();
+        assertThat(d.transfer().committedQty()).isZero();
+        assertThat(allocated(ICH_STOCK)).isEqualTo(alloc);
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_ID", ICH_STOCK).containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED");
+        assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+        assertThat(as(() -> work.release(a.requestId())).done()).isTrue();
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
     @DisplayName("거부와 등록 취소: 중복 등록 409, 출발 수량 > 판매 가능 409, 출발 뒤 수정 409, 입고 > 출발 409, 키 없음 400, 출발 전 접수 종료 = 입고 계획 철회·정리")
     void rejections() {
         TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 30, LocalDate.of(2026, 12, 8)));
