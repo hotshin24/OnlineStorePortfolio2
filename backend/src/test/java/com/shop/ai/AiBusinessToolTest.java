@@ -131,11 +131,35 @@ class AiBusinessToolTest {
     void priceRequestScope() {
         List<AiTool> t = new PriceTools(prices, styles, codes, CLOCK).all();
         when(prices.brandsOfRequest("PCR-20261201-001")).thenReturn(List.of(1L, 2L));
+        when(prices.brandsOfRequest("PCR-20261201-999")).thenThrow(new BusinessException(ErrorCode.PRICE_REQUEST_NOT_FOUND, "없음"));
         Rows hidden = run(t, "price_request", "requestNo", "PCR-20261201-001"), missing = run(t, "price_request", "requestNo", "PCR-20261201-999");
         assertThat(hidden.rows()).isEmpty();
         assertThat(hidden.totalCnt()).isZero();
+        assertThat(List.of(missing.rows(), missing.totalCnt(), missing.summary())).as("D20").isEqualTo(List.of(hidden.rows(), hidden.totalCnt(), hidden.summary()));
         assertThat(hidden.conditions().keySet()).isEqualTo(missing.conditions().keySet());
         org.mockito.Mockito.verify(prices, org.mockito.Mockito.never()).detail(any());
+    }
+
+    @Test
+    @DisplayName("D22: 상품 200개짜리 가격 요청도 돌려줄 50줄의 상품만 읽고, 전체 개수는 200으로 알린다")
+    void bigPriceRequest() {
+        String no = "PCR-20261201-001";
+        List<Map<String, Object>> lines = IntStream.range(0, 200).mapToObj(i -> with(price(i, "SALE_PRICE", null, 80_000, "2026-12-10T00:00", null, "MARKDOWN", null, no), "styleId", 1000L + i)).toList();
+        when(prices.brandsOfRequest(no)).thenReturn(List.of(1L));
+        when(prices.detail(no)).thenReturn(row("title", "큰 요청", "rows", lines, "endChanges", List.of(row("styleNo", "MW26FWKN103", "styleId", 1L))));
+        Rows r = run(new PriceTools(prices, styles, codes, CLOCK).all(), "price_request", "requestNo", no);
+        assertThat(r.rows()).hasSize(50);
+        assertThat(r.totalCnt()).isEqualTo(201);
+        org.mockito.Mockito.verify(prices, org.mockito.Mockito.times(50)).stylePrices(anyLong());
+    }
+
+    @Test
+    @DisplayName("D21: 없거나 감춘 상품은 예외를 내는 상세 조회를 부르지 않고 0건이다")
+    void hiddenProduct() {
+        List<AiTool> t = new SizeTools(products, codes).all();
+        for (Rows r : List.of(run(t, "product_info", "styleNo", "MW26FWKN999"), run(t, "closest_size", "styleNo", "MW26FWKN999", "part", "CHEST_WIDTH", "cm", new BigDecimal("57.0"))))
+            assertThat(r.rows()).isEmpty();
+        org.mockito.Mockito.verify(products, org.mockito.Mockito.never()).detail(any(), any());
     }
 
     private static Map<String, Object> price(long id, String type, Long color, long amt, String start, String end, String reason, String applied, String requestNo) {
@@ -203,7 +227,6 @@ class AiBusinessToolTest {
         when(styles.list(anyLong(), any(), any(), any())).thenReturn(new StyleAdminService.Page(1, 20, 1, List.of(row("STYLE_NO", "MW26FWKN103", "STYLE_ID", 9L))));
         when(styles.detail(9)).thenReturn(row("style", row("STYLE_NO", "MW26FWKN103", "STYLE_NM", "Cardigan"), "content", row("SUMMARY_DESC", "Guaranteed. ".repeat(30)), "colors", List.of(),
                 "missing", List.of("제조자", "실측 M", "고시 항목")));
-        when(products.detail(any(), any())).thenThrow(new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "없음"));
         AdReviewChecks c = new AdReviewChecks(styles, products, prices, codes, CLOCK);
         List<AdReviewChecks.Check> checks = c.run(7, "MW26FWKN103");
         assertThat(checks.get(0).findings()).hasSize(30);
@@ -228,6 +251,7 @@ class AiBusinessToolTest {
         col.salePriceAmt = BigDecimal.valueOf(80_000);
         col.comparisonBasePriceAmt = BigDecimal.valueOf(120_000);
         d.colors.add(col);
+        when(products.cards(any(), any())).thenReturn(List.of(new com.shop.product.domain.ProductCard()));
         when(products.detail(any(), any())).thenReturn(d);
         var usual = with(price(2, "SALE_PRICE", null, 120_000, "2026-09-01T00:00", null, "INITIAL", "2026-09-01T00:00", null), "endedAt", time("2026-12-01T00:00"));
         var now = price(7, "SALE_PRICE", null, 80_000, "2026-12-01T00:00", null, "MARKDOWN", "2026-12-01T00:00", null);
@@ -263,6 +287,7 @@ class AiBusinessToolTest {
             c.skus.add(k);
         }
         d.colors.add(c);
+        when(products.cards(SalesChannel.PC, List.of("MW26FWKN103"))).thenReturn(List.of(new com.shop.product.domain.ProductCard()));
         when(products.detail(SalesChannel.PC, "MW26FWKN103")).thenReturn(d);
         List<AiTool> t = new SizeTools(products, codes).all();
         Rows r = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "cm", new BigDecimal("57.0"));

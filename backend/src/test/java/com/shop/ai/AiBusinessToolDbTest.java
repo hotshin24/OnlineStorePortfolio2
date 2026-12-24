@@ -167,11 +167,32 @@ class AiBusinessToolDbTest {
             assertThat(List.of(hidden.totalCnt(), hidden.summary(), hidden.conditions().keySet())).as(t).isEqualTo(List.of(none.totalCnt(), none.summary(), none.conditions().keySet()));
         }
         assertThat(call(md, "price_request", "requestNo", "PCR-20261105-002").rows()).isNotEmpty();
-        assertThat(call(otherMd, "price_request", "requestNo", "PCR-20261105-002").rows()).isEmpty();
+        Outcome others = call(otherMd, "price_request", "requestNo", "PCR-20261105-002"), missing = call(otherMd, "price_request", "requestNo", "PCR-20261105-999");
+        assertThat(others.denial()).isNull();
+        assertThat(missing.denial()).as("D20: 없는 번호도 조회 실패가 아니다").isNull();
+        assertThat(List.of(missing.rows(), missing.totalCnt(), missing.summary())).isEqualTo(List.of(others.rows(), others.totalCnt(), others.summary()));
+        assertThat(others.rows()).isEmpty();
         assertThat(call(otherMd, "styles").rows()).noneMatch(r -> r.get("styleNo").equals(COAT));
         assertThat(call(otherMd, "price_requests").rows()).noneMatch(r -> r.get("requestNo").equals("PCR-20261105-002"));
         assertThat(call(md, "styles").conditions()).containsEntry("scope", "담당 브랜드");
         assertThat(call(root, "styles").conditions()).containsEntry("scope", "전체");
+    }
+
+    @Test
+    @DisplayName("D21: 고객에게 감춘 상품에서 도구가 실패하지 않는다. 사이즈 도구는 0건, 가격 점검은 보지 않은 까닭을 준다")
+    void hiddenProduct() {
+        for (String no : List.of(COAT, "MW26FWZZ999")) {
+            if (no.equals(COAT)) jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'SUSPENDED' WHERE STYLE_NO = ?", COAT);
+            try {
+                for (Outcome o : List.of(call(root, "product_info", "styleNo", no), call(root, "closest_size", "styleNo", no, "part", "가슴단면", "cm", 60), call(root, "check_price_display", "styleNo", no))) {
+                    assertThat(o.denial()).as(no + " " + o.tool()).isNull();
+                    assertThat(o.rows()).as(no + " " + o.tool()).isEmpty();
+                }
+                if (no.equals(COAT)) assertThat(call(root, "check_price_display", "styleNo", COAT).conditions().get("note").toString()).contains("보이지 않는 상품");
+            } finally {
+                jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'ON_SALE' WHERE STYLE_NO = ?", COAT);
+            }
+        }
     }
 
     @Test

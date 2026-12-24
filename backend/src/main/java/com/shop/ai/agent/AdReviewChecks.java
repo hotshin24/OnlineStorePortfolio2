@@ -5,7 +5,6 @@ import com.shop.ai.answer.AiAnswer.Table;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
-import com.shop.common.web.BusinessException;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.PriceChangeService;
@@ -111,12 +110,7 @@ public class AdReviewChecks {
     private Check price(Map<String, Object> d) {
         String name = "할인 표시", styleNo = (String) StyleTools.map(d.get("style")).get("STYLE_NO");
         ProductDetail p = null;
-        for (SalesChannel ch : SalesChannel.values()) try {
-            p = products.detail(ch, styleNo);
-            break;
-        } catch (BusinessException e) {
-            // 이 채널에는 보이지 않음
-        }
+        for (SalesChannel ch : SalesChannel.values()) if ((p = ToolKit.visible(products, ch, styleNo)) != null) break;
         if (p == null) return new Check("check_price_display", name, List.of(), "고객에게 보이지 않는 상품이라 할인 표시를 보지 않았다.");
         LocalDateTime now = LocalDateTime.now(clock);
         List<Map<String, Object>> rows = prices.stylePrices(p.styleId), out = new ArrayList<>();

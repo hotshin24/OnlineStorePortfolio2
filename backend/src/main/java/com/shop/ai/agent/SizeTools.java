@@ -6,7 +6,6 @@ import com.shop.ai.tool.AiTool.Param;
 import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
 import com.shop.common.code.CodeRows;
-import com.shop.common.web.BusinessException;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.ProductQueryService;
@@ -38,13 +37,7 @@ public class SizeTools {
         return v == null || v.codeEnglishNm == null ? code : v.codeEnglishNm;
     }
 
-    private ProductDetail detail(String styleNo) {
-        try {
-            return products.detail(SalesChannel.PC, styleNo);
-        } catch (BusinessException e) {   // 없거나 고객에게 보이지 않는 상품
-            return null;
-        }
-    }
+    private ProductDetail detail(String styleNo) { return ToolKit.visible(products, SalesChannel.PC, styleNo); }
 
     private List<Map<String, Object>> measurements(ProductDetail d) { return Measurements.read(d.sizeMeasurementJson, p -> english("MEASUREMENT_PART", p)); }
 
