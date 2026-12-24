@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,5 +103,22 @@ class RequestTraceFilterTest {
         assertThat(p.ai().modelCalls()).isEqualTo(2);
         for (int i = 0; i < 200; i++) m.sample();
         assertThat(m.points()).hasSize(SystemMonitor.KEEP);
+    }
+
+    @Test
+    @DisplayName("CPU는 한 칸에 한 번만 읽는다 (이어서 또 읽으면 0이 나오는 값). 최근 요청이 없는 주소의 가장 긴 시간은 0이 아니라 null")
+    void cpuReadOnce() {
+        AiEngine ai = mock(AiEngine.class);
+        when(ai.load()).thenReturn(new AiEngine.Load(0, 0, 0));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        for (String name : List.of("system.cpu.usage", "process.cpu.usage")) io.micrometer.core.instrument.Gauge.builder(name, () -> reads.incrementAndGet() > 2 ? 0 : 0.97).register(registry);
+        io.micrometer.core.instrument.Timer.builder("http.server.requests").tag("uri", "/api/products").tag("method", "GET").register(registry).record(java.time.Duration.ZERO);
+        SystemMonitor m = new SystemMonitor(registry, metrics, ai, Clock.systemDefaultZone());
+        SystemMonitor.Point p = m.sample();
+        assertThat(reads.get()).isEqualTo(2);
+        assertThat(p.systemCpuPct()).isEqualTo(97.0);
+        assertThat(p.processCpuPct()).isEqualTo(97.0);
+        assertThat(((List<java.util.Map<String, Object>>) m.view(0).get("slowest")).getFirst()).containsEntry("recentMaxMs", null);
     }
 }

@@ -87,7 +87,7 @@ export function SystemOpsPage() {
                 <thead><tr><th scope="col">구역</th><th scope="col">주소 틀</th><th scope="col" className={table.num}>요청</th><th scope="col" className={table.num}>평균</th><th scope="col" className={table.num}>최근 가장 긴 것</th><th scope="col" className={table.num}>오류 (5xx)</th></tr></thead>
                 <tbody>
                   {d.slowest.length === 0 && <tr><td colSpan={6} className={table.empty}>아직 요청이 없습니다.</td></tr>}
-                  {d.slowest.map((s) => <tr key={s.method + s.uri}><td>{label(AREA, s.area)}</td><td>{s.method} {s.uri}</td><td className={table.num}>{num(s.requests)}</td><td className={table.num}>{ms(s.avgMs)}</td><td className={table.num}>{ms(s.recentMaxMs)}</td><td className={table.num}>{num(s.serverErrors)}</td></tr>)}
+                  {d.slowest.map((s) => <tr key={s.method + s.uri}><td>{label(AREA, s.area)}</td><td>{s.method} {s.uri}</td><td className={table.num}>{num(s.requests)}</td><td className={table.num}>{ms(s.avgMs)}</td><td className={table.num}>{s.recentMaxMs === null ? "최근 요청 없음" : ms(s.recentMaxMs)}</td><td className={table.num}>{num(s.serverErrors)}</td></tr>)}
                 </tbody>
               </table>
             </div>

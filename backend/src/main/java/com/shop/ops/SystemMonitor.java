@@ -68,6 +68,8 @@ public class SystemMonitor implements DisposableBean {
     @EventListener(ApplicationReadyEvent.class)
     void ready() {
         sampler = Thread.ofPlatform().daemon().name("ops-sampler").start(() -> {
+            percent("process.cpu.usage");   // 첫 값은 견줄 앞의 값이 없어 버린다
+            percent("system.cpu.usage");
             while (!Thread.currentThread().isInterrupted()) {
                 try {
                     Thread.sleep(EVERY);
@@ -157,14 +159,17 @@ public class SystemMonitor implements DisposableBean {
             m.put("requests", n);
             m.put("serverErrors", e.getValue().stream().filter(t -> "SERVER_ERROR".equals(t.getId().getTag("outcome"))).mapToLong(Timer::count).sum());
             m.put("avgMs", n == 0 ? 0 : round(e.getValue().stream().mapToDouble(t -> t.totalTime(TimeUnit.MILLISECONDS)).sum() / n));
-            m.put("recentMaxMs", round(e.getValue().stream().mapToDouble(t -> t.max(TimeUnit.MILLISECONDS)).max().orElse(0)));
+            double max = e.getValue().stream().mapToDouble(t -> t.max(TimeUnit.MILLISECONDS)).max().orElse(0);
+            m.put("recentMaxMs", max == 0 ? null : round(max));   // 시간이 지나면 0으로 돌아간다. 0ms가 아니라 최근 요청이 없는 것이다
             return m;
         }).filter(m -> (long) m.get("requests") > 0).sorted(Comparator.comparingDouble((Map<String, Object> m) -> ((Number) m.get("avgMs")).doubleValue()).reversed()).limit(TOP).toList();
     }
 
+    /** 한 번만 읽는다. CPU 값은 직전에 읽은 뒤부터의 비율이라 이어서 또 읽으면 0이나 엉뚱한 값이 나온다 */
     private Double gauge(String name) {
         Gauge g = registry.find(name).gauge();
-        return g == null || Double.isNaN(g.value()) || g.value() < 0 ? null : g.value();
+        double v = g == null ? Double.NaN : g.value();
+        return Double.isNaN(v) || v < 0 ? null : v;
     }
 
     private Integer integer(String name) {
