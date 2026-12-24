@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DB 복사본의 크기와 마지막 복원 시험 결과를 관제가 읽을 JSON 하나로: status.py <출력.json> <보관 폴더> [<보관 폴더> ...]
 파일만 읽는다. Docker와 DB를 부르지 않고 아무것도 지우지 않는다. 뜻은 docs/아키텍처고도화/저장용량_관제_과제.md 8장"""
-import json, os, sys, time
+import json, os, re, sys, time
 
 
 def iso(t): return time.strftime('%Y-%m-%dT%H:%M:%S+09:00', time.gmtime(t + 9 * 3600))
@@ -29,7 +29,7 @@ def status(*dirs):
     copies = []
     for f in fs:
         ext = next((k for k in KINDS if f.endswith(k)), None)
-        if ext: n = os.path.basename(f)[:-len(ext)]; copies.append(dict(name=n, place=os.path.basename(os.path.dirname(f)), kind=KINDS[ext], copiedAt=iso(os.path.getmtime(f)), bytes=os.path.getsize(f), checksumSaved=os.path.isfile(f + '.sha256'), restore=restore(f'{os.path.dirname(f)}/verify_{n}.json')))
+        if ext: n = os.path.basename(f)[:-len(ext)]; copies.append(dict(name=n, db=re.split(r'[_-]20\d\d-?\d\d-?\d\d', n)[0], place=os.path.basename(os.path.dirname(f)), kind=KINDS[ext], copiedAt=iso(os.path.getmtime(f)), bytes=os.path.getsize(f), checksumSaved=os.path.isfile(f + '.sha256'), restore=restore(f'{os.path.dirname(f)}/verify_{n}.json')))
     return dict(version=1, collectedAt=iso(time.time()), places=places, copies=copies)
 
 
