@@ -82,7 +82,7 @@
 | 회수 요청 만들기 (승인된 반품 신청) | `POST /api/admin/pickup-requests` 201 | `{"claimNo":"C20261209-104233","internalPickupTargetDt":"2026-12-10","desiredPickupDt":null,"requestNote":null}` 회수지는 주문의 배송지를 복사. 목표일은 필수(회사 기준 일수가 정해지면 서버가 계산하고 받은 값은 쓰지 않음). 응답 `{"pickupRequestId":12}` |
 | 회수지 변경 | `PUT …/pickup-requests/{id}/sender` | `{"name":"","mobilePhone":"","postalCode":"","roadAddress":"","lotNumberAddress":null,"legalDongCd":null,"detailAddress":"","placeCd":"DOOR","requestNote":null,"rowVersion":0}` |
 | 택배 접수 | `POST /api/admin/pickups` 201 | `{"pickupRequestIds":[12],"boxes":[{"boxSizeCd":"MEDIUM","lines":[{"pickupRequestItemId":21,"qty":3}]}]}` |
-| 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
+| 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409 `PICKUP_BOXES_REQUIRED`이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
 | 같은 접수 다시 보내기 (택배사에 없다고 확인된 뒤) | `POST …/pickups/{id}/resend` | `{"boxes":[…]}` |
 | 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
 | 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
@@ -98,6 +98,7 @@
 | `PICKUP_NOT_FOUND` | 404 | 요청·접수·박스가 없음 |
 | `PICKUP_INPUT_INVALID` | 400 | 수량, 박스 구성, 일시, 까닭이 틀림 |
 | `PICKUP_STATE_CONFLICT` | 409 | 지금 상태에서 할 수 없음. 본문 `detail`에 까닭 |
+| `PICKUP_BOXES_REQUIRED` | 409 | 접수 결과 확인: 박스마다 담은 상품을 넣어 다시 보내야 함 |
 | `PICKUP_NOT_DECIDED` | 409 | 답을 기다리는 규칙: 회수 실패 뒤 다시 접수(DC-267), 한 박스에 섞인 요청의 취소(DC-271) |
 | `PICKUP_AREA_NOT_SUPPORTED` | 409 | 회수할 수 없거나 확인되지 않은 지역 |
 | `CARRIER_ERROR` (1차와 같음) | 502 | 택배사가 취소를 거절하거나 답이 없음. 같은 요청을 다시 보내면 이어짐 |
@@ -113,4 +114,5 @@
   상세에 더한 칸: 요청 `CLAIM_STATUS_CD`, `CLAIM_REQUESTED_AT`, `PICKUP_REASON_CD`, `REQUESTED_AT`, `DETAIL_ADDRESS`("***"), `PICKUP_REQUEST_NOTE_YN`, `MANUAL_CHECK_FLAGGED_AT`, `MANUAL_CHECK_RESOLVED_AT` /
   접수 `RESULT_PENDING_YN`, `REMOTE_AREA_CD` / 박스 `DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL`, `MANUAL_DELIVERY_BASIS_CN`, `MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM` /
   줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
+- 2026-12-25 합친 박스의 줄에 `ITEM_NM`, `COLOR_NM`, `SIZE_NM`. 상세에 `mergedItems`(지금 접수에 묶인 다른 회수의 상품: `PICKUP_REQUEST_ITEM_ID`, `PICKUP_REQUEST_ID`, 이름 3칸, `BOOKABLE_QTY`). 오류 `PICKUP_BOXES_REQUIRED`.
 - 다음 묶음: 환급 기한과 세기 늦음, 가림 해제, 예외 처리 완료, 반품 확인에 넘길 칸, 박스 무게, 사고.

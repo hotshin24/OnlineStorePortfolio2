@@ -106,7 +106,7 @@ public class PickupQueryService {
         Request r = k.request(requestId);
         Map<String, Object> head = mapper.head(requestId);
         Map<Long, Map<String, Object>> names = new HashMap<>();
-        mapper.itemNames(requestId).forEach(m -> names.put(((Number) m.get("PICKUP_REQUEST_ITEM_ID")).longValue(), m));
+        mapper.itemNames(k.requests.keySet()).forEach(m -> names.put(((Number) m.get("PICKUP_REQUEST_ITEM_ID")).longValue(), m));
         List<Waybill> boxes = k.waybillsOfRequest(requestId);
         List<Pickup> pickups = k.pickups.values().stream().filter(p -> k.requestsOfPickup.getOrDefault(p.pickupId, List.of()).contains(requestId)).toList();
 
@@ -124,8 +124,11 @@ public class PickupQueryService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("request", request(r, head));
         body.put("items", k.itemsOf(requestId).stream().map(i -> item(k, i, names.getOrDefault(i.pickupRequestItemId, Map.of()))).toList());
+        // 지금 접수에 함께 묶인 다른 회수의 상품. 박스를 다시 적을 때 필요하다
+        body.put("mergedItems", r.currentPickupId == null ? List.of() : k.requestsOfPickup.get(r.currentPickupId).stream().filter(x -> x != requestId).flatMap(x -> k.itemsOf(x).stream())
+                .map(i -> merged(i, names.getOrDefault(i.pickupRequestItemId, Map.of()))).toList());
         body.put("pickups", pickups.stream().map(p -> pickup(k, p)).toList());
-        body.put("boxes", boxes.stream().map(w -> box(k, w, requestId, adminNm, events.getOrDefault(w.pickupWaybillId, List.of()))).toList());
+        body.put("boxes", boxes.stream().map(w -> box(k, w, requestId, names, adminNm, events.getOrDefault(w.pickupWaybillId, List.of()))).toList());
         body.put("history", mapper.history(requestId, pickups.stream().map(p -> p.pickupId).toList()));
         body.put("actions", actions(k, r));
         Object member = head.get("MEMBER_ID");
@@ -188,6 +191,15 @@ public class PickupQueryService {
         return m;
     }
 
+    private static Map<String, Object> merged(Item i, Map<String, Object> names) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("PICKUP_REQUEST_ITEM_ID", i.pickupRequestItemId);
+        m.put("PICKUP_REQUEST_ID", i.pickupRequestId);
+        for (String c : List.of("ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
+        m.put("BOOKABLE_QTY", PickupBookingService.openQty(i));
+        return m;
+    }
+
     private static Map<String, Object> pickup(Locked k, Pickup p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("PICKUP_ID", p.pickupId);
@@ -204,7 +216,7 @@ public class PickupQueryService {
         return m;
     }
 
-    private static Map<String, Object> box(Locked k, Waybill w, long requestId, Map<Long, Object> admins, List<Map<String, Object>> events) {
+    private static Map<String, Object> box(Locked k, Waybill w, long requestId, Map<Long, Map<String, Object>> names, Map<Long, Object> admins, List<Map<String, Object>> events) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("PICKUP_WAYBILL_ID", w.pickupWaybillId);
         m.put("PICKUP_ID", w.pickupId);
@@ -222,18 +234,19 @@ public class PickupQueryService {
         m.put("ROW_VER", w.rowVer);
         List<Line> lines = k.linesOf(w.pickupWaybillId);
         // 세기는 박스 전체를 한 번에 하므로 합친 박스면 다른 요청의 상품도 보인다. 어느 요청의 것인지 함께 준다
-        m.put("lines", lines.stream().map(l -> line(k, w, l, requestId, admins)).toList());
+        m.put("lines", lines.stream().map(l -> line(k, w, l, requestId, names.getOrDefault(l.pickupRequestItemId, Map.of()), admins)).toList());
         m.put("events", events);
         m.put("actions", map("ARRIVAL", PickupCountService.arrivalBlocked(w), "COUNT", PickupCountService.countBlocked(k, w), "CONFIRM_LOSS", PickupCountService.lossBlocked(k, w),
                 "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
         return m;
     }
 
-    private static Map<String, Object> line(Locked k, Waybill w, Line l, long requestId, Map<Long, Object> admins) {
+    private static Map<String, Object> line(Locked k, Waybill w, Line l, long requestId, Map<String, Object> names, Map<Long, Object> admins) {
         Map<String, Object> m = new LinkedHashMap<>();
         long owner = k.item(l.pickupRequestItemId).pickupRequestId;
         m.put("PICKUP_REQUEST_ITEM_ID", l.pickupRequestItemId);
         m.put("PICKUP_REQUEST_ID", owner);
+        for (String c : List.of("ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
         m.put("OTHER_REQUEST_YN", owner == requestId ? "N" : "Y");
         m.put("BOOKED_QTY", l.bookedQty);
         m.put("COUNTED_QTY", l.countedQty);

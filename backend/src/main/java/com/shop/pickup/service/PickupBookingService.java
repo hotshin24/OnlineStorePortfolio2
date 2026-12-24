@@ -426,7 +426,7 @@ public class PickupBookingService {
         List<List<BoxLine>> out = new ArrayList<>();
         for (BookedBox b : r.boxes()) out.add(lines(b.ref()));
         if (!out.contains(null)) return out;
-        if (given == null || given.size() != r.boxes().size()) throw conflict("택배사 답에 박스 구성이 없습니다. 박스마다 담은 상품을 넣어 다시 확인해 주세요.");
+        if (given == null || given.size() != r.boxes().size()) throw new BusinessException(ErrorCode.PICKUP_BOXES_REQUIRED, "택배사 답에 박스 구성이 없습니다. 박스마다 담은 상품을 넣어 다시 확인해 주세요.");
         return given.stream().map(Box::lines).toList();
     }
 

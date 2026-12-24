@@ -83,7 +83,7 @@
     <select id="itemNames" resultType="map">
         SELECT i.PICKUP_REQUEST_ITEM_ID, ci.ORDER_ITEM_ID, oi.STYLE_NM AS ITEM_NM, oi.COLOR_DISPLAY_NM AS COLOR_NM, oi.SIZE_NM
           FROM DLV_PICKUP_REQUEST_ITEM i JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
-         WHERE i.PICKUP_REQUEST_ID = #{id} ORDER BY i.PICKUP_REQUEST_ITEM_ID
+         WHERE i.PICKUP_REQUEST_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach> ORDER BY i.PICKUP_REQUEST_ITEM_ID
     </select>
 
     <select id="history" resultType="map">

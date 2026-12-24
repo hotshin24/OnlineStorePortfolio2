@@ -22,7 +22,7 @@ public interface PickupQueryMapper {
     Map<String, Object> counts(@Param("today") LocalDate today, @Param("scopes") List<Long> scopes);
 
     Map<String, Object> head(long pickupRequestId);
-    List<Map<String, Object>> itemNames(long pickupRequestId);
+    List<Map<String, Object>> itemNames(@Param("ids") Collection<Long> pickupRequestIds);
     List<Map<String, Object>> history(@Param("requestId") long requestId, @Param("pickupIds") Collection<Long> pickupIds);
     List<Map<String, Object>> events(@Param("ids") Collection<Long> waybillIds);
     List<Map<String, Object>> adminNames(@Param("ids") Collection<Long> adminUserIds);
