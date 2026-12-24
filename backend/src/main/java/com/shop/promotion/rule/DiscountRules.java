@@ -12,7 +12,7 @@ import java.util.Optional;
 
 /**
  * 할인 정책 하나의 금액 계산과 고르기 (프로모션 PM-3 A·PM-4 A·PM-21 A·PM-22 A·PM-24 A, 주문 6-4 A·OC-98 A).
- * 여러 할인을 어떤 순서로 겹쳐 계산할지는 정해지지 않아 여기에 없다. 부르는 쪽이 대상 금액을 준다.
+ * 여러 할인을 어떤 순서로 겹쳐 계산할지는 정해지지 않아(PM-192 답 대기) 여기에 없다. 부르는 쪽이 대상 금액을 준다.
  */
 public final class DiscountRules {
 
@@ -59,7 +59,7 @@ public final class DiscountRules {
      * 할인을 상품 금액 비율로 나눈다. 원 미만은 버리고, 남는 원은 금액이 가장 큰 행(같으면 번호가 빠른 행)에 더한다.
      *
      * @param itemAmts 주문 상품 번호 순서의 대상 금액
-     * @throws IllegalStateException 남는 원을 더하면 그 행의 할인이 상품 금액을 넘는다. 어느 행으로 넘길지 정해지지 않았다
+     * @throws IllegalStateException 남는 원을 더하면 그 행의 할인이 상품 금액을 넘는다. 어느 행으로 넘길지 정해지지 않았다 (OC-391 답 대기)
      */
     public static List<Long> allocate(long discountAmt, List<Long> itemAmts) {
         long total = itemAmts.stream().mapToLong(Long::longValue).reduce(0, Math::addExact);
