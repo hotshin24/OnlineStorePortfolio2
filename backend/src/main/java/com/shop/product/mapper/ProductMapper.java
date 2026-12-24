@@ -71,6 +71,10 @@ public interface ProductMapper {
     /** SKU → 스타일 판매 상세의 묶음 배송 가능 여부 (배송 DC-176 A) */
     List<com.shop.product.domain.SkuBundle> findSkuBundles(@Param("skuIds") java.util.Collection<Long> skuIds);
 
-    /** 스타일·컬러·SKU 중 하나라도 판매 중지·단종이거나 스타일이 출시 전 취소인 SKU (결제 시작 다시 확인, 구현 IM-268 A) */
-    List<Long> findBlockedSkus(@Param("skuIds") java.util.Collection<Long> skuIds);
+    /** 결제 시작 때 다시 볼 판매 조건 (구현 IM-268 A, STB-69) */
+    List<com.shop.product.domain.PayCheckSku> findPayCheckSkus(@Param("skuIds") java.util.Collection<Long> skuIds);
+
+    /** 주문 줄의 가격·고시 사본이 가리키는 원본과 같으면 1 (OC-303 A, OC-328 A, STB-69) */
+    int countMatchingOrderLine(@Param("l") com.shop.product.domain.OrderedLine line, @Param("styleColorId") long styleColorId,
+                               @Param("orderedAt") java.time.LocalDateTime orderedAt);
 }

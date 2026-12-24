@@ -518,6 +518,7 @@ class PaymentBatchTest {
                 .content("{\"eventType\":\"PAYOUT_STATUS_CHANGED\",\"createdAt\":\"2026-12-06T11:59:00+09:00\",\"data\":{}}"));
         assertThat(mvc.perform(post("/api/pg/webhooks/toss").contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus())
                 .isEqualTo(400);
+        assertThat(postWebhook("{\"eventType\":\"" + "x".repeat(300_000) + "\"}")).isEqualTo(413);   // 너무 큰 본문은 풀지 않고 거절
 
         BatchRunRow r = webhooks.processInbox();
         Map<String, Object> w = inbox(ghost);
