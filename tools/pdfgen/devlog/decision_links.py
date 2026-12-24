@@ -202,13 +202,20 @@ def main():
                 for n in nums(s[max(0, m.start() - 45):m.end() + 15]):
                     if late(n, no) and no not in known[n] and not before(no, n):
                         maybe[n].setdefault(no, 1)
+    other = collections.defaultdict(list)   # 9번이 11-21 대화에서 뽑은 목록 (docs/개발기록/추천과다른선택_1121.tsv)
+    for l in open(os.path.join(ROOT, 'docs/개발기록/추천과다른선택_1121.tsv'), encoding='utf-8').read().split('\n')[1:]:
+        c = l.split('\t')
+        if len(c) > 3 and re.match(r'\d', c[1]):
+            other[f"{c[0][:2]} {re.match(r'[0-9]+', c[1])[0]}"].append(f'{c[1]} (추천 {c[2]} → {c[3]})')
+    lost = [k for k in other if k not in R]
+    assert not lost, lost
     cell = lambda s: re.sub(r'\s+', ' ', s).strip()
     os.makedirs(os.path.join(ROOT, os.path.dirname(OUT)), exist_ok=True)
     with open(os.path.join(ROOT, OUT), 'w', encoding='utf-8') as f:
-        f.write('\t'.join(['결정 번호', '날짜', '날짜 근거', '제목', '원문 위치', 'PDF 경로', '뒤에 바뀐 결정 번호', '이은 근거', '확인 필요 (바뀌었을 수 있음)']) + '\n')
+        f.write('\t'.join(['결정 번호', '날짜', '날짜 근거', '제목', '원문 위치', 'PDF 경로', '뒤에 바뀐 결정 번호', '이은 근거', '확인 필요 (바뀌었을 수 있음)', '추천과 다르게 고른 세부 (선행·회원, 11-21)']) + '\n')
         for no, d in R.items():
             f.write('\t'.join([no, d['day'], d['basis'], cell(d['title']), d['src'], d['pdf'], ', '.join(known[no]),
-                               ', '.join(dict.fromkeys(known[no].values())), ', '.join(maybe[no])]) + '\n')
+                               ', '.join(dict.fromkeys(known[no].values())), ', '.join(maybe[no]), ', '.join(other[no])]) + '\n')
     c = collections.Counter(d['day'] for d in R.values())
     print('결정', len(R), '| 바뀐 결정이 이어진 것', sum(bool(v) for v in known.values()), '| 확인 필요만 있는 것',
           sum(bool(maybe[k]) and not known[k] for k in R), '| 날짜 자료 부족', c['자료 부족'], '| 제목 빈 것', sum(not d['title'] for d in R.values()))
