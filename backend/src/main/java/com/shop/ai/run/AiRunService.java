@@ -62,7 +62,7 @@ public class AiRunService {
     private static final Map<String, String> TARGET_TABLES = Map.of("BATCH_RUN", "SYS_BATCH_RUN");
 
     /** 번호를 함께 보내는 화면과 그 번호의 모양. 여기 없는 화면은 번호를 받지 않는다 (IM-1030) */
-    private static final String STYLE_NO = "[A-Z]{2}[A-Z0-9]{6,10}", DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}";
+    private static final String STYLE_NO = com.shop.ai.search.SearchState.STYLE_NO.pattern(), DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}";
     private static final Map<String, String> TARGET_SHAPES = Map.of("PRODUCT_DETAIL", STYLE_NO, "STYLE_DETAIL", STYLE_NO,
             "PRICE_REQUEST", "PCR-[0-9]{8}-[0-9]{3}", "BATCH_RUN", "[1-9][0-9]{0,8}", "SALES_STAT", DATE + "~" + DATE);
 
