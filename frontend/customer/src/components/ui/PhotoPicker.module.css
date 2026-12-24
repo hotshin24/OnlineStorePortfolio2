@@ -64,6 +64,10 @@
   outline-offset: 2px;
 }
 
+.add input:disabled {
+  cursor: default;
+}
+
 .off label {
   opacity: 0.5;
 }
@@ -76,8 +80,5 @@
 }
 
 .error {
-  margin: var(--sp05) 0 0;
-  font-size: var(--fs13);
-  line-height: 18px;
-  color: var(--c-error);
+  composes: error from "./Field.module.css";
 }

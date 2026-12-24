@@ -205,6 +205,10 @@ test.describe("쓰기와 고치기", () => {
     await expect(page.getByRole("radio", { name: "2 stars" })).toBeChecked();
     await page.getByRole("radio", { name: "4 stars" }).check();
     await page.getByRole("radio", { name: "True to size" }).check();
+    await page.getByRole("radio", { name: "Thin", exact: true }).check();
+    await page.getByRole("button", { name: "Clear Thickness" }).click();
+    await expect(page.getByRole("radio", { name: "Thin", exact: true })).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Thin", exact: true })).not.toBeChecked();
     await page.getByRole("radio", { name: "Thick", exact: true }).check();
     await page.getByLabel("Your review (required)").fill("Warm and light. 따뜻해요.");
     await expect(page.getByText(/shown as .MONOWAVE member/)).toBeVisible();
@@ -288,6 +292,12 @@ test.describe("쓰기와 고치기", () => {
     });
     await page.goto(`${CUSTOMER}/account/reviews/9009/edit`);
     await page.getByRole("button", { name: "Remove photo 1" }).click();
+    await expect(page.getByRole("button", { name: /Undo/ })).toBeFocused(); // 누른 단추가 사라져도 초점이 그 줄에 남는다
+    await page.getByLabel("Add photos").setInputFiles([PHOTO, PHOTO, PHOTO, PHOTO]); // 다섯 장이 차면 되돌릴 수 없고 까닭이 나온다
+    await expect(page.getByRole("button", { name: /Undo/ })).toBeDisabled();
+    await expect(page.getByText("Remove another photo first to undo.")).toBeVisible();
+    for (const n of [6, 5, 4, 3]) await page.getByRole("button", { name: `Remove photo ${n}` }).click();
+    await expect(page.getByLabel("Add photos")).toBeFocused();
     await page.getByRole("button", { name: /Undo/ }).click();
     await page.getByRole("button", { name: "Remove photo 1" }).click();
     await expect(page.getByText("Photos you remove disappear from your review when you save.")).toBeVisible();

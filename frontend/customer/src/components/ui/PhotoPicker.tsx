@@ -25,6 +25,11 @@ type Props = {
 export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, onAdd, onRemove, onUndo, children }: Props) {
   const id = useId();
   const full = photos.filter((p) => !p.removed).length >= max;
+  // 누른 단추가 사라져도 초점이 쪽 맨 위로 튀지 않게: 같은 줄에 생기는 단추(Remove ↔ Undo), 줄이 없어졌으면 Add photos로
+  const act = (key: string, work?: (key: string) => void) => {
+    work?.(key);
+    requestAnimationFrame(() => (document.getElementById(`${id}-${key}`) ?? document.getElementById(id))?.focus());
+  };
   return (
     <fieldset className={form.fieldset}>
       <legend className={form.legend}>{legend}</legend>
@@ -40,13 +45,14 @@ export function PhotoPicker({ legend, photos, max, accept, busy, error, hint, on
                 {p.removed ? (
                   <p className={styles.note}>
                     Will be removed{" "}
-                    <button type="button" className={form.textLink} onClick={() => onUndo?.(p.key)}>
+                    <button id={`${id}-${p.key}`} type="button" className={form.textLink} disabled={full} aria-describedby={full ? `${id}-full` : undefined} onClick={() => act(p.key, onUndo)}>
                       Undo<span className={styles.srOnly}> removing photo {i + 1}</span>
                     </button>
+                    {full && <span id={`${id}-full`}> Remove another photo first to undo.</span>}
                   </p>
                 ) : (
                   <>
-                    <button type="button" className={form.textLink} onClick={() => onRemove(p.key)}>
+                    <button id={`${id}-${p.key}`} type="button" className={form.textLink} onClick={() => act(p.key, onRemove)}>
                       Remove<span className={styles.srOnly}> photo {i + 1}</span>
                     </button>
                     {children?.(p)}

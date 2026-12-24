@@ -327,7 +327,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
           ]}
           onAdd={add}
           onRemove={(key) => (key.startsWith("m") && saved.some((p) => `m${p.mediaId}` === key) ? setRemoved((r) => [...r, Number(key.slice(1))]) : setAdded((a) => a.filter((p) => p.key !== key)))}
-          onUndo={(key) => setRemoved((r) => (room > 0 ? r.filter((id) => `m${id}` !== key) : r))}
+          onUndo={(key) => setRemoved((r) => r.filter((id) => `m${id}` !== key))}
           hint={saved.length > 0 ? <p>Photos you remove disappear from your review when you save.</p> : undefined}
         >
           {(p) => {

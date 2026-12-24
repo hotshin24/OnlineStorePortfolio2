@@ -27,7 +27,7 @@ export function ChoiceChips({ name, legend, options, value, onChange, onClear, e
           </label>
         ))}
         {onClear && value && (
-          <button type="button" className={form.textLink} onClick={onClear}>
+          <button type="button" className={form.textLink} onClick={(e) => (e.currentTarget.closest("fieldset")?.querySelector("input")?.focus(), onClear())}>
             Clear<span className={styles.srOnly}> {legend}</span>
           </button>
         )}
