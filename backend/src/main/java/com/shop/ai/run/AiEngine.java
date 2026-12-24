@@ -55,6 +55,8 @@ public class AiEngine implements DisposableBean {
     private final AiRunStore store;
     private final AiRunLoop loop;
     private final AiReview review;
+    private final AiCallPermits permits;
+    private final AiCatalog catalog;
     private final Map<String, AiDefinition> definitions;
     private final AiVersionService versions;
     private final PolicyValues policies;
@@ -70,7 +72,8 @@ public class AiEngine implements DisposableBean {
         if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 가짜 AI 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
         AiEngineLimits limits = AiEngineLimits.initial();
-        AiCallPermits permits = new AiCallPermits(limits, tx);
+        this.permits = new AiCallPermits(limits, tx);
+        this.catalog = catalog;
         this.executor = new AiRunExecutor(limits);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
@@ -146,10 +149,11 @@ public class AiEngine implements DisposableBean {
                 return;
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());
-            AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, prompt, canceled::get, store.recorder(runId, def));
+            String asked = withContext(def, prompt);
+            AiRunLoop.Result r = loop.run(def.agent(), allowance, subject, asked, canceled::get, store.recorder(runId, def));
             allowance.close();
             boolean stopping = Thread.interrupted();   // 끄는 중이어도 끝맺음은 저장해 본다. 못 하면 다시 켠 뒤 만료 정리가 닫는다
-            store.finish(runId, def, subject, prompt, r);
+            store.finish(runId, def, subject, asked, r);
             if (stopping) Thread.currentThread().interrupt();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -157,6 +161,20 @@ public class AiEngine implements DisposableBean {
             log.error("AI 실행 저장 실패. 만료되면 서버 중단으로 닫힘: 실행 {} {}", runId, e.getClass().getSimpleName());
         } finally {
             mine.remove(runId);
+        }
+    }
+
+    /** 못 읽어도 실행은 계속한다. 모델이 도구로 확인할 수 있다 */
+    private String withContext(AiDefinition def, String prompt) throws InterruptedException {
+        java.util.concurrent.Callable<String> context = catalog.context(def.code());
+        if (context == null) return prompt;
+        try {
+            return permits.toolQuery(true, context) + "\n" + prompt;
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("AI 질문에 붙일 자료를 읽지 못함: {} {}", def.code(), e.getClass().getSimpleName());
+            return prompt;
         }
     }
 

@@ -19,7 +19,13 @@ public interface ProductMapper {
     List<ProductCard> findCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
                                 @Param("gender") String gender,
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
-                                @Param("afterId") Long afterId, @Param("limit") int limit);
+                                @Param("afterId") Long afterId, @Param("limit") int limit,
+                                @Param("styleNos") List<String> styleNos);
+
+    /** 컬러 코드 → 표준 컬러 계열 */
+    List<ColorFamily> findColorFamilies();
+
+    record ColorFamily(String colorCd, String colorFamilyCd) {}
 
     List<ProductCard.ColorChip> findColorChips(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("styleIds") List<Long> styleIds);
 

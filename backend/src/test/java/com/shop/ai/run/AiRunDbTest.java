@@ -438,6 +438,35 @@ class AiRunDbTest {
         assertThat(count("SYS_AI_RUN WHERE FAILURE_REASON_CD='TIMEOUT' AND STARTED_AT IS NULL AND ACTUAL_COST_AMT=0")).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("#1 상품 찾기: 회원이 묻고, 지금 상품이 있는 분류만 모델에 가고, 찾은 상품은 지금의 카드(가격·사이즈)로 나온다. 볼 때 숨긴 상품은 빠지고 관리자는 쓸 수 없다")
+    @SuppressWarnings("unchecked")
+    void productFinder(@Autowired com.shop.product.service.ProductQueryService products) {
+        AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        List<com.shop.product.domain.ProductCard> all = products.list(com.shop.common.web.SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items();
+        String no = all.getFirst().styleNo;
+        model.thenTools("PRODUCT_FINDER", new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000)));
+        model.thenText("PRODUCT_FINDER", "{\"text\":\"Here you go\",\"products\":[{\"styleNo\":\"" + no + "\",\"why\":\"New in\"},{\"styleNo\":\"MW26FWZZ999\",\"why\":\"made up\"}]}");
+        AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-pf-1", new AiRunService.Start("PRODUCT_FINDER", null, "Anything new?", null)));
+        Map<String, Object> r = done(me, no(a));
+        assertThat(r).containsEntry("status", "SUCCEEDED");
+        String asked = model.requests().stream().filter(q -> q.agent().equals("PRODUCT_FINDER")).findFirst().orElseThrow().messages().toString();
+        for (com.shop.product.domain.CategoryNode n : products.categories(com.shop.common.web.SalesChannel.PC)) assertThat(asked.contains(n.pathKey + " " + n.name)).as(n.pathKey).isEqualTo(n.styleCnt > 0);
+        List<Map<String, Object>> cards = (List<Map<String, Object>>) ((Map<String, Object>) r.get("answer")).get("products");
+        assertThat(cards).singleElement().satisfies(c -> {
+            assertThat(c).containsEntry("styleNo", no).containsEntry("why", "New in").containsKeys("salePriceAmt", "soldOut", "thumbnailUrl");
+            assertThat(new BigDecimal(c.get("salePriceAmt").toString())).isEqualByComparingTo(all.getFirst().salePriceAmt);
+            assertThat((List<?>) c.get("colors")).hasSameSizeAs(all.getFirst().colors);
+        });
+        jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N', MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_NO=?", no);
+        try {
+            assertThat((List<?>) ((Map<String, Object>) runs.get(me, no(a)).get("answer")).get("products")).isEmpty();
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='Y' WHERE STYLE_NO=?", no);
+        }
+        assertThat(catchThrowableOfType(BusinessException.class, () -> as(root, () -> runs.accept(root, null, "key-pf-2", new AiRunService.Start("PRODUCT_FINDER", null, "x", null)))).code()).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
+    }
+
     private static final String REVIEW = "AD_LABEL_REVIEW", COAT = "MW26FWCT001", ONE_POINT = "{\"text\":\"설명\",\"checkPoints\":[\"문구: 근거를 확인해야 합니다.\"]}";
 
     private AiRunService.Accepted review(AiSubject s, String key, String styleNo) {
@@ -601,7 +630,7 @@ class AiRunDbTest {
         assertThat(count("SYS_AI_AGENT_VERSION")).isEqualTo(before);
         assertThat(catchThrowableOfType(BusinessException.class, () -> versions.list(21)).code()).isEqualTo(ErrorCode.ADMIN_PERMISSION_DENIED);
         assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(OPS, "DAILY_CHECK_EXPLAINER", "SALES_ANALYST", "PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW");
-        assertThat(runs.agents(new AiSubject.Member(1, 1))).extracting(AiRunService.Agent::agentCd).containsExactly("SIZE_HELPER");
+        assertThat(runs.agents(new AiSubject.Member(1, 1))).extracting(AiRunService.Agent::agentCd).containsExactly("PRODUCT_FINDER", "SIZE_HELPER");
         byte[] hash = jdbc.queryForObject("SELECT CONTENT_HASH FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", byte[].class, OPS);
         jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=RANDOM_BYTES(32) WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", OPS);
         try {

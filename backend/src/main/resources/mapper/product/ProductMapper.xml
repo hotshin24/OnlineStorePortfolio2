@@ -81,6 +81,9 @@
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID
          WHERE <include refid="cardFilter"/>
+        <if test="styleNos != null">
+           AND s.STYLE_NO IN <foreach collection="styleNos" item="no" open="(" separator="," close=")">#{no}</foreach>
+        </if>
         <choose>
             <when test="sort == 'PRICE_ASC'">
                 <if test="afterId != null">
@@ -97,6 +100,8 @@
         </choose>
          LIMIT #{limit}
     </select>
+
+    <select id="findColorFamilies" resultType="com.shop.product.mapper.ProductMapper$ColorFamily">SELECT COLOR_CD, COLOR_FAMILY_CD FROM PRD_COLOR</select>
 
     <!-- 컬러 사진 서브쿼리는 STYLE_ID와 STYLE_COLOR_ID를 함께 조건으로 쓴다 (성능 P0-1 A안, 2026-12-21).
          인덱스 IX_PRD_STYLE_MEDIA_STYLE_ID_STYLE_COLOR_ID_SORT_SN이 STYLE_ID로 시작해 컬러 ID만으로는 사진 표 전체를 읽는다.

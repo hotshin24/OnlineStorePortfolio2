@@ -51,7 +51,7 @@ public class SizeTools {
     /** 이 사이즈를 살 수 있는 컬러가 하나라도 있는가 */
     private static boolean inStock(ProductDetail d, Object size) { return d.colors.stream().flatMap(c -> c.skus.stream()).anyMatch(k -> k.sizeCd.equals(size) && k.purchasable); }
 
-    private AiTool info() {
+    AiTool info() {
         return ToolKit.tool("product_info", "One product: fit, materials, garment measurements in cm, the model's height and size, and stock per color and size", List.of(ToolKit.styleNo(true)),
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "category", "fit", "materials", "measurements", "modelInfo", "colors", "deliveryFee"), 1, c -> {
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));

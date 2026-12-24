@@ -55,9 +55,17 @@ public class ProductQueryService {
         LocalDateTime now = LocalDateTime.now(clock);
         Cursor c = cursor == null || cursor.isBlank() ? null : Cursor.decode(cursor, sort);
         List<ProductCard> rows = mapper.findCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), sort.name(),
-                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1);
+                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1, null);
         boolean more = rows.size() > n;
         List<ProductCard> items = more ? rows.subList(0, n) : rows;
+        fill(now, channel, items);
+        String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
+        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name()) : null;
+        return new Page(List.copyOf(items), next, total);
+    }
+
+    /** 카드의 컬러칩, 사이즈, 품절 */
+    private void fill(LocalDateTime now, SalesChannel channel, List<ProductCard> items) {
         if (!items.isEmpty()) {
             Map<Long, ProductCard> byId = items.stream().collect(Collectors.toMap(p -> p.styleId, Function.identity()));
             Map<Long, ProductCard.ColorChip> chips = new java.util.LinkedHashMap<>();
@@ -87,9 +95,21 @@ public class ProductQueryService {
                 }
             }
         }
-        String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
-        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name()) : null;
-        return new Page(List.copyOf(items), next, total);
+    }
+
+    /** 품번으로 지금의 카드. 고객에게 보이지 않는 상품은 빠지고, 순서는 준 순서 */
+    public List<ProductCard> cards(SalesChannel channel, List<String> styleNos) {
+        if (styleNos.isEmpty()) return List.of();
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<ProductCard> rows = mapper.findCards(now, channel.name(), null, null, Sort.NEW.name(), null, null, null, styleNos.size(), styleNos);
+        fill(now, channel, rows);
+        Map<String, ProductCard> byNo = rows.stream().collect(Collectors.toMap(p -> p.styleNo, Function.identity()));
+        return styleNos.stream().distinct().map(byNo::get).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** 컬러 코드 → 표준 컬러 계열 (고객 컬러 조건용) */
+    public Map<String, String> colorFamilies() {
+        return mapper.findColorFamilies().stream().collect(Collectors.toMap(ProductMapper.ColorFamily::colorCd, ProductMapper.ColorFamily::colorFamilyCd));
     }
 
     /** 고객 메뉴 트리 (IM-350 A): 대 → 중 → 소, 정렬 순. 스타일 수 0인 분류도 담고 화면이 숨긴다 */
