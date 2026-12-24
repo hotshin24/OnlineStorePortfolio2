@@ -42,7 +42,8 @@ const storage = {
   database: { readAt: T("20:00:00"), failedAt: null, outdated: false, everyMinutes: 60, statsCacheHours: 24, total: sz(null, null, 15e6, 5e6, 900, 23), domains: [sz(null, "ORDER", 14e6, 5e6, 800, 2), sz(null, "MEMBER", 21e3, 0, 21, 21)], tables: [sz("ORD_ORDER", "ORDER", 4e6, 5e6, 700), sz("ORD_ORDER_ITEM", "ORDER", 10e6, 0, 100), ...many] },
   outside: { state: "OK", collectedAt: T("19:30:00"), disks: [{ code: "INTERNAL", available: true, totalBytes: 100 * GB, freeBytes: 19 * GB }, { code: "EXTERNAL", available: true, totalBytes: 1000 * GB, freeBytes: 423 * GB }], docker: [{ type: "VOLUMES", count: 25, bytes: 40.8 * GB, reclaimableBytes: 2.8 * GB }],
     files: [{ db: "shop-mysql", available: true, tables: 55e6, binlog: 14e6, redo: 104e6, undo: 33e6, temp: 13e6, system: 73e6 }, { db: "shop-scale", available: false, tables: null, binlog: null, redo: null, undo: null, temp: null, system: null }],
-    places: [{ name: "db_archive", available: true, unfinishedCnt: 0 }, { name: "시연DB", available: false, unfinishedCnt: 0 }], copies: [copy("shop-mysql_1220", {}), copy("shop-mysql_1224", { copiedAt: "2026-12-24T01:00:00", restoreResult: "NOT_VERIFIED", restoreTestedAt: null, ledgerMismatchRows: null })] },
+    places: [{ name: "db_archive", available: true, unfinishedCnt: 0 }, { name: "시연DB", available: false, unfinishedCnt: 0 }], copies: [copy("shop-mysql_1220", {}), copy("shop-mysql_1224", { copiedAt: "2026-12-24T01:00:00", restoreResult: "NOT_VERIFIED", restoreTestedAt: null, ledgerMismatchRows: null })],
+    health: [{ kind: "DISK", name: "INTERNAL", lastOkAt: T("19:30:00"), failedSince: null }, { kind: "PLACE", name: "시연DB", lastOkAt: "2026-12-23T08:05:00", failedSince: "2026-12-23T09:05:00" }, { kind: "FILES", name: "shop-scale", lastOkAt: null, failedSince: T("10:05:00") }] },
   expectedBackupDbs: ["shop-mysql"], limits: { warnFreePct: 20, dangerFreePct: 10, warnDays: 30, dangerDays: 7, backupDays: 7, dangerFreeBytes: { INTERNAL: 20 * 2 ** 30 } },
   alarms: [{ kind: "DISK_FREE", level: "WARN", target: "INTERNAL", value: 19 }, { kind: "DISK_FREE_BYTES", level: "DANGER", target: "INTERNAL", value: 19 * GB }, { kind: "BACKUP_PLACE_UNREADABLE", level: "UNKNOWN", target: "시연DB", value: null }, { kind: "RESTORE_NOT_VERIFIED", level: "WARN", target: "shop-mysql_1224", value: null }],
   forecasts: { INTERNAL: { guess: "NO_DATA", days: null, bytesPerDay: null, dayCnt: 2 }, EXTERNAL: { guess: "DAYS", days: 120, bytesPerDay: 3.5 * GB, dayCnt: 12 } },
@@ -222,8 +223,19 @@ test("저장 공간: 표를 도메인과 정렬로 보고, 행 수는 어림이�
   await expect(page.getByRole("group", { name: "백업" }).getByRole("row", { name: /shop-mysql_1224/ })).toContainText(/○ 해 보지 않음.*재지 않음/);
 });
 
+test("저장 공간: 수집마다 마지막으로 성공한 때와, 재지 못한 것이 무엇이고 언제부터인지", async ({ page }) => {
+  await open(page, "storage", { storage: { ...storage, database: { ...storage.database, failedAt: T("20:00:05") } } });
+  const t = page.getByRole("group", { name: "수집 상태" });
+  await expect(t.getByRole("row", { name: /DB의 표 크기/ })).toContainText(/✕ 실패.*12-24 20:00.*마지막 실패 12-24 20:00/);
+  const out = t.getByRole("row", { name: /바깥 수집기/ });
+  await expect(out).toContainText(/▲ 일부만.*12-24 19:30/);
+  await expect(out).toContainText("백업 폴더 시연DB: 12-23 09:05부터. 마지막으로 잰 때 12-23 08:05");
+  await expect(out).toContainText("shop-scale DB 파일: 12-24 10:05부터. 한 번도 재지 못함");
+  await expect(out).not.toContainText("내장 디스크");
+});
+
 test("저장 공간: 꺼짐, 수집 멈춤, 깨짐을 정상으로 보이지 않는다", async ({ page }) => {
-  const off = { ...storage, enabled: false, database: { ...storage.database, readAt: null, total: undefined, domains: undefined, tables: undefined }, outside: { state: "OFF", collectedAt: null, disks: null, docker: null, files: null, places: null, copies: null }, alarms: [], forecasts: {}, history: null, expectedBackupDbs: [] };
+  const off = { ...storage, enabled: false, database: { ...storage.database, readAt: null, total: undefined, domains: undefined, tables: undefined }, outside: { state: "OFF", collectedAt: null, disks: null, docker: null, files: null, places: null, copies: null, health: null }, alarms: [], forecasts: {}, history: null, expectedBackupDbs: [] };
   await open(page, "storage", { storage: off });
   for (const t of ["저장 용량 읽기가 꺼져 있습니다.", "디스크와 백업을 판정하지 않았습니다. 정상이라는 뜻이 아닙니다.", "재지 않고 있습니다. 정상이라는 뜻이 아닙니다.", "백업이 없다는 뜻이 아닙니다.", "있어야 할 DB의 목록을 정하지 않았습니다."]) await expect(page.getByText(t)).toBeVisible();
   await expect(page.getByText("지금 알릴 것이 없습니다.")).toHaveCount(0);

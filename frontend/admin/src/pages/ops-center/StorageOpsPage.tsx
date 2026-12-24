@@ -59,6 +59,7 @@ export function StorageOpsPage() {
             note="크기와 예상 행 수는 MySQL의 어림값입니다. 표가 크게 바뀌기 전에는 며칠 앞의 값일 수 있습니다" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">저장 용량 읽기가 꺼져 있습니다. 표 크기와 하루 기록은 보이지 않습니다. 넉넉하다는 뜻이 아닙니다.</p>}
           <Alarms d={d} />
+          <Collect d={d} />
           <Disks d={d} />
           <Sizes d={d} />
           <Files d={d} />
@@ -86,6 +87,30 @@ function Alarms({ d }: { d: OpsStorage }) {
         디스크는 남은 비율이 {d.limits.warnFreePct}% 이하면 주의, {d.limits.dangerFreePct}% 이하면 위험입니다. {d.limits.warnDays}일 안에 가득 찰 것 같으면 주의, {d.limits.dangerDays}일 안이면 위험입니다. 남은 양의 절대 기준도 함께 보고, 하나라도 걸리면 더 심한 쪽을 보입니다. 백업은 DB마다 {d.limits.backupDays}일입니다.
         같은 까닭은 최고 관리자에게 하루 한 번 이메일로 알립니다. 이 화면에는 지우거나 정리하는 단추가 없습니다.
       </p>
+    </section>
+  );
+}
+
+const healthName = (kind: string, name: string) => (kind === "DISK" ? label(DISK, name) : kind === "DOCKER" ? "Docker" : kind === "FILES" ? `${name} DB 파일` : `백업 폴더 ${name}`);
+
+/** 수집이 되고 있는지: 마지막으로 성공한 때와, 재지 못하는 것은 무엇이 언제부터인지 */
+function Collect({ d }: { d: OpsStorage }) {
+  const o = d.outside, h = o.health, bad = (h ?? []).filter((x) => x.failedSince);
+  return (
+    <section className={page.block} aria-labelledby="st-collect">
+      <h2 id="st-collect">수집 상태</h2>
+      <div className={table.wrap} role="group" aria-label="수집 상태" tabIndex={0}>
+        <table className={table.table}>
+          <thead><tr><th scope="col">무엇을</th><th scope="col">상태</th><th scope="col">마지막으로 성공한 때</th><th scope="col">재지 못한 것</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">DB의 표 크기 (서버가 1시간마다)</th><td className={table.nowrap}>{!d.enabled ? "– 꺼짐" : d.database.outdated ? "✕ 멈춤" : d.database.failedAt ? "✕ 실패" : d.database.readAt ? "✓ 성공" : "○ 아직 읽지 않음"}</td><td className={table.nowrap}>{shortDateTime(d.database.readAt)}</td><td>{d.database.failedAt ? `마지막 실패 ${shortDateTime(d.database.failedAt)}` : "-"}</td></tr>
+            <tr><th scope="row">디스크, 파일, 백업 (바깥 수집기가 매시 5분)</th>
+              <td className={table.nowrap}>{o.state === "OFF" ? "– 꺼짐" : o.state === "MISSING" ? "✕ 파일이 없음" : o.state === "BROKEN" ? "✕ 읽을 수 없음" : o.state === "OUTDATED" ? "✕ 멈춤" : bad.length > 0 ? "▲ 일부만" : "✓ 성공"}</td>
+              <td className={table.nowrap}>{shortDateTime(o.collectedAt)}</td>
+              <td>{bad.length > 0 ? <ul className={styles.alarms}>{bad.map((x) => <li key={x.kind + x.name}>{healthName(x.kind, x.name)}: {shortDateTime(x.failedSince)}부터. {x.lastOkAt ? `마지막으로 잰 때 ${shortDateTime(x.lastOkAt)}` : "한 번도 재지 못함"}</li>)}</ul> : o.state === "OFF" || o.state === "MISSING" || o.state === "BROKEN" ? "모두" : h ? "없음" : "옛 수집기라 알 수 없음"}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

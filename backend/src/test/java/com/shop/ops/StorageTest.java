@@ -98,6 +98,15 @@ class StorageTest {
         assertThat(parse(FILE.replace("\"redo\":104", "\"redo\":-1")).state()).isEqualTo(State.BROKEN);
     }
 
+    @Test
+    @DisplayName("수집 상태: 항목마다 마지막으로 잰 때와 언제부터 못 쟀는지. 칸이 없는 옛 파일은 null")
+    void health() {
+        assertThat(parse(FILE).health()).isNull();
+        String h = FILE.replaceFirst("\\{\"version\":1,", "{\"version\":1,\"health\":[{\"kind\":\"DISK\",\"name\":\"INTERNAL\",\"lastOkAt\":\"2026-12-25T01:30:00+09:00\",\"failedSince\":null},{\"kind\":\"PLACE\",\"name\":\"시연DB\",\"lastOkAt\":null,\"failedSince\":\"2026-12-24T22:05:00+09:00\"}],");
+        assertThat(parse(h).health()).containsExactly(new StorageOutside.Health("DISK", "INTERNAL", LocalDateTime.of(2026, 12, 25, 1, 30), null), new StorageOutside.Health("PLACE", "시연DB", null, LocalDateTime.of(2026, 12, 24, 22, 5)));
+        assertThat(parse(h.replace("시연DB", "/Users/kim")).state()).isEqualTo(State.BROKEN);
+    }
+
     private static Map<String, Object> record(String date, String domains, String disks) {
         Map<String, Object> m = new java.util.HashMap<>(Map.of("baseDt", java.sql.Date.valueOf(date)));
         m.put("domains", domains);

@@ -116,7 +116,9 @@ export type OpsStorage = {
   respondedAt: string; enabled: boolean;
   database: { readAt: string | null; failedAt: string | null; outdated: boolean; everyMinutes: number; statsCacheHours: number; total?: StorageSize; domains?: StorageSize[]; tables?: StorageSize[] };
   outside: { state: "OFF" | "MISSING" | "BROKEN" | "OUTDATED" | "OK"; collectedAt: string | null; disks: StorageDisk[] | null; docker: { type: string; count: number; bytes: number; reclaimableBytes: number }[] | null; files: StorageFiles[] | null;
-    places: { name: string; available: boolean; unfinishedCnt: number }[] | null; copies: StorageCopy[] | null };
+    places: { name: string; available: boolean; unfinishedCnt: number }[] | null; copies: StorageCopy[] | null;
+    /** 항목마다 마지막으로 잰 때(없으면 한 번도 못 잼)와 재지 못하기 시작한 때(없으면 지금 재고 있음) */
+    health?: { kind: string; name: string; lastOkAt: string | null; failedSince: string | null }[] | null };
   expectedBackupDbs: string[]; alarms: StorageAlarm[];
   limits: { warnFreePct: number; dangerFreePct: number; warnDays: number; dangerDays: number; backupDays: number; dangerFreeBytes: Record<string, number> };
   forecasts: Record<string, { guess: "NO_DATA" | "NOT_GROWING" | "JUMP" | "GAP" | "DAYS"; days: number | null; bytesPerDay: number | null; dayCnt: number }>;
