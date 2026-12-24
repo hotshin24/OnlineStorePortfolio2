@@ -103,6 +103,7 @@ test("말로 찾고, 고르고, 단추로 담고, 체크아웃에서 손으로 �
   await expect(dock(page).getByRole("button", { name: /listening/ })).toHaveCount(0);
   await expect(dock(page).getByRole("textbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: /^Pay now/ }).waitFor();
   for (const c of await page.getByRole("checkbox").all()) await c.check();
   await page.getByRole("button", { name: /^Pay now/ }).click();
   const d = page.getByRole("dialog", { name: "Review your order" });
