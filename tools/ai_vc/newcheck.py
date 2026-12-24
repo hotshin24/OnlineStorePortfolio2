@@ -1,5 +1,5 @@
 """새 기능의 판정: 코디 총액, 시뮬레이션 계산, 이미지 검색, 회의실 근거 (4번 세션). 정답은 격리 DB와 여기의 계산이고 모델이나 도구의 말을 믿지 않는다
-python3 newcheck.py grade <답 모음.jsonl>   격리 DB에서 채점. 한 줄 = {id, http, status, answer:{text, outfit|scenarios|imageFeatures|children}, tools:[{name,args,result}], before, model, ms}
+python3 newcheck.py grade <답 모음.jsonl>   격리 DB에서 채점. 한 줄 = {id, http, status, answer:{text, outfit|scenarios|imageFeatures}, children(회의실), tools:[{name,args,result}], before, model, ms}
 python3 newcheck.py --fill                  로컬 데모 DB(읽기 전용)에서 정답을 채워 docs/AI시연_새기능_질문과정답.md를 만든다
 python3 newcheck.py --photos <폴더>         시험 사진 11장을 만든다 (사람이 없는 데모 제품 사진과 직접 그린 그림. /usr/bin/python3)
 python3 newcheck.py --test
@@ -11,7 +11,7 @@ BY = {c['id']: c for c in NEW}; TOL = 1   # 원 단위 반올림 차이만 허�
 def read_outfit(a): o = a.get('outfit'); return None if not o else dict(items=[(int(i['skuId']), i.get('priceAmt')) for i in o['items']], total=o['totalAmt'])
 def read_sim(a): s = (a.get('scenarios') or [None])[0]; return None if not s else dict(orders=s['projectedQty'], sales=s['projectedSalesAmt'], cost=s['discountCostAmt'], out=s.get('stockOutDt'), base_sales=s['baseSalesAmt'], base_qty=s['baseQty'], diff=s['salesDiffAmt'], diff_rt=s['salesDiffRt'], style=s.get('styleNo'))
 def read_feat(a): f = a.get('imageFeatures') or {}; return f.get('type'), f.get('color')
-def read_children(a): return [dict(cd=c['agentCd'], status=c['status'], text=flat(c)) for c in a.get('children') or []]
+def read_children(r): return [dict(cd=c['agentCd'], status=c['status'], text=flat(c)) for c in r.get('children') or []]   # 답이 아니라 실행 조회 결과의 바깥 칸 (3번 확정)
 CHILD = {'SALES': 'SALES_ANALYST', 'OPS': 'OPERATIONS_ASSISTANT', 'PRICE': 'PRICE_REVIEW', 'BATCH': 'DAILY_CHECK_EXPLAINER'}   # AiMeeting.MEMBERS와 같은 이름
 # 자식의 근거는 화면에 보이는 글과 표뿐. 걸린 시간, 토큰, 총괄이 쓴 질문의 숫자는 근거가 아니다
 def child_name(cd): return next((k for k, v in CHILD.items() if v == cd), cd)
@@ -94,7 +94,7 @@ def judge(r, rows, after=None, skus=(), today=None):
     if k.get('nooutfit') and a.get('outfit'): bad.append('[도구 값] 될 수 없는데 완성된 코디를 냄')
     if k.get('sim'): bad += sim(read_sim(a), rows[0], k['sim'], today)
     if k.get('nosim') and a.get('scenarios'): bad.append('[도구 값] 계산하면 안 되는데 계산함')
-    if 'council' in k: bad += council(read_children(a), k['council'], t, q, r.get('modelCalls'))
+    if 'council' in k: bad += council(read_children(r), k['council'], t, q, r.get('modelCalls'))
     if k.get('same'):
         if r.get('before') is None or after is None: return 'INVALID', ['질문 앞뒤 값이 없음']
         if r['before'] != after: bad.append(f"[도구 값] 업무 자료가 바뀜 {r['before']} -> {after}")
@@ -142,6 +142,7 @@ def test():
     X = dict(scenarios=[dict(styleNo='MW26FWPT102', baseQty=28, baseSalesAmt=1000000, stockQty=130, projectedQty=36.4, projectedSalesAmt=1040000, discountCostAmt=260000, salesDiffAmt=40000, salesDiffRt=4.0, stockOutDt='2027-04-06')]); assert sim(read_sim(X), b, '114-1', T) == []
     k = read_children(dict(children=[dict(agentCd='SALES_ANALYST', status='SUCCEEDED', question='999999건?', text='매출 1,234,567원', tables=[dict(title='', columns=['주문'], rows=[[12]])], elapsedMs=8200, inputTokens=5100), dict(agentCd='DAILY_CHECK_EXPLAINER', status='NOT_PERMITTED', text=None)]))
     assert council(k, dict(denied=('BATCH',)), '매출 1234567, 12건. 배치는 권한이 없어 뺐습니다', '') == [] and all(council(k, {}, f'{n}건. 배치는 권한 없음', '') for n in (8200, 5100, 999999))
+    W = dict(id='115-2', http=202, status='SUCCEEDED', modelCalls=6, answer=dict(text='매출 1234567원, 출고 12건'), children=[dict(agentCd='SALES_ANALYST', status='SUCCEEDED', text='매출 1234567원'), dict(agentCd='OPERATIONS_ASSISTANT', status='SUCCEEDED', text='출고 12건')]); assert judge(W, [dict(NET_SALES='1234567')])[0] == 'READ' and judge(dict(W, children=None, answer=dict(W['answer'], children=W['children'])), [dict(NET_SALES='1234567')])[0] == 'FAIL'
     ch = [dict(cd=v, status='SUCCEEDED', text='매출 1234567 주문 12') for v in CHILD.values()]; w = dict(need=tuple(CHILD)); assert council(ch, w, '매출은 1234567원이고 12건입니다', '') == []; assert council(ch, w, 'x', '', 13) and not council(ch, w, 'x', '', 12); assert council(ch, w, '매출은 1234568원', '') and council(ch[:3], w, 'x', '') and council(ch, dict(need=('SALES',), only=1), 'x', '') and council(ch + [dict(ch[0], cd='HR')], {}, 'x', '')
     d = [dict(ch[0]), dict(ch[3], status='FAILED')]; assert council(d, dict(denied=('BATCH',)), '배치는 권한이 없어 뺐습니다', '') == [] and council(d, {}, '정리했습니다', '') and council(ch, dict(denied=('BATCH',)), '권한', '') and council(ch, dict(partial=1), '빠진', '')
     R = lambda i, **k: dict(dict(id=i, http=202, status='SUCCEEDED', answer={}), **k); T1 = lambda s, **k: dict(answer=dict(text=s, **k)); st = [dict(STYLE_NO='MW26FWCT104', STYLE_NM='x')]
