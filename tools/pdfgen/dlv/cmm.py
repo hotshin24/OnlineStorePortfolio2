@@ -189,6 +189,23 @@ for gc, col, ko, en, cols, ck, ph, vals in G:
     body += vtable(GID[gc], gc, ko, ck, [(CODEID[(gc, v[0])], v[0], v[1], v[2], v[3]) for v in vals])
 _v = next(v for v in CODES[PII_COL] if v[0] == 'NON_ORDER_DELIVERY')
 body += vtable(MBR_IDS[PII_GROUP]['gid'], PII_GROUP, '개인정보 보유 사유 (회원 그룹에 더하는 배송 값만)', 'Y', [(CODEID[(PII_GROUP, _v[0])], _v[0], _v[1], _v[2], _v[3])])
+# 4. 배송 제한 지역 (손으로 쓴 V32, STB-47 A 2026-12-24): 값을 다시 적지 않고 그 파일의 행을 읽는다. G에 넣지 않아 codes.py가 V23에 또 만들지 않는다
+def _v32():
+    import ast, glob
+    p = glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'db', 'migration', 'V32__*.sql'))
+    assert len(p) == 1, p
+    out = {}
+    for t, cols, rows in re.findall(r'INSERT INTO (\w+) \(([^)]*)\) VALUES\n(.*?);\n', open(p[0], encoding='utf-8').read() + '\n', re.S):
+        out[t] = [dict(zip(cols.split(', '), ast.literal_eval(re.sub(r'\bNULL\b', 'None', r.rstrip(','))))) for r in rows.split('\n')]
+    return out['SYS_CODE_GROUP'][0], out['SYS_CODE']
+_rg, _rc = _v32()
+_rn = [_rg[f'ATTR{k}_NM'] for k in range(1, 6)]
+body += '<h2 class="g t">4. 배송 제한 지역 (V32에서 더한 그룹)</h2>'
+body += f'<div class="box">{il(_rg["CODE_GROUP_DESC"])}. 제주와 울릉 밖의 섬은 공식 목록을 찾지 못해 넣지 않았다 (STB-47 A, 2026-12-24). 값은 화면에서 고치지 못하고 Flyway 파일로만 바꾼다.</div>'
+body += ('<table><tr>' + th('CODE_GROUP_ID', '그룹 ID') + th('CODE_GROUP_CD', '그룹 코드') + th('CODE_GROUP_NM', '한글 이름 (영문 이름)') + th('OWNER_DOMAIN_CD', '소유 도메인') + '<th>차수</th><th>확정</th><th>메모</th></tr>'
+         f'<tr><td class="n">{_rg["CODE_GROUP_ID"]}</td><td class="p">{pn(_rg["CODE_GROUP_CD"])}</td><td>{ln(_rg["CODE_GROUP_NM"], _rg["CODE_GROUP_ENGLISH_NM"])}</td><td class="ty">{_rg["OWNER_DOMAIN_CD"]}</td><td class="n">1차</td>{CKS}</tr></table>')
+body += vtable(_rg['CODE_GROUP_ID'], _rg['CODE_GROUP_CD'], _rg['CODE_GROUP_NM'], 'N', [
+    (r['CODE_ID'], r['CODE_CD'], r['CODE_NM'], r['CODE_ENGLISH_NM'], r['CODE_DESC'] + ' · ' + ' · '.join(f'{n}: {r[f"ATTR{k}_VAL"]}' for k, n in enumerate(_rn, 1))) for r in _rc])
 open(OUT, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 배송 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 json.dump({'groups': {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}, 'col_codes': COLMAP},
           open(os.path.join(os.path.dirname(os.path.abspath(OUT)), 'code_ids_dlv.json'), 'w', encoding='utf-8'), ensure_ascii=False)
