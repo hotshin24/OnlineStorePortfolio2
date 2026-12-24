@@ -28,7 +28,7 @@ public final class Said {
     private static final Pattern LOW = Pattern.compile("\\b(?:at least|from|over|more than|above|min(?:imum)?|starting)\\b|이상|부터|초과|넘는"), HIGH = Pattern.compile("\\b(?:up to|under|below|less than|at most|within|max(?:imum)?|budget)\\b|이하|까지|미만|이내|예산");
     private static final Pattern PREFERS = Pattern.compile("\\b(?:ideally|if possible|prefer\\w*|would be nice|nice to have|maybe|perhaps|if you (?:can|have))\\b|되도록|가능하면|가능하다면|가급적|이왕이면|있으면|좋겠|선호");
     private static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
-    private static final Pattern MONEY = Pattern.compile("₩|\\b(?:won|krw|budget|price|cheap\\w*|spend|under|below|up to|less than|within|max(?:imum)?|k|million|thousand)\\b|[0-9]k\\b|[0-9일이삼사오육칠팔구십백천만] ?(?:만|천|원)(?!피스)|예산|가격|이하|미만|까지");
+    private static final Pattern MONEY = Pattern.compile("₩|\\b(?:won|krw|budget|price|spend|under|below|up to|less than|within|max(?:imum)?|k|million|thousand)\\b|[0-9]k\\b|[0-9일이삼사오육칠팔구십백천만] ?(?:만|천|원)(?!피스)|예산|가격|이하|미만|까지");
     private static final Pattern SOLD_OUT = Pattern.compile("\\bsold[- ]?out\\b|\\bout of stock\\b|\\bunavailable\\b|품절|매진");
 
     private static final Map<String, Pattern> COLORS = Map.ofEntries(
@@ -64,8 +64,8 @@ public final class Said {
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
 
-    /** 금액 이야기가 있는가. "오십만 원"처럼 우리가 읽지 못하는 금액은 모델이 읽은 값을 믿는다 */
-    public boolean money() { return MONEY.matcher(text).find(); }
+    /** 읽지 못한 금액 이야기가 있는가. "오십만 원"이면 모델이 읽은 값을 믿는다. 읽은 금액이 있으면 그것과 견주면 되므로 거짓이다 */
+    public boolean money() { return MONEY.matcher(text).find() && Amounts.in(text).stream().noneMatch(a -> a >= 1_000); }
 
     /** 품절도 보여 달라고 했는가 (AI-105 B) */
     public boolean soldOut() { return clauses().stream().anyMatch(c -> SOLD_OUT.matcher(c).find() && plain(SOLD_OUT.matcher(c).replaceAll(" "))); }

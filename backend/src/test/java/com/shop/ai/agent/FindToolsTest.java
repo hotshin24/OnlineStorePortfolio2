@@ -144,6 +144,7 @@ class FindToolsTest {
         assertThat(r.conditions()).doesNotContainKey("MAX_PRICE");
         assertThat(answer("{\"text\":\"Ok.\"}", r).choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Up to ₩200,000", 2));
         assertThat(run(SearchState.EMPTY, "오십만 원까지요", "maxPrice", 500_000).conditions()).as("금액 이야기는 있는데 읽지 못함").containsEntry("MAX_PRICE", "500000");
+        for (String said : List.of("something cheap", "I paid 900,000 won last year", "free shipping over 50,000 won?")) assertThat(run(SearchState.EMPTY, said, "maxPrice", 100_000).conditions()).as(said).doesNotContainKey("MAX_PRICE");
         assertThat(run(SearchState.EMPTY, "원피스 보여 주세요", "maxPrice", 200_000).conditions()).as("원피스는 금액이 아니다").doesNotContainKey("MAX_PRICE");
         Rows silk = run(SearchState.EMPTY.set(Kind.MATERIAL, List.of("WOOL"), true), "anything in silk?", "materials", "SILK");
         assertThat(answer("{\"text\":\"Ok.\"}", silk).choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Silk", 0));
