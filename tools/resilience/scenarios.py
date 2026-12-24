@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
 from shop import MODEL, PG, Admin, Client, Order, ask, one, sql, tool, until
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE)); RESULT = ROOT + '/docs/아키텍처고도화/시험결과_14번.jsonl'
+DEMO = os.environ.get('CHAOS_DEMO') == '1'; ROUNDS = 1 if DEMO else 3      # 시연은 한 번만 보이고 시험결과 파일에 적지 않는다
 BUYERS, AI_USERS = 50, 18           # 실시간 AI 자리 6 + 대기 12 = 18을 모두 채운다
 QUICK = dict(ttft_ms=300, sigma=.2, tok_per_s=1000, out=50, calls=1)
 OPEN_AI = 'SELECT COUNT(*) FROM SYS_AI_RUN WHERE ENDED_AT IS NULL'
@@ -48,6 +49,7 @@ def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
     row = dict(block=block, result='PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
+    if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 0 if ok else 1
 
 
@@ -64,8 +66,8 @@ def prepare(w):
 def race(w):
     """F8 마지막 재고 1개를 50명이 함께 산다. 3회, 회마다 다른 SKU. 재고 1은 실제 주문으로 맞춘다(DB를 고치지 않는다)"""
     cs = logins(w, 0, BUYERS); rounds = []; raw = []
-    pick = [int(r[0]) for r in sql(f"SELECT SKU_ID FROM INV_STOCK WHERE SKU_ID IN ({','.join(map(str, skus(1) + low()))}) GROUP BY SKU_ID HAVING SUM(GREATEST(GENERAL_ORDERABLE_QTY,0)) BETWEEN 1 AND 6 ORDER BY SUM(GENERAL_ORDERABLE_QTY), SKU_ID LIMIT 3")]
-    assert len(pick) == 3, '재고가 적은 SKU가 모자람'
+    pick = [int(r[0]) for r in sql(f"SELECT SKU_ID FROM INV_STOCK WHERE SKU_ID IN ({','.join(map(str, skus(1) + low()))}) GROUP BY SKU_ID HAVING SUM(GREATEST(GENERAL_ORDERABLE_QTY,0)) BETWEEN 1 AND 6 ORDER BY SUM(GENERAL_ORDERABLE_QTY), SKU_ID LIMIT {ROUNDS}")]
+    assert len(pick) == ROUNDS, '재고가 적은 SKU가 모자람'
     for sku in pick:
         i = 0
         while left(sku) > 1: assert Order(cs[i], sku).run().ok, '재고를 1로 맞추는 주문 실패'; i += 1
@@ -203,7 +205,7 @@ def ai_flood(w, n=80):
 def restart(w):
     """F6 AI 실행, 주문, 결제 승인이 진행 중일 때 kill -9. 결제사는 승인했지만 우리는 답을 못 받은 결제를 회마다 하나 만든다"""
     ss = skus(20); rounds = []
-    for i in range(3):
+    for i in range(ROUNDS):
         buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + 6); ai_on(w, fault=dict(hang=1)); b = checks.base(); [ask(c) for c in ai]; until(lambda: one("SELECT COUNT(*) FROM SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") >= 6, 20, '모델 호출 중')
         o = Order(logins(w, 10 + i, 11 + i)[0], ss[-1 - i]); assert o.quote() and o.create() and o.start(); tool(PG, '/_fault', dict(mode='silent_after')); t = threading.Thread(target=o.confirm); t.start(); until(lambda: o.pay_no in checks.ledger(w + '/pg.db'), 10, '결제사 승인')
         out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss, 60))); th.start(); time.sleep(1.5); moment = dict(openAi=one(OPEN_AI), waitingPay=one(f"SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']} AND PAYMENT_STATUS_CD='AUTHENTICATED'"), openOrders=one(f"SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID>{b['o']} AND ORDER_STATUS_CD='PAYMENT_PENDING'"))
