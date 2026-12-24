@@ -26,7 +26,8 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
     /** 같은 종류의 값, 기억하는 품번의 수 */
     // 보인 품번이 이보다 많으면 오래된 것부터 잊어 더 보기에 다시 나온다. 검색을 SQL로 옮기는 기준(보이는 상품 1,000개, AI-124)과 같다
     static final int MAX_VALUES = 3, MAX_SHOWN = 1_000, MAX_EXCLUDED = 50;
-    public static final Pattern STYLE_NO = Pattern.compile("[A-Z0-9]{8,12}");
+    /** AI가 받는 품번의 모양은 여기 하나다. 브랜드 약어로 시작하므로 숫자만 있는 번호(전화, 송장)는 품번이 아니다 */
+    public static final Pattern STYLE_NO = Pattern.compile("[A-Z][A-Z0-9]{7,11}");
 
     /** MATCH는 말에 맞는 순서(후보는 신상품부터) */
     public enum Sort { MATCH, NEW, PRICE_ASC }

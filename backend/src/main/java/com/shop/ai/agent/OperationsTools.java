@@ -29,7 +29,6 @@ public class OperationsTools {
     static final int MAX_ROWS = 20;
     /** 예외 처리함이 종류마다 읽는 최대 건수 */
     private static final int READ_LIMIT = AdminPaymentQueryService.EXCEPTION_LIMIT;
-    static final String STYLE_NO = "[A-Z0-9]{8,12}";
 
     private final AdminHomeService home;
     private final SupplyDeadlineService supply;
@@ -122,7 +121,7 @@ public class OperationsTools {
 
     private AiTool stockSearch() {
         return new AiTool("stock_search", "담당 창고의 재고. 일반 주문 가능 수량이 적은 순. summary는 조건에 맞는 전체의 합계",
-                List.of(Param.no("styleNo", "품번", false, STYLE_NO), Param.code("soldOut", "품절만 보려면 Y", false, Set.of("Y")), limit()),
+                List.of(ToolKit.styleNo(false), Param.code("soldOut", "품절만 보려면 Y", false, Set.of("Y")), limit()),
                 "INV_STOCK", Scope.WAREHOUSE, true, Set.of("warehouse", "styleNo", "skuNo", "styleNm", "color", "size", "orderableQty", "reservedQty", "allocatedQty"), MAX_ROWS, c -> {
             AdminStockQueryService.Page p = stocks.list(new AdminStockQueryService.Search(null, null, null, null, c.code("styleNo"), null, null, null, null, null,
                     "Y".equals(c.code("soldOut")), false, false, false, false, false, false, null), 1, c.number("limit", MAX_ROWS), c.warehouses().withAllMark());
