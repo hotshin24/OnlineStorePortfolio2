@@ -25,6 +25,7 @@ dependencies {
     implementation("org.flywaydb:flyway-mysql")
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0")
     // 통계 엑셀 내려받기 (구현 IM-223 A, 스트리밍 SXSSF)
+    implementation("com.anthropic:anthropic-java:3.24.0")   // AI 모델 호출 (기본은 꺼짐)
     implementation("org.apache.poi:poi-ooxml:5.4.1")
     runtimeOnly("com.mysql:mysql-connector-j")
     // API 문서 (구현 IM-342 A): OpenAPI 명세 → 화면 앱의 openapi-typescript 타입. 로컬에서만 켬 (shop.openapi.enabled)

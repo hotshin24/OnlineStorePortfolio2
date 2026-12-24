@@ -19,6 +19,17 @@
          WHERE m.MEMBER_ID = #{memberId}
     </select>
 
+    <!-- AI 도구 관문이 부를 때마다 보는 회원 상태 (AI-76 A). 로그아웃한 기기는 남은 액세스 토큰이 있어도 막는다: 그 기기의 마지막 리프레시 토큰이 살아 있어야 한다 -->
+    <select id="countAliveOnDevice" resultType="int">
+        SELECT COUNT(*)
+          FROM MBR_MEMBER m
+          LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
+          JOIN MBR_DEVICE_SESSION t ON t.DEVICE_SESSION_ID = (SELECT MAX(x.DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION x
+                WHERE x.PARENT_DEVICE_SESSION_ID = #{deviceId} AND x.MEMBER_ID = #{memberId} AND x.DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN')
+         WHERE m.MEMBER_ID = #{memberId} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND COALESCE(d.IDENTITY_REVERIFICATION_REQUIRED_YN, 'N') = 'N'
+           AND t.REFRESH_TOKEN_REVOKED_AT IS NULL AND t.REFRESH_TOKEN_EXPIRES_AT &gt; #{now}
+    </select>
+
     <select id="findIdByMemberNo" resultType="long">
         SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}
     </select>

@@ -83,6 +83,7 @@ class AiToolDbTest {
     @Autowired com.shop.admin.query.AdminStockQueryService stocks;
     @Autowired com.shop.batch.admin.BatchAdminService batches;
     @Autowired com.shop.inventory.service.StockExceptionService exceptions;
+    @Autowired com.shop.member.service.MemberGuard members;
     @Autowired Clock clock;
     @Autowired SqlSessionFactory sqlSessions;
 
@@ -96,7 +97,7 @@ class AiToolDbTest {
         maxSession = jdbc.queryForObject("SELECT COALESCE(MAX(ADMIN_SESSION_ID), 0) FROM SYS_ADMIN_SESSION", Long.class);
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID IN (1, 21)", NOW.minusDays(1));
         AiEngineLimits l = new AiEngineLimits(new AiEngineLimits.Lane(2, 2), new AiEngineLimits.Lane(1, 1), 2, 1, Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(2), false);
-        gate = new AiToolGate(new AiCallPermits(l, tx), authz, s -> s instanceof AiSubject.Admin a && sessions.isAlive(a.adminUserId(), a.adminSessionId()), clock);
+        gate = new AiToolGate(new AiCallPermits(l, tx), authz, new com.shop.ai.tool.AiSubjects(sessions, members, clock), clock);
         tools = AiToolGate.index(java.util.stream.Stream.concat(new OperationsTools(home, supply, queries, payments, stocks).all().stream(),
                 new com.shop.ai.agent.BatchTools(batches, exceptions, Map.of(), clock).all().stream()).toList());
         root = login(1);
@@ -256,5 +257,36 @@ class AiToolDbTest {
         assertThat(call(root, tools, "batch_run", Map.of("runId", 999_999_999)).rows()).isEmpty();
         assertThat(call(ich, tools, "batch_run", Map.of("runId", (int) id)).denial()).isEqualTo(Denial.PERMISSION);
         assertThat(call(root, tools, "batch_runs", Map.of("days", 31)).totalCnt()).isEqualTo(batches.runs(null, null, NOW.toLocalDate().minusDays(30), NOW.toLocalDate(), 1, 1).totalCnt());
+    }
+
+    @Test
+    @DisplayName("회원: 로그아웃한 기기, 만료된 로그인, 남의 기기, 본인인증을 다시 해야 하는 회원이면 막힌다. 관리자 도구는 회원에게 주어도 거절된다")
+    void memberSubject() {
+        Map<String, Object> t = jdbc.queryForList("SELECT DEVICE_SESSION_ID, PARENT_DEVICE_SESSION_ID, MEMBER_ID, REFRESH_TOKEN_EXPIRES_AT, REFRESH_TOKEN_REVOKED_AT, REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t"
+                + " WHERE DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND MEMBER_ID = 1 AND DEVICE_SESSION_ID = (SELECT MAX(x.DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION x WHERE x.PARENT_DEVICE_SESSION_ID = t.PARENT_DEVICE_SESSION_ID) LIMIT 1").getFirst();
+        String token = "UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_EXPIRES_AT = ?, REFRESH_TOKEN_REVOKED_AT = ?, REFRESH_TOKEN_REVOCATION_REASON_CD = ? WHERE DEVICE_SESSION_ID = ?";
+        String status = "UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = ? WHERE MEMBER_ID = 1";
+        String was = jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = 1", String.class);
+        long id = (long) t.get("DEVICE_SESSION_ID"), device = (long) t.get("PARENT_DEVICE_SESSION_ID");
+        AiSubject me = new AiSubject.Member(1, device), other = new AiSubject.Member(2, device);
+        Map<String, AiTool> open = one("open", true, c -> Rows.of(List.of(Map.of("v", 1))));
+        try {
+            jdbc.update(status, "ACTIVE");
+            jdbc.update(token, NOW.plusDays(1), null, null, id);
+            assertThat(call(me, open, "open").ok()).isTrue();
+            assertThat(call(me, tools, "hold_reasons").denial()).isEqualTo(Denial.PERMISSION);
+            assertThat(call(other, open, "open").denial()).as("남의 기기").isEqualTo(Denial.SUBJECT);
+            jdbc.update(token, NOW.plusDays(1), NOW, "LOGOUT", id);
+            assertThat(call(me, open, "open").denial()).as("로그아웃").isEqualTo(Denial.SUBJECT);
+            jdbc.update(token, NOW, null, null, id);
+            assertThat(call(me, open, "open").denial()).as("만료").isEqualTo(Denial.SUBJECT);
+            jdbc.update(token, NOW.plusDays(1), null, null, id);
+            jdbc.update("UPDATE MBR_MEMBER_DETAIL SET IDENTITY_REVERIFICATION_REQUIRED_YN = 'Y' WHERE MEMBER_ID = 1");
+            assertThat(call(me, open, "open").denial()).as("본인인증을 다시 해야 함").isEqualTo(Denial.SUBJECT);
+        } finally {
+            jdbc.update(status, was);
+            jdbc.update("UPDATE MBR_MEMBER_DETAIL SET IDENTITY_REVERIFICATION_REQUIRED_YN = 'N' WHERE MEMBER_ID = 1");
+            jdbc.update(token, t.get("REFRESH_TOKEN_EXPIRES_AT"), t.get("REFRESH_TOKEN_REVOKED_AT"), t.get("REFRESH_TOKEN_REVOCATION_REASON_CD"), id);
+        }
     }
 }

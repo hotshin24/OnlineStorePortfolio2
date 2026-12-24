@@ -1,0 +1,182 @@
+package com.shop.ai.answer;
+
+import com.shop.ai.answer.AiAnswer.Draft;
+import com.shop.ai.answer.AiAnswer.Link;
+import com.shop.ai.answer.AiAnswer.Product;
+import com.shop.ai.answer.AiAnswer.Source;
+import com.shop.ai.answer.AiAnswer.Table;
+import com.shop.ai.tool.AiToolGate.Outcome;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 모델의 마지막 답(JSON)을 검사해 화면에 줄 답으로 바꾼다 (구현 명세 2장).
+ * 모델은 어느 자료의 몇 번째 줄인지만 고르고 값은 이번 실행의 도구 결과에서 서버가 채운다. 자료에 없는 숫자나 번호가 든 글은 뺀다.
+ * 정해진 모양이 아니면 null이고, 그 실행은 형식 오류로 끝난다.
+ */
+public class AiAnswerReader {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources");
+    private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"));
+    /** 영문 대문자와 숫자가 섞인 번호(주문번호, 품번, SKU). 통째로 비교한다 */
+    private static final Pattern CODE = Pattern.compile("(?<![A-Za-z0-9])(?=[A-Z0-9-]*[A-Z])(?=[A-Z0-9-]*[0-9])[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9])");
+    private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:,[0-9]{3})*(?:\\.[0-9]+)?");
+    private static final Pattern LIST_MARK = Pattern.compile("(?m)^\\s*[0-9]{1,2}[.)]\\s");
+
+    /** 초안을 쓸 수 있는 칸: 이름표와 글자 수. 편집 창의 길이와 같다 */
+    public record DraftField(String label, int maxLength) {}
+
+    /**
+     * @param menus      이 사람이 볼 수 있는 메뉴 (권한 "메뉴:동작" 목록에서 READ)
+     * @param labels     칸 이름 → 화면에 보일 이름표
+     * @param draftFields 초안을 허용한 칸. 초안을 쓰지 않는 에이전트는 빈 것
+     */
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields) {}
+
+    /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
+    public static AiAnswer read(String raw, String given, Map<String, Outcome> evidence, Rules rules) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!wellFormed(a)) return null;
+        Allowed ok = new Allowed(given, evidence.values());
+        List<Table> tables = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (JsonNode t : a.path("tables")) {
+            Table x = table(t, evidence, rules.labels(), ok);
+            if (x == null) continue;
+            tables.add(x);
+            used.add(t.path("ref").asString());
+        }
+        List<Link> links = new ArrayList<>();
+        for (JsonNode l : a.path("links")) for (AiScreen s : AiScreen.values())
+            if (s.name().equals(l.asString()) && rules.menus().contains(s.menu + ":READ")) links.add(new Link(s.label, s.path));
+        List<String> missing = new ArrayList<>(), points = new ArrayList<>();
+        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString())) points.add(c.asString().strip());
+        if (points.size() < a.path("checkPoints").size()) missing.add("확인할 점 일부");
+        List<Draft> drafts = new ArrayList<>();
+        for (JsonNode d : a.path("drafts")) {
+            DraftField f = rules.draftFields().get(d.path("field").asString());
+            String v = d.path("value").asString().strip();
+            if (f != null && !v.isEmpty() && v.length() <= f.maxLength() && ok.text(v)) drafts.add(new Draft(d.path("field").asString(), f.label(), v));
+        }
+        if (drafts.size() < a.path("drafts").size()) missing.add("초안 일부");
+        List<Product> products = new ArrayList<>();
+        for (JsonNode p : a.path("products")) {
+            String no = p.path("styleNo").asString(), why = p.path("why").asString();
+            if (ok.has("styleNo", no)) products.add(new Product(no, ok.text(why) ? why.strip() : ""));
+        }
+        List<Source> sources = new ArrayList<>();
+        for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
+        evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(o.tool(), null, o.asOf().toString())); });
+        String text = a.path("text").asString().strip();
+        if (!ok.text(text) || text.isEmpty()) {
+            if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty()) return null;
+            if (!text.isEmpty()) missing.add("설명");
+            text = "아래 자료를 확인해 주세요.";
+        }
+        return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
+    }
+
+    private static boolean wellFormed(JsonNode a) {
+        if (!a.isObject() || !a.path("text").isString()) return false;
+        for (Map.Entry<String, JsonNode> e : a.properties()) {
+            if (!KEYS.contains(e.getKey())) return false;
+            if (e.getKey().equals("text")) continue;
+            if (!e.getValue().isArray()) return false;
+            Set<String> child = CHILD_KEYS.get(e.getKey());
+            for (JsonNode x : e.getValue()) {
+                if (child == null ? !x.isString() : !x.isObject()) return false;
+                if (child != null) for (Map.Entry<String, JsonNode> y : x.properties()) if (!child.contains(y.getKey())) return false;
+            }
+        }
+        return true;
+    }
+
+    /** 자료 번호, 칸, 줄 번호가 하나라도 이번 실행의 것이 아니면 표를 통째로 뺀다 */
+    private static Table table(JsonNode t, Map<String, Outcome> evidence, Map<String, String> labels, Allowed ok) {
+        Outcome o = evidence.get(t.path("ref").asString());
+        if (o == null || !o.ok() || t.path("columns").isEmpty() || t.path("rows").isEmpty()) return null;
+        List<String> cols = new ArrayList<>();
+        for (JsonNode c : t.path("columns")) {
+            if (o.rows().stream().noneMatch(r -> r.containsKey(c.asString()))) return null;
+            cols.add(c.asString());
+        }
+        List<List<String>> rows = new ArrayList<>();
+        for (JsonNode n : t.path("rows")) {
+            if (!n.isInt() || n.asInt() < 0 || n.asInt() >= o.rows().size()) return null;
+            Map<String, Object> r = o.rows().get(n.asInt());
+            rows.add(cols.stream().map(c -> r.get(c) == null ? "-" : r.get(c).toString()).toList());
+        }
+        ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
+        String title = t.path("title").asString("").strip();
+        return new Table(ok.text(title) ? title : "", cols.stream().map(c -> labels.getOrDefault(c, c)).toList(), rows);
+    }
+
+    /** 이번 실행의 자료와 질문에 있는 값 */
+    private static class Allowed {
+        private final Set<BigDecimal> numbers = new HashSet<>();
+        private final Set<String> codes = new HashSet<>();
+        private final Map<String, Set<String>> byField = new java.util.HashMap<>();
+
+        Allowed(String given, Collection<Outcome> outcomes) {
+            add(given);
+            for (Outcome o : outcomes) {
+                if (!o.ok()) continue;
+                numbers.add(BigDecimal.valueOf(o.totalCnt()));
+                numbers.add(BigDecimal.valueOf(o.rows().size()));
+                add(o.asOf().toString());
+                collect(o.summary());
+                o.rows().forEach(this::collect);
+            }
+        }
+
+        private void collect(Object v) {
+            if (v instanceof Map<?, ?> m) m.forEach((k, x) -> {
+                if (x instanceof String s) byField.computeIfAbsent(k.toString(), n -> new HashSet<>()).add(s);
+                collect(x);
+            });
+            else if (v instanceof Collection<?> c) c.forEach(this::collect);
+            else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v.toString());
+        }
+
+        private void add(String s) {
+            Matcher m = CODE.matcher(s);
+            while (m.find()) codes.add(m.group());
+            m = NUMBER.matcher(s);
+            while (m.find()) numbers.add(number(m.group()));
+        }
+
+        boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
+
+        boolean text(String s) {
+            String rest = LIST_MARK.matcher(s).replaceAll("");
+            Matcher m = CODE.matcher(rest);
+            while (m.find()) if (!codes.contains(m.group())) return false;
+            m = NUMBER.matcher(CODE.matcher(rest).replaceAll(" "));
+            while (m.find()) if (!numbers.contains(number(m.group()))) return false;
+            return true;
+        }
+
+        /** 1,000 = 1000 = 1000.0, 07 = 7 */
+        private static BigDecimal number(String s) {
+            BigDecimal d = new BigDecimal(s.replace(",", "")).stripTrailingZeros();
+            return d.scale() < 0 ? d.setScale(0) : d;
+        }
+    }
+}

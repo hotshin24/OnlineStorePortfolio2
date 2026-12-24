@@ -126,7 +126,7 @@ class AiRunLoopTest {
 
     private Result ask(AiRunLoop on, Budget b, java.util.function.BooleanSupplier canceled, AiRunLoop.Recorder to) {
         used = new AiRunAllowance(b.caps());
-        return ActorContext.callAs(ME.actor(), () -> on.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b.timing()), used, ME, "재고 보여줘", canceled, to));
+        return ActorContext.callAs(ME.actor(), () -> on.run(new Agent(A, "fake", "도우미", List.of(stock, broken), b.timing(), com.shop.ai.model.AiModelClient.Options.DEFAULT, null), used, ME, "재고 보여줘", canceled, to));
     }
 
     private void allow(List<Long> warehouses) {
@@ -145,7 +145,9 @@ class AiRunLoopTest {
     void answers() {
         allow(List.of(1L));
         model.thenTools(A, call("c1", "stock", Map.of("days", 7)), call("c2", "stock", Map.of("grade", "A"))).thenText(A, "S1이 3개입니다.");
-        assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.SUCCEEDED, null, "S1이 3개입니다."));
+        Result r = ask(budget(5, 5, 0));
+        assertThat(r.answer()).isEqualTo("S1이 3개입니다.");
+        assertThat(r.evidence().keySet()).containsExactly("r2", "r3");
         assertThat(sentToModel()).contains("\"SKU_NO\":\"S1\"", "\"totalCnt\":7", "\"truncated\":true").doesNotContain("010-1111", "PHONE", "S3");
         assertThat(actors).containsExactly(ME.actor(), ME.actor());
         assertThat(asked).allSatisfy(c -> assertThat(c.warehouses().forService()).containsExactly(1L));

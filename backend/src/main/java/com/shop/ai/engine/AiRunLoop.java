@@ -31,6 +31,7 @@ public class AiRunLoop {
     private static final Logger log = LoggerFactory.getLogger(AiRunLoop.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private static final int VENDOR_PROMPT_TOKENS = 1_000;   // 넉넉히 잡은 값. 실제 모델 시험에서 확인
     private static final int TOOLS_AT_ONCE = 4;   // 초안: DB 허가 2개에 몰리지 않게 함께 부르는 도구 수
 
     /** 시간과 재시도 (AI-85 B). 재시도는 호출마다 maxRetries번, 업체가 기다릴 시간을 알려 주지 않으면 retryMin~retryMax 사이 무작위 */
@@ -43,13 +44,16 @@ public class AiRunLoop {
         }
     }
 
-    public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing) {}
+    public record Agent(String code, String model, String system, List<AiTool> tools, Timing timing, AiModelClient.Options options, Map<String, Object> resultSchema) {}
 
     public enum End { SUCCEEDED, CANCELED, FAILED }
 
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
-    public record Result(End end, Failure failure, String answer) {
+    /** answer = 검사하기 전의 모델 답, evidence = 자료 번호(r2) → 이번 실행의 도구 결과. 둘 다 성공일 때만 있다 */
+    public record Result(End end, Failure failure, String answer, Map<String, Outcome> evidence) {
+        public Result(End end, Failure failure, String answer) { this(end, failure, answer, Map.of()); }
+
         static Result failed(Failure f) { return new Result(End.FAILED, f, null); }
     }
 
@@ -96,6 +100,7 @@ public class AiRunLoop {
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
         List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
+        Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
@@ -107,7 +112,7 @@ public class AiRunLoop {
                     Duration left = Duration.ofNanos(end - System.nanoTime());
                     if (left.isNegative() || left.isZero()) return Result.failed(Failure.TIMEOUT);
                     List<Message> soFar = List.copyOf(messages);
-                    AiRunAllowance.Hold hold = allowance.reserveModel(JSON.writeValueAsBytes(List.of(agent.system(), soFar, specs)).length);
+                    AiRunAllowance.Hold hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
                     modelSeq = ++seq;
                     int callSeq = modelSeq, callTurn = turn, callAttempt = attempt;
                     Integer callRetryOf = retryOf;
@@ -116,7 +121,7 @@ public class AiRunLoop {
                         reply = permits.model(left, rest -> {
                             recorder.modelStarted(new ModelStart(callSeq, callTurn, callAttempt, callRetryOf, Duration.ofNanos(System.nanoTime() - asked), hold.upper()));
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
-                                hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout()));
+                                hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
                         recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model()));
                     } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
@@ -142,7 +147,7 @@ public class AiRunLoop {
                 if (reply.calls().isEmpty()) {
                     if (reply.text() == null || reply.text().isBlank()) return Result.failed(Failure.BAD_REPLY);
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
-                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, reply.text()) : Result.failed(Failure.SUBJECT_REVOKED);
+                    return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, reply.text(), evidence) : Result.failed(Failure.SUBJECT_REVOKED);
                 }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                 if (reply.calls().stream().map(AiModelClient.ToolCall::id).distinct().count() < reply.calls().size()) return Result.failed(Failure.BAD_REPLY);   // 결과를 어느 요청에 돌려줄지 모른다
@@ -163,6 +168,7 @@ public class AiRunLoop {
                     Outcome o = done.get(i).ok() ? done.get(i).value() : Outcome.denied(AiToolGate.nameForRecord(tools, c.name()), AiToolGate.Denial.INTERRUPTED);
                     String sent = JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i)));
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
+                    if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
                     revoked |= o.denial() != null && o.denial().fatal;
                     results.add(new ToolResult(c.id(), !o.ok(), sent));
                 }
@@ -183,6 +189,14 @@ public class AiRunLoop {
             log.error("AI 실행 내부 오류 {} {} {}", agent.code(), e.getClass().getName(), at);
             return Result.failed(Failure.INTERNAL);
         }
+    }
+
+    /**
+     * 이번 요청의 입력 토큰 상한: 보낼 글의 바이트 수(토큰 하나는 적어도 1바이트) + 그대로 돌려줄 지난 답의 몫 + 업체가 도구와 답 형식 때문에 붙이는 지시문.
+     */
+    private static long inputUpper(Agent agent, List<Message> messages, List<AiModelClient.ToolSpec> specs) {
+        long bytes = JSON.writeValueAsBytes(List.of(agent.system(), messages, specs, agent.resultSchema() == null ? Map.of() : agent.resultSchema())).length;
+        return bytes + VENDOR_PROMPT_TOKENS + messages.stream().filter(m -> m.turn() != null).mapToLong(m -> m.turn().tokensUpper()).sum();
     }
 
     /** 거절은 까닭만 알린다. 권한과 담당 범위는 구분하지 않는다 */

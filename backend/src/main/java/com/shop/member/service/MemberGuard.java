@@ -49,4 +49,9 @@ public class MemberGuard implements MemberAccessGuard {
         }
         return new Denial(ErrorCode.MEMBER_NOT_ACTIVE, "이용할 수 없는 회원 상태입니다: " + status);
     }
+
+    /** 이 회원이 이 기기에서 지금도 로그인해 있는가. 로그아웃하면 남은 15분 토큰과 상관없이 거짓 (AI 도구 관문, AI-76 A) */
+    public boolean isAlive(long memberId, long deviceId, java.time.LocalDateTime now) {
+        return mapper.countAliveOnDevice(memberId, deviceId, now) == 1;
+    }
 }
