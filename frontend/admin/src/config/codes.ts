@@ -996,3 +996,34 @@ export const CLAIM_APPLICANT: CodeList = [
 /** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
 export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
 export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];
+
+// ---------------------------------------------------------------- 회수 (22번, 배송 확정 설계 DC-237~DC-268, 값은 V51 공통코드와 같음)
+export const PICKUP_REQUEST_STATUS: CodeList = [
+  ["PICKUP_READY", "접수 대기"], ["PICKUP_BOOKED", "접수 완료"], ["PICKUP_FAILED", "회수 실패"], ["ARRIVAL_CHECKING", "수량 확인 중"], ["PICKUP_COMPLETED", "회수 완료"], ["CANCELED", "취소"],
+];
+export const PICKUP_REASON: CodeList = [["RETURN_PICKUP", "반품"], ["EXCHANGE_PICKUP", "교환"], ["REPAIR_PICKUP", "수선"]];
+export const PICKUP_ITEM_STATUS: CodeList = [["WAITING", "접수 대기"], ["IN_PROGRESS", "회수 중"], ["EXCEPTION_CHECKING", "예외 확인 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+/** 택배 접수(DLV_PICKUP) 상태 */
+export const PICKUP_STATUS: CodeList = [
+  ["PICKUP_REQUESTED", "회수 접수"], ["PICKUP_FAILED", "회수 실패"], ["IN_TRANSIT", "배송 중"], ["DELIVERED", "창고 도착"], ["CANCELED", "취소"], ["LOST", "분실"], ["CLOSED_MIXED", "혼합 종결"],
+];
+/** 회수 박스(운송장) 상태 */
+export const PICKUP_WAYBILL_STATUS: CodeList = [
+  ["INVOICE_ISSUED", "송장 발번"], ["PICKED_UP", "집화"], ["IN_TRANSIT", "이동 중"], ["DELIVERED", "창고 도착"], ["PICKUP_FAILED", "회수 실패"], ["LOST", "분실"], ["INVOICE_CANCELED", "송장 취소"],
+];
+export const PICKUP_FAILURE_REASON: CodeList = [
+  ["CUSTOMER_ABSENT", "고객 부재"], ["ITEM_NOT_READY", "상품 미준비"], ["ADDRESS_ERROR", "주소 오류"], ["CUSTOMER_REFUSED", "고객 거부"], ["COURIER_MISSED", "택배사 미방문"], ["OTHER", "기타"],
+];
+export const PICKUP_CANCEL_REASON: CodeList = [["CLAIM_WITHDRAWN", "고객 철회"], ["ADDRESS_CHANGED", "회수지 변경"], ["SPLIT_TO_NEW_RETURN", "새 반품으로 분리"], ["NOT_BOOKED_AT_COURIER", "택배사에 접수되지 않음"]];
+export const PICKUP_MANUAL_CHECK_REASON: CodeList = [["PICKUP_RETRY_LIMIT_EXCEEDED", "재접수 한도 초과"], ["INTERNAL_TARGET_EXCEEDED", "내부 목표 초과"], ["COURIER_INTERFACE_FAILED", "택배사 연동 실패"], ["OTHER", "기타"]];
+export const PICKUP_CHANGE_REASON: CodeList = [
+  ["PICKUP_REQUEST_CREATED", "요청 생성"], ["PICKUP_BOOKED", "택배 접수"], ["VISIT_FAILED", "방문 실패"], ["PICKUP_REBOOKED", "재접수"], ["PICKUP_DEPARTED", "회수 출발"], ["WAREHOUSE_ARRIVED", "창고 도착"],
+  ["CLAIM_WITHDRAWN", "고객 철회"], ["ACCIDENT_RESULT", "사고 조사 결과"], ["ADMIN_ACTION", "관리자 처리"], ["CORRECTION", "정정"], ["OTHER", "기타"], ["COUNT_STARTED", "수량 확인 시작"],
+  ["COUNT_COMPLETED", "수량 확인 완료"], ["PICKUP_CANCELED", "접수 취소"], ["SENDER_ADDRESS_CHANGED", "회수지 변경"], ["NOT_BOOKED_CONFIRMED", "접수되지 않음 확인"], ["LOSS_CONFIRMED", "분실 확정"], ["PICKUP_LINKED", "접수 연결"],
+];
+export const TRACKING_DECISION: CodeList = [
+  ["APPLIED", "반영"], ["STATUS_UNCHANGED", "변경 없음"], ["STALE_EVENT", "지난 이벤트"], ["UNMAPPED_CODE", "대응 없음"], ["CANCELED_WAYBILL", "취소 송장"], ["INVALID_TRANSITION", "허용 안 되는 변경"], ["ORDER_UNCERTAIN", "순서 확인 필요"],
+];
+/** 사람이 고르는 세는 방법. 박스 분실(BOX_LOST)은 분실 확정 처리가 서버에서 넣음 */
+export const COUNT_METHOD: CodeList = [["BARCODE_SCAN", "바코드 스캔"], ["MANUAL_COUNT", "수기 확인"]];
+export const EXCESS_HANDLING: CodeList = [["RETURN_TO_CUSTOMER", "고객에게 반송"], ["REGISTER_NEW_RETURN", "새 반품으로 접수"]];
