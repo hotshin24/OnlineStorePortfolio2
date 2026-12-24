@@ -74,4 +74,37 @@ class FakeVendorGuardTest {
             for (Class<?> c : DEMO_ONLY) assertThat(f.getBeanNamesForType(c)).as(name + " " + c.getSimpleName()).hasSize("test".equals(name) ? 1 : 0);
         }
     }
+
+    /** 웹 서버와 주소 연결만 켠 앱. 로그인 확인과 DB는 없다 */
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    @org.springframework.boot.autoconfigure.ImportAutoConfiguration({org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration.class,
+            org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration.class, org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration.class})
+    @org.springframework.context.annotation.Import({FakeAdminMfaDemoController.class, FakeIdentityDemoController.class, DemoSocialController.class})
+    static class WebOnly {}
+
+    @Test
+    @DisplayName("데모 전용 주소 3곳에 실제로 요청하면: 운영은 모두 404, 시험 환경은 404가 아니다")
+    void demoAddressesOverHttp() throws Exception {
+        for (String name : List.of("production", "test")) {
+            var app = new SpringApplicationBuilder(WebOnly.class).initializers(c -> {
+                var g = (org.springframework.context.support.GenericApplicationContext) c;
+                for (Class<?> dep : List.of(com.shop.notification.vendor.FakeNotificationVendorClient.class, com.shop.admin.mapper.AdminMapper.class, com.shop.common.crypto.FieldCipher.class,
+                        com.shop.member.idv.FakeIdentityVerificationClient.class, com.shop.member.social.DemoSocialProviderClient.class)) register(g, dep);
+            }).run("--spring.config.location=optional:classpath:/none.yml", "--server.port=0", "--shop.environment=" + name, "--shop.notification.vendor.client=fake",
+                    "--shop.member.social.client=demo", "--shop.member.identity-verification.client=fake");
+            try (app) {
+                String base = "http://127.0.0.1:" + app.getEnvironment().getProperty("local.server.port");
+                for (String[] r : new String[][] {{"GET", "/api/admin/auth/mfa/demo-code"}, {"GET", "/api/members/social/demo/authorize"}, {"POST", "/api/members/identity-verifications/T1/demo-subject"}}) {
+                    int status = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(base + r[1]))
+                            .method(r[0], java.net.http.HttpRequest.BodyPublishers.noBody()).build(), java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+                    if (name.equals("production")) assertThat(status).as(r[1]).isEqualTo(404);
+                    else assertThat(status).as(r[1]).isNotEqualTo(404);
+                }
+            }
+        }
+    }
+
+    private static <T> void register(org.springframework.context.support.GenericApplicationContext g, Class<T> type) {
+        g.registerBean(type, () -> org.mockito.Mockito.mock(type));
+    }
 }
