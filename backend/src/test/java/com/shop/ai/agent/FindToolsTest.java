@@ -58,7 +58,16 @@ class FindToolsTest {
             n.pathKey = "OUTER";
             n.name = "Outerwear";
             n.styleCnt = 6;
-            return List.of(n);
+            CategoryNode coat = new CategoryNode(), acc = new CategoryNode(), hat = new CategoryNode();
+            coat.pathKey = "OUTER/COAT";
+            coat.name = "Coats";
+            n.children.add(coat);
+            acc.pathKey = "ACC";
+            acc.name = "Accessories";
+            hat.pathKey = "ACC/HAT";
+            hat.name = "Hats";
+            acc.children.add(hat);
+            return List.of(n, acc);
         }
     };
     private static final AiTool FIND = new FindTools(PRODUCTS, new ProductSearch(PRODUCTS)).find();
@@ -245,5 +254,50 @@ class FindToolsTest {
         assertThat(ProductSearchConversation.choose(next, saved, saved.path("choices").path("options").get(0)).values(Kind.GENDER)).containsExactly("MALE");
         AiAnswer found = answer("{\"text\":\"Hi\"}", run(SearchState.EMPTY, ""));
         assertThat(talk.keep(s, found)).as("찾은 답은 그대로").isSameAs(found);
+    }
+
+    /** 이 시험의 조회는 DB를 읽지 않는다 */
+    private static final org.springframework.transaction.PlatformTransactionManager NO_TX = new org.springframework.transaction.PlatformTransactionManager() {
+        @Override public org.springframework.transaction.TransactionStatus getTransaction(org.springframework.transaction.TransactionDefinition d) { return new org.springframework.transaction.support.SimpleTransactionStatus(); }
+        @Override public void commit(org.springframework.transaction.TransactionStatus s) {}
+        @Override public void rollback(org.springframework.transaction.TransactionStatus s) {}
+    };
+
+    @Test
+    @DisplayName("성별, 사이즈, 예산은 도구 기록에 남지 않고, 조회와 대화 상태에는 그대로 쓰인다 (AI-126)")
+    void shopperValuesAreNotKept() throws Exception {
+        var l = new com.shop.ai.engine.AiEngineLimits.Lane(4, 4);
+        var limits = new com.shop.ai.engine.AiEngineLimits(l, l, 4, 4, java.time.Duration.ofSeconds(1), java.time.Duration.ofSeconds(5), java.time.Duration.ofSeconds(5), false);
+        var gate = new com.shop.ai.tool.AiToolGate(new com.shop.ai.engine.AiCallPermits(limits, NO_TX), null, s -> true, java.time.Clock.systemDefaultZone());
+        var me = new com.shop.ai.tool.AiSubject.Member(1, 1);
+        Map<String, Object> asked = Map.of("gender", "FEMALE", "sizes", "M", "minPrice", 100_000, "maxPrice", 987_654, "colors", "BLACK");
+        Outcome o;
+        try (var ignored = com.shop.common.actor.ActorContext.open(me.actor())) {
+            o = gate.call(me, Map.of("find_products", FIND), "find_products", asked, new AiTool.Talk("black coat for women in size M from ₩100,000 up to ₩987,654", SearchState.EMPTY));
+        }
+        assertThat(o.ok()).isTrue();
+        assertThat(o.args()).isEqualTo(Map.of("colors", "BLACK"));
+        try (var ignored = com.shop.common.actor.ActorContext.open(me.actor())) {
+            Outcome wrong = gate.call(me, Map.of("find_products", FIND), "find_products", Map.of("categories", "FEMALE"), new AiTool.Talk("for women", SearchState.EMPTY));
+            assertThat(wrong.ok()).as("분류 자리에 쓴 성별").isFalse();
+            assertThat(wrong.args()).isNull();
+        }
+        SearchState after = ((SearchAnswer.Turn) o.state()).result().state();
+        assertThat(after.values(Kind.GENDER)).containsExactly("FEMALE");
+        assertThat(after.values(Kind.SIZE)).containsExactly("M");
+        assertThat(after.values(Kind.MAX_PRICE)).containsExactly("987654");
+    }
+
+    @Test
+    @DisplayName("답의 표가 고른 줄에서도 회원의 사이즈를 알려 주는 칸은 근거로 남기지 않는다. 관리자 재고의 사이즈는 남긴다 (AI-126)")
+    void sizeIsNotEvidence() {
+        String raw = "{\"text\":\"x\",\"tables\":[{\"ref\":\"r1\",\"columns\":[\"styleNo\",\"size\",\"measurements\"],\"rows\":[0]}]}";
+        for (String tool : List.of("compare_products", "stock_search")) {
+            Outcome o = new Outcome(tool, null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 24, 21, 0), List.of(AiTool.row("styleNo", "MW26FWCT101", "size", "XS", "measurements", "Chest 51.5 cm")), Map.of(), Map.of(), 1, false);
+            String kept = AiAnswerReader.usedRows(raw, Map.of("r1", o)).toString();
+            assertThat(kept).contains("MW26FWCT101");
+            assertThat(kept.contains("XS")).as(tool).isEqualTo(tool.equals("stock_search"));
+            assertThat(kept.contains("51.5")).as(tool).isEqualTo(tool.equals("stock_search"));
+        }
     }
 }

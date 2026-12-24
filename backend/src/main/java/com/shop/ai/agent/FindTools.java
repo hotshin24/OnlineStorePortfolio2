@@ -85,9 +85,9 @@ class FindTools {
                 + "\"under X\" is priceBelow, \"up to X\" is maxPrice. The rows are the first candidates, not all matches: totalCount is the number of matches. "
                 + "Filters are required unless named in prefer; only preferred ones are dropped when nothing matches, and \"relaxed\" names them. You cannot drop a required filter: name it in askToRemove and the shopper gets a button. \"notApplied\" lists changes that were not made because the shopper did not say them; the shopper gets a button for those too",
                 List.of(Param.no("categories", "1-3 keys from [Categories], e.g. ACC/HAT,ACC/SCARF", false, some("[A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}", 3)),
-                        Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")),
-                        Param.number("minPrice", "At least, in won", false, 0, WON), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON),
-                        Param.no("colors", "1-3 of " + FAMILY.replace("|", ", "), false, some(FAMILY, 3)), Param.no("sizes", "1-3 sizes: XS to XXL, FREE, waist like W30, shoes like S250", false, some("[A-Z0-9]{1,10}", 3)),
+                        Param.code("gender", "MALE for men, FEMALE for women. Omit if not asked", false, Set.of("MALE", "FEMALE")).notKept(),
+                        Param.number("minPrice", "At least, in won", false, 0, WON).notKept(), Param.number("maxPrice", "At most, in won (this price included)", false, 0, WON).notKept(), Param.number("priceBelow", "Less than, in won (this price not included)", false, 1, WON).notKept(),
+                        Param.no("colors", "1-3 of " + FAMILY.replace("|", ", "), false, some(FAMILY, 3)), Param.no("sizes", "1-3 sizes: XS to XXL, FREE, waist like W30, shoes like S250", false, some("[A-Z0-9]{1,10}", 3)).notKept(),
                         Param.no("materials", "1-3 of " + FIBER.replace("|", ", "), false, some(FIBER, 3)), Param.code("onSale", "Y for discounted items only", false, Set.of("Y")),
                         Param.no("prefer", "Which of these filters the shopper only prefers (\"ideally\", \"if possible\", \"되도록\"): " + KINDS.replace("|", ", "), false, some(KINDS, 5)),
                         Param.no("askToRemove", "Required filters the shopper may want to drop: " + KINDS.replace("|", ", ") + ", GENDER, MAX_PRICE", false, some(KINDS + "|GENDER|MAX_PRICE", 5)),
@@ -97,6 +97,8 @@ class FindTools {
                 null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run);
     }
+
+    private static Stream<String> keys(List<com.shop.product.domain.CategoryNode> all) { return all.stream().flatMap(n -> Stream.concat(Stream.of(n.pathKey), keys(n.children))); }
 
     private static List<String> list(Call c, String name) { return c.code(name) == null ? List.of() : List.of(c.code(name).split(",")); }
 
@@ -109,6 +111,8 @@ class FindTools {
      */
     private Rows run(Call c) {
         if (c.args().get("maxPrice") != null && c.args().get("priceBelow") != null) throw new BadArgument("maxPrice와 priceBelow");
+        // 있는 분류만: 분류 자리에 쓴 다른 말(성별 등)이 도구 기록에 남지 않고, 모델이 고쳐 다시 부른다 (AI-126)
+        if (c.code("categories") != null && !keys(products.categories(SalesChannel.PC)).toList().containsAll(list(c, "categories"))) throw new BadArgument("없는 분류");
         Said said = new Said(c.talk().said(), () -> products.categories(SalesChannel.PC));
         Set<Kind> soft = said.prefers() ? list(c, "prefer").stream().map(Kind::valueOf).collect(Collectors.toSet()) : Set.of();   // 고객이 "되도록"이라고 하지 않았으면 모두 필수
         SearchState s = c.talk().state() instanceof SearchState x ? x : SearchState.EMPTY;
