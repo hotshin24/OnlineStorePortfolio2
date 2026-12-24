@@ -1,6 +1,7 @@
 // AI 엔진 연결부. 구현 명세 4장 #11-A의 API [초안]에 맞춤. 3번이 API를 올리면 칸 이름을 다시 맞춘다. 모델 업체를 직접 부르지 않고 API 키도 다루지 않는다
+import { randomUUID } from "node:crypto";
 const wait = (ms) => new Promise((x) => setTimeout(x, ms)), MODEL = new Set(["MODEL_ERROR", "MODEL_REFUSED", "ANSWER_CUT", "BAD_REPLY", "SERVER_STOPPED", "INTERNAL", "SPEND_LIMIT"]);
-export async function openRun(a) { return (await a.call("POST", "/api/admin/ai/runs", { agentCd: "VIRTUAL_CUSTOMER" })).runNo; }
+export async function openRun(a) { return (await a.call("POST", "/api/admin/ai/runs", { agentCd: "VIRTUAL_CUSTOMER", question: "가상 고객 시험" }, { "Idempotency-Key": randomUUID() })).runNo; }
 /** 고객 한 명 시작. 예산·인원·환경 때문에 거절되면 { rejected: 까닭 }이고 그 고객은 시작하지 않는다 */
 export async function startCustomer(a, parent, c) { const r = await a.raw("POST", `/api/admin/ai/runs/${parent}/customers`, c); if (r.status === 429 || r.status === 409) return { rejected: r.body?.code ?? String(r.status) }; if (!r.ok) throw new Error(`고객 시작: ${r.status} ${r.body?.code ?? ""}`); if (typeof r.body.fake !== "boolean") throw new Error("엔진이 가짜 모델인지 알려 주지 않음"); return { runNo: r.body.runNo, fake: r.body.fake }; }
 export function engineDecider(a, runNo, { pollMs = 400, maxMs = 90_000 } = {}) {

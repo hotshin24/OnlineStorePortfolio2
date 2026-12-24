@@ -12,7 +12,7 @@ def read_outfit(a): o = a.get('outfit'); return None if not o else dict(items=[(
 def read_sim(a): s = (a.get('scenarios') or [None])[0]; return None if not s else dict(orders=s['projectedQty'], sales=s['projectedSalesAmt'], cost=s['discountCostAmt'], out=s.get('stockOutDt'), base_sales=s['baseSalesAmt'], base_qty=s['baseQty'])
 def read_feat(a): f = a.get('imageFeatures') or {}; return f.get('type'), f.get('color')
 def read_children(a): return [dict(cd=c['agentCd'], status=c['status'], text=norm(json.dumps(c, ensure_ascii=False))) for c in a.get('children') or []]
-CHILD = {'SALES': 'SALES_INSIGHT', 'OPS': 'OPS_ASSISTANT', 'PRICE': 'PRICE_REVIEW', 'BATCH': 'DAILY_CHECK'}
+CHILD = {'SALES': 'SALES_ANALYST', 'OPS': 'OPERATIONS_ASSISTANT', 'PRICE': 'PRICE_REVIEW', 'BATCH': 'DAILY_CHECK_EXPLAINER'}   # AiMeeting.MEMBERS와 같은 이름
 def child_name(cd): return next((k for k, v in CHILD.items() if v == cd), cd)
 SKU = """SELECT k.SKU_ID, s.STYLE_NO, s.TARGET_GENDER_CD AS GENDER, SUBSTRING_INDEX(g.CATEGORY_PATH_KEY_VAL, '/', 1) AS TOP_CAT, COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) + k.EXTRA_PRICE_AMT AS PRICE,
   (SELECT COALESCE(SUM(i.GENERAL_ORDERABLE_QTY), 0) FROM INV_STOCK i WHERE i.SKU_ID = k.SKU_ID) AS QTY, (s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND c.DISPLAY_YN = 'Y' AND k.DISPLAY_YN = 'Y') AS ON_SALE
