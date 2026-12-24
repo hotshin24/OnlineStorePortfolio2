@@ -452,6 +452,43 @@ class PaymentBatchTest {
     }
 
     @Test
+    @DisplayName("웹훅: 결제에 반영하다 오류가 나면 결제는 그대로 두고 횟수를 세어 다시 하고, 한도를 넘으면 운영 검토 필요. 원인이 사라진 뒤 재처리하면 반영 (정책명세 50조 5항)")
+    void webhookApplyErrorCounted() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW.plusDays(1), no);
+        // 반영을 막는 값: 할부 개월이 음수라 결제 수단 상세의 CHECK에 걸린다
+        pg.prepareInquiry(pk, req -> {
+            PgPayment a = approval(pk, no);
+            PgPayment.Card c = a.card();
+            return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
+                    new PgPayment.Card(c.amount(), c.issuerCode(), c.acquirerCode(), c.number(), -1, c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
+                    a.easyPay(), a.receiptUrl());
+        });
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00.000+09:00"));
+        for (int i = 1; i <= 5; i++) {
+            BatchRunRow r = webhooks.processInbox();
+            assertThat(run(r).get("BATCH_RUN_STATUS_CD")).isNotEqualTo("SUCCEEDED");
+            Map<String, Object> w = inbox(no);
+            assertThat(n(w.get("RETRY_CNT"))).isEqualTo(i);
+            assertThat(w).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "INQUIRY_FAILED").containsEntry("LAST_FAILURE_STAGE_CD", "APPLY").containsEntry("PROCESSED_AT", null);
+            assertThat(w.get("NEXT_RETRY_AT")).isEqualTo(NOW.plusMinutes(1));
+            assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
+            jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET NEXT_RETRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        }
+        webhooks.processInbox();
+        assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "NEEDS_REVIEW").containsEntry("WEBHOOK_PROCESSING_REASON_CD", "RETRY_EXHAUSTED").containsEntry("NEXT_RETRY_AT", null);
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET WEBHOOK_PROCESSING_STATUS_CD = 'RECEIVED', WEBHOOK_PROCESSING_REASON_CD = NULL, RETRY_CNT = 0, NEXT_RETRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        webhooks.processInbox();
+        assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "APPLIED");
+        assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+    }
+
+    @Test
     @DisplayName("웹훅: 결제를 못 찾으면 대상 매칭 대기로 다시, 한도를 넘으면 운영 검토 필요, 모르는 이벤트는 무시")
     void webhookWaitingAndUnsupported() throws Exception {
         String ghost = "20261206-ZZZZZZ001";
