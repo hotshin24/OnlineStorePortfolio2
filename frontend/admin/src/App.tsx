@@ -52,6 +52,8 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { ReviewListPage } from "./pages/reviews/ReviewListPage";
+import { ReviewDetailPage } from "./pages/reviews/ReviewDetailPage";
 import { PickupListPage } from "./pages/pickups/PickupListPage";
 import { PickupDetailPage } from "./pages/pickups/PickupDetailPage";
 import { StockListPage } from "./pages/stocks/StockListPage";
@@ -133,6 +135,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   PRD_STYLE: [
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
+  ],
+  PRM_REVIEW: [
+    { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },
+    { path: "reviews/reports", element: <ReviewListPage key="reports" mode="reports" /> },
+    { path: "reviews/objections", element: <ReviewListPage key="objections" mode="objections" /> },
+    { path: "reviews/:reviewId", element: <ReviewDetailPage /> },
   ],
   PRD_PRICE_CHANGE: [
     { path: "products/price-changes", element: <PriceRequestListPage /> },

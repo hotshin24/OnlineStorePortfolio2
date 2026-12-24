@@ -1027,3 +1027,19 @@ export const TRACKING_DECISION: CodeList = [
 /** 사람이 고르는 세는 방법. 박스 분실(BOX_LOST)은 분실 확정 처리가 서버에서 넣음 */
 export const COUNT_METHOD: CodeList = [["BARCODE_SCAN", "바코드 스캔"], ["MANUAL_COUNT", "수기 확인"]];
 export const EXCESS_HANDLING: CodeList = [["RETURN_TO_CUSTOMER", "고객에게 반송"], ["REGISTER_NEW_RETURN", "새 반품으로 접수"]];
+
+// ---------------------------------------------------------------- 상품평 (22번, 값은 리뷰 정의서와 3차재설계의 새 코드 값. 표가 만들어지면 공통코드와 다시 대조)
+export const REVIEW_STATUS: CodeList = [["PUBLISHED", "게시"], ["HIDDEN", "숨김"], ["DELETED_BY_WRITER", "작성자 삭제"], ["DELETED_BY_ADMIN", "관리자 삭제"]];
+export const REVIEW_HIDDEN_REASON: CodeList = [
+  ["ABUSIVE", "욕설·비방"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["ADVERTISEMENT", "광고·홍보"], ["UNRELATED", "상품과 무관"], ["COPYRIGHT_PORTRAIT", "저작권·초상권 침해"],
+  ["REPORT_ACCUMULATED", "신고 누적"], ["ORDER_RETURNED", "반품 완료"], ["DELIVERY_REVERTED", "배송 완료 취소"], ["SANCTIONED", "작성 제한 제재"], ["RIGHTS_INFRINGEMENT_TEMP", "권리침해 임시조치"], ["OTHER", "기타"],
+];
+/** 관리자가 고르는 숨김 사유 6개. 나머지는 그 처리가 스스로 붙인다 */
+export const REVIEW_HIDE_CHOICE: CodeList = REVIEW_HIDDEN_REASON.filter(([c]) => ["ABUSIVE", "PERSONAL_INFO_EXPOSED", "ADVERTISEMENT", "UNRELATED", "COPYRIGHT_PORTRAIT", "OTHER"].includes(c));
+export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"]];
+export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"]];
+export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 게시)"], ["REJECTED", "기각 (숨김 유지)"]];
+export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
+export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
+export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
+export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];

@@ -1,0 +1,103 @@
+/* 상품평 화면의 배치만 (22번). 모양은 공용 Page·Table·Form */
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: var(--c-surface-alt);
+  border: 0;
+  cursor: pointer;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 120px;
+  object-fit: contain;
+}
+
+.noPhoto {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+  background: var(--c-surface-alt);
+}
+
+.big {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0 auto;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp15);
+}
+
+/* 고객이 쓴 글: 줄바꿈을 지키고 긴 낱말은 끊음 */
+.text {
+  margin: var(--sp15) 0 0;
+  font-size: var(--fs14);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.round {
+  margin: 0 0 var(--sp15);
+  padding: 0 0 var(--sp15);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.rounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roundTitle {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.photos li > button + button,
+.photos li > p,
+.acts {
+  margin-top: var(--sp10);
+}
+
+.reports {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+}
+
+.reports li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp05) var(--sp15);
+  padding: var(--sp10) 0;
+  border-bottom: 1px solid var(--c-line);
+}

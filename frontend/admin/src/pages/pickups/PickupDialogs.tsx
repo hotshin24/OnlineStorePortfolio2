@@ -1,9 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Dialog } from "../../components/ui/Dialog";
-import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
+import { useState } from "react";
+import { MemoField, SelectField } from "../../components/ui/DialogParts";
+import { FormDialog } from "../../components/ui/FormDialog";
 import { PostcodeDialog } from "../../components/ui/PostcodeDialog";
 import { BOX_SIZE, COUNT_METHOD, DELIVERY_PLACE, EXCESS_HANDLING } from "../../config/codes";
-import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
 import {
   bookPickup, cancelBooking,
@@ -20,23 +19,6 @@ import own from "./Pickups.module.css";
 type Props = { onClose: () => void; onDone: (text: string) => void };
 const TEXT_MAX = 167;
 
-function Shell({ id, title, okText, ok, busy, error, onClose, onSubmit, wide, children }: {
-  id: string; title: string; okText: string; ok: boolean; busy: boolean; error: unknown; onClose: () => void; onSubmit: () => void; wide?: boolean; children: ReactNode;
-}) {
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (ok && !busy) onSubmit();
-  };
-  return (
-    <Dialog title={title} open onClose={onClose} wide={wide} actions={<DialogActions busy={busy} ok={ok} okText={okText} onCancel={onClose} formId={id} />}>
-      <form id={id} className={styles.dialogForm} onSubmit={submit}>
-        {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : null}
-        {children}
-      </form>
-    </Dialog>
-  );
-}
-
 const Qty = ({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) => (
   <input className={`${form.control} ${styles.qty}`} inputMode="numeric" autoComplete="off" aria-label={name} value={value} onChange={(e) => onChange(e.target.value)} />
 );
@@ -51,10 +33,10 @@ export function ReasonDialog({ kind, id, rowVersion, onClose, onDone }: Props & 
   }[kind];
   const m = usePickupAction(t.run, () => onDone(t.done));
   return (
-    <Shell id="pickup-reason" title={t.title} okText={t.ok} ok={reason.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-reason" title={t.title} okText={t.ok} ok={reason.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{t.lead}</p>
       <MemoField label="까닭 (필수)" value={reason} onChange={setReason} maxLength={TEXT_MAX} />
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -63,14 +45,14 @@ export function ArrivalDialog({ box, onClose, onDone }: Props & { box: PickupBox
   const [basis, setBasis] = useState("");
   const m = usePickupAction(() => inputArrival(Number(box.PICKUP_WAYBILL_ID), { arrivedAt: `${at}:00`, basis: basis.trim(), rowVersion: Number(box.ROW_VER) }), () => onDone("박스 도착을 넣었습니다. 이어서 수량을 세어 주세요."));
   return (
-    <Shell id="pickup-arrival" title={`도착 입력 · ${box.TRACKING_NO}`} okText="도착 입력" ok={at !== "" && basis.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-arrival" title={`도착 입력 · ${box.TRACKING_NO}`} okText="도착 입력" ok={at !== "" && basis.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={form.small}>첫 박스가 도착한 날부터 환급 기한을 셉니다. 실제로 받은 때를 적으세요.</p>
       <label className={form.field}>
         <span>도착 일시 (필수)</span>
         <input type="datetime-local" className={form.control} value={at} onChange={(e) => setAt(e.target.value)} />
       </label>
       <MemoField label="무엇을 보고 확인했나요 (필수)" value={basis} onChange={setBasis} maxLength={TEXT_MAX} />
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -89,7 +71,7 @@ export function CountDialog({ box, items, onClose, onDone }: Props & { box: Pick
     () => onDone("센 수량을 저장했습니다."),
   );
   return (
-    <Shell id="pickup-count" title={`수량 세기 · ${box.TRACKING_NO}`} okText="저장" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
+    <FormDialog id="pickup-count" title={`수량 세기 · ${box.TRACKING_NO}`} okText="저장" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
       {already && <p className={form.notice} role="status">다른 사람이 먼저 셌습니다. 아래 "이미 센 수량"을 확인하세요. 다르면 창을 닫고 [센 수량 정정]을 쓰세요.</p>}
       <p className={styles.lead}>담기로 한 수량이 아니라 <b>실제로 든 수량</b>을 적으세요. 없으면 0을 적습니다.</p>
       <div className={table.wrap}>
@@ -113,7 +95,7 @@ export function CountDialog({ box, items, onClose, onDone }: Props & { box: Pick
       </div>
       <SelectField label="세는 방법" value={method} onChange={setMethod} list={COUNT_METHOD} />
       {!ok && !already && <p className={form.small}>모든 칸을 적어야 저장할 수 있습니다. 훼손 수량은 센 수량보다 많을 수 없습니다.</p>}
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -124,7 +106,7 @@ export function CorrectDialog({ box, line, name, onClose, onDone }: Props & { bo
   const same = q !== null && q === Number(line.COUNTED_QTY);
   const m = usePickupAction(() => correctCount(Number(box.PICKUP_WAYBILL_ID), Number(line.PICKUP_REQUEST_ITEM_ID), { countedQty: q!, reason: reason.trim(), rowVersion: Number(line.ROW_VER) }), () => onDone("센 수량을 정정했습니다."));
   return (
-    <Shell id="pickup-correct" title="센 수량 정정" okText="정정" ok={q !== null && !same && reason.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-correct" title="센 수량 정정" okText="정정" ok={q !== null && !same && reason.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{name} · 지금 센 수량 <b>{num(line.COUNTED_QTY)}</b></p>
       <label className={form.field}>
         <span>바른 수량</span>
@@ -133,7 +115,7 @@ export function CorrectDialog({ box, line, name, onClose, onDone }: Props & { bo
       {same && <p className={form.small}>지금 값과 같습니다.</p>}
       <MemoField label="까닭 (필수)" value={reason} onChange={setReason} maxLength={TEXT_MAX} />
       <p className={form.small}>바로 앞 값만 화면에 남습니다. 두 번 고치면 처음 센 값은 보이지 않습니다.</p>
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -154,7 +136,7 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
     </label>
   );
   return (
-    <Shell id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{name} · 담기로 {num(line.BOOKED_QTY)}, 센 수량 {num(line.COUNTED_QTY)}, <b>부족 {num(line.SHORTAGE_QTY)}</b></p>
       <div className={own.three}>
         {cell("lost", "택배사 분실")}
@@ -163,19 +145,19 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
       </div>
       <p className={form.small} role="status">합계 {sum} / 부족 {short}{full && sum !== short && " · 합계가 부족 수량과 같아야 확정할 수 있습니다."}</p>
       <p className={form.small}>책임을 정하는 일이라 확정한 사람이 기록에 남습니다.</p>
-    </Shell>
+    </FormDialog>
   );
 }
 
 export function LossDialog({ box, items, onClose, onDone }: Props & { box: PickupBox; items: Acted[] }) {
   const m = usePickupAction(() => confirmLoss(Number(box.PICKUP_WAYBILL_ID), Number(box.ROW_VER)), () => onDone("박스를 분실로 확정했습니다."));
   return (
-    <Shell id="pickup-loss" title={`박스 분실로 확정 · ${box.TRACKING_NO}`} okText="분실로 확정" ok busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-loss" title={`박스 분실로 확정 · ${box.TRACKING_NO}`} okText="분실로 확정" ok busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>이 박스는 센 수량 0으로 남습니다. 택배사에 분실을 확인한 뒤 확정하세요.</p>
       <ul className={form.small}>
         {box.lines.map((l) => <li key={String(l.PICKUP_REQUEST_ITEM_ID)}>{lineName(l, items)} {num(l.BOOKED_QTY)}개</li>)}
       </ul>
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -183,7 +165,7 @@ export function ExcessDialog({ item, onClose, onDone }: Props & { item: Acted })
   const [cd, setCd] = useState("");
   const m = usePickupAction(() => handleExcess(Number(item.PICKUP_REQUEST_ITEM_ID), { handlingCd: cd, rowVersion: Number(item.ROW_VER) }), () => onDone("초과 상품의 처리를 정했습니다."));
   return (
-    <Shell id="pickup-excess" title="초과 상품 처리" okText="처리" ok={cd !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-excess" title="초과 상품 처리" okText="처리" ok={cd !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{pickupItemName(item)} · 요청하지 않은 {num(item.EXCESS_ARRIVED_QTY)}개는 고객의 물건입니다.</p>
       <fieldset className={form.fieldset}>
         <legend className={form.legend}>어떻게 할까요</legend>
@@ -196,7 +178,7 @@ export function ExcessDialog({ item, onClose, onDone }: Props & { item: Acted })
           ))}
         </div>
       </fieldset>
-    </Shell>
+    </FormDialog>
   );
 }
 
@@ -209,8 +191,9 @@ const BOOK_TEXT = {
 };
 
 /** 택배 접수, 다시 보내기, 박스 구성을 넣은 결과 확인. 접수할 수 있는 수량은 서버 값(BOOKABLE_QTY) */
-export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Props, "onDone"> & { kind: keyof typeof BOOK_TEXT; /** 접수면 회수 번호, 아니면 접수 번호 */ targetId: number; items: Acted[]; onDone: (r: BookResult) => void }) {
+export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Props, "onDone"> & { kind: keyof typeof BOOK_TEXT; /** 접수면 회수 번호, 아니면 접수 번호 */ targetId: number; items: Row[]; onDone: (r: BookResult) => void }) {
   const list = items.filter((i) => Number(i.BOOKABLE_QTY ?? 0) > 0);
+  const others = [...new Set(list.filter((i) => i.OTHER_REQUEST_YN === "Y").map((i) => String(i.PICKUP_REQUEST_ID)))];
   const id = (i: Row) => String(i.PICKUP_REQUEST_ITEM_ID);
   const [boxes, setBoxes] = useState<BoxDraft[]>([{ size: "MEDIUM", qty: Object.fromEntries(list.map((i) => [id(i), String(i.BOOKABLE_QTY)])) }]);
   const edit = (n: number, p: Partial<BoxDraft>) => setBoxes((b) => b.map((x, i) => (i === n ? { ...x, ...p } : x)));
@@ -221,8 +204,9 @@ export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Prop
   const body = () => boxes.map((b) => ({ boxSizeCd: b.size, lines: list.filter((i) => q(b, i)! > 0).map((i) => ({ pickupRequestItemId: Number(i.PICKUP_REQUEST_ITEM_ID), qty: q(b, i)! })) }));
   const m = usePickupAction(() => ({ book: bookPickup, resend: resendBooking, check: checkBooking })[kind](targetId, body()), onDone);
   return (
-    <Shell id="pickup-book" title={BOOK_TEXT[kind].title} okText={BOOK_TEXT[kind].ok} ok={list.length > 0 && valid && over.length === 0} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
+    <FormDialog id="pickup-book" title={BOOK_TEXT[kind].title} okText={BOOK_TEXT[kind].ok} ok={list.length > 0 && valid && over.length === 0} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
       <p className={styles.lead}>{BOOK_TEXT[kind].lead}</p>
+      {others.length > 0 && <p className={form.small}>함께 접수한 회수 {others.map((x) => `#${x}`).join(", ")}의 상품도 있습니다. 모두 담아야 합니다.</p>}
       {boxes.map((b, n) => (
         <fieldset key={n} className={own.box}>
           <legend className={form.legend}>박스 {n + 1}</legend>
@@ -232,9 +216,9 @@ export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Prop
             <tbody>
               {list.map((i) => (
                 <tr key={id(i)}>
-                  <td>{pickupItemName(i)}</td>
+                  <td>{lineName(i, items)}</td>
                   <td className={table.num}>{num(i.BOOKABLE_QTY)}</td>
-                  <td className={table.num}><Qty name={`박스 ${n + 1} ${pickupItemName(i)}`} value={b.qty[id(i)] ?? ""} onChange={(v) => edit(n, { qty: { ...b.qty, [id(i)]: v } })} /></td>
+                  <td className={table.num}><Qty name={`박스 ${n + 1} ${lineName(i, items)}`} value={b.qty[id(i)] ?? ""} onChange={(v) => edit(n, { qty: { ...b.qty, [id(i)]: v } })} /></td>
                 </tr>
               ))}
             </tbody>
@@ -243,8 +227,8 @@ export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Prop
         </fieldset>
       ))}
       <button type="button" className={styles.tool} onClick={() => setBoxes((b) => [...b, { size: "MEDIUM", qty: {} }])}>박스 더하기</button>
-      {over.length > 0 && <p className={form.alert} role="alert">{over.map(pickupItemName).join(", ")}: 박스에 담은 합계가 접수할 수 있는 수량보다 많습니다.</p>}
-    </Shell>
+      {over.length > 0 && <p className={form.alert} role="alert">{over.map((i) => lineName(i, items)).join(", ")}: 박스에 담은 합계가 접수할 수 있는 수량보다 많습니다.</p>}
+    </FormDialog>
   );
 }
 
@@ -266,7 +250,7 @@ export function SenderDialog({ request, onClose, onDone }: Props & { request: Ro
   );
   return (
     <>
-      <Shell id="pickup-sender" title="회수지 바꾸기" okText="바꾸기" ok={a.name.trim() !== "" && /^01\d{8,9}$/.test(mobile) && a.postalCode !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+      <FormDialog id="pickup-sender" title="회수지 바꾸기" okText="바꾸기" ok={a.name.trim() !== "" && /^01\d{8,9}$/.test(mobile) && a.postalCode !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
         <p className={form.small}>지금 값은 가려져 있어 채우지 않습니다. 모든 칸을 새로 적으세요.</p>
         <div className={styles.pair}>
           {text("name", "보내는 사람 (필수)", 50)}
@@ -283,7 +267,7 @@ export function SenderDialog({ request, onClose, onDone }: Props & { request: Ro
         {text("detailAddress", "상세 주소", 60)}
         <SelectField label="회수 장소" value={a.placeCd} onChange={(v) => put({ placeCd: v })} list={DELIVERY_PLACE} />
         {text("requestNote", "기사에게 전할 말", 100)}
-      </Shell>
+      </FormDialog>
       <PostcodeDialog
         open={zip}
         onClose={() => setZip(false)}
@@ -298,34 +282,27 @@ export function SenderDialog({ request, onClose, onDone }: Props & { request: Ro
 
 /** 승인된 반품 신청으로 회수 요청 만들기. 회수지는 서버가 주문의 배송지를 복사한다 */
 export function CreateDialog({ claimNo: first, onClose, onDone }: Omit<Props, "onDone"> & { claimNo: string; onDone: (pickupRequestId: number) => void }) {
-  const [a, setA] = useState({ claimNo: first, target: "", desired: "", note: "" });
+  const [a, setA] = useState({ claimNo: first, desired: "", note: "" });
   const put = (p: Partial<typeof a>) => setA((x) => ({ ...x, ...p }));
   const m = usePickupAction(
-    () => createPickup({ claimNo: a.claimNo.trim(), internalPickupTargetDt: a.target, desiredPickupDt: a.desired || null, requestNote: a.note.trim() || null }),
+    () => createPickup({ claimNo: a.claimNo.trim(), desiredPickupDt: a.desired || null, requestNote: a.note.trim() || null }),
     (r) => onDone(r.pickupRequestId),
   );
   return (
-    <Shell id="pickup-create" title="회수 요청 만들기" okText="만들기" ok={a.claimNo.trim() !== "" && a.target !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-create" title="회수 요청 만들기" okText="만들기" ok={a.claimNo.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>승인된 반품 신청 하나에 회수 요청을 하나 만듭니다. 가지러 갈 주소는 주문의 배송지입니다. 다르면 만든 뒤 [회수지 바꾸기]를 쓰세요.</p>
       <label className={form.field}>
         <span>반품 신청 번호 (필수)</span>
         <input className={form.control} value={a.claimNo} onChange={(e) => put({ claimNo: e.target.value })} autoComplete="off" placeholder="C20261222-482913" />
       </label>
-      <div className={styles.pair}>
-        <label className={form.field}>
-          <span>목표 접수일 (필수)</span>
-          <input type="date" className={form.control} value={a.target} onChange={(e) => put({ target: e.target.value })} />
-        </label>
-        <label className={form.field}>
-          <span>고객이 바라는 방문일</span>
-          <input type="date" className={form.control} value={a.desired} onChange={(e) => put({ desired: e.target.value })} />
-        </label>
-      </div>
-      <p className={form.small}>목표 접수일은 회사 기준 일수가 아직 정해지지 않아 직접 고릅니다.</p>
+      <label className={form.field}>
+        <span>고객이 바라는 방문일</span>
+        <input type="date" className={form.control} value={a.desired} onChange={(e) => put({ desired: e.target.value })} />
+      </label>
       <label className={form.field}>
         <span>기사에게 전할 말</span>
         <input className={form.control} maxLength={100} value={a.note} onChange={(e) => put({ note: e.target.value })} autoComplete="off" />
       </label>
-    </Shell>
+    </FormDialog>
   );
 }

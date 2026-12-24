@@ -1,9 +1,8 @@
-import { useRef } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { reasonHeaders, type AccessReason } from "./accessReason";
-import { adminCall, isApiError } from "./api";
+import { adminCall } from "./api";
 import { dateTime } from "./format";
 import type { Row } from "./orders";
+import { useSafeAction } from "./useSafeAction";
 
 // 배송 회수 관리자 API (22번, 계약 docs/db/2차구현/API계약_배송회수.md 1~4묶음, 16번).
 // 조회 응답은 DB 칸 이름 대문자, 요청 본문과 처리 응답은 camelCase. 수량·기한·할 수 있는 처리는 서버 값만 쓴다.
@@ -12,7 +11,7 @@ import type { Row } from "./orders";
 export type Actions = Record<string, string | null>;
 export type Acted = Row & { actions?: Actions };
 export type PickupBox = Acted & { lines: Acted[]; events: Row[] };
-export type PickupDetail = { request: Row; items: Acted[]; pickups: Row[]; boxes: PickupBox[]; history: Row[]; actions: Actions };
+export type PickupDetail = { request: Row; items: Acted[]; /** 지금 접수에 함께 묶인 다른 회수의 상품 */ mergedItems?: Row[]; pickups: Row[]; boxes: PickupBox[]; history: Row[]; actions: Actions };
 export type PickupPage = { page: number; size: number; totalCnt: number; items: Row[] };
 export type PickupCounts = Partial<Record<"PICKUP_READY" | "PICKUP_BOOKED" | "PICKUP_FAILED" | "ARRIVAL_CHECKING" | "RESULT_PENDING" | "COUNT_WAITING" | "MANUAL_OPEN" | "OVERDUE", number>>;
 export type NextAction = "COUNT" | "ARRIVAL" | "RESTORE" | "CUSTOMER_PROPERTY" | "VIEW";
@@ -39,7 +38,7 @@ export function fetchPickups(q: URLSearchParams): Promise<PickupPage> {
   if (status === "OPEN") p.set("openOnly", "true");
   return adminCall(`${REQ}?${p}`);
 }
-export const createPickup = (b: { claimNo: string; internalPickupTargetDt: string; desiredPickupDt: string | null; requestNote: string | null }) => send<{ pickupRequestId: number }>(REQ, b);
+export const createPickup = (b: { claimNo: string; desiredPickupDt: string | null; requestNote: string | null }) => send<{ pickupRequestId: number }>(REQ, b);
 export const fetchPickupCounts = (): Promise<PickupCounts> => adminCall(`${REQ}/counts`);
 export const findBox = (trackingNo: string): Promise<FoundBox> => adminCall(`${BOX}/by-tracking-no?trackingNo=${encodeURIComponent(trackingNo)}`);
 export const fetchPickup = (id: string, reason: AccessReason): Promise<PickupDetail> => adminCall(`${REQ}/${encodeURIComponent(id)}`, { headers: reasonHeaders(reason) });
@@ -61,34 +60,7 @@ export const closeNotBooked = (pickup: number, reasonDesc: string) => send(`${BO
 export const cancelBooking = (pickup: number, reasonDesc: string) => send(`${BOOK}/${pickup}/cancel`, { reasonDesc });
 
 const KEYS = ["pickup", "pickups", "pickupCounts", "returns", "shipment", "order"];
-
-/** 회수 처리 공통: 성공하면 다시 읽고 닫음. 409면 창은 연 채 최신 값을 다시 읽음(쓴 글은 창에 남음, 자동으로 다시 보내지 않음) */
-export function usePickupAction<V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) {
-  const qc = useQueryClient();
-  const reload = () => KEYS.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
-  // isPending은 다음 그리기 때 바뀌어, 빠르게 두 번 누르면 요청이 두 번 나간다. 누른 그 순간 잠근다
-  const locked = useRef(false);
-  const m = useMutation({
-    mutationFn: fn,
-    onSettled: () => {
-      locked.current = false;
-    },
-    onSuccess: (r) => {
-      reload();
-      onDone(r);
-    },
-    onError: (e) => {
-      // 409는 남이 먼저 바꾼 것, 502와 끊긴 연결은 됐는지 모르는 것이라 모두 최신 값을 보인다
-      if (!isApiError(e) || e.status === 409 || e.status >= 500) reload();
-    },
-  });
-  const mutate = (v: V) => {
-    if (locked.current) return;
-    locked.current = true;
-    m.mutate(v);
-  };
-  return { mutate, isPending: m.isPending, error: m.error };
-}
+export const usePickupAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) => useSafeAction(KEYS, fn, onDone);
 
 /** 0 이상 정수만. 빈칸은 null (빈칸과 0을 구분, 세기 창) */
 export const qtyOf = (s: string): number | null => (/^\d{1,6}$/.test(s.trim()) ? Number(s.trim()) : null);

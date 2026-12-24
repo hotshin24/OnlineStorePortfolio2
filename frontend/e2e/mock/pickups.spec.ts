@@ -80,7 +80,7 @@ test("목록: 번호로 찾으면 끝난 회수까지, 기간 없이 찾는다",
   await expect.poll(() => reads.filter((x) => x.url.pathname.endsWith("/pickup-requests")).map((x) => x.url.search)).toEqual(["?claimNo=C20261222-482913"]);
 });
 
-test("회수 요청 만들기: 신청 번호와 목표일이 있어야 보내고, 거절되면 쓴 값이 남는다", async ({ page }) => {
+test("회수 요청 만들기: 신청 번호가 있어야 보내고, 거절되면 쓴 값이 남는다", async ({ page }) => {
   const { sent } = await setup(page);
   let first = true;
   await page.route("**/api/admin/pickup-requests", (r) => {
@@ -93,14 +93,16 @@ test("회수 요청 만들기: 신청 번호와 목표일이 있어야 보내고
   await btn(page, "회수 요청 만들기").click();
   const d = dialog(page), ok = d.getByRole("button", { name: "만들기", exact: true });
   await expect(d.getByRole("textbox", { name: "반품 신청 번호 (필수)" })).toHaveValue("C1");
+  await d.getByRole("textbox", { name: "반품 신청 번호 (필수)" }).fill(" ");
   await expect(ok).toBeDisabled();
-  await d.getByLabel("목표 접수일 (필수)").fill("2026-12-28");
+  await d.getByRole("textbox", { name: "반품 신청 번호 (필수)" }).fill("C1");
+  await d.getByLabel("고객이 바라는 방문일").fill("2026-12-28");
   await ok.click();
   await expect(d.getByRole("alert")).toContainText("이미 회수 요청이 있는 반품입니다.");
-  await expect(d.getByLabel("목표 접수일 (필수)")).toHaveValue("2026-12-28");
+  await expect(d.getByLabel("고객이 바라는 방문일")).toHaveValue("2026-12-28");
   await ok.click();
   await expect(page).toHaveURL(/\/pickups\/123$/);
-  expect(sent.at(-1)!.body).toEqual({ claimNo: "C1", internalPickupTargetDt: "2026-12-28", desiredPickupDt: null, requestNote: null });
+  expect(sent.at(-1)!.body).toEqual({ claimNo: "C1", desiredPickupDt: "2026-12-28", requestNote: null });
   await setup(page, READ);
   await page.goto(`${ADMIN}/pickups`);
   await expect(page.getByRole("row", { name: /#123/ })).toBeVisible();
@@ -108,22 +110,24 @@ test("회수 요청 만들기: 신청 번호와 목표일이 있어야 보내고
 });
 
 test("결과 확인: 아직 모르면 그대로 알리고, 박스 구성이 필요하면 적어서 다시 보낸다", async ({ page }) => {
-  const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [], items: [item(1, "울 코트", { BOOKABLE_QTY: 2 })], request: { ...base.request, RESULT_PENDING_YN: "Y" }, actions: { CHECK_RESULT: null } }));
+  const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [], items: [item(1, "울 코트", { BOOKABLE_QTY: 2 })], mergedItems: [item(8, "셔츠", { PICKUP_REQUEST_ID: 124, BOOKABLE_QTY: 1 })], request: { ...base.request, RESULT_PENDING_YN: "Y" }, actions: { CHECK_RESULT: null } }));
   let n = 0;
   const res = (resultPending: boolean) => ({ pickupId: 7, resultPending, courierBookingNo: resultPending ? null : "B-1", scheduledVisitDt: null, trackingNos: resultPending ? [] : ["600000000001"] });
   await page.route("**/pickups/7/result-check", (r) => {
     sent.push({ method: "POST", path: "check", body: r.request().postDataJSON() });
     n++;
-    return n === 1 ? json(r, res(true)) : n === 2 ? json(r, { code: "PICKUP_STATE_CONFLICT", detail: "박스 구성을 적어 주세요." }, 409) : json(r, res(false));
+    return n === 1 ? json(r, res(true)) : n === 2 ? json(r, { code: "PICKUP_BOXES_REQUIRED", detail: "박스 구성을 적어 주세요." }, 409) : json(r, res(false));
   });
   await open(page);
   await btn(page, "접수 결과 확인").click();
   await expect(page.getByRole("status").filter({ hasText: "답을 받지 못했습니다" })).toBeVisible();
   await btn(page, "접수 결과 확인").click();
   await btn(page, "담았던 박스를 적어 다시 확인").click();
+  await expect(dialog(page).getByText("함께 접수한 회수 #124의 상품도 있습니다")).toBeVisible();
+  await expect(dialog(page).getByRole("textbox", { name: "박스 1 셔츠 · 블랙 / M (회수 #124)" })).toHaveValue("1");
   await dialog(page).getByRole("button", { name: "확인", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "택배 접수를 마쳤습니다" })).toBeVisible();
-  expect(sent.map((x) => x.body)).toEqual([null, null, { boxes: [{ boxSizeCd: "MEDIUM", lines: [{ pickupRequestItemId: 1, qty: 2 }] }] }]);
+  expect(sent.map((x) => x.body)).toEqual([null, null, { boxes: [{ boxSizeCd: "MEDIUM", lines: [{ pickupRequestItemId: 1, qty: 2 }, { pickupRequestItemId: 8, qty: 1 }] }] }]);
 });
 
 test("합친 박스와 이력: 다른 회수의 상품임을 보이고 함께 세며, 접수의 이력은 접수 상태로 읽는다", async ({ page }) => {
@@ -317,23 +321,16 @@ test("초과 처리와 도착 입력: 고르고 적어야 보낸다", async ({ p
   expect(sent.map((x) => x.body)).toEqual([{ handlingCd: "RETURN_TO_CUSTOMER", rowVersion: 9 }, { arrivedAt: "2026-12-24T09:10:00", basis: "인수증", rowVersion: 5 }]);
 });
 
-test("접근성과 폭: 목록, 상세, 세기 창에 위반이 없고 쪽이 옆으로 넘치지 않는다", async ({ page }) => {
-  await setup(page);
-  const check = async () => {
+for (const [name, go] of [
+  ["목록", async (page: Page) => { await page.goto(`${ADMIN}/pickups`); await expect(page.getByRole("row", { name: /#123/ })).toBeVisible(); }],
+  ["상세", async (page: Page) => { await open(page); await expect(page.getByRole("article")).toBeVisible(); }],
+  ["세기 창", async (page: Page) => { await open(page); await btn(page, "수량 세기").click(); await expect(dialog(page)).toBeVisible(); }],
+] as [string, (p: Page) => Promise<void>][])
+  test(`접근성과 폭: ${name}에 위반이 없고 쪽이 옆으로 넘치지 않는다`, async ({ page }) => {
+    await setup(page);
+    await go(page);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" | ")}`)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  };
-  await page.goto(`${ADMIN}/pickups`);
-  await expect(page.getByRole("row", { name: /#123/ })).toBeVisible();
-  await check();
-  await page.screenshot({ path: test.info().outputPath("list.png"), fullPage: true });
-  await open(page);
-  await expect(page.getByRole("article")).toBeVisible();
-  await check();
-  await page.screenshot({ path: test.info().outputPath("detail.png"), fullPage: true });
-  await btn(page, "수량 세기").click();
-  await expect(dialog(page)).toBeVisible();
-  await check();
-  await page.screenshot({ path: test.info().outputPath("count.png") });
-});
+    await page.screenshot({ path: test.info().outputPath("shot.png"), fullPage: name !== "세기 창" });
+  });

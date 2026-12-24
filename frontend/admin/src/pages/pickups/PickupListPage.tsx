@@ -148,7 +148,7 @@ export function PickupListPage() {
             {check("countWaiting", "도착, 세기 전")}
             {check("resultPending", "접수 결과 확인 중")}
             {check("manualOpen", "예외만")}
-            {check("overdue", "내부 목표일 지난 것만")}
+            {check("overdue", "접수 목표일(회사 기준) 지난 것만")}
           </div>
           <div className={styles.buttons}>
             <button type="submit" className={styles.search} disabled={isFetching}>
@@ -166,7 +166,7 @@ export function PickupListPage() {
           {data && (
             <div className={styles.countRow}>
               <p className={styles.count}>
-                목록 <b>{num(data.totalCnt)}</b>건 <span>내부 목표일이 이른 순 · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
+                목록 <b>{num(data.totalCnt)}</b>건 <span>접수 목표일(회사 기준)이 이른 순 · 조회 {new Date(dataUpdatedAt).toLocaleTimeString("ko-KR", { hour12: false })}</span>
               </p>
               {can(me, "DLV_SHIPMENT", "WRITE") && <button type="button" className={styles.toolSmall} onClick={() => setCreating(true)}>회수 요청 만들기</button>}
             </div>
@@ -175,7 +175,7 @@ export function PickupListPage() {
             <table className={table.table}>
               <thead>
                 <tr>
-                  <th>회수</th><th>요청 일시</th><th>주문번호 / 신청 번호</th><th>원인</th><th>상품</th><th className={table.num}>요청 / 도착</th><th>상태</th><th>첫 박스 도착</th><th>목표일 · 예외</th>
+                  <th>회수</th><th>요청 일시</th><th>주문번호 / 신청 번호</th><th>원인</th><th>상품</th><th className={table.num}>요청 / 도착</th><th>상태</th><th>첫 박스 도착</th><th>접수 목표일(회사 기준) · 예외</th>
                 </tr>
               </thead>
               <tbody>

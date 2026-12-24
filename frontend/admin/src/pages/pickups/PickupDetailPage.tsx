@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
+import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import {
@@ -54,17 +55,6 @@ function ActionButtons({ id, actions, list, busy }: { id: string; actions: Actio
     </div>
   );
 }
-
-const Info = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className={table.dl}>
-    {rows.map(([k, v]) => (
-      <div key={k} style={{ display: "contents" }}>
-        <dt>{k}</dt>
-        <dd>{v}</dd>
-      </div>
-    ))}
-  </dl>
-);
 
 export function PickupDetailPage() {
   const { id = "" } = useParams();
@@ -124,7 +114,7 @@ export function PickupDetailPage() {
     return (
       <article key={bid} id={`box-${bid}`} tabIndex={-1} className={`${own.box} ${wanted === String(bid) ? own.target : ""}`} aria-label={`박스 ${b.TRACKING_NO}`}>
         <h3 className={own.boxTitle}>{String(b.TRACKING_NO)} <span className={table.badge}>{label(PICKUP_WAYBILL_STATUS, b.PICKUP_WAYBILL_STATUS_CD)}</span></h3>
-        <Info rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
+        <InfoList rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
           ...(b.MANUAL_DELIVERY_BASIS_CN ? [["도착 근거", `${b.MANUAL_DELIVERY_BASIS_CN} (${b.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM ?? "담당자"} 입력)`] as [string, ReactNode]] : [])]} />
         {write && (
           <ActionButtons id={`box-${bid}`} actions={b.actions} busy={track.isPending} list={[
@@ -193,7 +183,7 @@ export function PickupDetailPage() {
     return (
       <section key={pid} className={styles.gapTop} aria-label={`접수 ${pid}`}>
         <h3 className={own.boxTitle}>접수 #{pid} <span className={table.badge}>{label(PICKUP_STATUS, p.PICKUP_STATUS_CD)}</span>{pid === current && pending && <span className={table.badgeStrong}>접수 결과 확인 중</span>}</h3>
-        <Info rows={[
+        <InfoList rows={[
           ["접수 번호", String(p.COURIER_BOOKING_NO ?? "-")], ["접수 일시", dateTime(p.PICKUP_BOOKED_AT)], ["방문 예정일", date(p.SCHEDULED_VISIT_DT)],
           ...(p.PICKUP_FAILURE_REASON_CD ? [["실패 사유", label(PICKUP_FAILURE_REASON, p.PICKUP_FAILURE_REASON_CD)] as [string, ReactNode]] : []),
           ...(p.PICKUP_CANCEL_REASON_CD ? [["취소 사유", label(PICKUP_CANCEL_REASON, p.PICKUP_CANCEL_REASON_CD)] as [string, ReactNode]] : []),
@@ -215,7 +205,7 @@ export function PickupDetailPage() {
       {(err || error) && (
         <p className={form.alert} role="alert">
           {errorText(err ?? error)}{" "}
-          {write && pending && isApiError(check.error) && check.error.code === "PICKUP_STATE_CONFLICT" && (
+          {write && pending && isApiError(check.error) && check.error.code === "PICKUP_BOXES_REQUIRED" && (
             <button type="button" className={form.textLink} onClick={() => setOpen({ k: "check", pickup: current })}>담았던 박스를 적어 다시 확인</button>
           )}
         </p>
@@ -226,16 +216,16 @@ export function PickupDetailPage() {
 
       <div className={styles.grid}>
         <SectionCard title="요청">
-          <Info rows={[
+          <InfoList rows={[
             ["원인", label(PICKUP_REASON, r.PICKUP_REASON_CD)],
             ["주문번호", can(me, "ORD_ORDER") ? <Link to={`/orders/${r.ORDER_NO}`}>{String(r.ORDER_NO)}</Link> : String(r.ORDER_NO ?? "-")],
-            ["신청 번호", String(r.CLAIM_NO ?? "-")], ["도착 창고", label(WAREHOUSE, String(r.WAREHOUSE_ID))], ["내부 목표일", date(r.INTERNAL_PICKUP_TARGET_DT)], ["희망 방문일", date(r.DESIRED_PICKUP_DT)],
+            ["신청 번호", String(r.CLAIM_NO ?? "-")], ["도착 창고", label(WAREHOUSE, String(r.WAREHOUSE_ID))], ["접수 목표일(회사 기준)", date(r.INTERNAL_PICKUP_TARGET_DT)], ["희망 방문일", date(r.DESIRED_PICKUP_DT)],
             ["첫 박스 도착", dateTime(r.FIRST_BOX_ARRIVED_AT)], ["마지막 박스 도착", dateTime(r.LAST_BOX_ARRIVED_AT)], ["다시 접수", `${num(r.PICKUP_RETRY_CNT)}번`],
           ]} />
           {write && <div><ActionButtons id="request" actions={data.actions} list={[["CANCEL", "회수 취소", () => setOpen({ k: "cancel" })]]} /></div>}
         </SectionCard>
         <SectionCard title="회수지">
-          <Info rows={[
+          <InfoList rows={[
             ["보내는 사람", String(r.SENDER_NM ?? "-")], ["휴대폰", String(r.SENDER_MOBILE_PHONE_NUMBER ?? "-")],
             ["주소", r.ROAD_ADDR ? `(${r.POSTAL_CODE_VAL ?? "-"}) ${r.ROAD_ADDR}` : "-"], ["회수 장소", label(DELIVERY_PLACE, r.PICKUP_PLACE_CD)],
           ]} />
@@ -309,7 +299,7 @@ export function PickupDetailPage() {
       {open?.k === "cancel" && <ReasonDialog kind="cancel" id={Number(id)} rowVersion={Number(r.ROW_VER)} onClose={close} onDone={done} />}
       {(open?.k === "cancelBooking" || open?.k === "notBooked") && <ReasonDialog kind={open.k} id={open.pickup} rowVersion={0} onClose={close} onDone={done} />}
       {open?.k === "sender" && <SenderDialog request={r} onClose={close} onDone={done} />}
-      {(open?.k === "book" || open?.k === "resend" || open?.k === "check") && <BookDialog kind={open.k} targetId={"pickup" in open ? open.pickup : Number(id)} items={data.items} onClose={close} onDone={(x) => done(bookedText(x))} />}
+      {(open?.k === "book" || open?.k === "resend" || open?.k === "check") && <BookDialog kind={open.k} targetId={"pickup" in open ? open.pickup : Number(id)} items={open.k === "book" ? data.items : [...data.items, ...(data.mergedItems ?? []).map((i) => ({ ...i, OTHER_REQUEST_YN: "Y" }))]} onClose={close} onDone={(x) => done(bookedText(x))} />}
       {open?.k === "arrival" && box && <ArrivalDialog box={box} onClose={close} onDone={done} />}
       {open?.k === "count" && box && <CountDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "loss" && box && <LossDialog box={box} items={data.items} onClose={close} onDone={done} />}
