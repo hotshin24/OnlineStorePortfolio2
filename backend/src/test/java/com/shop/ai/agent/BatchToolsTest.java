@@ -65,6 +65,13 @@ class BatchToolsTest {
         BatchAdminService batches = mock(BatchAdminService.class);
         when(batches.runsWithResult(any(), any(), any(), any(), any(), any(), any(), anyBoolean())).thenAnswer(i -> {
             assertThat(i.<Collection<String>>getArgument(6)).isEqualTo(BatchTools.CHECK_JOBS);
+            if (i.<Collection<String>>getArgument(1) instanceof Collection<?> asked && asked.contains("SUCCEEDED") && asked.size() > 1) {   // 오늘 돈 검사 작업을 묻는 조회
+                assertThat(i.<Object>getArgument(2)).isEqualTo(i.<Object>getArgument(3)).isEqualTo(java.time.LocalDate.now());
+                assertThat(asked.contains("SKIPPED")).isFalse();
+                assertThat(i.<Boolean>getArgument(7)).isTrue();
+                List<RunView> started = java.util.Arrays.stream(runs).filter(x -> asked.contains(x.batchRunStatusCd) && BatchTools.CHECK_JOBS.contains(x.jobCd)).toList();
+                return new RunPage(1, 100, started.size(), started);
+            }
             Object s = args.get("status");
             assertThat(i.<Object>getArgument(1)).isEqualTo(s == null ? null : s.equals("PROBLEM") ? Set.of("PARTIALLY_FAILED", "FAILED", "ABORTED") : Set.of(s));
             assertThat(i.<Boolean>getArgument(7)).isEqualTo(args.containsKey("checksOnly"));
@@ -139,6 +146,16 @@ class BatchToolsTest {
         assertThat(history(Map.of("status", "PROBLEM")).conditions()).containsEntry("status", "일부 실패, 실패, 중단");
         assertThat(history(Map.of("status", "FAILED")).rows()).isEmpty();
         assertThat(BatchTools.CHECK_JOBS).containsExactlyInAnyOrder("ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "DLV_DAILY_CHECK", "INV_RECON", "MBR_WITHDRAWAL_BATCH", "PRD_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
+    }
+
+    @Test
+    @DisplayName("실행 이력: 오늘 돌지 않은 검사 작업의 이름을 알린다. 건너뛴 것은 돈 것이 아니고, 모두 돌았거나 검사하지 않는 작업을 물으면 알리지 않는다")
+    void historyShowsNotStarted() {
+        String one = note(history(Map.of("checksOnly", "Y"), view("INV_RECON", "SUCCEEDED", "{}"), view("SYS_DAILY_CHECK", "SKIPPED", null)));
+        assertThat(one).contains("오늘 아직 돌지 않은 검사 작업: ", "SYS_DAILY_CHECK", "PAY_DAILY_CHECK", "통과한 것이 아니다").doesNotContain("INV_RECON");
+        assertThat(note(history(Map.of(), BatchTools.CHECK_JOBS.stream().map(j -> view(j, "FAILED", "{}")).toArray(RunView[]::new)))).doesNotContain("돌지 않은 검사 작업");
+        assertThat(note(history(Map.of("jobCd", "PAY_DAILY_CHECK")))).contains("검사 작업: PAY_DAILY_CHECK. 통과한");
+        assertThat(note(history(Map.of("jobCd", "PRD_PRICE_APPLY")))).doesNotContain("돌지 않은 검사 작업");
     }
 
     @Test

@@ -181,6 +181,22 @@ public class BatchTools {
         return m;
     }
 
+    /** 건너뛴 실행은 검사한 것이 아니라서 뺀다 */
+    private static final Set<String> STARTED_STATUS = Set.of("RUNNING", "SUCCEEDED", "PARTIALLY_FAILED", "FAILED", "ABORTED");
+
+    /**
+     * 오늘 아직 돌지 않은 검사 작업. 돌지 않은 작업은 이력에 줄이 없어, 이력만 보면 "돈 것은 모두 통과"를 "모두 통과"로 말하게 된다 (STB-61, 5번의 검토).
+     * 작업 하나만 물었으면 그 작업만 본다
+     */
+    private String notStartedToday(String jobCd, LocalDate today, Map<String, String> names) {
+        Set<String> asked = jobCd == null ? CHECK_JOBS : CHECK_JOBS.contains(jobCd) ? Set.of(jobCd) : Set.of();
+        if (asked.isEmpty()) return "";
+        Set<String> started = batches.runsWithResult(jobCd, STARTED_STATUS, today, today, 1, 100, CHECK_JOBS, true).items().stream().map(r -> r.jobCd).collect(Collectors.toSet());
+        List<String> none = asked.stream().filter(j -> !started.contains(j)).sorted().map(j -> names.getOrDefault(j, j)).toList();
+        if (none.isEmpty()) return "";
+        return " 오늘 아직 돌지 않은 검사 작업: " + String.join(", ", none) + ". 통과한 것이 아니다. 정해진 시각 전이면 아직 돌지 않은 것이 맞다.";
+    }
+
     private AiTool runs() {
         return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일. status의 성공은 끝까지 돌았다는 뜻이고 검사 통과가 아니다. 매일 검증과 재고 대사의 결과는 violatedCnt와 unverifiedCnt로 본다", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀, PROBLEM 일부 실패·실패·중단을 한꺼번에", false, RUN_STATUS),
                 ToolKit.yes("checksOnly", "매일 검증과 재고 대사의 실행만 보려면 Y. 분마다 도는 작업에 밀리지 않는다"),
@@ -193,7 +209,7 @@ public class BatchTools {
             return new Rows(p.items().stream().map(r -> history(r, names.get(r.jobCd))).toList(), p.totalCnt(), Map.of(),
                     row("from", today.minusDays(c.number("days", 7) - 1), "to", today, "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
                             "status", status == null ? "전체" : status.equals(PROBLEM) ? "일부 실패, 실패, 중단" : ToolKit.name(codes, "BATCH_RUN_STATUS", status),
-                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE));
+                            "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE + notStartedToday(c.code("jobCd"), today, names)));
         });
     }
 
