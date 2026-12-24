@@ -27,6 +27,7 @@ def install(m, steps):
     _o, e = m.run(f'SET NAMES utf8mb4;\nDROP PROCEDURE {P.PROC};\nDELIMITER $$\n{P.assemble(steps)}DELIMITER ;\n'); return e
 m = V.start()
 try:
+    m.run('SET GLOBAL event_scheduler = OFF;', db=None)   # 만드는 즉시 도는 이벤트가 실행 기록 번호를 먼저 쓰지 않게
     er = [(os.path.basename(f), x) for f in VN.vfiles() for x in m.run(open(f, encoding='utf-8').read())[1][:2]]; say('V 파일 전부 오류 0', not er, er)
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; say(f'테스트 데이터 {n}행 오류 0', not e, e[:2])
     ids = [int(x) for x in m.run('SELECT ORDER_ID FROM ORD_ORDER ORDER BY 1;')[0].split()]; print('   테스트 주문', len(ids))
