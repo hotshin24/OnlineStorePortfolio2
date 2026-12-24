@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(HERE); RO
 sys.path.insert(0, HERE)
 import design_facts as DF
 
-DAY = '2026-12-24'
+DAY = '2026-12-25'
 HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 F = json.load(open(os.path.join(HERE, 'design_facts.json'), encoding='utf-8'))
 # 도메인 키 → (이름, 생성기 폴더, 1차 확정 장치가 있는 렌더러인지)
