@@ -18,7 +18,7 @@ SYS = {
  'MODEL_DOWN': ('외부 모델 장애와 업무 격리', 90, '14번', dict(orderSuccessPct=lambda v: v == 100, p95Ratio=lambda v: v <= 1.2, unclosedRuns=Z, doubleCost=Z)),
  'RESTART': ('서버 재시작과 실행 기록 복구', 60, '14번', dict(kills=lambda v: v >= 1, closedWithinMin=lambda v: v <= 7, openCommitments=Z, duplicatePayments=Z, missingReservations=Z)),
 }
-AI = [('음성 쇼핑·주문', 150), ('운영 회의실', 120), ('AI 자율 쇼핑 대회', 135)]; BASE = 240
+AI = [('상품 찾기', 90), ('음성 쇼핑·주문', 150), ('운영 회의실', 120), ('AI 자율 쇼핑 대회', 135)]; BASE = 240
 def check(r):
     """한 줄의 모자란 것. 빈 목록이면 통과로 쓸 수 있음"""
     if r.get('block') not in SYS: return [f"모르는 토막 {r.get('block')}"]
