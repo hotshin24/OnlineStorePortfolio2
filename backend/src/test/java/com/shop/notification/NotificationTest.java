@@ -358,11 +358,11 @@ class NotificationTest {
     }
 
     @Test
-    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다 (NT-20 A). 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로 (STB-71)")
+    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다 (NT-22 A, NT-20 A). 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로 (STB-71)")
     void noResponseAndMixedFailures() {
         Paid p = paidOrder();
         String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
-        for (int i = 0; i < 4; i++) vendor.prepareSendFailure(PHONE, "ALIMTALK", "TEMPORARY_ERROR");
+        for (int i = 0; i < 4; i++) vendor.prepareNoResponse(PHONE, "ALIMTALK");
         for (int i = 0; i < 4; i++) {
             clock.set(NOW.plusMinutes(i));
             sendScope(scope);
