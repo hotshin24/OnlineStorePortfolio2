@@ -223,14 +223,58 @@ class PickupScenarioTest extends Phase2Shop {
         finish(m, o);
     }
 
+    /** 고객 신청 한 번은 반품 1건이라 묶음 번호가 같은 두 건은 지금 API로 생기지 않는다. 묶음 번호만 DB에서 맞춘다 (PickupFlowTest와 같은 방법) */
     @Test
     @Order(7)
-    @DisplayName("매일 검증과 재고 대사: 여섯 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 14·불량 1이고 원장 합계와 같다")
+    @DisplayName("두 반품을 한 박스로 회수: 한 번 세면 두 회수가 함께 끝나고, 반품 확인 두 번에 환불 두 건, 면제 배송비는 둘째에서 한 번만 빼고 합이 75,000원")
+    void twoReturnsInOneBox() {
+        Member m = join();
+        Placed o = bought(m, 60, 3);
+        Claim a = apply(m, o, day(63, 10, 0), 1);
+        clock.set(day(63, 11, 0));
+        String itemNo = m.order(o).get("items").get(0).get("orderItemNo").asString();
+        m.call("POST", "/api/members/orders/" + o.no() + "/returns", Map.of("items", List.of(Map.of("orderItemNo", itemNo, "qty", 1, "reasonCd", "SIMPLE_CHANGE_OF_MIND"))), 201);
+        Claim b = new Claim(jdbc.queryForObject("SELECT CLAIM_NO FROM CLM_CLAIM WHERE ORDER_ID = ? AND CLAIM_NO <> ?", String.class, o.id(), a.no()), day(63, 11, 0), 1);
+        assertThat(jdbc.update("UPDATE CLM_CLAIM x JOIN CLM_CLAIM y ON y.CLAIM_NO = ? SET x.REQUEST_GROUP_NO = y.REQUEST_GROUP_NO WHERE x.CLAIM_NO = ?", a.no(), b.no())).isEqualTo(1);
+
+        List<Long> requests = List.of(create(a), create(b));
+        List<Map<String, Object>> lines = new ArrayList<>(), counted = new ArrayList<>();
+        for (long id : requests) {
+            long item = detail(new Pickup(id, List.of())).get("items").get(0).get("PICKUP_REQUEST_ITEM_ID").asLong();
+            lines.add(Map.of("pickupRequestItemId", item, "qty", 1));
+            counted.add(Map.of("pickupRequestItemId", item, "countedQty", 1, "damagedQty", 0));
+        }
+        List<String> nos = nos(admin(WAREHOUSE, "POST", "/pickups", Map.of("pickupRequestIds", requests, "boxes", List.of(Map.of("boxSizeCd", "LARGE", "lines", lines))), 201));
+        assertThat(nos).hasSize(1);
+        Pickup p = new Pickup(requests.get(0), nos), q = new Pickup(requests.get(1), nos);
+        arrive(p, 64);
+        JsonNode box = box(p, nos.get(0));
+        JsonNode done = admin(WAREHOUSE, "POST", "/pickup-waybills/" + box.get("PICKUP_WAYBILL_ID").asLong() + "/count", Map.of("methodCd", "BARCODE_SCAN", "lines", counted, "rowVersion", box.get("ROW_VER").asLong()), 200);
+        assertThat(done.get("requests")).hasSize(2);
+        for (JsonNode x : done.get("requests")) assertThat(x.get("statusCd").asString()).isEqualTo("PICKUP_COMPLETED");
+        untouched(o, a);
+
+        assertThat(confirmReturn(p, o, a, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).isZero();
+        stockIs(0, 0);
+        moneyIs(o, o.amount(), PRICE);
+        assertThat(confirmReturn(q, o, b, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).isEqualTo(DELIVERY_FEE);
+        stockIs(0, 0);
+        moneyIs(o, o.amount(), 2 * PRICE - DELIVERY_FEE);
+        assertThat(returnedQty(o)).isEqualTo(2);
+        assertThat(claimStatus(a)).isEqualTo("COMPLETED");
+        assertThat(claimStatus(b)).isEqualTo("COMPLETED");
+        assertThat(m.order(o).get("refunds")).hasSize(2);
+        finish(m, o);
+    }
+
+    @Test
+    @Order(8)
+    @DisplayName("매일 검증과 재고 대사: 일곱 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 13·불량 1이고 원장 합계와 같다")
     void dailyChecks() {
-        assertThat(expectedNormal).isEqualTo(14);
+        assertThat(expectedNormal).isEqualTo(13);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(59, 0, 0).toLocalDate())).isEmpty();
+        assertThat(violations(day(68, 0, 0).toLocalDate())).isEmpty();
     }
 
     // ================================================================ 반품 신청과 회수
