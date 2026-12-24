@@ -288,6 +288,16 @@ class OrderCreateTest {
         MvcResult otherMember = order(3, key, req(351_820, 1, 1));
         assertThat((String) read(otherMember, "$.code")).isEqualTo("ORDER_REQUEST_KEY_REUSED");
 
+        // 배송지는 해시에 없다: 같은 키면 기존 주문이고 배송지도 처음 것 그대로다 (OC-81 A)
+        OrderCreateRequest r = req(351_820, 1, 1);
+        OrderCreateRequest.Address a = r.address();
+        MvcResult moved = order(1, key, new OrderCreateRequest(r.orderEntryPath(), r.osCd(), r.items(), r.expectedPaymentAmt(), new OrderCreateRequest.Address("다른사람", "010-0000-0000", a.postalCode(), a.roadAddr(),
+                a.lotNumberAddr(), "다른 상세 주소", a.deliveryPlaceCd(), a.entranceAccessMethodCd(), a.entranceAccess(), a.deliveryRequest(), a.legalDongCd()), r.appliedTermsVer()));
+        assertThat(moved.getResponse().getStatus()).isEqualTo(200);
+        assertThat((String) read(moved, "$.orderNo")).isEqualTo(read(first, "$.orderNo"));
+        assertThat(moved.getResponse().getContentAsString()).doesNotContain("다른 상세 주소");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID > ?", Integer.class, maxOrderId)).isEqualTo(1);
+
         MvcResult noKey = order(1, null, req(351_820, 1, 1));
         assertThat(noKey.getResponse().getStatus()).isEqualTo(400);
         assertThat((String) read(noKey, "$.code")).isEqualTo("ORDER_REQUEST_KEY_REQUIRED");

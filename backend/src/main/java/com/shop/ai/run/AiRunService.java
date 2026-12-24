@@ -61,7 +61,19 @@ public class AiRunService {
     /** 화면이 준 번호가 가리키는 행. 여기 없는 화면은 번호를 질문 앞에만 붙이고 행으로 적지 않는다 */
     private static final Map<String, String> TARGET_TABLES = Map.of("BATCH_RUN", "SYS_BATCH_RUN");
 
-    public record Context(String screenCd, String targetNo) {}
+    /** 번호를 함께 보내는 화면과 그 번호의 모양. 여기 없는 화면은 번호를 받지 않는다 (IM-1030) */
+    private static final String STYLE_NO = com.shop.ai.search.SearchState.STYLE_NO.pattern(), DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}";
+    private static final Map<String, String> TARGET_SHAPES = Map.of("PRODUCT_DETAIL", STYLE_NO, "STYLE_DETAIL", STYLE_NO,
+            "PRICE_REQUEST", "PCR-[0-9]{8}-[0-9]{3}", "BATCH_RUN", "[1-9][0-9]{0,8}", "SALES_STAT", DATE + "~" + DATE);
+
+    /** 지금 보고 있는 화면. 질문 앞에 붙어 모델에 가므로 정해진 모양만 받는다: 화면 이름은 영문 대문자와 _, 번호는 화면마다 정한 모양 */
+    public record Context(String screenCd, String targetNo) {
+        boolean valid() {
+            if (screenCd == null) return targetNo == null;
+            if (!screenCd.matches("[A-Z][A-Z_]{0,49}")) return false;
+            return targetNo == null || TARGET_SHAPES.containsKey(screenCd) && targetNo.matches(TARGET_SHAPES.get(screenCd));
+        }
+    }
 
     /**
      * @param image      사진 한 장(Base64). 저장하지 않고, 받는 도우미가 정해져 있다
@@ -152,13 +164,14 @@ public class AiRunService {
         if (!AiAsked.clean(question)) throw invalid("질문에 쓸 수 없는 문자가 있습니다.");
         if (question.isEmpty() && req.choice() == null || question.length() > MAX_QUESTION) throw invalid("질문은 1~" + MAX_QUESTION + "자로 적어 주세요.");
         Context c = req.context() == null ? new Context(null, null) : req.context();
-        if (c.screenCd() != null && !c.screenCd().matches("[A-Z0-9_]{1,50}") || c.targetNo() != null && (c.screenCd() == null || !c.targetNo().matches("[A-Za-z0-9~_.-]{1,40}")))
-            throw invalid("화면 값이 맞지 않습니다.");
+        if (!c.valid()) throw invalid("화면 값이 맞지 않습니다.");
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
-        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
+        // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
+        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
+        if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw invalid("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
@@ -463,6 +476,8 @@ public class AiRunService {
         if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId, (List<?>) m.get("missingParts")));
         if (r.failureReasonCd != null) {
             m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
+            if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).isEmpty())
+                m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
         if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);

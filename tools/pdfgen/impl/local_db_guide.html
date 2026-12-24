@@ -25,7 +25,7 @@ li { margin: 2px 0; }
 </style></head><body>
 
 <h1>로컬 DB 사용법</h1>
-<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-08 V1~V13·관리자 로그인 기준 보완, 2026-12-17 저장 암호화·계정 분리, 2026-12-24 V1~V32 기준) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
+<div class="meta">MySQL 8.4 로컬 개발 환경 · 구현 결정 IM-5 A · 2026-12-06 (2026-12-08 V1~V13·관리자 로그인 기준 보완, 2026-12-17 저장 암호화·계정 분리, 2026-12-24 V1~V32 기준, 대용량 DB 보관·복구와 정리 규칙) · 파일: <code>compose.yaml</code>, <code>db/conf/my.cnf</code>, <code>.env.example</code></div>
 
 <div class="box">
 <b>요약.</b> 저장소 루트의 <code>compose.yaml</code>이 MySQL 8.4 컨테이너 <code>shop-mysql</code> 하나를 띄운다.
@@ -224,9 +224,76 @@ docker compose logs --tail 50 mysql  <span class="c"># 마지막 50줄</span></p
 </table></div>
 
 <div class="sec"><h2>9. 다른 DB와의 관계</h2>
+<p>이 컴퓨터에는 로컬 DB 말고도 용도가 다른 MySQL이 있다. 서로 데이터를 나누지 않는다.</p>
+<table>
+<colgroup><col style="width:27%"><col style="width:41%"><col style="width:32%"></colgroup>
+<tr><th>DB</th><th>용도</th><th>끝난 뒤</th></tr>
+<tr><td>백엔드 시험 (Testcontainers)</td><td><code>./gradlew test</code>가 같은 설정으로 따로 띄운다 (IM-5 A)</td><td>저절로 지워짐</td></tr>
+<tr><td><code>shop-verify</code></td><td>DDL 적재 검증 <code>verify.py</code></td><td>도구가 볼륨까지 지움</td></tr>
+<tr><td>화면 시험 DB</td><td><code>frontend/e2e/scripts/db.sh</code></td><td>도구가 볼륨까지 지움</td></tr>
+<tr><td><code>perf5-work</code></td><td><b>대용량 시험의 기준 DB 하나.</b> 주문 약 193만 건, 회원 약 50만 명. 테이블 이름은 지금 DDL과 같고 AI 테이블(V28~V32)은 없다</td><td>남김. 외장 SSD에 복사본</td></tr>
+<tr><td><code>ddlcheck84</code></td><td>예전에 DDL 적재 검증용으로 손으로 띄운 것. 포트를 열지 않아 <code>shop-mysql</code>과 충돌하지 않는다</td><td>필요 없으면 <code>docker rm -f ddlcheck84</code></td></tr>
+<tr><td><code>shop-scale</code></td><td>명명규칙을 바꾸기 전 이름의 원본. 최신 코드와 맞지 않아 평소에는 쓰지 않는다</td><td>외장 SSD에만 보관</td></tr>
+<tr><td><code>shop-demo-dec20-21</code></td><td>12월 20~21일 가상 판매를 만든 DB. 주문 1,921,265건</td><td>외장 SSD에만 보관</td></tr>
+</table>
+<p>기준 DB의 이천 창고 상품 200줄에는 부하 시험이 품절에 걸리지 않게 재고를 1,000,000개씩 더해 두었다. 원장과 다른 것이 정상이다. 업무 자료로 보여 줄 때는 그만큼 뺀다.</p></div>
+
+<div class="sec"><h2>10. 시험용 DB와 디스크 정리 규칙</h2>
 <ul>
-<li>테스트용 DB는 백엔드 테스트(Testcontainers, <code>./gradlew test</code>)가 같은 설정으로 따로 띄운다(IM-5 A). 이 로컬 DB와는 별개다. DDL 적재 검증 <code>verify.py</code>도 임시 컨테이너 <code>shop-verify</code>를 띄웠다 지운다.</li>
-<li><code>ddlcheck84</code>: 예전에 DDL 적재 검증용으로 손으로 띄운 컨테이너다. 포트를 열지 않아 <code>shop-mysql</code>과 충돌하지 않는다. 필요 없으면 <code>docker rm -f ddlcheck84</code>.</li>
+<li><b>한 번 쓰는 시험 DB</b>는 만든 도구가 끝날 때 컨테이너와 볼륨을 함께 지운다. 실패하거나 중간에 끊겨도 지운다.</li>
+<li>살펴보려고 남길 때는 라벨 세 개를 붙인다: <code>shop.owner</code>(만든 사람), <code>shop.purpose</code>(용도), <code>shop.expires</code>(버릴 날, 길어도 3일).</li>
+<li><b>대용량 DB는 기준 하나만 둔다.</b> 기준은 읽기만 하고, 데이터를 바꾸는 시험이 끝나면 외장 복사본으로 되돌린다. 복사본은 한 번에 하나만 만든다.</li>
+<li>보존할 것은 볼륨이 아니라 파일이다: 측정값, 로그, 만드는 스크립트, 복사본과 SHA-256.</li>
+<li>내장 디스크 여유가 20GB보다 적으면 새 시험을 시작하지 않는다. 무거운 시험은 한 번에 하나만 돌리고, 시작 전에 <code>bash tools/mem_ok.sh</code>로 메모리와 디스크를 본다(스왑에 쌓인 양이 아니라 지금 새로 밀려나는 양을 잰다).</li>
+<li><code>docker volume prune</code>과 <code>docker system prune</code>은 쓰지 않는다. 멈춰 있는 다른 DB까지 지울 수 있다. 볼륨 이름을 하나씩 적어 지운다.</li>
+</ul>
+<pre>tools/tmpdb_report.sh   <span class="c"># 주인 없는 볼륨, 기한이 지난 DB, 큰 볼륨을 보인다 (지우지 않음)</span></pre></div>
+
+<div class="sec"><h2>11. 대용량 DB를 외장에 보관하고 되살리기</h2>
+<p>파일은 외장 SSD의 <code>fastcampus/db_archive</code>에, 스크립트는 저장소의 <code>tools/db_archive</code>에도 있다. 암호화된 DB는 <b>데이터 파일만으로는 열 수 없고 키 파일이 꼭 필요하다.</b> 키 파일은 내장의 <code>~/OnlineStorePortfolio2-data/db_keys</code>에 있고 저장소에 올리지 않는다.</p>
+<pre>cd "/Volumes/Extreme SSD/fastcampus/db_archive"
+bash archive.sh &lt;이름&gt; &lt;데이터 볼륨&gt; &lt;키 볼륨&gt;     <span class="c"># 정상으로 끈 DB만. 켜져 있으면 멈춘다</span>
+openssl dgst -sha256 -r &lt;이름&gt;.tar              <span class="c"># .sha256 파일의 값과 같은지 본다</span>
+bash restore.sh &lt;이름&gt; &lt;새 볼륨&gt; [원본 볼륨]      <span class="c"># 원본을 주면 파일마다 대조한다</span>
+python3 verify_restore.py &lt;이름&gt; &lt;새 볼륨&gt; shop perf5-work 3390</pre>
+<ul>
+<li>마지막 명령은 쓰기를 막고 자동 작업을 끈 채로 켜서 표 전체 읽기, 행 수, FK 고아 행, 재고와 원장의 합계를 본다. 끝나면 컨테이너는 지우고 볼륨은 남긴다.</li>
+<li><b>되살려 켜 본 뒤에만 원본을 지운다.</b> 파일이 있다는 것만으로는 되살릴 수 있다고 말할 수 없다.</li>
+<li><b>외장 SSD와 키 파일 가운데 하나만 잃어도 암호화된 복사본은 되살릴 수 없다.</b> 키 파일은 다른 안전한 곳에 한 벌 더 둔다.</li>
+<li>시연 사이트와 다른 시험이 쓰는 DB는 끄지 않는다.</li>
+</ul></div>
+
+<div class="sec"><h2>11-1. 되살리기 확인 결과 (2026-12-24)</h2>
+<p>세 복사본을 실제로 되살려 파일마다 원본과 대조하고, 켜서 표를 모두 읽었다. 읽기 오류와 FK 고아 행은 세 DB 모두 0이다.</p>
+<table>
+<colgroup><col style="width:27%"><col style="width:14%"><col style="width:20%"><col style="width:12%"><col style="width:27%"></colgroup>
+<tr><th>DB</th><th>파일</th><th>주문</th><th>FK</th><th>재고와 원장이 다른 줄</th></tr>
+<tr><td><code>perf5-work</code></td><td>297개 같음</td><td>1,934,932</td><td>229개</td><td>200 (일부러 더한 재고)</td></tr>
+<tr><td><code>shop-demo-dec20-21</code></td><td>281개 같음</td><td>1,921,265</td><td>205개</td><td>0</td></tr>
+<tr><td><code>shop-scale</code></td><td>311개 같음</td><td>1,914,826</td><td>229개</td><td>0</td></tr>
+</table></div>
+
+<div class="sec"><h2>11-2. 기준 DB에 AI 테이블을 넣을 때</h2>
+<ol>
+<li>읽기와 교착 측정이 모두 끝날 때까지 기준 DB에는 넣지 않는다.</li>
+<li>기준 복사본을 새 볼륨에 되살리고, <b>그 복사본에만</b> V28~V32를 넣는다.</li>
+<li>최신 서버를 붙이려면 그 뒤에 바뀐 프로시저(V17)와 공통코드 값도 맞춰야 한다. 서버가 켜지는지부터 본다.</li>
+<li>시험이 끝나면 결과를 파일로 남기고 복사본을 지운다. 기준 DB는 그대로다.</li>
+</ol></div>
+
+<div class="sec"><h2>11-3. 암호화 키를 따로 보관하기</h2>
+<p>키 파일은 6KB뿐이지만, 잃으면 외장의 대용량 DB 복사본을 다시 열 수 없다. 반대로 키와 DB를 한 곳에 두면 암호화한 뜻이 없다. 그래서 <b>DB는 외장 SSD, 키는 다른 두 곳</b>에 둔다.</p>
+<ol>
+<li>키 폴더를 암호가 걸린 파일 하나로 묶는다. 암호는 화면에서 직접 정하고, 다른 곳에 글로 적어 두지 않는다.
+<pre>hdiutil create -srcfolder ~/OnlineStorePortfolio2-data/db_keys \
+  -encryption AES-256 -volname db_keys ~/Desktop/db_keys.dmg</pre></li>
+<li>만든 파일을 <b>비밀번호 관리 앱의 첨부 파일</b>(1Password, Bitwarden 등)에 넣는다. 묶음의 암호도 같은 앱의 다른 항목에 둔다. 앱이 없으면 외장 SSD와 떨어진 곳에 두는 USB에 넣고, 암호는 USB와 다른 곳에 둔다.</li>
+<li>한 번 열어 본다. 더블클릭해 암호를 넣고, 안의 <code>SHA256.txt</code>와 값이 같은지 본다: <code>cd /Volumes/db_keys &amp;&amp; shasum -a 256 -c SHA256.txt</code></li>
+<li>확인한 뒤 바탕 화면의 묶음을 지운다. 새 DB를 보관해 키가 늘면 다시 만든다.</li>
+</ol>
+<ul>
+<li><b>두지 않는 곳:</b> GitHub, DB 복사본이 있는 외장 SSD, 메일과 메신저. 커밋할 때 키 파일은 자동으로 막힌다(<code>tools/git-hooks</code>).</li>
+<li><code>.env</code>의 암호화 키도 같은 묶음에 넣는 것이 좋다. DB를 열어도 이 키가 없으면 이름, 연락처, 주소 칸은 읽을 수 없다.</li>
 </ul></div>
 
 </body></html>

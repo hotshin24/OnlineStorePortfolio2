@@ -143,6 +143,13 @@ C.append(_hnm('ST-41', '⑥', '`SYS_STAT_DAILY_MEMBER.JOIN_SALES_CHANNEL_CD`, `S
   '일 회원 통계 가입 채널을 `JOIN_CHANNEL_CD`로(회원 가입 유입 경로와 같은 이름, V15 프로시저 포함). 처음 질문 A의 한글명 2건 중 통계 몫도 함께: 취소·환불 금액 논리명에 "(적립금·예치금 복원 포함)". 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 assert [c[0] for c in C] == [f'ST-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
+# 뒤에 바뀐 결정: 반영 칸 끝에 달라진 점과 번호만 덧붙인다 (2026-12-24 대조)
+_LATER = {
+ 'ST-33': '[변경] 2026-12-10 ST-38 B로 바뀜: 내려받기 권한의 동작이 `DOWNLOAD`가 아니라 새 값 `EXPORT`다.',
+}
+assert set(_LATER) <= {c[0] for c in C}
+C = [c[:9] + (c[9] + ' ' + _LATER[c[0]],) + c[10:] if c[0] in _LATER else c for c in C]
+
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
 def il(s):
@@ -180,10 +187,29 @@ def md(text):  # 원문 마크다운을 그대로 HTML로 (제목, 목록, 표, 
         elif l.strip(): out.append(f'<p style="margin:3px 0">{il(l)}</p>')
         i += 1
     return '<div class="md">' + ''.join(out) + '</div>'
+# 뒤에 바뀐 결정의 첫 쪽 변경 안내 (2026-12-25, 본문은 당시 기록 그대로 둔다)
+CHANGED = {
+ 'ST-3': ('2026-12-13 배치 BT-58 A로 일부 바뀜: 재고 일 스냅샷이 2차가 되어 1차 통계에서는 스냅샷을 읽지 않는다. 지금 재고는 재고 화면에서 본다. 아래 본문은 당시 기록이다.'),
+ 'ST-4': ('2026-12-12 ST-39 A, 2026-12-13 ST-40 A로 늘어남: 뒤로 미룬 통계는 창고 작업 통계를 더해 7개이고, 원가·이익 통계에 시즌 매출총이익률이 들어갔다(2026-12-25'
+         ' 원본에서 셈). 아래 본문은 당시 기록이다.'),
+ 'ST-6': ('2026-12-11 구현 IM-217 A로 바뀜: 조회식을 두 벌 두지 않고 앱이 집계와 같은 계산 프로시저를 부른다. 그래서 두 결과를 대조하는 매일 검증도 두지 않는다(2026-12-18 구현 '
+         'IM-735 A). 아래 본문은 당시 기록이다.'),
+ 'ST-7': ('2026-12-11 구현 IM-217 A로 보완: 추천 이유에서 걱정한 "같은 조회식을 두 번 쓰는 일"은 앱이 집계와 같은 계산 프로시저를 불러 없어졌다. 실행 수단은 그대로다. 아래 본문은 당시'
+         ' 기록이다.'),
+ 'ST-8': ('2026-12-13 공통코드 CM-51 A로 확정: 제안값이던 7일이 정책값이 됐다. 아래 본문은 당시 기록이다.'),
+ 'ST-11': ('2026-12-19 ST-41 A로 바뀜: 가입 채널 칸 이름이 `JOIN_SALES_CHANNEL_CD`에서 `JOIN_CHANNEL_CD`가 됐다. 뜻은 그대로다. 아래 본문은 당시 기록이다.'),
+ 'ST-23': ('2026-12-18 구현 IM-757 A로 1차 범위가 정해짐: 1차에는 가입의 유입 경로만 저장하고 조회한다. 주문의 유입 경로는 뒤 차수다. 조회 기간 3개월은 2026-12-13 공통코드 '
+         'CM-51 A로 확정했다. 아래 본문은 당시 기록이다.'),
+ 'ST-34': ('2026-12-13 배치 BT-58 A로 일부 바뀜: 재고 일 스냅샷이 2차가 되어 1차 통계 화면은 상품 판매 일 집계만 읽는다. 아래 본문은 당시 기록이다.'),
+ 'ST-35': ('2026-12-18 구현 IM-735 A로 일부 바뀜: 매일 검증 세 가지 가운데 "오늘 조회식과 프로시저 결과 대조"는 두지 않는다. 앱이 같은 프로시저를 불러 견줄 것이 없다(구현 IM-217 '
+         'A). 아래 본문은 당시 기록이다.'),
+}
+
+
 def one(c):  # 결정 하나 (전체 기록과 결정별 PDF가 함께 씀)
     (no, ti, tg, why, opts, rec, rs, sel, ans, ref) = c
     b = []
-    b.append(f'<h2 class="t">{no}. {il(ti)}</h2><table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
+    b.append(f'<h2 class="t">{no}. {il(ti)}</h2>' + (f'<div class="box" style="border-color:#c00;color:#900">변경 안내: {il(CHANGED[no])}</div>' if no in CHANGED else '') + f'<table class="info"><tr><td>대상</td><td>{il(tg)}</td></tr><tr><td>경위·질문 원문</td><td>{md(why)}</td></tr></table>')
     b.append('<table><tr><th style="width:44px">선택지</th><th>방식</th><th>장점</th><th>단점</th></tr>')
     for (l, m, p, n) in opts:
         st = ' style="background:#e3eefb"' if l == sel else ''

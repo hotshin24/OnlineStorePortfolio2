@@ -214,7 +214,7 @@ public class IntegrityService {
         if (checksJson == null) return;
         Map<String, Found> mine = new LinkedHashMap<>();
         for (JsonNode n : JSON.readTree(checksJson)) {
-            Extent e = new Extent(text(n, "baseAt"), number(n, "slices"), text(n, "failedSlices"), number(n, "rowsSeen"), number(n, "rowsTotal"), number(n, "notCompared"), n.path("violationsAtLeast").asBoolean(false));
+            Extent e = extent(n);
             Long violations = number(n, "violations");
             boolean plain = e.equals(new Extent(null, null, null, null, null, null, false));
             mine.merge(n.path("rule").asString(), new Found(violations, startedAt, endedAt, last, !passed(n, violations, e), plain ? null : e),
@@ -224,6 +224,13 @@ public class IntegrityService {
         mine.forEach((rule, f) -> out.merge(rule, f, (old, now) -> now.incomplete() && (now.violations() == null || now.violations() <= 0)
                 ? new Found(old.violations(), old.startedAt(), old.endedAt(), false, true, now.extent()) : now));
     }
+
+    private static Extent extent(JsonNode n) {
+        return new Extent(text(n, "baseAt"), number(n, "slices"), text(n, "failedSlices"), number(n, "rowsSeen"), number(n, "rowsTotal"), number(n, "notCompared"), n.path("violationsAtLeast").asBoolean(false));
+    }
+
+    /** 결과 요약 checks의 한 줄을 끝까지 확인한 결과로 볼 수 있는가. 매일 검증 해설(BatchTools)도 이 판정을 써서 관제와 말이 같다 (구현 IM-1092) */
+    public static boolean verified(JsonNode check) { return passed(check, number(check, "violations"), extent(check)); }
 
     /** 끝까지 보았다고 믿을 수 있는가. 모르는 모양은 모두 "아니오"다. 위반 수가 0인지는 여기서 보지 않는다 */
     private static boolean passed(JsonNode n, Long violations, Extent e) {
@@ -255,7 +262,7 @@ public class IntegrityService {
         Known k = null;
         if (f != null && f.violations() != null && f.violations() > 0) {   // 오래된 결과라도 위반은 위반이다
             LocalDate today = LocalDate.now(clock);
-            boolean exact = f.extent() == null || !f.extent().violationsAtLeast();   // 정확한 수를 모르면 확인해 둔 건수 안이라고 할 수 없다
+            boolean exact = !f.incomplete() && (f.extent() == null || !f.extent().violationsAtLeast());   // 상한에 닿았거나 끝까지 보지 못해 정확한 수를 모르면 확인해 둔 건수 안이라고 할 수 없다
             k = !exact ? null : known.stream().filter(x -> x.jobCd().equals(g.jobCd()) && x.ruleCd().equals(g.ruleCd()) && f.violations() <= x.max() && !today.isAfter(x.until())).findFirst().orElse(null);
             s = k == null ? Status.DEFECT : Status.KNOWN_EXCEPTION;
         }

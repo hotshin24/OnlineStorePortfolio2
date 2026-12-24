@@ -37,6 +37,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   │  │  ├ section.card[aria-labelledby=home-todo]  h2 "오늘의 할 일" small 날짜(요일)   (IM-939 A)
   │  │  │   div.todoGroup × 묶음 (768px부터 "90px 1fr", 그 아래 이름 위)
   │  │  │    ├ div.todoName 주문 · 출고 · 결제·환불 · 재고·상품
+  │  │  │    │  (관리자 33에서 이 칸 목록을 공용 ui/TodoGrid로 옮김, 모양은 같음)
   │  │  │    └ ul.todoCells > li[.zero면 흐리게] > a  이름 + b 건수 → 그 조건 목록
   │  │  │       주문    결제 대기 /orders?status=PAYMENT_PENDING · 공급 기한 지남 /orders/supply-deadlines
   │  │  │               배송 중 /orders?status=SHIPPED
@@ -53,7 +54,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   │  │        주문 처리 현황 (ORD_ORDER, GET /api/admin/home/order-flow?days=30)
   │  │        회원 가입 현황 (SYS_STAT_MEMBER, 회원 통계 API 30일)
   │  │      div#flow-panel[role=tabpanel] > div.flow (그래프 위 · 표 아래)
-  │  │        ├ BarChart (공용) 최근 7일
+  │  │        ├ LineChart (공용) 최근 14일  (관리자 30, IM-945 C. 처음에는 BarChart 최근 7일)
   │  │        └ div.wrap > table  줄: 최근 3일(오늘 badge) · 7일 평균 · 7일 합계 · 30일 평균 · 30일 합계
   │  │             매출: 결제 건 · 결제 금액 · 환불 건 · 환불 금액 · 순매출
   │  │             주문: 결제 완료 주문 · 창고 출발 출고 · 배송 완료 상품 · 구매 확정 상품
@@ -64,9 +65,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   │        출고 정체에 "당일 마감 넘김 n건" → /shipments?cutoffMissed=true · 마감 전·쉬는 날이면 안내 문장
   │      최근 실패한 배치 5건 (SYS_BATCH, /api/admin/batch-runs?status=FAILED)
   │      최근 7일 발송 실패 n건 (SYS_NOTIFICATION, GET /api/admin/home/failed-sends: 종류·채널·사유·시각만)
-  │      바로가기 (내 메뉴 링크 목록)
+  │      (바로가기 상자는 관리자 30에서 뺌, IM-947. 메뉴 탭과 왼쪽 메뉴에 있음)
   │
-  └ [메뉴 탭]  지금까지의 메뉴 카드 그리드 그대로 (그룹 제목 + 카드)</pre></div>
+  └ [메뉴 탭]  지금까지의 메뉴 카드 그리드 그대로 (그룹 제목 + 카드, 반품 목록 카드는 관리자 35에서 더함)</pre></div>
 <div class="side">
 <h2>결정</h2>
 <table>
@@ -105,4 +106,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="shot"><img src="img/admin_29_flow.png" style="width:100mm">주문 처리 현황 탭<br><img src="img/admin_29_menu.png" style="width:100mm;margin-top:6px">메뉴 탭</div>
 </div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 그래프와 바로가기는 관리자 30에서 바뀌었다.</li>
+</ul>
 </body></html>

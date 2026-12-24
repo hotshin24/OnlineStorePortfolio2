@@ -62,7 +62,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │             ④ 공개   최초 승인·최초 공개 일시
 ├─ div.grid
 │   section.card 기본 정보·판매 기간 (①)  dl 성별·운영 · 구성·과세 · 판매 · 공개 시작 · 채널   [편집] → StyleBasicDialog
+│     재출시 연결  맨 처음 상품 품번(Link) · [연결 바꾸기] (WRITE, 승인 전만) → OriginalStyleDialog (관리자 26, IM-837 A)
 │   section.card 판매 조건 (④)  dl 구매 대상 · 한도 · 혜택 제외 · 청약철회 제한 · 배송        [편집] → SaleDetailDialog
+├─ section 재출시 세대 (이어진 상품이 있을 때)  table 품번(Link) | 상품명 | 시즌 | 판매 상태 | 비고(맨 처음 · 이 상품)
 ├─ section 컬러 n개 · SKU n개 (②③)  [컬러 추가] (WRITE, 검수 중 아님) → ColorDialog
 │   table 컬러 | SKU · 사이즈 | 바코드 | 승인 | 노출 | 판매 | 일정 예외 · 출고 예정 | 판매가 · 추가 금액 | 1회 한도 | 처리
 │     컬러 줄: span.swatch 컬러칩 · 코드 이름 · SKU n개   [편집] [SKU 추가] / 나중 컬러: [승인] [반려] (APPROVE, 더한 사람 아님)
@@ -80,6 +82,8 @@ StyleDialogs.tsx (공용 Dialog + DialogParts, 파일 안 도우미 Pick · Num 
                     → POST /api/admin/styles (201 → 상세로, "품번 … 발급") / PUT …/styles/{id}/basic (행 버전)
   SaleDetailDialog (wide)  구매 대상 · 최소 구매 등급 · 1회·1일·1인 누적 한도 · fieldset 혜택 제외 ☐×5 · 청약철회 제한 · 제한 고지 문구(필수)
                     · 배송 유형 · 박스 규격      → PUT /api/admin/styles/{id}/sale-detail (판매 상세 행 버전)
+  OriginalStyleDialog  맨 처음 상품 품번 (비우면 연결 끊기, 같은 브랜드에서 승인된 적 있는 맨 처음 상품만)
+                    → PUT …/styles/{id}/original-style
   StageDialog       SelectField 다음 단계 (앞으로만)                   → POST …/styles/{id}/stage
   InspectionDialog  요약                                             → POST …/styles/{id}/inspection-request (빠진 항목 400이면 목록)
   DecisionDialog    스타일·컬러 승인(의견 선택) / 반려(사유 필수)       → POST …/styles/{id}/approve|reject · …/style-colors/{id}/approve|reject
@@ -148,4 +152,7 @@ Products.module.css (크기만: swatch · thumb · checkWrap · cellInput) · �
 <div class="shot"><img src="img/admin_07_rejected.png" style="width:62mm">반려된 스타일과 변경 이력</div>
 <div class="shot"><img src="img/admin_07_mobile.png" style="height:74mm">390px</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 재출시 연결과 세대 표(관리자 26), AI 카드는 위 사진(12-17)에 없다. 이미지와 판매 상태는 관리자 08, 가격 행은 관리자 09에서 이어진다.</li>
+</ul>
 </body></html>

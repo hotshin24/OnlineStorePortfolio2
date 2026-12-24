@@ -27,9 +27,10 @@ export default defineConfig({
       url: `http://127.0.0.1:${CUSTOMER}`, timeout: 600_000, reuseExistingServer: false,
       env: { NEXT_DIST_DIR: ".next-e2e", BACKEND_URL: `http://127.0.0.1:${MOCK}`, NEXT_PUBLIC_AI_ASSISTANT: "on", SITE_URL: "https://shop.example" },
     },
-    {
+    // MOCK_ONLY=customer: 고객 화면만 돌릴 때 관리자 앱을 띄우지 않는다 (다른 세션이 5198을 쓰는 동안에도 돌릴 수 있게)
+    ...(process.env.MOCK_ONLY === "customer" ? [] : [{
       command: `cd ../admin && npx vite build --outDir dist-e2e --emptyOutDir && npx vite preview --outDir dist-e2e --port ${ADMIN} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${ADMIN}`, timeout: 300_000, reuseExistingServer: false, env: { BACKEND_URL: `http://127.0.0.1:${MOCK}` },
-    },
+    }]),
   ],
 });

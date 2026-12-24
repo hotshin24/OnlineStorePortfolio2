@@ -1,9 +1,9 @@
 ---
 title: 배송 도메인 (DLV) 관계 요약
 ---
-%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-21). 컬럼 없이 테이블과 관계만 그렸다. 테이블 이름은 모두 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 운송장 ID(파티션 테이블, DC-100 A)와 정정 대상)는 그리지 않았다
+%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/dlv/erd_dlv.py (2026-12-25). 컬럼 없이 테이블과 관계만 그렸다. 1차 테이블 이름은 확정(공통 명명 정책), 2~4차는 후보. FK 없이 값만 두는 참조(주문·클레임 ID, 5-1 B, 로그의 출고 요청·운송장 ID, 추적 이벤트의 운송장 ID(파티션 테이블, DC-100 A)와 정정 대상)는 그리지 않았다
 %% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N, |o..o{ FK 예정 참조(WMS 테이블이 정해지면 FK). 선 이름은 컬럼
-%% 다른 도메인 상자: 상품·시스템·창고·고객센터 (모두 후보)
+%% 다른 도메인 상자: 상품·시스템·창고·고객센터
 erDiagram
     %% ---- 출고 요청·출고
     DLV_SHIPMENT_REQUEST["DLV_SHIPMENT_REQUEST 출고 요청"] {
@@ -51,17 +51,17 @@ erDiagram
     DLV_COURIER_INTERFACE_LOG["DLV_COURIER_INTERFACE_LOG 택배사 연동 요약 로그"] {
     }
     %% ---- 다른 도메인
-    CLM_INQUIRY["CLM_INQUIRY (고객 지원 묶음, 이름 후보)"] {
+    CLM_INQUIRY["CLM_INQUIRY (고객 지원 묶음, 3차, 이름 후보)"] {
     }
-    PRD_SKU["PRD_SKU (상품 도메인, 이름 후보)"] {
+    PRD_SKU["PRD_SKU (상품 도메인)"] {
     }
-    SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM (공급·정산 묶음, 이름 후보)"] {
+    SCM_FREEBIE_ITEM["SCM_FREEBIE_ITEM (공급·정산 묶음, 2차, 이름 후보)"] {
     }
-    SCM_WAREHOUSE["SCM_WAREHOUSE (공급·정산 묶음, 이름 후보)"] {
+    SCM_WAREHOUSE["SCM_WAREHOUSE (공급·정산 묶음)"] {
     }
-    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음, 이름 후보)"] {
+    SYS_ADMIN_USER["SYS_ADMIN_USER (운영 기반 묶음)"] {
     }
-    SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음, 이름 후보)"] {
+    SYS_EXTERNAL_VENDOR["SYS_EXTERNAL_VENDOR (운영 기반 묶음)"] {
     }
     %% ---- 관계
     DLV_WAYBILL_ACCIDENT |o--o{ DLV_SHIPMENT_REQUEST : "SOURCE_WAYBILL_ACCIDENT_ID"

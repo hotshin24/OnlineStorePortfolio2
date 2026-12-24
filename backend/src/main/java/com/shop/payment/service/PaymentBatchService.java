@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.common.persistence.DbErrors;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
@@ -177,7 +178,17 @@ public class PaymentBatchService {
         }
         PgPayment r = result;
         String err = error;
-        // T2: 적용
+        // T2: 적용. 반영하다 난 오류는 모두 되돌려지고, 조회한 횟수(T1)는 남는다. 되풀이되어 한도에 닿으면 예외 수동 처리로 올린다 (정책명세 50조 5항과 같은 기준)
+        try {
+            return applyInquiry(ctx, p0, r, err);
+        } catch (RuntimeException e) {
+            log.warn("PG 조회 결과 반영 오류: payment={}", c.paymentNo(), DbErrors.forLog(e));
+            return applyInquiry(ctx, p0, null, "APPLY_" + e.getClass().getSimpleName());
+        }
+    }
+
+    /** 조회 결과를 결제에 적용한다. err가 있으면(응답 없음, 반영 오류) 결과는 보지 않고 한도만 본다 */
+    private Outcome applyInquiry(BatchContext ctx, PaymentRow p0, PgPayment r, String err) {
         return tx.execute(s -> {
             LocalDateTime now = ctx.now();
             OrderPaymentState o = orders.lockById(p0.orderId);
@@ -191,7 +202,7 @@ public class PaymentBatchService {
                 ctx.count("UNKNOWN".equals(p.paymentStatusCd) ? "still_unknown" : "confirmed_" + p.paymentStatusCd.toLowerCase());
                 return Outcome.SUCCESS;
             }
-            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 조회 오류 " + err);
+            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 오류 " + err);
             return Outcome.failed(err);
         });
     }

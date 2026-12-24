@@ -5,6 +5,9 @@ import data1, data2, data3
 DEC = data1.DEC + data2.DEC + data3.DEC
 assert [d['no'] for d in DEC] == list(range(1, 54))
 OUT = sys.argv[1]
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
+import axis_changes
+CHG = axis_changes.load('prd')  # 결정 뒤 바뀐 내용 (축별 정리본과 같은 기록). 첫 쪽에 변경 안내로 싣는다 (2026-12-25)
 os.makedirs(OUT, exist_ok=True)
 
 def t(s):
@@ -58,6 +61,8 @@ def page(title, body):
 def decision(d):
     b = [f'<h1>상품 도메인 결정 {d["no"]}. {t(d["title"])}</h1>',
          f'<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE · 결정일 {d["date"]} · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안) · 테이블 이름은 모두 후보</div>',
+         (f'<div class="ans" style="border-left-color:#b03a00;background:#fff6e0">변경 안내: 이 결정은 뒤에 바뀌었거나 보완됐다. 아래 본문은 당시 기록이다.</div><p>{t(CHG[str(d["no"])])}</p>'
+          if str(d['no']) in CHG else ''),
          '<h2>결정 요약</h2><table><tr><th style="width:62px">번호</th><th style="width:150px">질문</th><th style="width:34px;white-space:nowrap">결정</th><th>내용</th></tr>']
     for s in d['subs']:
         m = next(o[1] for o in s['opts'] if o[0] == s['chosen'])

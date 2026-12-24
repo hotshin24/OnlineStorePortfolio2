@@ -167,6 +167,7 @@
     <select id="findMovable" resultType="com.shop.inventory.domain.TransferCommitment">
         SELECT <include refid="tcCols"/> FROM INV_STOCK_COMMITMENT c
          WHERE c.STOCK_ID = #{stockId} AND c.STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' AND c.ORDER_ITEM_ID IS NOT NULL
+           AND EXISTS (SELECT 1 FROM INV_STOCK s JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = s.WAREHOUSE_ID WHERE s.STOCK_ID = c.STOCK_ID AND w.WAREHOUSE_ROLE_CD = 'STORAGE')
          ORDER BY c.COMMITTED_AT, c.STOCK_COMMITMENT_ID
     </select>
 

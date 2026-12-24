@@ -46,9 +46,9 @@ public class ProductOrderService {
             if (k == null) throw notOrderable(id, "판매하지 않는 상품입니다.");
             if ("Y".equals(k.preorderYn))
                 throw new BusinessException(ErrorCode.PREORDER_NOT_SUPPORTED, "예약 판매 상품은 아직 주문할 수 없습니다. SKU " + id);
-            // 판매 기간 = 스타일 ∩ 컬러 ∩ SKU (NULL이면 상위를 따름), 상위가 막히면 판매하지 않음 — 상품 상세 표시와 같은 판정
-            LocalDateTime start = first(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt);
-            LocalDateTime end = first(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt);
+            // 판매 기간 = 스타일 ∩ 컬러 ∩ SKU, 상위가 막히면 판매하지 않음 — 상품 상세 표시와 같은 판정
+            LocalDateTime start = SalePeriod.start(k.skuSaleStartAt, k.colorSaleStartAt, k.styleSaleStartAt);
+            LocalDateTime end = SalePeriod.end(k.skuSaleEndAt, k.colorSaleEndAt, k.styleSaleEndAt);
             k.saleState = ProductQueryService.state(now, ProductQueryService.worst(k.styleSaleStatusCd, k.colorSaleStatusCd, k.skuSaleStatusCd), start, end);
             if (!"ON_SALE".equals(k.saleState)) throw notOrderable(id, "판매 중인 상품이 아닙니다.");
             if (k.salePriceHistId == null || k.listPriceAmt == null) throw notOrderable(id, "가격이 정해지지 않은 상품입니다.");
@@ -125,11 +125,5 @@ public class ProductOrderService {
 
     private static BusinessException notOrderable(Long skuId, String message) {
         return new BusinessException(ErrorCode.PRODUCT_NOT_ORDERABLE, message + " SKU " + skuId);
-    }
-
-    @SafeVarargs
-    private static <T> T first(T... v) {
-        for (T x : v) if (x != null) return x;
-        return null;
     }
 }

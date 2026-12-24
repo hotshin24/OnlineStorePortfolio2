@@ -1,7 +1,7 @@
 분야	개념	이 프로젝트의 자리	파일이나 결정	확인	담당
 DB 동시성	격리 수준	앱 연결은 READ COMMITTED	backend application.yml, IM-787 A	코드 확인	3번
 DB 동시성	잠금 순서	회원 → 주문 → 재고	MemberLockSupport, IM-970~972	코드 확인	3번
-Spring	트랜잭션 전파	호출자의 트랜잭션이 꼭 있어야 하는 서비스는 MANDATORY	StockCommitmentService, IM-39 A	결정 확인	3번
+Spring	트랜잭션 전파	재고 확보는 주문과 함께 되돌려져야 해서 호출자의 트랜잭션이 꼭 있어야 함(MANDATORY). 없이 부르면 바로 오류. 이 표시가 47곳에 있음	StockCommitmentService, IM-39 A	코드와 결정 확인	3번
 시스템 설계	스케줄러	정기 작업과 실행 이력	BatchRunner, IM-75 A	결정 확인	3번
 데이터 모델링	원장	재고 수량은 원장 증감의 합계	INV_STOCK_LEDGER	결정 확인	2번
 SQL	함수 인덱스와 조건부 UNIQUE	같은 조건의 행이 하나만 있게 함	DB전환결정 MY-8 A	결정 확인	2번
@@ -45,3 +45,48 @@ SQL 튜닝	함수 인덱스를 쓰게 하는 조건	인덱스를 만든 식과 �
 부하 측정	연결 풀 크기	10 → 30개로 늘려도 빨라지지 않고, 같은 상품 주문은 오류가 4.2 → 21%로 늘어남. 막힌 곳이 연결이 아니라 재고 행의 잠금	perf_session5/reports/04_API_부하.md(저장소 밖)	결과 확인. 다른 시험과 겹친 때의 값	5번
 DB 동시성	교착	회원 → 재고, 재고 → 회원으로 잠그는 두 작업이 서로를 기다림. 외래 키 확인도 부모 행을 잠금	F-03, MemberLockSupport, LockConflictRetry	고치기 전만 부하로 잼. 고친 뒤는 25일 밤 예정	5번
 DB 동시성	인기 상품의 한 행 경합	같은 상품 주문은 재고 한 행에서 차례로 기다림. DB 문장만 보면 초당 110~210건	perf_session5/reports/03_동시성_배치.md(저장소 밖)	결과 확인. 고치지 않음(STB-03 결정 대기)	5번
+LLM	대규모 언어 모델	말을 알아듣고 고르고 문장을 쓰는 일만 맡음. 가격, 재고, 건수, 권한은 서버가 정함	AnthropicModelClient, AI-92 A	코드 확인. 실제 모델은 한 번도 부르지 않음(가짜 모델로만 시험)	7번
+LLM	시스템 프롬프트	서비스마다 글 파일 하나. 바뀌는 것(시각, 대화 상태)은 넣지 않아 설정 버전으로 묶을 수 있음	resources/ai/PRODUCT_FINDER.txt, AiVersionService, AI-82 A	코드 확인	7번
+LLM	도구 호출 (tool use)	모델은 도구 이름과 인자만 고르고, 서버가 인자·권한·담당 범위를 확인한 뒤 기존 조회 서비스를 부름	AiToolGate, AiTool, AI-76 A	실제 DB 시험 통과(가짜 모델)	7번
+LLM	에이전트 루프	모델 → 도구 → 모델을 답이 나올 때까지 되풀이하고, 횟수·시간·비용 상한에서 멈춤	AiRunLoop, AI-83-2 B, AI-85 B	실제 DB 시험 통과(가짜 모델)	7번
+LLM	환각 막기	답의 숫자, 품번, 소재를 도구가 준 자료와 서버가 대조. 표의 값은 모델이 쓰지 않고 서버가 채움	AiAnswerReader	코드와 시험 확인. 자료에 없는 말을 모두 잡지는 못함	7번
+LLM	프롬프트 인젝션 막기	상품 글 안의 지시문은 자료로만 다룸. 따르더라도 할 수 있는 일은 읽기뿐	AiInjectionDbTest, AI-5 C	속은 척하는 가짜 모델로 시험. 실제 모델이 속는 정도는 모름	7번
+LLM	대화 상태는 서버가 가짐	모델은 기억하지 못하므로 조건과 보인 상품을 서버가 이어 감. 단추에는 서명한 토큰을 붙임	SearchState, SearchTokens, ProductSearchConversation, AI-110 A	실제 DB 시험 통과(가짜 모델)	7번
+LLM	낱말 색인으로 문서 찾기	설계 문서 도우미가 메모리의 낱말 색인에서 찾음. 임베딩과 벡터 DB는 쓰지 않음	DocTools, AI-87 A	코드 확인	7번
+시험	무작위 시험 (fuzz)	모델이 줄 수 있는 인자를 무작위로 만들어, 어떤 답에도 필수 조건이 지켜지는지 봄. 씨앗을 고정해 다시 돌릴 수 있음	F-09, S5RequiredFuzz(5번, 저장소 밖)	결과 확인(5번이 돌림)	7번
+데이터 모델링	1:1 분리와 공유 PK	컬럼이 많은 주문·결제·회원 테이블을 나누고 같은 번호를 PK로 씀	V9 ORD_ORDER_DETAIL, V10 PAY_PAYMENT_PROCESSING, OC-130 B, PYC-109 B	결정 확인, DDL 확인	2번
+데이터 모델링	사본 컬럼과 복합 FK	주문 수량을 상세에 복사하고 (번호, 수량) FK로 어긋나지 않게 함	V9 FK_ORD_ORDER_ITEM_DETAIL_ORDER_ITEM_ID_ORDER_QTY, OC-232 B	DDL 확인	2번
+DB	생성 컬럼	일반 주문 가능 수량 = 정상 − 예약 − 할당 − 안전 재고	V8 INV_STOCK.GENERAL_ORDERABLE_QTY, IC-23 A	DDL 확인	2번
+DB	파티션과 FK	MySQL은 둘을 함께 쓸 수 없어 아무도 가리키지 않는 로그 5개만 파티션	V4 4개, V6 1개, MY-7 A	DDL 확인	2번
+DB	CHECK와 NULL	비교 결과가 NULL이면 CHECK를 통과하므로 막을 것은 IS NOT NULL을 붙임	PYC-80 A, IC-283 재확인 A, PC-303 A	결정 확인	2번
+DB	제약을 일부러 어겨 보는 시험	어긴 행이 뜻한 제약에서 막히는지 제약 이름까지 대조	tools/pdfgen/ddl/verify.py, ddl/neg	시험 확인 (12-24, 275건)	2번
+Java	인터페이스와 구현 바꿔 끼우기	결제 서비스는 PgClient만 앎. 지금 꽂힌 것은 가짜 PG이고, 실제 결제사는 구현 하나를 더해 끼움. 택배사, 알림 업체, 본인인증, 사진 저장소, 암호화 키도 같은 모양. 비교한 것: 결제사에 중립인 객체, 토스 시험 서버를 바로 부르기	payment/pg/PgClient.java, FakePgClient.java, PaymentService.pg(), 결정 IM-54 A, IM-24 A, IM-67 A, IM-229 A, IM-23 A	코드와 결정 확인. 실제 업체 구현은 AI 모델(AnthropicModelClient)뿐이고 결제·택배·알림은 가짜만 있음	3번
+Java	의존 방향 뒤집기	재고가 배송을 직접 부르지 않고, 재고 쪽에 둔 인터페이스를 배송이 구현함. 창고 이동의 결과가 재고에서 배송·주문·결제로 넘어가는 자리	inventory/service/TransferOutcomeHandler.java ← delivery/service/TransferDeliverySupport.java, IM-286 A, IM-288 A	코드 확인. 이 모양을 고른 까닭은 코드 주석에만 있고 비교한 기록은 자료 부족	3번
+Java	예외 설계	업무 규칙 위반은 BusinessException 하나에 ErrorCode를 담음. 코드가 HTTP 상태를 갖고 있어 한 곳(GlobalExceptionHandler)에서 응답을 만듦. 검사 예외가 아니라 실행 예외라 트랜잭션이 되돌려짐	common/web/BusinessException.java, ErrorCode.java(277개), GlobalExceptionHandler.business(), IM-39 A의 반영 칸	코드 확인. 예외 클래스를 업무마다 나누지 않은 까닭의 기록은 자료 부족	3번
+Java	실패의 종류를 예외 타입으로 나누기	결제사의 거절, 결과 불명, 거래 없음을 다른 예외로 던져 부르는 쪽이 다르게 처리함. 모르는 오류는 실패가 아니라 결과 불명으로 둠	payment/pg/PgDeclinedException, PgUnknownResultException, PgNotFoundException, PaymentService.confirm(), IM-54 A	코드 확인	3번
+Java	오류 문구에 값이 새지 않게 하기	DB 오류는 제약 이름과 오류 번호만 응답과 로그에 남김. 원래 예외의 자리(스택)는 지키고 문구만 바꾼 예외로 감쌈	common/persistence/DbErrors.forLog(), GlobalExceptionHandler.integrity()	코드 확인	3번
+Java	record	요청, 응답, 계산 결과처럼 만든 뒤 바뀌지 않는 값에 씀. DB 행은 저장 직전에 만든 사람과 시각을 채워야 해서 바꿀 수 있는 클래스(Audited를 물려받음)로 둠	payment/pg/FakePgClient.Request, PaymentService.Outcome, order/api/OrderLookupController.OrderLookupRequest, 대조: common/persistence/Audited.java	코드 확인. 나눈 기준을 정한 결정 기록은 자료 부족	3번
+Java	sealed 인터페이스와 instanceof 패턴	AI 도구를 부르는 사람은 관리자 아니면 회원 둘뿐. 새 종류를 다른 파일에서 몰래 더할 수 없음. 관리자가 아니면 도구를 거절	ai/tool/AiSubject.java, AiToolGate, AI-5 C, AI-6 C	코드 확인	3번
+Java	제네릭	무엇을 돌려주든 같은 틀로 감싸는 곳에 씀: 교착이면 다시 하기, 행위자를 정해 실행하기, 배치 대상을 하나씩 처리하기	LockConflictRetry.run(), common/actor/ActorContext.callAs(), BatchRunner.BatchContext.each()	코드 확인	3번
+Java	스트림과 순서가 있는 Map	주문 줄을 상품별 수량으로 모을 때 LinkedHashMap을 줘 고객이 담은 순서를 지킴. toMap의 기본 Map은 순서를 약속하지 않음	order/service/OrderCreateService.java (qtyBySku)	코드 확인	3번
+Java	TreeSet으로 잠그는 순서 맞추기	이름 잠금을 여러 개 잡을 때 이름 순으로 정렬해, 두 요청이 서로 반대로 잡다 멈추는 일을 막음	common/persistence/NamedLock.lock()	코드 확인	3번
+Java	ThreadLocal과 되돌리기	지금 누가 하는 일인지(회원, 관리자, 배치)를 스레드에 묶어 두고, 끝나면 앞의 값으로 되돌림. 스레드를 다시 쓰는 톰캣에서 앞사람의 값이 남지 않게 try-with-resources로 닫음. 다른 스레드로 넘어갈 때는 저절로 따라가지 않아 직접 넘김	common/actor/ActorContext.java, common/security/ActorFilter.java, AiRunExecutor(ActorContext.runAs)	코드 확인	3번
+Java	volatile로 통째 바꾸기	공통코드 전체를 새로 읽어 만든 뒤 변수 하나를 바꿈. 읽는 쪽은 잠그지 않고도 옛 것 아니면 새 것을 통째로 봄	common/code/CodeCache.java (now), IM-568 A, IM-569	코드 확인	3번
+Spring	의존성 주입 (생성자)	모든 빈이 생성자로 받음. @Autowired를 붙인 칸은 0개. 시각도 Clock 빈으로 받아 시험에서 시간을 옮길 수 있음	PaymentService 생성자, common/persistence/PersistenceConfig.clock()	코드 확인. 고른 까닭의 기록은 자료 부족	3번
+Spring	설정에 따라 다른 빈	shop.payment.pg.client = fake일 때만 가짜 결제사가 뜸. 값이 없으면 결제 구현이 없어 결제가 되지 않음	FakePgClient의 @ConditionalOnProperty, product/media/LocalMediaStorage(값이 없으면 로컬)	코드 확인	3번
+Spring	같은 인터페이스의 빈을 모두 받기	List<PgClient>로 받아 supports(결제사 코드)가 맞는 것을 고름. 알림은 서로를 부르는 고리가 생겨 ObjectProvider로 쓸 때 찾음	PaymentService.pg(), notification/service/NotificationSender.applier()	코드 확인	3번
+Spring	필터와 인터셉터	필터는 로그인을 확인하고 행위자를 정함(컨트롤러를 모름). 인터셉터는 어느 메서드가 불릴지 알아 그 메서드의 @AdminPermission을 읽고 권한을 봄	admin/web/AdminSessionFilter, common/security/ActorFilter / admin/web/AdminPermissionInterceptor.preHandle(), IM-119 A, IM-315 A	코드 확인. 주석이 없는 관리자 API는 로그인만 되면 통과함	3번
+Spring	AOP	우리가 만든 @Aspect는 없음. AOP는 @Transactional의 프록시로만 씀. 권한은 인터셉터, 만든 사람·시각은 MyBatis 인터셉터가 맡으므로 둘은 스프링 AOP가 아님	@Transactional이 붙은 서비스, 대조: AdminPermissionInterceptor, AuditInterceptor	코드 확인(@Aspect 0개). 쓰지 않은 까닭의 기록은 자료 부족	3번
+Spring	프록시와 자기 호출	@Transactional은 밖에서 부를 때만 걸림. 한 메서드 안에서 트랜잭션을 두 번 여는 곳은 TransactionTemplate을 씀. 배치 등록부는 프록시에서 부를 수 있는 메서드로 바꿔 등록함	PaymentService.confirm(), batch/BatchJobs.postProcessAfterInitialization(), IM-431 A	코드 확인	3번
+Spring	외부 호출을 트랜잭션 밖에 두기	결제 승인: 선점을 저장하고 커밋 → 결제사 호출 → 결과를 다른 트랜잭션에서 반영. 결제사가 늦어도 DB 연결과 잠금을 쥐고 기다리지 않음. 반영이 교착이면 결제사는 다시 부르지 않고 반영만 다시 함	PaymentService.confirm() (claim → pg.confirm → apply), LockConflictRetry, IM-973 A	코드와 결정 확인	3번
+Spring	트랜잭션 전파: REQUIRES_NEW	로그인 실패와 접속 기록은 업무가 되돌려져도 남아야 해서 따로 커밋함. 반대로 로그가 곧 업무 상태인 유출 통지는 MANDATORY로 함께 커밋함	admin/service/AccessLogWriter, ActionLogWriter.write()와 writeWithReasonTogether(), IM-118 A, IM-899 A	코드와 결정 확인. 연결을 하나 더 쓰므로 연결이 모자라면 서로 기다릴 수 있음(이 코드에서 재지 않음)	3번
+Spring	트랜잭션 전파: NESTED (저장점)	알림 결과를 업무 행에 반영하다 실패하면 그 부분만 되돌리고 발송 결과는 남김. 뒤에 배치가 다시 반영	NotificationSender의 nested, NotificationBusinessApplier	코드 확인	3번
+Spring	noRollbackFor	로그인에 실패하면 예외를 던지지만 실패 횟수는 저장해야 해서 되돌리지 않음	member/service/AuthService.login(), admin/service/AdminAuthService	코드 확인	3번
+Spring	커밋 뒤 콜백	환불 요청이 커밋된 뒤에 결제사 취소를 부름. 되돌려진 요청으로 돈이 나가지 않음. 콜백 전에 서버가 꺼지면 배치가 이어서 처리. 비교한 것: 배치만, 요청 안에서 바로	payment/service/RefundRequestService(afterCommit), IM-89 A	코드와 결정 확인	3번
+Spring	커밋되지 않으면 치우기	파일은 DB와 함께 되돌려지지 않으므로, 커밋되지 않으면 완료 콜백이 저장한 파일을 지움. 이름 잠금도 완료 콜백에서 풂	product/service/PriceUploadService.save()(afterCompletion), common/persistence/NamedLock, IM-779 A	코드와 결정 확인. 지우기 전에 서버가 꺼지면 파일이 남을 수 있음	3번
+Spring	제약 위반을 응답으로 바꾸기	UK 중복과 행 버전 충돌은 409, 그 밖의 DB 제약은 422, 교착은 다시 해도 되는 409로 답함	common/web/GlobalExceptionHandler.java, IM-974 A	코드 확인	3번
+디자인 패턴	어댑터	결제사마다 다른 응답을 우리가 정한 PgPayment 모양으로 바꾸는 자리. 지금은 토스의 모양을 기준으로 함	payment/pg/PgClient.java, PgPayment, IM-54 A	결정 확인. 실제 결제사의 변환 코드는 아직 없음	3번
+디자인 패턴	전략	알림 종류마다 결과를 반영하는 방법이 다름. supports()가 맞는 구현 하나를 골라 씀(주문, 광고 동의, 배송 지연)	NotificationBusinessApplier와 구현 OrderNotices, AdConsentNotices, DelayNoticeService	코드 확인. 코드에 전략 패턴이라고 적어 두지는 않음	3번
+디자인 패턴	템플릿-콜백	배치의 시작·잠금·이력·끝맺음은 BatchRunner가 맡고, 할 일만 함수로 넘김. 상속으로 나눈 템플릿 메서드는 아님	batch/BatchRunner.run(jobCd, Body), IM-75 A	코드 확인	3번
+디자인 패턴	등록부 (Registry)	@BatchJob이 붙은 메서드를 시작할 때 모아 작업 코드로 찾음. 정기 실행과 관리자의 수동 실행이 같은 메서드를 부름. 코드가 겹치면 앱이 뜨지 않음	batch/BatchJobs.java, IM-431 A	코드 확인	3번
+DB 접근	MyBatis 인터셉터	INSERT와 UPDATE 직전에 만든 사람·고친 사람·시각을 채움. 매퍼 인자가 Audited일 때만 돌므로, 다른 인자로 넘기면 채워지지 않음	common/persistence/AuditInterceptor.java, 공통 결정 8번	코드 확인	3번

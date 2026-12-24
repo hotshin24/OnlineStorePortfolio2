@@ -1,0 +1,224 @@
+/* 상품 찾기 답: 조건 줄, 정렬, 더 보기, 비교, 선택 단추. 답 상자는 Ai.module.css */
+.search {
+  display: grid;
+  gap: var(--sp10);
+  margin-bottom: var(--sp15);
+}
+
+.search p {
+  margin: 0;
+}
+
+.search .conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.condition {
+  display: inline-flex;
+  align-items: center;
+  padding-left: var(--sp10);
+  font-size: var(--fs13);
+  background: var(--c-surface);
+}
+
+.edit,
+.remove {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 var(--sp05);
+  font: inherit;
+  color: var(--c-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.edit {
+  margin-left: var(--sp05);
+  text-decoration: underline;
+}
+
+.edit:disabled,
+.remove:disabled,
+.sort:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.budget {
+  width: 100%;
+  padding: var(--sp10);
+  background: var(--c-surface);
+}
+
+.budget form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp10);
+}
+
+.budget label {
+  display: grid;
+  gap: var(--sp05);
+  font-size: var(--fs13);
+}
+
+.budget input {
+  width: 160px;
+  height: 40px;
+  padding: 0 var(--sp10);
+  font: inherit;
+  font-size: var(--fs16);   /* 16px 미만이면 iOS가 칸을 누를 때 화면을 키움 */
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-text);
+  border-radius: 0;
+}
+
+.budget p {
+  width: 100%;
+}
+
+.small {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.error {
+  font-size: var(--fs13);
+  color: var(--c-error);
+}
+
+.count {
+  font-weight: 500;
+}
+
+.count:empty {
+  display: none;
+}
+
+.sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+}
+
+.sort {
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+}
+
+.sort[aria-pressed="true"] {
+  font-weight: 500;
+  color: var(--c-text);
+  border-bottom-color: var(--c-text);
+}
+
+.list {
+  display: grid;
+  gap: var(--sp25);
+  margin: 0 0 var(--sp20);
+  padding: 0;
+  list-style: none;
+}
+
+.more,
+.compare {
+  composes: btn line full from "../ui/Button.module.css";
+  margin-bottom: var(--sp15);
+}
+
+.picking {
+  display: grid;
+  gap: var(--sp10);
+  justify-items: start;
+  margin-bottom: var(--sp15);
+}
+
+.picking p {
+  margin: 0;
+}
+
+.compareWrap {
+  margin-bottom: var(--sp15);
+  overflow-x: auto;
+}
+
+.compareTable {
+  composes: table from "../ui/Table.module.css";
+}
+
+/* 둘이면 390px에도 한눈에, 셋부터는 옆으로 민다 */
+.compareTable {
+  table-layout: fixed;
+}
+
+.compareTable th,
+.compareTable td {
+  padding: var(--sp10) var(--sp05);
+}
+
+.compareWide {
+  composes: table from "../ui/Table.module.css";
+}
+
+.compareWide th,
+.compareWide td {
+  min-width: 110px;
+  padding: var(--sp10) var(--sp05);
+}
+
+.choices {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-bottom: var(--sp10);
+  padding: 0;
+  font-weight: 500;
+}
+
+.choice {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp10);
+  min-height: 40px;
+  padding: var(--sp10);
+  font: inherit;
+  font-size: var(--fs14);
+  text-align: left;
+  color: var(--c-text);
+  background: none;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.choice small {
+  font-size: var(--fs13);
+}
+
+.choiceCount {
+  white-space: nowrap;
+}

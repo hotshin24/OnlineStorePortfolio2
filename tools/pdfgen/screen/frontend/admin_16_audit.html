@@ -39,6 +39,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 새 파일: lib/audit.ts · pages/audit/AuditParts (AdminSelect·PeriodField) · AuditTabs
 공용: ui/SectionCard·SplitView · ui/LinkTabs · ui/Pagination · ui/JsonView · lib/useSearchForm · ui/Dialog·DialogParts
 
+AccessTabs의 세 번째 탭 "파기 확인" (/pii-access-logs/purge-review)은 관리자 26에서 더함 (IM-905 A)
 AccessTabs  LinkTabs &quot;접속 기록&quot; (/pii-access-logs) · &quot;점검&quot; (/pii-access-logs/review)      (IM-730 A)
 ActionTabs  LinkTabs &quot;작업 로그&quot; (/action-logs) · &quot;데이터 변경 로그&quot; (/action-logs/data-changes)
 
@@ -65,9 +66,13 @@ ActionTabs  LinkTabs &quot;작업 로그&quot; (/action-logs) · &quot;데이터
 ├─ SectionCard 연속 로그인 실패 table 로그인 ID | 실패 수 | 처음 | 마지막 | IP
 └─ CompleteDialog 처리·조치 내용(필수, 500자) → POST /api/admin/pii-access-review/complete (작업 로그 PII_ACCESS_REVIEW)
 
+/pii-access-logs/purge-review  PurgeReviewPage  (관리자 26, IM-905 A, 배치 BT-31 A)
+├─ h1 · [파기 확인 완료] · AccessTabs · 실패했거나 한 번도 돌지 않은 파기 작업이 있으면 안내
+├─ table 작업 | 사용 | 실행 | 성공 | 실패 | 건너뜀 | 처리 건수 | 실패 건수 | 마지막 시작
+└─ CompleteDialog 확인·조치 내용(필수, 500자)
 /action-logs  ActionLogPage  (설계 ② 7·9)                                GET /api/admin/admin-action-logs
 ├─ h1 &quot;작업 로그·데이터 변경 로그&quot; · ActionTabs · p.small AUDIT_NOTE
-├─ form.filters  기간 · AdminSelect · 작업 유형 17 · 결과 / 화면(메뉴 22) · 대상 테이블 · 대상 ID · [검색]
+├─ form.filters  기간 · AdminSelect · 작업 유형 17 · 결과 / 화면(메뉴 24, 처음에는 22) · 대상 테이블 · 대상 ID · [검색]
 └─ SplitView (?id=)
     왼쪽  table 일시 | 관리자·화면 | 작업 | 대상(테이블 #ID) | 결과 · Pagination
     오른쪽 ActionDetail                                                  GET /api/admin/admin-action-logs/{id}
@@ -117,4 +122,7 @@ ActionTabs  LinkTabs &quot;작업 로그&quot; (/action-logs) · &quot;데이터
 <div class="shot"><img src="img/admin_16_action.png" style="width:64mm">작업 로그 상세 (점검 완료)</div>
 <div class="shot"><img src="img/admin_16_change.png" style="width:64mm">데이터 변경 로그 상세</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. [파기 확인] 탭은 위 사진(12-18)에 없다.</li>
+</ul>
 </body></html>

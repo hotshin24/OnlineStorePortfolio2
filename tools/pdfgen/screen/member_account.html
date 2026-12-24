@@ -34,6 +34,10 @@ td.k { width: 18px; text-align: center; }
 .note { font-size: 7.8pt; color: #444; margin-top: 6px; }
 .pg { break-before: page; }
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.nw { display:flex; gap:12px; align-items:flex-start; } .nw>.scr { width:40%; border:2px solid #333; border-radius:6px; font-size:8pt; break-inside:avoid; } .nw>.mp { width:60%; }
+.nw .hd { background:#222; color:#fff; padding:5px 10px; } .nw .bd { padding:7px; } .nw .bx { border:1px solid #d5d9df; border-radius:4px; padding:5px 7px; margin-bottom:5px; } .nw .bx b.t { display:block; margin-bottom:2px; }
+.nw .rw { display:flex; justify-content:space-between; gap:8px; margin:2px 0; } .nw .f { border:1px solid #ced4da; border-radius:3px; padding:1px 5px; margin:2px 0; background:#fafafa; color:#555; } .nw .bn { background:#1f4e79; color:#fff; text-align:center; padding:5px; border-radius:4px; margin:4px 0; } .nw .bl { border:1px solid #333; text-align:center; padding:4px; border-radius:4px; margin:4px 0; } .nw .mu { color:#777; font-size:7.6pt; } .nw .wr { color:#c92a2a; font-size:7.8pt; }
+.nw table { table-layout:fixed; } .nw td { overflow-wrap:anywhere; word-break:break-all; }
 </style><style>
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
 .mini { border: 1px solid #d5d9df; border-radius: 4px; padding: 7px 9px; }
@@ -60,6 +64,35 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 .mapw td { font-size: 7.1pt; }
 .lnk { text-decoration: underline; color: #555; font-size: 7.8pt; }
 </style></head><body>
+<h1>회원 계정 화면 ① 지금 화면 (1차) · 화면 요소별 값의 출처</h1>
+<div class="meta">자체 브랜드 패션 온라인몰 · 2026-12-24 · 회원 C-297~C-311, 구현 IM-510~IM-516·IM-534~IM-537·IM-925~IM-931·IM-955 기준 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 구현을 옮긴 설명용, 값은 예시 · 고객 화면 글자는 영문(구현 IM-345 B) · <span class="b2">2차</span> <span class="b3">3차</span> = 그 차수의 테이블·기능</div>
+<div class="nw"><div class="scr"><div class="hd">MONOWAVE · Home / Account / <b>My Profile</b></div><div class="bd">
+<div class="bx"><span class="n">1</span><b>Your Account</b><div class="mu">My Profile · Order and Returns · Address Book</div></div>
+<div class="bx"><div class="mu"><span class="n">2</span>(탈퇴 유예) Account deletion scheduled on 2026/12/31 · [Cancel deletion]</div><div class="mu"><span class="n">3</span>(90일) It's time to change your password · [Change now] [Remind me later]</div><div class="mu"><span class="n">4</span>(재확인) Please verify your identity again · [Verify now]</div></div>
+<div class="bx"><b class="t"><span class="n">5</span>Account Information</b><div class="rw"><span>Name</span><span>홍길동</span></div><div class="rw"><span>Email Address</span><span>ho****@example.com</span></div><div class="rw"><span>Mobile</span><span>010-****-5678</span></div><div class="rw"><span>Nickname</span><span>주말산책</span></div><div class="rw"><span>Member Number</span><span>M4829103756</span></div><div class="rw"><span>Membership Level</span><span>BLACK</span></div>
+<div class="bn"><span class="n">6</span>Edit information</div><div class="bn"><span class="n">7</span>Change password</div></div>
+<div class="bx"><b class="t"><span class="n">8</span>Sign-in methods</b><div class="mu">Email · Kakao [Disconnect] · Naver / Google / Apple [Connect]</div></div>
+<div class="bx"><b class="t"><span class="n">9</span>Communication Preferences</b><div>Promotional messages: ☑ Email ☐ SMS ☐ App push ☐ At night (9 pm – 8 am)</div><div>Use of personal information: ☐ Marketing use ☐ Body measurements ☐ Ad platforms ☐ Transfer abroad ☑ Yearly notice</div><div class="bl">Save preferences</div></div>
+<div class="mu"><span class="n">10</span>Delete account</div>
+<div class="bx" style="margin-top:5px"><b class="t"><span class="n">11</span>Address Book (다른 쪽)</b><div class="mu">Default · 이름, 주소, 우편번호, 전화번호, 받을 곳 · 추가, 고치기, 지우기, 기본으로</div></div>
+</div></div>
+<div class="mp"><table><colgroup><col style="width:4%"><col style="width:15%"><col style="width:62%"><col style="width:19%"></colgroup>
+<tr><th>No</th><th>화면 요소</th><th>값의 출처와 하는 일</th><th>근거</th></tr>
+<tr><td class="k">1</td><td>메뉴</td><td>세 개뿐. 주문 내역과 주문 상세는 "Order and Returns" 아래. 로그인하지 않으면 로그인 팝업이 열림. 휴대폰에서는 단추를 눌러 폄</td><td>구현 IM-510 A</td></tr>
+<tr><td class="k">2</td><td>탈퇴 유예 안내</td><td><code>MBR_MEMBER</code> <code>MEMBER_STATUS_CD</code> = <code>WITHDRAWAL_PENDING</code>, 확정 예정 <code>WITHDRAWAL_SCHEDULED_AT</code>. 끝나지 않은 주문이나 환불이 있으면 그 수와 함께 "끝난 뒤 확정"을 알림. 유예 중에는 정보 수정과 주문 내역이 닫힘</td><td>C-184 A, C-297 A</td></tr>
+<tr><td class="k">3</td><td>비밀번호 안내</td><td>오늘이 <code>NEXT_PASSWORD_CHANGE_NOTICE_DT</code> 이후이면. "Remind me later"는 90일 뒤로 미룸</td><td>6-1 B, 구현 IM-513 A</td></tr>
+<tr><td class="k">4</td><td>본인 확인 다시</td><td>다른 사람이 같은 휴대폰 번호로 인증해 번호를 넘겨받은 회원(<code>IDENTITY_REVERIFICATION_REQUIRED_YN</code>). 다시 인증할 때까지 내 정보와 본인인증만 열림</td><td>C-15, 구현 IM-379 B</td></tr>
+<tr><td class="k">5</td><td>내 정보</td><td>이메일과 휴대폰은 서버가 가려서 줌. 암호문을 풀어 화면에서 가리는 것이 아니라 원문이 브라우저에 오지 않음. 등급은 <code>MBR_GRADE</code></td><td>5-2, 구현 IM-26 A</td></tr>
+<tr><td class="k">6</td><td>정보 고치기</td><td>닉네임은 바로 바꿈. 이름과 휴대폰은 직접 적지 못하고 본인인증 결과로만. 이메일은 새 주소로 온 인증번호를 넣어야 바뀜</td><td>C-8, C-14, 구현 IM-245 A·IM-377 A</td></tr>
+<tr><td class="k">7</td><td>비밀번호 바꾸기</td><td>지금 비밀번호를 다시 넣고, 지금·직전 비밀번호는 쓸 수 없음. 바꾸면 다른 기기에서 로그아웃</td><td>6-2 B, 구현 IM-244 A</td></tr>
+<tr><td class="k">8</td><td>로그인 수단</td><td><code>MBR_LOGIN_ACCOUNT</code> 행. 소셜 계정을 연결하거나 끊음. 하나만 남으면 끊을 수 없음(들어올 길이 없어져서)</td><td>C-309, 구현 IM-930 A</td></tr>
+<tr><td class="k">9</td><td>수신 동의</td><td><code>MBR_CONSENT</code>. 바꾼 항목만 새 행으로 쌓고 옛 행은 이력으로 남김. 광고 항목을 바꾸면 처리 결과를 알림으로 보냄(14일 안의 법정 통지). 야간은 문자나 앱 푸시를 받을 때만 켤 수 있음</td><td>C-116 A, C-301 A, 구현 IM-534 A~IM-537 A</td></tr>
+<tr><td class="k">10</td><td>탈퇴</td><td>따로 있는 쪽. 유예 7일, 남는 기록, 재가입 혜택 제한을 먼저 알리고 사유(선택)와 비밀번호를 받음. 소셜만 쓰는 회원은 소셜로 다시 확인</td><td>C-298 A, 구현 IM-515 B·IM-925 A</td></tr>
+<tr><td class="k">11</td><td>주소록</td><td><code>MBR_DELIVERY_ADDRESS</code> 20개까지. 기본 배송지는 하나. 주문서에서 고름</td><td>C-311, 구현 IM-955 A</td></tr>
+</table>
+<div class="note"><b>지금 없는 것:</b> 프로필 사진, 적립금·예치금·쿠폰, 환불 계좌, 결제수단 관리, 로그인한 기기 목록은 <span class="b2">2차</span>이거나 화면을 만들지 않았고, 후기, 찜, 재입고 알림, 맞춤 정보, 1:1 문의는 <span class="b3">3차</span>입니다. 뒤 쪽 설계에 있습니다.</div><div class="note"><b>로그아웃</b>은 화면 맨 위 줄에 있습니다. 누르면 이 기기의 로그인 토큰을 끊고 브라우저 장바구니와 AI 대화 기록을 비웁니다. 같은 컴퓨터를 쓰는 다음 사람에게 보이지 않게 하려는 것입니다.</div>
+</div></div>
+<div class="pg"></div>
 <style>
 .menu { border-top: 1px solid #eef0f2; padding: 4px 0; font-size: 8.3pt; display: flex; justify-content: space-between; }
 .menu .s { color: #888; font-size: 7.2pt; display: block; font-weight: 400; }
@@ -72,7 +105,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 .sub { background: #222; color: #fff; font-size: 7.6pt; padding: 3px 8px; margin: 8px -10px 6px; }
 .tabs2 { font-size: 8pt; display: flex; gap: 10px; border-bottom: 1px solid #ddd; margin-bottom: 5px; } .tabs2 b { border-bottom: 2px solid #222; }
 </style>
-<h1>회원 계정 화면 ① 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) (1차 회원 테이블은 8개) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
+<h1>회원 계정 화면 ② 전체 설계 · 마이 (홈) (와이어프레임) · 화면 요소별 조회 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 마이·설정·맞춤 정보)의 배치만 빌리고 값은 이 몰의 컬럼으로 바꿈 · 동그라미 번호 = 오른쪽 표 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) (전체 설계. 지금 화면은 앞 쪽 ①) · 회원 홍길동이 오늘 11-30에 보는 화면</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps"><b>마이</b> <span class="n">9</span>⚙ 설정</span></div><div class="pbody">
 <div class="row"><span><span class="n">1</span><span class="av"></span><b>주말산책</b> &gt;</span><span class="muted">회원번호 M4829103756</span></div>
 <div class="grade"><span class="n">2</span>BLACK · 할인 3% · 적립 3% &gt;</div>
@@ -99,14 +132,14 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <tr><td class="k">4</td><td>작성 가능한 후기</td><td>리뷰 도메인(주문 상품 1건당 리뷰 1개) <span class="b3">3차</span></td><td>선행 17</td></tr>
 <tr><td class="k">5</td><td>진행 중 주문</td><td>본인 <code>MEMBER_ID</code>의 <code>ORD_ORDER</code>·주문 상품 상태(주문 상세 화면과 같은 값). 구매 확정은 주문 상세 화면 ⑤와 같은 처리. 참고 이미지의 "후기 작성 시 적립" 문구는 <span class="b3">3차</span></td><td>주문 상세 화면</td></tr>
 <tr><td class="k">6</td><td>쇼핑 메뉴</td><td>주문 내역 1차. 클레임, 재입고 알림(<code>MBR_RESTOCK_NOTIFICATION_REQUEST</code>), 최근 본 상품(<code>MBR_RECENTLY_VIEWED_ITEM</code>), 찜(<code>MBR_WISHLIST_ITEM</code>), 저장 결제수단(<code>MBR_SAVED_PAYMENT_METHOD</code>)은 <span class="b2">2차</span><span class="b3">3차</span></td><td>1차-9 B, 회원 차수 칸</td></tr>
-<tr><td class="k">7</td><td>나의 맞춤 정보</td><td>③쪽. 체형·사이즈는 회원 개인 설정 <code>MBR_MEMBER_SETTING</code>(2차 테이블), 선호 <code>MBR_PREFERENCE</code>는 3차 테이블 <span class="b2">2차</span><span class="b3">3차</span></td><td>C-121 A</td></tr>
+<tr><td class="k">7</td><td>나의 맞춤 정보</td><td>맞춤 정보 쪽(문서 ④). 체형·사이즈는 회원 개인 설정 <code>MBR_MEMBER_SETTING</code>(2차 테이블), 선호 <code>MBR_PREFERENCE</code>는 3차 테이블 <span class="b2">2차</span><span class="b3">3차</span></td><td>C-121 A</td></tr>
 <tr><td class="k">8</td><td>고객센터 메뉴</td><td>1:1 문의·상품 문의·FAQ·공지는 고객 지원 묶음 고객센터(<code>CLM_INQUIRY</code>, <code>CLM_PRODUCT_QNA</code>, <code>CLM_FAQ</code>)와 전시 공지(<code>PRM_NOTICE</code>)이고 모두 <span class="b3">3차</span>. 1차에는 메뉴 자리만 둠</td><td>고객센터 CL-43 A, CL-85 A, 전시 PM-75 A</td></tr>
-<tr><td class="k">9</td><td>설정</td><td>②쪽 회원 정보 관리 화면으로 이동</td><td>-</td></tr>
+<tr><td class="k">9</td><td>설정</td><td>설정 쪽(문서 ③) 회원 정보 관리 화면으로 이동</td><td>-</td></tr>
 <tr><td class="k">10</td><td>로그아웃</td><td>이 기기의 <code>MBR_DEVICE_SESSION</code> 토큰 행에 <code>REFRESH_TOKEN_REVOKED_AT</code>, <code>REFRESH_TOKEN_REVOCATION_REASON_CD</code> = <code>LOGOUT</code></td><td>회원 코드 값</td></tr>
 </table>
 <div class="note">· 참고 이미지에서 뺀 것: 스냅 프로필, 머니 충전·제휴카드·간편결제 관리, 중고 거래, 이벤트·체험단·래플, 크리에이터 메뉴, 광고 배너, 알림 종 아이콘(앱 알림함은 <span class="b2">2차</span>, 알림 NT-27 A). 이 몰 범위(자사몰 판매만)에 없거나 다른 도메인이 정할 것이다.<br>· 이 화면은 조회만 하고, 저장은 ⑩ 로그아웃 하나다.</div></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ② 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
+<div class="pg"></div><h1>회원 계정 화면 ③ 전체 설계 · 설정 (회원 정보 관리) (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서(물리명 확정, C-1~C-301) 기준 · 참고 이미지(타사 설정)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) · 각 메뉴를 누르면 열리는 화면의 저장 컬럼까지 적음</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">마이 &gt; <b>설정</b></span></div><div class="pbody">
 <div class="row"><span><span class="n">11</span><span class="av" style="width:34px;height:34px;border-radius:17px"></span><b>주말산책</b></span><span class="muted">회원번호 M4829103756</span></div>
 <div class="bts"><div class="bt dim"><span class="n">12</span>프로필 사진 변경 <span class="b2">2차</span></div><div class="bt"><span class="n">13</span>닉네임 변경</div></div>
@@ -131,15 +164,15 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 <tr><td class="k">14</td><td>회원정보 변경</td><td><b>이름·생년월일·휴대폰:</b> 휴대폰·간편인증(<code>MBR_EXTERNAL_IDENTITY_LOG</code> 본인인증 행, 목적 <code>UPDATE_IDENTITY_INFO</code>) 결과로만 바꿈 → <code>MEMBER_NM</code>, <code>BIRTH_DT</code>, <code>BIRTH_MONTH_DAY_VAL</code>, 휴대폰 암호문·해시, <code>MOBILE_CARRIER_CD</code>, 조합 해시 2개, <code>LAST_IDENTITY_VERIFIED_AT</code>(이름·생년월일 밖은 회원 상세 <code>MBR_MEMBER_DETAIL</code>, C-188 B). 인증 결과는 한 번만 씀(<code>VERIFICATION_RESULT_USED_AT</code>). 직접 입력 칸 없음. 이름이 바뀌면 이전 이름은 남기지 않고 바뀐 사실만 기록, 환불 계좌는 재인증 필요 <span class="b2">2차</span>.<br><b>이메일:</b> 새 주소로 인증번호를 보냄(<code>SYS_VERIFICATION_CODE</code> 목적 <code>EMAIL_CHANGE</code>, 새 주소 암호문 <code>PENDING_VALUE_ENC</code>, 유효 10분 <code>VERIFICATION_VALID_PERIOD_EMAIL_CHANGE</code>, 시도 5회, 다시 보내기 60초, 알림 종류 <code>SYS_VERIFICATION_CODE</code> 이메일 채널). 번호를 맞히면 <code>EMAIL_ENC</code>·<code>EMAIL_HASH</code>(중복이면 거절) 교체, <code>EMAIL_VERIFIED_AT</code> 새로 기록, 이전·이후 사실은 데이터 변경 로그</td><td>C-8, C-14, C-16, C-17, C-18, C-29, C-107 A, 시스템 SY-16 A·SY-18 A·SY-49 A</td></tr>
 <tr><td class="k">15</td><td>비밀번호 변경</td><td>이메일 로그인 행(<code>MBR_LOGIN_ACCOUNT</code>, <code>LOGIN_TYPE_CD</code> = <code>EMAIL</code>)의 <code>PASSWORD_HASH</code>(Argon2id). 지금 비밀번호를 다시 입력받고, 새 비밀번호는 8자 이상·영문·숫자·특수문자 중 2종류 이상(정책값 <code>PASSWORD_MIN_LENGTH</code>·<code>PASSWORD_MIN_CHAR_TYPES</code>)·이메일과 다름. 지금·직전 비밀번호(<code>PREVIOUS_PASSWORD_HASH</code>)와 같으면 거절, <code>PASSWORD_CHANGED_AT</code>, 다음 변경 권고 <code>NEXT_PASSWORD_CHANGE_NOTICE_DT</code>(90일). 다른 기기 리프레시 토큰 폐기(사유 <code>PASSWORD_CHANGED</code>). 소셜로만 가입한 회원에게는 메뉴를 숨김 [제안]</td><td>6-1 B, 6-2 B, C-70, C-294 A</td></tr>
 <tr><td class="k">16</td><td>보안 및 로그인</td><td><b>로그인 수단:</b> <code>MBR_LOGIN_ACCOUNT</code> 행 목록(<code>LOGIN_TYPE_CD</code>, <code>LAST_LOGIN_AT</code>). 소셜 연결·해제(<code>MBR_EXTERNAL_IDENTITY_LOG</code> 소셜 이벤트 행)는 1차이고 마지막 남은 로그인 수단은 해제할 수 없음(구현 IM-925 A).<br><b>기기:</b> <code>MBR_DEVICE_SESSION</code> 기기 행의 <code>SALES_CHANNEL_CD</code>, <code>OS_CD</code>·<code>OS_VER</code>, <code>LAST_ACCESSED_AT</code>. 생체 인증·푸시는 <span class="b2">2차</span>.<br><b>다른 기기 모두 로그아웃:</b> 이 기기를 뺀 유효 토큰에 <code>REFRESH_TOKEN_REVOKED_AT</code>, 사유 <code>LOGOUT_ALL</code></td><td>회원 코드 값, 회원 차수 칸</td></tr>
-<tr><td class="k">17</td><td>개인정보 관리</td><td>④쪽 (동의 현황·광고 수신 설정)</td><td>-</td></tr>
+<tr><td class="k">17</td><td>개인정보 관리</td><td>개인정보 관리 쪽(문서 ⑤) (동의 현황·광고 수신 설정)</td><td>-</td></tr>
 <tr><td class="k">18</td><td>배송지 관리</td><td><code>MBR_DELIVERY_ADDRESS</code>, 기본 배송지 <code>MBR_MEMBER_DETAIL.DEFAULT_DELIVERY_ADDRESS_ID</code>. 한 회원에 20개까지(정책값 <code>DELIVERY_ADDRESS_MAX_COUNT</code>), 주문서에서 저장된 배송지를 고르거나 직접 입력</td><td>C-311, C-47, 구현 IM-955~IM-956</td></tr>
 <tr><td class="k">19</td><td>환불 계좌</td><td><code>MBR_MEMBER_SETTING</code>의 <code>REFUND_BANK_CD</code>, <code>REFUND_ACCOUNT_NUMBER_ENC</code>, 예금주, 1원 인증 결과·일시, 동의 항목 <code>REFUND_ACCOUNT_STORAGE</code> <span class="b2">2차</span>(1차 환불은 결제 취소로만)</td><td>C-17, C-121 A</td></tr>
-<tr><td class="k">20</td><td>알림 설정</td><td><code>MBR_MEMBER_SETTING</code>의 정보성 알림 여부 5개(<code>RESTOCK_NOTIFICATION_YN</code>, <code>PRICE_DROP_NOTIFICATION_YN</code>, <code>REVIEW_REQUEST_NOTIFICATION_YN</code>, <code>POINT_EXPIRATION_NOTIFICATION_YN</code>, <code>GRADE_CHANGE_NOTIFICATION_YN</code>) <span class="b2">2차</span>. 리뷰 작성 요청은 정보성 알림이라 이 설정으로 받고 기본 N. 광고성 수신은 알림 설정이 아니라 동의(④)로 1차</td><td>18-2, C-121 A, C-282 A</td></tr>
+<tr><td class="k">20</td><td>알림 설정</td><td><code>MBR_MEMBER_SETTING</code>의 정보성 알림 여부 5개(<code>RESTOCK_NOTIFICATION_YN</code>, <code>PRICE_DROP_NOTIFICATION_YN</code>, <code>REVIEW_REQUEST_NOTIFICATION_YN</code>, <code>POINT_EXPIRATION_NOTIFICATION_YN</code>, <code>GRADE_CHANGE_NOTIFICATION_YN</code>) <span class="b2">2차</span>. 리뷰 작성 요청은 정보성 알림이라 이 설정으로 받고 기본 N. 광고성 수신은 알림 설정이 아니라 동의(문서 ⑤)로 1차</td><td>18-2, C-121 A, C-282 A</td></tr>
 <tr><td class="k">21</td><td>결제 설정</td><td><code>MBR_MEMBER_SETTING</code>의 <code>PAYMENT_PIN_HASH</code>·실패 횟수·잠금, 현금영수증 기본 용도·식별 번호 <span class="b2">2차</span>. 참고 이미지의 "브랜드 멤버십 연동" 자리(이 몰에 없음)</td><td>C-121 A</td></tr>
-<tr><td class="k">22</td><td>회원 탈퇴</td><td>④쪽 (탈퇴 신청 화면)</td><td>-</td></tr>
+<tr><td class="k">22</td><td>회원 탈퇴</td><td>개인정보 관리 쪽(문서 ⑤) (탈퇴 신청 화면)</td><td>-</td></tr>
 </table></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ③ 나의 맞춤 정보 <span class="b2">2차</span><span class="b3">3차</span> (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 · 참고 이미지(타사 맞춤 정보 체형·취향, 내 사이즈)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · 체형·평소 사이즈는 2차(회원 개인 설정, C-168 C), 선호 테이블·후기 체형 공개·추천 받기는 3차(차수-8 A, 차수-10 A)</div>
+<div class="pg"></div><h1>회원 계정 화면 ④ 전체 설계 · 나의 맞춤 정보 <span class="b2">2차</span><span class="b3">3차</span> (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 · 참고 이미지(타사 맞춤 정보 체형·취향, 내 사이즈)의 배치만 빌림 · 동그라미 번호 = 오른쪽 표 · 체형·평소 사이즈는 2차(회원 개인 설정, C-168 C), 선호 테이블·후기 체형 공개·추천 받기는 3차(차수-8 A, 차수-10 A)</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">마이 &gt; <b>나의 맞춤 정보</b></span></div><div class="pbody">
 <div class="tabs2"><b>체형·취향</b><span>내 사이즈</span></div>
 <div class="ph2"><span class="n">23</span>체형</div><div class="muted">나와 비슷한 체형의 후기를 모아 볼 수 있어요.</div>
@@ -172,7 +205,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 </table>
 <div class="note">· <b>참고 이미지와 다른 점:</b> 참고 이미지의 "내 사이즈"는 복종별 실측(가슴단면·총장 등)을 직접 넣거나 구매 내역 상품의 실측을 고르는 방식이다. 회원 정의서에는 실측을 저장할 컬럼·테이블이 없고 평소 사이즈 코드와 보정 값만 있어서 그 방식으로 그리지 않았다. 실측 방식을 쓰려면 회원 도메인을 다시 열 때 정해야 한다.<br>· 뷰티·아이(자녀) 탭, 스포츠 종목 선택은 이 몰 범위에 없어 뺐다.</div></div></div>
 
-<div class="pg"></div><h1>회원 계정 화면 ④ 개인정보 관리 · 회원 탈퇴 (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 (휴면·탈퇴 그룹 C-125~C-157) · 동그라미 번호 = 오른쪽 표 · 탈퇴는 1차(본인 탈퇴만), 휴면은 2차 (C-120 A) · 예시: 11-30(월) 22:10 탈퇴 신청</div>
+<div class="pg"></div><h1>회원 계정 화면 ⑤ 전체 설계 · 개인정보 관리 · 회원 탈퇴 (와이어프레임) · 화면 요소별 저장 컬럼</h1><div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-11-30 (2026-12-15 보완) · 회원 정의서 기준 (휴면·탈퇴 그룹 C-125~C-157) · 동그라미 번호 = 오른쪽 표 · 탈퇴는 1차(본인 탈퇴만), 휴면은 2차 (C-120 A) · 예시: 11-30(월) 22:10 탈퇴 신청</div>
 <div class="wrap"><div class="phone"><div class="bar"><span>OUR BRAND</span><span class="steps">설정 &gt; <b>개인정보 관리</b></span></div><div class="pbody">
 <div class="ph2"><span class="n">33</span>필수 동의·고지</div>
 <div class="tg"><span>이용약관 (v3.2 · 2026-03-02 동의)</span><span class="muted">필수</span></div>
@@ -199,7 +232,7 @@ table.in2 { font-size: 7.8pt; } table.in2 td, table.in2 th { padding: 2px 4px; }
 </div></div><div class="mapw"><table style="table-layout:fixed" class="m1"><colgroup><col style="width:4%"><col style="width:14%"><col style="width:66%"><col style="width:16%"></colgroup><tr><th>No</th><th>화면 요소</th><th>저장·조회 위치</th><th>근거</th></tr>
 <tr><td class="k">33</td><td>필수 동의·고지</td><td><code>MBR_CONSENT</code>의 <code>TERMS_OF_SERVICE</code>, <code>PRIVACY_NOTICE</code> 행(항상 Y, <code>TERMS_VER</code> 필수, 철회 대상 아님). 버전·일시(<code>CONSENT_CHANGED_AT</code>)만 보여 줌. 약관 버전 값은 예시</td><td>17-1 C, 법률 L9-1</td></tr>
 <tr><td class="k">34</td><td>이용·제공 내역 통지</td><td><code>PRIVACY_USAGE_NOTICE</code> 행: Y = 통지 받음(가입 때 기본값), N = 거부. 동의가 아니라 통지 설정. 연 1회 통지 발송 일시 <code>LAST_NOTICE_SENT_AT</code>는 1차 생성 2차 사용</td><td>법률 L9 후속, C-121 A</td></tr>
-<tr><td class="k">35</td><td>선택 동의 토글</td><td>항목별 <code>MBR_CONSENT</code> 새 현재 행 1개(<code>AGREED_YN</code>, 개인정보 동의는 Y일 때 <code>TERMS_VER</code> 필수, <code>CONSENT_PATH_CD</code> = <code>MY_PAGE</code>, <code>SALES_CHANNEL_CD</code>, <code>REQUEST_IP</code>), 이전 현재 행은 <code>CURRENT_YN</code> = N. 체형 정보(③ ㉚)·환불 계좌 보관(2차)은 각 화면에서 받음. 야간 광고는 앱 푸시 아래에 둠 [제안: 화면 배치]</td><td>17-1 C, C-116 A, C-117 A</td></tr>
+<tr><td class="k">35</td><td>선택 동의 토글</td><td>항목별 <code>MBR_CONSENT</code> 새 현재 행 1개(<code>AGREED_YN</code>, 개인정보 동의는 Y일 때 <code>TERMS_VER</code> 필수, <code>CONSENT_PATH_CD</code> = <code>MY_PAGE</code>, <code>SALES_CHANNEL_CD</code>, <code>REQUEST_IP</code>), 이전 현재 행은 <code>CURRENT_YN</code> = N. 체형 정보(문서 ④의 ㉚)·환불 계좌 보관(2차)은 각 화면에서 받음. 야간 광고는 앱 푸시 아래에 둠 [제안: 화면 배치]</td><td>17-1 C, C-116 A, C-117 A</td></tr>
 <tr><td class="k">36</td><td>처리 결과 통지</td><td>광고 수신 동의·철회를 바꾸면 저장 한 번에 통지 1건(바뀐 항목 모두)으로 처리 결과를 알리고, 담은 의사 표시 행마다 <code>MBR_CONSENT.RESULT_NOTICE_SENT_AT</code>에 같은 발송 일시</td><td>C-116 A, C-198 A, C-301 A, 알림 NT-62 A</td></tr>
 <tr><td class="k">37</td><td>탈퇴 안내</td><td>유예 기간은 정책값 <code>WITHDRAWAL_GRACE_PERIOD</code>(7일 = 7×24시간), 재가입 혜택 제한은 <code>REJOIN_BENEFIT_RESTRICTION</code>(6개월). 진행 중인 주문(결제 완료부터 구매 확정 전까지인 주문 상품)이나 끝나지 않은 환불 요청(<code>PAY_REFUND_REQUEST</code>)이 있어도 신청은 받고, 그 수를 보이며 "끝난 뒤 확정"을 안내. 확정 배치는 그런 거래가 남으면 확정을 미루고 다음 실행에서 다시 봄(상태는 탈퇴 유예 그대로, 철회 가능). 결제 대기 주문·예치금 출금(2차)은 세지 않음</td><td>39-1 C, 39-3, C-127 A, C-297 A</td></tr>
 <tr><td class="k">38</td><td>탈퇴 사유</td><td><code>WITHDRAWAL_REASON_CD</code>: 본인 사유 14개 중 하나(고르지 않으면 NULL, CHECK에 열거하지 않고 공통코드로 검증). 기타(<code>OTHER</code>)면 <code>WITHDRAWAL_REASON_CN</code> 필수(167자, MySQL 글자 단위, C-231), 유예 동안 VOC로 집계하고 확정·철회 때 NULL</td><td>C-132 A, C-153 B, C-154 A, C-156 A</td></tr>

@@ -34,7 +34,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 운영 기반 묶음 · 공통코드 (SYS_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/common/erd_common.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 공통코드 1차 테이블 {len(BY)}개(이름 후보, CM-1~CM-25). 업무 테이블은 코드 문자열만 저장하고 FK를 걸지 않는다(코드 저장 방식 A).',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/common/erd_common.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 공통코드 1차 테이블 {len(BY)}개(이름 확정, CM-1~CM-25). 업무 테이블은 코드 문자열만 저장하고 FK를 걸지 않는다(코드 저장 방식 A).',
          '%% 표기: ||--o{ 필수 1:N. 값 → 그룹은 복합 FK (CODE_GROUP_ID, CODE_GROUP_CD) (CM-2 B). 선 이름은 컬럼',
          'erDiagram']
     for g, ns in GROUPS:
@@ -73,7 +73,7 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="ctitle" value="{esc("운영 기반 묶음 · 공통코드 (SYS_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → common/erd_common.py ({TODAY}) · 공통코드 1차 테이블 {len(BY)}개(이름 후보, CM-1~CM-25) · 값 → 그룹은 복합 FK (CODE_GROUP_ID, CODE_GROUP_CD) (CM-2 B) · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → common/erd_common.py ({TODAY}) · 공통코드 1차 테이블 {len(BY)}개(이름 확정, CM-1~CM-25) · 값 → 그룹은 복합 FK (CODE_GROUP_ID, CODE_GROUP_CD) (CM-2 B) · '
             '업무 테이블의 코드 컬럼은 FK 없이 코드 문자열만 저장(코드 저장 방식 A), 어느 컬럼이 어느 그룹을 쓰는지는 SYS_CODE_GROUP_COLUMN 행 (CM-13 A) · 실선 = 필수 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="cnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1100" height="60" as="geometry"/></mxCell>')
     vid = {}

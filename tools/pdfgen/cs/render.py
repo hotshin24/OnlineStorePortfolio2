@@ -102,6 +102,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK는 <code>BIGINT AUTO_INCREMENT</code>다 (MY-1 A).</li>'
          '<li>1:1 문의는 지우지 않고 상태로 끝내며 종료 + 3년 뒤 내용을 비우고, 가리키는 행이 없으면 지운다. 상품 Q&A는 3년 뒤 지우고, FAQ·답변 템플릿은 논리 삭제, 법정 문서는 시행 뒤 지우지 않는다. 파티션은 없다 (MY-7 A, CL-80 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('고객센터 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

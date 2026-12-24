@@ -30,10 +30,11 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <h1>관리자 05. 재고 태그 트리</h1>
 <div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-16 · 구현 결정 IM-581~IM-586 (모두 추천안, IM-581만 B, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_화면.pdf</code> ①~㉒, 재고 조회 구현 IM-504~IM-509, 대사·예외 IM-293~IM-301, 실사 조정·정정 IM-302~IM-312</div>
 <div class="treeFull"><pre>App.tsx SCREENS.INV_STOCK  stocks · stocks/:stockId · stock-exceptions · stock-exceptions/:id · stock-recon-runs
-config/menu.ts INV_STOCK also: /stock-exceptions, /stock-recon-runs (관리자 06에서 + /stock-transfers, /set-conversions)
+config/menu.ts INV_STOCK also: /stock-exceptions, /stock-recon-runs (관리자 06에서 + /stock-transfers, /set-conversions, 관리자 11에서 + /opening-stocks)
 layout/RequireMenu (INV_STOCK READ) · 열람 사유 칸 없음 (개인정보가 없는 화면)
 
-StockTabs ← LinkTabs (공용) [재고] [재고 예외 (확인 중 n)] [창고 이동] [세트 풀기·되묶기] [대사 실행]   목록 쪽에만 (IM-582 A)
+StockTabs ← LinkTabs (공용) [재고] [재고 예외 (확인 중 n)] [창고 이동] [세트 풀기·되묶기] [대사 실행] [기초 재고]   목록 쪽에만 (IM-582 A)
+  [기초 재고] /opening-stocks는 관리자 11에서 더함 (IM-659 A)
 
 /stocks  StockListPage                                    (설계 재고 1쪽 ①~⑪⑬⑮)
 ├─ h1 "재고" · StockTabs
@@ -59,7 +60,10 @@ StockTabs ← LinkTabs (공용) [재고] [재고 예외 (확인 중 n)] [창고 
 ├─ div.grid
 │   section.card 수량  dl 판매 가능 (= 정상 − 예약 − 할당, 식을 함께) · 일반 주문 가능 · 실물 합계 · 리오더 기준
 │     (INV_STOCK WRITE) button.tool "현장 발견 등록" → DiscoveryDialog · "창고 이동 등록" → RegisterDialog (관리자 06)
+│     (INV_STOCK WRITE, 이천·부산 담당) button.tool "불량 전환" · "불량 해제" → DefectMoveDialog (관리자 25, IM-891 A)
+│       전환은 주문에 잡히지 않은 수량까지, 해제는 지금 불량 수량까지
 │   section.card 기본 정보·다른 창고  dl 안전 재고(수동/등급) · 최초 판매 가능 · 품절 시작 · 마지막 입고·출고
+│     대표 로케이션 · [대표 로케이션 바꾸기] → LocationPickDialog (관리자 11, IM-659 A)
 │     다른 창고: 담당이면 Link(IN_SCOPE), 아니면 이름 · 판매 가능 · 정상만 (IM-507 A)
 ├─ section 확인 중 예외 (있을 때)  table 예외(Link) | 유형 | 감지 | 차이 | 내용
 ├─ section 끝나지 않은 창고 이동 (있을 때)  table 이동(Link) | 경로 | 상태 | 도착 예정·확인 기한 | 예정 | 출발 | 도착 | 이동 중
@@ -68,6 +72,7 @@ StockTabs ← LinkTabs (공용) [재고] [재고 예외 (확인 중 n)] [창고 
 │   button.tool "더 보기" (100행씩 before, useInfiniteQuery)
 └─ section 수불 원장  label.field 업무 일자 from~to   GET …/stocks/{id}/ledger?from&amp;to&amp;before
     table 업무 일자 | 사유 | 정상 | 검수 | 불량 | 보류 | 근거(출고 요청 Link · 예외 Link · 이동 Link) | 메모 | 처리
+    불량 전환·해제 행: [정정] → DefectCorrectDialog (맞는 수량, 0이면 취소, 관리자 25)
     button.tool "더 보기" (최근 50행 다음 100행씩, IM-508 A)
 
 /stock-exceptions  StockExceptionListPage                  (설계 ⑰, 처음은 확인 중만)
@@ -128,7 +133,7 @@ lib/stocks.ts (API 13개) · lib/api.ts adminDownload (새 공용) · config/cod
 <ul class="note">
 <li>tsc·oxlint·vite build, 재고 조회·대사·실사 테스트 통과</li>
 <li>브라우저(임시 DB): 물류 계정 검색·엑셀·정정 해제·실사 조정·승인 안내, 최고 관리자 승인 조정·현장 발견 등록·조정 없음, MD 조회 전용, 390px</li>
-<li>남은 것: 창고 이동·세트 풀기·되묶기(관리자 06), 기초 재고 입력(백엔드 없음), 안전 재고 일괄 변경·보류 건(2차)</li>
+<li>남은 것: 창고 이동·세트 풀기·되묶기(관리자 06), 기초 재고 입력(그때는 백엔드가 없었고, 관리자 11에서 만듦), 안전 재고 일괄 변경·보류 건(2차)</li>
 </ul>
 </div>
 </div>
@@ -146,4 +151,7 @@ lib/stocks.ts (API 13개) · lib/api.ts adminDownload (새 공용) · config/cod
 <div class="shot"><img src="img/admin_05_approve.png" style="width:68mm">승인 기준을 넘는 실사 조정 (최고 관리자)</div>
 <div class="shot"><img src="img/admin_05_mobile.png" style="height:100mm">목록 390px</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 사진(12-16)에는 [창고 이동]·[세트 풀기·되묶기]·[기초 재고] 탭과 불량 전환·해제 단추가 없다.</li>
+</ul>
 </body></html>

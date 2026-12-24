@@ -123,7 +123,7 @@ app/reset-password/page.tsx  (메일 링크 도착, 시안 popupNewPassword)
 <tr><td>그대로 씀</td><td><code>ui/Field</code>, <code>ui/Button.module.css</code>(btnForm), <code>ui/Form.module.css</code>(alert·notice·divider·fieldset), <code>auth/Auth.module.css</code>(page·panel·title), <code>auth/IdentityDialog</code>, 로그인 팝업 <code>openAuth</code>, 토큰 <code>--fs*</code>·<code>--sp*</code></td></tr>
 <tr><td>새 공용</td><td><code>ui/Tabs</code>(성별 탭 모양 15px 700, 고른 탭 3px 밑줄, 탭 줄 아래 1px <code>--c-text</code>), <code>auth/NewPasswordFields</code>, <code>lib/password.ts</code>(가입·내 정보 비밀번호 변경도 씀), <code>lib/recovery.ts</code></td></tr>
 <tr><td>함께 고친 것</td><td><code>lib/auth.ts</code> <code>call</code> 빈 본문, <code>layout/session.ts</code> 하이드레이션, <code>layout/ShellProvider.tsx</code> <code>useCallback</code>, 데모 창 버튼 두 줄</td></tr>
-<tr><td>2차</td><td>휴면 해제·간편 로그인 복구(설계 ③ ⑥)는 그리지 않음</td></tr>
+<tr><td>2차</td><td>휴면 해제(설계 ③ ⑥)는 그리지 않음. 간편 로그인 복구는 소셜 로그인이 1차가 되면서(고객 15) 이 쪽의 본인인증 재설정으로 함: 소셜로만 가입한 회원도 여기서 비밀번호를 만들면 이메일로 로그인할 수 있다고 안내</td></tr>
 </table>
 </div>
 </div>

@@ -31,7 +31,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="meta">태그 트리 보강 2026-12-17 (코드와 대조, 태그·권한·API 경로·창 칸) · 확정 2026-12-16 · 구현 결정 IM-587~IM-592 (모두 추천안, reviewelio24 계정) · 참고: 설계 화면 <code>관리자_재고_입고_화면.pdf</code> 3쪽 ①~⑬, <code>관리자_재고_화면.pdf</code> ㉓~㉖, 창고 이동 구현 IM-283~IM-292, 세트 IM-277~IM-282, 분실 승인 IM-310</div>
 <div class="treeFull"><pre>App.tsx SCREENS.INV_STOCK  + stock-transfers · stock-transfers/:id · set-conversions
 config/menu.ts INV_STOCK also + /stock-transfers, /set-conversions
-StockTabs (공용 LinkTabs) [재고] [재고 예외 (n)] [창고 이동] [세트 풀기·되묶기] [대사 실행]   (IM-587 A)
+StockTabs (공용 LinkTabs) [재고] [재고 예외 (n)] [창고 이동] [세트 풀기·되묶기] [대사 실행] [기초 재고]   (IM-587 A)
 
 /stock-transfers  TransferListPage                         (설계 입고 3쪽)
 ├─ h1 "재고" · StockTabs
@@ -63,6 +63,7 @@ StockTabs (공용 LinkTabs) [재고] [재고 예외 (n)] [창고 이동] [세트
 │                          · 도착 예정일 · 도착 확인 기한 · 종료 사유 · 정리 완료
 ├─ section 함께 넘어온 주문 확보  table 확보 | 주문(Link) | 상태 | 확보 | 출고 | 해제 | 남음 | 해제 사유·종결
 └─ section 원장  table 처리 일시 | 창고 | 사유(예외 Link) | 정상 | 불량 | 메모 | 처리
+    도착 행: [정정] → ArrivalCorrectionDialog  맞는 양품·불량 수량 (도착 창고 담당, 수량 정리 전, 관리자 26 IM-904 A)
 
 /set-conversions  SetConversionPage                        (설계 ㉓~㉖)
 ├─ h1 "재고" · StockTabs · p.notice 처리 결과
@@ -130,4 +131,7 @@ lib/stockMoves.ts (API 11개) · lib/useStockRefresh.ts (재고 처리 뒤 다�
 <div class="shot"><img src="img/admin_06_set.png" style="width:68mm">세트 풀기: 처리 뒤 수량과 작업 기준</div>
 <div class="shot"><img src="img/admin_06_mobile.png" style="height:100mm">세트 390px</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. [기초 재고] 탭(관리자 11)과 도착 수량 정정(관리자 26)이 그 뒤 생겼다.</li>
+</ul>
 </body></html>

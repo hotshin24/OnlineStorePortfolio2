@@ -78,6 +78,7 @@ pages/shipments/ShipmentListPage.tsx   /shipments                               
 │   주소 ?cancelStalled=true · ?dispatchStalled=true (lib SHIPMENT_KEYS)
 └ (둘 중 하나 체크) p.form.small "정체 조건은 기간 칸을 쓰지 않고 지금 출발 대기인 출고 전체에서 찾습니다. 기준 시간은 정책값입니다."
 pages/HomePage.tsx  StallCard (can(me,"DLV_SHIPMENT"))  h2 "출고 정체 (지금 기준)" · ul.cards &gt; li × 2 &gt; Link
+   관리자 29부터 홈 탭 오른쪽 칸의 "출고 정체" 상자(HomeTab.tsx). 당일 마감 넘김 건수도 함께 보임
    → /shipments?cancelStalled=true&amp;sort=DUE · /shipments?dispatchStalled=true&amp;sort=DUE  ("없음" 또는 n건, 기준 시간은 응답 값)
    useQuery ["shipmentStallCounts"] → GET /api/admin/shipments/stall-counts   staleTime 60초
 lib/shipments.ts  + cancelWarehouseWork · requestDispatchCancel · withdrawDispatchCancel · confirmDispatchCancel(CancelResult)

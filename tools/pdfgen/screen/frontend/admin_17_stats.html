@@ -43,6 +43,9 @@ pages/HomePage.tsx                                              (설계 통계 �
 ├ h1.title "안녕하세요, {이름}님" · p.text 담당 창고
 ├ {can(SYS_STAT_SALES) || can(SYS_STAT_MEMBER)} &amp;&amp; &lt;StatCards/&gt;
 │   useQuery ["statSummary"] → GET /api/admin/stats/summary  staleTime 60초 · 응답에 sales·members 둘 다 없으면 렌더 안 함
+│   관리자 28·29에서 바뀜: 카드는 홈 탭의 맨 위로 옮기고 숫자를 크게(--fs28), 누르면 그 숫자의 목록으로 감
+│     결제 완료 주문 → /orders?paidFrom=오늘&amp;paidTo=오늘&amp;excludeTest=true · 신규 가입 → /members?from=오늘&amp;to=오늘 (IM-934 A)
+│   아래는 처음 모양
 │   └ section &gt; h2.groupTitle "오늘 요약 ({today}, 지금 기준)" &gt; ul.cards
 │        li &gt; Link /stats/sales    small "순매출"         "오늘 ₩n"  small.sub "어제 ₩n"      (sales 있을 때)
 │        li &gt; Link /stats/sales    small "결제 완료 주문"  "오늘 n건" small.sub "어제 n건"
@@ -69,6 +72,7 @@ pages/stats/SalesStatPage.tsx                                   (설계 ① 2~5,
    ├ AiCard "AI 매출 분석"  (AI 스위치가 켜진 빌드에서만, 구현 IM-1000~IM-1008)
    ├ div.wrap &gt; table.table
    │   thead 일자 | 채널 | 주문 | 상품 판매가 | 할인 | 배송비 | 결제 | 취소·환불 | 순매출 | 비회원 주문
+   │     일자는 SortHead (공용 ui): 처음에는 최신이 위, 누르면 바뀜 (관리자 28, IM-935 B) · 표 머리줄은 위에 고정 (IM-936 A)
    │   tbody ├ tr &gt; th "기간 합계" · Cells(합계)
    │         ├ tr &gt; td.empty colSpan=10 "기간 안에 행이 없습니다."
    │         └ Fragment 날짜마다
@@ -85,6 +89,7 @@ pages/stats/ProductStatPage.tsx                                 (설계 ② 8, P
 │           tools: ExcelExportButton → GET …/products/export
 ├ p.alert[role=alert]
 └ p.sub 기간 · 기준 · n행
+  div.grid2  HBarChart "순판매 금액 위 10개" · DonutChart 몫 (묶음이 관리 분류·브랜드일 때만)  (관리자 30, IM-946)
   div.wrap &gt; table.table
     thead 순위 | 코드 | 이름 | 주문 수량 | 주문 금액 | 취소 수량 | 취소 금액 | 순수량 | 순금액
     tbody td.empty colSpan=9 "기간 안에 판매가 없습니다." | tr
@@ -100,6 +105,8 @@ pages/stats/MemberStatPage.tsx                                  (설계 ② 9~11
    ├ div.grid
    │   ├ SectionCard "회원 상태 ({마지막 날}[, 집계 전])"  dl.dl  정상 · 휴면 · 탈퇴 유예 · 정지 (n명)
    │   └ SectionCard "등급 분포 ({마지막 날}, 정상 회원)" dl.dl  WELCOME · SILVER · GOLD · PLATINUM · BLACK (없으면 "없음")
+   ├ (관리자 30부터) LineChart "일별 가입·탈퇴·휴면 (명)" · DonutChart 회원 상태 · BarChart 등급 분포
+   │   아래 두 줄의 상자와 막대그래프는 처음 모양
    ├ BarChart "일별 가입"
    └ div.wrap &gt; table.table  일자 | 가입 채널 | 가입 | 탈퇴 확정 | 휴면 전환 | 휴면 해제
         기간 합계 줄 · td.empty colSpan=6 · 날짜 행 tr.clickable[aria-expanded] → 채널별 행
@@ -156,4 +163,7 @@ components/ui/ExcelExport.tsx  ExcelExportButton  새 공용 (IM-743 A·IM-744 A
 <div class="shot"><img src="img/admin_17_products.png" style="width:64mm">상품 판매 통계</div>
 <div class="shot"><img src="img/admin_17_members.png" style="width:64mm">회원 통계</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 홈 카드(관리자 28, 29), 그래프(관리자 30), 유입 경로 탭(관리자 20)은 처음 사진(12-18)과 다르다.</li>
+</ul>
 </body></html>

@@ -36,90 +36,96 @@ td.k { width: 18px; text-align: center; }
 td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhere; }
 .screen { width: 52%; font-size: 8pt; break-inside: avoid; } .screen .sec { padding: 4px 7px; margin-bottom: 5px; } .screen .sec h3 { font-size: 8.5pt; margin-bottom: 3px; } .screen .in { margin: 1px 0; padding: 1px 5px; font-size: 7.8pt; } .screen table { font-size: 7pt; } .map { width: 48%; }
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
+.screen .cols { zoom: .88; }
 </style></head><body>
 <h1>상품 상세 화면 (와이어프레임) · 화면 요소별 조회 컬럼</h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 (2026-12-13 보완) · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-356, 주문 OC-366~OC-369 기준 · 동그라미 번호 = 오른쪽 표의 조회 위치 · 화면 배치는 설명용이고 결정 대상이 아님 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) · 회원이 앱에서 본 화면 기준</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-05 (2026-12-24 지금 화면에 맞춤) · 상품 도메인 컬럼 정의서(제안), 상품 결정 1~53·PC-1~PC-356, 주문 OC-366~OC-369 기준 · 동그라미 번호 = 오른쪽 표의 조회 위치 · 화면 배치는 구현(IM-411~IM-418, IM-438~IM-441)을 옮긴 설명용 · 고객 화면 글자는 영문(구현 IM-345 B) · 금액과 날짜는 설명용 예시 · <span class="b2">2차</span> <span class="b3">3차</span> <span class="b4">4차</span> = 그 차수의 테이블·기능 (차수-2 A) · PC 화면 기준. 모바일은 위에서 아래로 한 줄</div>
 <div class="wrap">
 <div class="screen">
- <div class="bar"><span>OUR BRAND</span><span class="steps">아우터·상의 &gt; 니트 &gt; <b>상품 상세</b></span></div>
+ <div class="bar"><span>MONOWAVE</span><span class="steps">Home / Top / Knitwear / <b>Cashmere Crewneck</b></span></div>
  <div class="cols">
  <div class="left">
-  <div class="sec"><h3><span class="n">1</span>이미지</h3>
-   <div class="row"><div class="thumb" style="width:110px;height:118px">메인 1/6</div><div style="flex:1;margin-left:6px">
-    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">썸네일</div>
-    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">착용</div>
-    <div class="thumb" style="width:40px;height:27px;margin-bottom:2px">소재 확대</div>
-    <div class="thumb" style="width:40px;height:27px">▶ 영상</div></div></div>
-   <div class="muted">크림 컬러를 고르면 크림 이미지 + 모든 컬러 공통 이미지로 바뀝니다</div>
+  <div class="sec"><h3><span class="n">1</span>사진</h3>
+   <div class="row"><div class="thumb" style="width:120px;height:130px">큰 사진 1 of 6</div><div style="flex:1;margin-left:6px">
+    <div class="thumb" style="width:40px;height:30px;margin-bottom:2px">착용</div>
+    <div class="thumb" style="width:40px;height:30px;margin-bottom:2px">상세</div>
+    <div class="thumb" style="width:40px;height:30px;margin-bottom:2px">제품 컷</div>
+    <div class="thumb" style="width:40px;height:30px">▶ 영상</div></div></div>
+   <div class="muted">컬러를 고르면 그 컬러 사진 + 모든 컬러 공통 사진으로 바뀜. 옆으로 밀거나 작은 사진을 눌러 고름</div>
   </div>
-  <div class="sec"><h3><span class="n">12</span>상세 정보 탭</h3>
-   <div class="muted">[상세 설명] [사이즈·실측] [상품정보제공고시] [리뷰 128]</div>
-   <div><b>요약</b> 가볍고 부드러운 캐시미어 100% 크루넥 니트</div>
-   <div class="muted">디자이너 노트 · 스타일링 팁 · 상세 이미지 4장</div>
+  <div class="sec"><h3><span class="n">12</span>접었다 펴는 상세 정보</h3>
+   <div><b>▾ Description</b> <span class="muted">(처음부터 펼쳐 있음)</span></div>
+   <div class="muted">요약 · 디자이너 노트 · Styling tip · 상세 사진</div>
+   <div><b>▸ Details</b> <span class="muted">Colour · Model wears · Composition · Made in · Style number · Care</span></div>
+   <div><span class="n">13</span><b>▸ Size &amp; Fit</b></div>
+   <table><tr><th>Size</th><th>Length</th><th>Shoulder</th><th>Chest</th><th>Sleeve</th></tr>
+   <tr><td>M</td><td>64</td><td>44</td><td>52</td><td>59</td></tr>
+   <tr><td>L</td><td>66</td><td>46</td><td>55</td><td>60</td></tr></table>
+   <div><span class="n">14</span><b>▸ Product Information</b> <span class="muted">상품정보제공고시</span></div>
+   <div><b>▸ Shipping &amp; Returns</b> <span class="muted">배송비·반품비 문구, 안내 쪽 링크</span></div>
   </div>
-  <div class="sec"><h3><span class="n">13</span>사이즈·실측 (cm)</h3>
-   <table><tr><th>사이즈</th><th>어깨</th><th>가슴</th><th>총장</th><th>소매</th></tr>
-   <tr><td>M (55~66)</td><td>44</td><td>52</td><td>64</td><td>59</td></tr>
-   <tr><td>L (66~77)</td><td>46</td><td>55</td><td>66</td><td>60</td></tr></table>
-   <div class="muted">모델 178cm · 68kg · L 착용 / 세탁: 울 전용 세제 손세탁 (기호 4개)</div>
-  </div>
-  <div class="sec"><h3><span class="n">14</span>상품정보제공고시</h3>
-   <div class="muted">품목군 의류 · 소재 캐시미어 100% · 제조자 (주)모노웨이브 · 수입자 (주)모노웨이브 · 제조국 중국 · 제조연월 2026-06 · 품질보증기준 구입 후 1년 · A/S 고객센터 1588-0000</div>
-  </div>
+  <div class="sec"><h3><span class="n">15</span>상품 이야기</h3>
+   <div class="muted">KEY POINT → 이름·스펙 → 소개 → 모델 사진 → STYLE INFO → FIT GUIDE → DETAILS → ABOUT PRODUCTION → NOTICE</div></div>
+  <div class="sec"><h3><span class="n">16</span>You may also like</h3><div class="muted">같은 대분류·같은 성별 신상품 8개</div></div>
  </div>
  <div class="right">
-  <div class="sec"><h3><span class="n">2</span>모노웨이브</h3>
-   <div><b>캐시미어 크루넥 니트</b></div>
-   <div class="muted">MS26STS001 · <span class="n">3</span>♥ 1,204</div>
+  <div class="sec"><h3><span class="n">2</span>MONOWAVE</h3>
+   <div><b>Cashmere Crewneck</b></div>
+   <div class="muted">MS26STS001 · <span class="n">3</span>찜 수 <span class="b3">3차</span></div>
   </div>
   <div class="sec"><h3><span class="n">4</span>가격</h3>
-   <div><span class="strike">159,000원</span> <span class="total">109,000원</span> <span class="warn">31%</span></div>
-   <div class="muted">12.06(토) 이전 20일 최저가 대비 · 12.14(일) 23:59까지 특가 · 이후 129,000원</div>
-   <div class="muted">네이비: 109,000원 (줄 그은 가격 없음, 이전 20일 최저가 99,000원보다 높음)</div>
-   <div class="muted"><span class="n">5</span>쿠폰 적용 불가 상품 · 등급 할인 적용</div>
+   <div><span class="strike">₩159,000</span> <span class="total">₩109,000</span> <span class="warn">-31%</span></div>
+   <div class="muted">Compared with the lowest price in the 20 days before 6 Dec</div>
+   <div class="muted">Until 14 Dec, 23:59 · then ₩129,000</div>
+   <div class="muted">(Navy를 고르면 ₩109,000만. 이전 20일 최저가 99,000원보다 높아 줄 그은 가격이 없음)</div>
   </div>
-  <div class="sec"><h3><span class="n">6</span>컬러</h3>
-   <div><span class="tag">● 크림</span><span class="tag">● 네이비 예약판매</span></div>
-   <div class="muted">와인 컬러는 숨김 (옵션에 보이지 않음)</div>
+  <div class="sec"><h3><span class="n">6</span>Colour: Cream</h3>
+   <div><span class="tag">● Cream</span><span class="tag">● Navy</span></div>
+   <div class="muted">숨긴 컬러(와인)는 보이지 않음</div>
   </div>
-  <div class="sec"><h3><span class="n">7</span>사이즈</h3>
-   <div class="in">M</div><div class="in">L</div><div class="in">XL · 일시 품절 <span class="n">8</span>재입고 알림 <span class="b3">3차</span></div>
-   <div class="muted">XXL은 숨김 (옵션에 보이지 않음)</div>
+  <div class="sec"><h3><span class="n">7</span>Size <span class="muted">· Size guide</span></h3>
+   <div><span class="tag">M</span><span class="tag"><b>L</b></span><span class="tag" style="color:#aaa;border-color:#ccc">XL</span></div>
+   <div class="warn">Only 3 left</div>
+   <div class="muted">XL은 품절이라 누를 수 없음. 숨긴 XXL은 보이지 않음 · <span class="n">8</span>재입고 알림 <span class="b3">3차</span></div>
   </div>
-  <div class="sec"><h3><span class="n">9</span>예약 판매 (네이비)</h3>
-   <div class="warn">12.08(월)~12.12(금) 순차 출고 예정</div>
-   <div class="muted">1회 2개 · 1인 1일 2개까지 <span class="n">10</span></div>
-  </div>
-  <div class="sec"><div class="muted"><span class="n">11</span>착용·세탁 후 반품 불가 상품입니다 (고지 문구 전문 보기)</div>
-   <div class="muted">일반 배송 · 묶음 배송 가능</div>
-   <div class="muted">50,000원 이상 무료배송, 미만 배송비 3,000원 · 단순 변심 반품 배송비 3,000원</div></div>
-  <div class="btn">장바구니 담기</div>
-  <div class="muted" style="text-align:center">반품 안내</div>
+  <div class="sec"><div class="muted"><span class="n">9</span>예약 판매 컬러면: Pre-order item. Pre-orders open in a later release.</div></div>
+  <div class="sec"><span class="n">10</span>− 1 + <span class="muted">· Find my size</span></div>
+  <div class="btn">Add to Bag</div>
+  <div class="muted">사이즈를 고르기 전에는 회색 "Select size", 모두 품절이면 "Sold out"</div>
+  <div class="sec"><div class="muted">Maximum 2 per order</div>
+   <div class="muted"><span class="n">11</span>반품 제한 고지 문구 (제한 상품만)</div>
+   <div class="muted"><span class="n">5</span>Coupons cannot be used for this item.</div></div>
+  <div class="sec"><div><span class="n">17</span><b>Set includes</b> / <b>Also in a set</b></div><div class="muted">세트면 구성품과 낱개 링크, 낱개면 이 상품이 든 세트</div></div>
  </div>
  </div>
 </div>
 <div class="map"><table style="table-layout:fixed"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup>
 <tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
-<tr><td class="k">1</td><td>이미지</td><td><code>PRD_STYLE_MEDIA</code>에서 검수 통과(<code>FILE_REVIEW_STATUS_CD</code> = <code>PASSED</code>), 사용 중지·논리 삭제 아님, 유형 <code>MEDIA_TYPE_CD</code> 있음(NULL은 광고·SNS 전용), 노출 채널 <code>MALL_DISPLAY_CHANNEL_CD</code>가 NULL이거나 <code>APP</code>인 행을 <code>SORT_SN</code> 순. 컬러를 고르면 그 컬러 행 + <code>STYLE_COLOR_ID</code> NULL(공통) 행. 자동 재생 영상은 오디오 없는 영상만</td><td>11 C, PC-167 A, PC-172 A, PC-175 A</td></tr>
+<tr><td class="k">1</td><td>이미지</td><td><code>PRD_STYLE_MEDIA</code>에서 검수 통과(<code>FILE_REVIEW_STATUS_CD</code> = <code>PASSED</code>), 사용 중지·논리 삭제 아님, 유형 <code>MEDIA_TYPE_CD</code> 있음(NULL은 광고·SNS 전용), 노출 채널 <code>MALL_DISPLAY_CHANNEL_CD</code>가 NULL이거나 지금 채널(<code>PC</code>, <code>MOBILE_WEB</code>)인 행. 컬러를 고르면 그 컬러 행 다음에 <code>STYLE_COLOR_ID</code> NULL(공통) 행이 오고, 그 안에서 착용 <code>WEARING</code> → 상세 <code>DETAIL</code> → 제품 컷 <code>MAIN</code>, 같으면 <code>SORT_SN</code> 순. 카드용 썸네일 <code>THUMBNAIL</code>과 컬러칩 <code>SWATCH</code>, 상품 이야기(⑮)가 쓰는 사진은 뺌. 영상은 소리를 끄고 자동 재생. 주소의 <code>?color=</code>가 처음 고를 컬러를 정하고, 컬러를 바꾸면 주소만 바꿈(뒤로 가기 기록은 쌓지 않음)</td><td>11 C, PC-167 A, PC-172 A, PC-175 A, 구현 IM-411 A·IM-414 A</td></tr>
 <tr><td class="k">2</td><td>브랜드·상품명·품번</td><td><code>PRD_BRAND</code> 이름, <code>PRD_STYLE</code> <code>STYLE_NM</code>·<code>STYLE_NO</code>. 컬러 이름은 <code>PRD_STYLE_COLOR</code> <code>COLOR_DISPLAY_NM</code></td><td>2 C, PC-23 A</td></tr>
-<tr><td class="k">3</td><td>찜 수</td><td><code>PRD_STYLE_COLOR</code> <code>WISHLIST_CNT</code> 캐시(배치 갱신)</td><td>53 B</td></tr>
-<tr><td class="k">4</td><td>판매가·비교 가격·할인율·종료</td><td>판매가는 고른 컬러의 <code>PRD_STYLE_COLOR</code> <code>CURRENT_SALE_PRICE_AMT</code>(컬러 특가가 없으면 스타일 전체 판매가와 같음), 사이즈를 고르면 SKU <code>EXTRA_PRICE_AMT</code>를 더함. 줄 그은 가격은 정가가 아니라 컬러 비교 기준가 <code>COMPARISON_BASE_PRICE_AMT</code>이고, 판매가가 이 값보다 낮을 때만 보이며 할인율 = (1 − 판매가 ÷ 비교 기준가) × 100 내림, 기간 끝 = <code>COMPARISON_PERIOD_START_AT</code> + 20일을 "○월 ○일 이전 20일 최저가 대비"로 적음. 비교 기준가가 NULL(최초 가격)이면 줄 그은 가격 없음. 스타일 <code>CURRENT_DISCOUNT_RT</code>(정가 대비)는 관리용이라 고객 화면에 쓰지 않음. 종료·복귀 예정은 스타일 <code>CURRENT_PRICE_APPLY_END_AT</code>·<code>NEXT_SALE_PRICE_AMT</code>, 컬러 특가면 컬러 <code>NEXT_SALE_PRICE_AMT</code>·<code>NEXT_PRICE_APPLY_START_AT</code>. 원천은 <code>PRD_PRICE_HIST</code>이고 화면은 캐시만 읽음. 2차에는 즉시 할인가 <code>INSTANT_DISCOUNT_SALE_PRICE_AMT</code>가 있으면 그 값이 표시 가격</td><td>8 B, PC-32 A, PC-76 A, PC-133 A, PC-320 A, PC-321 A, 부당한 표시·광고 고시 3-나(1)·3-라(10)</td></tr>
-<tr><td class="k">5</td><td>혜택 제외 안내</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>COUPON_EXCLUDED_YN</code>, <code>POINT_USE_EXCLUDED_YN</code>, <code>POINT_EARN_EXCLUDED_YN</code>, <code>GRADE_DISCOUNT_EXCLUDED_YN</code> (임직원이면 <code>EMPLOYEE_DISCOUNT_EXCLUDED_YN</code>)</td><td>31 C, PC-294 A</td></tr>
-<tr><td class="k">6</td><td>컬러 옵션</td><td><code>PRD_STYLE_COLOR</code> 중 최초 승인 <code>FIRST_APPROVED_AT</code>, <code>DISPLAY_YN</code> = Y, 최초 공개 <code>FIRST_DISPLAYED_AT</code> NOT NULL, 공개 일정(컬러 <code>DISPLAY_START_AT</code>·<code>DISPLAY_END_AT</code>, NULL이면 스타일) 안인 행을 <code>SORT_SN</code> 순. 컬러칩은 컬러칩 미디어 → <code>COLOR_SWATCH_HEX_VAL</code> → <code>PRD_COLOR</code> HEX</td><td>PC-127 A, PC-134 A, PC-304 A, PC-308 A</td></tr>
-<tr><td class="k">7</td><td>사이즈 옵션</td><td><code>PRD_SKU</code> <code>DISPLAY_YN</code> = Y인 행을 <code>SORT_SN</code> 순. 표기 "L (66~77)"는 사이즈 공통코드 <code>ATTR</code>. 판매 중지·재고 없음은 "일시 품절"로 보이고 숨김은 보이지 않음. 구매 가능은 스타일 ∩ 컬러 ∩ SKU 판매 기간 + 판매 상태 + 재고 도메인 <code>INV_STOCK</code> <code>GENERAL_ORDERABLE_QTY</code></td><td>PC-139 A, PC-140 A, PC-151 A</td></tr>
+<tr><td class="k">3</td><td>찜 수</td><td><code>PRD_STYLE_COLOR</code> <code>WISHLIST_CNT</code> 캐시(배치 갱신). 찜은 <span class="b3">3차</span>라 지금 화면에는 없음</td><td>53 B</td></tr>
+<tr><td class="k">4</td><td>판매가·비교 가격·할인율·종료</td><td>판매가는 고른 컬러의 <code>PRD_STYLE_COLOR</code> <code>CURRENT_SALE_PRICE_AMT</code>(컬러 특가가 없으면 스타일 전체 판매가와 같음), 사이즈를 고르면 SKU <code>EXTRA_PRICE_AMT</code>를 더함. 줄 그은 가격은 정가가 아니라 컬러 비교 기준가 <code>COMPARISON_BASE_PRICE_AMT</code>이고, 판매가가 이 값보다 낮을 때만 보이며 할인율 = (1 − 판매가 ÷ 비교 기준가) × 100 내림, 기간 끝 = <code>COMPARISON_PERIOD_START_AT</code> + 20일을 "○월 ○일 이전 20일 최저가 대비"로 적음. 비교 기준가가 NULL(최초 가격)이면 줄 그은 가격 없음. 스타일 <code>CURRENT_DISCOUNT_RT</code>(정가 대비)는 관리용이라 고객 화면에 쓰지 않음. 종료 일시는 지금 가격의 근거 행(컬러 <code>CURRENT_PRICE_HIST_ID</code> → <code>PRD_PRICE_HIST</code> <code>APPLY_END_AT</code>)에서 읽음. 그 뒤 가격은 컬러 <code>NEXT_SALE_PRICE_AMT</code>, 없으면 컬러 특가는 스타일 판매가 <code>CURRENT_SALE_PRICE_AMT</code>로, 스타일 가격은 스타일 <code>NEXT_SALE_PRICE_AMT</code>로 돌아감. 금액은 모두 캐시 컬럼이고 가격 이력을 시각으로 다시 계산하지 않음(반영 배치가 아직 처리하지 않은 행을 읽으면 주문 금액과 어긋남). 2차에는 즉시 할인가 <code>INSTANT_DISCOUNT_SALE_PRICE_AMT</code>가 있으면 그 값이 표시 가격</td><td>8 B, PC-32 A, PC-76 A, PC-133 A, PC-119 A, PC-320 A, PC-321 A, 구현 IM-418 A, 부당한 표시·광고 고시 3-나(1)·3-라(10)</td></tr>
+<tr><td class="k">5</td><td>혜택 제외 안내</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>COUPON_EXCLUDED_YN</code>, <code>POINT_USE_EXCLUDED_YN</code>, <code>POINT_EARN_EXCLUDED_YN</code>, <code>GRADE_DISCOUNT_EXCLUDED_YN</code> (임직원이면 <code>EMPLOYEE_DISCOUNT_EXCLUDED_YN</code>). 지금 화면은 쿠폰과 적립금 사용 제외 두 가지만 알리고, 적립·등급 할인·임직원 할인 제외 안내는 아직 없음. 쿠폰과 적립금은 <span class="b2">2차</span></td><td>31 C, PC-294 A</td></tr>
+<tr><td class="k">6</td><td>컬러 옵션</td><td><code>PRD_STYLE_COLOR</code> 중 최초 승인 <code>FIRST_APPROVED_AT</code>, <code>DISPLAY_YN</code> = Y, 최초 공개 <code>FIRST_DISPLAYED_AT</code> NOT NULL, 공개 일정 안인 행을 <code>SORT_SN</code> 순. 시작은 컬러 <code>DISPLAY_START_AT</code>, 없으면 스타일의 공개 시작, 그것도 없으면 스타일 판매 시작. 끝은 컬러 <code>DISPLAY_END_AT</code>. 컬러칩은 컬러칩 미디어 → <code>COLOR_SWATCH_HEX_VAL</code> → <code>PRD_COLOR</code> HEX</td><td>PC-127 A, PC-134 A, PC-304 A, PC-308 A</td></tr>
 </table></div>
 </div>
 <div class="pg"><h1 style="font-size:11pt">상품 상세 화면 (와이어프레임) · 화면 요소별 조회 컬럼 (이어서)</h1><table style="table-layout:fixed;width:100%"><colgroup><col style="width:5%"><col style="width:15%"><col style="width:63%"><col style="width:17%"></colgroup>
 <tr><th>No</th><th>화면 요소</th><th>조회 위치</th><th>근거</th></tr>
-<tr><td class="k">8</td><td>재입고 알림 <span class="b3">3차</span></td><td>회원 도메인 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code> (회원 × SKU). 숨긴 SKU는 신청 불가</td><td>36 B, PC-140 A</td></tr>
-<tr><td class="k">9</td><td>예약 판매·출고 예정</td><td>컬러 <code>PREORDER_YN</code>, 예약 기간 <code>PREORDER_START_AT</code>·<code>PREORDER_END_AT</code>, 신규 예약 중지 <code>PREORDER_SUSPENDED_AT</code>(컬러·SKU 둘 다 확인). 출고 예정 <code>SHIPMENT_EXPECTED_START_DT</code>~<code>SHIPMENT_EXPECTED_END_DT</code>, SKU 값이 있으면 SKU 값. 예약 가능 수량은 재고 도메인 계산</td><td>28 B, PC-40 B, PC-130 A, PC-141 A, PC-142 A, PC-41 C</td></tr>
-<tr><td class="k">10</td><td>구매 한도</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>PER_ORDER_LIMIT_QTY</code>, <code>DAILY_LIMIT_QTY</code>, <code>PER_MEMBER_TOTAL_LIMIT_QTY</code>와 SKU <code>PER_ORDER_LIMIT_QTY</code>(작은 값). 구매 대상 <code>PURCHASE_TARGET_CD</code>가 회원·임직원·등급 이상 전용이면 해당자만 구매 버튼</td><td>29, M-6 B, 30 B, PC-143 A</td></tr>
-<tr><td class="k">11</td><td>청약철회 제한·배송</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>CONSUMER_WITHDRAWAL_RESTRICTION_CD</code>·<code>CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN</code>, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>. 주문 때 사유·문구를 주문에 복사. 배송비 조건 문구는 컬럼 없이 주문 정책값 <code>FREE_DELIVERY_THRESHOLD</code>·<code>BASE_DELIVERY_FEE</code>·<code>RETURN_DELIVERY_FEE</code>로 만들고, 단독·묶음 불가면 따로 붙는다고 더함</td><td>33 B, 34 B, PC-298 A, PC-330 A</td></tr>
-<tr><td class="k">12</td><td>상세 설명</td><td><code>PRD_STYLE_CONTENT</code> <code>SUMMARY_DESC</code>, <code>DESIGNER_NOTE_CN</code>, <code>STYLING_TIP_CN</code>, 이미지형 상세는 미디어 유형 <code>DETAIL</code>. 리뷰 수는 판매 상세 <code>REVIEW_CNT</code> 캐시</td><td>12 C, 53 B</td></tr>
-<tr><td class="k">13</td><td>실측·세탁·모델</td><td>스타일 <code>SIZE_MEASUREMENT_JSON</code>, SKU 예외 <code>SIZE_MEASUREMENT_OVERRIDE_JSON</code>이 있으면 그 부위만 덮음. <code>CARE_SYMBOL_JSON</code>. 모델 정보는 컬러 <code>FITTING_MODEL_HEIGHT_CM_VAL</code>·<code>FITTING_MODEL_WEIGHT_KG_VAL</code>·<code>FITTING_SIZE_CD</code></td><td>13, M-4 B, PC-148 A, 26 B</td></tr>
-<tr><td class="k">14</td><td>상품정보제공고시</td><td>원천 <code>PRD_STYLE_CONTENT</code> <code>ITEM_NOTICE_JSON</code>·제조자·수입자·<code>MANUFACTURING_COUNTRY_JSON</code>·<code>EARLIEST_STOCK_MANUFACTURED_YM</code> + 브랜드 고시 기본값. 화면에 보이는 최종 값은 <code>PRD_STYLE_DISPLAY_CONTENT_HIST</code>의 진행 중 고시 버전(<code>ITEM_NOTICE</code>, <code>DISPLAY_END_AT</code> NULL)과 같음</td><td>7 C, L13~L16, PC-195 A, PC-309 A</td></tr>
+<tr><td class="k">7</td><td>사이즈 옵션</td><td><code>PRD_SKU</code> <code>DISPLAY_YN</code> = Y인 행을 <code>SORT_SN</code> 순. 지금 화면은 사이즈 코드를 그대로 보임(신발은 S250). 사이즈 공통코드 <code>ATTR</code>의 고객 표시 표기는 아직 쓰지 않음. 판매 중지·재고 없음은 보이지만 누를 수 없고, 화면 읽기 프로그램에는 품절이면 "(sold out)"이라고 읽음. 숨김은 보이지 않음. 고른 사이즈의 남은 수량이 1~5개면 "Only 3 left"(정책값 <code>LOW_REMAINING_DISPLAY_QTY</code>). 구매 가능은 스타일 ∩ 컬러 ∩ SKU 판매 기간 + 판매 상태 + 재고 도메인 <code>INV_STOCK</code> <code>GENERAL_ORDERABLE_QTY</code></td><td>PC-139 A, PC-140 A, PC-151 A, 구현 IM-41 A·IM-415 A</td></tr>
+<tr><td class="k">8</td><td>재입고 알림 <span class="b3">3차</span></td><td>회원 도메인 <code>MBR_RESTOCK_NOTIFICATION_REQUEST</code> (회원 × SKU). 숨긴 SKU는 신청 불가. 지금 화면에는 없음</td><td>36 B, PC-140 A</td></tr>
+<tr><td class="k">9</td><td>예약 판매·출고 예정</td><td>컬러 <code>PREORDER_YN</code>, 예약 기간 <code>PREORDER_START_AT</code>·<code>PREORDER_END_AT</code>, 신규 예약 중지 <code>PREORDER_SUSPENDED_AT</code>(컬러·SKU 둘 다 확인). 출고 예정 <code>SHIPMENT_EXPECTED_START_DT</code>~<code>SHIPMENT_EXPECTED_END_DT</code>, SKU 값이 있으면 SKU 값. 예약 가능 수량은 재고 도메인 계산. <b>지금 화면:</b> 예약 판매 주문은 <span class="b2">2차</span>라 안내 문장만 보이고 담기 단추를 막음. 출고 예정일은 보이지 않음</td><td>28 B, PC-40 B, PC-130 A, PC-141 A, PC-142 A, PC-41 C</td></tr>
+<tr><td class="k">10</td><td>구매 한도</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>PER_ORDER_LIMIT_QTY</code>, <code>DAILY_LIMIT_QTY</code>, <code>PER_MEMBER_TOTAL_LIMIT_QTY</code>와 SKU <code>PER_ORDER_LIMIT_QTY</code>(작은 값). 구매 대상 <code>PURCHASE_TARGET_CD</code>가 회원·임직원·등급 이상 전용이면 해당자만 구매 버튼. <b>지금 화면:</b> 1회 한도(스타일·SKU 중 작은 값, 없으면 99)만 수량 단추와 "Maximum 2 per order"에 씀. 하루·누적 한도와 구매 대상은 상세 화면에서 알리지 않고 주문을 만들 때 서버가 막음</td><td>29, M-6 B, 30 B, PC-143 A, 구현 IM-415 A·IM-45 A</td></tr>
+<tr><td class="k">11</td><td>청약철회 제한·배송</td><td><code>PRD_STYLE_SALE_DETAIL</code> <code>CONSUMER_WITHDRAWAL_RESTRICTION_CD</code>·<code>CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN</code>, <code>DELIVERY_TYPE_CD</code>·<code>BUNDLE_DELIVERY_YN</code>. 주문 때 사유·문구를 주문에 복사. 배송비 조건 문구는 컬럼 없이 주문 정책값 <code>FREE_DELIVERY_THRESHOLD</code>·<code>BASE_DELIVERY_FEE</code>·<code>RETURN_DELIVERY_FEE</code>로 만들고, 단독·묶음 불가면 따로 붙는다고 더함. 배송비와 반품비는 "Shipping &amp; Returns"를 펼치면 보임</td><td>33 B, 34 B, PC-298 A, PC-330 A, 구현 IM-166 A</td></tr>
+<tr><td class="k">12</td><td>상세 설명</td><td><code>PRD_STYLE_CONTENT</code> <code>SUMMARY_DESC</code>, <code>DESIGNER_NOTE_CN</code>, <code>STYLING_TIP_CN</code>, 이미지형 상세는 미디어 유형 <code>DETAIL</code>. 리뷰 수는 판매 상세 <code>REVIEW_CNT</code> 캐시(리뷰는 <span class="b3">3차</span>라 지금 화면에 없음). 탭이 아니라 접었다 펴는 구역이고, 값이 없는 구역은 그리지 않음</td><td>12 C, 53 B, 구현 IM-412 A</td></tr>
+<tr><td class="k">13</td><td>실측·세탁·모델</td><td>스타일 <code>SIZE_MEASUREMENT_JSON</code>, SKU 예외 <code>SIZE_MEASUREMENT_OVERRIDE_JSON</code>이 있으면 그 부위만 덮음(설계. 지금 화면은 스타일 실측만 읽고 SKU 예외는 아직 반영하지 않음). <code>CARE_SYMBOL_JSON</code>. 모델 정보는 컬러 <code>FITTING_MODEL_HEIGHT_CM_VAL</code>·<code>FITTING_MODEL_WEIGHT_KG_VAL</code>·<code>FITTING_SIZE_CD</code></td><td>13, M-4 B, PC-148 A, 26 B, 구현 IM-412 A</td></tr>
+<tr><td class="k">14</td><td>상품정보제공고시</td><td>원천 <code>PRD_STYLE_CONTENT</code> <code>ITEM_NOTICE_JSON</code>·제조자·수입자·<code>MANUFACTURING_COUNTRY_JSON</code>·<code>EARLIEST_STOCK_MANUFACTURED_YM</code> + 브랜드 고시 기본값. 화면에 보이는 최종 값은 <code>PRD_STYLE_DISPLAY_CONTENT_HIST</code>의 진행 중 고시 버전(<code>ITEM_NOTICE</code>, <code>DISPLAY_END_AT</code> NULL)과 같음</td><td>7 C, L13~L16, PC-195 A, PC-309 A, 구현 IM-413 A</td></tr>
+<tr><td class="k">15</td><td>상품 이야기</td><td><code>PRD_STYLE_CONTENT</code> <code>STORY_JSON</code>의 구간 9개를 차례로 그림. 비어 있으면 그 구간은 자리만 보이거나 그리지 않음. 사진은 <code>PRD_STYLE_MEDIA</code> 번호로 가리키고, STYLE INFO의 함께 입은 상품은 지금 보이는 스타일만 링크</td><td>PC-357 A, 구현 IM-438 A~IM-441 A</td></tr>
+<tr><td class="k">16</td><td>You may also like</td><td>연관 상품 테이블은 아직 쓰지 않고, 상품 목록과 같은 조회로 같은 대분류·같은 <code>TARGET_GENDER_CD</code>의 신상품 9개를 읽어 지금 상품을 뺀 8개. 공용 상품이면 성별 조건 없음. 없으면 줄을 숨김</td><td>구현 IM-416 A</td></tr>
+<tr><td class="k">17</td><td>세트·낱개 링크</td><td><code>PRD_SET_COMPONENT</code> 중 다른 관리자가 확인한 행(<code>VERIFIED_AT</code> NOT NULL). 세트 화면은 구성품을 <code>COMPONENT_DISPLAY_SORT_SN</code> 순으로 보이고, <code>COMPONENT_PURCHASE_LINK_YN</code> = Y이고 낱개 상품이 보일 때만 "Shop this item". 낱개 화면은 <code>SET_PURCHASE_LINK_YN</code> = Y인 세트. 품절은 재고에서 읽음</td><td>PC-109 A, PC-157 A, 구현 IM-906 A</td></tr>
 </table>
-<div class="note"><b>이 화면은 읽기만 합니다.</b> 주문서로는 장바구니를 거쳐 갑니다(바로 구매 단추는 없음, 구현 IM-415). 장바구니는 1차 브라우저 장바구니(<code>CART</code>, OC-366 A), 도서산간은 1차에 주문 불가(1차-9 B), 안내 링크는 배송반품안내 쪽(CL-104 A). 주문 상품은 구매 당시 고시 버전 <code>STYLE_DISPLAY_CONTENT_HIST_ID</code>를 값으로 남기고(PC-196 A, 주문 OC-7 A), 진행 중 고시 버전이 없으면 주문을 받지 않습니다(PC-304 A, 주문 넘김).</div>
+<div class="note"><b>이 화면은 읽기만 합니다.</b> 데이터는 상세 API <code>GET /api/products/{품번}</code> 한 번으로 읽고, 보이지 않는 상품이면 404 쪽을 보입니다. 담기는 서버에 쓰지 않고 브라우저에만 적습니다. 주문서로는 장바구니를 거쳐 갑니다(바로 구매 단추는 없음, 구현 IM-415). 장바구니는 1차 브라우저 장바구니(<code>CART</code>, OC-366 A), 도서산간은 1차에 주문 불가(1차-9 B), 안내 링크는 배송반품안내 쪽(CL-104 A). 주문 상품은 구매 당시 고시 버전 <code>STYLE_DISPLAY_CONTENT_HIST_ID</code>를 값으로 남기고(PC-196 A, 주문 OC-7 A), 진행 중 고시 버전이 없으면 주문을 받지 않습니다(PC-304 A, 주문 넘김).</div>
 <div class="note"><b>언제 보이나:</b> 스타일·컬러 최초 공개 일시가 모두 채워져야 상품·컬러가 보입니다. 공개 시작 배치가 첫 표시 버전과 함께 게시 시각으로 씁니다. 예: 공개 예정 10:00, 배치 커밋 10:05면 10:05부터 보입니다(PC-304 A, PC-306 A, PC-308 A).</div>
+<div class="note"><b>사이즈 도우미:</b> "Find my size"는 AI 도우미를 켰을 때만 보이고, 누르면 지금 상품으로 도우미 서랍이 열립니다. 도우미는 실측을 읽어 알려 줄 뿐 사이즈를 대신 고르거나 담지 않습니다.</div>
+<div class="note"><b>검색과 공유:</b> 쪽 제목과 설명은 <code>META_TITLE_NM</code>·<code>META_DESC</code>, 비어 있으면 상품명과 요약입니다(구현 IM-858·IM-892 B). 대표 사진은 썸네일 → 제품 컷 → 첫 사진 순입니다. 검색 로봇이 읽는 구조화 데이터도 같은 상세 응답으로 만듭니다.</div>
 </div>
 </body></html>

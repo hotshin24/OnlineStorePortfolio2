@@ -452,7 +452,8 @@ public class PaymentService {
         d.cardCompanyCd = issuer != null ? issuer : "OTHER";
         d.cardAcquirerCd = c.acquirerCode() == null ? null : acquirer != null ? acquirer : "OTHER";
         d.pgCardCompanyRawVal = cut(c.issuerCode(), 20);
-        if (issuer == null && !"Y".equals(pr.manualCheckRequiredYn)) manual(pr, "PG_CODE_UNMAPPED", "카드사 코드 " + c.issuerCode());
+        boolean open = "Y".equals(pr.manualCheckRequiredYn) && pr.manualCheckResolvedAt == null;   // 아직 끝내지 않은 다른 예외는 덮지 않는다
+        if (issuer == null && !open) manual(pr, "PG_CODE_UNMAPPED", "카드사 코드 " + c.issuerCode());
         d.maskedCardNo = cut(c.number(), 30);
         d.cardTypeCd = switch (String.valueOf(c.cardType())) { case "신용" -> "CREDIT"; case "체크" -> "CHECK"; case "기프트" -> "GIFT"; default -> null; };
         d.cardOwnerTypeCd = switch (String.valueOf(c.ownerType())) { case "개인" -> "PERSONAL"; case "법인" -> "CORPORATE"; default -> "UNKNOWN"; };
@@ -574,6 +575,8 @@ public class PaymentService {
     static void manual(PaymentProcessingRow pr, String reasonCd, String text) {
         pr.manualCheckRequiredYn = "Y";
         pr.manualCheckReasonCd = reasonCd;
+        pr.manualCheckResolvedAt = null;   // 앞 예외를 끝낸 결제에 새 예외가 생기면 다시 연다 (앞 처리는 관리자 작업 로그)
+        pr.manualCheckOpened = true;
         pr.resultConfirmReasonCn = cut(text, 167);
     }
 

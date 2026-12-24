@@ -28,4 +28,7 @@ public class PaymentProcessingRow extends Audited {
     public long cashReceiptTargetAmt;
     public LocalDateTime authenticatedAt;
     public LocalDateTime manualCheckResolvedAt;
+
+    /** 이번 처리에서 예외를 새로 열었다: 저장할 때 앞 예외의 완료 일시·처리자를 비운다 (컬럼 아님) */
+    public boolean manualCheckOpened;
 }

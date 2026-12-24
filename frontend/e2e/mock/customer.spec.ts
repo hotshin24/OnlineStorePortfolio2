@@ -10,7 +10,7 @@ test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히�
   await page.goto(CUSTOMER);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const d = page.getByRole("dialog", { name: "Shopping assistant" });
-  await d.getByRole("button", { name: /A warm coat/ }).click();
+  await d.getByRole("button", { name: /A warm wool coat/ }).click();
   await expect(d.getByText("Checking products…")).toBeVisible();
   await expect(d.getByRole("article", { name: "AI answer" })).toContainText("₩199,000");
   expect(log.starts[0].body).toMatchObject({ agentCd: "PRODUCT_FINDER" });
@@ -43,6 +43,27 @@ test("로그인하지 않으면 접수하지 않고 로그인을 안내한다", 
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByText("Please sign in to use the assistant.")).toBeVisible();
   await expect(page.getByLabel("Your question")).toHaveCount(0);
+});
+
+test("로그인이 저절로 풀리면 탭에 남은 질문을 지워, 다음에 로그인한 회원의 이름으로 다시 나가지 않는다", async ({ page }) => {
+  await memberSession(page);
+  const log = await fakeAi(page, "members", [ok({ text: "Hi" })]);
+  let status = 503;
+  await page.route("**/api/members/token/refresh", (r) => json(r, {}, status));
+  await page.addInitScript(() => sessionStorage.getItem("seeded") ?? (sessionStorage.setItem("seeded", "1"), sessionStorage.setItem("ai.PRODUCT_FINDER.", JSON.stringify([{ key: "old-member-key", question: "My size is 88" }]))));
+  const left = () => page.evaluate(() => sessionStorage.getItem("ai.PRODUCT_FINDER."));
+  await page.goto(CUSTOMER);
+  await page.waitForTimeout(500);
+  expect(await left(), "서버 오류로는 지우지 않음").toContain("88");
+  status = 401;
+  await page.reload();
+  await expect.poll(left).toBeNull();
+  status = 200;
+  await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t2", identityReverificationRequired: false }));
+  await page.reload();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("button", { name: /A warm wool coat/ })).toBeVisible();
+  expect(log.starts).toEqual([]);
 });
 
 // 결제 결과를 못 받았을 때 (IM-1006 A, IM-1007 A): 승인 API는 한 번만, 그 뒤는 조회만

@@ -85,7 +85,7 @@ pages/orders/SupplyDeadlinePage.tsx   새
 
 pages/HomePage.tsx                                                                          (IM-793 A)
 ├ h1.title "안녕하세요, {이름}님" · p.text 담당 창고
-├ can(me, "ORD_ORDER") &amp;&amp; &lt;SupplyCard/&gt;   새 (오늘 요약 위)
+├ can(me, "ORD_ORDER") &amp;&amp; &lt;SupplyCard/&gt;   새 (오늘 요약 위. 관리자 29부터 홈 탭 오른쪽 칸의 "공급 기한" 상자)
 │   useQuery ["supplyDeadlines","summary"]  (탭과 같은 조회)
 │   section &gt; h2.groupTitle "공급 기한 ({baseDt} 기준)" &gt; ul.cards &gt; li &gt; Link /orders/supply-deadlines
 │      small "법정 공급 기한 (결제 완료 + 3영업일)"  "기한 지남 n · 오늘 n" | "없음"  small.sub "다음 영업일 재고 입고 대기 n"

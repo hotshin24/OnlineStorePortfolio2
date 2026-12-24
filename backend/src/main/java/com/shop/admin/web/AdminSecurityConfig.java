@@ -4,6 +4,7 @@ import com.shop.admin.AdminPolicy;
 import com.shop.admin.service.AdminSessionService;
 import com.shop.common.security.ProblemResponses;
 import com.shop.common.web.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -19,6 +20,7 @@ import org.springframework.security.web.authentication.session.NullAuthenticated
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 /**
@@ -56,7 +58,7 @@ public class AdminSecurityConfig {
                         .anyRequest().hasAuthority("ACTIVE"))
                 // 세션은 요청마다 쿠키로 인증하는 DB 세션이라, 기본 CSRF 인증 전략(인증될 때마다 토큰 쿠키를 지움)을 끈다.
                 // 켜 두면 로그인 뒤 첫 GET 응답이 CSRF 쿠키를 지워 화면의 다음 쓰기 요청이 403이 된다 (관리자 01 화면 확인에서 찾음, 구현 IM-538 A 반영 해석)
-                .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                .csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(new HeaderOnlyCsrf())
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
                         .ignoringRequestMatchers(PATH + "/auth/login"))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -65,6 +67,14 @@ public class AdminSecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint(ProblemResponses.unauthorized()).accessDeniedHandler(denied()))
                 .addFilterBefore(new AdminSessionFilter(sessions), CsrfFilter.class);
         return http.build();
+    }
+
+    /** CSRF 토큰은 머리글에서만 읽는다. 기본 처리기는 머리글이 없으면 본문의 칸을 찾느라 본문을 다 푼다 (STB-88). 화면은 머리글로만 보낸다 */
+    static final class HeaderOnlyCsrf extends CsrfTokenRequestAttributeHandler {
+        @Override
+        public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
+            return request.getHeader(csrfToken.getHeaderName());
+        }
     }
 
     /** 403의 이유를 code로 나눈다: CSRF, 2차 인증 전, 비밀번호 변경 필요 */

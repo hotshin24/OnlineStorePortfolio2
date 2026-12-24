@@ -42,6 +42,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
  ├ LineChart   figure.chart > figcaption + ul.legend(2개 이상) + div > svg[role=img]     (IM-945 C, 새 공용)
  │   y눈금 1·2·5 단위(tick: shortWon 만·억) · polyline 2px · circle 8px(10일 이하 늘, 넘으면 올린 날만)
  │   rect.hit[tabIndex=0, aria-label="날짜: 계열 값, …"] → line.cross + div.tip[aria-live] 그날 값 전부
+ │   2026-12-24부터 키보드는 그래프 하나(svg tabIndex=0)에서 ←/→로 날을 옮김 (칸마다 멈추지 않게, 관제 화면과 함께)
+ │   값이 없는 칸(null)은 0으로 그리지 않고 선을 끊음. 모두 비면 그리지 않음
  ├ DonutChart  figure > div.donut > svg(path.slice × 5 + 기타, 가운데 합계 centerFormat) + table.parts   (IM-946, 새 공용)
  │   조각 큰 순 5개 + 기타(회색) · 0 이하 뺌 · 마우스·초점 조각 강조 · 표: 이름 · 값 · %
  ├ HBarChart   figure > ul.hbars > li: span.hName · span.hTrack(span.hBar + span.hValue)   (IM-946, 새 공용)
@@ -97,4 +99,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="shot"><img src="img/admin_30_members.png" style="width:78mm">회원 통계</div>
 </div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤.</li>
+</ul>
 </body></html>

@@ -167,11 +167,11 @@ _('GET /api/admin/shipments/{shipmentRequestId}', '출고 요청 상세: 요청 
 _('POST /api/admin/shipments/{shipmentRequestId}/unmask', '출고 수령인 가린 값 보기')
 # 역할
 _('GET /api/admin/admin-roles', '관리자 역할 목록')
-_('GET /api/admin/admin-roles/{roleId}', '역할 상세: 권한·보유 관리자')
+_('GET /api/admin/admin-roles/{adminRoleId}', '역할 상세: 권한·보유 관리자')
 _('GET /api/admin/admin-permissions', '권한(메뉴 × 동작) 전체 목록')
 _('POST /api/admin/admin-roles', '역할 만들기 (코드 재사용 금지)')
-_('POST /api/admin/admin-roles/{roleId}/stop', '역할 사용 중지 (회수되지 않은 보유자가 있으면 409)')
-_('PUT /api/admin/admin-roles/{roleId}/permissions', '역할별 권한 표 저장 (차이만 추가·삭제, 자기 역할 불가)')
+_('POST /api/admin/admin-roles/{adminRoleId}/stop', '역할 사용 중지 (회수되지 않은 보유자가 있으면 409)')
+_('PUT /api/admin/admin-roles/{adminRoleId}/permissions', '역할별 권한 표 저장 (차이만 추가·삭제, 자기 역할 불가)')
 _('GET /api/admin/permission-review', '접근 권한 정기 점검 대상 목록')
 # 세트·재고
 _('POST /api/admin/stocks/set-breakdowns', '세트 풀기 (세트 → 구성품, 머리글 Idempotency-Key)')
@@ -324,3 +324,45 @@ _('GET /api/admin/dashboards/members/recent', '최근 가입 회원')
 _('GET /api/admin/home/todo', '홈 오늘의 할 일 건수 (권한 있는 칸만)')
 _('GET /api/admin/home/order-flow', '홈 주문 처리 현황 (최근 1~31일)')
 _('GET /api/admin/home/failed-sends', '홈 최근 7일 알림 발송 실패')
+# 2026-12-24 AI 도우미, AI 사용량, 가상 고객 시험, 관제센터 (컨트롤러와 서비스 코드에서 확인)
+_('GET /api/members/ai/agents', '지금 쓸 수 있는 고객 도우미 목록 (코드, 이름, 예시 질문). AI가 꺼져 있거나 사용 중인 설정 버전이 없으면 빈 목록')
+_('POST /api/members/ai/runs', '고객 도우미에게 질문 접수: 바로 202로 돌아오고 답은 실행 번호로 조회. 요청 키가 없으면 400, 같은 요청 키면 200. 질문 1,000자까지, 카드·전화·계좌 번호가 들어 있으면 저장하기 전에 거절. 하루 횟수나 금액 한도를 넘으면 429')
+_('GET /api/members/ai/runs/{runNo}', '실행의 상태와 답 (본인 것만. 없거나 남의 것이면 404)')
+_('POST /api/members/ai/runs/{runNo}/cancel', '실행 취소: 취소하면 202, 이미 끝났으면 200')
+_('POST /api/members/ai/product-search', '상품 찾기의 더 보기, 정렬, 조건 바꾸기. 모델을 부르지 않고 저장하지 않음. 회원마다 1분에 60번까지 (AI-108 B)')
+_('GET /api/admin/ai/agents', '내가 쓸 수 있는 관리자 도우미 목록 (권한이 있는 것만). AI가 꺼져 있거나 사용 중인 설정 버전이 없으면 빈 목록')
+_('POST /api/admin/ai/runs', '관리자 도우미에게 질문 접수: 새로 받으면 202, 같은 요청 키면 200, 요청 키가 없으면 400. 화면 코드와 대상 번호를 함께 보낼 수 있음. 자료는 읽기만 하고, 도구를 부를 때마다 권한을 다시 확인. 하루 횟수나 금액 한도를 넘으면 429')
+_('GET /api/admin/ai/runs/{runNo}', '실행의 상태와 답 (본인 것만. 없거나 남의 것이면 404)')
+_('POST /api/admin/ai/runs/{runNo}/cancel', '실행 취소: 취소하면 202, 이미 끝났으면 200')
+_('POST /api/admin/ai/runs/{runNo}/customers', '[시험 환경 전용] 가상 고객 한 명 시작 (201). 사람 수나 예산이 모자라면 429이고 기록을 만들지 않음')
+_('POST /api/admin/ai/runs/{runNo}/steps', '[시험 환경 전용] 가상 고객의 다음 행동 요청: 새 단계면 202, 같은 단계를 다시 보내면 200')
+_('GET /api/admin/ai/agent-versions', 'AI 설정 버전 목록 (모델, 상태, 실행 한 번의 비용 한도, 사용 기간)')
+_('POST /api/admin/ai/agent-versions/{id}/start', 'AI 설정 버전을 쓰기 시작하고 앞 버전을 끝냄. 배포된 코드와 내용이 다른 버전이면 503. 작업 로그 1행')
+_('GET /api/admin/ai/usage', 'AI 사용량: 오늘의 금액 한도와 남은 금액, 기간의 실행 수, 토큰, 비용(실제·추정·예약), 모델별, 도우미별, 실패 까닭. 기본 최근 7일, 최대 92일')
+_('GET /api/admin/ai/usage/runs', 'AI 실행 목록: 도우미와 상태로 거름, 한 쪽 100건까지. 질문과 답, 이용자는 나오지 않음')
+_('GET /api/admin/ai/test-runs', '가상 고객 시험 차례 목록 (읽기만)')
+_('GET /api/admin/ai/test-runs/{runNo}', '가상 고객 시험 한 차례: 고객마다 상태, 판정, 쓴 양')
+_('GET /api/admin/ai/test-runs/{runNo}/customers/{customerNo}/steps', '가상 고객 한 명의 행동 이력')
+_('GET /api/admin/ops/system', '관제: 이 서버의 지금 값과 최근 흐름 (요청 처리, 오류, 메모리, DB 연결, 느린 API). points는 5초 간격의 칸 수, 0이면 흐름 없이 지금 값만. 서버가 여럿이면 답한 서버의 값')
+_('GET /api/admin/ops/ai', '관제: 도는 AI 실행, 방금 끝난 실행, 오늘 합계, AI가 켜져 있는지')
+_('GET /api/admin/ops/ai/runs/{runNo}', '관제: AI 실행 한 건의 모델·도구 호출 순서와 하위 실행. 질문과 답은 나오지 않음')
+_('GET /api/admin/ops/integrity', '관제: 도메인별 검증 상태 (결함, 미검증, 정상 예외, 정상). 마지막 결과를 읽기만 하고 검증을 다시 돌리지 않음')
+_('GET /api/admin/ops/test-results', '관제: 미리 잰 부하·장애 시험 결과. 지금 값이 아님')
+
+# 권한이 @AdminPermission에 없거나 서비스·컨트롤러가 더 확인하는 API. 키: '메서드 경로' (AUTH는 권한 칸을 바꾸고, AUTH_MORE는 뒤에 붙인다)
+AUTH = {
+    'GET /api/admin/ai/agents': '관리자 세션. 권한 있는 도우미만 나옴',
+    'POST /api/admin/ai/runs': '관리자 세션 + 그 도우미의 메뉴 조회 권한 가운데 하나 (상품 등록 도우미는 상품 변경 권한)',
+    'GET /api/admin/ai/runs/{runNo}': '관리자 세션, 본인 실행 + 그 도우미의 권한',
+    'POST /api/admin/ai/runs/{runNo}/cancel': '관리자 세션, 본인 실행 + 그 도우미의 권한',
+    'GET /api/admin/ai/agent-versions': '최고 관리자만',
+    'POST /api/admin/ai/agent-versions/{id}/start': '최고 관리자만',
+}
+AUTH_MORE = {k: ' + 최고 관리자만' for k in ('GET /api/admin/ops/system', 'GET /api/admin/ops/ai', 'GET /api/admin/ops/ai/runs/{runNo}', 'GET /api/admin/ops/integrity', 'GET /api/admin/ops/test-results')}
+
+# 시험 환경에서만 되는 API (주황 줄)
+TEST_ONLY = {'POST /api/admin/ai/runs/{runNo}/customers', 'POST /api/admin/ai/runs/{runNo}/steps'}
+
+AI_SWITCH = ('켜고 끄기: SHOP_AI_MODEL_MODE가 OFF(기본)면 도우미 목록이 비고 질문 접수는 503. FAKE는 정해 둔 답을 주는 가짜 모델이고 운영 프로필에서는 앱이 뜨지 않음. '
+             'ANTHROPIC은 SHOP_AI_PAID_ENABLED=true와 SHOP_AI_ANTHROPIC_API_KEY가 함께 있어야 앱이 뜸. 업체 지출 한도로 막힌 접수는 SHOP_AI_SPEND_LIMIT_CLEARED_AT에 지금 시각을 넣어 품.')
+AI_RECORD = '접속 기록: 남기지 않음(고객 이름·연락처·주소를 도구가 주지 않음). 실행, 모델 호출, 도구 호출은 AI 기록 테이블에 남고, 질문과 답은 암호화해 정책값 CONTENT_RETENTION_PERIOD(기본 30일) 뒤 지움.'

@@ -55,7 +55,7 @@ def esc(s): return html.escape(s, quote=True)
 
 def mmd_summary():
     L = ['---', 'title: 공급·정산 묶음 · 창고 (SCM_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터, 2차 사은품·4차 운영자재 품목 마스터, 4차 창고 본 설계 WC-129~WC-194, 이름 후보). 본 설계 테이블에서 선을 뺀 FK: {SKIP_TXT}. 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/wms/erd_wms.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터, 2차 사은품·4차 운영자재 품목 마스터, 4차 창고 본 설계 WC-129~WC-194, 1차 2개는 이름 확정, 나머지는 후보). 본 설계 테이블에서 선을 뺀 FK: {SKIP_TXT}. 다른 도메인 상자는 WMS를 가리키는 재고·배송 테이블과 관리자·외부 업체 테이블이다. 재고·배송·주문·프로모션이 사은품·운영자재 마스터를 가리키는 FK는 예정이라 그리지 않았다 (WC-125 A).',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼',
          'erDiagram']
     for g, ns in GROUPS:
@@ -152,7 +152,7 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="wtitle" value="{esc("공급·정산 묶음 · 창고 (SCM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-80" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터 WC-1~WC-12, 2차 사은품·4차 운영자재 품목 마스터 WC-101~WC-128, 4차 본 설계 WC-129~WC-194, 이름 후보) · 본 설계 테이블에서 선을 뺀 FK: {SKIP_TXT} (선을 줄임, 재고 원장은 작업 헤더 값 참조라 그리지 않음) · 회색 점선 상자 = 다른 도메인(창고 테이블을 가리키는 재고·배송 테이블, 관리자, 외부 업체) · 사은품·운영자재 마스터를 가리키는 재고 현재고·배송 요청 상품 FK(재고 IC-525 A, 배송 DC-204 A)를 그림, 주문·프로모션 FK는 그 도메인 쪽 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → wms/erd_wms.py ({TODAY}) · 창고 테이블 {len(BY)}개(1차 창고·로케이션 마스터 WC-1~WC-12, 2차 사은품·4차 운영자재 품목 마스터 WC-101~WC-128, 4차 본 설계 WC-129~WC-194, 1차 2개는 이름 확정, 나머지는 후보) · 본 설계 테이블에서 선을 뺀 FK: {SKIP_TXT} (선을 줄임, 재고 원장은 작업 헤더 값 참조라 그리지 않음) · 회색 점선 상자 = 다른 도메인(창고 테이블을 가리키는 재고·배송 테이블, 관리자, 외부 업체) · 사은품·운영자재 마스터를 가리키는 재고 현재고·배송 요청 상품 FK(재고 IC-525 A, 배송 DC-204 A)를 그림, 주문·프로모션 FK는 그 도메인 쪽 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="wnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-40" width="1800" height="40" as="geometry"/></mxCell>')
     vid = {}

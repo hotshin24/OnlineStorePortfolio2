@@ -68,7 +68,7 @@ public class StockTransferService {
 
     public record ArrivalResult(TransferView transfer, long ledgerId, List<Converted> converted, List<Short> shortages, boolean replayed) {}
 
-    public record CloseResult(TransferView transfer, List<Short> shortages) {}
+    public record CloseResult(TransferView transfer, List<Converted> converted, List<Short> shortages) {}
 
     public record CorrectionResult(TransferView transfer, long reversalLedgerId, Long repostLedgerId, int normalDelta, int defectiveDelta) {}
 
@@ -246,37 +246,15 @@ public class StockTransferService {
         stocks.insertLedger(in);
         mapper.transferInStock(p.stockId, good, defective, now, new IdRow(p.stockId));
 
-        // 실물 전환 (IM-286 A): 이 이동의 남은 양품(검수 양품 − 전환한 수량)과 도착 행 판매 가능 수량 중 작은 값까지, 확보를 통째로
+        // 검수 결과를 주문에 나눈다 (IC-471 A, IM-286 A): 양품과 더 올 수량을 넘는 만큼만 뒤에서부터 풀고, 남은 확보를 실물로 바꾼다
         List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
                 .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
-        List<TransferCommitment> order = prioritized(waiting);
-        int avail = Math.min(p.inspectedNormalQty + good - mapper.sumConverted(id), mapper.sellableQty(p.stockId));
-        List<Converted> converted = new ArrayList<>();
-        List<TransferCommitment> rest = new ArrayList<>();
-        int conv = 0;
-        for (TransferCommitment c : order) {
-            if (c.remainingCommittedQty > avail) { rest.add(c); continue; }
-            TransferEventRow e = event(c.stockCommitmentId, "TO_ON_HAND", "WMS_INSPECT:" + id + ":" + in.stockLedgerId, "WAITING_INBOUND", "ALLOCATED",
-                    c.remainingCommittedQty, c.remainingCommittedQty, c.remainingCommittedQty);
-            e.fromInboundPlanId = id;
-            e.beforeRemainingInspectedNormalQty = avail;
-            mapper.insertEvent(e);
-            TransferCommitmentChange x = new TransferCommitmentChange();
-            x.stockCommitmentId = c.stockCommitmentId;
-            x.inboundPlanId = id;
-            x.qty = c.remainingCommittedQty;
-            x.now = now;
-            if (mapper.toOnHand(x) == 0) throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
-            if (stocks.allocateDirect(new StockChange(p.stockId, 0, c.remainingCommittedQty, null, now)) == 0)
-                throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 판매 가능 수량이 모자랍니다.");
-            avail -= c.remainingCommittedQty;
-            conv += c.remainingCommittedQty;
-            converted.add(new Converted(c.orderItemId, c.stockCommitmentId, c.remainingCommittedQty));
-        }
-        // 더 올 수량(출발 − 분실 − 검수 누계)보다 남은 확보가 많으면 기한이 늦은 확보부터 넘는 만큼 해제 (IC-471 A, IC-473 A)
+        int avail = Math.max(Math.min(p.inspectedNormalQty + good - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
         int capacity = p.transferShippedQty - lost - (p.inspectedNormalQty + p.inspectedDefectiveQty + good + defective);
-        int excess = p.committedQty - conv - capacity;
-        List<Short> shortages = shortages(id, rest, excess, avail, String.valueOf(in.stockLedgerId), now);
+        List<Share> shares = share(prioritized(waiting), avail, capacity);
+        List<Short> shortages = releaseShort(id, shares, String.valueOf(in.stockLedgerId), now);
+        List<Converted> converted = convert(p, shares, String.valueOf(in.stockLedgerId), now);
+        int conv = converted.stream().mapToInt(Converted::qty).sum();
         int released = shortages.stream().mapToInt(Short::qty).sum();
         if (mapper.updatePlanArrival(id, good, defective, -conv - released, now, new IdRow(id)) == 0)
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
@@ -298,6 +276,8 @@ public class StockTransferService {
         String n = note == null ? "" : note.strip();
         if (n.isEmpty() || n.length() > 334) throw invalid("정정 사유는 1~334자입니다.");
         if (good < 0 || defective < 0 || good + defective > 100_000) throw invalid("양품·불량 수는 0 이상입니다.");
+        found(id);
+        outcome.lock(orderItemIds(mapper.findWaiting(id)));   // 기다리는 주문 먼저: 고객 취소(주문 → 현재고 → 입고 예정)와 엇갈리지 않게 (STB-50, 도착 처리와 같은 순서)
         TransferPlanRow p = locked(id);
         if (p.qtySettledAt != null)
             throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "수량 정리를 마친 이동은 도착 수량을 고치지 않습니다. 차이는 실사 조정으로 맞춥니다.");
@@ -353,7 +333,7 @@ public class StockTransferService {
     // ---------------------------------------------------------------- 접수 종료
 
     /**
-     * 접수 종료 (IM-287 A ①): 남은 확보를 검수 양품 부족으로 풀고(IC-471 A) 상태·종료 사유(IC-435 A, IC-477 A)를 정한다. 출발 전이면 등록 취소(입고 계획 철회).
+     * 접수 종료 (IM-287 A ①): 남은 양품만큼 주문에 넘기고 나머지 확보를 검수 양품 부족으로 풀고(IC-471 A) 상태·종료 사유(IC-435 A, IC-477 A)를 정한다. 출발 전이면 등록 취소(입고 계획 철회).
      * 입고 = 출발이면 수량 정리까지 한 번에(취소 = 예정 − 출발, 분실 0). 아니면 분실 정리를 기다린다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -367,15 +347,17 @@ public class StockTransferService {
         LocalDateTime now = now();
         List<TransferCommitment> waiting = waiting0.isEmpty() ? List.of() : mapper.lockCommitments(ids(waiting0)).stream()
                 .filter(c -> "WAITING_INBOUND".equals(c.stockCommitmentStatusCd) && Objects.equals(c.inboundPlanId, id)).toList();
-        int left = Math.max(p.inspectedNormalQty - mapper.sumConverted(id), 0);
-        List<TransferCommitment> rest = prioritized(waiting);
-        int total = rest.stream().mapToInt(c -> c.remainingCommittedQty).sum();
-        List<Short> shortages = shortages(id, rest, total, left, "CLOSE", now);
+        // 남은 양품이 있으면 그만큼은 주문에 넘기고 나머지만 푼다 (IC-471 A). 더 올 수량은 0
+        stocks.lockStocks(List.of(p.stockId));
+        int left = Math.max(Math.min(p.inspectedNormalQty - mapper.sumConverted(id), mapper.sellableQty(p.stockId)), 0);
+        List<Share> shares = share(prioritized(waiting), left, 0);
+        List<Short> shortages = releaseShort(id, shares, "CLOSE", now);
+        List<Converted> converted = convert(p, shares, "CLOSE", now);
         boolean received = p.receivedQty > 0;
         p.inboundPlanStatusCd = received ? "COMPLETED" : "CANCELED";
         p.inboundPlanCloseReasonCd = !received ? "PLAN_REVOKED" : p.receivedQty == p.transferShippedQty ? "FULL_RECEIPT" : "TRANSFER_SHORTAGE";
         p.closedAt = now;
-        p.committedDelta = -shortages.stream().mapToInt(Short::qty).sum();
+        p.committedDelta = -shortages.stream().mapToInt(Short::qty).sum() - converted.stream().mapToInt(Converted::qty).sum();
         if (p.receivedQty == p.transferShippedQty) {   // 출발 전 취소 포함: 분실 없음
             p.unreceivedCanceledQty = p.plannedQty - p.transferShippedQty;
             p.rolledOverQty = 0;
@@ -383,7 +365,8 @@ public class StockTransferService {
             p.qtySettledAt = now;
         }
         if (mapper.updatePlanClose(p) == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "이동이 다른 처리에서 바뀌었습니다.");
-        return new CloseResult(view(mapper.findPlan(id)), shortages);
+        outcome.stockSecured(converted.stream().map(Converted::orderItemId).toList(), now);
+        return new CloseResult(view(mapper.findPlan(id)), converted, shortages);
     }
 
     // ---------------------------------------------------------------- 분실 정리
@@ -465,15 +448,79 @@ public class StockTransferService {
 
     // ---------------------------------------------------------------- 도우미
 
+    /** 검수 결과를 확보 하나에 나눈 몫: 공급 곤란으로 풀 수량, 실물로 바꿀 수량, 그 확보 차례에 남아 있던 양품 */
+    static final class Share {
+        final TransferCommitment commitment;
+        int release, convert, normalLeft;
+
+        Share(TransferCommitment commitment) {
+            this.commitment = commitment;
+        }
+
+        int waiting() {
+            return commitment.remainingCommittedQty - release - convert;
+        }
+    }
+
     /**
-     * 검수 양품 부족 해제 (IC-471 A, IC-476 A): rest(우선순위 순)의 뒤에서부터 excess만큼 공급 곤란으로 풀고, 배송·주문·결제 결품을 부른다.
+     * 검수 결과 나누기 (IC-471 A, IC-473 A). 줄은 출고 기한이 이른 순이고, 확보 하나는 나눠 바꿀 수 없다(대상마다 진행 중 확보 1행, 실물 전환은 남은 수량 전체).
+     * ① 기다리는 수량이 양품 + 더 올 수량을 넘으면 넘는 만큼 뒤에서부터 푼다. ② 앞에서부터 양품에 통째로 들어가는 확보를 바꾼다.
+     * ③ 양품이 남았는데 어느 확보에도 모자라 기다리는 수량이 더 올 수량을 넘으면(CK_INV_INBOUND_PLAN_TRANSFER_COMMITTED가 막음) 푸는 수량이 적은 쪽을 고른다:
+     *    한 확보를 남은 양품에 맞춰 줄여 바꾸거나, 넘는 만큼만 풀고 계속 기다리거나. 같으면 바로 보낼 수 있는 앞쪽.
+     *
+     * @param normal   아직 주문에 넘기지 않은 검수 양품
+     * @param capacity 더 올 수량 (접수 종료면 0)
+     */
+    static List<Share> share(List<TransferCommitment> order, int normal, int capacity) {
+        List<Share> out = order.stream().map(Share::new).toList();
+        releaseBack(out, waiting(out) - normal - capacity);
+        int left = normal;
+        for (Share x : out) {
+            if (x.waiting() > left) continue;
+            left -= x.waiting();
+            x.convert = x.waiting();
+        }
+        int over = waiting(out) - capacity;
+        if (over > 0) {
+            Share small = null;
+            for (Share x : out) if (x.waiting() > 0 && (small == null || x.waiting() <= small.waiting())) small = x;
+            int cut = small.waiting() - left;
+            if (cut <= over) {
+                small.release += cut;
+                small.convert = left;
+            } else releaseBack(out, over);
+        }
+        int n = normal;
+        for (Share x : out) {
+            x.normalLeft = n;
+            n -= x.convert;
+        }
+        return out;
+    }
+
+    private static int waiting(List<Share> shares) {
+        return shares.stream().mapToInt(Share::waiting).sum();
+    }
+
+    private static void releaseBack(List<Share> shares, int qty) {
+        for (int i = shares.size() - 1; i >= 0 && qty > 0; i--) {
+            int q = Math.min(shares.get(i).waiting(), qty);
+            shares.get(i).release += q;
+            qty -= q;
+        }
+    }
+
+    /**
+     * 검수 양품 부족 해제 (IC-471 A): 공급 곤란으로 일부 또는 전부 풀고 배송 결품·주문 취소·환불 요청을 함께 남긴다 (IM-288 A).
      * 키 INSPECT_SHORT:{입고 예정 ID}: (IC-481 A). 같은 확보가 이 이동에서 이미 한 번 풀렸으면 키 끝에 suffix(도착 원장 ID, 접수 종료면 CLOSE)를 붙인다 (해제 이력 UK, 반영 해석)
      */
-    private List<Short> shortages(long planId, List<TransferCommitment> rest, int excess, int normalLeft, String suffix, LocalDateTime now) {
+    private List<Short> releaseShort(long planId, List<Share> shares, String suffix, LocalDateTime now) {
         List<Short> out = new ArrayList<>();
-        for (int i = rest.size() - 1; i >= 0 && excess > 0; i--) {
-            TransferCommitment c = rest.get(i);
-            int q = Math.min(c.remainingCommittedQty, excess);
+        for (int i = shares.size() - 1; i >= 0; i--) {
+            Share share = shares.get(i);
+            TransferCommitment c = share.commitment;
+            int q = share.release;
+            if (q == 0) continue;
             String base = "INSPECT_SHORT:" + planId + ":";
             String key = mapper.existsEvent(c.stockCommitmentId, base) ? base + suffix : base;
             int after = c.remainingCommittedQty - q;
@@ -486,11 +533,34 @@ public class StockTransferService {
             TransferEventRow e = event(c.stockCommitmentId, "RELEASE", key, "WAITING_INBOUND", after == 0 ? "CLOSED" : "WAITING_INBOUND", q, c.remainingCommittedQty, after);
             e.releaseReasonCd = "SUPPLY_UNAVAILABLE";
             e.fromInboundPlanId = planId;
-            e.beforeRemainingInspectedNormalQty = Math.max(normalLeft, 0);
+            e.beforeRemainingInspectedNormalQty = share.normalLeft;
             mapper.insertEvent(e);
             outcome.inspectionShortage(c.orderItemId, q, key, now);
             out.add(new Short(c.orderItemId, c.stockCommitmentId, q, key));
-            excess -= q;
+        }
+        return out;
+    }
+
+    /** 실물 전환 (IM-286 A): 입고 대기 → 할당, 도착 행 할당 +n. 키 WMS_INSPECT:{입고 예정 ID}:{도착 원장 ID 또는 CLOSE} */
+    private List<Converted> convert(TransferPlanRow p, List<Share> shares, String suffix, LocalDateTime now) {
+        List<Converted> out = new ArrayList<>();
+        for (Share share : shares) {
+            int q = share.convert;
+            if (q == 0) continue;
+            TransferCommitment c = share.commitment;
+            TransferEventRow e = event(c.stockCommitmentId, "TO_ON_HAND", "WMS_INSPECT:" + p.inboundPlanId + ":" + suffix, "WAITING_INBOUND", "ALLOCATED", q, q, q);
+            e.fromInboundPlanId = p.inboundPlanId;
+            e.beforeRemainingInspectedNormalQty = share.normalLeft;
+            mapper.insertEvent(e);
+            TransferCommitmentChange x = new TransferCommitmentChange();
+            x.stockCommitmentId = c.stockCommitmentId;
+            x.inboundPlanId = p.inboundPlanId;
+            x.qty = q;
+            x.now = now;
+            if (mapper.toOnHand(x) == 0) throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "확보 " + c.stockCommitmentId + "이 다른 처리에서 바뀌었습니다.");
+            if (stocks.allocateDirect(new StockChange(p.stockId, 0, q, null, now)) == 0)
+                throw new BusinessException(ErrorCode.STOCK_NOT_ENOUGH, "도착 창고 판매 가능 수량이 모자랍니다.");
+            out.add(new Converted(c.orderItemId, c.stockCommitmentId, q));
         }
         return out;
     }

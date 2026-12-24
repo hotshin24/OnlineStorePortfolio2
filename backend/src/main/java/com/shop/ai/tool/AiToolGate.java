@@ -40,7 +40,7 @@ public class AiToolGate {
     }
 
     /**
-     * denial이 null이면 성공. args는 검사를 통과한 값만이고 글 인자는 뺐다(freeTextChars = 그 글자 수, 없으면 null). warehouses·brands는 적용한 담당 범위, asOf는 조회를 시작한 시각.
+     * denial이 null이면 성공. args는 기록할 것이다: 검사를 통과한 값에서 남기지 않는 인자(AiTool.Param.kept)를 뺐다(freeTextChars = 그 글자 수, 없으면 null). warehouses·brands는 적용한 담당 범위, asOf는 조회를 시작한 시각.
      * conditions는 실제로 적용한 조건. rows, summary, conditions는 모델에만 가고 기록하지 않는다.
      * state는 조회 뒤의 대화 상태로, 모델에도 기록에도 가지 않는다.
      * menus는 서비스가 권한을 직접 보는 도구에서 그때 조회 권한이 있던 메뉴(AiTool.ownMenus), 그 밖에는 null
@@ -113,11 +113,14 @@ public class AiToolGate {
                 AiTool.Rows r = tool.query().run(new AiTool.Call(subject, args, w, b, talk));
                 boolean cut = r.rows().size() > tool.maxRows();
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
-                Map<String, Object> kept = new LinkedHashMap<>(args);
+                Map<String, Object> kept = new LinkedHashMap<>(args), told = new LinkedHashMap<>(args);
                 Integer chars = null;
-                kept.keySet().removeAll(tool.params().stream().filter(p -> p.type() == AiTool.Type.DECIMAL).map(AiTool.Param::name).toList());   // 소수 인자는 회원이 말한 옷 치수뿐이다: 기록하지 않는다 (AI-80 조건 6)
-                for (AiTool.Param p : tool.params()) if (p.type() == AiTool.Type.TEXT && kept.remove(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
-                Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? kept : r.conditions());
+                for (AiTool.Param p : tool.params()) {
+                    if (!p.kept()) kept.remove(p.name());   // 회원이 말한 치수, 글, 성별, 사이즈, 예산은 기록하지 않는다 (AI-80 조건 6, AI-126)
+                    if (p.type() == AiTool.Type.DECIMAL || p.type() == AiTool.Type.TEXT) told.remove(p.name());
+                    if (p.type() == AiTool.Type.TEXT && args.get(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
+                }
+                Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? told : r.conditions());
                 if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
                 return new Outcome(name, null, kept, chars, w, b, asOf, rows, pick(r.summary(), tool.fields()), conditions, r.totalCnt(), cut || r.totalCnt() > rows.size(), r.state(), menus);
             });

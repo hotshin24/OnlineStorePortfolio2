@@ -49,8 +49,11 @@ ul.note { padding-left: 14px; margin: 2px 0; }
    ├─ h1  strong "My Profile"  span "Account Information"
    ├─ div.actions  a.btnDarkFull "Edit information"  "Change password"(→ #password)
    ├─ dl  Name · Email(가림) · Mobile(가림) · Nickname · Member Number · Level
+   ├─ SignInMethods  section#sign-in-methods "Sign-in methods"   (고객 15, 유예 중이면 없음)
+   │     ul  Email · Kakao · Naver · Google · Apple × "Connected · 날짜 · last sign-in 날짜" | "Not connected"
+   │     Connect | Disconnect(→ ConfirmDialog). 마지막 하나는 끊을 수 없음, 비밀번호가 없으면 "Set a password"
+   ├─ CommunicationPreferences  section#preferences   (고객 11, 유예 중이면 없음)
    └─ a.textLink "Delete account" → /account/delete
-   (Communication Preferences 구역은 다음 작업, IM-514 A)
 
 ② /account/edit  EditInformation   시안 .editInformation  (IM-513 A)
    ├─ a.back "Back"   h1 "My Profile" / "Edit Information"
@@ -79,14 +82,18 @@ ul.note { padding-left: 14px; margin: 2px 0; }
    │        2. Shipping method  waybills[] 송장번호 링크·도착 예정일 (IM-511 A)
    │        3. Payment  ·  Subtotal · Member discount · Shipping · Total
    ├─ section Refunds (금액·상태·요청/완료일, IM-95 A)
+   ├─ OrderReturns  신청한 반품의 상태와 도착 전 철회 (고객 18)
    ├─ details "Return restrictions" (청약철회 제한 고지)
    └─ div.bottomButtons  Pay now · Track order(운송장 1개) ·
         Cancel order(cancelable, IM-512 A) · Request a return → …/return (고객 18)
+        반품 단추는 신청할 상품이 남았거나, 배송이 끝났는데 아직 신청이 없을 때만
 
 ⑤ /account/delete  DeleteAccount   (질문 6 B, IM-515 B)
    ├─ a.back   h1 "My Profile" / "Delete Account"
    ├─ ul 안내 4줄  ├─ ListboxSelect 사유(선택, 14개)  [+ textarea Other]
    ├─ Field Password (C-298 A)  ├─ Form.check 확인
+   │     소셜로만 로그인하는 회원은 비밀번호 대신 button "Confirm with {제공자}"
+   │     확인한 뒤 5분 안에 삭제할 수 있음 (고객 15)
    └─ button "Delete account" → POST /me/withdrawal → 예정일·거래 수 안내</pre>
 </div>
 <div class="side">
@@ -111,7 +118,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>IM-511 A</td><td>주문 상세에 창고를 떠난 운송장, 택배사 이름·조회 주소는 설정값(데모 상수)</td></tr>
 <tr><td>IM-512 A</td><td>취소 서비스와 같은 판정 <code>cancelable</code>, 참일 때만 버튼</td></tr>
 <tr><td>IM-513 A</td><td>수정 쪽에 폼 4개, 성별 칸 없음. 가짜 본인인증은 데모 회원 CI(<code>DEMO-CI-{회원 ID}</code>)로 맞춤</td></tr>
-<tr><td>IM-514 A</td><td>수신 동의 구역은 다음 작업 (동의 변경 API와 처리 결과 통지 NT-36 A)</td></tr>
+<tr><td>IM-514 A</td><td>수신 동의 구역은 이때 다음 작업으로 미룸 (동의 변경 API와 처리 결과 통지 NT-36 A). 2026-12-16 고객 11에서 만들어 My Profile에 넣음</td></tr>
 <tr><td>IM-515 B</td><td>탈퇴는 따로 쪽 <code>/account/delete</code></td></tr>
 <tr><td>IM-516 A</td><td>목록·상세에 Pay now, 결제 창을 <code>components/payment/</code>로 옮겨 함께 씀</td></tr>
 </table>
@@ -137,7 +144,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 </div>
 <div class="pg"></div>
 <div class="shots">
-<div class="shot"><img src="img/customer_08_edit.png" style="width:130mm">PC · Edit Information</div>
-<div class="shot"><img src="img/customer_08_delete.png" style="width:130mm">PC · Delete Account</div>
+<div class="shot"><img src="img/customer_08_edit.png" style="width:93mm">PC · Edit Information</div>
+<div class="shot"><img src="img/customer_08_delete.png" style="width:93mm">PC · Delete Account</div>
 </div>
+<ul>
+<li>2026-12-24 코드와 다시 맞춤. 위 My Profile 사진은 12-15에 찍은 것이라 "Sign-in methods"와 "Communication Preferences"가 없다. 그 모양은 <code>고객_15_소셜로그인_태그트리.pdf</code>와 <code>고객_11_수신동의_태그트리.pdf</code>의 사진에 있다.</li>
+</ul>
 </body></html>

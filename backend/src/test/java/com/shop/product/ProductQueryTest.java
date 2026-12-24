@@ -54,6 +54,8 @@ class ProductQueryTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderPolicy orderProps;
+    @Autowired com.shop.product.service.ProductOrderService productOrders;
+    @Autowired com.shop.product.service.ProductQueryService products;
 
     private MvcResult detail(String styleNo, String channel) throws Exception {
         return mvc.perform(get("/api/products/" + styleNo).header(CH, channel)).andReturn();
@@ -165,6 +167,44 @@ class ProductQueryTest {
         assertThat((Boolean) read(r, "$.colors[0].skus[0].purchasable")).isFalse();
         assertThat((String) read(r, "$.colors[0].skus[1].saleState")).isEqualTo("SUSPENDED");
         assertThat((String) read(r, "$.colors[1].skus[0].saleState")).isEqualTo("ON_SALE");
+    }
+
+    /** 상세, 장바구니, 주문이 같은 판정을 하는지 보고 그 판정을 돌려준다 (SKU 1) */
+    private String saleState() throws Exception {
+        String shown = read(detail("MW26FWCT001", "PC"), "$.colors[0].skus[0].saleState");
+        assertThat(products.bagSkus(com.shop.common.web.SalesChannel.PC, List.of(1L)).getFirst().saleState).as("장바구니").isEqualTo(shown);
+        Throwable refused = org.assertj.core.api.Assertions.catchThrowable(() -> productOrders.requireOrderable(com.shop.common.web.SalesChannel.PC, List.of(1L), java.time.LocalDateTime.of(2026, 12, 6, 12, 0)));
+        assertThat(refused == null).as("주문 (화면은 " + shown + ")").isEqualTo("ON_SALE".equals(shown));
+        return shown;
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("판매 기간은 상품, 컬러, 사이즈를 모두 만족해야 하고 상세, 장바구니, 목록, 주문의 판정이 같다 (STB-81, PC-126 A, PC-139 A)")
+    void salePeriodIsIntersection() throws Exception {
+        String style = "UPDATE PRD_STYLE SET SALE_START_AT = ?, SALE_END_AT = ?, DISPLAY_START_AT = '2026-11-01' WHERE STYLE_NO = 'MW26FWCT001'";
+        String color = "UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ?, SALE_END_AT = ? WHERE STYLE_COLOR_ID = (SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = 1)";
+        String sku = "UPDATE PRD_SKU SET SALE_START_AT = ?, SALE_END_AT = ? WHERE SKU_ID = 1";
+        jdbc.update(style, "2026-11-01", null);
+        jdbc.update(color, (Object) null, null);
+        jdbc.update(sku, (Object) null, null);
+        assertThat(saleState()).as("빈 값은 제한 없음").isEqualTo("ON_SALE");
+
+        jdbc.update(color, "2026-11-01", "2026-12-31");
+        jdbc.update(sku, "2026-11-01", "2026-12-31");
+        jdbc.update(style, "2026-11-01", "2026-12-06 12:00:00");
+        assertThat(saleState()).as("상품 종료를 앞당김").isEqualTo("ENDED");
+        assertThat((String) read(detail("MW26FWCT001", "PC"), "$.colors[0].saleState")).isEqualTo("ENDED");
+        assertThat(products.list(com.shop.common.web.SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items().stream().filter(p -> p.styleNo.equals("MW26FWCT001"))
+                .flatMap(p -> p.colors.stream()).flatMap(c -> c.sizes.stream())).as("목록").isNotEmpty().allMatch(z -> !z.purchasable);
+        jdbc.update(style, "2026-12-10", null);
+        assertThat(saleState()).as("상품 시작을 늦춤").isEqualTo("COMING_SOON");
+        jdbc.update(style, "2026-11-01", null);
+        jdbc.update(color, "2026-11-01", "2026-12-06 11:59:59");
+        assertThat(saleState()).as("컬러만 끝남").isEqualTo("ENDED");
+        jdbc.update(color, (Object) null, null);
+        jdbc.update(sku, "2026-12-07", null);
+        assertThat(saleState()).as("사이즈만 아직").isEqualTo("COMING_SOON");
     }
 
     @Test

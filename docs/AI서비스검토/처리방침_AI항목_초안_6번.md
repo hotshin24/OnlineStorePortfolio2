@@ -20,21 +20,24 @@
 >
 > We keep your questions and our answers encrypted for 30 days and then delete them. If you delete your account, we delete them when the deletion is completed, even if 30 days have not passed.
 >
-> We keep a record of when you used the assistant, without your questions or our answers, for 12 months. `[아래 보관 방법에 따라 한 구절을 더함]` When you delete your account, we remove the link between that record and you.
+> `[사용자에게 해석을 알리는 중, 25일 정오까지 초안]` The gender, size and budget used for a search are kept with that answer, encrypted, and deleted with it after 30 days. We do not keep them in any other record.
+>
+> `[2번의 30일 정리가 main에 오른 뒤에만]` After that we keep a usage record for up to 12 months, such as the date, the cost and whether an answer was given. It no longer contains your question, our answer or your account number.
 
-**보관 방법은 사용자가 정한다 (1번이 물음, 9번이 찾음).** 지금은 도구 기록(찾은 조건, 답의 표에 쓴 값)이 회원과 이어진 채 12개월 남는다.
+**정해진 것 (사용자 승인 2026-12-24 23:33, 승인 목록 26번).** 성별·사이즈·예산은 저장하지 않고 그 대화 중에만 쓴다. 질문·답·근거는 30일 뒤 지운다. 개인정보 없는 비용·실행 통계는 따로 남긴다.
 
-| 안 | 문안에 더할 것 |
-|---|---|
-| 30일에 함께 비움 | 없음 |
-| 일부 칸만 저장하지 않음 | "including the products it looked up" |
-| 그대로 둠 | "This record includes the conditions used for the search, such as gender, size and budget." 도우미 서랍의 안내에도 한 문장 |
+**아직 맞지 않는 것 (9번이 코드와 대조).**
+
+- 지금 코드는 찾은 조건을 답과 함께 암호화해 저장하므로 30일 동안 남는다. 1번이 승인 문구를 "답과 함께 30일 보관"으로 해석해 위 문장으로 정했고, 이 해석을 사용자에게 알리는 중이다. 사용자가 다르게 답하면 바꾼다.
+- 고객이 질문 글에 직접 적은 사이즈나 예산은 어느 쪽이든 질문의 일부라 30일 남는다. 그래서 "저장하지 않는다"고만 쓰지 않는다.
+- 이용 기록은 회원번호를 비워도 언제 썼는지가 남아(2번이 날짜까지만 남기는 것을 보고 있음) 다른 기록과 맞추면 추정할 수 있다. 그래서 "알아볼 수 없다"고 쓰지 않는다.
+- (풀림, 12-25) 30일 정리(V33)가 `main`에 올라, 회원번호와 답의 근거도 30일 뒤 비운다. 화면의 안내 문구를 올려도 사실과 맞다.
 
 **뺀 문장:** 백업이 30일 안에 지워진다는 말. 확인된 것은 DB 변경 기록(binlog) 설정까지이고, 백업 파일을 지우는 코드는 없다 [확인 필요].
 
 **쓰지 않는 말:** "탈퇴하면 AI 기록을 모두 지운다"(관리자 답에 든 주문번호는 남음), "익명으로 바꾼다"(회원 연결을 끊는 것까지만 확인), "우리가 지우면 업체도 지운다"(업체에 삭제를 요청하는 코드가 없음).
 
-처리방침의 보관 기간 표에도 두 줄을 더한다: 도우미의 질문과 답 30일, 도우미 이용 기록 12개월.
+처리방침의 보관 기간 표에도 두 줄을 더한다: 도우미의 질문과 답, 답의 근거 30일. 도우미 이용 기록 12개월.
 
 **(2) "Transfer of your information outside Korea" 절에 더할 표**
 
@@ -53,6 +56,13 @@
 지금 처리방침은 "We transfer information outside Korea **only if you give a separate, optional consent.**"라고 적고 있다. AI 항목만 더하면 서로 어긋난다. 어떻게 고칠지는 4장의 질문에 달려 있다.
 
 지금 처리방침에는 확인되지 않은 문장도 하나 있다. "Copies of our databases kept for recovery are deleted after 30 days."(`legal.ts`의 "How we delete your data") 확인된 것은 DB의 변경 기록이 암호화되고 30일 뒤 지워지는 설정까지이고, 백업 파일을 지우는 코드는 저장소에 없다(9번 확인). 고칠 문장: "Encrypted database change logs are deleted after 30 days." 공개된 문장이라 사용자 확인 뒤에 AI 항목과 함께 바꾼다.
+
+사실과 다른 곳도 두 군데 있다(8번이 찾고 6번이 코드로 확인). 이것도 사용자 확인 뒤에 함께 바꾼다.
+
+- "If you do not sign in for 12 months, your account becomes dormant …"(`legal.ts` 224줄): 휴면 전환은 2차 기능이라 회원을 휴면으로 바꾸는 작업이 1차에 없다. 이 문장은 뺀다.
+- 위탁 업체 표의 "Demo Receipt Co., Ltd."(현금영수증)와 "Demo Captcha Inc."(자동 가입 방지, 149~150줄): 외부 업체 시드(`V13__seed.sql`) 6곳에 없다. 현금영수증 발급은 2차이고, 자동 가입 방지는 업체 유형 이름만 있고 쓰는 코드가 없다. 두 줄을 뺀다.
+
+본문을 바꾸면 시행일(`effectiveDates`)과 백엔드 `shop.member.terms-versions`를 같은 날짜로 맞춘다(회원 C-299 A). 그 뒤 가입하는 회원의 동의 버전도 이 날짜가 된다.
 
 ## 3. 근거
 
