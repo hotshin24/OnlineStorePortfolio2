@@ -86,7 +86,7 @@ CSS += ('\ncode { overflow-wrap:anywhere; } .md td { overflow-wrap:anywhere; } .
 
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p))
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
     return s
@@ -94,7 +94,7 @@ def il(s):
 
 def il_plain(s):  # 관리자·배치·알림·WMS 전체 기록과 같게 줄바꿈을 <br>로 (굵게 표기 없음)
     s = html.escape(str(s)); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p))
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p))
     s = re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
     return s.replace('\n', '<br>')
 

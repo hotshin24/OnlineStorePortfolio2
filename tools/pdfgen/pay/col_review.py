@@ -3404,7 +3404,7 @@ if __name__ == '__main__':
     CSS += '\ncode { overflow-wrap:anywhere; }'  # 64자 넘는 원래 이름(PYC-157)이 칸을 넘쳐 문서 전체가 축소되지 않게 (2026-12-04)
     def il(s):
         s = html.escape(str(s)); p = s.split('`')
-        s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p)).replace('\n', '<br>')
+        s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p)).replace('\n', '<br>')
         return re.sub(r'\[(확인 필요[^\]]*)\]', r'<span class="warn">[\1]</span>', s)
     NUM = [c for c in C if ' ' not in c[0]]
     done = sum(1 for c in NUM if c[7])

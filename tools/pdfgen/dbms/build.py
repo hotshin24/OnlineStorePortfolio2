@@ -9,7 +9,9 @@ from decision import CSS, EXTRA_CSS, il, one
 
 DAY = '2026-12-03'
 DAYS = {}
-CHANGED = {}
+CHANGED = {
+ 'MY-1': '2026-12-20 명명 결정 NS-94로 반영 글의 한 곳을 바로잡았다. 회원 가입 때 `LAST_INSERT_ID()`로 채우는 칸은 `CREATED_BY`뿐이다. `UPDATED_BY`는 아직 고친 적이 없으므로 비워 둔다.',
+}
 
 
 def load():

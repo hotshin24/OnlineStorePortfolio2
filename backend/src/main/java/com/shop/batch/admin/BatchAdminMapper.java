@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /** 배치 운영 API 조회와 DB 이벤트 작업 호출 (구현 IM-433 A·IM-436 A) */
@@ -22,11 +23,18 @@ public interface BatchAdminMapper {
 
     List<RunView> findRecentRuns(@Param("jobId") long jobId, @Param("limit") int limit);
 
+    /**
+     * @param resultJobs 결과 요약을 함께 읽을 작업. null이면 어느 작업도 읽지 않는다
+     * @param onlyJobs   이 작업들의 실행만. null이면 전부
+     * @param statuses   이 상태들의 실행만. null이면 전부
+     */
     List<RunView> findRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
-                           @Param("to") LocalDateTime to, @Param("offset") int offset, @Param("limit") int limit);
+                           @Param("to") LocalDateTime to, @Param("offset") int offset, @Param("limit") int limit,
+                           @Param("resultJobs") Collection<String> resultJobs, @Param("onlyJobs") Collection<String> onlyJobs,
+                           @Param("statuses") Collection<String> statuses);
 
     long countRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
-                   @Param("to") LocalDateTime to);
+                   @Param("to") LocalDateTime to, @Param("onlyJobs") Collection<String> onlyJobs, @Param("statuses") Collection<String> statuses);
 
     RunView findRun(@Param("runId") long runId);
 

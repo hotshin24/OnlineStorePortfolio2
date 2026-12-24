@@ -132,6 +132,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>주문·클레임 ID는 FK 없이 값으로 두고 매일 검증한다 (5-1 B). FK는 배송 테이블끼리와 마스터(상품 SKU, 외부 업체)에만 건다. 창고·비판매 품목 마스터(WMS)는 FK 예정이다.</li>'
          '<li>개인정보는 출고와 회수 접수 두 테이블에만 있다 (DC-6 A, DC-85 A). 공동현관 출입 방법은 두지 않는다 (DC-7 A).</li>'
          '<li>표 순서는 지시 규칙 8: 테이블을 관련 그룹으로 모으고, 그룹과 그룹 안 모두 중요도 순 (8-C A, 그룹 구성은 제안). DDL 생성 순서는 FK 순서로 따로 정한다 (8-D).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('배송 도메인 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서
