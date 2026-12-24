@@ -83,7 +83,7 @@ def count(rows):
 def main():
     path = os.path.join(HERE, 'design_facts.json')
     old = {f['t']: f for f in json.load(open(path, encoding='utf-8'))}
-    tabs = [(FOLDER_D.get(folder, folder), t['t'], t['ko']) for _p, folder, _m, ts in model.load_all() for t in ts]
+    tabs = [('clm' if t['t'].startswith('CLM_') else FOLDER_D.get(folder, folder), t['t'], t['ko']) for _p, folder, _m, ts in model.load_all() for t in ts]
     for d, t in EXTRA:
         if any(x[1] == t for x in tabs):
             continue   # ddl/model.py ONLY에 들어가면 이미 있음

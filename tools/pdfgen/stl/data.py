@@ -802,8 +802,8 @@ CODES = {
  'TAXATION_TYPE_CD': _TT,
  'FREIGHT_TARGET_CD': vals(('ORDER_ITEM', '주문 출고', 'Order Item', '매출을 인식한 줄에 붙임'), ('RESHIP', '재발송', 'Reshipment', '원래 주문 상품 줄에 원인과 함께'), ('NON_ORDER', '비주문 출고', 'Non Order', '협찬·샘플·보상품. 비용 계정으로'), ('PICKUP', '회수', 'Pickup', '반품·교환·수선 회수 운송장. 원래 주문 상품 줄에 (WC-63 B)')),
  'RESHIP_CAUSE_CD': vals(
-   ('EXCHANGE', '교환', 'Exchange', '배송 `EXCHANGE_RESHIP`'), ('ACCIDENT', '배송 사고', 'Accident', '배송 `ACCIDENT_RESHIP`'), ('RETURNED', '반송', 'Returned', '배송 `RETURNED_RESHIP`'),
-   ('MISSING', '출고 누락', 'Missing', '배송 `MISSING_RESHIP`'), ('REPAIR', '수선', 'Repair', '배송 `REPAIR_RESHIP`')),
+   ('EXCHANGE', '교환', 'Exchange', '배송 `EXCHANGE_RESHIPMENT`'), ('ACCIDENT', '배송 사고', 'Accident', '배송 `ACCIDENT_RESHIPMENT`'), ('RETURNED', '반송', 'Returned', '배송 `COURIER_RETURN_RESHIPMENT`'),
+   ('MISSING', '출고 누락', 'Missing', '배송 `MISSING_ITEM_RESHIPMENT`'), ('REPAIR', '수선', 'Repair', '배송 `REPAIR_RESHIPMENT`')),
  'ADJUSTMENT_TYPE_CD': vals(
    ('CHARGEBACK_LOSS', '차지백 손실', 'Chargeback Loss', '결제 차지백 인용 (결제 9-3 A). 매출 차감으로 세지 않음 (WC-28 A)'),
    ('REFUND_OVERPAYMENT_LOSS', '과다 환불 손실', 'Refund Overpayment Loss', '회수 포기 확정 (결제 5-7 A)'),

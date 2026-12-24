@@ -210,7 +210,7 @@ CKS = '<td class="ck">☐</td><td class="memo"></td>'
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd', 'style.css'), encoding='utf-8').read()
 NV = LC - C0 + 1 + (len(DCT) - NDCT0) + len(LATE_VALS2) + len(LATE_VALS3) + len(LATE_VALS5) + len(LATE_VALS6) + len(LATE_VALS7) + len(LATE_VALS8) + len(LATE_VALS10) + len(LATE_VALS11) + len(LATE_VALS12) + len(LATE_VALS9); NPV = len(POLICY); NPU = sum(1 for r in POLICY if r[3] == '')
 CONFIRM = [
- ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALID_REASON`(생성기가 겹침을 검사).'),
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다. 다른 도메인과 이름이 겹치는 4개는 이름을 바꿨다: 상태 이력 대상 `STATUS_HIST_TARGET`, 처리 결과 `PROCESS_RESULT`, 접속 실패 사유 `PII_ACCESS_FAILURE_REASON`, 인증번호 무효 사유 `VERIFICATION_INVALIDATION_REASON`(생성기가 겹침을 검사).'),
  ('재사용 그룹', '판매 채널(1001)·운영체제(1002)는 회원 그룹 번호 그대로 쓴다. 앱 운영체제는 운영체제 값 중 iOS·Android만 CHECK로 허용한다. 분리 보관의 개인정보 보유 사유는 회원 그룹 1007(주문·결제·관리자 값 포함)을 그대로 쓰고 새 값을 더하지 않았다.'),
  ('데이터 변경 대상 키', f'`DATA_CHANGE_TARGET` 값 코드는 일련 키(`DCT_0001`~)이고 테이블·컬럼은 `ATTR1`·`ATTR2`다(공통코드 코드 값 50자, CM-4 A, 반영 때 다시 물은 질문 답 A). 지금 {len(DCT)}개이고 나머지 지정 항목은 각 도메인을 다시 열 때 더한다.'),
  ('값 목록 확정', '관리자 작업 유형(16개, SY-41·SY-42·SY-44로 3개, 통계 ST-33 C로 `STAT_DOWNLOAD`를 더함), 조회 사유(9개), 접속 실패 사유(7개), 검색 화면 위치(6개)는 SY-37~SY-40으로 확정했다. 접속 실패 사유에서 뺀 `IP_NOT_ALLOWED`의 번호 102576은 다시 쓰지 않는다(`RETIRED_VALS`).'),

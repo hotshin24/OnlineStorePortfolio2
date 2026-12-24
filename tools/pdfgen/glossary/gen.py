@@ -78,7 +78,7 @@ DB = [
  ('LOCAL 인덱스', '파티션 로컬 인덱스', 'Local Partitioned Index',
   '파티션마다 따로 만들어지는 인덱스. 파티션을 지워도 다른 파티션의 인덱스는 그대로다. MySQL 파티션 테이블의 인덱스는 모두 이 방식이다.',
   '파티션한 로그·이력 테이블의 기본이다.',
-  '`IX_MBR_EXTERNAL_AUTHENTICATION_LOG_MEMBER_ID` (LOCAL)'),
+  '`IX_MBR_EXTERNAL_IDENTITY_LOG_MEMBER_ID` (LOCAL)'),
  ('GLOBAL 인덱스', '테이블 전체 인덱스', 'Global Index',
   '파티션과 상관없이 테이블 전체를 하나로 만든 인덱스. 파티션 키가 들어 있지 않은 UNIQUE는 GLOBAL이어야 한다. 파티션을 지우면 인덱스를 함께 갱신하지 않는 한 쓸 수 없게(UNUSABLE) 된다.'
   ' [2026-12-03 DB 전환: MySQL에는 없는 기능이다. 회원·주문·결제·배송·재고는 MY-7 A 도메인별 질문(회원 C-235 B·C-236 A, 주문 OC-254 A, 결제 PYC-151 A·PYC-153 A, 배송 DC-99 B·DC-100 A, 재고 IC-400 A~IC-404 A)에서 파티션을 없애거나 월 `RANGE COLUMNS` 파티션으로 바꿔, 이 기능을 쓰는 테이블이 없다. 아래 규칙 칸은 Oracle 때 기록이다.]',

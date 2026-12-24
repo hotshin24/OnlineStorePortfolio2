@@ -134,10 +134,10 @@ CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'prd',
 NPV = len(POLICY); NPU = sum(1 for x in POLICY if x[3] == '')
 NV = LC - C0 + 1 + (LC2 - WMS_LATE2_FIRST_C + 1) + (LC3 - WMS_LATE3_FIRST_C + 1) - NPV
 CONFIRM = [
- ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다 (`WAREHOUSE_ROLE`, `LOCATION_USAGE`, `LOCATION_STOP_REASON`, 2026-12-12 `ITEM_STOP_REASON`, `SUPPLY_ITEM_TYPE`, `STOCK_UNIT`). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
+ ('코드 그룹 이름', '새 그룹 이름은 컬럼 이름에서 `_CD`를 뺀 것이다 (`WAREHOUSE_ROLE`, `WAREHOUSE_LOCATION_USAGE`, `WAREHOUSE_LOCATION_STOP_REASON`, 2026-12-12 `ITEM_STOP_REASON`, `SUPPLY_ITEM_TYPE`, `STOCK_UNIT`). 다른 도메인 그룹 이름과 겹치지 않는다(생성기가 검사).'),
  ('운영자재 종류 ATTR1', '`SUPPLY_ITEM_TYPE`의 `ATTR1`에 대분류 `PACKAGING`(포장재)·`REPAIR_MATERIAL`(수선 부자재)을 적는다. 운영자재 원장 사유와 대조한다 (WC-114 A). 값 9개는 [제안].'),
  ('늦은 값 번호', '사은품·운영자재 마스터의 새 그룹 3개(`ITEM_STOP_REASON`, `SUPPLY_ITEM_TYPE`, `STOCK_UNIT`)는 창고 그룹 블록에서 그룹 번호를 받고, 값 16개는 창고 값 자리가 차서 통계 블록 뒤 103761~103776에서 받았다 (2026-12-12, 기존 번호 그대로).'),
- ('로케이션 용도 ATTR1', '`LOCATION_USAGE`의 `ATTR1`에 대응하는 재고 수량 구분(재고 대사 버킷)을 적는다: 보관·피킹 `NORMAL`, 검수 대기 `INSPECTION_PENDING`, 보류 `HOLD`, 불량 `DEFECTIVE`, 반품 입고 `INSPECTION_PENDING` (WC-8 A). 값 설명 끝에 적었다.'),
+ ('로케이션 용도 ATTR1', '`WAREHOUSE_LOCATION_USAGE`의 `ATTR1`에 대응하는 재고 수량 구분(재고 대사 버킷)을 적는다: 보관·피킹 `NORMAL`, 검수 대기 `INSPECTION_PENDING`, 보류 `HOLD`, 불량 `DEFECTIVE`, 반품 입고 `INSPECTION_PENDING` (WC-8 A). 값 설명 끝에 적었다.'),
  ('창고 본 설계 번호', f'본 설계(WC-129~WC-194)의 새 그룹 {len(WMS_LATE3_COLS)}개와 정책 그룹 `WAREHOUSE_POLICY`는 생산·소싱 블록 뒤 그룹 {WMS_LATE3_FIRST_G}~{LG3}, 값 {WMS_LATE3_FIRST_C}~{LC3}에서 받았다. 로케이션 용도 새 값 2개는 창고 값 블록 끝 번호다. 기존 번호는 그대로다.'),
  ('정책값', f'`WAREHOUSE_POLICY` {NPV}개 중 [미정] {NPU}개, 나머지는 [예]다 (CM-26 A).'),
  ('값 차수', '보류·반품 입고는 재고 2차 흐름이라 값 차수 2차, 나머지 창고·로케이션 값은 1차 (WC-12 A). 사은품 품목 그룹은 2차, 운영자재 품목과 창고 본 설계 그룹은 4차 (차수-6 A, 차수-7 A). 함께 쓰는 그룹은 가장 빠른 차수다.'),

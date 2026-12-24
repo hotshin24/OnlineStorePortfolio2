@@ -13,19 +13,20 @@ HERE = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(HERE); RO
 sys.path.insert(0, HERE)
 import design_facts as DF
 
-DAY = '2026-12-19'
+DAY = '2026-12-24'
 HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 F = json.load(open(os.path.join(HERE, 'design_facts.json'), encoding='utf-8'))
 # 도메인 키 → (이름, 생성기 폴더, 1차 확정 장치가 있는 렌더러인지)
 DOM = OrderedDict([('cmm', ('회원', 'cols', True)), ('prd', ('상품', 'prd', True)), ('ord', ('주문', 'ord', True)), ('pay', ('결제', 'pay', True)),
                    ('dlv', ('배송', 'dlv', True)), ('inv', ('재고', 'inv', True)), ('wms', ('창고', 'wms', False)), ('common', ('공통코드', 'common', False)),
                    ('adm', ('관리자', 'adm', False)), ('sys', ('시스템', 'sys', False)), ('bat', ('배치', 'bat', False)), ('ntf', ('알림', 'ntf', False)),
-                   ('stat', ('통계', 'stat', False))])
-MBR_NAME = {'MBR_MEMBER_DETAIL', 'MBR_EXTERNAL_AUTHENTICATION_LOG', 'MBR_DEVICE_SESSION'}   # 회원 테이블 중 이름이 후보 (design.py와 같음)
+                   ('stat', ('통계', 'stat', False)), ('aidb', ('AI 실행 기록', 'aidb', False)), ('clm', ('클레임', 'clm', False))])
+# 1차 테이블 이름은 2026-12-20~21 명명 결정(NS-27~NS-47)에서 사용자가 86개를 확정했고, AI 5개는 AI-94로 승인됐다. 그 뒤 1차가 된 5개는 따로 확정을 받지 않았다
+NAME_CAND = {'MBR_DELIVERY_ADDRESS', 'CLM_CLAIM', 'CLM_CLAIM_SETTLEMENT', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_STATUS_HIST'}
 
 
 def name_ok(f):
-    return f['nm'] == '☑' or (f['d'] == 'cmm' and f['t'] not in MBR_NAME)
+    return f['t'] not in NAME_CAND
 
 
 def p1_late_tables(folder):
@@ -145,11 +146,11 @@ code { font-family: Monaco, monospace; font-size: 7.2pt; }
     whys = ' · '.join(f'{e(k)} {v:,}개' for k, v in why_c.most_common())
     return f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 확정 준비 확인표</title><style>{css}</style></head><body>
 <h1>1차 확정 준비 확인표</h1>
-<div class="meta">기준일 {DAY} · 저장소 {HEAD} · nif 계정 · 대상: 1차 테이블 {n}개의 테이블 이름과 정의서 확정 칸 · 생성기 tools/pdfgen/checklist/confirm.py</div>
+<div class="meta">기준일 {DAY} · 저장소 {HEAD} · 대상: 1차 테이블 {n}개의 테이블 이름과 정의서 확정 칸 · 생성기 tools/pdfgen/checklist/confirm.py</div>
 <div class="box"><b>요약</b>: 테이블 이름 {nn} / {n}개 확정, 확정 칸 {on:,} / {on + off:,}개 체크(빈 칸 {off:,}개). 빈 칸이 생긴 까닭: {whys}.
 통째로 빈 테이블 {len(whole)}개(2절), 일부만 빈 테이블 {len(part)}개(3절). 확정은 사용자가 하고, 이 문서는 무엇이 남았는지와 지시하는 방법(4절)만 보인다.</div>
-<div class="box"><b>읽는 법</b>: 확정 칸은 차수가 1차인 컬럼·코드 값·제약·인덱스 행에 있다. 숫자는 정의서 엑셀에서 센다(checklist/design_facts.py). 테이블 이름 확정은 정의서 테이블 이름 칸(재고·상품)과
-회원 확정본(회원 후보 3개 제외)을 따른다. 물리명 8건 정리(설계 점검표 가-6, 2026-12-19)로 이름이 바뀐 1차 컬럼은 확정 칸이 비어 있다.</div>
+<div class="box"><b>읽는 법</b>: 확정 칸은 차수가 1차인 컬럼·코드 값·제약·인덱스 행에 있다. 숫자는 정의서 엑셀에서 센다(checklist/design_facts.py). 테이블 이름은 12-20~21 명명 결정(NS-27~NS-47)에서 86개를 확정했고
+AI 5개는 AI-94로 승인됐다. 그 뒤 1차가 된 배송지 주소록과 클레임 4개만 후보다. 정의서의 확정 칸은 명명 결정과 따로 센다. 12-19 뒤 이름이 바뀐 1차 컬럼은 확정 칸이 비어 있다.</div>
 
 <div class="sec"><h2>1. 1차 테이블 {n}개의 이름과 확정 칸</h2>
 {table(['도메인', '물리명', '한글 논리명', '이름', '확정 칸', '빈 칸', '빈 까닭'], r1, [8, 22, 24, 6, 9, 6, 25])}</div>
