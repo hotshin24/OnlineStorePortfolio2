@@ -52,7 +52,7 @@ public class PickupCountService {
         Locked k = locks.byWaybill(waybillId, true);
         Waybill w = k.waybill(waybillId);
         PickupRequestService.version(w.rowVer, rowVersion, waybillId);
-        stop(arrivalBlocked(w));
+        stop(arrivalBlocked(k, w));
         if (arrivedAt == null || arrivedAt.isAfter(now) || arrivedAt.isBefore(w.waybillIssuedAt.truncatedTo(ChronoUnit.SECONDS)) || (w.pickedUpAt != null && arrivedAt.isBefore(w.pickedUpAt)))
             throw PickupRequestService.invalid("도착 일시는 송장을 받은 뒤(집화했으면 집화 뒤)부터 지금까지여야 합니다.");
         w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.ARRIVED);
@@ -61,15 +61,17 @@ public class PickupCountService {
         w.manualDeliveryBasisCn = basis.strip();
         w.manualDeliveryInputAt = now;
         w.manualDeliveryInputByAdminUserId = adminId;
-        if (w.pickupWaybillManualCheckReasonCd != null && w.manualCheckResolvedAt == null) w.manualCheckResolvedAt = now;
+        if (k.linesOf(waybillId).stream().anyMatch(l -> k.closed(l.pickupRequestItemId))) PickupSync.flag(w, "OTHER", now);   // 끝난 회수에 뒤늦게 온 박스
+        else if (w.pickupWaybillManualCheckReasonCd != null && w.manualCheckResolvedAt == null) w.manualCheckResolvedAt = now;
         sync.write(w);
         sync.apply(k, now, Cause.admin(basis.strip(), waybillId));
         return PickupResult.of(k, w.pickupId);
     }
 
-    static String arrivalBlocked(Waybill w) {
+    static String arrivalBlocked(Locked k, Waybill w) {
         PickupWaybillState s = Locked.state(w);
-        return s == PickupWaybillState.ARRIVED ? "이미 도착한 박스입니다." : s.isFinal() ? "취소되거나 분실된 박스입니다." : null;
+        return s == PickupWaybillState.ARRIVED ? "이미 도착한 박스입니다." : s.isFinal() ? "취소되거나 분실된 박스입니다."
+                : !Locked.live(w) && k.overbooked(w) ? "이 상품을 다른 박스로 다시 접수했습니다. 새 접수를 먼저 정리해 주세요." : null;
     }
 
     /** 한 박스의 모든 상품을 한 번에 센다. 부족하지 않은 줄은 바로 확정된다 */
@@ -104,7 +106,7 @@ public class PickupCountService {
 
     static String countBlocked(Locked k, Waybill w) {
         if (Locked.state(w) != PickupWaybillState.ARRIVED) return "도착한 박스만 셀 수 있습니다.";
-        if (closed(k, w)) return "끝난 회수입니다.";
+        if (k.linesOf(w.pickupWaybillId).stream().allMatch(l -> k.closed(l.pickupRequestItemId))) return "끝난 회수입니다.";
         return k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> l.countedQty != null) ? "이미 센 박스입니다. 잘못 셌으면 정정해 주세요." : null;
     }
 
@@ -141,7 +143,7 @@ public class PickupCountService {
     static String correctBlocked(Locked k, Waybill w, Line l) {
         if (l.countedQty == null) return "아직 세지 않은 상품입니다.";
         if ("BOX_LOST".equals(l.countMethodCd)) return "분실로 확정한 박스입니다.";
-        if (closed(k, w)) return "끝난 회수입니다.";
+        if (k.closed(l.pickupRequestItemId)) return "끝난 회수입니다.";
         if (k.item(l.pickupRequestItemId).inspectedAt != null) return "반품 검수를 이미 저장했습니다.";
         return l.lossPickupWaybillAccidentId != null || l.damagePickupWaybillAccidentId != null ? "배송 사고에 이어진 상품입니다." : null;
     }
@@ -170,7 +172,7 @@ public class PickupCountService {
     static String resolveBlocked(Locked k, Waybill w, Line l) {
         if (l.countedQty == null) return "아직 세지 않은 상품입니다.";
         if (l.shortageQty() == 0) return "부족한 수량이 없습니다.";
-        if (closed(k, w)) return "끝난 회수입니다.";
+        if (k.closed(l.pickupRequestItemId)) return "끝난 회수입니다.";
         return l.lossPickupWaybillAccidentId != null ? "배송 사고에 이어진 상품입니다." : null;
     }
 
@@ -226,12 +228,6 @@ public class PickupCountService {
         if (i.excessHandlingCd != null) return "이미 처리했습니다.";
         Request r = k.request(i.pickupRequestId);
         return r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") || r.pickupRequestStatusCd.equals("CANCELED") ? "끝난 회수입니다." : null;
-    }
-
-    /** 이 박스와 이어진 요청 가운데 끝난 것이 있는지 */
-    private static boolean closed(Locked k, Waybill w) {
-        return k.linesOf(w.pickupWaybillId).stream().map(l -> k.request(k.item(l.pickupRequestItemId).pickupRequestId).pickupRequestStatusCd)
-                .anyMatch(s -> s.equals("PICKUP_COMPLETED") || s.equals("CANCELED"));
     }
 
     private static void resolveIfEven(Line l, LocalDateTime now, long adminId) {

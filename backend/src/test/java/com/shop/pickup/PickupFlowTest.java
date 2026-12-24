@@ -79,7 +79,6 @@ class PickupFlowTest {
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final LocalDateTime DAY8 = LocalDateTime.of(2026, 12, 8, 9, 0);
-    static final LocalDate TARGET = LocalDate.of(2026, 12, 9);
     static final long MEMBER = 1, ADMIN = 21;
 
     static class MovableClock extends Clock {
@@ -124,6 +123,7 @@ class PickupFlowTest {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 500, SOLD_OUT_AT = NULL WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET DAILY_LIMIT_QTY = NULL, PER_MEMBER_TOTAL_LIMIT_QTY = NULL, PER_ORDER_LIMIT_QTY = NULL");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '1' WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'RETURN_PICKUP'");   // DC-272 A. V57이 합쳐지기 전이라 시험에서 넣는다
         codes.reload();
     }
 
@@ -190,7 +190,7 @@ class PickupFlowTest {
         String itemNo = jdbc.queryForObject("SELECT ORDER_ITEM_NO FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", String.class, orderId);
         String claimNo = ActorContext.callAs(Actor.member(MEMBER), () -> claims.requestByMember(MEMBER, orderNo, List.of(new ReturnRequestService.Line(itemNo, qty, "SIMPLE_CHANGE_OF_MIND")), null));
         clock.set(DAY8);
-        long id = admin(() -> requests.create(claimNo, TARGET, null, "경비실에 맡겨 주세요"));
+        long id = admin(() -> requests.create(claimNo, null, "경비실에 맡겨 주세요"));
         return new Made(claimNo, orderNo, id, num("SELECT PICKUP_REQUEST_ITEM_ID FROM DLV_PICKUP_REQUEST_ITEM WHERE PICKUP_REQUEST_ID = ?", id));
     }
 
@@ -277,8 +277,9 @@ class PickupFlowTest {
     @DisplayName("반품 1건에 회수 요청은 하나이고, 목표일이 없거나 승인되지 않은 신청이면 만들지 않는다")
     void createOnce() {
         Made m = made(1);
-        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.create(m.claimNo(), TARGET, null, null));
-        fails(ErrorCode.PICKUP_NOT_FOUND, () -> requests.create("C20990101-000000", TARGET, null, null));
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> requests.create(m.claimNo(), null, null));
+        assertThat(jdbc.queryForObject("SELECT DATEDIFF(INTERNAL_PICKUP_TARGET_DT, DATE(REQUESTED_AT)) FROM DLV_PICKUP_REQUEST WHERE PICKUP_REQUEST_ID = ?", Integer.class, m.requestId())).as("다음 영업일").isEqualTo(1);
+        fails(ErrorCode.PICKUP_NOT_FOUND, () -> requests.create("C20990101-000000", null, null));
         ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, m.orderNo(), m.claimNo()));
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(m.requestId()), List.of(new Box("SMALL", List.of(new BoxLine(m.itemId(), 1))))));
     }

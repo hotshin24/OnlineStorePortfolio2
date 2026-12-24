@@ -62,6 +62,30 @@ class PickupLocks {
             return p.pickupStatusCd.equals("PICKUP_REQUESTED") && p.courierBookingNo == null && waybillsOf(p.pickupId).isEmpty();
         }
 
+        /** 끝난 회수(완료·취소)의 상품인지. 끝난 회수의 수량과 상태는 다시 바꾸지 않는다 */
+        boolean closed(long itemId) {
+            String s = requests.get(items.get(itemId).pickupRequestId).pickupRequestStatusCd;
+            return s.equals("PICKUP_COMPLETED") || s.equals("CANCELED");
+        }
+
+        /**
+         * 회수 실패로 끝난 박스가 뒤늦게 움직이면 접수 수량이 요청 수량을 넘는지. 이미 다른 박스로 다시 접수한 상품이면 넘는다.
+         * 끝난 회수의 상품은 다시 세지 않으므로 보지 않는다.
+         */
+        boolean overbooked(Waybill revived) {
+            return linesOf(revived.pickupWaybillId).stream().map(l -> items.get(l.pickupRequestItemId)).filter(i -> !closed(i.pickupRequestItemId)).anyMatch(i -> {
+                int booked = lines.stream().filter(l -> l.pickupRequestItemId == i.pickupRequestItemId && (l.pickupWaybillId == revived.pickupWaybillId || live(waybills.get(l.pickupWaybillId))))
+                        .mapToInt(l -> l.bookedQty).sum();
+                return booked + i.canceledQty > i.requestQty;
+            });
+        }
+
+        /** 수량에 넣는 박스인지 (DC-154 A) */
+        static boolean live(Waybill w) {
+            PickupWaybillState s = state(w);
+            return s != PickupWaybillState.FAILED && s != PickupWaybillState.CANCELED;
+        }
+
         /** 아직 끝나지 않은 접수인지 */
         boolean alive(Pickup p) {
             return pending(p) || waybillsOf(p.pickupId).stream().anyMatch(w -> PickupCodes.waybill(w.pickupWaybillStatusCd).isOpen());

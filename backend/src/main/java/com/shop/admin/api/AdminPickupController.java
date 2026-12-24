@@ -75,7 +75,7 @@ public class AdminPickupController {
     }
 
     // 서비스가 값의 모양을 다시 확인한다. 여기서는 빠진 칸만 막는다
-    public record CreateRequest(@NotBlank String claimNo, LocalDate internalPickupTargetDt, LocalDate desiredPickupDt, String requestNote) {}
+    public record CreateRequest(@NotBlank String claimNo, LocalDate desiredPickupDt, String requestNote) {}
     public record SenderRequest(String name, String mobilePhone, String postalCode, String roadAddress, String lotNumberAddress, String legalDongCd, String detailAddress,
                                 String placeCd, String requestNote, @NotNull Long rowVersion) {}
     public record CancelRequest(@NotBlank @Size(max = 167) String reasonDesc, @NotNull Long rowVersion) {}
@@ -138,7 +138,7 @@ public class AdminPickupController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody CreateRequest b) {
         scope(p, find.warehouseOfClaim(b.claimNo()));
-        long id = requests.create(b.claimNo(), b.internalPickupTargetDt(), b.desiredPickupDt(), b.requestNote());
+        long id = requests.create(b.claimNo(), b.desiredPickupDt(), b.requestNote());
         log(p, req, "DLV_PICKUP_REQUEST", id, "회수 요청 만들기", null, Map.of("클레임번호", b.claimNo()));
         return ResponseEntity.status(HttpStatus.CREATED).body(new Created(id));
     }
@@ -214,9 +214,11 @@ public class AdminPickupController {
 
     @PostMapping("/pickup-waybills/{id}/tracking-refresh")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public PickupResult refresh(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+    public PickupResult refresh(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
         scope(p, find.warehouseOfWaybill(id));
-        return tracking.refresh(id);
+        PickupResult r = tracking.refresh(id);
+        log(p, req, "DLV_PICKUP_WAYBILL", id, "택배사 기록 다시 읽기", null, Map.of());
+        return r;
     }
 
     @PostMapping("/pickup-waybills/{id}/arrival")

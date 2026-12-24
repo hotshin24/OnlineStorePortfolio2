@@ -70,11 +70,10 @@ public class PickupRequestService {
 
     /**
      * 승인된 반품 신청 1건에 회수 요청 1건. 회수지는 주문의 배송지를 복사한다.
-     *
-     * @param targetDt 회사의 목표 접수일. 원인 코드에 영업일 수(ATTR1)가 있으면 그것으로 계산하고, 아직 없으면 꼭 받아야 한다
+     * 목표 접수일은 서버가 요청일 + 원인 코드의 영업일 수(ATTR1)로 계산하고 그 뒤 고치지 않는다 (DC-54 A).
      */
     @Transactional
-    public long create(String claimNo, LocalDate targetDt, LocalDate desiredDt, String requestNote) {
+    public long create(String claimNo, LocalDate desiredDt, String requestNote) {
         LocalDateTime now = LocalDateTime.now(clock);
         Long orderId = mapper.findOrderIdOfClaim(claimNo);
         if (orderId == null) throw PickupLocks.notFound();
@@ -97,7 +96,7 @@ public class PickupRequestService {
         r.pickupRequestStatusCd = "PICKUP_READY";
         r.requestedAt = now;
         r.statusChangedAt = now;
-        r.internalPickupTargetDt = target(targetDt, now.toLocalDate());
+        r.internalPickupTargetDt = target(r.pickupReasonCd, now.toLocalDate());
         r.warehouseId = warehouses.get(0);
         r.desiredPickupDt = desiredDt;
         r.senderNm = s.senderNm;
@@ -129,12 +128,10 @@ public class PickupRequestService {
         return r.pickupRequestId;
     }
 
-    private LocalDate target(LocalDate given, LocalDate today) {
-        var reason = codes.values("PICKUP_REASON").get("RETURN_PICKUP");
-        if (reason != null && reason.attr1Val != null) return calendar.plusBusinessDays(today, Integer.parseInt(reason.attr1Val));
-        if (given == null) throw invalid("목표 접수일을 넣어 주세요. 회사 기준 일수가 아직 정해지지 않았습니다.");
-        if (given.isBefore(today)) throw invalid("목표 접수일은 오늘부터 고를 수 있습니다.");
-        return given;
+    private LocalDate target(String reasonCd, LocalDate today) {
+        var reason = codes.values("PICKUP_REASON").get(reasonCd);
+        if (reason == null || reason.attr1Val == null) throw new BusinessException(ErrorCode.PICKUP_NOT_DECIDED, "회수 접수의 목표 일수가 정해지지 않아 회수 요청을 만들 수 없습니다.");   // DC-272
+        return calendar.plusBusinessDays(today, Integer.parseInt(reason.attr1Val));
     }
 
     /** 접수 전이나 회수 실패 뒤에만. 이미 택배사에 보낸 주소는 접수 행에 그대로 남는다. 이력에는 바뀐 항목 이름만 남긴다 */
@@ -213,7 +210,7 @@ public class PickupRequestService {
             // 취소를 보내는 사이 기사가 가져갔으면 회수를 이어 간다. 되돌릴 송장이 있어 사람이 본다
             requireCancelable(k, r);
             boolean withdrawn = "WITHDRAWN".equals(r.claimStatusCd);
-            k.cancelReason = "CLAIM_WITHDRAWN";
+            k.cancelReason = "CLAIM_WITHDRAWN";   // 접수의 취소 사유에 "그 밖"이 없다. DC-273의 답을 기다린다. 까닭은 요청의 사유와 이력에 남는다
             k.requestCancelReason = withdrawn ? "CLAIM_WITHDRAWN" : "OTHER";
             if (open(k, r).stream().anyMatch(w -> plan.boxes().stream().noneMatch(b -> b.pickupWaybillId.equals(w.pickupWaybillId))))
                 throw conflict("그사이 접수가 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");

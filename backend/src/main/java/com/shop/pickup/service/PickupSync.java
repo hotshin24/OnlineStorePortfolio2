@@ -48,9 +48,11 @@ class PickupSync {
 
     @Transactional(propagation = Propagation.MANDATORY)
     void apply(Locked k, LocalDateTime now, Cause cause) {
-        k.items.values().forEach(i -> item(k, i, now));
+        // 끝난 회수는 뒤늦게 온 박스가 있어도 그대로 둔다. 그런 박스는 부르는 쪽이 예외 처리함에 올린다
+        List<Request> open = k.requests.values().stream().filter(r -> !r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") && !r.pickupRequestStatusCd.equals("CANCELED")).toList();
+        open.forEach(r -> k.itemsOf(r.pickupRequestId).forEach(i -> item(k, i, now)));
         k.pickups.values().forEach(p -> pickup(k, p, now, cause));
-        k.requests.values().forEach(r -> request(k, r, now, cause));
+        open.forEach(r -> request(k, r, now, cause));
     }
 
     private void item(Locked k, Item i, LocalDateTime now) {
@@ -61,7 +63,7 @@ class PickupSync {
         for (Line l : lines) {
             Waybill w = k.waybill(l.pickupWaybillId);
             PickupWaybillState s = Locked.state(w);
-            boolean live = s != PickupWaybillState.FAILED && s != PickupWaybillState.CANCELED;
+            boolean live = Locked.live(w);
             boxes.add(new PickupItemTally.Box(live, l.bookedQty, l.countedQty, l.courierLostQty, l.notPackedQty, l.otherBoxQty, l.courierDamagedQty, l.differenceResolvedAt != null));
             if (live && s != PickupWaybillState.ISSUED) pickedUp += l.bookedQty;
             if (live && l.countedQty != null && l.countedQty > 0 && w.deliveredAt != null) {

@@ -236,7 +236,7 @@ public class PickupQueryService {
         // 세기는 박스 전체를 한 번에 하므로 합친 박스면 다른 요청의 상품도 보인다. 어느 요청의 것인지 함께 준다
         m.put("lines", lines.stream().map(l -> line(k, w, l, requestId, names.getOrDefault(l.pickupRequestItemId, Map.of()), admins)).toList());
         m.put("events", events);
-        m.put("actions", map("ARRIVAL", PickupCountService.arrivalBlocked(w), "COUNT", PickupCountService.countBlocked(k, w), "CONFIRM_LOSS", PickupCountService.lossBlocked(k, w),
+        m.put("actions", map("ARRIVAL", PickupCountService.arrivalBlocked(k, w), "COUNT", PickupCountService.countBlocked(k, w), "CONFIRM_LOSS", PickupCountService.lossBlocked(k, w),
                 "REFRESH_TRACKING", null));   // 취소한 송장도 읽는다: 실제로 움직인 박스를 찾으려고
         return m;
     }

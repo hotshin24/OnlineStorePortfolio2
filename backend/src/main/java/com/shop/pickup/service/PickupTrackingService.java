@@ -117,7 +117,9 @@ public class PickupTrackingService {
             c.storedEventCnt = fresh.size();
             c.duplicateEventCnt = dup;
             c.rejectedEventCnt = rejected;
-            if (!fresh.isEmpty()) decide(k, w, all, fresh, now);
+            // 전에 판단하지 못해 사람이 보기로 한 박스는 새 기록이 없어도 다시 판단한다
+            boolean again = w.pickupWaybillManualCheckReasonCd != null && w.manualCheckResolvedAt == null && !all.isEmpty();
+            if (!fresh.isEmpty() || again) decide(k, w, all, fresh, now);
             return PickupResult.of(k, w.pickupId);
         });
     }
@@ -154,9 +156,18 @@ public class PickupTrackingService {
                 .map(e -> new TrackingReplay.Event(e.eventDedupKeyVal + "|" + e.eventOccurredAt, e.eventOccurredAt, e.courierEventSequenceNo, PickupCodes.waybill(e.pickupWaybillStatusCd))).toList();
         TrackingReplay.Outcome o = TrackingReplay.decide(current, replay);
         boolean uncertain = o.needsManualCheck();
+        PickupWaybillState next = o.state();
+        boolean revived = !Locked.live(w) && next != PickupWaybillState.FAILED && next != PickupWaybillState.CANCELED;
+        if (revived && k.overbooked(w)) {   // 이미 다른 박스로 다시 접수한 상품이다. 기록만 저장하고 상태는 사람이 정리할 때까지 둔다 (구현 해석)
+            next = current;
+            uncertain = true;
+        }
+        boolean held = next != o.state();
+        // 끝난 회수의 박스가 뒤늦게 움직였다. 박스의 상태는 따라가되 회수의 수량은 그대로 두고 사람이 본다
+        boolean late = next != current && next != PickupWaybillState.FAILED && k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> k.closed(l.pickupRequestItemId));
 
         boolean changed = false;
-        if (o.pickedUpAt() != null && w.pickedUpAt == null) {
+        if (!held && o.pickedUpAt() != null && w.pickedUpAt == null) {
             if (w.deliveredAt != null && o.pickedUpAt().isAfter(w.deliveredAt)) uncertain = true;   // 창고 도착보다 늦은 집화는 넣지 않고 사람이 본다
             else {
                 w.pickedUpAt = o.pickedUpAt();
@@ -164,24 +175,24 @@ public class PickupTrackingService {
                 changed = true;
             }
         }
-        String code = PickupCodes.code(o.state());
+        String code = PickupCodes.code(next);
         Event basis = null;
-        if (o.state() != current) {
-            basis = basis(all, code, w.pickedUpAt, o.state());
+        if (next != current) {
+            basis = basis(all, code, w.pickedUpAt, next);
             w.pickupWaybillStatusCd = code;
             w.statusEventOccurredAt = basis.eventOccurredAt;
-            if (o.state() == PickupWaybillState.ARRIVED) {
+            if (next == PickupWaybillState.ARRIVED) {
                 w.deliveredAt = basis.eventOccurredAt;
                 w.deliveryEvidenceCourierEventRawVal = basis.courierEventCd;
             }
-            if (o.state() == PickupWaybillState.FAILED) k.failureReason = basis.pickupFailureReasonCd;
+            if (next == PickupWaybillState.FAILED) k.failureReason = basis.pickupFailureReasonCd;
             changed = true;
         }
         boolean unmapped = fresh.stream().anyMatch(e -> e.pickupWaybillStatusCd == null);
-        if (unmapped || uncertain) {
+        if (unmapped || uncertain || late) {
             PickupSync.flag(w, unmapped ? "COURIER_CODE_UNMAPPED" : "OTHER", now);
             changed = true;
-        } else if ("OTHER".equals(w.pickupWaybillManualCheckReasonCd) && w.manualCheckResolvedAt == null && o.state() != current) {
+        } else if ("OTHER".equals(w.pickupWaybillManualCheckReasonCd) && w.manualCheckResolvedAt == null && next != current) {
             w.manualCheckResolvedAt = now;   // 빠졌던 집화 이벤트가 늦게 와서 저절로 풀림
         }
         for (Event e : fresh) {
@@ -190,7 +201,7 @@ public class PickupTrackingService {
             e.statusDecisionCd = judged(e, basis, current, uncertain, w);
             mapper.insertEvent(e);
         }
-        Event cause = basis == null ? null : fresh.contains(basis) ? basis : redecided(w, basis, fresh.get(fresh.size() - 1), before, now);
+        Event cause = basis == null ? null : fresh.contains(basis) ? basis : redecided(w, basis, all.get(all.size() - 1), before, now);
         if (changed) sync.write(w);
         sync.apply(k, now, new Cause(null, w.pickupWaybillId, cause == null ? null : cause.pickupTrackingEventId));
     }
