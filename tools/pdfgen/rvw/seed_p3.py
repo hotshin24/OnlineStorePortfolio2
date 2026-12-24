@@ -20,15 +20,18 @@ GC = ('INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, 
       'ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n')
 # 허용 최소·최대. 임시조치 기간의 30은 법정 상한(정보통신망법 44조의2 4항), 나머지 범위는 제안값이다
 RANGE = {'REVIEW_WRITE_PERIOD': (1, 365), 'REVIEW_MIN_BODY_LENGTH': (1, 100), 'REVIEW_MEDIA_MAX_CNT': (1, 10), 'REVIEW_MEDIA_MAX_SIZE': (1, 20), 'REVIEW_REPORT_HIDE_CNT': (2, 100),
-         'REVIEW_AGGREGATE_INTERVAL': (1, 60), 'REVIEW_DELETED_CONTENT_RETENTION': (1, 90), 'REVIEW_TEMP_MEASURE_PERIOD': (1, 30), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': (1, 29)}
-EDIT_N = {'REVIEW_DELETED_CONTENT_RETENTION', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
+         'REVIEW_AGGREGATE_INTERVAL': (1, 60), 'REVIEW_DELETED_CONTENT_RETENTION': (1, 90), 'REVIEW_TEMP_MEASURE_PERIOD': (1, 30), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': (1, 29),
+         'REVIEW_HIDDEN_MEDIA_RETENTION': (1, 365), 'REVIEW_OBJECTION_PERIOD': (1, 365), 'REVIEW_OBJECTION_REJECTED_MEDIA_RETENTION': (1, 90), 'REVIEW_DELETION_CONFIRMED_MEDIA_RETENTION': (1, 90), 'REVIEW_REMOVED_MEDIA_HOLD_MAX': (1, 30),
+         'REVIEW_FALSE_REPORT_LIMIT': (2, 20), 'REVIEW_FALSE_REPORT_WINDOW': (1, 36), 'HELPFUL_EXCLUSION_USE_YN': ('', ''), 'HELPFUL_BURST_MEMBER_CNT': (5, 1000), 'HELPFUL_BURST_WINDOW': (1, 24), 'HELPFUL_NEW_MEMBER_PERIOD': (1, 90),
+         'HELPFUL_NEW_MEMBER_RT_LIMIT': (1, 99), 'HELPFUL_DAILY_LIMIT': (10, 10000), 'HELPFUL_REPEAT_LIMIT': (2, 1000)}
+EDIT_N = {'REVIEW_DELETED_CONTENT_RETENTION', 'REVIEW_HIDDEN_MEDIA_RETENTION', 'REVIEW_OBJECTION_PERIOD', 'REVIEW_OBJECTION_REJECTED_MEDIA_RETENTION', 'REVIEW_DELETION_CONFIRMED_MEDIA_RETENTION', 'REVIEW_REMOVED_MEDIA_HOLD_MAX', 'REVIEW_AGGREGATE_INTERVAL'}  # 지우는 기간은 Flyway로만 (IM-571 B), 주기는 DB 이벤트에 적혀 있어 화면에서 바꿔도 달라지지 않는다
 P = [r for r in D.POLICY if r[3] != '']; assert {r[0] for r in P} == set(RANGE)
 G = RV['REVIEW_POLICY']; o = [f'-- V92__prm_review_seed.sql: 상품평 정책값 {len(P)}개, 세부 평가 항목 4개, 상태 이력 대상, 메뉴·권한 3개, 배치 작업 3개',
  '-- tools/pdfgen/rvw/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
- '-- 근거: PM-415 A·PM-422 A(정책값), IM-1353 A(세부 평가), PM-121 A·SY-57 A(상태 이력), AD-56 A(권한), PM-131 A·BT-46 A·BT-47 A(작업). 사용자 승인 2026-12-25.',
- '-- 넣지 않은 것: 영상 개수와 숨긴 사진 보관 기간(값이 정해지지 않음, PM-415 A 조건 2·5), 판매자 답글의 변경 기록 대상(답글을 열 때), 알림 문구(서버가 쓸 변수가 정해진 뒤).', '', 'SET NAMES utf8mb4;', '',
+ '-- 근거: PM-415 A·PM-422 A·PM-428 A·PM-434 A~PM-436 A(정책값), IM-1353 A(세부 평가), PM-121 A·SY-57 A(상태 이력), AD-56 A(권한), PM-131 A·BT-46 A·BT-47 A(작업). 사용자 승인 2026-12-25.',
+ '-- 넣지 않은 것: 영상 개수(이번 범위 밖, PM-415 A 조건 2), 권리침해의 저절로 공개·삭제(PM-432 보류), 판매자 답글의 변경 기록 대상(답글을 열 때), 알림 문구(서버가 쓸 변수가 정해진 뒤).', '', 'SET NAMES utf8mb4;', '',
  '-- REVIEW_POLICY 정책값', GC + row(G['gid'], 'REVIEW_POLICY', '리뷰 정책 기준값', 'Review Policy Threshold', 'PRM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)') + ';',
- CC + ',\n'.join(row(G['codes'][c], G['gid'], 'REVIEW_POLICY', c, ko, en, f'{d} ({b}).', n * 10, 'N' if c in EDIT_N else 'Y', v, u, 'INTEGER', str(RANGE[c][0]), str(RANGE[c][1])) for n, (c, ko, en, v, u, b, d) in enumerate(P, 1)) + ';', '']
+ CC + ',\n'.join(row(G['codes'][c], G['gid'], 'REVIEW_POLICY', c, ko, en, f'{d} ({b}).', n * 10, 'N' if c in EDIT_N else 'Y', v, u, 'YN' if c.endswith('_YN') else 'INTEGER', str(RANGE[c][0]), str(RANGE[c][1])) for n, (c, ko, en, v, u, b, d) in enumerate(P, 1)) + ';', '']
 E_ = RV['REVIEW_DETAIL_RATING_ITEM']; x = D.EXTRA_GROUPS[0]; assert x[0] == 'REVIEW_DETAIL_RATING_ITEM'
 CLOTH = 'OUTER,TOP,BOTTOM,ONEPIECE,JUMPSUIT'
 o += ['-- REVIEW_DETAIL_RATING_ITEM 세부 평가 항목 (IM-1353 A). ATTR1 = 묻는 관리 분류 대분류, ATTR2 = 고를 수 있는 값', GC + row(E_['gid'], x[0], x[1], x[2], 'PRM', '관리 분류 대분류', 'TEXT', '값 목록', 'TEXT', None, None, None, None, None, None, None, None, '리뷰 DETAIL_RATING_JSON의 항목. 값이 목록에 있는지, 그 상품에 묻는 항목인지는 서버가 검사한다 (PM-114 A, IM-1353 A)') + ';',

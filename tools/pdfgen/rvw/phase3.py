@@ -208,17 +208,30 @@ CODES.update({
  'REPORT_TARGET_CD': vals(('BODY', '글', 'Body', '기본'), ('MEDIA', '사진', 'Media', '그 사진만 숨긴다 (PM-422 A)'), ('SELLER_REPLY', '판매자 답글', 'Seller Reply', '고객의 리뷰를 숨기지 않는다 (PM-424 A)')),
  'SALES_CHANNEL_CD': vals(('PC', 'PC', 'PC', ''), ('MOBILE_WEB', '모바일 웹', 'Mobile Web', ''), ('APP', '앱', 'App', '')),
  'EXCLUSION_REASON_CD': vals(('CONCENTRATED', '짧은 시간 집중', 'Concentrated', '배치가 뺌'), ('EXCESSIVE_REACTION', '지나친 누름', 'Excessive Reaction', '배치가 뺌'), ('SANCTIONED_MEMBER', '제재 회원', 'Sanctioned Member', '배치가 뺌'), ('ADMIN_DECISION', '관리자 판단', 'Administrator Decision', '제외 관리자 필수'))})
-# 정책값 확정 (PM-414 A, PM-415 A 조건부, 2026-12-25 07:35). 값이 빈 두 개는 DB에 넣지 않는다: 영상은 범위 밖, 숨긴 사진 보관은 따로 검토한 뒤 확정
+# 정책값 확정 (PM-414 A, PM-415 A 조건부, 2026-12-25 07:35, PM-428 A, PM-434 A~PM-436 A 07:44). 값이 빈 영상 개수는 범위 밖이라 DB에 넣지 않는다
 _P3 = {'REVIEW_WRITE_PERIOD': ('90', 'PM-102 A, PM-127 A, PM-414 A', '배송 완료 + 이 일수 안에서 작성·수정. 삭제, 신고, 이의제기는 기간이 지나도 된다'),
  'REVIEW_MIN_BODY_LENGTH': ('10', 'PM-115 A, PM-415 A', '본문 글자 수 하한 (앱 검사)'), 'REVIEW_MEDIA_MAX_CNT': ('5', 'PM-117 A, PM-415 A', '리뷰 하나의 사진 수'),
  'REVIEW_VIDEO_MAX_CNT': ('', 'PM-117 A, PM-415 A', '영상은 이번 범위에서 뺐다. DB에 넣지 않는다'),
  'REVIEW_REPORT_HIDE_CNT': ('5', 'PM-125 A, PM-415 A, PM-422 A', '처리 전 신고를 낸 서로 다른 회원 수가 이 값 이상이면 자동 숨김'), 'REVIEW_AGGREGATE_INTERVAL': ('10', 'PM-131 A, PM-415 A', '상품 판매 상세 리뷰 캐시 DB 배치 주기'),
  'REVIEW_DELETED_CONTENT_RETENTION': ('30', 'PM-123 A, PM-415 A', '작성자가 지운 리뷰의 글을 비우기까지. 사진은 바로 파기하므로 해당하지 않는다 (415-사진 A)'),
  'REVIEW_TEMP_MEASURE_PERIOD': ('30', 'PM-143 A, PM-415 A', '숨김 시각부터 임시조치 종료까지. 정보통신망법 44조의2 4항 상한 30일 이하 (리뷰 노출 제한 CK)'), 'REVIEW_TEMP_MEASURE_ALERT_DAYS': ('3', 'PM-144 A, PM-415 A', '만료 이 일수 전에 담당에게 알림'),
- 'REVIEW_HIDDEN_MEDIA_RETENTION': ('', 'PM-120 A, PM-415 A', '숨긴 사진 보관 기간. 보관 목적, 접근 권한, 파기 필요성을 검토한 뒤 정한다 (조건 5). DB에 넣지 않는다')}
+ 'REVIEW_HIDDEN_MEDIA_RETENTION': ('90', 'PM-436 A', '신고 누적이나 관리자가 숨긴 사진의 파일을 지우기까지, 숨긴 때부터. 이의신청 기간보다 짧으면 안 된다 (서버 검사). 권리침해는 지우기로 판단하면 바로 지운다')}
 assert set(_P3) == {r[0] for r in POLICY}
-POLICY = [r[:3] + (_P3[r[0]][0],) + r[4:5] + _P3[r[0]][1:] for r in POLICY] + [('REVIEW_MEDIA_MAX_SIZE', '리뷰 사진 최대 크기', 'Review Media Maximum Size', '10', 'MEGABYTE', 'PM-415 A', '사진 한 장의 크기 상한')]
-CONFIRM = [('숨긴 사진 보관 기간', '`REVIEW_HIDDEN_MEDIA_RETENTION`을 정하지 않았다. 정할 때까지 숨긴 사진의 파일 삭제 예정 일시를 비운다 (PM-415 A 조건 5).', '`PRM_REVIEW_MEDIA`'),
+POLICY = [r[:3] + (_P3[r[0]][0],) + ((('DAY',) if r[0] == 'REVIEW_HIDDEN_MEDIA_RETENTION' else r[4:5])) + _P3[r[0]][1:] for r in POLICY] + [('REVIEW_MEDIA_MAX_SIZE', '리뷰 사진 최대 크기', 'Review Media Maximum Size', '10', 'MEGABYTE', 'PM-415 A', '사진 한 장의 크기 상한'),
+ ('REVIEW_OBJECTION_PERIOD', '리뷰 이의신청 기간', 'Review Objection Period', '90', 'DAY', 'PM-436 A', '숨긴 때부터 이 일수 안에 이의를 낼 수 있다. 화면에 마지막 날을 보인다. 법률 검토 항목'),
+ ('REVIEW_OBJECTION_REJECTED_MEDIA_RETENTION', '이의 기각 리뷰 미디어 보관 기간', 'Objection Rejected Review Media Retention', '30', 'DAY', 'PM-436 A', '이의를 기각한 때부터 숨긴 사진의 파일을 지우기까지'),
+ ('REVIEW_DELETION_CONFIRMED_MEDIA_RETENTION', '삭제 확정 리뷰 미디어 보관 기간', 'Deletion Confirmed Review Media Retention', '30', 'DAY', 'PM-436 A', '관리자가 삭제를 확정한 때부터 사진의 파일을 지우기까지. 권리침해로 지우는 사진은 바로 지운다'),
+ ('REVIEW_REMOVED_MEDIA_HOLD_MAX', '뺀 사진 예외 보존 최대 기간', 'Removed Review Media Maximum Hold', '30', 'DAY', 'PM-434 A', '작성자가 뺀 사진은 바로 지운다. 권리침해로 가려 두었거나 처리 전 신고·이의가 있는 사진만 처리가 끝날 때까지, 늦어도 뺀 날부터 이 일수까지 둔다'),
+ ('REVIEW_FALSE_REPORT_LIMIT', '허위 신고 제외 기준 횟수', 'Review False Report Limit', '3', 'COUNT', 'PM-428 A', '집계 기간 안에 허위로 확정된 신고가 이 횟수 이상인 회원의 신고는 자동 숨김에 세지 않는다. 단순 기각은 세지 않고, 신고는 계속 받아 담당자에게 보인다'),
+ ('REVIEW_FALSE_REPORT_WINDOW', '허위 신고 집계 기간', 'Review False Report Window', '12', 'MONTH', 'PM-428 A', '허위로 확정된 신고를 세는 최근 기간 (1년)'),
+ ('HELPFUL_EXCLUSION_USE_YN', '도움돼요 거르기 사용 여부', 'Helpful Exclusion Use Flag', 'N', '', 'PM-435 A', '도움돼요 조작 규칙으로 누름을 집계에서 뺄지. 독립 검증 전까지 N'),
+ ('HELPFUL_BURST_MEMBER_CNT', '도움돼요 몰림 기준 회원 수', 'Helpful Burst Member Count', '30', 'COUNT', 'PM-435 A', '한 리뷰에 몰림 시간 안에 누른 회원이 이 수 이상이고 새 회원 비율을 넘으면 새 회원의 누름을 뺀다'),
+ ('HELPFUL_BURST_WINDOW', '도움돼요 몰림 시간', 'Helpful Burst Window', '1', 'HOUR', 'PM-435 A', '몰림을 보는 시간'),
+ ('HELPFUL_NEW_MEMBER_PERIOD', '도움돼요 새 회원 기준 기간', 'Helpful New Member Period', '7', 'DAY', 'PM-435 A', '가입한 뒤 이 일수 안의 회원을 새 회원으로 본다'),
+ ('HELPFUL_NEW_MEMBER_RT_LIMIT', '도움돼요 새 회원 비율 한도', 'Helpful New Member Rate Limit', '50', 'PERCENT', 'PM-435 A', '몰린 회원 중 새 회원의 비율이 이 값을 넘으면 해당한다'),
+ ('HELPFUL_DAILY_LIMIT', '회원별 하루 도움돼요 한도', 'Daily Helpful Limit Per Member', '100', 'COUNT', 'PM-435 A', '한 회원이 하루에 이 수를 넘겨 누른 것을 뺀다'),
+ ('HELPFUL_REPEAT_LIMIT', '도움돼요 되풀이 한도', 'Helpful Repeat Limit', '10', 'COUNT', 'PM-435 A', '한 리뷰에 누름과 취소를 이 횟수를 넘겨 되풀이하면 그 누름을 뺀다')]
+CONFIRM = [('이의신청 기간과 탈퇴 사진 즉시 파기', '90일과 바로 파기가 개인정보 보호법 21조, 정보통신망법 44조의2에 맞는지 [확인 필요: 법무] (PM-436 A 조건).', '`PRM_REVIEW_MEDIA`'),
  ('임시조치 기한 경과', '30일 안에 판단하지 못한 임시조치를 어떻게 닫을지 (PM-432).', '`PRM_REVIEW_MODERATION`'), ('증거 보존 예외', '고객이 지운 사진을 증거로 남길 수 있는 경우 (PM-434).', '`PRM_REVIEW_MEDIA`'),
  ('조작 판정 기준', '집계에서 빼는 숫자 기준 (PM-435).', '`PRM_REVIEW_HELPFUL`'), ('리뷰 적립', '적립금 정책과 함께 정한다 (PM-407 A 조건 1, PM-408).', '테이블 없음'),
  ('세부 평가 항목 값', '`REVIEW_DETAIL_RATING_ITEM` 값 4개는 [제안] 예시다 (PM-114 A).', '`REVIEW_DETAIL_RATING_ITEM`')]
