@@ -122,7 +122,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'INVALID_MODEL_DOWN', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INVALID_MODEL_DOWN', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -194,6 +194,8 @@ class Judge(unittest.TestCase):
 
     def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, False, True], [scenarios.recordable(*x) for x in ((True, 2), (True, 1), (False, 1))])
 
+    def test_judge5(s): s.assertEqual([True, False, None, None, False], [scenarios.judge5(*x) for x in ((4, 3), (9, 3), (4, 8), (9, 8), (30, 8))]); s.assertEqual(25, scenarios.spread([100, 125, 110]))
+
     def test_after_kill(s):
         done, open_ = ['SUCCEEDED', '', '0.01', '2026-12-24 21:00:00', ''], ['RUNNING', '', '0', '', '']; closed = ['FAILED', 'SERVER_STOPPED', '0.05', '2026-12-24 21:06:00', '']; f = scenarios.after_kill
         s.assertEqual({}, f({'1': done, '2': open_}, {'1': done, '2': closed}, [('2', '0.05')])); s.assertEqual({'먼저 끝난 실행이 바뀜': 1}, f({'1': done}, {'1': closed}, []))
@@ -262,7 +264,7 @@ class Ops(unittest.TestCase):
 class Report(unittest.TestCase):
     def test_empty_is_not_a_result(s):
         with tempfile.TemporaryDirectory() as d: old, report.RESULT = report.RESULT, d + '/none'; h = report.page(d); report.RESULT = old
-        s.assertGreaterEqual(h.count('아직 재지 않음'), 14); s.assertNotIn('>통과<', h)
+        s.assertGreaterEqual(h.count('아직 재지 않음'), 15); s.assertNotIn('>통과<', h)
 
 
 if __name__ == '__main__':      # 묶음끼리 서로 기대지 않아 함께 돌린다. 하나라도 실패하면 1
