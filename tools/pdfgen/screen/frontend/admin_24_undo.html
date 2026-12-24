@@ -34,7 +34,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 
 pages/shipments/ShipmentDetailPage.tsx   /shipments/:id   (관리자 04, 처리 단추는 can(me,"DLV_SHIPMENT","WRITE")일 때만)
 │ Open += { k:"workCancel" } | { k:"cancelRequest"|"cancelConfirm"|"cancelWithdraw"; shipment } | { k:"reissue"; waybill }
-│ liveShipments = shipments − CANCELED_BEFORE_DISPATCH · liveWaybills = 그 출고의 운송장 − INVOICE_CANCELED      (반영 해석)
+│ liveShipments = shipments − CANCELED_BEFORE_DISPATCH · liveWaybills = 그 출고의 운송장 − WAYBILL_CANCELED      (반영 해석)
 │ pending = 출발 대기 출고 · cancelRequested = pending.CANCEL_REQUESTED_AT · carrierOpen = carrierCancelOpen(운송장) 하나라도
 │ workCancelable = 요청 WAREHOUSE_WORKING &amp;&amp; 출발 대기 출고 없음 &amp;&amp; 모든 줄 SHIPPED_QTY 0
 ├ section.card[aria-labelledby=sec-work]  h2 "출고 작업"
@@ -52,10 +52,10 @@ pages/shipments/ShipmentDetailPage.tsx   /shipments/:id   (관리자 04, 처리 
 │  └ p.form.alert 출발이 막힌 사유 (그대로)
 └ section.block[aria-labelledby=sec-ship]  h2 "출고·운송장"
    ├ p.lead 출고 줄 + (취소 요청 중·출발 대기) span.badgeStrong "취소 요청 중"
-   └ table.table  td 송장번호.nowrap { TRACKING_NO + (REISSUED_FROM_WAYBILL_ID) div.muted.nowrap "재발번 ← {이전 송장 또는 운송장 ID}" }
+   └ table.table  td 송장번호.nowrap { TRACKING_NO + (REISSUED_FROM_SHIPMENT_WAYBILL_ID) div.muted.nowrap "재발번 ← {이전 송장 또는 운송장 ID}" }
                   td 처리 span.rowTools
-                     ├ "포장 확인"  on: 출발 전 &amp;&amp; 포장 확인 없음 &amp;&amp; INVOICE_ISSUED
-                     └ "송장 재발번" on: 출고 AWAITING_DISPATCH &amp;&amp; 취소 요청 없음 &amp;&amp; INVOICE_ISSUED  → ReissueDialog (IM-807 A)
+                     ├ "포장 확인"  on: 출발 전 &amp;&amp; 포장 확인 없음 &amp;&amp; WAYBILL_ISSUED
+                     └ "송장 재발번" on: 출고 AWAITING_DISPATCH &amp;&amp; 취소 요청 없음 &amp;&amp; WAYBILL_ISSUED  → ReissueDialog (IM-807 A)
 
 pages/shipments/ShipmentDialogs.tsx   (Shell = Dialog + DialogActions, form#shipment-dialog-form, 사유 1~167자 필수 reasonOk)
 ├ WorkCancelDialog     p.lead "출고 요청 #… · 지금 상태 → 출고 대기" · MemoField 사유

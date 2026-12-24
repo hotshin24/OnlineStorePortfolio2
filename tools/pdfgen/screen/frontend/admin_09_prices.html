@@ -32,7 +32,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="treeFull"><pre>App.tsx SCREENS.PRD_PRICE_CHANGE  products/price-changes · products/price-changes/new · products/price-changes/:requestNo
 config/menu.ts PRD_PRICE_CHANGE path /products/price-changes (메뉴에 이미 있던 경로, 태그 트리 초안의 /prices/requests 대신)
 layout/RequireMenu (PRD_PRICE_CHANGE READ) · 개인정보가 없어 열람 사유 칸 없음
-고를 값: useQuery ["styleOptions"] → GET /api/admin/styles/options (+ PRD_PRICE_HIST · PRD_PRICE_CHANGE_REQUEST · PRD_PRICE_END_CHANGE 컬럼 코드)
+고를 값: useQuery ["styleOptions"] → GET /api/admin/styles/options (+ PRD_PRICE_HIST · PRD_PRICE_CHANGE_REQUEST · PRD_PRICE_APPLY_END_CHANGE 컬럼 코드)
 
 /products/price-changes  PriceRequestListPage                  (설계 가격 1쪽 ①, IM-627 A)
 ├─ div.pageHead  h1 "가격 변경 요청·결재" · p.notice[role=status] location.state.notice
@@ -70,7 +70,7 @@ layout/RequireMenu (PRD_PRICE_CHANGE READ) · 개인정보가 없어 열람 사�
 │  │         | 사유 select (PRICE_CHANGE_REASON, 복귀 RESTORE 뺌) + div.problem (금액·10원 단위·시작·종료·SKU) | [지우기]
 │  ├─ section 종료 변경 n줄
 │  │   table 대상 행 (품번 · 대상 · 금액) | 지금 종료 | 새 종료 datetime-local | 유형 (처음 종료 정하기·연장·앞당기기, 화면 표시)
-│  │         | 사유 select (PRICE_END_CHANGE_REASON) | 상세 (기타면 필수) | [지우기]
+│  │         | 사유 select (PRICE_APPLY_END_CHANGE_REASON) | 상세 (기타면 필수) | [지우기]
 │  ├─ section.card 기존 가격 예약과 겹칩니다 (409 PRICE_SCHEDULE_OVERLAP일 때만, 오류 본문 overlaps → lib/api ApiError.body)
 │  │   fieldset × 스타일  legend 품번 · ul 기존 예약 #번호 금액 기간 ↔ 입력 기간
 │  │     radio ◉ 이 스타일 빼기 (EXCLUDE) ○ 기존 예약 철회하고 이 요청으로 (WITHDRAW_EXISTING, 종료 연장 겹침이면 막음)

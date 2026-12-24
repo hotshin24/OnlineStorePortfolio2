@@ -44,7 +44,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   ├ VerificationFields  fieldset legend"본인 확인"  SelectField 확인 방법 ← GET /api/admin/members/request-options .verificationMethods
   │                     MemoField 확인 메모 1~200자 ("이름·연락처는 적지 마세요")
   ├ LogoutAllDialog   "살아 있는 기기 n대" · POST /{no}/logout-all → "모든 기기에서 로그아웃 / 로그인된 기기가 없었습니다"
-  ├ WithdrawalDialog  + SelectField 탈퇴 사유(선택, WITHDRAWAL_REASON) + 기타면 MemoField 167자 · POST /{no}/withdrawal-requests → 확정 예정 일시
+  ├ WithdrawalDialog  + SelectField 탈퇴 사유(선택, MEMBER_WITHDRAWAL_REASON) + 기타면 MemoField 167자 · POST /{no}/withdrawal-requests → 확정 예정 일시
   ├ AdRefusalDialog   fieldset 체크(adItems ∩ 지금 동의, 처음 모두) · POST /{no}/ad-refusals → 거부한 항목 / 바뀐 것 없음
   └ TestAccountDialog MemoField 사유 1~200자 · PUT /{no}/test-account {testAccount: !지금}
  MBR_REQUEST는 사이드바에 넣지 않음 (설계 화면 "없음", 권한 이름으로만)

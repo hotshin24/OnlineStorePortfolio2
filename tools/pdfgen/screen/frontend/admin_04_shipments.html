@@ -98,7 +98,7 @@ ShipmentDialogs.tsx (공용 Dialog + DialogParts, Shell = 제목·확인 단추 
                        SelectField 박스 크기 (실제 쓴 박스)          → POST /api/admin/shipments → POST …/shipments/{id}/waybills
                        발번 실패면 만든 출고로 "첫 박스 다시 발번"
   BoxDialog (wide)     BoxLines · 박스 크기 · 담을 수량 초과 막음      → POST /api/admin/shipments/{id}/waybills
-  PackDialog           SelectField 확인 방법 (바코드 검수 / 수기 실물 확인) → POST /api/admin/waybills/{id}/pack-verification
+  PackDialog           SelectField 확인 방법 (바코드 스캔 확인 / 수기 실물 확인) → POST /api/admin/waybills/{id}/pack-verification
   DispatchDialog       운송장 n개 요약                                → POST /api/admin/shipments/{id}/dispatch
   PickShortageDialog   결품 수량 (1~남은 수량) · WMS 결품 통지 번호(영문·숫자 8~40자) → POST /api/admin/shipment-request-items/{id}/pick-shortage
   DeliverDialog        배송 완료 일시 (출고 일시 ~ 지금, datetime-local 초) · MemoField 확인 근거 (필수, 167자)

@@ -53,8 +53,8 @@ pages/shipments/ShipmentDialogs.tsx   (Shell · MemoField · SelectField · useR
  │    │   div.wrap > table  thead[ ☐ | 송장번호 | 상태 | 담긴 상품 ]
  │    │     tr 송장 취소 아닌 박스마다
  │    │       td input[type=checkbox aria-label="송장 …"]  처음: 되돌릴 수 있는 박스 모두 체크
- │    │          disabled: 송장 발번(INVOICE_ISSUED) 아님 · 미수령 확정·재발송 있음 → 상태 칸 아래 이유
- │    │       td.nowrap 송장번호 · td 상태(WAYBILL_STATUS) · td 상품명 · 담은 수량 (줄마다)
+ │    │          disabled: 송장 발번(WAYBILL_ISSUED) 아님 · 미수령 확정·재발송 있음 → 상태 칸 아래 이유
+ │    │       td.nowrap 송장번호 · td 상태(SHIPMENT_WAYBILL_STATUS) · td 상품명 · 담은 수량 (줄마다)
  │    ├ SelectField "무효 사유"  DISPATCH_VOID_REASON (NOT_LOADED 상차 누락 · WRONG_CONFIRM 잘못 확정 · OTHER 기타)
  │    ├ label.check  ☐ 택배사 조회에서 아직 집화 전인 것을 확인했습니다 (필수, notPickedUpConfirmed)
  │    ├ label.check  ☐ 창고 작업도 취소 (cancelWork)   (IM-909 B: 사유가 잘못 확정이면 처음 켜짐,
