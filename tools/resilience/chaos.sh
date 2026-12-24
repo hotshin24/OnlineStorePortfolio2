@@ -14,7 +14,7 @@ turn() { local o; o="$(bash "$TURN_SH" show)"; o="${o%%$'\n'*}"; case "$o" in "1
 root() { docker exec -i -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" shop-chaos "$@"; }
 port() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true; }
 # 이 스크립트가 띄운 것만: PID 파일이 있고 그 PID의 명령이 우리 것일 때
-mine() { local p; p="$(cat "$W/$1.pid" 2>/dev/null)" && ps -p "$p" -o command= 2>/dev/null | grep -q "$2" && echo "$p" || true; }
+mine() { local p; [ -f "$W/$1.pid" ] || return 0; p="$(cat "$W/$1.pid" 2>/dev/null)" && ps -p "$p" -o command= 2>/dev/null | grep -q "$2" && echo "$p" || true; }
 halt() { local p; p="$(mine "$1" "$2")"; if [ -n "$p" ]; then kill "${3:--TERM}" "$p"; for _ in $(seq 1 60); do ps -p "$p" >/dev/null || break; sleep .5; done; fi; rm -f "$W/$1.pid"; }
 wait_http() { for _ in $(seq 1 240); do curl -s -o /dev/null "http://127.0.0.1:$1/" && return 0; sleep .5; done; tail -30 "$W/server.log"; die "$1 포트가 열리지 않음"; }
 helpers() {
