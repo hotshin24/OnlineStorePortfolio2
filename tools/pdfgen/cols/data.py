@@ -1023,6 +1023,10 @@ CODES = {
  'LAST_PAYMENT_METHOD_CD / PAYMENT_METHOD_CD': [('CARD','카드','Card','결제 `PAY_PAYMENT.PAYMENT_METHOD_CD` 값 목록 재사용 (C-220 A)',1),('ONE_CLICK','원클릭 (저장 카드)','One-Click Saved Card','',2),('EASY_PAY','간편결제','Easy Pay','',3),('VIRTUAL_ACCOUNT','가상계좌','Virtual Account','',4),('ACCOUNT_TRANSFER','계좌이체','Account Transfer','',5),('MOBILE_PHONE','휴대폰 결제','Mobile Phone Payment','',6),('GIFT_CERTIFICATE','외부 상품권','External Gift Certificate','2차. 저장 결제수단에는 쓰지 않는다(애플리케이션이 막음). 결제 PYC-216 A, 회원 45-2',7)],
 }
 
+# 2차 확정 2개 (C-312 A~C-315 A)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
+
 CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인) [닫힘]', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 2026-12-07 C-274 A로 닫았다: 시스템이 인증 대기값 암호문 `PENDING_VALUE_ENC`를 두었다 (시스템 SY-16 A).', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),
  ('회원 ↔ 배송지 순환 FK (C-47) [닫힘]', '2026-12-05 C-255 A로 닫았다: DDL 생성기(IM-4 A)는 도메인 파일에서 테이블을 모두 만든 뒤 FK를 `ALTER TABLE`로 걸고, 기본 배송지 FK는 C-188 B로 회원 상세 `MBR_MEMBER_DETAIL`에 있으며 부모 배송지가 2차라 1차 DDL에서는 `V10__cross_fk.sql`의 1차 밖 부모 FK 주석 목록에 있고 배송지 테이블을 만드는 2차 Flyway 파일에서 건다. '
