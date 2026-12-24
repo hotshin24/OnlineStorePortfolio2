@@ -80,7 +80,7 @@ SYS_CODE_DAILY_CHECK	POLICY_VALUE_INVALID	정책값이 비었거나 형식 또�
 재고 예외	INTERNAL_RECONCILIATION_TRANSFER	창고 사이에 보낸 수량과 받은 수량의 기록이 맞지 않음	STOCK_EXCEPTIONS	출발·도착 기록 확인
 재고 예외	FIELD_DISCOVERY	창고에서 실제 수량이 다른 것을 직접 발견해 등록함	STOCK_EXCEPTIONS	실제로 세어 조정하거나 조정 없이 마무리
 재고 예외	OVERDUE_INBOUND_PLAN	보낸 창고 이동 물량이 도착 확인 기한을 넘김	STOCK_EXCEPTIONS	도착했는지 받는 창고에 확인
-SYS_DAILY_CHECK	AI_CONTENT_OVERDUE	보관 기간이 지난 AI 질문과 답이 지워지지 않고 남음	-	AI 기록 보관 정리 작업이 성공했는지 확인
+SYS_DAILY_CHECK	AI_CONTENT_OVERDUE	보관 기간이 지난 AI 기록에 질문·답, 근거, 회원 연결이 남음	-	AI 기록 보관 정리 작업이 성공했는지 확인
 SYS_DAILY_CHECK	AI_CONTENT_RETENTION	AI 질문과 답의 보관 만료일이 정한 기간보다 늦음	-	AI 접수가 보관 기간 정책값을 제대로 읽는지 확인
 SYS_DAILY_CHECK	AI_WITHDRAWN_MEMBER	탈퇴가 끝난 회원의 AI 실행이나 대화가 회원과 이어져 있음	-	회원 탈퇴 확정 작업의 결과 확인
 SYS_DAILY_CHECK	AI_CONVERSATION_OWNER	AI 대화의 주인과 그 안에 든 실행의 주인이 다름	-	개발 담당자에게 알리고 그 대화를 확인

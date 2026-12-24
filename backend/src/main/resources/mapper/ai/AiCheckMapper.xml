@@ -5,8 +5,11 @@
     <select id="find" resultType="string">
         SELECT CAST(ID AS CHAR) FROM (
         <choose>
-            <!-- C01 보관 기간이 지난 AI 질문과 답이 지워지지 않고 남음 -->
-            <when test="rule == 'AI_CONTENT_OVERDUE'">SELECT AI_RUN_ID AS ID FROM SYS_AI_RUN WHERE PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT &lt; #{today} - INTERVAL 1 DAY</when>
+            <!-- C01 보관 기간이 지난 AI 기록에 질문·답, 도구 인자·근거, 회원 연결 가운데 하나라도 남음 (V33) -->
+            <when test="rule == 'AI_CONTENT_OVERDUE'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r WHERE r.PII_RETENTION_END_DT &lt; #{today} - INTERVAL 1 DAY
+               AND (r.PII_PURGED_AT IS NULL OR r.MEMBER_ID IS NOT NULL OR EXISTS (SELECT 1 FROM SYS_AI_TOOL_CALL x WHERE x.AI_RUN_ID = r.AI_RUN_ID AND (x.EVIDENCE_JSON IS NOT NULL OR JSON_LENGTH(x.PARAMETER_JSON) &gt; 0)))
+            UNION ALL SELECT CONCAT('C', v.AI_CONVERSATION_ID) FROM SYS_AI_CONVERSATION v JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'CONTENT_RETENTION_PERIOD'
+             WHERE v.MEMBER_ID IS NOT NULL AND v.LAST_QUESTION_AT &lt; #{today} - INTERVAL CAST(c.ATTR1_VAL AS SIGNED) DAY - INTERVAL 1 DAY</when>
             <!-- C02 AI 질문과 답의 보관 만료일이 정한 기간보다 늦음 -->
             <when test="rule == 'AI_CONTENT_RETENTION'">SELECT r.AI_RUN_ID AS ID FROM SYS_AI_RUN r JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'AI_POLICY' AND c.CODE_CD = 'CONTENT_RETENTION_PERIOD'
              WHERE r.ACCEPTED_AT &gt;= #{since} AND (c.UPDATED_AT IS NULL OR r.ACCEPTED_AT &gt; c.UPDATED_AT) AND r.PII_RETENTION_END_DT &gt; DATE(r.ACCEPTED_AT) + INTERVAL CAST(c.ATTR1_VAL AS SIGNED) DAY</when>
