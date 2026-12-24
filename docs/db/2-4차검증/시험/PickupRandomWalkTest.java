@@ -111,13 +111,14 @@ class PickupRandomWalkTest {
                     String why = step(did, "더 온 것 반품" + i.pickupRequestId, false, () -> h.counts.handleExcess(i.pickupRequestItemId, "RETURN_TO_CUSTOMER", h.items.get(i.pickupRequestItemId).rowVer, 7));
                     if (why != null) return why;
                 }
-                int miss = i.requestQty - i.canceledQty - i.arrivedQty - h.lines.values().stream().filter(l -> l.pickupRequestItemId == i.pickupRequestItemId && "BOX_LOST".equals(l.countMethodCd)).mapToInt(l -> l.bookedQty).sum();
+                int miss = i.requestQty - i.canceledQty - h.items.get(i.pickupRequestItemId).arrivedQty;
                 for (Line l : new ArrayList<>(h.lines.values())) {
-                    if (l.pickupRequestItemId != i.pickupRequestItemId || l.shortageQty() == 0 || "BOX_LOST".equals(l.countMethodCd)) continue;
+                    if (l.pickupRequestItemId != i.pickupRequestItemId || l.shortageQty() == 0) continue;
                     int np = Math.max(0, Math.min(miss, l.shortageQty()));
                     miss -= np;
                     int left = l.shortageQty() - np;
-                    String why = step(did, "원인 박스" + l.pickupWaybillId + " 안 넣음" + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, 0, np, left, l.rowVer, 7));
+                    boolean gone = "BOX_LOST".equals(l.countMethodCd);   // 분실로 확정한 박스의 상품이 다른 박스에서 나왔으면 분실에서 빼야 한다
+                    String why = step(did, "원인 박스" + l.pickupWaybillId + (gone ? " 분실" : " 안 넣음") + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, gone ? np : 0, gone ? 0 : np, left, h.lines.get(PickupEndingsTest.key(l.pickupWaybillId, l.pickupRequestItemId)).rowVer, 7));
                     if (why != null) return why;
                 }
             }
