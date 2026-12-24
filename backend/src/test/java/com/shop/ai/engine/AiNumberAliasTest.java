@@ -30,6 +30,7 @@ class AiNumberAliasTest {
     @DisplayName("고객과 이어지는 번호는 모두 바뀌고, 되돌리면 처음 글과 한 글자도 다르지 않다")
     void hidesEveryNumber() {
         for (String no : List.of("20261213-3792MA", "20261213-010123", "20261124-K3F8QZ001", "20261124-K3F8QZ001-C002", "C20261224-AB12CD", "Q20261224-AB12CD", "M0837965194", "20261213-3792ma", "20261213\u20133792MA", "20261213 3792MA")) {
+            AiNumberAlias alias = new AiNumberAlias(new Random(7));   // 앞에서 본 번호와 섞이지 않게
             String said = "주문" + no + "은 어디 있어? {\"orderNo\":\"" + no + "\"}", sent = alias.hide(said);
             assertThat(sent).as(no).doesNotContain(no);
             assertThat(names(sent)).as("같은 번호는 같은 이름").hasSize(2).allMatch(names(sent).getFirst()::equals);
@@ -81,5 +82,19 @@ class AiNumberAliasTest {
         assertThat(alias.restore(other)).isEqualTo(other);
         String mine = alias.hide("20261213-3792MA");
         assertThat(alias.restore(Map.<String, Object>of("orderNo", mine, "limit", 3))).isEqualTo(Map.of("orderNo", "20261213-3792MA", "limit", 3));
+    }
+
+    @Test
+    @DisplayName("같은 주문을 소문자, 빈칸, 긴 줄표로 적어도 이름은 하나이고, 되돌리면 자료의 번호다")
+    void oneNamePerOrder() {
+        String sent = alias.hide("20261213-3792ma 상태, 20261213 3792MA, 20261213\u20133792MA {\"orderNo\":\"20261213-3792MA\"}");
+        assertThat(names(sent)).hasSize(4).allMatch(names(sent).getFirst()::equals);
+        assertThat(alias.restore(names(sent).getFirst())).isEqualTo("20261213-3792MA");
+    }
+
+    @Test
+    @DisplayName("도구 인자는 모두 값 하나다. 목록이나 묶음을 받는 종류를 더하면 되돌리는 곳도 고쳐야 한다")
+    void argumentsAreSingleValues() {
+        assertThat(com.shop.ai.tool.AiTool.Type.values()).extracting(Enum::name).containsExactlyInAnyOrder("CODE", "NO", "INT", "DATE", "DECIMAL", "TEXT");
     }
 }

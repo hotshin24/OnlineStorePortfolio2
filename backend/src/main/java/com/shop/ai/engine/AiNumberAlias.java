@@ -19,6 +19,7 @@ final class AiNumberAlias {
     /** 주문번호와 거기서 나온 번호(결제, 취소, 출고, 문의, 클레임), 회원번호, "송장번호"라고 적은 뒤의 숫자. 사람이 소문자나 빈칸, 긴 줄표로 적은 것도 본다 */
     private static final Pattern NUMBER = Pattern.compile("(?<![A-Za-z0-9])(?:[A-Za-z]?20[0-9]{6}(?:[\\p{Pd}\\u2212]| (?=[A-Z0-9]*[A-Z]))[A-Za-z0-9]{6}(?:[0-9]{3})?(?:-C[0-9]{3})?|[Mm][0-9]{10})(?![A-Za-z0-9])"
             + "|(?<=(?:송장|송장번호|송장 번호)[^0-9A-Za-z]{0,4})[1-9][0-9]{2,3}-?[0-9]{4}-?[0-9]{3,6}(?![0-9-])");
+    private static final Pattern DASH = Pattern.compile("[\\p{Pd}\\u2212 ]");
     private static final String PREFIX = "REF-";
     private static final Pattern ALIAS = Pattern.compile("(?<![A-Za-z0-9])REF-[A-Z0-9]+(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE);
     /** 헷갈리는 0·O·1·I·L은 뺀다. 이름마다 글자 셋 + 숫자 하나라 답 검사가 번호로 알아본다 */
@@ -31,8 +32,8 @@ final class AiNumberAlias {
 
     AiNumberAlias(RandomGenerator random) { this.random = random; }
 
-    /** 모델에 보낼 글. 같은 번호는 이 실행에서 늘 같은 이름이다. 번호가 없으면 받은 글 그대로 */
-    String hide(String text) { return text == null ? null : NUMBER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(aliasOf.computeIfAbsent(m.group(), this::alias))); }
+    /** 모델에 보낼 글. 같은 번호는 이 실행에서 늘 같은 이름이다(사람이 소문자나 빈칸으로 적은 것도). 번호가 없으면 받은 글 그대로 */
+    String hide(String text) { return text == null ? null : NUMBER.matcher(text).replaceAll(m -> Matcher.quoteReplacement(alias(m.group()))); }
 
     /** 모델이 준 글. 모르는 이름은 대문자로만 바꿔 그대로 둔다 */
     String restore(String text) {
@@ -43,7 +44,7 @@ final class AiNumberAlias {
         });
     }
 
-    /** 도구 인자. 글로 된 값만 되돌린다 */
+    /** 도구 인자. 글로 된 값만 되돌린다. 목록이나 묶음을 받는 인자는 지금 없고, 생기면 여기도 고친다 (AiNumberAliasTest가 지킴) */
     Map<String, Object> restore(Map<String, Object> args) {
         if (args == null || args.values().stream().noneMatch(String.class::isInstance)) return args;
         Map<String, Object> out = new java.util.LinkedHashMap<>(args);
@@ -51,16 +52,22 @@ final class AiNumberAlias {
         return out;
     }
 
-    private String alias(String number) {
+    /** 되돌릴 때는 자료에 있는 모양을 쓴다. 자료에 없으면 사람이 처음 적은 그대로 */
+    private String alias(String written) {
+        String key = DASH.matcher(written.toUpperCase(Locale.ROOT)).replaceAll("-"), a = aliasOf.computeIfAbsent(key, k -> name());
+        if (written.equals(key)) numberOf.put(a, written);
+        else numberOf.putIfAbsent(a, written);
+        return a;
+    }
+
+    /** 이 실행의 다른 이름과 두 글자 이상 다른 새 이름 */
+    private String name() {
         while (true) {
             char[] c = new char[4];
             int digit = random.nextInt(4);
             for (int i = 0; i < 4; i++) c[i] = i == digit ? DIGITS.charAt(random.nextInt(DIGITS.length())) : LETTERS.charAt(random.nextInt(LETTERS.length()));
             String a = PREFIX + new String(c);
-            if (numberOf.keySet().stream().allMatch(b -> differs(a, b) >= 2)) {
-                numberOf.put(a, number);
-                return a;
-            }
+            if (numberOf.keySet().stream().allMatch(b -> differs(a, b) >= 2)) return a;
         }
     }
 
