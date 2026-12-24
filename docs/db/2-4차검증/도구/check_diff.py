@@ -26,6 +26,15 @@ def load():
     s = open(SRC, encoding='utf-8').read(); out = {}
     for t, body in re.findall(r'CREATE TABLE (\w+) \((.*?)\n\) ENGINE', s, re.S):
         out[t] = {m[0]: m[1] for m in re.findall(r'CONSTRAINT (CK_\w+) CHECK \((.*)\),?$', body, re.M)}
+    # 같은 폴더의 뒤 번호 V 파일이 제약을 바꾸면 그것까지 반영한다
+    num = lambda f: int(re.match(r'V(\d+)__', f)[1]) if re.match(r'V(\d+)__.*\.sql$', f) else -1
+    me = os.path.basename(SRC); d = os.path.dirname(os.path.abspath(SRC))
+    for f in sorted((x for x in os.listdir(d) if num(x) > num(me) >= 0), key=num):
+        q = open(os.path.join(d, f), encoding='utf-8').read()
+        for t, body in re.findall(r'ALTER TABLE (\w+)\s+(.*?);\s*$', q, re.S | re.M):
+            if t not in out: continue
+            for k in re.findall(r'DROP (?:CHECK|CONSTRAINT) (\w+)', body): out[t].pop(k, None)
+            for k, e in re.findall(r'ADD CONSTRAINT (CK_\w+) CHECK \((.*)\)\s*,?\s*$', body, re.M): out[t][k] = e
     return out
 T1, T2, T3 = '2026-12-10 09:00:00', '2026-12-12 09:00:00', '2026-12-14 09:00:00'
 D0, D1, D2, D3 = '2026-12-05', '2026-12-10', '2026-12-20', '2027-12-05'
@@ -83,6 +92,7 @@ b3 = dict(b2, ACCIDENT_STATUS_CD='CLOSED', COMPENSATION_RECEIVED_AMT=50000, COMP
 b4 = dict(b0, ACCIDENT_STATUS_CD='CLOSED', ACCIDENT_CLOSE_REASON_CD='NO_LOSS', ACCIDENT_TYPE_CD='DELAY', DEADLINE_BASE_DT=None, COURIER_NOTICE_DEADLINE_DT=None, LIABILITY_EXPIRY_DT=None)
 
 # ---------------------------------------------------------------- 회수 요청 상품
+# ④는 DC-268 A(2026-12-25 사용자 확정)로 바뀐 식: 다 왔으면 완료, 덜 왔으면 모두 접수했거나 취소한 뒤에만
 def rule_item(r):
     bad = []; g = lambda c, ok: ok or bad.append(c)
     req, can, bk, pu, rb, arr, na, ex, lost, dmg = (r[c] for c in ('REQUEST_QTY', 'CANCELED_QTY', 'BOOKED_QTY', 'PICKED_UP_QTY', 'REBOOKED_QTY', 'ARRIVED_QTY', 'NOT_ARRIVED_QTY', 'EXCESS_ARRIVED_QTY', 'COURIER_LOST_QTY', 'COURIER_DAMAGED_QTY'))
@@ -90,7 +100,7 @@ def rule_item(r):
     g('대상 하나', n(r['SKU_ID']) != n(r['FREEBIE_ITEM_ID']))
     g('0 이상', req >= 1 and min(can, bk, pu, rb, arr, na, ex, lost, dmg, r['ROW_VER']) >= 0)
     g('①', can + bk <= req); g('집화<=접수', pu <= bk); g('②', can + arr + na <= req); g('③', ex == 0 or can + arr == req)
-    g('④', not done or (can + bk == req and can + arr + na == req and can < req)); g('⑤', (s == 'CANCELED') == (can == req)); g('⑥', done or na == 0)
+    g('④', not done or (can + arr + na == req and can < req and (na == 0 or can + bk == req))); g('⑤', (s == 'CANCELED') == (can == req)); g('⑥', done or na == 0)
     g('분실<=미도착', not done or lost <= na); g('훼손<=도착+초과', dmg <= arr + ex)
     a, b = r['FIRST_ARRIVED_AT'], r['LAST_ARRIVED_AT']; g('도착 일시', (arr + ex >= 1) == f(a) and same(a, b) and le(a, b))
     g('취소 짝', (can >= 1) == f(r['LAST_CANCELED_AT']) and same(r['LAST_CANCELED_AT'], r['LAST_CANCEL_REASON_CD']))
