@@ -20,10 +20,10 @@ import java.util.Map;
 @Service
 public class AccidentQueryService {
 
-    public record Search(String trackingNo, String caseNo, String status, String type, Long responsibleAdminId, Boolean openOnly, Boolean followupDue, Integer noticeDueDays, Integer page, Integer size) {}
+    public record Search(String trackingNo, String caseNo, String status, String type, Long responsibleAdminId, Boolean openOnly, Boolean followupDue, Integer noticeDueDays, Integer page, Integer size, String sort) {}
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
-    /** @param pastAccidents 같은 박스의 다른 사고 */
-    public record Detail(AccidentRow accident, Box box, List<BoxLine> lines, List<AccidentRow> pastAccidents, List<Map<String, Object>> history, long remainingLimitAmt,
+    /** @param responsibleAdminNm 담당 관리자 이름. 없으면 null @param pastAccidents 같은 박스의 다른 사고 */
+    public record Detail(AccidentRow accident, String responsibleAdminNm, Box box, List<BoxLine> lines, List<AccidentRow> pastAccidents, List<Map<String, Object>> history, long remainingLimitAmt,
                          Map<String, String> actions, List<String> closeReasons) {}
     /** 등록 창: 박스와 지난 사고 */
     public record BoxView(Box box, List<BoxLine> lines, List<AccidentRow> accidents) {}
@@ -54,6 +54,8 @@ public class AccidentQueryService {
         f.put("openOnly", Boolean.TRUE.equals(s.openOnly()));
         f.put("followupBefore", Boolean.TRUE.equals(s.followupDue()) ? today.plusDays(1).atStartOfDay() : null);
         f.put("noticeBefore", s.noticeDueDays() == null ? null : today.plusDays(Math.min(60, Math.max(0, s.noticeDueDays()))));
+        f.put("today", today);
+        f.put("byDue", "DUE".equals(s.sort()));   // 가까운 기한부터. 기한이 없으면 뒤
         f.put("size", size);
         f.put("offset", (long) (page - 1) * size);
         return new Page(page, size, mapper.count(kind, f), mapper.list(kind, f));
@@ -80,7 +82,7 @@ public class AccidentQueryService {
         actions.put("SUPPLEMENT_REQUEST", AccidentService.supplementRequestBlocked(a));
         actions.put("SUPPLEMENT_SUBMIT", AccidentService.supplementSubmitBlocked(a));
         actions.put("CLOSE", close.isEmpty() ? "끝난 사고입니다." : null);
-        return new Detail(a, box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close);
+        return new Detail(a, a.responsibleAdminUserId == null ? null : mapper.adminName(a.responsibleAdminUserId), box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close);
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +91,10 @@ public class AccidentQueryService {
         if (box == null) throw AccidentService.notFound();
         return new BoxView(box, mapper.findLines(kind, waybillId), mapper.findByBox(kind, waybillId));
     }
+
+    /** 담당으로 고를 수 있는 관리자 (사용 중) */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> admins() { return mapper.activeAdmins(); }
 
     /** 창고 범위 검사에 쓴다. 없으면 null */
     @Transactional(readOnly = true)

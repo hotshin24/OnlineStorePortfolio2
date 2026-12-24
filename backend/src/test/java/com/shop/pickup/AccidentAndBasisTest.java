@@ -65,13 +65,6 @@ class AccidentAndBasisTest {
     @BeforeEach
     void open() {
         clock.set(NOW);
-        // V57(정책값 3개)이 아직 합쳐지지 않았으면 시험에서만 넣는다
-        for (String[] v : new String[][]{{"990001", "ACCIDENT_NOTICE_PERIOD", "14"}, {"990002", "COMPENSATION_DUE_PERIOD", "30"}, {"990003", "COURIER_LIABILITY_PERIOD", "12"}})
-            jdbc.update("""
-                    INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ATTR1_VAL, CREATED_BY_TYPE_CD, CREATED_BY)
-                    SELECT ?, g.CODE_GROUP_ID, g.CODE_GROUP_CD, ?, '시험', 'Test', '시험', 900, ?, 'SYSTEM', 'TEST' FROM SYS_CODE_GROUP g
-                     WHERE g.CODE_GROUP_CD = 'DELIVERY_POLICY' AND NOT EXISTS (SELECT 1 FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DELIVERY_POLICY' AND c.CODE_CD = ?)""", Long.valueOf(v[0]), v[1], v[2], v[1]);
-        codes.reload();
     }
 
     private static <T> T admin(long id, Callable<T> c) {
@@ -205,10 +198,11 @@ class AccidentAndBasisTest {
     @DisplayName("사고 목록: 담당 창고만, 조건마다 SQL이 돈다")
     void accidentList() {
         for (AccidentKind k : AccidentKind.values()) {
-            assertThat(queries.list(k, new AccidentQueryService.Search(null, null, null, null, null, false, false, null, null, null), null).items()).isNotNull();
-            assertThat(queries.list(k, new AccidentQueryService.Search("561234567801", "CJ", "RECEIVED", "DELAY", 7L, true, true, 3, 1, 20), List.of(1L)).items()).isEmpty();
-            assertThat(queries.list(k, new AccidentQueryService.Search(null, null, null, null, null, false, false, null, null, null), List.of()).totalCnt()).isZero();
+            assertThat(queries.list(k, new AccidentQueryService.Search(null, null, null, null, null, false, false, null, null, null, "DUE"), null).items()).isNotNull();
+            assertThat(queries.list(k, new AccidentQueryService.Search("561234567801", "CJ", "RECEIVED", "DELAY", 7L, true, true, 3, 1, 20, null), List.of(1L)).items()).isEmpty();
+            assertThat(queries.list(k, new AccidentQueryService.Search(null, null, null, null, null, false, false, null, null, null, "DUE"), List.of()).totalCnt()).isZero();
         }
+        assertThat(queries.admins()).isNotEmpty().allSatisfy(m -> assertThat(m).containsKeys("ADMIN_USER_ID", "ADMIN_NM"));
         assertThat(queries.box(SHIPMENT, 1).lines()).isNotEmpty().allSatisfy(l -> {
             assertThat(l.orderNo).isNotNull();
             if (!l.targetTypeCd.equals("ORDER_FREEBIE")) assertThat(l.itemNm).isNotNull();

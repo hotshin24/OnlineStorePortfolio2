@@ -123,7 +123,6 @@ class PickupFlowTest {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 500, SOLD_OUT_AT = NULL WHERE SKU_ID = 1 AND WAREHOUSE_ID = 1");
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET DAILY_LIMIT_QTY = NULL, PER_MEMBER_TOTAL_LIMIT_QTY = NULL, PER_ORDER_LIMIT_QTY = NULL");
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '9999', ATTR5_VAL = '9999' WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'RESALE_DETECT_QTY'");
-        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = '1' WHERE CODE_GROUP_CD = 'PICKUP_REASON' AND CODE_CD = 'RETURN_PICKUP'");   // DC-272 A. V57이 합쳐지기 전이라 시험에서 넣는다
         codes.reload();
     }
 
@@ -703,12 +702,6 @@ class PickupFlowTest {
     @Test
     @DisplayName("회수 박스의 일부 분실 사고: 부족을 택배사 분실로 확정한 상품만 잇고, 이은 뒤에는 센 수량을 고치지 못한다. 창고 도착일부터 기한을 센다")
     void pickupPartialLossAccident() {
-        for (String[] v : new String[][]{{"990001", "ACCIDENT_NOTICE_PERIOD", "14"}, {"990002", "COMPENSATION_DUE_PERIOD", "30"}, {"990003", "COURIER_LIABILITY_PERIOD", "12"}})
-            jdbc.update("""
-                    INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ATTR1_VAL, CREATED_BY_TYPE_CD, CREATED_BY)
-                    SELECT ?, g.CODE_GROUP_ID, g.CODE_GROUP_CD, ?, '시험', 'Test', '시험', 900, ?, 'SYSTEM', 'TEST' FROM SYS_CODE_GROUP g
-                     WHERE g.CODE_GROUP_CD = 'DELIVERY_POLICY' AND NOT EXISTS (SELECT 1 FROM SYS_CODE c WHERE c.CODE_GROUP_CD = 'DELIVERY_POLICY' AND c.CODE_CD = ?)""", Long.valueOf(v[0]), v[1], v[2], v[1]);
-        codes.reload();
         var kind = com.shop.courier.domain.AccidentKind.PICKUP;
         Made m = made(3);
         String no = book(m, 3).trackingNos().get(0);

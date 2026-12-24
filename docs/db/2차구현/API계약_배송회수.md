@@ -111,7 +111,8 @@
 
 | 하는 일 | 경로 | 본문과 응답 |
 |---|---|---|
-| 목록 | `GET /api/admin/accidents/{kind}` | 조건 `trackingNo`, `caseNo`, `status`, `type`, `responsibleAdminId`, `openOnly`, `followupDue`(오늘까지 확인할 것), `noticeDueDays`(통지 기한이 n일 안), `page`, `size`(100까지). `{page,size,totalCnt,items}` |
+| 목록 | `GET /api/admin/accidents/{kind}` | 조건 `trackingNo`, `caseNo`, `status`, `type`, `responsibleAdminId`, `openOnly`, `followupDue`(오늘까지 확인할 것), `noticeDueDays`(통지 기한이 n일 안), `page`, `size`(100까지), `sort=DUE`(가까운 기한부터, 없으면 최근 등록부터). `{page,size,totalCnt,items}`. 줄마다 다음 기한 하나를 준다: `NEXT_DEADLINE_CD`(NOTICE 통지, SUPPLEMENT 서류 보완, COMPENSATION 배상, LIABILITY 책임 소멸), `NEXT_DEADLINE_DT`, `DAYS_LEFT`(지났으면 음수). 끝난 사고는 null |
+| 담당으로 고를 관리자 | `GET /api/admin/accidents/{kind}/admins` | `[{ADMIN_USER_ID, ADMIN_NM}]`. 상세에는 `responsibleAdminNm`, 이력에는 `CREATED_BY_ADMIN_NM`이 있다 |
 | 박스 보기 (등록 창) | `GET …/boxes/{운송장 ID}` | `{box, lines, accidents}`. `accidents`는 이 박스의 지난 사고 |
 | 상세 | `GET …/{id}` | `{accident, box, lines, pastAccidents, history, remainingLimitAmt, actions, closeReasons}` |
 | 등록 | `POST …` 201 | `{"waybillId":4,"type":"PARTIAL_LOSS","detection":"CUSTOMER_REPORT","detectedAt":"2026-12-05T10:00:00","description":null,"responsibleAdminId":7,"nextFollowupAt":null,"recoveredDt":null,"pastChecked":false}` |

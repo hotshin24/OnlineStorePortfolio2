@@ -130,20 +130,33 @@
         </where>
     </sql>
 
+    <!-- 다음 기한 하나: 통지 전이면 통지 기한, 보완 요청을 받았으면 보완 기한, 청구했으면 배상 기한, 그 밖에는 책임 소멸 일자. 끝난 사고는 없다 -->
+    <sql id="deadline">CASE WHEN a.ACCIDENT_STATUS_CD = 'CLOSED' THEN NULL
+                    WHEN a.COURIER_NOTIFIED_AT IS NULL AND a.COURIER_NOTICE_DEADLINE_DT IS NOT NULL THEN 'NOTICE'
+                    WHEN a.SUPPLEMENT_DUE_DT IS NOT NULL AND a.SUPPLEMENT_SUBMITTED_AT IS NULL THEN 'SUPPLEMENT'
+                    WHEN a.COMPENSATION_DUE_DT IS NOT NULL AND a.COMPENSATION_DECIDED_AT IS NULL THEN 'COMPENSATION'
+                    WHEN a.LIABILITY_EXPIRY_DT IS NOT NULL THEN 'LIABILITY' END</sql>
+    <sql id="deadlineDt">CASE <include refid="deadline"/> WHEN 'NOTICE' THEN a.COURIER_NOTICE_DEADLINE_DT WHEN 'SUPPLEMENT' THEN a.SUPPLEMENT_DUE_DT
+                    WHEN 'COMPENSATION' THEN a.COMPENSATION_DUE_DT WHEN 'LIABILITY' THEN a.LIABILITY_EXPIRY_DT END</sql>
+
     <select id="list" resultType="java.util.LinkedHashMap">
         SELECT a.${k.idColumn} AS ACCIDENT_ID, a.${k.waybillColumn} AS WAYBILL_ID, w.TRACKING_NO, s.WAREHOUSE_ID, a.ACCIDENT_TYPE_CD, a.ACCIDENT_STATUS_CD, a.STATUS_CHANGED_AT, a.DETECTED_AT,
                a.COURIER_CASE_NO, a.RESPONSIBLE_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = a.RESPONSIBLE_ADMIN_USER_ID) AS RESPONSIBLE_ADMIN_NM,
                a.NEXT_FOLLOWUP_AT, a.COURIER_NOTICE_DEADLINE_DT, a.COURIER_NOTIFIED_AT, a.LIABILITY_EXPIRY_DT, a.COMPENSATION_CLAIM_AMT, a.COMPENSATION_DUE_DT, a.SUPPLEMENT_DUE_DT,
-               a.COMPENSATION_APPROVED_AMT, a.COMPENSATION_RECEIVED_AMT, a.ACCIDENT_CLOSE_REASON_CD, a.ROW_VER
+               a.COMPENSATION_APPROVED_AMT, a.COMPENSATION_RECEIVED_AMT, a.ACCIDENT_CLOSE_REASON_CD, a.ROW_VER,
+               <include refid="deadline"/> AS NEXT_DEADLINE_CD, <include refid="deadlineDt"/> AS NEXT_DEADLINE_DT, DATEDIFF(<include refid="deadlineDt"/>, #{f.today}) AS DAYS_LEFT
         <include refid="from"/>
-         ORDER BY a.${k.idColumn} DESC LIMIT #{f.size} OFFSET #{f.offset}
+         ORDER BY <if test="f.byDue"><include refid="deadlineDt"/> IS NULL, <include refid="deadlineDt"/>, </if>a.${k.idColumn} DESC LIMIT #{f.size} OFFSET #{f.offset}
     </select>
     <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
 
     <select id="history" resultType="java.util.LinkedHashMap">
-        SELECT BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGE_REASON_CN, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY
-          FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} ORDER BY CHANGED_AT, STATUS_HIST_ID
+        SELECT BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGE_REASON_CN, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY,
+               (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE h.CREATED_BY_TYPE_CD = 'ADMIN' AND u.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)) AS CREATED_BY_ADMIN_NM
+          FROM SYS_STATUS_HIST h WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} ORDER BY CHANGED_AT, STATUS_HIST_ID
     </select>
 
     <select id="countActiveAdmin" resultType="int">SELECT COUNT(*) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id} AND ADMIN_USER_STATUS_CD = 'ACTIVE'</select>
+    <select id="activeAdmins" resultType="java.util.LinkedHashMap">SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
+    <select id="adminName" resultType="string">SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id}</select>
 </mapper>
