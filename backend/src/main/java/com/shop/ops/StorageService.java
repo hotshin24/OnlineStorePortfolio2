@@ -96,7 +96,7 @@ public class StorageService implements DisposableBean {
 
     private Map<String, String> policies() {
         Map<String, String> m = new LinkedHashMap<>();
-        for (Map<String, Object> p : mapper.findPolicies(rules.stream().filter(r -> r.policyCode() != null).map(Rule::policyCode).distinct().toList()))
+        for (Map<String, Object> p : mapper.findPolicies(rules.stream().filter(r -> r.policyCode() != null).map(r -> new OpsMapper.PolicyRef(r.policyGroup(), r.policyCode())).distinct().toList()))
             m.put(p.get("groupCd") + "." + p.get("codeCd"), p.get("val") + "|" + p.get("unit"));
         return m;
     }
@@ -148,7 +148,7 @@ public class StorageService implements DisposableBean {
                 l.stream().mapToLong(Size::freeBytes).sum(), l.stream().mapToLong(Size::estimatedRows).sum());
     }
 
-    /** 표마다 보관 기간과 지우는 작업의 마지막 실행. 지울 수 있는 행 수는 아직 세지 않는다(표마다 조건과 색인을 확인한 뒤) */
+    /** 표마다 보관 기간과 지우는 작업의 마지막 실행. 기간이 지난 행 수는 아직 세지 않는다(2번이 대용량 DB에서 재고 난 뒤) */
     private List<Map<String, Object>> retention() {
         Db d = db;
         List<Map<String, Object>> out = new ArrayList<>();

@@ -46,7 +46,10 @@ public interface OpsMapper {
     /** 작업마다 주기와 마지막으로 끝난 실행 (건너뜀 제외) */
     List<Map<String, Object>> findRetentionJobs(@Param("jobCds") List<String> jobCds);
 
-    List<Map<String, Object>> findPolicies(@Param("codeCds") List<String> codeCds);
+    /** 코드만으로 찾지 않는다: 같은 코드가 다른 그룹에 있을 수 있다 */
+    List<Map<String, Object>> findPolicies(@Param("codes") List<PolicyRef> codes);
+
+    record PolicyRef(String group, String code) {}
 
     class CheckJob {
         public String jobCd, jobNm, useYn, scheduleDesc, batchRunStatusCd, checksJson, successChecksJson;

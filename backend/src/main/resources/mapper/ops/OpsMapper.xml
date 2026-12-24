@@ -108,6 +108,6 @@
 
     <select id="findPolicies" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT CODE_GROUP_CD AS groupCd, CODE_CD AS codeCd, ATTR1_VAL AS val, ATTR2_VAL AS unit
-          FROM SYS_CODE WHERE CODE_CD IN <foreach collection="codeCds" item="c" open="(" separator="," close=")">#{c}</foreach>
+          FROM SYS_CODE WHERE (CODE_GROUP_CD, CODE_CD) IN <foreach collection="codes" item="c" open="(" separator="," close=")">(#{c.group}, #{c.code})</foreach>
     </select>
 </mapper>
