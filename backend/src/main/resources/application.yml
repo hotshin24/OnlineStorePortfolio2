@@ -34,6 +34,35 @@ spring:
 server:
   forward-headers-strategy: native
 
+# 관측 (구현 IM-1050). 지표는 서버 메모리에만 두고 관리자 API /api/admin/ops로만 보인다.
+# 관리 주소(actuator)는 HTTP로 열지 않는다(-1). Prometheus로 내보낼 때만 SHOP_MANAGEMENT_PORT를 주고, 그때도 이 컴퓨터 안(127.0.0.1)에서만 열리며 health만 나온다.
+management:
+  server:
+    port: ${SHOP_MANAGEMENT_PORT:-1}
+    address: 127.0.0.1
+  endpoints:
+    access:
+      default: none          # env, heapdump, threaddump, configprops, loggers 등은 만들지도 않는다
+    web:
+      exposure:
+        include: health
+    jmx:
+      exposure:
+        exclude: "*"
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+  metrics:
+    web:
+      server:
+        max-uri-tags: 500    # 주소 틀 수(약 390개)보다 크게. 넘으면 그 주소의 지표가 빠진다
+
+# 로그 줄마다 요청 추적 번호 (구현 IM-1051). 요청 밖의 로그는 빈칸
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
+
 # API 문서 (구현 IM-342 A). 기본은 꺼 두고 로컬 실행 때만 SHOP_OPENAPI_ENABLED=true (.env). 회원·관리자 명세를 따로 둬 두 화면 앱이 자기 타입만 생성한다
 springdoc:
   api-docs:
