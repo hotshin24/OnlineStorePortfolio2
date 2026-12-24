@@ -34,13 +34,14 @@ PII_TABLES = [t['t'] for t in ORDER if t['pii']]
 MBR_REUSE = {'PAYMENT_METHOD_CD': 'PAYMENT_METHOD', 'AFFECTED_PAYMENT_METHOD_CD': 'PAYMENT_METHOD',  # 회원 C-225 B
              'CARD_COMPANY_CD': 'CARD_COMPANY', 'CARD_ACQUIRER_CD': 'CARD_COMPANY', 'MOBILE_CARRIER_CD': 'MOBILE_CARRIER'}  # 답 2 A
 DLV_REUSE = {'API_CALL_RESULT_CD': 'API_CALL_RESULT', 'SIGNATURE_VERIFICATION_RESULT_CD': 'SIGNATURE_VERIFICATION_RESULT'}  # 답 3 A
+DLV_ONLY = {('API_CALL_RESULT', 'IN_PROGRESS')}  # 배송 연동 로그만 쓰는 값 (배송 DC-264 A). 결제 CHECK에는 없다
 DLV_ADD = {('SIGNATURE_VERIFICATION_RESULT', 'PENDING')}  # 배송 그룹에 결제가 더하는 공통 값 (결제 블록에서 번호)
 PAY_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in MBR_REUSE}  # 결제 안 재사용 (다른 이름 컬럼이 같은 값 목록)
 GROUP_NAME = {'PAYMENT_AUTHENTICATION_METHOD_CD': 'PAYMENT_AUTHENTICATION_METHOD'}  # 답 2 A: 회원 본인인증 수단 그룹과 뜻이 다름
 GROUP_NAME.update({'MANUAL_CHECK_REASON_CD': 'PAYMENT_MANUAL_CHECK_REASON', 'ROUTING_SCOPE_CD': 'PG_ROUTING_SCOPE', 'SETTLEMENT_METHOD_CD': 'PG_SETTLEMENT_METHOD', 'LAST_FAILURE_STAGE_CD': 'WEBHOOK_FAILURE_STAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in DLV_REUSE.items():
-    assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == list(DLV[g]['codes']), (c, g)
+    assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == [v for v in DLV[g]['codes'] if (g, v) not in DLV_ONLY], (c, g)
 for c, s in PAY_SAME.items(): assert [v[0] for v in CODES[s]] == [v[0] for v in CODES[c]], (c, s)
 assert not (set(v[0] for v in CODES[PII_COL]) & (set(MBR[PII_GROUP]['codes']) | set(ORD_PII)))
 
