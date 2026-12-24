@@ -292,6 +292,15 @@ class AiRunStore {
         });
     }
 
+    /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
+    void extend(long runId) { save(() -> mapper.extend(List.of(runId), now().plus(ALIVE))); }
+
+    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
+    void closeTestRun(Run r, AiAnswer answer) {
+        if (!"CANCELED".equals(r.aiRunStatusCd)) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        save(() -> mapper.endRun(r));
+    }
+
     boolean alive(AiSubject subject) { return subjects.alive(subject); }
 
     boolean permitted(AiSubject.Admin a, String permission) { return authz.permissions(a.adminUserId()).contains(permission); }

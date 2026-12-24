@@ -123,6 +123,16 @@ public class AiCatalog {
         return m;
     }
 
+    /** 시험 환경에서만 등록한다. 한 명의 상한은 40단계(키보드 전용 50), 10분, 누적 12만/8천 (AI-90 B, AI-91 B). 모델 호출 상한은 단계와 같다 */
+    public AiDefinition virtualCustomer(String vendor) {
+        Caps full = new Caps(50, 0, 120_000, 8_000, 20_000, 1_000, BigDecimal.ZERO, PRICES);
+        AiRunLoop.Timing t = AiRunLoop.Timing.initial();
+        String says = AgentTexts.system("VIRTUAL_CUSTOMER").replace("this customer: {persona}. Your task: {task}.", "the customer described in the input, to do the task given there.");
+        return new AiDefinition("VIRTUAL_CUSTOMER", "가상 고객 시험", List.of(), true, Lane.BACKGROUND, "TEST", says, List.of(), List.of("SYS_AI:READ"), Map.of(), Map.of(), Map.of(),
+                new Caps(50, 0, 120_000, 8_000, 20_000, 1_000, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, STEP,
+                new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofMinutes(10)), PRICE_VERIFIED);
+    }
+
     /** 초안을 쓸 수 있는 칸. 이름은 style_info의 칸, 글자 수는 저장할 때의 한도와 같다 */
     private static final Map<String, DraftField> DRAFTS = Map.of("summaryDesc", new DraftField("요약 설명", 333), "designerNote", new DraftField("디자이너 노트", 667), "stylingTip", new DraftField("스타일링 팁", 667),
             "metaTitle", new DraftField("검색 노출 제목", 66), "metaDescription", new DraftField("검색 노출 설명", 166));
@@ -162,6 +172,9 @@ public class AiCatalog {
             "tables", array(object(Map.of("ref", TEXT, "title", TEXT, "columns", array(TEXT), "rows", array(Map.of("type", "integer"))))),
             "links", array(TEXT), "checkPoints", array(TEXT), "drafts", array(object(Map.of("field", TEXT, "value", TEXT))),
             "products", array(object(Map.of("styleNo", TEXT, "why", TEXT))), "sources", array(TEXT)));
+
+    /** 가상 고객의 다음 행동 하나 */
+    private static final Map<String, Object> STEP = object(Map.of("action", TEXT, "value", Map.of("type", List.of("string", "null")), "reason", TEXT));
 
     /** 매일 검증 규칙과 재고 예외 유형의 뜻. 원본은 docs/AI설계_규칙설명표_2026-12-24.tsv (7번) */
     static Map<String, BatchTools.Guide> guides() {

@@ -72,7 +72,7 @@ class AnthropicModelClientTest {
             x.close();
         });
         server.start();
-        client = new AiModelSettings(Mode.ANTHROPIC, true, KEY, "http://127.0.0.1:" + server.getAddress().getPort()).open();
+        client = new AiModelSettings(Mode.ANTHROPIC, true, KEY, "http://127.0.0.1:" + server.getAddress().getPort(), null).open();
     }
 
     @AfterEach
@@ -183,7 +183,7 @@ class AnthropicModelClientTest {
         AiModelException e = catchThrowableOfType(AiModelException.class, this::call);
         StringWriter w = new StringWriter();
         e.printStackTrace(new PrintWriter(w));
-        AiModelSettings s = new AiModelSettings(Mode.ANTHROPIC, true, KEY, "http://x");
+        AiModelSettings s = new AiModelSettings(Mode.ANTHROPIC, true, KEY, "http://x", null);
         System.out.println(client + " " + s);
         assertThat(w + out.getAll()).doesNotContain(KEY, "김주문").contains("apiKey=있음");
     }
@@ -191,10 +191,10 @@ class AnthropicModelClientTest {
     @Test
     @DisplayName("유료 잠금: 아무것도 정하지 않으면 모델이 없고, 실제 모델은 스위치와 키가 모두 있어야 만들어진다. 표준 이름의 키를 집지 않는다")
     void paidLock() {
-        assertThat(new AiModelSettings(null, false, null, null).open()).isNull();
-        assertThat(new AiModelSettings(Mode.OFF, true, KEY, "http://x").open()).isNull();
-        assertThatThrownBy(() -> new AiModelSettings(Mode.ANTHROPIC, false, KEY, "http://x").open()).hasMessageContaining("꺼져").hasMessageNotContaining(KEY);
-        assertThatThrownBy(() -> new AiModelSettings(Mode.ANTHROPIC, true, " ", "http://x").open()).hasMessageContaining("SHOP_AI_ANTHROPIC_API_KEY");
+        assertThat(new AiModelSettings(null, false, null, null, null).open()).isNull();
+        assertThat(new AiModelSettings(Mode.OFF, true, KEY, "http://x", null).open()).isNull();
+        assertThatThrownBy(() -> new AiModelSettings(Mode.ANTHROPIC, false, KEY, "http://x", null).open()).hasMessageContaining("꺼져").hasMessageNotContaining(KEY);
+        assertThatThrownBy(() -> new AiModelSettings(Mode.ANTHROPIC, true, " ", "http://x", null).open()).hasMessageContaining("SHOP_AI_ANTHROPIC_API_KEY");
         assertThat(bodies).isEmpty();
     }
 }

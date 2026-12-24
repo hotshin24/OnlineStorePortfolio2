@@ -66,8 +66,9 @@ public class AiEngine implements DisposableBean {
     private record Mine(AtomicBoolean canceled, AiRunExecutor.Ticket ticket) {}
 
     private Thread keeper;
+    private volatile Runnable everyMinute = () -> {};
 
-    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
+    public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
                     AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env) {
         if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 가짜 AI 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
@@ -79,7 +80,10 @@ public class AiEngine implements DisposableBean {
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
         this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
-        this.definitions = client == null ? Map.of() : catalog.definitions(client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE");
+        String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
+        Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor));
+        if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
+        this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
@@ -107,6 +111,7 @@ public class AiEngine implements DisposableBean {
         try {
             for (long id : store.keepAlive(List.copyOf(mine.keySet()))) cancel(id);
             store.closeExpired();
+            everyMinute.run();
         } catch (InterruptedException e) {
             throw e;
         } catch (Exception e) {
@@ -115,6 +120,18 @@ public class AiEngine implements DisposableBean {
     }
 
     AiRunStore store() { return store; }
+
+    AiRunLoop loop() { return loop; }
+
+    AiRunExecutor executor() { return executor; }
+
+    /** 단계마다 밖에서 묻는 실행(가상 고객). 끝낼 때까지 만료를 늘리고, 취소하면 canceled가 켜진다 */
+    void hold(long runId, AtomicBoolean canceled) { mine.put(runId, new Mine(canceled, null)); }
+
+    void release(long runId) { mine.remove(runId); }
+
+    /** 1분마다 함께 할 일 */
+    void everyMinute(Runnable work) { this.everyMinute = work; }
 
     int closeExpired() throws Exception { return store.closeExpired(); }
 
@@ -144,7 +161,7 @@ public class AiEngine implements DisposableBean {
     private void execute(long runId, AiDefinition def, AiSubject subject, String prompt, String targetNo, AtomicBoolean canceled) {
         try {
             if (!store.start(runId)) return;
-            if (def.childLimit() > 0) {
+            if (def.review()) {
                 review.run(runId, def, (AiSubject.Admin) subject, targetNo, canceled::get);
                 return;
             }
@@ -182,6 +199,7 @@ public class AiEngine implements DisposableBean {
         Mine m = mine.get(runId);
         if (m == null) return;
         m.canceled().set(true);
+        if (m.ticket() == null) return;
         m.ticket().abandon();
         if (m.ticket().abandoned()) mine.remove(runId);
     }

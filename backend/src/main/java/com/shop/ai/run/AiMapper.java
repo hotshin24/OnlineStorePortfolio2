@@ -113,4 +113,17 @@ public interface AiMapper {
     int endChild(Run r);
 
     List<Run> findChildAnswers(@Param("parentId") long parentId);
+
+    int insertCustomer(Run r);
+
+    /** 지금 도는 가상 고객. 여러 차례를 함께 열어도 합쳐서 센다 */
+    int countActiveCustomers();
+
+    Run findCustomer(@Param("runNo") String runNo, @Param("adminUserId") long adminUserId);
+
+    /** 자식의 번호, 상태, 끝난 일시만 */
+    List<Run> findChildren(@Param("parentId") long parentId);
+
+    /** 아직 닫지 않은 가상 고객 시험(부모) */
+    List<Run> findOpenTestRuns();
 }

@@ -119,7 +119,7 @@ public class AiRunService {
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
-        if (def.childLimit() > 0 && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
+        if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         boolean mine;
         try {
             mine = line.tryLock(2, TimeUnit.SECONDS);
@@ -159,7 +159,8 @@ public class AiRunService {
         if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
         if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
             throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
-        reserve(def.budgetType(), def.caps().cost(), today);
+        BigDecimal cost = def.customers() ? BigDecimal.ZERO : def.caps().cost();   // 시험의 부모는 묶음 기록만 한다. 돈은 고객마다 예약한다
+        reserve(def.budgetType(), cost, today);
 
         requireLiveMember(subject, now);
         Conversation conv;
@@ -204,13 +205,18 @@ public class AiRunService {
         r.acceptedAt = now;
         r.expiresAt = now.plus(AiRunStore.ALIVE);
         r.aiBudgetTypeCd = def.budgetType();
-        r.expectedCostAmt = def.caps().cost();
+        r.expectedCostAmt = cost;
         r.questionEnc = cipher.encrypt(question);
         r.piiRetentionBaseDt = now.toLocalDate();
         r.piiRetentionEndDt = now.toLocalDate().plusDays(policies.number(PolicyKey.AI_CONTENT_RETENTION_PERIOD));   // 본문 보관 (AI-80 A)
         mapper.insertRun(r);
-        engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo());
         r.aiRunStatusCd = "ACCEPTED";
+        if (def.customers()) {
+            r.startedAt = now;
+            mapper.startRun(r);
+            r.aiRunStatusCd = "RUNNING";
+            r.toolCallCnt = 0;
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, question), c.targetNo());
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(r, def), true);
     }
@@ -223,7 +229,7 @@ public class AiRunService {
     }
 
     /** 오늘 쓴 돈(끝난 것은 실제, 도는 것은 예약) + 이번 예약이 자기 몫과 전체 한도 안인지. 예산 일자는 접수한 날이다 */
-    private void reserve(String budgetType, BigDecimal cost, LocalDateTime today) {
+    void reserve(String budgetType, BigDecimal cost, LocalDateTime today) {
         BigDecimal total = BigDecimal.ZERO, own = BigDecimal.ZERO;
         for (AiRows.Spent s : mapper.sumSpentSince(today)) {
             total = total.add(s.amount);
@@ -317,7 +323,7 @@ public class AiRunService {
             if (!def.forAdmin()) a.put("products", cards(a.get("products")));
             m.put("answer", a);
         }
-        if (def.childLimit() > 0 && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+        if (def.review() && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
             // 서버가 꺼져 합치지 못했어도 검사가 찾은 목록은 자식 행에 남아 있다
             List<AiAnswer> found = mapper.findChildAnswers(r.aiRunId).stream().map(k -> AiRunStore.JSON.readValue(cipher.decryptToString(k.answerEnc), AiAnswer.class)).toList();
             if (!found.isEmpty()) {
@@ -375,9 +381,9 @@ public class AiRunService {
 
     private static String text(String s) { return s == null ? "" : s; }
 
-    private static BusinessException invalid(String m) { return new BusinessException(ErrorCode.AI_INPUT_INVALID, m); }
+    static BusinessException invalid(String m) { return new BusinessException(ErrorCode.AI_INPUT_INVALID, m); }
 
-    private static BusinessException limited(String m) { return new BusinessException(ErrorCode.AI_LIMITED, m); }
+    static BusinessException limited(String m) { return new BusinessException(ErrorCode.AI_LIMITED, m); }
 
     private static BusinessException unavailable() { return new BusinessException(ErrorCode.AI_UNAVAILABLE, "지금은 AI 도우미를 쓸 수 없습니다."); }
 }

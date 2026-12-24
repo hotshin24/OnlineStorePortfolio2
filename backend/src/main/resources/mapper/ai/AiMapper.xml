@@ -97,7 +97,7 @@
     </select>
 
     <select id="countActive" resultType="int">
-        SELECT COUNT(*) FROM SYS_AI_RUN r WHERE <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose> AND r.CHILD_SN = 0 AND r.AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+        SELECT COUNT(*) FROM SYS_AI_RUN r WHERE <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose> AND r.CHILD_SN = 0 AND r.AI_BUDGET_TYPE_CD != 'TEST' AND r.AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
     </select>
 
     <select id="countAcceptedSince" resultType="int">
@@ -133,6 +133,26 @@
                0, #{answerEnc}, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
           FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
     </insert>
+
+    <!-- 가상 고객 한 명 (#11-A). 자기 예약과 비용을 스스로 맡는다 -->
+    <insert id="insertCustomer" useGeneratedKeys="true" keyProperty="aiRunId">
+        INSERT INTO SYS_AI_RUN
+              (RUN_NO, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, ADMIN_USER_ID, AI_RUN_STATUS_CD, ACCEPTED_AT, STARTED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD,
+               EXPECTED_COST_AMT, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{runNo}, p.AI_RUN_ID, #{childSn}, p.AI_AGENT_VERSION_ID, p.AI_USER_TYPE_CD, p.ADMIN_USER_ID, 'RUNNING', #{startedAt}, #{startedAt}, #{expiresAt}, 'TEST',
+               #{expectedCostAmt}, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+          FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
+    </insert>
+
+    <select id="findChildren" resultType="com.shop.ai.run.AiRows$Run">SELECT AI_RUN_ID, RUN_NO, CHILD_SN, AI_RUN_STATUS_CD, ENDED_AT FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID = #{parentId} ORDER BY CHILD_SN</select>
+
+    <select id="findOpenTestRuns" resultType="com.shop.ai.run.AiRows$Run">
+        SELECT AI_RUN_ID, ADMIN_USER_ID, STARTED_AT, CANCEL_REQUESTED_AT FROM SYS_AI_RUN WHERE AI_BUDGET_TYPE_CD = 'TEST' AND CHILD_SN = 0 AND AI_RUN_STATUS_CD = 'RUNNING' ORDER BY AI_RUN_ID
+    </select>
+
+    <select id="countActiveCustomers" resultType="int">SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_BUDGET_TYPE_CD = 'TEST' AND CHILD_SN &gt; 0 AND ENDED_AT IS NULL</select>
+
+    <select id="findCustomer" resultType="com.shop.ai.run.AiRows$Run"><include refid="view"/> WHERE r.RUN_NO = #{runNo} AND r.CHILD_SN &gt; 0 AND r.AI_BUDGET_TYPE_CD = 'TEST' AND r.ADMIN_USER_ID = #{adminUserId}</select>
 
     <!-- 새 답이 없으면 먼저 적어 둔 답(찾은 목록)을 그대로 둔다 -->
     <update id="endChild">

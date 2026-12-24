@@ -130,6 +130,13 @@ public class AiRunExecutor implements AutoCloseable {
         }
     }
 
+    /** 가상 고객의 한 단계처럼 짧은 일. 자리를 쓰지 않으므로 부르는 쪽이 동시 수를 제한한다 */
+    public void start(Runnable work) {
+        Actor actor = requirePerson();
+        if (closing) throw new AiRejectedException(AiRejectedException.Reason.SHUTTING_DOWN);
+        threads.execute(() -> ActorContext.runAs(actor, work));
+    }
+
     /** 한 갈래의 결과: 값 또는 오류 */
     public record Branch<T>(T value, Throwable error) {
         public boolean ok() { return error == null; }

@@ -64,8 +64,10 @@ shop:
       paid-enabled: ${SHOP_AI_PAID_ENABLED:false}
       api-key: ${SHOP_AI_ANTHROPIC_API_KEY:}
       base-url: ${SHOP_AI_BASE_URL:https://api.anthropic.com}
+      fake-script: ${SHOP_AI_FAKE_SCRIPT:}    # 가짜 모델의 대본 파일 (FAKE일 때만). 모양은 DemoAiModelClient
     application-version: ${SHOP_AI_APPLICATION_VERSION:local}
     environment-nm: ${SHOP_AI_ENVIRONMENT_NM:}
+    virtual-customer-db: ${SHOP_AI_VIRTUAL_CUSTOMER_DB:}   # 가상 고객 시험을 켤 시험 DB "주소:포트". 비우면 꺼짐
     # 업체 지출 한도로 막힌 접수를 풀 때 지금 시각을 넣는다 (예: 2026-12-27T10:00:00)
     spend-limit-cleared-at: ${SHOP_AI_SPEND_LIMIT_CLEARED_AT:}
   # 개인정보 암호화 키 (공통 결정 5번, IM-23 A). 로컬은 .env, 운영은 KMS 구현으로 바꾼다. 키는 Base64 32바이트: openssl rand -base64 32
