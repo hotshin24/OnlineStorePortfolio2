@@ -32,13 +32,14 @@ class NonOrderPurgeTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txm;
+    @Autowired org.testcontainers.mysql.MySQLContainer mysql;
 
     /** 출고 3을 배송 완료로 바꾸고 출고·종결 일시를 준다 (오늘 기준 상대 날짜는 DB의 CURDATE()) */
     private void delivered(String shippedAtExpr, String closedAtExpr) {
         jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_STATUS_CD = 'DELIVERED', DELIVERED_WAYBILL_CNT = VALID_WAYBILL_CNT, SHIPPED_AT = " + shippedAtExpr
                 + ", DELIVERED_AT = " + closedAtExpr + ", CLOSED_AT = " + closedAtExpr + " WHERE SHIPMENT_ID = 3");
         // 테스트 데이터의 요청 3은 일부 출고라 그대로면 끝나지 않은 일이다
-        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED' WHERE SHIPMENT_REQUEST_ID = 3");
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED', REQUEST_COMPLETED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
     }
 
     private Map<String, Object> lastRun() {
@@ -115,10 +116,10 @@ class NonOrderPurgeTest {
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_ID = 3");
         kept("출고 요청의 열린 예외", "UPDATE DLV_SHIPMENT_REQUEST SET REQUEST_MANUAL_CHECK_REASON_CD = 'OTHER', MANUAL_CHECK_FLAGGED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
         jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
-        kept("끝나지 않은 요청", "UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'PARTIALLY_SHIPPED' WHERE SHIPMENT_REQUEST_ID = 3");
+        kept("끝나지 않은 요청", "UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'PARTIALLY_SHIPPED', REQUEST_COMPLETED_AT = NULL WHERE SHIPMENT_REQUEST_ID = 3");
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT WHERE SHIPMENT_ID IN (?, ?) AND PII_PURGED_AT IS NULL AND RECIPIENT_NM IS NOT NULL", flagged, canceling)).isEqualTo(2);
 
-        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED' WHERE SHIPMENT_REQUEST_ID = 3");
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED', REQUEST_COMPLETED_AT = NOW(6) WHERE SHIPMENT_REQUEST_ID = 3");
         jdbc.update("UPDATE DLV_SHIPMENT SET MANUAL_CHECK_RESOLVED_AT = NOW(6) WHERE SHIPMENT_ID = ?", flagged);
         jdbc.update("UPDATE DLV_SHIPMENT SET SHIPMENT_CANCEL_REASON_CD = NULL, CANCEL_REQUESTED_AT = NULL WHERE SHIPMENT_ID = ?", canceling);
         purge();
@@ -156,10 +157,21 @@ class NonOrderPurgeTest {
     /** 정리 연결이 출고 행의 잠금을 기다릴 때까지. 먼저 끝나거나 10초가 지나면 실패 */
     private void waitForLock(CompletableFuture<Void> f) {
         long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (count("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE TRX_STATE = 'LOCK WAIT'") == 0) {
+        while (!someoneWaits()) {
             assertThat(f.isDone()).as("잠금을 기다리지 않고 끝남").isFalse();
             assertThat(System.nanoTime()).as("잠금 대기를 보지 못함").isLessThan(end);
             try { Thread.sleep(150); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        }
+    }
+
+    /** INNODB_TRX는 PROCESS 권한이 있어야 읽힌다 */
+    private boolean someoneWaits() {
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+             java.sql.ResultSet rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")) {
+            rs.next();
+            return rs.getInt(1) > 0;
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(e);
         }
     }
 
