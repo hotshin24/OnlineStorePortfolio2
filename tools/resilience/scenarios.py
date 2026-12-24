@@ -149,6 +149,11 @@ def compare(seq):
     return out
 
 
+def valid_rounds(cs):
+    """한 회는 비교 둘(30초 지연, 답 없음)이 모두 쓸 수 있을 때만 유효"""
+    return sum(a['usable'] and b['usable'] for a, b in zip(cs[::2], cs[1::2]))
+
+
 def model_down(w, n=120):
     """F1·F3 정상 → 30초 지연 → 정상 → 답 없음 → 정상, 2회. 장애 때는 AI 18건이 돌거나 기다리는 동안 주문하고, 정상 때는 주문만 한다. 비교는 바로 앞뒤 정상과 한다.
     AI 쪽 기대: 30초 지연은 시작한 실행이 늦게 성공. 답 없음은 시작한 실행이 60초 뒤 시간 초과(고객 안내). 자리를 못 얻은 실행은 30초를 기다리다 시간 초과"""
@@ -164,10 +169,10 @@ def model_down(w, n=120):
         rounds.append(r)
     cs = [c for r in rounds for c in compare([(x['arm'], x['p95']) for x in r])]; good = [c for c in cs if c['usable']]; down = [x for r in rounds for x in r if x['arm'] != 'normal']; print('비교', *cs, sep='\n  ')
     if {c['arm'] for c in good} != {'slow30', 'silent'}: print('★무효: 앞뒤 정상값이 20% 넘게 달라 비교에 쓸 수 없음. 결과 파일에 적지 않음'); json.dump(dict(rounds=rounds, compare=cs), open(f'{w}/INVALID_MODEL_DOWN_{time.strftime("%m%d_%H%M%S")}.json', 'w'), ensure_ascii=False); return 2
-    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max(c['ratio'] for c in good), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
+    v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=max(c['ratio'] for c in good), validRounds=valid_rounds(cs), comparisons=len(good), droppedComparisons=len(cs) - len(good), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),
              aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in down), aiUnexpected=sum(not x['aiAsExpected'] for x in down), brokenRules=max(len(x['bad']) for r in rounds for x in r), load1Max=max(x['load1'] for r in rounds for x in r))
     ok = v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['unclosedRuns'] == 0 and v['aiUnexpected'] == 0 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0      # 주문이 끝날 때까지 AI가 막혀 있었어야 뜻이 있다
-    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상', raw)
+    return save(w, 'MODEL_DOWN', rounds, v, ok, '가짜 모델', f'칸마다 주문 {n}건(8명), 정상-지연-정상-무응답-정상. {v["validRounds"]}회 유효' + ('' if v['validRounds'] >= 2 else ', 발표용 확정 아님'), raw)
 
 
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
