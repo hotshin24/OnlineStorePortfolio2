@@ -2024,15 +2024,15 @@ SY-80	2026-12-19	결정 PDF	개인정보 분리 보관 SYS_PII_ARCHIVE의 차수
 SY-81	2026-12-19	결정 PDF	1차 물리명을 한쪽으로 맞추는 방향 (21-6 재확인)	tools/pdfgen/sys/col_review.py	docs/pdf/결정/운영기반결정/시스템결정_SY-81_1차물리명을한쪽으로맞추는방향216재확인.pdf				
 ST-1	2026-12-10	결정 PDF	결정 번호 접두어	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-01_결정번호접두어.pdf				
 ST-2	2026-12-10	결정 PDF	테이블 이름 규칙	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-02_테이블이름규칙.pdf				
-ST-3	2026-12-10	결정 PDF	1차 통계 목록	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-03_1차통계목록.pdf				
-ST-4	2026-12-10	결정 PDF	2차로 미룰 통계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-04_2차로미룰통계.pdf				
+ST-3	2026-12-10	결정 PDF	1차 통계 목록	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-03_1차통계목록.pdf	BT-58	첫 쪽 변경 안내		
+ST-4	2026-12-10	결정 PDF	2차로 미룰 통계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-04_2차로미룰통계.pdf	ST-39, ST-40	첫 쪽 변경 안내		
 ST-5	2026-12-10	결정 PDF	배치 일 집계와 실행 시각	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-05_배치일집계와실행시각.pdf				
-ST-6	2026-12-10	결정 PDF	당일 숫자 보충	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-06_당일숫자보충.pdf				
-ST-7	2026-12-10	결정 PDF	배치 실행 수단	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-07_배치실행수단.pdf				
-ST-8	2026-12-10	결정 PDF	재집계 범위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-08_재집계범위.pdf				
+ST-6	2026-12-10	결정 PDF	당일 숫자 보충	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-06_당일숫자보충.pdf	IM-217, IM-735	첫 쪽 변경 안내		
+ST-7	2026-12-10	결정 PDF	배치 실행 수단	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-07_배치실행수단.pdf	IM-217	첫 쪽 변경 안내		
+ST-8	2026-12-10	결정 PDF	재집계 범위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-08_재집계범위.pdf	CM-51	첫 쪽 변경 안내		
 ST-9	2026-12-10	결정 PDF	일 매출 집계의 행 단위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-09_일매출집계의행단위.pdf				
 ST-10	2026-12-10	결정 PDF	상품 판매 통계의 단위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-10_상품판매통계의단위.pdf	PC-334	원문의 [변경]·[보완] 표시		
-ST-11	2026-12-10	결정 PDF	회원 통계 테이블	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-11_회원통계테이블.pdf				
+ST-11	2026-12-10	결정 PDF	회원 통계 테이블	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-11_회원통계테이블.pdf	ST-41	첫 쪽 변경 안내		
 ST-12	2026-12-10	결정 PDF	범용 지표 테이블	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-12_범용지표테이블.pdf				
 ST-13	2026-12-10	결정 PDF	월 집계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-13_월집계.pdf				
 ST-14	2026-12-10	결정 PDF	매출 기준 시각	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-14_매출기준시각.pdf	PC-335	원문의 [변경]·[보완] 표시		
@@ -2044,7 +2044,7 @@ ST-19	2026-12-10	결정 PDF	정산 매출과의 정의 맞춤	tools/pdfgen/stat/
 ST-20	2026-12-10	결정 PDF	늦게 온 취소·반품 반영	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-20_늦게온취소반품반영.pdf				
 ST-21	2026-12-10	결정 PDF	재집계 행의 갱신 표시	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-21_재집계행의갱신표시.pdf				
 ST-22	2026-12-10	결정 PDF	회원 통계의 분포 차원	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-22_회원통계의분포차원.pdf				
-ST-23	2026-12-10	결정 PDF	UTM·유입 경로 집계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-23_UTM유입경로집계.pdf				
+ST-23	2026-12-10	결정 PDF	UTM·유입 경로 집계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-23_UTM유입경로집계.pdf	IM-757, CM-51	첫 쪽 변경 안내		
 ST-24	2026-12-10	결정 PDF	분류가 바뀐 과거 행	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-24_분류가바뀐과거행.pdf				
 ST-25	2026-12-10	결정 PDF	테스트 계정 제외	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-25_테스트계정제외.pdf				
 ST-26	2026-12-10	결정 PDF	집계 행의 회원 ID	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-26_집계행의회원ID.pdf				
@@ -2055,8 +2055,8 @@ ST-30	2026-12-10	결정 PDF	인덱스	tools/pdfgen/stat/col_review.py	docs/pdf/�
 ST-31	2026-12-10	결정 PDF	관리자 통계 화면 범위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-31_관리자통계화면범위.pdf				
 ST-32	2026-12-10	결정 PDF	권한과 담당 범위	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-32_권한과담당범위.pdf				
 ST-33	2026-12-10	결정 PDF	엑셀 다운로드	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-33_엑셀다운로드.pdf	ST-38	원문의 [변경]·[보완] 표시		
-ST-34	2026-12-10	결정 PDF	기존 도메인 집계와의 관계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-34_기존도메인집계와의관계.pdf	PC-334, PC-335, PC-336, PC-337, PC-338	원문의 [변경]·[보완] 표시		
-ST-35	2026-12-10	결정 PDF	배치 작업과 매일 검증	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-35_배치작업과매일검증.pdf				
+ST-34	2026-12-10	결정 PDF	기존 도메인 집계와의 관계	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-34_기존도메인집계와의관계.pdf	BT-58, PC-334, PC-335, PC-336, PC-337, PC-338	첫 쪽 변경 안내, 원문의 [변경]·[보완] 표시		
+ST-35	2026-12-10	결정 PDF	배치 작업과 매일 검증	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-35_배치작업과매일검증.pdf	IM-735, IM-217	첫 쪽 변경 안내		
 ST-36	2026-12-10	결정 PDF	통계 작성의 처리 근거	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-36_통계작성의처리근거.pdf				
 ST-37	2026-12-10	결정 PDF	통계 조회의 개인정보 접속 기록	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-37_통계조회의개인정보접속기록.pdf				
 ST-38	2026-12-10	결정 PDF	통계 다운로드 권한 동작 값	tools/pdfgen/stat/col_review.py	docs/pdf/결정/운영기반결정/통계결정_ST-38_통계다운로드권한동작값.pdf				
@@ -2336,22 +2336,22 @@ BT-6	2026-12-05	결정 PDF	처리 건수·오류 요약·실패 건 키	tools/pd
 BT-7	2026-12-05	결정 PDF	실행 계기·수동 실행 관리자·파라미터	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-07_실행계기수동실행관리자파라미터.pdf	BT-15	원문의 [변경]·[보완] 표시		
 BT-8	2026-12-05	결정 PDF	마지막 진행 일시·실행 서버 정보	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-08_마지막진행일시실행서버정보.pdf				
 BT-9	2026-12-05	결정 PDF	작업 코드 형식과 실행 수단	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-09_작업코드형식과실행수단.pdf				
-BT-10	2026-12-05	결정 PDF	사용 여부·실행 한도 시간·담당 관리자	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-10_사용여부실행한도시간담당관리자.pdf				
+BT-10	2026-12-05	결정 PDF	사용 여부·실행 한도 시간·담당 관리자	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-10_사용여부실행한도시간담당관리자.pdf	BT-72	첫 쪽 변경 안내		
 BT-11	2026-12-05	결정 PDF	실행 주기를 DB에 둘지	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-11_실행주기를DB에둘지.pdf				
-BT-12	2026-12-05	결정 PDF	작업 행 관리 경로와 1차 작업 목록	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-12_작업행관리경로와1차작업목록.pdf				
+BT-12	2026-12-05	결정 PDF	작업 행 관리 경로와 1차 작업 목록	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-12_작업행관리경로와1차작업목록.pdf	BT-56, BT-58, BT-68, BT-65	첫 쪽 변경 안내, 사람이 읽고 확인		
 BT-13	2026-12-05	결정 PDF	재실행 기록 방식	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-13_재실행기록방식.pdf				
 BT-14	2026-12-05	결정 PDF	하루 한 번 작업의 성공 중복 방지	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-14_하루한번작업의성공중복방지.pdf				
 BT-15	2026-12-05	결정 PDF	자동 재시도	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-15_자동재시도.pdf				
-BT-16	2026-12-05	결정 PDF	감시 3종과 알림	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-16_감시3종과알림.pdf				
+BT-16	2026-12-05	결정 PDF	감시 3종과 알림	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-16_감시3종과알림.pdf	BT-73	첫 쪽 변경 안내		
 BT-17	2026-12-05	결정 PDF	죽은 실행과 잠금 만료 정리	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-17_죽은실행과잠금만료정리.pdf				
-BT-18	2026-12-05	결정 PDF	이벤트 프로시저의 실행 기록과 오류 처리	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-18_이벤트프로시저의실행기록과오류처리.pdf				
+BT-18	2026-12-05	결정 PDF	이벤트 프로시저의 실행 기록과 오류 처리	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-18_이벤트프로시저의실행기록과오류처리.pdf	BT-57	첫 쪽 변경 안내		
 BT-19	2026-12-05	결정 PDF	파티션 추가·제거 이벤트의 기록	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-19_파티션추가제거이벤트의기록.pdf				
-BT-20	2026-12-05	결정 PDF	실행 이력 PK 이름	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-20_실행이력PK이름.pdf				
+BT-20	2026-12-05	결정 PDF	실행 이력 PK 이름	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-20_실행이력PK이름.pdf	DG-4	첫 쪽 변경 안내		
 BT-21	2026-12-05	결정 PDF	다른 도메인이 실행을 가리키는 방식	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-21_다른도메인이실행을가리키는방식.pdf				
 BT-22	2026-12-05	결정 PDF	행위자 CREATED_BY 값	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-22_행위자CREATEDBY값.pdf				
 BT-23	2026-12-05	결정 PDF	실행 이력 보관과 삭제	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-23_실행이력보관과삭제.pdf	BT-25, BT-26	첫 쪽 변경 안내		
 BT-24	2026-12-05	결정 PDF	생성기·문서와 다른 도메인 문구 정리	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-24_생성기문서와다른도메인문구정리.pdf				
-BT-25	2026-12-06	결정 PDF	개인정보 파기 작업 표시	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-25_개인정보파기작업표시.pdf				
+BT-25	2026-12-06	결정 PDF	개인정보 파기 작업 표시	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-25_개인정보파기작업표시.pdf	BT-32, BT-66, BT-67	첫 쪽 변경 안내		
 BT-26	2026-12-06	결정 PDF	파기 작업 실행 이력 보관 기간	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-26_파기작업실행이력보관기간.pdf				
 BT-27	2026-12-06	결정 PDF	파기 작업 실패 알림	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-27_파기작업실패알림.pdf				
 BT-28	2026-12-06	결정 PDF	백업 복원 뒤 다시 파기와 binlog 보관	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-28_백업복원뒤다시파기와binlog보관.pdf				
@@ -2382,13 +2382,13 @@ BT-52	2026-12-12	결정 PDF	생산·소싱 배치 작업 6개	tools/pdfgen/bat/c
 BT-53	2026-12-13	결정 PDF	창고 배치 작업 7개	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-53_창고배치작업7개.pdf				
 BT-54	2026-12-13	결정 PDF	미확인 물품 알림을 보낼 배치 작업	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-54_미확인물품알림을보낼배치작업.pdf				
 BT-55	2026-12-13	결정 PDF	결제 감시 관리자 알림의 1차 범위와 보내는 작업	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-55_결제감시관리자알림의1차범위와보내는작업.pdf				
-BT-56	2026-12-13	결정 PDF	1차 배치 작업 목록 확정	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-56_1차배치작업목록확정.pdf				
+BT-56	2026-12-13	결정 PDF	1차 배치 작업 목록 확정	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-56_1차배치작업목록확정.pdf	BT-58, BT-68, BT-59, BT-60, BT-61, BT-62, BT-63, BT-64, BT-65, BT-66, BT-67	첫 쪽 변경 안내, 사람이 읽고 확인		
 BT-57	2026-12-13	결정 PDF	배치 수동 실행·재실행의 범위	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-57_배치수동실행재실행의범위.pdf				
 BT-58	2026-12-13	결정 PDF	재고 일 스냅샷 INV_SNAPSHOT (매일 00:10, DB 이벤트)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-58_재고일스냅샷INVSNAPSHOT매일0010DB이벤트.pdf				
 BT-59	2026-12-13	결정 PDF	재고 마감 직후 검사 INV_DAILY_CLOSING_CHECK (매일 00:40, 앱 배치)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-59_재고마감직후검사INVDAILYCLOSINGCHECK매일0040앱배치.pdf				
 BT-60	2026-12-13	결정 PDF	PG 대사 PAY_RECON (매일 04:00, 앱 배치)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-60_PG대사PAYRECON매일0400앱배치.pdf				
 BT-61	2026-12-13	결정 PDF	PG 호출 5분 집계 PAY_METRIC (5분마다, DB 이벤트)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-61_PG호출5분집계PAYMETRIC5분마다DB이벤트.pdf				
-BT-62	2026-12-13	결정 PDF	회원 등급 월 산정 MBR_GRADE_BATCH (매월 1일 03:00, DB 이벤트)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-62_회원등급월산정MBRGRADEBATCH매월1일0300DB이벤트.pdf				
+BT-62	2026-12-13	결정 PDF	회원 등급 월 산정 MBR_GRADE_BATCH (매월 1일 03:00, DB 이벤트)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-62_회원등급월산정MBRGRADEBATCH매월1일0300DB이벤트.pdf	C-302	첫 쪽 변경 안내		
 BT-63	2026-12-13	결정 PDF	선물 입력 기한 경과 처리 ORD_GIFT_INPUT_EXPIRY (10분마다, 앱 배치)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-63_선물입력기한경과처리ORDGIFTINPUTEXPIRY10분마다앱배치.pdf				
 BT-64	2026-12-13	결정 PDF	출고 요청 생성 DLV_REQUEST (5분마다, 앱 배치)	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-64_출고요청생성DLVREQUEST5분마다앱배치.pdf				
 BT-65	2026-12-13	결정 PDF	2차로 옮기거나 지운 작업의 시드·번호 처리	tools/pdfgen/bat/col_review.py	docs/pdf/결정/운영기반결정/배치결정_BT-65_2차로옮기거나지운작업의시드번호처리.pdf				
@@ -2478,9 +2478,9 @@ NT-68	2026-12-19	결정 PDF	배송 지연 안내 DLV_DELAYED를 누가 언제 �
 NT-69	2026-12-19	결정 PDF	재판매 의심을 어디에 보일지	tools/pdfgen/ntf/col_review.py	docs/pdf/결정/운영기반결정/알림결정_NT-69_재판매의심을어디에보일지.pdf				
 NT-70	2026-12-19	결정 PDF	배송 지연 안내에 무엇을 적나	tools/pdfgen/ntf/col_review.py	docs/pdf/결정/운영기반결정/알림결정_NT-70_배송지연안내에무엇을적나.pdf				
 NT-71	2026-12-19	결정 PDF	환불 계좌 요청 알림을 다시 2차로	tools/pdfgen/ntf/col_review.py	docs/pdf/결정/운영기반결정/알림결정_NT-71_환불계좌요청알림을다시2차로.pdf				
-CM-1	2026-12-05	결정 PDF	그룹 + 값 2테이블 구조	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-01_그룹값2테이블구조.pdf				
+CM-1	2026-12-05	결정 PDF	그룹 + 값 2테이블 구조	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-01_그룹값2테이블구조.pdf	DG-4	첫 쪽 변경 안내		
 CM-2	2026-12-05	결정 PDF	값 테이블에 그룹 코드를 중복 저장할지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-02_값테이블에그룹코드를중복저장할지.pdf				
-CM-3	2026-12-05	결정 PDF	소유 도메인과 여러 도메인이 함께 쓰는 그룹	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-03_소유도메인과여러도메인이함께쓰는그룹.pdf				
+CM-3	2026-12-05	결정 PDF	소유 도메인과 여러 도메인이 함께 쓰는 그룹	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-03_소유도메인과여러도메인이함께쓰는그룹.pdf	DG-7	첫 쪽 변경 안내		
 CM-4	2026-12-05	결정 PDF	코드·이름·설명 길이	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-04_코드이름설명길이.pdf				
 CM-5	2026-12-05	결정 PDF	정렬 순서 규칙	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-05_정렬순서규칙.pdf				
 CM-6	2026-12-05	결정 PDF	계층 코드 (시도 → 시군구)	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-06_계층코드시도시군구.pdf				
@@ -2494,11 +2494,11 @@ CM-13	2026-12-05	결정 PDF	그룹과 쓰는 컬럼의 연결 정보	tools/pdfge
 CM-14	2026-12-05	결정 PDF	CHECK 적용 표시와 실제 CHECK 대조	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-14_CHECK적용표시와실제CHECK대조.pdf				
 CM-15	2026-12-05	결정 PDF	정책값 저장 위치	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-15_정책값저장위치.pdf				
 CM-16	2026-12-05	결정 PDF	정책값을 바꿨을 때 과거 값 확인	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-16_정책값을바꿨을때과거값확인.pdf				
-CM-17	2026-12-05	결정 PDF	정책값의 형식·단위·허용 범위	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-17_정책값의형식단위허용범위.pdf				
+CM-17	2026-12-05	결정 PDF	정책값의 형식·단위·허용 범위	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-17_정책값의형식단위허용범위.pdf	CM-30, CM-35, CM-38	첫 쪽 변경 안내		
 CM-18	2026-12-05	결정 PDF	1차 정책값 목록 만들기	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-18_1차정책값목록만들기.pdf				
-CM-19	2026-12-05	결정 PDF	코드·정책값 변경 경로	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-19_코드정책값변경경로.pdf	CM-57, CM-22	명명 기록의 관계 표, 원문의 [변경]·[보완] 표시		
+CM-19	2026-12-05	결정 PDF	코드·정책값 변경 경로	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-19_코드정책값변경경로.pdf	CM-57, IM-571, CM-22	명명 기록의 관계 표, 첫 쪽 변경 안내, 원문의 [변경]·[보완] 표시		
 CM-20	2026-12-05	결정 PDF	변경 이력 위치	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-20_변경이력위치.pdf				
-CM-21	2026-12-05	결정 PDF	앱 캐시 갱신	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-21_앱캐시갱신.pdf				
+CM-21	2026-12-05	결정 PDF	앱 캐시 갱신	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-21_앱캐시갱신.pdf	IM-570	첫 쪽 변경 안내		
 CM-22	2026-12-05	결정 PDF	한 번 넣은 값과 그룹의 삭제	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-22_한번넣은값과그룹의삭제.pdf	CM-57, NS-50, NS-53	명명 기록의 관계 표		
 CM-23	2026-12-05	결정 PDF	그룹 사용 중지 때 값 처리	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-23_그룹사용중지때값처리.pdf				
 CM-24	2026-12-05	결정 PDF	1차 범위와 차수	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-24_1차범위와차수.pdf				
@@ -2511,30 +2511,30 @@ CM-30	2026-12-05	결정 PDF	(확인) 초 단위 추가	tools/pdfgen/common/col_r
 CM-31	2026-12-05	결정 PDF	비율 정책값을 0.3(소수)과 30(%) 중 어느 쪽으로 적을까	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-31_비율정책값을03소수과30중어느쪽으로적을까.pdf				
 CM-32	2026-12-05	결정 PDF	운영 중 추가 그룹·값의 AUTO_INCREMENT 시작값 9001·900001을 확정할까	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-32_운영중추가그룹값의AUTOINCREMENT시작값9001900001을확정할까.pdf				
 CM-33	2026-12-05	결정 PDF	값 형식 목록에 TIME(시각)을 둘까	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-33_값형식목록에TIME시각을둘까.pdf				
-CM-34	2026-12-07	결정 PDF	구현이 쓴 설정값을 정책 그룹에 남기는 방식	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-34_구현이쓴설정값을정책그룹에남기는방식.pdf				
+CM-34	2026-12-07	결정 PDF	구현이 쓴 설정값을 정책 그룹에 남기는 방식	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-34_구현이쓴설정값을정책그룹에남기는방식.pdf	CM-51, CM-54	첫 쪽 변경 안내		
 CM-35	2026-12-07	결정 PDF	정책값 단위 "배"	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-35_정책값단위배.pdf				
-CM-36	2026-12-07	결정 PDF	기본 배송비·단순 변심 반품 배송비의 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-36_기본배송비단순변심반품배송비의정책키.pdf				
-CM-37	2026-12-07	결정 PDF	고객 주문 목록 기본 조회 기간의 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-37_고객주문목록기본조회기간의정책키.pdf				
+CM-36	2026-12-07	결정 PDF	기본 배송비·단순 변심 반품 배송비의 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-36_기본배송비단순변심반품배송비의정책키.pdf	CM-51	첫 쪽 변경 안내		
+CM-37	2026-12-07	결정 PDF	고객 주문 목록 기본 조회 기간의 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-37_고객주문목록기본조회기간의정책키.pdf	CM-51	첫 쪽 변경 안내		
 CM-38	2026-12-10	결정 PDF	정책 단위 메가바이트	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-38_정책단위메가바이트.pdf				
-CM-39	2026-12-12	결정 PDF	감시 일수 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-39_감시일수정책키.pdf				
-CM-40	2026-12-13	결정 PDF	구현이 쓰는 설정값을 정책값에 적을지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-40_구현이쓰는설정값을정책값에적을지.pdf				
+CM-39	2026-12-12	결정 PDF	감시 일수 정책 키	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-39_감시일수정책키.pdf	CM-51	첫 쪽 변경 안내		
+CM-40	2026-12-13	결정 PDF	구현이 쓰는 설정값을 정책값에 적을지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-40_구현이쓰는설정값을정책값에적을지.pdf	CM-51, PC-349, DC-233	첫 쪽 변경 안내		
 CM-41	2026-12-13	결정 PDF	결제 수단별 결제 기한	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-41_결제수단별결제기한.pdf				
 CM-42	2026-12-13	결정 PDF	결제 만료 주문 보관 일수	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-42_결제만료주문보관일수.pdf				
 CM-43	2026-12-13	결정 PDF	최소 결제 금액	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-43_최소결제금액.pdf				
-CM-44	2026-12-13	결정 PDF	재판매 의심 탐지 기준 (수량·기간)	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-44_재판매의심탐지기준수량기간.pdf				
+CM-44	2026-12-13	결정 PDF	재판매 의심 탐지 기준 (수량·기간)	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-44_재판매의심탐지기준수량기간.pdf	IM-851	첫 쪽 변경 안내		
 CM-45	2026-12-13	결정 PDF	고객 주문 목록 최대 조회 기간	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-45_고객주문목록최대조회기간.pdf				
 CM-46	2026-12-13	결정 PDF	당일 출고 마감 시각	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-46_당일출고마감시각.pdf				
 CM-47	2026-12-13	결정 PDF	출고 기한 임박 시간	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-47_출고기한임박시간.pdf				
 CM-48	2026-12-13	결정 PDF	출발 대기 정체·취소 확인 지연 시간	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-48_출발대기정체취소확인지연시간.pdf				
 CM-49	2026-12-13	결정 PDF	검수 대기 적체 일수·재입고 수요 신청 수	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-49_검수대기적체일수재입고수요신청수.pdf				
 CM-50	2026-12-13	결정 PDF	기타 실패 사유 비율 알림 기준	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-50_기타실패사유비율알림기준.pdf				
-CM-51	2026-12-13	결정 PDF	정책값 [예]를 확정할지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-51_정책값예를확정할지.pdf				
+CM-51	2026-12-13	결정 PDF	정책값 [예]를 확정할지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-51_정책값예를확정할지.pdf	CM-54, CM-55	첫 쪽 변경 안내		
 CM-52	2026-12-13	결정 PDF	법인세 신고기한 정책값에 외부감사 법인의 신고기한 연장을 넣을지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-52_법인세신고기한정책값에외부감사법인의신고기한연장을넣을지.pdf				
 CM-53	2026-12-13	결정 PDF	결제하지 않고 만료된 주문을 30일 뒤 지워도 되는지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-53_결제하지않고만료된주문을30일뒤지워도되는지.pdf				
 CM-54	2026-12-13	결정 PDF	구현이 쓰는 결제 설정값 13개를 지금 값으로 확정할지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-54_구현이쓰는결제설정값13개를지금값으로확정할지.pdf				
 CM-55	2026-12-13	결정 PDF	복원 적립금 유예 기한 30일을 확정할지	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-55_복원적립금유예기한30일을확정할지.pdf				
 CM-56	2026-12-16	결정 PDF	정책값 허용 범위 (공통코드 설계)	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-56_정책값허용범위공통코드설계.pdf	IM-965, IM-992	원문의 [변경]·[보완] 표시		
-CM-57	2026-12-20	결정 PDF	정식 배포 전 명명 표준화에서는 공통코드 그룹 코드·코드 값을 바꿀 수 있음	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-57_정식배포전명명표준화에서는공통코드그룹코드코드값을바꿀수있음.pdf	NS-50, NS-53	원문의 [변경]·[보완] 표시		
+CM-57	2026-12-20	결정 PDF	정식 배포 전 명명 표준화에서는 공통코드 그룹 코드·코드 값을 바꿀 수 있음	tools/pdfgen/common/col_review.py	docs/pdf/결정/운영기반결정/공통코드결정_CM-57_정식배포전명명표준화에서는공통코드그룹코드코드값을바꿀수있음.pdf	번호 없음, NS-50, NS-53	첫 쪽 변경 안내(사용자 지시 등, 내용은 PDF 첫 쪽), 원문의 [변경]·[보완] 표시		
 WC-1	2026-12-05	결정 PDF	창고 코드 형식	tools/pdfgen/wms/col_review.py	docs/pdf/결정/공급정산결정/창고결정_WC-01_창고코드형식.pdf				
 WC-2	2026-12-05	결정 PDF	창고 주소·연락처	tools/pdfgen/wms/col_review.py	docs/pdf/결정/공급정산결정/창고결정_WC-02_창고주소연락처.pdf				
 WC-3	2026-12-05	결정 PDF	창고 담당 관리자	tools/pdfgen/wms/col_review.py	docs/pdf/결정/공급정산결정/창고결정_WC-03_창고담당관리자.pdf				
