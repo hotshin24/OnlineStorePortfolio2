@@ -11,7 +11,7 @@ export const summary = {
 export const emptySummary = { reviewCount: 0, averageRating: null, sizeFeedback: { small: 0, trueToSize: 0, large: 0 }, updatedAt: "2026-12-25T09:50:00" };
 
 const row = {
-  reviewId: 9001, writerName: "minji" as string | null, writerWithdrawn: false, rating: 5, sizeFeedback: "TRUE_TO_SIZE", colorName: "Black", sizeName: "M", gradeName: "Silver",
+  reviewId: 9001, writerName: "minji" as string | null, writerWithdrawn: false, rating: 5, sizeFeedback: "TRUE_TO_SIZE", detailRatings: { THICKNESS: "THICK" }, colorName: "Black", sizeName: "M", gradeName: "Silver",
   body: "Fits well on the shoulders and keeps me warm.", edited: false, photos: [] as { mediaId: number; width: number; height: number }[],
   helpfulCount: 12, sellerReply: null, compensationText: null as string | null, previousGeneration: false, createdAt: "2026-12-20T14:05:00",
 };
@@ -49,9 +49,9 @@ const limits = {
   requestMaxBytes: 51 * 1024 * 1024, photoTypes: ["image/jpeg", "image/png"],
 };
 export const writable = {
-  nextCursor: null,
+  nextCursor: null, totalCount: 2,
   items: [
-    { orderNo: "20261201-AB12CD", orderItemNo: "20261201-AB12CD-01", productName: "Wool Coat", colorName: "Black", sizeName: "M", imageUrl: null, writableUntil: "2027-03-01T23:59:59", sizeFeedbackRequired: true, limits },
+    { orderNo: "20261201-AB12CD", orderItemNo: "20261201-AB12CD-01", productName: "Wool Coat", colorName: "Black", sizeName: "M", imageUrl: null, deliveredAt: "2026-12-01T10:00:00", writableUntil: "2027-03-01T23:59:59", sizeFeedbackRequired: true, detailRatingItems: ["THICKNESS", "WEIGHT_FEEL"], limits },
     { orderNo: "20261201-AB12CD", orderItemNo: "20261201-AB12CD-02", productName: "Loafer Bag", colorName: "Tan", sizeName: "FREE", imageUrl: null, writableUntil: "2027-03-01T23:59:59", sizeFeedbackRequired: false, limits },
   ],
 };
@@ -62,6 +62,7 @@ const mine = {
   photos: [] as { mediaId: number; width: number; height: number; status: string; inspection: string; hiddenReason: string | null; marketingUse: boolean; objection?: object }[],
   status: "PUBLISHED", hiddenReason: null as string | null,
   objection: { allowed: false, at: null as string | null, result: null as string | null, resultReason: null as string | null },
+  limits, sizeFeedbackRequired: true, detailRatingItems: ["THICKNESS"], detailRatings: { THICKNESS: "MEDIUM" } as Record<string, string>,
   sellerReply: null, editable: true, editableUntil: "2027-02-10T23:59:59", createdAt: "2026-12-01T10:00:00", editedAt: null as string | null,
 };
 const photo = { mediaId: 601, width: 1500, height: 2000, status: "PUBLISHED", inspection: "PASSED", hiddenReason: null as string | null, marketingUse: false };
@@ -93,6 +94,7 @@ export const errors = {
   notDelivered: [409, { code: "REVIEW_NOT_WRITABLE", reason: "NOT_DELIVERED" }],
   blockedWord: [400, { code: "REVIEW_BLOCKED_WORD", word: "badword" }], // PM-419 답 전이라 처음에는 나오지 않을 수 있음
   photoType: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 1, reason: "TYPE" }],
+  photoBusy: [503, { code: "REVIEW_PHOTO_BUSY" }],
   photoTooLarge: [400, { code: "REVIEW_PHOTO_INVALID", photoIndex: 0, reason: "TOO_LARGE" }],
   requestTooLarge: [413, { code: "REVIEW_REQUEST_TOO_LARGE" }],
   changed: [409, { code: "ROW_VERSION_CONFLICT" }],

@@ -11,6 +11,7 @@ import { SideMenu } from "@/components/layout/SideMenu";
 import side from "@/components/layout/SideMenu.module.css";
 import { Breadcrumb, type Crumb } from "@/components/ui/Breadcrumb";
 import form from "@/components/ui/Form.module.css";
+import { REVIEWS_ENABLED } from "@/config/reviews";
 import styles from "./Account.module.css";
 
 // 고객 08 내 계정 공통 틀 (시안 .accountContainer, 구현 IM-510 A): 로그인이 필요하고(로그아웃 상태면 로그인 팝업 뒤 이 쪽으로, IM-467 A),
@@ -28,6 +29,9 @@ function trail(path: string): Crumb[] {
     return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details", href: `/account/orders/${ret[1]}` }, { label: "Request a Return" }];
   if (path.startsWith("/account/orders/")) return [...base, { label: "Order and Returns", href: "/account/orders" }, { label: "Order Details" }];
   if (path.startsWith("/account/orders")) return [...base, { label: "Order and Returns" }];
+  // 상품평 (3차, IM-1351 A·1352 A)
+  if (path.startsWith("/account/reviews/")) return [...base, { label: "My Reviews", href: "/account/reviews" }, { label: path.endsWith("/edit") ? "Edit Review" : "Write a Review" }];
+  if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
   if (path.startsWith("/account/addresses")) return [...base, { label: "Address Book" }];
   if (path.startsWith("/account/edit")) return [...base, { label: "My Profile", href: "/account" }, { label: "Edit Information" }];
   if (path.startsWith("/account/delete")) return [...base, { label: "My Profile", href: "/account" }, { label: "Delete Account" }];
@@ -35,8 +39,9 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/addresses") },
+  { href: "/account", label: "My Profile", match: (p: string) => !p.startsWith("/account/orders") && !p.startsWith("/account/reviews") && !p.startsWith("/account/addresses") },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
+  ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
   { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 

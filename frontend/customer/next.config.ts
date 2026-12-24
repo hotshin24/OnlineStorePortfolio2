@@ -9,7 +9,13 @@ const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8089";
 
 const nextConfig = (phase: string): NextConfig => ({
   // 빌드할 때 코드에 박아 넣는다. 운영 빌드에 SITE_URL이 없거나 localhost면 여기서 멈춘다 (이 빌드 결과를 띄울 때는 다시 묻지 않는다)
-  ...(phase === "phase-production-server" ? {} : { env: { CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD) } }),
+  ...(phase === "phase-production-server" ? {} : {
+    env: {
+      CHECKED_SITE_URL: resolveSiteUrl(process.env, phase === PHASE_PRODUCTION_BUILD),
+      // 상품평 스위치 (21번): 값이 없어도 언제나 박는다. 빠지면 서버와 브라우저가 다르게 그린다 (STB-91)
+      NEXT_PUBLIC_REVIEWS: process.env.NEXT_PUBLIC_REVIEWS || "off",
+    },
+  }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   cacheComponents: true,

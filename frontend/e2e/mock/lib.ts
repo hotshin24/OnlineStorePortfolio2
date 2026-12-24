@@ -1,6 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
-export const CUSTOMER = "http://127.0.0.1:3199";
+export const CUSTOMER = `http://127.0.0.1:${process.env.MOCK_CUSTOMER_PORT ?? 3199}`;
 export const ADMIN = "http://127.0.0.1:5198";
 export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 

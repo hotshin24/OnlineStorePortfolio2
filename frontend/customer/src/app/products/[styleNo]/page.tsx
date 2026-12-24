@@ -8,7 +8,9 @@ import { channelFromUserAgent } from "@/lib/channel";
 import { productJsonLd } from "@/lib/productJsonLd";
 import type { Gender, ProductDetailData } from "@/lib/product";
 import { mediaSrc } from "@/config/site";
+import { REVIEWS_ENABLED } from "@/config/reviews";
 import { ProductView } from "@/components/detail/ProductView";
+import { ProductReviews } from "@/components/review/ProductReviews";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { DetailSkeleton } from "@/components/detail/DetailSkeleton";
@@ -95,6 +97,7 @@ async function Detail({ params, searchParams }: Props) {
         />
 
         <ProductView product={product} initialColorCd={color ?? null} />
+        {REVIEWS_ENABLED && <ProductReviews key={product.styleNo} styleNo={product.styleNo!} colors={product.colors ?? []} />}
       </div>
 
       {/* 추천 줄은 화면 폭 전체 베이지 띠 (시안 .detailPageContainer > div:nth-of-type(4) background --be02) */}
