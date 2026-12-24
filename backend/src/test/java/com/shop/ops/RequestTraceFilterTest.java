@@ -9,6 +9,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,5 +103,43 @@ class RequestTraceFilterTest {
         assertThat(p.ai().modelCalls()).isEqualTo(2);
         for (int i = 0; i < 200; i++) m.sample();
         assertThat(m.points()).hasSize(SystemMonitor.KEEP);
+    }
+
+    @Test
+    @DisplayName("CPU는 한 칸에 한 번만 읽는다 (이어서 또 읽으면 0이 나오는 값). 최근 요청이 없는 주소의 가장 긴 시간은 0이 아니라 null")
+    void cpuReadOnce() {
+        AiEngine ai = mock(AiEngine.class);
+        when(ai.load()).thenReturn(new AiEngine.Load(0, 0, 0));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        for (String name : List.of("system.cpu.usage", "process.cpu.usage")) io.micrometer.core.instrument.Gauge.builder(name, () -> reads.incrementAndGet() > 4 ? 0 : 0.97).register(registry);
+        io.micrometer.core.instrument.Timer.builder("http.server.requests").tag("uri", "/api/products").tag("method", "GET").register(registry).record(java.time.Duration.ZERO);
+        SystemMonitor m = new SystemMonitor(registry, metrics, ai, Clock.systemDefaultZone());
+        SystemMonitor.Point p = m.sample();
+        assertThat(reads.get()).as("켤 때 한 번씩 버리고, 칸마다 한 번씩").isEqualTo(4);
+        assertThat(p.systemCpuPct()).isEqualTo(97.0);
+        assertThat(p.processCpuPct()).isEqualTo(97.0);
+        assertThat(((List<java.util.Map<String, Object>>) m.view(0).get("slowest")).getFirst()).containsEntry("recentMaxMs", null);
+    }
+
+    @Test
+    @DisplayName("첫 칸에 켜는 동안의 GC가 들지 않는다. 상한을 모르는 Heap은 0MB가 아니라 null, 최근에 얻은 연결이 없으면 가장 긴 시간도 null")
+    void unknownIsNotZero() {
+        AiEngine ai = mock(AiEngine.class);
+        when(ai.load()).thenReturn(new AiEngine.Load(0, 0, 0));
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        io.micrometer.core.instrument.Timer gc = io.micrometer.core.instrument.Timer.builder("jvm.gc.pause").register(registry);
+        gc.record(java.time.Duration.ofMillis(300));
+        io.micrometer.core.instrument.Gauge.builder("jvm.gc.max.data.size", () -> 1).register(registry);
+        for (String pool : List.of("old", "eden")) io.micrometer.core.instrument.Gauge.builder("jvm.memory.max", () -> -1).tag("area", "heap").tag("id", pool).register(registry);
+        io.micrometer.core.instrument.Timer.builder("hikaricp.connections.acquire").register(registry).record(java.time.Duration.ZERO);
+        SystemMonitor m = new SystemMonitor(registry, metrics, ai, Clock.systemDefaultZone());
+        assertThat(m.sample().gcCount()).isZero();
+        gc.record(java.time.Duration.ofMillis(20));
+        SystemMonitor.Point p = m.sample();
+        assertThat(p.gcCount()).isEqualTo(1);
+        assertThat(p.gcMs()).isEqualTo(20.0);
+        assertThat(m.view(0)).containsEntry("heapMaxMb", null);
+        assertThat((java.util.Map<String, Object>) m.view(0).get("db")).containsEntry("acquireMaxMs", null);
     }
 }

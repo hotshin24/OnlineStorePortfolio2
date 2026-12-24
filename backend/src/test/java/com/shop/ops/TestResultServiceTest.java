@@ -60,6 +60,15 @@ class TestResultServiceTest {
     }
 
     @Test
+    @DisplayName("같은 시험에 가속 줄이 뒤에 와도 실제 시간의 줄이 그대로 나온다. 둘은 따로 센다")
+    void acceleratedApart() throws Exception {
+        var r = read("시험결과_14번.jsonl", RACE.replace("PASS", "FAIL"), RACE.replace("\"accelerated\":false", "\"accelerated\":true"));
+        assertThat(r.items()).extracting(TestResultService.Result::accelerated).containsExactly(false, true);
+        assertThat(r.items()).extracting(TestResultService.Result::result).containsExactly("FAIL", "PASS");
+        assertThat(r.items()).extracting(TestResultService.Result::recordedCnt).containsExactly(1, 1);
+    }
+
+    @Test
     @DisplayName("깨진 줄, 날짜·환경·커밋이 없는 줄, 값에 글이 든 줄은 쓰지 않고 몇 줄인지 알린다")
     void unreadable() throws Exception {
         var r = read("시험결과_14번.jsonl", "{\"block\":", RACE.replace("2026-12-26 10:00", ""), RACE.replace("격리 DB shop-chaos, 맥북 한 대", " "), RACE.replace("abcdef12", "없음"),

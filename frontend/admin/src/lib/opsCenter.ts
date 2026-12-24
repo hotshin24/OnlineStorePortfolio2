@@ -43,7 +43,7 @@ export type OpsSystem = {
   startedAt: string; respondedAt: string; collecting: boolean; everySeconds: number; windowSeconds: number; now: SysPoint | null; points: SysPoint[]; heapMaxMb: number | null; cpuCount: number;
   db: { max: number | null; timeouts: number | null; acquireAvgMs: number | null; acquireMaxMs: number | null; usageAvgMs: number | null };
   sinceStart: Record<Area, { requests: number; clientErrors: number; serverErrors: number }>;
-  slowest: { area: Area; method: string; uri: string; requests: number; serverErrors: number; avgMs: number; recentMaxMs: number }[];
+  slowest: { area: Area; method: string; uri: string; requests: number; serverErrors: number; avgMs: number; recentMaxMs: number | null }[];
 };
 
 export type CheckStatus = "DEFECT" | "UNVERIFIED" | "KNOWN_EXCEPTION" | "NORMAL";

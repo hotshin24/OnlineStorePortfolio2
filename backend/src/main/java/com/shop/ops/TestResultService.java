@@ -46,7 +46,7 @@ public class TestResultService {
 
     public TestResultService(@Value("${SHOP_OPS_RESULTS_DIR:}") String dir) { this.dir = dir.isBlank() ? null : Path.of(dir); }
 
-    /** 시험마다 마지막 줄 */
+    /** 시험마다 마지막 줄. 시간을 앞당긴 시험은 실제 시간의 시험과 따로 센다: 나중에 돌린 가속 줄이 실제 시간의 결과를 가리지 않게 */
     public Results read() {
         if (dir == null) return new Results(false, List.of(), 0);
         Map<String, List<Result>> byBlock = new LinkedHashMap<>();
@@ -65,7 +65,7 @@ public class TestResultService {
                 if (l.isBlank()) continue;
                 Result r = parse(l);
                 if (r == null) bad++;
-                else byBlock.computeIfAbsent(r.block(), k -> new ArrayList<>()).add(r);
+                else byBlock.computeIfAbsent(r.block() + (r.accelerated() ? "/accelerated" : ""), k -> new ArrayList<>()).add(r);
             }
         }
         return new Results(true, byBlock.values().stream().map(l -> {

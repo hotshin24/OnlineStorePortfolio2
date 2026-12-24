@@ -143,6 +143,13 @@ C.append(_hnm('ST-41', '⑥', '`SYS_STAT_DAILY_MEMBER.JOIN_SALES_CHANNEL_CD`, `S
   '일 회원 통계 가입 채널을 `JOIN_CHANNEL_CD`로(회원 가입 유입 경로와 같은 이름, V15 프로시저 포함). 처음 질문 A의 한글명 2건 중 통계 몫도 함께: 취소·환불 금액 논리명에 "(적립금·예치금 복원 포함)". 결정 기록·질문 원문의 옛 이름은 당시 기록이라 그대로 둔다.'))
 assert [c[0] for c in C] == [f'ST-{i}' for i in range(1, len(C) + 1)], [c[0] for c in C]
 
+# 뒤에 바뀐 결정: 반영 칸 끝에 달라진 점과 번호만 덧붙인다 (2026-12-24 대조)
+_LATER = {
+ 'ST-33': '[변경] 2026-12-10 ST-38 B로 바뀜: 내려받기 권한의 동작이 `DOWNLOAD`가 아니라 새 값 `EXPORT`다.',
+}
+assert set(_LATER) <= {c[0] for c in C}
+C = [c[:9] + (c[9] + ' ' + _LATER[c[0]],) + c[10:] if c[0] in _LATER else c for c in C]
+
 CSS = open(os.path.join(HERE, '..', 'ord', 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 CSS += '\ncode { overflow-wrap:anywhere; } .md table { margin:4px 0 6px; } .md ul { margin:2px 0 2px 16px; padding:0; } .md h3, .md h4 { font-size:9.6pt; margin:8px 0 3px; font-weight:400; color:#1f4e79; }'
 def il(s):

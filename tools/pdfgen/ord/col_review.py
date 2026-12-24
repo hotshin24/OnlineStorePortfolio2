@@ -5596,6 +5596,14 @@ def _h1220idx():
             '로컬 DB는 V9가 바뀌어 다시 만들어야 함.')
 C.append(_h1220idx())
 
+# 뒤에 바뀐 결정: 반영 칸 끝에 달라진 점과 번호만 덧붙인다 (2026-12-24 대조)
+_LATER = {
+ 'OC-22': '[변경] 2026-11-25 OC-108 A로 바뀜: 수락할 때 토큰을 지우지 않는다. 거절, 기한 만료, 모든 주문 상품이 끝 상태가 될 때 지운다.',
+ 'OC-74': '[변경] 2026-12-02 OC-239 A로 바뀜: 출고 요청 배치가 보류 주문을 빼는 대신, 출고 요청을 만들고 배송이 주문 보류 사유로 보류한다.',
+}
+assert set(_LATER) <= {c[0] for c in C}
+C = [c[:9] + (c[9] + ' ' + _LATER[c[0]],) + c[10:] if c[0] in _LATER else c for c in C]
+
 CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'style.css'), encoding='utf-8').read().replace('size: A4 landscape', 'size: A4')
 def il(s):
     s = html.escape(str(s)); p = s.split('`')

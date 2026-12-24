@@ -5098,6 +5098,16 @@ h += ('<div class="box">C-269~C-270(2026-12-06)은 클레임 정책명세가 회
 h += ('<div class="box">C-271~C-272(2026-12-06)은 프로모션 정책명세가 회원에 넘긴 일(정책명세 16-1 문구, PM-46 A 탈퇴 쿠폰 삭제, PM-14 A 병합 쿠폰 이동, PM-41 A 등급 FK 대상 이름)을 결제·재고 질문과 함께 물은 질문이다(질문 목록은 결제 PYC-203·배치 BT-42 경위). 답은 모두 추천안이다.</div>')
 h += ('<div class="box">C-253(2026-12-05)은 구현 전 점검 5번(1차 행 중 확정 칸이 빈 것)을 6개 도메인에서 한 번에 물은 9개 질문 가운데 회원 몫이다(주문 OC-335~OC-337, 결제 PYC-193~PYC-196, 배송 DC-179~DC-181). 답은 "a"로 추천안이다. 질문 때 번호는 C-257이었다.</div>')
 h += '<h2>1. 결정 요약</h2><table><tr><th>번호</th><th>주제</th><th>결정</th><th>바뀐 기존 결정</th></tr>'
+# 뒤에 바뀐 결정: 반영 칸 끝에 달라진 점과 번호만 덧붙인다 (2026-12-24 대조)
+_LATER = {
+ 'C-14': '[변경] 2026-11-23 C-18 A로 넓어짐: 재인증하면 생년월일·성별·내외국인과 파생값까지 인증 결과로 모두 갱신한다.',
+ 'C-52': '[변경] 2026-12-02 C-193 B로 바뀜: 이 로그와 본인인증 로그를 한 테이블 `MBR_EXTERNAL_AUTHENTICATION_LOG`로 합쳤다.',
+ 'C-110': '[변경] 2026-12-02 C-205 A로 바뀜: 토큰과 기기를 한 테이블 `MBR_DEVICE_SESSION`으로 합쳐, 소유자 일치는 같은 테이블 안 복합 FK로 지킨다.',
+ 'C-193': '[변경] 2026-12-03 DB 전환 MY-8 A와 C-232로 바뀜: 한 유형에만 거는 복합 UK 가운데 MySQL에서 효과가 같은 것은 함수 UK 대신 일반 UK로 둔다.',
+}
+assert set(_LATER) <= {c[0] for c in C}
+C = [c[:8] + (list(c[8]) + [_LATER[c[0]]],) + c[9:] if c[0] in _LATER else c for c in C]
+
 for no, t, bg, opts, rec, why, ch, ans, res, chg in C:
     pick = next((o[1] for o in opts if o[0] == ch), '제안 수용') if opts and ch else (ans if opts else (ch or '제안 수용'))  # 선택지 밖의 답은 답을 그대로 (C-226)
     h += f'<tr><td class="d">{no}</td><td>{il(t)}</td><td>{(ch + ". ") if opts and ch else ""}{il(pick)}</td><td>{il(chg)}</td></tr>'
