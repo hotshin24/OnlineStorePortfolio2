@@ -46,7 +46,11 @@ down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg
 # 차례를 잡기 전에 본다 (12-24, 1번과 정함): 스왑 7GB 아래, 내장 디스크 여유 20GB 이상
 roomy() { local m g; m=${CHAOS_SWAP_MB:-$(sysctl -n vm.swapusage | sed -E 's/.*used = ([0-9]+).*/\1/')}; g=$(df -g "$HOME" | awk 'END{print $4}')
   [ "$m" -lt 7168 ] || die "스왑이 ${m}MB로 7GB 이상. 차례를 잡지 않음. 1번에 알릴 것"; [ "$g" -ge 20 ] || die "내장 디스크 여유가 ${g}GB로 20GB 아래. 차례를 잡지 않음. 1번에 알릴 것"; }
-round() { roomy
+free() { local p; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 $p를 누가 쓰는 중"; done; }
+clean() { [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] || die "커밋하지 않은 백엔드 변경이 있음. 어느 코드를 쟀는지 적을 수 없다"; }
+# 차례를 잡기 전에 끝낼 수 있는 확인. Docker를 부르지 않는다. 컴파일도 여기서 해 두면 막혀도 배정 시간을 버리지 않는다
+ready() { roomy; free; clean; mkdir -p "$W"; [ -n "${CHAOS_NO_BUILD:-}" ] || classpath || die "시험 코드가 컴파일되지 않음"; echo "사전 확인 끝"; }
+round() { ready
   local min="$1" what="$2"; shift 2; bash "$TURN_SH" take 14번 "$min" "$what" || exit 1      # 못 잡으면 아무것도 만들지 않고 끝낸다
   trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'kill -TERM -- "-${job:-$$}" 2>/dev/null; exit 130' INT TERM HUP
   # 정리할 1분을 남기고 시간이 되면 끝나지 않았어도 멈춘다. 따로 묶은 프로세스 무리째 끈다
@@ -59,12 +63,13 @@ round() { roomy
   wait "$job"
 }
 case "${1:-}" in
+  ready) ready ;;
   round) shift; [ $# -ge 4 ] || die 'chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>'; round "$@" ;;
-  up) turn; for p in 3367 3368 8497 8498 8499; do [ -z "$(port $p)" ] || die "포트 $p를 누가 쓰는 중"; done
+  up) turn; free
     if docker inspect shop-chaos >/dev/null 2>&1; then die "shop-chaos가 이미 있음. 앞 시험의 것이면 chaos.sh down 뒤에 다시"; fi
     [ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"
     docker stats --no-stream --format '{{.MemUsage}}' | awk '{v=$1; if (v ~ /GiB/) m+=v*1024; else m+=v} END{exit !(m < 4710)}' || die "Docker 메모리 합계가 4.6GB 이상"
-    [ -z "$(git -C "$ROOT" status --porcelain -- backend/src/main db)" ] || die "커밋하지 않은 백엔드 변경이 있음. 어느 코드를 쟀는지 적을 수 없다"
+    clean
     git -C "$ROOT" rev-parse --short=8 HEAD >"$W/commit"; : >"$W/server.log"
     (for _ in $(seq 1 120); do docker update --memory 1536m --memory-swap 1536m shop-chaos >/dev/null 2>&1 && exit 0; sleep .5; done) &
     bash "$ROOT/frontend/e2e/scripts/db.sh" up; for p in $(port 8499); do kill "$p"; done; for _ in $(seq 1 60); do [ -z "$(port 8499)" ] && break; sleep .5; done; rm -f "$ROOT/frontend/e2e/.backend.pid"
