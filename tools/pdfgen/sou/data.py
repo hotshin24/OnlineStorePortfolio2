@@ -1139,3 +1139,8 @@ CONFIRM = [
 
 PHASE = {t['t']: '4차' for t in T}  # 차수-2 A
 PHASE_COL = {}
+
+# 4차 첫 줄 표 (WC-435 등, 답이 온 뒤에만 next에 합친다)
+import os as _os4, sys as _sys4
+_sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
