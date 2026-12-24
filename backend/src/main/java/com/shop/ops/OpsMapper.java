@@ -39,6 +39,15 @@ public interface OpsMapper {
     /** 유형·대상마다 마지막 대사 */
     List<Map<String, Object>> findLastRecons(@Param("from") LocalDate from);
 
+    // ---- 저장 용량 ----
+    /** 지금 DB의 모든 표. 크기와 예상 행 수는 MySQL이 저장해 둔 통계라 최대 24시간 앞의 값일 수 있다. 표를 세지 않는다 */
+    List<Map<String, Object>> findTableSizes();
+
+    /** 작업마다 주기와 마지막으로 끝난 실행 (건너뜀 제외) */
+    List<Map<String, Object>> findRetentionJobs(@Param("jobCds") List<String> jobCds);
+
+    List<Map<String, Object>> findPolicies(@Param("codeCds") List<String> codeCds);
+
     class CheckJob {
         public String jobCd, jobNm, useYn, scheduleDesc, batchRunStatusCd, checksJson, successChecksJson;
         public int expectedIntervalMinuteCnt;
