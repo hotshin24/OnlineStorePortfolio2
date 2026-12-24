@@ -94,7 +94,7 @@ class FindTools {
                         Param.no("exclude", "styleNo of products the shopper does not want", false, some(SearchState.STYLE_NO.pattern(), 10)),
                         Param.code("more", "Y when the shopper asks for other products with the same filters", false, Set.of("Y")), Param.code("soldOut", "Y only when the shopper asks to see sold-out products too", false, Set.of("Y")),
                         Param.code("sort", "NEW or PRICE_ASC (cheapest first) when asked. MATCH goes back to best match", false, Set.of("MATCH", "NEW", "PRICE_ASC"))),
-                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied"),
+                null, Scope.NONE, true, Set.of("styleNo", "styleNm", "price", "discountRt", "colors", "sizesInStock", "materials", "summary", "note", "relaxed", "totalCount", "remainingCount", "candidateCount", "soldOutCount", "moreThanCounted", "notApplied", "dropped"),
                 ProductSearch.CANDIDATES + SOLD_OUT, this::run);
     }
 
@@ -104,30 +104,34 @@ class FindTools {
     private record Change(Kind kind, List<String> values, boolean must) {}
 
     /**
-     * 필수 조건은 서버의 상태가 기준이다 (AI-104 B, 검토서 01의 5-7). 모델의 인자는 조건을 더하거나 좁힐 수만 있다.
-     * 넓히거나 바꾸는 값은 고객의 글에 그 값이 있을 때만 받는다. 아니면 그대로 두고, 바꾸면 몇 개인지 단추로 묻는다.
+     * 필수 조건은 서버의 상태가 기준이다 (AI-104 B, 검토서 01의 5-7). 좁히는 것까지 고객이 그 값으로 바꿔 달라고 했을 때만 바꾼다.
+     * 아니면 그대로 두고, 바꾸면 몇 개인지 단추로 묻는다. 새로 더하는 조건은 고객의 글에 있으면 필수, 모델이 짐작했으면 선호다.
      */
     private Rows run(Call c) {
         if (c.args().get("maxPrice") != null && c.args().get("priceBelow") != null) throw new BadArgument("maxPrice와 priceBelow");
-        Said said = new Said(c.talk().said());
+        Said said = new Said(c.talk().said(), () -> products.categories(SalesChannel.PC));
         Set<Kind> soft = said.prefers() ? list(c, "prefer").stream().map(Kind::valueOf).collect(Collectors.toSet()) : Set.of();   // 고객이 "되도록"이라고 하지 않았으면 모두 필수
         SearchState s = c.talk().state() instanceof SearchState x ? x : SearchState.EMPTY;
         for (Change x : earlier(c)) s = s.set(x.kind, x.values, x.must);
         List<Change> accepted = new ArrayList<>();
         List<Condition> asked = new ArrayList<>();
-        List<String> notApplied = new ArrayList<>();
+        List<String> notApplied = new ArrayList<>(), dropped = new ArrayList<>();
         try {
             for (Change x : wanted(c, soft)) {
-                boolean must = x.must || s.required(x.kind), told = said(said, x, s);
+                boolean required = s.required(x.kind), told = told(said, x, s);
+                if (required && x.values.size() == s.values(x.kind).size() && s.values(x.kind).containsAll(x.values)) continue;   // 이미 그 조건이다
+                boolean must = required || x.must && told;
                 SearchState next = s.set(x.kind, x.values, must);
                 // 최소 가격이 예산을 넘는 것처럼 서로 어긋나면 한쪽을 조용히 지우지 않는다
-                boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE);
-                if (drops || s.required(x.kind) && !s.narrows(x.kind, x.values) && !told) {
+                boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
+                        || s.required(Kind.SIZE) && !next.required(Kind.SIZE) && x.kind == Kind.CATEGORY && !x.values.stream().allMatch(v -> said.wants(Kind.CATEGORY, v));   // 짐작한 분류로 바꾸며 필수 사이즈를 잃지 않게
+                if (drops || required && !told) {
                     SearchState now = s;
-                    x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
+                    x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v) || now.values(x.kind).containsAll(x.values)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
                     x.values.forEach(v -> notApplied.add(x.kind + "=" + v));
                     continue;
                 }
+                if (s.has(Kind.SIZE) && !next.has(Kind.SIZE)) dropped.addAll(s.values(Kind.SIZE).stream().map(v -> "SIZE=" + v).toList());   // 대분류가 바뀌면 사이즈 이름의 뜻이 달라진다
                 s = next;
                 if (told) accepted.add(new Change(x.kind, x.values, must));
             }
@@ -135,9 +139,9 @@ class FindTools {
             throw new BadArgument(e.getMessage());
         }
         if (c.talk().run() != null && !accepted.isEmpty()) c.talk().run().updateAndGet(old -> Stream.concat(old instanceof List<?> l ? l.stream() : Stream.empty(), accepted.stream()).toList());
-        for (String no : s.excluded()) if (said.styleNo(no)) s = s.include(no);   // 뺀 상품을 품번으로 다시 찾았다
+        for (String no : s.excluded()) if (said.styleNo(no) && !said.rejects()) s = s.include(no);   // 뺀 상품을 품번으로 다시 찾았다
         SearchState seen = s;
-        List<String> not = list(c, "exclude").stream().filter(no -> seen.shown().contains(no) || said.styleNo(no) || c.talk().said().contains(no)).toList();   // 보인 적 없는 상품은 고객이 싫다고 할 수 없다
+        List<String> not = !said.rejects() ? List.of() : list(c, "exclude").stream().filter(no -> seen.shown().contains(no) || said.styleNo(no)).toList();   // 싫다는 말이 있고, 보였거나 품번으로 말한 상품만
         if (!not.isEmpty()) s = s.exclude(not);
         if (c.code("sort") != null) s = s.sort(Sort.valueOf(c.code("sort")));
 
@@ -149,6 +153,7 @@ class FindTools {
         Map<String, Object> summary = row("totalCount", r.total(), "remainingCount", r.remaining(), "candidateCount", r.hits().size(), "soldOutCount", r.soldOut());
         if (!r.relaxed().isEmpty()) summary.put("relaxed", r.relaxed().stream().map(x -> x.kind() + "=" + x.value()).toList());
         if (!r.exact()) summary.put("moreThanCounted", true);
+        if (!dropped.isEmpty()) summary.put("dropped", dropped);
         if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
         Map<String, Object> used = new LinkedHashMap<>();
         r.state().conditions().forEach(x -> used.merge(x.kind().name() + (x.must() ? "" : " (preferred)"), x.value(), (a, b) -> a + "," + b));
@@ -166,10 +171,11 @@ class FindTools {
 
     private static List<Change> earlier(Call c) { return c.talk().run() != null && c.talk().run().get() instanceof List<?> l ? l.stream().map(x -> (Change) x).toList() : List.of(); }
 
-    /** 새로 더해지는 값을 고객이 모두 말했는가 */
-    private boolean said(Said said, Change x, SearchState s) {
-        List<CategoryNode> tree = x.kind == Kind.CATEGORY ? products.categories(SalesChannel.PC) : List.of();
-        return x.values.stream().allMatch(v -> said.value(x.kind, v, tree) || !x.kind.single() && s.required(x.kind) && s.values(x.kind).contains(v));
+    /** 새 조건이면 낱말이 있는지, 필수를 바꾸는 것이면 바꿔 달라고 했는지. 더 넓히는 것이면 더해지는 값만 본다 */
+    private static boolean told(Said said, Change x, SearchState s) {
+        if (!s.required(x.kind)) return x.values.stream().allMatch(v -> said.mentions(x.kind, v));
+        List<String> now = s.values(x.kind), added = x.values.stream().filter(v -> !now.contains(v)).toList();
+        return (added.isEmpty() || !x.values.containsAll(now) ? x.values : added).stream().allMatch(v -> said.wants(x.kind, v));
     }
 
     private static Map<String, Object> line(Hit h, String note) {

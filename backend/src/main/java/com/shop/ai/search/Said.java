@@ -10,14 +10,24 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * 고객이 이번 글에서 그 값을 직접 말했는가 (AI-104 B, 검토서 01의 5-7). 필수 조건은 이것이 참이거나 단추를 눌렀을 때만 바뀐다.
- * 낱말표에 없는 말이면 거짓이다. 그때는 바꾸지 않고 단추로 묻는다. 부정한 말("not black", "검정 말고")은 말한 것으로 치지 않는다.
+ * 고객이 이번 글에서 그 값을 말했는가 (AI-104 B, 검토서 01의 5-7).
+ * mentions: 낱말이 있다. 새로 더하는 조건을 필수로 볼지 정할 때 쓴다.
+ * wants: 이미 정한 필수 조건을 그 값으로 바꿔 달라고 했다. 그 마디가 우리가 아는 부탁의 말로만 되어 있을 때만 참이다.
+ * 부정을 하나씩 막으면 새므로("black doesn't suit me") 모르는 말이 하나라도 있으면 거짓이다. 그때는 바꾸지 않고 단추로 묻는다.
  */
 public final class Said {
 
-    private static final Pattern NOT = Pattern.compile("\\b(?:no|not|without|except|but not|instead of|rather than|other than|anything but|(?:don'?t|do not) (?:want|like|need))\\s+(?:(?:a|an|any|the|in)\\s+)?[\\w,.'-]+(?:\\s*(?:,|\\bor\\b|\\band\\b)\\s*[\\w,.'-]+)*"
-            + "|\\S+\\s*(?:은|는|이|가|을|를|도)?\\s*(?:말고|빼고|빼줘|제외|아닌|아니고|없이|싫)");
+    /** 부정이 하나라도 있으면 바꿔 달라는 말로 보지 않는다 */
+    private static final Pattern DOUBT = Pattern.compile("\\b(?:no|nope|not|never|without|except|stop|hate|avoid|\\w+n'?t)\\b|\\btoo (?!please|thanks)[a-z]+|\\b(?:is|are|was|were|did|does) (?:it|this|that|these|those|they)\\b|싫|별로|않|아니|말아|말고|마세요|(?:^|\\s)안 |빼|제외|없");
+    /** "black instead of navy", "네이비 말고 검정": 바꾸기 전의 값을 지운다. 한국어는 뒤에 오는 말만 본다 */
+    private static final Pattern INSTEAD = Pattern.compile("\\b(?:instead of|rather than)\\s+(?:the\\s+)?[a-z'-]+"), LAST_NOT = Pattern.compile("^.*(?:말고는?|대신에?)(?=\\s)", Pattern.DOTALL);
+    /** "for a wine party", "for work": 쓰임새. 사람("for my dad", "for men")은 남긴다 */
+    private static final Pattern OCCASION = Pattern.compile("\\bfor (?!men\\b|women\\b|him\\b|her\\b|my (?:husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt)\\b)(?:[a-z'-]+ ?){1,4}$");
+    private static final Pattern ASKING = Pattern.compile("a|an|the|some|any|i|i'm|i'd|i'll|me|my|you|it|it's|is|are|be|can|could|would|will|want|need|like|love|show|find|see|get|give|in|of|on|to|go|up|down|make|change|switch|raise|increase|lower|try|let's|please|pls|thanks|then|now|instead|only|just|also|too|and|or|ok|okay|fine|yes|hi|hello|budget|price|won|krw|from|at|least|most|under|below|over|above|between|within|less|more|than|around|about|max|maximum|min|minimum|colou?rs?|sizes?|waist|material|ones?|something|items?|products?|for|do|have|made|100|starting");
+    private static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을)+";
+    private static final Pattern LOW = Pattern.compile("\\b(?:at least|from|over|more than|above|min(?:imum)?|starting)\\b|이상|부터|초과|넘는"), HIGH = Pattern.compile("\\b(?:up to|under|below|less than|at most|within|max(?:imum)?|budget)\\b|이하|까지|미만|이내|예산");
     private static final Pattern PREFERS = Pattern.compile("\\b(?:ideally|if possible|prefer\\w*|would be nice|nice to have|maybe|perhaps|if you (?:can|have))\\b|되도록|가능하면|가능하다면|가급적|이왕이면|있으면|좋겠|선호");
+    private static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
     private static final Pattern SOLD_OUT = Pattern.compile("\\bsold[- ]?out\\b|\\bout of stock\\b|\\bunavailable\\b|품절|매진");
 
     private static final Map<String, Pattern> COLORS = Map.ofEntries(
@@ -39,52 +49,96 @@ public final class Said {
             word("PANTS", "trousers|slacks|shorts", "바지|슬랙스"), word("DENIM", "jeans|denim", "청바지"), word("SHOES", "footwear", "신발"), word("SNEAKERS", "trainers", "운동화"), word("FORMAL", "oxfords?|heels|pumps", "구두|로퍼"), word("SANDALS", "mules?", "샌들|슬리퍼"),
             word("TOTE", "totes?", "토트"), word("SHOULDER", "shoulder|cross[- ]?body", "숄더|크로스"), word("BACKPACK", "rucksacks?", "배낭"), word("SCARF", "scarf|scarves|mufflers?", "목도리|스카프|머플러"), word("HAT", "caps?|beanies?", "캡|비니"), word("ACC", "accessor(?:y|ies)", "잡화|액세서리|악세사리"));
 
-    private static Map.Entry<String, Pattern> word(String key, String english, String korean) { return Map.entry(key, Pattern.compile("(?<![a-z0-9'])(?:" + english + ")(?![a-z0-9])|" + korean)); }
+    private static Map.Entry<String, Pattern> word(String key, String english, String korean) { return Map.entry(key, Pattern.compile("(?<![a-z0-9'.])(?:" + english + ")(?![a-z0-9]|\\.[a-z])|" + korean)); }
 
     private final String text;
-    private final java.util.Set<Long> amounts;
+    private final java.util.function.Supplier<List<CategoryNode>> tree;
+    private List<CategoryNode> categories;
 
-    public Said(String said) {
-        text = NOT.matcher((said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'')).replaceAll(" ");
-        amounts = Amounts.in(text.replaceAll("[0-9][0-9.,]*\\s*(?:%|퍼센트|percent)", " "));
+    /** @param tree 분류 트리. 분류를 봐야 할 때만 읽는다 */
+    public Said(String said, java.util.function.Supplier<List<CategoryNode>> tree) {
+        this.text = (said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'').strip();
+        this.tree = tree;
     }
-
-    /** 1,000원보다 작은 수는 금액이 아니라 사이즈나 개수다 */
-    private boolean amount(String won) { return Long.parseLong(won) >= 1_000 && amounts.contains(Long.parseLong(won)); }
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
 
-    public boolean soldOut() { return SOLD_OUT.matcher(text).find(); }
+    /** 품절도 보여 달라고 했는가 (AI-105 B) */
+    public boolean soldOut() { return clauses().stream().anyMatch(c -> SOLD_OUT.matcher(c).find() && plain(SOLD_OUT.matcher(c).replaceAll(" "))); }
+
+    /** 상품을 빼 달라는 말이 있는가. 어느 상품인지는 모델이 고른다 */
+    public boolean rejects() { return DOUBT.matcher(text).find() || text.matches(".*\\b(?:remove|skip|hide|other than|instead of)\\b.*"); }
 
     public boolean styleNo(String no) { return Pattern.compile("(?<![a-z0-9])" + no.toLowerCase(Locale.ROOT) + "(?![a-z0-9])").matcher(text).find(); }
 
-    /** @param categories 분류 트리. 분류를 볼 때만 쓴다 */
-    public boolean value(Kind kind, String value, List<CategoryNode> categories) {
+    /** 낱말이 있다 */
+    public boolean mentions(Kind kind, String value) { return has(text, kind, value); }
+
+    /** 필수 조건을 이 값으로 바꿔 달라고 했다 */
+    public boolean wants(Kind kind, String value) { return clauses().stream().anyMatch(c -> has(c, kind, value) && way(c, kind) && plain(c)); }
+
+    /** 부정이 있으면 비어 있다. 마침표는 뒤가 비어야 마디가 끝난 것이다("U.S.", "1.5") */
+    private List<String> clauses() {
+        String t = LAST_NOT.matcher(INSTEAD.matcher(text).replaceAll(" ")).replaceFirst(" ");
+        if (DOUBT.matcher(t).find()) return List.of();
+        return java.util.Arrays.stream(t.split("[!?;\\n]+|[.,](?=\\s|$)|\\bbut\\b")).map(c -> OCCASION.matcher(c.strip()).replaceAll("").strip()).filter(c -> !c.isEmpty()).toList();
+    }
+
+    /** 값의 낱말을 지우고 남는 것이 모두 부탁의 말인가 */
+    private boolean plain(String clause) {
+        String c = clause;
+        for (Map<String, Pattern> m : List.of(COLORS, GENDERS, SIZES, CATEGORIES)) for (Pattern p : m.values()) c = p.matcher(c).replaceAll(" ");
+        for (CategoryNode n : flat(tree())) for (Pattern p : names(n)) c = p.matcher(c).replaceAll(" ");
+        c = Materials.strip(ON_SALE.matcher(c).replaceAll(" "));
+        c = Amounts.spelledOut(c).replaceAll("₩|[0-9][0-9.,]*(?:k|m)?(?![a-z0-9%])", " ").replace("do you have", " ");
+        for (String w : c.split("[^a-z0-9'가-힣]+")) if (!w.isEmpty() && !ASKING.matcher(w).matches() && !w.matches(KOREAN_ASKING)) return false;
+        return true;
+    }
+
+    /** "at least 500,000"은 상한을 올리라는 말이 아니고 "up to"는 하한을 낮추라는 말이 아니다 */
+    private static boolean way(String c, Kind kind) {
         return switch (kind) {
-            case MIN_PRICE, MAX_PRICE, PRICE_BELOW -> amount(value);
-            case COLOR -> COLORS.get(value).matcher(text).find();
-            case GENDER -> GENDERS.get(value).matcher(text).find();
-            case MATERIAL -> value.equals("DOWN") ? Pattern.compile("\\bdown\\b|다운|구스").matcher(text).find() : Materials.claims(text).contains(value);
-            case SIZE -> size(value);
-            case CATEGORY -> category(value, categories);
-            case ON_SALE -> true;
+            case MIN_PRICE -> !HIGH.matcher(c).find();
+            case MAX_PRICE, PRICE_BELOW -> !LOW.matcher(c).find();
+            default -> true;
         };
     }
 
-    private boolean size(String v) {
-        if (SIZES.containsKey(v)) return SIZES.get(v).matcher(text).find();
+    private boolean has(String t, Kind kind, String value) {
+        return switch (kind) {
+            case MIN_PRICE, MAX_PRICE, PRICE_BELOW -> Long.parseLong(value) >= 1_000 && Amounts.in(t.replaceAll("[0-9][0-9.,]*\\s*(?:%|퍼센트|percent)", " ")).contains(Long.parseLong(value));   // 작은 수는 사이즈나 개수다
+            case COLOR -> COLORS.get(value).matcher(t).find();
+            case GENDER -> GENDERS.get(value).matcher(t).find();
+            case MATERIAL -> value.equals("DOWN") ? Pattern.compile("\\bdown\\b|다운|구스").matcher(t).find() : Materials.claims(t).contains(value);
+            case SIZE -> size(t, value);
+            case CATEGORY -> category(t, value);
+            case ON_SALE -> ON_SALE.matcher(t).find();
+        };
+    }
+
+    private static boolean size(String t, String v) {
+        if (SIZES.containsKey(v)) return SIZES.get(v).matcher(t).find();
         String n = v.replaceAll("^[A-Z]+", "");
-        return !n.isEmpty() && Pattern.compile("(?<![0-9,.])" + n + "(?![0-9,.]*[0-9%])").matcher(text).find();
+        return !n.isEmpty() && Pattern.compile("(?<![0-9,.])" + n + "(?![0-9,.]*[0-9%])(?!\\s*(?:만|천|원|won|krw|k\\b|days?|weeks?|years?|%|개|일|명|년|살|벌))").matcher(t).find();
     }
 
     /** 그 분류나 그 위의 분류를 말했으면 된다: "코트"라고 했으면 코트의 하위 분류도 말한 것 안에 든다 */
-    private boolean category(String path, List<CategoryNode> tree) {
-        for (CategoryNode n : flat(tree)) if (path.equals(n.pathKey) || path.startsWith(n.pathKey + "/")) {
-            for (String part : ((n.name == null ? "" : n.name) + "&" + (n.nameKo == null ? "" : n.nameKo)).toLowerCase(Locale.ROOT).split("\\s*[&·,/]\\s*")) if (!part.isBlank() && Pattern.compile("(?<![a-z0-9])" + Pattern.quote(part.strip()) + "(?:s|es)?(?![a-z0-9])").matcher(text).find()) return true;
-            Pattern more = CATEGORIES.get(n.pathKey.substring(n.pathKey.lastIndexOf('/') + 1));
-            if (more != null && more.matcher(text).find()) return true;
-        }
+    private boolean category(String t, String path) {
+        for (CategoryNode n : flat(tree())) if (path.equals(n.pathKey) || path.startsWith(n.pathKey + "/")) for (Pattern p : names(n)) if (p.matcher(t).find()) return true;
         return false;
+    }
+
+    private List<CategoryNode> tree() { return categories == null ? categories = tree.get() : categories; }
+
+    private static List<Pattern> names(CategoryNode n) {
+        List<Pattern> out = new ArrayList<>();
+        for (String part : ((n.name == null ? "" : n.name) + "&" + (n.nameKo == null ? "" : n.nameKo)).toLowerCase(Locale.ROOT).split("\\s*[&·,/]\\s*")) if (!part.isBlank()) {
+            String one = part.strip().replaceFirst("(?<=[a-z]{3})s$", "");
+            out.add(Pattern.compile("(?<![a-z0-9])" + Pattern.quote(one) + "(?:s|es)?(?![a-z0-9])"));
+        }
+        Pattern more = CATEGORIES.get(n.pathKey.substring(n.pathKey.lastIndexOf('/') + 1));
+        if (more != null) out.add(more);
+        return out;
     }
 
     private static List<CategoryNode> flat(List<CategoryNode> tree) {

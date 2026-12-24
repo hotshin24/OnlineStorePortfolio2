@@ -38,6 +38,12 @@ public final class Materials {
         return out;
     }
 
+    /** 소재 낱말을 지운 글 */
+    static String strip(String text) {
+        for (Pattern p : WORDS.values()) text = p.matcher(text).replaceAll(" ");
+        return KOREAN_WORD.matcher(text).replaceAll(" ").replaceAll("다운|구스", " ");
+    }
+
     /** 글이 말한 소재가 모두 이 자료에 있는가 */
     public static boolean supported(String text, String source) { return claims(source).containsAll(claims(text)); }
 

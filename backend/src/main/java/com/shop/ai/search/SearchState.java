@@ -24,7 +24,8 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     public static final SearchState EMPTY = new SearchState(List.of(), List.of(), List.of(), List.of(), Sort.MATCH);
     /** 같은 종류의 값, 기억하는 품번의 수 */
-    static final int MAX_VALUES = 3, MAX_SHOWN = 200, MAX_EXCLUDED = 50;
+    // 보인 품번이 이보다 많으면 오래된 것부터 잊어 더 보기에 다시 나온다. 검색을 SQL로 옮기는 기준(보이는 상품 1,000개, AI-124)과 같다
+    static final int MAX_VALUES = 3, MAX_SHOWN = 1_000, MAX_EXCLUDED = 50;
     public static final Pattern STYLE_NO = Pattern.compile("[A-Z0-9]{8,12}");
 
     /** MATCH는 말에 맞는 순서(후보는 신상품부터) */
@@ -93,20 +94,6 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
 
     /** 그 종류가 필수로 정해져 있는가. 예산은 "이하"와 "미만"을 함께 본다 */
     public boolean required(Kind k) { return conditions.stream().anyMatch(c -> c.must && (c.kind == k || k.alwaysMust() && c.kind.alwaysMust())); }
-
-    /** 새 값이 지금 값을 좁히기만 하는가. 좁히는 것은 고객의 필수 조건을 어기지 않는다 */
-    public boolean narrows(Kind k, Collection<String> values) {
-        List<String> now = values(k);
-        return switch (k) {
-            case MAX_PRICE, PRICE_BELOW -> values.stream().allMatch(v -> over(k, v) <= conditions.stream().filter(c -> c.kind.alwaysMust()).mapToLong(c -> over(c.kind, c.value)).min().orElse(Long.MAX_VALUE));
-            case MIN_PRICE -> values.stream().allMatch(v -> now.stream().allMatch(n -> Long.parseLong(v) >= Long.parseLong(n)));
-            case CATEGORY -> values.stream().allMatch(v -> now.stream().anyMatch(n -> v.equals(n) || v.startsWith(n + "/")));
-            default -> now.containsAll(values);
-        };
-    }
-
-    /** 살 수 없게 되는 첫 금액 */
-    private static long over(Kind k, String won) { return Long.parseLong(won) + (k == Kind.MAX_PRICE ? 1 : 0); }
 
     private static Set<String> tops(Collection<String> paths) {
         Set<String> out = new LinkedHashSet<>();

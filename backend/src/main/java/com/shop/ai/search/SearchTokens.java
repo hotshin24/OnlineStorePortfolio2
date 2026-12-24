@@ -17,7 +17,7 @@ public class SearchTokens {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String TYPE = "PRODUCT_SEARCH_1";
-    static final int MAX_LENGTH = 16_000;
+    static final int MAX_LENGTH = 40_000;
 
     public record Owner(long memberId, long deviceId) {}
 

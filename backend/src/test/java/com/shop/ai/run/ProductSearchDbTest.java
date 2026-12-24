@@ -212,4 +212,73 @@ class ProductSearchDbTest {
         clock.now = clock.now.plusSeconds(60);
         assertThat(desk(act(token, "MORE", null, null, null)).products()).isNotEmpty();
     }
+
+    private static final Map<String, List<String>> CLONED = new java.util.LinkedHashMap<>();
+    static {
+        CLONED.put("PRD_STYLE", List.of("STYLE_ID"));
+        CLONED.put("PRD_STYLE_CONTENT", List.of("STYLE_ID"));
+        CLONED.put("PRD_STYLE_SALE_DETAIL", List.of("STYLE_ID"));
+        CLONED.put("PRD_STYLE_COLOR", List.of("STYLE_ID", "STYLE_COLOR_ID"));
+        CLONED.put("PRD_SKU", List.of("STYLE_COLOR_ID", "SKU_ID"));
+        CLONED.put("INV_STOCK", List.of("SKU_ID", "STOCK_ID"));
+    }
+
+    /** 상품 하나를 n벌 복제한다. 번호는 원래 번호 + 100만 × 벌, 공개 시각은 벌마다 1초씩 앞이라 마지막 벌이 신상품 순의 맨 끝이다 */
+    private void cloneStyle(long styleId, int n) {
+        Map<String, String> from = Map.of("PRD_SKU", "STYLE_COLOR_ID IN (SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID=" + styleId + ")",
+                "INV_STOCK", "SKU_ID IN (SELECT SKU_ID FROM PRD_SKU WHERE STYLE_COLOR_ID IN (SELECT STYLE_COLOR_ID FROM PRD_STYLE_COLOR WHERE STYLE_ID=" + styleId + "))");
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) con -> {
+            try (var st = con.createStatement()) {
+                st.execute("SET FOREIGN_KEY_CHECKS=0");
+                try {
+                    for (var t : CLONED.entrySet()) {
+                        List<String> cols = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND GENERATION_EXPRESSION='' ORDER BY ORDINAL_POSITION", String.class, t.getKey());
+                        String values = String.join(",", cols.stream().map(c -> t.getValue().contains(c) ? "s." + c + "+1000000*k.n" : c.equals("STYLE_NO") ? "CONCAT('ZZ',LPAD(k.n,8,'0'))" : c.equals("SKU_NO") ? "CONCAT('ZZ',s.SKU_ID,'-',k.n)" : c.equals("BARCODE_NO") ? "NULL"
+                                : c.equals("FIRST_DISPLAYED_AT") && t.getKey().equals("PRD_STYLE") ? "s." + c + " - INTERVAL k.n SECOND" : "s." + c).toList());
+                        st.execute("INSERT INTO " + t.getKey() + " (" + String.join(",", cols) + ") WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM k WHERE n<" + n + ") SELECT " + values + " FROM " + t.getKey() + " s CROSS JOIN k WHERE s." + from.getOrDefault(t.getKey(), "STYLE_ID=" + styleId));
+                    }
+                } finally {
+                    st.execute("SET FOREIGN_KEY_CHECKS=1");
+                }
+            }
+            return null;
+        });
+    }
+
+    private void removeClones() {
+        jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) con -> {
+            try (var st = con.createStatement()) {
+                st.execute("SET FOREIGN_KEY_CHECKS=0");
+                for (var t : CLONED.entrySet()) st.execute("DELETE FROM " + t.getKey() + " WHERE " + t.getValue().getLast() + " > 1000000");
+                st.execute("SET FOREIGN_KEY_CHECKS=1");
+            }
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("보이는 상품이 500개를 넘어도 실제 SQL로 끝까지 읽는다: 전체 건수가 맞고, 더 보기로 빠짐과 겹침 없이 맨 끝 상품까지 닿는다 (AI-124 A)")
+    void past500(@Autowired com.shop.ai.search.ProductSearch search, @Autowired com.shop.product.service.ProductQueryService products) {
+        var all = products.list(SalesChannel.PC, null, null, com.shop.product.service.ProductQueryService.Sort.NEW, null, 100).items();
+        var one = all.stream().filter(p -> p.colors.stream().anyMatch(c -> c.sizes.stream().anyMatch(z -> z.purchasable))).findFirst().orElseThrow();
+        int before = search.search(com.shop.ai.search.SearchState.EMPTY, false, false, 20).total(), n = 520;
+        try {
+            cloneStyle(one.styleId, n);
+            var r = search.search(com.shop.ai.search.SearchState.EMPTY, false, false, 20);
+            assertThat(r.total()).isEqualTo(before + n);
+            assertThat(r.exact()).isTrue();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            var s = com.shop.ai.search.SearchState.EMPTY;
+            for (int i = 0; i < 20; i++) {
+                List<String> page = search.search(s, true, false, 100).hits().stream().map(com.shop.ai.search.ProductSearch.Hit::styleNo).toList();
+                if (page.isEmpty()) break;
+                for (String no : page) assertThat(seen.add(no)).as("다시 나옴 " + no).isTrue();
+                s = s.show(page);
+            }
+            assertThat(seen).hasSize(before + n).contains("ZZ%08d".formatted(n));
+        } finally {
+            removeClones();
+        }
+        assertThat(search.search(com.shop.ai.search.SearchState.EMPTY, false, false, 20).total()).isEqualTo(before);
+    }
 }
