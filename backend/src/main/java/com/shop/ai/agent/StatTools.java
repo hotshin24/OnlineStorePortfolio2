@@ -228,6 +228,14 @@ public class StatTools {
         });
     }
 
-    /** 주소에서 온 글이라 누구나 적을 수 있다. 길게 보내지 않는다 */
-    private static String shorten(Object v) { return v.toString().length() <= 60 ? v.toString() : v.toString().substring(0, 60); }
+    private static final java.util.regex.Pattern EMAIL = java.util.regex.Pattern.compile("[^\\s/]*(?:@|%40)[^\\s/]*", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** 아홉 자리부터. 광고 이름에 흔한 날짜(20261224, 2026-12-24)는 여덟 자리라 남는다 */
+    private static final java.util.regex.Pattern LONG_NUMBER = java.util.regex.Pattern.compile("(?:[0-9][ ._+()-]{0,3}){8,}[0-9]");
+
+    /** 주소에서 온 글이라 누구나 적을 수 있다. 이메일과 긴 숫자를 먼저 가린 뒤 자른다(먼저 자르면 반만 남은 번호를 알아보지 못한다) */
+    static String shorten(Object v) {
+        String s = java.text.Normalizer.normalize(v.toString(), java.text.Normalizer.Form.NFKC);
+        s = LONG_NUMBER.matcher(EMAIL.matcher(s).replaceAll("#")).replaceAll("#");
+        return s.length() <= 60 ? s : s.substring(0, 60);
+    }
 }
