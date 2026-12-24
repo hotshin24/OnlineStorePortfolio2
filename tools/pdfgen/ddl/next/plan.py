@@ -7,6 +7,19 @@
 #   codes   : True면 공통코드 파일. 앞 번호까지 만든 테이블이 쓰는 그룹·값·사용 칸 가운데 아직 없는 것을 넣는다 (tables·changes와 함께 쓰지 않는다)
 # FK는 적지 않는다. 자식과 부모가 모두 생기는 첫 파일에 도구가 넣는다(1차 표가 기다리던 FK도).
 UNITS = [
+    # 15번: 마케팅·전시 12개와 회원 2개. V60(등급 쿠폰 칸 비우기)과 V67(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+    {'file': 'V61__prm_policy.sql', 'basis': 'PM-154 A, PM-159 A~PM-161 A, PM-163, PM-164 A, PM-168 A~PM-170 A',
+     'tables': [('prm', 'PRM_CAMPAIGN'), ('prm', 'PRM_DISCOUNT_POLICY'), ('prm', 'PRM_DISCOUNT_POLICY_RULE')]},
+    {'file': 'V62__prm_policy_detail.sql', 'basis': 'PM-155 B, PM-157 A, PM-163~PM-169 A, PM-172 A, PM-174 A, PM-175 A, PM-177 A, PM-178 A, PM-186 A',
+     'tables': [('prm', 'PRM_DISCOUNT_POLICY_TARGET'), ('prm', 'PRM_DISCOUNT_POLICY_APPROVAL_HIST'), ('prm', 'PRM_DISCOUNT_POLICY_BUDGET_LEDGER'),
+                ('prm', 'PRM_DISCOUNT_POLICY_DAILY_STAT'), ('prm', 'PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE')]},
+    {'file': 'V63__prm_coupon.sql', 'basis': 'PM-176 A, PM-179 A~PM-185 A',
+     'tables': [('prm', 'PRM_COUPON_PACK'), ('prm', 'PRM_COUPON_PACK_ITEM'), ('prm', 'PRM_MEMBER_COUPON'), ('prm', 'PRM_MEMBER_COUPON_HIST')]},
+    {'file': 'V64__mbr_phase2.sql', 'basis': 'C-312 A~C-315 A',
+     'tables': [('cols', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'), ('cols', 'MBR_SANCTION')]},
+    {'file': 'V65__prm_sys_values.sql', 'basis': 'PM-170 A, PM-181 A (재사용 금지 번호 유형 2개)',
+     'changes': [('SYS_RETIRED_KEY', 'CK_SYS_RETIRED_KEY_RETIRED_KEY_TYPE_CD')]},
+    {'file': 'V66__code_prm_mbr_phase2.sql', 'basis': 'PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

@@ -120,6 +120,13 @@ add('SANCTION_REASON','제재 사유','Sanction Reason','`MBR_SANCTION.SANCTION_
     [('RETURN_ABUSE','반품 남용','Return Abuse','12-4 후보 확정',[]),('PAYMENT_FAILURE_REPEATED','결제 연속 실패','Repeated Payment Failure','46-2 자동 제한 (처리자 SYSTEM)',[]),
      ('PAYMENT_FRAUD','부정 결제','Payment Fraud','',[]),('COUPON_POINT_ABUSE','쿠폰·적립금 부정 사용','Coupon and Point Abuse','',[]),
      ('REVIEW_ABUSE','리뷰 부정 작성','Review Abuse','광고성·허위 리뷰',[]),('ABUSIVE_INQUIRY','고객센터 악성 문의','Abusive Inquiry','',[]),('OTHER','기타','Other','메모 필수',[])],'[제안: 값은 결정 항목 아님]')
+add('EMPLOYEE_LIMIT_STATUS','임직원 할인 한도 상태','Employee Discount Limit Status','`MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT.LIMIT_STATUS_CD`','Y',[],from_codes('LIMIT_STATUS_CD'),'컬럼 검토 C-312 A')
+add('EMPLOYEE_LIMIT_ADJUST_REASON','임직원 할인 한도 조정 사유','Employee Discount Limit Adjustment Reason','`MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT.LIMIT_ADJUST_REASON_CD`','Y',[],from_codes('LIMIT_ADJUST_REASON_CD'),'컬럼 검토 C-312 A')
+add('SANCTION_SOURCE','제재 경로','Sanction Source','`MBR_SANCTION.SANCTION_SOURCE_CD`','Y',[],from_codes('SANCTION_SOURCE_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_STATUS','제재 상태','Sanction Status','`MBR_SANCTION.SANCTION_STATUS_CD`','Y',[],from_codes('SANCTION_STATUS_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_EVIDENCE_TARGET_TYPE','제재 근거 대상 유형','Sanction Evidence Target Type','`MBR_SANCTION.EVIDENCE_TARGET_TYPE_CD`','Y',[],from_codes('EVIDENCE_TARGET_TYPE_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_APPEAL_RESULT','제재 이의제기 결과','Sanction Appeal Result','`MBR_SANCTION.APPEAL_RESULT_CD`','Y',[],from_codes('APPEAL_RESULT_CD'),'컬럼 검토 C-314 A')
+add('SANCTION_RELEASE_REASON','제재 조기 해제 사유','Sanction Early Release Reason','`MBR_SANCTION.RELEASE_REASON_CD`','Y',[],from_codes('RELEASE_REASON_CD'),'컬럼 검토 C-314 A')
 add('CONSENT_ITEM','동의 항목','Consent Item','`MBR_CONSENT.CONSENT_ITEM_CD`','Y',['필수 여부'],
     [(c,k,e,d,['Y' if d.split('\x1e')[0]=='필수' else 'N']) for c,k,e,d,_ in from_codes('CONSENT_ITEM_CD')],'17-3, 38-10, 43-3, 법률 L7-1, L9-1, L9 후속')
 add('CONSENT_PATH','동의 경로','Consent Path','`MBR_CONSENT.CONSENT_PATH_CD`','Y',[],from_codes('CONSENT_PATH_CD'),'17-2')
@@ -311,6 +318,7 @@ LATE_FINAL7 = [('REFRESH_TOKEN_REVOCATION_REASON', 'WITHDRAWAL_REQUESTED')]
 LATE_GROUPS6 = ['EXTERNAL_IDENTITY_LOG_TYPE', 'DEVICE_SESSION_TYPE', 'WISHLIST_SOURCE', 'PAYMENT_METHOD']  # PAYMENT_METHOD: 2026-12-03 C-225 B, V6 블록 끝
 LATE_GROUPS7 = ['MEMBER_GRADE', 'MEMBER_TAG', 'ACTOR_TYPE']  # ACTOR_TYPE: 2026-12-03 C-227 A, 같은 V7 블록 뒤 번호  # 2026-12-03 C-224 재확인 A: V6 값 블록이 다 차서 V7 블록  # DEVICE_SESSION_TYPE: 2026-12-02 컬럼 검토 C-205 A, 같은 V6 블록 뒤 번호
 LATE_GROUPS9 = ['RESTOCK_REQUEST_SOURCE']  # 2026-12-20 주문 OC-51 B: V9 블록
+LATE_GROUPS10 = ['EMPLOYEE_LIMIT_STATUS', 'EMPLOYEE_LIMIT_ADJUST_REASON', 'SANCTION_SOURCE', 'SANCTION_STATUS', 'SANCTION_EVIDENCE_TARGET_TYPE', 'SANCTION_APPEAL_RESULT', 'SANCTION_RELEASE_REASON']  # 2026-12-25 2차 확정 2개 (C-312 A~C-315 A): V10 블록
 ID_ORDER = {'MEMBER_WITHDRAWAL_REASON': ['LOW_USAGE', 'PRODUCT_DISSATISFACTION', 'DELIVERY_DISSATISFACTION', 'SERVICE_DISSATISFACTION', 'PRIVACY_CONCERN', 'TOO_MANY_NOTIFICATIONS', 'REJOIN_PLANNED', 'OTHER']}
 # 2026-12-06 컬럼 검토 C-268 A: 수신거부 링크 동의 경로와 링크 유효 기간 정책값. V7 뒤 자리는 다른 도메인 블록이라 클레임 블록(값 102980까지) 뒤 V8 블록
 LATE_FINAL8 = [('CONSENT_PATH', 'UNSUBSCRIBE_LINK'), ('MEMBER_POLICY', 'UNSUBSCRIBE_LINK_VALID_PERIOD'), ('MEMBER_POLICY', 'REFRESH_TOKEN_VALID_PERIOD'), ('MEMBER_POLICY', 'PASSWORD_MIN_LENGTH'), ('MEMBER_POLICY', 'PASSWORD_MIN_CHAR_TYPES'), ('MEMBER_POLICY', 'PASSWORD_RESET_LINK_VALID_PERIOD'), ('REFRESH_TOKEN_REVOCATION_REASON', 'PASSWORD_RESET')]  # 102983은 2026-12-07 C-277 A, 102984~102987은 2026-12-13 C-294~C-296 A
@@ -328,7 +336,7 @@ def attr_fmt(gc, i):
 # 사이즈·핏·무드는 상품과 함께 쓰는 그룹 (PC-14 A). 소유는 SYS이지만 ID 순서는 처음 적재한 V2 그대로
 # 위 LATE_LAST: C-64: C-60 그룹 뒤 번호, C-69: 그 뒤  # 2026-11-23 C-52: C-43 값보다 나중에 그룹째 추가
 import os as _cno, sys as _cns; _cns.path.insert(0, _cno.path.join(_cno.path.dirname(_cno.path.abspath(__file__)), '..', 'util')); import code_names as _CN; G = _CN.pin(G, 1)  # 그룹 한글 이름 고정 (공통 명명 정책 2026-12-21)
-order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9]
+order = [x for x in G if x[0] in CMM_OWNED] + [x for x in G if x[0] not in CMM_OWNED and x[0] not in LATE_GROUPS and x[0] not in LATE_GROUPS2 and x[0] not in LATE_GROUPS3 and x[0] not in LATE_GROUPS4 and x[0] not in LATE_GROUPS5 and x[0] not in LATE_GROUPS6 and x[0] not in LATE_GROUPS7 and x[0] not in LATE_GROUPS9 + LATE_GROUPS10]
 for k, x in enumerate(order):
     if k == len([y for y in G if y[0] in CMM_OWNED]):
         g = nxt_block(g - 1, 1001); c = nxt_block(c - 1, 100001)
@@ -452,6 +460,13 @@ for gc9 in LATE_GROUPS9:
     for v in x[6]:
         CODEID[(x[0], v[0])] = c; c += 1
 assert c - 1 <= V9_LAST_LIMIT, '회원 V9 값 블록(20개)을 넘음'
+# 회원 V10 블록 (2026-12-25 임직원 한도와 제재, C-312 A~C-315 A): 그룹 2041~2050, 값 105201~105230. 프로모션 2차 블록(그룹 2040, 값 105200까지) 다음.
+_g10, _c10 = 2041, 105201
+for gc10 in LATE_GROUPS10:
+    x = next(y for y in G if y[0] == gc10)
+    GID[x[0]] = _g10; _g10 += 1; CID[x[0]] = _c10
+    for v in x[6]: CODEID[(x[0], v[0])] = _c10; _c10 += 1
+assert _g10 - 1 <= 2050 and _c10 - 1 <= 105230, '회원 V10 블록을 넘음'
 def th(p, ko): return f'<th><span class="pc">{pn(p)}</span><br><span class="en">{il(ko)}</span></th>'
 body += '<h2 class="g t">2. 회원 도메인 코드 그룹 (SYS_CODE_GROUP 행)</h2>'
 body += (f'<div class="box">{il(SEED_NOTE)}</div>' '<div class="box"><b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span><br>'
