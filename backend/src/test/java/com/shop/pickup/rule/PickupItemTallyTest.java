@@ -52,6 +52,20 @@ class PickupItemTallyTest {
         assertThat(tally(3, 1, true, false, List.of(counted(2, 2, 0, 0, 0), failed)).state()).isEqualTo(State.COMPLETED);   // 남은 1벌 취소
     }
 
+    /** 확정 설계의 빈 곳 (23번 D23-1, 답 대기). 기대는 2벌 도착으로 완료지만 완료 조건이 "취소 + 접수 = 요청"(10-9)이라 끝낼 수 없다. 답이 오면 이 시험을 바꾼다 */
+    @Test
+    @DisplayName("[답 대기] 한 박스에 2벌이 다 들어 있고 다른 박스는 회수 실패: 지금 규칙으로는 예외 확인 중에 머문다")
+    void allArrivedInOneBoxWhileOtherFailed() {
+        List<Box> boxes = List.of(counted(1, 2, 0, 0, 0), new Box(false, 1, null, 0, 0, 0, 0, false));
+        Result r = tally(2, 0, true, false, boxes);
+        assertThat(r.arrivedQty()).isEqualTo(2);
+        assertThat(r.excessQty()).isZero();
+        assertThat(r.state()).isEqualTo(State.EXCEPTION);
+        Result canceledOne = tally(2, 1, true, true, boxes);   // 1벌을 취소하면 끝나지만 1벌만 인정된다
+        assertThat(canceledOne.state()).isEqualTo(State.COMPLETED);
+        assertThat(canceledOne.arrivedQty()).isEqualTo(1);
+    }
+
     @Test
     @DisplayName("접수 전은 접수 대기, 모두 취소하면 취소")
     void beforeBooking() {

@@ -15,6 +15,8 @@ import java.util.TreeMap;
  * <ul>
  *   <li>넣지 않을 것(부르는 쪽이 거름): 무효 처리된 이벤트, 대응 상태를 모르는 이벤트, 출처가 시스템인 재판정 행.</li>
  *   <li>관리자 정정은 여기서 다루지 않는다.</li>
+ *   <li>집화 이벤트 없이 이동 중이나 도착이 오면 상태를 바꾸지 않고 확인으로 올린다. DB가 집화 일시 없는 이동 중·도착을 거절하고
+ *       (수기 도착만 예외), 무엇으로 채울지는 정해지지 않았다. 집화 이벤트가 늦게 오면 그때 저절로 풀린다.</li>
  * </ul>
  */
 public final class TrackingReplay {
@@ -22,8 +24,12 @@ public final class TrackingReplay {
     /** @param sequenceNo 택배사 순번. 없으면 null */
     public record Event(String dedupKey, LocalDateTime occurredAt, Long sequenceNo, PickupWaybillState state) {}
 
-    /** @param needsManualCheck true면 상태를 자동으로 바꾸지 않고 예외 처리함에 올린다 */
-    public record Outcome(PickupWaybillState state, boolean needsManualCheck) {}
+    /**
+     * @param needsManualCheck true면 상태를 자동으로 바꾸지 않고 예외 처리함에 올린다
+     * @param pickedUpAt       첫 집화 이벤트의 발생 일시. 없으면 null. 상태가 그대로여도 운송장의 빈 집화 일시는 이 값으로 채운다 (20-4).
+     *                         null이어도 이미 저장된 집화 일시를 지우지 않는다
+     */
+    public record Outcome(PickupWaybillState state, boolean needsManualCheck, LocalDateTime pickedUpAt) {}
 
     private TrackingReplay() {}
 
@@ -35,24 +41,32 @@ public final class TrackingReplay {
         for (Event e : unique.values()) byTime.computeIfAbsent(e.occurredAt(), k -> new ArrayList<>()).add(e);
 
         PickupWaybillState s = PickupWaybillState.ISSUED;
+        LocalDateTime pickedUpAt = null;
         for (List<Event> same : byTime.values()) {
             boolean sequenced = same.stream().allMatch(e -> e.sequenceNo() != null);
             if (!sequenced && !s.isFinal() && has(same, PickupWaybillState.ARRIVED) && has(same, PickupWaybillState.LOST))
-                return new Outcome(current, true);   // 같은 시각의 도착과 분실: 어느 쪽인지 정하지 않는다
+                return new Outcome(current, true, pickedUpAt);   // 같은 시각의 도착과 분실: 어느 쪽인지 정하지 않는다
             Comparator<Event> order = Comparator.comparingInt((Event e) -> e.state().progress).thenComparing(Event::dedupKey);
             if (sequenced) order = Comparator.comparing(Event::sequenceNo).thenComparing(order);
             same.sort(order);
-            for (Event e : same) if (s.canMoveTo(e.state())) s = e.state();
+            for (Event e : same) {
+                // 도착보다 늦은 집화는 넣지 않는다 (도착 일시 ≥ 집화 일시)
+                if (e.state() == PickupWaybillState.PICKED_UP && pickedUpAt == null && !s.isFinal()) pickedUpAt = e.occurredAt();
+                if (s.canMoveTo(e.state())) s = e.state();
+            }
         }
         if (current.isFinal()) {
             // 끝난 결과는 자동으로 뒤집지 않는다. 취소한 송장은 도착 같은 움직임이 오면 사람이 본다
             boolean differs = current == PickupWaybillState.CANCELED ? s != PickupWaybillState.ISSUED : s != current;
-            return new Outcome(current, differs);
+            // 상태는 같아도 도착이 집화보다 이르다고 나오면 시각이 모순이다
+            boolean pickupAfterArrival = s == PickupWaybillState.ARRIVED && pickedUpAt == null && has(unique.values(), PickupWaybillState.PICKED_UP);
+            return new Outcome(current, differs || pickupAfterArrival, pickedUpAt);
         }
-        return new Outcome(s, false);
+        if (pickedUpAt == null && (s == PickupWaybillState.IN_TRANSIT || s == PickupWaybillState.ARRIVED)) return new Outcome(current, true, null);
+        return new Outcome(s, false, pickedUpAt);
     }
 
-    private static boolean has(List<Event> events, PickupWaybillState state) {
+    private static boolean has(Collection<Event> events, PickupWaybillState state) {
         return events.stream().anyMatch(e -> e.state() == state);
     }
 }
