@@ -48,7 +48,7 @@
 | PUT / DELETE `/api/members/reviews/{reviewId}/helpful` | 누름 / 취소. 여러 번 보내도 결과가 같음 |
 | POST `/api/members/reviews/{reviewId}/reports` | 신고: `reason`, `target` `BODY`·`MEDIA`·`SELLER_REPLY`, `mediaId`, `detail` → 201 |
 
-목록 한 줄: `reviewId, writerName, best, rating, sizeFeedback, colorName, sizeName, gradeName, body, edited, photos[{mediaId, width, height}], helpfulCount, sellerReply{content, repliedAt}, compensationText, previousGeneration, createdAt`
+목록 한 줄: `reviewId, writerName, rating, sizeFeedback, colorName, sizeName, gradeName, body, edited, photos[{mediaId, width, height}], helpfulCount, sellerReply{content, repliedAt}, compensationText, previousGeneration, createdAt`
 - 임시조치 중인 리뷰는 `{reviewId, notice: "TEMPORARY_MEASURE"}`만 준다. 글과 작성자는 응답에 없다.
 - 그 밖의 숨김과 삭제는 목록에 없다. 회원 번호, 주문번호, 신고 수도 응답에 없다.
 - 첫 쪽에만 거르기를 적용한 `totalCount`를 준다. 요약의 수(신고 누적 숨김 포함, PM-133 A)와 다를 수 있다.
