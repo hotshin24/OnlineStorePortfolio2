@@ -84,7 +84,7 @@
     </select>
 
     <select id="findTestCustomers" resultType="java.util.LinkedHashMap">
-        SELECT r.PARENT_AI_RUN_ID AS parentId, r.RUN_NO AS runNo, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, r.STARTED_AT AS startedAt, r.ENDED_AT AS finishedAt, r.EXPECTED_COST_AMT AS expected,
+        SELECT r.PARENT_AI_RUN_ID AS parentId, r.RUN_NO AS runNo, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, r.STARTED_AT AS startedAt, r.ENDED_AT AS finishedAt, r.EXPECTED_COST_AMT AS expected, COUNT(DISTINCT m.MODEL_TURN_SN) AS steps,
                v.MODEL_CALL_LIMIT_CNT AS maxCalls, v.RUN_INPUT_TOKEN_LIMIT_CNT AS maxInput, v.RUN_OUTPUT_TOKEN_LIMIT_CNT AS maxOutput, <include refid="usage"/>
           FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID
          WHERE r.PARENT_AI_RUN_ID IN <foreach collection="parentIds" item="p" open="(" separator="," close=")">#{p}</foreach>

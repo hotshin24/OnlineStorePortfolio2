@@ -108,9 +108,9 @@ public class AiTestRunService {
         boolean kb = (boolean) m.get("keyboardOnly");
         int max = kb ? 50 : 40;
         Map<String, Object> used = new LinkedHashMap<>();
-        used.put("steps", view == null ? 0 : view.path("steps").size());
+        used.put("steps", c.get("steps"));
         for (String k : List.of("modelCallCnt", "retryCnt", "inputTokens", "outputTokens")) used.put(k.equals("modelCallCnt") ? "modelCalls" : k.equals("retryCnt") ? "retries" : k, c.get(k));
-        used.put("costUsd", actual);
+        used.put("costUsd", actual.add(estimated));   // 화면은 이 아래에 "그중 추정"을 적는다
         m.put("used", used);
         m.put("limit", Map.of("steps", max, "modelCalls", max, "inputTokens", c.get("maxInput"), "outputTokens", c.get("maxOutput"), "costUsd", expected));
         m.put("reservedUsd", c.get("finishedAt") != null ? BigDecimal.ZERO : expected.subtract(actual).subtract(estimated).max(BigDecimal.ZERO));

@@ -128,9 +128,9 @@
     <insert id="insertChild" useGeneratedKeys="true" keyProperty="aiRunId">
         INSERT INTO SYS_AI_RUN
               (RUN_NO, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID, AI_RUN_STATUS_CD, ACCEPTED_AT, STARTED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD,
-               EXPECTED_COST_AMT, ANSWER_ENC, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        SELECT #{runNo}, p.AI_RUN_ID, #{childSn}, p.AI_AGENT_VERSION_ID, p.AI_USER_TYPE_CD, p.MEMBER_ID, p.ADMIN_USER_ID, 'RUNNING', #{startedAt}, #{startedAt}, #{expiresAt}, p.AI_BUDGET_TYPE_CD,
-               0, #{answerEnc}, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+               EXPECTED_COST_AMT, QUESTION_ENC, ANSWER_ENC, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{runNo}, p.AI_RUN_ID, #{childSn}, COALESCE(#{aiAgentVersionId}, p.AI_AGENT_VERSION_ID), p.AI_USER_TYPE_CD, p.MEMBER_ID, p.ADMIN_USER_ID, 'RUNNING', #{startedAt}, #{startedAt}, #{expiresAt}, p.AI_BUDGET_TYPE_CD,
+               0, #{questionEnc}, #{answerEnc}, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
           FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
     </insert>
 

@@ -35,7 +35,10 @@ public record AiDefinition(String code, String name, List<String> examples, bool
     public boolean image() { return IMAGES.contains(code); }
 
     /** 서버가 검사하고 자식 셋이 설명하는 점검(#16) */
-    public boolean review() { return childLimit > 0 && !customers(); }
+    public boolean review() { return childLimit > 0 && !customers() && !meeting(); }
+
+    /** 운영 회의실(#15): 총괄이 나누고, 정해진 도우미가 자식으로 답하고, 총괄이 모은다 */
+    public boolean meeting() { return code.equals("OPERATIONS_MEETING"); }
 
     /** 도구의 이름, 설명, 인자 모양, 돌려줄 칸 */
     public String toolsJson() {

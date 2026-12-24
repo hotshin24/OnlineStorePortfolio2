@@ -274,4 +274,30 @@ class AiVirtualCustomerTest {
         assertThat(AiTestEnvironment.problem(false, db, url, List.of("fake", "toss"))).isNotNull();
         assertThat(AiTestEnvironment.problem(false, db, url, java.util.Arrays.asList("fake", null))).isNotNull();
     }
+    @Test
+    @DisplayName("시험 결과의 비용: 사용량을 못 받은 호출은 추정이고, 화면이 '그중 추정'이라고 적으므로 고객 비용과 차례 합계에 들어 있다. 30일 뒤 본문이 비어도 보인다 (2번 세션 검토)")
+    void resultCost(@Autowired AiUsageMapper usage, @Autowired com.shop.common.crypto.FieldCipher cipher) {
+        String p = open("vc-parent-8"), no = start(p);
+        model.thenText(VC, act("a1")).thenText(VC, act("done"));
+        step(no, 1);
+        answered(no, 1);
+        step(no, 2);
+        answered(no, 2);
+        jdbc.update("UPDATE SYS_AI_MODEL_CALL SET USAGE_VERIFIED_YN = 'N', COST_AMT = 0.003 WHERE CALL_SN = 2");
+        BigDecimal all = jdbc.queryForObject("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL", BigDecimal.class);
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", null, null));
+        Map<String, Object> r = tests.get(p);
+        Map<?, ?> c = (Map<?, ?>) ((List<?>) r.get("customers")).getFirst();
+        assertThat((BigDecimal) c.get("estimatedUsd")).isEqualByComparingTo("0.003");
+        assertThat((BigDecimal) ((Map<?, ?>) c.get("used")).get("costUsd")).isEqualByComparingTo(all);
+        assertThat((BigDecimal) r.get("costUsd")).isEqualByComparingTo(all);
+        assertThat(((Map<?, ?>) c.get("used")).get("steps")).as("기록 파일이 없어도 물은 단계 수는 DB에 있다").isEqualTo(2L);
+        jdbc.update("UPDATE SYS_AI_RUN SET STARTED_AT = STARTED_AT - INTERVAL 2 MINUTE WHERE CHILD_SN = 0");
+        customers.tidy();
+        jdbc.update("UPDATE SYS_AI_RUN SET ANSWER_ENC = NULL, PII_PURGED_AT = NOW(6) WHERE CHILD_SN = 0");
+        assertThat(tests.get(p)).containsEntry("customerCnt", 1).containsEntry("notStartedCnt", 0);
+        assertThat(((Map<?, ?>) tests.list(1, 20)).get("totalCnt")).isEqualTo(1L);
+        assertThat((List<?>) tests.list(2, 20).get("items")).isEmpty();
+    }
+
 }

@@ -348,7 +348,7 @@ public class AiRunService {
             if (!def.forAdmin()) a.put("products", cards(a.get("products")));
             m.put("answer", a);
         }
-        if (def.review() && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+        if ((def.review() || def.meeting()) && r.answerEnc == null && "FAILED".equals(r.aiRunStatusCd) && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
             // 서버가 꺼져 합치지 못했어도 검사가 찾은 목록은 자식 행에 남아 있다
             List<AiAnswer> found = mapper.findChildAnswers(r.aiRunId).stream().map(k -> AiRunStore.JSON.readValue(cipher.decryptToString(k.answerEnc), AiAnswer.class)).toList();
             if (!found.isEmpty()) {

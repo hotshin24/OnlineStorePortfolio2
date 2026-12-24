@@ -56,6 +56,7 @@ public class AiEngine implements DisposableBean {
     private final AiRunStore store;
     private final AiRunLoop loop;
     private final AiReview review;
+    private final AiMeeting meeting;
     private final AiCallPermits permits;
     private final AiCatalog catalog;
     private final Map<String, AiDefinition> definitions;
@@ -86,6 +87,7 @@ public class AiEngine implements DisposableBean {
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
+        this.meeting = new AiMeeting(store, loop, executor, definitions, versions);
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }
@@ -164,6 +166,10 @@ public class AiEngine implements DisposableBean {
             if (!store.start(runId)) return;
             if (def.review()) {
                 review.run(runId, def, (AiSubject.Admin) subject, targetNo, canceled::get);
+                return;
+            }
+            if (def.meeting()) {
+                meeting.run(runId, def, (AiSubject.Admin) subject, prompt, canceled::get);
                 return;
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());
