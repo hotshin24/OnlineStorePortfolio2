@@ -44,8 +44,15 @@ down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg
   docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W"; }
 round() {
   local min="$1" what="$2"; shift 2; bash "$TURN_SH" take 14번 "$min" "$what" || exit 1      # 못 잡으면 아무것도 만들지 않고 끝낸다
-  trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'exit 130' INT TERM HUP
-  bash "$HERE/chaos.sh" up; bash "$HERE/chaos.sh" "$@"
+  trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'kill -TERM -- "-${job:-$$}" 2>/dev/null; exit 130' INT TERM HUP
+  # 정리할 1분을 남기고 시간이 되면 끝나지 않았어도 멈춘다. 따로 묶은 프로세스 무리째 끈다
+  local limit="${CHAOS_LIMIT_S:-$((min * 60 - 60))}" end job; end=$((SECONDS + limit))
+  set -m; (bash "$HERE/chaos.sh" up && bash "$HERE/chaos.sh" "$@") & job=$!; set +m
+  while kill -0 "$job" 2>/dev/null; do
+    if [ "$SECONDS" -ge "$end" ]; then echo "시간이 다 됨(${limit}초): 멈추고 정리함" >&2; kill -TERM -- "-$job" 2>/dev/null || true; sleep 2; kill -KILL -- "-$job" 2>/dev/null || true; exit 124; fi
+    sleep 1
+  done
+  wait "$job"
 }
 case "${1:-}" in
   round) shift; [ $# -ge 4 ] || die 'chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>'; round "$@" ;;

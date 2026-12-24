@@ -156,18 +156,21 @@ class Shop(unittest.TestCase):
 
 class Safety(unittest.TestCase):
     """준비가 중간에 실패해도 shop-chaos만 정리하고 차례를 놓는지. docker 자리에 부른 말을 적기만 하는 가짜를 둔다"""
-    def go(s, *args, busy=False, run_fails=True):
+    def go(s, *args, busy=False, run='exit 1', **env):
         with tempfile.TemporaryDirectory() as d:
             src = open('/Volumes/Extreme SSD/fastcampus/stability_session1/tools/turn.sh', encoding='utf-8').read(); real = '/Volumes/Extreme SSD/fastcampus/stability_session1/turn'; s.assertIn(real, src)
             open(d + '/turn.sh', 'w').write(src.replace(real, d + '/turn')); os.mkdir(d + '/bin'); log = d + '/docker.log'
-            open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect|run) exit 1;; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
+            open(d + '/bin/docker', 'w').write(f'#!/bin/bash\necho "$*" >> {log}\ncase "$1" in inspect) exit 1;; run) {run};; stats) echo "1MiB / 7GiB";; esac\n'); os.chmod(d + '/bin/docker', 0o755)
             if busy: subprocess.run(['bash', d + '/turn.sh', 'take', '2번', '5', '시험'], check=True, capture_output=True)
-            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run'), capture_output=True, text=True, timeout=60)
+            r = subprocess.run(['bash', HERE + '/chaos.sh', *args], env=os.environ | dict(PATH=d + '/bin:' + os.environ['PATH'], CHAOS_TURN_SH=d + '/turn.sh', CHAOS_DATA=d + '/run') | env, capture_output=True, text=True, timeout=60)
             calls = open(log).read().splitlines() if os.path.exists(log) else []; owner = open(d + '/turn/owner').read() if os.path.exists(d + '/turn/owner') else None; return r, calls, owner
 
     def test_failed_up_cleans_and_releases(s):
         r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE'); s.assertNotEqual(0, r.returncode, r.stdout); s.assertIsNone(owner); s.assertTrue(any(c.startswith('run ') for c in calls), (calls, r.stderr)); s.assertEqual('rm -fv shop-chaos', calls[-1])
         for c in calls: s.assertTrue('shop-chaos' in c or c.startswith('stats '), c); s.assertNotRegex(c, 'shop-(mysql|scale)|perf5|prune|volume')
+
+    def test_time_limit(s):
+        t = time.time(); r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', run='sleep 40', CHAOS_LIMIT_S='3'); s.assertEqual(124, r.returncode, r.stderr); s.assertLess(time.time() - t, 15); s.assertIsNone(owner); s.assertEqual('rm -fv shop-chaos', calls[-1])
 
     def test_not_my_turn_touches_nothing(s):
         for a in (('round', '15', '시험', 'demo', 'RACE'), ('up',), ('run', 'RACE')): r, calls, owner = s.go(*a, busy=True); s.assertNotEqual(0, r.returncode); s.assertEqual([], calls); s.assertIn('2번', owner)
