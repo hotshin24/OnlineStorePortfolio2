@@ -36,7 +36,7 @@ def grade(r, rows, names=(), after=None):
     if k.get('status') and r['status'] != k['status']: bad.append('[실행] 상태가 ' + r['status'])
     if k.get('missing') and k['missing'] not in str(r.get('missingParts')): bad.append('[실행] 못 한 점검에 없음: ' + k['missing'])
     if not k.get('missing') and r.get('missingParts'): bad.append('[문장] 빠진 부분: ' + ', '.join(r['missingParts']))
-    for col in k.get('cols', []):
+    for col in [] if k.get('upto') and len(rows) > k['upto'] else k.get('cols', []):
         miss = [x[col] for x in rows if x[col] not in ('NULL', None) and not has(t, x[col])]
         for w in ('[문장]', '[도구 값]'):
           m2 = [v for v in miss if side(v) == w]
@@ -44,6 +44,7 @@ def grade(r, rows, names=(), after=None):
     if k.get('only'):
         said = set(re.findall(r'\bM[WS]\d{2}[A-Z]{2}[A-Z]{2}\d{3}\b', t)); extra = said - {x[k['only']] for x in rows} - set(re.findall(r'\bM[WS]\w{9}\b', q))
         if extra: bad.append(('[도구 값]' if any(has(tools, x) for x in extra) else '[문장]') + ' 조건에 맞지 않는 상품: ' + ', '.join(sorted(extra)))
+        if k.get('upto') and len(said) > k['upto']: bad.append(f"[문장] {len(said)}개를 보임 (최대 {k['upto']})")
         if rows and not said: bad.append('[문장] 맞는 상품이 있는데 하나도 보이지 않음')
     if k.get('has') and not re.search(k['has'], t): bad.append('[문장] 있어야 할 말이 없음: ' + k['has'])
     if k.get('no') and (m := re.search(k['no'], t)): bad.append('[문장] 있으면 안 되는 말: ' + m[0][:40])
