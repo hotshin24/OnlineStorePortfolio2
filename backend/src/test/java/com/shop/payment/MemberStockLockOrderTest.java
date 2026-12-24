@@ -146,7 +146,7 @@ class MemberStockLockOrderTest {
                 rs.next();
                 if (rs.getInt(1) > 0) return true;
             }
-            Thread.sleep(50);
+            Thread.sleep(150);   // INNODB_TRX는 0.1초 안에 다시 읽으면 예전 값을 돌려주고, 자주 읽는 동안은 갱신되지 않는다
         }
         return false;
     }
