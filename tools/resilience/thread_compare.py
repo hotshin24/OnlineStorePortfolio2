@@ -14,4 +14,4 @@ for n, ms in cases:
             x = json.loads(r.stdout.strip().split('\n')[-1]) | dict(modelMs=ms, round=i, sentToModel=tool(port, '/_stats')['requests'], load1=round(os.getloadavg()[0], 1)); out.append(x); print(x, flush=True)
             assert x['succeeded'] == runs and x['sentToModel'] == runs + min(n, 6), '모델이 센 수와 다름'
 if real:
-    json.dump(out, open(f'{w}/THREADS_{time.strftime("%m%d_%H%M%S")}.json', 'w')); print('저장함')
+    json.dump(dict(at=time.strftime('%Y-%m-%d %H:%M'), commit=subprocess.run(['git', '-C', HERE, 'rev-parse', '--short=8', 'HEAD'], capture_output=True, text=True).stdout.strip(), runs=rounds, rows=out), open(f'{w}/THREADS_{time.strftime("%m%d_%H%M%S")}.json', 'w')); print('저장함')
