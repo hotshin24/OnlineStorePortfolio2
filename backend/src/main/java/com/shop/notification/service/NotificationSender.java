@@ -41,6 +41,8 @@ import java.util.Set;
  * 순서: 잡기 트랜잭션(대기 → 발송 중, 잠금 만료 일시가 잡은 표시) → 커밋 → 수신처 복호화·업체 호출(트랜잭션 밖) → 결과 트랜잭션.
  * 결과 트랜잭션은 발송 행을 잠그고, 아직 발송 중이고 잠금 만료 일시가 잡을 때 값과 같을 때만 쓴다(잠금이 만료돼 다른 실행이 다시 잡았으면 쓰지 않음).
  * 같은 행을 다시 보낼 때 업체 요청 키는 발송 ID라 업체가 같은 접수로 본다.
+ * 끝나지 않고 되풀이되지 않게 모든 시도를 재시도 횟수로 센다 (NT-22 A, STB-71): 업체를 부르기 전 오류는 업체 오류로 끝내 다음 채널로 넘기고,
+ * 결과를 저장하지 못해 잠금이 만료된 행은 접수됐을 수 있으므로 같은 요청 키로만 다시 보내고 한도 뒤에는 다른 채널로 보내지 않는다.
  * 잠금 순서: 발송 행 → 업무 행 (업무 반영, 업무 반영 다시 처리 모두).
  */
 @Component
@@ -82,8 +84,13 @@ public class NotificationSender {
         this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
-    /** 잡은 행: ID와 잡을 때 쓴 잠금 만료 일시 */
-    public record Claim(long id, LocalDateTime lockExpiresAt) {}
+    /**
+     * 잡은 행: ID와 잡을 때 쓴 잠금 만료 일시.
+     * @param exhausted 결과를 남기지 못한 시도가 재시도 한도를 넘음. 보내지 않고 실패로 끝낸다
+     */
+    public record Claim(long id, LocalDateTime lockExpiresAt, boolean exhausted) {
+        public Claim(long id, LocalDateTime lockExpiresAt) { this(id, lockExpiresAt, false); }
+    }
 
     // ------------------------------------------------------------------ 잡기
 
@@ -107,8 +114,10 @@ public class NotificationSender {
                     continue;
                 }
                 LocalDateTime lock = now.plus(props.lockTimeout());
-                mapper.markSending(id, lock, INSTANCE, now, ActorContext.current().type().name(), ActorContext.current().id());
-                out.add(new Claim(id, lock));
+                boolean unfinished = "SENDING".equals(r.notificationSendStatusCd);   // 잠금 만료: 앞 시도가 결과를 남기지 못함
+                boolean exhausted = unfinished && r.retryCnt >= props.retryCount();
+                mapper.markSending(id, lock, INSTANCE, now, unfinished && !exhausted ? 1 : 0, ActorContext.current().type().name(), ActorContext.current().id());
+                out.add(new Claim(id, lock, exhausted));
             }
             return out;
         });
@@ -120,10 +129,16 @@ public class NotificationSender {
     public boolean send(Claim c) {
         NotificationSendRow r = mapper.findSend(c.id());
         if (!"SENDING".equals(r.notificationSendStatusCd) || !c.lockExpiresAt().equals(r.lockExpiresAt)) return false;
+        if (c.exhausted()) return finishUnknown(c);
         String recipient = recipientOf(r);
         if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
             return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
-        Map<String, String> vars = textVariables(r.templateVariableJson);
+        Map<String, String> vars;
+        try {
+            vars = textVariables(r.templateVariableJson);
+        } catch (RuntimeException e) {
+            return notCalled(c, e, true);
+        }
         return call(c, r, recipient, vars, true);
     }
 
@@ -137,18 +152,27 @@ public class NotificationSender {
     }
 
     private boolean call(Claim c, NotificationSendRow r, String recipient, Map<String, String> vars, boolean retryAndFallback) {
-        NotificationTemplateRow t = mapper.findTemplate(r.notificationTemplateId);
-        String title = render(t.titleCn, vars);
-        String body = render(t.bodyCn, vars);
-        long vendorId = t.externalVendorId != null ? t.externalVendorId
-                : "EMAIL".equals(r.notificationChannelCd) ? vendors.id(props.emailVendorCd()) : vendors.id(props.messageVendorCd());
-        byte[] contentHash = Hasher.sha256((title == null ? "" : title) + "\n" + body);
-        String ver = hasher.currentVersion();
-        byte[] recipientHash = hasher.hmac(ver, recipient);
+        Request request;
+        byte[] contentHash;
+        String ver;
+        byte[] recipientHash;
+        try {   // 여기까지는 업체를 부르지 않았다: 템플릿 없음, 업체 사용 중지, 키 오류
+            NotificationTemplateRow t = mapper.findTemplate(r.notificationTemplateId);
+            if (t == null) throw new IllegalStateException("템플릿이 없습니다");
+            String title = render(t.titleCn, vars);
+            String body = render(t.bodyCn, vars);
+            long vendorId = t.externalVendorId != null ? t.externalVendorId
+                    : "EMAIL".equals(r.notificationChannelCd) ? vendors.id(props.emailVendorCd()) : vendors.id(props.messageVendorCd());
+            contentHash = Hasher.sha256((title == null ? "" : title) + "\n" + body);
+            ver = hasher.currentVersion();
+            recipientHash = hasher.hmac(ver, recipient);
+            request = new Request(vendorId, Long.toString(r.notificationSendId), r.notificationChannelCd, recipient, t.vendorTemplateCd, title, body, vars);
+        } catch (RuntimeException e) {
+            return notCalled(c, e, retryAndFallback);
+        }
         Accepted a;
         try {
-            a = vendor.send(new Request(vendorId, Long.toString(r.notificationSendId), r.notificationChannelCd, recipient, t.vendorTemplateCd,
-                    title, body, vars));
+            a = vendor.send(request);
         } catch (VendorFailure f) {
             return finishFailure(c, f.failureReasonCd, f.vendorResultCodeRawVal, f.getMessage(), retryAndFallback);
         } catch (RuntimeException e) {   // 응답 없음 등: 접수됐는지 모르므로 같은 요청 키로 다시 보낸다
@@ -163,7 +187,7 @@ public class NotificationSender {
             cur.notificationSendStatusCd = "ACCEPTED";
             cur.statusChangedAt = now;
             cur.vendorAcceptedAt = a.acceptedAt();
-            cur.externalVendorId = vendorId;
+            cur.externalVendorId = request.vendorId();
             cur.vendorRequestNo = a.vendorRequestNo();
             cur.contentHash = contentHash;
             cur.recipientHash = recipientHash;
@@ -178,6 +202,24 @@ public class NotificationSender {
             write(cur, now);
             return true;
         }));
+    }
+
+    /** 업체를 부르기 전에 난 오류: 보낸 것이 없으므로 업체 오류와 같게 재시도하고, 한도 뒤 다음 채널로 (STB-71) */
+    private boolean notCalled(Claim c, RuntimeException e, boolean retryAndFallback) {
+        log.warn("알림 발송 {} 업체 호출 전 오류", c.id(), e);
+        return finishFailure(c, "VENDOR_ERROR", null, "업체 호출 전 오류: " + e.getClass().getSimpleName(), retryAndFallback);
+    }
+
+    /** 결과를 남기지 못한 시도만 되풀이됨: 업체가 접수했을 수 있어 다른 채널로 보내지 않고, 법정 통지면 관리자가 확인하게 한다 (STB-71) */
+    private boolean finishUnknown(Claim c) {
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return;
+            LocalDateTime now = now();
+            fail(cur, "TEMPORARY_ERROR", null, "발송 결과를 저장하지 못한 채 재시도 한도를 넘음. 업체 접수 여부 확인 필요", now);
+            alertFinalFailure(cur, now);
+        });
+        return false;
     }
 
     private boolean finishFailure(Claim c, String reason, String vendorCd, String message, boolean retryAndFallback) {
@@ -297,6 +339,12 @@ public class NotificationSender {
             mapper.insertSend(n);
             return;
         }
+        alertFinalFailure(failed, now);
+    }
+
+    /** 법정 통지의 최종 실패를 알림 발송 조회 권한이 있는 관리자에게 알린다 */
+    private void alertFinalFailure(NotificationSendRow failed, LocalDateTime now) {
+        NotificationType type = failed.type();
         if (!type.legalNotice) return;
         NotificationBusinessApplier business = applier(failed);
         if (business != null && !business.alertOnFinalFailure(failed)) return;   // 업무 모듈이 다시 보낼 예정 (구현 IM-602 A)

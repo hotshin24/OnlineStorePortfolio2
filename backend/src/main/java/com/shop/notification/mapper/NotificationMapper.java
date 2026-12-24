@@ -31,7 +31,7 @@ public interface NotificationMapper {
     List<Long> lockClaimable(@Param("now") LocalDateTime now, @Param("limit") int limit, @Param("keyScope") String keyScope);
 
     int markSending(@Param("id") long id, @Param("lockExpiresAt") LocalDateTime lockExpiresAt, @Param("instance") String instance,
-                    @Param("now") LocalDateTime now, @Param("updatedByTypeCd") String updatedByTypeCd, @Param("updatedBy") String updatedBy);
+                    @Param("now") LocalDateTime now, @Param("addRetry") int addRetry, @Param("updatedByTypeCd") String updatedByTypeCd, @Param("updatedBy") String updatedBy);
 
     NotificationSendRow findSend(@Param("id") long id);
 
