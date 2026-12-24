@@ -51,6 +51,7 @@ class ProductSearchTest {
                 int from = cursor == null ? 0 : Integer.parseInt(cursor), to = Math.min(cards.size(), from + size);
                 return new Page(cards.subList(from, to), to < cards.size() ? "" + to : null, null);
             }
+            @Override public List<com.shop.product.domain.CategoryNode> categories(SalesChannel ch) { return List.of(); }
             @Override public Map<String, String> colorFamilies() { return Map.of("BK", "BLACK", "WH", "WHITE", "NV", "NAVY"); }
             @Override public List<SearchText> searchTexts(List<Long> ids) { return ids.stream().filter(i -> i != 5).map(i -> new SearchText(i, MATERIALS.get(i), "about " + i)).toList(); }
         });

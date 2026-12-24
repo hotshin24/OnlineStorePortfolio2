@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,9 +50,10 @@ public class ProductSearch {
      * @param hits       앞에서부터 limit개
      * @param exact      읽기 한도에 걸리지 않아 건수가 정확한가
      * @param soldOut    다른 조건은 맞지만 품절인 수. soldOutHits는 고객이 달라고 했을 때만 찬다
-     * @param options    0건일 때 바꿀 수 있는 조건
+     * @param options    0건이거나 조건을 빼 달라고 했을 때 바꿀 수 있는 조건
+     * @param categories 지금 상품이 있는 분류: 경로 → 이름
      */
-    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options) {
+    public record Result(SearchState state, List<Condition> relaxed, int total, int remaining, List<Hit> hits, boolean exact, int soldOut, List<Hit> soldOutHits, List<Option> options, Map<String, String> categories) {
         /** 이 상품들을 보인 뒤에 남는 수 */
         public int remainingAfter(java.util.Collection<String> showing) {
             return remaining - (int) hits.stream().filter(h -> !h.seen && showing.contains(h.styleNo)).count();
@@ -99,7 +101,26 @@ public class ProductSearch {
         if (more) rows.removeIf(Hit::seen);
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !cut[0], sold.size(),
-                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), all.isEmpty() ? options(cards, asked, families, texts) : List.of());
+                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), all.isEmpty() ? options(cards, asked, families, texts) : List.of(), categories());
+    }
+
+    private Map<String, String> categories() {
+        Map<String, String> out = new LinkedHashMap<>();
+        products.categories(SalesChannel.PC).forEach(n -> walk(n, out));
+        return out;
+    }
+
+    private static void walk(com.shop.product.domain.CategoryNode n, Map<String, String> out) {
+        if (n.styleCnt == 0) return;
+        out.put(n.pathKey, n.name);
+        n.children.forEach(c -> walk(c, out));
+    }
+
+    /** 고객이 필수 조건을 빼고 싶어 할 때: 풀지 않고, 빼면 몇 개인지만 센다. 누르는 것이 동의다 (AI-104 B) */
+    public Result withRemovals(Result r, Collection<Kind> kinds) {
+        List<Option> out = new ArrayList<>(r.options);
+        for (Kind k : kinds) if (r.state.has(k) && out.stream().noneMatch(o -> o.kind == k)) out.add(new Option("REMOVE", k, null, search(r.state.remove(k, null), false, false, 0).total()));
+        return new Result(r.state, r.relaxed, r.total, r.remaining, r.hits, r.exact, r.soldOut, r.soldOutHits, List.copyOf(out.subList(0, Math.min(OPTIONS, out.size()))), r.categories);
     }
 
     private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true); }

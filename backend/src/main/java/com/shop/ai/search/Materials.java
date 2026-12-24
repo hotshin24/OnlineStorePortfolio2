@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  * 고시의 소재 글에서 소재를 찾는다 (AI-103). "Main: 90% Wool | 10% Cashmere; Lining: 100% Cupro"
  * 겉감과 안감을 나눠 알려 준다: 안감만 울인 코트도 후보지만 안감이라고 밝힌다. 다운은 충전재에서 찾는다.
  */
-final class Materials {
+public final class Materials {
 
     /** 고객이 말할 수 있는 소재 → 소재 글의 낱말. Lambswool과 Yak Wool은 울이다 */
     static final Map<String, Pattern> WORDS = new LinkedHashMap<>();
@@ -23,7 +23,23 @@ final class Materials {
 
     private static final Pattern PART = Pattern.compile("^\\s*([A-Za-z][A-Za-z ]*?)\\s*[0-9]?\\s*:\\s*(.+)$", Pattern.DOTALL);
 
+    private static final Map<String, String> KOREAN = Map.ofEntries(Map.entry("울", "WOOL"), Map.entry("양모", "WOOL"), Map.entry("면", "COTTON"), Map.entry("코튼", "COTTON"), Map.entry("실크", "SILK"), Map.entry("캐시미어", "CASHMERE"),
+            Map.entry("린넨", "LINEN"), Map.entry("리넨", "LINEN"), Map.entry("모헤어", "MOHAIR"), Map.entry("알파카", "ALPACA"), Map.entry("가죽", "LEATHER"), Map.entry("스웨이드", "SUEDE"), Map.entry("나일론", "NYLON"), Map.entry("폴리에스터", "POLYESTER"));
+    private static final Pattern KOREAN_WORD = Pattern.compile("(?<![가-힣])(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=$|[^가-힣]|(?:이|가|은|는|을|를|로|으로|의|과|와|도|소재|100)(?![가-힣]*면))");
+
     private Materials() {}
+
+    /** 글이 말한 소재. 낱말이 자료에 없으면 지어낸 것이다. "down"은 "calm down"처럼 다른 뜻이 많아 보지 않는다 */
+    static java.util.Set<String> claims(String text) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        WORDS.forEach((k, p) -> { if (!k.equals("DOWN") && p.matcher(text).find()) out.add(k); });
+        var m = KOREAN_WORD.matcher(text);
+        while (m.find()) out.add(KOREAN.get(m.group(1)));
+        return out;
+    }
+
+    /** 글이 말한 소재가 모두 이 자료에 있는가 */
+    public static boolean supported(String text, String source) { return claims(source).containsAll(claims(text)); }
 
     enum Where { SHELL, LINING }
 

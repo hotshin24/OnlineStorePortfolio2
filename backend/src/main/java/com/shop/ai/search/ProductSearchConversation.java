@@ -1,0 +1,87 @@
+package com.shop.ai.search;
+
+import com.shop.ai.run.AiConversationState;
+import com.shop.ai.search.SearchState.Kind;
+import com.shop.ai.tool.AiSubject;
+import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** 상품 찾기 대화의 상태를 열고 이어 간다 (AI-108 B, AI-110 A). DB와 모델을 부르지 않는다 */
+@Component
+public class ProductSearchConversation implements AiConversationState {
+
+    private static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+
+    private final SearchTokens tokens;
+
+    public ProductSearchConversation(SearchTokens tokens) { this.tokens = tokens; }
+
+    @Override public boolean supports(String agentCd) { return agentCd.equals("PRODUCT_FINDER"); }
+
+    @Override
+    public SearchState open(Opening o) {
+        SearchState s = saved(o.lastAnswer());
+        if (o.stateToken() != null) {
+            SearchTokens.Opened t;
+            try {
+                t = tokens.open(new SearchTokens.Owner(o.member().memberId(), o.member().deviceId()), o.stateToken(), o.now());
+            } catch (SearchTokens.Rejected e) {
+                throw new Refused("토큰");
+            }
+            // 다른 탭에서 새로 물었으면 거절한다: 고객이 바꾼 필수 조건이 조용히 사라지지 않게
+            if (!t.conversationNo().equals(o.conversationNo()) || !t.runNo().equals(o.lastRunNo())) throw new Refused("바탕 답");
+            s = t.state();
+        }
+        return o.choice() == null ? s : choose(s, o.lastAnswer(), o.choice());
+    }
+
+    /** 고객이 누른 단추. 만들 때의 조건과 지금 조건이 같아야 한다. TEXT는 뜻을 새로 읽어야 해서 상태를 바꾸지 않는다 */
+    public static SearchState choose(SearchState s, JsonNode lastAnswer, JsonNode option) {
+        if (!s.conditionHash().equals(lastAnswer.path("choices").path("conditionHash").asString(""))) throw new Refused("조건");
+        String kind = option.path("kind").asString("");
+        if (kind.equals("TEXT")) return s;
+        return apply(s, option.path("op").asString(""), kind, option.path("value").isNull() ? null : option.path("value").asString(null));
+    }
+
+    /** 고객이 직접 바꾼 조건. 새 값은 필수다 */
+    public static SearchState apply(SearchState s, String op, String kind, String value) {
+        try {
+            Kind k = Kind.valueOf(kind);
+            return switch (op) {
+                case "SET" -> s.set(k, List.of(value), true);
+                case "REMOVE" -> s.remove(k, value);
+                default -> throw new Refused("하는 일");
+            };
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new Refused("조건 값");
+        }
+    }
+
+    public static SearchState saved(JsonNode answer) {
+        if (answer == null || !answer.path("search").isObject()) return SearchState.EMPTY;
+        try {
+            return JSON.treeToValue(answer.path("search"), SearchAnswer.Search.class).state();
+        } catch (JacksonException | IllegalArgumentException e) {
+            return SearchState.EMPTY;   // 옛 모양의 답
+        }
+    }
+
+    @Override public String note(Object state) { return state instanceof SearchState s ? s.describe() : ""; }
+
+    @Override public boolean shown(Object state, String styleNo) { return state instanceof SearchState s && s.shown().contains(styleNo); }
+
+    @Override
+    public void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) {
+        if (!(answer.get("search") instanceof Map<?, ?> m)) return;
+        @SuppressWarnings("unchecked")
+        Map<String, Object> search = (Map<String, Object>) m;
+        search.put("stateToken", tokens.seal(new SearchTokens.Owner(member.memberId(), member.deviceId()), new SearchTokens.Opened(conversationNo, runNo, expiresAt, saved(JSON.valueToTree(answer)))));
+    }
+}
