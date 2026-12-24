@@ -27,16 +27,17 @@ def tool(port, path, body=None):
 
 
 class Client:
-    def __init__(s, token=None, timeout=60): s.token, s.timeout, s.cookies, s.c = token, timeout, {}, None
+    def __init__(s, token=None, timeout=60): s.token, s.timeout, s.cookies, s.c, s.used = token, timeout, {}, None, 0
 
     def call(s, m, path, body=None, **h):
         """(HTTP 상태, 본문). 연결이 안 되거나 끊기면 (0, {'code': 까닭}): 장애 시험에서는 이것도 결과다"""
         h = {'X-Sales-Channel': 'APP', 'Content-Type': 'application/json'} | {k.replace('_', '-'): v for k, v in h.items()}
         if s.token: h['Authorization'] = 'Bearer ' + s.token
         if s.cookies: h['Cookie'] = '; '.join(f'{k}={v}' for k, v in s.cookies.items())
+        if s.c and time.monotonic() - s.used > 5: s.c.close(); s.c = None      # 쉬는 동안 서버가 끊은 연결(톰캣 20초)을 다시 쓰면 보내지도 못한 요청이 실패로 세어진다
         try:
             s.c = s.c or http.client.HTTPConnection('127.0.0.1', API, timeout=s.timeout)
-            s.c.request(m, path, None if body is None else json.dumps(body), h); r = s.c.getresponse(); d = r.read()
+            s.c.request(m, path, None if body is None else json.dumps(body), h); r = s.c.getresponse(); d = r.read(); s.used = time.monotonic()
         except DOWN as e:
             if s.c: s.c.close()
             s.c = None; return 0, dict(code=type(e).__name__)
