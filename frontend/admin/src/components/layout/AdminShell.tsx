@@ -9,6 +9,7 @@ import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 import { AiPanel } from "../ai/AiPanel";
 import { AGENT, useAgents } from "../../lib/ai";
+import { AI_MENU } from "../../lib/aiAdmin";
 import { clearAiStorage } from "../../lib/aiRun";
 
 // 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
@@ -50,12 +51,18 @@ export function AdminShell() {
     </li>
   );
 
+  // AI 쪽: 메뉴 코드가 정해지기 전이라 MENUS에 넣지 않는다 (lib/aiAdmin.ts AI_MENU [임시])
+  const aiPages: { path: string; label: string; also?: string }[] = [
+    ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
+    ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
+  ];
+
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
   const groups = MENU_GROUPS.map((g) => ({
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
     items: g.items.filter((m) => can(me, m.code)),
-  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
+  })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
 
   return (
     <div className={`${styles.shell} ${aiOpen ? styles.withAi : ""}`}>
@@ -102,14 +109,10 @@ export function AdminShell() {
                       </Link>
                     </li>
                   ))}
-                  {g.name === "운영" && agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) && (
-                    <li>
-                      <Link to="/ai/docs" className={location.pathname === "/ai/docs" ? styles.active : undefined}
-                        aria-current={location.pathname === "/ai/docs" ? "page" : undefined} onClick={() => setMenuOpen(false)}>
-                        설계 문서 도우미
-                      </Link>
-                    </li>
-                  )}
+                  {g.name === "운영" && aiPages.map((p) => {
+                    const on = location.pathname === p.path || (p.also && location.pathname.startsWith(p.also));
+                    return <li key={p.path}><Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>{p.label}</Link></li>;
+                  })}
                   {g.items.map((m) => (
                     <Fragment key={m.code}>
                     <li>

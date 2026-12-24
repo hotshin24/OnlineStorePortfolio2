@@ -26,17 +26,19 @@ export function sendErrorText(e: AiError): string {
 }
 
 // 실패 안내는 사유 코드로 영문을 고른다 (서버 문구는 관리자용 한글)
-const SPLIT = "That was too much to answer at once. Try splitting your question.";
+const SPLIT = "Please ask about one thing at a time.";
 const FAILURE: Record<string, string> = {
   TOKEN_LIMIT: SPLIT,
   COST_LIMIT: SPLIT,
   ANSWER_CUT: SPLIT,
-  TIMEOUT: "This took too long, so we stopped it. Try a shorter question.",
-  MODEL_REFUSED: "The assistant can't answer this question.",
-  SPEND_LIMIT: "The assistant isn't available right now. Please try again later.",
-  SUBJECT_REVOKED: "Your session has ended. Please sign in again.",
+  CALL_LIMIT: SPLIT,
+  BAD_REPLY: "We couldn't prepare an answer. Please try again.",
+  TIMEOUT: "That took too long. Please try again.",
+  MODEL_REFUSED: "I can't help with that request.",
+  SPEND_LIMIT: "The assistant isn't available right now.",
+  SUBJECT_REVOKED: "Please sign in again.",
 };
-export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "We couldn't create an answer. Please ask again.";
+export const failureText = (code?: string) => FAILURE[code ?? ""] ?? "Something went wrong. Please try again.";
 
 export const canRetry = (t: AiTurn) =>
   t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");

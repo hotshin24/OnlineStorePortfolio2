@@ -71,7 +71,7 @@ test("취소: 서버가 취소로 바꾼 뒤에 취소로 보인다", async ({ p
 
 test("접수 응답이 끊기면 같은 요청 키, 409와 실패한 실행은 새 키", async ({ page }) => {
   await adminSession(page, []);
-  const log = await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "시간이 초과되었습니다." } }], async (n, route) => {
+  const log = await fakeAi(page, "admin", [{ status: "FAILED", failure: { code: "TIMEOUT", message: "x" } }], async (n, route) => {
     if (n === 1) return route.abort().then(() => true);
     if (n === 2) return json(route, { code: "X" }, 409).then(() => true);
     return false;
@@ -81,7 +81,7 @@ test("접수 응답이 끊기면 같은 요청 키, 409와 실패한 실행은 �
   await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
   await expect(page.getByText("오래된 요청입니다.")).toBeVisible();
   await page.getByRole("alert").getByRole("button", { name: "다시 시도" }).click();
-  await expect(page.getByText("시간이 초과되었습니다.")).toBeVisible();
+  await expect(page.getByText("시간이 오래 걸려 멈췄습니다.")).toBeVisible();
   await page.getByRole("button", { name: "다시 묻기" }).click();
   await expect.poll(() => log.starts.length).toBe(4);
   const k = log.starts.map((s) => s.key);

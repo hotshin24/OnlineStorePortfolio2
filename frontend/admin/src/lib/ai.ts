@@ -54,12 +54,18 @@ export function sendErrorText(e: AiError): string {
   if (e.status === 400) return e.detail ?? "질문을 확인해 주세요.";
   return "연결이 끊겼습니다. 다시 시도하면 같은 요청을 이어서 확인합니다.";
 }
-const SPLIT = "한 번에 답하기에는 내용이 많습니다. 질문을 나눠 다시 물어보세요.";
+// 문구는 구현 명세 5장 (docs/AI설계_구현명세_2026-12-24.md)
+const SPLIT = "한 번에 다루기에는 질문이 큽니다. 나눠서 물어보세요.";
+const ERROR = "답을 만들지 못했습니다. 화면의 자료는 그대로 쓸 수 있습니다.";
 const FAILURE: Record<string, string> = {
-  TOKEN_LIMIT: SPLIT, COST_LIMIT: SPLIT, ANSWER_CUT: SPLIT,
-  SERVER_STOPPED: "서버가 다시 시작되어 답을 끝내지 못했습니다.",
+  TOKEN_LIMIT: SPLIT, COST_LIMIT: SPLIT, ANSWER_CUT: SPLIT, CALL_LIMIT: SPLIT, MODEL_ERROR: ERROR, INTERNAL: ERROR, SERVER_STOPPED: ERROR,
+  TIMEOUT: "시간이 오래 걸려 멈췄습니다. 기간이나 범위를 줄여 다시 물어보세요.",
+  BAD_REPLY: "답의 형식이 맞지 않아 보여 드리지 않습니다.",
+  MODEL_REFUSED: "이 질문에는 답할 수 없습니다.",
+  SUBJECT_REVOKED: "로그인이나 권한이 바뀌어 멈췄습니다.",
+  SPEND_LIMIT: "지금은 AI 도우미를 쓸 수 없습니다.",
 };
 export const failureText = (f?: { code?: string; message?: string } | null) => FAILURE[f?.code ?? ""] ?? f?.message ?? "답을 만들지 못했습니다.";
 /** 다시 눌러도 결과가 같은 오류에는 단추를 두지 않는다 */
 export const canRetry = (t: AiTurn) =>
-  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT"].includes(t.run?.failure?.code ?? "");
+  t.error ? ![400, 401, 403, 404].includes(t.error.status ?? 0) : !["SUBJECT_REVOKED", "SPEND_LIMIT", "MODEL_REFUSED"].includes(t.run?.failure?.code ?? "");

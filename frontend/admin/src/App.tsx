@@ -30,6 +30,10 @@ import { HomePage } from "./pages/HomePage";
 import { MenuPage, NotFound } from "./pages/MenuPage";
 import { PageError, RootError } from "./pages/ErrorPage";
 import { DashboardPage } from "./pages/dashboards/DashboardPage";
+import { AiUsagePage } from "./pages/ai/AiUsagePage";
+import { TestRunListPage } from "./pages/ai/TestRunListPage";
+import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
+import { AI_MENU } from "./lib/aiAdmin";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
@@ -214,6 +218,9 @@ const router = createBrowserRouter([
           { path: "dashboards/:name", element: <DashboardPage /> },
           // 관리자 35 반품 목록 (IM-958 A): 주문 조회 또는 출고 조회
           { path: RETURNS_PAGE.path.slice(1), element: <RequireMenu menu={RETURNS_PAGE.anyOf}><ReturnListPage /></RequireMenu> },
+          { path: "ai/usage", element: <RequireMenu menu={AI_MENU}><AiUsagePage /></RequireMenu> },
+          { path: "ai/test-runs", element: <RequireMenu menu={AI_MENU}><TestRunListPage /></RequireMenu> },
+          { path: "ai/test-runs/:runNo", element: <RequireMenu menu={AI_MENU}><TestRunDetailPage /></RequireMenu> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],
