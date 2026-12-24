@@ -114,7 +114,7 @@ class PriceEndChangeTest {
 
     final Map<String, List<Map<String, Object>>> saved = new HashMap<>();
     final String updCols = ", UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT";
-    long maxHist, maxReq, maxEnd, maxRun, maxSession, maxCode, maxLog, maxChange;
+    long maxHist, maxReq, maxEnd, maxRun, maxSession, maxCode, maxLog, maxAction, maxChange;
     List<Map<String, Object>> savedAdmins;
 
     @BeforeEach
@@ -127,6 +127,7 @@ class PriceEndChangeTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxChange = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         RESTORE.forEach((k, cols) -> {
             String[] t = k.split(":");
@@ -157,6 +158,7 @@ class PriceEndChangeTest {
         jdbc.update("DELETE FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_ID > ?", maxReq);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_PII_ACCESS_LOG WHERE PII_ACCESS_LOG_ID > ?", maxLog);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxChange);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
@@ -543,6 +545,14 @@ class PriceEndChangeTest {
         mvc.perform(kim.with(post("/api/admin/price-end-changes/" + id + "/withdraw")).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reasonCd\": \"PLAN_CHANGED\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.requestClosed").value(true));
+        // 된 작업만 1행씩, 거절된 요청은 남지 않음 (STB-85)
+        assertThat(actionLogs()).containsExactly("CREATE PRD_PRICE_CHANGE_REQUEST 가격 변경 요청", "STATUS_CHANGE PRD_PRICE_APPLY_END_CHANGE 종료 변경 철회");
+    }
+
+    /** 이 시험이 남긴 관리자 작업 로그: 유형, 대상 테이블, 작업 (STB-85) */
+    private List<String> actionLogs() {
+        return jdbc.queryForList("SELECT CONCAT(ACTION_TYPE_CD, ' ', TARGET_TABLE_NM, ' ', REFERENCE_JSON->>'$.\"작업\"') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID",
+                String.class, maxAction);
     }
 
     // ---------------------------------------------------------------- 도우미
