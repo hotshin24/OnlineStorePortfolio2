@@ -215,6 +215,36 @@ class SanctionServiceTest {
     }
 
     @Test
+    @DisplayName("전체 정지를 가벼운 제한으로 바꾸는 요청은 반려 뒤 다시 요청해도 승인이 필요하다. 승인할 때 원래 정지가 이미 끝났으면 그 행을 고치지 않는다")
+    void askAgainKeepsSevere() {
+        Result a = ask("ACCOUNT_SUSPENSION", LocalDateTime.now().plusDays(3), null);
+        as(APPROVER, () -> service.approve(a.sanctionId(), 0, APPROVER));
+        Result no = ask("REVIEW", LocalDateTime.now().plusDays(1), a.sanctionId());
+        as(APPROVER, () -> service.reject(no.sanctionId(), 0));
+        Result again = ask("REVIEW", LocalDateTime.now().plusDays(1), a.sanctionId());
+        assertThat(again.statusCd()).isEqualTo("PENDING");
+        assertThat(row(again.sanctionId()).previousSanctionId).isEqualTo(no.sanctionId());
+        fails(ErrorCode.SANCTION_STATE_CONFLICT, () -> ask("REVIEW", LocalDateTime.now().plusDays(1), no.sanctionId()));   // 반려된 행을 직접 가리켜 피할 수 없다
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = SANCTION_START_AT - INTERVAL 5 DAY, SANCTION_END_AT = SANCTION_END_AT - INTERVAL 5 DAY WHERE SANCTION_ID = ?", a.sanctionId());
+        service.sync(MEMBER);
+        SanctionRow ended = row(a.sanctionId());
+        assertThat(ended.sanctionStatusCd).isEqualTo("ENDED");
+        as(APPROVER, () -> service.approve(again.sanctionId(), 0, APPROVER));
+        assertThat(row(a.sanctionId())).usingRecursiveComparison().isEqualTo(ended);
+        assertThat(row(again.sanctionId()).sanctionStatusCd).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("동시성: 반려된 뒤 두 사람이 함께 다시 요청하면 하나만 저장된다")
+    void askAgainRace() throws Exception {
+        Result a = ask("ORDER", LocalDateTime.now().plusDays(1), null);
+        Result no = ask("ORDER", null, a.sanctionId());
+        as(APPROVER, () -> service.reject(no.sanctionId(), 0));
+        assertThat(race(() -> ask("ORDER", null, a.sanctionId()), () -> ask("ORDER", null, a.sanctionId()))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_SANCTION WHERE PREVIOUS_SANCTION_ID = ?", Integer.class, no.sanctionId())).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("근거는 그 회원의 주문이나 결제여야 한다")
     void evidence() {
         long mine = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_ORDER WHERE MEMBER_ID = ?", Long.class, MEMBER);
