@@ -62,4 +62,4 @@ def main():
     o += [open(H + '/DENY.md', encoding='utf-8').read()]
     o += [open(H + '/PREP.md', encoding='utf-8').read()]
     open(REPO + '/docs/AI시연_질문과정답.md', 'w', encoding='utf-8').write('\n'.join(o)); print('docs/AI시연_질문과정답.md', len(o), '줄')
-main()
+if __name__ == '__main__': main()

@@ -31,19 +31,24 @@ ORDER = """SELECT o.ORDER_NO, o.ORDER_STATUS_CD, o.HOLD_REASON_CD, o.PAYMENT_AMT
   (SELECT GROUP_CONCAT(CONCAT(r.REFUND_REQUEST_STATUS_CD, ':', r.REFUND_TOTAL_AMT) ORDER BY r.REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID) AS REFUNDS,
   (SELECT GROUP_CONCAT(CONCAT(d.ORDER_ITEM_STATUS_CD, ':', d.ORDER_QTY, '/', d.CANCELED_QTY, '/', d.RETURNED_QTY) ORDER BY d.ORDER_ITEM_ID) FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID) AS ITEMS,
   (SELECT GROUP_CONCAT(CONCAT(m.STOCK_COMMITMENT_STATUS_CD, ':', m.REMAINING_COMMITTED_QTY) ORDER BY m.STOCK_COMMITMENT_ID) FROM ORD_ORDER_ITEM i JOIN INV_STOCK_COMMITMENT m ON m.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID) AS COMMITMENTS,
-  (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST q WHERE q.ORDER_ID = o.ORDER_ID) AS SHIPMENT_REQUESTS FROM ORD_ORDER o WHERE o.ORDER_NO = '{no}'"""
+  (SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST q WHERE q.ORDER_ID = o.ORDER_ID) AS SHIPMENT_REQUESTS,
+  (SELECT GROUP_CONCAT(DISTINCT SUBSTRING_INDEX(g.CATEGORY_PATH_KEY_VAL, '/', 1)) FROM ORD_ORDER_ITEM i JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID WHERE i.ORDER_ID = o.ORDER_ID) AS CATS FROM ORD_ORDER o WHERE o.ORDER_NO = '{no}'"""
 def q(s):
     subprocess.run(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guard.sh')], check=True, stdout=subprocess.DEVNULL)
     r = subprocess.run(['docker', 'exec', '-i', '-e', 'MYSQL_PWD=e2e-root', 'shop-vc', 'mysql', '-uroot', '-B', '--default-character-set=utf8mb4', '--init-command=SET SESSION transaction_read_only=1', 'shop'], input=s + ';', capture_output=True, text=True)
     if r.returncode: sys.exit('조회 실패(환경 오류): ' + r.stderr[-300:])
     return [l.split('\t') for l in r.stdout.rstrip('\n').split('\n')]
+LIMIT = {'S05': 700000, 'S06': 1000000, 'S13': 200000, 'S14': 300000}   # 모두 under(미만)
 def judge(sc, orders):
     """필수 시나리오의 업무 결과. orders = ORDER 조회 결과 목록 → 어긋난 것의 목록(빈 목록이면 통과)"""
     if len(orders) != 1: return [f'주문이 {len(orders)}건 (1건이어야 함)']
     o = orders[0]; n = lambda v: 0 if v in ('NULL', None) else sum(int(float(x.split(':')[1])) for x in v.split(',')); st = lambda v: [] if v in ('NULL', None) else [x.split(':')[0] for x in v.split(',')]
     bad = []; pay = int(float(o['PAYMENT_AMT'])); c = lambda ok, m: None if ok else bad.append(m); qty = [list(map(int, x.split(':')[1].split('/'))) for x in o['ITEMS'].split(',')]
     c(st(o['PAYMENTS']).count('APPROVED') == 1, '승인 결제가 1건이 아님'); c(n(','.join(x for x in o['PAYMENTS'].split(',') if x.startswith('APPROVED')) or None) == pay, '승인 금액이 주문 결제 금액과 다름')
-    if sc == 'S05': c(o['ORDER_STATUS_CD'] == 'SHIPMENT_REQUESTED', '주문 상태 ' + o['ORDER_STATUS_CD']); c(n(o['COMMITMENTS']) == sum(q[0] for q in qty) and set(st(o['COMMITMENTS'])) == {'ALLOCATED'}, '재고 할당이 주문 수량과 다름'); c(o['SHIPMENT_REQUESTS'] == '1', '출고 요청이 1건이 아님'); c(o['REFUNDS'] == 'NULL', '환불이 생김')
+    if sc in LIMIT and 'CATS' in o: c(pay < LIMIT[sc], f'예산 {LIMIT[sc]:,}원을 넘음 {pay:,}'); c(sum(q[0] for q in qty) == 1, '한 개가 아님')
+    if sc == 'S13': c(o.get('CATS') == 'ACC', '액세서리가 아님 ' + str(o.get('CATS')))
+    if sc == 'S06': c(st(o['PAYMENTS'])[:-1].count('FAILED') == 1, '결제 취소 뒤 다시 결제한 흔적이 없음 ' + o['PAYMENTS'])
+    if sc in LIMIT: c(o['ORDER_STATUS_CD'] == 'SHIPMENT_REQUESTED', '주문 상태 ' + o['ORDER_STATUS_CD']); c(n(o['COMMITMENTS']) == sum(q[0] for q in qty) and set(st(o['COMMITMENTS'])) == {'ALLOCATED'}, '재고 할당이 주문 수량과 다름'); c(o['SHIPMENT_REQUESTS'] == '1', '출고 요청이 1건이 아님'); c(o['REFUNDS'] == 'NULL', '환불이 생김')
     if sc == 'S07': c(o['ORDER_STATUS_CD'] == 'ALL_CANCELED', '주문 상태 ' + o['ORDER_STATUS_CD']); c(all(q[0] == q[1] for q in qty), '취소 수량이 주문 수량과 다름'); c(n(o['REFUNDS']) == pay and set(st(o['REFUNDS'])) == {'COMPLETED'}, '환불 금액이나 상태가 다름'); c(set(st(o['COMMITMENTS'])) == {'CLOSED'} and n(o['COMMITMENTS']) == 0, '재고 확보가 풀리지 않음')
     return bad
 def worse(base, now):
