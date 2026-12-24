@@ -12,6 +12,10 @@ bad, gone = P.check([], d, {}, []); say('1차 파일만 있으면 더할 단계�
 say('단계가 없으면 V26의 프로시저와 글자까지 같다', P.assemble([], d) == P.base(d))
 open(os.path.join(d, 'V50__t.sql'), 'w').write('CREATE TABLE PRM_T (\n  T_ID BIGINT NOT NULL,\n  ORDER_ITEM_ID BIGINT NOT NULL,\n  CONSTRAINT PK_PRM_T PRIMARY KEY (T_ID)\n) ENGINE=InnoDB;\nALTER TABLE PRM_T ADD CONSTRAINT FK_PRM_T_ORDER_ITEM_ID FOREIGN KEY (ORDER_ITEM_ID) REFERENCES ORD_ORDER_ITEM (ORDER_ITEM_ID);\n')
 say('주문 상품을 가리키는 새 테이블이 생기면 빠진 단계를 찾는다', P.check([], d, {}, [])[0] == ['빠진 단계: PRM_T가 지우는 테이블 ORD_ORDER_ITEM를 가리킴'], P.check([], d, {}, [])[0])
+open(os.path.join(d, 'V49__t.sql'), 'w').write(P.base(d))
+try: P.base(d); stop = False
+except AssertionError: stop = True
+say('1차의 뒤 파일이 같은 프로시저를 다시 정의하면 옛 바탕으로 만들지 않고 멈춘다', stop); os.remove(os.path.join(d, 'V49__t.sql'))
 st = [('시험', 'BEFORE_ORDER', '2차', '시험', '  DELETE x FROM PRM_T x JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = x.ORDER_ITEM_ID WHERE i.ORDER_ID = p_order;')]
 s = P.assemble(st, d); say('지우는 단계를 넣으면 통과하고, 주문 상품보다 먼저 지운다', not P.check(st, d, {}, [])[0] and s.index('PRM_T') < s.index('DELETE FROM ORD_ORDER_ITEM WHERE'))
 sk = [('시험', 'SKIP', '2차', '시험', '  IF EXISTS (SELECT 1 FROM PRM_T x JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = x.ORDER_ITEM_ID WHERE i.ORDER_ID = p_order) THEN LEAVE one; END IF;')]

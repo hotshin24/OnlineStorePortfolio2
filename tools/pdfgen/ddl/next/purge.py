@@ -48,7 +48,15 @@ REFS = [
 ]
 
 
+def latest(proc, file, folder=MIG):
+    """file이 1차(V49까지)에서 proc을 마지막으로 정의한 파일이 아니면 멈춘다. 옛 글로 다시 만들면 1차에서 고친 조건이 되돌아간다"""
+    have = [(int(re.match(r'V(\d+)__', f)[1]), f) for f in os.listdir(folder) if re.match(r'V\d+__.*\.sql$', f) and int(re.match(r'V(\d+)__', f)[1]) < 50
+            and re.search(rf'CREATE PROCEDURE {proc}\(', open(os.path.join(folder, f), encoding='utf-8').read())]
+    assert have and max(have)[1] == file, f'{proc}: 바탕은 {file}인데 1차의 마지막 정의는 {max(have)[1] if have else "없음"}'
+
+
 def base(folder=MIG):
+    latest(PROC, BASE, folder)
     s = open(os.path.join(folder, BASE), encoding='utf-8').read()
     m = re.search(r'CREATE PROCEDURE ' + PROC + r'\(.*?\nEND(?: one)?\$\$\n', s, re.S); assert m, PROC + '을 V26에서 찾지 못함'; return m[0]
 
