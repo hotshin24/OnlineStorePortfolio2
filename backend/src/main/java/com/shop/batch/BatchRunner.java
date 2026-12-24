@@ -6,12 +6,16 @@ import com.shop.common.actor.ActorContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.InetAddress;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -46,6 +50,12 @@ public class BatchRunner {
     static final String DISABLED_SUMMARY = "작업 사용 중지 (USE_YN = N)";
     static final String SAME_DAY_SUMMARY = "같은 기준 일자 실행이 이미 있음 (BT-14 A)";
     static final String RERUN_DONE_SUMMARY = "이미 재실행된 실행 (구현 IM-434 A)";
+    /** 검증이 남은 규칙을 시작하지 않고 멈춘 까닭 (STB-56) */
+    static final String CHECK_CLOSING = "앱을 끄는 중이라 남은 규칙을 돌리지 않음", CHECK_LIMIT = "실행 제한 시간이 지나 남은 규칙을 돌리지 않음",
+            CHECK_ABORTED = "중단으로 적힌 실행이라 남은 규칙을 돌리지 않음",
+            LOCK_LOST = "작업 잠금이 다른 실행으로 넘어가 남은 대상을 처리하지 않음";
+    /** 처리하는 동안 진행 일시를 다시 적는 간격 */
+    static final Duration PROGRESS_EVERY = Duration.ofSeconds(10);
     private static final ThreadLocal<BatchLaunch> LAUNCH = new ThreadLocal<>();
 
     /** 배치 본문 */
@@ -55,17 +65,31 @@ public class BatchRunner {
 
     private final BatchMapper mapper;
     private final TransactionTemplate tx;
+    /** 진행 일시는 부르는 쪽이 트랜잭션 안(읽기 전용)이어도 따로 바로 커밋한다 */
+    private final TransactionTemplate separate;
     private final Clock clock;
     private final BatchPolicy props;
     private final String instance;
+    private volatile boolean closing;
 
     public BatchRunner(BatchMapper mapper, PlatformTransactionManager tm, Clock clock, BatchPolicy props) {
         this.mapper = mapper;
         this.tx = new TransactionTemplate(tm);
+        this.separate = new TransactionTemplate(tm);
+        this.separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
         this.props = props;
         this.instance = props.instanceName() != null && !props.instanceName().isBlank() ? props.instanceName() : host();
     }
+
+    @EventListener
+    public void closing(ContextClosedEvent e) { closing = true; }
+
+    /**
+     * 매일 검증과 재고 대사 (STB-56). 규칙 하나를 시작하기 전에 앱을 끄는 중인지, 제한 시간이 지났는지, 감시가 이 실행을 중단으로 적었는지 보고 스스로 멈춘다.
+     * 멈추면 실행은 실패로 끝나고 그때까지의 결과는 남는다. 업무 작업은 {@link #run}을 쓰고 끝까지 돈다
+     */
+    public BatchRunRow runCheck(String jobCd, Body body) { return run(jobCd, body, true); }
 
     /** 이 스레드에서 부르는 run()을 launch 계기로 실행한다 (수동 실행·재실행, 구현 IM-430 A) */
     public static <T> T withLaunch(BatchLaunch launch, Supplier<T> work) {
@@ -79,7 +103,9 @@ public class BatchRunner {
     }
 
     /** 실행한 실행 행을 돌려준다. 다른 실행이 잠금을 쥐고 있어 시작하지 않았거나, 멈춘 작업의 오늘 건너뜀 행이 이미 있으면 null */
-    public BatchRunRow run(String jobCd, Body body) {
+    public BatchRunRow run(String jobCd, Body body) { return run(jobCd, body, false); }
+
+    private BatchRunRow run(String jobCd, Body body, boolean check) {
         return ActorContext.callAs(Actor.batch(jobCd), () -> {
             BatchJobRow job = mapper.findJob(jobCd);
             if (job == null) throw new IllegalStateException("배치 작업 행이 없습니다: " + jobCd);
@@ -145,29 +171,36 @@ public class BatchRunner {
                 log.debug("배치 {}: 다른 실행이 잠금을 쥐고 있어 건너뜀", jobCd);
                 return null;
             }
-            BatchContext ctx = new BatchContext(run);
+            BatchContext ctx = new BatchContext(run, job.executionLimitMinuteCnt, check ? checkUntil(job, start) : null);
             RuntimeException error = null;
+            String stopped = null;
             MDC.put("batchRun", run.logTraceKeyVal);
             try {
                 body.run(ctx);
+            } catch (StoppedException e) {
+                stopped = e.getMessage();
+                log.warn("배치 {} 실행 {} 멈춤: {}", jobCd, run.batchRunId, stopped);
             } catch (RuntimeException e) {
                 error = e;
                 log.error("배치 {} 실행 {} 오류", jobCd, run.batchRunId, DbErrors.forLog(e));
             } finally {
                 MDC.remove("batchRun");
             }
-            finish(job, run, ctx, error);
+            finish(job, run, ctx, error, stopped);
             return run;
         });
     }
 
-    private void finish(BatchJobRow job, BatchRunRow run, BatchContext ctx, RuntimeException error) {
+    private void finish(BatchJobRow job, BatchRunRow run, BatchContext ctx, RuntimeException error, String stopped) {
         LocalDateTime end = now();
         run.endedAt = end;
         run.lastProgressAt = end;
         if (error != null) {
             run.batchRunStatusCd = "FAILED";
             run.errorSummaryCn = mask(error.getClass().getSimpleName() + ": " + error.getMessage());
+        } else if (stopped != null) {
+            run.batchRunStatusCd = "FAILED";
+            run.errorSummaryCn = stopped;
         } else if (run.failureCnt == 0) {
             run.batchRunStatusCd = "SUCCEEDED";
         } else {
@@ -177,9 +210,23 @@ public class BatchRunner {
         run.failedItemJson = ctx.failedItemJson();
         run.resultSummaryJson = ctx.summary.isEmpty() ? null : json(ctx.summary);
         tx.executeWithoutResult(s -> {
-            mapper.finishRun(run);
+            mapper.lockJobRow(job.batchJobId);   // 넘겨받기와 같은 순서: 작업 행 → 실행 행
+            if (mapper.finishRun(run) == 0) {   // 도는 동안 감시가 중단으로 적었다. DB의 행은 그대로 두고, 돌려주는 값도 성공으로 보이지 않게 맞춘다
+                log.warn("배치 {} 실행 {}: 끝났지만 이미 중단으로 적힌 실행", job.jobCd, run.batchRunId);
+                run.batchRunStatusCd = "ABORTED";
+                run.errorSummaryCn = ABORT_SUMMARY;
+            }
             mapper.releaseLock(job.batchJobId, run.batchRunId, end, ActorContext.current().id());
         });
+    }
+
+    private LocalDateTime checkUntil(BatchJobRow job, LocalDateTime start) {
+        Duration byJob = Duration.ofMinutes(Math.max(1, job.executionLimitMinuteCnt - 10)), limit = props.checkRunLimit();
+        return start.plus(byJob.compareTo(limit) < 0 ? byJob : limit);
+    }
+
+    private static final class StoppedException extends RuntimeException {
+        StoppedException(String why) { super(why, null, false, false); }
     }
 
     LocalDateTime now() {
@@ -229,9 +276,15 @@ public class BatchRunner {
         private final BatchRunRow run;
         private final List<Map<String, Object>> failed = new ArrayList<>();
         final Map<String, Object> summary = new LinkedHashMap<>();
+        /** 검증이 새 규칙을 시작할 수 있는 때까지. null이면 업무 작업 */
+        private final LocalDateTime checkUntil;
+        private final int lockMinutes;
+        private boolean aborted;
 
-        BatchContext(BatchRunRow run) {
+        BatchContext(BatchRunRow run, int lockMinutes, LocalDateTime checkUntil) {
             this.run = run;
+            this.lockMinutes = lockMinutes;
+            this.checkUntil = checkUntil;
         }
 
         public long runId() {
@@ -257,10 +310,11 @@ public class BatchRunner {
             ((List<Object>) summary.computeIfAbsent(list, k -> new ArrayList<>())).add(item);
         }
 
-        /** 대상 묶음 하나를 처리하고 진행 일시를 남긴다. 대상 하나의 예외는 그 대상의 실패로 센다 */
+        /** 대상 묶음 하나를 처리하고 진행 일시를 남긴다. 오래 걸리면 처리하는 동안에도 남긴다(없으면 감시가 멀쩡한 실행을 중단으로 적는다). 대상 하나의 예외는 그 대상의 실패로 센다 */
         public <T> void each(List<T> items, Function<T, String> key, Function<T, Outcome> work) {
             run.targetCnt += items.size();
             for (T it : items) {
+                stopIfNeeded();
                 Outcome o;
                 try {
                     o = work.apply(it);
@@ -279,9 +333,34 @@ public class BatchRunner {
                         failed.add(f);
                     }
                 }
+                if (checkUntil != null || !run.lastProgressAt.plus(PROGRESS_EVERY).isAfter(now())) progress();
             }
-            run.lastProgressAt = now();
-            tx.executeWithoutResult(s -> mapper.updateProgress(run));
+            progress();
+        }
+
+        /**
+         * 진행 일시와 건수를 적고 작업 행의 잠금 만료를 늘린다 (BT-8 A). 검증은 그때까지의 결과도 함께 적는다.
+         * 잠금은 이 실행이 쥔 것만 늘린다. 이미 넘어갔으면 다음 대상을 시작하지 않는다. 두 행을 따로 커밋해 한 번에 하나만 잠근다
+         */
+        void progress() {
+            LocalDateTime at = now();
+            Integer mine = separate.execute(s -> mapper.extendLock(run.batchJobId, run.batchRunId, at.plusMinutes(lockMinutes), at, ActorContext.current().id()));
+            run.lastProgressAt = at;
+            if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
+            Integer n = separate.execute(s -> mapper.updateProgress(run));
+            aborted = n == null || n == 0 || mine == null || mine == 0;   // 감시가 중단으로 적었거나 다른 실행이 잠금을 넘겨받았다
+        }
+
+        private void stopIfNeeded() {
+            String why = stopReason();
+            if (why != null) throw new StoppedException(why);
+        }
+
+        /** 여기서 멈춰야 하는 까닭. 없으면 null. 잠금을 잃은 것은 모든 작업이, 나머지는 검증만 본다 */
+        String stopReason() {
+            if (aborted) return checkUntil == null ? LOCK_LOST : CHECK_ABORTED;
+            if (checkUntil == null) return null;
+            return closing ? CHECK_CLOSING : now().isAfter(checkUntil) ? CHECK_LIMIT : null;
         }
 
         List<String> firstErrors() {
