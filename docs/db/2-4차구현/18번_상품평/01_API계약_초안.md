@@ -51,16 +51,22 @@
 | 메서드와 경로 | 동작 | 하는 일 |
 |---|---|---|
 | GET `/api/admin/reviews` | READ | 목록: 상태, 숨김 사유, 별점, 품번, 신고 있음, 이의 대기, 임시조치 끝나는 날, 답글 없음, 기간, 쪽 번호 |
-| GET `/api/admin/reviews/{id}` | READ | 상세: 리뷰, 사본, 사진, 노출 제한 회차, 신고, 상태 이력 |
+| GET `/api/admin/reviews/counts` | READ | 처리할 건수: 신고 대기, 이의 대기, 3일 안에 끝나는 임시조치, 답글 없음 |
+| GET `/api/admin/reviews/{id}` | READ | 상세: 리뷰, 사본, 사진(검사 상태), 노출 제한 회차, 신고, 상태 이력, `actions` |
 | GET `/api/admin/reviews/{id}/media/{mediaId}` | READ | 숨긴 사진 포함 |
 | POST `/{id}/hide` | WRITE | `reason, detail, rowVersion`. 이유가 임시조치면 `periodDays` 1~30 |
 | POST `/{id}/republish` | WRITE | 다시 보이기. 반품 완료·제재는 409 |
 | POST `/{id}/delete` | APPROVE | 관리자 삭제. 되돌릴 수 없음 |
 | POST `/{id}/media/{mediaId}/hide`, `/show` | WRITE | 사진 하나만 |
-| POST `/{id}/reports/accept`, `/dismiss` | WRITE | 처리 전 신고를 한꺼번에 인정 / 기각(`comment` 필수) |
+| POST `/{id}/reports/accept`, `/dismiss` | WRITE | 처리 전 신고를 한꺼번에 인정 / 기각(`comment` 필수). `seenReportIds` 필수 |
 | POST `/{id}/objection/accept`, `/reject` | APPROVE | 이의 판단. 숨긴 관리자는 409 `REVIEW_OBJECTION_SAME_ADMIN` |
 | PUT / DELETE `/{id}/reply` | WRITE | 판매자 답글 쓰기·고치기 / 지우기 |
 | POST / DELETE `/{id}/best` | APPROVE | 베스트 선정 / 취소. 게시 상태만 |
+
+- `actions`: 이 관리자가 지금 할 수 있는 처리와 못 하는 까닭. 예: `[{action:"OBJECTION_ACCEPT", allowed:false, reason:"SAME_ADMIN"}]`. 화면의 단추를 정하는 용도이고, 저장할 때 서버가 다시 검사한다.
+- 신고를 처리하는 사이 새 신고가 들어왔으면(`seenReportIds`와 지금 대기 신고가 다르면) 아무것도 바꾸지 않고 409 `REVIEW_REPORTS_CHANGED`. 보지 않은 신고를 함께 기각하지 않기 위해서다.
+- 적립이 생기면 상세에 `effects`(거둘 금액)를 더한다. 지금은 없다.
+- 화면에서 노출 제한 회차를 보고 하는 처리(이의)는 `moderationRowVersion`도 받는다.
 
 바꾸는 처리는 모두 화면에서 본 `rowVersion`을 받고 관리자 작업 로그를 남긴다. 상세에는 작성자의 별명이나 가린 이름만 보인다. 회원 번호로 회원 화면에 가는 것은 회원 조회 권한이 있을 때만이다.
 
@@ -77,6 +83,7 @@
 | `REVIEW_PHOTO_INVALID` | 400 | 형식, 크기, 장수. 몇 번째 사진인지 알려 줌 |
 | `REVIEW_STATE_CONFLICT` | 409 | 지금 상태에서 할 수 없는 처리 |
 | `REVIEW_ALREADY_REPORTED` | 409 | 같은 내용을 이미 신고함 |
+| `REVIEW_REPORTS_CHANGED` | 409 | 처리하는 사이 새 신고가 들어옴 |
 | `REVIEW_SELF_REACTION` | 409 | 자기 리뷰에 도움돼요·신고 |
 | `REVIEW_OBJECTION_NOT_ALLOWED` | 409 | 이의를 낼 수 없는 사유거나 이미 냄 |
 | `REVIEW_OBJECTION_SAME_ADMIN` | 409 | 숨긴 관리자가 판단하려 함 |
