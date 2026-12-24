@@ -1,6 +1,6 @@
 """PDF 관리대장을 만든다 (2026-12-24 사용자 지시 "docs/pdf 하위의 모든 PDF를 전수 조사하고 업데이트 대상으로 관리하라").
 
-python3 tools/pdfgen/ledger/ledger.py [--disk <공용 폴더>]   → docs/문서관리/PDF_관리대장.tsv, 요약은 화면
+python3 tools/pdfgen/ledger/ledger.py --disk <공용 폴더>   → docs/문서관리/PDF_관리대장.tsv, 요약은 화면
 - 저장소에 없는 PDF(법률, 질문 등)는 --disk로 준 폴더에서 센다. 이름만 적고 내용은 적지 않는다.
 - 규칙(RULES)이 원본, 갈래, 담당, 반영할 것을 정한다. 맞는 규칙이 없는 PDF가 있으면 멈춘다.
 - 업데이트를 마치면 docs/문서관리/PDF_완료기록.tsv에 한 줄을 더한다(경로, 기준 커밋, 확인한 세션, 확인한 것, 단계 1~4).
@@ -88,7 +88,9 @@ def level(d):
 
 
 def main():
-    disk = sys.argv[sys.argv.index('--disk') + 1] if '--disk' in sys.argv else ROOT
+    if '--disk' not in sys.argv:   # 빼면 저장소에 없는 PDF 200여 개가 대장에서 사라진다
+        sys.exit('쓰는 법: python3 tools/pdfgen/ledger/ledger.py --disk <공용 폴더>')
+    disk = sys.argv[sys.argv.index('--disk') + 1]
     tracked = {nf(x) for x in git('ls-files', 'docs/pdf').split('\n') if x.lower().endswith('.pdf')}
     local = set()
     for r, _, fs in os.walk(os.path.join(disk, 'docs/pdf')):
