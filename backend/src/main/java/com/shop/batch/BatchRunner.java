@@ -367,10 +367,11 @@ public class BatchRunner {
         void progress() {
             LocalDateTime at = now();
             Integer mine = separate.execute(s -> mapper.extendLock(run.batchJobId, run.batchRunId, at.plusMinutes(lockMinutes), at, ActorContext.current().id()));
+            aborted = mine == null || mine == 0;   // 아래 적기가 실패해도 잃은 잠금은 잊지 않는다
             run.lastProgressAt = at;
             if (checkUntil != null && !summary.isEmpty()) run.resultSummaryJson = json(summary);
             Integer n = separate.execute(s -> mapper.updateProgress(run));
-            aborted = n == null || n == 0 || mine == null || mine == 0;   // 감시가 중단으로 적었거나 다른 실행이 잠금을 넘겨받았다
+            aborted = aborted || n == null || n == 0;   // 감시가 중단으로 적었거나 다른 실행이 잠금을 넘겨받았다
             confirmedAt = at;
         }
 
