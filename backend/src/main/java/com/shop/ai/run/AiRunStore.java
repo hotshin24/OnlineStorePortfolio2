@@ -111,6 +111,9 @@ class AiRunStore {
             }
 
             @Override
+            public boolean stillRunning() { return mapper.countRunning(runId) == 1; }
+
+            @Override
             public void modelNotCalled(int seq) { save(() -> mapper.deleteUncalled(runId, seq)); }
 
             @Override
@@ -129,7 +132,11 @@ class AiRunStore {
                 usage(c, e.charge().usage());
                 c.usageVerifiedYn = e.charge().confirmed() ? "Y" : "N";
                 c.costAmt = e.charge().cost();
-                save(() -> mapper.endModelCall(c));
+                save(() -> {
+                    // 이미 닫힌 실행에 늦게 온 답. 행에는 미리 적은 상한이 남고 실제 비용은 여기에만 남는다 (D23)
+                    if (mapper.endModelCall(c) == 0) log.warn("닫힌 AI 호출에 늦게 온 결과: 실행 {} 순번 {} 비용 {} 확인 {}", runId, e.seq(), c.costAmt, c.usageVerifiedYn);
+                    return null;
+                });
             }
 
             @Override

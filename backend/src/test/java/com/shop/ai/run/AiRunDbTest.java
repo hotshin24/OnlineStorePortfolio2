@@ -515,6 +515,26 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("D21: 점검에서 예상 밖 오류가 나도 부모를 바로 닫는다. D16: 닫힌 실행은 도는 것으로 보지 않는다. D23: 늦게 온 비용은 로그에 남는다")
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void reviewBroken(org.springframework.boot.test.system.CapturedOutput out) throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"답\"}");
+        AiRunService.Accepted a = ask(root, "key-d21", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") == 1);
+        long id = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, no(a));
+        assertThat(mapper.countRunning(id)).isEqualTo(1);
+        var checks = org.mockito.Mockito.mock(com.shop.ai.agent.AdReviewChecks.class);
+        org.mockito.Mockito.when(checks.run(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString())).thenThrow(new IllegalStateException("비밀 상품"));
+        as(root, () -> { new AiReview(engine.store(), engine.loop(), engine.executor(), checks).run(id, engine.definitions().get(REVIEW), (AiSubject.Admin) root, COAT, () -> false); return null; });
+        assertThat(jdbc.queryForMap("SELECT AI_RUN_STATUS_CD, FAILURE_REASON_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", id).values()).containsExactly("FAILED", "INTERNAL");
+        assertThat(mapper.countRunning(id)).isZero();
+        go.countDown();
+        waitUntil(() -> out.getAll().contains("닫힌 AI 호출에 늦게 온 결과: 실행 " + id));
+        assertThat(out.getAll()).doesNotContain("비밀 상품");
+        assertThat(jdbc.queryForObject("SELECT USAGE_VERIFIED_YN FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID=?", String.class, id)).isEqualTo("N");
+    }
+
+    @Test
     @DisplayName("#16: 도는 중에 서버가 멈춘 것으로 닫혀도 찾은 목록은 보인다. 취소하면 자식도 함께 끝난다")
     void reviewStopped() {
         withClaims(() -> {
@@ -534,6 +554,11 @@ class AiRunDbTest {
 
             AiRunService.Accepted b = review(root, "key-rv-4", COAT);
             waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") >= 1);
+            long child = jdbc.queryForObject("SELECT MIN(c.AI_RUN_ID) FROM SYS_AI_RUN c JOIN SYS_AI_RUN p ON p.AI_RUN_ID=c.PARENT_AI_RUN_ID WHERE p.RUN_NO=?", Long.class, no(b));
+            assertThat(mapper.countRunning(child)).isEqualTo(1);
+            jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=? WHERE RUN_NO=?", NOW, no(b));
+            assertThat(mapper.countRunning(child)).as("부모만 취소되어도 자식은 모델을 부르지 않는다 (D16)").isZero();
+            jdbc.update("UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT=NULL WHERE RUN_NO=?", no(b));
             as(root, () -> { runs.cancel(root, no(b)); return null; });
             go.countDown();
             assertThat(done(root, no(b))).containsEntry("status", "CANCELED").doesNotContainKey("answer");

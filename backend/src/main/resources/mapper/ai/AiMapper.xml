@@ -177,6 +177,12 @@
            AND (p.AI_RUN_ID IS NULL OR p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL)
     </update>
 
+    <select id="countRunning" resultType="int">
+        SELECT COUNT(*) FROM SYS_AI_RUN r LEFT JOIN SYS_AI_RUN p ON p.AI_RUN_ID = r.PARENT_AI_RUN_ID
+         WHERE r.AI_RUN_ID = #{runId} AND r.AI_RUN_STATUS_CD = 'RUNNING' AND r.CANCEL_REQUESTED_AT IS NULL
+           AND (p.AI_RUN_ID IS NULL OR p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL)
+    </select>
+
     <update id="requestCancel">
         UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT = #{cancelRequestedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND CANCEL_REQUESTED_AT IS NULL

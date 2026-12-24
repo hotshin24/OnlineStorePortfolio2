@@ -36,13 +36,16 @@ public class AiCallPermits {
 
     /**
      * 모델 호출. 트랜잭션이 열려 있으면 답을 기다리는 동안 DB 연결을 쥐게 되므로 오류로 막는다.
-     * 허가는 실행에 남은 시간까지만 기다린다. 못 얻으면 MODEL_BUSY이고 모델은 부르지 않는다
+     * 허가는 실행에 남은 시간까지만 기다린다. 못 얻으면 MODEL_BUSY이고 모델은 부르지 않는다.
+     * @param still 허가를 얻은 뒤, 부르기 바로 앞에서 하는 짧은 조회. false면 부르지 않고 null을 돌려준다 (P0 D16: 기다리는 동안 끝난 실행).
+     *              허가 두 개를 함께 쥐는 곳은 여기뿐이고 순서는 늘 모델 → DB다. DB 허가를 쥔 채 모델을 기다리는 곳이 없어 서로 막지 않는다
      */
-    public <T> T model(Duration left, ModelCall<T> call) throws Exception {
+    public <T> T model(Duration left, Callable<Boolean> still, ModelCall<T> call) throws Exception {
         requireFree();
         long end = System.nanoTime() + left.toNanos();
         if (!model.tryAcquire(left.toNanos(), TimeUnit.NANOSECONDS)) throw new AiRejectedException(AiRejectedException.Reason.MODEL_BUSY);
         return hold(model, () -> {
+            if (!acquired(limits.savePermitWait(), true, still)) return null;
             Duration rest = Duration.ofNanos(end - System.nanoTime());
             if (rest.isNegative() || rest.isZero()) throw new AiRejectedException(AiRejectedException.Reason.MODEL_BUSY);
             return call.run(rest);
@@ -60,6 +63,10 @@ public class AiCallPermits {
 
     private <T> T db(Duration wait, boolean readOnly, Callable<T> query) throws Exception {
         requireFree();
+        return acquired(wait, readOnly, query);
+    }
+
+    private <T> T acquired(Duration wait, boolean readOnly, Callable<T> query) throws Exception {
         if (!toolDb.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS))
             throw new AiRejectedException(AiRejectedException.Reason.TOOL_BUSY);
         TransactionTemplate t = new TransactionTemplate(tx);
@@ -87,11 +94,12 @@ public class AiCallPermits {
     }
 
     private static <T> T hold(Semaphore s, Callable<T> body) throws Exception {
+        Boolean before = HOLDING.get();
         HOLDING.set(true);
         try {
             return body.call();
         } finally {
-            HOLDING.remove();
+            if (before == null) HOLDING.remove();
             s.release();
         }
     }

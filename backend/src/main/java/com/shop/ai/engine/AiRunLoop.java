@@ -77,6 +77,9 @@ public class AiRunLoop {
          */
         default void modelStarted(ModelStart start) {}
 
+        /** 모델 허가를 얻은 뒤, 부르기 바로 앞. 짧은 조회 트랜잭션 안에서 불린다. 실행이나 부모가 이미 닫혔거나 취소되었으면 false (P0 D16) */
+        default boolean stillRunning() { return true; }
+
         /** 시작을 적었지만 남은 시간 안에 모델 허가를 못 얻어 부르지 않았다 */
         default void modelNotCalled(int seq) {}
 
@@ -129,11 +132,16 @@ public class AiRunLoop {
                     long asked = System.nanoTime();
                     long[] waited = {-1};   // 허가를 받아 부르기 시작했으면 기다린 시간
                     try {
-                        reply = permits.model(left, rest -> {
+                        reply = permits.model(left, () -> !canceled.getAsBoolean() && recorder.stillRunning(), rest -> {
                             waited[0] = System.nanoTime() - asked;
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
+                        if (reply == null) throw new StoppedException();
+                    } catch (StoppedException e) {   // 허가를 기다리는 동안 끝난 실행. 모델은 부르지 않았다
+                        hold.cancel();
+                        recorder.modelNotCalled(modelSeq);
+                        throw e;
                     } catch (InterruptedException e) {
                         if (waited[0] < 0) {
                             hold.cancel();

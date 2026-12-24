@@ -83,6 +83,9 @@ public interface AiMapper {
 
     int endModelCall(ModelCall c);
 
+    /** 실행 중이고 취소되지 않았으면 1. 자식이면 부모도 본다 */
+    int countRunning(@Param("runId") long runId);
+
     int deleteUncalled(@Param("runId") long runId, @Param("callSn") int callSn);
 
     void insertToolCall(ToolCall c);
