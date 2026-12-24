@@ -85,7 +85,7 @@ class AdminActionLogTest {
     }
 
     @Test
-    @DisplayName("작업 로그를 쓰지 못하면 오류로 알리지만, 이미 끝난 작업은 한 번만 했고 되돌리지 않는다")
+    @DisplayName("작업 로그를 쓰지 못하면 오류로 알리고, 이미 끝난 작업을 다시 부르지 않는다 (지금 동작, 로그는 빠진다)")
     void logFailureAfterWork() {
         doThrow(new IllegalStateException("로그 저장 실패")).when(writer)
                 .write(anyLong(), anyString(), anyString(), anyString(), anyString(), any(LocalDateTime.class), anyString(), anyLong());
