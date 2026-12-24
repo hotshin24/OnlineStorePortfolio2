@@ -178,15 +178,23 @@ def model_down(w, n=120):
 def lock_ms(): return int(sql("SHOW GLOBAL STATUS LIKE 'Innodb_row_lock_time'")[0][1])
 
 
+# 장애: (모델을 부른 횟수, 실행의 끝, 돈이 남는가). 계획서 F1의 5초, F2, F3의 끊김
+ERRORS = {'429': (2, 'FAILED', False), '529': (2, 'FAILED', False), '500': (1, 'FAILED', True), 'cut': (2, 'FAILED', True), 'slow5': (1, 'SUCCEEDED', True)}
+
+
+def error_ok(r):
+    n, st, paid = ERRORS[r['fault']]
+    return (r['calls'], r['status'], r['cost'] > 0) == (n, st, paid) and not r['bad'] and (r['fault'] != 'slow5' or 5 <= r['sec'] < 15)
+
+
 def model_errors(w):
-    """F2 429·529는 한 번만 다시 부르고 돈이 없음, 500은 다시 부르지 않고 상한 금액을 남김"""
-    ai = logins(w, BUYERS, BUYERS + 3); rounds = []
-    for code, calls in (('429', 2), ('529', 2), ('500', 1)):
-        ai_on(w, fault={code: 1}); b = checks.base(); assert ask(ai[0])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, 'AI 실행 닫힘')
-        st, why, cost = sql(f"SELECT AI_RUN_STATUS_CD, FAILURE_REASON_CD, ACTUAL_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")[0]
-        rounds.append(dict(fault=code, calls=tool(MODEL, '/_stats')['requests'], want=calls, status=st, reason=why, cost=float(cost), bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1])
-    ok = all(r['calls'] == r['want'] and r['status'] == 'FAILED' and (r['cost'] > 0) == (r['fault'] == '500') and not r['bad'] for r in rounds)
-    return save(w, 'MODEL_ERRORS', rounds, {'calls' + r['fault']: r['calls'] for r in rounds} | {'cost' + r['fault']: r['cost'] for r in rounds}, ok, '가짜 모델', '실행 한 건씩', [])
+    """F2 429·529는 한 번만 다시 부르고 돈이 없음, 500은 다시 부르지 않고 상한 금액을 남김. F3 답 없이 끊기면 한 번 다시 부르고 상한 금액을 남김. F1 5초 늦으면 늦게 성공"""
+    ai = logins(w, BUYERS, BUYERS + len(ERRORS)); rounds = []
+    for i, code in enumerate(ERRORS):
+        ai_on(w, **(dict(ttft_ms=5000, sigma=0) if code == 'slow5' else dict(fault={code: 1}))); b = checks.base(); assert ask(ai[i])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, 'AI 실행 닫힘')
+        st, why, cost, sec = sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), ACTUAL_COST_AMT, TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")[0]
+        rounds.append(dict(fault=code, calls=tool(MODEL, '/_stats')['requests'], want=ERRORS[code], status=st, reason=why, cost=float(cost), sec=round(float(sec), 1), bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
+    return save(w, 'MODEL_ERRORS', rounds, {'calls_' + r['fault']: r['calls'] for r in rounds} | {'cost_' + r['fault']: r['cost'] for r in rounds}, all(map(error_ok, rounds)), '가짜 모델', '실행 한 건씩', [])
 
 
 OPS = '/api/admin/ops/'      # 13번 관제 화면이 부르는 주소와 간격(초). 13번이 24일에 정함
