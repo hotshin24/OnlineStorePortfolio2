@@ -35,10 +35,11 @@ def app_keys(root):
     return out
 
 
-def proc_keys(root):
-    """{(그룹, 키): {'INT'·'TEXT'}} — 손으로 쓴 프로시저 파일의 호출"""
+def proc_keys(root, below=None):
+    """{(그룹, 키): {'INT'·'TEXT'}} — 손으로 쓴 프로시저 파일의 호출. below를 주면 그 번호보다 앞의 파일만"""
     out = {}
     for f in sorted(glob.glob(os.path.join(root, 'db', 'migration', 'V*.sql'))):
+        if below and int(re.match(r'V(\d+)', os.path.basename(f)).group(1)) >= below: continue
         sql = re.sub(r'^\s*--[^\n]*', '', open(f, encoding='utf-8').read(), flags=re.M)
         calls = re.findall(r'CALL\s+SYS_POLICY_(TEXT|INT)\s*\(([^)]*)\)', sql)
         for kind, args in calls:
@@ -57,11 +58,11 @@ def proc_keys(root):
     return out
 
 
-def check(groups, root=ROOT):
+def check(groups, root=ROOT, below=None):
     """groups: codes.collect()의 그룹 목록. (errors, unread, 요약) 을 돌려준다"""
     rows = {(g['gc'], v['cd']): v for g in groups for v in g['vals']}
     seed = {k: v for k, v in rows.items() if k[0] in CODES.POLICY}
-    app, proc, later = app_keys(root), proc_keys(root), PR.later_keys()
+    app, proc, later = app_keys(root), proc_keys(root, below), PR.later_keys()
     err, unread = [], []
     nm = lambda k: '.'.join(k)
     for k in later:
