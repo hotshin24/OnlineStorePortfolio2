@@ -113,7 +113,10 @@ T('SCM_MATERIAL', P, q=['WC-415'], drop=['DEFAULT_SUPPLIER_VENDOR_ID'], add=[
   FK('SUBSTITUTE_MATERIAL_ID', '대체 부자재 식별 번호', 'SCM_MATERIAL', '단종된 지퍼 대신 쓸 것. 리오더 때 자재 명세를 고칠 근거')],
   chk=["`(USE_YN = 'N') = (MATERIAL_STOP_REASON_CD IS NOT NULL)`", '`SUBSTITUTE_MATERIAL_ID`가 자기 자신이 아닌지는 앱 검사 (자동 증가 칸이라 CHECK 불가)'],
   prob=['전체 19개로 기준 미달', '기본 공급처가 부자재 행과 단가 행 두 곳에 있어 서로 다를 수 있다. 단가 행 하나만 남긴다'])
-T('SCM_STYLE_BOM', P, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
+T('SCM_STYLE_BOM', P, q=['WC-430'], add=[
+  CD('FABRIC_PART_CD', '원단 부위 코드', '겉감·안감·충전재·배색/부속. 3차 초안 기준 스타일 원단과 같은 공통코드 그룹 `FABRIC_PART`. 고객에게 보이는 소재와 실제 쓰는 원단을 매일 대조', 'Y', c='CK (값 목록), CK (자재 구분과 짝)')],
+  chk=["`(MATERIAL_TYPE_CD = 'FABRIC') = (FABRIC_PART_CD IS NOT NULL)`", '매일 검증: 자재 명세의 (스타일, 부위, 원단)이 3차 스타일 원단에 있는지. 3차 행의 컬러가 비어 있으면 모든 컬러로 본다'],
+  prob=['사용 부위가 자유 글("겉감", "앞판 겉감")이라, 상품 고시에 적은 소재와 공장에 준 원단이 같은지 자동으로 대조할 수 없다'])
 T('SCM_MATERIAL_PRICE', P, prob=['더할 이유가 있는 칸을 찾지 못했다'], note='유지')
 T('SCM_MATERIAL_LEDGER', P, idx=['UK (`ORIGINAL_MATERIAL_LEDGER_ID`) (한 행은 한 번만 정정. 지금은 키 형식에만 기대고 있다)'],
   chk=['입고·지급·반납 키의 순번은 화면이 보낸 요청 키로 바꾼다. 서버가 새 순번을 매기면 다시 보낸 요청이 다른 키가 되어 두 번 들어간다'],
@@ -150,7 +153,8 @@ MOVED = ['PROVIDED_MATERIAL_JSON', 'INSPECTION_METHOD_DESC', 'PAYMENT_METHOD_DES
 T('SCM_PURCHASE_ORDER', P, q=['WC-406', 'WC-429'], drop=MOVED, add=[],
   chk=['발주 확정은 발주 행을 잠근 뒤, 하도급 적용이면 서면 조건이 채워진 발주서 버전이 있는지 확인한다 (앱 검사 + 매일 검증)'],
   prob=['전체 45개로 상한을 넘는다', '입고가 없으면 취소할 수 있는데, 선급금을 보냈는지와 배가 떠나 대금이 확정됐는지는 보지 않는다 (WC-429)', '서면 조건 8칸은 변경 발주서를 새로 줄 때마다 바뀔 수 있는데 발주에는 마지막 값만 남는다. 예전 발주서에 어떤 감액 조건이 있었는지는 파일을 열어야 안다'])
-T('SCM_PURCHASE_ORDER_LINE', P, q=['WC-416'], add=[
+T('SCM_PURCHASE_ORDER_LINE', P, q=['WC-416', 'WC-430'], add=[
+  ('FABRIC_COMPOSITION_VER', '발주 때 원단 혼용률 버전', 'INT', 'Y', '', 'CK (>= 1), CK (원단 줄이면 필수)', '3차 초안 기준 원단 혼용률 버전의 사본. 혼용률이 바뀌기 전에 산 원단을 가려냄'),
   ('ORDER_UNIT_CONVERSION_QTY', '발주 단위 1개의 재고 단위 수량', 'DECIMAL(12,4)', 'N', '1', 'CK (> 0)', '박스 3묶음 발주 = 300개 입고. 지금은 발주 수량과 입고 예정 수량이 같아야 해서 묶음으로 살 수 없다'),
   CD('ORDER_UNIT_CD', '발주 단위 코드', '단가가 붙는 단위. 재고 단위와 다를 수 있음')],
   chk=['`발주 수량 × 환산 수량 = 입고 예정 수량 합계 + 취소 수량 × 환산 수량`으로 규칙(WC-224 A)을 바꾼다 (앱 검사 + 매일 검증)'],
