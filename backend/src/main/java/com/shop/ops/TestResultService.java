@@ -34,10 +34,11 @@ public class TestResultService {
     private static final int MAX_TEXT = 200, MAX_VALUES = 30;
 
     /**
+     * @param result PASS, FAIL, UNDECIDED(재었지만 가릴 수 없음). 셋째를 버리면 앞의 통과가 지금 것으로 보인다
      * @param accelerated 시간을 앞당기는 등 실제와 다르게 빨리 돌린 시험인가. 줄에 이 칸이 없으면 그 줄을 쓰지 않는다 (실제 시험의 통과로 읽히지 않게)
      * @param failedCnt 같은 시험의 실패한 줄 수. 마지막이 통과여도 앞의 실패를 숨기지 않는다
      */
-    public record Result(String block, boolean passed, boolean accelerated, String commit, String at, String env, String model, int runs, Map<String, Object> values, int recordedCnt, int failedCnt) {}
+    public record Result(String block, String result, boolean passed, boolean accelerated, String commit, String at, String env, String model, int runs, Map<String, Object> values, int recordedCnt, int failedCnt) {}
 
     public record Results(boolean enabled, List<Result> items, int unreadableLineCnt) {}
 
@@ -69,7 +70,7 @@ public class TestResultService {
         }
         return new Results(true, byBlock.values().stream().map(l -> {
             Result r = l.getLast();
-            return new Result(r.block(), r.passed(), r.accelerated(), r.commit(), r.at(), r.env(), r.model(), r.runs(), r.values(), l.size(), (int) l.stream().filter(x -> !x.passed()).count());
+            return new Result(r.block(), r.result(), r.passed(), r.accelerated(), r.commit(), r.at(), r.env(), r.model(), r.runs(), r.values(), l.size(), (int) l.stream().filter(x -> "FAIL".equals(x.result())).count());
         }).toList(), bad);
     }
 
@@ -88,7 +89,7 @@ public class TestResultService {
         try {
             JsonNode n = JSON.readTree(line);
             String result = text(n, "result"), block = text(n, "block"), commit = text(n, "commit"), at = text(n, "at"), env = text(n, "env"), model = text(n, "model");
-            if (block == null || !block.matches("[A-Z][A-Z0-9_]{1,49}") || !List.of("PASS", "FAIL").contains(String.valueOf(result)) || commit == null || !commit.matches("[0-9a-f]{8,40}")
+            if (block == null || !block.matches("[A-Z][A-Z0-9_]{1,49}") || !List.of("PASS", "FAIL", "UNDECIDED").contains(String.valueOf(result)) || commit == null || !commit.matches("[0-9a-f]{8,40}")
                     || at == null || env == null || model == null || !n.path("runs").isInt() || n.path("runs").asInt() < 1 || !n.path("values").isObject() || !n.path("accelerated").isBoolean()) return null;
             Map<String, Object> values = new LinkedHashMap<>();
             for (Map.Entry<String, JsonNode> e : n.path("values").properties()) {   // 글은 받지 않는다. 주문번호나 오류 글이 섞여 들어올 길을 막는다
@@ -97,7 +98,7 @@ public class TestResultService {
                 else if (e.getValue().isBoolean()) values.put(e.getKey(), e.getValue().asBoolean());
                 else return null;
             }
-            return new Result(block, "PASS".equals(result), n.path("accelerated").asBoolean(), commit, at, env, model, n.path("runs").asInt(), values, 1, 0);
+            return new Result(block, result, "PASS".equals(result), n.path("accelerated").asBoolean(), commit, at, env, model, n.path("runs").asInt(), values, 1, 0);
         } catch (JacksonException e) {
             return null;
         }

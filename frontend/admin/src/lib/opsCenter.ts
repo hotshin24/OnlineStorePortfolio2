@@ -47,8 +47,8 @@ export type OpsSystem = {
 };
 
 export type CheckStatus = "DEFECT" | "UNVERIFIED" | "KNOWN_EXCEPTION" | "NORMAL";
-export type Rule = { domain: string; jobCd: string | null; ruleCd: string; status: CheckStatus; why: string | null; violations: number | null; meaning: string | null; screen: string | null; todo: string | null; knownReason: string | null; knownEvidence: string | null; checkedAt: string | null; extent: { baseAt: string | null; slices: number | null; failedSlices: string | null; rowsSeen: number | null; rowsTotal: number | null; notCompared: number | null; violationsAtLeast: boolean } | null };
-export type Domain = { domain: string; status: CheckStatus; why: string | null; defectCnt: number; unverifiedCnt: number; notRunCnt: number; failedCnt: number; outdatedCnt: number; notBuiltCnt: number; knownExceptionCnt: number; normalCnt: number; openExceptionCnt?: number; reconUnverifiedCnt?: number; rules: Rule[] };
+export type Rule = { domain: string; jobCd: string | null; ruleCd: string; status: CheckStatus; why: string | null; violations: number | null; meaning: string | null; screen: string | null; todo: string | null; knownReason: string | null; knownEvidence: string | null; checkedAt: string | null; previous: boolean; extent: { baseAt: string | null; slices: number | null; failedSlices: string | null; rowsSeen: number | null; rowsTotal: number | null; notCompared: number | null; violationsAtLeast: boolean } | null };
+export type Domain = { domain: string; status: CheckStatus; why: string | null; defectCnt: number; unverifiedCnt: number; notRunCnt: number; failedCnt: number; outdatedCnt: number; notBuiltCnt: number; knownExceptionCnt: number; normalCnt: number; openExceptionCnt?: number; reconUnverifiedCnt?: number; jobFailed?: boolean; rules: Rule[] };
 export type OpsIntegrity = {
   domains: Domain[];
   jobs: { jobCd: string; jobNm: string; schedule: string; stopped: boolean; running: boolean; lastRunId: number | null; lastStatus: string | null; lastStartedAt: string | null; lastEndedAt: string | null; lastSuccessAt: string | null; outdated: boolean }[];

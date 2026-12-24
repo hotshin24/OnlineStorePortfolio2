@@ -73,9 +73,10 @@ public class IntegrityService {
     /**
      * @param violations 마지막으로 나온 결과. 마지막 실행이 실패했으면 그 앞 성공의 것이고 why가 함께 있다
      * @param checkedAt  violations가 나온 실행이 끝난 때
+     * @param previous   violations가 마지막 실행이 아니라 그 앞 성공의 것인가
      * @param extent     어디까지 보았는가. 이 칸을 남기지 않는 규칙이면 null
      */
-    public record Rule(String domain, String jobCd, String ruleCd, Status status, Why why, Long violations, String meaning, String screen, String todo, String knownReason, String knownEvidence, LocalDateTime checkedAt, Extent extent) {}
+    public record Rule(String domain, String jobCd, String ruleCd, Status status, Why why, Long violations, String meaning, String screen, String todo, String knownReason, String knownEvidence, LocalDateTime checkedAt, boolean previous, Extent extent) {}
 
     private final OpsMapper mapper;
     private final OpsReader reader;
@@ -119,7 +120,7 @@ public class IntegrityService {
             List<Map<String, Object>> exceptions = mapper.countStockExceptions();
             long open = exceptions.stream().filter(e -> "CHECKING".equals(e.get("statusCd"))).mapToLong(e -> ((Number) e.get("cnt")).longValue()).sum();
             List<Map<String, Object>> recons = recons(mapper.findLastRecons(LocalDate.now(clock).minusDays(RECON_DAYS)), jobs.stream().filter(j -> STOCK_JOB.equals(j.jobCd)).findFirst().orElse(null));
-            m.put("domains", domains(rules(jobs), open, recons.stream().filter(r -> r.get("why") != null).count()));
+            m.put("domains", domains(rules(jobs), open, recons.stream().filter(r -> r.get("why") != null).count(), jobs.stream().noneMatch(j -> STOCK_JOB.equals(j.jobCd) && "SUCCEEDED".equals(j.batchRunStatusCd))));
             m.put("jobs", jobs.stream().map(this::job).toList());
             m.put("stockExceptions", exceptions.stream().peek(e -> e.put("status", exceptionStatus((String) e.get("statusCd")))).toList());
             m.put("planned", planned);
@@ -199,7 +200,7 @@ public class IntegrityService {
             mine.values().forEach(g -> out.add(rule(j, g, found.get(g.ruleCd()))));
         }
         for (Missing x : missing) if (out.stream().noneMatch(r -> r.ruleCd().equals(x.ruleCd())))
-            out.add(new Rule(x.domain(), null, x.ruleCd(), Status.UNVERIFIED, Why.NOT_BUILT, null, x.meaning(), null, null, null, null, null, null));
+            out.add(new Rule(x.domain(), null, x.ruleCd(), Status.UNVERIFIED, Why.NOT_BUILT, null, x.meaning(), null, null, null, null, null, false, null));
         return out;
     }
 
@@ -219,7 +220,9 @@ public class IntegrityService {
             mine.merge(n.path("rule").asString(), new Found(violations, startedAt, endedAt, last, !passed(n, violations, e), plain ? null : e),
                     (a, b) -> new Found(a.violations() == null || b.violations() == null ? null : a.violations() + b.violations(), startedAt, endedAt, last, a.incomplete() || b.incomplete(), a.extent() == null ? b.extent() : a.extent()));
         }
-        out.putAll(mine);
+        // 끝까지 보지 못했고 위반도 찾지 못한 줄은 새 결과가 아니다. 앞선 성공의 결과를 지우지 않고, 이번에 보지 못한 것만 적는다
+        mine.forEach((rule, f) -> out.merge(rule, f, (old, now) -> now.incomplete() && (now.violations() == null || now.violations() <= 0)
+                ? new Found(old.violations(), old.startedAt(), old.endedAt(), false, true, now.extent()) : now));
     }
 
     /** 끝까지 보았다고 믿을 수 있는가. 모르는 모양은 모두 "아니오"다. 위반 수가 0인지는 여기서 보지 않는다 */
@@ -228,7 +231,8 @@ public class IntegrityService {
         String status = n.path("status").isMissingNode() ? null : n.path("status").asString("");
         if (status != null && !status.equals(violations > 0 ? "VIOLATED" : "PASSED")) return false;
         if (e.failedSlices() != null || !java.util.Objects.equals(e.rowsSeen(), e.rowsTotal())) return false;
-        return e.notCompared() == null || e.notCompared() == 0 || e.rowsSeen() == null || e.notCompared() < e.rowsSeen();   // 하나도 대조하지 못했으면 통과가 아니다
+        // 대조하지 못한 수는 본 행 수와 단위가 다를 수 있어(반품: SKU와 주문 상품) 견주지 않는다. 하나도 견주지 못했는지는 검사가 status로 말한다. 말하지 않았거나 본 행이 없으면 통과가 아니다
+        return e.notCompared() == null || e.notCompared() == 0 || status != null && !Long.valueOf(0).equals(e.rowsSeen());
     }
 
     /** 글이나 목록. 비었으면 null */
@@ -243,9 +247,9 @@ public class IntegrityService {
     private Rule rule(CheckJob j, Guide g, Found f) {
         Why why = null;
         if (j == null || j.batchRunId == null) why = Why.NEVER_RUN;
+        else if (f != null && f.incomplete()) why = Why.INCOMPLETE;
         else if ((f == null || !f.last()) && !"SUCCEEDED".equals(j.batchRunStatusCd)) why = Why.RUN_FAILED;   // 앞선 성공 결과는 지우지 않고 함께 보인다
         else if (f == null || !f.last()) why = Why.RULE_NOT_RUN;
-        else if (f.incomplete()) why = Why.INCOMPLETE;
         else if (outdated(j, f.startedAt())) why = Why.OUTDATED;
         Status s = why == null ? Status.NORMAL : Status.UNVERIFIED;
         Known k = null;
@@ -256,17 +260,18 @@ public class IntegrityService {
             s = k == null ? Status.DEFECT : Status.KNOWN_EXCEPTION;
         }
         return new Rule("SYS_DAILY_CHECK".equals(g.jobCd()) && g.ruleCd().startsWith("AI_") ? AI : DOMAIN.get(g.jobCd()), g.jobCd(), g.ruleCd(), s, why, f == null ? null : f.violations(), g.meaning(), "-".equals(g.screen()) ? null : g.screen(), g.todo(),
-                k == null ? null : k.reason(), k == null ? null : k.evidence(), f == null ? null : f.endedAt(), f == null ? null : f.extent());
+                k == null ? null : k.reason(), k == null ? null : k.evidence(), f == null ? null : f.endedAt(), f != null && !f.last(), f == null ? null : f.extent());
     }
 
     /** 대사 결과를 모르면 모두 미검증으로 본다 */
-    static List<Map<String, Object>> domains(List<Rule> rules, long openExceptions) { return domains(rules, openExceptions, RECONS.size()); }
+    static List<Map<String, Object>> domains(List<Rule> rules, long openExceptions) { return domains(rules, openExceptions, RECONS.size(), true); }
 
     /**
      * @param openExceptions   확인 중인 재고 예외. 재고 대사는 규칙 결과가 아니라 재고 예외로 남으므로 재고 도메인에 함께 센다
      * @param reconUnverified  끝까지 돈 새 결과가 없는 재고 대사의 수
+     * @param stockJobFailed   재고 대사 작업의 마지막 실행이 성공이 아님. 규칙과 대사는 끝났어도 도착 기한이 지난 창고 이동을 찾는 일이 실패했을 수 있다
      */
-    static List<Map<String, Object>> domains(List<Rule> rules, long openExceptions, long reconUnverified) {
+    static List<Map<String, Object>> domains(List<Rule> rules, long openExceptions, long reconUnverified, boolean stockJobFailed) {
         Map<String, List<Rule>> byDomain = new LinkedHashMap<>();
         DOMAIN.values().forEach(d -> byDomain.put(d, new ArrayList<>()));
         byDomain.put(AI, new ArrayList<>());
@@ -278,7 +283,7 @@ public class IntegrityService {
             m.put("domain", d);
             boolean open = "STOCK".equals(d) && openExceptions > 0;
             Status worst = l.stream().map(Rule::status).min(Enum::compareTo).orElse(Status.UNVERIFIED);
-            if ("STOCK".equals(d) && reconUnverified > 0 && worst.compareTo(Status.UNVERIFIED) > 0) worst = Status.UNVERIFIED;
+            if ("STOCK".equals(d) && (reconUnverified > 0 || stockJobFailed) && worst.compareTo(Status.UNVERIFIED) > 0) worst = Status.UNVERIFIED;
             m.put("status", open ? Status.DEFECT : worst);
             m.put("why", l.isEmpty() ? Why.NO_RULE : null);
             for (Status s : Status.values()) m.put(switch (s) {
@@ -296,6 +301,7 @@ public class IntegrityService {
             if ("STOCK".equals(d)) {
                 m.put("openExceptionCnt", openExceptions);
                 m.put("reconUnverifiedCnt", reconUnverified);
+                m.put("jobFailed", stockJobFailed);
             }
             m.put("rules", l);
             out.add(m);

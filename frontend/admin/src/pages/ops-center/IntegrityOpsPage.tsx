@@ -68,6 +68,7 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
                 <span><Status s={x.status} /></span>
                 {x.why === "NO_RULE" ? <span>검증하는 규칙이 아직 없음</span> : <span>{([["위반", x.defectCnt], ["정상 예외", x.knownExceptionCnt], ["실패", x.failedCnt], ["오래된 결과", x.outdatedCnt], ["아직 돌지 않음", x.notRunCnt], ["아직 만들지 않음", x.notBuiltCnt]] as [string, number][]).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n} · `).join("")}통과 {x.normalCnt}</span>}
                 {!!x.reconUnverifiedCnt && <span>끝나지 않은 재고 대사 {x.reconUnverifiedCnt}개</span>}
+                {x.jobFailed && !x.reconUnverifiedCnt && <span>재고 대사 작업의 마지막 실행이 성공이 아님</span>}
                 {!!x.openExceptionCnt && <span>확인 중인 재고 예외 {num(x.openExceptionCnt)}건</span>}
               </button>
             </li>
@@ -161,7 +162,7 @@ function Rules({ rules, now, empty }: { rules: Rule[]; now: string; empty: strin
             <tr key={`${r.jobCd}${r.ruleCd}`}>
               <td className={table.nowrap}><span className={shown(r) === "VIOLATION" ? table.badgeStrong : table.badge}><span aria-hidden="true">{SHOWN_MARK[shown(r)]} </span>{label(SHOWN, shown(r))}</span>{r.why && r.why !== "NOT_BUILT" && <div className={page.muted}>{label(WHY, r.why)}</div>}</td>
               <td>{r.meaning ?? "설명이 없는 규칙"}<div className={page.muted}>{r.ruleCd}</div>{r.extent && <Extent e={r.extent} />}{r.knownReason && <div className={page.muted}>예외로 둔 까닭: {r.knownReason} (근거 {r.knownEvidence})</div>}</td>
-              <td className={table.num}>{num(r.violations)}{r.extent?.violationsAtLeast && "건 이상"}{r.why && r.violations !== null && <div className={page.muted}>{r.why === "INCOMPLETE" ? "본 데까지" : "옛 결과"}</div>}</td>
+              <td className={table.num}>{num(r.violations)}{r.extent?.violationsAtLeast && "건 이상"}{r.why && r.violations !== null && <div className={page.muted}>{r.previous ? "마지막 성공 때" : r.why === "INCOMPLETE" ? "본 데까지" : "옛 결과"}</div>}</td>
               <td className={table.nowrap}>{r.checkedAt ? <>{shortDateTime(r.checkedAt)}<div className={page.muted}>{ago(r.checkedAt, now)}</div></> : "-"}</td>
               <td>{r.status === "DEFECT" ? r.todo ?? "-" : "-"}</td>
               <td className={table.nowrap}>{r.screen && SCREEN[r.screen] ? <Link to={SCREEN[r.screen][1]}>{SCREEN[r.screen][0]} ›</Link> : "-"}</td>
