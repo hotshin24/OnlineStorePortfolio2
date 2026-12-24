@@ -6,3 +6,5 @@ export E2E_DB_CONTAINER=shop-vc E2E_DB_PORT=3337 E2E_BACKEND_PORT=8289 E2E_CUSTO
 export E2E_BACKEND_DIR="$VC/src/backend" E2E_OUTPUT_DIR="$VC/out"
 [ -f "$VC/src/frontend/e2e/scripts/env.sh" ] && . "$VC/src/frontend/e2e/scripts/env.sh" || . "$REPO_MAIN/frontend/e2e/scripts/env.sh"
 export VC VC_CODE REPO_MAIN SHOP_MEDIA_ROOT="$VC/out/media"
+# AI는 가짜 모델이 기본(정하지 않으면 꺼진 채로 뜬다). 유료는 db.sh start paid만 바꾼다. 백엔드는 이 컴퓨터에서만 열리게 한다
+export SHOP_AI_MODEL_MODE=FAKE SHOP_AI_PAID_ENABLED=false SERVER_ADDRESS=127.0.0.1

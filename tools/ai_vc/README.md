@@ -13,13 +13,15 @@
 | `cases.py`, `fill.py`, `fill_lib.py`, `PREP.md`, `DENY.md`, `DATA.md` | 시연 질문, 정답 채우기, 시연 준비, 권한 거부 사례, 시험 데이터 |
 
 ## 자체 시험 (Docker·DB·모델 없음, 함께 돌려도 됨)
-`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `bash guard_test.sh`
+`node runner_test.mjs` · `node engine_test.mjs` · `node verdict_test.mjs` · `node integration_test.mjs` · `python3 ledger.py` · `python3 verify.py --check` · `python3 fill.py --check` · `python3 grade_test.py` · `python3 toolcheck.py --test` · `bash guard_test.sh`
 
 ## 재개 순서
 1. 1번의 "시작 가능"을 받고 `<VC_DATA>/GO`를 만든다(받기 전에는 만들지 않는다). 내장 디스크 여유 15GB 이상, 포트 3337·8289·3289가 비었는지 확인한다.
 2. `bash db.sh up <커밋>` → 준비가 끝나면 기준 DB가 저장된다. V28 시드가 있으면 AI 예산 정책값을 고객 0, 관리자 0, 시험 2, 전체 2로 넣은 뒤 `bash db.sh save`를 다시 한다.
    - **맨 먼저 `bash db.sh envcheck`**: 켜진 백엔드가 기준 커밋 번호(`SHOP_AI_APPLICATION_VERSION`)를 실제로 받았는지 본다. 다르면 시험하지 않는다. AI 실행을 하나 한 뒤에는 설정 버전 행의 앱 버전도 같은지 본다.
    - 이어서 `node crosscheck.mjs`: 정답과 기존 API 대조. 무엇을 비교하는지는 `node crosscheck.mjs --plan`(DB 없음).
+   - **#19·#4 확인 차례(12-24 확정)**: `bash toolcheck.sh`(도구를 권한 관문까지 거쳐 직접 불러 정답 SQL과 비교. 가짜 모델은 인자 없는 도구 셋만 부르므로 API로는 `batch_run` 등을 볼 수 없다. 결과 `out/tools/result.md`) → `node aiflow.mjs`(설정 버전 사용 시작, 접수부터 저장, 거절, 취소, 업무 자료 그대로인지). 새 커밋이면 앞의 `<VC_DATA>/src`를 `src_<커밋>`으로 이름을 바꾸고 `up`부터 한다.
+   - 백엔드는 `SHOP_AI_MODEL_MODE=FAKE`로 뜬다. 정하지 않으면 AI가 꺼진 채로 뜬다. 127.0.0.1로만 열린다.
 3. `bash db.sh front` → AI 없는 대본: `node customer.mjs r01-P1-S01-1 --script scripts/S01.json` (S07, S05 차례). 세 대본은 12-24에 커밋 9309c231의 실제 화면에서 맞췄다(PC·휴대폰 크기). 화면이 바뀌면 `VC_SHOW=1`로 단계마다 요약을 본다. `node summary_check.mjs`는 요약이 상품을 빠뜨리지 않는지 상품 API와 대조한다.
 4. 출고·배송 준비(`api.mjs`의 `ship`, `deliver`)도 `node prep_check.mjs ship`으로 확인한다(약 1분, 계약 서면 알림을 기다리는 시간). 27일 전 필수 6건에는 쓰지 않는다.
 5. 가짜 모델: `VC_MODEL=fake node customer.mjs r02-… --engine <부모 실행 번호>`. 중단, 동시 4명, 상한, 예산 부족도 여기서 본다.
