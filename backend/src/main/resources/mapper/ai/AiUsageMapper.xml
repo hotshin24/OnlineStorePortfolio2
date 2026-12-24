@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- AI 실행 저장 (V28, AI-75 B·AI-82 A·AI-83·AI-85 B) -->
+<mapper namespace="com.shop.ai.run.AiUsageMapper">
+
+    <!-- 사용량 화면. 실행 하나 = 비용을 책임지는 행 하나(o). 비용을 부모가 맡는 자식의 호출은 부모 것으로 센다. 실제 = 업체가 사용량을 알려 준 호출, 추정 = 최대 금액으로 적은 호출 -->
+    <sql id="owners">SYS_AI_RUN o JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID</sql>
+    <sql id="ownerWhere">o.ACCEPTED_AT &gt;= #{from} AND o.ACCEPTED_AT &lt; #{until} AND (o.CHILD_SN = 0 OR o.EXPECTED_COST_AMT &gt; 0)</sql>
+    <sql id="calls">SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
+          JOIN SYS_AI_RUN o ON o.AI_RUN_ID = CASE WHEN r.CHILD_SN &gt; 0 AND r.EXPECTED_COST_AMT = 0 THEN r.PARENT_AI_RUN_ID ELSE r.AI_RUN_ID END
+          JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID</sql>
+    <sql id="usage">COUNT(m.AI_MODEL_CALL_ID) AS modelCallCnt, COUNT(m.RETRY_OF_AI_MODEL_CALL_ID) AS retryCnt,
+               COALESCE(SUM(m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT), 0) AS inputTokens, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS outputTokens,
+               COALESCE(SUM(CASE WHEN m.USAGE_VERIFIED_YN = 'Y' THEN m.COST_AMT END), 0) AS actualUsd, COALESCE(SUM(CASE WHEN m.USAGE_VERIFIED_YN = 'N' THEN m.COST_AMT END), 0) AS estimatedUsd</sql>
+    <sql id="counts">COUNT(*) AS runCnt, COUNT(CASE WHEN o.ENDED_AT IS NULL THEN 1 END) AS activeCnt, COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'SUCCEEDED' THEN 1 END) AS succeededCnt,
+               COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'PARTIALLY_SUCCEEDED' THEN 1 END) AS partialCnt, COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'FAILED' THEN 1 END) AS failedCnt,
+               COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'CANCELED' THEN 1 END) AS canceledCnt</sql>
+
+    <!-- 끝나지 않은 실행이 잡아 둔 금액 가운데 아직 쓰지 않은 몫 -->
+    <select id="sumReserved" resultType="java.util.LinkedHashMap">
+        SELECT q.code, SUM(GREATEST(q.expected - q.used, 0)) AS reservedUsd
+          FROM (SELECT o.AI_BUDGET_TYPE_CD AS code, o.EXPECTED_COST_AMT AS expected,
+                       (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
+                         WHERE r.AI_RUN_ID = o.AI_RUN_ID OR r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0) AS used
+                  FROM SYS_AI_RUN o WHERE o.ENDED_AT IS NULL AND <include refid="ownerWhere"/>) q
+         GROUP BY q.code
+    </select>
+
+    <select id="sumByBudget" resultType="java.util.LinkedHashMap">
+        SELECT o.AI_BUDGET_TYPE_CD AS code, <include refid="usage"/> FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/> GROUP BY o.AI_BUDGET_TYPE_CD
+    </select>
+
+    <select id="countRuns" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="counts"/> FROM SYS_AI_RUN o WHERE <include refid="ownerWhere"/>
+    </select>
+
+    <select id="sumTokens" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(SUM(m.INPUT_TOKEN_CNT), 0) AS input, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS output, COALESCE(SUM(m.CACHE_READ_TOKEN_CNT), 0) AS cacheRead, COALESCE(SUM(m.CACHE_WRITE_TOKEN_CNT), 0) AS cacheWrite
+          FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/>
+    </select>
+
+    <select id="sumByModel" resultType="java.util.LinkedHashMap">
+        SELECT v.MODEL_VENDOR_CD AS vendorNm, v.MODEL_NM AS modelNm, <include refid="usage"/> FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/>
+         GROUP BY v.MODEL_VENDOR_CD, v.MODEL_NM ORDER BY v.MODEL_VENDOR_CD, v.MODEL_NM
+    </select>
+
+    <select id="countByAgent" resultType="java.util.LinkedHashMap">
+        SELECT v.AI_AGENT_CD AS agentCd, <include refid="counts"/> FROM <include refid="owners"/> WHERE <include refid="ownerWhere"/> GROUP BY v.AI_AGENT_CD ORDER BY runCnt DESC, v.AI_AGENT_CD
+    </select>
+
+    <select id="sumByAgent" resultType="java.util.LinkedHashMap">
+        SELECT v.AI_AGENT_CD AS agentCd, <include refid="usage"/> FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/> GROUP BY v.AI_AGENT_CD
+    </select>
+
+    <select id="countFailures" resultType="java.util.LinkedHashMap">
+        SELECT CASE WHEN o.FAILURE_REASON_CD = 'TIMEOUT' AND o.STARTED_AT IS NULL THEN 'QUEUE_TIMEOUT' ELSE o.FAILURE_REASON_CD END AS code, COUNT(*) AS cnt
+          FROM SYS_AI_RUN o WHERE o.AI_RUN_STATUS_CD = 'FAILED' AND <include refid="ownerWhere"/> GROUP BY code ORDER BY cnt DESC, code
+    </select>
+
+    <sql id="runFilter"><include refid="ownerWhere"/><if test="agentCd != null"> AND v.AI_AGENT_CD = #{agentCd}</if><if test="status != null"> AND o.AI_RUN_STATUS_CD = #{status}</if></sql>
+
+    <select id="countRunList" resultType="long">SELECT COUNT(*) FROM <include refid="owners"/> WHERE <include refid="runFilter"/></select>
+
+    <select id="findRunList" resultType="java.util.LinkedHashMap">
+        SELECT p.*, (SELECT COUNT(*) FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.AI_RUN_ID = p.id OR r.PARENT_AI_RUN_ID = p.id AND r.EXPECTED_COST_AMT = 0) AS toolCallCnt,
+               <include refid="usage"/>
+          FROM (SELECT o.AI_RUN_ID AS id, o.RUN_NO AS runNo, v.AI_AGENT_CD AS agentCd, o.AI_BUDGET_TYPE_CD AS budgetCd, o.AI_RUN_STATUS_CD AS status, o.FAILURE_REASON_CD AS failureCd, o.STARTED_AT AS startedAt,
+                       v.MODEL_VENDOR_CD AS vendorCd, v.MODEL_NM AS modelNm, o.ACCEPTED_AT AS acceptedAt, o.ENDED_AT AS finishedAt, CASE WHEN o.ENDED_AT IS NULL THEN o.EXPECTED_COST_AMT ELSE 0 END AS expected
+                  FROM <include refid="owners"/> WHERE <include refid="runFilter"/> ORDER BY o.ACCEPTED_AT DESC, o.AI_RUN_ID DESC LIMIT #{size} OFFSET #{offset}) p
+          LEFT JOIN SYS_AI_RUN r ON r.AI_RUN_ID = p.id OR r.PARENT_AI_RUN_ID = p.id AND r.EXPECTED_COST_AMT = 0
+          LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID
+         GROUP BY p.id, p.runNo, p.agentCd, p.budgetCd, p.status, p.failureCd, p.startedAt, p.vendorCd, p.modelNm, p.acceptedAt, p.finishedAt, p.expected
+         ORDER BY p.acceptedAt DESC, p.id DESC
+    </select>
+</mapper>

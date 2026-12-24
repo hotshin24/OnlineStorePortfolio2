@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -76,8 +77,13 @@ class AiHttpTest {
             assertThat(v.path("modelVendorCd").asString()).isEqualTo("FAKE");
             assertThat(call(root, post("/api/admin/ai/agent-versions/" + v.path("aiAgentVersionId").asLong() + "/start")).status()).isEqualTo(204);
         }
+        for (String u : List.of("/api/admin/ai/usage", "/api/admin/ai/usage/runs")) {
+            assertThat(call(ich, get(u)).status()).as(u).isEqualTo(403);
+            assertThat(call(root, get(u + "?from=2026-12-01&to=2026-12-06")).status()).as(u).isEqualTo(200);
+            assertThat(call(root, get(u + "?from=2026-12-07&to=2026-12-01")).status()).as(u).isEqualTo(400);
+        }
         JsonNode agents = call(root, get("/api/admin/ai/agents")).body();
-        assertThat(agents).hasSize(5);
+        assertThat(agents).hasSize(6);
         assertThat(agents.get(0).path("examples").size()).isPositive();
         assertThat(call(ich, get("/api/admin/ai/agents")).body()).as("물류도 출고·재고 도구를 쓸 수 있다").isNotEmpty();
 

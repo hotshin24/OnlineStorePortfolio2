@@ -26,6 +26,12 @@ public record AiDefinition(String code, String name, List<String> examples, bool
 
     private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
 
+    /** 가상 고객 시험(#11-A): 부모는 묶음 기록만 하고, 다음 행동을 단계마다 밖에서 묻는다 */
+    public boolean customers() { return code.equals("VIRTUAL_CUSTOMER"); }
+
+    /** 서버가 검사하고 자식 셋이 설명하는 점검(#16) */
+    public boolean review() { return childLimit > 0 && !customers(); }
+
     /** 도구의 이름, 설명, 인자 모양, 돌려줄 칸 */
     public String toolsJson() {
         return JSON.writeValueAsString(tools.stream().map(t -> Map.of("name", t.name(), "description", t.description(), "params", t.schema(), "required", t.requiredParams(),

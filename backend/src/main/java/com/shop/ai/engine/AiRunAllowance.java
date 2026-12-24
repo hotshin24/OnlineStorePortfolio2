@@ -120,7 +120,7 @@ public class AiRunAllowance {
     /**
      * 실행 전체의 마감 (System.nanoTime 기준). 처음 부른 쪽이 정하고 자식은 같은 마감을 쓴다: 부모가 끝난 뒤 자식만 계속하지 않는다 (P0 D11)
      */
-    synchronized long deadline(Duration total) {
+    public synchronized long deadline(Duration total) {
         if (deadline == 0) deadline = System.nanoTime() + total.toNanos();
         return deadline;
     }

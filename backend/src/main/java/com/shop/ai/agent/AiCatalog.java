@@ -57,7 +57,7 @@ public class AiCatalog {
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
             Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
-            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"));
+            Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("find_products", "Product search"));
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
     private static final String MODEL = "claude-haiku-5-5";
@@ -78,6 +78,8 @@ public class AiCatalog {
     private final PriceTools prices;
     private final StyleTools styles;
     private final SizeTools sizes;
+    private final AdReviewChecks review;
+    private final FindTools find;
 
     public AiCatalog(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks,
                      BatchAdminService batches, StockExceptionService exceptions, StatService stats, StatProperties statProps, PriceChangeService prices,
@@ -88,12 +90,19 @@ public class AiCatalog {
         this.prices = new PriceTools(prices, styles, codes, clock);
         this.styles = new StyleTools(styles, codes);
         this.sizes = new SizeTools(products, codes);
+        this.review = new AdReviewChecks(styles, products, prices, codes, clock);
+        this.find = new FindTools(products);
     }
 
     public static String step(String progress, boolean forAdmin) {
         String name = TOOL_NAMES.get(progress);
         return forAdmin ? name == null ? "답을 만드는 중" : name + " 조회 중" : name == null ? "Preparing your answer" : "Checking: " + name;
     }
+
+    /** 질문 앞에 붙일 지금의 자료를 읽는 조회. 없으면 null. 자주 바뀌어 설정 버전에 넣지 않는다 */
+    public java.util.concurrent.Callable<String> context(String agentCd) { return agentCd.equals("PRODUCT_FINDER") ? find::categories : null; }
+
+    public AdReviewChecks review() { return review; }
 
     /** @param vendor ANTHROPIC 또는 FAKE */
     public Map<String, AiDefinition> definitions(String vendor) {
@@ -107,9 +116,21 @@ public class AiCatalog {
                 admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 40_000, 6_000, vendor),
                 admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
+                review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
+                define("PRODUCT_FINDER", "Product Finder", List.of("Show me women's coats under ₩2,000,000.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
                 define("SIZE_HELPER", "Size Helper", List.of("My sweater's chest is 52 cm wide. Which size is closest?", "What size is the model wearing?"), false, "CUSTOMER", sizes.all(), List.of(), Map.of(), 20_000, 2_000, vendor)))
             m.put(d.code(), d);
         return m;
+    }
+
+    /** 시험 환경에서만 등록한다. 한 명의 상한은 40단계(키보드 전용 50), 10분, 누적 12만/8천 (AI-90 B, AI-91 B). 모델 호출 상한은 단계와 같다 */
+    public AiDefinition virtualCustomer(String vendor) {
+        Caps full = new Caps(50, 0, 120_000, 8_000, 20_000, 1_000, BigDecimal.ZERO, PRICES);
+        AiRunLoop.Timing t = AiRunLoop.Timing.initial();
+        String says = AgentTexts.system("VIRTUAL_CUSTOMER").replace("this customer: {persona}. Your task: {task}.", "the customer described in the input, to do the task given there.");
+        return new AiDefinition("VIRTUAL_CUSTOMER", "가상 고객 시험", List.of(), true, Lane.BACKGROUND, "TEST", says, List.of(), List.of("SYS_AI:READ"), Map.of(), Map.of(), Map.of(),
+                new Caps(50, 0, 120_000, 8_000, 20_000, 1_000, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, STEP,
+                new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofMinutes(10)), PRICE_VERIFIED);
     }
 
     /** 초안을 쓸 수 있는 칸. 이름은 style_info의 칸, 글자 수는 저장할 때의 한도와 같다 */
@@ -118,6 +139,13 @@ public class AiCatalog {
 
     private static AiDefinition admin(String code, String name, List<String> examples, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
         return define(code, name, examples, true, "ADMIN", tools, start, drafts, input, output, vendor);
+    }
+
+    /** 부모 1 + 자식 3. 도구는 서버가 직접 돌리고 모델은 부르지 않는다. 몫은 부모와 자식이 함께 쓴다: 자식마다 한 번 묻고 한 번까지 다시 */
+    private static AiDefinition review(String code, String name, List<String> examples, List<AiTool> tools, String vendor) {
+        Caps full = new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, BigDecimal.ZERO, PRICES);
+        return new AiDefinition(code, name, examples, true, Lane.REALTIME, "ADMIN", AgentTexts.system(code) + FORMAT, tools, List.of("PRD_STYLE:READ"), LABELS, UNITS, Map.of(),
+                new Caps(8, 12, 120_000, 8_000, 20_000, 1_600, full.fullCost(), PRICES), 3, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 
     private static AiDefinition define(String code, String name, List<String> examples, boolean forAdmin, String budget, List<AiTool> tools, List<String> start, Map<String, DraftField> drafts, long input, long output, String vendor) {
@@ -144,6 +172,9 @@ public class AiCatalog {
             "tables", array(object(Map.of("ref", TEXT, "title", TEXT, "columns", array(TEXT), "rows", array(Map.of("type", "integer"))))),
             "links", array(TEXT), "checkPoints", array(TEXT), "drafts", array(object(Map.of("field", TEXT, "value", TEXT))),
             "products", array(object(Map.of("styleNo", TEXT, "why", TEXT))), "sources", array(TEXT)));
+
+    /** 가상 고객의 다음 행동 하나 */
+    private static final Map<String, Object> STEP = object(Map.of("action", TEXT, "value", Map.of("type", List.of("string", "null")), "reason", TEXT));
 
     /** 매일 검증 규칙과 재고 예외 유형의 뜻. 원본은 docs/AI설계_규칙설명표_2026-12-24.tsv (7번) */
     static Map<String, BatchTools.Guide> guides() {

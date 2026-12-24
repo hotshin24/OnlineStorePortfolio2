@@ -106,4 +106,24 @@ public interface AiMapper {
 
     /** 공통코드 정책값의 지금 값 */
     String findPolicyValue(@org.apache.ibatis.annotations.Param("group") String group, @org.apache.ibatis.annotations.Param("code") String code);
+
+    /** 부모가 도는 중이 아니거나 취소를 눌렀으면 0행 */
+    int insertChild(Run r);
+
+    int endChild(Run r);
+
+    List<Run> findChildAnswers(@Param("parentId") long parentId);
+
+    int insertCustomer(Run r);
+
+    /** 지금 도는 가상 고객. 여러 차례를 함께 열어도 합쳐서 센다 */
+    int countActiveCustomers();
+
+    Run findCustomer(@Param("runNo") String runNo, @Param("adminUserId") long adminUserId);
+
+    /** 자식의 번호, 상태, 끝난 일시만 */
+    List<Run> findChildren(@Param("parentId") long parentId);
+
+    /** 아직 닫지 않은 가상 고객 시험(부모) */
+    List<Run> findOpenTestRuns();
 }

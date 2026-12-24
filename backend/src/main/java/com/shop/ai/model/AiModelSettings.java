@@ -8,8 +8,9 @@ import com.shop.ai.model.anthropic.AnthropicModelClient;
  *
  * @param paidEnabled 유료 호출을 켜는 따로 둔 스위치. 환경마다 기본 꺼짐
  * @param apiKey      환경 변수 SHOP_AI_ANTHROPIC_API_KEY. 다른 곳에 옮겨 적거나 출력하지 않는다
+ * @param fakeScript  가짜 모델이 정해 준 대로 답할 때 읽을 파일(서버 설정으로만). FAKE가 아니면 쓰지 않는다
  */
-public record AiModelSettings(Mode mode, boolean paidEnabled, String apiKey, String baseUrl) {
+public record AiModelSettings(Mode mode, boolean paidEnabled, String apiKey, String baseUrl, String fakeScript) {
 
     public enum Mode { OFF, FAKE, ANTHROPIC }
 
@@ -17,7 +18,7 @@ public record AiModelSettings(Mode mode, boolean paidEnabled, String apiKey, Str
     public AiModelClient open() {
         return switch (mode == null ? Mode.OFF : mode) {
             case OFF -> null;
-            case FAKE -> new DemoAiModelClient();
+            case FAKE -> new DemoAiModelClient(fakeScript);
             case ANTHROPIC -> {
                 if (!paidEnabled) throw new IllegalStateException("유료 모델 호출이 꺼져 있습니다 (shop.ai.model.paid-enabled)");
                 yield AnthropicModelClient.create(apiKey, baseUrl);

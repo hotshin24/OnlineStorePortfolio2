@@ -203,33 +203,18 @@ class AiRunStore {
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
     void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result) throws Exception {
         permits.save(() -> {
-            Run r = run(runId);
-            r.endedAt = now();
-            r.aiRunStatusCd = result.end().name();
-            r.failureReasonCd = result.failure() == null ? null : result.failure().name();
+            AiRunLoop.End end = result.end();
+            Failure failure = result.failure();
             AiAnswer answer = null;
-            if (result.end() == End.SUCCEEDED) {
+            if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
                 answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin()));
                 if (answer == null) {
-                    r.aiRunStatusCd = End.FAILED.name();
-                    r.failureReasonCd = Failure.BAD_REPLY.name();
-                } else r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+                    end = End.FAILED;
+                    failure = Failure.BAD_REPLY;
+                }
             }
-            if (r.answerEnc != null && !subjects.alive(subject)) {   // 답을 저장하는 바로 그 트랜잭션에서 한 번 더 (P0 D8·E6)
-                r.aiRunStatusCd = End.FAILED.name();
-                r.failureReasonCd = Failure.SUBJECT_REVOKED.name();
-                r.answerEnc = null;
-            }
-            if (mapper.endRun(r) == 0) {
-                // 이미 닫혔거나, 답이 온 뒤 저장하기 전에 취소를 눌렀다. 취소라면 취소로 끝낸다
-                r.aiRunStatusCd = End.CANCELED.name();
-                r.failureReasonCd = null;
-                r.answerEnc = null;
-                if (mapper.endRun(r) == 0) return null;
-            }
-            closeOpenCalls(runId, r.endedAt);
-            if (r.answerEnc != null) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
+            if (close(runId, subject, end, failure, answer)) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
                 ToolCall c = new ToolCall();
                 c.aiRunId = runId;
                 c.callSn = Integer.parseInt(ref.substring(1));
@@ -239,6 +224,86 @@ class AiRunStore {
             return null;
         });
     }
+
+    /** 자식으로 나눈 실행의 끝맺음. 끝내지 못한 자식도 함께 닫는다 */
+    void finishParent(long runId, List<Long> children, AiSubject subject, End end, Failure failure, AiAnswer answer) throws Exception {
+        permits.save(() -> {
+            for (long id : children) {
+                Run c = run(id);
+                c.endedAt = now();
+                c.aiRunStatusCd = end == End.CANCELED ? end.name() : End.FAILED.name();
+                c.failureReasonCd = end == End.CANCELED ? null : (failure == null ? Failure.TIMEOUT : failure).name();
+                mapper.endChild(c);
+                closeOpenCalls(id, c.endedAt);
+            }
+            return close(runId, subject, end, failure, answer);
+        });
+    }
+
+    /** 저장 트랜잭션 안에서. 답까지 저장했으면 true */
+    private boolean close(long runId, AiSubject subject, End end, Failure failure, AiAnswer answer) throws Exception {
+        Run r = run(runId);
+        r.endedAt = now();
+        r.aiRunStatusCd = end.name();
+        r.failureReasonCd = failure == null ? null : failure.name();
+        if (answer != null) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        if (r.answerEnc != null && !subjects.alive(subject)) {   // 답을 저장하는 바로 그 트랜잭션에서 한 번 더 (P0 D8·E6)
+            r.aiRunStatusCd = End.FAILED.name();
+            r.failureReasonCd = Failure.SUBJECT_REVOKED.name();
+            r.answerEnc = null;
+        }
+        if (mapper.endRun(r) == 0) {
+            // 이미 닫혔거나, 답이 온 뒤 저장하기 전에 취소를 눌렀다. 취소라면 취소로 끝낸다
+            r.aiRunStatusCd = End.CANCELED.name();
+            r.failureReasonCd = null;
+            r.answerEnc = null;
+            if (mapper.endRun(r) == 0) return false;
+        }
+        closeOpenCalls(runId, r.endedAt);
+        return r.answerEnc != null;
+    }
+
+    /** 자식을 만든다. work는 만들기 전에 할 조회이고 같은 트랜잭션에서 돈다: 찾은 목록이 모델을 부르기 전에 저장된다 (구현 명세 #16) */
+    <T> T openChildren(Callable<T> work) throws Exception { return permits.toolQuery(false, work); }
+
+    /** openChildren 안에서. 부모가 이미 닫혔거나 취소되었으면 StoppedException */
+    long insertChild(long parentId, int childSn, AiAnswer answer) {
+        Run r = run(0);
+        r.aiRunId = null;
+        r.runNo = java.util.UUID.randomUUID().toString();
+        r.parentAiRunId = parentId;
+        r.childSn = childSn;
+        r.startedAt = now();
+        r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        if (mapper.insertChild(r) == 0) throw new AiRunLoop.StoppedException();
+        return r.aiRunId;
+    }
+
+    /** answer가 null이면 먼저 적어 둔 목록을 그대로 둔다 */
+    void endChild(long runId, End end, Failure failure, AiAnswer answer) {
+        Run r = run(runId);
+        r.endedAt = now();
+        r.aiRunStatusCd = end.name();
+        r.failureReasonCd = failure == null ? null : failure.name();
+        if (answer != null) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        save(() -> {
+            if (mapper.endChild(r) == 1) closeOpenCalls(runId, r.endedAt);
+            return null;
+        });
+    }
+
+    /** 가상 고객 시험의 부모: 고객이 모두 끝날 때까지 만료를 늘린다 */
+    void extend(long runId) { save(() -> mapper.extend(List.of(runId), now().plus(ALIVE))); }
+
+    /** 부모의 끝맺음. 로그인이 끝난 뒤에도 닫는다: 답은 몇 명을 시작했는지뿐이다 */
+    void closeTestRun(Run r, AiAnswer answer) {
+        if (!"CANCELED".equals(r.aiRunStatusCd)) r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+        save(() -> mapper.endRun(r));
+    }
+
+    boolean alive(AiSubject subject) { return subjects.alive(subject); }
+
+    boolean permitted(AiSubject.Admin a, String permission) { return authz.permissions(a.adminUserId()).contains(permission); }
 
     private void closeOpenCalls(long runId, LocalDateTime at) { closeOpenCalls(mapper, runId, at); }
 
