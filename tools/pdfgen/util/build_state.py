@@ -1,0 +1,59 @@
+# 정의서·테이블 이름 문서의 "만든 것 / 아직 설계인 것" 문장 (2026-12-25, 10번 세션).
+# db/migration의 CREATE TABLE을 읽어 정하므로, DB에 테이블이 더해지면 문장도 바뀐다. 각 render.py가 page = build_state.wrap(page, T)로 쓴다.
+import glob, os, re
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+_B = None
+
+
+def built():
+    global _B
+    if _B is None:
+        _B = set()
+        for f in glob.glob(os.path.join(ROOT, 'db', 'migration', 'V*.sql')):
+            _B |= set(re.findall(r'^CREATE TABLE (\w+)', open(f, encoding='utf-8').read(), re.M))
+        assert len(_B) > 80, 'db/migration을 읽지 못함'
+    return _B
+
+
+def state(names):
+    names = list(dict.fromkeys(names)); a = [n for n in names if n in built()]
+    return a, [n for n in names if n not in built()]
+
+
+def sentence(names):
+    a, b = state(names); s = []
+    if a:
+        s.append((f'이 문서의 테이블 {len(a)}개는' if not b else f'테이블 {len(names)}개 가운데 {len(a)}개는') + ' DB에 만들어져 있다(<code>db/migration</code>). 테이블 이름과 칸 이름은 사용자가 확정했다.')
+    if b:
+        s.append((f'이 문서의 테이블 {len(b)}개는 모두' if not a else f'나머지 {len(b)}개는') + ' <b>설계만 있고 DB, 서버, 화면에는 아직 없다.</b> 이름과 칸은 <b>제안</b>이다.')
+    return ' '.join(s)
+
+
+def mark(h, names):
+    a, b = state(names); s = sentence(names)
+    h = h.replace('테이블 이름과 모든 컬럼은 <b>제안</b>이다.', s)
+    h = h.replace('아직 사용자가 확정한 행은 없다.', '확정 칸은 사용자가 직접 체크하는 칸이고, 아직 체크한 행은 없다.')
+    h = h.replace('테이블 이름과 컬럼 모두 제안', f'DB에 만든 테이블 {len(a)}개, 설계만 있는 테이블 {len(b)}개')
+    h = h.replace('인덱스·제약 (제안)', '인덱스·제약')
+    h = h.replace('물리명, 논리명, 설명 모두 후보 (확인 칸으로 검토)', f'DB에 만든 테이블 {len(a)}개, 설계만 있는 테이블 {len(b)}개')
+    if a:
+        h = re.sub(r'(<h1>[^<]*?) \(제안\)</h1>', r'\1</h1>', h)
+        k = '' if not b else ' (만들지 않은 것은 후보)'
+        h = h.replace('물리명 (후보)</th>', f'물리명{k}</th>').replace('논리명 (제안)</th>', '논리명</th>')
+    if a: h = h.replace('테이블 이름(후보)은 체크하지', '테이블 이름은 체크하지').replace('(테이블 이름은 비움,', '(테이블 이름 칸은 비움,')
+    if s not in h:      # 테이블 이름 문서: 첫 안내 상자의 "확정한 행은" 앞
+        h = h.replace('확정한 행은 <b>확정</b> 칸에', s + ' 확정한 행은 <b>확정</b> 칸에', 1)
+    for n in b:         # 테이블마다: 제목 아래 정보 표의 차수 줄
+        m = re.search(r'<h2[^>]*>\d+\. ' + n + r'</h2>', h)
+        if not m: continue
+        nx = h.find('<h2', m.end()); j = h.find('<tr><td>차수</td><td>', m.end())
+        if j >= 0 and (nx < 0 or j < nx):
+            e = h.find('</td></tr>', j)
+            h = h[:e] + ' · <b>설계만 있고 아직 만들지 않음</b>' + h[e:]
+    return h
+
+
+def wrap(page, T):
+    names = [t['t'] if isinstance(t, dict) else t for t in T]
+    return lambda title, body, *x, **k: mark(page(title, body, *x, **k), names)
