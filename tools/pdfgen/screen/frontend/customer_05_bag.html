@@ -39,10 +39,12 @@ ul.note { padding-left: 14px; margin: 2px 0; }
       └─ div.body  (PC 766 : 371, 1024px 미만 위아래)
          ├─ ol.lines                             ← localStorage 줄, 담은 순서
          │  └─ li.line × n  (구매 불가면 .off)
-         │     ├─ a.thumb > img                   → 상세 ?color= (IM-414 A)
+         │     ├─ a.thumb [tabindex=-1, aria-hidden] > img  → 상세 ?color= (IM-414 A)
+         │     │     이름 링크와 같은 곳이라 키보드·낭독에서는 한 번만
          │     └─ div.info
          │        ├─ div.top
          │        │  ├─ a.name "Wide Sleeve Blazer"  → 상세
+         │        │  │     안 보이는 상품이면 span "This item is no longer available"
          │        │  ├─ small.option "Black"
          │        │  └─ button.remove [aria-label=Remove …] > svg 휴지통
          │        └─ div.bottom
@@ -52,7 +54,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
          │           ├─ span.qty [role=group]  i "Quantity"
          │           │  ├─ button "−"   output 수량   button "+"
          │           │  └─ 1 ~ min(99, SKU 1회 한도)
-         │           └─ strong.price "₩1,290,000"  | em "Unavailable"
+         │           └─ strong.price "₩1,290,000" (단가 × 수량)  | em "Unavailable"
          └─ aside.aside (PC sticky)
             ├─ div.summary
             │  ├─ h2 "Order summary"
@@ -65,7 +67,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
             │  │  ├─ p "Unavailable items are not included."
             │  │  └─ button "Remove unavailable items"
             │  └─ a.btnConfirm "Proceed to secure checkout"   (IM-452 A)
-            │        로그인 → /checkout, 아니면 /login?next=/checkout
+            │        로그인 → /checkout
+            │        아니면 로그인 팝업 openAuth("login", "/checkout") (IM-467 A)
+            │        끝나면 /checkout. 새 탭으로 열면 /login?next=/checkout
             │        구매 가능한 줄이 없으면 span[aria-disabled]
             ├─ div.info2 > svg 트럭 + h3 "Free standard delivery"
             │     p "On orders over ₩50,000."             (IM-453 A)
@@ -80,7 +84,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><td>담긴 줄</td><td><code>components/layout/bag.ts</code> localStorage <code>monowave.bag</code>: SKU ID·수량·담은 시각, 50줄, 수량 1~99 (주문 OC-369 A, IM-385 A). 서랍·헤더 개수와 같은 값을 함께 씀</td></tr>
 <tr><td>상품 정보</td><td><code>GET /api/products/skus?ids=</code> (서랍과 같음, IM-383 A) + 새 <code>sizes[]</code>(같은 컬러의 보이는 SKU: SKU ID·사이즈·최종가·품절·구매 가능, IM-450 A). 담긴 SKU가 바뀔 때마다 다시 읽음</td></tr>
 <tr><td>사이즈 바꾸기</td><td><code>replaceBagSku(전, 후)</code>: 그 SKU 줄이 있으면 수량을 합침(99까지), 없으면 줄의 SKU만 바꿈 (주문 OC-48 A의 합침)</td></tr>
-<tr><td>배송비·반품</td><td>새 <code>GET /api/products/delivery-policy</code> → <code>baseDeliveryFeeAmt</code> 3,000 · <code>freeShippingThresholdAmt</code> 50,000 · <code>returnDeliveryFeeAmt</code> · <code>withdrawalDays</code> 7 (주문 설정값, 상품 상세 <code>deliveryFee</code>와 같은 출처, IM-451 A). 도서산간은 배송하지 않는다고 안내 (IM-993). 등급 무료배송·도서산간은 주문서</td></tr>
+<tr><td>배송비·반품</td><td>새 <code>GET /api/products/delivery-policy</code> → <code>baseDeliveryFeeAmt</code> 3,000 · <code>freeShippingThresholdAmt</code> 50,000 · <code>returnDeliveryFeeAmt</code> · <code>withdrawalDays</code> 7 (주문 설정값, 상품 상세 <code>deliveryFee</code>와 같은 출처, IM-451 A). 도서산간은 배송하지 않는다고 요약 칸에서 안내하고 (IM-993), 등급 무료배송은 주문서에서 계산</td></tr>
 <tr><td>로그인 상태</td><td><code>useSession()</code> (헤더와 같음, IM-382 A)</td></tr>
 </table>
 
@@ -90,7 +94,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <tr><th>결정</th><th>내용</th></tr>
 <tr><td>IM-450 A</td><td>줄에서 사이즈 바꾸기 (시안 사이즈 칩), API 응답에 <code>sizes[]</code></td></tr>
 <tr><td>IM-451 A</td><td>예상 배송비를 설정값으로 계산해 보임 (경로는 <code>/api/products/delivery-policy</code>, 반영 해석)</td></tr>
-<tr><td>IM-452 A</td><td>Checkout 버튼은 지금 <code>/checkout</code>·<code>/login?next=</code>로 걸어 둠 (다음 쪽이 생기면 이어짐)</td></tr>
+<tr><td>IM-452 A</td><td>Checkout 버튼은 로그인했으면 <code>/checkout</code>, 아니면 로그인 뒤 <code>/checkout</code>. 정할 때는 <code>/login?next=</code> 쪽으로 보냈고, 고객 06의 IM-467 A부터 그 자리에서 팝업이 열린다</td></tr>
 <tr><td>IM-453 A</td><td>안내 2칸에 이 몰 정책 문구 (무료 기준 금액, 철회 기한 7일)</td></tr>
 </table>
 
@@ -113,8 +117,9 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 <div class="shot"><img src="img/customer_05_mobile.png" style="height:130mm">모바일 390px</div>
 </div>
 <ul class="note">
-<li>시안과 다른 점: Wishlist 링크(2차), 시안의 Estimated tax 줄(원화 가격은 부가세 포함이라 "VAT included" 문구로), 수량은 입력 칸 대신 −·+와 숫자(서랍과 같음). 2차 항목(쿠폰, 담았을 때보다 할인, 셋업 할인, 발송 예정일 지연)은 넣지 않음.</li>
+<li>시안과 다른 점: Wishlist 링크(3차), 시안의 Estimated tax 줄(원화 가격은 부가세 포함이라 "VAT included" 문구로), 수량은 입력 칸 대신 −·+와 숫자(서랍과 같음). 2차 항목(쿠폰, 담았을 때보다 할인, 셋업 할인, 발송 예정일 지연)은 넣지 않음.</li>
 <li>확인: 블레이저 S 1개 + M 2개에서 S 줄의 M을 누르면 M 3개 한 줄로 합쳐짐, 판매 불가 줄은 합계에서 빠지고 "Remove unavailable items"로 지움, 서랍·헤더 개수가 함께 바뀜. 데모 상품은 모두 84,000원 이상이라 화면에서는 배송비가 늘 Free.</li>
-<li>Checkout 링크(<code>/checkout</code>, <code>/login</code>)와 <code>/shipping-returns</code>는 다음 쪽 차례.</li>
+<li>Checkout 링크(<code>/checkout</code>, <code>/login</code>)와 <code>/shipping-returns</code>는 이 문서를 만들 때 다음 쪽 차례였고, 지금은 모두 있다(고객 06, 07, 10).</li>
+<li>2026-12-24 코드와 다시 맞춤: 요약 칸의 안내 문장 끝에 "We cannot deliver to remote islands and mountain areas at the moment."가 더해졌다(IM-993). 위 사진은 그 전에 찍은 것이라 이 문장이 없다.</li>
 </ul>
 </body></html>
