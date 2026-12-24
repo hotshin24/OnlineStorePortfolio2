@@ -125,7 +125,8 @@ class FindTools {
                 // 최소 가격이 예산을 넘는 것처럼 서로 어긋나면 한쪽을 조용히 지우지 않는다
                 boolean drops = s.required(Kind.MIN_PRICE) && !next.required(Kind.MIN_PRICE) || s.required(Kind.MAX_PRICE) && !next.required(Kind.MAX_PRICE)
                         || s.required(Kind.SIZE) && !next.required(Kind.SIZE) && x.kind == Kind.CATEGORY && !x.values.stream().allMatch(v -> said.wants(Kind.CATEGORY, v));   // 짐작한 분류로 바꾸며 필수 사이즈를 잃지 않게
-                if (drops || required && !told) {
+                boolean guess = x.kind.alwaysMust() && !required && !told && !said.money();   // 예산은 늘 필수라, 금액 이야기가 없는데 짐작한 예산은 넣지 않는다
+                if (drops || guess || required && !told) {
                     SearchState now = s;
                     x.values.stream().filter(v -> x.kind.single() || !now.values(x.kind).contains(v) || now.values(x.kind).containsAll(x.values)).forEach(v -> asked.add(new Condition(x.kind, v, true)));
                     x.values.forEach(v -> notApplied.add(x.kind + "=" + v));

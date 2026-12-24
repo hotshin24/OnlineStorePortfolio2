@@ -43,7 +43,7 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         public boolean accepts(String value) { return value != null && pattern.matcher(value).matches(); }
 
         /** 예산 상한은 "되도록"이라고 해도 늘 필수다 (AI-104) */
-        boolean alwaysMust() { return this == MAX_PRICE || this == PRICE_BELOW; }
+        public boolean alwaysMust() { return this == MAX_PRICE || this == PRICE_BELOW; }
 
         /** 값이 하나뿐인 종류 */
         public boolean single() { return this != CATEGORY && this != COLOR && this != SIZE && this != MATERIAL; }

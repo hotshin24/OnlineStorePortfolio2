@@ -138,6 +138,21 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("D35: 짐작한 예산은 넣지 않고 단추로 묻는다. 맞는 상품이 없는 값도 0개라고 보인다")
+    void guessedBudgetAndZero() {
+        Rows r = run(SearchState.EMPTY, "something nice", "maxPrice", 200_000);
+        assertThat(r.conditions()).doesNotContainKey("MAX_PRICE");
+        assertThat(answer("{\"text\":\"Ok.\"}", r).choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Up to ₩200,000", 2));
+        assertThat(run(SearchState.EMPTY, "오십만 원까지요", "maxPrice", 500_000).conditions()).as("금액 이야기는 있는데 읽지 못함").containsEntry("MAX_PRICE", "500000");
+        assertThat(run(SearchState.EMPTY, "원피스 보여 주세요", "maxPrice", 200_000).conditions()).as("원피스는 금액이 아니다").doesNotContainKey("MAX_PRICE");
+        Rows silk = run(SearchState.EMPTY.set(Kind.MATERIAL, List.of("WOOL"), true), "anything in silk?", "materials", "SILK");
+        assertThat(answer("{\"text\":\"Ok.\"}", silk).choices().options()).extracting(SearchAnswer.Button::label, SearchAnswer.Button::count).containsExactly(org.assertj.core.groups.Tuple.tuple("Silk", 0));
+        SearchState navy = SearchState.EMPTY.set(Kind.COLOR, List.of("NAVY"), true).set(Kind.MAX_PRICE, List.of("300000"), true);
+        assertThat(run(navy, "what about black", "colors", "BLACK").conditions()).containsEntry("COLOR", "BLACK");
+        for (String said : List.of("no more than 500,000 won", "50만 원 이하면 돼요", "50만원까지 볼게요")) assertThat(run(navy, said, "maxPrice", 500_000).conditions()).as(said).containsEntry("MAX_PRICE", "500000");
+    }
+
+    @Test
     @DisplayName("대분류를 바꿔 달라고 하면 사이즈를 비우고 알린다. 모델이 짐작한 분류로는 필수 사이즈가 사라지지 않는다")
     void sizeAndCategory() {
         SearchState s = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.SIZE, List.of("M"), true);

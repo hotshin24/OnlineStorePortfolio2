@@ -163,9 +163,10 @@ class ProductSearchDbTest {
     void keepsState() {
         willFind(Map.of("maxPrice", 90_000_000), "{\"text\":\"Hi\"}");
         Map<String, Object> r = ask(null, "Up to ₩90,000,000", null, null);
-        String conv = (String) r.get("conversationNo"), first = (String) nos(desk(act(search(r).get("stateToken"), "MORE", null, null, null))).getFirst();
+        Response more = desk(act(search(r).get("stateToken"), "MORE", null, null, null));
+        String conv = (String) r.get("conversationNo"), first = (String) nos(more).getFirst();
         willFind(Map.of("exclude", first), "{\"text\":\"Ok\"}");
-        r = ask(conv, "Not that one", null, null);
+        r = ask(conv, "Not that one", (String) more.search().get("stateToken"), null);
         for (int i = 0; i < 4; i++) {
             willFind(Map.of(), "{\"text\":\"Ok\"}");
             r = ask(conv, "And now?", null, null);

@@ -208,8 +208,7 @@ public class ProductSearch {
     private List<Option> options(Read read, SearchState s, boolean none, Collection<Kind> remove, Collection<Condition> change) {
         List<Option> out = new ArrayList<>();
         for (Condition c : change) {
-            int n = count(read, s.set(c.kind(), List.of(c.value()), true), c.kind());
-            if (n > 0) out.add(new Option("SET", c.kind(), c.value(), n));
+            out.add(new Option("SET", c.kind(), c.value(), count(read, s.set(c.kind(), List.of(c.value()), true), c.kind())));   // 0개여도 보인다: 찾은 것이 없다는 답이다
         }
         for (Kind k : remove) if (s.has(k)) out.add(new Option("REMOVE", k, null, count(read, s.remove(k, null), k)));
         if (none) {

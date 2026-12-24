@@ -23,11 +23,12 @@ public final class Said {
     private static final Pattern INSTEAD = Pattern.compile("\\b(?:instead of|rather than)\\s+(?:the\\s+)?[a-z'-]+"), LAST_NOT = Pattern.compile("^.*(?:말고는?|대신에?)(?=\\s)", Pattern.DOTALL);
     /** "for a wine party", "for work": 쓰임새. 사람("for my dad", "for men")은 남긴다 */
     private static final Pattern OCCASION = Pattern.compile("\\bfor (?!men\\b|women\\b|him\\b|her\\b|my (?:husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt)\\b)(?:[a-z'-]+ ?){1,4}$");
-    private static final Pattern ASKING = Pattern.compile("a|an|the|some|any|i|i'm|i'd|i'll|me|my|you|it|it's|is|are|be|can|could|would|will|want|need|like|love|show|find|see|get|give|in|of|on|to|go|up|down|make|change|switch|raise|increase|lower|try|let's|please|pls|thanks|then|now|instead|only|just|also|too|and|or|ok|okay|fine|yes|hi|hello|budget|price|won|krw|from|at|least|most|under|below|over|above|between|within|less|more|than|around|about|max|maximum|min|minimum|colou?rs?|sizes?|waist|material|ones?|something|items?|products?|for|do|have|made|100|starting");
-    private static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을)+";
+    private static final Pattern ASKING = Pattern.compile("a|an|the|some|any|i|i'm|i'd|i'll|me|my|you|it|it's|is|are|be|can|could|would|will|want|need|like|love|show|find|see|get|give|in|of|on|to|go|up|down|make|change|switch|raise|increase|lower|try|let's|please|pls|thanks|then|now|instead|only|just|also|too|and|or|ok|okay|fine|yes|hi|hello|budget|price|won|krw|from|at|least|most|under|below|over|above|between|within|less|more|than|around|about|max|maximum|min|minimum|colou?rs?|sizes?|waist|material|ones?|something|items?|products?|for|do|made|100|starting|'s");
+    private static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을|볼게요|볼래요|보고|싶어|싶어요|면|이면)+";
     private static final Pattern LOW = Pattern.compile("\\b(?:at least|from|over|more than|above|min(?:imum)?|starting)\\b|이상|부터|초과|넘는"), HIGH = Pattern.compile("\\b(?:up to|under|below|less than|at most|within|max(?:imum)?|budget)\\b|이하|까지|미만|이내|예산");
     private static final Pattern PREFERS = Pattern.compile("\\b(?:ideally|if possible|prefer\\w*|would be nice|nice to have|maybe|perhaps|if you (?:can|have))\\b|되도록|가능하면|가능하다면|가급적|이왕이면|있으면|좋겠|선호");
     private static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
+    private static final Pattern MONEY = Pattern.compile("₩|\\b(?:won|krw|budget|price|cheap\\w*|spend|under|below|up to|less than|within|max(?:imum)?|k|million|thousand)\\b|[0-9]k\\b|[0-9일이삼사오육칠팔구십백천만] ?(?:만|천|원)(?!피스)|예산|가격|이하|미만|까지");
     private static final Pattern SOLD_OUT = Pattern.compile("\\bsold[- ]?out\\b|\\bout of stock\\b|\\bunavailable\\b|품절|매진");
 
     private static final Map<String, Pattern> COLORS = Map.ofEntries(
@@ -63,6 +64,9 @@ public final class Said {
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
 
+    /** 금액 이야기가 있는가. "오십만 원"처럼 우리가 읽지 못하는 금액은 모델이 읽은 값을 믿는다 */
+    public boolean money() { return MONEY.matcher(text).find(); }
+
     /** 품절도 보여 달라고 했는가 (AI-105 B) */
     public boolean soldOut() { return clauses().stream().anyMatch(c -> SOLD_OUT.matcher(c).find() && plain(SOLD_OUT.matcher(c).replaceAll(" "))); }
 
@@ -79,7 +83,7 @@ public final class Said {
 
     /** 부정이 있으면 비어 있다. 마침표는 뒤가 비어야 마디가 끝난 것이다("U.S.", "1.5") */
     private List<String> clauses() {
-        String t = LAST_NOT.matcher(INSTEAD.matcher(text).replaceAll(" ")).replaceFirst(" ");
+        String t = LAST_NOT.matcher(INSTEAD.matcher(text.replace("no more than", "under").replaceAll("\\b(?:what|how) about\\b", " ")).replaceAll(" ")).replaceFirst(" ");
         if (DOUBT.matcher(t).find()) return List.of();
         return java.util.Arrays.stream(t.split("[!?;\\n]+|[.,](?=\\s|$)|\\bbut\\b")).map(c -> OCCASION.matcher(c.strip()).replaceAll("").strip()).filter(c -> !c.isEmpty()).toList();
     }
