@@ -302,7 +302,9 @@ public class AiVirtualCustomers {
 
     /** 부모를 취소하면 고객도 모두 끝낸다 */
     public void cancelAll(AiSubject.Admin me, String parentNo) {
-        long parentId = parent(me, parentNo).aiRunId;
+        Run p = mapper.findOwn(parentNo, null, me.adminUserId());
+        if (p == null) return;   // 보통 실행의 취소도 여기를 지난다. 가상 고객 시험이 아니면 함께 멈출 고객이 없다
+        long parentId = p.aiRunId;
         sessions.values().stream().filter(s -> s.parentId == parentId).forEach(s -> cancel(me, s.runNo));
     }
 
