@@ -177,7 +177,10 @@ public final class DemoOrders {
         }
     }
 
-    record Event(LocalDateTime at, int seq, String what, Order order, Consumer<Order> action) {}
+    record Event(LocalDateTime at, int seq, String what, Order order, Consumer<Order> action, boolean required) {}
+
+    /** 박스 하나의 신고 가액 한도 (DeclaredValues.CARRIER_LIMIT, 구현 IM-872 A). 데모 주문은 한 박스에 담으므로 상품 값 합계를 여기에 맞춘다 */
+    static final long BOX_LIMIT = 3_000_000;
 
     static final class Scenario {
         final JdbcTemplate jdbc;
@@ -209,6 +212,9 @@ public final class DemoOrders {
         final List<Event> events = new ArrayList<>();
         final Map<String, Integer> done = new LinkedHashMap<>();
         int seq;
+        /** 지금부터 더하는 일은 관리자 화면에 꼭 있어야 하는 사례인가. 하나라도 건너뛰면 끝에 실패로 알린다 */
+        boolean required;
+        final List<String> missing = new ArrayList<>();
 
         Scenario(ConfigurableApplicationContext c) {
             jdbc = c.getBean(JdbcTemplate.class);
@@ -254,6 +260,7 @@ public final class DemoOrders {
                     plan(members.get(k++ % members.size()), at, d, i, now);
                 }
             }
+            required = true;
             exceptions(members, today);
             stockCases(today, now);
             moveCases(members, today, now);
@@ -268,6 +275,7 @@ public final class DemoOrders {
         void runUndoOnly() {
             List<Member> members = members();
             LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            required = true;
             undoCases(members, now);
             play(now);
         }
@@ -294,6 +302,7 @@ public final class DemoOrders {
         void runOpsOnly() {
             List<Member> members = members();
             LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            required = true;
             opsCases(members, now);
             play(now);
         }
@@ -355,6 +364,7 @@ public final class DemoOrders {
         void runSupplyOnly() {
             List<Member> members = members();
             LocalDateTime now = LocalDateTime.now(KST).truncatedTo(ChronoUnit.MINUTES).minusMinutes(5);
+            required = true;
             supplyCases(members, now.toLocalDate());
             play(now);
         }
@@ -369,6 +379,7 @@ public final class DemoOrders {
                     done.merge(e.what(), 1, Integer::sum);
                 } catch (RuntimeException ex) {
                     System.out.printf("건너뜀 %s %s %s: %s%n", e.at(), e.what(), e.order().orderNo, message(ex));
+                    if (e.required()) missing.add(e.what() + " (" + e.order().orderNo + "): " + message(ex));
                     if (!e.what().equals("반품 확인") && !e.what().equals("구매 확정")) e.order().failed = true;   // 뒤 단계는 건너뜀
                 }
                 deliverNotifications();
@@ -377,6 +388,8 @@ public final class DemoOrders {
             deliverNotifications();
             System.out.println("데모 주문: " + done);
             System.out.println(jdbc.queryForList("SELECT ORDER_STATUS_CD, COUNT(*) N FROM ORD_ORDER GROUP BY ORDER_STATUS_CD ORDER BY 1"));
+            // 조용히 지나가면 발표 화면의 칸이 0건으로 보인다. 만든 것은 되돌리지 않고 실패로 끝내 알린다
+            if (!missing.isEmpty()) throw new IllegalStateException("꼭 있어야 하는 데모 사례 " + missing.size() + "개를 만들지 못했습니다: " + String.join(" / ", missing));
         }
 
         /** 주문 하나의 일정. d = 오늘부터 며칠 전 */
@@ -477,7 +490,7 @@ public final class DemoOrders {
             stockEvent(today.minusDays(1).atTime(21, 0), now, "해제가 빠진 확보", this::missRelease);
             for (int d = 3; d >= 0; d--) {
                 LocalDateTime at = today.minusDays(d).atTime(1, 0);
-                events.add(new Event(at, seq++, "재고 대사", new Order(null, null), x -> recon.recon()));
+                events.add(new Event(at, seq++, "재고 대사", new Order(null, null), x -> recon.recon(), required));
             }
         }
 
@@ -558,7 +571,7 @@ public final class DemoOrders {
         }
 
         void stockEvent(LocalDateTime at, LocalDateTime now, String what, Actor actor, Runnable action) {
-            if (at.isBefore(now)) events.add(new Event(at, seq++, what, new Order(null, null), x -> ActorContext.runAs(actor, action::run)));
+            if (at.isBefore(now)) events.add(new Event(at, seq++, what, new Order(null, null), x -> ActorContext.runAs(actor, action::run), required));
         }
 
         /** 창고 이동 5건과 세트 처리 3건 (IM-592 A). 등록·출발은 부산 담당, 도착 검수·접수 종료는 이천 담당 */
@@ -698,7 +711,7 @@ public final class DemoOrders {
         }
 
         void add(LocalDateTime at, String what, Order o, Consumer<Order> action) {
-            events.add(new Event(at, seq++, what, o, action));
+            events.add(new Event(at, seq++, what, o, action, required));
         }
 
         static LocalDate workday(LocalDate d) {
@@ -711,9 +724,10 @@ public final class DemoOrders {
         void create(Order o, boolean pay) {
             long member = o.member.id();
             for (int attempt = 0; attempt < 6; attempt++) {
-                List<OrderCreateRequest.Line> lines = o.fixedLines != null ? o.fixedLines : lines();
+                List<OrderCreateRequest.Line> picked = o.fixedLines != null ? o.fixedLines : lines();
                 try {
-                    var q = ActorContext.callAs(Actor.member(member), () -> orders.quote(member, o.channel, new OrderCreateService.QuoteRequest("CART", lines)));
+                    List<OrderCreateRequest.Line> lines = underBoxLimit(o, picked);
+                    var q = quote(o, lines);
                     String os = switch (o.channel) {
                         case PC -> rnd.nextBoolean() ? "WINDOWS" : "MACOS";
                         case MOBILE_WEB, APP -> rnd.nextBoolean() ? "IOS" : "ANDROID";
@@ -736,6 +750,20 @@ public final class DemoOrders {
                 }
             }
             throw new IllegalStateException("살 수 있는 상품 조합을 찾지 못함");
+        }
+
+        OrderCreateService.Quote quote(Order o, List<OrderCreateRequest.Line> lines) {
+            return ActorContext.callAs(Actor.member(o.member.id()), () -> orders.quote(o.member.id(), o.channel, new OrderCreateService.QuoteRequest("CART", lines)));
+        }
+
+        /** 한도를 넘으면 뒤 상품부터 빼고, 하나 남으면 1개로 줄인다. 난수를 더 쓰지 않아 다른 주문은 그대로다 */
+        List<OrderCreateRequest.Line> underBoxLimit(Order o, List<OrderCreateRequest.Line> picked) {
+            List<OrderCreateRequest.Line> l = new ArrayList<>(picked);
+            while (l.stream().mapToInt(OrderCreateRequest.Line::qty).sum() > 1 && quote(o, l).productTotalAmt() > BOX_LIMIT) {
+                if (l.size() > 1) l.removeLast();
+                else l.set(0, new OrderCreateRequest.Line(l.getFirst().skuId(), 1));
+            }
+            return l;
         }
 
         /** 이천 출고 센터에 넉넉한 SKU 중 1~3개, 수량 1~2 */
