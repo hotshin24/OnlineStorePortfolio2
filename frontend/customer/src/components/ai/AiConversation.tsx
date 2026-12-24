@@ -5,7 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
 import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
-import { cellText, isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "@/lib/aiRun";
+import { cellText, isDone, keepTogether, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import styles from "./Ai.module.css";
 
@@ -128,9 +128,14 @@ function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCard
             <tbody>
               {t.rows.map((r, j) => (
                 <tr key={j}>
-                  {r.map((v, k) => (
-                    <td key={k}>{cellText(v, "Yes", "No")}</td>
-                  ))}
+                  {r.map((c, k) => {
+                    const v = cellText(c, "Yes", "No");
+                    return (
+                      <td key={k} className={keepTogether(v) ? styles.nowrap : undefined}>
+                        {v}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

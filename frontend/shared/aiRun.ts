@@ -59,6 +59,13 @@ export function cellText(v: string, yes: string, no: string): string {
   return t ? `${t[1]} ${t[2]}` : v;
 }
 
+// 서버는 숫자도 글자로 준다. 금액·수량으로 읽히는 제목의 칸만 천 단위 쉼표를 넣고, 번호·날짜·모르는 칸은 그대로 둔다
+const COUNTED = /금액|매출|가격|할인|취소|환불|결제|수량|건수|비용|합계|재고|price|amount|total|discount|quantity/i;
+const NOT_COUNTED = /번호|코드|일자|시각|율|ID/i;
+const numberText = (v: string, column: string) => (/^-?\d{4,15}$/.test(v) && COUNTED.test(column) && !NOT_COUNTED.test(column) ? Number(v).toLocaleString("en-US") : v);
+/** 중간에서 꺾이면 읽기 어려운 짧은 칸: 숫자, 날짜, 주문번호, 코드 */
+export const keepTogether = (v: string) => v.length <= 24 && (!/\s/.test(v) || /^[\d\-:. ]+$/.test(v));
+
 /** 답을 화면이 아는 모양으로만 읽는다. 읽을 것이 하나도 없으면 null (잘못된 결과) */
 export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -70,7 +77,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     if (!Array.isArray(t.columns) || !t.columns.every((c) => str(c)) || !Array.isArray(t.rows)) return null;
     const n = t.columns.length;
     if (!t.rows.every((r) => Array.isArray(r) && r.length === n && r.every(cell))) return null;
-    tables.push({ title: str(t.title), columns: t.columns.map(String), rows: (t.rows as unknown[][]).map((r) => r.map((c) => (c === null || c === undefined ? "-" : String(c)))) });
+    tables.push({ title: str(t.title), columns: t.columns.map(String), rows: (t.rows as unknown[][]).map((r) => r.map((c, i) => (c === null || c === undefined ? "-" : numberText(String(c), String((t.columns as unknown[])[i]))))) });
   }
   const out: AiAnswer<P> = {
     text: str(a.text) ?? "",

@@ -3,10 +3,12 @@ import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
-import { can, useMe } from "../../lib/session";
+import { can, serverDown, useMe } from "../../lib/session";
 import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
+import { StatePage } from "../ui/StatePage";
+import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
 import { AGENT, useAgents } from "../../lib/ai";
 import { AI_MENU } from "../../lib/aiAdmin";
@@ -15,7 +17,7 @@ import { clearAiStorage } from "../../lib/aiRun";
 // 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
 // 메뉴는 권한 "메뉴:READ"이 있을 때만 보인다. /me를 읽기 전에는 틀을 그리지 않고, 401·2차 인증 전이면 lib/queryClient가 로그인 쪽으로 보낸다.
 export function AdminShell() {
-  const { data: me, isPending, isError } = useMe();
+  const { data: me, isPending, error, refetch, isFetching } = useMe();
   const location = useLocation();
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
@@ -26,7 +28,20 @@ export function AdminShell() {
   const closeAi = useCallback(() => setAiOpen(false), []);
 
   if (isPending) return <Loading />;
-  if (isError || !me) return <p className={styles.loading}>로그인 정보를 확인하지 못했습니다.</p>;
+  // 한 번 읽은 뒤에는 다시 확인하다 실패해도 쓰던 화면을 지우지 않는다. 401은 lib/queryClient가 로그인 쪽으로 보낸다
+  if (!me) {
+    const down = serverDown(error);
+    return (
+      <StatePage center title={down ? "서버가 답하지 않습니다" : "로그인 정보를 확인하지 못했습니다"}
+        text={down ? "서버가 다시 켜지는 중일 수 있습니다. 5초마다 다시 확인하고, 돌아오면 이 화면이 저절로 이어집니다." : "다시 시도하거나, 계속되면 다시 로그인하세요."}
+        actions={
+          <>
+            <button type="button" className={state.primary} aria-disabled={isFetching} onClick={() => void refetch()}>{isFetching ? "확인하는 중…" : "다시 시도"}</button>
+            {!down && <a className={state.secondary} href="/login">로그인 화면으로</a>}
+          </>
+        } />
+    );
+  }
   if (me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
 
   async function logout() {

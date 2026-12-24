@@ -1,10 +1,15 @@
 /* 관리자 29 홈 (IM-938 A~IM-942): 배치만. 값은 토큰 */
+/* 남는 폭으로 정함: AI 도우미 칸이 열리면 화면이 넓어도 위아래로 (관리자 29 IM-938 A의 1280px과 같은 때 두 칸) */
+.fit {
+  container-type: inline-size;
+}
+
 .grid {
   display: grid;
   gap: var(--sp25);
 }
 
-@media (min-width: 1280px) {
+@container (min-width: 900px) {
   .grid {
     grid-template-columns: minmax(0, 1fr) 320px;
     align-items: start;

@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
-import { cellText, type AiAnswer, type AiDraft } from "../../lib/aiRun";
+import { cellText, keepTogether, type AiAnswer, type AiDraft } from "../../lib/aiRun";
 import form from "../ui/Form.module.css";
 import table from "../ui/Table.module.css";
 import styles from "./Ai.module.css";
@@ -21,7 +21,7 @@ export function AiAnswerView({ answer, missing, drafts }: { answer: AiAnswer; mi
             <thead><tr>{t.columns.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
             <tbody>
               {t.rows.length === 0 && <tr><td colSpan={t.columns.length} className={table.empty}>결과가 없습니다.</td></tr>}
-              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{cellText(c, "예", "아니오")}</td>)}</tr>)}
+              {t.rows.map((r, j) => <tr key={j}>{r.map((c, k) => { const v = cellText(c, "예", "아니오"); return <td key={k} className={keepTogether(v) ? table.nowrap : undefined}>{v}</td>; })}</tr>)}
             </tbody>
           </table>
         </div>
