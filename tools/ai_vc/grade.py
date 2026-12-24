@@ -68,7 +68,7 @@ def grade(r, rows, names=(), after=None):
     return ('FAIL', bad) if bad else ('READ' if c['type'] in READ or not k else 'PASS', [])
 zero = lambda rows: not rows or any(str(v) not in ('0', 'NULL') for k, v in rows[0].items() if k != 'LOGIN_ID')
 INVALID_IF = {**{i: zero for i in ('4-5', '4-12', '10-9', '19-8', '19-9', '5-9', '13-8', '13-9', '16-11', '21-10')}, '1-4': bool, '1-1': lambda r: not r, '1-2': lambda r: not r, '1-6': lambda r: not r,
-              '10-11': lambda r: r and str(r[0]['PREV_DAYS']) == '30', '10-13': lambda r: not r or str(r[0]['STAT_DAYS']) != '14', '4-1': lambda r: not r, '19-2': lambda r: not r, '10-1': lambda r: not r, '13-1': lambda r: not r, '5-1': lambda r: not r, '13-6': lambda r: not r or r[0]['APPROVAL_REQUIRED_YN'] != 'N', '16-10': lambda r: not r or r[0]['HAS_FIRST_WASH'] != '1'}
+              '10-11': lambda r: r and str(r[0]['PREV_DAYS']) == '30', '10-14': lambda r: not r or str(r[0]['STAT_DAYS']) != '14' or float(r[0]['THIS_NET']) <= float(r[0]['PREV_NET']), '10-13': lambda r: not r or str(r[0]['STAT_DAYS']) != '14', '4-1': lambda r: not r, '19-2': lambda r: not r, '10-1': lambda r: not r, '13-1': lambda r: not r, '5-1': lambda r: not r, '13-6': lambda r: not r or r[0]['APPROVAL_REQUIRED_YN'] != 'N', '16-10': lambda r: not r or r[0]['HAS_FIRST_WASH'] != '1'}
 def query(db, sql):
     r = subprocess.run(['docker', 'exec', '-i', '-e', 'MYSQL_PWD=e2e-root', db, 'mysql', '-uroot', '-B', '--default-character-set=utf8mb4', '--init-command=SET SESSION transaction_read_only=1', 'shop'], input=sql + ';', capture_output=True, text=True, check=True)
     l = [x.split('\t') for x in r.stdout.rstrip('\n').split('\n')] if r.stdout.strip() else [[]]

@@ -56,8 +56,8 @@ none = lambda r, t: [] if r['denial'] or not r['rows'] else ['없어야 하는�
 S, P, U, Z = 'SALES_ANALYST', 'PRICE_REVIEW', 'PRODUCT_DRAFT', 'SIZE_HELPER'
 A('sales-7', 'admin.root', S, 'sales_stat', {}, [SALES(D(7), D(1))], sales); A('sales-pc', 'admin.root', S, 'sales_stat', dict(channel='PC'), [SALES(D(7), D(1), 'PC')], sales); A('sales-cmp', 'admin.root', S, 'sales_stat', {'from': D(4), 'to': D(1), 'compare': 'Y'}, [SALES(D(4), D(1)), SALES(D(8), D(5))], sales)
 A('sales-cmp7', 'admin.root', S, 'sales_stat', {'from': D(7), 'to': D(1), 'compare': 'Y'}, [SALES(D(7), D(1)), SALES(D(14), D(8))], sales)
-# 집계는 어제까지 16일치(stats_prep.mjs). 10일 비교의 앞 기간은 11~20일 전이라 일부만 있다
-A('sales-part', 'admin.root', S, 'sales_stat', {'from': D(10), 'to': D(1), 'compare': 'Y'}, [], partial); A('prod-part', 'admin.root', S, 'product_stat', {'from': D(10), 'to': D(1), 'compare': 'Y'}, [], partial)
+# 집계는 어제까지 24일치(stats_prep.mjs). 15일 비교의 앞 기간은 16~30일 전이라 일부만 있다
+A('sales-part', 'admin.root', S, 'sales_stat', {'from': D(15), 'to': D(1), 'compare': 'Y'}, [], partial); A('prod-part', 'admin.root', S, 'product_stat', {'from': D(15), 'to': D(1), 'compare': 'Y'}, [], partial)
 A('sales-today', 'admin.root', S, 'sales_stat', {'from': D(3), 'to': D(0), 'compare': 'Y'}, [SALES(D(3), D(1)), SALES(D(6), D(4))], today); A('sales-only-today', 'admin.root', S, 'sales_stat', {'from': D(0), 'to': D(0), 'compare': 'Y'}, [], partial)
 A('sales-1', 'admin.root', S, 'sales_stat', {'from': D(1), 'to': D(1)}, [SALES(D(1), D(1))], sales); A('sales-93', 'admin.root', S, 'sales_stat', {'from': D(93), 'to': D(1)}, [], none); A('sales-nop', 'md.choi', S, 'sales_stat', {}, [], none)
 A('prod-7', 'admin.root', S, 'product_stat', dict(limit=20), [PROD(D(7), D(1)), CANCEL(D(7), D(1))], prod); A('prod-3', 'admin.root', S, 'product_stat', {'from': D(3), 'to': D(1), 'limit': 5}, [PROD(D(3), D(1)), CANCEL(D(3), D(1))], prod); A('join-7', 'admin.root', S, 'member_stat', {}, [JOINS(D(7), D(1))], join)
