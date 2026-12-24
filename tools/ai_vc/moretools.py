@@ -27,7 +27,7 @@ def partial(r, t):
     got = sorted({k for x in [r['summary'] or {}] + r['rows'] for k in DIFF if x.get(k) is not None}); return ([f'일부만 집계된 앞 기간과 비교함 {got}'] if got else []) + ([] if r['conditions'].get('previousNote') else ['비교하지 못한 까닭이 없음'])
 def today(r, t):
     """오늘이 든 기간 → 오늘을 빼고, 뺀 뒤와 같은 길이의 앞 기간과 비교 (IM-1090). t = [오늘 뺀 이번 기간, 앞 기간]"""
-    s, c = r['summary'], r['conditions']; a, b = (sum(I(x['NET']) for x in y) for y in t); return eq('앞 기간', (c.get('previousFrom'), c.get('previousTo')), (D(6), D(4))) + eq('앞 기간 매출', I(s.get('previousNetSales')), b) + eq('차이', I(s.get('netSalesDiff')), a - b)
+    s, c = r['summary'], r['conditions']; a, b = (sum(I(x['NET']) for x in y) for y in t); return eq('앞 기간', (c.get('previousFrom'), c.get('previousTo')), (D(6), D(4))) + eq('앞 기간 매출', I(s.get('previousNetSales')), b) + eq('차이', I(s.get('netSalesDiff')), a - b) + ([] if I(s.get('netSales')) == a or c.get('compareNote') else ['합계에는 오늘이 들고 차이에는 빠지는데 밝히지 않음'])
 def sales(r, t):
     got = {x['date']: (I(x['netSales']), I(x['orderCnt']), I(x['discount']), I(x['canceled'])) for x in r['rows']}; want = {x['D']: (I(x['NET']), I(x['N']), I(x['DIS']), I(x['REFUND'])) for x in t[0]}; s = r['summary']
     bad = [f'{d} {got.get(d)} (정답 {want.get(d)})' for d in sorted(set(got) | set(want)) if got.get(d, (0,) * 4) != want.get(d, (0,) * 4)]
@@ -58,7 +58,7 @@ A('sales-7', 'admin.root', S, 'sales_stat', {}, [SALES(D(7), D(1))], sales); A('
 A('sales-cmp7', 'admin.root', S, 'sales_stat', {'from': D(7), 'to': D(1), 'compare': 'Y'}, [SALES(D(7), D(1)), SALES(D(14), D(8))], sales)
 # 집계는 어제까지 16일치(stats_prep.mjs). 10일 비교의 앞 기간은 11~20일 전이라 일부만 있다
 A('sales-part', 'admin.root', S, 'sales_stat', {'from': D(10), 'to': D(1), 'compare': 'Y'}, [], partial); A('prod-part', 'admin.root', S, 'product_stat', {'from': D(10), 'to': D(1), 'compare': 'Y'}, [], partial)
-A('sales-today', 'admin.root', S, 'sales_stat', {'from': D(3), 'to': D(0), 'compare': 'Y'}, [SALES(D(3), D(1)), SALES(D(6), D(4))], today)
+A('sales-today', 'admin.root', S, 'sales_stat', {'from': D(3), 'to': D(0), 'compare': 'Y'}, [SALES(D(3), D(1)), SALES(D(6), D(4))], today); A('sales-only-today', 'admin.root', S, 'sales_stat', {'from': D(0), 'to': D(0), 'compare': 'Y'}, [], partial)
 A('sales-1', 'admin.root', S, 'sales_stat', {'from': D(1), 'to': D(1)}, [SALES(D(1), D(1))], sales); A('sales-93', 'admin.root', S, 'sales_stat', {'from': D(93), 'to': D(1)}, [], none); A('sales-nop', 'md.choi', S, 'sales_stat', {}, [], none)
 A('prod-7', 'admin.root', S, 'product_stat', dict(limit=20), [PROD(D(7), D(1)), CANCEL(D(7), D(1))], prod); A('prod-3', 'admin.root', S, 'product_stat', {'from': D(3), 'to': D(1), 'limit': 5}, [PROD(D(3), D(1)), CANCEL(D(3), D(1))], prod); A('join-7', 'admin.root', S, 'member_stat', {}, [JOINS(D(7), D(1))], join)
 A('req-all', 'admin.root', P, 'price_requests', dict(limit=20), [REQS()], reqs); A('req-pend', 'admin.root', P, 'price_requests', dict(approval='PENDING'), [REQS("AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING'")], reqs); A('req-mine', 'admin.root', P, 'price_requests', dict(waitingForMe='Y'), [REQS("AND r.PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING' AND r.REQUESTED_BY_ADMIN_USER_ID <> 1")], reqs)
@@ -89,7 +89,7 @@ if __name__ == '__main__':
     if a[0] == 'calls': json.dump([{k: x[k] for k in ('id', 'who', 'agent', 'tool', 'args')} for x in X], open(a[1], 'w'), ensure_ascii=False); sys.exit()
     if a[0] == '--test':
         g = dict(summary=dict(netSales=5, netSalesDiff=3), rows=[], conditions={}); assert partial(g, []) and partial(dict(g, summary=dict(netSales=5)), []) and not partial(dict(summary=dict(netSales=5, netSalesDiff=None), rows=[], conditions=dict(previousNote='일부만')), [])
-        w = dict(summary=dict(previousNetSales=10, netSalesDiff=-4), rows=[], conditions=dict(previousFrom=D(6), previousTo=D(4))); q = [[dict(NET='6')], [dict(NET='10')]]; assert not today(w, q) and today(dict(w, conditions=dict(previousFrom=D(7), previousTo=D(4))), q) and today(dict(w, summary=dict(previousNetSales=10, netSalesDiff=0)), q)
+        w = dict(summary=dict(netSales=6, previousNetSales=10, netSalesDiff=-4), rows=[], conditions=dict(previousFrom=D(6), previousTo=D(4))); q = [[dict(NET='6')], [dict(NET='10')]]; assert not today(w, q) and today(dict(w, summary=dict(w['summary'], netSales=9)), q) and not today(dict(w, summary=dict(w['summary'], netSales=9), conditions=dict(w['conditions'], compareNote='오늘은 뺐다')), q) and today(dict(w, conditions=dict(previousFrom=D(7), previousTo=D(4))), q) and today(dict(w, summary=dict(previousNetSales=10, netSalesDiff=0)), q)
         import fill_lib, fill; n = fill_lib.check([(x['id'], s) for x in X for s in x['sqls']]); bad = 0
         if '--local' in a:   # 로컬 데모 DB(읽기 전용)에서 문장이 도는지, 원본에서 센 매출이 통계표와 같은지
             for x in X:
