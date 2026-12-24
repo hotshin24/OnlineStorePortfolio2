@@ -21,6 +21,8 @@ export type AiRun = {
   answer?: unknown; missingParts?: string[] | null;
   failure?: { code?: string; message?: string } | null;
   startedAt?: string; finishedAt?: string;
+  /** 운영 회의실만: 하위 도우미의 상태와 답. 도는 중에도 온다. aiExtras.ts의 readChildren으로 읽는다 */
+  children?: unknown;
 };
 export type AiStart = { agentCd: string; conversationNo?: string; question: string; context?: AiContext };
 export type AiApi = {
