@@ -58,7 +58,8 @@ public final class TrackingReplay {
         }
         if (current.isFinal()) {
             // 끝난 결과는 자동으로 뒤집지 않는다. 취소한 송장은 도착 같은 움직임이 오면 사람이 본다
-            boolean differs = current == PickupWaybillState.CANCELED ? s != PickupWaybillState.ISSUED : s != current;
+            // 창고가 도착을 직접 넣은 박스는 택배사의 집화·이동 기록이 뒤늦게 온다. 끝난 결과끼리 다를 때만 모순이다
+            boolean differs = current == PickupWaybillState.CANCELED ? s != PickupWaybillState.ISSUED : s.isFinal() && s != current;
             // 상태는 같아도 도착이나 분실이 집화보다 이르다고 나오면 시각이 모순이다
             boolean pickupAfterEnd = s.isFinal() && pickedUpAt == null && has(unique.values(), PickupWaybillState.PICKED_UP);
             return new Outcome(current, differs || pickupAfterEnd, pickedUpAt);

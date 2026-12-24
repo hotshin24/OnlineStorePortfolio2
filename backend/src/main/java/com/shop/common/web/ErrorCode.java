@@ -315,6 +315,11 @@ public enum ErrorCode {
     AI_STATE_CHANGED(HttpStatus.CONFLICT),                 // 고른 단추, 대화 상태, 고른 상품이 이 대화의 마지막 답의 것이 아님 (까닭은 가르지 않음)
     AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
     AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
+    PICKUP_NOT_FOUND(HttpStatus.NOT_FOUND),                // 회수 요청·접수·운송장·요청 상품이 없음 (2차 배송)
+    PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
+    PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
+    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 규칙이 아직 정해지지 않은 처리: 실패 뒤 재접수(DC-267), 섞인 박스의 취소(DC-271)
+    PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

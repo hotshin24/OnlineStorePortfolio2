@@ -1,6 +1,6 @@
 # 배송 회수 관리자 API 계약 (16번, 2026-12-25)
 
-**코드를 만드는 중이고 DB 시험 전이다.** 바뀌면 이 파일의 끝 "바뀐 것"에 적고 21·22·23번에 알린다. 칸 이름은 대기-38 A로 확정된 이름이다.
+**1~4묶음은 서버 코드가 있고(컴파일 통과) DB 시험 전이다.** 바뀌면 이 파일의 끝 "바뀐 것"에 적고 21·22·23번에 알린다. 칸 이름은 대기-38 A로 확정된 이름이다.
 
 ## 공통
 
@@ -12,7 +12,7 @@
 
 ## 1. 목록, 건수, 송장번호
 
-`GET /api/admin/pickup-requests?status=&claimNo=&orderNo=&manualOpen=true&overdue=true&countWaiting=true&resultPending=true&page=1&size=50` (size 최대 100, 조건은 모두 선택, 목표일 이른 순)
+`GET /api/admin/pickup-requests?status=&reason=&warehouseId=&claimNo=&orderNo=&from=&to=&openOnly=true&manualOpen=true&overdue=true&countWaiting=true&resultPending=true&page=1&size=50` (size 최대 100, 조건은 모두 선택, 목표일 이른 순. from·to는 요청 일자)
 
 ```json
 {"page":1,"size":50,"totalCnt":1,"items":[{
@@ -20,7 +20,7 @@
   "PICKUP_REQUEST_STATUS_CD":"PICKUP_BOOKED","RESULT_PENDING_YN":"N","WAREHOUSE_ID":1,"REQUESTED_AT":"2026-12-09T10:00:00",
   "INTERNAL_PICKUP_TARGET_DT":"2026-12-10","OVERDUE_YN":"N","FIRST_BOX_ARRIVED_AT":null,"LAST_BOX_ARRIVED_AT":null,
   "PICKUP_RETRY_CNT":0,"PICKUP_MANUAL_CHECK_REASON_CD":null,"ITEM_NM":"울 니트","ITEM_CNT":2,
-  "REQUEST_QTY":3,"ARRIVED_QTY":0,"COUNT_WAITING_BOX_CNT":0,"ROW_VER":2}]}
+  "REQUEST_QTY":3,"ARRIVED_QTY":0,"BOX_CNT":1,"ARRIVED_BOX_CNT":0,"COUNT_WAITING_BOX_CNT":0,"ROW_VER":2}]}
 ```
 
 `GET /api/admin/pickup-requests/counts` → `{"PICKUP_READY":3,"PICKUP_BOOKED":5,"PICKUP_FAILED":1,"ARRIVAL_CHECKING":2,"RESULT_PENDING":0,"COUNT_WAITING":2,"MANUAL_OPEN":1,"OVERDUE":1}` (담당 창고만)
@@ -56,9 +56,9 @@
    "events":[{"EVENT_OCCURRED_AT":"2026-12-12T10:00:00","COURIER_EVENT_NM":"도착","PICKUP_WAYBILL_STATUS_CD":"DELIVERED","STATUS_DECISION_CD":"APPLIED","LOCATION_NM":"이천"}]}],
  "history":[{"CHANGED_AT":"2026-12-10T09:00:00","HISTORY_EVENT_TYPE_CD":"PICKUP_LINKED","BEFORE_STATUS_CD":"PICKUP_READY","AFTER_STATUS_CD":"PICKUP_READY",
    "PICKUP_STATUS_CHANGE_REASON_CD":"PICKUP_LINKED","CHANGE_REASON_CN":null,"SOURCE_PICKUP_ID":20}],
- "actions":{"BOOK":"이미 접수했습니다.","CHANGE_SENDER":"접수를 취소한 뒤 바꿀 수 있습니다.","CANCEL_BOOKING":"기사가 가져간 박스가 있습니다.","CANCEL":"기사가 가져간 박스가 있습니다.","CHECK_RESULT":"확인할 접수 결과가 없습니다."}}
+ "actions":{"RESEND":"확인할 접수 결과가 없습니다.","NOT_BOOKED":"확인할 접수 결과가 없습니다.","BOOK":"이미 접수했습니다.","CHANGE_SENDER":"접수를 취소한 뒤 바꿀 수 있습니다.","CANCEL_BOOKING":"기사가 가져간 박스가 있습니다.","CANCEL":"기사가 가져간 박스가 있습니다.","CHECK_RESULT":"확인할 접수 결과가 없습니다."}}
 ```
-`actions`의 값이 `null`이면 지금 할 수 있고, 글이 있으면 막힌 까닭이다. 상자의 세기·정정·차이 확정은 `boxes[].actions`(`ARRIVAL`, `COUNT`, `CONFIRM_LOSS`)와 `lines[].actions`(`CORRECT`, `RESOLVE`)에 같은 모양으로 있다. 상품의 초과 처리는 `items[].actions.HANDLE_EXCESS`.
+`actions`의 값이 `null`이면 지금 할 수 있고, 글이 있으면 막힌 까닭이다. **값이 null이어도 칸은 꼭 보낸다.** 다른 칸은 빠져 있으면 null이다. 상자의 세기·정정·차이 확정은 `boxes[].actions`(`ARRIVAL`, `COUNT`, `CONFIRM_LOSS`, `REFRESH_TRACKING`)와 `lines[].actions`(`CORRECT`, `RESOLVE`)에 같은 모양으로 있다. 상품의 초과 처리는 `items[].actions.HANDLE_EXCESS`.
 
 ## 3. 도착과 세기 (모두 성공하면 200과 다시 계산한 상태)
 
@@ -79,10 +79,10 @@
 
 | 하는 일 | 경로 | 본문 |
 |---|---|---|
-| 회수 요청 만들기 (승인된 반품 신청) | `POST /api/admin/pickup-requests` 201 | `{"claimNo":"C20261209-104233","desiredPickupDt":null,"requestNote":null}` 회수지는 주문의 배송지를 복사 |
+| 회수 요청 만들기 (승인된 반품 신청) | `POST /api/admin/pickup-requests` 201 | `{"claimNo":"C20261209-104233","internalPickupTargetDt":"2026-12-10","desiredPickupDt":null,"requestNote":null}` 회수지는 주문의 배송지를 복사. 목표일은 필수(회사 기준 일수가 정해지면 서버가 계산하고 받은 값은 쓰지 않음). 응답 `{"pickupRequestId":12}` |
 | 회수지 변경 | `PUT …/pickup-requests/{id}/sender` | `{"name":"","mobilePhone":"","postalCode":"","roadAddress":"","lotNumberAddress":null,"legalDongCd":null,"detailAddress":"","placeCd":"DOOR","requestNote":null,"rowVersion":0}` |
 | 택배 접수 | `POST /api/admin/pickups` 201 | `{"pickupRequestIds":[12],"boxes":[{"boxSizeCd":"MEDIUM","lines":[{"pickupRequestItemId":21,"qty":3}]}]}` |
-| 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음 |
+| 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
 | 같은 접수 다시 보내기 (택배사에 없다고 확인된 뒤) | `POST …/pickups/{id}/resend` | `{"boxes":[…]}` |
 | 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
 | 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
@@ -109,3 +109,8 @@
 ## 바뀐 것
 
 - 2026-12-25 처음 씀.
+- 2026-12-25 서버 코드에 맞춤: 목록 조건과 박스 수, `RESEND`·`NOT_BOOKED`·`REFRESH_TRACKING`, 회수 요청 만들기의 목표일.
+  상세에 더한 칸: 요청 `CLAIM_STATUS_CD`, `CLAIM_REQUESTED_AT`, `PICKUP_REASON_CD`, `REQUESTED_AT`, `DETAIL_ADDRESS`("***"), `PICKUP_REQUEST_NOTE_YN`, `MANUAL_CHECK_FLAGGED_AT`, `MANUAL_CHECK_RESOLVED_AT` /
+  접수 `RESULT_PENDING_YN`, `REMOTE_AREA_CD` / 박스 `DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL`, `MANUAL_DELIVERY_BASIS_CN`, `MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM` /
+  줄 `PICKUP_REQUEST_ID`, `OTHER_REQUEST_YN`(합친 박스의 다른 요청 상품), `COUNTED_BY_ADMIN_USER_NM` / 이력 `CREATED_BY_TYPE_CD`, `CREATED_BY_ADMIN_USER_NM`, `PICKUP_ID`(접수의 이력이면 값이 있음) / 이벤트 `EVENT_SOURCE_CD`, `PICKUP_FAILURE_REASON_CD`.
+- 다음 묶음: 환급 기한과 세기 늦음, 가림 해제, 예외 처리 완료, 반품 확인에 넘길 칸, 박스 무게, 사고.
