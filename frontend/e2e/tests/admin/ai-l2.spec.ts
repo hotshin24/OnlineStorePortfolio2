@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { request, type APIRequestContext } from "@playwright/test";
 import { readAnswer } from "../../../admin/src/lib/aiRun";
 import { adminLogin } from "../../lib/admin";
@@ -26,6 +28,21 @@ async function send(ctx: APIRequestContext, method: "GET" | "POST", path: string
   const c = (await ctx.storageState()).cookies.find((x) => x.name === "SHOP_ADMIN_CSRF");
   return ctx.fetch(BACKEND + path, { method, data, headers: { ...(c && method === "POST" ? { "X-CSRF-Token": decodeURIComponent(c.value) } : {}), ...(key ? { "Idempotency-Key": key } : {}) } });
 }
+/** 빈 상태를 꼭 준다: newContext()만 쓰면 이 파일의 최고 관리자 로그인을 물려받아 거절 시험이 거짓이 된다 */
+const NOBODY = { cookies: [], origins: [] };
+const WH_STATE = join(dirname(ADMIN_STATE), "wh.json");
+/** 물류 담당 로그인. 인증번호는 60초에 한 번이라 저장해 두고 다시 쓴다 */
+async function warehouse(): Promise<APIRequestContext> {
+  if (existsSync(WH_STATE)) {
+    const c = await request.newContext({ storageState: WH_STATE });
+    if ((await c.get(BACKEND + "/api/admin/auth/me")).ok()) return c;
+    await c.dispose();
+  }
+  const c = await request.newContext({ storageState: NOBODY });
+  await adminLogin(c, "wh.ich", ADMIN_PASSWORD);
+  await c.storageState({ path: WH_STATE });
+  return c;
+}
 const uid = () => crypto.randomUUID();
 async function finish(ctx: APIRequestContext, runNo: string): Promise<Run> {
   let r = {} as Run;
@@ -47,7 +64,7 @@ if (ON.length) {
     await root.dispose();
   });
 
-  test.describe.configure({ mode: "serial", timeout: 180_000 });   // 한 사람은 한 번에 한 실행 (AI-83-2 B)
+  test.describe.configure({ mode: "default", timeout: 180_000 });   // 차례로 (한 사람은 한 번에 한 실행, AI-83-2 B). 하나가 실패해도 나머지는 돈다
 
   for (const [agentCd, question, context] of AGENTS.filter(([cd]) => ON.includes(cd)))
     test(`L2 ${agentCd} "${question.slice(0, 12)}…": 가짜 모델로 끝나고 업무 데이터는 그대로`, async () => {
@@ -74,16 +91,18 @@ if (ON.length) {
     });
 
   test("L2 거절: 로그인 없음, 권한 없는 관리자, 남의 실행", async () => {
-    const none = await request.newContext(), root = await request.newContext({ storageState: ADMIN_STATE }), md = await request.newContext({ storageState: MD_STATE }), wh = await request.newContext();
-    await adminLogin(wh, "wh.ich", ADMIN_PASSWORD);
+    const none = await request.newContext({ storageState: NOBODY }), root = await request.newContext({ storageState: ADMIN_STATE }), md = await request.newContext({ storageState: MD_STATE }), wh = await warehouse();
     const ask = (agentCd: string) => ({ agentCd, question: "시험" });
     const agents = AGENTS.map(([cd]) => cd).filter((cd, i, l) => ON.includes(cd) && l.indexOf(cd) === i);
-    expect((await send(none, "POST", "/api/admin/ai/runs", ask(first), uid())).status()).toBe(401);
+    const rows = () => sql("SELECT COUNT(*) FROM SYS_AI_RUN")[0][0], had = rows();
+    expect((await send(none, "GET", "/api/admin/ai/agents")).status()).toBe(401);
+    expect((await send(none, "POST", "/api/admin/ai/runs", ask(first), uid())).status()).toBe(403);   // 로그인 확인보다 CSRF 검사가 먼저
     // 도우미 목록에 없는 사람이 주소로 바로 접수해도 거절
     for (const ctx of [md, wh]) {
       const open = ((await (await send(ctx, "GET", "/api/admin/ai/agents")).json()) as { agentCd: string }[]).map((a) => a.agentCd);
       for (const a of agents.filter((x) => !open.includes(x))) expect((await send(ctx, "POST", "/api/admin/ai/runs", ask(a), uid())).status(), a).toBe(403);
     }
+    expect(rows(), "거절했는데 실행 행이 생김").toBe(had);
     if (ON.includes("RECORDS")) for (const p of ["/api/admin/ai/usage", "/api/admin/ai/usage/runs", "/api/admin/ai/test-runs"]) {
       expect((await send(none, "GET", p)).status(), p).toBe(401);
       expect((await send(wh, "GET", p)).status(), p).toBe(403);
@@ -150,7 +169,7 @@ if (ON.length) {
         if (at("작업 코드") < 0 || at("실행 번호") < 0) continue;
         for (const row of t.rows) {
           const no = row[at("실행 번호")].replace(/[^0-9]/g, "");
-          const [db] = sql(`SELECT j.BATCH_JOB_CD, r.TARGET_CNT, r.FAILURE_CNT FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE r.BATCH_RUN_ID=${no}`);
+          const [db] = sql(`SELECT j.JOB_CD, r.TARGET_CNT, r.FAILURE_CNT FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE r.BATCH_RUN_ID=${no}`);
           expect(row[at("작업 코드")], `실행 ${no}`).toBe(db[0]);
           for (const [name, v] of [["대상", db[1]], ["실패", db[2]]] as const) if (at(name) >= 0 && row[at(name)] !== "-") expect(Number(row[at(name)].replace(/[^0-9]/g, "")), `실행 ${no} ${name}`).toBe(Number(v));
           compared++;
