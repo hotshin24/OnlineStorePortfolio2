@@ -60,7 +60,10 @@ public class WarehouseWorkService {
     }
 
     /** 박스에 담을 요청 상품과 수량 */
-    public record PackLine(long shipmentRequestItemId, int qty) {}
+    /** rowVer: 화면에서 본 요청 상품의 행 버전. 같은 발번 요청이 다시 오면 첫 박스가 버전을 올려 두어 거절된다 (STB-94). null이면 보지 않는다(서버 안에서 부를 때) */
+    public record PackLine(long shipmentRequestItemId, int qty, Long rowVer) {
+        public PackLine(long shipmentRequestItemId, int qty) { this(shipmentRequestItemId, qty, null); }
+    }
 
     public record IssuedWaybill(long waybillId, String trackingNo) {}
 
@@ -493,13 +496,14 @@ public class WarehouseWorkService {
         Prep p = tx.execute(st -> {
             ShipmentRow s = mapper.findShipment(shipmentId);
             if (s == null) throw new BusinessException(ErrorCode.SHIPMENT_NOT_FOUND, "출고가 없습니다. " + shipmentId);
+            int boxNo = mapper.countWaybills(shipmentId) + 1;   // 요청 상품보다 먼저 센다: 겹친 같은 요청이 새 키로 택배사 송장을 하나 더 받지 않게 (STB-94)
             List<ShipmentRequestItemRow> its = mapper.findRequestItemsByIds(lines.stream().map(PackLine::shipmentRequestItemId).toList());
             checkPackable(s, lines, its);
             Map<Long, ShipmentRequestItemRow> byId = new HashMap<>();
             its.forEach(i -> byId.put(i.shipmentRequestItemId, i));
             Long declared = declaredValues.forNewBox(lines.stream().map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
                     byId.get(l.shipmentRequestItemId()).skuId, l.qty())).toList());
-            String key = "ISSUE:" + s.shipmentNo + ":" + (mapper.countWaybills(shipmentId) + 1);
+            String key = "ISSUE:" + s.shipmentNo + ":" + boxNo;
             return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared));
         });
         String trackingNo;
@@ -569,6 +573,8 @@ public class WarehouseWorkService {
         items.forEach(i -> byId.put(i.shipmentRequestItemId, i));
         for (PackLine l : lines) {
             ShipmentRequestItemRow i = byId.get(l.shipmentRequestItemId());
+            if (l.rowVer() != null && l.rowVer() != i.rowVer)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 이 상품의 수량이 바뀌었습니다. 이미 처리됐는지 다시 열어 확인하세요. 요청 상품 " + i.shipmentRequestItemId);
             if (!"WAREHOUSE_WORKING".equals(i.shipmentRequestStatusCd) && !"PARTIALLY_SHIPPED".equals(i.shipmentRequestStatusCd))
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중인 요청의 상품만 담을 수 있습니다. 요청 상품 " + i.shipmentRequestItemId);
             if (i.warehouseId != s.warehouseId)

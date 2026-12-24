@@ -118,7 +118,7 @@ function firstQty(items: Row[]): Record<number, string> {
 }
 
 function linesOf(items: Row[], qty: Record<number, string>) {
-  return items.map((i) => ({ shipmentRequestItemId: Number(i.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((l) => l.qty > 0);
+  return items.map((i) => ({ shipmentRequestItemId: Number(i.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(i.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(i.ROW_VER) })).filter((l) => l.qty > 0);
 }
 
 /**
@@ -429,7 +429,7 @@ export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row;
   const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0));
   const open = lines.filter((l) => avail(l) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
-  const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) })).filter((x) => x.qty > 0);
+  const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(l.ROW_VER) })).filter((x) => x.qty > 0);
   const over = open.some((l) => Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0) > avail(l));
   const [done, setDone] = useState<number | null>(null);
   const m = useMutation({ mutationFn: () => requestMissingReship(Number(waybill.SHIPMENT_WAYBILL_ID), body), onSuccess: (r) => (refresh(), setDone(r.shipmentRequestId)), onError: refresh });

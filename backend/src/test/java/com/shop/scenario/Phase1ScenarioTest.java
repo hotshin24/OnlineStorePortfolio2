@@ -378,7 +378,7 @@ class Phase1ScenarioTest {
         long s = admin(WAREHOUSE, "POST", "/shipments", Map.of("shipmentRequestIds", List.of(r.id())), 201).get("shipmentId").asLong();
         List<Long> boxes = new ArrayList<>();
         for (int i = 0; i < 2; i++) {
-            long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", 1)), "boxSizeCd", "SMALL"), 201).get("waybillId").asLong();
+            long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", 1, "rowVer", itemVer(r.itemId()))), "boxSizeCd", "SMALL"), 201).get("waybillId").asLong();
             admin(WAREHOUSE, "POST", "/waybills/" + w + "/pack-verification", Map.of("methodCd", "BARCODE_SCAN"), 204);
             boxes.add(w);
         }
@@ -505,7 +505,7 @@ class Phase1ScenarioTest {
 
     private long pack(Request r, int qty) {
         long s = admin(WAREHOUSE, "POST", "/shipments", Map.of("shipmentRequestIds", List.of(r.id())), 201).get("shipmentId").asLong();
-        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty)), "boxSizeCd", "MEDIUM"), 201)
+        long w = admin(WAREHOUSE, "POST", "/shipments/" + s + "/waybills", Map.of("lines", List.of(Map.of("shipmentRequestItemId", r.itemId(), "qty", qty, "rowVer", itemVer(r.itemId()))), "boxSizeCd", "MEDIUM"), 201)
                 .get("waybillId").asLong();
         admin(WAREHOUSE, "POST", "/waybills/" + w + "/pack-verification", Map.of("methodCd", "BARCODE_SCAN"), 204);
         assertThat(admin(WAREHOUSE, "POST", "/shipments/" + s + "/dispatch", null, 200).get("done").asBoolean()).isTrue();
@@ -652,5 +652,9 @@ class Phase1ScenarioTest {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    private long itemVer(long shipmentRequestItemId) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, shipmentRequestItemId);
     }
 }

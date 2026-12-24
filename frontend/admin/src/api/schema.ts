@@ -5187,6 +5187,8 @@ export interface components {
             shipmentRequestItemId: number;
             /** Format: int32 */
             qty?: number;
+            /** Format: int64 */
+            rowVer: number;
         };
         ReshipResult: {
             /** Format: int64 */
@@ -5647,6 +5649,8 @@ export interface components {
             shipmentRequestItemId: number;
             /** Format: int32 */
             qty?: number;
+            /** Format: int64 */
+            rowVer: number;
         };
         ShippedAtRequest: {
             /** Format: date-time */
