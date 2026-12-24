@@ -386,6 +386,8 @@ JOBS = [
  ('MBR_SOCIAL_TOKEN_REVOKE', '소셜 연결 폐기 재시도 (실패한 행 1시간마다, 총 3회 뒤 행 삭제)', 'MBR', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '회원 C-54, C-194, C-309, 구현 IM-929 A'),
  # 2026-12-24 AI 기록 보관 정리 (AI-80 A): V13을 바꾸지 않고 프로시저·이벤트와 함께 V31에 넣는다 (ddl/seed.py HAND_SEED). 끝에 둔다
  ('SYS_AI_RETENTION_PURGE', 'AI 기록 보관 정리 (질문·답 본문 30일 → 실행 기록 1년)', 'SYS', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, 'AI-80 A, 구현 IM-571 B'),
+ # 2026-12-25 저장 용량 관제 (용량-1 A, BT-81): V13을 바꾸지 않고 손으로 쓴 V37에 넣는다 (ddl/seed.py HAND_SEED). 새벽 파기와 매일 검증이 끝난 뒤의 크기를 적는다. 끝에 둔다
+ ('SYS_STORAGE_DAILY_RECORD', '저장 용량 하루 기록', 'SYS', _M, '매일 06:40', 1440, 10, 5, 'Y', 0, None, None, 'BT-81, 구현 IM-1056'),
 ]
 assert len({j[0] for j in JOBS}) == len(JOBS)
 PII_PURGE_JOBS = ['SYS_AI_RETENTION_PURGE', 'PARTITION_MAINTENANCE', 'MBR_WITHDRAWAL_BATCH', 'MBR_PII_PURGE', 'ORD_REQUEST_IP_PURGE', 'ORD_TEN_YEAR_PURGE', 'ORD_EXPIRED_ORDER_PURGE', 'ORD_PII_PURGE', 'DLV_CANCELED_REQUEST_PURGE', 'DLV_NON_ORDER_PURGE', 'SYS_ADMIN_RETENTION_PURGE', 'SYS_ADMIN_RETIRED_PII_PURGE', 'SYS_NOTIFICATION_PURGE', 'SYS_RETENTION_PURGE', 'CLM_PII_PURGE', 'PRM_REVIEW_PURGE', 'CLM_INQUIRY_PURGE', 'SCM_SETTLEMENT_PURGE', 'SCM_SETTLEMENT_AFFILIATE_PURGE', 'SCM_SOURCING_RETENTION_PURGE', 'SCM_WAREHOUSE_RETENTION_PURGE']  # BT-25 A, BT-32 A, BT-40 A, BT-50 A, BT-52 A, BT-53 A
@@ -409,5 +411,5 @@ JOB_PHASE.update({c: '2차' for c in ('INV_SNAPSHOT', 'PAY_RECON', 'PAY_METRIC',
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 51, len(JOBS_P1)  # 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
+assert len(JOBS_P1) == 52, len(JOBS_P1)  # 2026-12-25 저장 용량 하루 기록 +1, 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}
