@@ -14,6 +14,8 @@ FIX = {
  ('PRM_REVIEW', 'OPEN_REPORT_CNT'): (None, 'PM-422 A·PM-424 A(확정). PM-410이 A면 뜻을 "처리 전 글 신고를 낸 회원 수"로'),
  ('PRM_REVIEW', 'CONTENT_PURGE_DUE_AT'): ('CK 작성자 삭제면 필수, 작성자 삭제와 파기 중일 때만 허용, IX', '원본은 작성자 삭제일 때만 허용해, 글을 비운 리뷰를 파기 중으로 바꿀 수 없었음 (17번이 모형으로 찾음)'),
  ('PRM_REVIEW', 'REVIEW_GROUP_STYLE_ID'): (None, '목록 인덱스 3개가 이 칸으로 시작해 단독 인덱스는 두지 않음'),
+ ('PRM_REVIEW', 'BEST_SELECTED_AT'): (None, '늘 비움. 적립금을 열 때 함께 씀 (IM-1402 A 확정)'),
+ ('PRM_REVIEW', 'BEST_SELECTED_BY_ADMIN_USER_ID'): (None, '위와 같음'),
  ('PRM_REVIEW', 'COMPENSATION_TYPE_CD'): (None, '처음에는 "대가 없음"만 들어감. 임직원 할인과 적립이 아직 없음'),
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'SOURCE_CLAIM_ITEM_ID'): (None, '교환이 아직 없어 늘 비움'),
  ('PRM_REVIEW_WRITER_SNAPSHOT', 'BODY_CONSENT_ID'): (None, 'PM-417의 답에 따름. A면 늘 비움'),
