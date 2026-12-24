@@ -112,7 +112,9 @@ public class PaymentService {
             }
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
-            if (!now.isBefore(o.paymentDueAt))
+            // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다
+            LocalDateTime due = orders.paymentDueAt(o, req.paymentMethodCd());
+            if (!now.isBefore(due))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제 기한이 지난 주문입니다.");
             products.requireStillSellable(orders.skuIds(o.orderId));   // 주문 뒤 판매 중지·단종 (구현 IM-268 A)
 
@@ -126,6 +128,8 @@ public class PaymentService {
             PgRouting route = mapper.findRouting(now, req.paymentMethodCd(), req.easyPayProviderCd());
             if (route == null)
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "지금 이 결제 수단을 쓸 수 없습니다.");
+
+            orders.changePaymentDue(o, due);
 
             // 진행 중인 시도는 주문마다 최신 1개: 이전 준비·인증 완료(승인 요청 전) 행을 만료 (PYC-21 A, 입금 대기는 이번 범위 밖)
             for (PaymentRow p : ps) {

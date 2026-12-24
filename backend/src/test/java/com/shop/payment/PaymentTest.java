@@ -75,6 +75,7 @@ class PaymentTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired com.shop.common.code.CodeCache codes;
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
@@ -343,6 +344,51 @@ class PaymentTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c USING (STOCK_COMMITMENT_ID)"
                 + " JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID"
                 + " WHERE o.ORDER_NO = ? AND e.EVENT_KEY_VAL LIKE 'ORD_HIST:%'", Integer.class, orderNo)).isEqualTo(1);
+    }
+
+    private void due(String method, int minutes) {
+        assertThat(jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = ?", String.valueOf(minutes), "PAYMENT_DUE_" + method)).isEqualTo(1);
+        codes.reload();
+    }
+
+    private Map<String, Object> order(String orderNo) {
+        return jdbc.queryForMap("SELECT ORDERED_AT, PAYMENT_DUE_AT, ROW_VER, UPDATED_BY_TYPE_CD FROM ORD_ORDER WHERE ORDER_NO = ?", orderNo);
+    }
+
+    @Test
+    @DisplayName("결제 수단별 기한 (IM-963 A): 시작할 때 주문 일시 + 고른 수단 기한으로 바꾸고, 지났으면 409와 기한 그대로, 기한이 더 긴 수단은 시작됨. 값이 같으면 주문 행을 쓰지 않음")
+    void paymentDueByMethod() throws Exception {
+        try {
+            String orderNo = newOrder();
+            Map<String, Object> before = order(orderNo);
+            startCard(orderNo);
+            assertThat(order(orderNo)).as("모두 30분이면 그대로").isEqualTo(before);
+
+            due("CARD", 20);
+            due("EASY_PAY", 60);
+            startCard(orderNo);
+            assertThat(order(orderNo)).containsEntry("PAYMENT_DUE_AT", NOW.plusMinutes(20)).containsEntry("UPDATED_BY_TYPE_CD", "MEMBER");
+            assertThat(n(order(orderNo).get("ROW_VER"))).isEqualTo(n(before.get("ROW_VER")) + 1);
+            assertThat(start(orderNo, key(), "EASY_PAY", "KAKAO_PAY").getResponse().getStatus()).isEqualTo(201);
+            assertThat(order(orderNo)).containsEntry("PAYMENT_DUE_AT", NOW.plusMinutes(60));
+
+            // 주문한 지 25분: 카드(20분)는 지났고 간편결제(60분)는 남음
+            String late = newOrder();
+            jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", NOW.minusMinutes(25), NOW.plusMinutes(5), late);
+            MvcResult r = start(late, key(), "CARD", null);
+            assertThat(r.getResponse().getStatus()).isEqualTo(409);
+            assertThat((String) read(r, "$.code")).isEqualTo("ORDER_NOT_PAYABLE");
+            assertThat(order(late)).containsEntry("PAYMENT_DUE_AT", NOW.plusMinutes(5));
+            assertThat(start(late, key(), "EASY_PAY", "KAKAO_PAY").getResponse().getStatus()).isEqualTo(201);
+            assertThat(order(late)).containsEntry("PAYMENT_DUE_AT", NOW.plusMinutes(35));
+
+            // 정확히 기한이 된 순간은 지난 것 (만료 배치와 같은 경계)
+            jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ? WHERE ORDER_NO = ?", NOW.minusMinutes(60), late);
+            assertThat(start(late, key(), "EASY_PAY", "KAKAO_PAY").getResponse().getStatus()).isEqualTo(409);
+        } finally {
+            due("CARD", 30);
+            due("EASY_PAY", 30);
+        }
     }
 
     @Test

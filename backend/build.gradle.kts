@@ -47,6 +47,7 @@ tasks.processResources {
 // 테스트 DB 서버 설정: 로컬 DB와 같은 db/conf/my.cnf. Testcontainers MySQL은 /etc/mysql/conf.d를 통째로 덮으므로 설정 폴더로 넘긴다
 tasks.processTestResources {
     from("../db/conf") { into("mysql-conf") }
+    from("../tools/pdfgen/util/policy_keys_later.tsv") { into("policy") }   // 2차 표시 정책 키 목록 (구현 IM-966 B, 단일 출처)
 }
 
 tasks.withType<Test> {

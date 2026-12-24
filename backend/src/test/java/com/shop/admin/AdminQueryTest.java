@@ -243,7 +243,9 @@ class AdminQueryTest {
         mvc.perform(wh.with(get("/api/admin/dashboards/inventory"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.sections.stocks.length()").value(1)).andExpect(jsonPath("$.sections.stocks[0].warehouseId").value(1))
                 .andExpect(jsonPath("$.sections.todo.SHIPMENT_READY").value(count(
-                        "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1 AND r.SHIPMENT_REQUEST_STATUS_CD = 'READY'")));
+                        "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r WHERE r.WAREHOUSE_ID = 1 AND r.SHIPMENT_REQUEST_STATUS_CD = 'READY'")))
+                .andExpect(jsonPath("$.sections.todo.CUTOFF_MISSED").value(0)).andExpect(jsonPath("$.sections.dueSoonHours").value(24))
+                .andExpect(jsonPath("$.sections.shipCutoff.time").value("14:00")).andExpect(jsonPath("$.sections.shipCutoff.shipmentWorkDay").value(false));
         mvc.perform(wh.with(get("/api/admin/dashboards/orders"))).andExpect(status().isForbidden());
         mvc.perform(wh.with(get("/api/admin/dashboards/members/recent")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isForbidden());
         // 최근 가입 회원: 열람 사유 필요, 이름은 가림
@@ -262,7 +264,8 @@ class AdminQueryTest {
         Object[][] cases = {
                 {"openOnly=true", open},
                 {"openOnly=true&overdue=true", open + " AND r.SHIP_DUE_DT < '2026-12-06'"},
-                {"dueSoon=true", open + " AND r.SHIP_DUE_DT BETWEEN '2026-12-06' AND '2026-12-07'"},
+                {"dueSoon=true", open + " AND r.SHIP_DUE_DT = '2026-12-06'"},   // 정책값 24시간: 오늘 기한만 (IM-964 B)
+                {"cutoffMissed=true", " AND 1 = 0"},   // 12-06은 일요일이라 당일 출고 마감이 없다
                 {"openOnly=true&holdOnly=true", open + " AND r.ACTIVE_HOLD_CNT > 0"},
                 {"openOnly=true&reason=ORDER&serviceType=STANDARD", open + " AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.DELIVERY_SERVICE_TYPE_CD = 'STANDARD'"},
                 {"openOnly=true&shortageOnly=true", open + " AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY > 0)"},

@@ -112,6 +112,9 @@ public interface AdminQueryMapper {
         public java.time.LocalDate dueSoonFrom;
         public java.time.LocalDate dueSoonTo;
         public boolean shortageOnly;
+        /** 당일 출고 마감 지난 미지시 (IM-964 B): 오늘 출고 대상의 결제 완료 일시 범위 [from, to). 아직 마감 전이면 빈 범위 */
+        public LocalDateTime cutoffPaidFrom;
+        public LocalDateTime cutoffPaidTo;
         /** 출고 정체 (IM-800 A): 취소 요청·출발 대기가 이 시각보다 앞 */
         public java.time.LocalDateTime cancelRequestedBefore;
         public java.time.LocalDateTime awaitingBefore;

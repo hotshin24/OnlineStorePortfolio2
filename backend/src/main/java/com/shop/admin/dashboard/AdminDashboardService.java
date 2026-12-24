@@ -554,7 +554,10 @@ public class AdminDashboardService {
             todo.put("CANCEL_STALLED", stall.cancelStalledCnt());
             todo.put("DUE_SOON", none ? 0L : queries.shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
                     false, false, false, true, false, false, false, null), new Paging(1, 1), ws).totalCnt());
+            todo.put("CUTOFF_MISSED", stall.cutoffMissedCnt());   // 당일 출고 마감 지난 미지시 (IM-964 B)
             out.put("stallHours", Map.of("dispatch", stall.dispatchStalledHours(), "cancel", stall.cancelStalledHours()));
+            out.put("dueSoonHours", stall.dueSoonHours());
+            out.put("shipCutoff", stall.cutoff());
             LocalDate from = c.today().minusDays(TREND_DAYS - 1);
             out.put("trend", fillDays(from, c.today(), mapper.logisticsTrend(from.atStartOfDay(), c.tomorrow()), List.of("shippedCnt", "deliveredCnt")));
         }

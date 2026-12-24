@@ -157,7 +157,7 @@
     <!-- ================= 결제 (IM-58 A): 결제 모듈이 주문 행 → 결제 행 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 ================= -->
 
     <select id="lockForPaymentByNo" resultType="com.shop.order.domain.OrderPaymentState">
-        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_NO = #{orderNo} FOR UPDATE
     </select>
@@ -171,7 +171,7 @@
     </select>
 
     <select id="lockForPaymentById" resultType="com.shop.order.domain.OrderPaymentState">
-        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
+        SELECT ORDER_ID, ORDER_NO, MEMBER_ID, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_AMT, PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                REPRESENTATIVE_PRODUCT_NM, ROW_VER
           FROM ORD_ORDER WHERE ORDER_ID = #{orderId} FOR UPDATE
     </select>
@@ -185,6 +185,15 @@
          ORDER BY d.ORDER_ITEM_ID
            FOR UPDATE OF d
     </select>
+
+    <!-- 결제 시작 때 고른 수단의 기한으로 다시 정한다 (구현 IM-963 A). 만료 배치와 같은 주문 행 잠금 안에서만 부른다 -->
+    <update id="updatePaymentDue">
+        UPDATE ORD_ORDER
+           SET PAYMENT_DUE_AT = #{paymentDueAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ORDER_ID = #{orderId} AND ORDER_STATUS_CD = 'PAYMENT_PENDING' AND ROW_VER = #{rowVer}
+    </update>
 
     <update id="updateOrderStatus">
         UPDATE ORD_ORDER

@@ -138,6 +138,37 @@ class CodeAdminTest {
     }
 
     @Test
+    @DisplayName("아직 읽는 곳이 없는 정책값 6개는 화면에서 바꿀 수 없다 (IM-965)")
+    void unusedPolicyLocked() {
+        assertLocked("PAYMENT_POLICY", "CASH_RECEIPT_WAIT_DAYS");
+        assertLocked("STOCK_POLICY", "RESTOCK_NOTIFY_MIN_QTY", "DAILY_CLOSING_TIME", "RESTOCK_DEMAND_COUNT", "INBOUND_WAIT_DUE_DAYS");
+        assertLocked("PRODUCT_POLICY", "NOTICE_REGULATION_REVISION_DT");
+    }
+
+    @Test
+    @DisplayName("1차에 쓰지 않는 정책값 9개도 화면에서 바꿀 수 없다: 허용 범위 안의 다른 값이어도 409 (IM-992)")
+    void laterPhasePolicyLocked() {
+        assertLocked("ORDER_POLICY", "PAYMENT_DUE_ONE_CLICK", "PAYMENT_DUE_VIRTUAL_ACCOUNT", "PAYMENT_DUE_ACCOUNT_TRANSFER", "PAYMENT_DUE_MOBILE_PHONE");
+        assertLocked("PAYMENT_POLICY", "PAYMENT_RESTRICTION_PERIOD", "ESCROW_REGISTRATION_RETRY_MAX", "ESCROW_REGISTRATION_RETRY_INTERVAL");
+        assertLocked("STOCK_POLICY", "REORDER_LEAD_DAYS_SALE", "INSPECTION_BACKLOG_DAYS");
+    }
+
+    /** 정책값 수정과 일반 값 수정(값·사용 여부) 모두 409이고, 행과 데이터 변경 로그가 그대로다. 보내는 값은 허용 범위 안의 다른 값 */
+    private void assertLocked(String group, String... keys) {
+        for (String k : keys) {
+            Map<String, Object> v = code(group, k);
+            assertThat(v.get("ADMIN_VALUE_EDIT_YN")).as(k).isEqualTo("N");
+            Object now = v.get("ATTR1_VAL"), min = v.get("ATTR4_VAL"), max = v.get("ATTR5_VAL");
+            String other = min != null && !min.equals(now) ? min.toString() : max != null ? max.toString() : String.valueOf(now);
+            assertError(() -> codes.updatePolicy(id(v), Map.of("value", other, "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            assertError(() -> codes.updateValue(id(v), Map.of("attr1Val", other, "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            assertError(() -> codes.updateValue(id(v), Map.of("useYn", "N", "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            assertThat(code(group, k)).as(k).isEqualTo(v);
+        }
+        assertThat(max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG")).isEqualTo(maxChange);
+    }
+
+    @Test
     @DisplayName("SQL로 틀린 값을 넣으면 캐시는 마지막 정상 값을 쓰고, 매일 검증이 정책값·사용 컬럼·CHECK 목록·저장 값을 대조한다")
     void dailyCheckAndLastGoodValue() {
         for (String r : CodeDailyCheckService.RULES) assertThat(dailyCheck.count(r)).as(r + " " + dailyCheck.sample(r, 5)).isZero();

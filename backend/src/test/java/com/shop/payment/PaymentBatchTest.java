@@ -75,6 +75,9 @@ class PaymentBatchTest {
     }
 
     @Autowired MockMvc mvc;
+    @Autowired com.shop.common.code.CodeCache codes;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
+    @Autowired org.testcontainers.mysql.MySQLContainer mysql;
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
@@ -528,6 +531,59 @@ class PaymentBatchTest {
         assertThat(job("ORD_PAYMENT_EXPIRY").get("LOCK_EXPIRES_AT")).isNull();
         BatchRunRow third = batch.expireOverdueOrders();   // 잠금이 풀린 뒤에는 다시 실행
         assertThat(third).isNotNull();
+    }
+
+    @Test
+    @DisplayName("동시성: 만료 배치가 고른 주문의 기한을 결제 시작이 먼저 늘리면 배치는 기다렸다 건너뛰고, 배치가 먼저 만료하면 결제 시작은 거부 (IM-963 A)")
+    void expiryVsPaymentStart() throws Exception {
+        String easyDue = "UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'PAYMENT_DUE_EASY_PAY'";
+        PaymentStartRequest easy = new PaymentStartRequest("EASY_PAY", "KAKAO_PAY");
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            jdbc.update(easyDue, "60");
+            codes.reload();
+            String a = newOrder();
+            overdue(a);   // 주문한 지 40분, 저장된 기한은 10분 전
+            Future<BatchRunRow> f = new org.springframework.transaction.support.TransactionTemplate(tm).execute(s -> {
+                payments.start(MEMBER, a, SalesChannel.APP, key(), "127.0.0.1", easy);   // 주문 행을 잠근 채 기한을 늘림 (커밋 전)
+                Future<BatchRunRow> b = ex.submit(() -> batch.expireOverdueOrders());
+                assertThat(someoneWaits(10_000)).as("배치가 주문 행을 기다림").isTrue();
+                return b;
+            });
+            BatchRunRow r = f.get(30, TimeUnit.SECONDS);
+            assertThat(orderStatus(a)).isEqualTo("PAYMENT_PENDING");
+            assertThat(jdbc.queryForObject("SELECT PAYMENT_DUE_AT FROM ORD_ORDER WHERE ORDER_NO = ?", LocalDateTime.class, a)).isEqualTo(NOW.plusMinutes(20));
+            assertThat(n(run(r).get("SKIP_CNT"))).isEqualTo(2);   // 이 주문 + 테스트 데이터 주문 4
+
+            String b = newOrder();
+            overdue(b);
+            batch.expireOverdueOrders();
+            assertThat(orderStatus(b)).isEqualTo("PAYMENT_EXPIRED");
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> payments.start(MEMBER, b, SalesChannel.APP, key(), "127.0.0.1", easy))
+                    .isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.ORDER_NOT_PAYABLE));
+        } finally {
+            ex.shutdown();
+            jdbc.update(easyDue, "30");
+            codes.reload();
+        }
+    }
+
+    /** 잠금을 기다리는 트랜잭션이 생길 때까지 최대 ms 동안 본다 */
+    private boolean someoneWaits(long ms) {
+        long end = System.currentTimeMillis() + ms;
+        try {
+            while (System.currentTimeMillis() < end) {
+                try (java.sql.Connection c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword());
+                     java.sql.ResultSet rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")) {
+                    rs.next();
+                    if (rs.getInt(1) > 0) return true;
+                }
+                Thread.sleep(50);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        return false;
     }
 
     @Test

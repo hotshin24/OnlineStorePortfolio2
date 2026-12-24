@@ -35,6 +35,15 @@ public class OrderPolicy {
     /** 통합 결제창 공통 결제 기한 (PAYMENT_DUE_DEFAULT, CM-41 A) */
     public Duration paymentDueDefault() { return p.duration(PolicyKey.ORDER_PAYMENT_DUE_DEFAULT); }
 
+    /** 고른 결제 수단의 결제 기한 (PAYMENT_DUE_CARD·PAYMENT_DUE_EASY_PAY, CM-41 A, 구현 IM-963 A). 2차 수단은 그 수단을 열 때 더한다 */
+    public Duration paymentDue(String paymentMethodCd) {
+        return p.duration(switch (paymentMethodCd) {
+            case "CARD" -> PolicyKey.ORDER_PAYMENT_DUE_CARD;
+            case "EASY_PAY" -> PolicyKey.ORDER_PAYMENT_DUE_EASY_PAY;
+            default -> throw new IllegalArgumentException("결제 기한 정책값이 없는 결제 수단: " + paymentMethodCd);
+        });
+    }
+
     /** 고객 주문 목록 기본 조회 개월 (ORDER_LIST_DEFAULT_PERIOD, CM-37 A) */
     public int listDefaultMonths() { return p.number(PolicyKey.ORDER_LIST_DEFAULT_PERIOD); }
 

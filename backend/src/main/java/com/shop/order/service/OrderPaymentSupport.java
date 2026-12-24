@@ -37,9 +37,11 @@ public class OrderPaymentSupport {
 
     private final BusinessCalendar calendar;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final com.shop.order.OrderPolicy policy;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
-                               com.shop.member.service.MemberLockSupport memberLocks) {
+                               com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy) {
+        this.policy = policy;
         this.memberLocks = memberLocks;
         this.calendar = calendar;
         this.mapper = mapper;
@@ -62,6 +64,20 @@ public class OrderPaymentSupport {
         OrderPaymentState o = mapper.lockForPaymentById(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);
         return o;
+    }
+
+    /** 고른 결제 수단의 결제 기한 = 주문 일시 + 수단별 정책값 (주문 3-4 A, CM-41 A, 구현 IM-963 A) */
+    public LocalDateTime paymentDueAt(OrderPaymentState o, String paymentMethodCd) {
+        return o.orderedAt.plus(policy.paymentDue(paymentMethodCd));
+    }
+
+    /** 결제 기한을 고른 수단의 기한으로 바꾼다. 같으면 쓰지 않는다. 주문 행을 잠근 트랜잭션에서만 부른다 (만료 배치도 같은 행을 잠그고 다시 읽는다) */
+    public void changePaymentDue(OrderPaymentState o, LocalDateTime due) {
+        if (due.equals(o.paymentDueAt)) return;
+        o.paymentDueAt = due;
+        if (mapper.updatePaymentDue(o) == 0)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
+        o.rowVer++;
     }
 
     /** 결제 완료 반영. 공급 조치 기한 = 결제 완료일 + 3영업일 (8-4 A, IM-69 A 공통 영업일 계산) */

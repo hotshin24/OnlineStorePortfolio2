@@ -254,10 +254,14 @@
             <if test="f.reason != null"> AND r.SHIPMENT_REQUEST_REASON_CD = #{f.reason}</if>
             <if test="f.serviceType != null"> AND r.DELIVERY_SERVICE_TYPE_CD = #{f.serviceType}</if>
             <if test="f.holdOnly"> AND r.ACTIVE_HOLD_CNT &gt; 0</if>
-            <if test="f.openOnly or f.overdueBefore != null or f.dueSoonFrom != null">
+            <if test="f.openOnly or f.overdueBefore != null or f.dueSoonFrom != null or f.cutoffPaidFrom != null">
                AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')</if>
             <if test="f.overdueBefore != null"> AND r.SHIP_DUE_DT &lt; #{f.overdueBefore}</if>
             <if test="f.dueSoonFrom != null"> AND r.SHIP_DUE_DT BETWEEN #{f.dueSoonFrom} AND #{f.dueSoonTo}</if>
+            <!-- 당일 출고 마감 지난 미지시 (IM-964 B, DC-49 A): 주문 원인 요청만 결제 완료 일시로 오늘 출고 대상을 가린다 (IX_ORD_ORDER_PAYMENT_COMPLETED_AT) -->
+            <if test="f.cutoffPaidFrom != null">
+               AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.WAREHOUSE_RELEASED_AT IS NULL
+               AND o.PAYMENT_COMPLETED_AT &gt;= #{f.cutoffPaidFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{f.cutoffPaidTo}</if>
             <if test="f.shortageOnly">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY &gt; 0)</if>
             <if test="f.cancelRequestedBefore != null or f.awaitingBefore != null">
