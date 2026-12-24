@@ -23,7 +23,7 @@ helpers() {
   [ -n "$(mine proxy db_proxy.py)" ] || { nohup python3 -B "$HERE/db_proxy.py" >"$W/proxy.log" 2>&1 & echo $! >"$W/proxy.pid"; }
   wait_http 8497; wait_http 8498
 }
-export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon.idletimeout=60000"      # 새로 뜬 Gradle 데몬은 1분 쉬면 스스로 꺼진다. gradlew --stop은 다른 세션의 데몬까지 끄므로 쓰지 않는다
+export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false"      # 데몬은 여러 세션이 함께 쓴다. 우리 빌드는 붙지도 남기지도 않고, 남의 데몬을 끄지도 않는다
 classpath() { (cd "$ROOT/backend" && sh ./gradlew -q -I "$HERE/classpath.gradle" chaosClasspath); }
 start() {
   [ -z "$(port 8499)" ] || die "8499가 이미 쓰이는 중"; helpers
@@ -43,7 +43,10 @@ restore() {
 down() { stop; halt proxy db_proxy.py; halt model fake_model.py; halt pg fake_pg.py
   for p in $(port 8499); do lsof -a -p "$p" -d cwd -Fn | grep -q "$ROOT/backend" && kill "$p"; done      # 준비 중에 Gradle이 띄운 서버. 이 작업 트리의 것만
   docker rm -fv shop-chaos >/dev/null 2>&1 || true; echo "shop-chaos와 도우미를 내림. 결과는 $W"; }
-round() {
+# 차례를 잡기 전에 본다 (12-24, 1번과 정함): 스왑 7GB 아래, 내장 디스크 여유 20GB 이상
+roomy() { local m g; m=${CHAOS_SWAP_MB:-$(sysctl -n vm.swapusage | sed -E 's/.*used = ([0-9]+).*/\1/')}; g=$(df -g "$HOME" | awk 'END{print $4}')
+  [ "$m" -lt 7168 ] || die "스왑이 ${m}MB로 7GB 이상. 차례를 잡지 않음. 1번에 알릴 것"; [ "$g" -ge 20 ] || die "내장 디스크 여유가 ${g}GB로 20GB 아래. 차례를 잡지 않음. 1번에 알릴 것"; }
+round() { roomy
   local min="$1" what="$2"; shift 2; bash "$TURN_SH" take 14번 "$min" "$what" || exit 1      # 못 잡으면 아무것도 만들지 않고 끝낸다
   trap 'c=$?; trap - EXIT; set +e; down; bash "$TURN_SH" done 14번; exit $c' EXIT; trap 'kill -TERM -- "-${job:-$$}" 2>/dev/null; exit 130' INT TERM HUP
   # 정리할 1분을 남기고 시간이 되면 끝나지 않았어도 멈춘다. 따로 묶은 프로세스 무리째 끈다
