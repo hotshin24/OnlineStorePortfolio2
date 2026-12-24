@@ -1,0 +1,75 @@
+"""주문 10년 삭제 프로시저(ORD_TEN_YEAR_PURGE_ONE)를 단계에서 조립한다. 주인은 2번이다.
+프로시저는 일부만 고칠 수 없어 뒤 V 파일이 앞의 것을 통째로 덮어쓴다. 그래서 세션마다 전체를 쓰지 않고 STEPS에 자기 단계만 더하고, 2번이 next에 합칠 때 모든 단계를 담은 하나를 새 V 파일로 만든다.
+빠진 단계 찾기: 지우는 테이블을 FK로 가리키는 자식 테이블은 ① 여기서 지우거나 ② 남아 있으면 주문을 건너뛰거나(SKIP) ③ NOT_NEEDED에 까닭이 있어야 한다. 아니면 --check가 실패한다.
+  단계 하나를 빼면 --check가 실패하는지는 test_purge.py가 단계마다 하나씩 빼며 본다. FK가 없는 참조(값 참조)는 찾지 못하므로 REFS에 적는다.
+사용: python3 tools/pdfgen/ddl/next/purge.py --check | --out <V 파일 경로>
+"""
+import glob, os, re, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+import gen_next as N
+MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
+# 끼우는 자리: V26의 문장 바로 앞. 이 문장이 바뀌면 멈춘다
+SLOT = {
+    'SKIP': "  -- 번호 보관 (",                                    # 밖에서 가리키는 행이 있으면 주문을 건너뛰는 조건의 끝
+    'BEFORE_SHIPMENT': "  DELETE FROM DLV_SHIPMENT_STATUS_HIST\n",   # 배송 행을 지우기 전 (번호 보관은 끝난 뒤)
+    'BEFORE_PAYMENT': "  DELETE FROM PAY_CASH_RECEIPT ",
+    'BEFORE_CLAIM': "  DELETE FROM CLM_CLAIM_STATUS_HIST ",
+    'BEFORE_ORDER': "  DELETE FROM ORD_ORDER_ITEM_DETAIL ",
+}
+# (이름, 자리, 차수, 근거, SQL). SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
+STEPS = [
+]
+# 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
+NOT_NEEDED = {
+}
+# FK 없이 값으로 가리키는 자식: (자식, 부모). FK 자식과 똑같이 본다
+REFS = [
+    ('DLV_PICKUP_REQUEST', 'ORD_ORDER'), ('DLV_PICKUP_REQUEST', 'CLM_CLAIM'), ('DLV_PICKUP_REQUEST_ITEM', 'CLM_CLAIM_ITEM'),  # 배송 2차: 주문·클레임 번호를 값으로 가짐 (DC-194 A)
+]
+
+
+def base(folder=MIG):
+    s = open(os.path.join(folder, BASE), encoding='utf-8').read()
+    m = re.search(r'CREATE PROCEDURE ' + PROC + r'\(.*?\nEND(?: one)?\$\$\n', s, re.S); assert m, PROC + '을 V26에서 찾지 못함'; return m[0]
+
+
+def assemble(steps, folder=MIG):
+    s = base(folder)
+    for slot, mark in SLOT.items():
+        assert s.count(mark) == 1, (slot, '끼울 자리를 찾지 못함')
+        add = ''.join(f'  -- [{ph}] {name} ({basis})\n{sql.strip(chr(10))}\n' for name, sl, ph, basis, sql in steps if sl == slot)
+        if add: s = s.replace(mark, add + '\n' + mark)
+    return s
+
+
+def deleted(sql): return set(re.findall(r'\bDELETE\s+(?:\w+\s+)?FROM\s+(\w+)', sql)) - {'TMP_ORD10_SHIPMENT'}
+
+
+def check(steps, folder=MIG, not_needed=None, refs=None):
+    not_needed = NOT_NEEDED if not_needed is None else not_needed; refs = REFS if refs is None else refs
+    tabs, fks = N.state(folder); sql = N.strip_comments(assemble(steps, folder)); gone = deleted(sql); head = sql[:sql.index('INSERT INTO SYS_RETIRED_KEY')]; bad = []
+    for t in sorted(gone - set(tabs)): bad.append(f'없는 테이블을 지움: {t}')
+    kids = {(c, p) for c, _x, p, _y in fks.values()} | {(c, p) for c, p in refs if c in tabs}
+    for c, p in sorted(kids):
+        if p not in gone or c in gone or c == p or (c, p) in not_needed: continue
+        if re.search(rf'\b{c}\b', head): continue      # 남아 있으면 건너뛰는 조건에서 봄
+        bad.append(f'빠진 단계: {c}가 지우는 테이블 {p}를 가리킴')
+    for k in not_needed:
+        if k not in kids: bad.append(f'NOT_NEEDED에 있으나 그런 참조가 없음: {k}')
+    return bad, gone
+
+
+def main():
+    bad, gone = check(STEPS)
+    for b in bad: print('✗', b)
+    print(f'단계 {len(STEPS)}개, 지우는 테이블 {len(gone)}개, 문제 {len(bad)}개')
+    if '--out' in sys.argv and not bad:
+        f = sys.argv[sys.argv.index('--out') + 1]; n = os.path.basename(f)
+        names = '\n'.join(f'--   [{ph}] {name}: {basis}' for name, _s, ph, basis, _q in STEPS)
+        open(f, 'w', encoding='utf-8').write(f'-- {n}: 주문 10년 삭제 프로시저를 지금까지의 모든 단계로 다시 만든다 (주인 2번).\n-- tools/pdfgen/ddl/next/purge.py가 만든다. 손으로 고치지 않고 STEPS를 고친다. 1차 단계(V26)에 더한 것:\n{names}\n\n'
+                                              f'SET NAMES utf8mb4;\nDROP PROCEDURE {PROC};\nDELIMITER $$\n{assemble(STEPS)}DELIMITER ;\n')
+        print('만듦', f)
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__': main()
