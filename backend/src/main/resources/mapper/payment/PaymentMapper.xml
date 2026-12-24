@@ -180,6 +180,7 @@
                RESULT_CONFIRM_REASON_CN = #{resultConfirmReasonCn},
                MANUAL_CHECK_REQUIRED_YN = #{manualCheckRequiredYn},
                MANUAL_CHECK_REASON_CD = #{manualCheckReasonCd},
+               <if test="manualCheckOpened">MANUAL_CHECK_RESOLVED_AT = NULL, MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = NULL,</if>
                PG_EASY_PAY_PROVIDER_RAW_VAL = #{pgEasyPayProviderRawVal},
                EASY_PAY_INNER_METHOD_CD = #{easyPayInnerMethodCd},
                EASY_PAY_INNER_CARD_AMT = #{easyPayInnerCardAmt},

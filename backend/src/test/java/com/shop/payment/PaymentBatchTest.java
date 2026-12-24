@@ -381,6 +381,21 @@ class PaymentBatchTest {
     }
 
     @Test
+    @DisplayName("결과 불명 조회: 앞 예외를 운영자가 끝낸 결제도 조회 한도에 닿으면 예외를 다시 연다 (완료 일시·처리자를 비움)")
+    void inquiryLimitReopensResolvedException() {
+        String no = startCard(newOrder());
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID SET pr.MANUAL_CHECK_REQUIRED_YN = 'Y', pr.MANUAL_CHECK_REASON_CD = 'OTHER',"
+                + " pr.MANUAL_CHECK_RESOLVED_AT = ?, pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = 1 WHERE p.PAYMENT_NO = ?", NOW, no);
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        Map<String, Object> pr = jdbc.queryForMap("SELECT pr.* FROM PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID WHERE p.PAYMENT_NO = ?", no);
+        assertThat(pr).containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null)
+                .containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", null);
+    }
+
+    @Test
     @DisplayName("결과 불명 조회: 승인 요청 뒤 2분 넘게 인증 완료에 머문 결제를 결과 불명으로 바꾸고 같은 실행에서 조회")
     void stuckAuthenticated() {
         String orderNo = newOrder();

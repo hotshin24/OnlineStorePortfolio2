@@ -574,6 +574,8 @@ public class PaymentService {
     static void manual(PaymentProcessingRow pr, String reasonCd, String text) {
         pr.manualCheckRequiredYn = "Y";
         pr.manualCheckReasonCd = reasonCd;
+        pr.manualCheckResolvedAt = null;   // 앞 예외를 끝낸 결제에 새 예외가 생기면 다시 연다 (앞 처리는 관리자 작업 로그)
+        pr.manualCheckOpened = true;
         pr.resultConfirmReasonCn = cut(text, 167);
     }
 
