@@ -61,7 +61,7 @@ public class PickupCountService {
         w.manualDeliveryBasisCn = basis.strip();
         w.manualDeliveryInputAt = now;
         w.manualDeliveryInputByAdminUserId = adminId;
-        if (k.linesOf(waybillId).stream().anyMatch(l -> k.closed(l.pickupRequestItemId))) PickupSync.flag(w, "OTHER", now);   // 끝난 회수에 뒤늦게 온 박스
+        if (k.late(w)) PickupSync.flag(w, "OTHER", now);   // 끝난 회수에 뒤늦게 온 박스
         else if (w.pickupWaybillManualCheckReasonCd != null && w.manualCheckResolvedAt == null) w.manualCheckResolvedAt = now;
         sync.write(w);
         sync.apply(k, now, Cause.admin(basis.strip(), waybillId));
@@ -96,7 +96,7 @@ public class PickupCountService {
             l.countedAt = now;
             l.countedByAdminUserId = adminId;
             l.courierDamagedQty = c.damagedQty();
-            resolveIfEven(l, now, adminId);
+            resolveIfEven(k, l, now, adminId);
             sync.write(l);
         }
         sync.write(w);   // 같은 화면을 두 사람이 저장하면 나중 것을 거절하도록 박스의 행 버전도 올린다
@@ -134,7 +134,7 @@ public class PickupCountService {
         l.courierDamagedQty = Math.min(l.courierDamagedQty, countedQty);
         l.differenceResolvedAt = null;
         l.differenceResolvedByAdminUserId = null;
-        resolveIfEven(l, now, adminId);
+        resolveIfEven(k, l, now, adminId);
         sync.write(l);
         sync.apply(k, now, Cause.admin(reason.strip(), waybillId));
         return PickupResult.of(k, w.pickupId);
@@ -143,7 +143,8 @@ public class PickupCountService {
     static String correctBlocked(Locked k, Waybill w, Line l) {
         if (l.countedQty == null) return "아직 세지 않은 상품입니다.";
         if ("BOX_LOST".equals(l.countMethodCd)) return "분실로 확정한 박스입니다.";
-        if (k.closed(l.pickupRequestItemId)) return "끝난 회수입니다.";
+        if (k.closed(l.pickupRequestItemId) && !k.withdrawn(l.pickupRequestItemId)) return "끝난 회수입니다.";
+        if (k.item(l.pickupRequestItemId).excessHandlingCd != null && k.withdrawn(l.pickupRequestItemId)) return "철회한 상품을 이미 처리했습니다.";
         if (k.item(l.pickupRequestItemId).inspectedAt != null) return "반품 검수를 이미 저장했습니다.";
         return l.lossPickupWaybillAccidentId != null || l.damagePickupWaybillAccidentId != null ? "배송 사고에 이어진 상품입니다." : null;
     }
@@ -189,7 +190,8 @@ public class PickupCountService {
             l.countMethodCd = "BOX_LOST";
             l.countedAt = now;
             l.countedByAdminUserId = adminId;
-            l.courierLostQty = l.bookedQty;
+            if (k.withdrawn(l.pickupRequestItemId)) l.notPackedQty = l.bookedQty;   // 철회한 상품은 넣지 않은 것으로 본다. 배상 청구에도 들어가지 않는다
+            else l.courierLostQty = l.bookedQty;
             l.differenceResolvedAt = now;
             l.differenceResolvedByAdminUserId = adminId;
             sync.write(l);
@@ -219,6 +221,12 @@ public class PickupCountService {
         i.excessHandledAt = now;
         i.excessHandledByAdminUserId = adminId;
         i.dirty = true;
+        Request r = k.request(requestId);
+        if (r.pickupRequestStatusCd.equals("CANCELED") && r.pickupManualCheckReasonCd != null && r.manualCheckResolvedAt == null
+                && k.itemsOf(requestId).stream().noneMatch(PickupSync::excessOpen)) {
+            r.manualCheckResolvedAt = now;
+            r.dirty = true;
+        }
         sync.apply(k, now, Cause.NONE);
         return PickupResult.of(k, k.request(requestId).currentPickupId);
     }
@@ -227,11 +235,13 @@ public class PickupCountService {
         if (i.excessArrivedQty == 0) return "더 온 상품이 없습니다.";
         if (i.excessHandlingCd != null) return "이미 처리했습니다.";
         Request r = k.request(i.pickupRequestId);
-        return r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") || r.pickupRequestStatusCd.equals("CANCELED") ? "끝난 회수입니다." : null;
+        return r.pickupRequestStatusCd.equals("PICKUP_COMPLETED") ? "끝난 회수입니다." : null;
     }
 
-    private static void resolveIfEven(Line l, LocalDateTime now, long adminId) {
-        if (l.shortageQty() > 0) return;
+    /** 부족하지 않으면 바로 확정한다. 철회한 상품이 없는 것은 고객이 넣지 않은 것이라 묻지 않고 확정한다 (DC-271 A) */
+    private static void resolveIfEven(Locked k, Line l, LocalDateTime now, long adminId) {
+        if (l.shortageQty() > 0 && k.withdrawn(l.pickupRequestItemId)) l.notPackedQty = l.shortageQty();
+        else if (l.shortageQty() > 0) return;
         l.differenceResolvedAt = now;
         l.differenceResolvedByAdminUserId = adminId;
     }

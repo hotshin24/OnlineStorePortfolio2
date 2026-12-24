@@ -188,7 +188,7 @@ public class PickupRequestService {
     }
 
     /**
-     * 회수 요청 취소. 내 상품만 든 박스는 그 송장만 취소하고, 다른 반품과 섞인 박스가 있으면 거절한다 (DC-271 답 대기).
+     * 회수 요청 취소. 내 상품만 든 박스는 송장을 취소하고, 다른 반품과 함께 담기로 한 박스는 그대로 보내며 내 상품만 세지 않는다 (DC-271 A).
      * 택배사에 먼저 취소를 보내고 다시 잠가 확인한 뒤 반영한다. 중간에 끊겨도 같은 요청을 다시 보내면 이어진다.
      */
     public PickupResult cancel(long requestId, String reasonDesc, long rowVersion) {
@@ -229,20 +229,19 @@ public class PickupRequestService {
         });
     }
 
+    /** 함께 취소할 박스: 아직 가져가지 않았고 내 상품만 든 것 */
     private static List<Waybill> open(Locked k, Request r) {
-        return k.waybillsOfRequest(r.pickupRequestId).stream().filter(w -> Locked.state(w) == PickupWaybillState.ISSUED).toList();
+        return k.waybillsOfRequest(r.pickupRequestId).stream().filter(w -> Locked.state(w) == PickupWaybillState.ISSUED && !shared(k, w, r)).toList();
     }
 
     private static void requireCancelable(Locked k, Request r) {
         String why = cancelBlocked(k, r);
         if (why != null) throw conflict(why);
-        if (mixed(k, r)) throw new BusinessException(ErrorCode.PICKUP_NOT_DECIDED, MIXED);
     }
 
-    static final String MIXED = "다른 반품과 한 박스로 접수했습니다. 이 경우의 취소 방법은 아직 정해지지 않았습니다.";
-
-    static boolean mixed(Locked k, Request r) {
-        return open(k, r).stream().anyMatch(w -> k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> k.item(l.pickupRequestItemId).pickupRequestId != r.pickupRequestId));
+    /** 다른 반품의 상품이 함께 든 박스. 이미 취소된 반품의 상품은 세지 않는다. 그런 박스는 송장을 취소하지 않고 그대로 보낸다 (DC-271 A) */
+    static boolean shared(Locked k, Waybill w, Request r) {
+        return k.linesOf(w.pickupWaybillId).stream().anyMatch(l -> k.item(l.pickupRequestItemId).pickupRequestId != r.pickupRequestId && !k.closed(l.pickupRequestItemId));
     }
 
     static String cancelBlocked(Locked k, Request r) {

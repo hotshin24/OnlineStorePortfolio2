@@ -134,7 +134,7 @@ class PickupFlowTest {
                   LEFT JOIN (SELECT l.PICKUP_REQUEST_ITEM_ID, SUM(l.BOOKED_QTY) b, SUM(COALESCE(l.COUNTED_QTY, 0)) c FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = l.PICKUP_WAYBILL_ID
                               WHERE w.PICKUP_WAYBILL_STATUS_CD NOT IN ('PICKUP_FAILED', 'INVOICE_CANCELED') GROUP BY l.PICKUP_REQUEST_ITEM_ID) x ON x.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID
                   JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
-                 WHERE r.PICKUP_REQUEST_KEY_VAL LIKE 'CLAIM:%' AND r.CREATED_BY = '21' AND (i.BOOKED_QTY <> COALESCE(x.b, 0) OR i.ARRIVED_QTY + i.EXCESS_ARRIVED_QTY <> COALESCE(x.c, 0))""")).isEmpty();
+                 WHERE r.PICKUP_REQUEST_KEY_VAL LIKE 'CLAIM:%' AND r.CREATED_BY = '21' AND (i.BOOKED_QTY <> IF(i.CANCELED_QTY = i.REQUEST_QTY, 0, COALESCE(x.b, 0)) OR i.ARRIVED_QTY + i.EXCESS_ARRIVED_QTY <> COALESCE(x.c, 0))""")).isEmpty();
         // 접수 대기를 뺀 모든 요청의 지금 상태는 마지막 이력의 상태와 같다
         assertThat(jdbc.queryForList("""
                 SELECT r.PICKUP_REQUEST_ID FROM DLV_PICKUP_REQUEST r WHERE r.CREATED_BY = '21' AND r.PICKUP_REQUEST_STATUS_CD <>
@@ -509,14 +509,13 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("같이 신청한 두 반품을 한 박스로 접수한다. 묶음이 다르면 거절, 섞인 박스의 취소는 정해질 때까지 막고(DC-271), 접수 취소와 완료는 둘 다 함께 간다")
+    @DisplayName("같이 신청한 두 반품을 한 박스로 접수한다. 묶음이 다르면 거절, 접수 취소와 완료는 둘 다 함께 간다")
     void mergedVisit() {
         Made a = made(1), b = made(2);
         List<Box> one = List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 2))));
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> bookings.book(List.of(a.requestId(), b.requestId()), one));
         sameGroup(a, b);
         Booking first = admin(() -> bookings.book(List.of(b.requestId(), a.requestId()), one));
-        fails(ErrorCode.PICKUP_NOT_DECIDED, () -> requests.cancel(a.requestId(), "하나만 철회", ver(request(a))));
         admin(() -> bookings.cancelBooking(first.pickupId(), "방문일 변경"));
         assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
         assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_READY");
@@ -529,6 +528,62 @@ class PickupFlowTest {
         assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
         assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
         assertThat(item(b)).containsEntry("COURIER_DAMAGED_QTY", 1);
+    }
+
+    /** 두 반품을 한 박스로 접수하고 a만 취소한다. 박스는 그대로 간다 */
+    private String withdrawOne(Made a, Made b) {
+        sameGroup(a, b);
+        String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
+        admin(() -> requests.cancel(a.requestId(), "하나만 철회", ver(request(a))));
+        assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
+        assertThat(item(a)).containsEntry("CANCELED_QTY", 1).containsEntry("BOOKED_QTY", 0).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "CANCELED");
+        assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_BOOKED");
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "INVOICE_ISSUED");
+        return no;
+    }
+
+    @Test
+    @DisplayName("한 박스로 접수한 반품 하나만 철회(DC-271 A): 박스는 그대로 와서 남은 반품은 완료되고, 철회한 상품이 들어 있으면 더 온 상품으로 예외 처리한다")
+    void withdrawOneOfMergedArrives() {
+        Made a = made(1), b = made(1);
+        String no = withdrawOne(a, b);
+        arrived(no);
+        long box = boxId(no);
+        assertThat(box(box).get("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD")).isNull();
+        admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+        assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
+        assertThat(item(b)).containsEntry("ARRIVED_QTY", 1);
+        assertThat(item(a)).containsEntry("ARRIVED_QTY", 0).containsEntry("EXCESS_ARRIVED_QTY", 1).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "CANCELED");
+        assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED").containsEntry("PICKUP_MANUAL_CHECK_REASON_CD", "OTHER").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        admin(() -> counts.handleExcess(a.itemId(), "RETURN_TO_CUSTOMER", ver(item(a)), ADMIN));
+        assertThat(item(a)).containsEntry("EXCESS_HANDLING_CD", "RETURN_TO_CUSTOMER");
+        assertThat(request(a).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.handleExcess(a.itemId(), "RETURN_TO_CUSTOMER", ver(item(a)), ADMIN));
+    }
+
+    @Test
+    @DisplayName("한 박스로 접수한 반품 하나만 철회(DC-271 A): 철회한 상품이 없으면 묻지 않고 끝나고, 잘못 셌으면 고칠 수 있다. 둘 다 철회하면 송장도 취소된다")
+    void withdrawOneOfMergedAbsent() {
+        Made a = made(1), b = made(1);
+        String no = withdrawOne(a, b);
+        arrived(no);
+        long box = boxId(no);
+        admin(() -> counts.count(box, "MANUAL_COUNT", List.of(new CountLine(a.itemId(), 0, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+        assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
+        assertThat(request(a).get("PICKUP_MANUAL_CHECK_REASON_CD")).isNull();
+        Map<String, Object> line = jdbc.queryForMap("SELECT * FROM DLV_PICKUP_WAYBILL_ITEM WHERE PICKUP_WAYBILL_ID = ? AND PICKUP_REQUEST_ITEM_ID = ?", box, a.itemId());
+        assertThat(line).containsEntry("NOT_PACKED_QTY", 1);
+        assertThat(line.get("DIFFERENCE_RESOLVED_AT")).isNotNull();
+        admin(() -> counts.correct(box, a.itemId(), 1, "박스 바닥에서 찾음", ver(line), ADMIN));
+        assertThat(item(a)).containsEntry("EXCESS_ARRIVED_QTY", 1);
+        assertThat(request(a)).containsEntry("PICKUP_MANUAL_CHECK_REASON_CD", "OTHER");
+
+        clock.set(DAY8);
+        Made c = made(1), d = made(1);
+        String both = withdrawOne(c, d);
+        admin(() -> requests.cancel(d.requestId(), "나머지도 철회", ver(request(d))));
+        assertThat(box(boxId(both))).containsEntry("PICKUP_WAYBILL_STATUS_CD", "INVOICE_CANCELED");
+        assertThat(request(d)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
     }
 
     // ---------------------------------------------------------------- 조회
