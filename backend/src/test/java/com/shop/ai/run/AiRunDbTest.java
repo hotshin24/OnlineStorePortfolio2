@@ -840,6 +840,8 @@ class AiRunDbTest {
         });
         waitUntil(() -> engine.load().runs() == 0);
         assertThat(count("SYS_AI_RUN WHERE AI_RUN_STATUS_CD='FAILED' AND ANSWER_ENC IS NOT NULL")).as("서버가 멈춘 점검의 자식에 남은 목록").isPositive();
+        // f는 자식이 없는 도우미에 억지로 자식을 붙인 준비라 그 버전의 상한만 맞춰 준다. 끝에서 되돌린다
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=2 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=?)", f[0]);
         for (String r : AiDailyChecks.RULES) assertThat(checks.sample(r, 20)).as(r).isEmpty();
 
         long run = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL='key-dc-1'", Long.class);
@@ -880,6 +882,7 @@ class AiRunDbTest {
                 missed.add(rule + ": " + e.getMostSpecificCause().getMessage());
             }
         }));
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CHILD_RUN_LIMIT_CNT=0 WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN WHERE AI_RUN_ID=?)", f[0]);
         assertThat(missed).isEmpty();
     }
 
