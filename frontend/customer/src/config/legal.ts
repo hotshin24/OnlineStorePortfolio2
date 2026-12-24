@@ -123,7 +123,7 @@ export const privacySections: InfoSection[] = [
     blocks: [
       "The basis on which we process your personal data is as follows:",
       { list: [
-        "Where it is necessary to obtain your prior consent to the processing concerned in order for us to be allowed to do it, we will obtain and rely on your consent in relation to the processing concerned. Examples are marketing messages and the transfer of usage data outside Korea.",
+        "Where it is necessary to obtain your prior consent to the processing concerned in order for us to be allowed to do it, we will obtain and rely on your consent in relation to the processing concerned. An example is marketing messages.",
         "Otherwise, we will process your personal data only where the processing is necessary:",
         "For the performance of a contract to which you are a party, or in order to take steps at your request prior to entering into such a contract, such as taking payment and delivering your order;",
         "To comply with a legal obligation, such as keeping records of orders, payments and complaints; or",
@@ -232,11 +232,9 @@ export const privacySections: InfoSection[] = [
   {
     heading: "Transfer of your information outside Korea",
     blocks: [
-      "Your personal information is stored in Korea. We transfer information outside Korea only if you give a separate, optional consent.",
-      "We do not send this information yet. When we start, we will do so only for members who have given this consent.",
-      "If you give that consent, we will send a random analytics identifier and your on-site usage (pages viewed, clicks) to Demo Analytics Inc. in the United States. It will be sent over an encrypted connection when you use the Site, and used to understand how the Site is used and to improve it. Your name, contact details and order details will not be sent.",
-      "When you withdraw the consent or delete your account, we will stop sending the information.",
-      "You can refuse this consent when you create your account, or withdraw it at any time in [My Account](/account). Refusing does not stop you from using any service.",
+      "Your personal information is stored in Korea.",
+      "We do not send information about how you use the Site to an analytics company outside Korea, and we do not ask for your consent to such a transfer. If you gave us that consent when you joined, nothing has been sent on the basis of it.",
+      "If we start to use such a service, we will first publish a new version of this policy and tell you what is sent, to whom, why and for how long it is kept.",
     ],
   },
   {
@@ -281,7 +279,7 @@ export const privacySections: InfoSection[] = [
       { label: "Category 1: Strictly necessary", text: "These are essential in order to enable you to move around the Site and use its features. A sign-in cookie keeps you signed in; it is renewed while you use the Site, ends after 14 days without a visit and is deleted when you sign out. Short-lived cookies, lasting 30 minutes or less, carry you through identity verification, joining, resetting your password and signing in with Kakao, Naver, Google or Apple. Scripts on the page cannot read these cookies." },
       { label: "Category 2: Functionality", text: "These remember the choices you make. The items in your bag (product, quantity and the time you added them) are stored in your browser, not on our servers, and are cleared when you sign out. A random device identifier is also stored in your browser, so that we can recognise the device you sign in with and let you stay signed in on it." },
       { label: "Category 3: How you found us", text: "If you arrive from another website or an advertising campaign, the name of that website or campaign is kept in your browser: up to 90 days for your first visit, and until you close the tab for the current visit. It is sent to us only if you create an account, and the first-visit record is then removed from your browser." },
-      { label: "Category 4: Analytics", text: "We do not use these yet. When we start, they will help us to understand how people use our Site. We will use them only if you have given your consent to the transfer of information outside Korea described above, and they will not contain your name or contact details." },
+      { label: "Category 4: Analytics", text: "We do not use these." },
       "We do not use targeting or advertising cookies, and we do not use social media cookies that follow you to other websites.",
     ],
   },

@@ -24,7 +24,6 @@ const DATA: { item: string; label: string; text: string }[] = [
   { item: "MARKETING_PRIVACY_COLLECTION", label: "Marketing use of my information", text: "Use my purchase and browsing history to tailor offers." },
   { item: "BODY_INFORMATION", label: "Body measurements", text: "Keep my height and weight for size advice (coming soon)." },
   { item: "ADVERTISING_PLATFORM_SHARE", label: "Sharing with ad platforms", text: "Share data with advertising platforms for tailored ads (coming soon)." },
-  { item: "ANALYTICS_OVERSEAS_TRANSFER", label: "Transfer abroad for analytics", text: "Send anonymous usage data to our analytics provider abroad." },
   { item: "PRIVACY_USAGE_NOTICE", label: "Yearly notice of how my data is used", text: "Receive a yearly summary of how your personal information is used and shared." },
 ];
 
