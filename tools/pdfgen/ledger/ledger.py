@@ -141,7 +141,7 @@ def main():
             st = '제외'
         elif kind == '보류':
             st = '보류 (사용자 지시 때만)'
-        elif d and h and times.get(d[1][:7], 0) >= max(int(h[1]), int(s[0]) if s else 0):
+        elif d and h and times.get(d[1][:7], 0) >= max(int(h[1]), int(s[0]) if s and kind == '현재' else 0):   # 결정 기록은 원본 하나를 수백 개가 함께 써서 자기 PDF의 시각만 본다. 원본과 글자가 같은지는 26일 통합 커밋에서 다시 비교한다
             st = LEVEL[level(d)]
         elif kind == '기록':
             st = '기록 유지, 내용 대조 대기' if who != '-' else '기록 유지'
