@@ -85,11 +85,6 @@ public class AiRunService {
 
     public record Selected(String runNo, long skuId) {}
 
-    /** 카드번호, 전화번호, 계좌번호처럼 이어진 숫자 9개부터. 사이의 빈칸과 -는 하나까지 본다. 주문번호는 뺀다 */
-    private static final java.util.regex.Pattern LONG_NUMBER = java.util.regex.Pattern.compile("[0-9](?:[ -]?[0-9]){8,}"), ORDER_NO = java.util.regex.Pattern.compile("\\b20[0-9]{6}-[A-Z0-9]{6}\\b");
-
-    static boolean hasLongNumber(String s) { return LONG_NUMBER.matcher(ORDER_NO.matcher(s).replaceAll("#")).find(); }
-
     public record Accepted(Map<String, Object> run, boolean created) {}
 
     public record Agent(String agentCd, String agentNm, List<String> examples) {}
@@ -163,7 +158,7 @@ public class AiRunService {
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
-        if (subject instanceof AiSubject.Member && hasLongNumber(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
+        if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");   // 저장하기 전에
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");
