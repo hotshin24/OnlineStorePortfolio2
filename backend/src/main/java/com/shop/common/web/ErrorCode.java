@@ -304,6 +304,12 @@ public enum ErrorCode {
     LOGIN_METHOD_LAST(HttpStatus.CONFLICT),                // 마지막 로그인 수단은 해제할 수 없음 (구현 IM-925 A 반영 해석)
     LOGIN_METHOD_NOT_FOUND(HttpStatus.NOT_FOUND),          // 연결되지 않은 로그인 수단
     SOCIAL_REAUTH_REQUIRED(HttpStatus.FORBIDDEN),          // 소셜만 쓰는 회원의 탈퇴: 제공자로 다시 로그인 필요 (C-298 A)
+    AI_INPUT_INVALID(HttpStatus.BAD_REQUEST),              // AI 질문·요청 키·화면 값 오류
+    AI_NOT_ALLOWED(HttpStatus.FORBIDDEN),                  // 쓸 수 있는 도구가 하나도 없는 AI 도우미
+    AI_NOT_FOUND(HttpStatus.NOT_FOUND),                    // 없거나 남의 AI 실행·대화 (구분하지 않음)
+    AI_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),            // 같은 요청 키에 다른 질문, 또는 본문이 지워진 오래된 요청
+    AI_LIMITED(HttpStatus.TOO_MANY_REQUESTS),              // 동시 1건, 하루 횟수, 금액, 대기 수
+    AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),        // 모델이 꺼짐, 사용 중인 설정이 없거나 코드와 다름, 업체 지출 한도
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

@@ -58,12 +58,14 @@ public class MemberWithdrawalBatchService {
     private final FieldCipher cipher;
     private final com.shop.member.social.SocialLoginService social;
     private final com.shop.member.mapper.DeliveryAddressMapper addresses;
+    private final com.shop.ai.run.AiMemberSupport ai;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
-                                        com.shop.member.mapper.DeliveryAddressMapper addresses) {
+                                        com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai) {
+        this.ai = ai;
         this.runner = runner;
         this.mapper = mapper;
         this.grades = grades;
@@ -138,6 +140,7 @@ public class MemberWithdrawalBatchService {
         mapper.deleteTokens(memberId);
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
+        ai.forget(memberId, now);   // AI 질문과 답은 바로 지우고 회원 연결을 끊음 (AI-80 A)
         return Result.WITHDRAWN;
     }
 

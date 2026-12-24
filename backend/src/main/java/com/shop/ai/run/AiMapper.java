@@ -1,0 +1,103 @@
+package com.shop.ai.run;
+
+import com.shop.ai.run.AiRows.Conversation;
+import com.shop.ai.run.AiRows.ModelCall;
+import com.shop.ai.run.AiRows.Run;
+import com.shop.ai.run.AiRows.Spent;
+import com.shop.ai.run.AiRows.ToolCall;
+import com.shop.ai.run.AiRows.Version;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+/** AI 실행 저장. 상태를 바꾸는 UPDATE는 모두 이전 상태를 조건으로 하고, 0행이면 이미 다른 쪽이 끝낸 것이다 */
+@Mapper
+public interface AiMapper {
+
+    List<Version> findVersions(@Param("agentCd") String agentCd);
+
+    Version findLastVersion(@Param("agentCd") String agentCd);
+
+    Version findInUse(@Param("agentCd") String agentCd);
+
+    void insertVersion(Version v);
+
+    int endUse(Version v);
+
+    int startUse(Version v);
+
+    /** 주인·에이전트가 맞고 아직 이어 물을 수 있는 대화. 없으면 null */
+    Conversation findOpenConversation(@Param("no") String no, @Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId,
+                                      @Param("agentCd") String agentCd, @Param("now") LocalDateTime now);
+
+    void insertConversation(Conversation c);
+
+    int addQuestion(Conversation c);
+
+    /** 같은 대화에서 끝난 질문과 답, 최근 것부터 */
+    List<Run> findPreviousTurns(@Param("conversationId") long conversationId, @Param("limit") int limit);
+
+    Run findByRequestKey(@Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId, @Param("key") String key);
+
+    /** 주인이 아니면 null */
+    Run findOwn(@Param("runNo") String runNo, @Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId);
+
+    int countActive(@Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId);
+
+    int countAcceptedSince(@Param("memberId") Long memberId, @Param("adminUserId") Long adminUserId, @Param("since") LocalDateTime since);
+
+    List<Spent> sumSpentSince(@Param("since") LocalDateTime since);
+
+    int countSpendLimitAfter(@Param("after") LocalDateTime after);
+
+    void insertRun(Run r);
+
+    int startRun(Run r);
+
+    /** 다음 호출을 적기 전에. 취소되었거나 닫힌 실행이면 0행 */
+    int progress(Run r);
+
+    int requestCancel(Run r);
+
+    int cancelAccepted(Run r);
+
+    /** 끝 상태로. 실제 비용은 그 실행의 모델 호출 비용 합이다 */
+    int endRun(Run r);
+
+    /** 만료된 실행을 서버 중단으로 닫음 */
+    int expireRun(Run r);
+
+    List<Long> findExpired(@Param("now") LocalDateTime now);
+
+    int extend(@Param("ids") Collection<Long> ids, @Param("expiresAt") LocalDateTime expiresAt);
+
+    List<Long> findCancelRequested(@Param("ids") Collection<Long> ids);
+
+    void insertModelCall(ModelCall c);
+
+    int endModelCall(ModelCall c);
+
+    int deleteUncalled(@Param("runId") long runId, @Param("callSn") int callSn);
+
+    void insertToolCall(ToolCall c);
+
+    int endToolCall(ToolCall c);
+
+    int saveEvidence(ToolCall c);
+
+    List<Long> findActiveOfMember(@Param("memberId") long memberId);
+
+    /** 도는 실행을 권한 회수로 끝냄 (탈퇴) */
+    int revokeRun(Run r);
+
+    int unlinkRuns(Run r);
+
+    int unlinkConversations(Conversation c);
+
+    int closeOpenModelCalls(ModelCall c);
+
+    int closeOpenToolCalls(ToolCall c);
+}

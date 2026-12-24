@@ -1,0 +1,44 @@
+package com.shop.ai.agent;
+
+import com.shop.ai.answer.AiAnswerReader.DraftField;
+import com.shop.ai.engine.AiRunAllowance.Caps;
+import com.shop.ai.engine.AiRunExecutor.Lane;
+import com.shop.ai.engine.AiRunLoop;
+import com.shop.ai.model.AiModelClient.Options;
+import com.shop.ai.tool.AiTool;
+import com.shop.common.crypto.Hasher;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 에이전트 하나의 정의. 원본은 코드이고, 앱이 뜰 때 내용이 달라졌으면 새 설정 버전으로 등록한다 (AI-82 A).
+ * 접수는 사용 중 버전의 내용 해시가 이 정의와 같을 때만 받으므로, 실행 중에는 이 정의가 곧 그 버전의 설정이다.
+ */
+public record AiDefinition(String code, String name, List<String> examples, boolean forAdmin, Lane lane, String budgetType, String instruction,
+                           List<AiTool> tools, Map<String, String> labels, Map<String, DraftField> drafts, Caps caps, int childLimit,
+                           String vendor, String model, Options options, Map<String, Object> resultSchema, AiRunLoop.Timing timing, LocalDate priceVerified) {
+
+    private static final JsonMapper JSON = JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
+
+    /** 도구의 이름, 설명, 인자 모양, 돌려줄 칸 */
+    public String toolsJson() {
+        return JSON.writeValueAsString(tools.stream().map(t -> Map.of("name", t.name(), "description", t.description(), "params", t.schema(), "required", t.requiredParams(),
+                "fields", t.fields().stream().sorted().toList(), "maxRows", t.maxRows(), "menu", t.menu() == null ? "" : t.menu(), "scope", t.scope().name())).toList());
+    }
+
+    public String optionsJson() { return JSON.writeValueAsString(options); }
+
+    public String resultSchemaJson() { return JSON.writeValueAsString(resultSchema); }
+
+    /** 지시문, 모델, 도구, 결과 형식, 상한, 단가, 시간. 순서가 바뀌어도 같은 값이 나온다 */
+    public byte[] contentHash() {
+        return Hasher.sha256(JSON.writeValueAsString(List.of(instruction, vendor, model, options, toolsJson(), resultSchema, caps, childLimit,
+                timing.modelTimeout().toSeconds(), timing.total().toSeconds(), timing.maxRetries())));
+    }
+
+    public AiRunLoop.Agent agent() { return new AiRunLoop.Agent(code, model, instruction, tools, timing, options, resultSchema); }
+}

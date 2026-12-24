@@ -93,6 +93,24 @@ public class AiAnswerReader {
         return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
     }
 
+    /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
+    public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
+        Map<String, List<Map<String, Object>>> out = new java.util.LinkedHashMap<>();
+        int left = 50;
+        for (JsonNode t : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("tables")) {
+            Outcome o = evidence.get(t.path("ref").asString());
+            if (o == null) continue;
+            for (JsonNode r : t.path("rows")) {
+                int i = r.asInt(-1);
+                if (i < 0 || i >= o.rows().size() || left-- <= 0) continue;
+                Map<String, Object> values = new java.util.LinkedHashMap<>();
+                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
+                out.computeIfAbsent(t.path("ref").asString(), k -> new ArrayList<>()).add(Map.of("row", i, "values", values));
+            }
+        }
+        return out;
+    }
+
     private static boolean wellFormed(JsonNode a) {
         if (!a.isObject() || !a.path("text").isString()) return false;
         for (Map.Entry<String, JsonNode> e : a.properties()) {

@@ -1,0 +1,40 @@
+package com.shop.ai.agent;
+
+import com.shop.ai.answer.AiScreen;
+import com.shop.delivery.service.DeliveryDailyCheckService;
+import com.shop.inventory.service.InventoryReconService;
+import com.shop.member.service.MemberWithdrawalBatchService;
+import com.shop.order.service.OrderDailyCheckService;
+import com.shop.payment.service.PaymentDailyCheckService;
+import com.shop.product.service.ProductDisplayBatchService;
+import com.shop.system.service.CodeDailyCheckService;
+import com.shop.system.service.SystemDailyCheckService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AiCatalogTest {
+
+    @Test
+    @DisplayName("규칙 설명표: 코드의 매일 검증 규칙이 하나도 빠짐없이 있고, 없어진 규칙이 남아 있지 않으며, 화면 코드가 맞다")
+    void ruleGuide() {
+        Map<String, BatchTools.Guide> guides = AiCatalog.guides();
+        Set<String> rules = new HashSet<>(Set.of("INTERNAL_RECONCILIATION_COMMITMENT", "INTERNAL_RECONCILIATION_INBOUND_PLAN", "INTERNAL_RECONCILIATION_TRANSFER", "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN"));
+        Stream.of(OrderDailyCheckService.RULES, PaymentDailyCheckService.RULES, DeliveryDailyCheckService.RULES, InventoryReconService.RULES, MemberWithdrawalBatchService.CHECK_RULES,
+                ProductDisplayBatchService.RULES, CodeDailyCheckService.RULES, SystemDailyCheckService.RULES).forEach(rules::addAll);
+        assertThat(guides.keySet()).containsExactlyInAnyOrderElementsOf(rules);
+        List<String> screens = Arrays.stream(AiScreen.values()).map(Enum::name).toList();
+        assertThat(guides.values()).allSatisfy(g -> {
+            assertThat(g.meaning()).isNotBlank();
+            if (g.screen() != null) assertThat(screens).contains(g.screen());
+        });
+    }
+}

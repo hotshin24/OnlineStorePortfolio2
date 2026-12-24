@@ -1,0 +1,377 @@
+package com.shop.ai.run;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.ai.model.AiModelClient.ToolCall;
+import com.shop.ai.model.AiModelException.Kind;
+import com.shop.ai.model.FakeAiModelClient;
+import com.shop.ai.tool.AiSubject;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+/** 접수, 저장, 정산, 취소, 서버 중단을 실제 DB로 (인계 10장 3·5·8·11번, 12-7의 15·16·17·19·20번). 모델은 가짜 */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
+class AiRunDbTest {
+
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final String OPS = "OPERATIONS_ASSISTANT", MARK = "표시글자-ZZ";
+    static final String STALLS = "{\"text\":\"출고 정체입니다.\",\"tables\":[{\"ref\":\"r2\",\"title\":\"\",\"columns\":[\"cancelStalled\",\"dispatchStalled\"],\"rows\":[0]}]}";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Config {
+        @Bean @Primary
+        Clock fixedClock() {
+            ZoneId kst = ZoneId.of("Asia/Seoul");
+            return Clock.fixed(NOW.atZone(kst).toInstant(), kst);
+        }
+
+        @Bean
+        FakeAiModelClient model() { return new FakeAiModelClient(); }
+    }
+
+    @Autowired AiRunService runs;
+    @Autowired AiVersionService versions;
+    @Autowired AiEngine engine;
+    @Autowired AiMapper mapper;
+    @Autowired FakeAiModelClient model;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired AiMemberSupport support;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
+
+    private final List<CountDownLatch> latches = new ArrayList<>();
+    private AiSubject root;
+
+    @BeforeEach
+    void setUp() {
+        clean();
+        root = login(1);
+        for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) as(root, () -> { versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
+    }
+
+    @AfterEach
+    void clean() {
+        latches.forEach(CountDownLatch::countDown);
+        waitUntil(() -> jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED','RUNNING')", Integer.class) == 0);
+        model.clear();
+        latches.clear();
+        for (String t : List.of("SYS_AI_TOOL_CALL", "SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL", "SYS_AI_MODEL_CALL", "SYS_AI_RUN", "SYS_AI_CONVERSATION")) jdbc.update("DELETE FROM " + t);
+        jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE CREATED_BY = 'ai-test'");
+        jdbc.update("DELETE FROM SYS_ADMIN_USER_ROLE WHERE CREATED_BY = 'ai-test'");
+        jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE CREATED_BY = 'ai-test'");
+    }
+
+    private AiSubject login(long adminId) {
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID = ?", NOW.minusDays(1), adminId);
+        jdbc.update("INSERT INTO SYS_ADMIN_SESSION (ADMIN_USER_ID, SESSION_TOKEN_HASH, ISSUED_AT, ABSOLUTE_EXPIRES_AT, LAST_ACTIVITY_AT, SECOND_FACTOR_VERIFIED_AT, LOGIN_IP,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, UNHEX(SHA2(UUID(), 256)), ?, ?, ?, ?, '127.0.0.1', 'SYSTEM', 'ai-test')",
+                adminId, NOW.minusHours(1), NOW.plusHours(8), NOW.minusMinutes(5), NOW.minusHours(1));
+        return new AiSubject.Admin(adminId, jdbc.queryForObject("SELECT MAX(ADMIN_SESSION_ID) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ?", Long.class, adminId));
+    }
+
+    private static <T> T as(AiSubject s, Callable<T> work) {
+        try (ActorContext.Scope ignored = ActorContext.open(s.actor())) {
+            return work.call();
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private AiRunService.Accepted ask(AiSubject s, String key, String question) { return ask(s, key, question, null); }
+
+    private AiRunService.Accepted ask(AiSubject s, String key, String question, String conversationNo) {
+        return as(s, () -> runs.accept(s, null, key, new AiRunService.Start(OPS, conversationNo, question, null)));
+    }
+
+    private ErrorCode refused(AiSubject s, String key) { return catchThrowableOfType(BusinessException.class, () -> ask(s, key, "질문")).code(); }
+
+    private static String no(AiRunService.Accepted a) { return (String) a.run().get("runNo"); }
+
+    private Map<String, Object> done(AiSubject s, String runNo) {
+        waitUntil(() -> runs.get(s, runNo).get("finishedAt") != null);
+        return runs.get(s, runNo);
+    }
+
+    private static void waitUntil(java.util.function.BooleanSupplier ok) {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (!ok.getAsBoolean()) {
+            if (System.nanoTime() > end) throw new AssertionError("10초 안에 끝나지 않음");
+            try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+        }
+    }
+
+    /** 모델이 답하기 전에 멈춰 세운다 */
+    private CountDownLatch blockModel(int times, String answer) {
+        CountDownLatch go = new CountDownLatch(1);
+        latches.add(go);
+        for (int i = 0; i < times; i++) model.then(OPS, r -> {
+            go.await(20, TimeUnit.SECONDS);
+            return new com.shop.ai.model.AiModelClient.Reply(answer, List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "fake", "fake");
+        });
+        return go;
+    }
+
+    private BigDecimal money(String sql) { return jdbc.queryForObject(sql, BigDecimal.class); }
+
+    private int count(String sql) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + sql, Integer.class); }
+
+    @Test
+    @DisplayName("한 번 묻기: 접수 → 도구 → 답. 표의 값과 근거가 남고, 실제 비용 = 호출 비용의 합, 본문은 암호문에만 있다")
+    void flow() {
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of()), new ToolCall("c2", MARK, Map.of())).thenText(OPS, STALLS);
+        AiRunService.Accepted a = ask(root, "key-flow-1", "출고가 밀렸나요? " + MARK);
+        assertThat(a.created()).isTrue();
+        assertThat(a.run()).containsEntry("status", "ACCEPTED");
+        Map<String, Object> r = done(root, no(a));
+        assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", "출고가 밀렸나요? " + MARK);
+        Map<?, ?> answer = (Map<?, ?>) r.get("answer");
+        assertThat(answer.get("fake")).isEqualTo(true);
+        assertThat(((Map<?, ?>) ((List<?>) answer.get("tables")).getFirst()).get("columns")).isEqualTo(List.of("취소 확인 지연", "출발 대기 정체"));
+
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL")).isPositive()
+                .isLessThan(money("SELECT EXPECTED_COST_AMT FROM SYS_AI_RUN"));
+        assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='SUCCEEDED' AND USAGE_VERIFIED_YN='Y'")).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT CALL_SN FROM SYS_AI_MODEL_CALL UNION ALL SELECT CALL_SN FROM SYS_AI_TOOL_CALL ORDER BY 1", Integer.class)).containsExactly(1, 2, 3, 4);
+        assertThat(jdbc.queryForList("SELECT TOOL_CD, TOOL_CALL_STATUS_CD, REJECTION_REASON_CD, MENU_CD FROM SYS_AI_TOOL_CALL ORDER BY CALL_SN"))
+                .extracting(m -> String.join("/", String.valueOf(m.get("TOOL_CD")), String.valueOf(m.get("TOOL_CALL_STATUS_CD")), String.valueOf(m.get("REJECTION_REASON_CD")), String.valueOf(m.get("MENU_CD"))))
+                .containsExactly("shipment_stalls/SUCCEEDED/null/DLV_SHIPMENT", "UNKNOWN/REJECTED/TOOL/null");
+        assertThat(jdbc.queryForObject("SELECT CONCAT(EVIDENCE_JSON, APPLIED_SCOPE_JSON) FROM SYS_AI_TOOL_CALL WHERE CALL_SN=2", String.class)).contains("cancelStalled", "ALL");
+        assertThat(jdbc.queryForObject("SELECT CREATED_BY FROM SYS_AI_MODEL_CALL LIMIT 1", String.class)).isEqualTo("1");
+        for (String t : List.of("SYS_AI_RUN", "SYS_AI_CONVERSATION", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL"))
+            assertThat(jdbc.queryForList("SELECT * FROM " + t).toString()).as(t).doesNotContain(MARK);
+    }
+
+    @Test
+    @DisplayName("같은 요청 키 동시 다섯 건 → 실행 1개, 모델 1번. 같은 키에 다른 질문은 409, 본문이 지워진 뒤에도 409")
+    void sameKey() throws Exception {
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        int before = model.requests().size();
+        List<AiRunService.Accepted> all = together(5, i -> ask(root, "key-same-1", "질문"));
+        assertThat(all.stream().map(AiRunDbTest::no).distinct()).hasSize(1);
+        assertThat(all.stream().filter(AiRunService.Accepted::created)).hasSize(1);
+        done(root, no(all.getFirst()));
+        assertThat(model.requests().size() - before).isEqualTo(1);
+        assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-same-1", "다른 질문")).code()).isEqualTo(ErrorCode.AI_REQUEST_KEY_REUSED);
+        jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC=NULL, ANSWER_ENC=NULL, REQUEST_CONTENT_HASH=NULL, HASH_KEY_VER=NULL, PII_PURGED_AT=NOW(6)");
+        assertThat(refused(root, "key-same-1")).isEqualTo(ErrorCode.AI_REQUEST_KEY_REUSED);
+        assertThat(runs.get(root, no(all.getFirst()))).containsEntry("question", null).doesNotContainKey("answer");
+    }
+
+    private <T> List<T> together(int n, java.util.function.IntFunction<T> work) throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(n)) {
+            List<Future<T>> fs = IntStream.range(0, n).mapToObj(i -> pool.submit(() -> { go.await(); return work.apply(i); })).toList();
+            go.countDown();
+            List<T> out = new ArrayList<>();
+            for (Future<T> f : fs) out.add(f.get(20, TimeUnit.SECONDS));
+            return out;
+        }
+    }
+
+    private boolean tryAsk(AiSubject s, String key) {
+        try {
+            ask(s, key, "질문");
+            return true;
+        } catch (BusinessException e) {
+            assertThat(e.code()).isEqualTo(ErrorCode.AI_LIMITED);
+            return false;
+        }
+    }
+
+    @Test
+    @DisplayName("예산이 한 건 몫만 남았을 때 여덟 사람이 동시에 → 한 건만 접수. 끝나면 남은 예약이 풀린다. 전체 한도도 따로 막는다")
+    void budget() throws Exception {
+        List<AiSubject> people = IntStream.range(0, 8).mapToObj(i -> login(newAdmin(9100 + i))).toList();
+        blockModel(8, "{\"text\":\"네\"}");
+        assertThat(together(8, i -> tryAsk(people.get(i), "key-room-" + i))).as("예산이 넉넉하면 모두 접수된다").containsOnly(true);
+        latches.forEach(CountDownLatch::countDown);
+        waitUntil(() -> count("SYS_AI_RUN WHERE ENDED_AT IS NULL") == 0);
+        jdbc.update("UPDATE SYS_AI_RUN SET ACTUAL_COST_AMT = 0");
+        BigDecimal one = engine.definitions().get(OPS).caps().cost();
+        spent("ADMIN", new BigDecimal("4").subtract(one));
+        blockModel(8, "{\"text\":\"네\"}");
+        List<Boolean> ok = together(8, i -> tryAsk(people.get(i), "key-budget-" + i));
+        assertThat(ok.stream().filter(b -> b)).hasSize(1);
+        latches.forEach(CountDownLatch::countDown);
+        waitUntil(() -> count("SYS_AI_RUN WHERE ENDED_AT IS NULL") == 0);
+        BigDecimal left = new BigDecimal("4").subtract(money("SELECT SUM(ACTUAL_COST_AMT) FROM SYS_AI_RUN"));
+        assertThat(left).as("쓴 만큼만 줄고 나머지 예약은 풀림").isPositive().isLessThan(one);
+        jdbc.update("UPDATE SYS_AI_RUN SET ACTUAL_COST_AMT = 0");
+        spent("TEST", new BigDecimal("9.999"));
+        assertThat(refused(root, "key-total-1")).as("내 몫은 남았지만 전체가 참").isEqualTo(ErrorCode.AI_LIMITED);
+    }
+
+    /** 오늘 이미 끝난 실행 하나로 쓴 돈을 만든다 */
+    private void spent(String type, BigDecimal amount) {
+        long v = jdbc.queryForObject("SELECT AI_AGENT_VERSION_ID FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", Long.class, OPS);
+        jdbc.update("""
+                INSERT INTO SYS_AI_RUN (RUN_NO, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, ADMIN_USER_ID, REQUEST_KEY_VAL, AI_RUN_STATUS_CD, ACCEPTED_AT, STARTED_AT, ENDED_AT, EXPIRES_AT,
+                 AI_BUDGET_TYPE_CD, EXPECTED_COST_AMT, ACTUAL_COST_AMT, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                VALUES (UUID(), 0, ?, 'ADMIN', 3, CONCAT('seed', UUID_SHORT()), 'SUCCEEDED', ?, ?, ?, ?, ?, 9, ?, 'AI_CONTENT', '2026-12-06', '2027-01-05', 'SYSTEM', 'app', ?)""", v, NOW, NOW, NOW, NOW, type, amount, NOW);
+    }
+
+    private long newAdmin(long id) {
+        jdbc.update("INSERT INTO SYS_ADMIN_USER (ADMIN_USER_ID, LOGIN_ID, EMPLOYEE_NO, ADMIN_NM, ADMIN_USER_STATUS_CD, HASH_KEY_VER, PASSWORD_HASH, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT ?, ?, ?, '시험', 'ACTIVE', HASH_KEY_VER, PASSWORD_HASH, 'SYSTEM', 'ai-test' FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 1", id, "ai.test." + id, "T" + id);
+        jdbc.update("INSERT INTO SYS_ADMIN_USER_ROLE (ADMIN_USER_ID, ADMIN_ROLE_ID, VALID_FROM_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " SELECT ?, ADMIN_ROLE_ID, ?, 'SYSTEM', 'ai-test' FROM SYS_ADMIN_ROLE WHERE ROLE_CD = 'SUPER_ADMIN'", id, NOW.minusDays(1));
+        return id;
+    }
+
+    @Test
+    @DisplayName("한 사람 동시 1건, 하루 횟수. 남의 실행은 없는 번호와 똑같이 404이고 취소와 이어 묻기도 같다")
+    void limitsAndOwnership() {
+        CountDownLatch go = blockModel(1, "{\"text\":\"네\"}");
+        AiRunService.Accepted a = ask(root, "key-own-1", "질문");
+        assertThat(refused(root, "key-own-2")).isEqualTo(ErrorCode.AI_LIMITED);
+        AiSubject other = login(3);
+        for (Callable<?> c : List.<Callable<?>>of(() -> runs.get(other, no(a)), () -> runs.cancel(other, no(a)), () -> ask(other, "key-own-3", "질문", (String) a.run().get("conversationNo")), () -> runs.get(root, "없는번호")))
+            assertThat(catchThrowableOfType(BusinessException.class, c::call).code()).isEqualTo(ErrorCode.AI_NOT_FOUND);
+        go.countDown();
+        done(root, no(a));
+        model.thenText(OPS, "{\"text\":\"이어서\"}");
+        AiRunService.Accepted next = ask(root, "key-own-4", "그럼 다음은?", (String) a.run().get("conversationNo"));
+        done(root, no(next));
+        assertThat(model.requests().getLast().messages().getFirst().text()).startsWith("[앞선 질문] 질문\n[앞선 답] 네\n[지금 2026-12-06 12:00 KST]").endsWith("그럼 다음은?");
+        jdbc.update("UPDATE SYS_AI_CONVERSATION SET QUESTION_CNT = QUESTION_CNT");
+        for (int i = 0; i < 98; i++) spentBy(1);
+        assertThat(refused(root, "key-own-5")).as("100번을 다 씀").isEqualTo(ErrorCode.AI_LIMITED);
+    }
+
+    private void spentBy(long adminId) {
+        spent("ADMIN", BigDecimal.ZERO);
+        jdbc.update("UPDATE SYS_AI_RUN SET ADMIN_USER_ID=? WHERE ADMIN_USER_ID=3 AND REQUEST_KEY_VAL LIKE 'seed%'", adminId);
+    }
+
+    @Test
+    @DisplayName("취소: 도는 중이면 답이 와도 취소로 끝나고 쓴 비용이 남는다. 끝난 뒤 취소는 바뀌지 않는다")
+    void cancel() {
+        CountDownLatch go = blockModel(1, "{\"text\":\"네\"}");
+        AiRunService.Accepted a = ask(root, "key-cancel-1", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL") == 1);
+        assertThat(as(root, () -> runs.cancel(root, no(a))).created()).isTrue();
+        go.countDown();
+        assertThat(done(root, no(a))).containsEntry("status", "CANCELED").doesNotContainKey("answer");
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isPositive().isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL"));
+        assertThat(as(root, () -> runs.cancel(root, no(a))).created()).isFalse();
+    }
+
+    @Test
+    @DisplayName("서버 중단: 만료된 실행은 실패로 닫히고 답을 못 받은 호출은 상한 비용의 추정으로 남는다. 늦게 온 답은 상태도 비용도 바꾸지 못한다")
+    void serverStopped() throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"늦은 답\"}");
+        AiRunService.Accepted a = ask(root, "key-stop-1", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL") == 1);
+        engine.keep();
+        assertThat(runs.get(root, no(a))).as("살아 있는 실행은 닫지 않는다").containsEntry("status", "RUNNING");
+        jdbc.update("UPDATE SYS_AI_RUN SET EXPIRES_AT = ?", NOW.minusSeconds(1));
+        assertThat(engine.closeExpired()).isEqualTo(1);
+        BigDecimal upper = money("SELECT COST_AMT FROM SYS_AI_MODEL_CALL WHERE FAILURE_REASON_CD='INTERRUPTED' AND USAGE_VERIFIED_YN='N'");
+        go.countDown();
+        Thread.sleep(500);
+        Map<String, Object> r = runs.get(root, no(a));
+        assertThat(r).containsEntry("status", "FAILED").doesNotContainKey("answer");
+        assertThat(((Map<?, ?>) r.get("failure")).get("code")).isEqualTo("SERVER_STOPPED");
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isEqualByComparingTo(upper).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL"));
+        assertThat(engine.closeExpired()).isZero();
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        assertThat(ask(root, "key-stop-2", "다시").created()).as("예약이 풀려 새로 물을 수 있다").isTrue();
+    }
+
+    @Test
+    @DisplayName("업체 지출 한도: 다시 부르지 않고, 새 접수를 모두 막는다. 막힘은 실행 행에서 읽으므로 서버를 다시 켜도 남는다")
+    void spendLimit() {
+        model.thenError(OPS, Kind.SPEND_LIMIT);
+        AiRunService.Accepted a = ask(root, "key-spend-1", "질문");
+        assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("SPEND_LIMIT");
+        assertThat(count("SYS_AI_MODEL_CALL")).isEqualTo(1);
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isZero();
+        assertThat(refused(login(3), "key-spend-2")).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThat(mapper.countSpendLimitAfter(NOW.minusMinutes(1))).isEqualTo(1);
+        assertThat(mapper.countSpendLimitAfter(NOW)).as("푼 시각 뒤의 것만 막는다").isZero();
+    }
+
+    @Test
+    @DisplayName("재시도와 형식 오류: 두 호출이 이어진 행으로 남고, 정해진 모양이 아닌 답은 저장하지 않는다. 도는 중에 로그아웃하면 답을 주지 않는다")
+    void failures() {
+        model.thenError(OPS, Kind.CONNECTION).thenText(OPS, "그냥 글");
+        AiRunService.Accepted a = ask(root, "key-fail-1", "질문");
+        assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("BAD_REPLY");
+        assertThat(count("SYS_AI_MODEL_CALL c JOIN SYS_AI_MODEL_CALL o ON o.AI_MODEL_CALL_ID=c.RETRY_OF_AI_MODEL_CALL_ID WHERE c.ATTEMPT_SN=2 AND o.CALL_SN=1")).isEqualTo(1);
+        model.then(OPS, r -> {
+            jdbc.update("UPDATE SYS_ADMIN_SESSION SET ENDED_AT=? , SESSION_END_REASON_CD='LOGOUT' WHERE CREATED_BY='ai-test'", NOW);
+            return new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"비밀\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "fake", "fake");
+        });
+        AiRunService.Accepted b = ask(root, "key-fail-2", "질문");
+        assertThat(((Map<?, ?>) done(root, no(b)).get("failure")).get("code")).isEqualTo("SUBJECT_REVOKED");
+    }
+
+    @Test
+    @DisplayName("회원 탈퇴: 질문·답·내용 해시를 비우고 회원 연결을 끊는다. 도는 실행은 끝나고 늦은 답은 저장되지 않으며, 비용 기록은 남는다")
+    void memberWithdrawal() throws Exception {
+        CountDownLatch go = blockModel(1, "{\"text\":\"늦은 답\"}");
+        AiRunService.Accepted a = ask(root, "key-bye-1", "질문");
+        waitUntil(() -> count("SYS_AI_MODEL_CALL") == 1);
+        // 아직 회원용 도우미가 없어 관리자 실행을 회원 것으로 바꿔 본다
+        jdbc.update("UPDATE SYS_AI_CONVERSATION SET AI_USER_TYPE_CD='MEMBER', MEMBER_ID=2, ADMIN_USER_ID=NULL, SALES_CHANNEL_CD='PC'");
+        jdbc.update("UPDATE SYS_AI_RUN SET AI_USER_TYPE_CD='MEMBER', AI_BUDGET_TYPE_CD='CUSTOMER', MEMBER_ID=2, ADMIN_USER_ID=NULL");
+        new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(s -> support.forget(2, NOW));
+        go.countDown();
+        Thread.sleep(300);
+        assertThat(count("SYS_AI_RUN WHERE RUN_NO='" + no(a) + "' AND AI_RUN_STATUS_CD='FAILED' AND FAILURE_REASON_CD='SUBJECT_REVOKED' AND MEMBER_ID IS NULL AND QUESTION_ENC IS NULL AND ANSWER_ENC IS NULL"
+                + " AND REQUEST_CONTENT_HASH IS NULL AND PII_PURGED_AT IS NOT NULL AND ACTUAL_COST_AMT > 0")).isEqualTo(1);
+        assertThat(count("SYS_AI_CONVERSATION WHERE MEMBER_ID IS NULL AND CLOSE_REASON_CD='MEMBER_WITHDRAWN'")).isEqualTo(1);
+        assertThat(count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'")).isZero();
+    }
+
+    @Test
+    @DisplayName("설정 버전: 같은 내용은 다시 등록하지 않는다. 최고 관리자만 시작하고, 코드와 다른 버전이 사용 중이면 접수를 막는다")
+    void versionRules() {
+        int before = count("SYS_AI_AGENT_VERSION");
+        engine.definitions().values().forEach(versions::register);
+        assertThat(count("SYS_AI_AGENT_VERSION")).isEqualTo(before);
+        assertThat(catchThrowableOfType(BusinessException.class, () -> versions.list(21)).code()).isEqualTo(ErrorCode.ADMIN_PERMISSION_DENIED);
+        assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(OPS, "DAILY_CHECK_EXPLAINER");
+        assertThat(runs.agents(new AiSubject.Member(1, 1))).isEmpty();
+        byte[] hash = jdbc.queryForObject("SELECT CONTENT_HASH FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", byte[].class, OPS);
+        jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=RANDOM_BYTES(32) WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", OPS);
+        try {
+            assertThat(refused(root, "key-ver-1")).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly("DAILY_CHECK_EXPLAINER");
+        } finally {
+            jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=? WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", hash, OPS);
+        }
+    }
+}

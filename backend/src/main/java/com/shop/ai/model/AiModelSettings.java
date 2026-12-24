@@ -17,7 +17,7 @@ public record AiModelSettings(Mode mode, boolean paidEnabled, String apiKey, Str
     public AiModelClient open() {
         return switch (mode == null ? Mode.OFF : mode) {
             case OFF -> null;
-            case FAKE -> new FakeAiModelClient();
+            case FAKE -> new DemoAiModelClient();
             case ANTHROPIC -> {
                 if (!paidEnabled) throw new IllegalStateException("유료 모델 호출이 꺼져 있습니다 (shop.ai.model.paid-enabled)");
                 yield AnthropicModelClient.create(apiKey, baseUrl);

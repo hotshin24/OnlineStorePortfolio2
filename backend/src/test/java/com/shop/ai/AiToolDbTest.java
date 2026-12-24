@@ -196,12 +196,18 @@ class AiToolDbTest {
     }
 
     @Test
-    @DisplayName("AI 코드는 아직 앱에 연결되지 않았다: Bean이 없어 가짜 모델이 답할 길이 없고, 정기 배치의 스케줄러 자리를 차지하지 않는다")
-    void notWiredYet(@Autowired org.springframework.context.ApplicationContext app) {
+    @DisplayName("기본은 꺼짐: 모델도 도우미도 없고 접수는 503이며 설정 버전도 등록하지 않는다. AI 스레드와 허가를 Bean으로 내놓지 않는다")
+    void offByDefault(@Autowired org.springframework.context.ApplicationContext app, @Autowired com.shop.ai.run.AiEngine engine, @Autowired com.shop.ai.run.AiRunService runs) {
+        assertThat(engine.definitions()).isEmpty();
+        assertThat(runs.agents(root)).isEmpty();
+        assertThat(org.assertj.core.api.Assertions.catchThrowableOfType(com.shop.common.web.BusinessException.class, () -> runs.accept(root, null, "key-off-1",
+                new com.shop.ai.run.AiRunService.Start("OPERATIONS_ASSISTANT", null, "질문", null))).code()).isEqualTo(com.shop.common.web.ErrorCode.AI_UNAVAILABLE);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_AGENT_VERSION", Integer.class)).isZero();
         assertThat(app.getBeansOfType(com.shop.ai.model.AiModelClient.class)).isEmpty();
-        assertThat(java.util.Arrays.stream(app.getBeanDefinitionNames()).map(app::getType).filter(java.util.Objects::nonNull)
-                .map(Class::getName).filter(n -> n.startsWith("com.shop.ai.") && !n.contains("Test"))).isEmpty();
+        assertThat(app.getBeansOfType(com.shop.ai.engine.AiRunExecutor.class)).isEmpty();
+        assertThat(app.getBeansOfType(AiCallPermits.class)).isEmpty();
         assertThat(app.getBeansOfType(java.util.concurrent.ScheduledExecutorService.class)).isEmpty();
+        assertThat(java.util.Arrays.stream(com.shop.ai.run.AiRunService.class.getDeclaredMethods()).filter(m -> m.isAnnotationPresent(org.springframework.scheduling.annotation.Scheduled.class))).isEmpty();
     }
 
     @Test

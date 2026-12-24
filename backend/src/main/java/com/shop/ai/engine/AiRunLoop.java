@@ -58,19 +58,25 @@ public class AiRunLoop {
     }
 
     /** @param turn 몇 번째 모델 차례인지. 다시 불러도 같은 차례 @param retryOfSeq 다시 부른 원래 호출의 순번, 처음이면 null */
-    public record ModelStart(int seq, int turn, int attempt, Integer retryOfSeq, Duration permitWait, AiRunAllowance.Charge upper) {}
+    public record ModelStart(int seq, int turn, int attempt, Integer retryOfSeq, AiRunAllowance.Charge upper) {}
 
     /** 답을 받았으면 stop, 오류면 error가 있다. 길이 초과와 거절도 답을 받은 것이다 */
     public record ModelEnd(int seq, AiRunAllowance.Charge charge, AiModelClient.Stop stop, AiModelException.Kind error, String vendorCode,
-                           String requestId, String model) {}
+                           String requestId, String model, Duration permitWait) {}
 
-    /** 호출 기록 자리. 저장은 2번 테이블이 정해진 뒤 붙인다. 질문·답·조회 결과는 넘기지 않는다 */
+    /** 실행이 이미 취소되었거나 닫힘. 기록하는 쪽이 던지고, 모델은 부르지 않는다 */
+    public static class StoppedException extends RuntimeException {}
+
+    /** 호출 기록 자리. 질문·답·조회 결과는 넘기지 않는다 */
     public interface Recorder {
         /**
-         * 부르기 바로 전(모델 허가를 받은 뒤). 저장에 실패하면 부르지 않는다.
+         * 부르기 바로 전. DB 허가와 모델 허가를 함께 쥐지 않으려고 모델 허가를 받기 전에 저장한다. 저장에 실패하면 부르지 않는다.
          * upper를 먼저 적어 두면 끝난 기록이 오지 않아도 쓴 돈이 적게 잡히지 않는다
          */
         default void modelStarted(ModelStart start) {}
+
+        /** 시작을 적었지만 남은 시간 안에 모델 허가를 못 얻어 부르지 않았다 */
+        default void modelNotCalled(int seq) {}
 
         default void modelEnded(ModelEnd end) {}
 
@@ -114,21 +120,22 @@ public class AiRunLoop {
                     List<Message> soFar = List.copyOf(messages);
                     AiRunAllowance.Hold hold = allowance.reserveModel(inputUpper(agent, soFar, specs));
                     modelSeq = ++seq;
-                    int callSeq = modelSeq, callTurn = turn, callAttempt = attempt;
-                    Integer callRetryOf = retryOf;
+                    recorder.modelStarted(new ModelStart(modelSeq, turn, attempt, retryOf, hold.upper()));
                     long asked = System.nanoTime();
+                    long[] waited = {0};
                     try {
                         reply = permits.model(left, rest -> {
-                            recorder.modelStarted(new ModelStart(callSeq, callTurn, callAttempt, callRetryOf, Duration.ofNanos(System.nanoTime() - asked), hold.upper()));
+                            waited[0] = System.nanoTime() - asked;
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout(), agent.options(), agent.resultSchema()));
                         });
-                        recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model()));
+                        recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model(), Duration.ofNanos(waited[0])));
                     } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
                         hold.cancel();
+                        recorder.modelNotCalled(modelSeq);
                         return Result.failed(Failure.TIMEOUT);
                     } catch (AiModelException e) {
-                        recorder.modelEnded(new ModelEnd(modelSeq, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), null, e.kind(), e.vendorCode(), null, null));
+                        recorder.modelEnded(new ModelEnd(modelSeq, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), null, e.kind(), e.vendorCode(), null, null, Duration.ofNanos(waited[0])));
                         retryOf = modelSeq;
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
                             case SPEND_LIMIT -> Failure.SPEND_LIMIT;
@@ -178,6 +185,8 @@ public class AiRunLoop {
             }
         } catch (AiRunAllowance.ExhaustedException e) {
             return Result.failed(e.failure());
+        } catch (StoppedException e) {
+            return new Result(End.CANCELED, null, null);
         } catch (InterruptedException e) {
             // 지금 실행 스레드를 끊는 것은 앱을 끌 때뿐이다 (취소는 canceled로 온다). 자식 실행을 붙이면 부모의 시간 초과와 나눠야 한다
             Thread.currentThread().interrupt();

@@ -1,0 +1,59 @@
+package com.shop.member.api;
+
+import com.shop.ai.run.AiRunService;
+import com.shop.ai.tool.AiSubject;
+import com.shop.common.security.JwtService;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.common.web.SalesChannel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+/** 고객 AI 도우미 (AI-77 B). 로그인한 회원만 쓴다 (AI-84 A) */
+@RestController
+@RequestMapping("/api/members/ai")
+public class MemberAiController {
+
+    private final AiRunService runs;
+
+    public MemberAiController(AiRunService runs) { this.runs = runs; }
+
+    /** 지금 쓸 수 있는 도우미 */
+    @GetMapping("/agents")
+    public List<AiRunService.Agent> agents(@AuthenticationPrincipal Jwt jwt) { return runs.agents(subject(jwt)); }
+
+    /** 질문 접수: 새로 받으면 202, 같은 요청 키면 200 */
+    @PostMapping("/runs")
+    public ResponseEntity<Map<String, Object>> start(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel,
+                                                     @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody AiRunService.Start body) {
+        return respond(runs.accept(subject(jwt), channel, key, body));
+    }
+
+    /** 상태와 답 (본인 것만) */
+    @GetMapping("/runs/{runNo}")
+    public Map<String, Object> get(@AuthenticationPrincipal Jwt jwt, @PathVariable String runNo) { return runs.get(subject(jwt), runNo); }
+
+    /** 취소 요청: 202, 이미 끝났으면 200 */
+    @PostMapping("/runs/{runNo}/cancel")
+    public ResponseEntity<Map<String, Object>> cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable String runNo) { return respond(runs.cancel(subject(jwt), runNo)); }
+
+    private static ResponseEntity<Map<String, Object>> respond(AiRunService.Accepted a) { return ResponseEntity.status(a.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(a.run()); }
+
+    /** 기기 번호가 없는 옛 토큰으로는 로그아웃을 확인할 수 없어 다시 로그인하게 한다 */
+    private static AiSubject subject(Jwt jwt) {
+        if (!(jwt.getClaim(JwtService.DEVICE) instanceof Number n)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "Please sign in again.");
+        return new AiSubject.Member(Long.parseLong(jwt.getSubject()), n.longValue());
+    }
+}

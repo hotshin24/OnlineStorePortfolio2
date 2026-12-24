@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- AI 실행 저장 (V28, AI-75 B·AI-82 A·AI-83·AI-85 B) -->
+<mapper namespace="com.shop.ai.run.AiMapper">
+
+    <select id="findVersions" resultType="com.shop.ai.run.AiRows$Version">
+        SELECT AI_AGENT_VERSION_ID, AI_AGENT_CD, AGENT_VER, AGENT_VERSION_STATUS_CD, MODEL_VENDOR_CD, MODEL_NM, CONTENT_HASH, APPLICATION_VER, RUN_COST_LIMIT_AMT,
+               USE_STARTED_AT, USE_ENDED_AT, CREATED_AT
+          FROM SYS_AI_AGENT_VERSION
+        <where><if test="agentCd != null">AI_AGENT_CD = #{agentCd}</if></where>
+         ORDER BY AI_AGENT_CD, AGENT_VER DESC
+    </select>
+
+    <select id="findLastVersion" resultType="com.shop.ai.run.AiRows$Version">
+        SELECT AI_AGENT_VERSION_ID, AGENT_VER, AGENT_VERSION_STATUS_CD, CONTENT_HASH
+          FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD = #{agentCd} ORDER BY AGENT_VER DESC LIMIT 1
+    </select>
+
+    <select id="findInUse" resultType="com.shop.ai.run.AiRows$Version">
+        SELECT AI_AGENT_VERSION_ID, AGENT_VER, CONTENT_HASH
+          FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD = #{agentCd} AND AGENT_VERSION_STATUS_CD = 'IN_USE'
+    </select>
+
+    <insert id="insertVersion" useGeneratedKeys="true" keyProperty="aiAgentVersionId">
+        INSERT INTO SYS_AI_AGENT_VERSION
+              (AI_AGENT_CD, AGENT_VER, CHANGE_REASON_CN, INSTRUCTION_CN, MODEL_VENDOR_CD, MODEL_NM, MODEL_OPTION_JSON, TOOL_LIST_JSON, RESULT_SCHEMA_JSON, 
+               CONTENT_HASH, APPLICATION_VER, INPUT_TOKEN_UNIT_PRICE_AMT, OUTPUT_TOKEN_UNIT_PRICE_AMT, CACHE_READ_TOKEN_UNIT_PRICE_AMT, 
+               CACHE_WRITE_TOKEN_UNIT_PRICE_AMT, UNIT_PRICE_VERIFIED_DT, MODEL_CALL_LIMIT_CNT, TOOL_CALL_LIMIT_CNT, CHILD_RUN_LIMIT_CNT, 
+               RUN_INPUT_TOKEN_LIMIT_CNT, RUN_OUTPUT_TOKEN_LIMIT_CNT, REQUEST_INPUT_TOKEN_LIMIT_CNT, REQUEST_OUTPUT_TOKEN_LIMIT_CNT, 
+               MODEL_CALL_TIMEOUT_SECOND_CNT, RUN_TIMEOUT_SECOND_CNT, RUN_COST_LIMIT_AMT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{aiAgentCd}, #{agentVer}, #{changeReasonCn}, #{instructionCn}, #{modelVendorCd}, #{modelNm}, #{modelOptionJson}, #{toolListJson}, 
+               #{resultSchemaJson}, #{contentHash}, #{applicationVer}, #{inputTokenUnitPriceAmt}, #{outputTokenUnitPriceAmt}, #{cacheReadTokenUnitPriceAmt}, 
+               #{cacheWriteTokenUnitPriceAmt}, #{unitPriceVerifiedDt}, #{modelCallLimitCnt}, #{toolCallLimitCnt}, #{childRunLimitCnt}, 
+               #{runInputTokenLimitCnt}, #{runOutputTokenLimitCnt}, #{requestInputTokenLimitCnt}, #{requestOutputTokenLimitCnt}, 
+               #{modelCallTimeoutSecondCnt}, #{runTimeoutSecondCnt}, #{runCostLimitAmt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="endUse">
+        UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD = 'ENDED', USE_ENDED_AT = #{useEndedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_AGENT_CD = #{aiAgentCd} AND AGENT_VERSION_STATUS_CD = 'IN_USE'
+    </update>
+
+    <update id="startUse">
+        UPDATE SYS_AI_AGENT_VERSION SET AGENT_VERSION_STATUS_CD = 'IN_USE', USE_STARTED_AT = #{useStartedAt}, USE_STARTED_BY_ADMIN_USER_ID = #{useStartedByAdminUserId}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_AGENT_VERSION_ID = #{aiAgentVersionId} AND AGENT_VERSION_STATUS_CD = 'REGISTERED'
+    </update>
+
+    <select id="findOpenConversation" resultType="com.shop.ai.run.AiRows$Conversation">
+        SELECT AI_CONVERSATION_ID, CONVERSATION_NO
+          FROM SYS_AI_CONVERSATION r
+         WHERE CONVERSATION_NO = #{no} AND AI_AGENT_CD = #{agentCd} AND AI_CONVERSATION_STATUS_CD = 'OPEN' AND EXPIRES_AT &gt; #{now}
+           AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>
+    </select>
+
+    <insert id="insertConversation" useGeneratedKeys="true" keyProperty="aiConversationId">
+        INSERT INTO SYS_AI_CONVERSATION
+              (CONVERSATION_NO, AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID, AI_AGENT_CD, SALES_CHANNEL_CD, START_SCREEN_FUNCTION_CD, START_TARGET_TABLE_NM, 
+               START_TARGET_ROW_ID, STARTED_AT, EXPIRES_AT, QUESTION_CNT, LAST_QUESTION_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{conversationNo}, #{aiUserTypeCd}, #{memberId}, #{adminUserId}, #{aiAgentCd}, #{salesChannelCd}, #{startScreenFunctionCd}, 
+               #{startTargetTableNm}, #{startTargetRowId}, #{startedAt}, #{expiresAt}, 1, #{startedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="addQuestion">
+        UPDATE SYS_AI_CONVERSATION SET QUESTION_CNT = QUESTION_CNT + 1, LAST_QUESTION_AT = #{startedAt}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_CONVERSATION_ID = #{aiConversationId}
+    </update>
+
+    <select id="findPreviousTurns" resultType="com.shop.ai.run.AiRows$Run">
+        SELECT QUESTION_ENC, ANSWER_ENC
+          FROM SYS_AI_RUN
+         WHERE AI_CONVERSATION_ID = #{conversationId} AND AI_RUN_STATUS_CD IN ('SUCCEEDED', 'PARTIALLY_SUCCEEDED') AND ANSWER_ENC IS NOT NULL
+         ORDER BY AI_RUN_ID DESC LIMIT #{limit}
+    </select>
+
+    <sql id="view">
+        SELECT r.AI_RUN_ID, r.RUN_NO, r.REQUEST_CONTENT_HASH, r.HASH_KEY_VER, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD, r.PROGRESS_STEP_CD, r.ACCEPTED_AT, r.STARTED_AT, r.ENDED_AT,
+               r.QUESTION_ENC, r.ANSWER_ENC, c.CONVERSATION_NO, v.AI_AGENT_CD, v.MODEL_VENDOR_CD,
+               (SELECT COUNT(*) FROM SYS_AI_TOOL_CALL t WHERE t.AI_RUN_ID = r.AI_RUN_ID) AS TOOL_CALL_CNT
+          FROM SYS_AI_RUN r
+          JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID
+          LEFT JOIN SYS_AI_CONVERSATION c ON c.AI_CONVERSATION_ID = r.AI_CONVERSATION_ID
+    </sql>
+
+    <select id="findByRequestKey" resultType="com.shop.ai.run.AiRows$Run">
+        <include refid="view"/>
+         WHERE r.REQUEST_KEY_VAL = #{key} AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>
+    </select>
+
+    <select id="findOwn" resultType="com.shop.ai.run.AiRows$Run">
+        <include refid="view"/>
+         WHERE r.RUN_NO = #{runNo} AND r.CHILD_SN = 0 AND <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose>
+    </select>
+
+    <select id="countActive" resultType="int">
+        SELECT COUNT(*) FROM SYS_AI_RUN r WHERE <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose> AND r.CHILD_SN = 0 AND r.AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+    </select>
+
+    <select id="countAcceptedSince" resultType="int">
+        SELECT COUNT(*) FROM SYS_AI_RUN r WHERE <choose><when test="memberId != null">r.MEMBER_ID = #{memberId}</when><otherwise>r.ADMIN_USER_ID = #{adminUserId}</otherwise></choose> AND r.CHILD_SN = 0 AND r.ACCEPTED_AT &gt;= #{since}
+    </select>
+
+    <select id="sumSpentSince" resultType="com.shop.ai.run.AiRows$Spent">
+        SELECT AI_BUDGET_TYPE_CD, SUM(CASE WHEN ENDED_AT IS NOT NULL THEN ACTUAL_COST_AMT ELSE EXPECTED_COST_AMT END) AS AMOUNT
+          FROM SYS_AI_RUN WHERE ACCEPTED_AT &gt;= #{since} GROUP BY AI_BUDGET_TYPE_CD
+    </select>
+
+    <select id="countSpendLimitAfter" resultType="int">
+        SELECT COUNT(*) FROM SYS_AI_RUN
+         WHERE AI_RUN_STATUS_CD = 'FAILED' AND FAILURE_REASON_CD = 'SPEND_LIMIT'<if test="after != null"> AND ENDED_AT &gt; #{after}</if>
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="aiRunId">
+        INSERT INTO SYS_AI_RUN
+              (RUN_NO, AI_CONVERSATION_ID, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID, REQUEST_KEY_VAL, 
+               REQUEST_CONTENT_HASH, HASH_KEY_VER, SCREEN_FUNCTION_CD, TARGET_TABLE_NM, TARGET_ROW_ID, ACCEPTED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD, 
+               EXPECTED_COST_AMT, QUESTION_ENC, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{runNo}, #{aiConversationId}, #{parentAiRunId}, #{childSn}, #{aiAgentVersionId}, #{aiUserTypeCd}, #{memberId}, #{adminUserId}, 
+               #{requestKeyVal}, #{requestContentHash}, #{hashKeyVer}, #{screenFunctionCd}, #{targetTableNm}, #{targetRowId}, #{acceptedAt}, #{expiresAt}, 
+               #{aiBudgetTypeCd}, #{expectedCostAmt}, #{questionEnc}, 'AI_CONTENT', #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="startRun">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'RUNNING', STARTED_AT = #{startedAt}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'
+    </update>
+
+    <update id="progress">
+        UPDATE SYS_AI_RUN SET PROGRESS_STEP_CD = #{progressStepCd}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING' AND CANCEL_REQUESTED_AT IS NULL
+    </update>
+
+    <update id="requestCancel">
+        UPDATE SYS_AI_RUN SET CANCEL_REQUESTED_AT = #{cancelRequestedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND CANCEL_REQUESTED_AT IS NULL
+    </update>
+
+    <update id="cancelAccepted">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'CANCELED', ENDED_AT = #{endedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'
+    </update>
+
+    <update id="endRun">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = #{aiRunStatusCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt}, ANSWER_ENC = #{answerEnc}, PROGRESS_STEP_CD = NULL,
+               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'RUNNING'
+    </update>
+
+    <update id="expireRun">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SERVER_STOPPED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
+               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND EXPIRES_AT &lt; #{endedAt}
+    </update>
+
+    <select id="findExpired" resultType="long">
+        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') AND EXPIRES_AT &lt; #{now} ORDER BY AI_RUN_ID LIMIT 200
+    </select>
+
+    <update id="extend">
+        UPDATE SYS_AI_RUN SET EXPIRES_AT = #{expiresAt} WHERE AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+    </update>
+
+    <select id="findCancelRequested" resultType="long">
+        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE AI_RUN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> AND CANCEL_REQUESTED_AT IS NOT NULL
+    </select>
+
+    <insert id="insertModelCall" useGeneratedKeys="true" keyProperty="aiModelCallId">
+        INSERT INTO SYS_AI_MODEL_CALL
+              (AI_RUN_ID, CALL_SN, MODEL_TURN_SN, RETRY_OF_AI_MODEL_CALL_ID, ATTEMPT_SN, REQUESTED_AT, INPUT_TOKEN_CNT, OUTPUT_TOKEN_CNT, COST_AMT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{aiRunId}, #{callSn}, #{modelTurnSn}, #{retryOfAiModelCallId}, #{attemptSn}, #{requestedAt}, #{inputTokenCnt}, #{outputTokenCnt}, 
+               #{costAmt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="endModelCall">
+        UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = #{modelCallStatusCd}, STOP_REASON_CD = #{stopReasonCd}, FAILURE_REASON_CD = #{failureReasonCd},
+               VENDOR_RESULT_CODE_RAW_VAL = #{vendorResultCodeRawVal}, VENDOR_REQUEST_NO = #{vendorRequestNo}, RESPONDED_MODEL_NM = #{respondedModelNm},
+               PERMIT_WAIT_MILLISECOND_CNT = #{permitWaitMillisecondCnt}, RESPONDED_AT = #{respondedAt},
+               INPUT_TOKEN_CNT = #{inputTokenCnt}, OUTPUT_TOKEN_CNT = #{outputTokenCnt}, CACHE_READ_TOKEN_CNT = #{cacheReadTokenCnt}, CACHE_WRITE_TOKEN_CNT = #{cacheWriteTokenCnt},
+               USAGE_VERIFIED_YN = #{usageVerifiedYn}, COST_AMT = #{costAmt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND CALL_SN = #{callSn} AND MODEL_CALL_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <delete id="deleteUncalled">
+        DELETE FROM SYS_AI_MODEL_CALL WHERE AI_RUN_ID = #{runId} AND CALL_SN = #{callSn} AND MODEL_CALL_STATUS_CD = 'REQUESTED'
+    </delete>
+
+    <insert id="insertToolCall" useGeneratedKeys="true" keyProperty="aiToolCallId">
+        INSERT INTO SYS_AI_TOOL_CALL
+              (AI_RUN_ID, CALL_SN, AI_MODEL_CALL_ID, REPLY_CALL_SN, MODEL_CALL_REF_VAL, TOOL_CD, AI_EXECUTION_LEVEL_CD, MENU_CD, PERMISSION_ACTION_CD, 
+               STARTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{aiRunId}, #{callSn}, #{aiModelCallId}, #{replyCallSn}, #{modelCallRefVal}, #{toolCd}, #{aiExecutionLevelCd}, #{menuCd}, 
+               #{permissionActionCd}, #{startedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="endToolCall">
+        UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD = #{toolCallStatusCd}, REJECTION_REASON_CD = #{rejectionReasonCd}, FAILURE_REASON_CD = #{failureReasonCd}, ENDED_AT = #{endedAt},
+               APPLIED_SCOPE_JSON = #{appliedScopeJson}, PARAMETER_JSON = #{parameterJson}, RESULT_CNT = #{resultCnt}, SENT_CHARACTER_CNT = #{sentCharacterCnt},
+               RESULT_TRUNCATED_YN = #{resultTruncatedYn}, QUERY_BASE_AT = #{queryBaseAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND CALL_SN = #{callSn} AND TOOL_CALL_STATUS_CD = 'RUNNING'
+    </update>
+
+    <update id="saveEvidence">
+        UPDATE SYS_AI_TOOL_CALL SET EVIDENCE_JSON = #{evidenceJson}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE AI_RUN_ID = #{aiRunId} AND CALL_SN = #{callSn}
+    </update>
+
+    <select id="findActiveOfMember" resultType="long">
+        SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE MEMBER_ID = #{memberId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING') ORDER BY AI_RUN_ID
+    </select>
+
+    <update id="revokeRun">
+        UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'SUBJECT_REVOKED', ENDED_AT = #{endedAt}, PROGRESS_STEP_CD = NULL,
+               ACTUAL_COST_AMT = (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = #{aiRunId}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD IN ('ACCEPTED', 'RUNNING')
+    </update>
+
+    <update id="unlinkRuns">
+        UPDATE SYS_AI_RUN SET MEMBER_ID = NULL, QUESTION_ENC = NULL, ANSWER_ENC = NULL, REQUEST_CONTENT_HASH = NULL, HASH_KEY_VER = NULL, PII_PURGED_AT = COALESCE(PII_PURGED_AT, #{endedAt}), UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="unlinkConversations">
+        UPDATE SYS_AI_CONVERSATION SET CLOSE_REASON_CD = CASE WHEN AI_CONVERSATION_STATUS_CD = 'OPEN' THEN 'MEMBER_WITHDRAWN' ELSE CLOSE_REASON_CD END,
+               CLOSED_AT = COALESCE(CLOSED_AT, #{startedAt}), AI_CONVERSATION_STATUS_CD = 'CLOSED', MEMBER_ID = NULL, MEMBER_UNLINKED_AT = #{startedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <update id="closeOpenModelCalls">
+        UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'INTERRUPTED', RESPONDED_AT = #{respondedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND MODEL_CALL_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <update id="closeOpenToolCalls">
+        UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'INTERRUPTED', ENDED_AT = #{endedAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE AI_RUN_ID = #{aiRunId} AND TOOL_CALL_STATUS_CD = 'RUNNING'
+    </update>
+</mapper>

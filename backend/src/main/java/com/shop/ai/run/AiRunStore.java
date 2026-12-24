@@ -1,0 +1,269 @@
+package com.shop.ai.run;
+
+import com.shop.admin.service.AdminAuthorization;
+import com.shop.ai.agent.AiDefinition;
+import com.shop.ai.answer.AiAnswer;
+import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.engine.AiCallPermits;
+import com.shop.ai.engine.AiRunLoop;
+import com.shop.ai.engine.AiRunLoop.End;
+import com.shop.ai.engine.AiRunLoop.Failure;
+import com.shop.ai.engine.AiRunLoop.ModelEnd;
+import com.shop.ai.engine.AiRunLoop.ModelStart;
+import com.shop.ai.model.AiModelClient.Usage;
+import com.shop.ai.run.AiRows.ModelCall;
+import com.shop.ai.run.AiRows.Run;
+import com.shop.ai.run.AiRows.ToolCall;
+import com.shop.ai.tool.AiSubject;
+import com.shop.ai.tool.AiTool;
+import com.shop.ai.tool.AiToolGate;
+import com.shop.ai.tool.AiToolGate.Outcome;
+import com.shop.common.crypto.FieldCipher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+
+/**
+ * 도는 실행의 저장: 시작, 호출마다의 기록, 끝맺음. 엔진 스레드에서만 부르고 모두 AI의 DB 허가를 거친다 (인계 12-2).
+ * 호출은 부르기 전에 상한 비용으로 적으므로, 어느 순간 서버가 꺼져도 쓴 돈이 적게 잡히지 않는다.
+ */
+class AiRunStore {
+
+    private static final Logger log = LoggerFactory.getLogger(AiRunStore.class);
+    static final JsonMapper JSON = JsonMapper.builder().build();
+    /** 살아 있다는 표시의 길이. 엔진이 1분마다 늘린다 */
+    static final Duration ALIVE = Duration.ofMinutes(5);
+
+    private final AiMapper mapper;
+    private final AiCallPermits permits;
+    private final AdminAuthorization authz;
+    private final FieldCipher cipher;
+    private final Clock clock;
+
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, FieldCipher cipher, Clock clock) {
+        this.mapper = mapper;
+        this.permits = permits;
+        this.authz = authz;
+        this.cipher = cipher;
+        this.clock = clock;
+    }
+
+    LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
+
+    /** 접수 → 실행 중. 그사이 취소되었거나 닫혔으면 false */
+    boolean start(long runId) throws Exception {
+        Run r = run(runId);
+        r.startedAt = now();
+        return permits.save(() -> mapper.startRun(r)) == 1;
+    }
+
+    private Run run(long runId) {
+        Run r = new Run();
+        r.aiRunId = runId;
+        r.expiresAt = now().plus(ALIVE);
+        return r;
+    }
+
+    /** 실행 하나의 호출 기록 */
+    AiRunLoop.Recorder recorder(long runId, AiDefinition def) {
+        Map<String, AiTool> tools = AiToolGate.index(def.tools());
+        Map<Integer, Long> modelIds = new HashMap<>();
+        Map<Integer, Integer> replySn = new HashMap<>();
+        return new AiRunLoop.Recorder() {
+            @Override
+            public void modelStarted(ModelStart s) {
+                save(() -> {
+                    step(runId, "MODEL");
+                    ModelCall c = new ModelCall();
+                    c.aiRunId = runId;
+                    c.callSn = s.seq();
+                    c.modelTurnSn = s.turn();
+                    c.attemptSn = s.attempt();
+                    c.retryOfAiModelCallId = s.retryOfSeq() == null ? null : modelIds.get(s.retryOfSeq());
+                    c.requestedAt = now();
+                    usage(c, s.upper().usage());
+                    c.costAmt = s.upper().cost();
+                    mapper.insertModelCall(c);
+                    modelIds.put(s.seq(), c.aiModelCallId);
+                    return null;
+                });
+            }
+
+            @Override
+            public void modelNotCalled(int seq) { save(() -> mapper.deleteUncalled(runId, seq)); }
+
+            @Override
+            public void modelEnded(ModelEnd e) {
+                ModelCall c = new ModelCall();
+                c.aiRunId = runId;
+                c.callSn = e.seq();
+                c.modelCallStatusCd = e.error() == null ? "SUCCEEDED" : "FAILED";
+                c.stopReasonCd = e.stop() == null ? null : e.stop().name();
+                c.failureReasonCd = e.error() == null ? null : e.error().name();
+                c.vendorResultCodeRawVal = cut(e.vendorCode(), 50);
+                c.vendorRequestNo = cut(e.requestId(), 100);
+                c.respondedModelNm = cut(e.model(), 100);
+                c.permitWaitMillisecondCnt = e.permitWait().toMillis();
+                c.respondedAt = now();
+                usage(c, e.charge().usage());
+                c.usageVerifiedYn = e.charge().confirmed() ? "Y" : "N";
+                c.costAmt = e.charge().cost();
+                save(() -> mapper.endModelCall(c));
+            }
+
+            @Override
+            public void toolStarted(int seq, int modelSeq, String callId, String tool) {
+                AiTool t = tools.get(tool);
+                ToolCall c = new ToolCall();
+                c.aiRunId = runId;
+                c.callSn = seq;
+                c.aiModelCallId = modelIds.get(modelSeq);
+                c.replyCallSn = replySn.merge(modelSeq, 1, Integer::sum);
+                c.modelCallRefVal = callId;
+                c.toolCd = tool;
+                c.aiExecutionLevelCd = t == null ? null : "QUERY";
+                c.menuCd = t == null ? null : t.menu();
+                c.permissionActionCd = c.menuCd == null ? null : "READ";
+                c.startedAt = now();
+                save(() -> {
+                    step(runId, tool);
+                    mapper.insertToolCall(c);
+                    return null;
+                });
+            }
+
+            @Override
+            public void toolEnded(int seq, Outcome o, int sentChars) {
+                ToolCall c = new ToolCall();
+                c.aiRunId = runId;
+                c.callSn = seq;
+                c.endedAt = now();
+                c.sentCharacterCnt = sentChars;
+                c.resultTruncatedYn = o.truncated() ? "Y" : "N";
+                if (o.ok()) {
+                    c.toolCallStatusCd = "SUCCEEDED";
+                    c.parameterJson = JSON.writeValueAsString(o.args());
+                    c.resultCnt = o.rows().size();
+                    c.queryBaseAt = o.asOf();
+                    c.appliedScopeJson = o.warehouses() == null ? null : JSON.writeValueAsString(Map.of("warehouses", o.warehouses().all() ? "ALL" : o.warehouses().ids()));
+                } else switch (o.denial()) {
+                    case BUSY, FAILED, INTERRUPTED -> {
+                        c.toolCallStatusCd = "FAILED";
+                        c.failureReasonCd = o.denial() == AiToolGate.Denial.FAILED ? "QUERY_FAILED" : o.denial().name();
+                    }
+                    default -> {
+                        c.toolCallStatusCd = "REJECTED";
+                        c.rejectionReasonCd = o.denial().name();
+                    }
+                }
+                save(() -> mapper.endToolCall(c));
+            }
+        };
+    }
+
+    /** 다음 호출로 넘어가도 되는지 함께 본다. 취소되었거나 이미 닫힌 실행이면 모델도 도구도 부르지 않는다 */
+    private void step(long runId, String step) {
+        Run r = run(runId);
+        r.progressStepCd = step;
+        if (mapper.progress(r) == 0) throw new AiRunLoop.StoppedException();
+    }
+
+    private static void usage(ModelCall c, Usage u) {
+        c.inputTokenCnt = u.input();
+        c.outputTokenCnt = u.output();
+        c.cacheReadTokenCnt = u.cacheRead();
+        c.cacheWriteTokenCnt = u.cacheWrite();
+    }
+
+    private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
+
+    /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
+    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result) throws Exception {
+        permits.save(() -> {
+            Run r = run(runId);
+            r.endedAt = now();
+            r.aiRunStatusCd = result.end().name();
+            r.failureReasonCd = result.failure() == null ? null : result.failure().name();
+            AiAnswer answer = null;
+            if (result.end() == End.SUCCEEDED) {
+                Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
+                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts()));
+                if (answer == null) {
+                    r.aiRunStatusCd = End.FAILED.name();
+                    r.failureReasonCd = Failure.BAD_REPLY.name();
+                } else r.answerEnc = cipher.encrypt(JSON.writeValueAsString(answer));
+            }
+            if (mapper.endRun(r) == 0) return null;
+            closeOpenCalls(runId, r.endedAt);
+            if (answer != null) AiAnswerReader.usedRows(result.answer(), result.evidence()).forEach((ref, rows) -> {
+                ToolCall c = new ToolCall();
+                c.aiRunId = runId;
+                c.callSn = Integer.parseInt(ref.substring(1));
+                c.evidenceJson = JSON.writeValueAsString(rows);
+                mapper.saveEvidence(c);
+            });
+            return null;
+        });
+    }
+
+    private void closeOpenCalls(long runId, LocalDateTime at) { closeOpenCalls(mapper, runId, at); }
+
+    static void closeOpenCalls(AiMapper mapper, long runId, LocalDateTime at) {
+        ModelCall m = new ModelCall();
+        m.aiRunId = runId;
+        m.respondedAt = at;
+        mapper.closeOpenModelCalls(m);
+        ToolCall t = new ToolCall();
+        t.aiRunId = runId;
+        t.endedAt = at;
+        mapper.closeOpenToolCalls(t);
+    }
+
+    /** 이 서버에서 도는 실행의 만료를 늘리고, 다른 서버에서 취소한 것을 돌려준다 */
+    List<Long> keepAlive(Collection<Long> runIds) throws Exception {
+        if (runIds.isEmpty()) return List.of();
+        return permits.save(() -> {
+            mapper.extend(runIds, now().plus(ALIVE));
+            return mapper.findCancelRequested(runIds);
+        });
+    }
+
+    /** 만료된 접수·실행을 서버 중단으로 닫는다. 모델을 다시 부르지 않고 그때까지의 비용을 남긴다 */
+    int closeExpired() throws Exception {
+        int n = 0;
+        for (long id : permits.save(() -> mapper.findExpired(now()))) {
+            Run r = run(id);
+            r.endedAt = now();
+            n += permits.save(() -> {
+                int closed = mapper.expireRun(r);
+                if (closed == 1) closeOpenCalls(id, r.endedAt);
+                return closed;
+            });
+        }
+        if (n > 0) log.warn("서버 중단으로 닫은 AI 실행 {}건", n);
+        return n;
+    }
+
+    private void save(Callable<?> work) {
+        try {
+            permits.save(work);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("저장이 끊김");
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

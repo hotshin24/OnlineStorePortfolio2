@@ -38,6 +38,9 @@ public class FakeAiModelClient implements AiModelClient {
         return then(agent, r -> { throw new AiModelException(kind); });
     }
 
+    /** 넣어 둔 답을 모두 비운다 */
+    public void clear() { steps.clear(); }
+
     /** 받은 요청 (시험용) */
     public List<Request> requests() { return List.copyOf(requests); }
 
