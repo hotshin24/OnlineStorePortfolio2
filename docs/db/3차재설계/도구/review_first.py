@@ -11,7 +11,7 @@ ORDER = ['PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'P
 FIX = {
  ('PRM_REVIEW', 'CURRENT_REVIEW_MODERATION_ID'): (None, '순환 FK는 여섯 표를 모두 만든 뒤 마지막 문장으로 건다'),
  ('PRM_REVIEW', 'DETAIL_RATING_JSON'): (None, 'IM-1353의 답에 따름. 받지 않으면 비움'),
- ('PRM_REVIEW', 'OPEN_REPORT_CNT'): (None, 'PM-410 A·PM-422 A·PM-424 A: 뜻을 "처리 전 글 신고를 낸 회원 수"로'),
+ ('PRM_REVIEW', 'OPEN_REPORT_CNT'): (None, 'PM-410 A·PM-422 A·PM-424 A: 뜻을 "지금 판의 유효한 글 신고를 한 회원 수"로 (확정표 8-1)'),
  ('PRM_REVIEW', 'CONTENT_PURGE_DUE_AT'): ('CK 작성자 삭제면 필수, 작성자 삭제와 파기 중일 때만 허용, IX', '원본은 작성자 삭제일 때만 허용해, 글을 비운 리뷰를 파기 중으로 바꿀 수 없었음 (17번이 모형으로 찾음)'),
  ('PRM_REVIEW', 'REVIEW_GROUP_STYLE_ID'): (None, '목록 인덱스 3개가 이 칸으로 시작해 단독 인덱스는 두지 않음'),
  ('PRM_REVIEW', 'BEST_SELECTED_AT'): (None, '늘 비움. 적립금을 열 때 함께 씀 (IM-1402 A 확정)'),
@@ -59,7 +59,7 @@ if __name__ == '__main__':
     B = ''
     head = f'''# 상품평을 먼저 열 때의 최종 칸 표 (9번 세션, 2026-12-25)
 
-`도구/review_first.py`가 `초안_리뷰.md`에서 뽑는다. **확정된 답을 반영한 모양이다:** PM-407 A(적립 표는 빼고), 409 A, 410 A, 412 A, 416 A, 422 A, 424 A, 425 A, 427 A, 430 A, 433 A, IM-1402 A. 아직 답을 기다리는 PM-414, 415, 418, 420, 421, 426은 표의 모양을 바꾸지 않는다. MySQL 시험 전이다. 설명은 `상품평먼저열기_준비.md`에 있다.
+`도구/review_first.py`가 `초안_리뷰.md`에서 뽑는다. **확정된 답을 반영한 모양이다:** PM-407 A(적립 표는 빼고), 409 A, 410 A, 412 A, 416 A, 422 A, 424 A, 425 A, 427 A, 430 A, 433 A, IM-1402 A. PM-414, 415, 418, 420, 421, 426, 428, 429, 434, 435, 436의 답은 표의 모양을 바꾸지 않았다. PM-432는 보류다. MySQL 시험 전이다. 설명은 `상품평먼저열기_준비.md`에 있다.
 
 여섯 표 {total}칸이다. 이 표대로 설계 원본(`tools/pdfgen/rvw/data.py`)을 고친다.
 '''
