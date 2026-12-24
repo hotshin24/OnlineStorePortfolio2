@@ -10,6 +10,7 @@
 #      거부되지 않으면 "통과됨"(0행이면 대상 행이 없어 시험이 안 된 것), 다른 제약에 걸리면 "다른 제약에 걸림"으로 표시하고 종료 코드 1.
 # 위반 사례 파일 형식: "-- 번호 설명 [기대 제약 이름]" 줄 다음에 SQL 문 한 개 이상(한 줄에 문 하나, ;로 끝남). 앞 사례의 결과에 기대지 않는다.
 #   기대 제약 이름은 CHECK·UK·FK 이름(NOT NULL이면 컬럼 이름)이고, 실제로 걸린 제약과 다르면 실패다(다른 CHECK에 먼저 걸리면 의도한 제약을 시험하지 못한 것).
+#   첫 사례 앞에 "-- 준비" 줄이 있으면 그 아래 문장을 사례마다 먼저 넣는다(모두 성공해야 함, neg_AI.sql).
 #   --fill: 기대 이름이 없는 사례에 지금 걸린 제약 이름을 적는다(새 사례를 더한 뒤 한 번, 적힌 이름이 설명과 맞는지 눈으로 본다).
 # 컨테이너는 db/conf/my.cnf(로컬 DB와 같은 설정)로 띄우고 끝나면 지운다. --keep이면 남긴다(이름 shop-verify, DB verify).
 # 사용: python3 tools/pdfgen/ddl/verify.py [--static] [--keep] [--detail] [--fill] [--only MBR,PRD]
@@ -30,7 +31,10 @@ NAME, DB, IMAGE = 'shop-verify', 'verify', 'mysql:8.4'
 NEG = os.path.join(HERE, 'neg')
 # 제약 위반으로 보는 오류: CHECK 3819, 중복 1062, FK 1452·1451, NOT NULL 1048, 기본값 없음 1364. 그 밖(문법 1064 등)은 사례 SQL 오류라 실패로 센다
 CONSTRAINT_ERR = {'3819', '1062', '1452', '1451', '1048', '1364'}
-ORDER = ['MBR', 'PRD', 'INV', 'ORD', 'PAY', 'DLV', 'CMM', 'ADM', 'BAT', 'SYS', 'WMS']
+ORDER = ['MBR', 'PRD', 'INV', 'ORD', 'PAY', 'DLV', 'CMM', 'ADM', 'BAT', 'SYS', 'WMS', 'AI']
+
+
+PREP = {}  # {접두어: 사례마다 먼저 넣는 준비 문장}
 
 
 class My:
@@ -95,13 +99,16 @@ def orphan_sql(m):
 def neg_cases(pre):
     p = os.path.join(NEG, f'neg_{pre}.sql')
     if not os.path.exists(p): return []
-    cases, cur = [], None
+    cases, cur, prep = [], None, None
     for ln in open(p, encoding='utf-8').read().splitlines():
         m = re.match(r'--\s*(\d+)\s+(.*?)(?:\s+\[(\w+)\])?\s*$', ln)
         if m: cur = [m.group(1), m.group(2), [], m.group(3)]; cases.append(cur); continue
+        if ln.strip() == '-- 준비': prep = []; continue
+        if ln.strip() and not ln.startswith('--') and prep is not None and not cur: prep.append(ln.strip()); continue
         if ln.strip() and not ln.startswith('--'):
             assert cur, f'{p}: 사례 머리 줄 전에 SQL'
             cur[2].append(ln.strip())
+    PREP[pre] = prep or []
     return cases
 
 
@@ -130,12 +137,14 @@ def run_neg(m, pre, cases):
     # 한 세션에서 --force로 모두 실행하고, 오류 줄 번호로 사례를 찾는다
     lines, span = ['SET NAMES utf8mb4;', 'SET FOREIGN_KEY_CHECKS = 1;'], []
     for no, desc, stmts, _ in cases:
-        a = len(lines) + 1
         lines.append('START TRANSACTION;')
+        p0 = len(lines) + 1
+        lines += PREP.get(pre, [])
+        a = len(lines) + 1
         lines += stmts
         lines.append(f"SELECT CONCAT('#CASE|{no}|', ROW_COUNT());")
         lines.append('ROLLBACK;')
-        span.append((no, desc, a, len(lines), _))
+        span.append((no, desc, a, len(lines), _, p0))
     out, err = m.run('\n'.join(lines) + '\n', force=True)
     errs = {}
     for e in err:
@@ -143,7 +152,9 @@ def run_neg(m, pre, cases):
         if mm: errs[int(mm.group(2))] = (mm.group(1), mm.group(3))
     rc = {l.split('|')[1]: l.split('|')[2] for l in out.splitlines() if l.startswith('#CASE')}
     res = []
-    for no, desc, a, b, exp in span:
+    for no, desc, a, b, exp, p0 in span:
+        bad = [errs[i] for i in range(p0, a) if i in errs]
+        if bad: res.append((no, desc, ('준비', '준비 행이 거부됨: ' + bad[0][1]), None, exp)); continue
         hit = [errs[i] for i in range(a, b + 1) if i in errs]
         res.append((no, desc, hit[0] if hit else None, rc.get(no), exp))  # hit[0][0]이 CONSTRAINT_ERR 밖이면 사례 SQL 오류
     return res

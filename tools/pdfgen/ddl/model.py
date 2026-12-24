@@ -16,6 +16,8 @@ EXTRA = {'sys': [('stat', ('SYS_STAT_DAILY_SALES', 'SYS_STAT_DAILY_MEMBER')),
                  ('ntf', ('SYS_NOTIFICATION_TEMPLATE', 'SYS_NOTIFICATION_SEND'))]}  # 알림 2개 (구현 IM-226 A, 템플릿을 먼저: 발송 복합 FK)
 # 클레임 4개는 주문 V9에 이어 붙이고 대응 파일은 따로 sql_CLM.py (2026-12-20 클레임 CL-107 A, 차수-20). 세 번째 칸 = 대응 파일 접두어
 EXTRA['ord'] = [('clm', ('CLM_CLAIM', 'CLM_CLAIM_ITEM', 'CLM_CLAIM_STATUS_HIST', 'CLM_CLAIM_SETTLEMENT'), 'CLM')]
+# 기존 V 파일 뒤에 따로 두는 도메인: (접두어, 폴더, 파일 이름). 번호가 밀리지 않게 V1~V12 순서에 넣지 않는다 (AI-81 A, 2026-12-24)
+TAIL = [('AI', 'aidb', 'V28__sys_ai.sql')]
 LATER = ('SYS_',)  # 1차 DDL에 없는 SYS_ 테이블(시스템): FK 제약을 만들지 않고 나중 파일로 (IM-8 A, IM-12 A). 관리자·공통코드는 도메인 통합으로 SYS_ 이름이지만 1차 DDL에 있어 FK를 건다
 
 TS = 'DATETIME(6)'
@@ -95,5 +97,15 @@ def load_all():
                 t['sys'] = (PII if t.get('pii') else []) + SYS + (DEL if t.get('ldel') else [])
                 t['dom'] = xe[2] if len(xe) > 2 else pre; t['_codes'] = getattr(xm, 'CODES', {})
                 ts.append(t)
+        res.append((pre, folder, m, ts))
+    for pre, folder, _f in TAIL:
+        m = _load(folder); by = {t['t']: t for t in m.T}; ts = []
+        for name in [n for _g, ns in m.TABLE_GROUPS for n in ns]:
+            t = dict(by[name]); t['biz'] = biz_cols(t); t['dom'] = pre
+            # pii_nn: 보유 사유·기산일·만료일을 행을 만들 때 모두 채우는 테이블 (AI 실행)
+            pii = [c[:4] + ('N',) + c[5:6] + ('',) + c[7:] if t.get('pii_nn') and c[0] != 'PII_PURGED_AT' else c for c in PII]
+            t['sys'] = (pii if t.get('pii') else []) + SYS + (DEL if t.get('ldel') else [])
+            t['_codes'] = {**m.CODES, **{c: v for (tn, c), v in m.CODES_BY_TABLE.items() if tn == name}}
+            ts.append(t)
         res.append((pre, folder, m, ts))
     return res

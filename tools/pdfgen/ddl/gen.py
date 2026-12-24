@@ -9,7 +9,7 @@
 import os, re, sys, hashlib, datetime, pprint
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'util'))
-from model import load_all, ACTOR_TYPES, LATER
+from model import load_all, ACTOR_TYPES, LATER, TAIL
 from mysql import binary_collation, short_name, COMMENT_COL, COMMENT_TABLE, NAME_OVERRIDE
 
 DDL = os.path.dirname(os.path.abspath(__file__))
@@ -245,6 +245,7 @@ class Gen:
     def run(self, out, stub=False):
         os.makedirs(out, exist_ok=True)
         files, cross, counts = [], [], {}
+        tails, tail_name = [], {p: f for p, _d, f in TAIL}
         for i, (pre, folder, m, ts) in enumerate(self.doms, 1):
             body, fkl = [], []
             for t in ts:
@@ -256,6 +257,11 @@ class Gen:
                     if ref not in self.tables:
                         (self.later if ref.startswith(LATER) else self.p2fk).append((t['t'], f)); continue
                     (fkl if self.order[ref] <= self.order[t['t']] else cross).append(self.fk_sql(t['t'], f))
+            if pre in tail_name:  # 기존 V 파일 뒤에 따로 두는 도메인 (AI)
+                fname = tail_name[pre]
+                tails.append((fname, f'-- {fname}: {pre} 테이블 {len(ts)}개 (tools/pdfgen/ddl/gen.py가 {folder} 단일 출처에서 생성, 손으로 고치지 않는다)\n'
+                              f'-- 근거: {m.DDL_BASIS}\n\n' + '\n'.join(body) + '\n-- FK\n' + ''.join(fkl)))
+                continue
             fname = f'V{i}__{FILE_NAME.get(pre, pre.lower())}.sql'
             head = (f'-- {fname}: {pre} 1차 테이블 {len(ts)}개 (tools/pdfgen/ddl/gen.py가 {folder} 단일 출처에서 생성, 손으로 고치지 않는다)\n'
                     f'-- 구현 결정 IM-4 A·IM-8 A·IM-10~IM-15. 정식 배포 전까지 다시 생성해 덮어쓴다.\n\n')
@@ -264,7 +270,7 @@ class Gen:
         tail = f'-- V{n}__cross_fk.sql: 뒤 도메인을 가리키는 FK (IM-4 A)\n\n' + ''.join(cross)
         tail += '\n-- SYS 설계 뒤 별도 파일로 걸 FK (IM-8 A, IM-12 A)\n' + ''.join(f'-- {tn}.{f[1]} → {f[2]}\n' for tn, f in self.later)
         tail += '\n-- 부모가 1차 범위 밖(2차·미설계 도메인)이라 FK 제약을 걸지 않는 컬럼 (1차-6 A)\n' + ''.join(f'-- {tn}.{f[1]} → {f[2]}\n' for tn, f in self.p2fk)
-        files.append((f'V{n}__cross_fk.sql', tail))
+        files.append((f'V{n}__cross_fk.sql', tail)); files += tails
         for name, s in files: open(os.path.join(out, name), 'w', encoding='utf-8').write(s)
         if stub: self.write_stub()
         return files, counts
