@@ -80,7 +80,8 @@ try:
 
 | 무엇 | 언제 | 누가 |
 |---|---|---|
-| 질문·답 본문, 내용 해시 | 접수일 + 30일이 지난 다음 날 04:15에 비움. 행은 남고 `PII_PURGED_AT`을 채움 | DB 이벤트 `EV_SYS_AI_RETENTION_PURGE` → `SYS_AI_RETENTION_PURGE_RUN` (V31) |
+| 질문·답 본문, 내용 해시, 도구 인자·근거 | 접수일 + 30일이 지난 다음 날 04:15에 비움. 행은 남고 `PII_PURGED_AT`을 채움 | DB 이벤트 `EV_SYS_AI_RETENTION_PURGE` → `SYS_AI_RETENTION_PURGE_RUN` (V33) |
+| 고객 실행·대화의 회원 연결(회원 번호, 행위자, 요청 키, 대상 번호, 시각) | 같은 때. 시각은 날짜와 걸린 시간만 남음. 관리자 번호는 12개월 남김 | 같은 작업 |
 | 실행, 모델 호출, 도구 호출, 빈 대화 | 접수 + 12개월 뒤 지움. 끝나지 않은 실행은 남김 | 같은 작업 |
 | 탈퇴한 회원의 본문과 대화 연결 | 탈퇴 확정 때 바로 | 앱 배치 `MBR_WITHDRAWAL_BATCH` (`MemberWithdrawalBatchService`) |
 

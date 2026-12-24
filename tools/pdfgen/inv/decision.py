@@ -11533,7 +11533,7 @@ def day(no):
 
 def il(s):
     s = html.escape(str(s)); p = s.split('`')
-    s = ''.join(f'<code>{x}</code>' if i % 2 else x for i, x in enumerate(p)).replace('\n', '<br>')
+    s = ''.join(f'<code>{x}</code>' if i % 2 else x.replace('&lt;br&gt;', '<br>') for i, x in enumerate(p)).replace('\n', '<br>')
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
     return re.sub(r'\[(확인 필요[^\]]*|가정)\]', r'<span class="warn">[\1]</span>', s)
 

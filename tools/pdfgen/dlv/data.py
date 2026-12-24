@@ -1629,7 +1629,7 @@ CODES['LAST_OUT_OF_STOCK_REASON_CD'] = vals(('PICKING_SHORTAGE','피킹 결품',
    ('INSPECTION_SHORTAGE','검수 양품 부족','Inspection Shortage','창고 이동 도착 검수에서 양품이 확보보다 적어 재고가 넘는 확보를 공급 곤란으로 해제함(1차는 창고 이동만, 재고 IC-471 A·IC-476 A). 결품 처리 키는 재고의 `INSPECT_SHORT:{입고 예정 ID}:` 키 (DC-169 A)'))
 # 다른 도메인의 코드 그룹을 그대로 쓰는 컬럼 (값 행 옆에 그룹을 적는다)
 CODES['COURIER_INGEST_CHANNEL_CD'] = vals(('WEBHOOK','웹훅','Webhook','택배사가 보낸 웹훅으로 처음 받음 (DC-132 A)'),('POLLING','주기 조회','Polling','주기 조회에서 처음 발견. 웹훅 누락 지표 (DC-132 A, DC-20 B)'))
-CODES['STATUS_DECISION_CD'] = vals(('APPLIED','반영','Applied','운송장 상태와 근거 일시를 바꿈. 반영 여부 Y (DC-134 A)'),
+CODES['STATUS_DECISION_CD'] = vals(('APPLIED','반영','Applied','운송장 상태와 근거 일시를 바꿈. (DC-134 A)'),
    ('STATUS_UNCHANGED','변경 없음','Status Unchanged','현재 상태와 같아 바꿀 것이 없음'),('STALE_EVENT','지난 이벤트','Stale Event','발생 일시가 현재 상태 근거보다 앞섬. 이력만 (DC-13 A)'),
    ('UNMAPPED_CODE','대응 없음','Unmapped Code','택배사 코드 대응이 없음. 대응을 더한 뒤 다시 판정 (DC-20 B)'),('CANCELED_WAYBILL','취소 송장','Canceled Waybill','송장 취소된 운송장의 이벤트. 고객센터 확인'),
    ('INVALID_TRANSITION','허용 안 되는 변경','Invalid Transition','예: 배송 완료를 일반 집화 이벤트로 되돌림'),('ORDER_UNCERTAIN','순서 확인 필요','Order Uncertain','같은 발생 일시 이벤트의 선후를 가를 순번이 없음'))
@@ -1723,3 +1723,7 @@ GROUP_NAME = {'NON_ORDER_TYPE_CD': 'NON_ORDER_SHIPMENT_TYPE', 'REQUEST_MANUAL_CH
               'TARGET_TYPE_CD': 'SHIPMENT_REQUEST_ITEM_TARGET_TYPE', 'LAST_OUT_OF_STOCK_REASON_CD': 'SHIPMENT_OUT_OF_STOCK_REASON',
               'HISTORY_EVENT_TYPE_CD': 'SHIPMENT_HISTORY_EVENT_TYPE', 'STATUS_CHANGE_REASON_CD': 'SHIPMENT_STATUS_CHANGE_REASON',
               'STATUS_CORRECTION_TYPE_CD': 'SHIPMENT_STATUS_CORRECTION_TYPE'}
+CODES_BY_TABLE, GROUP_BY_TABLE = {}, {}
+# 2차 확정 13개 (DC-237 A~DC-266 A)는 phase2.py가 위 정의를 고쳐 만든다
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

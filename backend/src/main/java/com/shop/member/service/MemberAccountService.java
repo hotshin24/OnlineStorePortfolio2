@@ -196,21 +196,25 @@ public class MemberAccountService {
         if (m == null) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "회원이 없습니다.");
         if (!"WITHDRAWAL_PENDING".equals(m.memberStatusCd))
             return new WithdrawalView(m.memberStatusCd, null, null, false, false, pendingTransactions(memberId));
-        boolean revocable = m.withdrawalScheduledAt.isAfter(now);
+        boolean beforeSchedule = m.withdrawalScheduledAt.isAfter(now);
+        int pending = pendingTransactions(memberId);
         boolean prompt;
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
-            prompt = revocable && mapper.promptRevocation(memberId, now, new Write()) == 1;
+            prompt = beforeSchedule && mapper.promptRevocation(memberId, now, new Write()) == 1;
         }
-        return new WithdrawalView(m.memberStatusCd, m.withdrawalRequestedAt, m.withdrawalScheduledAt, revocable, prompt, pendingTransactions(memberId));
+        return new WithdrawalView(m.memberStatusCd, m.withdrawalRequestedAt, m.withdrawalScheduledAt, beforeSchedule || pending > 0, prompt, pending);
     }
 
-    /** 철회 (C-125, C-130, C-146): 예정 시각 전 유예 회원만. 확정 배치와 겹쳐도 조건부 UPDATE라 한쪽만 성공한다 (C-138) */
+    /**
+     * 철회 (C-125, C-130, C-146): 예정 시각 전이거나, 끝나지 않은 거래로 확정이 미뤄지는 동안의 유예 회원 (C-297 A, STB-66).
+     * 거래가 없어 확정 배치만 기다리는 회원은 받지 않는다. 확정 배치도 회원 행을 먼저 잠그고 거래를 세므로 겹쳐도 한쪽만 성공한다 (C-138).
+     */
     @Transactional
     public void revokeWithdrawal(long memberId) {
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             MemberState m = mapper.lockMember(memberId);
-            if (m == null || mapper.revokeWithdrawal(memberId, now, new Write()) != 1)
+            if (m == null || mapper.revokeWithdrawal(memberId, now, pendingTransactions(memberId) > 0, new Write()) != 1)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_REVOCABLE, "철회할 수 있는 탈퇴 신청이 없습니다.");
             history.record(MEMBER, memberId, STATUS, "WITHDRAWAL_PENDING", "ACTIVE", "본인 탈퇴 철회", now);
         }

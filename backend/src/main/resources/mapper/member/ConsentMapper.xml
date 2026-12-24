@@ -21,6 +21,22 @@
          WHERE CONSENT_ID = #{consentId} AND CURRENT_YN = 'Y'
     </update>
 
+    <!-- 탈퇴한 회원에게 남으면 안 되는 값: 현재 표시, 안내 발송 일시, 요청 IP (C-200 A, 회원 25조 7항·47조 6항) -->
+    <sql id="openAfterWithdrawal">(c.CURRENT_YN = 'Y' OR c.LAST_NOTICE_SENT_AT IS NOT NULL OR c.REQUEST_IP IS NOT NULL)</sql>
+
+    <!-- 항목, 동의 여부, 일시, 문서 버전, 경로는 5년 남는 증빙이라 그대로 둔다 -->
+    <update id="closeOnWithdrawal">
+        UPDATE MBR_CONSENT c SET c.CURRENT_YN = 'N', c.LAST_NOTICE_SENT_AT = NULL, c.REQUEST_IP = NULL, <include refid="upd"/>
+         WHERE c.MEMBER_ID = #{memberId} AND <include refid="openAfterWithdrawal"/>
+    </update>
+
+    <select id="findWithdrawnWithOpenConsents" resultType="long">
+        SELECT m.MEMBER_ID FROM MBR_MEMBER m
+         WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN' AND m.MEMBER_ID &gt; #{afterId}
+           AND EXISTS (SELECT 1 FROM MBR_CONSENT c WHERE c.MEMBER_ID = m.MEMBER_ID AND <include refid="openAfterWithdrawal"/>)
+         ORDER BY m.MEMBER_ID LIMIT #{limit}
+    </select>
+
     <update id="markResultNotified">
         UPDATE MBR_CONSENT SET RESULT_NOTICE_SENT_AT = #{at}, <include refid="upd"/>
          WHERE CONSENT_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>

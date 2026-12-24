@@ -95,6 +95,8 @@ body += ('<h2>공통 사항</h2><ul>'
          '<li>모든 이름은 64자 이내 (MySQL, MY-6 A). 대리 PK 없이 (일자, 채널) 복합 PK다 (ST-9 A, ST-11 A).</li>'
          '<li>두 테이블 모두 파티션·FK·추가 인덱스가 없고 지우지 않는다 (ST-28 A~ST-30 A). 매일 01:30 DB 이벤트가 전날 + 최근 7일을 다시 집계한다 (ST-5 A, ST-8 A).</li>'
          '<li>표 순서는 지시 규칙 8 (8-C A).</li></ul>')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util')); import build_state  # 만든 것 / 설계만 있는 것 (2026-12-25)
+page = build_state.wrap(page, T)
 open(os.path.join(OUT, 'names.html'), 'w').write(page('통계 테이블 이름', body))
 
 # ---------------- 2. 컬럼 정의서

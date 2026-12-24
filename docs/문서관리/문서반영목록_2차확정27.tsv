@@ -1,0 +1,157 @@
+PDF (docs/pdf 아래)	갈래	원본 문서	담당 (대장)	묶음	테이블 수	테이블
+설계패턴/설계패턴/마케팅전시_설계패턴_137.pdf	현재	tools/pdfgen/axes	10번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+설계패턴/설계패턴/배송도메인_설계패턴_81.pdf	현재	tools/pdfgen/axes	10번	배송 13	6	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL, DLV_TRACKING_EVENT
+설계패턴/설계패턴/상품도메인_설계패턴_53.pdf	현재	tools/pdfgen/axes	10번	회원 2	1	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+설계패턴/설계패턴/주문도메인_설계패턴_80.pdf	현재	tools/pdfgen/axes	10번	회원 2	1	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+설계패턴/설계패턴/회원도메인_설계패턴_47.pdf	현재	tools/pdfgen/axes	10번	마케팅·전시 12, 회원 2	3	MBR_SANCTION, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+설계패턴/설계패턴_축별/마케팅전시_설계패턴_축별_137.pdf	현재	tools/pdfgen/axes	10번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+설계패턴/설계패턴_축별/배송도메인_설계패턴_축별_81.pdf	현재	tools/pdfgen/axes	10번	배송 13	5	DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL, DLV_WAYBILL_ACCIDENT
+설계패턴/설계패턴_축별/회원도메인_설계패턴_축별_47.pdf	현재	tools/pdfgen/axes	10번	회원 2	2	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION
+설계패턴/축별/마케팅전시_설계패턴_24개축.pdf	현재	tools/pdfgen/axes	10번	마케팅·전시 12	2	PRM_COUPON_PACK, PRM_DISCOUNT_POLICY
+설계패턴/축별/회원도메인_설계패턴_8개축.pdf	현재	tools/pdfgen/axes	10번	회원 2	1	MBR_SANCTION
+용어집/업무용어집.pdf	현재	tools/pdfgen/glossary	8번	마케팅·전시 12, 배송 13, 회원 2	9	DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL, DLV_REMOTE_AREA_POSTCODE, DLV_WAYBILL_ACCIDENT, MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+정책명세/결제도메인_정책명세.pdf	현재	tools/pdfgen/policy/pay_content.py	8번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+정책명세/마케팅전시_정책명세.pdf	현재	tools/pdfgen/policy/prm_content.py, tools/pdfgen/policy/dsp_content.py, tools/pdfgen/policy/rvw_content.py	8번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+정책명세/배송도메인_정책명세.pdf	현재	tools/pdfgen/policy/dlv_content.py	8번	배송 13	4	DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+정책명세/상품도메인_정책명세.pdf	현재	tools/pdfgen/policy/prd_content.py	8번	마케팅·전시 12	1	PRM_CAMPAIGN
+정책명세/운영기반_정책명세.pdf	현재	tools/pdfgen/policy/common_content.py, tools/pdfgen/policy/adm_content.py, tools/pdfgen/policy/sys_content.py, tools/pdfgen/policy/bat_content.py, tools/pdfgen/policy/ntf_content.py, tools/pdfgen/policy/stat_content.py	2번	마케팅·전시 12	2	PRM_CAMPAIGN, PRM_MEMBER_COUPON
+정책명세/주문도메인_정책명세.pdf	현재	tools/pdfgen/policy/ord_content.py	8번	회원 2	1	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+정책명세/회원도메인_정책명세.pdf	현재	tools/pdfgen/policy/content.py	8번	마케팅·전시 12, 배송 13, 회원 2	6	DLV_REMOTE_AREA_POSTCODE, MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION, PRM_COUPON_PACK, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+종합점검/테이블_컬럼_수.pdf	현재	tools/pdfgen/overview/counts.py	2번	마케팅·전시 12, 배송 13, 회원 2	22	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_PICKUP_WAYBILL_ITEM, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT, MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION, PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+지시규칙/DB설계_지시규칙_1-8.pdf	현재	tools/pdfgen/rules/rules.py, docs/db/00_conventions.md	2번	배송 13, 회원 2	10	DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_PICKUP_WAYBILL_ITEM, MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION
+테이블_컬럼/01_회원/회원_컬럼정의서_1차.pdf	현재	tools/pdfgen/cols	2번	마케팅·전시 12	2	PRM_COUPON_PACK, PRM_DISCOUNT_POLICY
+테이블_컬럼/01_회원/회원_컬럼정의서_검토용.pdf	현재	tools/pdfgen/cols	2번	마케팅·전시 12, 회원 2	4	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY
+테이블_컬럼/01_회원/회원_테이블이름_확정.pdf	현재	tools/pdfgen/cols	2번	회원 2	1	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+테이블_컬럼/02_상품/상품_컬럼정의서_1차.pdf	현재	tools/pdfgen/prd	2번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+테이블_컬럼/02_상품/상품_컬럼정의서_검토용.pdf	현재	tools/pdfgen/prd	2번	마케팅·전시 12, 회원 2	3	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_CAMPAIGN, PRM_DISCOUNT_POLICY
+테이블_컬럼/03_주문/주문_컬럼정의서_1차.pdf	현재	tools/pdfgen/ord	2번	마케팅·전시 12, 회원 2	3	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	현재	tools/pdfgen/ord	2번	마케팅·전시 12, 회원 2	3	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+테이블_컬럼/04_결제/결제_컬럼정의서_검토용.pdf	현재	tools/pdfgen/pay	2번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	현재	tools/pdfgen/inv	2번	배송 13	1	DLV_PICKUP_WAYBILL
+테이블_컬럼/06_배송/배송_컬럼정의서_1차.pdf	현재	tools/pdfgen/dlv	2번	배송 13	4	DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_WAYBILL
+테이블_컬럼/06_배송/배송_컬럼정의서_검토용.pdf	현재	tools/pdfgen/dlv	2번	배송 13	13	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_PICKUP_WAYBILL_ITEM, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+테이블_컬럼/06_배송/배송_테이블이름_검토.pdf	현재	tools/pdfgen/dlv	2번	배송 13	13	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_PICKUP_WAYBILL_ITEM, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼정의서_검토용.pdf	현재	tools/pdfgen/prm, tools/pdfgen/dsp, tools/pdfgen/rvw	2번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+테이블_컬럼/08_마케팅전시/마케팅전시_테이블이름_검토.pdf	현재	tools/pdfgen/prm, tools/pdfgen/dsp, tools/pdfgen/rvw	2번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	현재	tools/pdfgen/wms, tools/pdfgen/stl, tools/pdfgen/sou	2번	마케팅·전시 12, 배송 13	5	DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT, PRM_DISCOUNT_POLICY
+테이블_컬럼/10_운영기반/운영기반_컬럼정의서_검토용.pdf	현재	tools/pdfgen/common, tools/pdfgen/adm, tools/pdfgen/sys, tools/pdfgen/bat, tools/pdfgen/ntf, tools/pdfgen/stat, tools/pdfgen/aidb	2번	마케팅·전시 12, 배송 13	4	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT, PRM_CAMPAIGN, PRM_MEMBER_COUPON
+테이블_컬럼/11_공통/공통코드_SYS_CODE_마케팅전시.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	마케팅·전시 12	4	PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+테이블_컬럼/11_공통/공통코드_SYS_CODE_배송도메인.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	배송 13	11	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+테이블_컬럼/11_공통/공통코드_SYS_CODE_배송도메인_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	배송 13	8	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_WAYBILL, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	마케팅·전시 12, 배송 13	5	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT, PRM_MEMBER_COUPON
+테이블_컬럼/11_공통/공통코드_SYS_CODE_운영기반_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	마케팅·전시 12	1	PRM_MEMBER_COUPON
+테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	회원 2	1	MBR_SANCTION
+테이블_컬럼/11_공통/공통코드_SYS_CODE_회원도메인_1차.pdf	현재	tools/pdfgen/common, tools/pdfgen/cmm	2번	회원 2	1	MBR_SANCTION
+화면/관리자/관리자_배송_화면.pdf	현재	tools/pdfgen/screen/admin_delivery.html	6번	배송 13	7	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP_REQUEST, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+화면/관리자/관리자_프로모션_화면.pdf	현재	tools/pdfgen/screen/admin_promotion.html	6번	마케팅·전시 12	3	PRM_CAMPAIGN, PRM_COUPON_PACK_ITEM, PRM_MEMBER_COUPON_HIST
+화면/관리자/관리자_회원_화면.pdf	현재	tools/pdfgen/screen/admin_member.html	6번	회원 2	2	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION
+화면/회원/배송조회_화면.pdf	현재	tools/pdfgen/screen/member_delivery.html	6번	배송 13	1	DLV_TRACKING_EVENT
+화면/회원/주문상세_화면.pdf	현재	tools/pdfgen/screen/order_detail.html	6번	배송 13	1	DLV_TRACKING_EVENT
+화면/회원/쿠폰_화면.pdf	현재	tools/pdfgen/screen/member_coupon.html	6번	마케팅·전시 12	2	PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+결정/공급정산결정/정산결정_WC-65_배상수익원장키.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL_ACCIDENT
+결정/구현결정/구현결정_IM-101_이번범위.pdf	기록	tools/pdfgen/impl	3번	배송 13	1	DLV_TRACKING_EVENT
+결정/구현결정/구현결정_IM-334_원장운송장대조범위.pdf	기록	tools/pdfgen/impl	3번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/구현결정/구현결정_IM-875_막는기간.pdf	기록	tools/pdfgen/impl	3번	회원 2	1	MBR_SANCTION
+결정/도메인통합결정/도메인통합결정_DG-03_묶음별새접두어.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_MEMBER_COUPON
+결정/마케팅전시결정/리뷰결정_PM-151_할인정책사은품대체사은품FK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/전시결정_PM-60_할인정책과의관계.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/전시결정_PM-90_광고대량발송캠페인과의경계.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_CAMPAIGN
+결정/마케팅전시결정/프로모션결정_PM-01_할인정책테이블구조.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	2	PRM_COUPON_PACK, PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-03_혜택방식컬럼.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-05_발급사용기간.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	2	PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+결정/마케팅전시결정/프로모션결정_PM-08_사용이력테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_MEMBER_COUPON_HIST
+결정/마케팅전시결정/프로모션결정_PM-11_등급월쿠폰팩.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	2	PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM
+결정/마케팅전시결정/프로모션결정_PM-14_탈퇴휴면병합때쿠폰.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_MEMBER_COUPON
+결정/마케팅전시결정/프로모션결정_PM-16_대상매핑테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY_TARGET
+결정/마케팅전시결정/프로모션결정_PM-19_회원대상조건.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-24_함께구매할인.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY_TARGET
+결정/마케팅전시결정/프로모션결정_PM-25_등급임직원할인과의중복.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-26_이벤트적립정책.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-27_결제수단행사조건.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-29_사은품지급조건.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-31_캠페인마스터.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_CAMPAIGN
+결정/마케팅전시결정/프로모션결정_PM-35_1인발급한도.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-36_예산한도.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-38_할인정책결재.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-39_삭제와사용중지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-41_테이블이름.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	6	PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+결정/마케팅전시결정/프로모션결정_PM-46_탈퇴확정때사용되지않은쿠폰행.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	2	PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+결정/마케팅전시결정/프로모션결정_PM-47_고객표시문구변경의표시광고기록.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/마케팅전시결정/프로모션결정_PM-48_주문이가리키는사용되지않은쿠폰의삭제.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	마케팅·전시 12	2	PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+결정/명명규칙결정/명명규칙_결정기록.pdf	기록	tools/pdfgen/naming	1번	마케팅·전시 12, 배송 13	7	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_STATUS_HIST, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON
+결정/배송결정/배송결정_3-9_송장번호재사용.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/배송결정/배송결정_DC-100_택배추적이벤트2개의파티션과중복수신방지UK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_TRACKING_EVENT, DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-101_추적이벤트UK에서택배사코드가NULL인행.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_TRACKING_EVENT, DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-102_파티션테이블의PK와월파티션생성방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	3	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_TRACKING_EVENT, DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-103_원래박스줄에서이미다시보낸수량.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL_ITEM
+결정/배송결정/배송결정_DC-105_미수령훼손확정과배송사고행연결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-130_재발행운송장CHECK2개자기행참조MySQL.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/배송결정/배송결정_DC-132_수신경로와중복수신기록.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-133_중복방지키DC13ADC101A변경.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-134_운송장상태반영판정.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-135_정정대상구분과원본이없는정정.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-136_정정조치와원래이벤트무효표시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-137_배송실패사유와재배송.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-138_위치코드수령방법인도증빙.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-139_회수추적이벤트에도같게적용DC89B.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_TRACKING_EVENT
+결정/배송결정/배송결정_DC-147_회수상태이력에도같게적용DC90A.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_STATUS_HIST
+결정/배송결정/배송결정_DC-173_출고없이취소된요청의보존기간.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-191_추적이벤트택배사연동요약로그보관기산.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	3	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_TRACKING_EVENT, DLV_TRACKING_EVENT
+결정/배송결정/배송결정_DC-193_회수요청중복방지키형식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-194_클레임테이블이름확인필요정리.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM
+결정/배송결정/배송결정_DC-195_배송사고고객보상클레임짝.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-204_출고요청상품회수요청상품의사은품FK.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST_ITEM
+결정/배송결정/배송결정_DC-207_택배사사고접수번호와접수확인일시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-208_다음확인예정일시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-209_담당관리자.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-210_사고상태값다시짜기.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-211_상태변경일시와행버전.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-212_사고상태이력을남길곳.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-213_기산일자기산구분과책임소멸일NULL허용.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-214_서류보완요청일시와보완기한.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-215_배상청구일시.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-216_배상결정일시결정코드승인배상액.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-217_받은금액의뜻과배상예정방식.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-218_종결일시와종결사유.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-219_사고행의CLAIMID처리합포장1클레임N.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-220_증빙연결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-222_회수배송사고에같은보강테스트데이터.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-22_회수실패재접수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP, DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-30_출고요청의식별그룹구성.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-34_교환재발송이기다릴회수.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-63_배송사고테이블의물리명.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-84_출고요청테이블원인코드의이름.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-85_회수쪽에둘테이블의범위.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	5	DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ITEM
+결정/배송결정/배송결정_DC-87_회수테이블의물리명논리명.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	5	DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ITEM
+결정/배송결정/배송결정_DC-88_송장번호단독UK39C를두운송장테이블에걸쳐지키는방법.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/배송결정/배송결정_DC-89_추적이벤트배송사고가회수운송장을가리키는방법.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	4	DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-90_회수요청과회수접수의상태이력테이블.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP, DLV_PICKUP_STATUS_HIST
+결정/배송결정/배송결정_DC-91_구분코드원인코드상태코드나누기.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_COURIER_RATE
+결정/배송결정/배송결정_DC-92_교환맞교환의선행회수연결DC34A.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_REQUEST
+결정/배송결정/배송결정_DC-93_회수재접수컬럼의위치DC22A.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP
+결정/배송결정/배송결정_DC-94_두운송장테이블의ID번호체계.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/배송결정/배송결정_DC-95_택배연동로그의회수대상컬럼2차.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_COURIER_INTERFACE_LOG
+결정/배송결정/배송결정_DC-98_1000바이트이상긴글3개의타입.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	3	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/배송결정/배송결정_DC-99_상태이력2개출고회수의파티션유지여부.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_STATUS_HIST
+결정/상품결정/상품결정_31_할인적립적용제외.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	회원 2	1	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT
+결정/운영기반결정/시스템결정_SY-53_데이터변경대상에넣을할인정책컬럼.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+결정/운영기반결정/시스템결정_SY-64_사고상태이력대상.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/운영기반결정/알림결정_NT-41_쿠폰발급만료안내알림종류.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	마케팅·전시 12	1	PRM_MEMBER_COUPON
+결정/운영기반결정/알림결정_NT-43_광고대량발송의캠페인ID.pdf	기록	tools/pdfgen/util/split_decisions.py	2번	마케팅·전시 12	1	PRM_CAMPAIGN
+결정/재고결정/재고결정_IC-109_관련대신쓸말원천근거문서.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_COURIER_INTERFACE_LOG
+결정/재고결정/재고결정_IC-539_재고원장WAYBILLID를컬럼하나로둘지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_PICKUP_WAYBILL
+결정/차수결정/차수결정_1차-5_1차테이블과공통목록을보충할지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	1	DLV_COURIER_RATE
+결정/차수결정/차수결정_1차-9_1차범위를얼마나줄일지.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	4	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_REMOTE_AREA_POSTCODE, DLV_TRACKING_EVENT
+결정/차수결정/차수결정_차수-16_2-3차의배송사고배상수령과종결.pdf	기록	tools/pdfgen/util/split_decisions.py	10번	배송 13	2	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT
+결정/회원결정/회원결정_10_회원상태관리.pdf	기록	tools/pdfgen/decision_change	10번	회원 2	1	MBR_SANCTION
+설계패턴/축별/배송도메인_설계패턴_5개축.pdf	기록	사용자가 준 외부 정리본	-	배송 13	1	DLV_COURIER_INTERFACE_LOG
+테이블_컬럼/01_회원/회원_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12, 회원 2	4	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, MBR_SANCTION, PRM_COUPON_PACK, PRM_DISCOUNT_POLICY
+테이블_컬럼/02_상품/상품_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12	2	PRM_CAMPAIGN, PRM_DISCOUNT_POLICY
+테이블_컬럼/03_주문/주문_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12, 회원 2	3	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+테이블_컬럼/04_결제/결제_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12	1	PRM_DISCOUNT_POLICY
+테이블_컬럼/05_재고/재고_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	배송 13	2	DLV_COURIER_INTERFACE_LOG, DLV_PICKUP_WAYBILL
+테이블_컬럼/06_배송/배송_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	배송 13	12	DLV_COURIER_INTERFACE_LOG, DLV_COURIER_RATE, DLV_PICKUP, DLV_PICKUP_REQUEST, DLV_PICKUP_REQUEST_ITEM, DLV_PICKUP_STATUS_HIST, DLV_PICKUP_TRACKING_EVENT, DLV_PICKUP_WAYBILL, DLV_PICKUP_WAYBILL_ACCIDENT, DLV_PICKUP_WAYBILL_ITEM, DLV_TRACKING_EVENT, DLV_WAYBILL_ACCIDENT
+테이블_컬럼/08_마케팅전시/마케팅전시_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12	7	PRM_CAMPAIGN, PRM_COUPON_PACK, PRM_COUPON_PACK_ITEM, PRM_DISCOUNT_POLICY, PRM_DISCOUNT_POLICY_TARGET, PRM_MEMBER_COUPON, PRM_MEMBER_COUPON_HIST
+테이블_컬럼/09_공급정산/공급정산_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	배송 13	1	DLV_PICKUP_WAYBILL_ACCIDENT
+테이블_컬럼/10_운영기반/운영기반_컬럼검토_결정.pdf	기록	도메인의 결정 기록 원본(col_review 등)	2번	마케팅·전시 12, 배송 13	5	DLV_PICKUP_WAYBILL_ACCIDENT, DLV_WAYBILL_ACCIDENT, PRM_CAMPAIGN, PRM_DISCOUNT_POLICY, PRM_MEMBER_COUPON
+테이블_컬럼/검토/도메인_테이블컬럼코드_뜻검토.pdf	기록	tools/pdfgen/review	2번	마케팅·전시 12, 회원 2	2	MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT, PRM_MEMBER_COUPON
