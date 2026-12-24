@@ -46,9 +46,10 @@ def ai_on(w, **fault):
 def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 
 
+# 시각이나 만료를 앞당기는 시나리오는 두지 않는다. 그래서 결과 줄의 accelerated는 늘 False다 (13번과의 약속, 필수 칸)
 def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
-    row = dict(block=block, result='PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
+    row = dict(block=block, result='PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
     if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 0 if ok else 1
 
@@ -247,10 +248,13 @@ def ops_burden(w, sec=40):
 def unsure(b): return one(f"SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID>{b['p']} AND PAYMENT_STATUS_CD IN ('AUTHENTICATED','UNKNOWN') AND APPROVAL_REQUESTED_AT IS NOT NULL")
 
 
+INQUIRY_EVERY = 60
+
+
 def settle(a, b):
-    """결과를 모르는 결제를 앱의 조회 배치로 확정한다. 답을 못 받은 채 남은 결제는 정책(2분)이 지나야 조회한다"""
-    end = time.time() + 300
-    while unsure(b) and time.time() < end: a.batch('PAY_APPROVAL_INQUIRY'); time.sleep(5 if unsure(b) else 0)
+    """결과를 모르는 결제를 앱의 조회 배치로 확정한다. 답을 못 받은 채 남은 결제는 정책(2분)이 지나야 조회한다. 정기 작업을 꺼 두었으므로 실제 간격(1분, application.yml pay-approval-inquiry)대로 손으로 부른다"""
+    end = time.time() + 360
+    while unsure(b) and time.time() < end: a.batch('PAY_APPROVAL_INQUIRY'); time.sleep(INQUIRY_EVERY if unsure(b) else 0)
 
 
 def pg_silent(w):
