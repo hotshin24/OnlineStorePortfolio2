@@ -9,13 +9,13 @@ say() { echo "| $1 | $2 | $3 |" | tee -a "$S"; }
 step() { local n="$1" t0=$SECONDS; shift; "$@" > "$N/$n.log" 2>&1; local r=$?; say "$n" "$([ $r = 0 ] && echo 통과 || echo "틀림($r)")" "$(tail -1 "$N/$n.log" | tr '|' '/' | cut -c1-160), $((SECONDS - t0))초"; return $r; }
 finish() { bash db.sh down >> "$N/down.log" 2>&1; docker ps -a --format '{{.Names}}' | grep -qx shop-vc && say 정리 "안 됨" "shop-vc가 남음" || say 정리 완료 "$(date '+%m-%d %H:%M')"; }
 printf '# %s 확인 (%s, 격리 DB shop-vc, 가짜 모델)\n\n| 확인 | 결과 | 끝줄, 시간 |\n|---|---|---|\n' "$C" "$(date '+%Y-%m-%d %H:%M')" > "$S"
-# 지난 커밋의 복사본과 결과는 지우지 않고 이름을 바꾼다
+# 지난 커밋의 결과(out)는 이름을 바꿔 남기고, 소스 복사본은 커밋에서 언제든 다시 꺼낼 수 있어 지운다 (하나에 0.5GB, 12-24에 열 개가 쌓임)
 O="$(cat "$VC/src/COMMIT" 2>/dev/null || echo 없음)"; T="$(date +%H%M%S)"
-case "$C" in "${O:0:8}") ;; *) [ -d "$VC/src" ] && mv "$VC/src" "$VC/src_${O:0:8}_$T"; [ -d "$VC/out" ] && mv "$VC/out" "$VC/out_${O:0:8}_$T"; mkdir -p "$VC/out";; esac
+case "$C" in "${O:0:8}") ;; *) [ -d "$VC/src" ] && rm -rf "${VC:?}/src"; [ -d "$VC/out" ] && mv "$VC/out" "$VC/out_${O:0:8}_$T"; mkdir -p "$VC/out";; esac
 trap finish EXIT
 step up bash db.sh up "$C" || exit 1; cp "$VC"/src/frontend/e2e/.logs/demo*.log "$N/" 2>/dev/null || true; step envcheck bash db.sh envcheck || exit 1
 step stats_prep node stats_prep.mjs; sleep 15; bash db.sh save > "$N/save.log" 2>&1
-step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step finder_truth python3 finder.py truth; step finder_hidden python3 finder.py truth --hidden; step blind python3 blind.py check; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
+step toolcheck bash toolcheck.sh; cp "$VC/out/tools/result.md" "$N/" 2>/dev/null; step findcheck bash findcheck.sh; step moretools bash moretools.sh; step finder_run bash finder_run.sh; step finder_truth python3 finder.py truth; step finder_hidden python3 finder.py truth --hidden; step blind python3 blind.py check; step aiflow node aiflow.mjs; sleep 61; step crosscheck node crosscheck.mjs
 if [ "$F" = front ]; then step front bash db.sh front && { step hidden node hidden_check.mjs MW26FWKN106 MW26FWKN118; n=$((RANDOM % 50 + 40)); for x in "P1 S13" "P5 S05" "P7 S06"; do set -- $x; step "대본_$2" node customer.mjs "r$n-$1-$2-1" --script "scripts/$2.json"; grep -q PASSED "$N/대본_$2.log" || say "대본_$2 판정" 틀림 "PASSED가 아님"; done; }; step vcflow node vcflow.mjs; fi
 step normal env VC_BACKEND=http://127.0.0.1:8289 node "$H/../sec_env/normal.mjs" "$N/normal.json"
 step integrity python3 verify.py all "$N/integrity.json"
