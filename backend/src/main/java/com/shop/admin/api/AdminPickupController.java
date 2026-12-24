@@ -14,6 +14,7 @@ import com.shop.pickup.service.PickupBookingService.Booking;
 import com.shop.pickup.service.PickupBookingService.Box;
 import com.shop.pickup.service.PickupCountService;
 import com.shop.pickup.service.PickupFreightService;
+import com.shop.pickup.service.PickupManualCheckService;
 import com.shop.pickup.service.PickupCountService.CountLine;
 import com.shop.pickup.service.PickupQueryService;
 import com.shop.pickup.service.PickupRequestService;
@@ -57,13 +58,14 @@ public class AdminPickupController {
     private final PickupTrackingService tracking;
     private final PickupCountService counts;
     private final PickupFreightService freight;
+    private final PickupManualCheckService checks;
     private final AdminAuthorization authz;
     private final PiiAccessLogger accessLog;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
     public AdminPickupController(PickupQueryService queries, PickupQueryMapper find, PickupRequestService requests, PickupBookingService bookings, PickupTrackingService tracking,
-                                 PickupCountService counts, PickupFreightService freight, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
+                                 PickupCountService counts, PickupFreightService freight, PickupManualCheckService checks, AdminAuthorization authz, PiiAccessLogger accessLog, ActionLogWriter actionLog, Clock clock) {
         this.queries = queries;
         this.find = find;
         this.requests = requests;
@@ -71,6 +73,7 @@ public class AdminPickupController {
         this.tracking = tracking;
         this.counts = counts;
         this.freight = freight;
+        this.checks = checks;
         this.authz = authz;
         this.accessLog = accessLog;
         this.actionLog = actionLog;
@@ -92,6 +95,8 @@ public class AdminPickupController {
     public record DifferenceRequest(int courierLostQty, int notPackedQty, int otherBoxQty, @NotNull Long rowVersion) {}
     public record VersionRequest(@NotNull Long rowVersion) {}
     public record ExcessRequest(@NotBlank String handlingCd, @NotNull Long rowVersion) {}
+    public record UnmaskRequest(@NotNull List<String> groups) {}
+    public record ResolveRequest(@NotBlank String seenReasonCd, @NotBlank @Size(max = 167) String reasonDesc, @NotNull Long rowVersion) {}
     public record Created(long pickupRequestId) {}
 
     // ---------------------------------------------------------------- 조회
@@ -134,6 +139,42 @@ public class AdminPickupController {
         PickupQueryService.Detail d = queries.detail(id);
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", "DLV_SHIPMENT", PiiAccessLogger.Subject.order(d.memberId(), d.orderNo()), "order=" + d.orderNo(), null);
         return d.body();
+    }
+
+    @PostMapping("/pickup-requests/{id}/unmask")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "PII_UNMASK")
+    @PiiQuery(type = "UNMASK")
+    public Map<String, Object> unmask(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody UnmaskRequest b) {
+        try {
+            scope(p, find.warehouseOfRequest(id));
+        } catch (BusinessException e) {
+            if (e.code() == ErrorCode.ADMIN_SCOPE_DENIED) accessLog.denied(req, p.adminUserId(), p.adminSessionId(), "UNMASK", "DLV_SHIPMENT");
+            throw e;
+        }
+        PickupQueryService.Detail d = queries.unmask(id, b.groups());
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "UNMASK", "DLV_SHIPMENT", PiiAccessLogger.Subject.order(d.memberId(), d.orderNo()),
+                "order=" + d.orderNo() + ", groups=" + new java.util.TreeSet<>(b.groups()), null);
+        return d.body();
+    }
+
+    // ---------------------------------------------------------------- 예외 처리함
+
+    @PostMapping("/pickup-requests/{id}/manual-check/resolve")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public PickupResult resolveRequest(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ResolveRequest b) {
+        scope(p, find.warehouseOfRequest(id));
+        PickupResult r = checks.resolveRequest(id, b.seenReasonCd(), b.rowVersion());
+        log(p, req, "DLV_PICKUP_REQUEST", id, "회수 예외 처리 완료", b.reasonDesc(), Map.of("예외사유코드", b.seenReasonCd()));
+        return r;
+    }
+
+    @PostMapping("/pickup-waybills/{id}/manual-check/resolve")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public PickupResult resolveWaybill(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody ResolveRequest b) {
+        scope(p, find.warehouseOfWaybill(id));
+        PickupResult r = checks.resolveWaybill(id, b.seenReasonCd(), b.rowVersion());
+        log(p, req, "DLV_PICKUP_WAYBILL", id, "회수 박스 예외 처리 완료", b.reasonDesc(), Map.of("예외사유코드", b.seenReasonCd()));
+        return r;
     }
 
     // ---------------------------------------------------------------- 회수 요청

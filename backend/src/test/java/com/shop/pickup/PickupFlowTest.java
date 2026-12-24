@@ -748,4 +748,29 @@ class PickupFlowTest {
         admin(() -> freight.measure(boxId(medium), 900, ver(box(boxId(medium)))));
         assertThat(box(boxId(medium))).containsEntry("COURIER_RATE_ID", null);
     }
+
+    @Autowired com.shop.pickup.service.PickupManualCheckService checks;
+
+    @Test
+    @DisplayName("예외 처리 완료: 화면에서 본 사유와 다르거나 이미 끝났으면 거절하고, 상태는 바뀌지 않는다. 가림 해제는 고른 항목만 준다")
+    void resolveCheckAndUnmask() {
+        Made m = made(1);
+        String no = book(m, 1).trackingNos().get(0);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveWaybill(boxId(no), "OTHER", ver(box(boxId(no)))));
+        event(no, "NO_SUCH_CODE", LocalDateTime.of(2026, 12, 8, 12, 0));
+        clock.set(LocalDateTime.of(2026, 12, 8, 15, 0));
+        track(no);
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD", "COURIER_CODE_UNMAPPED");
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveWaybill(boxId(no), "OTHER", ver(box(boxId(no)))));
+        Object before = box(boxId(no)).get("PICKUP_WAYBILL_STATUS_CD");
+        admin(() -> checks.resolveWaybill(boxId(no), "COURIER_CODE_UNMAPPED", ver(box(boxId(no)))));
+        assertThat(box(boxId(no)).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        assertThat(box(boxId(no))).containsEntry("PICKUP_WAYBILL_STATUS_CD", before);
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> checks.resolveRequest(m.requestId(), "OTHER", ver(request(m))));
+
+        Map<String, Object> contact = queries.unmask(m.requestId(), List.of("SENDER_CONTACT")).body();
+        assertThat(contact).containsEntry("SENDER_NM", "김주문").containsEntry("SENDER_MOBILE_PHONE_NUMBER", "01012345678").doesNotContainKeys("ROAD_ADDR", "PICKUP_REQUEST_NOTE");
+        assertThat(queries.unmask(m.requestId(), List.of("PICKUP_REQUEST_NOTE")).body()).containsEntry("PICKUP_REQUEST_NOTE", "경비실에 맡겨 주세요");
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> queries.unmask(m.requestId(), List.of("EMAIL")));
+    }
 }
