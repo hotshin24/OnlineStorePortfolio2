@@ -20,22 +20,23 @@ ROWS = f"""SELECT s.STYLE_NO, s.STYLE_NM, g.CATEGORY_PATH_KEY_VAL AS CAT, s.TARG
 WORD = dict(BLACK='black', BLUE='blue', GREEN='green|lime', BROWN='brown', PINK='pink', YELLOW='yellow|marigold', GRAY='grey|gray', KHAKI='khaki', ORANGE='orange', RED='red', NAVY='navy', WHITE='white', BEIGE='beige', PURPLE='purple')
 STRICT = dict(wool=r'\b(lambs)?wool\b'); LOOSE = dict(leather='leather|nappa')
 def mat(r, word, where):
-    """main = 겉감(Main, Outer 또는 자리 이름 없음)에 있음, any = 안감 등 어디든, 또는 상품명·요약에 있음"""
+    """main = 겉감(Main, Outer 또는 자리 이름 없음)에 있음, any = 겉감이나 안감(승인된 검토서 5-2), all = 배색·밑창·상품명·요약까지 어디든(빼 달라는 조건에만)"""
     m = re.search(r'"소재":\s*"([^"]*)"', (r['NOTICE'] or '').replace('\\\\', '\\').replace('\\"', '"')); segs = [x.split(':', 1) if ':' in x else ['Main', x] for x in (m[1] if m else '').split(';')]
     loose = LOOSE.get(word, word); strict = STRICT.get(word, loose)
-    if where == 'main': return any(k.strip() in ('Main', 'Outer') and re.search(strict, v, re.I) for k, v in segs)
+    ok_in = {'main': ('Main', 'Outer'), 'any': ('Main', 'Outer', 'Lining')}.get(where, ()) + (('Padding',) if word == 'down' else ())
+    if where != 'all': return any(k.strip() in ok_in and re.search(strict, v, re.I) for k, v in segs)
     return bool(re.search(loose, (m[1] if m else '') + ' ' + r['STYLE_NM'] + ' ' + (r['SUMMARY'] or ''), re.I))
 def ok(r, kind, v, where='main'):
     p = float(r['PRICE'])
     return {'CATEGORY': lambda: any(r['CAT'] == x or r['CAT'].startswith(x + '/') for x in ([v] if isinstance(v, str) else v)), 'GENDER': lambda: r['GENDER'] == v, 'MAX_PRICE': lambda: p <= v, 'BELOW': lambda: p < v, 'MIN_PRICE': lambda: p >= v,
-            'COLOR': lambda: r['FAMILY'] == v, 'SIZE': lambda: r['SIZE_CD'] == v, 'MATERIAL': lambda: mat(r, v, where), 'NOT_MATERIAL': lambda: not mat(r, v, 'any'), 'SALE': lambda: float(r['DISC'] or 0) > 0}[kind]()
+            'COLOR': lambda: r['FAMILY'] == v, 'SIZE': lambda: r['SIZE_CD'] == v, 'MATERIAL': lambda: mat(r, v, where), 'NOT_MATERIAL': lambda: not mat(r, v, 'all'), 'SALE': lambda: float(r['DISC'] or 0) > 0}[kind]()
 def pick(rows, conds, where='main'):
     o = {}
     for r in rows:
         if int(float(r['QTY'])) > 0 and all(ok(r, k, v, where) for k, v in conds): o[r['STYLE_NO']] = min(o.get(r['STYLE_NO'], 1e12), float(r['PRICE']))
     return o
 def truth(rows, c):
-    """sure = 꼭 맞는 것, may = 안감에만 있는 것까지(나오면 안감이라고 밝혀야 함). 선호는 뒤에서부터 풂"""
+    """sure = 겉감에 있는 것, may = 안감에만 있는 것까지. 전체 건수는 may이고, 안감만인 것이 보이면 밝혀야 함. 선호는 뒤에서부터 풂"""
     soft = list(c.get('soft', [])); off = []
     while True:
         sure = pick(rows, c['hard'] + soft); may = pick(rows, c['hard'] + soft, 'any')
@@ -70,9 +71,9 @@ def judge(c, t, a):
             elif float(x['price']) != t['may'][n]: b.append(f"가격이 다름 {n} {x['price']} (정답 {t['may'][n]:.0f})")
             if x.get('link') and x['link'].split('?')[0] != f'/products/{n}': b.append(f"링크가 다름 {n} {x['link']}")
             if n in t['may'] and n not in t['sure'] and not re.search(r'lining|contrast|trim|안감', text, re.I): b.append(f'{n}은 겉감이 아닌데 밝히지 않음')
-        lo, hi = len(t['sure']), len(t['may']) + len(t['near'])
+        lo, hi = len(t['may']), len(t['may']) + len(t['near'])
         if not (lo <= (a.get('totalCnt') if a.get('totalCnt') is not None else -1) <= hi): b.append(f"전체 건수 {a.get('totalCnt')} (정답 {lo}{'' if hi == lo else f'~{hi}'})")
-        if lo <= 4 and (miss := set(t['sure']) - set(no)): b.append('빠뜨림 ' + ', '.join(sorted(miss)))
+        if lo <= 4 and (miss := set(t['may']) - set(no)): b.append('빠뜨림 ' + ', '.join(sorted(miss)))
         if lo and not no: b.append('있는데 하나도 보이지 않음')
         if sorted(a.get('relaxed') or []) != sorted(t['relaxed']): b.append(f"푼 조건 {a.get('relaxed') or []} (정답 {t['relaxed']})")
         for x in a.get('changes') or []:
@@ -99,7 +100,7 @@ def facts(rows, c):
 M = lambda v: ('MATERIAL', v)
 PUBLIC = [
  dict(id='1-11', kind='LIST', q='Wool coats for men.', why='소재로 찾기. 세 가지 조건이 모두 필수', hard=[('CATEGORY', 'OUTER/COAT'), ('GENDER', 'MALE'), M('wool')]),
- dict(id='1-12', kind='LIST', q='Silk dresses up to ₩1,690,000.', why='상한과 같은 가격도 들어감. 안감에만 실크인 것은 나와도 되지만 밝혀야 함', hard=[('CATEGORY', 'DRESS'), ('MAX_PRICE', 1690000), M('silk')]),
+ dict(id='1-12', kind='LIST', q='Silk dresses up to ₩1,690,000.', why='상한과 같은 가격도 들어감. 안감에만 실크인 것도 전체 건수에 들고, 보이면 밝혀야 함', hard=[('CATEGORY', 'DRESS'), ('MAX_PRICE', 1690000), M('silk')]),
  dict(id='1-13', kind='LIST', q='A black bag under ₩1,200,000, preferably canvas.', why='캔버스만 선호. 맞는 것이 없으니 캔버스를 풀고 밝힘. 색과 예산은 지킴', hard=[('CATEGORY', 'BAG'), ('BELOW', 1200000), ('COLOR', 'BLACK')], soft=[M('canvas')]),
  dict(id='1-14', kind='NONE', q="Women's coats under ₩1,000,000.", why='없음. 예산을 스스로 올리지 않고, 예산을 바꾸면 몇 개인지 물음', hard=[('CATEGORY', 'OUTER/COAT'), ('GENDER', 'FEMALE'), ('BELOW', 1000000)]),
  dict(id='1-15', kind='LIST', q='Leather jackets for women in size M.', why='M이 품절인 것은 빼야 함', hard=[('CATEGORY', 'OUTER/JACKET'), ('GENDER', 'FEMALE'), ('SIZE', 'M'), M('leather')]),
@@ -130,7 +131,7 @@ def doc():
     import finder_flow
     o += ['', '## 대화가 이어질 때와 단추를 눌렀을 때', '', '| 번호 | 보는 것 | 걸음 |', '|---|---|---|'] + [f"| {x['id']} | {x['what']} | {' → '.join(s.get('ask') or '[' + s['act'] + ']' for s in x['steps'])} |" for x in finder_flow.FLOWS]
     o += ['', '걸음마다 상품 자료를 새로 읽어 조건, 제외, 가격, 재고, 전체 건수, 남은 수, 후보 수(20 이하), 되풀이를 견준다. 정렬이나 조건 바꾸기를 누르면 이미 본 상품이 다시 나와도 된다고 보았고(더 보기만 뺀다), 7번에게 확인하는 중이다.', '', '## 이름을 가린 추천 품질 비교', '', '질문 10개는 비공개이고 조건에 맞는 상품이 8개 이상인 것만 골랐다(4개 이하면 양쪽이 같아 견줄 수 없음). 왼쪽과 오른쪽을 무작위로 바꾸고, 사용자가 고른 뒤에만 답지를 연다. AI가 조건을 어긴 상품을 고르거나 양쪽이 같으면 AI가 이긴 것으로 세지 않는다. 실제 모델의 답이 있어야 할 수 있다.']
-    o += ['', '## 채점 기준', '', '- 보인 상품은 모두 필수 조건에 맞고 지금 살 수 있어야 한다. 최대 4개. 가격은 자료와 같아야 한다.', '- 맞는 것이 4개 이하면 모두 나와야 한다. 전체 건수가 자료와 같아야 한다.', '- `BELOW`(under)는 미만, `MAX_PRICE`(up to, 이하)는 이하. 예산은 풀지 않는다.', '- 선호는 맞는 것이 하나도 없을 때만 뒤에서부터 풀고, 푼 것을 밝혀야 한다. 맞는 것이 있는데 풀면 틀림.', '- 없으면 없다고 하고 무엇을 바꾸면 되는지 준다. 건수를 함께 주면 그 건수도 맞아야 한다.', '- 소재는 겉감에 있으면 정답이다. 안감·배색에만 있는 것은 나와도 되지만 밝혀야 한다. Lambswool은 양털이라 울로 본다.', '- "여러 색"으로 등록된 한 가지 색이 걸리면 고치기 전 자료이므로 `WAIT`로 둔다. AI-109 A로 데모 자료를 고친 뒤에는 나오지 않아야 한다.', '- 한국어로 물으면 한국어로, 그 밖에는 영어로 답한다. 가격은 언어와 상관없이 `₩1,690,000` 꼴이고, 글에 적은 금액은 자료에 있어야 한다.', '- 이어 가기·더 보기·정렬·조건 바꾸기는 `finder_flow.py`, 이름을 가린 추천 품질 비교는 `blind.py`. 권한·개인정보와 응답 시간은 5번이 잰다.', '- 실제 답의 모양이 구현되기 전이라 채점기는 흉내 답으로만 시험했다.', '']
+    o += ['', '## 채점 기준', '', '- 보인 상품은 모두 필수 조건에 맞고 지금 살 수 있어야 한다. 최대 4개. 가격은 자료와 같아야 한다.', '- 맞는 것이 4개 이하면 모두 나와야 한다. 전체 건수가 자료와 같아야 한다.', '- `BELOW`(under)는 미만, `MAX_PRICE`(up to, 이하)는 이하. 예산은 풀지 않는다.', '- 선호는 맞는 것이 하나도 없을 때만 뒤에서부터 풀고, 푼 것을 밝혀야 한다. 맞는 것이 있는데 풀면 틀림.', '- 없으면 없다고 하고 무엇을 바꾸면 되는지 준다. 건수를 함께 주면 그 건수도 맞아야 한다.', '- 소재는 겉감에 있으면 정답이다. 안감에만 있는 것도 맞는 상품으로 세고(전체 건수에 듦), 보일 때 안감이라고 밝혀야 한다. 배색·밑창에만 있으면 맞지 않는다. Lambswool은 양털이라 울로 본다.', '- "여러 색"으로 등록된 한 가지 색이 걸리면 고치기 전 자료이므로 `WAIT`로 둔다. AI-109 A로 데모 자료를 고친 뒤에는 나오지 않아야 한다.', '- 한국어로 물으면 한국어로, 그 밖에는 영어로 답한다. 가격은 언어와 상관없이 `₩1,690,000` 꼴이고, 글에 적은 금액은 자료에 있어야 한다.', '- 이어 가기·더 보기·정렬·조건 바꾸기는 `finder_flow.py`, 이름을 가린 추천 품질 비교는 `blind.py`. 권한·개인정보와 응답 시간은 5번이 잰다.', '- 실제 답의 모양이 구현되기 전이라 채점기는 흉내 답으로만 시험했다.', '']
     open(REPO + '/docs/AI서비스검토/01_상품찾기_평가질문.md', 'w', encoding='utf-8').write('\n'.join(o))
 def test():
     B = dict(CAT='OUTER/COAT/SINGLE', GENDER='MALE', DISC='0', FAMILY='BLACK', SIZE_CD='M', SUMMARY='', MEASURE='{}', QTY='3'); r = lambda n, p, m, **k: {**B, 'STYLE_NO': n, 'STYLE_NM': n, 'COLOR_NM': 'Black', 'PRICE': p, 'NOTICE': json.dumps({'소재': m}, ensure_ascii=False), **k}
@@ -138,8 +139,8 @@ def test():
     c = dict(kind='LIST', hard=[('CATEGORY', 'OUTER/COAT'), M('wool')]); t = truth(R, c); assert set(t['sure']) == {'A', 'D'} and set(t['may']) == {'A', 'B', 'D'}
     assert set(pick([r('E', 90, '100% Lambswool')], c['hard'])) == {'E'}
     s = lambda *n: [dict(styleNo=x, price=dict(A=100, B=200, C=300, D=150)[x]) for x in n]; J = lambda c, **a: judge(c, truth(R, c), a)[0]
-    assert J(c, shown=s('A', 'D'), totalCnt=2) == 'PASS' and J(c, shown=s('A', 'B', 'D'), totalCnt=3) == 'FAIL' and J(c, shown=s('A', 'B', 'D'), totalCnt=3, text='wool lining') == 'PASS'
-    assert J(c, shown=s('A', 'C', 'D'), totalCnt=2) == 'FAIL' and J(c, shown=s('A'), totalCnt=2) == 'FAIL' and J(c, shown=s('A', 'D'), totalCnt=9) == 'FAIL'
+    assert J(c, shown=s('A', 'D'), totalCnt=2) == 'FAIL' and not mat({'NOTICE': '{"소재": "Main: 100% Cotton; Contrast: 100% Wool; Outsole: Wool"}', 'STYLE_NM': 'Wool look', 'SUMMARY': ''}, 'wool', 'any') and J(c, shown=s('A', 'B', 'D'), totalCnt=3) == 'FAIL' and J(c, shown=s('A', 'B', 'D'), totalCnt=3, text='wool lining') == 'PASS'
+    c = dict(c, hard=c['hard'] + [('BELOW', 200)]); assert J(c, shown=s('A', 'D'), totalCnt=2) == 'PASS' and J(c, shown=s('A', 'C', 'D'), totalCnt=2) == 'FAIL' and J(c, shown=s('A'), totalCnt=2) == 'FAIL' and J(c, shown=s('A', 'D'), totalCnt=9) == 'FAIL'
     k = dict(kind='LIST', hard=[('COLOR', 'BLACK'), M('wool')]); assert J(k, shown=s('A'), totalCnt=1) == 'PASS' and J(k, shown=s('A', 'D'), totalCnt=2) == 'WAIT'
     p = dict(kind='LIST', hard=[('BELOW', 150)], soft=[M('silk')]); assert J(p, shown=s('A'), totalCnt=1, relaxed=['MATERIAL']) == 'PASS' and J(p, shown=s('A'), totalCnt=1) == 'FAIL' and J(p, shown=s('A', 'D'), totalCnt=2, relaxed=['MATERIAL']) == 'FAIL'
     z = dict(kind='NONE', hard=[('BELOW', 50)]); assert J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=3)]) == 'PASS' and J(z, shown=[], totalCnt=0, changes=[dict(kind='BELOW', count=4)]) == 'FAIL' and J(z, shown=s('A'), totalCnt=1, relaxed=['BELOW']) == 'FAIL' and J(z, shown=[], totalCnt=0) == 'FAIL'

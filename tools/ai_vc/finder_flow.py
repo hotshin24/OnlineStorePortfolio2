@@ -14,6 +14,7 @@ FLOWS = [
  dict(id='F-3', what='가격 낮은 순과 그 뒤의 더 보기', steps=[dict(ask="Women's tops under ₩500,000.", add=[C('TOP'), G('FEMALE'), ('BELOW', 500000)]), dict(act='SORT', sort='PRICE_ASC'), dict(act='MORE', more=1)]),
  dict(id='F-4', what='예산을 바꾸고 소재 조건을 뺌. 다른 조건은 그대로', steps=[dict(ask="Women's wool jackets or coats under ₩1,500,000.", add=[C('OUTER'), G('FEMALE'), ('BELOW', 1500000), M('wool')]), dict(act='SET', kind='MAX_PRICE', set=[('MAX_PRICE', 2000000)]), dict(act='REMOVE', kind='MATERIAL', remove=['MATERIAL'])]),
  dict(id='F-5', what='보고 있는 사이 품절되거나 값이 바뀜. 단추를 누르면 새 재고와 가격으로 다시 거름', steps=[dict(ask="Men's knitwear under ₩900,000.", add=[C('TOP/KNIT'), G('MALE'), ('BELOW', 900000)]), dict(act='SORT', sort='PRICE_ASC', before='가장 싼 것을 품절로 바꿈 (격리 DB에서만, 끝나면 되돌림)'), dict(act='MORE', more=1, before='다음 차례 상품의 값을 1,000,000원으로 바꿈')]),
+ dict(id='F-7', what='남성용은 0개라고 먼저 답하고 공용까지 넣을지 물음. 누르기 전에 공용을 섞으면 틀림 (AI-104)', steps=[dict(ask='Beanies for men.', add=[C('ACC/HAT/BEANIE'), G('MALE')]), dict(act='REMOVE', kind='GENDER', remove=['GENDER'])]),
  dict(id='F-6', what='한국어로 이어 물음', lang='ko', steps=[dict(ask='여성용 원피스 150만 원 미만으로 보여 주세요.', add=[C('DRESS'), G('FEMALE'), ('BELOW', 1500000)]), dict(ask='검은색만요.', add=[('COLOR', 'BLACK')])])]
 SAME = {'BELOW': 'MAX_PRICE'}                                  # 답의 종류 이름으로
 def judge(f, steps, rows_of):
