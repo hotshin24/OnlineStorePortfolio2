@@ -38,11 +38,11 @@ def page(w):
         r = last.get(b)
         if not r: out.append(f'<section><h3>{ko} <span class="none">아직 재지 않음</span></h3></section>'); continue
         cells = ''.join(f'<tr><th scope="row">{e(KO.get(k, k))}</th><td>{v:,}</td></tr>' for k, v in r['values'].items()); fails = sum(x['block'] == b and x['result'] == 'FAIL' for x in rows)
-        out.append(f'<section><h3>{ko} <span class="{r["result"]}">{"통과" if r["result"] == "PASS" else "기준에 못 미침"}</span></h3><table>{cells}</table><p class="src">{e(r["at"])} · 커밋 {e(r["commit"])} · {r["runs"]}회 중 가장 나쁜 값 · 모델: {e(r["model"])} · {e(r["note"])} · 자료 {e(r["evidence"])}{f" · 앞선 실패 기록 {fails}건" if fails else ""}</p></section>')
+        out.append(f'<section><h3>{ko} <span class="{r["result"]}">{dict(PASS="통과", UNDECIDED="판정 불가").get(r["result"], "기준에 못 미침")}</span></h3><table>{cells}</table><p class="src">{e(r["at"])} · 커밋 {e(r["commit"])} · {r["runs"]}회 중 가장 나쁜 값 · 모델: {e(r["model"])} · {e(r["note"])} · 자료 {e(r["evidence"])}{f" · 앞선 실패 기록 {fails}건" if fails else ""}</p></section>')
     pics = ''.join(f'<section class="wide"><h3>{e(t)}</h3>{s}<p class="src">{e(n)}</p></section>' for t, s, n in pictures(w))
     return f'''<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>장애·부하 시험 결과</title><style>
 body{{font:15px/1.6 "Noto Sans KR",AppleGothic,sans-serif;margin:0 auto;max-width:1080px;padding:32px 20px;color:#1f2937;background:#f4f5f7}}main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}}section{{background:#fff;padding:18px 20px;border-radius:6px}}.wide{{grid-column:1/-1}}
-h1{{font-size:26px;margin:0}}h3{{font-size:17px;margin:0 0 10px}}h3 span{{font-size:13px;margin-left:6px}}.PASS{{color:#0f766e}}.FAIL{{color:#b91c1c}}.none{{color:#6b7280}}table{{width:100%;border-collapse:collapse}}th{{text-align:left;font-weight:400}}td{{text-align:right;font-variant-numeric:tabular-nums}}th,td{{border-top:1px solid #e5e7eb;padding:5px 0}}.src{{font-size:13px;color:#6b7280;margin:10px 0 0}}svg{{width:100%}}svg text{{font-size:13px;fill:#374151}}
+h1{{font-size:26px;margin:0}}h3{{font-size:17px;margin:0 0 10px}}h3 span{{font-size:13px;margin-left:6px}}.PASS{{color:#0f766e}}.FAIL{{color:#b91c1c}}.none,.UNDECIDED{{color:#6b7280}}table{{width:100%;border-collapse:collapse}}th{{text-align:left;font-weight:400}}td{{text-align:right;font-variant-numeric:tabular-nums}}th,td{{border-top:1px solid #e5e7eb;padding:5px 0}}.src{{font-size:13px;color:#6b7280;margin:10px 0 0}}svg{{width:100%}}svg text{{font-size:13px;fill:#374151}}
 </style><h1>장애·부하 시험 결과</h1><p>맥북 한 대(10코어, 메모리 16GB)의 격리 시험 환경에서 잰 값이며 운영 성능이 아닙니다. 모델과 결제사는 가짜입니다.</p><main>{"".join(out)}{pics}</main></html>'''
 
 

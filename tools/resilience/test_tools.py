@@ -122,7 +122,7 @@ class Names(unittest.TestCase):
         """도구에 적은 표·칸·코드 이름이 마이그레이션이나 백엔드에 있는지. DB를 켜기 전에 오타를 잡는다"""
         root = os.path.dirname(os.path.dirname(HERE)); known = set(); word = re.compile(r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+')
         for f in glob.glob(root + '/db/migration/*.sql') + glob.glob(root + '/backend/src/main/java/**/*.java', recursive=True): known |= set(word.findall(open(f, encoding='utf-8').read()))
-        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INVALID_MODEL_DOWN', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
+        ours = {'ROOT_ID', 'RUN_COST', 'ALL_ENDED', 'CALL_COST', 'RULE_NM', 'USAGE_VERIFIED_YN', 'UTC_DT', 'MODEL_NM', 'CALL_CNT', 'MYSQL_PWD', 'AI_USERS', 'OPEN_AI', 'MODEL_DOWN', 'MODEL_ERRORS', 'GROUP_CONCAT', 'X_CSRF_T', 'CHAOS_DEMO', 'CONVERT_TZ', 'PG_SILENT', 'DB_CUT', 'AI_FLOOD', 'OPS_BURDEN', 'RESTART_TOOL', 'METRICS_COST', 'CHAOS_SIDE', 'INQUIRY_EVERY', 'AI_TOOL_CALL_ID', 'AI_MODEL_CALL_ID'}
         for f in ('checks.py', 'shop.py', 'scenarios.py', 'ai_rules.sql'): s.assertEqual(set(), set(word.findall(open(HERE + '/' + f, encoding='utf-8').read())) - known - ours, f)
 
 
@@ -178,8 +178,8 @@ class Judge(unittest.TestCase):
     def test_result_row(s):
         """13번 관제 API가 읽는 칸. 하나라도 없으면 그 줄이 버려진다"""
         with tempfile.TemporaryDirectory() as d, unittest.mock.patch.multiple(scenarios, RESULT=d + '/r.jsonl', DEMO=False), contextlib.redirect_stdout(io.StringIO()):
-            open(d + '/commit', 'w').write('abcdef12'); scenarios.save(d, 'RACE', [{}], dict(x=1), True, '없음', '', []); r = json.loads(open(d + '/r.jsonl').read())
-        s.assertEqual({'block', 'result', 'commit', 'at', 'env', 'model', 'accelerated', 'runs', 'values', 'evidence', 'note'}, set(r)); s.assertIs(False, r['accelerated'])
+            open(d + '/commit', 'w').write('abcdef12'); [scenarios.save(d, 'RACE', [{}], dict(x=1), ok, '없음', '', []) for ok in (True, False, None)]; rs = [json.loads(x) for x in open(d + '/r.jsonl')]; r = rs[0]
+        s.assertEqual({'block', 'result', 'commit', 'at', 'env', 'model', 'accelerated', 'runs', 'values', 'evidence', 'note'}, set(r)); s.assertIs(False, r['accelerated']); s.assertEqual(['PASS', 'FAIL', 'UNDECIDED'], [x['result'] for x in rs])
 
     def test_inquiry_runs_at_the_real_interval(s):
         """앱의 실제 간격이 바뀌면 여기서 알게 된다"""
@@ -192,7 +192,7 @@ class Judge(unittest.TestCase):
         g = dict(fault='cut', calls=2, status='FAILED', cost=.1, sec=1, bad={}); f = scenarios.error_ok; s.assertTrue(f(g)); s.assertFalse(f(g | dict(calls=3))); s.assertFalse(f(g | dict(cost=0))); s.assertFalse(f(g | dict(bad={'x': 1})))
         q = dict(fault='slow5', calls=1, status='SUCCEEDED', cost=.1, sec=5.2, bad={}); s.assertTrue(f(q)); s.assertFalse(f(q | dict(sec=.9)))
 
-    def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, False, True], [scenarios.recordable(*x) for x in ((True, 2), (True, 1), (False, 1))])
+    def test_one_valid_round_is_not_a_pass(s): s.assertEqual([True, None, False, None, False], [scenarios.judge_down(*x) for x in ((True, 1.1, True, 2), (True, 1.1, True, 1), (True, 1.3, True, 1), (True, 1.3, False, 0), (False, 1.0, True, 2))])
 
     def test_judge5(s): s.assertEqual([True, False, None, None, False], [scenarios.judge5(*x) for x in ((4, 3), (9, 3), (4, 8), (9, 8), (30, 8))]); s.assertEqual(25, scenarios.spread([100, 125, 110]))
 
