@@ -43,7 +43,7 @@ def lines(m, t, cols):
     return set(m.run(f"SELECT MD5(CONCAT_WS('|', {txt})) FROM {t};")[0].splitlines())
 
 def main():
-    fs = VN.vfiles(); old = [f for f in fs if N.vno(f) < FIRST]; new = [f for f in fs if N.vno(f) >= FIRST]
+    fs = VN.vfiles(); old = [f for f in fs if N.vno(f) < FIRST]; new = [f for f in fs if FIRST <= N.vno(f) < 60]
     with tempfile.TemporaryDirectory() as d:
         for f in old: os.symlink(f, os.path.join(d, os.path.basename(f)))
         have = TS.migration_columns(d)
