@@ -1,6 +1,6 @@
 """장애·동시성 시나리오 (구현 IM-1075). chaos.sh가 부른다: scenarios.py <이름> <작업 폴더>
 한 회라도 기준에 못 미치면 FAIL이고, 값은 여러 회 가운데 가장 나쁜 것을 적는다. 기준은 docs/아키텍처고도화/계획서.md 6장과 1번의 24일 답(복구 7분)이며 여기서 바꾸지 않는다"""
-import json, os, statistics, subprocess, sys, threading, time, uuid
+import json, os, re, statistics, subprocess, sys, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
 from shop import MODEL, PG, Admin, Client, Order, ask, one, sql, tool, until
@@ -50,9 +50,20 @@ def chaos(*a): subprocess.run(['bash', HERE + '/chaos.sh', *a], check=True)
 # ok: True 통과, False 기준 미달, None 판정 불가(UNDECIDED). 판정 불가도 적는다: 빼면 앞의 통과가 최신으로 보인다 (13번과 정함)
 def save(w, block, rounds, values, ok, model, note, raw):
     f = f'{w}/{block}_{time.strftime("%m%d_%H%M%S")}.json'; json.dump(dict(rounds=rounds, raw=raw), open(f, 'w'), ensure_ascii=False, indent=1)
+    if bad_values(values): print('★13번이 받지 못하는 값이 있음:', bad_values(values))      # 잰 것을 잃지 않게 적기는 한다
     row = dict(block=block, result='UNDECIDED' if ok is None else 'PASS' if ok else 'FAIL', commit=open(w + '/commit').read().strip(), at=time.strftime('%Y-%m-%d %H:%M'), env='격리 DB shop-chaos, 맥북 한 대', model=model, accelerated=False, runs=len(rounds), values=values, evidence=os.path.basename(f), note=note)
     if DEMO: print('시연 결과(기록하지 않음):', json.dumps(values, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
     open(RESULT, 'a').write(json.dumps(row, ensure_ascii=False) + '\n'); print(json.dumps(row, ensure_ascii=False)); return 2 if ok is None else 0 if ok else 1
+
+
+def bad_values(v):
+    """13번 관제 API가 받는 모양: 30개까지, 이름은 영문과 숫자 50자까지, 값은 숫자나 참·거짓. 어기면 그 줄 전체가 버려진다"""
+    return [f'{len(v)}개'] * (len(v) > 30) + [k for k, x in v.items() if not re.fullmatch('[A-Za-z0-9]{1,50}', k) or not isinstance(x, (int, float)) or x != x]
+
+
+def void(w, block, why):
+    """시험 조건이 만들어지지 않은 회. 결과 파일에는 적지 않고 수를 세어 보고할 때 말한다"""
+    open(w + '/void.jsonl', 'a').write(json.dumps(dict(block=block, at=time.strftime('%Y-%m-%d %H:%M'), commit=open(w + '/commit').read().strip(), why=why), ensure_ascii=False) + '\n'); n = sum(json.loads(x)['block'] == block for x in open(w + '/void.jsonl')); print(f'★무효({block} {n}번째): {why}. 결과 파일에 적지 않음'); return 2
 
 
 def prepare(w):
@@ -195,6 +206,9 @@ def error_ok(r):
     return (r['calls'], r['status'], r['cost'] > 0) == (n, st, paid) and not r['bad'] and (r['fault'] != 'slow5' or 5 <= r['sec'] < 15)
 
 
+def error_values(rounds): return {k + r['fault'].capitalize(): r[k] for r in rounds for k in ('calls', 'cost')}
+
+
 def model_errors(w):
     """F2 429·529는 한 번만 다시 부르고 돈이 없음, 500은 다시 부르지 않고 상한 금액을 남김. F3 답 없이 끊기면 한 번 다시 부르고 상한 금액을 남김. F1 5초 늦으면 늦게 성공"""
     ai = logins(w, BUYERS, BUYERS + len(ERRORS)); rounds = []
@@ -202,7 +216,7 @@ def model_errors(w):
         ai_on(w, **(dict(ttft_ms=5000, sigma=0) if code == 'slow5' else dict(fault={code: 1}))); b = checks.base(); assert ask(ai[i])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, 'AI 실행 닫힘')
         st, why, cost, sec = sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), ACTUAL_COST_AMT, TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")[0]
         rounds.append(dict(fault=code, calls=tool(MODEL, '/_stats')['requests'], want=ERRORS[code], status=st, reason=why, cost=float(cost), sec=round(float(sec), 1), bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
-    return save(w, 'MODEL_ERRORS', rounds, {'calls_' + r['fault']: r['calls'] for r in rounds} | {'cost_' + r['fault']: r['cost'] for r in rounds}, all(map(error_ok, rounds)), '가짜 모델', '실행 한 건씩', [])
+    return save(w, 'MODEL_ERRORS', rounds, error_values(rounds), all(map(error_ok, rounds)), '가짜 모델', '실행 한 건씩', [])
 
 
 OPS = '/api/admin/ops/'      # 13번 관제 화면이 부르는 주소와 간격(초). 13번이 24일에 정함
@@ -376,7 +390,7 @@ def restart(w):
         rounds.append(k | dict(cutOrders=sum(any(s[1] == 0 for s in x.steps) for x in out), silentPayment=st, bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
     v = dict(kills=len(rounds), closedWithinMin=max(r['closedMin'] for r in rounds), openCommitments=worst(rounds, '확보 상태가 주문 상태와 안 맞음', '예약·할당이 확보 합계와 다른 재고 (늘어난 수)'), duplicatePayments=worst(rounds, '승인 2건인 주문', '한 주문에서 돈이 두 번 나감'),
              missingReservations=max(r['aiWrong'].get('답을 못 받은 호출의 비용이 없음', 0) for r in rounds), aiWrong=max(len(r['aiWrong']) for r in rounds), brokenRules=max(len(r['bad']) for r in rounds), modelCalledAgain=max(r['modelCalledAgain'] for r in rounds), callsInFlight=min(r['callsInFlight'] for r in rounds))
-    if not v['callsInFlight'] or not all(r['openChildren'] and r['endedBefore'] and r['cutOrders'] for r in rounds): print('★무효: 끈 순간에 모델 호출, 자식 실행, 주문이 진행 중이 아니었음. 결과 파일에 적지 않음', rounds); return 2
+    if not v['callsInFlight'] or not all(r['openChildren'] and r['endedBefore'] and r['cutOrders'] for r in rounds): print(rounds); return void(w, 'RESTART', '끈 순간에 모델 호출, 자식 실행, 주문이 진행 중이 아니었음')
     ok = v['closedWithinMin'] <= 7 and not any(v[k] for k in ('openCommitments', 'duplicatePayments', 'missingReservations', 'aiWrong', 'brokenRules', 'modelCalledAgain')) and all(r['silentPayment'][0] == 'APPROVED' for r in rounds)
     return save(w, 'RESTART', rounds, v, ok, '가짜 모델', '실제 시간. 닫힌 시간은 서버를 끈 때부터 (기준 7분, 1번이 24일에 확정)', [])
 
@@ -388,7 +402,7 @@ def restart_tool(w):
     end = time.time() + 90
     while not one(f"SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE AI_RUN_ID>{b['a']} AND TOOL_CALL_STATUS_CD='RUNNING'") and time.time() < end: time.sleep(.1)
     k = kill_and_wait(w, b); r = k | dict(bad=checks.bad(checks.run(b, w + '/pg.db'))); print(r, flush=True)
-    if not k['toolsInFlight']: print('★무효: 끈 순간에 도구가 조회 중이 아니었음. 결과 파일에 적지 않음'); return 2
+    if not k['toolsInFlight']: return void(w, 'RESTART_TOOL', '끈 순간에 도구가 조회 중이 아니었음')
     v = dict(kills=1, toolsInFlight=k['toolsInFlight'], toolsLeft=k['toolsLeft'], closedWithinMin=k['closedMin'], aiWrong=len(k['aiWrong']), modelCalledAgain=k['modelCalledAgain'], brokenRules=len(r['bad']))
     return save(w, 'RESTART_TOOL', [r], v, v['closedWithinMin'] <= 7 and not any(v[x] for x in ('toolsLeft', 'aiWrong', 'modelCalledAgain', 'brokenRules')), '가짜 모델', '실제 시간, 한 번', [])
 
