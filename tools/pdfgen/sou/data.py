@@ -74,7 +74,7 @@ table(t='SUPPLIER', ko='생산 협력사 상세 (외부 업체와 1:1)', en='Pro
  keep='외부 업체 행을 따름. 담당자 연락처 JSON은 거래 종료 + 정책값 `SUPPLIER_CONTACT_RETENTION`(12개월) 뒤 NULL', pii=True,
  cols=[
  ('식별', [
-  fk('EXTERNAL_VENDOR_ID', '외부 업체 식별 번호', 'External Vendor Identifier', 'SYS_EXTERNAL_VENDOR', desc='PK. 외부 업체 유형이 생산 협력사 `PRODUCTION_SUPPLIER`인 행만 (앱 검사 + 매일 검증, WC-203 A, 시스템 SY-66 A).'),
+  fk('EXTERNAL_VENDOR_ID', '외부 업체 식별 번호', 'External Vendor Identifier', 'SYS_EXTERNAL_VENDOR', extra='PK', desc='PK. 외부 업체 유형이 생산 협력사 `PRODUCTION_SUPPLIER`인 행만 (앱 검사 + 매일 검증, WC-203 A, 시스템 SY-66 A).'),
  ]),
  ('역할', [
   yn('SEWING_ROLE_YN', '봉제 역할 여부', 'Sewing Role', 'N', '임가공(CMT) 봉제 공장 (WC-203 A).'),
