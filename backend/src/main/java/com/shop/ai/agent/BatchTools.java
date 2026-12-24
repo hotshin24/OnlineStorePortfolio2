@@ -199,19 +199,33 @@ public class BatchTools {
         if (asked.isEmpty()) return "";
         Map<String, JobView> byCd = jobs.stream().collect(Collectors.toMap(j -> j.jobCd, j -> j));
         Set<String> started = batches.runsWithResult(jobCd, STARTED_STATUS, today, today, 1, 100, CHECK_JOBS, true).items().stream().map(r -> r.jobCd).collect(Collectors.toSet());
-        boolean running = jobs.stream().anyMatch(j -> CHECK_JOBS.contains(j.jobCd) && j.lastRun != null && "RUNNING".equals(j.lastRun.batchRunStatusCd));
-        List<String> none = asked.stream().filter(cd -> !started.contains(cd)).map(cd -> byCd.get(cd) instanceof JobView j ? j.jobNm + "(" + why(j, today, running) + ", 정해진 때 " + j.scheduleDesc
+        Set<String> line = batches.checkLine();   // 회원 탈퇴 확정은 이 줄에서 돌지 않아 기다리지도, 기다리게 하지도 않는다
+        boolean running = jobs.stream().anyMatch(j -> line.contains(j.jobCd) && j.lastRun != null && "RUNNING".equals(j.lastRun.batchRunStatusCd));
+        List<String> none = asked.stream().filter(cd -> !started.contains(cd)).map(cd -> byCd.get(cd) instanceof JobView j ? j.jobNm + "(" + why(j, running && line.contains(j.jobCd)) + ", 정해진 때 " + j.scheduleDesc
                 + ", 마지막 시작 " + (j.lastRun == null ? "없음" : ToolKit.at(j.lastRun.startedAt)) + ")" : cd + "(등록된 작업이 없음)").toList();
         if (none.isEmpty()) return "";
         return " 오늘 아직 돌지 않은 검사 작업: " + String.join("; ", none) + ". 통과한 것이 아니다. 지금은 " + ToolKit.at(LocalDateTime.now(clock)) + "이다.";
     }
 
-    private String why(JobView j, LocalDate today, boolean checkRunning) {
+    private static final java.util.regex.Pattern DAILY = java.util.regex.Pattern.compile("매일 ([01]\\d|2[0-3]):([0-5]\\d)");
+
+    /** 오늘 정해진 때가 지났는가. 주기는 표시용 글이라 "매일 시:분" 모양이 아니면 모른다(null) */
+    private static Boolean passed(String scheduleDesc, LocalDateTime now) {
+        java.util.regex.Matcher m = DAILY.matcher(scheduleDesc == null ? "" : scheduleDesc);
+        return m.matches() ? !now.isBefore(now.toLocalDate().atTime(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)))) : null;
+    }
+
+    /** 어제 낮에 손으로 다시 돌렸으면 새벽 실행이 빠져도 감시 기준으로는 늦지 않다. 그래서 정해진 때가 지났는지를 따로 말한다 */
+    private String why(JobView j, boolean waiting) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Boolean passed = passed(j.scheduleDesc, now);
         if (!"Y".equals(j.useYn)) return "사용 중지";
         if (j.lastRun == null) return "실행 기록이 없음";
-        if ("SKIPPED".equals(j.lastRun.batchRunStatusCd) && j.lastRun.startedAt.toLocalDate().equals(today)) return "오늘은 건너뛰기만 함";
-        if (!batches.overdue(j)) return "아직 늦지 않음";
-        return checkRunning ? "다른 검사가 도는 중이라 차례를 기다리는 것일 수 있음" : "늦음";   // 검증은 한 줄로 돈다 (STB-56)
+        if ("SKIPPED".equals(j.lastRun.batchRunStatusCd) && j.lastRun.startedAt.toLocalDate().equals(now.toLocalDate())) return "오늘은 건너뛰기만 함";
+        boolean overdue = batches.overdue(j);
+        if (waiting && (overdue || Boolean.TRUE.equals(passed))) return "다른 검사가 도는 중이라 차례를 기다리는 것일 수 있음";
+        if (overdue) return "늦음";
+        return passed == null ? "감시 기준으로는 아직 늦지 않음" : passed ? "오늘 정해진 때가 지났는데 돌지 않음. 감시 기준으로는 아직 늦지 않음" : "오늘 정해진 때 전";
     }
 
     private AiTool runs() {
