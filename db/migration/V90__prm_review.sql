@@ -20,7 +20,7 @@ CREATE TABLE PRM_REVIEW (
   REVIEW_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '리뷰 상태 코드 | Review Status Code | 게시, 숨김, 작성자 삭제, 관리자 삭제, 파기 중. 숨김 → 게시만 되돌린다. 작성자 삭제·관리자 삭제·파기 중에서는 게시로 돌아가지 못한다. UPDATE 조건에 이전 상태를 넣는다.',
   STATUS_CHANGED_AT DATETIME(6) NOT NULL COMMENT '상태 변경 일시 | Status Changed At | 마지막 상태 변경 시각.',
   CURRENT_REVIEW_MODERATION_ID BIGINT NULL COMMENT '지금 노출 제한 식별 번호 | Current Review Moderation Identifier | 리뷰 전체를 숨기거나 지운 제한. 사진 한 장의 제한은 가리키지 않는다 (앱 검사 + 매일 검증, PM-430 A). 숨김·관리자 삭제면 필수.',
-  OPEN_REPORT_CNT INT NOT NULL DEFAULT 0 COMMENT '처리 전 신고 회원 수 (캐시) | Open Report Count Cache | 처리 전 글 신고를 낸 서로 다른 회원 수. 사진·판매자 답글 신고는 세지 않는다 (PM-410 A, PM-422 A, PM-424 A). 리뷰 행을 잠근 채 회원 수를 다시 세어 넣는다. 정책값 REVIEW_REPORT_HIDE_CNT(5) 이상이면 같은 트랜잭션에서 숨긴다.',
+  OPEN_REPORT_CNT INT NOT NULL DEFAULT 0 COMMENT '처리 전 신고 회원 수 (캐시) | Open Report Count Cache | 지금 판의 유효한 글 신고를 한 서로 다른 회원 수. 유효 = 처리 전이고, REPORTED_EDIT_CNT가 지금 EDIT_CNT와 같고, 신고한 회원의 허위 확정 신고가 최근 12개월에 3번이 안 됨 (PM-428 A, PM-429 C를 고침). 사진·판매자 답글 신고는 세지 않는다 (PM-410 A, PM-422 A, PM-424 A). 글을 고치면 0부터 다시 센다. 리뷰 행을 잠근 채 회원 수를 다시 세어 넣는다. 정책값 REVIEW_REPORT_HIDE_CNT(5) 이상이면 같은 트랜잭션에서 숨긴다.',
   CONTENT_PURGE_DUE_AT DATETIME(6) NULL COMMENT '내용 비움 예정 일시 | Content Purge Due At | 작성자 삭제 시각 + 정책값 REVIEW_DELETED_CONTENT_RETENTION(30일). 지나면 본문·세부 평가·답글을 비운다 (PM-123 A).',
   CONTENT_PURGED_AT DATETIME(6) NULL COMMENT '내용 비움 일시 | Content Purged At | 일 배치가 본문을 비운 시각. 별점·사이즈 체감은 남는다(집계는 게시 상태만이라 영향 없음).',
   PURGE_STARTED_AT DATETIME(6) NULL COMMENT '파기 시작 일시 | Purge Started At | 10년 삭제가 파기 중으로 바꾼 시각. 상태만 게시로 돌리는 UPDATE를 DB가 거절하고, 멈춘 파기를 찾는다.',
