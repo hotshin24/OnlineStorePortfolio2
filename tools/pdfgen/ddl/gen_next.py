@@ -110,7 +110,7 @@ class Next(G.Gen):
         dom2folder = {p: d for p, d, _, _ in self.doms}; dom2folder['CLM'] = 'clm'
         # 새 테이블: 접두어 자리에 '폴더 이름'을 써서 1차 대응 파일과 섞이지 않게 한다
         for u in units:
-            for folder, name in u['tables']:
+            for folder, name in u.get('tables', []):
                 assert name not in self.tables, ('이미 있는 테이블', name)
                 self.tables[name] = t = self.load_table(folder, name); self.order[name] = 10 ** 6 + len(self.order)
                 self.folder[name] = folder
@@ -174,6 +174,59 @@ def diff(now, want):
     return out
 
 
+# ---- 공통코드 ----
+CODE_T = {'SYS_CODE_GROUP': 1, 'SYS_CODE': 0, 'SYS_CODE_GROUP_COLUMN': (1, 2)}   # 행을 가리키는 칸 자리
+
+
+def code_rows(sqls):
+    """V 파일의 공통코드 INSERT → {그룹 코드: 번호}, {코드 번호: (그룹, 값, 한글 이름)}, {(테이블, 칸)}, {그룹: 가장 큰 정렬}"""
+    grp, code, col, top = {}, {}, set(), {}
+    for sql in sqls:
+        for m in re.finditer(r'INSERT INTO (SYS_CODE_GROUP|SYS_CODE|SYS_CODE_GROUP_COLUMN) \([^)]*\) VALUES\s*\n(.*?);[ \t]*(?:\n|$)', sql, re.S):
+            for l in m.group(2).split('\n'):
+                if not l.startswith('('): continue
+                v = [a.replace("''", "'") if a or b == '' and o.startswith("'") else (None if b == 'NULL' else b) for o, a, b in ((x.group(0), x.group(1) or '', x.group(2) or '') for x in re.finditer(r"'((?:[^']|'')*)'|(NULL|\d+)", l))]
+                if m.group(1) == 'SYS_CODE_GROUP': grp[v[1]] = int(v[0])
+                elif m.group(1) == 'SYS_CODE': code[int(v[0])] = (v[2], v[3], v[4]); top[v[2]] = max(top.get(v[2], 0), int(v[7]))
+                else: col.add((v[1], v[2]))
+    return grp, code, col, top
+
+
+def shape_sql(tabs):
+    return '\n'.join(f'CREATE TABLE {t} (\n' + ',\n'.join('  ' + l for l in [*s.cols.values(), *([s.pk] if s.pk else []), *s.cks.values(), *s.keys.values()]) + '\n) ENGINE=InnoDB;' for t, s in tabs.items())
+
+
+def codes_sql(g, tabs, sqls, fname, bad):
+    """지금 테이블 모양이 쓰는 공통코드 가운데 아직 없는 그룹·값·사용 칸만 INSERT"""
+    import codes as C
+    C.FOLDER.clear(); C.FOLDER.update({t: g.folder[t] for t in tabs if t in g.folder and t not in g.p1})
+    base = {t: s for t, s in tabs.items() if not t.startswith('SYS_AI_')}   # AI 공통코드는 V29가 따로 만든다
+    groups, cols, _G = C.collect(sql=shape_sql(base), later=sorted(set(C.FOLDER.values()) & set(C.LATER_DOMS)))
+    grp, code, col, top = code_rows(sqls); q = C.q; by = f"'SYSTEM', 'FLYWAY:{fname.split('__')[0]}'"
+    gid = {x['gc']: x['gid'] for x in groups}; new = [x for x in groups if x['gc'] not in grp]; o = []; nv = 0
+    for x in groups:
+        if x['gc'] in grp and grp[x['gc']] != x['gid']: bad.append(f"{fname}: 그룹 번호가 바뀜 {x['gc']} {grp[x['gc']]} → {x['gid']}")
+        for v in x['vals']:
+            if v['id'] in code and code[v['id']] != (x['gc'], v['cd'], v['ko']): bad.append(f"{fname}: 이미 넣은 코드가 다름 {v['id']} {code[v['id']]} → {(x['gc'], v['cd'], v['ko'])}. 이름을 고치는 것은 손으로 쓴 파일로")
+    dup = {x['gid'] for x in new} & set(grp.values())
+    if dup: bad.append(f'{fname}: 이미 쓴 그룹 번호 {sorted(dup)}')
+    if new:
+        o.append('INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ' + ', '.join(f'ATTR{i}_NM, ATTR{i}_TYPE_CD, ATTR{i}_REF_GROUP_CD' for i in range(1, 6)) + ', CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES')
+        o.append(',\n'.join('(' + ', '.join([str(x['gid']), q(x['gc']), q(x['ko']), q(x['en']), q(x['own'])] + [q(z) for a in x['attrs'] for z in (a or (None, None, None))] + [q(x['desc'] or None), by]) + ')' for x in new) + ';\n')
+    for x in groups:
+        add = [v for v in x['vals'] if v['id'] not in code]
+        if not add: continue
+        nv += len(add); s0 = top.get(x['gc'], 0) // 10
+        o.append(f"-- {x['gc']} {x['ko']}" + ('' if x in new else ' (있던 그룹에 더함)'))
+        o.append('INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES')
+        o.append(',\n'.join('(' + ', '.join([str(v['id']), str(x['gid']), q(x['gc']), q(v['cd']), q(v['ko']), q(v['en']), q(v['desc'] or None), str((s0 + k) * 10), q(v['edit'])] + [q(z) for z in v['attr']] + [by]) + ')' for k, v in enumerate(add, 1)) + ';\n')
+    nc = [c for c in cols if (c[0], c[1]) not in col]
+    if nc:
+        o.append('-- 그룹을 쓰는 업무 컬럼 (CM-13 A, CM-14 A)\nINSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES')
+        o.append(',\n'.join(f"({gid[c[2]]}, {q(c[0])}, {q(c[1])}, {q(c[3])}, {by})" for c in nc) + ';\n')
+    return '\n'.join(o), (len(new), nv, len(nc))
+
+
 def build(g, units, folder):
     """파일마다 SQL을 만든다 → [(파일 이름, SQL)], 문제 목록"""
     bad, files = [], []
@@ -191,11 +244,17 @@ def build(g, units, folder):
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
         now, fks = state(folder, upto=no, skip=set(names))
         for f, s in files: parse_create(strip_comments(s), now); parse_alter(strip_comments(s), now, f); fks.update({n: (t, c, p, pc) for t, n, c, p, pc in FK_RE.findall(strip_comments(s))})
+        if u.get('codes'):
+            sqls = [strip_comments(open(f, encoding='utf-8').read()) for f in sorted(glob.glob(os.path.join(folder, 'V*__*.sql')), key=vno) if not os.path.basename(f).startswith('._') and vno(f) < no and os.path.basename(f) not in names]
+            txt, cnt = codes_sql(g, now, sqls + [strip_comments(s) for _f, s in files], u['file'], bad)
+            files.append((u['file'], f"-- {u['file']}: 공통코드 그룹 {cnt[0]}개, 값 {cnt[1]}개, 사용 칸 {cnt[2]}개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n" + txt))
+            if not any(cnt): bad.append(f"{u['file']}: 넣을 공통코드가 없음")
+            continue
         body = []
-        for _f, t in u['tables']:
+        for _f, t in u.get('tables', []):
             if t in now: bad.append(f"{u['file']}: 이미 만든 테이블 {t}"); continue
             body.append(g.sql[t])
-        here = set(now) | {t for _f, t in u['tables']}
+        here = set(now) | {t for _f, t in u.get('tables', [])}
         for t in dict.fromkeys(x[0] for x in u.get('changes', [])):
             if t not in now: bad.append(f"{u['file']}: 고칠 테이블이 앞 파일에 없음 {t}"); continue
             pick = {n for tt, n in u['changes'] if tt == t}; d = diff(now[t], g.want[t]); acts = []
@@ -206,15 +265,21 @@ def build(g, units, folder):
                 acts += [(0 if l.startswith('DROP') else 1 if 'COLUMN' in l else 2, l) for l in ls]
             for n in pick - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
             if acts: body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in sorted(acts, key=lambda x: x[0])) + ';\n')
-        fk = []
+        fk, pre = [], []
+        new_here = {t for _f, t in u.get('tables', [])}
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
             if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
             fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc});\n')
-        head = (f"-- {u['file']}: {ph}차 테이블 {len(u['tables'])}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
+            if c not in new_here and p in new_here: pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
+        head = (f"-- {u['file']}: {ph}차 테이블 {len(u.get('tables', []))}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
                 + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n")
+        if pre:   # DDL은 되돌려지지 않으므로 아무것도 만들기 전에 본다. 값이 하나라도 있으면 FK가 걸리지 않는다(1452)
+            head += ('-- 뒤 차수를 기다리던 칸에 값이 들어 있으면 아무것도 만들지 않고 멈춘다\nDROP PROCEDURE IF EXISTS NEXT_FK_PRECHECK;\nDELIMITER $$\nCREATE PROCEDURE NEXT_FK_PRECHECK()\nBEGIN\n'
+                     + ''.join(f"  IF EXISTS (SELECT 1 FROM {c} WHERE {' AND '.join(x.strip() + ' IS NOT NULL' for x in cols.split(','))}) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{c}.{cols} has rows before {p} exists'; END IF;\n" for c, cols, p in pre)
+                     + 'END$$\nDELIMITER ;\nCALL NEXT_FK_PRECHECK();\nDROP PROCEDURE NEXT_FK_PRECHECK;\n\n')
         files.append((u['file'], head + '\n'.join(body) + ('\n-- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)\n' + ''.join(fk) if fk else '')))
-        made.update({t: u['file'] for _f, t in u['tables']})
+        made.update({t: u['file'] for _f, t in u.get('tables', [])})
     # 모두 적용한 뒤에도 남는 차이 = 배정하지 않은 것
     now, fks = state(folder, skip=set(names))
     for f, s in files:
@@ -252,7 +317,7 @@ if __name__ == '__main__':
     for folder, sects in g.missing.items():
         for s, ks in sects.items(): bad += [f'옮기지 않은 문장 next/sql_{folder}.py {s} {k}: {G.clean(x)[:100]}' for k, x in ks.items()]
     bad += [f'알 수 없는 칸 표시 {x}' for x in g.unknown if x[:2] not in KNOWN]
-    print(f'파일 {len(files)}개, 새 테이블 {sum(len(u["tables"]) for u in units)}개, 문제 {len(bad)}개, 부모를 기다리는 FK {len(wait)}개')
+    print(f'파일 {len(files)}개, 새 테이블 {sum(len(u.get("tables", [])) for u in units)}개, 문제 {len(bad)}개, 부모를 기다리는 FK {len(wait)}개')
     for x in bad[:60]: print('  ✗', x)
     if len(bad) > 60: print(f'  … {len(bad) - 60}개 더')
     if bad: sys.exit(1)

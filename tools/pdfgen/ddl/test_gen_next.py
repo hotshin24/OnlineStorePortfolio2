@@ -52,4 +52,13 @@ u = U([], [('cols', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT')])
 fs, bad, w2 = N.build(N.Next(u), u, MIG); sql = fs[0][1]
 say('새 테이블을 만들고, 1차 표가 기다리던 FK 2개를 함께 건다', 'CREATE TABLE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT' in sql
     and len(re.findall(r'^ALTER TABLE ORD_MEMBER_ORDER_DETAIL ADD CONSTRAINT|^ALTER TABLE ORD_ORDER_ITEM_DETAIL ADD CONSTRAINT', sql, re.M)) == 2 and len(w2) == len(wait) - 2, (bad[:4], sql[-500:]))
+say('기다리던 칸에 값이 있는지 만들기 전에 본다', sql.index('CALL NEXT_FK_PRECHECK') < sql.index('CREATE TABLE') and sql.count('IF EXISTS (SELECT 1 FROM ORD_') == 2 and all(len(m) <= 128 for m in re.findall(r"MESSAGE_TEXT = '([^']*)'", sql)), sql[:900])
+
+# 공통코드: 없는 것만 넣고, 넣은 것을 다시 넣지 않는다
+u = [{'file': 'V50__a.sql', 'basis': '시험', 'tables': [('dlv', 'DLV_PICKUP_REQUEST')]}, {'file': 'V51__b.sql', 'basis': '시험', 'codes': True}, {'file': 'V52__c.sql', 'basis': '시험', 'codes': True}]
+fs, bad, _w = N.build(N.Next(u), u, MIG); s = fs[1][1]
+grp, code, col, _t = N.code_rows([s])
+say('새 테이블이 쓰는 그룹·값·사용 칸을 넣는다', 'PICKUP_REASON' in grp and ('DLV_PICKUP_REQUEST', 'PICKUP_REASON_CD') in col and len(code) > 0, (grp, col))
+say('있던 코드 번호를 다시 넣지 않는다', not set(code) & set(N.code_rows([open(f, encoding='utf-8').read() for f in glob.glob(os.path.join(MIG, 'V*__code_*.sql'))])[1]))
+say('한 번 넣으면 다음 파일에는 넣을 것이 없다', any('V52__c.sql: 넣을 공통코드가 없음' in x for x in bad), bad[:5])
 print('실패', fail); sys.exit(1 if fail else 0)

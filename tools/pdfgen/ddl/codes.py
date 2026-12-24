@@ -44,11 +44,12 @@ def generators(work, upto='sou'):
 
 
 # ---- 1차 DDL 읽기 ----
-def ddl_tables():
+def ddl_tables(sql=None):
+    """sql: 2~4차 도구(gen_next.py)가 주는 CREATE TABLE 글. 없으면 1차 파일 V1~V12"""
     out = {}
-    for n in range(1, 13):
-        for f in glob.glob(os.path.join(ROOT, 'db', 'migration', f'V{n}__*.sql')):
-            for m in re.finditer(r'CREATE TABLE (\w+) \((.*?)\n\) ENGINE', open(f, encoding='utf-8').read(), re.S):
+    for src in ([sql] if sql is not None else [open(f, encoding='utf-8').read() for n in range(1, 13) for f in glob.glob(os.path.join(ROOT, 'db', 'migration', f'V{n}__*.sql'))]):
+        if True:
+            for m in re.finditer(r'CREATE TABLE (\w+) \((.*?)\n\) ENGINE', src, re.S):
                 cols = re.findall(r'^  ([A-Z][A-Z0-9_]*) (?!KEY|\()[A-Z]', m.group(2), re.M)
                 ck = {c: re.findall(r"'([^']*)'", v) for c, v in re.findall(r'CHECK \((\w+) IN \(([^()]*)\)\)', m.group(2))}
                 # 이름 있는 CHECK마다 식을 해석한다 (ddl/check_values.py, 2026-12-21 보완: NOT IN·<> 값은 근거가 아니다).
@@ -70,8 +71,12 @@ def ddl_tables():
 
 
 DOM = {'MBR': 'cmm', 'PRD': 'prd', 'DLV': 'dlv', 'ORD': 'ord', 'PAY': 'pay', 'INV': 'inv', 'SCM': 'wms', 'CLM': 'clm'}
-OWN = {'cmm': 'MBR', 'prd': 'PRD', 'dlv': 'DLV', 'ord': 'ORD', 'pay': 'PAY', 'inv': 'INV', 'wms': 'SCM', 'common': 'SYS', 'adm': 'SYS', 'sys': 'SYS', 'bat': 'SYS', 'ntf': 'SYS', 'stat': 'SYS', 'clm': 'CLM'}
+OWN = {'cmm': 'MBR', 'prd': 'PRD', 'dlv': 'DLV', 'ord': 'ORD', 'pay': 'PAY', 'inv': 'INV', 'wms': 'SCM', 'common': 'SYS', 'adm': 'SYS', 'sys': 'SYS', 'bat': 'SYS', 'ntf': 'SYS', 'stat': 'SYS', 'clm': 'CLM',
+       'prm': 'PRM', 'dsp': 'PRM', 'rvw': 'PRM', 'cs': 'CLM', 'stl': 'SCM', 'sou': 'SCM'}  # 2~4차 (gen_next.py)
+FOLDER = {}  # 2~4차 도구가 채우는 {테이블: 단일 출처 폴더}. 비어 있으면 1차 규칙 그대로
+LATER_DOMS = ('prm', 'dsp', 'rvw', 'cs', 'stl', 'sou')
 def dom_of(t):
+    if t in FOLDER: return FOLDER[t]
     if not t.startswith('SYS_'): return DOM[t[:3]]
     if t.startswith('SYS_CODE'): return 'common'
     if t.startswith('SYS_ADMIN_') and t != 'SYS_ADMIN_ACTION_LOG': return 'adm'
@@ -106,7 +111,7 @@ def cut(s, n):
     return s if len(s) <= n else s[:n - 8].rstrip() + '(정의서 참조)'[:8]
 
 
-def collect(work=None):
+def collect(work=None, sql=None, later=()):
     """(그룹 목록, 컬럼 목록). 그룹: dict(gid, gc, ko, en, own, attrs[(이름, 형식, 참조)], desc, vals[dict(id, cd, ko, en, desc, attr[5], edit, use)])"""
     tmp = None
     if work is None: tmp = tempfile.TemporaryDirectory(); work = tmp.name
@@ -116,7 +121,7 @@ def collect(work=None):
         assert gc not in src, gc
         src[gc] = dict(d=d, gid=gid, ko=ko, en=en, phase=phase, vals=[(v[0], v[1], v[2], v[3] if len(v) > 3 else '', (list(v[4]) if len(v) > 4 and isinstance(v[4], (list, tuple)) else []), v) for v in vals])
     for d, g in G.items():
-        if d in ('prm', 'dsp', 'rvw', 'cs', 'stl', 'sou'): continue  # 클레임은 2026-12-20 차수-20으로 1차
+        if d in LATER_DOMS and d not in later: continue  # 클레임은 2026-12-20 차수-20으로 1차
         if d == 'ord':
             cs = g['CODES']; lab = {c[0]: (c[1], c[2]) for t in g['T'] for _, cc in t['cols'] for c in cc}
             for col, gc in g['NAME'].items():
@@ -147,7 +152,7 @@ def collect(work=None):
 
     # ---- 컬럼 → 그룹 ----
     byid = {i: gc for gc, m in ids.items() for i in m.values()}
-    T = ddl_tables(); cols = []
+    T = ddl_tables(sql); cols = []
     for t, (cs, ck, anyv, percon) in T.items():
         g = G[dom_of(t)]
         for c in cs:
