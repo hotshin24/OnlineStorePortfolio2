@@ -6,6 +6,7 @@
   원문이 저장소에 처음 올라간 날(커밋 날짜)이고 "날짜 근거" 칸에 그렇게 적는다.
 - 뒤에 바뀐 결정 번호: 원문이 스스로 말하는 것만 넣는다(첫 쪽 변경 안내, 반영 칸의 [변경]·[보완], 상품 축별 문서의 변경 안내).
 - 확인 필요: 뒤의 결정이 이 번호를 "변경·바꿈·보완·대신·재확인" 같은 말과 한 문장에서 말한 것. 바뀐 것이 아닐 수도 있다.
+- 확인 필요로 뽑힌 문장 보기: --why <파일>. 읽고 판단한 것은 docs/개발기록/결정연결_확인.tsv에 적으면 다음부터 빠진다.
 - 한계: 본문에 도메인 이름 없이 "3-1 B"처럼 적은 것과, 번호 없이 말로만 바뀐 것은 찾지 못한다.
 """
 import collections, concurrent.futures, html, os, re, subprocess, sys, tempfile, unicodedata
@@ -34,10 +35,25 @@ AXN = re.compile(r'(선행|회원|상품|주문|결제|배송|재고) ?(?:결정
 WORD = re.compile(r'변경|바꾼|바꾸|바꿨|바꿈|바뀌|바뀐|보완|대신한|재확인|뒤집')
 
 
+# 번호를 옮긴 기록, 질문 목록, 답 묶음은 결정이 바뀐 것이 아니다
+NOISE = re.compile(r'질문 때 번호|질문 목록|질문 번호|번호를 (밀|옮|바꿈|바꿔)|번호가 겹|번호와 겹|먼저 써서|\\+\\d+ ?해서|답 "[a-d, /]+"')
+JUDGE = 'docs/개발기록/결정연결_확인.tsv'   # 사람이 뽑힌 문장을 읽고 내린 판단 (앞 결정, 뒤 결정, 바뀜·바뀌지 않음, 까닭)
+
+
 def text(h):
     h = re.sub(r'<(style|head)\b.*?</\1>', '', h, flags=re.S)
     h = re.sub(r'</?(p|tr|td|th|li|h\d|div|table|br)\b[^>]*>', '\n', h)
     return html.unescape(re.sub(r'<[^>]+>', '', h))
+
+
+def cut(s, a, b):
+    """a~b 구간. 끝에서 번호가 잘리지 않게 넓힌다('IM-848'이 'IM-8'이 되지 않게)."""
+    a, b = max(0, a), min(len(s), b)
+    while a > 0 and re.match(r'[A-Za-z0-9-]', s[a - 1]):
+        a -= 1
+    while b < len(s) and re.match(r'[A-Za-z0-9-]', s[b]):
+        b += 1
+    return s[a:b]
 
 
 def nums(s):
@@ -179,6 +195,9 @@ def main():
     R = collections.OrderedDict((k, d) for g in dict.fromkeys(map(kind, R)) for k, d in sorted(((k, d) for k, d in R.items() if kind(k) == g), key=lambda x: num(x[0])))
     before = lambda a, b: kind(a) == kind(b) and num(a) < num(b)   # 같은 갈래에서 a가 b보다 앞 번호
     late = lambda a, b: a in R and b in R and a != b and (R[b]['day'][:10] >= R[a]['day'][:10] or '자료 부족' in (R[a]['day'], R[b]['day']))
+    judged = {}
+    if os.path.exists(os.path.join(ROOT, JUDGE)):
+        judged = {(c[0], c[1]): c[2] for l in open(os.path.join(ROOT, JUDGE), encoding='utf-8').read().split('\n')[1:] if l for c in [l.split('\t')]}
     known, maybe = collections.defaultdict(dict), collections.defaultdict(dict)
     for no, d in R.items():
         def add(s, why):
@@ -198,10 +217,16 @@ def main():
             add(s, '원문의 [변경]·[보완] 표시')
     for no, d in R.items():
         for s in re.split(r'\n|(?<=[다요음함됨])\. ', d['text']):
+            if NOISE.search(s):
+                continue
             for m in WORD.finditer(s):   # 바꿈을 뜻하는 말의 바로 앞(45자)이나 뒤(15자)에 나온 번호만
-                for n in nums(s[max(0, m.start() - 45):m.end() + 15]):
+                for n in nums(cut(s, m.start() - 45, m.end() + 15)):
                     if late(n, no) and no not in known[n] and not before(no, n):
-                        maybe[n].setdefault(no, 1)
+                        if (n, no) in judged:
+                            if judged[n, no] == '바뀜':
+                                known[n].setdefault(no, '사람이 읽고 확인')
+                        else:
+                            maybe[n].setdefault(no, re.sub(r'\s+', ' ', s[max(0, m.start() - 110):m.end() + 60]))
     other = collections.defaultdict(list)   # 9번이 11-21 대화에서 뽑은 목록 (docs/개발기록/추천과다른선택_1121.tsv)
     for l in open(os.path.join(ROOT, 'docs/개발기록/추천과다른선택_1121.tsv'), encoding='utf-8').read().split('\n')[1:]:
         c = l.split('\t')
@@ -216,6 +241,11 @@ def main():
         for no, d in R.items():
             f.write('\t'.join([no, d['day'], d['basis'], cell(d['title']), d['src'], d['pdf'], ', '.join(known[no]),
                                ', '.join(dict.fromkeys(known[no].values())), ', '.join(maybe[no]), ', '.join(other[no])]) + '\n')
+    if '--why' in sys.argv:   # 확인 필요로 뽑힌 문장을 파일로 (판단할 때만)
+        with open(sys.argv[sys.argv.index('--why') + 1], 'w', encoding='utf-8') as f:
+            for no in R:
+                for k, v in maybe[no].items():
+                    f.write('\t'.join([no, k, cell(R[no]['title'])[:40], v]) + '\n')
     c = collections.Counter(d['day'] for d in R.values())
     print('결정', len(R), '| 바뀐 결정이 이어진 것', sum(bool(v) for v in known.values()), '| 확인 필요만 있는 것',
           sum(bool(maybe[k]) and not known[k] for k in R), '| 날짜 자료 부족', c['자료 부족'], '| 제목 빈 것', sum(not d['title'] for d in R.values()))
