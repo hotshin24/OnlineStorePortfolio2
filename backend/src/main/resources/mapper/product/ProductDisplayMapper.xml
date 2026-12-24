@@ -7,7 +7,7 @@
         UPDATED_BY_TYPE_CD = #{a.updatedByTypeCd}, UPDATED_BY = #{a.updatedBy}, UPDATED_AT = #{a.updatedAt}
     </sql>
 
-    <!-- 판매 시작 조건 (PC-45 A, PC-126 A, PC-139 A, 구현 IM-715 A): 판매 준비이고 자기 일정(없으면 상위 일정)의 판매 시작이 됐고 종료 전.
+    <!-- 판매 시작 조건 (PC-45 A, PC-126 A, PC-139 A, 구현 IM-715 A): 판매 준비이고 자기와 상위의 판매 시작이 모두 됐고 어느 종료도 지나지 않음 (STB-81, Java는 SalePeriod).
          컬러·SKU는 상위가 이미 판매를 시작한 뒤(판매 중 또는 판매 중지)에만. 승인 전 컬러와 그 SKU는 뺀다 (PC-135 A) -->
     <sql id="styleSaleStart">
         s.SALE_STATUS_CD = 'READY' AND s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.FIRST_REGISTRATION_APPROVED_AT IS NOT NULL
@@ -15,12 +15,15 @@
     </sql>
     <sql id="colorSaleStart">
         c.SALE_STATUS_CD = 'READY' AND c.FIRST_APPROVED_AT IS NOT NULL AND s.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED')
-        AND COALESCE(c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now} AND (COALESCE(c.SALE_END_AT, s.SALE_END_AT) IS NULL OR COALESCE(c.SALE_END_AT, s.SALE_END_AT) &gt; #{now})
+        AND COALESCE(c.SALE_START_AT, s.SALE_START_AT) IS NOT NULL
+        AND (s.SALE_START_AT IS NULL OR s.SALE_START_AT &lt;= #{now}) AND (c.SALE_START_AT IS NULL OR c.SALE_START_AT &lt;= #{now})
+        AND (s.SALE_END_AT IS NULL OR s.SALE_END_AT &gt; #{now}) AND (c.SALE_END_AT IS NULL OR c.SALE_END_AT &gt; #{now})
     </sql>
     <sql id="skuSaleStart">
         k.SALE_STATUS_CD = 'READY' AND c.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED') AND s.SALE_STATUS_CD IN ('ON_SALE', 'SUSPENDED')
-        AND COALESCE(k.SALE_START_AT, c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now}
-        AND (COALESCE(k.SALE_END_AT, c.SALE_END_AT, s.SALE_END_AT) IS NULL OR COALESCE(k.SALE_END_AT, c.SALE_END_AT, s.SALE_END_AT) &gt; #{now})
+        AND COALESCE(k.SALE_START_AT, c.SALE_START_AT, s.SALE_START_AT) IS NOT NULL
+        AND (s.SALE_START_AT IS NULL OR s.SALE_START_AT &lt;= #{now}) AND (c.SALE_START_AT IS NULL OR c.SALE_START_AT &lt;= #{now}) AND (k.SALE_START_AT IS NULL OR k.SALE_START_AT &lt;= #{now})
+        AND (s.SALE_END_AT IS NULL OR s.SALE_END_AT &gt; #{now}) AND (c.SALE_END_AT IS NULL OR c.SALE_END_AT &gt; #{now}) AND (k.SALE_END_AT IS NULL OR k.SALE_END_AT &gt; #{now})
     </sql>
 
     <select id="findSaleStartStyles" resultType="long">

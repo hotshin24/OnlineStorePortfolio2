@@ -43,7 +43,8 @@ S = [
    mine=['탭 이름과 예시 문구 2개', '비교할 상품을 고르는 체크 상자는 단추를 누른 뒤에만 보임', '상품을 누르면 서랍을 닫음'],
    open=['실제 AI의 답을 보고 고칠 것'],
    plan='find',
-   img=[('01_시작', '시작'), ('01_찾는중', '찾는 중'), ('01_답', '답과 조건 줄'), ('01_답_아래', '고른 상품 비교'), ('01_실패', '시간 초과'), ('01_로그인전', '로그인 전')]),
+   test='실제 서버와 DB, 답 글만 시험용 가짜 모델로 Chromium·Firefox·WebKit의 PC와 모바일 확인 (12-25)',
+  img=[('01_시작', '시작'), ('01_찾는중', '찾는 중'), ('01_답', '답과 조건 줄'), ('01_답_아래', '고른 상품 비교'), ('01_실패', '시간 초과'), ('01_로그인전', '로그인 전')]),
  s(2, '사이즈', '로그인한 고객', MADE, place='상품 상세의 수량 칸 옆 [Find my size] → 서랍의 "Find my size" 탭 (품번이 함께 감). 헤더 Ask에서 탭으로도', kind='옆 서랍',
    flow=['상품 상세에서 [Find my size]를 누른다', '가진 옷의 치수나 키·몸무게를 쓴다', '가까운 사이즈와 차이를 표로 본다', '서랍을 닫고 상세에서 사이즈를 직접 고른다'],
    inp='치수(cm) 또는 키·몸무게를 글로', out='추천 사이즈 한 줄, 사이즈별 실측과 차이 표, 주의할 점', ops=['예시 질문', '보내기·취소', '닫으면 [Find my size]로 초점'],
@@ -179,7 +180,7 @@ def page():
         rows = [('쓰는 사람', x['who']), ('진입 위치', x['place']), ('화면 종류', x['kind']), ('이용 흐름', ' → '.join(x['flow'])), ('입력', x['inp']), ('출력', x['out']), ('주요 조작', ', '.join(x['ops'])), ('확인한 정도', level(x))]
         o += [f"<div class=\"sec\"><h2>{x['no']}. {x['nm']}<span class=\"tag{' none' if x['state'] == NONE else ''}\">{x['state']}</span></h2><table><colgroup><col style=\"width:12%\"><col></colgroup>"]
         o += [f'<tr><th>{a}</th><td>{html.escape(t)}</td></tr>' for a, t in rows]
-        o += [f"</table><h3>정해진 것과 정할 것</h3><table class=\"three\"><tr><th>사용자 승인</th><th>6번 판단 (바꿀 수 있음)</th><th>미결정</th></tr><tr><td>{ul(x['ok'])}</td><td>{ul(x['mine'])}</td><td>{ul(x['open'])}</td></tr></table>"]
+        o += [f"</table><h3>정해진 것과 정할 것</h3><table class=\"three\"><colgroup><col style=\"width:46%\"><col style=\"width:27%\"><col style=\"width:27%\"></colgroup><tr><th>사용자 승인</th><th>6번 판단 (바꿀 수 있음)</th><th>미결정</th></tr><tr><td>{ul(x['ok'])}</td><td>{ul(x['mine'])}</td><td>{ul(x['open'])}</td></tr></table>"]
         o += ['<div class="shots">' + ''.join(pic(*i) for i in x['img']) + '</div>' if x['img'] else '<p>사진 없음: 아직 만들지 않은 화면입니다. 자세한 구성안은 <span>docs/AI설계_6번인계_새화면태그트리_2026-12-24.md</span>에 있습니다.</p>', '</div>']
         if x.get('plan'): o.append(plan_html())
     return ''.join(o)

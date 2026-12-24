@@ -299,6 +299,99 @@ class NotificationTest {
     }
 
     @Test
+    @DisplayName("업체를 부르기 전 오류도 재시도 횟수를 세고, 한도 뒤 다음 채널 → 최종 실패 알림. 업체는 한 번도 부르지 않는다 (STB-71)")
+    void errorBeforeVendorCall() {
+        Paid p = paidOrder();
+        String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET TEMPLATE_VARIABLE_JSON = '[1]' WHERE SEND_KEY_VAL = ?", scope);   // 읽을 수 없는 변수
+        for (int i = 0; i < 16; i++) {
+            clock.set(NOW.plusMinutes(i));
+            sendScope(scope);
+        }
+        List<Map<String, Object>> chain = jdbc.queryForList("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? ORDER BY SEND_ATTEMPT_SN", scope);
+        assertThat(chain).extracting(r -> r.get("NOTIFICATION_CHANNEL_CD")).containsExactly("ALIMTALK", "LMS", "EMAIL");
+        assertThat(chain).allSatisfy(r -> {
+            assertThat(r.get("NOTIFICATION_SEND_STATUS_CD")).isEqualTo("FAILED");
+            assertThat(r.get("FAILURE_REASON_CD")).isEqualTo("VENDOR_ERROR");
+            assertThat(r.get("RETRY_CNT")).isEqualTo(3);
+            assertThat(vendor.calls()).noneMatch(c -> c.requestKey().equals(r.get("NOTIFICATION_SEND_ID").toString()));
+        });
+        assertThat(finalAlerts(((Number) chain.get(2).get("NOTIFICATION_SEND_ID")).longValue())).isPositive();
+    }
+
+    @Test
+    @DisplayName("결과를 저장하지 못한 행은 같은 요청 키로만 다시 보내고, 한도 뒤에는 다른 채널 없이 실패와 관리자 알림으로 끝난다 (STB-71)")
+    void resultNeverSaved() {
+        Paid p = paidOrder();
+        String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
+        long id = sendId(p.orderId(), "ORD_ORDER_RECEIPT");
+        // 접수까지 됐는데 결과 저장이 되돌아간 모양: 발송 중, 접수 값 없음, 잠금 만료
+        sender.claim(1, scope).forEach(sender::send);
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'SENDING', VENDOR_ACCEPTED_AT = NULL, EXTERNAL_VENDOR_ID = NULL, VENDOR_REQUEST_NO = NULL,"
+                + " CONTENT_HASH = NULL, RECIPIENT_HASH = NULL, RECIPIENT_HASH_KEY_VER = NULL, LOCK_EXPIRES_AT = ?, LOCK_OWNER_INSTANCE_NM = 'other:1'"
+                + " WHERE NOTIFICATION_SEND_ID = ?", NOW.minusMinutes(1), id);
+        List<Claim> again = sender.claim(1, scope);
+        assertThat(again).singleElement().satisfies(c -> assertThat(c.exhausted()).isFalse());
+        assertThat(send(id).get("RETRY_CNT")).isEqualTo(1);
+        assertThat(sender.send(again.getFirst())).isTrue();
+        assertThat(vendor.calls()).filteredOn(c -> c.requestKey().equals(Long.toString(id))).hasSize(2);   // 같은 요청 키 = 업체에는 같은 접수
+
+        // 다른 주문: 잡기만 하고 결과를 한 번도 남기지 못함 (서버가 계속 멈춤)
+        Paid q = paidOrder();
+        String stuck = "ORD_ORDER_RECEIPT:" + q.orderId();
+        long sid = sendId(q.orderId(), "ORD_ORDER_RECEIPT");
+        LocalDateTime t = NOW;
+        for (int i = 0; i < 4; i++) {   // 첫 시도 + 재시도 3번
+            clock.set(t);
+            assertThat(sender.claim(1, stuck)).singleElement().satisfies(c -> assertThat(c.exhausted()).isFalse());
+            t = t.plusMinutes(10);
+        }
+        clock.set(t);
+        List<Claim> last = sender.claim(1, stuck);
+        assertThat(last).singleElement().satisfies(c -> assertThat(c.exhausted()).isTrue());
+        assertThat(sender.send(last.getFirst())).isFalse();
+        assertThat(jdbc.queryForList("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", String.class, stuck)).containsExactly("FAILED");
+        assertThat(send(sid).get("RETRY_CNT")).isEqualTo(3);
+        assertThat(vendor.calls()).noneMatch(c -> c.requestKey().equals(Long.toString(sid)));
+        assertThat(finalAlerts(sid)).isPositive();
+        assertThat(sender.claim(1, stuck)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("응답 없음(일시 오류)은 재시도 3번 뒤 다음 채널로 간다 (NT-22 A, NT-20 A). 결과 유실 1번 뒤 호출 전 오류로 끝나도 마지막 결과를 따라 다음 채널로 (STB-71)")
+    void noResponseAndMixedFailures() {
+        Paid p = paidOrder();
+        String scope = "ORD_ORDER_RECEIPT:" + p.orderId();
+        for (int i = 0; i < 4; i++) vendor.prepareNoResponse(PHONE, "ALIMTALK");
+        for (int i = 0; i < 4; i++) {
+            clock.set(NOW.plusMinutes(i));
+            sendScope(scope);
+        }
+        List<Map<String, Object>> chain = jdbc.queryForList("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? ORDER BY SEND_ATTEMPT_SN", scope);
+        assertThat(chain).extracting(r -> r.get("NOTIFICATION_CHANNEL_CD")).containsExactly("ALIMTALK", "LMS");
+        assertThat(chain).extracting(r -> r.get("NOTIFICATION_SEND_STATUS_CD")).containsExactly("FAILED", "ACCEPTED");
+        assertThat(chain.getFirst().get("RETRY_CNT")).isEqualTo(3);
+
+        clock.set(NOW);
+        Paid q = paidOrder();
+        String mixed = "ORD_ORDER_RECEIPT:" + q.orderId();
+        assertThat(sender.claim(1, mixed)).hasSize(1);   // 잡은 뒤 결과를 남기지 못함
+        jdbc.update("UPDATE SYS_NOTIFICATION_SEND SET TEMPLATE_VARIABLE_JSON = '[1]' WHERE SEND_KEY_VAL = ?", mixed);   // 그 뒤로는 호출 전 오류
+        for (int i = 1; i <= 3; i++) {
+            clock.set(NOW.plusMinutes(10L * i));
+            for (Claim c : sender.claim(1, mixed)) sender.send(c);
+        }
+        assertThat(jdbc.queryForList("SELECT NOTIFICATION_CHANNEL_CD FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? ORDER BY SEND_ATTEMPT_SN", String.class, mixed))
+                .containsExactly("ALIMTALK", "LMS");
+        assertThat(send(sendId(q.orderId(), "ORD_ORDER_RECEIPT")).get("RETRY_CNT")).isEqualTo(3);
+    }
+
+    private int finalAlerts(long failedId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class,
+                "SYS_NOTIFICATION_FINAL_FAILURE_ALERT:" + failedId + ":%");
+    }
+
+    @Test
     @DisplayName("공급 곤란 통지는 통지 차수마다 새 발송 키, 도달 시각을 주문 상품 상세에 쓰고 행 버전을 올린다 (OC-324 A)")
     void supplyDifficulty() {
         Paid p = paidOrder();

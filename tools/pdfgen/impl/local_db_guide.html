@@ -293,7 +293,12 @@ python3 verify_restore.py &lt;이름&gt; &lt;새 볼륨&gt; shop perf5-work 3390
 </ol>
 <ul>
 <li><b>두지 않는 곳:</b> GitHub, DB 복사본이 있는 외장 SSD, 메일과 메신저. 커밋할 때 키 파일은 자동으로 막힌다(<code>tools/git-hooks</code>).</li>
-<li><code>.env</code>의 암호화 키도 같은 묶음에 넣는 것이 좋다. DB를 열어도 이 키가 없으면 이름, 연락처, 주소 칸은 읽을 수 없다.</li>
+<li><code>.env</code>의 암호화 키도 같은 묶음에 넣는 것이 좋다. DB를 열어도 이 키가 없으면 휴대폰, 이메일, 상세 주소 칸은 읽을 수 없다.</li>
 </ul></div>
 
+<div class="sec"><h2>11-4. 덤프를 다른 MySQL에 넣을 때</h2>
+<p>우리 DB는 저장 암호화를 켜 두어서, <code>mysqldump</code>로 뜬 파일의 표마다 <code>ENCRYPTION='Y'</code>가 적혀 있다. 암호화 키가 없는 MySQL에 그대로 넣으면 첫 표에서 오류 3185로 멈춘다(2026-12-25 시연 DB 복원 시험에서 확인).</p>
+<pre>sed "s/ENCRYPTION='Y'/ENCRYPTION='N'/g" 덤프.sql &gt; 암호화없음.sql</pre>
+<p>이렇게 바꾼 DB는 디스크에 암호화되지 않은 채 저장된다. 시험용으로만 쓰고 끝나면 지운다. 운영 데이터는 키가 있는 MySQL에 원래 파일을 넣는다. 이름과 도로명 주소처럼 따로 암호화하지 않은 칸은 덤프 파일에서도 그대로 읽히므로, 덤프 파일도 DB처럼 다룬다.</p>
+</div>
 </body></html>

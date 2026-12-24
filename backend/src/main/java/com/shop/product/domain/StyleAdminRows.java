@@ -204,6 +204,7 @@ public final class StyleAdminRows {
         public String styleCompositionTypeCd;
         public LocalDateTime firstRegistrationApprovedAt;
         public LocalDateTime saleStartAt;
+        public LocalDateTime saleEndAt;
         public BigDecimal listPriceAmt;
         public BigDecimal currentSalePriceAmt;
         public BigDecimal lowestSalePriceAmt;

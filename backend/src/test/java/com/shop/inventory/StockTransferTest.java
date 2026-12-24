@@ -416,6 +416,37 @@ class StockTransferTest {
                 .isEqualTo(3);
     }
 
+    @Test
+    @DisplayName("동시성 (STB-50): 도착 정정은 기다리는 주문을 먼저 잠근다. 주문이 잠겨 있으면 이동 행을 잡지 않고 기다렸다가 끝낸다")
+    void correctArrivalLocksWaitingOrderFirst() throws Exception {
+        Paid a = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 5, LocalDate.of(2026, 12, 8)));
+        long id = t.inboundPlanId();
+        as(() -> transfers.dispatch(id, 5));
+        ArrivalResult r = as(() -> transfers.arrive(id, 1, 0, key()));
+        assertThat(commitment(a.orderItemId())).containsEntry("STOCK_COMMITMENT_STATUS_CD", "WAITING_INBOUND").containsEntry("INBOUND_PLAN_ID", id);
+        ExecutorService ex = Executors.newSingleThreadExecutor();
+        try (var c = jdbc.getDataSource().getConnection(); var st = c.createStatement()) {
+            c.setAutoCommit(false);
+            try {
+                st.executeQuery("SELECT o.ORDER_ID FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE i.ORDER_ITEM_ID = " + a.orderItemId() + " FOR UPDATE OF o").next();
+                var f = ex.submit(() -> as(() -> transfers.correctArrival(id, r.ledgerId(), 2, 0, "한 장 더 찾음")));
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> f.get(3, java.util.concurrent.TimeUnit.SECONDS))
+                        .as("주문을 잡은 처리가 끝나기를 기다린다").isInstanceOf(java.util.concurrent.TimeoutException.class);
+                // 기다리는 동안 이동 행은 비어 있어야 취소가 이어서 잡을 수 있다
+                assertThat(st.executeQuery("SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = " + id + " FOR UPDATE NOWAIT").next()).isTrue();
+                c.rollback();
+                assertThat(f.get(20, java.util.concurrent.TimeUnit.SECONDS).transfer().receivedQty()).isEqualTo(2);
+            } finally {
+                c.rollback();
+                c.setAutoCommit(true);
+            }
+        } finally {
+            ex.shutdownNow();
+        }
+        assertSku1StockMatchesCommitments();
+    }
+
     // ---------------------------------------------------------------- 조회 (관리자 06)
 
     @Test

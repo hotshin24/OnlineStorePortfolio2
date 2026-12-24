@@ -118,8 +118,6 @@ class StockReconTest {
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
         savedJobs = jdbc.queryForList("SELECT BATCH_JOB_ID, LOCK_EXPIRES_AT, LOCK_OWNER_INSTANCE_NM, CURRENT_BATCH_RUN_ID, LAST_ALERTED_AT, LAST_ALERT_REASON_CD,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_BATCH_JOB");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
-                DAY1.minusDays(30), BSN_STOCK);
     }
 
     @AfterEach
@@ -192,7 +190,7 @@ class StockReconTest {
             assertThat(e.firstBookQty).isEqualTo(4);
             assertThat(e.firstComparedQty).isEqualTo(3);
         });
-        assertThat(sends()).isPositive();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND SEND_KEY_VAL LIKE '%:RECON:%'", Integer.class, maxSend)).isPositive();
 
         // 다음 날: 할당 +1 더 → 다시 찾음 (처음 칸 그대로, 마지막 칸·행 버전)
         clock.set(DAY2);
@@ -302,8 +300,10 @@ class StockReconTest {
 
     // ---------------------------------------------------------------- 도우미
 
-    /** 부산 → 이천 이동을 등록하고 n장 출발 (넘길 확보 없음) */
+    /** 부산 → 이천 이동을 등록하고 n장 출발 (넘길 확보 없음). 재고를 기록 없이 20장으로 채우므로 재고 = 기록 합계 규칙(STB-52)에도 걸린다 */
     private TransferView dispatched(int n) {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?), SOLD_OUT_AT = NULL WHERE STOCK_ID = ?",
+                DAY1.minusDays(30), BSN_STOCK);
         TransferView t = as(22, () -> transfers.register(1, BSN, ICH, n + 2, LocalDate.of(2026, 12, 8)));
         as(22, () -> transfers.dispatch(t.inboundPlanId(), n));
         return t;
