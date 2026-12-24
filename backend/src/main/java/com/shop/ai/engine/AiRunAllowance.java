@@ -17,11 +17,12 @@ public class AiRunAllowance {
     private static final Logger log = LoggerFactory.getLogger(AiRunAllowance.class);
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
-    /** 100만 토큰당 단가 (USD) */
+    /** 100만 토큰당 단가 (USD). 호출 하나의 비용마다 6자리로 올린다: 실행의 비용이 호출 비용의 합과 같아야 한다 */
     public record Prices(BigDecimal input, BigDecimal output, BigDecimal cacheRead, BigDecimal cacheWrite) {
         BigDecimal of(Usage u) {
             return input.multiply(BigDecimal.valueOf(u.input())).add(output.multiply(BigDecimal.valueOf(u.output())))
-                    .add(cacheRead.multiply(BigDecimal.valueOf(u.cacheRead()))).add(cacheWrite.multiply(BigDecimal.valueOf(u.cacheWrite()))).divide(MILLION);
+                    .add(cacheRead.multiply(BigDecimal.valueOf(u.cacheRead()))).add(cacheWrite.multiply(BigDecimal.valueOf(u.cacheWrite())))
+                    .divide(MILLION).setScale(6, RoundingMode.CEILING);
         }
 
         BigDecimal highestInput() { return input.max(cacheRead).max(cacheWrite); }
@@ -65,6 +66,9 @@ public class AiRunAllowance {
 
         public int maxOutputTokens() { return (int) max.output(); }
 
+        /** 부르기 전에 적어 둘 상한값. 답이 오지 않으면 이 값이 그대로 남는다 */
+        public Charge upper() { return new Charge(max, cost, false); }
+
         /** 답이 왔거나, 업체가 처리하지 않은 것이 확실한 오류(사용량 0) */
         public Charge settle(Usage actual) {
             synchronized (AiRunAllowance.this) {
@@ -81,7 +85,7 @@ public class AiRunAllowance {
         /** 답을 못 받음 (시간 초과, 끊김, 서버 오류). 몫을 돌려주지 않는다 */
         public Charge settleUnknown() {
             synchronized (AiRunAllowance.this) {
-                return charge != null ? charge : (charge = new Charge(max, cost, false));
+                return charge != null ? charge : (charge = upper());
             }
         }
 
@@ -109,7 +113,8 @@ public class AiRunAllowance {
         if (modelCalls >= caps.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
         long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - output);
         if (inputUpper > caps.requestInputTokens() || input + inputUpper > caps.inputTokens() || out <= 0) throw new ExhaustedException(Failure.TOKEN_LIMIT);
-        BigDecimal cost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper)).add(caps.prices().output().multiply(BigDecimal.valueOf(out))).divide(MILLION);
+        BigDecimal cost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper)).add(caps.prices().output().multiply(BigDecimal.valueOf(out)))
+                .divide(MILLION).setScale(6, RoundingMode.CEILING);
         if (spent.add(cost).compareTo(caps.cost()) > 0) throw new ExhaustedException(Failure.COST_LIMIT);
         modelCalls++;
         input += inputUpper;
@@ -125,7 +130,7 @@ public class AiRunAllowance {
     }
 
     /** 지금까지의 비용. 답을 기다리는 호출은 최대치로 센다. 실행이 끝난 뒤에는 정산할 금액 */
-    public synchronized BigDecimal spent() { return spent.setScale(6, RoundingMode.CEILING); }
+    public synchronized BigDecimal spent() { return spent; }
 
     public synchronized long inputTokens() { return input; }
 

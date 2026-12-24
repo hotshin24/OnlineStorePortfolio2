@@ -53,12 +53,22 @@ public class AiRunLoop {
         static Result failed(Failure f) { return new Result(End.FAILED, f, null); }
     }
 
+    /** @param turn 몇 번째 모델 차례인지. 다시 불러도 같은 차례 @param retryOfSeq 다시 부른 원래 호출의 순번, 처음이면 null */
+    public record ModelStart(int seq, int turn, int attempt, Integer retryOfSeq, Duration permitWait, AiRunAllowance.Charge upper) {}
+
+    /** 답을 받았으면 stop, 오류면 error가 있다. 길이 초과와 거절도 답을 받은 것이다 */
+    public record ModelEnd(int seq, AiRunAllowance.Charge charge, AiModelClient.Stop stop, AiModelException.Kind error, String vendorCode,
+                           String requestId, String model) {}
+
     /** 호출 기록 자리. 저장은 2번 테이블이 정해진 뒤 붙인다. 질문·답·조회 결과는 넘기지 않는다 */
     public interface Recorder {
-        /** 부르기 바로 전(모델 허가를 받은 뒤). 저장에 실패하면 부르지 않는다. 끝난 기록이 없으면 비용이 나갔을 수 있는 호출이다 */
-        default void modelStarted(int seq, int attempt) {}
+        /**
+         * 부르기 바로 전(모델 허가를 받은 뒤). 저장에 실패하면 부르지 않는다.
+         * upper를 먼저 적어 두면 끝난 기록이 오지 않아도 쓴 돈이 적게 잡히지 않는다
+         */
+        default void modelStarted(ModelStart start) {}
 
-        default void modelEnded(int seq, int attempt, AiRunAllowance.Charge charge, AiModelException.Kind error, String requestId) {}
+        default void modelEnded(ModelEnd end) {}
 
         /** seq는 모델 호출과 이어지는 실행 안 순번. 함께 부르는 도구도 답에 적힌 차례대로 이 스레드가 시작 전에 매긴다 */
         default void toolStarted(int seq, int modelSeq, String callId, String tool) {}
@@ -85,10 +95,12 @@ public class AiRunLoop {
         Map<String, AiTool> tools = AiToolGate.index(agent.tools());
         List<AiModelClient.ToolSpec> specs = agent.tools().stream().map(t -> new AiModelClient.ToolSpec(t.name(), t.description(), t.schema(), t.requiredParams())).toList();
         List<Message> messages = new ArrayList<>(List.of(Message.user(question)));
-        int seq = 0, modelSeq = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
+        int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
         try {
             while (true) {
                 Reply reply = null;
+                turn++;
+                Integer retryOf = null;
                 for (int attempt = 1; reply == null; attempt++) {
                     if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
                     Duration left = Duration.ofNanos(end - System.nanoTime());
@@ -96,19 +108,22 @@ public class AiRunLoop {
                     List<Message> soFar = List.copyOf(messages);
                     AiRunAllowance.Hold hold = allowance.reserveModel(JSON.writeValueAsBytes(List.of(agent.system(), soFar, specs)).length);
                     modelSeq = ++seq;
-                    int callSeq = modelSeq, callAttempt = attempt;
+                    int callSeq = modelSeq, callTurn = turn, callAttempt = attempt;
+                    Integer callRetryOf = retryOf;
+                    long asked = System.nanoTime();
                     try {
                         reply = permits.model(left, rest -> {
-                            recorder.modelStarted(callSeq, callAttempt);
+                            recorder.modelStarted(new ModelStart(callSeq, callTurn, callAttempt, callRetryOf, Duration.ofNanos(System.nanoTime() - asked), hold.upper()));
                             return client.call(new AiModelClient.Request(agent.code(), agent.model(), agent.system(), soFar, specs,
                                 hold.maxOutputTokens(), rest.compareTo(b.modelTimeout()) < 0 ? rest : b.modelTimeout()));
                         });
-                        recorder.modelEnded(modelSeq, attempt, hold.settle(reply.usage()), null, reply.requestId());
+                        recorder.modelEnded(new ModelEnd(modelSeq, hold.settle(reply.usage()), reply.stop(), null, null, reply.requestId(), reply.model()));
                     } catch (AiRejectedException e) {   // 남은 시간 안에 모델 허가를 못 얻음. 모델은 부르지 않았다
                         hold.cancel();
                         return Result.failed(Failure.TIMEOUT);
                     } catch (AiModelException e) {
-                        recorder.modelEnded(modelSeq, attempt, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), e.kind(), null);
+                        recorder.modelEnded(new ModelEnd(modelSeq, e.kind().free ? hold.settle(new AiModelClient.Usage(0, 0, 0, 0)) : hold.settleUnknown(), null, e.kind(), e.vendorCode(), null, null));
+                        retryOf = modelSeq;
                         if (!e.kind().retryable || attempt > b.maxRetries()) return Result.failed(switch (e.kind()) {
                             case SPEND_LIMIT -> Failure.SPEND_LIMIT;
                             case REFUSED -> Failure.MODEL_REFUSED;
@@ -129,6 +144,7 @@ public class AiRunLoop {
                     return gate.stillAlive(subject) ? new Result(End.SUCCEEDED, null, reply.text()) : Result.failed(Failure.SUBJECT_REVOKED);
                 }
                 if (canceled.getAsBoolean()) return new Result(End.CANCELED, null, null);
+                if (reply.calls().stream().map(AiModelClient.ToolCall::id).distinct().count() < reply.calls().size()) return Result.failed(Failure.BAD_REPLY);   // 결과를 어느 요청에 돌려줄지 모른다
                 allowance.reserveTools(reply.calls().size());
                 List<Callable<Outcome>> work = new ArrayList<>();
                 int firstToolSeq = seq + 1;

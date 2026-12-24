@@ -28,17 +28,24 @@ public class AiModelException extends RuntimeException {
 
     private final Kind kind;
     private final Duration retryAfter;
+    private final String vendorCode;
 
-    public AiModelException(Kind kind) { this(kind, null); }
+    public AiModelException(Kind kind) { this(kind, null, null); }
 
-    /** @param retryAfter 업체가 알려 준 기다릴 시간. 없으면 null */
-    public AiModelException(Kind kind, Duration retryAfter) {
+    /**
+     * @param retryAfter 업체가 알려 준 기다릴 시간. 없으면 null
+     * @param vendorCode 업체 응답 코드. 오류 글은 넣지 않는다
+     */
+    public AiModelException(Kind kind, Duration retryAfter, String vendorCode) {
         super(kind.name());
         this.kind = kind;
         this.retryAfter = retryAfter;
+        this.vendorCode = vendorCode;
     }
 
     public Duration retryAfter() { return retryAfter; }
+
+    public String vendorCode() { return vendorCode; }
 
     public Kind kind() { return kind; }
 }

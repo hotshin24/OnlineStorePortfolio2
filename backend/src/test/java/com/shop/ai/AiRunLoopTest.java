@@ -74,11 +74,14 @@ class AiRunLoopTest {
     private final List<String> toolLog = new ArrayList<>(), modelLog = new ArrayList<>(), order = Collections.synchronizedList(new ArrayList<>());
     private final Map<Integer, Integer> toolOf = new java.util.HashMap<>();
     private final AiRunLoop.Recorder recorder = new AiRunLoop.Recorder() {
-        @Override public void modelStarted(int seq, int attempt) { order.add("M" + seq + "+"); }
-        @Override public void modelEnded(int seq, int attempt, AiRunAllowance.Charge c, Kind error, String id) {
-            order.add("M" + seq + "-");
-            modelLog.add(seq + "/" + attempt + (error == null ? "" : " " + error));
-            charges.add(c);
+        @Override public void modelStarted(AiRunLoop.ModelStart m) {
+            order.add("M" + m.seq() + "+");
+            starts.add(m);
+        }
+        @Override public void modelEnded(AiRunLoop.ModelEnd m) {
+            order.add("M" + m.seq() + "-");
+            modelLog.add(m.seq() + "/" + starts.getLast().attempt() + (m.error() == null ? "" : " " + m.error()));
+            charges.add(m.charge());
         }
         @Override public void toolStarted(int seq, int modelSeq, String callId, String tool) {
             order.add("T" + seq + "+" + tool);
@@ -114,6 +117,7 @@ class AiRunLoopTest {
     private static Budget budget(int models, int tools, int retries) { return new Budget(caps(models, tools), timing(retries, 5000)); }
 
     private final List<AiRunAllowance.Charge> charges = new ArrayList<>();
+    private final List<AiRunLoop.ModelStart> starts = new ArrayList<>();
     private AiRunAllowance used;
 
     private Result ask(Budget b) { return ask(b, () -> false); }
@@ -180,7 +184,7 @@ class AiRunLoopTest {
     @DisplayName("도는 중에 계정이 막히면 다음 도구 호출에서 실행 전체가 끝나고 모델을 더 부르지 않는다. 다른 사람의 행위자로 부르면 거절")
     void revokedWhileRunning() throws Exception {
         allow(List.of(1L));
-        model.thenTools(A, call("c1", "stock", Map.of())).then(A, r -> { alive.set(false); return new Reply(null, List.of(call("c2", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
+        model.thenTools(A, call("c1", "stock", Map.of())).then(A, r -> { alive.set(false); return new Reply(null, List.of(call("c2", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); });
         assertThat(ask(budget(9, 9, 0))).isEqualTo(new Result(End.FAILED, Failure.SUBJECT_REVOKED, null));
         assertThat(asked).hasSize(1);
         assertThat(model.requests()).hasSize(2);
@@ -236,7 +240,7 @@ class AiRunLoopTest {
         assertThat(ask(budget(5, 5, 0), () -> checks.incrementAndGet() > 1).end()).isEqualTo(End.CANCELED);
         assertThat(asked).isEmpty();
         assertThat(model.requests()).hasSize(1);
-        model.then(A, r -> { Thread.sleep(80); return new Reply(null, List.of(call("c", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
+        model.then(A, r -> { Thread.sleep(80); return new Reply(null, List.of(call("c", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); });
         assertThat(ask(new Budget(caps(5, 5), timing(0, 60))).failure()).isEqualTo(Failure.TIMEOUT);
         model.thenText(A, " ");
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.BAD_REPLY);
@@ -247,12 +251,12 @@ class AiRunLoopTest {
     @DisplayName("출력 상한에 걸려 끊긴 답은 글이 있어도 성공이 아니고, 끊긴 도구 요청은 부르지 않는다. 거절도 답으로 쓰지 않는다")
     void cutAnswerIsNotSuccess() {
         allow(List.of(1L));
-        model.then(A, r -> new Reply("S1이 3개이고 S2는", List.of(), Stop.LENGTH, FakeAiModelClient.USAGE, "x"));
+        model.then(A, r -> new Reply("S1이 3개이고 S2는", List.of(), Stop.LENGTH, FakeAiModelClient.USAGE, "x", "x"));
         assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.FAILED, Failure.ANSWER_CUT, null));
-        model.then(A, r -> new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.LENGTH, FakeAiModelClient.USAGE, "x"));
+        model.then(A, r -> new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.LENGTH, FakeAiModelClient.USAGE, "x", "x"));
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.ANSWER_CUT);
         assertThat(asked).isEmpty();
-        model.then(A, r -> new Reply("답할 수 없습니다", List.of(), Stop.REFUSED, FakeAiModelClient.USAGE, "x"));
+        model.then(A, r -> new Reply("답할 수 없습니다", List.of(), Stop.REFUSED, FakeAiModelClient.USAGE, "x", "x"));
         assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.MODEL_REFUSED);
     }
 
@@ -302,13 +306,13 @@ class AiRunLoopTest {
     void startIsRecordedFirst() {
         allow(List.of(1L));
         List<String> seen = new ArrayList<>();
-        model.then(A, r -> { seen.addAll(order); return new Reply(null, List.of(call("c1", "stock", Map.of()), call("c2", "이상한 이름", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); }).thenText(A, "답");
+        model.then(A, r -> { seen.addAll(order); return new Reply(null, List.of(call("c1", "stock", Map.of()), call("c2", "이상한 이름", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); }).thenText(A, "답");
         ask(budget(5, 5, 0));
         assertThat(seen).containsExactly("M1+");
         assertThat(order).containsExactly("M1+", "M1-", "T2+stock", "T3+unknown", "T2-", "T3-", "M4+", "M4-");
         int before = model.requests().size();
         var broken = new AiRunLoop.Recorder() {
-            @Override public void modelStarted(int seq, int attempt) { throw new IllegalStateException("저장 실패"); }
+            @Override public void modelStarted(AiRunLoop.ModelStart m) { throw new IllegalStateException("저장 실패"); }
         };
         Result r = ask(loop, budget(5, 5, 0), () -> false, broken);
         assertThat(r.failure()).isEqualTo(Failure.INTERNAL);
@@ -334,7 +338,7 @@ class AiRunLoopTest {
     @DisplayName("도구를 시작하는 순간 앱이 꺼져도 내부 오류가 아니라 서버 중단으로 끝난다")
     void serverStoppedBeforeTools() throws Exception {
         allow(List.of(1L));
-        model.then(A, r -> { executor.close(); Thread.currentThread().interrupt(); return new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x"); });
+        model.then(A, r -> { executor.close(); Thread.currentThread().interrupt(); return new Reply(null, List.of(call("c1", "stock", Map.of())), Stop.TOOL_USE, FakeAiModelClient.USAGE, "x", "x"); });
         var result = new java.util.concurrent.atomic.AtomicReference<Result>();
         Thread.ofVirtual().start(() -> result.set(ask(budget(5, 5, 0)))).join(2000);
         assertThat(result.get().failure()).isEqualTo(Failure.SERVER_STOPPED);
@@ -357,11 +361,11 @@ class AiRunLoopTest {
     @Test
     @DisplayName("업체가 기다리라고 한 시간이 남은 시간보다 길면 기다리지 않고 끝난다. 짧으면 그만큼 기다린다")
     void retryAfter() {
-        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofSeconds(60)); });
+        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofSeconds(60), "429"); });
         long t = System.nanoTime();
         assertThat(ask(budget(5, 5, 1)).failure()).isEqualTo(Failure.MODEL_ERROR);
         assertThat(Duration.ofNanos(System.nanoTime() - t)).isLessThan(Duration.ofSeconds(1));
-        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofMillis(200)); }).thenText(A, "답");
+        model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofMillis(200), "429"); }).thenText(A, "답");
         t = System.nanoTime();
         assertThat(ask(budget(5, 5, 1)).end()).isEqualTo(End.SUCCEEDED);
         assertThat(Duration.ofNanos(System.nanoTime() - t)).isGreaterThan(Duration.ofMillis(190));
@@ -417,7 +421,33 @@ class AiRunLoopTest {
     @Test
     @DisplayName("도구를 부르지 않고 끝난 답도 그 사이 계정이 막혔으면 내주지 않는다")
     void revokedBeforeAnswer() {
-        model.then(A, r -> { alive.set(false); return new Reply("답", List.of(), Stop.END, FakeAiModelClient.USAGE, "x"); });
+        model.then(A, r -> { alive.set(false); return new Reply("답", List.of(), Stop.END, FakeAiModelClient.USAGE, "x", "x"); });
         assertThat(ask(budget(5, 5, 0))).isEqualTo(new Result(End.FAILED, Failure.SUBJECT_REVOKED, null));
+    }
+
+    @Test
+    @DisplayName("시작 기록에 차례·다시 부른 호출·상한 비용이 있고, 모든 호출 비용의 합이 실행 비용과 같다. 같은 호출 번호를 두 번 쓴 답은 형식 오류")
+    void startCarriesUpperBounds() {
+        allow(List.of(1L));
+        model.thenTools(A, call("c1", "stock", Map.of())).thenError(A, Kind.OVERLOADED).thenText(A, "답");
+        ask(budget(5, 5, 1));
+        assertThat(starts).extracting(m -> m.seq() + " turn" + m.turn() + " try" + m.attempt() + " of" + m.retryOfSeq())
+                .containsExactly("1 turn1 try1 ofnull", "3 turn2 try1 ofnull", "4 turn2 try2 of3");
+        assertThat(starts).allSatisfy(m -> {
+            assertThat(m.upper().confirmed()).isFalse();
+            assertThat(m.upper().cost()).isGreaterThan(new BigDecimal("0.0075"));
+            assertThat(m.upper().usage().output()).isEqualTo(500);
+        });
+        assertThat(charges.stream().map(AiRunAllowance.Charge::cost).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo(used.spent());
+        model.thenTools(A, call("c1", "stock", Map.of()), call("c1", "stock", Map.of()));
+        assertThat(ask(budget(5, 5, 0)).failure()).isEqualTo(Failure.BAD_REPLY);
+    }
+
+    @Test
+    @DisplayName("비용은 호출마다 6자리로 올린다: 토큰 1개짜리 1,000번이 0이 되지 않는다")
+    void tinyCallsAreNotFree() {
+        AiRunAllowance a = new AiRunAllowance(new Caps(1000, 0, 90_000, 8_000, 10, 1, BigDecimal.ONE, new Prices(new BigDecimal("0.1"), new BigDecimal("0.4"), BigDecimal.ZERO, BigDecimal.ZERO)));
+        for (int i = 0; i < 1000; i++) a.reserveModel(1).settle(new com.shop.ai.model.AiModelClient.Usage(1, 0, 0, 0));
+        assertThat(a.spent()).isEqualByComparingTo("0.001");
     }
 }
