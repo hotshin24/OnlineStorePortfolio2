@@ -119,6 +119,11 @@ class BatchToolsTest {
         assertThat(note(run("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"))).contains("규칙 " + all + "개 가운데 " + (all - 2) + "개는 이 실행에서 확인하지 못했다. 통과한 것이 아니다.");
         assertThat(note(run("INV_RECON", "RUNNING", null))).contains("아직 도는 중", all + "개는 이 실행에서 확인하지 못했다");
         assertThat(note(run("INV_RECON", "SUCCEEDED", "{" + checks(InventoryReconService.RULES) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다. 재고 대사 3종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
+        // 규칙마다 상태가 있는 결과(STB-56): 목록에 있어도 미검증은 확인하지 못한 것이다
+        Rows part = run("ORD_DAILY_CHECK", "FAILED", "{\"checks\": [{\"rule\": \"REMOTE_AREA_FEE\", \"status\": \"PASSED\", \"violations\": 0}, {\"rule\": \"GRADE_DISCOUNT_SUM\", \"status\": \"UNVERIFIED\"}]}");
+        assertThat(part.rows()).isEmpty();
+        assertThat(part.summary()).containsEntry("checkedRuleCnt", 1);
+        assertThat(note(part)).contains("개는 이 실행에서 확인하지 못했다. 통과한 것이 아니다.");
         assertThat(note(run("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"))).isEqualTo("rows에는 위반이 있는 규칙만 있다.");
     }
 

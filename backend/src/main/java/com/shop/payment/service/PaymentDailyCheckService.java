@@ -3,13 +3,12 @@ package com.shop.payment.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.DailyChecks;
 import com.shop.common.persistence.IdRow;
 import com.shop.payment.mapper.PaymentCheckMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Set;
@@ -31,35 +30,35 @@ public class PaymentDailyCheckService {
     /** 대조만 하는 규칙 */
     static final Set<String> RECORD_ONLY = Set.of("CANCEL_REASON_BASIS");
 
+    /** 규칙 하나가 한 번에 표시할 행. 표시하는 동안에는 진행을 적지 못한다. 이미 표시된 행은 세지 않는다 */
+    static final int FLAG_MAX = 1_000;
+
     private final BatchRunner runner;
     private final DailyChecks checks;
     private final PaymentCheckMapper mapper;
-    private final TransactionTemplate tx;
 
-    public PaymentDailyCheckService(BatchRunner runner, DailyChecks checks, PaymentCheckMapper mapper, PlatformTransactionManager tm) {
+    public PaymentDailyCheckService(BatchRunner runner, DailyChecks checks, PaymentCheckMapper mapper) {
         this.runner = runner;
         this.checks = checks;
         this.mapper = mapper;
-        this.tx = new TransactionTemplate(tm);
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.pay-daily-check:0 30 5 * * *}", zone = "Asia/Seoul")
+    @Scheduled(cron = "${shop.batch.schedule.pay-daily-check:0 30 5 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(JOB)
     public BatchRunRow dailyCheck() {
-        return runner.run(JOB, ctx -> checks.run(ctx, JOB, "결제 매일 검증", RULES, mapper::countCheck, mapper::check, this::flag));
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "결제 매일 검증", RULES, mapper::countCheck, mapper::check, this::flag));
     }
 
     /** 위반 행에 예외 수동 처리 표시. 표시한 행 수 */
     int flag(String rule) {
         if (RECORD_ONLY.contains(rule)) return 0;
-        Integer n = tx.execute(s -> {
-            int c = 0;
-            for (String k : mapper.allKeys(rule)) {
-                long id = Long.parseLong(k.substring(k.indexOf(':') + 1));
-                c += k.startsWith("PAY_PAYMENT_REFUND:") ? mapper.flagCancel(new IdRow(id)) : mapper.flagPayment(new IdRow(id));
-            }
-            return c;
-        });
-        return n == null ? 0 : n;
+        // 행마다 따로 커밋한다. 환불 처리와 겹칠 때 여러 결제의 행을 함께 쥐고 있지 않게 (STB-56). 한 번에 FLAG_MAX개까지 표시하고 남은 행은 다음 실행이 표시한다
+        int c = 0;
+        for (String k : mapper.allKeys(rule)) {
+            if (c >= FLAG_MAX) break;
+            long id = Long.parseLong(k.substring(k.indexOf(':') + 1));
+            c += k.startsWith("PAY_PAYMENT_REFUND:") ? mapper.flagCancel(new IdRow(id)) : mapper.flagPayment(new IdRow(id));
+        }
+        return c;
     }
 }

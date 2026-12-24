@@ -22,6 +22,9 @@ public class BatchPolicy {
 
     public int pageSize() { return props.pageSize(); }
 
+    /** 검증 하나가 새 규칙을 시작할 수 있는 시간 (STB-56) */
+    public java.time.Duration checkRunLimit() { return props.check().runLimit(); }
+
     /** 실패 건 목록 최대 수 (FAILED_ITEM_MAX_COUNT, BT-6 A) */
     /** 파기 결과 확인 주기 (개월, 배치 BT-31 A) */
     public int piiPurgeReviewCycleMonths() { return p.number(PolicyKey.BATCH_PII_PURGE_REVIEW_CYCLE); }

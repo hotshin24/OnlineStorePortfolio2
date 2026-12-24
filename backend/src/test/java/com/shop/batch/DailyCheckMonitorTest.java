@@ -355,6 +355,52 @@ class DailyCheckMonitorTest {
                 .containsEntry("S", "ABORTED").containsEntry("E", BatchRunner.ABORT_SUMMARY);
     }
 
+    private int lockMinutes(String jobCd) {
+        return jdbc.queryForObject("SELECT EXECUTION_LIMIT_MINUTE_CNT FROM SYS_BATCH_JOB WHERE JOB_CD = ?", Integer.class, jobCd);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적을 때 잠금 만료도 늘어, 한도를 넘겨 도는 멀쩡한 실행을 다음 실행이 넘겨받지 못한다 (BT-3 A, BT-8 A, STB-83)")
+    void progressExtendsLock() {
+        String jobCd = "PAY_MONITOR";
+        int limit = lockMinutes(jobCd);
+        List<Integer> done = new ArrayList<>();
+        BatchRunRow r = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2, 3), String::valueOf, i -> {
+            clock.set(LocalDateTime.now(clock).plusMinutes(limit).minusSeconds(5));
+            if (i == 3) assertThat(runner.run(jobCd, c -> done.add(99))).as("시작한 때부터는 한도를 넘었다").isNull();
+            done.add(i);
+            return BatchRunner.Outcome.SUCCESS;
+        }));
+        assertThat(done).containsExactly(1, 2, 3);
+        assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd)).containsEntry("R", null).containsEntry("L", null);
+    }
+
+    @Test
+    @DisplayName("실행기: 진행을 적지 못한 채 한도가 지나 다른 실행이 넘겨받았으면, 앞 실행은 새 잠금을 늘리거나 풀지 않고 남은 대상을 시작하지 않는다 (STB-83)")
+    void lostLockStops() {
+        String jobCd = "PAY_MONITOR";
+        int limit = lockMinutes(jobCd);
+        List<String> done = new ArrayList<>();
+        List<Map<String, Object>> during = new ArrayList<>();
+        BatchRunRow old = runner.run(jobCd, ctx -> ctx.each(List.of(1, 2), String::valueOf, i -> {
+            done.add("앞" + i);
+            clock.set(LocalDateTime.now(clock).plusMinutes(limit + 1));
+            BatchRunRow next = runner.run(jobCd, c -> {
+                ctx.progress();
+                during.add(jdbc.queryForMap("SELECT CURRENT_BATCH_RUN_ID R, LOCK_EXPIRES_AT L FROM SYS_BATCH_JOB WHERE JOB_CD = ?", jobCd));
+                assertThat(((Number) during.getFirst().get("R")).longValue()).isEqualTo(c.runId());
+                done.add("뒤");
+            });
+            assertThat(next.batchRunStatusCd).isEqualTo("SUCCEEDED");
+            return BatchRunner.Outcome.SUCCESS;
+        }));
+        assertThat(done).containsExactly("앞1", "뒤");
+        assertThat(during.getFirst().get("L")).isNotNull();
+        assertThat(old.batchRunStatusCd).isEqualTo("ABORTED");
+        assertThat(status(old.batchRunId)).isEqualTo("ABORTED");
+    }
+
     @Test
     @DisplayName("동시성: 감시 두 개를 동시에 돌려도 실행 15는 한 번만 중단되고 같은 사유 알림은 받는 사람마다 1건")
     void concurrentMonitors() throws Exception {
@@ -372,6 +418,149 @@ class DailyCheckMonitorTest {
         }
         assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":STALLED_RUN:")).isEqualTo(alerts.recipients(job).size());
         assertThat(jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = 15", String.class)).isEqualTo("ABORTED");
+    }
+
+    // ---------------------------------------------------------------- 검증을 따로 돌릴 때 (STB-56)
+
+    @Autowired BatchRunner runner;
+    @Autowired DailyChecks dailyChecks;
+
+    /** 규칙마다 work를 부르는 검증. 돌려준 수가 위반 수다 */
+    private BatchRunRow check(List<String> rules, ToLongFunction<String> work) {
+        return runner.runCheck(OrderDailyCheckService.JOB, ctx -> dailyChecks.run(ctx, OrderDailyCheckService.JOB, "시험", rules, work, (r, max) -> List.of("X:" + r), null));
+    }
+
+    private String status(long runId) { return jdbc.queryForObject("SELECT BATCH_RUN_STATUS_CD FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, runId); }
+
+    private long running() { return jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = ?", Long.class, jobId(OrderDailyCheckService.JOB)); }
+
+    @Test
+    @DisplayName("검증 분리: 규칙마다 진행을 적어 27분 걸리는 멀쩡한 검증을 감시가 중단으로 적지 않는다. 그동안 차례를 기다리는 다른 검증은 빠진 실행이 아니고, 도는 검증이 없으면 알린다")
+    void longCheckIsNotAborted() {
+        long recon = jobId("INV_RECON");
+        BatchRunRow r = check(List.of("A", "B", "C"), rule -> {
+            clock.set(LocalDateTime.now(clock).plusMinutes(9));
+            monitor.monitor();
+            assertThat(status(running())).as(rule).isEqualTo("RUNNING");
+            return 0;
+        });
+        assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + recon + ":MISSED_RUN:")).as("검증이 도는 동안").isZero();
+        monitor.monitor();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + recon + ":MISSED_RUN:")).isEqualTo(alerts.recipients(recon).size());
+    }
+
+    @Test
+    @DisplayName("검증 분리: 한 규칙에서 10분 넘게 멈춘 검증은 감시가 중단으로 적고, 그 실행은 남은 규칙을 시작하지 않는다. 이미 찾은 위반은 알린다")
+    void stuckCheckStopsItself() {
+        List<String> ran = new ArrayList<>();
+        BatchRunRow r = check(List.of("A", "B", "C"), rule -> {
+            ran.add(rule);
+            if (!rule.equals("B")) return 1;
+            clock.set(LocalDateTime.now(clock).plusMinutes(11));
+            monitor.monitor();
+            return 0;
+        });
+        assertThat(status(r.batchRunId)).isEqualTo("ABORTED");
+        assertThat(ran).containsExactly("A", "B");
+        assertThat(states(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, r.batchRunId)))
+                .as("중단으로 적힌 뒤에도 앞에서 찾은 위반이 남는다").isEqualTo(Map.of("A", "VIOLATED", "B", "UNVERIFIED", "C", "UNVERIFIED"));
+        long job = jobId(OrderDailyCheckService.JOB);
+        assertThat(jdbc.queryForObject("SELECT CURRENT_BATCH_RUN_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", Long.class, job)).isNull();
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":CHECK_VIOLATION:" + r.batchRunId + ":")).isEqualTo(alerts.recipients(job).size());
+    }
+
+    @Test
+    @DisplayName("검증 분리: 제한 시간 50분이 지나거나 앱을 끄는 중이면 남은 규칙을 시작하지 않고 실패로 끝내며 그때까지의 결과를 남긴다. 업무 작업은 끝까지 돈다")
+    void checkLimitAndClosing() {
+        List<String> ran = new ArrayList<>();
+        BatchRunRow r = check(List.of("A", "B", "C"), rule -> { ran.add(rule); clock.set(LocalDateTime.now(clock).plusMinutes(30)); return 1; });
+        assertThat(ran).containsExactly("A", "B");
+        assertThat(status(r.batchRunId)).isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("SELECT ERROR_SUMMARY_CN FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, r.batchRunId)).isEqualTo(BatchRunner.CHECK_LIMIT);
+        assertThat(checks(r)).containsOnlyKeys("A", "B");
+        assertThat(states(r)).isEqualTo(Map.of("A", "VIOLATED", "B", "VIOLATED", "C", "UNVERIFIED"));
+
+        clock.set(NOW.plusDays(1));
+        ran.clear();
+        try {
+            r = check(List.of("A", "B"), rule -> { ran.add(rule); runner.closing(null); return 0; });
+            assertThat(ran).containsExactly("A");
+            assertThat(status(r.batchRunId)).isEqualTo("FAILED");
+            assertThat(r.errorSummaryCn).isEqualTo(BatchRunner.CHECK_CLOSING);
+            List<Integer> done = new ArrayList<>();
+            r = runner.run("PAY_MONITOR", ctx -> ctx.each(List.of(1, 2), String::valueOf, i -> { done.add(i); return BatchRunner.Outcome.SUCCESS; }));
+            assertThat(done).containsExactly(1, 2);
+            assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(runner, "closing", false);
+        }
+    }
+
+    @Test
+    @DisplayName("미검증: 오류가 난 규칙은 통과가 아니라 미검증이고 실행은 일부 실패다. 위반을 센 뒤 표본에서 오류가 나도 위반 수는 남는다. 도는 동안에도 DB에 그때까지의 상태가 있다")
+    void unverified() {
+        BatchRunRow r = runner.runCheck(OrderDailyCheckService.JOB, ctx -> dailyChecks.run(ctx, OrderDailyCheckService.JOB, "시험", List.of("A", "B", "C", "D"), rule -> {
+            if (rule.equals("B")) throw new IllegalStateException("늦음");
+            if (rule.equals("D")) assertThat(states(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, running())))
+                    .isEqualTo(Map.of("A", "PASSED", "B", "UNVERIFIED", "C", "VIOLATED", "D", "UNVERIFIED"));
+            return rule.equals("C") ? 3 : 0;
+        }, (rule, max) -> { throw new IllegalStateException("표본 오류"); }, null));
+        assertThat(r.batchRunStatusCd).isEqualTo("PARTIALLY_FAILED");
+        assertThat(states(r)).isEqualTo(Map.of("A", "PASSED", "B", "UNVERIFIED", "C", "VIOLATED", "D", "PASSED"));
+        assertThat(checks(r)).containsEntry("C", 3L).doesNotContainKey("B");
+        assertThat(r.resultSummaryJson).contains("\"rules_unverified\":1").contains("\"error\":\"IllegalStateException\"");
+    }
+
+    @Test
+    @DisplayName("미검증: 진행을 적는 UPDATE가 오류를 내면 실행은 실패로 닫히고, 그때까지 본 규칙의 상태와 위반은 남고 알림도 나간다")
+    void progressFailure(@Autowired BatchMapper real, @Autowired BatchPolicy props) {
+        int[] n = new int[1];
+        BatchMapper broken = (BatchMapper) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{BatchMapper.class}, (p, m, a) -> {
+            if (m.getName().equals("updateProgress") && ++n[0] == 3) throw new org.springframework.dao.QueryTimeoutException("잠금 대기");
+            try { return m.invoke(real, a); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+        });
+        BatchRunRow r = new BatchRunner(broken, tm, clock, props).runCheck(OrderDailyCheckService.JOB,
+                ctx -> dailyChecks.run(ctx, OrderDailyCheckService.JOB, "시험", List.of("A", "B", "C"), rule -> rule.equals("A") ? 2 : 0, (rule, max) -> List.of("X:1"), null));
+        assertThat(status(r.batchRunId)).isEqualTo("FAILED");
+        assertThat(states(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, r.batchRunId)))
+                .isEqualTo(Map.of("A", "VIOLATED", "B", "PASSED", "C", "UNVERIFIED"));
+        long job = jobId(OrderDailyCheckService.JOB);
+        assertThat(sends("SYS_BATCH_MONITOR_ALERT:" + job + ":CHECK_VIOLATION:" + r.batchRunId + ":")).isEqualTo(alerts.recipients(job).size());
+        assertThat(jdbc.queryForObject("SELECT CURRENT_BATCH_RUN_ID FROM SYS_BATCH_JOB WHERE BATCH_JOB_ID = ?", Long.class, job)).as("잠금을 풀었다").isNull();
+    }
+
+    @Test
+    @DisplayName("동시성: 결제 검증의 예외 표시는 행마다 커밋해, 같은 두 결제를 거꾸로 잠그는 처리와 교착하지 않는다")
+    void flagDoesNotDeadlock() throws Exception {
+        List<Map<String, Object>> two = jdbc.queryForList("SELECT pp.PAYMENT_ID, pp.PG_APPROVAL_TRANSACTION_NO, pp.MANUAL_CHECK_REASON_CD, pp.UPDATED_BY_TYPE_CD, pp.UPDATED_BY, pp.UPDATED_AT FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pp USING (PAYMENT_ID)"
+                + " WHERE p.PAYMENT_STATUS_CD = 'APPROVED' AND pp.PG_APPROVAL_TRANSACTION_NO IS NOT NULL AND pp.MANUAL_CHECK_REQUIRED_YN = 'N' ORDER BY CONCAT('PAY_PAYMENT:', p.PAYMENT_ID) LIMIT 2");
+        long first = (Long) two.get(0).get("PAYMENT_ID"), second = (Long) two.get(1).get("PAYMENT_ID");
+        ExecutorService ex = Executors.newSingleThreadExecutor();
+        try {
+            for (Map<String, Object> m : two) jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = NULL WHERE PAYMENT_ID = ?", m.get("PAYMENT_ID"));
+            Future<?>[] run = new Future[1];
+            new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(s -> {
+                jdbc.queryForObject("SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = ? FOR UPDATE", Long.class, second);
+                run[0] = ex.submit(() -> payBatch.dailyCheck());
+                String flagged = "N";   // 앞 결제의 표시가 커밋되어 보일 때까지. 한 트랜잭션이면 끝까지 보이지 않는다
+                for (int i = 0; i < 100 && flagged.equals("N"); i++) {
+                    try { Thread.sleep(100); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                    flagged = jdbc.queryForObject("SELECT MANUAL_CHECK_REQUIRED_YN FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = ?", String.class, first);
+                }
+                assertThat(flagged).isEqualTo("Y");
+                jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_AT = UPDATED_AT WHERE PAYMENT_ID = ?", first);
+            });
+            BatchRunRow r = (BatchRunRow) run[0].get(60, TimeUnit.SECONDS);
+            assertThat(r.batchRunStatusCd).isEqualTo("SUCCEEDED");
+            assertThat(checks(r)).containsEntry("APPROVED_TRANSACTION", 2L);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID IN (?, ?) AND MANUAL_CHECK_REQUIRED_YN = 'Y'", Integer.class, first, second)).isEqualTo(2);
+        } finally {
+            ex.shutdownNow();
+            for (Map<String, Object> m : two)
+                jdbc.update("UPDATE PAY_PAYMENT_PROCESSING SET PG_APPROVAL_TRANSACTION_NO = ?, MANUAL_CHECK_REQUIRED_YN = 'N', MANUAL_CHECK_REASON_CD = ?, UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE PAYMENT_ID = ?",
+                        m.get("PG_APPROVAL_TRANSACTION_NO"), m.get("MANUAL_CHECK_REASON_CD"), m.get("UPDATED_BY_TYPE_CD"), m.get("UPDATED_BY"), m.get("UPDATED_AT"), m.get("PAYMENT_ID"));
+        }
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -434,7 +623,16 @@ class DailyCheckMonitorTest {
         Map<String, Object> m = JSON.readValue(run.resultSummaryJson, Map.class);
         Map<String, Long> out = new LinkedHashMap<>();
         for (Map<String, Object> c : (List<Map<String, Object>>) m.get("checks"))
-            out.put((String) c.get("rule"), ((Number) c.get("violations")).longValue());
+            if (c.containsKey("violations")) out.put((String) c.get("rule"), ((Number) c.get("violations")).longValue());
+        return out;
+    }
+
+    private static Map<String, String> states(BatchRunRow run) { return states(run.resultSummaryJson); }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, String> states(String json) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map<String, Object> c : (List<Map<String, Object>>) JSON.readValue(json, Map.class).get("checks")) out.put((String) c.get("rule"), (String) c.get("status"));
         return out;
     }
 }
