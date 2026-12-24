@@ -271,6 +271,27 @@ class PriceEndChangeTest {
     }
 
     @Test
+    @DisplayName("특가를 끝낸 새 판매가에 종료를 처음 정하면 끝난 특가 가격이 아니라 그 특가가 돌아갈 가격으로 돌아간다 (STB-80), 특가를 연장했던 경우도 같다")
+    void setEndAfterSpecialReturnsToRegularPrice() {
+        long special = create(MD, "특가", sale(3, null, 55_200, D8, D12)).priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        createEnd(MD, "특가 연장", null, end(special, D12.plusDays(5), "STOCK_CLEARANCE"));
+        long next = create(MD, "새 가격", sale(3, null, 62_100, D10, null)).priceHistIds().getFirst();
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        Created e = createEnd(MD, "처음 종료", null, end(next, D12, "CAMPAIGN_PLAN"));
+        Map<String, Object> back = hist(e.endChanges().getFirst().restorePriceHistId());
+        assertThat(l(back.get("SALE_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat(l(back.get("PREVIOUS_PRICE_HIST_ID"))).isNotEqualTo(special);
+        for (LocalDateTime t : List.of(D12, D12.plusDays(5))) {
+            clock.set(t.plusMinutes(1));
+            batch.applyPrices();
+            assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).as(t.toString()).isEqualTo(69_000);
+        }
+    }
+
+    @Test
     @DisplayName("연장 구간이 다른 컬러 특가 예약과 겹치면 409, 기존 철회는 400, 모두 제외면 400, 겹치지 않는 시각까지는 반영 (PC-186 A, IM-161 A)")
     void overlap() {
         long a = create(MD, "A", sale(3, 4L, 55_200, D8, D10)).priceHistIds().getFirst();
