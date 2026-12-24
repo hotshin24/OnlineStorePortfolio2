@@ -22,6 +22,9 @@ public class NotificationInsertHook {
     /** DEADLOCK_ONCE = 처음 한 번만 교착 예외(재시도 시험) */
     public enum Mode { PAUSE_BEFORE, PAUSE_AFTER, FAIL, DEADLOCK_ONCE }
 
+    /** 알림 종류 대신 주는 값: 반품 신청 행(CLM_CLAIM) INSERT 직전에서 멈춘다. 이 INSERT도 회원 FK 확인으로 회원 행을 공유 잠금한다 (STB-43) */
+    public static final String CLAIM = "CLM_CLAIM";
+
     static volatile String type;
     static volatile Mode mode;
     static volatile CountDownLatch reached, release;
@@ -46,6 +49,15 @@ public class NotificationInsertHook {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String name) {
+                if (bean instanceof com.shop.claim.mapper.ClaimMapper claims)
+                    return Proxy.newProxyInstance(claims.getClass().getClassLoader(), new Class<?>[]{com.shop.claim.mapper.ClaimMapper.class}, (px, m, args) -> {
+                        if (CLAIM.equals(type) && mode == Mode.PAUSE_BEFORE && "insertClaim".equals(m.getName())) pause();
+                        try {
+                            return m.invoke(claims, args);
+                        } catch (InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
                 if (!(bean instanceof NotificationMapper target)) return bean;
                 return Proxy.newProxyInstance(NotificationMapper.class.getClassLoader(), new Class<?>[]{NotificationMapper.class}, (px, m, args) -> {
                     String t = type;

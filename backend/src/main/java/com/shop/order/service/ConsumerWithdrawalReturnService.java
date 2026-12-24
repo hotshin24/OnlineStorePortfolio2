@@ -26,7 +26,7 @@ import java.util.Set;
 
 /**
  * 1차 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 재고 IC-544 A, 결제 PYC-218 A·PYC-219 B, 구현 IM-390 A~IM-392 A).
- * 한 트랜잭션에서 주문 행 → 주문 상품 상세 잠금 → 검사 → 주문 상품 반품 수량(전량이면 RETURNED, 이력 ADMIN_ACTION)
+ * 한 트랜잭션에서 주문 행 → 주문 상품 상세 잠금 → 검사 → 주문 상품 반품 수량(전량이면 RETURNED, 이력 ADMIN_ACTION) → 회원 행 공유 잠금
  * → 재고 원장 고객 철회 반품(정상·불량 +, 출고 창고) → 환불 요청(WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 창고 도착 일자).
  * <ul>
  *   <li>받는 주문 상품: 배송 완료 또는 구매 확정(OC-372 A, 접수가 7일 안이면 구매 확정 뒤에도 받고 구매 확정 → 반품 완료).</li>
@@ -58,9 +58,12 @@ public class ConsumerWithdrawalReturnService {
     private final RefundRequestService refunds;
     private final Clock clock;
     private final ReturnRequestService claims;
+    private final com.shop.member.service.MemberLockSupport memberLocks;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
-                                   RefundRequestService refunds, Clock clock, ReturnRequestService claims) {
+                                   RefundRequestService refunds, Clock clock, ReturnRequestService claims,
+                                   com.shop.member.service.MemberLockSupport memberLocks) {
+        this.memberLocks = memberLocks;
         this.claims = claims;
         this.mapper = mapper;
         this.summary = summary;
@@ -133,6 +136,8 @@ public class ConsumerWithdrawalReturnService {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "RETURNED";
         }
+        // 재고 뒤의 반품 신청 행(CLM_CLAIM)이 회원 FK로 회원 행을 공유 잠금하므로 회원 → 재고 순서로 먼저 잡는다 (구현 IM-971 A와 같은 규칙, STB-43)
+        memberLocks.lockSharedBeforeStock(o.memberId);
         // 재고
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);

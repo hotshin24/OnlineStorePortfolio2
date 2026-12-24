@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class})
+@Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class CustomerCancelReturnTest {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -1280,5 +1280,28 @@ class CustomerCancelReturnTest {
         ex.shutdown();
         assertThat(out).containsExactlyInAnyOrder("OK", "WITHDRAWAL_RETURN_NOT_ALLOWED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동시성: 신청 없는 반품 확인이 재고 행을 잡고 반품 신청 행을 넣는 순간 같은 회원이 같은 상품을 새로 주문해도 교착 없이 둘 다 성공 (회원 → 재고 순서, STB-43)")
+    void returnVersusNewOrderOfSameMember() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            clock.set(NOW);
+            Paid p = deliveredTwo();
+            long ver = l(item(p.orderItemId()).get("ROW_VER"));
+            OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                    "101동 1001호", "DOOR", null, null, null, null);
+            List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, 1));
+            long amount = orders.quote(MEMBER, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
+            com.shop.NotificationInsertHook.Race r = com.shop.NotificationInsertHook.race(com.shop.NotificationInsertHook.CLAIM, com.shop.NotificationInsertHook.Mode.PAUSE_BEFORE,
+                    () -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0),
+                            LocalDate.of(2026, 12, 7), "단순 변심", ver))),
+                    () -> orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo());
+            System.out.println("[STB-43] " + (i + 1) + "회차 반품=" + r.holder() + " 주문=" + r.intruder() + " 재시도=" + r.retries());
+            assertThat(r.holder().error()).as("반품 확인").isNull();
+            assertThat(r.intruder().error()).as("새 주문").isNull();
+            assertThat(r.retries()).as("교착 재시도 없이").isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
+        }
     }
 }
