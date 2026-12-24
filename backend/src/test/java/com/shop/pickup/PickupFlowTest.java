@@ -651,4 +651,43 @@ class PickupFlowTest {
             assertThat(item(m)).containsEntry("BOOKED_QTY", 1);
         }
     }
+
+    @Autowired com.shop.pickup.service.PickupRetention retention;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
+
+    /** 주문이 끝날 때 OrderRecords가 부를 것과 같게: 주문을 잠근 트랜잭션에서 */
+    private void orderClosed(Made m, java.time.LocalDate base) {
+        long orderId = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo());
+        admin(() -> new org.springframework.transaction.support.TransactionTemplate(tm).execute(t -> {
+            jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", orderId);
+            retention.apply(orderId, null, base, base.plusYears(5));
+            return true;
+        }));
+    }
+
+    @Test
+    @DisplayName("두 주문을 묶은 접수의 개인정보 보유 날짜: 한 주문만 끝나면 비어 있고, 둘 다 끝나면 늦은 날. 동시에 끝나도 같다")
+    void retentionOfMergedPickup() throws Exception {
+        for (boolean together : new boolean[]{false, true}) {
+            Made a = made(1), b = made(1);
+            Booking k = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("MEDIUM", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1))))));
+            java.time.LocalDate early = java.time.LocalDate.of(2026, 12, 12), late = java.time.LocalDate.of(2026, 12, 15);
+            if (together) {
+                ExecutorService pool = Executors.newFixedThreadPool(2);
+                try {
+                    Future<?> x = pool.submit(() -> orderClosed(a, late)), y = pool.submit(() -> orderClosed(b, early));
+                    x.get();
+                    y.get();
+                } finally {
+                    pool.shutdownNow();
+                }
+            } else {
+                orderClosed(a, late);
+                assertThat(pickup(k.pickupId())).containsEntry("PII_RETENTION_END_DT", null);
+                orderClosed(b, early);
+            }
+            assertThat(pickup(k.pickupId())).containsEntry("PII_RETENTION_BASE_DT", java.sql.Date.valueOf(late)).containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(late.plusYears(5)));
+            assertThat(request(b)).containsEntry("PII_RETENTION_END_DT", java.sql.Date.valueOf(early.plusYears(5)));
+        }
+    }
 }
