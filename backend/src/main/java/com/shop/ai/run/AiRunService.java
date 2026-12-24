@@ -91,6 +91,11 @@ public class AiRunService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final ReentrantLock line = new ReentrantLock(true);
+    /**
+     * 업체 지출 한도에 걸린 실행이 없음을 마지막으로 확인한 접수 시각. 서버를 켠 뒤 첫 접수만 전체를 보고, 다음부터는 그 하루 전부터 접수된 것만 본다
+     * (실행은 하루를 넘겨 돌지 않는다). 찾으면 이 값을 옮기지 않으므로 풀 때까지 계속 막는다. line을 쥔 채로만 읽고 쓴다
+     */
+    private LocalDateTime spendCheckedAt;
 
     public AiRunService(AiEngine engine, ProductQueryService products, AiVersionService versions, AiMapper mapper, AiProperties props, AdminAuthorization authz, NamedLock names, MemberLockSupport memberLocks, MemberGuard members, PolicyValues policies,
                         FieldCipher cipher, Hasher hasher, PlatformTransactionManager tx, Clock clock) {
@@ -177,10 +182,11 @@ public class AiRunService {
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS), today = now.toLocalDate().atStartOfDay();
         Long versionId = versions.usable(def);
         if (versionId == null) throw unavailable();
-        if (mapper.countSpendLimitAfter(props.spendLimitClearedAt()) > 0) {
+        if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");
             throw unavailable();
         }
+        spendCheckedAt = now;
         if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
         if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
             throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");

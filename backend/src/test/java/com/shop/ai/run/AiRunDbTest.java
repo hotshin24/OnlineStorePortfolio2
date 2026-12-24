@@ -315,14 +315,19 @@ class AiRunDbTest {
     @Test
     @DisplayName("업체 지출 한도: 다시 부르지 않고, 새 접수를 모두 막는다. 막힘은 실행 행에서 읽으므로 서버를 다시 켜도 남는다")
     void spendLimit() {
+        model.thenText(OPS, "{\"text\":\"네\"}");
+        done(root, no(ask(root, "key-spend-0", "막히기 전")));   // 막힌 적이 없음을 확인한 접수. 다음부터는 최근 접수만 본다
+        jdbc.update("DELETE FROM SYS_AI_MODEL_CALL");
+        jdbc.update("DELETE FROM SYS_AI_RUN");
         model.thenError(OPS, Kind.SPEND_LIMIT);
         AiRunService.Accepted a = ask(root, "key-spend-1", "질문");
         assertThat(((Map<?, ?>) done(root, no(a)).get("failure")).get("code")).isEqualTo("SPEND_LIMIT");
         assertThat(count("SYS_AI_MODEL_CALL")).isEqualTo(1);
         assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN")).isZero();
-        assertThat(refused(login(3), "key-spend-2")).isEqualTo(ErrorCode.AI_UNAVAILABLE);
-        assertThat(mapper.countSpendLimitAfter(NOW.minusMinutes(1))).isEqualTo(1);
-        assertThat(mapper.countSpendLimitAfter(NOW)).as("푼 시각 뒤의 것만 막는다").isZero();
+        AiSubject other = login(3);
+        for (int i = 2; i < 5; i++) assertThat(refused(other, "key-spend-" + i)).as("풀 때까지 계속").isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        assertThat(mapper.countSpendLimitAfter(NOW.minusMinutes(1), NOW.minusDays(1))).isEqualTo(1);
+        assertThat(mapper.countSpendLimitAfter(NOW, null)).as("푼 시각 뒤의 것만 막는다").isZero();
     }
 
     @Test
@@ -776,6 +781,98 @@ class AiRunDbTest {
         assertThat(jdbc.queryForObject("SELECT AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", String.class, f[0])).isEqualTo("FAILED");
         assertThat(jdbc.queryForObject("SELECT EXPIRES_AT FROM SYS_AI_RUN WHERE AI_RUN_ID=?", LocalDateTime.class, f[1])).as("열린 자식은 늘어남").isEqualTo(NOW.plusMinutes(9));
         as(root, () -> mapper.endChild(ended(f[1])));
+    }
+
+    @Test
+    @DisplayName("서버 중단: 부모와 남은 자식을 한 번에 닫고, 그 뒤 자식에 늦게 온 답은 비용을 바꾸지 못한다. 자식이 끝맺는 중이면 기다렸다 닫는다")
+    void stoppedFamily() throws Exception {
+        long[] f = family("key-family");
+        AiRunLoop.Recorder rec = as(root, () -> {
+            AiRunLoop.Recorder r = engine.store().recorder(f[1], engine.definitions().get(OPS));
+            r.modelStarted(new AiRunLoop.ModelStart(1, 1, 1, null, new com.shop.ai.engine.AiRunAllowance.Charge(FakeAiModelClient.USAGE, new BigDecimal("0.002"), false)));
+            return r;
+        });
+        jdbc.update("UPDATE SYS_AI_RUN SET EXPIRES_AT=? WHERE AI_RUN_ID=?", NOW.minusSeconds(1), f[0]);   // 자식의 만료는 아직 남았다
+        var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<?>[] closing = {null};
+            as(root, () -> {
+                txt.executeWithoutResult(s -> {
+                    mapper.endChild(ended(f[2]));
+                    closing[0] = pool.submit(() -> engine.closeExpired());
+                    try { Thread.sleep(400); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                    assertThat(closing[0].isDone()).isFalse();
+                    assertThat(jdbc.queryForObject("SELECT AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", String.class, f[0])).as("자식보다 부모를 먼저 닫지 않는다").isEqualTo("RUNNING");
+                });
+                return null;
+            });
+            assertThat(closing[0].get(5, TimeUnit.SECONDS)).as("부모와 자식 1").isEqualTo(2);
+        }
+        as(root, () -> { rec.modelEnded(new AiRunLoop.ModelEnd(1, new com.shop.ai.engine.AiRunAllowance.Charge(FakeAiModelClient.USAGE, new BigDecimal("0.0001"), true), com.shop.ai.model.AiModelClient.Stop.END, null, null, "f", "f", java.time.Duration.ZERO)); return null; });
+        assertThat(count("SYS_AI_RUN WHERE ENDED_AT IS NULL")).isZero();
+        assertThat(jdbc.queryForObject("SELECT FAILURE_REASON_CD FROM SYS_AI_RUN WHERE AI_RUN_ID=?", String.class, f[1])).isEqualTo("SERVER_STOPPED");
+        assertThat(money("SELECT ACTUAL_COST_AMT FROM SYS_AI_RUN WHERE AI_RUN_ID=" + f[0])).isEqualByComparingTo(money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL")).isGreaterThan(new BigDecimal("0.002"));
+    }
+
+    @Test
+    @DisplayName("매일 검증: 실제로 돈 기록(성공, 취소, 서버 중단된 점검)에서는 위반이 없고, 규칙마다 어긋난 행을 만들면 찾는다")
+    void dailyChecks(@Autowired com.shop.system.service.SystemDailyCheckService checks) throws Exception {
+        long[] f = family("key-dc-0");
+        engine.store().finishParent(f[0], List.of(f[1], f[2]), root, AiRunLoop.End.CANCELED, null, null);
+        latches.forEach(CountDownLatch::countDown);
+        waitUntil(() -> engine.load().runs() == 0);
+        model.clear();
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
+        done(root, no(ask(root, "key-dc-1", "출고가 밀렸나요?")));
+        CountDownLatch go = new CountDownLatch(1);
+        latches.add(go);
+        withClaims(() -> {
+            for (int i = 0; i < 3; i++) model.then(REVIEW, q -> { go.await(); return null; });
+            review(root, "key-dc-2", COAT);
+            waitUntil(() -> count("SYS_AI_MODEL_CALL WHERE MODEL_CALL_STATUS_CD='REQUESTED'") >= 1);
+            jdbc.update("UPDATE SYS_AI_RUN SET EXPIRES_AT = ? WHERE ENDED_AT IS NULL", NOW.minusMinutes(1));
+            try { engine.closeExpired(); } catch (Exception e) { throw new IllegalStateException(e); }
+            go.countDown();
+        });
+        waitUntil(() -> engine.load().runs() == 0);
+        assertThat(count("SYS_AI_RUN WHERE AI_RUN_STATUS_CD='FAILED' AND ANSWER_ENC IS NOT NULL")).as("서버가 멈춘 점검의 자식에 남은 목록").isPositive();
+        for (String r : AiDailyChecks.RULES) assertThat(checks.sample(r, 20)).as(r).isEmpty();
+
+        long run = jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE REQUEST_KEY_VAL='key-dc-1'", Long.class);
+        String of = " WHERE AI_RUN_ID=" + run, tool = " WHERE AI_RUN_ID=" + run + " AND TOOL_CALL_STATUS_CD='SUCCEEDED'";
+        String member = "UPDATE SYS_AI_RUN SET AI_USER_TYPE_CD='MEMBER', AI_BUDGET_TYPE_CD='CUSTOMER', ADMIN_USER_ID=NULL, MEMBER_ID=(SELECT MIN(MEMBER_ID) FROM MBR_MEMBER WHERE MEMBER_STATUS_CD='WITHDRAWN')" + of;
+        Map<String, String> broken = new java.util.LinkedHashMap<>();
+        broken.put("AI_CONTENT_OVERDUE", "UPDATE SYS_AI_RUN SET PII_RETENTION_BASE_DT='2026-11-01', PII_RETENTION_END_DT='2026-12-04'" + of);
+        broken.put("AI_CONTENT_RETENTION", "UPDATE SYS_AI_RUN SET PII_RETENTION_END_DT=PII_RETENTION_END_DT + INTERVAL 1 DAY" + of);
+        broken.put("AI_WITHDRAWN_MEMBER", member);
+        broken.put("AI_CONVERSATION_OWNER", "UPDATE SYS_AI_RUN SET ADMIN_USER_ID=7" + of);
+        broken.put("AI_CONVERSATION_AGENT", "UPDATE SYS_AI_CONVERSATION SET AI_AGENT_CD='SALES_ANALYST' WHERE AI_CONVERSATION_ID=(SELECT AI_CONVERSATION_ID FROM SYS_AI_RUN" + of + ")");
+        broken.put("AI_CHILD_OWNER", "UPDATE SYS_AI_RUN SET ADMIN_USER_ID=7 WHERE AI_RUN_ID=" + f[1]);
+        broken.put("AI_MEMBER_AGENT", member);
+        broken.put("AI_MEMBER_TOOL", member);
+        broken.put("AI_TOOL_LEVEL", "UPDATE SYS_AI_TOOL_CALL SET AI_EXECUTION_LEVEL_CD='APPROVED_EXECUTION'" + tool);
+        broken.put("AI_CALL_AFTER_END", "UPDATE SYS_AI_MODEL_CALL SET REQUESTED_AT=REQUESTED_AT + INTERVAL 1 DAY" + of);
+        broken.put("AI_CALL_LEFT_OPEN", "UPDATE SYS_AI_TOOL_CALL SET TOOL_CALL_STATUS_CD='RUNNING', ENDED_AT=NULL" + tool);
+        broken.put("AI_COST_SUM", "UPDATE SYS_AI_RUN SET ACTUAL_COST_AMT=0.5" + of);
+        broken.put("AI_DAILY_COST", "UPDATE SYS_AI_RUN SET ACTUAL_COST_AMT=11" + of);
+        broken.put("AI_ACTIVE_TWICE", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='ACCEPTED', ENDED_AT=NULL, ANSWER_ENC=NULL, FAILURE_REASON_CD=NULL WHERE CHILD_SN=0");
+        broken.put("AI_TOOL_CONTACT", "UPDATE SYS_AI_TOOL_CALL SET PARAMETER_JSON=JSON_OBJECT('q','010-1234-5678')" + tool);
+        broken.put("AI_VERSION_NOT_STARTED", "UPDATE SYS_AI_AGENT_VERSION SET USE_STARTED_AT='2026-12-07' WHERE AI_AGENT_VERSION_ID=(SELECT AI_AGENT_VERSION_ID FROM SYS_AI_RUN" + of + ")");
+        broken.put("AI_RUN_OVERDUE", "UPDATE SYS_AI_RUN SET ACCEPTED_AT='2025-10-01'" + of);
+        broken.put("AI_ANSWER_ON_FAILURE", "UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT'" + of);
+        assertThat(broken.keySet()).containsExactlyElementsOf(AiDailyChecks.RULES);
+        var txt = new org.springframework.transaction.support.TransactionTemplate(tm);
+        List<String> missed = new ArrayList<>();
+        broken.forEach((rule, sql) -> txt.executeWithoutResult(s -> {
+            s.setRollbackOnly();
+            try {
+                if (jdbc.update(sql) == 0) missed.add(rule + ": 고친 행 없음");
+                else if (checks.count(rule) == 0) missed.add(rule + ": 못 찾음");
+            } catch (org.springframework.dao.DataAccessException e) {
+                missed.add(rule + ": " + e.getMostSpecificCause().getMessage());
+            }
+        }));
+        assertThat(missed).isEmpty();
     }
 
     private static AiRows.Run ended(long id) {

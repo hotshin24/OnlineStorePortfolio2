@@ -23,7 +23,9 @@ public class AiMemberSupport {
             Run r = new Run();
             r.aiRunId = id;
             r.endedAt = now;
-            if (mapper.revokeRun(r) == 1) AiRunStore.closeOpenCalls(mapper, id, now);
+            if (mapper.lockOpen(id, null) == null) continue;
+            AiRunStore.closeOpenCalls(mapper, id, now);   // 늦은 답이 비용을 바꾸지 못하게 먼저 닫고 비용을 더한다
+            mapper.revokeRun(r);
         }
         Run r = new Run();
         r.memberId = memberId;
