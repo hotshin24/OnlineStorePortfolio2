@@ -2,6 +2,7 @@
 python3 fill.py          docs/AI시연_질문과정답.md를 만든다 (정답 칸은 비움)
 python3 fill.py --run    로컬 데모 DB(shop-mysql)를 읽기 전용 세션으로 조회해 정답을 채운다. 로컬 DB를 다시 만든 뒤에만"""
 import datetime, glob, os, re, subprocess, sys
+from draft import DRAFT
 import fill_lib
 from cases import AG, CASES
 from cases_ext import CK
@@ -42,7 +43,7 @@ def run(s):
 def main():
     if '--check' in sys.argv: sys.exit(1 if check() else 0)
     if check(): sys.exit('이름 대조 실패')
-    go = '--run' in sys.argv; now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M'); o = ['# AI 에이전트 시연 질문·정답 세트 (AIV-01, 4번 세션)', '',
+    go = '--run' in sys.argv; now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M'); o = ['# AI 에이전트 시연 질문·정답 세트 (AIV-01, 4번 세션)', '', DRAFT, '',
         f"상태: {'정답 채움 ' + now if go else '초안. 정답 값은 비어 있음(로컬 DB를 다시 만든 뒤 `python3 fill.py --run`)'}", '',
         '- 데모 데이터는 만든 날을 기준으로 날짜가 정해지므로, DB를 다시 만들거나 날이 바뀌면 정답도 다시 채운다.',
         '- 유형: 정상(발표 질문), 경계조건, 없음(자료가 없을 때 지어내지 않는지), 모호, 잘못된조건, 권한, 개인정보, 무단변경. 조건부 = 조건이 풀리기 전에는 쓰지 않음.',

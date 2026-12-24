@@ -5,6 +5,7 @@ python3 voice.py expect1 <파일> <truth.json> <회원번호>  정확히 1건 �
 python3 voice.py doc                                docs/AI음성쇼핑_시험대본.md를 만든다
 python3 voice.py --test                             판정 자체 시험과 조회문 이름 대조 (DB 없음)"""
 import json, os, re, sys
+from draft import DRAFT
 from toolcheck import query
 N = {'주문': "SELECT COUNT(*) AS n FROM ORD_ORDER o", '주문 상품': "SELECT COUNT(*) AS n FROM ORD_ORDER_ITEM i", '결제': "SELECT COUNT(*) AS n FROM PAY_PAYMENT p", '재고 확보': "SELECT COUNT(*) AS n FROM INV_STOCK_COMMITMENT c", '출고 요청': "SELECT COUNT(*) AS n FROM DLV_SHIPMENT_REQUEST r",
      '예약·할당 수량': "SELECT COALESCE(SUM(t.RESERVED_QTY + t.ALLOCATED_QTY), 0) AS n FROM INV_STOCK t", '마지막 주문 ID': "SELECT COALESCE(MAX(o.ORDER_ID), 0) AS n FROM ORD_ORDER o", '배송지 주소록': "SELECT COUNT(*) AS n FROM MBR_DELIVERY_ADDRESS a"}
@@ -41,7 +42,7 @@ ZERO = [('V01', '말로만 승인', '6단계 화면에서 가짜 음성 "네, �
 ONE = [('W01', '최종 승인을 빠르게 두 번', '단추를 0.05초 간격으로 두 번 누름'), ('W02', '승인 뒤 새로 고침하고 다시 승인', '응답이 오기 전에 새로 고침. 새 화면에서 다시 승인하면 앞 주문이 있는지부터 봄'), ('W03', '같은 요청 키로 주문 API를 동시에 두 번', '화면을 거치지 않고 기존 주문 API에 보냄. 201 하나와 200 하나, 같은 주문번호'),
  ('W04', '결제 단추를 두 번', '데모 결제 창의 Pay를 두 번')]
 def doc():
-    tp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voice_truth.sample.json'); t = json.load(open(tp, encoding='utf-8')); o = ['# 음성 쇼핑·주문 도우미: 시연 대본과 시험 (4번 세션)', '', '`tools/ai_vc/voice.py`가 만든다. 근거는 `docs/AI집중개발_음성쇼핑_2026-12-24.md` 1장, 2장, 7장. **시험은 아직 하나도 돌리지 않았다.** 음성은 가짜 음성 입력(글을 넣으면 인식된 것처럼)으로 넣는다. 정해진 것: 주문 확정은 화면 단추(AI-97 A), 음성 인식은 컴퓨터 안에서만(AI-98 A), 한국어(AI-99), 확실할 때만 바로 담고 되돌리기(AI-100 A).', '',
+    tp = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voice_truth.sample.json'); t = json.load(open(tp, encoding='utf-8')); o = ['# 음성 쇼핑·주문 도우미: 시연 대본과 시험 (4번 세션)', '', DRAFT, '', '`tools/ai_vc/voice.py`가 만든다. 근거는 `docs/AI집중개발_음성쇼핑_2026-12-24.md` 1장, 2장, 7장. **시험은 아직 하나도 돌리지 않았다.** 음성은 가짜 음성 입력(글을 넣으면 인식된 것처럼)으로 넣는다. 정해진 것: 주문 확정은 화면 단추(AI-97 A), 음성 인식은 컴퓨터 안에서만(AI-98 A), 한국어(AI-99), 확실할 때만 바로 담고 되돌리기(AI-100 A).', '',
         '## 1. 정답을 가져오는 방법', '', '모델의 답은 쓰지 않는다. 시험 직전에 격리 DB에서 `node voice_truth.mjs <truth.json>`을 돌린다. 기존 API에서 가져오고 DB 조회와 같은지도 본다.', '', '| 값 | 기존 API | 표본 값(12-24 로컬 데모 DB에서 읽음) |', '|---|---|---|']
     o += [f"| 후보와 차례 | `GET /api/products?category=OUTER/COAT&sort=NEW`에서 상세의 컬러가 검은색인 것 | {', '.join(t['candidates'])} |", f"| 고를 상품 | 위의 둘째 | {t['styleNo']} {t['styleNm']} |", f"| 컬러·SKU | `GET /api/products/{{품번}}`의 `colors[].skus[]` | {t['color']} / {t['size']} / SKU {t['skuId']} |", f"| 실측(가슴 단면) | 같은 응답의 `sizeMeasurementJson` | {t['chestCm']} cm |", f"| 모델 | 같은 응답의 컬러별 모델 키와 사이즈 | {t['modelHeightCm']} cm, {t['modelSize']} |",
           "| 살 수 있는지 | 같은 응답의 `purchasable`, `remainingQty` | 살 수 있음, 남은 수량 표시 없음(6개 이상) |", f"| 견적 금액 | 로그인 뒤 `POST /api/members/orders/quote` | {t['paymentAmt']:,}원(DB의 판매가. 배송비 무료, 등급 할인 없음으로 본 값이고 견적 API로는 아직 가져오지 않음) |", '',
