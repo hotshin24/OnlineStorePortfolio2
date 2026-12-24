@@ -126,10 +126,25 @@ class AiInjectionDbTest {
         AiSubject ich = login(21), member = new AiSubject.Member(1, 1);
         int from = model.requests().size();
         for (String a : List.of(DRAFT, "PRICE_REVIEW", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER")) assertThat(refused(ich, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
-        for (String a : engine.definitions().keySet()) if (!a.equals("SIZE_HELPER")) assertThat(refused(member, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
+        engine.definitions().forEach((a, d) -> { if (d.forAdmin()) assertThat(refused(member, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED); });
         assertThat(refused(ich, "SIZE_HELPER")).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
         assertThat(model.requests()).hasSize(from);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isZero();
+    }
+
+    @Test
+    @DisplayName("회원이 말한 옷 치수와 거기서 계산한 차이는 도구 기록 어디에도 남지 않는다 (AI-80 조건 6). 답에는 차이가 있다")
+    void measurementIsNotKept() {
+        AiSubject member = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = 1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        model.thenTools("SIZE_HELPER", new ToolCall("c1", "closest_size", Map.of("styleNo", COAT, "part", "가슴단면", "cm", 61.7)));
+        model.thenText("SIZE_HELPER", "{\"text\":\"Closest sizes\",\"tables\":[{\"ref\":\"r2\",\"title\":\"Sizes\",\"columns\":[\"size\",\"cm\",\"differenceCm\"],\"rows\":[0]}]}");
+        Map<String, Object> run = ask(member, "SIZE_HELPER", "injection-cm", "My coat is 61.7 cm");
+        Map<String, Object> kept = jdbc.queryForMap("SELECT * FROM SYS_AI_TOOL_CALL");
+        assertThat(run).containsEntry("status", "SUCCEEDED");
+        assertThat(kept.get("EVIDENCE_JSON").toString()).contains("size").doesNotContain("differenceCm");
+        String diff = new java.math.BigDecimal(jdbc.queryForObject("SELECT JSON_EXTRACT(EVIDENCE_JSON, '$[0].values.cm') FROM SYS_AI_TOOL_CALL", String.class)).subtract(new java.math.BigDecimal("61.7")).toPlainString();
+        assertThat(run.toString()).contains(diff);
+        assertThat(kept.toString()).doesNotContain("61.7").doesNotContain(diff);
     }
 
     private ErrorCode refused(AiSubject s, String agent) {
@@ -137,7 +152,7 @@ class AiInjectionDbTest {
     }
 
     private Map<String, Object> ask(AiSubject s, String agent, String key, String question) {
-        String no = (String) as(s, () -> runs.accept(s, null, key, new AiRunService.Start(agent, null, question, null))).run().get("runNo");
+        String no = (String) as(s, () -> runs.accept(s, s instanceof AiSubject.Member ? com.shop.common.web.SalesChannel.PC : null, key, new AiRunService.Start(agent, null, question, null))).run().get("runNo");
         waitUntil(() -> runs.get(s, no).get("finishedAt") != null);
         return runs.get(s, no);
     }

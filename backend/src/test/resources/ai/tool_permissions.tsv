@@ -23,6 +23,13 @@ TOOL	PRICE_REVIEW	style_prices	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	30	styl
 AGENT	PRODUCT_DRAFT	관리자	PRD_STYLE:WRITE	모델 8, 도구 12, 자식 0	입력 32000, 출력 8000, 요청 출력 3000	$0.008000	호출 60초, 전체 120초	초안 [designerNote, metaDescription, metaTitle, stylingTip, summaryDesc]
 TOOL	PRODUCT_DRAFT	styles	PRD_STYLE:READ	BRAND	읽기 전용	20	stage [PLANNING, PRE_LAUNCH_CANCELED, PRODUCTION, SALES_REGISTRATION]; status [APPROVED, DRAFT, MODIFICATION_REQUESTED, REJECTED, REVIEW_REQUESTED]; keyword 글 1~20자; limit 1~20	saleStatus,stage,status,styleNm,styleNo
 TOOL	PRODUCT_DRAFT	style_info	PRD_STYLE:READ	BRAND	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	care,category,colors,designerNote,fit,gender,measurements,metaDescription,metaTitle,missing,missingCnt,notice,rowVer,sizes,status,styleNm,styleNo,stylingTip,summaryDesc
+AGENT	AD_LABEL_REVIEW	관리자	PRD_STYLE:READ	모델 8, 도구 12, 자식 3	입력 120000, 출력 8000, 요청 출력 1600	$0.019000	호출 60초, 전체 120초	초안 []
+TOOL	AD_LABEL_REVIEW	scan_copy	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	field,group,sentence,word
+TOOL	AD_LABEL_REVIEW	check_notice	PRD_STYLE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	item
+TOOL	AD_LABEL_REVIEW	check_price_display	PRD_PRICE_CHANGE:READ	BRAND	읽기 전용	8	styleNo* [A-Z][A-Z0-9]{7,11}	basePrice,color,lowestIn20Days,ok,shownPrice
+AGENT	PRODUCT_FINDER	회원	로그인	모델 8, 도구 12, 자식 0	입력 32000, 출력 2400, 요청 출력 2400	$0.005200	호출 60초, 전체 120초	초안 []
+TOOL	PRODUCT_FINDER	find_products	없음	NONE	읽기 전용	6	category [A-Z_]{2,30}(?:/[A-Z_]{2,30}){0,2}; gender [FEMALE, MALE]; minPrice 0~100000000; maxPrice 0~100000000; priceBelow 1~100000000; colorFamily [BEIGE, BLACK, BLUE, BROWN, GRAY, GREEN, KHAKI, MULTI, NAVY, ORANGE, PINK, PURPLE, RED, WHITE, YELLOW]; size [A-Z0-9]{1,10}; inStockOnly [Y]; sort [NEW, PRICE_ASC]; limit 1~6	colors,discountRt,price,relaxed,sizesInStock,styleNm,styleNo
+TOOL	PRODUCT_FINDER	product_info	없음	NONE	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	category,colors,deliveryFee,fit,materials,measurements,modelInfo,styleNm,styleNo
 AGENT	SIZE_HELPER	회원	로그인	모델 8, 도구 12, 자식 0	입력 20000, 출력 2000, 요청 출력 2000	$0.003500	호출 60초, 전체 120초	초안 []
 TOOL	SIZE_HELPER	product_info	없음	NONE	읽기 전용	1	styleNo* [A-Z][A-Z0-9]{7,11}	category,colors,deliveryFee,fit,materials,measurements,modelInfo,styleNm,styleNo
 TOOL	SIZE_HELPER	closest_size	없음	NONE	읽기 전용	3	styleNo* [A-Z][A-Z0-9]{7,11}; part* 글 2~30자; cm* 1~300 소수 1자리	cm,differenceCm,inStock,part,partNm,piece,size

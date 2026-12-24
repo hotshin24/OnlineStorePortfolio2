@@ -249,7 +249,7 @@ class AiToolDbTest {
         assertThat(seen.getFirst().decimal("cm")).isEqualByComparingTo("52.5");
         assertThat(seen.getFirst().text("words")).isEqualTo("비밀글");
         assertThat(o.freeTextChars()).isEqualTo(3);
-        assertThat(o.toString()).doesNotContain("비밀글");
+        assertThat(o.toString()).as("글과 옷 치수는 기록할 인자와 조건에 없다").doesNotContain("비밀글").doesNotContain("52.5");
         for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("from", "2026-02-30"), Map.of("from", "26-12-01"), Map.of("from", "2026-12-01", "cm", 52.55), Map.of("from", "2026-12-01", "cm", 301),
                 Map.of("from", "2026-12-01", "words", "가"), Map.of("from", "2026-12-01", "words", "가나\n다"), Map.of("from", 20261201)))
             assertThat(call(root, t, "a", bad).denial()).as(bad.toString()).isEqualTo(Denial.ARGUMENT);

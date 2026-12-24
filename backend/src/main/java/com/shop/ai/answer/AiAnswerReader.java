@@ -107,6 +107,9 @@ public class AiAnswerReader {
         return new AiAnswer(text, tables, links.stream().distinct().toList(), points, drafts, products, sources, missing);
     }
 
+    /** 회원이 말한 치수를 되짚을 수 있는 칸. 답을 검사할 때만 쓰고 근거로 저장하지 않는다 (AI-80 조건 6) */
+    private static final java.util.Set<String> NOT_KEPT = java.util.Set.of("differenceCm");
+
     /** 답의 표가 고른 줄만: 자료 번호 → 줄 번호와 값. 근거로 저장한다 (AI-2 C). 답 하나에 50줄까지 */
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
         Map<String, List<Map<String, Object>>> out = new java.util.LinkedHashMap<>();
@@ -118,7 +121,7 @@ public class AiAnswerReader {
                 int i = r.asInt(-1);
                 if (i < 0 || i >= o.rows().size() || left-- <= 0) continue;
                 Map<String, Object> values = new java.util.LinkedHashMap<>();
-                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
+                for (JsonNode c : t.path("columns")) if (o.rows().get(i).containsKey(c.asString()) && !NOT_KEPT.contains(c.asString())) values.put(c.asString(), o.rows().get(i).get(c.asString()));
                 out.computeIfAbsent(t.path("ref").asString(), k -> new ArrayList<>()).add(Map.of("row", i, "values", values));
             }
         }

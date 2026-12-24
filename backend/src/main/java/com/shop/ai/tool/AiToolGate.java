@@ -97,6 +97,7 @@ public class AiToolGate {
                 List<Map<String, Object>> rows = (cut ? r.rows().subList(0, tool.maxRows()) : r.rows()).stream().map(x -> pick(x, tool.fields())).toList();
                 Map<String, Object> kept = new LinkedHashMap<>(args);
                 Integer chars = null;
+                kept.keySet().removeAll(tool.params().stream().filter(p -> p.type() == AiTool.Type.DECIMAL).map(AiTool.Param::name).toList());   // 소수 인자는 회원이 말한 옷 치수뿐이다: 기록하지 않는다 (AI-80 조건 6)
                 for (AiTool.Param p : tool.params()) if (p.type() == AiTool.Type.TEXT && kept.remove(p.name()) instanceof String s) chars = (chars == null ? 0 : chars) + s.length();
                 Map<String, Object> conditions = new LinkedHashMap<>(r.conditions().isEmpty() ? kept : r.conditions());
                 if (tool.scope() != AiTool.Scope.NONE) conditions.put("scope", w != null && w.all() || b != null && b.all() ? "전체" : w != null ? "담당 창고" : "담당 브랜드");
