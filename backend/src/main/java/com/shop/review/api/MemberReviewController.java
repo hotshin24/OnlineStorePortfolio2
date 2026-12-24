@@ -107,14 +107,14 @@ public class MemberReviewController {
     /** 도움돼요를 누르거나(PUT) 뗀다(DELETE). 수는 1분 안에 바뀐다 */
     @PutMapping("/api/members/reviews/{reviewId}/helpful")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void helpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) String channel, @PathVariable long reviewId) {
-        helpful.react(id(jwt), reviewId, true, SalesChannel.of(channel));
+    public void helpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable long reviewId) {
+        helpful.react(id(jwt), reviewId, true, channel);
     }
 
     @DeleteMapping("/api/members/reviews/{reviewId}/helpful")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void notHelpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) String channel, @PathVariable long reviewId) {
-        helpful.react(id(jwt), reviewId, false, SalesChannel.of(channel));
+    public void notHelpful(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable long reviewId) {
+        helpful.react(id(jwt), reviewId, false, channel);
     }
 
     @PostMapping("/api/members/reviews/{reviewId}/reports")
