@@ -38,7 +38,10 @@ public class BatchTools {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     static final String NO_MEANING = "설명이 준비되지 않았습니다";
-    private static final Set<String> RUN_STATUS = Set.of("RUNNING", "SUCCEEDED", "PARTIALLY_FAILED", "FAILED", "ABORTED", "SKIPPED");
+    /** 끝까지 돌지 못한 상태를 한 번에 묻는 값. 하나씩 물으면 중단이나 일부 실패를 빠뜨리고 "실패 없음"이라고 하게 된다 */
+    private static final String PROBLEM = "PROBLEM";
+    static final Set<String> PROBLEM_STATUS = Set.of("PARTIALLY_FAILED", "FAILED", "ABORTED");
+    private static final Set<String> RUN_STATUS = Set.of("RUNNING", "SUCCEEDED", "PARTIALLY_FAILED", "FAILED", "ABORTED", "SKIPPED", PROBLEM);
     private static final Set<String> EXCEPTION_STATUS = Set.of("CHECKING", "ADJUSTED", "NO_ADJUSTMENT", "RESOLVED");
     static final Map<String, Set<String>> RULES = rules();
     /** 규칙을 검사하는 작업. "재고 예외"는 작업이 아니라 예외 유형의 설명이다 */
@@ -166,12 +169,12 @@ public class BatchTools {
         });
     }
 
-    private static final String HISTORY_NOTE = "status의 성공은 작업이 끝까지 돌았다는 뜻이고 검사를 통과했다는 뜻이 아니다. violatedCnt는 위반이 나온 규칙과 차이가 있는 재고 대사의 수, unverifiedCnt는 확인하지 못한 수다. 둘이 비어 있으면 검사하는 작업이 아니거나 건너뛴 실행이다.";
+    private static final String HISTORY_NOTE = "status의 성공은 작업이 끝까지 돌았다는 뜻이고 검사를 통과했다는 뜻이 아니다. violatedCnt는 위반이 나온 규칙, 차이가 있는 재고 대사, 새 감시 신호의 수, unverifiedCnt는 확인하지 못한 수다. 둘이 비어 있으면 검사하는 작업이 아니거나, 건너뛰었거나, 아직 도는 중이다.";
 
-    /** 이력의 한 줄. 검사하는 작업이면 위반과 확인하지 못한 수를 붙인다. 건너뛴 실행은 검사하지 않았으므로 비운다 */
+    /** 이력의 한 줄. 검사하는 작업이면 위반과 확인하지 못한 수를 붙인다. 건너뛴 실행은 검사하지 않았고 도는 실행은 아직 끝나지 않았으므로 비운다 */
     private Map<String, Object> history(RunView r, String jobNm) {
         Map<String, Object> m = view(r, jobNm);
-        if (!CHECK_JOBS.contains(r.jobCd) || "SKIPPED".equals(r.batchRunStatusCd)) return m;
+        if (!CHECK_JOBS.contains(r.jobCd) || "SKIPPED".equals(r.batchRunStatusCd) || "RUNNING".equals(r.batchRunStatusCd)) return m;
         Checked k = checked(r);
         m.put("violatedCnt", k.found().size());
         m.put("unverifiedCnt", k.notVerified() + k.reconFailed() + k.reconNotRun());
@@ -179,16 +182,17 @@ public class BatchTools {
     }
 
     private AiTool runs() {
-        return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일. status의 성공은 끝까지 돌았다는 뜻이고 검사 통과가 아니다. 매일 검증과 재고 대사의 결과는 violatedCnt와 unverifiedCnt로 본다", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀", false, RUN_STATUS),
+        return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일. status의 성공은 끝까지 돌았다는 뜻이고 검사 통과가 아니다. 매일 검증과 재고 대사의 결과는 violatedCnt와 unverifiedCnt로 본다", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀, PROBLEM 일부 실패·실패·중단을 한꺼번에", false, RUN_STATUS),
                 ToolKit.yes("checksOnly", "매일 검증과 재고 대사의 실행만 보려면 Y. 분마다 도는 작업에 밀리지 않는다"),
                 Param.number("days", "오늘까지 며칠", false, 1, 31), limit()),
                 "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "violatedCnt", "unverifiedCnt"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
-            var p = batches.runsWithResult(c.code("jobCd"), c.code("status"), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));
+            String status = c.code("status");
+            var p = batches.runsWithResult(c.code("jobCd"), status == null ? null : status.equals(PROBLEM) ? PROBLEM_STATUS : Set.of(status), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));
             Map<String, String> names = jobNames();
             return new Rows(p.items().stream().map(r -> history(r, names.get(r.jobCd))).toList(), p.totalCnt(), Map.of(),
                     row("from", today.minusDays(c.number("days", 7) - 1), "to", today, "jobCd", c.code("jobCd") == null ? "전체" : c.code("jobCd"),
-                            "status", c.code("status") == null ? "전체" : ToolKit.name(codes, "BATCH_RUN_STATUS", c.code("status")),
+                            "status", status == null ? "전체" : status.equals(PROBLEM) ? "일부 실패, 실패, 중단" : ToolKit.name(codes, "BATCH_RUN_STATUS", status),
                             "checksOnly", c.code("checksOnly") == null ? "전체" : "매일 검증과 재고 대사만", "note", HISTORY_NOTE));
         });
     }

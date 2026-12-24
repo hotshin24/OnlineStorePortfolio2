@@ -127,15 +127,15 @@ public class BatchAdminService {
 
     /** 실행 이력. 기간은 시작 일시 기준, 기본 최근 7일·최대 92일, 쪽 번호 1부터 (IM-436 A) */
     public RunPage runs(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size) {
-        return runs(jobCd, status, from, to, page, size, null, null);
+        return runs(jobCd, status, from, to, page, size, null, null, null);
     }
 
-    /** 실행 이력에 resultJobs 작업의 결과 요약을 함께 준다. onlyThose면 그 작업들의 실행만 (구현 IM-1092) */
-    public RunPage runsWithResult(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, boolean onlyThose) {
-        return runs(jobCd, status, from, to, page, size, resultJobs, onlyThose ? resultJobs : null);
+    /** 실행 이력에 resultJobs 작업의 결과 요약을 함께 준다. onlyThose면 그 작업들의 실행만. statuses가 null이면 상태를 거르지 않는다 (구현 IM-1092) */
+    public RunPage runsWithResult(String jobCd, Collection<String> statuses, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, boolean onlyThose) {
+        return runs(jobCd, null, from, to, page, size, resultJobs, onlyThose ? resultJobs : null, statuses);
     }
 
-    private RunPage runs(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, Collection<String> onlyJobs) {
+    private RunPage runs(String jobCd, String status, LocalDate from, LocalDate to, Integer page, Integer size, Collection<String> resultJobs, Collection<String> onlyJobs, Collection<String> statuses) {
         LocalDate today = today();
         LocalDate t = to == null ? today : to;
         LocalDate f = from == null ? t.minusDays(DEFAULT_DAYS - 1) : from;
@@ -146,8 +146,8 @@ public class BatchAdminService {
         if (p < 1 || s < 1 || s > PAGE_MAX)
             throw new BusinessException(ErrorCode.BATCH_QUERY_INVALID, "쪽 번호는 1부터, 쪽 크기는 1~" + PAGE_MAX + "입니다.");
         LocalDateTime fromAt = f.atStartOfDay(), toAt = t.plusDays(1).atStartOfDay();
-        return new RunPage(p, s, mapper.countRuns(jobCd, status, fromAt, toAt, onlyJobs),
-                mapper.findRuns(jobCd, status, fromAt, toAt, (p - 1) * s, s, resultJobs, onlyJobs));
+        return new RunPage(p, s, mapper.countRuns(jobCd, status, fromAt, toAt, onlyJobs, statuses),
+                mapper.findRuns(jobCd, status, fromAt, toAt, (p - 1) * s, s, resultJobs, onlyJobs, statuses));
     }
 
     public RunView run(long runId) {

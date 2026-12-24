@@ -26,13 +26,15 @@ public interface BatchAdminMapper {
     /**
      * @param resultJobs 결과 요약을 함께 읽을 작업. null이면 어느 작업도 읽지 않는다
      * @param onlyJobs   이 작업들의 실행만. null이면 전부
+     * @param statuses   이 상태들의 실행만. null이면 전부
      */
     List<RunView> findRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
                            @Param("to") LocalDateTime to, @Param("offset") int offset, @Param("limit") int limit,
-                           @Param("resultJobs") Collection<String> resultJobs, @Param("onlyJobs") Collection<String> onlyJobs);
+                           @Param("resultJobs") Collection<String> resultJobs, @Param("onlyJobs") Collection<String> onlyJobs,
+                           @Param("statuses") Collection<String> statuses);
 
     long countRuns(@Param("jobCd") String jobCd, @Param("status") String status, @Param("from") LocalDateTime from,
-                   @Param("to") LocalDateTime to, @Param("onlyJobs") Collection<String> onlyJobs);
+                   @Param("to") LocalDateTime to, @Param("onlyJobs") Collection<String> onlyJobs, @Param("statuses") Collection<String> statuses);
 
     RunView findRun(@Param("runId") long runId);
 

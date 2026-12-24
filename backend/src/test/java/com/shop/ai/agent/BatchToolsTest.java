@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,6 +65,8 @@ class BatchToolsTest {
         BatchAdminService batches = mock(BatchAdminService.class);
         when(batches.runsWithResult(any(), any(), any(), any(), any(), any(), any(), anyBoolean())).thenAnswer(i -> {
             assertThat(i.<Collection<String>>getArgument(6)).isEqualTo(BatchTools.CHECK_JOBS);
+            Object s = args.get("status");
+            assertThat(i.<Object>getArgument(1)).isEqualTo(s == null ? null : s.equals("PROBLEM") ? Set.of("PARTIALLY_FAILED", "FAILED", "ABORTED") : Set.of(s));
             assertThat(i.<Boolean>getArgument(7)).isEqualTo(args.containsKey("checksOnly"));
             return new RunPage(1, 20, runs.length, List.of(runs));
         });
@@ -123,16 +126,18 @@ class BatchToolsTest {
     }
 
     @Test
-    @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업과 건너뛴 실행은 비운다 (STB-61, IM-1092)")
+    @DisplayName("실행 이력: 성공한 실행이라도 위반이 나온 검사와 확인하지 못한 검사의 수를 준다. 검사하지 않는 작업, 건너뛴 실행, 도는 실행은 비운다 (STB-61, IM-1092)")
     void historyShowsViolations() {
         int all = InventoryReconService.RULES.size();
         Rows r = history(Map.of(), view("INV_RECON", "SUCCEEDED", "{" + checks(InventoryReconService.RULES) + ", " + RECONS + "}"),
                 view("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"),
                 view("INV_RECON", "FAILED", "{" + checks(InventoryReconService.RULES.subList(0, 2)) + "}"),
-                view("INV_RECON", "SKIPPED", null), view("PRD_PRICE_APPLY", "SUCCEEDED", null));
-        assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + 3), "null/null", "null/null");
+                view("INV_RECON", "SKIPPED", null), view("INV_RECON", "RUNNING", null), view("PRD_PRICE_APPLY", "SUCCEEDED", null));
+        assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + 3), "null/null", "null/null", "null/null");
         assertThat(note(r)).contains("검사를 통과했다는 뜻이 아니다");
         assertThat(history(Map.of("checksOnly", "Y")).conditions()).containsEntry("checksOnly", "매일 검증과 재고 대사만");
+        assertThat(history(Map.of("status", "PROBLEM")).conditions()).containsEntry("status", "일부 실패, 실패, 중단");
+        assertThat(history(Map.of("status", "FAILED")).rows()).isEmpty();
         assertThat(BatchTools.CHECK_JOBS).containsExactlyInAnyOrder("ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "DLV_DAILY_CHECK", "INV_RECON", "MBR_WITHDRAWAL_BATCH", "PRD_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
     }
 
