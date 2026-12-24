@@ -82,10 +82,11 @@ def codes_file(path):
          f'이 문서의 코드 값 {n}개는 모두 <b>설계만 있고 DB에는 아직 없다.</b>' if not k else
          f'이 문서의 코드 값 {n}개 가운데 {k}개가 DB에 들어 있고, 나머지 {n - k}개는 <b>설계만 있다.</b>')
     if k: s += ' DB의 번호는 이 문서의 번호와 같다(<code>db/migration</code>의 공통코드 파일).'
-    a = '<b>검토 방법</b><br>'; assert h.count(a) == 1, path
+    a = '<b>검토 방법</b><br>'
+    if a not in h: return   # AI 문서는 검토 방법 상자가 없고, 머리글에 만든 파일을 이미 적었다
     h = h.replace(a, a + '· ' + s + '<br>')
     if k:
-        h = h.replace('<b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span>', '<b>번호를 매긴 방법</b> (설계 때 정했고, DB에 넣은 값도 이 번호를 쓴다)')
+        h = h.replace('<b>ID 값은 가상 값이다</b> <span class="warn">[가정]</span>', '<b>번호를 매긴 방법</b> (설계 때 정했고, DB에 넣은 값도 이 번호를 쓴다)' + ('. 아래의 시퀀스와 옛 파일 번호는 Oracle로 설계할 때의 가정이고, 지금은 시드 파일이 번호를 직접 넣는다 (CM-9 A)' if 'SEQ_CMM_CODE' in h else ''))
         h = re.sub(r'(<h1>[^<]*?) \(제안\)</h1>', r'\1</h1>', h)
     h = h.replace(' · 그룹과 값은 모두 제안', '')
     open(path, 'w', encoding='utf-8').write(h)
