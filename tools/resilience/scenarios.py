@@ -339,6 +339,11 @@ def db_cut(w):
     return save(w, 'DB_CUT', rounds, v, not (v['unresolved'] or v['duplicatePayments'] or v['brokenRules']) and v['failedDuring'] < 160, '없음', '끊김 5초, 멈춤 5초, 100ms 지연 10초를 한 번씩', raw)
 
 
+def judge_flood(others, ratio, quiet):
+    """AI가 없을 때의 p95끼리 20% 넘게 다르면 1.2배를 가릴 수 없다. 흔들림의 규칙은 MODEL_DOWN과 같다 (재기 전에 정함)"""
+    return False if not others else None if spread(quiet) > SAME * 100 else ratio <= 1.2
+
+
 def ai_flood(w, n=80):
     """F9 AI 요청을 자리(18개)가 빌 때마다 다시 채우며 주문. AI가 없을 때와 번갈아 3회. 하루 횟수 30을 넘지 않게 한 사람이 회마다 최대 8번"""
     buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); orders(buy, ss, 40); rounds = []; raw = []
@@ -354,7 +359,7 @@ def ai_flood(w, n=80):
             r[name] = dict(ok=sum(o.ok for o in os_), n=n, p95=p95([o.ms for o in os_ if o.ok]), aiFinished=done, aiOpenAtEnd=busy, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
         rounds.append(r)
     f = [r['flood'] for r in rounds]; v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in f) * 100, 2), p95Ratio=round(max(r['flood']['p95'] / r['quiet']['p95'] for r in rounds), 3), aiFinished=min(x['aiFinished'] for x in f), aiBusyDuringOrders=min(x['aiOpenAtEnd'] for x in f), brokenRules=max(len(x['bad']) for r in rounds for x in r.values()))
-    return save(w, 'AI_FLOOD', rounds, v, v['orderSuccessPct'] == 100 and v['p95Ratio'] <= 1.2 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0, '가짜 모델', 'AI 18명이 자리를 계속 채움. 비교는 AI 요청이 없을 때', raw)
+    return save(w, 'AI_FLOOD', rounds, v, judge_flood(v['orderSuccessPct'] == 100 and v['brokenRules'] == 0 and v['aiBusyDuringOrders'] > 0, v['p95Ratio'], [r['quiet']['p95'] for r in rounds]), '가짜 모델', 'AI 18명이 자리를 계속 채움. 비교는 AI 요청이 없을 때', raw)
 
 
 def ai_rows(b): return {r[0]: r[1:] for r in sql(f"SELECT AI_RUN_ID, AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), ACTUAL_COST_AMT, COALESCE(ENDED_AT,''), COALESCE(PARENT_AI_RUN_ID,'') FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']}")}
