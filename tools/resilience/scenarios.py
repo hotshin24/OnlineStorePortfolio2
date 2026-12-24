@@ -136,10 +136,10 @@ def model_down(w, n=80):
     for i in range(ROUNDS):
         r = {}
         for name, conf in arms[i % 3:] + arms[:i % 3]:                                         # 순서를 회마다 바꾼다
-            ai_on(w, **conf); b = checks.base(); asked = [x[0] for x in together(AI_USERS, lambda j: ask(ai[j]))]; time.sleep(1); busy = one(OPEN_AI); os_ = orders(buy, ss, n); still = one(OPEN_AI)
+            ai_on(w, **conf); b = checks.base(); said = together(AI_USERS, lambda j: ask(ai[j])); asked = [x[0] for x in said]; time.sleep(1); busy = one(OPEN_AI); os_ = orders(buy, ss, n); still = one(OPEN_AI)
             until(lambda: one(OPEN_AI) == 0, 200, 'AI 실행 닫힘'); ends = dict(sql(f"SELECT CONCAT(AI_RUN_STATUS_CD,' ',COALESCE(FAILURE_REASON_CD,'')), COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} GROUP BY 1"))
             ran = [(x[0], x[1], float(x[2])) for x in sql(f"SELECT AI_RUN_STATUS_CD, COALESCE(FAILURE_REASON_CD,''), TIMESTAMPDIFF(MICROSECOND,STARTED_AT,ENDED_AT)/1000000 FROM SYS_AI_RUN WHERE AI_RUN_ID>{b['a']} AND STARTED_AT IS NOT NULL")]
-            r[name] = dict(ok=sum(o.ok for o in os_), n=n, aiAsExpected=ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran], p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), aiAccepted=asked.count(202), aiOpenAtStart=busy, aiOpenAtEnd=still, aiEnds=ends, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
+            r[name] = dict(ok=sum(o.ok for o in os_), n=n, aiAsExpected=ai_expected(name, ran), aiSeconds=[round(x[2], 1) for x in ran], p95=p95([o.ms for o in os_ if o.ok]), median=statistics.median(o.ms for o in os_), aiAccepted=asked.count(202), aiRefused=sorted({f"{x[0]} {x[1].get('code')}" for x in said if x[0] != 202}), load1=round(os.getloadavg()[0], 1), aiOpenAtStart=busy, aiOpenAtEnd=still, aiEnds=ends, bad=checks.bad(checks.run(b, w + '/pg.db'))); raw += [dict(arm=name, round=i, **o.row()) for o in os_]; print(name, r[name])
         rounds.append(r)
     down = [r[a] for r in rounds for a in ('slow30', 'silent')]; ratio = max(r[a]['p95'] / r['normal']['p95'] for r in rounds for a in ('slow30', 'silent'))
     v = dict(orderSuccessPct=round(min(x['ok'] / x['n'] for x in down) * 100, 2), p95Ratio=round(ratio, 3), unclosedRuns=one(OPEN_AI), doubleCost=max(sum(x['bad'].get(k, 0) for k in x['bad'] if k[:6] in ('AI C10', 'AI C11', 'AI C12')) for x in down),

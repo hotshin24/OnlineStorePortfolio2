@@ -84,6 +84,11 @@ class Proxy(unittest.TestCase):
 
 
 class Model(unittest.TestCase):
+    def test_request_numbers_never_repeat(s):
+        h = fake_model.serve(0); threading.Thread(target=h.serve_forever, daemon=True).start(); p = h.server_address[1]; post(p, '/_config', dict(ttft_ms=1, out=1)); ids = []
+        for _ in range(3): post(p, '/_reset', {}); ids.append(post(p, '/v1/messages', dict(messages=[]))[1]['id'])
+        h.shutdown(); h.server_close(); s.assertEqual(3, len(set(ids)))
+
     def test_answer_shape(s): s.assertEqual({'text', 'tables', 'links', 'checkPoints', 'drafts', 'products', 'sources'}, set(json.loads(fake_model.ANSWER)))
 
 
@@ -148,6 +153,12 @@ class Shop(unittest.TestCase):
         try: o = shop.Order(shop.Client(), 1).run(); s.assertFalse(o.ok); s.assertEqual([['quote', 0]], [x[:2] for x in o.steps])
         finally: shop.API = old
 
+    def test_idle_connection_is_reopened(s):
+        """서버가 쉬는 연결을 끊은 뒤의 첫 요청이 실패로 세어지지 않아야 한다"""
+        h = s.serve(True); h.RequestHandlerClass.timeout = .5; old, shop.API = shop.API, h.server_address[1]
+        try: c = shop.Client('t'); s.assertEqual(200, c.call('POST', '/x', {})[0]); time.sleep(.8); c.used -= 10; s.assertEqual(200, c.call('POST', '/x', {})[0])
+        finally: shop.API = old; h.shutdown(); h.server_close()
+
     def test_orders_all_done(s):
         h = s.serve(True); old, shop.API = shop.API, h.server_address[1]
         try: s.assertEqual(40, len(scenarios.orders([shop.Client('t') for _ in range(8)], [1, 2], 40)))
@@ -205,4 +216,8 @@ class Report(unittest.TestCase):
         s.assertGreaterEqual(h.count('아직 재지 않음'), 13); s.assertNotIn('>통과<', h)
 
 
-if __name__ == '__main__': unittest.main()
+if __name__ == '__main__':      # 묶음끼리 서로 기대지 않아 함께 돌린다. 하나라도 실패하면 1
+    names = [n for n, c in list(globals().items()) if isinstance(c, type) and issubclass(c, unittest.TestCase)]; ps = [(n, subprocess.Popen([sys.executable, '-B', '-W', 'ignore', '-m', 'unittest', 'test_tools.' + n], cwd=HERE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for n in names]; total = bad = 0
+    for n, x in ps:
+        out = x.communicate()[0]; m = re.search(r'Ran (\d+) test', out); total += int(m[1]) if m else 0; ok = x.returncode == 0 and m and int(m[1]) > 0; bad += not ok; print('통과' if ok else '실패', n, m and m[1]); ok or print(out)
+    print(f'{total}개, 실패한 묶음 {bad}개'); sys.exit(bad > 0)
