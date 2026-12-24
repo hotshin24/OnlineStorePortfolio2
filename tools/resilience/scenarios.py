@@ -259,8 +259,8 @@ def watch(cookies, names, stop, seen):
 
 def pool(points, t0, t1):
     """서버가 5초마다 스스로 잰 이력에서 그 사이의 DB 연결. 재지 못한 칸(null)은 빼고, 하나도 없으면 None"""
-    xs = [p for p in points if t0 <= p['at'][:19] <= t1]; f = lambda k: [p[k] for p in xs if p.get(k) is not None]; a, w, c = f('dbActive'), f('dbWaiting'), f('processCpuPct')
-    return dict(samples=len(xs), dbActiveMax=max(a, default=None), dbActiveAvg=round(statistics.mean(a), 2) if a else None, dbWaitingMax=max(w, default=None), cpuAvgPct=round(statistics.mean(c), 1) if c else None)
+    xs = [p for p in points if t0 <= p['at'][:19] <= t1]; f = lambda k: [p[k] for p in xs if p.get(k) is not None]; a, w = f('dbActive'), f('dbWaiting')      # CPU는 여기서 읽지 않는다: 25일 전의 판은 틀린 값이다 (13번이 알림). probe.jsonl의 cpuMs(누적)를 쓴다
+    return dict(samples=len(xs), dbActiveMax=max(a, default=None), dbActiveAvg=round(statistics.mean(a), 2) if a else None, dbWaitingMax=max(w, default=None))
 
 
 def shoppers(buy, ss):
