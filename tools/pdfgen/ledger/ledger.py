@@ -4,7 +4,7 @@ python3 tools/pdfgen/ledger/ledger.py [--disk <공용 폴더>]   → docs/문서
 - 저장소에 없는 PDF(법률, 질문 등)는 --disk로 준 폴더에서 센다. 이름만 적고 내용은 적지 않는다.
 - 규칙(RULES)이 원본, 갈래, 담당, 반영할 것을 정한다. 맞는 규칙이 없는 PDF가 있으면 멈춘다.
 - 업데이트를 마치면 docs/문서관리/PDF_완료기록.tsv에 한 줄을 더한다(경로, 기준 커밋, 확인한 세션, 확인한 것).
-  그 뒤에 원본이나 PDF가 바뀌지 않았으면 "검증 완료"로 나온다.
+  그 뒤에 원본이나 PDF가 바뀌지 않았으면 "담당 확인 완료, 독립 확인 전"으로 나온다.
 """
 import collections, os, re, subprocess, sys, unicodedata
 
@@ -105,6 +105,10 @@ def main():
             if l.strip():
                 c = l.split('\t')
                 done[c[0]] = c
+    times = {}   # HEAD에 든 커밋의 시각 (앞 7자리)
+    for l in git('log', '--format=%H %ct').split('\n'):
+        if l:
+            times[l[:7]] = int(l.split()[1])
     rows, miss = [], []
     for p in sorted(tracked | (local - tracked)):
         q = p[len('docs/pdf/'):]
@@ -124,8 +128,8 @@ def main():
             st = '제외'
         elif kind == '보류':
             st = '보류 (사용자 지시 때만)'
-        elif d and h and git('merge-base', d[1], 'HEAD').strip().startswith(git('rev-parse', d[1]).strip()) and int(git('log', '-1', '--format=%ct', d[1]).strip()) >= max(int(h[1]), int(s[0]) if s else 0):
-            st = '검증 완료'
+        elif d and h and times.get(d[1][:7], 0) >= max(int(h[1]), int(s[0]) if s else 0):
+            st = '담당 확인 완료, 독립 확인 전'
         elif kind == '기록':
             st = '기록 유지, 내용 대조 대기' if who != '-' else '기록 유지'
         elif todo:
