@@ -11,6 +11,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -171,9 +174,18 @@ public class AiAnswerReader {
                 add(o.asOf().toString());
                 collect(o.summary());
                 collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
-                if (o.conditions().get("from") instanceof String f && o.conditions().get("to") instanceof String t)
-                    numbers.add(BigDecimal.valueOf(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(f), java.time.LocalDate.parse(t)) + 1));   // "7일 동안"
+                days(o.conditions().get("from"), o.conditions().get("to"));
                 o.rows().forEach(this::collect);
+            }
+        }
+
+        /** "7일 동안"처럼 기간의 날수. 날짜로 읽을 수 없으면 건너뛴다 */
+        private void days(Object from, Object to) {
+            if (from == null || to == null) return;
+            try {
+                numbers.add(BigDecimal.valueOf(ChronoUnit.DAYS.between(LocalDate.parse(from.toString()), LocalDate.parse(to.toString())) + 1));
+            } catch (DateTimeParseException e) {
+                // 날짜가 아닌 조건
             }
         }
 

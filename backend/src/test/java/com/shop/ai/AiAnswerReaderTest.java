@@ -93,6 +93,8 @@ class AiAnswerReaderTest {
         for (String ok : List.of("2026-11-29부터 2026-12-08까지 순매출은 450000원입니다.", "11월 29일부터 12월 8일까지 450,000원", "10일 동안 450,000원"))
             assertThat(r.apply(ok)).as(ok).isNotNull();
         for (String no : List.of("2026-11-28부터 450000원", "14일 동안 450,000원")) assertThat(r.apply(no)).as(no).isNull();
+        Outcome odd = new Outcome("sales_stat", null, Map.of(), null, null, null, LocalDateTime.of(2027, 1, 30, 10, 0), List.of(), Map.of(), Map.of("from", "2026-11-29T00:00", "to", "전체"), 0, false);
+        assertThat(AiAnswerReader.read("{\"text\":\"자료가 없습니다.\"}", "매출 알려줘", Map.of("r1", odd), RULES)).as("날짜로 읽을 수 없는 조건").isNotNull();
     }
 
     @Test

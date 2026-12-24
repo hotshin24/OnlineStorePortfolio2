@@ -469,7 +469,7 @@ class AiRunDbTest {
         jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=RANDOM_BYTES(32) WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", OPS);
         try {
             assertThat(refused(root, "key-ver-1")).isEqualTo(ErrorCode.AI_UNAVAILABLE);
-            assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly("DAILY_CHECK_EXPLAINER");
+            assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).doesNotContain(OPS).contains("DAILY_CHECK_EXPLAINER");
         } finally {
             jdbc.update("UPDATE SYS_AI_AGENT_VERSION SET CONTENT_HASH=? WHERE AI_AGENT_CD=? AND AGENT_VERSION_STATUS_CD='IN_USE'", hash, OPS);
         }

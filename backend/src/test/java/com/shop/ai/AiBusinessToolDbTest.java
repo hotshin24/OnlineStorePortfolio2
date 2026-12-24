@@ -142,8 +142,11 @@ class AiBusinessToolDbTest {
     @Test
     @DisplayName("메뉴 권한이 없으면 거절하고, 없는 인자는 받지 않는다")
     void permission() {
-        for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat", "price_requests", "styles")) assertThat(call(ich, t).denial()).as(t).isEqualTo(Denial.PERMISSION);
-        for (String t : List.of("style_info", "style_prices", "scan_copy", "check_notice", "check_price_display")) assertThat(call(ich, t, "styleNo", COAT).denial()).as(t).isEqualTo(Denial.PERMISSION);
+        for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat", "price_requests")) assertThat(call(ich, t).denial()).as(t).isEqualTo(Denial.PERMISSION);
+        assertThat(call(ich, "style_prices", "styleNo", COAT).denial()).isEqualTo(Denial.PERMISSION);
+        // 이천 물류는 상품 조회 권한은 있지만 담당 브랜드가 없다
+        assertThat(call(ich, "styles").denial()).isEqualTo(Denial.SCOPE);
+        for (String t : List.of("style_info", "scan_copy", "check_notice", "check_price_display")) assertThat(call(ich, t, "styleNo", COAT).denial()).as(t).isEqualTo(Denial.SCOPE);
         assertThat(call(root, "sales_stat", "memberNo", "M1").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(call(root, "sales_stat", "from", "2026-02-30").denial()).isEqualTo(Denial.ARGUMENT);
         assertThat(call(root, "price_request", "requestNo", "1 OR 1=1").denial()).isEqualTo(Denial.ARGUMENT);
