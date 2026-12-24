@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<!-- 바깥으로 보내는 길을 막음: 이 쪽은 어떤 주소로도 요청을 보낼 수 없다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>음성 인식 확인 (기술 시험용)</title>
+<style>
+body{font:17px/1.6 -apple-system,sans-serif;max-width:720px;margin:32px auto;padding:0 20px;color:#222}
+button{font:inherit;padding:12px 20px;margin:0 8px 8px 0;border:1px solid #222;background:#222;color:#fff;cursor:pointer}button:disabled{background:#ddd;color:#666;border-color:#bbb;cursor:default}
+#heard{font-size:26px;min-height:44px;border:2px solid #222;padding:10px 14px;margin:12px 0}#result{font-weight:bold;min-height:28px}
+pre{background:#f4f5f7;padding:12px;min-height:120px;white-space:pre-wrap;font-size:14px}
+</style>
+<h1>음성 인식 확인</h1>
+<p>말을 이 컴퓨터 안에서 글자로 바꿀 수 있는지 봅니다. 녹음을 저장하지 않고, 이 쪽은 아무것도 보내지 않습니다.</p>
+<p>말할 문장: <b>① 검은색 코트 보여 줘</b> &nbsp; <b>② 삼십만 원 이하 가방 찾아 줘</b></p>
+<p id="state" role="status">브라우저를 확인하는 중…</p>
+<button id="get" disabled>1. 언어 자료 내려받기</button><button id="talk" disabled>2. 말하기</button>
+<div id="heard" aria-label="알아들은 글" aria-live="polite"></div>
+<p id="result" role="status"></p>
+<h2>받은 신호</h2>
+<pre id="log"></pre>
+<script>
+const $ = (id) => document.getElementById(id), C = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+const O = { langs: ["ko-KR"], processLocally: true }, LIMIT = 15000;
+let t0 = performance.now(), rec = null;
+const log = (s) => { $("log").textContent += `${((performance.now() - t0) / 1000).toFixed(1)}초  ${s}\n`; };
+const NAMES = { start: "인식 시작", audiostart: "소리 받기 시작 (마이크 켜짐)", soundstart: "소리 감지", speechstart: "말소리 감지", speechend: "말 끝남", audioend: "마이크 꺼짐", nomatch: "알아듣지 못함" };
+const WHY = { "not-allowed": "마이크가 거절됨. 주소창 왼쪽 아이콘에서 마이크를 허용하세요.", "audio-capture": "마이크를 찾지 못함.", "no-speech": "말이 들리지 않음. 다시 해 보세요.", "language-not-supported": "언어 자료가 준비되지 않음. 1번 단추를 먼저 누르세요.", "network": "바깥 연결이 필요하다고 답함. 기기 안 처리가 아닙니다." };
+
+async function check() {
+  // 기기 안에서 처리할 수 있다고 밝힌 브라우저만. 바깥으로 보내는 방식으로는 바꾸지 않는다
+  if (!C || !("processLocally" in C.prototype) || !C.available) return ($("state").textContent = "이 브라우저는 기기 안 음성 인식을 하지 못합니다. 결과: 실패"), "no";
+  const s = await C.available(O);
+  $("state").textContent = { available: "준비됨. 2번을 누르고 말하세요.", downloadable: "언어 자료가 필요합니다. 1번을 누르세요.", downloading: "언어 자료를 내려받는 중입니다." }[s] ?? "한국어를 기기 안에서 처리하지 못합니다. 결과: 실패";
+  $("get").disabled = s !== "downloadable"; $("talk").disabled = s !== "available";
+  return s;
+}
+$("get").onclick = async () => {
+  t0 = performance.now(); $("get").disabled = true; $("state").textContent = "내려받는 중… (10초에서 1분)"; log("언어 자료 내려받기 시작");
+  try { log("내려받기 " + ((await C.install(O)) ? "끝" : "실패")); } catch (e) { log("내려받기 오류: " + e.message); }
+  await check();
+};
+$("talk").onclick = () => {
+  if (rec) return rec.stop();
+  t0 = performance.now(); $("log").textContent = ""; $("heard").textContent = ""; $("result").textContent = "";
+  let got = "", err = "", spoke = false;
+  rec = new C(); Object.assign(rec, { lang: "ko-KR", interimResults: true, continuous: false, processLocally: true });
+  log("기기 안 처리만 사용: " + rec.processLocally);
+  for (const n in NAMES) rec.addEventListener(n, () => { if (n === "speechstart") spoke = true; log(NAMES[n]); });
+  rec.onresult = (e) => { got = [...e.results].map((x) => x[0].transcript).join(""); $("heard").textContent = got; log(([...e.results].every((x) => x.isFinal) ? "글 (끝): " : "글 (듣는 중): ") + got); };
+  rec.onerror = (e) => { err = e.error; log("오류: " + e.error); };
+  const timer = setTimeout(() => { log("15초 동안 끝나지 않아 멈춤"); rec?.abort(); }, LIMIT);
+  rec.onend = () => {
+    clearTimeout(timer); rec = null; log("끝"); $("talk").textContent = "2. 말하기";
+    $("result").textContent = got ? "글이 나왔습니다. 말한 문장과 같은지 보세요." : "실패: " + (WHY[err] ?? (spoke ? "말소리는 감지했지만 글이 나오지 않음." : "말소리를 감지하지 못함. 마이크 입력을 확인하세요."));
+  };
+  $("talk").textContent = "멈추기";
+  try { rec.start(); } catch (e) { log("시작 오류: " + e.message); rec.onend(); }
+};
+check().then((s) => log("한국어 상태: " + s));
+</script>
+</html>
