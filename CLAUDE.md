@@ -741,6 +741,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - 로컬 git 설정에 user.name `hotshin24`와 noreply 이메일이 들어 있다.
   - 인증은 `gh auth git-credential`로 한다.
   - 전역 git 설정은 다른 계정이라 쓰지 않는다.
+- **공용 작업 폴더의 `main` 정리는 1번 세션만 한다 (2026-12-24 사용자 지시).** 다른 세션은 이 폴더에서 `reset`·`rebase`·`merge`·`pull`·`stash`·`clean`·브랜치 바꾸기·커밋을 하지 않고, 자기 브랜치(`s번호-…`)와 별도 worktree에서 고쳐 `git push origin HEAD:main`으로 올린다. 강제 푸시 금지. 순서는 `docs/작업규칙_공용폴더와_브랜치.md`. 아래 스테이징 설명 중 공용 폴더에서 커밋하는 방식은 그 전 기록이다.
 - 사용자가 요청할 때만 커밋한다.
 - `/export`로 저장한 대화 기록 `.txt`는 `대화기록/`에 두고 커밋하지 않는다(`.gitignore`에 등록, 2026-11-29 사용자 지시). `/export`는 저장소 루트에 저장되므로, 루트에 새 export 파일(`YYYY-MM-DD-HHMMSS-….txt`)이 생기면 그 폴더로 옮긴다. 사용자 확인 없이 올리지 않는다.
 - `docs/pdf/법률/`, `docs/pdf/법률검토/`는 절대 커밋하지 않는다 (사용자 지시). 이 폴더와 txt가 추적되지 않은 채 있으므로 스테이징은 `git add -u`로 한다 (새 파일은 경로를 지정해 따로 추가). 다른 세션 변경이 섞여 있을 때 `git add -u`는 Claude Code 자동 모드 검사에 거부될 수 있다(2026-12-04). 그때는 내 파일 목록을 Python `subprocess.run(['git','add','--']+목록)`으로 경로를 지정해 넘긴다. 작업 폴더의 수정 파일이 모두 내 것으로 보여도 `git add -u`를 쓰기 전에 목록을 이 세션이 만든 파일과 하나씩 대조한다(2026-12-05 결제 커밋 `426a343`에 다른 세션의 `테이블_컬럼_수.pdf`가 섞여 `42fcf3c`로 그 파일만 되돌림, 위 검사 패턴은 도메인 이름 없는 공유 PDF를 잡지 못함).
