@@ -1,7 +1,6 @@
--- V67__prm_mbr_system_values.sql: 할인 정책값 4개, 상태 이력 대상 1개, 데이터 변경 대상 8개
+-- V67__prm_mbr_system_values.sql: 할인 정책값 5개, 상태 이력 대상 1개, 데이터 변경 대상 8개
 -- tools/pdfgen/prm/sysvals_p2.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: PM-18 A, PM-36 B, PM-37 A, PM-38 A, PM-47 A, PM-154 A, PM-160 A, PM-170 A, C-312 A, 시스템 SY-53 A
--- 결재 기준 금액(APPROVAL_BUDGET_AMT_LIMIT)은 사용자 답을 기다려 넣지 않았다.
+-- 근거: PM-18 A, PM-36 B, PM-37 A, PM-38 A, PM-47 A, PM-154 A, PM-160 A, PM-170 A, C-312 A, 쿠폰-3 A, 시스템 SY-53 A
 
 SET NAMES utf8mb4;
 
@@ -12,7 +11,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (103063, 1695, 'PROMOTION_POLICY', 'GRADE_EXCLUSION_RELEASE_DAYS', '등급 할인 제외 발매 일수', 'Grade Discount Exclusion Release Days', '발매(첫 판매 시작) 뒤 이 일수 안의 상품은 등급 할인을 자동으로 뺀다. 제안값 (회원 C-162, PM-18 A).', 10, 'Y', '7', 'DAY', 'INTEGER', '0', '90', 'SYSTEM', 'FLYWAY:V67'),
 (103064, 1695, 'PROMOTION_POLICY', 'GRADE_EXCLUSION_DISCOUNT_RT', '등급 할인 제외 할인율', 'Grade Discount Exclusion Discount Rate', '판매가 할인율이 이 값 이상이면 등급 할인을 자동으로 뺀다. 제안값 (회원 C-162, PM-18 A).', 20, 'Y', '50', 'PERCENT', 'INTEGER', '1', '100', 'SYSTEM', 'FLYWAY:V67'),
 (103065, 1695, 'PROMOTION_POLICY', 'BUDGET_AGGREGATION_INTERVAL', '예산 집계 주기', 'Budget Aggregation Interval', '예산 사용 금액 집계 배치 주기. 제안값 (PM-36 B).', 30, 'Y', '10', 'MINUTE', 'INTEGER', '1', '60', 'SYSTEM', 'FLYWAY:V67'),
-(103066, 1695, 'PROMOTION_POLICY', 'APPROVAL_DISCOUNT_RT_LIMIT', '결재 필요 할인율 한도', 'Approval Discount Rate Limit', '정률 할인율이 이 값을 넘으면 결재 필요. 제안값 (PM-38 A).', 40, 'Y', '50', 'PERCENT', 'INTEGER', '1', '100', 'SYSTEM', 'FLYWAY:V67');
+(103066, 1695, 'PROMOTION_POLICY', 'APPROVAL_DISCOUNT_RT_LIMIT', '결재 필요 할인율 한도', 'Approval Discount Rate Limit', '정률 할인율이 이 값을 넘으면 결재 필요. 제안값 (PM-38 A).', 40, 'Y', '50', 'PERCENT', 'INTEGER', '1', '100', 'SYSTEM', 'FLYWAY:V67'),
+(103067, 1695, 'PROMOTION_POLICY', 'APPROVAL_BUDGET_AMT_LIMIT', '결재 필요 예산 금액', 'Approval Budget Amount Limit', '할인 비용이 이 금액을 넘으면 결재 필요. 처음 정책값 (PM-38 A, 쿠폰-3 A).', 50, 'Y', '10000000', 'KRW', 'INTEGER', '0', '10000000000', 'SYSTEM', 'FLYWAY:V67');
 
 -- STATUS_HIST_TARGET 상태 이력 대상
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
