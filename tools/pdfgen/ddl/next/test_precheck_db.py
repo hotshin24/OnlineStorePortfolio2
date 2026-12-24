@@ -15,6 +15,10 @@ try:
     have = {}
     for l in m.run("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE();")[0].splitlines(): t, c = l.split('\t'); have.setdefault(t, set()).add(c)
     _o, e = m.run(VN.rows_sql(have)[0]); say('테스트 데이터 오류 0', not e, e[:2])
+    # 칸 하나씩만 보려고, 다른 칸도 함께 채우라는 CHECK는 이 시험 DB에서만 끈다
+    ck = m.run("SELECT CONCAT('ALTER TABLE ', TABLE_NAME, ' ALTER CHECK ', CONSTRAINT_NAME, ' NOT ENFORCED;') FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'CHECK' AND TABLE_NAME IN ("
+               + ', '.join(f"'{t}'" for t in {t for t, _c in cols}) + ');')[0]
+    _o, e = m.run(ck); say('시험 준비', not e, e[:2])
     m.run('SET FOREIGN_KEY_CHECKS = 0;' + ''.join(f'UPDATE {t} SET {c} = NULL WHERE {c} IS NOT NULL;' for t, c in cols))
     shape = "SELECT COUNT(*), SUM(CRC32(CONCAT(TABLE_NAME, COLUMN_NAME, COLUMN_TYPE))) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE();"; s0 = m.run(shape)[0]
     print('   보는 칸', len(cols))
