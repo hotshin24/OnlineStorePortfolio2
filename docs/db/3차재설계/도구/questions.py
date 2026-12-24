@@ -25,5 +25,5 @@ for g, qs in G:
     for q in qs:
         o += [f"### {q['no']}. {q['t']}\n", f"**무엇을 정하나:** {q['w']}\n", f"**예시:** {q['e']}\n", '| 선택지 | 방식 | 장점 | 단점 |', '|---|---|---|---|']
         o += [f"| {'**A (추천)**' if a == 'A' else a} | {b} | {c} | {d} |" for a, b, c, d in q['o']]
-        o += ['', f"**추천 이유:** {q['r'][2:].strip()}\n", *(['**함께 정할 것** (기본 답 뒤에 이어 적으면 됨. 예: `a + a, a, a`)\n', *[f'{n}. {t} {e}\n   - {a}\n   - {b}' for n, (t, e, a, b) in enumerate(q['x'], 1)], ''] if 'x' in q else []), '**답:** \n']
+        o += ['', f"**추천 이유:** {q['r'][2:].strip()}\n", *(['**함께 정할 것** (사용자 방향 a, b, a는 2026-12-24에 받은 것이고 최종 승인 전)\n', *[f'{n}. {t} {e}\n   - {a}\n   - {b}' for n, (t, e, a, b) in enumerate(q['x'], 1)], ''] if 'x' in q else []), '**답:** \n']
 open(os.path.join(H, '../질문모음_답대기.md'), 'w').write('\n'.join(o)); print(len(Q), [len(q) for _, q in G])
