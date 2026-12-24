@@ -208,6 +208,27 @@ class CodeAdminTest {
     }
 
     @Test
+    @DisplayName("매일 검증: DB에 없는 칸을 가리키는 사용 컬럼 행과, CHECK 없는 칸에 든 모르는 코드 값을 찾는다")
+    void columnAndUnknownValue() {
+        Long id = jdbc.queryForObject("SELECT CODE_GROUP_COLUMN_ID FROM SYS_CODE_GROUP_COLUMN WHERE TABLE_NM = 'MBR_MEMBER' AND COLUMN_NM = 'PII_RETENTION_REASON_CD'", Long.class);
+        long missing = dailyCheck.count(CodeDailyCheckService.USAGE_COLUMN_MISSING), unknown = dailyCheck.count(CodeDailyCheckService.UNKNOWN_CODE_VALUE);
+        Map<String, Object> old = jdbc.queryForMap("SELECT MEMBER_ID, PII_RETENTION_REASON_CD FROM MBR_MEMBER ORDER BY MEMBER_ID LIMIT 1");
+        try {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'NO_SUCH_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+            assertThat(dailyCheck.count(CodeDailyCheckService.USAGE_COLUMN_MISSING)).isEqualTo(missing + 1);
+            assertThat(dailyCheck.sample(CodeDailyCheckService.USAGE_COLUMN_MISSING, 20)).contains("MBR_MEMBER.NO_SUCH_CD");
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'PII_RETENTION_REASON_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+
+            jdbc.update("UPDATE MBR_MEMBER SET PII_RETENTION_REASON_CD = 'NO_SUCH_REASON' WHERE MEMBER_ID = ?", old.get("MEMBER_ID"));
+            assertThat(dailyCheck.count(CodeDailyCheckService.UNKNOWN_CODE_VALUE)).isEqualTo(unknown + 1);
+            assertThat(dailyCheck.sample(CodeDailyCheckService.UNKNOWN_CODE_VALUE, 20)).contains("MBR_MEMBER.PII_RETENTION_REASON_CD=NO_SUCH_REASON");
+        } finally {
+            jdbc.update("UPDATE SYS_CODE_GROUP_COLUMN SET COLUMN_NM = 'PII_RETENTION_REASON_CD' WHERE CODE_GROUP_COLUMN_ID = ?", id);
+            jdbc.update("UPDATE MBR_MEMBER SET PII_RETENTION_REASON_CD = ? WHERE MEMBER_ID = ?", old.get("PII_RETENTION_REASON_CD"), old.get("MEMBER_ID"));
+        }
+    }
+
+    @Test
     @DisplayName("그룹 설명은 1,000자까지 저장되고 1,001자는 거절된다")
     void groupDescLength() {
         Map<String, Object> g = jdbc.queryForMap("SELECT ROW_VER FROM SYS_CODE_GROUP WHERE CODE_GROUP_CD = 'MEMBER_STATUS'");

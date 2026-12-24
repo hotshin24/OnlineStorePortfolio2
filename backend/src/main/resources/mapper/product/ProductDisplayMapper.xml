@@ -280,7 +280,7 @@
                 SELECT CONCAT('PRD_SKU:', k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
                  WHERE c.FIRST_DISPLAYED_AT IS NOT NULL AND k.DISPLAY_YN = 'Y' AND k.SHIPMENT_EXPECTED_START_DT IS NOT NULL AND k.SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL
             </when>
-            <!-- ⑥ 스타일 전체 연장 복귀 행의 연장 대상·대체 행 모양 (PC-281 A, PC-283 A) -->
+            <!-- ⑥ 스타일 전체 연장 복귀 행의 연장 대상·대체 행 모양 (PC-281 A, PC-283 A). 처음 종료 정하기는 대체할 복귀 행이 없는 것이 정상 (PC-345 A) -->
             <when test="rule == 'EXTENSION_SHAPE'">
                 SELECT CONCAT('PRD_PRICE_HIST:', r.PRICE_HIST_ID) AS K FROM PRD_PRICE_HIST r
                   LEFT JOIN PRD_PRICE_HIST e ON e.PRICE_HIST_ID = r.EXTENDED_SALE_PRICE_HIST_ID
@@ -288,7 +288,8 @@
                  WHERE r.EXTENDED_SALE_PRICE_HIST_ID IS NOT NULL
                    AND (r.PRICE_CHANGE_REASON_CD &lt;&gt; 'RESTORE' OR r.STYLE_COLOR_ID IS NOT NULL
                         OR e.PRICE_HIST_ID IS NULL OR e.STYLE_ID &lt;&gt; r.STYLE_ID OR e.PRICE_ROW_TYPE_CD &lt;&gt; 'SALE_PRICE' OR e.STYLE_COLOR_ID IS NOT NULL OR e.PRICE_CHANGE_REASON_CD = 'RESTORE'
-                        OR o.PRICE_HIST_ID IS NULL OR o.STYLE_ID &lt;&gt; r.STYLE_ID OR o.PRICE_CHANGE_REASON_CD &lt;&gt; 'RESTORE' OR o.STYLE_COLOR_ID IS NOT NULL)
+                        OR (r.REPLACED_RESTORE_PRICE_HIST_ID IS NOT NULL
+                            AND (o.PRICE_HIST_ID IS NULL OR o.STYLE_ID &lt;&gt; r.STYLE_ID OR o.PRICE_CHANGE_REASON_CD &lt;&gt; 'RESTORE' OR o.STYLE_COLOR_ID IS NOT NULL)))
             </when>
             <!-- ⑦ 사용 중인 하위가 있는데 중지된 상위 (PC-212 C, PC-225 A) -->
             <when test="rule == 'PARENT_STOPPED'">

@@ -80,6 +80,7 @@ class ProductDisplayTest {
     @Autowired MovableClock clock;
     @Autowired ProductDisplayBatchService batch;
     @Autowired ProductDisplayService display;
+    @Autowired com.shop.product.mapper.ProductDisplayMapper checks;
     @Autowired PriceChangeService prices;
     @Autowired PriceBatchService priceBatch;
     @Autowired MockMvc mvc;
@@ -417,6 +418,35 @@ class ProductDisplayTest {
         assertThat(now.get("DISPLAY_MISSING")).isEqualTo(base.get("DISPLAY_MISSING") + 1);
         assertThat(run.resultSummaryJson).contains("PRD_STYLE:1").contains("PRD_STYLE:3");
         assertThat(jdbc.queryForObject("SELECT ORIGINAL_STYLE_ID FROM PRD_STYLE WHERE STYLE_ID = 1", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("매일 검증 나머지 규칙 6개: 어긋난 자료를 넣으면 그 규칙의 건수가 늘고, 처음 종료 정하기의 복귀 행은 위반이 아니다 (PC-345 A)")
+    void everyRuleFindsItsViolation() {
+        breaks("STYLE_ONE_TO_ONE", 1, "DELETE FROM PRD_STYLE_SALE_DETAIL WHERE STYLE_ID = 5");
+        breaks("STYLE_ONE_TO_ONE", 1, "DELETE FROM PRD_STYLE_CONTENT WHERE STYLE_ID = 5");
+        breaks("PRICE_CACHE", 1, "UPDATE PRD_STYLE SET CURRENT_SALE_PRICE_AMT = CURRENT_SALE_PRICE_AMT - 10 WHERE CURRENT_PRICE_HIST_ID IS NOT NULL ORDER BY STYLE_ID LIMIT 1");
+        breaks("PRICE_CACHE", 1, "UPDATE PRD_STYLE_COLOR SET CURRENT_SALE_PRICE_AMT = CURRENT_SALE_PRICE_AMT - 10 WHERE CURRENT_PRICE_HIST_ID IS NOT NULL ORDER BY STYLE_COLOR_ID LIMIT 1");
+        breaks("SKU_OWNERSHIP", 1, "UPDATE PRD_PRICE_HIST SET SKU_ID = 9 WHERE PRICE_HIST_ID = 10");       // 스타일 1의 추가 금액 행이 스타일 2의 SKU를 가리킴
+        breaks("SKU_OWNERSHIP", 1, "UPDATE PRD_SKU SET CURRENT_EXTRA_PRICE_HIST_ID = 1 WHERE SKU_ID = 1");   // 추가 금액의 근거가 판매가 행
+        breaks("PARENT_STOPPED", 1, "UPDATE PRD_BRAND SET USE_YN = 'N', BRAND_STOP_REASON_CD = 'TEMPORARY_HOLD' WHERE BRAND_ID = 1");
+        breaks("PARENT_STOPPED", 1, "UPDATE PRD_CATEGORY SET USE_YN = 'N', CATEGORY_STOP_REASON_CD = 'TEMPORARY_REVIEW' WHERE CATEGORY_LEVEL_VAL = 1 AND LARGE_CATEGORY_CD = 'OUTER'");
+        breaks("SET_INCOMPLETE", 1, "DELETE FROM PRD_SET_COMPONENT WHERE SET_SKU_ID = 6 AND COMPONENT_SKU_ID = 8");
+        // 스타일 2의 복귀 행 4: 특가 3을 가리키고 대체할 복귀 행이 없으면 처음 종료 정하기 (정상)
+        String setEnd = "UPDATE PRD_PRICE_HIST SET EXTENDED_SALE_PRICE_HIST_ID = 3 WHERE PRICE_HIST_ID = 4";
+        breaks("EXTENSION_SHAPE", 0, setEnd);
+        breaks("EXTENSION_SHAPE", 1, setEnd, "UPDATE PRD_PRICE_HIST SET REPLACED_RESTORE_PRICE_HIST_ID = 2 WHERE PRICE_HIST_ID = 4");   // 대체 대상이 복귀 행이 아님
+        breaks("EXTENSION_SHAPE", 1, "UPDATE PRD_PRICE_HIST SET EXTENDED_SALE_PRICE_HIST_ID = 6 WHERE PRICE_HIST_ID = 4");                // 연장 대상이 정가 행
+    }
+
+    /** 어긋난 자료를 넣고 건수가 얼마나 느는지 본 뒤 되돌린다 */
+    private void breaks(String rule, int expected, String... sqls) {
+        new org.springframework.transaction.support.TransactionTemplate(tm).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            long before = checks.countCheck(rule);
+            for (String sql : sqls) assertThat(jdbc.update(sql)).as("바꾼 행: " + sql).isPositive();
+            assertThat(checks.countCheck(rule) - before).as(rule + ": " + sqls[sqls.length - 1]).isEqualTo(expected);
+        });
     }
 
     // ---------------------------------------------------------------- 동시성
