@@ -258,6 +258,18 @@ class Beside(unittest.TestCase):
     def test_never_counts_our_own_database(s): s.assertNotIn('shop-chaos', scenarios.beside()['containers'])
 
 
+class Environment(unittest.TestCase):
+    """main의 FakeVendorGuard(STB-48): 환경 이름이 없거나 업체 설정이 비면 서버가 뜨지 않는다. 배정 시간에 알게 되지 않도록 미리 본다"""
+    def test_server_will_be_allowed_to_start(s):
+        read = lambda f: open(HERE + '/../../' + f, encoding='utf-8').read(); keys = re.findall(r'VENDORS\.put\("([\w.-]+)"', read('backend/src/main/java/com/shop/common/env/FakeVendorGuard.java')); s.assertEqual(5, len(keys))
+        s.assertRegex(open(HERE + '/chaos.sh', encoding='utf-8').read(), r'(?m)^export SHOP_ENVIRONMENT=test ')
+        path, have = [], {}
+        for l in read('backend/src/main/resources/application.yml').split('\n'):
+            m = re.match(r'( *)([\w.-]+):\s*([^#]*)', l)
+            if m: d = len(m[1]) // 2; path = path[:d] + [m[2]]; have['.'.join(path)] = m[3].strip()
+        s.assertEqual('${SHOP_ENVIRONMENT:}', have['shop.environment']); s.assertEqual([], [k for k in keys if not have.get(k)])
+
+
 class Contract(unittest.TestCase):
     """같은 결과 줄을 13번 관제 API와 4번 발표 도구가 같은 뜻으로 읽는지. 13번의 규칙은 Java 원본에서 꺼내고, 4번의 것은 그 코드를 부른다"""
     JAVA = open(HERE + '/../../backend/src/main/java/com/shop/ops/TestResultService.java', encoding='utf-8').read()
