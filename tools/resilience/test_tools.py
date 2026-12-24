@@ -236,6 +236,17 @@ class Judge(unittest.TestCase):
         s.assertEqual((5, 6, 1.0, 50), (r['samples'], r['dbActiveMax'], r['appCores'], r['machineCpuPct']))
 
 
+class Beside(unittest.TestCase):
+    """사용자의 시연 사이트를 켜 둔 채 재므로, 결과에 그 조건이 남아야 한다"""
+    def test_condition_is_kept_with_the_result(s):
+        for near, said in ((dict(containers=['shop-view'], demoPorts=[8089], swapMb=1), True), (dict(containers=[], demoPorts=[], swapMb=None), False)):
+            with tempfile.TemporaryDirectory() as d, unittest.mock.patch.multiple(scenarios, RESULT=d + '/r', DEMO=False, beside=lambda: near), contextlib.redirect_stdout(io.StringIO()):
+                open(d + '/commit', 'w').write('abcdef12'); scenarios.save(d, 'RACE', [{}], dict(x=1), True, '없음', '', []); r = json.loads(open(d + '/r').read())
+                s.assertEqual(said, '시연 사이트를 켜 둔 채' in r['env']); s.assertEqual(near, json.load(open(d + '/' + r['evidence']))['beside'])
+
+    def test_never_counts_our_own_database(s): s.assertNotIn('shop-chaos', scenarios.beside()['containers'])
+
+
 class Contract(unittest.TestCase):
     """같은 결과 줄을 13번 관제 API와 4번 발표 도구가 같은 뜻으로 읽는지. 13번의 규칙은 Java 원본에서 꺼내고, 4번의 것은 그 코드를 부른다"""
     JAVA = open(HERE + '/../../backend/src/main/java/com/shop/ops/TestResultService.java', encoding='utf-8').read()
@@ -287,7 +298,9 @@ class Safety(unittest.TestCase):
 
     def test_failed_up_cleans_and_releases(s):
         r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE'); s.assertNotEqual(0, r.returncode, r.stdout); s.assertIsNone(owner); s.assertTrue(any(c.startswith('run ') for c in calls), (calls, r.stderr)); s.assertEqual('rm -fv shop-chaos', calls[-1])
-        for c in calls: s.assertTrue('shop-chaos' in c or c.startswith('stats '), c); s.assertNotRegex(c, 'shop-(mysql|scale)|perf5|prune|volume')
+        for c in calls:
+            s.assertTrue('shop-chaos' in c or c.startswith('stats ') or c == 'ps --format {{.Names}}', c)      # 뒤의 둘은 읽기만 한다
+            s.assertNotRegex(c, 'shop-(mysql|scale)|perf5|prune|volume')
 
     def test_time_limit(s):
         t = time.time(); r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', run='sleep 40', CHAOS_LIMIT_S='3'); s.assertEqual(124, r.returncode, r.stderr); s.assertLess(time.time() - t, 15); s.assertIsNone(owner); s.assertEqual('rm -fv shop-chaos', calls[-1])
