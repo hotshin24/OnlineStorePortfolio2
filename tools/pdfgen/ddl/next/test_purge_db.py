@@ -14,6 +14,7 @@ CLEAN = 'SET FOREIGN_KEY_CHECKS=0; DELETE FROM SYS_NOTIFICATION_SEND WHERE ORDER
 def dangling():
     q = []
     for c, p in P.REFS:
+        if not c.startswith('DLV_'): continue   # 마케팅 표는 합칠 때 칸 이름과 함께 더한다
         k = {'ORD_ORDER': 'ORDER_ID', 'CLM_CLAIM': 'CLAIM_ID', 'CLM_CLAIM_ITEM': 'CLAIM_ITEM_ID'}[p]
         q.append(f"SELECT CONCAT('끊긴 참조 {c}.{k} ', COUNT(*)) FROM {c} x WHERE NOT EXISTS (SELECT 1 FROM {p} y WHERE y.{k} = x.{k}) HAVING COUNT(*) > 0;")
     return ''.join(q)

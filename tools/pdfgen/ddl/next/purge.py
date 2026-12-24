@@ -18,6 +18,7 @@ SLOT = {
     'BEFORE_PAYMENT': "  DELETE FROM PAY_CASH_RECEIPT ",
     'BEFORE_CLAIM': "  DELETE FROM CLM_CLAIM_STATUS_HIST ",
     'BEFORE_ORDER': "  DELETE FROM ORD_ORDER_ITEM_DETAIL ",
+    'AFTER_ORDER': "  SET p_result = 'DELETED';",                       # 주문 행이 가리키는 행 (회원 쿠폰)
 }
 # (이름, 자리, 차수, 근거, SQL[, 필요한 작업 코드들]). 필요한 작업은 이 단계보다 먼저 돌아야 하는 배치이고, 그 작업 행을 넣는 V 파일이 없으면 검사가 실패한다.
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
@@ -41,6 +42,9 @@ CROSS = [
 # FK 없이 값으로 가리키는 자식: (자식, 부모). FK 자식과 똑같이 본다
 REFS = [
     ('DLV_PICKUP_REQUEST', 'ORD_ORDER'), ('DLV_PICKUP_REQUEST', 'CLM_CLAIM'), ('DLV_PICKUP_REQUEST_ITEM', 'CLM_CLAIM_ITEM'),  # 배송 2차: 주문·클레임 번호를 값으로 가짐 (DC-194 A)
+    # 마케팅 2차(15번): 단계는 일별 실적 재계산 프로시저가 생긴 뒤에 받는다. 그때까지 --check가 빠진 단계로 알리는 것이 맞다
+    ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'ORD_ORDER'), ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'ORD_ORDER_ITEM'), ('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'PAY_PAYMENT'),
+    ('PRM_MEMBER_COUPON', 'ORD_ORDER'), ('PRM_MEMBER_COUPON', 'CLM_CLAIM'), ('PRM_MEMBER_COUPON_HIST', 'ORD_ORDER'), ('PRM_MEMBER_COUPON_HIST', 'ORD_ORDER_ITEM'), ('PRM_MEMBER_COUPON_HIST', 'CLM_CLAIM'),
 ]
 
 
