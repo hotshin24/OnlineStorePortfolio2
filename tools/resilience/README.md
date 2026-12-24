@@ -70,6 +70,8 @@ bash tools/resilience/chaos.sh round 45 "F2, F3, F7, F8" run RACE DUPLICATE MODE
 
 결과가 없으면 `status`가 `미검증`이고 `bars`가 비어 있다. 결과 줄이 가리키는 원본 파일만 그리므로 무효인 회나 시연으로 돌린 회는 나오지 않는다. 스레드 비교는 통과 기준이 없어 `측정함`이다. 교착은 결과 줄의 `block`이 `DEADLOCK`이고 `values`는 `deadlocksBefore`, `deadlocksAfter`, `errors500Before`, `errors500After`, `brokenRules`다.
 
+교착 전후의 발표용 그림 두 장은 `python3 -B tools/resilience/deadlock.py docs/아키텍처고도화/그림`이 5번의 TSV에서 그린다. `--result`를 붙이면 결과 한 줄도 적는다.
+
 ## 시험 도구를 믿을 수 있는가 (점검표)
 
 도구가 틀리면 제품이 틀린 것처럼, 또는 맞는 것처럼 보인다. 2026-12-24에 실제로 겪은 것을 함께 적는다.
