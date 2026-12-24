@@ -38,7 +38,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 .b2 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f1f3f5; color:#495057; border:1px solid #ced4da; margin-left:2px; } .b3 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#fbf3ea; color:#8a4b08; border:1px solid #d9b48a; margin-left:2px; } .b4 { display:inline-block; font-size:6.8pt; padding:0 3px; border-radius:2px; background:#f3effa; color:#6f42c1; border:1px solid #c5b3e6; margin-left:2px; } .p1n { color:#0b5; font-weight:700; }
 </style></head><body>
 <h1>관리자 리뷰 관리 화면 (와이어프레임) · 화면 요소별 저장 컬럼 <span class="b3">3차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 3차 (설계, 구현 전) · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>ADMIN · 리뷰</span><span class="steps"><b>리뷰 목록</b> · 신고 처리 · 임시조치 · 사진 활용</span></div>
  <div class="cols">
@@ -92,7 +92,7 @@ td { overflow-wrap:anywhere; word-break:break-all; } code { overflow-wrap:anywhe
 <tr><td class="k">7</td><td>베스트·답글·대가</td><td><code>BEST_SELECTED_AT</code>·<code>BEST_SELECTED_BY_ADMIN_USER_ID</code>(선정은 별점과 무관, 기준·적립 금액은 운영 정책 공지, 적립은 결제 원장 관리자 지급). <code>SELLER_REPLY_CN</code>·<code>SELLER_REPLY_ADMIN_USER_ID</code>·<code>SELLER_REPLY_AT</code>(1개 덮어쓰기, 변경은 데이터 변경 로그). <code>COMPENSATION_TYPE_CD</code>·<code>COMPENSATION_DISCLOSURE_DESC</code>(대가 있으면 문구 필수)</td><td>PM-129 A, PM-130 A, PM-137 A, PM-145 A, PM-146 A</td></tr>
 </table></table></div></div>
 <div class="pg"></div><h1>관리자 리뷰 관리 화면 (이어서) · 신고 처리·리뷰 사진 활용 <span class="b3">3차</span></h1>
-<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 3차 · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
+<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · 2026-12-08 · 마케팅·전시 묶음 리뷰 도메인 컬럼 정의서(제안), 리뷰 결정 PM-101~PM-147 기준 · 모두 3차 (설계, 구현 전) · 동그라미 번호 = 오른쪽 표의 저장 위치 · 화면 배치는 설명용이고 결정 대상이 아님</div>
 <div class="wrap"><div class="screen">
  <div class="bar"><span>ADMIN · 리뷰</span><span class="steps">리뷰 목록 · <b>신고 처리</b> · 임시조치 · <b>사진 활용</b></span></div>
  <div class="cols">
