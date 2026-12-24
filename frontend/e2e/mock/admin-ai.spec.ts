@@ -413,3 +413,24 @@ test("저장 단추를 빠르게 두 번 눌러도 요청은 한 번만 나가�
   await expect(d).toBeHidden();
   expect(n).toBe(2);
 });
+
+test("사진 올리기를 빠르게 두 번 눌러도 한 장만 올라간다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3 }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  let n = 0;
+  await page.route("**/api/admin/styles/1/media", async (r) => {
+    n++;
+    await new Promise((x) => setTimeout(x, 300));
+    await json(r, { styleMediaId: 9 }, 201);
+  });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("button", { name: "올리기" }).first().click();
+  const d = page.getByRole("dialog", { name: "이미지·영상 올리기" });
+  await d.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await d.getByLabel("관리 제목 (필수)").fill("정면");
+  await d.getByRole("button", { name: "올리기", exact: true }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await expect(d).toBeHidden();
+  expect(n).toBe(1);
+});
