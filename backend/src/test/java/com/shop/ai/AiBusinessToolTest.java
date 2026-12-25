@@ -223,7 +223,7 @@ class AiBusinessToolTest {
     @DisplayName("비교: 앞 기간의 순매출이 0보다 작으면 차이만 주고 비율은 비운다")
     void compareWithNegativeBase() {
         when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(List.of(sale("2026-12-05", "PC", 100_000, 1, 0)));
-        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(List.of(sale("2026-12-04", "PC", -20_000, 0, 20_000)));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(List.of(sale("2026-11-28", "PC", -20_000, 0, 20_000)));
         assertThat(run(stat(500), "sales_stat", "from", day("2026-12-05"), "compare", "Y").summary()).containsEntry("previousNetSales", -20_000L).containsEntry("netSalesDiff", 120_000L)
                 .containsEntry("netSalesDiffRt", null).containsEntry("orderCntDiffRt", null).containsEntry("canceledDiff", -20_000L);
     }
@@ -234,9 +234,9 @@ class AiBusinessToolTest {
         List<Map<String, Object>> now = List.of(row("rank", 1, "keyId", 1L, "keyCd", "OUTER", "keyNm", "코트", "orderQty", 1L, "orderAmt", 5000L, "canceledQty", 0L, "canceledAmt", 0L),
                 row("rank", 2, "keyId", 2L, "keyCd", "KNIT", "keyNm", "니트", "orderQty", 1L, "orderAmt", 3000L, "canceledQty", 0L, "canceledAmt", 0L));
         when(stats.products(day("2026-12-05"), day("2026-12-05"), "CATEGORY", 3)).thenReturn(now);
-        when(stats.products(day("2026-12-04"), day("2026-12-04"), "CATEGORY", 3)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L), row("keyId", 8L, "orderAmt", 900L), row("keyId", 9L, "orderAmt", 800L)));
+        when(stats.products(day("2026-11-28"), day("2026-11-28"), "CATEGORY", 3)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L), row("keyId", 8L, "orderAmt", 900L), row("keyId", 9L, "orderAmt", 800L)));
         when(stats.sales(day("2026-12-05"), day("2026-12-05"), null)).thenReturn(full("2026-12-05", 1));
-        when(stats.sales(day("2026-12-04"), day("2026-12-04"), null)).thenReturn(full("2026-12-04", 1));
+        when(stats.sales(day("2026-11-28"), day("2026-11-28"), null)).thenReturn(full("2026-11-28", 1));
         Rows r = run(stat(3), "product_stat", "from", day("2026-12-05"), "groupBy", "CATEGORY", "compare", "Y");
         assertThat(cond(r)).containsEntry("groupBy", "소분류");
         assertThat(r.rows()).noneMatch(m -> m.containsKey("styleNo"));
@@ -287,6 +287,21 @@ class AiBusinessToolTest {
         Rows cut = run(stat(3), "product_stat", "compare", "Y");
         assertThat((List<Map<String, Object>>) cut.summary().get("movers")).extracting(x -> x.get("styleNo")).containsExactly("MW26FWCT001");
         assertThat(cond(cut).get("compareNote").toString()).contains("두 기간에 모두 나온 것에서만");
+    }
+
+    @Test
+    @DisplayName("상품의 수량 셋 (STB-111): 판매 수량은 그대로 두고, 반품 수량과 취소·반품을 뺀 순판매 수량을 따로 준다. 합계도 같다")
+    void soldReturnedNet() {
+        Map<String, Object> a = item(1, 900_000), b = item(2, 100_000);
+        a.put("orderQty", 10L); a.put("canceledQty", 2L); a.put("returnedQty", 3L);
+        b.put("orderQty", 4L); b.put("returnedQty", 5L);   // 앞 기간에 판 것이 이번에 반품됨: 순판매는 음수일 수 있다
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(a, b));
+        Rows r = run(stat(500), "product_stat");
+        assertUnits(r);
+        assertThat(r.rows().get(0)).containsEntry("soldQty", 10L).containsEntry("returnedQty", 3L).containsEntry("netQty", 5L);
+        assertThat(r.rows().get(1)).containsEntry("netQty", -1L);
+        assertThat(r.summary()).containsEntry("soldQty", 14L).containsEntry("returnedQty", 8L).containsEntry("netQty", 4L);
+        assertThat(cond(r).get("note").toString()).contains("netQty만 취소와 반품을 뺀");
     }
 
     private static Map<String, Object> item(long id, long amt) {
