@@ -308,7 +308,6 @@ public class PointLedgerService {
 
     /**
      * 확정된 적립을 거둔다 (12-3 A, PYC-210 A). 그 적립 건에서 먼저, 모자라면 기한이 이른 다른 건에서. 처음 준 금액을 넘겨 거두지 않는다.
-     * 쓰지 못하고 사라진 금액은 거둘 것이 아니다(23번): 500원 중 200원을 쓰고 300원이 소멸했으면 200원까지만. 모자란 금액에도 넣지 않는다.
      * 모자란 금액은 돌려주기만 한다. 잔액은 음수가 되지 않는다. 환불에서 빼거나 알리는 일은 부르는 쪽이 같은 트랜잭션에서 한다.
      *
      * @param cause               거두는 원인. 예: CLAIM_ITEM:{클레임 상품}:{승인 수량 누계}, RESTRICT:{노출 제한}
@@ -322,7 +321,7 @@ public class PointLedgerService {
         PointLedgerRow a = mapper.find(pointLedgerId);
         if (!"ACCRUAL".equals(a.pointTransactionTypeCd) || !"CONFIRMED".equals(a.pointLedgerStatusCd)) throw new IllegalStateException("확정된 적립만 거둔다. 예정은 취소한다: " + pointLedgerId);
         String key = "CLAWBACK:" + pointLedgerId + ":" + cause;
-        long want = collectable(a, key, amt, deductedFromRefundAmt);
+        long want = Math.max(0, Math.min(amt, a.pointAmt - mapper.sumClawedBack(pointLedgerId, key) - deductedFromRefundAmt));
         PointLedgerRow done = mapper.findByKey(key);
         if (done != null) return new Clawback(done.pointLedgerId, -done.pointAmt, Math.max(0, want + done.pointAmt));
         List<PointLedgerRow> lots = new ArrayList<>(mapper.findSpendable(owner, today()));
@@ -339,24 +338,6 @@ public class PointLedgerService {
         r.claimId = claimId;
         r.refundRequestId = refundRequestId;
         return new Clawback(insert(r), got, want - got);
-    }
-
-    /**
-     * 저장하기 전에 보는 회수: 거둘 금액(takenAmt)과 모자랄 금액(shortageAmt). 거둘 금액의 셈은 clawback과 같고 읽기만 한다. 아직 하지 않은 새 원인을 물을 때 쓴다.
-     *
-     * @param restoringAmt 같은 처리에서 먼저 되돌릴 적립금. 거둘 수 있는 잔액으로 본다
-     */
-    @Transactional(readOnly = true, propagation = Propagation.SUPPORTS)
-    public Clawback previewClawback(long pointLedgerId, long amt, long deductedFromRefundAmt, long restoringAmt) {
-        PointLedgerRow a = mapper.find(pointLedgerId);
-        if (a == null || !"ACCRUAL".equals(a.pointTransactionTypeCd) || !"CONFIRMED".equals(a.pointLedgerStatusCd)) return new Clawback(null, 0, 0);
-        long want = collectable(a, "", amt, deductedFromRefundAmt), got = Math.min(want, mapper.sumSpendable(survivorOf(a.memberId), today()) + restoringAmt);
-        return new Clawback(null, got, want - got);
-    }
-
-    /** 거둘 수 있는 금액: 준 금액에서 이미 거둔 것, 환불에서 뺀 것, 쓰지 못하고 사라진 것을 뺀다 */
-    private long collectable(PointLedgerRow a, String key, long amt, long deductedFromRefundAmt) {
-        return Math.max(0, Math.min(amt, a.pointAmt - mapper.sumClawedBack(a.pointLedgerId, key) - deductedFromRefundAmt - mapper.sumLapsed(a.pointLedgerId, today())));
     }
 
     /** 유효기한이 지난 적립 건의 남은 금액을 없앤다. 회원 한 명이 트랜잭션 하나. 없앤 금액을 돌려준다 */
