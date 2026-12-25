@@ -87,6 +87,7 @@ public class AiOpsService {
         List<Map<String, Object>> statuses = mapper.countRunsByStatus(since);
         statuses.forEach(x -> flag(x, "test"));
         m.put("statuses", statuses);
+        m.put("notJoined", mapper.countNotJoined(since));
         m.put("calls", mapper.sumCalls(since));
         m.put("budgets", budgets);
         m.put("limitUsd", limit);
