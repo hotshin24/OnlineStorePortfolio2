@@ -530,11 +530,14 @@ class DeliveryCompletionTest {
         Shipped s = shipped(1, 1);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
-        var r = com.shop.demo.ConfirmRehearsal.rehearse(jdbc, confirm, clock::set);
+        var r = com.shop.demo.ConfirmRehearsal.rehearse(jdbc, confirm, clock::set, true);
         r.forEach((k, v) -> System.out.println("[확정예행] " + k + " = " + v));
         assertThat(r).containsEntry("이력이 두 번 생긴 상품", 0L).containsEntry("배송 완료가 아니던 상품에 생긴 이력", 0L).containsEntry("배송 완료가 아니던 상품이 그대로", true).containsEntry("예정일보다 이른 확정", 0L);
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
         assertThat((Long) r.get("새 확정 이력")).isEqualTo(r.get("이제 확정된 상품"));
+        var again = com.shop.demo.ConfirmRehearsal.rehearse(jdbc, confirm, clock::set, false);   // 남긴 처음 상태에 이어서
+        again.forEach((k, v) -> System.out.println("[확정예행 이어서] " + k + " = " + v));
+        assertThat(again).containsEntry("이어서 센 것", true).containsEntry("새 확정 이력", r.get("새 확정 이력")).containsEntry("이력이 두 번 생긴 상품", 0L).containsEntry("배송 완료가 아니던 상품이 그대로", true);
     }
 
     @Test
