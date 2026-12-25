@@ -167,6 +167,8 @@ def CP(t, pk, src, **k):
     # 행 하나를 베껴 칸 몇 개만 바꿔 넣는다
     body = next(b for f in VN.vfiles() for b in re.findall(r'CREATE TABLE ' + t + r' \((.*?)\n\)', open(f, encoding='utf8').read(), re.S))
     cs = [c for c, r in re.findall(r'^  ([A-Z][A-Z0-9_]+) (.*)$', body, re.M) if c not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY', pk) and ' GENERATED ' not in r]
+    cs += [c for f in VN.vfiles() for b in re.findall(r'^ALTER TABLE ' + t + r'\n(.*?);$', open(f, encoding='utf8').read(), re.S | re.M) for c, r in re.findall(r'^  ADD COLUMN (\w+) (.*)$', b, re.M) if ' GENERATED ' not in r and c not in cs]   # 뒤에 더한 칸도 베낀다
+    assert not set(k) - set(cs), (t, '없는 칸', set(k) - set(cs))
     return f"INSERT INTO {t} ({', '.join(cs)}) SELECT {', '.join(str(k.get(c, c)) for c in cs)} FROM {t} WHERE {pk} = {src};"
 
 
@@ -242,7 +244,7 @@ def AGAIN2(**k):   # 버전 2에서 다시 요청 (3번 줄)
     return CP(RO, 'CLOSING_REOPENING_ID', 2, **{**dict(REOPENING_SN=3, CLOSING_REOPENING_STATUS_CD="'REQUESTED'", BEFORE_CLOSING_VERSION_NO=2, REQUESTED_AT="'2026-12-05 09:00:00'", CREATED_AT="'2026-12-05 09:00:00'", **{x: 'NULL' for x in ('DECIDED_BY_ADMIN_USER_ID', 'DECIDED_AT', 'RECLOSED_BY_ADMIN_USER_ID', 'RECLOSED_AT', 'AFTER_CLOSING_VERSION_NO', 'AFTER_ACCOUNTING_POLICY_VER')}, BEFORE_ACCOUNTING_POLICY_VER='AFTER_ACCOUNTING_POLICY_VER',
         **{'AFTER_' + x: 'NULL' for x in _BF}, **{'BEFORE_' + x: 'AFTER_' + x for x in _BF}), **k}) + ' SET @r = LAST_INSERT_ID(); '
 CYCLE = APPROVE() + RECLOSE()
-DEC = CP(MC, 'SETTLEMENT_CLOSING_ID', 2, CLOSING_YM="'202612'", SETTLEMENT_CLOSING_STATUS_CD="'OPEN'", PRE_CLOSED_AT='NULL') + f" UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = '2027-01-01 05:40:00', CLOSING_VERSION_NO = 1 WHERE CLOSING_YM = '202612';"   # 12월도 가마감
+DEC = CP(MC, 'SETTLEMENT_CLOSING_ID', 2, CLOSING_YM="'202612'", SETTLEMENT_CLOSING_STATUS_CD="'OPEN'", PRE_CLOSED_AT='NULL', CLOSING_VERSION_NO=0) + f" UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = '2027-01-01 05:40:00', CLOSING_VERSION_NO = 1 WHERE CLOSING_YM = '202612';"   # 12월도 가마감
 BREAK += [('승인만 하고 달을 열지 않음', f"UPDATE {RO} SET CLOSING_REOPENING_STATUS_CD = 'APPROVED', DECIDED_BY_ADMIN_USER_ID = 12, DECIDED_AT = '2026-12-03 14:00:00' WHERE CLOSING_REOPENING_ID = 2;", 'CLOSING_VERSION'),
  ('요청 없이 가마감한 달을 엶', f"UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', PRE_CLOSED_AT = NULL WHERE SETTLEMENT_CLOSING_ID = 2;", 'CLOSING_VERSION'), ('다시 가마감했는데 버전이 오르지 않음', CYCLE + f"UPDATE {MC} SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_ID = 2;", 'CLOSING_VERSION'),
  ('다시 가마감한 줄을 지움', CYCLE + f"DELETE FROM {RO} WHERE CLOSING_REOPENING_ID = 2;", 'CLOSING_VERSION'),
