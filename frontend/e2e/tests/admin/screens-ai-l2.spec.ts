@@ -17,7 +17,7 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "''");
 
 /** 가짜 모델의 대본 맨 앞에 한 줄을 둔다. 서버가 부를 때마다 파일을 다시 읽는다. 시험이 끝나면 되돌린다 */
 let original: string | undefined;
-function script(agent: string, tools: object[], reply: object) {
+function script(agent: string, tools: object[], reply: object | string) {
   original ??= readFileSync(SCRIPT, "utf8");
   writeFileSync(SCRIPT, JSON.stringify([{ agent, tools, reply }, ...JSON.parse(original)]));
 }
@@ -250,9 +250,13 @@ if (ON.includes("BUSINESS_SIMULATOR"))
   });
 
 if (["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR"].every((x) => ON.includes(x)))
-  test("물류 담당: 가격, 상품 등록, 매출 도우미는 보이지 않고, 상품 조회 권한이 있는 표시·광고 점검은 가격 부분만 권한 없음으로 빠진다", async ({ page }) => {
+  test("물류 담당: 가격, 상품 등록, 매출 도우미는 보이지 않고, 상품 조회 권한이 있는 표시·광고 점검은 가격 부분만 권한 없음으로 빠진다", async ({ page, admin }) => {
     // 물류 역할의 권한표(관리자 설계 AD-40 B): 상품은 조회만 있고 가격 변경과 통계는 없다
     const id = sql("SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = 'MW26FWCT101'")[0][0];
+    // 데모의 wh.ich에는 담당 브랜드가 없어 상품 상세가 열리지 않는다. 설계대로 브랜드 전체 범위를 준다 (AD-44 B)
+    const who = sql("SELECT ADMIN_USER_ID FROM SYS_ADMIN_USER WHERE LOGIN_ID = 'wh.ich'")[0][0];
+    if (sql(`SELECT COUNT(*) FROM SYS_ADMIN_USER_SCOPE WHERE ADMIN_USER_ID = ${who} AND REVOKED_AT IS NULL AND SCOPE_TYPE_CD = 'BRAND'`)[0][0] === "0")
+      await admin.call("POST", `/api/admin/admin-users/${who}/scopes`, { scopeTypeCd: "BRAND", allTargetYn: "Y", warehouseId: null, brandId: null, validFromAt: null, validToAt: null, reasonCd: "DUTY_CHANGED", reasonCn: "화면 시험" });
     const mine = await asWarehouse(page, `/products/styles/${id}`);
     for (const cd of ["PRICE_REVIEW", "PRODUCT_DRAFT", "SALES_ANALYST", "BUSINESS_SIMULATOR"]) expect(mine, cd).not.toContain(cd);
     await expect(page.getByRole("heading", { name: /^AI 표시·광고 점검/ })).toBeVisible();
@@ -269,13 +273,14 @@ if (["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSIN
   });
 
 if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"].every((x) => ON.includes(x))) {
-  // 총괄은 한 실행에서 두 번 부른다: 나누기와 모으기. 대본은 물음에 든 단계 이름으로 가른다
+  // 총괄은 한 실행에서 두 번 부른다: 나누기와 모으기
   const chief = (contains: string, reply: object) => {
     script("OPERATIONS_MEETING", [], reply);
     const all = JSON.parse(readFileSync(SCRIPT, "utf8")) as object[];
     writeFileSync(SCRIPT, JSON.stringify([{ ...all[0], contains }, ...all.slice(1)]));
   };
-  const plan = (...agents: string[]) => chief("[단계: 나누기]", { parts: agents.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) });
+  // 가짜 모델은 이번 질문의 글만 견준다. 모으기의 글에만 [부분별 답]이 있고 나누기는 그 나머지다. 대본은 앞의 것이 먼저라 모으기를 나중에 넣는다
+  const plan = (...agents: string[]) => chief("", { parts: agents.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) });
   const member = (page: Page, name: string) => card(page, "참여한 도우미").getByRole("listitem").filter({ has: page.getByRole("heading", { name: new RegExp(`^${name}`) }) });
   async function meet(page: Page): Promise<Locator> {
     const posts: string[] = [];
@@ -295,7 +300,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     await aggregate(admin);
     const from = day(7), to = day(1);
     plan("SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER");
-    chief("[단계: 모으기]", { order: ["DAILY_CHECK_EXPLAINER", "SALES_ANALYST"], conflicts: [] });   // 고르지 않은 운영은 뒤에 남아야 한다
+    chief("[부분별 답]", { order: ["DAILY_CHECK_EXPLAINER", "SALES_ANALYST"], conflicts: [] });   // 고르지 않은 운영은 뒤에 남아야 한다
     script("SALES_ANALYST", [{ name: "product_stat", args: { from, to, limit: 5 } }], answer({ tables: [{ ref: "r2", title: "", columns: ["styleNo", "soldQty", "salesAmt"], rows: [0, 1, 2] }] }));
     await page.goto(`${ADMIN}/ai/meeting`);
     const before = snapshot(), report = await meet(page), parts = names(report);
@@ -316,7 +321,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
 
   test("운영 회의실: 한 도우미가 실패하고 총괄이 권유를 적어도, 나머지 부분은 나오고 그 권유는 어디에도 없다", async ({ page }) => {
     plan("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER");
-    chief("[단계: 모으기]", { order: ["OPERATIONS_ASSISTANT"], conflicts: [], opinion: "가격 요청을 승인하세요" });   // 정한 칸 밖의 글: 차례째로 버린다
+    chief("[부분별 답]", { order: ["OPERATIONS_ASSISTANT"], conflicts: [], opinion: "가격 요청을 승인하세요" });   // 정한 칸 밖의 글: 차례째로 버린다
     script("DAILY_CHECK_EXPLAINER", [{ name: "batch_runs" }], "정한 모양이 아닌 글");
     await page.goto(`${ADMIN}/ai/meeting`);
     const report = await meet(page);
