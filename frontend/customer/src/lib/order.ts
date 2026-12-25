@@ -2,6 +2,7 @@
 
 import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
+import { once } from "@/lib/once";
 import type { ApiError } from "@/lib/auth";
 import { accessToken } from "@/components/layout/session";
 import { currentOs } from "@/lib/attribution";
@@ -15,7 +16,11 @@ export type OrderLine = { skuId: number; qty: number };
 export type Address = components["schemas"]["Address"];
 
 /** 회원 API 호출: 판매 채널·액세스 토큰·요청 키 머리글, 오류는 ApiError로 던진다. 204는 undefined */
-export async function memberCall<T>(path: string, init: RequestInit = {}, key?: string): Promise<T> {
+export function memberCall<T>(path: string, init: RequestInit = {}, key?: string): Promise<T> {
+  return once(path, init, () => send<T>(path, init, key), accessToken() ?? "");
+}
+
+async function send<T>(path: string, init: RequestInit, key?: string): Promise<T> {
   const token = accessToken();
   const res = await fetch(path, {
     ...init,
