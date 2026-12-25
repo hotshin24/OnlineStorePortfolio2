@@ -1,0 +1,73 @@
+import { reasonHeaders, type AccessReason } from "./accessReason";
+import { adminCall } from "./api";
+import { label, REVIEW_HIDDEN_REASON } from "../config/codes";
+import { useSafeAction } from "./useSafeAction";
+
+// 관리자 상품평 API (22번, 예시 docs/db/2-4차구현/18번_상품평/04_관리자_응답예시.md, 18번).
+// 신고 수·할 수 있는 처리·아직 숨김인 까닭은 서버 값만 쓴다. 판매자 답글·영상·적립금은 꺼 둔 기능이라 자리도 두지 않고(12-25 07:35 승인), 권리침해·도움돼요 구역은 확인 뒤에 더한다.
+
+export type ReviewRow = {
+  reviewId: number; styleNo: string; productName: string; colorName: string; sizeName: string | null; rating: number; bodyPreview: string | null; photoCount: number;
+  status: string; hiddenReason: string | null; hiddenAt: string | null; openReports: { body: number; media: number; sellerReply: number; oldestAt: string | null };
+  objection: { at: string; hiddenByAdminName: string | null } | null; tempMeasureEndAt: string | null; createdAt: string; editedAt: string | null;
+};
+export type ReviewPage = { page: number; size: number; totalCnt: number; items: ReviewRow[] };
+export type ReviewCounts = { reportPending: number; objectionPending: number; tempMeasureEndingSoon: number };
+export type ReviewPhoto = {
+  mediaId: number; width: number; height: number; status: string; inspection: string; hiddenReason: string | null; hiddenAt: string | null; hiddenByAdminName: string | null; openReportMembers: number;
+  /** 숨긴 사진을 다시 보일 수 없는 까닭. null이면 됨 */
+  showBlockedReason: string | null;
+};
+export type ReviewReport = {
+  reportId: number; target: string; mediaId: number | null; reason: string; detail: string | null; reporterMemberNo: string | null; reportedAt: string; beforeLastEdit: boolean;
+  result: string; comment: string | null; falseReport: boolean; processedAt: string | null; processedByAdminName: string | null;
+};
+export type Moderation = {
+  moderationId: number; rowVersion: number; sequence: number; trigger: string; reason: string; detail: string | null; hiddenAt: string; hiddenByAdminName: string | null;
+  reportMembersWhenHidden: number | null; tempMeasureEndAt: string | null; state: string; closedAt: string | null;
+  objection: { at: string; content: string | null; result: string | null; resultReason: string | null; processedAt: string | null; processedByAdminName: string | null } | null;
+};
+export type ReviewAction = { action: "HIDE" | "REPUBLISH" | "DELETE" | "REPORT_PROCESS" | "OBJECTION_JUDGE" | "PHOTO_HIDE"; allowed: boolean; reason: string | null; message: string | null };
+export type ReviewDetail = {
+  reviewId: number; rowVersion: number; status: string;
+  product: { styleId: number; styleNo: string; productName: string; colorName: string; sizeName: string | null };
+  order: { orderNo: string; orderItemNo: string; deliveredAt: string | null; remainingQty: number } | null;
+  writer: { memberNo: string | null; displayName: string | null; withdrawn: boolean };
+  rating: number; sizeFeedback: string | null; body: string | null; compensationText: string | null; gradeName: string | null; helpfulCount: number;
+  createdAt: string; editedAt: string | null; editCount: number;
+  photos: ReviewPhoto[]; moderations: Moderation[]; reports: ReviewReport[];
+  history: { at: string; from: string | null; to: string; actorType: string; adminName: string | null; reason: string | null }[];
+  remainingHoldReasons: string[]; actions: ReviewAction[];
+};
+export type Target = { target: string; mediaId: number | null };
+
+const BASE = "/api/admin/reviews";
+
+export const fetchReviews = (q: URLSearchParams): Promise<ReviewPage> => adminCall(`${BASE}?${q}`);
+export const fetchReviewCounts = (): Promise<ReviewCounts> => adminCall(`${BASE}/counts`);
+export const fetchReview = (id: string, reason: AccessReason): Promise<ReviewDetail> => adminCall(`${BASE}/${encodeURIComponent(id)}`, { headers: reasonHeaders(reason) });
+export const photoSrc = (reviewId: number, mediaId: number) => `${BASE}/${reviewId}/media/${mediaId}`;
+/** 상품평 처리: 모두 상세와 같은 모양을 돌려준다 */
+export const reviewCall = (id: number, path: string, body: Record<string, unknown>) => adminCall<ReviewDetail>(`${BASE}/${id}/${path}`, { method: "POST", body: JSON.stringify(body) });
+
+const KEYS = ["review", "reviews", "reviewCounts"];
+export const useReviewAction = (fn: () => Promise<ReviewDetail>, onDone: (r: ReviewDetail) => void) => useSafeAction(KEYS, fn, onDone);
+
+/** 처리 뒤에도 숨김이면 남은 까닭을 모두 적는다 (PM-427 A의 조건) */
+export function resultText(done: string, r: ReviewDetail): string {
+  if (r.status !== "HIDDEN" || r.remainingHoldReasons.length === 0) return done;
+  return `${done} 다른 사유가 남아 있어 아직 숨김입니다: ${r.remainingHoldReasons.map((x) => (x === "OBJECTION_PENDING" ? "이의 심사" : label(REVIEW_HIDDEN_REASON, x))).join(", ")}`;
+}
+/** 처리 전 신고를 대상(글, 사진마다, 답글)으로 묶음. 답글은 처리 방법이 정해지지 않아 뺌 */
+export function pendingTargets(d: ReviewDetail): (Target & { key: string; reports: ReviewReport[] })[] {
+  const m = new Map<string, Target & { key: string; reports: ReviewReport[] }>();
+  for (const r of d.reports) {
+    if (r.result !== "PENDING" || r.target === "SELLER_REPLY") continue;
+    const key = `${r.target}:${r.mediaId ?? ""}`;
+    if (!m.has(key)) m.set(key, { key, target: r.target, mediaId: r.mediaId, reports: [] });
+    m.get(key)!.reports.push(r);
+  }
+  return [...m.values()];
+}
+
+export const targetName = (t: Target, d: ReviewDetail) => (t.target === "BODY" ? "글" : `사진 ${d.photos.findIndex((p) => p.mediaId === t.mediaId) + 1 || `#${t.mediaId}`}`);

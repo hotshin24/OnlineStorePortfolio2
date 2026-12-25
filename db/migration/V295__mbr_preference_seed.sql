@@ -5,7 +5,7 @@
 SET NAMES utf8mb4;
 
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106052, 1055, 'MEMBER_POLICY', 'PREFERENCE_PERIOD', '취향 계산 기간', 'Preference Period', '구매 확정이 이 기간 안인 주문만 센다. 바꾸면 규칙 버전을 올리고 다음 밤에 모두 다시 계산한다 (C-404 B) [제안]', 140, 'Y', '365', 'DAY', 'INTEGER', '30', '730', 'SYSTEM', 'FLYWAY:V295'),
+(106052, 1055, 'MEMBER_POLICY', 'PREFERENCE_PERIOD', '취향 계산 기간', 'Preference Period', '구매 확정이 이 기간 안인 주문만 센다. 바꾸면 규칙 버전을 올리고 다음 밤에 모두 다시 계산한다 (C-404 B) [제안]', 140, 'Y', '365', 'DAY', 'INTEGER', '30', '365', 'SYSTEM', 'FLYWAY:V295'),
 (106053, 1055, 'MEMBER_POLICY', 'PREFERENCE_HALF_LIFE', '취향 반감 기간', 'Preference Half Life', '이만큼 지난 주문은 절반으로 센다 (C-404 B) [제안]', 150, 'Y', '180', 'DAY', 'INTEGER', '30', '730', 'SYSTEM', 'FLYWAY:V295'),
 (106054, 1055, 'MEMBER_POLICY', 'PREFERENCE_HALF_SCORE_ORDER_COUNT', '50점이 되는 주문 수', 'Preference Half Score Order Count', '방금 산 주문이 이만큼이면 50점. 주문이 늘수록 100에 가까워진다 (C-404 B) [제안]', 160, 'Y', '2', 'COUNT', 'INTEGER', '1', '20', 'SYSTEM', 'FLYWAY:V295'),
 (106055, 1055, 'MEMBER_POLICY', 'PREFERENCE_SELECTED_SCORE', '직접 고른 관심의 점수', 'Preference Selected Score', '있던 행은 다음에 저장할 때 바뀐다 (38-2, C-404 B)', 170, 'Y', '80', NULL, 'INTEGER', '0', '100', 'SYSTEM', 'FLYWAY:V295'),
