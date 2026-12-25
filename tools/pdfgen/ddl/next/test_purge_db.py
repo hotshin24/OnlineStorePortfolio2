@@ -51,6 +51,8 @@ try:
     er = [(os.path.basename(f), x) for f in VN.vfiles() for x in m.run(open(f, encoding='utf-8').read())[1][:2]]; say('V 파일 전부 오류 0', not er, er)
     sql, n, _w, _m, _l = VN.rows_sql(TS.migration_columns(VN.MIG)); e = m.run(sql, force=True)[1]; say(f'테스트 데이터 {n}행 오류 0', not e, e[:2])
     ids = [int(x) for x in m.run('SELECT ORDER_ID FROM ORD_ORDER ORDER BY 1;')[0].split()]; print('   테스트 주문', len(ids))
+    # 주문 1이 쓴 쿠폰을 장바구니가 아직 고르고 있는 상태를 둔다. 칸을 비우지 않으면 쿠폰을 지우지 못한다 (OC-344 A)
+    o, e = m.run('UPDATE ORD_CART SET SELECTED_MEMBER_COUPON_ID = 8801 WHERE MEMBER_ID IS NOT NULL ORDER BY CART_ID LIMIT 1; SELECT ROW_COUNT();'); say('장바구니가 주문 1의 쿠폰을 고름', not e and o.strip() == '1', (o, e))
     # 주문 1에 예산 원장 세 줄(예약, 확정, 환원)을 둔다. 테스트 자료의 원장은 주문 행이 없는 번호(90001~)라 지우는 단계를 보지 못한다
     _L = ("INSERT INTO PRM_DISCOUNT_POLICY_BUDGET_LEDGER (DISCOUNT_POLICY_BUDGET_LEDGER_ID, DISCOUNT_POLICY_ID, BUDGET_EVENT_TYPE_CD, BUDGET_EVENT_KEY_VAL, REQUESTED_AMT, RESERVED_DELTA_AMT, USED_DELTA_AMT, RESERVED_AFTER_AMT, USED_AFTER_AMT,"
           " BUDGET_AMT, OCCURRED_AT, ORDER_ID, ORDER_ITEM_ID, PAYMENT_ID, SOURCE_BUDGET_LEDGER_ID, BUDGET_EVENT_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ")
