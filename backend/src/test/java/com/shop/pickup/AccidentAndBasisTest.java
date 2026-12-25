@@ -319,6 +319,11 @@ class AccidentAndBasisTest {
         assertThat(approvalQueries.detail(low, OTHER, true).actions()).satisfies(a -> { assertThat(a.get("APPROVE")).isNull(); assertThat(a.get("WITHDRAW")).isNotNull(); });
         assertThat(approve(OTHER, low)).isEqualTo("APPROVED");
         assertThat(row(SHIPMENT, id)).containsEntry("COMPENSATION_CLAIM_AMT", new java.math.BigDecimal(50_000));
+        // 승인받아 낮춘 뒤 80,000원보다 작은 금액으로 다시 올리기: 승인 없이 되고, 승인을 요청하면 필요 없다고 알린다. 다시 낮추는 것은 승인이 필요하다 (D23-57)
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> approvals.request(SHIPMENT, id, ask("CLAIM_AMOUNT_REDUCTION", 60_000, null), version(id)));
+        admin(() -> money.changeClaim(SHIPMENT, id, 60_000, version(id)));
+        fails(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, () -> money.changeClaim(SHIPMENT, id, 50_000, version(id)));
+        assertThat(approve(OTHER, request(ADMIN, id, ask("CLAIM_AMOUNT_REDUCTION", 50_000, null)))).isEqualTo("APPROVED");
 
         admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 50_000, null, NOW, version(id)));
         admin(() -> money.received(SHIPMENT, id, 50_000, NOW, version(id)));
@@ -328,7 +333,7 @@ class AccidentAndBasisTest {
         fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> approvals.request(SHIPMENT, id, ask("CLAIM_WITHDRAWAL", 0, "CLAIM_WITHDRAWN"), version(id)));   // 받은 금액이 있으면 철회가 아니다
         assertThat(approve(OTHER, request(ADMIN, id, ask("REDUCED_SETTLEMENT", 50_000, "SETTLEMENT_CONFIRMED")))).isEqualTo("APPROVED");
         assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "CLOSED").containsEntry("ACCIDENT_CLOSE_REASON_CD", "SETTLEMENT_CONFIRMED");
-        assertThat(reasons(id)).containsExactly("COMPENSATION_CLAIMED", "REDUCTION_APPROVED", "COMPENSATION_CLAIMED", "COURIER_DECIDED", "REDUCTION_APPROVED", "SETTLEMENT_CONFIRMED");
+        assertThat(reasons(id)).containsExactly("COMPENSATION_CLAIMED", "REDUCTION_APPROVED", "COMPENSATION_CLAIMED", "COMPENSATION_CLAIMED", "REDUCTION_APPROVED", "COMPENSATION_CLAIMED", "COURIER_DECIDED", "REDUCTION_APPROVED", "SETTLEMENT_CONFIRMED");
 
         // 같은 박스, 같은 유형을 다시 청구
         long again = accepted(box);
