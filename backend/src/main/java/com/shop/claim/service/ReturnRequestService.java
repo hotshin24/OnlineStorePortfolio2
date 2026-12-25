@@ -47,7 +47,8 @@ public class ReturnRequestService {
     public record ItemView(long orderItemId, String orderItemNo, String styleNm, String colorNm, String sizeNm, int requestedQty,
                            int approvedQty, String itemResultCd, String reasonCd, String reasonDetail, int courierLostQty, String confirmedReasonCd) {}
     public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
-                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items) {}
+                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items,
+                            /* 택배 회수가 있을 때만 */ com.shop.pickup.service.CustomerPickupQuery.View pickup) {}
 
     /**
      * 관리자가 검수하고 확정한 반품 사유 (대기-53). 고객이 고른 사유는 그대로 두고 따로 적는다.
@@ -64,8 +65,10 @@ public class ReturnRequestService {
     private final Clock clock;
 
     private final com.shop.pickup.mapper.PickupReturnMapper pickups;
+    private final com.shop.pickup.service.CustomerPickupQuery pickupViews;
 
-    public ReturnRequestService(ClaimMapper mapper, com.shop.pickup.mapper.PickupReturnMapper pickups, Clock clock) {
+    public ReturnRequestService(ClaimMapper mapper, com.shop.pickup.mapper.PickupReturnMapper pickups, com.shop.pickup.service.CustomerPickupQuery pickupViews, Clock clock) {
+        this.pickupViews = pickupViews;
         this.mapper = mapper;
         this.pickups = pickups;
         this.clock = clock;
@@ -422,13 +425,14 @@ public class ReturnRequestService {
             items.computeIfAbsent(num(r.get("CLAIM_ID")), k -> new ArrayList<>()).add(new ItemView(num(r.get("ORDER_ITEM_ID")), str(r.get("ORDER_ITEM_NO")),
                     str(r.get("STYLE_NM")), str(r.get("COLOR_DISPLAY_NM")), str(r.get("SIZE_NM")), (int) num(r.get("REQUESTED_QTY")),
                     (int) num(r.get("APPROVED_QTY")), str(r.get("ITEM_RESULT_CD")), str(r.get("CUSTOMER_REASON_CD")), str(r.get("REASON_DETAIL_DESC")), (int) num(r.get("CONFIRMED_COURIER_LOST_QTY")), str(r.get("CONFIRMED_REASON_CD"))));
+        Map<Long, com.shop.pickup.service.CustomerPickupQuery.View> pv = pickupViews.ofOrder(orderId);
         List<ClaimView> out = new ArrayList<>();
         for (Map<String, Object> r : mapper.listClaims(orderId)) {  // 신청 목록
             List<ItemView> is = items.getOrDefault(num(r.get("CLAIM_ID")), List.of());
             boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
             boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
             out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
-                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is));
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, pv.get(num(r.get("CLAIM_ID")))));
         }
         return out;
     }

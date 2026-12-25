@@ -457,6 +457,39 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("고객의 반품 화면: 접수 전에는 회수 주소를 바꿀 수 있고 접수하면 막힌다. 이름은 가리고, 박스마다 상태와 기록을 본다. 남의 반품 주소는 없는 것으로 답한다")
+    void customerPickupView() {
+        Made m = made(2);
+        var before = pickupOf(m);
+        assertThat(before.addressChangeable()).isTrue();
+        assertThat(before.parcels()).isEmpty();
+        assertThat(before.senderNm()).isEqualTo("김*문");
+        var a = customerPickups.address(MEMBER, m.orderNo(), m.claimNo());
+        assertThat(a.detailAddress()).isEqualTo("101동 1001호");
+        fails(ErrorCode.PICKUP_NOT_FOUND, () -> customerPickups.address(MEMBER + 1, m.orderNo(), m.claimNo()));
+
+        List<String> nos = book(m, 1, 1).trackingNos();
+        assertThat(pickupOf(m).addressChangeable()).isFalse();
+        event(nos.get(0), "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        event(nos.get(0), "ARRIVE", LocalDateTime.of(2026, 12, 11, 10, 0));
+        clock.set(LocalDateTime.of(2026, 12, 11, 12, 0));
+        track(nos.get(0));
+        var v = pickupOf(m);
+        assertThat(v.partlyArrived()).isTrue();
+        assertThat(v.lost()).isFalse();
+        assertThat(v.parcels()).extracting("trackingNo", "waybillStatusCd", "hasHistory").containsExactly(org.assertj.core.api.Assertions.tuple(nos.get(0), "DELIVERED", true),
+                org.assertj.core.api.Assertions.tuple(nos.get(1), "INVOICE_ISSUED", false));
+        assertThat(orderQuery.waybillEvents(MEMBER, m.orderNo(), nos.get(0), 10, null).items()).extracting(e -> e.statusCd()).containsExactly("DELIVERED", "PICKED_UP");
+    }
+
+    @Autowired com.shop.pickup.service.CustomerPickupQuery customerPickups;
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
+
+    private com.shop.pickup.service.CustomerPickupQuery.View pickupOf(Made m) {
+        return claims.viewForMember(MEMBER, m.orderNo()).claims().stream().filter(c -> c.claimNo().equals(m.claimNo())).findFirst().orElseThrow().pickup();
+    }
+
+    @Test
     @DisplayName("분실로 환불한 뒤 찾은 상품을 반품 확인으로 다시 환불하지 못한다. 따로 보낸 다른 상품이라고 지금의 분실 수량으로 확인하면 받는다 (D23-40)")
     void foundAfterLossRefund() {
         Made m = made(3, 1);
