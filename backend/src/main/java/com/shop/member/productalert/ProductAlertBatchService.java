@@ -69,12 +69,17 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
     private final TransactionTemplate tx;
     private final TransactionTemplate newTx;
     private final boolean sendEnabled;
+    private final com.shop.cart.CartMapper carts;
+    private final com.shop.member.setting.MemberSettingService settings;
     /** 보내는 시간대를 보는 시계. 시험에서 바꾼다 */
     Clock hours;
 
     public ProductAlertBatchService(BatchRunner runner, ProductAlertMapper mapper, MemberLockSupport locks, MemberAccountMapper members, MemberPolicy policy,
                                     InventoryPolicy stockPolicy, StockQueryService stock, ProductQueryService products, NotificationService notifications, Clock clock,
-                                    PlatformTransactionManager tm, @Value("${shop.member.product-alert.send-enabled:false}") boolean sendEnabled) {
+                                    PlatformTransactionManager tm, @Value("${shop.member.product-alert.send-enabled:false}") boolean sendEnabled,
+                                    com.shop.cart.CartMapper carts, com.shop.member.setting.MemberSettingService settings) {
+        this.carts = carts;
+        this.settings = settings;
         this.runner = runner;
         this.mapper = mapper;
         this.locks = locks;
@@ -102,6 +107,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
                 r.statusChangedAt = ctx.now();
                 r.deleteDueAt = ctx.now().plusDays(policy.restockSentRetentionDays());
                 if (mapper.markFailed(r) != 1) return Outcome.SKIPPED;
+                carts.syncRestock(mapper.find(r.productNotificationRequestId).memberId, new Row());
                 ctx.count("failed");
                 return Outcome.SUCCESS;
             }));
@@ -168,7 +174,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
             if (r == null) return false;
             locks.lockShared(r.memberId);
             MemberState m = members.findMember(r.memberId);
-            if (m == null || !"ACTIVE".equals(m.memberStatusCd) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
+            if (m == null || !"ACTIVE".equals(m.memberStatusCd) || !receives(r) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
             NotificationType type = ProductAlertService.typeOf(r.notificationRequestTypeCd);
             String key = type.name() + ":" + id + ":" + KEY_AT.format(r.requestedAt);
             int before = notifications.countRequests(key);   // 보내기 직전에 조건이 사라져 대기로 돌아온 신청은 키가 달라야 다시 보낸다
@@ -195,7 +201,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
 
     /**
      * 시간대, 신청 취소, 회원 상태, 재고와 판매 상태를 다시 본다.
-     * 회원 수신 설정은 표(MBR_MEMBER_SETTING)가 생기면 여기에 더한다. 그 전에는 발송을 켜지 않는다.
+     * 회원의 수신 설정도 본다. 끈 동안에는 보내지 않고 신청은 남긴다 (C-250 A).
      */
     @Override
     public Hold beforeSend(NotificationSendRow row) {
@@ -204,11 +210,16 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         Duration wait = AlertHours.untilOpen(hours);
         if (!wait.isZero()) return new Hold(now().plus(wait));
         MemberState m = members.findMember(r.memberId);
-        if (m == null || !"ACTIVE".equals(m.memberStatusCd)) return new Hold(null);
+        if (m == null || !"ACTIVE".equals(m.memberStatusCd) || !receives(r)) return new Hold(null);
         ColorItem c = visibleSomewhere(r.styleColorId);
         if (c == null) return new Hold(null);
         if (r.skuId == null) return "ON_SALE".equals(c.saleState) ? null : new Hold(null);
         return c.skus.stream().anyMatch(k -> k.skuId.equals(r.skuId) && k.purchasable) ? null : new Hold(null);
+    }
+
+    private boolean receives(Row r) {
+        var s = settings.notifications(r.memberId);
+        return r.skuId == null ? s.launch() : s.restock();
     }
 
     /** 조건이 사라져 보내지 않은 신청은 다시 기다린다. 다음 입고나 판매 시작 때 받는다. 취소한 신청은 행이 없어 그대로다 */
@@ -235,7 +246,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         r.statusChangedAt = now();
         r.notificationSentAt = at;
         r.deleteDueAt = at.plusDays(policy.restockSentRetentionDays());
-        mapper.markSent(r);   // 0행이면 취소했거나 다시 신청한 뒤에 온 옛 결과
+        if (mapper.markSent(r) == 1) carts.syncRestock(row.memberId, new Row());   // 0행이면 취소했거나 다시 신청한 뒤에 온 옛 결과
     }
 
     // ---------------------------------------------------------------- 지우기
@@ -254,6 +265,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
                 default -> {
                     int sum = 0;
                     for (Integer d; (d = tx.execute(s -> mapper.deleteDue(ctx.now(), 1000))) > 0; ) sum += d;
+                    tx.executeWithoutResult(s -> carts.clearStaleRestock(new Row()));   // 신청을 지운 장바구니 표시도 끈다 (OC-49 B)
                     yield sum;
                 }
             };

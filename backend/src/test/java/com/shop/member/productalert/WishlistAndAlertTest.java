@@ -434,6 +434,27 @@ class WishlistAndAlertTest {
     }
 
     @Test
+    @DisplayName("수신 설정: 가입할 때 행이 생기고, 끄면 건너뛰어 다음 사람이 받는다. 이미 만든 알림도 보내기 직전에 멈추고, 신청은 남는다 (C-250 A)")
+    void notificationSetting() throws Exception {
+        Member a = join(), b = join();
+        long ia = request(a), ib = request(b);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER_SETTING WHERE MEMBER_ID IN (?, ?)", Integer.class, a.id(), b.id())).isEqualTo(2);
+        call(put("/api/members/me/notification-settings"), a, "{\"restock\":false,\"launch\":true,\"rowVersion\":0}", 200);
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        assertThat(status(ia)).isEqualTo("WAITING");
+        assertThat(status(ib)).isEqualTo("SEND_REQUESTED");
+        long send = sendIdOf(ib);
+        call(put("/api/members/me/notification-settings"), b, "{\"restock\":false,\"launch\":true,\"rowVersion\":0}", 200);
+        deliver(b, send);
+        assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+        assertThat(status(ib)).isEqualTo("WAITING");
+        call(put("/api/members/me/notification-settings"), b, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
+        batch.sendRestock(SKU);
+        assertThat(status(ib)).isEqualTo("SEND_REQUESTED");
+    }
+
+    @Test
     @DisplayName("발송기가 잡은 뒤에 취소해도 업체를 부르지 않는다")
     void canceledAfterClaim() throws Exception {
         Member m = join();
@@ -573,6 +594,7 @@ class WishlistAndAlertTest {
         long id = request(m);
         wishes.add(m.id(), SalesChannel.PC, COLOR, new WishlistService.Input("PRODUCT_LIST", null, null));
         arrive(5, 5);
+        jdbc.update("INSERT INTO ORD_CART (MEMBER_ID, SKU_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'SYSTEM', 'TEST')", m.id(), SKU);
         batch.sendRestock(SKU);
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = ?, WITHDRAWAL_SCHEDULED_AT = ?, WITHDRAWAL_TYPE_CD = 'SELF', WITHDRAWAL_REASON_CD = 'LOW_USAGE' WHERE MEMBER_ID = ?",
                 now().minusDays(8), now().minusMinutes(1), m.id());
@@ -581,6 +603,8 @@ class WishlistAndAlertTest {
         withdrawals.confirmWithdrawals();
         assertThat(jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = ?", String.class, m.id())).isEqualTo("WITHDRAWN");
         assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = ?) + (SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE MEMBER_ID = ?)",
+                Integer.class, m.id(), m.id())).isZero();
+        assertThat(jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM ORD_CART WHERE MEMBER_ID = ?) + (SELECT COUNT(*) FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = ?)",
                 Integer.class, m.id(), m.id())).isZero();
         assertThat(jdbc.queryForObject("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE BUSINESS_REF_ID = ? AND NOTIFICATION_SEND_ID > ? AND NOTIFICATION_TYPE_CD = 'MBR_RESTOCK'",
                 String.class, id, maxSend)).isEqualTo("CANCELED");

@@ -122,7 +122,7 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 44개, 이름으로 부르는 DB 프로시저 21개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 44개, 이름으로 부르는 DB 프로시저 22개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
@@ -134,7 +134,7 @@ class BatchAdminTest {
                 // 고객센터, 상품 알림, 기획전 (3차, 9번의 V97·V101·V104). 서버를 만드는 세션이 뺀다
                 "CLM_INQUIRY_DEADLINE_MONITOR", "CLM_INQUIRY_AUTO_CLOSE", "CLM_INQUIRY_PURGE",
                 "PRM_DISPLAY_PUBLISH", "PRM_DISPLAY_PURGE", "PRM_DISPLAY_DAILY_CHECK");
-        assertThat(BatchAdminService.PROCEDURES).hasSize(21);
+        assertThat(BatchAdminService.PROCEDURES).hasSize(22);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
                 + " WHERE r.BATCH_RUN_ID = ?", String.class, running);

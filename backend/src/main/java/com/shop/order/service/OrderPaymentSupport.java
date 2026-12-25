@@ -40,10 +40,12 @@ public class OrderPaymentSupport {
     private final com.shop.order.OrderPolicy policy;
 
     private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.cart.CartService carts;
 
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy,
-            com.shop.order.discount.OrderCoupons coupons) {
+            com.shop.order.discount.OrderCoupons coupons, com.shop.cart.CartService carts) {
+        this.carts = carts;
         this.coupons = coupons;
         this.policy = policy;
         this.memberLocks = memberLocks;
@@ -106,6 +108,7 @@ public class OrderPaymentSupport {
         memberLocks.lockSharedBeforeStock(o.memberId);
         coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
+        carts.ordered(o.orderId, o.memberId);   // 장바구니에서 산 줄 지우기. 주문한 뒤 담은 것은 남김 (OC-389 A)
         notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
     }
 
