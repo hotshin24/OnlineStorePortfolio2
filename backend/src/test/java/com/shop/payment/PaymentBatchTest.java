@@ -564,12 +564,80 @@ class PaymentBatchTest {
         pg.prepareInquiry(pk, req -> new PgPayment("CANCELED", pk, null, null, null, AMOUNT, 0L, null, null, null, null, null, no));
         jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9 WHERE PAYMENT_NO = ?", no);
         batch.inquireUnknownApprovals();
-        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("APPROVED_AT", null).containsEntry("PG_TRANSACTION_NO", null).containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(1));
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("APPROVED_AT", null).containsEntry("APPROVED_AMT", new java.math.BigDecimal(0)).containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(1));
         assertThat(processing(no)).containsEntry("PG_PAYMENT_STATUS_RAW_VAL", "CANCELED").containsEntry("MANUAL_CHECK_REASON_CD", "STATUS_MISMATCH");
         assertThat((String) processing(no).get("RESULT_CONFIRM_REASON_CN")).contains("남은 금액 0원", "확인 불가: 승인 시각, 취소 내역");
         assertThat(refundRequests(no)).isEmpty();
         assertThat(refundQuery.hasUnconfirmedPayment(orderIdOf(orderNo))).isFalse();
         assertThat(refundQuery.canceledWithoutCharge(orderIdOf(orderNo))).isTrue();   // 남은 청구 0원은 PG가 답한 사실이다
+    }
+
+    @Autowired com.shop.payment.service.PaymentExceptionService exceptions;
+    @Autowired com.shop.payment.mapper.PaymentMonitorMapper monitors;
+
+    private void inquireAt(String no) {
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+    }
+
+    private long unknownAlerts() {
+        return ((Number) monitors.unknownCounts(NOW.plusDays(1)).get("PAYMENTS")).longValue();
+    }
+
+    @Test
+    @DisplayName("전액 취소라는 답이 있을 때만 담당자가 확인을 끝낸다: 결제 상태는 결과 불명 그대로, 알림에서 빠지고, 같은 답이면 다시 열리지 않고, 답이 달라지면 다시 열린다 (PYC-243)")
+    void closeCanceledCheckAndReopen() {
+        var memo = new com.shop.payment.service.PaymentExceptionService.ManualConfirm("NONE", "PG 관리자 화면에서 전액 취소와 남은 금액 0원 확인", "UNKNOWN");
+        String no = startCard(newOrder()), pk = unknownPayment(no);
+        PgPayment canceled = new PgPayment("CANCELED", pk, null, null, null, AMOUNT, 0L, null, null, null, null, null, no);
+        pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9 WHERE PAYMENT_NO = ?", no);
+        inquireAt(no);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> exceptions.manualConfirm(1, no, memo)).hasMessageContaining("승인됐는지 모르는 결제");   // 증빙이 없으면 끝낼 수 없다
+
+        pg.prepareInquiry(pk, req -> canceled);
+        inquireAt(no);
+        long before = unknownAlerts();
+        assertThat(exceptions.manualConfirm(1, no, memo).resolved()).isTrue();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN");
+        assertThat(processing(no).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        assertThat(unknownAlerts()).isEqualTo(before - 1);
+
+        inquireAt(no);   // 같은 답
+        assertThat(processing(no).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        assertThat(payment(no)).containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(24));
+        pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
+        inquireAt(no);   // 응답이 없는 것은 새 불일치가 아니다
+        assertThat(processing(no).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+
+        pg.prepareInquiry(pk, req -> approval(pk, no));   // 이제 승인이라고 답함
+        inquireAt(no);
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN");
+        assertThat(processing(no)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "STATUS_MISMATCH").containsEntry("PG_RESULT_CODE_RAW_VAL", "CANCELED_CONTRADICTED");
+        assertThat(unknownAlerts()).isEqualTo(before);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> exceptions.manualConfirm(1, no, memo)).hasMessageContaining("승인됐는지 모르는 결제");
+        inquireAt(no);   // 자동 조회는 몇 번을 물어도 정하지 않는다
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN");
+        assertThat(exceptions.inquire(1, no).paymentStatusCd()).isEqualTo("APPROVED");   // 담당자가 확인하고 다시 조회하면 지금 답을 따른다
+    }
+
+    @Test
+    @DisplayName("담당자가 끝낸 취소 결제에 남은 금액이 생겼거나 거래가 없다고 답하면 다시 연다. 실패로 정하지 않는다 (PYC-243)")
+    void closedCanceledCheckReopens() {
+        var memo = new com.shop.payment.service.PaymentExceptionService.ManualConfirm("NONE", "PG 확인", "UNKNOWN");
+        for (boolean notFound : new boolean[] {false, true}) {
+            String no = startCard(newOrder()), pk = unknownPayment(no);
+            pg.prepareInquiry(pk, req -> new PgPayment("CANCELED", pk, null, null, null, AMOUNT, 0L, null, null, null, null, null, no));
+            inquireAt(no);
+            exceptions.manualConfirm(1, no, memo);
+            pg.prepareInquiry(pk, req -> {
+                if (notFound) throw new com.shop.payment.pg.PgNotFoundException("NOT_FOUND_PAYMENT");
+                return new PgPayment("CANCELED", pk, null, null, null, AMOUNT, 1000L, null, null, null, null, null, no);
+            });
+            inquireAt(no);
+            assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN");
+            assertThat(processing(no)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "STATUS_MISMATCH");
+        }
     }
 
     @Test

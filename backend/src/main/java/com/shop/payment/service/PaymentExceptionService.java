@@ -89,6 +89,7 @@ public class PaymentExceptionService {
             PaymentRow p = PaymentService.pick(ps, p0.paymentId);
             PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
             if (!undecided(p)) return view(p, false, "다른 처리가 먼저 확정했습니다");
+            if (PaymentService.CANCELED_CONTRADICTED.equals(pr.pgResultCodeRawVal)) pr.pgResultCodeRawVal = null;   // 담당자가 확인하고 다시 조회했으므로 지금 답을 따른다 (PYC-243)
             boolean changed = payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
             boolean resolved = false;
             // 이 조회가 새 예외(금액·상태 불일치)를 열었으면 끝낸 것으로 두지 않는다
@@ -108,11 +109,12 @@ public class PaymentExceptionService {
             if (in.seenStatusCd() != null && !in.seenStatusCd().equals(p.paymentStatusCd))
                 throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "결제가 다른 처리에서 바뀌었습니다. 지금 " + p.paymentStatusCd);
             if (!open(pr)) throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외 처리를 기다리는 결제가 아닙니다.");
-            if (undecided(p)) throw new BusinessException(ErrorCode.PAYMENT_EVIDENCE_REQUIRED,
+            // 결과 불명이라도 PG가 전액 취소, 남은 금액 0원이라고 답한 결제는 확인 일을 끝낼 수 있다. 결제 상태는 바꾸지 않는다 (PYC-243 조건부 A)
+            if (undecided(p) && !("UNKNOWN".equals(p.paymentStatusCd) && PaymentService.CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal))) throw new BusinessException(ErrorCode.PAYMENT_EVIDENCE_REQUIRED,
                     "승인됐는지 모르는 결제는 닫을 수 없습니다. PG에 다시 조회해 승인이나 실패가 확인되면 닫힙니다.");
             if (mapper.resolveProcessing(p.paymentId, now(), adminId, null, new Audited() {}) == 0)
                 throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "예외가 다른 처리에서 끝났습니다.");
-            return view(p, true, "예외 완료");
+            return view(p, true, undecided(p) ? "남은 청구가 없는 것을 확인하고 끝냄. 결제 상태는 결과 불명 그대로" : "예외 완료");
         });
     }
 
