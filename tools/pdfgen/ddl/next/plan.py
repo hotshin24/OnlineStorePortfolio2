@@ -22,7 +22,7 @@ UNITS = [
     # 15번: 마케팅·전시 12개와 회원 2개. V60(등급 쿠폰 칸 비우기)과 V67(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
     {'file': 'V61__prm_policy.sql', 'basis': 'PM-154 A, PM-159 A~PM-161 A, PM-163, PM-164 A, PM-168 A~PM-170 A',
      'tables': [('prm', 'PRM_CAMPAIGN'), ('prm', 'PRM_DISCOUNT_POLICY'), ('prm', 'PRM_DISCOUNT_POLICY_RULE')]},
-    {'file': 'V62__prm_policy_detail.sql', 'basis': 'PM-155 B, PM-157 A, PM-163~PM-169 A, PM-172 A, PM-174 A, PM-175 A, PM-177 A, PM-178 A, PM-186 A',
+    {'file': 'V62__prm_policy_detail.sql', 'merged': True, 'basis': 'PM-155 B, PM-157 A, PM-163~PM-169 A, PM-172 A, PM-174 A, PM-175 A, PM-177 A, PM-178 A, PM-186 A',
      'tables': [('prm', 'PRM_DISCOUNT_POLICY_TARGET'), ('prm', 'PRM_DISCOUNT_POLICY_APPROVAL_HIST'), ('prm', 'PRM_DISCOUNT_POLICY_BUDGET_LEDGER'),
                 ('prm', 'PRM_DISCOUNT_POLICY_DAILY_STAT'), ('prm', 'PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE')]},
     {'file': 'V63__prm_coupon.sql', 'basis': 'PM-176 A, PM-179 A~PM-185 A',
@@ -31,7 +31,7 @@ UNITS = [
      'tables': [('cols', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'), ('cols', 'MBR_SANCTION')]},
     {'file': 'V65__prm_sys_values.sql', 'basis': 'PM-170 A, PM-181 A (재사용 금지 번호 유형 2개)',
      'changes': [('SYS_RETIRED_KEY', 'CK_SYS_RETIRED_KEY_RETIRED_KEY_TYPE_CD')]},
-    {'file': 'V66__code_prm_mbr_phase2.sql', 'basis': 'PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V66__code_prm_mbr_phase2.sql', 'merged': True, 'basis': 'PM-154 A~PM-186 A, C-312 A~C-315 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     {'file': 'V69__pay_ledger.sql', 'basis': 'PYC-229 A~PYC-231 A, PYC-237 A, PYC-240 A, WC-432 A, NS-119 B', 'tables': [('pay', x) for x in ('PAY_DEPOSIT_PAYOUT_REQUEST', 'PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER')]},
     {'file': 'V70__pay_issue.sql', 'basis': 'PYC-232 A(현금영수증 칸 1개), PYC-236 A(1차 표 두 곳의 검사)', 'tables': [('pay', 'PAY_TAX_INVOICE')], 'changes': [('PAY_CASH_RECEIPT', 'ISSUE_REQUEST_NO'), ('PAY_CASH_RECEIPT', 'CK_PAY_CASH_RECEIPT_ISSUE_REQUEST_NO'), ('PAY_CASH_RECEIPT', 'UK_PAY_CASH_RECEIPT_ISSUE_REQUEST_NO'), ('PAY_CASH_RECEIPT', 'CK_PAY_CASH_RECEIPT_CASH_RECEIPT_PROCESS_STATUS_CD'), ('PAY_PAYMENT_REFUND_DETAIL', 'CK_PAY_PAYMENT_REFUND_DETAIL_TRANSFER_REFERENCE_NO')]},
     {'file': 'V71__pay_dispute_reconcile.sql', 'basis': 'PYC-233 A, PYC-234 A, WC-424 A', 'tables': [('pay', x) for x in ('PAY_CHARGEBACK', 'PAY_RECONCILIATION_RUN', 'PAY_RECONCILIATION_MISMATCH', 'PAY_PG_INCIDENT')]},
@@ -92,6 +92,12 @@ UNITS = [
     # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
     {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
+    # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
+    {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
+    {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
+    {'file': 'V203__mbr_ord_phase2.sql', 'basis': 'C-318 A, C-320 A~C-322 A, C-327 A, C-328 조건부 A, NS-125 A, OC-390 A, OC-393 A (2026-12-25 승인)',
+     'tables': [('cols', x) for x in ('MBR_ACCOUNT_MERGE_HIST', 'MBR_PROFILE_IMAGE', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_MEMBER_ELIGIBILITY')] + [('ord', 'ORD_GUEST_ORDER_DETAIL'), ('ord', 'ORD_ORDER_SUPPLEMENT')]},
+    {'file': 'V204__code_mbr_ord_phase2.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

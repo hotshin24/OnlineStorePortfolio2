@@ -550,7 +550,9 @@ CODES = {
   ('SCM_RELOCATION', '창고 선반 이동 작업', 'Relocation Work', '선반 이동 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_STOCKTAKE', '창고 실사 작업', 'Stocktake Work', '실사 상태, 재실사 대기·확정 대기 포함 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
-  ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차')),
+  ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
+  ('MBR_ACCOUNT_MERGE_HIST', '회원 계정 병합 이력', 'Member Account Merge History', '병합 상태 `MERGE_STATUS_CD` (회원 C-318 A). 보관: 원래 행과 같이. 2차'),
+  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -914,6 +916,7 @@ LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
 LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAMPAIGN_NO'), ('RETIRED_KEY_TYPE', 'COUPON_PACK_NO')]  # 2026-12-25 마케팅·전시 2차 확정 (PM-170 A, PM-181 A): 105231~105240
 LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN')]  # 2026-12-25 WC-411 A: 늦은 블록 12 (105901~105940)
 LATE_VALS15 = [('STATUS_HIST_TARGET', 'PAY_RECONCILIATION_MISMATCH'), ('STATUS_HIST_TARGET', 'PAY_DEPOSIT_PAYOUT_REQUEST'), ('STATUS_HIST_TARGET', 'MBR_SANCTION')]  # 2026-12-25 결제 2차 확정 (PYC-234 A, PYC-237 A): 늦은 블록 11에서 데이터 변경 대상 DCT_LATE13 뒤(105236~)
+LATE_VALS16 = [('STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST'), ('STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE')]  # 2026-12-25 회원 2차 확정 (C-318 A, C-320 A): 2번이 나눈 106401~106600의 끝 106581~106600
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -923,6 +926,7 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in LATE_VALS16})
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CAMPAIGN_NO'): '2차', ('RETIRED_KEY_TYPE_CD', 'COUPON_PACK_NO'): '2차', ('TARGET_TABLE_NM', 'PRM_CAMPAIGN'): '2차', ('TARGET_TABLE_NM', 'MBR_SANCTION'): '2차', ('TARGET_TABLE_NM', 'PAY_RECONCILIATION_MISMATCH'): '2차', ('TARGET_TABLE_NM', 'PAY_DEPOSIT_PAYOUT_REQUEST'): '2차'})  # PM-170 A, PM-181 A
 CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
