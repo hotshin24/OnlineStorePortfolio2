@@ -85,7 +85,7 @@ class PickupRandomWalkTest {
                         Line l = linesOf(box).get(0);
                         int s1 = l.shortageQty(), a = r.nextInt(s1 + 1), b = r.nextInt(s1 - a + 1);
                         yield r.nextBoolean() ? step(did, "분실 확정 박스" + box, false, () -> h.counts.confirmLoss(box, h.waybills.get(box).rowVer, 7))
-                                : step(did, "원인 박스" + box + " 분실" + a + " 안 넣음" + b + " 다른 박스" + (s1 - a - b), false, () -> h.counts.resolve(box, l.pickupRequestItemId, a, b, s1 - a - b, l.rowVer, 7));
+                                : step(did, "원인 박스" + box + " 분실" + a + " 안 넣음" + b + " 다른 박스" + (s1 - a - b), false, () -> h.counts.resolve(box, l.pickupRequestItemId, a, b, s1 - a - b, "근거", l.rowVer, 7));
                     }
                 };
                 if (why != null) return why;
@@ -118,7 +118,7 @@ class PickupRandomWalkTest {
                     miss -= np;
                     int left = l.shortageQty() - np;
                     boolean gone = "BOX_LOST".equals(l.countMethodCd);   // 분실로 확정한 박스의 상품이 다른 박스에서 나왔으면 분실에서 빼야 한다
-                    String why = step(did, "원인 박스" + l.pickupWaybillId + (gone ? " 분실" : " 안 넣음") + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, gone ? np : 0, gone ? 0 : np, left, h.lines.get(PickupEndingsTest.key(l.pickupWaybillId, l.pickupRequestItemId)).rowVer, 7));
+                    String why = step(did, "원인 박스" + l.pickupWaybillId + (gone ? " 분실" : " 안 넣음") + np + " 다른 박스" + left, false, () -> h.counts.resolve(l.pickupWaybillId, l.pickupRequestItemId, gone ? np : 0, gone ? 0 : np, left, h.lines.get(PickupEndingsTest.key(l.pickupWaybillId, "근거", l.pickupRequestItemId)).rowVer, 7));
                     if (why != null) return why;
                 }
             }
