@@ -41,11 +41,13 @@ public class OrderShipmentSupport {
     private final org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners;
 
     private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.order.discount.OrderPoints points;
 
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
                                 com.shop.member.service.MemberLockSupport memberLocks,
                                 org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners,
-                                com.shop.order.discount.OrderCoupons coupons) {
+                                com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points) {
+        this.points = points;
         this.listeners = listeners;
         this.coupons = coupons;
         this.memberLocks = memberLocks;
@@ -70,9 +72,12 @@ public class OrderShipmentSupport {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
     }
 
+    /** 적립금을 되돌릴 수 있는 처리가 회원을 공유로 잡는 어떤 자리보다도 앞에서 부른다. 배타 */
+    public void lockMemberForPoints(OrderShipmentOrder o) { points.lockMember(o.memberId); }
+
     /** 결품이 재고 앞에서 부른다: 회원에 이어 되돌릴 쿠폰의 정책과 예산. 정책은 여러 주문이 함께 쓰므로 주문이 여럿이면 번호 순으로 한 번에 잠근다 */
     public void lockDiscountsBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
-        lockMembersBeforeStock(orders);
+        points.lockMembers(orders.stream().map(o -> o.memberId).toList());   // 결품은 적립금을 되돌리므로 공유가 아니라 배타
         coupons.lockBeforeStock(orders.stream().map(o -> o.orderId).toList());
     }
 

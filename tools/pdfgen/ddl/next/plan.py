@@ -109,10 +109,20 @@ UNITS = [
     {'file': 'V158__code_scm_settlement.sql', 'basis': '위의 두 파일과 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
+    {'file': 'V218__comment_sales_stat.sql', 'basis': 'STB-111 (V42)의 설명 (2번)', 'changes': [('PRD_SKU_SALES_DAILY_STAT', '*')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
     {'file': 'V203__mbr_ord_phase2.sql', 'basis': 'C-318 A, C-320 A~C-322 A, C-327 A, C-328 조건부 A, NS-125 A, OC-390 A, OC-393 A (2026-12-25 승인)',
      'tables': [('cols', x) for x in ('MBR_ACCOUNT_MERGE_HIST', 'MBR_PROFILE_IMAGE', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_MEMBER_ELIGIBILITY')] + [('ord', 'ORD_GUEST_ORDER_DETAIL'), ('ord', 'ORD_ORDER_SUPPLEMENT')]},
     {'file': 'V204__code_mbr_ord_phase2.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 8번: 알림 종류 하나(NS-126 A). 값과 문구는 V222(common/sysvals_p2.py). 뒤에 알림 종류를 더하는 파일도 모든 값을 담아야 한다
+ {'file': 'V221__clm_reason_changed_type.sql', 'basis': 'NS-126 A (2026-12-25 12:08 승인, docs/db/2차구현/남은답_2차_2026-12-25.md)',
+  'changes': [('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
+ # 8번: 배송 사고 승인 요청
+ {'file': 'V223__dlv_accident_approval.sql', 'basis': '배송 DC-281 A (2026-12-25 12:41 승인, docs/db/2차구현/질문_사고승인목록_DC-281.md). DC-282 A(13:03): 31칸', 'tables': [('dlv', 'DLV_ACCIDENT_APPROVAL_REQUEST')]},
+ {'file': 'V224__code_dlv_accident_approval.sql', 'basis': '배송 DC-281 A, DC-282 A, 공통코드 CM-9 A', 'codes': True},
+ # 8번: 임직원. 인증 목적 하나를 더하고, 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
+ {'file': 'V225__employee_email_and_limit.sql', 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
+  'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
