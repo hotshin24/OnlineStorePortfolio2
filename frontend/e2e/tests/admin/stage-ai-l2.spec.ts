@@ -58,12 +58,17 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       price(4500)];
   };
 
+  /** 판매 집계가 없으면 한 번 돌린다. 시험 하나만 골라 돌릴 때도 자료가 있게 */
+  const stats = async (admin: { call: (m: string, p: string, b: object) => Promise<unknown> }) => {
+    for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
+      if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
+      await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
+    }
+  };
+
   for (const [i, name] of ["아침 회의", "가격 결재 전 회의"].entries())
     test(`무대 회의실 ${i + 1}: ${name}`, async ({ page, admin }) => {
-      for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
-        if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
-        await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
-      }
+      await stats(admin);
       scripts(...meeting());
       const s = new Stage(page, `회의실${i + 1}`), main = page.getByRole("main");
       await page.goto(`${ADMIN}/ai/meeting`);
@@ -133,7 +138,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     });
 
   test("무대 회의실 3: 판단이 갈린 상품 (시연 자료를 만들고, 1920×1080)", async ({ browser, admin }) => {
-    void admin;
+    await stats(admin);
     const { styleNo } = await material();
     const { rank, lines } = crossScripts(styleNo);
     scripts(...lines);
@@ -203,7 +208,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
 
   // HACDS-1 A: 두 회차짜리 회의. 2차는 가격과 재고만 다시 조사한다. 값은 모두 실제 서버와 DB, 모델만 가짜
   test("무대 HACDS: 사람이 묻고, 다시 묻고, 대안을 견주고, 결정하러 간다 (1920×1080)", async ({ browser, admin }) => {
-    void admin;
+    await stats(admin);
     const { styleNo, requestNo } = await material(), { lines } = crossScripts(styleNo), AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
     scripts(lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게 적은데", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
@@ -240,6 +245,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await s.shot("4_2차끝");
     await s.media("hacds_round2");
     const box = page.getByRole("region", { name: /^대안 비교/ });
+    await box.getByRole("button", { name: "대안 비교하기" }).click();
     await expect(box.getByRole("listitem")).toHaveCount(3);
     await box.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await page.waitForTimeout(500);
