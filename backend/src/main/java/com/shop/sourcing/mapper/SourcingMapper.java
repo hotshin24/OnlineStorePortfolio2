@@ -28,7 +28,7 @@ public interface SourcingMapper {
 
     Map<String, Object> findSupplier(@Param("id") long id);
 
-    byte[] findSupplierContact(@Param("id") long id);
+    Map<String, Object> findSupplierContact(@Param("id") long id);
 
     List<Map<String, Object>> findVendorCandidates();
 

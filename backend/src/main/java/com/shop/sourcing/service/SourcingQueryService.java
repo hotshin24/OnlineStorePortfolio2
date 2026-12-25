@@ -52,9 +52,9 @@ public class SourcingQueryService {
         return LocalDate.now(clock);
     }
 
-    public List<Map<String, Object>> changes(ChangeFilter f) {
+    public List<Map<String, Object>> changes(ChangeFilter f, boolean canWrite, boolean canApprove) {
         if (f.brands() != null && f.brands().isEmpty()) return List.of();
-        return CamelRows.all(mapper.findChanges(f)).stream().map(c -> withChangeActions(c, f.approver(), true, f.approver() != null)).toList();
+        return CamelRows.all(mapper.findChanges(f)).stream().map(c -> withChangeActions(c, f.approver(), canWrite, canApprove)).toList();
     }
 
     /** 발주를 만들 상품: 브랜드, 고시 제조국, 사이즈 */

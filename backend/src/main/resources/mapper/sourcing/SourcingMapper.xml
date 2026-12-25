@@ -48,8 +48,7 @@
          WHERE s.EXTERNAL_VENDOR_ID = #{id}
     </select>
 
-    <resultMap id="bytes" type="_byte[]"><result column="CONTACT_JSON_ENC" typeHandler="org.apache.ibatis.type.ByteArrayTypeHandler"/></resultMap>
-    <select id="findSupplierContact" resultMap="bytes">SELECT CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id}</select>
+    <select id="findSupplierContact" resultType="map">SELECT CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = #{id}</select>
 
     <select id="findVendorCandidates" resultType="map">
         SELECT v.EXTERNAL_VENDOR_ID, v.VENDOR_CD, v.VENDOR_NM FROM SYS_EXTERNAL_VENDOR v

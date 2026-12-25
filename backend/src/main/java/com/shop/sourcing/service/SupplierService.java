@@ -172,7 +172,8 @@ public class SupplierService {
 
     /** 원문 연락처. 컨트롤러가 열람 사유와 접속 기록을 맡는다 */
     public List<Contact> contacts(long id) {
-        byte[] enc = mapper.findSupplierContact(id);
+        Map<String, Object> row = mapper.findSupplierContact(id);
+        byte[] enc = row == null ? null : (byte[]) row.get("CONTACT_JSON_ENC");
         return enc == null ? List.of() : List.of(JSON.readValue(cipher.decryptToString(enc), Contact[].class));
     }
 

@@ -159,16 +159,11 @@ public class AdminSourcingController {
     public Page orderList(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String orderNo, @RequestParam(required = false) String styleNo,
                           @RequestParam(required = false) Long supplierId, @RequestParam(defaultValue = "OPEN") String status,
                           @RequestParam(required = false) LocalDate dueFrom, @RequestParam(required = false) LocalDate dueTo,
-                          @RequestParam(defaultValue = "false") boolean waitingForMe, @RequestParam(defaultValue = "false") boolean mine,
+                          @RequestParam(defaultValue = "false") boolean waitingForMe, @RequestParam(defaultValue = "false") boolean unissued,
                           @RequestParam(defaultValue = "false") boolean overdue,
                           @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
-        Long me = waitingForMe || mine ? p.adminUserId() : null;
-        return queries.orders(filter(p, orderNo, styleNo, supplierId, status, dueFrom, dueTo, waitingForMe, overdue, me), page, size);
-    }
-
-    private OrderFilter filter(AdminPrincipal p, String orderNo, String styleNo, Long supplierId, String status, LocalDate dueFrom, LocalDate dueTo,
-                               boolean waiting, boolean overdue, Long me) {
-        return new OrderFilter(orderNo, styleNo, supplierId, "ALL".equals(status) ? null : status, dueFrom, dueTo, me, waiting, overdue, brands(p), queries.today());
+        return queries.orders(new OrderFilter(orderNo, styleNo, supplierId, "ALL".equals(status) ? null : status, dueFrom, dueTo, waitingForMe ? p.adminUserId() : null, overdue, unissued,
+                brands(p), queries.today()), page, size);
     }
 
     /** 발주할 상품과 사이즈, 고시 제조국 */
@@ -270,11 +265,12 @@ public class AdminSourcingController {
 
     // ---------------------------------------------------------------- 발주 변경
 
-    /** 결재할 변경 (처음 값). mineToApprove=false면 상태 조건으로 */
+    /** view: MINE(처음 값, 내가 결재할 것) | OPEN | DONE | ALL */
     @GetMapping("/purchase-order-changes")
     @AdminPermission(menu = "SCM_PURCHASE_ORDER", action = "READ")
-    public List<Map<String, Object>> changeList(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status, @RequestParam(defaultValue = "true") boolean waitingForMe) {
-        return queries.changes(new ChangeFilter(null, status, waitingForMe ? p.adminUserId() : null, brands(p)));
+    public List<Map<String, Object>> changeList(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(defaultValue = "MINE") String view) {
+        List<String> perms = authz.permissions(p.adminUserId());
+        return queries.changes(new ChangeFilter(null, p.adminUserId(), view, brands(p)), perms.contains("SCM_PURCHASE_ORDER:WRITE"), perms.contains("SCM_PURCHASE_ORDER:APPROVE"));
     }
 
     @PostMapping("/purchase-orders/{orderNo}/changes")
