@@ -471,6 +471,36 @@ class ReviewIndependentTest {
     }
 
     @Test
+    @DisplayName("[23] 배송 완료 취소로 숨은 글에 다섯 회원이 신고하거나, 다섯 신고로 숨은 뒤 배송 완료가 취소돼도: 다시 받았을 때 처리하지 않은 신고 다섯이 있으면 보이지 않는다. 두 회원이 여러 번 신고한 것은 둘로 센다 (D23-2, D23-9)")
+    void redeliveredWithReports() {
+        Map<String, String> ends = new TreeMap<>();
+        for (String order : List.of("취소 먼저", "신고 먼저", "신고 두 명")) {
+            clean();   // 같은 주문 번호로 다시 산다
+            rows();
+            Item i = buy(1);
+            long id = write(i);
+            Runnable revert = () -> {
+                jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", i.orderItemId);
+                inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+                assertThat(statusOf(id)).isEqualTo("HIDDEN");
+            };
+            int taken = 0, people = order.equals("신고 두 명") ? 2 : 5;
+            if (order.equals("취소 먼저")) revert.run();
+            for (int round = 0; round < 3; round++) for (int m = 2; m < 2 + people; m++) {
+                try { report(m, id, null); taken++; } catch (BusinessException e) { assertThat(e.code()).isNotNull(); }
+            }
+            if (!order.equals("취소 먼저")) revert.run();
+            int waiting = jdbc.queryForObject("SELECT COUNT(DISTINCT REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD = 'PENDING'", Integer.class, id);
+            box(i.orderItemId);
+            inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+            ends.put(order, "받아들인 신고 " + taken + ", 기다리는 회원 " + waiting + ", 끝 " + statusOf(id) + " " + rounds(id));
+            assertThat(statusOf(id)).as(order + " " + ends).isEqualTo(waiting >= 5 ? "HIDDEN" : "PUBLISHED");
+        }
+        System.out.println("[23] 다시 배송 완료와 신고: " + ends);
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
     @DisplayName("[23] 구매 확정 뒤에 한 벌도 못 받은 것으로 확정된 상품에는 새로 쓸 수 없다 (이미 쓴 글은 숨겨지므로 같은 기준)")
     void writeAfterFullShortage() {
         Item i = buy(1);
@@ -535,7 +565,7 @@ class ReviewIndependentTest {
 
     private int logs(long id) { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID = ?", Integer.class, id); }
 
-    private long replyPending() { return ((Number) adminQueries.counts(List.of()).get("reportPending")).longValue(); }
+    private long replyPending() { return ((Number) adminQueries.counts(List.of(-1L)).get("reportPending")).longValue(); }
 
     private static String outcome(Object o) {
         return o instanceof BusinessException e ? e.code().name() : o instanceof RowVersionConflictException ? "VERSION" : o instanceof Exception e ? e.toString() : "ok";
@@ -627,7 +657,7 @@ class ReviewIndependentTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND CREATED_BY IN (?, ?)", Integer.class, id, "" + (BASE + 1), "" + (BASE + 2))).isZero();
         byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), pending(id), null, "문제없음", APPROVER));
         byAdmin(HIDER, () -> admin.hide(id, ver(id), "OTHER", "다른 상품 이야기", HIDER));
-        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 50).items()).noneMatch(x -> x.reviewId() == id);
+        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 30).items()).noneMatch(x -> x.reviewId() == id);
         refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(4, id));
         assertThat(violations(NOW)).isEmpty();
     }
