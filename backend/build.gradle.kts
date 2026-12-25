@@ -56,7 +56,7 @@ tasks.processTestResources {
 tasks.withType<Test> {
     useJUnitPlatform()
     systemProperty("user.timezone", "Asia/Seoul")
-    testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging { events("passed", "failed", "skipped", "standard_out"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 // 로컬 첫 관리자 손 SQL 값 계산 (IM-120 A, 로컬 DB 사용법 5-3). 테스트 소스의 도구라 운영 jar에는 들어가지 않는다
@@ -75,6 +75,12 @@ tasks.register<JavaExec>("demoSeed") {
 tasks.register<JavaExec>("demoOrders") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoOrders")
+}
+
+// 큰 DB 복사본에서 자동 구매 확정을 여러 번 돌려 보기 (STB-126). main에 합치지 않는다
+tasks.register<JavaExec>("confirmRehearsal") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.ConfirmRehearsal")
 }
 
 // 관리자 08 검수 흐름 데모 (IM-617 B): demoOrders 뒤 한 번. 검수 대기 사진·수정 검수·판매 중지를 실제 서비스로 (com.shop.demo.DemoProducts)

@@ -525,6 +525,19 @@ class DeliveryCompletionTest {
     }
 
     @Test
+    @DisplayName("큰 DB 예행 도구가 맞게 세는지: 배송 완료 1건을 세 번 돌려 확정은 한 번, 다른 상품은 그대로")
+    void rehearsal() {
+        Shipped s = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        var r = com.shop.demo.ConfirmRehearsal.rehearse(jdbc, confirm, clock::set);
+        r.forEach((k, v) -> System.out.println("[확정예행] " + k + " = " + v));
+        assertThat(r).containsEntry("이력이 두 번 생긴 상품", 0L).containsEntry("배송 완료가 아니던 상품에 생긴 이력", 0L).containsEntry("배송 완료가 아니던 상품이 그대로", true).containsEntry("예정일보다 이른 확정", 0L);
+        assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
+        assertThat((Long) r.get("새 확정 이력")).isEqualTo(r.get("이제 확정된 상품"));
+    }
+
+    @Test
     @DisplayName("고객 구매 확정: 출고 상태면 409, 배송 완료면 확정(CUSTOMER_ACTION), 다시 눌러도 그대로, 다른 회원은 404 (IM-112 A)")
     void customerConfirm() {
         Shipped s = shipped(1, 1);
