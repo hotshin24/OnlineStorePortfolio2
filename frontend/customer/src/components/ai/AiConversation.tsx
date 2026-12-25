@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useShell } from "@/components/layout/ShellProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
-import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
+import { aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readFound } from "@/lib/productSearch";
@@ -96,6 +97,15 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
   );
 }
 
+function GoToSize({ styleNo }: { styleNo?: string }) {
+  const { openAi } = useShell();
+  return (
+    <button type="button" className={styles.link} onClick={() => openAi("size", styleNo)}>
+      Open Find my size
+    </button>
+  );
+}
+
 /** numbered: 음성 쇼핑에서 "두 번째 거"라고 말할 수 있게 상품에 번호를 붙인다 */
 /** found: 상품 찾기 답이면 조건 줄이 있는 화면을 돌려준다. null이면 보통 답으로 그린다 */
 export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, found }: {
@@ -111,6 +121,14 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
       )}
     </p>
   );
+  // 치수가 든 것 같은 글은 서버가 AI에 보내지 않는다 (치수-글 A). 고객이 고쳐 쓰거나 치수 칸으로 간다
+  if (t.error?.code === MEASUREMENT_BLOCKED)
+    return (
+      <div role="alert" className={form.notice}>
+        <p>{sendErrorText(t.error)}</p>
+        <GoToSize styleNo={t.context?.targetNo} />
+      </div>
+    );
   if (t.error) return fail(sendErrorText(t.error));
   if (t.stalled) return fail("This is taking longer than usual and hasn't finished yet.", "Keep checking");
   const r = t.run;

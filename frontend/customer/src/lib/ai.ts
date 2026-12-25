@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { accessToken, useSession } from "@/components/layout/session";
 import type { AiApi, AiError, AiTurn } from "./aiRun";
 import { memberCall } from "./order";
 
@@ -15,7 +17,37 @@ export type AiTab = "find" | "size";
 /** 에이전트 코드 [제안: 3번이 정하면 여기만 바꿈] */
 export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER" };   // #1, #2
 
+let asked: { token: string; list: Promise<string[]> } | undefined;
+/** 서버가 지금 이 회원에게 열어 둔 도우미. 목록에 없으면 단추와 탭을 그리지 않는다. 사진 검색은 실제 업체로 보내는 스위치가 꺼져 있으면 서버가 목록에서 뺀다 */
+export function useAgents(): string[] {
+  const { status } = useSession();
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    const token = accessToken();
+    if (!AI_ENABLED || status !== "signedIn" || !token) return;
+    if (asked?.token !== token) {
+      const list = memberCall<{ agentCd?: string }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => a.agentCd ?? []) : []));
+      asked = { token, list };
+      list.catch(() => (asked = undefined));
+    }
+    let alive = true;
+    asked.list.then((l) => alive && setList(l), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [status]);
+  return status === "signedIn" ? list : [];
+}
+
+/** 글에 몸 치수가 있는 것 같아 서버가 AI에 보내지 않음 (치수-글 A) */
+export const MEASUREMENT_BLOCKED = "AI_MEASUREMENT_NOT_SENT";
+
+/** 이름을 소개하는 글이라 보내지 않음 */
+export const NAME_BLOCKED = "AI_NAME_NOT_SENT";
+
 export function sendErrorText(e: AiError): string {
+  if (e.code === NAME_BLOCKED) return "Please leave names out. We didn't send your message to AI. Tell us what you're looking for instead.";
+  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement, so we didn't send it to AI. Compare sizes with Find my size on the product page.";
   if (e.status === 401) return "Your session has ended. Please sign in again.";
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
   if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";

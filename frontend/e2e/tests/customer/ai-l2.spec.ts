@@ -14,8 +14,13 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
       ctx.fetch(`${BACKEND}/api/members/ai/runs${path}`, { method, data, headers: { "X-Sales-Channel": "PC", "Idempotency-Key": crypto.randomUUID(), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
     expect((await send(null, "POST", "", { agentCd: "PRODUCT_FINDER", question: "coat" })).status()).toBe(401);
     expect((await send(a.token, "POST", "", { agentCd: "OPERATIONS_ASSISTANT", question: "x" })).status()).toBe(403);   // 관리자 도우미는 회원에게 열리지 않음
-    for (const body of [{ agentCd: "PRODUCT_FINDER", question: "A warm coat" }, { agentCd: "SIZE_HELPER", question: "I am 172 cm", context: { screenCd: "PRODUCT_DETAIL", targetNo: "MW26FWCT101" } }]) {
-      const res = await send(a.token, "POST", "", body);
+    // 몸 치수가 든 글은 접수하지 않는다 (치수-글 A). 사이즈 도우미는 정해진 물음만 본문 없이 받는다 (사이즈-화면 A)
+    const refused = await send(a.token, "POST", "", { agentCd: "PRODUCT_FINDER", question: "I am 172 cm and my chest is 96 cm" });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).code).toBe("AI_MEASUREMENT_NOT_SENT");
+    const notes = () => ctx.fetch(`${BACKEND}/api/members/ai/products/MW26FWCT101/fit-notes/FIT`, { method: "POST", headers: { "X-Sales-Channel": "PC", "Idempotency-Key": crypto.randomUUID(), Authorization: `Bearer ${a.token}` } });
+    for (const start of [() => send(a.token, "POST", "", { agentCd: "PRODUCT_FINDER", question: "A warm coat" }), notes]) {
+      const res = await start();
       expect(res.status(), await res.text()).toBe(202);
       const { runNo } = await res.json();
       expect((await send(b.token, "GET", `/${runNo}`)).status()).toBe(404);

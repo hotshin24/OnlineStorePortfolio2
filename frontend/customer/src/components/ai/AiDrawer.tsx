@@ -9,6 +9,7 @@ import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
 import { AGENT, AI_ENABLED, type AiTab } from "@/lib/ai";
 import { AiConversation } from "./AiConversation";
+import { SizePanel } from "./SizePanel";
 import styles from "./Ai.module.css";
 
 const TABS = [
@@ -49,7 +50,9 @@ export function AiDrawer() {
       </div>
       <div className={styles.body}>
         <p className={form.notice}>AI can make mistakes. Check the product page before you buy. Your questions, our answers and the details behind them are deleted after 30 days.</p>
-        {ai && status === "signedOut" && (
+        {/* 치수 비교는 로그인하지 않아도 된다 (사이즈-화면 A) */}
+        {ai && status === "signedOut" && ai.tab === "size" && ai.styleNo && <SizePanel styleNo={ai.styleNo} />}
+        {ai && status === "signedOut" && !(ai.tab === "size" && ai.styleNo) && (
           <p>
             Please sign in to use the assistant.{" "}
             <button type="button" className={styles.link} onClick={() => openAuth("login")}>
@@ -70,14 +73,7 @@ export function AiDrawer() {
                   examples={["A warm wool coat under ₩2,000,000", "A bag that goes with a black dress"]}
                 />
               ) : (
-                <AiConversation
-                  key={`size.${ai.styleNo ?? ""}`}
-                  agentCd={AGENT.size}
-                  label="Find my size"
-                  placeholder="I'm 172 cm and usually wear a medium. Which size should I choose?"
-                  examples={ai.styleNo ? ["How does this item fit?", "Which size fits a 96 cm chest?"] : ["How do I measure my chest?"]}
-                  context={ai.styleNo ? { screenCd: "PRODUCT_DETAIL", targetNo: ai.styleNo } : undefined}
-                />
+                <SizePanel styleNo={ai.styleNo} />
               )}
             </TabPanel>
           </>

@@ -95,8 +95,13 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   return out.text || out.tables.length || out.drafts.length || out.products.length || out.checkPoints.length ? out : null;
 }
 
+/** 언제나 UUID 모양: 서버가 받은 글을 그대로 저장하는 칸이라 다른 모양은 받지 않는 곳이 있다. randomUUID는 https나 localhost에서만 있다 */
 function newKey(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `ai-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0")).join("");
 }
 
 // 새로고침해도 이어 보도록 이 탭에 요청 키와 실행 번호만 둔다. 질문에는 키·몸무게가 들 수 있어 실행 번호를 받을 때까지만 두고,
