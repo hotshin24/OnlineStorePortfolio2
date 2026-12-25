@@ -635,3 +635,4 @@ _P1_VALS = {
 for _c, _keep in _P1_VALS.items():
     _all = {v[0] for v in CODES[_c]}; assert _keep <= _all, (_c, _keep - _all)
     for _v in _all - _keep: CODE_PHASE[(_c, _v)] = '2차'
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'return_amount.py'), encoding='utf-8').read(), 'return_amount.py', 'exec'))  # 반품 금액 상세 (WC-466 A)

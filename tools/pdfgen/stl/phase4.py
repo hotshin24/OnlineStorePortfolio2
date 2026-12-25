@@ -377,7 +377,16 @@ assert sum('WC-461 A' in str(c) for _, cs in _x['cols'] for c in cs) == 3
 # --- 회계 검토 전이라 확정하지 않은 두 규칙은 정책값으로 (WC-459 B)
 POLICY += [('VAT_ROUND_HALF_UP_YN', '부가세 원 미만 반올림 여부', 'VAT Half-Up Rounding', 'N', 'NONE', 'WC-459 B', 'N = 버림, Y = 반올림. 매출 원장 줄마다 계산하고 월 합계는 줄의 합이다. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계]. 이미 넣은 줄은 값을 바꿔도 다시 계산하지 않는다.'),
            ('PG_FEE_ON_PAYOUT_MONTH_YN', 'PG 수수료 입금월 인식 여부', 'PG Fee Recognized in Payout Month', 'N', 'NONE', 'WC-459 B', 'N = 거래한 달의 비용, Y = 입금된 달의 비용. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계]. 가마감한 달은 바꾸지 않는다.')]
-P4_LATE_VALS4 = [('REVENUE_EVENT', 'PRE_OPENING_RETURN'), ('SETTLEMENT_POLICY', 'VAT_ROUND_HALF_UP_YN'), ('SETTLEMENT_POLICY', 'PG_FEE_ON_PAYOUT_MONTH_YN')]  # 번호는 맨 뒤
+# --- 거두지 못한 적립금과 반품의 회차 (WC-467 A, WC-468 A)
+_val('FEE_TYPE_CD', ('POINT_SHORTAGE', '거두지 못한 적립금', 'Point Shortage', '반품할 때 거둘 구매 적립을 고객이 이미 써서 환불에서 뺀 금액. 상품 매출은 전액 빼고 이것은 따로 적는다. 계정과 부가세는 회계 검토 전이라 미확정 [확인 필요: 회계, 세무] (WC-468 A)'))
+_x = _t('REVENUE_LEDGER')
+_o = next(c for c in _x['check'] if "'RETURN_DELIVERY', 'EXCHANGE_DELIVERY', 'REPAIR')" in c)
+_P4.swap(_x, 'check', _o, _o.replace("'EXCHANGE_DELIVERY', 'REPAIR')", "'EXCHANGE_DELIVERY', 'REPAIR', 'POINT_SHORTAGE')"))
+_x['cols'] = [(g, [tuple(v.replace('`RETURN:{클레임 상품 ID}`', '`RETURN:{반품 금액 상세 ID}`').replace('`PRE_OPENING_RETURN:{클레임 상품 ID}`', '`PRE_OPENING_RETURN:{반품 금액 상세 ID}`').replace('`CLAIM_FEE:{구분}:{클레임 ID}`', '`CLAIM_FEE:{구분}:{반품 금액 상세 ID}`(반품이 아닌 클레임이면 클레임 ID)')
+    .replace('배송 완료 일시(WC-18 B), 반품 완료 일시 등 원천 시각.', '배송 완료 일시(WC-18 B), 반품은 검수 확정 일시나 환불 완료 일시(정책값 `RETURN_REVENUE_ON_REFUND_YN`, 미확정) 등 원천 시각 (WC-467 A).') if isinstance(v, str) else v for v in c) for c in cs]) for g, cs in _x['cols']]
+assert sum('반품 금액 상세 ID' in str(c) for _, cs in _x['cols'] for c in cs) == 1 and sum('RETURN_REVENUE_ON_REFUND_YN' in str(c) for _, cs in _x['cols'] for c in cs) == 1
+POLICY += [('RETURN_REVENUE_ON_REFUND_YN', '반품 매출 환불일 차감 여부', 'Return Revenue Deducted on Refund', 'N', 'NONE', 'WC-467 A', 'N = 검수를 확정한 날에 매출을 뺌, Y = 환불이 끝난 날에 뺌. 어느 쪽이든 도착할 때마다 따로 적는다. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계].')]
+P4_LATE_VALS4 = [('REVENUE_EVENT', 'PRE_OPENING_RETURN'), ('SETTLEMENT_POLICY', 'VAT_ROUND_HALF_UP_YN'), ('SETTLEMENT_POLICY', 'PG_FEE_ON_PAYOUT_MONTH_YN'), ('FEE_TYPE', 'POINT_SHORTAGE'), ('SETTLEMENT_POLICY', 'RETURN_REVENUE_ON_REFUND_YN')]  # 번호는 맨 뒤
 P4_FIXED_GROUPS = {'CLOSING_REOPENING_STATUS_CD': (2260, 106684)}  # 정산 블록의 그룹 번호가 다 차서 2번의 번호표에서 받음
 P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
