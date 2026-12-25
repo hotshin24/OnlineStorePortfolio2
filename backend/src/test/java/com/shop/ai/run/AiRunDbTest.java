@@ -700,7 +700,7 @@ class AiRunDbTest {
 
     @Test
     @DisplayName("#15 회의실: 결과를 낸 부분이 하나도 없으면 일부 성공이 아니라 실패다. 모두 볼 수 없음, 볼 수 없음 + 실패, 도구 없이 답만 함. 자료 없이 답한 부분은 보고에 넣지 않고 밝힌다. 0건은 결과다")
-    void meetingWithoutResult() {
+    void meetingWithoutResult(@Autowired com.shop.system.service.SystemDailyCheckService checks) {
         AiSubject md = login(3);
         model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(DAILY));
         Map<String, Object> r = meetAfterBlank(md, "key-mn-1", 60, () -> false);
