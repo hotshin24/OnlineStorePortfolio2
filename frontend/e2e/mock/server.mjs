@@ -21,12 +21,12 @@ const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level:
 const listed = { styleId: 2, styleNo: "MOCK002", styleNm: "Blue Knit", salePriceAmt: 80000, discountRt: 0, soldOut: false, colors: [{ styleId: 2, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 0, sizes: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] }] };
 const routes = [
   ...displayRoutes,
-  [/^\/api\/products\?sort=PRICE_ASC&size=40$/, { items: [listed], nextCursor: null, totalCnt: 1 }], [/^\/api\/products\/MOCK004/, soon],
+  [/^\/api\/products\?sort=PRICE_ASC&size=40$/, { items: [listed], nextCursor: null, totalCnt: 1 }], [/^\/api\/products\/MOCK004$/, soon],
   [/^\/api\/faqs$/, faqs],
-  [/^\/api\/products\/MOCK002/, sale], [/^\/api\/products\/MOCK003/, ended],
+  [/^\/api\/products\/MOCK002$/, sale], [/^\/api\/products\/MOCK003$/, ended],
   [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
   [/^\/api\/products\/delivery-policy/, { freeDeliveryThresholdAmt: 50000, baseDeliveryFeeAmt: 3000, returnDeliveryFeeAmt: 3000 }],
-  [/^\/api\/products\/MOCK001/, detail],
+  [/^\/api\/products\/MOCK001$/, detail],
   [/^\/api\/products\?/, { items: [], nextCursor: null, totalCnt: 0 }],
   [/^\/api\/categories/, [cat("OUTER", "Outerwear", 2, [cat("OUTER/COAT", "Coats", 2)]), cat("DRESS", "Dresses", 0)]],
 ];

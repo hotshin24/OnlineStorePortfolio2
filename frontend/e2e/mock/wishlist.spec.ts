@@ -120,6 +120,8 @@ test("[가짜 응답] 찜 목록: 상태마다 다른 단추, 지우고 되돌�
   await expect(row(page, "Pleated Skirt")).toContainText("-18%");
   await expect(row(page, "Linen Shirt").getByRole("button", { name: /^Notify me at launch/ })).toBeVisible();
   await expect(row(page, "Checked Scarf")).toContainText("No longer on sale");
+  // 좁은 카드에서 단추의 글이 밖으로 나가지 않는다
+  for (const b of await page.getByRole("main").getByRole("article").getByRole("button").all()) expect(await b.evaluate((x) => x.scrollHeight - x.clientHeight)).toBeLessThanOrEqual(1);
   await expect(row(page, "Old Cardigan")).toContainText("No longer available");
   await clean(page);
   await page.getByRole("button", { name: "Load more" }).click();

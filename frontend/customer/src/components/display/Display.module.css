@@ -112,7 +112,7 @@
   line-height: 20px;
   text-align: center;
   color: var(--c-paper);
-  background: var(--c-text);
+  background: var(--gs06); /* 푸터와 같은 바탕. --c-text는 메인에서 헤더가 흰색으로 바꿔 쓸 수 없다 */
   text-shadow: none;
 }
 

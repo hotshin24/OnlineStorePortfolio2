@@ -44,7 +44,7 @@ export const notices = {
 export const noNotices = { items: [], nextCursor: null, totalCount: 0 };
 export const noticeDetails = {
   first: { ...notice, body: "We ship until Dec 30.\n\nDeliveries restart on Jan 2.", version: 1, updatedAt: null },
-  updated: { ...notice, noticeId: 4, type: "TERMS_CHANGE", title: "Changes to our terms", body: "Line one\nLine two", version: 2, updatedAt: "2026-12-24T09:00:00" },
+  updated: { ...notice, noticeId: 4, type: "TERMS_CHANGE", title: "Changes to our terms", postedAt: "2026-12-23T09:00:00", body: "Line one\nLine two", version: 2, updatedAt: "2026-12-24T09:00:00" },
   markup: { ...notice, noticeId: 6, title: "<i>plain</i>", body: "<img src=x onerror=alert(1)> https://example.com/" + "a".repeat(300), version: 1, updatedAt: null }, // 글자 그대로, 긴 주소가 쪽을 밀지 않음
 };
 export const important = [{ noticeId: 5, title: "Notice of a personal data incident" }];

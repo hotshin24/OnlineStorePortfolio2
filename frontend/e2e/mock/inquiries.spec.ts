@@ -113,7 +113,7 @@ test("[가짜 응답] 문의 쓰기: 빠진 칸을 알리고, 주문과 상품�
   await expect(page.getByRole("option", { name: "Something New" })).toBeVisible(); // 표에 없는 새 유형은 서버 이름으로
   await page.getByRole("option", { name: "Delivery status or delay" }).click();
   await pick(page, /^Order/, "Dec 20, 2026 · Lambswool Crewneck + 1 more");
-  await page.getByText("Wool Coat · Black · L").click();
+  await page.getByRole("radio", { name: "Wool Coat · Black · L" }).check();
   await write(page);
   await clean(page);
   expect(sent).toEqual([]);
@@ -136,7 +136,7 @@ test("[가짜 응답] 미수령·훼손 신고: 주문 필수, 결제 전 주문
   await expect(page.getByRole("group", { name: "Lambswool Crewneck · Navy · M" })).toBeVisible();
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Choose the item that's missing or damaged.")).toBeVisible();
-  await page.getByRole("group", { name: "Lambswool Crewneck · Navy · M" }).getByText("Damaged").click();
+  await page.getByRole("group", { name: "Lambswool Crewneck · Navy · M" }).getByRole("radio", { name: "Damaged" }).check();
   await page.getByRole("combobox", { name: /Quantity/ }).click();
   await expect(page.getByRole("option")).toHaveText(["1", "2"]);
   await page.getByRole("option", { name: "2" }).click();
@@ -242,7 +242,7 @@ test("[가짜 응답] 시스템 글: 아는 것만 그리고, 지워진 주문�
 test("[가짜 응답] 이어 묻기: 빈 글은 막고, 보내면 비우고, 그사이 닫혔으면 쓴 글을 남긴다", async ({ page }) => {
   let n = 0;
   await detail(page, inquiries.askedBack, { "/api/members/me/inquiries/*/messages": (r) => (n++ ? send(r, errors.closed) : json(r, { ...inquiries.askedBack, status: "IN_PROGRESS", messages: [...inquiries.askedBack.messages, { ...inquiries.received.messages[0], messageId: 9, body: "The coat", photos: [] }] }, 201)) });
-  const box = page.getByLabel("Your reply");
+  const box = page.getByRole("textbox", { name: "Your reply" });
   await page.getByRole("button", { name: "Send reply" }).click();
   await expect(page.getByText("Enter your reply.")).toBeVisible();
   await expect(box).toBeFocused();
@@ -260,7 +260,7 @@ test("[가짜 응답] 이어 묻기: 빈 글은 막고, 보내면 비우고, 그
 test("[가짜 응답] 끝난 문의는 새 문의로 잇고, 철회는 답이 먼저 오면 다시 읽는다", async ({ page }) => {
   await detail(page, inquiries.autoClosed);
   await expect(page.getByText("This inquiry was closed automatically.")).toBeVisible();
-  await expect(page.getByLabel("Your reply")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Your reply" })).toHaveCount(0);
   await page.getByRole("link", { name: "Ask a new question about this" }).click();
   await expect(page).toHaveURL(/new\?from=Q20261225-104233&type=DELIVERY_STATUS&orderNo=/);
   await expect(page.getByText("This follows your inquiry Q20261225-104233.")).toBeVisible();
@@ -322,7 +322,7 @@ test("[가짜 응답] 상품 질문 쓰기: 빠진 칸, 하루 한도, 사이즈
   const d = page.getByRole("dialog", { name: "Ask about this item" });
   await d.getByRole("button", { name: "Submit" }).click();
   await expect(d.getByRole("alert")).toHaveText("Choose what your question is about.");
-  await d.getByRole("group", { name: "About (required)" }).getByText("Size").click();
+  await d.getByRole("group", { name: "About (required)" }).getByRole("radio", { name: "Size" }).check();
   await d.getByRole("combobox", { name: /Size/ }).click();
   await d.getByRole("option", { name: "M", exact: true }).click();
   await d.getByLabel("Your question (required)").fill("Is it warm?");

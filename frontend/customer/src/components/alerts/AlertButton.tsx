@@ -11,6 +11,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import button from "@/components/ui/Button.module.css";
 import form from "@/components/ui/Form.module.css";
+import styles from "./ProductAlerts.module.css";
 
 // 재입고·발매 알림 단추와 신청 창 (A1, IM-1562 A). 상품 상세, 찜 목록, 장바구니가 함께 쓴다.
 // 고객이 이 상품 하나를 알려 달라고 한 것이라 광고 수신 동의와 다르다. 구매를 약속하지 않는다.
@@ -71,7 +72,7 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
   const text = alertId ? (restock ? "Alert is on · Cancel" : "Launch alert is on · Cancel") : restock ? "Notify me when it's back" : "Notify me at launch";
   return (
     <>
-      <button type="button" className={link ? form.textLink : `${button.btn} ${alertId ? button.muted : button.dark} ${button.full}`} onClick={press} aria-busy={busy || undefined}>
+      <button type="button" className={link ? form.textLink : `${button.btn} ${alertId ? button.line : button.dark} ${button.full} ${styles.wrap}`} onClick={press} aria-busy={busy || undefined}>
         {text}
         <span className={form.srOnly}>, {name}</span>
       </button>

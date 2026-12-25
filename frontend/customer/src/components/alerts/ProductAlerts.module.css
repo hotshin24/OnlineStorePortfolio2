@@ -75,3 +75,11 @@
 .buttons button {
   min-height: 44px;
 }
+
+/* 신청 단추: 카드가 좁으면 글이 두 줄이 되므로 높이가 늘어난다 (공용 단추는 한 줄 50px) */
+button.wrap {
+  height: auto;
+  min-height: 50px;
+  padding: var(--sp05) var(--sp10);
+  line-height: 20px;
+}

@@ -6,8 +6,8 @@ import { CUSTOMER, json } from "./lib";
 // 실행: MOCK_DISPLAY=on MOCK_ONLY=customer npx playwright test -c playwright.mock.config.ts display
 test.skip(process.env.MOCK_DISPLAY !== "on", "MOCK_DISPLAY=on일 때만 (기획전과 공지를 켜서 빌드)");
 
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-test.beforeEach(({ page }) => page.route("https://img.mock/**", (r) => r.fulfill({ contentType: "image/png", body: PNG })));
+const picture = (url: string) => `<svg xmlns="http://www.w3.org/2000/svg" ${url.includes("mobile") ? 'width="780" height="780"' : 'width="1920" height="720"'}><rect width="100%" height="100%" fill="#b9a68c"/></svg>`;
+test.beforeEach(({ page }) => page.route("https://img.mock/**", (r) => r.fulfill({ contentType: "image/svg+xml", body: picture(r.request().url()) })));
 async function clean(page: Page) {
   expect((await new AxeBuilder({ page }).analyze()).violations.map((x) => `${x.id}: ${x.nodes[0].html}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -102,6 +102,10 @@ test("[가짜 응답] 유출 공지 띠: 모든 쪽에 보이고 닫을 수 없�
     await page.goto(CUSTOMER + path);
     await expect(band(page)).toBeVisible();
     await expect(band(page).getByRole("button")).toHaveCount(0);
+    // 메인에서는 헤더가 사진 위에 흰 글자로 겹친다. 띠는 그래도 어두운 바탕에 밝은 글자여야 읽힌다
+    const [text, back] = await band(page).evaluate((b) => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor].map((v) => v.match(/\d+/g)!.slice(0, 3).reduce((a, x) => a + Number(x), 0)));
+    expect(text).toBeGreaterThan(700);
+    expect(back).toBeLessThan(200);
   }
   await expect(band(page).getByRole("link", { name: "Notice of a personal data incident" })).toHaveAttribute("href", "/notices/5");
   const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
