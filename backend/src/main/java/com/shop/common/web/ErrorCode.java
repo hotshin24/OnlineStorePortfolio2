@@ -201,6 +201,8 @@ public enum ErrorCode {
     TRANSFER_STOCK_ROW_MISSING(HttpStatus.CONFLICT),       // 출발·도착 창고에 그 SKU 현재고 행이 없음 (IM-279 A와 같은 방식)
     TRANSFER_DUPLICATE(HttpStatus.CONFLICT),               // 같은 경로에 출발 전 이동이 이미 있음 (IM-290 A 반영 해석)
     TRANSFER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없는 처리 (출발 뒤 수정·두 번째 출발·닫힌 이동의 도착 등)
+    TRANSFER_SHORTAGE_SELF_CONFIRM(HttpStatus.CONFLICT),   // 이동의 도착을 적은 관리자가 주문 취소를 확정하려 함 (STB-109)
+    TRANSFER_SHORTAGE_UNCONFIRMED(HttpStatus.CONFLICT),    // 취소될 주문 수량을 확인하지 않았거나 그 사이 바뀜. cancelQty에 지금 수량 (STB-109)
     TRANSFER_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 입고 + 분실 > 출발 수량 (IC-466 B)
     TRANSFER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST), // 도착 검수 Idempotency-Key 없음·UUID 아님
     TRANSFER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),      // 같은 요청 키에 다른 내용

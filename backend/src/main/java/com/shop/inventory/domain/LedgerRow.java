@@ -24,6 +24,8 @@ public class LedgerRow extends Audited {
     public String reasonNoteCn;
     /** 불량 증감 (창고 이동 입고의 도착 검수 불량, IC-362 B), 속한 이동 입고 예정 (TRANSFER_IN·분실 정리 행) / 이동 출고가 속한 입고 예정 (TRANSFER_OUT) */
     public int defectiveDeltaQty;
+    /** 검수 대기 증감 (창고 이동 도착분 가운데 담당자가 정할 때까지 두는 양품, 대기-61 A) */
+    public int inspectionPendingDeltaQty;
     public Long inboundPlanId;
     public Long transferInboundPlanId;
     /** 실사 조정 승인 관리자 (승인 기준 수량을 넘는 이동 중 분실 정리, 구현 IM-287 A 반영 해석) */
