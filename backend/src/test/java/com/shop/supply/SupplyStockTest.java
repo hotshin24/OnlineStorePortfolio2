@@ -7,6 +7,7 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.supply.mapper.SupplyMapper;
 import com.shop.supply.service.PackagingDeductService;
+import com.shop.supply.service.SupplyDisposalService;
 import com.shop.supply.service.SupplyItemService;
 import com.shop.supply.service.SupplyStockService;
 import com.shop.supply.service.SupplyTransferService;
@@ -48,6 +49,8 @@ class SupplyStockTest {
 
     long maxItem, maxStock, maxLedger, maxException, maxLog, maxRun, maxSend;
 
+    @Autowired com.shop.supply.service.SupplyDisposalService disposals;
+    private long maxWork;
     private java.util.List<java.util.Map<String, Object>> shelves;
 
     @BeforeEach
@@ -55,6 +58,7 @@ class SupplyStockTest {
         shelves = jdbc.queryForList("SELECT WAREHOUSE_ID, LOCATION_STOCK_STARTED_AT FROM SCM_WAREHOUSE");
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NULL");   // 테스트 데이터는 두 창고가 선반 재고를 켠 뒤의 모습이다. 켠 창고의 이동은 막혀 있다
         maxItem = max("SUPPLY_ITEM_ID", "SCM_SUPPLY_ITEM");
+        maxWork = max("DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK");
         maxStock = max("SUPPLY_STOCK_ID", "INV_SUPPLY_STOCK");
         maxLedger = max("SUPPLY_LEDGER_ID", "INV_SUPPLY_LEDGER");
         maxException = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
@@ -68,6 +72,8 @@ class SupplyStockTest {
         for (var w : shelves) jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = ? WHERE WAREHOUSE_ID = ?", w.get("LOCATION_STOCK_STARTED_AT"), w.get("WAREHOUSE_ID"));
         jdbc.update("DELETE FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID > ? ORDER BY SUPPLY_LEDGER_ID DESC", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_DISPOSAL_WORK' AND TARGET_ROW_ID > ?", maxWork);
+        jdbc.update("DELETE FROM SCM_DISPOSAL_WORK WHERE DISPOSAL_WORK_ID > ?", maxWork);
         jdbc.update("DELETE FROM INV_SUPPLY_STOCK WHERE SUPPLY_STOCK_ID > ?", maxStock);
         jdbc.update("DELETE FROM SCM_SUPPLY_ITEM WHERE SUPPLY_ITEM_ID > ?", maxItem);
         jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ?", maxLog);
@@ -137,6 +143,40 @@ class SupplyStockTest {
             jdbc.update("UPDATE SCM_SUPPLY_ITEM SET USE_YN = 'N', ITEM_STOP_REASON_CD = 'REPLACED' WHERE USE_YN = 'Y' AND SUPPLY_ITEM_ID > ?", maxItem);   // 같은 규격의 박스는 하나만 쓴다
             jdbc.update("UPDATE SCM_SUPPLY_ITEM SET USE_YN = 'Y', ITEM_STOP_REASON_CD = NULL WHERE BOX_SIZE_CD IS NOT NULL AND ITEM_STOP_REASON_CD = 'REPLACED' AND SUPPLY_ITEM_ID <= ?", maxItem);
         }
+    }
+
+    @Test
+    @DisplayName("폐기: 요청과 승인은 다른 사람, 폐기 확인서 PDF 필수, 재고보다 많이는 안 됨. 처분 작업·원장·현재고가 함께 바뀌고, 둘이 같은 장부로 폐기하면 하나만, 선반 재고를 켠 창고는 막음")
+    void disposal() throws Exception {
+        long s = stock(started("LABEL", null), 40);
+        byte[] pdf = "%PDF-1.4 test".getBytes();
+        code(() -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", null), pdf), ErrorCode.STOCK_APPROVAL_REQUIRED);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 1L), pdf)), ErrorCode.STOCK_SELF_APPROVAL);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 21L), "사진".getBytes())), ErrorCode.INVALID_REQUEST);
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 41, "젖음", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertThat(qty(s)).isEqualTo(40);
+        var d = as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "물에 젖어 못 씀", 21L), pdf));
+        assertThat(d.leftQty()).isEqualTo(30);
+        assertThat(qty(s)).isEqualTo(30);
+        assertThat(jdbc.queryForMap("SELECT w.DISPOSAL_TYPE_CD, w.DISPOSAL_STATUS_CD, w.REQUESTED_BY_ADMIN_USER_ID AS R, w.APPROVED_BY_ADMIN_USER_ID AS A, l.NORMAL_DELTA_QTY AS Q FROM SCM_DISPOSAL_WORK w"
+                + " JOIN INV_SUPPLY_LEDGER l ON l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID WHERE w.DISPOSAL_NO = ?", d.disposalNo()))
+                .containsEntry("DISPOSAL_TYPE_CD", "DISPOSAL").containsEntry("DISPOSAL_STATUS_CD", "COMPLETED").containsEntry("R", 21L).containsEntry("A", 1L).containsEntry("Q", -10);
+        CountDownLatch go = new CountDownLatch(1);
+        try (ExecutorService ex = Executors.newFixedThreadPool(2)) {
+            List<Future<String>> f = List.of(1, 22).stream().map(a -> ex.submit(() -> {
+                go.await();
+                try {
+                    as(a, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(30, 20, "함께", 21L), pdf));
+                    return "OK";
+                } catch (BusinessException e) { return e.code().name(); }
+            })).toList();
+            go.countDown();
+            assertThat(List.of(f.get(0).get(), f.get(1).get())).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
+        }
+        assertThat(qty(s)).isEqualTo(10);
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
+        code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(10, 1, "선반", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertChecks();
     }
 
     @Test
