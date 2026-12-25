@@ -19,6 +19,7 @@ P
 case "${1:-}" in
   up)
     for p in 3327 8199 5199; do lsof -nP -t -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1 && { echo "포트 $p을 다른 프로그램이 쓰고 있습니다. 끄지 않고 멈춥니다" >&2; exit 1; }; done
+    [ -f "$E/../../db/conf/my.cnf" ] && [ -d "$E/../../db/callback" ] || { echo "db/conf/my.cnf나 db/callback이 없습니다 (sparse 작업 트리면 git sparse-checkout add db)" >&2; exit 1; }
     docker info >/dev/null 2>&1 || { echo "Docker가 켜져 있지 않습니다" >&2; exit 1; }
     docker ps -a --format '{{.Names}}' | grep -qx shop-l2 && { echo "shop-l2 컨테이너가 이미 있습니다. 다른 세션의 것일 수 있어 지우지 않고 멈춥니다" >&2; exit 1; }
     mkdir -p "$E/.logs"; touch "$MINE"; cp "$DIR/fake-l2.json" "$SHOP_AI_FAKE_SCRIPT"
@@ -30,7 +31,7 @@ case "${1:-}" in
     export BACKEND_URL=http://127.0.0.1:8199
     (cd "$E/../admin" && nice -n 10 npx vite build --outDir dist-show --emptyOutDir && note dist-show/index.html && exec npx vite preview --outDir dist-show --port 5199 --strictPort --host 127.0.0.1) >"$E/.logs/admin.log" 2>&1 & echo $! >"$E/.logs/admin.pid"
     for _ in $(seq 1 150); do curl -s -o /dev/null http://127.0.0.1:5199 && break; sleep 2; done
-    CI= L2_FILES=hacds-voice-l2 bash "$DIR/l2.sh" test HACDSREADY --project=admin-chromium --reporter=line || exit 1
+    CI= L2_FILES=hacds-voice-l2 bash "$DIR/l2.sh" test HACDSREADY -c show.config.ts --project=admin-chromium --reporter=line || exit 1
     echo; cat "$E/.logs/show-hacds.txt" ;;
   mem)
     docker stats --no-stream --format 'DB {{.MemUsage}}' shop-l2; for x in 서버:8199 관리자앱:5199; do for p in $(lsof -nP -t -iTCP:"${x##*:}" -sTCP:LISTEN); do echo "${x%%:*} $(($(ps -o rss= -p "$p") / 1024))MB"; done; done ;;
