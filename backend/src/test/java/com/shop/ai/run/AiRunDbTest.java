@@ -537,6 +537,7 @@ class AiRunDbTest {
     void customerRetryAfterDisconnect() {
         AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
         for (String agent : List.of("PRODUCT_FINDER", "SIZE_HELPER")) {
+            int from = model.requests().size();   // 앞선 시험의 호출은 세지 않는다
             model.thenError(agent, com.shop.ai.model.AiModelException.Kind.CONNECTION);
             // 사용량은 보낸 글의 3분의 1을 토큰으로 본다 (영어는 4글자쯤이 토큰 하나)
             model.then(agent, q -> new com.shop.ai.model.AiModelClient.Reply("", List.of(agent.equals("PRODUCT_FINDER") ? new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000))
@@ -545,7 +546,7 @@ class AiRunDbTest {
             AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-retry-" + agent, new AiRunService.Start(agent, null, "Anything close to what I own?", null)));
             Map<String, Object> r = done(me, no(a));
             assertThat(r).as(agent + " " + r).containsEntry("status", "SUCCEEDED");
-            assertThat(model.requests().stream().filter(q -> q.agent().equals(agent)).count()).as(agent).isEqualTo(3);
+            assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(agent)).count()).as(agent).isEqualTo(3);
         }
     }
 
