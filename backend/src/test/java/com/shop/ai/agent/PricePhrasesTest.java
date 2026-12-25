@@ -152,7 +152,7 @@ class PricePhrasesTest {
         assertThat(P.items()).extracting(AiPhrases.Item::code).doesNotContain("APPROVE", "REJECT").doesNotHaveDuplicates();
         AiAnswer a = AiAnswerReader.readPicks("{\"picks\":[{\"item\":\"APPROVE\",\"styleNo\":null,\"ref\":\"r1\"},{\"item\":\"STATUS\",\"styleNo\":\"MW26FWKN999\",\"ref\":\"r1\"},{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}]}",
                 Map.of("r1", o), new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true), P);
-        assertThat(a.text()).isEqualTo(AiPhrases.HUMAN);
+        assertThat(a.text()).isEqualTo("요청 PCR-20261209-001: 결재를 기다리고 있습니다.\n" + AiPhrases.HUMAN);
         assertThat(a.checkPoints()).containsExactly("할인 한도를 넘는 상품 1개");
     }
 }
