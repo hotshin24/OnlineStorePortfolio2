@@ -95,7 +95,7 @@ const READ_LABEL: Record<Read, string> = {
   NOT_READ: "조회하지 않음", FAILED: "조회 실패", EMPTY: "조회 완료 · 0건", PARTIAL: "일부만 조회함", COMPLETE: "조회 완료", READ: "조회 완료", NO_BASIS: "확인하지 못함", UNKNOWN: "조회 여부 알 수 없음",
 };
 /** 시작했으나 조회 전에 끊긴 것. 스스로 조회하지 않은 것(NOT_READ, 끝까지 돎)과 다르다 */
-const cutOff = (c: Child, r: Read | null) => r === "NOT_READ" && (c.status === "FAILED" || c.status === "CANCELED");
+const cutOff = (c: Child, r: Read | null) => r === "NOT_READ" && !wrote(c);
 /** null이면 실행 상태의 말을 쓴다. "분석 완료"는 모두 읽고 글까지 쓴 도우미에게만 한다 */
 export function readLabel(c: Child, r: Read | null, done: boolean): string | null {
   if (!r || (r === "READ" && wrote(c))) return null;

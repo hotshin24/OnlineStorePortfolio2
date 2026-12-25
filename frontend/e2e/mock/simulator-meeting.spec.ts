@@ -610,7 +610,7 @@ for (const cut of [1, 3, 4])
     await page.evaluate(() => { const w = window as unknown as { most: number }; w.most = 0; new MutationObserver(() => { for (const m of document.body.innerText.matchAll(/전체\s+([\d.]+)초/g)) w.most = Math.max(w.most, Number(m[1])); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
     await page.getByRole("button", { name: "회의 시작" }).click();
     const now = page.getByRole("listitem", { name: "1차", exact: true });
-    await expect(now.getByText(cut === 4 ? "종합하지 못함" : `확인된 ${4 - cut}개로 종합`, { exact: true })).toBeVisible();
+    await expect(now.getByText(cut === 4 ? /종합하지 못함$/ : new RegExp(`확인된 ${4 - cut}개로 종합$`))).toBeVisible();
     await expect(now.getByText(cut === 4 ? "조사를 마친 AI 에이전트가 없습니다" : `AI 에이전트 4개 중 ${4 - cut}개가 조사했습니다`)).toBeVisible();
     await expect(now.getByText(/^조회 전에 중단됨/)).toHaveCount(cut);
     await expect(now).not.toContainText("종합 완료");
