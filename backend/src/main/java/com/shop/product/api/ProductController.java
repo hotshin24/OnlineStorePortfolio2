@@ -19,8 +19,10 @@ public class ProductController {
     private final ProductQueryService service;
     private final com.shop.display.service.MenuService menus;
     private final StyleRelationService relations;
+    private final com.shop.product.service.FunctionalClaimService claims;
 
-    public ProductController(ProductQueryService service, com.shop.display.service.MenuService menus, StyleRelationService relations) {
+    public ProductController(ProductQueryService service, com.shop.display.service.MenuService menus, StyleRelationService relations, com.shop.product.service.FunctionalClaimService claims) {
+        this.claims = claims;
         this.relations = relations;
         this.menus = menus;
         this.service = service;
@@ -58,9 +60,16 @@ public class ProductController {
         return relations.related(channel, styleNo);
     }
 
+    /** 게시 중인 기능성 표시의 시험성적서 PDF */
+    @GetMapping("/{styleNo}/claims/{claimId}/report")
+    public org.springframework.http.ResponseEntity<byte[]> report(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo, @PathVariable long claimId) {
+        return com.shop.product.api.PdfDownload.of(claims.publicReport(channel, styleNo, claimId), "test-report-" + claimId + ".pdf");
+    }
+
     @GetMapping("/{styleNo}")
     public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo, @RequestParam(required = false) String menu) {
         ProductDetail d = service.detail(channel, styleNo);
+        d.functionalClaims = claims.posted(d.styleId);
         d.menuPathKey = menus.pathOf(channel, styleNo, menu);
         return d;
     }

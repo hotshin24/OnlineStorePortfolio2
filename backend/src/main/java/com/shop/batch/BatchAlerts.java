@@ -31,12 +31,22 @@ public class BatchAlerts {
     public static final String USAGE_EXPIRED = "USAGE_EXPIRED";
     /** 곧 끝나는 사진 사용 권리와, 내려야 하는 외부 게시물 (구현 상수, PC-405 A) */
     public static final String USAGE_EXPIRING = "USAGE_EXPIRING", TAKEDOWN_NEEDED = "TAKEDOWN_NEEDED";
+    /** 기능성 표시의 시험성적서 (구현 상수, PC-401 A) */
+    public static final String REPORT_EXPIRED = "REPORT_EXPIRED", REPORT_EXPIRING = "REPORT_EXPIRING";
     public static final String MENU = "SYS_BATCH";
 
-    static final Map<String, String> LABEL = Map.of(
-            "STALLED_RUN", "멈춘 실행", "MISSED_RUN", "빠진 실행", "CONSECUTIVE_FAILURE", "연속 실패", STOPPED_TOO_LONG, "멈춘 채 24시간 지남",
-            CHECK_VIOLATION, "매일 검증 위반", OPENING_REFUSED, "예약한 것을 공개하지 않음", USAGE_EXPIRED, "사진 사용 기한이 지나 내림",
-            USAGE_EXPIRING, "사진 사용 권리가 곧 끝남", TAKEDOWN_NEEDED, "쇼핑몰 밖의 게시물을 내려야 함");
+    static final Map<String, String> LABEL = Map.ofEntries(
+            Map.entry("STALLED_RUN", "멈춘 실행"),
+            Map.entry("MISSED_RUN", "빠진 실행"),
+            Map.entry("CONSECUTIVE_FAILURE", "연속 실패"),
+            Map.entry(STOPPED_TOO_LONG, "멈춘 채 24시간 지남"),
+            Map.entry(CHECK_VIOLATION, "매일 검증 위반"),
+            Map.entry(OPENING_REFUSED, "예약한 것을 공개하지 않음"),
+            Map.entry(USAGE_EXPIRED, "사진 사용 기한이 지나 내림"),
+            Map.entry(USAGE_EXPIRING, "사진 사용 권리가 곧 끝남"),
+            Map.entry(TAKEDOWN_NEEDED, "쇼핑몰 밖의 게시물을 내려야 함"),
+            Map.entry(REPORT_EXPIRED, "성적서 기한이 지나 기능성 표시를 내림"),
+            Map.entry(REPORT_EXPIRING, "성적서 기한이 곧 끝남"));
 
     private static final Logger log = LoggerFactory.getLogger(BatchAlerts.class);
 

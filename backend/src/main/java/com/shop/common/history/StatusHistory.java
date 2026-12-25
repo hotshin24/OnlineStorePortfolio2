@@ -13,7 +13,7 @@ import java.util.Set;
 public class StatusHistory {
 
     /** 공통코드 STATUS_HIST_TARGET 중 지금 쓰는 값 (공통코드 시드가 생기면 DB를 읽는다) */
-    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON",   // 시즌 운영 상태 (PC-240 A, 구현 IM-481 A)
+    static final Set<String> TARGETS = Set.of("PRD_STYLE", "PRD_STYLE_COLOR", "PRD_SKU", "MBR_MEMBER", "PRD_SEASON", "PRD_STYLE_FUNCTIONAL_CLAIM",   // 기능성 표시 (PC-401 A), 시즌 운영 상태 (PC-240 A, 구현 IM-481 A)
             "PRM_CAMPAIGN",   // 캠페인 상태 (PM-170 A, V67)
             "MBR_ACCOUNT_MERGE_HIST", "MBR_PROFILE_IMAGE",   // 계정 병합, 프로필 이미지 검수 (2차)
             "DLV_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ACCIDENT", "PRM_REVIEW", "CLM_INQUIRY", "PRM_EXHIBITION", "PRM_NOTICE", "PRM_DISPLAY_CONTENT", "PRM_DISPLAY_PAGE", "MBR_SANCTION",   // 배송 사고 (2차, SY-64 A), 상품평·1:1 문의·기획전·공지 (3차, SY-57 A), 제재 해제 요청 (C-325 A)

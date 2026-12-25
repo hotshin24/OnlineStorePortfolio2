@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.FabricMapper">
+    <sql id="fabricFilter">
+         WHERE f.DELETED_AT IS NULL
+        <if test="keyword != null">AND (f.FABRIC_CD LIKE CONCAT('%', #{keyword}, '%') OR f.FABRIC_NM LIKE CONCAT('%', #{keyword}, '%'))</if>
+        <if test="useYn != null">AND f.USE_YN = #{useYn}</if>
+        <if test="unverified">AND f.COMPOSITION_VERIFIED_AT IS NULL</if>
+    </sql>
+    <sql id="fabric">
+        SELECT f.*, a.ADMIN_NM AS CHANGED_BY_NM, v.ADMIN_NM AS VERIFIED_BY_NM, r.ADMIN_NM AS RESPONSIBLE_NM, n.FABRIC_CD AS SUCCESSOR_FABRIC_CD,
+               (SELECT COUNT(DISTINCT u.STYLE_ID) FROM PRD_STYLE_FABRIC u WHERE u.FABRIC_ID = f.FABRIC_ID AND u.FABRIC_COMPOSITION_VER &lt; f.COMPOSITION_VER AND u.VERIFIED_AT IS NOT NULL AND u.APPLIED_END_AT IS NULL) AS OUTDATED_STYLE_CNT
+          FROM PRD_FABRIC f
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = f.COMPOSITION_CHANGED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER v ON v.ADMIN_USER_ID = f.COMPOSITION_VERIFIED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER r ON r.ADMIN_USER_ID = f.RESPONSIBLE_ADMIN_USER_ID
+          LEFT JOIN PRD_FABRIC n ON n.FABRIC_ID = f.SUCCESSOR_FABRIC_ID
+    </sql>
+    <select id="search" resultType="com.shop.product.domain.FabricRows$Fabric"><include refid="fabric"/><include refid="fabricFilter"/> ORDER BY f.FABRIC_CD LIMIT #{limit} OFFSET #{offset}</select>
+    <select id="countSearch" resultType="int">SELECT COUNT(*) FROM PRD_FABRIC f <include refid="fabricFilter"/></select>
+    <select id="find" resultType="com.shop.product.domain.FabricRows$Fabric"><include refid="fabric"/> WHERE f.FABRIC_ID = #{id} AND f.DELETED_AT IS NULL</select>
+    <select id="lock" resultType="com.shop.product.domain.FabricRows$Fabric">SELECT * FROM PRD_FABRIC WHERE FABRIC_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE</select>
+    <select id="lockShared" resultType="com.shop.product.domain.FabricRows$Fabric">
+        SELECT * FROM PRD_FABRIC WHERE DELETED_AT IS NULL AND FABRIC_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY FABRIC_ID FOR SHARE
+    </select>
+    <select id="countCode" resultType="int">SELECT COUNT(*) FROM PRD_FABRIC WHERE FABRIC_CD = #{code}</select>
+    <insert id="insertFabric" useGeneratedKeys="true" keyProperty="fabricId" keyColumn="FABRIC_ID">
+        INSERT INTO PRD_FABRIC (FABRIC_CD, FABRIC_NM, FABRIC_STRUCTURE_CD, COMPOSITION_JSON, COMPOSITION_VER, COMPOSITION_CHANGED_AT, COMPOSITION_CHANGED_BY_ADMIN_USER_ID, COMPOSITION_EVIDENCE_FILE_URL, COMPOSITION_VERIFIED_BY_ADMIN_USER_ID, COMPOSITION_VERIFIED_AT, FABRIC_WEIGHT_GRAM_PER_SQUARE_METER_VAL, THICKNESS_CD, STRETCH_CD, SHEERNESS_CD, RECOMMENDED_CARE_SYMBOL_JSON, FABRIC_DESC, RESPONSIBLE_ADMIN_USER_ID, USE_YN, FABRIC_STOP_REASON_CD, FABRIC_STOP_REASON_CN, USE_STATUS_CHANGED_AT, SUCCESSOR_FABRIC_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{fabricCd}, #{fabricNm}, #{fabricStructureCd}, #{compositionJson}, #{compositionVer}, #{compositionChangedAt}, #{compositionChangedByAdminUserId}, #{compositionEvidenceFileUrl}, #{compositionVerifiedByAdminUserId}, #{compositionVerifiedAt}, #{fabricWeightGramPerSquareMeterVal}, #{thicknessCd}, #{stretchCd}, #{sheernessCd}, #{recommendedCareSymbolJson}, #{fabricDesc}, #{responsibleAdminUserId}, #{useYn}, #{fabricStopReasonCd}, #{fabricStopReasonCn}, #{useStatusChangedAt}, #{successorFabricId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateFabric">
+        UPDATE PRD_FABRIC
+           SET FABRIC_NM = #{fabricNm}, FABRIC_STRUCTURE_CD = #{fabricStructureCd}, COMPOSITION_JSON = #{compositionJson}, COMPOSITION_VER = #{compositionVer}, COMPOSITION_CHANGED_AT = #{compositionChangedAt}, COMPOSITION_CHANGED_BY_ADMIN_USER_ID = #{compositionChangedByAdminUserId}, COMPOSITION_EVIDENCE_FILE_URL = #{compositionEvidenceFileUrl}, COMPOSITION_VERIFIED_BY_ADMIN_USER_ID = #{compositionVerifiedByAdminUserId}, COMPOSITION_VERIFIED_AT = #{compositionVerifiedAt}, FABRIC_WEIGHT_GRAM_PER_SQUARE_METER_VAL = #{fabricWeightGramPerSquareMeterVal}, THICKNESS_CD = #{thicknessCd}, STRETCH_CD = #{stretchCd}, SHEERNESS_CD = #{sheernessCd}, RECOMMENDED_CARE_SYMBOL_JSON = #{recommendedCareSymbolJson}, FABRIC_DESC = #{fabricDesc}, RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, USE_YN = #{useYn}, FABRIC_STOP_REASON_CD = #{fabricStopReasonCd}, FABRIC_STOP_REASON_CN = #{fabricStopReasonCn}, USE_STATUS_CHANGED_AT = #{useStatusChangedAt}, SUCCESSOR_FABRIC_ID = #{successorFabricId},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE FABRIC_ID = #{fabricId} AND ROW_VER = #{rowVer}
+    </update>
+    <sql id="styleRef">
+        SELECT DISTINCT s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, f.FABRIC_ID, f.FABRIC_CD, u.FABRIC_COMPOSITION_VER AS VERIFIED_VER, f.COMPOSITION_VER AS CURRENT_VER, f.COMPOSITION_CHANGED_AT AS CHANGED_AT
+          FROM PRD_STYLE_FABRIC u JOIN PRD_FABRIC f ON f.FABRIC_ID = u.FABRIC_ID JOIN PRD_STYLE s ON s.STYLE_ID = u.STYLE_ID
+         WHERE u.VERIFIED_AT IS NOT NULL AND u.APPLIED_END_AT IS NULL
+    </sql>
+    <select id="findStylesOf" resultType="com.shop.product.domain.FabricRows$StyleRef"><include refid="styleRef"/> AND f.FABRIC_ID = #{fabricId} ORDER BY s.STYLE_NO</select>
+    <select id="findOutdated" resultType="com.shop.product.domain.FabricRows$StyleRef">
+        <include refid="styleRef"/> AND u.FABRIC_COMPOSITION_VER &lt; f.COMPOSITION_VER ORDER BY f.COMPOSITION_CHANGED_AT, s.STYLE_NO, f.FABRIC_ID LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countOutdated" resultType="int">SELECT COUNT(*) FROM (<include refid="styleRef"/> AND u.FABRIC_COMPOSITION_VER &lt; f.COMPOSITION_VER) x</select>
+    <select id="findAdmins" resultType="java.util.LinkedHashMap">SELECT ADMIN_USER_ID AS adminUserId, ADMIN_NM AS name FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
+
+    <select id="findStyle" resultType="com.shop.product.domain.FabricRows$StyleRef">SELECT STYLE_ID, STYLE_NO, STYLE_NM, BRAND_ID, PIECE_QTY, STYLE_COMPOSITION_TYPE_CD FROM PRD_STYLE WHERE STYLE_ID = #{styleId}</select>
+    <select id="countColor" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} AND STYLE_COLOR_ID = #{styleColorId}</select>
+    <select id="findColors" resultType="com.shop.product.domain.DisplaySource$Color">SELECT STYLE_COLOR_ID, COLOR_DISPLAY_NM, FIRST_APPROVED_AT FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} ORDER BY STYLE_COLOR_ID</select>
+    <sql id="styleFabric">
+        SELECT u.*, c.COLOR_DISPLAY_NM, f.FABRIC_CD, f.FABRIC_NM, f.COMPOSITION_VER AS CURRENT_VER, a.ADMIN_NM AS REGISTERED_BY_NM, v.ADMIN_NM AS VERIFIED_BY_NM
+          FROM PRD_STYLE_FABRIC u
+          JOIN PRD_FABRIC f ON f.FABRIC_ID = u.FABRIC_ID
+          LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = u.STYLE_COLOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = u.REGISTERED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER v ON v.ADMIN_USER_ID = u.VERIFIED_BY_ADMIN_USER_ID
+    </sql>
+    <select id="findStyleFabrics" resultType="com.shop.product.domain.FabricRows$StyleFabric"><include refid="styleFabric"/> WHERE u.STYLE_ID = #{styleId} ORDER BY u.PIECE_SN, FIELD(u.FABRIC_PART_CD, 'SHELL', 'LINING', 'FILLING', 'TRIM'), u.STYLE_COLOR_ID, u.SORT_SN, u.STYLE_FABRIC_ID</select>
+    <select id="findCurrent" resultType="com.shop.product.domain.FabricRows$StyleFabric">
+        <include refid="styleFabric"/> WHERE u.STYLE_ID = #{styleId} AND u.VERIFIED_AT IS NOT NULL AND u.APPLIED_END_AT IS NULL
+         ORDER BY u.PIECE_SN, FIELD(u.FABRIC_PART_CD, 'SHELL', 'LINING', 'FILLING', 'TRIM'), u.SORT_SN, u.STYLE_FABRIC_ID
+    </select>
+    <select id="findStyleFabric" resultType="com.shop.product.domain.FabricRows$StyleFabric"><include refid="styleFabric"/> WHERE u.STYLE_FABRIC_ID = #{id}</select>
+    <select id="findPieces" resultType="com.shop.product.domain.FabricRows$Piece">
+        SELECT sc.PIECE_SN, MIN(sc.COMPONENT_DISPLAY_NM) AS NM FROM PRD_SET_COMPONENT sc JOIN PRD_SKU k ON k.SKU_ID = sc.SET_SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+         WHERE c.STYLE_ID = #{styleId} GROUP BY sc.PIECE_SN ORDER BY sc.PIECE_SN
+    </select>
+    <insert id="insertStyleFabric" useGeneratedKeys="true" keyProperty="styleFabricId" keyColumn="STYLE_FABRIC_ID">
+        INSERT INTO PRD_STYLE_FABRIC (STYLE_ID, STYLE_COLOR_ID, PIECE_SN, FABRIC_PART_CD, FABRIC_PART_NM, FABRIC_ID, NOTICE_INCLUDED_YN, NOTICE_COMPOSITION_JSON, FABRIC_COMPOSITION_VER, FINISHED_EVIDENCE_FILE_URL, SORT_SN, APPLY_START_MANUFACTURED_YM, APPLY_END_MANUFACTURED_YM, REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{pieceSn}, #{fabricPartCd}, #{fabricPartNm}, #{fabricId}, #{noticeIncludedYn}, #{noticeCompositionJson}, #{fabricCompositionVer}, #{finishedEvidenceFileUrl}, #{sortSn}, #{applyStartManufacturedYm}, #{applyEndManufacturedYm}, #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateStyleFabric">
+        UPDATE PRD_STYLE_FABRIC
+           SET VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt}, APPLIED_END_AT = #{appliedEndAt},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STYLE_FABRIC_ID = #{styleFabricId} AND ROW_VER = #{rowVer}
+    </update>
+    <delete id="deletePending">DELETE FROM PRD_STYLE_FABRIC WHERE STYLE_FABRIC_ID = #{id} AND VERIFIED_AT IS NULL</delete>
+
+    <sql id="claim">
+        SELECT c.*, f.FABRIC_CD, a.ADMIN_NM AS REGISTERED_BY_NM, v.ADMIN_NM AS APPROVED_BY_NM
+          FROM PRD_STYLE_FUNCTIONAL_CLAIM c
+          LEFT JOIN PRD_FABRIC f ON f.FABRIC_ID = c.FABRIC_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = c.REGISTERED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER v ON v.ADMIN_USER_ID = c.APPROVED_BY_ADMIN_USER_ID
+    </sql>
+    <select id="findClaims" resultType="com.shop.product.domain.FabricRows$Claim"><include refid="claim"/> WHERE c.STYLE_ID = #{styleId} ORDER BY FIELD(c.FUNCTIONAL_CLAIM_STATUS_CD, 'POSTED', 'IN_REVIEW', 'DRAFT', 'STOPPED'), c.SORT_SN, c.STYLE_FUNCTIONAL_CLAIM_ID DESC</select>
+    <select id="findPosted" resultType="com.shop.product.domain.FabricRows$Claim">
+        <include refid="claim"/> WHERE c.STYLE_ID = #{styleId} AND c.FUNCTIONAL_CLAIM_STATUS_CD = 'POSTED' AND (c.REPORT_VALID_UNTIL_DT IS NULL OR c.REPORT_VALID_UNTIL_DT &gt;= #{today})
+         ORDER BY c.SORT_SN, c.STYLE_FUNCTIONAL_CLAIM_ID
+    </select>
+    <select id="findClaim" resultType="com.shop.product.domain.FabricRows$Claim"><include refid="claim"/> WHERE c.STYLE_FUNCTIONAL_CLAIM_ID = #{id}</select>
+    <select id="lockClaim" resultType="com.shop.product.domain.FabricRows$Claim">SELECT * FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE STYLE_FUNCTIONAL_CLAIM_ID = #{id} FOR UPDATE</select>
+    <insert id="insertClaim" useGeneratedKeys="true" keyProperty="styleFunctionalClaimId" keyColumn="STYLE_FUNCTIONAL_CLAIM_ID">
+        INSERT INTO PRD_STYLE_FUNCTIONAL_CLAIM (STYLE_ID, FUNCTIONAL_CLAIM_CD, CLAIM_TEXT_CN, SORT_SN, TEST_TARGET_CD, FABRIC_ID, FABRIC_COMPOSITION_VER, TEST_REPORT_FILE_URL, TEST_REPORT_FILE_SHA256_HASH, TEST_AGENCY_NM, TEST_REPORT_NO, TEST_ISSUED_DT, TEST_METHOD_NM, TEST_RESULT_CN, REPORT_VALID_UNTIL_DT, FUNCTIONAL_CLAIM_STATUS_CD, STATUS_CHANGED_AT, REGISTERED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, DISPLAY_START_AT, DISPLAY_END_AT, FUNCTIONAL_CLAIM_STOP_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{functionalClaimCd}, #{claimTextCn}, #{sortSn}, #{testTargetCd}, #{fabricId}, #{fabricCompositionVer}, #{testReportFileUrl}, #{testReportFileSha256Hash}, #{testAgencyNm}, #{testReportNo}, #{testIssuedDt}, #{testMethodNm}, #{testResultCn}, #{reportValidUntilDt}, #{functionalClaimStatusCd}, #{statusChangedAt}, #{registeredByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{displayStartAt}, #{displayEndAt}, #{functionalClaimStopReasonCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateClaim">
+        UPDATE PRD_STYLE_FUNCTIONAL_CLAIM
+           SET FUNCTIONAL_CLAIM_CD = #{functionalClaimCd}, CLAIM_TEXT_CN = #{claimTextCn}, SORT_SN = #{sortSn}, TEST_TARGET_CD = #{testTargetCd}, FABRIC_ID = #{fabricId}, FABRIC_COMPOSITION_VER = #{fabricCompositionVer}, TEST_REPORT_FILE_URL = #{testReportFileUrl}, TEST_REPORT_FILE_SHA256_HASH = #{testReportFileSha256Hash}, TEST_AGENCY_NM = #{testAgencyNm}, TEST_REPORT_NO = #{testReportNo}, TEST_ISSUED_DT = #{testIssuedDt}, TEST_METHOD_NM = #{testMethodNm}, TEST_RESULT_CN = #{testResultCn}, REPORT_VALID_UNTIL_DT = #{reportValidUntilDt}, FUNCTIONAL_CLAIM_STATUS_CD = #{functionalClaimStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, REGISTERED_BY_ADMIN_USER_ID = #{registeredByAdminUserId}, APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, DISPLAY_START_AT = #{displayStartAt}, DISPLAY_END_AT = #{displayEndAt}, FUNCTIONAL_CLAIM_STOP_REASON_CD = #{functionalClaimStopReasonCd},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STYLE_FUNCTIONAL_CLAIM_ID = #{styleFunctionalClaimId} AND ROW_VER = #{rowVer}
+    </update>
+    <delete id="deleteDraft">DELETE FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE STYLE_FUNCTIONAL_CLAIM_ID = #{id} AND ROW_VER = #{rowVer} AND APPROVED_AT IS NULL</delete>
+    <select id="findStylesWithPostedFabric" resultType="long">SELECT DISTINCT STYLE_ID FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE FABRIC_ID = #{fabricId} AND FUNCTIONAL_CLAIM_STATUS_CD = 'POSTED' ORDER BY STYLE_ID</select>
+    <select id="findExpired" resultType="long">
+        SELECT STYLE_FUNCTIONAL_CLAIM_ID FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE FUNCTIONAL_CLAIM_STATUS_CD = 'POSTED' AND REPORT_VALID_UNTIL_DT &lt; #{today} AND STYLE_FUNCTIONAL_CLAIM_ID &gt; #{after}
+         ORDER BY STYLE_FUNCTIONAL_CLAIM_ID LIMIT #{limit}
+    </select>
+    <select id="findExpiring" resultType="com.shop.product.domain.FabricRows$Claim">
+        SELECT * FROM PRD_STYLE_FUNCTIONAL_CLAIM WHERE FUNCTIONAL_CLAIM_STATUS_CD = 'POSTED' AND REPORT_VALID_UNTIL_DT BETWEEN #{today} AND #{until} ORDER BY STYLE_FUNCTIONAL_CLAIM_ID
+    </select>
+    <select id="findTexts" resultType="string">
+        SELECT CONCAT_WS(' ', s.STYLE_NM, t.SUMMARY_DESC, t.DESIGNER_NOTE_CN, t.STYLING_TIP_CN, CAST(t.ITEM_NOTICE_JSON AS CHAR), CAST(t.STORY_JSON AS CHAR), t.META_TITLE_NM, t.META_DESC)
+          FROM PRD_STYLE s JOIN PRD_STYLE_CONTENT t ON t.STYLE_ID = s.STYLE_ID WHERE s.STYLE_ID = #{styleId}
+    </select>
+</mapper>

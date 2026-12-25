@@ -30,6 +30,7 @@ import java.util.TreeMap;
  *   <li>CONSUMER_WITHDRAWAL_NOTICE: {"제한 사유", "고지 문구"}</li>
  *   <li>SIZE_GUIDE: 사이즈별 스타일 실측 (구조 1). 공개된 컬러 중 실측이 다른 것이 있으면 {"공통": 스타일 실측, "컬러별": {"스타일 컬러 ID": 그 컬러의 실측표 전체}} (구조 2)</li>
  *   <li>MAIN_IMAGE: {"대체 텍스트"} (첫 대표 미디어), MEDIA_GALLERY: [{"순서", "유형", "대체 텍스트"}]</li>
+ *   <li>FUNCTIONAL_CLAIM: [{"표시", "유형", "시험기관", "시험 방법", "시험 결과", "성적서", "발급일", "유효 종료", "성적서 파일 해시"}] 게시 중인 것만 (PC-401 A)</li>
  *   <li>SHIPMENT_SCHEDULE: {"출고 예정 시작", "출고 예정 마지막"}</li>
  * </ul>
  */
@@ -121,13 +122,33 @@ public final class DisplayContents {
         }
         Entry size = sizeGuide(s, shownSkus);
         if (size != null) out.add(size);
+        if (!s.claims.isEmpty())
+            out.add(entry("FUNCTIONAL_CLAIM", null, null, claims(s), null, Map.of("PRD_STYLE_FUNCTIONAL_CLAIM", s.claims.stream().map(c -> c.styleFunctionalClaimId).toList()), null));
         out.addAll(media(null, styleMedia));
         return out;
+    }
+
+    /** 고객에게 보인 기능성 표시와 그 근거. 성적서 파일은 해시로 남긴다 */
+    private static List<Map<String, Object>> claims(DisplaySource.Style s) {
+        return s.claims.stream().map(c -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("표시", c.claimTextCn);
+            m.put("유형", c.functionalClaimCd);
+            m.put("시험기관", c.testAgencyNm);
+            m.put("시험 방법", c.testMethodNm);
+            m.put("시험 결과", c.testResultCn);
+            putIf(m, "성적서", c.testReportNo);
+            m.put("발급일", c.testIssuedDt.toString());
+            if (c.reportValidUntilDt != null) m.put("유효 종료", c.reportValidUntilDt.toString());
+            m.put("성적서 파일 해시", HexFormat.of().formatHex(c.testReportFileSha256Hash));
+            return m;
+        }).toList();
     }
 
     static Map<String, Object> notice(DisplaySource.Style s) {
         Map<String, Object> n = readMap(s.itemNoticeJson);
         if (s.itemNoticeGroupCd != null) n.put("품목군", NOTICE_GROUP_NM.getOrDefault(s.itemNoticeGroupCd, s.itemNoticeGroupCd));
+        if (s.materialText != null) n.put("소재", s.materialText);   // 확인한 원단이 고시에 적은 글보다 앞선다 (PC-401 A)
         putIf(n, "제조자", s.manufacturerNm);
         putIf(n, "수입자", s.importerNm);
         if (s.manufacturingCountryJson != null) {
@@ -171,6 +192,7 @@ public final class DisplayContents {
         r.put("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo);
         r.put("PRD_BRAND.NOTICE_DEFAULT_VER", s.noticeDefaultVer);
         r.put("EARLIEST_STOCK_MANUFACTURED_YM", s.earliestStockManufacturedYm);
+        if (!s.materialRowIds.isEmpty()) r.put("PRD_STYLE_FABRIC", s.materialRowIds);
         return r;
     }
 
