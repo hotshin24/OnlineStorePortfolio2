@@ -90,7 +90,7 @@ _p2(X, 35, 'C-318 A, C-327 A, NS-125 A', [
  ('식별·상태', ['ACCOUNT_MERGE_HIST_ID', {'n': 'SOURCE_MEMBER_ID', 'cons': 'FK → `MBR_MEMBER`, 함수 UK'}, {'n': 'TARGET_MEMBER_ID', 'cons': 'FK → `MBR_MEMBER`, CK (테이블 수준)'},
    _tx2('MERGE_REQUEST_KEY_VAL', '병합 요청 중복 방지 키', 'Merge Request Idempotency Key', 64, '화면이 한 번 만들어 보내는 값. 두 번 눌러도 병합은 한 번이다.', 'N', 'UK'),
    _cd2('MERGE_STATUS_CD', '병합 상태 코드', 'Merge Status Code', '신청, 처리 중, 완료, 실패, 취소. 바뀐 때는 범용 상태 이력에도 남긴다.', n=20, ck='CK (값 목록), CK (테이블 수준)', d="'REQUESTED'")]),
- ('확인·요청·승인', [_cd2('MERGE_REQUEST_PATH_CD', '병합 신청 경로 코드', 'Merge Request Path Code', '회원, 관리자. 관리자 경로는 요청한 사람과 승인한 사람이 달라야 한다.', n=20, ck='CK (값 목록), CK (테이블 수준)'),
+ ('확인·요청·승인', [_cd2('MERGE_REQUEST_PATH_CD', '병합 신청 경로 코드', 'Merge Request Path Code', '회원, 관리자. 관리자 경로는 요청한 사람과 승인한 사람이 달라야 한다. 병합의 완료는 관리자 경로만 된다 (C-337 B).', n=20, ck='CK (값 목록), CK (테이블 수준)'),
    _cd2('ACCOUNT_VERIFICATION_METHOD_CD', '흡수 계정 확인 방법 코드', 'Source Account Verification Method Code', '없어지는 계정이 신청자의 것임을 확인한 방법. 이름과 연락처가 같다는 것만으로는 병합하지 않는다.'),
    _ts2('IDENTITY_VERIFIED_AT', '본인인증 완료 일시', 'Identity Verified At', '확인한 때만 적는다. 이름과 CI는 여기에 적지 않는다.', 'N'),
    _cd2('MERGE_REASON_CD', '병합 사유 코드', 'Merge Reason Code', '중복 가입, 회원 이관, 기타.'), {'n': 'MERGE_REASON_DESC', 'p': 'MERGE_REASON_CN', 'ko': '병합 상세 사유', 'en': 'Merge Reason Content', 'cons': 'CK (테이블 수준)', 'desc': '관리자 경로이면 완료하기 전에 적는다 (CK).'},
@@ -104,7 +104,8 @@ _p2(X, 35, 'C-318 A, C-327 A, NS-125 A', [
    _ts2('NOTICE_SENT_AT', '병합 결과 통지 일시', 'Notice Sent At', '본인 모르게 합쳐졌을 때 알 수 있게 한다.'), _RV2])],
  [_ck2(X, 'TARGET_MEMBER_ID', '흡수되는 회원과 남는 회원은 다름', 'SOURCE_MEMBER_ID <> TARGET_MEMBER_ID'),
   _ck2(X, 'REQUEST_PATH', '관리자 경로 ⇔ 요청 관리자. 회원 경로면 승인 관리자 없음', "(MERGE_REQUEST_PATH_CD = 'ADMIN') = (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL) AND (MERGE_REQUEST_PATH_CD <> 'MEMBER' OR APPROVED_BY_ADMIN_USER_ID IS NULL)"),
-  _ck2(X, 'APPROVAL', '승인 관리자는 요청 관리자와 다름. 관리자 경로로 완료했으면 승인 관리자와 상세 사유가 있음', "(APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)) AND (MERGE_REQUEST_PATH_CD <> 'ADMIN' OR MERGE_STATUS_CD <> 'COMPLETED' OR (APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND MERGE_REASON_CN IS NOT NULL))"),
+  _ck2(X, 'APPROVAL', '승인 관리자는 요청 관리자와 다름. 완료했으면 관리자 경로이고, 승인 관리자와 상세 사유가 있고, 확인 방법이 로그인만은 아님 (C-337 B)', "(APPROVED_BY_ADMIN_USER_ID IS NULL OR (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL AND APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)) AND (MERGE_STATUS_CD <> 'COMPLETED' OR (MERGE_REQUEST_PATH_CD = 'ADMIN' AND ACCOUNT_VERIFICATION_METHOD_CD <> 'LOGIN' AND "
+   "APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND MERGE_REASON_CN IS NOT NULL))"),
   _ck2(X, 'MERGED_AT', '완료 ⇔ 완료 일시', "(MERGE_STATUS_CD = 'COMPLETED') = (MERGED_AT IS NOT NULL)"),
   _ck2(X, 'FAILURE_REASON', '실패 ⇔ 실패 사유', "(MERGE_STATUS_CD = 'FAILED') = (FAILURE_REASON_CD IS NOT NULL)"),
   _ck2(X, 'EXTERNAL_CLEANUP', '외부 정리 완료 ⇔ 그 일시', "(EXTERNAL_CLEANUP_STATUS_CD = 'COMPLETED') = (EXTERNAL_CLEANUP_COMPLETED_AT IS NOT NULL)")],
