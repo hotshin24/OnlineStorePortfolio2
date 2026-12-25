@@ -932,3 +932,4 @@ CONFIRM = [
 
 PHASE = {t['t']: '4차' for t in T}  # 차수-2 A
 PHASE_COL = {}
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))  # 4차 확정 (2026-12-25)

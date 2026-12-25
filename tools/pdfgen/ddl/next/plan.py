@@ -5,6 +5,8 @@
 #   tables  : [(단일 출처 폴더, 테이블), ...]  부모를 먼저
 #   changes : 이미 있는 테이블(1차, 앞 파일)에서 이 파일이 바꿀 것 [(테이블, 칸·제약·인덱스 이름), ...]. 이름 대신 '*'면 그 테이블의 바뀐 것 모두
 #   merged  : True면 next에 합친 파일. 다시 만들지 않고 db/migration의 파일을 그대로 읽는다. 뒤에 바뀐 것은 새 번호 파일의 changes에 적는다
+#   drops   : changes 가운데 지워도 되는 칸 [(테이블, 칸), ...]. 여기에 적지 않은 칸이 원본에서 빠지면 멈춘다
+#   stop    : [(SELECT, 영어 까닭), ...]. 그 행이 하나라도 있으면 아무것도 만들지 않고 멈춘다
 #   codes   : True면 공통코드 파일. 앞 번호까지 만든 테이블이 쓰는 그룹·값·사용 칸 가운데 아직 없는 것을 넣는다 (tables·changes와 함께 쓰지 않는다)
 # FK는 적지 않는다. 자식과 부모가 모두 생기는 첫 파일에 도구가 넣는다(1차 표가 기다리던 FK도).
 UNITS = [
@@ -81,17 +83,23 @@ UNITS = [
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 해외 조달과 생산 관리 11개. 원본은 10번의 sou/phase4c.py
-    {'file': 'V136__scm_production_import.sql', 'basis': 'WC-409 A, WC-413 A, WC-414 A, WC-415 A, WC-427 A, WC-429 수정 A (2026-12-25 09:47 승인)',
+    {'file': 'V136__scm_production_import.sql', 'merged': True, 'basis': 'WC-409 A, WC-413 A, WC-414 A, WC-415 A, WC-427 A, WC-429 수정 A (2026-12-25 09:47 승인)',
      'tables': [('sou', x) for x in ('SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH')],
      'changes': [(x, '*') for x in ('SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_RECEIPT_COST', 'SCM_SUPPLIER_PAYMENT', 'SCM_PURCHASE_LEDGER')]},  # 발주 단위·환산 수량·혼용률 버전 (WC-416 A, WC-430 A)
-    {'file': 'V137__code_scm_production_import.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V137__code_scm_production_import.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 부자재 마스터와 운영자재. 원본은 10번의 sou/phase4d.py, wms/phase4c.py, inv/phase4.py. 창고 이동(IC-603)은 답 대기라 없음. 자재 명세·단가·원장·현재고·로트 판정은 3차 원단 표 뒤
-    {'file': 'V139__scm_supply.sql', 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
+    {'file': 'V139__scm_supply.sql', 'merged': True, 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
      'tables': [('sou', 'SCM_MATERIAL'), ('wms', 'SCM_SUPPLY_ITEM'), ('inv', 'INV_SUPPLY_STOCK'), ('inv', 'INV_SUPPLY_LEDGER'), ('inv', 'INV_SUPPLY_MONTHLY_SNAPSHOT')]},
-    {'file': 'V140__code_scm_supply.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V140__code_scm_supply.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
-    {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
+    {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'merged': True, 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
+    # 27번: 협력사 지급 계좌와 지급 건의 계좌 칸. 원본은 10번의 sou/phase4e.py
+    {'file': 'V153__scm_supplier_bank_account.sql', 'basis': 'WC-428 C, 계좌표 A, 지급건계좌칸 A (2026-12-25 11:29 승인)',
+     'tables': [('sou', 'SCM_SUPPLIER_BANK_ACCOUNT')], 'changes': [('SCM_SUPPLIER_PAYMENT', '*')], 'drops': [('SCM_SUPPLIER_PAYMENT', 'OVERDUE_DAY_CNT')],
+     'stop': [("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD NOT IN ('DRAFT', 'SUPPLIER_CONFIRMED', 'CANCELED')", 'Requested or paid supplier payments have no approved bank account'),
+              ("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST'", 'Late interest rows need their due date and paid date copied first')]},
+    {'file': 'V154__code_scm_supplier_bank_account.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},

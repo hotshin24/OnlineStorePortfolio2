@@ -421,6 +421,28 @@ public enum ErrorCode {
     SUPPLY_NOT_FOUND(HttpStatus.NOT_FOUND),                // 운영자재 품목, 현재고, 원장이 없음 (4차)
     SUPPLY_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 운영자재 값이 틀림
     SUPPLY_STATE_CONFLICT(HttpStatus.CONFLICT),            // 이미 사용 중, 같은 규격의 박스가 사용 중, 장부가 바뀜, 재고가 0보다 작아짐
+    PURCHASE_LEDGER_STATE_CONFLICT(HttpStatus.CONFLICT),   // 매입 원장을 지금 정정하거나 지급에 담을 수 없음. ledgers에 그 줄
+    PRODUCTION_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND),     // 납기 확인, 검품, 견본, 발주가 없음 (4차 생산)
+    PRODUCTION_RECORD_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    PRODUCTION_RECORD_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_NOT_FOUND(HttpStatus.NOT_FOUND),       // 생산 계획, 시즌 계획, 목표 원가가 없음 (4차 생산)
+    PRODUCTION_PLAN_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 생산 계획 값이 틀림
+    PRODUCTION_PLAN_STATE_CONFLICT(HttpStatus.CONFLICT),   // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_SELF_APPROVAL(HttpStatus.CONFLICT),    // 마지막으로 고친 사람은 승인할 수 없음 (WC-415 A)
+    VENDOR_RETURN_NOT_FOUND(HttpStatus.NOT_FOUND),         // 업체 반품이 없음 (4차 대금)
+    VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
+    VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
+    VENDOR_RETURN_SELF_APPROVAL(HttpStatus.CONFLICT),      // 작성한 사람은 승인할 수 없음 (WC-411 A)
+    SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
+    SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
+    SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
+    SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
+    SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
+    SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
+    SUPPLIER_PAYMENT_SELF_APPROVAL(HttpStatus.CONFLICT),   // 지급을 요청한 사람은 승인, 송금, 완료 확인을 할 수 없음 (WC-436 A)
+    SUPPLIER_PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT),  // 화면에서 본 공급가액과 다름. supplyAmt에 지금 값
     EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
     EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
     EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함

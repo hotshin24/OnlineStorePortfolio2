@@ -303,8 +303,9 @@ class PurchaseToStockTest {
     void notOpened() {
         long sp = supplier("SME");
         OrderForm f = form(sp, 10, 10, 1000);
-        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, null, null, dec(10), null), with(f, null, null, null, null, 5L)))
+        for (OrderForm x : List.of(with(f, "MATERIAL", null, null, null, null), with(f, null, null, null, dec(10), null)))
             code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
+        code(() -> orders.create(WRITER, with(f, null, null, null, null, 5L)), ErrorCode.PRODUCTION_PLAN_INPUT_INVALID);   // 생산 계획은 28번이 열었다. 없는 계획은 거절
         for (OrderForm x : List.of(with(f, null, "USD", null, null, null), with(f, null, null, "FOB", null, null))) code(() -> orders.create(WRITER, x), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
         code(() -> orders.create(WRITER, new OrderForm(sp, styleNo, "CMT", "KR", null, f.dueDt(), ICH, null, null, f.lines(), f.terms(), null, null, null, null, null)), ErrorCode.PURCHASE_ORDER_NOT_OPENED);
         code(() -> orders.create(WRITER, lines(f, new LineForm(M, null, new BigDecimal("100.5"), dec(1000)))), ErrorCode.PURCHASE_ORDER_INPUT_INVALID);
@@ -635,6 +636,7 @@ class PurchaseToStockTest {
             inspections.save(in, iver(in), List.of(new Checked(plan(no, M), null, 100, 0, null, 0, 0), new Checked(plan(no, L), null, 80, 0, null, 0, 0)));
             return inspections.complete(in, iver(in));
         });
+        code(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);   // 아직 치르지 않은 대금이 있음 (28번)
         jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? ORDER BY PURCHASE_LEDGER_ID DESC", sp);   // 대금을 모두 치른 뒤 (매입·지급은 PayableTest가 본다)
         as(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; });
         Map<String, Object> s = jdbc.queryForMap("SELECT PII_RETENTION_REASON_CD, PII_RETENTION_END_DT, CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = ?", sp);
