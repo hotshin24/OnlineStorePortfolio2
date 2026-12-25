@@ -136,6 +136,10 @@
          WHERE ORDER_ID = #{orderId} AND PAYMENT_PURPOSE_CD = 'ORDER' AND PAYMENT_STATUS_CD = 'APPROVED' AND ABNORMAL_APPROVAL_YN = 'N'
     </select>
 
+    <select id="countUnknownPayments" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} AND PAYMENT_STATUS_CD = 'UNKNOWN'
+    </select>
+
     <select id="findOrderRefunds" resultType="com.shop.payment.domain.RefundView">
         SELECT REFUND_TOTAL_AMT AS REFUND_AMT,
                CASE WHEN REFUND_REQUEST_STATUS_CD = 'COMPLETED' THEN 'COMPLETED'

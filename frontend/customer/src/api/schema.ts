@@ -1062,6 +1062,7 @@ export interface components {
             entranceAccessMethodCd?: string;
             items?: components["schemas"]["Item"][];
             cancelable?: boolean;
+            paymentUnconfirmed?: boolean;
             waybills?: components["schemas"]["Waybill"][];
             refunds?: components["schemas"]["RefundView"][];
         };
