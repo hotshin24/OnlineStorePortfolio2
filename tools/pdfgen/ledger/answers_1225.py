@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """12-25 사용자 답 → 고칠 기존 PDF와 원본의 대조표 (24번 세션).
-사용: python3 tools/pdfgen/ledger/answers_1225.py   → docs/문서관리/승인답_PDF대조표_1225.tsv
+사용: python3 tools/pdfgen/ledger/answers_1225.py   → docs/문서관리/승인답_PDF대조표_1225.tsv, 승인답_PDF대조_1225.md의 담당별 절(앞의 규칙과 끝의 검토 에이전트 표는 손으로 고침)
 답과 고른 안의 원문은 docs/db/2-4차구현/01_승인묶음.md, 1차의 상태는 과제목록_1차안정화.tsv에서 읽는다. 어느 문서를 고칠지(G)는 손으로 적었다."""
 import re
 from pathlib import Path
@@ -87,7 +87,7 @@ G = [
  ('인프라-1 홈서버키 작업DB 홈C정리 정리-1 대기-22 홈서버-디스크', '없음', '', '', '', ''),
 ]
 OWN_P = {1: '8번', 2: '8번', 3: '9번', 4: '10번'}
-OWN_S = {'a생산': '30번', 'a정산': '30번', 'a결제': '30번', 't결제': '30번', 'a창고': '22번', 'a할인': '22번', 'a문의': '22번', 'a전시': '22번', 'a리뷰': '22번',
+OWN_S = {'a생산': '30번', 'a정산': '30번', 'a결제': '30번', 't결제': '30번', 'a창고': '30번', 'a할인': '22번', 'a문의': '22번', 'a전시': '22번', 'a리뷰': '22번',
  'a배송': '13번', 't유출': '13번', 'tAI': '12번', 'c쿠폰': '21번', 'c주문서': '21번', 'c배송': '21번', 'c리뷰': '21번', 'c문의': '29번', 'c전시': '29번'}
 ETC = {'M': ('tools/pdfgen/manual', '메뉴얼 3권', '11번'), 'A': ('tools/pdfgen/api', 'API/운영_API_목록.pdf', '3번'),
  'B': ('tools/pdfgen/bat, api/batch.py', 'API/자동_배치_작업.pdf', '3번'), 'V': ('db/migration, impl/vfiles.py', '구현/V파일_안내.pdf', '2번'),
@@ -159,4 +159,25 @@ def main():
     print('없는 PDF', {r[9] for r in rows if r[9].endswith('.pdf') and not (R / 'docs/pdf' / r[9]).exists()})
 
 
+
+def by_owner():
+    """담당별 절만 다시 쓴다"""
+    by = {}
+    for r in [l.split('\t') for l in (R / 'docs/문서관리/승인답_PDF대조표_1225.tsv').read_text().rstrip('\n').split('\n')][1:]:
+        if r[10]: by.setdefault(r[10], {}).setdefault((r[9], r[8]), {}).setdefault(r[5], []).append(r[1])
+    o = []
+    for w in sorted(by, key=lambda x: int(x[:-1])):
+        o.append(f'## {w}\n\n| 원본 | PDF | 지금 넣을 답 | `main` 뒤에 넣을 답 | "n차에서" 또는 "검증 전"으로 |\n|---|---|---|---|---|')
+        for (pdf, src), d in by[w].items():
+            now, aft = d.get('확정 문서에 넣음', []), d.get('main에 오른 뒤에 넣음', [])
+            oth = '<br>'.join(k.split('"')[1] + ': ' + ', '.join(v) for k, v in d.items() if '"' in k)
+            o.append(f"| `{src.replace('tools/pdfgen/', '')}` | {pdf} | {', '.join(now) or '-'} | {', '.join(aft) or '-'} | {oth or '-'} |")
+        o.append('')
+    p = R / 'docs/문서관리/승인답_PDF대조_1225.md'
+    t = p.read_text()
+    i, j = re.search(r'^## \d+번$', t, re.M).start(), t.index('## 설계 검토 에이전트')
+    p.write_text(t[:i] + '\n'.join(o) + '\n' + t[j:])
+
+
 main()
+by_owner()

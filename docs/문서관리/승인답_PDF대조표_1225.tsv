@@ -422,7 +422,7 @@
 08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 08:26	WC-404	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 08:26	CL-209	조건부 A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
@@ -640,21 +640,21 @@
 09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 09:57	IC-601	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 09:57	IC-602	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 09:57	IC-603	수정 A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 09:59	252	A	AI		"승인, 검증 전"으로 구분	main 아님	화면	tools/pdfgen/screen/ai_review	화면/AI서비스/AI서비스16개_화면_검토자료.pdf	12번
@@ -836,14 +836,14 @@
 10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 10:58	NS-122	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
@@ -1135,42 +1135,42 @@
 11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	늘어난칸	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	WC-401	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	WC-402	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	WC-403	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	WC-405	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	22번
+11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:20	WC-412	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:20	WC-418	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
