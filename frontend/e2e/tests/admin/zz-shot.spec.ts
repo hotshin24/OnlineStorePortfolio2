@@ -19,6 +19,7 @@ test("실제 저장 공간 화면", async ({ page, admin }) => {
   for (const [path, name] of [["tests", "tests"], ["ai", "ai"], ["integrity", "integrity"]]) {
     await page.goto(`/ops-center/${path}`);
     await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(page.locator("main").getByText("불러오는 중")).toHaveCount(0);
     await page.screenshot({ path: process.env.SHOT!.replace("storage", name), fullPage: true });
   }
   await page.goto("/ops-center/storage");
