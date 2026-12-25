@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { REFUND_REQUEST_STATUS, label } from "../../config/codes";
+import { REFUND_STATE, label } from "../../config/codes";
 import { won } from "../../lib/format";
 import { fetchRefundStatus } from "../../lib/refundStatus";
 import form from "./Form.module.css";
@@ -10,29 +10,29 @@ import styles from "./Page.module.css";
 const TEXT: Record<string, string> = {
   REQUESTED: "환불을 요청했습니다. 아직 고객에게 돌려준 것은 아닙니다.",
   PROCESSING: "환불을 처리하고 있습니다. 아직 끝나지 않았습니다.",
-  COMPLETED: "환불이 끝났습니다.",
-  PARTIALLY_FAILED: "환불 가운데 일부가 실패했습니다. 결제 담당에게 알리세요.",
+  SUCCEEDED: "환불이 끝났습니다.",
   FAILED: "환불이 실패했습니다. 결제 담당에게 알리세요.",
+  UNKNOWN: "결제사의 답을 받지 못해 돈이 돌아갔는지 아직 모릅니다. 자동으로 다시 확인합니다. 다시 환불하지 마세요.",
   ON_HOLD: "환불이 보류됐습니다. 결제 담당이 확인해야 합니다.",
 };
-const WAITING = ["REQUESTED", "PROCESSING"];
+const WAITING = ["REQUESTED", "PROCESSING", "UNKNOWN"];
 const TRIES = 10;   // 3초마다, 30초까지만 다시 읽는다
 
 export function RefundProgress({ id, amt }: { id: number | null; amt: number }) {
   const q = useQuery({
     queryKey: ["refundStatus", id], queryFn: () => fetchRefundStatus(id!), enabled: id !== null, gcTime: 0, retry: false,
-    refetchInterval: (x) => (x.state.dataUpdateCount + x.state.errorUpdateCount < TRIES && (!x.state.data || WAITING.includes(x.state.data.refundRequestStatusCd)) ? 3000 : false),
+    refetchInterval: (x) => (x.state.dataUpdateCount + x.state.errorUpdateCount < TRIES && (!x.state.data || WAITING.includes(x.state.data.stateCd)) ? 3000 : false),
   });
   if (id === null) return <p className={form.notice} role="status">돌려줄 금액이 없어 환불 요청은 만들지 않았습니다.</p>;
-  const cd = q.data?.refundRequestStatusCd ?? "REQUESTED";
-  const bad = !WAITING.includes(cd) && cd !== "COMPLETED";
+  const cd = q.data?.stateCd ?? "REQUESTED";
+  const bad = cd !== "REQUESTED" && cd !== "PROCESSING" && cd !== "SUCCEEDED";
   return (
     <>
       <p className={bad ? form.alert : form.notice} role={bad ? "alert" : "status"}>
-        환불 {won(amt)} · <b>{label(REFUND_REQUEST_STATUS, cd)}</b>. {TEXT[cd] ?? "결제 담당에게 확인하세요."}
+        환불 {won(amt)} · <b>{label(REFUND_STATE, cd)}</b>. {TEXT[cd] ?? "결제 담당에게 확인하세요."}
       </p>
       {q.error && <p className={form.small}>지금 상태를 다시 읽지 못했습니다. 마지막으로 확인한 상태입니다.</p>}
-      {!bad && cd !== "COMPLETED" && <p className={form.small}>이 창을 닫아도 환불은 계속 처리됩니다. 결과는 주문 상세의 결제·환불에서 볼 수 있습니다.</p>}
+      {!bad && cd !== "SUCCEEDED" && <p className={form.small}>이 창을 닫아도 환불은 계속 처리됩니다. 결과는 주문 상세의 결제·환불에서 볼 수 있습니다.</p>}
     </>
   );
 }

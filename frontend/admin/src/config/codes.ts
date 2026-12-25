@@ -126,6 +126,9 @@ export const PAYMENT_DISPLAY_STATUS: CodeList = [
   ["PAID", "결제 완료"],
 ];
 
+/** 환불 진행 (환불화면 승인 조건 ⑦): 서버가 환불 요청과 PG 취소 상태를 합쳐 하나로 준다 */
+export const REFUND_STATE: CodeList = [["REQUESTED", "요청"], ["PROCESSING", "처리 중"], ["SUCCEEDED", "완료"], ["FAILED", "실패"], ["UNKNOWN", "결과 미확인"], ["ON_HOLD", "확인 필요"]];
+
 /** REFUND_REQUEST_STATUS_CD */
 export const REFUND_REQUEST_STATUS: CodeList = [
   ["REQUESTED", "요청"],

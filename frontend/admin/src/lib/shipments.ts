@@ -29,7 +29,7 @@ export type ShipmentUnmasked = {
 /** 목록 검색 조건 (주소 ?… 와 같은 이름, 백엔드 조건 IM-578 A 포함) */
 export const SHIPMENT_KEYS = [
   "from", "to", "status", "warehouseId", "orderNo", "shipmentNo", "trackingNo", "reason", "serviceType",
-  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "missingLeft", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
+  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "missingOpen", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
 ] as const;
 
 export function fetchShipments(params: URLSearchParams, reason: AccessReason): Promise<Page> {
@@ -142,7 +142,7 @@ export function reissueWaybill(waybillId: number, boxSizeCd: string, reasonDesc:
 
 /** 출고 정체 건수 (홈 카드, IM-811 B). 건수만이라 열람 사유 머리글 없음 */
 export type StallCounts = {
-  cancelStalledCnt: number; dispatchStalledCnt: number; cancelStalledHours: number; dispatchStalledHours: number;
+  cancelStalledCnt: number; dispatchStalledCnt: number; missingOpenCnt?: number; cancelStalledHours: number; dispatchStalledHours: number;
   cutoffMissedCnt: number; cutoff: ShipCutoff; dueSoonHours: number;
 };
 /** 당일 출고 마감 (IM-964 B): 시각은 정책값, 작업일은 영업일 달력. passed는 작업일이고 마감이 지났을 때만 true */

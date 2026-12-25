@@ -14,7 +14,7 @@ const conflict = { code: "ROW_VERSION_CONFLICT", detail: "다른 처리가 먼�
 
 /** 환불 상태를 읽을 때마다 다음 값 (마지막 값은 계속) */
 async function status(page: Page, ...cds: string[]) {
-  await page.route("**/api/admin/shipments/refund-status/*", (r) => json(r, { refundRequestStatusCd: cds.length > 1 ? cds.shift() : cds[0], refundAmt: 1 }));
+  await page.route("**/api/admin/shipments/refund-status/*", (r) => json(r, { refundRequestId: 1, holdReasonCd: null, stateCd: cds.length > 1 ? cds.shift() : cds[0], refundAmt: 1 }));
 }
 async function openReturn(page: Page): Promise<Locator> {
   await adminSession(page, ["DLV_SHIPMENT:READ", "DLV_SHIPMENT:WRITE"], []);
@@ -33,7 +33,7 @@ test("반품 확인: 수량을 미리 채우지 않고, 넣은 수량과 서버�
   const saves: Body[] = [];
   await page.route("**/withdrawal-returns/preview", (r) => json(r, quote(r.request().postDataJSON())));
   await page.route("**/withdrawal-returns", (r) => (saves.push(r.request().postDataJSON()), json(r, saved)));
-  await status(page, "PROCESSING", "COMPLETED");
+  await status(page, "PROCESSING", "UNKNOWN", "SUCCEEDED");
   const d = await openReturn(page);
   await expect(d.getByLabel(/^반품 수량/)).toHaveValue("");
   await expect(d.getByRole("button", { name: "다음" })).toBeDisabled();
@@ -51,6 +51,7 @@ test("반품 확인: 수량을 미리 채우지 않고, 넣은 수량과 서버�
   const done = page.getByRole("dialog", { name: "반품 확인 저장됨" });
   await expect(done).toContainText("환불 106,000원 · 처리 중");
   await expect(done, "끝난 것을 확인하기 전에는 끝났다고 하지 않음").not.toContainText("끝났습니다");
+  await expect(done.getByRole("alert")).toContainText("결과 미확인");
   await expect(done).toContainText("환불이 끝났습니다", { timeout: 10_000 });
   expect(saves).toMatchObject([{ qty: 1, normalQty: 1, defectiveQty: 0, rowVersion: 4, expectedRefundAmt: 106000 }]);
 });

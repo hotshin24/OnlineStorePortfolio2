@@ -153,7 +153,7 @@ export function MissingRefundDialog({ waybill, lines, items, onClose }: { waybil
                 <input type="datetime-local" className={form.control} value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} />
               </label>
             </div>
-            <MemoField label="고객이 환불을 원하는 까닭" value={reason} onChange={setReason} maxLength={167} />
+            <MemoField label="고객이 환불을 원하는 까닭" value={reason} onChange={setReason} maxLength={100} />
           </>
         )}
         <MemoField label="근거 (필수, 예: 문의 번호, 통화 기록)" value={evidence} onChange={setEvidence} maxLength={167} />

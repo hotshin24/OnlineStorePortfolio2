@@ -21,7 +21,6 @@ export const TODO_GROUPS: { name: string; items: { key: string; label: string; t
     { key: "SHIPMENT_READY", label: "출고 대기", to: () => "/shipments?status=READY&openOnly=true" },
     { key: "SHIPMENT_WAITING_STOCK", label: "재고 입고 대기", to: () => "/shipments?status=WAITING_STOCK&openOnly=true" },
     { key: "SHIPMENT_WAREHOUSE_WORKING", label: "창고 작업 중", to: () => "/shipments?status=WAREHOUSE_WORKING&openOnly=true" },
-    { key: "MISSING_LEFT", label: "못 받은 수량 처리 대기", to: () => "/shipments?missingLeft=true" },   // 대기-56 A
     { key: "SHIPMENT_HOLD", label: "출고 보류", to: () => "/shipments?holdOnly=true&openOnly=true" },
   ] },
   { name: "결제·환불", items: [

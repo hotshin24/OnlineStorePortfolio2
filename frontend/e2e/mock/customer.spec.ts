@@ -324,6 +324,17 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await expect(page.getByLabel("Phone number*")).toHaveValue("");
 });
 
+test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
+  await page.getByRole("link", { name: "Size guide" }).click();
+  const t = page.getByRole("table", { name: /Garment measurements/ });
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("66");
+  await expect(t).toContainText("Navy");
+  await page.getByRole("button", { name: "Cream" }).click();
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("68");
+  await expect(t).not.toContainText("Navy");
+});
+
 test("배송을 확인하고 있는 섬 지역: 결제로 넘어가지 않고 까닭을 알리며, 배송할 수 없다고 단정하지 않는다 (대기-57 A)", async ({ page }) => {
   await memberSession(page);
   await me(page);
@@ -353,15 +364,4 @@ test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 
   await expect(s).toContainText("Closed – item not received");
   await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
   await expect(s).not.toContainText(/reject/i);
-});
-
-test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
-  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
-  await page.getByRole("link", { name: "Size guide" }).click();
-  const t = page.getByRole("table", { name: /Garment measurements/ });
-  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("66");
-  await expect(t).toContainText("Navy");
-  await page.getByRole("button", { name: "Cream" }).click();
-  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("68");
-  await expect(t).not.toContainText("Navy");
 });
