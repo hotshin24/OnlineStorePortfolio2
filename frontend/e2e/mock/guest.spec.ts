@@ -267,8 +267,9 @@ test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;
   test.skip(!dir || !info.project.name.startsWith("chromium"));
   await guest(page);
-  const shot = (name: string) => page.screenshot({ path: `${dir}/29_가짜자료_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true, animations: "disabled" });
+  const shot = async (name: string) => (await page.evaluate(() => scrollTo(0, 0)), await page.screenshot({ path: `${dir}/29_가짜자료_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true, animations: "disabled" }));
   await write(page);
+  await page.getByLabel("Your question (required)").fill("I'm 165 cm tall. Would the camel coat be too long for me?");
   await shot("비회원문의");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByLabel("6-digit code")).toBeVisible();

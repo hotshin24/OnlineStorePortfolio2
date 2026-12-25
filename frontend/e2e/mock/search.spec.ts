@@ -42,6 +42,11 @@ const at = async (page: Page, qs: string) => {
 async function clean(page: Page, part: string) {
   expect((await new AxeBuilder({ page }).include(part).analyze()).violations.map((x) => `${x.id}: ${x.nodes[0].html}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  if (part.startsWith("dialog")) {
+    // 창 안쪽도 본다: 닫기 단추가 화면 끝에 붙거나 잘리지 않게
+    const close = (await dialog(page).getByRole("button", { name: /^Close/ }).boundingBox())!;
+    expect(close.x + close.width).toBeLessThanOrEqual(page.viewportSize()!.width - 10);
+  }
 }
 
 test("[가짜 응답] 적는 동안: 멈춘 뒤 한 번만 부르고, 최대 5개, 엔터로 결과 쪽", async ({ page }) => {

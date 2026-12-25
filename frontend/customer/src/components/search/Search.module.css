@@ -17,6 +17,7 @@
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp20);
   padding-block: var(--sp25) var(--sp30);
   font-size: var(--fs14);
@@ -116,6 +117,11 @@
 .preview b,
 .preview b + span {
   display: block;
+}
+
+.all {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .thumb {

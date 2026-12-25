@@ -118,7 +118,7 @@ function Search() {
                   </li>
                 ))}
               </ul>
-              <Link href={searchHref(typed)} onClick={(e) => (e.preventDefault(), go(typed))}>
+              <Link className={styles.all} href={searchHref(typed)} onClick={(e) => (e.preventDefault(), go(typed))}>
                 See all results for “{typed}”
               </Link>
             </section>
