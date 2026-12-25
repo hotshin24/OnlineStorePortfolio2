@@ -56,8 +56,8 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        timeout-minutes: 10
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 15
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: 화면 테스트
         if: ${{ !inputs.mock }}
