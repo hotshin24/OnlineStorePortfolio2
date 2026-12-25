@@ -1098,6 +1098,7 @@ class PurgeJobsTest {
             jdbc.execute(now);
         }
         assertThat(lastRun("INV_RETENTION_PURGE").get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(((Number) summary(lastRun("INV_RETENTION_PURGE")).get("referencedRolledBack")).intValue()).as("참조 때문에 되돌린 것은 따로 셈").isPositive();
         assertThat(jdbc.queryForList("SELECT RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL LIKE 'TEST:R%'", Long.class)).contains(a);
         assertThat(call("INV_RETENTION_PURGE").get("BATCH_RUN_STATUS_CD")).isEqualTo("SUCCEEDED");
         assertThat(jdbc.queryForList("SELECT RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL LIKE 'TEST:R%'", Long.class)).containsExactly(a);
