@@ -1,7 +1,7 @@
 package com.shop.demo;
 
 import com.shop.ShopApplication;
-import com.shop.batch.domain.BatchRunRow;
+import com.shop.batch.BatchRunRow;
 import com.shop.order.service.PurchaseConfirmService;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
