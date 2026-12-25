@@ -21,6 +21,17 @@ FILES = [
             ("WHEN 5 THEN 'FAILED'", "WHEN 8 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 8개)'),
         ]),
     ]),
+    # 결제 로그 2개 (표는 15번). V53이 한 일을 모두 담아 다시 만든다. 뒤의 정의가 앞의 것을 통째로 대신한다
+    ('V77__pay_partitions.sql', '월 파티션 관리에 PG 호출 로그(12개월)와 PG 5분 집계(3년)를 더함 (PAYMENT_POLICY의 PG_API_LOG_RETENTION, PG_PERF_AGG_RETENTION: 결제 11-2 A, 7-6 B)', '', [
+        ('V34__sys_purge_continue_on_error.sql', 'PARTITION_MAINTENANCE_RUN', [], [], [
+            ('WHILE i <= 5 DO', 'WHILE i <= 10 DO'),
+            ("'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT'),", "'SYS_DATA_CHANGE_LOG', 'SYS_PII_ACCESS_LOG_SUBJECT',\n                        'DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT',\n                        'PAY_PG_API_LOG', 'PAY_PG_METRIC_5MIN'),"),
+            ("v_group = IF(i = 2, 'PII_RETENTION_REASON', 'SYSTEM_POLICY'), v_unit = IF(i = 2, 1, 12),", "v_group = CASE i WHEN 2 THEN 'PII_RETENTION_REASON' WHEN 6 THEN 'DELIVERY_POLICY' WHEN 9 THEN 'PAYMENT_POLICY' WHEN 10 THEN 'PAYMENT_POLICY' ELSE 'SYSTEM_POLICY' END, v_unit = IF(i IN (2, 6, 7, 8, 9), 1, 12),"),
+            ("'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD'),", "'DATA_CHANGE_LOG_RETENTION_PERIOD', 'PII_ACCESS_LOG_RETENTION_PERIOD', 'COURIER_LOG_RETENTION',\n                      NULL, NULL, 'PG_API_LOG_RETENTION', 'PG_PERF_AGG_RETENTION'),"),
+            ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
+            ("WHEN 5 THEN 'FAILED'", "WHEN 10 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 10개)'),
+        ]),
+    ]),
 ]
 
 
