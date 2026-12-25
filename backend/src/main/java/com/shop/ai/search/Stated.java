@@ -354,6 +354,9 @@ public final class Stated {
     /** 또렷이 말한 값. 같은 종류가 여럿이면 "그중 하나" */
     public List<String> values(Kind k) { return values.getOrDefault(k, List.of()); }
 
+    /** 가진 옷이나 지난 이야기를 뺀 말에 나온 값. 조건인지는 가르지 않는다 */
+    public List<String> mentioned(Kind k) { return in(k, whole); }
+
     /** 말하기는 했으나 조건인지 뜻이 갈리는 값. 넣지 않고 단추로 묻는다 */
     public List<String> unclear(Kind k) { return unclear.getOrDefault(k, List.of()); }
 

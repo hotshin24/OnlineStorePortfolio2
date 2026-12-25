@@ -6,6 +6,7 @@ import com.shop.ai.outfit.OutfitState.Item;
 import com.shop.ai.outfit.OutfitState.Want;
 import com.shop.ai.search.ProductSearch.Hit;
 import com.shop.ai.search.Said;
+import com.shop.ai.search.Stated;
 import com.shop.ai.search.SearchAnswer.Button;
 import com.shop.ai.search.SearchAnswer.Choices;
 import com.shop.ai.search.SearchState;
@@ -80,7 +81,7 @@ public class OutfitTools {
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
         OutfitState s;
         try {
-            s = change(c, memo.state, new Said(c.talk().said(), () -> products.categories(SalesChannel.PC)), notApplied);
+            s = change(c, memo.state, new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC))), notApplied);
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
                 var d = products.detail(SalesChannel.PC, c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
@@ -159,21 +160,47 @@ public class OutfitTools {
         return new Rows(List.copyOf(rows.values()), rows.size(), summary, row("parts", String.join(",", s.parts())), new OutfitTurn(s, all, null));
     }
 
-    private static OutfitState change(Call c, OutfitState s, Said said, List<String> notApplied) {
+    /** 모델이 준 것보다 고객이 또렷이 말한 총액, 성별, 부위의 색·소재·사이즈가 먼저다. 모델이 빠뜨리거나 바꿔도 지킨다 (STB-160) */
+    private static OutfitState change(Call c, OutfitState s, OutfitSaid told, List<String> notApplied) {
+        Said said = told.said();
+        Stated stated = said.stated();
+        List<String> gender = stated.values(Kind.GENDER);
         String g = c.code("gender");
-        if (g != null && !g.equals(s.gender())) {
-            if (said.mentions(Kind.GENDER, g)) s = s.gender(g);
+        if (gender.size() == 1) {
+            if (g != null && !g.equals(gender.getFirst())) notApplied.add("gender");
+            s = s.gender(gender.getFirst());
+        } else if (g != null && !g.equals(s.gender())) {
+            if (said.mentions(Kind.GENDER, g) && stated.unclear(Kind.GENDER).size() < 2 && !stated.denied(Kind.GENDER, g) && !stated.doubted(Kind.GENDER, g)) s = s.gender(g);
             else notApplied.add("gender");
         }
         List<String> parts = list(c, "parts");
         if (!parts.isEmpty()) s = s.parts(parts);
         else if (s.parts().isEmpty()) throw new BadArgument("parts를 주세요");
+        OutfitSaid.Budget budget = told.budget(s.parts());
+        boolean onePiece = told.onePiece(s.parts());
+        if (budget != null) s = s.budget(budget.max(), budget.under());
+        else if (onePiece) notApplied.add("the price the shopper gave for one piece: only the total can be limited, say so");
+        else if (s.maxTotal() != null && !stated.removed(Kind.MAX_PRICE, List.of(s.maxTotal().toString())).isEmpty()) s = s.budget(null, false);
+        if (!stated.values(Kind.MIN_PRICE).isEmpty()) notApplied.add("the lowest price the shopper gave: say so");
         for (String name : List.of("maxTotal", "totalBelow")) if (c.args().get(name) instanceof Integer v) {
             boolean under = name.equals("totalBelow");
             long max = under ? v - 1L : v;
             if (s.maxTotal() != null && s.maxTotal() == max) continue;
-            if (said.mentions(Kind.MAX_PRICE, v.toString()) || said.money()) s = s.budget(max, under);
+            if (budget != null || onePiece || stated.denied(Kind.MAX_PRICE, v.toString()) || !stated.removed(Kind.MAX_PRICE, List.of(v.toString())).isEmpty()) notApplied.add(name);
+            else if (said.mentions(Kind.MAX_PRICE, v.toString()) || said.money()) s = s.budget(max, under);
             else notApplied.add(name);
+        }
+        List<Want> own = told.wants(s.parts());
+        for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL, Kind.SIZE)) {
+            List<String> now = s.wants().stream().filter(w -> w.kind() == k).map(Want::value).distinct().toList(), gone = stated.removed(k, now);
+            if (!gone.isEmpty()) s = s.wants(s.wants().stream().filter(w -> w.kind() != k || !gone.contains(w.value())).toList());
+        }
+        Set<String> sure = new HashSet<>();
+        own.stream().filter(Want::must).forEach(w -> sure.add(w.part() + w.kind()));
+        if (!sure.isEmpty()) {
+            List<Want> all = new ArrayList<>(s.wants().stream().filter(w -> !sure.contains(w.part() + w.kind())).toList());
+            own.stream().filter(Want::must).forEach(all::add);
+            s = s.wants(all);
         }
         Map<String, List<Want>> byPart = new LinkedHashMap<>();
         for (String w : list(c, "want")) {
@@ -182,6 +209,10 @@ public class OutfitTools {
             if (!s.parts().contains(want.part())) throw new BadArgument("고르지 않은 부위");
             boolean had = s.wants().stream().anyMatch(y -> y.part().equals(want.part()) && y.kind() == want.kind() && y.value().equals(want.value()));
             if (had) continue;
+            if (sure.contains(want.part() + want.kind()) || stated.denied(want.kind(), want.value()) || stated.doubted(want.kind(), want.value()) || !stated.removed(want.kind(), List.of(want.value())).isEmpty()) {
+                notApplied.add(want.part() + ":" + want.kind() + "=" + want.value());   // 고객이 그 부위에 말한 것과 다르거나, 싫다거나 빼 달라고 한 것이다
+                continue;
+            }
             if (want.kind() == Kind.SIZE && !want.must() || !want.must() && s.wants().stream().anyMatch(y -> y.part().equals(want.part()) && y.kind() == want.kind() && y.must())) {
                 notApplied.add(want.part() + ":" + want.kind());   // 말하지 않은 사이즈, 고객이 정한 것을 바꾸려는 짐작
                 continue;
@@ -193,6 +224,15 @@ public class OutfitTools {
             byPart.values().forEach(all::addAll);
             s = s.wants(all);
         }
+        for (Want w : own) if (!w.must()) {   // 말했는데 어느 부위인지 모른다. 모델도 정하지 않았으면 모든 부위의 선호로 둔다
+            OutfitState seen = s;
+            if (own.stream().filter(x -> !x.must() && x.kind() == w.kind()).anyMatch(x -> seen.wants().stream().anyMatch(y -> y.kind() == x.kind() && y.must() && y.value().equals(x.value())))) continue;
+            if (seen.wants().stream().anyMatch(y -> y.part().equals(w.part()) && y.kind() == w.kind())) continue;
+            List<Want> all = new ArrayList<>(s.wants());
+            all.add(w);
+            s = s.wants(all);
+        }
+        for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL)) stated.refused(k).forEach(v -> notApplied.add("not " + v + ": cannot be filtered, choose sets without it"));
         if (said.rejects()) {
             OutfitState seen = s;
             s = s.exclude(list(c, "exclude").stream().filter(no -> seen.now().stream().anyMatch(i -> i.styleNo().equals(no)) || said.styleNo(no)).toList());
