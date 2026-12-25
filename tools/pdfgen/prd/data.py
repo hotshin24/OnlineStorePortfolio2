@@ -1699,5 +1699,3 @@ for _k in _COL4: PHASE_COL[_k] = '1차 생성 (4차 사용)'
 assert len(_COL3) == 18 and len(_COL4) == 13, (len(_COL3), len(_COL4))
 # 3차에서 여는 테이블(외부 게시 건, 연관 상품)의 확정 설계 (2026-12-25)
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))
-# 원단과 기능성 표시 (PC-401 A, 2026-12-25)
-exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3f.py'), encoding='utf-8').read(), 'phase3f.py', 'exec'))
