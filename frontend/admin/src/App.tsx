@@ -85,6 +85,7 @@ import { TargetCostPage } from "./pages/production/TargetCostPage";
 import { SupplyItemPage } from "./pages/supplies/SupplyItemPage";
 import { SupplyStockDetailPage } from "./pages/supplies/SupplyStockDetailPage";
 import { SupplyStockListPage } from "./pages/supplies/SupplyStockListPage";
+import { AdjustmentLedgerPage } from "./pages/settlement/AdjustmentLedgerPage";
 import { AdjustmentPage } from "./pages/settlement/AdjustmentPage";
 import { BankPage } from "./pages/settlement/BankPage";
 import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
@@ -276,7 +277,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "settlement-files", element: <FilePage /> },
     { path: "bank-transactions", element: <BankPage /> },
   ],
-  SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }],
+  SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }, { path: "settlement-adjustments/ledger", element: <AdjustmentLedgerPage /> }],
   SCM_IMPORT_COST: [
     { path: "cargo-shipments", element: <CargoShipmentListPage /> },   // 해외 조달 (4차, IM-1594 A·IM-1595 A)
     { path: "cargo-shipments/new", element: <CargoShipmentNewPage /> },

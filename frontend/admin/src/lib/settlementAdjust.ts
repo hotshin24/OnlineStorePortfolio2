@@ -23,6 +23,14 @@ const post = (path: string, body: unknown): Promise<Adjustment> => adminCall(pat
 export const fetchAdjustments = (q: URLSearchParams): Promise<AdjustmentPageData> => adminCall(`${A}?${q}`);
 export const fetchAdjustment = (id: number): Promise<Adjustment> => adminCall(`${A}/${id}`);
 export const fetchAdjustmentOptions = (): Promise<AdjustmentOptions> => adminCall(`${A}/options`);
+/** 손실·조정 원장의 한 줄. 지우거나 고치지 않고 반대 금액의 줄로 정정한다 */
+export type AdjustmentLedger = {
+  adjustmentLedgerId: number; adjustmentTypeCd: string; adjustmentTypeNm?: Opt<string>; adjustmentAmt: number; bookValueAmt?: Opt<number>; adjustmentYm: string; originalYm: string; accountCd: string; accountNm: string; reasonCn?: Opt<string>;
+  /** 이 줄이 정정인가 */ correctionYn: string; /** 이 줄이 정정됐나 */ correctedYn: string; requestedByAdminNm?: Opt<string>; approvedByAdminNm?: Opt<string>; approvedAt?: Opt<string>; occurredAt: string; reconciliationDifferenceId?: Opt<number>;
+  originalAdjustmentLedgerId?: Opt<number>; /** 비어 있으면 요청이 아니라 다른 업무가 넣은 줄 */ adjustmentRequestId?: Opt<number>;
+};
+export const LEDGER_KEYS = ["ym", "type", "page", "size"] as const;
+export const fetchAdjustmentLedger = (q: URLSearchParams): Promise<{ page: number; size: number; totalCnt: number; /** 조건에 맞는 모든 줄의 합 */ totalAmt: number; items: AdjustmentLedger[] }> => adminCall(`${A}/ledger?${q}`);
 export const requestAdjustment = (b: AdjustmentInput) => post(A, b);
 export const decideAdjustment = (id: number, step: "approve" | "reject" | "withdraw", b: { rowVer: number; reasonCn: Opt<string> }) => post(`${A}/${id}/${step}`, b);
 export const correctAdjustment = (id: number, reasonCn: string) => post(`${A}/${id}/corrections`, { reasonCn });
@@ -35,4 +43,4 @@ export const downloadAdjustmentEvidence = (id: number, no: number) => adminDownl
 
 /** 요청이 바뀌면 차이 건과 마감의 "승인을 기다리는 요청"도 달라진다 */
 export const useAdjustmentAction = <V, R = unknown>(fn: (v: V) => Promise<R>, onDone: (r: R) => void) =>
-  useSafeAction(["settlementAdjustments", "settlementAdjustment", "settlementDifference", "settlementDifferences", "settlementClosing", "settlementClosings"], fn, onDone);
+  useSafeAction(["settlementAdjustments", "settlementAdjustment", "settlementAdjustmentLedger", "settlementDifference", "settlementDifferences", "settlementClosing", "settlementClosings"], fn, onDone);

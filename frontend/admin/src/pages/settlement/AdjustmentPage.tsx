@@ -10,6 +10,7 @@ import { can, useMe } from "../../lib/session";
 import { signed, ymText } from "../../lib/settlement";
 import { ADJUSTMENT_KEYS, fetchAdjustments } from "../../lib/settlementAdjust";
 import { useSearchForm } from "../../lib/useSearchForm";
+import { AdjustmentTabs } from "./AdjustmentTabs";
 import { AdjustmentDialog, AdjustmentRequestDialog } from "./AdjustmentDialogs";
 import { DataTable, EmptyRow, NotReady, SourceNote } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
@@ -35,6 +36,7 @@ export function AdjustmentPage() {
   return (
     <>
       <h1 className={styles.title}>손실·조정</h1>
+      <AdjustmentTabs />
       {data && <SourceNote data={data} />}
       <p className={form.small}>요청은 원장에 바로 들어가지 않습니다. 요청하지 않은 재무 승인자가 승인해야 그 달의 손실이나 회수로 적힙니다. 적힌 줄은 고치거나 지우지 않고 반대 금액으로 정정합니다.</p>
       <form className={styles.filters} aria-label="손실·조정 검색" onSubmit={sf.submit(refetch)}>

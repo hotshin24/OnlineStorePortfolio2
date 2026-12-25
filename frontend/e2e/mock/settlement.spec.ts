@@ -52,6 +52,7 @@ test("월 마감: 막는 것이 맨 위에 보이고, 모르는 원가는 0원�
   await expect(page.getByRole("region", { name: "월 마감 목록" })).toContainText("2개");
   await clean(page);
   await page.getByRole("link", { name: "2026년 11월" }).click();
+  await expect(page.getByText("회계 검토 전, 제출 금지")).toBeVisible();
   await expect(page.getByText("1건, 70,000원")).toBeVisible();
   await expect(page.getByText("모르는 품목 2개, 임시 원가로 들어온 입고 3건, 추정한 품목 1개")).toBeVisible();
   await expect(page.getByText("손실·조정 요청 1건, 처음 값 0건")).toBeVisible();

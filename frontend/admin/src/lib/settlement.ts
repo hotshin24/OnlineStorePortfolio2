@@ -30,6 +30,7 @@ export type VatRow = { vatEvidenceTypeCd: string; vatLineKindCd: string; taxatio
 export type JournalRow = { journalSummaryId: number; accountCd: string; accountNm: string; debitCreditCd: string; journalAmt: number; journalDesc?: Opt<string>; salesChannelCd?: Opt<string>; brandNm?: Opt<string> };
 export type ClosingHist = { changedAt: string; beforeStatusCd?: Opt<string>; afterStatusCd: string; reasonCn?: Opt<string>; adminNm?: Opt<string> };
 export type ClosingDetail = Sourced & ClosingRow & {
+  /** 회계 검토를 마쳤다고 밝힌 때만 Y (WC-473 A). 없으면 검토 전으로 본다 */ accountingReviewedYn?: Opt<string>; accountingPolicyVer?: Opt<string>;
   rowVer: number; closingNoteCn?: Opt<string>; closeCancelReasonCn?: Opt<string>; calculatedAt?: Opt<string>;
   /** 마감 전에 분명히 보일 네 가지 (승인 조건 8) */
   openDifferenceAmt: number; unknownCostItemCnt: number; provisionalReceiptCnt: number; estimatedCostItemCnt: number; pendingAdjustmentCnt: number; pendingOpeningBalanceCnt: number;

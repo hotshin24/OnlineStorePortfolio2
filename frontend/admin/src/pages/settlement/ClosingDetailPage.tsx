@@ -45,6 +45,7 @@ export function ClosingDetailPage() {
       {back}
       <h1 className={styles.title}>{ymText(c.closingYm)} <span className={table.badge}>{label(SETTLEMENT_CLOSING_STATUS, c.settlementClosingStatusCd)}</span></h1>
       <SourceNote data={c} />
+      {c.accountingReviewedYn !== "Y" && <p className={form.alert}><strong>회계 검토 전, 제출 금지</strong>. 임시 계정 기준{c.accountingPolicyVer ? `(${c.accountingPolicyVer})` : ""}으로 만든 자료입니다. 회계 검토가 끝날 때까지 회계에 넘기거나 결산을 확정할 수 없습니다.</p>}
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {error && <p className={form.alert} role="alert">{errorText(error)} 아래는 앞서 읽은 내용입니다.</p>}
       <ol className={styles.steps} aria-label="진행">

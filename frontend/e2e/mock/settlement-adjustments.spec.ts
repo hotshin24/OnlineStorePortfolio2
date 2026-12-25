@@ -122,3 +122,24 @@ test("차이 건에서 요청으로 이어지고, 증빙 없이도 요청할 수
   await expect(d.getByRole("alert")).toContainText("지금 열린 달이 없어 요청할 수 없습니다.");
   await expect(d.getByRole("button", { name: "요청", exact: true })).toBeDisabled();
 });
+
+test("원장: 정정한 줄과 정정된 줄이 구분되고, 다른 업무가 넣은 줄에는 요청 단추가 없다", async ({ page }) => {
+  await open(page, APPROVER);
+  const l = (over = {}) => ({ adjustmentLedgerId: 21, ledgerKeyVal: "ADJ:7", adjustmentTypeCd: "CLOSED_MONTH_ADJUSTMENT", adjustmentTypeNm: null, adjustmentAmt: 300000, bookValueAmt: null, adjustmentYm: "2026-11", originalYm: "2026-10", accountCd: "FREIGHT", accountNm: "운반비", reasonCn: "10월 택배비 누락", correctionYn: "N", correctedYn: "Y", requestedByAdminNm: "정재무", approvedByAdminNm: "윤승인", approvedAt: "2026-12-03T10:00:00", occurredAt: "2026-10-31T18:00:00", originalAdjustmentLedgerId: null, adjustmentRequestId: 7, ...over });
+  const asked: string[] = [];
+  await page.route("**/api/admin/settlement-adjustments/ledger?*", (r) => { asked.push(new URL(r.request().url()).search); return json(r, { page: 1, size: 50, totalCnt: 3, totalAmt: 12000, items: [l({ adjustmentLedgerId: 23, adjustmentAmt: 12000, bookValueAmt: 12000, correctedYn: "N", adjustmentRequestId: null, requestedByAdminNm: null, approvedByAdminNm: null, approvedAt: null, reasonCn: "재고 폐기" }), l({ adjustmentLedgerId: 22, adjustmentAmt: -300000, correctionYn: "Y", correctedYn: "N", originalAdjustmentLedgerId: 21 }), l()] }); });
+  await page.goto(`${ADMIN}/settlement-adjustments`);
+  await page.getByRole("link", { name: "원장", exact: true }).click();
+  const rows = page.getByRole("region", { name: "손실·조정 원장 목록" }).getByRole("row");
+  await expect(page.getByRole("status")).toContainText("모두 더하면 +12,000원");
+  await expect(rows.nth(1)).toContainText("다른 업무가 넣음");
+  await expect(rows.nth(1).getByRole("button")).toHaveCount(0);
+  await expect(rows.nth(2)).toContainText("21번의 정정");
+  await expect(rows.nth(3)).toContainText("정정됨");
+  await clean(page);
+  await page.getByLabel("반영한 달").fill("2026-11");
+  await page.getByRole("button", { name: "검색", exact: true }).click();
+  await expect.poll(() => asked.at(-1)).toContain("ym=2026-11");
+  await page.getByRole("button", { name: "원장 21의 요청 보기" }).click();
+  await expect(page.getByRole("dialog", { name: "손실·조정 요청 AR2612-0001" })).toBeVisible();
+});
