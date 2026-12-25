@@ -47,6 +47,11 @@ public final class Materials {
         return out;
     }
 
+    /** 낱말 하나가 통째로 소재의 이름인가. "down"과 "vegan"은 다른 뜻이 많아 아니라고 본다 */
+    public static boolean isName(String word) {
+        return !word.equalsIgnoreCase("down") && !word.equalsIgnoreCase("vegan") && (KOREAN.containsKey(word) || CLOTH.matcher(word).matches() || WORDS.values().stream().anyMatch(p -> p.matcher(word).matches()));
+    }
+
     /** 소재 낱말을 지운 글 */
     static String strip(String text) {
         for (Pattern p : WORDS.values()) text = p.matcher(text).replaceAll(" ");
