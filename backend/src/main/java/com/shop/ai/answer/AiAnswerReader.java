@@ -202,7 +202,7 @@ public class AiAnswerReader {
             choices = null;
         }
         else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
-            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.SIMILAR : PhotoWords.FOUND;
+            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.line(features, found) : PhotoWords.FOUND;
         }
         if (rules.voice() && !text.isEmpty()) text = VoiceClaims.honest(text, actions.stream().map(Action::type).toList());
         if (chosen != null) {
@@ -222,7 +222,8 @@ public class AiAnswerReader {
         }
         // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
         if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && chosen == null && outfits == null && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
-            String kept = ShopTalk.kept(text, given, evidence.values(), found);
+            String about = CardFacts.kept(text, evidence.values(), found, products.stream().map(Product::styleNo).toList());
+            String kept = about.isEmpty() && found != null ? ShopTalk.result(found) : ShopTalk.kept(about, given, evidence.values(), found);
             text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
         }
         String echoed = null;
@@ -629,6 +630,7 @@ public class AiAnswerReader {
 
         /** 질문에만 있는 수. 조회한 사실의 근거가 아니다 (HX-34) */
         private final Set<BigDecimal> asked = new HashSet<>();
+        private final Set<String> longNos = new HashSet<>();
 
         Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
 
@@ -679,10 +681,17 @@ public class AiAnswerReader {
 
         private static final Pattern QUOTED = Pattern.compile("질문(?:에 적힌|에 적으신|의|에 나온) (?:수(?:인|는)? )?([0-9][0-9,.]*[0-9]|[0-9])(?:장|개|건|벌|명|원|%|위|일)?");
 
+        /** 송장번호처럼 줄표로 이은 번호와 쉼표 없는 긴 번호. 세거나 잰 수가 아니다 */
+        private static final Pattern LONG_NO = Pattern.compile("(?<![0-9])[0-9]{2,}(?:-[0-9]{2,})+(?![0-9])|(?<![0-9,.])[0-9]{9,}(?![0-9,.]*[0-9]| ?(?:장|개|건|벌|명|원|%))");
+
+        /** 질문이나 자료에 똑같이 있는 긴 번호를 지운 글. 없는 번호는 남아 아래의 수 검사에 걸린다 */
+        private String knownNo(String s) { return LONG_NO.matcher(s).replaceAll(x -> longNos.contains(x.group()) ? " " : x.group()); }
+
         /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
         String echoed(String s) {
             String rest = CODE.matcher(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("")).replaceAll(" ");
             for (Pattern p : List.of(ISO_DATE, DATE, CLOCK)) rest = p.matcher(rest).replaceAll(" ");
+            rest = knownNo(rest);
             if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
             Matcher m = NUMBER.matcher(rest);
             while (m.find()) if (asked.contains(number(m.group()))) return m.group() + rest.substring(m.end()).replaceAll("(?s)^ ?((?:장|개|건|벌|명|원|%|위|일|배)?).*", "$1");
@@ -722,6 +731,7 @@ public class AiAnswerReader {
             while (m.find()) codes.add(m.group());
             // 요청 번호 같은 긴 번호의 숫자는 업무 수치가 아니다. S250 같은 짧은 이름의 숫자는 쓸 수 있다
             m = NUMBER.matcher(CODE.matcher(rest).replaceAll(c -> c.group().length() >= 8 ? " " : c.group()));
+            LONG_NO.matcher(s).results().forEach(x -> longNos.add(x.group()));
             while (m.find()) numbers.add(number(m.group()));
         }
 
@@ -753,6 +763,7 @@ public class AiAnswerReader {
                 while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;
                 rest = d.replaceAll(" ");
             }
+            rest = knownNo(rest);
             Matcher c = CLOCK.matcher(rest);
             while (c.find()) if (!clocks.contains(clock(c.group(1), c.group(2)))) return false;
             rest = c.replaceAll(" ");

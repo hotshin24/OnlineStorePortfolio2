@@ -3,9 +3,36 @@
   min-width: 0;
 }
 
-@media (min-width: 700px) {
-  .item {
-    grid-column: span 2;
+.item {
+  grid-column: 1 / -1;
+}
+
+.item:not([data-open]) .box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp25);
+  align-items: center;
+  height: auto;
+  padding: var(--sp10) var(--sp20);
+}
+
+.item:not([data-open]) .head {
+  align-items: center;
+}
+
+.item:not([data-open]) .note {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.item:not([data-open]) .decide {
+  margin: 0;
+}
+
+@container room (min-width: 1140px) {
+  .item[data-open] {
+    grid-row: span 2;
+    grid-column: span 3;
   }
 }
 
@@ -119,11 +146,16 @@
   list-style: none;
 }
 
-@media (min-width: 1024px) {
-  .cards {
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    grid-template-columns: none;
+@container room (min-width: 1140px) {
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: var(--sp20);
+    align-items: start;
+  }
+
+  .pair .cards {
+    margin: 0;
   }
 }
 
@@ -134,13 +166,15 @@
 }
 
 .cards h3 {
-  margin: 0 0 var(--sp10);
+  margin: 0 0 var(--sp05);
   font-size: var(--fs19);
 }
 
 .cards dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--sp15);
+  align-items: baseline;
   margin: 0;
   font-size: var(--fs15);
 }
@@ -150,13 +184,13 @@
 }
 
 .cards dd {
-  margin: 0 0 var(--sp10);
-  font-size: var(--fs19);
+  margin: 0;
+  font-size: var(--fs17);
   font-weight: 700;
 }
 
 .cards dt small {
-  margin-left: var(--sp10);
+  display: none;
 }
 
 .cards dd small {
@@ -200,4 +234,56 @@
   text-decoration: none;
   background: var(--c-ink-1);
   border-radius: var(--radius-small);
+}
+
+@container room (min-width: 1140px) {
+  .item[data-open] .box {
+    padding: var(--sp10) var(--sp20);
+  }
+
+  .item[data-open] .note {
+    margin: 0;
+  }
+
+  .pair .map {
+    margin: 0;
+  }
+
+  .pair .cards {
+    gap: var(--sp10);
+  }
+
+  .cards li {
+    padding: var(--sp10) var(--sp15);
+  }
+
+  /* 이름과 값을 위아래로 세 칸: 세 장이 그래프 옆에 다 들어온다 */
+  .cards dl {
+    grid-template-rows: auto auto;
+    grid-template-columns: 96px 172px minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .cards dt {
+    grid-row: 1;
+  }
+
+  .cards dd {
+    grid-row: 2;
+  }
+
+  .cards dd small {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: var(--fs14);
+  }
+
+  .item[data-open] .decide {
+    margin-top: var(--sp05);
+  }
+
+  .item[data-open] .decide a {
+    padding: 6px var(--sp20);
+    font-size: var(--fs17);
+  }
 }

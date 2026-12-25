@@ -6,7 +6,8 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
+import { arrived, childrenOf, requestOf, styleOf, complete, metricsOf, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type WaitingRequest } from "../../../lib/meeting";
+import { pickBySpeech } from "../../../lib/pickBySpeech";
 import { useMeetingVoice, type VoiceState } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
@@ -20,6 +21,7 @@ import { Board } from "./Board";
 import { Kpis } from "./Kpi";
 import { Compare, useStyleFacts } from "./Compare";
 import { AskBox, Asked, Past } from "./Rounds";
+import { AskList } from "./AskList";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
@@ -41,12 +43,30 @@ function Room({ agent }: { agent: AiAgent }) {
   const turn = c.turns.at(-1), run = turn?.run, done = isDone(run), told = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED");
   const samples = examplesOf(agent), [wide, setWide] = useState(false), now = useRef<HTMLDivElement>(null), spots = useRef(new Map<string, DOMRect>());
   // 앞 회차에서 견준 상품과, 이미 붙여 물은 상품. 하나면 저절로 붙이고 사람이 뗄 수 있다
-  const asked = turn?.context?.targetNo ?? null, styleNos = [...new Set([...(asked ? [asked] : []), ...followStyles(c.turns.map((t) => t.run?.answer))])];
+  const asked = styleOf(turn), styleNos = [...new Set([...(asked ? [asked] : []), ...followStyles(c.turns.map((t) => t.run?.answer))])];
   const [picked, setPicked] = useState<{ at?: string; no: string | null }>({ no: null });
   const styleNo = picked.at === turn?.key && turn ? picked.no : asked ?? (styleNos.length === 1 ? styleNos[0] : null);
   // 말로 시작한 회의의 답만 저절로 읽는다. 글로만 묻거나 새로고침으로 다시 열린 답은 읽지 않는다
   const spoke = useRef(false), waiting = useRef(false);
-  const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !!c.ask(t, turn && styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined); waiting.current = ok && spoke.current; return ok; } });
+  // 되묻는 회차: 고른 요청을 처음 질문과 함께 다시 보낸다. 고르기만으로는 보내지 않는다
+  const waitingFor = told ? readMeeting(run!.answer)?.ask ?? null : null;
+  const [choice, setChoice] = useState<{ at?: string; no: string | null; hint: string; near: string[] }>({ no: null, hint: "", near: [] }), now1 = choice.at === turn?.key ? choice : { no: null, hint: "", near: [] };
+  const context = !turn ? undefined : waitingFor && now1.no ? { screenCd: "PRICE_REQUEST", targetNo: now1.no } : styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined;
+  const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !!c.ask(t, context); waiting.current = ok && spoke.current; return ok; } });
+  const pick = (x: WaitingRequest) => {
+    setChoice({ at: turn?.key, no: x.requestNo, hint: TEXT.askPicked(waitingFor!.requests.indexOf(x) + 1, x.styleNm ?? x.styleNo), near: [] });
+    v.setDraft(turn!.question);
+  };
+  const heard = v.state === "confirm" ? v.draft : null, last = useRef<string | null>(null);
+  useEffect(() => {   // 고르는 말이면 줄을 짚는다. 고르는 말이 아니면 보통의 질문으로 둔다
+    if (heard === last.current) return;
+    last.current = heard;
+    const l = waitingFor?.requests, p = l && heard && heard !== turn?.question ? pickBySpeech(heard, l.map((x) => ({ no: x.requestNo, name: x.styleNm ?? x.styleNo, discountRt: x.maxDiscountRt }))) : null;
+    if (!p) return;
+    if (p.kind === "picked") return pick(l![p.at]);
+    v.discard();
+    setChoice({ at: turn?.key, no: p.kind === "clear" ? null : now1.no, hint: p.kind === "many" ? TEXT.askMany(p.at.map((i) => i + 1)) : p.kind === "none" ? TEXT.askNone : "", near: p.kind === "many" ? p.at.map((i) => l![i].requestNo) : [] });
+  });
   const { saying } = v, voice = { ...v, press: () => { spoke.current = true; v.press(); } };
   useEffect(() => {
     if (c.busy || !told || !waiting.current) return;
@@ -59,7 +79,7 @@ function Room({ agent }: { agent: AiAgent }) {
   const box = (children?: ReactNode) => <AskBox v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current) : undefined}>{children}</AskBox>;
 
   return (
-    <div className={stage.room} data-voice={v.state}>
+    <div className={stage.room} data-voice={v.state} data-start={!turn || undefined}>
       <div className={stage.headLine} data-wide={wide ? "" : undefined}>
         <h1 className={page.title}>{TEXT.title}</h1>
         <div className={page.buttons}>
@@ -81,7 +101,7 @@ function Room({ agent }: { agent: AiAgent }) {
         <ol className={stage.rounds} aria-label="회차">
           {c.turns.map((t, i) => (
             <li key={t.key} aria-label={TEXT.round(i + 1)}>
-              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} box={now} ask={box()} before={c.turns.slice(0, i)} voice={v.state} />}
+              {i < c.turns.length - 1 ? <Past turn={t} no={i + 1}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} no={i + 1} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={c.turns.slice(0, i)} voice={v.state} />}
             </li>
           ))}
         </ol>
@@ -106,14 +126,14 @@ function lastOf(before: AiTurn[]): { round: number; list: Metrics[] } | undefine
 }
 
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
-function Now({ c, turn, no, box, ask, before, voice }: { c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
+function Now({ c, turn, no, box, ask, list, before, voice }: { list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
   const run = turn.run, done = isDone(run);
   useEffect(() => {
     if (no > 1) box.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [no, box]);
   return (
     <div className={`${styles.body} ${stage.now}`} ref={box}>
-      <Asked no={no} question={turn.question} styleNo={turn.context?.targetNo} />
+      {turn.error && <Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
       {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
       {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
       {turn.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
@@ -121,8 +141,8 @@ function Now({ c, turn, no, box, ask, before, voice }: { c: ReturnType<typeof us
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
       {!turn.error && (
         <>
-          <Stage key={turn.runNo ?? "wait"} run={run} runNo={turn.runNo} question={`${turn.question} ${turn.context?.targetNo ?? ""}`} done={done} again={no > 1} prior={priorOf(before, turn.context?.targetNo)} before={lastOf(before)} voice={voice} />
-          {done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
+          {list ? <><Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />{list}</> : <Stage key={turn.runNo ?? "wait"} asked={<Asked no={no} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />} run={run} runNo={turn.runNo} question={`${turn.question} ${styleOf(turn) ?? ""}`} done={done} again={no > 1} prior={priorOf(before, styleOf(turn))} before={lastOf(before)} voice={voice} />}
+          {!list && done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED") && <Report run={run!} />}
         </>
       )}
       {ask}
@@ -135,12 +155,13 @@ const Fail = ({ text, retry, action = "다시 시도" }: { text: string; retry?:
 );
 
 /** 도는 동안에는 시각 축과 에이전트, 끝나면 종합 카드가 맨 위에. 같은 자리에서 이 실행의 관제를 펼친다 */
-function Stage({ run, runNo, question, done, again, prior, before, voice }: { run?: AiRun; runNo?: string; question?: string; done: boolean; again: boolean; prior?: Metrics; before?: { round: number; list: Metrics[] }; voice: VoiceState }) {
+function Stage({ run, runNo, question, done, again, prior, before, voice, asked }: { asked: ReactNode; run?: AiRun; runNo?: string; question?: string; done: boolean; again: boolean; prior?: Metrics; before?: { round: number; list: Metrics[] }; voice: VoiceState }) {
   const clock = useClock(run, runNo), l = childrenOf(run), spots = useRef(new Map<string, DOMRect>()), top = useRef<HTMLDivElement>(null);
   const [ops, setOps] = useState(false), [live, setLive] = useState(false);
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
   const ok = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED"), found = ok ? readMeeting(run!.answer) : null;
-  const { first, others } = pickMetrics(found, question);
+  const picked = pickMetrics(found, question), soon = done || !l ? undefined : arrived(l, question);
+  const first = picked.first ?? soon, others = picked.others;   // 도는 동안에는 도착한 값만
   const card = useStyleCard(first?.styleNo ?? prior?.styleNo, first?.stock?.what ?? prior?.stock?.what);
   // 이번 회차에 가격 요청을 다시 견주지 않았어도, 같은 상품의 요청을 앞에서 찾았으면 대안을 볼 수 있다
   const pair = !ok ? undefined : first?.discount ? first : prior && (!first || first.styleNo === prior.styleNo) ? { ...prior, stock: first?.stock ?? prior.stock } : undefined;
@@ -152,23 +173,21 @@ function Stage({ run, runNo, question, done, again, prior, before, voice }: { ru
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
   const started = l.filter((c) => !isSkipped(c)), over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null);
-  const step = done ? 3 : merging ? 2 : started.length ? 1 : 0;
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   const read = readTime(found), came = (cd: string) => l.some((c) => c.agentCd === cd && usable(reads.get(cd) ?? null));
   return (
     <div className={stage.stage} ref={top}>
-      <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, over.filter(good).length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
-      <div className={stage.headLine}>
-        <ol className={stage.steps} aria-label="진행 단계">{TEXT.steps.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined}>{x}</li>)}</ol>
-        <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
+      <div className={stage.nowHead}>
+        {asked}
+        <p className={stage.phase} role="status">{!done && <i aria-hidden="true" />}{done ? (ended ? TEXT.phaseDone(again, over.filter(good).length) : "") : TEXT.phase(again, started.length, merging)}{done && read && <small>{TEXT.readAt(read.slice(11, 19))}</small>}</p>
+        <p className={stage.timer} title={runNo && `실행 ${runNo.slice(0, 8)}`}>전체 <b>{(clock.elapsed / 1000).toFixed(1)}초</b></p>
       </div>
-      {first?.discount && again && done && over.every(good) && <p className={stage.answer} data-say>{TEXT.answerLine}</p>}
       <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
-        {first ? <Insight m={first} card={card} others={others} fake={readAnswer(run!.answer)?.fake === true} />
+        {ok && first ? <Insight m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
-      <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={found?.systemCheck && came("DAILY_CHECK_EXPLAINER") ? found.systemCheck : null} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live && ok}>
+      <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
         {pair && <Compare key={pair.styleNo} m={pair} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
       </Kpis>
       {ops && <OpsInline clock={clock} runNo={runNo!} labels={labels} />}
@@ -191,8 +210,12 @@ function Report({ run }: { run: AiRun }) {
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
+        {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        <details>
+        <summary>상세 보고서</summary>
+        <div className={styles.body}>
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
-        {found ? <Conflicts m={found} name={name} unit={unit} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        {found && <Conflicts m={found} name={name} unit={unit} />}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
         {parts.length > 0 && (
           <details>
@@ -213,6 +236,8 @@ function Report({ run }: { run: AiRun }) {
           </details>
         )}
         {found && found.basis.length > 0 && <BasisTable l={found.basis.map((b) => ({ ...b, agent: name(b.agent) }))} />}
+        </div>
+        </details>
       </div>
     </SectionCard>
   );

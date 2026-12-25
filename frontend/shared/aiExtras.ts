@@ -17,7 +17,7 @@ const CHILD_STATUSES = ["ACCEPTED", "RUNNING", "SUCCEEDED", "PARTIALLY_SUCCEEDED
 const READINGS = ["NOT_READ", "FAILED", "EMPTY", "PARTIAL", "COMPLETE"] as const;
 export type MeetingReading = { state: (typeof READINGS)[number] | "UNKNOWN"; writing: "DONE" | "FAILED"; reasons: string[] };
 export type MeetingChild = {
-  agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null;
+  agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null; /** 회의가 시작한 때부터 이 부분이 시작할 때까지 */ startedMs: number | null; /** 서버가 끝난 부분마다 주는 이름 있는 값. 회의실이 읽는다 */ facts?: unknown;
   /** SYS_AI 조회 권한이 없으면 null: 0으로 보이지 않는다 */
   inputTokens: number | null; outputTokens: number | null; costUsd: number | null;
   /** 답 부분(text, tables, checkPoints, sources, fake). readAnswer로 읽는다 */
@@ -73,7 +73,7 @@ export function readChildren(raw: unknown): MeetingChild[] | null {
     const n = (v: unknown) => (num(v) && v >= 0 ? v : null);
     return {
       agentCd: c.agentCd, name: c.name, status: c.status as MeetingChild["status"], question: text(c.question) ? c.question : "", failure: text(c.failure) ? c.failure : null,
-      elapsedMs: n(c.elapsedMs), inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens), costUsd: n(c.costUsd),
+      elapsedMs: n(c.elapsedMs), startedMs: n(c.startedMs), facts: c.facts, inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens), costUsd: n(c.costUsd),
       answer: { text: c.text, tables: c.tables, checkPoints: c.checkPoints, sources: c.sources, fake: c.fake } as MeetingChild["answer"],
       reading: reading(c.reading),
     };

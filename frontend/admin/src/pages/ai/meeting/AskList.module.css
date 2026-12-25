@@ -1,0 +1,139 @@
+/* 되묻는 목록: 번호와 할인율이 멀리서도 보이게. 어느 하나를 권하는 모양을 쓰지 않는다 */
+.ask {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp20) var(--sp25);
+  background: var(--c-surface);
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  word-break: keep-all;
+}
+
+.ask legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: var(--fs24);
+  font-weight: 700;
+}
+
+.ask p {
+  clear: both;
+  margin: 0;
+}
+
+.how {
+  font-size: var(--fs16);
+  color: var(--c-text-sub);
+}
+
+.ask ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+  margin: var(--sp15) 0 var(--sp10);
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto auto 64px minmax(0, 1fr) auto;
+  gap: var(--sp15);
+  align-items: center;
+  padding: var(--sp10) var(--sp15);
+  cursor: pointer;
+  background: var(--c-surface-alt);
+  border-radius: var(--radius-small);
+}
+
+.row:hover {
+  background: var(--c-talk-bg);
+}
+
+.row:has(input:checked) {
+  background: var(--c-talk-bg);
+  box-shadow: 0 0 0 3px var(--c-talk);
+}
+
+.row[data-near] {
+  box-shadow: 0 0 0 3px var(--c-listen);
+}
+
+.row:has(input:focus-visible) {
+  outline: 3px solid var(--c-listen);
+  outline-offset: 3px;
+}
+
+.row input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.no {
+  min-width: 34px;
+  font-size: var(--fs31);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.row img,
+.none {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  background: var(--c-surface);
+  border-radius: var(--radius-small);
+}
+
+.name strong,
+.name small,
+.rate strong,
+.rate small {
+  display: block;
+}
+
+.name strong {
+  font-size: var(--fs20);
+}
+
+.name small,
+.rate small {
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+}
+
+.rate {
+  text-align: right;
+}
+
+.rate strong {
+  font-size: var(--fs31);
+  line-height: 1.1;
+  color: var(--c-ink-1);
+}
+
+.hint {
+  min-height: 24px;
+  font-size: var(--fs17);
+  font-weight: 700;
+}
+
+@container room (min-width: 1140px) {
+  .ask ul:has(li:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .row img,
+  .none {
+    display: none;
+  }
+}

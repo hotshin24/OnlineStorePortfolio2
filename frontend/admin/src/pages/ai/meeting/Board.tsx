@@ -57,7 +57,7 @@ export function Board({ list, agents, clock, status, labels, reads, question, ba
     if (!done) box.current?.querySelectorAll<HTMLElement>("[data-agent]").forEach((e) => spots.current.set(e.dataset.agent!, (e.querySelector("[data-num]") ?? e).getBoundingClientRect()));
   });
   return (
-    <div className={styles.board} ref={box}>
+    <div className={styles.board} ref={box} data-idle={idle || undefined}>
       <svg className={styles.lines} aria-hidden="true">{lines.map((l) => <path key={l.key} d={l.d} style={{ stroke: l.color }} data-on={l.on || undefined} data-go={l.go || undefined} />)}</svg>
       <div className={styles.host}>
         <div className={styles.person} data-act={voice === "listening" || voice === "confirm" || undefined}>
@@ -94,6 +94,7 @@ export function Board({ list, agents, clock, status, labels, reads, question, ba
 
 /** 자료를 읽지 않은 에이전트의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
 function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, read, done, arrive, byServer }: { c: Child; parts: Clock["lanes"][number]["parts"]; pct: (n: number) => string; label?: string; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; arrive: boolean; byServer: boolean }) {
+  const [open, setOpen] = useState(false);
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = usable(read), note = readNote(c, read, done), bad = c.status === "FAILED" || read === "FAILED";
   const answer = ok && wrote(c) && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
@@ -116,21 +117,24 @@ function AgentLane({ c, parts, pct, label, question, basis: b, m, unit, check, r
                 : ok ? (found.length ? found.map((x, i) => <p key={x} className={i ? "" : styles.plain}>{x}</p>) : rankRead(c, question) ? <><p className={styles.plain} data-num>{TEXT.rankRead}</p><p>{TEXT.periodLater}</p></> : <p className={styles.plain} data-num>{finished}</p>)
                   : c.status === "FAILED" && !read ? <p className={styles.plain}>{TEXT.failed}</p> : null}
           </div>
+          {(ok || answer) && !live ? <button type="button" className={styles.why} aria-expanded={open} aria-label={`${f.name} ${TEXT.detail}`} onClick={() => setOpen(!open)}>{TEXT.basisOpen}</button> : <span />}
         </>
       )}
-      {(note || c.failure || answer || ok || bad) && !isSkipped(c) && !live && (
+      {(note || c.failure || bad) && !isSkipped(c) && !live && (
         <div className={styles.more}>
           {c.status === "FAILED" && !read && <p>{TEXT.notNormal}{c.failure && ` ${c.failure}`}</p>}
           {note && <p>{note}{read !== "EMPTY" && ` ${TEXT.notNormal}`}</p>}
           {c.status === "FAILED" && read && c.failure && <p>{c.failure}</p>}
+        </div>
+      )}
+      {(ok || answer) && !live && !isSkipped(c) && (
+        <div className={styles.more} hidden={!open}>
           {ok && <p><b>{TEXT.dbValue}</b> {b ? [b.what, b.period, b.scope, b.readAt && `${hour(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ") : f.target}</p>}
-          {answer && (
-            <details>
-              <summary>{TEXT.detail}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</summary>
-              {c.costUsd !== null && <p className={form.small}>토큰 입력 {(c.inputTokens ?? 0).toLocaleString("ko-KR")}, 출력 {(c.outputTokens ?? 0).toLocaleString("ko-KR")} · {usd(c.costUsd)}</p>}
-              <AiAnswerView answer={answer} agentCd={c.agentCd} />
-            </details>
-          )}
+          {answer && <>
+            <p>{TEXT.detail}{!AI_BADGE[c.agentCd] && done && !byServer && ` · ${TEXT.aiWritten}`}</p>
+            {c.costUsd !== null && <p className={form.small}>토큰 입력 {(c.inputTokens ?? 0).toLocaleString("ko-KR")}, 출력 {(c.outputTokens ?? 0).toLocaleString("ko-KR")} · {usd(c.costUsd)}</p>}
+            <AiAnswerView answer={answer} agentCd={c.agentCd} />
+          </>}
         </div>
       )}
     </li>

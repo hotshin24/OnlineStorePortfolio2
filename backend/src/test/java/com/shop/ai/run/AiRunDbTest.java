@@ -667,7 +667,7 @@ class AiRunDbTest {
         try {
             model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of()), new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("모두 확인했고 재고 부족은 없습니다."));
             r = ran(root, OPS, "key-ex-3", "출고와 재고를 알려 주세요");
-            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("재고 (조회 실패)"));
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("설명", "재고 (조회 실패)"));   // 읽지 못한 재고를 없다고 한 문장을 뺀 것도 적는다
             assertThat(execution(r).get("state")).isEqualTo("PARTIAL");
             assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).doesNotContain("부족은 없습니다").contains("재고 (조회 실패)");
 
@@ -719,6 +719,56 @@ class AiRunDbTest {
     }
 
     private void readsPrice() { model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS); }
+
+    private Map<String, Object> askMeeting(String key, String question, Object conversationNo) {
+        return done(root, no(as(root, () -> runs.accept(root, null, key, new AiRunService.Start(MEETING, (String) conversationNo, question, null)))));
+    }
+
+    private static Map<?, ?> meetingOf(Map<String, Object> r) { return AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class); }
+
+    private static String scoped(String scope, String... agents) { return plan(agents).replaceFirst("\\{", "{\"scope\":\"" + scope + "\","); }
+
+    @Test
+    @DisplayName("되물음: 결재 대기가 여럿인데 어느 것인지 모르면 도우미를 부르지 않고 되묻는다. 번호를 적거나 전체라고 하면 되묻지 않고, 다음 회차는 정한 요청을 이어받는다")
+    void whichRequest() throws Exception {
+        model.clear();
+        String two = "UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD = ?, APPROVAL_DECIDED_BY_ADMIN_USER_ID = ?, APPROVAL_DECIDED_AT = ? WHERE PRICE_CHANGE_REQUEST_NO = 'PCR-20261112-001'";
+        Map<String, Object> was = jdbc.queryForMap("SELECT APPROVAL_DECIDED_BY_ADMIN_USER_ID A, APPROVAL_DECIDED_AT D FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = 'PCR-20261112-001'");
+        try (AutoCloseable back = pending(true)) {
+            jdbc.update(two, "PENDING", null, null);
+
+            model.thenText(MEETING, scoped("UNKNOWN", PRICE, OPS));
+            Map<String, Object> r = askMeeting("key-which-1", "할인 요청 하나를 같이 봐 주세요", null);
+            assertThat(r).containsEntry("status", "SUCCEEDED");
+            Map<?, ?> ask = (Map<?, ?>) meetingOf(r).get("ask");
+            assertThat(ask.get("totalCnt")).isEqualTo(2);
+            assertThat(ask.get("requests").toString()).contains("PCR-20261105-002", "PCR-20261112-001");
+            assertThat(((Map<?, ?>) r.get("answer")).get("text")).isEqualTo("결재를 기다리는 할인 요청이 2건 있습니다. 어느 요청을 볼까요?");
+            assertThat((List<?>) r.get("children")).as("도우미를 부르지 않았다").isNullOrEmpty();
+
+            readsPrice();
+            model.thenText(MEETING, scoped("UNKNOWN", PRICE));
+            r = askMeeting("key-which-2", "PCR-20261112-001", r.get("conversationNo"));
+            assertThat(meetingOf(r).get("ask")).isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("REQUEST", "PCR-20261112-001").doesNotContain("PCR-20261105-002");
+            assertThat(((Map<?, ?>) ((List<?>) r.get("children")).getFirst()).get("facts").toString()).as("도우미가 끝난 때의 값").contains("PCR-20261112-001");
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ONE", PRICE));
+            r = askMeeting("key-which-3", "그 요청은 지금도 기다리고 있나요?", r.get("conversationNo"));
+            assertThat(meetingOf(r).get("ask")).as("앞에서 정한 요청").isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("PCR-20261112-001");
+
+            readsPrice();
+            model.thenText(MEETING, scoped("ALL", PRICE));
+            r = askMeeting("key-which-4", "기다리는 요청을 모두 정리해 주세요", null);
+            assertThat(meetingOf(r).get("ask")).isNull();
+            assertThat(meetingOf(r).get("subject").toString()).contains("ALL");
+        } finally {
+            jdbc.update(two, "APPROVED", was.get("A"), was.get("D"));
+            model.clear();
+        }
+    }
 
     /** 자식이 자기 도구로 자료를 하나 읽고 답한다 */
     private void reads(String agent, String text) {

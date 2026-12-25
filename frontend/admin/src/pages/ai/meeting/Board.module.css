@@ -292,23 +292,25 @@
   color: var(--c-text-sub);
 }
 
-.more > p,
-.more details {
-  display: inline-block;
-  margin-right: var(--sp15);
+.more[hidden] {
+  display: none;
 }
 
 .more b {
-  font-weight: 500;
+  font-weight: 700;
 }
 
-.more details[open] {
-  display: block;
-  margin: var(--sp10) 0;
-}
-
-.more summary {
+.why {
+  justify-self: start;
+  padding: 4px var(--sp05);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
+  background: none;
+  border: 0;
 }
 
 .out {
@@ -332,6 +334,31 @@
   color: var(--c-text);
 }
 
+/* 시작 화면: 줄을 크게 펴서 누가 무엇을 맡는지 먼저 보인다 */
+.board[data-idle] .axis {
+  visibility: hidden;
+}
+
+@container room (min-width: 1140px) {
+  .board[data-idle] {
+    align-content: center;
+  }
+
+  .board[data-idle] .lane {
+    min-height: 108px;
+    background: var(--c-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .board[data-idle] .id svg {
+    opacity: 1;
+  }
+
+  .board[data-idle] .person {
+    padding-block: var(--sp35);
+  }
+}
+
 .axis {
   display: none;
 }
@@ -345,7 +372,7 @@
 
 @media (min-width: 900px) {
   .lane {
-    grid-template-columns: 230px minmax(0, 1fr) 210px;
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
   }
 
   .more {
@@ -358,7 +385,7 @@
 
   .axis {
     display: grid;
-    grid-template-columns: 230px minmax(0, 1fr) 210px;
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
     gap: var(--sp15);
     padding: var(--sp10) var(--sp15) 0;
   }
@@ -401,7 +428,7 @@
   }
 }
 
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .board {
     grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 24%);
     gap: 0 70px;
@@ -410,7 +437,7 @@
   .host {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    padding: 34px 0 40px;
+    padding: 34px 0 34px;
   }
 
   .person {
@@ -424,11 +451,11 @@
   }
 
   .result {
-    padding: 34px 0 40px;
+    padding: 34px 0 34px;
   }
 }
 
-@media (min-width: 1700px) {
+@container room (min-width: 1660px) {
   .board {
     grid-template-columns: 230px minmax(0, 1fr) minmax(400px, 25%);
     gap: 0 90px;
@@ -446,7 +473,7 @@
 
   .lane,
   .axis {
-    grid-template-columns: 250px minmax(0, 1fr) 230px;
+    grid-template-columns: 250px minmax(0, 1fr) 250px 48px;
   }
 
   .id h3 {
@@ -460,5 +487,54 @@
   .lane,
   .found {
     animation: none !important;
+  }
+}
+
+/* 넓은 화면: 흐름을 낮게 두어 아래의 그래프까지 한눈에 들어오게 */
+@container room (min-width: 1140px) {
+  .board:not([data-idle]) .lane {
+    padding-block: 5px;
+  }
+
+  .board:not([data-idle]) .lanes ul {
+    gap: 7px;
+  }
+
+  .board:not([data-idle]) .found {
+    min-height: 48px;
+  }
+
+  .board:not([data-idle]) .found .task {
+    padding-block: 2px;
+  }
+
+  .board:not([data-idle]) .found b {
+    font-size: var(--fs24);
+  }
+
+  .board:not([data-idle]) .person {
+    gap: var(--sp05);
+    padding: var(--sp10);
+  }
+
+  .board:not([data-idle]) .face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .board:not([data-idle]) .face svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .board .person .sent b {
+    font-size: var(--fs20);
+  }
+}
+
+@container room (min-width: 1140px) and (max-width: 1559px) {
+  .ticks span:nth-of-type(2),
+  .ticks span:nth-of-type(3) {
+    display: none;
   }
 }

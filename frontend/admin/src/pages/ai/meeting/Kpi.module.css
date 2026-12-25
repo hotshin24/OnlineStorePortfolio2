@@ -2,7 +2,7 @@
 .kpis > ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp20);
+  gap: var(--sp15);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -26,7 +26,7 @@
 
 .top {
   position: relative;
-  padding: var(--sp20) var(--sp25);
+  padding: var(--sp15) var(--sp20);
   overflow: hidden;
   color: var(--c-on-hero);
   background: linear-gradient(120deg, var(--ink), color-mix(in srgb, var(--ink) 72%, var(--c-hero-from)));
@@ -83,8 +83,8 @@
 .chart {
   display: grid;
   flex: 1;
-  align-content: center;
-  padding: var(--sp15) var(--sp20) var(--sp20);
+  align-content: start;
+  padding: var(--sp15) var(--sp20) var(--sp15);
 }
 
 .chart > svg {
@@ -178,6 +178,45 @@
 .hot,
 .hot span {
   font-weight: 700;
+}
+
+/* 아직 오지 않은 값의 자리 */
+.slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp15);
+  align-items: center;
+  align-content: center;
+  min-height: 150px;
+  padding: var(--sp20) var(--sp25);
+  background: color-mix(in srgb, var(--c) 6%, var(--c-surface));
+  border: 2px dashed color-mix(in srgb, var(--c) 45%, var(--c-surface));
+  border-radius: var(--radius-card);
+}
+
+.slot svg {
+  width: 40px;
+  height: 40px;
+  color: var(--c);
+}
+
+.slot p {
+  font-size: var(--fs18);
+  font-weight: 700;
+}
+
+.slot small {
+  display: block;
+  font-size: var(--fs15);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+/* 주황과 노랑은 어둡게 하면 탁해진다: 에이전트의 색 그대로 밝게 두고 글자를 어둡게 */
+.card[data-agent="SALES_ANALYST"] .top,
+.card[data-agent="DAILY_CHECK_EXPLAINER"] .top {
+  color: var(--c-text-strong);
+  background: linear-gradient(120deg, var(--c), color-mix(in srgb, var(--c) 72%, white));
 }
 
 /* 결론에 쓴 옵션만 에이전트의 색, 나머지는 밝기가 다른 회색: 색이 뜻을 갖는 것은 하나뿐이다 */
@@ -290,16 +329,19 @@
 }
 
 .cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp10);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 34px));
+  gap: 6px;
   justify-content: center;
   margin-bottom: var(--sp15);
 }
 
+.cells[data-many] {
+  grid-template-columns: repeat(auto-fill, 22px);
+}
+
 .cells i {
-  width: 34px;
-  height: 34px;
+  aspect-ratio: 1;
   border: 2px dashed var(--c-text-sub);
   border-radius: var(--radius-small);
 }
@@ -321,9 +363,10 @@
   display: grid;
   flex: 1;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--sp15) var(--sp20);
-  align-content: center;
+  gap: var(--sp25) var(--sp20);
+  align-content: start;
   align-items: center;
+  padding-top: var(--sp20);
   margin: 0;
   font-size: var(--fs17);
 }
@@ -362,7 +405,7 @@
   }
 }
 
-@media (min-width: 700px) {
+@container room (min-width: 660px) {
   .kpis > ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -373,8 +416,79 @@
 }
 
 /* 카드의 수가 회차마다 다르다. 남는 자리 없이 줄을 채운다 */
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .kpis > ul {
-    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  }
+
+  /* 대안을 펼치면 그래프가 넓은 자리를, 지표는 오른쪽에 위아래로 */
+  .kpis > ul:has([data-open]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .top {
+    padding: var(--sp10) var(--sp20);
+  }
+
+  .top h3 {
+    font-size: var(--fs16);
+  }
+
+  .num {
+    font-size: clamp(38px, 2.7vw, 52px);
+    line-height: 1.12;
+  }
+
+  .top .before {
+    position: absolute;
+    right: var(--sp15);
+    bottom: var(--sp10);
+    margin: 0;
+    font-size: var(--fs14);
+  }
+
+  .chart {
+    align-content: center;
+    padding: var(--sp10) var(--sp20);
+  }
+
+  .chart > svg {
+    width: min(100%, 250px);
+  }
+
+  .ring {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+
+  .trend svg {
+    max-height: 118px;
+  }
+
+  .trend p {
+    margin: 0 0 var(--sp05);
+  }
+
+  .bars {
+    gap: 3px;
+    font-size: var(--fs14);
+  }
+
+  .bars li {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .bars i {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .wide {
+    padding: var(--sp15) var(--sp25);
+  }
+
+  .pace {
+    gap: var(--sp15) var(--sp20);
+    padding-top: var(--sp15);
   }
 }

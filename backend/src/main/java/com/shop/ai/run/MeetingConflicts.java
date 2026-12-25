@@ -87,6 +87,24 @@ final class MeetingConflicts {
         return List.copyOf(l);
     }
 
+    static List<AiAnswer.Discount> discounts(List<Seen> seen, String no) { return requests(seen).getOrDefault(no, List.of()).stream().map(Request::value).toList(); }
+
+    static List<AiAnswer.Rank> rankOf(List<Seen> seen, String no) { return ranks(seen).getOrDefault(no, List.of()).stream().map(Rank::value).distinct().toList(); }
+
+    /** 이 요청에 든 상품 */
+    static List<String> stylesOf(List<Seen> seen, java.util.Collection<String> requestNos) { return requests(seen).entrySet().stream().filter(e -> e.getValue().stream().anyMatch(r -> requestNos.contains(r.no()))).map(Map.Entry::getKey).toList(); }
+
+    /** 다 읽은 재고의 마지막 조회: 적은 옵션 셋과 모든 옵션의 합계. 다 읽지 못했거나 읽지 못한 수량이 있으면 null */
+    static Stock stock(List<Seen> seen, String no) {
+        Seen last = of(seen, "stock_search").stream().filter(s -> s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo")))).reduce((a, b) -> a.at() != null && b.at() != null && a.at().isAfter(b.at()) ? a : b).orElse(null);
+        if (last == null) return null;
+        List<Map<String, Object>> mine = last.rows().stream().filter(r -> no.equals(r.get("styleNo"))).toList();
+        if (mine.stream().anyMatch(r -> r.get("orderableQty") == null)) return null;
+        Map<Sku, Long> qty = new LinkedHashMap<>();
+        for (Map<String, Object> r : mine) qty.merge(new Sku(no, Objects.toString(r.get("color"), ""), Objects.toString(r.get("size"), "")), num(r.get("orderableQty")), Long::sum);
+        return new Stock(qty.entrySet().stream().sorted(Map.Entry.comparingByValue()).limit(3).map(e -> new Option(e.getKey().color(), e.getKey().size(), e.getValue())).toList(), qty.values().stream().mapToLong(Long::longValue).sum(), qty.size(), at(last));
+    }
+
     /** 조회한 기간마다의 상품 순위, 앞의 다섯 줄 */
     static List<AiAnswer.Ranking> rankings(List<Seen> seen) {
         return of(seen, "product_stat").stream().filter(s -> s.rows().stream().anyMatch(r -> r.get("styleNo") != null && r.get("rank") != null)).map(s -> new AiAnswer.Ranking(from(s), to(s), at(s), s.rows().stream().filter(r -> r.get("styleNo") != null && r.get("rank") != null)
@@ -191,7 +209,7 @@ final class MeetingConflicts {
         Map<String, List<Rank>> out = new TreeMap<>();
         for (Seen s : of(seen, "product_stat")) for (Map<String, Object> r : s.rows()) if (r.get("styleNo") != null && r.get("rank") != null)
             out.computeIfAbsent(r.get("styleNo").toString(), k -> new ArrayList<>()).add(new Rank(s.agent(), num(r.get("rank")),
-                    "판매 순위 " + r.get("rank") + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")"),
+                    "판매 순위 " + r.get("rank") + "위" + (r.get("soldQty") == null ? "" : ", " + r.get("soldQty") + "장") + (s.period() == null ? "" : " (" + s.period() + ")") + ", 판매 금액 기준",
                     new AiAnswer.Rank(num(r.get("rank")), r.get("soldQty") == null ? null : num(r.get("soldQty")), r.get("salesAmt") == null ? null : num(r.get("salesAmt")), from(s), to(s), at(s))));
         return out;
     }
@@ -238,7 +256,7 @@ final class MeetingConflicts {
             boolean known = mine.stream().allMatch(r -> r.get("orderableQty") != null);   // 읽지 못한 수량이 있으면 전체를 말하지 않는다
             long all = mine.stream().mapToLong(r -> num(r.get("orderableQty"))).sum();
             Stock stock = !known ? null : new Stock(options.get(no).stream().sorted(Comparator.comparingLong(Option::qty)).toList(), all, (int) mine.stream().map(r -> r.get("color") + "/" + r.get("size")).distinct().count(), last.at() == null ? null : last.at().toString());
-            out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock, null, null));
+            out.put(no, new Side(agents.get(no), "재고 " + String.join(", ", l.subList(0, Math.min(3, l.size()))) + " (주문 가능)" + (l.size() > 3 ? " 외 " + (l.size() - 3) + "개" : ""), stock, null, null));
         });
         return out;
     }
