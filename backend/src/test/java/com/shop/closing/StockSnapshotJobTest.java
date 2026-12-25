@@ -127,7 +127,8 @@ class StockSnapshotJobTest {
         jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - ? WHERE STOCK_ID = 18", b + 1);
         forget();
         run(today);
-        assertThat(lastRun()).containsEntry("BATCH_RUN_STATUS_CD", "PARTIALLY_FAILED").containsEntry("FAILURE_CNT", 1).satisfies(r -> assertThat((String) r.get("ERROR_SUMMARY_CN")).contains("18"));
+        // 그날과 어제, 이틀 모두 음수라 두 번 건너뛴다
+        assertThat(lastRun()).containsEntry("BATCH_RUN_STATUS_CD", "PARTIALLY_FAILED").containsEntry("FAILURE_CNT", 2).satisfies(r -> assertThat((String) r.get("ERROR_SUMMARY_CN")).contains("18"));
         assertThat(normal(B, d2)).as("음수라 고치지 않고 둠").isEqualTo(b);
     }
 
