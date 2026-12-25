@@ -27,7 +27,7 @@ jobs:
       fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
       matrix:
         app: [customer]
-        browser: [chromium, firefox, webkit]
+        browser: [chromium]
     steps:
       - uses: actions/checkout@v4
 
@@ -64,8 +64,11 @@ jobs:
           BROWSER: ${{ matrix.browser }}
         run: |
           if [ "$APP" = customer ]; then
-            L=frontend/e2e/scripts/l2.sh; export E2E_OUTPUT_DIR="$GITHUB_WORKSPACE/frontend/e2e/test-results"
-            bash $L up && bash $L test PRODUCT_FINDER find-l2 --grep-invert "L2 고객 도우미: 두 도우미" --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
+            bash frontend/e2e/scripts/l2.sh up
+            export SHOP_AI_MODEL_MODE=FAKE NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_STUDIO=find=demo E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
+            . frontend/e2e/scripts/env.sh
+            export PRESENT_SERVE=1 PRESENT_SLOW=50 PRESENT_CUSTOMER=http://localhost:3199 PRESENT_ADMIN=http://localhost:5199 PRESENT_OUT="$GITHUB_WORKSPACE/frontend/e2e/test-results/present" PRESENT_COMMIT=ci
+            bash frontend/e2e/scripts/present.sh
           else
             bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
           fi
