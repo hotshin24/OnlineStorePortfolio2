@@ -383,6 +383,8 @@ class AdminAuthTest {
         String seen = mvc.perform(ich.with(post(url + "/preview")).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.remainAfterQty").value(0)).andReturn().getResponse().getContentAsString();
         body = body.replace("}", ", \"expectedRefundAmt\": " + ((Number) com.jayway.jsonpath.JsonPath.read(seen, "$.refundAmt")).longValue() + "}");
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.replace("단순 변심", " ")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));   // 고객의 신청도 근거도 없음
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItemStatusCd").value("RETURNED")).andExpect(jsonPath("$.seq").value(1));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))

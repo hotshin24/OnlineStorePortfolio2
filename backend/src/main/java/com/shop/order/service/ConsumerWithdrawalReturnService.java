@@ -112,6 +112,10 @@ public class ConsumerWithdrawalReturnService {
                 q.deliveryFeeRefundedAmt(), q.refundAmt(), q.paidAmt(), q.alreadyRefundedAmt(), q.paidAmt() - q.alreadyRefundedAmt() - q.refundAmt(), p.allSeller(), p.item().rowVer);
     }
 
+    /** 고객이 신청했고 아직 도착하지 않은 수량 */
+    @Transactional
+    public int requestedQty(long orderItemId) { return claims.openQty(orderItemId); }
+
     /** 잠그고 검사하고 금액을 계산한다. 쓰기는 하지 않는다 */
     private Plan plan(long orderItemId, ReturnRequest in, LocalDateTime now) {
         validate(in, now);
