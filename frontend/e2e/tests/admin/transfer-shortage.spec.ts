@@ -85,10 +85,7 @@ test("모자라게 도착해도 주문은 남고, 다른 담당자가 확정해�
   expect([o.items[0].canceledQty, o.refunds.length]).toEqual([1, 1]);
 
   await page.goto(`/stock-transfers/${planId}`);
-  const close = page.getByRole("button", { name: "접수 종료" });
-  if (await close.isVisible()) {
-    await close.click();
-    await dialog(page, "접수 종료").getByRole("button", { name: "접수 종료" }).click();
-  }
+  await page.getByRole("button", { name: "접수 종료" }).click();   // 확정이 끝났으니 이제 닫힌다
+  await dialog(page, "접수 종료").getByRole("button", { name: "접수 종료" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
 });
