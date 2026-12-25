@@ -67,9 +67,9 @@ UNITS = [
      'stop': [("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD NOT IN ('DRAFT', 'SUPPLIER_CONFIRMED', 'CANCELED')", 'Requested or paid supplier payments have no approved bank account'),
               ("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST'", 'Late interest rows need their due date and paid date copied first')]},
     {'file': 'V154__code_scm_supplier_bank_account.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
-    # 27번: 운영자재 창고 이동, 월 자료의 이동 칸, 검수 대금 판단 기록. 원본은 10번의 inv/phase4.py, sou/phase4g.py
-    {'file': 'V156__scm_supply_transfer_inspection_decision.sql', 'basis': 'IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인)',
-     'changes': [('INV_SUPPLY_LEDGER', '*'), ('INV_SUPPLY_MONTHLY_SNAPSHOT', '*'), ('SCM_DELIVERY_RECEIPT', '*'), ('SCM_SUPPLIER_PAYMENT', '*')]},
+    # 27번: 운영자재 창고 이동, 월 자료의 이동 칸, 검수 대금 판단 기록, 협력사 반환과 서로 지움, 입고·처분 정정의 유일 키. 원본은 10번의 inv/phase4.py, sou/phase4g.py
+    {'file': 'V156__scm_supply_transfer_inspection_decision.sql', 'basis': 'IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인), WC-446 A (12:08), WC-402 A, WC-405 A (11:20)',
+     'changes': [('INV_SUPPLY_LEDGER', '*'), ('INV_SUPPLY_MONTHLY_SNAPSHOT', '*'), ('SCM_DELIVERY_RECEIPT', '*'), ('SCM_SUPPLIER_PAYMENT', '*'), ('SCM_PURCHASE_LEDGER', '*'), ('SCM_RECEIPT', '*'), ('SCM_DISPOSAL_WORK', '*')]},
     {'file': 'V157__code_scm_supply_transfer.sql', 'basis': '위와 같음, 공통코드 CM-9 A', 'codes': True},
     # 27번: 정산 19개와 세트 원가 배분. 원본은 10번의 stl/phase4.py, sou/phase4f.py. PG 지급 합계(SCM_SETTLEMENT_PG_PAYOUT)는 WC-444·447의 답 뒤에 따로
     {'file': 'V158__scm_settlement.sql', 'basis': 'WC-405 A, WC-412 A, WC-418~WC-425 A, WC-427 A, WC-431~WC-434 A, WC-443 A (2026-12-25 08:12, 09:57, 11:18, 11:20, 11:54 승인)',
