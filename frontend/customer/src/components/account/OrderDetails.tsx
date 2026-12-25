@@ -59,7 +59,11 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
 
   // 결제를 보내는 사이 로그인이 바뀌었다 돌아옴 (STB-118): 결과가 정해질 때까지 묻고, 그 전에는 다시 결제하는 단추를 두지 않는다
   const asked = useSearchParams().get("payment");
-  const [confirming, setConfirming] = useState(() => asked ?? (paying() === orderNo ? payingPayment() : null));
+  const [own] = useState(() => (paying() === orderNo ? payingPayment() : null));
+  const [settled, setSettled] = useState<string | null>(null);
+  // 같은 쪽에 있던 채 로그인하면 결제번호가 주소에 나중에 붙으므로 그릴 때마다 본다
+  const waiting = asked ?? own;
+  const confirming = waiting !== settled ? waiting : null;
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (paying() === orderNo) setPaying(null);
@@ -76,7 +80,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
       if (st !== "APPROVED" && st !== "FAILED" && st !== "EXPIRED" && ready < 3) return;
       clearInterval(timer);
       await load();
-      setConfirming(null);
+      setSettled(confirming);
     }, 3000);
     return () => clearInterval(timer);
   }, [confirming, orderNo, load]);
