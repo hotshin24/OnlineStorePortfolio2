@@ -91,7 +91,12 @@ public final class Stated {
         UNSUPPORTED.put("Fit", Pattern.compile("\\b(?:slim|loose|oversized?|relaxed|skinny|baggy|boxy|tailored|cropped|wide[- ]leg|straight[- ]leg)\\b|오버 ?핏|오버 ?사이즈|슬림 ?핏|루즈 ?핏|와이드|크롭|세미 ?오버"));
         UNSUPPORTED.put("Pattern", Pattern.compile("\\b(?:striped?|stripes|plaid|checked|checkered|tartan|floral|polka[- ]dots?|houndstooth|herringbone|solid colou?r|patterned|logo-?less)\\b|줄무늬|스트라이프|체크 ?무늬|체크 ?패턴|꽃무늬|플로럴|도트|무지(?=\\s|로|$)|무늬"));
         UNSUPPORTED.put("Length", Pattern.compile("\\b(?:knee[- ]length|ankle[- ]length|full[- ]length|midi|maxi|mini|long[- ]sleeved?|short[- ]sleeved?|sleeveless)\\b|긴팔|민소매|롱 ?기장|숏 ?기장|무릎 ?길이"));
-        UNSUPPORTED.put("Function", Pattern.compile("\\b(?:waterproof|water[- ]resistant|windproof|machine[- ]washable|reversible|packable|breathable)\\b|방수|방풍|물세탁|세탁기|양면"));
+        UNSUPPORTED.put("Water resistance", Pattern.compile("\\b(?:waterproof|water[- ]resistant)\\b|방수"));
+        UNSUPPORTED.put("Wind resistance", Pattern.compile("\\bwindproof\\b|방풍"));
+        UNSUPPORTED.put("Machine washing", Pattern.compile("\\bmachine[- ]washable\\b|물세탁|세탁기"));
+        UNSUPPORTED.put("Reversible design", Pattern.compile("\\breversible\\b|양면"));
+        UNSUPPORTED.put("Packable design", Pattern.compile("\\bpackable\\b"));
+        UNSUPPORTED.put("Breathability", Pattern.compile("\\bbreathable\\b"));
         UNSUPPORTED.put("Material detail", Pattern.compile("\\b(?:faux|fake|vegan|artificial)[- ](?:leather|fur|suede|down)\\b|(?:인조|페이크|비건|에코) ?(?:가죽|퍼|레더|스웨이드)|\\b(?:velvet|corduroy|tweed|satin|fleece|flannel|canvas)\\b|벨벳|코듀로이|트위드|새틴|플리스"));
         UNSUPPORTED.put("Country of origin", Pattern.compile("\\bmade in [a-z]+|국산|원산지"));
     }

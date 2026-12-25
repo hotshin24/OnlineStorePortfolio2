@@ -113,6 +113,14 @@ test("조건의 출처, 뺀 조건, 거르지 못한 것을 보인다. 서버가
   for (const x of [/^Removed:/, /couldn't filter by/, /from your|your choice/]) await expect(art.getByText(x)).toHaveCount(0);
 });
 
+test("출처를 적기 전의 답을 다시 열면 조건의 이름만 보인다 (HX-30)", async ({ page }) => {
+  const { art } = await open(page, [], [answer({ search: search("T0", { conditions: [{ ...coat, source: null }, { ...budget, source: null }] }) })]);
+  const list = art.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
+  await expect(list).toHaveCount(2);
+  await expect(list.nth(1)).toContainText("Up to ₩2,000,000");
+  await expect(art.getByText(/from your|your choice|suggested/)).toHaveCount(0);
+});
+
 test("0건: 필수 조건을 스스로 풀지 않고 무엇이 바뀌는지 적은 단추를 보인다. 누를 때만 보낸다", async ({ page }) => {
   const choices = { question: "Nothing matches all of that. What would you like to change?", conditionHash: "h", options: [{ optionNo: 1, op: "SET", kind: "MAX_PRICE", value: "1690000", label: "Up to ₩1,690,000", count: 1 }, { optionNo: 2, op: "REMOVE", kind: "CATEGORY", value: null, label: "Any category", count: 0 }] };
   const { art, sent } = await open(page, [

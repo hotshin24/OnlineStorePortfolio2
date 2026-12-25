@@ -62,12 +62,14 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
      */
     public enum Source { MESSAGE, CHOICE, PHOTO, SUGGESTED }
 
-    /** @param must 필수면 true. 선호(false)만 서버가 풀 수 있다 */
+    /**
+     * @param must   필수면 true. 선호(false)만 서버가 풀 수 있다
+     * @param source 출처를 적기 전에 저장한 답이면 null. 짐작해 채우지 않는다 (HX-30)
+     */
     public record Condition(Kind kind, String value, boolean must, Source source) {
         public Condition(Kind kind, String value, boolean must) { this(kind, value, must, null); }
 
         public Condition {
-            if (source == null) source = must ? Source.CHOICE : Source.SUGGESTED;   // 앞서 저장한 답에는 없다
             if (kind == null || !kind.accepts(value)) throw new IllegalArgumentException("조건 값");
             if (kind.alwaysMust()) must = true;
         }

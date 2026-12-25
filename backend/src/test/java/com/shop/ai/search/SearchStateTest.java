@@ -70,4 +70,20 @@ class SearchStateTest {
                 () -> tokens.open(me, changed, now), () -> tokens.open(me, other, now), () -> tokens.open(me, null, now), () -> tokens.open(me, "%%", now), () -> tokens.open(me, "", now)))
             assertThatThrownBy(bad::run).isInstanceOf(SearchTokens.Rejected.class);
     }
+
+    @Test
+    @DisplayName("HX-30: 출처를 적기 전의 답을 다시 열면 화면에도 출처가 없고, 그 토큰으로 이어 가도 생기지 않는다")
+    void oldAnswerShown() {
+        KeyProvider keys = Mockito.mock(KeyProvider.class);
+        Mockito.when(keys.currentEncryptionVersion()).thenReturn(1);
+        Mockito.when(keys.encryptionKey(1)).thenReturn(new SecretKeySpec(new byte[32], "AES"));
+        SearchTokens tokens = new SearchTokens(new FieldCipher(keys));
+        LocalDateTime now = LocalDateTime.of(2026, 12, 26, 6, 0);
+        java.util.Map<String, Object> cond = new java.util.HashMap<>(java.util.Map.of("kind", "MAX_PRICE", "value", "300000", "must", true, "label", "Up to ₩300,000"));
+        java.util.Map<String, Object> search = new java.util.HashMap<>(java.util.Map.of("conditions", List.of(cond), "relaxed", List.of(), "shown", List.of(), "last", List.of(), "excluded", List.of(), "sort", "MATCH"));
+        new ProductSearchConversation(tokens).present(new com.shop.ai.tool.AiSubject.Member(1, 10), "c", "r", now.plusMinutes(30), new java.util.HashMap<>(java.util.Map.of("search", search)));
+        assertThat(cond).containsEntry("source", null);
+        SearchState back = tokens.open(new SearchTokens.Owner(1, 10), (String) search.get("stateToken"), now).state();
+        assertThat(back.conditions()).singleElement().satisfies(c -> assertThat(c.source()).isNull());
+    }
 }
