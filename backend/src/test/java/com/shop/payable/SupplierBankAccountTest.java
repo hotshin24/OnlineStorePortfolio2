@@ -106,7 +106,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     void accountChangedAfterRequest() {
         long sp = supplier("SME");
         long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId");
-        String p = ready(sp);
+        String p = agreed(sp);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); return null; });
         as(CLERK, () -> { accounts.suspend(a, aver(a), "메일이 의심스러움"); return null; });
@@ -119,7 +119,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);   // 승인부터 다시
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
         long other = supplier("SME"), theirs = num(accounts.list(other, "APPROVED").getFirst(), "supplierBankAccountId");
-        String q = ready(sp);
+        String q = agreed(supplier("SME"));
         code(CLERK, () -> { payments.request(CLERK, q, ver(q), theirs); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_INPUT_INVALID);
     }
 
@@ -129,7 +129,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
         for (int i = 0; i < 4; i++) {
             long sp = supplier("SME");
             long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId"), av = aver(a);
-            String p = ready(sp);
+            String p = agreed(sp);
             long pv = ver(p);
             List<Object> r = both(CLERK, () -> { payments.request(CLERK, p, pv, a); return "ok"; }, OTHER, () -> { accounts.suspend(a, av, "의심"); return "ok"; });
             assertThat(r.get(1)).isEqualTo("ok");
@@ -143,7 +143,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     void copiedCiphertext() {
         long s1 = supplier("SME"), s2 = supplier("SME");
         long a = num(accounts.list(s1, "APPROVED").getFirst(), "supplierBankAccountId"), b = num(accounts.list(s2, "APPROVED").getFirst(), "supplierBankAccountId");
-        String p = ready(s1);
+        String p = agreed(s1);
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT x JOIN SCM_SUPPLIER_BANK_ACCOUNT y ON y.SUPPLIER_BANK_ACCOUNT_ID = ? SET x.ACCOUNT_NUMBER_ENC = y.ACCOUNT_NUMBER_ENC, x.ACCOUNT_NUMBER_HASH = y.ACCOUNT_NUMBER_HASH WHERE x.SUPPLIER_BANK_ACCOUNT_ID = ?", b, a);
         code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
         assertThat(accounts.list(s1, null).getFirst().get("sharedYn")).as("같은 번호를 쓰는 다른 협력사가 있음을 알림").isEqualTo("Y");
@@ -154,7 +154,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
     void purge() {
         long sp = supplier("SME");
         long a = num(accounts.list(sp, "APPROVED").getFirst(), "supplierBankAccountId");
-        String p = ready(sp);
+        String p = agreed(sp);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; });
         LocalDateTime old = NOW.minusMonths(13);
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET APPLY_START_AT = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?", old, a);
@@ -169,5 +169,12 @@ class SupplierBankAccountTest extends PayableTestSupport {
         assertThat(d.get("maskedAccountNo")).isNull();
         assertThat(d.get("accountHolderNm")).isNull();
         assertThat(num(detail(p, BOSS), "accountVer")).isEqualTo(1);
+    }
+
+    /** 협력사가 금액을 확인한 지급. 요청하기 바로 전 */
+    private String agreed(long sp) {
+        String p = ready(sp);
+        confirm(p, 3_800_000);
+        return p;
     }
 }
