@@ -239,6 +239,7 @@ for (const [name, path, open] of [
     await go(page, path);
     if (open) await btn(page, open).click();
     await expect(page.getByText(path === "/inquiries" ? row.title : path.startsWith("/inquiries/") ? "확인하겠습니다." : path.startsWith("/faqs") ? "저장하면 고객 화면에 바로 보입니다." : "이 답변은 모든 고객에게 보입니다.")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);   // 글꼴이 실린 뒤에 잰다. 공용 머리줄이 390px을 꽉 채워 대신 쓰는 글꼴이면 2px 넘친다 (6번에 알림)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
     await page.screenshot({ path: info.outputPath("shot.png"), fullPage: !open });

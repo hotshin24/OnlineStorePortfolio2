@@ -298,6 +298,31 @@ test("지급: 끊긴 뒤 다시 보내도 같은 요청 키이고, 회원마다 
   await expect(page.getByText("쿠폰을 1명에게 지급했습니다. 1명은 받지 못했습니다.")).toBeVisible();
 });
 
+test("지급: 답이 오기 전이나 답을 못 받은 뒤에는 Esc와 취소가 창을 바로 닫지 않는다", async ({ page }) => {
+  const { sent } = await setup(page, ALL, () => running);
+  let release = () => {};
+  const wait = new Promise<void>((r) => { release = r; });
+  await page.route("**/grants", async (r) => { await wait; await r.abort(); });
+  await go(page, `/${NO}`);
+  await btn(page, "쿠폰 지급").click();
+  await box(page, /^회원번호/).fill("M1");
+  await box(page, /^까닭/).fill("사과");
+  await btn(page, "1명에게 지급").click();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page).getByText("지급하는 중입니다.")).toBeVisible();
+  release();
+  await expect(dialog(page).getByText("일부 회원은 이미 받았을 수 있습니다.")).toBeVisible();
+  await expect(dialog(page)).not.toContainText("한 번 더 누르세요");   // 까닭이 바뀌었으니 다시 묻는다
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toContainText("한 번 더 누르세요");
+  await expect(box(page, /^회원번호/)).toHaveValue("M1");
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await btn(page, "쿠폰 지급").click();   // 다시 열린다
+  await expect(dialog(page)).toBeVisible();
+  expect(sent).toHaveLength(0);
+});
+
 const reason = (page: Page) => pick(page, "열람 사유 (개인정보 접속 기록용)", "고객 문의 응대");
 
 test("회원 쿠폰: 열람 사유를 고른 뒤에만 읽고, 발급부터 복원까지 이력으로 보인다", async ({ page }) => {

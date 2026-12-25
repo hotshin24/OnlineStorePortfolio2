@@ -112,7 +112,7 @@ export function DisplayHistory({ kind, id, d }: { kind: DisplayKind; id: string;
     <div className={sec.stack}>
       <details className={styles.card} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>고객에게 보인 내용의 이력</summary>
-        {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : !data ? <Loading /> : data.length === 0 ? <p className={styles.muted}>아직 공개한 적이 없습니다.</p> : (
+        {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : !data ? open && <Loading /> : data.length === 0 ? <p className={styles.muted}>아직 공개한 적이 없습니다.</p> : (
           <div className={`${table.wrap} ${styles.gapTop}`} tabIndex={0} role="region" aria-label="게시 이력">
             <table className={table.table}>
               <thead><tr><th>판</th><th>보인 때</th><th>바꾼 까닭</th><th>바뀐 항목</th><th>쓴 사람 / 승인</th><th>끝난 까닭</th><th>보관</th></tr></thead>

@@ -52,6 +52,12 @@
   justify-content: space-between;
 }
 
+/* 폼의 탭 이름. 폼 구역의 h2는 한 줄을 다 쓰므로 여기서는 풀어 줌 */
+.head h2 {
+  width: auto;
+  margin: 0;
+}
+
 .moves {
   display: flex;
   gap: var(--sp05);

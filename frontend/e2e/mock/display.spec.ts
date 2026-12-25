@@ -248,12 +248,14 @@ test("메뉴: 권한이 없으면 메뉴도 주소도 열리지 않는다", asyn
 });
 
 for (const path of ["/exhibitions", "/exhibitions/7", "/exhibitions/7/edit", "/notices", "/notices/9", "/notices/9/edit"]) {
-  test(`접근성과 가로 넘침 ${path}`, async ({ page }) => {
+  test(`접근성과 가로 넘침 ${path}`, async ({ page }, info) => {
     await setup(page, () => (path.startsWith("/n") ? { ...notice, updatedAt: "2026-12-25T09:00:00" } : { ...exhibition, updatedAt: "2026-12-25T09:00:00" }));
     await go(page, path);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText("불러오는 중…")).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);   // 글꼴이 실린 뒤에 잰다. 공용 머리줄이 390px을 꽉 채워 대신 쓰는 글꼴이면 2px 넘친다 (6번에 알림)
     expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: info.outputPath("shot.png"), fullPage: true });
   });
 }

@@ -29,7 +29,7 @@ export function SectionEditor({ s, no, count, onChange, onMove, onRemove, onBusy
   return (
     <section className={own.tab} aria-label={tab}>
       <div className={own.head}>
-        <h3>{tab}</h3>
+        <h2>{tab}</h2>
         <div className={own.moves}>
           <button type="button" className={styles.toolSmall} disabled={no === 1} aria-label={`${tab} 위로`} onClick={() => onMove(no - 2)}>위로</button>
           <button type="button" className={styles.toolSmall} disabled={no === count} aria-label={`${tab} 아래로`} onClick={() => onMove(no)}>아래로</button>

@@ -146,10 +146,13 @@ export function GrantDialog({ d, onClose, onDone }: Props) {
   const issued = result?.filter((r) => r.resultCd === "ISSUED" || r.resultCd === "ALREADY_ISSUED").length ?? 0;
   // 답을 받지 못했으면 일부는 이미 받았을 수 있다. 창을 닫으면 요청 키를 잃어 같은 회원에게 또 갈 수 있으므로 한 번 더 묻는다 (D23-37)
   const unsure = !result && !!m.error && (!isApiError(m.error) || m.error.status >= 500);
-  const [leaving, setLeaving] = useState(false);
-  const close = () => (result ? onDone(`쿠폰을 ${num(issued)}명에게 지급했습니다.${issued < result.length ? ` ${num(result.length - issued)}명은 받지 못했습니다.` : ""}`) : unsure && !leaving ? setLeaving(true) : onClose());
+  const risk = m.isPending ? "sending" : unsure ? "unsure" : null;   // 보내는 중에 닫아도 서버는 계속 지급한다
+  const [asked, setAsked] = useState<string | null>(null);   // 이 까닭으로 이미 한 번 물었는지
+  const leaving = risk !== null && asked === risk;
+  const send = () => { setAsked(null); m.mutate(undefined); };
+  const close = () => (result ? onDone(`쿠폰을 ${num(issued)}명에게 지급했습니다.${issued < result.length ? ` ${num(result.length - issued)}명은 받지 못했습니다.` : ""}`) : risk && !leaving ? setAsked(risk) : onClose());
   return (
-    <FormDialog id="discount-grant" title="쿠폰 지급" okText={result ? "닫기" : `${num(nos.length)}명에게 지급`} ok={result !== null || (nos.length > 0 && nos.length <= 100 && reason.trim() !== "")} busy={m.isPending} error={m.error} onClose={close} onSubmit={() => (result ? close() : m.mutate(undefined))}>
+    <FormDialog id="discount-grant" title="쿠폰 지급" okText={result ? "닫기" : `${num(nos.length)}명에게 지급`} ok={result !== null || (nos.length > 0 && nos.length <= 100 && reason.trim() !== "")} busy={m.isPending} error={m.error} onClose={close} onSubmit={() => (result ? close() : send())}>
       {result ? (
         <div className={table.wrap} tabIndex={0} role="region" aria-label="지급 결과">
           <table className={table.table}>
@@ -159,6 +162,7 @@ export function GrantDialog({ d, onClose, onDone }: Props) {
         </div>
       ) : (
         <>
+          {risk === "sending" && leaving && <p className={form.alert} role="alert">지급하는 중입니다. 지금 닫아도 서버는 계속 지급하고, 누가 받았는지 여기서 볼 수 없습니다. 그래도 닫으려면 한 번 더 누르세요.</p>}
           {unsure && (
             <div className={form.alert} role="alert">
               <p>일부 회원은 이미 받았을 수 있습니다. 이 창에서 다시 보내면 같은 회원에게 두 번 주지 않습니다.</p>
