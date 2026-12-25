@@ -20,7 +20,7 @@ jobs:
       CHAOS_WHERE: "GitHub 리눅스 한 대"
       CHAOS_DATA: /home/runner/chaos
       CHAOS_TURN_SH: ${{ github.workspace }}/tools/resilience/ci/turn.sh
-      CHAOS_MEM_OK: /bin/true
+      CHAOS_MEM_OK: ${{ github.workspace }}/tools/resilience/ci/mem_ok.sh
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

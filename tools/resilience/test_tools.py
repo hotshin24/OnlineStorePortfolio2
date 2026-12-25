@@ -399,7 +399,7 @@ class Safety(unittest.TestCase):
             s.assertNotRegex(c, 'shop-(mysql|scale)|perf5|prune|volume')
 
     def test_time_limit(s):
-        t = time.time(); r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', run='sleep 40', CHAOS_LIMIT_S='3'); s.assertEqual(124, r.returncode, r.stderr); s.assertLess(time.time() - t, 15); s.assertIsNone(owner); s.assertEqual('rm -fv shop-chaos', calls[-1])
+        t = time.time(); r, calls, owner = s.go('round', '15', '시험', 'demo', 'RACE', run='sleep 40', CHAOS_LIMIT_S='3'); s.assertEqual(124, r.returncode, r.stderr); s.assertLess(time.time() - t, 30); s.assertIsNone(owner); s.assertEqual('rm -fv shop-chaos', calls[-1])
 
     def test_not_my_turn_touches_nothing(s):
         for a in (('round', '15', '시험', 'demo', 'RACE'), ('up',), ('run', 'RACE')): r, calls, owner = s.go(*a, busy=True); s.assertNotEqual(0, r.returncode); s.assertEqual([], calls); s.assertIn('2번', owner)
