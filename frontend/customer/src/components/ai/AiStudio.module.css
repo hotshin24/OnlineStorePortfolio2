@@ -1,4 +1,12 @@
 /* AI Studio 쪽의 배치. 글꼴·간격·색은 토큰, 단추는 공용 */
+.page {
+  padding-top: var(--sp20);
+}
+
+.breadcrumb {
+  margin-bottom: var(--sp20);
+}
+
 .intro {
   max-width: 640px;
   margin: 0 auto var(--sp25);
