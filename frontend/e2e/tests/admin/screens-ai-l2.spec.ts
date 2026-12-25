@@ -18,8 +18,9 @@ const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "''");
 /** 가짜 모델의 대본 맨 앞에 한 줄을 둔다. 서버가 부를 때마다 파일을 다시 읽는다. 시험이 끝나면 되돌린다 */
 let original: string | undefined;
 function script(agent: string, tools: object[], reply: object | string) {
-  original ??= readFileSync(SCRIPT, "utf8");
-  writeFileSync(SCRIPT, JSON.stringify([{ agent, tools, reply }, ...JSON.parse(original)]));
+  const now = readFileSync(SCRIPT, "utf8");   // 한 시험이 여러 줄을 넣으면 쌓인다
+  original ??= now;
+  writeFileSync(SCRIPT, JSON.stringify([{ agent, tools, reply }, ...JSON.parse(now)]));
 }
 const answer = (o: object) => ({ text: "가짜 모델의 답입니다.", tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [], ...o });
 
