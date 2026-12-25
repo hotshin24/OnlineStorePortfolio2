@@ -567,6 +567,28 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("STB-96 회의실에서 한 에이전트의 첫 호출만 끊기면 그 에이전트만 한 번 더 부르고 네 부분이 모두 답한다. 끊긴 호출의 최악 값도 장부와 부모의 비용에 남고, 회의의 비용 상한 안이다")
+    void meetingChildRetryAfterDisconnect() {
+        model.thenText(OPS, said("빈 실행"));
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
+        reads(SALES, "매출 정리");
+        reads(DAILY, "검증 정리");
+        model.thenError(PRICE, com.shop.ai.model.AiModelException.Kind.CONNECTION);
+        // 자료의 이름은 호출의 순번이라, 한 번 더 부르면 r2가 아니라 r3이다. 실제 모델은 받은 이름을 보고 쓴다
+        model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS.replace("\"r2\"", "\"r3\""));
+        model.thenText(MEETING, plan(PRICE, OPS, SALES, DAILY)).thenText(MEETING, order(PRICE, OPS, SALES, DAILY));
+        int from = model.requests().size();
+        Map<String, Object> r = meetAfterBlank("key-mt-lost", 60);
+        assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("missingParts", List.of());
+        for (String c : List.of(PRICE, SALES, DAILY)) assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(c)).count()).as(c).isEqualTo(c.equals(PRICE) ? 3 : 2);
+        assertThat(count("SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL")).isEqualTo(1);
+        assertThat(count("SYS_AI_MODEL_CALL f JOIN SYS_AI_MODEL_CALL r ON r.RETRY_OF_AI_MODEL_CALL_ID = f.AI_MODEL_CALL_ID WHERE f.COST_AMT > 0")).as("끊긴 호출의 비용이 남음").isEqualTo(1);
+        BigDecimal all = money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL");
+        assertThat(money("SELECT SUM(ACTUAL_COST_AMT) FROM SYS_AI_RUN WHERE CHILD_SN = 0")).isEqualByComparingTo(all);
+        assertThat(all).isLessThanOrEqualTo(engine.definitions().get(MEETING).caps().cost());
+    }
+
+    @Test
     @DisplayName("처음에만 송장번호라고 적고 네 번을 더 이어 물어도, 번호만 든 앞선 답의 송장번호는 원래 모양으로 모델에 가지 않는다. 사람이 보는 답에는 원래 번호가 있다")
     void invoiceInLongConversation() {
         String conv = null;
