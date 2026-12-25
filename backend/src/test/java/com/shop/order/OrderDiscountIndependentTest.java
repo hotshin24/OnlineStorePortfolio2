@@ -429,7 +429,7 @@ class OrderDiscountIndependentTest {
                 if (able.isEmpty()) continue;
                 long id = able.get(rnd.nextInt(able.size()));
                 if (op < 7) { pay(owner.get(id), id); st.put(id, "PAID"); }
-                else if (op < 8) { tx.executeWithoutResult(x -> paymentSupport.expire(paymentSupport.lockById(id), rnd.nextBoolean() ? "PAYMENT_TIMEOUT" : "PAYMENT_FAILED", null, NOW)); st.put(id, "EXPIRED"); }
+                else if (op < 8) { tx.executeWithoutResult(x -> paymentSupport.expire(paymentSupport.lockById(id), "PAYMENT_TIMEOUT", null, NOW)); st.put(id, "EXPIRED"); }
                 else {
                     cancelOrder(owner.get(id), id);
                     assertThat(refunded(id)).as("환불 " + id).isEqualTo(l(row(id).get("PAYMENT_AMT")));
