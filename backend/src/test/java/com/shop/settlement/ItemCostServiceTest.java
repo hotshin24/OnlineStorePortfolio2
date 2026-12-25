@@ -190,6 +190,10 @@ class ItemCostServiceTest {
     /** 11월에 떠났고 배송 완료는 정산을 연 뒤에 적힌 상자. 매출 줄이 아직 없으니 배송 중이다 */
     Map<String, Object> moving() {
         Map<String, Object> w = box();
+        // 이 상품의 시연용 배송 매출이 있으면 배송 중인 상황을 만들 수 없다. 해당 줄만 시험 안에서 비운다.
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION WHERE REVENUE_LEDGER_ID IN"
+                + " (SELECT REVENUE_LEDGER_ID FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ITEM_ID = ?)", w.get("I"));
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ITEM_ID = ? ORDER BY REVENUE_LEDGER_ID DESC", w.get("I"));
         jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-12-20' WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'DELIVERED'", w.get("I"));
         opening(0, 0);
         service.prepare(DEC);
