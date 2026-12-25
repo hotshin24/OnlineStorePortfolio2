@@ -35,6 +35,11 @@ async function signIn(page: Page, m: Member) {
 }
 const none = (page: Page, text: string) => expect.poll(() => page.evaluate((t) => document.body.textContent!.includes(t) || [...document.querySelectorAll("input")].some((i) => i.value.includes(t)), text)).toBe(false);
 const complete = (orderNo: string) => `/checkout/complete?order=${encodeURIComponent(orderNo)}`;
+/** 로그인 뒤의 이동이 늦게 끝나면 goto가 끊길 수 있어(WebKit) 원하는 글이 보일 때까지 다시 연다 */
+const visit = (page: Page, url: string, text: string) => expect(async () => {
+  await page.goto(url);
+  await expect(page.getByRole("main")).toContainText(text, { timeout: 5000 });
+}).toPass({ timeout: 30_000 });
 async function otherTab(context: BrowserContext): Promise<Page> {
   const p = await context.newPage();
   await fakePostcode(p);
@@ -48,12 +53,10 @@ test("로그아웃하면 주문 완료 화면에 주문과 배송지가 없고, 
   await page.goto(complete(a.orderNo));
   await expect(page.getByRole("main")).toContainText(a.mark);
   await signOut(page);
-  await page.goto(complete(a.orderNo));
-  await expect(page.getByRole("main")).toContainText("Please sign in");
+  await visit(page, complete(a.orderNo), "Please sign in");
   await none(page, a.mark);
   await signIn(page, b);
-  await page.goto(complete(a.orderNo));
-  await expect(page.getByRole("main")).toContainText("We couldn't find this order.");
+  await visit(page, complete(a.orderNo), "We couldn't find this order.");
   await none(page, a.mark);
 });
 
@@ -81,8 +84,7 @@ test("체크아웃: 회원이 바뀌면 배송지 입력과 장바구니가 새�
   await page.getByLabel("Phone number*").fill("010-1234-5678");
   await signOut(page);
   await signIn(page, b);
-  await page.goto("/checkout");
-  await expect(page.getByText("There is nothing to check out.")).toBeVisible();
+  await visit(page, "/checkout", "There is nothing to check out.");
   await none(page, "시험 수령인");
   await none(page, "1234-5678");
 });
