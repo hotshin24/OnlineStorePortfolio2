@@ -797,15 +797,15 @@
 10:46	대기-31	B	1차	STB-104	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:46	대기-31	B	1차	STB-104	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 10:46	대기-31	B	1차	STB-104	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	db/migration, impl/vfiles.py	구현/V파일_안내.pdf	2번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	화면	tools/pdfgen/screen/admin_payment.html	화면/관리자/관리자_결제_화면.pdf	30번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	화면	tools/pdfgen/screen/frontend/admin_03_payments.html	화면/프론트엔드/관리자_03_결제_태그트리.pdf	30번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
-10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음 (bc245980e)	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	화면	tools/pdfgen/screen/admin_payment.html	화면/관리자/관리자_결제_화면.pdf	30번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	화면	tools/pdfgen/screen/frontend/admin_03_payments.html	화면/프론트엔드/관리자_03_결제_태그트리.pdf	30번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번
+10:46	대기-27	A	1차	STB-105	확정 문서에 넣음	main에 있음: 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 10:46	STB-42	A	1차	STB-42	main에 오른 뒤에 넣음	결정 A (12-25 10:46): 1차는 저장 전 확인과 서버 재검증(3번, 창은 6번). 이미 생긴 과다 환불의 정정은 STB-101(2차)	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 10:46	STB-42	A	1차	STB-42	main에 오른 뒤에 넣음	결정 A (12-25 10:46): 1차는 저장 전 확인과 서버 재검증(3번, 창은 6번). 이미 생긴 과다 환불의 정정은 STB-101(2차)	정책명세	tools/pdfgen/policy/dlv_content.py	정책명세/배송도메인_정책명세.pdf	8번
 10:46	STB-42	A	1차	STB-42	main에 오른 뒤에 넣음	결정 A (12-25 10:46): 1차는 저장 전 확인과 서버 재검증(3번, 창은 6번). 이미 생긴 과다 환불의 정정은 STB-101(2차)	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
@@ -823,13 +823,13 @@
 10:46	대기-44	B	1차	STB-106	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	화면	tools/pdfgen/screen/frontend/customer_04_detail.html	화면/프론트엔드/고객_04_상품상세_태그트리.pdf	6번
 10:46	대기-44	B	1차	STB-106	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:46	대기-44	B	1차	STB-106	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	화면	tools/pdfgen/screen/admin_product.html	화면/관리자/관리자_상품_화면.pdf	6번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	화면	tools/pdfgen/screen/frontend/admin_08_product_ops.html	화면/프론트엔드/관리자_08_상품처리_태그트리.pdf	6번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	화면	tools/pdfgen/screen/member_product.html	화면/회원/상품상세_화면.pdf	6번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	화면	tools/pdfgen/screen/frontend/customer_04_detail.html	화면/프론트엔드/고객_04_상품상세_태그트리.pdf	6번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 서버. 화면은 6번에 확인	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	화면	tools/pdfgen/screen/admin_product.html	화면/관리자/관리자_상품_화면.pdf	6번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	화면	tools/pdfgen/screen/frontend/admin_08_product_ops.html	화면/프론트엔드/관리자_08_상품처리_태그트리.pdf	6번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	화면	tools/pdfgen/screen/member_product.html	화면/회원/상품상세_화면.pdf	6번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	화면	tools/pdfgen/screen/frontend/customer_04_detail.html	화면/프론트엔드/고객_04_상품상세_태그트리.pdf	6번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+10:46	대기-45	B	1차	STB-107	확정 문서에 넣음	main에 있음: 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 10:46	대기-12	조건부 A	1차	STB-47	확정 문서에 넣음	main 반영 44ea5946 (2026-12-24 20:35). 2be44369에서 DB 시험 10종 통과, 최신 main과 합친 뒤에는 컴파	정책명세	tools/pdfgen/policy/dlv_content.py	정책명세/배송도메인_정책명세.pdf	8번
 10:46	대기-12	조건부 A	1차	STB-47	확정 문서에 넣음	main 반영 44ea5946 (2026-12-24 20:35). 2be44369에서 DB 시험 10종 통과, 최신 main과 합친 뒤에는 컴파	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 10:46	대기-12	조건부 A	1차	STB-47	확정 문서에 넣음	main 반영 44ea5946 (2026-12-24 20:35). 2be44369에서 DB 시험 10종 통과, 최신 main과 합친 뒤에는 컴파	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
@@ -1660,10 +1660,10 @@
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	결정 A (12-25 11:54). 서버 구현 s3-logout f299fe2d0, 5번 코드 확인 통과, 시험 51713240838 대기. 새	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	결정 A (12-25 11:54). 서버 구현 s3-logout f299fe2d0, 5번 코드 확인 통과, 시험 51713240838 대기. 새	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	결정 A (12-25 11:54). 서버 구현 s3-logout f299fe2d0, 5번 코드 확인 통과, 시험 51713240838 대기. 새	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선 (사용자 12-25 11:41). 고침, 화면 시험 중 (s6-stb8). 로그인, 로그아웃, 계정 전환, 세션 만료, 뒤로 가기, 여러	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선 (사용자 12-25 11:41). 고침, 화면 시험 중 (s6-stb8). 로그인, 로그아웃, 계정 전환, 세션 만료, 뒤로 가기, 여러	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선 (사용자 12-25 11:41). 고침, 화면 시험 중 (s6-stb8). 로그인, 로그아웃, 계정 전환, 세션 만료, 뒤로 가기, 여러	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선 (사용자 12-25 11:41). 고침, 화면 시험 중 (s6-stb8). 로그인, 로그아웃, 계정 전환, 세션 만료, 뒤로 가기, 여러	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	화면 고침의 일부만 main에 있음. 완료 아님. 나머지는 s6-stb118, 5번의 브라우저 시험 뒤	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	화면 고침의 일부만 main에 있음. 완료 아님. 나머지는 s6-stb118, 5번의 브라우저 시험 뒤	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	화면 고침의 일부만 main에 있음. 완료 아님. 나머지는 s6-stb118, 5번의 브라우저 시험 뒤	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	화면 고침의 일부만 main에 있음. 완료 아님. 나머지는 s6-stb118, 5번의 브라우저 시험 뒤	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
