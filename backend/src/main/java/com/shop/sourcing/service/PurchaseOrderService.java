@@ -398,7 +398,10 @@ public class PurchaseOrderService {
         o.supplierStyleNo = blank(f.supplierStyleNo(), 30, "협력사 품번");
         o.manufacturingCountryCd = f.manufacturingCountryCd();
         o.currencyCd = f.currencyCd() == null ? sp.tradeCurrencyCd : f.currencyCd();
+        if (o.currencyCd == null) o.currencyCd = "KRW";   // 거래 통화를 적지 않은 협력사는 국내 거래
         o.incotermsCd = in(f.incotermsCd() == null ? sp.incotermsCd : f.incotermsCd(), Set.of("DOMESTIC", "FOB", "CIF", "DDP"), "인도 조건");
+        if (o.incotermsCd == null && "KRW".equals(o.currencyCd)) o.incotermsCd = "DOMESTIC";
+        if (o.incotermsCd == null) throw invalid("외화 발주는 인도 조건을 골라 주세요.");
         if (!"KRW".equals(o.currencyCd) && !ExchangeRateService.CURRENCIES.contains(o.currencyCd)) throw invalid("통화는 KRW, USD, CNY, VND, EUR, JPY입니다.");
         if ("KRW".equals(o.currencyCd) && !"DOMESTIC".equals(o.incotermsCd)) throw invalid("해외에서 받는 발주는 외화로 냅니다.");
         o.productionPlanId = f.productionPlanId();
