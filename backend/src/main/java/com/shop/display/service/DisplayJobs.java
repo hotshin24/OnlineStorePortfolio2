@@ -29,6 +29,7 @@ public class DisplayJobs {
     public static final String PUBLISH = "PRM_DISPLAY_PUBLISH", PURGE = "PRM_DISPLAY_PURGE", CHECK = "PRM_DISPLAY_DAILY_CHECK";
     static final List<String> RULES = List.of("EXHIBITION_VERSION", "NOTICE_VERSION", "CONTENT_VERSION", "PIN_OVERLAP", "DISCOUNT_OVERSTATED", "HOME_CHANGED_AFTER_APPROVAL", "MENU_BROKEN");
 
+    private final com.shop.display.audience.AudienceMapper audience;
     private final BatchRunner runner;
     private final DisplayMapper mapper;
     private final DisplayFlowService flow;
@@ -42,7 +43,8 @@ public class DisplayJobs {
     private final BatchMapper batches;
     private final TransactionTemplate tx;
 
-    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, ContentService contents, HomePageService homes, HomeMapper homeRows, DailyChecks checks, BatchAlerts alerts, BatchMapper batches, PlatformTransactionManager tm) {
+    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, ContentService contents, HomePageService homes, HomeMapper homeRows, DailyChecks checks, BatchAlerts alerts, BatchMapper batches, PlatformTransactionManager tm, com.shop.display.audience.AudienceMapper audience) {
+        this.audience = audience;
         this.runner = runner;
         this.mapper = mapper;
         this.flow = flow;
@@ -89,6 +91,7 @@ public class DisplayJobs {
                     if (k == Kind.EXHIBITION) {
                         mapper.deleteItems(id);
                         mapper.deleteSections(id);
+                        audience.deleteTargets(id);
                     }
                     if (k == Kind.CONTENT) mapper.deleteContentProducts(id);
                     mapper.deleteHistory(k.table, id);

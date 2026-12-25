@@ -126,14 +126,14 @@ class BatchAdminTest {
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(57);
+        assertThat(jobs.codes()).hasSize(55);   // 회원 태그 MBR_TAG_APPLY
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 서버를 합치면 그 이름을 지운다
         // INV_CLOSING, MBR_MERGE_EVIDENCE_PURGE는 26번의 서버, 나머지는 17번의 DB 파일과 함께 올 서버를 기다린다
         assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder(
                 "INV_CLOSING", "CLM_AUTO_WITHDRAW", "MBR_MERGE_EVIDENCE_PURGE", "MBR_PREFERENCE_CALCULATE",
-                "MBR_TAG_APPLY", "MBR_WISH_PRICE_DROP_SEND", "PRD_FUNCTIONAL_CLAIM_EXPIRE");
+                "MBR_WISH_PRICE_DROP_SEND", "PRD_FUNCTIONAL_CLAIM_EXPIRE");
         assertThat(BatchAdminService.PROCEDURES).hasSize(23);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
