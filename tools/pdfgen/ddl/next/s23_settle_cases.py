@@ -1,0 +1,89 @@
+# 23번 독립 시험: 정산(V157)에 틀린 값과 옳은 값을 넣는다. 합치지 않는 가지, GitHub Actions에서만 돈다. 기대의 뜻은 s23_account_cases.py와 같다
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import test_p4_upgrade as T, s23_account_cases as B
+X, ST = T.X, T.ST
+RL, MR, AL, IC, JS, BK, RR, DF, AP, CL, FA, VT, MB = [ST + x for x in 'REVENUE_LEDGER MONTHLY_REVENUE ADJUSTMENT_LEDGER ITEM_MONTHLY_COST JOURNAL_SUMMARY BANK_TRANSACTION RECONCILIATION_RUN RECONCILIATION_DIFFERENCE AFFILIATE_PAYOUT MONTHLY_CLOSING FREIGHT_COST_ALLOCATION MONTHLY_VAT MONTHLY_BALANCE'.split()]
+NOP = "SELECT 1 INTO @x;"
+
+
+def copy(t, pk, src, **k):
+    """행 하나를 베껴 칸 몇 개만 바꿔 넣는다"""
+    cs = [c for c in B_COLS[t] if c != pk]
+    return f"INSERT INTO {t} ({', '.join(cs)}) SELECT {', '.join(str(k.get(c, c)) for c in cs)} FROM {t} WHERE {pk} = {src};"
+
+
+def columns():
+    import re
+    d = {}
+    for f in T.VN.vfiles():
+        if T.N.vno(f) != 157: continue
+        for t, body in re.findall(r'CREATE TABLE (\w+) \((.*?)\n\)', open(f, encoding='utf8').read(), re.S):
+            d[t] = [m[1] for l in body.split('\n') if (m := re.match(r'  ([A-Z][A-Z0-9_]+) (?!KEY)', l)) and m[1] not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY') and ' GENERATED ' not in l]
+    return d
+
+
+B_COLS = columns()
+RET = 'REVENUE_LEDGER_ID = 3'
+run = lambda sn, st, **k: copy(RR, 'SETTLEMENT_RUN_ID', 4, RUN_SN=sn, SETTLEMENT_RUN_STATUS_CD=f"'{st}'", **({'FINISHED_AT': 'NULL'} if st == 'RUNNING' else {}), **k)
+FIX = lambda amt, key="'CORRECT:1'", org=1, **k: copy(AL, 'ADJUSTMENT_LEDGER_ID', 1, LEDGER_KEY_VAL=key, ADJUSTMENT_AMT=amt, CORRECTION_YN="'Y'", ORIGINAL_ADJUSTMENT_LEDGER_ID=org, **k)
+LOSS = copy(AL, 'ADJUSTMENT_LEDGER_ID', 1, LEDGER_KEY_VAL="'S23:LOSS'", ADJUSTMENT_TYPE_CD="'CHARGEBACK_LOSS'", ORIGINAL_YM='NULL', ADJUSTMENT_AMT=50000) + ' SET @l = LAST_INSERT_ID();'
+REC = lambda amt, n: copy(AL, 'ADJUSTMENT_LEDGER_ID', 1, LEDGER_KEY_VAL=f"'S23:REC{n}'", ADJUSTMENT_TYPE_CD="'LOSS_RECOVERY'", ORIGINAL_YM='NULL', ADJUSTMENT_AMT=amt, ORIGINAL_ADJUSTMENT_LEDGER_ID='@l')
+MATCH_AGAIN = copy(BK, 'BANK_TRANSACTION_ID', 1, BANK_TRANSACTION_NO="'S23-1'")
+
+CASES = [
+ # 매출
+ ('반품 수량은 1벌인데 금액을 두 배로 뺌', X(RL, 'GROSS_SALES_AMT = -218000, NET_REVENUE_AMT = -218000, SUPPLY_REVENUE_AMT = -208091', RET) + X(MR, 'NET_REVENUE_AMT = 225000, SUPPLY_REVENUE_AMT = 194636, GROSS_SALES_AMT = 250000, RETURN_REVENUE_AMT = -218000', '1=1'), '규칙'),
+ ('반품 행의 수량이 더하기', X(RL, 'RECOGNIZED_QTY = 1', RET) + X(MR, 'RECOGNIZED_QTY = 3', '1=1'), '막힘'),
+ ('반품인데 매출이 늘어남', X(RL, 'GROSS_SALES_AMT = 109000, NET_REVENUE_AMT = 109000, VAT_AMT = 9909, SUPPLY_REVENUE_AMT = 99091', RET) + X(MR, 'NET_REVENUE_AMT = 552000, VAT_AMT = 50182, SUPPLY_REVENUE_AMT = 501818, GROSS_SALES_AMT = 577000', '1=1'), '막힘'),
+ ('인식 행의 수량이 빼기', X(RL, 'RECOGNIZED_QTY = -1', 'REVENUE_LEDGER_ID = 1') + X(MR, 'RECOGNIZED_QTY = -1', '1=1'), '막힘'),
+ ('다른 주문 상품의 매출에서 반품을 뺌', X(RL, 'ORIGINAL_REVENUE_LEDGER_ID = 1', RET), '규칙'),
+ ('반품을 다시 반품 (원래 행이 인식이 아님)', copy(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL="'RETURN:99'", ORIGINAL_REVENUE_LEDGER_ID=3) + X(MR, 'NET_REVENUE_AMT = 225000, SUPPLY_REVENUE_AMT = 204545, VAT_AMT = 20455, GROSS_SALES_AMT = 250000, RETURN_REVENUE_AMT = -218000, COST_AMT = 75750, FREIGHT_COST_AMT = 8800, RECOGNIZED_QTY = 0, LEDGER_ROW_CNT = 4', '1=1'), '규칙'),
+ ('원가가 단가 × 수량과 다름', X(RL, 'COST_AMT = 90000', 'REVENUE_LEDGER_ID = 1') + X(MR, 'COST_AMT = 90000', '1=1'), '규칙'),
+ ('매출 단가가 그 달의 품목 원가와 다름', X(RL, 'UNIT_COST_AMT = 90000, COST_AMT = 90000', 'REVENUE_LEDGER_ID = 1') + X(MR, 'COST_AMT = 90000', '1=1'), '규칙'),
+ ('과세 상품인데 부가세 0원', X(RL, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', 'REVENUE_LEDGER_ID = 1') + X(MR, 'VAT_AMT = 0, SUPPLY_REVENUE_AMT = 334000', '1=1'), '규칙'),
+ ('반품이 가리키는 원래 달이 원래 행의 달과 다름', X(RL, "ORIGINAL_RECOGNITION_YM = '202610'", RET), '규칙'),
+ ('주문 일시의 달과 인식한 달이 다름', X(RL, "OCCURRED_AT = '2026-10-12 13:40:00'", 'REVENUE_LEDGER_ID = 1'), '규칙'),
+ ('월 매출의 할인과 총액을 1만 원씩 함께 부풀림', X(MR, 'GROSS_SALES_AMT = 369000, DISCOUNT_AMT = 30000', '1=1'), '규칙'),
+ ('월 매출의 반품액이 원장과 다름', X(MR, 'RETURN_REVENUE_AMT = -10000', '1=1'), '규칙'),
+ ('운임이 배분 표와 다름', X(RL, 'FREIGHT_COST_AMT = 9148', 'REVENUE_LEDGER_ID = 1') + X(MR, 'FREIGHT_COST_AMT = 12800', '1=1'), '규칙'),
+ ('마감한 10월에 매출을 더 넣음', copy(RL, 'REVENUE_LEDGER_ID', 1, LEDGER_KEY_VAL="'RECOGNIZE:S23'", RECOGNITION_YM="'202610'", ORIGINAL_RECOGNITION_YM="'202610'", OCCURRED_AT="'2026-10-12 10:00:00'"), '규칙'),
+ # 원가, 부가세, 잔액, 전기
+ ('판 수량은 맞는데 매출원가가 원장과 1만 원 다름', X(IC, 'COST_OF_GOODS_SOLD_AMT = 108000, CLOSING_AMT = 3616000', 'ITEM_MONTHLY_COST_ID = 1'), '규칙'),
+ ('판 수량이 원장과 다름', X(IC, 'SOLD_QTY = 2, OTHER_OUT_QTY = 1', 'ITEM_MONTHLY_COST_ID = 1'), '규칙'),
+ ('월말 단가가 평균 단가의 두 배', X(IC, 'AVERAGE_UNIT_COST_AMT = 49000', 'ITEM_MONTHLY_COST_ID = 1'), '규칙'),
+ ('부가세가 공급가액의 10%가 아님', X(VT, 'VAT_AMT = 53000, ISSUED_VAT_AMT = 95545', "VAT_EVIDENCE_TYPE_CD = 'CARD_SLIP'"), '규칙'),
+ ('부가세의 발행 − 취소가 합계와 다름', X(VT, 'SUPPLY_AMT = 640000', "VAT_EVIDENCE_TYPE_CD = 'CARD_SLIP'"), '막힘'),
+ ('전기 자료의 매출을 양쪽에 1만 원씩 부풀림', X(JS, 'JOURNAL_AMT = 344000', 'JOURNAL_SUMMARY_ID = 1') + X(JS, 'JOURNAL_AMT = 313636', 'JOURNAL_SUMMARY_ID = 2'), '규칙'),
+ ('배송 중 운임의 월말 잔액이 배분 표와 다름', X(MB, 'EARNED_AMT = 9300, CLOSING_BALANCE_AMT = 3500, LEDGER_TOTAL_AMT = 3500', "BALANCE_TYPE_CD = 'UNRECOGNIZED_FREIGHT'"), '규칙'),
+ # 조정
+ ('조정 30만 원을 그대로 되돌림', FIX(-300000), 'OK'),
+ ('정정 금액이 원래와 다름', FIX(-200000), '규칙'),
+ ('정정이 같은 부호라 두 배가 됨', FIX(300000), '막힘'),
+ ('정정을 다시 정정', FIX(-300000) + ' SET @c = LAST_INSERT_ID();' + FIX(300000, "'CORRECT:2'", '@c'), '규칙'),
+ ('손실 5만 원 가운데 3만 원, 2만 원 회수', LOSS + REC(-30000, 1) + REC(-20000, 2), 'OK'),
+ ('손실 5만 원보다 많은 6만 원을 회수', LOSS + REC(-60000, 1), '규칙'),
+ # 대사
+ ('S-3 같은 기간의 두 번째 대사 (첫 대사는 끝남)', run(2, 'COMPLETED') + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = @r', 'SETTLEMENT_RUN_ID = 4'), 'OK'),
+ ('S-3 같은 기간, 같은 순번의 대사 둘', run(1, 'RUNNING'), 'DB'),
+ ('S-3 같은 기간의 대사 둘이 함께 도는 중 (순번 2와 3)', run(2, 'RUNNING') + run(3, 'RUNNING'), '막힘'),
+ ('S-3 새 대사가 끝났는데 앞 대사를 대체하지 않음', run(2, 'COMPLETED'), '규칙'),
+ ('끝난 대사가 자기보다 앞선 대사로 대체됨', run(2, 'COMPLETED') + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = 4', 'SETTLEMENT_RUN_ID = @r'), '규칙'),
+ ('대사의 차이 건수가 실제 차이 행과 다름', X(RR, 'DIFFERENCE_CNT = 1', 'SETTLEMENT_RUN_ID = 4'), '규칙'),
+ # 마감
+ ('열린 차이가 있는데 0건으로 적고 마감', T.CLOSE11, '규칙'),
+ ('열린 차이를 까닭과 함께 적고 마감', T.CLOSE11.replace('OPEN_DIFFERENCE_CNT = 0', "OPEN_DIFFERENCE_CNT = (SELECT n FROM (SELECT COUNT(*) n FROM " + DF + " WHERE DIFFERENCE_STATUS_CD IN ('OPEN', 'IN_PROGRESS')) q), CLOSING_NOTE_CN = '12월에 확인'"), 'OK'),
+ ('10월을 다시 열어 둔 채 11월을 마감', X(CL, "SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', CLOSED_AT = NULL, CLOSED_BY_ADMIN_USER_ID = NULL, OPEN_DIFFERENCE_CNT = NULL, HANDED_OVER_AT = NULL, HANDED_OVER_BY_ADMIN_USER_ID = NULL, CLOSE_CANCEL_CNT = 1, CLOSE_CANCEL_REASON_CN = '다시 봄'", 'SETTLEMENT_CLOSING_ID = 1') + T.CLOSE11, '규칙'),
+ # 은행, 제휴
+ ('같은 PG 지급을 입금 두 줄과 맞춤', MATCH_AGAIN, '막힘'),
+ ('PG 입금이라면서 협력사 지급을 가리킴', X(BK, "MATCHED_TABLE_NM = 'SCM_SUPPLIER_PAYMENT'", 'BANK_TRANSACTION_ID = 1'), '규칙'),
+ ('예치금 출금액이 은행 거래와 다름', X(BK, 'TRANSACTION_AMT = 30000', 'BANK_TRANSACTION_ID = 2'), '규칙'),
+ ('제휴 수수료가 매출 × 요율과 다름', X(AP, 'COMMISSION_AMT = 90000, PAYABLE_AMT = 90000, NET_PAYOUT_AMT = 97000', 'AFFILIATE_PAYOUT_ID = 4'), '규칙'),
+ ('개인 제휴처인데 소득세를 떼지 않음', X(AP, 'INCOME_TAX_AMT = 0, LOCAL_INCOME_TAX_AMT = 0, NET_PAYOUT_AMT = 30000', 'AFFILIATE_PAYOUT_ID = 3'), '막힘'),
+ ('제휴 지급을 요청한 사람이 승인', X(AP, 'APPROVED_BY_ADMIN_USER_ID = 9', 'AFFILIATE_PAYOUT_ID = 4'), '막힘'),
+ ('제휴 지급의 앞 달 이월을 빠뜨림', X(AP, 'CARRIED_IN_AMT = 0, PAYABLE_AMT = 40000, NET_PAYOUT_AMT = 39010', 'AFFILIATE_PAYOUT_ID = 3'), '규칙'),
+]
+
+if __name__ == '__main__':
+    B.CASES = CASES
+    B.main()
