@@ -52,7 +52,7 @@ FINDINGS = [
   '한글 논리명만 "스타일 컬러 식별 번호"로 고친다(물리명·DDL 그대로, COMMENT만 바뀜).',
   '그대로 두고 설명 첫 문장에 "스타일 컬러 행"을 적는다.'),
  ('H-3', '같은 물리명인데 계산 방식이나 부호가 다름',
-  [('SCM_MATERIAL_STOCK', 'AVERAGE_UNIT_COST_AMT'), ('SCM_SETTLEMENT_SKU_MONTHLY_COST', 'AVERAGE_UNIT_COST_AMT'),
+  [('SCM_MATERIAL_STOCK', 'AVERAGE_UNIT_COST_AMT'), ('SCM_SETTLEMENT_ITEM_MONTHLY_COST', 'AVERAGE_UNIT_COST_AMT'),
    ('SCM_SETTLEMENT_MONTHLY_REVENUE', 'RETURN_REVENUE_AMT'), ('SCM_SETTLEMENT_AFFILIATE_PAYOUT', 'RETURN_REVENUE_AMT')],
   '`AVERAGE_UNIT_COST_AMT`는 자재 현재고에서는 이동평균, 품목 월 원가에서는 월 총평균이다. '
   '`RETURN_REVENUE_AMT`는 월 매출 집계에서는 0 이하(음수), 제휴 지급 대장에서는 같은 금액을 양수로 적는다. 두 테이블을 이어 붙이는 리포트에서 부호를 잘못 더하기 쉽다.',

@@ -35,7 +35,8 @@ public class SumChecks {
     /** 폭은 제안값. 대용량 DB에서 재어 정한다 */
     public static final List<Rule> INVENTORY = List.of(new Rule("STOCK_LEDGER_SUM", "INV_STOCK", "STOCK_ID", 1_000));
     public static final List<Rule> PAYMENT = List.of(new Rule("PAYMENT_CANCELED_SUM", "PAY_PAYMENT", "PAYMENT_ID", 100_000), new Rule("REFUND_PENDING_SUM", "PAY_PAYMENT", "PAYMENT_ID", 100_000),
-            new Rule("REFUND_REQUEST_DONE_SUM", "PAY_REFUND_REQUEST", "REFUND_REQUEST_ID", Long.MAX_VALUE), new Rule("SHORTAGE_THREE_WAY", null, null, Long.MAX_VALUE));
+            new Rule("REFUND_REQUEST_DONE_SUM", "PAY_REFUND_REQUEST", "REFUND_REQUEST_ID", Long.MAX_VALUE), new Rule("SHORTAGE_THREE_WAY", null, null, Long.MAX_VALUE),
+            new Rule("DEPOSIT_BALANCE_SUM", "MBR_MEMBER", "MEMBER_ID", 100_000), new Rule("DEPOSIT_RESTORE_SUM", "PAY_DEPOSIT_LEDGER", "DEPOSIT_LEDGER_ID", 10_000));
     public static final List<Rule> ORDER = List.of(new Rule("RETURN_THREE_WAY", "PRD_SKU", "SKU_ID", 500),
             new Rule("ITEM_PRICE_OWNERSHIP", "ORD_ORDER_ITEM", "ORDER_ITEM_ID", 100_000), new Rule("ORDERED_BEFORE_DISPLAY", "ORD_ORDER_ITEM", "ORDER_ITEM_ID", 100_000),
             new Rule("STATUS_HIST_CHAIN", "ORD_ORDER_ITEM", "ORDER_ITEM_ID", 50_000));

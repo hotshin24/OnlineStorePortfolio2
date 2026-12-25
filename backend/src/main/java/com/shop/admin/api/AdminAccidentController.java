@@ -5,9 +5,11 @@ import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
 import com.shop.courier.domain.AccidentKind;
+import com.shop.courier.service.AccidentApprovalService;
 import com.shop.courier.service.AccidentQueryService;
 import com.shop.courier.service.AccidentService;
 import com.shop.courier.service.AccidentService.Result;
+import com.shop.courier.service.CompensationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -26,7 +28,7 @@ import java.util.Map;
 
 /**
  * 배송 사고 (2차 배송, DC-207~DC-243). 경로의 {kind}는 shipment(출고)나 pickup(회수)이다. 메뉴 DLV_SHIPMENT, 담당 창고의 박스만.
- * 배상 결정·이의·받은 금액은 확정 권한(AD-57)이 정해진 뒤 더한다.
+ * 청구보다 덜 받고 끝내기, 청구액 낮추기, 같은 사고의 재청구, 배상금 돌려주기는 승인을 요청하고({@link AdminAccidentApprovalController}에서 결정) 바로 저장하지 않는다 (DC-281 A).
  */
 @RestController
 @RequestMapping("/api/admin/accidents/{kind}")
@@ -35,14 +37,18 @@ public class AdminAccidentController {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AccidentService service;
+    private final CompensationService money;
     private final AccidentQueryService find;
+    private final AccidentApprovalService approvals;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminAccidentController(AccidentService service, AccidentQueryService find, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminAccidentController(AccidentService service, CompensationService money, AccidentQueryService find, AccidentApprovalService approvals, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.service = service;
+        this.money = money;
         this.find = find;
+        this.approvals = approvals;
         this.authz = authz;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -56,7 +62,13 @@ public class AdminAccidentController {
     public record AtRequest(LocalDateTime at, @NotNull Long rowVersion) {}
     public record AcceptedRequest(String caseNo, LocalDateTime at, @NotNull Long rowVersion) {}
     public record ClaimRequest(@NotNull Long amount, LocalDateTime at, String expectedMethodCd, @NotNull Long rowVersion) {}
+    public record ClaimAmountRequest(@NotNull Long amount, @NotNull Long rowVersion) {}
+    public record DecisionRequest(String decisionCd, @NotNull Long approvedAmt, String rejectionReason, LocalDateTime at, @NotNull Long rowVersion) {}
+    public record ObjectionRequest(String ground, LocalDateTime at, @NotNull Long rowVersion) {}
+    public record ReceivedRequest(@NotNull Long totalAmt, LocalDateTime at, @NotNull Long rowVersion) {}
     public record SupplementRequest(LocalDateTime at, LocalDate dueDt, @NotNull Long rowVersion) {}
+    /** 승인 요청. 증빙 파일은 files 부분으로 함께 보낸다 */
+    public record ApprovalAsk(@NotNull String typeCd, @NotNull Long amount, String closeReasonCd, LocalDate recoveredDt, String recoveredItemCondition, String reason, String requestKey, @NotNull Long rowVersion) {}
     public record CloseRequest(String reasonCd, String reasonDesc, @NotNull Long rowVersion) {}
 
     @GetMapping
@@ -134,7 +146,42 @@ public class AdminAccidentController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result claim(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ClaimRequest b) {
         AccidentKind k = scope(p, kind(kind), id);
-        return log(p, req, k, "배상 청구 " + b.amount() + "원", null, service.claim(k, id, b.amount(), b.at(), b.expectedMethodCd(), b.rowVersion()));
+        return log(p, req, k, "배상 청구 " + b.amount() + "원", null, money.claim(k, id, b.amount(), b.at(), b.expectedMethodCd(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/claim")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result changeClaim(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ClaimAmountRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "청구액 고치기 " + b.amount() + "원", null, money.changeClaim(k, id, b.amount(), b.rowVersion()));
+    }
+
+    @PostMapping("/{id}/decision")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result decide(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "택배사 결정 " + b.decisionCd() + " " + b.approvedAmt() + "원", null, money.decide(k, id, b.decisionCd(), b.approvedAmt(), b.rejectionReason(), b.at(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/decision")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result correctDecision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody DecisionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "잘못 적은 결정 고치기 " + b.decisionCd() + " " + b.approvedAmt() + "원", null, money.correctDecision(k, id, b.decisionCd(), b.approvedAmt(), b.rejectionReason(), b.at(), b.rowVersion()));
+    }
+
+    @PostMapping("/{id}/objection")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result object(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ObjectionRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "결정에 이의", b.ground(), money.object(k, id, b.ground(), b.at(), b.rowVersion()));
+    }
+
+    @PutMapping("/{id}/received")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public Result received(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody ReceivedRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "받은 배상 합계 " + b.totalAmt() + "원", null, money.received(k, id, b.totalAmt(), b.at(), b.rowVersion()));
     }
 
     @PostMapping("/{id}/proof")
@@ -162,7 +209,21 @@ public class AdminAccidentController {
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public Result close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody CloseRequest b) {
         AccidentKind k = scope(p, kind(kind), id);
-        return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), service.close(k, id, b.reasonCd(), b.reasonDesc(), b.rowVersion()));
+        return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), money.close(k, id, b.reasonCd(), b.reasonDesc(), b.rowVersion()));
+    }
+
+    /** 덜 받고 끝내기, 청구액 낮추기, 청구 철회, 다시 청구, 배상금 돌려주기의 승인을 요청한다 (DC-281 A) */
+    @PostMapping(value = "/{id}/approval-requests", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
+    public ResponseEntity<AccidentApprovalService.Outcome> askApproval(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id,
+                                                                       @Valid @RequestPart("request") ApprovalAsk b,
+                                                                       @RequestPart("files") List<org.springframework.web.multipart.MultipartFile> files) throws java.io.IOException {
+        AccidentKind k = scope(p, kind(kind), id);
+        List<byte[]> bodies = new java.util.ArrayList<>();
+        for (var f : files) bodies.add(f.getBytes());
+        var r = approvals.request(k, id, new AccidentApprovalService.Ask(b.typeCd(), b.amount(), b.closeReasonCd(), b.recoveredDt(), b.recoveredItemCondition(), b.reason(), b.requestKey(), bodies), b.rowVersion());
+        log(p, req, k, id, "승인 요청 " + r.approvalRequestId() + " " + b.typeCd() + " " + b.amount() + "원", null);
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     private static AccidentKind kind(String v) {

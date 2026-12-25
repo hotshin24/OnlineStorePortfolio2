@@ -111,6 +111,17 @@ public class NotificationService {
         return canceled > 0 ? Withdrawn.CANCELED : Withdrawn.NONE;
     }
 
+    /** 그 발송 키의 알림이 고객에게 닿았는지. finished = 다른 수단으로 다시 보낼 것도 남지 않음, deliveredAt = 닿은 시각(없으면 null) */
+    public record Reach(boolean requested, boolean finished, LocalDateTime deliveredAt) {}
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reach reach(String sendKey) {
+        var rows = mapper.findStates(sendKey);
+        LocalDateTime at = rows.stream().filter(r -> r.notificationSendStatusCd.equals("DELIVERED")).map(r -> r.resultConfirmedAt).findFirst().orElse(null);
+        boolean open = rows.stream().anyMatch(r -> List.of("PENDING", "SENDING", "ACCEPTED").contains(r.notificationSendStatusCd));
+        return new Reach(!rows.isEmpty(), !rows.isEmpty() && !open, at);
+    }
+
     /** 같은 접두어로 시작하는 발송 키의 시도 1 행 수 (공급 곤란 통지 차수, 계약 서면 다시 보내기 차수) */
     @Transactional(propagation = Propagation.MANDATORY)
     public int countRequests(String sendKeyPrefix) {

@@ -22,8 +22,11 @@ public class OrderView {
 
     public long productTotalAmt;
     public long gradeDiscountAmt;
+    public long employeeDiscountAmt;
     public long promotionDiscountAmt;
     public long couponDiscountAmt;
+    /** 쓴 적립금 */
+    public long pointUsedAmt;
     public long baseDeliveryFeeAmt;
     public long remoteAreaDeliveryFeeAmt;
     public long deliveryFeeDiscountAmt;
@@ -60,6 +63,11 @@ public class OrderView {
         public String trackingUrl;
         @JsonIgnore
         public String shipmentWaybillStatusCd;
+        public String receiptMethodCd;
+        public String failureReasonCd;
+        public java.time.LocalDate redeliveryDt;
+        /** 볼 수 있는 추적 기록이 있는지. 1차 주문이거나 보관 기간(12개월)이 지났으면 false */
+        public boolean hasHistory;
 
         /** 고객 API 기존 키·값 유지 (명명 반영 전 운송장 상태 값) */
         @JsonProperty("waybillStatusCd")
@@ -93,10 +101,12 @@ public class OrderView {
         public long unitPriceAmt;
         public long productAmt;
         public long itemGradeDiscountAmt;
+        public long itemEmployeeDiscountAmt;
         public long itemPromotionDiscountAmt;
         public String promotionNm;
         public long itemProductCouponDiscountAmt;
         public long itemCartCouponDiscountAmt;
+        public long itemPointUsedAmt;
         public long itemPaymentAmt;
         @JsonProperty("expectedPointAmt")
         public long expectedPointEarnAmt;

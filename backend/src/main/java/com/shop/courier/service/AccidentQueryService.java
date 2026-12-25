@@ -24,15 +24,29 @@ public class AccidentQueryService {
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
     /** @param responsibleAdminNm 담당 관리자 이름. 없으면 null @param pastAccidents 같은 박스의 다른 사고 */
     public record Detail(AccidentRow accident, String responsibleAdminNm, Box box, List<BoxLine> lines, List<AccidentRow> pastAccidents, List<Map<String, Object>> history, long remainingLimitAmt,
-                         Map<String, String> actions, List<String> closeReasons) {}
+                         Map<String, String> actions, List<String> closeReasons, Approvals approvals, List<Long> pickupRequestIds) {}
+    /**
+     * @param claimMaxAmt 가장 크게 청구했던 금액. 이보다 낮추거나 덜 받고 끝내면 승인이 필요하다
+     * @param claim 다시 청구할 때 승인이 필요한지 @param close 지금 끝낼 때 승인이 필요한지
+     * @param pending 승인을 기다리는 요청. 없으면 null
+     * @param repaidAmt 되찾은 상품 때문에 이미 돌려주기로 승인한 배상금의 합. 받은 배상금에서 이것을 뺀 만큼 더 돌려줄 수 있다
+     * @param blockedReason 지금 보는 관리자가 승인할 수 없는 까닭. 권한은 따로 본다
+     */
+    public record Approvals(long claimMaxAmt, boolean claim, boolean close, String blockedReason, PendingApproval pending, long repaidAmt) {}
+    /** @param stale 요청한 뒤 사고가 바뀌어 지금 승인하면 무효가 된다 */
+    public record PendingApproval(long approvalRequestId, String typeCd, long agreedAmt, long requestedBy, String requestedByNm, java.time.LocalDateTime requestedAt, boolean stale) {}
     /** 등록 창: 박스와 지난 사고 */
     public record BoxView(Box box, List<BoxLine> lines, List<AccidentRow> accidents) {}
 
     private final AccidentMapper mapper;
     private final AccidentService service;
+    private final CompensationService compensation;
+    private final com.shop.courier.mapper.AccidentApprovalMapper approvalRows;
     private final Clock clock;
 
-    public AccidentQueryService(AccidentMapper mapper, AccidentService service, Clock clock) {
+    public AccidentQueryService(AccidentMapper mapper, AccidentService service, CompensationService compensation, com.shop.courier.mapper.AccidentApprovalMapper approvalRows, Clock clock) {
+        this.approvalRows = approvalRows;
+        this.compensation = compensation;
         this.mapper = mapper;
         this.service = service;
         this.clock = clock;
@@ -78,11 +92,23 @@ public class AccidentQueryService {
         actions.put("NOTIFY", AccidentService.moveBlocked(a, State.NOTIFIED));
         actions.put("ACCEPTED", AccidentService.moveBlocked(a, State.ACCEPTED));
         actions.put("CLAIM", AccidentService.claimBlocked(a, lines));
+        actions.put("CHANGE_CLAIM", CompensationService.changeClaimBlocked(a));
+        actions.put("DECIDE", AccidentService.moveBlocked(a, State.DECIDED));
+        actions.put("CORRECT_DECISION", CompensationService.correctBlocked(a));
+        actions.put("OBJECT", CompensationService.objectBlocked(a));
+        actions.put("RECEIVE", CompensationService.receiveBlocked(a));
         actions.put("PROOF", AccidentService.proofBlocked(a));
         actions.put("SUPPLEMENT_REQUEST", AccidentService.supplementRequestBlocked(a));
         actions.put("SUPPLEMENT_SUBMIT", AccidentService.supplementSubmitBlocked(a));
         actions.put("CLOSE", close.isEmpty() ? "끝난 사고입니다." : null);
-        return new Detail(a, a.responsibleAdminUserId == null ? null : mapper.adminName(a.responsibleAdminUserId), box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close);
+        CompensationService.Claimed c = compensation.claimed(kind, id, a);
+        com.shop.common.actor.Actor me = com.shop.common.actor.ActorContext.current();
+        com.shop.courier.domain.AccidentApprovalRow w = approvalRows.findPending(kind, id);
+        Approvals approvals = new Approvals(c.max(), CompensationService.paidBefore(all, a) != null, CompensationService.closeNeedsApproval(a, c),
+                me.type() == com.shop.common.actor.ActorType.ADMIN ? CompensationService.approveBlocked(c, Long.parseLong(me.id())) : "관리자만 승인합니다.",
+                w == null ? null : new PendingApproval(w.accidentApprovalRequestId, w.approvalTypeCd, w.agreedAmt, w.requestedByAdminUserId, mapper.adminName(w.requestedByAdminUserId), w.requestedAt, w.accidentRowVer != a.rowVer), approvalRows.sumRepaid(kind, id));
+        return new Detail(a, a.responsibleAdminUserId == null ? null : mapper.adminName(a.responsibleAdminUserId), box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close, approvals,
+                kind == AccidentKind.PICKUP ? mapper.findPickupRequestIds(waybillId) : List.of());
     }
 
     @Transactional(readOnly = true)

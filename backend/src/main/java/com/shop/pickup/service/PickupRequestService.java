@@ -1,6 +1,8 @@
 package com.shop.pickup.service;
 
 import com.shop.common.code.CodeCache;
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.common.crypto.FieldCipher;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
@@ -16,6 +18,7 @@ import com.shop.pickup.domain.PickupRows.Source;
 import com.shop.pickup.domain.PickupRows.SourceItem;
 import com.shop.pickup.domain.PickupRows.Waybill;
 import com.shop.pickup.mapper.PickupMapper;
+import com.shop.pickup.rule.PickupExpiryRules;
 import com.shop.pickup.rule.PickupWaybillState;
 import com.shop.pickup.service.PickupLocks.Locked;
 import com.shop.pickup.service.PickupSync.Cause;
@@ -53,9 +56,14 @@ public class PickupRequestService {
     private final BusinessCalendar calendar;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final PolicyValues policy;
+    private final boolean createEnabled;
 
     public PickupRequestService(PickupMapper mapper, PickupLocks locks, PickupSync sync, CourierLogs logs, ReturnCourierClient courier, FieldCipher cipher,
-                                CodeCache codes, BusinessCalendar calendar, PlatformTransactionManager tm, Clock clock) {
+                                CodeCache codes, BusinessCalendar calendar, PlatformTransactionManager tm, Clock clock, PolicyValues policy,
+                                @org.springframework.beans.factory.annotation.Value("${shop.pickup.create-enabled:false}") boolean createEnabled) {
+        this.policy = policy;
+        this.createEnabled = createEnabled;
         this.mapper = mapper;
         this.locks = locks;
         this.sync = sync;
@@ -74,6 +82,8 @@ public class PickupRequestService {
      */
     @Transactional
     public long create(String claimNo, LocalDate desiredDt, String requestNote) {
+        // 새 회수를 만드는 자리는 여기 하나다. 끄면 새 회수만 막고, 이미 시작한 회수는 끝까지 처리한다
+        if (!createEnabled) throw new BusinessException(ErrorCode.PICKUP_DISABLED, "택배 회수는 아직 열지 않은 기능입니다. 고객이 직접 보내는 반품으로 처리해 주세요.");
         LocalDateTime now = LocalDateTime.now(clock);
         Long orderId = mapper.findOrderIdOfClaim(claimNo);
         if (orderId == null) throw PickupLocks.notFound();
@@ -112,6 +122,7 @@ public class PickupRequestService {
         r.piiRetentionBaseDt = s.piiRetentionBaseDt;
         r.piiRetentionEndDt = s.piiRetentionEndDt;
         mapper.insertRequest(r);
+        mapper.updateClaimPickupMethod(method(s.claimId, "COURIER_PICKUP", PickupExpiryRules.dueAt((s.approvedAt == null ? now : s.approvedAt).toLocalDate(), policy.number(PolicyKey.CLAIM_PICKUP_LIMIT_DAYS)), now));
         for (SourceItem x : items) {
             Item i = new Item();
             i.pickupRequestId = r.pickupRequestId;
@@ -190,9 +201,11 @@ public class PickupRequestService {
     /**
      * 회수 요청 취소. 내 상품만 든 박스는 송장을 취소하고, 다른 반품과 함께 담기로 한 박스는 그대로 보내며 내 상품만 세지 않는다 (DC-271 A).
      * 택배사에 먼저 취소를 보내고 다시 잠가 확인한 뒤 반영한다. 중간에 끊겨도 같은 요청을 다시 보내면 이어진다.
+     * 철회된 반품이면 까닭은 언제나 철회다. 아니면 관리자가 고른다: 고객 직접 발송이면 클레임의 회수 방법을 직접 발송으로 바꾸고 반품 신청은 그대로 둔다 (DC-273 B)
      */
-    public PickupResult cancel(long requestId, String reasonDesc, long rowVersion) {
+    public PickupResult cancel(long requestId, String reasonCd, String reasonDesc, long rowVersion) {
         reason(reasonDesc);
+        if (!CANCEL_REASONS.contains(reasonCd)) throw invalid("취소 까닭은 고객 직접 발송(CUSTOMER_SEND)이나 그 밖(OTHER)입니다.");
         record Plan(List<Waybill> boxes, Long pickupId) {}
         Plan plan = tx.execute(t -> {
             Locked k = locks.byRequest(requestId, true);
@@ -210,23 +223,40 @@ public class PickupRequestService {
             // 취소를 보내는 사이 기사가 가져갔으면 회수를 이어 간다. 되돌릴 송장이 있어 사람이 본다
             requireCancelable(k, r);
             boolean withdrawn = "WITHDRAWN".equals(r.claimStatusCd);
-            k.cancelReason = "CLAIM_WITHDRAWN";   // 접수의 취소 사유에 "그 밖"이 없다. DC-273의 답을 기다린다. 까닭은 요청의 사유와 이력에 남는다
-            k.requestCancelReason = withdrawn ? "CLAIM_WITHDRAWN" : "OTHER";
+            k.cancelReason = withdrawn ? "CLAIM_WITHDRAWN" : reasonCd;
+            k.requestCancelReason = k.cancelReason;
+            if (!withdrawn && reasonCd.equals("CUSTOMER_SEND") && r.claimId > 0) mapper.updateClaimPickupMethod(method(r.claimId, reasonCd, null, now));
             if (open(k, r).stream().anyMatch(w -> plan.boxes().stream().noneMatch(b -> b.pickupWaybillId.equals(w.pickupWaybillId))))
                 throw conflict("그사이 접수가 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");
             for (Waybill w : open(k, r)) {
                 w.pickupWaybillStatusCd = PickupCodes.code(PickupWaybillState.CANCELED);
                 sync.write(w);
             }
-            for (Item i : k.itemsOf(requestId)) {
-                i.canceledQty = i.requestQty;
-                i.lastCanceledAt = now;
-                i.lastCancelReasonCd = k.requestCancelReason;
-                i.dirty = true;
-            }
+            cancelItems(k, requestId, now);
             sync.apply(k, now, Cause.admin(reasonDesc.strip(), null));
             return PickupResult.of(k, r.currentPickupId);
         });
+    }
+
+    /** 요청 상품을 모두 취소로. 부르기 전에 k.requestCancelReason을 정하고, 부른 뒤 PickupSync가 요청의 상태를 다시 구한다 */
+    static void cancelItems(Locked k, long requestId, LocalDateTime now) {
+        for (Item i : k.itemsOf(requestId)) {
+            i.canceledQty = i.requestQty;
+            i.lastCanceledAt = now;
+            i.lastCancelReasonCd = k.requestCancelReason;
+            i.dirty = true;
+        }
+    }
+
+    private static final java.util.Set<String> CANCEL_REASONS = java.util.Set.of("CUSTOMER_SEND", "OTHER");
+
+    private static com.shop.pickup.domain.PickupRows.ClaimMethod method(long claimId, String methodCd, LocalDateTime dueAt, LocalDateTime now) {
+        var m = new com.shop.pickup.domain.PickupRows.ClaimMethod();
+        m.claimId = claimId;
+        m.pickupMethodCd = methodCd;
+        m.pickupDueAt = dueAt;
+        m.setUpdatedAt(now);
+        return m;
     }
 
     /** 함께 취소할 박스: 아직 가져가지 않았고 내 상품만 든 것 */

@@ -16,6 +16,10 @@
         SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} AND SEND_ATTEMPT_SN = 1
     </select>
 
+    <select id="findStates" resultType="com.shop.notification.domain.NotificationSendRow">
+        SELECT NOTIFICATION_SEND_STATUS_CD, RESULT_CONFIRMED_AT FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} ORDER BY SEND_ATTEMPT_SN
+    </select>
+
     <select id="countFirstAttempts" resultType="int">
         SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
     </select>

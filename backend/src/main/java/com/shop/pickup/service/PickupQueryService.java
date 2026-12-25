@@ -104,7 +104,7 @@ public class PickupQueryService {
     public Detail detail(long requestId) {
         Locked k = locks.peek(requestId);
         Request r = k.request(requestId);
-        Map<String, Object> head = mapper.head(requestId);
+        Map<String, Object> head = mapper.head(requestId, java.time.LocalDateTime.now(clock));
         Map<Long, Map<String, Object>> names = new HashMap<>();
         mapper.itemNames(k.requests.keySet()).forEach(m -> names.put(((Number) m.get("PICKUP_REQUEST_ITEM_ID")).longValue(), m));
         List<Waybill> boxes = k.waybillsOfRequest(requestId);
@@ -142,7 +142,7 @@ public class PickupQueryService {
     public Detail unmask(long requestId, java.util.Collection<String> groups) {
         if (groups == null || groups.isEmpty() || !UNMASK_GROUPS.containsAll(groups)) throw PickupRequestService.invalid("가림을 풀 항목을 골라 주세요.");
         Request r = locks.peek(requestId).request(requestId);
-        Map<String, Object> head = mapper.head(requestId);
+        Map<String, Object> head = mapper.head(requestId, java.time.LocalDateTime.now(clock));
         Map<String, Object> m = new LinkedHashMap<>();
         if (groups.contains("SENDER_CONTACT")) {
             m.put("SENDER_NM", r.senderNm);
@@ -165,6 +165,8 @@ public class PickupQueryService {
         m.put("CLAIM_NO", head.get("CLAIM_NO"));
         m.put("CLAIM_STATUS_CD", head.get("CLAIM_STATUS_CD"));
         m.put("CLAIM_REQUESTED_AT", head.get("CLAIM_REQUESTED_AT"));
+        m.put("PICKUP_DUE_AT", head.get("PICKUP_DUE_AT"));   // 회수 기한 (CL-216 A)
+        m.put("PICKUP_OVERDUE_YN", head.get("PICKUP_OVERDUE_YN"));
         m.put("ORDER_NO", head.get("ORDER_NO"));
         m.put("PICKUP_REASON_CD", r.pickupReasonCd);
         m.put("PICKUP_REQUEST_STATUS_CD", r.pickupRequestStatusCd);
@@ -196,6 +198,7 @@ public class PickupQueryService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("PICKUP_REQUEST_ITEM_ID", i.pickupRequestItemId);
         for (String c : List.of("ORDER_ITEM_ID", "ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
+        m.put("LOST_CLAIM_ITEM_ID", names.get("LOST_CLAIM_ITEM_ID"));   // 오지 않은 상품의 심사가 있거나 시작해야 하면 그 신청 상품 (CL-220 A)
         m.put("PICKUP_REQUEST_ITEM_STATUS_CD", i.pickupRequestItemStatusCd);
         m.put("REQUEST_QTY", i.requestQty);
         m.put("CANCELED_QTY", i.canceledQty);
@@ -277,6 +280,7 @@ public class PickupQueryService {
         m.put("PICKUP_REQUEST_ID", owner);
         for (String c : List.of("ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
         m.put("OTHER_REQUEST_YN", owner == requestId ? "N" : "Y");
+        m.put("WITHDRAWN_YN", k.withdrawn(l.pickupRequestItemId) ? "Y" : "N");
         m.put("BOOKED_QTY", l.bookedQty);
         m.put("COUNTED_QTY", l.countedQty);
         m.put("COUNT_METHOD_CD", l.countMethodCd);
@@ -303,7 +307,6 @@ public class PickupQueryService {
         boolean pending = p != null && k.pending(p);
         String notPending = pending ? null : "확인할 접수 결과가 없습니다.";
         String book = PickupBookingService.bookBlocked(k, r);
-        if (book == null && PickupBookingService.failedBefore(k, r)) book = PickupBookingService.FAILED_BEFORE;
         return map("BOOK", book, "CHANGE_SENDER", PickupRequestService.changeBlocked(k, r), "CANCEL_BOOKING", p == null ? "접수한 것이 없습니다." : PickupBookingService.cancelBookingBlocked(k, p),
                 "CANCEL", PickupRequestService.cancelBlocked(k, r), "CHECK_RESULT", notPending, "RESEND", notPending, "NOT_BOOKED", notPending, "RESOLVE_CHECK", PickupManualCheckService.blocked(k, r));
     }

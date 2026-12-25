@@ -195,7 +195,7 @@ public class WarehouseUndoService {
             List<ShipmentLine> lines = mapper.findShipmentLines(s.shipmentId).stream().filter(l -> l.shipmentWaybillId == waybillId).toList();
             Long declared = declaredValues.forReissue(lines.stream().map(l -> new DeclaredValues.Line(l.orderItemId, l.skuId, l.packedQty)).toList());
             WaybillIssueRequest request = work.issueRequest(s, "REISSUE:" + waybillId, boxSizeCd == null ? w.boxSizeCd : boxSizeCd,
-                    lines.stream().mapToInt(l -> l.packedQty).sum(), declared);
+                    lines.stream().mapToInt(l -> l.packedQty).sum(), declared, lines.stream().map(l -> l.orderId).toList());
             return new Prep(w.trackingNo, request);
         });
         String trackingNo;
@@ -225,6 +225,11 @@ public class WarehouseUndoService {
                 n.packVerifiedAt = old.packVerifiedAt;
                 n.packVerifiedByAdminUserId = old.packVerifiedByAdminUserId;
                 n.packVerificationMethodCd = old.packVerificationMethodCd;
+                n.weightGramVal = old.weightGramVal;   // 같은 상자라 운임도 그대로다
+                n.courierRateId = old.courierRateId;
+                n.baseFreightAmt = old.baseFreightAmt;
+                n.surchargeFreightAmt = old.surchargeFreightAmt;
+                n.freightBearerCd = old.freightBearerCd;
             }
             mapper.insertWaybill(n);
             mapper.moveWaybillItems(new ItemQtyChange(n.shipmentWaybillId, waybillId, 0, null));

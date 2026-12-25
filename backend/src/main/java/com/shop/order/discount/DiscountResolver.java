@@ -19,17 +19,22 @@ import java.util.stream.IntStream;
  */
 public final class DiscountResolver {
 
-    /** @param gradeStackable 등급 할인과 함께 쓸 수 있는가 */
-    public record Policy(long policyId, String policyNo, Benefit benefit, long minPurchaseAmt, boolean gradeStackable, LocalDateTime endAt) {}
+    /** @param gradeStackable 등급 할인과 함께 쓸 수 있는가 @param employeeStackable 임직원 할인과 함께 쓸 수 있는가 */
+    public record Policy(long policyId, String policyNo, Benefit benefit, long minPurchaseAmt, boolean gradeStackable, boolean employeeStackable, LocalDateTime endAt) {
+        public Policy(long policyId, String policyNo, Benefit benefit, long minPurchaseAmt, boolean gradeStackable, LocalDateTime endAt) { this(policyId, policyNo, benefit, minPurchaseAmt, gradeStackable, true, endAt); }
+        boolean stackable(boolean employee) { return employee ? employeeStackable : gradeStackable; }
+    }
     public record Coupon(long memberCouponId, Policy policy) {}
 
     /**
      * @param qty      주문 수량. 판매가 × 수량이 saleAmt다
+     * @param gradeAmt 등급 할인. employee면 등급 대신 받는 임직원 할인이다 (PM-206 A)
      * @param instants 이 상품이 대상인 즉시 할인
      * @param coupon   이 상품에 쓰겠다고 고른 상품 쿠폰. 없으면 null
      * @param couponAllowed 상품의 쿠폰 제외가 N인가 (PM-17 A)
      */
-    public record Line(long saleAmt, int qty, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) {
+    public record Line(long saleAmt, int qty, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed, boolean employee) {
+        public Line(long saleAmt, int qty, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) { this(saleAmt, qty, gradeAmt, instants, coupon, couponAllowed, false); }
         public Line(long saleAmt, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) { this(saleAmt, 1, gradeAmt, instants, coupon, couponAllowed); }
     }
 
@@ -54,14 +59,14 @@ public final class DiscountResolver {
         int n = lines.size();
         long[] unit = lines.stream().mapToLong(l -> l.saleAmt() / l.qty()).toArray(), other = new long[n];
         String[] same = new String[n];
-        boolean stackable = can.stream().allMatch(b -> b.policy().gradeStackable());
+        boolean stackable = can.stream().allMatch(b -> b.policy().gradeStackable() && b.policy().employeeStackable());
         for (int i = 0; i < n; i++) {
             Line l = lines.get(i);
             OrderDiscounts.LineResult x = best.amounts().lines().get(i);
             other[i] = (x.total() - x.gradeAmt()) / l.qty();
             int at = i;
             if (l.instants().isEmpty() && l.coupon() == null && (stackable || l.gradeAmt() == 0))
-                same[i] = unit[i] + ":" + (l.gradeAmt() > 0) + ":" + (cart != null && cart.targets().contains(i)) + ":" + can.stream().map(b -> b.members().entrySet().stream()
+                same[i] = unit[i] + ":" + (l.gradeAmt() > 0) + l.employee() + ":" + (cart != null && cart.targets().contains(i)) + ":" + can.stream().map(b -> b.members().entrySet().stream()
                         .filter(e -> e.getValue().contains(at)).map(Map.Entry::getKey).sorted().toList()).toList();
         }
         BundlePlanner.Plans plans = BundlePlanner.plan(can, unit, lines.stream().mapToInt(Line::qty).toArray(), other, same);
@@ -71,7 +76,7 @@ public final class DiscountResolver {
             Policy[] paired = new Policy[n];
             long[] amt = new long[n], room = new long[n];
             for (BundlePlanner.Pairing p : plan) for (int i = 0; i < n; i++) if (p.qty()[i] > 0) paired[i] = p.bundle().policy();
-            for (int i = 0; i < n; i++) room[i] = lines.get(i).saleAmt() - (paired[i] != null && !paired[i].gradeStackable() ? 0 : lines.get(i).gradeAmt());
+            for (int i = 0; i < n; i++) room[i] = lines.get(i).saleAmt() - (paired[i] != null && !paired[i].stackable(lines.get(i).employee()) ? 0 : lines.get(i).gradeAmt());
             for (BundlePlanner.Pairing p : plan) {
                 long[] d = BundlePlanner.amounts(p, unit, room);
                 for (int i = 0; i < n; i++) amt[i] += d[i];
@@ -102,16 +107,16 @@ public final class DiscountResolver {
             // 최소 구매 금액은 그 정책의 대상 상품을 모두 더해 본다 (PM-4 A)
             List<Policy> can = l.instants().stream().filter(p -> DiscountRules.meetsMinimum(p.minPurchaseAmt(), targetSum(lines, p))).toList();
             if (paired != null && paired[i] != null) {
-                can = pairedAmt[i] == 0 ? List.of() : List.of(new Policy(paired[i].policyId(), paired[i].policyNo(), new Benefit.Fixed(pairedAmt[i]), 0, paired[i].gradeStackable(), paired[i].endAt()));
-                if (!paired[i].gradeStackable()) grade[i] = 0;   // 짝을 짓지 않고 등급 할인을 받는 안은 따로 견준다
+                can = pairedAmt[i] == 0 ? List.of() : List.of(new Policy(paired[i].policyId(), paired[i].policyNo(), new Benefit.Fixed(pairedAmt[i]), 0, paired[i].gradeStackable(), paired[i].employeeStackable(), paired[i].endAt()));
+                if (!paired[i].stackable(l.employee())) grade[i] = 0;   // 짝을 짓지 않고 등급 할인을 받는 안은 따로 견준다
             }
             Choice all = choose(can, c, sale[i]);
-            long clash = all.nonStackableAmt();
+            long clash = all.nonStackableAmt(l.employee());
             if (grade[i] > 0 && clash > 0) {
                 if (clash > grade[i]) grade[i] = 0;
                 else {   // 등급 할인이 유리하거나 같으면 함께 쓸 수 있는 정책만 남긴다. 같으면 쿠폰을 아낀다
-                    if (c != null && !c.policy().gradeStackable()) c = drop(unused, c, Unused.BETTER_GRADE_DISCOUNT);
-                    all = choose(can.stream().filter(Policy::gradeStackable).toList(), c, sale[i]);
+                    if (c != null && !c.policy().stackable(l.employee())) c = drop(unused, c, Unused.BETTER_GRADE_DISCOUNT);
+                    all = choose(can.stream().filter(p -> p.stackable(l.employee())).toList(), c, sale[i]);
                 }
             }
             instant[i] = all.instant;
@@ -123,12 +128,14 @@ public final class DiscountResolver {
             long base = cart.targets().stream().mapToLong(i -> sale[i]).sum();
             if (cart.targets().isEmpty()) cc = drop(unused, cc, Unused.NOT_TARGET);
             else if (!DiscountRules.meetsMinimum(cc.policy().minPurchaseAmt(), base)) cc = drop(unused, cc, Unused.MIN_PURCHASE);
-            else if (!cc.policy().gradeStackable()) {
-                long g = cart.targets().stream().mapToLong(i -> grade[i]).sum();
+            else {
+                Policy p = cc.policy();
+                List<Integer> clash = cart.targets().stream().filter(i -> !p.stackable(lines.get(i).employee())).toList();
+                long g = clash.stream().mapToLong(i -> grade[i]).sum();
                 if (g > 0) {
                     long[] without = grade.clone();
-                    cart.targets().forEach(i -> without[i] = 0);
-                    if (calculate(sale, without, instant, coupon, cc, cart.targets()).cartCouponTotal() > g) cart.targets().forEach(i -> grade[i] = 0);
+                    clash.forEach(i -> without[i] = 0);
+                    if (calculate(sale, without, instant, coupon, cc, cart.targets()).cartCouponTotal() > g) clash.forEach(i -> grade[i] = 0);
                     else cc = drop(unused, cc, Unused.BETTER_GRADE_DISCOUNT);
                 }
             }
@@ -146,8 +153,8 @@ public final class DiscountResolver {
     }
 
     private record Choice(Policy instant, long instantAmt, Coupon coupon, long couponAmt) {
-        long nonStackableAmt() {
-            return (instant != null && !instant.gradeStackable() ? instantAmt : 0) + (coupon != null && !coupon.policy().gradeStackable() ? couponAmt : 0);
+        long nonStackableAmt(boolean employee) {
+            return (instant != null && !instant.stackable(employee) ? instantAmt : 0) + (coupon != null && !coupon.policy().stackable(employee) ? couponAmt : 0);
         }
     }
 

@@ -4,6 +4,16 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    POINT_USE_DISABLED(HttpStatus.CONFLICT),        // 적립금 쓰기가 꺼져 있음 (shop.order.point-use-enabled)
+    POINT_USE_LIMIT(HttpStatus.BAD_REQUEST),        // 상품 금액보다 많이 쓰려 함. maxPointAmt
+    POINT_NOT_ENOUGH(HttpStatus.CONFLICT),          // 쓸 수 있는 적립금이 모자람. availableAmt (2차 적립금)
+    POINT_IN_USE(HttpStatus.CONFLICT),              // 결제가 끝나지 않은 주문이 적립금을 쓰고 있어 계정을 합칠 수 없음
+    POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
+    POINT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),   // 관리자 지급에 다른 관리자의 승인이 필요함 (PYC-230 A)
+    DEPOSIT_NOT_ENOUGH(HttpStatus.CONFLICT),        // 쓸 수 있는 예치금이 모자람. availableAmt (2차 예치금)
+    DEPOSIT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT), // 같은 요청 번호로 다른 금액
+    DEPOSIT_APPROVAL_REQUIRED(HttpStatus.CONFLICT), // 예치금 조정은 언제나 다른 관리자의 승인이 필요함 (AD-60 수정 A)
+
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
     LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전 (구현 IM-974 A)
     DUPLICATE(HttpStatus.CONFLICT),                     // UK 중복
@@ -261,6 +271,8 @@ public enum ErrorCode {
     ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT),                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음 (AD-12 A)
     // 관리자 결제·환불 예외 처리 (구현 IM-495 A~IM-502 A)
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
+    REFUND_AMOUNT_CHANGED(HttpStatus.CONFLICT),            // 화면에서 확인한 환불 예정액과 서버 계산이 다름, 속성 refundAmt (IM-979, IM-980)
+    MISSING_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT),       // 못 받은 수량의 환불을 받을 수 없음: 남은 수량 없음, 상태가 다름, 재발송할 수 있는 수량인데 고객 요청 근거가 없음, 속성 maxQty·customerMaxQty (IM-979)
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
     PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
@@ -343,11 +355,16 @@ public enum ErrorCode {
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
-    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 아직 열리지 않은 처리: 실패 뒤 재접수(DC-267, 정책값 대기)
+    PICKUP_DISABLED(HttpStatus.CONFLICT),                  // 새 회수 요청이 꺼져 있음 (shop.pickup.create-enabled)
+    PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
+    RETURN_REASON_FIXED(HttpStatus.CONFLICT),              // 이미 그 사유로 일부를 환불한 신청 상품의 확정 사유를 바꾸려 함 (대기-53)
+    RETURN_LOST_REFUNDED(HttpStatus.CONFLICT),             // 분실로 이미 환불한 수량이 있는 상품의 반품 확인. 속성 lostRefundedQty를 확인 표시로 다시 보내면 저장 (D23-40)
+    PICKUP_RETRY_LIMIT(HttpStatus.CONFLICT),               // 회수 실패 뒤 다시 접수하는 횟수를 넘음. 까닭을 적으면 접수 (DC-267 A)
     PICKUP_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),        // 회수할 수 없거나 확인되지 않은 지역 (DC-253 B)
     ACCIDENT_NOT_FOUND(HttpStatus.NOT_FOUND),              // 배송 사고나 그 운송장이 없음 (2차 배송)
     ACCIDENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 사고 입력값이 틀림
     ACCIDENT_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음. 문구에 까닭
+    ACCIDENT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),       // 덜 받고 끝내기, 청구액 낮추기, 같은 사고의 재청구는 다른 관리자의 승인이 필요함 (AD-57 B)
     ACCIDENT_CONFIRM_REQUIRED(HttpStatus.CONFLICT),        // 같은 박스에서 배상을 받은 적이 있어 확인이 필요함
     COURIER_BASIS_NOT_FOUND(HttpStatus.NOT_FOUND),         // 운임표나 도서산간 기준이 없음 (2차 배송)
     COURIER_BASIS_INVALID(HttpStatus.BAD_REQUEST),         // 운임표·도서산간 기준의 값이 틀림
@@ -391,6 +408,22 @@ public enum ErrorCode {
     REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
     REVIEW_ALREADY_REPORTED(HttpStatus.CONFLICT),          // 같은 내용을 이미 신고함 (PM-410 A)
     REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
+    SUPPLIER_NOT_FOUND(HttpStatus.NOT_FOUND),              // 협력사가 없음 (4차 핵심)
+    SUPPLIER_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 협력사 값이 틀림
+    SUPPLIER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 거래 상태에서 할 수 없음
+    PURCHASE_ORDER_NOT_FOUND(HttpStatus.NOT_FOUND),        // 발주, 발주서 판, 발주 변경이 없음
+    PURCHASE_ORDER_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 발주 값이 틀림
+    PURCHASE_ORDER_NOT_OPENED(HttpStatus.BAD_REQUEST),     // 처음에 열지 않은 값 (외화, 임가공, 선급, 자재 발주 등, WC-435 A)
+    PURCHASE_ORDER_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 상태에서 할 수 없음. 문구에 까닭
+    PURCHASE_ORDER_NOT_WRITER(HttpStatus.FORBIDDEN),       // 쓴 사람만 고칠 수 있음 (WC-415 조건 15)
+    PURCHASE_ORDER_SELF_APPROVAL(HttpStatus.CONFLICT),     // 내가 쓴 발주나 내가 올린 변경은 결재할 수 없음 (WC-415 A)
+    PURCHASE_ORDER_TERMS_MISSING(HttpStatus.CONFLICT),     // 발주서에 빠진 필수 조건. missing에 칸 목록
+    PURCHASE_ORDER_CHANGE_STALE(HttpStatus.CONFLICT),      // 변경을 올린 뒤 발주가 바뀌어 앞 값이 다름
+    RECEIPT_NOT_FOUND(HttpStatus.NOT_FOUND),               // 입고 작업, 입고 줄, 검수가 없음
+    RECEIPT_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 입고·검수 값이 틀림
+    RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
+    RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
+    RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
     PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
     PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
     PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
@@ -400,6 +433,44 @@ public enum ErrorCode {
     SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
     SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
     MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
+    SUPPLY_NOT_FOUND(HttpStatus.NOT_FOUND),                // 운영자재 품목, 현재고, 원장이 없음 (4차)
+    SUPPLY_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 운영자재 값이 틀림
+    SUPPLY_STATE_CONFLICT(HttpStatus.CONFLICT),            // 이미 사용 중, 같은 규격의 박스가 사용 중, 장부가 바뀜, 재고가 0보다 작아짐
+    PURCHASE_LEDGER_STATE_CONFLICT(HttpStatus.CONFLICT),   // 매입 원장을 지금 정정하거나 지급에 담을 수 없음. ledgers에 그 줄
+    PRODUCTION_RECORD_NOT_FOUND(HttpStatus.NOT_FOUND),     // 납기 확인, 검품, 견본, 발주가 없음 (4차 생산)
+    PRODUCTION_RECORD_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    PRODUCTION_RECORD_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_NOT_FOUND(HttpStatus.NOT_FOUND),       // 생산 계획, 시즌 계획, 목표 원가가 없음 (4차 생산)
+    PRODUCTION_PLAN_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 생산 계획 값이 틀림
+    PRODUCTION_PLAN_STATE_CONFLICT(HttpStatus.CONFLICT),   // 지금 상태에서 할 수 없음
+    PRODUCTION_PLAN_SELF_APPROVAL(HttpStatus.CONFLICT),    // 마지막으로 고친 사람은 승인할 수 없음 (WC-415 A)
+    VENDOR_RETURN_NOT_FOUND(HttpStatus.NOT_FOUND),         // 업체 반품이 없음 (4차 대금)
+    VENDOR_RETURN_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 업체 반품 값이 틀림
+    VENDOR_RETURN_STATE_CONFLICT(HttpStatus.CONFLICT),     // 지금 상태에서 할 수 없거나 남은 수량·금액을 넘음
+    VENDOR_RETURN_SELF_APPROVAL(HttpStatus.CONFLICT),      // 작성한 사람은 승인할 수 없음 (WC-411 A)
+    SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
+    SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
+    SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
+    SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
+    SUPPLIER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND),      // 협력사 지급 건이 없음 (4차 대금)
+    SUPPLIER_PAYMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),// 지급 값이 틀림
+    SUPPLIER_PAYMENT_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 지급 상태에서 할 수 없음
+    SUPPLIER_PAYMENT_SELF_APPROVAL(HttpStatus.CONFLICT),   // 지급을 요청한 사람은 승인, 송금, 완료 확인을 할 수 없음 (WC-436 A)
+    SUPPLIER_PAYMENT_AMOUNT_CHANGED(HttpStatus.CONFLICT),  // 화면에서 본 공급가액과 다름. supplyAmt에 지금 값
+    EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
+    EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
+    EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
+    EXCHANGE_RATE_NOT_READY(HttpStatus.CONFLICT),          // 그날 쓸 확인된 환율이 없음
+    CARGO_SHIPMENT_NOT_FOUND(HttpStatus.NOT_FOUND),        // 선적이 없음 (4차 해외 조달)
+    CARGO_SHIPMENT_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 선적·통관 입력이 틀림
+    CARGO_SHIPMENT_STATE_CONFLICT(HttpStatus.CONFLICT),    // 지금 할 수 없음 (통관을 끝냄, 같은 B/L, 확정 전 발주)
+    CARGO_SHIPMENT_QTY_EXCEEDED(HttpStatus.CONFLICT),      // 입고 예정보다 많이 실음
+    CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
+    LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
+    LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
+    LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;

@@ -28,5 +28,7 @@ public interface AccidentMapper {
     List<Map<String, Object>> history(@Param("table") String table, @Param("id") long accidentId);
     List<Map<String, Object>> activeAdmins();
     String adminName(long id);
+    /** 회수 박스에 상품이 든 회수 요청 */
+    java.util.List<Long> findPickupRequestIds(long waybillId);
     int countActiveAdmin(long adminUserId);
 }

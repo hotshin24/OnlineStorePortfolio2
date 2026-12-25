@@ -34,6 +34,10 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.DLV_DELAYED, Set.of("주문번호", "출고기한"));   // 알림 NT-70 A
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
         VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
+        VARIABLES.put(NotificationType.CLM_PICKUP_EXPIRY_NOTICE, Set.of("주문번호", "상품명", "회수기한"));
+        VARIABLES.put(NotificationType.CLM_REJECTED, Set.of("주문번호", "상품명", "거절수량", "거절사유"));
+        VARIABLES.put(NotificationType.CLM_WITHDRAWN, Set.of("주문번호", "상품명", "철회사유"));
+        VARIABLES.put(NotificationType.CLM_REASON_CHANGED, Set.of("주문번호", "신청사유", "확정사유", "판단근거", "환불금액", "차감내역"));
         VARIABLES.put(NotificationType.DLV_ACCIDENT_DEADLINE_ALERT, Set.of("기준일자", "사고건수", "사유요약"));   // 알림 NT-49 A
         VARIABLES.put(NotificationType.PAY_MONITOR_ALERT, Set.of("감시항목", "건수", "기준", "확인시각"));
         VARIABLES.put(NotificationType.ORD_RESALE_HOLD_ALERT, Set.of("기준일자", "보류건수", "새보류건수", "주문번호요약"));   // 구현 IM-853 C
