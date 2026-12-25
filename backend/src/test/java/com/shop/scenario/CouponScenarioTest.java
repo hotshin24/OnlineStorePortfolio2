@@ -261,8 +261,12 @@ class CouponScenarioTest extends PickupShop {
 
     void policy(String type, String code, String method, Long amt, BigDecimal rate, Long max, long min) {
         LocalDateTime start = LocalDateTime.now(clock).plusHours(1);
-        ActorContext.callAs(Actor.admin(1), () -> policies.create(1, new PolicyInput(type, "흐름 시험 " + code, "Flow coupon", null, method, amt, rate, max, min, start, day(40, 0, 0), true, true,
-                null, false, false, false, "DAYS_AFTER_ISSUE", null, 60, "CODE_ENTRY", code, 10, 1, "ALL", null, List.of(), null), null));
+        DiscountPolicyService.Detail made = ActorContext.callAs(Actor.admin(1), () -> policies.create(1, new PolicyInput(type, "흐름 시험 " + code, "Flow coupon", null, method, amt, rate, max, min, start, day(40, 0, 0), true, true,
+                null, false, false, false, "DAYS_AFTER_ISSUE", null, 60, "CODE_ENTRY", code, 10, 1, "ALL", null, List.of(), "흐름 시험"), null));
+        // 돈으로 미리 셀 수 없는 혜택(배송비)은 결재를 거친다. 만든 사람이 아닌 관리자 7이 승인한다
+        if ("PENDING".equals(made.policy().approvalStatusCd))
+            ActorContext.callAs(Actor.admin(7), () -> policies.approve(7, made.policy().discountPolicyNo, made.policy().rowVer, "흐름 시험 승인", null));
+        assertThat("DELIVERY_FEE_COUPON".equals(type)).as("결재가 필요한 정책").isEqualTo("PENDING".equals(made.policy().approvalStatusCd));
     }
 
     /** 즉시 할인을 등록하는 서비스가 아직 없어(쿠폰만 됨) 시험 자료의 즉시 할인 행을 본떠 넣는다. 이 상품에만 건다 */
