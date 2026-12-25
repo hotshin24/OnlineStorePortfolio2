@@ -63,6 +63,7 @@ public class PaymentService {
     private final NotificationService notifications;
     private final com.shop.product.service.ProductOrderService products;
     private final PaymentFailureGuard guard;
+    private final com.shop.member.sanction.SanctionGuard sanctions;
     private final List<PgClient> pgClients;
     private final PaymentPolicy props;
     private final TransactionTemplate tx;
@@ -72,7 +73,9 @@ public class PaymentService {
     public PaymentService(PaymentMapper mapper, OrderPaymentSupport orders, ShipmentRequestService shipmentRequests, RefundRequestService refunds,
                           List<PgClient> pgClients, PaymentPolicy props, PlatformTransactionManager tm, Clock clock, NotificationService notifications,
                           com.shop.product.service.ProductOrderService products,
-                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas) {
+                          com.shop.order.service.ResaleCheckService resale, PaymentFailureGuard guard, com.shop.delivery.service.DeliveryAreas areas,
+                          com.shop.member.sanction.SanctionGuard sanctions) {
+        this.sanctions = sanctions;
         this.areas = areas;
         this.guard = guard;
         this.resale = resale;
@@ -112,6 +115,7 @@ public class PaymentService {
                 if (existing.orderId == o.orderId && "ORDER".equals(existing.paymentPurposeCd)) return new StartResult(existing.paymentNo, false);
                 throw keyReused();
             }
+            sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.PAYMENT);   // 결제 제한 (2차 제재). 이미 시작한 결제의 승인은 막지 않는다
             if (!"PAYMENT_PENDING".equals(o.orderStatusCd))
                 throw new BusinessException(ErrorCode.ORDER_NOT_PAYABLE, "결제할 수 없는 주문입니다. (" + o.orderStatusCd + ")");
             // 기한은 주문 일시 + 고른 수단의 기한 (구현 IM-963 A). 거부하면 주문의 기한은 그대로라 기한이 더 긴 다른 수단은 고를 수 있다
@@ -184,7 +188,7 @@ public class PaymentService {
             if (step == Step.CALL_PG) {
                 Outcome out;
                 try {
-                    out = new Outcome(pg(p0.pgCd).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), null, null);
+                    out = new Outcome(own(pg(p0.pgCd).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), p0.paymentNo), null, null);
                 } catch (PgDeclinedException e) {
                     out = new Outcome(null, e, null);
                 } catch (PgUnknownResultException e) {
@@ -277,7 +281,11 @@ public class PaymentService {
         OrderPaymentState o = orders.lockById(p0.orderId);
         PaymentRow p = pick(mapper.lockOrderPayments(o.orderId), p0.paymentId);
         PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
-        if (!"AUTHENTICATED".equals(p.paymentStatusCd) || p.approvalRequestedAt == null) return;   // 다른 경로가 먼저 확정
+        if (!"AUTHENTICATED".equals(p.paymentStatusCd) || p.approvalRequestedAt == null) {
+            // 다른 경로가 먼저 정했다. 그래도 PG가 승인했으면 버리지 않는다: 이미 실패·만료면 늦은 승인으로 받아 전액 자동 취소하고, 결과 불명이면 승인으로 (STB-105)
+            if (out.approved() != null) applyPgResult(o, mapper.lockOrderPayments(o.orderId), p, pr, out.approved(), "SYNC_RESPONSE", now);
+            return;
+        }
         p.expectStatus = "AUTHENTICATED";
         p.expectApprovalRequested = true;
 
@@ -305,7 +313,8 @@ public class PaymentService {
      * <ul>
      *   <li>PG 승인(DONE): 승인 반영. 실패·만료 행이면 이상 승인(이전 사유·일시·확정 경로 유지, 3-8 A·PYC-47 B), 주문이 결제 대기가 아니거나
      *       다른 진행 중 결제가 있어도 이상 승인. 같은 트랜잭션에서 자동 전액 취소 환불 요청을 만든다 (IM-71 B, IM-92 A).</li>
-     *   <li>거래 없음(r = null)·PG 중단·만료(ABORTED, EXPIRED): 결과 불명이나 승인 요청 중인 인증 완료 행만 실패로 (3-7 A).</li>
+     *   <li>거래 없음(r = null)·PG 중단·만료(ABORTED, EXPIRED): 결과 불명이나 승인 요청 중인 인증 완료 행만 실패로 (3-7 A).
+     *       승인을 요청한 지 정책값(2분)이 지나지 않았으면 거래 없음은 쓰지 않는다.</li>
      *   <li>그 밖의 PG 상태: 바꾸지 않고 PG 상태 값만 남긴다.</li>
      * </ul>
      *
@@ -333,6 +342,10 @@ public class PaymentService {
         if (!open || (r != null && !Set.of("ABORTED", "EXPIRED").contains(r.status()))) {
             p.expectStatus = null;
             if (r != null) mapper.updateProcessing(pr);
+            return false;
+        }
+        if (r == null && requested && p.approvalRequestedAt.isAfter(now.minus(props.approvalPendingTimeout()))) {
+            p.expectStatus = null;   // 승인 요청이 아직 PG로 가는 중일 수 있다: 방금 보낸 요청의 "거래 없음"은 증거가 아니다 (STB-105)
             return false;
         }
         failRow(p, r == null ? "PG_ERROR" : "PG_DECLINED", route, now);
@@ -521,6 +534,24 @@ public class PaymentService {
             log.warn("승인 전 카드 식별 값 조회 실패, 카드별 제한 없이 진행: payment={}", p0.paymentNo, e);
             return null;
         }
+    }
+
+    /**
+     * 결제 조회. 결과를 이 결제에 반영하기 전에, PG가 그 거래에 적어 둔 주문 번호가 우리 결제번호와 같은지 본다 (대기-27 A).
+     * 다른 결제의 거래를 이 결제의 승인으로 쓰지 못하게 관리자 조회, 결과 불명 배치, 웹훅이 모두 이것으로 조회한다.
+     */
+    PgPayment inquirePg(String pgCd, String paymentKey, String paymentNo) {
+        return own(pg(pgCd).inquire(pgCd, paymentKey, paymentNo), paymentNo);
+    }
+
+    /** 이 결제의 거래인지 확인한다. 빈 응답은 "거래 없음"이 아니라 답이 없는 것이다 */
+    private static PgPayment own(PgPayment r, String paymentNo) {
+        if (r == null) throw new PgUnknownResultException("빈 응답");
+        if (!paymentNo.equals(r.orderId())) {
+            log.warn("PG 조회 결과가 다른 주문의 거래: payment={}, status={}", paymentNo, r.status());
+            throw new com.shop.payment.pg.PgOrderMismatchException("다른 주문의 거래");
+        }
+        return r;
     }
 
     PgClient pg(String pgCd) {

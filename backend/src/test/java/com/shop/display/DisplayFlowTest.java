@@ -87,6 +87,7 @@ class DisplayFlowTest {
     void clean() {
         for (String t : List.of("PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = ?", t);
         for (String t : List.of("PRM_DISPLAY_PUBLISH_HIST", "PRM_DISPLAY_EXCEPTION", "PRM_EXHIBITION_SECTION", "PRM_EXHIBITION", "PRM_NOTICE")) jdbc.update("DELETE FROM " + t);
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE REQUEST_IP = '192.0.2.18' OR TARGET_TABLE_NM IN ('PRM_EXHIBITION', 'PRM_NOTICE')");
         jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'EXHIBITION_NO'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_DISPLAY%')");
     }
@@ -317,9 +318,56 @@ class DisplayFlowTest {
         jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = NULL WHERE EXHIBITION_ID = ?", id);
         approve(id, null, null);
         jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = 99 WHERE EXHIBITION_ID = ?", id);
+        assertThat(jobs.overstated()).as("고치는 중인 행은 보지 않는다").isEmpty();
+        jdbc.update("UPDATE PRM_DISPLAY_PUBLISH_HIST SET CONTENT_JSON = JSON_SET(CONTENT_JSON, '$.maxDiscountRt', 99) WHERE EXHIBITION_ID = ?", id);
+        jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = NULL WHERE EXHIBITION_ID = ?", id);
         jobs.dailyCheck();
         assertThat(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'PRM_DISPLAY_DAILY_CHECK'", String.class))
                 .contains("DISCOUNT_OVERSTATED").contains(no(id));
+    }
+
+    @Test
+    @DisplayName("쓴 사람은 다른 사람이 고치고 검수를 요청해 주어도 승인하지 못한다. 검수를 요청했던 사람도 못 한다. 다음 승인 뒤에는 새로 센다")
+    void partakersCannotApprove() {
+        long other = 9L, id = create("1번이 씀", NOW.minusHours(1), null);
+        run(other, () -> exhibitions.requestReview(id, ver(id), other));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(WRITER, () -> exhibitions.approve(id, ver(id), null, null, WRITER)));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(other, () -> exhibitions.approve(id, ver(id), null, null, other)));
+        approve(id, null, null);
+        clock.set(NOW.plusMinutes(1));
+        run(APPROVER, () -> exhibitions.update(id, input(ver(id), "7번이 고침", NOW.minusHours(1), null, tab(null, "코트", item(1))), APPROVER));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));
+        run(WRITER, () -> exhibitions.reject(id, ver(id), "한 줄 더"));
+        run(other, () -> exhibitions.update(id, input(ver(id), "9번이 이어서 고침", NOW.minusHours(1), null, tab(null, "코트", item(1))), other));
+        run(other, () -> exhibitions.requestReview(id, ver(id), other));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));   // 7번은 앞에서 고쳤다
+        run(WRITER, () -> exhibitions.approve(id, ver(id), "WORDING_CHANGE", null, WRITER));   // 1번이 쓴 것은 지난번 승인으로 끝났다
+        assertThat(name(id)).isEqualTo("9번이 이어서 고침");
+    }
+
+    @Test
+    @DisplayName("예약한 뒤 할인율 문구가 거짓이 되면 10분을 기다린 뒤 공개하지 않고 작성으로 돌려 까닭을 적고 담당자에게 알린다")
+    void refusesFalseDiscountAtOpening() {
+        long id = create("Up to", NOW.plusHours(1), null);
+        review(id);
+        approve(id, null, null);
+        jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = 99.5 WHERE EXHIBITION_ID = ?", id);
+        clock.set(NOW.plusHours(1).plusMinutes(9));
+        jobs.publish();
+        assertThat(state(id)).isEqualTo("SCHEDULED");
+        unseen(id);
+        clock.set(NOW.plusHours(1).plusMinutes(10));
+        jobs.publish();
+        assertThat(state(id)).isEqualTo("DRAFT");
+        unseen(id);
+        assertThat(jdbc.queryForObject("SELECT REJECTION_REASON_CN FROM PRM_EXHIBITION WHERE EXHIBITION_ID = ?", String.class, id)).contains("99.5%");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%OPENING_REFUSED%'", Integer.class)).isPositive();
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%OPENING_REFUSED%'");
+    }
+
+    private void incident(String no, String step) {
+        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (ADMIN_USER_ID, LOGGED_AT, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, REFERENCE_JSON, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (1, ?, 'PII_BREACH_RESPONSE', 'SYS_PII_BREACH', '192.0.2.18', JSON_OBJECT('incidentNo', ?, 'step', ?), 'SUCCESS', 'ADMIN', '1')", NOW.minusHours(1), no, step);
     }
 
     private long tabOf(String name) {
@@ -393,6 +441,16 @@ class DisplayFlowTest {
     @Test
     @DisplayName("공지: 승인 전에는 목록·상세·중요 알림에 없다. 유출 공지는 맨 위와 중요 알림에 보이고 30일 동안 숨기거나 철회할 수 없지만 고칠 수는 있다")
     void noticeFlow() {
+        fails(ErrorCode.DISPLAY_INPUT_INVALID, () -> notices.create(notice(null, "PII_BREACH", "없는 사고", NOW, NOW.plusDays(40), "PIB20261205-01"), WRITER));
+        incident("PIB20261205-01", "DETECTED");
+        incident("PIB20261205-02", "DETECTED");
+        incident("PIB20261205-02", "CLOSED");
+        long own = as(9L, () -> notices.create(notice(null, "PII_BREACH", "1번이 등록한 사고", NOW, NOW.plusDays(40), "PIB20261205-01"), 9L));
+        run(9L, () -> notices.requestReview(own, nver(own), 9L));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(WRITER, () -> notices.approve(own, nver(own), null, null, WRITER)));
+        long closed = as(WRITER, () -> notices.create(notice(null, "PII_BREACH", "끝난 사고", NOW, NOW.plusDays(40), "PIB20261205-02"), WRITER));
+        run(WRITER, () -> notices.requestReview(closed, nver(closed), WRITER));
+        fails(ErrorCode.DISPLAY_STATE_CONFLICT, () -> run(APPROVER, () -> notices.approve(closed, nver(closed), null, null, APPROVER)));
         long a = notice("GENERAL", "연말 배송 안내", NOW.minusMinutes(1), null, null), b = notice("PII_BREACH", "개인정보 유출 안내", NOW.minusMinutes(5), NOW.plusDays(40), "PIB20261205-01");
         assertThat(customer.notices(null, null).items()).isEmpty();
         assertThat(customer.important()).isEmpty();

@@ -15,6 +15,7 @@ import com.shop.product.media.MediaStorage;
 import com.shop.product.service.ProductQueryService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -73,6 +74,7 @@ public class ExhibitionService {
         e.writtenByAdminUserId = adminUserId;
         mapper.insertExhibition(e);
         sections(e, List.of(), now);
+        flow.logWrite(KIND, e.exhibitionId, adminUserId, DisplayFlowService.CREATED);
         return e.exhibitionId;
     }
 
@@ -232,9 +234,9 @@ public class ExhibitionService {
     @Transactional
     public void approve(long id, Integer rowVersion, String reason, String detail, long adminUserId) {
         Flow f = flow.lock(KIND, id, rowVersion);
-        DisplayFlowService.requireApprovable(f, adminUserId);
+        flow.requireApprovable(KIND, f, adminUserId);
         Exhibition e = load(id);
-        Discount d = discount(e);
+        Discount d = discount(channels(e), styleNos(e));
         if (e.benefitMaxDiscountRt != null && e.benefitMaxDiscountRt.compareTo(BigDecimal.valueOf(d.maxRt)) > 0)
             throw new BusinessException(ErrorCode.DISPLAY_DISCOUNT_OVERSTATED, "할인율 문구가 실제 최대 할인율 " + d.maxRt + "%보다 큽니다.", Map.of("actualMaxDiscountRt", d.maxRt));
         flow.approve(KIND, f, adminUserId, content(e, d), reason, detail, flow.now());
@@ -278,31 +280,58 @@ public class ExhibitionService {
         return e;
     }
 
+    private List<ProductCard> cards(Exhibition e, List<String> styleNos) {
+        List<String> ch = channels(e);
+        return products.cards(ch == null || ch.contains("PC") ? SalesChannel.PC : SalesChannel.valueOf(ch.getFirst()), styleNos);
+    }
+
     /** 보이는 탭의 상품 가운데 지금 보이고 품절이 아닌 것의 할인율 (PM-95 A). 고객 카드와 같은 값을 쓴다 */
-    private Discount discount(Exhibition e) {
-        List<String> nos = e.sections.stream().filter(s -> "Y".equals(s.useYn)).flatMap(s -> s.items.stream()).map(i -> i.styleNo).distinct().toList();
-        List<Integer> rates = cards(e, nos).stream().filter(c -> !c.soldOut).map(c -> c.discountRt == null ? 0 : c.discountRt).toList();
+    private Discount discount(List<String> channels, List<String> styleNos) {
+        List<Integer> rates = products.cards(channels == null || channels.contains("PC") ? SalesChannel.PC : SalesChannel.valueOf(channels.getFirst()), styleNos).stream()
+                .filter(c -> !c.soldOut).map(c -> c.discountRt == null ? 0 : c.discountRt).toList();
         int max = rates.stream().mapToInt(x -> x).max().orElse(0);
         return new Discount(max, rates.stream().mapToInt(x -> x).min().orElse(0), rates.size(), (int) rates.stream().filter(x -> x == max).count());
     }
 
-    private List<ProductCard> cards(Exhibition e, List<String> styleNos) {
-        List<String> ch = e.displayChannelJson == null ? null : Arrays.asList(DisplayFlowService.JSON.readValue(e.displayChannelJson, String[].class));
-        return products.cards(ch == null || ch.contains("PC") ? SalesChannel.PC : SalesChannel.valueOf(ch.getFirst()), styleNos);
+    private static List<String> channels(Exhibition e) {
+        return e.displayChannelJson == null ? null : Arrays.asList(DisplayFlowService.JSON.readValue(e.displayChannelJson, String[].class));
     }
 
-    /** 공개 중인 기획전의 할인율 문구가 지금도 맞는지 (매일 검증). 맞으면 null */
+    private static List<String> styleNos(Exhibition e) {
+        return e.sections.stream().filter(s -> "Y".equals(s.useYn)).flatMap(s -> s.items.stream()).map(i -> i.styleNo).distinct().toList();
+    }
+
+    /** 공개 중인 버전의 할인율 문구가 지금도 맞는지 (매일 검증). 고치는 중인 행은 보지 않는다. 맞으면 null */
     @Transactional(readOnly = true)
-    public String overstated(long id) {
-        Exhibition e = mapper.findExhibition(id);
-        if (e == null || e.benefitMaxDiscountRt == null) return null;
-        int actual = discount(load(id)).maxRt;
-        return e.benefitMaxDiscountRt.compareTo(BigDecimal.valueOf(actual)) > 0 ? e.exhibitionNo : null;
+    public String overstated(Version open) {
+        JsonNode c = DisplayFlowService.JSON.readTree(open.contentJson), rt = c.get("maxDiscountRt"), ch = c.get("channels");
+        if (rt == null || rt.isNull()) return null;
+        List<String> channels = ch == null || ch.isNull() ? null : ch.valueStream().map(JsonNode::asString).toList();
+        List<String> nos = c.get("sections").valueStream().flatMap(s -> s.get("items").valueStream()).map(i -> i.get("styleNo").asString()).distinct().toList();
+        return rt.decimalValue().compareTo(BigDecimal.valueOf(discount(channels, nos).maxRt)) > 0 ? c.get("exhibitionNo").asString() : null;
     }
 
-    Map<String, Object> content(long id) {
+    /** 가격 반영 배치가 1분마다 돌아 할인 시작이 조금 늦을 수 있다. 이만큼은 기다린다 (구현 상수) */
+    static final int OPEN_WAIT_MINUTES = 10;
+
+    /**
+     * 예약한 때가 된 기획전을 공개한다. 승인 뒤에 할인이 끝나 할인율 문구가 거짓이 됐으면 공개하지 않고 작성으로 돌린다 (PM-95 A).
+     * @return 공개하지 않은 까닭. 공개했거나 할 일이 없으면 null
+     */
+    String open(long id, LocalDateTime now) {
+        Flow f = mapper.lockFlow(KIND, id);
+        if (f == null || !"SCHEDULED".equals(f.status) || f.startAt.isAfter(now)) return null;
         Exhibition e = load(id);
-        return content(e, discount(e));
+        Discount d = discount(channels(e), styleNos(e));
+        boolean over = e.benefitMaxDiscountRt != null && e.benefitMaxDiscountRt.compareTo(BigDecimal.valueOf(d.maxRt)) > 0, ended = f.endAt != null && !f.endAt.isAfter(now);
+        if (!over || ended) {
+            flow.open(KIND, id, () -> content(e, d), now);
+            return null;
+        }
+        if (now.isBefore(f.startAt.plusMinutes(OPEN_WAIT_MINUTES))) return null;
+        String reason = "할인율 문구 " + e.benefitMaxDiscountRt.stripTrailingZeros().toPlainString() + "%가 실제 최대 할인율 " + d.maxRt + "%보다 커서 공개하지 않았습니다.";
+        flow.refuseOpening(KIND, f, reason, now);
+        return e.exhibitionNo + ": " + reason;
     }
 
     /** 고객에게 보일 내용의 사본. 칸을 바꾸면 CONTENT_SCHEMA_VER을 올린다 */
@@ -417,7 +446,7 @@ public class ExhibitionService {
             sections.add(x);
         }
         out.put("sections", sections);
-        Discount d = discount(e);
+        Discount d = discount(channels(e), styleNos(e));
         out.put("discount", map(d));
         out.put("changedItems", flow.changedItems(KIND, id, content(e, d)));
         return out;

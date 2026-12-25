@@ -56,6 +56,7 @@ tasks.processTestResources {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    maxHeapSize = "1536m"   // 기본 512MB로는 시험 묶음 30개를 한 번에 돌릴 때 모자랐다 (GitHub 51726296543, 2번)
     systemProperty("user.timezone", "Asia/Seoul")
     testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

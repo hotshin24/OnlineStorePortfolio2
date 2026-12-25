@@ -202,6 +202,34 @@ class PaymentMonitorTest {
         }
     }
 
+    @Test
+    @DisplayName("결과를 오래 모르는 결제 (대기-59 A): 하루 안은 알리지 않고, 하루가 지나면 결제 담당, 이틀이 지나면 최고 관리자에게도. 같은 날 다시 돌아도 한 번, 09시 전에는 없음")
+    void unknownTooLong() {
+        List<Long> pay = notifications.activeAdminsWithPermission("PAY_PAYMENT", "WRITE"), root = notifications.activeAdminsWithRole("SUPER_ADMIN");
+        assertThat(root).isNotEmpty();
+        String sql = "UPDATE PAY_PAYMENT SET PAYMENT_STATUS_CD = 'UNKNOWN', UNKNOWN_OCCURRED_AT = ? WHERE PAYMENT_ID = 5";
+        jdbc.update(sql, NOW.minusHours(23));
+        monitor.monitor();
+        assertThat(keys("UNKNOWN_OVER_1D")).isEmpty();
+
+        jdbc.update(sql, NOW.minusHours(25));
+        monitor.monitor();
+        clock.set(NOW.plusMinutes(5));
+        monitor.monitor();
+        assertThat(keys("UNKNOWN_OVER_1D")).hasSize(pay.size());
+        assertThat(keys("UNKNOWN_OVER_2D")).isEmpty();
+
+        jdbc.update(sql, NOW.minusHours(49));
+        clock.set(NOW.plusDays(1).withHour(8));
+        monitor.monitor();
+        assertThat(keys("UNKNOWN_OVER_2D")).isEmpty();
+        clock.set(NOW.plusDays(1).withHour(9));
+        monitor.monitor();
+        assertThat(keys("UNKNOWN_OVER_1D")).hasSize(pay.size() * 2);
+        assertThat(keys("UNKNOWN_OVER_2D")).hasSize(root.size());
+        assertThat(jdbc.queryForObject("SELECT PAYMENT_STATUS_CD FROM PAY_PAYMENT WHERE PAYMENT_ID = 5", String.class)).isEqualTo("UNKNOWN");
+    }
+
     @Autowired com.shop.payment.service.WebhookReviewService reviews;
 
     @Test

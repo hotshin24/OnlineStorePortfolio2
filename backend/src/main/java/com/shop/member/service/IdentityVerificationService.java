@@ -10,7 +10,6 @@ import com.shop.member.idv.IdentityResult;
 import com.shop.member.idv.IdentityVerificationClient;
 import com.shop.member.mapper.IdentityVerificationLogMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -52,7 +51,7 @@ public class IdentityVerificationService {
     }
 
     /** @param memberId 로그인 회원 목적(본인 정보 변경)이면 그 회원, 아니면 null */
-    @Transactional
+    /* start와 complete는 트랜잭션을 열지 않는다 (STB-113). 저장은 저마다 문장 하나이고(끝내기는 조건부 UPDATE라 한 번만), 업체를 기다리는 동안 DB 연결을 쥐지 않게 한다 */
     public String start(String methodCd, String purposeCd, Long memberId, String requestIp) {
         if (!PURPOSES.contains(purposeCd)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "없는 본인인증 목적입니다: " + purposeCd);
         if (UPDATE_IDENTITY_INFO.equals(purposeCd) != (memberId != null))
@@ -67,7 +66,6 @@ public class IdentityVerificationService {
     }
 
     /** 업체 결과를 받아 행을 고친다. 성공이면 쿠키에 넣을 값(목적 포함)을 돌려준다. */
-    @Transactional(noRollbackFor = BusinessException.class)
     public IdentityTicket complete(String transactionNo) {
         ExternalIdentityLogRow row = logs.findRequestedByTransactionNo(transactionNo);
         if (row == null) throw new BusinessException(ErrorCode.IDENTITY_VERIFICATION_INVALID, "진행 중인 본인인증이 없습니다.");

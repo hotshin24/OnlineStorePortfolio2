@@ -112,6 +112,7 @@ class InquiryFlowTest {
         jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD LIKE 'CLM_INQUIRY%'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'CLM_INQUIRY%')");
+        jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID > ?", BASE);
@@ -356,6 +357,46 @@ class InquiryFlowTest {
         assertThat(queries.counts(ROOT)).containsKeys("unassigned", "mine", "overdue", "open");
     }
 
+    @Test
+    @DisplayName("문의 제한: 상품 문의, 기타 문의, 상품 Q&A만 막는다. 산 주문의 배송·환불·반품, 회원 정보(이의)는 받고 이어 묻기도 같다. 주문을 고르지 않은 환불 문의와 남의 주문은 받지 않는다 (CL-223 A)")
+    void sanctioned() {
+        Item mine = buy(1), other = buy(2);
+        String product = inquiries.open(BASE + 1, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC), order = inquiries.open(BASE + 1, input("PAYMENT_REFUND", mine), List.of(), SalesChannel.PC);
+        jdbc.update("INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,"
+                + " REQUESTED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'INQUIRY', 'ADMIN', 'INQUIRYTEST', 'ACTIVE', ?, ?, ?, 1, 'ADMIN', '1')", BASE + 1, NOW, NOW, NOW.plusDays(7));
+        for (String type : List.of("OTHER_INQUIRY", "PRODUCT_INFO", "BENEFIT", "PAYMENT_REFUND"))
+            refused(ErrorCode.INQUIRY_RESTRICTED, () -> inquiries.open(BASE + 1, input(type, null), List.of(), SalesChannel.PC));
+        refused(ErrorCode.INQUIRY_RESTRICTED, () -> inquiries.open(BASE + 1, input("OTHER_INQUIRY", mine), List.of(), SalesChannel.PC));
+        refused(ErrorCode.INQUIRY_RESTRICTED, () -> questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("OTHER", "질문", false, null, null)));
+        refused(ErrorCode.INQUIRY_RESTRICTED, () -> inquiries.reply(BASE + 1, product, "이어서", List.of()));
+        assertThatThrownBy(() -> inquiries.open(BASE + 1, input("PAYMENT_REFUND", other), List.of(), SalesChannel.PC)).isInstanceOf(BusinessException.class);
+        for (String type : List.of("DELIVERY_STATUS", "ORDER_CHANGE", "RETURN")) inquiries.open(BASE + 1, input(type, mine), List.of(), SalesChannel.PC);
+        inquiries.open(BASE + 1, input("ACCOUNT", null), List.of(), SalesChannel.PC);
+        inquiries.reply(BASE + 1, order, "환불은 언제 되나요", List.of());
+        inquiries.open(BASE + 2, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC);
+        clock.set(NOW.plusDays(7));
+        inquiries.open(BASE + 1, input("OTHER_INQUIRY", null), List.of(), SalesChannel.PC);
+    }
+
+    @Test
+    @DisplayName("답변 자동 갱신: 새 답, 되묻기, 글 숨김, 종료 때 version이 바뀐다. 내부 메모와 그냥 여는 것으로는 바뀌지 않고, 확인만 해서는 읽은 것이 되지 않는다. 남의 문의는 404")
+    void version() {
+        String no = open(1);
+        var v0 = queries.version(BASE + 1, no);
+        admin.memo(id(no), "내부 메모", ROOT);
+        queries.mineOne(BASE + 1, no);
+        assertThat(queries.version(BASE + 1, no)).isEqualTo(v0);
+        admin.answer(id(no), ver(no), "내일 도착합니다", false, null, ROOT);
+        var v1 = queries.version(BASE + 1, no);
+        assertThat(v1.version()).isGreaterThan(v0.version());
+        assertThat(v1.status()).isEqualTo("ANSWERED");
+        assertThat(((Number) queries.summary(BASE + 1).get("unread")).intValue()).isEqualTo(1);
+        long message = (long) list(queries.mineOne(BASE + 1, no), "messages").getLast().get("messageId");
+        admin.hideMessage(id(no), ver(no), message, "다른 고객의 정보", ROOT);
+        assertThat(queries.version(BASE + 1, no).version()).isGreaterThan(v1.version());
+        refused(ErrorCode.INQUIRY_NOT_FOUND, () -> queries.version(BASE + 2, no));
+    }
+
     // ---------------------------------------------------------------- 배치
 
     @Test
@@ -416,7 +457,13 @@ class InquiryFlowTest {
         String path = jdbc.queryForObject("SELECT f.FILE_URL FROM CLM_INQUIRY_ATTACHMENT f JOIN CLM_INQUIRY_MESSAGE m ON m.INQUIRY_MESSAGE_ID = f.INQUIRY_MESSAGE_ID WHERE m.INQUIRY_ID = ?", String.class, id(no));
         long q = questions.ask(BASE + 1, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "제 키는 170이에요", false, null, null));
         long inquiry = id(no);
+        admin.memo(inquiry, "메모", ROOT);
+        jdbc.update("UPDATE CLM_INQUIRY SET AUTO_CLOSE_HOLD_REASON_CN = '김민수 님 분쟁' WHERE INQUIRY_ID = ?", inquiry);
+        jdbc.update("UPDATE CLM_INQUIRY_MESSAGE SET HIDDEN_AT = ?, HIDDEN_BY_ADMIN_USER_ID = 1, HIDDEN_REASON_CN = '김민수 님 전화번호' WHERE INQUIRY_ID = ? AND WRITER_TYPE_CD = 'CUSTOMER'", NOW.plusHours(1), inquiry);
+        jdbc.update("UPDATE CLM_PRODUCT_QNA SET HIDDEN_AT = ?, HIDDEN_BY_ADMIN_USER_ID = 1, HIDDEN_REASON_CD = 'OTHER', HIDDEN_REASON_CN = '김민수 님 요청' WHERE PRODUCT_QNA_ID = ?", NOW.plusHours(1), q);
         inTx(() -> withdrawals.onWithdrawn(BASE + 1, NOW.plusHours(5)));
+        for (String left : List.of("SELECT COUNT(*) FROM CLM_INQUIRY WHERE AUTO_CLOSE_HOLD_REASON_CN LIKE '%김민수%'", "SELECT COUNT(*) FROM CLM_INQUIRY_MESSAGE WHERE HIDDEN_REASON_CN LIKE '%김민수%'",
+                "SELECT COUNT(*) FROM CLM_PRODUCT_QNA WHERE HIDDEN_REASON_CN LIKE '%김민수%'")) assertThat(jdbc.queryForObject(left, Integer.class)).as(left).isZero();
         Map<String, Object> r = jdbc.queryForMap("SELECT * FROM CLM_INQUIRY WHERE INQUIRY_ID = ?", inquiry);
         assertThat(r).containsEntry("INQUIRY_STATUS_CD", "CLOSED").containsEntry("CLOSE_REASON_CD", "MEMBER_WITHDRAWN");
         assertThat(r.get("MEMBER_ID")).isNull();

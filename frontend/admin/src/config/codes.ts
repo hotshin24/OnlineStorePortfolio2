@@ -348,8 +348,6 @@ export const PAYMENT_FAILURE_REASON: CodeList = [
   ["OTHER", "기타"],
 ];
 
-/** 수동 확정 실패 사유: 결제사 거절·PG 오류·기타만 (만료는 우리 판정 전용, 구현 IM-497 A) */
-export const MANUAL_FAILURE_REASON: CodeList = PAYMENT_FAILURE_REASON.filter(([c]) => ["PG_DECLINED", "PG_ERROR", "OTHER"].includes(c));
 
 /** MANUAL_CHECK_REASON_CD (급한 순서, PYC-18 A) */
 export const MANUAL_CHECK_REASON: CodeList = [
@@ -988,13 +986,16 @@ export const CLAIM_STATUS: CodeList = [
   ["APPROVED", "진행 중 (도착 대기)"],
   ["COMPLETED", "완료"],
   ["WITHDRAWN", "철회"],
+  ["REJECTED", "오지 않아 닫음"],   // 반품에서 거절은 물건이 오지 않은 경우뿐이다 (STB-103)
 ];
 export const CLAIM_APPLICANT: CodeList = [
   ["MEMBER", "회원"],
   ["ADMIN_PROXY", "관리자 대리"],
 ];
 /** 반품 목록의 상품 상태·반송비 (관리자 35 IM-958 A, 클레임 귀책 CLAIM_FAULT_PARTY) */
-export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"]];
+export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"], ["NOT_ARRIVED", "오지 않아 닫음"]];
+/** 반품이 오지 않은 까닭 (STB-103). 고객이 보내지 않은 것이 확인된 때만 신청이 닫힌다 */
+export const NOT_ARRIVED_CAUSE: CodeList = [["CUSTOMER", "고객이 보내지 않음"], ["CARRIER", "택배사 (분실, 지연)"], ["SELLER", "회사 (접수나 창고 확인 누락)"], ["UNKNOWN", "아직 모름"]];
 export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"], ["UNDECIDED", "확정 전"]];
 
 // ---------------------------------------------------------------- 회수 (22번, 배송 확정 설계 DC-237~DC-268, 값은 V51 공통코드와 같음)

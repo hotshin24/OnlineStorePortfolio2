@@ -9,12 +9,6 @@
 
     <select id="findMemberStatus" resultType="string">SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId}</select>
 
-    <select id="countActiveSanction" resultType="int">
-        SELECT COUNT(*) FROM MBR_SANCTION
-         WHERE MEMBER_ID = #{memberId} AND RESTRICTION_TYPE_CD IN ('INQUIRY', 'ACCOUNT_SUSPENSION') AND SANCTION_STATUS_CD = 'ACTIVE'
-           AND SANCTION_START_AT &lt;= #{now} AND (SANCTION_END_AT IS NULL OR SANCTION_END_AT > #{now})
-    </select>
-
     <select id="lockMember" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
     <select id="findRecent" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
         SELECT <include refid="columns"/> FROM CLM_INQUIRY q
@@ -215,13 +209,16 @@
     <!-- 탈퇴 분리 보관. 행 버전과 수정 시각에 탈퇴 시각을 남기지 않는다 -->
     <update id="archive">
         UPDATE CLM_INQUIRY
-           SET MEMBER_ID = NULL, INQUIRY_TITLE_NM = NULL, DELIVERY_REPORT_JSON = NULL, INQUIRY_STATUS_CD = #{inquiryStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CLOSE_REASON_CD = #{closeReasonCd},
+           SET MEMBER_ID = NULL, INQUIRY_TITLE_NM = NULL, DELIVERY_REPORT_JSON = NULL, AUTO_CLOSE_HOLD_REASON_CN = NULL, INQUIRY_STATUS_CD = #{inquiryStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, CLOSE_REASON_CD = #{closeReasonCd},
                DUE_AT = NULL, CLOSED_AT = #{closedAt}, PII_ARCHIVED_AT = #{piiArchivedAt}, PII_RETENTION_REASON_CD = #{piiRetentionReasonCd}, PII_RETENTION_BASE_DT = #{piiRetentionBaseDt},
                PII_RETENTION_END_DT = #{piiRetentionEndDt}, ROW_VER = ROW_VER + 1
          WHERE INQUIRY_ID = #{inquiryId}
     </update>
     <update id="purgeMessages">
-        UPDATE CLM_INQUIRY_MESSAGE SET MESSAGE_BODY_CN = NULL, BODY_PURGED_AT = #{now} WHERE INQUIRY_ID = #{inquiryId} AND MESSAGE_BODY_CN IS NOT NULL
+        <!-- 숨긴 까닭은 숨긴 글이면 비울 수 없어(CK) 정한 말로 바꾼다 -->
+        UPDATE CLM_INQUIRY_MESSAGE SET HIDDEN_REASON_CN = IF(HIDDEN_REASON_CN IS NULL, NULL, '탈퇴로 분리 보관함'),
+               BODY_PURGED_AT = IF(MESSAGE_BODY_CN IS NULL, BODY_PURGED_AT, #{now}), MESSAGE_BODY_CN = NULL
+         WHERE INQUIRY_ID = #{inquiryId} AND (MESSAGE_BODY_CN IS NOT NULL OR HIDDEN_REASON_CN IS NOT NULL)
     </update>
     <update id="maskActor">
         UPDATE ${table} t

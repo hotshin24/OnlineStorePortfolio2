@@ -28,6 +28,11 @@ public interface DisplayMapper {
     int insertVersion(Version v);
     int closeVersion(@Param("id") long id, @Param("at") LocalDateTime at, @Param("reason") String reason, @Param("retainUntil") LocalDateTime retainUntil);
     /** 지금 보이는 버전. withContent가 아니면 본문을 빼고 읽는다 */
+    /** 마지막 승인 뒤에 등록·수정하거나 검수를 요청한 적이 있는가 */
+    boolean tookPart(@Param("table") String table, @Param("id") long id, @Param("adminUserId") long adminUserId, @Param("actor") String actor);
+    /** 진행 중인 기획전 게시 버전의 번호. 내용은 읽지 않는다 */
+    List<Long> findOpenExhibitionVersionIds();
+    List<Version> findVersionsById(@Param("ids") java.util.Collection<Long> ids);
     List<Version> findOpenAll(@Param("kind") Kind kind, @Param("now") LocalDateTime now);
     Version findOpenExhibition(@Param("exhibitionNo") String exhibitionNo, @Param("now") LocalDateTime now);
 

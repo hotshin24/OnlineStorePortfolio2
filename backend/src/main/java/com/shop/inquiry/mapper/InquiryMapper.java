@@ -14,7 +14,6 @@ public interface InquiryMapper {
 
     // ---- 접수
     String findMemberStatus(@Param("memberId") long memberId);
-    int countActiveSanction(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
     Long lockMember(@Param("memberId") long memberId);
     List<Inquiry> findRecent(@Param("memberId") long memberId, @Param("typeCd") String typeCd, @Param("since") LocalDateTime since);
     Long lockOrderShared(@Param("memberId") long memberId, @Param("orderNo") String orderNo);

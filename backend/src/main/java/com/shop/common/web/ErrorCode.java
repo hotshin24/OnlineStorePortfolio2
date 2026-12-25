@@ -70,6 +70,7 @@ public enum ErrorCode {
     ORDER_AMOUNT_CHANGED(HttpStatus.CONFLICT),             // 화면의 예상 결제 금액과 서버 계산이 다름, 속성 paymentAmt (IM-50 A)
     ORDER_AMOUNT_BELOW_MIN(HttpStatus.BAD_REQUEST),        // 결제 금액이 최소 결제 금액보다 작음, 속성 paymentAmt·minPaymentAmt (3-8 C, IM-854 B)
     DELIVERY_AREA_NOT_SUPPORTED(HttpStatus.CONFLICT),      // 제주·도서산간이라 배송하지 않음, 속성 remoteAreaCd (1차-9 B, IM-993)
+    DELIVERY_AREA_UNVERIFIED(HttpStatus.CONFLICT),         // 배송 가능 여부와 배송비를 확인하고 있는 지역 (대기-57 A)
     DELIVERY_AREA_CHECK_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE),  // 배송 제한 지역 목록을 읽을 수 없어 받지 않음 (IM-993)
     PRODUCT_NOT_ORDERABLE(HttpStatus.CONFLICT),            // 공개·판매 상태·기간·가격·고시 버전 조건을 못 맞춤 (OC-327 A, OC-303 A, OC-328 A)
     PREORDER_NOT_SUPPORTED(HttpStatus.CONFLICT),           // 예약 판매 상품은 아직 받지 않음 (IM-46 A)
@@ -262,6 +263,7 @@ public enum ErrorCode {
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
+    PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)
     PAYMENT_MANUAL_INPUT_INVALID(HttpStatus.BAD_REQUEST),  // 수동 확정 입력값 잘못 (확정 결과·사유·승인 금액·거래 번호·메모)
     PAYMENT_CANCEL_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 결제 취소
     REFUND_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND),        // 없는 환불 요청
@@ -320,6 +322,9 @@ public enum ErrorCode {
     COUPON_SOLD_OUT(HttpStatus.CONFLICT),                  // 총 발급 한도 소진 (PM-34 A) 또는 예산 소진
     COUPON_MEMBER_NOT_ELIGIBLE(HttpStatus.CONFLICT),       // 회원 조건에 맞지 않음. 어떤 조건인지 알리지 않음 (PM-19 A)
     BUDGET_EVENT_CONFLICT(HttpStatus.CONFLICT),            // 같은 예산 사건인데 금액이나 원천이 다름 (PM-163)
+    CAMPAIGN_NOT_FOUND(HttpStatus.NOT_FOUND),
+    CAMPAIGN_INVALID(HttpStatus.BAD_REQUEST),              // 캠페인 입력이 틀림
+    CAMPAIGN_STATE(HttpStatus.CONFLICT),                   // 지금 캠페인 상태에서 할 수 없는 처리
     COUPON_PACK_NOT_FOUND(HttpStatus.NOT_FOUND),
     COUPON_PACK_INVALID(HttpStatus.BAD_REQUEST),           // 쿠폰팩과 구성의 입력이 틀림
     COUPON_PACK_STATE(HttpStatus.CONFLICT),                // 지금 상태에서 할 수 없는 처리
@@ -380,11 +385,21 @@ public enum ErrorCode {
     REVIEW_REQUEST_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE), // 사진이 든 요청 전체가 한도를 넘음 (본문을 읽기 전)
     REVIEW_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 상태에서 할 수 없는 처리
     REVIEW_OBJECTION_PENDING(HttpStatus.CONFLICT),         // 처리하지 않은 이의가 있어 다른 길로 끝낼 수 없음 (AD-56 조건 2)
+    REVIEW_REPLY_SAME_ADMIN(HttpStatus.CONFLICT),          // 답글을 쓰거나 고친 관리자는 그 답글의 신고를 처리하지 못함 (PM-431 A)
     REVIEW_OBJECTION_SAME_ADMIN(HttpStatus.CONFLICT),      // 숨겼거나 그 신고를 인정한 관리자는 이의를 판단하지 못함 (PM-433 A)
     REVIEW_OBJECTION_NOT_ALLOWED(HttpStatus.CONFLICT),     // 이의를 낼 수 없음. reason으로 구분
     REVIEW_HOLD_REMAINS(HttpStatus.CONFLICT),              // 숨길 까닭이 남아 다시 보일 수 없음. holds에 까닭
     REVIEW_ALREADY_REPORTED(HttpStatus.CONFLICT),          // 같은 내용을 이미 신고함 (PM-410 A)
     REVIEW_SELF_REACTION(HttpStatus.CONFLICT),             // 자기 상품평에 신고·도움돼요
+    PRODUCT_ALERT_NOT_SOLD_OUT(HttpStatus.CONFLICT),       // 재입고 알림: 지금 살 수 있거나 아직 팔지 않는 사이즈 (3차)
+    PRODUCT_ALERT_ALREADY_ON_SALE(HttpStatus.CONFLICT),    // 발매 알림: 이미 판매를 시작한 컬러 (3차)
+    PRODUCT_ALERT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),     // 재입고 신청이 회원당 한도에 닿음. limit 칸에 한도 (3차)
+    // 회원 제재 (2차 회원, C-314 A, C-315 A)
+    SANCTION_NOT_FOUND(HttpStatus.NOT_FOUND),              // 회원이나 제재가 없음
+    SANCTION_INPUT_INVALID(HttpStatus.BAD_REQUEST),        // 제재 입력값이 틀림
+    SANCTION_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없음
+    SANCTION_SELF_APPROVAL(HttpStatus.CONFLICT),           // 요청한 관리자는 승인할 수 없음
+    MEMBER_RESTRICTED(HttpStatus.FORBIDDEN),               // 이용이 제한된 회원의 요청
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
