@@ -64,6 +64,25 @@ class MeetingWordsTest {
     }
 
     @Test
+    @DisplayName("HX-38: 좁혀 물은 답을 전체의 답처럼 적지 않는다. 묻지 않은 것은 0건이 아니라 조회하지 않은 것이다")
+    void narrowed() {
+        assertThat(text(out("payment_exceptions", row("paymentCnt", 0, "paymentAmt", 0), row("kind", "결제"), 0, List.of()))).isEqualTo("사람이 확인해야 할 결제가 없습니다. 환불은 이번에 조회하지 않았습니다.");
+        assertThat(text(out("payment_exceptions", row("refundCnt", 2, "refundAmt", 5000), row("kind", "환불", "note", "종류마다 200건까지만 읽었다. 더 있을 수 있다."), 2, List.of(row("kind", "환불")))))
+                .contains("환불 2건(5,000원)", "결제는 이번에 조회하지 않았습니다", "더 있을 수 있습니다");
+        assertThat(text(out("payment_exceptions", row("paymentCnt", 0, "refundCnt", 0), row("kind", "전체"), 0, List.of()))).isEqualTo("사람이 확인해야 할 결제나 환불이 없습니다.");
+        assertThat(text(out("supply_deadlines", row("overdueCnt", 3, "dueTodayCnt", 1), row("reason", "주문 보류"), 0, List.of())))
+                .isEqualTo("공급 기한이 지났거나 다가온 주문 상품 가운데 출고가 막힌 까닭이 '주문 보류'인 것은 없습니다. 까닭과 상관없이 기한이 지난 것은 모두 3건, 오늘까지인 것은 1건입니다.");
+    }
+
+    @Test
+    @DisplayName("같은 수의 사유가 둘이면 하나를 가장 많다고 하지 않고, 오늘이 든 매출에는 언제까지의 값인지 적는다")
+    void tiesAndToday() {
+        assertThat(text(out("hold_reasons", row("total", 6), row(), 3, List.of(row("reason", "결제 확인", "count", 1), row("reason", "재판매 의심", "count", 3), row("reason", "고객 요청", "count", 3)))))
+                .contains("'재판매 의심', '고객 요청' 둘 다 3건씩입니다").doesNotContain("가장 많");
+        assertThat(text(out("sales_stat", row("netSales", 1000, "orderCnt", 1), row("from", "2026-12-26", "to", "2026-12-26", "channel", "전체"), 1, List.of(row("date", "2026-12-26"))))).endsWith("오늘은 아직 끝나지 않아 9시 0분까지의 값입니다.");
+    }
+
+    @Test
     @DisplayName("모델의 답에서는 표로 고른 줄과 화면의 코드만 읽는다: 설명, 확인할 점, 표 제목은 어디에도 남지 않는다. 다 보이지 않은 표에는 조회한 수와 보인 수를 적는다")
     void rowsOnly() {
         Outcome o = out("stock_search", row("orderableQty", 9), row(), 20, List.of(row("styleNo", "A", "orderableQty", 4), row("styleNo", "B", "orderableQty", 5)));

@@ -72,6 +72,9 @@ final class ShopTalk {
         return found.total() == 1 ? "Here is the one style that matches." : "We found " + String.format("%,d", found.total()) + " styles that match. Here are some of them.".replace(found.total() <= found.hits().size() && found.total() <= 4 ? " Here are some of them." : "\0", "");
     }
 
+    /** 낱말의 줄기. 보통 말은 뺀다 */
+    static Set<String> stems(String s) { return words(s).stream().filter(w -> !PLAIN.contains(w)).map(ShopTalk::stem).collect(java.util.stream.Collectors.toSet()); }
+
     private static List<String> words(String s) { return WORD.matcher(s.replaceAll("(?<=[a-z])(?=[A-Z])", " ")).results().map(m -> m.group().toLowerCase(Locale.ROOT).replace('’', '\'')).map(w -> w.replaceAll("(?:'s|'ve|'ll|'re|'d|'m|n't)$", "")).filter(w -> !w.isEmpty()).toList(); }
 
     private static String stem(String w) {

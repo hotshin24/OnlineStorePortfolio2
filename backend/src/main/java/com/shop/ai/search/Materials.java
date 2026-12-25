@@ -29,7 +29,7 @@ public final class Materials {
 
     static final Map<String, String> KOREAN = Map.ofEntries(Map.entry("울", "WOOL"), Map.entry("양모", "WOOL"), Map.entry("면", "COTTON"), Map.entry("코튼", "COTTON"), Map.entry("실크", "SILK"), Map.entry("캐시미어", "CASHMERE"),
             Map.entry("린넨", "LINEN"), Map.entry("리넨", "LINEN"), Map.entry("모헤어", "MOHAIR"), Map.entry("알파카", "ALPACA"), Map.entry("가죽", "LEATHER"), Map.entry("스웨이드", "SUEDE"), Map.entry("나일론", "NYLON"), Map.entry("폴리에스터", "POLYESTER"));
-    static final Pattern KOREAN_WORD = Pattern.compile("(?<![가-힣])(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=$|[^가-힣]|(?:이|가|은|는|을|를|로|으로|의|과|와|도|소재|100)(?![가-힣]*면))");
+    static final Pattern KOREAN_WORD = Pattern.compile("(?<![가-힣])(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=$|[^가-힣]|(?:이|가|은|는|을|를|로|으로|의|과|와|도|만|소재|100|예요|에요|여서|입니다|이다|라서|라고|라|처럼|인(?=[^가-힣]|데|지|가)|일(?=[^가-힣]|까)|임(?=[^가-힣])|같)(?![가-힣]*면))");
 
     private Materials() {}
 

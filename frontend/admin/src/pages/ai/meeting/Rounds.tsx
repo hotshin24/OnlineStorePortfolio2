@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { isDone, type AiTurn } from "../../../lib/aiRun";
-import { childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
+import { styleOf, childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
 import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
@@ -13,22 +13,22 @@ import styles from "./Stage.module.css";
 // 회차가 이어지는 회의 (HACDS-1 A). 사람이 물은 말이 회의의 중심이고, 앞 회차는 2차가 도는 동안에도 그대로 남는다.
 
 /** 사람의 질문. 상품은 화면이 함께 보낸 것을 숨기지 않고 보인다 */
-export function Asked({ no, question, styleNo }: { no: number; question: string; styleNo?: string | null }) {
+export function Asked({ no, question, styleNo, requestNo }: { no: number; question: string; styleNo?: string | null; requestNo?: string | null }) {
   const card = useStyleCard(styleNo ?? undefined, undefined);
   return (
     <div className={styles.asked}>
       <span className={styles.no}>{TEXT.round(no)}</span>
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7.5" r="4.2" /><path d="M3.5 21c0-4.7 3.8-7.6 8.5-7.6s8.5 2.9 8.5 7.6z" /></svg>
-      <div><small>{TEXT.human}{styleNo && <> · {TEXT.subject}: {card.name ? `${card.name} ${styleNo}` : styleNo}</>}</small><p>{question || "(질문을 불러오는 중)"}</p></div>
+      <div><small>{TEXT.human}{styleNo && <> · {TEXT.subject}: {card.name ? `${card.name} ${styleNo}` : styleNo}</>}{requestNo && <> · 고른 요청: {requestNo}</>}</small><p>{question || "(질문을 불러오는 중)"}</p></div>
     </div>
   );
 }
 
 /** 끝난 앞 회차: 질문, 조사한 에이전트, 결론과 조회한 때. 자세한 보고서는 접어 둔다 */
 export function Past({ turn, no, children }: { turn: AiTurn; no: number; children: ReactNode }) {
-  const run = turn.run, found = run?.answer ? readMeeting(run.answer) : null, { first } = pickMetrics(found, `${turn.question} ${turn.context?.targetNo ?? ""}`);
+  const run = turn.run, found = run?.answer ? readMeeting(run.answer) : null, { first } = pickMetrics(found, `${turn.question} ${styleOf(turn) ?? ""}`);
   const card = useStyleCard(first?.styleNo, first?.stock?.what), l = childrenOf(run) ?? [], read = readTime(found);
-  const gist = first ? `${card.name ? `${card.name} · ` : ""}${conclusion(first, card.unit)}` : turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none;
+  const gist = found?.ask ? `결재를 기다리는 요청이 ${found.ask.totalCnt}건이라 고르기를 물었습니다.` : first ? `${card.name ? `${card.name} · ` : ""}${found!.compareText ?? found!.conclusions.get(first.styleNo) ?? conclusion(first, card.unit)}` : turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none;
   return (
     <details className={styles.past}>
       <summary><span className={styles.no}>{TEXT.round(no)}</span><span className={styles.ask}>{turn.question || "(질문을 불러오는 중)"}</span><span className={styles.gist}>{read && `${TEXT.readAt(read.slice(11, 19))} · `}{gist}</span></summary>

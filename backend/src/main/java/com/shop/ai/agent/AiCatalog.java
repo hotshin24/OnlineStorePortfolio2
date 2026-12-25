@@ -81,7 +81,8 @@ public class AiCatalog {
 
     /** 회의실의 규칙이 직접 읽는 것 (STB-158): 상품 하나의 재고 모두, 가격 변경 요청 하나, 오늘의 검사 실행. 모델에는 주지 않는다 */
     public Map<String, AiTool> meetingReads() {
-        return java.util.stream.Stream.concat(java.util.stream.Stream.of(operations.wholeStock()), java.util.stream.Stream.concat(prices.all().stream().filter(t -> t.name().equals("price_request")), batches.all().stream().filter(t -> t.name().equals("batch_runs"))))
+        return java.util.stream.Stream.of(java.util.stream.Stream.of(operations.wholeStock()), prices.all().stream().filter(t -> t.name().equals("price_request") || t.name().equals("price_requests")), batches.all().stream().filter(t -> t.name().equals("batch_runs")),
+                        simulation.all().stream().filter(t -> t.name().equals("simulate_product"))).flatMap(s -> s)
                 .collect(java.util.stream.Collectors.toMap(AiTool::name, t -> t));
     }
 

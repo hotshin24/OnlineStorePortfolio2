@@ -43,7 +43,7 @@ export function Compare({ m, unit, start }: { m: Metrics; unit: string; /** 이 
       </div>
       <p className={styles.note}>{allowed ? TEXT.compareOnly : "대안의 금액은 상품 통계를 볼 수 있는 관리자에게만 보입니다."}</p>
       {!open ? null : rate === null ? <p>할인율이 정수가 아니어서 비교할 수 없습니다.</p> : error ? <p>{TEXT.notFound}</p> : !v ? <p>계산하는 중입니다.</p> : <Cards v={v} m={m} rate={rate} limit={limit} unit={unit} />}
-      {open && <p className={styles.note}>{TEXT.compareNote}</p>}
+      {open && <p className={styles.note}>{TEXT.compareNote}{v && ` 재고와 가격은 ${v.readAt.slice(11, 19)}에 다시 조회했습니다.`}</p>}
       <Decide m={m} />
     </section></li>
   );
@@ -55,7 +55,7 @@ function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: n
   // 서버의 계산은 지금 판매가에서 깎는다. 판매가가 정가와 같을 때만 "정가 대비"와 같은 값이다
   if (list === null) return <p>정가를 볼 수 없어 정가 대비로 비교할 수 없습니다.</p>;
   if (!prices.length || prices.some((p) => p.currentAmt !== list)) return <p>지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.</p>;
-  const pick = m.stock && optionOf(m.stock.what), all = v.scenarios.map((s) => { const l = s.sellOut ?? [], one = l.find((x) => optionOf(`${x.color} / ${x.size}`) === pick); return { rt: s.discountRt, amt: one ? one.amt : l.length && l.every((x) => x.amt !== null) ? l.reduce((a, x) => a + x.amt!, 0) : null, over: s.prices.some((p) => p.overLimit) }; });
+  const all = v.scenarios.map((s) => { const l = s.sellOut ?? []; return { rt: s.discountRt, amt: l.length && l.every((x) => x.amt !== null) ? l.reduce((a, x) => a + x.amt!, 0) : null, over: s.prices.some((p) => p.overLimit) }; });
   return <div className={styles.pair}>{all.every((x) => x.amt !== null) && <PlanMap l={all as Plan[]} limit={limit} rate={rate} />}<ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul></div>;
 }
 
@@ -68,7 +68,7 @@ function PlanMap({ l, limit, rate }: { l: Plan[]; limit: number | null; rate: nu
   const near = limit !== null && limit !== rate && x(Math.max(rate, limit)) - x(Math.min(rate, limit)) < 104, shift = (v: Plan) => (!near || v.rt === 0 ? 0 : v.rt === Math.min(rate, limit!) ? -1 : 1);
   return (
     <svg className={styles.map} viewBox={`0 0 ${W} 322`} role="img" aria-label={l.map((v) => `${v.rt}% 할인: 예상 판매 금액 ${num(v.amt)}원`).join(", ")}>
-      {limit !== null && limit < end && <><rect className={styles.zone} x={x(limit)} y="14" width={W - x(limit)} height="254" rx="6" /><text className={styles.zoneText} x={W - 10} y="34" textAnchor="end">한도 초과</text><text className={styles.zoneText} x={x(limit) - 8} y="34" textAnchor="end">한도 {limit}%</text><line className={styles.limitLine} x1={x(limit)} x2={x(limit)} y1="14" y2="268" /></>}
+      {limit !== null && limit < end && <><rect className={styles.zone} x={x(limit)} y="14" width={W - x(limit)} height="254" rx="6" /><text className={styles.zoneText} x={W - 10} y="34" textAnchor="end">한도 초과</text><text className={styles.zoneText} x={x(limit) - 8} y="34" textAnchor="end">한도 {limit}%</text><line className={styles.limitLine} x1={x(limit)} x2={x(limit)} y1="14" y2={Math.max(48, y(l.find((v) => v.rt === limit)?.amt ?? 0) - 56)} /></>}
       {none && <line className={styles.refLine} x1={x(0)} x2={W} y1={y(none.amt)} y2={y(none.amt)} />}
       <line className={styles.baseLine} x1="14" x2={W} y1="268" y2="268" />
       {l.map((v) => { const c = x(v.rt), t = c + shift(v) * 34, anchor = shift(v) < 0 ? "end" : shift(v) > 0 ? "start" : "middle", tx = shift(v) ? c + shift(v) * -26 : t;
@@ -86,18 +86,18 @@ function PlanMap({ l, limit, rate }: { l: Plan[]; limit: number | null; rate: nu
 }
 
 function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: number; limit: number | null; unit: string }) {
-  const price = s.prices[0].newAmt, over = s.prices.some((p) => p.overLimit), all = s.sellOut ?? [], seen = all.length > 0 && all.every((x) => x.qty !== null && x.amt !== null);
-  // 결론과 같은 옵션을 크게, 전체를 작게. 수량도 이 계산이 읽은 것을 쓴다
+  const price = s.prices[0].newAmt, over = s.prices.some((p) => p.overLimit), unsure = limit === null || s.prices.some((p) => p.overLimit === null), all = s.sellOut ?? [], seen = all.length > 0 && all.every((x) => x.qty !== null && x.amt !== null);
+  // 서버가 말하는 비교와 같은 모든 옵션의 합을 크게, 결론에 쓴 옵션을 작게. 수량도 이 계산이 읽은 것을 쓴다
   const option = m.stock && optionOf(m.stock.what), one = seen && option ? all.find((x) => optionOf(`${x.color} / ${x.size}`) === option) : undefined;
-  const total = seen ? { qty: all.reduce((a, x) => a + x.qty!, 0), amt: all.reduce((a, x) => a + x.amt!, 0) } : null, main = one ?? total;
+  const total = seen ? { qty: all.reduce((a, x) => a + x.qty!, 0), amt: all.reduce((a, x) => a + x.amt!, 0) } : null;
   return (
     <li className={over ? styles.over : ""}>
       <h3>{s.discountRt === 0 ? TEXT.noDiscount : `${s.discountRt === rate ? TEXT.asRequested : TEXT.inLimit} ${s.discountRt}%`}</h3>
       <dl>
         <dt>{TEXT.price}</dt><dd>{num(price)}원</dd>
-        <dt>{TEXT.limit}</dt><dd>{s.discountRt === 0 ? "해당 없음" : limit === null ? "확인하지 못함" : over ? <b>한도 {limit}%를 {s.discountRt - limit}%p 초과</b> : `한도 ${limit}% 이내`}</dd>
+        <dt>{TEXT.limit}</dt><dd>{s.discountRt === 0 ? "해당 없음" : over && limit !== null ? <b>한도 {limit}%를 {s.discountRt - limit}%p 초과</b> : unsure ? "확인하지 못함" : `한도 ${limit}% 이내`}</dd>
         <dt>{TEXT.sellOut}<small>{TEXT.sellOutNote}</small></dt>
-        <dd>{main ? <>{num(main.amt)}원<small>{one ? `${option} ${num(one.qty)}${unit}` : `모든 옵션 ${num(total!.qty)}${unit}`}</small></> : "재고를 볼 수 없음"}{one && total && all.length > 1 && <small>모든 옵션 {num(total.qty)}{unit}이면 {num(total.amt)}원</small>}</dd>
+        <dd>{total ? <>{num(total.amt)}원<small>모든 옵션 {num(total.qty)}{unit}</small></> : "재고를 볼 수 없음"}{one && total && all.length > 1 && <small> · {option} {num(one.qty!)}{unit}만 {num(one.amt!)}원</small>}</dd>
       </dl>
     </li>
   );

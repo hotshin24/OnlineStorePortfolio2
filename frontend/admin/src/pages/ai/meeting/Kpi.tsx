@@ -3,6 +3,7 @@ import { faceOf, TEXT } from "../../../config/meetingText";
 import { num } from "../../../lib/format";
 import { optionOf, type Meeting, type Metrics, type Ranking } from "../../../lib/meeting";
 import type { StyleFacts } from "./Compare";
+import { Icon } from "./Stage";
 import styles from "./Kpi.module.css";
 
 // 핵심 지표 (A안). 이번 회차에 돌아온 자료의 종류마다 카드 하나와 그 자료에 맞는 그래프 하나. 돌아오지 않은 종류는 카드도 없다.
@@ -15,7 +16,7 @@ type Before = { round: number; m?: Metrics };
 /** 앞 회차와 달라진 값이 앞에 온다 */
 function Card({ agentCd, name, value, unit, sub, before, children }: { agentCd: string; name: string; value: string; unit: string; sub: ReactNode; before?: { text: string; changed: boolean } | null; children?: ReactNode }) {
   return (
-    <li className={styles.card} style={{ "--ink": faceOf(agentCd, "").ink, "--c": faceOf(agentCd, "").color, order: before?.changed ? 0 : 1 } as CSSProperties}>
+    <li className={styles.card} data-agent={agentCd} style={{ "--ink": faceOf(agentCd, "").ink, "--c": faceOf(agentCd, "").color, order: before?.changed ? 0 : 1 } as CSSProperties}>
       <div className={styles.top}>
         <h3>{name}</h3>
         <p className={styles.num} data-fly={agentCd}>{value}<small>{unit}</small></p>
@@ -96,7 +97,7 @@ function RankBars({ styleNo, from }: { styleNo: string; from: Ranking[] }) {
 function CheckCells({ c }: { c: NonNullable<Meeting["systemCheck"]> }) {
   return (
     <>
-      <div className={styles.cells} role="img" aria-label={`검사 작업 ${c.jobCnt}개 가운데 ${c.doneCnt}개 끝남`}>{Array.from({ length: Math.min(60, c.jobCnt) }, (_, i) => <i key={i} data-on={i < c.doneCnt || undefined} />)}</div>
+      <div className={styles.cells} style={{ "--n": Math.min(60, c.jobCnt) } as CSSProperties} data-many={c.jobCnt > 14 || undefined} role="img" aria-label={`검사 작업 ${c.jobCnt}개 가운데 ${c.doneCnt}개 끝남`}>{Array.from({ length: Math.min(60, c.jobCnt) }, (_, i) => <i key={i} data-on={i < c.doneCnt || undefined} />)}</div>
       <p className={styles.line}>검사 작업 {c.jobCnt}개 가운데 <b>{c.doneCnt}개 끝남</b>{c.unverifiedCnt > 0 && <> · <b className={styles.badText}>확인하지 못한 검사 {c.unverifiedCnt}개</b></>}</p>
     </>
   );
@@ -117,33 +118,45 @@ function Pace({ sold, period, left, option, unit }: { sold: number; period: stri
   );
 }
 
-export function Kpis({ m, facts, check, rankings, unit, before, spots, move, children }: { m?: Metrics; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
-  const box = useRef<HTMLElement>(null), once = useRef(false);
-  useLayoutEffect(() => {   // 줄에 있던 수가 카드로 모인다. 끝나는 것을 이 화면이 보았을 때 한 번만
-    if (!move || once.current || calm()) return;
-    once.current = true;
-    box.current!.querySelectorAll<HTMLElement>("[data-fly]").forEach((n, i) => {
-      const to = n.getBoundingClientRect(), from = spots.current.get(n.dataset.fly!);
-      n.closest("li")!.animate([{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 70, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+/** 맡긴 부분의 자리. 값이 도착하면 이 자리에 카드가 들어선다 */
+const Slot = ({ agentCd, ended }: { agentCd: string; ended: boolean }) => {
+  const f = faceOf(agentCd, "");
+  return <li className={styles.slot} style={{ "--ink": f.ink, "--c": f.color, order: 1 } as CSSProperties}><Icon name={f.icon} /><p>{f.target}<small>{ended ? TEXT.slotEnded : TEXT.slot}</small></p></li>;
+};
+
+export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, move, children }: { m?: Metrics; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; /** 도는 동안 맡긴 에이전트. 끝나면 빈 목록 */ waiting: { cd: string; ended: boolean }[]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
+  const box = useRef<HTMLElement>(null), seen = useRef(new Set<string>());
+  useLayoutEffect(() => {   // 줄에 도착한 수가 카드로 날아온다. 도는 것을 이 화면이 보았을 때, 카드마다 한 번만
+    const fresh = [...(box.current?.querySelectorAll<HTMLElement>("[data-fly]") ?? [])].filter((n) => !seen.current.has(n.dataset.fly!));
+    fresh.forEach((n) => seen.current.add(n.dataset.fly!));
+    if (!move || calm()) return;
+    fresh.forEach((n, i) => {
+      const to = n.getBoundingClientRect(), from = spots.current.get(n.dataset.fly!), card = n.closest("li")!;
+      card.animate([{ opacity: 0, transform: "translateY(24px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: i * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+      card.querySelectorAll<HTMLElement>("[data-late]").forEach((x) => x.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 900, delay: i * 90 }));
       if (!from || !to.height) return;
       n.style.transformOrigin = "0 0";
-      n.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(.6)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 650, delay: i * 70, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+      n.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(.6)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 650, delay: i * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
     });
-    box.current!.querySelectorAll<HTMLElement>("[data-late]").forEach((n) => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: 1000 }));
-  }, [move, spots]);
+  });
   const was = (now: string | undefined, old: string | undefined, u: string) => (before && now !== undefined && old !== undefined ? (now !== old ? { text: `${before.round}차 ${old}${u} → 지금 ${now}${u}`, changed: true } : { text: `${before.round}차와 같음`, changed: false }) : null);
   const hot = m?.stock ? optionOf(m.stock.what) : "", same = before?.m?.stock && optionOf(before.m.stock.what) === hot ? before.m.stock.qty : undefined;
   const list = m?.options?.options ?? facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
   const asked = m && rankings.find((x) => x.rows.some((r) => r.styleNo === m.styleNo));
-  const pace = !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
-  const cols = [m?.discount, m?.rank, m?.stock, check].filter(Boolean).length + (pace ? 2 : 0);
-  if (!m && !check) return <>{children}</>;
+  const pace = !waiting.length && !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
+  const have: Record<string, unknown> = { PRICE_REVIEW: m?.discount, SALES_ANALYST: m?.rank, OPERATIONS_ASSISTANT: m?.stock, DAILY_CHECK_EXPLAINER: check }, slot = (cd: string) => { const w = waiting.find((x) => x.cd === cd); return w && !have[cd] && <Slot agentCd={cd} ended={w.ended} />; };
+  const cols = [m?.discount, m?.rank, m?.stock, check].filter(Boolean).length + waiting.filter((x) => !have[x.cd]).length + (pace ? 2 : 0);
+  if (!m && !check && !waiting.length) return <>{children}</>;
   return (
     <section ref={box} className={styles.kpis} aria-label="핵심 지표">
       <ul style={{ "--cols": Math.min(4, Math.max(2, cols)) } as CSSProperties}>
+        {slot("PRICE_REVIEW")}
         {m?.discount && <Card agentCd="PRICE_REVIEW" name={TEXT.discount} value={m.discount} unit="%" sub={TEXT.discountSub} before={was(m.discount, before?.m?.discount, "%")}><Gauge rate={Number(m.discount)} limit={m.limit ?? facts.limit} /></Card>}
+        {slot("SALES_ANALYST")}
         {m?.rank && <Card agentCd="SALES_ANALYST" name={TEXT.rank(m.rank.period)} value={m.rank.rank} unit="위" sub={TEXT.rankSub(m.rank.qty, unit, m.rank.dates)} before={was(m.rank.rank, before?.m?.rank?.rank, "위")}>{facts.daily && <Trend daily={facts.daily} dates={asked} readAt={facts.readAt} />}<RankBars styleNo={m.styleNo} from={rankings} /></Card>}
+        {slot("OPERATIONS_ASSISTANT")}
         {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}`, / 외 \d+개$/.test(m.stock.what))} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
+        {slot("DAILY_CHECK_EXPLAINER")}
         {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={String(check.violatedCnt)} unit="개" sub={check.finished ? "오늘의 매일 검증" : "아직 끝나지 않은 검증이 있음"}><CheckCells c={check} /></Card>}
         {pace && m?.stock && m.rank && total !== null && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
         {children}

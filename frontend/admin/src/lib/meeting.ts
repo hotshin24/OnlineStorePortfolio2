@@ -12,7 +12,9 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 /** 질문한 기간. matched: 조회한 기간과 같은가 (집계한 조회가 없으면 null) */
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
-export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null };
+export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null;
+  /** 대기 중인 요청이 여럿이라 되묻는 회차 (되물음-1 A). 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[] };
+export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -37,6 +39,13 @@ const rankingOf = (v: unknown): Ranking | null => {
   return rows.length === v.rows.length ? { from: v.from, to: v.to, rows: rows.map((r) => ({ rank: r.rank as number, styleNo: r.styleNo as string, name: text(r.name) ? r.name : (r.styleNo as string), salesAmt: r.salesAmt as number })) } : null;
 };
 
+/** 한 줄이라도 읽지 못하면 null: 빠진 요청이 있는데 고르게 하지 않는다 */
+function askOf(v: unknown): Meeting["ask"] {
+  if (!obj(v) || !nums(v.totalCnt) || !Array.isArray(v.requests) || !v.requests.length || !v.requests.every((r) => obj(r) && text(r.requestNo) && text(r.styleNo))) return null;
+  const n = (x: unknown) => (nums(x) ? x : null);
+  return { totalCnt: v.totalCnt, requests: (v.requests as Obj[]).map((r) => ({ requestNo: r.requestNo as string, styleNo: r.styleNo as string, styleNm: opt(r.styleNm), styleCnt: n(r.styleCnt), maxDiscountRt: n(r.maxDiscountRt), requestedAt: opt(r.requestedAt) })) };
+}
+
 /** 하나라도 읽지 못하면 null: 일부만 보이면 "갈린 상품이 이것뿐"으로 읽힌다 */
 export function readMeeting(answer: unknown): Meeting | null {
   const m = obj(answer) ? answer.meeting : null;
@@ -49,8 +58,13 @@ export function readMeeting(answer: unknown): Meeting | null {
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
     asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
+    ask: askOf(m.ask), compareText: opt(m.compareText), products: Array.isArray(m.products) ? m.products : [], conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
   };
 }
+
+/** 질문에 붙인 것이 상품인가 가격 요청인가 */
+export const styleOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "STYLE_DETAIL" ? (t.context.targetNo ?? null) : null);
+export const requestOf = (t?: { context?: { screenCd: string; targetNo?: string } }) => (t?.context?.screenCd === "PRICE_REQUEST" ? (t.context.targetNo ?? null) : null);
 
 export type Child = NonNullable<ReturnType<typeof readChildren>>[number];
 export const childrenOf = (r?: AiRun) => (r?.children === undefined ? [] : readChildren(r.children));
@@ -150,6 +164,28 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
   }
   return [...by.values()].sort((a, b) => b.pairs.length - a.pairs.length);
 }
+
+/**
+ * 아직 도는 회의에서, 끝난 에이전트가 가져온 값. 서버가 이름을 붙여 준 칸(children[].facts)만 읽고 글이나 표에서는 뽑지 않는다.
+ * 어느 상품의 값인지 분명할 때만 준다: 질문한 품번이 있거나, 지금까지 온 값의 상품이 하나이거나, 할인 요청이 있는 상품이 하나일 때.
+ */
+export function arrived(l: Child[], question: string | undefined): Metrics | undefined {
+  return ofFacts(l.filter(isEnded).flatMap((c) => (Array.isArray(c.facts) ? c.facts : [])), styleIn(question));
+}
+
+/** 이름 있는 칸에서 한 상품의 값. 도는 중의 facts와 끝난 뒤의 products가 같은 모양이다. 상품이 하나로 정해지지 않으면 주지 않는다 */
+function ofFacts(facts: unknown[], want: string | undefined): Metrics | undefined {
+  const rows = facts.filter((f): f is Obj => obj(f) && text(f.styleNo)).map((f) => ({ no: f.styleNo as string, side: sideOf(f), rank: Array.isArray(f.ranks) ? f.ranks.find((k): k is Obj => obj(k) && nums(k.rank) && nums(k.soldQty)) : undefined }));
+  const only = (x: string[]) => { const s = [...new Set(x)]; return s.length === 1 ? s[0] : undefined; };
+  const no = want ?? only(rows.filter((r) => r.side.discount).map((r) => r.no)) ?? only(rows.map((r) => r.no)), mine = rows.filter((r) => r.no === no);
+  if (!no || !mine.length) return undefined;
+  const d = mine.find((r) => r.side.discount)?.side.discount, k = mine.find((r) => r.rank)?.rank, stock = mine.find((r) => r.side.stock)?.side.stock;
+  const period = k && salesPeriod([{ agent: "", what: "상품 통계", period: `${String(k.from)} ~ ${String(k.to)}`, scope: null, readAt: opt(k.readAt), whole: true }]), low = stock && [...stock.options].sort((a, b) => a.qty - b.qty)[0];
+  return { styleNo: no, pairs: [], ...(d && { discount: String(d.maxDiscountRt), limit: d.limitRt, requestNo: d.requestNo }), ...(k && period && { rank: { rank: String(k.rank), qty: String(k.soldQty), ...period } }), ...(stock && low && { stock: { qty: String(low.qty), what: low.name }, options: stock }) };
+}
+
+/** 갈린 상품이 없는 회차: 물은 상품이나 하나뿐인 상품의 값 */
+export const productOf = (m: Meeting | null, question: string | undefined) => (m ? ofFacts(m.products, styleIn(question)) : undefined);
 
 const styleIn = (question: string | undefined) => /[A-Z]{2}\d{2}[A-Z]{4}\d{3}/.exec(question ?? "")?.[0];
 /** 그 답의 표에 질문한 품번의 줄이 있고 그 칸이 있으면 그 값 */

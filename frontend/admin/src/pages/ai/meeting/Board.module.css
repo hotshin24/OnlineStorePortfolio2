@@ -339,7 +339,7 @@
   visibility: hidden;
 }
 
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .board[data-idle] {
     align-content: center;
   }
@@ -428,7 +428,7 @@
   }
 }
 
-@media (min-width: 1200px) {
+@container room (min-width: 1140px) {
   .board {
     grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 24%);
     gap: 0 70px;
@@ -455,7 +455,7 @@
   }
 }
 
-@media (min-width: 1700px) {
+@container room (min-width: 1660px) {
   .board {
     grid-template-columns: 230px minmax(0, 1fr) minmax(400px, 25%);
     gap: 0 90px;
@@ -487,5 +487,54 @@
   .lane,
   .found {
     animation: none !important;
+  }
+}
+
+/* 넓은 화면: 흐름을 낮게 두어 아래의 그래프까지 한눈에 들어오게 */
+@container room (min-width: 1140px) {
+  .board:not([data-idle]) .lane {
+    padding-block: 5px;
+  }
+
+  .board:not([data-idle]) .lanes ul {
+    gap: 7px;
+  }
+
+  .board:not([data-idle]) .found {
+    min-height: 48px;
+  }
+
+  .board:not([data-idle]) .found .task {
+    padding-block: 2px;
+  }
+
+  .board:not([data-idle]) .found b {
+    font-size: var(--fs24);
+  }
+
+  .board:not([data-idle]) .person {
+    gap: var(--sp05);
+    padding: var(--sp10);
+  }
+
+  .board:not([data-idle]) .face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .board:not([data-idle]) .face svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .board .person .sent b {
+    font-size: var(--fs20);
+  }
+}
+
+@container room (min-width: 1140px) and (max-width: 1559px) {
+  .ticks span:nth-of-type(2),
+  .ticks span:nth-of-type(3) {
+    display: none;
   }
 }

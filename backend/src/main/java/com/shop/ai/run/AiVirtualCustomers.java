@@ -122,8 +122,9 @@ public class AiVirtualCustomers {
                 names.lock(List.of("AI_ACCEPT"));   // 다른 AI 접수와 같은 잠금: 예산을 함께 센다
                 LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
                 List<Run> mine = mapper.findChildren(parent.aiRunId);
-                if (parent.startedAt == null || now.isAfter(parent.startedAt.plus(OPEN)) || mine.size() >= def.childLimit()) throw AiRunService.limited("이 시험에는 고객을 더 시작할 수 없습니다.");
-                why[0] = "CUSTOMER_LIMIT";
+                if (parent.startedAt == null || now.isAfter(parent.startedAt.plus(OPEN))) throw AiRunService.limited("이 시험에는 고객을 더 시작할 수 없습니다.");
+                why[0] = "CUSTOMER_LIMIT";   // 열려 있는 시험이다: 여기부터는 사람 수에 걸린 것이다 (HX-7)
+                if (mine.size() >= def.childLimit()) throw AiRunService.limited("이 시험에는 고객을 더 시작할 수 없습니다.");
                 if (mapper.countActiveCustomers() >= AT_ONCE) throw AiRunService.limited("가상 고객 " + AT_ONCE + "명이 이미 돌고 있습니다.");
                 why[0] = "BUDGET";
                 runs.reserve("TEST", def.caps().cost(), now.toLocalDate().atStartOfDay());

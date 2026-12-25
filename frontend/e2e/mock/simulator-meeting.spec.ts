@@ -407,7 +407,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   for (const n of ["매출 분석 에이전트", "시스템 검증 에이전트"]) await expect(r2.getByRole("listitem", { name: n })).toContainText("이번 회차 미참여");
   await expect(r1).toContainText("60% 할인 요청을 확인해 주세요.");
   await expect(r1).toContainText("Black의 주문 가능 재고는 3개입니다.");
-  await expect(r1).toContainText("10:00:00에 조회. 이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.");
+  for (const x of ["10:00:00에 조회", "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다."]) await expect(r1).toContainText(x);
   await shot(page, "HACDS_2차_도는중");
   await expect(r2.getByText("AI 에이전트 2개가 다시 조사했습니다")).toBeVisible();
   await expect(r2).toContainText("Black의 주문 가능 재고는 2개입니다.");
@@ -423,7 +423,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(cards.nth(0)).toContainText("요청대로 60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
   await expect(cards.nth(1)).toContainText("한도까지 50%새 판매가675,000원할인 한도한도 50% 이내");
   await expect(cards.nth(2)).toContainText("할인하지 않음새 판매가1,350,000원");
-  await expect(cards.nth(0)).toContainText("1,620,000원Black 3개모든 옵션 45개이면 24,300,000원");
+  await expect(cards.nth(0)).toContainText("24,300,000원모든 옵션 45개 · Black 3개만 1,620,000원");
   await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
   await expect(page.getByText(/토론|반론/)).toHaveCount(0);
   await expect(box.getByText("요청의 지금 상태: 결재 대기")).toBeVisible();
@@ -550,4 +550,27 @@ test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 
   expect(log.starts).toHaveLength(1);
   await noOverflow(page);
   await shot(page, "홈_급한일");
+});
+
+// 되물음-1 A: 결재 대기 요청이 여럿이면 어느 것인지 묻는다. 고르기만 해서는 가지 않고, 사람이 보내야 고른 요청으로 조사한다
+test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요청을 처음 질문과 함께 보낸다", async ({ page }) => {
+  await adminSession(page, ["PRD_PRICE_CHANGE:READ"], ROOM);
+  const requests = [[SB, "Messenger Loafer Bag", 60], ["MW26FWCT104", "Padded Trench Coat", 30]].map(([styleNo, styleNm, maxDiscountRt], i) => ({ requestNo: `PCR-20261225-00${i + 1}`, styleNo, styleNm, maxDiscountRt }));
+  const log = await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { conflicts: [], notCompared: [], basis: [], order: [], ask: { question: "어느 요청을 볼까요?", totalCnt: 5, requests } } }, { children: [], missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  const box = page.getByRole("region", { name: "말이나 글로 묻기" }), list = page.getByRole("group", { name: "결재를 기다리는 할인 요청이 5건입니다. 어느 요청을 볼까요?" });
+  await box.getByRole("textbox").fill("결재 대기 중인 할인 요청을 검토해 주세요.");
+  await box.getByRole("button", { name: "회의 시작" }).click();
+  await expect(list.getByRole("radio")).toHaveCount(2);
+  await expect(list).toContainText("앞의 2건만 보입니다.");
+  await expect(page.getByRole("heading", { name: "종합 보고서" }), "아직 조사하지 않았다").toHaveCount(0);
+  await list.getByRole("radio", { name: /Padded Trench Coat/ }).check();
+  await expect(list.getByRole("status")).toContainText("2번 Padded Trench Coat");
+  expect(log.starts, "고르기만 해서는 보내지 않는다").toHaveLength(1);
+  await expect(box.getByRole("textbox")).toHaveValue("결재 대기 중인 할인 요청을 검토해 주세요.");
+  await noOverflow(page);
+  await shot(page, "HACDS_되물음");
+  await box.getByRole("button", { name: "보내기" }).click();
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "결재 대기 중인 할인 요청을 검토해 주세요.", context: { screenCd: "PRICE_REQUEST", targetNo: "PCR-20261225-002" } });
 });

@@ -1,0 +1,96 @@
+package com.shop.ai.run;
+
+import com.shop.ai.answer.AiAnswer.ProductFacts;
+import com.shop.ai.answer.AiAnswer.Subject;
+import com.shop.ai.answer.MeetingWords.Goods;
+import com.shop.ai.run.MeetingConflicts.Seen;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import static com.shop.ai.tool.AiTool.row;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 회차의 결론과 범위. 질문의 글이 아니라 이번에 돌아온 자료와 앞 회차의 값으로 달라진다 */
+class MeetingFactsTest {
+
+    private static final String A = "MW26FWCT901", NOW = "[지금 2026-12-26 09:00 토요일]\n";
+    private static final LocalDateTime AT = LocalDateTime.of(2026, 12, 26, 9, 0);
+
+    private static Seen price() {
+        return new Seen("가격 결재 도우미", "price_requests", List.of(row("requestNo", "PCR-20261220-001", "styleNo", A, "approvalStatus", "결재 대기", "styleCnt", 1, "maxDiscountRt", new BigDecimal("60.0"))), true);
+    }
+
+    private static Seen rank(int rank, long sold) {
+        return new Seen("매출 분석 도우미", "product_stat", List.of(row("rank", rank, "name", "코트", "styleNo", A, "soldQty", sold)), true, "2026-12-19 ~ 2026-12-25", AT, Map.of("from", "2026-12-19", "to", "2026-12-25"));
+    }
+
+    private static Seen stock(long least, long other) {
+        return new Seen("운영 도우미", "stock_search", List.of(row("styleNo", A, "color", "Brown", "size", "L", "orderableQty", least), row("styleNo", A, "color", "Black", "size", "M", "orderableQty", other)), true, null, AT, Map.of());
+    }
+
+    private static List<ProductFacts> facts(JsonNode previous, Seen... seen) { return MeetingFacts.of(List.of(A), List.of(seen), 5, no -> new Goods("Coat", "벌"), previous, "최근 7일", java.util.Set.of("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT")); }
+
+    private static JsonNode saved(List<ProductFacts> products) { return AiRunStore.JSON.valueToTree(Map.of("products", products)); }
+
+    @Test
+    @DisplayName("2차의 결론은 1차와 다른 글이고, 앞 회차와 같은 값은 같다고, 달라진 값은 달라졌다고 말한다")
+    void nextTurn() {
+        List<ProductFacts> first = facts(null, price(), rank(1, 1), stock(3, 40));
+        String one = first.getFirst().conclusion();
+        assertThat(one).contains("1벌 판매로 판매 금액 1위", "60% 할인 요청", "Brown / L", "3벌");
+
+        String same = facts(saved(first), rank(1, 1), stock(3, 40)).getFirst().conclusion();
+        assertThat(same).isNotEqualTo(one).contains("앞 회차와 같은 1위", "1벌 판매", "앞 회차와 같은 3벌").endsWith("할인 여부는 이 사실을 보고 결정해 주세요.");
+
+        String moved = facts(saved(first), rank(4, 9), stock(1, 40)).getFirst().conclusion();
+        assertThat(moved).contains("1위에서 4위로 바뀌었습니다", "3벌에서 1벌로 바뀌었습니다");
+        for (String s : List.of(one, same, moved)) assertThat(s).doesNotContain("승인", "반려", "좋습니다", "충분");
+    }
+
+    @Test
+    @DisplayName("이번에 읽지 않은 것은 말하지 않는다. 다 읽지 못한 재고도 말하지 않는다")
+    void onlyWhatWasRead() {
+        JsonNode first = saved(facts(null, price(), rank(1, 12), stock(3, 40)));
+        assertThat(facts(first, rank(1, 12)).getFirst().conclusion()).contains("1위").doesNotContain("재고", "벌입니다");
+        assertThat(facts(first, new Seen("운영 도우미", "stock_search", stock(3, 40).rows(), false, null, AT, Map.of()))).isEmpty();
+        assertThat(facts(null)).isEmpty();
+        assertThat(facts(AiRunStore.JSON.readTree("{\"products\":[{\"styleNo\":\"" + A + "\",\"stock\":\"옛 모양\"}]}"), stock(3, 40)).getFirst().conclusion()).contains("3벌");
+    }
+
+    @Test
+    @DisplayName("부르지 않은 도우미의 몫은 서버가 견주려고 읽었어도 결론에 말하지 않는다. 값은 칸에 남는다")
+    void onlyCalled() {
+        ProductFacts p = MeetingFacts.of(List.of(A), List.of(price(), rank(1, 1), stock(3, 40)), 5, no -> new Goods("Coat", "벌"), null, "최근 7일", java.util.Set.of("PRICE_REVIEW")).getFirst();
+        assertThat(p.conclusion()).contains("60% 할인 요청").doesNotContain("1위", "재고");
+        assertThat(p.stock()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("대안의 금액: 가정을 밝히고 차이만 적는다. 어느 쪽이 낫다고 하지 않는다")
+    void compare() {
+        assertThat(MeetingFacts.compare(new BigDecimal("60.0"), 4_000_000, new BigDecimal("40"), 6_000_000)).contains("60% 할인해", "4,000,000원", "한도인 40%", "6,000,000원", "차이는 2,000,000원", "가정한 금액").doesNotContain("낫", "좋", "추천", "손해");
+    }
+
+    @Test
+    @DisplayName("범위: 번호를 적으면 그것, 전체라고 골랐으면 전체, 아니면 앞 회차의 것, 그것도 없으면 모른다")
+    void subject() {
+        assertThat(AiMeeting.subject("UNKNOWN", NOW + "PCR-20261220-001 볼까?", null)).isEqualTo(new Subject("REQUEST", List.of("PCR-20261220-001"), List.of()));
+        assertThat(AiMeeting.subject("ALL", NOW + A + " 할인 괜찮을까?", null)).isEqualTo(new Subject("REQUEST", List.of(), List.of(A)));
+        assertThat(AiMeeting.subject("ALL", NOW + "모두 정리해 줘", null).scope()).isEqualTo("ALL");
+        assertThat(AiMeeting.subject("ONE", NOW + "이 할인 어때?", null).scope()).isEqualTo("UNCLEAR");
+        assertThat(AiMeeting.subject("UNKNOWN", NOW + "할인 요청 볼까?", null).scope()).isEqualTo("UNCLEAR");
+        JsonNode was = AiRunStore.JSON.valueToTree(Map.of("subject", new Subject("REQUEST", List.of("PCR-20261220-001"), List.of(A))));
+        assertThat(AiMeeting.subject("ONE", NOW + "지금 꼭 필요할까?", was).requestNos()).containsExactly("PCR-20261220-001");
+        // 되물은 목록에서 고른 요청은 화면의 대상 번호로 온다. 질문은 처음 것 그대로다
+        assertThat(AiMeeting.subject("UNKNOWN", "[지금 2026-12-26 09:00 KST, 화면 PRICE_REQUEST PCR-20261220-001]\n할인 요청 볼까?", null).requestNos()).containsExactly("PCR-20261220-001");
+        assertThat(AiMeeting.subject("ALL", "[지금 2026-12-26 09:00 KST, 화면 PRICE_REQUEST PCR-20261220-001]\n모두 정리해 줘", null).scope()).isEqualTo("ALL");
+        // 앞 회차에 나온 번호는 이번에 사람이 적은 것이 아니다
+        assertThat(AiMeeting.subject("UNKNOWN", "PCR-20261220-009\n" + NOW + "할인 요청 볼까?", null).scope()).isEqualTo("UNCLEAR");
+    }
+}
