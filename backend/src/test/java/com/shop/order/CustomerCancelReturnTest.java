@@ -1209,6 +1209,18 @@ class CustomerCancelReturnTest {
     }
 
     @Test
+    @DisplayName("재기: 무료배송 기준으로 배송비를 면제받은 주문의 변심 반품과 결품, 두 차례의 환불 합계")
+    void measureWaived() {
+        Mixed f = mixed(false);
+        long base = makeFreeThreshold(f.a().orderId());
+        deliverA(f); returnA(f, "SIMPLE_CHANGE_OF_MIND"); shortB(f, notice());
+        Mixed g = mixed(false);
+        makeFreeThreshold(g.a().orderId());
+        shortB(g, notice()); deliverA(g); returnA(g, "SIMPLE_CHANGE_OF_MIND");
+        assertThat(List.of(f.a().amount(), base, refunded(f), refunded(g))).as("[낸 돈, 기본 배송비, 반품 먼저, 결품 먼저]").containsExactly(0L, 0L, 0L, 0L);
+    }
+
+    @Test
     @DisplayName("관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지, 단순 변심과 고객 화면은 7일 그대로 (결정 대기 35번 A)")
     void sellerFaultWithinThreeMonths() {
         Paid p = deliveredTwo();   // 12-07 배송 완료
