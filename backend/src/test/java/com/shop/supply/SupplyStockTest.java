@@ -234,8 +234,9 @@ class SupplyStockTest {
         assertThat(as(21, () -> purchases.stop(unused, version(unused), "안 삼"))).containsEntry("statusCd", "CANCELED");
         assertThat(sourcingRules.check("PLAN_RECEIVED", 100, java.time.LocalDateTime.now())).as("생산 입고 검증은 운영자재를 보지 않는다").doesNotContain("INV_INBOUND_PLAN:" + id);
         jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY + 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY - 1 WHERE INBOUND_PLAN_ID = ?", id);
-        assertThat(rules.count("SUPPLY_PURCHASE_QTY")).isEqualTo(1);
+        assertThat(rules.sample("SUPPLY_PURCHASE_QTY", 100)).as("틀린 장부를 찾는다").contains("INV_INBOUND_PLAN:" + id);   // 시험 자료의 예정 4는 입고 줄이 없는 옛 행이라 늘 함께 나온다
         jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY - 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY + 1 WHERE INBOUND_PLAN_ID = ?", id);
+        assertThat(rules.sample("SUPPLY_PURCHASE_QTY", 100)).as("이 시험이 만든 예정은 모두 맞다").containsExactly("INV_INBOUND_PLAN:4");
         var last = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(9, day)));
         long shelf = ((Number) last.get("inboundPlanId")).longValue();
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
