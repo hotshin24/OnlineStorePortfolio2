@@ -1,4 +1,5 @@
 import { expect, test } from "../../lib/adminFixtures";
+import type { Admin } from "../../lib/admin";
 import { ADMIN, ADMIN_STATE } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
@@ -59,7 +60,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   };
 
   /** 판매 집계가 없으면 한 번 돌린다. 시험 하나만 골라 돌릴 때도 자료가 있게 */
-  const stats = async (admin: { call: (m: string, p: string, b: object) => Promise<unknown> }) => {
+  const stats = async (admin: Admin) => {
     for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
       if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
       await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
