@@ -253,6 +253,10 @@ public enum ErrorCode {
     MEMBER_GRADE_CHANGED(HttpStatus.CONFLICT),             // 화면에서 본 뒤 등급이 먼저 바뀜, 수동 등급이 아님 (IM-675 A)
     ADMIN_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST),        // 결제·환불·출고 엑셀이 10,000행을 넘음 (IM-650 A)
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
+    MEMBER_TAG_NOT_FOUND(HttpStatus.NOT_FOUND),            // 회원 태그 (C-401 A)
+    MEMBER_TAG_CODE_DUPLICATE(HttpStatus.CONFLICT),
+    MEMBER_TAG_ALREADY_ASSIGNED(HttpStatus.CONFLICT),
+    MEMBER_TAG_NOT_ASSIGNABLE(HttpStatus.CONFLICT),        // 조건으로만 붙는 태그, 멈춘 태그, 정상이 아닌 회원
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND),                // 없는 회원번호 (IM-319 A)
     ACCESS_LOG_FAILED(HttpStatus.INTERNAL_SERVER_ERROR),  // 개인정보 접속 기록을 남기지 못해 조회를 실패로 돌림 (IM-320 A)
     // 배치 운영 (IM-429 A~IM-436 A, 배치 BT-57 A)

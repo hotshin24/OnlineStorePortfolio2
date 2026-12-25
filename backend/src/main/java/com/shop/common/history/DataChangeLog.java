@@ -31,6 +31,7 @@ public class DataChangeLog {
 
     /** DATA_CHANGE_TARGET 중 지금 쓰는 (테이블, 컬럼) → 기록 방식 (sys/data.py DCT_0001~, C-257 B) */
     static final Map<String, String> TARGETS = Map.ofEntries(
+            Map.entry("MBR_TAG.ASSIGNMENT_RULE_JSON", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
             Map.entry("MBR_MEMBER_SETTING.PREFERENCE_RESET_AT", "VALUE"),   // 취향 점수 초기화 (C-407 A, V195)
             // 배송 사고 12칸 (2차, SY-65 A·차수-16 A)
