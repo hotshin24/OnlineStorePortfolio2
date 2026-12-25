@@ -197,4 +197,30 @@ class AiInjectionDbTest {
             try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
         }
     }
+
+    @Test
+    @DisplayName("회원이 말한 몸 둘레는 모델에 한 번도 가지 않는다: 질문에도 도구 결과에도 임시 이름뿐이고, 화면의 표에는 서버가 계산한 여유가 나온다 (AI-114 조건)")
+    void bodyNumberIsNotSent() {
+        AiSubject member = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = 1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        String at = " WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = '" + COAT + "')", before = jdbc.queryForObject("SELECT SIZE_MEASUREMENT_JSON FROM PRD_STYLE_CONTENT" + at, String.class);
+        jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = '{\"M\":{\"CHEST_WIDTH\":58},\"L\":{\"CHEST_WIDTH\":61}}'" + at);   // 시험 자료는 부위가 한글 이름이라 실제 부위 코드로
+        try {
+        int from = model.requests().size();
+        model.then("SIZE_HELPER", q -> {
+            var name = java.util.regex.Pattern.compile("REF-[A-Z0-9]{4}").matcher(q.messages().toString());
+            assertThat(name.find()).isTrue();
+            return new AiModelClient.Reply("", List.of(new ToolCall("c1", "closest_size", Map.of("styleNo", COAT, "part", "CHEST_WIDTH", "measuredOn", "BODY", "cm", name.group()))),
+                    AiModelClient.Stop.TOOL_USE, FakeAiModelClient.USAGE, "f", "f");
+        });
+        model.thenText("SIZE_HELPER", "{\"text\":\"Here is the room in each size.\",\"tables\":[{\"ref\":\"r2\",\"title\":\"Room\",\"columns\":[\"size\",\"roomCm\",\"comparedToBody\"],\"rows\":[0]}]}");
+        Map<String, Object> run = ask(member, "SIZE_HELPER", "body-cm", "My chest is 97cm around");
+        assertThat(run).containsEntry("status", "SUCCEEDED");
+        // 코트 M의 가슴단면 58 → 둘레 116 → 여유 19.0
+        assertThat(run.toString()).contains("19.0");
+        assertThat(model.requests().stream().skip(from).map(q -> q.messages().toString()).toList()).hasSize(2).allSatisfy(m -> assertThat(m).doesNotContain("97").doesNotContain("19.0"));
+        assertThat(jdbc.queryForList("SELECT CONCAT_WS(' ', PARAMETER_JSON, EVIDENCE_JSON) FROM SYS_AI_TOOL_CALL", String.class).toString()).doesNotContain("97").doesNotContain("19.0");
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = ?" + at, before);
+        }
+    }
 }

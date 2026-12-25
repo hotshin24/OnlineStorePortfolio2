@@ -48,7 +48,10 @@ final class AiNumberAlias {
     }
 
     /** 치수를 받는 도구가 있는 도우미의 질문. 모델은 이름을 도구에 넘기고 계산은 서버가 진짜 값으로 한다 */
-    String hideMeasures(String text) { return MEASURE.matcher(text).replaceAll(m -> Matcher.quoteReplacement(measure(m.group()))); }
+    String hideMeasures(String text) {
+        // "96cm"처럼 단위가 붙어 있으면 한 칸 띄운다: 이름에 글자가 이어지면 되돌릴 때 다른 이름으로 본다
+        return MEASURE.matcher(text).replaceAll(m -> Matcher.quoteReplacement(measure(m.group()) + (m.end() < text.length() && Character.isLetter(text.charAt(m.end())) && text.charAt(m.end()) < 128 ? " " : "")));
+    }
 
     /** 되돌리면 그대로 이 값이 되는 이름 */
     String measure(String value) { return alias(value, value); }
