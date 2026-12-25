@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 출고 추적 (배송 2차, DC-263 A) -->
+<mapper namespace="com.shop.delivery.mapper.ShipmentTrackingMapper">
+
+    <select id="findEvents" resultType="com.shop.delivery.domain.ShipmentTrackingEventRow">
+        SELECT TRACKING_EVENT_ID, SHIPMENT_WAYBILL_ID, EVENT_DEDUP_KEY_VAL, EVENT_SOURCE_CD, COURIER_EVENT_CD, COURIER_EVENT_NM, WAYBILL_STATUS_CD, EVENT_OCCURRED_AT,
+               RECEIVED_AT, LOCATION_NM, COURIER_LOCATION_CD, STATUS_DECISION_CD, STATUS_DECIDED_AT, PREVIOUS_WAYBILL_STATUS_CD, INVALIDATED_AT,
+               COURIER_FAILURE_REASON_CD, DELIVERY_FAILURE_REASON_CD, DELIVERY_ATTEMPT_NO, REDELIVERY_SCHEDULED_DT, RECEIPT_METHOD_CD, DELIVERY_PROOF_REF_VAL,
+               COURIER_INGEST_CHANNEL_CD, COURIER_EVENT_ID_VAL, COURIER_EVENT_SEQUENCE_NO
+          FROM DLV_SHIPMENT_TRACKING_EVENT
+         WHERE SHIPMENT_WAYBILL_ID = #{waybillId}
+         ORDER BY EVENT_OCCURRED_AT, TRACKING_EVENT_ID
+    </select>
+
+    <insert id="insertEvent" useGeneratedKeys="true" keyProperty="trackingEventId">
+        INSERT INTO DLV_SHIPMENT_TRACKING_EVENT (SHIPMENT_WAYBILL_ID, EVENT_DEDUP_KEY_VAL, EVENT_SOURCE_CD, COURIER_EVENT_CD, COURIER_EVENT_NM, WAYBILL_STATUS_CD,
+               EVENT_OCCURRED_AT, RECEIVED_AT, LOCATION_NM, COURIER_LOCATION_CD, STATUS_DECISION_CD, STATUS_DECIDED_AT, PREVIOUS_WAYBILL_STATUS_CD,
+               CORRECTION_TARGET_TYPE_CD, CORRECTED_EVENT_ID, CORRECTED_EVENT_OCCURRED_AT, CORRECTION_ACTION_CD, CORRECTION_REASON_CN,
+               COURIER_FAILURE_REASON_CD, DELIVERY_FAILURE_REASON_CD, DELIVERY_ATTEMPT_NO, REDELIVERY_SCHEDULED_DT, RECEIPT_METHOD_CD, DELIVERY_PROOF_REF_VAL,
+               COURIER_INGEST_CHANNEL_CD, COURIER_EVENT_ID_VAL, COURIER_EVENT_SEQUENCE_NO, SOURCE_INTERFACE_LOG_ID, SOURCE_INTERFACE_REQUESTED_AT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{shipmentWaybillId}, #{eventDedupKeyVal}, #{eventSourceCd}, #{courierEventCd}, #{courierEventNm}, #{waybillStatusCd},
+               #{eventOccurredAt}, #{receivedAt}, #{locationNm}, #{courierLocationCd}, #{statusDecisionCd}, #{statusDecidedAt}, #{previousWaybillStatusCd},
+               #{correctionTargetTypeCd}, #{correctedEventId}, #{correctedEventOccurredAt}, #{correctionActionCd}, #{correctionReasonCn},
+               #{courierFailureReasonCd}, #{deliveryFailureReasonCd}, #{deliveryAttemptNo}, #{redeliveryScheduledDt}, #{receiptMethodCd}, #{deliveryProofRefVal},
+               #{courierIngestChannelCd}, #{courierEventIdVal}, #{courierEventSequenceNo}, #{sourceInterfaceLogId}, #{sourceInterfaceRequestedAt},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 무효로 한 이벤트가 다시 와도 여기로 온다. 무효 표시는 그대로 두어 되돌린 배송 완료가 되살아나지 않는다 (DC-136 A) -->
+    <update id="countDuplicate">
+        UPDATE DLV_SHIPMENT_TRACKING_EVENT
+           SET DUPLICATE_RECEIVED_CNT = DUPLICATE_RECEIVED_CNT + 1, LAST_DUPLICATE_RECEIVED_AT = #{receivedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_WAYBILL_ID = #{shipmentWaybillId} AND EVENT_DEDUP_KEY_VAL = #{eventDedupKeyVal} AND EVENT_OCCURRED_AT = #{eventOccurredAt}
+    </update>
+
+    <update id="invalidate">
+        UPDATE DLV_SHIPMENT_TRACKING_EVENT
+           SET INVALIDATED_AT = #{invalidatedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE TRACKING_EVENT_ID = #{trackingEventId} AND EVENT_OCCURRED_AT = #{eventOccurredAt} AND INVALIDATED_AT IS NULL
+    </update>
+
+    <update id="updateWaybill">
+        UPDATE DLV_SHIPMENT_WAYBILL
+           SET SHIPMENT_WAYBILL_STATUS_CD = #{shipmentWaybillStatusCd},
+               STATUS_EVENT_OCCURRED_AT = #{statusEventOccurredAt},
+               DELIVERED_AT = #{deliveredAt},
+               DELIVERY_HANDOVER_METHOD_CD = #{deliveryHandoverMethodCd},
+               DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL = #{deliveryEvidenceCourierEventRawVal},
+               DELIVERY_EVIDENCE_LOCATION_NM = #{deliveryEvidenceLocationNm},
+               DELIVERY_EVIDENCE_PROOF_REF_VAL = #{deliveryEvidenceProofRefVal},
+               MANUAL_DELIVERY_BASIS_CN = #{manualDeliveryBasisCn},
+               MANUAL_DELIVERY_INPUT_AT = #{manualDeliveryInputAt},
+               MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID = #{manualDeliveryInputByAdminUserId},
+               PICKED_UP_AT = #{pickedUpAt},
+               OUT_FOR_DELIVERY_AT = #{outForDeliveryAt},
+               EXPECTED_DELIVERY_DT = #{expectedDeliveryDt},
+               SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD = #{shipmentWaybillManualCheckReasonCd},
+               MANUAL_CHECK_FLAGGED_AT = #{manualCheckFlaggedAt},
+               MANUAL_CHECK_RESOLVED_AT = #{manualCheckResolvedAt},
+               ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SHIPMENT_WAYBILL_ID = #{shipmentWaybillId} AND SHIPMENT_WAYBILL_STATUS_CD = #{expectStatusCd} AND ROW_VER = #{expectRowVer}
+    </update>
+
+    <insert id="insertLog" useGeneratedKeys="true" keyProperty="courierInterfaceLogId">
+        INSERT INTO DLV_COURIER_INTERFACE_LOG (REQUESTED_AT, EXTERNAL_VENDOR_ID, COURIER_API_TYPE_CD, API_CALL_RESULT_CD, SHIPMENT_WAYBILL_ID, TRACKING_NO,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{requestedAt}, #{externalVendorId}, #{courierApiTypeCd}, #{apiCallResultCd}, #{shipmentWaybillId}, #{trackingNo}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="updateLog">
+        UPDATE DLV_COURIER_INTERFACE_LOG
+           SET API_CALL_RESULT_CD = #{apiCallResultCd}, RESPONDED_AT = #{respondedAt}, ELAPSED_MILLISECOND_CNT = #{elapsedMillisecondCnt},
+               RECEIVED_EVENT_CNT = #{receivedEventCnt}, STORED_EVENT_CNT = #{storedEventCnt}, DUPLICATE_EVENT_CNT = #{duplicateEventCnt}, REJECTED_EVENT_CNT = #{rejectedEventCnt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE COURIER_INTERFACE_LOG_ID = #{courierInterfaceLogId} AND REQUESTED_AT = #{requestedAt}
+    </update>
+</mapper>

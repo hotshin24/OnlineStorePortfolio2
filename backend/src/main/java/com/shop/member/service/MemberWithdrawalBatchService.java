@@ -60,13 +60,16 @@ public class MemberWithdrawalBatchService {
     private final com.shop.member.mapper.DeliveryAddressMapper addresses;
     private final com.shop.ai.run.AiMemberSupport ai;
     private final com.shop.member.mapper.ConsentMapper consents;
+    private final org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
-                                        com.shop.member.mapper.ConsentMapper consents) {
+                                        com.shop.member.mapper.ConsentMapper consents,
+                                        org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners) {
+        this.listeners = listeners;
         this.consents = consents;
         this.ai = ai;
         this.runner = runner;
@@ -159,6 +162,7 @@ public class MemberWithdrawalBatchService {
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
         ai.forget(memberId, now);   // AI 질문과 답은 바로 지우고 회원 연결을 끊음 (AI-80 A)
+        listeners.forEach(l -> l.onWithdrawn(memberId, now));   // 상품평 (PM-139 A, PM-426 A)
         return Result.WITHDRAWN;
     }
 

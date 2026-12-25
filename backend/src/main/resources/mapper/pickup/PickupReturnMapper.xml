@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.pickup.mapper.PickupReturnMapper">
+    <select id="findArrived" resultType="com.shop.pickup.mapper.PickupReturnMapper$Arrived">
+        SELECT i.CLAIM_ITEM_ID, SUM(i.ARRIVED_QTY) AS ARRIVED_QTY
+          FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
+         WHERE i.CLAIM_ITEM_ID IN <foreach collection="claimItemIds" item="x" open="(" separator="," close=")">#{x}</foreach> AND r.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+         GROUP BY i.CLAIM_ITEM_ID
+    </select>
+</mapper>

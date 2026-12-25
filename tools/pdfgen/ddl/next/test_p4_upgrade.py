@@ -1,0 +1,145 @@
+# 4차 V136~V142를 실제 MySQL로 보는 두 가지 시험 (27번 세션). verify_next.py는 빈 DB만 보므로 여기서 따로 본다.
+#   가. 자료가 든 DB에 얹기: V135까지 만든 DB에 테스트 행을 넣은 뒤 V136부터 4차 끝까지를 차례로 넣는다
+#      ① 뒤 표를 기다리던 칸에 값이 있으면 아무것도 만들지 않고 멈추는지 ② 그 값을 비우면 오류 없이 들어가는지 ③ 앞 표의 행과 값이 그대로인지, 파일마다 걸린 시간
+#   나. 금액 검증 SQL (check_p4_money.sql): 테스트 자료에서 모두 0인지, 값을 일부러 틀리게 고치면 그 규칙이 찾는지 (사례마다 되돌림)
+# 사용: python3 tools/pdfgen/ddl/next/test_p4_upgrade.py [--static]    Docker가 필요하다. 맥북에서는 돌리지 않고 GitHub에서 돌린다
+import os, re, shutil, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
+import verify_next as VN
+import verify as V, gen_next as N, testdata_sql as TS
+FIRST, LAST = 136, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. 4차를 열기 전에만 넣는다
+SQL = os.path.join(HERE, 'check_p4_money.sql')
+# (사례, 틀리게 고치는 문장, 찾아야 할 규칙). CHECK는 모두 지키는 값이다. 곧 DB가 막지 못하는 잘못이다
+BREAK = [
+ ('선적 관세를 상품 합계보다 1원 크게', "UPDATE SCM_CARGO_SHIPMENT SET CUSTOMS_DUTY_AMT = CUSTOMS_DUTY_AMT + 1 WHERE CARGO_SHIPMENT_ID = 1;", 'CARGO_CUSTOMS_SUM'),
+ ('과세환율 자리에 매매기준율 행', "UPDATE SCM_CARGO_SHIPMENT SET CUSTOMS_EXCHANGE_RATE_ID = 2 WHERE CARGO_SHIPMENT_ID = 1;", 'CUSTOMS_RATE_COPY'),
+ ('고시 단위로 나누지 않고 복사', "UPDATE SCM_EXCHANGE_RATE SET RATE_UNIT_QTY = 100 WHERE EXCHANGE_RATE_ID = 3;", 'CUSTOMS_RATE_COPY'),
+ ('매입 원장에 고시와 다른 환율', "UPDATE SCM_PURCHASE_LEDGER SET EXCHANGE_RATE_VAL = 1393, KRW_AMT = 2590980 WHERE PURCHASE_LEDGER_ID = 4;", 'LEDGER_RATE_COPY'),
+ ('입고 원가에 고시와 다른 환율', "UPDATE SCM_RECEIPT_COST SET CURRENCY_CD = 'USD', GOODS_FOREIGN_AMT = 200, GOODS_EXCHANGE_RATE_VAL = 1800, GOODS_RATE_BASE_DT = '2026-11-20' WHERE RECEIPT_COST_ID = 1;", 'RECEIPT_COST_RATE_COPY'),
+ ('과세환율 기간이 겹침', "INSERT INTO SCM_EXCHANGE_RATE (CURRENCY_CD, EXCHANGE_RATE_TYPE_CD, APPLY_START_DT, APPLY_END_DT, RATE_NOTICE_DT, EXCHANGE_RATE_VAL, RATE_UNIT_QTY, RATE_SOURCE_CD, RATE_INPUT_METHOD_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('USD', 'CUSTOMS_RATE', '2026-11-25', '2026-12-01', '2026-11-20', 1390, 1, 'CUSTOMS_NOTICE', 'BATCH', 'SYSTEM', 'TEST');", 'RATE_PERIOD_OVERLAP'),
+ ('확인하지 않은 수기 환율로 통관', "UPDATE SCM_EXCHANGE_RATE SET RATE_INPUT_METHOD_CD = 'MANUAL' WHERE EXCHANGE_RATE_ID = 3;", 'RATE_UNVERIFIED_USED'),
+ ('선적 상품이 다른 발주 줄을 가리킴', "UPDATE SCM_CARGO_SHIPMENT_ITEM SET PURCHASE_ORDER_LINE_ID = 9001 WHERE CARGO_SHIPMENT_ITEM_ID = 1;", 'CARGO_ITEM_ORDER_LINE'),
+ ('보낸 선급 558달러보다 많은 559달러 상계', "UPDATE SCM_PURCHASE_LEDGER SET FOREIGN_AMT = -559, KRW_AMT = -778408 WHERE PURCHASE_LEDGER_ID = 5;", 'PREPAYMENT_BALANCE'),
+ ('지급에 묶인 매입 원장이 1원 큼', "UPDATE SCM_PURCHASE_LEDGER SET FOREIGN_AMT = 360001, KRW_AMT = 360001 WHERE PURCHASE_LEDGER_ID = 2;", 'PAYMENT_LEDGER_SUM'),
+ ('차감 18,000원을 17,000원만 되돌림', "INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, LEDGER_QTY, CURRENCY_CD, FOREIGN_AMT, KRW_AMT, OCCURRED_AT, SUBCONTRACT_ACT_APPLIED_YN, ORIGINAL_PURCHASE_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('CORRECT:3', 'CORRECTION', 92, 9001, 0, 'KRW', 17000, 17000, '2026-11-09 10:00:00', 'Y', 3, 'SYSTEM', 'TEST');", 'LEDGER_CORRECTION_REVERSED'),
+ ('부대비 내역이 합계보다 1원 작음', "UPDATE SCM_RECEIPT_COST SET LANDED_COST_JSON = JSON_SET(LANDED_COST_JSON, '$.DOMESTIC_FREIGHT.\"금액\"', 39999) WHERE RECEIPT_COST_ID = 1;", 'LANDED_COST_JSON_SUM'),
+ ('원가에 나누지 않은 관세를 배분 완료로', "UPDATE SCM_LANDED_COST_CHARGE SET CHARGE_STATUS_CD = 'ALLOCATED', ALLOCATED_AT = '2026-11-28 10:00:00' WHERE LANDED_COST_CHARGE_ID = 3;", 'LANDED_COST_ALLOCATED_SUM'),
+ ('운영자재 현재고가 원장보다 1장 많음', "UPDATE INV_SUPPLY_STOCK SET NORMAL_QTY = 499 WHERE SUPPLY_STOCK_ID = 1;", 'SUPPLY_STOCK_LEDGER'),
+ ('운영자재 11월 월초가 10월 월말과 다름', "INSERT INTO INV_SUPPLY_MONTHLY_SNAPSHOT (SUPPLY_STOCK_ID, SNAPSHOT_YM, NORMAL_QTY, OPENING_NORMAL_QTY, MONTH_PACKAGING_USE_QTY, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (1, '202611', 498, 499, 1, 'SYSTEM', 'TEST');", 'SUPPLY_SNAPSHOT_CARRY'),
+ ('운영자재 월말이 원장보다 1장 많음', "UPDATE INV_SUPPLY_MONTHLY_SNAPSHOT SET NORMAL_QTY = 501, MONTH_PURCHASE_QTY = 501 WHERE SUPPLY_MONTHLY_SNAPSHOT_ID = 1;", 'SUPPLY_SNAPSHOT_LEDGER'),
+]
+GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
+read = lambda f: open(f, encoding='utf-8').read()
+fail = []
+
+
+def bad(x): fail.append(x); print('   ×', x)
+
+
+def columns(fs):
+    with tempfile.TemporaryDirectory() as d:
+        for f in fs: shutil.copy(f, d)
+        return TS.migration_columns(d)
+
+
+def load(m, db, fs):
+    for f in fs:
+        _o, e = m.run(read(f), db=db)
+        if e: return f'{os.path.basename(f)}: {e[0]}'
+
+
+def prints(m, db, tabs):
+    # 표마다 행 수와 모든 칸의 확인 값. 소수 자리만 늘어난 칸은 같은 값으로 본다
+    o, _ = m.run(f"SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '{db}' AND GENERATION_EXPRESSION = '' ORDER BY TABLE_NAME, ORDINAL_POSITION;", db=db)
+    cols = {}
+    for ln in o.splitlines():
+        t, c, ty = ln.split('\t')
+        if t in tabs and c in tabs[t]: cols.setdefault(t, []).append(f"HEX({c})" if 'binary' in ty or 'blob' in ty else f'CAST({c} AS DECIMAL(40,10))' if ty == 'decimal' else f'CAST({c} AS CHAR)')
+    q = ''.join(f"SELECT '{t}', COUNT(*), COALESCE(SUM(CONV(LEFT(SHA2(CONCAT_WS('|', {', '.join(f'COALESCE({c}, CHAR(1))' for c in cs)}), 256), 12), 16, 10)), 0) FROM {t};\n" for t, cs in sorted(cols.items()))
+    o, e = m.run('SET NAMES utf8mb4;\n' + q, db=db)
+    if e: bad(f'확인 값을 구하지 못함: {e[0]}')
+    return {x.split('\t')[0]: tuple(x.split('\t')[1:]) for x in o.splitlines()}
+
+
+def upgrade(m, db, fs):
+    log = []; pre = [f for f in fs if N.vno(f) < FIRST]; new = [f for f in fs if FIRST <= N.vno(f) <= LAST]
+    e = load(m, db, pre)
+    if e: return bad('V135까지 만들지 못함: ' + e)
+    have = columns(pre); sql, n, _w, _m, _l = VN.rows_sql(have)
+    _o, e = m.run(sql, db=db, force=True)
+    if e: return bad(f'V135 DB에 테스트 행을 넣지 못함: {e[0]}')
+    print(f'가. V135까지의 DB에 테스트 행 {n}개')
+    touched = {t for f in new for t in re.findall(r'^(?:INSERT INTO|UPDATE) (\w+)', read(f), re.M)}
+    base = None
+    for f in new:
+        s = read(f); name = os.path.basename(f); g = GUARD.findall(s)
+        if g:
+            cnt = {f'{t}.{c}': int(m.run(f'SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL;', db=db)[0] or 0) for t, c in g}
+            before = m.run('SHOW TABLES;', db=db)[0]; _o, e = m.run(s, db=db)
+            if any(cnt.values()):
+                if e and 'has rows before' in e[0] and m.run('SHOW TABLES;', db=db)[0] == before: print(f'   ○ {name}: 기다리던 칸에 값 {sum(cnt.values())}개가 있어 만들지 않고 멈춤')
+                else: bad(f'{name}: 기다리던 칸에 값이 있는데 멈추지 않음 ({e[:1]})')
+            else: bad(f'{name}: 멈추는 시험에 쓸 값이 테스트 행에 없음')
+            # 값을 비운다. 비우면 CHECK에 걸리는 행은 지운다 (그 행은 뒤 표가 있어야만 생기는 행이다)
+            gone = 0
+            for t, c in g:   # IGNORE: CHECK에 걸리는 행만 건너뛰고 나머지는 비운다. 남은 행만 지운다
+                o, e = m.run(f'SET FOREIGN_KEY_CHECKS = 0; UPDATE IGNORE {t} SET {c} = NULL WHERE {c} IS NOT NULL; DELETE FROM {t} WHERE {c} IS NOT NULL; SELECT ROW_COUNT();', db=db)
+                if e: bad(f'{t}.{c}를 비우지 못함: {e[0]}')
+                gone += int(o or 0)
+            print(f'     값을 비움, 비울 수 없어 지운 행 {gone}개'); base = prints(m, db, have)
+            print('     고칠 앞 표에 남은 행:', ', '.join(f'{t} {base[t][0]}' for t in sorted(set(re.findall(r'^ALTER TABLE (\w+)', s, re.M)) & set(base))))
+        t0 = time.time(); _o, e = m.run(s, db=db)
+        if e: return bad(f'{name}: {e[0]}')
+        print(f'   ○ {name}: 오류 0, {time.time() - t0:.1f}초')
+        now = prints(m, db, have); diff = [t for t in base if base[t] != now.get(t) and t not in touched]
+        if diff: bad(f'{name} 뒤에 값이 바뀐 앞 표: {diff}')
+        less = [t for t in touched & set(base) if int(now[t][0]) < int(base[t][0])]
+        if less: bad(f'{name} 뒤에 행이 준 앞 표: {less}')
+    o, _ = m.run(f"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{db}';", db=db)
+    print(f'   앞 표 {len(base)}개의 행과 값이 그대로 (기준 행이 더해지는 {len(touched & set(base))}개는 줄지 않은 것만 봄), 표 {o.strip()}개')
+    if int(o) != len(columns(pre + new)): bad('표의 수가 빈 DB에 만든 것과 다름')
+
+
+def money(m, db, fs):
+    e = load(m, db, fs)
+    if e: return bad('끝까지 만들지 못함: ' + e)
+    sql, n, _w, _m, _l = VN.rows_sql(columns(fs)); _o, e = m.run(sql, db=db, force=True)
+    if e: return bad(f'테스트 행을 넣지 못함: {e[0]}')
+    chk = 'SET NAMES utf8mb4;\n' + read(SQL)
+    def hits(before=''):
+        o, e = m.run(before + chk + 'ROLLBACK;\n', db=db)
+        return {x.split('\t')[0]: int(x.split('\t')[1]) for x in o.splitlines()}, e
+    r, e = hits(); names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M)
+    print(f'나. 금액 규칙 {len(names)}개, 테스트 행 {n}개')
+    if e or sorted(r) != sorted(names): return bad(f'규칙을 모두 돌리지 못함: {e[:1]} {sorted(set(names) - set(r))}')
+    for k, v in r.items():
+        if v: bad(f'고치지 않은 자료인데 {k} {v}건')
+    for d, s, rule in BREAK:
+        x, e = hits('SET NAMES utf8mb4; START TRANSACTION;\n' + s + '\n')
+        if e: bad(f'{d}: 사례 문장이 실패 {e[0]}')
+        elif not x.get(rule): bad(f'{d}: {rule}이 찾지 못함')
+        else: print(f'   ○ {d} → {", ".join(k for k, v in x.items() if v)}')
+    for k in sorted(set(names) - {b[2] for b in BREAK}): bad(f'{k}을 시험하는 사례가 없음')
+    r2, _e = hits()
+    if r2 != r: bad('되돌린 뒤의 결과가 처음과 다름')
+
+
+def main():
+    fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169]
+    names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
+    if names != sel or {b[2] for b in BREAK} != set(names): sys.exit(f'규칙 이름과 사례가 맞지 않음: {set(names) ^ {b[2] for b in BREAK}}')
+    print(f'V 파일 {len(fs)}개, 규칙 {len(names)}개, 틀리게 고치는 사례 {len(BREAK)}개')
+    if '--static' in sys.argv: return
+    m = V.start()
+    try:
+        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money;', db=None)
+        with ThreadPoolExecutor(2) as ex:   # 두 DB는 서로 상관이 없어 함께 만든다
+            for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs)]: j.result()
+    finally:
+        import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
+    print('모두 통과' if not fail else f'실패 {len(fail)}'); sys.exit(1 if fail else 0)
+
+
+if __name__ == '__main__':
+    main()

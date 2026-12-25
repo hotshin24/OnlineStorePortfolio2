@@ -63,6 +63,9 @@ public interface AdminQueryMapper {
 
     Map<String, Object> findShipmentRequest(long shipmentRequestId);
 
+    /** 발송 키가 이 글자로 시작하는 요청 수 (대체 발송은 빼고) */
+    int countSendRequests(@Param("prefix") String prefix);
+
     List<Map<String, Object>> findShipmentRequestItems(long shipmentRequestId);
 
     List<Map<String, Object>> findRequestShipments(long shipmentRequestId);

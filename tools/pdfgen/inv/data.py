@@ -2142,3 +2142,7 @@ for _k in _COL4:
 # 2차 7개 (IC-550~IC-555)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
 import os
 exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
+# 4차 운영자재 3개 표 (2026-12-25, IC-601 A, IC-602 A)
+import os as _os4, sys as _sys4
+_sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'inv/phase4.py', 'exec'))
