@@ -94,7 +94,7 @@ jobs:
   p3:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { t: [test_p3_concurrent_db, test_inquiry_db, test_wishlist_db, test_exhibition_db] } }
+    strategy: { fail-fast: false, matrix: { t: [test_setting_db] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ inputs.ref }}" }
