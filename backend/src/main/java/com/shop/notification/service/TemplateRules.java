@@ -50,6 +50,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.MBR_PASSWORD_RESET_LINK, Set.of("링크", "만료시각"));
         VARIABLES.put(NotificationType.MBR_RESTOCK, Set.of("상품명", "옵션명"));
         VARIABLES.put(NotificationType.MBR_LAUNCH, Set.of("상품명", "컬러명"));
+        VARIABLES.put(NotificationType.PAY_POINT_EXPIRY_NOTICE, Set.of("소멸금액", "소멸일자", "기준시각"));   // 결제 PYC-250 B
         VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("처리일자", "처리내용"));   // 알림 NT-63 A (동의행ID·의사표시일시는 업무 반영·감시용, 본문에 쓰지 않음)
     }
 
