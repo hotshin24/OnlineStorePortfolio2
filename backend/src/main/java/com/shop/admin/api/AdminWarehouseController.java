@@ -59,12 +59,14 @@ public class AdminWarehouseController {
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
     private final ConsumerWithdrawalReturnService returns;
+    private final com.shop.order.service.ReturnRefundBreakdown breakdown;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
     public AdminWarehouseController(com.shop.delivery.service.FoundItemService found, WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
                                     DeliveryWarehouses warehouses, AdminAuthorization authz, ConsumerWithdrawalReturnService returns,
-                                    ActionLogWriter actionLog, Clock clock) {
+                                    ActionLogWriter actionLog, Clock clock, com.shop.order.service.ReturnRefundBreakdown breakdown) {
+        this.breakdown = breakdown;
         this.actionLog = actionLog;
         this.clock = clock;
         this.returns = returns;
@@ -243,6 +245,16 @@ public class AdminWarehouseController {
      * 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 관리자 AD-51 A, 구현 IM-390 A·IM-391 A). 출고 권한과, 그 주문 상품을 내보낸 출고의 창고가
      * 담당 범위 안이어야 한다. 반품 재고도 그 창고에 넣는다.
      */
+    /** 이 주문 상품의 주문에서 확인한 반품마다 상품 몫, 뺀 면제 배송비, 돌려준 처음 배송비, 실제 환불액 (구현 IM-981) */
+    @GetMapping("/order-items/{id}/withdrawal-returns")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
+    public List<com.shop.order.service.ReturnRefundBreakdown.Line> withdrawalReturns(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+        Long shipmentId = returns.shipmentOf(id);
+        if (shipmentId == null) return List.of();
+        authz.requireWarehouses(p.adminUserId(), one(warehouses.ofShipment(shipmentId)));
+        return breakdown.ofOrder(returns.orderOf(id));
+    }
+
     @PostMapping("/order-items/{id}/withdrawal-returns/preview")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public com.shop.order.service.ConsumerWithdrawalReturnService.ReturnPreview previewWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,

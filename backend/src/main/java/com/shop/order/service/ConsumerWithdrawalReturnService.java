@@ -96,6 +96,12 @@ public class ConsumerWithdrawalReturnService {
         return s == null ? null : ((Number) s).longValue();
     }
 
+    public long orderOf(long orderItemId) {
+        Map<String, Object> t = mapper.findWithdrawalTarget(orderItemId);
+        if (t == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
+        return ((Number) t.get("ORDER_ID")).longValue();
+    }
+
     /** 저장하면 얼마가 환불되는지. 저장할 때와 같은 검사와 계산이고 아무것도 바꾸지 않는다 */
     @Transactional
     public ReturnPreview preview(long orderItemId, ReturnRequest in) {

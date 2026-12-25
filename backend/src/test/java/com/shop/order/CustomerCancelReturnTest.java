@@ -86,6 +86,7 @@ class CustomerCancelReturnTest {
         }
     }
 
+    @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationSender ntfSender;
     @Autowired FieldCipher ntfCipher;
@@ -282,7 +283,14 @@ class CustomerCancelReturnTest {
 
     private ReturnResult giveBack(Paid p, int qty, int normal, int defective, LocalDateTime receivedAt, LocalDate arrivedDt) {
         long ver = l(item(p.orderItemId()).get("ROW_VER"));
-        return asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(qty, normal, defective, "PHONE", receivedAt, arrivedDt, "단순 변심", ver)));
+        ReturnResult r = asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(qty, normal, defective, "PHONE", receivedAt, arrivedDt, "단순 변심", ver)));
+        // 저장한 글을 읽지 않고 다시 계산한 값이 처리할 때의 값과 같다 (STB-53)
+        assertThat(breakdown.ofOrder(p.orderId())).filteredOn(x -> x.orderItemId() == p.orderItemId() && x.seq() == r.seq()).singleElement().satisfies(x -> {
+            assertThat(x).extracting("qty", "waivedDeliveryFeeDeductedAmt", "deliveryFeeRefundedAmt", "refundAmt", "consistent")
+                    .containsExactly(qty, r.waivedDeliveryFeeDeductedAmt(), r.deliveryFeeRefundedAmt(), r.refundAmt() == null ? 0L : r.refundAmt(), true);
+            assertThat(x.productRefundAmt() - x.waivedDeliveryFeeDeductedAmt() + x.deliveryFeeRefundedAmt()).isEqualTo(x.refundAmt());
+        });
+        return r;
     }
 
     private static String key() {
@@ -894,6 +902,25 @@ class CustomerCancelReturnTest {
         assertThat(item(p.orderItemId())).isEqualTo(before);
         assertThat(refunds(p.orderId())).isEmpty();
         assertThat(asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, day, null, ver, v.refundAmt()))).refundAmt()).isEqualTo(v.refundAmt());
+    }
+
+    @Test
+    @DisplayName("뺀 배송비 검증 (STB-53): 두 번 나눈 반품은 처음 회차에만 뺀 것으로 나오고 위반이 없다. 환불액이 달라지거나 배송비를 두 번 빼면 잡는다")
+    void returnRefundBreakdown() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        long r1 = giveBack(p, 1, 1, 0, at, day).refundRequestId(), r2 = giveBack(p, 1, 1, 0, at, day).refundRequestId();
+        assertThat(breakdown.ofOrder(p.orderId())).extracting("seq", "waivedDeliveryFeeDeductedAmt", "consistent")
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(1, fee, true), org.assertj.core.groups.Tuple.tuple(2, 0L, true));
+        assertThat(breakdown.violations()).doesNotContain("PAY_REFUND_REQUEST:" + r1, "PAY_REFUND_REQUEST:" + r2);
+        String set = "UPDATE PAY_REFUND_REQUEST SET REFUND_TOTAL_AMT = REFUND_TOTAL_AMT - ?, PAYMENT_REFUND_AMT = PAYMENT_REFUND_AMT - ?, PAYMENT_REFUND_COMPLETED_AMT = PAYMENT_REFUND_COMPLETED_AMT - ? WHERE REFUND_REQUEST_ID = ?";
+        jdbc.update(set, 1, 1, 1, r1);
+        assertThat(breakdown.violations()).as("뺀 금액이 배송비와 다름").contains("PAY_REFUND_REQUEST:" + r1).doesNotContain("PAY_REFUND_REQUEST:" + r2);
+        jdbc.update(set, -1, -1, -1, r1);
+        jdbc.update(set, fee, fee, fee, r2);
+        assertThat(breakdown.violations()).as("배송비를 두 번 뺌").contains("PAY_REFUND_REQUEST:" + r1, "PAY_REFUND_REQUEST:" + r2);
     }
 
     @Test
