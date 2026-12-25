@@ -18,6 +18,6 @@ try:
     for f in up:
         t = time.time(); e = load(f); say(f'{os.path.basename(f)} ({time.time() - t:.1f}초)', not e, e)
     b = counts(); down = {t: (a[t], b.get(t)) for t in a if int(b.get(t, 0)) < int(a[t])}; say(f'앞 표의 행이 줄지 않음 (표 {len(a)} → {len(b)}개)', not down, down)
-    e = [x for x in m.run(sql, force=True)[1] if '1062' not in x]; say('남은 자료를 마저 넣음 (이미 있는 행 말고 오류 0)', not e, e[:4])
+    e = [x for x in m.run(sql, force=True)[1] if '1062' not in x and not re.search(r'1146.*verify\.SCM_', x)]; say('남은 자료를 마저 넣음 (이미 있는 행과 아직 만들지 않은 4차 표 말고 오류 0)', not e, e[:4])
 finally: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
 print('실패', fail); sys.exit(1 if fail else 0)
