@@ -125,8 +125,10 @@ const cross = (no: string, rt: string, rank: number | null, stock: string | null
 const FOUR = [["PRICE_REVIEW", "가격 결재 도우미"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"]];
 for (const [name, args, want] of [
   ["재고 3장", ["MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 3장입니다."],
-  ["재고와 순위, 할인율, 기간이 다른 자료", ["MW26FWSB103", "35.5", 4, "Black / M 5장", "2026-12-11 ~ 2026-12-24"], "최근 14일간 판매 금액 4위인 상품에 35.5% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 5장입니다."],
-  ["지난 기간", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-01 ~ 2026-11-30"], "2026-11-01 ~ 2026-11-30간 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
+  ["재고와 순위, 할인율, 기간이 다른 자료", ["MW26FWSB103", "35.5", 4, "Black / M 5장", "2026-12-11 ~ 2026-12-24"], "12월 11일~24일 판매 금액 4위인 상품에 35.5% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 5장입니다."],
+  ["지난 기간", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-01 ~ 2026-11-07"], "11월 1일~7일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
+  ["달을 넘는 지난 7일", ["MW26FWSB103", "60", 2, "Black / M 1장", "2026-11-28 ~ 2026-12-04"], "11월 28일~12월 4일 판매 금액 2위인 상품에 60% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 1장입니다."],
+  ["기간을 읽지 못함", ["MW26FWSB103", "60", 1, "Black / M 3장", "-"], "할인 요청이 있는데 재고가 적음 · 할인 요청이 있는데 이미 잘 팔림. 현재 주문 가능 재고는 3장입니다."],
   ["순위 없음", ["MW26FWSB103", "60", null, "Black / M 2장", "2026-12-18 ~ 2026-12-24"], "할인 요청이 있는데 재고가 적음. 현재 주문 가능 재고는 2장입니다."],
   ["재고 없음", ["MW26FWSB103", "60", 1, null, "2026-12-18 ~ 2026-12-24"], "최근 7일간 판매 금액 1위인 상품에 60% 할인 요청이 접수되었습니다."],
 ] as [string, Parameters<typeof cross>, string][])
@@ -142,6 +144,8 @@ for (const [name, args, want] of [
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
     await expect(card).toContainText("가짜 모델 답 · 시험용");
+    if (name === "지난 기간") await expect(card).toContainText("11월 1일~7일 판매 금액 순위");
+    if (name === "기간을 읽지 못함") await expect(card).not.toContainText("1위");
     await expect(card).toContainText("최종 승인 권한은 관리자에게 있습니다.");
     await expect(page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }), "관제 권한이 없으면 나오지 않는다").toHaveCount(0);
     if (name === "재고 3장") { await page.waitForTimeout(1200); await shot(page, "회의실_종합"); }
