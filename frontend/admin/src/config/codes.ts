@@ -1079,4 +1079,8 @@ export const COUPON_ISSUE_ROUTE: CodeList = [
 export const COUPON_EVENT: CodeList = [["ISSUED", "발급"], ["RESERVED", "주문이 잡음"], ["RESERVATION_RELEASED", "주문에서 풀림"], ["USED", "사용"], ["RESTORED", "복원"], ["EXPIRED", "만료"], ["REVOKED", "거둠"], ["MEMBER_MERGED", "회원 병합으로 옮김"]];
 export const COUPON_EVENT_REASON: CodeList = [
   ["PAYMENT_EXPIRED", "결제 기한 지남"], ["PAYMENT_FAILED", "결제 실패"], ["CANCELED_BEFORE_PAYMENT", "결제 전 취소"], ["ORDER_CANCELED", "주문 취소"], ["ORDER_RETURNED", "반품"], ["MERGE_LIMIT", "병합 뒤 한도 넘음"], ["POLICY_STOPPED", "정책 중지"], ["ADMIN_REVOKED", "관리자가 거둠"],
+/** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드는 코드 그대로 보인다 */
+export const COUNTRY: CodeList = [
+  ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
+  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];

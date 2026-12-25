@@ -525,6 +525,7 @@ CODES = {
   ('MBR_MEMBER_ELIGIBILITY', '회원 자격·실적', 'Member Eligibility', '특수 자격 승인 상태 `QUALIFICATION_APPROVAL_STATUS_CD`. 2차'),
   ('INV_FREEBIE_STOCK', '사은품 현재고', 'Freebie Stock', '증정 운영 상태 (재고 IC-382~IC-395). 2차'),
   ('INV_MONTHLY_CLOSING', '재고 월 마감', 'Monthly Stock Closing', '월 마감 상태와 정정. 10년 보존 (재고 IC-256 A). 2차'),
+  ('PRM_CAMPAIGN', '캠페인', 'Campaign', '캠페인 상태 `CAMPAIGN_STATUS_CD` (프로모션 PM-170 A). 보관: 원래 행과 같이. 2차'),
   ('PRM_EXHIBITION', '기획전', 'Exhibition', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이, 기획전을 물리 삭제하는 트랜잭션이 이력도 지움 (SY-57 A). 3차'),
   ('PRM_DISPLAY_CONTENT', '전시 콘텐츠', 'Display Content', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
   ('PRM_NOTICE', '공지', 'Notice', '전시 상태 `DISPLAY_STATUS_CD` (전시 PM-59 A, PM-75 A). 보관: 원래 행과 같이 (SY-57 A). 3차'),
@@ -595,6 +596,8 @@ CODES = {
                               ('BATCH_JOB_CD', '배치 작업 코드', 'Batch Job Code', '배치 BT-9 A, SY-46 A (작업 행 물리 삭제 때)'),
                               ('CLAIM_NO', '클레임 번호', 'Claim Number', '클레임 CL-3 A, 배치 BT-41 A, SY-50 A (주문 10년 삭제 때, 2차)'),
                               ('PROMOTION_NO', '프로모션 정책 번호', 'Promotion Number', '프로모션 PM-6 A, SY-52 A (할인 정책 물리 삭제 때, 2차)'),
+                              ('CAMPAIGN_NO', '캠페인 번호', 'Campaign Number', '프로모션 PM-170 A (캠페인 물리 삭제 때, 2차)'),
+                              ('COUPON_PACK_NO', '쿠폰팩 번호', 'Coupon Pack Number', '프로모션 PM-181 A (쿠폰팩 물리 삭제 때, 2차)'),
                               ('EXHIBITION_NO', '기획전 번호', 'Exhibition Number', '전시 PM-56 A, SY-56 A (기획전 물리 삭제 때, 3차)'),
                               ('DISPLAY_CONTENT_NO', '전시 콘텐츠 번호', 'Display Content Number', '전시 PM-69 A, SY-56 A (콘텐츠 물리 삭제 때, 3차)'),
                               ('DISPLAY_CATEGORY_PATH', '전시 카테고리 경로 키', 'Display Category Path Key', '고객 주소 `/c/{경로 키}`. 전시 PM-55 A, SY-56 A (3차)'),
@@ -675,8 +678,8 @@ DCT_LATE = [
 # 프로모션 할인 정책의 시작 뒤 바꿀 수 있는 항목 6개 (2026-12-06 SY-53 A, 프로모션 PM-37 A·PM-47 A, 2차): 번호는 늦은 블록 3(103161~, SY-54 A)
 DCT_LATE3 = [
  ('PRM_DISCOUNT_POLICY', 'POLICY_END_AT', '할인 정책 · 정책 종료 일시', 'Discount Policy · Policy End At', 'VALUE', '프로모션 PM-37 A, SY-53 A'),
- ('PRM_DISCOUNT_POLICY', 'MAX_ISSUE_QTY', '할인 정책 · 최대 발급 수량', 'Discount Policy · Max Issue Quantity', 'VALUE', '프로모션 PM-34 A·PM-37 A, SY-53 A'),
- ('PRM_DISCOUNT_POLICY', 'BUDGET_AMT', '할인 정책 · 예산 금액', 'Discount Policy · Budget Amount', 'VALUE', '프로모션 PM-36 B·PM-37 A, SY-53 A'),
+ ('PRM_DISCOUNT_POLICY_RULE', 'MAX_ISSUE_QTY', '할인 정책 · 최대 발급 수량', 'Discount Policy · Max Issue Quantity', 'VALUE', '프로모션 PM-34 A·PM-37 A, SY-53 A, 칸이 적용 규칙으로 옮겨짐 PM-154 A·PM-160 A'),
+ ('PRM_DISCOUNT_POLICY_RULE', 'BUDGET_AMT', '할인 정책 · 예산 금액', 'Discount Policy · Budget Amount', 'VALUE', '프로모션 PM-36 B·PM-37 A, SY-53 A, 칸이 적용 규칙으로 옮겨짐 PM-154 A·PM-160 A'),
  ('PRM_DISCOUNT_POLICY', 'USE_YN', '할인 정책 · 사용 여부', 'Discount Policy · Use Flag', 'VALUE', '프로모션 PM-37 A·PM-39 A, SY-53 A'),
  ('PRM_DISCOUNT_POLICY', 'CUSTOMER_DISPLAY_NM', '할인 정책 · 고객 표시 이름', 'Discount Policy · Customer Display Name', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
  ('PRM_DISCOUNT_POLICY', 'NOTICE_DESC', '할인 정책 · 유의 사항', 'Discount Policy · Notice', 'VALUE', '프로모션 PM-47 A, SY-53 A'),
@@ -828,7 +831,12 @@ DCT_LATE12 = [
  ('SYS_CODE_GROUP', 'CODE_GROUP_DESC', '공통코드 그룹 · 설명', 'Common Code Group · Description', 'VALUE', '공통 CM-20 A, SY-78 A'),
  ('SYS_CODE_GROUP', 'USE_YN', '공통코드 그룹 · 사용 여부', 'Common Code Group · In-Use Flag', 'VALUE', '공통 CM-20 A, SY-78 A'),
 ]
-DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12
+# 임직원 연간 할인 한도의 수동 조정 2개 (2026-12-25, 확정설계_회원.md 1-15 "조정 4칸과 데이터 변경 로그", C-312 A). 번호는 늦은 블록 11의 LATE_VALS13 뒤 105234~
+DCT_LATE13 = [
+ ('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'ADJUSTED_LIMIT_AMT', '임직원 할인 한도 · 조정 금액', 'Employee Discount Limit · Adjusted Amount', 'VALUE', '회원 C-312 A'),
+ ('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT', 'LIMIT_ADJUST_REASON_CD', '임직원 할인 한도 · 조정 사유', 'Employee Discount Limit · Adjustment Reason', 'VALUE', '회원 C-312 A'),
+]
+DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12 + DCT_LATE13
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
 _VP = [('EMAIL_CHANGE', '이메일 변경', 'Email Change', '1차'), ('REFUND_ACCOUNT_ONE_WON', '환불 계좌 1원 인증', 'Refund Account One-Won', '2차'),
@@ -888,6 +896,7 @@ LATE_VALS10 = ([('EXTERNAL_VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FO
 # 늦은 블록 8 이어서 (2026-12-13 SY-68 A, 창고 본 설계 넘김 받기): 데이터 변경 대상 DCT_LATE9 뒤 104622~에서 받는다(기존 번호 그대로)
 _WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
 LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
+LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAMPAIGN_NO'), ('RETIRED_KEY_TYPE', 'COUPON_PACK_NO')]  # 2026-12-25 마케팅·전시 2차 확정 (PM-170 A, PM-181 A): 105231~105240
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -897,6 +906,7 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
+CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CAMPAIGN_NO'): '2차', ('RETIRED_KEY_TYPE_CD', 'COUPON_PACK_NO'): '2차', ('TARGET_TABLE_NM', 'PRM_CAMPAIGN'): '2차'})  # PM-170 A, PM-181 A
 CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
                    + [('VENDOR_TYPE_CD', c) for c in ('CONSULTATION_SOLUTION', 'CALL_SYSTEM', 'FILE_SCAN')]})  # SY-56 A, SY-57 A, SY-60 A

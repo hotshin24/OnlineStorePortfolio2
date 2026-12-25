@@ -35,28 +35,34 @@ def app_keys(root):
     return out
 
 
-def proc_keys(root):
-    """{(그룹, 키): {'INT'·'TEXT'}} — 손으로 쓴 프로시저 파일의 호출"""
+def proc_keys(root, below=None):
+    """{(그룹, 키): {'INT'·'TEXT'}} — 손으로 쓴 프로시저 파일의 호출. below를 주면 그 번호보다 앞의 파일만"""
     out = {}
     for f in sorted(glob.glob(os.path.join(root, 'db', 'migration', 'V*.sql'))):
+        if below and int(re.match(r'V(\d+)', os.path.basename(f)).group(1)) >= below: continue
         sql = re.sub(r'^\s*--[^\n]*', '', open(f, encoding='utf-8').read(), flags=re.M)
         calls = re.findall(r'CALL\s+SYS_POLICY_(TEXT|INT)\s*\(([^)]*)\)', sql)
         for kind, args in calls:
             m = re.match(r"\s*'(\w+)'\s*,\s*'(\w+)'\s*,", args)
             if m: out.setdefault((m.group(1), m.group(2)), set()).add(kind)
-            elif args.replace(' ', '') == 'v_group,v_key,v_keep':  # V34: 표마다 돌며 v_key = ELT(i, …), v_group = IF(i = n, 가, 나)
-                keys = re.findall(r"'(\w+)'", re.search(r'v_key = ELT\(i, ([^)]*)\)', sql).group(1))
-                n, a, b = re.search(r"v_group = IF\(i = (\d+), '(\w+)', '(\w+)'\)", sql).groups()
-                for i, k in enumerate(keys, 1): out.setdefault((a if i == int(n) else b, k), set()).add(kind)
+            elif args.replace(' ', '') == 'v_group,v_key,v_keep':  # V34·V53: 표마다 돌며 v_key = ELT(i, …), v_group = IF(i = n, 가, 나) 또는 CASE i WHEN n THEN 가 … ELSE 나 END
+                keys = [x.strip().strip("'") for x in re.search(r'v_key = ELT\(i, ([^)]*)\)', sql).group(1).split(',')]
+                one = re.search(r"v_group = IF\(i = (\d+), '(\w+)', '(\w+)'\)", sql)
+                many = re.search(r"v_group = CASE i ((?:WHEN \d+ THEN '\w+' )+)ELSE '(\w+)' END", sql)
+                assert one or many, f'{os.path.basename(f)}: v_group을 정하는 식을 읽지 못함'
+                by = {int(one.group(1)): one.group(2)} if one else {int(a): b for a, b in re.findall(r"WHEN (\d+) THEN '(\w+)'", many.group(1))}
+                rest = one.group(3) if one else many.group(2)
+                for i, k in enumerate(keys, 1):
+                    if k != 'NULL': out.setdefault((by.get(i, rest), k), set()).add(kind)   # NULL이면 정책값을 읽지 않는 표
             else: assert args.replace(' ', '') == 'p_group,p_code,v_text', f'{os.path.basename(f)}: 키를 알 수 없는 호출 {args}'  # SYS_POLICY_INT 안의 전달
     return out
 
 
-def check(groups, root=ROOT):
+def check(groups, root=ROOT, below=None):
     """groups: codes.collect()의 그룹 목록. (errors, unread, 요약) 을 돌려준다"""
     rows = {(g['gc'], v['cd']): v for g in groups for v in g['vals']}
     seed = {k: v for k, v in rows.items() if k[0] in CODES.POLICY}
-    app, proc, later = app_keys(root), proc_keys(root), PR.later_keys()
+    app, proc, later = app_keys(root), proc_keys(root, below), PR.later_keys()
     err, unread = [], []
     nm = lambda k: '.'.join(k)
     for k in later:
