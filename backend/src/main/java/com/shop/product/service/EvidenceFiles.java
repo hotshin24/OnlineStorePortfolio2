@@ -1,0 +1,63 @@
+package com.shop.product.service;
+
+import com.shop.common.pdf.PdfRenderer;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.product.media.MediaStorage;
+import org.springframework.stereotype.Component;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * 시험성적서 PDF. 공개 주소로 열리지 않는 폴더에 두고 API로만 내보낸다. 트랜잭션 밖에서 저장한다.
+ * 저장할 때 보내는 경로는 이 상품(원단)의 폴더 안에서 서버가 만든 이름이어야 한다.
+ */
+@Component
+public class EvidenceFiles {
+
+    private static final int MAX_BYTES = 10 * 1024 * 1024;
+    private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}\\.pdf");
+
+    private final MediaStorage storage;
+
+    public EvidenceFiles(MediaStorage storage) {
+        this.storage = storage;
+    }
+
+    static String fabric(long fabricId) { return "fabrics/" + fabricId + "/"; }
+    static String finished(long styleId) { return "style-fabrics/" + styleId + "/"; }
+    static String claim(long styleId) { return "claims/" + styleId + "/"; }
+
+    String save(String folder, MultipartFile file) {
+        if (file == null || file.isEmpty()) throw bad("파일을 골라 주세요.");
+        if (file.getSize() > MAX_BYTES) throw bad("파일은 10MB까지입니다.");
+        try {
+            byte[] bytes = file.getBytes();
+            if (!PdfRenderer.isPdf(bytes)) throw bad("PDF 파일만 올릴 수 있습니다.");
+            return storage.put(folder + UUID.randomUUID() + ".pdf", bytes).path();
+        } catch (IOException e) {
+            throw bad("파일을 읽지 못했습니다. 다시 올려 주세요.");
+        }
+    }
+
+    /** 다른 상품의 파일이나 아무 경로나 적지 못하게 한다 */
+    static String require(String folder, String path) {
+        if (path == null || !path.startsWith(folder) || !NAME.matcher(path.substring(folder.length())).matches()) throw bad("올린 파일을 골라 주세요.");
+        return path;
+    }
+
+    byte[] read(String path) {
+        try {
+            return storage.read(path);
+        } catch (RuntimeException e) {
+            throw new BusinessException(ErrorCode.STYLE_NOT_FOUND, "파일을 찾을 수 없습니다.");
+        }
+    }
+
+    private static BusinessException bad(String message) {
+        return new BusinessException(ErrorCode.STYLE_INPUT_INVALID, message);
+    }
+}

@@ -43,6 +43,10 @@ public final class DisplaySource {
         public Integer noticeDefaultVer;
         // 관리 분류 (PC-210 A)
         public String itemNoticeGroupCd;
+        // 확인한 원단에서 만든 소재 글과 그 줄, 게시 중인 기능성 표시 (PC-401 A). MaterialDisplay가 채운다. 글이 null이면 고시에 적은 소재를 그대로 쓴다
+        public String materialText;
+        public java.util.List<Long> materialRowIds = java.util.List.of();
+        public java.util.List<FabricRows.Claim> claims = java.util.List.of();
 
         /** 공개 일정: 공개 시작, 없으면 판매 시작 (PC-61 A) */
         public LocalDateTime scheduleAt() {

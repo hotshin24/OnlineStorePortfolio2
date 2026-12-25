@@ -66,11 +66,12 @@ public class ReviewRewardService {
         points.lockMembers(Collections.singletonList(memberId));
     }
 
-    /** 새 상품평. 사진이 있으면 포토 적립, 포토 행사가 없으면 작성 적립 */
+    /** 새 상품평. 사진이 있으면 포토 적립, 포토 행사가 없으면 작성 적립. 작성 적립이 더 크면 그쪽을 준다: 사진을 붙여서 덜 받는 일이 없게 */
     void written(Review r, Purchase p, LocalDateTime now) {
-        Offer o = "Y".equals(r.photoReviewYn) ? best(r, PHOTO, now, now) : null;
-        String type = o == null ? WRITTEN : PHOTO;
-        if (o == null) o = best(r, WRITTEN, now, now);
+        Offer photo = "Y".equals(r.photoReviewYn) ? best(r, PHOTO, now, now) : null, plain = best(r, WRITTEN, now, now);
+        boolean byPhoto = photo != null && (plain == null || photo.discountAmt >= plain.discountAmt);
+        Offer o = byPhoto ? photo : plain;
+        String type = byPhoto ? PHOTO : WRITTEN;
         if (o != null) give(r, p, type, "ACCRUAL:REVIEW:" + r.reviewId + ":1", o, o.discountAmt, null, now);
     }
 

@@ -29,8 +29,10 @@ public class DisplayPublisher {
     private final Clock clock;
     private final StatusHistory history;
     private final DisplayVersioner versioner;
+    private final MaterialDisplay materials;
 
-    public DisplayPublisher(ProductDisplayMapper mapper, ProductPolicy props, Clock clock, StatusHistory history, DisplayVersioner versioner) {
+    public DisplayPublisher(ProductDisplayMapper mapper, ProductPolicy props, Clock clock, StatusHistory history, DisplayVersioner versioner, MaterialDisplay materials) {
+        this.materials = materials;
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;
@@ -70,7 +72,9 @@ public class DisplayPublisher {
         if (s == null) return null;
         List<DisplaySource.Color> colors = mapper.lockColors(styleId);
         List<DisplaySource.Sku> skus = mapper.findSkus(styleId);
-        return new Locked(s, colors, skus, LocalDateTime.now(clock));
+        LocalDateTime at = LocalDateTime.now(clock);
+        materials.fill(s, colors, at);
+        return new Locked(s, colors, skus, at);
     }
 
     /**
