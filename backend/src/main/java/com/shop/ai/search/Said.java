@@ -111,6 +111,9 @@ public final class Said {
     private Stated stated;
 
     /** 고객의 글에서 서버가 직접 읽은 조건 (STB-159) */
+    /** 읽기 좋게 고친 고객의 글: 소문자, 우리말 금액은 숫자로, 붙여 쓴 소재는 떼어서 */
+    public String text() { return text; }
+
     public Stated stated() { return stated == null ? stated = new Stated(this, text, original) : stated; }
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
@@ -167,7 +170,7 @@ public final class Said {
         };
     }
 
-    boolean has(String t, Kind kind, String value) {
+    public boolean has(String t, Kind kind, String value) {
         return switch (kind) {
             case MIN_PRICE, MAX_PRICE, PRICE_BELOW -> Long.parseLong(value) >= 1_000 && Amounts.in(t.replaceAll("[0-9][0-9.,]*\\s*(?:%|퍼센트|percent)", " ")).contains(Long.parseLong(value));   // 작은 수는 사이즈나 개수다
             case COLOR -> COLORS.get(value).matcher(t).find();
