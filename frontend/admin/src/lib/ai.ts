@@ -16,6 +16,7 @@ export const AGENT = {
   DAILY_CHECK: "DAILY_CHECK_EXPLAINER",   // #19
   PRODUCT_DRAFT: "PRODUCT_DRAFT",         // #5
   SALES: "SALES_ANALYST",                 // #10
+  SIMULATOR: "BUSINESS_SIMULATOR",        // #14
   PRICE: "PRICE_REVIEW",                  // #13
   AD_REVIEW: "AD_LABEL_REVIEW",           // #16
   DESIGN_DOC: "DESIGN_DOC",               // #21

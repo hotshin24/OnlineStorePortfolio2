@@ -62,9 +62,10 @@ public class AiRunService {
     private static final Map<String, String> TARGET_TABLES = Map.of("BATCH_RUN", "SYS_BATCH_RUN");
 
     /** 번호를 함께 보내는 화면과 그 번호의 모양. 여기 없는 화면은 번호를 받지 않는다 (IM-1030) */
-    private static final String STYLE_NO = com.shop.ai.search.SearchState.STYLE_NO.pattern(), DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}";
+    private static final String STYLE_NO = com.shop.ai.search.SearchState.STYLE_NO.pattern(), DATE = "20[0-9]{2}-[0-9]{2}-[0-9]{2}", CHANNEL = "(~(PC|MOBILE_WEB|APP))?";
     private static final Map<String, String> TARGET_SHAPES = Map.of("PRODUCT_DETAIL", STYLE_NO, "STYLE_DETAIL", STYLE_NO,
-            "PRICE_REQUEST", "PCR-[0-9]{8}-[0-9]{3}", "BATCH_RUN", "[1-9][0-9]{0,8}", "SALES_STAT", DATE + "~" + DATE);
+            "PRICE_REQUEST", "PCR-[0-9]{8}-[0-9]{3}", "BATCH_RUN", "[1-9][0-9]{0,8}", "SALES_STAT", DATE + "~" + DATE + CHANNEL,
+            "PRODUCT_STAT", DATE + "~" + DATE + "(~(STYLE|SKU|CATEGORY|BRAND))?", "MEMBER_STAT", DATE + "~" + DATE + CHANNEL, "SIMULATOR", "(" + STYLE_NO + "~)?" + DATE + "~" + DATE);
 
     /** 지금 보고 있는 화면. 질문 앞에 붙어 모델에 가므로 정해진 모양만 받는다: 화면 이름은 영문 대문자와 _, 번호는 화면마다 정한 모양 */
     public record Context(String screenCd, String targetNo) {

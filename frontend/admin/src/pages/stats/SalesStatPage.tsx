@@ -15,8 +15,8 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 import { SortHead, type SortDir } from "../../components/ui/SortHead";
-import { AiCard } from "../../components/ai/AiCard";
-import { AGENT } from "../../lib/ai";
+import { StatAiCard } from "./StatAiCard";
+import { StatTabs } from "./StatTabs";
 
 // 관리자 17 매출 통계 (설계 통계 ① 2~5, ST-6 A·ST-9 A·ST-14 A, 구현 IM-221 A, 화면 IM-739~IM-743).
 // 채널 전체면 날짜마다 합계 1행, 누르면 채널별 행 (IM-740 A). 오늘처럼 집계 전 날짜는 원천에서 바로 센 값(live)
@@ -54,6 +54,7 @@ export function SalesStatPage() {
   return (
     <>
       <div className={styles.pageHead}><h1 className={styles.title}>매출 통계</h1></div>
+      <StatTabs />
       <p className={form.small}>결제 완료 일시 기준, 테스트 계정 주문은 뺌. 취소·환불은 환불이 끝난 날 행에 들어갑니다. 지난 날짜는 매일 01:30 집계 값(최근 7일 다시 집계), 오늘은 원천에서 바로 센 값입니다.</p>
       <StatForm keys={KEYS} defaults={defaults} hint="최대 366일" busy={q.isFetching}
         extra={(v, set) => <SelectField label="판매 채널" value={v.channel ?? ""} onChange={(x) => set("channel", x)} list={SALES_CHANNEL} empty="전체" />}
@@ -76,7 +77,8 @@ export function SalesStatPage() {
             )}
             <HBarChart title="할인 출처별 금액" format={won} bars={DISCOUNT_KEYS.map(([k, l]) => ({ label: l, value: n0(total[k]) }))} />
           </div>
-          <AiCard agentCd={AGENT.SALES} title="AI 매출 분석" context={{ screenCd: "SALES_STAT", targetNo: `${query.get("from")}~${query.get("to")}` }} examples={["이 기간 매출에서 눈에 띄는 점을 알려 주세요."]} />
+          <StatAiCard title="AI 매출 분석" screenCd="SALES_STAT" from={query.get("from")!} to={query.get("to")!} option={query.get("channel")} optionLabel={oneChannel ? label(SALES_CHANNEL, query.get("channel")) : "채널 전체"}
+            examples={["이 기간 매출에서 눈에 띄는 점을 알려 주세요.", ...(oneChannel ? [] : ["어느 채널이 달라졌나요?"])]} />
           <div className={table.wrap}>
             <table className={table.table}>
               <thead>

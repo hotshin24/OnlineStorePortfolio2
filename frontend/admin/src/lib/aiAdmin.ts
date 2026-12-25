@@ -68,7 +68,7 @@ export function usd(n: unknown): string {
 
 export const AI_AGENT: CodeList = [
   ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"], ["DESIGN_DOC", "설계 문서"], ["SALES_ANALYST", "매출 분석"], ["PRODUCT_FINDER", "상품 찾기 (고객)"],
-  ["SIZE_HELPER", "사이즈 (고객)"], ["PRODUCT_DRAFT", "상품 등록"], ["PRICE_REVIEW", "가격 결재"], ["AD_LABEL_REVIEW", "표시·광고 점검"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
+  ["SIZE_HELPER", "사이즈 (고객)"], ["PRODUCT_DRAFT", "상품 등록"], ["PRICE_REVIEW", "가격 결재"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["AD_LABEL_REVIEW", "표시·광고 점검"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
 ];
 export const AI_BUDGET: CodeList = [["TOTAL", "전체"], ["CUSTOMER", "고객"], ["ADMIN", "관리자"], ["TEST", "시험"]];
 export const AI_RUN_STATUS: CodeList = [
