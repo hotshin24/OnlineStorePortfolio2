@@ -17,8 +17,9 @@
   key("e"); key("2"); key("Enter"); ok("추가 시연 2", scene().querySelector("h2").textContent, DECK.extras[1].q); key("Escape");
   key("."); ok("검은 화면", document.documentElement.classList.contains("black"), true); key(".");
   // 대신할 것: 없는 파일이면 그 장을 그대로 두고, 있는 것이면 덮었다가 같은 자리로
-  const real = DECK.scenes.find((s) => s.id === "meeting");
-  while (!scene().className.includes("meeting")) key("ArrowRight");
+  const on = (id) => DECK.plan.some((p) => p[0] === id && p[["30", "18", "8"].indexOf(location.search.slice(1) || DECK.version) + 1] > 0), room = on("meeting") ? "meeting" : "council";   // 켜 둔 회의 장
+  const real = DECK.scenes.find((s) => s.id === room);
+  while (!scene().className.includes(room)) key("ArrowRight");
   const at = location.hash;
   real.backup = [{ file: "없음.mp4", label: "" }]; key("b"); await wait(400); ok("없는 녹화", !!scene().querySelector(".over"), false);
   real.backup = [{ file: "없음.mp4", label: "녹화 · [ ]" }, { file: "eye_photo.jpg", label: "저장한 화면" }];

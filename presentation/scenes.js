@@ -121,6 +121,23 @@
           <p class="closing">${t(s.closing)}</p></section>
         ${tags(s, deck)}`,
     },
+
+    hacds: {
+      steps: 4,
+      html: (s, deck) => `<ol class="layers">${s.rows.map((r, i) => `<li class="ly${i}"><b>${t(r.who)}</b><span>${t(r.does)}${known(r.also) ? `<small>${t(r.also)}</small>` : ""}</span>${i === 1 ? `<ul>${lis(s.agents, (x) => `<p>${esc(x)}</p>`)}</ul>` : ""}</li>`).join("")}</ol>
+        <p class="hname"><b>${t(s.name)}</b><span>${t(s.full)}<br>${t(s.ko)}</span></p>${tags(s, deck)}`,
+    },
+
+    council: {
+      steps: 4,
+      html: (s, deck) => `
+        ${[s.ask1, s.ask2].map((q, i) => `<blockquote class="say say${i}"><u><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h-2v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg>${t(s.listening)}</u><em>${t(s.round[i])}</em><p>${t(q)}</p></blockquote>`).join("")}
+        <ol class="seats">${s.agents.map((a, i) => `<li class="${s.again.includes(i) ? "back2" : "rest2"}" style="--i:${i}"><i></i><h2>${t(a)}</h2><p>${t(s.again.includes(i) ? s.busy : s.rest)}</p></li>`).join("")}</ol>
+        <ul class="facts3">${lis(s.found.filter((x) => known(x.n)), (x) => `<b>${t(x.n)}</b><span>${t(x.t)}</span>`)}</ul>
+        <section class="alts"><h2>${t(s.planHead)}</h2><ol>${s.plans.map((p) => `<li><h3>${t(p.name)}</h3><b>${p.rate}<small>%</small></b><em>${t(p.over)}</em><dl><dt>${t(s.priceLabel)}</dt><dd>${t(p.price)}원</dd><dt class="sum">${t(s.sumLabel)} (${t(s.sumNote)})</dt><dd>${t(p.sum)}원</dd></dl></li>`).join("")}</ol><p>${t(s.small)}</p><h4>${t(s.closing)}</h4></section>
+        ${tags(s, deck)}`,
+    },
+
     design: {
       steps: 2,
       html: (s, deck) => `
