@@ -77,7 +77,9 @@ export function DisplayList(props: Props) {
   );
 }
 
-function ExhibitionRow({ e }: { e: Exhibition }) {
+/** level: 메인에서는 구역 제목 아래라 h3 */
+export function ExhibitionRow({ e, level = 2 }: { e: Exhibition; level?: 2 | 3 }) {
+  const Heading = `h${level}` as const;
   const href = `/exhibition/${e.exhibitionNo}`;
   return (
     <article>
@@ -86,9 +88,9 @@ function ExhibitionRow({ e }: { e: Exhibition }) {
           <DisplayImage image={e} />
         </Link>
       )}
-      <h2 className={styles.name}>
+      <Heading className={styles.name}>
         <Link href={href}>{e.name}</Link>
-      </h2>
+      </Heading>
       {e.summary && <p className={styles.lead}>{e.summary}</p>}
       <p className={styles.sub}>{period(e)}</p>
     </article>

@@ -271,3 +271,9 @@
     grid-template-columns: repeat(7, 1fr);
   }
 }
+
+/* 담당자가 쓴 글 구역 (3차): 줄바꿈 그대로 */
+.plainText {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

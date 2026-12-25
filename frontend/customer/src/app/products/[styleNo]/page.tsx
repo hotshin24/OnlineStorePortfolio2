@@ -6,7 +6,7 @@ import { getPairings, getProductExhibitions, getProductStories } from "@/lib/dis
 import { RECENT_ENABLED } from "@/config/recent";
 import { Pairings } from "@/components/detail/Pairings";
 import { RecentRail } from "@/components/product/RecentlyViewed";
-import { EXHIBITIONS_ENABLED, PAIRINGS_ENABLED } from "@/config/display";
+import { DISPLAY_MENU_ENABLED, EXHIBITIONS_ENABLED, PAIRINGS_ENABLED } from "@/config/display";
 import { STORIES_ENABLED } from "@/config/stories";
 import { ProductStories } from "@/components/display/ProductStories";
 import { getCategories, getProductDetail, getProducts } from "@/lib/catalog";
@@ -89,7 +89,8 @@ async function Detail({ params, searchParams }: Props) {
   // 경로 표시는 카테고리 트리의 영문 이름 (상세 API의 분류 이름은 한글)
   const trail = categoryTrail(
     await getCategories(channel),
-    product.categoryPathKeyVal ?? "",
+    // 전시 메뉴를 켰으면 그 상품이 든 메뉴 가운데 서버가 고른 하나. 관리 분류는 고객에게 보이지 않는다
+    (DISPLAY_MENU_ENABLED ? (product as { menuPathKey?: string | null }).menuPathKey : product.categoryPathKeyVal) ?? "",
   );
 
   return (

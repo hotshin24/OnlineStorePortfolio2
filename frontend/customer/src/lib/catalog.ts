@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { DISPLAY_MENU_ENABLED, LIST_PATH_PARAM } from "@/config/display";
 import { visibleTree, type CategoryNode } from "./category";
 import type { Gender, ProductCardData, ProductDetailData, ProductPage, ProductSort } from "./product";
 import type { SalesChannel } from "./channel";
@@ -28,7 +29,7 @@ export async function getCategories(channel: SalesChannel): Promise<CategoryNode
 async function fetchCategories(channel: SalesChannel): Promise<CategoryNode[]> {
   "use cache";
   cacheLife("minutes");
-  const res = await fetch(`${backendUrl}/api/categories`, { headers: { "X-Sales-Channel": channel } });
+  const res = await fetch(`${backendUrl}/api/${DISPLAY_MENU_ENABLED ? "menus" : "categories"}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`categories ${res.status}`);
   return (await res.json()) as CategoryNode[];
 }
@@ -56,7 +57,7 @@ async function fetchProducts(
   cacheLife("seconds");
   const params = new URLSearchParams({ sort: q.sort ?? "NEW", size: String(q.size ?? 8) });
   if (q.gender) params.set("gender", q.gender);
-  if (q.category) params.set("category", q.category);
+  if (q.category) params.set(LIST_PATH_PARAM, q.category);
   const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`products ${res.status}`);
   return ((await res.json()).items ?? []) as ProductCardData[];
@@ -74,7 +75,7 @@ export async function getProductPage(
   cacheLife("seconds");
   const params = new URLSearchParams({ sort: q.sort, size: String(q.size) });
   if (q.gender) params.set("gender", q.gender);
-  if (q.category) params.set("category", q.category);
+  if (q.category) params.set(LIST_PATH_PARAM, q.category);
   const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });
   if (!res.ok) throw new BackendError(`product list ${res.status}`);
   return (await res.json()) as ProductPage;

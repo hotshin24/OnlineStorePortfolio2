@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LIST_PATH_PARAM } from "@/config/display";
 import { channelFromUserAgent } from "@/lib/channel";
 import { LIST_PAGE_SIZE, type Gender, type ProductSort } from "@/lib/product";
 import type { FeaturedCard, FeaturedPage } from "@/lib/displayTypes";
@@ -44,7 +45,7 @@ export function ProductGrid({ initialItems, initialCursor, total, query, heading
     setError("");
     const qs = new URLSearchParams({ size: String(LIST_PAGE_SIZE), cursor });
     if (query.sort) qs.set("sort", query.sort);
-    if (query.category) qs.set("category", query.category);
+    if (query.category) qs.set(LIST_PATH_PARAM, query.category);
     if (query.gender) qs.set("gender", query.gender);
     if (search) qs.set("q", search);
     try {

@@ -90,3 +90,12 @@
     top: 85%;
   }
 }
+
+/* 담당자가 짠 메인의 첫 배너 (3차): 이미지를 PC와 모바일에서 바꾸려 picture로 그린다 */
+.heroDisplay img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

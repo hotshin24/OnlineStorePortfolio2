@@ -10,6 +10,10 @@ export type FeaturedCard = ProductCardData & { featuredStyleColorId?: number | n
 export type FeaturedPage = Omit<ProductPage, "items"> & { items?: FeaturedCard[] };
 export type Notice = { noticeId: number; type: string; title: string; topFixed: boolean; postedAt: string };
 export type NoticeDetail = Notice & { body: string; version: number; updatedAt: string | null };
+/** 메인의 구역 (M1). 서버가 준 차례대로. href는 이 사이트 안의 주소만 쓴다 */
+type Head = { title: string; text: string | null };
+export type HomeBanner = Head & { kind: "BANNER"; pcImageUrl: string; mobileImageUrl: string; alt: string; href: string | null; ctaLabel: string | null };
+export type HomeSection = HomeBanner | (Head & { kind: "PRODUCTS" | "NEW_IN"; items: FeaturedCard[] }) | (Head & { kind: "EXHIBITIONS"; items: Exhibition[] }) | (Head & { kind: "TEXT" });
 /** 컬러마다 담당자가 고른 어울리는 상품. 순서는 담당자가 정한 그대로, 품절은 서버가 맨 뒤로 */
 export type Pairing = { styleColorId: number; items: FeaturedCard[] };
 /** disclosure: 경제적 대가를 받은 글의 표시 문구. 담당자가 쓴 그대로 */

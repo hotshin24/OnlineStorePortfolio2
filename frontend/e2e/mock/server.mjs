@@ -2,6 +2,7 @@
 import { createServer } from "node:http";
 import { displayRoutes } from "./display.mjs";
 import { faqs } from "./faqs.mjs";
+import { homeRoutes } from "./home.mjs";
 import { storyRoutes } from "./stories.mjs";
 
 const color = { styleColorId: 1, colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false,
@@ -21,7 +22,7 @@ const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level:
 // 목록의 카드 (찜 상태가 상세와 이어지는지): MOCK002의 파란색
 const listed = { styleId: 2, styleNo: "MOCK002", styleNm: "Blue Knit", salePriceAmt: 80000, discountRt: 0, soldOut: false, colors: [{ styleId: 2, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 0, sizes: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] }] };
 const routes = [
-  ...displayRoutes, ...storyRoutes,
+  ...displayRoutes, ...storyRoutes, ...homeRoutes,
   [/^\/api\/products\?sort=PRICE_ASC&size=40$/, { items: [listed], nextCursor: null, totalCnt: 1 }], [/^\/api\/products\/MOCK004$/, soon],
   [/^\/api\/faqs$/, faqs],
   [/^\/api\/products\/MOCK002$/, sale], [/^\/api\/products\/MOCK003$/, ended],

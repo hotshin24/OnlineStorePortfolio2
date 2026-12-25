@@ -105,7 +105,8 @@ test("[가짜 응답] 찜 실패: 표시를 되돌리고 알린다. 빠르게 �
   expect(log).toHaveLength(2);
 });
 
-test("[가짜 응답] 로그아웃이면 찜 대신 로그인 창", async ({ page }) => {
+test("[가짜 응답] 로그아웃이면 찜 대신 로그인 창 (로그인 여부를 알기 전에 눌러도)", async ({ page }) => {
+  await page.route("**/api/members/token/refresh", async (r) => (await new Promise((f) => setTimeout(f, 1500)), json(r, { code: "UNAUTHORIZED" }, 401)));
   await page.goto(`${CUSTOMER}/category?sort=PRICE_ASC`);
   await save(page, /^Save Blue Knit/).click();
   await expect(page.getByRole("dialog")).toContainText(/sign in/i);

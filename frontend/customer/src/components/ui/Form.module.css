@@ -120,7 +120,7 @@
   max-width: 480px;
 }
 
-.stack > :is(div, p, span) {
+.stack > :is(div, p, span):not(.srOnly) {
   width: 100%;
   margin: 0;
 }

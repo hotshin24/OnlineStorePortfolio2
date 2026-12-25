@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { RECENT_MAX } from "@/config/recent";
 import { ownedList, useViewer } from "./ownedList";
 
@@ -22,8 +22,12 @@ export const useRecent = list.useList;
 /** 상품 상세를 열 때 적는다. 같은 상품은 한 번만, 가장 최근 것이 앞 */
 export function useRemember(styleNo: string, colorCd: string | null): void {
   const me = useViewer();
+  const done = useRef<string | null>(null);
   useEffect(() => {
-    if (me !== undefined) list.add(me, { styleNo, colorCd });
+    // 한 번 열 때 한 번만: 로그아웃하면 목록을 지우는데, 아직 떠 있는 상세가 다시 적으면 안 된다
+    if (me === undefined || done.current === styleNo) return;
+    done.current = styleNo;
+    list.add(me, { styleNo, colorCd });
     // 컬러를 바꿀 때마다 적지 않는다: 상품을 연 때의 컬러 하나
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, styleNo]);

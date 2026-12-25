@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { categoryCopy } from "@/config/categoryCopy";
+import { DISPLAY_MENU_ENABLED } from "@/config/display";
+import { getMenuRedirect } from "@/lib/display";
 import { BackendError, getCategories, getProductPage } from "@/lib/catalog";
 import { categoryHref, categoryTrail, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
@@ -67,7 +69,7 @@ async function Listing({ params, searchParams }: Props) {
   const sp = await searchParams;
   const pathKey = path.map((p) => decodeURIComponent(p)).join("/") || null;
   const g = one(sp.gender);
-  const gender: Gender | null = g === "MALE" || g === "FEMALE" ? g : null;
+  let gender: Gender | null = g === "MALE" || g === "FEMALE" ? g : null;
   const sort: ProductSort = one(sp.sort) === "PRICE_ASC" ? "PRICE_ASC" : "NEW";
   const channel = channelFromUserAgent((await headers()).get("user-agent"));
 
@@ -76,9 +78,13 @@ async function Listing({ params, searchParams }: Props) {
   if (pathKey && trail.length === 0) {
     // 분류 트리가 비었으면 백엔드를 읽지 못한 것: 없는 분류(404)가 아니라 오류 쪽으로 (고객 12, IM-750 B)
     if (tree.length === 0) throw new BackendError("category tree");
+    // 담당자가 주소를 바꾼 전시 메뉴: 서버가 새 주소를 알면 옮긴다
+    const moved = DISPLAY_MENU_ENABLED && (await getMenuRedirect(channel, pathKey));
+    if (moved && categoryTrail(tree, moved).length > 0) permanentRedirect(listHref(moved, gender, sort));
     notFound();
   }
   const current = trail.at(-1);
+  if (current?.genderFixed) gender = null; // 메뉴의 조건에 이미 들어 있다
   const subcats = current ? (current.children ?? []) : tree;
   const title = current?.name ?? "All Products";
   // 소개 문구는 대분류와 전체만 (IM-397 A)
@@ -115,13 +121,15 @@ async function Listing({ params, searchParams }: Props) {
       </header>
 
       <div className={styles.toolbar}>
-        <nav className={styles.genderTabs} aria-label="Gender">
-          {GENDER_TABS.map((t) => (
-            <Link key={t.label} href={listHref(pathKey, t.value, sort)} aria-current={t.value === gender ? "page" : undefined} scroll={false}>
-              {t.label}
-            </Link>
-          ))}
-        </nav>
+        {!current?.genderFixed && (
+          <nav className={styles.genderTabs} aria-label="Gender">
+            {GENDER_TABS.map((t) => (
+              <Link key={t.label} href={listHref(pathKey, t.value, sort)} aria-current={t.value === gender ? "page" : undefined} scroll={false}>
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        )}
         <p className={styles.count} aria-live="polite">
           {total} {total === 1 ? "product" : "products"}
         </p>

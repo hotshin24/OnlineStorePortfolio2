@@ -6,8 +6,7 @@ import { useState, type ReactNode } from "react";
 import { day } from "@/lib/day";
 import { alertIdOf, alertsOn, buyableNow, cancelAlert, requestAlert, type AlertError, type AlertSource, type AlertTarget } from "@/lib/productAlerts";
 import { savedErrorText } from "@/lib/wishlist";
-import { useSession } from "@/components/layout/session";
-import { useShell } from "@/components/layout/ShellProvider";
+import { useSignedInAction } from "@/components/layout/useSignedInAction";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import button from "@/components/ui/Button.module.css";
 import form from "@/components/ui/Form.module.css";
@@ -19,8 +18,6 @@ type Props = { target: AlertTarget; name: string; source: AlertSource; link?: bo
 
 export function AlertButton({ target, name, source, link = false, onMessage }: Props) {
   const router = useRouter();
-  const session = useSession();
-  const { openAuth } = useShell();
   const alertId = alertIdOf(alertsOn.use(), target);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,14 +58,12 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
     }
   }
 
-  const press = () => {
+  const press = useSignedInAction(() => {
     if (alertId) return void turnOff();
-    if (session.status === "signedOut") return openAuth("login");
-    if (session.status !== "signedIn") return;
     onMessage("");
     setError(null);
     setOpen(true);
-  };
+  });
   const text = alertId ? (restock ? "Alert is on · Cancel" : "Launch alert is on · Cancel") : restock ? "Notify me when it's back" : "Notify me at launch";
   return (
     <>

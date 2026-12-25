@@ -100,6 +100,7 @@ export function RecentPage() {
               Clear all
             </button>
           </p>
+          <h2 className={form.srOnly}>Products</h2>
           <ul className={detail.relatedGrid}>
             {cards.map((p) => (
               <li key={p.styleNo}>
