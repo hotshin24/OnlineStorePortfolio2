@@ -582,6 +582,25 @@ class DeliveryCompletionTest {
     }
 
     @Test
+    @DisplayName("예정일: 보류 중인 주문은 날이 지나도 자동 확정하지 않고 고객에게 날짜도 보이지 않는다. 풀리면 다음 실행에서 확정")
+    void heldOrderIsNotConfirmed() {
+        Shipped s = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        // 보류는 출고 전 상품이 남은 주문에만 걸 수 있다. 일부만 먼저 도착한 주문의 모습을 보류 칸만 채워 만든다
+        jdbc.update("UPDATE ORD_ORDER SET HELD_AT = '2026-12-08 09:00:00', HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL WHERE ORDER_ID = ?", s.orderId());
+        assertThat(seen(s)).isNull();
+        clock.set(LocalDateTime.of(2026, 12, 20, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("DELIVERED");
+        jdbc.update("UPDATE ORD_ORDER SET HOLD_RELEASED_AT = '2026-12-20 10:00:00', HOLD_RELEASE_REASON_CD = 'REVIEW_CLEARED' WHERE ORDER_ID = ?", s.orderId());
+        assertThat(seen(s)).isEqualTo("2026-12-15");
+        clock.set(LocalDateTime.of(2026, 12, 21, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
     @DisplayName("예정일: 기준을 몰라 비어 있는 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 (OC-397 A)")
     void unknownBasisWaits31Days() {
         Shipped old = shipped(1, 1);

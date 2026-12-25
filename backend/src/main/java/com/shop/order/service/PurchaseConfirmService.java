@@ -95,6 +95,10 @@ public class PurchaseConfirmService {
     private Outcome autoConfirmOrder(BatchContext ctx, long orderId, LocalDate today) {
         LocalDateTime now = ctx.now();
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
+        if (o == null || o.holdActive) {   // 보류 중인 주문은 풀릴 때까지 자동으로 확정하지 않는다 (CM-60 사용자 조건, OC-397 A). 고객이 직접 확정하는 것은 막지 않는다
+            ctx.count("skipped_held");
+            return Outcome.SKIPPED;
+        }
         List<OrderShipmentItem> items = mapper.lockShipmentItems(orderId);
         // 반품 신청도 이 행들을 먼저 잠그므로, 잠근 뒤에 읽으면 신청과 확정이 서로를 놓치지 않는다. 클레임이 끝나면 다음 실행에서 확정한다 (STB-59, 대기-23 B)
         List<Long> claimed = mapper.findItemsWithOpenClaim(orderId);
