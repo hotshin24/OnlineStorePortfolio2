@@ -3,16 +3,16 @@
 사용: python3 tools/pdfgen/devlog/study_pdf.py <번호> <출력.html>
       swift tools/pdfgen/util/wkpdf.swift <출력.html> <출력.pdf> portrait 14 14
 글의 내용은 바꾸지 않는다. <details>는 펼쳐서 보인다."""
-import html, re, sys
+import html, re, sys, unicodedata
 from pathlib import Path
 R = Path(__file__).resolve().parents[3]
-CSS = """*{box-sizing:border-box}body{margin:0;font:10.5pt/1.65 AppleGothic,sans-serif;color:#1d2733;word-break:keep-all;overflow-wrap:anywhere}
+CSS = """*{box-sizing:border-box}body{margin:0;font:10.5pt/1.65 AppleGothic,sans-serif;color:#1d2733;word-break:keep-all;overflow-wrap:break-word}
 h1,h2,h3{font-weight:400;color:#12355b;line-height:1.35}h1{font-size:19pt;border-bottom:3px solid #12355b;padding-bottom:6px;margin:0 0 12px}
 h2{font-size:14.5pt;margin:22px 0 8px;border-left:5px solid #2f6db3;padding-left:9px}h3{font-size:12pt;margin:16px 0 6px}
 p{margin:6px 0}ul,ol{margin:6px 0;padding-left:22px}table{border-collapse:collapse;width:100%;margin:8px 0 12px;font-size:9.3pt}
 th{background:#12355b;color:#fff;font-weight:400;text-align:left}th,td{border:1px solid #c6d0dc;padding:5px 7px;vertical-align:top}tr{break-inside:avoid}
 td.r,th.r{text-align:right}tr:nth-child(even) td{background:#f5f8fb}pre{background:#f3f5f8;border:1px solid #d5dce5;padding:9px 11px;font:8.6pt/1.5 Monaco,AppleGothic,monospace;white-space:pre-wrap;break-inside:avoid;margin:8px 0}
-code{font:9pt Monaco,AppleGothic,monospace;background:#eef2f7;padding:0 3px}pre code{background:none;padding:0;font-size:inherit}blockquote{margin:8px 0;padding:6px 12px;border-left:4px solid #b7c5d6;background:#f7f9fc}
+pre i{font-style:normal;display:inline-block;width:1ch;white-space:nowrap}pre i.w{width:2ch}code{overflow-wrap:anywhere;font:9pt Monaco,AppleGothic,monospace;background:#eef2f7;padding:0 3px}pre code{background:none;padding:0;font-size:inherit}blockquote{margin:8px 0;padding:6px 12px;border-left:4px solid #b7c5d6;background:#f7f9fc}
 .sec{break-inside:avoid}.ans{border:1px dashed #9db0c6;padding:4px 12px;margin:8px 0}"""
 
 
@@ -26,6 +26,12 @@ def inline(s):
     return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', ''.join(out))
 
 
+def mono(s):
+    """그림은 한글을 두 칸으로 보고 맞춰 그렸으므로 글자마다 폭을 정한다."""
+    f = lambda c: html.escape(c) if ord(c) < 128 or 0x2500 <= ord(c) < 0x2580 else f'<i class="w">{c}</i>' if unicodedata.east_asian_width(c) in 'WF' else f'<i>{c}</i>'
+    return ''.join(map(f, s))
+
+
 def cells(l): return [c.strip().replace('\\|', '|') for c in re.split(r'(?<!\\)\|', l.strip().strip('|'))]
 
 
@@ -36,7 +42,7 @@ def convert(md):
         if l.startswith('```'):
             j = i + 1
             while not L[j].startswith('```'): j += 1
-            o.append('<pre>' + html.escape('\n'.join(L[i + 1:j])) + '</pre>'); i = j + 1; continue
+            o.append('<pre>' + mono('\n'.join(L[i + 1:j])) + '</pre>'); i = j + 1; continue
         if m := re.match(r'(#{1,4}) (.*)', l):
             n = min(len(m[1]), 3); o.append(f'<h{n}>{inline(m[2])}</h{n}>'); i += 1; continue
         if l.startswith('|') and i + 1 < len(L) and re.match(r'^\|[\s:|-]+\|$', L[i + 1]):

@@ -2737,3 +2737,4 @@
 13:17	IM-1578	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_privacy_terms.html	화면/회원/개인정보처리방침_화면.pdf	6번
 13:17	IM-1578	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:17	IM-1578	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+13:23	배포-1	A	1차	STB-129	main에 오른 뒤에 넣음	시작 전. 1차와 2~4차 일이 먼저. 시연 사이트 적용은 28일 뒤 별도 승인	그 밖	tools/pdfgen/bat, api/batch.py	API/자동_배치_작업.pdf	3번

@@ -10,6 +10,9 @@ import Foundation
 
 let args = CommandLine.arguments
 let inURL = URL(fileURLWithPath: args[1]); let outURL = URL(fileURLWithPath: args[2])
+// 2026-12-25: 앞서 만든 PDF가 남아 있으면 지운다. 컴퓨터가 바빠 새로 쓰기 전에 4초가 지나면
+// 옛 파일의 크기를 보고 끝난 줄 알아, 옛 PDF를 둔 채 성공(0)으로 끝나던 것을 막는다.
+try? FileManager.default.removeItem(at: outURL)
 let landscape = args.count > 3 ? args[3] != "portrait" : true
 let mm: (String) -> CGFloat = { CGFloat(Double($0)!) * 72 / 25.4 }
 let mv = args.count > 4 ? mm(args[4]) : mm("12"), mh = args.count > 5 ? mm(args[5]) : mm("10")
