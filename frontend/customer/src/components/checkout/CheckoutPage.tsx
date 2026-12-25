@@ -9,6 +9,7 @@ import { mediaSrc } from "@/config/site";
 import { channelFromUserAgent } from "@/lib/channel";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
+import { AREA_UNVERIFIED, ISLAND_NOTE } from "@/config/delivery";
 import { createOrder, getMe, quote as fetchQuote, rememberPlaced, startPayment, type Address, type OrderLine, type Quote } from "@/lib/order";
 import { completeHref, LOCK_RETRY_TEXT, PAY_METHODS, startKeyFor, type StartKey } from "@/lib/payment";
 import { DELIVERY_PLACES as PLACE } from "@/lib/orderStatus";
@@ -34,6 +35,7 @@ const EMPTY: Draft = EMPTY_ADDRESS;
 
 const ERROR_TEXT: Record<string, string> = {
   DELIVERY_AREA_NOT_SUPPORTED: "We can't deliver to this address yet. Please use a different delivery address.",
+  DELIVERY_AREA_UNVERIFIED: `${AREA_UNVERIFIED} Please use a different address, or contact Customer Service.`,
   DELIVERY_AREA_CHECK_UNAVAILABLE: "We couldn't check whether we deliver to this address. Please try again in a moment.",
   OUT_OF_STOCK: "Some items just sold out. Please review your bag.",
   PRODUCT_NOT_ORDERABLE: "Some items are no longer available. Please review your bag.",
@@ -321,6 +323,7 @@ function Checkout() {
                     )}
                   </div>
                 )}
+                <p className={styles.small}>{ISLAND_NOTE}</p>
                 {areaError && (
                   <p className={form.alert} role="alert">
                     {areaError}

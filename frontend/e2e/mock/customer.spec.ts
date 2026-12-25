@@ -233,7 +233,7 @@ test("요청이 몰려 저장하지 못하면 수신 동의에서도 잠시 뒤 
   await me(page);
   await page.route("**/api/members/me/consents", (r) => (r.request().method() === "PUT" ? locked(r) : json(r, { items: [{ item: "ADVERTISING_EMAIL", agreed: false, changedAt: "2026-12-05T10:00:00" }] })));
   await page.goto(`${CUSTOMER}/account`);
-  await page.getByRole("checkbox", { name: /Email/ }).check();
+  await page.getByRole("checkbox", { name: /^Email/ }).check();
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText(BUSY)).toBeVisible();
 });
@@ -313,7 +313,7 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await page.route("**/api/members/me/addresses/1", (r) => json(r, a));
   await page.route("**/api/members/orders/quote", (r) => (alive ? json(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] }) : json(r, { code: "UNAUTHORIZED" }, 401)));
   await page.goto(`${CUSTOMER}/checkout`);
-  await expect(page.getByLabel("Mobile number*")).toHaveValue(/9876/);
+  await expect(page.getByLabel("Phone number*")).toHaveValue(/9876/);
   alive = false;
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
@@ -321,5 +321,36 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await me(page, "M2");
   await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
   await submitLogin(page, "u@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
-  await expect(page.getByLabel("Mobile number*")).toHaveValue("");
+  await expect(page.getByLabel("Phone number*")).toHaveValue("");
+});
+
+test("배송을 확인하고 있는 섬 지역: 결제로 넘어가지 않고 까닭을 알리며, 배송할 수 없다고 단정하지 않는다 (대기-57 A)", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  const a = { deliveryAddressId: 1, defaultYn: true, aliasNm: "Home", recipientNm: "Test", recipientPhone: "01098765432", postalCode: "23100", roadAddr: "Incheon", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [a] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, a));
+  await page.route("**/api/members/orders/quote", (r) => (r.request().postData()?.includes("23100") ? json(r, { code: "DELIVERY_AREA_UNVERIFIED" }, 409) : json(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-25", items: [] })));
+  await page.goto(`${CUSTOMER}/checkout`);
+  await expect(page.getByText("Delivery to some islands may be difficult.")).toBeVisible();
+  await expect(page.getByLabel("Phone number*")).toHaveValue("01098765432");
+  await page.getByRole("button", { name: "Continue" }).click();
+  const alert = page.getByRole("region", { name: "Delivery address" }).getByRole("alert");
+  await expect(alert).toContainText("We're still checking whether we can deliver to this area");
+  await expect(alert).not.toContainText("can't deliver to");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+});
+
+test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 수 있는 길을 보인다 (STB-103)", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.route("**/api/members/orders/O1", (r) => json(r, { orderNo: "O1", orderedAt: "2026-11-01T10:00:00", orderStatusCd: "DELIVERED", paymentAmt: 199000, address: {}, items: [], refunds: [], waybills: [], cancelable: false }));
+  await page.route("**/api/members/orders/O1/returns", (r) => json(r, { returnBy: null, candidates: [], claims: [{ claimNo: "C1", claimStatusCd: "REJECTED", faultPartyCd: "CUSTOMER", requestedAt: "2026-11-05T10:00:00", withdrawable: false, items: [] }] }));
+  await page.goto(`${CUSTOMER}/account/orders/O1`);
+  const s = page.getByRole("region", { name: "Returns" });
+  await expect(s).toContainText("Closed – item not received");
+  await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
+  await expect(s).not.toContainText(/reject/i);
 });

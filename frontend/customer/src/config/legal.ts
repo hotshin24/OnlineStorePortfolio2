@@ -448,7 +448,7 @@ export const termsSections: InfoSection[] = [
     heading: "Delivery",
     blocks: [
       "We dispatch your order within 3 business days of payment. Saturdays, Sundays and public holidays are not business days.",
-      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment.",
+      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment. Delivery to some other islands may also be difficult: if we cannot deliver your order, we contact you and refund it in full.",
       "When your order leaves our warehouse we send you a notice with the tracking number, and you can follow your order in [My Account](/account/orders). An order may be sent in more than one parcel.",
       "If you need to change the delivery address, please contact [Customer Service](/customer-service) as soon as possible. We can change it until the warehouse starts preparing your order.",
       "If we cannot dispatch your order on time, we tell you. If an item turns out to be out of stock after you have paid, we let you know and refund the amount you paid for it within 3 business days of your payment.",

@@ -52,7 +52,7 @@ export const RETURN_REASONS = [
   { value: "OTHER", label: "Other", seller: false },
 ];
 export const RETURN_REASON: Record<string, string> = Object.fromEntries(RETURN_REASONS.map((r) => [r.value, r.label]));
-export const RETURN_STATUS: Record<string, string> = { APPROVED: "In progress", COMPLETED: "Completed", WITHDRAWN: "Cancelled" };
+export const RETURN_STATUS: Record<string, string> = { APPROVED: "In progress", COMPLETED: "Completed", WITHDRAWN: "Cancelled", REJECTED: "Closed – item not received" };
 
 const base = (orderNo: string) => `/api/members/orders/${encodeURIComponent(orderNo)}/returns`;
 
