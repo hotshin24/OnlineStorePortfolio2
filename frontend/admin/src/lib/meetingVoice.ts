@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Meeting } from "./meeting";
 import { howToRead, VOICE_NAMES } from "./readAloud";
 import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
 
@@ -34,9 +33,6 @@ export function sayLines(root: Element | null): string[] {
   if (!root) return [];
   return [...(root.matches("[data-say]") ? [root] : []), ...root.querySelectorAll("[data-say]")].filter((e) => e.checkVisibility()).map((e) => clean(e.textContent)).filter(Boolean);
 }
-
-/** 이어 물을 때 함께 보낼 수 있는 품번: 업무 규칙이 찾은 상품. 하나면 그것, 둘 이상이면 사람이 고른다 */
-export const followStyles = (m: Meeting | null): string[] => [...new Set((m?.conflicts ?? []).map((c) => c.styleNo))];
 
 /** @param busy 답을 기다리는 중. onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
 export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text: string) => boolean }) {

@@ -89,7 +89,7 @@ export function systemCheckText(k: SystemCheck): string[] {
 }
 
 /** 종합 카드의 값 셋. 서버의 규칙이 정해진 모양으로 쓴 근거 문장에서만 읽고, 읽지 못하면 없는 것으로 둔다 */
-export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; period: string; dates: string }; stock?: { qty: string; what: string } };
+export type Metrics = { styleNo: string; pairs: string[]; discount?: string; rank?: { rank: string; qty: string; period: string; dates: string }; stock?: { qty: string; what: string }; /** 결재 요청의 번호: 근거 문장에 하나만 있을 때 */ requestNo?: string };
 /**
  * 판매 순위를 센 기간. 서버가 넘긴 조회 조건에서만 읽는다: 7일이고 끝이 오늘이나 어제일 때만 "최근 7일", 아니면 날짜를 적는다 (HX-18).
  * 기간이 다른 조회가 섞였거나 읽지 못하면 null이고, 그때는 순위를 보이지 않는다.
@@ -114,6 +114,8 @@ export function metricsOf(l: Conflict[], basis: Basis[]): Metrics[] {
     m.pairs.push(c.pair);
     for (const { fact } of c.sides) {
       const d = /최대 할인율 ([\d.]+)%/.exec(fact), r = /^판매 순위 (\d+)위, ([\d,]+)장/.exec(fact);
+      const no = /가격 변경 요청 (PCR-\d{8}-\d{3,})/.exec(fact)?.[1];
+      if (d && no) m.requestNo = no;
       if (d) m.discount = d[1].replace(/\.0+$/, "");
       if (r && period) m.rank = { rank: r[1], qty: r[2], ...period };
       if (fact.startsWith("재고 ")) {
@@ -165,3 +167,8 @@ export function checksRead(c: Child): { violated: number; unverified: number; fa
   const l = [...runs.values()], sum = (f: (x: { v: number; u: number; f: boolean }) => number) => l.reduce((a, x) => a + f(x), 0);
   return { violated: sum((x) => x.v), unverified: sum((x) => x.u), failed: l.filter((x) => x.f).length };
 }
+
+/** 이어 물을 때 함께 보낼 품번의 후보: 앞 회차에서 서버가 견준 상품. 가까운 회차부터, 겹치지 않게 */
+export const followStyles = (answers: unknown[]): string[] => [...new Set([...answers].reverse().flatMap((a) => (readMeeting(a)?.conflicts ?? []).map((c) => c.styleNo)))];
+/** 그 회차가 자료를 조회한 때 (가장 늦은 것) */
+export const readTime = (m: Meeting | null): string | null => (m?.basis ?? []).reduce<string | null>((a, b) => (b.readAt && (!a || b.readAt > a) ? b.readAt : a), null);

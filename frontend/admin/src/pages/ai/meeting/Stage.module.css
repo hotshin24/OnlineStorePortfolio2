@@ -513,3 +513,283 @@
     animation: none;
   }
 }
+
+/* 회차 (HACDS). 사람이 물은 말이 가장 크고, 앞 회차는 줄어든 채로 위에 남는다 */
+.rounds {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp25);
+  margin: 0 0 var(--sp25);
+  padding: 0;
+  list-style: none;
+}
+
+/* 2차로 내려가도 1차의 결론이 화면 위에 보이게 */
+.now {
+  scroll-margin-top: 300px;
+}
+
+.asked {
+  display: flex;
+  gap: var(--sp15);
+  align-items: center;
+  word-break: keep-all;
+}
+
+.asked .no {
+  flex: none;
+  padding: var(--sp05) var(--sp15);
+  font-size: var(--fs20);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  background: var(--c-hero-from);
+}
+
+.asked svg {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.asked small {
+  font-size: var(--fs16);
+  color: var(--c-text-sub);
+}
+
+.asked p {
+  margin: 0;
+  font-size: var(--fs32);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.past {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface-alt);
+  border-left: 6px solid var(--c-text-sub);
+}
+
+.past .asked p {
+  font-size: var(--fs21);
+}
+
+.past .asked svg {
+  width: 30px;
+  height: 30px;
+}
+
+.past > p {
+  margin: 0;
+}
+
+.did {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs16);
+  list-style: none;
+}
+
+.did li {
+  display: flex;
+  gap: var(--sp05);
+  align-items: center;
+}
+
+.did svg {
+  width: 20px;
+  height: 20px;
+}
+
+.did small {
+  color: var(--c-text-sub);
+}
+
+.kept {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp30);
+  align-items: baseline;
+}
+
+.kept p {
+  margin: 0;
+  font-size: var(--fs16);
+}
+
+.kept b {
+  margin-right: var(--sp05);
+  font-size: var(--fs28);
+}
+
+.keptSay {
+  flex: 1 1 400px;
+}
+
+.phase {
+  display: flex;
+  gap: var(--sp15);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs28);
+  font-weight: 700;
+}
+
+.phase:empty {
+  display: none;
+}
+
+.phase i {
+  width: 16px;
+  height: 16px;
+  background: var(--c-series-1);
+  border-radius: 50%;
+  animation: glow 1.1s ease-in-out infinite;
+}
+
+.phase small {
+  font-size: var(--fs18);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.absent {
+  margin: 0;
+  font-size: var(--fs18);
+  color: var(--c-text-sub);
+}
+
+/* 묻는 칸: 말과 글을 한 자리에서. 테두리의 색으로 누구 차례인지도 보인다 */
+.askBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+  padding: var(--sp20) var(--sp25);
+  background: var(--c-surface);
+  border: 2px solid var(--c-hero-from);
+}
+
+.askBox form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+.askBox textarea {
+  font-size: var(--fs21);
+}
+
+.askBox fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.askBox[data-voice="listening"] {
+  border: 6px solid var(--c-error);
+}
+
+.askBox[data-voice="reading"] {
+  border: 6px solid var(--c-series-1);
+}
+
+.askRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  align-items: stretch;
+}
+
+.askRow > label {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.mic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp05);
+  align-items: center;
+  justify-content: center;
+  min-width: 170px;
+  padding: var(--sp10) var(--sp20);
+  font: inherit;
+  font-size: var(--fs18);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  cursor: pointer;
+  background: var(--c-hero-from);
+  border: 0;
+}
+
+.mic svg {
+  width: 40px;
+  height: 40px;
+}
+
+.mic:disabled {
+  color: var(--c-text-sub);
+  cursor: default;
+  background: var(--c-surface-alt);
+}
+
+.mic[aria-pressed="true"] {
+  background: var(--c-error);
+}
+
+.who2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp15);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs28);
+  font-weight: 700;
+}
+
+.who2:empty {
+  display: none;
+}
+
+.who2 b {
+  padding: 2px var(--sp10);
+  font-size: var(--fs20);
+  color: var(--c-on-hero);
+  background: var(--c-hero-from);
+}
+
+.who2 span {
+  flex-basis: 100%;
+  font-size: var(--fs24);
+  font-weight: 400;
+}
+
+.who2 small {
+  font-size: var(--fs16);
+  font-weight: 400;
+}
+
+/* 지금 읽는 문장 */
+.now [data-saying] {
+  outline: 4px solid var(--c-series-4);
+  outline-offset: 4px;
+}
+
+.subject {
+  margin: 0;
+  font-size: var(--fs18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phase i {
+    animation: none;
+  }
+}

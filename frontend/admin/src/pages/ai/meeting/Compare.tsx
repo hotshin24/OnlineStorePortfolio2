@@ -1,0 +1,74 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import { TEXT } from "../../../config/meetingText";
+import { adminCall } from "../../../lib/api";
+import { dateTime, num } from "../../../lib/format";
+import type { Metrics } from "../../../lib/meeting";
+import { fetchPriceRequest } from "../../../lib/prices";
+import { can, useMe } from "../../../lib/session";
+import type { Scenario, Simulation } from "../../../lib/simulator";
+import form from "../../../components/ui/Form.module.css";
+import styles from "./Compare.module.css";
+
+// 대안 비교 (HACDS-1 A). 값은 모두 서버의 할인 계산(AI를 부르지 않는 조회)에서 온다. 어느 하나를 권하거나 판정하지 않고, 결정은 가격 결재 화면에서 사람이 한다.
+const simulate = (no: string, rates: number[]) => adminCall<Simulation>(`/api/admin/stats/products/${encodeURIComponent(no)}/simulation?scenarios=${rates.map((r) => `${r}:0`).join(",")}`);
+const STATUS: Record<string, string> = { PENDING: "결재 대기", APPROVED: "승인", REJECTED: "반려", EXPIRED: "결재 기한 경과" };
+
+export function Compare({ m, unit }: { m: Metrics; unit: string }) {
+  const { data: me } = useMe(), rate = m.discount && /^\d{1,2}$/.test(m.discount) && Number(m.discount) <= 90 ? Number(m.discount) : null, allowed = can(me, "SYS_STAT_PRODUCT");
+  // 한도를 먼저 알아야 가운데 안을 정할 수 있어 두 번 묻는다. 카드에는 한 번에 받은 값만 쓴다
+  const first = useQuery({ queryKey: ["compare", m.styleNo, rate], queryFn: () => simulate(m.styleNo, [rate!, 0]), enabled: allowed && rate !== null, retry: false });
+  const limit = first.data?.actual.discountLimitRt ?? null, mid = rate !== null && limit !== null && Number.isInteger(limit) && limit > 0 && limit < rate ? limit : null;
+  const second = useQuery({ queryKey: ["compare", m.styleNo, rate, mid], queryFn: () => simulate(m.styleNo, [rate!, mid!, 0]), enabled: mid !== null, retry: false });
+  if (!m.discount || !allowed) return null;
+  const v = mid !== null ? second.data : first.data, error = first.error ?? second.error;
+  return (
+    <section className={styles.box} aria-labelledby="compare-h">
+      <h2 id="compare-h">{TEXT.compare} <span>할인율은 정가 대비</span></h2>
+      {rate === null ? <p>할인율이 정수가 아니어서 비교할 수 없습니다.</p> : error ? <p>{TEXT.notFound}</p> : !v ? <p>계산하는 중입니다.</p> : <Cards v={v} m={m} rate={rate} limit={limit} unit={unit} />}
+      <p className={styles.note}>{TEXT.compareNote}</p>
+      <Decide m={m} />
+    </section>
+  );
+}
+
+function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: number; limit: number | null; unit: string }) {
+  const list = v.actual.listPriceAmt, prices = v.scenarios[0]?.prices ?? [];
+  if (!v.scenarios.length) return <p>최근 {v.days}일에 판매가 없어 비교할 수 없습니다.</p>;
+  // 서버의 계산은 지금 판매가에서 깎는다. 판매가가 정가와 같을 때만 "정가 대비"와 같은 값이다
+  if (list === null) return <p>정가를 볼 수 없어 정가 대비로 비교할 수 없습니다.</p>;
+  if (!prices.length || prices.some((p) => p.currentAmt !== list)) return <p>지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.</p>;
+  return <ul className={styles.cards}>{v.scenarios.map((s) => <Card key={s.discountRt} s={s} m={m} rate={rate} limit={limit} unit={unit} />)}</ul>;
+}
+
+function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: number; limit: number | null; unit: string }) {
+  const price = s.prices[0].newAmt, over = s.prices.some((p) => p.overLimit), all = s.sellOut ?? [], seen = all.length > 0 && all.every((x) => x.qty !== null && x.amt !== null);
+  const one = seen && m.stock ? all.find((x) => `${x.color} / ${x.size}` === m.stock!.what && String(x.qty) === m.stock!.qty) : undefined;
+  const total = seen ? { qty: all.reduce((a, x) => a + x.qty!, 0), amt: all.reduce((a, x) => a + x.amt!, 0) } : null, main = one ?? total;
+  return (
+    <li className={over ? styles.over : ""}>
+      <h3>{s.discountRt === 0 ? TEXT.noDiscount : s.discountRt === rate ? TEXT.asRequested : TEXT.inLimit}</h3>
+      <p className={styles.rate}>{s.discountRt}<small>%</small></p>
+      <dl>
+        <dt>{TEXT.price}</dt><dd>{num(price)}원</dd>
+        <dt>{TEXT.limit}</dt><dd>{s.discountRt === 0 ? "해당 없음" : limit === null ? "확인하지 못함" : over ? <b>한도 {limit}%를 {s.discountRt - limit}%p 초과</b> : `한도 ${limit}% 이내`}</dd>
+        <dt>{TEXT.sellOut}<small>{TEXT.sellOutNote}</small></dt>
+        <dd>{main ? <>{num(main.amt)}원<small>{one ? `${m.stock!.what} ${num(one.qty)}${unit}` : `모든 컬러와 사이즈 ${num(total!.qty)}${unit}`}</small></> : "재고를 볼 수 없음"}{one && total && all.length > 1 && <small>모든 컬러와 사이즈 {num(total.qty)}{unit}이면 {num(total.amt)}원</small>}</dd>
+      </dl>
+    </li>
+  );
+}
+
+/** 사람의 결정으로 이어지는 자리. 결정하고 돌아오면 서버에서 요청을 다시 읽는다 */
+function Decide({ m }: { m: Metrics }) {
+  const { data: me } = useMe(), ok = can(me, "PRD_PRICE_CHANGE") && !!m.requestNo;
+  const q = useQuery({ queryKey: ["priceRequest", m.requestNo], queryFn: () => fetchPriceRequest(m.requestNo!), enabled: ok, retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always" });
+  if (!ok) return null;
+  const r = q.data;
+  return (
+    <div className={styles.decide}>
+      <p role="status">{TEXT.request}: <b>{q.error ? TEXT.notFound : !r ? "읽는 중" : r.revokedAt ? "철회" : (STATUS[String(r.approvalStatusCd)] ?? "확인하지 못함")}</b>{r?.approvalDecidedAt ? ` · ${dateTime(r.approvalDecidedAt)}` : ""} <span className={form.small}>{m.requestNo}</span></p>
+      <Link to={`/products/price-changes/${m.requestNo}`}>{TEXT.decide}</Link>
+    </div>
+  );
+}

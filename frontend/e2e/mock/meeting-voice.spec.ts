@@ -27,9 +27,9 @@ const report = (...styles: string[]) => ({
   text: "두 도우미의 답을 모았습니다.\n최종 판단과 승인은 사람이 합니다.", tables: [], drafts: [], products: [], fake: true, checkPoints: [], links: [], sources: [],
   meeting: { conflicts: styles.map((styleNo) => ({ styleNo, pair: "할인 요청이 있는데 재고가 적음", sides: [{ agent: "가격 결재 도우미", fact: "가격 변경 요청 PCR-20261225-001, 최대 할인율 60%, 결재 대기" }, { agent: "운영 도우미", fact: "재고 Black / M 3장" }] })), notCompared: [], basis: [], order: [] },
 });
-const box = (page: Page) => page.getByRole("region", { name: "음성으로 묻기" });
+const box = (page: Page) => page.getByRole("region", { name: "말이나 글로 묻기" });
 const question = (page: Page) => box(page).getByRole("textbox");
-const press = (page: Page, name: string) => box(page).getByRole("button", { name, exact: true }).click();
+const press = (page: Page, name: string) => box(page).getByRole("button", { name: name === "보내기" ? /^(회의 시작|보내기)$/ : name, exact: true }).click();
 async function room(page: Page, steps = [ok(report("MW26FWSB103"), EXTRA)], mode?: "ready" | "none") {
   await voice(page, mode);
   await adminSession(page, ["INV_STOCK:READ"], [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실", examples: ["오늘 아침 회의를 준비해 주세요."] }]);
@@ -72,7 +72,7 @@ test("말하기 → 인식한 문장 확인 → 보내기 → 진행자가 읽�
   expect(spoken.join(" ")).toContain("최종 판단과 승인은 사람이 합니다.");
   expect(spoken.join(" "), "에이전트가 쓴 글은 읽지 않는다").not.toContain("에이전트가 쓴 글");
 
-  await expect(box(page)).toContainText("이 상품을 두고 묻습니다: MW26FWSB103. 값은 다시 조회합니다.");
+  await expect(box(page)).toContainText("이 회의의 상품: MW26FWSB103");
   await ask(page, "40퍼센트로 바꾸면 어때");
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "40퍼센트로 바꾸면 어때", context: { screenCd: "STYLE_DETAIL", targetNo: "MW26FWSB103" } });
@@ -111,7 +111,7 @@ test("답을 기다리는 동안에는 분석 중이고 마이크를 켤 수 없
   await ask(page, "아침 회의 해 줘");
   await expect(box(page).getByRole("status")).toContainText("분석 중");
   await expect(box(page).getByRole("button", { name: "누르고 말하기" })).toBeDisabled();
-  await expect(box(page).getByRole("button", { name: "보내기" })).toBeDisabled();
+  await expect(box(page).getByRole("button", { name: /^(회의 시작|보내기)$/ })).toBeDisabled();
 });
 
 test("알아듣지 못하면 까닭을 말하고 같은 자리에서 글로 보낸다", async ({ page }) => {
