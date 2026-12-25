@@ -22,6 +22,12 @@ export function sino(n: number): string {
 const ONE = ["", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉"], TEN = ["", "열", "스물", "서른", "마흔", "쉰", "예순", "일흔", "여든", "아흔"];
 /** 물건을 세는 말: 3장 → 세 장. 100부터는 한자어로 */
 const native = (n: number) => (n < 1 || n > 99 ? sino(n) : n === 20 ? "스무" : TEN[Math.floor(n / 10)] + ONE[n % 10]);
+/**
+ * 화면의 문장 가운데 소리로 읽을 것. 처리해 달라는 말에 "승인은 하지 않았습니다."로 시작하는 답은 그 말과 다음 문장(누가 정하는지)만 읽고 나머지는 화면에 둔다.
+ * 글을 바꾸거나 만들지 않고 고르기만 한다. 그 밖의 답은 모두 읽는다
+ */
+export const toRead = (lines: string[]): string[] => (/^(승인|반려|결재|철회)[은는] 하지 않았습니다\.?$/.test(lines[0] ?? "") ? lines.slice(0, 2) : lines);
+
 const num = (s: string) => Number(s.replace(/,/g, ""));
 const number = (s: string) => { const [whole, part] = s.split("."); return sino(num(whole)) + (part ? ` 점 ${[...part].map((d) => DIGIT[+d]).join("")}` : ""); };
 const spell = (s: string) => s.replace(/[A-Z]+|\d+/g, (x) => (/\d/.test(x) ? [...x].map((d) => (d === "0" ? "공" : DIGIT[+d])) : [...x].map((c) => LETTER[c])).join("") + " ").replace(/-/g, "").replace(/\s+/g, " ").trim();
