@@ -20,6 +20,8 @@ export type InquiryPhoto = { attachmentId: number; name: Maybe<string>; size: nu
 export type InquiryMessage = {
   messageId: number; writer: string; body: Maybe<string>; event: Maybe<string>; eventDetail: Maybe<{ status?: string }>; correctedMessageId: Maybe<number>; sentAt: string; photos: InquiryPhoto[];
   memo: boolean; adminName: Maybe<string>; customerReadAt: Maybe<string>; hiddenAt: Maybe<string>; hiddenReason: Maybe<string>; hideable: boolean;
+  /** 고객의 글에서 금칙어에 걸린 말. 문의는 막지 않고 상담원에게 표시만 한다 (IM-1422 A) */
+  roughWords?: string[];
 };
 export type InquiryDetail = {
   inquiryId: number; rowVersion: number; inquiryNo: string; kind: string; type: string; title: string; status: string; closeReason: Maybe<string>; receivedAt: string; answeredAt: Maybe<string>; closedAt: Maybe<string>;
