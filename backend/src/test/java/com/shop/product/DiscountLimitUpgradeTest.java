@@ -69,7 +69,7 @@ class DiscountLimitUpgradeTest {
                 oldRequests(jdbc);
                 Location[] only = Arrays.stream(f.getConfiguration().getLocations()).filter(l -> !l.toString().contains("testdata")).toArray(Location[]::new);
                 java.util.function.Consumer<String> upTo = v -> Flyway.configure().configuration(f.getConfiguration()).locations(only).target(v).load().migrate();
-                upTo.accept("45");   // V46이 한 일만 견주게, 그 앞과 뒤의 파일은 따로 올린다
+                upTo.accept("45?");   // V46이 한 일만 견주게, 그 앞과 뒤의 파일은 따로 올린다. "?"는 V45가 아직 없어도 그 앞까지 올린다는 뜻이다
                 Map<String, List<String>> cols = new LinkedHashMap<>();
                 jdbc.query("SELECT c.TABLE_NAME, c.COLUMN_NAME FROM information_schema.COLUMNS c JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'"
                         + " WHERE c.TABLE_SCHEMA = DATABASE() AND LEFT(c.TABLE_NAME, 4) IN ('PRD_', 'ORD_', 'PAY_', 'INV_') ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
