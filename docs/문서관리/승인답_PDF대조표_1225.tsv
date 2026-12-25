@@ -1308,9 +1308,9 @@
 10:58	IM-1363	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
 10:58	IM-1363	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:58	IM-1363	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
-10:58	IM-1567	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
-10:58	IM-1567	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
-10:58	IM-1567	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+10:58	IM-1567	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+10:58	IM-1567	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_inquiry.html	화면/회원/고객센터_화면.pdf	29번
+10:58	IM-1567	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:58	대기-56	A	1차	STB-110	main에 오른 뒤에 넣음	결정 A (12-25 10:58, 11:11). 구현 중	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 10:58	대기-56	A	1차	STB-110	main에 오른 뒤에 넣음	결정 A (12-25 10:58, 11:11). 구현 중	정책명세	tools/pdfgen/policy/dlv_content.py	정책명세/배송도메인_정책명세.pdf	8번
 10:58	대기-56	A	1차	STB-110	main에 오른 뒤에 넣음	결정 A (12-25 10:58, 11:11). 구현 중	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
@@ -1432,18 +1432,18 @@
 11:11	NS-123	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:11	NS-123	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 11:11	NS-123	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
-11:11	IM-1411	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
-11:11	IM-1411	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
-11:11	IM-1411	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:11	IM-1412	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
-11:11	IM-1412	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
-11:11	IM-1412	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:11	IM-1413	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
-11:11	IM-1413	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
-11:11	IM-1413	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:11	IM-1414	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
-11:11	IM-1414	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
-11:11	IM-1414	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:11	IM-1411	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+11:11	IM-1411	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
+11:11	IM-1411	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:11	IM-1412	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+11:11	IM-1412	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
+11:11	IM-1412	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:11	IM-1413	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/dsp_content.py	정책명세/마케팅전시_정책명세.pdf	9번
+11:11	IM-1413	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_display.html	화면/관리자/관리자_전시_화면.pdf	22번
+11:11	IM-1413	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:11	IM-1414	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/dsp_content.py	정책명세/마케팅전시_정책명세.pdf	9번
+11:11	IM-1414	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_display.html	화면/관리자/관리자_전시_화면.pdf	22번
+11:11	IM-1414	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:11	IM-1364	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/pay_content.py	정책명세/결제도메인_정책명세.pdf	8번
 11:11	IM-1364	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_account.html	화면/회원/회원계정_화면.pdf	6번
 11:11	IM-1364	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
