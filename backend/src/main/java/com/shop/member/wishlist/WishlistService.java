@@ -46,7 +46,7 @@ public class WishlistService {
 
     /** available이 거짓이면 이름만 있고 나머지는 null. source는 찜한 화면이고, 지운 찜을 되돌릴 때 화면이 이 값을 그대로 다시 보낸다 */
     public record Item(long wishlistItemId, long styleColorId, LocalDateTime wishlistedAt, String source, boolean available, String styleNo, String styleNm, String colorCd,
-                       String colorDisplayNm, String thumbnailUrl, String hoverImageUrl, BigDecimal salePriceAmt, BigDecimal compareBasePriceAmt, BigDecimal discountRt,
+                       String colorDisplayNm, String thumbnailUrl, String hoverImageUrl, BigDecimal salePriceAmt, BigDecimal compareBasePriceAmt, Integer discountRt,
                        String saleState, LocalDateTime saleStartAt, Boolean soldOut, Long preferredSkuId, List<Size> sizes) {}
 
     /** totalCount는 첫 쪽만 */

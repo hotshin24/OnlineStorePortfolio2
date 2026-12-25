@@ -20,7 +20,7 @@ public class ColorItem {
     public BigDecimal salePriceAmt;
     public Long priceHistId;
     public BigDecimal comparisonBasePriceAmt;
-    public BigDecimal discountRt;
+    public Integer discountRt;
     public String styleSaleStatusCd;
     public LocalDateTime styleSaleStartAt;
     public LocalDateTime styleSaleEndAt;
