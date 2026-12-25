@@ -379,7 +379,6 @@ public class PointLedgerService {
 
     /**
      * 확정된 적립을 거둔다 (12-3 A, PYC-210 A). 그 적립 건에서 먼저, 모자라면 기한이 이른 다른 건에서. 처음 준 금액을 넘겨 거두지 않는다.
-     * 쓰지 못하고 사라진 금액은 거둘 것이 아니다(23번): 500원 중 200원을 쓰고 300원이 소멸했으면 200원까지만. 모자란 금액에도 넣지 않는다.
      * 모자란 금액은 돌려주기만 한다. 잔액은 음수가 되지 않는다. 환불에서 빼거나 알리는 일은 부르는 쪽이 같은 트랜잭션에서 한다.
      *
      * @param cause               거두는 원인. 예: CLAIM_ITEM:{클레임 상품}:{승인 수량 누계}, RESTRICT:{노출 제한}
@@ -425,9 +424,9 @@ public class PointLedgerService {
         return new Clawback(null, got, want - got);
     }
 
-    /** 거둘 수 있는 금액: 준 금액에서 이미 거둔 것, 환불에서 뺀 것, 쓰지 못하고 사라진 것을 뺀다 */
+    /** 거둘 수 있는 금액: 준 금액에서 이미 거둔 것과 환불에서 뺀 것을 뺀다. 쓰지 못하고 소멸한 금액을 뺄지는 답을 기다린다 (PYC-256, 가지 s28-point-lapsed-pending) */
     private long collectable(PointLedgerRow a, String key, long amt, long deductedFromRefundAmt) {
-        return Math.max(0, Math.min(amt, a.pointAmt - mapper.sumClawedBack(a.pointLedgerId, key) - deductedFromRefundAmt - mapper.sumLapsed(a.pointLedgerId, today())));
+        return Math.max(0, Math.min(amt, a.pointAmt - mapper.sumClawedBack(a.pointLedgerId, key) - deductedFromRefundAmt));
     }
 
     /** 유효기한이 지난 적립 건의 남은 금액을 없앤다. 회원 한 명이 트랜잭션 하나. 없앤 금액을 돌려준다 */
