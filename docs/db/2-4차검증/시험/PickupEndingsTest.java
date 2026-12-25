@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 /**
  * 23번의 독립 시험 (DB 없음): 회수가 끝까지 갈 수 있는지. 16번의 서비스와 규칙은 진짜이고 매퍼만 메모리 저장소다.
  * MySQL의 잠금, CHECK, FK, HTTP는 보지 않는다. 이 파일은 com.shop.pickup.service 패키지에 두고 돌린다.
+ * 원본은 23번의 docs/db/2-4차검증/시험이고, "다시 접수한 뒤" 시험 두 개는 16번이 더했다.
  */
 class PickupEndingsTest {
 
@@ -91,7 +92,7 @@ class PickupEndingsTest {
         arrive(1);
         counts.count(1, "BARCODE_SCAN", List.of(new PickupCountService.CountLine(1, 1, 0), new PickupCountService.CountLine(2, 1, 0)), waybills.get(1L).rowVer, 7);
         System.out.println("세고 난 뒤: 반품1 " + status(1) + ", 반품2 " + status(2));
-        counts.resolve(1, 2, 0, 1, 0, line(1, 2).rowVer, 7);
+        counts.resolve(1, 2, 0, 1, 0, null, line(1, 2).rowVer, 7);
         assertThat(status(1)).isEqualTo("PICKUP_COMPLETED");
         assertThat(status(2)).isEqualTo("PICKUP_COMPLETED");
         assertThat(items.get(2L).notArrivedQty).isEqualTo(1);
@@ -135,6 +136,37 @@ class PickupEndingsTest {
         assertThat(items.get(1L).pickupRequestItemStatusCd).isEqualTo("COMPLETED");
         assertThat(items.get(1L).arrivedQty).isEqualTo(2);
         assertThat(waybills.get(2L).pickupWaybillManualCheckReasonCd != null || requests.get(1L).pickupManualCheckReasonCd != null).as("예외 처리함에 올라감").isTrue();
+    }
+
+    @Test
+    @DisplayName("방문 실패 뒤 다시 접수했는데 옛 박스를 가져감: 기록만 저장하고, 새 접수를 정리한 뒤 다시 읽으면 따라간다")
+    void oldBoxAfterRebooking() {
+        booked(Map.of(1L, 2), List.of(Map.of(1L, 2), Map.of(1L, 2)));
+        waybills.get(2L).pickupWaybillStatusCd = "INVOICE_CANCELED";
+        event(1, "PICKUP_FAIL", at.plusHours(5), "CUSTOMER_ABSENT");
+        waybills.get(2L).pickupWaybillStatusCd = "INVOICE_ISSUED";   // 다시 접수한 새 박스 자리
+        int before = events.size();
+        event(1, "PICKUP", at.plusDays(1), null);
+        assertThat(events.size()).isGreaterThan(before);
+        assertThat(waybills.get(1L).pickupWaybillStatusCd).isEqualTo("PICKUP_FAILED");
+        assertThat(waybills.get(1L).pickupWaybillManualCheckReasonCd).isEqualTo("OTHER");
+        assertThatThrownBy(() -> counts.arrive(1, at, "창고에서 확인", waybills.get(1L).rowVer, 7)).hasMessageContaining("다시 접수");
+        waybills.get(2L).pickupWaybillStatusCd = "INVOICE_CANCELED";
+        event(1, "PICKUP", at.minusDays(1).plusDays(1), null);   // 새 기록이 없어도 다시 판단한다
+        assertThat(waybills.get(1L).pickupWaybillStatusCd).isEqualTo("PICKED_UP");
+    }
+
+    @Test
+    @DisplayName("한 박스에 두 반품, 한쪽이 먼저 끝남: 남은 쪽을 셀 수 있고 끝난 쪽의 수량은 그대로다")
+    void countMergedBoxAfterOneClosed() {
+        booked(Map.of(1L, 1, 2L, 2), List.of(Map.of(1L, 1, 2L, 2)));
+        arrive(1);
+        requests.get(1L).pickupRequestStatusCd = "PICKUP_COMPLETED";
+        items.get(1L).pickupRequestItemStatusCd = "COMPLETED";
+        items.get(1L).arrivedQty = 1;
+        counts.count(1, "BARCODE_SCAN", List.of(new PickupCountService.CountLine(1, 0, 0), new PickupCountService.CountLine(2, 2, 0)), waybills.get(1L).rowVer, 7);
+        assertThat(status(2)).isEqualTo("PICKUP_COMPLETED");
+        assertThat(items.get(1L).arrivedQty).isEqualTo(1);
     }
 
     // ------------------------------------------------------------------ 준비

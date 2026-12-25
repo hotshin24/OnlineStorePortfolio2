@@ -313,7 +313,7 @@ class PickupRaceTest {
             arrived(no);
             count(m, no, 1);
             long box = boxId(no), v = lineVer(box, m.itemId());
-            List<String> r = race(() -> counts.correct(box, m.itemId(), 2, "다시 셈", v, ADMIN), () -> counts.resolve(box, m.itemId(), 0, 1, 0, v, ADMIN));
+            List<String> r = race(() -> counts.correct(box, m.itemId(), 2, "다시 셈", v, ADMIN), () -> counts.resolve(box, m.itemId(), 0, 1, 0, null, v, ADMIN));
             assertThat(ok(r)).as(r.toString()).isEqualTo(1);
             assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
             assertThat(item(m)).containsEntry("ARRIVED_QTY", r.get(0).equals("OK") ? 2 : 1).containsEntry("NOT_ARRIVED_QTY", r.get(0).equals("OK") ? 0 : 1);
