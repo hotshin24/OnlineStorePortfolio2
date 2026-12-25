@@ -28,8 +28,6 @@ public class AdminPiiBreachController {
 
     private static final String MENU = "SYS_PII_BREACH";   // = PiiBreachService.MENU (API 목록 생성기가 글자 상수만 읽음)
 
-    public record StepBody(String step, String memo) {}
-
     public record SendBody(long noticeRequestLogId, int targetCnt) {}
 
     public record StatusBody(String leakStatus, LocalDateTime judgedAt, String memo) {}
@@ -122,12 +120,12 @@ public class AdminPiiBreachController {
         return breaches.send(p.adminUserId(), incidentNo, b.noticeRequestLogId(), b.targetCnt(), req.getRemoteAddr());
     }
 
-    /** 게시 시작·종료, 신고, 종결 기록 */
+    /** 게시 시작·종료, 신고, 늦은 까닭, 추가로 확인한 것, 종결 기록 */
     @PostMapping("/{incidentNo}/steps")
     @AdminPermission(menu = MENU, action = "WRITE")
     public ResponseEntity<Map<String, Object>> step(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String incidentNo,
-                                                    @RequestBody StepBody b) {
-        long id = breaches.step(p.adminUserId(), incidentNo, b.step(), b.memo(), req.getRemoteAddr());
+                                                    @RequestBody PiiBreachService.StepInput b) {
+        long id = breaches.step(p.adminUserId(), incidentNo, b, req.getRemoteAddr());
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("adminActionLogId", id));
     }
 }

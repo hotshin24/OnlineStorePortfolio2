@@ -12,20 +12,28 @@ export type BreachStep = { adminActionLogId: number; loggedAt: string; adminUser
 export type Due = { kind: NoticeKind; dueAt: string; sentAt: string | null; overdue: boolean };
 export type Notice = { noticeSn: number; kind: NoticeKind; sentAt: string; sentBy: number; requestedCnt: number; deliveredCnt: number; waitingCnt: number; failedCnt: number };
 export type Pending = { noticeRequestLogId: number; kind: NoticeKind; targetCnt: number; unreachableCnt: number; requestedBy: number; usable: boolean };
+/** 늦은 일: 의심 통지, 확정 통지, 기관 신고 */
+export type DelayFor = "SUSPECTED" | "CONFIRMED" | "REPORT";
+export type DelayReason = "URGENT_ACTION" | "UNAVOIDABLE" | "NOT_LEGAL";
 export type BreachDetail = {
   incidentNo: string; leakStatus: LeakStatus; detectedAt: string; suspectedAt: string | null; confirmedAt: string | null; lastFoundAt: string | null; responsibleAdminUserId: number | null; responsibleAdminNm: string | null;
   content: Partial<Content>; missingItems: Partial<Record<NoticeKind, string[]>>; allowedKinds: NoticeKind[]; pending: Pending | null; dues: Due[];
-  reportDueAt: string | null; reportedAt: string | null; notices: Notice[]; awaitingResultCnt: number; closed: boolean; steps: BreachStep[];
+  reportDueAt: string | null; reportedAt: string | null; notices: Notice[]; awaitingResultCnt: number; delayReasons: Partial<Record<DelayFor, DelayReason>>; delayReasonMissing: DelayFor[]; closed: boolean; steps: BreachStep[];
 };
 
 export const LEAK_STATUS: Record<LeakStatus, string> = { SUSPECTED: "유출 의심", CONFIRMED: "유출 확정", NOT_LEAKED: "유출 아님" };
 export const NOTICE_KIND: Record<NoticeKind, string> = { SUSPECTED: "의심 통지", CONFIRMED: "확정 통지", ADDITIONAL: "추가 통지", NOT_LEAKED: "유출 아님 통지" };
 export const STEP_NAME: Record<string, string> = {
   DETECTED: "사고 등록", CONTENT_UPDATED: "통지 내용 고침", STATUS_CHANGED: "상태 바꿈", ASSIGNED: "담당자 바꿈", NOTICE_REQUESTED: "통지 대상 올림", NOTICE_SENT: "통지 발송",
-  POSTING_STARTED: "홈페이지 게시 시작", POSTING_ENDED: "홈페이지 게시 종료", REPORTED: "신고", DELAY_REASON: "기한을 넘긴 까닭", CLOSED: "종결",
+  POSTING_STARTED: "홈페이지 게시 시작", POSTING_ENDED: "홈페이지 게시 종료", REPORTED: "신고", DELAY_REASON: "기한을 넘긴 까닭", ADDITIONAL_FOUND: "추가로 확인함", CLOSED: "종결",
 };
 /** 관리자가 직접 기록하는 단계 (서버 FREE_STEPS) */
-export const FREE_STEPS: [string, string][] = ["POSTING_STARTED", "POSTING_ENDED", "REPORTED", "DELAY_REASON", "CLOSED"].map((s) => [s, STEP_NAME[s]]);
+export const FREE_STEPS: [string, string][] = ["POSTING_STARTED", "POSTING_ENDED", "REPORTED", "DELAY_REASON", "ADDITIONAL_FOUND", "CLOSED"].map((s) => [s, STEP_NAME[s]]);
+
+export const DELAY_FOR: Record<DelayFor, string> = { SUSPECTED: "의심 통지", CONFIRMED: "확정 통지", REPORT: "기관 신고" };
+export const DELAY_REASON: Record<DelayReason, string> = { URGENT_ACTION: "추가 유출을 막는 긴급한 조치", UNAVOIDABLE: "천재지변이나 그 밖의 부득이한 사유", NOT_LEGAL: "법에 정한 까닭이 아님" };
+/** 긴급한 조치는 확정 통지에만 법이 정한 까닭이다 (시행령 39조 1항 단서). 서버도 같은 규칙으로 거절한다 */
+export const delayReasonsOf = (f: DelayFor) => (Object.entries(DELAY_REASON) as [DelayReason, string][]).filter(([r]) => r !== "URGENT_ACTION" || f === "CONFIRMED");
 
 /** 통지 내용 8칸 (개인정보 보호법 34조 1항 1~6호). 권리 칸은 의심 통지의 법정 항목이 아니라 의심으로 등록할 때는 비워도 된다 */
 export const CONTENT_FIELDS: [keyof Content, string, number][] = [
@@ -65,5 +73,6 @@ export function requestNotice(no: string, r: NoticeRequest) {
 }
 export const sendNotice = (no: string, p: Pending) =>
   adminCall<{ requestedCnt: number }>(at(no, "send"), { method: "POST", body: JSON.stringify({ noticeRequestLogId: p.noticeRequestLogId, targetCnt: p.targetCnt }) });
-export const recordStep = (no: string, step: string, memo: string) =>
-  adminCall(`/api/admin/pii-breaches/${encodeURIComponent(no)}/steps`, { method: "POST", body: JSON.stringify({ step, memo }) });
+export type StepInput = { step: string; memo: string; delayFor?: DelayFor; delayReasonCd?: DelayReason; foundAt?: string };
+export const recordStep = (no: string, s: StepInput) =>
+  adminCall(`/api/admin/pii-breaches/${encodeURIComponent(no)}/steps`, { method: "POST", body: JSON.stringify(s) });

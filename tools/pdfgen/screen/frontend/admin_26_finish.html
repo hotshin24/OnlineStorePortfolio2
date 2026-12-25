@@ -56,10 +56,11 @@ ul.note { padding-left: 14px; margin: 2px 0; }
  BreachDetailPage  GET /{no}  (작업 로그 단계 행에서 만든 지금 상태, 회원 개인정보 없음)
    h1 번호 · 제목 + badge 유출 의심|유출 확정|유출 아님 (+ 종결이면 단추가 모두 없음)
    div.grid ├ SectionCard "상태와 기한" [담당자 바꾸기]  dl 처음 안 때 · 의심한 때 · 확정한 때 · 추가로 확인한 때 · 담당자
-            │    table[aria-label="통지 기한"] 할 일 · 기한 · 한 때 · 상태   (모두 처음 안 때부터 72시간, 확정해도 다시 세지 않음, 유출 아님은 즉시)
+            │    table[aria-label="통지 기한"] 할 일 · 기한 · 한 때 · 상태   (모두 처음 안 때부터 72시간, 확정해도 다시 세지 않음, 추가 통지와 유출 아님은 즉시)
+            │    p.alert 늦은 까닭이 빠졌으면 안내 + [늦은 까닭 남기기]
             │    [유출로 확정] [유출 아님으로 확인] (의심일 때, WRITE)
             └ SectionCard "통지" dl 올린 통지 · 대상 n명 · 연락할 수 없는 회원 · 없는 회원번호
-                 [통지 대상 (다시) 올리기] (WRITE) · [통지 보내기] (APPROVE, 올린 사람이거나 내용이 바뀐 대상이면 막고 안내)
+                 [통지 대상 (다시) 올리기] [추가로 확인함] (WRITE) · [통지 보내기] (APPROVE, 올린 사람이거나 내용이 바뀐 대상이면 막고 안내)
    SectionCard "통지 내용" [내용 고치기]  p.alert 빠진 항목 + dl 8항목 (법 34조 1항)
    SectionCard "보낸 통지" table 차수 · 종류 · 보낸 때 · 대상 · 도달 · 기다림 · 실패
    SectionCard "단계 기록" [단계 기록] table 일시 · 단계 · 관리자 · 내용
@@ -70,7 +71,7 @@ ul.note { padding-left: 14px; margin: 2px 0; }
                                       의심·확정: 회원번호 엑셀 [양식 받기] + 다운로드 기록 표 (IM-903 B, GET /api/admin/pii-access-logs 최근 90일), 확정은 "의심 통지를 받은 회원을 모두 넣기"
                                       추가: 추가로 확인한 때 + 내용      유출 아님: 확인한 결과 + "확정 통지를 모두 보냈습니다" 체크(확정된 사고일 때)
                     SendDialog      "n명에게 보내기" → POST /{no}/send {noticeRequestLogId, targetCnt}
-                    StepDialog      SelectField 단계(게시 시작·종료·신고·기한을 넘긴 까닭·종결) + MemoField 1000자 → POST /{no}/steps
+                    StepDialog      SelectField 단계(게시 시작·종료·신고·기한을 넘긴 까닭·추가로 확인함·종결) + 늦은 일과 까닭 | 확인한 때 + MemoField 1000자 → POST /{no}/steps
 
 ③ 운영 처리 단추 5곳
  (a) 관리자 04 출고 상세 /shipments/:id   ShipmentDetailPage

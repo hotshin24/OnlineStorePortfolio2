@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
-import { fetchBreaches, LEAK_STATUS, type LeakStatus } from "../../lib/breaches";
+import { fetchBreaches, LEAK_STATUS, NOTICE_KIND, type LeakStatus } from "../../lib/breaches";
 import { dt } from "../../lib/audit";
 import { shortDateTime } from "../../lib/format";
 import { Loading, LoadingRow } from "../../components/ui/Loading";
@@ -38,7 +38,7 @@ export function BreachListPage() {
                 <td className={table.nowrap}>{String(r.incidentNo)}</td><td>{String(r.title ?? "-")}</td>
                 <td className={table.nowrap}><span className={r.closed ? table.badge : table.badgeStrong}>{LEAK_STATUS[r.leakStatus as LeakStatus]}</span>{!!r.closed && <> <span className={table.badge}>종결</span></>}</td>
                 <td className={table.nowrap}>{String(r.responsibleAdminNm ?? "-")}</td>
-                <td className={table.nowrap}>{r.nextDueAt ? `${shortDateTime(String(r.nextDueAt))}까지` : "-"}{!!r.overdue && <> <span className={table.badgeStrong}>기한 지남</span></>}</td>
+                <td className={table.nowrap}>{r.nextDueKind === "ADDITIONAL" || r.nextDueKind === "NOT_LEAKED" ? <span className={table.badgeStrong}>{NOTICE_KIND[r.nextDueKind]} 지금 보내야 함</span> : <>{r.nextDueAt ? `${shortDateTime(String(r.nextDueAt))}까지` : "-"}{!!r.overdue && <> <span className={table.badgeStrong}>기한 지남</span></>}</>}</td>
                 <td className={table.nowrap}>{dt(r.firstLoggedAt)}</td><td className={table.nowrap}>{r.lastNoticeSentAt ? dt(r.lastNoticeSentAt) : "미발송"}</td>
               </tr>
             ))}

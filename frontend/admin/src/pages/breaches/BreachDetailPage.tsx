@@ -5,7 +5,7 @@ import { SectionCard } from "../../components/ui/SectionCard";
 import { Loading } from "../../components/ui/Loading";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
-import { CONTENT_FIELDS, fetchBreach, LEAK_STATUS, NOTICE_KIND, STEP_NAME, type BreachDetail, type BreachStep, type LeakStatus, type NoticeKind } from "../../lib/breaches";
+import { CONTENT_FIELDS, DELAY_FOR, DELAY_REASON, fetchBreach, LEAK_STATUS, NOTICE_KIND, STEP_NAME, type BreachDetail, type BreachStep, type DelayFor, type DelayReason, type LeakStatus, type NoticeKind } from "../../lib/breaches";
 import { dt } from "../../lib/audit";
 import { num, shortDateTime } from "../../lib/format";
 import { AssignDialog, ContentDialog, SendDialog, StatusDialog, StepDialog, TargetDialog } from "./BreachDialogs";
@@ -13,7 +13,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 
-type Open = "" | "target" | "send" | "step" | "content" | "assign" | "CONFIRMED" | "NOT_LEAKED";
+type Open = "" | "target" | "send" | "step" | "DELAY_REASON" | "ADDITIONAL_FOUND" | "content" | "assign" | "CONFIRMED" | "NOT_LEAKED";
 
 /** 서버 시각(한국)까지 남은 시간. 지났는지는 서버의 판단을 쓴다 */
 const hoursLeft = (at: string) => Math.max(0, Math.floor((Date.parse(`${at.slice(0, 19)}+09:00`) - Date.now()) / 3_600_000));
@@ -56,6 +56,9 @@ export function BreachDetailPage() {
             <dt>담당자</dt><dd>{d.responsibleAdminNm ?? d.responsibleAdminUserId ?? "-"}</dd>
           </dl>
           <Dues d={d} />
+          {d.delayReasonMissing.length > 0 && (
+            <p className={form.alert} role="note">{d.delayReasonMissing.map((x) => DELAY_FOR[x]).join(", ")}의 72시간을 넘겼는데 늦은 까닭이 없습니다. 통지는 까닭이 없어도 보낼 수 있습니다.{write && <> <button type="button" className={styles.toolSmall} onClick={() => setOpen("DELAY_REASON")}>늦은 까닭 남기기</button></>}</p>
+          )}
           {write && d.leakStatus === "SUSPECTED" && (
             <div className={`${styles.buttons} ${styles.gapTop}`}>
               <button type="button" className={styles.tool} onClick={() => setOpen("CONFIRMED")}>유출로 확정</button>
@@ -77,6 +80,7 @@ export function BreachDetailPage() {
           ) : <p>올려 둔 대상이 없습니다.</p>}
           <div className={`${styles.buttons} ${styles.gapTop}`}>
             {write && d.allowedKinds.length > 0 && <button type="button" className={styles.tool} onClick={() => setOpen("target")}>{p ? "통지 대상 다시 올리기" : "통지 대상 올리기"}</button>}
+            {write && d.allowedKinds.includes("ADDITIONAL") && <button type="button" className={styles.tool} onClick={() => setOpen("ADDITIONAL_FOUND")}>추가로 확인함</button>}
             {approve && p && <button type="button" className={styles.tool} disabled={mine || !p.usable} onClick={() => setOpen("send")}>통지 보내기</button>}
           </div>
           {approve && mine && <p className={form.small}>대상을 올린 관리자는 보낼 수 없습니다. 다른 최고 관리자가 확인하고 보냅니다.</p>}
@@ -117,7 +121,7 @@ export function BreachDetailPage() {
       </SectionCard>
       {open === "target" && <TargetDialog d={d} onClose={close} onDone={done} />}
       {open === "send" && p && <SendDialog d={d} pending={p} onClose={close} onDone={done} onStale={stale} />}
-      {open === "step" && <StepDialog incidentNo={d.incidentNo} onClose={close} onDone={done} />}
+      {(open === "step" || open === "DELAY_REASON" || open === "ADDITIONAL_FOUND") && <StepDialog key={open} d={d} first={open === "step" ? "" : open} onClose={close} onDone={done} />}
       {open === "content" && <ContentDialog d={d} onClose={close} onDone={done} />}
       {open === "assign" && <AssignDialog d={d} onClose={close} onDone={done} />}
       {(open === "CONFIRMED" || open === "NOT_LEAKED") && <StatusDialog d={d} to={open} onClose={close} onDone={done} />}
@@ -132,12 +136,12 @@ function Dues({ d }: { d: BreachDetail }) {
         <table className={table.table}>
           <thead><tr><th scope="col">할 일</th><th scope="col">기한</th><th scope="col">한 때</th><th scope="col">상태</th></tr></thead>
           <tbody>
-            {d.dues.map((x) => <DueRow key={x.kind} name={NOTICE_KIND[x.kind]} dueAt={x.dueAt} doneAt={x.sentAt} overdue={x.overdue} now={x.kind === "NOT_LEAKED"} />)}
+            {d.dues.map((x) => <DueRow key={x.kind} name={NOTICE_KIND[x.kind]} dueAt={x.dueAt} doneAt={x.sentAt} overdue={x.overdue} now={x.kind === "NOT_LEAKED" || x.kind === "ADDITIONAL"} />)}
             {d.reportDueAt && <DueRow name="기관 신고 (대상일 때)" dueAt={d.reportDueAt} doneAt={d.reportedAt} overdue={d.reportedAt ? d.reportedAt > d.reportDueAt : hoursLeft(d.reportDueAt) === 0} />}
           </tbody>
         </table>
       </div>
-      <p className={form.small}>기한은 모두 처음 안 때부터 72시간입니다. 유출을 확정했다고 다시 세지 않습니다.</p>
+      <p className={form.small}>기한은 모두 처음 안 때부터 72시간입니다. 유출을 확정했다고 다시 세지 않습니다. 추가로 확인한 것과 유출 아님은 확인한 즉시 알립니다.</p>
       <p className={form.small}>기관 신고는 1천 명 이상, 민감정보나 고유식별정보, 외부의 불법 접근일 때 72시간 안에 합니다. 신고한 뒤 단계로 남깁니다.</p>
     </>
   );
@@ -164,7 +168,9 @@ function summary(s: BreachStep): string {
     case "STATUS_CHANGED": return `${LEAK_STATUS[r.leakStatus as LeakStatus]}: ${String(r.memo ?? "")}`;
     case "ASSIGNED": return `새 담당자: 관리자 ${String(r.responsibleAdminUserId)}번`;
     case "NOTICE_REQUESTED": return `${kind} 대상 ${num(Number(r.targetCnt ?? 0))}명${r.alreadyNotifiedCnt ? ` (이미 보낸 ${num(Number(r.alreadyNotifiedCnt))}명은 뺌)` : ""}${r.allConfirmedSent ? " · 유출된 회원에게 확정 통지를 모두 보냈다고 확인함" : ""}`;
-    case "NOTICE_SENT": return `${kind} ${num(Number(r.requestedCnt ?? 0))}명`;
+    case "NOTICE_SENT": return `${kind} ${num(Number(r.requestedCnt ?? 0))}명${r.late ? " · 72시간을 넘겨 보냄" : ""}`;
+    case "DELAY_REASON": return `${DELAY_FOR[r.delayFor as DelayFor] ?? "통지"} · ${DELAY_REASON[r.delayReasonCd as DelayReason] ?? "종류 기록 없음"}: ${String(r.memo ?? "")}`;
+    case "ADDITIONAL_FOUND": return `${String(r.foundAt ?? "").slice(0, 16).replace("T", " ")}에 확인: ${String(r.memo ?? "")}`;
     default: return String(r.memo ?? "-");
   }
 }
