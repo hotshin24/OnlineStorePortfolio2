@@ -31,10 +31,12 @@ import java.util.Set;
  * <ul>
  *   <li>받는 주문 상품: 배송 완료 또는 구매 확정(OC-372 A, 접수가 7일 안이면 구매 확정 뒤에도 받고 구매 확정 → 반품 완료).</li>
  *   <li>철회 기한은 고객센터 접수 일시로 본다: 접수 일자 ≤ 배송 완료 일자 + 7일, 배송 완료 일시 ≤ 접수 일시 ≤ 지금 (OC-372 A).</li>
+ *   <li>관리자가 대신 접수한 판매자 잘못 반품은 배송 완료 뒤 3개월까지 (결정 대기 35번 A, 전자상거래법 17조 3항).</li>
  *   <li>창고 도착 일자: 배송 완료 일자 ≤ 도착 일자 ≤ 오늘 (결제 PYC-219 B).</li>
  *   <li>화면에서 본 주문 상품 상세 행 버전이 다르면 409 (두 번 눌러도 반품·환불 1건, IM-390 A). 순번 = 그 상품의 앞 반품 원장 수 + 1.</li>
  *   <li>면제 배송비 (주문 OC-373 B, 구현 IM-460 A): 무료배송 기준 충족으로 배송비를 면제받은 주문(사유 FREE_THRESHOLD)에서
  *       이번 반품 전 남은 금액 ≥ 주문 당시 기준 > 이번 반품 뒤 남은 금액이면 기본 배송비를 이번 환불에서 한 번 뺀다(이번 환불 금액이 상한).
+ *       불량·오배송·설명과 다름으로 신청한 반품이면 빼지 않고, 주문 전체를 그 사유로 돌려받으면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A, STB-73).
  *       남은 금액 = Σ (상품 금액 − 상품 할인) × (주문 − 취소 − 반품) ÷ 주문 수량 버림. 등급·쿠폰 무료배송은 빼지 않는다.</li>
  *   <li>접수 경로·일시·도착 일자·메모는 재고 원장 사유 설명과 (상태가 바뀌면) 주문 상품 상태 이력 상세 사유에 남긴다(1차에는 문의 테이블이 없음, 반영 해석).</li>
  * </ul>
@@ -55,7 +57,8 @@ public class ConsumerWithdrawalReturnService {
     }
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
-                               long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt) {}
+                               long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt,
+                               long deliveryFeeRefundedAmt) {}
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
@@ -108,8 +111,12 @@ public class ConsumerWithdrawalReturnService {
         if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || it.deliveredAt == null)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "배송 완료·구매 확정 주문 상품만 반품 확인을 받습니다. 지금 " + it.orderItemStatusCd);
         LocalDate deliveredDt = it.deliveredAt.toLocalDate();
-        if (in.receivedAt().isBefore(it.deliveredAt) || in.receivedAt().toLocalDate().isAfter(deliveredDt.plusDays(CONSUMER_WITHDRAWAL_DAYS)))
-            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "청약철회 접수는 배송 완료(" + deliveredDt + ")부터 " + CONSUMER_WITHDRAWAL_DAYS + "일 안이어야 합니다.");
+        int sellerQty = claims.sellerFaultQty(orderItemId, in.qty(), in.sentByCustomer());   // 불량·오배송·설명과 다름으로 신청한 수량 (STB-73)
+        boolean allSeller = sellerQty == in.qty();
+        if (in.receivedAt().isBefore(it.deliveredAt) || in.receivedAt().toLocalDate().isAfter(ReturnRequestService.lastDay(it.deliveredAt, allSeller)))
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "청약철회 접수는 배송 완료(" + deliveredDt + ")부터 "
+                    + (allSeller ? ReturnRequestService.SELLER_FAULT_MONTHS + "개월" : CONSUMER_WITHDRAWAL_DAYS + "일") + " 안이어야 합니다."
+                    + (allSeller ? "" : " 불량·오배송·설명과 다른 상품이면 그 사유로 반품을 대신 접수한 뒤 확인하세요."));
         if (in.arrivedDt().isBefore(deliveredDt))
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_INVALID, "창고 도착 일자는 배송 완료 일자(" + deliveredDt + ") 이후입니다.");
         int left = it.orderQty - it.canceledQty - it.returnedQty;
@@ -119,7 +126,7 @@ public class ConsumerWithdrawalReturnService {
         String how = "고객 철회 반품 확인 " + seq + "회차 (접수 " + in.receiptChannelCd() + " " + in.receivedAt().format(MD_HM)
                 + ", 창고 도착 " + in.arrivedDt() + ", 수량 " + in.qty() + ")";
         String memo = in.memo() == null || in.memo().isBlank() ? "" : " " + in.memo().strip();
-        Applied done = apply(o, items, it, in.qty(), how, memo, now);
+        Applied done = apply(o, items, it, in.qty(), sellerQty, how, memo, now);
         String note = done.note();
         // 재고
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
@@ -127,12 +134,13 @@ public class ConsumerWithdrawalReturnService {
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
         claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), in.sentByCustomer(), left, in.receivedAt(), now);
         // 환불
-        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), done.finished(), done.waived(), in.arrivedDt(), now);
+        boolean feeBack = allSeller && allReturnedBySellerFault(items, claims.sellerFaultReturned(orderId));
+        RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), done.finished(), done.waived(), feeBack, in.arrivedDt(), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
         OrderShipmentItem last = mapper.lockShipmentItems(orderId).stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         return new ReturnResult(orderItemId, last.orderItemStatusCd, last.returnedQty, last.rowVer, seq, ledgerId,
-                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted);
+                r == null ? null : r.refundRequestId, r == null ? null : r.refundTotalAmt, deducted, r == null ? 0 : r.deliveryFeeRefundedAmt);
     }
 
     /**
@@ -169,19 +177,26 @@ public class ConsumerWithdrawalReturnService {
         OrderShipmentItem it = items.stream().filter(x -> x.orderItemId == orderItemId).findFirst().orElseThrow();
         if (!Set.of("DELIVERED", "PURCHASE_CONFIRMED").contains(it.orderItemStatusCd) || qty > it.orderQty - it.canceledQty - it.returnedQty)
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "분실한 " + qty + "개를 환불할 수 없는 주문 상품입니다. 이미 반품되었는지 확인해 주세요.");
-        Applied done = apply(o, items, it, qty, "회수 중 택배사 분실 환불 (수량 " + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
+        boolean seller = claims.sellerFault(claimItemId);
+        Applied done = apply(o, items, it, qty, seller ? qty : 0, "회수 중 택배사 분실 환불 (수량 " + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
-        refunds.createLostWithdrawal(orderItemId, claimItemId, qty, done.finished(), done.waived(), now);
+        refunds.createLostWithdrawal(orderItemId, claimItemId, qty, done.finished(), done.waived(),
+                seller && allReturnedBySellerFault(items, claims.sellerFaultReturned(orderId) + qty), now);
         claims.recordLoss(claimItemId, qty, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
+    }
+
+    /** 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A) @param sellerReturned 이번 수량까지 더한 판매자 잘못 수량 */
+    private static boolean allReturnedBySellerFault(List<OrderShipmentItem> items, int sellerReturned) {
+        return items.stream().allMatch(i -> i.orderQty == i.canceledQty + i.returnedQty) && sellerReturned == items.stream().mapToInt(i -> i.returnedQty).sum();
     }
 
     /** @param finished 이번 수량으로 주문 상품이 모두 끝났는지 @param waived 이번 환불에서 뺄 면제 배송비 */
     private record Applied(boolean finished, long waived, String note) {}
 
     /** 반품 수량을 주문 상품에 반영하고 쿠폰과 예산을 돌려준다. 재고를 잡기 전에 부른다 */
-    private Applied apply(OrderShipmentOrder o, List<OrderShipmentItem> items, OrderShipmentItem it, int qty, String how, String memo, LocalDateTime now) {
+    private Applied apply(OrderShipmentOrder o, List<OrderShipmentItem> items, OrderShipmentItem it, int qty, int sellerQty, String how, String memo, LocalDateTime now) {
         boolean finished = qty == it.orderQty - it.canceledQty - it.returnedQty;
-        long waived = waivedFee(o.orderId, items, it.orderItemId, qty);
+        long waived = waivedFee(o.orderId, items, it.orderItemId, qty, sellerQty);
         String note = how + (waived > 0 ? " 면제 배송비 " + String.format("%,d", waived) + "원 차감" : "") + memo;
         OrderItemShortageChange c = new OrderItemShortageChange();
         c.orderItemId = it.orderItemId;
@@ -211,8 +226,11 @@ public class ConsumerWithdrawalReturnService {
         return new Applied(finished, waived, note);
     }
 
-    /** 이번 반품으로 무료배송 기준 아래가 되면 기본 배송비, 아니면 0 (IM-460 A). items는 이번 반품 반영 전 수량 */
-    private long waivedFee(long orderId, List<OrderShipmentItem> items, long orderItemId, int qty) {
+    /**
+     * 이번 반품으로 무료배송 기준 아래가 되면 기본 배송비, 아니면 0 (IM-460 A). items는 이번 반품 반영 전 수량.
+     * 판매자 잘못으로 돌려받는 수량(sellerQty)은 먼저 뺀 것으로 본다: 그 수량 때문에 기준 아래로 내려가면 빼지 않는다 (결정 대기 34번 A)
+     */
+    private long waivedFee(long orderId, List<OrderShipmentItem> items, long orderItemId, int qty, int sellerQty) {
         Map<String, Object> o = mapper.findFreeShippingBasis(orderId);
         if (!"FREE_THRESHOLD".equals(o.get("DELIVERY_FEE_DISCOUNT_REASON_CD")) || o.get("FREE_DELIVERY_THRESHOLD_AMT") == null) return 0;
         long threshold = ((Number) o.get("FREE_DELIVERY_THRESHOLD_AMT")).longValue();
@@ -223,7 +241,7 @@ public class ConsumerWithdrawalReturnService {
             OrderShipmentItem i = items.stream().filter(x -> x.orderItemId == id).findFirst().orElseThrow();
             long net = ((Number) a.get("PRODUCT_AMT")).longValue() - ((Number) a.get("ITEM_DISCOUNT_AMT")).longValue();
             int live = i.orderQty - i.canceledQty - i.returnedQty;
-            before += Math.floorDiv(net * live, (long) i.orderQty);
+            before += Math.floorDiv(net * (live - (id == orderItemId ? sellerQty : 0)), (long) i.orderQty);
             after += Math.floorDiv(net * (live - (id == orderItemId ? qty : 0)), (long) i.orderQty);
         }
         return before >= threshold && threshold > after ? base : 0;

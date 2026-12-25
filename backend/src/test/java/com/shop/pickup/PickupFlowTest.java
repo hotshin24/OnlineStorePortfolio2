@@ -1029,6 +1029,26 @@ class PickupFlowTest {
         assertThat(num("SELECT ci.APPROVED_QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", m.claimNo())).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("불량으로 신청한 1벌은 회수 중이고 1벌은 단순 변심으로 직접 부쳤다: 직접 부친 것에는 불량의 배송비 규칙을 쓰지 않아 면제했던 배송비를 뺀다. 불량 1벌은 빼지 않고, 처음 낸 배송비도 돌려주지 않는다 (STB-73)")
+    void sellerFaultStaysWithItsBox() {
+        Made m = made(2, 1);
+        long order = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()), item = num("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", order);
+        jdbc.update("UPDATE CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID SET ci.CUSTOMER_REASON_CD = 'DEFECTIVE' WHERE c.CLAIM_NO = ?", m.claimNo());
+        jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_REASON_CD = 'FREE_THRESHOLD', FREE_DELIVERY_THRESHOLD_AMT = PRODUCT_TOTAL_AMT - GRADE_DISCOUNT_AMT WHERE ORDER_ID = ?", order);
+        String no = book(m, 1).trackingNos().get(0);
+        clock.set(LocalDateTime.of(2026, 12, 11, 12, 0));
+        var direct = confirmReturn(item, 1, true);
+        assertThat(direct.waivedDeliveryFeeDeductedAmt()).isEqualTo(3000);
+        assertThat(direct.deliveryFeeRefundedAmt()).isZero();
+        arrived(no);
+        count(m, no, 1);
+        var defect = confirmReturn(item, 1);
+        assertThat(defect.waivedDeliveryFeeDeductedAmt()).isZero();
+        assertThat(defect.deliveryFeeRefundedAmt()).isZero();
+        assertThat(defect.orderItemStatusCd()).isEqualTo("RETURNED");
+    }
+
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) { return confirmReturn(orderItemId, qty, false); }
 
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer) {

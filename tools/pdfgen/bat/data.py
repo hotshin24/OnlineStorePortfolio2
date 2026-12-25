@@ -386,6 +386,8 @@ JOBS = [
  ('MBR_SOCIAL_TOKEN_REVOKE', '소셜 연결 폐기 재시도 (실패한 행 1시간마다, 총 3회 뒤 행 삭제)', 'MBR', _M, '1시간마다', 60, 10, 5, 'N', 0, None, None, '회원 C-54, C-194, C-309, 구현 IM-929 A'),
  # 2026-12-24 AI 기록 보관 정리 (AI-80 A): V13을 바꾸지 않고 프로시저·이벤트와 함께 V31에 넣는다 (ddl/seed.py HAND_SEED). 끝에 둔다
  ('SYS_AI_RETENTION_PURGE', 'AI 기록 보관 정리 (질문·답 본문 30일 → 실행 기록 1년)', 'SYS', _D, '매일 04:15', 1440, 30, 10, 'Y', 0, None, None, 'AI-80 A, 구현 IM-571 B'),
+ # 2026-12-25 저장 용량 관제 (용량-1 A, BT-81): V13을 바꾸지 않고 손으로 쓴 V37에 넣는다 (ddl/seed.py HAND_SEED). 새벽 파기와 매일 검증이 끝난 뒤의 크기를 적는다. 끝에 둔다
+ ('SYS_STORAGE_DAILY_RECORD', '저장 용량 하루 기록', 'SYS', _M, '매일 06:40', 1440, 10, 5, 'Y', 0, None, None, 'BT-81, 구현 IM-1056'),
  # 2026-12-25 상품평 서버를 쓰며 찾은 작업 2개 (3차, V92의 83·84). 끝에 둔다
  ('PRM_REVIEW_HELPFUL_APPLY', '도움돼요 수 반영 (새로 누르거나 취소한 것을 모아서 셈)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '리뷰 PM-409 A. 조작 방지 규칙 3개는 REVIEW_HELPFUL_GUARD_YN이 Y일 때만 거른다 (PM-435 A)'),
  ('PRM_REVIEW_TEMP_MEASURE_MONITOR', '권리침해 임시조치 기한 알림 (7일 전, 3일 전부터 매일, 1일 전 최고 관리자 이관, 지난 것은 매일)', 'PRM', _M, '매일 09:15', 1440, 10, 5, 'Y', 0, None, None, '리뷰 PM-143 A, PM-432 보류의 경보. 공개하거나 지우지 않는다'),
@@ -413,5 +415,5 @@ JOB_PHASE.update({c: '3차' for c in ('PRM_REVIEW_HELPFUL_APPLY', 'PRM_REVIEW_TE
 JOB_PHASE.update({c: '3차' for c in JOB_PHASE if c.startswith(('PRM_DISPLAY_', 'PRM_REVIEW_', 'CLM_INQUIRY_'))})
 JOB_PHASE.update({c: '4차' for c in JOB_PHASE if c.startswith('SCM_')})
 JOBS_P1 = [j for j in JOBS if JOB_PHASE.get(j[0], '1차') == '1차']
-assert len(JOBS_P1) == 51, len(JOBS_P1)  # 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
+assert len(JOBS_P1) == 52, len(JOBS_P1)  # 2026-12-25 저장 용량 하루 기록 +1, 2026-12-24 AI 기록 보관 정리 +1, 2026-12-20 IM-929 A로 +1, BT-66 A·BT-67 A로 +2, BT-68 A로 −1, BT-71 A·BT-75 A로 +2, BT-76 A·BT-77 A로 +2, BT-78 A로 +1, BT-79로 +1
 assert set(JOB_PHASE) <= {j[0] for j in JOBS}

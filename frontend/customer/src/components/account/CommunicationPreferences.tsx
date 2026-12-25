@@ -20,11 +20,13 @@ const ADS: { item: string; label: string; text: string }[] = [
   { item: "NIGHT_ADVERTISING", label: "At night (9 pm – 8 am)", text: "Also send SMS and app offers at night. Emails are not limited by time." },
 ];
 
+// 해외 분석: 쓰지 않아 새로 받지 않는다. 예전에 동의한 회원에게만 보여 거둘 수 있게 한다 (대기-48 B)
+const ANALYTICS = { item: "ANALYTICS_OVERSEAS_TRANSFER", label: "Transfer abroad for analytics", text: "We do not send this data now. Clear this box to withdraw the consent you gave earlier." };
+
 const DATA: { item: string; label: string; text: string }[] = [
   { item: "MARKETING_PRIVACY_COLLECTION", label: "Marketing use of my information", text: "Use my purchase and browsing history to tailor offers." },
   { item: "BODY_INFORMATION", label: "Body measurements", text: "Keep my height and weight for size advice (coming soon)." },
   { item: "ADVERTISING_PLATFORM_SHARE", label: "Sharing with ad platforms", text: "Share data with advertising platforms for tailored ads (coming soon)." },
-  { item: "ANALYTICS_OVERSEAS_TRANSFER", label: "Transfer abroad for analytics", text: "Send anonymous usage data to our analytics provider abroad." },
   { item: "PRIVACY_USAGE_NOTICE", label: "Yearly notice of how my data is used", text: "Receive a yearly summary of how your personal information is used and shared." },
 ];
 
@@ -124,6 +126,7 @@ export function CommunicationPreferences() {
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>Use of personal information</legend>
           {DATA.map(row)}
+          {saved[ANALYTICS.item]?.agreed && row(ANALYTICS)}
         </fieldset>
         {message && (
           <p className={message.kind === "ok" ? form.notice : form.alert} role={message.kind === "ok" ? "status" : "alert"}>

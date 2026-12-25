@@ -89,22 +89,22 @@ public class RefundRequestService {
 
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면
-     * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]).
+     * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
      * 키 WITHDRAW:{주문 상품 ID}:{순번}, 기산일 = 관리자가 넣은 창고 도착 일자(재화를 반환받은 날, 결제 PYC-219 B). 금액이 0이면 null.
      */
-    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt,
+    public RefundRequestRow createWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
                                              LocalDate arrivedDt, LocalDateTime now) {
-        return withdrawal("WITHDRAW:" + orderItemId + ":" + seq, orderItemId, seq, qty, itemFinished, waivedDeliveryFeeAmt, arrivedDt, now);
+        return withdrawal("WITHDRAW:" + orderItemId + ":" + seq, orderItemId, seq, qty, itemFinished, waivedDeliveryFeeAmt, refundDeliveryFee, arrivedDt, now);
     }
 
     /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 한 번이고 셈은 보통 반품과 같다. 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
-    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, LocalDateTime now) {
-        return withdrawal(LOST_KEY + claimItemId, orderItemId, 0, qty, itemFinished, waivedDeliveryFeeAmt, now.toLocalDate(), now);
+    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, LocalDateTime now) {
+        return withdrawal(LOST_KEY + claimItemId, orderItemId, 0, qty, itemFinished, waivedDeliveryFeeAmt, refundDeliveryFee, now.toLocalDate(), now);
     }
 
     static final String LOST_KEY = "WITHDRAW_LOST:";
 
-    private RefundRequestRow withdrawal(String key, long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt,
+    private RefundRequestRow withdrawal(String key, long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee,
                                         LocalDate arrivedDt, LocalDateTime now) {
         RefundRequestRow same = mapper.findRefundByKey(key);
         if (same != null) return same;
@@ -123,9 +123,13 @@ public class RefundRequestService {
         // 면제 배송비는 이번 환불 금액을 넘지 않게 뺀다 (주문 OC-373 B, 구현 IM-460 A)
         long deducted = Math.min(Math.max(waivedDeliveryFeeAmt, 0), Math.max(amount, 0));
         amount -= deducted;
+        // 주문 전체를 판매자 잘못으로 돌려받은 마지막 반품에만 처음 낸 배송비를 더한다 (결정 대기 34번 A). 이 뒤로는 환불할 상품이 없다
+        long fee = refundDeliveryFee ? Math.max(0, b.netDeliveryFeeAmt) : 0;
+        amount += fee;
         if (amount <= 0) return null;
         RefundRequestRow r = new RefundRequestRow();
         r.waivedDeliveryFeeDeductedAmt = deducted;
+        r.deliveryFeeRefundedAmt = fee;
         r.orderId = b.orderId;
         r.refundRequestKeyVal = key;
         r.paymentRefundReasonCd = "CUSTOMER_WITHDRAWAL_REFUND";
