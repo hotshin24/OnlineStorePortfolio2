@@ -409,6 +409,9 @@ TYPES = [
   '`CLM_PICKUP_EXPIRY_NOTICE:{클레임 ID}`', '클레임 CL-216 A, NS-129 A (기한 3일 전 1번. 도착 기록이 없으면 자동으로 끝내지 않음)'),
  ('PAY_POINT_EXPIRY_NOTICE', '적립금 소멸 예정 안내', 'Point Expiry Notice', '2차', 'N', (_AT, _L), '', 4, None, '회원', '', '',
   '`PAY_POINT_EXPIRY_NOTICE:{회원 ID}:{소멸 일자}:{며칠 전}`', '결제 PYC-250 B, NS-129 A (30일 전과 7일 전. 상품이나 할인을 권하는 말을 넣지 않음)'),
+ # 2026-12-25 CL-234 A: 분실이 의심되어 심사로 보낸 반품
+ ('CLM_LOSS_CHECKING', '반품 상품 확인 중 안내', 'Return Item Checking Notice', '2차', 'N', (_AT, _L), '', 3, None, '신청 회원', 'CLM_CLAIM', '',
+  '`CLM_LOSS_CHECKING:{클레임 상품 ID}`', '클레임 CL-234 A (먼저 환불하지 않고 심사로 보낼 때 1번. 보류한 까닭은 적지 않음)'),
 ]
 # 2026-12-06 법률 검토로 끝에 더한 알림 종류 (CODE_ID 늦은 값, ntf/cmm.py가 정책 그룹 값 뒤에 번호를 매김)
 LATE_TYPES = ['MBR_AD_CONSENT_RECONFIRM', 'MBR_PRIVACY_USAGE_NOTICE', 'SYS_PII_BREACH_NOTICE']
@@ -428,6 +431,7 @@ LATE_TYPES7 = ['SCM_WAREHOUSE_DELAY_ALERT', 'SCM_PACKAGING_SHORTAGE_ALERT', 'SCM
 LATE_REF_TYPES7 = ['DLV_SHIPMENT_REQUEST']  # 2026-12-19 배송 DC-232 B·NT-68: 배송 지연 안내의 반영 대상(출고 요청). 번호는 같은 블록 104651
 LATE_REF_TYPES9 = ['MBR_PRODUCT_NOTIFICATION_REQUEST']  # 2026-12-25 회원 C-402 A: 재입고·발매 신청을 합친 테이블. 옛 두 이름은 값만 남고 쓰지 않는다. 번호 105902 (시스템 그룹에 더하는 값의 자리, 2번이 나눔)
 LATE_TYPES10 = ['MBR_EMPLOYEE_REVERIFICATION_DUE', 'MBR_EMPLOYEE_ELIGIBILITY_ENDED', 'MBR_ACCOUNT_MERGE_REQUESTED', 'MBR_ACCOUNT_MERGE_COMPLETED', 'CLM_PICKUP_EXPIRY_NOTICE', 'PAY_POINT_EXPIRY_NOTICE']  # 2026-12-25 NS-127 A, NS-129 A. 번호 106641~106646 (2번이 나눔)
+LATE_TYPES11 = ['CLM_LOSS_CHECKING']  # 2026-12-25 CL-234 A. 번호 106658 (2번이 나눈 자리)
 LATE_TYPES9 = ['CLM_REASON_CHANGED']  # 2026-12-25 NS-126 A. 번호 105903 (시스템 그룹에 뒤 차수가 더하는 값의 자리)
 LATE_TYPES8 = ['ORD_RESALE_HOLD_ALERT']  # 2026-12-19 재판매 의심 자동 보류 구현 (NT-69). 번호는 같은 블록 104652 (LATE_REF_TYPES7 뒤)
 # 보관 개월 근거 (NT-32 A~NT-34 A): 숫자 = 법정 보관 기간(전자상거래법 시행령 6조 1항 2·3호), 'INT' = 의무 이행 증빙용 내부 기준 60개월, 'PURGE' = 선물 받는 사람 정보 파기 때까지, None = 정책값 기본

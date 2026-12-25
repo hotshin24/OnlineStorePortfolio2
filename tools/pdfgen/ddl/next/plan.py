@@ -125,6 +125,11 @@ UNITS = [
     {'file': 'V218__comment_sales_stat.sql', 'basis': 'STB-111 (V42)의 설명 (2번)', 'changes': [('PRD_SKU_SALES_DAILY_STAT', '*')]},
  {'file': 'V221__clm_reason_changed_type.sql', 'basis': 'NS-126 A (2026-12-25 12:08 승인, docs/db/2차구현/남은답_2차_2026-12-25.md)',
   'changes': [('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
+ # 8번: 분실 의심 반품의 먼저 환불. 값과 문구는 V334 (common/sysvals_p2.py)
+ {'file': 'V333__clm_loss_refund.sql', 'basis': '클레임 CL-234 A (2026-12-25 15:31 승인, docs/db/2차구현/질문_분실환불과_택배사배상_CL-234.md)',
+  'changes': [('CLM_CLAIM_STATUS_HIST', 'STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_STATUS_HIST', 'CK_CLM_CLAIM_STATUS_HIST_STATUS_CHANGE_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
+              ('CLM_CLAIM_ITEM', 'INSPECTED_BY_ADMIN_USER_ID'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECT_INBOUND_PAIR'),
+              ('SYS_NOTIFICATION_TEMPLATE', 'CK_SYS_NOTIFICATION_TEMPLATE_NOTIFICATION_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_NOTIFICATION_TYPE_CD')]},
  # 8번: 배송 사고 승인 요청
  {'file': 'V223__dlv_accident_approval.sql', 'basis': '배송 DC-281 A (2026-12-25 12:41 승인, docs/db/2차구현/질문_사고승인목록_DC-281.md). DC-282 A(13:03): 31칸', 'tables': [('dlv', 'DLV_ACCIDENT_APPROVAL_REQUEST')]},
  {'file': 'V224__code_dlv_accident_approval.sql', 'merged': True,  # 다시 만들면 V229의 알림 종류까지 담는다
