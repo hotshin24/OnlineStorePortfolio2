@@ -12,7 +12,7 @@ import glob, html, importlib, json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); G = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(G))
 sys.path[:0] = [os.path.join(G, 'policy'), os.path.join(G, 'ddl')]
 import model
-DAY = '2026-12-24'
+DAY = '2026-12-25'
 HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 F = json.load(open(os.path.join(HERE, 'design_facts.json'), encoding='utf-8'))
 
@@ -173,23 +173,23 @@ def main(out):
             trow.append([ko, il('`' + f['t'] + '`', ko=False), html.escape(f['ko']), f"{f['biz']}개", td, f"{f['on']} / {f['on'] + f['off']}", name(f), ok(f['t'] in made)])
     docs = [  # (문서, 위치, 대조 결과, 완료)
      ('테이블 이름·컬럼 정의서 (PDF)', '`docs/pdf/테이블_컬럼/`', '10개 묶음 29개(1차 정의서 포함). 12-24에 원본에서 다시 출력해 비교하고 다른 것을 새로 넣음', True),
-     ('컬럼 검토 결정 기록 (PDF)', '`docs/pdf/테이블_컬럼/`', '묶음 4개는 12-24에 비교. 6개 도메인은 12-26까지 비교할 예정 (선택지·추천 이유는 12-18에 대화 기록과 대조, 63adb5cd)', True),
-     ('정책명세 (PDF)', '`docs/pdf/정책명세/`', '10개를 12-24에 비교, 2개를 새로 넣음', True),
+     ('컬럼 검토 결정 기록 (PDF)', '`docs/pdf/테이블_컬럼/`', '6개 도메인과 묶음 4개를 12-25에 지금 원본과 글자로 비교, 같음 (선택지·추천 이유는 12-18에 대화 기록과 대조, 63adb5cd)', True),
+     ('정책명세 (PDF)', '`docs/pdf/정책명세/`', '10개를 12-24~25에 지금 코드와 대조해 고치고, 바뀐 것을 새로 넣음', True),
      ('공통코드 (PDF)', '`docs/pdf/테이블_컬럼/11_공통/`', '전체 9개, 1차 8개를 12-24에 비교하고 다른 것을 새로 넣음', True),
      ('정책값 목록 (PDF)', '`docs/pdf/정책명세/`', '12-24에 비교, 같음', True),
-     ('개요·수 요약표·지시 규칙·용어집 (PDF)', '`docs/pdf/`', '요약표는 같음. 개요·지시 규칙·DB 용어집은 12-24에 새로 넣음. 업무 용어집은 12-16 뒤의 말을 아직 넣지 않음', True),
+     ('개요·수 요약표·지시 규칙·용어집 (PDF)', '`docs/pdf/`', '요약표는 같음. 개요·지시 규칙·DB 용어집은 12-24에 새로 넣음. 업무 용어집은 12-24에 정책·코드와 대조해 217개로 늘림', True),
      ('정의서·DDL 엑셀', '`docs/pdf/테이블_컬럼/`, `docs/db/`', '정의서 19개, DDL 2개를 12-24에 칸마다 비교하고 다른 것을 새로 넣음', True),
      ('테스트 데이터 엑셀', '`docs/테스트데이터/`', '10개를 12-24에 칸마다 비교. 운영 기반만 AI 권한과 작업이 더해져 새로 넣음', True),
      ('ERD', '`docs/mmd/`, `docs/drawio/`', '1차 테이블이 모두 그려져 있음. 옛 한글 이름은 12-19 다시 출력으로 고침 (다-4)', True),
-     ('1차 통합 시나리오 (PDF)', '`docs/pdf/시나리오/`', '12-21에 바뀐 이름과 고객 반품 신청을 아직 넣지 않음', False),
+     ('1차 통합 시나리오 (PDF)', '`docs/pdf/시나리오/`', '12-24~25에 바뀐 이름, 고객 반품 신청, 고친 동작을 넣고 다시 만듦. 12-25에 지금 원본과 글자로 비교, 같음', True),
      ('관리자 설계 화면 (PDF)', '`docs/pdf/화면/관리자/`', f'1차 메뉴 {menus}개에 화면이 모두 있음', True),
      ('법률 검토 (로컬 전용)', '`docs/pdf/법률검토/`', '10개 묶음 모두 있음', True),
     ]
     meas = [  # (항목, 결과, 완료)
      ('질문과 답', f'컬럼 검토 질문 {tq:,}개에서 선택·답 칸이 빈 것 0개 (회원 C-226은 선택지 밖의 답)', True),
      ('DDL 일치', f'생성기 출력과 저장소 V 파일(테이블·시드·공통코드)이 모두 같음. 12-19 뒤 1차가 된 테이블 {n - 82}개(결제·분리 보관 4, 주소록 1, 클레임 4, AI 5)도 DDL에 있음' if nd == n else f'1차 테이블 {n - nd}개는 DDL이 아직 없음', nd == n),
-     ('MySQL 적재', 'MySQL 8.4에서 오류 0, 부모 없는 행 0 (12-24 `ddl/verify.py`). 설계 검사 경고 0', True),
-     ('제약 동작', f'틀린 데이터 {tneg}건을 넣어 {tneg}건 모두 의도한 제약에서 거부 (12-24)', True),
+     ('MySQL 적재', 'MySQL 8.4에서 오류 0, 부모 없는 행 0 (V35까지, 12-25 `ddl/verify.py`). 설계 검사 경고 0', True),
+     ('제약 동작', f'틀린 데이터 {tneg}건을 넣어 {tneg}건 모두 의도한 제약에서 거부 (12-25)', True),
      ('정의서 제약 문장', '회원~배송과 운영 기반은 모두 SQL로 옮김. 창고 1개만 대응 분류가 비어 있음', False),
      ('정책 항의 이름', f'1차 정책 항 {p1t:,}개에 나온 테이블·컬럼·코드 이름이 정의서에 모두 있음', True),
      ('1차 정책값', '정책 그룹에서 1차에 쓰는 [미정] 0, [예] 0. 정책 그룹 밖의 `MISSING_ITEM_RESHIPMENT` 2영업일도 확정 (가-7, DC-233 A)', True),
@@ -223,7 +223,7 @@ def main(out):
     done = nd + sum(x[3] for x in docs) + sum(x[2] for x in meas) + (len(ASK) - nask) + (len(FIXED) - nfix) + adone
     page = f'''<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>1차 설계 완료 점검표</title><style>{CSS}</style></head><body>
 <h1>1차 설계 완료 점검표</h1>
-<div class="meta">점검일 {DAY} (12-18에 처음 만들고 12-19, 12-24에 갱신) · 저장소 {HEAD} · 대상: 1차 테이블 {n}개와 그 정의서·정책명세·결정 기록·DDL (설계 원본 tools/pdfgen) · 생성기 tools/pdfgen/checklist/design.py</div>
+<div class="meta">점검일 {DAY} (12-18에 처음 만들고 12-19, 12-24, 12-25에 갱신) · 저장소 {HEAD} · 대상: 1차 테이블 {n}개와 그 정의서·정책명세·결정 기록·DDL (설계 원본 tools/pdfgen) · 생성기 tools/pdfgen/checklist/design.py</div>
 <div class="box"><b>판정</b>: 점검 항목 {total}개 중 {done}개 완료. 1차 테이블 {n}개 중 {nd}개가 DDL에 있고 MySQL 적재와 제약 검사가 통과한다.
 1차 정책명세 조 {len(arows)}개 중 {adone}개는 대조가 끝났다{f' ({len(arows) - adone}개는 남은 일(나)에 걸림)' if adone < len(arows) else ''}.
 12-18에 남았던 질문 {len(ASK)}개는 12-19 1차 경계 질문(커밋 47d4af72)에서 답을 받았다. 그 뒤 클레임 4개, 배송지 주소록, AI 실행 기록 5개가 1차에 더해져 지금 {n}개다.

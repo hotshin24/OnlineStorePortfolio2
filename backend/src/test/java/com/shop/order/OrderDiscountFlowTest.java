@@ -117,6 +117,7 @@ class OrderDiscountFlowTest {
     long maxExceptionId;
     long maxLedgerId;
     long maxRunId;
+    Map<String, Object> savedColor;
     List<Map<String, Object>> savedStock;
     List<Map<String, Object>> savedJobs;
 
@@ -134,6 +135,10 @@ class OrderDiscountFlowTest {
         savedStock = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_OUTBOUND_AT FROM INV_STOCK");
         savedJobs = jdbc.queryForList("SELECT * FROM SYS_BATCH_JOB WHERE JOB_CD IN ('MBR_WITHDRAWAL_BATCH', 'ORD_AUTO_PURCHASE_CONFIRM', 'PAY_REFUND_PROCESS', 'PAY_CANCEL_INQUIRY')");
+        // 니트는 테스트 데이터에서 예약 판매 중이고 파자마 낱개는 안전 재고뿐이라, 이 시험 동안만 바로 살 수 있게 한다
+        savedColor = jdbc.queryForMap("SELECT * FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 3");
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET PREORDER_YN = 'N', PREORDER_SUSPENDED_AT = NULL, PREORDER_SUSPENSION_REASON_CD = NULL WHERE STYLE_COLOR_ID = 3");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 50, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?) WHERE SKU_ID IN (4, 7, 8) AND WAREHOUSE_ID = 1", NOW);
     }
 
     @AfterEach
@@ -141,6 +146,8 @@ class OrderDiscountFlowTest {
         clock.set(NOW);
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRM_MEMBER_COUPON SET COUPON_STATUS_CD = 'AVAILABLE', RESERVED_ORDER_ID = NULL, RESERVED_AT = NULL, USED_ORDER_ID = NULL, USED_AT = NULL WHERE MEMBER_COUPON_ID > ?", maxCoupon);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET PREORDER_YN = ?, PREORDER_SUSPENDED_AT = ?, PREORDER_SUSPENSION_REASON_CD = ? WHERE STYLE_COLOR_ID = 3",
+                savedColor.get("PREORDER_YN"), savedColor.get("PREORDER_SUSPENDED_AT"), savedColor.get("PREORDER_SUSPENSION_REASON_CD"));
         jdbc.update("UPDATE PRD_STYLE_SALE_DETAIL SET COUPON_EXCLUDED_YN = 'N' WHERE STYLE_ID = 2");
         jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_REASON_CD = 'DISCTEST'");
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
@@ -190,6 +197,11 @@ class OrderDiscountFlowTest {
         jdbc.update("DELETE FROM ORD_ORDER_RECORD WHERE ORDER_ID > ? ORDER BY ORDER_RECORD_ID DESC", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", maxOrderId);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", maxOrderId);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
+        jdbc.update("DELETE FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID > ?", maxCoupon);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID > ? ORDER BY DISCOUNT_POLICY_BUDGET_LEDGER_ID DESC", maxPolicy);
+        for (String t : List.of("PRM_DISCOUNT_POLICY_TARGET", "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY"))
+            jdbc.update("DELETE FROM " + t + " WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRunId);
         jdbc.update("DELETE FROM SYS_PII_ARCHIVE WHERE MEMBER_ID > ?", maxMemberId);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID > ?", maxMemberId);
@@ -206,10 +218,6 @@ class OrderDiscountFlowTest {
                             + " UPDATED_BY_TYPE_CD = ?, UPDATED_BY = ?, UPDATED_AT = ? WHERE BATCH_JOB_ID = ?",
                     j.get("LOCK_EXPIRES_AT"), j.get("LOCK_OWNER_INSTANCE_NM"), j.get("CURRENT_BATCH_RUN_ID"), j.get("LAST_ALERTED_AT"),
                     j.get("UPDATED_BY_TYPE_CD"), j.get("UPDATED_BY"), j.get("UPDATED_AT"), j.get("BATCH_JOB_ID"));
-        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
-        jdbc.update("DELETE FROM PRM_MEMBER_COUPON WHERE MEMBER_COUPON_ID > ?", maxCoupon);
-        for (String t : List.of("PRM_DISCOUNT_POLICY_TARGET", "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY"))
-            jdbc.update("DELETE FROM " + t + " WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
     }
 
     // ---------------------------------------------------------------- 할인과 주문을 만드는 도우미
@@ -236,6 +244,32 @@ class OrderDiscountFlowTest {
 
     private Map<String, Object> item(long orderItemId) {
         return jdbc.queryForMap("SELECT * FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId);
+    }
+
+    private long copyMember(String name) {
+        long id = copyRow("MBR_MEMBER", "MEMBER_ID", 3, Map.of("MEMBER_NO", "M9" + (100000000 + new Random().nextInt(899999999)), "MEMBER_NM", name,
+                "ANALYTICS_IDENTIFIER_VAL", UUID.randomUUID().toString(), "CI_HASH", hash()), null);
+        copyRow("MBR_MEMBER_DETAIL", null, 3, Map.of("EMAIL_ENC", ntfCipher.encrypt("gone@example.com"), "EMAIL_HASH", hash(),
+                "MOBILE_PHONE_NUMBER_ENC", ntfCipher.encrypt("01077770000"), "MOBILE_PHONE_NUMBER_HASH", hash()), id);
+        return id;
+    }
+
+    private static byte[] hash() {
+        byte[] b = new byte[32];
+        new Random().nextBytes(b);
+        return b;
+    }
+
+    private long copyRow(String table, String autoCol, long fromMember, Map<String, Object> over, Long memberId) {
+        Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM " + table + " WHERE MEMBER_ID = ?", fromMember));
+        jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND GENERATION_EXPRESSION <> ''",
+                String.class, table).forEach(row::remove);
+        if (autoCol != null) row.remove(autoCol); else row.put("MEMBER_ID", memberId);
+        if (row.containsKey("DEFAULT_DELIVERY_ADDRESS_ID")) row.put("DEFAULT_DELIVERY_ADDRESS_ID", null);
+        row.putAll(over);
+        jdbc.update("INSERT INTO " + table + " (" + String.join(", ", row.keySet()) + ") VALUES (" + String.join(", ", Collections.nCopies(row.size(), "?")) + ")",
+                row.values().toArray());
+        return jdbc.queryForObject("SELECT MAX(MEMBER_ID) FROM " + table, Long.class);
     }
 
     private long insert(String table, String keyCol, Object from, Map<String, Object> over) {
@@ -473,27 +507,91 @@ class OrderDiscountFlowTest {
     void firstPurchaseOnlyOnce() throws Exception {
         long p = policy(104, 3_000, null, 0, "Y", 4);
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
+        long fresh = copyMember("첫구매");
         List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
-        assertThat(quote(MEMBER, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 1은 구매 확정한 상품이 있다
-        long amount = quote(3, lines, null, null).paymentAmt();
+        assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 3은 구매 확정한 상품이 있다
+        long amount = quote(fresh, lines, null, null).paymentAmt();
         assertThat(amount).isEqualTo(39_000);   // 39,000 − 3,000 + 배송비 3,000
-        ExecutorService ex = Executors.newFixedThreadPool(2);
+        List<String> r = together(2, n -> order(fresh, lines, null, null, amount));
+        assertThat(r).filteredOn("ORDER_AMOUNT_CHANGED"::equals).hasSize(1);
+        long id = made(r);
+        assertThat(quote(fresh, lines, null, null).promotionDiscountAmt()).isZero();
+        pay(fresh, id);
+        assertThat(quote(fresh, lines, null, null).promotionDiscountAmt()).isZero();
+        cancelOrder(fresh, id);
+        assertThat(quote(fresh, lines, null, null).promotionDiscountAmt()).isEqualTo(3_000);
+    }
+
+    @Test
+    @DisplayName("첫 구매 쿠폰을 세 장 받아도 한 주문에만 쓴다. 세 주문을 동시에 해도 하나만 되고 나머지 쿠폰은 남는다 (PM-195 A)")
+    void firstPurchaseCoupons() throws Exception {
+        long p = policy(102, 5_000, null, 0, "Y");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
+        long fresh = copyMember("첫쿠폰");
+        long[] c = {coupon(fresh, p), coupon(fresh, p), coupon(fresh, p)};
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
+        long amount = quote(fresh, lines, c[0], null).paymentAmt();
+        assertThat(amount).isEqualTo(37_000);
+        List<String> r = together(3, n -> order(fresh, lines, c[n], null, amount));
+        assertThat(r).filteredOn("COUPON_NOT_USABLE"::equals).hasSize(2);
+        assertThat(List.of(state(c[0]), state(c[1]), state(c[2]))).containsExactlyInAnyOrder("RESERVED", "AVAILABLE", "AVAILABLE");
+        long id = made(r);
+        pay(fresh, id);
+        cancelOrder(fresh, id);
+        assertThat(List.of(state(c[0]), state(c[1]), state(c[2]))).containsOnly("AVAILABLE");
+        assertThat(quote(fresh, lines, c[2], null).unusedCoupons()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("예산: 주문하면 예약, 결제하면 사용, 취소하면 돌려놓는다. 모자라면 그 할인만 빼고, 마지막 예산을 두 주문이 다투면 하나만 할인된다")
+    void budget() throws Exception {
+        long p = policy(104, 10_000, null, 0, "Y", 2);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 15000 WHERE DISCOUNT_POLICY_ID = ?", p);
+        List<OrderCreateRequest.Line> lines = List.of(line(4, 1, null));
+        long amount = quote(MEMBER, lines, null, null).paymentAmt(), third = quote(3, lines, null, null).paymentAmt();
+        assertThat(amount).isEqualTo(109_000 - 2_180 - 10_000);
+        List<String> r = together(2, n -> n == 0 ? order(MEMBER, lines, null, null, amount) : order(3, lines, null, null, third));
+        assertThat(r).filteredOn("ORDER_AMOUNT_CHANGED"::equals).hasSize(1);
+        assertThat(money(p)).containsExactly(10_000L, 0L);
+        assertThat(quote(MEMBER, lines, null, null).promotionDiscountAmt()).isZero();   // 5,000원 남아 할인 없이 보인다
+        long id = made(r), who = r.get(0).startsWith("O") ? 3 : MEMBER;
+        pay(who, id);
+        assertThat(money(p)).containsExactly(0L, 10_000L);
+        cancelOrder(who, id);
+        assertThat(money(p)).containsExactly(0L, 0L);
+        // 쿠폰의 예산이 모자라면 쓸 수 없는 까닭을 알려 준다
+        long cp = policy(102, 9_000, null, 0, "Y"), cc = coupon(MEMBER, cp);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 8000 WHERE DISCOUNT_POLICY_ID = ?", cp);
+        assertThat(quote(MEMBER, lines, cc, null).unusedCoupons()).isEqualTo(Map.of(cc, Unused.BUDGET_EXHAUSTED));
+    }
+
+    /** 정책의 예약 금액과 사용 금액 */
+    private List<Long> money(long policyId) {
+        Map<String, Object> m = jdbc.queryForMap("SELECT BUDGET_RESERVED_AMT, BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", policyId);
+        return List.of(l(m.get("BUDGET_RESERVED_AMT")), l(m.get("BUDGET_USED_AMT")));
+    }
+
+    private static long made(List<String> results) {
+        return results.stream().filter(x -> Character.isDigit(x.charAt(0))).mapToLong(Long::parseLong).findFirst().orElseThrow();
+    }
+
+    /** n개를 동시에. 주문 번호(ID)나 오류 코드를 돌려준다 */
+    private static List<String> together(int n, java.util.function.IntToLongFunction work) throws Exception {
+        ExecutorService ex = Executors.newFixedThreadPool(n);
         CountDownLatch go = new CountDownLatch(1);
         try {
-            Callable<String> one = () -> {
-                go.await();
-                try { return "" + order(3, lines, null, null, amount); } catch (BusinessException e) { return e.code().name(); }
-            };
-            Future<String> a = ex.submit(one), b = ex.submit(one);
+            List<Future<String>> f = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                int at = i;
+                f.add(ex.submit(() -> {
+                    go.await();
+                    try { return "" + work.applyAsLong(at); } catch (BusinessException e) { return e.code().name(); }
+                }));
+            }
             go.countDown();
-            List<String> r = List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
-            assertThat(r).filteredOn("ORDER_AMOUNT_CHANGED"::equals).hasSize(1);
-            long id = r.stream().filter(x -> !x.startsWith("O")).mapToLong(Long::parseLong).findFirst().orElseThrow();
-            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();
-            pay(3, id);
-            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();
-            cancelOrder(3, id);
-            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isEqualTo(3_000);
+            List<String> out = new java.util.ArrayList<>();
+            for (Future<String> x : f) out.add(x.get(30, TimeUnit.SECONDS));
+            return out;
         } finally {
             ex.shutdownNow();
         }

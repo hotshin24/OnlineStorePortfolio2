@@ -163,6 +163,37 @@ public final class PromotionRows {
         public int metricDeltaVal;
     }
 
+    /** 적용 규칙 행의 예산 누계. 고칠 때 수정 컬럼과 행 버전을 바꾸지 않으므로 Audited가 아니다 */
+    public static class Budget {
+        public long discountPolicyId;
+        public Long budgetAmt;
+        public long reservedAmt;
+        public long usedAmt;
+        public Long exhaustionBaseAmt;
+        public LocalDateTime exhaustedAt;
+        public LocalDateTime statusChangedAt;
+    }
+
+    public static class BudgetLedger extends Audited {
+        public Long discountPolicyBudgetLedgerId;
+        public long discountPolicyId;
+        public String budgetEventTypeCd;
+        public String budgetEventKeyVal;
+        public String budgetEventReasonCd;
+        public long requestedAmt;
+        public long reservedDeltaAmt;
+        public long usedDeltaAmt;
+        public long reservedAfterAmt;
+        public long usedAfterAmt;
+        public long budgetAmt;
+        public Long sourceBudgetLedgerId;
+        public Long orderId;
+        public Long orderItemId;
+        public Long paymentId;
+        public Long memberCouponId;
+        public LocalDateTime occurredAt;
+    }
+
     /** 고객 쿠폰함 한 줄 */
     public static class WalletRow {
         public long memberCouponId;

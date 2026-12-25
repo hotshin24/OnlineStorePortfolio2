@@ -37,7 +37,7 @@ public final class DiscountResolver {
     public record CartCoupon(Coupon coupon, Set<Integer> targets) {}
 
     /** 쿠폰을 쓰지 못한 까닭. 주문서에 보이고, 주문은 이 쿠폰 없이 다시 계산하게 거절한다 */
-    public enum Unused { NOT_USABLE, NOT_TARGET, MIN_PURCHASE, BETTER_GRADE_DISCOUNT, NO_AMOUNT, ALREADY_FREE }
+    public enum Unused { NOT_USABLE, NOT_TARGET, MIN_PURCHASE, BETTER_GRADE_DISCOUNT, NO_AMOUNT, ALREADY_FREE, BUDGET_EXHAUSTED }
 
     /** @param instantPolicyId 상품마다 건 즉시 할인이나 함께 구매. 없으면 null @param unused 회원 쿠폰 번호 → 쓰지 못한 까닭 @param exact 거짓이면 짝의 후보가 너무 많아 두 가지만 견주었다 */
     public record Resolved(OrderDiscounts.Result amounts, List<Long> instantPolicyId, Map<Long, Unused> unused, boolean exact) {}

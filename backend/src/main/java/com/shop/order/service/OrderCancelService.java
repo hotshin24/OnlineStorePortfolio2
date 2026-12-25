@@ -76,7 +76,8 @@ public class OrderCancelService {
                 throw new BusinessException(ErrorCode.ORDER_NOT_CANCELABLE, "출고 전 결제 완료 주문만 취소할 수 있습니다. 주문 상품 " + it.orderItemNo + " " + it.orderItemStatusCd);
         // 출고 요청 (작업 지시 뒤면 409)
         List<CanceledLine> lines = requests.cancelForOrder(orderId, now);
-        memberLocks.lockSharedBeforeStock(o.memberId);   // 회원 → 재고 순서. 쿠폰은 같은 회원의 주문 생성과만 겹치고, 그쪽은 회원을 배타로 잡는다
+        memberLocks.lockSharedBeforeStock(o.memberId);   // 회원 → 재고 순서
+        coupons.lockBeforeStock(List.of(orderId));
         // 재고 확보 해제: 주문 상품마다 남은 확보 전부
         Map<Long, String> keyByItem = new LinkedHashMap<>();
         for (CanceledLine l : lines) keyByItem.putIfAbsent(l.orderItemId(), l.releaseKey());

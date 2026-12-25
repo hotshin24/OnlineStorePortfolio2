@@ -96,7 +96,7 @@ class StockTransferTest {
     @Autowired PasswordEncoder passwords;
     @Autowired MockMvc mvc;
 
-    long maxOrder, maxPlan, maxLedger, maxException, maxShipment, maxSend, maxRun, maxSession, maxCode, maxLog;
+    long maxOrder, maxPlan, maxLedger, maxException, maxShipment, maxSend, maxRun, maxSession, maxCode, maxLog, maxAction;
     List<Map<String, Object>> savedStocks, savedAdmins, savedJobs;
 
     @BeforeEach
@@ -104,6 +104,7 @@ class StockTransferTest {
         maxOrder = max("ORDER_ID", "ORD_ORDER");
         maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
         maxLedger = max("STOCK_LEDGER_ID", "INV_STOCK_LEDGER");
+        maxAction = max("ADMIN_ACTION_LOG_ID", "SYS_ADMIN_ACTION_LOG");
         maxException = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
         maxShipment = max("SHIPMENT_ID", "DLV_SHIPMENT");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
@@ -126,6 +127,7 @@ class StockTransferTest {
 
     @AfterEach
     void restore() {
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ?", maxAction);
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrder;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrder;
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrder;
@@ -572,6 +574,8 @@ class StockTransferTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.transfer.receivedQty").value(3));
         mvc.perform(ich.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
+        // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
+        assertThat(works()).containsExactly("창고 이동 등록:INV_INBOUND_PLAN", "창고 이동 출발:INV_INBOUND_PLAN", "창고 이동 도착 검수:INV_INBOUND_PLAN");
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -701,6 +705,12 @@ class StockTransferTest {
 
     private static String key() {
         return UUID.randomUUID().toString();
+    }
+
+    /** 이 시험이 남긴 작업 로그: 작업:대상 테이블 (SY-7 A, STB-85) */
+    private List<String> works() {
+        return jdbc.queryForList("SELECT CONCAT(REFERENCE_JSON ->> '$.\"작업\"', ':', TARGET_TABLE_NM) FROM SYS_ADMIN_ACTION_LOG"
+                + " WHERE ADMIN_ACTION_LOG_ID > ? ORDER BY ADMIN_ACTION_LOG_ID", String.class, maxAction);
     }
 
     private long max(String col, String table) {

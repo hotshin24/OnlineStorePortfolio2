@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -18,6 +19,7 @@ import com.shop.product.service.StyleAdminService.Decided;
 import com.shop.product.service.StyleAdminService.SaleDetailInput;
 import com.shop.product.service.StyleAdminService.Saved;
 import com.shop.product.service.StyleAdminService.SkuInput;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,9 +30,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -38,10 +43,13 @@ import java.util.Map;
  * 관리자 스타일 등록·검수 API (구현 IM-177 A~IM-188 A, 16개) + 수정 검수 4개·미디어 8개 (IM-190 A~IM-200 A). 조회는 (PRD_STYLE, READ), 생성·수정·단계·검수 요청·컬러·SKU·노출 전환은
  * (PRD_STYLE, WRITE), 승인·반려는 (PRD_STYLE, APPROVE) 권한이고(IM-180 A), 대상 스타일 브랜드가 담당 범위 안이어야 한다(가격 API와 같음).
  * 담당 MD는 그 브랜드를 담당하는 관리자만 지정할 수 있다 (상품 결정 41 C). 노출 전환은 컬러·SKU 수정 본문의 displayYn (IM-187 A).
+ * 쓰기 작업마다 관리자 작업 로그 1행을 남긴다. 거절된 요청은 남기지 않는다 (SY-7 A, STB-85).
  */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminStyleController {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final StyleAdminService styles;
     private final StyleRevisionService revisions;
@@ -49,9 +57,13 @@ public class AdminStyleController {
     private final AdminAuthorization authz;
     private final StyleLifecycleService lifecycle;
     private final SetComponentService sets;
+    private final ActionLogWriter actionLog;
+    private final Clock clock;
 
     public AdminStyleController(StyleAdminService styles, StyleRevisionService revisions, StyleMediaService media, AdminAuthorization authz,
-                                StyleLifecycleService lifecycle, SetComponentService sets) {
+                                StyleLifecycleService lifecycle, SetComponentService sets, ActionLogWriter actionLog, Clock clock) {
+        this.actionLog = actionLog;
+        this.clock = clock;
         this.lifecycle = lifecycle;
         this.sets = sets;
         this.styles = styles;
@@ -155,214 +167,267 @@ public class AdminStyleController {
 
     @PostMapping("/styles")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateRequest body) {
+    public ResponseEntity<Created> create(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody CreateRequest body) {
         authz.requireBrands(p.adminUserId(), List.of(body.brandId()));
         requireMd(body.basic().responsibleMdAdminUserId(), body.brandId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic(), body.originalStyleNo()));
+        Created r = styles.create(p.adminUserId(), body.brandId(), body.seasonId(), body.basic().basic(), body.originalStyleNo());
+        log(p, req, "CREATE", "PRD_STYLE", r.styleId(), "스타일 등록", "품번", r.styleNo());
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     @PutMapping("/styles/{styleId}/basic")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
+    public Saved updateBasic(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody BasicRequest body) {
         long brand = styleScope(p, styleId);
         requireMd(body.responsibleMdAdminUserId(), brand);
         if (body.rowVer() == null) throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "행 버전은 필수입니다.");
-        return styles.updateBasic(p.adminUserId(), styleId, body.rowVer(), body.basic());
+        Saved r = styles.updateBasic(p.adminUserId(), styleId, body.rowVer(), body.basic());
+        log(p, req, "UPDATE", "PRD_STYLE", styleId, "기본 정보 수정");
+        return r;
     }
 
     /** 시즌을 넘겨 다시 내는 상품을 맨 처음 상품에 잇거나 끊는다 (승인 전만, IM-837 A) */
     @PutMapping("/styles/{styleId}/original-style")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateOriginal(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody OriginalStyleRequest body) {
+    public Saved updateOriginal(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody OriginalStyleRequest body) {
         styleScope(p, styleId);
-        return styles.updateOriginal(p.adminUserId(), styleId, body.rowVer(), body.originalStyleNo());
+        Saved r = styles.updateOriginal(p.adminUserId(), styleId, body.rowVer(), body.originalStyleNo());
+        log(p, req, "UPDATE", "PRD_STYLE", styleId, "재출시 상품 연결", "원래품번", body.originalStyleNo());
+        return r;
     }
 
     @PutMapping("/styles/{styleId}/content")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateContent(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ContentRequest b) {
+    public Saved updateContent(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody ContentRequest b) {
         styleScope(p, styleId);
-        return styles.updateContent(p.adminUserId(), styleId, new ContentInput(b.rowVer(), b.manufacturerNm(), b.importerNm(),
+        Saved r = styles.updateContent(p.adminUserId(), styleId, new ContentInput(b.rowVer(), b.manufacturerNm(), b.importerNm(),
                 json(b.manufacturingCountry()), b.earliestStockManufacturedYm(), json(b.itemNotice()), json(b.careSymbol()), json(b.sizeMeasurement()),
                 b.certificationTypeCd(), b.certificationNo(), b.certificationValidToDt(), b.fitCd(), b.styleMoodCd(), b.secondaryStyleMoodCd(),
                 b.thicknessCd(), b.stretchCd(), b.sheernessCd(), b.liningCd(), b.springFallWearingYn(), b.summerWearingYn(), b.winterWearingYn(),
                 json(b.detailAttribute()), b.summaryDesc(), b.designerNoteCn(), b.stylingTipCn(), json(b.tags()), b.metaTitleNm(), b.metaDesc()));
+        log(p, req, "UPDATE", "PRD_STYLE", styleId, "상세 콘텐츠 수정");
+        return r;
     }
 
     @PutMapping("/styles/{styleId}/sale-detail")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateSaleDetail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody SaleDetailRequest b) {
+    public Saved updateSaleDetail(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody SaleDetailRequest b) {
         styleScope(p, styleId);
-        return styles.updateSaleDetail(p.adminUserId(), styleId, new SaleDetailInput(b.rowVer(), b.purchaseTargetCd(), b.minPurchaseGradeCd(),
+        Saved r = styles.updateSaleDetail(p.adminUserId(), styleId, new SaleDetailInput(b.rowVer(), b.purchaseTargetCd(), b.minPurchaseGradeCd(),
                 b.perOrderLimitQty(), b.dailyLimitQty(), b.perMemberTotalLimitQty(), b.couponExcludedYn(), b.pointUseExcludedYn(), b.pointEarnExcludedYn(),
                 b.employeeDiscountExcludedYn(), b.gradeDiscountExcludedYn(), b.consumerWithdrawalRestrictionCd(), b.consumerWithdrawalRestrictionNoticeCn(),
                 b.deliveryTypeCd(), b.bundleDeliveryYn(), b.boxSizeCd()));
+        log(p, req, "UPDATE", "PRD_STYLE", styleId, "판매 조건 수정");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/stage")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved stage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody StageRequest body) {
+    public Saved stage(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody StageRequest body) {
         styleScope(p, styleId);
-        return styles.changeStage(p.adminUserId(), styleId, body.rowVer(), body.styleStageCd());
+        Saved r = styles.changeStage(p.adminUserId(), styleId, body.rowVer(), body.styleStageCd());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "단계 변경", "단계코드", body.styleStageCd());
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/inspection-request")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved requestInspection(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody VersionRequest body) {
+    public Saved requestInspection(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody VersionRequest body) {
         styleScope(p, styleId);
-        return styles.requestInspection(p.adminUserId(), styleId, body.rowVer());
+        Saved r = styles.requestInspection(p.adminUserId(), styleId, body.rowVer());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "검수 요청");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody(required = false) CommentRequest body) {
+    public Decided approve(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @RequestBody(required = false) CommentRequest body) {
         styleScope(p, styleId);
-        return styles.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+        Decided r = styles.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+        log(p, req, "APPROVE", "PRD_STYLE", styleId, "검수 승인");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/reject")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
+    public Decided reject(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
         styleScope(p, styleId);
-        return styles.reject(p.adminUserId(), styleId, body.reason());
+        Decided r = styles.reject(p.adminUserId(), styleId, body.reason());
+        log(p, req, "REJECT", "PRD_STYLE", styleId, "검수 반려");
+        return r;
     }
 
     // ---------------------------------------------------------------- 컬러·SKU
 
     @PostMapping("/styles/{styleId}/colors")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public ResponseEntity<Saved> addColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody ColorRequest body) {
+    public ResponseEntity<Saved> addColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @RequestBody ColorRequest body) {
         styleScope(p, styleId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(styles.addColor(p.adminUserId(), styleId, body.input()));
+        Saved r = styles.addColor(p.adminUserId(), styleId, body.input());
+        log(p, req, "CREATE", "PRD_STYLE_COLOR", r.id(), "컬러 추가", "스타일ID", styleId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     @PutMapping("/style-colors/{styleColorId}")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody ColorRequest body) {
+    public Saved updateColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleColorId, @RequestBody ColorRequest body) {
         scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
-        return styles.updateColor(p.adminUserId(), styleColorId, body.input());
+        Saved r = styles.updateColor(p.adminUserId(), styleColorId, body.input());
+        log(p, req, "UPDATE", "PRD_STYLE_COLOR", styleColorId, "컬러 수정");
+        return r;
     }
 
     @PostMapping("/style-colors/{styleColorId}/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public Decided approveColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody(required = false) CommentRequest body) {
+    public Decided approveColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleColorId, @RequestBody(required = false) CommentRequest body) {
         scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
-        return styles.approveColor(p.adminUserId(), styleColorId, body == null ? null : body.comment());
+        Decided r = styles.approveColor(p.adminUserId(), styleColorId, body == null ? null : body.comment());
+        log(p, req, "APPROVE", "PRD_STYLE_COLOR", styleColorId, "컬러 승인");
+        return r;
     }
 
     @PostMapping("/style-colors/{styleColorId}/reject")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public Decided rejectColor(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @Valid @RequestBody ReasonRequest body) {
+    public Decided rejectColor(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleColorId, @Valid @RequestBody ReasonRequest body) {
         scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
-        return styles.rejectColor(p.adminUserId(), styleColorId, body.reason());
+        Decided r = styles.rejectColor(p.adminUserId(), styleColorId, body.reason());
+        log(p, req, "REJECT", "PRD_STYLE_COLOR", styleColorId, "컬러 반려");
+        return r;
     }
 
     @PostMapping("/style-colors/{styleColorId}/skus")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public ResponseEntity<Saved> addSku(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId, @RequestBody SkuRequest body) {
+    public ResponseEntity<Saved> addSku(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleColorId, @RequestBody SkuRequest body) {
         scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(styles.addSku(p.adminUserId(), styleColorId, body.input()));
+        Saved r = styles.addSku(p.adminUserId(), styleColorId, body.input());
+        log(p, req, "CREATE", "PRD_SKU", r.id(), "SKU 추가", "스타일컬러ID", styleColorId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     @PutMapping("/skus/{skuId}")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public Saved updateSku(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId, @RequestBody SkuRequest body) {
+    public Saved updateSku(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId, @RequestBody SkuRequest body) {
         scope(p, styles.brandOfSku(skuId), "SKU", skuId);
-        return styles.updateSku(p.adminUserId(), skuId, body.input());
+        Saved r = styles.updateSku(p.adminUserId(), skuId, body.input());
+        log(p, req, "UPDATE", "PRD_SKU", skuId, "SKU 수정");
+        return r;
     }
 
     // ---------------------------------------------------------------- 수정 검수 (IM-190 A~IM-193 A, IM-200 A)
 
     @PutMapping("/styles/{styleId}/revision")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleRevisionService.Result requestRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @RequestBody RevisionRequest b) {
+    public StyleRevisionService.Result requestRevision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @RequestBody RevisionRequest b) {
         styleScope(p, styleId);
-        return revisions.request(p.adminUserId(), styleId,
+        StyleRevisionService.Result r = revisions.request(p.adminUserId(), styleId,
                 new StyleRevisionService.RevisionInput(b.styleNm(), b.content(), b.saleDetail(), b.contentRowVersionNo(), b.saleDetailRowVersionNo()));
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "수정 검수 요청");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/revision/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleRevisionService.Result approveRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+    public StyleRevisionService.Result approveRevision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId,
                                                        @RequestBody(required = false) CommentRequest body) {
         styleScope(p, styleId);
-        return revisions.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+        StyleRevisionService.Result r = revisions.approve(p.adminUserId(), styleId, body == null ? null : body.comment());
+        log(p, req, "APPROVE", "PRD_STYLE", styleId, "수정안 승인");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/revision/reject")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleRevisionService.Result rejectRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
+    public StyleRevisionService.Result rejectRevision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody ReasonRequest body) {
         styleScope(p, styleId);
-        return revisions.reject(p.adminUserId(), styleId, body.reason());
+        StyleRevisionService.Result r = revisions.reject(p.adminUserId(), styleId, body.reason());
+        log(p, req, "REJECT", "PRD_STYLE", styleId, "수정안 반려");
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/revision/withdraw")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleRevisionService.Result withdrawRevision(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+    public StyleRevisionService.Result withdrawRevision(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId,
                                                         @RequestBody(required = false) CommentRequest body) {
         styleScope(p, styleId);
-        return revisions.withdraw(p.adminUserId(), styleId, body == null ? null : body.comment());
+        StyleRevisionService.Result r = revisions.withdraw(p.adminUserId(), styleId, body == null ? null : body.comment());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "수정안 철회");
+        return r;
     }
 
     // ---------------------------------------------------------------- 미디어 (IM-197 A~IM-200 A)
 
     @PostMapping(value = "/styles/{styleId}/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public ResponseEntity<StyleMediaService.Result> upload(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+    public ResponseEntity<StyleMediaService.Result> upload(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId,
                                                            @RequestPart("file") MultipartFile file, @RequestPart("meta") StyleMediaService.MediaInput meta)
             throws java.io.IOException {
         styleScope(p, styleId);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(media.upload(p.adminUserId(), styleId, meta, file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+        StyleMediaService.Result r = media.upload(p.adminUserId(), styleId, meta, file.getOriginalFilename(), file.getContentType(), file.getBytes());
+        log(p, req, "CREATE", "PRD_STYLE_MEDIA", r.styleMediaId(), "사진·영상 올리기", "스타일ID", styleId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
     @PutMapping("/style-media/{mediaId}")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleMediaService.Result updateMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @RequestBody StyleMediaService.InfoInput b) {
+    public StyleMediaService.Result updateMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId, @RequestBody StyleMediaService.InfoInput b) {
         mediaScope(p, mediaId);
-        return media.updateInfo(p.adminUserId(), mediaId, b);
+        StyleMediaService.Result r = media.updateInfo(p.adminUserId(), mediaId, b);
+        log(p, req, "UPDATE", "PRD_STYLE_MEDIA", mediaId, "사진·영상 정보 수정");
+        return r;
     }
 
     @PostMapping("/style-media/{mediaId}/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleMediaService.Result approveMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+    public StyleMediaService.Result approveMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId) {
         mediaScope(p, mediaId);
-        return media.approve(p.adminUserId(), List.of(mediaId)).getFirst();
+        StyleMediaService.Result r = media.approve(p.adminUserId(), List.of(mediaId)).getFirst();
+        log(p, req, "APPROVE", "PRD_STYLE_MEDIA", mediaId, "사진·영상 검수 통과");
+        return r;
     }
 
     @PostMapping("/style-media/review")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public List<StyleMediaService.Result> approveMediaBulk(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody ReviewRequest body) {
+    public List<StyleMediaService.Result> approveMediaBulk(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody ReviewRequest body) {
         for (long id : body.mediaIds()) mediaScope(p, id);
-        return media.approve(p.adminUserId(), body.mediaIds());
+        List<StyleMediaService.Result> r = media.approve(p.adminUserId(), body.mediaIds());
+        for (StyleMediaService.Result x : r) log(p, req, "APPROVE", "PRD_STYLE_MEDIA", x.styleMediaId(), "사진·영상 검수 통과");
+        return r;
     }
 
     @PostMapping("/style-media/{mediaId}/reject")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleMediaService.Result rejectMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @Valid @RequestBody ReasonRequest body) {
+    public StyleMediaService.Result rejectMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId, @Valid @RequestBody ReasonRequest body) {
         mediaScope(p, mediaId);
-        return media.reject(p.adminUserId(), mediaId, body.reason());
+        StyleMediaService.Result r = media.reject(p.adminUserId(), mediaId, body.reason());
+        log(p, req, "REJECT", "PRD_STYLE_MEDIA", mediaId, "사진·영상 검수 반려");
+        return r;
     }
 
     @PostMapping("/style-media/{mediaId}/stop")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleMediaService.Result stopMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId, @Valid @RequestBody StopRequest body) {
+    public StyleMediaService.Result stopMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId, @Valid @RequestBody StopRequest body) {
         mediaScope(p, mediaId);
-        return media.stop(p.adminUserId(), mediaId, body.usageStopReasonCd());
+        StyleMediaService.Result r = media.stop(p.adminUserId(), mediaId, body.usageStopReasonCd());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE_MEDIA", mediaId, "사진·영상 사용 중지", "사유코드", body.usageStopReasonCd());
+        return r;
     }
 
     @PostMapping("/style-media/{mediaId}/resume")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleMediaService.Result resumeMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+    public StyleMediaService.Result resumeMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId) {
         mediaScope(p, mediaId);
-        return media.resume(p.adminUserId(), mediaId);
+        StyleMediaService.Result r = media.resume(p.adminUserId(), mediaId);
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE_MEDIA", mediaId, "사진·영상 다시 사용");
+        return r;
     }
 
     @DeleteMapping("/style-media/{mediaId}")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleMediaService.Result deleteMedia(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long mediaId) {
+    public StyleMediaService.Result deleteMedia(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long mediaId) {
         mediaScope(p, mediaId);
-        return media.delete(p.adminUserId(), mediaId);
+        StyleMediaService.Result r = media.delete(p.adminUserId(), mediaId);
+        log(p, req, "DELETE", "PRD_STYLE_MEDIA", mediaId, "사진·영상 삭제");
+        return r;
     }
 
     // ---------------------------------------------------------------- 판매 상태·출시 전 취소·삭제 (IM-265 A~IM-272 A, IM-275 A)
@@ -374,43 +439,53 @@ public class AdminStyleController {
 
     @PostMapping("/styles/{styleId}/sale-status")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleLifecycleService.Result styleSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId,
+    public StyleLifecycleService.Result styleSaleStatus(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId,
                                                         @Valid @RequestBody SaleStatusRequest body) {
         styleScope(p, styleId);
         requireActionPermission(p, body.action());
-        return lifecycle.changeStyle(styleId, body.action(), body.reasonCd(), body.reasonDesc());
+        StyleLifecycleService.Result r = lifecycle.changeStyle(styleId, body.action(), body.reasonCd(), body.reasonDesc());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "판매 상태 변경", "동작", body.action(), "사유코드", body.reasonCd());
+        return r;
     }
 
     @PostMapping("/style-colors/{styleColorId}/sale-status")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleLifecycleService.Result colorSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleColorId,
+    public StyleLifecycleService.Result colorSaleStatus(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleColorId,
                                                         @Valid @RequestBody SaleStatusRequest body) {
         scope(p, styles.brandOfColor(styleColorId), "컬러", styleColorId);
         requireActionPermission(p, body.action());
-        return lifecycle.changeColor(styleColorId, body.action(), body.reasonCd(), body.reasonDesc());
+        StyleLifecycleService.Result r = lifecycle.changeColor(styleColorId, body.action(), body.reasonCd(), body.reasonDesc());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE_COLOR", styleColorId, "판매 상태 변경", "동작", body.action(), "사유코드", body.reasonCd());
+        return r;
     }
 
     @PostMapping("/skus/{skuId}/sale-status")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public StyleLifecycleService.Result skuSaleStatus(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId,
+    public StyleLifecycleService.Result skuSaleStatus(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId,
                                                       @Valid @RequestBody SaleStatusRequest body) {
         scope(p, styles.brandOfSku(skuId), "SKU", skuId);
         requireActionPermission(p, body.action());
-        return lifecycle.changeSku(skuId, body.action(), body.reasonCd(), body.reasonDesc());
+        StyleLifecycleService.Result r = lifecycle.changeSku(skuId, body.action(), body.reasonCd(), body.reasonDesc());
+        log(p, req, "STATUS_CHANGE", "PRD_SKU", skuId, "판매 상태 변경", "동작", body.action(), "사유코드", body.reasonCd());
+        return r;
     }
 
     @PostMapping("/styles/{styleId}/drop")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleLifecycleService.Dropped drop(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @Valid @RequestBody DropRequest body) {
+    public StyleLifecycleService.Dropped drop(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId, @Valid @RequestBody DropRequest body) {
         styleScope(p, styleId);
-        return lifecycle.drop(p.adminUserId(), styleId, body.reasonCd(), body.reasonDesc());
+        StyleLifecycleService.Dropped r = lifecycle.drop(p.adminUserId(), styleId, body.reasonCd(), body.reasonDesc());
+        log(p, req, "STATUS_CHANGE", "PRD_STYLE", styleId, "출시 전 취소", "사유코드", body.reasonCd());
+        return r;
     }
 
     @DeleteMapping("/styles/{styleId}")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public StyleLifecycleService.Deleted deleteStyle(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId) {
+    public StyleLifecycleService.Deleted deleteStyle(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long styleId) {
         styleScope(p, styleId);
-        return lifecycle.delete(styleId);
+        StyleLifecycleService.Deleted r = lifecycle.delete(styleId);
+        log(p, req, "DELETE", "PRD_STYLE", styleId, "승인 전 스타일 삭제", "품번", r.reservedStyleNo());
+        return r;
     }
 
     // ---------------------------------------------------------------- 세트 구성 (IM-273 A, IM-275 A)
@@ -426,17 +501,21 @@ public class AdminStyleController {
 
     @PutMapping("/skus/{skuId}/set-components")
     @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
-    public SetComponentService.Saved saveSetComponents(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId,
+    public SetComponentService.Saved saveSetComponents(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId,
                                                        @Valid @RequestBody SetComponentsRequest body) {
         scope(p, styles.brandOfSku(skuId), "SKU", skuId);
-        return sets.save(skuId, body.components());
+        SetComponentService.Saved r = sets.save(skuId, body.components());
+        log(p, req, "UPDATE", "PRD_SKU", skuId, "세트 구성 저장", "구성수", r.lines());
+        return r;
     }
 
     @PostMapping("/skus/{skuId}/set-components/verify")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public SetComponentService.Verified verifySetComponents(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long skuId) {
+    public SetComponentService.Verified verifySetComponents(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId) {
         scope(p, styles.brandOfSku(skuId), "SKU", skuId);
-        return sets.verify(p.adminUserId(), skuId);
+        SetComponentService.Verified r = sets.verify(p.adminUserId(), skuId);
+        log(p, req, "APPROVE", "PRD_SKU", skuId, "세트 구성 확인");
+        return r;
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -470,5 +549,13 @@ public class AdminStyleController {
 
     private static String json(JsonNode n) {
         return n == null || n.isNull() ? null : n.toString();
+    }
+
+    /** 관리자 작업 로그 1행 (SY-7 A, STB-85). more는 이름과 값의 짝, 값이 없으면 뺀다. 직접 적은 글(사유 상세, 의견)은 개인정보가 섞일 수 있어 넣지 않는다 */
+    private void log(AdminPrincipal p, HttpServletRequest req, String type, String table, long id, String work, Object... more) {
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("작업", work);
+        for (int i = 0; i < more.length; i += 2) if (more[i + 1] != null) ref.put((String) more[i], more[i + 1]);
+        actionLog.write(p.adminUserId(), type, "PRD_STYLE", req.getRemoteAddr(), JSON.writeValueAsString(ref), LocalDateTime.now(clock), table, id);
     }
 }

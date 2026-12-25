@@ -1,5 +1,6 @@
 package com.shop.admin.api;
 
+import com.shop.admin.service.ActionLogWriter;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
@@ -22,26 +23,34 @@ import com.shop.common.web.ErrorCode;
 import com.shop.order.service.ConsumerWithdrawalReturnService;
 import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest;
 import com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 창고 작업 관리자 API (IM-124 A): 지금 서비스만 있던 출고 작업·피킹 결품·배송 완료 입력·되돌림을 연다.
  * 미수령 확정·출고 누락 재발송도 같은 권한·범위로 연다 (IM-137 A, 고객센터 역할 권한은 화면 설계 때).
  * 모두 출고 처리 권한 (DLV_SHIPMENT, WRITE)이 필요하고(IM-119 A), 대상의 출고 창고가 담당 범위 안이어야 한다(IM-121 A).
+ * 작업마다 관리자 작업 로그 1행을 남긴다 (SY-7 A, STB-85). 거절된 요청(4xx)은 남기지 않고, 막힌 결과(done = false)는 까닭과 함께 남긴다.
  * 행위자는 세션의 관리자라 서비스의 관리자 검사(IM-66 A·IM-102 A)도 그대로 통과한다.
  */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminWarehouseController {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final WarehouseWorkService work;
     private final DeliveryCompletionService completion;
@@ -50,9 +59,14 @@ public class AdminWarehouseController {
     private final DeliveryWarehouses warehouses;
     private final AdminAuthorization authz;
     private final ConsumerWithdrawalReturnService returns;
+    private final ActionLogWriter actionLog;
+    private final Clock clock;
 
     public AdminWarehouseController(com.shop.delivery.service.FoundItemService found, WarehouseWorkService work, DeliveryCompletionService completion, WaybillShortageService shortages,
-                                    DeliveryWarehouses warehouses, AdminAuthorization authz, ConsumerWithdrawalReturnService returns) {
+                                    DeliveryWarehouses warehouses, AdminAuthorization authz, ConsumerWithdrawalReturnService returns,
+                                    ActionLogWriter actionLog, Clock clock) {
+        this.actionLog = actionLog;
+        this.clock = clock;
         this.returns = returns;
         this.work = work;
         this.completion = completion;
@@ -96,88 +110,110 @@ public class AdminWarehouseController {
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public WorkResult release(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+    public WorkResult release(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofRequest(id))));
-        return work.release(id);
+        WorkResult r = work.release(id);
+        log(p, req, "DLV_SHIPMENT_REQUEST", id, "작업 지시", blocked(r.done(), r.blockedReasonCd()));
+        return r;
     }
 
     @PostMapping("/shipments")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ResponseEntity<ShipmentResponse> createShipment(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody CreateShipmentRequest body) {
+    public ResponseEntity<ShipmentResponse> createShipment(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @Valid @RequestBody CreateShipmentRequest body) {
         authz.requireWarehouses(p.adminUserId(), warehouses.ofRequests(body.shipmentRequestIds()));
         ShipmentRow s = work.createShipment(body.shipmentRequestIds());
+        log(p, req, "DLV_SHIPMENT", s.shipmentId, "출고 생성", Map.of("출고요청ID", body.shipmentRequestIds()));
         return ResponseEntity.status(HttpStatus.CREATED).body(new ShipmentResponse(s.shipmentId, s.shipmentNo, s.shipmentStatusCd));
     }
 
     @PostMapping("/shipments/{id}/waybills")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ResponseEntity<IssuedWaybill> issueWaybill(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public ResponseEntity<IssuedWaybill> issueWaybill(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                       @Valid @RequestBody IssueWaybillRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofShipment(id))));
         IssuedWaybill w = work.issueWaybill(id, body.lines().stream().map(l -> new PackLine(l.shipmentRequestItemId(), l.qty())).toList(), body.boxSizeCd());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", w.waybillId(), "송장 발번", Map.of("출고ID", id, "상자규격코드", body.boxSizeCd()));
         return ResponseEntity.status(HttpStatus.CREATED).body(w);
     }
 
     @PostMapping("/waybills/{id}/pack-verification")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ResponseEntity<Void> verifyPack(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public ResponseEntity<Void> verifyPack(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                            @Valid @RequestBody PackVerificationRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         work.verifyPack(id, body.methodCd());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "포장 확인", Map.of("확인방법코드", body.methodCd()));
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/shipments/{id}/dispatch")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public WorkResult dispatch(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
+    public WorkResult dispatch(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofShipment(id))));
-        return work.dispatch(id);
+        WorkResult r = work.dispatch(id);
+        log(p, req, "DLV_SHIPMENT", id, "출발 확정", blocked(r.done(), r.blockedReasonCd()));
+        return r;
     }
 
     @PostMapping("/shipment-request-items/{id}/pick-shortage")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ShortageResult pickShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody PickShortageRequest body) {
+    public ShortageResult pickShortage(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody PickShortageRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofRequestItem(id))));
-        return work.reportPickShortage(id, body.qty(), body.noticeNo());
+        ShortageResult r = work.reportPickShortage(id, body.qty(), body.noticeNo());
+        Map<String, Object> more = blocked(r.done(), r.blockedReasonCd());
+        more.put("수량", body.qty());
+        log(p, req, "DLV_SHIPMENT_REQUEST_ITEM", id, "피킹 결품 등록", more);
+        return r;
     }
 
     @PostMapping("/waybills/{id}/delivery")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public CompletionResult deliver(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DeliveryRequest body) {
+    public CompletionResult deliver(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody DeliveryRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        return completion.markDelivered(id, body.deliveredAt(), body.basisDesc());
+        CompletionResult r = completion.markDelivered(id, body.deliveredAt(), body.basisDesc());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "배송 완료 입력", blocked(r.done(), r.blockedReasonCd()));
+        return r;
     }
 
     @PostMapping("/waybills/{id}/delivery-revert")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public CompletionResult revert(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @Valid @RequestBody DeliveryRevertRequest body) {
+    public CompletionResult revert(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody DeliveryRevertRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        return completion.revertDelivered(id, body.reasonDesc());
+        CompletionResult r = completion.revertDelivered(id, body.reasonDesc());
+        Map<String, Object> more = blocked(r.done(), r.blockedReasonCd());
+        more.put("사유", body.reasonDesc().strip());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "배송 완료 되돌림", more);   // AD-42 A
+        return r;
     }
 
     @PostMapping("/waybills/{id}/shortage-confirmation")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ConfirmResult confirmShortage(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public ConfirmResult confirmShortage(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                          @Valid @RequestBody ShortageConfirmRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        return shortages.confirm(id, body.lines().stream().map(l -> new ShortageInput(l.shipmentRequestItemId(), l.shortageQty(),
+        ConfirmResult r = shortages.confirm(id, body.lines().stream().map(l -> new ShortageInput(l.shipmentRequestItemId(), l.shortageQty(),
                 l.shortageCauseCd(), l.confirmedDamagedQty(), l.damageCauseCd())).toList(), body.basisDesc());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "미수령 확정", Map.of("출고요청상품ID", body.lines().stream().map(ShortageLineRequest::shipmentRequestItemId).toList()));
+        return r;
     }
 
     @PostMapping("/waybills/{id}/found-items")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public com.shop.delivery.service.FoundItemService.Result returnFound(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public com.shop.delivery.service.FoundItemService.Result returnFound(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                                         @RequestBody FoundItemRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
-        return found.returnFound(id, body.shipmentRequestItemId(), body.qty(), body.note(), body.rowVer());
+        com.shop.delivery.service.FoundItemService.Result r = found.returnFound(id, body.shipmentRequestItemId(), body.qty(), body.note(), body.rowVer());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "찾은 상품 되돌리기", Map.of("출고요청상품ID", body.shipmentRequestItemId(), "수량", body.qty()));
+        return r;
     }
 
     @PostMapping("/waybills/{id}/missing-reshipments")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ResponseEntity<ReshipResult> requestMissingReship(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public ResponseEntity<ReshipResult> requestMissingReship(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                              @Valid @RequestBody MissingReshipRequest body) {
         authz.requireWarehouses(p.adminUserId(), one((warehouses.ofWaybill(id))));
         ReshipResult r = shortages.requestMissingReship(id, body.lines().stream().map(l -> new ReshipInput(l.shipmentRequestItemId(), l.qty())).toList());
+        log(p, req, "DLV_SHIPMENT_WAYBILL", id, "출고 누락 재발송 요청", Map.of("새출고요청ID", r.shipmentRequestId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(r);
     }
 
@@ -187,14 +223,30 @@ public class AdminWarehouseController {
      */
     @PostMapping("/order-items/{id}/withdrawal-returns")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
-    public ReturnResult confirmWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id,
+    public ReturnResult confirmWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
                                                 @Valid @RequestBody WithdrawalReturnBody body) {
         Long shipmentId = returns.shipmentOf(id);
         if (shipmentId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
-        return returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
+        ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
                 body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.sentByCustomer()));
+        log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty()));
+        return r;
+    }
+
+    /** 자유 입력 메모는 개인정보가 섞일 수 있어 넣지 않는다. 되돌림 사유만 넣는다 */
+    private void log(AdminPrincipal p, HttpServletRequest req, String table, long id, String work, Map<String, Object> more) {
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("작업", work);
+        ref.putAll(more);
+        actionLog.write(p.adminUserId(), "STATUS_CHANGE", "DLV_SHIPMENT", req.getRemoteAddr(), JSON.writeValueAsString(ref), LocalDateTime.now(clock), table, id);
+    }
+
+    private static Map<String, Object> blocked(boolean done, String reasonCd) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (!done) m.put("막힘", String.valueOf(reasonCd));
+        return m;
     }
 
     /** 없는 행은 창고 검사를 건너뛰고 서비스가 404를 낸다 */

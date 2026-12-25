@@ -1,6 +1,8 @@
 package com.shop.promotion.mapper;
 
 import com.shop.promotion.domain.PromotionRows.Approval;
+import com.shop.promotion.domain.PromotionRows.Budget;
+import com.shop.promotion.domain.PromotionRows.BudgetLedger;
 import com.shop.promotion.domain.PromotionRows.Coupon;
 import com.shop.promotion.domain.PromotionRows.CouponHist;
 import com.shop.promotion.domain.PromotionRows.Member;
@@ -72,6 +74,16 @@ public interface PromotionMapper {
     List<Coupon> findCouponsByOrder(@Param("statusCd") String statusCd, @Param("orderId") long orderId);
     List<Coupon> lockCouponsByIds(@Param("ids") java.util.Collection<Long> ids);
     int updateCouponStatus(Coupon c);
+
+    // 예산
+    Budget lockBudget(@Param("policyId") long policyId);
+    int updateBudget(Budget b);
+    BudgetLedger findBudgetLedgerByKey(@Param("policyId") long policyId, @Param("key") String key);
+    /** 정책 ID 순 */
+    List<BudgetLedger> findBudgetLedgers(@Param("orderId") long orderId, @Param("typeCd") String typeCd);
+    long sumRestored(@Param("policyId") long policyId, @Param("orderId") long orderId);
+    void insertBudgetLedger(BudgetLedger l);
+    void insertBudgetStatChange(BudgetLedger l);
 
     // 쿠폰함
     WalletRow findWalletOne(@Param("memberId") long memberId, @Param("couponId") long couponId, @Param("now") LocalDateTime now);

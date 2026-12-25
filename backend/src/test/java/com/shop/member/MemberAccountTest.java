@@ -176,6 +176,9 @@ class MemberAccountTest {
         MvcResult bad = call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"OTHER\"}");
         assertThat(bad.getResponse().getStatus()).isEqualTo(400);
         assertThat(code(bad)).isEqualTo("WITHDRAWAL_REASON_INVALID");
+        for (String no : List.of("ADMIN_FRAUD", "NO_SUCH_REASON"))   // 직권 탈퇴 전용 사유와 없는 값은 고객이 고를 수 없다 (C-131 A, STB-87)
+            assertThat(code(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"" + no + "\"}")))
+                    .isEqualTo("WITHDRAWAL_REASON_INVALID");
 
         MvcResult r = call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\",\"reasonCd\":\"OTHER\",\"reasonDesc\":\"사이즈가 늘 안 맞아요\"}");
         assertThat(r.getResponse().getStatus()).isEqualTo(200);

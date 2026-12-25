@@ -141,7 +141,7 @@ public class OrderCreateService {
             // ⑥ 행 INSERT
             OrderRow order = orderRow(m, channel, requestKey, contentHash, req, skus, a, now);
             insertWithOrderNo(order, now);
-            coupons.reserve(memberId, order.orderId, sel.all(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
+            coupons.reserve(memberId, order.orderId, sel.all(), discount.used(), now);   // 회원 → 주문 → 쿠폰 → 재고. 주문 상품이 쿠폰을 FK로 가리키기 전에
             mapper.insertOrderDetail(detailRow(order.orderId, req, requestIp, now));
             mapper.insertMemberOrderDetail(memberDetailRow(order.orderId, m, a));
             List<StockCommitmentService.ReserveLine> reserve = new ArrayList<>();

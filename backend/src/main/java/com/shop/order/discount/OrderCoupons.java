@@ -4,7 +4,9 @@ import com.shop.member.service.MemberLockSupport;
 import com.shop.order.domain.OrderShipmentItem;
 import com.shop.order.mapper.OrderDiscountMapper;
 import com.shop.order.mapper.OrderDiscountMapper.UsedCoupon;
+import com.shop.promotion.mapper.PromotionMapper;
 import com.shop.promotion.service.CouponOrderService;
+import com.shop.promotion.service.DiscountBudgetService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +19,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 주문의 결과를 그 주문에 쓴 쿠폰에 옮긴다. 부르는 쪽이 주문과 주문 상품을 먼저 잠근다.
- * 회원 → 쿠폰 → 재고 순서로 잠그므로 재고를 잡기 전에 부른다. 쿠폰이 없는 주문은 아무것도 잠그지 않는다.
+ * 주문의 결과를 그 주문에 쓴 쿠폰과 정책의 예산에 옮긴다. 부르는 쪽이 주문과 주문 상품을 먼저 잠근다.
+ * 회원 → 정의(공유) → 쿠폰 → 규칙(예산) → 재고 순서로 잠근다. 재고를 먼저 만져야 하는 취소와 결품은 재고 앞에서 lockBeforeStock을 부른다.
+ * 쿠폰도 예산도 쓰지 않은 주문은 아무것도 잠그지 않는다.
  */
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
@@ -27,25 +30,43 @@ public class OrderCoupons {
     private final OrderDiscountMapper mapper;
     private final CouponOrderService coupons;
     private final MemberLockSupport members;
+    private final DiscountBudgetService budgets;
+    private final PromotionMapper promotions;
 
-    public OrderCoupons(OrderDiscountMapper mapper, CouponOrderService coupons, MemberLockSupport members) {
+    public OrderCoupons(OrderDiscountMapper mapper, CouponOrderService coupons, MemberLockSupport members, DiscountBudgetService budgets, PromotionMapper promotions) {
+        this.budgets = budgets;
+        this.promotions = promotions;
         this.mapper = mapper;
         this.coupons = coupons;
         this.members = members;
     }
 
     /** 주문 생성: 부르는 쪽이 회원 행을 배타로 잡고 있다 */
-    public void reserve(long memberId, long orderId, Collection<Long> couponIds, LocalDateTime now) {
+    public void reserve(long memberId, long orderId, Collection<Long> couponIds, java.util.Map<Long, OrderDiscountService.Used> used, LocalDateTime now) {
         if (!couponIds.isEmpty()) coupons.reserve(memberId, orderId, couponIds, now);
+        used.forEach((policyId, u) -> {   // 정책 번호 순서다. 남은 예산은 규칙 행을 잠근 채 이미 확인했다
+            if (!budgets.reserve(policyId, orderId, u.amt(), u.memberCouponId(), now)) throw new IllegalStateException("예산을 확인한 뒤에 모자라졌다: " + policyId);
+        });
     }
 
-    public void paid(long orderId, Long memberId, LocalDateTime now) {
+    /** 취소·결품: 재고를 잡기 전에 이 주문이 쓴 정책의 정의와 예산 행을 잠근다 */
+    public void lockBeforeStock(Collection<Long> orderIds) {
+        java.util.TreeSet<Long> ids = new java.util.TreeSet<>();
+        orderIds.forEach(o -> mapper.findApplied(o).forEach(a -> ids.add(a.discountPolicyId)));
+        ids.forEach(promotions::lockPolicyShared);
+        if (!ids.isEmpty()) mapper.findBudgets(ids, true);
+    }
+
+    public void paid(long orderId, Long memberId, long paymentId, LocalDateTime now) {
         if (locked(orderId, memberId)) coupons.use(orderId, now);
+        budgets.settle(orderId, paymentId, now);
     }
 
     /** 결제하지 못하고 끝난 주문 @param failed 시도 상한에 닿아 끝났으면 true, 기한이 지났으면 false */
     public void expired(long orderId, Long memberId, boolean failed, LocalDateTime now) {
-        if (locked(orderId, memberId)) coupons.release(orderId, failed ? "PAYMENT_FAILED" : "PAYMENT_EXPIRED", now);
+        String reason = failed ? "PAYMENT_FAILED" : "PAYMENT_EXPIRED";
+        if (locked(orderId, memberId)) coupons.release(orderId, reason, now);
+        budgets.release(orderId, reason, now);
     }
 
     /**
@@ -53,12 +74,20 @@ public class OrderCoupons {
      * 배송비 쿠폰은 배송을 하지 않았을 때, 곧 모든 상품이 취소됐을 때만 돌려준다. 두 번 불러도 결과가 같다.
      */
     public void ended(long orderId, Long memberId, List<OrderShipmentItem> items, boolean returned, LocalDateTime now) {
-        List<UsedCoupon> used = mapper.findUsedCoupons(orderId);
-        if (used.isEmpty()) return;
-        Set<Long> ids = restorable(used, items);
-        if (ids.isEmpty()) return;
-        members.lockSharedBeforeStock(memberId);
-        coupons.restore(orderId, ids, returned ? "ORDER_RETURNED" : "ORDER_CANCELED", now);
+        String reason = returned ? "ORDER_RETURNED" : "ORDER_CANCELED";
+        Set<Long> ids = restorable(mapper.findUsedCoupons(orderId), items);
+        if (!ids.isEmpty()) {
+            members.lockSharedBeforeStock(memberId);
+            coupons.restore(orderId, ids, reason, now);
+        }
+        // 예산은 취소·반품이 끝난 수량의 할인만큼 돌려놓는다. 쿠폰은 돌려주지 않는 일부 취소에서도 같다 (PM-166)
+        boolean allCanceled = items.stream().allMatch(i -> i.canceledQty == i.orderQty);
+        for (OrderDiscountMapper.AppliedDiscount a : mapper.findApplied(orderId)) {
+            OrderShipmentItem i = items.stream().filter(x -> x.orderItemId == a.orderItemId).findFirst().orElseThrow();
+            int ended = i.canceledQty + i.returnedQty;
+            long amt = (a.deliveryFee ? (allCanceled ? a.discountAmt : 0) : ended == i.orderQty ? a.discountAmt : a.discountAmt * ended / i.orderQty) - a.restoredAmt;
+            if (amt > 0) budgets.restore(a.discountPolicyId, orderId, a.orderItemId, ended, amt, reason, now);
+        }
     }
 
     static Set<Long> restorable(List<UsedCoupon> used, List<OrderShipmentItem> items) {

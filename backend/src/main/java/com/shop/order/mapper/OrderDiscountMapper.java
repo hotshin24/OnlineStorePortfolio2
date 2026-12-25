@@ -37,6 +37,8 @@ public interface OrderDiscountMapper {
         public long minPurchaseAmt;
         public LocalDateTime policyEndAt;
         public String gradeDiscountStackableYn;
+        /** 예산이 있는가. 남은 예산은 findBudgets로 따로 읽는다 */
+        public boolean budgeted;
         public String firstPurchaseOnlyYn;
         public Integer newMemberJoinDayCnt;
         public String rejoinRestrictionAppliedYn;
@@ -69,6 +71,25 @@ public interface OrderDiscountMapper {
         public long memberCouponId;
     }
 
+    class BudgetLeft {
+        public long discountPolicyId;
+        /** 예산 − 예약 − 사용 */
+        public long leftAmt;
+    }
+
+    /** 이 주문의 상품에 건 할인 하나. 배송비 쿠폰이면 첫 상품의 번호를 빌린다 */
+    class AppliedDiscount {
+        public long discountPolicyId;
+        public long orderItemId;
+        public long discountAmt;
+        public boolean deliveryFee;
+        /** 이미 예산에 돌려놓은 금액 */
+        public long restoredAmt;
+    }
+
+    /** 예산이 있는 정책의 남은 예산. lock이면 규칙 행을 번호 순으로 잠근다 */
+    List<BudgetLeft> findBudgets(@Param("policyIds") Collection<Long> policyIds, @Param("lock") boolean lock);
+    List<AppliedDiscount> findApplied(@Param("orderId") long orderId);
     List<StyleKeys> findStyleKeys(@Param("styleIds") Collection<Long> styleIds);
     List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now);
     List<TargetRow> findTargets(@Param("policyIds") Collection<Long> policyIds, @Param("now") LocalDateTime now);
