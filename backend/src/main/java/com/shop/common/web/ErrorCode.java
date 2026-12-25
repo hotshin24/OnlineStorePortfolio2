@@ -347,6 +347,10 @@ public enum ErrorCode {
     RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
     RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
+    EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
+    EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
+    EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
+    EXCHANGE_RATE_NOT_READY(HttpStatus.CONFLICT),          // 그날 쓸 확인된 환율이 없음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
 
     private final HttpStatus status;
