@@ -53,6 +53,7 @@ import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -87,6 +88,7 @@ class StockTransferTest {
     @Autowired StockTransferService transfers;
     @Autowired AdminStockMoveQueryService queries;
     @Autowired AdminStockQueryService stockQueries;
+    @Autowired com.shop.admin.home.AdminHomeService home;
     @Autowired OrderCreateService orders;
     @Autowired com.shop.order.service.OrderCancelService cancels;
     @Autowired PaymentService payments;
@@ -113,7 +115,7 @@ class StockTransferTest {
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxLog = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
-        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
+        savedStocks = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, DEFECTIVE_QTY, INSPECTION_PENDING_QTY, RESERVED_QTY, ALLOCATED_QTY, FIRST_GENERAL_ORDERABLE_AT, SOLD_OUT_AT,"
                 + " STOCK_QUANTITY_CHANGED_AT, LAST_PRODUCTION_INBOUND_AT, LAST_OUTBOUND_AT, UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM INV_STOCK");
         savedAdmins = jdbc.queryForList("SELECT ADMIN_USER_ID, PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, CONSECUTIVE_AUTHENTICATION_FAILURE_CNT, LAST_LOGIN_AT, LAST_AUTHENTICATION_FAILED_AT,"
                 + " UPDATED_BY_TYPE_CD, UPDATED_BY, UPDATED_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID IN (7, 21, 22)");
@@ -264,7 +266,7 @@ class StockTransferTest {
         assertThat(commitment(later.orderItemId())).as("두고 있는 양품은 새 주문이 가져가지 못한다").containsEntry("STOCK_ID", BSN_STOCK);
         assertThat(pending(ICH_STOCK)).isEqualTo(1);
         assertThat(queries.shortages(null, null).items()).extracting(x -> ((Number) x.get("INBOUND_PLAN_ID")).longValue()).contains(id);
-        assertThat(((List<?>) queries.shortage(id, transfers.previewShortage(id, false), transfers::shipDueDates).get("cancels"))).hasSize(1);
+        assertThat(((List<?>) queries.shortage(id, transfers.previewShortage(id, false), transfers::shipDueDates, null).get("cancels"))).hasSize(1);
         assertError(() -> as(() -> transfers.close(id)), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
         assertError(() -> as(() -> transfers.confirmShortage(id, 1, false, "내가 적고 내가 취소")), ErrorCode.TRANSFER_SHORTAGE_SELF_CONFIRM);
 
@@ -817,10 +819,17 @@ class StockTransferTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.transfer.receivedQty").value(3));
         mvc.perform(ich.with(post("/api/admin/stock-transfers/" + id + "/arrivals")).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(arrival))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.replayed").value(true));
-        // 주문 취소 확정은 주문 권한이라 물류와 MD는 못 한다 (이동불량 B)
-        for (Login l : List.of(ich, kim))
+        // 주문 취소 확정은 주문 권한이라 물류는 못 한다. 고객 응대를 겸하는 md.kim은 권한이 있지만 정할 것이 없다 (이동불량 B)
+        for (Login l : List.of(ich, bsn))
             mvc.perform(l.with(post("/api/admin/orders/transfer-shortages/" + id + "/confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelQty\": 0, \"reason\": \"x\"}"))
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_PERMISSION_DENIED"));
+        mvc.perform(kim.with(post("/api/admin/orders/transfer-shortages/" + id + "/confirm")).contentType(MediaType.APPLICATION_JSON).content("{\"cancelQty\": 0, \"reason\": \"x\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRANSFER_STATE_CONFLICT"));
+        mvc.perform(kim.with(get("/api/admin/orders/transfer-shortages"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalCnt").value(0));
+        // 주문 조회 권한(최고 관리자 겸)으로 목록과 홈 할 일이 열린다
+        assertThat(home.todo(1).counts()).containsEntry("TRANSFER_SHORTAGE", 0L);
+        assertThat(transfers.confirmBlockedReason(id, 21)).isNotNull();
+        assertThat(transfers.confirmBlockedReason(id, 1)).isNull();
         // 끝난 작업만 1행씩: 403·400과 같은 키의 재전송은 남지 않는다
         assertThat(works()).containsExactly("창고 이동 등록:INV_INBOUND_PLAN", "창고 이동 출발:INV_INBOUND_PLAN", "창고 이동 도착 검수:INV_INBOUND_PLAN");
     }

@@ -61,10 +61,10 @@ public class AdminStockMoveQueryService {
     /** scopes: 담당 창고 ID 목록, 전체 담당이면 -1 포함 */
     /** 주문 담당이 정해야 하는 이동 (STB-109). 창고 범위 없이 모두: 주문을 보는 권한이다 */
     public Page shortages(Integer page, Integer size) {
-        return transfers(new TransferSearch(null, null, null, null, null, null, null, false, false, true), page, size, null);
+        return transfers(new TransferSearch(null, null, null, null, null, null, null, false, false, true), page, size, List.of(-1L));
     }
 
-    public Map<String, Object> shortage(long planId, com.shop.inventory.service.StockTransferService.ShortagePreview v, java.util.function.Function<List<Long>, Map<Long, LocalDate>> dueDates) {
+    public Map<String, Object> shortage(long planId, com.shop.inventory.service.StockTransferService.ShortagePreview v, java.util.function.Function<List<Long>, Map<Long, LocalDate>> dueDates, String blockedReason) {
         List<Long> ids = java.util.stream.Stream.concat(v.cancels().stream(), v.converts().stream()).map(x -> x.orderItemId()).distinct().toList();
         Map<Long, LocalDate> due = dueDates.apply(ids);
         Map<Long, Map<String, Object>> orders = new java.util.HashMap<>();
@@ -79,6 +79,7 @@ public class AdminStockMoveQueryService {
         out.put("inboundPlanId", planId);
         out.put("heldQty", v.heldQty());
         out.put("cancelQty", v.cancelQty());
+        out.put("blockedReason", blockedReason);
         out.put("cancels", lines.apply(v.cancels()));
         out.put("converts", lines.apply(v.converts()));
         return out;
