@@ -126,7 +126,7 @@ class BatchAdminTest {
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(31);
+        assertThat(jobs.codes()).hasSize(33);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         assertThat(list).allMatch(j -> j.runnable);   // 1차 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)

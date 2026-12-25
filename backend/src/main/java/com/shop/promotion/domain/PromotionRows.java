@@ -142,6 +142,7 @@ public final class PromotionRows {
         public LocalDateTime usedAt;
         public String revocationReasonCd;
         /** 칸이 아님: 다음 이력에 남길 경위 (관리자 지급 사유) */
+        public Long batchRunId;
         public String eventDetailDesc;
         public long rowVer;
     }
@@ -158,6 +159,7 @@ public final class PromotionRows {
         public LocalDateTime occurredAt;
         public Long orderId;
         public Long processedByAdminUserId;
+        public Long batchRunId;
     }
 
     /** 일별 실적 변경 기록의 쿠폰 증감. 행위자는 언제나 SYSTEM이다 (회원 번호를 남기지 않음, 확정설계 10-4) */

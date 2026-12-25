@@ -91,6 +91,8 @@ public interface PromotionMapper {
     void insertBudgetLedger(BudgetLedger l);
     void insertBudgetStatChange(BudgetLedger l);
 
+    List<Coupon> findExpirableCoupons(@Param("now") LocalDateTime now, @Param("after") Coupon after, @Param("size") int size);
+
     // 관리자 회원 쿠폰
     List<AdminCoupon> findAdminCoupons(@Param("q") MemberCouponAdminService.Search q, @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt,
                                        @Param("size") int size, @Param("offset") int offset);

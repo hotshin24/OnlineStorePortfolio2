@@ -244,9 +244,9 @@
 
     <insert id="insertCouponHist" useGeneratedKeys="true" keyProperty="memberCouponHistId">
         INSERT INTO PRM_MEMBER_COUPON_HIST (MEMBER_COUPON_ID, AFTER_MEMBER_COUPON_ROW_VER, COUPON_EVENT_TYPE_CD, COUPON_EVENT_REASON_CD, EVENT_DETAIL_DESC, BEFORE_STATUS_CD, AFTER_STATUS_CD,
-               OCCURRED_AT, ORDER_ID, PROCESSED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               OCCURRED_AT, ORDER_ID, PROCESSED_BY_ADMIN_USER_ID, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{memberCouponId}, #{afterMemberCouponRowVer}, #{couponEventTypeCd}, #{couponEventReasonCd}, #{eventDetailDesc}, #{beforeStatusCd}, #{afterStatusCd},
-               #{occurredAt}, #{orderId}, #{processedByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{occurredAt}, #{orderId}, #{processedByAdminUserId}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="increaseIssued">
@@ -289,6 +289,14 @@
     <select id="findCouponsByIds" resultType="com.shop.promotion.domain.PromotionRows$Coupon"><include refid="coupon"/> <include refid="couponIds"/></select>
 
     <select id="lockCouponsByIds" resultType="com.shop.promotion.domain.PromotionRows$Coupon"><include refid="coupon"/> <include refid="couponIds"/> FOR UPDATE</select>
+
+    <!-- 만료 배치의 대상. 실패한 쿠폰이 남아도 다음 묶음으로 넘어가게 (만료 일시, ID) 뒤부터 읽는다 -->
+    <select id="findExpirableCoupons" resultType="com.shop.promotion.domain.PromotionRows$Coupon">
+        <include refid="coupon"/>
+         WHERE COUPON_STATUS_CD = 'AVAILABLE' AND EXPIRES_AT &lt;= #{now}
+        <if test="after != null">AND (EXPIRES_AT &gt; #{after.expiresAt} OR (EXPIRES_AT = #{after.expiresAt} AND MEMBER_COUPON_ID &gt; #{after.memberCouponId}))</if>
+         ORDER BY EXPIRES_AT, MEMBER_COUPON_ID LIMIT #{size}
+    </select>
 
     <select id="findCouponsByOrder" resultType="com.shop.promotion.domain.PromotionRows$Coupon">
         <include refid="coupon"/>

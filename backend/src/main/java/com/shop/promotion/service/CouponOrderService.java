@@ -117,6 +117,18 @@ public class CouponOrderService {
         return n;
     }
 
+    /** 만료 배치: 잠근 뒤에도 사용 가능하고 만료가 지난 쿠폰만 만료로. 그 사이 주문이 예약했거나 회수됐으면 false */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean expire(long couponId, long batchRunId, LocalDateTime now) {
+        for (Coupon c : lock(mapper.findCouponsByIds(Set.of(couponId))).coupons) {
+            if (!"AVAILABLE".equals(c.couponStatusCd) || now.isBefore(c.expiresAt)) return false;
+            c.batchRunId = batchRunId;
+            change(c, "EXPIRED", "EXPIRED", null, null, "EXPIRED_COUPON_CNT", now);
+            return true;
+        }
+        return false;
+    }
+
     // ---------------------------------------------------------------- 공통
 
     private record Locked(List<Coupon> coupons, Map<Long, Policy> policies) {
