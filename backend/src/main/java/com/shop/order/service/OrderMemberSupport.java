@@ -13,7 +13,7 @@ public class OrderMemberSupport {
         this.mapper = mapper;
     }
 
-    /** 결제 완료·출고 요청·출고·배송 완료인 이 회원의 주문 상품 수 (결제 대기는 결제 만료로 끝나므로 세지 않는다) */
+    /** 결제 완료·출고 요청·출고·배송 완료이거나 끝나지 않은 클레임이 있는 이 회원의 주문 상품 수 (결제 대기는 결제 만료로 끝나므로 세지 않는다) */
     public int countOpenItems(long memberId) {
         return mapper.countOpenMemberItems(memberId);
     }

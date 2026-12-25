@@ -47,13 +47,24 @@ public class OrderNoticeAdminService {
         return query.byBusinessRefs(refs);
     }
 
-    /** 다시 보내기: 주문 행을 잠가 차수를 매긴다 (같은 주문 동시 요청이 같은 차수를 받지 않게) */
     @Transactional
     public Map<String, Object> resendContract(String orderNo) {
+        return resendContract(orderNo, null);
+    }
+
+    /**
+     * 다시 보내기: 주문 행을 잠가 차수를 매긴다 (같은 주문 동시 요청이 같은 차수를 받지 않게).
+     * seenCnt: 화면에서 본 지금까지 다시 보낸 수(자동 포함). 같은 요청이 두 번 오면 첫 요청이 수를 늘려 두어 거절된다 (STB-94). null이면 보지 않는다
+     */
+    @Transactional
+    public Map<String, Object> resendContract(String orderNo, Integer seenCnt) {
         OrderPaymentState o = mapper.lockForPaymentByNo(orderNo);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문을 찾을 수 없습니다.");
         if (o.memberId == null || NOT_PAID.contains(o.orderStatusCd))
             throw new BusinessException(ErrorCode.CONTRACT_DOC_RESEND_NOT_ALLOWED, "결제가 끝난 회원 주문만 계약 서면을 다시 보낼 수 있습니다.");
+        int sent = notices.contractResends(o.orderId);
+        if (seenCnt != null && seenCnt != sent)
+            throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 계약 서면이 이미 다시 나갔습니다. 지금까지 " + sent + "번");
         Long id = notices.resendContract(o.orderId, o.orderNo, o.memberId);
         if (id == null)
             throw new BusinessException(ErrorCode.CONTRACT_DOC_RESEND_LIMIT, "계약 서면은 관리자가 " + props.contractDocResendMax() + "번까지 다시 보낼 수 있습니다.");

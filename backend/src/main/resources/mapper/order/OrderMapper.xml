@@ -444,12 +444,16 @@
         SELECT SKU_ID, STYLE_ID, ORDER_QTY AS QTY, LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, STYLE_DISPLAY_CONTENT_HIST_ID
           FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId} ORDER BY ORDER_ITEM_ID
     </select>
-    <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 결제 완료부터 구매 확정 전까지인 회원 주문 상품 수 -->
+    <!-- 회원 탈퇴 확정 미루기 (회원 C-297 A, 구현 IM-376 A): 결제 완료부터 구매 확정 전까지이거나, 구매 확정 뒤라도 끝나지 않은 클레임(반품)이 있는 회원 주문 상품 수 (주문 10-11 A, STB-92).
+         한 상품이 둘 다에 걸려도 한 번만 센다 -->
     <select id="countOpenMemberItems" resultType="int">
         SELECT COUNT(*) FROM ORD_ORDER o
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
-         WHERE o.MEMBER_ID = #{memberId} AND d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED')
+         WHERE o.MEMBER_ID = #{memberId}
+           AND (d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED', 'DELIVERED')
+                OR EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+                            WHERE ci.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED')))
     </select>
 
 

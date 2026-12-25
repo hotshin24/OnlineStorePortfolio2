@@ -55,7 +55,7 @@ export function createShipment(shipmentRequestIds: number[]): Promise<{ shipment
   return adminCall(`/api/admin/shipments`, { method: "POST", body: JSON.stringify({ shipmentRequestIds }) });
 }
 
-export function issueWaybill(shipmentId: number, lines: { shipmentRequestItemId: number; qty: number }[], boxSizeCd: string): Promise<{ waybillId: number; trackingNo: string }> {
+export function issueWaybill(shipmentId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[], boxSizeCd: string): Promise<{ waybillId: number; trackingNo: string }> {
   return adminCall(`/api/admin/shipments/${shipmentId}/waybills`, { method: "POST", body: JSON.stringify({ lines, boxSizeCd }) });
 }
 
@@ -89,7 +89,7 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
   return adminCall(`/api/admin/waybills/${waybillId}/shortage-confirmation`, { method: "POST", body: JSON.stringify({ lines, basisDesc }) });
 }
 
-export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
+export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-reshipments`, { method: "POST", body: JSON.stringify({ lines }) });
 }
 
@@ -173,8 +173,8 @@ export function cancelNonOrder(requestId: number, reasonDesc: string): Promise<v
   return adminCall(`/api/admin/shipment-requests/${requestId}/non-order-cancel`, { method: "POST", body: JSON.stringify({ reasonDesc }) });
 }
 
-export function sendDelayNotice(requestId: number): Promise<{ noticeSeq: number }> {
-  return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice`, { method: "POST" });
+export function sendDelayNotice(requestId: number, seenCnt: number): Promise<{ noticeSeq: number }> {
+  return adminCall(`/api/admin/shipment-requests/${requestId}/delay-notice?seenCnt=${seenCnt}`, { method: "POST" });
 }
 
 // 예외 처리 완료와 찾은 상품 되돌리기 (백엔드 IM-894 A·IM-896 A, 화면은 설계대로 출고 상세의 단추)

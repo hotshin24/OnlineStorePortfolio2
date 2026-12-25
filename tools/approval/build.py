@@ -36,6 +36,7 @@ def section(src, key):
     t = re.sub(r'^#+ ', '', lines[hit])
     t = re.sub(r'^(\d+\. )', '', t); t = re.sub(r'^' + re.escape(key) + r'[.:]? *', '', t); t = re.sub(r'\s*\(' + re.escape(key) + r'[^)]*\)', '', t)
     b = '\n'.join(body); b = re.sub(r'\*\*답:\*\*\s*', '', b); b = re.sub(r'\n---\s*\n', '\n', b)
+    t = re.sub(r'^질문 [A-Z]+-\d+: |\s*\(답 대기[^)]*\)', '', t)
     return t.strip(), re.sub(r'\n{3,}', '\n\n', b).strip()
 def main():
     o = []; idx = []; n = 0; sess = {}; seen = set(); miss = []
