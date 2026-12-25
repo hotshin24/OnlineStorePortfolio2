@@ -1,4 +1,5 @@
 # 화면 테스트 (Playwright, 구현 IM-840~IM-849): 코드(backend·frontend·db)가 바뀐 main 푸시마다 전체(IM-881 B, IM-848 B 변경), 브라우저 3개(IM-847 B).
+# 여섯 대로 나눠 돈다(고객·관리자 × 브라우저 3개). 대마다 테스트 DB를 따로 만들어 서로 자료를 건드리지 않는다. 마지막 job이 빠진 시험이 없는지 수를 견준다.
 # 테스트 DB(MySQL 8.4 컨테이너)·백엔드(Flyway, 데모 데이터)·두 앱을 띄우고 frontend/e2e의 테스트를 돌린다. 시안 이미지는 저장소에 없어 회색 대체 이미지를 쓴다.
 name: e2e
 
@@ -27,8 +28,15 @@ concurrency:
 
 jobs:
   e2e:
+    name: ${{ matrix.app }}-${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false   # 하나가 떨어져도 나머지는 끝까지
+      matrix:
+        # 일부만 돌릴 때(args, mock)는 한 대로 돈다
+        app: ${{ fromJSON((inputs.args || inputs.mock) && '["part"]' || '["customer", "admin"]') }}
+        browser: ${{ fromJSON((inputs.args || inputs.mock) && '["all"]' || '["chromium", "firefox", "webkit"]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,17 +64,25 @@ jobs:
 
       - name: 브라우저 설치
         working-directory: frontend/e2e
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps ${{ matrix.browser == 'all' && 'chromium firefox webkit' || matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
 
       - name: 화면 테스트
         if: ${{ !inputs.mock }}
         env:
           CI: "true"
           ARGS: ${{ inputs.args }}
-        # 환경 변수로 받아 낱말로만 나눈다. 셸 명령으로 풀지 않는다 (비면 전체)
+          APP: ${{ matrix.app }}
+          BROWSER: ${{ matrix.browser }}
+        # 인자는 환경 변수로 받아 낱말로만 나눈다. 셸 명령으로 풀지 않는다. 비면 전체를 앱과 브라우저로 나눠 돈다
         run: |
           read -ra A <<< "$ARGS"
-          bash frontend/e2e/scripts/run.sh "${A[@]}"
+          if [ ${#A[@]} -gt 0 ]; then
+            bash frontend/e2e/scripts/run.sh "${A[@]}"
+          elif [ "$APP" = customer ]; then
+            bash frontend/e2e/scripts/run.sh --project="customer-pc-$BROWSER" --project="customer-mobile-$BROWSER"
+          else
+            bash frontend/e2e/scripts/run.sh --project="admin-$BROWSER"
+          fi
 
       - name: 가짜 응답 화면 시험
         if: ${{ inputs.mock }}
@@ -84,9 +100,35 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.app }}-${{ matrix.browser }}
           path: |
             frontend/e2e/playwright-report
             frontend/e2e/test-results
             frontend/e2e/.logs
+            frontend/e2e/e2e-result.json
           retention-days: 14
+
+  # 나눈 여섯이 전체 시험을 하나도 빠뜨리지 않았는지: 시험 목록의 수 = 여섯 대에서 돈 수
+  count:
+    name: 시험 수 확인
+    needs: e2e
+    if: ${{ always() && !inputs.args && !inputs.mock }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: 패키지 설치 (시험이 두 앱의 코드를 불러 쓴다)
+        run: |
+          npm ci --prefix frontend/customer
+          npm ci --prefix frontend/admin
+          npm ci --prefix frontend/e2e
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-report-*
+          path: reports
+      - name: 수 견주기
+        working-directory: frontend/e2e
+        run: node scripts/count.mjs ../../reports

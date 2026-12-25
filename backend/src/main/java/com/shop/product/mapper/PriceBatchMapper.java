@@ -31,6 +31,8 @@ public interface PriceBatchMapper {
 
     int withdrawRow(@Param("id") long id, @Param("reason") String reason, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
 
+    int supersedeRestore(@Param("id") long id, @Param("by") long by, @Param("byRequestId") long byRequestId, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
+
     int markApplied(@Param("id") long id, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);
 
     int markEnded(@Param("id") long id, @Param("now") LocalDateTime now, @Param("a") PriceAudit a);

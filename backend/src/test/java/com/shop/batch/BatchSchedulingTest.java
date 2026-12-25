@@ -29,13 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 매일 검증을 따로 돌리는 스케줄러 (STB-56). DB 없이 스레드만 본다 */
 class BatchSchedulingTest {
 
-    private static final List<String> CHECKS = List.of("DLV_DAILY_CHECK", "INV_RECON", "ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "PRD_DAILY_CHECK", "PRM_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
+    private static final List<String> CHECKS = List.of("DLV_DAILY_CHECK", "INV_RECON", "ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "PRD_DAILY_CHECK", "PRM_DAILY_CHECK", "PRM_DISPLAY_DAILY_CHECK", "PRM_REVIEW_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
 
     private final ApplicationContextRunner apart = new ApplicationContextRunner().withPropertyValues("shop.batch.scheduling.enabled=true", "shop.batch.check.shutdown-wait=5s")
             .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class)).withUserConfiguration(BatchScheduling.class, Jobs.class);
 
     @Test
-    @DisplayName("정기 작업 전부의 목록: 검증 전용 스케줄러에는 매일 검증과 재고 대사 8개만 있고, 나머지는 스케줄러를 적지 않아 업무용에서 돈다")
+    @DisplayName("정기 작업 전부의 목록: 검증 전용 스케줄러에는 매일 검증과 재고 대사 10개만 있고, 나머지는 스케줄러를 적지 않아 업무용에서 돈다")
     void everyJob() throws Exception {
         var scan = new ClassPathScanningCandidateComponentProvider(false);
         scan.addIncludeFilter(new RegexPatternTypeFilter(Pattern.compile(".*")));

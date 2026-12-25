@@ -21,6 +21,9 @@ public class OrderRow extends Audited {
     public long paymentAmt;
     public long productTotalAmt;
     public long gradeDiscountAmt;
+    public long promotionDiscountAmt;
+    public long couponDiscountAmt;
+    public Long deliveryFeeMemberCouponId;
     public long baseDeliveryFeeAmt;
     public long remoteAreaDeliveryFeeAmt;
     public long deliveryFeeDiscountAmt;

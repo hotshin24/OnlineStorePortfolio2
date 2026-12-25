@@ -142,6 +142,16 @@ class DeliveryHistory {
         mapper.insertHist(h);
     }
 
+    /** 택배사 기록으로 바뀐 출고 상태: 업무 시각은 기록의 발생 일시, 받은 시각은 CREATED_AT (DC-144 A) */
+    void shipmentByCourier(ShipmentRow s, String before, long sourceShipmentWaybillId, long sourceTrackingEventId, LocalDateTime occurredAt) {
+        DeliveryStatusHistRow h = base(occurredAt, before, s.shipmentStatusCd, "COURIER_EVENT_APPLIED");
+        shipmentCounts(h, s);
+        h.historyEventTypeCd = "STATUS_CHANGED";
+        h.sourceShipmentWaybillId = sourceShipmentWaybillId;
+        h.sourceTrackingEventId = sourceTrackingEventId;
+        mapper.insertHist(h);
+    }
+
     /** 배송 완료 되돌림 정정 행 (IM-109 A, DC-188 A): 사건 CORRECTION, 정정 유형 ADMIN_ENTRY_ERROR, 바로 앞 출고 이력 행을 가리킨다 */
     void shipmentCorrection(ShipmentRow s, String before, long correctedHistId, String desc, long sourceShipmentWaybillId, LocalDateTime at) {
         DeliveryStatusHistRow h = base(at, before, s.shipmentStatusCd, "CORRECTION");

@@ -13,8 +13,11 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await page.getByLabel("Email* (your sign-in ID)").fill(email);
   await page.getByLabel("Password*", { exact: true }).fill("Join1234!");
   await page.getByLabel("Confirm password*").fill("Join1234!");
+  await expect(page.getByText(/abroad/)).toHaveCount(0); // 쓰지 않는 해외 분석 동의는 묻지도 보내지도 않는다 (대기-48 B)
   await page.getByText("Agree to all").click();
+  const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/members/signup"));
   await page.getByRole("button", { name: "Create account" }).click();
+  expect((await sent).postData()).not.toContain("ANALYTICS_OVERSEAS_TRANSFER");
   await expect(page.getByRole("link", { name: "Account" }).first()).toBeAttached();
   await expect(page.getByRole("button", { name: "Sign out" }).first()).toBeAttached();
 });

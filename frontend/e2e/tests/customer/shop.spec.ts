@@ -162,3 +162,32 @@ test("체크아웃: 결제 시작 응답이 끊겨도 같은 요청 키로 다�
   expect(keys[1]).toBe(keys[0]);
   await expect(page.locator("dialog[open]").filter({ hasText: "Demo PG" })).toBeVisible();
 });
+
+test("체크아웃: 로그인 토큰이 만료된 채 결제를 눌러도 새로 받아 이어 가고, 두 번 눌러도 주문은 하나 (STB-95·STB-94)", async ({ page }) => {
+  await newMember(page.request);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  const orders: { key: string; status: number }[] = [];
+  let refresh = 0;
+  page.on("request", (r) => { if (r.url().endsWith("/api/members/token/refresh")) refresh++; });
+  // 첫 주문 요청만 쓸 수 없는 토큰으로 바꿔 보낸다: 서버가 실제로 401을 준다
+  await page.route("**/api/members/orders", async (route) => {
+    const h = await route.request().allHeaders();
+    const res = await route.fetch(orders.length === 0 ? { headers: { ...h, authorization: "Bearer expired" } } : undefined);
+    orders.push({ key: h["idempotency-key"], status: res.status() });
+    await route.fulfill({ response: res });
+  });
+  await page.goto("/checkout");
+  await fillAddress(page);
+  await page.getByLabel(/I have checked the items/).check();
+  await page.getByLabel(/I agree to the Terms of Service/).check();
+  const before = refresh;
+  await page.getByRole("button", { name: /Pay now/ }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await expect(page.locator("dialog[open]").filter({ hasText: "Demo PG" })).toBeVisible();
+  expect(orders.map((o) => o.status)).toEqual([401, 201]);
+  expect(orders[1].key).toBe(orders[0].key);
+  expect(refresh - before).toBe(1);
+  await page.unroute("**/api/members/orders");
+  await page.goto("/account/orders");
+  await expect(page.getByText(/\d{8}-[A-Z0-9]{6}/)).toHaveCount(1);
+});
