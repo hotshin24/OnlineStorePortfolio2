@@ -10,7 +10,8 @@ export type FeaturedCard = ProductCardData & { featuredStyleColorId?: number | n
 export type FeaturedPage = Omit<ProductPage, "items"> & { items?: FeaturedCard[] };
 export type Notice = { noticeId: number; type: string; title: string; topFixed: boolean; postedAt: string };
 export type NoticeDetail = Notice & { body: string; version: number; updatedAt: string | null };
-export type StoryType = "LOOK" | "LOOKBOOK" | "MAGAZINE";
+/** 컬러마다 담당자가 고른 어울리는 상품. 순서는 담당자가 정한 그대로, 품절은 서버가 맨 뒤로 */
+export type Pairing = { styleColorId: number; items: FeaturedCard[] };
 /** disclosure: 경제적 대가를 받은 글의 표시 문구. 담당자가 쓴 그대로 */
 export type Story = { contentNo: string; type: string; title: string; summary: string | null; imageUrl: string | null; disclosure: string | null; postedAt: string };
 export type StoryPage = DisplayPage<Story> & { types: string[] };

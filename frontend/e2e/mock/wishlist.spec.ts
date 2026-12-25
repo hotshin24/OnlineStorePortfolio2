@@ -241,6 +241,24 @@ test("[가짜 응답] 장바구니의 품절 줄에서 알림을 신청한다", 
   await clean(page);
 });
 
+test("[가짜 응답] 찜한 뒤 내린 금액: 할인율과 따로 글로, 내린 것만 보기", async ({ page }) => {
+  const asked: string[] = [];
+  await member(page, { list: (r) => (asked.push(new URL(r.request().url()).search), json(r, r.request().url().includes("dropped=true") ? { items: [wishes.discounted], nextCursor: null, totalCount: 1 } : wishPage)) });
+  await page.goto(`${CUSTOMER}/account/wishlist`);
+  const skirt = row(page, "Pleated Skirt");
+  await expect(skirt).toContainText("₩40,000 less than when you saved it");
+  await expect(skirt).toContainText("Saved at ₩129,000 on Dec 1, 2026");
+  await expect(skirt).toContainText("-18%"); // 이전 20일 최저가(109,000원)와 견준 값 그대로
+  await expect(row(page, "Lambswool Crewneck")).not.toContainText("when you saved it");
+  await clean(page);
+  const only = page.getByRole("checkbox", { name: "Price dropped" });
+  await only.check();
+  await expect(page.getByRole("main").getByRole("article")).toHaveCount(1);
+  await expect(only).toBeChecked();
+  await expect(only).toBeFocused();
+  expect(asked.at(-1)).toBe("?dropped=true");
+});
+
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만
 test("화면 사진", async ({ page }, info) => {
   const dir = process.env.SHOTS;

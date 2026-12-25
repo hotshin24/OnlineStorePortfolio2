@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProductCardData } from "@/lib/product";
+import type { FeaturedCard } from "@/lib/displayTypes";
 import { ProductCard } from "./ProductCard";
 import styles from "./ProductRail.module.css";
 
 // 가로 스크롤 상품 줄 (시안 sliderNew + bxSlider, 구현 IM-357 A·IM-360 B): CSS scroll-snap, 라이브러리 없음.
 // 화살표는 줄 양옆 바깥 세로 가운데(PC), 아래에 막대 페이저 (한 화면 = 한 쪽).
-export function ProductRail({ products, label }: { products: ProductCardData[]; label: string }) {
+export function ProductRail({ products, label }: { products: FeaturedCard[]; label: string }) {
   const ref = useRef<HTMLUListElement>(null);
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
@@ -42,7 +42,7 @@ export function ProductRail({ products, label }: { products: ProductCardData[]; 
       <ul ref={ref} className={styles.list} aria-label={label}>
         {products.map((p) => (
           <li key={p.styleId} className={styles.item}>
-            <ProductCard product={p} sizeOpen="float" />
+            <ProductCard product={p} sizeOpen="float" firstColorId={p.featuredStyleColorId} />
           </li>
         ))}
       </ul>

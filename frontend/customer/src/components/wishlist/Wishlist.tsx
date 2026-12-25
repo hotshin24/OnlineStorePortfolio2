@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
 import { mediaSrc } from "@/config/site";
-import { ALERTS_ENABLED } from "@/config/wishlist";
+import { ALERTS_ENABLED, PRICE_DROP_ENABLED } from "@/config/wishlist";
+import { day } from "@/lib/day";
 import { formatPrice } from "@/lib/format";
 import { productHref } from "@/lib/product";
 import { alertable } from "@/lib/productAlerts";
@@ -21,14 +22,19 @@ import card from "@/components/product/ProductCard.module.css";
 import { WishButton } from "./WishButton";
 import styles from "./Wishlist.module.css";
 
-// 찜 목록 (W4, IM-1561 A). 찜했을 때의 가격과 견주어 보이지 않는다: 비교 기준가(20일 최저가)와 다른 숫자라 할인으로 읽힌다.
+// 찜 목록 (W4, IM-1561 A). 찜했을 때보다 내린 금액(W5, IM-1570 A)은 글로만 적는다: 할인율(이전 20일 최저가와 견줌)과 다른 숫자다.
 
 /** 되돌릴 때 처음 찜한 화면을 그대로 보낸다. 서버가 받지 않는 값(옛 자료)이면 되돌리기를 보이지 않는다 */
 const back = (w: Wish) => (w.available && WISH_SOURCES.includes(w.source ?? "") ? { source: w.source as WishSource, preferredSkuId: w.preferredSkuId } : null);
 const btn = (id: number) => `wl-${id}`;
 
 export function Wishlist() {
-  const list = useList<Wish>(getWishlist, (w) => String(w.wishlistItemId));
+  const [dropped, setDropped] = useState<boolean | null>(null); // null: 아직 누르지 않음
+  return <List key={String(!!dropped)} dropped={!!dropped} focused={dropped !== null} onDropped={setDropped} />;
+}
+
+function List({ dropped, focused, onDropped }: { dropped: boolean; focused: boolean; onDropped: (v: boolean) => void }) {
+  const list = useList<Wish>((c) => getWishlist(c, dropped), (w) => String(w.wishlistItemId));
   const [removed, setRemoved] = useState<Wish | null>(null);
   const [message, setMessage] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
@@ -67,6 +73,12 @@ export function Wishlist() {
           {total} {total === 1 ? "item" : "items"}
         </p>
       )}
+      {PRICE_DROP_ENABLED && (
+        <label className={`${form.check} ${styles.count}`}>
+          <input type="checkbox" checked={dropped} autoFocus={focused} onChange={(e) => onDropped(e.target.checked)} />
+          <span>Price dropped</span>
+        </label>
+      )}
       <div className={message ? `${form.notice} ${styles.undo}` : styles.quiet} role="status">
         {message}
         {removed && back(removed) && (
@@ -75,12 +87,12 @@ export function Wishlist() {
           </button>
         )}
       </div>
-      <CursorList list={list} className={styles.grid} failed="Your wishlist couldn't be loaded." empty="You haven't saved anything yet.">
+      <CursorList list={list} className={styles.grid} failed="Your wishlist couldn't be loaded." empty={dropped ? "No saved items have dropped in price." : "You haven't saved anything yet."}>
         {items.map((w) => (
           <li key={w.wishlistItemId}>{w.available ? <Card w={w} onRemoved={() => drop(w)} /> : <Gone w={w} onRemoved={() => drop(w)} onMessage={setMessage} />}</li>
         ))}
       </CursorList>
-      {list.page && items.length === 0 && !list.page.nextCursor && (
+      {!dropped && list.page && items.length === 0 && !list.page.nextCursor && (
         <Link href="/category?sort=NEW" className={account.btnLine}>
           Shop new in
         </Link>
@@ -143,6 +155,12 @@ function Card({ w, onRemoved }: { w: Wish; onRemoved: () => void }) {
         <span>{formatPrice(size?.salePriceAmt ?? w.salePriceAmt)}</span>
         {discount > 0 && <em>-{discount}%</em>}
       </p>
+      {PRICE_DROP_ENABLED && !!w.droppedAmt && w.droppedAmt > 0 && w.savedPriceAmt != null && w.savedAt && (
+        <p className={styles.drop}>
+          <b>{formatPrice(w.droppedAmt)} less than when you saved it</b>
+          Saved at {formatPrice(w.savedPriceAmt)} on {day(w.savedAt)}
+        </p>
+      )}
       {ended ? (
         <p className={styles.ended}>No longer on sale</p>
       ) : launch ? (

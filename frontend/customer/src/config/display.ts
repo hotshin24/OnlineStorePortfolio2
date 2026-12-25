@@ -2,6 +2,9 @@
 export const EXHIBITIONS_ENABLED = process.env.NEXT_PUBLIC_EXHIBITIONS === "on";
 export const NOTICES_ENABLED = process.env.NEXT_PUBLIC_NOTICES === "on";
 
+/** 담당자가 고른 어울리는 상품 (PC-403 A, IM-1571 A) */
+export const PAIRINGS_ENABLED = process.env.NEXT_PUBLIC_PAIRINGS === "on";
+
 export const NOTICE_TYPE: Record<string, string> = {
   GENERAL: "Notice",
   EVENT_RESULT: "Event results",

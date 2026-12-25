@@ -55,3 +55,8 @@
     padding-block: var(--sp110) var(--sp145);
   }
 }
+
+/* 담당자가 고른 어울리는 상품 (IM-1571 A) */
+.pairings {
+  padding-block: var(--sp60);
+}

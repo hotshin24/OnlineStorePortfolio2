@@ -13,6 +13,7 @@ import { Breadcrumb, type Crumb } from "@/components/ui/Breadcrumb";
 import form from "@/components/ui/Form.module.css";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { INQUIRY_ENABLED } from "@/config/inquiry";
+import { RECENT_ENABLED } from "@/config/recent";
 import { REVIEWS_ENABLED } from "@/config/reviews";
 import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
 import styles from "./Account.module.css";
@@ -51,6 +52,7 @@ const MENU = [
   { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
   ...(WISHLIST_ENABLED ? [{ href: "/account/wishlist", label: "Wishlist", match: (p: string) => p.startsWith("/account/wishlist") }] : []),
+  ...(RECENT_ENABLED ? [{ href: "/recent", label: "Recently Viewed", match: () => false }] : []),
   ...(ALERTS_ENABLED ? [{ href: "/account/alerts", label: "Product Alerts", match: (p: string) => p.startsWith("/account/alerts") }] : []),
   ...(REVIEWS_ENABLED ? [{ href: "/account/reviews", label: "My Reviews", match: (p: string) => p.startsWith("/account/reviews") }] : []),
   ...(COUPONS_ENABLED ? [{ href: "/account/coupons", label: "My Coupons", match: (p: string) => p.startsWith("/account/coupons") }] : []),

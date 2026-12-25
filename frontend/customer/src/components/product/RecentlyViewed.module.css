@@ -1,0 +1,25 @@
+/* 최근 본 상품의 배치 */
+.recent {
+  padding-block: var(--sp60);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp20);
+  margin: var(--sp15) 0 var(--sp25);
+  font-size: var(--fs14);
+}
+
+.actions a {
+  color: inherit;
+}
+
+.remove {
+  display: block;
+  margin: 0 auto;
+}
+
+.quiet {
+  margin: 0;
+}

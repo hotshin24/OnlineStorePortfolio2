@@ -27,12 +27,19 @@ export type Wish = {
   saleStartAt: string | null;
   preferredSkuId: number | null;
   source: string | null;
+  /** 찜했을 때의 판매가와 때. 칸이 생기기 전의 찜은 null. 내린 금액은 서버가 지금 값과 견주어 셈하고, 내렸을 때만 온다 (IM-1570 A) */
+  savedPriceAmt?: number | null;
+  savedAt?: string | null;
+  droppedAmt?: number | null;
   sizes: WishSize[];
 };
 export type WishPage = { items: Wish[]; nextCursor: string | null; totalCount?: number | null };
 
 const ME = "/api/members/me/wishlist";
-export const getWishlist = (c: string | null): Promise<WishPage> => call(ME + (c ? `?cursor=${encodeURIComponent(c)}` : ""));
+export const getWishlist = (c: string | null, dropped = false): Promise<WishPage> => {
+  const q = new URLSearchParams({ ...(dropped ? { dropped: "true" } : {}), ...(c ? { cursor: c } : {}) }).toString();
+  return call(ME + (q ? `?${q}` : ""));
+};
 
 export const wished = memberStore<ReadonlySet<number>>("wishlist", async () => new Set((await call<{ styleColorIds: number[] }>(`${ME}/keys`)).styleColorIds), new Set());
 

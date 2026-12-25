@@ -21,8 +21,11 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_INQUIRY: process.env.NEXT_PUBLIC_INQUIRY || "off", // 고객센터 (IM-1360 A)
       NEXT_PUBLIC_EXHIBITIONS: process.env.NEXT_PUBLIC_EXHIBITIONS || "off", // 기획전 (IM-1564 A)
       NEXT_PUBLIC_STORIES: process.env.NEXT_PUBLIC_STORIES || "off", // 룩북·매거진·코디 (IM-1568 A)
+      NEXT_PUBLIC_RECENT: process.env.NEXT_PUBLIC_RECENT || "off", // 최근 본 상품 (IM-1577 B)
+      NEXT_PUBLIC_PAIRINGS: process.env.NEXT_PUBLIC_PAIRINGS || "off", // 어울리는 상품 (IM-1571 A)
       NEXT_PUBLIC_NOTICES: process.env.NEXT_PUBLIC_NOTICES || "off", // 공지와 유출 공지 띠 (IM-1566 A)
       NEXT_PUBLIC_WISHLIST: process.env.NEXT_PUBLIC_WISHLIST || "off", // 찜 (IM-1560 A)
+      NEXT_PUBLIC_PRICE_DROP: process.env.NEXT_PUBLIC_PRICE_DROP || "off", // 찜한 뒤 내린 금액 (IM-1570 A)
       NEXT_PUBLIC_PRODUCT_ALERTS: process.env.NEXT_PUBLIC_PRODUCT_ALERTS || "off", // 재입고·발매 알림 (IM-1562 A)
     },
   }),
