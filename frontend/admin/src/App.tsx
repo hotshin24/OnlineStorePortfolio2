@@ -34,6 +34,13 @@ import { AiUsagePage } from "./pages/ai/AiUsagePage";
 import { TestRunListPage } from "./pages/ai/TestRunListPage";
 import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
 import { AI_MENU } from "./lib/aiAdmin";
+import { ReviewComparePage } from "./pages/design-review/ReviewComparePage";
+import { ReviewDomainPage } from "./pages/design-review/ReviewDomainPage";
+import { ReviewFindingsPage } from "./pages/design-review/ReviewFindingsPage";
+import { ReviewHistoryPage } from "./pages/design-review/ReviewHistoryPage";
+import { ReviewImpactPage } from "./pages/design-review/ReviewImpactPage";
+import { ReviewPage } from "./pages/design-review/ReviewPage";
+import { ReviewTablePage } from "./pages/design-review/ReviewTablePage";
 import { AiOpsPage } from "./pages/ops-center/AiOpsPage";
 import { AiRunOpsPage } from "./pages/ops-center/AiRunOpsPage";
 import { IntegrityOpsPage } from "./pages/ops-center/IntegrityOpsPage";
@@ -234,6 +241,14 @@ const router = createBrowserRouter([
           { path: "ops-center/system", element: <OpsOnly><SystemOpsPage /></OpsOnly> },
           { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
           { path: "ops-center/storage", element: <OpsOnly><StorageOpsPage /></OpsOnly> },
+          // 설계·아키텍처 검토 (13번, 설계검토-화면 A): 최고 관리자, 개발 환경, 읽기만. 켜진 화면과 권한은 서버가 정하고 ReviewFrame이 읽는다
+          { path: "design-review", element: <ReviewPage /> },
+          { path: "design-review/domains/:domain", element: <ReviewDomainPage /> },
+          { path: "design-review/tables/:name", element: <ReviewTablePage /> },
+          { path: "design-review/findings", element: <ReviewFindingsPage /> },
+          { path: "design-review/compare", element: <ReviewComparePage /> },
+          { path: "design-review/history", element: <ReviewHistoryPage /> },
+          { path: "design-review/impact", element: <ReviewImpactPage /> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],
