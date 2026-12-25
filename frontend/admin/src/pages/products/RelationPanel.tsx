@@ -31,7 +31,7 @@ export function RelationPanel({ styleId, styleNo, canWrite }: { styleId: number;
   return (
     <section className={styles.block} aria-labelledby="sec-relations">
       <h2 id="sec-relations">어울리는 상품</h2>
-      <p className={form.small}>고른 상품 가운데 지금 살 수 있는 것이 하나라도 있으면 그것만 보입니다. 하나도 없으면 사이트가 비슷한 상품을 골라 보입니다. 품절, 판매 중지, 단종된 상품은 고객에게 보이지 않습니다.</p>
+      <p className={form.small}>고른 상품은 고객에게 따로 한 줄로 보입니다. 사이트가 고른 비슷한 상품은 그 아래에 언제나 함께 보입니다. 살 수 없는 상품은 저절로 빠집니다.</p>
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {(act.error || error) && <p className={form.alert} role="alert">{errorText(act.error ?? error)}</p>}
       {!data && !error && <Loading />}
