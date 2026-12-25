@@ -194,6 +194,21 @@ class OrderCreateTest {
     }
 
     @Test
+    @DisplayName("수령 장소가 기타면 요청 문구가 있어야 주문된다 (정책명세 배송지 조, STB-76)")
+    void otherPlaceNeedsRequest() throws Exception {
+        OrderCreateRequest r = req(351_820, 1, 1);
+        OrderCreateRequest.Address a = r.address();
+        for (String request : new String[]{null, "  ", "경비실 옆 창고"}) {
+            var ad = new OrderCreateRequest.Address(a.recipientNm(), a.recipientPhone(), a.postalCode(), a.roadAddr(), a.lotNumberAddr(), a.detailAddress(), "OTHER",
+                    a.entranceAccessMethodCd(), a.entranceAccess(), request, a.legalDongCd());
+            MvcResult x = order(1, newKey(), new OrderCreateRequest(r.orderEntryPath(), r.osCd(), r.items(), r.expectedPaymentAmt(), ad, r.appliedTermsVer()));
+            boolean ok = request != null && !request.isBlank();
+            assertThat(x.getResponse().getStatus()).as("요청 문구 [%s]", request).isEqualTo(ok ? 201 : 400);
+            if (!ok) assertThat((String) read(x, "$.code")).isEqualTo("INVALID_REQUEST");
+        }
+    }
+
+    @Test
     @DisplayName("금액 미리 보기: 주문 생성과 같은 금액·약관 버전, 저장·예약 없음, 그 금액으로 주문하면 201 (구현 IM-490 A)")
     void quote() throws Exception {
         long before = available(1);
@@ -206,7 +221,7 @@ class OrderCreateTest {
         assertThat((Integer) read(q, "$.deliveryFeeAmt")).isEqualTo(0);
         assertThat((String) read(q, "$.deliveryFeeDiscountReasonCd")).isEqualTo("GRADE_BENEFIT");
         assertThat((Integer) read(q, "$.lines[0].itemPaymentAmt")).isEqualTo(351_820);
-        assertThat((String) read(q, "$.appliedTermsVer")).isEqualTo("2026-12-01");
+        assertThat((String) read(q, "$.appliedTermsVer")).isEqualTo("2026-12-25");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class)).isEqualTo(orders);
         assertThat(available(1)).isEqualTo(before);
         assertThat(order(1, newKey(), req(351_820, 1, 1)).getResponse().getStatus()).isEqualTo(201);
@@ -420,6 +435,30 @@ class OrderCreateTest {
             assertThat((String) read(r, "$.code")).isEqualTo("DELIVERY_AREA_NOT_SUPPORTED");
             assertThat((String) read(r, "$.remoteAreaCd")).isEqualTo(z[3]);
         }
+        assertThat(jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class)).isEqualTo(max);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT", Long.class)).isEqualTo(held);
+    }
+
+    @Test
+    @DisplayName("확인 중인 섬 지역 (대기-57 A): 옹진군과 신안군은 구간의 양 끝, 주소 앞부분(옛 이름·새 이름), 법정동 코드(옛·새) 어느 것으로도 409 DELIVERY_AREA_UNVERIFIED이고 배송비를 매기지 않는다. 바로 바깥 번호와 옆 시·군은 통과")
+    void unverifiedArea(@Autowired com.shop.delivery.service.DeliveryAreas areas) throws Exception {
+        String[][] no = {{"23100", null, null, null}, {"23136", null, null, null}, {"58800", null, null, null}, {"58866", null, null, null},
+                {"06236", "인천광역시 옹진군 백령면 백령로 1", null, null}, {"06236", "인천 옹진군 백령면 백령로 1", null, null}, {"06236", "백령로 1", null, "2872033021"},
+                {"06236", "전남광주통합특별시 신안군 흑산면 흑산일주로 7", null, null}, {"06236", "전라남도 신안군 흑산면 흑산일주로 7", null, null}, {"06236", "흑산일주로 7", "전남 신안군 흑산면 예리 101-3", null},
+                {"06236", "흑산일주로 7", null, "1287025021"}, {"06236", "흑산일주로 7", null, "4691025021"}};
+        for (String[] a : no)
+            assertThatThrownBy(() -> areas.requireDeliverable(a[0], a[1], a[2], a[3])).as(String.join("/", a[0], a[1], a[2], a[3])).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.DELIVERY_AREA_UNVERIFIED));
+        for (String zip : List.of("23099", "23137", "58799", "58867")) areas.requireDeliverable(zip);
+        for (String[] a : new String[][]{{"전남광주통합특별시 서구 상무중앙로 110", null, "1229000000"}, {"인천광역시 강화군 강화읍 강화대로 394", null, "2871025021"}, {"서울 강남구 신안로 1", "서울 강남구 역삼동 1 신안빌딩", null}})
+            areas.requireDeliverable("06236", a[0], a[1], a[2]);
+        long max = jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class), held = jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT", Long.class);
+        var ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "58866", "전남광주통합특별시 신안군 흑산면 흑산일주로 7", null, "101호", "DOOR", "FREE_ACCESS", null, null, "1287036022");
+        MvcResult r = order(1, newKey(), new OrderCreateRequest("BUY_NOW", "IOS", List.of(new OrderCreateRequest.Line(1L, 1)), 351_820L, ad, "TERMS-2026-11"));
+        assertThat(r.getResponse().getStatus()).isEqualTo(409);
+        assertThat((String) read(r, "$.code")).isEqualTo("DELIVERY_AREA_UNVERIFIED");
+        MvcResult q = mvc.perform(post("/api/members/orders/quote").header("Authorization", token(1)).header(CH, "APP").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"orderEntryPath\":\"CART\",\"items\":[{\"skuId\":1,\"qty\":1}],\"postalCode\":\"23100\"}")).andReturn();
+        assertThat(q.getResponse().getStatus()).isEqualTo(409);
         assertThat(jdbc.queryForObject("SELECT COALESCE(MAX(ORDER_ID), 0) FROM ORD_ORDER", Long.class)).isEqualTo(max);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT", Long.class)).isEqualTo(held);
     }

@@ -11,6 +11,11 @@ public class CustomerWaybillLine {
     public LocalDateTime shippedAt;
     public LocalDate expectedDeliveryDt;
     public LocalDateTime deliveredAt;
+    public String receiptMethodCd;
+    /** 가장 새로운 기록이 배송 실패일 때의 사유와 재배송 예정일 */
+    public String failureReasonCd;
+    public LocalDate redeliveryDt;
+    public boolean hasHistory;
     /** 주문 상품 ID. 재발송 줄은 원래 운송장 상품의 주문 상품 */
     public Long orderItemId;
     public int packedQty;

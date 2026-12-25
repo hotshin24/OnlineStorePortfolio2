@@ -5,7 +5,7 @@
 # 이름이 다른 컬럼이 같은 값 목록을 쓰면 data.py의 ALIAS로 같은 그룹 하나 (협력사 거래 통화 → 통화, 기본 생산 방식 → 생산 방식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS
+from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS, P4_LATE_GROUPS, P4_LATE_VALS2, P4_LATE_GROUPS2, P4_LATE_GROUPS3, P4_LATE_VALS3, P4_LATE_VALS4, P4_LATE_GROUPS4, P4_LATE_VALS6
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 _J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[3:21]]
@@ -20,6 +20,11 @@ for t in ORDER:
         for c in cs:
             if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
+# 하도급 연동 구분은 WC-406 A로 발주에서 발주서로 옮겼다. 번호가 밀리지 않게 옛 자리(발주 변경 사유 앞)에 둔다
+USES = {k: USES[k] for x in USES if x != 'PRICE_LINKAGE_CD' for k in (['PRICE_LINKAGE_CD', x] if x == 'PURCHASE_ORDER_CHANGE_REASON_CD' else [x])}
+# 생산 방식은 WC-415 A로 목표 원가에도 쓰여 먼저 나오게 됐다. 번호가 밀리지 않게 옛 자리(발주 상태 뒤)에 둔다
+PM_AFTER = 'PURCHASE_ORDER_STATUS_CD'
+USES = {k: USES[k] for x in USES if x != 'PRODUCTION_METHOD_CD' for k in ([x, 'PRODUCTION_METHOD_CD'] if x == PM_AFTER else [x])}
 for c, (d, g) in REUSE.items():  # 값 목록이 원래 그룹과 같은지
     src = (MBR if d == 'MBR' else PRD)[g]['codes']
     assert list(src) == [v[0] for v in CODES[c]], (c, g, list(src), [v[0] for v in CODES[c]])
@@ -29,7 +34,12 @@ GROUP_NAME.update({'CURRENCY_CD': 'SOURCING_CURRENCY', 'COST_STATUS_CD': 'RECEIP
                    'SIGN_METHOD_CD': 'PURCHASE_ORDER_SIGN_METHOD', 'STOCK_UNIT_CD': 'MATERIAL_STOCK_UNIT', 'STORAGE_TYPE_CD': 'MATERIAL_STORAGE_TYPE', 'TRANSPORT_MODE_CD': 'IMPORT_TRANSPORT_MODE',
                    'PAYMENT_TERM_CD': 'SUPPLIER_PAYMENT_TERM', 'PAYMENT_MEANS_CD': 'SUPPLIER_PAYMENT_MEANS', 'DELAY_REASON_CD': 'DELIVERY_DELAY_REASON', 'FAULT_CD': 'VENDOR_RETURN_FAULT',
                    'REQUESTED_BY_SIDE_CD': 'PURCHASE_ORDER_CHANGE_SIDE', 'DUE_BASE_TYPE_CD': 'SUPPLIER_PAYMENT_DUE_BASE', 'DEDUCTION_REASON_CD': 'PURCHASE_DEDUCTION_REASON',
-                   'MATERIAL_TYPE_CD': 'SOURCING_MATERIAL_TYPE', 'INSPECTOR_TYPE_CD': 'FACTORY_INSPECTOR_TYPE', 'RATE_SOURCE_CD': 'EXCHANGE_RATE_SOURCE', 'RATE_INPUT_METHOD_CD': 'EXCHANGE_RATE_INPUT_METHOD'})
+                   'MATERIAL_TYPE_CD': 'SOURCING_MATERIAL_TYPE', 'INSPECTOR_TYPE_CD': 'FACTORY_INSPECTOR_TYPE', 'RATE_SOURCE_CD': 'EXCHANGE_RATE_SOURCE', 'RATE_INPUT_METHOD_CD': 'EXCHANGE_RATE_INPUT_METHOD',
+                   'CHANGE_STATUS_CD': 'PURCHASE_ORDER_CHANGE_STATUS', 'DOCUMENT_STATUS_CD': 'PURCHASE_ORDER_DOCUMENT_STATUS', 'VENDOR_RETURN_STATUS_CD': 'VENDOR_RETURN_STATUS', 'CONFIRMATION_CHANNEL_CD': 'DELIVERY_CONFIRMATION_CHANNEL', 'CHARGE_STATUS_CD': 'LANDED_COST_CHARGE_STATUS', 'ORDER_UNIT_CD': 'PURCHASE_ORDER_UNIT', 'ALLOCATION_BASIS_CD': 'SET_COST_ALLOCATION_BASIS', 'ALLOCATION_STATUS_CD': 'SET_COST_ALLOCATION_STATUS', 'LOT_QUALITY_STATUS_CD': 'MATERIAL_LOT_QUALITY_STATUS'})
+_LG2 = [GROUP_NAME.get(x, x[:-3]) for x in P4_LATE_GROUPS2]
+_LG4 = [GROUP_NAME[x] for x in P4_LATE_GROUPS4]
+_LG3 = [GROUP_NAME.get(x, x[:-3]) for x in P4_LATE_GROUPS3]  # 2026-12-25 협력사 지급 계좌
+_LG = {GROUP_NAME[x] for x in P4_LATE_GROUPS}  # 2026-12-25 4차 첫 줄에서 더한 그룹. 번호는 블록 끝
 def vph(col, code): return DPH
 DPH = '4차'  # 모든 테이블이 4차 (차수-2 A, 5단계 공급·정산 2026-12-15)
 G = []
@@ -58,15 +68,33 @@ MG = max(x for x in _ALLG if x < FIRST_G); MC = max(x for x in _ALLC if x < FIRS
 g, c = FIRST_G, FIRST_C
 GID, CODEID = {}, {}
 for x in G:
+    if x[0] in _LG or x[0] in _LG2 or x[0] in _LG3 or x[0] in _LG4: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) not in LATE_VALS: CODEID[(x[0], v[0])] = c; c += 1
+        if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS2 and (x[0], v[0]) not in P4_LATE_VALS3 + P4_LATE_VALS6: CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
-    if ('SOURCING_POLICY', r[0]) not in LATE_VALS: CODEID[('SOURCING_POLICY', r[0])] = c; c += 1
+    if ('SOURCING_POLICY', r[0]) not in LATE_VALS and ('SOURCING_POLICY', r[0]) not in P4_LATE_VALS3 + P4_LATE_VALS4: CODEID[('SOURCING_POLICY', r[0])] = c; c += 1
 ADDID = {}
 for v in PII_NEW: ADDID[v[0]] = c; c += 1
 for k in LATE_VALS: CODEID[k] = c; c += 1  # 나중에 더한 값 (기존 번호 그대로)
+for x in G:
+    if x[0] not in _LG: continue
+    GID[x[0]] = g; g += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+for k in P4_LATE_VALS2: CODEID[k] = c; c += 1  # 2026-12-25 지급 상태 4개 (앞 번호 그대로)
+for n in _LG2:  # 2026-12-25 해외 조달과 생산 관리
+    x = next(y for y in G if y[0] == n); GID[n] = g; g += 1
+    for v in x[7]: CODEID[(n, v[0])] = c; c += 1
+for k in P4_LATE_VALS3: CODEID[k] = c; c += 1  # 2026-12-25 협력사 지급 계좌
+for n in _LG3:
+    x = next(y for y in G if y[0] == n); GID[n] = g; g += 1
+    for v in x[7]: CODEID[(n, v[0])] = c; c += 1
+for k in P4_LATE_VALS4: CODEID[k] = c; c += 1  # NS-123 A
+for n in _LG4:  # WC-412 A
+    x = next(y for y in G if y[0] == n); GID[n] = g; g += 1
+    for v in x[7]: CODEID[(n, v[0])] = c; c += 1
+for k in P4_LATE_VALS6: CODEID[k] = c; c += 1  # WC-446 A
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '생산·소싱 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}
@@ -138,7 +166,7 @@ body += (f'<h3>CODE_GROUP_ID {PGID} · SOURCING_POLICY — 생산·소싱 정책
          + th('CODE_DESC','설명 (근거)') + th('SORT_SN','정렬') + '<th>확정</th><th>메모</th></tr>')
 for n, (k, rko, ren, v, u, basis, desc) in enumerate(POLICY, 1):
     body += (f'<tr><td class="n">{CODEID[("SOURCING_POLICY", k)]}</td><td class="p">{pn(k)}</td><td>{ln(rko, ren)}</td><td class="n">{il("[미정]" if v == "" else v)}</td>'
-             f'<td class="n">{pn(u)}</td><td class="n">{"DECIMAL" if u == "PERCENT" else "YN" if k.endswith("_YN") else "INTEGER"}</td><td>{il(desc.replace(" [미정]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
+             f'<td class="n">{pn(u) if u else ""}</td><td class="n">{"DECIMAL" if u == "PERCENT" else "YN" if k.endswith("_YN") else "DATE" if k.endswith("_DT") else "INTEGER"}</td><td>{il(desc.replace(" [미정]", "") + f" ({basis})")}</td><td class="n">{n * 10}</td>{CKS}</tr>')
 body += '</table>'
 open(os.path.join(OUT, 'cmm.html'), 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>SYS_CODE 생산·소싱 도메인 코드</title><style>{CSS}</style></head><body>{body}</body></html>')
 _grp = {x[0]: {'gid': GID[x[0]], 'codes': {v[0]: CODEID[(x[0], v[0])] for v in x[7]}} for x in G}

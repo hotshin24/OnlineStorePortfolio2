@@ -60,9 +60,15 @@ public class StyleLifecycleService {
     private final MediaStorage storage;
     private final Clock clock;
     private final com.shop.inventory.service.StockRowService stockRows;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    /** 단종이 커밋된 뒤 찜과 알림 신청을 지우라고 알림 (상품 42 세부 B) */
+    public record Discontinued(Long styleId, Long styleColorId, Long skuId) {}
 
     public StyleLifecycleService(StyleLifecycleMapper mapper, DisplayPublisher publisher, StatusHistory history, PriceChangeService prices,
-                                 MediaStorage storage, Clock clock, com.shop.inventory.service.StockRowService stockRows) {
+                                 MediaStorage storage, Clock clock, com.shop.inventory.service.StockRowService stockRows,
+                                 org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
         this.stockRows = stockRows;
         this.mapper = mapper;
         this.publisher = publisher;
@@ -170,6 +176,7 @@ public class StyleLifecycleService {
         s.toCd = t.to;
         s.at = now;
         if ("DISCONTINUED".equals(t.to)) {
+            events.publishEvent(new Discontinued("PRD_STYLE".equals(table) ? id : null, "PRD_STYLE_COLOR".equals(table) ? id : null, "PRD_SKU".equals(table) ? id : null));
             s.discontinuedAt = now;
             s.discontinuationReasonCd = t.reasonCd;
         }

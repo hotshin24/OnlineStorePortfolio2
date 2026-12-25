@@ -77,7 +77,7 @@ POS = {k: (x, y + Y0, w, h) for k, (x, y, w, h) in {
     # 운송장 부속, 기준 데이터, 연동
     'DLV_SHIPMENT_TRACKING_EVENT': (1980, 600, SW, SH), 'DLV_WAYBILL_ACCIDENT': (1980, 760, SW, SH),
     'DLV_REMOTE_AREA_POSTCODE': (1980, 120, SW, SH), 'DLV_COURIER_RATE': (1980, 316, SW, SH),
-    'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH),
+    'DLV_COURIER_INTERFACE_LOG': (2540, 600, SW, SH), 'DLV_ACCIDENT_APPROVAL_REQUEST': (2540, 1680, SW, SH), 'SYS_STATUS_HIST': (2960, 1560, SW, SH),
     'SYS_ADMIN_USER': (2540, 1000, SW, SH),  # DC-196 A 관리자 FK 5개 (2026-12-07), 사고 담당 관리자 DC-209 A (2026-12-12)
     'CLM_INQUIRY': (2540, 1440, SW, SH),  # 사고 근거 고객 문의 DC-220 B (2026-12-12)
     # 회수 (DC-84 재확인 B~DC-90 A, 2026-12-03): 출고 띠 아래에 같은 배치로 둔다
@@ -119,7 +119,23 @@ ROUTE = {
     ('DLV_SHIPMENT_STATUS_HIST', 'DLV_SHIPMENT_STATUS_HIST'): ([(1148, 290), (1230, 290), (1230, 349)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
+    # 운임표와 도서산간 기준표의 등록(필수)·확인(선택) 관리자: 필수 여부가 달라 선을 나눈다 (2026-12-25, 10번이 찾음)
+    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(2380, 530), (2380, 1212)], 'exitX=1;exitY=0.25;entryX=0;entryY=0.2;', (0.1, 0)),
+    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2350, 559), (2350, 1223)], 'exitX=1;exitY=0.75;entryX=0;entryY=0.4;', (-0.1, 0)),
+    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(2440, 334), (2440, 1206)], 'exitX=1;exitY=0.25;entryX=0;entryY=0.1;', (-0.4, 0)),
+    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2410, 363), (2410, 1218)], 'exitX=1;exitY=0.75;entryX=0;entryY=0.3;', (-0.55, 0)),
+    # 관리자로 가는 긴 선: 이름이 배송 사고와 회수 접수 상자를 가리지 않게 자리만 옮긴다
+    ('DLV_SHIPMENT_WAYBILL', 'SYS_ADMIN_USER'): ([(1760, 905), (2330, 905), (2330, 1130), (2600, 1130)], 'exitX=0.95;exitY=1;entryX=0.18;entryY=0;', (-0.3, 0)),
+    ('DLV_SHIPMENT_WAYBILL_ITEM', 'SYS_ADMIN_USER'): ([(1100, 1110), (2500, 1110)], 'exitX=0.75;exitY=1;entryX=0;entryY=0.95;', (-0.2, 0)),
+    ('DLV_PICKUP_REQUEST_ITEM', 'SYS_ADMIN_USER'): ([(800, 1590), (1330, 1590), (1330, 1360), (2460, 1360)], 'exitX=1;exitY=0.1;entryX=0.1;entryY=1;', (0.1, 0)),
+    ('DLV_PICKUP_WAYBILL_ITEM', 'SYS_ADMIN_USER'): ([(1300, 1610), (1300, 1335), (2600, 1335)], 'exitX=0.9;exitY=0;entryX=0.3;entryY=1;', (0.3, 0)),
     # 사고 담당 관리자 (DC-209 A, 2026-12-12): 운송장 → 관리자 사선·회수 추적 이벤트 상자와 겹치지 않게 오른쪽으로 나가 꺾는다
+    # 사고 승인 요청 (DC-281 A): 요청 관리자는 필수, 결정 관리자는 선택
+    ('DLV_ACCIDENT_APPROVAL_REQUEST', 'SYS_ADMIN_USER', 'REQUESTED_BY_ADMIN_USER_ID'): ([(2828, 1840), (2890, 1840), (2890, 1320), (2780, 1320)], 'exitX=0.9;exitY=0;entryX=0.75;entryY=1;', (0.1, -10)),
+    ('DLV_ACCIDENT_APPROVAL_REQUEST', 'SYS_ADMIN_USER', 'DECIDED_BY_ADMIN_USER_ID'): ([(2930, 1895), (2930, 1290), (2828, 1290)], 'exitX=1;exitY=0.25;entryX=0.9;entryY=1;', (0.2, 0)),
+    ('DLV_ACCIDENT_APPROVAL_REQUEST', 'SYS_STATUS_HIST'): ([(3120, 1922)], 'exitX=1;exitY=0.75;entryX=0.5;entryY=1;', (-0.1, 10)),
+    ('DLV_ACCIDENT_APPROVAL_REQUEST', 'DLV_WAYBILL_ACCIDENT'): ([(2420, 1895), (2420, 1000)], 'exitX=0;exitY=0.25;entryX=1;entryY=0.7;', (-0.4, 0)),
+    ('DLV_ACCIDENT_APPROVAL_REQUEST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([], 'exitX=0;exitY=0.8;entryX=1;entryY=0.8;', (0, 14)),
     ('DLV_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2700, 989)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;', (-0.3, -10)),
     ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2480, 1897), (2480, 1241)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.7;', (0.2, 0)),
     ('DLV_PICKUP_WAYBILL', 'SYS_EXTERNAL_VENDOR'): ([(1860, 1660), (1860, 1120), (2900, 1120), (2900, 545)], 'exitX=1;exitY=0.4;entryX=1;entryY=0.5;'),

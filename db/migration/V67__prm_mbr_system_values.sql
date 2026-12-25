@@ -1,6 +1,6 @@
--- V67__prm_mbr_system_values.sql: 할인 정책값 5개, 상태 이력 대상 1개, 데이터 변경 대상 8개, 관리자 권한 6개
+-- V67__prm_mbr_system_values.sql: 할인 정책값 5개, 상태 이력 대상 2개, 데이터 변경 대상 8개, 관리자 권한 6개
 -- tools/pdfgen/prm/sysvals_p2.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
--- 근거: PM-18 A, PM-36 B, PM-37 A, PM-38 A, PM-47 A, PM-154 A, PM-160 A, PM-170 A, C-312 A, 쿠폰-3 A, 시스템 SY-53 A
+-- 근거: PM-18 A, PM-36 B, PM-37 A, PM-38 A, PM-47 A, PM-154 A, PM-160 A, PM-170 A, C-312 A, C-325 A, 쿠폰-3 A, 시스템 SY-53 A
 
 SET NAMES utf8mb4;
 
@@ -16,7 +16,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 
 -- STATUS_HIST_TARGET 상태 이력 대상
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(105231, 1581, 'STATUS_HIST_TARGET', 'PRM_CAMPAIGN', '캠페인', 'Campaign', '캠페인 상태 CAMPAIGN_STATUS_CD (프로모션 PM-170 A). 보관: 원래 행과 같이. 2차', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V67');
+(105231, 1581, 'STATUS_HIST_TARGET', 'PRM_CAMPAIGN', '캠페인', 'Campaign', '캠페인 상태 CAMPAIGN_STATUS_CD (프로모션 PM-170 A). 보관: 원래 행과 같이. 2차', 110, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V67'),
+(105238, 1581, 'STATUS_HIST_TARGET', 'MBR_SANCTION', '회원 기능별 제재', 'Member Sanction', '제재 상태 SANCTION_STATUS_CD와 해제 요청·거절·승인 (회원 C-325 A). 보관: 원래 행과 같이. 2차', 120, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V67');
 
 -- DATA_CHANGE_TARGET 데이터 변경 로그 대상 항목
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

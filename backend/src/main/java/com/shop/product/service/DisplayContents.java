@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * 표시 내용 버전의 내용 JSON·증빙·해시를 만든다 (IM-171 A, IM-172 A). 구조 버전은 모두 1이다.
+ * 표시 내용 버전의 내용 JSON·증빙·해시를 만든다 (IM-171 A, IM-172 A). 구조 버전은 1이고, 컬러별 실측이 든 SIZE_GUIDE만 2다 (STB-106).
  * <ul>
  *   <li>키는 고객 화면의 한글 항목 이름이다 (테스트 데이터 예시와 같음).</li>
  *   <li>직렬화는 키 정렬·공백 없음·UTF-8로 고정하고, 해시 = SHA-256(내용 JSON + 경로를 뺀 증빙 목록) (PC-198 A, PC-269 A).</li>
@@ -28,7 +28,7 @@ import java.util.TreeMap;
  *   <li>ITEM_NOTICE: 콘텐츠 고시 JSON + 품목군·제조자·수입자·제조국·제조연월(원천) + 품질보증기준·A/S(스타일 값이 없을 때 브랜드 기본값) (PC-309 A, L16 B)</li>
  *   <li>DETAIL_TEXT: {"요약", "디자이너 노트", "스타일링 팁"} 값이 있는 것만</li>
  *   <li>CONSUMER_WITHDRAWAL_NOTICE: {"제한 사유", "고지 문구"}</li>
- *   <li>SIZE_GUIDE: 사이즈별 스타일 실측에 노출 SKU의 실측 예외를 덮어씀</li>
+ *   <li>SIZE_GUIDE: 사이즈별 스타일 실측 (구조 1). 공개된 컬러 중 실측이 다른 것이 있으면 {"공통": 스타일 실측, "컬러별": {"스타일 컬러 ID": 그 컬러의 실측표 전체}} (구조 2)</li>
  *   <li>MAIN_IMAGE: {"대체 텍스트"} (첫 대표 미디어), MEDIA_GALLERY: [{"순서", "유형", "대체 텍스트"}]</li>
  *   <li>SHIPMENT_SCHEDULE: {"출고 예정 시작", "출고 예정 마지막"}</li>
  * </ul>
@@ -45,7 +45,7 @@ public final class DisplayContents {
 
     /** 만든 버전 하나 */
     public record Entry(String typeCd, Long styleColorId, Long skuId, String contentJson, String mediaEvidenceJson, byte[] hash,
-                        String sourceRefsJson, String noticeGroupCd) {}
+                        String sourceRefsJson, String noticeGroupCd, int schemaVer) {}
 
     static String canonical(Object v) {
         return JSON.writeValueAsString(sort(v));
@@ -84,7 +84,7 @@ public final class DisplayContents {
     static Entry entry(String type, Long colorId, Long skuId, Object content, List<Map<String, Object>> evidence, Map<String, Object> refs, String noticeGroup) {
         String c = canonical(content);
         return new Entry(type, colorId, skuId, c, evidence == null ? null : canonical(evidence), hash(c, evidence),
-                refs == null ? null : canonical(refs), noticeGroup);
+                refs == null ? null : canonical(refs), noticeGroup, 1);
     }
 
     static Map<String, Object> readMap(String json) {
@@ -102,7 +102,8 @@ public final class DisplayContents {
 
     // ---------------------------------------------------------------- 스타일 범위
 
-    static List<Entry> styleEntries(DisplaySource.Style s, List<DisplaySource.Sku> visibleSkus, List<DisplaySource.Media> styleMedia) {
+    /** @param shownSkus 고객에게 공개된 컬러의 노출 SKU (shownSkus로 거른 것) */
+    static List<Entry> styleEntries(DisplaySource.Style s, List<DisplaySource.Sku> shownSkus, List<DisplaySource.Media> styleMedia) {
         List<Entry> out = new ArrayList<>();
         out.add(entry("PRODUCT_NAME", null, null, Map.of("상품명", s.styleNm), null, null, null));
         out.add(entry("ITEM_NOTICE", null, null, notice(s), null, noticeRefs(s), s.itemNoticeGroupCd));
@@ -118,7 +119,7 @@ public final class DisplayContents {
             putIf(w, "고지 문구", s.consumerWithdrawalRestrictionNoticeCn);
             out.add(entry("CONSUMER_WITHDRAWAL_NOTICE", null, null, w, null, null, null));
         }
-        Entry size = sizeGuide(s, visibleSkus);
+        Entry size = sizeGuide(s, shownSkus);
         if (size != null) out.add(size);
         out.addAll(media(null, styleMedia));
         return out;
@@ -151,6 +152,20 @@ public final class DisplayContents {
         return String.join(", ", names) + (names.size() > 1 ? " (입고 시기에 따라 다름)" : "");
     }
 
+    /**
+     * 화면에만 쓰는 고시: 제조국이 코드로 남은 옛 기록("PT", "CN, VN")을 이름으로 보인다 (STB-107). 아는 나라 코드만 바꾸고 모르는 값과 이미 이름인 값은 그대로다.
+     * 저장된 기록은 바꾸지 않는다. 고칠 것이 없으면 받은 글자를 그대로 돌려준다
+     */
+    static String noticeForScreen(String noticeJson) {
+        if (noticeJson == null || !(JSON.readValue(noticeJson, Object.class) instanceof Map<?, ?>)) return noticeJson;
+        Map<String, Object> n = readMap(noticeJson);
+        if (!(n.get("제조국") instanceof String was)) return noticeJson;
+        String now = String.join(",", java.util.Arrays.stream(was.split(",", -1)).map(x -> x.replace(x.strip(), countryNm(x.strip()))).toList());
+        if (now.equals(was)) return noticeJson;
+        n.put("제조국", now);
+        return JSON.writeValueAsString(n);
+    }
+
     static Map<String, Object> noticeRefs(DisplaySource.Style s) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo);
@@ -159,20 +174,31 @@ public final class DisplayContents {
         return r;
     }
 
-    /** 사이즈별 실측 = 스타일 실측에 노출 SKU의 실측 예외를 덮어씀. 같은 사이즈가 여러 컬러면 SKU ID 순으로 덮는다 */
-    static Entry sizeGuide(DisplaySource.Style s, List<DisplaySource.Sku> visibleSkus) {
-        Map<String, Object> size = readMap(s.sizeMeasurementJson);
+    /** 노출 SKU 중 공개된 컬러의 것. 아직 공개하지 않은 컬러의 실측은 고객이 보지 않아 기록에 넣지 않는다 */
+    static List<DisplaySource.Sku> shownSkus(List<DisplaySource.Sku> skus, java.util.Set<Long> shownColorIds) {
+        return skus.stream().filter(k -> "Y".equals(k.displayYn) && shownColorIds.contains(k.styleColorId)).toList();
+    }
+
+    /**
+     * 고객 화면의 실측표와 같은 값 (STB-106). 컬러마다 다른 실측을 한 표에 섞지 않는다: 네이비 XL 총장 66, 크림 XL 68이면 둘 다 남는다.
+     * 다른 컬러가 없으면 전과 같은 모양이라 해시가 그대로이고 새 버전이 생기지 않는다
+     */
+    static Entry sizeGuide(DisplaySource.Style s, List<DisplaySource.Sku> shownSkus) {
+        Map<String, Object> common = SizeMeasurements.read(s.sizeMeasurementJson);
         Map<String, Object> refs = new LinkedHashMap<>();
         refs.put("PRD_STYLE_CONTENT.ROW_VER", s.contentRowVersionNo);
-        for (DisplaySource.Sku k : visibleSkus) {
-            if (k.sizeMeasurementOverrideJson == null) continue;
-            Map<String, Object> base = size.get(k.sizeCd) instanceof Map<?, ?> m ? readMap(JSON.writeValueAsString(m)) : new LinkedHashMap<>();
-            base.putAll(readMap(k.sizeMeasurementOverrideJson));
-            size.put(k.sizeCd, base);
-            refs.put("PRD_SKU(" + k.skuId + ").ROW_VER", k.rowVer);
-        }
-        if (size.isEmpty()) return null;
-        return entry("SIZE_GUIDE", null, null, size, null, refs, null);
+        Map<Long, List<DisplaySource.Sku>> byColor = new TreeMap<>();
+        for (DisplaySource.Sku k : shownSkus) byColor.computeIfAbsent(k.styleColorId, x -> new ArrayList<>()).add(k);
+        Map<String, Object> colors = new LinkedHashMap<>();
+        byColor.forEach((id, skus) -> {
+            Map<String, Object> table = SizeMeasurements.table(s.sizeMeasurementJson, skus.stream().map(k -> new SizeMeasurements.SizeOverride(k.sizeCd, k.sizeMeasurementOverrideJson)).toList());
+            if (table == null) return;
+            colors.put(id.toString(), table);
+            for (DisplaySource.Sku k : skus) if (k.sizeMeasurementOverrideJson != null) refs.put("PRD_SKU(" + k.skuId + ").ROW_VER", k.rowVer);
+        });
+        if (colors.isEmpty()) return common.isEmpty() ? null : entry("SIZE_GUIDE", null, null, common, null, refs, null);
+        Entry e = entry("SIZE_GUIDE", null, null, Map.of("공통", common, "컬러별", colors), null, refs, null);
+        return new Entry(e.typeCd(), null, null, e.contentJson(), null, e.hash(), e.sourceRefsJson(), null, 2);
     }
 
     // ---------------------------------------------------------------- 컬러·SKU 범위

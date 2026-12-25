@@ -39,6 +39,8 @@ import java.util.Map;
  *   <li>법정 환급 기한이 다음 영업일 안이거나 이미 지난, 끝나지 않은 환불 요청이 있으면 09시부터 하루 한 번 (결제 PYC-144 A, 구현 IM-893 A):
  *       관리자마다 1건으로 묶고, 끝날 때까지 날마다 다시 알린다. 키 PAY_MONITOR_ALERT:REFUND_DUE:{yyyyMMdd}:{관리자 ID}</li>
  * </ul>
+ * 결과를 오래 모르는 결제·취소 (대기-59 A): 24시간이 지나면 결제 담당, 48시간이 지나면 최고 관리자에게도 날마다 09시 뒤 1건.
+ * 결과는 PG 조회로만 정해지고 여기서는 알리기만 한다. 키 PAY_MONITOR_ALERT:UNKNOWN_OVER_1D 또는 UNKNOWN_OVER_2D:{yyyyMMdd}:{관리자 ID}.
  * 같은 키는 알림 요청이 한 번만 만든다(발송 키 UK). 데이터는 세기만 하고 고치지 않는다.
  */
 @Service
@@ -50,10 +52,11 @@ public class PaymentMonitorService {
     public static final String REFUND_DUE_ITEM = "REFUND_DUE";
     /** 환불 기한 알림을 보내는 시각 (이 시각 뒤 첫 감시) */
     static final int REFUND_DUE_HOUR = 9;
+    public static final String UNKNOWN_1D = "UNKNOWN_OVER_1D", UNKNOWN_2D = "UNKNOWN_OVER_2D";
     public static final String RATE_ITEM = "OTHER_FAILURE_RATE";
     static final Map<String, String> LABEL = Map.of("UNKNOWN_APPROVAL", "결과 불명 승인", "UNKNOWN_CANCEL", "결과 불명 취소",
             "WEBHOOK_BACKLOG", "웹훅 미처리", "REFUND_RETRY_BACKLOG", "환불 재시도 대기", RATE_ITEM, "기타 실패 비율", OLD_WEBHOOK_ITEM, "보관 기한 지난 미처리 웹훅",
-            REFUND_DUE_ITEM, "환불 기한 임박·지남");
+            REFUND_DUE_ITEM, "환불 기한 임박·지남", UNKNOWN_1D, "하루 넘게 결과를 모르는 결제·취소", UNKNOWN_2D, "이틀 넘게 결과를 모르는 결제·취소");
     private static final DateTimeFormatter MIN = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -97,7 +100,11 @@ public class PaymentMonitorService {
         // 보관 기한이 지난 미처리 웹훅 (하루 한 번, IM-609 A). 정리 작업과 같은 경계: 수신 일시 < 오늘 0시 − 보관 개월
         long old = mapper.countBacklog(OLD_WEBHOOK_ITEM, now.toLocalDate().minusMonths(props.webhookRetentionMonths()).atStartOfDay());
         if (old > 0) note(ctx, OLD_WEBHOOK_ITEM, old, alert(OLD_WEBHOOK_ITEM, now.toLocalDate().format(DAY), old, "1건, 수신 뒤 " + props.webhookRetentionMonths() + "개월 넘은 행", now));
-        if (now.getHour() >= REFUND_DUE_HOUR) refundDue(ctx, now);
+        if (now.getHour() >= REFUND_DUE_HOUR) {
+            refundDue(ctx, now);
+            unknownTooLong(ctx, UNKNOWN_1D, 1, recipients(), now);
+            unknownTooLong(ctx, UNKNOWN_2D, 2, notifications.activeAdminsWithRole("SUPER_ADMIN"), now);
+        }
         // 그날 기타 실패 비율 (하루 한 번, IM-333 A)
         LocalDateTime dayStart = now.toLocalDate().atStartOfDay();
         Map<String, Object> f = mapper.failureCounts(dayStart, now);
@@ -108,6 +115,13 @@ public class PaymentMonitorService {
             int sent = alert(RATE_ITEM, now.toLocalDate().format(DAY), other, props.otherFailureRatePct() + "%, 오늘 " + pct + "% = " + other + "/" + total, now);
             note(ctx, RATE_ITEM, other, sent);
         }
+    }
+
+    private void unknownTooLong(BatchContext ctx, String item, int days, List<Long> to, LocalDateTime now) {
+        Map<String, Object> c = mapper.unknownCounts(now.minusDays(days));
+        long pays = ((Number) c.get("PAYMENTS")).longValue(), cancels = ((Number) c.get("CANCELS")).longValue();
+        if (pays + cancels == 0) return;
+        note(ctx, item, pays + cancels, alert(item, now.toLocalDate().format(DAY), pays + cancels, "결제 " + pays + "건, 취소 " + cancels + "건. 예외 처리함에서 PG에 다시 조회", now, to));
     }
 
     /** 기한 전 영업일부터: 기한 ≤ 오늘 다음 영업일 (IM-893 A) */
@@ -130,7 +144,10 @@ public class PaymentMonitorService {
 
     /** 받는 사람마다 알림 1건 (같은 키면 다시 만들지 않음). 받는 사람 수를 돌려줌 */
     private int alert(String item, String part, long count, String basis, LocalDateTime now) {
-        List<Long> to = recipients();
+        return alert(item, part, count, basis, now, recipients());
+    }
+
+    private int alert(String item, String part, long count, String basis, LocalDateTime now, List<Long> to) {
         if (to.isEmpty()) {
             log.warn("결제 감시 알림 받는 사람 없음: {} {}", item, basis);
             return 0;

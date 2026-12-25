@@ -1086,6 +1086,20 @@ class AiRunDbTest {
 
     @Test
     @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    @DisplayName("관리자 질문의 이메일, 인증정보, 주소, 카드번호도 저장, 모델 호출, 로그 어디에도 남기지 않고 거절한다 (결정 대기 25번 A)")
+    void privateTextRefused(org.springframework.boot.test.system.CapturedOutput out) {
+        int before = model.requests().size(), i = 0;
+        for (String q : List.of("hidden.person@example.com 고객 찾아 주세요", "비밀번호: hiddenpw1234 로 안 됩니다", "인증번호 482913 이 안 먹어요", "서울 강남구 테헤란로 152로 보낸 주문", "카드 4111 1111 1111 1111 결제")) {
+            String key = "private-key-" + i++;
+            assertThatThrownBy(() -> ask(root, key, q)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.AI_INPUT_INVALID));
+        }
+        assertThat(count("SYS_AI_RUN") + count("SYS_AI_CONVERSATION")).isZero();
+        assertThat(model.requests()).hasSize(before);
+        assertThat(out.getAll()).doesNotContain("hidden.person", "hiddenpw1234", "482913", "테헤란로 152", "4111 1111");
+    }
+
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
     @DisplayName("관리자 질문의 전화번호는 저장, 모델 호출, 로그 어디에도 남기지 않고 거절하며 다른 번호로 묻는 법을 알린다. 주문번호와 회원번호는 그대로 받는다 (IM-1030)")
     void adminPhoneRefused(org.springframework.boot.test.system.CapturedOutput out) {
         int before = model.requests().size(), i = 0;
@@ -1103,6 +1117,6 @@ class AiRunDbTest {
 
         model.thenText(OPS, "{\"text\":\"네\"}");
         assertThat(done(root, no(ask(root, "phone-key-ok", "주문 20261213-010123, 회원 M0837965194, 송장 123456789012 상태는?")))).containsEntry("status", "SUCCEEDED");
-        assertThat(model.requests().getLast().messages().toString()).contains("20261213-010123", "M0837965194", "123456789012");
+        assertThat(model.requests().getLast().messages().toString()).as("모델에는 임시 이름으로 간다 (대기-20)").contains("REF-").doesNotContain("20261213-010123", "M0837965194", "123456789012");
     }
 }

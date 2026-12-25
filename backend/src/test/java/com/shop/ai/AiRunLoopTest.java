@@ -395,6 +395,23 @@ class AiRunLoopTest {
     }
 
     @Test
+    @DisplayName("연결이 끊긴 뒤 다시 부를 몫이 모자라면 한 번만 부르고, 질문이 길다는 안내가 아니라 모델 오류로 끝난다. 과부하처럼 요금이 없는 오류는 같은 한도에서도 다시 부른다")
+    void retryWithoutAllowance() {
+        model.thenError(A, Kind.CONNECTION);
+        ask(budget(5, 5, 0));
+        long one = used.inputTokens();
+        Budget tight = new Budget(new Caps(5, 5, one * 3 / 2, 8_000, 90_000, 500, BigDecimal.ONE, PRICES), timing(1, 5000));
+        modelLog.clear();
+        model.thenError(A, Kind.CONNECTION);
+        assertThat(ask(tight).failure()).isEqualTo(Failure.MODEL_ERROR);
+        assertThat(modelLog).hasSize(1);
+        modelLog.clear();
+        model.thenError(A, Kind.OVERLOADED).thenText(A, "답");
+        assertThat(ask(tight).end()).isEqualTo(End.SUCCEEDED);
+        assertThat(modelLog).hasSize(2);
+    }
+
+    @Test
     @DisplayName("업체가 기다리라고 한 시간이 남은 시간보다 길면 기다리지 않고 끝난다. 짧으면 그만큼 기다린다")
     void retryAfter() {
         model.then(A, r -> { throw new AiModelException(Kind.RATE_LIMIT, Duration.ofSeconds(60), "429"); });
@@ -583,14 +600,60 @@ class AiRunLoopTest {
     }
 
     @Test
-    @DisplayName("모델에 보내는 질문과 도구 결과에 남은 전화번호는 보내기 바로 앞에서 가린다. 주문번호와 근거로 남는 값은 그대로다 (IM-1030)")
+    @DisplayName("모델에 보내는 질문과 도구 결과에 남은 전화번호는 보내기 바로 앞에서 가리고, 주문번호는 임시 이름으로 바꾼다. 근거로 남는 값은 그대로다 (IM-1030, 대기-20)")
     void phoneHidden() {
         allow(List.of(-1L));
         AiTool titled = new AiTool("titled", "요청", List.of(), null, Scope.NONE, true, Set.of("TITLE", "ORDER_NO"), 5, c -> new Rows(List.of(Map.of("TITLE", "담당 010-1111-2222 겨울 특가", "ORDER_NO", "20261213-010123")), 1));
         model.thenTools(A, call("c1", "titled", Map.of())).thenText(A, "네");
         Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(titled), timing(0, 5000), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of()), new AiRunAllowance(caps(5, 5)), ME,
                 "[앞선 질문] 고객 010 3333 4444 건\n[지금 2026-12-24(목) 23:00 KST, 화면 STYLE_DETAIL 010-5555-6666]\n주문 20261213-010123은?", () -> false, recorder));
-        assertThat(model.requests().getLast().messages().toString()).contains("[전화번호]", "20261213-010123", "겨울 특가").doesNotContain("1111", "2222", "3333", "4444", "5555", "6666");
+        assertThat(model.requests().getLast().messages().toString()).contains("[전화번호]", "REF-", "겨울 특가").doesNotContain("20261213", "1111", "2222", "3333", "4444", "5555", "6666");
         assertThat(r.evidence().get("r2").rows().getFirst()).containsEntry("TITLE", "담당 010-1111-2222 겨울 특가");
+    }
+
+    private final AiTool deadlines = new AiTool("deadlines", "공급 기한", List.of(), null, Scope.NONE, true, Set.of("orderNo", "dueDt"), 5, c -> {
+        asked.add(c);
+        return new Rows(List.of(Map.of("orderNo", "20261213-3792MA", "dueDt", "2026-12-24"), Map.of("orderNo", "20261214-3792MB", "dueDt", "2026-12-26")), 2);
+    });
+
+    private com.shop.ai.answer.AiAnswer orders(String question, java.util.function.UnaryOperator<String> reply) {
+        model.thenTools(A, call("c1", "deadlines", Map.of())).then(A, r -> new Reply(reply.apply(r.messages().toString()), List.of(), Stop.END, FakeAiModelClient.USAGE, "x", "x"));
+        used = new AiRunAllowance(budget(5, 5, 0).caps());
+        Result r = ActorContext.callAs(ME.actor(), () -> loop.run(new Agent(A, "fake", "도우미", List.of(deadlines), timing(0, 5000), com.shop.ai.model.AiModelClient.Options.DEFAULT, null, Map.of()), used, ME, question, () -> false, recorder));
+        assertThat(r.evidence().values().iterator().next().rows().getFirst()).containsEntry("orderNo", "20261213-3792MA");
+        return com.shop.ai.answer.AiAnswerReader.read(r.answer(), question, r.evidence(), new com.shop.ai.answer.AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true));
+    }
+
+    /** 모델이 본 도구 결과에서 n번째 주문의 임시 이름 */
+    private static String name(String seen, int n) {
+        var m = java.util.regex.Pattern.compile("REF-[A-Z0-9]{4}").matcher(seen.substring(seen.indexOf("\"rows\"")));
+        for (int i = 0; i <= n; i++) assertThat(m.find()).isTrue();
+        return m.group();
+    }
+
+    @Test
+    @DisplayName("주문번호는 질문에서도 도구 결과에서도 모델에 가지 않고, 답의 글과 표에는 그 주문의 원래 번호가 나온다 (대기-20)")
+    void ordersAreAliased() {
+        var a = orders("20261214-3792MB는 언제까지야?", seen -> "{\"text\":\"" + name(seen, 1) + "의 기한은 2026-12-26입니다.\",\"tables\":[{\"ref\":\"r2\",\"columns\":[\"orderNo\",\"dueDt\"],\"rows\":[1]}]}");
+        assertThat(a.text()).isEqualTo("20261214-3792MB의 기한은 2026-12-26입니다.");
+        assertThat(a.tables().getFirst().rows()).containsExactly(List.of("20261214-3792MB", "2026-12-26"));
+        assertThat(model.requests()).allSatisfy(r -> assertThat(r.toString()).doesNotContain("3792MA", "3792MB"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "잘못 옮긴 임시 이름: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"REF-BVXA", "REF-B0XA", "REF-BVX0", "REF-0VXA", "REF-BVX", "REF-BVXA0", "ref-bvxa", "REF BVXA", "REF\u2013BVXA", "REF_BVXA", "REF - BVXA", "REF0VXA", "REFBVX0", "REF-", "주문 REF"})
+    @DisplayName("모델이 임시 이름을 잘못 옮기면 다른 주문을 보이지 않고 그 글을 뺀다. 숫자가 없어졌거나 줄표가 바뀌어도 같다")
+    void wrongAliasIsDropped(String wrong) {   // 0은 이름에 쓰지 않아 진짜 이름과 겹치지 않는다. 숫자 없는 이름도 없다
+        var a = orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + wrong + "의 기한이 지났습니다.\",\"tables\":[{\"ref\":\"r2\",\"columns\":[\"orderNo\"],\"rows\":[0]}]}");
+        assertThat(a.text()).isEqualTo("아래 자료를 확인해 주세요.");
+        assertThat(a.missingParts()).containsExactly("설명");
+        assertThat(a.tables().getFirst().rows()).containsExactly(List.of("20261213-3792MA"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "보통 말: {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"환불(refund)은 확인이 필요합니다.", "REFUND_REQUESTED 상태입니다.", "Preferred size를 보세요."})
+    @DisplayName("ref로 시작하거나 ref가 든 보통 말은 그대로 둔다")
+    void ordinaryWordsStay(String text) {
+        assertThat(orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + text + "\"}").text()).isEqualTo(text);
     }
 }

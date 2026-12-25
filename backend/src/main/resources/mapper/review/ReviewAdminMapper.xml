@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.review.mapper.ReviewAdminMapper">
+
+    <sql id="filter">
+          FROM PRM_REVIEW r
+          JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID
+         WHERE r.REVIEW_STATUS_CD != 'PURGING'
+        <if test="status != null">AND r.REVIEW_STATUS_CD = #{status}</if>
+        <if test="rating != null">AND r.RATING_VAL = #{rating}</if>
+        <if test="styleNo != null">AND s.STYLE_NO = #{styleNo}</if>
+        <if test="from != null">AND r.CREATED_AT >= #{from}</if>
+        <if test="to != null">AND r.CREATED_AT &lt; #{to}</if>
+        <if test="brandIds != null">AND s.BRAND_ID IN <foreach collection="brandIds" item="b" open="(" separator="," close=")">#{b}</foreach></if>
+        <if test="hiddenReason != null">
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE' AND m.HIDDEN_REASON_CD = #{hiddenReason})
+        </if>
+        <if test="reported">
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING'
+                <if test="reportTarget != null">AND p.REPORT_TARGET_CD = #{reportTarget}</if>)
+        </if>
+        <if test="objectionPending">
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE'
+                          AND m.OBJECTION_AT IS NOT NULL AND m.OBJECTION_RESULT_CD IS NULL)
+        </if>
+        <if test="rightsOpen or tempMeasureEndBefore != null">
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE'
+                          AND m.HIDDEN_REASON_CD = 'RIGHTS_INFRINGEMENT_TEMP'
+                <if test="tempMeasureEndBefore != null">AND m.TEMP_MEASURE_END_AT &lt; #{tempMeasureEndBefore}</if>)
+        </if>
+    </sql>
+
+    <select id="count" resultType="long">SELECT COUNT(*) <include refid="filter"/></select>
+
+    <!-- 우선 심사: 처리 전 글 신고가 둘 이상의 판에 있는 것. 고친 뒤에도 신고된 글이 맨 위로 온다 (확정표 8-1) -->
+    <select id="findPage" resultType="map">
+        SELECT q.*, s.STYLE_NO AS styleNo, s.STYLE_NM AS productName, w.COLOR_DISPLAY_NM AS colorName, w.SIZE_DISPLAY_NM AS sizeName,
+               (SELECT COUNT(*) FROM PRM_REVIEW_MEDIA d WHERE d.REVIEW_ID = q.reviewId AND d.MEDIA_DISPLAY_STATUS_CD != 'REMOVED_BY_WRITER') AS photoCount,
+               (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'BODY') AS reportsBody,
+               (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'MEDIA') AS reportsMedia,
+               (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'SELLER_REPLY') AS reportsReply,
+               m.HIDDEN_REASON_CD AS hiddenReason, m.HIDDEN_AT AS hiddenAt, a.ADMIN_NM AS hiddenByAdminName
+          FROM (SELECT r.REVIEW_ID AS reviewId, r.ROW_VER AS rowVersion, r.STYLE_ID AS styleId, r.RATING_VAL AS rating, LEFT(r.REVIEW_BODY_CN, 40) AS bodyPreview,
+                       r.REVIEW_STATUS_CD AS status, r.OPEN_REPORT_CNT AS countedMembers, r.CURRENT_REVIEW_MODERATION_ID AS currentModerationId,
+                       r.CREATED_AT AS createdAt, r.LAST_EDITED_AT AS editedAt,
+                       (SELECT COUNT(DISTINCT p.REPORTED_EDIT_CNT) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING'
+                           AND p.REPORT_TARGET_CD = 'BODY') > 1 AS priorityReview,
+                       (SELECT MIN(p.CREATED_AT) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING') AS oldestReportAt,
+                       (SELECT MIN(m.OBJECTION_AT) FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE'
+                           AND m.OBJECTION_AT IS NOT NULL AND m.OBJECTION_RESULT_CD IS NULL) AS objectionAt,
+                       (SELECT MIN(m.TEMP_MEASURE_END_AT) FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE') AS tempMeasureEndAt
+                <include refid="filter"/>
+                 ORDER BY
+                <choose>
+                    <when test="sort == 'OLDEST_REPORT'">priorityReview DESC, oldestReportAt IS NULL, oldestReportAt, reviewId</when>
+                    <when test="sort == 'OLDEST_OBJECTION'">objectionAt IS NULL, objectionAt, reviewId</when>
+                    <when test="sort == 'TEMP_MEASURE_END'">tempMeasureEndAt IS NULL, tempMeasureEndAt, reviewId</when>
+                    <otherwise>createdAt DESC, reviewId DESC</otherwise>
+                </choose>
+                 LIMIT #{size} OFFSET #{offset}) q
+          JOIN PRD_STYLE s ON s.STYLE_ID = q.styleId
+          JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = q.reviewId
+          LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = q.currentModerationId
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = m.HIDDEN_BY_ADMIN_USER_ID
+         ORDER BY
+        <choose>
+            <when test="sort == 'OLDEST_REPORT'">priorityReview DESC, oldestReportAt IS NULL, oldestReportAt, reviewId</when>
+            <when test="sort == 'OLDEST_OBJECTION'">objectionAt IS NULL, objectionAt, reviewId</when>
+            <when test="sort == 'TEMP_MEASURE_END'">tempMeasureEndAt IS NULL, tempMeasureEndAt, reviewId</when>
+            <otherwise>createdAt DESC, reviewId DESC</otherwise>
+        </choose>
+    </select>
+
+    <select id="findBrandId" resultType="long">
+        SELECT s.BRAND_ID FROM PRM_REVIEW r JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID WHERE r.REVIEW_ID = #{reviewId}
+    </select>
+
+    <select id="findDetail" resultType="map">
+        SELECT r.MEMBER_ID AS memberId, r.ORDER_ITEM_ID AS orderItemId, r.STYLE_ID AS styleId, s.STYLE_NO AS styleNo, s.STYLE_NM AS productName,
+               w.COLOR_DISPLAY_NM AS colorName, w.SIZE_DISPLAY_NM AS sizeName, w.GRADE_NM AS gradeName,
+               o.ORDER_NO AS orderNo, i.ORDER_ITEM_NO AS orderItemNo, mb.MEMBER_NO AS memberNo, md.NICKNAME_NM AS displayName,
+               r.STATUS_CHANGED_AT AS statusChangedAt, r.CREATED_AT AS createdAt, r.HELPFUL_CNT AS helpfulCount
+          FROM PRM_REVIEW r
+          JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID
+          JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+          LEFT JOIN MBR_MEMBER mb ON mb.MEMBER_ID = r.MEMBER_ID
+          LEFT JOIN MBR_MEMBER_DETAIL md ON md.MEMBER_ID = r.MEMBER_ID
+         WHERE r.REVIEW_ID = #{reviewId}
+    </select>
+
+    <!-- 이 답글(처음 쓴 때부터)을 쓰거나 고친 적이 있는가. 데이터 변경 로그의 대상 인덱스로 찾는다 -->
+    <select id="wroteReply" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_DATA_CHANGE_LOG l WHERE l.TARGET_TABLE_NM = 'PRM_REVIEW' AND l.TARGET_ROW_ID = #{reviewId} AND l.LOGGED_AT >= #{since}
+                          AND l.CREATED_BY_TYPE_CD = 'ADMIN' AND l.CREATED_BY = #{actor})
+    </select>
+    <select id="findReplyHistory" resultType="map">
+        SELECT l.LOGGED_AT AS at, a.ADMIN_NM AS adminName, NULLIF(JSON_UNQUOTE(JSON_EXTRACT(l.BEFORE_VALUE_JSON, '$.SELLER_REPLY_CN')), 'null') AS beforeText,
+               NULLIF(JSON_UNQUOTE(JSON_EXTRACT(l.AFTER_VALUE_JSON, '$.SELLER_REPLY_CN')), 'null') AS afterText, l.CHANGE_REASON_CN AS reason
+          FROM SYS_DATA_CHANGE_LOG l LEFT JOIN SYS_ADMIN_USER a ON l.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(l.CREATED_BY AS UNSIGNED)
+         WHERE l.TARGET_TABLE_NM = 'PRM_REVIEW' AND l.TARGET_ROW_ID = #{reviewId}
+         ORDER BY l.LOGGED_AT DESC, l.DATA_CHANGE_LOG_ID DESC LIMIT 100
+    </select>
+
+    <select id="findReports" resultType="map">
+        SELECT p.REVIEW_REPORT_ID AS reportId, p.REPORT_TARGET_CD AS target, p.REVIEW_MEDIA_ID AS mediaId, p.REPORT_REASON_CD AS reason, p.REPORT_DETAIL_CN AS detail,
+               p.REPORTER_MEMBER_ID AS reporterMemberId, mb.MEMBER_NO AS reporterMemberNo, p.CREATED_AT AS reportedAt, p.REPORTED_EDIT_CNT AS reportedEditCount,
+               p.REPORT_RESULT_CD AS result, p.PROCESS_COMMENT_CN AS comment, p.FALSE_REPORT_YN AS falseReport, p.PROCESSED_AT AS processedAt,
+               a.ADMIN_NM AS processedByAdminName, p.REVIEW_MODERATION_ID AS moderationId,
+               (SELECT COUNT(*) FROM PRM_REVIEW_REPORT x WHERE x.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND x.FALSE_REPORT_YN = 'Y' AND x.PROCESSED_AT >= #{falseSince}) >= #{falseLimit} AS restricted
+          FROM PRM_REVIEW_REPORT p
+          JOIN MBR_MEMBER mb ON mb.MEMBER_ID = p.REPORTER_MEMBER_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = p.PROCESSED_BY_ADMIN_USER_ID
+         WHERE p.REVIEW_ID = #{reviewId}
+         ORDER BY p.REVIEW_REPORT_ID DESC LIMIT 500
+    </select>
+
+    <select id="findHistory" resultType="map">
+        SELECT h.CHANGED_AT AS at, h.BEFORE_STATUS_CD AS beforeStatus, h.AFTER_STATUS_CD AS afterStatus, h.CREATED_BY_TYPE_CD AS actorType, h.CREATED_BY AS actor,
+               h.STATUS_CHANGE_REASON_CD AS reason
+          FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = 'PRM_REVIEW' AND h.TARGET_ROW_ID = #{reviewId} ORDER BY h.CHANGED_AT, h.STATUS_HIST_ID
+    </select>
+
+    <!-- 가린 사진을 누가 봤나 (PM-434 A). 접속 기록의 정보주체 인덱스로 찾고 조회 조건으로 좁힌다 -->
+    <select id="findPreservedViews" resultType="map">
+        SELECT l.ACCESSED_AT AS at, a.ADMIN_NM AS adminName, l.ACCESS_REASON_CD AS reason, l.QUERY_CONDITION_CN AS cond
+          FROM SYS_PII_ACCESS_LOG l LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = l.ADMIN_USER_ID
+         WHERE l.SUBJECT_TYPE_CD = 'MEMBER' AND l.SUBJECT_REF_VAL = CAST(#{memberId} AS CHAR) AND l.ACCESSED_AT >= #{since}
+           AND l.QUERY_CONDITION_CN IN <foreach collection="conditions" item="c" open="(" separator="," close=")">#{c}</foreach>
+         ORDER BY l.ACCESSED_AT DESC LIMIT 100
+    </select>
+
+    <select id="findAdminNm" resultType="string">SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}</select>
+</mapper>

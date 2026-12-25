@@ -172,6 +172,10 @@ public class AiRunService {
         // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
         if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");
         if (subject instanceof AiSubject.Admin && AiLongNumber.inAdmin(question)) throw invalid("전화번호, 카드번호, 계좌번호는 AI에 보낼 수 없습니다. 전화번호로는 관리자 주문 목록이나 회원 목록에서 찾아 주세요. AI에게는 주문번호나 회원번호로 물어 주세요. 목록에 없는 주문은 AI가 찾지 못할 수 있습니다. 송장번호는 앞에 \"송장\"이라고 적고, 여러 숫자는 쉼표로 나눠 주세요.");
+        // 모양으로 알아볼 수 있는 이메일, 인증정보, 주소 (결정 대기 25번 A)
+        if (com.shop.ai.engine.AiPrivateText.in(com.shop.ai.engine.AiPhoneNumber.plain(question))) throw invalid(subject instanceof AiSubject.Member
+                ? "For your safety, please don't share emails, passwords, codes or addresses here."
+                : "이메일, 비밀번호나 인증번호, 주소는 AI에 보낼 수 없습니다. 이메일로는 관리자 회원 목록에서 찾고, AI에게는 주문번호나 회원번호로 물어 주세요.");
         AiImage image = null;
         if (req.image() != null) {
             if (!def.image()) throw invalid("사진을 받지 않는 도우미입니다.");

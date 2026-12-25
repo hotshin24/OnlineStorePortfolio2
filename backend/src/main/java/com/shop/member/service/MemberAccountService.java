@@ -70,11 +70,14 @@ public class MemberAccountService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
+    private final com.shop.member.sanction.SanctionService sanctions;
+
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
                                 PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
-                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, Clock clock) {
+                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, Clock clock, com.shop.member.sanction.SanctionService sanctions) {
         this.codes = codes;
+        this.sanctions = sanctions;
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -217,12 +220,13 @@ public class MemberAccountService {
             if (m == null || mapper.revokeWithdrawal(memberId, now, pendingTransactions(memberId) > 0, new Write()) != 1)
                 throw new BusinessException(ErrorCode.WITHDRAWAL_NOT_REVOCABLE, "철회할 수 있는 탈퇴 신청이 없습니다.");
             history.record(MEMBER, memberId, STATUS, "WITHDRAWAL_PENDING", "ACTIVE", "본인 탈퇴 철회", now);
+            sanctions.afterWithdrawalRevoked(memberId);   // 유효한 전체 정지가 있으면 정지로 (C-130 A)
         }
     }
 
     /**
      * @param prompt                이번 조회에서 철회 안내를 띄울지 (첫 조회 한 번만)
-     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
+     * @param pendingTransactionCnt 끝나지 않은 거래 수(진행 중이거나 반품이 끝나지 않은 주문 상품 + 완료되지 않은 환불 요청). 0이 아니면 확정 배치가 확정을 미룬다 (C-297 A)
      */
     public record WithdrawalView(String memberStatusCd, LocalDateTime requestedAt, LocalDateTime scheduledAt, boolean revocable, boolean prompt,
                                  int pendingTransactionCnt) {}

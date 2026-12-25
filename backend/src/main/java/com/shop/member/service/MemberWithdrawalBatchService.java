@@ -60,13 +60,22 @@ public class MemberWithdrawalBatchService {
     private final com.shop.member.mapper.DeliveryAddressMapper addresses;
     private final com.shop.ai.run.AiMemberSupport ai;
     private final com.shop.member.mapper.ConsentMapper consents;
+    private final org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners;
+
+    private final com.shop.member.sanction.SanctionService sanctions;
+    private final com.shop.member.sanction.SanctionChecks sanctionChecks;
 
     public MemberWithdrawalBatchService(BatchRunner runner, MemberAccountMapper mapper, MemberGradeMapper grades, StatusHistory history,
                                         NotificationService notifications, MemberPolicy props, PlatformTransactionManager tm,
                                         DailyChecks checks, MemberAccountService accounts, OrderPiiArchiveService orderArchive, PiiArchive archive,
                                         FieldCipher cipher, com.shop.member.social.SocialLoginService social,
                                         com.shop.member.mapper.DeliveryAddressMapper addresses, com.shop.ai.run.AiMemberSupport ai,
-                                        com.shop.member.mapper.ConsentMapper consents) {
+                                        com.shop.member.mapper.ConsentMapper consents, com.shop.member.sanction.SanctionService sanctions,
+                                        com.shop.member.sanction.SanctionChecks sanctionChecks,
+                                        org.springframework.beans.factory.ObjectProvider<MemberWithdrawalListener> listeners) {
+        this.listeners = listeners;
+        this.sanctionChecks = sanctionChecks;
+        this.sanctions = sanctions;
         this.consents = consents;
         this.ai = ai;
         this.runner = runner;
@@ -129,7 +138,11 @@ public class MemberWithdrawalBatchService {
                 if (ids.size() < ctx.pageSize()) break;
             }
             // 회원 매일 검증: 탈퇴 회원에게 상세 행이 없음 (C-190 A, 구현 IM-249 A)
-            checks.run(ctx, JOB, "회원 매일 검증", CHECK_RULES, mapper::countCheck, mapper::check, null);
+            // 2차 제재 규칙도 함께 돈다. 알림이 한 번에 나가게 한 묶음으로 부른다 (구현 IM-1501)
+            List<String> rules = java.util.stream.Stream.concat(CHECK_RULES.stream(), com.shop.member.sanction.SanctionChecks.RULES.stream()).toList();
+            checks.run(ctx, JOB, "회원 매일 검증", rules,
+                    r -> CHECK_RULES.contains(r) ? mapper.countCheck(r) : sanctionChecks.count(r),
+                    (r, n) -> CHECK_RULES.contains(r) ? mapper.check(r, n) : sanctionChecks.sample(r, n), null);
         });
     }
 
@@ -150,6 +163,7 @@ public class MemberWithdrawalBatchService {
         history.record(MemberAccountService.MEMBER, memberId, MemberAccountService.STATUS, "WITHDRAWAL_PENDING", "WITHDRAWN", "탈퇴 확정 배치", now);
         archiveContact(memberId, contact, now);
         grades.deleteHists(memberId);   // 등급 변경 이력 즉시 삭제 (C-167 B, 구현 IM-671 A)
+        sanctions.forget(memberId);   // 제재 행은 남기고 자유롭게 적은 칸만 비움 (C-245 A)
         mapper.deleteDetail(memberId);
         consents.closeOnWithdrawal(memberId, new Write());   // 동의 행은 증빙만 남김: 현재 표시·안내 일시·요청 IP를 비움 (C-200 A, STB-70)
         addresses.deleteAll(memberId);   // 배송지 주소록은 상세 행(기본 배송지 FK)을 지운 뒤 모두 지움 (28-4, C-189 B, 1차 C-311 A)
@@ -159,6 +173,7 @@ public class MemberWithdrawalBatchService {
         mapper.deleteDevices(memberId);
         notifications.forgetMember(memberId);
         ai.forget(memberId, now);   // AI 질문과 답은 바로 지우고 회원 연결을 끊음 (AI-80 A)
+        listeners.orderedStream().forEach(l -> l.onWithdrawn(memberId, now));   // 상품평 (PM-139 A, PM-426 A) → 문의 (C-285 A)
         return Result.WITHDRAWN;
     }
 

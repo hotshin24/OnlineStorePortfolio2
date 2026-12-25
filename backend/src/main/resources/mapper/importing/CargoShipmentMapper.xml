@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.importing.mapper.CargoShipmentMapper">
+
+    <insert id="insertCargoShipment" useGeneratedKeys="true" keyProperty="cargoShipmentId">
+        INSERT INTO SCM_CARGO_SHIPMENT (BILL_OF_LADING_NO, FORWARDER_VENDOR_ID, TRANSPORT_MODE_CD, LOADING_PORT_NM, DISCHARGE_PORT_NM, DEPARTED_AT, EXPECTED_ARRIVAL_AT, ARRIVED_AT, CONTAINER_CNT, BOX_CNT,
+            IMPORT_DECLARATION_NO, DECLARED_DT, CLEARED_DT, CUSTOMS_EXCHANGE_RATE_ID, CUSTOMS_EXCHANGE_RATE_VAL, CUSTOMS_VALUE_KRW_AMT, CUSTOMS_DUTY_AMT, IMPORT_VAT_AMT,
+            IMPORT_TAX_INVOICE_NO, CUSTOMS_BROKER_VENDOR_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{billOfLadingNo}, #{forwarderVendorId}, #{transportModeCd}, #{loadingPortNm}, #{dischargePortNm}, #{departedAt}, #{expectedArrivalAt}, #{arrivedAt}, #{containerCnt},
+            #{boxCnt}, #{importDeclarationNo}, #{declaredDt}, #{clearedDt}, #{customsExchangeRateId}, #{customsExchangeRateVal}, #{customsValueKrwAmt}, #{customsDutyAmt},
+            #{importVatAmt}, #{importTaxInvoiceNo}, #{customsBrokerVendorId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockCargoShipment" resultType="com.shop.importing.domain.CargoShipmentRow">
+        SELECT CARGO_SHIPMENT_ID, BILL_OF_LADING_NO, FORWARDER_VENDOR_ID, TRANSPORT_MODE_CD, LOADING_PORT_NM, DISCHARGE_PORT_NM, DEPARTED_AT, EXPECTED_ARRIVAL_AT, ARRIVED_AT,
+            CONTAINER_CNT, BOX_CNT, IMPORT_DECLARATION_NO, DECLARED_DT, CLEARED_DT, CUSTOMS_EXCHANGE_RATE_ID, CUSTOMS_EXCHANGE_RATE_VAL, CUSTOMS_VALUE_KRW_AMT, CUSTOMS_DUTY_AMT,
+            IMPORT_VAT_AMT, IMPORT_TAX_INVOICE_NO, CUSTOMS_BROKER_VENDOR_ID, CREATED_AT, UPDATED_AT FROM SCM_CARGO_SHIPMENT WHERE CARGO_SHIPMENT_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="updateCargoShipment">
+        UPDATE SCM_CARGO_SHIPMENT SET BILL_OF_LADING_NO = #{billOfLadingNo}, FORWARDER_VENDOR_ID = #{forwarderVendorId}, TRANSPORT_MODE_CD = #{transportModeCd}, LOADING_PORT_NM = #{loadingPortNm},
+            DISCHARGE_PORT_NM = #{dischargePortNm}, DEPARTED_AT = #{departedAt}, EXPECTED_ARRIVAL_AT = #{expectedArrivalAt}, ARRIVED_AT = #{arrivedAt},
+            CONTAINER_CNT = #{containerCnt}, BOX_CNT = #{boxCnt}, IMPORT_DECLARATION_NO = #{importDeclarationNo}, DECLARED_DT = #{declaredDt}, CLEARED_DT = #{clearedDt},
+            CUSTOMS_EXCHANGE_RATE_ID = #{customsExchangeRateId}, CUSTOMS_EXCHANGE_RATE_VAL = #{customsExchangeRateVal}, CUSTOMS_VALUE_KRW_AMT = #{customsValueKrwAmt},
+            CUSTOMS_DUTY_AMT = #{customsDutyAmt}, IMPORT_VAT_AMT = #{importVatAmt}, IMPORT_TAX_INVOICE_NO = #{importTaxInvoiceNo},
+            CUSTOMS_BROKER_VENDOR_ID = #{customsBrokerVendorId},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CARGO_SHIPMENT_ID = #{cargoShipmentId}
+    </update>
+
+    <insert id="insertCargoShipmentItem" useGeneratedKeys="true" keyProperty="cargoShipmentItemId">
+        INSERT INTO SCM_CARGO_SHIPMENT_ITEM (CARGO_SHIPMENT_ID, INBOUND_PLAN_ID, PURCHASE_ORDER_LINE_ID, SHIPPED_QTY, HS_CODE_NO, CUSTOMS_DUTY_RT, DUTY_RATE_EVIDENCE_CN, GOODS_CUSTOMS_AMT, FREIGHT_CUSTOMS_AMT,
+            INSURANCE_CUSTOMS_AMT, PROVIDED_MATERIAL_CUSTOMS_AMT, OTHER_CUSTOMS_AMT, CUSTOMS_VALUE_KRW_AMT, CUSTOMS_DUTY_AMT, IMPORT_VAT_AMT, CREATED_BY_TYPE_CD, CREATED_BY,
+            CREATED_AT)
+        VALUES (#{cargoShipmentId}, #{inboundPlanId}, #{purchaseOrderLineId}, #{shippedQty}, #{hsCodeNo}, #{customsDutyRt}, #{dutyRateEvidenceCn}, #{goodsCustomsAmt},
+            #{freightCustomsAmt}, #{insuranceCustomsAmt}, #{providedMaterialCustomsAmt}, #{otherCustomsAmt}, #{customsValueKrwAmt}, #{customsDutyAmt}, #{importVatAmt},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockItems" resultType="com.shop.importing.domain.CargoShipmentItemRow">
+        SELECT CARGO_SHIPMENT_ITEM_ID, CARGO_SHIPMENT_ID, INBOUND_PLAN_ID, PURCHASE_ORDER_LINE_ID, SHIPPED_QTY, HS_CODE_NO, CUSTOMS_DUTY_RT, DUTY_RATE_EVIDENCE_CN, GOODS_CUSTOMS_AMT,
+            FREIGHT_CUSTOMS_AMT, INSURANCE_CUSTOMS_AMT, PROVIDED_MATERIAL_CUSTOMS_AMT, OTHER_CUSTOMS_AMT, CUSTOMS_VALUE_KRW_AMT, CUSTOMS_DUTY_AMT, IMPORT_VAT_AMT, CREATED_AT, UPDATED_AT FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = #{id} ORDER BY CARGO_SHIPMENT_ITEM_ID FOR UPDATE
+    </select>
+
+    <update id="updateCargoShipmentItem">
+        UPDATE SCM_CARGO_SHIPMENT_ITEM SET SHIPPED_QTY = #{shippedQty}, HS_CODE_NO = #{hsCodeNo}, CUSTOMS_DUTY_RT = #{customsDutyRt}, DUTY_RATE_EVIDENCE_CN = #{dutyRateEvidenceCn},
+            GOODS_CUSTOMS_AMT = #{goodsCustomsAmt}, FREIGHT_CUSTOMS_AMT = #{freightCustomsAmt}, INSURANCE_CUSTOMS_AMT = #{insuranceCustomsAmt},
+            PROVIDED_MATERIAL_CUSTOMS_AMT = #{providedMaterialCustomsAmt}, OTHER_CUSTOMS_AMT = #{otherCustomsAmt}, CUSTOMS_VALUE_KRW_AMT = #{customsValueKrwAmt},
+            CUSTOMS_DUTY_AMT = #{customsDutyAmt}, IMPORT_VAT_AMT = #{importVatAmt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CARGO_SHIPMENT_ITEM_ID = #{cargoShipmentItemId}
+    </update>
+
+    <insert id="insertLandedCostCharge" useGeneratedKeys="true" keyProperty="landedCostChargeId">
+        INSERT INTO SCM_LANDED_COST_CHARGE (BILLING_VENDOR_ID, LANDED_COST_TYPE_CD, CARGO_SHIPMENT_ID, PURCHASE_ORDER_ID, CURRENCY_CD, CHARGE_FOREIGN_AMT, EXCHANGE_RATE_VAL, CHARGE_KRW_AMT, VAT_AMT, EVIDENCE_NO,
+            EVIDENCE_LINE_SN, BILLED_DT, EVIDENCE_ISSUED_DT, ALLOCATED_AT, LATE_CHARGE_YN, SETTLEMENT_ADJUSTMENT_KEY_VAL, CHARGE_STATUS_CD, CANCEL_REASON_CN, CREATED_BY_TYPE_CD,
+            CREATED_BY, CREATED_AT)
+        VALUES (#{billingVendorId}, #{landedCostTypeCd}, #{cargoShipmentId}, #{purchaseOrderId}, #{currencyCd}, #{chargeForeignAmt}, #{exchangeRateVal}, #{chargeKrwAmt}, #{vatAmt},
+            #{evidenceNo}, #{evidenceLineSn}, #{billedDt}, #{evidenceIssuedDt}, #{allocatedAt}, #{lateChargeYn}, #{settlementAdjustmentKeyVal}, #{chargeStatusCd}, #{cancelReasonCn},
+            #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockLandedCostCharge" resultType="com.shop.importing.domain.LandedCostChargeRow">
+        SELECT LANDED_COST_CHARGE_ID, BILLING_VENDOR_ID, LANDED_COST_TYPE_CD, CARGO_SHIPMENT_ID, PURCHASE_ORDER_ID, CURRENCY_CD, CHARGE_FOREIGN_AMT, EXCHANGE_RATE_VAL, CHARGE_KRW_AMT,
+            VAT_AMT, EVIDENCE_NO, EVIDENCE_LINE_SN, BILLED_DT, EVIDENCE_ISSUED_DT, ALLOCATED_AT, LATE_CHARGE_YN, SETTLEMENT_ADJUSTMENT_KEY_VAL, CHARGE_STATUS_CD, CANCEL_REASON_CN,
+            ROW_VER, CREATED_AT, UPDATED_AT FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="updateLandedCostCharge">
+        UPDATE SCM_LANDED_COST_CHARGE SET BILLING_VENDOR_ID = #{billingVendorId}, LANDED_COST_TYPE_CD = #{landedCostTypeCd}, PURCHASE_ORDER_ID = #{purchaseOrderId}, CURRENCY_CD = #{currencyCd},
+            CHARGE_FOREIGN_AMT = #{chargeForeignAmt}, EXCHANGE_RATE_VAL = #{exchangeRateVal}, CHARGE_KRW_AMT = #{chargeKrwAmt}, VAT_AMT = #{vatAmt}, EVIDENCE_NO = #{evidenceNo},
+            EVIDENCE_LINE_SN = #{evidenceLineSn}, BILLED_DT = #{billedDt}, EVIDENCE_ISSUED_DT = #{evidenceIssuedDt}, ALLOCATED_AT = #{allocatedAt}, LATE_CHARGE_YN = #{lateChargeYn},
+            SETTLEMENT_ADJUSTMENT_KEY_VAL = #{settlementAdjustmentKeyVal}, CHARGE_STATUS_CD = #{chargeStatusCd}, CANCEL_REASON_CN = #{cancelReasonCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}, ROW_VER = ROW_VER + 1
+         WHERE LANDED_COST_CHARGE_ID = #{landedCostChargeId}
+    </update>
+
+    <sql id="planCols">
+        SELECT p.INBOUND_PLAN_ID, p.INBOUND_PLAN_STATUS_CD, p.PLANNED_DT, p.PLANNED_QTY, p.RECEIVED_QTY, k.SKU_NO, k.SIZE_CD, sc.COLOR_NM, st.STYLE_NO, st.STYLE_NM, st.BRAND_ID,
+               l.PURCHASE_ORDER_LINE_ID, l.UNIT_PRICE_AMT, o.PURCHASE_ORDER_ID, o.PURCHASE_ORDER_NO, o.PURCHASE_ORDER_STATUS_CD, o.CONFIRMED_AT, o.SUPPLIER_VENDOR_ID, v.VENDOR_NM AS SUPPLIER_NM, o.CURRENCY_CD, o.INCOTERMS_CD,
+               vr.VENDOR_RETURN_STATUS_CD, CAST((SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM SCM_CARGO_SHIPMENT_ITEM x WHERE x.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID) AS SIGNED) AS SHIPPED_QTY
+          FROM INV_INBOUND_PLAN p JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID
+          JOIN PRD_SKU k ON k.SKU_ID = l.SKU_ID JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_COLOR sc ON sc.COLOR_ID = yc.COLOR_ID JOIN PRD_STYLE st ON st.STYLE_ID = yc.STYLE_ID
+          JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = o.SUPPLIER_VENDOR_ID LEFT JOIN SCM_VENDOR_RETURN vr ON vr.REPLACEMENT_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID
+         WHERE p.INBOUND_PLAN_TYPE_CD = 'PRODUCTION' AND o.INCOTERMS_CD &lt;&gt; 'DOMESTIC'
+    </sql>
+
+    <select id="findPlans" resultType="map">
+        <include refid="planCols"/> AND p.INBOUND_PLAN_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY p.INBOUND_PLAN_ID
+    </select>
+
+    <!-- 아직 다 싣지 않은 예정 -->
+    <select id="findShippable" resultType="map">
+        SELECT t.* FROM (<include refid="planCols"/> AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+            AND (o.PURCHASE_ORDER_STATUS_CD = 'CONFIRMED' OR vr.VENDOR_RETURN_STATUS_CD IN ('APPROVED', 'CARRIED_OUT', 'COMPLETED') AND o.PURCHASE_ORDER_STATUS_CD = 'RECEIVED')
+            <if test="brands != null">AND st.BRAND_ID IN <foreach collection="brands" item="b" open="(" separator="," close=")">#{b}</foreach></if>
+            <if test="orderNo != null">AND o.PURCHASE_ORDER_NO = #{orderNo}</if>) t
+         WHERE t.SHIPPED_QTY &lt; t.PLANNED_QTY ORDER BY t.PLANNED_DT, t.PURCHASE_ORDER_NO, t.INBOUND_PLAN_ID LIMIT 500
+    </select>
+
+    <select id="findShipmentIdByBl" resultType="long">SELECT CARGO_SHIPMENT_ID FROM SCM_CARGO_SHIPMENT WHERE BILL_OF_LADING_NO = #{bl}</select>
+    <select id="findShipmentIdByDeclaration" resultType="long">SELECT CARGO_SHIPMENT_ID FROM SCM_CARGO_SHIPMENT WHERE IMPORT_DECLARATION_NO = #{no}</select>
+    <select id="findPlanIds" resultType="long">SELECT INBOUND_PLAN_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = #{id} ORDER BY INBOUND_PLAN_ID</select>
+    <select id="findVendorType" resultType="string">SELECT VENDOR_TYPE_CD FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID = #{id} AND USE_YN = 'Y' AND DELETED_AT IS NULL</select>
+    <select id="findVendors" resultType="map">
+        SELECT EXTERNAL_VENDOR_ID, VENDOR_NM, VENDOR_TYPE_CD FROM SYS_EXTERNAL_VENDOR
+         WHERE VENDOR_TYPE_CD IN ('FORWARDER', 'CUSTOMS_BROKER', 'INSPECTION_AGENCY', 'PRODUCTION_SUPPLIER') AND USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY VENDOR_TYPE_CD, VENDOR_NM
+    </select>
+
+    <!-- 이 선적의 브랜드. 담당이 아닌 브랜드가 하나라도 섞이면 고치지 못한다 -->
+    <select id="findShipmentBrands" resultType="long">
+        SELECT DISTINCT st.BRAND_ID FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+          JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE i.CARGO_SHIPMENT_ID = #{id}
+    </select>
+    <select id="findOrderRef" resultType="map">
+        SELECT o.PURCHASE_ORDER_ID, o.PURCHASE_ORDER_STATUS_CD, st.BRAND_ID FROM SCM_PURCHASE_ORDER o JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE <choose><when test="orderNo != null">o.PURCHASE_ORDER_NO = #{orderNo}</when><otherwise>o.PURCHASE_ORDER_ID = #{orderId}</otherwise></choose>
+    </select>
+
+    <sql id="stage">CASE WHEN s.CLEARED_DT IS NOT NULL THEN 'CLEARED' WHEN s.IMPORT_DECLARATION_NO IS NOT NULL THEN 'DECLARED' WHEN s.ARRIVED_AT IS NOT NULL THEN 'ARRIVED' ELSE 'SHIPPED' END</sql>
+    <sql id="shipmentWhere">
+          FROM SCM_CARGO_SHIPMENT s
+        <where>
+            <if test="f.bl != null">s.BILL_OF_LADING_NO LIKE CONCAT(#{f.bl}, '%')</if>
+            <if test="f.stage != null"> AND <include refid="stage"/> = #{f.stage}</if>
+            <if test="f.orderNo != null"> AND EXISTS (SELECT 1 FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+                JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID WHERE i.CARGO_SHIPMENT_ID = s.CARGO_SHIPMENT_ID AND o.PURCHASE_ORDER_NO = #{f.orderNo})</if>
+            <if test="f.brands != null"> AND EXISTS (SELECT 1 FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+                JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE i.CARGO_SHIPMENT_ID = s.CARGO_SHIPMENT_ID
+                AND st.BRAND_ID IN <foreach collection="f.brands" item="b" open="(" separator="," close=")">#{b}</foreach>)</if>
+        </where>
+    </sql>
+    <sql id="shipmentCols">
+        SELECT s.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, <include refid="stage"/> AS STAGE_CD, s.FORWARDER_VENDOR_ID, (SELECT v.VENDOR_NM FROM SYS_EXTERNAL_VENDOR v WHERE v.EXTERNAL_VENDOR_ID = s.FORWARDER_VENDOR_ID) AS FORWARDER_NM,
+               s.TRANSPORT_MODE_CD, s.LOADING_PORT_NM, s.DISCHARGE_PORT_NM, s.DEPARTED_AT, s.EXPECTED_ARRIVAL_AT, s.ARRIVED_AT, s.CONTAINER_CNT, s.BOX_CNT, s.IMPORT_DECLARATION_NO, s.DECLARED_DT, s.CLEARED_DT,
+               s.CUSTOMS_EXCHANGE_RATE_VAL, s.CUSTOMS_VALUE_KRW_AMT, s.CUSTOMS_DUTY_AMT, s.IMPORT_VAT_AMT, s.IMPORT_TAX_INVOICE_NO, s.CUSTOMS_BROKER_VENDOR_ID,
+               (SELECT v.VENDOR_NM FROM SYS_EXTERNAL_VENDOR v WHERE v.EXTERNAL_VENDOR_ID = s.CUSTOMS_BROKER_VENDOR_ID) AS CUSTOMS_BROKER_NM, s.UPDATED_AT,
+               (SELECT CAST(SUM(i.SHIPPED_QTY) AS SIGNED) FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = s.CARGO_SHIPMENT_ID) AS SHIPPED_QTY
+    </sql>
+    <select id="findShipments" resultType="map"><include refid="shipmentCols"/> <include refid="shipmentWhere"/> ORDER BY s.CARGO_SHIPMENT_ID DESC LIMIT #{limit} OFFSET #{offset}</select>
+    <select id="countShipments" resultType="long">SELECT COUNT(*) <include refid="shipmentWhere"/></select>
+    <select id="findShipment" resultType="map"><include refid="shipmentCols"/> FROM SCM_CARGO_SHIPMENT s WHERE s.CARGO_SHIPMENT_ID = #{id}</select>
+    <select id="findShipmentItems" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID, i.INBOUND_PLAN_ID, o.PURCHASE_ORDER_NO, v.VENDOR_NM AS SUPPLIER_NM, o.CURRENCY_CD, o.INCOTERMS_CD, l.UNIT_PRICE_AMT, st.STYLE_NO, st.STYLE_NM, sc.COLOR_NM, k.SIZE_CD, k.SKU_NO, i.SHIPPED_QTY, p.PLANNED_QTY,
+               p.RECEIVED_QTY AS PLAN_RECEIVED_QTY, i.HS_CODE_NO, i.CUSTOMS_DUTY_RT, i.DUTY_RATE_EVIDENCE_CN, i.GOODS_CUSTOMS_AMT, i.FREIGHT_CUSTOMS_AMT, i.INSURANCE_CUSTOMS_AMT, i.PROVIDED_MATERIAL_CUSTOMS_AMT,
+               i.OTHER_CUSTOMS_AMT, i.CUSTOMS_VALUE_KRW_AMT, i.CUSTOMS_DUTY_AMT, i.IMPORT_VAT_AMT, ROUND(i.CUSTOMS_VALUE_KRW_AMT * i.CUSTOMS_DUTY_RT / 100, 0) - i.CUSTOMS_DUTY_AMT AS DUTY_DIFFERENCE_AMT
+          FROM SCM_CARGO_SHIPMENT_ITEM i JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = i.INBOUND_PLAN_ID JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+          JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = o.SUPPLIER_VENDOR_ID JOIN PRD_SKU k ON k.SKU_ID = l.SKU_ID
+          JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_COLOR sc ON sc.COLOR_ID = yc.COLOR_ID JOIN PRD_STYLE st ON st.STYLE_ID = yc.STYLE_ID
+         WHERE i.CARGO_SHIPMENT_ID = #{id} ORDER BY i.CARGO_SHIPMENT_ITEM_ID
+    </select>
+
+    <!-- 부대비 -->
+    <select id="findChargeRef" resultType="map">SELECT CARGO_SHIPMENT_ID, PURCHASE_ORDER_ID FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = #{id}</select>
+    <select id="findDuplicateCharge" resultType="long">
+        SELECT LANDED_COST_CHARGE_ID FROM SCM_LANDED_COST_CHARGE WHERE BILLING_VENDOR_ID = #{billingVendorId} AND LANDED_COST_TYPE_CD = #{landedCostTypeCd} AND EVIDENCE_NO = #{evidenceNo} AND EVIDENCE_LINE_SN = #{evidenceLineSn}
+           AND CHARGE_STATUS_CD &lt;&gt; 'CANCELED' LIMIT 1
+    </select>
+    <!-- 그 선적(또는 발주)의 원가 행을 상태와 상관없이 잠그고 읽는다. 청구가 다 모이면 같은 트랜잭션이 원가를 확정하므로 처음부터 배타로 잡는다(공유로 잡고 올리면 검수와 교착). 원가 확정과 겹치면 한쪽이 기다려, 청구가 어느 쪽에도 안 잡히는 일이 없다 (28번과 약속).
+         되돌린 입고 줄의 원가는 확정이어도 세지 않는다 -->
+    <select id="lockReceiptCosts" resultType="string">
+        SELECT CASE WHEN c.COST_STATUS_CD = 'CONFIRMED' AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID) THEN 'Y' ELSE 'N' END
+          FROM SCM_RECEIPT_COST c
+          <choose>
+            <when test="shipmentId != null">WHERE c.CARGO_SHIPMENT_ITEM_ID IN (SELECT i.CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = #{shipmentId})</when>
+            <otherwise>WHERE c.PURCHASE_ORDER_LINE_ID IN (SELECT l.PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId})</otherwise>
+          </choose>
+         ORDER BY c.RECEIPT_COST_ID FOR UPDATE OF c
+    </select>
+    <select id="findCharges" resultType="map">
+        SELECT c.LANDED_COST_CHARGE_ID, c.BILLING_VENDOR_ID, v.VENDOR_NM AS BILLING_VENDOR_NM, c.LANDED_COST_TYPE_CD, c.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, o.PURCHASE_ORDER_NO, c.CURRENCY_CD, c.CHARGE_FOREIGN_AMT, c.EXCHANGE_RATE_VAL,
+               c.CHARGE_KRW_AMT, c.VAT_AMT, c.EVIDENCE_NO, c.EVIDENCE_LINE_SN, c.BILLED_DT, c.EVIDENCE_ISSUED_DT, c.ALLOCATED_AT, c.LATE_CHARGE_YN, c.CHARGE_STATUS_CD, c.CANCEL_REASON_CN, c.ROW_VER, c.CREATED_AT
+          FROM SCM_LANDED_COST_CHARGE c JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = c.BILLING_VENDOR_ID LEFT JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = c.CARGO_SHIPMENT_ID
+          LEFT JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = c.PURCHASE_ORDER_ID
+        <where>
+            <if test="shipmentId != null">c.CARGO_SHIPMENT_ID = #{shipmentId}</if>
+            <if test="orderNo != null"> AND o.PURCHASE_ORDER_NO = #{orderNo}</if>
+        </where>
+         ORDER BY c.LANDED_COST_CHARGE_ID LIMIT 500
+    </select>
+</mapper>

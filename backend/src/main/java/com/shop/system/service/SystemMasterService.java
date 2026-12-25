@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
 public class SystemMasterService {
 
     public static final Set<String> HOLIDAY_TYPES = Set.of("WEEKEND", "PUBLIC_HOLIDAY", "SUBSTITUTE_HOLIDAY", "TEMPORARY_HOLIDAY", "COMPANY_HOLIDAY", "COURIER_HOLIDAY");
-    public static final Set<String> VENDOR_TYPES = Set.of("PG", "EASY_PAY", "IDENTITY_VERIFICATION", "COURIER", "NOTIFICATION", "AD_PLATFORM",
+    public static final Set<String> VENDOR_TYPES = Set.of("CARGO_INSURER", "PG", "EASY_PAY", "IDENTITY_VERIFICATION", "COURIER", "NOTIFICATION", "AD_PLATFORM",
             "TAX_DOCUMENT_AGENCY", "CAPTCHA", "OTHER", "REPAIR_SHOP", "CONSULTATION_SOLUTION", "CALL_SYSTEM", "FILE_SCAN", "NON_SALE_ITEM_SUPPLIER",
             "PRODUCTION_SUPPLIER", "FORWARDER", "CUSTOMS_BROKER", "INSPECTION_AGENCY");
     private static final Pattern VENDOR_CD = Pattern.compile("^[A-Z][A-Z0-9_]{1,29}$");

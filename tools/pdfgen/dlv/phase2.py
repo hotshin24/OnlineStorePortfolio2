@@ -424,6 +424,70 @@ _apply(_t, 34, 'DC-258 A, DC-264 A, DC-266 A', [
    [('IX', f'IX_{_t}_{c}', c) for c in ('SHIPMENT_REQUEST_ID', 'SHIPMENT_WAYBILL_ID', 'PICKUP_REQUEST_ID', 'PICKUP_ID', 'PICKUP_WAYBILL_ID', 'BATCH_RUN_ID', 'EXTERNAL_VENDOR_ID', 'TRACKING_NO', 'REQUEST_KEY_VAL', 'BODY_HASH')]),
   _ix(_t, 'API_RESULT_REQUESTED_AT', 'COURIER_API_TYPE_CD, API_CALL_RESULT_CD, REQUESTED_AT', '(연동 실패와 오래 호출 중인 행 감시)')])
 
+# ---------------------------------------------------------------- 사고 승인 요청 (DC-281 A 12:41, DC-282 A 13:03, 2026-12-25. 31칸)
+# 앞선 사고 번호는 배송·회수 2칸이다. 한 칸으로는 두 표를 함께 참조할 수 없어 잘못된 번호를 DB가 막지 못한다.
+_t = 'DLV_ACCIDENT_APPROVAL_REQUEST'
+_REQ = "APPROVAL_STATUS_CD"
+_N = lambda n, s, e: _ck(_t, n, s, e)
+_rows = {'ck': [
+ _N('ONE_ACCIDENT', '`WAYBILL_ACCIDENT_ID`와 `PICKUP_WAYBILL_ACCIDENT_ID` 중 정확히 하나만 NOT NULL (DC-281 A 조건 1)', '(WAYBILL_ACCIDENT_ID IS NULL) <> (PICKUP_WAYBILL_ACCIDENT_ID IS NULL)'),
+ _N('PREVIOUS_ACCIDENT', '유형이 다시 청구이면 같은 쪽의 앞선 사고 하나만 NOT NULL이고 이 사고와 다름. 다른 유형이면 앞선 사고 2칸 모두 NULL (DC-281 A 조건 1)',
+    "(APPROVAL_TYPE_CD <> 'DUPLICATE_CLAIM' AND PREVIOUS_WAYBILL_ACCIDENT_ID IS NULL AND PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID IS NULL) OR (APPROVAL_TYPE_CD = 'DUPLICATE_CLAIM' AND (WAYBILL_ACCIDENT_ID IS NULL) = (PREVIOUS_WAYBILL_ACCIDENT_ID IS NULL) AND (PICKUP_WAYBILL_ACCIDENT_ID IS NULL) = (PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID IS NULL) AND (WAYBILL_ACCIDENT_ID IS NULL OR WAYBILL_ACCIDENT_ID <> PREVIOUS_WAYBILL_ACCIDENT_ID) AND (PICKUP_WAYBILL_ACCIDENT_ID IS NULL OR PICKUP_WAYBILL_ACCIDENT_ID <> PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID))"),
+ _N('AMOUNT', '0 ≤ `CURRENT_CLAIM_AMT` ≤ `MAX_CLAIM_AMT`, 0 ≤ `AGREED_AMT` ≤ `MAX_CLAIM_AMT`, `MAX_CLAIM_AMT` ≥ 1', 'MAX_CLAIM_AMT >= 1 AND CURRENT_CLAIM_AMT BETWEEN 0 AND MAX_CLAIM_AMT AND AGREED_AMT BETWEEN 0 AND MAX_CLAIM_AMT'),
+ _N('AMOUNT_BY_TYPE', '덜 받기는 합의 금액 < 가장 크게 청구한 금액, 청구액 낮추기는 1 이상이고 지금 청구액보다 작음, 청구 철회는 0, 다시 청구와 배상금 돌려주기는 1 이상',
+    "(CASE APPROVAL_TYPE_CD WHEN 'REDUCED_SETTLEMENT' THEN AGREED_AMT < MAX_CLAIM_AMT WHEN 'CLAIM_AMOUNT_REDUCTION' THEN AGREED_AMT >= 1 AND AGREED_AMT < CURRENT_CLAIM_AMT WHEN 'CLAIM_WITHDRAWAL' THEN AGREED_AMT = 0 ELSE AGREED_AMT >= 1 END) IS TRUE"),
+ _N('CLOSE_REASON', '덜 받기와 청구 철회 ⇔ `ACCIDENT_CLOSE_REASON_CD` NOT NULL. 다른 유형이면 NULL (DC-282 A)', "(APPROVAL_TYPE_CD IN ('REDUCED_SETTLEMENT', 'CLAIM_WITHDRAWAL')) = (ACCIDENT_CLOSE_REASON_CD IS NOT NULL)"),
+ _N('RECOVERED', '유형이 배상금 돌려주기 ⇔ `RECOVERED_DT`와 `RECOVERED_ITEM_CONDITION_CN` NOT NULL. 다른 유형이면 둘 다 NULL (DC-280 A)',
+    "(APPROVAL_TYPE_CD = 'COMPENSATION_REPAYMENT') = (RECOVERED_DT IS NOT NULL) AND (APPROVAL_TYPE_CD = 'COMPENSATION_REPAYMENT') = (RECOVERED_ITEM_CONDITION_CN IS NOT NULL)"),
+ _N('EVIDENCE', '`EVIDENCE_JSON`은 배열이고 한 개 이상', "JSON_TYPE(EVIDENCE_JSON) = 'ARRAY' AND JSON_LENGTH(EVIDENCE_JSON) >= 1"),
+ _N('SELF_APPROVAL', '승인이나 반려이면 결정 관리자가 있고 요청 관리자와 다름 (자기 승인 금지)', f"{_REQ} NOT IN ('APPROVED', 'REJECTED') OR (DECIDED_BY_ADMIN_USER_ID IS NOT NULL AND DECIDED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID)"),
+ _N('DECISION', '대기이면 결정 관리자·결정 일시·결정 사유 모두 NULL. 그 밖이면 결정 일시가 있고 요청 이후. 반려와 무효는 결정 사유 필수',
+    f"({_REQ} = 'PENDING' AND DECIDED_BY_ADMIN_USER_ID IS NULL AND DECIDED_AT IS NULL AND DECISION_REASON_CN IS NULL) OR ({_REQ} <> 'PENDING' AND DECIDED_AT IS NOT NULL AND DECIDED_AT >= REQUESTED_AT AND ({_REQ} NOT IN ('REJECTED', 'INVALIDATED') OR DECISION_REASON_CN IS NOT NULL))"),
+ _N('APPLIED', '상태가 승인 ⇔ `ACCIDENT_STATUS_HIST_ID` NOT NULL (승인과 사고 반영은 한 트랜잭션)', f"({_REQ} = 'APPROVED') = (ACCIDENT_STATUS_HIST_ID IS NOT NULL)"),
+], 'ix': [
+ ('UK (`APPROVAL_REQUEST_KEY_VAL`) (단추를 두 번 눌러도 한 건)', [('UK', f'UK_{_t}_APPROVAL_REQUEST_KEY_VAL', 'APPROVAL_REQUEST_KEY_VAL')]),
+ ('UK (함수 인덱스, 대기 중이면 `WAYBILL_ACCIDENT_ID`) (배송 사고 하나에 대기 요청 하나)', [('UK', f'UK_{_t}_PENDING_SHIPMENT', f"(CASE WHEN {_REQ} = 'PENDING' THEN WAYBILL_ACCIDENT_ID END)")]),
+ ('UK (함수 인덱스, 대기 중이면 `PICKUP_WAYBILL_ACCIDENT_ID`) (회수 사고 하나에 대기 요청 하나)', [('UK', f'UK_{_t}_PENDING_PICKUP', f"(CASE WHEN {_REQ} = 'PENDING' THEN PICKUP_WAYBILL_ACCIDENT_ID END)")]),
+ ('UK (`ACCIDENT_STATUS_HIST_ID`) (이력 하나는 승인 하나에만, FK)', [('UK', f'UK_{_t}_ACCIDENT_STATUS_HIST_ID', 'ACCIDENT_STATUS_HIST_ID')]),
+ _ix(_t, 'STATUS_REQUESTED_AT', 'APPROVAL_STATUS_CD, REQUESTED_AT', '(승인 대기 목록)'),
+ ('IX: `WAYBILL_ACCIDENT_ID`, `PICKUP_WAYBILL_ACCIDENT_ID`, `PREVIOUS_WAYBILL_ACCIDENT_ID`, `PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID`, `REQUESTED_BY_ADMIN_USER_ID`, `DECIDED_BY_ADMIN_USER_ID` (FK)',
+  [('IX', f'IX_{_t}_PREVIOUS_PICKUP', 'PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID')] + [('IX', f'IX_{_t}_{c}', c) for c in ('WAYBILL_ACCIDENT_ID', 'PICKUP_WAYBILL_ACCIDENT_ID', 'PREVIOUS_WAYBILL_ACCIDENT_ID', 'REQUESTED_BY_ADMIN_USER_ID', 'DECIDED_BY_ADMIN_USER_ID')]),
+]}
+table(t=_t, ko='배송 사고 승인 요청', en='Delivery Accident Approval Request',
+ desc='청구보다 덜 받거나, 청구액을 낮추거나, 청구를 철회하거나, 다시 청구하거나, 받은 배상금을 돌려줄 때의 승인 요청 1건 = 1행. 출고 사고와 회수 사고를 함께 담는다. 승인하면 같은 트랜잭션에서 사고에 저장한다 (DC-281 A). 예: 80,000원 청구에 50,000원 합의를 이서준이 요청하고 정하윤이 승인.',
+ basis='DC-281 A, DC-282 A, DC-271 A, DC-280 A', pk='대리 PK `AUTO_INCREMENT`', cache='-', delete=CORE_DEL, part=CORE_PART, keep='행: 그 사고와 함께 지운다. 사고의 상태 이력과 사고보다 먼저 지운다',
+ cols=[
+ ('식별', [('ACCIDENT_APPROVAL_REQUEST_ID', '사고 승인 요청 고유 식별 번호', 'Accident Approval Request Unique Identifier', ID, 'N', '', 'PK', ''),
+   _vc('APPROVAL_REQUEST_KEY_VAL', '승인 요청 중복 방지 키', 'Approval Request Idempotency Key', 64, '같은 키가 다시 오면 처음 요청을 돌려준다.', 'N', 'UK')]),
+ ('대상', [fk('WAYBILL_ACCIDENT_ID', '출고 배송 사고 식별 번호', 'Delivery Accident Identifier', 'DLV_WAYBILL_ACCIDENT', 'Y', '', '회수 배송 사고 번호와 둘 중 하나만 (CK).'),
+   fk('PICKUP_WAYBILL_ACCIDENT_ID', '회수 배송 사고 식별 번호', 'Pickup Accident Identifier', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'Y', '', '출고 배송 사고 번호와 둘 중 하나만 (CK).'),
+   ('ACCIDENT_ROW_VER', '요청 때 사고의 행 버전', 'Accident Row Version at Request', 'BIGINT', 'N', '', 'CK (>= 0)', '승인할 때 사고의 행 버전이 이 값과 다르면 승인하지 않고 무효로 바꾼다.')]),
+ ('승인', [cd('APPROVAL_TYPE_CD', '승인 유형 코드', 'Approval Type Code', 'N', '무엇을 승인받는지.', n=30), cd('APPROVAL_STATUS_CD', '승인 상태 코드', 'Approval Status Code', 'N', '대기에서만 다른 상태로 바뀐다. 끝난 요청은 고치지 않고 새로 요청한다.'),
+   _ts('STATUS_CHANGED_AT', '상태 변경 일시', 'Status Changed At', '오래 기다린 요청을 찾는다.', 'N')]),
+ ('금액', [amt('MAX_CLAIM_AMT', '가장 크게 청구한 금액', 'Maximum Claimed Amount', '이 사고에서 청구한 금액 가운데 가장 큰 것. 청구액을 먼저 낮추고 받는 우회를 막는 기준 (DC-271 A). 다시 청구이면 이번에 청구할 금액.', d='', ck='CK (>= 1)'),
+   amt('CURRENT_CLAIM_AMT', '요청 때의 청구액', 'Claim Amount at Request', '아직 청구하지 않았으면 0.', d=''), amt('AGREED_AMT', '합의 금액', 'Agreed Amount', '받을 금액, 낮춘 청구액, 다시 청구할 금액, 돌려줄 금액. 청구 철회는 0 (CK).', d='')]),
+ ('유형별', [fk('PREVIOUS_WAYBILL_ACCIDENT_ID', '앞선 출고 배송 사고 식별 번호', 'Previous Delivery Accident Identifier', 'DLV_WAYBILL_ACCIDENT', 'Y', '', '다시 청구이고 출고 사고일 때만 (CK).'),
+   fk('PREVIOUS_PICKUP_WAYBILL_ACCIDENT_ID', '앞선 회수 배송 사고 식별 번호', 'Previous Pickup Accident Identifier', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'Y', '', '다시 청구이고 회수 사고일 때만 (CK).'),
+   cd('ACCIDENT_CLOSE_REASON_CD', '배송 사고 종결 사유 코드', 'Accident Close Reason Code', 'Y', '승인하면 사고에 저장할 종결 사유. 덜 받기와 청구 철회만 (CK, DC-282 A).', n=30),
+   _dt('RECOVERED_DT', '상품을 되찾은 일자', 'Item Recovered Date', '배상금 돌려주기만 (CK, DC-280 A).'), _vc('RECOVERED_ITEM_CONDITION_CN', '되찾은 상품의 상태', 'Recovered Item Condition', 500, '검수한 결과. 배상금 돌려주기만 (CK, DC-280 A).')]),
+ ('요청', [_vc('REQUEST_REASON_CN', '요청 사유', 'Request Reason', 500, '왜 이 금액에 합의하는지.', 'N'),
+   ('EVIDENCE_JSON', '증빙 목록', 'Evidence List', 'JSON', 'N', '', '', '한 개 이상 (CK). 종류, 비공개 저장소의 파일 자리, 파일 해시. 개인정보는 넣지 않는다.'),
+   _adm('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', '', 'N'), _ts('REQUESTED_AT', '요청 일시', 'Requested At', '', 'N')]),
+ ('결정', [_adm('DECIDED_BY_ADMIN_USER_ID', '결정 관리자 식별 번호', 'Decided By Administrator Identifier', '승인이나 반려이면 요청 관리자와 다르다 (CK). 시스템이 무효로 바꾸면 NULL일 수 있다.'), _ts('DECIDED_AT', '결정 일시', 'Decided At', '승인, 반려, 철회, 무효가 된 때.'),
+   _vc('DECISION_REASON_CN', '결정 사유', 'Decision Reason', 500, '반려와 무효는 필수 (CK).'),
+   fk('ACCIDENT_STATUS_HIST_ID', '사고에 반영한 상태 이력 식별 번호', 'Applied Accident Status History Identifier', 'SYS_STATUS_HIST', 'Y', '', '승인만 (CK). 승인한 금액이 사고에 저장된 이력과 이어진다.')]),
+ ('제어', [rowver()]),
+ ], idx=[s for s, _ in _rows['ix']], check=[s for s, _ in _rows['ck']])
+for _k in ('ck', 'ix'): P2_SQL.update({(_t, _k, s): q for s, q in _rows[_k]})
+P2_COUNT[_t] = 31
+assert sum(len(cs) for _, cs in T[-1]['cols']) + 6 == 31
+TABLE_GROUPS[-1][1].append(_t)   # 다른 표의 순서가 밀리지 않게 끝에 둔다
+CODES['APPROVAL_TYPE_CD'] = [('REDUCED_SETTLEMENT', '덜 받기', 'Reduced Settlement', '청구한 금액보다 적게 받고 끝냄. 전액 거절을 받아들이는 것도 포함 (DC-271 A)', 1), ('CLAIM_AMOUNT_REDUCTION', '청구액 낮추기', 'Claim Amount Reduction', '청구한 뒤 청구액을 낮춤 (DC-271 A)', 2),
+ ('CLAIM_WITHDRAWAL', '청구 철회', 'Claim Withdrawal', '청구한 사고를 청구하지 않은 것으로 닫음 (DC-271 A)', 3), ('DUPLICATE_CLAIM', '다시 청구', 'Duplicate Claim', '같은 박스와 유형을 다시 청구 (DC-271 A)', 4), ('COMPENSATION_REPAYMENT', '배상금 돌려주기', 'Compensation Repayment', '배상받은 뒤 상품을 되찾음 (DC-280 A)', 5)]
+CODES['APPROVAL_STATUS_CD'] = [('PENDING', '대기', 'Pending', '사고 하나에 하나만 (UK)', 1), ('APPROVED', '승인', 'Approved', '같은 트랜잭션에서 사고에 저장. 끝 상태', 2), ('REJECTED', '반려', 'Rejected', '사유 필수. 끝 상태', 3),
+ ('WITHDRAWN', '철회', 'Withdrawn', '요청한 사람이 결정 전에 거둠. 끝 상태', 4), ('INVALIDATED', '무효', 'Invalidated', '요청한 뒤 사고가 바뀌어 승인할 수 없음. 사유 필수. 끝 상태', 5)]
+GROUP_NAME.update({'APPROVAL_TYPE_CD': 'ACCIDENT_APPROVAL_TYPE', 'APPROVAL_STATUS_CD': 'ACCIDENT_APPROVAL_STATUS'})
+
 # ---------------------------------------------------------------- 공통코드
 # 확정 문서는 값의 한글 이름과 개수를 정했다. 영문 값은 1차의 같은 뜻 값을 따르거나 새로 지은 것이다 [제안].
 CODES['DETECTION_METHOD_CD'] = CODES['DETECTION_METHOD_CD'] + [('INTERNAL_CHECK', '내부 확인', 'Internal Check', '창고의 반송 검수나 추적 정체 감시로 먼저 안 사고 (DC-242 A)', 4)]
@@ -435,7 +499,7 @@ CODES['PICKUP_STATUS_CHANGE_REASON_CD'] = CODES['PICKUP_STATUS_CHANGE_REASON_CD'
  ('NOT_BOOKED_CONFIRMED', '접수되지 않음 확인', 'Not Booked Confirmed', '응답을 잃은 접수를 조회해 확인 (DC-258 A)', 16), ('LOSS_CONFIRMED', '분실 확정', 'Loss Confirmed', '', 17), ('PICKUP_LINKED', '접수 연결', 'Pickup Linked', 'DC-260 A', 18)]
 CODES['COURIER_API_TYPE_CD'] = CODES['COURIER_API_TYPE_CD'] + [('PICKUP_BOOKING_INQUIRY', '회수 접수 조회', 'Pickup Booking Inquiry', '접수 응답을 잃었을 때 (DC-258 A)', 8)]
 CODES['API_CALL_RESULT_CD'] = CODES['API_CALL_RESULT_CD'] + [('IN_PROGRESS', '호출 중', 'In Progress', '택배사를 부르기 전에 저장한 행. 배송 로그만 쓴다 (DC-264 A)', 5)]
-CODES['PICKUP_CANCEL_REASON_CD'] = [('CLAIM_WITHDRAWN', '고객 철회', 'Claim Withdrawn', '', 1), ('ADDRESS_CHANGED', '회수지 변경', 'Address Changed', '접수를 취소하고 새 주소로 다시 접수 (DC-257 A)', 2), ('SPLIT_TO_NEW_RETURN', '새 반품으로 분리', 'Split To New Return', '', 3), ('NOT_BOOKED_AT_COURIER', '택배사에 접수되지 않음', 'Not Booked At Courier', 'DC-258 A', 4)]
+CODES['PICKUP_CANCEL_REASON_CD'] = [('CLAIM_WITHDRAWN', '고객 철회', 'Claim Withdrawn', '', 1), ('ADDRESS_CHANGED', '회수지 변경', 'Address Changed', '접수를 취소하고 새 주소로 다시 접수 (DC-257 A)', 2), ('SPLIT_TO_NEW_RETURN', '새 반품으로 분리', 'Split To New Return', '', 3), ('NOT_BOOKED_AT_COURIER', '택배사에 접수되지 않음', 'Not Booked At Courier', 'DC-258 A', 4), ('CUSTOMER_SEND', '고객이 직접 보냄', 'Customer Send', '반품은 그대로 두고 택배 회수만 취소. 철회로 세지 않는다 (DC-273 B)', 5), ('OTHER', '기타', 'Other', '까닭을 글로 꼭 적는다. 글은 회수 상태 이력에 (DC-273 B, 앱 검사)', 6)]
 CODES['PICKUP_REQUEST_ITEM_STATUS_CD'] = [('WAITING', '접수 대기', 'Waiting', '', 1), ('IN_PROGRESS', '회수 중', 'In Progress', '첫 박스를 접수함', 2), ('EXCEPTION_CHECKING', '예외 확인 중', 'Exception Checking', '모든 박스를 세었으나 부족·초과·사고 처리가 남음 (DC-246 A)', 3), ('COMPLETED', '완료', 'Completed', '끝 상태', 4), ('CANCELED', '취소', 'Canceled', '끝 상태. 취소 수량 = 요청 수량', 5)]
 CODES['EXCESS_HANDLING_CD'] = [('RETURN_TO_CUSTOMER', '고객에게 반송', 'Return To Customer', '', 1), ('REGISTER_NEW_RETURN', '새 반품으로 접수', 'Register New Return', '', 2)]
 CODES['COUNT_METHOD_CD'] = [('BARCODE_SCAN', '바코드 스캔', 'Barcode Scan', '포장 확인 방식과 같은 값', 1), ('MANUAL_COUNT', '수기 확인', 'Manual Count', '포장 확인 방식과 같은 값', 2), ('BOX_LOST', '박스 분실', 'Box Lost', '박스가 오지 않아 0개로 확정', 3)]
@@ -450,6 +514,6 @@ _h = {v[0]: v for v in CODES['HISTORY_EVENT_TYPE_CD']}
 CODES_BY_TABLE = {
  ('DLV_PICKUP_STATUS_HIST', 'HISTORY_EVENT_TYPE_CD'): [_h['CREATED'], _h['STATUS_CHANGED'], _h['CORRECTION'], ('SENDER_ADDRESS_CHANGED', '회수지 변경', 'Sender Address Changed', '회수 요청 대상만 (DC-262 A)', 8), ('PICKUP_LINKED', '접수 연결', 'Pickup Linked', '회수 요청 대상만. 연결한 접수를 원인으로 가리킨다 (DC-260 A)', 9)],
  ('DLV_PICKUP_WAYBILL', 'FREIGHT_BEARER_CD'): CODES['FREIGHT_BEARER_CD'] + [('MIXED', '혼합', 'Mixed', '한 박스에 고객 부담과 회사 부담이 섞임. 회수 운송장만 (DC-259 A)', 3)],
- ('DLV_PICKUP_REQUEST_ITEM', 'LAST_CANCEL_REASON_CD'): [('CLAIM_WITHDRAWN', '고객 철회', 'Claim Withdrawn', '', 1), ('SPLIT_TO_NEW_RETURN', '새 반품으로 분리', 'Split To New Return', '', 2), ('ALREADY_ARRIVED', '원래 회수에서 이미 도착', 'Already Arrived', '', 3), ('OTHER', '기타', 'Other', '', 4)]}
+ ('DLV_PICKUP_REQUEST_ITEM', 'LAST_CANCEL_REASON_CD'): [('CLAIM_WITHDRAWN', '고객 철회', 'Claim Withdrawn', '', 1), ('SPLIT_TO_NEW_RETURN', '새 반품으로 분리', 'Split To New Return', '', 2), ('ALREADY_ARRIVED', '원래 회수에서 이미 도착', 'Already Arrived', '', 3), ('OTHER', '기타', 'Other', '', 4), ('CUSTOMER_SEND', '고객이 직접 보냄', 'Customer Send', '반품은 그대로 두고 택배 회수만 취소. 철회로 세지 않는다 (DC-273 B)', 5)]}
 GROUP_BY_TABLE = {('DLV_PICKUP_REQUEST_ITEM', 'LAST_CANCEL_REASON_CD'): ('PICKUP_REQUEST_ITEM_CANCEL_REASON', '회수 요청 상품 취소 사유', 'Pickup Request Item Cancel Reason')}
 for _x in T: _x.pop('cols0', None)

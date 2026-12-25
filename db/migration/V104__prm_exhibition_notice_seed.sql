@@ -1,0 +1,39 @@
+-- V104__prm_exhibition_notice_seed.sql: 전시 정책값 1개, 상태 이력 대상 2개, 메뉴 2개와 권한 6개, 배치 작업 3개
+-- tools/pdfgen/dsp/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: PM-406 A(조건부, 사용자 승인 2026-12-25 08:26), PM-59 A(이력), PM-86 A(보존), PM-91 A(작업), SY-57 A.
+-- 넣지 않은 것: 콘텐츠 사용 기간, 미리보기 링크, 신규 회원 일수, 편입 아웃박스 정책값. 그 기능을 여는 때 넣는다. 재사용 금지 유형 EXHIBITION_NO는 1차 시드에 이미 있다.
+
+SET NAMES utf8mb4;
+
+-- DISPLAY_POLICY 정책값. 삭제에 쓰는 보존 기간이라 화면에서 고칠 수 없다 (구현 IM-571 B). DB가 6개월보다 짧은 보존을 막는다
+INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, ATTR1_NM, ATTR1_TYPE_CD, ATTR2_NM, ATTR2_TYPE_CD, ATTR2_REF_GROUP_CD, ATTR3_NM, ATTR3_TYPE_CD, ATTR3_REF_GROUP_CD, ATTR4_NM, ATTR4_TYPE_CD, ATTR5_NM, ATTR5_TYPE_CD, CODE_GROUP_DESC, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(1715, 'DISPLAY_POLICY', '전시 정책 기준값', 'Display Policy Threshold', 'PRM', '정책값', 'TEXT', '단위', 'CODE', 'POLICY_UNIT', '값 형식', 'CODE', 'ATTR_VALUE_TYPE', '허용 최소', 'TEXT', '허용 최대', 'TEXT', '배치·애플리케이션 판단 기준값 (CM-15 A~CM-17 A)', 'SYSTEM', 'FLYWAY:V104');
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(103279, 1715, 'DISPLAY_POLICY', 'PUBLISH_RETENTION_PERIOD', '게시 버전 최소 보존 기간', 'Publish Version Retention Period', '게시 종료 + 이 기간. 전자상거래법 시행령 6조 1항 1호의 6개월보다 짧게 둘 수 없다(최소값 6) (PM-86 A).', 10, 'N', '6', 'MONTH', 'INTEGER', NULL, NULL, 'SYSTEM', 'FLYWAY:V104');
+
+-- STATUS_HIST_TARGET 상태 이력 대상
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(103646, 1581, 'STATUS_HIST_TARGET', 'PRM_EXHIBITION', '기획전', 'Exhibition', '전시 상태 DISPLAY_STATUS_CD (전시 PM-59 A). 긴급 숨김과 다시 공개도 여기에 남는다 (PM-406 A). 보관: 원래 행과 같이 지운다 (SY-57 A)', 140, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V104'),
+(103648, 1581, 'STATUS_HIST_TARGET', 'PRM_NOTICE', '공지', 'Notice', '전시 상태 DISPLAY_STATUS_CD (전시 PM-59 A). 긴급 숨김과 다시 공개도 여기에 남는다 (PM-406 A). 보관: 원래 행과 같이 지운다 (SY-57 A)', 150, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V104');
+
+-- 메뉴와 권한. 작성·검수 요청·철회·긴급 숨김 = WRITE, 승인·반려 = APPROVE. 역할은 최고 관리자만 준다. 다른 역할은 관리자 화면에서 준다
+INSERT INTO SYS_ADMIN_PERMISSION (ADMIN_PERMISSION_ID, MENU_CD, PERMISSION_ACTION_CD, MENU_NM, MENU_SORT_SN, USE_YN, INTERNET_ISOLATION_REQUIRED_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(119, 'PRM_EXHIBITION', 'READ', '기획전', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104'),
+(120, 'PRM_EXHIBITION', 'WRITE', '기획전', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104'),
+(121, 'PRM_EXHIBITION', 'APPROVE', '기획전', 310, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104'),
+(122, 'PRM_NOTICE', 'READ', '공지', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104'),
+(123, 'PRM_NOTICE', 'WRITE', '공지', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104'),
+(124, 'PRM_NOTICE', 'APPROVE', '공지', 320, 'Y', 'N', 'SYSTEM', 'FLYWAY:V104');
+INSERT INTO SYS_ADMIN_ROLE_PERMISSION (ADMIN_ROLE_ID, ADMIN_PERMISSION_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(1, 119, 'SYSTEM', 'FLYWAY:V104'),
+(1, 120, 'SYSTEM', 'FLYWAY:V104'),
+(1, 121, 'SYSTEM', 'FLYWAY:V104'),
+(1, 122, 'SYSTEM', 'FLYWAY:V104'),
+(1, 123, 'SYSTEM', 'FLYWAY:V104'),
+(1, 124, 'SYSTEM', 'FLYWAY:V104');
+
+-- 배치 작업
+INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT, SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(90, 'PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·공지)', '전시 기간 도래 공개·종료 (기획전·공지) (전시 PM-59 A, PM-91 A, PM-406 A, BT-46 A)', 'PRM', 'APPLICATION', 'Y', 5, 3, '1분마다', 1, 'N', 0, 'N', 'SYSTEM', 'FLYWAY:V104'),
+(91, 'PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제)', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제) (전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 04:50', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V104'),
+(92, 'PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침)', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침) (전시 PM-81 A, PM-85 A, PM-95 A, PM-406 A, BT-46 A)', 'PRM', 'APPLICATION', 'Y', 60, 10, '매일 06:20', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V104');

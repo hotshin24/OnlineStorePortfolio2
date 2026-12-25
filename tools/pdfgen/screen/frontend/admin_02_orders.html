@@ -64,6 +64,8 @@ ul.note { padding-left: 14px; margin: 2px 0; }
 │    · 상태 · 취소·반품 · 공급 기한(yyyy-MM-dd) · 출고·배송
 │    · [반품 확인] (DLV_SHIPMENT WRITE, 배송 완료·구매 확정, 남은 수량)
 ├─ ReturnRequestsSection  고객의 반품 신청과 상태 · [대리 신청]  (관리자 35, CL-114 A)
+│    · 도착 대기인 신청: button.toolSmall "오지 않은 반품 확인" (ORD_ORDER WRITE, STB-103)
+│    · 확인 기록이 있으면 h3 "오지 않은 반품 확인 기록" + table 확인 일시 | 신청 번호 | 까닭 | 확인한 근거 | 결과 | 확인한 사람
 ├─ div.grid
 │  ├─ section.card 주문자·배송지 (⑩⑪): 가린 값 / 가림 해제한 원문
 │  │    탈퇴 회원 주문: "분리 보관 중 (파기 예정 …)" · 가림 해제는 최고 관리자만 (IM-864 B)
@@ -83,7 +85,10 @@ ul.note { padding-left: 14px; margin: 2px 0; }
                  · 도로명·상세 · 배송 장소·공동현관 · 요청자·경로·본인 확인 → PUT delivery-address
   ReturnDialog.tsx (관리자 04와 같이 씀, IM-728 A)  반품 수량·정상 · 접수 경로(전화·이메일)·고객센터 접수 일시(비워 둠, 필수) · 창고 도착 일자
                                                           → POST order-items/{id}/withdrawal-returns
-  ProxyReturnDialog  [대리 신청] 고객 대신 반품을 신청 (고객 18, 관리자 35)
+  ProxyReturnDialog  [대리 신청] 고객 대신 반품을 신청 (고객 18, 관리자 35). 오지 않아 닫은 신청이 있으면 button "처음 신청 일시 넣기"
+  NotArrivedDialog   [오지 않은 반품 확인] SelectField 까닭 4 · MemoField 근거(10~300자) · 신청 행 버전
+                     고객이 보내지 않음 → [신청 닫기] (막혔으면 끈 단추와 서버가 준 까닭) / 나머지 → [확인 기록 남기기]
+                     → POST /api/admin/orders/{no}/return-requests/{claimNo}/not-arrived
   ResendDialog   → POST contract-document/resend (3번까지)
   저장 성공: 응답 상세로 캐시 교체 + 목록 무효 · 409 행 버전: 상세 다시 읽고 안내
 

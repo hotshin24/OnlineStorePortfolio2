@@ -388,3 +388,94 @@ test("로그인이 저절로 풀리면 탭에 남은 질문을 지워, 다음에
   await expect(page.getByText("앞 사람의 질문")).toHaveCount(0);
   expect(log.starts).toEqual([]);
 });
+
+test("저장 단추를 빠르게 두 번 눌러도 요청은 한 번만 나가고, 실패한 뒤에는 다시 보낼 수 있다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3 }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  let n = 0, fail = true;
+  await page.route("**/api/admin/styles/1/content", async (r) => {
+    n++;
+    await new Promise((x) => setTimeout(x, 300));
+    await (fail ? json(r, { code: "X", detail: "저장하지 못했습니다." }, 500) : json(r, { id: 1, rowVer: 4 }));
+  });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("region", { name: "상세 콘텐츠" }).getByRole("button", { name: "편집" }).click();
+  const d = page.getByRole("dialog", { name: "상세 콘텐츠" });
+  await d.getByRole("textbox", { name: "디자이너 노트", exact: true }).fill("노트");
+  const twice = () => d.getByRole("button", { name: "저장" }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await twice();
+  await expect(d.getByRole("alert")).toBeVisible();
+  expect(n).toBe(1);
+  fail = false;
+  await twice();
+  await expect(d).toBeHidden();
+  expect(n).toBe(2);
+});
+
+test("사진 올리기를 빠르게 두 번 눌러도 한 장만 올라간다", async ({ page }) => {
+  await adminSession(page, ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], []);
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
+  await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3 }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
+  let n = 0;
+  await page.route("**/api/admin/styles/1/media", async (r) => {
+    n++;
+    await new Promise((x) => setTimeout(x, 300));
+    await json(r, { styleMediaId: 9 }, 201);
+  });
+  await page.goto(`${ADMIN}/products/styles/1`);
+  await page.getByRole("button", { name: "올리기" }).first().click();
+  const d = page.getByRole("dialog", { name: "이미지·영상 올리기" });
+  await d.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await d.getByLabel("관리 제목 (필수)").fill("정면");
+  await d.getByRole("button", { name: "올리기", exact: true }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
+  await expect(d).toBeHidden();
+  expect(n).toBe(1);
+});
+
+// 처리 중에 다음 입력을 하면, 늦게 온 성공이 그 값을 지우고 바꾼 종류의 이름으로 알리던 것 (STB-31)
+test("세트 풀기: 처리 중에는 입력을 받지 않고, 끝나면 되묶기를 바로 할 수 있다. 요청이 몰리면 그 안내를 보인다", async ({ page }) => {
+  await adminSession(page, ["INV_STOCK:READ", "INV_STOCK:WRITE"], []);
+  const part = { STOCK_ID: 5, SKU_ID: 8, STYLE_NM: "니트", COLOR_DISPLAY_NM: "Black", SIZE_CD: "M", AVAILABLE_QTY: 10, COMPONENT_SKU_ID: 8, COMPONENT_QTY: 1, PIECE_SN: 1, SKU_NO: "S8" };
+  await page.route("**/api/admin/stocks/set-skus", (r) => json(r, [{ ...part, SKU_ID: 7, STYLE_NM: "세트", READY_YN: "Y" }]));
+  await page.route("**/api/admin/stocks/set-skus/7?*", (r) => json(r, { set: { ...part, SKU_ID: 7, STYLE_NM: "세트" }, components: [part], maxBreakdownQty: 5, maxAssemblyQty: 5, problem: null }));
+  await page.route("**/api/admin/stocks/set-conversions?*", (r) => json(r, { page: 1, size: 50, totalCnt: 0, items: [] }));
+  let free!: () => void, busy = false;
+  const wait = new Promise<void>((x) => (free = x));
+  await page.route("**/api/admin/stocks/set-breakdowns", async (r) => (await wait, json(r, {}, 201)));
+  await page.route("**/api/admin/stocks/set-assemblies", (r) => (busy ? json(r, {}, 201) : ((busy = true), json(r, { code: "LOCK_CONFLICT_RETRY", detail: "요청이 몰려 처리하지 못했습니다. 잠시 후 다시 시도하세요." }, 409))));
+  await page.goto(`${ADMIN}/set-conversions`);
+  await page.getByRole("combobox", { name: "세트 SKU" }).click();
+  await page.getByRole("option", { name: /세트/ }).click();
+  const qty = page.getByRole("textbox", { name: "세트 수량" }), back = page.getByRole("radio", { name: "되묶기" });
+  await qty.fill("1");
+  await page.getByRole("button", { name: "풀기 실행" }).click();
+  await expect(page.getByRole("button", { name: "처리 중…" })).toBeDisabled();
+  await expect(qty).toBeDisabled();
+  await expect(back).toBeDisabled();
+  free();
+  await expect(page.getByRole("status").filter({ hasText: "1세트 풀기를 반영했습니다." })).toBeVisible();
+  await back.check();
+  await qty.fill("2");
+  await page.getByRole("button", { name: "되묶기 실행" }).click();
+  await expect(page.getByRole("alert")).toContainText("요청이 몰려 처리하지 못했습니다");
+  await expect(qty).toHaveValue("2");
+  await page.getByRole("button", { name: "되묶기 실행" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2세트 되묶기를 반영했습니다." })).toBeVisible();
+});
+
+test("로고 주소: 우리 것이 아니면 그리지 않는다 (대기-51 A, 5번이 찾음)", async ({ page }) => {
+  await adminSession(page, ["PRD_MASTER:READ"], []);
+  const out: string[] = [];
+  page.on("request", (r) => new URL(r.url()).hostname !== "127.0.0.1" && r.url().startsWith("http") && out.push(r.url()));
+  await page.route("**/api/admin/product-masters/options", (r) => json(r, { codes: {}, columns: {}, admins: [], brandScope: { all: true, brandIds: [] } }));
+  const b = { brandId: 1, brandCd: "MW", brandNm: "MONOWAVE", useYn: "Y", brandLogoUrl: "https://outside.example/logo.png", brandDarkBackgroundLogoUrl: "//outside.example/dark.png", brandSquareLogoUrl: "/media/brands/sq.png" };
+  await page.route("**/api/admin/product-masters/brands", (r) => json(r, [b]));
+  await page.route("**/api/admin/product-masters/brands/1", (r) => json(r, b));
+  await page.goto(`${ADMIN}/products/masters/brands?id=1`);
+  await expect(page.getByText("https://outside.example/logo.png")).toBeVisible();
+  await expect(page.locator('main img[alt="MONOWAVE 로고"]')).toHaveCount(1);
+  expect(out).toEqual([]);
+});

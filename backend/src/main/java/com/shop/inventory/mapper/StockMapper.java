@@ -104,6 +104,9 @@ public interface StockMapper {
     /** 사용 중인 출고 센터의 그 SKU 현재고 행 ID (잠그지 않음, 없으면 NULL) */
     Long findFulfillmentStockId(@Param("skuId") long skuId);
 
+    /** 출고 센터에서 재발송으로 바로 잡을 수 있는 수량. 행이 없으면 null */
+    Integer findDirectlyAllocatableQty(@Param("skuId") long skuId);
+
     /** 할당을 n 늘린다. 조건 판매 가능(정상 − 예약 − 할당) ≥ n (5-1 B, 안전 재고까지 씀). 0행이면 실물 부족 */
     int allocateDirect(StockChange change);
 
@@ -122,4 +125,6 @@ public interface StockMapper {
     List<java.util.Map<String, Object>> findNormalQty(@Param("stockIds") Collection<Long> stockIds);
 
     List<java.util.Map<String, Object>> findSetLedgers(@Param("requestKey") String requestKey);
+
+    java.util.List<com.shop.inventory.service.StockQueryService.Increase> findNormalIncreases(@Param("skuId") long skuId, @Param("after") java.time.LocalDateTime after);
 }

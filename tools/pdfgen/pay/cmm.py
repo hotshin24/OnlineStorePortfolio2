@@ -38,7 +38,7 @@ DLV_ONLY = {('API_CALL_RESULT', 'IN_PROGRESS')}  # 배송 연동 로그만 쓰�
 DLV_ADD = {('SIGNATURE_VERIFICATION_RESULT', 'PENDING')}  # 배송 그룹에 결제가 더하는 공통 값 (결제 블록에서 번호)
 PAY_SAME = {c: g + '_CD' for c, g in REUSE.items() if c not in MBR_REUSE}  # 결제 안 재사용 (다른 이름 컬럼이 같은 값 목록)
 GROUP_NAME = {'PAYMENT_AUTHENTICATION_METHOD_CD': 'PAYMENT_AUTHENTICATION_METHOD'}  # 답 2 A: 회원 본인인증 수단 그룹과 뜻이 다름
-GROUP_NAME.update({'MANUAL_CHECK_REASON_CD': 'PAYMENT_MANUAL_CHECK_REASON', 'ROUTING_SCOPE_CD': 'PG_ROUTING_SCOPE', 'SETTLEMENT_METHOD_CD': 'PG_SETTLEMENT_METHOD', 'LAST_FAILURE_STAGE_CD': 'WEBHOOK_FAILURE_STAGE'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
+GROUP_NAME.update({'MANUAL_CHECK_REASON_CD': 'PAYMENT_MANUAL_CHECK_REASON', 'ROUTING_SCOPE_CD': 'PG_ROUTING_SCOPE', 'SETTLEMENT_METHOD_CD': 'PG_SETTLEMENT_METHOD', 'LAST_FAILURE_STAGE_CD': 'WEBHOOK_FAILURE_STAGE', 'RESPONSE_DECISION_CD': 'CHARGEBACK_RESPONSE_DECISION'})  # 공통 명명 정책 (2026-12-21 승인 목록 NS-96~NS-109): 컬럼 이름은 그대로, 그룹 코드만
 for c, g in MBR_REUSE.items(): assert list(MBR[g]['codes']) == [v[0] for v in CODES[c]], (c, g)
 for c, g in DLV_REUSE.items():
     assert [v for v in CODES[c] if (g, v[0]) not in DLV_ADD] and [v[0] for v in CODES[c] if (g, v[0]) not in DLV_ADD] == [v for v in DLV[g]['codes'] if (g, v) not in DLV_ONLY], (c, g)
@@ -83,11 +83,16 @@ PAY_RETIRED_AFTER = {('POINT_ACCRUAL_REASON', 'PURCHASE'): 'REVIEW', ('MISMATCH_
 PAY_LATE_NEW = ['WITHDRAWAL_MANUAL_CHECK_REASON']
 # 2026-12-13 PYC-216 A: 결제 수단 목록을 따라 쓰는 수단 범위 그룹에 생긴 외부 상품권 값은 새 그룹 값 뒤(101996)에서 받는다 (결제 수단 값 자체는 회원 그룹 1164)
 PAY_LATE_VALS2 = [('PAYMENT_METHOD_SCOPE', 'GIFT_CERTIFICATE'), ('PAYMENT_REFUND_REASON', 'CUSTOMER_WITHDRAWAL_REFUND'), ('REFUND_EXECUTION_REASON', 'CUSTOMER_WITHDRAWAL_REFUND')]  # PYC-218 A 101997·101998
+# 2026-12-25 결제 2차 확정 (PYC-232 A~PYC-234 A): 새 그룹과 값은 결제 2차 블록 그룹 2051~2060, 값 105241~105260에서 받는다. 더할 때는 끝에 더한다
+PAY_P2_G, PAY_P2_C, PAY_P2_LAST_G, PAY_P2_LAST_C = 2051, 105241, 2060, 105260
+PAY_P2_NEW = ['CHARGEBACK_RESPONSE_DECISION']
+PAY_P2_VALS = [('TAX_INVOICE_STATUS', 'UNKNOWN'), ('MISMATCH_RESOLUTION_METHOD', 'DIFFERENCE_ACCEPTED'), ('MISMATCH_RESOLUTION_STATUS', 'IN_PROGRESS'), ('CASH_RECEIPT_PROCESS_STATUS', 'UNKNOWN'), ('POINT_ACCRUAL_REASON', 'ERROR_CORRECTION'), ('DEPOSIT_CREDIT_REASON', 'ERROR_CORRECTION')]
+if 'PAYOUT_STATUS_CD' in CODES: PAY_LATE_NEW = ['PAYOUT_MANUAL_CHECK_REASON']   # NS-119 B
 for x in G:
-    if x[0] in PAY_LATE_NEW: continue
+    if x[0] in PAY_LATE_NEW or x[0] in PAY_P2_NEW: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) in PAY_LATE_VALS or (x[0], v[0]) in PAY_LATE_VALS2: continue
+        if (x[0], v[0]) in PAY_LATE_VALS or (x[0], v[0]) in PAY_LATE_VALS2 or (x[0], v[0]) in PAY_P2_VALS: continue
         CODEID[(x[0], v[0])] = c; c += 1
         if (x[0], v[0]) in PAY_RETIRED_AFTER: c += 1
 for k in sorted(DLV_ADD): CODEID[k] = c; c += 1
@@ -106,6 +111,13 @@ for x in PAY_LATE_GROUPS: GID[x[0]] = g; g += 1
 for gn in PAY_LATE_NEW: GID[gn] = g; g += 1
 assert g - 1 <= 1440, '결제 그룹이 상품 PRD_LATE6 그룹(1441~)과 겹침'
 LG, LC = g - 1, c - 1
+g, c = PAY_P2_G, PAY_P2_C
+for gn in PAY_P2_NEW:
+    GID[gn] = g; g += 1
+    for v in next(x for x in G if x[0] == gn)[7]: CODEID[(gn, v[0])] = c; c += 1
+for k in PAY_P2_VALS: assert any(x[0] == k[0] and any(v[0] == k[1] for v in x[7]) for x in G), k; CODEID[k] = c; c += 1
+assert g - 1 <= PAY_P2_LAST_G and c - 1 <= PAY_P2_LAST_C, '결제 2차 블록을 넘음'
+assert not [v for v in ALL if PAY_P2_G <= v['gid'] <= PAY_P2_LAST_G] and not [x for v in ALL for x in v['codes'].values() if PAY_P2_C <= x <= PAY_P2_LAST_C], '다른 도메인 번호가 결제 2차 블록과 겹침'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= LC)
 assert not _og and not _oc, f'다른 도메인 번호가 결제 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 결제 블록 뒤 번호를 받게 고친다'

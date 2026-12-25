@@ -113,6 +113,11 @@ shop:
       "1": ${SHOP_CRYPTO_HMAC_KEY_1}
     hmac-version: "1"
     ci-hmac-key: ${SHOP_CRYPTO_CI_HMAC_KEY}
+  # 승인한 협력사 계좌와 지급이 뒤에 바뀌지 않았는지 확인하는 키 (4차, WC-457 A). 비면 서버는 뜨지만 계좌 승인과 지급 요청, 승인, 송금 시작은 503
+  proof:
+    keys:
+      "1": ${SHOP_CRYPTO_PROOF_KEY_1:}
+    version: "1"
   # 회원 액세스 토큰 (IM-7 A 짧은 JWT, IM-21 A HS256). 관리자는 JWT 대신 DB 세션이라 관리자 키 없음 (IM-115 A)
   jwt:
     issuer: shop
@@ -147,6 +152,8 @@ shop:
       max-days: 92
       max-page-size: 100
   order:
+    point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
+    point-earn-enabled: ${SHOP_POINT_EARN_ENABLED:false} # 구매 적립. 화면과 검증이 갖춰질 때까지 끈다 (2차)
     contract-resend-intervals: 1h,6h,24h   # 계약 서면 자동 재발송 간격: 마지막 실패 뒤 차수별 (구현 IM-600 A). 횟수는 ORDER_POLICY CONTRACT_DOC_RESEND_MAX
     list-max-start-years: 5           # 같은 정책값의 시작일은 최근 5년 안 (CM-45 A)
   payment:
@@ -195,8 +202,13 @@ shop:
       batch-monitor: PT5M                     # 배치 감시 (작업 목록 5분마다, BT-16 A, 구현 IM-248 A)
       inv-recon: "0 0 1 * * *"                # 재고 대사: 1차는 매일 검증 규칙만 (작업 목록 매일 01:00, 구현 IM-249 A)
       mbr-manual-grade-expiry: "0 10 0 * * *"  # 회원 수동 등급 만료 (작업 목록 매일 00:10, BT-75 A, 구현 IM-672 A)
+      mbr-product-notification-send: PT5M      # 재입고·발매 알림 (3차, 구현 IM-1505). 보내기는 shop.member.product-alert.send-enabled를 켜야 나간다
+      mbr-product-notification-purge: "0 15 4 * * *"  # 상품 알림 신청 정리 (매일 04:15)
       mbr-social-token-revoke: "0 0 * * * *"  # 소셜 연결 폐기 재시도 (1시간마다, 구현 IM-929 A)
       inv-grade-standard-apply: "0 5 0 * * *" # 재고 등급 기준의 새 기본값 적용 (작업 목록 매일 00:05, BT-71 A, 구현 IM-634 A)
+      dlv-accident-deadline-monitor: "0 0 9 * * *"   # 배송 사고 기한 감시 (작업 목록 매일 09:00, DC-221 A, BT-51 A)
+      dlv-tracking-poll: "0 */10 * * * *"   # 배송·회수 추적 다시 묻기 (박스마다 묻는 간격은 정책값, DC-274 B)
+      dlv-stall-monitor: "0 0 9 * * *"   # 추적 멈춤과 회수 접수 목표 초과 표시 (DC-275 B, DC-276 A)
       ord-supply-deadline-monitor: "0 0 9 * * *"   # 공급 기한 감시 (작업 목록 매일 09:00, OC-247 A, 구현 IM-603 A)
       ord-written-notice-resend: PT30M        # 서면 미교부 주문 다시 보내기 (작업 목록 30분마다, OC-118 A, 구현 IM-600 A)
       ord-daily-check: "0 20 5 * * *"         # 주문 매일 검증 (작업 목록 매일 05:20)
@@ -204,6 +216,7 @@ shop:
       pay-monitor: PT5M                       # 결제 감시 (작업 목록 5분마다, PYC-217 A, BT-55 A, 구현 IM-330 A)
       sys-code-daily-check: "0 0 5 * * *"     # 공통코드 매일 검증 (작업 목록 매일 05:00, CM-12 A·CM-14 A, 구현 IM-566 A)
       sys-notification-deadline-monitor: "0 10 9 * * *"   # 알림 법정 기한 감시: 광고 수신 처리 결과 통지 (작업 목록 매일 09:10, NT-36 A, BT-69 A, 구현 IM-534 A)
+      sys-storage-daily-record: "0 40 6 * * *"  # 저장 용량 하루 기록 (파기와 매일 검증이 끝난 뒤, 매일 06:40, BT-81, 구현 IM-1056)
       dlv-daily-check: "0 40 5 * * *"         # 배송 매일 검증 (작업 목록 매일 05:40)
       prm-coupon-expire: "0 10 0 * * *"       # 회원 쿠폰 만료 (작업 목록 매일 00:10, BT-42 A)
       prm-coupon-pack-issue: "0 30 0 * * *"   # 쿠폰팩 발급 (작업 목록 매일 00:30, 확정 설계 13-2)
@@ -230,8 +243,8 @@ shop:
       resend-interval: 60s
     # 동의 행 문서 버전 (C-299 A, 구현 IM-378 A). 가입 트랜잭션이 복사하고 요청 본문 값은 쓰지 않는다. 문서를 바꾸면 이 값을 고친다
     terms-versions:
-      TERMS_OF_SERVICE: "2026-12-01"
-      PRIVACY_NOTICE: "2026-12-01"
+      TERMS_OF_SERVICE: "2026-12-25"
+      PRIVACY_NOTICE: "2026-12-25"
       MARKETING_PRIVACY_COLLECTION: "2026-12-01"
       BODY_INFORMATION: "2026-12-01"
       ADVERTISING_PLATFORM_SHARE: "2026-12-01"

@@ -5,12 +5,13 @@
 # 회원 보유 사유 그룹 PII_RETENTION_REASON에 더하는 값 2개(WC-56 A, 운영 기반·회원 넘김)와 컬럼 CHECK 없는 그룹 2개, 정책 그룹 SETTLEMENT_POLICY도 같은 블록.
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS
+from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, P4_LATE_GROUPS, P4_LATE_VALS, P4_LATE_VALS2
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 _J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[3:20]]
 assert len(_J) == 17, '다른 도메인 code_ids 17개(prd~stat)가 모두 있어야 한다'
-PRD = _J[0]['groups']
+PRD = _J[0]['groups']; PAY = _J[3]['groups']
+_src = lambda d: {'MBR': MBR, 'PRD': PRD, 'PAY': PAY}[d]
 
 _by = {t['t']: t for t in T}
 ORDER = [_by[n] for g, ns in TABLE_GROUPS for n in ns]
@@ -21,7 +22,7 @@ for t in ORDER:
             if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 for c, (d, g) in REUSE.items():  # 값 목록이 원래 그룹과 같은지
-    src = (MBR if d == 'MBR' else PRD)[g]['codes']
+    src = _src(d)[g]['codes']
     assert list(src) == [v[0] for v in CODES[c]], (c, g, list(src), [v[0] for v in CODES[c]])
 GROUP_NAME = {}  # 그룹 이름은 컬럼 이름에서 _CD를 뺀 것. 다른 도메인과 겹치면 여기에 다른 이름을 준다
 for c in CODES:
@@ -53,19 +54,25 @@ MG = max(x for x in _ALLG if x < FIRST_G); MC = max(x for x in _ALLC if x < FIRS
 g, c = FIRST_G, FIRST_C
 GID, CODEID = {}, {}
 for x in G:
+    if x[1] in P4_LATE_GROUPS: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[0], v[0]) not in LATE_VALS: CODEID[(x[0], v[0])] = c; c += 1
+        if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS + P4_LATE_VALS2: CODEID[(x[0], v[0])] = c; c += 1
 PGID = g; g += 1
 for r in POLICY:
     if ('SETTLEMENT_POLICY', r[0]) not in LATE_VALS: CODEID[('SETTLEMENT_POLICY', r[0])] = c; c += 1
 ADDID = {}
 for v in PII_NEW: ADDID[v[0]] = c; c += 1
 for k in LATE_VALS: CODEID[k] = c; c += 1  # WC-59~WC-66으로 나중에 더한 값 (기존 번호 그대로)
+for k in P4_LATE_VALS: CODEID[k] = c; c += 1  # 2026-12-25 4차 확정
+for n in P4_LATE_GROUPS:
+    x = next(y for y in G if y[1] == n); GID[x[0]] = g; g += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
+for k in P4_LATE_VALS2: CODEID[k] = c; c += 1  # WC-445 조건부 A
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '정산 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}
-for col, (d, gr) in REUSE.items(): COLMAP[col] = dict((MBR if d == 'MBR' else PRD)[gr]['codes'])
+for col, (d, gr) in REUSE.items(): COLMAP[col] = dict(_src(d)[gr]['codes'])
 COLMAP['PII_RETENTION_REASON_CD'] = dict(ADDID)
 
 def il(s):

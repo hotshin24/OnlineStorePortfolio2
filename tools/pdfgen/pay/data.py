@@ -570,7 +570,7 @@ table(t='PAY_DEPOSIT_WITHDRAWAL_REQUEST', ko='예치금 출금 요청', en='Depo
   ('COMPLETED_AT','출금 완료 일시','Withdrawal Completed At',TS,'Y','','',''),
   ('FAILED_AT','출금 최종 실패 일시','Withdrawal Final Failure At',TS,'Y','','','최종 실패로 끝날 때만 (PYC-95 A).'),
   ('FAILURE_REASON_CN','출금 실패 사유','Withdrawal Failure Reason','VARCHAR(167)','Y','','','마지막 실패 사유. 일시 오류로 재시도할 때도 덮어쓴다 [제안].'),
-  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.WITHDRAWAL_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
+  ('RETRY_CNT','이체 재시도 횟수','Transfer Retry Count','INT','N','0','CK (>= 0)','일시 오류로 다시 보낸 횟수. 차감을 유지한 채 센다. 정책값 `PAYMENT_POLICY.PAYOUT_TRANSFER_RETRY_MAX` 횟수를 넘거나 계좌 오류처럼 다시 해도 안 되는 실패면 최종 실패 (PYC-95 A).'),
   ('TRANSFER_REFERENCE_NO','이체 참조 번호','Transfer Reference Number','VARCHAR(50)','Y','','UK','은행을 부르기 전에 우리가 매겨 이체 중 상태와 함께 저장하고 커밋한다. 결과를 모르면 이 번호로 조회하고, 은행에 없을 때만 같은 번호로 다시 보낸다 (PYC-213 A). 정산이 이 번호로 회사 계좌 거래와 맞춘다 (정산 WC-37 B). 계좌 송금 환불 번호와 겹치지 않게 앞 글자로 나눈다 [제안].'),
   ('NEXT_INQUIRY_AT','다음 이체 결과 조회 예정 일시','Next Transfer Inquiry Scheduled At',TS,'Y','','','은행을 부르기 전 커밋하는 트랜잭션에서 채우고, 결과를 반영하거나 예외 수동 처리로 넘기면 비운다 (PYC-215 A, 결제 취소 PYC-172 A와 같은 방식).'),
   ('INQUIRY_CNT','이체 결과 조회 횟수','Transfer Inquiry Count','INT','N','0','CK (>= 0)','이체 결과를 몰라 같은 번호로 은행에 조회한 횟수. 정책값 `PAYMENT_POLICY.INQUIRY_MAX`(PG 조회와 같이 씀)를 넘으면 예외 수동 처리로 넘긴다 (PYC-215 A).'),
@@ -1531,3 +1531,7 @@ UNCONFIRMED_VALS = {('PAY_REFUND_REQUEST', 'PAYMENT_REFUND_REASON_CD', 'CUSTOMER
 UNCONFIRMED_X = {'PYC-212 A'}  # 1차 확정 뒤 더한 UK·CHECK (2026-12-12). 2026-12-05 PYC-194 A로 PYC-182 A·PYC-183 A CHECK 행 확정 (전 값은 git 이력)
 REUSE_NO_ROWS = {}
 SAME_NAME_FOLD = False
+
+# 2차 확정 12개 (PYC-229~PYC-235)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+import os
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

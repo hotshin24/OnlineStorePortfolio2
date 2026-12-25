@@ -88,6 +88,7 @@ class StockTransferTest {
     @Autowired AdminStockMoveQueryService queries;
     @Autowired AdminStockQueryService stockQueries;
     @Autowired OrderCreateService orders;
+    @Autowired com.shop.order.service.OrderCancelService cancels;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
     @Autowired NotificationSender ntfSender;
@@ -181,6 +182,7 @@ class StockTransferTest {
         assertThat(t.statusCd()).isEqualTo("PLANNED");
         assertThat(t.roundNo()).isGreaterThanOrEqualTo(1);
         int bsnNormal = normal(BSN_STOCK), bsnAlloc = allocated(BSN_STOCK);
+        jdbc.update("UPDATE INV_STOCK SET LAST_OUTBOUND_AT = '2026-10-01 10:00:00', LAST_PRODUCTION_INBOUND_AT = '2026-09-01 10:00:00' WHERE STOCK_ID IN (?, ?)", BSN_STOCK, ICH_STOCK);
 
         DispatchResult d = as(() -> transfers.dispatch(t.inboundPlanId(), 4));
         assertThat(d.moved()).hasSize(1).first().satisfies(m -> assertThat(m.qty()).isEqualTo(2));
@@ -228,6 +230,10 @@ class StockTransferTest {
                 loss.stockExceptionId())).isEqualTo("ADJUSTED");
         assertError(() -> as(() -> transfers.settleLoss(t.inboundPlanId(), "다시")), ErrorCode.TRANSFER_STATE_CONFLICT);
 
+        // 이동의 출발·도착·분실 정리는 팔린 날과 생산 입고일이 아니다 (IC-1 A, STB-72). 두 창고 모두 처음 값 그대로
+        assertThat(jdbc.queryForList("SELECT CONCAT(DATE(LAST_OUTBOUND_AT), ' ', DATE(LAST_PRODUCTION_INBOUND_AT)) FROM INV_STOCK WHERE STOCK_ID IN (?, ?)", String.class, BSN_STOCK, ICH_STOCK))
+                .containsExactly("2026-10-01 2026-09-01", "2026-10-01 2026-09-01");
+
         // 출고 대기가 된 요청은 기존 흐름으로 출발 확정
         assertThat(as(() -> work.release(a.requestId())).done()).isTrue();
         ShipmentRow s = as(() -> work.createShipment(List.of(a.requestId())));
@@ -235,6 +241,7 @@ class StockTransferTest {
         as(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
         assertThat(as(() -> work.dispatch(s.shipmentId)).done()).isTrue();
         assertThat(allocated(ICH_STOCK)).isEqualTo(ichAlloc);
+        assertThat(jdbc.queryForObject("SELECT LAST_OUTBOUND_AT FROM INV_STOCK WHERE STOCK_ID = ?", LocalDateTime.class, ICH_STOCK)).as("판매 출고는 바꾼다").isAfter(LocalDateTime.of(2026, 12, 1, 0, 0));
     }
 
     @Test
@@ -302,6 +309,55 @@ class StockTransferTest {
         assertThat(c.transfer().closeReasonCd()).isEqualTo("TRANSFER_SHORTAGE");
         assertThat(c.shortages()).isEmpty();
         assertThat(c.converted()).isEmpty();
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("취소가 생기지 않는 차례 (대기-31 B, STB-104): 앞 1장·뒤 2장에 3장 출발, 2장 먼저 도착 → 뒤 주문 2장, 앞 주문은 기다림, 취소 0 → 1장이 마저 오면 앞 주문")
+    void noCancelOrder() {
+        Paid a = paid(1), b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 3));
+        String k = UUID.randomUUID().toString();
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, k));
+        assertThat(r.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":2");
+        assertThat(r.shortages()).isEmpty();
+        assertThat(requestStatus(a.requestId())).isEqualTo("WAITING_STOCK");
+        assertThat(requestStatus(b.requestId())).isEqualTo("READY");
+        assertThat(as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, k)).replayed()).isTrue();
+        ArrivalResult r2 = as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, UUID.randomUUID().toString()));
+        assertThat(r2.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(a.orderItemId() + ":1");
+        assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID IN (?, ?)", Integer.class, a.orderId(), b.orderId())).isZero();
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("나머지가 끝내 오지 않음 (STB-104): 뒤 주문 2장을 먼저 보낸 뒤 접수를 닫으면 앞 주문 1장만 결품·환불, 분실 1장을 정리해도 뒤 주문은 그대로")
+    void restNeverArrives() {
+        Paid a = paid(1), b = paid(2);
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 3));
+        as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, UUID.randomUUID().toString()));
+        var c = as(() -> transfers.close(t.inboundPlanId()));
+        assertThat(c.shortages()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(a.orderItemId() + ":1");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, a.orderId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, b.orderId())).isZero();
+        as(() -> transfers.settleLoss(t.inboundPlanId(), "운송 중 1장이 사라짐"));
+        assertThat(requestStatus(b.requestId())).isEqualTo("READY");
+        assertSku1StockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("앞 주문이 기한을 넘기게 되면 미루지 않는다 (대기-31 B 단서): 기한이 도착 확인 기한보다 이른 앞 주문 1장을 먼저 보내고 뒤 주문은 1장만 결품")
+    void urgentOrderIsNotDelayed() {
+        Paid a = paid(1), b = paid(2);
+        jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET LEGAL_SHIP_DUE_DT = '2026-12-07' WHERE SHIPMENT_REQUEST_ID = ?", a.requestId());
+        TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
+        as(() -> transfers.dispatch(t.inboundPlanId(), 3));
+        ArrivalResult r = as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, UUID.randomUUID().toString()));
+        assertThat(r.converted()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(a.orderItemId() + ":1", b.orderItemId() + ":1");
+        assertThat(r.shortages()).extracting(x -> x.orderItemId() + ":" + x.qty()).containsExactly(b.orderItemId() + ":1");
         assertSku1StockMatchesCommitments();
     }
 
@@ -529,6 +585,29 @@ class StockTransferTest {
         assertThat(out).containsExactlyInAnyOrder("OK", "TRANSFER_QTY_EXCEEDED");
         assertThat(transfers.detail(t.inboundPlanId()).transfer().receivedQty()).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ?", Integer.class, t.inboundPlanId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("동시성 (STB-104): 나눠 도착한 2장을 나누는 동안 뒤 주문이 취소되거나 다른 고객이 같은 상품을 사도, 교착 없이 끝나고 확보 합계가 재고·입고 예정과 맞고 환불은 한 번")
+    void partialArrivalVersusCancelAndNewOrder() throws Exception {
+        for (int turn = 0; turn < 3; turn++) {
+            Paid a = paid(1), b = paid(2);
+            String bNo = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, b.orderId());
+            TransferView t = as(() -> transfers.register(SKU, BSN, ICH, 3, LocalDate.of(2026, 12, 8)));
+            as(() -> transfers.dispatch(t.inboundPlanId(), 3));
+            Runnable arrive = () -> as(() -> transfers.arrive(t.inboundPlanId(), 2, 0, UUID.randomUUID().toString()));
+            Runnable other = turn < 2 ? () -> cancels.cancelByCustomer(MEMBER, bNo) : this::intruderOrder;
+            assertThat(run2(() -> outcome(arrive), () -> outcome(other))).startsWith("OK").allMatch(r -> r.equals("OK") || r.equals("OUT_OF_STOCK"));
+            assertSku1StockMatchesCommitments();
+            assertThat(jdbc.queryForObject("SELECT p.COMMITTED_QTY - (SELECT COALESCE(SUM(c.REMAINING_COMMITTED_QTY), 0) FROM INV_STOCK_COMMITMENT c WHERE c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID"
+                    + " AND c.STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND') FROM INV_INBOUND_PLAN p WHERE p.INBOUND_PLAN_ID = ?", Integer.class, t.inboundPlanId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, a.orderId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, b.orderId())).isEqualTo(turn < 2 ? 1 : 0);
+            as(() -> transfers.arrive(t.inboundPlanId(), 1, 0, UUID.randomUUID().toString()));
+            as(() -> transfers.close(t.inboundPlanId()));
+            assertThat(requestStatus(a.requestId())).isEqualTo("READY");
+            assertSku1StockMatchesCommitments();
+        }
     }
 
     @Test

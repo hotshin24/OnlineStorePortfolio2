@@ -48,7 +48,7 @@ app/privacy/page.tsx             /privacy
       │          지금 쪽: li.active + aria-current="page"
       └─ article.content
          ├─ h1.title {쪽 제목}
-         ├─ p.effective "Effective date: 2026-12-01"  (terms·privacy, IM-533 A)
+         ├─ p.effective "Effective date: {시행일}"  terms 2026-12-01 · privacy 2026-12-25  (IM-533 A)
          └─ InfoSections (components/info/InfoSections.tsx)
             section.section × n
             ├─ h2 절 제목
@@ -64,7 +64,9 @@ app/privacy/page.tsx             /privacy
    Cancel before dispatch: My Account &gt; Cancel Order (OC-370, OC-375)
    Returns (within {철회 일수} days of delivery): ul 3단계 ·
      Order and Returns에서 "Request a return"을 누르거나 고객센터로 (고객 18) ·
-     b Delivery fees (OC-373 B) · b Faulty or wrong items
+     b Delivery fees  단순 변심이면 낸 배송비는 돌려주지 않고, 무료 기준 아래로 내려가면 뺌 (OC-373 B) ·
+     b Faulty or wrong items  착불로 보냄, 배송비를 빼지 않음, 전부 반품이면 낸 배송비도 돌려줌,
+       철회 기간 뒤에도 배송 뒤 3개월 안이면 고객센터로
    Items that cannot be returned (상품 33 B) · Need help?
    금액: getDeliveryPolicy() 없으면 금액 없는 문장     (IM-532 A)
 ② /customer-service  (CL-103)
@@ -87,8 +89,10 @@ app/privacy/page.tsx             /privacy
    19 How to withdraw your consent to processing ·
    20 How to exercise your right of access to your personal data ·
    21 Contacting us
-   대조표 11항목이 있는 곳: 목적 4·6 · 항목 3 · 보유 기간 표 12 · 제3자 제공과 위탁 표(데모 7곳) 7 ·
-   파기 13 · 국외 이전 14 · 권리 15·19·20 · 쿠키와 브라우저 저장소 16~18 · 안전성 11 · 보호책임자 21
+   대조표 11항목이 있는 곳: 목적 4·6 · 항목 3 · 보유 기간 표 12 ·
+   제3자 제공과 위탁 표(데모 5곳: 결제, 간편결제, 본인인증, 택배, 메시지) 7 ·
+   카카오 우편번호 창 7 ·
+   파기 13 · 국외 이전 14(지금 보내는 것이 없음) · 권리 15·19·20 · 쿠키와 브라우저 저장소 16~18 · 안전성 11 · 보호책임자 21
 ④ /terms  "Terms &amp; Conditions"  (C-300: 1차 8항목, 직권 해지 2차는 뺌)
    같은 방식으로 24절
    1 Introduction · 2 Who we are ·
@@ -110,7 +114,7 @@ app/privacy/page.tsx             /privacy
 <table><colgroup><col style="width:30%"><col style="width:70%"></colgroup>
 <tr><th>값</th><th>출처</th></tr>
 <tr><td>배송비·무료 기준·반품 참고 배송비·철회 일수</td><td><code>GET /api/products/delivery-policy</code>(IM-451 A)를 서버가 읽음, <code>lib/catalog.ts</code> <code>getDeliveryPolicy()</code>, <code>"use cache"</code> 분 단위, 머리글 <code>X-Sales-Channel: PC</code>, 실패면 null (IM-532 A). 지금 값 3,000 · 50,000 · 3,000 · 7</td></tr>
-<tr><td>시행일</td><td><code>config/legal.ts</code> <code>effectiveDates</code> = 백엔드 <code>shop.member.terms-versions</code>의 <code>TERMS_OF_SERVICE</code>·<code>PRIVACY_NOTICE</code>와 같은 값 2026-12-01. 옛 버전 목록은 2차 법정 문서 행 (IM-533 A)</td></tr>
+<tr><td>시행일</td><td><code>config/legal.ts</code> <code>effectiveDates</code> = 백엔드 <code>shop.member.terms-versions</code>의 <code>TERMS_OF_SERVICE</code>(2026-12-01)·<code>PRIVACY_NOTICE</code>(2026-12-25)와 같은 값. 옛 버전 목록은 2차 법정 문서 행 (IM-533 A)</td></tr>
 <tr><td>연락처·사업자 정보</td><td><code>config/legal.ts</code> <code>contact</code>(1588-0000, 운영 시간, 데모 <code>help@monowave.test</code>)와 푸터와 같은 <code>site.business</code> (CL-103 A, IM-349 A)</td></tr>
 <tr><td>처리방침·약관 본문</td><td><code>config/legal.ts</code> <code>privacySections</code>·<code>termsSections</code>: 대조표의 내용을 시안의 순서와 문체로 쓴 영문 데모 문안(법률 문안 아님). 이 몰에 없는 매장·공개 게시판·해외 판매·유럽과 캘리포니아 법은 시안에서 뺌. 위탁 업체·국외 이전 받는 자·보호책임자는 데모 이름(CL-106 A)</td></tr>
 </table>
@@ -145,5 +149,6 @@ app/privacy/page.tsx             /privacy
 </div>
 <ul>
 <li>2026-12-24 코드와 다시 맞춤. 처음 만든 날에는 처리방침 11절, 약관 8항목이었고 그 뒤 시안의 순서로 나눠 21절과 24절이 되었다. 위 /terms와 /privacy 사진은 처음 모양이다.</li>
+<li>2026-12-25 다시 맞춤. 처리방침 시행일이 2026-12-25로 바뀌고(승인 대기 41), 하지 않는 일(현금영수증 발급, 가입 자동 방지, 해외 분석 업체, 분석 쿠키)의 문장을 지웠다. 카카오 우편번호 창이 IP 주소를 받는다는 것과 이미 받은 해외 분석 동의를 거두는 방법을 더했다. 반품 안내는 판매자 잘못일 때의 배송비를 나눠 적었다. /shipping-returns와 /privacy 사진은 그 전 모양이다.</li>
 </ul>
 </body></html>

@@ -23,7 +23,11 @@ const nextConfig = (phase: string): NextConfig => ({
   partialPrefetching: true,
   // 개인 화면은 색인하지 않는다 (AI-93 A). robots.txt를 읽지 않고 온 로봇에게도 응답 머리글로 알린다
   async headers() {
-    return PRIVATE_PATHS.map((p) => ({ source: `${p}/:path*`, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }));
+    return [
+      ...PRIVATE_PATHS.map((p) => ({ source: `${p}/:path*`, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
+      // 글꼴 파일 이름에 내용의 해시가 있어 오래 두어도 된다
+      { source: "/fonts/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
   },
   async rewrites() {
     return [

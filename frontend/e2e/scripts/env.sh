@@ -11,6 +11,7 @@ export MYSQL_ROOT_PASSWORD=e2e-root MYSQL_OWNER_USER=shop_owner MYSQL_OWNER_PASS
 export SHOP_CRYPTO_ENC_KEY_1='/t+qGAUwNp5CXsRDVEGADsexsA9ndsDPoXfz9rw1uQY='
 export SHOP_CRYPTO_HMAC_KEY_1='gL1H5A97MwlYf4lWqF0FuCD/fv3Pq0fSuq2vZDKK3cI='
 export SHOP_CRYPTO_CI_HMAC_KEY='5HnQE7TDGrPrDpfbJQ0zwgqH1W1Vp8N977e9DCalD5g='
+export SHOP_CRYPTO_PROOF_KEY_1='/VAogj/Q4BYNQKuTlKzZPJcDTodTiSsHdpnR+7D46Ng='   # 4차 계좌·지급 확인 값. 화면 시험 전용 값
 export SHOP_JWT_MEMBER_KEY='DJ9UJWcB1ztvYXFZ7/D7kO22DWbOzR7iE41GzzOxGmU='
 export SHOP_ADMIN_COOKIE_SECURE=false SHOP_MEMBER_COOKIE_SECURE=false   # WebKit은 http의 Secure 쿠키를 받지 않음
 export SHOP_ENVIRONMENT=test   # 없으면 백엔드가 운영으로 보고 가짜 업체로는 켜지지 않는다 (STB-48)

@@ -1026,6 +1026,7 @@ CODES = {
 # 2차 확정 2개 (C-312 A~C-315 A)는 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))  # 3차에서 먼저 여는 2개 (C-402 A)
 
 CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인) [닫힘]', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 2026-12-07 C-274 A로 닫았다: 시스템이 인증 대기값 암호문 `PENDING_VALUE_ENC`를 두었다 (시스템 SY-16 A).', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),
