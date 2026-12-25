@@ -150,10 +150,11 @@ class AiMeeting {
         // 가격 변경 요청을 묻는데 어느 것인지 모르면 하나를 고르지 않고 되묻는다. 글을 찾지 않고, 총괄이 고른 범위와 조회한 건수로 정한다
         // 가격을 묻지 않은 회차도 앞에서 정한 요청을 잊지 않는다. 그때는 되묻지 않고, 전체를 물었으면 좁히지도 않는다
         boolean price = tasks.stream().anyMatch(t -> t.def().code().equals("PRICE_REVIEW"));
-        String scope = scope(planned.answer());
+        String said = scope(planned.answer()), scope = carried(said, now(asking), previous);
         boolean whole = !price && scope.equals(ALL);
-        AiAnswer.Subject subject = subject(price ? scope : "UNKNOWN", asking, previous, store.named(now(asking)));
-        if (!price && !subject.scope().equals(REQUEST)) subject = null;
+        AiAnswer.Subject subject = subject(whole ? "UNKNOWN" : scope, asking, previous, store.named(now(asking)));
+        // 앞에서 요청 있는 상품이 여럿 나왔고 정하지 않았으면, 가격 도우미를 부르지 않는 회차라도 아무 상품으로 옮겨 가지 않고 되묻는다
+        if (!price && !subject.scope().equals(REQUEST) && (whole || !subject.scope().equals(UNCLEAR) || requested(previous).size() < 2)) subject = null;
         List<String> notices = new ArrayList<>();
         if (subject != null && subject.scope().equals(UNCLEAR)) {
             com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_requests", Map.of("approval", "PENDING", "limit", 20), end - forReport, canceled);
@@ -258,7 +259,7 @@ class AiMeeting {
         Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo())).toList();
-        List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).toList();
+        List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).sorted(java.util.Comparator.comparing(p -> p.discounts() == null || p.discounts().isEmpty())).toList();   // 할인 요청이 있는 상품을 앞에
         // 이어진 회차가 가격을 다시 묻고 판매는 묻지 않았으면, 요청한 할인율과 한도의 금액을 견준 글을 서버가 쓴다
         Set<String> called = good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet());
         String compareText = previous == null || products.size() != 1 || !called.contains("PRICE_REVIEW") || called.contains("SALES_ANALYST") ? null : compare(me, own, products.getFirst(), end - forReport / 2, canceled);
@@ -491,6 +492,23 @@ class AiMeeting {
         }
     }
 
+    /** 앞 회차가 다룬 상품 가운데 할인 요청이 있던 것 → 그 요청들 */
+    static Map<String, List<String>> requested(JsonNode previous) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        if (previous != null) for (JsonNode p : previous.path("products")) for (JsonNode d : p.path("discounts"))
+            out.computeIfAbsent(p.path("styleNo").asString(""), k -> new ArrayList<>()).add(d.path("requestNo").asString(""));
+        out.values().forEach(l -> { Set<String> once = new LinkedHashSet<>(l); l.clear(); l.addAll(once); });
+        return out;
+    }
+
+    private static final java.util.regex.Pattern WHOLE = java.util.regex.Pattern.compile("전체|모두|전부|모든|나머지|각각|다른 ?(?:상품|요청|건|것)|(?i:\\b(?:all|every|others?)\\b)");
+
+    /** 이어 묻는 회차에서 정한 상품이 있으면, 총괄이 전체라고 골라도 사람이 전체라고 말했을 때만 넓힌다. 다른 회차로 넘어가며 상품이 바뀌지 않게 */
+    static String carried(String scope, String now, JsonNode previous) {
+        boolean on = previous != null && (REQUEST.equals(previous.path("subject").path("scope").asString("")) || !requested(previous).isEmpty());
+        return on && scope.equals(ALL) && !WHOLE.matcher(now).find() ? "UNKNOWN" : scope;
+    }
+
     /** @param named 질문에 이름을 그대로 적은 상품. 사람이 번호나 이름을 적었으면 그것, 전체라고 했으면 전체, 아니면 화면의 요청이나 상품, 앞 회차에서 정한 것이나 다룬 하나뿐인 상품 차례로 보고, 그것도 없으면 모르는 것이다 */
     static AiAnswer.Subject subject(String scope, String asking, JsonNode previous, List<String> named) {
         java.util.regex.Matcher m = ASKED_AT.matcher(asking);
@@ -510,11 +528,18 @@ class AiMeeting {
         boolean decided = was != null && was.scope().equals(REQUEST);
         List<String> covered = new ArrayList<>();
         if (previous != null) for (JsonNode p : previous.path("products")) covered.add(p.path("styleNo").asString(""));
+        Map<String, List<String>> asked = requested(previous);
 
         List<String> chosen = REQUEST_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList(), shown = STYLE_NO.matcher(screen).results().map(java.util.regex.MatchResult::group).distinct().toList();
         if (!chosen.isEmpty()) return new AiAnswer.Subject(REQUEST, chosen, decided && previous.path("ask").isObject() ? was.styleNos() : List.of());   // 한 상품의 요청들 가운데서 골랐으면 그 상품도 정해진 것이다
         if (!shown.isEmpty()) return new AiAnswer.Subject(REQUEST, decided && (was.styleNos().containsAll(shown) || covered.containsAll(shown)) ? was.requestNos() : List.of(), shown);
         if (decided) return was;
+        // 앞 회차의 상품 가운데 할인 요청이 있는 것이 하나면 그것을 두고 이어 묻는 것이다. 이번에 어느 도우미를 부르는지와 상관없다
+        if (asked.size() == 1) {
+            Map.Entry<String, List<String>> one = asked.entrySet().iterator().next();
+            return new AiAnswer.Subject(REQUEST, one.getValue().size() == 1 ? one.getValue() : List.of(), List.of(one.getKey()));
+        }
+        if (asked.size() > 1 && !scope.equals("")) return new AiAnswer.Subject(UNCLEAR, List.of(), List.of());
         if (covered.size() == 1 && !scope.equals("")) return new AiAnswer.Subject(REQUEST, List.of(), covered);
         if (scope.equals("") || was != null && was.scope().equals(ALL) && !scope.equals("ONE")) return new AiAnswer.Subject(ALL, List.of(), List.of());
         return new AiAnswer.Subject(UNCLEAR, List.of(), List.of());
