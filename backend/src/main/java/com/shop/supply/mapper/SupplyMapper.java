@@ -87,7 +87,29 @@ public interface SupplyMapper {
 
     Long findActiveBoxItemId(@Param("boxSizeCd") String boxSizeCd);
 
-    long countCheck(@Param("rule") String rule);
+    SupplyStockRow findStock(@Param("id") long id);
 
-    List<String> check(@Param("rule") String rule, @Param("limit") int limit);
+    String maxTransferNo(@Param("prefix") String prefix);
+
+    SupplyLedgerRow lockTransferOut(@Param("transferNo") String transferNo);
+
+    boolean existsReversal(@Param("ledgerId") long ledgerId);
+
+    boolean existsReceived(@Param("transferNo") String transferNo);
+
+    int sumReceived(@Param("transferNo") String transferNo);
+
+    int findQtyByKey(@Param("key") String key);
+
+    boolean usesShelf(@Param("a") long a, @Param("b") long b);
+
+    List<Map<String, Object>> findTransfers(@Param("warehouses") List<Long> warehouses, @Param("openOnly") boolean openOnly);
+
+    Map<String, Object> findTransfer(@Param("transferNo") String transferNo);
+
+    List<Map<String, Object>> findTransferLines(@Param("transferNo") String transferNo);
+
+    long countCheck(@Param("rule") String rule, @Param("overdueBefore") LocalDateTime overdueBefore);
+
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit, @Param("overdueBefore") LocalDateTime overdueBefore);
 }
