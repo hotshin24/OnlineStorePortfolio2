@@ -1,4 +1,4 @@
--- V186__prd_media_usage_relation_seed.sql: 정책값 1개, 배치 작업 1개
+-- V186__prd_media_usage_seed.sql: 정책값 1개, 배치 작업 1개
 -- tools/pdfgen/prd/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: PC-405 A (사용자 승인 2026-12-25 11:57, 30일), IM-1420 A와 조건 7 (13:03). 권한은 상품 등록·심사(PRD_STYLE)의 것을 쓴다.
 
