@@ -193,3 +193,25 @@
 - `boxes[].lines[].WITHDRAWN_YN`이 `Y`면 철회한 반품의 상품입니다. 한 박스에 함께 든 다른 회수 요청의 상품에도 나옵니다.
 - 박스가 와서 철회한 상품이 들어 있으면 그 요청의 `items[].actions.HANDLE_EXCESS`로 처리합니다. `POST /api/admin/pickup-request-items/{id}/excess-handling`에 `{"handlingCd": "RETURN_TO_CUSTOMER" 또는 "REGISTER_NEW_RETURN", "rowVersion": 상품의 ROW_VER}`를 보냅니다. 앞의 것은 고객에게 돌려보내기, 뒤의 것은 새 반품으로 받기입니다.
 - 박스가 통째로 분실되었으면 `lines[].actions.RESOLVE`(차이 확정)이고 `reason`이 꼭 있어야 합니다.
+
+## 배상 청구부터 종결까지 (AD-57 B)
+
+`{kind}`는 `shipment` 또는 `pickup`이고 모두 `rowVersion`을 보낸다. 권한은 (`DLV_SHIPMENT`, `WRITE`)와 담당 창고다.
+
+| 처리 | API | 본문 |
+|---|---|---|
+| 청구 | `POST /api/admin/accidents/{kind}/{id}/claim` | `amount`, `at`, `expectedMethodCd`, `approval`(아래) |
+| 청구액 고치기 | `PUT …/claim` | `amount`, `approval` |
+| 택배사 결정 | `POST …/decision` | `decisionCd` `APPROVED_FULL`·`APPROVED_PARTIAL`·`REJECTED`, `approvedAmt`, `rejectionReason`(거절이면 필수), `at` |
+| 잘못 적은 결정 고치기 | `PUT …/decision` | 위와 같음 |
+| 이의 | `POST …/objection` | `ground`, `at` |
+| 받은 금액 | `PUT …/received` | `totalAmt`(지금까지 받은 합계), `at` |
+| 종결 | `POST …/close` | `reasonCd`, `reasonDesc`, `approval` |
+
+- **승인이 필요한 때:** 가장 크게 청구했던 금액보다 청구액을 낮출 때, 그 금액보다 덜 받고 끝낼 때(거절 수용, 청구 철회, 책임 기간 경과 포함), 같은 박스에서 같은 유형으로 이미 배상을 받았는데 다시 청구할 때.
+- **승인이 곧 저장이다.** 따로 승인 요청을 저장하지 않는다. 승인 권한 (`DLV_SHIPMENT`, `APPROVE`)이 있는 관리자가 자기 화면에서 `approval: {"requestedBy": 요청한 관리자 번호, "reason": 승인하는 까닭}`을 채워 그 처리를 한다. `approval`을 보냈는데 권한이 없으면 403이다.
+- 필요한데 비우면 409 `ACCIDENT_APPROVAL_REQUIRED`. 청구했거나 청구액을 고친 사람, 요청한 사람은 승인할 수 없다(409). 최고 관리자도 같다. 청구액을 낮추는 승인을 한 관리자는 청구액을 고친 사람이 되므로 끝내는 승인은 다른 사람이 한다.
+- 상세의 `approvals`: `claimMaxAmt`(가장 크게 청구한 금액), `claim`(청구에 승인이 필요한지), `close`(지금 끝낼 때 필요한지), `blockedReason`(지금 보는 관리자가 승인할 수 없는 까닭, 할 수 있으면 null). 권한이 있는지는 내 정보의 권한으로 본다.
+- `actions`에 `CHANGE_CLAIM`, `DECIDE`, `CORRECT_DECISION`, `OBJECT`, `RECEIVE`가 생겼다. 이미 지난 단계의 까닭은 "이미 한 단계입니다."로 바뀌었다. 회수 사고의 상세에는 `pickupRequestIds`(이 박스에 상품이 든 회수 요청)가 있다.
+- 회수 사고의 분실을 택배사가 인정하면(전부·일부 승인) 같은 처리에서 고객 환불까지 끝난다. 결정을 나중에 고쳐도 이미 한 환불은 되돌리지 않는다.
+- 상태 이력의 상세 사유는 이 처리들에서 정해진 모양의 JSON이다(확정설계_배송 2-14, 28-6). 화면은 그대로 보이지 말고 칸을 골라 보인다.

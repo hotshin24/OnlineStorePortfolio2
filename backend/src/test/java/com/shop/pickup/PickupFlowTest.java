@@ -471,7 +471,27 @@ class PickupFlowTest {
         assertThat(refunds(m)).hasSize(1);
         assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 1).containsEntry("CONFIRMED_COURIER_LOST_QTY", 0).containsEntry("ITEM_RESULT_CD", "PENDING");
         assertThat(orderItem(m)).containsEntry("RETURNED_QTY", 1);
+
+        // 택배사가 사고를 인정하면 그 자리에서 나머지 한 벌을 환불한다. 결정을 고쳐도 다시 환불하지 않는다
+        var kind = com.shop.courier.domain.AccidentKind.PICKUP;
+        LocalDateTime at = LocalDateTime.of(2026, 12, 11, 12, 0);
+        var r = admin(() -> accidents.register(kind, b, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", at, null, null, null, null, true)));
+        var l = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), r.rowVersion()));
+        var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), at, l.rowVersion()));
+        var c = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P", at, n.rowVersion()));
+        var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, null, c.rowVersion()));
+        assertThat(refunds(m)).as("청구만으로는 환불하지 않는다").hasSize(1);
+        var d = admin(() -> money.decide(kind, r.accidentId(), "APPROVED_PARTIAL", 30_000, null, at, q.rowVersion()));
+        assertThat(refunds(m)).hasSize(2);
+        assertThat(refunds(m).stream().mapToLong(x -> x).sum()).as("배상액과 상관없이 낸 금액을 돌려준다").isEqualTo(paid(m));
+        assertThat(claimItem(m)).containsEntry("APPROVED_QTY", 2).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1);
+        admin(() -> money.correctDecision(kind, r.accidentId(), "APPROVED_FULL", 50_000, null, at, d.rowVersion()));
+        assertThat(refunds(m)).hasSize(2);
+        noThreeWayViolation();
     }
+
+    @Autowired com.shop.courier.service.AccidentService accidents;
+    @Autowired com.shop.courier.service.CompensationService money;
 
     private void lose(String no) {
         clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
