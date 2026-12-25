@@ -367,7 +367,7 @@ public class PointLedgerService {
         for (PointLedgerRow s : scheduled) cancelScheduled(s.pointLedgerId);
         expire(memberId);
         // 손해를 물어 준 보상은 없애지 않는다 (적립금소멸-1 A). 나머지 유형의 구분은 8번이 설계 중이라 여기 한 곳에서만 가른다
-        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today()).stream().filter(l -> !"CLAIM_COMPENSATION".equals(l.pointAccrualReasonCd)).toList();
+        List<PointLedgerRow> lots = mapper.findSpendable(memberId, today()).stream().filter(l -> !compensation(l)).toList();
         long all = lots.stream().mapToLong(l -> l.remainingAmt).sum();
         if (all == 0) return 0;
         PointLedgerRow r = row(memberId, key, "WITHDRAWAL_FORFEITURE", "CONFIRMED", -all);
@@ -464,6 +464,13 @@ public class PointLedgerService {
         insert(r);
         lot.remainingAmt -= amt;
         update(lot);
+    }
+
+    /** 손해를 물어 준 적립인지. 기한을 늘려 다시 준 건은 사유가 RESTORE로 바뀌므로 처음 건까지 따라간다 */
+    private boolean compensation(PointLedgerRow lot) {
+        PointLedgerRow l = lot;
+        while (l.restoredFromPointLedgerId != null) l = mapper.find(l.restoredFromPointLedgerId);
+        return "CLAIM_COMPENSATION".equals(l.pointAccrualReasonCd);
     }
 
     private void reissue(long memberId, String key, PointLedgerRow lot, long amt, Long orderId, Long refundRequestId, Long claimId) {
