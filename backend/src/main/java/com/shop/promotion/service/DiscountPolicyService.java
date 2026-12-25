@@ -6,6 +6,7 @@ import com.shop.common.persistence.NamedLock;
 import com.shop.common.persistence.RowVersions;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.member.service.MemberLockSupport;
 import com.shop.promotion.PromotionPolicy;
 import com.shop.promotion.domain.PromotionRows.Approval;
 import com.shop.promotion.domain.PromotionRows.Coupon;
@@ -47,6 +48,7 @@ public class DiscountPolicyService {
     private static final int REVOKE_CHUNK = 500;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private final MemberLockSupport members;
     private final PromotionMapper mapper;
     private final PromotionPolicy limits;
     private final NamedLock names;
@@ -57,8 +59,9 @@ public class DiscountPolicyService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public DiscountPolicyService(PromotionMapper mapper, PromotionPolicy limits, NamedLock names, DataChangeLog changes, ActionLogWriter actions,
+    public DiscountPolicyService(MemberLockSupport members, PromotionMapper mapper, PromotionPolicy limits, NamedLock names, DataChangeLog changes, ActionLogWriter actions,
                                  CouponRecorder recorder, DiscountBudgetService budget, TransactionTemplate tx, Clock clock) {
+        this.members = members;
         this.mapper = mapper;
         this.limits = limits;
         this.names = names;
@@ -357,8 +360,10 @@ public class DiscountPolicyService {
 
     private Chunk revokeChunk(long policyId, long adminId) {
         LocalDateTime now = now();
-        mapper.lockPolicyShared(policyId);
         List<Long> ids = mapper.findAvailableCouponIds(policyId, REVOKE_CHUNK);
+        // 상태를 바꾸면 회원 행도 공유로 잠긴다. 회원 → 정책 → 쿠폰 순으로 잡아 주문과 엇갈리지 않게 한다 (D23-28)
+        if (!ids.isEmpty()) members.lockShared(mapper.findCouponsByIds(ids).stream().map(c -> c.memberId).toList());
+        mapper.lockPolicyShared(policyId);
         int revoked = 0;
         for (Coupon c : ids.isEmpty() ? List.<Coupon>of() : mapper.lockCouponsByIds(ids)) {
             if (!"AVAILABLE".equals(c.couponStatusCd)) continue;   // 읽은 뒤 만료되거나 한 장 회수됨

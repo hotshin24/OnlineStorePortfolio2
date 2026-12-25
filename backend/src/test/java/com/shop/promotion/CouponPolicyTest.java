@@ -558,7 +558,8 @@ class CouponPolicyTest {
                 c.usagePeriodMethodCd(), null, 7, c.issueMethodCd(), c.publicCouponCd(), 10, null, null, 1_000L, List.of(), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
         String no = d.policy().discountPolicyNo;
         clock.set(START.plusHours(1));
-        assertError(() -> as(7, () -> issue.grant(7, no, java.util.UUID.randomUUID(), List.of(memberNo(3)), "시험", null)), ErrorCode.COUPON_NOT_ISSUABLE);
+        as(7, () -> issue.grant(7, no, java.util.UUID.randomUUID(), List.of(memberNo(3)), "시험", null));
+        assertThat(count("PRM_MEMBER_COUPON")).isZero();
         assertError(() -> as(1, () -> policies.stop(1, no, 0, "PLANNED_END", null, true, null)), ErrorCode.DISCOUNT_POLICY_INVALID);
         assertThat(as(1, () -> policies.change(1, no, 0, running(END.minusDays(1), null, 9_000_000L, null), null)).policy().budgetAmt).isEqualTo(9_000_000L);
         assertThat(as(1, () -> policies.stop(1, no, 1, "PLANNED_END", null, false, null)).revokedCnt()).isZero();
@@ -635,6 +636,7 @@ class CouponPolicyTest {
         assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(two)), null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_001, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
+        clock.set(START.plusHours(2));
         assertThat(as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(one)), null)).targets()).hasSize(1);   // 승인받은 처음 대상까지는 되돌릴 수 있다
     }
 
@@ -658,6 +660,43 @@ class CouponPolicyTest {
                 Integer.class, maxStat)).isEqualTo(1);
         run(() -> orders.release(900, "PAYMENT_EXPIRED", at));
         assertThat(state(held)).isEqualTo("EXPIRED2");
+    }
+
+    @Test
+    @DisplayName("동시성: 주문이 회원 행을 잡고 쿠폰을 예약하는 동안 회수나 만료가 겹쳐도 교착 없이 하나만 된다 (D23-28)")
+    void revokeVsOrder() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            String cd = "RVO" + i;
+            long policy = create(code(cd).build()).policy().discountPolicyId;
+            clock.set(START);
+            long id = enter(3, cd);
+            jdbc.update("UPDATE PRM_MEMBER_COUPON SET EXPIRES_AT = ? WHERE MEMBER_COUPON_ID = ?", START.plusSeconds(1), id);
+            String no = policyNo(policy);
+            Callable<String> take = switch (i % 3) {
+                case 0 -> () -> outcome(() -> as(7, () -> policies.stop(7, no, 0, "OTHER", null, true, null)));
+                case 1 -> () -> outcome(() -> as(7, () -> { memberCoupons.revoke(7, id, 0, "시험", null); return 0; }));
+                default -> () -> "" + ok(() -> orders.expire(id, 1, START.plusSeconds(1)));
+            };
+            CountDownLatch held = new CountDownLatch(1);
+            List<String> r = together(List.of(() -> outcome(() -> tx.executeWithoutResult(s -> {
+                jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = 3 FOR UPDATE", Long.class);
+                held.countDown();
+                sleep(300);   // 회수하는 쪽이 쿠폰까지 갈 시간을 준다
+                orders.reserve(3, 910, List.of(id), START);
+            })), () -> { held.await(); return take.call(); }));
+            assertThat(r.getFirst()).as("주문 " + i).isIn("OK", "COUPON_NOT_USABLE");
+            assertThat(state(id)).as("쿠폰 " + i).isIn("RESERVED1", "REVOKED1", "EXPIRED1");
+            assertThat(checks.check("COUPON_HIST_VERSION", START, 1000)).doesNotContain("PRM_MEMBER_COUPON:" + id);
+            clock.set(NOW);
+        }
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test
@@ -893,6 +932,8 @@ class CouponPolicyTest {
             return e.code().name();
         } catch (Existing e) {
             return "EXISTING";
+        } catch (RowVersionConflictException e) {
+            return "CONFLICT";
         }
     }
 
