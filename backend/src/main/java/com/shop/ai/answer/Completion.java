@@ -365,7 +365,7 @@ final class Completion {
         while (m.find()) {
             String s = m.group();
             if (s.isEmpty()) continue;
-            if (s.isBlank() || !(also.test(s.strip()) || !mayShow(s.strip(), evidence, labels))) b.append(s);
+            if (s.isBlank() || !(also.test(quoted(s.strip(), evidence)) || !mayShow(s.strip(), evidence, labels))) b.append(s);
             else {
                 removed = true;
                 if (s.endsWith("\n")) b.append('\n');
@@ -375,9 +375,21 @@ final class Completion {
     }
 
     static boolean mayShow(String sentence, Collection<Outcome> evidence, Map<String, String> labels) {
-        String s = flat(sentence);
+        String s = flat(quoted(sentence, evidence));
+        if (SHORT.matcher(s).matches()) return true;
         if (!HANGUL.matcher(s).find()) return !LETTERS.matcher(CODE.matcher(s).replaceAll(" ")).find() || latin(s, evidence, labels);
         return !unsupported(s, evidence, labels) && ending(s, evidence, labels);
+    }
+
+    /** 인사와 짧은 대답 */
+    private static final Pattern SHORT = Pattern.compile("(?i)(?:ok(?:ay)?|sure|hi|hello|hey|thanks|thank you|you['’]re welcome|all ?right|네|예|안녕하세요|감사합니다)[.!]*");
+    private static final Set<String> ERRORS = Set.of("errorSummary", "errorMessage", "error", "failure");
+
+    /** 조회한 오류 글을 그대로 옮긴 자리는 도우미의 말이 아니다: "결제가 이미 취소됨"이라는 오류를 보이는 것까지 막지 않는다 */
+    private static String quoted(String s, Collection<Outcome> evidence) {
+        for (Outcome o : evidence) if (o.ok()) for (Map<String, Object> r : lines(o)) for (String k : ERRORS)
+            if (r.get(k) instanceof String v && v.strip().length() >= 6) s = s.replace(v.strip().replaceAll("[.]+$", ""), "내용");
+        return s;
     }
 
     private static final Pattern HANGUL = Pattern.compile("[가-힣]"), LETTERS = Pattern.compile("\\p{L}");
@@ -400,6 +412,8 @@ final class Completion {
     private static final Pattern NEGATIVE_END = Pattern.compile("(?:않|못|없|아니|아닙|모르|모릅|어렵|드뭅)[가-힣]*$|(?:않은|못한|없는|아닌|남은|밀린|늦은|멈춘|막힌|빠진|어긋난|다른|부족한|모자란) (?:것|건|주문|요청|작업|상품|상태|자료|줄|항목|검사|규칙|대상)?(?:입니다|이에요|예요|이다)$|(?:전|대기|예정|미정|중)(?:입니다|이에요|이다|임)$|(?:대기|예정) ?(?:중|상태)(?:입니다|이다)$");
     /** 남은 일이 없다는 말은 끝났다는 말이다: 0건을 읽었을 때만 */
     private static final Pattern NOTHING_LEFT = Pattern.compile("(?:남은|더 (?:할|볼|남|손|처리|확인|챙|필요|해야)|더는|더이상|추가로|손볼|손댈|처리할|처리해야|결재할|승인할|확인할|챙길|신경 ?쓰실|신경 ?쓸|걱정하실|걱정할|할 일|할 것|할 게|볼 일|볼 것|볼 게)[가-힣 ]{0,14}(?:없|않아도|남지 않|남아 있지 않)|기다리(?:기만|시기만|시면)|안심|마음 ?(?:놓|편)|걱정(?:하지|은) |신경 ?쓰(?:지|시지)");
+    /** 남은 일이 아니라 할 수 없다는 말 */
+    private static final Pattern UNABLE = Pattern.compile("(?:권한|자료|방법|근거|기능|도구|수단|까닭|이유|수)(?:은|는|이|가|도)? ?(?:없|않)[가-힣]*$");
     /** 읽은 것을 옮기는 지난 일: 수의 움직임, 늦거나 실패한 것 */
     private static final Pattern MOVED = Pattern.compile("(?:늘|줄|올|오르|올랐|내려갔|높|낮|많|적|컸|작았|같|달랐|다르|비슷|떨어|넘(?!겼|겨|어갔|어가|었)|밑돌|웃돌|부족|모자|몰렸|몰려|겹|이어|반복|멈|밀|늦|지연|실패|어겼|어긋|빠졌|빠지|비었|비어|벌어|좁|나빠|나빴|나타|드러|나왔|들어왔|들어 ?왔|생겼|발생|발견|찾|막혔|막히|걸렸|그쳤|머물|차지|이뤄|회복|바뀌|바뀐|바뀌었|달라|길었|짧았|빨랐|팔렸|팔리|지났|지나|남았|남아|있었|없었|였|이었|아니었|끊|중단|이르렀|뒤집|나뉘|나눠|잦|드물|쏠|집중|편중|초과|미달|감소|증가|하락|상승|유지|기록|도달|시작|커졌|높아|낮아|많아|적어|짧아|느려|빨라|돌았|돌지|걸쳤|포함|제외|해당|틀렸|맞았|보였|보이)[가-힣]*$");
     /** "…어 있습니다"로 보일 수 있는 것: 자료의 모양 */
@@ -412,7 +426,7 @@ final class Completion {
         boolean about = DONE_WORD.matcher(c).find();
         if (AGAIN.matcher(c).find()) return false;
         if (ARROW.matcher(s).find() && about || MARK.matcher(s).find() && (about || c.length() < 12)) return false;   // 방향을 적은 말은 기록과 맞댈 수 없다
-        if (NOTHING_LEFT.matcher(c).find() && evidence.stream().filter(Outcome::ok).noneMatch(o -> nothing(o) || settled(o))) return false;
+        if (NOTHING_LEFT.matcher(c).find() && !UNABLE.matcher(c).find() && evidence.stream().filter(Outcome::ok).noneMatch(o -> nothing(o) || settled(o))) return false;
         if (GUIDE.matcher(c).find()) return !SINCE.matcher(c).find() && !(NOW.matcher(c).find() && c.matches(".*수(?:는|도)? 있[가-힣]*$") && !c.contains("화면"));
         if (MOVING.matcher(c).find()) return evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).anyMatch(r -> r.values().stream().anyMatch(v -> v instanceof String x && x.length() <= 20 && x.strip().endsWith("중")));
         if (NEGATIVE_END.matcher(c).find()) return true;

@@ -34,12 +34,12 @@ public final class Periods {
     /** 기간을 정해 집계하는 도구. 다른 도구의 날짜는 이력을 며칠치 보았는지일 뿐이다 */
     public static final Set<String> STATS = Set.of("sales_stat", "product_stat", "member_stat", "attribution_stat");
 
-    private static final Pattern DAYS = Pattern.compile("(?:최근|지난) ?([0-9]{1,3}) ?일(?!째)"), WEEKS = Pattern.compile("(?:최근|지난) ?(?:(일주일|한 ?주(?:일)?|이 ?주일)|([0-9]{1,2}) ?주(?:일)?(?: ?간)?)"),
-            NAMED = Pattern.compile("(?<![가-힣])(지난 ?주|이번 ?주|지난 ?달|저번 ?달|전달|이번 ?달|이달|어제|오늘)(?!부터|까지)"),
+    private static final Pattern DAYS = Pattern.compile("(?:최근|지난) ?([0-9]{1,3}) ?일(?!째)"), WEEKS = Pattern.compile("(?:최근|지난) ?(?:(일주일|한 ?주(?:일)?(?!문)|이 ?주일)|([0-9]{1,2}) ?주(?:일)?(?!문)(?: ?간)?)"),
+            NAMED = Pattern.compile("(?<![가-힣])(지난 ?주(?!문)|이번 ?주(?!문)|지난 ?달|저번 ?달|전달|이번 ?달|이달|어제|오늘)(?!부터|까지)"),
             ISO = Pattern.compile("([0-9]{4}-[0-9]{2}-[0-9]{2}) ?(?:부터|에서|~|-) ?([0-9]{4}-[0-9]{2}-[0-9]{2})"),
             KOREAN = Pattern.compile("(?:([0-9]{4})년 ?)?([0-9]{1,2})월 ?([0-9]{1,2})일? ?(?:부터|에서|~|-) ?(?:([0-9]{1,2})월 ?)?([0-9]{1,2})일");
     /** 오늘과 어제는 할 일을 물을 때도 쓰는 말이라, 집계를 물은 것으로 읽히는 때만 기간으로 본다 */
-    private static final Pattern STAT_WORD = Pattern.compile("^(?:의|은|는)? ?[가-힣 ]{0,8}(?:매출|주문|판매|팔린|가입|탈퇴|취소|환불|결제)");
+    private static final Pattern STAT_WORD = Pattern.compile("^(?!이 |.{0,8}기한)(?:의|은|는)? ?[가-힣 ]{0,8}(?:매출|주문|판매|팔린|가입|탈퇴|취소|환불|결제)");
 
     private Periods() {}
 

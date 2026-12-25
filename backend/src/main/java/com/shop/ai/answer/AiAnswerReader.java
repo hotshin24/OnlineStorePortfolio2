@@ -235,7 +235,7 @@ public class AiAnswerReader {
         text = shown.text();
         if (claimed && text.isEmpty()) {
             boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null;
-            text = nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+            text = chosen != null ? "Here is an outfit picked from what we have in stock." : nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         if (claimed) missing.add(rules.say("설명", "Explanation"));
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
@@ -262,8 +262,51 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
+    }
+
+    private static final Pattern MEASURED = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(?:%|원|장|개(?!월)|건|명|벌|켤레|위(?![가-힣]*반))");
+
+    /** 품번이나 요청 번호 하나를 말하면서 다른 줄의 수를 붙였는가. 색과 사이즈까지 적었으면 그 줄의 수여야 한다. 합계는 그 번호의 줄을 더한 것이면 된다 (STB-156 셋째 판) */
+    private static boolean otherRow(String text, Collection<Outcome> evidence) {
+        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n")) {
+            List<String> codes = CODE.matcher(s).results().map(java.util.regex.MatchResult::group).distinct().toList();
+            Matcher m = MEASURED.matcher(CODE.matcher(s).replaceAll(" "));
+            if (codes.isEmpty() || !m.find()) continue;
+            List<Map<String, Object>> rows = new ArrayList<>();
+            boolean known = false;
+            for (Outcome o : evidence) {
+                if (!o.ok()) continue;
+                List<Map<String, Object>> mine = o.rows().stream().filter(r -> codes.stream().anyMatch(r::containsValue)).toList();
+                known |= !mine.isEmpty();
+                // 색이나 사이즈처럼 짧은 값을 적었으면 그 값이 든 줄만
+                for (String k : List.of("color", "size", "warehouse")) {
+                    List<Map<String, Object>> near = mine.stream().filter(r -> r.get(k) instanceof String v && Pattern.compile("(?<![A-Za-z0-9가-힣])" + Pattern.quote(v) + "(?![A-Za-z0-9])").matcher(s).find()).toList();
+                    if (!near.isEmpty()) mine = near;
+                }
+                rows.addAll(mine);
+                // 번호로 걸러 조회했거나 그 번호가 요약에 있으면 요약의 수도 그 번호의 것이다
+                if (codes.stream().anyMatch(c -> o.conditions().containsValue(c) || o.summary().containsValue(c)) || mine.size() == o.rows().size() && !mine.isEmpty()) rows.add(o.summary());
+            }
+            if (!known) continue;   // 요약에만 있는 번호는 다른 검사가 본다
+            Set<BigDecimal> mine = new HashSet<>();
+            Map<String, BigDecimal> sums = new java.util.HashMap<>();
+            for (Map<String, Object> r : rows) r.forEach((k, v) -> {
+                if (v instanceof Number n) {
+                    BigDecimal d = new BigDecimal(n.toString());
+                    mine.add(Allowed.number(d.abs().toPlainString()));
+                    sums.merge(k, d, BigDecimal::add);
+                } else if (v instanceof String t && t.length() < 40) NUMBER.matcher(CODE.matcher(t).replaceAll(" ")).results().forEach(x -> mine.add(Allowed.number(x.group())));
+            });
+            sums.values().forEach(d -> mine.add(Allowed.number(d.abs().toPlainString())));
+            for (int n = 1; n <= rows.size(); n++) mine.add(BigDecimal.valueOf(n).stripTrailingZeros().scale() < 0 ? BigDecimal.valueOf(n).stripTrailingZeros().setScale(0) : BigDecimal.valueOf(n));
+            do {
+                BigDecimal n = Allowed.number(m.group(1));
+                if (!mine.contains(n) || m.group().endsWith("위") && rows.stream().anyMatch(r -> r.get("rank") != null) && rows.stream().noneMatch(r -> r.get("rank") instanceof Number k && Allowed.number(k.toString()).equals(n))) return true;
+            } while (m.find());
+        }
+        return false;
     }
 
     private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref"), PICK_TABLE = Set.of("ref", "columns", "rows");
@@ -572,6 +615,7 @@ public class AiAnswerReader {
                 if (!o.ok()) continue;
                 numbers.add(BigDecimal.valueOf(o.totalCnt()));
                 numbers.add(BigDecimal.valueOf(o.rows().size()));
+                for (long n : new long[]{o.totalCnt(), o.rows().size()}) kinds.computeIfAbsent(number(String.valueOf(n)), z -> new HashSet<>()).add("수");
                 add(o.asOf().toString());
                 collect(o.summary());
                 collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
@@ -579,6 +623,28 @@ public class AiAnswerReader {
                 o.rows().forEach(this::collect);
             }
             asked.removeAll(numbers);
+            typed = facts;
+        }
+
+        /** 관리자 답에서만: 수가 든 칸의 갈래. 할인율 60을 "60장"이라고 하거나 재고 3을 "3%"라고 하지 않게 한다 (STB-156 셋째 판) */
+        private boolean typed;
+        private final Map<BigDecimal, Set<String>> kinds = new java.util.HashMap<>();
+        private static final Pattern UNIT = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(%|퍼센트|프로(?![가-힣])|원|장|개(?!월)|건|명|벌|켤레)");
+
+        private static String kind(String key) {
+            return key.matches(".*(?:Rt|Rate|Ratio|Pct|Percent)$") ? "%" : key.matches(".*(?:Amt|Price|netSales|NetSales|Amount)$") ? "원" : key.matches(".*(?:Qty|Cnt|count|Count)$") ? "수" : "";
+        }
+
+        /** 단위와 칸의 갈래가 어긋나는 수가 있는가. 갈래를 모르는 칸에도 있는 수는 막지 않는다 */
+        private boolean mistyped(String s) {
+            if (!typed) return false;
+            Matcher m = UNIT.matcher(s);
+            while (m.find()) {
+                Set<String> k = kinds.get(number(m.group(1)));
+                String u = m.group(2).startsWith("원") ? "원" : m.group(2).matches("%|퍼센트|프로") ? "%" : "수";
+                if (k != null && !k.contains("") && !k.contains(u)) return true;
+            }
+            return false;
         }
 
         private static final Pattern QUOTED = Pattern.compile("질문(?:에 적힌|에 적으신|의|에 나온) (?:수(?:인|는)? )?([0-9][0-9,.]*[0-9]|[0-9])(?:장|개|건|벌|명|원|%|위|일)?");
@@ -607,6 +673,7 @@ public class AiAnswerReader {
 
         private void collect(Object v) {
             if (v instanceof Map<?, ?> m) m.forEach((k, x) -> {
+                if (x instanceof Number n) kinds.computeIfAbsent(number(new BigDecimal(n.toString()).abs().toPlainString()), z -> new HashSet<>()).add(kind(k.toString()));
                 if (x instanceof String s) byField.computeIfAbsent(k.toString(), n -> new HashSet<>()).add(s);
                 collect(x);
             });
@@ -646,8 +713,10 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
+            if (typed) s = NumberWords.digits(s);   // 관리자 답
             if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
+            if (mistyped(Amounts.spelledOut(s))) return false;
             String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);
