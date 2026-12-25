@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { isDone, type AiTurn } from "../../../lib/aiRun";
-import { childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
+import { childrenOf, optionOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
 import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
@@ -38,7 +38,7 @@ export function Past({ turn, no, children }: { turn: AiTurn; no: number; childre
         <div className={styles.kept}>
           {first.discount && <p><b>{first.discount}%</b>{TEXT.discount}</p>}
           {first.rank && <p><b>{first.rank.rank}위</b>{TEXT.rank(first.rank.period)}</p>}
-          {first.stock && <p><b>{first.stock.qty}{card.unit}</b>{TEXT.stock}</p>}
+          {first.stock && <p><b>{first.stock.qty}{card.unit}</b>{TEXT.stockOf(optionOf(first.stock.what))}</p>}
           <p className={styles.keptSay}>{card.name && <strong>{card.name}</strong>} {conclusion(first, card.unit)}</p>
         </div>
       ) : <p className={form.small}>{turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none}</p>}
@@ -50,7 +50,7 @@ export function Past({ turn, no, children }: { turn: AiTurn; no: number; childre
 }
 
 /** 누가 말하는 차례인지. 뒷자리에서도 읽히게 크게. 말하는 것은 사람과 진행자 둘뿐이고, 에이전트는 함께 조사한다 */
-const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "사람이 말하는 중", confirm: "들은 문장을 확인해 주세요", waiting: "AI가 조사하는 중", reading: "진행자가 말하는 중" };
+const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "사람이 말하는 중", confirm: "들은 문장을 확인해 주세요", sending: "질문을 보냈습니다", waiting: "AI가 조사하는 중", reading: "진행자가 말하는 중" };
 
 /**
  * 묻는 칸 하나로 처음과 이어 묻기를 모두 한다. 말과 글을 언제든 바꿔 쓴다 (HACDS-1 A, HACDS-2 A). 상태와 규칙은 lib/meetingVoice.ts(13번)에 있다.

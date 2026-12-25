@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { TEXT } from "../../../config/meetingText";
 import { adminCall } from "../../../lib/api";
 import { dateTime, num } from "../../../lib/format";
-import type { Metrics } from "../../../lib/meeting";
+import { optionOf, type Metrics } from "../../../lib/meeting";
 import { fetchPriceRequest } from "../../../lib/prices";
 import { can, useMe } from "../../../lib/session";
 import type { Scenario, Simulation } from "../../../lib/simulator";
@@ -12,6 +12,12 @@ import styles from "./Compare.module.css";
 
 // 대안 비교 (HACDS-1 A). 값은 모두 서버의 할인 계산(AI를 부르지 않는 조회)에서 온다. 어느 하나를 권하거나 판정하지 않고, 결정은 가격 결재 화면에서 사람이 한다.
 const simulate = (no: string, rates: number[]) => adminCall<Simulation>(`/api/admin/stats/products/${encodeURIComponent(no)}/simulation?scenarios=${rates.map((r) => `${r}:0`).join(",")}`);
+/** 모든 옵션의 지금 주문 가능 재고. 상품 통계와 재고를 모두 볼 수 있을 때만 */
+export function useTotalStock(no: string | undefined): number | null {
+  const { data: me } = useMe();
+  const q = useQuery({ queryKey: ["compare", no, "stock"], queryFn: () => simulate(no!, [0]), enabled: !!no && can(me, "SYS_STAT_PRODUCT"), retry: false });
+  return q.data?.actual.orderableQty ?? null;
+}
 const STATUS: Record<string, string> = { PENDING: "결재 대기", APPROVED: "승인", REJECTED: "반려", EXPIRED: "결재 기한 경과" };
 
 export function Compare({ m, unit }: { m: Metrics; unit: string }) {
@@ -43,7 +49,8 @@ function Cards({ v, m, rate, limit, unit }: { v: Simulation; m: Metrics; rate: n
 
 function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: number; limit: number | null; unit: string }) {
   const price = s.prices[0].newAmt, over = s.prices.some((p) => p.overLimit), all = s.sellOut ?? [], seen = all.length > 0 && all.every((x) => x.qty !== null && x.amt !== null);
-  const one = seen && m.stock ? all.find((x) => `${x.color} / ${x.size}` === m.stock!.what && String(x.qty) === m.stock!.qty) : undefined;
+  // 결론과 같은 옵션을 크게, 전체를 작게. 수량도 이 계산이 읽은 것을 쓴다
+  const option = m.stock && optionOf(m.stock.what), one = seen && option ? all.find((x) => optionOf(`${x.color} / ${x.size}`) === option) : undefined;
   const total = seen ? { qty: all.reduce((a, x) => a + x.qty!, 0), amt: all.reduce((a, x) => a + x.amt!, 0) } : null, main = one ?? total;
   return (
     <li className={over ? styles.over : ""}>
@@ -53,7 +60,7 @@ function Card({ s, m, rate, limit, unit }: { s: Scenario; m: Metrics; rate: numb
         <dt>{TEXT.price}</dt><dd>{num(price)}원</dd>
         <dt>{TEXT.limit}</dt><dd>{s.discountRt === 0 ? "해당 없음" : limit === null ? "확인하지 못함" : over ? <b>한도 {limit}%를 {s.discountRt - limit}%p 초과</b> : `한도 ${limit}% 이내`}</dd>
         <dt>{TEXT.sellOut}<small>{TEXT.sellOutNote}</small></dt>
-        <dd>{main ? <>{num(main.amt)}원<small>{one ? `${m.stock!.what} ${num(one.qty)}${unit}` : `모든 컬러와 사이즈 ${num(total!.qty)}${unit}`}</small></> : "재고를 볼 수 없음"}{one && total && all.length > 1 && <small>모든 컬러와 사이즈 {num(total.qty)}{unit}이면 {num(total.amt)}원</small>}</dd>
+        <dd>{main ? <>{num(main.amt)}원<small>{one ? `${option} ${num(one.qty)}${unit}` : `모든 옵션 ${num(total!.qty)}${unit}`}</small></> : "재고를 볼 수 없음"}{one && total && all.length > 1 && <small>모든 옵션 {num(total.qty)}{unit}이면 {num(total.amt)}원</small>}</dd>
       </dl>
     </li>
   );

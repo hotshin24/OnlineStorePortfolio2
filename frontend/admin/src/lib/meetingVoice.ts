@@ -6,9 +6,23 @@ import { installVoice, isStopWord, listen, speak, stopSpeaking, voiceSupport, ty
 // 지키는 것: 누르기 전에는 마이크가 켜지지 않음 · 인식한 문장은 사람이 [보내기]를 눌러야 감 · 읽는 동안 마이크는 꺼짐 · 읽는 글은 화면에 보이는 글자이고 읽는 법만 바꿈(readAloud.ts) ·
 // 말은 이 컴퓨터 안에서만 글자로 바꾸고(AI-98 A), 안 되는 브라우저면 글로만 씀. 소리를 저장하거나 보내지 않음
 
-/** listening 듣는 중, confirm 인식 완료, waiting 분석 중, reading 음성 응답 중 */
-export type VoiceState = "checking" | "unsupported" | "download" | "idle" | "listening" | "confirm" | "waiting" | "reading";
-export const VOICE_STATE: Partial<Record<VoiceState, string>> = { listening: "듣는 중", confirm: "인식 완료", waiting: "분석 중", reading: "음성 응답 중" };
+/**
+ * 회의의 상태는 언제나 이 가운데 하나다. 화면은 이 값 하나로 전체의 모습을 정한다.
+ *   checking 브라우저 확인 중 · unsupported 음성을 못 씀(글만) · download 언어 자료가 필요함
+ *   idle 대기 → listening 듣는 중 → confirm 인식 완료(고치기) → sending 보냄 → waiting 분석 중 → reading 음성 응답 중 → idle
+ *   failed 듣거나 읽지 못함: 같은 자리에서 글로 쓰거나 다시 말하면 벗어난다
+ * 글로 물어도 sending부터는 같은 길이다.
+ */
+export type VoiceState = "checking" | "unsupported" | "download" | "idle" | "listening" | "confirm" | "sending" | "waiting" | "reading" | "failed";
+export const VOICE_STATE: Partial<Record<VoiceState, string>> = { listening: "듣는 중", confirm: "인식 완료", sending: "보냄", waiting: "분석 중", reading: "음성 응답 중", failed: "글로 물어 주세요" };
+type Phase = "idle" | "listening" | "confirm" | "reading" | "failed";
+/** 답을 기다리는 일이 먼저다: 그동안에는 듣지도 읽지도 않는다. accepted = 서버가 회의를 받았는가 */
+export function voiceState(support: VoiceSupport | null, phase: Phase, busy: boolean, accepted: boolean): VoiceState {
+  if (busy) return accepted ? "waiting" : "sending";
+  if (phase === "reading" || phase === "failed") return phase;   // 듣지 못하는 브라우저도 읽을 수는 있다
+  if (support === null) return "checking";
+  return support === "ready" ? phase : support;
+}
 
 const ERRORS: Record<VoiceError, string> = {
   denied: "마이크가 막혀 있습니다. 브라우저 설정에서 허용하거나 글로 적어 주세요.",
@@ -34,10 +48,10 @@ export function sayLines(root: Element | null): string[] {
   return [...(root.matches("[data-say]") ? [root] : []), ...root.querySelectorAll("[data-say]")].filter((e) => e.checkVisibility()).map((e) => clean(e.textContent)).filter(Boolean);
 }
 
-/** @param busy 답을 기다리는 중. onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
-export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text: string) => boolean }) {
+/** @param busy 답을 기다리는 중. accepted는 서버가 회의를 받았는가(주지 않으면 받은 것으로 봄). onSend가 false를 돌려주면 보내지 못한 것이고 문장이 그대로 남는다 */
+export function useMeetingVoice({ busy, accepted = true, onSend }: { busy: boolean; accepted?: boolean; onSend: (text: string) => boolean }) {
   const [support, setSupport] = useState<VoiceSupport | null>(null);
-  const [phase, setPhase] = useState<"idle" | "listening" | "confirm" | "reading">("idle");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [interim, setInterim] = useState("");
   const [draft, setDraft] = useState("");
   const [sound, setSound] = useState(false);
@@ -78,7 +92,7 @@ export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text
 
   const fail = (e: VoiceError) => {
     micOff();
-    setPhase("idle");
+    setPhase("failed");
     setError(ERRORS[e]);
   };
 
@@ -149,17 +163,19 @@ export function useMeetingVoice({ busy, onSend }: { busy: boolean; onSend: (text
       setSaying(lines[i]);
       if (!speak(howToRead(lines[i]), "ko-KR", () => next(i + 1), VOICE_NAMES)) {
         stop();
+        setPhase("failed");
         setError(NO_VOICE);
       }
     };
-    setPhase((p) => (p === "idle" ? "reading" : p));
+    setPhase("reading");
+    setError(null);
     still(STILL_TRIES);
   }
 
-  const state: VoiceState = support === null ? "checking" : phase === "reading" ? "reading" : busy ? "waiting" : support !== "ready" ? support : phase;
+  const state = voiceState(support, phase, busy, accepted);
   return {
     state, interim, draft, setDraft, sound, saying, error, muted, press, send, read, stop,
-    discard: () => (setDraft(""), setPhase("idle")),
+    discard: () => (setDraft(""), setError(null), setPhase("idle")),
     setMuted: (v: boolean) => (v && stop(), mute(v)),
     install: async () => {
       setSupport(null);

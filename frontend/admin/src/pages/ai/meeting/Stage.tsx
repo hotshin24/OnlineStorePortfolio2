@@ -8,7 +8,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
-import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
+import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, optionOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import form from "../../../components/ui/Form.module.css";
@@ -133,7 +133,7 @@ function AgentCard({ c, question, basis: b, m, unit, check, read, done, short }:
   const k = ok ? checksRead(c) : null, found = ok && check && c.agentCd === "DAILY_CHECK_EXPLAINER" ? systemCheckText(check) : k ? [k.violated && TEXT.violated(k.violated), k.failed && TEXT.runFailed(k.failed), k.unverified && TEXT.unverified(k.unverified)].filter((x) => !!x) : [];
   const finished = read === "EMPTY" ? TEXT.empty : read === "PARTIAL" ? TEXT.partial : f.done;
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}${unit}` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || finished;
+  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stockOf(optionOf(m.stock.what))} ${m.stock.qty}${unit}` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || finished;
   return (
     <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" || read === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) || nothing ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
@@ -162,15 +162,15 @@ function AgentCard({ c, question, basis: b, m, unit, check, read, done, short }:
 
 /** 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로. 소리로 읽는 글도 이것이다 */
 export const conclusion = (m: Metrics, unit: string) =>
-  [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty, unit)].filter(Boolean).join(" ");
+  [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : m.discount ? TEXT.onlyDiscount(m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(optionOf(m.stock.what), m.stock.qty, unit)].filter(Boolean).join(" ");
 
 /** 같은 품번의 값을 서버의 규칙이 모은 것. fake: 가짜 모델이면 표지를 함께 */
-export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; card: StyleCard; others: Metrics[]; spots: RefObject<Map<string, DOMRect>>; move: boolean; fake: boolean }) {
+export function Insight({ m, card, total, others, spots, move, fake }: { m: Metrics; card: StyleCard; /** 모든 옵션의 지금 재고 (볼 수 있을 때만) */ total: number | null; others: Metrics[]; spots: RefObject<Map<string, DOMRect>>; move: boolean; fake: boolean }) {
   const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false), [broken, setBroken] = useState(false);
   const cells = [
     m.discount && { agentCd: "PRICE_REVIEW", n: m.discount, unit: "%", name: TEXT.discount, sub: TEXT.discountSub },
     m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty, card.unit, m.rank.dates) },
-    m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: card.unit, name: TEXT.stock, sub: TEXT.stockSub(m.stock.what) },
+    m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: card.unit, name: TEXT.stockOf(optionOf(m.stock.what)), sub: TEXT.stockSub(total === null ? null : `${total.toLocaleString("ko-KR")}${card.unit}`, / 외 \d+개$/.test(m.stock.what)) },
   ].filter((x) => !!x);
   useLayoutEffect(() => {
     if (!move || once.current || calm()) return;
