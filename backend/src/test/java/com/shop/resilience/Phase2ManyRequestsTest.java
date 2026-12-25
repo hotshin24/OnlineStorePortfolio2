@@ -237,17 +237,35 @@ class Phase2ManyRequestsTest {
             report("L7 결제", paid);
             assertThat(made(paid)).isEqualTo(50);
             budget(p, 0, 1_000_000);
-            List<String> half = together(25, 25, n -> { cancelOrder(who[ok[n]], Long.parseLong(r.get(ok[n]))); return n; });
+            List<String> half = together(25, 5, n -> { cancelOrder(who[ok[n]], Long.parseLong(r.get(ok[n]))); return n; });
             report("L7 절반 취소", half);
             assertThat(made(half)).isEqualTo(25);
             budget(p, 0, 500_000);
-            List<String> rest = together(25, 25, n -> { cancelOrder(who[ok[n + 25]], Long.parseLong(r.get(ok[n + 25]))); return n; });
+            List<String> rest = together(25, 5, n -> { cancelOrder(who[ok[n + 25]], Long.parseLong(r.get(ok[n + 25]))); return n; });
             report("L7 모두 취소", rest);
             assertThat(made(rest)).isEqualTo(25);
             budget(p, 0, 0);
         } finally {
             end(p);
         }
+    }
+
+    @Test
+    @DisplayName("L9 취소: 결제한 주문 25건을 25명이 함께 취소해도 모두 되고, 기다리다 끝나는 요청이 없다")
+    void l9CancelTogether() throws Exception {
+        long[] who = IntStream.range(0, 25).mapToLong(i -> copyMember("취소")).toArray(), id = new long[25];
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
+        for (int i = 0; i < 25; i++) {
+            id[i] = order(who[i], lines, null, null, quote(who[i], lines, null, null).paymentAmt());
+            pay(who[i], id[i]);
+        }
+        long t = System.nanoTime();
+        List<String> r = together(25, 25, n -> { cancelOrder(who[n], id[n]); return n; });
+        report("L9 " + (System.nanoTime() - t) / 1_000_000 + "ms", r);
+        long done = one("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_STATUS_CD = 'ALL_CANCELED' AND MEMBER_ID BETWEEN ? AND ?", who[0], who[24]);
+        System.out.println("LOAD L9 취소된 주문=" + done);
+        assertThat(made(r)).isEqualTo(25);
+        assertThat(done).isEqualTo(25);
     }
 
     /** 규칙의 누계 = 원장의 합 = 살아 있는 주문의 할인 합 */
