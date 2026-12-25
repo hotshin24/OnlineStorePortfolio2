@@ -1728,3 +1728,5 @@ CODES_BY_TABLE, GROUP_BY_TABLE = {}, {}
 # 2차 확정 13개 (DC-237 A~DC-266 A)는 phase2.py가 위 정의를 고쳐 만든다
 import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
+# 판매 후 환불 상세의 복합 FK가 가리킬 유일 키 (정산 WC-471 A). 다른 주문 상품의 배송을 잇지 못하게 한다. 첫 칸이 PK라 늘 유일하다
+next(t for t in T if t['t'] == 'DLV_SHIPMENT_REQUEST_ITEM')['idx'].append('UK `UK_DLV_SHIPMENT_REQUEST_ITEM_ID_ORDER_ITEM_ID` (`SHIPMENT_REQUEST_ITEM_ID`, `ORDER_ITEM_ID`) (판매 후 환불 상세의 복합 FK 부모, WC-471 A)')
