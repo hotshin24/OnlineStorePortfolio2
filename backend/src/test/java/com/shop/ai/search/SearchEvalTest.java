@@ -66,6 +66,7 @@ class SearchEvalTest {
         methods.keySet().forEach(m -> { out.put(m, new LinkedHashMap<>()); took.put(m, new double[0]); });
         double[] read = {};
         JsonMapper json = JsonMapper.builder().build();
+        JsonNode wishes = json.readTree(Files.readString(Path.of("../tools/search_eval/wishes.json")));   // 실제 찾기처럼 AI가 넘길 짧은 영어 말로 잰다
         for (JsonNode q : json.readTree(Files.readString(Path.of("../tools/search_eval/tune.json")))) {
             SearchState s = state(q.path("cond"));
             List<Hit> hits = null;
@@ -78,7 +79,7 @@ class SearchEvalTest {
                 List<Hit> ranked = hits;
                 for (int i = 0; i < (m.getKey().contains("_rerank-") ? 5 : REPEAT); i++) {
                     long t = System.nanoTime();
-                    ranked = ProductSearch.ranked(hits, q.path("q").asString(), m.getValue());
+                    ranked = ProductSearch.ranked(hits, wishes.path(q.path("id").asString()).asString(), m.getValue());
                     took.put(m.getKey(), add(took.get(m.getKey()), t));
                 }
                 assertThat(ranked).as(q.path("id").asString() + " " + m.getKey()).containsExactlyInAnyOrderElementsOf(hits);
