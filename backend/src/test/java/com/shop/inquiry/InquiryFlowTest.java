@@ -570,7 +570,7 @@ class InquiryFlowTest {
         assertThat((Map<String, Object>) queries.detail(id).body().get("abuse")).containsEntry("messageId", mine).containsEntry("reason", "INSULT").containsEntry("markedAt", NOW);
         assertThat(queries.mineOne(BASE + 1, no)).doesNotContainKey("abuse");
         assertThat(queries.mineOne(BASE + 1, no).toString()).doesNotContain("INSULT").doesNotContain("김민수");
-        assertThat(queries.search(null, null, null, false, false, false, true, no, null, null, null, null, null, null, null).rows()).singleElement().satisfies(x -> assertThat(x).containsEntry("abuse", true));
+        assertThat(queries.search(null, null, null, false, false, false, true, no, null, null, null, null, null, null, null).items()).singleElement().satisfies(x -> assertThat(x).containsEntry("abuse", true));
         assertThat(open(1)).isNotBlank();
 
         evaluations.unmark(id, ver(no), "잘못 표시함", ROOT);
