@@ -73,6 +73,7 @@ class ReviewFlowTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MovableClock clock;
     @Autowired ReviewSubmitService submits;
+    @Autowired ReviewWriteService writes;
     @Autowired ReviewReportService reports;
     @Autowired ReviewObjectionService objections;
     @Autowired ReviewAdminService admin;
@@ -945,7 +946,7 @@ class ReviewFlowTest {
             long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, agreed, List.of(photo(300, 400), photo(200, 200), photo(250, 200)));
             List<Long> p = mine(i, id).photos().stream().map(MyPhoto::mediaId).toList();
             long a = postOutside(p.get(0)), b = postOutside(p.get(1)), c = postOutside(p.get(2));
-            submits.marketingConsent(i.memberId, id, p.get(0), false);
+            writes.marketingConsent(i.memberId, id, p.get(0), false);
             assertThat(usageOf(a)).isEqualTo("TAKEDOWN_REQUESTED/RIGHTS_WITHDRAWN");
             assertThat(jdbc.queryForObject("SELECT USAGE_STATUS_CD FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = ?", String.class, b)).as("다른 사진은 그대로").isEqualTo("POSTED");
             submits.edit(i.memberId, id, ver(id), input(5, GOOD), List.of(p.get(0), p.get(2)), List.of());
