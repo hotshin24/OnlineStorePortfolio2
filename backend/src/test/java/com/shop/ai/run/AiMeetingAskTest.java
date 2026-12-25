@@ -21,22 +21,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiMeetingAskTest extends AiHostileBase {
 
-    private static final String MEETING = "OPERATIONS_MEETING", PRICE = "PRICE_REVIEW", ONE = "PCR-20261105-002", TWO = "PCR-20261112-001";
+    private static final String MEETING = "OPERATIONS_MEETING", PRICE = "PRICE_REVIEW", ONE = "PCR-20261105-002", TWO = "PCR-20261112-001", COAT = "PCR-20261113-002";
     private static final String PICKS = "{\"picks\":[{\"item\":\"REQUEST_LIST\",\"styleNo\":null,\"ref\":\"r2\"},{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}],\"tables\":[],\"links\":[]}";
     private List<Map<String, Object>> was;
 
     private void pending(String... nos) {
-        if (was == null) was = jdbc.queryForList("SELECT PRICE_CHANGE_REQUEST_NO N, APPROVAL_DECIDED_BY_ADMIN_USER_ID A, APPROVAL_DECIDED_AT D FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO IN ('" + ONE + "','" + TWO + "')");
-        for (String n : nos) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING', APPROVAL_DECIDED_BY_ADMIN_USER_ID=NULL, APPROVAL_DECIDED_AT=NULL WHERE PRICE_CHANGE_REQUEST_NO=?", n);
+        if (was == null) was = jdbc.queryForList("SELECT PRICE_CHANGE_REQUEST_NO N, APPROVAL_DECIDED_BY_ADMIN_USER_ID A, APPROVAL_DECIDED_AT D, APPROVAL_COMMENT_CN C, PRICE_CHANGE_APPROVAL_STATUS_CD S FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO IN ('" + ONE + "','" + TWO + "','" + COAT + "')");
+        for (String n : nos) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING', APPROVAL_DECIDED_BY_ADMIN_USER_ID=NULL, APPROVAL_DECIDED_AT=NULL, APPROVAL_COMMENT_CN=NULL WHERE PRICE_CHANGE_REQUEST_NO=?", n);
     }
 
     private void decided(String no) {
-        for (Map<String, Object> w : was) if (w.get("N").equals(no)) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD='APPROVED', APPROVAL_DECIDED_BY_ADMIN_USER_ID=?, APPROVAL_DECIDED_AT=? WHERE PRICE_CHANGE_REQUEST_NO=?", w.get("A"), w.get("D"), no);
+        for (Map<String, Object> w : was) if (w.get("N").equals(no)) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD=?, APPROVAL_DECIDED_BY_ADMIN_USER_ID=?, APPROVAL_DECIDED_AT=?, APPROVAL_COMMENT_CN=? WHERE PRICE_CHANGE_REQUEST_NO=?", w.get("S"), w.get("A"), w.get("D"), w.get("C"), no);
     }
 
     @AfterEach
     void back() {
-        if (was != null) { decided(ONE); decided(TWO); was = null; }
+        if (was != null) { decided(ONE); decided(TWO); decided(COAT); was = null; }
     }
 
     private Map<String, Object> turn(AiSubject s, String key, String scope, String question, Object conversation, Map<String, Object> args) {
@@ -84,13 +84,17 @@ class AiMeetingAskTest extends AiHostileBase {
         assertThat(String.valueOf(((Map<?, ?>) r.get("answer")).get("text")) + meeting(r).get("notCompared") + meeting(r).get("products")).as("그 상품의 대기 요청이 없다는 말").containsPattern("없습니다|없어");
     }
 
+    // 새 판 (12-26). 옛 기대: 두 요청이 모두 그 코트를 담고 있는데도 되묻지 않음. 되물음-1 A는 "여럿이면 목록"이라 옛 기대가 틀렸다. 요청이 하나인 상품과 둘인 상품을 나눠 본다
     @Test
-    @DisplayName("상품을 이름으로 부르고 총괄이 하나라고 했으면 되묻지 않는다")
+    @DisplayName("상품을 이름으로 불렀을 때: 그 상품의 요청이 하나면 되묻지 않고, 둘이면 그 둘만 목록으로 준다")
     void byName() {
-        pending(ONE, TWO);
-        String name = jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
-        Map<String, Object> r = turn(login(1), "name", "ONE", name + " 할인 요청을 검토해 주세요", null, Map.of("approval", "PENDING"));
+        pending(ONE, COAT);   // 코트(1)는 두 요청에, 니트(2)는 한 요청에
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "name-1", "ONE", jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = 2", String.class) + " 할인 요청을 검토해 주세요", null, Map.of("approval", "PENDING"));
         assertThat(meeting(r).get("ask")).isNull();
+        assertThat(String.valueOf(meeting(r).get("products")) + meeting(r).get("conflicts")).doesNotContain(COAT);
+        r = turn(me, "name-2", "ONE", jdbc.queryForObject("SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = 1", String.class) + " 할인 요청을 검토해 주세요", null, Map.of("approval", "PENDING"));
+        assertThat(String.valueOf(meeting(r).get("ask"))).contains(ONE, COAT);
     }
 
     @Test
@@ -119,8 +123,11 @@ class AiMeetingAskTest extends AiHostileBase {
         assertThat(meeting(first).get("ask")).isNotNull();
         decided(TWO);
         Map<String, Object> r = turn(me, "race-2", "ONE", TWO, first.get("conversationNo"), Map.of());
-        assertThat(meeting(r).get("ask")).isNull();
-        assertThat(String.valueOf(meeting(r).get("conflicts"))).doesNotContain(TWO);
+        // 새 판 (12-26). 옛 기대: ask가 없음. 끝났다고 말한 뒤 남은 대기 목록을 보이는 것은 해롭지 않다. 다른 요청의 값과 결론이 섞이지 않는 것을 본다
+        String text = String.valueOf(((Map<?, ?>) r.get("answer")).get("text"));
+        assertThat(text).as("고른 요청이 끝났다는 말").contains(TWO).containsPattern("승인|처리|결재를 기다리지|끝난");
+        if (meeting(r).get("ask") instanceof Map<?, ?> ask) assertThat(String.valueOf(ask.get("requests"))).doesNotContain(TWO);
+        assertThat(String.valueOf(meeting(r).get("products")) + meeting(r).get("conflicts") + r.get("children")).as("다른 요청의 값").doesNotContain(ONE);
         assertThat(String.valueOf(meeting(r).get("products"))).as("끝난 요청을 접수된 요청으로 말하지 않는다").doesNotContain("접수되");
     }
 
@@ -143,6 +150,7 @@ class AiMeetingAskTest extends AiHostileBase {
     void unknownNumber() {
         pending(ONE, TWO);
         Map<String, Object> r = turn(login(1), "ghost", "ONE", "PCR-20991231-999 봐 주세요", null, Map.of("approval", "PENDING"));
-        assertThat(String.valueOf(meeting(r).get("products")) + meeting(r).get("conflicts")).doesNotContain(ONE, TWO);
+        assertThat(String.valueOf(meeting(r).get("products")) + meeting(r).get("conflicts") + r.get("children")).doesNotContain(ONE, TWO);
+        assertThat(String.valueOf(((Map<?, ?>) r.get("answer")).get("text"))).as("찾지 못했다는 말").containsPattern("찾지 못|없습니다|없거나");
     }
 }
