@@ -8,12 +8,9 @@ DELIVERY_POLICY	ACCIDENT_NOTICE_PERIOD	2차	배송 사고 서버(AccidentService
 DELIVERY_POLICY	COMPENSATION_DUE_PERIOD	2차	배송 사고 서버(AccidentService)가 그룹에서 바로 읽음. 없으면 그 처리만 거절
 DELIVERY_POLICY	COURIER_LIABILITY_PERIOD	2차	배송 사고 서버(AccidentService)가 그룹에서 바로 읽음. 없으면 그 처리만 거절
 DELIVERY_POLICY	COURIER_LOG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
-PAYMENT_POLICY	ADMIN_GRANT_APPROVAL_LIMIT_AMT	2차	적립금·예치금·대사 서버를 만들 때 (15번)
-PAYMENT_POLICY	ADMIN_GRANT_SUM_DAYS	2차	적립금·예치금·대사 서버를 만들 때 (15번)
 PAYMENT_POLICY	LEDGER_RETENTION	2차	적립금·예치금·대사 서버를 만들 때 (15번)
 PAYMENT_POLICY	PG_API_LOG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
 PAYMENT_POLICY	PG_PERF_AGG_RETENTION	2차	파티션 정리 프로시저(V77)가 표 목록에서 골라 읽음
-PAYMENT_POLICY	POINT_RESTORE_GRACE_DAYS	2차	적립금·예치금·대사 서버를 만들 때 (15번)
 PAYMENT_POLICY	RECON_RETENTION	2차	적립금·예치금·대사 서버를 만들 때 (15번)
 PROMOTION_POLICY	APPROVAL_BUDGET_AMT_LIMIT	2차	프로모션 서버(PromotionPolicy)가 바로 읽음. 없어도 앱이 뜸
 PROMOTION_POLICY	APPROVAL_DISCOUNT_RT_LIMIT	2차	프로모션 서버(PromotionPolicy)가 바로 읽음. 없어도 앱이 뜸
