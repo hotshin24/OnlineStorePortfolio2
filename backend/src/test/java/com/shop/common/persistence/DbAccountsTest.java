@@ -153,7 +153,8 @@ class DbAccountsTest {
     @Test
     @DisplayName("서버가 마이그레이션을 하지 않을 때 DB의 판이 다르면 켜지지 않는다")
     void schemaVersion() throws Exception {
-        new SchemaVersionCheck(jdbc).afterPropertiesSet();
+        new SchemaVersionCheck(jdbc, true).afterPropertiesSet();
+        new SchemaVersionCheck(jdbc, false).afterPropertiesSet();
         assertThatThrownBy(() -> SchemaVersionCheck.check(43, 41)).hasMessageContaining("서버 V43, DB V41");
         assertThatThrownBy(() -> SchemaVersionCheck.check(41, 43)).isInstanceOf(IllegalStateException.class);
     }
