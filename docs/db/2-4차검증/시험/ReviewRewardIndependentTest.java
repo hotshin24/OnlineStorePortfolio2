@@ -62,8 +62,17 @@ class ReviewRewardIndependentTest {
         @Override public Instant instant() { return at.get(); }
     }
 
+    /** 합쳐진 계정: 옛 회원 → 남은 회원. 병합 서버가 아직 없어 이 표로 대신한다 */
+    static final Map<Long, Long> MERGED = new ConcurrentHashMap<>();
+
     @TestConfiguration(proxyBeanMethods = false)
     static class Clocks {
+        @Bean @Primary com.shop.payment.point.MemberMergeView mergedMembers() {
+            return new com.shop.payment.point.MemberMergeView() {
+                @Override public Collection<Long> absorbedBy(long m) { return MERGED.entrySet().stream().filter(e -> e.getValue() == m).map(Map.Entry::getKey).toList(); }
+                @Override public long survivorOf(long m) { return MERGED.getOrDefault(m, m); }
+            };
+        }
         @Bean @Primary MovableClock reviewClock() {
             MovableClock c = new MovableClock();
             c.set(NOW);
@@ -206,7 +215,7 @@ class ReviewRewardIndependentTest {
             // 90일이 지나 고객은 고치지 못한다. 관리자가 사진을 지우기로 확정한 것과 같은 셈을 본다
             long ledger = jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, id);
             var c = new java.util.concurrent.atomic.AtomicReference<PointLedgerService.Clawback>();
-            inTx(() -> c.set(points.clawback(ledger, "REVIEW:PHOTO_REMOVED", 1500, 0, null, null)));
+            inTx(() -> c.set(points.clawbackTo(ledger, "REVIEW:PHOTO_REMOVED", 1500, 0, null, null)));
             System.out.println("[23] 일부만 거둠, 쓴 것 " + used + ": " + c.get());
         } else submits.delete(a.memberId, id);
         long took = 3000 - points.balance(a.memberId);
@@ -269,6 +278,93 @@ class ReviewRewardIndependentTest {
         submits.delete(a.memberId, id);
         System.out.println("[23] PYC-256 B 다시 준 적립, 사라짐 " + gone + " → " + points.balance(a.memberId) + " " + rewardsOf(id));
         assertThat(points.balance(a.memberId)).isEqualTo(after);
+        books(a.memberId);
+    }
+
+    private long rewardLedger(long reviewId) { return jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", Long.class, reviewId); }
+
+    private PointLedgerService.Clawback take(long ledger, String cause, long due) {
+        var c = new AtomicReference<PointLedgerService.Clawback>();
+        inTx(() -> c.set(points.clawbackTo(ledger, cause, due, 0, null, null)));
+        return c.get();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] PYC-256 B 계정을 합쳐 옮긴 적립: 옮긴 뒤 사라짐 {0} → 지우면 {1}원 거둠")
+    @org.junit.jupiter.params.provider.CsvSource({"false,500", "true,200"})
+    @DisplayName("[23] 500원을 받아 200원을 쓴 뒤 다른 계정으로 합쳤다. 남은 300원이 살아 있으면 500원을, 새 계정에서 사라졌으면 쓴 200원만 새 계정에서 거둔다")
+    void movedReward(boolean gone, long taken) {
+        Item a = buy(1), b = buy(2);
+        writtenPolicy(500, null);
+        long id = write(a);
+        use(a, 200);
+        other(b, 1000);
+        long ledger = rewardLedger(id);
+        try {
+            inTx(() -> points.move(a.memberId, b.memberId));
+            MERGED.put(a.memberId, b.memberId);
+            assertThat(points.balance(b.memberId)).isEqualTo(1300);
+            if (gone) {
+                clock.set(LocalDateTime.of(2028, 1, 10, 12, 0));
+                inTx(() -> points.expire(b.memberId));
+                assertThat(points.balance(b.memberId)).isEqualTo(1000);
+            }
+            long before = points.balance(b.memberId);
+            take(ledger, "S23:MOVED", 500);
+            System.out.println("[23] PYC-256 B 옮긴 적립, 사라짐 " + gone + ": " + before + " → " + points.balance(b.memberId));
+            assertThat(before - points.balance(b.memberId)).isEqualTo(taken);
+            assertThat(points.balance(a.memberId)).isZero();
+            books(b.memberId);
+        } finally { MERGED.clear(); }
+    }
+
+    @Test
+    @DisplayName("[23] PYC-256 B 합계 기준: 100 → 100 → 250 → 200 → 500 → 900으로 물어도 늘어난 만큼만 거두고 500원을 넘지 않는다")
+    void totalsOnlyGrow() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long ledger = rewardLedger(write(a));
+        other(a, 1000);
+        long[] due = {100, 100, 250, 200, 500, 900}, left = {1400, 1400, 1250, 1250, 1000, 1000};
+        for (int i = 0; i < due.length; i++) {
+            take(ledger, "S23:TOTAL:" + i, due[i]);
+            assertThat(points.balance(a.memberId)).as(i + "번째, 합계 " + due[i]).isEqualTo(left[i]);
+        }
+        books(a.memberId);
+    }
+
+    @Test
+    @DisplayName("[23] PYC-256 B 같은 요청 키는 처음 결과를 돌려준다: 처음에 잔액이 없어 0원을 거두었으면, 나중에 적립금이 생긴 뒤 같은 요청이 다시 와도 더 거두지 않는다")
+    void sameCauseAfterNothingTaken() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long ledger = rewardLedger(write(a));
+        use(a, 500);
+        var first = take(ledger, "S23:SAME", 500);
+        assertThat(first.takenAmt()).isZero();
+        assertThat(first.shortageAmt()).isEqualTo(500);
+        other(a, 1000);
+        var again = take(ledger, "S23:SAME", 500);
+        System.out.println("[23] PYC-256 B 처음 0원 뒤 같은 요청: " + again + ", 잔액 " + points.balance(a.memberId));
+        assertThat(points.balance(a.memberId)).isEqualTo(1000);
+    }
+
+    @Test
+    @DisplayName("[23] PYC-256 B 거두는 중에 서버가 죽은 것처럼 DB 연결을 끊는다: 아무것도 남지 않고, 같은 요청을 다시 하면 한 번만 거둔다")
+    void connectionKilled() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long ledger = rewardLedger(write(a));
+        use(a, 200);
+        other(a, 1000);
+        assertThatThrownBy(() -> inTx(() -> {
+            points.clawbackTo(ledger, "S23:KILL", 500, 0, null, null);
+            long con = jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class);
+            try (ExecutorService other = Executors.newSingleThreadExecutor()) { other.submit(() -> jdbc.execute("KILL " + con)).get(); } catch (Exception e) { throw new IllegalStateException(e); }
+        })).isNotNull();
+        assertThat(points.balance(a.memberId)).as("끊긴 것은 없던 일").isEqualTo(1300);
+        books(a.memberId);
+        for (int i = 0; i < 2; i++) assertThat(take(ledger, "S23:KILL", 500).takenAmt()).isEqualTo(500);
+        assertThat(points.balance(a.memberId)).isEqualTo(800);
         books(a.memberId);
     }
 
@@ -484,8 +580,7 @@ class ReviewRewardIndependentTest {
         jdbc.update("DELETE FROM PRM_REVIEW_REWARD WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID > ? AND SOURCE_BUDGET_LEDGER_ID IS NOT NULL", BASE);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID > ?", BASE);
-        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? AND ORIGINAL_POINT_LEDGER_ID IS NOT NULL", BASE);
-        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ?", BASE);
+        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? ORDER BY POINT_LEDGER_ID DESC", BASE);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID > ?", BASE);
         jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY WHERE DISCOUNT_POLICY_ID > ?", BASE);
         jdbc.update("DELETE FROM CLM_CLAIM_ITEM WHERE CLAIM_ID > ?", BASE);
