@@ -50,7 +50,7 @@ export function Past({ turn, no, children }: { turn: AiTurn; no: number; childre
 }
 
 /** 누가 말하는 차례인지. 뒷자리에서도 읽히게 크게. 말하는 것은 사람과 진행자 둘뿐이고, 에이전트는 함께 조사한다 */
-const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "사람이 말하는 중", confirm: "들은 문장을 확인해 주세요", waiting: "AI가 조사하는 중", reading: "진행자가 말하는 중" };
+const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "사람이 말하는 중", confirm: "들은 문장을 확인해 주세요", sending: "질문을 보냈습니다", waiting: "AI가 조사하는 중", reading: "진행자가 말하는 중" };
 
 /**
  * 묻는 칸 하나로 처음과 이어 묻기를 모두 한다. 말과 글을 언제든 바꿔 쓴다 (HACDS-1 A, HACDS-2 A). 상태와 규칙은 lib/meetingVoice.ts(13번)에 있다.

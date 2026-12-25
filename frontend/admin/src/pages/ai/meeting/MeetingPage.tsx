@@ -43,7 +43,7 @@ function Room({ agent }: { agent: AiAgent }) {
   const styleNo = picked.at === turn?.key && turn ? picked.no : asked ?? (styleNos.length === 1 ? styleNos[0] : null);
   // 말로 시작한 회의의 답만 저절로 읽는다. 글로만 묻거나 새로고침으로 다시 열린 답은 읽지 않는다
   const spoke = useRef(false), waiting = useRef(false);
-  const v = useMeetingVoice({ busy: c.busy, onSend: (t) => { const ok = !!c.ask(t, turn && styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined); waiting.current = ok && spoke.current; return ok; } });
+  const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !!c.ask(t, turn && styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined); waiting.current = ok && spoke.current; return ok; } });
   const { saying } = v, voice = { ...v, press: () => { spoke.current = true; v.press(); } };
   useEffect(() => {
     if (c.busy || !told || !waiting.current) return;
