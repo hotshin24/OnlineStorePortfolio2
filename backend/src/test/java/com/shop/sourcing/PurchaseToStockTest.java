@@ -542,6 +542,24 @@ class PurchaseToStockTest {
     }
 
     @Test
+    @DisplayName("나눠 받은 입고의 정정 (23번이 찾음): 10장씩 두 번 받고 첫 입고만 검수했으면 첫 입고를 0장으로 못 고친다. 둘째 입고는 0장으로 고칠 수 있다")
+    void correctionOfSplitReceipt() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        long pm = plan(no, M);
+        String first = receive(no, Map.of(M, 10)), second = receive(no, Map.of(M, 10));
+        String in = as(() -> inspections.register(first, null, null));
+        as(() -> { inspections.save(in, iver(in), List.of(new Checked(pm, "202611", 10, 0, null, 0, 0))); return null; });
+        as(() -> inspections.complete(in, iver(in)));
+        code(() -> receipts.correct(first, "0장", List.of(new Corrected(pm, 0))), ErrorCode.RECEIPT_STATE_CONFLICT);
+        code(() -> receipts.correct(first, "9장", List.of(new Corrected(pm, 9))), ErrorCode.RECEIPT_STATE_CONFLICT);
+        assertConsistent(no);
+        as(() -> receipts.correct(second, "오지 않음", List.of(new Corrected(pm, 0))));
+        assertThat(jdbc.queryForObject("SELECT RECEIVED_QTY FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Integer.class, pm)).isEqualTo(10);
+        assertConsistent(no);
+    }
+
+    @Test
     @DisplayName("정정: 100장을 98장으로 고치면 원장이 되돌리고 다시 적힌다. 검수한 수량보다 적게는 안 되고, 검수도 정정할 수 있다")
     void corrections() {
         long sp = supplier("LARGE");
