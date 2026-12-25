@@ -50,6 +50,7 @@ export function AnswerNotes({ answer: a, partial, ko = false }: { answer: AiAnsw
           ))}
         </ul>
       )}
+      {!partial && a.execution && <p role="note">{a.execution.text}</p>}
       {partial && <p>{ko ? "확인하지 못한 것이 있어 답이 모자랄 수 있어요." : "Some information couldn't be checked, so this answer may be incomplete."}</p>}
       {a.links.length > 0 && (
         <ul>

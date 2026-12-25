@@ -160,6 +160,7 @@ class AiToolDbTest {
     @DisplayName("E12: 도구가 쓸 수 없다고 한 인자는 조회 실패가 아니라 인자 거절")
     void badArgument() {
         assertThat(call(root, one("p", true, c -> { throw new AiTool.BadArgument("기간"); }), "p").denial()).isEqualTo(Denial.ARGUMENT);
+        assertThat(call(root, one("p", true, c -> { throw new AiTool.NotPermitted(); }), "p").denial()).as("0건이 아니라 권한 거절 (HX-32)").isEqualTo(Denial.PERMISSION);
     }
 
     @Test

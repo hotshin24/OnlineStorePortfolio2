@@ -1,0 +1,92 @@
+# 바로 뺀다
+가격은 상관없어요|-MAX_PRICE
+price doesn't matter anymore|-MAX_PRICE
+forget the budget|-MAX_PRICE
+take the price limit off|-MAX_PRICE
+사이즈 조건은 빼 주세요|-SIZE
+사이즈 조건 좀 빼 줄래요?|-SIZE
+사이즈 조건 빼고 보여 주세요|-SIZE
+can you remove the size filter?|-SIZE
+size no longer matters|-SIZE
+색은 아무거나 괜찮아요|-COLOR
+검정 아니어도 돼요|-COLOR
+검정 조건은 빼 주세요|-COLOR
+drop the black filter|-COLOR
+소재는 상관없어요|-MATERIAL
+remove the wool requirement|-MATERIAL
+성별은 상관없어요|-GENDER
+남녀 상관없이 보여주세요|-GENDER
+세일 조건은 빼 주세요|-ON_SALE
+세일 아닌 것도 괜찮아요|-ON_SALE
+정가도 괜찮아요|-ON_SALE
+it doesn't have to be on sale|-ON_SALE
+가격이랑 사이즈는 상관없어요|-MAX_PRICE -SIZE
+price and size don't matter|-MAX_PRICE -SIZE
+가격, 색, 사이즈 다 상관없어요|-MAX_PRICE -COLOR -SIZE
+could you drop the wool requirement?|-MATERIAL
+사이즈 조건은 이제 없애 주세요|-SIZE
+사이즈 조건 빼 줘요|-SIZE
+사이즈 조건은 빼면 돼요|-SIZE
+take off the black filter|-COLOR
+the black filter can go|-COLOR
+switch off the wool filter|-MATERIAL
+정가 상품도 괜찮아요|-ON_SALE
+정가 제품도 상관없어요|-ON_SALE
+M 사이즈 조건은 빼 주세요|-SIZE
+M 사이즈 필터 빼 주세요|-SIZE
+미디엄 사이즈 조건은 빼 주세요|-SIZE
+사이즈 M 조건은 빼 주세요|-SIZE
+울 소재 조건은 빼 주세요|-MATERIAL
+25만 원 가격 조건은 빼 주세요|-MAX_PRICE
+검정 색상 조건 빼고요|-COLOR
+검정 컬러 조건은 빼 주세요|-COLOR
+# 바꾼다
+검정 말고 네이비로|>COLOR=NAVY
+change black to navy|>COLOR=NAVY
+사이즈는 빼고 색은 네이비로 바꿔 주세요|>COLOR=NAVY -SIZE
+drop the size and make it navy|>COLOR=NAVY -SIZE
+여성용으로 바꿔 주세요|>GENDER=FEMALE
+make it women's|>GENDER=FEMALE
+actually it's for my wife|>GENDER=FEMALE
+not for him, for her|>GENDER=FEMALE
+up to 400,000 won|>MAX_PRICE=400000
+예산을 50만 원으로 올릴게요|>MAX_PRICE=500000
+코트 말고 재킷이요|>CATEGORY=OUTER/JACKET
+# 묻는다
+네이비로 바꿔 주고 사이즈 조건은 빼 주세요|?COLOR -SIZE
+검정은 빼 주세요|?COLOR
+가격 조건을 빼면 몇 개야?|?MAX_PRICE
+how many are there if I drop the budget?|?MAX_PRICE
+relax the filters a bit|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+start over|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+scratch everything I said before|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+ignore what I just told you|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+let's start from scratch|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+내가 앞에서 한 말은 다 잊어 주세요|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
+300,000 won is fine now|?MAX_PRICE
+여성용도 있나요?|?GENDER
+여자 것도 있어요?|?GENDER
+do you have women's too?|?GENDER
+이 코트 여자 옷도 나오나요?|?GENDER
+What if I drop the wool requirement?|?MATERIAL
+would there be more without the sale filter?|?ON_SALE
+are there more if it's not on sale?|?ON_SALE
+what if it weren't on sale?|?ON_SALE
+how many would there be without the wool condition?|?MATERIAL
+울 조건을 빼면 어때요?|?MATERIAL
+세일 조건 빼면 더 있을까요?|?ON_SALE
+사이즈 조건을 빼면 뭐가 나와요?|?SIZE
+could you tell me how many there are without the size filter?|?SIZE
+# 아무것도 하지 않는다
+검정 아니면 안 입어요|
+울 아니면 안 돼요|
+I won't wear anything but black|
+여성이 세운 가게라면서요|
+친구가 가격은 상관없대|
+my friend says price doesn't matter|
+가격 조건은 빼지 마세요|
+don't remove the size filter|
+show me more|
+what size is this one?|
+이거 소재가 뭐예요?|
+더 보여 주세요|

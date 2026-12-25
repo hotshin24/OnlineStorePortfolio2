@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import { AnswerTables } from "../../../components/ai/AiAnswerView";
+import { AnswerTables, Execution } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
@@ -163,9 +163,9 @@ function Stage({ run, runNo, question, done, again, prior, before, voice }: { ru
         <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
       </div>
       {first?.discount && again && done && over.every(good) && <p className={stage.answer} data-say>{TEXT.answerLine}</p>}
-      <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} done={done} merging={merging} voice={voice} spots={spots}>
+      <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
         {first ? <Insight m={first} card={card} others={others} fake={readAnswer(run!.answer)?.fake === true} />
-          : ok && l.length > 0 ? <section className={stage.incomplete}>{found && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
+          : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={found?.systemCheck && came("DAILY_CHECK_EXPLAINER") ? found.systemCheck : null} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live && ok}>
@@ -182,25 +182,27 @@ function Report({ run }: { run: AiRun }) {
   const name = (x: string) => renamed(x, all, (c) => faceOf(c.agentCd, c.name).name), m1 = found?.conflicts[0]?.styleNo, unit = useStyleCard(m1 && found!.conflicts.every((c) => c.styleNo === m1) ? m1 : undefined, undefined).unit;
   const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
+  const byServer = found !== null && found.compared !== null;   // 부분의 글을 서버가 썼으면 "AI 작성"이라고 하지 않는다
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
+        {answer.execution && <Execution e={answer.execution} />}
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
         {found ? <Conflicts m={found} name={name} unit={unit} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
         {parts.length > 0 && (
           <details>
-            <summary>{TEXT.answers} {parts.length}개 · {TEXT.aiWritten}</summary>
+            <summary>{TEXT.answers} {parts.length}개{!byServer && ` · ${TEXT.aiWritten}`}</summary>
             <div className={styles.body}>
-              <p className={form.small}>{TEXT.answersNote}</p>
+              {!byServer && <p className={form.small}>{TEXT.answersNote}</p>}
               {parts.length > 0 && (
                 <section>
                   <h3>부분별 정리</h3>
-                  <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
+                  <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{faceOf(c.agentCd, c.name).name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}{!AI_BADGE[c.agentCd] && !byServer && ` · ${TEXT.aiWritten}`}</span> <span className={styles.lead}>{c.answer.text}</span>
                     <AnswerTables tables={readAnswer({ ...c.answer, tables: c.answer.tables ?? [] })?.tables ?? []} max={3} />
                     {(found?.basis ?? []).filter((b) => b.agent === c.name).map((b, i) => <p key={i} className={form.small}>근거: {[b.what, b.period, b.scope, b.readAt && `${shortDateTime(b.readAt)} 기준`, !b.whole && "일부만 읽음"].filter(Boolean).join(" · ")}</p>)}
                   </li>)}</ul>

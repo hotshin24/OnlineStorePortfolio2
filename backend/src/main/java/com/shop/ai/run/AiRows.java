@@ -76,4 +76,8 @@ public final class AiRows {
         public Long brandId;
         public int childCnt;
     }
+
+    public static class StyleUnit {
+        public String styleNo, styleNm, largeCategoryCd;
+    }
 }

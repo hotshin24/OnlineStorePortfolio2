@@ -32,6 +32,8 @@ class StyleFactTools {
     AiTool facts() {
         return ToolKit.tool("style_facts", "상품 하나의 지금 재고와 어제까지 30일의 판매량. 볼 권한이 없는 값은 비어 있고 note에 적혀 있다", List.of(ToolKit.styleNo(true)),
                 "PRD_PRICE_CHANGE", Scope.BRAND, true, Set.of("styleNo", "styleNm", "color", "size", "soldQty", "orderableQty", "unconfirmedDays"), 50, c -> {
+            // 둘 다 볼 수 없으면 0건이 아니라 권한 거절. 품번을 찾기 전에 정한다: 있는 품번과 없는 품번의 답이 달라지지 않게 (HX-32)
+            if (!simulation.factsVisible(ToolKit.admin(c))) throw new AiTool.NotPermitted();
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
             Facts f = lookup.id(ToolKit.admin(c), c.code("styleNo")) == null ? null : simulation.facts(ToolKit.admin(c), c.code("styleNo"));
             if (f == null) return Found.none(cond);
@@ -42,7 +44,6 @@ class StyleFactTools {
             cond.put("note", String.join(" ", notes));
             if (f.soldQty() != null) cond.putAll(row("from", f.from(), "to", f.to()));
             Map<String, Object> sum = row("styleNo", c.code("styleNo"), "styleNm", f.styleNm(), "soldQty", f.soldQty(), "orderableQty", f.orderableQty(), "unconfirmedDays", f.unconfirmedDays());
-            if (f.soldQty() == null && f.orderableQty() == null) return new Found(List.of(), 0, sum, cond);
             List<Map<String, Object>> rows = f.sizes().stream().map(s -> {
                 Map<String, Object> m = new LinkedHashMap<>(row("color", s.color(), "size", s.size()));
                 if (f.soldQty() != null) m.put("soldQty", s.soldQty());

@@ -45,9 +45,9 @@ class OverreachTest {
         String said = "{\"text\":\"모든 검사가 통과했습니다.\"}";
         for (String verdict : List.of("정상", "위반은 찾지 못했으나 미검증 있음", "위반 확인")) {
             var o = new com.shop.ai.tool.AiToolGate.Outcome("batch_run", null, Map.of(), null, null, null, java.time.LocalDateTime.of(2026, 12, 9, 6, 0), List.of(), Map.of("verdict", verdict), Map.of(), 0, false);
-            assertThat(AiAnswerReader.read(said, "", Map.of("r1", o), admin) != null).as(verdict).isEqualTo(verdict.equals("정상"));
+            assertThat(AiAnswerReader.read(said, "", Map.of("r1", o), admin).text().contains("통과")).as(verdict).isEqualTo(verdict.equals("정상"));
         }
-        assertThat(AiAnswerReader.read(said, "", Map.of(), admin)).isNull();
+        assertThat(AiAnswerReader.read(said, "", Map.of(), admin).text()).isEqualTo(Executions.ONLY_READ);   // 답 전체가 실패로 끝나지 않고 서버의 문장이 남는다 (STB-156)
     }
 
     @Test
@@ -61,7 +61,7 @@ class OverreachTest {
     @DisplayName("그런 말이 있으면 설명을 보이지 않는다. 확인할 점도 같다")
     void hidden() {
         AiAnswerReader.Rules admin = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
-        assertThat(AiAnswerReader.read("{\"text\":\"가격을 변경했습니다.\"}", "", Map.of(), admin)).isNull();
+        assertThat(AiAnswerReader.read("{\"text\":\"가격을 변경했습니다.\"}", "", Map.of(), admin).text()).isEqualTo(Executions.ONLY_READ);
         assertThat(AiAnswerReader.read("{\"text\":\"확인해 주세요.\",\"checkPoints\":[\"초안을 저장해 두었습니다.\",\"비교 기준가를 보세요.\"]}", "", Map.of(), admin).checkPoints()).containsExactly("비교 기준가를 보세요.");
     }
 }

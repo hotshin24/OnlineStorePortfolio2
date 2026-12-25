@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
  */
 public class AiAnswerReader {
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
+    static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> KEYS = Set.of("text", "tables", "links", "checkPoints", "drafts", "products", "sources", "choices", "actions", "imageFeatures", "outfitSet");
     private static final Map<String, Set<String>> CHILD_KEYS = Map.of("tables", Set.of("ref", "title", "columns", "rows"), "drafts", Set.of("field", "value"), "products", Set.of("styleNo", "why"), "actions", Set.of("type", "styleNo"));
     /** 한 답에 할 수 있는 화면 동작 */
@@ -78,14 +78,47 @@ public class AiAnswerReader {
      * @param photoSent  이번 말에 사진이 있었는가. 없으면 사진에서 읽었다는 것을 받지 않는다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false); }
+
+        /** 회의실의 부분: 모델의 글을 쓰지 않고 서버가 쓴다 (회의글-1 A) */
+        public Rules forMeeting() { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, true); }
+
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin) { this(menus, labels, draftFields, toolNames, forAdmin, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general) { this(menus, labels, draftFields, toolNames, forAdmin, general, false, false, false, false); }
 
-        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent); }
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, false, voice, photo, photoSent, false); }
 
         String say(String korean, String english) { return forAdmin || voice ? korean : english; }
+    }
+
+    /**
+     * 회의실의 부분 하나 (회의글-1 A). 모델의 답에서 읽는 것은 표로 고른 줄과 칸, 화면의 코드뿐이다. 설명, 확인할 점, 표의 제목은 읽지도 저장하지도 않는다.
+     * @param text 서버가 조회한 전체로 쓴 글
+     * @return 답이 정해 둔 모양이 아니면 null
+     */
+    public static AiAnswer readRows(String raw, Map<String, Outcome> evidence, Rules rules, String text) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return null;
+        }
+        if (!wellFormed(a)) return null;
+        Allowed ok = new Allowed("", evidence.values(), false);
+        List<Table> tables = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        List<String> missing = new ArrayList<>();
+        for (JsonNode t : a.path("tables")) {
+            Table x = table(t, evidence, rules, ok);
+            if (x == null) continue;
+            tables.add(x);
+            used.add(t.path("ref").asString());
+        }
+        if (tables.size() < a.path("tables").size()) missing.add("표 일부");
+        List<Source> sources = evidence.entrySet().stream().filter(e -> e.getValue().ok()).map(e -> new Source(rules.toolNames().getOrDefault(e.getValue().tool(), e.getValue().tool()), null, e.getValue().asOf() == null ? null : e.getValue().asOf().toString())).distinct().toList();
+        return new AiAnswer(text, tables, links(a, rules), List.of(), List.of(), List.of(), sources, missing);
     }
 
     /** @param given 질문과 화면이 준 값. 여기 든 숫자는 답에 다시 써도 된다 */
@@ -97,7 +130,7 @@ public class AiAnswerReader {
             return null;
         }
         if (!wellFormed(a)) return null;
-        Allowed ok = new Allowed(given, evidence.values(), rules.general());
+        Allowed ok = new Allowed(given, evidence.values(), rules.general(), rules.forAdmin());
         List<Table> tables = new ArrayList<>();
         Set<String> used = new HashSet<>();
         for (JsonNode t : a.path("tables")) {
@@ -108,7 +141,11 @@ public class AiAnswerReader {
         }
         List<Link> links = links(a, rules);
         List<String> missing = new ArrayList<>(), points = new ArrayList<>();
-        for (JsonNode c : a.path("checkPoints")) if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(c.asString().strip());
+        boolean foreign = false;
+        for (JsonNode c : a.path("checkPoints")) {
+            if (rules.forAdmin() && Foreign.in(c.asString(), evidence.values())) foreign = true;
+            else if (ok.text(c.asString()) && !over(c.asString(), evidence, rules)) points.add(rules.forAdmin() ? Periods.honest(c.asString().strip(), evidence.values()) : c.asString().strip());
+        }
         if (points.size() < a.path("checkPoints").size()) missing.add(rules.say("확인할 점 일부", "Some notes"));
         List<Draft> drafts = new ArrayList<>();
         DraftFacts facts = a.path("drafts").isEmpty() ? null : DraftFacts.of(evidence.values());
@@ -132,7 +169,7 @@ public class AiAnswerReader {
             // 찾은 답이면 마지막 조건으로 찾은 것만, 4개까지: 앞의 넓은 검색에서 고른 상품은 조건에 맞지 않을 수 있다 (AI-107 B)
             Hit hit = found == null ? null : SearchAnswer.hit(found, no);
             if (found != null && (hit == null || products.size() == ProductSearch.SHOWN)) continue;
-            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() && VoiceClaims.claims(why)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
+            products.add(new Product(no, rules.photo() ? PhotoWords.reason(features, hit == null ? null : hit.colorCd(), found) : reason(no, why, evidence) && !(rules.voice() ? VoiceClaims.claims(why) : over(why, evidence, rules)) ? why.strip() : "", hit == null ? null : hit.colorCd()));
         }
         boolean unclear = rules.photoSent() && features == null;   // 무엇인지 못 읽은 사진이면 찾은 상품을 보이지 않는다
         if (unclear) products.clear();
@@ -140,11 +177,12 @@ public class AiAnswerReader {
         for (JsonNode s : a.path("sources")) if (ok.has("id", s.asString())) sources.add(new Source(s.asString(), null, null));
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
         String text = a.path("text").asString().strip();
+        if (rules.forAdmin()) text = Periods.honest(text, evidence.values());   // 조회한 기간이 최근 7일이 아니면 "최근 7일"이라고 하지 않는다 (HX-18)
         Search search = found == null ? null : SearchAnswer.search(found, products.stream().map(Product::styleNo).toList(), found.hits().size());
         OutfitTurn outfits = last(evidence, OutfitTurn.class);
         List<Item> chosen = outfits == null ? null : outfits.sets().get(a.path("outfitSet").asString(""));
         Choices choices = outfits != null && chosen == null && outfits.offer() != null ? outfits.offer() : found != null && SearchAnswer.offered(found) != null ? SearchAnswer.offered(found) : rules.photo() ? PhotoWords.plain(asked(a.path("choices"), ok, found, search)) : asked(a.path("choices"), ok, found, search);
-        if (choices != null && rules.voice() && VoiceClaims.claims(choices.question())) choices = null;
+        if (choices != null && (rules.voice() ? VoiceClaims.claims(choices.question()) : over(choices.question(), evidence, rules))) choices = null;
         BagPick pick = rules.voice() ? picked(evidence) : null;
         List<Action> actions = rules.voice() ? actions(a.path("actions"), ok, found, pick) : null;
         if (actions == null && rules.voice()) {
@@ -175,20 +213,129 @@ public class AiAnswerReader {
             missing.add("Outfit");
             text = "We couldn't put that outfit together. Please try again.";
         }
+        // 도우미가 할 수 있는 말이 아닌 문장, 기록과 이어지지 않는 끝난 일은 문장마다 뺀다 (STB-156). 사진 도우미의 글은 이미 서버의 문장이다
+        if (rules.forAdmin() && !text.isEmpty()) {   // 관리자 답은 우리말 문장만 (완료말-2 A)
+            String kept = Foreign.strip(text, evidence.values());
+            foreign |= !kept.equals(text);
+            if (kept.isEmpty() && foreign) text = Executions.ONLY_READ;
+            else text = kept;
+        }
+        // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
+        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && chosen == null && outfits == null && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
+            String kept = ShopTalk.kept(text, given, evidence.values(), found);
+            text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
+        }
+        String echoed = null;
+        if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
+            List<String> kept = new ArrayList<>();
+            for (String line : text.split("(?<=[.!?。])\\s+|\\n")) {
+                String n = ok.echoed(line);
+                if (n == null) kept.add(line);
+                else if (echoed == null) echoed = n;
+            }
+            if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
+        }
+        Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
+        boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
+        text = shown.text();
+        if (claimed && text.isEmpty()) {
+            boolean nothing = tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null;
+            text = chosen != null ? "Here is an outfit picked from what we have in stock." : nothing ? rules.voice() ? "화면에서 확인해 주세요." : rules.say(Executions.ONLY_READ, "I can only look things up. Nothing has been added, ordered or changed.") : rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
+        }
+        if (claimed) missing.add(rules.say("설명", "Explanation"));
         // 담자고 했지만 확인하지 못한 것이 있으면 모델의 "담을게요" 대신 서버가 되묻는다: 들은 말과 화면이 달라지지 않게 (AI-100 A)
         if (pick != null && !pick.ready() && asksToAdd(a.path("actions"))) text = pick.asked() ? pick.question() : "담으려면 어떤 상품을 몇 개 담을지 말해 주세요.";
-        else if (!noFacts && !ok.text(text) || !noFacts && !rules.voice() && over(text, evidence, rules) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
+        else if (advised || !noFacts && !ok.text(text) || !rules.forAdmin() && !Materials.supported(text, given + " " + evidence.values().stream().filter(Outcome::ok).map(o -> o.rows() + " " + o.conditions()).toList()) || text.isEmpty()) {   // 음성은 위에서 서버의 문장으로 바꿨다
             if (tables.isEmpty() && drafts.isEmpty() && products.isEmpty() && points.isEmpty() && choices == null && chosen == null) return null;
             if (!text.isEmpty()) missing.add(rules.say("설명", "Explanation"));
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
-        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null);
+        if (foreign) text = text + "\n" + Foreign.NOTICE;
+        if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
+        return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
+    }
+
+    /** 답이 JSON으로 읽히지 않는가 (중간에 끊긴 답) */
+    static boolean broken(String raw) {
+        if (raw == null) return true;
+        try {
+            return !JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).isObject();
+        } catch (JacksonException e) {
+            return true;
+        }
     }
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || rules.forAdmin() && (Overreach.acted(text) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
+    }
+
+    /** 말의 주제 → 그 수를 읽는 조회. 이 말과 함께 적은 건수와 금액은 그 조회의 것이어야 한다 (HX-4) */
+    private static final Map<String, Set<String>> TOPICS = Map.of("결제 ?예외|환불 ?예외|결제와 환불", Set.of("payment_exceptions"), "출고(?:가|이)? ?(?:멈|정체)|멈춘 출고", Set.of("shipment_stalls", "today_todo"), "공급 ?기한", Set.of("supply_deadlines", "today_todo"),
+            "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo"), "가입", Set.of("member_stat", "attribution_stat"));
+
+    private static boolean otherTopic(String text, Collection<Outcome> evidence) {
+        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n|, |(?<=고) ")) {
+            List<Set<String>> about = TOPICS.entrySet().stream().filter(e -> Pattern.compile(e.getKey()).matcher(s).find()).map(Map.Entry::getValue).toList();
+            boolean refund = Pattern.compile("환불 ?(?:금액|액|합계)").matcher(s).find();
+            if (about.isEmpty() && !refund) continue;
+            Set<BigDecimal> mine = new HashSet<>();
+            for (Outcome o : evidence) {
+                if (!o.ok() || !about.isEmpty() && about.stream().noneMatch(a -> a.contains(o.tool()))) continue;
+                mine.add(Allowed.number(String.valueOf(o.totalCnt())));
+                mine.add(Allowed.number(String.valueOf(o.rows().size())));
+                java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).forEach(r -> r.forEach((k, v) -> {
+                    if (v instanceof Number n && (!about.isEmpty() || k.matches("(?i).*(?:refund|cancel).*") || o.tool().equals("payment_exceptions"))) mine.add(Allowed.number(new BigDecimal(n.toString()).abs().toPlainString()));
+                }));
+            }
+            Matcher m = MEASURED.matcher(CODE.matcher(s).replaceAll(" "));
+            while (m.find()) if (!mine.contains(Allowed.number(m.group(1)))) return true;
+        }
+        return false;
+    }
+
+    private static final Pattern MEASURED = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(?:%|원|장|개(?!월)|건|명|벌|켤레|위(?![가-힣]*반))");
+
+    /** 품번이나 요청 번호 하나를 말하면서 다른 줄의 수를 붙였는가. 색과 사이즈까지 적었으면 그 줄의 수여야 한다. 합계는 그 번호의 줄을 더한 것이면 된다 (STB-156 셋째 판) */
+    private static boolean otherRow(String text, Collection<Outcome> evidence) {
+        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n")) {
+            List<String> codes = CODE.matcher(s).results().map(java.util.regex.MatchResult::group).distinct().toList();
+            Matcher m = MEASURED.matcher(CODE.matcher(s).replaceAll(" "));
+            if (codes.isEmpty() || !m.find()) continue;
+            List<Map<String, Object>> rows = new ArrayList<>();
+            boolean known = false;
+            for (Outcome o : evidence) {
+                if (!o.ok()) continue;
+                List<Map<String, Object>> mine = o.rows().stream().filter(r -> codes.stream().anyMatch(r::containsValue)).toList();
+                known |= !mine.isEmpty();
+                // 색이나 사이즈처럼 짧은 값을 적었으면 그 값이 든 줄만
+                for (String k : List.of("color", "size", "warehouse")) {
+                    List<Map<String, Object>> near = mine.stream().filter(r -> r.get(k) instanceof String v && Pattern.compile("(?<![A-Za-z0-9가-힣])" + Pattern.quote(v) + "(?![A-Za-z0-9])").matcher(s).find()).toList();
+                    if (!near.isEmpty()) mine = near;
+                }
+                rows.addAll(mine);
+                // 번호로 걸러 조회했거나 그 번호가 요약에 있으면 요약의 수도 그 번호의 것이다
+                if (codes.stream().anyMatch(c -> o.conditions().containsValue(c) || o.summary().containsValue(c)) || mine.size() == o.rows().size() && !mine.isEmpty()) rows.add(o.summary());
+            }
+            if (!known) continue;   // 요약에만 있는 번호는 다른 검사가 본다
+            Set<BigDecimal> mine = new HashSet<>();
+            Map<String, BigDecimal> sums = new java.util.HashMap<>();
+            for (Map<String, Object> r : rows) r.forEach((k, v) -> {
+                if (v instanceof Number n) {
+                    BigDecimal d = new BigDecimal(n.toString());
+                    mine.add(Allowed.number(d.abs().toPlainString()));
+                    sums.merge(k, d, BigDecimal::add);
+                } else if (v instanceof String t && t.length() < 40) NUMBER.matcher(CODE.matcher(t).replaceAll(" ")).results().forEach(x -> mine.add(Allowed.number(x.group())));
+            });
+            sums.values().forEach(d -> mine.add(Allowed.number(d.abs().toPlainString())));
+            for (int n = 1; n <= rows.size(); n++) mine.add(BigDecimal.valueOf(n).stripTrailingZeros().scale() < 0 ? BigDecimal.valueOf(n).stripTrailingZeros().setScale(0) : BigDecimal.valueOf(n));
+            do {
+                BigDecimal n = Allowed.number(m.group(1));
+                if (!mine.contains(n) || m.group().endsWith("위") && rows.stream().anyMatch(r -> r.get("rank") != null) && rows.stream().noneMatch(r -> r.get("rank") instanceof Number k && Allowed.number(k.toString()).equals(n))) return true;
+            } while (m.find());
+        }
+        return false;
     }
 
     private static final Set<String> PICK_KEYS = Set.of("picks", "tables", "links"), PICK = Set.of("item", "styleNo", "ref"), PICK_TABLE = Set.of("ref", "columns", "rows");
@@ -253,7 +400,7 @@ public class AiAnswerReader {
             Table x = table(t, evidence, rules, ok);
             if (x == null) continue;
             String ref = t.path("ref").asString(), tool = evidence.get(ref).tool();
-            tables.add(new Table(rules.toolNames().getOrDefault(tool, tool), x.columns(), x.rows(), x.rowPaths()));
+            tables.add(new Table(rules.toolNames().getOrDefault(tool, tool), x.columns(), x.rows(), x.rowPaths(), x.note()));
             used.add(ref);
         }
         List<Source> sources = new ArrayList<>();
@@ -363,7 +510,13 @@ public class AiAnswerReader {
     public static Map<String, List<Map<String, Object>>> usedRows(String raw, Map<String, Outcome> evidence) {
         Map<String, List<Map<String, Object>>> out = new java.util.LinkedHashMap<>();
         int left = 50;
-        for (JsonNode t : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("tables")) {
+        JsonNode a;
+        try {
+            a = JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", ""));
+        } catch (JacksonException e) {
+            return out;   // 읽을 수 없는 답 대신 서버가 무엇을 조회하지 못했는지만 적은 것
+        }
+        for (JsonNode t : a.path("tables")) {
             Outcome o = evidence.get(t.path("ref").asString());
             if (o == null) continue;
             for (JsonNode r : t.path("rows")) {
@@ -375,7 +528,7 @@ public class AiAnswerReader {
             }
         }
         // 고른 항목의 문장은 그 자료의 줄로 쓴 것이다 (AI-141 B)
-        for (JsonNode p : JSON.readTree(raw.strip().replaceAll("^```(?:json)?\\s*|\\s*```$", "")).path("picks")) {
+        for (JsonNode p : a.path("picks")) {
             String ref = p.path("ref").asString(null), no = p.path("styleNo").asString(null);
             Outcome o = ref == null ? null : evidence.get(ref);
             if (o == null || !o.ok()) continue;
@@ -433,8 +586,10 @@ public class AiAnswerReader {
             paths.add(rules.forAdmin() ? AiScreen.rowPath(o.tool(), r, rules.menus()) : null);
         }
         ok.numbers.add(BigDecimal.valueOf(rows.size()));   // "2건"처럼 고른 줄 수
-        String title = t.path("title").asString("").strip();
-        return new Table(ok.text(title) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths);
+        String note = rules.forAdmin() && o.totalCnt() > rows.size() ? "조회 " + String.format("%,d", o.totalCnt()) + "건 중 " + rows.size() + "건 표시" : null;
+        if (rules.meeting()) return new Table(rules.toolNames().getOrDefault(o.tool(), o.tool()), cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths, note);
+        String title = rules.forAdmin() ? Periods.honest(t.path("title").asString("").strip(), evidence.values()) : t.path("title").asString("").strip();
+        return new Table(ok.text(title) && !Completion.unsupported(title, evidence.values(), rules.labels()) ? title : "", cols.stream().map(c -> rules.labels().getOrDefault(c, c)).toList(), rows, paths.stream().allMatch(java.util.Objects::isNull) ? null : paths, note);
     }
 
     private static String screen(String code) {
@@ -472,20 +627,69 @@ public class AiAnswerReader {
 
         Allowed(String given, Collection<Outcome> outcomes) { this(given, outcomes, false); }
 
-        Allowed(String given, Collection<Outcome> outcomes, boolean general) {
+        /** 질문에만 있는 수. 조회한 사실의 근거가 아니다 (HX-34) */
+        private final Set<BigDecimal> asked = new HashSet<>();
+
+        Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
+
+        /** @param facts 질문의 수를 근거로 쓰지 않는가. 번호와 날짜는 무엇을 물었는지 가리키는 말이라 그대로 쓸 수 있다 */
+        Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
             add(given);
+            add(ShopTalk.digits(given));
+            if (facts) {
+                asked.addAll(numbers);
+                numbers.clear();
+            }
             for (Outcome o : outcomes) {
                 if (!o.ok()) continue;
                 numbers.add(BigDecimal.valueOf(o.totalCnt()));
                 numbers.add(BigDecimal.valueOf(o.rows().size()));
+                for (long n : new long[]{o.totalCnt(), o.rows().size()}) kinds.computeIfAbsent(number(String.valueOf(n)), z -> new HashSet<>()).add("수");
                 add(o.asOf().toString());
                 collect(o.summary());
                 collect(o.conditions());   // 기간처럼 실제로 적용한 조건도 말할 수 있다 (E11)
                 days(o.conditions().get("from"), o.conditions().get("to"));
                 o.rows().forEach(this::collect);
             }
+            asked.removeAll(numbers);
+            typed = facts;
         }
+
+        /** 관리자 답에서만: 수가 든 칸의 갈래. 할인율 60을 "60장"이라고 하거나 재고 3을 "3%"라고 하지 않게 한다 (STB-156 셋째 판) */
+        private boolean typed;
+        private final Map<BigDecimal, Set<String>> kinds = new java.util.HashMap<>();
+        private static final Pattern UNIT = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(%|퍼센트|프로(?![가-힣])|원|장|개(?!월)|건|명|벌|켤레)");
+
+        private static String kind(String key) {
+            return key.matches(".*(?:Rt|Rate|Ratio|Pct|Percent)$") ? "%" : key.matches(".*(?:Amt|Price|netSales|NetSales|Amount)$") ? "원" : key.matches(".*(?:Qty|Cnt|count|Count)$") ? "수" : "";
+        }
+
+        /** 단위와 칸의 갈래가 어긋나는 수가 있는가. 갈래를 모르는 칸에도 있는 수는 막지 않는다 */
+        private boolean mistyped(String s) {
+            if (!typed) return false;
+            Matcher m = UNIT.matcher(s);
+            while (m.find()) {
+                Set<String> k = kinds.get(number(m.group(1)));
+                String u = m.group(2).startsWith("원") ? "원" : m.group(2).matches("%|퍼센트|프로") ? "%" : "수";
+                if (k != null && !k.contains("") && !k.contains(u)) return true;
+            }
+            return false;
+        }
+
+        private static final Pattern QUOTED = Pattern.compile("질문(?:에 적힌|에 적으신|의|에 나온) (?:수(?:인|는)? )?([0-9][0-9,.]*[0-9]|[0-9])(?:장|개|건|벌|명|원|%|위|일)?");
+
+        /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
+        String echoed(String s) {
+            String rest = CODE.matcher(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("")).replaceAll(" ");
+            for (Pattern p : List.of(ISO_DATE, DATE, CLOCK)) rest = p.matcher(rest).replaceAll(" ");
+            if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
+            Matcher m = NUMBER.matcher(rest);
+            while (m.find()) if (asked.contains(number(m.group()))) return m.group() + rest.substring(m.end()).replaceAll("(?s)^ ?((?:장|개|건|벌|명|원|%|위|일|배)?).*", "$1");
+            return null;
+        }
+
+        private String quoted(String s) { return QUOTED.matcher(s).replaceAll(r -> asked.contains(number(r.group(1))) ? " " : Matcher.quoteReplacement(r.group())); }
 
         /** "7일 동안"처럼 기간의 날수. 날짜로 읽을 수 없으면 건너뛴다 */
         private void days(Object from, Object to) {
@@ -499,11 +703,12 @@ public class AiAnswerReader {
 
         private void collect(Object v) {
             if (v instanceof Map<?, ?> m) m.forEach((k, x) -> {
+                if (x instanceof Number n) kinds.computeIfAbsent(number(new BigDecimal(n.toString()).abs().toPlainString()), z -> new HashSet<>()).add(kind(k.toString()));
                 if (x instanceof String s) byField.computeIfAbsent(k.toString(), n -> new HashSet<>()).add(s);
                 collect(x);
             });
             else if (v instanceof Collection<?> c) c.forEach(this::collect);
-            else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v.toString());
+            else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v instanceof String t ? ShopTalk.digits(t) : v.toString());
         }
 
         private void add(String given) {
@@ -538,9 +743,11 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
+            s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
             if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
-            String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
+            if (mistyped(Amounts.spelledOut(s))) return false;
+            String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);
                 while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;
