@@ -288,6 +288,10 @@ public class CargoLossClaimService {
         return SupplierRefundService.checked(files.read(all.get(sn - 1).get("fileRef").asString()), all.get(sn - 1).get("sha256").asString());
     }
 
+    /** 작성 화면에서 고를 것: 청구 상대, 담당자 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> options() { return Map.of("counterparties", CamelRows.all(mapper.findCounterparties()), "admins", CamelRows.all(mapper.findResponsibles())); }
+
     /** 담당 브랜드를 확인할 선적 번호 */
     @Transactional(readOnly = true)
     public long shipmentOf(String no) {

@@ -154,7 +154,7 @@ class SupplierBankAccountTest extends PayableTestSupport {
         long a = num(accounts.list(s1, "APPROVED").getFirst(), "supplierBankAccountId"), b = num(accounts.list(s2, "APPROVED").getFirst(), "supplierBankAccountId");
         String p = agreed(s1);
         jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT x JOIN SCM_SUPPLIER_BANK_ACCOUNT y ON y.SUPPLIER_BANK_ACCOUNT_ID = ? SET x.ACCOUNT_NUMBER_ENC = y.ACCOUNT_NUMBER_ENC, x.ACCOUNT_NUMBER_HASH = y.ACCOUNT_NUMBER_HASH WHERE x.SUPPLIER_BANK_ACCOUNT_ID = ?", b, a);
-        code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT);
+        code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_ACCOUNT_PROOF_MISMATCH);
         assertThat(accounts.list(s1, null).getFirst().get("sharedYn")).as("같은 번호를 쓰는 다른 협력사가 있음을 알림").isEqualTo("Y");
     }
 

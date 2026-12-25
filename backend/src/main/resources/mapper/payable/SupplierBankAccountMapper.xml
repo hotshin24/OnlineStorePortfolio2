@@ -53,6 +53,18 @@
     <select id="findApprovedIds" resultType="long">
         SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND CURRENCY_CD = #{currencyCd} AND SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' ORDER BY 1
     </select>
+    <select id="findProofs" resultType="string">
+        SELECT JSON_EXTRACT(REFERENCE_JSON, '$.proof') FROM SYS_ADMIN_ACTION_LOG
+         WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} AND RESULT_CD = 'SUCCESS' AND JSON_CONTAINS_PATH(REFERENCE_JSON, 'one', '$.proof') ORDER BY ADMIN_ACTION_LOG_ID
+    </select>
+    <select id="countLaterApproved" resultType="int">
+        SELECT COUNT(*) FROM SCM_SUPPLIER_BANK_ACCOUNT n WHERE n.SUPPLIER_VENDOR_ID = #{supplierVendorId} AND n.ACCOUNT_SN = #{accountSn} AND n.ACCOUNT_VER &gt; #{accountVer}
+           AND (n.APPROVED_AT IS NOT NULL OR EXISTS (SELECT 1 FROM SCM_SUPPLIER_PAYMENT p WHERE p.SUPPLIER_BANK_ACCOUNT_ID = n.SUPPLIER_BANK_ACCOUNT_ID)
+                OR EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG g WHERE g.TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND g.TARGET_ROW_ID = n.SUPPLIER_BANK_ACCOUNT_ID AND g.RESULT_CD = 'SUCCESS'
+                            AND JSON_UNQUOTE(JSON_EXTRACT(g.REFERENCE_JSON, '$.proof.kind')) = 'ACCOUNT_APPROVED'))
+    </select>
+    <select id="findAllApprovedIds" resultType="long">SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' ORDER BY 1</select>
+    <select id="findOpenPaymentIds" resultType="long">SELECT SUPPLIER_PAYMENT_ID FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD IN ('REQUESTED', 'APPROVED', 'SENDING', 'RESULT_UNKNOWN') ORDER BY 1</select>
     <select id="nextSn" resultType="int">SELECT COALESCE(MAX(ACCOUNT_SN), 0) + 1 FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = #{supplierId}</select>
     <!-- CONTACT_CHANGED_AT: 담당자 연락처가 마지막으로 바뀐 때. 바뀐 기록이 없으면 등록한 때 (19번의 데이터 변경 로그) -->
     <select id="findSupplier" resultType="map">

@@ -447,6 +447,8 @@ public enum ErrorCode {
     SUPPLIER_BANK_ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND), // 협력사 지급 계좌가 없음 (4차, WC-428 C)
     SUPPLIER_BANK_ACCOUNT_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 계좌 값이 틀림. 정해 둔 시연용 번호가 아님
     SUPPLIER_BANK_ACCOUNT_STATE_CONFLICT(HttpStatus.CONFLICT), // 지금 계좌 상태에서 할 수 없음. 지급에 적힌 계좌가 승인 상태가 아님
+    SUPPLIER_ACCOUNT_PROOF_MISMATCH(HttpStatus.CONFLICT),  // 계좌나 지급이 승인한 때와 다르거나 승인 기록이 없음 (4차, WC-457 A)
+    PROOF_KEY_MISSING(HttpStatus.SERVICE_UNAVAILABLE),     // 확인 값의 비밀키가 서버에 없음
     SUPPLIER_BANK_ACCOUNT_SELF_APPROVAL(HttpStatus.CONFLICT), // 등록, 확인, 승인은 서로 다른 세 사람
     SUPPLIER_BANK_ACCOUNT_NUMBER_MISMATCH(HttpStatus.CONFLICT), // 불러 준 번호가 등록한 번호와 다름. triesLeft에 남은 횟수
     INSPECTION_DECISION_CONFLICT(HttpStatus.CONFLICT),     // 검수 대금 판단: 남은 수량을 넘거나, 이미 담긴 지급의 근거를 없앰 (WC-440 A)

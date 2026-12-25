@@ -36,12 +36,14 @@ public class PayableQueryService {
 
     private final PayableMapper mapper;
     private final StatusHistory statusHistory;
+    private final AccountProofCheckRules proofs;
     private final PolicyValues policy;
     private final Clock clock;
 
-    public PayableQueryService(PayableMapper mapper, StatusHistory statusHistory, PolicyValues policy, Clock clock) {
+    public PayableQueryService(PayableMapper mapper, StatusHistory statusHistory, AccountProofCheckRules proofs, PolicyValues policy, Clock clock) {
         this.mapper = mapper;
         this.statusHistory = statusHistory;
+        this.proofs = proofs;
         this.policy = policy;
         this.clock = clock;
     }
@@ -178,6 +180,11 @@ public class PayableQueryService {
             if ("SENDING".equals(st)) a.put("markUnknown", mine);
             if (Set.of("SENDING", "RESULT_UNKNOWN", "PAID").contains(st) && !"NETTING".equals(d.get("supplierPaymentTypeCd"))) a.put("fail", mine);
         }
+        Boolean failed = proofs.paymentFailed(id);   // 승인한 계좌나 금액과 다름. 키가 없어 볼 수 없으면 null (WC-457 A)
+        d.put("accountProofFailed", failed);
+        if (!Boolean.FALSE.equals(failed)) for (String k : List.of("approve", "startTransfer"))
+            if (a.containsKey(k)) a.put(k, failed == null ? "계좌를 확인하는 키가 서버에 없어 처리할 수 없습니다." : AccountProof.BLOCKED);
+        if (Boolean.TRUE.equals(failed) && a.containsKey("sendBack")) a.put("sendBack", "승인한 때와 달라진 지급입니다. 되살리지 말고 취소한 뒤 새 지급을 만드세요.");
         d.put("actions", a);
         return d;
     }

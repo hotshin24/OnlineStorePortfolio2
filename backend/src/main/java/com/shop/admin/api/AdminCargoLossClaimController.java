@@ -66,6 +66,10 @@ public class AdminCargoLossClaimController {
         return claims.list(status, type, cargoShipmentId, dueWithinDays, page, size);
     }
 
+    @GetMapping("/options")
+    @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
+    public Map<String, Object> options() { return claims.options(); }
+
     @GetMapping("/{no}")
     @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String no) {

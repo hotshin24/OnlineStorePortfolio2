@@ -65,10 +65,12 @@ public class SupplierBankAccountService {
     private final PolicyValues policy;
     private final StatusHistory statusHistory;
     private final NamedLock names;
+    private final AccountProof proof;
+    private final AccountProofCheckRules proofs;
     private final Clock clock;
 
     public SupplierBankAccountService(SupplierBankAccountMapper mapper, SourcingMapper suppliers, AdminMapper admins, FieldCipher cipher, Hasher hasher, CodeCache codes, PolicyValues policy,
-                                      StatusHistory statusHistory, NamedLock names, Clock clock) {
+                                      StatusHistory statusHistory, NamedLock names, AccountProof proof, AccountProofCheckRules proofs, Clock clock) {
         this.mapper = mapper;
         this.suppliers = suppliers;
         this.admins = admins;
@@ -78,6 +80,8 @@ public class SupplierBankAccountService {
         this.policy = policy;
         this.statusHistory = statusHistory;
         this.names = names;
+        this.proof = proof;
+        this.proofs = proofs;
         this.clock = clock;
     }
 
@@ -194,6 +198,7 @@ public class SupplierBankAccountService {
     /** 앞 버전을 끝내고 새 버전을 쓰기 시작한다. 두 일시는 같은 값이라 겹치지도 비지도 않는다 */
     @Transactional
     public void approve(long adminUserId, long id, long rowVer) {
+        proof.requireReady();
         SupplierBankAccountRow at = mapper.find(id);
         if (at == null) throw notFound();
         suppliers.shareSupplier(at.supplierVendorId);
@@ -208,6 +213,7 @@ public class SupplierBankAccountService {
         a.approvedAt = now;
         a.applyStartAt = now;
         move(a, "APPROVED", "계좌 승인", now);
+        proof.accountApproved(a, adminUserId);   // 이 값과 다르면 지급하지 않는다 (WC-457 A)
     }
 
     @Transactional
@@ -215,12 +221,13 @@ public class SupplierBankAccountService {
         reject(lock(id, rowVer, "REGISTERED", "VERIFIED"), text(reason, "반려하는 까닭", 167), now());
     }
 
-    /** 사기가 의심되면 바로 멈춘다. 다시 쓰려면 새 버전을 등록해 확인과 승인을 다시 받는다 */
+    /** 사기가 의심되면 바로 멈춘다. 다시 쓰려면 새 버전을 등록해 확인과 승인을 다시 받는다. 이 계좌로 요청하거나 승인한 지급은 승인과 송금이 막히고, 다른 계좌로 저절로 바뀌지 않는다 */
     @Transactional
     public void suspend(long id, long rowVer, String reason) {
         SupplierBankAccountRow a = lock(id, rowVer, "APPROVED");
         a.statusChangeReasonCn = text(reason, "멈추는 까닭", 167);
         move(a, "SUSPENDED", a.statusChangeReasonCn, now());
+        proof.accountClosed(a);
     }
 
     @Transactional
@@ -233,6 +240,7 @@ public class SupplierBankAccountService {
         a.statusChangeReasonCn = why;
         a.piiRetentionEndDt = now.toLocalDate().plusMonths(12);
         move(a, "ENDED", why, now);
+        proof.accountClosed(a);
     }
 
     private void reject(SupplierBankAccountRow a, String why, LocalDateTime now) {
@@ -248,7 +256,7 @@ public class SupplierBankAccountService {
      *
      * @param accountId 비었으면 그 통화로 승인된 계좌가 하나일 때만 그것
      */
-    long use(long supplierId, String currencyCd, Long accountId) {
+    AccountProof.Account use(long supplierId, String currencyCd, Long accountId) {
         if (accountId == null) {
             List<Long> ids = mapper.findApprovedIds(supplierId, currencyCd);
             if (ids.size() != 1) throw conflict(ids.isEmpty() ? "승인된 " + currencyCd + " 계좌가 없습니다. 계좌를 먼저 등록하고 확인과 승인을 받으세요." : "승인된 계좌가 여러 개입니다. 하나를 골라 주세요.");
@@ -257,8 +265,7 @@ public class SupplierBankAccountService {
         SupplierBankAccountRow a = mapper.share(accountId);
         if (a == null || a.supplierVendorId != supplierId || !a.currencyCd.equals(currencyCd)) throw invalid("이 협력사의 " + currencyCd + " 계좌가 아닙니다.");
         if (!"APPROVED".equals(a.supplierBankAccountStatusCd)) throw conflict("지급에 적힌 계좌가 지금 승인된 계좌가 아닙니다. 지급을 돌려보내 새 계좌로 다시 요청하세요.");
-        requireBound(a);
-        return accountId;
+        return proof.requireAccount(a);
     }
 
     /** 암호문이 이 협력사, 이 계좌, 이 버전의 것인지. 다른 행의 암호문이나 해시를 DB에서 옮겨 넣었으면 여기서 멈춘다 */
@@ -294,11 +301,21 @@ public class SupplierBankAccountService {
     // ---------------------------------------------------------------- 조회
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> list(Long supplierId, String statusCd) { return CamelRows.all(mapper.findAccounts(supplierId, statusCd, null)); }
+    public List<Map<String, Object>> list(Long supplierId, String statusCd) {
+        List<Map<String, Object>> all = CamelRows.all(mapper.findAccounts(supplierId, statusCd, null));
+        all.forEach(this::proofFailed);
+        return all;
+    }
+
+    /** proofFailed: 승인된 계좌가 승인한 때와 다르면 true. 어느 칸인지는 주지 않는다. 키가 없어 볼 수 없으면 null */
+    private Map<String, Object> proofFailed(Map<String, Object> m) {
+        m.put("proofFailed", "APPROVED".equals(m.get("supplierBankAccountStatusCd")) ? proofs.accountFailed(((Number) m.get("supplierBankAccountId")).longValue()) : Boolean.FALSE);
+        return m;
+    }
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(long id) {
-        return CamelRows.one(mapper.findAccounts(null, null, id).stream().findFirst().orElseThrow(SupplierBankAccountService::notFound));
+        return proofFailed(CamelRows.one(mapper.findAccounts(null, null, id).stream().findFirst().orElseThrow(SupplierBankAccountService::notFound)));
     }
 
     // ---------------------------------------------------------------- 도우미
@@ -338,7 +355,7 @@ public class SupplierBankAccountService {
         statusHistory.record(TABLE, a.supplierBankAccountId, STATUS, from, to, why, now);
     }
 
-    private static String prefix(SupplierBankAccountRow a) { return a.supplierVendorId + ":" + a.accountSn + ":" + a.accountVer + "|"; }
+    static String prefix(SupplierBankAccountRow a) { return a.supplierVendorId + ":" + a.accountSn + ":" + a.accountVer + "|"; }
 
     private static String normalize(String no) { return no == null ? "" : no.replaceAll("[\\s-]", "").toUpperCase(java.util.Locale.ROOT); }
 

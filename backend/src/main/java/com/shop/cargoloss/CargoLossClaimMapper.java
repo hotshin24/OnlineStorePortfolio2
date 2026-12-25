@@ -24,6 +24,11 @@ public interface CargoLossClaimMapper {
     /** 같은 상품을 같은 유형으로 청구한 살아 있는 청구. 취소와 덜 받고 종결은 뺀다 */
     String findLiveClaimNo(@Param("shipmentId") long shipmentId, @Param("typeCd") String typeCd, @Param("itemId") long itemId, @Param("exceptId") long exceptId);
 
+    /** 지금 쓰는 화물 보험사, 관세사, 포워더 */
+    List<Map<String, Object>> findCounterparties();
+
+    List<Map<String, Object>> findResponsibles();
+
     boolean canBeResponsible(@Param("adminUserId") long adminUserId);
 
     long count(@Param("no") String no, @Param("status") String status, @Param("type") String type, @Param("shipmentId") Long shipmentId, @Param("dueUntil") LocalDate dueUntil);
