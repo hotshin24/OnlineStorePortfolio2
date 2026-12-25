@@ -202,9 +202,9 @@ L12_FIRST_C, L12_LAST_C = 105901, 105940
 assert not any(L12_FIRST_C <= x <= L12_LAST_C for x in _other), f'다른 도메인 번호가 시스템 늦은 블록 12({L12_FIRST_C}~{L12_LAST_C})와 겹침'
 for _i, k in enumerate(LATE_VALS14):
     assert k not in CODEID, k
-    CODEID[k] = L12_FIRST_C + _i
+    CODEID[k] = 105919 + _i if _i else L12_FIRST_C   # 105902~105906은 알림과 배송이 쓴다(V100, V222, V226). 둘째부터 105920~ (10번과 정함, 2026-12-25)
 for _i, r in enumerate(DCT[NDCT13:]): CODEID[('DATA_CHANGE_TARGET', r[0])] = 105911 + _i  # 데이터 변경 대상은 105911~ (2번이 나눔)
-assert L12_FIRST_C + len(LATE_VALS14) - 1 < 105911 and 105911 + len(DCT_LATE14) - 1 <= L12_LAST_C, '시스템 늦은 블록 12 값 자리를 넘음'
+assert 105919 + len(LATE_VALS14) - 1 <= L12_LAST_C and 105911 + len(DCT_LATE14) - 1 < 105920, '시스템 늦은 블록 12 값 자리를 넘음'
 LG, LC = g - 1, c - 1
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= SYS_LAST_C)
