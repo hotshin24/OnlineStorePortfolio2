@@ -33,7 +33,7 @@ _('POST /api/members/orders/{orderNo}/payments', '결제 시작: PG 라우팅을
 _('POST /api/members/payments/{paymentNo}/confirm', '결제 승인: 결제창이 돌려준 paymentKey·금액으로 PG 승인, 주문 결제 완료·재고 할당·출고 요청')
 _('POST /api/members/payments/{paymentNo}/fail', '결제 실패 통지: 결제창에서 실패·취소했을 때')
 _('GET /api/members/payments/{paymentNo}', '결제 한 건 조회')
-_('POST /api/pg/webhooks/{pgCd}', 'PG 웹훅 받기 (인증 없음): 수신함에 넣고 배치가 PG 조회로 확인해 반영')
+_('POST /api/pg/webhooks/{pgCd}', 'PG 웹훅 받기 (인증 없음): 수신함에 넣고 배치가 PG 조회로 확인해 반영. 본문은 256KB까지, 넘으면 413')
 # 관리자 계정
 _('POST /api/admin/admin-users', '관리자 계정 발급: 역할·담당 범위와 함께, 임시 비밀번호는 문자로만')
 _('POST /api/admin/admin-users/{adminUserId}/roles', '관리자에게 역할 부여 (유효 기간)')

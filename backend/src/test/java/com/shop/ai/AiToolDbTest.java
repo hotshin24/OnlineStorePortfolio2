@@ -326,6 +326,10 @@ class AiToolDbTest {
         assertThat(call(root, tools, "batch_run", Map.of("runId", 999_999_999)).rows()).isEmpty();
         assertThat(call(ich, tools, "batch_run", Map.of("runId", (int) id)).denial()).isEqualTo(Denial.PERMISSION);
         assertThat(call(root, tools, "batch_runs", Map.of("days", 31)).totalCnt()).isEqualTo(batches.runs(null, null, NOW.toLocalDate().minusDays(30), NOW.toLocalDate(), 1, 1).totalCnt());
+        // 오늘 돌지 않은 검사 작업의 까닭 (IM-1093). 결제 매일 검증은 12-04 09:30에 마지막으로 시작했고, 회원 탈퇴 확정은 돈 기록이 없다
+        assertThat(call(root, tools, "batch_runs", Map.of("jobCd", "PAY_DAILY_CHECK")).conditions().get("note").toString()).contains("결제 매일 검증(늦음, 정해진 때 매일 05:30, 마지막 시작 2026-12-04T09:30", "지금은 2026-12-06T12:00");
+        assertThat(call(root, tools, "batch_runs", Map.of("jobCd", "MBR_WITHDRAWAL_BATCH")).conditions().get("note").toString()).contains("회원 탈퇴 확정(실행 기록이 없음");
+        assertThat(call(root, tools, "batch_runs", Map.of("jobCd", "DLV_DAILY_CHECK")).conditions().get("note").toString()).contains("배송 매일 검증(실행 기록이 없음");
     }
 
     @Test

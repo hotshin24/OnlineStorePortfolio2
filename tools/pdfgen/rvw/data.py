@@ -126,7 +126,7 @@ table(t='PRM_REVIEW', ko='상품 리뷰', en='Product Review',
      desc='게시, 숨김, 작성자 삭제, 관리자 삭제 (PM-121 A). 숨김 → 게시만 되돌림, 삭제는 끝 상태. UPDATE 조건에 이전 상태. 상태 변경마다 `SYS_STATUS_HIST` 1행 (선행 6-1 C).'),
   ts('STATUS_CHANGED_AT', '상태 변경 일시', 'Status Changed At', '마지막 상태 변경 시각.', null='N'),
   ts('CONTENT_PURGE_DUE_AT', '내용 비움 예정 일시', 'Content Purge Due At',
-     '작성자 삭제 시각 + 정책값 `REVIEW_DELETED_MEDIA_RETENTION`(30일). 일 배치가 지나면 본문·세부 평가·답글을 비우고 미디어 파일·행을 지운다 (PM-123 A, PM-120 A, 배치 넘김). 작성자 삭제면 필수 (CK).', ck='CK (테이블 수준)'),
+     '작성자 삭제 시각 + 정책값 `REVIEW_DELETED_CONTENT_RETENTION`(30일). 일 배치가 지나면 본문·세부 평가·답글을 비우고 미디어 파일·행을 지운다 (PM-123 A, PM-120 A, 배치 넘김). 작성자 삭제면 필수 (CK).', ck='CK (테이블 수준)'),
   ts('CONTENT_PURGED_AT', '내용 비움 일시', 'Content Purged At', '일 배치가 본문을 비운 시각. 별점·사이즈 체감은 남는다(집계는 게시 상태만이라 영향 없음).', ck='CK (테이블 수준)'),
   cd('HIDDEN_REASON_CD', '숨김 사유 코드', 'Hidden Reason Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)',
      desc='숨김·관리자 삭제면 필수, 아니면 NULL (CK, PM-122 A). 값 목록이 곧 21조의4 공개 삭제 기준. 반품 완료 `ORDER_RETURNED`(PM-103 A), 신고 누적 `REPORT_ACCUMULATED`(PM-125 A).'),
@@ -210,7 +210,7 @@ table(t='PRM_REVIEW_MEDIA', ko='리뷰 미디어', en='Review Media',
  basis='선행 6-2 B, PM-117 A~PM-120 A, PM-139 A',
  pk='대리 PK `REVIEW_MEDIA_ID` `AUTO_INCREMENT` (MY-1 A). UK (리뷰, 순서)',
  delete='물리 삭제. 파일 삭제 예정 일시가 지나면 일 배치가 파일을 지우고 행을 지운다 (PM-120 A, 배치 넘김). 리뷰를 물리 삭제할 때 먼저',
- part='없음', keep='숨김 사진은 정책값 `REVIEW_HIDDEN_MEDIA_RETENTION`(1년), 작성자 삭제·탈퇴 사진은 `REVIEW_DELETED_MEDIA_RETENTION`(30일) 뒤 파일 삭제',
+ part='없음', keep='숨김 사진은 정책값 `REVIEW_HIDDEN_MEDIA_RETENTION`(1년), 작성자 삭제·탈퇴 사진은 `REVIEW_DELETED_CONTENT_RETENTION`(30일) 뒤 파일 삭제',
  cols=[
  ('식별', [
   ('REVIEW_MEDIA_ID', '리뷰 미디어 고유 식별 번호', 'Review Media Unique Identifier', ID, 'N', '', 'PK', ''),
@@ -233,7 +233,7 @@ table(t='PRM_REVIEW_MEDIA', ko='리뷰 미디어', en='Review Media',
   cd('HIDDEN_REASON_CD', '숨김 사유 코드', 'Hidden Reason Code', 'Y', n=30, ck='CK (값 목록), CK (테이블 수준)', desc='숨김이면 필수 (CK). 리뷰 숨김 사유 그룹 재사용 (반영 해석). 자동 이미지 검수 결과도 이 칸 (PM-119 A).'),
   fk('HIDDEN_BY_ADMIN_USER_ID', '숨김 처리 관리자 식별 번호', 'Hidden By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', desc='자동 숨김이면 NULL. ' + _ADM),
   ts('HIDDEN_AT', '숨김 일시', 'Hidden At', '숨김이면 필수 (CK).', ck='CK (테이블 수준)'),
-  ts('FILE_DELETE_DUE_AT', '파일 삭제 예정 일시', 'File Delete Due At', '숨김 + `REVIEW_HIDDEN_MEDIA_RETENTION`, 작성자 삭제·탈퇴 + `REVIEW_DELETED_MEDIA_RETENTION`. 다시 게시되면 비움. 일 배치가 지나면 파일·행 삭제 (PM-120 A).'),
+  ts('FILE_DELETE_DUE_AT', '파일 삭제 예정 일시', 'File Delete Due At', '숨김 + `REVIEW_HIDDEN_MEDIA_RETENTION`, 작성자 삭제·탈퇴 + `REVIEW_DELETED_CONTENT_RETENTION`. 다시 게시되면 비움. 일 배치가 지나면 파일·행 삭제 (PM-120 A).'),
  ]),
  ],
  idx=['UK `UK_PRM_REVIEW_MEDIA_REVIEW_SORT` (`REVIEW_ID`, `SORT_SN`) (원래 이름 `UK_PRM_REVIEW_MEDIA_REVIEW_ID_SORT_SN`)',
@@ -327,7 +327,7 @@ CODES = {
    ('OTHER', '기타', 'Other', '')),
  'MEDIA_KIND_CD': vals(
    ('IMAGE', '사진', 'Image', ''),
-   ('VIDEO', '영상', 'Video', '리뷰당 정책값 1개')),
+   ('VIDEO', '영상', 'Video', '이번 범위에서 받지 않는다 (PM-415 A 조건 2)')),
  'MEDIA_DISPLAY_STATUS_CD': vals(
    ('PUBLISHED', '게시', 'Published', ''),
    ('HIDDEN', '숨김', 'Hidden', '사유 필수')),
@@ -358,7 +358,7 @@ POLICY = [
  ('REVIEW_VIDEO_MAX_CNT', '리뷰 영상 최대 개수', 'Review Video Maximum Count', '1', 'PIECE', 'PM-117 A', '미디어 최대 개수 안에서. 제안값 [예]'),
  ('REVIEW_REPORT_HIDE_CNT', '신고 누적 자동 숨김 기준', 'Review Report Hide Count', '5', 'COUNT', 'PM-125 A', '처리 전 신고 수가 이 값 이상이면 자동 숨김. 제안값 [예]'),
  ('REVIEW_AGGREGATE_INTERVAL', '상품 리뷰 캐시 갱신 주기', 'Review Aggregate Interval', '10', 'MINUTE', 'PM-131 A', '상품 판매 상세 리뷰 캐시 DB 배치 주기. 제안값 [예]'),
- ('REVIEW_DELETED_MEDIA_RETENTION', '삭제 리뷰 미디어 파일 보관 기간', 'Deleted Review Media Retention', '30', 'DAY', 'PM-120 A, PM-139 A', '작성자 삭제·탈퇴 뒤 파일 삭제까지. 제안값 [예]'),
+ ('REVIEW_DELETED_CONTENT_RETENTION', '삭제 리뷰 내용 보관 기간', 'Deleted Review Content Retention', '30', 'DAY', 'PM-120 A, PM-139 A', '작성자 삭제·탈퇴 뒤 파일 삭제까지. 제안값 [예]'),
  ('REVIEW_TEMP_MEASURE_PERIOD', '권리침해 임시조치 기간', 'Review Temporary Measure Period', '30', 'DAY', 'PM-143 A', '숨김 시각부터 임시조치 종료까지. 정보통신망법 44조의2 4항 상한 30일 이하 (앱 검사, 리뷰 CK). 제안값 [예]'),
  ('REVIEW_TEMP_MEASURE_ALERT_DAYS', '임시조치 만료 사전 알림 일수', 'Review Temporary Measure Alert Days', '3', 'DAY', 'PM-144 A', '만료 이 일수 전에 담당에게 알림. 제안값 [예]'),
  ('REVIEW_HIDDEN_MEDIA_RETENTION', '숨김 리뷰 미디어 파일 보관 기간', 'Hidden Review Media Retention', '12', 'MONTH', 'PM-120 A', '숨김 상태로 이 기간이 지나면 파일 삭제. 제안값 1년 [예]'),
@@ -377,3 +377,6 @@ CONFIRM = [
 
 PHASE = {t['t']: '3차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
 PHASE_COL = {}
+
+# 3차 확정 설계(테이블 6개)는 phase3.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))

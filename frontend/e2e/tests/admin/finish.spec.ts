@@ -132,9 +132,12 @@ test("웹훅 검토: 대상 불일치 웹훅을 종결", async ({ page, shop, ad
   expect(r.ok()).toBeTruthy();
   await pg.dispose();
   await admin.runJob("PAY_WEBHOOK_PROCESS");
-  await page.goto("/payment-webhooks");
+  // 배치 실행은 접수만 하고 돌아온다(202). 목록은 저절로 새로 읽지 않으므로 처리된 줄이 나올 때까지 다시 연다
   const row = page.locator("main tbody tr").filter({ hasText: paymentNo });
-  await expect(row).toContainText("운영 검토 필요");
+  await expect(async () => {
+    await page.goto("/payment-webhooks");
+    await expect(row).toContainText("운영 검토 필요", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(row).toContainText("대상 불일치");
   await row.getByRole("button", { name: "종결" }).click();
   await dialog(page, /^웹훅 #\d+ 종결$/).getByRole("textbox", { name: /^메모/ }).fill("결제 상태가 이미 맞음 (화면 테스트)");
