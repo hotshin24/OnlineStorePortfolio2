@@ -23,8 +23,8 @@ public final class Said {
     private static final Pattern INSTEAD = Pattern.compile("\\b(?:instead of|rather than)\\s+(?:the\\s+)?[a-z'-]+"), LAST_NOT = Pattern.compile("^.*(?:말고는?|대신에?)(?=\\s)", Pattern.DOTALL);
     /** "for a wine party", "for work": 쓰임새. 사람("for my dad", "for men")은 남긴다 */
     private static final Pattern OCCASION = Pattern.compile("\\bfor (?!men\\b|women\\b|him\\b|her\\b|my (?:husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt)\\b)(?:[a-z'-]+ ?){1,4}$");
-    private static final Pattern ASKING = Pattern.compile("a|an|the|some|any|i|i'm|i'd|i'll|me|my|you|it|it's|is|are|be|can|could|would|will|want|need|like|love|show|find|see|get|give|in|of|on|to|go|up|down|make|change|switch|raise|increase|lower|try|let's|please|pls|thanks|then|now|instead|only|just|also|too|and|or|ok|okay|fine|yes|hi|hello|budget|price|won|krw|from|at|least|most|under|below|over|above|between|within|less|more|than|around|about|max|maximum|min|minimum|colou?rs?|sizes?|waist|material|ones?|something|items?|products?|for|do|made|100|starting|'s");
-    private static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을|볼게요|볼래요|보고|싶어|싶어요|면|이면)+";
+    static final Pattern ASKING = Pattern.compile("a|an|the|some|any|i|i'm|i'd|i'll|me|my|you|it|it's|is|are|be|can|could|would|will|want|need|like|love|show|find|see|get|give|in|of|on|to|go|up|down|make|change|switch|raise|increase|lower|try|let's|please|pls|thanks|then|now|instead|only|just|also|too|and|or|ok|okay|fine|yes|hi|hello|budget|price|won|krw|from|at|least|most|under|below|over|above|between|within|less|more|than|around|about|max|maximum|min|minimum|colou?rs?|sizes?|waist|material|ones?|something|items?|products?|for|do|made|100|starting|'s");
+    static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을|볼게요|볼래요|보고|싶어|싶어요|면|이면)+";
     private static final Pattern LOW = Pattern.compile("\\b(?:at least|from|over|more than|above|min(?:imum)?|starting)\\b|이상|부터|초과|넘는"), HIGH = Pattern.compile("\\b(?:up to|under|below|less than|at most|within|max(?:imum)?|budget)\\b|이하|까지|미만|이내|예산");
     private static final Pattern PREFERS = Pattern.compile("\\b(?:ideally|if possible|prefer\\w*|would be nice|nice to have|maybe|perhaps|if you (?:can|have))\\b|되도록|가능하면|가능하다면|가급적|이왕이면|있으면|좋겠|선호");
     static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
@@ -52,20 +52,42 @@ public final class Said {
 
     private static Map.Entry<String, Pattern> word(String key, String english, String korean) { return Map.entry(key, Pattern.compile("(?<![a-z0-9'.])(?:" + english + ")(?![a-z0-9]|\\.[a-z])|" + korean)); }
 
-    private final String text;
+    private final String text, original;
     private final java.util.function.Supplier<List<CategoryNode>> tree;
     private List<CategoryNode> categories;
 
     /** @param tree 분류 트리. 분류를 봐야 할 때만 읽는다 */
     public Said(String said, java.util.function.Supplier<List<CategoryNode>> tree) {
+        this.original = (said == null ? "" : said).replace('’', '\'').strip();
         this.text = figures((said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'').strip());
         this.tree = tree;
     }
 
     /** "삼십만 원", "오십만 이하": 금액을 우리말로 쓴 것(음성)을 숫자로. "이만하면"은 두지 않는다 */
-    private static final Pattern KOREAN_MAN = Pattern.compile("(?<![가-힣0-9])([일이삼사오육칠팔구]?천)?\\s*([일이삼사오육칠팔구]?백)?\\s*([일이삼사오육칠팔구]?십)?\\s*([일이삼사오육칠팔구])?\\s*만(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|안으로|정도|짜리|넘))");
+    private static final Pattern KOREAN_MAN = Pattern.compile("(?<![가-힣0-9])([일이삼사오육칠팔구]?천)?\\s*([일이삼사오육칠팔구]?백)?\\s*([일이삼사오육칠팔구]?십)?\\s*([일이삼사오육칠팔구])?\\s*만(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|안으로|정도|짜리|넘|[일이삼사오육칠팔구]?천\\s*(?:원|이하|미만|이내)))");
+
+    /** "오천 원", "삼만 오천 원"의 만 아래 자리 */
+    private static final String AFTER = "(?=\\s*(?:원(?!피스)|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|안으로|정도|짜리|넘))";
+    private static final Pattern KOREAN_REST = Pattern.compile("(?:(?<=만)|(?<=만\\s)|(?<![가-힣0-9]))(?=[일이삼사오육칠팔구천백십])([일이삼사오육칠팔구]?천)?\\s*([일이삼사오육칠팔구]?백)?\\s*([일이삼사오육칠팔구]?십)?" + AFTER);
+    private static final Pattern EOK = Pattern.compile("([0-9]+(?:\\.[0-9]+)?|(?<![가-힣])[일이삼사오육칠팔구]?십?[일이삼사오육칠팔구]?)억(?:\\s*([0-9]+)\\s*만)?(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|정도|짜리|넘|에서|부터|~|-))");
 
     private static String figures(String t) {
+        t = Pattern.compile("([0-9]+)\\s*(천|백|십)\\s*만").matcher(t).replaceAll(m -> Long.parseLong(m.group(1).length() > 6 ? "0" : m.group(1)) * (m.group(2).equals("천") ? 1000 : m.group(2).equals("백") ? 100 : 10) + "만");
+        t = man(t);
+        t = KOREAN_REST.matcher(t).replaceAll(m -> {
+            int n = digit(m.group(1), 1000) + digit(m.group(2), 100) + digit(m.group(3), 10);
+            return n == 0 ? java.util.regex.Matcher.quoteReplacement(m.group()) : String.valueOf(n);
+        });
+        t = t.replaceAll("(?<![0-9])([1-9])\\s*천" + AFTER, "$1000");
+        return EOK.matcher(t).replaceAll(m -> {
+            String g = m.group(1);
+            int ten = g.indexOf('십');
+            double n = g.matches("[0-9.]+") ? Double.parseDouble(g) : g.isEmpty() ? 1 : ten < 0 ? digit(g, 1) : digit(g.substring(0, ten + 1), 10) + digit(g.substring(ten + 1), 1);
+            return Math.round(Math.min(n, 1_000_000) * 10_000) + (m.group(2) == null ? 0 : Long.parseLong(m.group(2).length() > 6 ? "0" : m.group(2))) + "만";
+        });
+    }
+
+    private static String man(String t) {
         return KOREAN_MAN.matcher(t).replaceAll(m -> {
             int n = digit(m.group(1), 1000) + digit(m.group(2), 100) + digit(m.group(3), 10) + digit(m.group(4), 1);
             return n == 0 ? java.util.regex.Matcher.quoteReplacement(m.group().startsWith("만") ? "1만" : m.group()) : n + "만";
@@ -81,7 +103,7 @@ public final class Said {
     private Stated stated;
 
     /** 고객의 글에서 서버가 직접 읽은 조건 (STB-159) */
-    public Stated stated() { return stated == null ? stated = new Stated(this, text) : stated; }
+    public Stated stated() { return stated == null ? stated = new Stated(this, text, original) : stated; }
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
 
@@ -158,8 +180,8 @@ public final class Said {
     static List<Pattern> names(CategoryNode n) {
         List<Pattern> out = new ArrayList<>();
         for (String part : ((n.name == null ? "" : n.name) + "&" + (n.nameKo == null ? "" : n.nameKo)).toLowerCase(Locale.ROOT).split("\\s*[&·,/]\\s*")) if (!part.isBlank()) {
-            String one = part.strip().replaceFirst("(?<=[a-z]{3})s$", "");
-            out.add(Pattern.compile("(?<![a-z0-9])" + Pattern.quote(one) + "(?:s|es)?(?![a-z0-9])"));
+            String one = part.strip().replaceFirst("(?<=[a-z]{2}[a-rt-z])s$", "");
+            out.add(Pattern.compile("(?<![a-z0-9])" + Pattern.quote(one) + (one.matches(".*(?:s|x|z|ch|sh|e)") ? "(?:s|es)?" : "s?") + "(?![a-z0-9])"));   // "hates"는 모자가 아니다
         }
         Pattern more = CATEGORIES.get(n.pathKey.substring(n.pathKey.lastIndexOf('/') + 1));
         if (more != null) out.add(more);
