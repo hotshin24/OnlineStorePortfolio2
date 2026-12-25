@@ -20,6 +20,9 @@ public interface ReturnRefundMapper {
     /** 그 주문 상품에 걸린 환불 요청: 키, 금액, 요청한 때 */
     List<Map<String, Object>> findRefunds(@Param("orderItemId") long orderItemId);
 
-    /** since부터 반품 확인을 한 주문. 확인 중 다시 읽지 않게 번호 순 */
+    /** 배송비를 면제받은 주문의 결품 상품: 결품 수량과 그 결품으로 돌려준 금액. 면제가 아니면 비어 있다 */
+    List<Map<String, Object>> findShortages(@Param("orderId") long orderId);
+
+    /** since부터 반품 확인이나 결품 환불이 있던 반품 주문. 확인 중 다시 읽지 않게 번호 순 */
     List<Long> findOrdersReturnedSince(@Param("since") LocalDate since);
 }
