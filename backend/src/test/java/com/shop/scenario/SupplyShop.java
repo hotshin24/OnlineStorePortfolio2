@@ -28,6 +28,9 @@ abstract class SupplyShop extends PickupShop {
     /** 미리 정해 둔 합성 계좌. 실제 은행의 계좌가 아니다 */
     static final String DEMO_ACCOUNT = "00000000101234";
 
+    /** 시험 자료에 처음부터 있는 다른 협력사의 매입(니트 2차 7장, 11-26)은 지급에 담기지 않아 1월이면 기한을 넘긴다. 이 한 줄만 뺀다 */
+    static final String SEED_OVERDUE = "PAYABLE_LEGAL_OVERDUE[\"SCM_PURCHASE_LEDGER:6\"]";
+
     @Autowired SourcingDailyCheckService sourcingCheck;
 
     /** 매입 확정까지 끝난 입고. 금액은 원장과 원가 표에 남은 값 */
@@ -122,7 +125,7 @@ abstract class SupplyShop extends PickupShop {
         List<String> found = new ArrayList<>();
         JsonNode checks = JSON.readTree(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, run.batchRunId)).get("checks");
         assertThat(checks).isNotEmpty();
-        checks.forEach(c -> { if (c.get("violations").asLong() > 0) found.add(c.toString()); });
+        checks.forEach(c -> { if (c.get("violations").asLong() > 0 && !SEED_OVERDUE.equals(c.get("rule").asString() + c.get("rows"))) found.add(c.toString()); });
         return found;
     }
 
