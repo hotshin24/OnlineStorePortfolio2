@@ -3,6 +3,10 @@
 # 키: (정책 그룹, 정책 키) → (최소, 최대). 값은 ATTR1과 같은 형식의 글자. 범위를 바꾸면 여기만 고치고 문서·시드를 다시 만든다.
 def _g(gc, d): return {(gc, k): (str(a), str(b)) for k, (a, b) in d.items()}
 RANGE = {
+ # 4차 기준값 10개 (2026-12-25 12:27 기준값-4차 조건부 A)
+ **_g('SETTLEMENT_POLICY', {'ESCROW_PAYOUT_DUE_DAYS': (1, 30), 'NOTIFICATION_COUNT_DIFF_RT': (0, 10), 'BANK_MATCH_WAIT_DAYS': (1, 10)}),
+ **_g('SOURCING_POLICY', {'SUBCONTRACT_LATE_INTEREST_RT': (0, 40), 'STANDARD_FREIGHT_COST_RT': (0, 50), 'STANDARD_CUSTOMS_DUTY_RT': (0, 50), 'LEADTIME_DIFF_ALERT_DAYS': (1, 90)}),
+ **_g('WAREHOUSE_POLICY', {'RECEIPT_ACCEPTABLE_DEFECT_RT': (0, 20), 'PACK_WEIGHT_TOLERANCE_RT': (1, 20), 'EMPTY_LOCATION_STOCK_RETENTION_PERIOD': (1, 365)}),
  **_g('ORDER_POLICY', {
    **{f'PAYMENT_DUE_{k}': (10, 1440) for k in ('DEFAULT', 'CARD', 'ONE_CLICK', 'EASY_PAY', 'ACCOUNT_TRANSFER', 'MOBILE_PHONE')},
    'PAYMENT_DUE_VIRTUAL_ACCOUNT': (60, 10080), 'AUTO_PURCHASE_CONFIRM_DAYS': (7, 30), 'MIN_PAYMENT_AMOUNT': (100, 10000),

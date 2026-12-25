@@ -298,3 +298,4 @@ _sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4b.py'), encoding='utf-8').read(), 'phase4b.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4c.py'), encoding='utf-8').read(), 'phase4c.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4d.py'), encoding='utf-8').read(), 'phase4d.py', 'exec'))
