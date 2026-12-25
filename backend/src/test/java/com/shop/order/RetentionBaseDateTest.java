@@ -297,7 +297,8 @@ class RetentionBaseDateTest {
     private void assertArchive(String table, long rowId, LocalDate base) {
         PiiArchive.Row row = archive.find(table, rowId);
         assertThat(row).as(table + " 보관 행").isNotNull();
-        assertThat(row.piiRetentionBaseDt).as(table + " 보관 기산일").isEqualTo(base);
+        // find는 기산일을 읽지 않아(원문과 예정일만) 행에서 바로 본다
+        assertThat(jdbc.queryForObject("SELECT PII_RETENTION_BASE_DT FROM SYS_PII_ARCHIVE WHERE SOURCE_TABLE_NM = ? AND SOURCE_ROW_ID = ?", LocalDate.class, table, rowId)).as(table + " 보관 기산일").isEqualTo(base);
         assertThat(row.piiRetentionEndDt).as(table + " 보관 만료일").isEqualTo(end(base));
     }
 
