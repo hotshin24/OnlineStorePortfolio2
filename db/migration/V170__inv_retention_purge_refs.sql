@@ -8,7 +8,13 @@ DELIMITER $$
 CREATE PROCEDURE INV_RETENTION_PURGE_RUN(IN p_trigger VARCHAR(20), IN p_admin BIGINT, IN p_base_dt DATE, IN p_rerun_of BIGINT)
 BEGIN
   DECLARE v_run BIGINT DEFAULT NULL;
+  DECLARE v_last BIGINT DEFAULT 0;
+  DECLARE v_n INT DEFAULT 0;
   DECLARE n INT DEFAULT 0;
+  DECLARE m INT DEFAULT 0;
+  DECLARE v_h INT DEFAULT 0;
+  DECLARE v_pass INT DEFAULT 0;
+  DECLARE v_plan_locked INT DEFAULT 0;
   DECLARE v_exceptions INT DEFAULT 0;
   DECLARE v_runs INT DEFAULT 0;
   DECLARE v_plans INT DEFAULT 0;
@@ -16,41 +22,100 @@ BEGIN
   DECLARE v_kept_ex INT DEFAULT 0;
   DECLARE v_kept_runs INT DEFAULT 0;
   DECLARE v_kept_plans INT DEFAULT 0;
+  DECLARE v_locked INT DEFAULT 0;   -- 잠겨 있어 다음 실행으로 넘긴 수
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO, @bat_msg = MESSAGE_TEXT;
     ROLLBACK;
-    DROP TEMPORARY TABLE IF EXISTS TMP_INV_PLAN;
-    CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg),
-         JSON_OBJECT('deletedExceptions', v_exceptions, 'deletedReconciliationRuns', v_runs, 'deletedInboundPlans', v_plans, 'deletedStatusHists', v_hists));
+    DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    CALL SYS_BATCH_RUN_END(v_run, 'FAILED', CONCAT(@bat_errno, ': ', @bat_msg), JSON_OBJECT('deletedExceptions', v_exceptions, 'deletedReconciliationRuns', v_runs, 'deletedInboundPlans', v_plans, 'deletedStatusHists', v_hists));
   END;
+  SET @purge_refs = 0;
+  SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- 고르는 동안 원본 행을 잠그지 않게 (머리 주석)
   CALL SYS_BATCH_RUN_START('INV_RETENTION_PURGE', COALESCE(p_base_dt, CURDATE()), p_trigger, p_admin, p_rerun_of, v_run);
   IF v_run IS NOT NULL THEN
+    DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    CREATE TEMPORARY TABLE TMP_PURGE_PICK (ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
+    CREATE TEMPORARY TABLE TMP_PURGE_LOCK (ID BIGINT PRIMARY KEY, GRP VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL) ENGINE = InnoDB;
     -- 1 재고 예외: 처리 완료 + 1년, 가리키는 원장 없음 (T-2 A)
-    REPEAT
-      DELETE FROM INV_STOCK_EXCEPTION AS e
-       WHERE e.STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND e.PROCESSED_AT < CURDATE() - INTERVAL 1 YEAR
-         AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)
-         AND NOT EXISTS (SELECT 1 FROM INV_FREEBIE_LEDGER z WHERE z.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)
-       ORDER BY e.STOCK_EXCEPTION_ID LIMIT 1000;
-      SET n = ROW_COUNT(); SET v_exceptions = v_exceptions + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
-    UNTIL n < 1000 END REPEAT;
+    SET v_last = 0;
+    each_exception: LOOP
+      DELETE FROM TMP_PURGE_PICK;
+      INSERT INTO TMP_PURGE_PICK
+        SELECT e.STOCK_EXCEPTION_ID FROM INV_STOCK_EXCEPTION e
+         WHERE e.STOCK_EXCEPTION_ID > v_last AND e.STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND e.PROCESSED_AT < CURDATE() - INTERVAL 1 YEAR
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER l WHERE l.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)
+           AND NOT EXISTS (SELECT 1 FROM INV_FREEBIE_LEDGER z WHERE z.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID)
+         ORDER BY e.STOCK_EXCEPTION_ID LIMIT 1000;
+      SET v_n = ROW_COUNT();
+      IF v_n = 0 THEN LEAVE each_exception; END IF;
+      SELECT MAX(ID) INTO v_last FROM TMP_PURGE_PICK;
+      SET n = 0;
+      BEGIN
+        DECLARE EXIT HANDLER FOR 1205, 1213, 1451
+        BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
+          ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
+          SET n = 0; SET v_locked = v_locked + v_n;
+        END;
+        START TRANSACTION;
+        DELETE FROM TMP_PURGE_LOCK;
+        INSERT INTO TMP_PURGE_LOCK (ID)
+          SELECT r.STOCK_EXCEPTION_ID FROM TMP_PURGE_PICK k STRAIGHT_JOIN INV_STOCK_EXCEPTION r FORCE INDEX (PRIMARY) ON r.STOCK_EXCEPTION_ID = k.ID FOR UPDATE OF r SKIP LOCKED;
+        SET m = ROW_COUNT();
+        DELETE r FROM TMP_PURGE_LOCK l STRAIGHT_JOIN INV_STOCK_EXCEPTION r FORCE INDEX (PRIMARY) ON r.STOCK_EXCEPTION_ID = l.ID WHERE r.STOCK_EXCEPTION_STATUS_CD <> 'CHECKING';
+        SET n = ROW_COUNT();
+        COMMIT;
+        SET v_locked = v_locked + (v_n - m);
+      END;
+      SET v_exceptions = v_exceptions + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+      IF v_n < 1000 THEN LEAVE each_exception; END IF;
+    END LOOP;
     -- 2 대사 실행: 기준일 + 5년, 처음·마지막으로 찾은 예외 없음 (IC-69 A)
+    SET v_last = 0;
+    each_run: LOOP
+      DELETE FROM TMP_PURGE_PICK;
+      INSERT INTO TMP_PURGE_PICK
+        SELECT r.RECONCILIATION_RUN_ID FROM INV_RECONCILIATION_RUN r
+         WHERE r.RECONCILIATION_RUN_ID > v_last AND r.RECONCILIATION_DT < CURDATE() - INTERVAL 5 YEAR
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION e WHERE e.FIRST_RECONCILIATION_RUN_ID = r.RECONCILIATION_RUN_ID)
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION e WHERE e.LAST_RECONCILIATION_RUN_ID = r.RECONCILIATION_RUN_ID)
+         ORDER BY r.RECONCILIATION_RUN_ID LIMIT 1000;
+      SET v_n = ROW_COUNT();
+      IF v_n = 0 THEN LEAVE each_run; END IF;
+      SELECT MAX(ID) INTO v_last FROM TMP_PURGE_PICK;
+      SET n = 0;
+      BEGIN
+        DECLARE EXIT HANDLER FOR 1205, 1213, 1451
+        BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
+          ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
+          SET n = 0; SET v_locked = v_locked + v_n;
+        END;
+        START TRANSACTION;
+        DELETE FROM TMP_PURGE_LOCK;
+        INSERT INTO TMP_PURGE_LOCK (ID)
+          SELECT r.RECONCILIATION_RUN_ID FROM TMP_PURGE_PICK k STRAIGHT_JOIN INV_RECONCILIATION_RUN r FORCE INDEX (PRIMARY) ON r.RECONCILIATION_RUN_ID = k.ID FOR UPDATE OF r SKIP LOCKED;
+        SET m = ROW_COUNT();
+        DELETE r FROM TMP_PURGE_LOCK l STRAIGHT_JOIN INV_RECONCILIATION_RUN r FORCE INDEX (PRIMARY) ON r.RECONCILIATION_RUN_ID = l.ID;
+        SET n = ROW_COUNT();
+        COMMIT;
+        SET v_locked = v_locked + (v_n - m);
+      END;
+      SET v_runs = v_runs + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+      IF v_n < 1000 THEN LEAVE each_run; END IF;
+    END LOOP;
+    -- 3 입고 예정: 완료·취소 + 5년, 가리키는 행 없음 (T-3 A). 잔량을 넘긴 차수가 가리키면 그 차수가 지워진 다음 바퀴에 지운다 (IC-437 B). 건너뛴 수는 마지막 바퀴 것만 센다
     REPEAT
-      DELETE FROM INV_RECONCILIATION_RUN AS r
-       WHERE r.RECONCILIATION_DT < CURDATE() - INTERVAL 5 YEAR
-         AND NOT EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION e WHERE e.FIRST_RECONCILIATION_RUN_ID = r.RECONCILIATION_RUN_ID)
-         AND NOT EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION e WHERE e.LAST_RECONCILIATION_RUN_ID = r.RECONCILIATION_RUN_ID)
-       ORDER BY r.RECONCILIATION_RUN_ID LIMIT 1000;
-      SET n = ROW_COUNT(); SET v_runs = v_runs + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
-    UNTIL n < 1000 END REPEAT;
-    -- 3 입고 예정: 완료·취소 + 5년, 가리키는 행 없음 (T-3 A). 잔량을 넘긴 차수가 가리키면 그 차수가 지워진 다음 바퀴에 지운다 (IC-437 B)
-    REPEAT
-      DROP TEMPORARY TABLE IF EXISTS TMP_INV_PLAN;
-      CREATE TEMPORARY TABLE TMP_INV_PLAN (INBOUND_PLAN_ID BIGINT PRIMARY KEY) ENGINE = InnoDB;
-      INSERT INTO TMP_INV_PLAN
+      SET v_pass = 0; SET v_plan_locked = 0;
+    SET v_last = 0;
+    each_plan: LOOP
+      DELETE FROM TMP_PURGE_PICK;
+      INSERT INTO TMP_PURGE_PICK
         SELECT p.INBOUND_PLAN_ID FROM INV_INBOUND_PLAN p
-         WHERE p.CLOSED_AT < CURDATE() - INTERVAL 5 YEAR
+         WHERE p.INBOUND_PLAN_ID > v_last AND p.CLOSED_AT < CURDATE() - INTERVAL 5 YEAR
            AND NOT EXISTS (SELECT 1 FROM INV_INBOUND_PLAN x WHERE x.ROLLED_TO_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
            AND NOT EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT c WHERE c.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
            AND NOT EXISTS (SELECT 1 FROM INV_STOCK_COMMITMENT c WHERE c.INITIAL_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
@@ -68,21 +133,43 @@ BEGIN
            AND NOT EXISTS (SELECT 1 FROM SCM_STOCK_LOT z WHERE z.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
            AND NOT EXISTS (SELECT 1 FROM SCM_VENDOR_RETURN z WHERE z.REPLACEMENT_INBOUND_PLAN_ID = p.INBOUND_PLAN_ID)
          ORDER BY p.INBOUND_PLAN_ID LIMIT 1000;
-      START TRANSACTION;
-      DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND TARGET_ROW_ID IN (SELECT INBOUND_PLAN_ID FROM TMP_INV_PLAN);   -- SY-76 A
-      SET v_hists = v_hists + ROW_COUNT();
-      DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID IN (SELECT INBOUND_PLAN_ID FROM TMP_INV_PLAN);
-      SET n = ROW_COUNT();
-      COMMIT;
-      SET v_plans = v_plans + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
-    UNTIL n = 0 END REPEAT;
-    DROP TEMPORARY TABLE IF EXISTS TMP_INV_PLAN;
-    -- 기한이 지났지만 가리키는 행이 있어 남긴 수 (1차에는 원장을 지우지 않아 원장이 가리키는 행은 계속 남는다, IC-548 A)
+      SET v_n = ROW_COUNT();
+      IF v_n = 0 THEN LEAVE each_plan; END IF;
+      SELECT MAX(ID) INTO v_last FROM TMP_PURGE_PICK;
+      SET n = 0;
+      BEGIN
+        DECLARE EXIT HANDLER FOR 1205, 1213, 1451
+        BEGIN
+          GET DIAGNOSTICS CONDITION 1 @bat_errno = MYSQL_ERRNO;
+          ROLLBACK;
+          IF @bat_errno = 1451 THEN SET @purge_refs = @purge_refs + v_n; END IF;
+          SET n = 0; SET v_plan_locked = v_plan_locked + v_n;
+        END;
+        START TRANSACTION;
+        DELETE FROM TMP_PURGE_LOCK;
+        INSERT INTO TMP_PURGE_LOCK (ID)
+          SELECT r.INBOUND_PLAN_ID FROM TMP_PURGE_PICK k STRAIGHT_JOIN INV_INBOUND_PLAN r FORCE INDEX (PRIMARY) ON r.INBOUND_PLAN_ID = k.ID FOR UPDATE OF r SKIP LOCKED;
+        SET m = ROW_COUNT();
+        DELETE h FROM TMP_PURGE_LOCK l STRAIGHT_JOIN SYS_STATUS_HIST h FORCE INDEX (IX_SYS_STATUS_HIST_TARGET_TABLE_NM_TARGET_ROW_ID_CHANGED_AT)
+              ON h.TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND h.TARGET_ROW_ID = l.ID;   -- SY-76 A
+        SET v_h = ROW_COUNT();
+        DELETE r FROM TMP_PURGE_LOCK l STRAIGHT_JOIN INV_INBOUND_PLAN r FORCE INDEX (PRIMARY) ON r.INBOUND_PLAN_ID = l.ID;
+        SET n = ROW_COUNT();
+        COMMIT;
+        SET v_plan_locked = v_plan_locked + (v_n - m);
+      END;
+      IF n > 0 THEN SET v_hists = v_hists + v_h; END IF;
+      SET v_plans = v_plans + n; SET v_pass = v_pass + n; CALL SYS_BATCH_RUN_PROGRESS(v_run, n);
+      IF v_n < 1000 THEN LEAVE each_plan; END IF;
+    END LOOP;
+    UNTIL v_pass = 0 END REPEAT;
+    SET v_locked = v_locked + v_plan_locked;
+    -- 기한이 지났지만 가리키는 행이 있어 남긴 수 (1차에는 원장을 지우지 않아 원장이 가리키는 행은 계속 남는다, IC-548 A). 잠겨서 넘긴 수도 들어 있다
     SELECT COUNT(*) INTO v_kept_ex FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_STATUS_CD <> 'CHECKING' AND PROCESSED_AT < CURDATE() - INTERVAL 1 YEAR;
     SELECT COUNT(*) INTO v_kept_runs FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_DT < CURDATE() - INTERVAL 5 YEAR;
     SELECT COUNT(*) INTO v_kept_plans FROM INV_INBOUND_PLAN WHERE CLOSED_AT < CURDATE() - INTERVAL 5 YEAR;
-    CALL SYS_BATCH_RUN_END(v_run, 'SUCCEEDED', NULL,
-         JSON_OBJECT('deletedExceptions', v_exceptions, 'deletedReconciliationRuns', v_runs, 'deletedInboundPlans', v_plans, 'deletedStatusHists', v_hists,
+    DROP TEMPORARY TABLE IF EXISTS TMP_PURGE_PICK, TMP_PURGE_LOCK;
+    CALL SYS_BATCH_RUN_END_LOCKED(v_run, v_locked, JSON_OBJECT('deletedExceptions', v_exceptions, 'deletedReconciliationRuns', v_runs, 'deletedInboundPlans', v_plans, 'deletedStatusHists', v_hists,
                      'keptExceptions', v_kept_ex, 'keptReconciliationRuns', v_kept_runs, 'keptInboundPlans', v_kept_plans));
   END IF;
 END$$

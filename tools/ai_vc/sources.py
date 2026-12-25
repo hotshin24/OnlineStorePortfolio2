@@ -28,7 +28,7 @@ MORE = {
  '경영 시뮬레이터': (114, ['T1', 'T2', 'T4', 'T6', 'T14', 'T15'], ['T3', 'T5', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12', 'T13'], [], '계산 규칙은 09 검토서 5장 (제안)', 'cases_new.py, newcheck.py, calc_truth.py(T1~T15), 09_기술검토.md 2장·9장'),
  '가격 결재': (13, [], [], [], '', 'cases*.py, moretools.py'), '상품 등록': (5, [], [], [], '', 'cases*.py, moretools.py'), '표시·광고 점검': (16, [], [], [], '', 'cases*.py, moretools.py'), '운영 회의실': (115, ['C1', 'P1'], ['C2~C9', 'P2', 'P3', 'P4', 'P6', 'P7'], ['P5', 'P8'], '하위 도우미의 답에 든 숫자', 'cases_new.py, newcheck.py, 13_기술검토.md 11장(C1~C9, P1~P8)'), '설계 문서': (21, [], [], [], '', 'cases*.py'),
  '가상 고객 시험단': (11, ['S01', 'S02', 'S03', 'S04', 'S05', 'S06', 'S07', 'S08', 'S09'], ['S10', 'S11', 'S12'], ['남의 시험 답하기', '실행하지 않은 시험', '운영 환경에서 시작(guard.sh)'], '시험이 만든 주문·결제·재고·출고의 불변식 11개', 'docs/AI가상고객_시험설계.md, verify.py, vcflow.mjs'),
- 'AI 자율 쇼핑 대회': (None, [f'{p} {s}' for p, s in contest.PEOPLE], ['실패한 고객은 순위 없음', '같은 단계와 시간은 같은 순위', '커밋이 다르거나 환경 문제면 순위 없음', '시작하지 않은 고객'], ['가짜 모델은 순위에 넣지 않음', '실제 고객과 실제 결제가 아님'], '고객마다 verify.py의 DB 판정', 'contest.py')}
+ 'AI 자율 쇼핑 대회': (None, [f'{p} {s}' for p, s in contest.PEOPLE], ['실패한 고객', '커밋이나 모델이 다르면 그 사실을 적음', '환경 문제는 판정 안 됨', '시작하지 않은 고객'], ['순위를 매기지 않음', '가짜 모델은 가짜라고 적음', '실제 고객과 실제 결제가 아님'], '고객마다 verify.py의 DB 판정', 'contest.py')}
 def of(name):
     ag, a, b, c, src, own = MORE[name]; L = [x for x in ALL if x['ag'] == ag] if ag else []
     g = lambda t: [x['id'] for x in L if x['type'] in t]; T = sorted(set().union(*map(tables, L))) if L else []

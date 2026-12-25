@@ -1,11 +1,11 @@
-"""재고 보관 정리(INV_RETENTION_PURGE)를 다시 만든다: V26의 프로시저에서, 뒤에 생긴 표가 재고 예외와 입고 예정을 가리키면 그 행을 남기는 조건을 더한다.
+"""재고 보관 정리(INV_RETENTION_PURGE)를 다시 만든다: 가장 뒤 번호(지금 V39)의 프로시저에서, 뒤에 생긴 표가 재고 예외와 입고 예정을 가리키면 그 행을 남기는 조건을 더한다.
 조건은 V 파일의 외래 키에서 읽는다. 하나라도 빠지면 5년 지난 행을 지우다 외래 키에 걸려(1451) 작업 전체가 실패한다.
 사용: python3 tools/pdfgen/ddl/next/inv_retention.py --check | <출력 V 파일>   (--check는 지금 V 파일의 프로시저에 빠진 조건이 있으면 멈춤)"""
 import glob, os, re, sys
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))); MIG = os.path.join(R, 'db', 'migration')
 FILES = sorted(glob.glob(os.path.join(MIG, 'V*.sql')), key=lambda p: int(re.match(r'V(\d+)', os.path.basename(p))[1]))
 PROC = 'INV_RETENTION_PURGE_RUN'
-TARGET = {'INV_STOCK_EXCEPTION': ('STOCK_EXCEPTION_ID', 'e', '         AND ', '       ORDER BY e.STOCK_EXCEPTION_ID'),
+TARGET = {'INV_STOCK_EXCEPTION': ('STOCK_EXCEPTION_ID', 'e', '           AND ', '         ORDER BY e.STOCK_EXCEPTION_ID LIMIT 1000;'),
           'INV_INBOUND_PLAN': ('INBOUND_PLAN_ID', 'p', '           AND ', '         ORDER BY p.INBOUND_PLAN_ID LIMIT 1000;')}
 
 def refs():

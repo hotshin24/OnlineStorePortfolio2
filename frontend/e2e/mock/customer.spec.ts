@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { submitLogin } from "../lib/ui";
 
 const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePriceAmt: 199000, soldOut: false, colors: [{ colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, purchasable: true }] }] };
 
@@ -189,7 +190,25 @@ test("토큰이 만료되면 새로 받아 한 번만 다시 보내고, 여러 �
 
 test("다른 탭에서 다른 회원으로 로그인했으면 그 회원의 이름으로 다시 보내지 않는다", async ({ page }) => {
   const { n, old } = await expired(page, (r) => json(r, { accessToken: tok("2", 1), identityReverificationRequired: false }));
-  expect(n.quote).toEqual([`Bearer ${old}`]);
+  // 뒤의 요청은 다시 보낸 것이 아니라, 새 회원의 체크아웃을 처음부터 그리며 그 회원의 장바구니로 묻는 것이다 (STB-97)
+  expect(n.quote[0]).toBe(`Bearer ${old}`);
+  expect(n.quote.slice(1).every((a) => a === `Bearer ${tok("2", 1)}`)).toBe(true);
+});
+
+test("저장하는 순간 다른 탭의 로그인이 다른 회원으로 바뀌어 있으면, 앞 회원의 저장을 새 회원 이름으로 보내지 않는다", async ({ page }) => {
+  await memberSession(page);
+  let token = tok("1", 1);
+  const sent: string[] = [];
+  await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
+  const a = (id: number) => ({ deliveryAddressId: id, defaultYn: id === 1, aliasNm: `Place ${id}`, recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR" });
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: token === tok("1", 1) ? [a(1), a(2)] : [] }));
+  await page.route("**/api/members/me/addresses/2/default", (r) => (sent.push(r.request().headers().authorization), json(r, { code: "UNAUTHORIZED" }, 401)));
+  await page.goto(`${CUSTOMER}/account/addresses`);
+  await expect(page.getByText("Place 2")).toBeVisible();
+  token = tok("2", 1);
+  await page.getByRole("radio").nth(1).click();
+  await expect(page.getByText("Place 2")).toHaveCount(0);
+  expect(sent).toEqual([`Bearer ${tok("1", 1)}`]);
 });
 
 test("새로 받지 못하면(로그인이 풀림) 다시 보내지 않고 로그인 창을 연다", async ({ page }) => {
@@ -220,4 +239,136 @@ test("해외 분석 동의: 예전에 동의한 회원에게만 보이고, 거�
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(box).toHaveCount(0);
   expect(JSON.stringify(sent)).toContain('"item":"ANALYTICS_OVERSEAS_TRANSFER","agreed":false');
+});
+
+// 저장하는 자리마다 같은 문구 (STB-37): 409 LOCK_CONFLICT_RETRY는 저장되지 않은 것이라 다시 누르면 된다
+const BUSY = "We're handling a lot of orders right now. Please try again in a moment.";
+const locked = (r: Route) => json(r, { code: "LOCK_CONFLICT_RETRY" }, 409);
+const me = (page: Page, memberNo = "M1") => page.route("**/api/members/me", (r) => json(r, { memberNo, name: memberNo, nickname: memberNo, email: "t@monowave.test", memberStatusCd: "ACTIVE", loginMethods: [] }));
+
+test("요청이 몰려 저장하지 못하면 수신 동의에서도 잠시 뒤 다시 하라고 알린다", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.route("**/api/members/me/consents", (r) => (r.request().method() === "PUT" ? locked(r) : json(r, { items: [{ item: "ADVERTISING_EMAIL", agreed: false, changedAt: "2026-12-05T10:00:00" }] })));
+  await page.goto(`${CUSTOMER}/account`);
+  await page.getByRole("checkbox", { name: /^Email/ }).check();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText(BUSY)).toBeVisible();
+});
+
+test("요청이 몰려 지우지 못하면 주소록에서도 잠시 뒤 다시 하라고 알린다", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [{ deliveryAddressId: 2, defaultYn: false, aliasNm: "Seoul", recipientNm: "Test", recipientPhone: "01012345678", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR" }] }));
+  await page.route("**/api/members/me/addresses/2/default", locked);
+  await page.goto(`${CUSTOMER}/account/addresses`);
+  await page.getByRole("radio").first().click();
+  await expect(page.getByText(BUSY)).toBeVisible();
+});
+
+// 로그인이 저절로 풀려도 쓰던 반품 신청을 지킨다 (STB-97): 같은 회원에게만, 브라우저 저장소에는 적지 않고
+const NOTE = "The left sleeve seam came apart";
+async function returnThenExpire(page: Page) {
+  await memberSession(page);
+  await me(page);
+  let token = tok("1", 1), alive = true, sent: unknown = null;
+  await page.route("**/api/members/token/refresh", (r) => (alive ? json(r, { accessToken: token, identityReverificationRequired: false }) : json(r, { code: "REFRESH_TOKEN_INVALID" }, 401)));
+  await page.route("**/api/members/orders/O1/returns", (r) => {
+    if (r.request().method() === "GET") return json(r, { returnBy: "2026-12-30", claims: [], candidates: [{ orderItemNo: "O1-1", styleNm: "Mock Wool Coat", colorNm: "Black", sizeNm: "M", imageUrl: null, returnableQty: 1, restricted: false }] });
+    if (!alive) return json(r, { code: "UNAUTHORIZED" }, 401);
+    sent = r.request().postDataJSON();
+    return json(r, { returnBy: null, claims: [], candidates: [] });
+  });
+  await page.goto(`${CUSTOMER}/account/orders/O1/return`);
+  await page.getByRole("checkbox", { name: /Mock Wool Coat/ }).check();
+  await page.getByRole("combobox", { name: "Reason" }).click();
+  await page.getByRole("option", { name: "Item is defective or damaged" }).click();
+  await page.getByLabel("Tell us more (optional)").fill(NOTE);
+  alive = false;
+  const submit = page.getByRole("button", { name: "Request return" });
+  await submit.click();
+  await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
+  await expect(page.getByLabel("Tell us more (optional)")).toBeHidden();
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain("sleeve");
+  return {
+    submit, sent: () => sent,
+    signIn: async (sub: string) => {
+      token = tok(sub, 2); alive = true;
+      await me(page, `M${sub}`);
+      await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
+      await submitLogin(page, "t@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
+      await expect(page.getByRole("heading", { name: `Welcome M${sub}`, includeHidden: true })).toBeAttached();
+    },
+  };
+}
+
+test("반품을 신청하다 로그인이 풀리면, 다시 로그인한 뒤 쓰던 내용이 그대로 있어 바로 보낼 수 있다", async ({ page }) => {
+  const s = await returnThenExpire(page);
+  await s.signIn("1");
+  await expect(page.getByLabel("Tell us more (optional)")).toHaveValue(NOTE);
+  await expect(page.getByRole("checkbox", { name: /Mock Wool Coat/ })).toBeChecked();
+  await s.submit.click();
+  await expect.poll(() => s.sent()).toMatchObject({ reasonDetail: NOTE, items: [{ orderItemNo: "O1-1", reasonCd: "DEFECTIVE" }] });
+});
+
+test("다른 회원이 로그인하면 앞 사람이 쓰던 반품 내용과 이름을 보이지 않는다", async ({ page }) => {
+  const s = await returnThenExpire(page);
+  await s.signIn("2");
+  await expect(page.getByLabel("Tell us more (optional)")).toHaveValue("");
+  await expect(page.getByRole("checkbox", { name: /Mock Wool Coat/ })).not.toBeChecked();
+  await expect(page.getByText("Welcome M1")).toHaveCount(0);
+});
+
+test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하면 앞 사람이 적던 배송지를 보이지 않는다", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  let token = tok("1", 1), alive = true;
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  await page.route("**/api/members/token/refresh", (r) => (alive ? json(r, { accessToken: token, identityReverificationRequired: false }) : json(r, { code: "REFRESH_TOKEN_INVALID" }, 401)));
+  const a = { deliveryAddressId: 1, defaultYn: true, aliasNm: "Home", recipientNm: "Test", recipientPhone: "01098765432", postalCode: "04524", roadAddr: "Seoul", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR" };
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: token === tok("1", 1) ? [a] : [] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, a));
+  await page.route("**/api/members/orders/quote", (r) => (alive ? json(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] }) : json(r, { code: "UNAUTHORIZED" }, 401)));
+  await page.goto(`${CUSTOMER}/checkout`);
+  await expect(page.getByLabel("Phone number*")).toHaveValue(/9876/);
+  alive = false;
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
+  token = tok("2", 1); alive = true;
+  await me(page, "M2");
+  await page.route("**/api/members/login", (r) => json(r, { accessToken: token, identityReverificationRequired: false }));
+  await submitLogin(page, "u@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
+  await expect(page.getByLabel("Phone number*")).toHaveValue("");
+});
+
+test("배송을 확인하고 있는 섬 지역: 결제로 넘어가지 않고 까닭을 알리며, 배송할 수 없다고 단정하지 않는다 (대기-57 A)", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([{ skuId: 11, qty: 1, addedAt: Date.now() }])));
+  await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
+  const a = { deliveryAddressId: 1, defaultYn: true, aliasNm: "Home", recipientNm: "Test", recipientPhone: "01098765432", postalCode: "23100", roadAddr: "Incheon", detailAddress: "1", deliveryPlaceCd: "FRONT_DOOR", entranceAccessMethodCd: "FREE" };
+  await page.route("**/api/members/me/addresses", (r) => json(r, { maxCount: 20, items: [a] }));
+  await page.route("**/api/members/me/addresses/1", (r) => json(r, a));
+  await page.route("**/api/members/orders/quote", (r) => (r.request().postData()?.includes("23100") ? json(r, { code: "DELIVERY_AREA_UNVERIFIED" }, 409) : json(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-25", items: [] })));
+  await page.goto(`${CUSTOMER}/checkout`);
+  await expect(page.getByText("Delivery to some islands may be difficult.")).toBeVisible();
+  await expect(page.getByLabel("Phone number*")).toHaveValue("01098765432");
+  await page.getByRole("button", { name: "Continue" }).click();
+  const alert = page.getByRole("region", { name: "Delivery address" }).getByRole("alert");
+  await expect(alert).toContainText("We're still checking whether we can deliver to this area");
+  await expect(alert).not.toContainText("can't deliver to");
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+});
+
+test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 수 있는 길을 보인다 (STB-103)", async ({ page }) => {
+  await memberSession(page);
+  await me(page);
+  await page.route("**/api/members/orders/O1", (r) => json(r, { orderNo: "O1", orderedAt: "2026-11-01T10:00:00", orderStatusCd: "DELIVERED", paymentAmt: 199000, address: {}, items: [], refunds: [], waybills: [], cancelable: false }));
+  await page.route("**/api/members/orders/O1/returns", (r) => json(r, { returnBy: null, candidates: [], claims: [{ claimNo: "C1", claimStatusCd: "REJECTED", faultPartyCd: "CUSTOMER", requestedAt: "2026-11-05T10:00:00", withdrawable: false, items: [] }] }));
+  await page.goto(`${CUSTOMER}/account/orders/O1`);
+  const s = page.getByRole("region", { name: "Returns" });
+  await expect(s).toContainText("Closed – item not received");
+  await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
+  await expect(s).not.toContainText(/reject/i);
 });
