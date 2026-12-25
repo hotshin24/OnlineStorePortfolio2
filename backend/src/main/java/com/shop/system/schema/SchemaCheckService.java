@@ -34,7 +34,7 @@ public class SchemaCheckService {
         return new Report(commit, SchemaComparison.of(expected, SchemaStructure.read(jdbc)), "표와 칸의 구조만 견줍니다. 여기에 없다고 설계가 안전하다는 뜻이 아닙니다.");
     }
 
-    static String baseline(Map<String, String> into) {
+    public static String baseline(Map<String, String> into) {
         try {
             String[] lines = new ClassPathResource(BASELINE).getContentAsString(StandardCharsets.UTF_8).split("\n");
             for (int i = 1; i < lines.length; i++) into.put(lines[i].substring(0, lines[i].indexOf('\t')), lines[i].substring(lines[i].indexOf('\t') + 1));
