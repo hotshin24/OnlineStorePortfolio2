@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
-import { ACCIDENT_CLOSE_REASON, ACCIDENT_DECISION, ACCIDENT_METHOD, ACCIDENT_TYPE } from "../../config/codes";
+import { ACCIDENT_CLOSE_REASON, ACCIDENT_DECISION, ACCIDENT_METHOD, ACCIDENT_TYPE, APPROVAL_STATUS, label } from "../../config/codes";
 import {
   acceptAccident, accidentItemName, APPROVAL_TEXT_MAX, askApproval, at, changeAccidentType, changeClaim, claimAccident, closeAccident, CONTENT_MAX, decideAccident, editAccident, EVIDENCE_BYTES, EVIDENCE_MAX, fetchAccidentAdmins, isLinked, linkAccidentItems, objectAccident, receiveAccident, requestSupplement, stampAccident, useAccidentAction, wonOf,
   type AccidentDetail, type AccidentKind, type ApprovalAsk,
@@ -35,7 +35,9 @@ function useAsk({ kind, detail, onDone }: Props, body: () => Omit<ApprovalAsk, "
   const [key] = useState(() => crypto.randomUUID());
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const m = useAccidentAction(() => askApproval(kind, detail.accident.accidentId, { ...body(), reason: reason.trim(), requestKey: key, rowVersion: detail.accident.rowVer }, files), (r) => onDone(ASKED, r.approvalRequestId));
+  const m = useAccidentAction(() => askApproval(kind, detail.accident.accidentId, { ...body(), reason: reason.trim(), requestKey: key, rowVersion: detail.accident.rowVer }, files), (r) =>
+    // 연결이 끊겨 같은 창에서 다시 보낸 사이 이미 결정됐으면 서버가 그 결과를 준다. 그때는 새로 요청했다고 하지 않는다
+    onDone(r.statusCd === "PENDING" ? ASKED : `앞서 보낸 이 요청은 이미 "${label(APPROVAL_STATUS, r.statusCd)}" 상태입니다. 새로 요청하지 않았습니다.`, r.approvalRequestId));
   const ok = reason.trim() !== "" && files.length > 0 && files.length <= EVIDENCE_MAX && files.every((f) => f.size <= EVIDENCE_BYTES);
   return { m, ok, reason, setReason, files, setFiles };
 }

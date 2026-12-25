@@ -393,6 +393,22 @@ test("청구액 고치기: 가장 크게 청구한 금액보다 낮을 때만 �
   expect(sent).toEqual([{ method: "PUT", path: "/shipment/5/claim", body: { amount: 80000, rowVersion: 3 } }]);
 });
 
+test("승인 요청: 끊긴 사이 이미 반려된 요청이면 새로 요청했다고 하지 않는다", async ({ page }) => {
+  let n = 0;
+  await setup(page, WRITE, () => ({ ...decided, accident: { ...decided.accident, compensationReceivedAmt: 50000 }, closeReasons: ["REJECTION_ACCEPTED"], approvals: need }));
+  await page.route("**/approval-requests", (r) => (n++ === 0 ? r.abort() : json(r, { approvalRequestId: 12, statusCd: "REJECTED", reason: "금액을 다시 확인", rowVersion: 1 }, 201)));
+  await open(page);
+  await btn(page, "끝내기").click();
+  await choose(page, "끝내는 까닭 (필수)", "거절을 받아들임");
+  await dialog(page).getByRole("textbox", { name: /요청 사유/ }).fill("시험");
+  await dialog(page).getByLabel("증빙 파일").setInputFiles(pdf());
+  await dialog(page).getByRole("button", { name: "승인 요청", exact: true }).click();
+  await expect(dialog(page).getByRole("alert").first()).toBeVisible();
+  await dialog(page).getByRole("button", { name: "승인 요청", exact: true }).click();
+  await expect(page.getByText('이미 "반려" 상태입니다. 새로 요청하지 않았습니다.')).toBeVisible();
+  await expect(page.getByText("승인을 요청했습니다.")).toHaveCount(0);
+});
+
 test("배상금 돌려주기: 끝난 사고에서 이미 돌려주기로 한 금액을 뺀 만큼만 요청한다", async ({ page }) => {
   await setup(page, WRITE, () => ({ ...decided, accident: { ...decided.accident, accidentStatusCd: "CLOSED", compensationReceivedAmt: 50000 }, approvals: { ...need, close: false, repaidAmt: 20000 } }));
   await open(page);
