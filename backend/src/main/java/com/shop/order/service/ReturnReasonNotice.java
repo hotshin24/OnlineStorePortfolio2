@@ -29,14 +29,18 @@ class ReturnReasonNotice {
 
     private final NotificationService notifications;
     private final CodeCache codes;
+    private final boolean enabled;
 
-    ReturnReasonNotice(NotificationService notifications, CodeCache codes) {
+    /** @param enabled 관리자가 적은 글이 고객에게 그대로 가므로, 그렇다고 알려 주는 관리자 화면이 오를 때까지 꺼 둔다 */
+    ReturnReasonNotice(NotificationService notifications, CodeCache codes, @org.springframework.beans.factory.annotation.Value("${shop.claim.reason-change-notice-enabled:false}") boolean enabled) {
+        this.enabled = enabled;
         this.notifications = notifications;
         this.codes = codes;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void request(OrderShipmentOrder o, long orderItemId, int seq, ReasonChange change, Decision d, WithdrawalQuote q) {
+        if (!enabled) return;
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("주문번호", o.orderNo);
         vars.put("신청사유", change.requestedReasonCds().stream().map(this::name).collect(Collectors.joining(", ")));
