@@ -190,7 +190,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "회의 시작" }).click();
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
-  await expect(ops).toContainText("실행 R1");
+  await expect(ops).toContainText("실행 R1 · 가짜 모델 · 토큰과 비용은 시험용 값");
   await expect(ops).toContainText("운영 총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
