@@ -20,7 +20,7 @@ export type AnswerView = { turn: AiTurn; answer: AiAnswer<ProductCardData>; part
 
 /**
  * intro: 첫 질문 전에 예시 대신 보일 폼. compose: 있으면 대화 대신 이것만 보인다(사진 고르기). render: 그 도우미만의 답.
- * lead: 상품 찾기 모양의 답 맨 위에 붙일 것.
+ * lead: 상품 찾기 모양의 답에서 상품들 맨 앞에 놓을 것 (사진 검색의 고객 사진).
  */
 export function AiConversation({ agentCd, label, placeholder, examples = [], context, intro, compose, render, lead }: {
   agentCd: string; label: string; placeholder: string; examples?: string[]; context?: AiContext;
@@ -84,7 +84,7 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
                     partial={partial}
                     active={active}
                     agentCd={agentCd === AGENT.find ? undefined : agentCd}
-                    lead={lead?.(t)}
+                    tile={lead?.(t)}
                     onToken={(value) => (token.current = { turn: t.key, value })}
                     onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
                   />

@@ -136,3 +136,30 @@
 .link {
   composes: textLink from "../ui/Form.module.css";
 }
+
+/* 조건 충족: 서버가 DB의 값으로 거른 것과 카드의 판매가를 견준 것 */
+.checks {
+  display: grid;
+  gap: var(--sp05);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs13);
+  line-height: 18px;
+  list-style: none;
+}
+
+.unmet {
+  color: var(--c-text-muted);
+}
+
+@media (min-width: 1024px) {
+  .tall {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .tall .media {
+    height: auto;
+    aspect-ratio: 4 / 5;
+  }
+}

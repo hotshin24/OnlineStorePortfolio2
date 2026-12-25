@@ -16,6 +16,13 @@
   display: flex;
 }
 
+/* 사진 검색: 내 사진과 상품을 나란히 보이게 넓힌다 (사진검색-1 A) */
+@media (min-width: 1024px) {
+  .drawer:has([data-wide]) {
+    width: min(1000px, 92vw);
+  }
+}
+
 .drawer::backdrop {
   background: var(--c-overlay);
 }

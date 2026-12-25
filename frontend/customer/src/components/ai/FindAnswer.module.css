@@ -222,3 +222,30 @@
 .choiceCount {
   white-space: nowrap;
 }
+
+/* 사진 검색: 내 사진과 상품 셋을 같은 폭으로 나란히 (사진검색-1 A). 좁은 화면은 한 줄에 하나 */
+@media (min-width: 1024px) {
+  /* 조건 줄은 위에, 개수와 정렬은 한 줄에 */
+  .searchWide {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .searchWide > .conditions,
+  .searchWide > .small {
+    grid-column: 1 / -1;
+  }
+
+  .list.tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp20);
+    align-items: start;
+  }
+
+  .tiles > li {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
