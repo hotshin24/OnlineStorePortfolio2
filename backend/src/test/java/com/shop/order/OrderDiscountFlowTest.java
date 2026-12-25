@@ -447,6 +447,7 @@ class OrderDiscountFlowTest {
     private record Lost(long policyId, long couponId, long orderId, long paid, long waybillId, long requestItemId) {}
 
     private Lost lostBoth(long member, boolean confirmed) {
+        clock.set(NOW);   // 앞 주문의 배송이 시계를 이튿날로 옮긴다
         long p = policy(102, 5_000, null, 0, "Y");
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 15000 WHERE DISCOUNT_POLICY_ID = ?", p);
         long cc = coupon(member, p);
