@@ -47,7 +47,7 @@ export type Review = {
 export type ReviewNotice = { reviewId: number; notice: string };
 export type ReviewRow = Review | ReviewNotice;
 export type ReviewPage = { items: ReviewRow[]; nextCursor: string | null; totalCount: number | null };
-export type Reaction = { reviewId: number; mine: boolean; helpfulByMe: boolean; reportedByMe: boolean; replyReportedByMe?: boolean };
+export type Reaction = { reviewId: number; mine: boolean; helpfulByMe: boolean; reportedByMe: boolean; replyReportedByMe?: boolean; /** 처리 전이라 거둘 수 있는 내 신고: 글, 판매자 답글, 사진(번호) */ reportCancelable?: boolean; replyReportCancelable?: boolean; cancelablePhotoIds?: number[] };
 export type Objection = { allowed: boolean; at: string | null; result: string | null; resultReason: string | null };
 export type MyPhoto = {
   mediaId: number;
@@ -192,6 +192,11 @@ export function reportReview(reviewId: number, body: { reason: string; target: R
   return call(`/api/members/reviews/${reviewId}/reports`, { method: "POST", body: JSON.stringify(body) });
 }
 
+/** 처리 전의 자기 신고를 거둔다. 다시 신고할 수는 없고, 이미 가려진 글은 담당자가 볼 때까지 그대로다. 그사이 처리됐으면 409 */
+export function cancelReport(reviewId: number, target: ReportTarget, mediaId?: number): Promise<void> {
+  return call(`/api/members/reviews/${reviewId}/reports?target=${target}${mediaId ? `&mediaId=${mediaId}` : ""}`, { method: "DELETE" });
+}
+
 // ---------------------------------------------------------------- 내 상품평
 
 export function getWritable(o: { cursor?: string | null; orderNo?: string; orderItemNo?: string } = {}): Promise<WritablePage> {
@@ -209,7 +214,7 @@ export function getMyReview(reviewId: number | string): Promise<MyReview> {
   return call(`${ME}/${enc(reviewId)}`);
 }
 
-export type Draft = { rating: number; sizeFeedback: Fit | null; body: string; detailRatings: DetailRatings; /** 서버가 받을 때만 넣는다. 비웠으면 null */ bodyInfo?: MyBodyInfo | null };
+export type Draft = { rating: number; sizeFeedback: Fit | null; body: string; detailRatings: DetailRatings; /** 서버가 받을 때만 넣는다. 비웠으면 null. consent는 체형 정보 동의가 먼저 필요한 회원만 */ bodyInfo?: (MyBodyInfo & { consent?: boolean }) | null };
 export type NewPhoto = { blob: Blob; marketingUse: boolean };
 
 function form(review: object, photos: NewPhoto[]): FormData {
@@ -257,7 +262,7 @@ const sameBody = (a?: MyBodyInfo | null, b?: MyBodyInfo | null) =>
   b === undefined || (a?.heightCm ?? null) === (b?.heightCm ?? null) && (a?.usualSize ?? null) === (b?.usualSize ?? null) && (a?.public ?? false) === (b?.public ?? false);
 
 /** 키와 평소 사이즈 지우기 = 동의 철회. 고칠 수 있는 기간이 지나도 된다 */
-export function removeBodyInfo(reviewId: number): Promise<MyReview> {
+export function removeBodyInfo(reviewId: number): Promise<void> {
   return call(`${ME}/${reviewId}/body-info`, { method: "DELETE" });
 }
 

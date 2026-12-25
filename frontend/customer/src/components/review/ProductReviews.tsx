@@ -11,7 +11,7 @@ import { StarRating } from "@/components/ui/StarRating";
 import form from "@/components/ui/Form.module.css";
 import sk from "@/components/ui/Skeleton.module.css";
 import { PhotoViewer, type Viewing } from "./PhotoViewer";
-import { ReportDialog } from "./ReportDialog";
+import { CancelReportDialog, ReportDialog } from "./ReportDialog";
 import { ReviewItem } from "./ReviewItem";
 import styles from "./ProductReviews.module.css";
 
@@ -34,6 +34,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [report, setReport] = useState<{ id: number; reply: boolean } | null>(null);
+  const [canceling, setCanceling] = useState<{ id: number; reply: boolean } | null>(null);
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const focusId = useRef<number | null>(null);
 
@@ -225,6 +226,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
                   busy={busyId === r.reviewId}
                   onHelpful={(on) => helpful(r.reviewId, on)}
                   onReport={(reply) => member() && setReport({ id: r.reviewId, reply: !!reply })}
+                  onCancelReport={(reply) => setCanceling({ id: r.reviewId, reply: !!reply })}
                   onPhoto={(index) => setViewing({ review: r, index })}
                 />
               )}
@@ -248,7 +250,7 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
         <ReportDialog
           review={{ reviewId: reporting.reviewId, photos: reporting.photos, reply: !!reporting.sellerReply, own: mine[reporting.reviewId]?.mine, first: report?.reply ? "SELLER_REPLY" : undefined }}
           onClose={() => setReport(null)}
-          onDone={(id, result, target) => {
+          onDone={(id, result, target, mediaId) => {
             setReport(null);
             if (result === "gone") {
               drop(id);
@@ -257,9 +259,30 @@ export function ProductReviews({ styleNo, colors }: { styleNo: string; colors: D
             }
             setMine((m) => {
               const had = m[id] ?? { reviewId: id, mine: false, helpfulByMe: false, reportedByMe: false };
-              return { ...m, [id]: target === "SELLER_REPLY" ? { ...had, replyReportedByMe: true } : { ...had, reportedByMe: true } };
+              const sent = result === "sent"; // 이미 한 신고는 거둘 수 있는지 서버만 안다
+              if (target === "SELLER_REPLY") return { ...m, [id]: { ...had, replyReportedByMe: true, replyReportCancelable: sent || had.replyReportCancelable } };
+              // 사진을 신고해도 글이나 다른 사진은 따로 신고할 수 있다
+              if (target === "MEDIA") return { ...m, [id]: { ...had, cancelablePhotoIds: mediaId ? [...(had.cancelablePhotoIds ?? []), mediaId] : had.cancelablePhotoIds } };
+              return { ...m, [id]: { ...had, reportedByMe: true, reportCancelable: sent || had.reportCancelable } };
             });
             setMessage(result === "already" ? `You've already reported this ${target === "SELLER_REPLY" ? "reply" : "review"}.` : "Thanks. We'll look into it.");
+          }}
+        />
+      )}
+      {canceling && (
+        <CancelReportDialog
+          reviewId={canceling.id}
+          targets={
+            canceling.reply
+              ? [{ target: "SELLER_REPLY" }]
+              : [...(mine[canceling.id]?.reportCancelable ? [{ target: "BODY" as const }] : []), ...(mine[canceling.id]?.cancelablePhotoIds ?? []).map((mediaId) => ({ target: "MEDIA" as const, mediaId }))]
+          }
+          onClose={() => setCanceling(null)}
+          onDone={(canceled) => {
+            const { id, reply } = canceling;
+            setCanceling(null);
+            setMine((m) => ({ ...m, [id]: { ...m[id], ...(reply ? { replyReportCancelable: false } : { reportCancelable: false, cancelablePhotoIds: [] }) } }));
+            setMessage(canceled ? "Your report was canceled." : "We've already checked this report.");
           }}
         />
       )}

@@ -153,15 +153,17 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
   const [height, setHeight] = useState(review?.bodyInfo?.heightCm ? String(review.bodyInfo.heightCm) : "");
   const [size, setSize] = useState(review?.bodyInfo?.usualSize ?? "");
   const [showBody, setShowBody] = useState(review?.bodyInfo?.public ?? false);
-  // 동의를 받는 칸은 아직 확인받지 않아, 동의가 먼저 필요한 회원에게는 이 칸을 보이지 않는다 (18번 consentNeeded)
-  const asksBody = !!rules.bodyInfoOptions && !rules.bodyInfoOptions.consentNeeded;
+  const [consent, setConsent] = useState(false);
+  const asksBody = !!rules.bodyInfoOptions;
   const usualSizes = rules.bodyInfoOptions?.usualSizes ?? [];
   const bodyGiven = !!height.trim() || !!size;
+  // 체형 정보에 동의한 적이 없는 회원만, 키나 사이즈를 적었을 때 묻는다 (상품평-화면-2 A)
+  const asksConsent = bodyGiven && !!rules.bodyInfoOptions?.consentNeeded;
   const [removed, setRemoved] = useState<number[]>([]);
   const [added, setAdded] = useState<Added[]>([]);
   const [picking, setPicking] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [errors, setErrors] = useState<{ rating?: string; fit?: string; body?: string; height?: string }>({});
+  const [errors, setErrors] = useState<{ rating?: string; fit?: string; body?: string; height?: string; consent?: string }>({});
   const [failed, setFailed] = useState<ReviewError | null>(null);
   const [busy, setBusy] = useState(false);
   const [leave, setLeave] = useState<string | null>(null);
@@ -244,10 +246,11 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
       fit: rules.sizeFeedbackRequired && !fit ? "Choose how it fits." : undefined,
       body: text.length < limits.bodyMin ? `Write at least ${limits.bodyMin} characters.` : undefined,
       height: height.trim() && !(/^[0-9]{3}$/.test(height.trim()) && +height >= HEIGHT.min && +height <= HEIGHT.max) ? `Enter a height from ${HEIGHT.min} to ${HEIGHT.max} cm, or leave it blank.` : undefined,
+      consent: asksConsent && !consent ? "Check this to save your height and size, or remove them." : undefined,
     };
     setErrors(bad);
     setFailed(null);
-    const first = bad.rating ? 'input[name="rating"]' : bad.fit ? 'input[name="fit"]' : bad.body ? "textarea" : bad.height ? 'input[name="height"]' : null;
+    const first = bad.rating ? 'input[name="rating"]' : bad.fit ? 'input[name="fit"]' : bad.body ? "textarea" : bad.height ? 'input[name="height"]' : bad.consent ? 'input[name="body-consent"]' : null;
     if (first) {
       const el = formRef.current?.querySelector<HTMLElement>(first);
       el?.closest("details")?.setAttribute("open", ""); // 접힌 칸은 초점을 받지 못한다
@@ -257,7 +260,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
     setBusy(true);
     setAdded((a) => a.map((p) => ({ ...p, error: undefined })));
     const draft = { rating, sizeFeedback: rules.sizeFeedbackRequired ? fit : null, body: text, detailRatings: details,
-      ...(asksBody ? { bodyInfo: bodyGiven ? { heightCm: height.trim() ? Number(height) : null, usualSize: size || null, public: showBody } : null } : {}) };
+      ...(asksBody ? { bodyInfo: bodyGiven ? { heightCm: height.trim() ? Number(height) : null, usualSize: size || null, public: showBody, ...(asksConsent ? { consent } : {}) } : null } : {}) };
     try {
       const r = review ? await updateReview(review, draft, keep, added) : await postReview(item.orderNo, item.orderItemNo, draft, added);
       // 전화번호·계좌번호·웹 주소가 있으면 저장은 되고 숨겨진 채로 온다 (PM-116 A)
@@ -340,7 +343,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
         </div>
 
         {asksBody && (
-          <details className={styles.bodyInfo} open={review?.bodyInfo || errors.height ? true : undefined}>
+          <details className={styles.bodyInfo} open={review?.bodyInfo || errors.height || errors.consent ? true : undefined}>
             <summary>Add your height{usualSizes.length > 0 && " and usual size"} (optional)</summary>
             <p className={styles.sub}>This helps other shoppers judge the fit. You can post your review without it.</p>
             <Field label="Height in cm (optional)" name="height" inputMode="numeric" autoComplete="off" maxLength={3} value={height} error={errors.height} onChange={(e) => setHeight(e.target.value)} />
@@ -356,10 +359,23 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
                   <input type="radio" name="body-public" checked={!showBody} onChange={() => setShowBody(false)} />
                   <span>Only MONOWAVE</span>
                 </label>
-                <button type="button" className={form.textLink} onClick={() => (setHeight(""), setSize(""), setShowBody(false))}>
+                <button type="button" className={form.textLink} onClick={() => (setHeight(""), setSize(""), setShowBody(false), setConsent(false))}>
                   Remove my height{usualSizes.length > 0 && " and size"}
                 </button>
               </fieldset>
+            )}
+            {asksConsent && (
+              <>
+                <label className={form.check}>
+                  <input type="checkbox" name="body-consent" checked={consent} aria-invalid={!!errors.consent} aria-describedby={errors.consent ? "body-consent-error" : undefined} onChange={(e) => setConsent(e.target.checked)} />
+                  <span>I agree to MONOWAVE collecting my body information (height and size). You can withdraw this in My Profile at any time.</span>
+                </label>
+                {errors.consent && (
+                  <p id="body-consent-error" className={styles.error} role="alert">
+                    {errors.consent}
+                  </p>
+                )}
+              </>
             )}
           </details>
         )}

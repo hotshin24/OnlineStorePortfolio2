@@ -208,7 +208,8 @@ function Mine({ r, onChanged, onMessage, onDelete, onAsk }: { r: MyReview; onCha
     setSaving(0);
     setError(null);
     try {
-      onChanged(await removeBodyInfo(r.reviewId));
+      await removeBodyInfo(r.reviewId);
+      onChanged({ ...r, bodyInfo: null });
       onMessage("Your height and size were removed from this review.");
     } catch (e) {
       setError(reviewErrorText(e as ReviewError));

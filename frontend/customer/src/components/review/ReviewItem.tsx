@@ -10,9 +10,9 @@ import { SellerReply } from "./SellerReply";
 import styles from "./ProductReviews.module.css";
 
 // 상품평 한 개 (R1). 고객이 쓴 글은 글자 그대로 보인다 (React가 태그를 글자로 바꿈). 적립금·영상은 자리도 두지 않는다.
-type Props = { review: Review; reaction?: Reaction; busy: boolean; onHelpful: (on: boolean) => void; onReport: (reply?: boolean) => void; onPhoto: (index: number) => void };
+type Props = { review: Review; reaction?: Reaction; busy: boolean; onHelpful: (on: boolean) => void; onReport: (reply?: boolean) => void; onCancelReport: (reply?: boolean) => void; onPhoto: (index: number) => void };
 
-export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onPhoto }: Props) {
+export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onCancelReport, onPhoto }: Props) {
   const fit = FITS.find((f) => f.value === r.sizeFeedback);
   const details = detailLines(r.detailRatings);
   return (
@@ -77,10 +77,15 @@ export function ReviewItem({ review: r, reaction, busy, onHelpful, onReport, onP
                 Report<span className={styles.srOnly}> {writer(r)}&apos;s review</span>
               </button>
             )}
+            {(reaction?.reportCancelable || !!reaction?.cancelablePhotoIds?.length) && (
+              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), onCancelReport())}>
+                Cancel report<span className={styles.srOnly}> of {writer(r)}&apos;s review</span>
+              </button>
+            )}
           </>
         )}
       </footer>
-      {r.sellerReply && <SellerReply reply={r.sellerReply} reported={reaction?.replyReportedByMe ?? false} onReport={() => onReport(true)} />}
+      {r.sellerReply && <SellerReply reply={r.sellerReply} reported={reaction?.replyReportedByMe ?? false} onReport={() => onReport(true)} onCancel={reaction?.replyReportCancelable ? () => onCancelReport(true) : undefined} />}
     </article>
   );
 }
