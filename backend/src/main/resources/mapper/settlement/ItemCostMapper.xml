@@ -48,7 +48,8 @@
 
     <!--
         월말에 배송 중인 수량. 주문한 한 벌마다 자리가 하나라는 규칙(넘김_정산서버_할일차례.md)을 월말의 상태로 바로 센 것이다.
-        배송 중 = max(0, min(처음 떠난 벌 − 반품 − 매출, 떠난 총수 − 반송 − 분실 − 반품 − 매출)). 추가로 보낸 상자는 처음 상자의 자리를 대신할 뿐 자리를 늘리지 않는다.
+        배송 중 = max(0, min(줄 벌 − 반품 − 매출, 떠난 총수 − 반송 − 분실 − 반품 − 매출)). 추가로 보낸 상자는 처음 상자의 자리를 대신할 뿐 자리를 늘리지 않는다.
+        줄 벌 = min(처음 떠난 벌, 주문 − 취소). 재발송하지 않고 환불한 벌(분실, 미수령)은 취소 수량에 들어 여기서 빠진다.
         매출은 주문 상품의 필요한 수량이 다 왔을 때 한꺼번에 생기므로 상자가 어느 벌의 것인지 몰라도 수량은 정해진다(23번이 따로 짠 모형과 240만 번 같음).
         그런데도 일부만 매출인 줄에 추가로 보낸 상자까지 있으면 UNCLEAR로 알린다. 매출이 되기 전에 잃어버려 환불한 벌은 매출 줄도 반품 줄도 없어 분실에만 든다. 확인: src/test/resources/settlement/slot_check.py
         정산을 열기 전에 배송 완료로 적힌 상품은 장부에 매출 줄이 없으므로 뺀다.
@@ -64,13 +65,14 @@
              WHERE h.SHIPPED_AT &gt;= #{from} AND h.SHIPPED_AT &lt; #{next} AND r.ORDER_ITEM_ID IS NOT NULL AND r.SKU_ID IS NOT NULL AND i.NET_SHIPPED_QTY &gt; 0
              GROUP BY r.ORDER_ITEM_ID, r.SKU_ID),
         booked AS (
-            SELECT s.*, COALESCE((SELECT SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym}), 0) SOLD_QTY,
+            SELECT s.*, LEAST(s.FIRST_QTY, d.ORDER_QTY - d.CANCELED_QTY) OWED_QTY,
+                   COALESCE((SELECT SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym}), 0) SOLD_QTY,
                    COALESCE((SELECT -SUM(l.RECOGNIZED_QTY) FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND l.RECOGNITION_YM &lt;= #{ym} AND l.REVENUE_EVENT_CD = 'RETURN'), 0) RETURNED_QTY
-              FROM sent s
+              FROM sent s JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = s.ORDER_ITEM_ID
              WHERE EXISTS (SELECT 1 FROM SCM_SETTLEMENT_REVENUE_LEDGER l WHERE l.ORDER_ITEM_ID = s.ORDER_ITEM_ID)
                 OR NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_STATUS_HIST t WHERE t.ORDER_ITEM_ID = s.ORDER_ITEM_ID AND t.AFTER_STATUS_CD = 'DELIVERED' AND t.CREATED_AT &lt; #{openedAt}))
-        SELECT SKU_ID, SUM(GREATEST(0, LEAST(FIRST_QTY - RETURNED_QTY - SOLD_QTY, SENT_QTY - GONE_QTY - RETURNED_QTY - SOLD_QTY))) QTY,
-               MIN(CASE WHEN SOLD_QTY NOT IN (0, FIRST_QTY - RETURNED_QTY) AND SENT_QTY &gt; FIRST_QTY THEN ORDER_ITEM_ID END) UNCLEAR_ORDER_ITEM_ID
+        SELECT SKU_ID, SUM(GREATEST(0, LEAST(OWED_QTY - RETURNED_QTY - SOLD_QTY, SENT_QTY - GONE_QTY - RETURNED_QTY - SOLD_QTY))) QTY,
+               MIN(CASE WHEN SOLD_QTY NOT IN (0, OWED_QTY - RETURNED_QTY) AND SENT_QTY &gt; FIRST_QTY THEN ORDER_ITEM_ID END) UNCLEAR_ORDER_ITEM_ID
           FROM booked GROUP BY SKU_ID HAVING QTY &gt; 0 OR UNCLEAR_ORDER_ITEM_ID IS NOT NULL
     </select>
 

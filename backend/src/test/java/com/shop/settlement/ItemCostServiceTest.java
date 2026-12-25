@@ -197,4 +197,19 @@ class ItemCostServiceTest {
         assertThat(List.of(n(c, "IN_TRANSIT_QTY"), n(c, "OTHER_OUT_QTY"))).containsExactly(both - n(w, "Q"), n(w, "Q"));
         physicalMatches("202612", "2027-01-01");
     }
+
+    @Test
+    @DisplayName("재발송하지 않고 환불한 벌(23번의 예): 취소 수량으로 빠져 배송 중이 끝나고, 추가로 보낸 상자가 있어도 멈추지 않음")
+    void refundedInsteadOfReshipped() {
+        Map<String, Object> w = box();
+        jdbc.update("UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-12-20' WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'DELIVERED'", w.get("I"));
+        opening(0, 0);
+        service.prepare(DEC);
+        long before = n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY");
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1 WHERE ORDER_ITEM_ID = ?", w.get("I"));
+        lose(w.get("W"));
+        service.prepare(DEC);
+        assertThat(n(cost("202612", n(w, "S")), "IN_TRANSIT_QTY")).isEqualTo(before - n(w, "Q"));
+        physicalMatches("202612", "2027-01-01");
+    }
 }
