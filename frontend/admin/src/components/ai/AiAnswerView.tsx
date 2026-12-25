@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
+import { AI_BADGE } from "../../config/codes";
 import { cellText, keepTogether, type AiAnswer, type AiDraft } from "../../lib/aiRun";
 import form from "../ui/Form.module.css";
 import table from "../ui/Table.module.css";
@@ -9,15 +10,10 @@ import styles from "./Ai.module.css";
 /** 초안을 넣을 편집 창. put은 저장하지 않고 창을 채워 열기만 한다. filled: 이미 적어 둔 글이 있는 칸인지 */
 export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
 
-/** 글을 AI가 쓰지 않는 도우미의 표지 (AI-141 B, AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
-export const BADGE: Record<string, string> = {
-  AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
-  PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
-};
 const FAKE = "가짜 모델 답 · 시험용";
 
 export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget; agentCd?: string }) {
-  const own = agentCd ? BADGE[agentCd] : undefined;
+  const own = agentCd ? AI_BADGE[agentCd] : undefined;
   return (
     <article className={styles.answer} aria-label="AI 답">
       <span className={styles.badge}>{own ? own + (answer.fake ? ` · ${FAKE}` : "") : answer.fake ? FAKE : "AI 제안 · 확정 전"}</span>

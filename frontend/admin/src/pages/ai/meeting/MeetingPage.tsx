@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { AiAnswerView, BADGE } from "../../../components/ai/AiAnswerView";
+import { AiAnswerView } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
 import { CHILD_STATUS, childrenOf, isEnded, isSkipped, readMeeting, type Child, type Meeting } from "../../../lib/meeting";
+import { AI_BADGE } from "../../../config/codes";
 import { can, useMe } from "../../../lib/session";
 import { Forbidden } from "../../MenuPage";
 import form from "../../../components/ui/Form.module.css";
@@ -132,7 +133,7 @@ function Report({ run }: { run: AiRun }) {
         {parts.length > 0 && (
           <section>
             <h3>부분별 정리</h3>
-            <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{c.name}</span> {BADGE[c.agentCd] && <span className={table.badge}>{BADGE[c.agentCd]}</span>} <span className={styles.lead}>{c.answer.text}</span></li>)}</ul>
+            <ul className={styles.parts}>{parts.map((c) => <li key={c.agentCd}><span className={table.badge}>{c.name}{AI_BADGE[c.agentCd] && ` · ${AI_BADGE[c.agentCd]}`}</span> <span className={styles.lead}>{c.answer.text}</span></li>)}</ul>
           </section>
         )}
         {found && found.basis.length > 0 && <BasisTable l={found.basis} />}
