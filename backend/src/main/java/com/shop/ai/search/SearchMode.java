@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
-/** 상품 찾기의 차례를 정하는 방법 (STB-131). HYBRID가 아니면 모두 지금 방법(신상품부터)이고, 도구와 지시문도 지금과 같다 */
+/** 상품 찾기의 차례를 정하는 방법 (STB-131). HYBRID는 낱말과 의미를 합치고, MEANING은 의미만 쓴다(4번이 숨긴 시험에 올리기로 한 방식). 그 밖의 값이면 모두 지금 방법(신상품부터)이고, 도구와 지시문도 지금과 같다 */
 @Configuration(proxyBeanMethods = false)
 class SearchMode {
 
@@ -39,10 +39,16 @@ class SearchMode {
                           @Value("${shop.ai.search.models-dir:}") String models, @Value("${shop.ai.search.vector-file:}") String vectors,
                           @Value("${shop.ai.search.least:0}") double least,
                           @Value("${shop.ai.search.rerank-model:}") String rerank, @Value("${shop.ai.search.rerank-top:10}") int top) {
-        if (!"HYBRID".equals(mode)) return Ranking.NONE;
+        boolean meaningOnly = "MEANING".equals(mode);
+        if (!meaningOnly && !"HYBRID".equals(mode)) return Ranking.NONE;
+        if (meaningOnly && (model.isBlank() || models.isBlank())) {
+            log.warn("의미만 쓰는 방식인데 모델 이름이나 폴더가 없어 지금 차례를 씀");
+            return Ranking.NONE;
+        }
         if (model.isBlank() || models.isBlank()) return ranking(new RankFusion(List.of(new WordOrder())), null, models, rerank, top);
         MeaningOrder meaning = new MeaningOrder(() -> TextEmbedder.open(Path.of(models), model, 2), new FileVectorStore(vectors.isBlank() ? null : Path.of(vectors)), least);
-        return ranking(new RankFusion(List.of(new WordOrder(), meaning)), meaning, models, rerank, top);
+        // 의미만일 때도 합치기를 거친다: 모델이 아직 열리지 않았거나 실패하면 모두 0이라 지금 차례가 남는다
+        return ranking(new RankFusion(meaningOnly ? List.of(meaning) : List.of(new WordOrder(), meaning)), meaning, models, rerank, top);
     }
 
     private static Ranking ranking(HitOrder order, MeaningOrder meaning, String models, String rerank, int top) {

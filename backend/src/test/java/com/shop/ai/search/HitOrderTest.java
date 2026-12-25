@@ -39,10 +39,11 @@ class HitOrderTest {
     }
 
     @Test
-    @DisplayName("스위치: HYBRID만 켜지고, 비었거나 모르는 값이면 지금 방법")
+    @DisplayName("스위치: HYBRID와 MEANING만 켜지고, 비었거나 모르는 값이면 지금 방법")
     void mode() {
         for (String m : List.of("CONDITION", "", "hybrid", "VECTOR")) assertThat(new SearchMode().searchRanking(m, "", "", "", 0, "rerank-gte-int8", 10).order()).as(m).isEmpty();
         assertThat(new SearchMode().searchRanking("HYBRID", "", "", "", 0, "", 10).order()).isPresent();
+        assertThat(new SearchMode().searchRanking("MEANING", "", "", "", 0, "", 10).order()).as("의미만인데 모델이 없으면 지금 방법").isEmpty();
         // 재정렬만 끄고 켠다. 모델을 열지 못해도 앞 단계의 차례가 나온다
         assertThat(new SearchMode().searchRanking("HYBRID", "", "/none", "", 0, "", 10).rerank()).isEmpty();
         try (SearchMode.Ranking on = new SearchMode().searchRanking("HYBRID", "", "/none", "", 0, "rerank-gte-int8", 10)) {
