@@ -90,6 +90,12 @@ class AiHttpTest {
         assertThat(agents.get(0).path("examples").size()).isPositive();
         assertThat(call(ich, get("/api/admin/ai/agents")).body()).as("물류도 출고·재고 도구를 쓸 수 있다").isNotEmpty();
 
+        // 본문 한도(1MB)를 넘은 접수는 실행도 비용도 만들지 않고, 그 키는 쓰지 않은 것으로 남는다
+        Map<String, Object> big = Map.of("agentCd", "OPERATIONS_ASSISTANT", "question", "x".repeat(1024 * 1024), "context", Map.of("screenCd", "HOME"));
+        assertThat(call(root, ask("http-key-1", big)).status()).isEqualTo(413);
+        for (String t : new String[]{"SYS_AI_RUN", "SYS_AI_CONVERSATION", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL"})
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + t, Integer.class)).as(t).isZero();
+
         Res a = call(root, ask("http-key-1", q));
         assertThat(a.status()).isEqualTo(202);
         String runNo = a.body().path("runNo").asString();
