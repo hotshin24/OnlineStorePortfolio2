@@ -57,7 +57,7 @@ public class MemberInquiryController {
 
     /** 열어 둔 화면이 몇 초마다 부른다 (CL-226 A). 실시간 채팅이 아니다 */
     @GetMapping("/{inquiryNo}/version")
-    public ResponseEntity<Version> version(@AuthenticationPrincipal Jwt jwt, @PathVariable String inquiryNo) {
+    public ResponseEntity<InquiryQueryService.Version> version(@AuthenticationPrincipal Jwt jwt, @PathVariable String inquiryNo) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(queries.version(id(jwt), inquiryNo));
     }
 
