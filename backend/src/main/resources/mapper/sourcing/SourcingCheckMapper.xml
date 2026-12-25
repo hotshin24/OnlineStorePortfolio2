@@ -32,6 +32,16 @@
                      OR (p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY) &lt;&gt; (SELECT COALESCE(SUM(g.NORMAL_DELTA_QTY), 0), COALESCE(SUM(g.DEFECTIVE_DELTA_QTY), 0) FROM INV_STOCK_LEDGER g
                          WHERE g.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID AND g.STOCK_LEDGER_REASON_CD = 'INBOUND_INSPECTION'))
             </when>
+            <!-- 처음 입고마다 그 입고에서 받은 수량 ≥ 그 입고에서 검수한 수량. 예정의 합계만 보면 나눠 받은 입고끼리 가려진다 -->
+            <when test="rule == 'RECEIPT_INSPECTED'">
+                SELECT CONCAT('SCM_RECEIPT:', g.ROOT_ID) AS K
+                  FROM (SELECT COALESCE(r.ORIGINAL_RECEIPT_ID, r.RECEIPT_ID) AS ROOT_ID, l.INBOUND_PLAN_ID, l.RECEIVED_QTY AS Q FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+                         WHERE r.WORK_STATUS_CD = 'COMPLETED' AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE'
+                        UNION ALL
+                        SELECT i.RECEIPT_ID, l.INBOUND_PLAN_ID, -(il.NORMAL_QTY + il.DEFECTIVE_QTY) FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE il ON il.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID
+                          JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = il.RECEIPT_LINE_ID WHERE i.WORK_STATUS_CD = 'COMPLETED') g
+                 GROUP BY g.ROOT_ID, g.INBOUND_PLAN_ID HAVING SUM(g.Q) &lt; 0
+            </when>
             <!-- 발주 줄의 입고 = 예정의 입고 -->
             <when test="rule == 'ORDER_LINE_RECEIVED'">
                 SELECT CONCAT('SCM_PURCHASE_ORDER_LINE:', l.PURCHASE_ORDER_LINE_ID) AS K FROM SCM_PURCHASE_ORDER_LINE l
