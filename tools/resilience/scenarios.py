@@ -426,17 +426,23 @@ def kill_and_wait(w, b):
                 toolsLeft=one(f"SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE AI_TOOL_CALL_ID IN ({','.join(tools)}) AND TOOL_CALL_STATUS_CD='RUNNING'") if tools else 0)
 
 
+def was_cut(o):
+    """그 주문이 도는 중에 서버가 꺼졌나: 앞 단계는 답을 받았고 뒤 단계는 연결이 끊김. 꺼진 뒤에 시작해 처음부터 거절된 주문은 세지 않는다"""
+    return len(o.steps) > 1 and 200 <= o.steps[0][1] < 300 and any(x[1] == 0 for x in o.steps)
+
+
 def restart(w):
-    """F6 AI 실행(부모·자식 포함), 주문, 결제 승인이 진행 중일 때 kill -9. 결제사는 승인했지만 우리는 답을 못 받은 결제를 회마다 하나 만든다. 회마다 6~7분"""
-    ss = skus(20); rounds = []; style = open(w + '/ad_style').read()
+    """F6 AI 실행(부모·자식 포함), 주문, 결제 승인이 진행 중일 때 kill -9. 결제사는 승인했지만 우리는 답을 못 받은 결제를 회마다 하나 만든다. 회마다 6~7분.
+    주문은 끄는 순간까지 이어지게 600건을 준비한다: 60건은 1초 안에 끝나 끄는 순간에 도는 주문이 없었을 것이다(25일 아침에 잰 1초 72건으로 셈, 돌리기 전에 고침)"""
+    ss = skus(20, 640); rounds = []; style = open(w + '/ad_style').read()
     for i in range(ROUNDS):
         buy, ai = logins(w, 0, 8), logins(w, BUYERS, BUYERS + 6); md = Admin('md.kim'); ai_on(w); b = checks.base(); assert ask(ai[5])[0] == 202; until(lambda: one(OPEN_AI) == 0, 60, '먼저 끝난 실행')
         ai_on(w, fault=dict(hang=1)); md.must('POST', '/api/admin/ai/runs', dict(agentCd='AD_LABEL_REVIEW', question='점검해 주세요', context=dict(screenCd='PRD_STYLE', targetNo=style)), Idempotency_Key=uuid.uuid4().hex); [ask(c) for c in ai[:4]]
         until(lambda: one(f"SELECT COUNT(*) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID=m.AI_RUN_ID WHERE m.MODEL_CALL_STATUS_CD='REQUESTED' AND r.PARENT_AI_RUN_ID IS NOT NULL") >= 2, 20, '자식 둘 이상이 모델 호출 중')
         o = Order(logins(w, 10 + i, 11 + i)[0], ss[-1 - i]); assert o.quote() and o.create() and o.start(); tool(PG, '/_fault', dict(mode='silent_after')); t = threading.Thread(target=o.confirm); t.start(); until(lambda: o.pay_no in checks.ledger(w + '/pg.db'), 10, '결제사 승인')
-        out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss, 60))); th.start(); time.sleep(1.5); k = kill_and_wait(w, b); th.join(); t.join()
+        out = []; th = threading.Thread(target=lambda: out.extend(orders(buy, ss[:600], 600))); th.start(); time.sleep(1.5); k = kill_and_wait(w, b); th.join(); t.join()
         a = Admin(); settle(a, b); st = sql(f"SELECT PAYMENT_STATUS_CD, RESULT_CONFIRM_ROUTE_CD FROM PAY_PAYMENT WHERE PAYMENT_NO='{o.pay_no}'")[0]
-        rounds.append(k | dict(cutOrders=sum(any(s[1] == 0 for s in x.steps) for x in out), silentPayment=st, bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
+        rounds.append(k | dict(cutOrders=sum(map(was_cut, out)), ordersBefore=sum(x.ok for x in out), silentPayment=st, bad=checks.bad(checks.run(b, w + '/pg.db')))); print(rounds[-1], flush=True)
     v = dict(kills=len(rounds), closedWithinMin=max(r['closedMin'] for r in rounds), openCommitments=worst(rounds, '확보 상태가 주문 상태와 안 맞음', '예약·할당이 확보 합계와 다른 재고 (늘어난 수)'), duplicatePayments=worst(rounds, '승인 2건인 주문', '한 주문에서 돈이 두 번 나감'),
              missingReservations=max(r['aiWrong'].get('답을 못 받은 호출의 비용이 없음', 0) for r in rounds), aiWrong=max(len(r['aiWrong']) for r in rounds), brokenRules=max(len(r['bad']) for r in rounds), modelCalledAgain=max(r['modelCalledAgain'] for r in rounds), callsInFlight=min(r['callsInFlight'] for r in rounds))
     if not v['callsInFlight'] or not all(r['openChildren'] and r['endedBefore'] and r['cutOrders'] for r in rounds): print(rounds); return void(w, 'RESTART', '끈 순간에 모델 호출, 자식 실행, 주문이 진행 중이 아니었음')
