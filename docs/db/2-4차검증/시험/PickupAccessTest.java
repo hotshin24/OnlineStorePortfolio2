@@ -389,6 +389,7 @@ class PickupAccessTest {
         texts.add(out.getAll());
         List<String> bad = new ArrayList<>();
         for (int i = 0; i < texts.size(); i++) for (String secret : List.of(NAME, PHONE, "010-9876-1234", ROAD, "숨김로", DETAIL, NOTE)) {
+            if (i == 1 && (secret.equals(ROAD) || secret.equals("숨김로"))) continue;   // 상세 조회는 1차 주문·출고 상세처럼 도로명까지 보이고 상세 주소만 가린다
             int at = texts.get(i).indexOf(secret);
             if (at >= 0) bad.add(i + "번째 글에 " + secret + ": …" + texts.get(i).substring(Math.max(0, at - 120), Math.min(texts.get(i).length(), at + 40)));
         }
