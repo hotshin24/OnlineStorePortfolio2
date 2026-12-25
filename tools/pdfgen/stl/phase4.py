@@ -298,14 +298,15 @@ _acc = next(k for k, x in enumerate(EXTRA_GROUPS) if x[0] == 'SETTLEMENT_ACCOUNT
 EXTRA_GROUPS[_acc] = _ag[:5] + (vals(*[v[:4] for v in _ag[5]],
     ('ADVANCE_RECEIVED', '선수금', 'Advance Received', '대변. 결제는 받았지만 아직 매출로 인식하지 않은 돈. 배송 완료되면 매출로, 환불하면 줄어듦 [확인 필요: 회계] (WC-458 A)'),
     ('PREPAID_EXPENSE', '선급비용', 'Prepaid Expense', '차변. 상자는 나갔지만 아직 비용으로 넣지 않은 운임(월 잔액의 미인식 운임과 같은 금액) [확인 필요: 회계] (WC-458 A)'),
-    ('OTHER_PAYABLE', '미지급금', 'Other Payable', '대변. 택배사, 알림 업체처럼 물건값이 아닌 청구의 줄 돈. 물건값은 외상매입금 [확인 필요: 회계] (WC-458 A)')),)
+    ('OTHER_PAYABLE', '미지급금', 'Other Payable', '대변. 택배사, 알림 업체처럼 물건값이 아닌 청구의 줄 돈. 물건값은 외상매입금 [확인 필요: 회계] (WC-458 A)'),
+    ('OTHER_INCOME', '기타 수익', 'Other Income', '대변. 고객에게 받은 수선비와 거두지 못한 적립금만큼 덜 돌려준 금액. 상품값도 배송비도 아님 [확인 필요: 회계] (WC-473 A)')),)
 # --- 정산 달 다시 열기 (WC-460 A, 사용자 2026-12-25 15:30). 다시 열 때마다 한 줄이라 모든 버전과 앞뒤 금액이 남는다
 _x = _t('MONTHLY_CLOSING')
 _add(_x, _x['cols'][0][0], [('CLOSING_VERSION_NO', '마감 버전 번호', 'Closing Version Number', 'INT', 'N', '0', 'CK (0 이상), CK (테이블 수준)', '0 = 아직 가마감하지 않음. 처음 가마감하면 1, 다시 연 뒤 다시 가마감할 때마다 1씩 오른다. 줄지 않는다 (WC-460 A)')])
 _x['check'].append("`SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' OR CLOSING_VERSION_NO >= 1` (가마감한 달은 버전이 있음, WC-460 A)")
 _AM = [('NET_REVENUE', '순매출', 'Net Revenue'), ('COST_OF_SALES', '매출원가', 'Cost of Sales'), ('EXPENSE', '비용', 'Expense'), ('DEBIT_TOTAL', '차변 합계', 'Debit Total')]
 _am = lambda p, k, e, n: [(f'{p}_{c}_AMT', f'{k} {a}', f'{e} {b} Amount', 'DECIMAL(15,0)', n, '', '' if p == 'BEFORE' else 'CK (테이블 수준)', d) for (c, a, b), d in zip(_AM, (
-    '부가세 제외. 상품 매출 + 배송비 매출(`PRODUCT_SALES`, `DELIVERY_FEE_SALES`). 창고 일괄 매각은 넣지 않는다', '`COST_OF_GOODS_SOLD`', '아래 12개 계정의 차변 − 대변: `FREIGHT_EXPENSE`, `PAYMENT_FEE`, `NOTIFICATION_EXPENSE`, `AFFILIATE_COMMISSION`, `ADVERTISING_EXPENSE`, `SAMPLE_EXPENSE`, `CUSTOMER_COMPENSATION`, `SALES_PROMOTION_EXPENSE`, `REPAIR_EXPENSE`, `LOSS`, `INTEREST_EXPENSE`, `FOREIGN_EXCHANGE_LOSS`. 배상 수익과 외환차익은 빼지 않는다. 앞뒤를 견주는 숫자이고 회계의 비용 분류가 아니다', '전기 자료의 차변 합. 대변 합과 같다') if p == 'BEFORE' else ('다시 가마감한 숫자. 바뀌지 않았어도 적는다', '', '', ''))]
+    '부가세 제외. 상품 매출 + 배송비 매출 + 기타 수익(`PRODUCT_SALES`, `DELIVERY_FEE_SALES`, `OTHER_INCOME`). 창고 일괄 매각은 넣지 않는다', '`COST_OF_GOODS_SOLD`', '아래 12개 계정의 차변 − 대변: `FREIGHT_EXPENSE`, `PAYMENT_FEE`, `NOTIFICATION_EXPENSE`, `AFFILIATE_COMMISSION`, `ADVERTISING_EXPENSE`, `SAMPLE_EXPENSE`, `CUSTOMER_COMPENSATION`, `SALES_PROMOTION_EXPENSE`, `REPAIR_EXPENSE`, `LOSS`, `INTEREST_EXPENSE`, `FOREIGN_EXCHANGE_LOSS`. 배상 수익과 외환차익은 빼지 않는다. 앞뒤를 견주는 숫자이고 회계의 비용 분류가 아니다', '전기 자료의 차변 합. 대변 합과 같다') if p == 'BEFORE' else ('다시 가마감한 숫자. 바뀌지 않았어도 적는다', '', '', ''))]
 _q = dict(t='SCM_SETTLEMENT_CLOSING_REOPENING', ko='정산 달 다시 열기', en='Settlement Closing Reopening',
  desc='가마감하거나 마감한 정산 달을 다시 열어 달라는 요청 1건 = 1행 (WC-460 A). 재무 담당이 요청하고 다른 사람이 승인해야 열린다. 승인하는 순간의 금액을 "앞"에, 다시 가마감한 순간의 금액을 "뒤"에 적으므로 여러 번 열어도 모든 버전의 숫자가 남는다. '
   '회계에 넘긴 달은 열 수 없다. 뒤의 달이 이미 가마감됐으면 뒤의 달부터 연다(월초 값은 앞 달의 월말과 같아야 하므로, WC-425 A). 예: 1월 버전 1을 가마감한 뒤 택배 청구서 17,050원이 와서 정재무가 요청하고 윤승인이 승인하면 1월이 열리고, 비용을 넣고 다시 가마감하면 버전 2가 된다.',
@@ -382,11 +383,11 @@ _val('FEE_TYPE_CD', ('POINT_SHORTAGE', '거두지 못한 적립금', 'Point Shor
 _x = _t('REVENUE_LEDGER')
 _o = next(c for c in _x['check'] if "'RETURN_DELIVERY', 'EXCHANGE_DELIVERY', 'REPAIR')" in c)
 _P4.swap(_x, 'check', _o, _o.replace("'EXCHANGE_DELIVERY', 'REPAIR')", "'EXCHANGE_DELIVERY', 'REPAIR', 'POINT_SHORTAGE')"))
-_x['cols'] = [(g, [tuple(v.replace('`RETURN:{클레임 상품 ID}`', '`RETURN:{반품 금액 상세 ID}`').replace('`PRE_OPENING_RETURN:{클레임 상품 ID}`', '`PRE_OPENING_RETURN:{반품 금액 상세 ID}`').replace('`CLAIM_FEE:{구분}:{클레임 ID}`', '`CLAIM_FEE:{구분}:{반품 금액 상세 ID}`(반품이 아닌 클레임이면 클레임 ID)')
+_x['cols'] = [(g, [tuple(v.replace('`RETURN:{클레임 상품 ID}`', '`RETURN:{판매 후 환불 상세 ID}`').replace('`PRE_OPENING_RETURN:{클레임 상품 ID}`', '`PRE_OPENING_RETURN:{판매 후 환불 상세 ID}`').replace('`CLAIM_FEE:{구분}:{클레임 ID}`', '`CLAIM_FEE:{구분}:{판매 후 환불 상세 ID}`(반품이 아닌 클레임이면 클레임 ID)')
     .replace('배송 완료 일시(WC-18 B), 반품 완료 일시 등 원천 시각.', '배송 완료 일시(WC-18 B), 반품은 검수 확정 일시나 환불 완료 일시(정책값 `RETURN_REVENUE_ON_REFUND_YN`, 미확정) 등 원천 시각 (WC-467 A).') if isinstance(v, str) else v for v in c) for c in cs]) for g, cs in _x['cols']]
-assert sum('반품 금액 상세 ID' in str(c) for _, cs in _x['cols'] for c in cs) == 1 and sum('RETURN_REVENUE_ON_REFUND_YN' in str(c) for _, cs in _x['cols'] for c in cs) == 1
+assert sum('판매 후 환불 상세 ID' in str(c) for _, cs in _x['cols'] for c in cs) == 1 and sum('RETURN_REVENUE_ON_REFUND_YN' in str(c) for _, cs in _x['cols'] for c in cs) == 1
 POLICY += [('RETURN_REVENUE_ON_REFUND_YN', '반품 매출 환불일 차감 여부', 'Return Revenue Deducted on Refund', 'N', 'NONE', 'WC-467 A', 'N = 검수를 확정한 날에 매출을 뺌, Y = 환불이 끝난 날에 뺌. 어느 쪽이든 도착할 때마다 따로 적는다. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계].')]
-P4_LATE_VALS4 = [('REVENUE_EVENT', 'PRE_OPENING_RETURN'), ('SETTLEMENT_POLICY', 'VAT_ROUND_HALF_UP_YN'), ('SETTLEMENT_POLICY', 'PG_FEE_ON_PAYOUT_MONTH_YN'), ('FEE_TYPE', 'POINT_SHORTAGE'), ('SETTLEMENT_POLICY', 'RETURN_REVENUE_ON_REFUND_YN')]  # 번호는 맨 뒤
+P4_LATE_VALS4 = [('REVENUE_EVENT', 'PRE_OPENING_RETURN'), ('SETTLEMENT_POLICY', 'VAT_ROUND_HALF_UP_YN'), ('SETTLEMENT_POLICY', 'PG_FEE_ON_PAYOUT_MONTH_YN'), ('FEE_TYPE', 'POINT_SHORTAGE'), ('SETTLEMENT_POLICY', 'RETURN_REVENUE_ON_REFUND_YN'), ('SETTLEMENT_ACCOUNT', 'OTHER_INCOME')]  # 번호는 맨 뒤
 P4_FIXED_GROUPS = {'CLOSING_REOPENING_STATUS_CD': (2260, 106684)}  # 정산 블록의 그룹 번호가 다 차서 2번의 번호표에서 받음
 P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
@@ -404,3 +405,25 @@ assert not _bad, _bad
 _x = next(t for t in T if t['t'] == 'SCM_SETTLEMENT_REVENUE_LEDGER')
 _i = next(i for i, c in enumerate(_x['check']) if c.startswith("`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN', 'PRE_OPENING_RETURN')") and 'DISCOUNT_AMT <= 0' in c)
 _x['check'][_i] = _x['check'][_i].replace('DISCOUNT_AMT <= 0', "DISCOUNT_AMT <= IF(REVENUE_EVENT_CD = 'RECOGNITION_REVERSAL', 0, 1000)").replace('모두 0 이하. 정정만', '모두 0 이하. 반품의 할인 칸만 끝수 때문에 몇 원 양수가 될 수 있음. 정정만')
+
+# 미수령 환불은 신청 상품이 없는 반품 줄 (WC-469 A). 키로 가른다
+_i = next(i for i, c in enumerate(_x['check']) if c.startswith("`REVENUE_EVENT_CD <> 'RETURN' OR CLAIM_ITEM_ID IS NOT NULL`"))
+_x['check'][_i] = "`REVENUE_EVENT_CD <> 'RETURN' OR (CLAIM_ITEM_ID IS NULL) = (LEDGER_KEY_VAL LIKE 'MISSING_REFUND:%')` (반품은 신청 상품 필수. 구매 확정 뒤 미수령만 비고 키는 `MISSING_REFUND:{판매 후 환불 상세 ID}`, WC-469 A)"
+_i = next(i for i, c in enumerate(_x['check']) if c.startswith("`REVENUE_EVENT_CD <> 'PRE_OPENING_RETURN'"))
+_x['check'][_i] = _x['check'][_i].replace('(REFUND_REQUEST_ID IS NULL OR CLAIM_ITEM_ID IS NOT NULL)', "(REFUND_REQUEST_ID IS NULL OR CLAIM_ITEM_ID IS NOT NULL OR LEDGER_KEY_VAL LIKE 'PRE_OPENING_RETURN:MISSING:%')")
+# 짝 계정 (WC-472 A)
+for _n in ('ADJUSTMENT_REQUEST', 'ADJUSTMENT_LEDGER'):
+    _x = next(t for t in T if t['t'] == 'SCM_SETTLEMENT_' + _n)
+    for _, _g in _x['cols']:
+        _j = next((j for j, c in enumerate(_g) if c[0] == 'ACCOUNT_CD'), None)
+        if _j is not None: _g.insert(_j + 1, ('COUNTER_ACCOUNT_CD', '상대 계정 코드', 'Counter Account Code', 'VARCHAR(30)', 'N', '', 'CK (테이블 수준)', '한 금액을 적는 두 계정 중 나머지 하나 (WC-472 A). 조정 금액이 +이면 전기 계정이 차변, 상대 계정이 대변이고 −이면 반대다. 마감 뒤 조정과 기타는 요청하는 재무 담당이 고르고, 나머지 유형은 서버가 회계 기준의 짝을 적는다. 예: 11월 창고 청소비를 아직 주지 않았으면 잡손실 / 미지급금')); break
+    _x['check'].append('`ACCOUNT_CD <> COUNTER_ACCOUNT_CD` (두 계정은 달라야 함, WC-472 A)')
+_K = ('ADJUSTMENT_LEDGER_ID', 'LEDGER_KEY_VAL', 'ADJUSTMENT_TYPE_CD', 'ADJUSTMENT_AMT', 'ADJUSTMENT_YM', 'ORIGINAL_YM', 'ACCOUNT_CD', 'COUNTER_ACCOUNT_CD')
+_KS = ', '.join(f'`{c}`' for c in _K)
+next(t for t in T if t['t'] == 'SCM_SETTLEMENT_ADJUSTMENT_LEDGER')['idx'].append(f'UK `UK_SCM_SETTLEMENT_ADJUSTMENT_LEDGER_APPROVED_CONTENT` ({_KS}) (승인된 요청의 복합 FK가 가리킴)')
+_x = next(t for t in T if t['t'] == 'SCM_SETTLEMENT_ADJUSTMENT_REQUEST')
+_i = next(i for i, c in enumerate(_x['idx']) if '_REQUEST_LEDGER`' in c)
+_x['idx'][_i] = f'UK `UK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_LEDGER` (`ADJUSTMENT_LEDGER_ID`) (원장 줄 하나에 요청 하나)'
+_x['idx'] += [f'FK `FK_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_APPROVED_CONTENT` ({_KS}) → `SCM_SETTLEMENT_ADJUSTMENT_LEDGER` ({_KS}) (복합 FK. 승인한 계정, 금액, 유형, 달이 원장과 같아야 저장되고, 승인 뒤에는 두 쪽 모두 바꿀 수 없음, WC-472 A)',
+ f'IX `IX_SCM_SETTLEMENT_ADJUSTMENT_REQUEST_APPROVED_CONTENT` ({_KS}) (FK)']
+_P4.edit(_x, 'ADJUSTMENT_LEDGER_ID', cons='복합 FK → `SCM_SETTLEMENT_ADJUSTMENT_LEDGER` (키, 유형, 금액, 달, 두 계정과 함께), UK, CK (테이블 수준)')
