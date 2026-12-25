@@ -65,6 +65,9 @@ public class ReceiptQueryService {
         return planIds == null || planIds.isEmpty() ? List.of() : mapper.findPlans(planIds).stream().map(m -> ReceiptService.num(m, "WAREHOUSE_ID")).distinct().toList();
     }
 
+    /** 담당 브랜드 확인용. 상품을 모르는 줄이면 null */
+    public Long brandOfLine(long lineId) { return mapper.findBrandIdOfLine(lineId); }
+
     public String receiptNoOfLine(long lineId) {
         Long id = mapper.findReceiptIdOfLine(lineId);
         if (id == null) throw ReceiptService.notFound("입고 줄이 없습니다: " + lineId);
