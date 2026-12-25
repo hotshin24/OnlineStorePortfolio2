@@ -702,7 +702,7 @@ class CouponPolicyTest {
     }
 
     private static RunningInput asking(String code, LocalDateTime end, Integer max, Long budget, List<TargetInput> targets) {
-        return new RunningInput("시험 " + code, "고객 이름", null, end, max, budget, targets, "늘림");
+        return new RunningInput("시험 " + code, "5,000원 할인", null, end, max, budget, targets, "늘림");
     }
 
     @Test
