@@ -43,7 +43,7 @@ class StockSnapshotJobTest {
         jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18) AND LEDGER_KEY_VAL NOT LIKE '%:T%'", Integer.class)).as("테스트 데이터의 두 재고에는 원장이 없어야 한다").isZero();
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18)");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0 WHERE STOCK_ID IN (17, 18)");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0, FIRST_GENERAL_ORDERABLE_AT = '2026-10-31' WHERE STOCK_ID IN (17, 18)");
         jdbc.update("UPDATE INV_STOCK SET STOCK_QUANTITY_CHANGED_AT = '2026-01-01' WHERE STOCK_ID NOT IN (17, 18)");
     }
 

@@ -141,7 +141,6 @@ public class EmployeeService {
             c.targetId = memberId;
             c.recipientHash = hasher.hmac(ver, email);
             c.recipientEnc = cipher.encrypt(email);
-            c.pendingValueEnc = cipher.encrypt(email);
             c.hashKeyVer = ver;
             c.verificationCodeHash = hasher.hmac(ver, code);
             c.expiresAt = now.plus(policy.employeeEmailCodeValidity());
@@ -174,7 +173,7 @@ public class EmployeeService {
                 return c.failedAttemptCnt + 1 >= c.attemptLimitCnt ? Result.EXPIRED : Result.INVALID;
             }
             if (mapper.verifyCode(c.verificationCodeId, now, new Audited() {}) != 1) return Result.EXPIRED;
-            String email = cipher.decryptToString(c.pendingValueEnc);
+            String email = cipher.decryptToString(c.recipientEnc);
             if (!domains.accepts(email)) throw new BusinessException(ErrorCode.EMPLOYEE_EMAIL_NOT_ALLOWED, "This isn't a company email address we accept.");   // 번호를 보낸 뒤 목록에서 멈춤
             grant(memberId, email, ver, channel, ip, now);
             return Result.VERIFIED;

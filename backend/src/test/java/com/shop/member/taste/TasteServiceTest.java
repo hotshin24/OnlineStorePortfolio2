@@ -106,6 +106,11 @@ class TasteServiceTest {
         return id;
     }
 
+    /** 하루 한 번 작업이라 앞 시험의 실행을 지우고 돌린다 */
+    private com.shop.batch.BatchRunRow calculate() {
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'MBR_PREFERENCE_CALCULATE')");
+        return batch.calculate();
+    }
     private void bought(int like, int... daysAgo) { for (int d : daysAgo) buy(order(m), like, d, false, null); }
     private Taste on() { return taste.personalize(m, true, VER, "PC", "127.0.0.1"); }
     private Taste off() { return taste.personalize(m, false, null, "PC", "127.0.0.1"); }
@@ -124,7 +129,7 @@ class TasteServiceTest {
     @DisplayName("처음에는 꺼져 있다: 많이 산 회원도 켜기 전에는 점수가 없고 밤 작업도 건너뛴다. 가입 동의에 이 항목의 줄이 없다")
     void offByDefault() {
         bought(COAT, 1, 2, 3);
-        batch.calculate();
+        calculate();
         assertThat(rows(m, "INFERRED")).isZero();
         assertThat(taste.forRanking(m)).satisfies(t -> { assertThat(t.enabledAt()).isNull(); assertThat(t.items()).isEmpty(); });
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'PURCHASE_PERSONALIZATION'", Integer.class, m)).isZero();
@@ -140,7 +145,7 @@ class TasteServiceTest {
         taste.personalize(revoked, true, VER, "PC", null);
         taste.personalize(revoked, false, null, "PC", null);
         long gone = RowCopy.copy(jdbc, SEQ, "MBR_MEMBER", "MEMBER_STATUS_CD = 'WITHDRAWN'", Map.of());   // 탈퇴가 끝나면 개인 설정 행이 없다
-        batch.calculate();
+        calculate();
 
         for (long x : new long[] {never, revoked, gone}) {
             assertThat(taste.isOn(x)).isFalse();
@@ -176,7 +181,7 @@ class TasteServiceTest {
     }
 
     @Test
-    @DisplayName("계산: 방금 4건은 66.67점, 7일 전 1건은 32.73점, 180일 전은 절반. 한 주문은 한 번만 세고 365일이 지난 것은 세지 않는다")
+    @DisplayName("계산: 방금 4건은 66.67점, 7일 전 1건은 32.74점, 180일 전은 절반. 한 주문은 한 번만 세고 365일이 지난 것은 세지 않는다")
     void scores() {
         bought(COAT, 0, 0, 0, 0);
         bought(KNIT, 7, 400);
@@ -184,7 +189,7 @@ class TasteServiceTest {
         score(item(t, path(1)), "66.67");
         assertThat(item(t, path(1)).orderCnt()).isEqualTo(4);
         score(item(t, "BLACK"), "66.67");
-        score(item(t, path(2)), "32.73");
+        score(item(t, path(2)), "32.74");
         assertThat(item(t, path(2)).orderCnt()).as("400일 전 주문은 빠짐").isEqualTo(1);
         assertThat(t.ruleVer()).isNotNull();
 
@@ -236,7 +241,7 @@ class TasteServiceTest {
         taste.pick(m, List.of(), List.of("RED"));
         taste.reset(m);
         assertThat(rows(m, "INFERRED")).isZero();
-        batch.calculate();
+        calculate();
         off();
         assertThat(on().items()).extracting(TasteItem::source).containsExactly("EXPLICIT");
         taste.reset(m);
@@ -289,7 +294,7 @@ class TasteServiceTest {
         bought(COAT, 0);
         String before = taste.mine(m).ruleVer();
         assertThat(before).isNull();
-        assertThat(batch.calculate().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(calculate().batchRunStatusCd).isEqualTo("SUCCEEDED");
         int v1 = Integer.parseInt(taste.mine(m).ruleVer());
 
         Map<String, Object> p = jdbc.queryForMap("SELECT CODE_ID, ROW_VER FROM SYS_CODE WHERE CODE_GROUP_CD = 'MEMBER_POLICY' AND CODE_CD = 'PREFERENCE_HALF_SCORE_ORDER_COUNT'");

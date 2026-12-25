@@ -5,7 +5,7 @@
 
     <sql id="by">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
     <sql id="mine">VERIFICATION_PURPOSE_CD = 'EMPLOYEE_COMPANY_EMAIL' AND VERIFICATION_TARGET_TYPE_CD = 'MEMBER' AND TARGET_ID = #{memberId}</sql>
-    <sql id="code">VERIFICATION_CODE_ID, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, PENDING_VALUE_ENC, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT</sql>
+    <sql id="code">VERIFICATION_CODE_ID, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT</sql>
     <sql id="revoked">TERMINATION_STATUS_CD = 'TERMINATED' AND t.TERMINATION_REASON_CD IN ('FALSE_VERIFICATION', 'ADMIN_REVOKED')</sql>
 
     <!-- 확인에 쓴 번호는 뺀다. 틀린 횟수를 이어 세려고 읽는다 -->
@@ -18,9 +18,9 @@
         UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = #{reason}, <include refid="by"/> WHERE <include refid="mine"/> AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
     </update>
     <insert id="insertCode" useGeneratedKeys="true" keyProperty="verificationCodeId">
-        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, PENDING_VALUE_ENC,
+        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, 
                VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES ('EMPLOYEE_COMPANY_EMAIL', 'EMAIL', 'MEMBER', #{targetId}, #{recipientHash}, #{recipientEnc}, #{hashKeyVer}, #{pendingValueEnc},
+        VALUES ('EMPLOYEE_COMPANY_EMAIL', 'EMAIL', 'MEMBER', #{targetId}, #{recipientHash}, #{recipientEnc}, #{hashKeyVer},
                 #{verificationCodeHash}, #{expiresAt}, #{attemptLimitCnt}, #{failedAttemptCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
     <select id="lockOpenCode" resultType="com.shop.member.domain.AccountRows$EmailCode">
