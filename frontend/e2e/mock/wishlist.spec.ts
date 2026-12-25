@@ -294,14 +294,15 @@ test("[가짜 응답] 알림을 종류마다 쉰다: 신청은 남고, 다시 �
 });
 
 test("[가짜 응답] 쉬는 중에 새로 신청하면 알리고 함께 켠다", async ({ page }) => {
-  const log = await member(page, { settings: { restock: false } });
+  let first = true; // 처음 켤 때는 다른 기기에서 바뀐 것으로: 다시 읽고 한 번 더 켠다
+  const log = await member(page, { settings: { restock: false }, fail: (l) => (l.path === "settings" && first ? ((first = false), [409, { code: "ROW_VERSION_CONFLICT" }]) : undefined) });
   await page.goto(`${CUSTOMER}/products/MOCK002`);
   await page.getByRole("button", { name: /XXL/ }).click();
   await page.getByRole("main").getByRole("button", { name: /^Notify me when it's back/ }).click();
   await expect(page.getByText("Turning this on will switch them back on.")).toBeVisible();
   await page.getByRole("button", { name: "Turn on alert" }).click();
   await expect(page.getByText(/Alert is on/).first()).toBeVisible();
-  expect(log.map((l) => l.path)).toEqual(["settings", "alerts"]);
+  expect(log.map((l) => l.path)).toEqual(["settings", "settings", "alerts"]);
 });
 
 // 화면 사진. 시험이 아니다. SHOTS=<폴더>일 때만

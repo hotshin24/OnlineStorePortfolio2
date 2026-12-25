@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { day } from "@/lib/day";
-import { alertIdOf, alertsOn, buyableNow, cancelAlert, getAlertSettings, putAlertSettings, requestAlert, settingOf, type AlertError, type AlertSettings, type AlertSource, type AlertTarget } from "@/lib/productAlerts";
+import { alertIdOf, alertsOn, buyableNow, cancelAlert, getAlertSettings, requestAlert, settingOf, turnOnKind, type AlertError, type AlertSettings, type AlertSource, type AlertTarget } from "@/lib/productAlerts";
 import { savedErrorText } from "@/lib/wishlist";
 import { useSignedInAction } from "@/components/layout/useSignedInAction";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -30,7 +30,7 @@ export function AlertButton({ target, name, source, link = false, onMessage }: P
     setBusy(true);
     setError(null);
     try {
-      if (paused) await putAlertSettings({ ...paused, [settingOf(target.type)]: true });
+      if (paused) await turnOnKind(settingOf(target.type), paused);
       const a = await requestAlert(target, source);
       setOpen(false);
       onMessage(

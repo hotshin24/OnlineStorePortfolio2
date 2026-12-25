@@ -64,6 +64,16 @@ export type AlertSettings = { restock: boolean; launch: boolean; rowVersion: num
 const SETTINGS = "/api/members/me/notification-settings";
 export const getAlertSettings = (): Promise<AlertSettings> => call(SETTINGS);
 export const putAlertSettings = (s: AlertSettings): Promise<AlertSettings> => call(SETTINGS, { method: "PUT", body: JSON.stringify(s) });
+/** 한 종류를 켠다. 그사이 다른 기기에서 바뀌었으면(409) 다시 읽고 한 번 더. 다른 종류의 값은 건드리지 않는다 */
+export async function turnOnKind(kind: "restock" | "launch", seen: AlertSettings): Promise<void> {
+  try {
+    await putAlertSettings({ ...seen, [kind]: true });
+  } catch (e) {
+    if ((e as ReviewError).status !== 409) throw e;
+    const now = await getAlertSettings();
+    if (!now[kind]) await putAlertSettings({ ...now, [kind]: true });
+  }
+}
 export const settingOf = (t: "RESTOCK" | "LAUNCH") => (t === "RESTOCK" ? "restock" : "launch");
 
 /** 알림을 신청할 수 있는 사이즈: 품절이고, 판매 전이거나 끝난 것이 아님 */
