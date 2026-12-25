@@ -294,6 +294,181 @@ class SupplyStockTest {
         assertChecks();
     }
 
+    // ---------------------------------------------------------------- 23번 독립 시험 (합치지 않는 가지)
+
+    private String tell(long who, Callable<?> c) {
+        try { as(who, c); return "OK"; }
+        catch (BusinessException e) { return e.code().name(); }
+        catch (RuntimeException e) { return "!! " + e.getClass().getSimpleName() + " " + String.valueOf(e.getMessage()).replaceAll("(?s).*(Check constraint '[^']+'|Duplicate entry[^;]+|Deadlock[^;]+).*", "$1"); }
+    }
+
+    private int one(String sql, Object... a) { return jdbc.queryForObject(sql, Integer.class, a); }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[23] 운영자재 이동 무작위 {0}")
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+    @SuppressWarnings("unchecked")
+    void transferWalk(int seed) {
+        java.util.Random r = new java.util.Random(seed * 104_729L);
+        byte[] pdf = "%PDF-1.4 test".getBytes();
+        long item = started("TAPE", null), s = stock(item, 100), b = stock(item, 30, BSN);
+        int here = 100, there = 30;                                      // 내 장부
+        java.util.Map<String, int[]> open = new java.util.LinkedHashMap<>();   // 번호 → 보낸 수, 받은 수, 분실, 방향, 취소
+        java.util.Map<String, Integer> did = new java.util.TreeMap<>();
+        for (int step = 0; step < 60; step++) {
+            List<String> nos = List.copyOf(open.keySet());
+            int d = r.nextInt(100), n = 1 + r.nextInt(40);
+            int[] t = nos.isEmpty() ? null : open.get(nos.get(r.nextInt(nos.size())));
+            String no = null;
+            for (var e : open.entrySet()) if (e.getValue() == t) no = e.getKey();
+            final String tn = no;
+            String what, got;
+            if (d < 30 || t == null) {
+                boolean out = r.nextInt(3) > 0;
+                long from = out ? s : b;
+                int seen = r.nextInt(8) == 0 ? -1 : qty(from), have = out ? here : there;
+                String[] made = new String[1];
+                what = "보냄";
+                got = tell(21, () -> made[0] = no(transfers.send(new SupplyTransferService.Send(from, out ? BSN : ICH, n, seen, null))));
+                assertThat(got.equals("OK")).as("보내기 " + n + "/" + have + " 본 수 " + seen).isEqualTo(seen == have && n <= have);
+                if (got.equals("OK")) { open.put(made[0], new int[]{n, 0, 0, out ? 1 : 0, 0}); if (out) here -= n; else there -= n; }
+            } else if (d < 60) {
+                what = "받음";
+                String k = key();
+                got = tell(22, () -> transfers.receive(tn, n, k, null));
+                boolean ok = t[4] == 0 && t[1] + t[2] + n <= t[0];
+                assertThat(got.equals("OK")).as("받기").isEqualTo(ok);
+                if (ok) { t[1] += n; if (t[3] == 1) there += n; else here += n; assertThat(tell(22, () -> transfers.receive(tn, n, k, null))).as("같은 키").isEqualTo("OK"); }
+            } else if (d < 74) {
+                what = "도착 정정";
+                var lines = ((List<java.util.Map<String, Object>>) transfers.detail(tn).get("lines")).stream().filter(x -> "Y".equals(x.get("correctableYn"))).toList();
+                if (lines.isEmpty()) continue;
+                var l = lines.get(r.nextInt(lines.size()));
+                long lid = ((Number) l.get("supplyLedgerId")).longValue();
+                int old = one("SELECT NORMAL_DELTA_QTY FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID = ?", lid), right = r.nextInt(3) == 0 ? 0 : n, diff = right - old, have = t[3] == 1 ? there : here;
+                got = tell(22, () -> transfers.correct(tn, lid, right, "다시 셈"));
+                boolean ok = t[4] == 0 && diff != 0 && t[1] + t[2] + diff <= t[0] && have + diff >= 0;
+                assertThat(got.equals("OK")).as("정정 " + old + "→" + right).isEqualTo(ok);
+                if (ok) { t[1] += diff; if (t[3] == 1) there += diff; else here += diff; }
+            } else if (d < 82) {
+                what = "분실";
+                int left = t[4] == 1 ? 0 : t[0] - t[1] - t[2];
+                got = tell(21, () -> transfers.settleLoss(tn, Math.max(left, 1), "못 찾음", 22L, key()));
+                assertThat(got.equals("OK")).as("분실").isEqualTo(left > 0);
+                if (got.equals("OK")) t[2] += left;
+            } else if (d < 90) {
+                what = "취소";
+                boolean any = one("SELECT COUNT(*) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = ? AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'", tn) > 0;
+                got = tell(21, () -> transfers.cancel(tn, "취소"));
+                assertThat(got.equals("OK")).as("취소").isEqualTo(!any && t[4] == 0);
+                if (got.equals("OK")) { t[4] = 1; if (t[3] == 1) here += t[0]; else there += t[0]; }
+            } else {
+                what = "폐기";
+                boolean at = r.nextBoolean();
+                long who = r.nextInt(3) == 0 ? 21 : 1;
+                int have = at ? here : there;
+                got = tell(who, () -> disposals.dispose(at ? s : b, new SupplyDisposalService.Disposal(have, n, "젖음", 21L), pdf));
+                assertThat(got.equals("OK")).as("폐기").isEqualTo(who == 1 && n <= have);
+                if (got.equals("OK")) { if (at) here -= n; else there -= n; }
+            }
+            did.merge(what + (got.equals("OK") ? "" : " 거절"), 1, Integer::sum);
+            assertThat(got).doesNotStartWith("!!");
+            assertThat(qty(s)).as("이천 " + what).isEqualTo(here);
+            assertThat(qty(b)).as("부산 " + what).isEqualTo(there);
+            if (tn != null) {
+                var v = transfers.detail(tn);
+                assertThat(((Number) v.get("inTransitQty")).intValue()).as("이동 중 " + v).isEqualTo(t[4] == 1 ? 0 : t[0] - t[1] - t[2]);
+                assertThat(((Number) v.get("lostQty")).intValue()).as("분실 " + v).isEqualTo(t[2]);
+                assertThat(net(tn)).isEqualTo(t[4] == 1 ? 0 : -(t[0] - t[1] - t[2]));
+            }
+        }
+        for (long x : new long[]{s, b}) assertThat(one("SELECT CAST(SUM(NORMAL_DELTA_QTY) AS SIGNED) FROM INV_SUPPLY_LEDGER WHERE SUPPLY_STOCK_ID = ?", x)).as("원장 합").isEqualTo(qty(x));
+        assertThat(one("SELECT COUNT(*) FROM SCM_DISPOSAL_WORK w WHERE w.DISPOSAL_WORK_ID > ? AND (SELECT COUNT(*) FROM INV_SUPPLY_LEDGER l WHERE l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID) <> 1", maxWork)).as("원장 없는 폐기").isZero();
+        System.out.println("[23] 운영자재 seed " + seed + " " + here + "/" + there + " " + did);
+        assertChecks();
+    }
+
+    @Test
+    @DisplayName("[23] 여섯 사람이 두 창고에서 보내기, 받기, 취소, 분실, 실사, 폐기, 정정을 함께 해도 합계가 맞고 우리 오류만 난다. 받는 창고에 처음 놓는 품목도 같다")
+    void transferStorm() throws Exception {
+        byte[] pdf = "%PDF-1.4 test".getBytes();
+        java.util.Map<String, Integer> seen = new java.util.concurrent.ConcurrentSkipListMap<>();
+        for (int round = 0; round < 5; round++) {
+            long item = started("LABEL", null), s = stock(item, 500);
+            List<String> nos = new java.util.concurrent.CopyOnWriteArrayList<>();
+            CountDownLatch go = new CountDownLatch(1);
+            final int base = round * 100;
+            try (ExecutorService ex = Executors.newFixedThreadPool(6)) {
+                List<Future<?>> f = new java.util.ArrayList<>();
+                for (int i = 0; i < 6; i++) {
+                    final int me = i;
+                    f.add(ex.submit(() -> {
+                        go.await();
+                        java.util.Random r = new java.util.Random(base + me);
+                        for (int k = 0; k < 25; k++) {
+                            Long bb = mapper.findStockId(BSN, item);
+                            boolean out = bb == null || r.nextInt(3) > 0;
+                            long from = out ? s : bb;
+                            int n = 1 + r.nextInt(5), d = r.nextInt(100);
+                            String no = nos.isEmpty() ? null : nos.get(r.nextInt(nos.size())), what, got;
+                            if (d < 40 || no == null) { what = "보냄"; got = tell(21, () -> nos.add(no(transfers.send(new SupplyTransferService.Send(from, out ? BSN : ICH, n, qty(from), null))))); }
+                            else if (d < 70) { what = "받음"; got = tell(22, () -> transfers.receive(no, n, key(), null)); }
+                            else if (d < 78) { what = "취소"; got = tell(21, () -> transfers.cancel(no, "취소")); }
+                            else if (d < 84) { what = "분실"; got = tell(21, () -> transfers.settleLoss(no, ((Number) transfers.detail(no).get("inTransitQty")).intValue(), "못 찾음", null, key())); }
+                            else if (d < 90) { what = "정정"; got = tell(22, () -> transfers.correct(no, line(transfers.detail(no)), n, "다시")); if (got.startsWith("!! NoSuchElement")) got = "줄 없음"; }
+                            else if (d < 95) { what = "실사"; got = tell(21, () -> { int q = qty(from); return stocks.count(from, new SupplyStockService.Count(q, q + 1, "FOUND", "더 있음", null)); }); }
+                            else { what = "폐기"; got = tell(1, () -> disposals.dispose(from, new SupplyDisposalService.Disposal(qty(from), 1, "젖음", 21L), pdf)); }
+                            seen.merge(what + " " + got, 1, Integer::sum);
+                        }
+                        return null;
+                    }));
+                }
+                go.countDown();
+                for (Future<?> x : f) x.get(120, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            long b = mapper.findStockId(BSN, item);
+            for (long x : new long[]{s, b}) assertThat(one("SELECT CAST(SUM(NORMAL_DELTA_QTY) AS SIGNED) FROM INV_SUPPLY_LEDGER WHERE SUPPLY_STOCK_ID = ?", x)).isEqualTo(qty(x));
+            int transit = 0;
+            for (String no : nos) {
+                int in = ((Number) transfers.detail(no).get("inTransitQty")).intValue();
+                assertThat(in).isNotNegative();
+                transit += in;
+            }
+            int other = one("SELECT CAST(COALESCE(SUM(NORMAL_DELTA_QTY), 0) AS SIGNED) FROM INV_SUPPLY_LEDGER WHERE SUPPLY_STOCK_ID IN (?, ?) AND SUPPLY_LEDGER_REASON_CD NOT IN ('TRANSFER_OUT', 'TRANSFER_IN')", s, b);
+            assertThat(qty(s) + qty(b) + transit).as("두 창고 + 이동 중 = 기초 + 실사 − 분실 − 폐기").isEqualTo(other);
+        }
+        System.out.println("[23] 운영자재 겹침 " + seen);
+        assertThat(seen.keySet()).noneMatch(k -> k.contains("!!"));
+        assertChecks();
+    }
+
+    @Test
+    @DisplayName("[23] 매일 확인: 틀린 수량을 직접 넣으면 규칙이 찾는다")
+    void checksCatch() {
+        long s = stock(started("TAPE", null), 100), other = stock(started("LABEL", null), 50, BSN);
+        var t = send(s, 20, 100);
+        String no = no(t);
+        long b = ((Number) t.get("toSupplyStockId")).longValue();
+        as(22, () -> transfers.receive(no, 15, key(), null));
+        assertChecks();
+        java.util.Map<String, Boolean> r = new java.util.LinkedHashMap<>();
+        r.put("현재고 +1", caught("SUPPLY_LEDGER_SUM", "UPDATE INV_SUPPLY_STOCK SET NORMAL_QTY = NORMAL_QTY + 1 WHERE SUPPLY_STOCK_ID = " + b, "UPDATE INV_SUPPLY_STOCK SET NORMAL_QTY = NORMAL_QTY - 1 WHERE SUPPLY_STOCK_ID = " + b));
+        String in = "UPDATE INV_SUPPLY_LEDGER SET %s WHERE STOCK_TRANSFER_NO = '" + no + "' AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'";
+        r.put("보낸 20보다 많은 21을 받음", caught("SUPPLY_TRANSFER_QTY", in.formatted("NORMAL_DELTA_QTY = 21"), in.formatted("NORMAL_DELTA_QTY = 15")));
+        r.put("받은 창고가 다른 품목", caught("SUPPLY_TRANSFER_PAIR", in.formatted("SUPPLY_STOCK_ID = " + other), in.formatted("SUPPLY_STOCK_ID = " + b)));
+        r.put("없는 이동 번호로 받음", caught(null, in.formatted("STOCK_TRANSFER_NO = 'TF260101-9999'"), "UPDATE INV_SUPPLY_LEDGER SET STOCK_TRANSFER_NO = '" + no + "' WHERE STOCK_TRANSFER_NO = 'TF260101-9999'"));
+        System.out.println("[23] 운영자재 매일 확인 " + r);
+        assertThat(r).allSatisfy((k, v) -> assertThat(v).as(k).isTrue());
+        assertChecks();
+    }
+
+    /** rule이 null이면 이동의 세 규칙 가운데 하나라도 찾으면 된다 */
+    private boolean caught(String rule, String bad, String back) {
+        List<String> rs = rule != null ? List.of(rule) : List.of("SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR", "SUPPLY_LEDGER_SUM");
+        long before = rs.stream().mapToLong(rules::count).sum();
+        jdbc.update(bad);
+        try { return rs.stream().mapToLong(rules::count).sum() > before; } finally { jdbc.update(back); }
+    }
+
     private java.util.Map<String, Object> send(long s, int qty, int seen) { return as(21, () -> transfers.send(new SupplyTransferService.Send(s, BSN, qty, seen, "보냄"))); }
 
     private static String no(java.util.Map<String, Object> t) { return (String) t.get("stockTransferNo"); }
