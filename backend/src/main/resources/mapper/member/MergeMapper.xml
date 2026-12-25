@@ -52,6 +52,10 @@
     <select id="countPendingSanctions" resultType="int">
         SELECT COUNT(*) FROM MBR_SANCTION WHERE MEMBER_ID IN (#{s}, #{t}) AND (SANCTION_STATUS_CD = 'PENDING' OR (SANCTION_STATUS_CD = 'ACTIVE' AND RELEASE_REQUESTED_AT IS NOT NULL))
     </select>
+    <select id="countUnsupported" resultType="int">
+        SELECT (SELECT COUNT(*) FROM MBR_SAVED_PAYMENT_METHOD WHERE MEMBER_ID = #{s}) + (SELECT COUNT(*) FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE MEMBER_ID = #{s} AND CONSENT_ENDED_AT IS NULL)
+             + (SELECT COUNT(*) FROM MBR_PROFILE_IMAGE WHERE MEMBER_ID = #{s})
+    </select>
     <select id="countReservedCoupons" resultType="int">SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID IN (#{s}, #{t}) AND COUPON_STATUS_CD = 'RESERVED'</select>
 
     <select id="counts" resultType="java.util.LinkedHashMap">

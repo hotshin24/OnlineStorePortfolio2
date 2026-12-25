@@ -347,6 +347,95 @@ class AccountMergeTest {
     }
 
     @Test
+    @DisplayName("등급과 동의: 높은 등급을 따르고 수동 등급이면 기간과 까닭도 옮긴다. 선택 동의는 두 계정이 모두 동의한 것만 남는다")
+    void gradeAndConsents() {
+        List<Long> grades = jdbc.queryForList("SELECT GRADE_ID FROM MBR_GRADE ORDER BY GRADE_ORDER_SN", Long.class);
+        long low = grades.getFirst(), high = grades.getLast();
+        for (long m : new long[] {s, t}) {
+            jdbc.update("UPDATE MBR_MEMBER SET GRADE_ID = ?, MANUAL_GRADE_YN = 'N', MANUAL_GRADE_END_DT = NULL, MANUAL_GRADE_REASON_CN = NULL WHERE MEMBER_ID = ?", low, m);
+            jdbc.update("INSERT INTO MBR_MEMBER_GRADE_CHANGE_HIST (MEMBER_ID, AFTER_GRADE_ID, CHANGE_REASON_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, 'JOIN', NOW(6), 'SYSTEM', 'test')", m, low);
+        }
+        jdbc.update("UPDATE MBR_MEMBER SET GRADE_ID = ?, MANUAL_GRADE_YN = 'Y', MANUAL_GRADE_END_DT = '2027-06-30', MANUAL_GRADE_REASON_CN = '우수 고객' WHERE MEMBER_ID = ?", high, s);
+        consent(s, "ADVERTISING_EMAIL", "Y");
+        consent(t, "ADVERTISING_EMAIL", "Y");
+        consent(s, "ADVERTISING_SMS", "N");
+        consent(t, "ADVERTISING_SMS", "Y");
+        merge();
+        assertThat(jdbc.queryForMap("SELECT GRADE_ID, MANUAL_GRADE_YN, MANUAL_GRADE_REASON_CN FROM MBR_MEMBER WHERE MEMBER_ID = ?", t))
+                .containsEntry("GRADE_ID", high).containsEntry("MANUAL_GRADE_YN", "Y").containsEntry("MANUAL_GRADE_REASON_CN", "우수 고객");
+        assertThat(jdbc.queryForList("SELECT CHANGE_REASON_CD FROM MBR_MEMBER_GRADE_CHANGE_HIST WHERE MEMBER_ID = ? ORDER BY MEMBER_GRADE_CHANGE_HIST_ID", String.class, t)).containsExactly("JOIN", "MERGE", "MANUAL");
+        assertThat(agreed(t, "ADVERTISING_EMAIL")).isEqualTo("Y");
+        assertThat(agreed(t, "ADVERTISING_SMS")).isEqualTo("N");
+    }
+
+    private void consent(long memberId, String item, String yn) {
+        copy("MBR_CONSENT", "CONSENT_ITEM_CD = '" + item + "' AND CURRENT_YN = 'Y'", with("MEMBER_ID", memberId, "AGREED_YN", yn, "RESULT_NOTICE_SENT_AT", null, "LAST_NOTICE_SENT_AT", null));
+    }
+    private String agreed(long memberId, String item) {
+        return jdbc.queryForObject("SELECT AGREED_YN FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = ? AND CURRENT_YN = 'Y'", String.class, memberId, item);
+    }
+
+    @Test
+    @DisplayName("로그인 수단: 없던 소셜은 옮기고, 같은 소셜이 둘이면 최근에 로그인한 쪽이 남는다. 이메일은 남는 계정의 것이다. 두 계정의 로그인이 모두 끊긴다")
+    void logins() {
+        login(s, "EMAIL", null);
+        long own = login(t, "EMAIL", null);
+        long moved = login(s, "NAVER", LocalDateTime.of(2026, 1, 1, 0, 0));
+        login(s, "KAKAO", LocalDateTime.of(2026, 12, 1, 0, 0));
+        login(t, "KAKAO", LocalDateTime.of(2026, 6, 1, 0, 0));
+        String recent = jdbc.queryForObject("SELECT EXTERNAL_ACCOUNT_IDENTIFIER_VAL FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'KAKAO'", String.class, s);
+        merge();
+        assertThat(jdbc.queryForList("SELECT LOGIN_TYPE_CD FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? ORDER BY LOGIN_TYPE_CD", String.class, t)).containsExactly("EMAIL", "KAKAO", "NAVER");
+        assertThat(jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = ?", Long.class, own)).isEqualTo(t);
+        assertThat(jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_ACCOUNT_ID = ?", Long.class, moved)).isEqualTo(t);
+        assertThat(jdbc.queryForObject("SELECT EXTERNAL_ACCOUNT_IDENTIFIER_VAL FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD = 'KAKAO'", String.class, t)).isEqualTo(recent);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ? AND LOGIN_TYPE_CD IN ('EMAIL', 'NAVER')", Integer.class, s)).isZero();
+    }
+
+    private long login(long memberId, String type, LocalDateTime at) {
+        String like = type.equals("EMAIL") ? "LOGIN_TYPE_CD = 'EMAIL'" : "LOGIN_TYPE_CD <> 'EMAIL'";
+        return copy("MBR_LOGIN_ACCOUNT", like, with("MEMBER_ID", memberId, "LOGIN_TYPE_CD", type, "LAST_LOGIN_AT", at));
+    }
+
+    @Test
+    @DisplayName("상품평: 작성한 것은 옮기고, 자기 글이 되는 도움돼요와 신고는 지우며, 두 계정이 함께 누른 것은 하나로 센다")
+    void reviews() {
+        long other = jdbc.queryForObject("SELECT REVIEW_ID FROM PRM_REVIEW WHERE MEMBER_ID IS NOT NULL ORDER BY REVIEW_ID LIMIT 1", Long.class);
+        jdbc.update("DELETE FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID = ?", other);
+        for (long m : new long[] {s, t})
+            jdbc.update("INSERT INTO PRM_REVIEW_HELPFUL (REVIEW_ID, MEMBER_ID, REVIEW_GROUP_STYLE_ID, SALES_CHANNEL_CD, LAST_REACTED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                    + " SELECT REVIEW_ID, ?, REVIEW_GROUP_STYLE_ID, 'PC', NOW(6), 'MEMBER', ? FROM PRM_REVIEW WHERE REVIEW_ID = ?", m, m, other);
+        jdbc.update("UPDATE PRM_REVIEW SET HELPFUL_CNT = 2 WHERE REVIEW_ID = ?", other);
+        merge();
+        assertThat(jdbc.queryForList("SELECT MEMBER_ID FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID = ?", Long.class, other)).containsExactly(t);
+        assertThat(jdbc.queryForObject("SELECT HELPFUL_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", Integer.class, other)).isEqualTo(1);
+        // 이어서 그 글을 쓴 회원을 합치면 자기 글에 누른 것이 되어 사라진다
+        long writer = jdbc.queryForObject("SELECT MEMBER_ID FROM PRM_REVIEW WHERE REVIEW_ID = ?", Long.class, other);
+        long mine = member();
+        jdbc.update("UPDATE PRM_REVIEW SET MEMBER_ID = ? WHERE REVIEW_ID = ?", mine, other);
+        s = mine;
+        assertThat(merge().movedReviewCnt).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID = ?", Integer.class, other)).isZero();
+        assertThat(jdbc.queryForMap("SELECT MEMBER_ID, HELPFUL_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", other)).containsEntry("MEMBER_ID", t).containsEntry("HELPFUL_CNT", 0);
+        jdbc.update("UPDATE PRM_REVIEW SET MEMBER_ID = ? WHERE REVIEW_ID = ?", writer, other);
+    }
+
+    @Test
+    @DisplayName("빠진 표: 회원 번호를 가진 표가 새로 생기면 실패한다. 병합에서 옮길지, 둘지, 막을지를 정하고 여기에 적는다")
+    void everyTableIsDecided() {
+        Set<String> decided = Set.of(
+                "CLM_CLAIM", "CLM_INQUIRY", "CLM_PRODUCT_QNA", "DLV_SHIPMENT_REQUEST", "MBR_DELIVERY_ADDRESS", "MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT", "MBR_LOGIN_ACCOUNT",
+                "MBR_PRODUCT_NOTIFICATION_REQUEST", "MBR_SANCTION", "MBR_WISHLIST_ITEM", "ORD_CART", "ORD_ORDER", "PAY_DEPOSIT_LEDGER", "PAY_DEPOSIT_PAYOUT_REQUEST", "PAY_PAYMENT",
+                "PAY_POINT_LEDGER", "PRM_MEMBER_COUPON", "PRM_REVIEW", "PRM_REVIEW_HELPFUL", "PRM_REVIEW_REPORT", "SYS_NOTIFICATION_SEND",      // 옮김
+                "MBR_CONSENT", "MBR_DEVICE_SESSION", "MBR_MEMBER", "MBR_MEMBER_DETAIL", "MBR_MEMBER_ELIGIBILITY", "MBR_MEMBER_SETTING", "SYS_AI_CONVERSATION", "SYS_AI_RUN",   // 합치거나 비움
+                "MBR_ACCOUNT_MERGE_HIST", "MBR_EXTERNAL_IDENTITY_LOG", "MBR_JOIN_ATTRIBUTION", "MBR_MEMBER_GRADE_CHANGE_HIST", "PAY_RECONCILIATION_MISMATCH",
+                "PRM_MEMBER_COUPON_HIST", "SYS_PII_ARCHIVE",                                                                                    // 그때의 기록이라 옛 회원에 둠
+                "MBR_LEGAL_GUARDIAN_CONSENT", "MBR_PROFILE_IMAGE", "MBR_SAVED_PAYMENT_METHOD");                                                 // 있으면 막음
+        assertThat(jdbc.queryForList("SELECT DISTINCT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME LIKE '%MEMBER\\_ID'", String.class))
+                .allSatisfy(x -> assertThat(decided).contains(x));
+    }
+
+    @Test
     @DisplayName("이어진 병합: 가를 나에, 나를 다에 합치면 가의 적립금 일도 다에게 간다")
     void chained() {
         merge();

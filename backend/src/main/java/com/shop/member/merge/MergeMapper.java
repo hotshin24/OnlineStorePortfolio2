@@ -89,6 +89,8 @@ public interface MergeMapper {
     int countOpenPayments(@Param("s") long s, @Param("t") long t);
     int countOpenPayouts(@Param("s") long s, @Param("t") long t);
     int countPendingSanctions(@Param("s") long s, @Param("t") long t);
+    /** 아직 옮기는 방법이 없는 행: 저장 결제수단(PG 등록 키), 법정대리인 동의, 프로필 사진 */
+    int countUnsupported(@Param("s") long s);
     int countReservedCoupons(@Param("s") long s, @Param("t") long t);
 
     /** 화면에 미리 보이고, 처리할 때 다시 세어 견주는 값 */

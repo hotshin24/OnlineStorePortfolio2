@@ -56,7 +56,9 @@ import java.util.stream.Stream;
  * 잠금: 두 회원의 주문(번호 순) → 두 회원(번호 순) → 병합 이력 → 제재, 원장, 쿠폰 등. 어느 하나라도 옮기지 못하거나 병합 전후의 합계가 다르면 모두 되돌린다.
  */
 @Service
-public class AccountMergeService {
+public class AccountMergeService implements com.shop.member.social.SocialRevokeFollowUp {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AccountMergeService.class);
 
     static final String TABLE = "MBR_ACCOUNT_MERGE_HIST";
 
@@ -199,7 +201,7 @@ public class AccountMergeService {
             }));
             throw conflict(e.reason.message, e.reason.name());
         }
-        cleanup(id);
+        tryCleanup(id);
         return mapper.findHist(id);
     }
 
@@ -280,6 +282,18 @@ public class AccountMergeService {
         })));
     }
 
+    /** 병합은 이미 끝났으므로 외부 정리가 실패해도 결과를 바꾸지 않는다. 남은 것은 소셜 재시도 배치가 이어 한다 */
+    private void tryCleanup(long id) {
+        try {
+            cleanup(id);
+        } catch (RuntimeException e) {
+            log.warn("병합 {}의 소셜 연결 정리를 마치지 못함: {}", id, e.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    public void afterRevokes() { mapper.findCleanupPending(500).forEach(this::tryCleanup); }
+
     // ---------------------------------------------------------------- 확인
 
     private void lockMembers(long a, long b) {
@@ -301,6 +315,7 @@ public class AccountMergeService {
         if (mapper.countOpenPayments(s, t) > 0 || mapper.countReservedCoupons(s, t) > 0) throw new MergeBlockedException(Reason.PAYMENT_IN_PROGRESS);
         if (mapper.countOpenPayouts(s, t) > 0) throw new MergeBlockedException(Reason.DEPOSIT_PAYOUT_PENDING);
         if (mapper.countPendingSanctions(s, t) > 0) throw new MergeBlockedException(Reason.SANCTION_REVIEW_PENDING);
+        if (mapper.countUnsupported(s) > 0) throw new MergeBlockedException(Reason.OTHER);   // 조용히 잃거나 옛 회원에 남기지 않게. 그 기능을 만들 때 옮기는 방법을 넣고 뺀다
     }
 
     private Map<String, Object> totals(long s, long t) {
