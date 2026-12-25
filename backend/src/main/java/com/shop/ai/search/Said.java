@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public final class Said {
 
     /** 부정이 하나라도 있으면 바꿔 달라는 말로 보지 않는다 */
-    private static final Pattern DOUBT = Pattern.compile("\\b(?:no|nope|not|never|without|except|stop|hate|avoid|\\w+n'?t)\\b|\\btoo (?!please|thanks)[a-z]+|\\b(?:is|are|was|were|did|does) (?:it|this|that|these|those|they)\\b|싫|별로|않|아니|말아|말고|마세요|(?:^|\\s)안 |빼|제외|없");
+    static final Pattern DOUBT = Pattern.compile("\\b(?:no|nope|not|never|without|except|stop|hate|avoid|\\w+n'?t)\\b|\\btoo (?!please|thanks)[a-z]+|\\b(?:is|are|was|were|did|does) (?:it|this|that|these|those|they)\\b|싫|별로|않|아니|말아|말고|마세요|(?:^|\\s)안 |빼|제외|없");
     /** "black instead of navy", "네이비 말고 검정": 바꾸기 전의 값을 지운다. 한국어는 뒤에 오는 말만 본다 */
     private static final Pattern INSTEAD = Pattern.compile("\\b(?:instead of|rather than)\\s+(?:the\\s+)?[a-z'-]+"), LAST_NOT = Pattern.compile("^.*(?:말고는?|대신에?)(?=\\s)", Pattern.DOTALL);
     /** "for a wine party", "for work": 쓰임새. 사람("for my dad", "for men")은 남긴다 */
@@ -38,8 +38,8 @@ public final class Said {
             word("PINK", "pink", "핑크|분홍"), word("PURPLE", "purple|violet|lavender", "퍼플|보라"), word("YELLOW", "yellow|mustard|gold", "옐로|노란|노랑|머스터드|골드"), word("ORANGE", "orange", "오렌지|주황"),
             word("MULTI", "multi(?:colou?r(?:ed)?)?|colou?rful|patterned|plaid|striped", "멀티|여러 색|무늬"));
     static final Map<String, Pattern> GENDERS = Map.ofEntries(
-            word("MALE", "men|man|mens|male|guys?|boys?|him|his|husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle", "남자|남성|남편|남친|아빠|아버지|오빠|아들|할아버지"),
-            word("FEMALE", "women|woman|womens|female|lady|ladies|girls?|her|hers|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt", "여자|여성|아내|여친|엄마|어머니|언니|누나|딸|할머니"));
+            word("MALE", "men|man|mens|menswear|gentlem[ae]n|male|guys?|boys?|him|his|husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle", "남자|남성|신사(?!동|역|적|도)|맨즈|남편|남친|아빠|아버지|오빠|아들|할아버지"),
+            word("FEMALE", "women|woman|womens|womenswear|female|lady|ladies|girls?|her|hers|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt", "여자|여성|숙녀|우먼즈|아내|여친|엄마|어머니|언니|누나|딸|할머니"));
     static final Map<String, Pattern> SIZES = Map.ofEntries(
             word("XS", "xs|extra[- ]small|x-small", "엑스스몰"), word("S", "s|(?<!extra[- ])(?<!x-)small", "(?<!엑스)스몰"), word("M", "m|medium", "미디엄|미듐"), word("L", "l|(?<!extra[- ])(?<!x-)large", "(?<!엑스)라지"),
             word("XL", "xl|(?<!extra[- ])extra[- ]large|(?<!x)x-large", "(?<!엑스)엑스라지"), word("XXL", "xxl|2xl|extra[- ]extra[- ]large|xx-large", "투엑스라지"), word("FREE", "free size|one[- ]size", "프리"));
@@ -58,8 +58,9 @@ public final class Said {
 
     /** @param tree 분류 트리. 분류를 봐야 할 때만 읽는다 */
     public Said(String said, java.util.function.Supplier<List<CategoryNode>> tree) {
-        this.original = (said == null ? "" : said).replace('’', '\'').strip();
-        this.text = figures((said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'').strip());
+        said = said == null ? "" : java.text.Normalizer.normalize(said, java.text.Normalizer.Form.NFKC).replaceAll("↓|⬇", " 이하 ").replaceAll("[\\p{So}\\p{Cs}\\p{Cn}\\x{1F3FB}-\\x{1F3FF}\\uFE0F\\u200D]", " ");   // 전각 숫자, 나뉜 한글
+        this.original = said.replace('’', '\'').strip();
+        this.text = figures(said.toLowerCase(Locale.ROOT).replace('’', '\'').strip());
         this.tree = tree;
     }
 
@@ -90,7 +91,7 @@ public final class Said {
     private static String man(String t) {
         return KOREAN_MAN.matcher(t).replaceAll(m -> {
             int n = digit(m.group(1), 1000) + digit(m.group(2), 100) + digit(m.group(3), 10) + digit(m.group(4), 1);
-            return n == 0 ? java.util.regex.Matcher.quoteReplacement(m.group().startsWith("만") ? "1만" : m.group()) : n + "만";
+            return n == 0 ? java.util.regex.Matcher.quoteReplacement(m.group().strip().startsWith("만") ? "1만" : m.group()) : n + "만";
         });
     }
 
@@ -99,6 +100,9 @@ public final class Said {
         int i = "일이삼사오육칠팔구".indexOf(s.charAt(0));
         return (i < 0 ? 1 : i + 1) * unit;
     }
+
+    /** 같은 분류로 다른 글을 본다 */
+    Said about(String text) { return new Said(text, this::tree); }
 
     private Stated stated;
 
