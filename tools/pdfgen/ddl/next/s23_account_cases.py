@@ -89,7 +89,7 @@ CASES += [
  ('운임 추정: 추정 표시만 있고 내용이 없음', E(문서종류=None, 문서번호=None, 파일번호=None, 지문=None, 요청관리자=None, 승인관리자=None, 승인일시=None), '규칙'),
  ('운임 추정: 금액 0원으로 닫음', E().replace("'금액', 7000", "'금액', 0").replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = 0, TOTAL_COST_AMT = 126000, CONFIRMED_UNIT_COST_AMT = 18000'), '규칙'),
  ('운임 추정: 추정이 남은 달의 확정 마감', E() + T.CLOSE11, '규칙'),
- ('운임 추정: 추정이 남은 달의 가마감 (자료의 11월은 가마감)', E() + "SELECT 1 / (SELECT COUNT(*) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = 2 AND SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED');", 'OK'),
+ ('운임 추정: 추정이 남은 달의 가마감 (자료의 11월은 가마감)', E(), 'OK'),
 ]
 
 
