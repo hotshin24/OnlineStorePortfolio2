@@ -111,4 +111,7 @@ test("[가짜 응답] 어울리는 상품: 고른 컬러의 것만, 담당자의
   await colors.getByRole("button", { name: "Blue", exact: true }).click();
   await expect(box.getByRole("article")).toHaveCount(2);
   await expect(page.getByText("Showing items to wear with Blue")).toHaveCount(1);
+  // 유형마다 따로, 담당자가 적은 제목이 먼저, 모르는 유형은 건너뛴다. 저절로 고른 줄은 그 아래 따로
+  await expect(page.getByRole("region", { name: "The newer version" }).getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Matching trousers" }).getByRole("article")).toHaveCount(1);
 });

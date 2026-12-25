@@ -4,7 +4,7 @@ import { EXHIBITIONS_ENABLED } from "@/config/display";
 import { STORIES_ENABLED } from "@/config/stories";
 import { BackendError } from "./catalog";
 import type { SalesChannel } from "./channel";
-import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Home, Notice, NoticeDetail, Pairing, Story, StoryDetail, StoryPage } from "./displayTypes";
+import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Home, Notice, NoticeDetail, Relations, Story, StoryDetail, StoryPage } from "./displayTypes";
 
 // 기획전과 공지를 서버가 읽는다. 게시 승인과 기간은 백엔드가 판단하고, 보이지 않는 것은 까닭 없이 404다.
 // 긴급 숨김이 바로 보여야 해서 저장해 두는 시간은 상품과 같은 초 단위다.
@@ -39,7 +39,7 @@ export const getStories = (ch: SalesChannel, type: string | null) => must<StoryP
 export const getStory = (ch: SalesChannel, no: string) => read<StoryDetail>(`/stories/${no}`, ch);
 export const hasStories = async (ch: SalesChannel) => STORIES_ENABLED && (await quiet(read<StoryPage>("/stories?size=12", ch), { items: [], nextCursor: null, totalCount: 0, types: [] })).items.length > 0;
 export const getProductStories = (ch: SalesChannel, styleNo: string) => quiet(read<Pick<Story, "contentNo" | "title" | "imageUrl">[]>(`/products/${encodeURIComponent(styleNo)}/stories`, ch), []);
-export const getPairings = (ch: SalesChannel, styleNo: string) => quiet(read<Pairing[]>(`/products/${encodeURIComponent(styleNo)}/pairings`, ch), []);
+export const getRelations = (ch: SalesChannel, styleNo: string) => quiet(read<Relations>(`/products/${encodeURIComponent(styleNo)}/related`, ch), {});
 
 /** 담당자가 짠 메인. 없거나 읽지 못하면 null (고객 앱에 고정된 메인을 보인다). 모르는 구역은 건너뛴다 */
 const HOME_KINDS = ["BANNER", "PRODUCTS", "NEW_IN", "EXHIBITIONS", "TEXT"];

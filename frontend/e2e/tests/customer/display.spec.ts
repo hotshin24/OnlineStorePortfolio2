@@ -28,7 +28,12 @@ test("기획전: 승인 전에는 404, 승인하면 상품과 함께 보이고, 
     sections: [{ name: "All", description: null, pcImage: null, mobileImage: null, alt: null, defaultSort: "RECOMMEND", startAt: null, endAt: null, channels: null, use: true, items: [{ styleId: p.styleId, styleColorId: null, pin: null, pinStartAt: null, pinEndAt: null, endAt: null, note: null }] }],
   });
   const url = `/exhibition/${x.made.exhibitionNo}`;
-  const gone = async () => (await page.goto(url), page.getByRole("main").getByText("404").count());
+  const gone = async () => {
+    await page.goto(url);
+    const h1 = page.getByRole("main").getByRole("heading", { level: 1 }); // 쪽이 다 그려진 뒤에 센다 (불러오는 중에 세면 둘 다 0)
+    await expect(h1).toBeVisible();
+    return (await h1.innerText()) === "Page not found" ? 1 : 0;
+  };
   expect(await gone()).toBe(1);
   await x.act(x.writer, "request-review");
   expect(await gone()).toBe(1);
