@@ -24,7 +24,9 @@ export type AccidentLine = {
 };
 /** 값이 null이면 지금 할 수 있고 글이면 막힌 까닭. 칸이 없으면 모르는 처리라 단추를 두지 않는다 */
 export type AccidentActions = Record<string, string | null>;
-export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[] };
+export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[];
+  /** 기다리는 승인 요청 (DC-281 A). stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
+  approvals?: { pending?: { requestId: number; stale: boolean } | null } };
 export type AccidentBoxView = { box: AccidentBox; lines: AccidentLine[]; accidents: Accident[] };
 export type AccidentPage = { page: number; size: number; totalCnt: number; items: Row[] };
 export type Done = { accidentId: number; statusCd: string; rowVersion: number };
