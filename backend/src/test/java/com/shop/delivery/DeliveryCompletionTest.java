@@ -477,12 +477,13 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B)")
+    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 저장한 예정일도 12-20이라 고객 화면에 지난 날이 나오지 않고 매일 검증도 걸리지 않는다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B, STB-126)")
     void autoConfirmWaitsAfterLateNotice() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 1));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("도착 + 8일은 12-15지만 12-17에 알았다").hasToString("2026-12-20");
         int n = itemHist(s.orderItemId()).size();
         clock.set(LocalDateTime.of(2026, 12, 18, 9, 0));
         assertThatThrownBy(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0))).isInstanceOf(BusinessException.class);
@@ -491,7 +492,6 @@ class DeliveryCompletionTest {
         clock.set(LocalDateTime.of(2026, 12, 19, 2, 0));
         BatchRunRow early = confirm.autoConfirm();
         assertThat(early.batchRunStatusCd).isEqualTo("SUCCEEDED");
-        assertThat(early.resultSummaryJson).contains("waiting_after_late_notice");
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         assertThat(itemHist(s.orderItemId())).hasSize(n);
 
@@ -501,7 +501,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 꼭 48시간이면 확정한다 (DC-277 B)")
+    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 예정일은 48시간이 되는 날의 다음 날이다 (DC-277 B, STB-126)")
     void autoConfirmCountsFromReentry() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -509,13 +509,17 @@ class DeliveryCompletionTest {
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
         clock.set(LocalDateTime.of(2026, 12, 14, 9, 0));
         asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
-        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        clock.set(LocalDateTime.of(2026, 12, 15, 0, 30));   // 자정~02:00에 넣으면 48시간 뒤의 02:00 배치에는 아직 확정하지 않는다
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 00:30 + 48시간 = 12-17, 그 다음 날").hasToString("2026-12-18");
 
         clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).as("48시간은 됐지만 예정일 전").containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 18, 2, 0));
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
     }
@@ -602,12 +606,16 @@ class DeliveryCompletionTest {
             assertThat(due(s)).isEqualTo("2026-12-22");
             assertThat(seen(s)).isNull();
             confirmDays(7);
-            clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
-            confirm.autoConfirm();
-            assertThat(status(s)).isEqualTo("SHIPPED");
-            clock.set(LocalDateTime.of(2026, 12, 23, 12, 0));
+            clock.set(LocalDateTime.of(2026, 12, 8, 12, 0));
             deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
             assertThat(due(s)).as("새로 센 12-16보다 남은 12-22가 늦다").isEqualTo("2026-12-22");
+            asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+            clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+            confirm.autoConfirm();
+            assertThat(status(s)).as("되돌린 동안 예정일이 지남").isEqualTo("SHIPPED");
+            clock.set(LocalDateTime.of(2026, 12, 23, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
+            assertThat(due(s)).as("지난 12-22를 그대로 보이지 않고, 다시 안 12-23 12시부터 48시간이 지난 다음 날").isEqualTo("2026-12-26");
             asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
             deliver(w, LocalDateTime.of(2026, 12, 20, 9, 0));
             assertThat(due(s)).as("새로 센 날이 늦으면 그날").isEqualTo("2026-12-28");

@@ -6,7 +6,7 @@
 SET NAMES utf8mb4;
 
 ALTER TABLE ORD_ORDER_ITEM_DETAIL
-  ADD COLUMN AUTO_PURCHASE_CONFIRM_DUE_DT DATE NULL COMMENT '자동 구매 확정 예정일 | Auto Purchase Confirmation Due Date | 이날 0시부터 자동으로 확정할 수 있다. 배송 완료로 바뀌는 트랜잭션이 배송 완료 날짜 + 그때의 기준 일수 + 1일로 저장하고, 기준 일수가 바뀌어도 고치지 않는다. 배송 완료를 되돌려도 비우지 않고, 다시 완료되면 남은 날과 새로 계산한 날 가운데 늦은 날로 한다. 배송 완료 상태면 반드시 있다. 비어 있으면 아직 배송 완료되지 않았거나 이 칸이 생기기 전에 확정·반품된 상품이다 (OC-396 A, OC-398 A)' AFTER DELIVERED_AT,
+  ADD COLUMN AUTO_PURCHASE_CONFIRM_DUE_DT DATE NULL COMMENT '자동 구매 확정 예정일 | Auto Purchase Confirmation Due Date | 이날 0시부터 자동으로 확정할 수 있다. 배송 완료로 바뀌는 트랜잭션이 배송 완료 날짜 + 그때의 기준 일수 + 1일과 배송 완료를 처음 안 때 + 48시간의 다음 날 가운데 늦은 날로 저장하고(DC-277 B), 기준 일수가 바뀌어도 고치지 않는다. 배송 완료를 되돌려도 비우지 않고, 다시 완료되면 남은 날과 새로 계산한 날 가운데 늦은 날로 한다. 배송 완료 상태면 반드시 있다. 비어 있으면 아직 배송 완료되지 않았거나 이 칸이 생기기 전에 확정·반품된 상품이다 (OC-396 A, OC-398 A)' AFTER DELIVERED_AT,
   ADD COLUMN AUTO_PURCHASE_CONFIRM_BASIS_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '자동 구매 확정 예정일 근거 코드 | Auto Purchase Confirmation Basis Code | 예정일을 무엇으로 정했나. 값: POLICY_AT_DELIVERY 배송 완료 때의 정책 일수, MAX_PERIOD_EXCEPTION 그때의 일수를 알 수 없어 가장 긴 30일, HOLD_EXTENDED 도착한 뒤 주문이 보류됐던 날수만큼 미룬 날. 예외 값은 이 파일만 넣고 서버는 쓰지 않는다. 예정일과 함께 있거나 함께 비어 있다 (OC-398 A, OC-400 A)' AFTER AUTO_PURCHASE_CONFIRM_DUE_DT;
 
 -- 기준 일수의 근거: ① 배송 완료 전의 마지막 변경 기록의 바꾼 뒤 값 ② 없으면 배송 완료 뒤 첫 변경 기록의 바꾸기 전 값 ③ 기록이 없고 값이 한 번도 고쳐지지 않았으면 지금 값
@@ -33,6 +33,19 @@ UPDATE ORD_ORDER_ITEM_DETAIL d
 UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = DATE(DELIVERED_AT) + INTERVAL 31 DAY, AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION'
  WHERE ORDER_ITEM_STATUS_CD = 'DELIVERED' AND AUTO_PURCHASE_CONFIRM_DUE_DT IS NULL;
 
+-- 늦게 안 배송 완료 (DC-277 B): 우리가 처음 안 때부터 48시간이 지난 다음 날보다 이르지 않게 미룬다. 근거 값은 그대로다(정책으로 정한 날에 이 규칙이 들어 있다).
+-- 처음 안 때 = 지금의 배송 완료 일시를 적은 이력 가운데, 마지막 입력 정정 뒤의 첫 행의 기록 시각. 서버의 OrderMapper.findDeliveryKnownAt과 같은 셈이다. 예: 12-10 도착을 12-25 10시에 입력 → 12-28
+UPDATE ORD_ORDER_ITEM_DETAIL d
+  JOIN (SELECT x.ORDER_ITEM_ID, DATE(MIN(h.CREATED_AT) + INTERVAL 48 HOUR) + INTERVAL 1 DAY AS NOTICE_DUE_DT
+          FROM ORD_ORDER_ITEM_DETAIL x
+          JOIN ORD_ORDER_ITEM_STATUS_HIST h ON h.ORDER_ITEM_ID = x.ORDER_ITEM_ID AND h.AFTER_STATUS_CD = 'DELIVERED' AND h.STATUS_CHANGED_AT = x.DELIVERED_AT
+         WHERE x.ORDER_ITEM_STATUS_CD = 'DELIVERED'
+           AND h.AFTER_ORDER_ITEM_ROW_VER > (SELECT COALESCE(MAX(c.AFTER_ORDER_ITEM_ROW_VER), -1) FROM ORD_ORDER_ITEM_STATUS_HIST c
+                                              WHERE c.ORDER_ITEM_ID = x.ORDER_ITEM_ID AND c.STATUS_CORRECTION_TYPE_CD = 'ADMIN_ENTRY_ERROR')
+         GROUP BY x.ORDER_ITEM_ID) k ON k.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+   SET d.AUTO_PURCHASE_CONFIRM_DUE_DT = k.NOTICE_DUE_DT
+ WHERE k.NOTICE_DUE_DT > d.AUTO_PURCHASE_CONFIRM_DUE_DT;
+
 -- 예정일은 배송 완료 날짜 + 8일보다 이르지 않다. 자동으로 확정했으면 예정일보다 이르지 않다 (예정일이 비어 있으면 V9의 "배송 완료 + 8일" 검사가 지킨다)
 ALTER TABLE ORD_ORDER_ITEM_DETAIL
   ADD CONSTRAINT CK_ORD_ORDER_ITEM_DETAIL_AUTO_CONFIRM_DUE CHECK (AUTO_PURCHASE_CONFIRM_DUE_DT IS NULL OR ((DELIVERED_AT IS NULL OR AUTO_PURCHASE_CONFIRM_DUE_DT >= DATE(DELIVERED_AT) + INTERVAL 8 DAY)
@@ -47,7 +60,7 @@ ALTER TABLE ORD_ORDER_ITEM_DETAIL
 INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GROUP_ENGLISH_NM, OWNER_DOMAIN_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
 (2255, 'AUTO_PURCHASE_CONFIRM_BASIS', '자동 구매 확정 예정일 근거', 'Auto Purchase Confirmation Basis', 'ORD', 'SYSTEM', 'FLYWAY:V47');
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
-(106651, 2255, 'AUTO_PURCHASE_CONFIRM_BASIS', 'POLICY_AT_DELIVERY', '배송 완료 때의 정책', 'Policy at Delivery', '배송 완료 때의 자동 구매 확정 일수로 정한 날 (OC-398 A)', 10, 'SYSTEM', 'FLYWAY:V47'),
+(106651, 2255, 'AUTO_PURCHASE_CONFIRM_BASIS', 'POLICY_AT_DELIVERY', '배송 완료 때의 정책', 'Policy at Delivery', '배송 완료 때의 자동 구매 확정 일수로 정한 날. 배송 완료를 늦게 알았으면 안 때부터 48시간이 지난 다음 날까지 미룬 날도 여기에 든다 (OC-398 A, DC-277 B)', 10, 'SYSTEM', 'FLYWAY:V47'),
 (106652, 2255, 'AUTO_PURCHASE_CONFIRM_BASIS', 'MAX_PERIOD_EXCEPTION', '가장 긴 기간 (예외)', 'Maximum Period Exception', '배송 완료 때의 일수를 알 기록이 없어 가장 긴 30일로 정한 날. V47만 넣는다 (OC-397 A, OC-398 A)', 20, 'SYSTEM', 'FLYWAY:V47'),
 (106653, 2255, 'AUTO_PURCHASE_CONFIRM_BASIS', 'HOLD_EXTENDED', '보류로 미룬 날', 'Extended by Order Hold', '도착한 뒤 주문이 보류됐던 날수만큼 미룬 날. 보류를 풀 때 서버가 쓴다 (OC-400 A)', 30, 'SYSTEM', 'FLYWAY:V47');
 INSERT INTO SYS_CODE_GROUP_COLUMN (CODE_GROUP_ID, TABLE_NM, COLUMN_NM, CHECK_CONSTRAINT_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES

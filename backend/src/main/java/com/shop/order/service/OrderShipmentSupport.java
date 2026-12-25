@@ -258,7 +258,8 @@ public class OrderShipmentSupport {
         if (!"SHIPPED".equals(it.orderItemStatusCd) || j.deliveredQty() < required || required < 1)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ", 필요 " + required
                     + ", 인도 " + j.deliveredQty() + ")은 배송 완료로 바꿀 수 없습니다.");
-        deliveryChange(it, "DELIVERED", j.deliveredAt(), null, null);
+        LocalDateTime knownAt = mapper.findDeliveryKnownAt(orderItemId, j.deliveredAt());   // 같은 배송 완료를 전에 적었으면 그때가 처음 안 때다
+        deliveryChange(it, "DELIVERED", j.deliveredAt(), knownAt != null ? knownAt : basis != null ? basis.confirmedAt() : now, null, null);
         OrderItemStatusHistRow h = hist(it, "DELIVERED", "DELIVERY_UPDATE", j.deliveredAt());   // 업무 발생 일시 = 판정 근거 운송장의 배송 완료 일시 (OC-279 B)
         h.sourceShipmentId = j.basisShipmentId();
         h.deliveryJudgmentTriggerCd = j.triggerCd();
@@ -288,7 +289,7 @@ public class OrderShipmentSupport {
         OrderShipmentItem it = find(items, orderItemId);
         if (!"DELIVERED".equals(it.orderItemStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "의 상태가 " + it.orderItemStatusCd + "입니다.");
-        deliveryChange(it, "SHIPPED", null, null, null);
+        deliveryChange(it, "SHIPPED", null, null, null, null);
         OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", now);
         h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
         h.statusChangeReasonCn = reasonCn;
@@ -307,7 +308,7 @@ public class OrderShipmentSupport {
         OrderShipmentItem it = find(items, orderItemId);
         if (!"DELIVERED".equals(it.orderItemStatusCd) || basis.deltaQty() < 1)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ")은 미수령 정정을 할 수 없습니다.");
-        deliveryChange(it, "SHIPPED", null, null, null);
+        deliveryChange(it, "SHIPPED", null, null, null, null);
         OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", basis.confirmedAt());
         h.statusCorrectionTypeCd = "RECEIPT_SHORTAGE";
         h.statusChangeReasonCn = reasonCn;
@@ -369,7 +370,14 @@ public class OrderShipmentSupport {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "이 주문에 없습니다."));
     }
 
-    private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime confirmedAt, String methodCd) {
+    /**
+     * 늦게 안 배송 완료의 예정일 (배송 DC-277 B): 처음 안 때 + 48시간이 되는 날의 다음 날. V47이 옛 행을 채우는 셈과 같다.
+     * 날짜로만 세므로 02:00 배치가 이르게 확정하는 일이 없다. 자정~02:00에 안 것은 꼭 48시간보다 하루 늦어진다.
+     */
+    static LocalDate confirmableAfterNotice(LocalDateTime knownAt) { return knownAt.plus(PurchaseConfirmService.NOTICE_GRACE).toLocalDate().plusDays(1); }
+
+    /** @param knownAt 배송 완료를 처음 안 때. 배송 완료로 바꿀 때만 */
+    private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime knownAt, LocalDateTime confirmedAt, String methodCd) {
         OrderItemDeliveryChange c = new OrderItemDeliveryChange();
         c.orderItemId = it.orderItemId;
         c.beforeStatusCd = it.orderItemStatusCd;
@@ -382,6 +390,8 @@ public class OrderShipmentSupport {
         String basis = it.autoPurchaseConfirmBasisCd;
         if (deliveredAt != null) {
             LocalDate next = deliveredAt.toLocalDate().plusDays(policy.autoPurchaseConfirmDays() + 1L);
+            LocalDate notice = confirmableAfterNotice(knownAt);   // 늦게 알았으면 늦은 쪽. 고객 화면과 매일 검증이 이 한 값을 본다 (STB-114와 STB-126)
+            if (notice.isAfter(next)) next = notice;
             // 보류로 미룬 날이 더 늦어 그대로 남으면 근거도 남긴다. 예외였던 상품은 이제 그때의 정책을 아니 근거가 정책으로 바뀐다 (OC-398 A, OC-400 A)
             if (due == null || !due.isAfter(next) || !"HOLD_EXTENDED".equals(basis)) basis = "POLICY_AT_DELIVERY";
             if (due == null || next.isAfter(due)) due = next;
