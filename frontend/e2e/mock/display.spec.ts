@@ -131,6 +131,6 @@ test("화면 사진", async ({ page }, info) => {
   for (const [name, path] of [["기획전목록", "/exhibition"], ["기획전", "/exhibition/EXH2612-0001"], ["공지목록", "/notices"], ["공지", "/notices/4"], ["메인_유출공지띠", "/"]]) {
     await page.goto(CUSTOMER + path);
     await expect(band(page)).toBeVisible();
-    await page.screenshot({ path: `${dir}/29_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, animations: "disabled", fullPage: path !== "/" });
+    await page.screenshot({ path: `${dir}/29_가짜자료_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, animations: "disabled", fullPage: path !== "/" });
   }
 });

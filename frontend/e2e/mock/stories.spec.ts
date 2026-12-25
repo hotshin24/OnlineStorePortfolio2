@@ -126,6 +126,6 @@ test("화면 사진", async ({ page }, info) => {
     await page.goto(`${CUSTOMER}/stories${path}`);
     await expect(main(page).getByRole("heading", { level: 1 })).toBeVisible();
     if (path) await page.getByRole("button", { name: "Wool Coat, Camel", exact: true }).first().click();
-    await page.screenshot({ path: `${dir}/29_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: `${dir}/29_가짜자료_${name}_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true, animations: "disabled" });
   }
 });

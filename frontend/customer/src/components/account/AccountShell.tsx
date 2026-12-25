@@ -15,6 +15,7 @@ import { COUPONS_ENABLED } from "@/config/coupons";
 import { INQUIRY_ENABLED } from "@/config/inquiry";
 import { RECENT_ENABLED } from "@/config/recent";
 import { REVIEWS_ENABLED } from "@/config/reviews";
+import { TASTE_ENABLED } from "@/config/taste";
 import { ALERTS_ENABLED, WISHLIST_ENABLED } from "@/config/wishlist";
 import styles from "./Account.module.css";
 
@@ -38,6 +39,7 @@ function trail(path: string): Crumb[] {
   if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
   if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
   if (path.startsWith("/account/wishlist")) return [...base, { label: "Wishlist" }];
+  if (path.startsWith("/account/taste")) return [...base, { label: "My Style" }];
   if (path.startsWith("/account/alerts")) return [...base, { label: "Product Alerts" }];
   // 문의 (3차, IM-1360 A)
   if (path.startsWith("/account/inquiries/")) return [...base, { label: "My Inquiries", href: "/account/inquiries" }, { label: path.endsWith("/new") ? "Ask a Question" : decodeURIComponent(path.split("/")[3]) }];
@@ -49,7 +51,8 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
+  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|taste|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
+  ...(TASTE_ENABLED ? [{ href: "/account/taste", label: "My Style", match: (p: string) => p.startsWith("/account/taste") }] : []),
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
   ...(WISHLIST_ENABLED ? [{ href: "/account/wishlist", label: "Wishlist", match: (p: string) => p.startsWith("/account/wishlist") }] : []),
   ...(RECENT_ENABLED ? [{ href: "/recent", label: "Recently Viewed", match: () => false }] : []),
