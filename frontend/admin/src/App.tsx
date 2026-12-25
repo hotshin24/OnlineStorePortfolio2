@@ -56,6 +56,10 @@ import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
 import { ContentDetailPage } from "./pages/display/ContentDetailPage";
 import { ContentEditPage, ContentNewPage } from "./pages/display/ContentFormPage";
 import { ContentListPage } from "./pages/display/ContentListPage";
+import { DisplayMenuPage } from "./pages/display/DisplayMenuPage";
+import { HomePageDetailPage } from "./pages/display/HomePageDetailPage";
+import { HomePageFormPage } from "./pages/display/HomePageFormPage";
+import { HomePageListPage } from "./pages/display/HomePageListPage";
 import { ExhibitionListPage } from "./pages/display/ExhibitionListPage";
 import { ExhibitionDetailPage } from "./pages/display/ExhibitionDetailPage";
 import { ExhibitionEditPage, ExhibitionNewPage } from "./pages/display/ExhibitionFormPage";
@@ -173,6 +177,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "exhibitions/:id", element: <ExhibitionDetailPage /> },
     { path: "exhibitions/:id/edit", element: <ExhibitionEditPage /> },
   ],
+  PRM_DISPLAY_PAGE: [
+    { path: "home-pages", element: <HomePageListPage /> },
+    { path: "home-pages/:id", element: <HomePageDetailPage /> },
+    { path: "home-pages/:id/edit", element: <HomePageFormPage /> },
+  ],
+  PRM_DISPLAY_CATEGORY: [{ path: "display-menus", element: <DisplayMenuPage /> }],
   PRM_DISPLAY_CONTENT: [
     { path: "contents", element: <ContentListPage /> },
     { path: "contents/new", element: <ContentNewPage /> },

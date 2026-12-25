@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { findStyles, type StyleHit } from "../../lib/display";
+import { findStyles, type StyleHit, type StyleSource } from "../../lib/display";
 import { errorText } from "../../lib/errors";
 import form from "../../components/ui/Form.module.css";
 import sec from "../../components/ui/FormSections.module.css";
@@ -10,7 +10,7 @@ import own from "./Display.module.css";
 export type PickedColor = StyleHit["colors"][number];
 
 /** 품번이나 이름으로 찾아 컬러를 골라 넣는다. 기획전의 탭과 매거진의 덩이가 함께 쓴다 */
-export function StyleSearch({ kind, label, anyColor, taken, onPick }: { kind: "exhibitions" | "display-contents"; label: string; anyColor?: boolean; taken: (h: StyleHit, c?: PickedColor) => boolean; onPick: (h: StyleHit, c?: PickedColor) => void }) {
+export function StyleSearch({ kind, label, anyColor, onlyStyle, taken, onPick }: { kind: StyleSource; label: string; anyColor?: boolean; onlyStyle?: boolean; taken: (h: StyleHit, c?: PickedColor) => boolean; onPick: (h: StyleHit, c?: PickedColor) => void }) {
   const [keyword, setKeyword] = useState("");
   const find = useMutation({ mutationFn: (k: string) => findStyles(kind, k) });
   const search = () => { if (keyword.trim().length >= 2 && !find.isPending) find.mutate(keyword.trim()); };
@@ -26,8 +26,8 @@ export function StyleSearch({ kind, label, anyColor, taken, onPick }: { kind: "e
           <li key={h.styleId}>
             <span>{h.styleName} <span className={styles.muted}>{h.styleNo}</span></span>
             <span className={own.colors}>
-              {[...(anyColor ? [undefined] : []), ...h.colors].map((c) => {
-                const text = c?.colorName ?? "모든 컬러";
+              {[...(anyColor ? [undefined] : []), ...(onlyStyle ? [] : h.colors)].map((c) => {
+                const text = c?.colorName ?? (onlyStyle ? "고르기" : "모든 컬러");
                 return <button key={c?.styleColorId ?? 0} type="button" className={styles.toolSmall} disabled={taken(h, c)} aria-label={`${h.styleNo} ${text} 넣기`} onClick={() => onPick(h, c)}>{text}</button>;
               })}
             </span>

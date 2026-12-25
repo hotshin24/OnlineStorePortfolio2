@@ -6,9 +6,9 @@ import { useSafeAction } from "./useSafeAction";
 // 관리자 기획전·공지 API (22번, 서버 com.shop.admin.api.AdminExhibitionController·AdminNoticeController, 18번).
 // 고객에게는 승인되어 진행 중인 게시 버전만 나간다. visible이 그 버전이 있는지다. 할인율, 단추, 달라진 항목은 모두 서버 값이다.
 type Maybe<T> = T | null | undefined;
-export type DisplayKind = "exhibitions" | "notices" | "display-contents";
+export type DisplayKind = "exhibitions" | "notices" | "display-contents" | "home-pages";
 /** 관리자 화면의 주소 */
-export const DISPLAY_PATH: Record<DisplayKind, string> = { exhibitions: "/exhibitions", notices: "/notices", "display-contents": "/contents" };
+export const DISPLAY_PATH: Record<DisplayKind, string> = { exhibitions: "/exhibitions", notices: "/notices", "display-contents": "/contents", "home-pages": "/home-pages" };
 /** 기획전과 공지가 함께 가진 것 */
 export type DisplayHead = {
   rowVersion: number; status: string; visible: boolean; startAt: string; endAt: Maybe<string>; rejectionReason: Maybe<string>; revocationReason: Maybe<string>; writtenByName: Maybe<string>; reviewRequestedAt: Maybe<string>;
@@ -45,7 +45,9 @@ export const useDisplayAction = <R,>(fn: () => Promise<R>, onDone: (r: R) => voi
 
 /** 고르는 값은 메뉴마다의 경로로 읽는다. 기획전 권한만, 매거진 권한만 있는 사람이 있다 */
 type PickKind = Exclude<DisplayKind, "notices">;
-export const findStyles = (kind: PickKind, keyword: string): Promise<StyleHit[]> => adminCall(`/api/admin/${kind}/products?${new URLSearchParams({ keyword })}`);
+export type StyleSource = PickKind | "display-menus";
+export const findStyles = (kind: StyleSource, keyword: string): Promise<StyleHit[]> =>
+  adminCall(`/api/admin/${kind}/${kind === "home-pages" ? "targets" : "products"}?${new URLSearchParams(kind === "home-pages" ? { type: "PRODUCT", keyword } : { keyword })}`);
 export const lookupStyles = (kind: PickKind, styleNos: string[]) => send<{ items: StyleHit[]; missing: string[] }>("POST", `/api/admin/${kind}/products/lookup`, { styleNos });
 export const fetchCampaigns = (kind: PickKind): Promise<{ campaignId: number; name: string }[]> => adminCall(`/api/admin/${kind}/campaigns`);
 export function uploadImage(kind: PickKind, file: File): Promise<{ path: string; url: string }> {
@@ -55,8 +57,8 @@ export function uploadImage(kind: PickKind, file: File): Promise<{ path: string;
 }
 /** 초가 0이면 분까지만. 초가 있는 값은 그대로 두어, 다른 칸만 고쳐도 시각이 바뀌지 않게 */
 export const timeText = (v: Maybe<string>) => (!v ? "" : v.length < 19 || v.slice(17, 19) === "00" ? v.slice(0, 16) : v.slice(0, 19));
-const time = (v: string) => (v ? toServerTime(v) : null);
-const orNull = (v: string) => v.trim() || null;
+export const time = (v: string) => (v ? toServerTime(v) : null);
+export const orNull = (v: string) => v.trim() || null;
 
 // ---- 기획전 쓰기: 칸은 글자로 두고 보낼 때 바꾼다. 탭과 상품의 순서는 배열의 순서다
 export type ItemForm = { styleId: number; styleColorId: number | null; styleNo: string; styleName: string; colorName: string | null; pin: string; pinStartAt: string; pinEndAt: string; endAt: string; note: string };
@@ -75,7 +77,7 @@ export const formOfExhibition = (d: Exhibition): ExhibitionForm => ({
     items: s.items.map((i) => ({ styleId: i.styleId, styleColorId: i.styleColorId ?? null, styleNo: i.styleNo, styleName: i.styleName, colorName: i.colorName ?? null, pin: i.pin ? String(i.pin) : "", pinStartAt: timeText(i.pinStartAt), pinEndAt: timeText(i.pinEndAt), endAt: timeText(i.endAt), note: i.note ?? "" })),
   })),
 });
-const channels = (v: string[]) => (CHANNELS.every((c) => v.includes(c)) ? null : CHANNELS.filter((c) => v.includes(c)));
+export const channels = (v: string[]) => (CHANNELS.every((c) => v.includes(c)) ? null : CHANNELS.filter((c) => v.includes(c)));
 /** 숨은 칸에 남은 값은 보내지 않는다 (이미지를 뺀 탭의 대체 글, 고정하지 않은 상품의 고정 기간) */
 export const inputOfExhibition = (f: ExhibitionForm, rowVersion: number | null) => ({
   rowVersion, type: f.type, campaignId: f.campaignId ? Number(f.campaignId) : null, name: f.name.trim(), displayName: f.displayName.trim(), summary: orNull(f.summary), benefitNotice: orNull(f.benefitNotice), maxDiscountRt: f.maxDiscountRt.trim() ? Number(f.maxDiscountRt) : null,

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useBlocker, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
@@ -95,7 +95,7 @@ function ActionDialog({ act, kind, id, name, code, d, onClose, onDone }: { act: 
           {again && <MemoField label={reason === "ERROR_CORRECTION" ? "바로잡은 내용 (필수)" : "바꾼 내용"} value={detail} onChange={setDetail} maxLength={167} />}
         </>
       )}
-      {act === "emergency-hide" && <p className={form.alert}>바로 고객 화면에서 사라집니다. 다시 보이려면 다른 관리자의 승인이 필요합니다.</p>}
+      {act === "emergency-hide" && <p className={form.alert}>{kind === "home-pages" ? "바로 숨기고, 앞에 승인한 판이 대신 보입니다. 그런 판이 없으면 고객은 앱에 정해 둔 기본 화면을 봅니다." : "바로 고객 화면에서 사라집니다."} 다시 보이려면 다른 관리자의 승인이 필요합니다.</p>}
       {act === "revoke" && <p className={form.alert}>철회하면 되돌릴 수 없습니다. 다시 보이려면 새로 만들어야 합니다.</p>}
       {act === "delete" && <p className={form.small}>한 번도 공개하지 않은 것만 지울 수 있습니다.</p>}
       {needReason && <MemoField label="까닭 (필수)" value={reason} onChange={setReason} maxLength={167} />}
@@ -110,7 +110,7 @@ export function DisplayHistory({ kind, id, d }: { kind: DisplayKind; id: string;
   const { data, error } = useQuery({ queryKey: ["displayVersions", kind, id], queryFn: () => fetchVersions(kind, id), enabled: open });
   return (
     <div className={sec.stack}>
-      <details className={styles.card} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      {kind !== "home-pages" && <details className={styles.card} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>고객에게 보인 내용의 이력</summary>
         {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : !data ? open && <Loading /> : data.length === 0 ? <p className={styles.muted}>아직 공개한 적이 없습니다.</p> : (
           <div className={`${table.wrap} ${styles.gapTop}`} tabIndex={0} role="region" aria-label="게시 이력">
@@ -130,7 +130,7 @@ export function DisplayHistory({ kind, id, d }: { kind: DisplayKind; id: string;
             </table>
           </div>
         )}
-      </details>
+      </details>}
       <details className={styles.card}>
         <summary>상태 이력 {num(d.history.length)}건</summary>
         <div className={`${table.wrap} ${styles.gapTop}`} tabIndex={0} role="region" aria-label="상태 이력">
@@ -141,6 +141,23 @@ export function DisplayHistory({ kind, id, d }: { kind: DisplayKind; id: string;
         </div>
       </details>
     </div>
+  );
+}
+
+/** 쓰던 것을 두고 떠날 때 한 번 묻는다. 저장한 뒤의 이동(state.saved)은 묻지 않는다 */
+export function LeaveGuard({ dirty }: { dirty: boolean }) {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname && !(nextLocation.state as { saved?: boolean } | null)?.saved);
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [dirty]);
+  if (blocker.state !== "blocked") return null;
+  return (
+    <FormDialog id="display-leave" title="저장하지 않고 나갈까요" okText="저장하지 않고 나가기" ok busy={false} error={null} onClose={() => blocker.reset()} onSubmit={() => blocker.proceed()}>
+      <p className={styles.lead}>저장하지 않은 내용은 사라집니다. 취소하고 임시저장할 수 있습니다.</p>
+    </FormDialog>
   );
 }
 

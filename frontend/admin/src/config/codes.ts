@@ -1113,6 +1113,15 @@ export const DISPLAY_STATUS: CodeList = [["DRAFT", "작성"], ["IN_REVIEW", "검
 export const DISPLAY_SORT: CodeList = [["RECOMMEND", "정한 순서"], ["NEW", "신상품순"], ["PRICE_ASC", "낮은 가격순"]];
 export const PUBLISH_CHANGE_REASON: CodeList = [["WORDING_CHANGE", "문구 수정"], ["BENEFIT_CHANGE", "혜택 변경"], ["ERROR_CORRECTION", "잘못된 내용 바로잡음"], ["INITIAL", "처음 공개"], ["REPUBLISHED", "다시 공개"]];
 export const PUBLISH_END_REASON: CodeList = [["NEW_VERSION", "새 내용으로 바뀜"], ["PERIOD_ENDED", "기간 끝"], ["REVOKED", "철회"], ["EMERGENCY_HIDDEN", "긴급 숨김"]];
+// 메인 화면 편성과 고객 메뉴 (22번, 서버 HomePageService·MenuAdminService)
+export const HOME_SECTION: CodeList = [["BANNER", "배너"], ["PRODUCT_LIST", "상품 줄"], ["AUTO", "신상품 줄"], ["EXHIBITION_LIST", "기획전 줄"], ["TEXT", "글"]];
+export const BANNER_LAYOUT: CodeList = [["HERO", "화면 가득 크게"], ["IMAGE_LEFT", "사진 왼쪽"], ["IMAGE_RIGHT", "사진 오른쪽"], ["TILE", "타일"]];
+export const HOME_TARGET: CodeList = [["PRODUCT", "상품"], ["EXHIBITION", "기획전"], ["CONTENT", "매거진·룩북"], ["MENU", "고객 메뉴"], ["URL", "주소"]];
+export const DISPLAY_GENDER: CodeList = [["MALE", "남성"], ["FEMALE", "여성"], ["UNISEX", "공용"]];
+export const MENU_SORT: CodeList = [["NEW", "신상품순"], ["PRICE_ASC", "낮은 가격순"]];
+export const MENU_RULE: CodeList = [["CATEGORY", "관리 분류"], ["GENDER", "성별"], ["BRAND", "브랜드"], ["SEASON", "시즌"]];
+export const MENU_INCLUSION: CodeList = [["INCLUDE", "넣기"], ["EXCLUDE", "빼기"]];
+export const MENU_STOP: CodeList = [["MERGED", "다른 메뉴와 합침"], ["RESTRUCTURED", "메뉴를 다시 짬"], ["SEASON_END", "시즌이 끝남"], ["OTHER", "기타"]];
 export const DISPLAY_ITEM_KEY: CodeList = [
   ["name", "고객에게 보일 이름"], ["summary", "요약"], ["benefitNotice", "혜택과 유의 사항"], ["maxDiscountRt", "최대 할인율 문구"], ["pcImageUrl", "PC 이미지"], ["mobileImageUrl", "모바일 이미지"], ["startAt", "시작"], ["endAt", "종료"],
   ["channels", "보일 채널"], ["detailPriority", "상품 상세에 보임"], ["sections", "탭과 상품"], ["title", "제목"], ["body", "본문"], ["topFixed", "맨 위 고정"],
