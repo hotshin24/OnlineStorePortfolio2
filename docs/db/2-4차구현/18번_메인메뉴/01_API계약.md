@@ -48,3 +48,11 @@
 - 위의 메뉴가 중지되면 아래 메뉴도 보이지 않는다(서버는 아래부터 중지하게 한다).
 - 카테고리 메인, 브랜드관, 랜딩은 받지 않는다. 메인만 연다.
 - 상품 2,000개에서의 속도는 재지 않았다. 목록을 열 때마다 보이는 상품을 모두 읽어 조건을 판정한다.
+
+## 5. 연관 상품 (PC-403 A, PC-406 A). 아직 시험을 통과하지 않았다
+
+`GET /api/products/{품번}/related` (머리글 `X-Sales-Channel`) → `{컬러 코드: [{type, title, colorCd, product}]}`. `product`는 상품 카드, `colorCd`는 먼저 보일 컬러(고르지 않았으면 null), `title`이 null이면 유형의 기본 말을 쓴다. **빈 배열인 컬러만** 화면이 지금처럼 같은 분류의 신상품으로 채우고, 하나라도 있으면 섞지 않는다.
+- 지금 살 수 있는 것만 온다(판매 중지, 단종, 품절, 판매 전은 빠졌다가 다시 팔면 돌아온다).
+- 셋업 짝은 한쪽에서 골라도 양쪽에 보인다. "품절 때 대신"은 보고 있는 컬러를 살 수 없을 때만 보인다.
+
+관리자 `/api/admin/styles/{styleId}/relations`(메뉴 `PRD_STYLE`, 기준 상품의 담당 브랜드): `GET` → `{items, colors}`, `POST {baseColorId, type, styleId, colorId, title, startAt, endAt}`, `PUT /{id}`(+ `rowVersion`), `PUT /{id}/on {rowVersion, on}`, `PUT /order {items: [{relationId, rowVersion}]}`, `DELETE /{id}?rowVersion=`. 모두 고친 뒤의 목록을 돌려준다. `status`: VISIBLE, HIDDEN, BEFORE_PERIOD, ENDED, WAITING, SOLD_OUT, SUSPENDED, DISCONTINUED, NOT_DISPLAYED. `fromOther`인 줄은 상대가 고른 셋업 짝이라 여기서 고치지 못한다. 한 상품에 50줄까지(구현 상수).

@@ -3,6 +3,7 @@ package com.shop.product.api;
 import com.shop.common.web.SalesChannel;
 import com.shop.product.domain.ProductDetail;
 import com.shop.product.service.ProductQueryService;
+import com.shop.product.service.StyleRelationService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -17,8 +18,10 @@ public class ProductController {
 
     private final ProductQueryService service;
     private final com.shop.display.service.MenuService menus;
+    private final StyleRelationService relations;
 
-    public ProductController(ProductQueryService service, com.shop.display.service.MenuService menus) {
+    public ProductController(ProductQueryService service, com.shop.display.service.MenuService menus, StyleRelationService relations) {
+        this.relations = relations;
         this.menus = menus;
         this.service = service;
     }
@@ -47,6 +50,12 @@ public class ProductController {
     @GetMapping("/delivery-policy")
     public ProductQueryService.DeliveryPolicy deliveryPolicy() {
         return service.deliveryPolicy();
+    }
+
+    /** 담당자가 고른 연관 상품 (PC-403 A): 컬러 코드 → 보일 줄. 빈 컬러는 화면이 같은 분류의 신상품으로 채운다 */
+    @GetMapping("/{styleNo}/related")
+    public java.util.Map<String, java.util.List<StyleRelationService.Related>> related(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
+        return relations.related(channel, styleNo);
     }
 
     @GetMapping("/{styleNo}")
