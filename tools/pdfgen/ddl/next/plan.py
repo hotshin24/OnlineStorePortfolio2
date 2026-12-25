@@ -12,9 +12,14 @@ UNITS = [
   'tables': [('dlv', x) for x in ('DLV_COURIER_RATE', 'DLV_REMOTE_AREA_POSTCODE', 'DLV_PICKUP_REQUEST', 'DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP', 'DLV_PICKUP_WAYBILL', 'DLV_PICKUP_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ITEM',
                                   'DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_STATUS_HIST', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT', 'DLV_COURIER_INTERFACE_LOG')]},
  {'file': 'V51__code_dlv_phase2.sql', 'merged': True, 'basis': '배송 DC-237 A~DC-266 A (2026-12-24 승인), 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # V54(사고 알림 일수의 허용 범위, DC-270 A)는 손으로 쓴 기준 행 파일이라 여기에 적지 않는다
+ {'file': 'V56__dlv_pickup_cancel_reasons.sql', 'basis': '배송 DC-273 B (2026-12-25 11:26 승인, docs/db/2차구현/질문_접수취소사유_DC-273.md)',
+  'changes': [('DLV_PICKUP', 'CK_DLV_PICKUP_PICKUP_CANCEL_REASON_CD'), ('DLV_PICKUP_REQUEST', 'CK_DLV_PICKUP_REQUEST_PICKUP_REQUEST_CANCEL_REASON_CD'),
+              ('DLV_PICKUP_REQUEST_ITEM', 'CK_DLV_PICKUP_REQUEST_ITEM_LAST_CANCEL_REASON_CD')]},
  # V57(사고의 정책값·대상 값, 회수 목표 일수)은 dlv/sysvals_p2.py가 만드는 기준 행 파일이라 여기에 적지 않는다
  {'file': 'V58__dlv_pickup_target_comment.sql', 'basis': '배송 DC-272 A (2026-12-25 승인, docs/db/2차구현/질문_회수목표일_DC-272.md)',
   'changes': [('DLV_PICKUP_REQUEST', 'INTERNAL_PICKUP_TARGET_DT')]},
+ {'file': 'V59__code_dlv_pickup_cancel_reasons.sql', 'basis': '배송 DC-273 B (2026-12-25 11:26 승인), 공통코드 CM-9 A', 'codes': True},
     # 15번: 마케팅·전시 12개와 회원 2개. V60(등급 쿠폰 칸 비우기)과 V67(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
     {'file': 'V61__prm_policy.sql', 'basis': 'PM-154 A, PM-159 A~PM-161 A, PM-163, PM-164 A, PM-168 A~PM-170 A',
      'tables': [('prm', 'PRM_CAMPAIGN'), ('prm', 'PRM_DISCOUNT_POLICY'), ('prm', 'PRM_DISCOUNT_POLICY_RULE')]},
