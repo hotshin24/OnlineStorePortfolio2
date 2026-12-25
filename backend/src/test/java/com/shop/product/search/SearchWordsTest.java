@@ -19,6 +19,9 @@ class SearchWordsTest {
         assertThat(d.split("Black Wool Coats")).containsExactly("black", "wool", "coat");
         assertThat(d.split("검정코트")).containsExactly("검정", "코트");
         assertThat(d.split("미니원피스블랙")).containsExactly("미니", "원피스", "블랙");
+        assertThat(d.split("울코트")).containsExactly("울", "코트");
+        assertThat(d.split("파자마")).as("마(린넨)를 떼지 않는다").containsExactly("파자마");
+        assertThat(d.split("수면바지")).containsExactly("수면", "바지");
         assertThat(d.split("숄더 백")).containsExactly("숄더백");
         assertThat(d.split("  T-shirt!! ")).containsExactly("tshirt");
         assertThat(d.split("'; DROP TABLE x --")).doesNotContain("'", ";", "--");

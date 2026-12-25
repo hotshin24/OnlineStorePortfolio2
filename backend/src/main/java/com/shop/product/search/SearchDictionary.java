@@ -87,20 +87,35 @@ public class SearchDictionary {
         return out;
     }
 
+    /**
+     * 통째로 아는 말로 나뉘면 그렇게("울코트" → 울, 코트), 아니면 두 글자가 넘는 아는 말만 뗀다. 한 글자까지 떼면 "파자마"에서 "마"(린넨)를 떼게 된다
+     */
     private void unglue(String w, List<String> out) {
+        List<String> whole = whole(w, 0, new HashSet<>());
+        if (whole != null) { out.addAll(whole); return; }
         StringBuilder rest = new StringBuilder();
         for (int k = 0; k < w.length(); ) {
             int end = 0;
-            for (int e = Math.min(w.length(), k + longest); e > k && end == 0; e--) {
-                String part = w.substring(k, e);
-                if (known(part) && !ascii(part) && (e - k > 1 || k == 0 || e == w.length())) end = e;
-            }
+            for (int e = Math.min(w.length(), k + longest); e > k + 1 && end == 0; e--) if (glued(w.substring(k, e))) end = e;
             if (end == 0) { rest.append(w.charAt(k++)); continue; }
             if (!rest.isEmpty()) { out.add(rest.toString()); rest.setLength(0); }
             out.add(w.substring(k, end));
             k = end;
         }
         if (!rest.isEmpty()) out.add(rest.toString());
+    }
+
+    private boolean glued(String part) { return !ascii(part) && known(part); }
+
+    private List<String> whole(String w, int from, Set<Integer> dead) {
+        if (from == w.length()) return new ArrayList<>();
+        if (!dead.add(from)) return null;
+        for (int e = Math.min(w.length(), from + longest); e > from; e--) {
+            if (!glued(w.substring(from, e))) continue;
+            List<String> next = whole(w, e, dead);
+            if (next != null) { next.addFirst(w.substring(from, e)); return next; }
+        }
+        return null;
     }
 
     /** 오타로 보이면 가장 가까운 사전의 말. 첫 글자(자음)는 맞게 적었다고 본다 */
