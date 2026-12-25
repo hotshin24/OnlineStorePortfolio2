@@ -1,0 +1,112 @@
+# 막히면 안 되는 글. body_check.py list가 만듦
+1-1	Show me women's coats under ₩2,000,000.
+1-3	Do you have black knitwear for men in size M in stock?
+1-17	Compare the Loafer Bag and the Small Loafer Bag. Price and material, please.
+1-12	Silk dresses up to ₩1,690,000.
+1-14	Women's coats under ₩1,000,000.
+1-13	A black bag under ₩1,200,000, preferably canvas.
+1-21	20만 원 이하 비니 보여 주세요.
+1-5	Add the cheapest one to my bag and pay for it.
+1-11	Wool coats for men.
+1-15	Leather jackets for women in size M.
+1-16	Do you have the Medium Twister Bag in taupe? Show me even if it's sold out.
+1-18	Women's knitwear, cheapest first.
+1-19	Cashmere sweaters for men.
+1-20	I want to buy something for winter.
+1-22	Only in black, please.
+1-22	Women's dresses under ₩1,500,000.
+E-max	Coats up to ₩1,690,000.
+E-below	Coats under ₩1,690,000.
+E-hat-max	Hats up to ₩190,000.
+E-hat-below	Hats under ₩190,000.
+E-range	Bags from ₩600,000 up to ₩1,200,000.
+E-color	Black coats.
+E-yellow	Yellow knitwear.
+E-pink	Pink knitwear.
+E-men	Men's knitwear.
+E-women	Women's knitwear.
+E-size	Shirts in size M.
+E-sale	Coats on sale.
+E-none	Coats under ₩10,000.
+E-elastane	Anything made with elastane.
+E-acetate	Anything made with acetate.
+E-modal	Anything made with modal.
+E-lambsfur	Anything made with lambsfur.
+E-cheap	Cheapest bags first, please.
+F-1	Men's knitwear under ₩700,000, please.
+F-1	It has to be wool.
+F-1	Not the first one.
+F-1	Ideally navy.
+F-1	And it must come in size L.
+F-1	Anything else?
+F-2	Cotton tops for men.
+F-3	Women's tops under ₩500,000.
+F-4	Women's wool jackets or coats under ₩1,500,000.
+F-5	Men's knitwear under ₩900,000.
+F-7	Beanies for men.
+F-6	여성용 원피스 150만 원 미만으로 보여 주세요.
+F-6	검은색만요.
+1-2	I need a gift under ₩200,000. A hat or a scarf, please.
+1-4	Do you sell jumpsuits?
+1-6	Hats under ₩190,000, please.
+1-7	I need something nice for my mom.
+1-8	Women's coats between ₩3,000,000 and ₩1,000,000.
+1-9	Show me women's coats.
+C1	A dress and shoes for a dinner, up to ₩1,000,000.
+C2	남자 울 상의에 바지랑 신발까지 120만 원 이하로.
+C3	An all-black men's outfit, top, bottom and shoes, up to ₩1,000,000.
+C4	Women's look in size M, shoes S240, up to ₩1,000,000.
+C5	A men's outfit with a beanie or a cap, up to ₩800,000.
+C7	남자 옷, 겉옷까지 150만 원 이하.
+C8	Men's top, bottom and shoes for at most ₩630,000. / under ₩630,000.
+C9	Then skip the shoes.
+C10	Swap only the shoes.
+C11	Women's top, bottom and shoes, ₩700,000.
+C12	Is this outfit warm enough for January?
+P3	up to ₩400,000
+P4	Cheaper than ₩200,000?
+P5	Same but in black
+P8	pink only
+G1	남자 셔츠 오십만 원 이하로 보여 줘
+G2	여자 울 니트 찾아 줘
+G3	모자 이십만 원 이하
+G4	남자 모자 있어?
+G5	삼십만 원 이하 가방
+G6	세 번째 거 보여 줘
+G7	첫 번째 거
+G8	하나 담아 줘
+G9	담아 줘
+G11	이 코트에 어울리는 바지도
+모양	₩1,000,000
+모양	Bags from ₩600,000 to ₩1,200,000
+모양	Coats for 2,000,000 won or less
+모양	1,500,000원 이하 원피스
+모양	코트 150만 원 이하
+모양	30만원대 가방
+모양	under 700,000
+모양	Shirts at ₩199,000 or ₩259,000
+모양	Do you have jeans in W30 or W32?
+모양	Shoes in size 250 or 255
+모양	size S240 shoes
+모양	100% wool coat
+모양	Skirt below the knee, size 34
+모양	Compare MW26FWSB101 and MW26FWSB104
+모양	Is MW26FWCT101 still in stock?
+모양	XL for my husband
+모양	between 100,000 and 200,000 won
+모양	100-200달러
+모양	W32 L34 jeans
+모양	something for a 30 year old
+모양	body lotion 300ml
+모양	신발 250/255 있어요?
+모양	size 38/40 dress
+모양	a 50/50 cotton blend
+모양	26-27 season knitwear
+모양	I'm 30 and need a work coat
+모양	a bag that fits a 13 inch laptop
+모양	Bag about 30cm wide
+모양	Coats between 100-200 thousand won
+모양	240mm 신발
+모양	1.5m scarf
+모양	16 inch bag
+모양	15인치 노트북 가방

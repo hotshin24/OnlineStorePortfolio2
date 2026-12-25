@@ -9,7 +9,7 @@ import {
 } from "../../lib/products";
 import type { Row } from "../../lib/orders";
 import { date, dateTime, num, won } from "../../lib/format";
-import { COUNTRY, label } from "../../config/codes";
+import { countryName, label } from "../../config/codes";
 import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
 import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
@@ -502,7 +502,7 @@ export function StyleDetailPage() {
                 {String(content.MANUFACTURER_NM ?? "-")} · {String(content.IMPORTER_NM ?? "-")}
               </dd>
               <dt>제조국</dt>
-              <dd>{parseJson<string[]>(content.MANUFACTURING_COUNTRY_JSON, []).map((c) => label(COUNTRY, c)).join(", ") || "-"}</dd>
+              <dd>{parseJson<string[]>(content.MANUFACTURING_COUNTRY_JSON, []).map(countryName).join(", ") || "-"}</dd>
               {Object.entries(notice2).map(([k, v]) => (
                 <Fragment key={k}>
                   <dt>{k}</dt>

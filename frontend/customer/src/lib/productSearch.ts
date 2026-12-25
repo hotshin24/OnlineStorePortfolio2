@@ -2,7 +2,8 @@ import { MEASURE_PARTS } from "./detailLabels";
 import { channelFromUserAgent } from "./channel";
 import { formatPrice } from "./format";
 import { memberCall } from "./order";
-import type { ProductCardData, ProductDetailData } from "./product";
+import type { DetailColor, ProductCardData, ProductDetailData } from "./product";
+import { measurementOf } from "@/lib/measurement";
 
 // 상품 찾기 (#1, AI-103~AI-112)의 조건 줄, 더 보기, 정렬, 비교. 모델을 부르지 않고 서버가 준 값만 보인다.
 // 조건을 빼거나 바꾸는 것은 고객이 누를 때만 보낸다. 화면이 스스로 조건을 풀지 않는다.
@@ -88,7 +89,7 @@ function json(v: unknown): Row | null {
 }
 
 /** 사이즈 → "Chest" → cm. 세트는 구성품마다 표가 있어 "Piece 1 Chest"로 편다 */
-function measured(d: ProductDetailData): Map<string, Map<string, number>> {
+function measured(d: ProductDetailData, color?: DetailColor): Map<string, Map<string, number>> {
   const out = new Map<string, Map<string, number>>();
   const add = (size: string, parts: unknown, piece = "") => {
     for (const [part, cm] of Object.entries(json(parts) ?? {})) {
@@ -97,7 +98,7 @@ function measured(d: ProductDetailData): Map<string, Map<string, number>> {
       out.get(size)!.set(piece + (MEASURE_PARTS.find(([p]) => p === part)?.[1] ?? part), cm);
     }
   };
-  for (const [k, v] of Object.entries(json(d.sizeMeasurementJson) ?? {})) {
+  for (const [k, v] of Object.entries(json(measurementOf(d, color)) ?? {})) {
     const inner = json(v) ?? {};
     if (Object.values(inner).some((x) => json(x))) Object.entries(inner).forEach(([size, parts]) => add(size, parts, `Piece ${k} `));
     else add(k, inner);
@@ -107,7 +108,7 @@ function measured(d: ProductDetailData): Map<string, Map<string, number>> {
 
 export function compareTable(picks: { styleNo: string; name: string; colorCd?: string }[], details: (ProductDetailData | null)[]): CompareTable {
   const colors = details.map((d, i) => d?.colors?.find((c) => c.colorCd === picks[i].colorCd) ?? d?.colors?.[0]);
-  const sizes = details.map((d) => (d ? measured(d) : new Map<string, Map<string, number>>()));
+  const sizes = details.map((d, i) => (d ? measured(d, colors[i]) : new Map<string, Map<string, number>>()));
   const known = sizes.filter((_, i) => details[i]);
   const order = colors.flatMap((c) => (c?.skus ?? []).map((k) => k.sizeCd ?? ""));
   const size = order.find((z) => known.length > 0 && known.every((m) => m.has(z)));

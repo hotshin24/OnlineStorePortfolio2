@@ -4035,6 +4035,9 @@ def main(out):
     b.append(f'<div class="box">{md(re.sub(r"^#+ (.+)$", r"**\1**", rd("89_승인목록_2차정정_지시.md"), flags=re.M))}</div>')
     b.append('<h3 style="break-before:page">NS-116 약어 AI 질문과 답 원문 (2026-12-24)</h3>')
     b.append(f'<div class="box">{md(re.sub(r"^#+ (.+)$", r"**\1**", rd("90_AI약어_질문과답.md"), flags=re.M))}</div>')
+    import importlib.util
+    sp = importlib.util.spec_from_file_location('dec1225', os.path.join(H, '..', 'dec1225', 'build.py')); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    b.append(m.record('명명규칙'))   # 12-25에 답한 결정은 원문 그대로 끝에 붙인다 (24번)
     open(out, 'w', encoding='utf-8').write(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>공통 명명 정책 결정 기록</title><style>{CSS}</style></head><body>{"".join(b)}</body></html>')
     print(out, len(D), '추천과 다름', diff)
 

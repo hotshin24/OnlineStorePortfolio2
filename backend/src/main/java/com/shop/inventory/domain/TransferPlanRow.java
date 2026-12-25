@@ -45,4 +45,5 @@ public class TransferPlanRow extends Audited {
     public long expectRowVer;
     /** UPDATE 증감 (수량 누계는 상대값 IC-158 A) */
     public int committedDelta;
+    public int inspectedNormalDelta;
 }

@@ -280,6 +280,7 @@ public class BatchRunner {
         final Map<String, Object> summary = new LinkedHashMap<>();
         /** 검증이 새 규칙을 시작할 수 있는 때까지. null이면 업무 작업 */
         private final LocalDateTime checkUntil;
+        /** 진행을 적을 때마다 잠금을 지금부터 이만큼으로 고친다. 감시가 멈춘 실행으로 보는 한도와 같다 (정의서 LOCK_EXPIRES_AT, STB-90) */
         private final int lockMinutes;
         private boolean aborted;
         /** 진행을 적고 잠금이 내 것임을 마지막으로 확인한 때 */
@@ -289,7 +290,7 @@ public class BatchRunner {
 
         BatchContext(BatchRunRow run, BatchJobRow job, LocalDateTime checkUntil) {
             this.run = run;
-            this.lockMinutes = job.executionLimitMinuteCnt;
+            this.lockMinutes = job.noProgressLimitMinuteCnt;
             this.unconfirmedLimit = Duration.ofMinutes(Math.min(job.executionLimitMinuteCnt, job.noProgressLimitMinuteCnt)).dividedBy(2);
             this.confirmedAt = run.startedAt;
             this.checkUntil = checkUntil;
@@ -362,7 +363,7 @@ public class BatchRunner {
         }
 
         /**
-         * 진행 일시와 건수를 적고 작업 행의 잠금 만료를 늘린다 (BT-8 A). 검증은 그때까지의 결과도 함께 적는다.
+         * 진행 일시와 건수를 적고 작업 행의 잠금 만료를 지금 + 진행 없음 한도로 고친다 (BT-3 A, BT-8 A). 검증은 그때까지의 결과도 함께 적는다.
          * 잠금은 이 실행이 쥔 것만 늘린다. 이미 넘어갔으면 다음 대상을 시작하지 않는다. 두 행을 따로 커밋해 한 번에 하나만 잠근다
          */
         void progress() {

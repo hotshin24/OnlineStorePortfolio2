@@ -262,6 +262,14 @@
             <if test="f.cutoffPaidFrom != null">
                AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER' AND r.WAREHOUSE_RELEASED_AT IS NULL
                AND o.PAYMENT_COMPLETED_AT &gt;= #{f.cutoffPaidFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{f.cutoffPaidTo}</if>
+            <!-- 확정한 관리자 칸의 인덱스로 미수령을 확정한 줄만 읽는다 -->
+            <if test="f.missingOpen">
+               AND r.SHIPMENT_REQUEST_ID IN (SELECT mi.SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_WAYBILL_ITEM mw
+                             JOIN DLV_SHIPMENT_WAYBILL mb ON mb.SHIPMENT_WAYBILL_ID = mw.SHIPMENT_WAYBILL_ID AND mb.SHIPMENT_WAYBILL_STATUS_CD = 'DELIVERED'
+                             JOIN DLV_SHIPMENT_REQUEST_ITEM mi ON mi.SHIPMENT_REQUEST_ITEM_ID = mw.SHIPMENT_REQUEST_ITEM_ID
+                             JOIN ORD_ORDER_ITEM_DETAIL md ON md.ORDER_ITEM_ID = mi.ORDER_ITEM_ID AND md.ORDER_ITEM_STATUS_CD IN ('SHIPPED', 'PURCHASE_CONFIRMED')
+                            WHERE mw.SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID &gt; 0
+                              AND mw.CONFIRMED_SHORTAGE_QTY &gt; mw.SHORTAGE_RESHIPMENT_REQUEST_QTY + mw.CANCELED_INSTEAD_OF_RESHIPMENT_QTY)</if>
             <if test="f.shortageOnly">
                AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM si WHERE si.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND si.OUT_OF_STOCK_QTY &gt; 0)</if>
             <if test="f.cancelRequestedBefore != null or f.awaitingBefore != null">
@@ -390,7 +398,7 @@
 
     <select id="findRequestWaybillItems" resultType="java.util.LinkedHashMap">
         SELECT wi.SHIPMENT_WAYBILL_ID, wi.SHIPMENT_REQUEST_ITEM_ID, wi.PACKED_QTY, wi.NET_SHIPPED_QTY, wi.NET_DELIVERED_QTY, wi.CONFIRMED_SHORTAGE_QTY,
-               wi.SHORTAGE_DAMAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPMENT_REQUEST_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
+               wi.SHORTAGE_DAMAGE_CONFIRMED_AT, wi.SHORTAGE_CAUSE_CD, wi.SHORTAGE_RESHIPMENT_REQUEST_QTY, wi.CANCELED_INSTEAD_OF_RESHIPMENT_QTY, wi.SHIPMENT_REVERSED_QTY, wi.ROW_VER
           FROM DLV_SHIPMENT_WAYBILL_ITEM wi
           JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID
          WHERE ri.SHIPMENT_REQUEST_ID = #{shipmentRequestId}

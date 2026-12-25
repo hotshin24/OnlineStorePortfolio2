@@ -2,7 +2,7 @@ import { request, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { browserNo, pickStyle } from "../../lib/admin";
 import { BACKEND } from "../../lib/env";
-import { dialog, expect, pickOption, test, choose } from "../../lib/adminFixtures";
+import { dialog, expect, secondAdmin, pickOption, test, choose } from "../../lib/adminFixtures";
 
 // 관리자 26 1차 마무리 (IM-901~IM-906): 회원 대신 처리, 개인정보 유출 대응, 찾은 상품 되돌리기, 창고 이동 도착 정정,
 // 웹훅 검토, 파기 확인, 재출시 연결. 회원·주문·이동·웹훅은 테스트마다 새로 만든다 (IM-849 A).
@@ -55,12 +55,15 @@ test("개인정보 유출 대응: 사고 등록 → 단계 기록, 대상 창의
   await page.getByRole("button", { name: "사고 등록" }).click();
   const r = dialog(page, "유출 사고 등록");
   await r.getByRole("textbox", { name: /^사고 제목/ }).fill(`화면 테스트 사고 ${browserName}`);
-  await r.getByRole("textbox", { name: /^유출된 개인정보 항목/ }).fill("이름, 휴대폰");
+  await r.getByRole("radio", { name: /^유출 확정/ }).check();
+  await r.getByRole("textbox", { name: /^유출 항목/ }).fill("이름, 휴대폰");
   await r.getByRole("textbox", { name: /^유출 시점/ }).fill("2026-12-19 오전");
   await r.getByRole("textbox", { name: /^유출 경위/ }).fill("화면 테스트 경위");
   await r.getByRole("textbox", { name: /^대응 조치/ }).fill("화면 테스트 조치");
   await r.getByRole("textbox", { name: /^피해 구제 절차/ }).fill("화면 테스트 구제 절차");
-  await r.getByRole("textbox", { name: /^신고·상담 연락처/ }).fill("고객센터 1588-0000");
+  await r.getByRole("textbox", { name: /^고객이 피해를 줄이는 방법/ }).fill("화면 테스트 방법");
+  await r.getByRole("button", { name: "권리 안내 예시 넣기" }).click();
+  await r.getByRole("textbox", { name: /^신고·상담 부서와 연락처/ }).fill("고객센터 1588-0000");
   await ok(page, "유출 사고 등록", "등록");
   await expect(page).toHaveURL(/\/pii-breaches\/PIB\d{8}-\d{2}$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`화면 테스트 사고 ${browserName}`);
@@ -77,6 +80,93 @@ test("개인정보 유출 대응: 사고 등록 → 단계 기록, 대상 창의
   await expect(t.getByRole("columnheader", { name: "대상 수" })).toBeVisible();
   await expect(t.getByRole("button", { name: "올리기", exact: true })).toBeDisabled();   // 엑셀도 기록도 안 골랐으면 막힘
   await t.getByRole("button", { name: "취소" }).click();
+});
+
+test("개인정보 유출 대응: 의심 → 확정 → 확정 통지 → 늦은 까닭 → 추가 확인 → 추가 통지 → 종결 (가짜 발송 업체, 지어낸 회원)", async ({ page, shop, admin, browserName }) => {
+  test.setTimeout(120_000);
+  const second = await secondAdmin();   // 다른 최고 관리자가 해야 하는 처리
+  try {
+    // 회원 한 명의 다운로드 기록을 남겨 통지 대상으로 쓴다
+    await page.goto(`/members?memberNo=${shop.member.memberNo}`);
+    await page.getByRole("button", { name: "개인정보 다운로드" }).click();
+    const f = dialog(page, "회원 개인정보 다운로드");
+    await f.getByRole("checkbox").first().check();
+    await f.getByRole("textbox", { name: /^내려받는 이유/ }).fill("유출 통지 화면 테스트용 기록");
+    await f.getByLabel("파일 암호", { exact: true }).fill("E2eTest!2026");
+    await f.getByLabel("파일 암호 확인").fill("E2eTest!2026");
+    await f.getByRole("button", { name: "내려받기", exact: true }).click();
+    await expect(page.getByText(/1건을 받았습니다/)).toBeVisible();
+    await page.goto("/pii-breaches");
+    await page.getByRole("button", { name: "사고 등록" }).click();
+    const r = dialog(page, "유출 사고 등록");
+    await r.getByRole("radio", { name: /^유출 의심/ }).check();
+    await r.getByRole("textbox", { name: /^사고 제목/ }).fill(`시험 사고 (가상) ${browserName}`);
+    for (const n of ["유출 항목", "유출 시점", "유출 경위", "고객이 피해를 줄이는 방법", "대응 조치", "피해 구제 절차", "신고·상담 부서"]) await r.getByRole("textbox", { name: new RegExp(`^${n}`) }).fill("시험 내용");
+    await r.getByRole("button", { name: "권리 안내 예시 넣기" }).click();
+    const day = kst(-6);
+    await r.getByLabel(/^처음 안 때/).fill(`${day}T09:00`);
+    await r.getByLabel(/^유출을 의심한 때/).fill(`${day}T14:00`);
+    await ok(page, "유출 사고 등록", "등록");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("유출 의심");
+    const no = page.url().split("/").pop()!, dues = page.getByRole("group", { name: "통지 기한" }), due = `${kst(-3).slice(5)} 09:00`;
+    await expect(dues.getByRole("row", { name: /의심 통지/ })).toContainText(due);
+    await page.getByRole("button", { name: "유출로 확정" }).click();
+    await dialog(page, "유출로 확정").getByRole("textbox", { name: /판단 근거/ }).fill("시험");
+    await ok(page, "유출로 확정", "유출로 확정");
+    const confirmed = dues.getByRole("row", { name: /확정 통지/ });
+    await expect(confirmed, "확정해도 처음 안 때부터 72시간 그대로").toContainText(due);
+    await expect(confirmed).toContainText("기한 지남");
+
+    const target = async () => {
+      await page.getByRole("button", { name: /^통지 대상 (다시 )?올리기$/ }).click();
+      return dialog(page, "통지 대상 올리기");
+    };
+    const send = async () => {
+      const d = await admin.call<{ pending: { noticeRequestLogId: number; targetCnt: number } }>("GET", `/api/admin/pii-breaches/${no}`);
+      const sent = await second.call<{ requestedCnt: number }>("POST", `/api/admin/pii-breaches/${no}/send`, { noticeRequestLogId: d.pending.noticeRequestLogId, targetCnt: d.pending.targetCnt });
+      expect(sent.requestedCnt).toBe(1);
+      await page.reload();
+    };
+    const t = await target();
+    await t.getByRole("checkbox", { name: /^다운로드 기록/ }).first().check();   // 바로 앞에서 받은 회원 한 명의 기록
+    await ok(page, "통지 대상 올리기", "올리기");
+    await expect(page.getByRole("button", { name: "통지 보내기" }), "올린 사람은 보낼 수 없음").toBeDisabled();
+    await send();
+    await expect(confirmed, "늦었어도 보내지고 늦게 했다고 남음").toContainText("늦게 함");
+
+    await page.getByRole("button", { name: "늦은 까닭 남기기" }).click();
+    const s = dialog(page, "단계 기록");
+    await pickOption(s.getByRole("combobox", { name: "늦은 일" }), /^확정 통지/);
+    await pickOption(s.getByRole("combobox", { name: "늦은 까닭" }), /^법에 정한 까닭이 아님/);
+    await s.getByRole("textbox", { name: /^내용/ }).fill("시험");
+    await ok(page, "단계 기록", "기록");
+    await expect(page.getByRole("button", { name: "늦은 까닭 남기기" }), "신고할 사고인지는 사람이 정하므로 신고하지 않은 것에는 까닭을 묻지 않음").toHaveCount(0);
+
+    await page.getByRole("button", { name: "추가로 확인함" }).click();
+    await s.getByLabel("추가로 확인한 때").fill(`${kst(-1)}T10:00`);
+    await s.getByRole("textbox", { name: /^확인한 내용/ }).fill("시험: 주소도 확인됨");
+    await ok(page, "단계 기록", "기록");
+    await expect(dues.getByRole("row", { name: /추가 통지/ })).toContainText("지금 보내야 함");
+    await (await target()).getByRole("textbox", { name: /^추가로 확인된 내용/ }).fill("시험: 주소도 확인됨");
+    await ok(page, "통지 대상 올리기", "올리기");
+    await send();
+    await expect(dues.getByRole("row", { name: /추가 통지/ }), "보낸 뒤에는 할 일에서 빠짐").toHaveCount(0);
+    const sent = page.getByRole("group", { name: "보낸 통지" });
+    await expect(sent.getByRole("row", { name: /확정 통지/ })).toHaveCount(1);
+    await expect(sent.getByRole("row", { name: /추가 통지/ })).toHaveCount(1);
+    if (process.env.SHOT_BREACH) await page.screenshot({ path: process.env.SHOT_BREACH, fullPage: true });
+
+    await page.getByRole("button", { name: "단계 기록" }).click();
+    await pickOption(s.getByRole("combobox", { name: "단계" }), /^종결/);
+    await s.getByRole("textbox", { name: /^내용/ }).fill("시험 종결");
+    await expect(s.getByText(/^남은 일 \d개/), "신고하지 않은 것을 알림").toBeVisible();
+    await expect(s.getByRole("button", { name: "기록", exact: true })).toBeDisabled();
+    await s.getByRole("checkbox", { name: /남은 일을 확인했고/ }).check();
+    await ok(page, "단계 기록", "기록");
+    await expect(page.getByText("종결한 사고입니다.")).toBeVisible();
+  } finally {
+    await second.close();
+  }
 });
 
 test("찾은 상품 되돌리기: 창고 포장 누락 미수령 1개를 재고로", async ({ page, shop, admin }) => {

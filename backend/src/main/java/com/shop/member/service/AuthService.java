@@ -148,6 +148,12 @@ public class AuthService {
         }
     }
 
+    /** 본인을 다시 확인한 기기에 새 로그인을 준다 (비밀번호 변경). 부른 트랜잭션에서 함께 저장한다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public AuthTokens newSession(long memberId, long deviceRowId, String ip, LocalDateTime now) {
+        return issue(memberId, deviceRowId, UUID.randomUUID().toString(), ip, now);
+    }
+
     /** 로그아웃: 이 기기 토큰 계열을 폐기한다(LOGOUT). 없는 토큰이어도 성공으로 본다. */
     @Transactional
     public void logout(String refreshToken) {
@@ -173,8 +179,8 @@ public class AuthService {
         LocalDateTime exp = now.plus(props.refreshTokenTtl());
         sessions.insertToken(new DeviceSessionRow().setMemberId(memberId).setParentDeviceSessionId(deviceRowId)
                 .setRefreshTokenHash(Hasher.sha256(token)).setRefreshTokenFamilyIdentifierVal(family).setRefreshTokenIssuedAt(now).setRefreshTokenExpiresAt(exp).setRefreshTokenIssuedIp(ip));
-        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId);
-        com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId, null);
+        JwtService.IssuedToken access = jwt.issue(TokenAudience.MEMBER, memberId, deviceRowId, family);
+        com.shop.member.domain.AccountRows.GuardState g = accountMapper.findGuardState(memberId, null, null);
         return new AuthTokens(access.value(), access.expiresAt(), token, exp.atZone(ZoneId.of("Asia/Seoul")).toInstant(),
                 g != null && "Y".equals(g.identityReverificationRequiredYn));
     }

@@ -9,8 +9,10 @@ const SCREENS: [string, string, RegExp][] = [
   ["무결성", "/ops-center/integrity", /^도메인/],
   ["저장 공간", "/ops-center/storage", /^지금 볼 것/],
 ];
+/** 미리 잰 기록이라 잰 때가 줄마다 다르고, 읽도록 켜지 않은 서버에서는 안내만 보인다 */
+const TESTS = "/ops-center/tests";
 
-test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보이고 읽지 못했다는 안내가 없다", async ({ page }) => {
+test("메뉴에서 관제센터를 열고 탭 5개를 오간다. 구역이 보이고 읽지 못했다는 안내가 없다", async ({ page }) => {
   const failed: string[] = [];
   page.on("response", (r) => { if (r.url().includes("/api/admin/ops/") && !r.ok()) failed.push(`${r.status()} ${r.url()}`); });
   await page.goto("/");
@@ -22,6 +24,9 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
     await expect(page.getByText(/(답한|잰|읽은) 때 \d{2}:\d{2}:\d{2}/).first()).toBeVisible();
     await expect(page.getByText("지금 읽을 수 없습니다")).toHaveCount(0);
   }
+  await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: "장애 시험", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${TESTS}$`));
+  await expect(page.getByText("지금 서버의 상태가 아닙니다.")).toBeVisible();
   expect(failed).toEqual([]);
 });
 
@@ -40,7 +45,7 @@ test.describe("최고 관리자가 아닌 관리자 (MD)", () => {
     const menu = page.getByRole("navigation", { name: "관리자 메뉴" });
     await expect(menu.getByRole("link").first()).toBeVisible();
     await expect(menu.getByRole("link", { name: "관제센터" })).toHaveCount(0);
-    for (const path of [...SCREENS.map((s) => s[1]), "/ops-center/ai/NO-SUCH-RUN"]) {
+    for (const path of [...SCREENS.map((s) => s[1]), TESTS, "/ops-center/ai/NO-SUCH-RUN"]) {
       await page.goto(path);
       await expect(page.getByText("403", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { level: 1, name: "관제센터" })).toHaveCount(0);

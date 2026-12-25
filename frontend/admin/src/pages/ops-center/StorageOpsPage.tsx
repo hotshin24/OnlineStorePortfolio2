@@ -6,12 +6,13 @@ import { KpiGrid } from "../../components/ui/KpiGrid";
 import { LineChart } from "../../components/ui/LineChart";
 import { BATCH_RUN_STATUS, label } from "../../config/codes";
 import { num, shortDateTime } from "../../lib/format";
-import { bytes, clock, COPY_KIND, DISK, DOCKER, fetchOpsStorage, gap, PERIOD_UNIT, STORAGE_DOMAIN, type OpsStorage, type StorageAlarm, type StorageCopy, type StorageDay, type StorageDisk, type StorageSize } from "../../lib/opsCenter";
+import { bytes, clock, COPY_KIND, DISK, DOCKER, fetchOpsStorage, gap, PERIOD_UNIT, STORAGE_DOMAIN, TEST_GATE, type OpsStorage, type StorageAlarm, type StorageCopy, type StorageDay, type StorageDisk, type StorageSize, type StorageView } from "../../lib/opsCenter";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
 import { every, OpsFrame, RefreshLine, Unread } from "./OpsFrame";
 import styles from "./OpsCenter.module.css";
+import { ConnectionRow, disconnected, Sessions, VirtualDisks } from "./StorageInfra";
 
 // 관제센터 저장 공간 탭 (용량-1~3 A, 구현 IM-1056~IM-1058). 보기만 하는 화면이다: 지우기, 정리, 로그 비우기 단추를 두지 않는다.
 // 재지 못한 것, 멈춘 것, 기준이 없는 것을 정상이나 0으로 보이지 않는다.
@@ -33,10 +34,10 @@ function reason(a: StorageAlarm, d: OpsStorage): string {
   const l = d.limits, bad = a.level === "DANGER";
   switch (a.kind) {
     case "DISK_FREE": return `남은 비율 ${a.value}% (${bad ? `위험 기준 ${l.dangerFreePct}` : `주의 기준 ${l.warnFreePct}`}% 이하)`;
-    case "DISK_FREE_BYTES": return `남은 양 ${gib(a.value ?? 0)} (절대 기준 ${gib(l.dangerFreeBytes[a.target ?? ""] ?? 0)} 이하)`;
+    case "DISK_FREE_BYTES": return `남은 양 ${gib(a.value ?? 0)} (절대 기준 ${gib((bad ? l.dangerFreeBytes : l.warnFreeBytes)[a.target ?? ""] ?? 0)} 이하)`;
     case "DISK_DAYS": return `지금처럼 늘면 ${num(a.value)}일 뒤 가득 참 (${bad ? `위험 기준 ${l.dangerDays}` : `주의 기준 ${l.warnDays}`}일 안)`;
     case "DISK_UNREADABLE": return "확인할 수 없습니다. 모자라다는 뜻도 넉넉하다는 뜻도 아닙니다";
-    case "COLLECT_STOPPED": return `바깥 수집이 멈춰 디스크와 백업을 알 수 없습니다${d.outside.collectedAt ? `. 마지막 수집 ${shortDateTime(d.outside.collectedAt)}` : ""}`;
+    case "COLLECT_STOPPED": return a.target === "HOME" ? `홈서버의 값을 알 수 없습니다${d.home.collectedAt ? `. 마지막으로 잰 때 ${shortDateTime(d.home.collectedAt)}` : ""}` : `바깥 수집이 멈춰 디스크와 백업을 알 수 없습니다${d.outside.collectedAt ? `. 마지막 수집 ${shortDateTime(d.outside.collectedAt)}` : ""}`;
     case "BACKUP_NONE": return `${a.target ?? "어느 DB도"} 백업이 하나도 없습니다`;
     case "BACKUP_OLD": return `${a.target}의 마지막 백업이 ${num(a.value)}일 지났습니다 (기준 ${l.backupDays}일)`;
     case "BACKUP_UNFINISHED": return `${a.target} 폴더에 복사하다 멈춘 파일이 ${num(a.value)}개 있습니다`;
@@ -55,17 +56,19 @@ export function StorageOpsPage() {
     <OpsFrame q={q}>
       {d && (
         <>
-          <RefreshLine seconds={SECONDS} asked={clock(d.respondedAt)} measured={`DB에서 읽은 때 ${shortDateTime(d.database.readAt)} (${num(d.database.everyMinutes)}분마다) · 바깥에서 잰 때 ${shortDateTime(d.outside.collectedAt)}`} stale={d.database.outdated || d.outside.state === "OUTDATED"} error={!!q.error}
+          <RefreshLine seconds={SECONDS} asked={clock(d.respondedAt)} measured={`DB에서 읽은 때 ${shortDateTime(d.database.readAt)} (${num(d.database.everyMinutes)}분마다) · 맥북에서 잰 때 ${shortDateTime(d.outside.collectedAt)}${d.home.state === "OFF" ? "" : ` · 홈서버에서 잰 때 ${shortDateTime(d.home.collectedAt)}`}`} stale={d.database.outdated || d.outside.state === "OUTDATED"} error={!!q.error}
             note="크기와 예상 행 수는 MySQL의 어림값입니다. 표가 크게 바뀌기 전에는 며칠 앞의 값일 수 있습니다" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">저장 용량 읽기가 꺼져 있습니다. 표 크기와 하루 기록은 보이지 않습니다. 넉넉하다는 뜻이 아닙니다.</p>}
           <Alarms d={d} />
           <Collect d={d} />
           <Disks d={d} />
+          <VirtualDisks d={d} />
           <Sizes d={d} />
           <Files d={d} />
           <Trend d={d} />
           <Keep d={d} />
           <Backup d={d} />
+          <Sessions d={d} />
         </>
       )}
     </OpsFrame>
@@ -77,10 +80,12 @@ function Alarms({ d }: { d: OpsStorage }) {
   const disks = [...new Set(d.alarms.filter(isDisk).map((a) => a.target))].map((t) => d.alarms.filter((a) => isDisk(a) && a.target === t));
   const rows = [...disks.map((l) => ({ key: `disk-${l[0].target}`, level: worst(l)!, text: `${l[0].target ? label(DISK, l[0].target) : "디스크"}: ${l.map((a) => reason(a, d)).join(", ")}` })),
     ...d.alarms.filter((a) => !isDisk(a)).map((a) => ({ key: a.kind + a.target, level: a.level, text: reason(a, d) }))].sort((a, b) => RANK.indexOf(a.level) - RANK.indexOf(b.level));
+  const stops = Object.keys(d.testGates).filter((c) => d.testGates[c] === "STOP");
   return (
     <section className={page.block} aria-labelledby="st-alarm">
       <h2 id="st-alarm">지금 볼 것</h2>
-      {d.outside.state === "OUTDATED" && <p className={form.alert} role="note">바깥 수집이 멈췄습니다. 아래 디스크, 파일, 백업은 {shortDateTime(d.outside.collectedAt)}의 값이고 지금 값이 아닙니다.</p>}
+      {d.outside.state === "OUTDATED" && <p className={form.alert} role="note">맥북의 바깥 수집이 멈췄습니다. 디스크, 파일, 백업의 지금 값을 모릅니다. 마지막으로 잰 때 {shortDateTime(d.outside.collectedAt)}.</p>}
+      {stops.length > 0 && <p className={form.alert} role="note"><span aria-hidden="true">⛔ </span>신규 시험 제한: {stops.map((c) => `${label(DISK, c)} (남은 양 ${gib(d.limits.testStopBytes[c] ?? 0)} 아래)`).join(", ")}. 이 화면은 알리기만 하고 시험을 멈추지는 않습니다.</p>}
       {rows.length > 0 ? <ul className={styles.alarms} aria-label="알릴 것">{rows.map((r) => <li key={r.key}><Badge level={r.level} /><span>{r.text}</span></li>)}</ul>
         : <p>{d.outside.state === "OFF" ? "바깥 수집을 켜지 않아 디스크와 백업을 판정하지 않았습니다. 정상이라는 뜻이 아닙니다." : "지금 알릴 것이 없습니다."}</p>}
       <p className={form.small}>
@@ -104,10 +109,11 @@ function Collect({ d }: { d: OpsStorage }) {
           <thead><tr><th scope="col">무엇을</th><th scope="col">상태</th><th scope="col">마지막으로 성공한 때</th><th scope="col">재지 못한 것</th></tr></thead>
           <tbody>
             <tr><th scope="row">DB의 표 크기 (서버가 1시간마다)</th><td className={table.nowrap}>{!d.enabled ? "– 꺼짐" : d.database.outdated ? "✕ 멈춤" : d.database.failedAt ? "✕ 실패" : d.database.readAt ? "✓ 성공" : "○ 아직 읽지 않음"}</td><td className={table.nowrap}>{shortDateTime(d.database.readAt)}</td><td>{d.database.failedAt ? `마지막 실패 ${shortDateTime(d.database.failedAt)}` : "-"}</td></tr>
-            <tr><th scope="row">디스크, 파일, 백업 (바깥 수집기가 매시 5분)</th>
+            <tr><th scope="row">맥북의 디스크, 파일, 백업 (바깥 수집기가 매시 5분)</th>
               <td className={table.nowrap}>{o.state === "OFF" ? "– 꺼짐" : o.state === "MISSING" ? "✕ 파일이 없음" : o.state === "BROKEN" ? "✕ 읽을 수 없음" : o.state === "OUTDATED" ? "✕ 멈춤" : bad.length > 0 ? "▲ 일부만" : "✓ 성공"}</td>
               <td className={table.nowrap}>{shortDateTime(o.collectedAt)}</td>
               <td>{bad.length > 0 ? <ul className={styles.alarms}>{bad.map((x) => <li key={x.kind + x.name}>{healthName(x.kind, x.name)}: {shortDateTime(x.failedSince)}부터. {x.lastOkAt ? `마지막으로 잰 때 ${shortDateTime(x.lastOkAt)}` : "한 번도 재지 못함"}</li>)}</ul> : o.state === "OFF" || o.state === "MISSING" || o.state === "BROKEN" ? "모두" : h ? "없음" : "옛 수집기라 알 수 없음"}</td></tr>
+            <ConnectionRow d={d} />
           </tbody>
         </table>
       </div>
@@ -116,43 +122,58 @@ function Collect({ d }: { d: OpsStorage }) {
 }
 
 function DiskCard({ x, d }: { x: StorageDisk; d: OpsStorage }) {
+  const g = d.growth?.[x.code], goal = d.limits.goalFreeBytes[x.code], gate = d.testGates[x.code], stop = d.limits.testStopBytes[x.code];
   const mine = d.alarms.filter((a) => isDisk(a) && a.target === x.code), level = worst(mine), f = d.forecasts[x.code], least = d.limits.dangerFreeBytes[x.code], name = label(DISK, x.code);
   if (!x.available || x.totalBytes === null || x.freeBytes === null) return <li><b>{name}</b><p>확인할 수 없음 (빠져 있거나 재지 못함)</p></li>;
   const used = x.totalBytes - x.freeBytes, pct = Math.floor((x.freeBytes / x.totalBytes) * 1000) / 10;
   return (
     <li>
-      <b>{name} {level ? <Badge level={level} /> : d.outside.state === "OK" ? <span className={table.badge}><span aria-hidden="true">✓ </span>기준 안</span> : <span className={table.badge}>판정하지 않음</span>}</b>
+      <b>{name} {level ? <Badge level={level} /> : <span className={table.badge}><span aria-hidden="true">✓ </span>기준 안</span>}</b>
       <meter aria-label={`${name} 쓴 비율`} min={0} max={x.totalBytes} low={x.totalBytes * (1 - d.limits.warnFreePct / 100)} high={x.totalBytes * (1 - d.limits.dangerFreePct / 100)} optimum={0} value={used}>{num(100 - pct)}%</meter>
       <p>{bytes(used)} 씀 / {bytes(x.totalBytes)} · 남은 것 {bytes(x.freeBytes)} ({pct}%)</p>
       {mine.length > 0 && <p>걸린 기준: {mine.map((a) => reason(a, d)).join(", ")}</p>}
-      <p className={page.muted}>절대 기준: {least ? `남은 양 ${gib(least)} 이하면 위험` : "기준 없음 (비율만 봄)"}</p>
+      <p className={page.muted}>절대 기준: {least ? `남은 양 ${gib(least)} 이하면 위험` : d.limits.warnFreeBytes[x.code] ? `남은 양 ${gib(d.limits.warnFreeBytes[x.code])} 이하면 주의` : "기준 없음 (비율만 봄)"}</p>
+      <p className={page.muted}>목표: {!goal ? "정하지 않음" : x.freeBytes >= goal ? `남은 양 ${bytes(goal)}를 채움` : `남은 양 ${bytes(goal)}까지 ${bytes(goal - x.freeBytes)} 모자람`}</p>
+      <p className={page.muted}>늘어난 양: 24시간 {g?.day === null || g?.day === undefined ? "기록 없음" : plus(g.day)} · 7일 {g?.week === null || g?.week === undefined ? "기록 없음" : plus(g.week)}{g?.baseDate && ` (${g.baseDate.slice(5)} 기록까지)`}</p>
+      <p className={page.muted}>신규 시험: {label(TEST_GATE, gate ?? "NONE")}{stop && gate !== "NONE" ? ` (남은 양 ${gib(stop)} 아래면 제한)` : ""}</p>
       <p className={page.muted}>며칠 뒤 가득 찰까: {!f ? "지금은 계산하지 않음" : f.guess === "DAYS" ? `약 ${num(f.days)}일 (하루 ${bytes(f.bytesPerDay)}씩, 하루 기록 ${f.dayCnt}일치)` : f.guess === "NOT_GROWING" ? "늘지 않음"
         : f.guess === "JUMP" ? "하루에 몰려 늘어 날짜를 말할 수 없음" : f.guess === "GAP" ? "크게 는 때의 기록이 빠져 날짜를 말할 수 없음" : `자료 부족 (하루 기록 ${f.dayCnt}일치. 이레에 걸친 닷새치가 필요합니다)`}</p>
     </li>
   );
 }
 
+/** 장비 하나의 디스크. 값이 지금 것일 때만 카드를 그리고, 아니면 까닭과 마지막으로 잰 때를 적는다 */
+function DiskList({ name, v, d }: { name: string; v: StorageView; d: OpsStorage }) {
+  return (
+    <>
+      <h3 className={styles.device}>{name}</h3>
+      {v.state === "OFF" ? <p className={form.notice} role="note">{name}의 디스크, Docker, 파일 크기, 백업을 재지 않고 있습니다. 정상이라는 뜻이 아닙니다.</p>
+        : v.state === "DISCONNECTED" ? <p className={form.alert} role="note">{disconnected(v)}</p>
+        : v.state === "OUTDATED" ? <p className={form.alert} role="note">{name}의 수집이 멈춰 지금 값을 모릅니다. 마지막으로 잰 때 {shortDateTime(v.collectedAt)}.</p>
+        : v.state === "MISSING" || v.state === "BROKEN" ? <p className={form.alert} role="note">{name}에서 잰 값을 읽을 수 없습니다 ({v.state === "MISSING" ? "파일이 없음" : "파일이 깨졌거나 모르는 모양"}). 정상이라는 뜻이 아닙니다.</p>
+        : v.disks ? <ul className={styles.disks} aria-label={`${name} 디스크`}>{v.disks.map((x) => <DiskCard key={x.code} x={x} d={d} />)}</ul> : <p>{name}의 디스크를 재지 못했습니다.</p>}
+    </>
+  );
+}
+
+const KINDS = ["IMAGES", "CONTAINERS", "VOLUMES", "BUILD_CACHE"];
+
 function Disks({ d }: { d: OpsStorage }) {
-  const o = d.outside;
+  const docker: [string, StorageView][] = [["맥북", d.outside], ["홈서버", d.home]];
   return (
     <section className={page.block} aria-labelledby="st-disk">
       <h2 id="st-disk">디스크</h2>
-      {o.state === "OFF" ? <p className={form.notice} role="note">디스크, Docker, 파일 크기, 백업을 재지 않고 있습니다. 정상이라는 뜻이 아닙니다.</p>
-        : o.state === "MISSING" || o.state === "BROKEN" ? <p className={form.alert} role="note">바깥에서 잰 값을 읽을 수 없습니다 ({o.state === "MISSING" ? "파일이 없음" : "파일이 깨졌거나 모르는 모양"}). 정상이라는 뜻이 아닙니다.</p>
-        : (
-          <>
-            {o.disks ? <ul className={styles.disks} aria-label="디스크">{o.disks.map((x) => <DiskCard key={x.code} x={x} d={d} />)}</ul> : <p>디스크를 재지 못했습니다.</p>}
-            {o.docker ? (
-              <div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="Docker" tabIndex={0}>
-                <table className={table.table}>
-                  <thead><tr><th scope="col">Docker</th><th scope="col" className={table.num}>개수</th><th scope="col" className={table.num}>크기</th><th scope="col" className={table.num}>안 쓰는 것</th></tr></thead>
-                  <tbody>{o.docker.map((x) => <tr key={x.type}><th scope="row">{label(DOCKER, x.type)}</th><td className={table.num}>{num(x.count)}</td><td className={table.num}>{bytes(x.bytes)}</td><td className={table.num}>{bytes(x.reclaimableBytes)}</td></tr>)}</tbody>
-                </table>
-              </div>
-            ) : <p>Docker의 크기를 재지 못했습니다.</p>}
-            <p className={form.small}>안 쓰는 것이 지워도 된다는 뜻은 아닙니다. Docker가 반올림한 값입니다.</p>
-          </>
-        )}
+      <DiskList name="맥북" v={d.outside} d={d} />
+      <DiskList name="홈서버" v={d.home} d={d} />
+      <div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="Docker" tabIndex={0}>
+        <table className={table.table}>
+          <thead><tr><th scope="col">장비</th><th scope="col">Docker</th><th scope="col" className={table.num}>개수</th><th scope="col" className={table.num}>크기</th><th scope="col" className={table.num}>안 쓰는 것</th></tr></thead>
+          <tbody>{docker.filter(([, v]) => v.state !== "OFF").flatMap(([name, v]) => (v.docker ? KINDS.filter((k) => v.docker!.some((x) => x.type === k)).map((k) => v.docker!.find((x) => x.type === k)!).map((x) => (
+            <tr key={name + x.type}><td>{name}</td><th scope="row">{label(DOCKER, x.type)}</th><td className={table.num}>{num(x.count)}</td><td className={table.num}>약 {bytes(x.bytes)}</td><td className={table.num}>약 {bytes(x.reclaimableBytes)}</td></tr>
+          )) : [<tr key={name}><td>{name}</td><td colSpan={4}>모름 (꺼져 있거나 재지 못함)</td></tr>]))}</tbody>
+        </table>
+      </div>
+      <p className={form.small}>안 쓰는 것이 지워도 된다는 뜻은 아닙니다. Docker가 반올림한 값이라 "약"을 붙였습니다.</p>
     </section>
   );
 }
@@ -223,6 +244,26 @@ function Files({ d }: { d: OpsStorage }) {
 const plus = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${bytes(Math.abs(n))}`;
 const dayBefore = (s: string) => new Date(Date.parse(`${s}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
+/** 디스크 네 개의 쓴 양. 기록이 이틀치 이상일 때만 그린다 */
+function DiskTrend({ d }: { d: OpsStorage }) {
+  const rows = (d.history ?? []).filter((x) => x.daily && x.disks && Object.keys(x.disks).length > 0);
+  if (rows.length === 0) return <p>디스크의 하루 기록이 아직 없습니다.</p>;
+  const days: string[] = [];
+  for (let s = rows.at(-1)!.date; s >= rows[0].date && days.length < 31; s = dayBefore(s)) days.unshift(s);
+  const codes = DISK.map(([k]) => k).filter((k) => rows.some((x) => x.disks![k] !== undefined)), at = (s: string, k: string) => rows.find((x) => x.date === s)?.disks?.[k] ?? null;
+  return (
+    <>
+      {days.length > 1 && <LineChart title="하루마다 디스크 쓴 양" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음" series={codes.map((k) => ({ name: label(DISK, k), values: days.map((s) => at(s, k)) }))} />}
+      <div className={table.wrap} role="group" aria-label="하루마다 디스크 쓴 양" tabIndex={0}>
+        <table className={table.table}>
+          <thead><tr><th scope="col">날짜</th>{codes.map((k) => <th key={k} scope="col" className={table.num}>{label(DISK, k)}</th>)}</tr></thead>
+          <tbody>{[...days].reverse().map((s) => <tr key={s}><th scope="row" className={table.nowrap}>{s}</th>{codes.map((k) => <td key={k} className={table.num}>{at(s, k) === null ? "기록 없음" : bytes(at(s, k))}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
 function Trend({ d }: { d: OpsStorage }) {
   const h = (d.history ?? []).filter((x): x is StorageDay & { totalBytes: number; domains: Record<string, number> } => x.totalBytes !== null && x.domains !== null);
   const daily = h.filter((x) => x.daily), last = h.at(-1);
@@ -239,6 +280,7 @@ function Trend({ d }: { d: OpsStorage }) {
         <>
           {days.length > 1 && <LineChart title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
             series={[{ name: "전체", values: days.map((s) => at(s)?.totalBytes ?? null) }, ...big.map((k) => ({ name: label(STORAGE_DOMAIN, k), values: days.map((s) => at(s)?.domains[k] ?? null) }))]} />}
+          <DiskTrend d={d} />
           <div className={table.wrap} role="group" aria-label="하루마다 크기" tabIndex={0}>
             <table className={table.table}>
               <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>전체</th><th scope="col" className={table.num}>전날보다</th><th scope="col">가장 많이 는 도메인</th></tr></thead>
@@ -290,24 +332,27 @@ function Keep({ d }: { d: OpsStorage }) {
 const RESTORE: Record<string, string> = { PASSED: "✓ 통과", FAILED: "● 실패", UNREADABLE: "✕ 기록을 읽지 못함", NOT_VERIFIED: "○ 해 보지 않음" };
 
 function Backup({ d }: { d: OpsStorage }) {
-  const { places, copies } = d.outside;
+  // 홈서버의 중앙 저장소는 아직 없으면 places가 null이다. 맥북의 백업이 없는 것과 섞지 않는다
+  const both = ([["맥북", d.outside], ["홈서버", d.home]] as [string, StorageView][]).filter(([, v]) => v.places && v.copies);
+  const places = both.length === 0 ? null : both.flatMap(([device, v]) => v.places!.map((p) => ({ ...p, device })));
+  const copies = both.flatMap(([device, v]) => v.copies!.map((c) => ({ ...c, device })));
   const old = (c: StorageCopy) => Math.max(0, Math.floor(gap(c.copiedAt, d.respondedAt) / 86_400_000));
   return (
     <section className={page.block} aria-labelledby="st-backup">
       <h2 id="st-backup">백업과 복원 시험</h2>
       {d.expectedBackupDbs.length === 0 && <p className={form.notice} role="note">있어야 할 DB의 목록을 정하지 않았습니다. 백업이 하나도 없는 DB가 있어도 알 수 없습니다.</p>}
-      {!places || !copies ? <p>백업 상태를 읽지 못했습니다. 백업이 없다는 뜻이 아닙니다.</p> : (
+      {!places ? <p>백업 상태를 읽지 못했습니다. 백업이 없다는 뜻이 아닙니다.</p> : (
         <>
-          <p>{places.map((p) => `${p.name} ${p.available ? `확인함${p.unfinishedCnt > 0 ? `, 복사하다 멈춘 파일 ${p.unfinishedCnt}개` : ""}` : "확인할 수 없음"}`).join(" · ")}</p>
+          <p>{places.map((p) => `${p.device} ${p.name} ${p.available ? `확인함${p.unfinishedCnt > 0 ? `, 복사하다 멈춘 파일 ${p.unfinishedCnt}개` : ""}` : "확인할 수 없음"}`).join(" · ")}</p>
           <div className={table.wrap} role="group" aria-label="백업" tabIndex={0}>
             <table className={table.table}>
-              <thead><tr><th scope="col">복사본</th><th scope="col">방법</th><th scope="col">복사한 때</th><th scope="col" className={table.num}>크기</th><th scope="col">검사값</th><th scope="col">복원 시험</th><th scope="col" className={table.num}>재고와 원장이 다른 행</th></tr></thead>
+              <thead><tr><th scope="col">복사본</th><th scope="col">방법</th><th scope="col">복사한 때</th><th scope="col" className={table.num}>크기</th><th scope="col">검사값</th><th scope="col">복원 시험과 마지막 검증</th><th scope="col" className={table.num}>재고와 원장이 다른 행</th></tr></thead>
               <tbody>
                 {copies.length === 0 && <tr><td colSpan={7} className={table.empty}>{places.every((p) => p.available) ? "복사본이 없습니다." : "볼 수 있는 폴더에는 복사본이 없습니다."}</td></tr>}
                 {[...copies].sort((a, b) => b.copiedAt.localeCompare(a.copiedAt)).map((c) => (
-                  <tr key={c.place + c.name}>
-                    <td>{c.name}<div className={page.muted}>{c.db} · {c.place}</div></td><td className={table.nowrap}>{label(COPY_KIND, c.kind)}</td><td className={table.nowrap}>{shortDateTime(c.copiedAt)}<div className={page.muted}>{num(old(c))}일 지남</div></td><td className={table.num}>{bytes(c.bytes)}</td>
-                    <td className={table.nowrap}>{c.checksumSaved ? "있음" : "없음"}</td><td className={table.nowrap}>{RESTORE[c.restoreResult] ?? c.restoreResult}{c.restoreTestedAt && <div className={page.muted}>{shortDateTime(c.restoreTestedAt)}</div>}</td><td className={table.num}>{c.ledgerMismatchRows === null ? "재지 않음" : num(c.ledgerMismatchRows)}</td>
+                  <tr key={c.device + c.place + c.name}>
+                    <td>{c.name}<div className={page.muted}>{c.db} · {c.device} {c.place}</div></td><td className={table.nowrap}>{label(COPY_KIND, c.kind)}</td><td className={table.nowrap}>{shortDateTime(c.copiedAt)}<div className={page.muted}>{num(old(c))}일 지남</div></td><td className={table.num}>{bytes(c.bytes)}</td>
+                    <td className={table.nowrap}>{c.checksumSaved ? "있음" : "없음"}</td><td className={table.nowrap}>{RESTORE[c.restoreResult] ?? c.restoreResult}<div className={page.muted}>{c.restoreTestedAt ? shortDateTime(c.restoreTestedAt) : "검증한 적 없음"}</div></td><td className={table.num}>{c.ledgerMismatchRows === null ? "재지 않음" : num(c.ledgerMismatchRows)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -315,6 +360,7 @@ function Backup({ d }: { d: OpsStorage }) {
           </div>
         </>
       )}
+      {d.home.state === "OK" && !d.home.places && <p className={form.notice} role="note">홈서버의 중앙 저장소는 아직 재지 않습니다. 백업이 없다는 뜻도 있다는 뜻도 아닙니다.</p>}
       <p className={form.small}>통과는 켜지고, 모든 표가 읽히고, 외래 키가 맞았다는 뜻입니다. 업무가 도는지는 보지 않았습니다. 방법이 다르면 크기를 서로 견주지 않습니다.</p>
     </section>
   );

@@ -313,6 +313,19 @@ public class AdminStyleController {
         return r;
     }
 
+    /** 이미 파는 SKU의 사이즈 안내 문구 하나만 고친다 (사이즈수정 A). rowVer와 sizeNotice 밖의 칸이 있으면 400 */
+    @PutMapping("/skus/{skuId}/size-notice")
+    @AdminPermission(menu = "PRD_STYLE", action = "WRITE")
+    public Saved updateSizeNotice(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long skuId, @RequestBody JsonNode body) {
+        scope(p, styles.brandOfSku(skuId), "SKU", skuId);
+        JsonNode ver = body.get("rowVer"), notice = body.get("sizeNotice");
+        if (body.size() != 2 || ver == null || !ver.isIntegralNumber() || notice == null || !notice.isString() && !notice.isNull())
+            throw new BusinessException(ErrorCode.STYLE_INPUT_INVALID, "사이즈 안내 문구(sizeNotice)와 행 버전(rowVer)만 보낼 수 있습니다.");
+        Saved r = styles.updateSizeNotice(skuId, ver.longValue(), notice.isNull() ? null : notice.stringValue());
+        log(p, req, "UPDATE", "PRD_SKU", skuId, "사이즈 안내 수정");
+        return r;
+    }
+
     // ---------------------------------------------------------------- 수정 검수 (IM-190 A~IM-193 A, IM-200 A)
 
     @PutMapping("/styles/{styleId}/revision")

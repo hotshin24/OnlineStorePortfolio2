@@ -3455,6 +3455,10 @@ if __name__ == '__main__':
             b.append(f'<tr{st}><td class="n"{" style=font-weight:700" if l == rec else ""}>{l}</td><td>{il(m)}</td><td>{il(p)}</td><td>{il(n)}</td></tr>')
         b.append(f'</table><p><b>추천: {rec}.</b> {il(rs)}</p>')
         b.append(f'<table class="info"><tr><td>선택</td><td>{sel or "답변 전"}</td></tr><tr><td>사용자 답변</td><td>{il(ans)}</td></tr><tr><td>반영</td><td>{il(ref)}</td></tr></table>')
+    # 12-25에 답한 결정은 원문 그대로 끝에 붙인다 (dec1225/build.py, 24번)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dec1225'))
+    import build as dec1225
+    b.append(dec1225.record('결제'))
     html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>결제 도메인 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
     open(sys.argv[1], 'w', encoding='utf-8').write(html_)
     print(len(C))

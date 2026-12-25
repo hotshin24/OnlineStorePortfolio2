@@ -53,6 +53,7 @@ public class MemberAccountService {
     static final String STATUS = "MEMBER_STATUS_CD";
 
     private final CodeCache codes;
+    private final AuthService auth;
     private final MemberAccountMapper mapper;
     private final MemberMapper members;
     private final LoginAccountMapper accounts;
@@ -73,8 +74,9 @@ public class MemberAccountService {
     public MemberAccountService(MemberAccountMapper mapper, MemberMapper members, LoginAccountMapper accounts, StatusHistory history,
                                 DataChangeLog changes, NotificationService notifications, FieldCipher cipher, Hasher hasher,
                                 PasswordEncoder passwords, MemberPolicy props, MemberPasswordPolicy policy, IdentityVerificationService idv,
-                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, Clock clock) {
+                                OrderMemberSupport orders, PaymentMemberSupport payments, CodeCache codes, AuthService auth, Clock clock) {
         this.codes = codes;
+        this.auth = auth;
         this.mapper = mapper;
         this.members = members;
         this.accounts = accounts;
@@ -279,24 +281,28 @@ public class MemberAccountService {
 
     /**
      * 비밀번호 변경 (6-1, 6-2, IM-244 A): 지금 비밀번호 확인 → 작성 규칙(C-294 A: 8자·2종류·이메일과 다름) → 지금·직전과 다를 것.
-     * 직전 해시를 남기고 다음 안내일 = 오늘 + 90일. 바꾼 기기 말고 다른 기기의 토큰 계열은 폐기 (사유 PASSWORD_CHANGED).
+     * 직전 해시를 남기고 다음 안내일 = 오늘 + 90일. 모든 기기의 토큰 계열을 폐기하고(사유 PASSWORD_CHANGED),
+     * 지금 비밀번호를 다시 확인한 이 기기에만 새 토큰을 준다 (비밀번호-토큰 수정 A, 2026-12-25). 기기를 모르는 토큰이면 null이고 다시 로그인한다.
      */
-    @Transactional
-    public void changePassword(long memberId, Long deviceSessionId, String current, String next) {
+    @Transactional(noRollbackFor = BusinessException.class)   // 틀린 횟수와 잠금은 거절해도 남는다
+    public AuthTokens changePassword(long memberId, Long deviceSessionId, String session, String current, String next, String ip) {
         LocalDateTime now = now();
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             requireActive(mapper.lockMember(memberId));
             LoginAccountRow acc = accounts.findEmailAccountForUpdate(memberId);
             if (acc == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "이메일 로그인 계정이 없습니다.");
-            if (current == null || !passwords.matches(current, acc.getPasswordHash()))
-                throw new BusinessException(ErrorCode.PASSWORD_MISMATCH, "지금 비밀번호가 맞지 않습니다.");
+            checkPassword(memberId, current, false, now);   // 로그인과 같은 잠금과 틀린 횟수 (새 로그인을 주므로)
             policy.check(next, cipher.decryptToString(members.findDetail(memberId).getEmailEnc()));   // C-294 A, 구현 IM-374 A
             String previous = mapper.findPreviousPasswordHash(memberId);
             if (passwords.matches(next, acc.getPasswordHash()) || (previous != null && passwords.matches(next, previous)))
                 throw new BusinessException(ErrorCode.PASSWORD_REUSED, "지금이나 직전 비밀번호는 다시 쓸 수 없습니다.");
+            // 기다리는 사이 이 기기가 로그아웃했으면 새 로그인을 만들지 않는다
+            if (session != null && mapper.lockLiveTokens(memberId, session).isEmpty())
+                throw new BusinessException(ErrorCode.UNAUTHORIZED, "로그아웃된 기기입니다. 다시 로그인하세요.");
             mapper.updatePassword(memberId, passwords.encode(next), acc.getPasswordHash(), now, nextNotice(now), new Write());
-            mapper.revokeOtherDevices(memberId, deviceSessionId, "PASSWORD_CHANGED", now, new Write());
+            mapper.revokeOtherDevices(memberId, null, "PASSWORD_CHANGED", now, new Write());
             changes.record("MBR_LOGIN_ACCOUNT", acc.getLoginAccountId(), change("PASSWORD_HASH", null, null), "SCREEN", null, null, now);
+            return deviceSessionId == null ? null : auth.newSession(memberId, deviceSessionId, ip, now);
         }
     }
 

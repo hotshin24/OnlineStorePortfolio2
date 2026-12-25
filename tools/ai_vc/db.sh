@@ -45,6 +45,7 @@ case "${1:-}" in
     for p in $(lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN 2>/dev/null || true); do { lsof -a -p "$p" -d cwd -Fn | grep -q "$VC/src"; } && kill "$p" || { echo "이 폴더의 백엔드가 아님 $p" >&2; exit 1; }; done ;;
   start) # start = 가짜 모델, rehearsal = 유료 방식 그대로 가짜 업체로, paid = 유료(1번 허가 기록 PAID_OK와 환경변수 키가 있어야 함. 키 값은 찍지 않는다). 둘 다 paid_gate.mjs를 지난다
     bash "$VC_CODE/guard.sh"; version; lsof -nP -t -iTCP:"$E2E_BACKEND_PORT" -sTCP:LISTEN >/dev/null 2>&1 && { echo "8289가 이미 켜져 있음" >&2; exit 1; }
+    unset SHOP_AI_CUSTOMER_OPEN; case "${2:-}" in rehearsal|paid) export SHOP_AI_CUSTOMER_OPEN=true ;; esac   # 실제 모델 방식은 고객 도우미에 따로 열어야 한다 (s7-size 3f4ded705). 이 격리 서버에서만 쓰고 시연 서버에는 넣지 않는다
     if [ "${2:-}" = rehearsal ]; then export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_ANTHROPIC_API_KEY=rehearsal-not-a-key SHOP_AI_BASE_URL=http://127.0.0.1:8398; cap; elif [ "${2:-}" = paid ]; then [ -s "$VC/PAID_OK" ] && [ -n "${SHOP_AI_ANTHROPIC_API_KEY:-}" ] || { echo "유료 허가나 키가 없음" >&2; exit 1; }; export SHOP_AI_MODEL_MODE=ANTHROPIC SHOP_AI_PAID_ENABLED=true SHOP_AI_BASE_URL=http://127.0.0.1:8398; cap; else unset SHOP_AI_ANTHROPIC_API_KEY; fi
     (cd "$E2E_BACKEND_DIR" && nohup bash ./gradlew -q bootRun --args="--server.port=$E2E_BACKEND_PORT --shop.batch.scheduling.enabled=false" >"$VC/out/backend.log" 2>&1 &)
     for i in $(seq 1 90); do curl -s -o /dev/null "http://127.0.0.1:$E2E_BACKEND_PORT/" && { echo "백엔드 8289 켜짐"; exit 0; }; sleep 2; done; echo "백엔드가 뜨지 않음, $VC/out/backend.log" >&2; exit 1 ;;

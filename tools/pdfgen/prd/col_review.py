@@ -5282,7 +5282,8 @@ C += [
  _prd2('PC-334', '`PRD_SALES_DAILY_STAT` 차수', '판매 일 집계를 1차 테이블로(`PHASE`, 상품 1차 테이블 15 → 16개, 컬럼 11개 그대로). 1차 확정 뒤 1차로 당긴 테이블이라 새 장치 `P1_UNCONFIRMED_TABLES`(`prd/data.py`, `prd/render.py` `c1()`)로 행 전체 확정 칸 비움. 통계 정책명세 넘김(상품) 줄 [반영]·"정의 차이" 문장 지움, 통계 `CONFIRM` "상품 판매 일 집계 차수" 닫음, 관리자 통계 화면 ⑧ "사용 불가" 표시 지움. 1차 DDL(`V7__prd.sql`)·시드 작업 행은 구현 계정 넘김.', '39 D 확인 (차수만 바뀜)'),
  _prd2('PC-335', '`SALES_DT` 기준 날짜', '`SALES_DT` 설명: 결제 완료 일시 `ORD_ORDER.PAYMENT_COMPLETED_AT`의 날짜(KST), 결제 완료 주문만, 통계 일 매출과 같은 기준. 테이블 설명 "주문 기반" → "결제 완료 주문 기반". 정책명세 판매 집계 조 새 3항(1차).', '없음', first='PC-334'),
  _prd2('PC-336', '판매·취소·반품 금액 정의', '`ORDER_AMT`·`CANCEL_AMT`·`RETURN_AMT` 설명: 판매가 × 수량(할인 전, 배송비 제외), 통계 `PRODUCT_SALES_AMT`와 같은 정의. 컬럼 그대로.', '없음', first='PC-334'),
- _prd2('PC-337', '취소·반품 반영 날짜', '취소·반품은 발생일 행, 원래 결제 일자 행은 고치지 않음, 전날 + 최근 n일(통계 정책값 `STAT_REAGGREGATE_DAYS`) 재집계. `RETURN_QTY`·`RETURN_AMT`는 1차 생성 (2차 사용)(`_P2` `PC-337 A`). 정책명세 판매 집계 조 새 4항(1차).', '없음', first='PC-334'),
+ _prd2('PC-337', '취소·반품 반영 날짜', '취소·반품은 발생일 행, 원래 결제 일자 행은 고치지 않음, 전날 + 최근 n일(통계 정책값 `STAT_REAGGREGATE_DAYS`) 재집계. `RETURN_QTY`·`RETURN_AMT`는 1차 생성 (2차 사용)(`_P2` `PC-337 A`). 정책명세 판매 집계 조 새 4항(1차). '
+   '[변경] 2026-12-25 PC-363으로 반품 수량·금액도 1차부터 채운다.', '없음', first='PC-334'),
  _prd2('PC-338', '집계 작업과 판매 수량 캐시', '배치 작업 목록 `bat/data.py` `JOBS` 끝에 1차 작업 `PRD_SALES_AGGREGATE`(DB 이벤트, 매일 01:20, 1차 47번째, 같은 운영 기반 묶음 원본에 이 결정 근거로 바로 더함). 판매 수량 캐시는 1차 생성 (2차 사용) 그대로(PC-310 A 유지). 정책명세 판매 집계 조 새 5항(1차).', '없음', first='PC-334'),
 ]
 # 2026-12-12 사은품·운영자재 넘김 받기 (PC-339). 질문 원문은 handoff/orig_2026-12-12.md, 경위·질문 목록은 재고 IC-525 경위 (handoff/q1212.py)
@@ -5864,7 +5865,21 @@ _LATER = {
 assert set(_LATER) <= {c[0] for c in C}
 C = [c[:9] + (list(c[9]) + [_LATER[c[0]]],) + c[10:] if c[0] in _LATER else c for c in C]
 
-h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-362, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
+# 2026-12-25 고객 반품도 상품 판매 집계에서 뺌 (PC-363, 과제 STB-111, 구현 3번 세션, 질문 원문은 1번 세션 창, 질문 때 이름 "반품순위")
+C += [('PC-363', '상품 순위에서 고객 반품도 뺄까요 (1차) (2026-12-25)', '`PRD_SKU_SALES_DAILY_STAT.RETURNED_QTY`, `RETURNED_AMT`, 집계 작업 `PRD_SALES_AGGREGATE`',
+  ['경위: 2026-12-25 11:17 1번 세션이 "오늘 답이 필요한 것" 가운데 "반품순위"로 물었다. 바로 앞에 못 받은 수량의 환불을 빼기로 했다(결정 대기 60번 A, 구현 IM-983).',
+   '무엇을 정하나: 못 받은 상품의 환불은 이미 빼기로 하셨습니다. 고객이 돌려보낸 반품도 뺄지 정합니다. 지금 순매출에서는 빠지지만, 상품 순위의 순판매량에서는 빠지지 않습니다.',
+   '예시: 니트 100장을 팔고 15장이 반품되면 순위에는 여전히 100장입니다.'],
+  [('A', '반품도 뺌(85장). 최초 판매 100장은 따로 남김', '순위와 순매출의 기준이 같음', '"반품은 2차부터" 결정(PC-337)이 바뀌고, 26일 11시 전에 시험이 늘어남'),
+   ('B', '1차는 그대로, 2차에서 뺌', '1차에 할 일이 늘지 않음', '순위와 순매출이 반품만큼 다름')],
+  'A', '반품이 많은 상품이 인기 상품으로 보이지 않습니다. 변경 영향: 담을 칸은 이미 있고 집계 계산만 바뀝니다.', 'A',
+  '"반품순위 A" 조건: "반품 순위는 최초 판매량, 반품량, 순판매량을 구분하고 순매출과 집계 기준을 일치시켜라."',
+  ['컬럼은 그대로다. `RETURNED_QTY`·`RETURNED_AMT`를 1차부터 채우므로 "1차 생성 (2차 사용)" 표시에서 뺐다. 최초 판매 수량은 고치지 않고, 순판매 = 판매 − 취소 − 반품으로 화면과 엑셀에 네 수량을 따로 보인다.',
+   '날짜는 일 매출 통계의 순매출과 같게 환불이 끝난 날이다. 돌려줄 돈이 없는 반품(0원)만 반품을 확인한 날이다. 수량은 재고 원장의 고객 반품, 금액은 수량 × 주문 판매가(할인 전)다.',
+   '구현: `V42__stat_missing_refund.sql`이 계산 프로시저 `PRD_SALES_CALC`과 집계 프로시저를 다시 만든다. 시험 `CustomerCancelReturnTest.returnsInSalesStat`. 최근 8일보다 앞선 날은 다시 계산하지 않는다.'],
+  '[변경] PC-337 A: 반품 수량·금액을 2차가 아니라 1차부터 채운다')]
+
+h = '<h1>상품 컬럼정의서 검토 결정 (G-1, M-1~M-13, PC-1~PC-363, 법률 L13~L18, 재입고 R-1~R-9)</h1>'
 n_done = sum(1 for x in C if x[7]) + len(S) + len(L) + len(R)
 h += ('<div class="meta">자체 브랜드 패션 온라인몰 DB 설계 · Oracle 21c XE (PC-110부터 MySQL 8.4 LTS) · 2026-11-24 작성 · '
       f'결정 {n_done}개 / 미결정 질문 {sum(1 for x in C if not x[7])}개 · 모든 결정은 사용자가 선택함 (파란 행 = 선택한 안, 굵은 글씨 = 추천안)</div>')
@@ -5901,6 +5916,10 @@ for no, t, tg, bg, opts, rec, why, ch, ans, res, chg in S + C + L + R:
     h += f'</table><p>추천: {rec}. {il(why)}</p>'
     h += (f'<div class="ans">사용자 답변: {il(ans)} → {ch}</div>' + ul(res)) if ch else '<div class="ans" style="color:#888">사용자 답변: (미결정)</div>'
     h += '</div>'
+# 12-25에 답한 결정은 원문 그대로 끝에 붙인다 (dec1225/build.py, 24번)
+import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dec1225'))
+import build as dec1225
+h += dec1225.record('상품')
 out = sys.argv[1]
 open(out, 'w', encoding='utf-8').write(
   f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상품 컬럼정의서 검토 결정</title><style>{CSS}</style></head><body>{h}</body></html>')
