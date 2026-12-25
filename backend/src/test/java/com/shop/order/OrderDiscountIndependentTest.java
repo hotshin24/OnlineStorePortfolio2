@@ -483,6 +483,57 @@ class OrderDiscountIndependentTest {
         assertThat(com.shop.common.persistence.LockConflictRetry.retryCount() - before).as("교착으로 다시 한 횟수").isZero();
     }
 
+    /** 결제한 주문을 배송 완료까지. 주문 상품 하나짜리 */
+    private long delivered(long id) {
+        NotificationTestSupport.issueContract(ntfSender, jdbc, ntfCipher, id);
+        long req = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, id);
+        long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
+        asWorker(() -> work.release(req));
+        ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
+        IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, 1)), "MEDIUM"));
+        asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        asWorker(() -> completion.markDelivered(w.waybillId(), LocalDateTime.of(2026, 12, 7, 10, 0), "문 앞 배달"));
+        clock.set(NOW);
+        return jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, id);
+    }
+
+    @Test
+    @DisplayName("[23] 예산이 있는 같은 행사의 쿠폰을 쓴 네 주문을 함께 반품하기를 5번: 모두 되고, 잠금 충돌이 없고, 쿠폰과 예산이 돌아온다")
+    void returnTogether() throws Exception {
+        long[] member = {1, 3, copyMember("반품하나"), copyMember("반품둘")};
+        long before = com.shop.common.persistence.LockConflictRetry.retryCount();
+        for (int round = 0; round < 5; round++) {
+            long p = policy(102, 3_000, null, 0, "Y");
+            jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 1000000 WHERE DISCOUNT_POLICY_ID = ?", p);
+            long[] item = new long[4], ver = new long[4], c = new long[4], id = new long[4];
+            for (int k = 0; k < 4; k++) {
+                c[k] = coupon(member[k], p);
+                List<OrderCreateRequest.Line> lines = List.of(line(4, 1, null));
+                id[k] = order(member[k], lines, c[k], null, quote(member[k], lines, c[k], null).paymentAmt());
+                pay(member[k], id[k]);
+                item[k] = delivered(id[k]);
+                ver[k] = l(item(item[k]).get("ROW_VER"));
+            }
+            assertThat(money(p)).containsExactly(0L, 12_000L);
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            List<String> r = together(4, k -> {
+                try {
+                    asWorker(() -> returns.confirm(item[k], 1L, new ReturnRequest(1, 1, 0, "PHONE", LocalDateTime.of(2026, 12, 7, 11, 0), LocalDate.of(2026, 12, 7), "단순 변심", ver[k])));
+                    return 1;
+                } catch (org.springframework.dao.PessimisticLockingFailureException e) {
+                    return -1;
+                }
+            });
+            assertThat(r).as("교착 " + round).containsOnly("1");
+            assertThat(money(p)).containsExactly(0L, 0L);
+            for (long x : c) assertThat(state(x)).isEqualTo("AVAILABLE");
+            clock.set(NOW);
+        }
+        assertThat(com.shop.common.persistence.LockConflictRetry.retryCount() - before).isZero();
+    }
+
     /** 정책의 예약 금액과 사용 금액 */
     private List<Long> money(long policyId) {
         Map<String, Object> m = jdbc.queryForMap("SELECT BUDGET_RESERVED_AMT, BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", policyId);
