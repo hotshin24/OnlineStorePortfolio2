@@ -33,7 +33,7 @@ public interface PiiBreachMapper {
     String adminName(@Param("adminUserId") long adminUserId);
 
     /**
-     * 통지 결과 건수: 발송 키마다 마지막 시도의 상태로 delivered(도달)·waiting(대기·발송 중·결과 기다림)·failed(실패·보내지 않음·취소).
+     * 통지 결과 건수: 발송 키마다 마지막 시도의 상태로 delivered(도달, 이메일은 접수로 끝남)·waiting(대기·발송 중·결과 기다림)·failed(실패·보내지 않음·취소).
      * @param prefix 발송 키 앞부분 (회원 ID 앞까지)
      */
     Map<String, Object> noticeResults(@Param("prefix") String prefix);

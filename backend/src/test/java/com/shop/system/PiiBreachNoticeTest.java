@@ -64,7 +64,7 @@ class PiiBreachNoticeTest {
         assertThat(jdbc.queryForObject("SELECT t.BODY_CN FROM SYS_NOTIFICATION_SEND s JOIN SYS_NOTIFICATION_TEMPLATE t ON t.NOTIFICATION_TEMPLATE_ID = s.NOTIFICATION_TEMPLATE_ID"
                 + " WHERE s.SEND_KEY_VAL = ?", String.class, "SYS_PII_BREACH_SUSPECTED:" + no + ":1")).contains("확정되면 다시 알려");
         // 같은 사람을 다시 올리면 새 사람만 남고, 모두 받은 사람이면 거절
-        invalid(() -> request(no, "SUSPECTED", null, M1), "이미 받았습니다");
+        invalid(() -> request(no, "SUSPECTED", null, M1), "이미 보냈습니다");
         Requested again = request(no, "SUSPECTED", null, M1, M3);
         assertThat(again.targetCnt()).isEqualTo(1);
         assertThat(again.alreadyNotifiedCnt()).isEqualTo(1);
@@ -100,7 +100,7 @@ class PiiBreachNoticeTest {
         String a = register("SUSPECTED", FULL, now().minusHours(1));
         send(a, request(a, "SUSPECTED", null, M1, M2));
         breaches.changeStatus(3, a, "CONFIRMED", "확인", IP);
-        send(a, breaches.request(3, a, new NoticeRequest("CONFIRMED", excel(M3), null, true, null), IP));
+        send(a, breaches.request(3, a, new NoticeRequest("CONFIRMED", excel(M3), null, true, null, false), IP));
         assertThat(sentTo("SYS_PII_BREACH_NOTICE:" + a + ":")).containsExactly(1L, 2L, 3L);
 
         String b = register("SUSPECTED", NO_RIGHTS, now().minusHours(1));
@@ -153,6 +153,12 @@ class PiiBreachNoticeTest {
         conflict(() -> send(late, r), "늦은 까닭");
         breaches.step(3, late, "DELAY_REASON", "추가 유출을 막는 긴급 조치", IP);
         send(late, r);   // 단계 기록은 올려 둔 대상을 무르지 않는다
+
+        String twice = register("SUSPECTED", FULL, now().minusHours(80));
+        breaches.step(3, twice, "DELAY_REASON", "의심 통지가 늦은 까닭", IP);
+        breaches.changeStatus(3, twice, "CONFIRMED", "확인", IP);
+        Requested tr = request(twice, "CONFIRMED", null, M1);
+        conflict(() -> send(twice, tr), "늦은 까닭");   // 의심 때 적은 까닭은 확정 통지에 쓰이지 않는다
 
         LocalDateTime known = now().minusHours(50);
         String s = register("SUSPECTED", FULL, known);
@@ -254,10 +260,10 @@ class PiiBreachNoticeTest {
     @DisplayName("올린 사람은 네 종류 모두 보낼 수 없고, 담당자는 권한 있는 관리자만, 탈퇴한 회원은 연락할 수 없는 사람으로 센다")
     void rules() {
         String no = register("CONFIRMED", FULL, now());
-        Requested mine = breaches.request(1, no, new NoticeRequest("CONFIRMED", excel(M1), null, false, null), IP);
+        Requested mine = breaches.request(1, no, new NoticeRequest("CONFIRMED", excel(M1), null, false, null, false), IP);
         assertThatThrownBy(() -> breaches.send(1, no, mine.adminActionLogId(), 1, IP)).hasMessageContaining("올린 관리자는 보낼 수 없습니다");
         send(no, request(no, "CONFIRMED", null, M1));
-        Requested add = breaches.request(1, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함"), IP);
+        Requested add = breaches.request(1, no, new NoticeRequest("ADDITIONAL", null, null, false, "더 확인함", false), IP);
         assertThatThrownBy(() -> breaches.send(1, no, add.adminActionLogId(), 1, IP)).hasMessageContaining("올린 관리자는 보낼 수 없습니다");
         invalid(() -> breaches.assign(3, no, 9, IP), "권한이 있는");
         breaches.assign(3, no, 1, IP);
@@ -268,6 +274,55 @@ class PiiBreachNoticeTest {
         assertThat(r.unreachableCnt()).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("확정 통지를 두 번에 나눠 보내는 사이에는 유출 아님을 올릴 수 없다: 모두 보냈다고 밝혀야 하고 그 말이 기록에 남는다")
+    void notLeakedNeedsAllConfirmedSent() {
+        String no = register("SUSPECTED", FULL, now().minusHours(1));
+        send(no, request(no, "SUSPECTED", null, M1, M2, M3));
+        breaches.changeStatus(3, no, "CONFIRMED", "확인", IP);
+        send(no, request(no, "CONFIRMED", null, M1));
+        NoticeRequest silent = new NoticeRequest("NOT_LEAKED", null, null, false, "자료에 없음", false);
+        conflict(() -> breaches.request(3, no, silent, IP), "받지 않은 2명");
+        send(no, request(no, "CONFIRMED", null, M2));   // 나눠 보낸 두 번째
+        conflict(() -> breaches.request(3, no, silent, IP), "받지 않은 1명");
+        Requested r = request(no, "NOT_LEAKED", "자료에 없음");
+        assertThat(jdbc.queryForObject("SELECT JSON_EXTRACT(REFERENCE_JSON, '$.allConfirmedSent') FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID = ?", String.class, r.adminActionLogId())).isEqualTo("true");
+        send(no, r);
+        assertThat(sentTo("SYS_PII_BREACH_NOT_LEAKED:" + no + ":")).containsExactly(3L);
+    }
+
+    @Test
+    @DisplayName("회원번호 칸에 이메일이나 전화번호를 붙인 엑셀은 줄 번호만 알리고 거절하며, 오류 글과 작업 로그에 그 값이 없다")
+    void wrongExcelLeavesNoPersonalInfo() {
+        String no = register("CONFIRMED", FULL, now());
+        long before = maxLog();
+        assertThatThrownBy(() -> request(no, "CONFIRMED", null, M1, "leaked.person@example.com", "010-0000-1234"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> {
+                    assertThat(e.code().name()).isEqualTo("EXCEL_ROWS_INVALID");
+                    assertThat(e.getMessage() + e.properties()).containsPattern("3|4").doesNotContain("leaked.person").doesNotContain("0000-1234");
+                });
+        assertThat(maxLogCount(before)).isZero();
+    }
+
+    @Test
+    @DisplayName("발송 결과: 이메일은 접수가 마지막 결과라 결과 확인 일시가 있으면 도달로 세고, 아직 확인하지 않은 접수는 기다림, 실패는 마지막 시도로 센다")
+    void results() {
+        String no = register("CONFIRMED", FULL, now());
+        send(no, request(no, "CONFIRMED", null, M1, M2, M3));
+        String key = "SYS_PII_BREACH_NOTICE:" + no + ":";
+        tx.executeWithoutResult(t -> {
+            String accepted = "UPDATE SYS_NOTIFICATION_SEND SET NOTIFICATION_SEND_STATUS_CD = 'ACCEPTED', VENDOR_ACCEPTED_AT = NOW(6), EXTERNAL_VENDOR_ID = 5,"
+                    + " VENDOR_REQUEST_NO = CONCAT('T-', NOTIFICATION_SEND_ID), CONTENT_HASH = UNHEX(SHA2('x', 256))";
+            jdbc.update(accepted + ", NOTIFICATION_CHANNEL_CD = 'EMAIL', NOTIFICATION_TEMPLATE_ID = (SELECT NOTIFICATION_TEMPLATE_ID FROM SYS_NOTIFICATION_TEMPLATE"
+                    + " WHERE NOTIFICATION_TYPE_CD = 'SYS_PII_BREACH_NOTICE' AND NOTIFICATION_CHANNEL_CD = 'EMAIL' AND USE_END_AT IS NULL),"
+                    + " RESULT_CONFIRMED_AT = NOW(6), RETAIN_UNTIL_AT = NOW(6) + INTERVAL 60 MONTH WHERE SEND_KEY_VAL = ?", key + 1);
+            jdbc.update(accepted + " WHERE SEND_KEY_VAL = ?", key + 2);
+            PiiBreachService.Notice n = breaches.detail(no).notices().get(0);
+            assertThat(List.of(n.deliveredCnt(), n.waitingCnt(), n.failedCnt())).containsExactly(1L, 2L, 0L);
+            t.setRollbackOnly();
+        });
+    }
+
     // ----------------------------------------------------------------
 
     private String register(String status, Content c, LocalDateTime detectedAt) {
@@ -275,7 +330,7 @@ class PiiBreachNoticeTest {
     }
 
     private Requested request(String no, String kind, String desc, String... memberNos) {
-        return breaches.request(3, no, new NoticeRequest(kind, memberNos.length == 0 ? null : excel(memberNos), null, false, desc), IP);
+        return breaches.request(3, no, new NoticeRequest(kind, memberNos.length == 0 ? null : excel(memberNos), null, false, desc, true), IP);
     }
 
     private void send(String no, Requested r) {

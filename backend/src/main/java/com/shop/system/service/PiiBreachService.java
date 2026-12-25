@@ -147,8 +147,9 @@ public class PiiBreachService {
 
     public record Registered(String incidentNo, long adminActionLogId, LocalDateTime registeredAt) {}
 
-    /** 통지 대상 올리기 입력. includeSuspected는 확정 통지에 의심 통지를 받은 사람을 모두 넣을 때, noticeDesc는 추가 확인 내용이나 확인 결과 */
-    public record NoticeRequest(String kind, byte[] excel, List<Long> downloadAccessLogIds, boolean includeSuspected, String noticeDesc) {}
+    /** 통지 대상 올리기 입력. includeSuspected는 확정 통지에 의심 통지를 받은 사람을 모두 넣을 때, noticeDesc는 추가 확인 내용이나 확인 결과,
+     *  allConfirmedSent는 확정된 사고에서 유출 아님을 올릴 때 "유출된 사람에게 확정 통지를 모두 보냈음"을 담당자가 밝히는 것 */
+    public record NoticeRequest(String kind, byte[] excel, List<Long> downloadAccessLogIds, boolean includeSuspected, String noticeDesc, boolean allConfirmedSent) {}
 
     public record Requested(String incidentNo, long adminActionLogId, String kind, int targetCnt, int alreadyNotifiedCnt, int unreachableCnt, List<String> unknownMemberNos) {}
 
@@ -317,6 +318,10 @@ public class PiiBreachService {
         State s = lockOpen(incidentNo);
         NoticeKind kind = kind(in.kind());
         requireAllowed(s, kind);
+        // 확정 통지를 나눠 보내는 중이면 실제로 유출된 사람이 "유출되지 않았습니다"를 받을 수 있다. 되돌릴 수 없어 담당자가 밝히게 한다
+        boolean affirm = kind == NoticeKind.NOT_LEAKED && s.status == LeakStatus.CONFIRMED;
+        if (affirm && !in.allConfirmedSent())
+            throw conflict("유출이 확정된 회원에게 확정 통지를 모두 보냈는지 확인해 주세요. 확정 통지를 받지 않은 " + awaiting(s).size() + "명에게 유출되지 않았다고 알리게 됩니다.");
         Item extraItem = kind == NoticeKind.ADDITIONAL ? Item.ADDITIONAL : kind == NoticeKind.NOT_LEAKED ? Item.RESULT : null;
         String extra = extraItem == null ? null : noPersonalInfo(need(in.noticeDesc(), extraItem.label, extraItem.max), extraItem.label, false);
         requireComplete(kind, s.content, extra);
@@ -337,11 +342,12 @@ public class PiiBreachService {
         }
         int before = ids.size();
         if (kind != NoticeKind.ADDITIONAL) ids.removeAll(s.notified(kind));
-        if (ids.isEmpty()) throw invalid(before > 0 ? "올린 사람이 모두 이 통지를 이미 받았습니다." : "통지 대상이 없습니다. 회원번호 엑셀이나 다운로드 기록을 골라 주세요.");
+        if (ids.isEmpty()) throw invalid(before > 0 ? "올린 사람 모두에게 이 통지를 이미 보냈습니다. 실패한 사람은 홈페이지 게시로 알려야 합니다." : "통지 대상이 없습니다. 회원번호 엑셀이나 다운로드 기록을 골라 주세요.");
         if (ids.size() > TARGET_MAX) throw invalid("통지 대상은 " + TARGET_MAX + "명까지입니다.");
         Map<String, Object> ref = ref(incidentNo, "NOTICE_REQUESTED");
         ref.put("noticeKind", kind.name());
         if (extra != null) ref.put(extraItem.key, extra);
+        if (affirm) ref.put("allConfirmedSent", true);
         ref.put("downloadAccessLogIds", in.downloadAccessLogIds() == null || kind.automaticTargets() ? List.of() : in.downloadAccessLogIds());
         ref.put("unknownMemberNos", unknown);
         int unreachable = 0;
@@ -454,6 +460,7 @@ public class PiiBreachService {
                 }
                 case "STATUS_CHANGED" -> {
                     s.status = LeakStatus.valueOf(text(ref, "leakStatus"));
+                    s.delayReasoned = false;   // 의심 때 적은 까닭으로 늦은 확정 통지까지 나가지 않게
                     if (s.status == LeakStatus.CONFIRMED) s.confirmedAt = at;
                     else s.notLeakedAt = at;
                     if (s.pending != null) s.pending.usable = false;
@@ -564,6 +571,7 @@ public class PiiBreachService {
         for (ExcelForm.Line l : ExcelForm.read(excel, EXCEL_HEADERS, TARGET_MAX)) {
             String no = l.get(0) == null ? "" : l.get(0).strip().toUpperCase();
             if (no.isEmpty()) errors.add(new ExcelForm.RowError(l.rowNo(), "회원번호가 비었습니다."));
+            else if (!no.matches("M[0-9]{10}")) errors.add(new ExcelForm.RowError(l.rowNo(), "회원번호 모양(M과 숫자 10자리)이 아닙니다."));   // 값은 적지 않는다: 잘못 붙인 이메일이나 전화번호가 기록에 남지 않게
             else nos.add(no);
         }
         ExcelForm.rejectIfAny(errors);

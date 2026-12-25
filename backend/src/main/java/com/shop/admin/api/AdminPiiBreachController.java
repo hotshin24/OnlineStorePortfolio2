@@ -103,13 +103,14 @@ public class AdminPiiBreachController {
     public ResponseEntity<PiiBreachService.Requested> request(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String incidentNo,
                                                               @RequestParam("kind") String kind,
                                                               @RequestParam(value = "includeSuspected", defaultValue = "false") boolean includeSuspected,
+                                                              @RequestParam(value = "allConfirmedSent", defaultValue = "false") boolean allConfirmedSent,
                                                               @RequestParam(value = "noticeDesc", required = false) String noticeDesc,
                                                               @RequestPart(value = "file", required = false) MultipartFile file,
                                                               @RequestParam(value = "downloadAccessLogIds", required = false) List<Long> downloadAccessLogIds)
             throws IOException {
         byte[] body = file == null ? null : file.getBytes();
         return ResponseEntity.status(HttpStatus.CREATED).body(breaches.request(p.adminUserId(), incidentNo,
-                new PiiBreachService.NoticeRequest(kind, body, downloadAccessLogIds, includeSuspected, noticeDesc), req.getRemoteAddr()));
+                new PiiBreachService.NoticeRequest(kind, body, downloadAccessLogIds, includeSuspected, noticeDesc, allConfirmedSent), req.getRemoteAddr()));
     }
 
     @PostMapping("/{incidentNo}/send")
