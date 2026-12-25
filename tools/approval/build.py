@@ -36,11 +36,14 @@ def section(src, key):
     t = re.sub(r'^#+ ', '', lines[hit])
     t = re.sub(r'^(\d+\. )', '', t); t = re.sub(r'^' + re.escape(key) + r'[.:]? *', '', t); t = re.sub(r'\s*\(' + re.escape(key) + r'[^)]*\)', '', t)
     b = '\n'.join(body); b = re.sub(r'\*\*답:\*\*\s*', '', b); b = re.sub(r'\n---\s*\n', '\n', b)
+    t = re.sub(r'^질문 [A-Z]+-\d+: |\s*\(답 대기[^)]*\)', '', t)
     return t.strip(), re.sub(r'\n{3,}', '\n\n', b).strip()
 def main():
     o = []; idx = []; n = 0; sess = {}; seen = set(); miss = []
     for g in GROUPS:
         g['items'] = [q for q in g['qs'] if q[0] not in DONE]
+        
+        if not g['items']: continue
         o.append(f"\n## {g['no']}. {g['title']} ({len(g['items'])}개)\n"); o.append(g['why'] + '\n')
         if g.get('together'): o.append('**함께 볼 것:** ' + g['together'] + '\n')
         if g.get('ans'): o.append('**모두 추천대로면:** ' + g['ans'] + '\n')
