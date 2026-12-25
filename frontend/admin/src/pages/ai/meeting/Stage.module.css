@@ -263,6 +263,14 @@
   font-size: var(--fs15);
 }
 
+.card details[open] summary {
+  margin-bottom: var(--sp10);
+}
+
+.card details p {
+  margin: 0 0 var(--sp10);
+}
+
 .cardBad {
   border: 2px dashed var(--c-error);
   border-top: 6px solid var(--c-error);
