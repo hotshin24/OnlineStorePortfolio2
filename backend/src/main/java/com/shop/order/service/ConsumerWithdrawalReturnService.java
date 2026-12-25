@@ -46,8 +46,13 @@ public class ConsumerWithdrawalReturnService {
     private static final Set<String> CHANNELS = Set.of("PHONE", "EMAIL");
     private static final DateTimeFormatter MD_HM = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
+    /** @param sentByCustomer 택배 회수로 온 것이 아니라 고객이 직접 부쳐 온 상품이다. 같은 상품의 회수가 진행 중일 때 둘을 가른다. 비우면 회수로 온 것으로 본다 */
     public record ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt,
-                                LocalDate arrivedDt, String memo, long rowVersion) {}
+                                LocalDate arrivedDt, String memo, long rowVersion, Boolean sentByCustomer) {
+        public ReturnRequest(int qty, int normalQty, int defectiveQty, String receiptChannelCd, LocalDateTime receivedAt, LocalDate arrivedDt, String memo, long rowVersion) {
+            this(qty, normalQty, defectiveQty, receiptChannelCd, receivedAt, arrivedDt, memo, rowVersion, null);
+        }
+    }
 
     public record ReturnResult(long orderItemId, String orderItemStatusCd, int returnedQty, long rowVersion, int seq,
                                long stockLedgerId, Long refundRequestId, Long refundAmt, long waivedDeliveryFeeDeductedAmt) {}
@@ -142,7 +147,7 @@ public class ConsumerWithdrawalReturnService {
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, skuId, warehouseId, shipmentId, in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
-        claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), in.receivedAt(), now);
+        claims.onArrival(orderId, o.memberId, orderItemId, in.qty(), Boolean.TRUE.equals(in.sentByCustomer()), left, in.receivedAt(), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, in.qty(), finished, waived, in.arrivedDt(), now);
         long deducted = r == null ? 0 : r.waivedDeliveryFeeDeductedAmt;
