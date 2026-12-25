@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 23번의 독립 시험: 협력사 대금. 받은 수량, 검수한 수량, 처리를 정한 불량, 깎기로 한 금액을 서버와 따로 세어 두고, 걸음마다 원장과 지급을 견준다.
