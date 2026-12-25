@@ -2433,9 +2433,9 @@
 12:20	8-3	A	1차	STB-120	확정 문서에 넣음	main에 있음: STB-69로 이미 있음 (IM-994)	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 12:20	8-30	B	1차	STB-122	main에 오른 뒤에 넣음	상품 단종은 시험 통과(51717493581). 컬러의 막힘과 설명 글 시험 51720260144 대기, 5번 코드 확인 통과	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	13:03 답: 표 A(33칸, V46), 한도-6 A(1차부터 한도를 넘는 요청은 거절). 우회 시험을 모두 통과하기 전에는 통합하지 않음	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	13:03 답: 표 A(33칸, V46), 한도-6 A(1차부터 한도를 넘는 요청은 거절). 우회 시험을 모두 통과하기 전에는 통합하지 않음	화면	tools/pdfgen/screen/admin_product.html	화면/관리자/관리자_상품_화면.pdf	6번
@@ -2712,3 +2712,23 @@
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 13:03	IM-1422	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+13:13	OC-396	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+13:13	OC-396	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/ord	테이블_컬럼/03_주문/주문_컬럼정의서_검토용.pdf	2번
+13:13	OC-396	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:13	OC-396	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/order_detail.html	화면/회원/주문상세_화면.pdf	6번
+13:13	OC-396	A	2차		"2차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
+13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:13	IM-1601	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911). IM-1601 A로 화면 시작(30번). 기록 항목(위치, 수량, 담당자, 시각, 까닭)과 서버의 상태	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/dsp_content.py	정책명세/마케팅전시_정책명세.pdf	9번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	정의서	tools/pdfgen/dsp	테이블_컬럼/08_마케팅전시/마케팅전시_컬럼정의서_검토용.pdf	2번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	공통코드	tools/pdfgen/ddl/codes.py, 도메인의 cmm.py (값 목록이 바뀔 때만)	테이블_컬럼/11_공통/공통코드_SYS_CODE_마케팅전시.pdf	2번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_display.html	화면/관리자/관리자_전시_화면.pdf	22번
+13:13	매거진상품	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_display.html	화면/회원/전시_화면.pdf	29번
+13:13	고객센터-제안	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+13:13	고객센터-제안	A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/rvw_content.py	정책명세/마케팅전시_정책명세.pdf	9번
+13:13	고객센터-제안	A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inquiry.html	화면/관리자/관리자_고객센터_화면.pdf	22번
+13:13	고객센터-제안	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+13:13	고객센터-제안	A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
