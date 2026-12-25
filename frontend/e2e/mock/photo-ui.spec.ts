@@ -152,7 +152,7 @@ test("사진 전체를 고르면 보낼 수 없고, 다시 줄이면 보낼 수 
 
 for (const [source, price] of [["MESSAGE", "Price: Under ₩600,000 (from your message)"], ["CHOICE", "Price: Under ₩600,000 (your choice)"], ["SUGGESTED", "Price: Under ₩600,000 (suggested)"], [undefined, "Price: Under ₩600,000"], ["MODEL", "Price: Under ₩600,000"]] as const)
   test(`적용한 조건마다 값과 서버가 준 출처를 보인다: ${source ?? "없음"}`, async ({ page }) => {
-    const { d } = await open(page, [ok({ ...(found.answer as object), search: { ...search, conditions: from(source), totalCount: 3, withoutPriceCount: source === "MESSAGE" ? 6 : undefined, notApplied: source === "MESSAGE" ? ["Fit", "Not Black"] : [] } })]);
+    const { d } = await open(page, [ok({ ...(found.answer as object), search: { ...search, conditions: from(source), removed: source === "MESSAGE" ? [{ kind: "MAX_PRICE", value: "900000", must: true, label: "Up to ₩900,000", source: "CHOICE" }] : [], totalCount: 3, withoutPriceCount: source === "MESSAGE" ? 6 : undefined, notApplied: source === "MESSAGE" ? ["Fit", "Not Black"] : [] } })]);
     await pick(page);
     await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
     await d.getByRole("checkbox").check();
@@ -164,6 +164,9 @@ for (const [source, price] of [["MESSAGE", "Price: Under ₩600,000 (from your m
     const narrowed = d.getByText("with your price filter");
     if (source === "MESSAGE") await expect(narrowed.locator("..")).toContainText(/6.*3/);
     else await expect(narrowed, "서버가 주지 않으면 줄어든 수를 보이지 않는다").toHaveCount(0);
+    const removed = d.getByText(/^Removed:/);
+    if (source === "MESSAGE") await expect(removed).toHaveText("Removed: Up to ₩900,000 (from your message)");
+    else await expect(removed).toHaveCount(0);
     const missed = d.getByText(/We couldn't filter by/);
     if (source === "MESSAGE") await expect(missed).toContainText("We couldn't filter by: Fit, Not Black.");
     else await expect(missed).toHaveCount(0);
