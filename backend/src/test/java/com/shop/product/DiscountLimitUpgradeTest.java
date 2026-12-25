@@ -67,14 +67,17 @@ class DiscountLimitUpgradeTest {
                 JdbcTemplate jdbc = new JdbcTemplate(f.getConfiguration().getDataSource());
                 assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PRD_DISCOUNT_LIMIT_CHANGE_REQUEST'", Integer.class)).isZero();
                 oldRequests(jdbc);
+                Location[] only = Arrays.stream(f.getConfiguration().getLocations()).filter(l -> !l.toString().contains("testdata")).toArray(Location[]::new);
+                java.util.function.Consumer<String> upTo = v -> Flyway.configure().configuration(f.getConfiguration()).locations(only).target(v).load().migrate();
+                upTo.accept("45");   // V46이 한 일만 견주게, 그 앞과 뒤의 파일은 따로 올린다
                 Map<String, List<String>> cols = new LinkedHashMap<>();
                 jdbc.query("SELECT c.TABLE_NAME, c.COLUMN_NAME FROM information_schema.COLUMNS c JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'"
                         + " WHERE c.TABLE_SCHEMA = DATABASE() AND LEFT(c.TABLE_NAME, 4) IN ('PRD_', 'ORD_', 'PAY_', 'INV_') ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION",
                         rs -> { cols.computeIfAbsent(rs.getString(1), k -> new java.util.ArrayList<>()).add(rs.getString(2)); });
                 cols.forEach((t, c) -> BEFORE.put(t, digest(jdbc, t, c)));
-                Location[] only = Arrays.stream(f.getConfiguration().getLocations()).filter(l -> !l.toString().contains("testdata")).toArray(Location[]::new);
-                Flyway.configure().configuration(f.getConfiguration()).locations(only).load().migrate();
+                upTo.accept("46");
                 cols.forEach((t, c) -> AFTER.put(t, digest(jdbc, t, c)));
+                upTo.accept("latest");
             };
         }
     }
