@@ -12,6 +12,7 @@ import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
 import { AGENT, useAgents } from "../../lib/ai";
 import { AI_MENU } from "../../lib/aiAdmin";
+import { useReviewScreens } from "../../lib/designReview";
 import { canOps } from "../../lib/opsCenter";
 import { clearAiStorage } from "../../lib/aiRun";
 
@@ -24,6 +25,7 @@ export function AdminShell() {
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
   const agents = useAgents();
+  const review = useReviewScreens(me);   // 켜지 않은 서버에서는 메뉴가 없다
   const [aiOpen, setAiOpen] = useState(false);
   const aiButton = useRef<HTMLButtonElement>(null);
   const closeAi = useCallback(() => setAiOpen(false), []);
@@ -73,6 +75,7 @@ export function AdminShell() {
     ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
     ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
     ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center" }] : []),
+    ...(review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF" ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
   ];
 
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
