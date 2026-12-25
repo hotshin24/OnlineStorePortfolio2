@@ -19,11 +19,18 @@ import java.util.Map;
 public interface TransferMapper {
 
     /** 도착 수량 정정 (구현 IM-895 A) */
-    int correctPlanArrival(@Param("id") long id, @Param("normalDelta") int normalDelta, @Param("defectiveDelta") int defectiveDelta,
+    int correctPlanArrival(@Param("id") long id, @Param("receivedDelta") int receivedDelta, @Param("normalDelta") int normalDelta, @Param("defectiveDelta") int defectiveDelta,
                            @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.IdRow row);
 
-    int correctTransferStock(@Param("stockId") long stockId, @Param("normalDelta") int normalDelta, @Param("defectiveDelta") int defectiveDelta,
+    int correctTransferStock(@Param("stockId") long stockId, @Param("normalDelta") int normalDelta, @Param("pendingDelta") int pendingDelta, @Param("defectiveDelta") int defectiveDelta,
                              @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.IdRow row);
+
+    /** 이 이동의 살아 있는 도착 원장 모두, 늦은 것부터 */
+    List<LedgerRow> findLiveArrivalLedgers(@Param("id") long id);
+
+    /** 검수 대기로 둔 수량을 모두 정상으로 (대기-58 B, STB-109) */
+    int releaseHold(@Param("id") long id, @Param("held") int held, @Param("committedDelta") int committedDelta, @Param("now") LocalDateTime now,
+                    @Param("row") com.shop.common.persistence.Audited audit);
 
     LedgerRow findLiveArrivalLedger(@Param("id") long id, @Param("ledgerId") long ledgerId);
 
@@ -43,7 +50,7 @@ public interface TransferMapper {
 
     int updatePlanDispatch(TransferPlanRow row);
 
-    int updatePlanArrival(@Param("id") long id, @Param("good") int good, @Param("defective") int defective, @Param("committedDelta") int committedDelta,
+    int updatePlanArrival(@Param("id") long id, @Param("received") int received, @Param("good") int good, @Param("defective") int defective, @Param("committedDelta") int committedDelta,
                           @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
 
     int updatePlanClose(TransferPlanRow row);
@@ -61,7 +68,7 @@ public interface TransferMapper {
     int transferOutStock(@Param("stockId") long stockId, @Param("shipped") int shipped, @Param("moved") int moved,
                          @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
 
-    int transferInStock(@Param("stockId") long stockId, @Param("good") int good, @Param("defective") int defective,
+    int transferInStock(@Param("stockId") long stockId, @Param("good") int good, @Param("pending") int pending, @Param("defective") int defective,
                         @Param("now") LocalDateTime now, @Param("row") com.shop.common.persistence.Audited audit);
 
     int closeByTransfer(TransferCommitmentChange c);
@@ -75,6 +82,9 @@ public interface TransferMapper {
     void insertEvent(TransferEventRow row);
 
     boolean existsEvent(@Param("commitmentId") long commitmentId, @Param("key") String key);
+
+    /** 이 이동의 도착을 적거나 수량을 고친 관리자인가. 주문 몫을 다시 나누며 옮겨 적은 행은 세지 않는다 */
+    boolean wroteArrival(@Param("planId") long planId, @Param("adminId") String adminId);
 
     int sumConverted(@Param("planId") long planId);
 
