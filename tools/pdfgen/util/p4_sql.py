@@ -5,8 +5,9 @@ import os, pprint, re, sys
 H = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(os.path.dirname(H), 'ddl'); sys.path.insert(0, D)
 import gen as G, model as M
 TABLES = {'sou': ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT', 'SCM_DELIVERY_RECEIPT', 'SCM_VENDOR_RETURN', 'SCM_RECEIPT_COST', 'SCM_SUPPLIER_PAYMENT', 'SCM_PURCHASE_LEDGER',
-                  'SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH'),
-          'wms': ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE', 'SCM_STOCK_LOT', 'SCM_DISPOSAL_WORK', 'SCM_DISPOSAL_WORK_LINE')}
+                  'SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH', 'SCM_MATERIAL'),
+          'wms': ('SCM_RECEIPT', 'SCM_RECEIPT_LINE', 'SCM_RECEIPT_INSPECTION', 'SCM_RECEIPT_INSPECTION_LINE', 'SCM_STOCK_LOT', 'SCM_DISPOSAL_WORK', 'SCM_DISPOSAL_WORK_LINE', 'SCM_SUPPLY_ITEM'),
+          'inv': ('INV_SUPPLY_STOCK', 'INV_SUPPLY_LEDGER', 'INV_SUPPLY_MONTHLY_SNAPSHOT')}
 # (테이블, 문장에 든 표시): CHECK 이름. 이름은 무엇을 막는지로 짓는다
 NAME = {('SCM_PURCHASE_ORDER', "'PRODUCTION') = (STYLE_ID"): 'PRODUCTION', ('SCM_PURCHASE_ORDER', '`PRODUCTION_PLAN_ID IS NULL OR'): 'PLAN_PRODUCTION_ONLY', ('SCM_PURCHASE_ORDER', 'OR PRODUCTION_PLAN_ID IS NOT NULL'): 'PLAN_REQUIRED',
  ('SCM_SUPPLIER', 'SEWING_ROLE_YN'): 'ROLE', ('SCM_SUPPLIER', 'TAX_INVOICE_DAY'): 'TAX_INVOICE_DAY', ('SCM_SUPPLIER', 'TERMINATED'): 'TRADE_END_DT', ('SCM_SUPPLIER', 'EVALUATION_GRADE'): 'EVALUATION', ('SCM_SUPPLIER', 'PREPAID_BALANCE'): 'PREPAYMENT',
@@ -57,14 +58,34 @@ NAME.update({('SCM_PURCHASE_ORDER_LINE', 'ORDER_UNIT_CONVERSION_QTY > 0'): 'ORDE
  ('SCM_LANDED_COST_CHARGE', '`EVIDENCE_LINE_SN'): 'EVIDENCE_LINE_SN', ('SCM_LANDED_COST_CHARGE', '`EVIDENCE_NO'): 'EVIDENCE_NO', ('SCM_LANDED_COST_CHARGE', 'ABS('): 'KRW_ROUNDING',
  ('SCM_FACTORY_INSPECTION', "'ADMIN') ="): 'INSPECTOR', ('SCM_FACTORY_INSPECTION', '`DEFECT_QTY'): 'DEFECT_QTY', ('SCM_FACTORY_INSPECTION', '`SAMPLE_QTY'): 'SAMPLE_QTY', ('SCM_PRODUCTION_SCHEDULE', '`(LAST_CHECKED'): 'CHECKED',
  ('SCM_COLOR_SWATCH', "'STORED') ="): 'STORED', ('SCM_COLOR_SWATCH', "'LENT') ="): 'LENT', ('SCM_COLOR_SWATCH', "'DISPOSED') ="): 'DISPOSED'})
+NAME.update({('SCM_MATERIAL', '^TR'): 'MATERIAL_CD', ('SCM_MATERIAL', "`(USE_YN"): 'STOP_REASON', ('SCM_MATERIAL', '`MATERIAL_STOP_REASON_CD IS NULL'): 'STOP_REASON_OTHER',
+ ('SCM_SUPPLY_ITEM', '`SUPPLY_ITEM_TYPE_CD'): 'BOX_SIZE', ('SCM_SUPPLY_ITEM', "`USE_YN = 'N'"): 'STOP_REASON', ('SCM_SUPPLY_ITEM', "`ITEM_STOP_REASON_CD = 'OTHER'"): 'STOP_REASON_OTHER',
+ ('INV_SUPPLY_STOCK', 'NORMAL_QTY >= 0'): 'NORMAL_QTY', ('INV_SUPPLY_LEDGER', '`(RECEIPT_ID'): 'PROCESS', ('INV_SUPPLY_LEDGER', '`NORMAL_DELTA_QTY <> 0'): 'NORMAL_DELTA_QTY', ('INV_SUPPLY_LEDGER', "`SUPPLY_LEDGER_REASON_CD = 'STOCKTAKE"): 'DIRECTION', ('INV_SUPPLY_LEDGER', '`(INBOUND_PLAN'): 'INBOUND_PLAN',
+ ('INV_SUPPLY_LEDGER', '`BUSINESS_DT'): 'BUSINESS_DT', ('INV_SUPPLY_LEDGER', "`(SUPPLY_LEDGER_REASON_CD"): 'STOCKTAKE_REQUEST', ('INV_SUPPLY_LEDGER', '`(APPROVED_BY'): 'STOCKTAKE_APPROVED', ('INV_SUPPLY_LEDGER', '`ADJUSTMENT_DETAIL'): 'ADJUSTMENT_DETAIL', ('INV_SUPPLY_LEDGER', '`REVERSED_SUPPLY'): 'REVERSED_REASON', ('INV_SUPPLY_LEDGER', '테이블 간 조건'): 'APP',
+ ('INV_SUPPLY_MONTHLY_SNAPSHOT', '`NORMAL_QTY >='): 'NORMAL_QTY', ('INV_SUPPLY_MONTHLY_SNAPSHOT', '`OPENING_NORMAL'): 'OPENING_NORMAL_QTY', ('INV_SUPPLY_MONTHLY_SNAPSHOT', '`NORMAL_QTY ='): 'MONTH_BALANCE'})
+HAND.update({('SCM_SUPPLY_ITEM', 'BOX_SIZE'): "(SUPPLY_ITEM_TYPE_CD = 'BOX') = (BOX_SIZE_CD IS NOT NULL)",
+ ('SCM_SUPPLY_ITEM', 'STOP_REASON'): "(USE_YN = 'N' AND ITEM_STOP_REASON_CD IS NOT NULL) OR (USE_YN = 'Y' AND ITEM_STOP_REASON_CD IS NULL AND ITEM_STOP_REASON_CN IS NULL)",
+ ('SCM_SUPPLY_ITEM', 'STOP_REASON_OTHER'): "ITEM_STOP_REASON_CD IS NULL OR ITEM_STOP_REASON_CD <> 'OTHER' OR ITEM_STOP_REASON_CN IS NOT NULL"})
+# 인덱스 이름이 문장에 없거나 여러 개를 한 문장에 적은 것
+_IL = 'INV_SUPPLY_LEDGER'
+IXHAND = {(_IL, '`BUSINESS_DT`)'): [('IX', 'IX_INV_SUPPLY_LEDGER_SUPPLY_STOCK_ID_BUSINESS_DT', 'SUPPLY_STOCK_ID, BUSINESS_DT')],
+ (_IL, '`STOCK_EXCEPTION_ID` (FK)'): [('IX', 'IX_INV_SUPPLY_LEDGER_INBOUND_PLAN_ID', 'INBOUND_PLAN_ID'), ('IX', 'IX_INV_SUPPLY_LEDGER_STOCK_EXCEPTION_ID', 'STOCK_EXCEPTION_ID')],
+ (_IL, '처리 컬럼 3개'): [('IX', 'IX_INV_SUPPLY_LEDGER_RECEIPT_ID', 'RECEIPT_ID'), ('IX', 'IX_INV_SUPPLY_LEDGER_CLAIM_ITEM_ID', 'CLAIM_ITEM_ID'), ('IX', 'IX_INV_SUPPLY_LEDGER_DISPOSAL_WORK_ID', 'DISPOSAL_WORK_ID')],
+ (_IL, '`LEDGER_KEY_VAL`'): [('UK', 'UK_INV_SUPPLY_LEDGER_LEDGER_KEY_VAL', 'LEDGER_KEY_VAL'), ('UK', 'UK_INV_SUPPLY_LEDGER_REVERSED_SUPPLY_LEDGER_ID', 'REVERSED_SUPPLY_LEDGER_ID')],
+ (_IL, '`REQUESTED_BY_ADMIN_USER_ID`'): [('IX', 'IX_INV_SUPPLY_LEDGER_REQUESTED_BY_ADMIN_USER_ID', 'REQUESTED_BY_ADMIN_USER_ID'), ('IX', 'IX_INV_SUPPLY_LEDGER_APPROVED_BY_ADMIN_USER_ID', 'APPROVED_BY_ADMIN_USER_ID')],
+ ('INV_SUPPLY_MONTHLY_SNAPSHOT', '`SNAPSHOT_YM`)'): [('UK', 'UK_INV_SUPPLY_MONTHLY_SNAPSHOT_SUPPLY_STOCK_ID_SNAPSHOT_YM', 'SUPPLY_STOCK_ID, SNAPSHOT_YM')]}
 used = set()
 def ck(t, s):
     hit = [v for (tt, mark), v in NAME.items() if tt == t and mark in s]; assert len(hit) == 1, (t, s, hit); k = (t, hit[0]); assert k not in used, k; used.add(k)
+    if hit[0] == 'APP': return [('APP', s.replace('`', '')), ('BATCH', '위 조건을 매일 검증이 대조한다')]
     if k in HAND: return [('CK', hit[0], HAND[k])]
     if re.fullmatch(r'(`[^`]+`이고 )+`[^`]+`( \([^`]*\))?', s): return [('CK', hit[0], ' AND '.join(f'({x})' for x in re.findall(r'`([^`]+)`', s)))]  # 식을 "이고"로만 이은 문장
     parts = re.findall(r'`([^`]+)`', s); head = s[:s.index('`')]; assert head == '' and '이고' not in s and '이면 `' not in s, ('말로 쓴 문장이라 HAND에 식이 필요함', t, s)
     return [('CK', hit[0], parts[0])]
 def ix(t, s):
+    if s.startswith('여러 행 조건'): return [('APP', s.replace('`', '')), ('BATCH', '위 조건을 매일 검증이 대조한다')]
+    h = [v for (tt, m), v in IXHAND.items() if tt == t and m in s]
+    if h: assert len(h) == 1, (t, s); return h[0]
     m = re.match(r'(UK|IX)(?: 함수 인덱스:)? `(\w+)` (.*)', s, re.S); assert m, (t, s); kind, name, rest = m.groups()
     if rest.startswith('`('):
         body = rest[1:rest.index('`', 1)]; assert body[0] == '(' and body[-1] == ')', body; return [(kind, name, body[1:-1])]
@@ -84,6 +105,7 @@ for f, names in TABLES.items():
             for s in rows:
                 new = []
                 for x in fn(n, s):
+                    if x[0] in ('APP', 'BATCH'): new.append(x); continue
                     y = G.nm(f'CK_{n}_{x[1]}' if x[0] == 'CK' else x[1], n); assert len(y) <= 64, y; assert y not in seen, y; seen[y] = 1; new.append((x[0], y) + x[2:])
                 txt = G.clean(s); out += ['    # ' + txt[j:j + 120] for j in range(0, len(txt), 120)]
                 out.append(f'    {(n, kind, G.H(str(s)))!r}: {pprint.pformat(new, width=200)},')
