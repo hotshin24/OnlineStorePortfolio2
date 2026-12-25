@@ -71,7 +71,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 배송 회수: 요청 → 택배 접수 → 추적 → 도착과 세기 → 완료, 취소, 응답 유실, 겹치는 처리 (배송 DC-244 A~DC-268 A).
  * 회원 1이 코트 블랙 M을 사서 받은 뒤 반품을 신청한다. 이 시험만의 DB라서 행을 지우지 않는다. 시험마다 끝에 모든 회수의 합계와 이력을 다시 검사한다.
  */
-@SpringBootTest
+@SpringBootTest(properties = "shop.claim.loss-refund-enabled=true")
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, PickupFlowTest.Clocks.class})
 class PickupFlowTest {
@@ -1252,6 +1252,198 @@ class PickupFlowTest {
             assertThat(claimItem(m)).as(out.toString()).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("REJECTED_QTY", 0);
             assertThat(lost.list("REVIEW", null, null, null).items()).noneSatisfy(x -> assertThat(l(x.get("CLAIM_ITEM_ID"))).isEqualTo(id));
         }
+    }
+
+    // ---------------------------------------------------------------- 회사가 먼저 하는 환불 (CL-234 A)
+
+    @Autowired com.shop.pickup.service.LossRefundService lossRefunds;
+    @Autowired com.shop.notification.service.NotificationService notificationService;
+    @Autowired org.springframework.transaction.PlatformTransactionManager txm;
+    @Autowired com.shop.payment.pg.FakePgClient pg;
+
+    /** 시험이 모두 회원 1이라 앞 시험의 분실이 "반복"으로 잡힌다. 두 해 전 일로 옮긴다. 하루 한 번 작업이라 같은 날짜로 여러 번 돌리려고 그 제한도 푼다 */
+    private void forgetPriorLosses() {
+        jdbc.update("UPDATE CLM_CLAIM_ITEM SET INSPECTED_AT = INSPECTED_AT - INTERVAL 24 MONTH WHERE CONFIRMED_COURIER_LOST_QTY > 0 AND INSPECTED_AT > '2026-01-01'");
+        jdbc.update("UPDATE SYS_BATCH_JOB SET ONCE_PER_BASE_DATE_YN = 'N' WHERE JOB_CD = 'CLM_LOSS_REFUND'");
+    }
+    private void lossRun(int day) {
+        clock.set(LocalDateTime.of(2026, 12, day, 9, 40));
+        assertThat(lossRefunds.refundLosses().batchRunStatusCd).isEqualTo("SUCCEEDED");
+    }
+    /** 9일에 가져간 뒤 기록이 멈춘 상자. 14일 월요일에 멈춤으로 올랐으니 환불할 날은 17일 목요일 */
+    private Made stuck(int qty) {
+        Made m = made(qty);
+        String no = book(m, qty).trackingNos().get(0);
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        clock.set(LocalDateTime.of(2026, 12, 9, 18, 0));
+        track(no);
+        jdbc.update("UPDATE DLV_PICKUP_WAYBILL SET PICKUP_WAYBILL_MANUAL_CHECK_REASON_CD = 'TRACKING_STALLED', MANUAL_CHECK_FLAGGED_AT = '2026-12-14 09:00:00', MANUAL_CHECK_RESOLVED_AT = NULL WHERE TRACKING_NO = ?", no);
+        return m;
+    }
+    private String trackingNo(Made m) { return jdbc.queryForObject("SELECT w.TRACKING_NO FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP_WAYBILL_ITEM l ON l.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID WHERE l.PICKUP_REQUEST_ITEM_ID = ?", String.class, m.itemId()); }
+    private long lossSteps(Made m, String reason) { return num("SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = ?", itemOf(m), reason); }
+    private void lossRulesHold() {
+        for (String rule : List.of("LOST_CLAIM_REVIEW", "LOST_AUTO_REFUND", "RETURN_APPROVED_OVER_ARRIVED")) assertThat(dailyChecks.check(rule, 100)).as(rule).isEmpty();
+        noThreeWayViolation();
+    }
+
+    @Test
+    @DisplayName("상자째 오지 않고 기록이 멈춤: 3영업일째에 한 번 환불하고 심사한 사람은 비운다. 다시 돌려도, 뒤늦게 상자가 와서 세어도 환불은 늘지 않는다 (CL-234 A)")
+    void lossRefundedFirst() {
+        forgetPriorLosses();
+        Made m = stuck(1);
+        lossRun(16);
+        assertThat(refunds(m)).isEmpty();
+        lossRun(17);
+        assertThat(refunds(m)).containsExactly(paid(m));
+        assertThat(claimItem(m)).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("APPROVED_QTY", 1).containsEntry("ITEM_RESULT_CD", "APPROVED").containsEntry("INSPECTED_BY_ADMIN_USER_ID", null);
+        assertThat(claim(m)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+        assertThat(ledgers(m)).isZero();
+        lossRun(17);
+        lossRun(18);
+        String no = trackingNo(m);
+        event(no, "ARRIVE", LocalDateTime.of(2026, 12, 21, 10, 0));
+        clock.set(LocalDateTime.of(2026, 12, 21, 12, 0));
+        track(no);
+        count(m, no, 1);
+        assertThat(refused(() -> inspect(m, 1))).as("이미 환불한 상품이라 반품 확인을 받지 않는다").isTrue();
+        lossRun(22);
+        assertThat(refunds(m)).containsExactly(paid(m));
+        assertThat(lossSteps(m, "LOST_AUTO_REFUNDED")).isOne();
+        assertThat(lost.detail(itemOf(m), ADMIN).actions().get("REQUEST")).isNotNull();
+        lossRulesHold();
+    }
+
+    @Test
+    @DisplayName("두 벌 가운데 한 벌만 옴: 온 상품을 확인하기 전에는 기다리고, 확인한 뒤 나머지를 환불한다. 확인한 사람이 남고 합이 낸 금액과 같다. 뒤에 택배사 책임으로 나눠도 더 환불하지 않는다 (CL-234 A)")
+    void lossRefundedForShortage() {
+        forgetPriorLosses();
+        Made m = made(2);
+        String no = book(m, 2).trackingNos().get(0);
+        arrived(no);
+        count(m, no, 1);   // 11일 금요일에 셌으니 환불할 날은 16일 수요일
+        lossRun(16);
+        assertThat(refunds(m)).isEmpty();
+        clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
+        inspect(m, 1);
+        assertThat(refunds(m)).hasSize(1);
+        lossRun(16);
+        assertThat(refunds(m)).hasSize(2);
+        assertThat(refunds(m).stream().mapToLong(x -> x).sum()).isEqualTo(paid(m));
+        assertThat(claimItem(m)).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("INSPECTED_NORMAL_QTY", 1).containsEntry("INSPECTED_BY_ADMIN_USER_ID", ADMIN);
+        long b = boxId(no);
+        admin(() -> counts.resolve(b, m.itemId(), 1, 0, 0, null, lineVer(b, m.itemId()), ADMIN));
+        assertThat(refunds(m)).hasSize(2);
+        assertThat(ledgers(m)).isOne();
+        lossRulesHold();
+    }
+
+    @Test
+    @DisplayName("기준 금액을 넘으면 바로 보류하고 고객에게 한 번 알린다. 저절로는 끝내 환불하지 않고, 목표일을 넘기면 담당자와 승인 권한자에게 날마다 한 통씩 알린다. 회수가 끝나지 않아도 심사할 수 있다 (CL-234 A)")
+    void lossHeldAndReviewed() {
+        forgetPriorLosses();
+        Made m = stuck(3);
+        long id = itemOf(m);
+        lossRun(15);
+        assertThat(lossSteps(m, "LOST_REFUND_HELD")).isOne();
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_DETAIL_DESC FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = 'LOST_REFUND_HELD'", String.class, id)).contains("OVER_AMOUNT", "2026-12-22");
+        assertThat(num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 1", "CLM_LOSS_CHECKING:" + id)).isOne();
+        lossRun(18);
+        assertThat(num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 1", "CLM_LOSS_CHECKING:" + id)).isOne();
+        lossRun(22);
+        long people = java.util.stream.Stream.of("WRITE", "APPROVE").flatMap(a -> notificationService.activeAdminsWithPermission("DLV_SHIPMENT", a).stream()).distinct().count();
+        assertThat(people).isPositive();
+        lossRun(23);
+        lossRun(23);
+        assertThat(num("SELECT COUNT(DISTINCT SEND_KEY_VAL) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE 'CLM_DEADLINE_ALERT:LOSS_REVIEW:20261223:%'")).isEqualTo(people);
+        assertThat(num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE 'CLM_DEADLINE_ALERT:LOSS_REVIEW:20261223:%' AND SEND_ATTEMPT_SN = 1")).isEqualTo(people);
+        assertThat(refunds(m)).isEmpty();
+        admin(() -> lost.request(id, "택배사 기록이 멈춤", "추적 기록", true, claimVer(m)));
+        admin(7, () -> lost.approve(id, "가져간 기록이 있음", claimVer(m)));
+        assertThat(refunds(m)).containsExactly(paid(m));
+        lossRun(24);
+        assertThat(refunds(m)).hasSize(1);
+        lossRulesHold();
+    }
+
+    @Test
+    @DisplayName("같은 회원의 두 번째 분실과 담당자가 멈춘 상품은 저절로 환불하지 않는다 (CL-234 A)")
+    void lossHeldForRepeatAndByAdmin() {
+        forgetPriorLosses();
+        Made first = stuck(1);
+        lossRun(17);
+        assertThat(refunds(first)).hasSize(1);
+        Made second = stuck(1);
+        lossRun(17);
+        assertThat(refunds(second)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_DETAIL_DESC FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = 'LOST_REFUND_HELD'", String.class, itemOf(second))).contains("REPEATED");
+        forgetPriorLosses();
+        Made third = stuck(1);
+        admin(() -> lost.hold(itemOf(third), "고객이 상자를 다시 가져갔다고 함", claimVer(third)));
+        denied(ADMIN, () -> lost.hold(itemOf(third), "두 번", claimVer(third)));
+        lossRun(18);
+        assertThat(refunds(third)).isEmpty();
+        assertThat(lossSteps(third, "LOST_REFUND_HELD")).isOne();
+        lossRulesHold();
+    }
+
+    @Test
+    @DisplayName("스위치가 꺼져 있으면 저절로 환불하지도 보류하지도 않는다 (CL-234 A)")
+    void lossRefundSwitchedOff() {
+        forgetPriorLosses();
+        Made m = stuck(1);
+        clock.set(LocalDateTime.of(2026, 12, 18, 9, 40));
+        org.springframework.test.util.ReflectionTestUtils.setField(lossRefunds, "enabled", false);
+        try { assertThat(lossRefunds.refundLosses().batchRunStatusCd).isEqualTo("SUCCEEDED"); }
+        finally { org.springframework.test.util.ReflectionTestUtils.setField(lossRefunds, "enabled", true); }
+        assertThat(refunds(m)).isEmpty();
+        assertThat(num("SELECT COUNT(*) FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD LIKE 'LOST%'", itemOf(m))).isZero();
+        lossRun(18);   // 다음 시험에 남기지 않는다
+    }
+
+    @Test
+    @DisplayName("동시성: 저절로 하는 환불이 담당자의 보류, 상자의 도착과 겹쳐도 환불은 많아야 한 번이고 이력도 하나다 (CL-234 A)")
+    void lossRefundRace() throws Exception {
+        for (int n = 0; n < 3; n++) {
+            forgetPriorLosses();
+            Made m = stuck(1);
+            String no = trackingNo(m);
+            event(no, "ARRIVE", LocalDateTime.of(2026, 12, 17, 9, 0));
+            clock.set(LocalDateTime.of(2026, 12, 17, 9, 40));
+            long id = itemOf(m), v = claimVer(m), box = boxId(no);
+            List<String> out = together(List.of(() -> lossRefunds.refundLosses(), () -> lost.hold(id, "확인이 필요함", v), () -> tracking.refresh(box)));
+            assertThat(out.get(0)).isEqualTo("OK");
+            assertThat(refunds(m).size()).as(out.toString()).isEqualTo((int) lossSteps(m, "LOST_AUTO_REFUNDED")).isLessThanOrEqualTo(1);
+            assertThat(lossSteps(m, "LOST_AUTO_REFUNDED") + lossSteps(m, "LOST_REFUND_HELD")).as(out.toString()).isLessThanOrEqualTo(1);
+            lossRulesHold();
+        }
+    }
+
+    @Test
+    @DisplayName("저장하다 서버가 꺼지면 아무것도 남지 않고 다음 실행이 한 번 환불한다. PG가 답하지 않아도 환불 요청은 하나이고 다시 돌려도 늘지 않는다 (CL-234 A)")
+    void lossRefundRestartAndPgSilence() {
+        forgetPriorLosses();
+        Made m = stuck(1);
+        clock.set(LocalDateTime.of(2026, 12, 17, 9, 40));
+        new org.springframework.transaction.support.TransactionTemplate(txm).executeWithoutResult(t -> {
+            ActorContext.runAs(Actor.batch("CLM_LOSS_REFUND"), () -> {
+                var c = lost.lockForAuto(itemOf(m));
+                lost.autoRefund(c, LocalDate.of(2026, 12, 17));
+            });
+            assertThat(refunds(m)).hasSize(1);
+            t.setRollbackOnly();   // 커밋하기 전에 꺼짐
+        });
+        assertThat(refunds(m)).isEmpty();
+        assertThat(lossSteps(m, "LOST_AUTO_REFUNDED")).isZero();
+        String cancelNo = jdbc.queryForObject("SELECT p.PAYMENT_NO FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID WHERE o.ORDER_NO = ?", String.class, m.orderNo()) + "-C001";
+        pg.prepareCancel(cancelNo, r -> { throw new com.shop.payment.pg.PgUnknownResultException("read timeout"); });
+        lossRun(17);
+        assertThat(refunds(m)).containsExactly(paid(m));
+        lossRun(17);
+        lossRun(18);
+        assertThat(refunds(m)).hasSize(1);
+        assertThat(pg.cancelCalls(cancelNo)).as("답을 잃은 취소를 이 작업이 다시 보내지 않는다. 결과 조회가 맡는다").isEqualTo(1);
+        lossRulesHold();
     }
 
     // ---------------------------------------------------------------- 회수 기한 (CL-216 A)
