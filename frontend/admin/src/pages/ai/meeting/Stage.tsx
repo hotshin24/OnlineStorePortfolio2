@@ -8,7 +8,7 @@ import { faceOf, TEXT, type AgentFace } from "../../../config/meetingText";
 import { usd } from "../../../lib/aiAdmin";
 import { isApiError } from "../../../lib/api";
 import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
-import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
+import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, readOf, type Child, type Meeting, type Metrics } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
 import { RunLanes } from "../../ops-center/AiRunOpsPage";
@@ -31,6 +31,7 @@ const colors = (f: AgentFace) => ({ "--c": f.color, "--ink": f.ink }) as CSSProp
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const seconds = (n: number) => `${(n / 1000).toFixed(1)}초`;
 
+type Read = ReturnType<typeof readOf>;
 type Lane = { agentCd: string; face: AgentFace; parts: { from: number; to: number; live: boolean; bad: boolean; text: string }[] };
 export type Clock = { lanes: Lane[]; elapsed: number; ops: Reading<RunTree> | undefined; allowed: boolean };
 
@@ -76,13 +77,13 @@ export function useClock(run: AiRun | undefined, runNo: string | undefined): Clo
 }
 
 /** 막대 옆의 글. 글의 길이를 넘겨, 막대가 칸 끝에 닿을 때만 안쪽으로 들어온다 */
-function BarText({ part: p, left }: { part: Lane["parts"][number]; left: string }) {
-  const text = p.text || seconds(p.to - p.from) + (p.live ? "" : p.bad ? ` ${TEXT.status.FAILED}` : " 완료");
+function BarText({ part: p, left, read }: { part: Lane["parts"][number]; left: string; read?: Read }) {
+  const text = p.text || seconds(p.to - p.from) + (p.live ? "" : p.bad ? ` ${TEXT.status.FAILED}` : read === "no" ? ` ${TEXT.unread}` : read === "unknown" ? ` ${TEXT.readLater}` : " 완료");
   return <span className={styles.barText} style={{ "--to": left, "--len": text.length } as CSSProperties}>{text}</span>;
 }
 
 /** 같은 시각 축 위의 막대. 길이는 실제로 지난 시간이다 */
-export function Timeline({ clock: k, status }: { clock: Clock; status: string }) {
+export function Timeline({ clock: k, status, reads }: { clock: Clock; status: string; reads: Map<string, Read> }) {
   const max = [15_000, 30_000, 60_000, 90_000, 120_000].find((x) => x >= Math.max(k.elapsed, ...k.lanes.flatMap((l) => l.parts.map((p) => p.to)))) ?? 150_000;
   const pct = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
   return (
@@ -96,7 +97,7 @@ export function Timeline({ clock: k, status }: { clock: Clock; status: string })
               {l.parts.map((p, i) => (
                 <span key={i}>
                   <span className={`${styles.bar} ${p.live ? styles.live : ""} ${p.bad ? styles.bad : ""}`} style={{ left: pct(p.from), width: pct(p.to - p.from) }} />
-                  {i === l.parts.length - 1 && <BarText part={p} left={pct(p.to)} />}
+                  {i === l.parts.length - 1 && <BarText part={p} left={pct(p.to)} read={reads.get(l.agentCd)} />}
                 </span>
               ))}
             </div>
@@ -109,7 +110,7 @@ export function Timeline({ clock: k, status }: { clock: Clock; status: string })
 }
 
 /** 에이전트마다 상태와 핵심 수. short: 종합 카드가 나온 뒤에는 한 줄로 줄어든다 */
-export function AgentCards({ list, question, basis, metrics, short, spots }: { list: Child[]; question?: string; basis: Meeting["basis"]; metrics?: Metrics; short: boolean; spots: RefObject<Map<string, DOMRect>> }) {
+export function AgentCards({ list, question, basis, metrics, reads, short, spots }: { list: Child[]; question?: string; basis: Meeting["basis"]; metrics?: Metrics; reads: Map<string, Read>; short: boolean; spots: RefObject<Map<string, DOMRect>> }) {
   const box = useRef<HTMLUListElement>(null);
   // 모이는 움직임의 출발 자리: 줄어들기 전의 핵심 수 (없으면 카드)
   useLayoutEffect(() => {
@@ -118,24 +119,26 @@ export function AgentCards({ list, question, basis, metrics, short, spots }: { l
   });
   return (
     <ul ref={box} className={`${styles.cards} ${short ? styles.short : ""}`} style={{ "--n": Math.max(1, list.length) } as CSSProperties}>
-      {list.map((c) => <AgentCard key={c.agentCd} c={c} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} short={short} />)}
+      {list.map((c) => <AgentCard key={c.agentCd} c={c} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} read={reads.get(c.agentCd)} short={short} />)}
     </ul>
   );
 }
 
-function AgentCard({ c, question, basis: b, m, short }: { c: Child; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; short: boolean }) {
-  const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = c.status === "SUCCEEDED" || c.status === "PARTIALLY_SUCCEEDED";
-  const answer = c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
+/** 자료를 읽지 않은 에이전트의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
+function AgentCard({ c, question, basis: b, m, read, short }: { c: Child; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; read?: Read; short: boolean }) {
+  const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = read === "yes";
+  const answer = ok && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
   const k = ok ? checksRead(c) : null, found = k ? [k.violated && TEXT.violated(k.violated), k.failed && TEXT.runFailed(k.failed), k.unverified && TEXT.unverified(k.unverified)].filter((x) => !!x) : [];
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
   const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || f.done;
   return (
-    <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
+    <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) || read === "no" ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
-      <p className={styles.state}><i aria-hidden="true" />{TEXT.status[c.status]}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p>
+      <p className={styles.state}><i aria-hidden="true" />{read === "no" ? TEXT.unread : read === "unknown" ? TEXT.readLater : TEXT.status[c.status]}{c.elapsedMs !== null && ` · ${seconds(c.elapsedMs)}`}</p>
       {live && <p className={styles.target}><small>{TEXT.target}</small>{f.target}</p>}
       {c.status === "FAILED" && <><p className={styles.plain}>{TEXT.failed}</p><p>{TEXT.notNormal}{c.failure && ` ${c.failure}`}</p></>}
+      {read === "no" && <p>{TEXT.unreadNote} {TEXT.notNormal}</p>}
       {isSkipped(c) && <p>{c.status === "NOT_PERMITTED" ? "이 자료를 볼 권한이 없어 분석하지 않았습니다." : "지금 사용할 수 없어 분석하지 않았습니다."} {TEXT.notNormal}</p>}
       {ok && (short ? <p className={styles.oneLine}>{line}</p>
         : early ? <><p className={styles.num} data-num>{early}<small>%</small></p><p className={styles.what}>{TEXT.discount}</p></>

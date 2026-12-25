@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, isEnded, isSkipped, readMeeting, type Child, type Meeting } from "../../../lib/meeting";
+import { answered, childrenOf, isEnded, isSkipped, isUnread, missingWith, readMeeting, readOf, type Child, type Meeting } from "../../../lib/meeting";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { can, useMe } from "../../../lib/session";
@@ -96,13 +96,14 @@ function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; qu
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
   const ok = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED"), found = ok ? readMeeting(run!.answer) : null;
   const { first, others } = pickMetrics(found, question);
+  const reads = new Map((l ?? []).filter(answered).map((c) => [c.agentCd, readOf(c, found, done)])), count = (x: string) => [...reads.values()].filter((v) => v === x).length;
   useEffect(() => {
     if (live && ok) top.current?.scrollIntoView({ block: "start" });
   }, [live, ok]);
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
   const started = l.filter((c) => !isSkipped(c)), ended = started.filter(isEnded).length, merging = !done && started.length > 0 && ended === started.length;
   const step = done ? 3 : merging ? 2 : started.length ? 1 : 0;
-  const status = started.length ? TEXT.progress(started.length, ended, l.length - started.length, merging) : done ? "" : TEXT.assigning;
+  const status = started.length ? TEXT.progress(started.length, ended - count("no") - count("unknown"), count("no"), count("unknown"), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   return (
     <div className={stage.stage} ref={top}>
       <div className={stage.headLine}>
@@ -110,17 +111,17 @@ function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; qu
         <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
       </div>
       {first && <Insight m={first} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
-      {ok && !first && l.length > 0 && <section className={stage.incomplete}>{found && !found.notCompared.length ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>}
-      {l.length > 0 && <AgentCards list={l} question={question} basis={found?.basis ?? []} metrics={first} short={ok} spots={spots} />}
-      {ops ? <OpsInline clock={clock} runNo={runNo!} /> : (clock.lanes.length > 0 || !done) && <Timeline clock={clock} status={status} />}
+      {ok && !first && l.length > 0 && <section className={stage.incomplete}>{found && !found.notCompared.length && !count("no") ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{l.filter((c) => reads.get(c.agentCd) === "no").map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {TEXT.unread}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>}
+      {l.length > 0 && <AgentCards list={l} question={question} basis={found?.basis ?? []} metrics={first} reads={reads} short={ok} spots={spots} />}
+      {ops ? <OpsInline clock={clock} runNo={runNo!} /> : (clock.lanes.length > 0 || !done) && <Timeline clock={clock} status={status} reads={reads} />}
       {clock.allowed && runNo && <div className={page.buttons}><button type="button" className={page.toolSmall} aria-expanded={ops} onClick={() => setOps(!ops)}>{ops ? TEXT.opsClose : TEXT.ops}</button></div>}
     </div>
   );
 }
 
 function Report({ run }: { run: AiRun }) {
-  const answer = readAnswer(run.answer), found = readMeeting(run.answer), missing = run.missingParts ?? [];
-  const told = (childrenOf(run) ?? []).filter((c) => c.answer.text), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
+  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unread = all.filter((c) => isUnread(c, found, true)), missing = missingWith(run.missingParts ?? [], unread, found);
+  const told = all.filter((c) => c.answer.text && !unread.includes(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (
@@ -128,7 +129,7 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. {TEXT.notNormal}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> {answer.text}</p>
-        {found ? <Conflicts m={found} /> : parts.length > 0 && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        {found ? <Conflicts m={found} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
         {parts.length > 0 && (
           <details>
