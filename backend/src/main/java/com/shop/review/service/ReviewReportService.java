@@ -9,6 +9,7 @@ import com.shop.review.ReviewPolicy;
 import com.shop.review.domain.ReviewRows;
 import com.shop.review.domain.ReviewRows.Media;
 import com.shop.review.domain.ReviewRows.Report;
+import com.shop.common.persistence.RowVersions;
 import com.shop.review.domain.ReviewRows.Review;
 import com.shop.review.domain.ReviewRows.Writer;
 import com.shop.review.mapper.ReviewMapper;
@@ -20,6 +21,8 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -71,6 +74,7 @@ public class ReviewReportService {
         if (!reply && r.memberId != null && r.memberId == memberId)   // 자기 상품평에 달린 답글은 신고할 수 있다
             throw new BusinessException(ErrorCode.REVIEW_SELF_REACTION, "자기 상품평은 신고할 수 없습니다.");
 
+        if (reply && mapper.findActiveReplyModeration(reviewId) != null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "답글이 없습니다.");   // 심사하는 동안은 고객에게 없는 것과 같다
         Media m = photo ? mapper.findOneMedia(reviewId, mediaId) : null;
         if (photo && (m == null || !"PUBLISHED".equals(m.mediaDisplayStatusCd) || !"PASSED".equals(m.scanStatusCd)))
             throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
@@ -85,13 +89,21 @@ public class ReviewReportService {
         p.reportTargetCd = target;
         p.reviewMediaId = mediaId;
         p.salesChannelCd = channel.name();
+        if (reply) {
+            p.reportedReplyWrittenAt = ReviewStateService.replyWrittenAt(r);
+            Long editor = mapper.findReplyEditor(reviewId, r.sellerRepliedAt);
+            p.reportedReplyWriterAdminUserId = editor == null ? r.sellerRepliedByAdminUserId : editor;
+        }
         try {
             mapper.insertReport(p);
         } catch (DuplicateKeyException e) {
             if (!"UK_PRM_REVIEW_REPORT_ONCE".equals(DbErrors.constraintName(e))) throw e;
             throw new BusinessException(ErrorCode.REVIEW_ALREADY_REPORTED, "이미 신고했습니다.");
         }
-        if (reply) return;   // 세지 않고, 고객의 상품평도 답글도 저절로 숨기지 않는다 (PM-424 A, PM-431 A)
+        if (reply) {   // 고객의 상품평은 그대로다 (PM-424 A)
+            states.hideReplyIfReported(r, now);
+            return;
+        }
         if (photo) {   // 1을 더하지 않고 다시 센다
             int members = states.reporters(r, mediaId, now);
             if (members >= limit) states.hidePhoto(r, m, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, members), now);
@@ -99,6 +111,28 @@ public class ReviewReportService {
         }
         states.refreshReportCnt(r, now);
         if (r.openReportCnt >= limit) states.hide(r, ReviewStateService.cause(ReviewStateService.REPORTED, ReviewStateService.REPORTED, r.openReportCnt), now);
+    }
+
+    /**
+     * 담당자가 처리하기 전의 자기 신고를 거둔다. 신고 행은 남아 이력이 되고, 같은 글을 다시 신고하지 못한다.
+     * 신고가 쌓여 이미 가려진 것은 저절로 풀지 않는다. 담당자가 보고 푼다 (12-25 13:13 답)
+     */
+    @Transactional
+    public void cancel(long memberId, long reviewId, String target, Long mediaId) {
+        memberLocks.lockShared(List.of(memberId));
+        Review r = mapper.lock(reviewId);
+        List<Report> mine = r == null ? List.of() : mapper.findPendingReports(reviewId).stream()
+                .filter(p -> p.reporterMemberId == memberId && p.reportTargetCd.equals(target) && Objects.equals(p.reviewMediaId, mediaId)).toList();
+        if (mine.isEmpty()) throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "거둘 신고가 없습니다. 이미 처리됐을 수 있습니다.");
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+        for (Report p : mine) {
+            p.reportResultCd = "CANCELED";
+            p.falseReportYn = "N";
+            p.processedAt = now;
+            RowVersions.requireUpdated(mapper.processReport(p), "PRM_REVIEW_REPORT", p.reviewReportId);
+        }
+        if ("MEDIA".equals(target)) states.finishRemovedPhoto(mapper.findAnyMedia(reviewId, mediaId), now);
+        else if ("BODY".equals(target)) states.refreshReportCnt(r, now);
     }
 
     /** 숨겨졌거나 지운 것은 고객에게 없는 것과 같다 */

@@ -94,6 +94,7 @@ public interface PromotionMapper {
     /** 정책 ID 순 */
     List<BudgetLedger> findBudgetLedgers(@Param("orderId") long orderId, @Param("typeCd") String typeCd);
     long sumRestored(@Param("policyId") long policyId, @Param("orderId") long orderId);
+    long sumAccrualReversed(@Param("sourceId") long sourceId);
     void insertBudgetLedger(BudgetLedger l);
     void insertBudgetStatChange(BudgetLedger l);
 

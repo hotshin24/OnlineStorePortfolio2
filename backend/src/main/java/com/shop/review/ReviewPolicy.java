@@ -54,6 +54,11 @@ public class ReviewPolicy {
         return now.minusMonths(number("REVIEW_FALSE_REPORT_PERIOD", "MONTH"));
     }
 
+    /** 가입한 지 이 일수가 안 된 회원의 답글 신고는 임시 숨김에 세지 않는다 (답글-숨김 조건부 B) */
+    public int replyReportMinJoinDays() {
+        return number("REVIEW_REPLY_REPORT_MIN_JOIN_DAYS", "DAY");
+    }
+
     public int falseReportLimit() {
         return number("REVIEW_FALSE_REPORT_LIMIT", null);
     }

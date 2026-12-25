@@ -148,6 +148,7 @@
             <if test="assignedAdminUserId != null">AND q.ASSIGNED_ADMIN_USER_ID = #{assignedAdminUserId}</if>
             <if test="unassigned">AND q.ASSIGNED_ADMIN_USER_ID IS NULL</if>
             <if test="overdue">AND q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{now}</if>
+            <if test="abuseOnly">AND EXISTS (SELECT 1 FROM CLM_INQUIRY_EVALUATION v WHERE v.INQUIRY_ID = q.INQUIRY_ID AND v.ABUSE_MARKED_AT IS NOT NULL)</if>
             <if test="inquiryNo != null">AND q.INQUIRY_NO = #{inquiryNo}</if>
             <if test="memberNo != null">AND m.MEMBER_NO = #{memberNo}</if>
             <if test="orderNo != null">AND o.ORDER_NO = #{orderNo}</if>
@@ -159,6 +160,7 @@
     <select id="search" resultType="map">
         SELECT q.INQUIRY_ID AS inquiryId, q.INQUIRY_NO AS inquiryNo, q.INQUIRY_KIND_CD AS kind, q.INQUIRY_TYPE_CD AS type, q.INQUIRY_TITLE_NM AS title, q.INQUIRY_STATUS_CD AS status,
                q.RECEIVED_AT AS receivedAt, q.DUE_AT AS dueAt, q.LAST_MESSAGE_AT AS lastMessageAt, q.LAST_MESSAGE_WRITER_TYPE_CD AS lastMessageWriter, m.MEMBER_NO AS memberNo, o.ORDER_NO AS orderNo,
+               EXISTS (SELECT 1 FROM CLM_INQUIRY_EVALUATION v WHERE v.INQUIRY_ID = q.INQUIRY_ID AND v.ABUSE_MARKED_AT IS NOT NULL) AS abuse,
                a.ADMIN_NM AS assignedAdminName, q.AUTO_CLOSE_HOLD_REASON_CN IS NOT NULL AS autoCloseHeld,
                COALESCE(q.INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS') AND q.DUE_AT &lt;= #{now}, FALSE) AS overdue
         <include refid="searchFrom"/>

@@ -7,6 +7,8 @@ import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.member.sanction.SanctionGuard;
 import com.shop.member.sanction.SanctionRules;
@@ -35,6 +37,8 @@ public class InquiryService {
 
     static final String TABLE = "CLM_INQUIRY";
     /** 구현 상수: 같은 내용을 이 시간 안에 다시 보내면 새로 만들지 않고 처음 것을 돌려준다 */
+    /** 개인정보와 권리침해: 법정 요구 행을 함께 만들어야 해서 따로 받는다 (LegalRequestService, 14번) */
+    static final String RIGHTS_GROUP = "PRIVACY_RIGHTS";
     private static final int RESEND_MINUTES = 10;
     static final int TITLE_MAX = 67, BODY_MAX = 5000;   // 본문 길이는 구현 상수
     private static final String SHORTAGE_TYPE = "DELIVERY_SHORTAGE_DAMAGE", AFTER_SERVICE = "AFTER_SERVICE";
@@ -56,6 +60,7 @@ public class InquiryService {
     }
 
     private final InquiryMapper mapper;
+    private final EvaluationMapper evaluations;
     private final InquiryPolicy policy;
     private final InquiryFiles files;
     private final MemberLockSupport memberLocks;
@@ -65,9 +70,10 @@ public class InquiryService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public InquiryService(InquiryMapper mapper, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
+    public InquiryService(InquiryMapper mapper, EvaluationMapper evaluations, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
                           PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
+        this.evaluations = evaluations;
         this.policy = policy;
         this.files = files;
         this.memberLocks = memberLocks;
@@ -82,7 +88,7 @@ public class InquiryService {
 
     public String open(long memberId, Input in, List<MultipartFile> photos, SalesChannel channel) {
         InquiryPolicy.Type type = policy.type(in.type());
-        if (type == null || !type.open()) throw invalid("문의 유형을 골라 주세요.");
+        if (type == null || !type.open() || RIGHTS_GROUP.equals(type.groupCd())) throw invalid("문의 유형을 골라 주세요.");
         String title = text(in.title(), TITLE_MAX, "제목"), body = text(in.body(), BODY_MAX, "내용");
         if (AFTER_SERVICE.equals(type.code()) && in.orderItemNo() == null && in.styleNo() == null) throw invalid("A/S는 상품을 골라 주세요.");
         requireWritable(memberId, type, in.orderNo() != null);   // 남의 주문이면 저장할 때 걸린다
@@ -244,7 +250,7 @@ public class InquiryService {
     // ---------------------------------------------------------------- 함께 쓰는 것 (답변과 배치도 씀)
 
     /** 회원을 공유로 잡은 뒤 문의를 잠근다 */
-    private Inquiry lock(long memberId, String inquiryNo) {
+    Inquiry lock(long memberId, String inquiryNo) {
         long id = own(memberId, inquiryNo).inquiryId;
         memberLocks.lockShared(memberId);
         Inquiry q = mapper.lock(id);
@@ -330,6 +336,13 @@ public class InquiryService {
         q.closedAt = now;
         retain(q, now.toLocalDate());
         change(q, status, note, now);
+        // 만족도는 상담원이 답한 문의에만 묻는다. 개인정보 요구와 권리침해 신고는 상담이 아니다 (CL-224 A)
+        if ("CLOSED".equals(status) && q.firstRespondedAt != null && !"PRIVACY_REQUEST".equals(q.inquiryKindCd) && !"RIGHTS_INFRINGEMENT".equals(q.inquiryKindCd)) {
+            Evaluation e = new Evaluation();
+            e.inquiryId = q.inquiryId;
+            e.satisfactionDueAt = now.plusDays(policy.satisfactionDays());
+            evaluations.ask(e);
+        }
     }
 
     /** 탈퇴 확정이 닫은 것의 이력. 행은 보관 UPDATE가 함께 고친다 */
