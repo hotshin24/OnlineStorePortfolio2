@@ -10,7 +10,6 @@ import com.shop.member.idv.IdentityResult;
 import com.shop.member.idv.IdentityVerificationClient;
 import com.shop.member.mapper.IdentityVerificationLogMapper;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
