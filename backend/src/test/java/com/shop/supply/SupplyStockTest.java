@@ -48,8 +48,12 @@ class SupplyStockTest {
 
     long maxItem, maxStock, maxLedger, maxException, maxLog, maxRun, maxSend;
 
+    private java.util.List<java.util.Map<String, Object>> shelves;
+
     @BeforeEach
     void setUp() {
+        shelves = jdbc.queryForList("SELECT WAREHOUSE_ID, LOCATION_STOCK_STARTED_AT FROM SCM_WAREHOUSE");
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NULL");   // 테스트 데이터는 두 창고가 선반 재고를 켠 뒤의 모습이다. 켠 창고의 이동은 막혀 있다
         maxItem = max("SUPPLY_ITEM_ID", "SCM_SUPPLY_ITEM");
         maxStock = max("SUPPLY_STOCK_ID", "INV_SUPPLY_STOCK");
         maxLedger = max("SUPPLY_LEDGER_ID", "INV_SUPPLY_LEDGER");
@@ -61,6 +65,7 @@ class SupplyStockTest {
 
     @AfterEach
     void restore() {
+        for (var w : shelves) jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = ? WHERE WAREHOUSE_ID = ?", w.get("LOCATION_STOCK_STARTED_AT"), w.get("WAREHOUSE_ID"));
         jdbc.update("DELETE FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID > ? ORDER BY SUPPLY_LEDGER_ID DESC", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
         jdbc.update("DELETE FROM INV_SUPPLY_STOCK WHERE SUPPLY_STOCK_ID > ?", maxStock);
