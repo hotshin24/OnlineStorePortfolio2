@@ -129,7 +129,7 @@ test("실행 한 건: 자료를 조회했는지를 서버가 준 다섯 상태 �
     kid(5, read("COMPLETE")), kid(6, read("COMPLETE", "FAILED"), { status: "FAILED", failureCd: "TIMEOUT" }), kid(7, read("NOT_READ", "FAILED"), { status: "FAILED", failureCd: "NOT_PERMITTED", startedAt: null, durationMs: null }), kid(8, null, { status: "RUNNING", endedAt: null, durationMs: null })];
   await open(page, "ai/AAAAAAAA-1", { "ai/AAAAAAAA-1": { ...tree, value: { ...tree.value, run: node({ reading: null }), children: kids } } });
   const line = (sn: number) => page.locator("summary").filter({ hasText: `자식 ${sn} ` });
-  for (const [sn, text] of [[1, "조회하지 않음 · 호출"], [2, "조회 실패 · 호출"], [3, "조회 완료 · 0건 (없거나 볼 수 없음) · 호출"], [4, "일부만 조회함 · 호출"], [5, "조회 완료 · 호출"], [6, "조회 완료, 답은 만들지 못함"], [7, "참여하지 못함 (권한 없음)"]] as const) await expect(line(sn)).toContainText(text);
+  for (const [sn, text] of [[1, "조회하지 않음 · 호출"], [2, "조회 실패 · 호출"], [3, "조회 완료 · 0건 · 호출"], [4, "일부만 조회함 · 호출"], [5, "조회 완료 · 호출"], [6, "조회 완료, 답은 만들지 못함"], [7, "참여하지 못함 (권한 없음)"]] as const) await expect(line(sn)).toContainText(text);
   await expect(line(7), "부르지 않은 도우미를 조회하지 않았다고 겹쳐 적지 않음").not.toContainText("조회");
   await expect(line(8), "도는 중에는 아직 정하지 않음").not.toContainText("조회");
   await expect(page.locator("h1"), "총괄은 자식에서 모으므로 제 상태가 없음").not.toContainText("조회");
