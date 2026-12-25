@@ -1,0 +1,22 @@
+-- V317__scm_settlement_pre_opening_return.sql: 4차 테이블 0개, 앞 테이블 2개 고침
+-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B
+
+SET NAMES utf8mb4;
+
+ALTER TABLE SCM_SETTLEMENT_REVENUE_LEDGER
+  DROP CHECK CK_SCM_SETTLEMENT_REVENUE_LEDGER_REVENUE_EVENT_CD,
+  DROP CHECK CK_SCM_SETTLEMENT_REVENUE_LEDGER_REFUND_FEE_ONLY,
+  DROP CHECK CK_SCM_SETTLEMENT_REVENUE_LEDGER_RETURN_SIGN,
+  MODIFY COLUMN LEDGER_KEY_VAL VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '원장 중복 방지 키 | Ledger Idempotency Key | 같은 사건을 두 번 넣지 않게 한다(배치 재실행). 형식: RECOGNIZE:{주문 상품 상태 이력 ID}, REVERSE:{이력 ID}, RETURN:{클레임 상품 ID}, DELIVERY_FEE:{주문 ID}, CLAIM_FEE:{클레임 ID}, RESHIP_COST:{운송장 ID}:{출고 요청 상품 ID}, PICKUP_COST:{회수 운송장 ID}:{회수 요청 상품 ID}, CORRECT:{원래 원장 ID}:{순번}, PRE_OPENING_RETURN:{클레임 상품 ID}, PRE_OPENING_REVERSAL:{되돌린 이력 ID} (WC-461 A). 배송비 키: DELIVERY_FEE:{BASE 또는 REMOTE_AREA}:{주문 ID}:{배송 완료 이력 ID}, DELIVERY_FEE:WAIVED:{주문 ID}(무료배송 조건이 깨져 받은 것, 주문마다 한 번), CLAIM_FEE:{구분}:{클레임 ID}, 환불 FEE_REFUND:{원래 원장 ID}:{환불 요청 ID}, 되돌림 REVERSE_FEE:{원래 원장 ID}:{이력 ID} (WC-431 A).',
+  MODIFY COLUMN ORIGINAL_RECOGNITION_YM VARCHAR(6) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '원래 인식 연월 | Original Recognition Year Month | 되돌림·정정이면 처음 인식한 달. 처음 인식 행은 배송 완료된 달이다. 보통 인식 연월과 같고, 가마감한 달의 일을 다음 열린 달에 넣으면 앞 달이다. 원래 달 기준 반품률과 수정 신고 대상을 찾는다 (WC-21 A, WC-48 A).',
+  MODIFY COLUMN VAT_AMT DECIMAL(15,0) NOT NULL DEFAULT 0 COMMENT '순매출 안의 부가세 | Value Added Tax within Net Revenue | 과세 상품이면 순매출 ÷ 11, 원 미만의 처리(버림, 반올림)는 정책값이고 회계 검토 뒤 확정 (미확정, WC-459 B), 면세면 0. 회계 매출용 분리이고 신고 금액은 부가세 신고 집계가 기준이다.',
+  MODIFY COLUMN ORDER_ITEM_STATUS_HIST_ID BIGINT NULL COMMENT '근거 상태 이력 식별 번호 | Basis Order Item Status History Identifier | 인식·되돌림의 근거인 배송 완료 판정 이력 (WC-18 B). 정산 전 판매의 반품이면 정산을 열기 전의 그 배송 완료 이력 (WC-461 A).',
+  MODIFY COLUMN REFUND_REQUEST_ID BIGINT NULL COMMENT '근거 환불 요청 식별 번호 | Source Refund Request Identifier | 환불로 생긴 배송비 줄과 정산 전 판매의 반품이면 결제 환불 요청. 정산 전 판매의 금액은 그 요청의 실제 환불 금액에서 읽는다 (WC-461 A). 환불액이 0원이면 환불 요청이 없어 비고, 그때 키는 주문 번호로 만든다.',
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_REVENUE_LEDGER_REVENUE_EVENT_CD CHECK (REVENUE_EVENT_CD IN ('RECOGNITION', 'RECOGNITION_REVERSAL', 'RETURN', 'CORRECTION', 'RESHIP_COST', 'PICKUP_COST', 'DELIVERY_FEE', 'CLAIM_FEE', 'PRE_OPENING_RETURN')),
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_REVENUE_LEDGER_REFUND_FEE_ONLY CHECK (REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL OR REVENUE_EVENT_CD = 'PRE_OPENING_RETURN'),
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_REVENUE_LEDGER_RETURN_SIGN CHECK (REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN', 'PRE_OPENING_RETURN') OR (RECOGNIZED_QTY <= -1 AND GROSS_SALES_AMT <= 0 AND DISCOUNT_AMT <= 0 AND POINT_USED_AMT <= 0 AND NET_REVENUE_AMT <= 0 AND VAT_AMT <= 0 AND (COST_AMT IS NULL OR COST_AMT <= 0))),
+  ADD CONSTRAINT CK_SCM_SETTLEMENT_REVENUE_LEDGER_PRE_OPENING_RETURN CHECK (REVENUE_EVENT_CD <> 'PRE_OPENING_RETURN' OR (ORIGINAL_REVENUE_LEDGER_ID IS NULL AND ORDER_ITEM_STATUS_HIST_ID IS NOT NULL AND (REFUND_REQUEST_ID IS NULL OR CLAIM_ITEM_ID IS NOT NULL)));
+
+ALTER TABLE SCM_SETTLEMENT_BANK_TRANSACTION
+  MODIFY COLUMN MATCHED_TABLE_NM VARCHAR(64) NULL COMMENT '맞춘 테이블 물리명 | Matched Table Physical Name | 값 참조 (WC-36 A). 예: PAY_DEPOSIT_PAYOUT_REQUEST, SCM_SUPPLIER_PAYMENT(협력사 대금, WC-70 A), 택배사 배상 입금이면 DLV_WAYBILL_ACCIDENT 또는 DLV_PICKUP_WAYBILL_ACCIDENT (WC-66 A). 업체 대금처럼 우리 행이 없으면 NULL.';

@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 249), '3 ': (270, 309)}   # 뒤에 덧댄 자리는 열쇠에 빈칸을 더해 적는다. 누구 번호인지는 next/README.md
+RANGE = {'2': (50, 89), '3': (90, 129), '4': (130, 169), '2 ': (200, 249), '3 ': (270, 309), '4 ': (310, 349)}   # 뒤에 덧댄 자리는 열쇠에 빈칸을 더해 적는다. 누구 번호인지는 next/README.md
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
@@ -271,7 +271,14 @@ def build(g, units, folder):
                 elif k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
                 acts += [(0 if re.match('DROP (?:CHECK|KEY)', l) else 1 if 'COLUMN' in l else 2, l) for l in ls]
             for n in {x for x in pick if not x.startswith('FK_')} - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
-            if acts: body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in sorted(acts, key=lambda x: x[0])) + ';\n')
+            fill = u.get('fill', {}).get(t)   # 새 칸을 더한 뒤 검사를 걸기 전에, 이미 있는 행을 채우는 SQL
+            alter = lambda ls: f'ALTER TABLE {t}\n  ' + ',\n  '.join(ls) + ';\n'
+            acts.sort(key=lambda x: x[0])
+            if fill:
+                a, b = [l for o_, l in acts if o_ < 2], [l for o_, l in acts if o_ == 2]
+                if not a or not b: bad.append(f"{u['file']}: fill을 쓸 칸이나 검사가 없음 {t}")
+                body += [alter(a), f'-- 이미 있는 행\n{fill};\n', alter(b)]
+            elif acts: body.append(alter(l for _o, l in acts))
         fk, pre = [], []
         new_here = {t for _f, t in u.get('tables', [])}
         for n, (c, cols, p, pc) in g.wfk.items():
