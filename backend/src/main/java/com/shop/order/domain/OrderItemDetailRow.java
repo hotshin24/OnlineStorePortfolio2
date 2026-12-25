@@ -16,6 +16,8 @@ public class OrderItemDetailRow extends Audited {
     public long itemProductCouponDiscountAmt;
     public Long cartMemberCouponId;
     public long itemCartCouponDiscountAmt;
+    public long itemPurchasePointUsedAmt;
+    public long itemOtherPointUsedAmt;
     public BigDecimal pointEarnRt;
     public long expectedPointEarnAmt;
     public String deliveryServiceTypeCd = "STANDARD";

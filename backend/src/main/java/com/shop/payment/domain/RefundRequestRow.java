@@ -20,6 +20,9 @@ public class RefundRequestRow extends Audited {
     public String outOfStockProcessKeyVal;
     public long refundTotalAmt;
     public long paymentRefundAmt;
+    /** 되돌리는 적립금. 환불 요청을 만들 때 바로 되돌려 완료 금액과 언제나 같다 */
+    public long pointRestoreAmt;
+    public long pointRestoreCompletedAmt;
     public String refundRequestStatusCd = "REQUESTED";
     public long paymentRefundCompletedAmt;
     public LocalDateTime refundRequestStatusChangedAt;
@@ -31,10 +34,6 @@ public class RefundRequestRow extends Audited {
     public LocalDateTime refundHoldStartedAt;
     public LocalDate refundBaseDt;
     public LocalDate refundDueDt;
-    /** 이번 요청에서 뺀 면제 배송비 (저장하지 않음, 응답용, IM-460 A) */
-    public transient long waivedDeliveryFeeDeductedAmt;
-    /** 이번 환불에 더한 처음 낸 배송비 (응답용, STB-73) */
-    public transient long deliveryFeeRefundedAmt;
 
     public String expectStatusCd;
 

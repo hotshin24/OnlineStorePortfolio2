@@ -83,7 +83,15 @@ public class AdminQueryService {
 
     public record ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
                                  String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
-                                 boolean shortageOnly, boolean cancelStalled, boolean dispatchStalled, boolean cutoffMissed, String sort) {
+                                 boolean shortageOnly, boolean cancelStalled, boolean dispatchStalled, boolean cutoffMissed, String sort, boolean missingOpen) {
+        /** 못 받은 수량이 남은 박스 조건(IM-982) 전 호출과 같은 조건 */
+        public ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
+                              String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
+                              boolean shortageOnly, boolean cancelStalled, boolean dispatchStalled, boolean cutoffMissed, String sort) {
+            this(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo, reason, serviceType, holdOnly, openOnly, overdue, dueSoon,
+                    shortageOnly, cancelStalled, dispatchStalled, cutoffMissed, sort, false);
+        }
+
         /** 당일 출고 마감 조건(IM-964 B) 전 호출과 같은 조건 */
         public ShipmentSearch(LocalDate from, LocalDate to, String status, Long warehouseId, String orderNo, String shipmentNo, String trackingNo,
                               String reason, String serviceType, boolean holdOnly, boolean openOnly, boolean overdue, boolean dueSoon,
@@ -343,7 +351,7 @@ public class AdminQueryService {
 
     /** 출고 정체 건수 (관리자 24 IM-811 B 홈 카드): 목록의 두 정체 조건과 같은 조회로 셈. 건수만이라 개인정보·접속 기록 없음 */
     public record StallCounts(long cancelStalledCnt, long dispatchStalledCnt, long cancelStalledHours, long dispatchStalledHours,
-                              long cutoffMissedCnt, ShipCutoff cutoff, long dueSoonHours) {}
+                              long cutoffMissedCnt, ShipCutoff cutoff, long dueSoonHours, long missingOpenCnt) {}
 
     /**
      * 당일 출고 마감 (구현 IM-964 B). time = 정책값 SHIP_CUTOFF_TIME, shipmentWorkDay = 오늘이 출고 작업일인가, passed = 오늘 마감이 지났는가(작업일일 때만).
@@ -371,13 +379,15 @@ public class AdminQueryService {
 
     public StallCounts shipmentStallCounts(List<Long> warehouseScopes) {
         long ch = policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS), dh = policies.number(PolicyKey.DELIVERY_DISPATCH_STALLED_HOURS);
-        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new StallCounts(0, 0, ch, dh, 0, shipCutoff(), shipDueSoonHours());
+        if (warehouseScopes != null && warehouseScopes.isEmpty()) return new StallCounts(0, 0, ch, dh, 0, shipCutoff(), shipDueSoonHours(), 0);
+        ShipmentSearch missing = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, false, false, false, null, true);
         ShipmentSearch cancel = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, true, false, null);
         ShipmentSearch dispatch = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, false, true, null);
         ShipmentSearch cutoff = new ShipmentSearch(null, null, null, null, null, null, null, null, null, false, false, false, false, false, false, false, true, null);
         return new StallCounts(mapper.countShipments(shipmentFilter(cancel, warehouseScopes, new StringBuilder())),
                 mapper.countShipments(shipmentFilter(dispatch, warehouseScopes, new StringBuilder())), ch, dh,
-                mapper.countShipments(shipmentFilter(cutoff, warehouseScopes, new StringBuilder())), shipCutoff(), shipDueSoonHours());
+                mapper.countShipments(shipmentFilter(cutoff, warehouseScopes, new StringBuilder())), shipCutoff(), shipDueSoonHours(),
+                mapper.countShipments(shipmentFilter(missing, warehouseScopes, new StringBuilder())));
     }
 
     /** 출고 목록 엑셀: 출고 요청 1건 = 1줄, 수량 합계와 송장번호 (구현 IM-651 A). 이름·회원 번호는 읽지도 않는다 (IM-652 A) */
@@ -425,6 +435,8 @@ public class AdminQueryService {
         }
         f.shortageOnly = s.shortageOnly();
         if (f.shortageOnly) c.append(", 결품 있음");
+        f.missingOpen = s.missingOpen();
+        if (f.missingOpen) c.append(", 못 받은 수량 남음");
         // 출고 정체 (IM-800 A): 기준 시간은 정책값 DELIVERY_POLICY, 출발 전 취소 확인 지연과 출발 대기 정체
         if (s.cancelStalled()) {
             f.cancelRequestedBefore = LocalDateTime.now(clock).minusHours(policies.number(PolicyKey.DELIVERY_CANCEL_STALLED_HOURS));
@@ -440,7 +452,7 @@ public class AdminQueryService {
         if (f.sortDue) c.append(", 기한 순");
         // 미출고만·기한 조건은 기간 없이 (출고 요청은 파티션이 없고 (상태, 적용 기한) 인덱스로 읽음, 설계 배송 화면 ①)
         boolean exact = f.orderNo != null || f.shipmentNo != null || f.trackingNo != null || f.openOnly || s.overdue() || s.dueSoon()
-                || s.cancelStalled() || s.dispatchStalled() || s.cutoffMissed();
+                || s.cancelStalled() || s.dispatchStalled() || s.cutoffMissed() || s.missingOpen();
         period(f, c, "출고 요청 일시", s.from(), s.to(), exact, props.orderDefaultDays(), props.shipmentMaxDays());
         return f;
     }

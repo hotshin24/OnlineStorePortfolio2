@@ -10,6 +10,7 @@ import com.shop.inquiry.domain.InquiryRows.Attachment;
 import com.shop.inquiry.domain.InquiryRows.Inquiry;
 import com.shop.inquiry.domain.GuestRows.LegalRequest;
 import com.shop.inquiry.mapper.GuestInquiryMapper;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.QuestionMapper;
 import com.shop.notification.domain.NotificationType;
@@ -40,6 +41,7 @@ public class InquiryJobs {
     private final BatchRunner runner;
     private final InquiryMapper mapper;
     private final GuestInquiryMapper guests;
+    private final EvaluationMapper evaluations;
     private final QuestionMapper questions;
     private final InquiryService inquiries;
     private final InquiryFiles files;
@@ -47,11 +49,12 @@ public class InquiryJobs {
     private final NotificationService notifications;
     private final TransactionTemplate tx;
 
-    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, GuestInquiryMapper guests, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
+    public InquiryJobs(BatchRunner runner, InquiryMapper mapper, GuestInquiryMapper guests, EvaluationMapper evaluations, QuestionMapper questions, InquiryService inquiries, InquiryFiles files, InquiryPolicy policy, NotificationService notifications,
                        PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.guests = guests;
+        this.evaluations = evaluations;
         this.questions = questions;
         this.inquiries = inquiries;
         this.files = files;
@@ -133,6 +136,7 @@ public class InquiryJobs {
                     guests.deleteLegal(id);
                     guests.deleteApplicant(id);
                     mapper.deleteAttachments(id);
+                    evaluations.delete(id);   // 표시한 글을 가리키므로 글보다 먼저
                     mapper.deleteMessages(id);
                     mapper.deleteHistory(id);
                     mapper.retireNo(id);

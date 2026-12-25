@@ -82,9 +82,15 @@ class ReviewFlowTest {
     @Autowired MediaStorage storage;
 
     @Autowired ReviewHelpfulService helpful;
+    @Autowired ReviewReplyService replies;
+    @Autowired ReviewBodyInfoService bodies;
+    @Autowired com.shop.member.service.ConsentService consents;
     @Autowired ReviewLinkService links;
     @Autowired ReviewRetentionService retention;
     @Autowired ReviewMonitorService monitor;
+    @Autowired com.shop.payment.point.PointLedgerService points;
+    @Autowired com.shop.promotion.service.DiscountBudgetService budgets;
+    @Autowired com.shop.order.service.PurchaseConfirmService confirms;
     @Autowired com.shop.review.mapper.ReviewJobMapper jobMapper;
     @Autowired com.shop.common.code.CodeCache codes;
     @Autowired com.shop.batch.BatchRunner batches;
@@ -293,6 +299,324 @@ class ReviewFlowTest {
         write(b);
     }
 
+    private void byAdmin(long adminUserId, Runnable r) {
+        com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(adminUserId), () -> { r.run(); return 0; });
+    }
+
+    private List<Long> replyReports(long id) {
+        return jdbc.queryForList("SELECT REVIEW_REPORT_ID FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_TARGET_CD = 'SELLER_REPLY' AND REPORT_RESULT_CD = 'PENDING' ORDER BY 1", Long.class, id);
+    }
+
+    private void reportReply(int member, long id) {
+        reports.report(BASE + member, id, "SELLER_REPLY", null, "ABUSIVE", null, SalesChannel.PC);
+    }
+
+    private boolean allowed(long id, long adminUserId, String action) {
+        return list(adminQueries.detail(id, adminUserId, List.of("PRM_REVIEW:READ", "PRM_REVIEW:WRITE")).body(), "actions").stream()
+                .filter(x -> action.equals(x.get("action"))).allMatch(x -> Boolean.TRUE.equals(x.get("allowed")));
+    }
+
+    @Test
+    @DisplayName("판매자 답글: 고객에게 보이고, 신고가 와도 상품평과 답글이 그대로다. 쓰거나 고친 관리자는 그 신고를 처리하지 못하고 다른 관리자가 고친다. 앞의 글과 까닭이 남는다 (PM-431 A)")
+    void sellerReply() {
+        Item a = buy(1);
+        buy(2);
+        buy(3);
+        long id = write(a);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(2, id));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> byAdmin(HIDER, () -> replies.write(id, ver(id), "010-1234-5678로 전화 주세요", null, null, HIDER)));
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "고객님 체형 문제입니다", null, null, HIDER));
+        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 10).items()).filteredOn(x -> x.reviewId() == id).singleElement()
+                .satisfies(x -> assertThat(x.sellerReply().text()).isEqualTo("고객님 체형 문제입니다"));
+
+        reportReply(1, id);   // 상품평을 쓴 고객도 답글은 신고한다
+        reportReply(2, id);
+        refused(ErrorCode.REVIEW_ALREADY_REPORTED, () -> reportReply(2, id));
+        assertThat(jdbc.queryForMap("SELECT REVIEW_STATUS_CD, OPEN_REPORT_CNT FROM PRM_REVIEW WHERE REVIEW_ID = ?", id).values().toString()).isEqualTo("[PUBLISHED, 0]");
+        List<Long> seen = replyReports(id);
+        assertThat(allowed(id, HIDER, "REPLY_WRITE")).isFalse();
+        assertThat(allowed(id, APPROVER, "REPLY_WRITE")).isTrue();
+        assertThat(allowed(id, APPROVER, "REPORT_PROCESS")).as("답글 신고는 상품평의 신고 처리로 다루지 않는다").isFalse();
+        for (Runnable r : List.<Runnable>of(() -> replies.write(id, ver(id), "고침", "까닭", seen, HIDER), () -> replies.remove(id, ver(id), "까닭", seen, HIDER),
+                () -> replies.dismiss(id, ver(id), seen, null, "문제없음", HIDER))) refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(HIDER, r));
+
+        reportReply(3, id);   // 화면을 연 뒤에 온 신고
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> byAdmin(APPROVER, () -> replies.write(id, ver(id), "불편을 드려 죄송합니다", "부적절한 표현", seen, APPROVER)));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> byAdmin(APPROVER, () -> replies.write(id, ver(id), "불편을 드려 죄송합니다", " ", replyReports(id), APPROVER)));
+        byAdmin(APPROVER, () -> replies.write(id, ver(id), "불편을 드려 죄송합니다", "부적절한 표현", replyReports(id), APPROVER));
+        assertThat(replyReports(id)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD = 'ACCEPTED'", Integer.class, id)).isEqualTo(3);
+        List<Map<String, Object>> history = list(adminQueries.detail(id, ROOT, List.of()).body(), "replyHistory");
+        assertThat(history).extracting(x -> x.get("beforeText")).containsExactly("고객님 체형 문제입니다", null);
+        assertThat(history.getFirst().get("reason")).isEqualTo("부적절한 표현");
+
+        buy(4);
+        reportReply(4, id);
+        for (long who : List.of(HIDER, APPROVER)) refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(who, () -> replies.dismiss(id, ver(id), replyReports(id), null, "문제없음", who)));   // 처음 쓴 사람도, 고친 사람도
+        byAdmin(ROOT, () -> replies.dismiss(id, ver(id), replyReports(id), replyReports(id), "문제없음", ROOT));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND FALSE_REPORT_YN = 'Y'", Integer.class, id)).isEqualTo(1);
+
+        byAdmin(APPROVER, () -> replies.remove(id, ver(id), "잘못 단 답글", null, APPROVER));   // 신고가 없으면 고친 사람도 내린다
+        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 10).items()).filteredOn(x -> x.reviewId() == id).singleElement()
+                .satisfies(x -> assertThat(x.sellerReply()).isNull());
+        assertThat(jdbc.queryForObject("SELECT REVIEW_STATUS_CD FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id)).isEqualTo("PUBLISHED");
+    }
+
+    private Object replyText(long id) {
+        return queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 10).items().stream().filter(x -> x.reviewId() == id).findFirst().orElseThrow().sellerReply();
+    }
+
+    @Test
+    @DisplayName("답글 임시 숨김: 서로 다른 회원 5명이 신고하면 답글만 가린다. 새 회원은 세지 않고, 상품평과 별점은 그대로다. 기각하거나 고치면 다시 보이고, 바뀐 답글은 다시 신고할 수 있다 (답글-숨김 조건부 B)")
+    void replyHidden() {
+        Item a = buy(1);
+        for (int n = 2; n <= 7; n++) buy(n);
+        long id = write(a);
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "처음 답글", null, null, HIDER));
+        jdbc.update("UPDATE MBR_MEMBER SET JOINED_AT = ? WHERE MEMBER_ID = ?", NOW.minusDays(6), BASE + 2);
+        for (int n = 2; n <= 6; n++) reportReply(n, id);
+        assertThat(replyText(id)).as("가입 7일 미만은 받되 세지 않는다").isNotNull();
+        assertThat(list(adminQueries.detail(id, ROOT, List.of()).body(), "reports")).extracting(x -> x.get("notCountedReason")).containsExactlyInAnyOrder("NEW_MEMBER", null, null, null, null);
+
+        reportReply(7, id);
+        assertThat(replyText(id)).isNull();
+        assertThat(jdbc.queryForMap("SELECT REVIEW_STATUS_CD, OPEN_REPORT_CNT, CURRENT_REVIEW_MODERATION_ID FROM PRM_REVIEW WHERE REVIEW_ID = ?", id).values().toString()).isEqualTo("[PUBLISHED, 0, null]");
+        assertThat(jdbc.queryForMap("SELECT MODERATION_TARGET_CD, MODERATION_STATUS_CD, REPORT_CNT FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ?", id).values().toString()).isEqualTo("[SELLER_REPLY, ACTIVE, 5]");
+        assertThat(queries.mineOne(a.memberId, id)).satisfies(m -> { assertThat(m.replyUnderReview()).isTrue(); assertThat(m.sellerReply()).isNull(); assertThat(m.status()).isEqualTo("PUBLISHED"); });
+        assertThat(queries.reactions(BASE + 7, List.of(id)).getFirst()).satisfies(r -> { assertThat(r.replyReportedByMe()).isTrue(); assertThat(r.reportedByMe()).isFalse(); });
+        assertThat(((Map<?, ?>) adminQueries.detail(id, ROOT, List.of()).body().get("sellerReply")).get("hiddenAt")).isEqualTo(NOW);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(1, id));
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(HIDER, () -> replies.dismiss(id, ver(id), replyReports(id), null, "문제없음", HIDER)));
+
+        List<Long> all = replyReports(id);
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), all.subList(0, 3), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).as("남은 신고를 모두 볼 때까지 가린다").isNull();
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), all.subList(3, 6), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).isNotNull();
+
+        clock.set(NOW.plusHours(1));
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "고친 답글", "설명 보탬", null, HIDER));
+        for (int n = 3; n <= 7; n++) reportReply(n, id);   // 앞 답글을 신고한 회원도 바뀐 답글은 다시 신고한다
+        assertThat(replyText(id)).isNull();
+        clock.set(NOW.plusHours(2));
+        byAdmin(APPROVER, () -> replies.write(id, ver(id), "다시 고친 답글", "부적절한 표현", replyReports(id), APPROVER));
+        assertThat(replyText(id)).isNotNull();
+        assertThat(jdbc.queryForList("SELECT MODERATION_STATUS_CD FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ?", String.class, id)).containsOnly("REPUBLISHED");
+
+        for (int n = 3; n <= 7; n++) reportReply(n, id);
+        submits.delete(a.memberId, id);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_MODERATION WHERE REVIEW_ID = ? AND MODERATION_STATUS_CD = 'ACTIVE'", Integer.class, id)).isZero();
+        List<Long> left = replyReports(id);   // 상품평을 지운 뒤에도, 답글을 비운 뒤에도 남은 신고를 닫을 수 있다
+        assertThat(left).hasSize(5);
+        byAdmin(ROOT, () -> replies.dismiss(id, ver(id), left.subList(0, 2), null, "지운 상품평", ROOT));
+        jdbc.update("UPDATE PRM_REVIEW SET REVIEW_BODY_CN = NULL, DETAIL_RATING_JSON = NULL, SELLER_REPLY_CN = NULL, SELLER_REPLIED_BY_ADMIN_USER_ID = NULL, SELLER_REPLIED_AT = NULL, SELLER_REPLY_UPDATED_AT = NULL, CONTENT_PURGED_AT = ? WHERE REVIEW_ID = ?", NOW.plusDays(31), id);
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), left.subList(2, 5), null, "지운 상품평", APPROVER)));
+        byAdmin(ROOT, () -> replies.dismiss(id, ver(id), left.subList(2, 5), null, "지운 상품평", ROOT));
+        assertThat(replyReports(id)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("신고 취소: 처리 전의 자기 신고만 거두고 세지 않는다. 다시 신고하지 못하고, 이미 가려진 글과 답글은 담당자가 볼 때까지 그대로다")
+    void cancelReport() {
+        Item a = buy(1);
+        for (int n = 2; n <= 6; n++) buy(n);
+        long id = write(a);
+        for (int n = 2; n <= 5; n++) report(n, id, null);
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().reportCancelable()).isTrue();
+        reports.cancel(BASE + 2, id, "BODY", null);
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst()).satisfies(r -> { assertThat(r.reportCancelable()).isFalse(); assertThat(r.reportedByMe()).isTrue(); });
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> reports.cancel(BASE + 2, id, "BODY", null));
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> reports.cancel(BASE + 7, id, "BODY", null));
+        refused(ErrorCode.REVIEW_ALREADY_REPORTED, () -> report(2, id, null));
+        report(6, id, null);
+        assertThat(statusOf(id)).as("거둔 하나를 빼면 네 명").isEqualTo("PUBLISHED");
+        buy(7);
+        report(7, id, null);
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        for (int n = 3; n <= 7; n++) reports.cancel(BASE + n, id, "BODY", null);
+        assertThat(statusOf(id)).as("모두 거두어도 저절로 풀지 않는다").isEqualTo("HIDDEN");
+        byAdmin(APPROVER, () -> admin.republish(id, ver(id)));
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
+
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "답글", null, null, HIDER));
+        for (int n = 2; n <= 6; n++) reportReply(n, id);
+        for (int n = 2; n <= 6; n++) reports.cancel(BASE + n, id, "SELLER_REPLY", null);
+        assertThat(replyText(id)).isNull();
+        assertThat(violations(NOW)).isEmpty();
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(HIDER, () -> replies.dismiss(id, ver(id), List.of(), null, "문제없음", HIDER)));
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), List.of(), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).isNotNull();
+        assertThat(jdbc.queryForList("SELECT DISTINCT PROCESSED_BY_ADMIN_USER_ID FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD = 'CANCELED'", Long.class, id)).containsExactly((Long) null);
+    }
+
+    // ---------------------------------------------------------------- 적립 (PM-408 A). 테스트 데이터에는 포토 2,000원 정책(107)만 있어 작성 500원을 더한다
+
+    /** @param budget 예산. 없으면 null @return 정책 번호 */
+    private long writtenPolicy(long amt, Long budget) {
+        long id = BASE + 501;
+        clone("PRM_DISCOUNT_POLICY", "DISCOUNT_POLICY_ID = 107", Map.of("DISCOUNT_POLICY_ID", "" + id, "DISCOUNT_POLICY_NO", "'PRM26119901'", "DISCOUNT_AMT", "" + amt));
+        clone("PRM_DISCOUNT_POLICY_RULE", "DISCOUNT_POLICY_ID = 107", Map.of("DISCOUNT_POLICY_ID", "" + id, "ACCRUAL_TRIGGER_CD", "'REVIEW_WRITTEN'",
+                "BUDGET_AMT", "" + budget, "BUDGET_EXHAUSTION_BASE_AMT", budget == null ? "NULL" : "" + amt));
+        return id;
+    }
+
+    /** 적립마다 "유형 금액 거둔 금액 상태" */
+    private List<String> rewardsOf(long id) {
+        return jdbc.queryForList("SELECT CONCAT_WS(' ', REWARD_TYPE_CD, REWARD_AMT, REVOKED_AMT, REWARD_STATUS_CD) FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ? ORDER BY REVIEW_REWARD_ID", String.class, id);
+    }
+
+    private long budgetUsed(long policyId) {
+        return jdbc.queryForObject("SELECT BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", Long.class, policyId);
+    }
+
+    private void editPhotos(Item i, long id, List<Long> keep, MultipartFile... add) {
+        submits.edit(i.memberId, id, ver(id), input(5, GOOD), keep, List.of(add));
+    }
+
+    private void waitForConfirm(Item i) {
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', PURCHASE_CONFIRMED_AT = NULL, PURCHASE_CONFIRMATION_METHOD_CD = NULL, FINAL_STATUS_REACHED_AT = NULL WHERE ORDER_ITEM_ID = ?", i.orderItemId);
+    }
+
+    @Test
+    @DisplayName("적립: 글 500원, 사진을 더하면 차이 1,500원, 사진을 빼면 그만큼 거두고 다시 올려도 주지 않는다. 지우면 모두 거둬 0원이고 원장과 맞다")
+    void rewardLife() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = write(a);
+        assertThat(points.balance(a.memberId)).isEqualTo(500);
+        editPhotos(a, id, List.of(), photo(200, 200));
+        assertThat(points.balance(a.memberId)).isEqualTo(2000);
+        editPhotos(a, id, List.of());
+        assertThat(points.balance(a.memberId)).isEqualTo(500);
+        editPhotos(a, id, List.of(), photo(200, 200));
+        assertThat(points.balance(a.memberId)).as("사진 몫은 평생 한 번").isEqualTo(500);
+        submits.delete(a.memberId, id);
+        submits.delete(a.memberId, id);
+        assertThat(points.balance(a.memberId)).isZero();
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED", "PHOTO_ADDED 1500 1500 REVOKED");
+        assertThat(monitor.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.queryForList("SELECT LEDGER_VERIFICATION_STATUS_CD FROM PRM_REVIEW_REWARD WHERE REVIEW_ID = ?", String.class, id)).containsOnly("MATCHED");
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("적립: 처음부터 사진으로 쓰면 2,000원, 사진을 모두 빼면 작성 적립 500원만 남는다. 신고로 잠시 가린 사진은 거두지 않는다")
+    void rewardPhoto() {
+        Item a = buy(1);
+        writtenPolicy(500, null);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        assertThat(points.balance(a.memberId)).isEqualTo(2000);
+        long media = mine(a, id).photos().getFirst().mediaId();
+        admin.hidePhoto(id, media, ver(id), "ABUSIVE", null, HIDER);
+        editPhotos(a, id, List.of(media));
+        assertThat(points.balance(a.memberId)).isEqualTo(2000);
+        admin.hide(id, ver(id), "ABUSIVE", null, HIDER);
+        assertThat(points.balance(a.memberId)).as("숨긴 것만으로는 거두지 않는다").isEqualTo(2000);
+        admin.republish(id, ver(id));
+        editPhotos(a, id, List.of());
+        assertThat(rewardsOf(id)).containsExactly("PHOTO_REVIEW_WRITTEN 2000 1500 PARTIALLY_REVOKED");
+        admin.delete(id, ver(id), "ABUSIVE", null, APPROVER);
+        assertThat(points.balance(a.memberId)).isZero();
+        assertThat(rewardsOf(id)).containsExactly("PHOTO_REVIEW_WRITTEN 2000 2000 REVOKED");
+    }
+
+    @Test
+    @DisplayName("적립: 구매 확정 전이면 예정이라 쓸 수 없고, 구매를 확정하면 쓸 수 있다. 예정인 동안 사진을 빼면 예정을 새로 만든다")
+    void rewardScheduled() {
+        Item a = buy(1), b = buy(2);
+        writtenPolicy(500, null);
+        waitForConfirm(a);
+        waitForConfirm(b);
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, input(5, GOOD), List.of(photo(200, 200)));
+        assertThat(points.balance(a.memberId)).isZero();
+        editPhotos(a, id, List.of());
+        assertThat(rewardsOf(id)).containsExactly("PHOTO_REVIEW_WRITTEN 2000 2000 REVOKED", "REVIEW_WRITTEN 500 0 GRANTED");
+        assertThat(points.balance(a.memberId)).isZero();
+        confirms.confirmByCustomer(a.memberId, a.orderNo, a.orderItemNo);
+        assertThat(points.balance(a.memberId)).isEqualTo(500);
+        assertThat(jdbc.queryForObject("SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ? AND POINT_LEDGER_STATUS_CD = 'CONFIRMED'", LocalDate.class, a.memberId)).isEqualTo(LocalDate.of(2027, 12, 6));
+
+        long other = write(b);
+        submits.delete(b.memberId, other);
+        confirms.confirmByCustomer(b.memberId, b.orderNo, b.orderItemNo);
+        assertThat(points.balance(b.memberId)).as("취소한 예정은 확정되지 않는다").isZero();
+        monitor.dailyCheck();
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("적립: 고객 사정으로 모두 반품하면 거두고, 돌려받은 것이 모두 회사 잘못이면 거두지 않는다 (PM-201 A)")
+    void rewardReturn() {
+        Item a = buy(1), b = buy(2);
+        writtenPolicy(500, null);
+        write(a);
+        write(b);
+        String no = "'C20261206-90000'";
+        clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + b.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + b.orderItemId, "MEMBER_ID", "" + b.memberId, "FAULT_PARTY_CD", "'SELLER'"));
+        clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + b.orderItemId, "CLAIM_ID", "" + b.orderItemId, "ORDER_ITEM_ID", "" + b.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
+                "CONFIRMED_REASON_CD", "'DEFECTIVE'"));
+        returned(a, 0);
+        returned(b, 0);
+        returned(a, 0);
+        assertThat(points.balance(a.memberId)).isZero();
+        assertThat(points.balance(b.memberId)).isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("적립: 예산이 모자라면 상품평은 쓰되 주지 않고 나중에 소급하지 않는다. 잔액이 모자라면 있는 만큼만 거두고, 예산도 거둔 만큼만 돌아온다")
+    void rewardBudget() {
+        Item a = buy(1), b = buy(2);
+        long policy = writtenPolicy(500, 700L);
+        long id = write(a), none = write(b);
+        assertThat(points.balance(b.memberId)).isZero();
+        assertThat(budgetUsed(policy)).isEqualTo(500);
+        inTx(() -> points.reserveUse(a.memberId, a.orderItemId, 300));
+        submits.delete(a.memberId, id);
+        assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 500 200 PARTIALLY_REVOKED");
+        assertThat(budgetUsed(policy)).isEqualTo(300);
+        editPhotos(b, none, List.of());
+        assertThat(rewardsOf(none)).isEmpty();
+        assertThat(violations(NOW)).as("못 거둔 것은 담당자가 본다").isEqualTo(List.of());
+    }
+
+    @Test
+    @DisplayName("예산 겹침: 같은 적립을 여덟 번 함께 적어도 한 번만 쓰고, 되돌리기 여덟 번도 한 번만 돌아온다. 적립과 되돌리기가 섞여도 교착이 없다")
+    void rewardBudgetConcurrent() throws Exception {
+        Item a = buy(1);
+        long policy = writtenPolicy(500, 10_000L);
+        write(a);
+        long ledger = jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PAY_POINT_LEDGER WHERE MEMBER_ID = ?", Long.class, a.memberId);
+        List<Callable<Object>> jobs = new ArrayList<>();
+        for (int n = 0; n < 8; n++) {
+            jobs.add(() -> { inTx(() -> budgets.accrue(policy, "TEST:1", 300, ledger, NOW)); return "ok"; });
+            jobs.add(() -> { inTx(() -> budgets.reverseAccrual(policy, "TEST:1", "X", 300, ledger, NOW)); return "ok"; });
+        }
+        assertThat(together(jobs)).containsOnly("ok");
+        inTx(() -> budgets.reverseAccrual(policy, "TEST:1", "X", 300, ledger, NOW));
+        assertThat(budgetUsed(policy)).isEqualTo(500);
+        refused(ErrorCode.BUDGET_EVENT_CONFLICT, () -> inTx(() -> budgets.reverseAccrual(policy, "TEST:1", "Y", 1, ledger, NOW)));
+    }
+
+    @Test
+    @DisplayName("적립 겹침: 지우기와 반품, 구매 확정과 지우기가 함께 와도 준 것보다 많이 거두지 않고 끝은 0원이다")
+    void rewardConcurrent() throws Exception {
+        writtenPolicy(500, 100_000L);
+        for (int n = 1; n <= 6; n++) {
+            Item i = buy(n);
+            if (n % 2 == 0) waitForConfirm(i);
+            long id = write(i);
+            boolean even = n % 2 == 0;
+            assertThat(together(List.of(
+                    () -> { submits.delete(i.memberId, id); return "ok"; },
+                    () -> { if (even) confirms.confirmByCustomer(i.memberId, i.orderNo, i.orderItemNo); else returned(i, 30); return "ok"; }))).as("차례 " + n).containsOnly("ok");
+            assertThat(points.balance(i.memberId)).isZero();
+            assertThat(rewardsOf(id)).containsExactly("REVIEW_WRITTEN 500 500 REVOKED");
+        }
+        assertThat(budgetUsed(BASE + 501)).isZero();
+        monitor.dailyCheck();
+        assertThat(violations(NOW)).isEmpty();
+    }
+
     private List<Object> rowsOf(long id) {
         List<Object> out = new ArrayList<>();
         for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()
@@ -317,6 +641,18 @@ class ReviewFlowTest {
     void clean() {
         String mine = "(SELECT REVIEW_ID FROM (SELECT REVIEW_ID FROM PRM_REVIEW WHERE ORDER_ITEM_ID > " + BASE + ") x)";
         jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID IN " + mine);
+        jdbc.update("DELETE FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID IN " + mine);
+        jdbc.update("UPDATE PRM_REVIEW_REWARD SET REPLACED_REVIEW_REWARD_ID = NULL WHERE REVIEW_ID IN " + mine);
+        jdbc.update("DELETE FROM PRM_REVIEW_REWARD WHERE REVIEW_ID IN " + mine);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID > ? AND SOURCE_BUDGET_LEDGER_ID IS NOT NULL", BASE);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID > ?", BASE);
+        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ? AND ORIGINAL_POINT_LEDGER_ID IS NOT NULL", BASE);
+        jdbc.update("DELETE FROM PAY_POINT_LEDGER WHERE MEMBER_ID > ?", BASE);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID > ?", BASE);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY WHERE DISCOUNT_POLICY_ID > ?", BASE);
+        jdbc.update("DELETE FROM CLM_CLAIM_ITEM WHERE CLAIM_ID > ?", BASE);
+        jdbc.update("DELETE FROM CLM_CLAIM WHERE CLAIM_ID > ?", BASE);
+        jdbc.update("DELETE FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM PRM_REVIEW_REPORT WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID IN " + mine);
         jdbc.update("DELETE FROM PRM_REVIEW_MEDIA WHERE REVIEW_ID IN " + mine);
@@ -334,6 +670,7 @@ class ReviewFlowTest {
         jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = 'N' WHERE CODE_CD = 'REVIEW_HELPFUL_GUARD_YN'");
         codes.reload();
         jdbc.update("DELETE FROM MBR_SANCTION WHERE MEMBER_ID > ?", BASE);
+        jdbc.update("DELETE FROM MBR_CONSENT WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID > ?", BASE);
         jdbc.update("DELETE FROM MBR_MEMBER WHERE MEMBER_ID > ?", BASE);
     }
@@ -422,6 +759,61 @@ class ReviewFlowTest {
     }
 
     // ----------------------------------------------------------------
+
+    private static Input body(Integer height, String size, Boolean shown, Boolean consent) {
+        return new Input(5, "TRUE_TO_SIZE", Map.of(), GOOD, List.of(), new ReviewBodyInfoService.Given(height, size, shown, consent), "PC", "127.0.0.1");
+    }
+
+    private Map<String, Object> bodyRow(long reviewId) {
+        return jdbc.queryForMap("SELECT HEIGHT_CM_VAL, COALESCE(USUAL_TOP_SIZE_CD, USUAL_BOTTOM_SIZE_CD, USUAL_WAIST_SIZE_CD, USUAL_SHOE_SIZE_CD) AS SIZE_CD, BODY_CONSENT_ID, BODY_DISCLOSED_YN, BODY_INFORMATION_PURGE_REASON_CD"
+                + " FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE REVIEW_ID = ?", reviewId);
+    }
+
+    private ReviewQueryService.ListedReview listed(long reviewId) {
+        return queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 30).items().stream().filter(l -> l.reviewId() == reviewId).findFirst().orElseThrow();
+    }
+
+    @Test
+    @DisplayName("키와 평소 사이즈: 동의해야 저장되고 처음은 비공개다. 공개한 것만 목록에 나오고, 빼거나 지우거나 동의를 거두면 없어진다")
+    void bodyInfo() {
+        Item a = buy(1), b = buy(2);
+        var options = queries.writable(a.memberId, a.orderNo, null, null).items().getFirst().bodyInfoOptions();
+        assertThat(options.consentNeeded()).isTrue();
+        assertThat(options.usualSizes()).isNotEmpty();
+        String size = options.usualSizes().getFirst();
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, size, true, null), List.of()));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(99, size, true, true), List.of()));
+        refused(ErrorCode.REVIEW_INPUT_INVALID, () -> submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, "NOPE", true, true), List.of()));
+        assertThat(consents.bodyConsentId(a.memberId)).as("거절된 요청은 동의도 남기지 않는다").isNull();
+
+        long id = submits.write(a.memberId, a.orderNo, a.orderItemNo, body(172, size, null, true), List.of());
+        Long consent = consents.bodyConsentId(a.memberId);
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", 172).containsEntry("SIZE_CD", size).containsEntry("BODY_CONSENT_ID", consent).containsEntry("BODY_DISCLOSED_YN", "N");
+        assertThat(listed(id).bodyInfo()).as("고르지 않으면 보이지 않는다").isNull();
+        assertThat(mine(a, id).bodyInfo().heightCm()).isEqualTo(172);
+        assertThat(mine(a, id).bodyInfoOptions().consentNeeded()).isFalse();
+
+        submits.edit(a.memberId, id, ver(id), body(173, null, true, null), List.of(), List.of());
+        assertThat(listed(id).bodyInfo()).isEqualTo(new ReviewBodyInfoService.View(173, null, true));
+        submits.edit(a.memberId, id, ver(id), input(5, GOOD), List.of(), List.of());
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("BODY_CONSENT_ID", null).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "DELETED_BY_WRITER");
+        submits.edit(a.memberId, id, ver(id), body(174, size, true, null), List.of(), List.of());
+        assertThat(bodyRow(id)).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", null);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> bodies.remove(b.memberId, id));
+        bodies.remove(a.memberId, id);
+        bodies.remove(a.memberId, id);
+        assertThat(mine(a, id).bodyInfo()).isNull();
+
+        submits.edit(a.memberId, id, ver(id), body(174, size, true, null), List.of(), List.of());
+        long other = submits.write(b.memberId, b.orderNo, b.orderItemNo, body(160, null, true, true), List.of());
+        consents.change(a.memberId, List.of(new com.shop.member.service.ConsentService.Change("BODY_INFORMATION", false, null)), "PC", "127.0.0.1");
+        assertThat(bodyRow(id)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("SIZE_CD", null).containsEntry("BODY_DISCLOSED_YN", "N").containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "CONSENT_REVOKED");
+        assertThat(listed(id).bodyInfo()).isNull();
+        assertThat(listed(other).bodyInfo().heightCm()).as("다른 회원 것은 그대로").isEqualTo(160);
+        inTx(() -> links.onWithdrawn(b.memberId, NOW.plusHours(5)));
+        assertThat(bodyRow(other)).containsEntry("HEIGHT_CM_VAL", null).containsEntry("BODY_INFORMATION_PURGE_REASON_CD", "MEMBER_WITHDRAWN");
+        assertThat(violations(NOW.plusHours(5))).isEmpty();
+    }
 
     @Test
     @DisplayName("쓰기: 사본과 첫 이력이 남고 목록에 나온다. 두 번째는 거절, 고치면 덮어쓰고, 지우면 끝 상태라 다시 쓸 수 없다")

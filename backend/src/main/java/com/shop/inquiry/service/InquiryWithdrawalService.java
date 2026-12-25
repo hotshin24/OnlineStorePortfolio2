@@ -4,6 +4,8 @@ import com.shop.inquiry.domain.InquiryRows.*;
 import com.shop.inquiry.domain.QuestionRow;
 import com.shop.inquiry.domain.GuestRows.LegalRequest;
 import com.shop.inquiry.mapper.GuestInquiryMapper;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.QuestionMapper;
 import com.shop.member.service.MemberWithdrawalListener;
@@ -42,14 +44,16 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
     private final InquiryService inquiries;
     private final InquiryJobs jobs;
     private final PiiArchive archive;
+    private final EvaluationMapper evaluations;
 
-    public InquiryWithdrawalService(InquiryMapper mapper, GuestInquiryMapper guests, QuestionMapper questions, InquiryService inquiries, InquiryJobs jobs, PiiArchive archive) {
+    public InquiryWithdrawalService(InquiryMapper mapper, GuestInquiryMapper guests, QuestionMapper questions, InquiryService inquiries, InquiryJobs jobs, PiiArchive archive, EvaluationMapper evaluations) {
         this.mapper = mapper;
         this.guests = guests;
         this.questions = questions;
         this.inquiries = inquiries;
         this.jobs = jobs;
         this.archive = archive;
+        this.evaluations = evaluations;
     }
 
     @Override
@@ -100,6 +104,11 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
         values.put("INQUIRY_TITLE_NM", q.inquiryTitleNm);
         values.put("DELIVERY_REPORT_JSON", q.deliveryReportJson);
         values.put("AUTO_CLOSE_HOLD_REASON_CN", q.autoCloseHoldReasonCn);
+        Evaluation e = evaluations.find(q.inquiryId);
+        if (e != null) {
+            values.put("SATISFACTION_COMMENT_CN", e.satisfactionCommentCn);
+            values.put("ABUSE_DETAIL_CN", e.abuseDetailCn);
+        }
         values.put("MESSAGES", messages.isEmpty() ? null : JSON.writeValueAsString(messages));
         LegalRequest legal = guests.findLegal(q.inquiryId);
         if (legal != null) {
@@ -111,10 +120,11 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
         store(memberId, InquiryService.TABLE, q.inquiryId, values, q.piiRetentionBaseDt, q.piiRetentionEndDt, now);
         q.piiArchivedAt = day;
         mapper.archive(q);
+        if (e != null) evaluations.archive(e);
         mapper.purgeMessages(q.inquiryId, day);
         guests.purgeApplicant(q.inquiryId, day);   // 이름과 번호는 회원 계정의 사본이라 따로 보관하지 않는다
         guests.archiveLegal(q.inquiryId, "탈퇴로 분리 보관함");
-        for (String t : List.of("CLM_INQUIRY", "CLM_INQUIRY_MESSAGE", "CLM_INQUIRY_ATTACHMENT", "CLM_INQUIRY_APPLICANT", "CLM_INQUIRY_LEGAL_REQUEST")) mapper.maskActor(t, q.inquiryId, memberId);
+        for (String t : List.of("CLM_INQUIRY", "CLM_INQUIRY_EVALUATION", "CLM_INQUIRY_MESSAGE", "CLM_INQUIRY_ATTACHMENT", "CLM_INQUIRY_APPLICANT", "CLM_INQUIRY_LEGAL_REQUEST")) mapper.maskActor(t, q.inquiryId, memberId);
         mapper.maskHistory(q.inquiryId, memberId);
     }
 

@@ -44,7 +44,7 @@ public class GuestInquiryController {
     public record RecoveryRequest(String inquiryNo) {}
     public record Submitted(String inquiryNo) {}
     /** 회원의 options에 수집 안내의 버전을 더한 것 */
-    public record GuestOptions(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, long requestMaxBytes, int reopenDays, int nameMax,
+    public record GuestOptions(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, boolean pdfAllowed, int pdfPageMax, long requestMaxBytes, int reopenDays, int nameMax,
                                String agreementVersion) {}
 
     private final GuestCodeService codes;
@@ -69,7 +69,7 @@ public class GuestInquiryController {
     @GetMapping("/options")
     public GuestOptions options() {
         Options o = queries.guestOptions();
-        return new GuestOptions(o.groups(), o.types(), o.titleMax(), o.bodyMax(), o.photoMax(), o.photoMaxBytes(), o.requestMaxBytes(), o.reopenDays(), GuestInquiryService.NAME_MAX, guests.noticeVersion());
+        return new GuestOptions(o.groups(), o.types(), o.titleMax(), o.bodyMax(), o.photoMax(), o.photoMaxBytes(), o.pdfAllowed(), o.pdfPageMax(), o.requestMaxBytes(), o.reopenDays(), GuestInquiryService.NAME_MAX, guests.noticeVersion());
     }
 
     /** 인증번호를 보낸다. 다시 보기(VIEW)는 맞는 문의가 없어도 같은 답과 같은 시간이고 문자만 가지 않는다 */

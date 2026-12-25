@@ -9,6 +9,7 @@ import com.shop.review.domain.ReviewRows.Purchase;
 import com.shop.review.domain.ReviewRows.Review;
 import com.shop.review.mapper.ReviewJobMapper;
 import com.shop.review.mapper.ReviewMapper;
+import com.shop.review.mapper.ReviewRewardMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +29,16 @@ public class ReviewLinkService implements OrderItemChangeListener, MemberWithdra
     private final ReviewJobMapper jobs;
     private final ReviewStateService states;
     private final ReviewPolicy policy;
+    private final ReviewRewardMapper rewardRows;
+    private final ReviewRewardService rewards;
 
-    public ReviewLinkService(ReviewMapper mapper, ReviewJobMapper jobs, ReviewStateService states, ReviewPolicy policy) {
+    public ReviewLinkService(ReviewMapper mapper, ReviewJobMapper jobs, ReviewStateService states, ReviewPolicy policy, ReviewRewardMapper rewardRows, ReviewRewardService rewards) {
         this.mapper = mapper;
         this.jobs = jobs;
         this.states = states;
         this.policy = policy;
+        this.rewardRows = rewardRows;
+        this.rewards = rewards;
     }
 
     /**
@@ -43,6 +48,7 @@ public class ReviewLinkService implements OrderItemChangeListener, MemberWithdra
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void onOrderItemsChanged(List<Long> orderItemIds, LocalDateTime now) {
+        rewardRows.findMembersToSettle(orderItemIds).forEach(rewards::lockMember);   // 거두거나 확정할 적립이 있을 때만. 반품은 부르는 쪽이 이미 배타로 잡았다
         for (long reviewId : jobs.findIdsByOrderItems(orderItemIds)) {
             Review r = mapper.lock(reviewId);
             Purchase p = mapper.findPurchaseById(r.orderItemId);
@@ -50,6 +56,7 @@ public class ReviewLinkService implements OrderItemChangeListener, MemberWithdra
             if (ReviewRows.PUBLISHED.equals(r.reviewStatusCd) && fact != null) states.hide(r, cause(fact, fact, 0), now);
             else if (ReviewRows.HIDDEN.equals(r.reviewStatusCd) && fact == null
                     && Set.of(RETURNED, UNDELIVERED).contains(mapper.findModeration(r.currentReviewModerationId).hiddenReasonCd)) states.release(r, p, now);
+            rewards.settle(r, p, now);
         }
     }
 
@@ -69,12 +76,15 @@ public class ReviewLinkService implements OrderItemChangeListener, MemberWithdra
                 for (Media m : mapper.findMedia(List.of(reviewId))) states.removePhoto(m, now);
                 mapper.refreshPhotoYn(r);
                 jobs.clearObjections(reviewId);
+                mapper.purgeBody(reviewId, null, "MEMBER_WITHDRAWN", now.toLocalDate().atStartOfDay());   // 아래 비식별화와 같은 까닭으로 날짜만
+                rewardRows.forgetMember(reviewId);
                 jobs.deidentify(reviewId, now.toLocalDate().atStartOfDay());   // 비식별화 일시는 날짜만: 탈퇴 시각과 같은 값이면 다시 이어진다
             }
             jobs.recountHelpful(reviewId);
             if (ReviewRows.PUBLISHED.equals(r.reviewStatusCd) || ReviewRows.HIDDEN.equals(r.reviewStatusCd)) states.refreshReportCnt(r, now);
             jobs.maskActor("PRM_REVIEW", reviewId, memberId);
             jobs.maskActor("PRM_REVIEW_WRITER_SNAPSHOT", reviewId, memberId);
+            jobs.maskActor("PRM_REVIEW_REWARD", reviewId, memberId);
             jobs.maskActor("PRM_REVIEW_MODERATION", reviewId, memberId);
             jobs.maskActor("PRM_REVIEW_MEDIA", reviewId, memberId);
             jobs.maskHistory(reviewId, memberId);

@@ -36,12 +36,16 @@ public final class ReviewRows {
         public LocalDateTime aggregateChangedAt;
         public String compensationTypeCd = "NONE";
         public String compensationDisclosureDesc;
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
+        public Long sellerRepliedByAdminUserId;
         public int rowVer;
         /** 이전 상태 (상태를 바꾸는 UPDATE의 조건) */
         public String beforeStatusCd;
     }
 
-    /** PRM_REVIEW_WRITER_SNAPSHOT. 체형은 받지 않는다 (PM-417의 답 전) */
+    /** PRM_REVIEW_WRITER_SNAPSHOT. 키와 평소 사이즈는 saveBody가 따로 적는다 */
     public static class Snapshot extends Audited {
         public long reviewId;
         public String colorDisplayNm;
@@ -55,6 +59,8 @@ public final class ReviewRows {
         public Long reviewModerationId;
         public long reviewId;
         public Long reviewMediaId;
+        /** REVIEW, MEDIA, SELLER_REPLY. 답글의 제한은 상품평의 상태와 별점에 영향이 없다 */
+        public String moderationTargetCd;
         public int moderationSn;
         public String moderationTriggerCd;
         public String hiddenReasonCd;
@@ -87,6 +93,9 @@ public final class ReviewRows {
         public String reportDetailCn;
         public String reportTargetCd;
         public Long reviewMediaId;
+        /** 답글 신고만: 신고한 때 보던 답글의 마지막 수정 때와 그 답글을 쓰거나 마지막으로 고친 관리자 */
+        public LocalDateTime reportedReplyWrittenAt;
+        public Long reportedReplyWriterAdminUserId;
         public String salesChannelCd;
         public String reportResultCd;
         public Long reviewModerationId;
@@ -126,6 +135,7 @@ public final class ReviewRows {
     public static class Writer {
         public String memberStatusCd;
         public Long gradeId;
+        public String gradeCd;
         public String gradeNm;
     }
 
@@ -156,6 +166,13 @@ public final class ReviewRows {
 
     /** 내 상품평 한 건 */
     public static class Mine {
+        public Integer heightCmVal;
+        public String usualSizeCd;
+        public String bodyDisclosedYn;
+        public boolean replyUnderReview;
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
         public long reviewId;
         public int rowVer;
         public String orderNo;
@@ -184,6 +201,12 @@ public final class ReviewRows {
 
     /** 상품 화면의 한 줄 */
     public static class Listed {
+        /** 공개한 것만 온다 */
+        public Integer heightCmVal;
+        public String usualSizeCd;
+        public String sellerReplyCn;
+        public LocalDateTime sellerRepliedAt;
+        public LocalDateTime sellerReplyUpdatedAt;
         public long reviewId;
         public boolean tempMeasure;
         public String nicknameNm;
@@ -217,6 +240,10 @@ public final class ReviewRows {
     }
 
     public static class Reaction {
+        public boolean replyReportedByMe;
+        /** 담당자가 아직 처리하지 않아 거둘 수 있는 신고가 있다 */
+        public boolean reportCancelable;
+        public boolean replyReportCancelable;
         public long reviewId;
         public boolean mine;
         public boolean reportedByMe;

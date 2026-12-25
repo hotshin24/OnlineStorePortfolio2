@@ -12,6 +12,8 @@ import com.shop.courier.service.AccidentQueryService;
 import com.shop.courier.service.AccidentService;
 import com.shop.courier.service.AccidentService.Register;
 import com.shop.courier.service.AccidentService.Result;
+import com.shop.courier.service.CompensationService;
+import com.shop.courier.service.CompensationService.Approval;
 import com.shop.courier.service.CourierRateService;
 import com.shop.courier.service.RemoteAreaService;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +59,7 @@ class AccidentAndBasisTest {
     @Autowired PickupFlowTest.MovableClock clock;
     @Autowired CodeCache codes;
     @Autowired AccidentService accidents;
+    @Autowired CompensationService money;
     @Autowired AccidentQueryService queries;
     @Autowired CourierRateService rates;
     @Autowired RemoteAreaService areas;
@@ -129,7 +132,7 @@ class AccidentAndBasisTest {
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.link(SHIPMENT, id, List.of(8L), 0));
         Result n = admin(() -> accidents.notifyCourier(SHIPMENT, id, NOW.minusHours(3), 0));
         Result c = admin(() -> accidents.accepted(SHIPMENT, id, " CJ-ACC-1 ", NOW.minusHours(2), n.rowVersion()));
-        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.claim(SHIPMENT, id, 10_000, NOW, null, c.rowVersion()));   // 상품을 잇지 않음
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.claim(SHIPMENT, id, 10_000, NOW, null, null, c.rowVersion()));   // 상품을 잇지 않음
         jdbc.update("""
                 UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET CONFIRMED_SHORTAGE_QTY = 1, SHORTAGE_CAUSE_CD = 'COURIER_PARTIAL_LOSS', SHORTAGE_DAMAGE_CONFIRMED_AT = ?, SHORTAGE_DAMAGE_CONFIRMED_BY_ADMIN_USER_ID = 7,
                        SHORTAGE_DAMAGE_CONFIRMATION_BASIS_CN = '시험' WHERE SHIPMENT_WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8""", NOW);
@@ -137,8 +140,8 @@ class AccidentAndBasisTest {
         assertThat(jdbc.queryForObject("SELECT WAYBILL_ACCIDENT_ID FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = 4 AND SHIPMENT_REQUEST_ITEM_ID = 8", Long.class)).isEqualTo(id);
         long limit = queries.detail(SHIPMENT, id).remainingLimitAmt();
         assertThat(limit).isEqualTo(500_000);
-        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> accidents.claim(SHIPMENT, id, limit + 1, NOW, null, l.rowVersion()));
-        Result m = admin(() -> accidents.claim(SHIPMENT, id, 68_000, NOW.minusHours(1), "FREIGHT_OFFSET", l.rowVersion()));
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.claim(SHIPMENT, id, limit + 1, NOW, null, null, l.rowVersion()));
+        Result m = admin(() -> money.claim(SHIPMENT, id, 68_000, NOW.minusHours(1), "FREIGHT_OFFSET", null, l.rowVersion()));
         assertThatThrownBy(() -> admin(() -> accidents.proofSubmitted(SHIPMENT, id, NOW, l.rowVersion()))).isInstanceOf(RowVersionConflictException.class);
         Result p = admin(() -> accidents.proofSubmitted(SHIPMENT, id, NOW, m.rowVersion()));
         assertThat(row(SHIPMENT, id)).containsEntry("COMPENSATION_DUE_DT", java.sql.Date.valueOf("2027-01-05"));
@@ -165,10 +168,116 @@ class AccidentAndBasisTest {
         assertThat(d.remainingLimitAmt()).as("50만 원에서 승인 8만 원을 뺀다").isEqualTo(420_000);
         // 유형을 훼손으로 바꾸려 하면 열린 훼손 사고와 겹친다
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.changeType(SHIPMENT, r.accidentId(), "DAMAGE", null, 0));
-        Result c = admin(() -> accidents.close(SHIPMENT, r.accidentId(), "NO_LOSS", "다시 세어 보니 모두 있음", 0));
+        Result c = admin(() -> money.close(SHIPMENT, r.accidentId(), "NO_LOSS", "다시 세어 보니 모두 있음", null, 0));
         assertThat(row(SHIPMENT, r.accidentId())).containsEntry("ACCIDENT_STATUS_CD", "CLOSED").containsEntry("NEXT_FOLLOWUP_AT", null);
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.notifyCourier(SHIPMENT, r.accidentId(), NOW, c.rowVersion()));
         assertThat(queries.detail(SHIPMENT, r.accidentId()).closeReasons()).isEmpty();
+    }
+
+    /** 다른 시험의 사고와 겹치지 않게 도착한 박스 4를 본떠 새 박스를 만든다 */
+    private long copyBox() {
+        Map<String, Object> r = new java.util.LinkedHashMap<>(jdbc.queryForMap("SELECT * FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = 4"));
+        jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'DLV_SHIPMENT_WAYBILL' AND EXTRA LIKE '%GENERATED'", String.class).forEach(r::remove);
+        long id = jdbc.queryForObject("SELECT MAX(SHIPMENT_WAYBILL_ID) + 100 FROM DLV_SHIPMENT_WAYBILL", Long.class);
+        r.put("SHIPMENT_WAYBILL_ID", id);
+        r.put("TRACKING_NO", "9" + String.format("%011d", id));
+        jdbc.update("INSERT INTO DLV_SHIPMENT_WAYBILL (" + String.join(", ", r.keySet()) + ") VALUES (" + String.join(", ", java.util.Collections.nCopies(r.size(), "?")) + ")", r.values().toArray());
+        return id;
+    }
+
+    /** 연착 사고를 청구까지. 연착은 상품을 잇지 않아도 된다 */
+    private Result claimed(long box, long amt) {
+        Result r = register(SHIPMENT, box, "DELAY");
+        Result n = admin(() -> accidents.notifyCourier(SHIPMENT, r.accidentId(), NOW.minusHours(5), r.rowVersion()));
+        Result c = admin(() -> accidents.accepted(SHIPMENT, r.accidentId(), "CJ-" + r.accidentId(), NOW.minusHours(4), n.rowVersion()));
+        return admin(() -> money.claim(SHIPMENT, r.accidentId(), amt, NOW.minusHours(3), null, null, c.rowVersion()));
+    }
+
+    private List<String> reasons(long id) {
+        return jdbc.queryForList("SELECT STATUS_CHANGE_REASON_CD FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'DLV_WAYBILL_ACCIDENT' AND TARGET_ROW_ID = ? AND STATUS_CHANGE_REASON_CD IS NOT NULL ORDER BY STATUS_HIST_ID", String.class, id);
+    }
+
+    @Test
+    @DisplayName("배상: 청구 80,000 → 일부 승인 → 이의 → 전액 승인 → 두 번에 나눠 받음 → 대사 완료. 다 받았으면 승인이 필요 없다")
+    void compensationInFull() {
+        Result c = claimed(copyBox(), 80_000);
+        long id = c.accidentId();
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 80_000, null, NOW.minusHours(2), c.rowVersion()));
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.decide(SHIPMENT, id, "REJECTED", 0, " ", NOW.minusHours(2), c.rowVersion()));
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.received(SHIPMENT, id, 1, NOW, c.rowVersion()));
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_PARTIAL", 50_000, null, NOW.minusHours(2), c.rowVersion()));
+        Result o = admin(() -> money.object(SHIPMENT, id, "연착 기록이 분명함", NOW.minusHours(1), d.rowVersion()));
+        assertThat(row(SHIPMENT, id)).containsEntry("ACCIDENT_STATUS_CD", "COMPENSATION_CLAIMED");
+        Result e = admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 80_000, null, NOW, o.rowVersion()));
+        Result f = admin(() -> money.received(SHIPMENT, id, 30_000, NOW, e.rowVersion()));
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "다 받음", null, f.rowVersion()));
+        fails(ErrorCode.ACCIDENT_INPUT_INVALID, () -> money.received(SHIPMENT, id, 80_001, NOW, f.rowVersion()));
+        Result g = admin(() -> money.received(SHIPMENT, id, 80_000, NOW, f.rowVersion()));
+        assertThat(queries.detail(SHIPMENT, id).approvals()).satisfies(a -> { assertThat(a.close()).isFalse(); assertThat(a.claimMaxAmt()).isEqualTo(80_000); });
+        admin(() -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "운임에서 깎고 나머지는 입금", null, g.rowVersion()));
+        assertThat(reasons(id)).containsExactly("COMPENSATION_CLAIMED", "COURIER_DECIDED", "OBJECTION_FILED", "COURIER_DECIDED", "SETTLEMENT_CONFIRMED");
+        assertThat(jdbc.queryForList("SELECT CAST(JSON_EXTRACT(STATUS_CHANGE_REASON_CN, '$.seq') AS SIGNED) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'DLV_WAYBILL_ACCIDENT' AND TARGET_ROW_ID = ? AND STATUS_CHANGE_REASON_CD = 'COURIER_DECIDED' ORDER BY STATUS_HIST_ID",
+                Integer.class, id)).containsExactly(1, 2);
+    }
+
+    @Test
+    @DisplayName("배상을 받은 뒤 되찾은 상품: 돌려줄 배상금을 다른 관리자가 승인해 남긴다. 같은 요청이 두 번 와도 한 줄이고, 합계는 받은 배상금을 넘지 못한다. 사고의 상태와 받은 금액은 그대로다 (DC-280 A)")
+    void repaymentAfterFound() {
+        Result c = claimed(copyBox(), 38_000);
+        long id = c.accidentId();
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 38_000, null, NOW.minusHours(2), c.rowVersion()));
+        Result g = admin(() -> money.received(SHIPMENT, id, 38_000, NOW, d.rowVersion()));
+        var in = new CompensationService.Repayment(NOW.toLocalDate(), "겉포장만 찢어지고 상품은 멀쩡함", 30_000, "검수-1");
+        Approval by = new Approval(ADMIN, "상품값에서 재포장비를 뺌");
+        assertThatThrownBy(() -> admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, g.rowVersion()))).as("끝나지 않은 사고").isInstanceOf(BusinessException.class);
+        Result z = admin(() -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "입금 확인", null, g.rowVersion()));
+        Map<String, Object> before = row(SHIPMENT, id);
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.approveRepayment(SHIPMENT, id, in, new Approval(OTHER, "x"), z.rowVersion()));   // 청구한 사람은 승인하지 못한다
+        admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, z.rowVersion()));
+        admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, z.rowVersion()));
+        assertThat(reasons(id)).filteredOn("COMPENSATION_REPAYMENT_APPROVED"::equals).hasSize(1);
+        var more = new CompensationService.Repayment(NOW.toLocalDate(), "멀쩡함", 8_001, "검수-2");
+        assertThatThrownBy(() -> admin(1, () -> money.approveRepayment(SHIPMENT, id, more, by, z.rowVersion()))).isInstanceOf(BusinessException.class).hasMessageContaining("8,000원까지");
+        assertThat(row(SHIPMENT, id)).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("승인: 80,000원을 50,000원으로 낮춰 50,000원을 받아도 승인 없이는 끝낼 수 없다. 청구했거나 요청한 사람은 승인하지 못한다. 거절을 받아들이는 것도 승인이 필요하다 (AD-57 B)")
+    void reductionNeedsApproval() {
+        long box = copyBox();
+        Result c = claimed(box, 80_000);
+        long id = c.accidentId();
+        fails(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, () -> money.changeClaim(SHIPMENT, id, 50_000, null, c.rowVersion()));
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.changeClaim(SHIPMENT, id, 50_000, new Approval(OTHER, "합의함"), c.rowVersion()));   // 청구한 사람
+        assertThatThrownBy(() -> admin(OTHER, () -> money.changeClaim(SHIPMENT, id, 50_000, new Approval(OTHER, "합의함"), c.rowVersion()))).isInstanceOf(BusinessException.class);   // 요청 = 승인
+        Result l = admin(OTHER, () -> money.changeClaim(SHIPMENT, id, 50_000, new Approval(ADMIN, "택배사와 합의함"), c.rowVersion()));
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 50_000, null, NOW, l.rowVersion()));
+        Result g = admin(() -> money.received(SHIPMENT, id, 50_000, NOW, d.rowVersion()));
+        assertThat(queries.detail(SHIPMENT, id).approvals()).satisfies(a -> { assertThat(a.close()).isTrue(); assertThat(a.claimMaxAmt()).isEqualTo(80_000); });
+        fails(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, () -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "다 받음", null, g.rowVersion()));
+        // 낮춘 청구를 저장한 승인자도 청구액을 고친 사람이라, 끝내는 승인은 또 다른 관리자가 한다
+        assertThatThrownBy(() -> admin(OTHER, () -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "다 받음", new Approval(ADMIN, "합의대로"), g.rowVersion()))).isInstanceOf(BusinessException.class);
+        admin(1, () -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "다 받음", new Approval(ADMIN, "합의대로"), g.rowVersion()));
+        assertThat(reasons(id)).containsExactly("COMPENSATION_CLAIMED", "REDUCTION_APPROVED", "COMPENSATION_CLAIMED", "COURIER_DECIDED", "REDUCTION_APPROVED", "SETTLEMENT_CONFIRMED");
+
+        // 같은 박스, 같은 유형을 다시 청구: 다른 관리자의 승인
+        Result r = admin(() -> accidents.register(SHIPMENT, box, new Register("DELAY", "CUSTOMER_REPORT", NOW.minusDays(1), null, null, null, null, true)));
+        Result n = admin(() -> accidents.notifyCourier(SHIPMENT, r.accidentId(), NOW.minusHours(5), r.rowVersion()));
+        Result t = admin(() -> accidents.accepted(SHIPMENT, r.accidentId(), "CJ-2", NOW.minusHours(4), n.rowVersion()));
+        fails(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, () -> money.claim(SHIPMENT, r.accidentId(), 10_000, NOW, null, null, t.rowVersion()));
+        Result u = admin(OTHER, () -> money.claim(SHIPMENT, r.accidentId(), 10_000, NOW, null, new Approval(ADMIN, "다른 날의 연착"), t.rowVersion()));
+        Result v = admin(() -> money.decide(SHIPMENT, r.accidentId(), "REJECTED", 0, "천재지변", NOW, u.rowVersion()));
+        fails(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, () -> money.close(SHIPMENT, r.accidentId(), "REJECTION_ACCEPTED", "받아들임", null, v.rowVersion()));
+        assertThat(reasons(r.accidentId())).containsExactly("DUPLICATE_CLAIM_APPROVED", "COMPENSATION_CLAIMED", "COURIER_DECIDED");
+    }
+
+    @Test
+    @DisplayName("같은 결정을 두 사람이 함께 적으면 하나만 저장되고 결정 이력도 하나다")
+    void decisionRace() throws Exception {
+        Result c = claimed(copyBox(), 10_000);
+        assertThat(race(() -> money.decide(SHIPMENT, c.accidentId(), "APPROVED_FULL", 10_000, null, NOW, c.rowVersion()),
+                () -> money.decide(SHIPMENT, c.accidentId(), "REJECTED", 0, "거절", NOW, c.rowVersion()))).isEqualTo(1);
+        assertThat(reasons(c.accidentId())).containsExactly("COMPENSATION_CLAIMED", "COURIER_DECIDED");
     }
 
     @Test

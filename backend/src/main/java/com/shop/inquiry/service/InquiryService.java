@@ -10,6 +10,8 @@ import com.shop.common.web.SalesChannel;
 import com.shop.inquiry.InquiryPolicy;
 import com.shop.inquiry.domain.InquiryRows.*;
 import com.shop.inquiry.mapper.GuestInquiryMapper;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.member.sanction.SanctionGuard;
 import com.shop.member.sanction.SanctionRules;
@@ -62,6 +64,7 @@ public class InquiryService {
 
     private final InquiryMapper mapper;
     private final GuestInquiryMapper guests;
+    private final EvaluationMapper evaluations;
     private final InquiryPolicy policy;
     private final InquiryFiles files;
     private final MemberLockSupport memberLocks;
@@ -71,10 +74,11 @@ public class InquiryService {
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public InquiryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
+    public InquiryService(InquiryMapper mapper, GuestInquiryMapper guests, EvaluationMapper evaluations, InquiryPolicy policy, InquiryFiles files, MemberLockSupport memberLocks, SanctionGuard sanctions, StatusHistory history, BusinessCalendar calendar,
                           PlatformTransactionManager tm, Clock clock) {
         this.mapper = mapper;
         this.guests = guests;
+        this.evaluations = evaluations;
         this.policy = policy;
         this.files = files;
         this.memberLocks = memberLocks;
@@ -279,6 +283,10 @@ public class InquiryService {
     }
 
     /** 회원을 공유로 잡은 뒤 문의를 잠근다 */
+    Inquiry lock(long memberId, String inquiryNo) {
+        return lock(new Caller(memberId, inquiryNo, 0));
+    }
+
     private Inquiry lock(Caller who) {
         long id = own(who).inquiryId;
         if (who.memberId != null) memberLocks.lockShared(who.memberId);
@@ -373,6 +381,13 @@ public class InquiryService {
         retain(q, now.toLocalDate());
         change(q, status, note, now);
         guests.saveRetention(q.inquiryId, q.piiRetentionReasonCd, q.piiRetentionBaseDt, q.piiRetentionEndDt);   // 신청인이 없으면 0행
+        // 만족도는 상담원이 답한 회원의 문의에만 묻는다. 개인정보 요구와 권리침해 신고는 상담이 아니다 (CL-224 A)
+        if ("CLOSED".equals(status) && q.memberId != null && q.firstRespondedAt != null && !"PRIVACY_REQUEST".equals(q.inquiryKindCd) && !"RIGHTS_INFRINGEMENT".equals(q.inquiryKindCd)) {
+            Evaluation e = new Evaluation();
+            e.inquiryId = q.inquiryId;
+            e.satisfactionDueAt = now.plusDays(policy.satisfactionDays());
+            evaluations.ask(e);
+        }
     }
 
     /** 탈퇴 확정이 닫은 것의 이력. 행은 보관 UPDATE가 함께 고친다 */

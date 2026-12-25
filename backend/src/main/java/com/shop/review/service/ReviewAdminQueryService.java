@@ -41,13 +41,15 @@ public class ReviewAdminQueryService {
     private final com.shop.review.mapper.ReviewJobMapper jobs;
     private final ReviewStateService states;
     private final ReviewAdminService commands;
+    private final ReviewReplyService replies;
     private final ReviewPolicy policy;
     private final DetailRatings details;
     private final ReviewPhotoStore photos;
     private final Clock clock;
 
     public ReviewAdminQueryService(ReviewAdminMapper admin, ReviewMapper mapper, com.shop.review.mapper.ReviewJobMapper jobs, ReviewStateService states, ReviewAdminService commands, ReviewPolicy policy,
-                                   DetailRatings details, ReviewPhotoStore photos, Clock clock) {
+                                   DetailRatings details, ReviewPhotoStore photos, Clock clock, ReviewReplyService replies) {
+        this.replies = replies;
         this.admin = admin;
         this.mapper = mapper;
         this.jobs = jobs;
@@ -81,7 +83,7 @@ public class ReviewAdminQueryService {
         Map<String, Object> out = pick(r, "reviewId", "rowVersion", "styleId", "styleNo", "productName", "colorName", "sizeName", "rating", "bodyPreview", "photoCount",
                 "status", "hiddenReason", "hiddenAt", "countedMembers");
         out.put("priorityReview", yes(r.get("priorityReview")));
-        out.put("openReports", map("body", r.get("reportsBody"), "media", r.get("reportsMedia"), "sellerReply", 0, "oldestAt", r.get("oldestReportAt")));
+        out.put("openReports", map("body", r.get("reportsBody"), "media", r.get("reportsMedia"), "sellerReply", r.get("reportsReply"), "oldestAt", r.get("oldestReportAt")));
         out.put("objection", r.get("objectionAt") == null ? null : map("at", r.get("objectionAt"), "hiddenByAdminName", r.get("hiddenByAdminName")));
         out.put("tempMeasureEndAt", r.get("tempMeasureEndAt"));
         out.put("tempMeasureOverdue", r.get("tempMeasureEndAt") instanceof LocalDateTime t && !t.isAfter(now));
@@ -147,15 +149,21 @@ public class ReviewAdminQueryService {
         Set<String> counted = new HashSet<>();
         List<Map<String, Object>> oldestFirst = new ArrayList<>(reports);
         Collections.reverse(oldestFirst);
-        oldestFirst.forEach(x -> x.put("notCountedReason", notCounted(x, r.editCnt, counted)));
-        out.put("reports", reports.stream().map(x -> report(x, r.editCnt)).toList());
-        out.put("sellerReply", null);
-        out.put("replyHistory", List.of());
+        oldestFirst.forEach(x -> x.put("notCountedReason", notCounted(x, r, counted, now)));
+        out.put("reports", reports.stream().map(x -> report(x, r)).toList());
+        out.put("sellerReply", r.sellerReplyCn == null ? null : map("text", r.sellerReplyCn, "writerName", name(r.sellerRepliedByAdminUserId), "repliedAt", r.sellerRepliedAt, "editedAt", r.sellerReplyUpdatedAt,
+                "hiddenAt", replyHiddenAt(reviewId)));
+        out.put("replyHistory", admin.findReplyHistory(reviewId));
         out.put("history", admin.findHistory(reviewId).stream().map(this::history).toList());
         out.put("preservedViews", r.memberId == null ? List.of() : preservedViews(r, media));
         out.put("remainingHoldReasons", holds);
         out.put("actions", actions(r, current, holds, mods, reports, media, adminUserId, permissions, alive));
         return new Detail(r.memberId, out);
+    }
+
+    private LocalDateTime replyHiddenAt(long reviewId) {
+        Long open = mapper.findActiveReplyModeration(reviewId);
+        return open == null ? null : mapper.findModeration(open).hiddenAt;
     }
 
     private Map<String, Object> photo(Review r, Media m, List<Moderation> mods, List<Map<String, Object>> reports, LocalDateTime now) {
@@ -193,19 +201,29 @@ public class ReviewAdminQueryService {
                 "applicantNotifiedAt", m.rightsApplicantNotifiedAt, "writerNotifiedAt", m.writerNotifiedAt);
     }
 
-    /** 자동 숨김에 세지 않은 까닭. 센 것은 null. 매퍼의 countReporters와 같은 규칙이다 */
-    private static String notCounted(Map<String, Object> x, int editCnt, Set<String> counted) {
+    /** 자동 숨김에 세지 않은 까닭. 센 것은 null. 매퍼의 countReporters, countReplyReporters와 같은 규칙이다 */
+    private String notCounted(Map<String, Object> x, Review r, Set<String> counted, LocalDateTime now) {
         if (!pending(x)) return "PROCESSED";
-        if ("SELLER_REPLY".equals(x.get("target"))) return "NOT_CUSTOMER_CONTENT";
-        if ("BODY".equals(x.get("target")) && ((Number) x.get("reportedEditCount")).intValue() != editCnt) return "OLD_VERSION";
+        if (old(x, r)) return "OLD_VERSION";
+        if (reply(x) && time(x.get("joinedAt")).isAfter(now.minusDays(policy.replyReportMinJoinDays()))) return "NEW_MEMBER";
         if (yes(x.get("restricted"))) return "FALSE_REPORTER";
         return counted.add(x.get("target") + "/" + x.get("mediaId") + "/" + x.get("reporterMemberId")) ? null : "DUPLICATE";
     }
 
-    private static Map<String, Object> report(Map<String, Object> x, int editCnt) {
+    /** 신고한 뒤에 글이나 답글이 바뀌었는가. 사진은 바뀌지 않는다 */
+    private static boolean old(Map<String, Object> x, Review r) {
+        if (reply(x)) return r.sellerReplyCn == null || !time(x.get("reportedReplyWrittenAt")).equals(ReviewStateService.replyWrittenAt(r));
+        return "BODY".equals(x.get("target")) && ((Number) x.get("reportedEditCount")).intValue() != r.editCnt;
+    }
+
+    private static LocalDateTime time(Object v) {
+        return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v;
+    }
+
+    private static Map<String, Object> report(Map<String, Object> x, Review r) {
         Map<String, Object> out = pick(x, "reportId", "target", "mediaId", "reason", "detail", "reporterMemberNo", "reportedAt", "result", "comment", "processedAt", "processedByAdminName", "moderationId", "notCountedReason");
         out.put("counted", x.get("notCountedReason") == null);
-        out.put("beforeLastEdit", ((Number) x.get("reportedEditCount")).intValue() != editCnt);
+        out.put("beforeLastEdit", reply(x) ? old(x, r) : ((Number) x.get("reportedEditCount")).intValue() != r.editCnt);
         out.put("falseReport", "Y".equals(x.get("falseReport")));
         return out;
     }
@@ -238,22 +256,34 @@ public class ReviewAdminQueryService {
         List<Moderation> objections = mods.stream().filter(m -> "ACTIVE".equals(m.moderationStatusCd) && openObjection(m)).toList();
         boolean allSame = !objections.isEmpty() && objections.stream().allMatch(m -> commands.sameAdmin(m, adminUserId));
         boolean rightsOpen = mods.stream().anyMatch(m -> "ACTIVE".equals(m.moderationStatusCd) && RIGHTS.equals(m.hiddenReasonCd));
+        boolean hasReply = r.sellerReplyCn != null, replyReported = reports.stream().anyMatch(x -> pending(x) && reply(x));
+        String replyBlocked = (replyReported || replyHiddenAt(r.reviewId) != null) && replies.wrote(r, adminUserId) ? "REPLY_SAME_ADMIN" : null;
         return List.of(
                 action("HIDE", first(write ? null : "NO_PERMISSION", busy, rights)),
                 action("REPUBLISH", first(write ? null : "NO_PERMISSION", busy, hidden ? null : "STATE", rights, holds.isEmpty() ? null : "HOLD_REMAINS")),
                 action("DELETE", first(approve ? null : "NO_PERMISSION", busy)),
-                action("REPORT_PROCESS", first(write ? null : "NO_PERMISSION", reports.stream().anyMatch(ReviewAdminQueryService::pending) ? null : "NO_OPEN_REPORT")),
+                action("REPORT_PROCESS", first(write ? null : "NO_PERMISSION", reports.stream().anyMatch(x -> pending(x) && !reply(x)) ? null : "NO_OPEN_REPORT")),
                 action("OBJECTION_JUDGE", first(approve ? null : "NO_PERMISSION", objections.isEmpty() ? "NO_OBJECTION" : null, allSame ? "SAME_ADMIN" : null)),
                 action("PHOTO_HIDE", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", media.stream().anyMatch(m -> "PUBLISHED".equals(m.mediaDisplayStatusCd)) ? null : "STATE")),
                 action("RIGHTS_START", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", rights)),
                 action("RIGHTS_JUDGE", first(approve ? null : "NO_PERMISSION", rightsOpen ? null : "STATE", objections.stream().anyMatch(m -> RIGHTS.equals(m.hiddenReasonCd)) ? "OBJECTION_PENDING" : null)),
+                action("REPLY_WRITE", first(write ? null : "NO_PERMISSION", alive && (hasReply || !hidden) ? null : "STATE", replyBlocked)),
+                action("REPLY_REMOVE", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", hasReply ? null : "NO_REPLY", replyBlocked)),
+                action("REPLY_REPORT_DISMISS", first(write ? null : "NO_PERMISSION", replyReported || replyHiddenAt(r.reviewId) != null ? null : "NO_OPEN_REPORT", replyBlocked)),
                 action("PRESERVED_VIEW", first(approve ? null : "NO_PERMISSION")));
     }
 
-    private static final Map<String, String> MESSAGES = Map.of("NO_PERMISSION", "이 처리를 할 권한이 없습니다.", "STATE", "지금 상태에서는 할 수 없습니다.",
-            "OBJECTION_PENDING", "처리하지 않은 이의가 있습니다. 먼저 이의를 판단하세요.", "NO_OBJECTION", "판단할 이의가 없습니다.",
-            "SAME_ADMIN", "직접 숨겼거나 그 신고를 인정한 상품평의 이의는 다른 관리자가 판단합니다.", "HOLD_REMAINS", "숨길 까닭이 남아 있어 다시 보일 수 없습니다.",
-            "NO_OPEN_REPORT", "처리할 신고가 없습니다.", "RIGHTS_OPEN", "권리침해로 가린 것입니다. 권리침해 심사로 처리하세요.");
+    private static final Map<String, String> MESSAGES = Map.ofEntries(
+            Map.entry("NO_PERMISSION", "이 처리를 할 권한이 없습니다."),
+            Map.entry("STATE", "지금 상태에서는 할 수 없습니다."),
+            Map.entry("OBJECTION_PENDING", "처리하지 않은 이의가 있습니다. 먼저 이의를 판단하세요."),
+            Map.entry("NO_OBJECTION", "판단할 이의가 없습니다."),
+            Map.entry("SAME_ADMIN", "직접 숨겼거나 그 신고를 인정한 상품평의 이의는 다른 관리자가 판단합니다."),
+            Map.entry("HOLD_REMAINS", "숨길 까닭이 남아 있어 다시 보일 수 없습니다."),
+            Map.entry("NO_OPEN_REPORT", "처리할 신고가 없습니다."),
+            Map.entry("RIGHTS_OPEN", "권리침해로 가린 것입니다. 권리침해 심사로 처리하세요."),
+            Map.entry("NO_REPLY", "답글이 없습니다."),
+            Map.entry("REPLY_SAME_ADMIN", "직접 쓰거나 고친 답글의 신고는 다른 관리자가 처리합니다."));
 
     private static Map<String, Object> action(String name, String reason) {
         return map("action", name, "allowed", reason == null, "reason", reason, "message", reason == null ? null : MESSAGES.get(reason));
@@ -284,6 +314,10 @@ public class ReviewAdminQueryService {
 
     private String name(Long adminUserId) {
         return adminUserId == null ? null : admin.findAdminNm(adminUserId);
+    }
+
+    private static boolean reply(Map<String, Object> report) {
+        return ReviewReplyService.TARGET.equals(report.get("target"));
     }
 
     private static boolean pending(Map<String, Object> report) {

@@ -47,9 +47,9 @@ public class AccidentService {
 
     static final Map<State, String> STATES = new EnumMap<>(Map.of(State.RECEIVED, "RECEIVED", State.NOTIFIED, "COURIER_NOTIFIED", State.ACCEPTED, "COURIER_ACCEPTED",
             State.CLAIMED, "COMPENSATION_CLAIMED", State.DECIDED, "COMPENSATION_DECIDED", State.CLOSED, "CLOSED"));
-    /** 결정이 있어야 하는 두 사유(대사 완료, 거절 수용)는 결정 기능과 함께 연다 */
     static final Map<CloseReason, String> CLOSE_CODES = new EnumMap<>(Map.of(CloseReason.CLAIM_WITHDRAWN, "CLAIM_WITHDRAWN", CloseReason.NO_LOSS, "NO_LOSS",
-            CloseReason.LIABILITY_EXPIRED, "LIABILITY_EXPIRED", CloseReason.DUPLICATE, "DUPLICATE_CASE"));
+            CloseReason.LIABILITY_EXPIRED, "LIABILITY_EXPIRED", CloseReason.DUPLICATE, "DUPLICATE_CASE",
+            CloseReason.SETTLED, "SETTLEMENT_CONFIRMED", CloseReason.REJECTION_ACCEPTED, "REJECTION_ACCEPTED"));
     private static final Set<String> DETECTIONS = Set.of("COURIER_NOTICE", "CUSTOMER_REPORT", "RETURN_INSPECTION", "INTERNAL_CHECK");
 
     private final AccidentMapper mapper;
@@ -57,9 +57,11 @@ public class AccidentService {
     private final DataChangeLog changes;
     private final CodeCache codes;
     private final DeliveryPolicy policy;
+    private final com.shop.pickup.service.PickupLossRefund losses;
     private final Clock clock;
 
-    public AccidentService(AccidentMapper mapper, StatusHistory history, DataChangeLog changes, CodeCache codes, DeliveryPolicy policy, Clock clock) {
+    public AccidentService(AccidentMapper mapper, StatusHistory history, DataChangeLog changes, CodeCache codes, DeliveryPolicy policy, com.shop.pickup.service.PickupLossRefund losses, Clock clock) {
+        this.losses = losses;
         this.mapper = mapper;
         this.history = history;
         this.changes = changes;
@@ -69,7 +71,7 @@ public class AccidentService {
     }
 
     /** 잠근 박스와 그 박스의 사고 전부 */
-    private record Locked(AccidentKind kind, Box box, List<BoxLine> lines, List<AccidentRow> all, AccidentRow row, LocalDateTime now) {}
+    record Locked(AccidentKind kind, Box box, List<BoxLine> lines, List<AccidentRow> all, AccidentRow row, LocalDateTime now) {}
 
     // ---------------------------------------------------------------- 등록
 
@@ -145,6 +147,7 @@ public class AccidentService {
      */
     @Transactional
     public Result link(AccidentKind kind, long id, List<Long> requestItemIds, long rowVersion) {
+        lockForRefund(kind, id);
         Locked k = locked(kind, id, rowVersion);
         AccidentRow a = k.row();
         stop(linkBlocked(a));
@@ -157,7 +160,9 @@ public class AccidentService {
             if ((loss ? l.lostQty : l.damagedQty) == 0) throw conflict(loss ? "택배사 분실로 확정한 수량이 없는 상품입니다." : "택배사 훼손으로 확정한 수량이 없는 상품입니다.");
             RowVersions.requireUpdated(mapper.linkLine(kind, l, loss, id), "운송장 상품", k.box().waybillId + "-" + itemId);
         }
-        return write(k);
+        Result r = write(k);
+        refundLosses(k);   // 결정을 받은 뒤에 이은 상품도 인정된 분실이다
+        return r;
     }
 
     // ---------------------------------------------------------------- 택배사
@@ -180,24 +185,6 @@ public class AccidentService {
         k.row().courierCaseNo = caseNo.strip();
         k.row().courierCaseAcceptedAt = acceptedAt;
         return move(k, State.ACCEPTED);
-    }
-
-    @Transactional
-    public Result claim(AccidentKind kind, long id, long claimAmt, LocalDateTime claimedAt, String expectedMethodCd, long rowVersion) {
-        Locked k = locked(kind, id, rowVersion);
-        AccidentRow a = k.row();
-        stop(claimBlocked(a, k.lines()));
-        // 같은 박스·같은 유형으로 이미 배상이 끝났으면 승인 권한자의 확인이 있어야 한다. 그 권한이 정해질 때까지(AD-57) 막는다
-        if (k.all().stream().anyMatch(o -> !o.accidentId.equals(id) && o.accidentTypeCd.equals(a.accidentTypeCd) && o.compensationReceivedAmt != null && o.compensationReceivedAmt > 0))
-            throw conflict("같은 박스에서 같은 사고로 이미 배상을 받았습니다. 다시 청구하려면 승인이 필요한데, 승인할 사람이 아직 정해지지 않았습니다.");
-        long limit = limit(k);
-        if (claimAmt < 1 || claimAmt > limit) throw invalid("청구할 수 있는 금액은 1원부터 " + String.format("%,d", limit) + "원까지입니다.");
-        past(claimedAt, a.courierNotifiedAt, k.now(), "청구 일시");
-        if (expectedMethodCd != null && !Set.of("BANK_TRANSFER", "FREIGHT_OFFSET", "MIXED").contains(expectedMethodCd)) throw invalid("배상 방식을 확인해 주세요.");
-        a.compensationClaimAmt = claimAmt;
-        a.compensationClaimedAt = claimedAt;
-        a.expectedCompensationMethodCd = expectedMethodCd;
-        return move(k, State.CLAIMED);
     }
 
     /** 손해를 증명하는 서류를 냈다. 우선 배상 기한은 이 날부터 센다 */
@@ -238,17 +225,6 @@ public class AccidentService {
         return write(k);
     }
 
-    @Transactional
-    public Result close(AccidentKind kind, long id, String reasonCd, String reasonDesc, long rowVersion) {
-        Locked k = locked(kind, id, rowVersion);
-        AccidentRow a = k.row();
-        if (reasonDesc == null || reasonDesc.isBlank() || reasonDesc.strip().length() > 167) throw invalid("까닭을 적어 주세요(167자까지).");
-        if (!closeReasons(a, k.now().toLocalDate()).contains(reasonCd)) throw conflict("지금 고를 수 없는 종결 사유입니다.");
-        a.accidentCloseReasonCd = reasonCd;
-        a.nextFollowupAt = null;
-        return move(k, State.CLOSED, reasonCd, reasonDesc.strip());
-    }
-
     /**
      * 도착한 연착의 빈 기한을 채운다 (기한 감시 배치가 부른다). 그사이 끝났거나 이미 채웠으면 아무것도 하지 않는다.
      *
@@ -271,7 +247,8 @@ public class AccidentService {
     static String editBlocked(AccidentRow a) { return state(a) == State.CLOSED ? "끝난 사고입니다." : null; }
 
     static String moveBlocked(AccidentRow a, State next) {
-        return state(a).canMoveTo(next) ? null : state(a) == State.CLOSED ? "끝난 사고입니다." : "앞 단계를 먼저 해 주세요.";
+        if (state(a).canMoveTo(next)) return null;
+        return state(a) == State.CLOSED ? "끝난 사고입니다." : state(a).ordinal() >= next.ordinal() ? "이미 한 단계입니다." : "앞 단계를 먼저 해 주세요.";
     }
 
     static String linkBlocked(AccidentRow a) {
@@ -280,7 +257,7 @@ public class AccidentService {
     }
 
     static String claimBlocked(AccidentRow a, List<BoxLine> lines) {
-        if (state(a) != State.ACCEPTED) return moveBlocked(a, State.CLAIMED) == null ? "이미 청구했습니다." : moveBlocked(a, State.CLAIMED);
+        if (state(a) != State.ACCEPTED) return state(a) == State.DECIDED ? "이미 청구했습니다. 결정에 다시 다투려면 이의를 내 주세요." : moveBlocked(a, State.CLAIMED);
         // 상품을 잇지 않으면 같은 피해를 나눠 두 번 청구해도 알 수 없다 (DC-241 A)
         return (a.accidentTypeCd.equals("PARTIAL_LOSS") || a.accidentTypeCd.equals("DAMAGE")) && lines.stream().noneMatch(l -> linked(l, a.accidentId))
                 ? "일부 분실과 훼손은 상품을 먼저 이어 주세요." : null;
@@ -325,9 +302,20 @@ public class AccidentService {
 
     // ---------------------------------------------------------------- 도우미
 
-    private long limit(Locked k) { return limit(k.box(), k.all(), k.row().accidentId); }
+    /** 회수 사고는 배상을 인정받으면 고객 환불로 이어진다. 주문 → 회수 → 운송장 → 사고 순서를 지키려고 먼저 잠근다 */
+    void lockForRefund(AccidentKind kind, long id) {
+        Long waybillId = kind == AccidentKind.PICKUP ? mapper.findWaybillId(kind, id) : null;
+        if (waybillId != null) losses.lock(waybillId);
+    }
 
-    private Locked locked(AccidentKind kind, long id, long rowVersion) {
+    void refundLosses(Locked k) {
+        String d = k.row().compensationDecisionCd;
+        if (k.kind() == AccidentKind.PICKUP && d != null && !d.equals("REJECTED")) losses.settle(k.box().waybillId);
+    }
+
+    long limit(Locked k) { return limit(k.box(), k.all(), k.row().accidentId); }
+
+    Locked locked(AccidentKind kind, long id, long rowVersion) {
         Long waybillId = mapper.findWaybillId(kind, id);
         if (waybillId == null) throw notFound();
         Box box = mapper.lockBox(kind, waybillId);
@@ -344,9 +332,9 @@ public class AccidentService {
         return a.accidentTypeCd.equals("DELAY") && a.deadlineBaseDt == null && box.deliveredAt != null && state(a) != State.CLOSED;
     }
 
-    private Result move(Locked k, State next) { return move(k, next, null, null); }
+    Result move(Locked k, State next) { return move(k, next, null, null); }
 
-    private Result move(Locked k, State next, String reasonCd, String reasonDesc) {
+    Result move(Locked k, State next, String reasonCd, String reasonDesc) {
         AccidentRow a = k.row();
         String before = a.accidentStatusCd;
         a.accidentStatusCd = STATES.get(next);
@@ -355,14 +343,14 @@ public class AccidentService {
         return write(k);
     }
 
-    private Result write(Locked k) {
+    Result write(Locked k) {
         AccidentRow a = k.row();
         RowVersions.requireUpdated(mapper.update(k.kind(), a), k.kind().getTable(), a.accidentId);
         a.rowVer++;
         return result(a);
     }
 
-    private void changed(Locked k, String column, Object before, Object after) {
+    void changed(Locked k, String column, Object before, Object after) {
         if (!Objects.equals(before, after))
             changes.record(k.kind().getTable(), k.row().accidentId, Map.of(column, new Object[]{before == null ? null : before.toString(), after == null ? null : after.toString()}), "SCREEN", null, null, k.now());
     }
@@ -435,7 +423,7 @@ public class AccidentService {
     }
 
     /** DB는 날짜로만 순서를 본다(택배사가 분 단위로만 알려 주기도 함). 여기서도 날짜로 본다 */
-    private static void past(LocalDateTime at, LocalDateTime after, LocalDateTime now, String name) {
+    static void past(LocalDateTime at, LocalDateTime after, LocalDateTime now, String name) {
         if (at == null || at.isAfter(now)) throw invalid(name + "는 지금까지여야 합니다.");
         if (after != null && at.toLocalDate().isBefore(after.toLocalDate())) throw invalid(name + "가 앞 단계보다 빠릅니다.");
     }
@@ -451,9 +439,9 @@ public class AccidentService {
     private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
     private static Result result(AccidentRow a) { return new Result(a.accidentId, a.accidentStatusCd, a.rowVer); }
     private static String blank(String v) { return v == null || v.isBlank() ? null : v.strip(); }
-    private static long or0(Long v) { return v == null ? 0 : v; }
-    private static void stop(String why) { if (why != null) throw conflict(why); }
+    static long or0(Long v) { return v == null ? 0 : v; }
+    static void stop(String why) { if (why != null) throw conflict(why); }
     static BusinessException notFound() { return new BusinessException(ErrorCode.ACCIDENT_NOT_FOUND, "배송 사고를 찾을 수 없습니다."); }
-    private static BusinessException invalid(String why) { return new BusinessException(ErrorCode.ACCIDENT_INPUT_INVALID, why); }
-    private static BusinessException conflict(String why) { return new BusinessException(ErrorCode.ACCIDENT_STATE_CONFLICT, why); }
+    static BusinessException invalid(String why) { return new BusinessException(ErrorCode.ACCIDENT_INPUT_INVALID, why); }
+    static BusinessException conflict(String why) { return new BusinessException(ErrorCode.ACCIDENT_STATE_CONFLICT, why); }
 }

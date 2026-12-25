@@ -32,36 +32,44 @@ public class ReviewQueryService {
     public enum Sort { NEW, HELPFUL, RATING_HIGH, RATING_LOW }
 
     public record Writable(String orderNo, String orderItemNo, String styleNo, String productName, String colorName, String sizeName, String imageUrl,
-                           LocalDateTime deliveredAt, LocalDateTime writableUntil, boolean sizeFeedbackRequired, List<String> detailRatingItems) {}
+                           LocalDateTime deliveredAt, LocalDateTime writableUntil, boolean sizeFeedbackRequired, List<String> detailRatingItems, ReviewBodyInfoService.Options bodyInfoOptions) {}
     public record Limits(int bodyMin, int bodyMax, int photoMax, int photoMaxBytes, long requestMaxBytes, List<String> photoTypes) {}
     public record Written(String orderItemNo, long reviewId) {}
     /** written은 주문번호로 물었을 때만, totalCount는 거르지 않은 첫 쪽에만 있다 */
     public record WritablePage(List<Writable> items, String nextCursor, Integer totalCount, List<Written> written, Limits limits) {}
 
+    /** 답글을 쓴 관리자의 이름은 주지 않는다 */
+    public record ReplyView(String text, LocalDateTime repliedAt, LocalDateTime editedAt) {
+        static ReplyView of(String text, LocalDateTime at, LocalDateTime edited) {
+            return text == null ? null : new ReplyView(text, at, edited);
+        }
+    }
     public record ObjectionView(boolean allowed, LocalDateTime at, String result, String resultReason) {}
     public record MyPhoto(long mediaId, int width, int height, String status, String inspection, String hiddenReason, ObjectionView objection, boolean marketingUse) {}
     public record Photo(long mediaId, int width, int height) {}
     public record MyReview(long reviewId, int rowVersion, String orderNo, String orderItemNo, String styleNo, String productName, String colorName, String sizeName,
                            String imageUrl, boolean sizeFeedbackRequired, List<String> detailRatingItems, int rating, String sizeFeedback,
                            Map<String, String> detailRatings, String body, List<MyPhoto> photos, String status, String hiddenReason, ObjectionView objection,
-                           Object sellerReply, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
-                           Limits limits) {}
+                           ReplyView sellerReply, boolean replyUnderReview, boolean editable, LocalDateTime editableUntil, LocalDateTime createdAt, LocalDateTime editedAt,
+                           Limits limits, ReviewBodyInfoService.View bodyInfo, ReviewBodyInfoService.Options bodyInfoOptions) {}
     public record MyPage(List<MyReview> items, String nextCursor, Integer totalCount) {}
 
     /** 임시조치로 가린 자리는 reviewId와 notice만 있고 나머지는 모두 비어 있다 */
     public record ListedReview(long reviewId, String notice, String writerName, Boolean writerWithdrawn, Integer rating, String sizeFeedback, String colorName,
-                               String sizeName, String gradeName, Map<String, String> detailRatings, String body, Boolean edited, List<Photo> photos, Integer helpfulCount, Object sellerReply,
-                               String compensationText, Boolean previousGeneration, LocalDateTime createdAt) {}
+                               String sizeName, String gradeName, Map<String, String> detailRatings, String body, Boolean edited, List<Photo> photos, Integer helpfulCount, ReplyView sellerReply,
+                               String compensationText, Boolean previousGeneration, LocalDateTime createdAt, ReviewBodyInfoService.View bodyInfo) {}
     public record ListPage(List<ListedReview> items, String nextCursor, Integer totalCount) {}
     public record SummaryView(int reviewCount, BigDecimal averageRating, int sizeSmall, int sizeTrueToSize, int sizeLarge, LocalDateTime updatedAt) {}
-    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe, boolean helpfulByMe) {}
+    public record ReactionView(long reviewId, boolean mine, boolean reportedByMe, boolean replyReportedByMe, boolean helpfulByMe, boolean reportCancelable, boolean replyReportCancelable) {}
 
     private final ReviewMapper mapper;
     private final ReviewPolicy policy;
     private final DetailRatings details;
+    private final ReviewBodyInfoService bodies;
     private final Clock clock;
 
-    public ReviewQueryService(ReviewMapper mapper, ReviewPolicy policy, DetailRatings details, Clock clock) {
+    public ReviewQueryService(ReviewMapper mapper, ReviewPolicy policy, DetailRatings details, ReviewBodyInfoService bodies, Clock clock) {
+        this.bodies = bodies;
         this.mapper = mapper;
         this.policy = policy;
         this.details = details;
@@ -72,8 +80,9 @@ public class ReviewQueryService {
         LocalDateTime now = LocalDateTime.now(clock);
         List<Purchase> rows = mapper.findWritable(memberId, policy.deliveredAfter(now), orderNo, orderItemNo, idCursor(cursor), MINE_SIZE + 1);
         List<Purchase> page = cut(rows, MINE_SIZE);
+        boolean consented = bodies.consented(memberId);
         return new WritablePage(page.stream().map(p -> new Writable(p.orderNo, p.orderItemNo, p.styleNo, p.styleNm, p.colorDisplayNm, p.sizeNm, p.productImageUrl,
-                p.deliveredAt, policy.writableUntil(p.deliveredAt), !"FREE_SIZE".equals(p.sizeSystemCd), details.items(p.largeCategoryCd))).toList(),
+                p.deliveredAt, policy.writableUntil(p.deliveredAt), !"FREE_SIZE".equals(p.sizeSystemCd), details.items(p.largeCategoryCd), bodies.options(p.sizeSystemCd, consented))).toList(),
                 rows.size() > MINE_SIZE ? encode(String.valueOf(page.getLast().orderItemId)) : null,
                 cursor == null && orderNo == null && orderItemNo == null ? mapper.countWritable(memberId, policy.deliveredAfter(now)) : null,
                 orderNo == null ? null : mapper.findWritten(memberId, orderNo).stream().map(w -> new Written(w.orderItemNo, w.reviewId)).toList(), limits());
@@ -82,11 +91,11 @@ public class ReviewQueryService {
     public MyPage mine(long memberId, String cursor) {
         List<Mine> rows = mapper.findMine(memberId, null, idCursor(cursor), MINE_SIZE + 1);
         List<Mine> page = cut(rows, MINE_SIZE);
-        return new MyPage(views(page), rows.size() > MINE_SIZE ? encode(String.valueOf(page.getLast().reviewId)) : null, cursor == null ? mapper.countMine(memberId) : null);
+        return new MyPage(views(memberId, page), rows.size() > MINE_SIZE ? encode(String.valueOf(page.getLast().reviewId)) : null, cursor == null ? mapper.countMine(memberId) : null);
     }
 
     public MyReview mineOne(long memberId, long reviewId) {
-        return views(mapper.findMine(memberId, reviewId, null, 1)).stream().findFirst()
+        return views(memberId, mapper.findMine(memberId, reviewId, null, 1)).stream().findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "상품평이 없습니다."));
     }
 
@@ -112,7 +121,7 @@ public class ReviewQueryService {
     public List<ReactionView> reactions(long memberId, List<Long> reviewIds) {
         if (reviewIds.isEmpty()) return List.of();
         if (reviewIds.size() > LIST_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "한 번에 " + LIST_MAX + "개까지입니다.");
-        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe, r.helpfulByMe)).toList();
+        return mapper.findReactions(memberId, reviewIds).stream().map(r -> new ReactionView(r.reviewId, r.mine, r.reportedByMe, r.replyReportedByMe, r.helpfulByMe, r.reportCancelable, r.replyReportCancelable)).toList();
     }
 
     // ----------------------------------------------------------------
@@ -131,9 +140,10 @@ public class ReviewQueryService {
         return new Limits(policy.bodyMin(), ReviewWriteService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), policy.requestMaxBytes(), List.of("image/jpeg", "image/png"));
     }
 
-    private List<MyReview> views(List<Mine> rows) {
+    private List<MyReview> views(long memberId, List<Mine> rows) {
+        boolean consented = bodies.consented(memberId);
         Map<Long, List<Media>> photos = photos(rows.stream().map(m -> m.reviewId).toList());
-        return rows.stream().map(m -> view(m, photos.getOrDefault(m.reviewId, List.of()))).toList();
+        return rows.stream().map(m -> view(m, photos.getOrDefault(m.reviewId, List.of()), consented)).toList();
     }
 
     private boolean objectionOpen(String reason, LocalDateTime hiddenAt, LocalDateTime objectionAt) {
@@ -146,7 +156,7 @@ public class ReviewQueryService {
         return new MyPhoto(p.reviewMediaId, p.widthPixelVal, p.heightPixelVal, p.mediaDisplayStatusCd, p.scanStatusCd, p.hiddenReasonCd, o, "Y".equals(p.marketingUseConsentYn));
     }
 
-    private MyReview view(Mine m, List<Media> photos) {
+    private MyReview view(Mine m, List<Media> photos, boolean consented) {
         boolean published = "PUBLISHED".equals(m.reviewStatusCd);
         LocalDateTime until = m.deliveredAt == null ? null : policy.writableUntil(m.deliveredAt);
         boolean editable = published && until != null && !LocalDateTime.now(clock).isAfter(until);
@@ -154,15 +164,16 @@ public class ReviewQueryService {
                 ? new ObjectionView(objectionOpen(m.hiddenReasonCd, m.hiddenAt, m.objectionAt), m.objectionAt, m.objectionResultCd, m.objectionResultCn) : null;
         return new MyReview(m.reviewId, m.rowVer, m.orderNo, m.orderItemNo, m.styleNo, m.styleNm, m.colorDisplayNm, m.sizeDisplayNm, m.productImageUrl,
                 !"FREE_SIZE".equals(m.sizeSystemCd), details.items(m.largeCategoryCd), m.ratingVal, m.sizeFeedbackCd, details.read(m.detailRatingJson),
-                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, null, editable, until, m.createdAt, m.lastEditedAt, limits());
+                m.reviewBodyCn, photos.stream().map(this::view).toList(), m.reviewStatusCd, m.hiddenReasonCd, objection, ReplyView.of(m.sellerReplyCn, m.sellerRepliedAt, m.sellerReplyUpdatedAt), m.replyUnderReview, editable, until, m.createdAt, m.lastEditedAt, limits(),
+                ReviewBodyInfoService.view(m.heightCmVal, m.usualSizeCd, m.bodyDisclosedYn), bodies.options(m.sizeSystemCd, consented));
     }
 
     private ListedReview view(Listed l, List<Media> photos) {
-        if (l.tempMeasure) return new ListedReview(l.reviewId, "TEMPORARY_MEASURE", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        if (l.tempMeasure) return new ListedReview(l.reviewId, "TEMPORARY_MEASURE", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         // 별명이 없으면 비워 두고 화면이 "MONOWAVE member"로 보인다 (IM-1355 A). 탈퇴한 회원의 사진은 주지 않는다 (PM-139 A)
         return new ListedReview(l.reviewId, null, l.nicknameNm, l.writerWithdrawn, l.ratingVal, l.sizeFeedbackCd, l.colorDisplayNm, l.sizeDisplayNm, l.gradeNm,
                 details.read(l.detailRatingJson), l.reviewBodyCn, l.lastEditedAt != null,
-                photos.stream().filter(p -> "PUBLISHED".equals(p.mediaDisplayStatusCd) && "PASSED".equals(p.scanStatusCd)).map(p -> new Photo(p.reviewMediaId, p.widthPixelVal, p.heightPixelVal)).toList(), l.helpfulCnt, null, l.compensationDisclosureDesc, l.previousGeneration, l.createdAt);
+                photos.stream().filter(p -> "PUBLISHED".equals(p.mediaDisplayStatusCd) && "PASSED".equals(p.scanStatusCd)).map(p -> new Photo(p.reviewMediaId, p.widthPixelVal, p.heightPixelVal)).toList(), l.helpfulCnt, ReplyView.of(l.sellerReplyCn, l.sellerRepliedAt, l.sellerReplyUpdatedAt), l.compensationDisclosureDesc, l.previousGeneration, l.createdAt, ReviewBodyInfoService.view(l.heightCmVal, l.usualSizeCd, "Y"));
     }
 
     private static <T> List<T> cut(List<T> rows, int size) {

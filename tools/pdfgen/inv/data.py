@@ -2138,4 +2138,7 @@ _COL4 |= {('INV_STOCK_GRADE_STANDARD', c) for c in ('REORDER_POINT_METHOD_CD', '
 for _k in _COL4:
     assert '2차' in PHASE_COL[_k], _k
     PHASE_COL[_k] = PHASE_COL[_k].replace('2차 사용', '4차 사용').replace('FK 2차', 'FK 4차')
-
+# 4차 운영자재 3개 표 (2026-12-25, IC-601 A, IC-602 A)
+import os as _os4, sys as _sys4
+_sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), '..', 'util'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'inv/phase4.py', 'exec'))

@@ -53,7 +53,7 @@ public interface InquiryMapper {
     Message findMessage(@Param("inquiryId") long inquiryId, @Param("inquiryMessageId") long inquiryMessageId);
 
     // ---- 관리자 목록
-    record Search(String status, String typeCd, Long assignedAdminUserId, boolean unassigned, boolean overdue, boolean openOnly, String inquiryNo, String memberNo, String orderNo,
+    record Search(String status, String typeCd, Long assignedAdminUserId, boolean unassigned, boolean overdue, boolean openOnly, boolean abuseOnly, String inquiryNo, String memberNo, String orderNo,
                   LocalDate from, LocalDate toExclusive, String sort, LocalDateTime now, int offset, int limit) {}
     List<Map<String, Object>> search(Search s);
     int countSearch(Search s);

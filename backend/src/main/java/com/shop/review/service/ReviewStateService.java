@@ -169,6 +169,7 @@ public class ReviewStateService {
             throw new BusinessException(ErrorCode.REVIEW_STATE_CONFLICT, "지금은 지울 수 없는 상품평입니다.");
         for (Media m : mapper.findMedia(List.of(r.reviewId))) removePhoto(m, now);   // 사진은 바로 접근을 막고 파기한다. 글만 30일 뒤 비운다 (PM-415 A 조건 4)
         r.photoReviewYn = "N";
+        mapper.purgeBody(r.reviewId, null, "DELETED_BY_WRITER", now);
         end(r, ReviewRows.DELETED_BY_WRITER, "CLOSED_BY_WRITER_DELETION", now);
         history.record(TABLE, r.reviewId, COLUMN, before, ReviewRows.DELETED_BY_WRITER, null, now);
     }
@@ -185,7 +186,28 @@ public class ReviewStateService {
         for (Media m : mapper.findMedia(List.of(r.reviewId))) setFileDue(m, due);
     }
 
+    // ---- 판매자 답글의 임시 숨김 (답글-숨김 조건부 B). 상품평의 상태, 현재 제한, 별점은 그대로다
+
+    static LocalDateTime replyWrittenAt(Review r) {
+        return r.sellerReplyUpdatedAt == null ? r.sellerRepliedAt : r.sellerReplyUpdatedAt;
+    }
+
+    /** 지금 답글에 서로 다른 회원의 신고가 기준만큼 쌓였으면 담당자가 볼 때까지 답글만 숨긴다 */
+    void hideReplyIfReported(Review r, LocalDateTime now) {
+        int members = mapper.countReplyReporters(r.reviewId, replyWrittenAt(r), now.minusDays(policy.replyReportMinJoinDays()), policy.falseReportsSince(now), policy.falseReportLimit());
+        if (members < policy.reportHideMembers() || mapper.findActiveReplyModeration(r.reviewId) != null) return;
+        Moderation m = cause(REPORTED, REPORTED, members);
+        m.moderationTargetCd = ReviewReplyService.TARGET;
+        open(r, null, m, now);
+    }
+
+    void closeReply(long reviewId, String status, LocalDateTime now) {
+        Long open = mapper.findActiveReplyModeration(reviewId);
+        if (open != null) close(open, status, now);
+    }
+
     private void end(Review r, String status, String closeAs, LocalDateTime now) {
+        closeReply(r.reviewId, closeAs, now);
         Long moderationId = r.currentReviewModerationId;
         if (ReviewRows.DELETED_BY_WRITER.equals(status)) {   // 관리자 삭제는 사유를 볼 수 있게 제한을 계속 가리키고 글도 남긴다
             r.currentReviewModerationId = null;
@@ -307,6 +329,7 @@ public class ReviewStateService {
     private void open(Review r, Long mediaId, Moderation m, LocalDateTime now) {
         m.reviewId = r.reviewId;
         m.reviewMediaId = mediaId;
+        if (m.moderationTargetCd == null) m.moderationTargetCd = mediaId == null ? "REVIEW" : "MEDIA";
         m.moderationSn = mapper.nextModerationSn(r.reviewId);
         m.hiddenAt = now;
         mapper.insertModeration(m);

@@ -156,6 +156,11 @@
           FROM SYS_STATUS_HIST h WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} ORDER BY CHANGED_AT, STATUS_HIST_ID
     </select>
 
+    <select id="findPickupRequestIds" resultType="long">
+        SELECT DISTINCT i.PICKUP_REQUEST_ID FROM DLV_PICKUP_WAYBILL_ITEM l JOIN DLV_PICKUP_REQUEST_ITEM i ON i.PICKUP_REQUEST_ITEM_ID = l.PICKUP_REQUEST_ITEM_ID
+         WHERE l.PICKUP_WAYBILL_ID = #{waybillId} ORDER BY i.PICKUP_REQUEST_ID
+    </select>
+
     <select id="countActiveAdmin" resultType="int">SELECT COUNT(*) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id} AND ADMIN_USER_STATUS_CD = 'ACTIVE'</select>
     <select id="activeAdmins" resultType="java.util.LinkedHashMap">SELECT ADMIN_USER_ID, ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
     <select id="adminName" resultType="string">SELECT ADMIN_NM FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{id}</select>

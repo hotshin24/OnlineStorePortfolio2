@@ -41,7 +41,7 @@ type Open =
   | { k: "return"; orderItemId: number }
   | null;
 
-/** 피킹 결품을 받는 요청 상태. 1차는 주문 출고 요청만 (IM-81 A, 재발송 줄은 서버가 409) */
+/** 피킹 결품을 받는 요청 상태. 주문 출고와 출고 누락 재발송만 (IM-81 A, STB-78, 그 밖은 서버가 409) */
 const PICKABLE = ["READY", "WAREHOUSE_WORKING", "PARTIALLY_SHIPPED"];
 /** 배송 완료를 넣을 수 있는 박스. 추적으로 집화·이동까지 반영된 박스도 받는다 (서버 WaybillStep.isOnTheWay와 같음). 반송·분실·취소는 받지 않는다 */
 const ON_THE_WAY = ["WAYBILL_ISSUED", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERY_FAILED"];
@@ -344,7 +344,7 @@ export function ShipmentDetailPage() {
                   <td className={table.num}>{num(i.CANCELED_QTY)}</td>
                   <td className={table.num}>{num(i.REMAINING_SHIP_QTY)}</td>
                   <td>
-                    {canWrite && r.SHIPMENT_REQUEST_REASON_CD === "ORDER" && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
+                    {canWrite && ["ORDER", "MISSING_ITEM_RESHIPMENT"].includes(String(r.SHIPMENT_REQUEST_REASON_CD)) && PICKABLE.includes(status) && Number(i.REMAINING_SHIP_QTY ?? 0) > 0 && (
                       <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "pick", item: i })}>
                         피킹 결품
                       </button>
@@ -554,7 +554,7 @@ export function ShipmentDetailPage() {
       {open?.k === "box" && <BoxDialog shipment={open.shipment} items={data.items} onClose={close} />}
       {open?.k === "pack" && <PackDialog waybill={open.waybill} onClose={close} />}
       {open?.k === "dispatch" && <DispatchDialog shipment={open.shipment} waybillCnt={pendingWaybills.length} onClose={close} />}
-      {open?.k === "pick" && <PickShortageDialog item={open.item} onClose={close} />}
+      {open?.k === "pick" && <PickShortageDialog item={open.item} reship={r.SHIPMENT_REQUEST_REASON_CD === "MISSING_ITEM_RESHIPMENT"} onClose={close} />}
       {returning && (
         <ReturnDialog
           target={{

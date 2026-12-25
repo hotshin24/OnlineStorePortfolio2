@@ -138,6 +138,31 @@
                       FROM ORD_ORDER_ITEM_STATUS_HIST h) x
                  WHERE x.RN &gt; 1 AND NOT (x.BEFORE_STATUS_CD &lt;=&gt; x.PREV_NEW)
             </when>
+            <!-- 쓴 적립금: 주문 = 주문 상품의 합 = 원장의 사용 행이고, 결제 전이면 예정, 만료면 취소, 그 밖은 확정이다. 원장에만 있는 사용도 찾는다 (OC-26 A, PYC-231) -->
+            <when test="rule == 'ORDER_POINT_USE'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o LEFT JOIN PAY_POINT_LEDGER u ON u.LEDGER_KEY_VAL = CONCAT('USE:', o.ORDER_ID)
+                 WHERE (o.POINT_USED_AMT &gt; 0 OR u.POINT_LEDGER_ID IS NOT NULL)
+                   AND (u.POINT_LEDGER_ID IS NULL OR -u.POINT_AMT &lt;&gt; o.POINT_USED_AMT
+                        OR u.POINT_LEDGER_STATUS_CD &lt;&gt; CASE o.ORDER_STATUS_CD WHEN 'PAYMENT_PENDING' THEN 'SCHEDULED' WHEN 'PAYMENT_EXPIRED' THEN 'CANCELED' ELSE 'CONFIRMED' END
+                        OR o.POINT_USED_AMT &lt;&gt; (SELECT COALESCE(SUM(d.ITEM_PURCHASE_POINT_USED_AMT + d.ITEM_OTHER_POINT_USED_AMT), 0) FROM ORD_ORDER_ITEM i
+                                                   JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID))
+            </when>
+            <!-- 되돌린 적립금: 끝난 수량(취소 + 반품)의 몫 = 환불 요청이 되돌린 합. 주문 상품마다 누계를 원 미만 버림 (6-4 A) -->
+            <when test="rule == 'ORDER_POINT_RESTORE'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                 WHERE o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED')
+                   AND (o.POINT_USED_AMT &gt; 0 OR EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST x WHERE x.ORDER_ID = o.ORDER_ID AND x.POINT_RESTORE_AMT &gt; 0))
+                   AND (SELECT COALESCE(SUM(FLOOR(d.ITEM_PURCHASE_POINT_USED_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY) + FLOOR(d.ITEM_OTHER_POINT_USED_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY)), 0)
+                          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID)
+                       &lt;&gt; (SELECT COALESCE(SUM(r.POINT_RESTORE_COMPLETED_AMT), 0) FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID)
+            </when>
+            <!-- 구매 적립: 구매가 확정됐거나 모두 끝난 주문 상품에 예정이 남아 있지 않다. 주문 상품 하나에 살아 있는 적립은 하나다 -->
+            <when test="rule == 'ORDER_POINT_EARN'">
+                SELECT CONCAT('PAY_POINT_LEDGER:', MIN(l.POINT_LEDGER_ID)) AS K FROM PAY_POINT_LEDGER l JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = l.ORDER_ITEM_ID
+                 WHERE l.POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND l.POINT_ACCRUAL_REASON_CD = 'PURCHASE' AND l.POINT_LEDGER_STATUS_CD IN ('SCHEDULED', 'CONFIRMED')
+                 GROUP BY l.ORDER_ITEM_ID, d.ORDER_ITEM_STATUS_CD
+                HAVING COUNT(*) &gt; 1 OR (SUM(l.POINT_LEDGER_STATUS_CD = 'SCHEDULED') &gt; 0 AND d.ORDER_ITEM_STATUS_CD IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED'))
+            </when>
             <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
             <otherwise>
                 SELECT CONCAT('ORD_ORDER_ITEM:', d.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM_DETAIL d

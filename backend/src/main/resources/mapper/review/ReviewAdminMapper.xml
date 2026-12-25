@@ -13,7 +13,7 @@
         <if test="to != null">AND r.CREATED_AT &lt; #{to}</if>
         <if test="brandIds != null">AND s.BRAND_ID IN <foreach collection="brandIds" item="b" open="(" separator="," close=")">#{b}</foreach></if>
         <if test="hiddenReason != null">
-           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE' AND m.HIDDEN_REASON_CD = #{hiddenReason})
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE' AND m.MODERATION_TARGET_CD != 'SELLER_REPLY' AND m.HIDDEN_REASON_CD = #{hiddenReason})
         </if>
         <if test="reported">
            AND EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING'
@@ -38,6 +38,7 @@
                (SELECT COUNT(*) FROM PRM_REVIEW_MEDIA d WHERE d.REVIEW_ID = q.reviewId AND d.MEDIA_DISPLAY_STATUS_CD != 'REMOVED_BY_WRITER') AS photoCount,
                (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'BODY') AS reportsBody,
                (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'MEDIA') AS reportsMedia,
+               (SELECT COUNT(DISTINCT p.REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = q.reviewId AND p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'SELLER_REPLY') AS reportsReply,
                m.HIDDEN_REASON_CD AS hiddenReason, m.HIDDEN_AT AS hiddenAt, a.ADMIN_NM AS hiddenByAdminName
           FROM (SELECT r.REVIEW_ID AS reviewId, r.ROW_VER AS rowVersion, r.STYLE_ID AS styleId, r.RATING_VAL AS rating, LEFT(r.REVIEW_BODY_CN, 40) AS bodyPreview,
                        r.REVIEW_STATUS_CD AS status, r.OPEN_REPORT_CNT AS countedMembers, r.CURRENT_REVIEW_MODERATION_ID AS currentModerationId,
@@ -89,10 +90,24 @@
          WHERE r.REVIEW_ID = #{reviewId}
     </select>
 
+    <!-- 이 답글(처음 쓴 때부터)을 쓰거나 고친 적이 있는가. 데이터 변경 로그의 대상 인덱스로 찾는다 -->
+    <select id="wroteReply" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SYS_DATA_CHANGE_LOG l WHERE l.TARGET_TABLE_NM = 'PRM_REVIEW' AND l.TARGET_ROW_ID = #{reviewId} AND l.LOGGED_AT >= #{since}
+                          AND l.CREATED_BY_TYPE_CD = 'ADMIN' AND l.CREATED_BY = #{actor})
+    </select>
+    <select id="findReplyHistory" resultType="map">
+        SELECT l.LOGGED_AT AS at, a.ADMIN_NM AS adminName, NULLIF(JSON_UNQUOTE(JSON_EXTRACT(l.BEFORE_VALUE_JSON, '$.SELLER_REPLY_CN')), 'null') AS beforeText,
+               NULLIF(JSON_UNQUOTE(JSON_EXTRACT(l.AFTER_VALUE_JSON, '$.SELLER_REPLY_CN')), 'null') AS afterText, l.CHANGE_REASON_CN AS reason
+          FROM SYS_DATA_CHANGE_LOG l LEFT JOIN SYS_ADMIN_USER a ON l.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(l.CREATED_BY AS UNSIGNED)
+         WHERE l.TARGET_TABLE_NM = 'PRM_REVIEW' AND l.TARGET_ROW_ID = #{reviewId}
+         ORDER BY l.LOGGED_AT DESC, l.DATA_CHANGE_LOG_ID DESC LIMIT 100
+    </select>
+
     <select id="findReports" resultType="map">
         SELECT p.REVIEW_REPORT_ID AS reportId, p.REPORT_TARGET_CD AS target, p.REVIEW_MEDIA_ID AS mediaId, p.REPORT_REASON_CD AS reason, p.REPORT_DETAIL_CN AS detail,
                p.REPORTER_MEMBER_ID AS reporterMemberId, mb.MEMBER_NO AS reporterMemberNo, p.CREATED_AT AS reportedAt, p.REPORTED_EDIT_CNT AS reportedEditCount,
                p.REPORT_RESULT_CD AS result, p.PROCESS_COMMENT_CN AS comment, p.FALSE_REPORT_YN AS falseReport, p.PROCESSED_AT AS processedAt,
+               p.REPORTED_REPLY_WRITTEN_AT AS reportedReplyWrittenAt, mb.JOINED_AT AS joinedAt,
                a.ADMIN_NM AS processedByAdminName, p.REVIEW_MODERATION_ID AS moderationId,
                (SELECT COUNT(*) FROM PRM_REVIEW_REPORT x WHERE x.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND x.FALSE_REPORT_YN = 'Y' AND x.PROCESSED_AT >= #{falseSince}) >= #{falseLimit} AS restricted
           FROM PRM_REVIEW_REPORT p

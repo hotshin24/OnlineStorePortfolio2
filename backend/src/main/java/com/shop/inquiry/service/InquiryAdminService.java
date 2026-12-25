@@ -163,7 +163,7 @@ public class InquiryAdminService {
     }
 
     /** 회원 → 문의 순서. 답변 알림이 회원을 가리키므로 문의를 먼저 잡으면 탈퇴 확정과 서로 기다린다 */
-    private Inquiry lock(long id, int rowVersion) {
+    Inquiry lock(long id, int rowVersion) {
         Long member = require(mapper.find(id)).memberId;
         if (member != null) memberLocks.lockShared(member);
         Inquiry q = require(mapper.lock(id));

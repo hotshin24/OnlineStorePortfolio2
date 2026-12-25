@@ -277,6 +277,7 @@ public class PickupQueryService {
         m.put("PICKUP_REQUEST_ID", owner);
         for (String c : List.of("ITEM_NM", "COLOR_NM", "SIZE_NM")) m.put(c, names.get(c));
         m.put("OTHER_REQUEST_YN", owner == requestId ? "N" : "Y");
+        m.put("WITHDRAWN_YN", k.withdrawn(l.pickupRequestItemId) ? "Y" : "N");
         m.put("BOOKED_QTY", l.bookedQty);
         m.put("COUNTED_QTY", l.countedQty);
         m.put("COUNT_METHOD_CD", l.countMethodCd);
@@ -303,7 +304,6 @@ public class PickupQueryService {
         boolean pending = p != null && k.pending(p);
         String notPending = pending ? null : "확인할 접수 결과가 없습니다.";
         String book = PickupBookingService.bookBlocked(k, r);
-        if (book == null && PickupBookingService.failedBefore(k, r)) book = PickupBookingService.FAILED_BEFORE;
         return map("BOOK", book, "CHANGE_SENDER", PickupRequestService.changeBlocked(k, r), "CANCEL_BOOKING", p == null ? "접수한 것이 없습니다." : PickupBookingService.cancelBookingBlocked(k, p),
                 "CANCEL", PickupRequestService.cancelBlocked(k, r), "CHECK_RESULT", notPending, "RESEND", notPending, "NOT_BOOKED", notPending, "RESOLVE_CHECK", PickupManualCheckService.blocked(k, r));
     }

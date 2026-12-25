@@ -7,6 +7,8 @@ import com.shop.inquiry.domain.InquiryRows.*;
 import com.shop.inquiry.domain.GuestRows.Applicant;
 import com.shop.inquiry.domain.GuestRows.LegalRequest;
 import com.shop.inquiry.mapper.GuestInquiryMapper;
+import com.shop.inquiry.domain.Evaluation;
+import com.shop.inquiry.mapper.EvaluationMapper;
 import com.shop.inquiry.mapper.InquiryMapper;
 import com.shop.inquiry.mapper.InquiryMapper.Search;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,7 @@ public class InquiryQueryService {
 
     public record TypeView(String code, String name, String englishName, String group) {}
     public record GroupView(String code, String name, String englishName) {}
-    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, long requestMaxBytes, int reopenDays) {}
+    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, boolean pdfAllowed, int pdfPageMax, long requestMaxBytes, int reopenDays) {}
     public record Page(List<Map<String, Object>> items, String nextCursor) {}
     public record AdminPage(List<Map<String, Object>> items, int totalCnt, int page, int size) {}
     public record Detail(Map<String, Object> body, Long memberId) {}
@@ -34,13 +36,15 @@ public class InquiryQueryService {
     private final InquiryPolicy policy;
     private final InquiryService inquiries;
     private final InquiryFiles files;
+    private final EvaluationMapper evaluations;
 
-    public InquiryQueryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files) {
+    public InquiryQueryService(InquiryMapper mapper, GuestInquiryMapper guests, InquiryPolicy policy, InquiryService inquiries, InquiryFiles files, EvaluationMapper evaluations) {
         this.mapper = mapper;
         this.guests = guests;
         this.policy = policy;
         this.inquiries = inquiries;
         this.files = files;
+        this.evaluations = evaluations;
     }
 
     /** 회원이 고르는 유형. 권리 요청은 따로 받는다 (CL-222 A) */
@@ -57,7 +61,7 @@ public class InquiryQueryService {
         return new Options(policy.groups().stream().filter(g -> InquiryPolicy.open(g) && types.stream().anyMatch(t -> t.groupCd().equals(g.codeCd)))
                 .map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
                 types.stream().map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
-                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), policy.requestMaxBytes(), policy.reopenDays());
+                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
     }
 
     // ---------------------------------------------------------------- 고객
@@ -134,6 +138,9 @@ public class InquiryQueryService {
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
         out.put("canWithdraw", !q.ended() && q.firstRespondedAt == null);
         out.put("rights", rights(q, guests.findLegal(q.inquiryId), guests.findApplicant(q.inquiryId)));
+        Evaluation e = evaluations.find(q.inquiryId);
+        out.put("satisfaction", InquiryEvaluationService.satisfaction(e));   // 악성 표시는 고객에게 주지 않는다
+        out.put("canRate", q.memberId != null && e != null && e.satisfactionDueAt != null && e.satisfactionSubmittedAt == null && now.isBefore(e.satisfactionDueAt));
         out.put("messages", messages(q, true));
         return out;
     }
@@ -148,15 +155,16 @@ public class InquiryQueryService {
     // ---------------------------------------------------------------- 관리자
 
     @Transactional(readOnly = true)
-    public AdminPage search(String status, String type, Long assigned, boolean unassigned, boolean overdue, boolean openOnly, String inquiryNo, String memberNo, String orderNo, java.time.LocalDate from,
+    public AdminPage search(String status, String type, Long assigned, boolean unassigned, boolean overdue, boolean openOnly, boolean abuseOnly, String inquiryNo, String memberNo, String orderNo, java.time.LocalDate from,
                             java.time.LocalDate to, String sort, Integer page, Integer size) {
         int p = page == null ? 1 : Math.max(1, page), n = size == null ? 50 : Math.clamp(size, 1, 100);
-        Search s = new Search(status, type, assigned, unassigned, overdue, openOnly, inquiryNo, memberNo, orderNo, from, to == null ? null : to.plusDays(1), sort, inquiries.now(),
+        Search s = new Search(status, type, assigned, unassigned, overdue, openOnly, abuseOnly, inquiryNo, memberNo, orderNo, from, to == null ? null : to.plusDays(1), sort, inquiries.now(),
                 Math.multiplyExact(p - 1, n), n);
         List<Map<String, Object>> rows = mapper.search(s);
         rows.forEach(r -> {
             r.put("autoCloseHeld", yes(r.get("autoCloseHeld")));
             r.put("overdue", yes(r.get("overdue")));
+            r.put("abuse", yes(r.get("abuse")));
         });
         return new AdminPage(rows, mapper.countSearch(s), p, n);
     }
@@ -192,6 +200,9 @@ public class InquiryQueryService {
         out.put("assignedAt", q.assignedAt);
         out.put("autoCloseHoldReason", q.autoCloseHoldReasonCn);
         out.put("deliveryReport", report(q));
+        Evaluation e = evaluations.find(id);
+        out.put("satisfaction", InquiryEvaluationService.satisfaction(e));
+        out.put("abuse", InquiryEvaluationService.abuse(e));
         out.put("messages", messages(q, false));
         out.put("history", mapper.findHistory(id));
         out.put("otherInquiries", q.memberId == null ? List.of() : mapper.findRelated(id, q.memberId));

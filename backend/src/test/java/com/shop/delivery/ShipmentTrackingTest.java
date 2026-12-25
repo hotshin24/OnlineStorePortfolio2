@@ -366,6 +366,35 @@ class ShipmentTrackingTest {
     }
 
     @Test
+    @DisplayName("고객의 배송 기록: 최신부터 나눠 읽고, 받아들일 수 없는 기록과 무효로 한 기록은 보이지 않는다. 남의 주문이나 다른 주문의 송장은 없는 것으로 답한다")
+    void customerEvents() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        String no = (String) waybill(w).get("TRACKING_NO");
+        assertThat(orderQuery.detail(MEMBER, s.orderNo()).waybills.getFirst().hasHistory).isFalse();
+        event(w, PICKED, dec(6, 18));
+        event(w, MOVE, dec(7, 3));
+        event(w, DONE, dec(7, 14));
+        clock.set(dec(7, 20));
+        refresh(w);
+        event(w, LOST, dec(8, 9));
+        clock.set(dec(8, 10));
+        refresh(w);
+        var first = orderQuery.waybillEvents(MEMBER, s.orderNo(), no, 2, null);
+        assertThat(first.items()).extracting(e -> e.statusCd() + " " + e.occurredAt()).containsExactly("DELIVERED " + dec(7, 14), "IN_TRANSIT " + dec(7, 3));
+        var next = orderQuery.waybillEvents(MEMBER, s.orderNo(), no, 2, first.nextCursor());
+        assertThat(next.items()).extracting(e -> e.statusCd()).containsExactly("PICKED_UP");
+        assertThat(next.nextCursor()).isNull();
+        assertThat(orderQuery.detail(MEMBER, s.orderNo()).waybills.getFirst().hasHistory).isTrue();
+        asWorker(() -> completion.revertDelivered(w, "입력 오류"));
+        assertThat(orderQuery.waybillEvents(MEMBER, s.orderNo(), no, 10, null).items()).extracting(e -> e.statusCd()).doesNotContain("DELIVERED");
+        for (Runnable r : List.<Runnable>of(() -> orderQuery.waybillEvents(MEMBER + 1, s.orderNo(), no, 10, null), () -> orderQuery.waybillEvents(MEMBER, s.orderNo(), "없는송장", 10, null)))
+            org.assertj.core.api.Assertions.assertThatThrownBy(r::run).isInstanceOf(com.shop.common.web.BusinessException.class);
+    }
+
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
+
+    @Test
     @DisplayName("며칠 늦게 온 배송 완료: 배송 완료 일시는 배달된 날이고 자동 구매 확정은 그날부터 7일 (DC-277 답 전의 지금 동작)")
     void lateDeliveredAndAutoConfirm() {
         Shipped s = shipped(1, 1);

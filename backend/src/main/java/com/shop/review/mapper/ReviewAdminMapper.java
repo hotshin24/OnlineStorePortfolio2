@@ -23,4 +23,6 @@ public interface ReviewAdminMapper {
     /** brandIds가 null이면 모든 브랜드 */
     record Filter(String status, String hiddenReason, Integer rating, String styleNo, LocalDateTime from, LocalDateTime to, boolean reported, String reportTarget,
                   boolean objectionPending, boolean rightsOpen, LocalDateTime tempMeasureEndBefore, List<Long> brandIds, String sort, int offset, int size) {}
+    boolean wroteReply(@Param("reviewId") long reviewId, @Param("actor") String actor, @Param("since") LocalDateTime since);
+    List<Map<String, Object>> findReplyHistory(@Param("reviewId") long reviewId);
 }

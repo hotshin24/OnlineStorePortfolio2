@@ -1,0 +1,44 @@
+package com.shop.sourcing.service;
+
+import com.shop.batch.BatchJob;
+import com.shop.batch.BatchRunRow;
+import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
+import com.shop.batch.DailyChecks;
+import com.shop.sourcing.mapper.SourcingCheckMapper;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** 발주·입고 매일 검증 SCM_SOURCING_DAILY_CHECK (매일 06:10). DB 제약으로 막지 못하는 약속을 다시 본다. 고치지 않고 알리기만 한다 */
+@Service
+public class SourcingDailyCheckService {
+
+    public static final String JOB = "SCM_SOURCING_DAILY_CHECK";
+    public static final List<String> RULES = List.of("ORDER_PLAN_QTY", "PLAN_RECEIVED", "PLAN_INSPECTED", "RECEIPT_INSPECTED", "ORDER_LINE_RECEIVED", "ORDER_STATUS", "ISSUED_DOCUMENT", "EDITED_BY_OTHER",
+            "OPEN_RECEIPT_DUPLICATE", "LOT_ITEM", "NOTICE_OVERDUE", "DEFECT_PHOTO", "TERMINATED_SUPPLIER");
+
+    private final BatchRunner runner;
+    private final DailyChecks checks;
+    private final SourcingCheckMapper mapper;
+    private final SourcingPolicy policy;
+    private final Clock clock;
+
+    public SourcingDailyCheckService(BatchRunner runner, DailyChecks checks, SourcingCheckMapper mapper, SourcingPolicy policy, Clock clock) {
+        this.runner = runner;
+        this.checks = checks;
+        this.mapper = mapper;
+        this.policy = policy;
+        this.clock = clock;
+    }
+
+    @Scheduled(cron = "${shop.batch.schedule.scm-sourcing-daily-check:0 10 6 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
+    @BatchJob(JOB)
+    public BatchRunRow dailyCheck() {
+        LocalDateTime before = LocalDateTime.now(clock).minusDays(policy.inspectionNoticeDueDays());
+        return runner.runCheck(JOB, ctx -> checks.run(ctx, JOB, "발주·입고 매일 검증", RULES, r -> mapper.countCheck(r, before), (r, n) -> mapper.check(r, n, before), null));
+    }
+}

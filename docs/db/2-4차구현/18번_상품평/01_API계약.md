@@ -25,10 +25,23 @@
 | GET `/api/members/me/reviews/{id}/media/{사진}` | 내 사진(숨긴 것 포함) | | 그림 |
 | PUT, DELETE `/api/members/reviews/{id}/helpful` | 도움돼요 누르기, 떼기. 머리글 `X-Sales-Channel` | | 204. 두 번 해도 같다. **수는 1분 안에 바뀐다** |
 | POST `/api/members/reviews/{id}/reports` | 신고. 머리글 `X-Sales-Channel` | `target` `BODY`·`MEDIA`, `mediaId`, `reason`, `detail` | 201 |
+| DELETE `/api/members/reviews/{id}/reports?target=&mediaId=` | 처리 전의 자기 신고를 거둠. 다시 신고할 수 없고, 이미 가려진 글은 담당자가 볼 때까지 그대로 | | 204, 없으면 409 `REVIEW_STATE_CONFLICT` |
+| (위 신고 상태) | GET `/api/members/me/review-reactions`의 `reportCancelable`, `replyReportCancelable`이 true일 때만 거두기 단추 | | |
 | GET `/api/members/me/review-reactions?reviewIds=` | 내가 한 반응(30개까지) | | `[{reviewId, mine, helpfulByMe, reportedByMe}]` |
 
 `review` 본문: `rating`, `sizeFeedback`(사이즈가 없는 상품만 null), `detailRatings`, `body`, `newPhotos[{marketingUse}]`. 컬러, 사이즈, 회원은 받지 않고 주문에서 읽는다.
 화면은 막대나 단추를 스스로 정하지 말고 응답의 `editable`, `editableUntil`, `objection.allowed`, `limits`를 쓴다.
+
+### 키와 평소 사이즈 (PM-417 B, 12-25 오후. DB 시험 전)
+
+- 쓰기와 고치기 본문에 `bodyInfo {heightCm, usualSize, public, consent}`. 모두 선택이고 없어도 쓸 수 있다. 키는 100~230cm, `usualSize`는 `bodyInfoOptions.usualSizes`의 값. 몸무게는 받지 않는다.
+- `public`을 보내지 않으면 비공개다. 공개는 상품평마다 고른다.
+- 아직 체형 정보 동의가 없는 회원이면 `bodyInfoOptions.consentNeeded`가 true다. 그때 키나 사이즈를 적으면 동의 칸을 보이고 `consent: true`를 보낸다. 없으면 400 `REVIEW_INPUT_INVALID`(`field: bodyInfo.consent`). 동의는 내 계정의 수신·정보 동의(체형 정보)와 같은 것이다.
+- **고치기에서 `bodyInfo`를 보내지 않거나 비우면 전에 적은 것을 지운다.** 그대로 두려면 내 상품평의 `bodyInfo` 값을 다시 보낸다.
+- `DELETE /api/members/me/reviews/{id}/body-info` 204: 이 상품평에서만 지운다. 고칠 기간이 지났거나 숨긴 글에서도 된다.
+- 쓸 수 있는 상품과 내 상품평에 `bodyInfoOptions {usualSizes, consentNeeded}`(사이즈가 없는 상품이면 빈 배열이고 키만 받는다), 내 상품평에 `bodyInfo {heightCm, usualSize, public}`.
+- 공개 목록의 `bodyInfo`는 공개한 것만 온다. 나머지는 null.
+- 동의를 거두면 그 회원의 모든 상품평에서 지우고, 탈퇴와 상품평 삭제 때도 지운다. 집계와 AI에는 쓰지 않는다.
 
 ## 3. 누구나
 
@@ -84,6 +97,10 @@
 
 ## 6. 꺼 둔 것
 
-적립금, 체형 정보, 영상, 판매자 답글은 설계가 확정될 때까지 없다. 응답의 `sellerReply`는 늘 null이고, 신고 대상 `SELLER_REPLY`는 400이다.
+적립금, 체형 정보, 영상은 아직 없다.
+
+**판매자 답글 (PM-431 A, 12-25 오후에 더함):** 상품 화면과 내 상품평의 `sellerReply`는 `{text, repliedAt, editedAt}` 또는 null이다. 답글을 쓴 관리자의 이름은 주지 않는다. 신고는 `target: "SELLER_REPLY"`이고 자기 상품평에 달린 답글도 신고할 수 있다. 신고가 쌓여도 상품평과 답글이 저절로 숨지 않는다. 같은 답글은 회원마다 한 번만 신고한다(답글을 고친 뒤에도 같다. 상품평을 고치면 다시 할 수 있다).
+
+**상품평 제한 (12-25 오후에 더함):** 상품평 쓰기가 제한된 회원의 쓰기와 고치기는 403 `MEMBER_RESTRICTED`. 지우기, 이의제기, 신고는 된다.
 도움돼요 거르기(PM-435 A)는 만들었지만 `REVIEW_HELPFUL_GUARD_YN`이 N이라 동작하지 않는다. 독립 검증 뒤에 켠다.
 권리침해로 가린 상품평은 30일이 지나도 저절로 공개하거나 지우지 않는다(PM-432 보류).

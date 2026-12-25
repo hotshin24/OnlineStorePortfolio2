@@ -24,15 +24,23 @@ public class AccidentQueryService {
     public record Page(int page, int size, long totalCnt, List<Map<String, Object>> items) {}
     /** @param responsibleAdminNm 담당 관리자 이름. 없으면 null @param pastAccidents 같은 박스의 다른 사고 */
     public record Detail(AccidentRow accident, String responsibleAdminNm, Box box, List<BoxLine> lines, List<AccidentRow> pastAccidents, List<Map<String, Object>> history, long remainingLimitAmt,
-                         Map<String, String> actions, List<String> closeReasons) {}
+                         Map<String, String> actions, List<String> closeReasons, Approvals approvals, List<Long> pickupRequestIds) {}
+    /**
+     * @param claimMaxAmt 가장 크게 청구했던 금액. 이보다 낮추거나 덜 받고 끝내면 승인이 필요하다
+     * @param claim 다시 청구할 때 승인이 필요한지 @param close 지금 끝낼 때 승인이 필요한지
+     * @param blockedReason 지금 보는 관리자가 승인할 수 없는 까닭. 권한은 따로 본다
+     */
+    public record Approvals(long claimMaxAmt, boolean claim, boolean close, String blockedReason) {}
     /** 등록 창: 박스와 지난 사고 */
     public record BoxView(Box box, List<BoxLine> lines, List<AccidentRow> accidents) {}
 
     private final AccidentMapper mapper;
     private final AccidentService service;
+    private final CompensationService compensation;
     private final Clock clock;
 
-    public AccidentQueryService(AccidentMapper mapper, AccidentService service, Clock clock) {
+    public AccidentQueryService(AccidentMapper mapper, AccidentService service, CompensationService compensation, Clock clock) {
+        this.compensation = compensation;
         this.mapper = mapper;
         this.service = service;
         this.clock = clock;
@@ -78,11 +86,21 @@ public class AccidentQueryService {
         actions.put("NOTIFY", AccidentService.moveBlocked(a, State.NOTIFIED));
         actions.put("ACCEPTED", AccidentService.moveBlocked(a, State.ACCEPTED));
         actions.put("CLAIM", AccidentService.claimBlocked(a, lines));
+        actions.put("CHANGE_CLAIM", CompensationService.changeClaimBlocked(a));
+        actions.put("DECIDE", AccidentService.moveBlocked(a, State.DECIDED));
+        actions.put("CORRECT_DECISION", CompensationService.correctBlocked(a));
+        actions.put("OBJECT", CompensationService.objectBlocked(a));
+        actions.put("RECEIVE", CompensationService.receiveBlocked(a));
         actions.put("PROOF", AccidentService.proofBlocked(a));
         actions.put("SUPPLEMENT_REQUEST", AccidentService.supplementRequestBlocked(a));
         actions.put("SUPPLEMENT_SUBMIT", AccidentService.supplementSubmitBlocked(a));
         actions.put("CLOSE", close.isEmpty() ? "끝난 사고입니다." : null);
-        return new Detail(a, a.responsibleAdminUserId == null ? null : mapper.adminName(a.responsibleAdminUserId), box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close);
+        CompensationService.Claimed c = compensation.claimed(kind, id, a);
+        com.shop.common.actor.Actor me = com.shop.common.actor.ActorContext.current();
+        Approvals approvals = new Approvals(c.max(), CompensationService.paidBefore(all, a) != null, CompensationService.closeNeedsApproval(a, c),
+                me.type() == com.shop.common.actor.ActorType.ADMIN ? CompensationService.approveBlocked(c, Long.parseLong(me.id())) : "관리자만 승인합니다.");
+        return new Detail(a, a.responsibleAdminUserId == null ? null : mapper.adminName(a.responsibleAdminUserId), box, lines, all.stream().filter(x -> x != a).toList(), mapper.history(kind.getTable(), id), service.limit(box, all, id), actions, close, approvals,
+                kind == AccidentKind.PICKUP ? mapper.findPickupRequestIds(waybillId) : List.of());
     }
 
     @Transactional(readOnly = true)

@@ -1039,7 +1039,7 @@ _PM = vals(('FOB', '완사입', 'Full Package', '협력사가 원단·부자재�
 CODES = {
  'TRADE_CURRENCY_CD': _CUR, 'CURRENCY_CD': _CUR,
  'PAYMENT_TERM_CD': _TERM, 'INCOTERMS_CD': _INC, 'DEFAULT_PRODUCTION_METHOD_CD': _PM, 'PRODUCTION_METHOD_CD': _PM,
- 'COMPANY_SIZE_CD': vals(('SME', '중소기업', 'Small and Medium Enterprise', '하도급법 수급사업자 (2조 3항)'), ('MIDSIZE', '중견기업', 'Midsize Enterprise', '매출액 기준 미만이면 지급 조항 적용 (13조 11항)'),
+ 'COMPANY_SIZE_CD': vals(('SME', '중소기업', 'Small and Medium Enterprise', '하도급법 수급사업자 (2조 3항)'), ('MIDSIZE', '중견기업', 'Midsize Enterprise', '맡긴 쪽이 상호출자제한기업집단 소속이거나 연매출 2조 원을 넘을 때만 대금 지급 조항 적용 (13조 11항, 시행령 7조의6)'),
                          ('LARGE', '대기업', 'Large Enterprise', '하도급법 대상 아님'), ('OVERSEAS', '해외 법인', 'Overseas Company', '대상 아님. 거래 서류 7년 (WC-264 A)')),
  'TRADE_STATUS_CD': vals(('REVIEWING', '신규 검토', 'Reviewing', ''), ('ACTIVE', '거래 중', 'Active', '발주 확정 가능'), ('NEW_ORDER_HOLD', '신규 발주 보류', 'New Order Hold', '진행 중 발주는 그대로'), ('TERMINATED', '거래 종료', 'Terminated', '거래 종료 일자 필수')),
  'EVALUATION_GRADE_CD': vals(('A', 'A 등급', 'Grade A', ''), ('B', 'B 등급', 'Grade B', ''), ('C', 'C 등급', 'Grade C', ''), ('D', 'D 등급', 'Grade D', '신규 발주 보류 검토')),
@@ -1129,7 +1129,7 @@ CONFIRM = [
  ('테이블 이름', '28개 모두 후보 (WC-252 A). 본체만 써서 운영자재 `SCM_SUPPLY_ITEM`과 협력사 `SCM_SUPPLIER`가 비슷하다.', '테이블 28개'),
  ('회계 확인', '상품 대가 환산 환율(선적일·입고일 매매기준율, WC-236 A), 매입 확정 시점(인도 조건, WC-240 A), 사급 자재 사용 원가 배분(발주 수량 비율, 반영 해석) [확인 필요: 회계].', '`SCM_RECEIPT_COST`, `SCM_PURCHASE_LEDGER`'),
  ('세무 확인', '역외거래 범위와 7년 보관(WC-264 A), 수입 부가세 공제 자료(WC-234 A) [확인 필요: 세무].', '`TRADE_DOCUMENT_RETENTION_OVERSEAS`, `SCM_CARGO_SHIPMENT`'),
- ('법무 확인', '하도급 적용 판정 기준(중견기업 매출액, WC-258 A), 대금 연동 기재 예외의 실제 적용(WC-260 A), 지연 이자 고시 이율(WC-263 A) [확인 필요: 법무].', '`SCM_PURCHASE_ORDER`, `SCM_SUPPLIER_PAYMENT`'),
+ ('법무 확인', '하도급 적용 판정: 지금 전제(연매출 2조 원 이하, 상호출자제한기업집단 아님)에서는 중소기업만 적용(WC-438 A). 전제가 바뀌면 다시 판정하고 고정값으로 두지 않음(하도급법 13조 11항, WC-258 A), 대금 연동 기재 예외의 실제 적용(WC-260 A), 지연 이자 고시 이율(WC-263 A) [확인 필요: 법무].', '`SCM_PURCHASE_ORDER`, `SCM_SUPPLIER_PAYMENT`'),
  ('외부 자료', '환율 수집 출처(은행·관세청, WC-231 A), 관세사 수입신고필증 자료 형식(WC-265 A), 외부 검사 업체 보고서 형식(WC-227 A) [확인 필요].', '`SCM_EXCHANGE_RATE`, `SCM_CARGO_SHIPMENT`'),
  ('정책값', '`SOURCING_POLICY` 12개 중 4개가 [미정] (CM-26 A).', '`SOURCING_POLICY`'),
  ('코드 값 [제안]', '부자재 종류, 공정 단계, 원단 가공 유형의 허용 색차, 지연 사유는 예시 값이다.', '공통코드'),
@@ -1146,3 +1146,4 @@ _sys4.path.insert(0, _os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4.py'), encoding='utf-8').read(), 'phase4.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4b.py'), encoding='utf-8').read(), 'phase4b.py', 'exec'))
 exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4c.py'), encoding='utf-8').read(), 'phase4c.py', 'exec'))
+exec(compile(open(_os4.path.join(_os4.path.dirname(_os4.path.abspath(__file__)), 'phase4d.py'), encoding='utf-8').read(), 'phase4d.py', 'exec'))
