@@ -1,5 +1,7 @@
 package com.shop.landedcost.service;
 
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
 import com.shop.importing.service.ExchangeRateService;
 import com.shop.landedcost.domain.ReceiptCostRow;
 import com.shop.landedcost.mapper.ReceiptCostMapper;
@@ -35,8 +37,9 @@ public class ReceiptCostService {
         this.rows = rows;
     }
 
-    /** 임시 원가. 대체 납품도 원래 단가로 만든다 (값은 다시 치르지 않아도 물건의 원가는 있다). 환율 기준일은 FOB·CIF면 출항일, 아니면 도착일 (WC-236 A) */
-    public void open(Line l, LocalDateTime arrivedAt) {
+    /** 임시 원가. 대체 납품도 원래 단가로 만든다 (값은 다시 치르지 않아도 물건의 원가는 있다). 환율 기준일은 FOB·CIF면 출항일, 아니면 도착일 (WC-236 A).
+     * 매입 원장이 배마다 제 환율로 적히므로 입고 줄 하나가 두 배에 걸치면 받지 않는다. replacedLineId: 정정이면 되돌린 줄 (같은 배로 본다) */
+    public void open(Line l, LocalDateTime arrivedAt, Long replacedLineId) {
         ReceiptCostRow c = new ReceiptCostRow();
         c.inboundPlanId = l.inboundPlanId();
         c.receiptLineId = l.receiptLineId();
@@ -49,8 +52,8 @@ public class ReceiptCostService {
         c.landedCostAmt = BigDecimal.ZERO;
         LocalDate base = arrivedAt.toLocalDate();
         if (Set.of("FOB", "CIF").contains(l.incotermsCd())) {
-            Map<String, Object> s = mapper.findShipmentOf(l.inboundPlanId());
-            if (s == null) throw new IllegalStateException("선적 없이 받은 해외 인도 물건: " + l.inboundPlanId());
+            Map<String, Object> s = mapper.findShipmentOf(l.inboundPlanId(), l.receivedQty(), replacedLineId);
+            if (s == null) throw new BusinessException(ErrorCode.RECEIPT_STATE_CONFLICT, "두 배에 나눠 실은 물건을 한 번에 받을 수 없습니다. 배마다 입고를 따로 등록해 주세요.");
             c.cargoShipmentItemId = ((Number) s.get("CARGO_SHIPMENT_ITEM_ID")).longValue();
             base = ((LocalDateTime) s.get("DEPARTED_AT")).toLocalDate();
         }

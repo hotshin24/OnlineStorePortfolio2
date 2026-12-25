@@ -65,6 +65,27 @@ class ForeignPurchaseTest extends PayableTestSupport {
         assertThat(costs()).containsExactly("CONFIRMED 60 1050000 17500.0000", "PROVISIONAL 58 1015000 17500.0000");
     }
 
+    @Test
+    @DisplayName("두 배에 나눠 실으면 배마다 제 환율로 확정된다. 한 번에 받으면 거절하고, 배마다 나눠 받으면 원가의 환율이 원장과 같다. 뒤 배의 입고를 정정해도 그 배의 환율이다")
+    void twoShips() {
+        long sp = overseas("FOB");
+        rate("USD", LocalDate.of(2026, 12, 3), "1385");
+        rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        String no = order(sp, "FOB");
+        long plan = plan(no);
+        var first = bl(plan, 60);
+        as(CLERK, () -> cargo.register(new CargoShipmentService.Form(first.billOfLadingNo(), first.forwarderVendorId(), "SEA", "Ho Chi Minh", "Busan", LocalDateTime.of(2026, 12, 3, 9, 0), null, 1, 10, first.items())));
+        as(CLERK, () -> cargo.register(bl(plan, 40)));
+        assertThat(ledger(sp)).containsExactly("CONFIRM 60 750.0000 1385.000000 1038750", "CONFIRM 40 500.0000 1400.000000 700000");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> receive(no, 100)).hasMessageContaining("배마다 입고를 따로");
+        jdbc.update("UPDATE SCM_RECEIPT SET WORK_STATUS_CD = 'CANCELED', CANCELED_AT = ?, CANCEL_REASON_CN = '시험' WHERE RECEIPT_ID = (SELECT m FROM (SELECT MAX(RECEIPT_ID) m FROM SCM_RECEIPT) t)", java.sql.Timestamp.valueOf(NOW));
+        receive(no, 60);
+        String second = receive(no, 40);
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1038750 17312.5000", "PROVISIONAL 40 700000 17500.0000");
+        as(CLERK, () -> receipts.correct(second, "잘못 셈", List.of(new com.shop.warehouse.service.ReceiptService.Corrected(plan, 38))));
+        assertThat(costs().getLast()).isEqualTo("PROVISIONAL 38 665000 17500.0000");
+    }
+
     // ---------------------------------------------------------------- 도우미
 
     private long overseas(String incoterms) {
@@ -80,7 +101,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
         long v = jdbc.queryForObject("SELECT ROW_VER FROM SCM_PRODUCTION_PLAN WHERE PRODUCTION_PLAN_ID = ?", Long.class, plan);
         as(BOSS, () -> { plans.approve(BOSS, plan, v); return null; });
         String no = as(BUYER, () -> orders.create(BUYER, new OrderForm(sp, styleNo, "FOB", "KR", null, LocalDate.of(2026, 12, 20), ICH, null, null, List.of(new LineForm(M, null, dec(100), new BigDecimal("12.5"))),
-                new TermsForm(null, null, null, null, null, null, "EMAIL", "SEAL"), null, null, incoterms, null, plan)));
+                new TermsForm(null, null, null, null, null, null, "EMAIL", "SEAL"), null, "USD", incoterms, null, plan)));
         as(BUYER, () -> { orders.putFile(BUYER, no, PDF); return null; });
         as(BUYER, () -> { orders.submit(BUYER, no, over(no)); return null; });
         as(BOSS, () -> { orders.confirm(BOSS, no, over(no)); return null; });

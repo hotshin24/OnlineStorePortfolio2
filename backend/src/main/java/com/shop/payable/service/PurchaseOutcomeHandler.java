@@ -22,14 +22,14 @@ public class PurchaseOutcomeHandler implements ReceiptOutcomeHandler {
 
     @Override
     public void received(List<Line> lines, LocalDateTime arrivedAt, LocalDateTime now) {
-        for (Line l : lines) take(l, arrivedAt);
+        for (Line l : lines) take(l, arrivedAt, null);
     }
 
     @Override
     public void corrected(long reversedReceiptLineId, Line line, String reason, LocalDateTime arrivedAt, LocalDateTime now) {
         ledger.reverseReceiptLine(reversedReceiptLineId, now);
         costs.close(reversedReceiptLineId, now);
-        if (line != null) take(line, arrivedAt);
+        if (line != null) take(line, arrivedAt, reversedReceiptLineId);
     }
 
     @Override
@@ -38,8 +38,8 @@ public class PurchaseOutcomeHandler implements ReceiptOutcomeHandler {
     }
 
     /** 대체 납품은 값을 이미 치른 물건이라 매입을 만들지 않는다 (2026-12-25 사용자 답) */
-    private void take(Line l, LocalDateTime arrivedAt) {
+    private void take(Line l, LocalDateTime arrivedAt, Long replacedLineId) {
         if (!l.replacement()) ledger.confirm(l, arrivedAt);
-        costs.open(l, arrivedAt);
+        costs.open(l, arrivedAt, replacedLineId);
     }
 }
