@@ -35,7 +35,7 @@ public class PurchasePoints {
     private final Clock clock;
     private final boolean enabled;
 
-    /** @param enabled 구매 적립. 유효기한의 답과 고객 화면이 갖춰질 때까지 꺼 둔다 */
+    /** @param enabled 구매 적립. 고객 화면과 검증이 갖춰질 때까지 꺼 둔다 */
     public PurchasePoints(PurchasePointMapper mapper, PointLedgerService points, Clock clock, @Value("${shop.order.point-earn-enabled:false}") boolean enabled) {
         this.mapper = mapper;
         this.points = points;
@@ -63,7 +63,7 @@ public class PurchasePoints {
         for (Earn e : es) points.confirm(e.ledgerId, until);
     }
 
-    /** 유효기한. [답 대기: 28번이 올린 질문의 추천] 확정한 날부터 1년이 되는 달의 말일 */
+    /** 유효기한: 확정한 날부터 1년이 되는 달의 말일. 확정할 때 저장하고 뒤에 정책이 바뀌어도 그대로다 (PYC-245 A) */
     static LocalDate expires(LocalDate confirmedOn) { return confirmedOn.plusYears(1).with(TemporalAdjusters.lastDayOfMonth()); }
 
     /**
