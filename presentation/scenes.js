@@ -116,7 +116,7 @@
             <ul>${h.looks.filter(known).map((l, k, a) => `<li style="--at:${((k + 0.75) / a.length).toFixed(3)}">${esc(l)}</li>`).join("")}</ul>
             <p class="state"><span class="on">${t(s.working)}</span><span class="off">${t(s.done)}</span></p>
           </li>`).join("")}</ol>
-        <section class="sheet"><ol class="meet">${s.found.filter((x) => known(x.n)).map((x, i) => `<li style="--c:${x.at};--i:${i};--called:${s.called}"><b>${t(x.n).replace(/^([\d.,]+)(.*)$/, "$1<small>$2</small>")}</b><span>${t(x.t)}</span></li>`).join("")}</ol>
+        <section class="sheet"><ol class="meet">${s.found.filter((x) => known(x.n)).map((x, i) => `<li style="--c:${x.at};--i:${i};--called:${s.called}"><b>${t(x.n).replace(/^([\d.,]+)(.*)$/, "$1<small>$2</small>")}${known(x.o) ? `<i class="opt">${esc(x.o)}${known(x.all) ? `<br><small>${esc(x.all)}</small>` : ""}</i>` : ""}</b><span>${t(x.t)}</span></li>`).join("")}</ol>
           <p class="met"><b>${t(s.met)}</b><span>${t(s.meaning)}</span></p><p class="how">${t(s.small)}</p>
           <p class="closing">${t(s.closing)}</p></section>
         ${tags(s, deck)}`,
@@ -133,7 +133,7 @@
       html: (s, deck) => `
         ${[s.ask1, s.ask2].map((q, i) => `<blockquote class="say say${i}"><u><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4zm7-4a7 7 0 0 1-6 6.9V21h-2v-3.1A7 7 0 0 1 5 11h2a5 5 0 0 0 10 0z"/></svg>${t(s.listening)}</u><em>${t(s.round[i])}</em><p>${t(q)}</p></blockquote>`).join("")}
         <ol class="seats">${s.agents.map((a, i) => `<li class="${s.again.includes(i) ? "back2" : "rest2"}" style="--i:${i}"><i></i><h2>${t(a)}</h2><p>${t(s.again.includes(i) ? s.busy : s.rest)}</p></li>`).join("")}</ol>
-        <ul class="facts3">${lis(s.found.filter((x) => known(x.n)), (x) => `<b>${t(x.n)}</b><span>${t(x.t)}</span>`)}</ul>
+        <ul class="facts3">${lis(s.found.filter((x) => known(x.n)), (x) => `<b>${t(x.n)}${known(x.o) ? `<i class="opt">${esc(x.o)}${known(x.all) ? `<br><small>${esc(x.all)}</small>` : ""}</i>` : ""}</b><span>${t(x.t)}</span>`)}</ul>
         <section class="alts"><h2>${t(s.planHead)}</h2><ol>${s.plans.map((p) => `<li><h3>${t(p.name)}</h3><b>${p.rate}<small>%</small></b><em>${t(p.over)}</em><dl><dt>${t(s.priceLabel)}</dt><dd>${t(p.price)}원</dd><dt class="sum">${t(s.sumLabel)} (${t(s.sumNote)})</dt><dd>${t(p.sum)}원</dd></dl></li>`).join("")}</ol><p>${t(s.small)}</p><h4>${t(s.closing)}</h4></section>
         ${tags(s, deck)}`,
     },
