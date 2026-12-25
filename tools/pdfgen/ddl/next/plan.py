@@ -93,13 +93,21 @@ UNITS = [
  # 9번: 매거진·룩북, 검색 사전, 상담 평가와 상품평의 새 칸. V183(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
  {'file': 'V181__prm_content_dictionary_evaluation.sql', 'basis': '전시 PM-404 B, PM-419 A, 검색-임시 A, 고객센터 CL-224 A, 리뷰 PM-417 B (사용자 승인 2026-12-25 11:33, 11:57), 답글-숨김 조건부 B (12:20)',
   'tables': [('dsp', 'PRM_DISPLAY_CONTENT'), ('dsp', 'PRM_DISPLAY_CONTENT_PRODUCT'), ('dsp', 'PRM_SEARCH_DICTIONARY'), ('cs', 'CLM_INQUIRY_EVALUATION')],
-  'changes': [('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_WRITER_SNAPSHOT', '*'), ('PRM_REVIEW_MODERATION', '*'), ('PRM_REVIEW_REPORT', '*')],
+  'changes': [('CLM_INQUIRY_MESSAGE', '*'), ('SYS_PII_ACCESS_LOG', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_TYPE_CD'), ('SYS_PII_ACCESS_LOG_SUBJECT', 'CK_SYS_PII_ACCESS_LOG_SUBJECT_SUBJECT_TYPE_CD'), ('MBR_EXTERNAL_IDENTITY_LOG', 'CK_MBR_EXTERNAL_IDENTITY_LOG_VERIFICATION_PURPOSE_CD'), ('PRM_REVIEW_WRITER_SNAPSHOT', '*'), ('PRM_REVIEW_MODERATION', '*'), ('PRM_REVIEW_REPORT', '*')],
   'stop': [('SELECT 1 FROM PRM_REVIEW_WRITER_SNAPSHOT WHERE WEIGHT_KG_VAL IS NOT NULL', 'Reviews keep no weight. Clear PRM_REVIEW_WRITER_SNAPSHOT.WEIGHT_KG_VAL first'),
            ("SELECT 1 FROM PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY' AND v.SELLER_REPLIED_AT IS NULL", 'Reply reports without a reply cannot be filled'),
            ("SELECT 1 FROM PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY' AND r.PROCESSED_BY_ADMIN_USER_ID = v.SELLER_REPLIED_BY_ADMIN_USER_ID", 'A reply report was processed by the reply writer')],
   'fill': {'PRM_REVIEW_MODERATION': "UPDATE PRM_REVIEW_MODERATION SET MODERATION_TARGET_CD = 'MEDIA' WHERE REVIEW_MEDIA_ID IS NOT NULL",
            'PRM_REVIEW_REPORT': "UPDATE PRM_REVIEW_REPORT r JOIN PRM_REVIEW v ON v.REVIEW_ID = r.REVIEW_ID SET r.REPORTED_REPLY_WRITTEN_AT = COALESCE(IF(v.SELLER_REPLY_UPDATED_AT <= r.CREATED_AT, v.SELLER_REPLY_UPDATED_AT, NULL), v.SELLER_REPLIED_AT), r.REPORTED_REPLY_WRITER_ADMIN_USER_ID = v.SELLER_REPLIED_BY_ADMIN_USER_ID WHERE r.REPORT_TARGET_CD = 'SELLER_REPLY'"}},
  {'file': 'V182__code_prm_content_dictionary_evaluation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 사진 외부 게시 건, 연관 상품. V186(기준 행)은 여기에 적지 않는다
+ {'file': 'V184__prd_media_usage_relation.sql', 'basis': '상품 PC-405 A, PC-403 A (사용자 승인 2026-12-25 11:57), IM-1420 A와 조건 7 (13:03)',
+  'tables': [('prd', 'PRD_STYLE_MEDIA_USAGE'), ('prd', 'PRD_STYLE_RELATION')]},
+ {'file': 'V185__code_prd_media_usage_relation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 메인 편성, 전시 메뉴. V189(기준 행)는 여기에 적지 않는다
+ {'file': 'V187__prm_main_menu.sql', 'basis': '전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)',
+   'tables': [('dsp', 'PRM_DISPLAY_CATEGORY'), ('dsp', 'PRM_DISPLAY_RULE'), ('dsp', 'PRM_DISPLAY_PAGE'), ('dsp', 'PRM_DISPLAY_SECTION'), ('dsp', 'PRM_DISPLAY_SECTION_ITEM')]},
+ {'file': 'V188__code_prm_main_menu.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

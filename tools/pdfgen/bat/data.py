@@ -322,7 +322,7 @@ JOBS = [
  # 전시·리뷰·고객센터 2차 작업 11개 (BT-46 A, 2026-12-10): 기존 작업 ID를 지키려고 끝에 둔다. 주기·한도는 제안값
  ('PRM_DISPLAY_PUBLISH', '전시 기간 도래 공개·종료 (기획전·공지)', 'PRM', _M, '1분마다', 1, 5, 3, 'N', 0, None, None, '전시 PM-59 A, PM-91 A, PM-406 A, BT-46 A'),
  ('PRM_DISPLAY_MAPPING', '전시 편입 아웃박스 처리 (편입 결과 캐시 다시 계산)', 'PRM', _M, '1분마다', 1, 10, 5, 'N', 0, None, None, '전시 PM-54 A, PM-94 A, 알림 NT-44 A, BT-46 A'),
- ('PRM_DISPLAY_USAGE_EXPIRE', '콘텐츠 사용 허용 종료·사전 알림', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 알림 NT-44 A, BT-46 A'),
+ ('PRM_DISPLAY_USAGE_EXPIRE', '사진 사용 권리 종료·사전 알림 (매거진·룩북, 외부 게시 건)', 'PRM', _M, '매일 08:30', 1440, 30, 10, 'Y', 0, None, None, '전시 PM-72 A, 상품 PC-405 A, 알림 NT-44 A, BT-46 A'),
  ('PRM_DISPLAY_PURGE', '전시 보관 정리 (게시 이력 최소 보존 뒤, 끝난 기획전·공지 물리 삭제)', 'PRM', _M, '매일 04:50', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-86 A, PM-89 A, 시스템 SY-56 A·SY-57 A, BT-46 A'),
  ('PRM_DISPLAY_DAILY_CHECK', '전시 매일 검증 (공개 중 기획전 할인율 다시 계산, 상태와 진행 중 게시 버전 대조, 핀 겹침)', 'PRM', _M, '매일 06:20', 1440, 60, 10, 'Y', 0, None, None, '전시 PM-81 A, PM-85 A, PM-95 A, PM-406 A, BT-46 A'),
  ('PRM_REVIEW_AGGREGATE', '리뷰 캐시 집계 (상품 판매 상세 리뷰 캐시 5개)', 'PRM', _D, '10분마다', 10, 5, 3, 'N', 0, None, None, '리뷰 PM-131 A·PM-132 A, BT-46 A'),
