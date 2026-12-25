@@ -281,7 +281,8 @@ class PickupScenarioTest extends Phase2Shop {
         stockIs(0, 0);
         assertThat(violations(day(68, 0, 0).toLocalDate())).isEmpty();
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
-        String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID";
+        String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다
         assertThat(jdbc.queryForObject(pickups + " WHERE NOT (q.PII_RETENTION_BASE_DT <=> d.PII_RETENTION_BASE_DT AND q.PII_RETENTION_END_DT <=> d.PII_RETENTION_END_DT)"
                 + " OR (p.PICKUP_ID IS NOT NULL AND NOT (p.PII_RETENTION_BASE_DT <=> d.PII_RETENTION_BASE_DT AND p.PII_RETENTION_END_DT <=> d.PII_RETENTION_END_DT))", Integer.class)).isZero();
         assertThat(jdbc.queryForObject(pickups + " WHERE p.PII_RETENTION_END_DT IS NOT NULL", Integer.class)).as("끝난 주문의 회수").isPositive();
