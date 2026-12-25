@@ -92,6 +92,10 @@ UNITS = [
  {'file': 'V184__prd_media_usage_relation.sql', 'basis': '상품 PC-405 A, PC-403 A (사용자 승인 2026-12-25 11:57), IM-1420 A와 조건 7 (13:03)',
   'tables': [('prd', 'PRD_STYLE_MEDIA_USAGE'), ('prd', 'PRD_STYLE_RELATION')]},
  {'file': 'V185__code_prd_media_usage_relation.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 메인 편성, 전시 메뉴. V189(기준 행)는 여기에 적지 않는다
+ {'file': 'V187__prm_main_menu.sql', 'basis': '전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)',
+   'tables': [('dsp', 'PRM_DISPLAY_CATEGORY'), ('dsp', 'PRM_DISPLAY_RULE'), ('dsp', 'PRM_DISPLAY_PAGE'), ('dsp', 'PRM_DISPLAY_SECTION'), ('dsp', 'PRM_DISPLAY_SECTION_ITEM')]},
+ {'file': 'V188__code_prm_main_menu.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
