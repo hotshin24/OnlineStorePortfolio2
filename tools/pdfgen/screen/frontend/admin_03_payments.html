@@ -99,11 +99,11 @@ PaymentTabs  ← LinkTabs (새 공용 ui)  [결제] [환불 요청] [예외 처�
 ├─ h1 "결제·환불" · PaymentTabs
 ├─ p.count "결제 행 n · 취소 행 n" · label.check ☐ 처리 완료 포함 · button.reset "다시 읽기"
 ├─ section 결제 행  table 사유 | 결제번호(Link) | 결제 상태 | 금액(승인 전 요청) | 결과 불명·조회 | 올라온 때 | 처리
-│   (WRITE) button.toolSmall "PG에 다시 조회" → InquireDialog · "처리" → ManualConfirmDialog
+│   (WRITE) 결과를 모르면(UNKNOWN, AUTHENTICATED) "PG에 다시 조회" → InquireDialog / 정해졌으면 "예외 완료" → ExceptionResolveDialog
 └─ section 취소 행  table 사유 | 취소번호(결제 Link·환불 요청 Link) | 취소 사유 | 처리 상태 | 취소 금액 | 결제 잔액
                     | 재시도·조회 | 환불 기한 | 처리
     실패: "재전송" · "실패 확정" / 결과 불명: "완료 확정" · "실패 확정" → CancelActionDialog
-    p.small "결과 불명 취소는 재전송하지 않습니다 … PG 관리자 화면에서 확인한 뒤 완료 또는 실패로 확정"
+    p.small "결과 불명 취소는 재전송하지 않습니다 (이미 처리됐을 수 있음). 완료와 실패는 누를 때 PG에 물어 확인된 쪽으로만 확정됩니다."
 
 CancelTable (같은 폴더 공용)  취소번호 | (결제번호) | 사유·방법 | 금액 | 처리 상태 | 요청·완료 | 재시도·조회 | 환불 기한 | 예외
 
@@ -111,11 +111,10 @@ PaymentDialogs.tsx (공용 ui/Dialog + DialogParts: SelectField · MemoField · 
   처리 창 공통 (IM-574 A): p.lead 한 줄 요약 + MemoField "처리 사유·메모 (필수, 작업 로그에 남음)" 1~167자
                          + 화면에서 본 상태 seenStatusCd → 409면 상세·목록 다시 읽고 안내
   InquireDialog       메모(선택)                                   → POST /api/admin/payments/{no}/inquire
-  ManualConfirmDialog (wide) fieldset 처리 방법 ◉ 수동 확정 ○ 확정 없이 완료
-                      fieldset 확정 결과 ○ 실패 → SelectField 실패 사유 3 (만료 없음)
-                                         ○ 승인 → 승인 금액 · 승인 일시(datetime-local) · PG 거래번호(64자)
-                                                                    → POST …/payments/{no}/manual-confirm
-  CancelActionDialog  재전송 / 완료 확정(PG 취소 거래번호) / 실패 확정  → POST /api/admin/payment-cancels/{no}/{action}
+  ExceptionResolveDialog  "결제 상태와 금액은 바뀌지 않고, 처리함에서 이 예외만 닫습니다." + 메모(필수)
+                      결과를 모르는 결제에는 열리지 않음. 서버도 409 PAYMENT_EVIDENCE_REQUIRED (대기-27 A, STB-105)
+                                                                    → POST …/payments/{no}/manual-confirm {resultCd: "NONE"}
+  CancelActionDialog  재전송 / 완료 확정 / 실패 확정 (완료와 실패는 서버가 그 자리에서 PG에 물어 확인된 쪽만)  → POST /api/admin/payment-cancels/{no}/{action}
   RejudgeDialog       메모 → 결과 문장("요청으로 돌림" / "보류 유지, 모자란 금액 n")  → POST /api/admin/refund-requests/{id}/rejudge
   PaymentUnmaskDialog fieldset 볼 항목 ☐ 입금자명 ☐ 휴대폰 결제 번호 ☐ 환불 계좌  → POST …/payments/{no}/unmask (UNMASK 1행)
 
@@ -168,6 +167,7 @@ lib/payments.ts (API 10개·타입) · lib/accessReason.ts · lib/errors.ts · l
 <h2>실제 화면 3 (모바일 390px)</h2>
 <div class="shots"><div class="shot"><img src="img/admin_03_mobile.png" style="height:150mm">결제 목록 390px</div></div>
 <ul>
+<li><b>2026-12-25 바뀜(STB-105, 대기-27 A·대기-59 A):</b> 관리자가 승인·실패를 고르는 "수동 확정"을 없앴다. 결과를 하루 넘게 모르면 결제 담당에게, 이틀 넘으면 최고 관리자에게도 날마다 알린다. 위의 "수동 확정" 사진과 확인 기록은 12-16 때의 것이다.</li>
 <li>2026-12-24 코드와 다시 맞춤. 위 사진(12-16)에는 [웹훅 검토] 탭, "승인 결과" 칸, 엑셀 단추가 없다.</li>
 </ul>
 </body></html>
