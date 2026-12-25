@@ -142,6 +142,10 @@ public final class PromotionRows {
         public String issueKeyVal;
         public LocalDateTime issuedAt;
         public Long issuedByAdminUserId;
+        /** 쿠폰팩으로 받았으면 그 구성. 가입·첫 구매면 근거 사건의 일시와 주문 */
+        public Long couponPackItemId;
+        public LocalDateTime issueSourceOccurredAt;
+        public Long issueSourceOrderId;
         public Long reservedOrderId;
         public LocalDateTime reservedAt;
         public Long usedOrderId;

@@ -254,9 +254,10 @@
 
     <insert id="insertCoupon" useGeneratedKeys="true" keyProperty="memberCouponId">
         INSERT INTO PRM_MEMBER_COUPON (DISCOUNT_POLICY_ID, DISCOUNT_POLICY_TYPE_CD, MEMBER_ID, COUPON_STATUS_CD, STATUS_CHANGED_AT, USAGE_START_AT, EXPIRES_AT,
-               ISSUE_ROUTE_CD, ISSUE_KEY_VAL, ISSUED_AT, ISSUED_BY_ADMIN_USER_ID, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               ISSUE_ROUTE_CD, ISSUE_KEY_VAL, ISSUED_AT, ISSUED_BY_ADMIN_USER_ID, COUPON_PACK_ITEM_ID, ISSUE_SOURCE_OCCURRED_AT, ISSUE_SOURCE_ORDER_ID,
+               ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{discountPolicyId}, #{discountPolicyTypeCd}, #{memberId}, 'AVAILABLE', #{statusChangedAt}, #{usageStartAt}, #{expiresAt},
-               #{issueRouteCd}, #{issueKeyVal}, #{issuedAt}, #{issuedByAdminUserId}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{issueRouteCd}, #{issueKeyVal}, #{issuedAt}, #{issuedByAdminUserId}, #{couponPackItemId}, #{issueSourceOccurredAt}, #{issueSourceOrderId}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertCouponHist" useGeneratedKeys="true" keyProperty="memberCouponHistId">
