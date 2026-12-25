@@ -31,6 +31,20 @@ public class MemberTagCleaner implements ConsentChangeListener, MemberWithdrawal
         if (CONSENT.equals(item) && !agreed) mapper.releaseRuleTags(memberId, "PERSONALIZATION_OFF", now, null, new Audited() {});
     }
 
+    /**
+     * 두 계정을 합친다 (확정표 3장). 동의를 "둘 다 켠 것만 남김"으로 먼저 정리한 뒤에 부른다.
+     * 조건으로 붙은 것은 옮기지 않는다: 없어지는 계정의 구매로 센 근거이고, 남는 계정이 동의했으면 다음 밤에 합쳐진 구매로 새로 본다.
+     * @return 옮긴 행의 수
+     */
+    public int merge(long source, long target, LocalDateTime now) {
+        mapper.lockOfMembers(source, target);
+        mapper.deleteRuleTags(source);
+        mapper.closeDuplicates(source, target, now, new Audited() {});
+        int moved = mapper.move(source, target, new Audited() {});
+        if (!mapper.isConsented(target)) mapper.releaseRuleTags(target, "PERSONALIZATION_OFF", now, null, new Audited() {});
+        return moved;
+    }
+
     @Override
     public void onWithdrawn(long memberId, LocalDateTime now) {
         mapper.deleteAll(memberId);
