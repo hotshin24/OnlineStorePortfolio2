@@ -7,6 +7,9 @@ package com.shop.payment.pg;
  */
 public interface PgClient {
 
+    /** 결제를 시작할 때 기록하는 연결 구분 (WC-462 A) */
+    String environmentCode();
+
     /** 이 어댑터가 맡는 PG 업체 코드 (PAY_PG_SETTING.PG_CD) */
     boolean supports(String pgCd);
 

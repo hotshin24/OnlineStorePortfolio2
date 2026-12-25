@@ -363,6 +363,9 @@ ROWS = {
     ('PAY_CHARGEBACK', 'ck', 'cd020e6456'): [('CK', 'CK_PAY_CHARGEBACK_RESULT_AT_REQUIRED', "CHARGEBACK_RESULT_CD NOT IN ('REJECTED', 'ACCEPTED', 'PARTIALLY_ACCEPTED') OR RESULT_AT IS NOT NULL")],
     # 미해결, 처리 중이면 해결한 관리자 NULL
     ('PAY_RECONCILIATION_MISMATCH', 'ck', '2c1f3c6eef'): [('CK', 'CK_PAY_RECONCILIATION_MISMATCH_OPEN_RESOLVER', "MISMATCH_RESOLUTION_STATUS_CD NOT IN ('UNRESOLVED', 'IN_PROGRESS') OR RESOLVED_BY_ADMIN_USER_ID IS NULL")],
+    # DB 권한 + 애플리케이션 검사: 앱 계정은 이 표의 다른 칸만 고칠 수 있고 PG_ENVIRONMENT_CD의 UPDATE 권한이 없다. 승인을 요청하기 직전에 지금 연결한 결제사의 구분과 다르면 승인하지 않는다 
+    # (WC-462 A)
+    ('PAY_PAYMENT_PROCESSING', 'ck', '83ed9ecf13'): [('APP', '앱 계정의 권한은 db/callback/afterMigrate__app_grants.sql, 승인 직전의 확인은 결제 서버 (WC-462 A)')],
 }
 COL = {}
 GEN = {}

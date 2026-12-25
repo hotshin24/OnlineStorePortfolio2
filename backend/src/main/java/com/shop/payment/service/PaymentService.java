@@ -167,6 +167,7 @@ public class PaymentService {
             }
             PaymentProcessingRow pr = new PaymentProcessingRow();
             pr.paymentId = p.paymentId;
+            pr.pgEnvironmentCd = pg(p.pgCd).environmentCode();
             pr.easyPayProviderCd = req.easyPayProviderCd();
             pr.pgMidVal = route.pgMidVal;
             pr.midPurposeCd = route.midPurposeCd;
@@ -218,6 +219,8 @@ public class PaymentService {
         PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
 
         if ("READY".equals(p.paymentStatusCd)) {
+            if (!pg(p.pgCd).environmentCode().equals(pr.pgEnvironmentCd))
+                throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "결제를 시작한 때와 결제사 연결이 다릅니다.");
             p.expectStatus = "READY";
             p.authenticatedAmt = req.amount();
             p.pgTransactionNo = req.paymentKey();

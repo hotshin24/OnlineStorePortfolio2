@@ -198,7 +198,11 @@ UNITS = [
  {'file': 'V316__scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
   'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
  {'file': 'V317__scm_settlement_pre_opening_return.sql', 'merged': True, 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
- {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V318__pay_pg_environment.sql', 'basis': 'WC-462 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 3장). 20번의 서버와 같은 판에만 넣는다', 'changes': [('PAY_PAYMENT_PROCESSING', '*')],
+  'stop': [("SELECT 1 FROM PAY_PAYMENT_PROCESSING WHERE PG_RECEIPT_URL <> '' AND PG_RECEIPT_URL NOT LIKE 'https://fake-pg.local/%'", 'Some payments have receipt addresses that need checking before they can be classified')],
+  'fill': {'PAY_PAYMENT_PROCESSING': "UPDATE PAY_PAYMENT_PROCESSING SET PG_ENVIRONMENT_CD = 'FAKE'"}},
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True, 'later': ['PAY_PAYMENT_PROCESSING']},
+ {'file': 'V320__code_pay_pg_environment.sql', 'basis': 'WC-462 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 27번: 판매 후 환불 상세와 조정의 상대 계정. 원본은 10번의 clm/post_sale_refund.py, stl/phase4.py. V324는 2번의 10년 삭제, V325(정책값과 계정)는 sou/seed_p4.py
  # V321은 1차 표에 키를 더해 큰 DB에서 오래 걸릴 수 있으므로 혼자 둔다. 실패하면 이 파일만 다시 돌린다
  {'file': 'V321__dlv_shipment_request_item_order_key.sql', 'basis': 'WC-471 A (2026-12-25 16:13 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'changes': [('DLV_SHIPMENT_REQUEST_ITEM', '*')]},

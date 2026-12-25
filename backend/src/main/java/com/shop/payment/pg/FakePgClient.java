@@ -21,6 +21,7 @@ import java.util.function.Function;
 @Component
 @ConditionalOnProperty(name = "shop.payment.pg.client", havingValue = "fake")
 public class FakePgClient implements PgClient {
+    @Override public String environmentCode() { return "FAKE"; }
 
     /** 승인 요청 하나를 받아 응답하거나 예외를 던지는 결과 */
     public interface Outcome extends Function<Request, PgPayment> {}
