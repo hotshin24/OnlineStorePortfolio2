@@ -552,9 +552,9 @@ test("홈의 [오늘 급한 일 정리]: 누를 때만 묻고, 표의 줄마다 
 test("회의실: 할인 요청이 여럿이면 목록을 보이고, 고른 요청을 처음 질문과 함께 보낸다", async ({ page }) => {
   await adminSession(page, ["PRD_PRICE_CHANGE:READ"], ROOM);
   const requests = [[SB, "Messenger Loafer Bag", 60], ["MW26FWCT104", "Padded Trench Coat", 30]].map(([styleNo, styleNm, maxDiscountRt], i) => ({ requestNo: `PCR-20261225-00${i + 1}`, styleNo, styleNm, maxDiscountRt }));
-  const log = await fakeAi(page, "admin", [ok({ ...REPORT, meeting: { conflicts: [], notCompared: [], basis: [], order: [], ask: { question: "어느 요청을 볼까요?", totalCnt: 5, requests } } }, { children: [], missingParts: [] })]);
+  const log = await fakeAi(page, "admin", [ok({ ...REPORT, text: "고르신 요청 PCR-20261224-009번은 결재를 기다리지 않습니다. 지금 상태는 '승인'입니다. 결재를 기다리는 할인 요청이 5건 있습니다. 어느 요청을 볼까요?", meeting: { conflicts: [], notCompared: [], basis: [], order: [], ask: { question: "어느 요청을 볼까요?", totalCnt: 5, requests } } }, { children: [], missingParts: [] })]);
   await page.goto(`${ADMIN}/ai/meeting`);
-  const box = page.getByRole("region", { name: "말이나 글로 묻기" }), list = page.getByRole("group", { name: "결재를 기다리는 할인 요청이 5건입니다. 어느 요청을 볼까요?" });
+  const box = page.getByRole("region", { name: "말이나 글로 묻기" }), list = page.getByRole("group", { name: /지금 상태는 '승인'입니다. 결재를 기다리는 할인 요청이 5건 있습니다. 어느 요청을 볼까요/ });
   await box.getByRole("textbox").fill("결재 대기 중인 할인 요청을 검토해 주세요.");
   await box.getByRole("button", { name: "회의 시작" }).click();
   await expect(list.getByRole("radio")).toHaveCount(2);

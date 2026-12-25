@@ -102,7 +102,7 @@ function Room({ agent }: { agent: AiAgent }) {
           {/* 되묻기만 한 차례는 회차로 세지 않는다: 조사한 것부터 1차 */}
           {c.turns.map((t, i) => { const before = c.turns.slice(0, i).filter((x) => !isAsk(x)), no = before.length + 1, label = isAsk(t) ? TEXT.askRound : TEXT.round(no); return (
             <li key={t.key} aria-label={label}>
-              {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
+              {i < c.turns.length - 1 ? <Past turn={t} label={label} no={no}>{t.run && t.run.answer ? <Report run={t.run} /> : null}</Past> : <Now c={c} turn={t} label={label} no={no} box={now} ask={box()} list={waitingFor && <AskList ask={waitingFor} text={readAnswer(run!.answer)?.text} picked={now1.no} hint={now1.hint} near={now1.near} onPick={pick} />} before={before} voice={v.state} />}
             </li>
           ); })}
         </ol>
@@ -188,7 +188,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
       <Board list={l} agents={AGENTS} clock={clock} status={status} labels={labels} reads={reads} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} byServer={found !== null && found.compared !== null} done={done} merging={merging} voice={voice} spots={spots}>
         {ok && first ? <Insight m={first} told={found!.compareText ?? found!.conclusions.get(first.styleNo)} card={card} others={others} answer={again && done && over.every(good)} fake={readAnswer(run!.answer)?.fake === true} />
           : ok && l.length > 0 ? <section className={stage.incomplete}>{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
-            : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
+            : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
         {pair && <Compare key={pair.styleNo} m={pair} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
