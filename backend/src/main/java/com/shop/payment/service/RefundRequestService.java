@@ -1,5 +1,6 @@
 package com.shop.payment.service;
 
+import com.shop.common.persistence.AfterRelease;
 import com.shop.common.time.BusinessCalendar;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
@@ -10,8 +11,6 @@ import com.shop.payment.mapper.RefundMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -303,13 +302,8 @@ public class RefundRequestService {
             processor.refundCompletedNotice(r);
             return r;
         }
-        if (TransactionSynchronizationManager.isSynchronizationActive())
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    processor.processAfterCommit(id);
-                }
-            });
+        // 커밋하고 연결을 돌려준 다음 바로 한 번 (STB-113). 그 사이 앱이 꺼지거나 실패하면 환불 요청 처리 배치가 이어받는다
+        AfterRelease.run(() -> processor.processAfterCommit(id));
         return r;
     }
 }

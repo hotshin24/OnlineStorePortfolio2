@@ -8,6 +8,10 @@
         a.PROVIDER_REFRESH_TOKEN_ENC, a.PROVIDER_TOKEN_REVOCATION_ATTEMPT_CNT, a.LAST_LOGIN_AT, m.MEMBER_STATUS_CD
     </sql>
 
+    <select id="findMemberIdByExternal" resultType="long">
+        SELECT MEMBER_ID FROM MBR_LOGIN_ACCOUNT WHERE LOGIN_TYPE_CD = #{type} AND EXTERNAL_ACCOUNT_IDENTIFIER_VAL = #{externalId}
+    </select>
+
     <select id="lockByExternal" resultType="com.shop.member.social.SocialAccountMapper$Row">
         SELECT <include refid="cols"/> FROM MBR_LOGIN_ACCOUNT a JOIN MBR_MEMBER m ON m.MEMBER_ID = a.MEMBER_ID
          WHERE a.LOGIN_TYPE_CD = #{type} AND a.EXTERNAL_ACCOUNT_IDENTIFIER_VAL = #{externalId}

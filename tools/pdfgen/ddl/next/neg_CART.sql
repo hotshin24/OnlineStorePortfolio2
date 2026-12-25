@@ -1,4 +1,4 @@
--- 장바구니(V109)의 위반 사례 (2차, 17번)
+-- 장바구니(V273)의 위반 사례 (2차, 17번)
 -- 1 회원과 비회원 키가 둘 다 있음 [CK_ORD_CART_OWNER]
 UPDATE ORD_CART SET GUEST_CART_KEY_HASH = UNHEX(SHA2('x', 256)), RESTOCK_REQUESTED_YN = 'N' WHERE MEMBER_ID = 1;
 -- 2 주인이 없는 장바구니 [CK_ORD_CART_OWNER]

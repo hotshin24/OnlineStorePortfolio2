@@ -148,7 +148,7 @@ shop:
       max-page-size: 100
   order:
     point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
-    point-earn-enabled: ${SHOP_POINT_EARN_ENABLED:false} # 구매 적립. 유효기한의 답과 화면이 갖춰질 때까지 끈다 (2차)
+    point-earn-enabled: ${SHOP_POINT_EARN_ENABLED:false} # 구매 적립. 화면과 검증이 갖춰질 때까지 끈다 (2차)
     contract-resend-intervals: 1h,6h,24h   # 계약 서면 자동 재발송 간격: 마지막 실패 뒤 차수별 (구현 IM-600 A). 횟수는 ORDER_POLICY CONTRACT_DOC_RESEND_MAX
     list-max-start-years: 5           # 같은 정책값의 시작일은 최근 5년 안 (CM-45 A)
   payment:
@@ -240,7 +240,7 @@ shop:
       resend-interval: 60s
     # 동의 행 문서 버전 (C-299 A, 구현 IM-378 A). 가입 트랜잭션이 복사하고 요청 본문 값은 쓰지 않는다. 문서를 바꾸면 이 값을 고친다
     terms-versions:
-      TERMS_OF_SERVICE: "2026-12-01"
+      TERMS_OF_SERVICE: "2026-12-25"
       PRIVACY_NOTICE: "2026-12-25"
       MARKETING_PRIVACY_COLLECTION: "2026-12-01"
       BODY_INFORMATION: "2026-12-01"

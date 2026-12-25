@@ -47,7 +47,7 @@ public class ReturnRequestService {
     public record ItemView(long orderItemId, String orderItemNo, String styleNm, String colorNm, String sizeNm, int requestedQty,
                            int approvedQty, String itemResultCd, String reasonCd, String reasonDetail, int courierLostQty, String confirmedReasonCd) {}
     public record ClaimView(String claimNo, String claimStatusCd, String applicantTypeCd, String faultPartyCd, LocalDateTime requestedAt,
-                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items,
+                            LocalDateTime completedAt, LocalDateTime withdrawnAt, boolean withdrawable, List<ItemView> items, String rejectionReasonCd,
                             /* 택배 회수가 있을 때만 */ com.shop.pickup.service.CustomerPickupQuery.View pickup) {}
 
     /**
@@ -55,6 +55,9 @@ public class ReturnRequestService {
      * 신청 사유와 다르면 바꾼 까닭과 검수 증빙이 꼭 있어야 한다. 신청 없이 온 상품을 판매자 잘못으로 볼 때도 같다.
      */
     public record Decision(String reasonCd, String changeDesc, String evidenceDesc) {}
+
+    /** 고객이 신청한 사유와 다르게 확정함. 신청 상품마다 처음 확정할 때 한 번뿐이다 @param requestedReasonCds 고객이 고른 사유 */
+    public record ReasonChange(long claimId, List<String> requestedReasonCds) {}
 
     /** 이번 반품 확인의 환불액과, 신청 사유 그대로였으면 환불했을 금액. 매일 검증이 실제 환불과 맞춰 본다 */
     public record Refunded(int seq, long amt, long byRequestedReason) {}
@@ -297,13 +300,15 @@ public class ReturnRequestService {
     /**
      * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
      * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 상품(sentByCustomer)은 센 기록이 없어 회수 중인 신청을 건너뛴다.
-     * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
+     * 신청 상품이 모두 끝나면 클레임을 완료한다. 고객에게 알릴 사유 변경을 돌려주고 없으면 null. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
+    public ReasonChange onArrival(long orderId, Long memberId, long orderItemId, int qty, Boolean sent, int returnableQty, LocalDateTime receivedAt, Decision d, Refunded refunded, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
         Set<Long> touched = new LinkedHashSet<>();
+        Long changedClaim = null;
+        Set<String> was = new LinkedHashSet<>();
         List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
         Map<Long, Integer> arrived = arrivedByPickup(open);
         if (sent == null && !arrived.isEmpty())
@@ -318,15 +323,26 @@ public class ReturnRequestService {
             if (mapper.approveItem(e.getKey().claimItemId, e.getValue(), d == null ? null : d.reasonCd(), now, a.type().name(), a.id()) == 0)
                 throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
             if (d != null) decide(e.getKey(), e.getValue(), d, refunded, now);
+            if (d != null && e.getKey().approvedQty == 0 && !d.reasonCd().equals(e.getKey().customerReasonCd)) {
+                if (changedClaim == null) changedClaim = e.getKey().claimId;
+                was.add(e.getKey().customerReasonCd);
+            }
             left -= e.getValue();
             touched.add(e.getKey().claimId);
         }
         if (left > 0 && !sentByCustomer && !arrived.isEmpty())
             throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "택배로 회수한 반품은 창고에서 센 수량까지만 확인할 수 있습니다. 고객이 직접 부친 상품이면 그렇게 골라 주세요.");
+        if (left > 0) {
+            ClaimRows.Claim closed = mapper.findClosedNotArrived(orderItemId);
+            if (closed != null)   // 처음 신청한 사유(반송비 부담)와 신청 일시를 잃지 않게 사람이 보고 다시 접수한다 (STB-103)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "오지 않아 닫은 반품 신청 " + closed.claimNo + "(신청 " + closed.requestedAt.withNano(0).toString().replace('T', ' ')
+                        + ")의 상품일 수 있습니다. 그 신청 일시와 사유로 반품을 대신 접수한 뒤 확인하세요.");
+        }
         if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
             touched.add(proxy(orderId, memberId, orderItemId, left, receivedAt, "관리자 반품 확인에서 대리 신청", d, refunded, now).claimId);
         }
         touched.forEach(claimId -> completeIfDone(claimId, now));
+        return changedClaim == null ? null : new ReasonChange(changedClaim, List.copyOf(was));
     }
 
     /** 확정한 사유, 바꾼 까닭, 검수 증빙, 확정 전과 후의 환불액을 이력 한 줄(JSON)로 남기고 귀책을 확정한다. 정한 사람은 이력의 작성자와 귀책 확정 관리자다 */
@@ -448,7 +464,7 @@ public class ReturnRequestService {
             boolean open = "APPROVED".equals(r.get("CLAIM_STATUS_CD"));
             boolean anyArrived = is.stream().anyMatch(x -> x.approvedQty() > 0);
             out.add(new ClaimView(str(r.get("CLAIM_NO")), str(r.get("CLAIM_STATUS_CD")), str(r.get("APPLICANT_TYPE_CD")), str(r.get("FAULT_PARTY_CD")),
-                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, pv.get(num(r.get("CLAIM_ID")))));
+                    (LocalDateTime) r.get("REQUESTED_AT"), (LocalDateTime) r.get("COMPLETED_AT"), (LocalDateTime) r.get("WITHDRAWN_AT"), open && !anyArrived, is, str(r.get("REJECTION_REASON_CD")), pv.get(num(r.get("CLAIM_ID")))));
         }
         return out;
     }

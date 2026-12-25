@@ -47,3 +47,57 @@
 3. 발표에 쓸 것은 `~/OnlineStorePortfolio2-data/2026-12-28_presentation/contest/`에 실행 시각, 모델, 커밋과 함께 저장된다. 앱의 실행 본문은 30일 뒤 지워진다(AI-80).
 
 키보드 고객(P4)은 사람이 짠 대본이 없다. 초점이 가는 차례를 미리 적을 수 없어서이고, 가짜 모델 시험 때 처음 확인한다.
+
+## 5. 비교 화면의 태그 트리 (12번, 12-25, 사용자 확인 전)
+
+승인: 켜기-대회 A (12-25). 조건은 실제로 미리 돌린 결과만, 가짜와 실제 모델을 분명히 구분, 순위 없음, 격리된 DB와 가상 고객만. **화면 코드는 이 태그 트리를 확인받은 뒤에 쓴다.** 위 2장의 순위는 쓰지 않는다.
+
+- 자리: 관리자 앱 "AI 기록"의 셋째 탭 `/ai/contests`. 권한은 가상 고객 시험과 같음 (`AI_MENU` 조회)
+- 자료: 4번의 `contest.json`. 새 API `GET /api/admin/ai/contests`(목록), `GET /api/admin/ai/contests/{contestNo}`(하나). 파일을 읽기만 하고 AI를 부르지 않는다
+- 새로 만드는 것: `pages/ai/ContestListPage.tsx`, `ContestPage.tsx`. 공용 부품은 모두 있는 것을 쓴다
+
+```
+AdminShell (기존) > LinkTabs[aria-label="AI 기록"]  사용량·비용 | 가상 고객 시험 | 쇼핑 대회
+
+/ai/contests
+├ h1.title "AI 쇼핑 대회"
+├ p.sub "가상 고객 네 명이 같은 쇼핑몰에서 저마다 다른 과제를 해 본 기록입니다. 미리 돌려 둔 결과이고 지금 돌고 있는 것이 아닙니다."
+└ div.wrap > table > thead 회차 · 돌린 날 · 모델 · 고객 · 성공 · 비용
+   ├ tr > td Link(/ai/contests/{contestNo}) · td span.badge "가짜 모델" / span.badgeStrong "실제 모델" + 모델 이름 …
+   ├ (불러오는 중) LoadingRow
+   └ (없음) td "아직 저장된 대회 기록이 없습니다."
+
+/ai/contests/:contestNo
+├ Link "← 쇼핑 대회"
+├ div.head
+│  ├ h1 "대회 {contestNo}" + span.badge  fake면 "가짜 모델 · 실제 AI 결과가 아님", 아니면 "실제 모델 · {modelNm}"
+│  └ p.sub  돌린 시각 ~ 끝 · 커밋 {commit} · DB {environmentNm} · "미리 돌려 둔 결과"
+├ div.notice[role=note]  (fake일 때 언제나, 접을 수 없음)
+│    "이 기록은 연결을 확인하려고 돌린 가짜 모델의 것입니다. 실제 AI의 실력이나 비용으로 읽지 마세요."
+├ ul.notice > li  notes[] 그대로 (모델이나 커밋이 서로 다름 등)
+├ section[aria-labelledby=same-h] > h2 "나란히 보기"
+│  ├ p.small "과제가 서로 달라 순위를 매기지 않습니다. 성공은 AI의 말이 아니라 DB의 주문, 결제, 재고로 확인했습니다."
+│  └ div.wrap > table  caption.srOnly "고객 네 명의 결과"
+│     ├ thead > th[scope=col] 항목 · 고객 1 · 고객 2 · 고객 3 · 고객 4     늘 P번호 차례. 성공한 사람을 앞으로 옮기지 않음
+│     └ tbody > th[scope=row]
+│        ├ 과제           goalNm
+│        ├ 결과           span "성공" / "실패" / "판정 안 됨" / "시작하지 않음"   색만으로 알리지 않고 글로도
+│        ├ 까닭           verdictNote
+│        ├ 단계           used.steps / 상한
+│        ├ 걸린 시간       elapsedMs → "1분 42초"
+│        ├ 비용           used.costUsd   fake면 "계산값, 실제로 낸 돈 아님"
+│        ├ 막힌 곳         error가 있는 첫 단계: "3단계, /checkout" / "없음"
+│        └ button.toolSmall[aria-pressed] "행동 보기"
+└ section[aria-labelledby=way-h aria-live=polite]  고른 고객 (?who=P5, 주소에 남음)
+   ├ h2#way-h "{고객 이름}이 지나간 길"
+   ├ ol.route > li  path · n단계 · 걸린 시간                                  route[]
+   ├ (있으면) h3 "찾은 문제" > ul > li  kind · where · note                   problems[]
+   └ div.wrap > table 단계 · 본 화면 · 한 행동 · 까닭(AI가 말한 것) · 결과 · 걸린 시간     steps[] (가상 고객 시험의 표와 같은 모양)
+```
+
+| 상태 | 화면 |
+|---|---|
+| 기록 폴더를 정하지 않음, 파일이 깨짐 | "대회 기록을 읽지 못했습니다." 다른 회차는 그대로 보임 |
+| 없는 회차 | 공용 404 |
+| 시작하지 않은 고객 | 그 칸은 "시작하지 않음", 나머지 줄은 "-" |
+| 1024px 미만 | 표가 가로로 움직이고 첫 열(항목)은 붙어 있음 |

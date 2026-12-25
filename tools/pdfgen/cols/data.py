@@ -159,6 +159,7 @@ CONSENT = [
  ('ADVERTISING_PLATFORM_SHARE','맞춤형 광고를 위한 개인정보 제3자 제공','Third-Party Provision for Personalized Advertising'),
  ('ANALYTICS_OVERSEAS_TRANSFER','행동 분석 정보 국외 이전','Overseas Transfer of Behavior Analytics Data'),
  ('REFUND_ACCOUNT_STORAGE','환불 계좌 보관','Refund Account Storage'),
+ ('PURCHASE_PERSONALIZATION','구매 기록으로 맞춤 추천','Purchase-Based Personalization'),  # 회원 C-407 A (2026-12-25): 켬과 거둠의 이력. 가입 때는 행을 만들지 않고, 행이 없으면 꺼짐이다
 ]
 # 동의 컬럼 25개는 `MBR_CONSENT`로 옮김 (17-1 변경, 법률 L9 후속 3 C)
 M += [
@@ -477,7 +478,7 @@ T.append(dict(
       'IX `IX_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (`MEMBER_ID`, `CONSENT_ITEM_CD`): FK 인덱스, 회원별 기록 조회, 회원 단위 DELETE (C-118 A)',
       '함수 IX `IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN` (`CASE WHEN CURRENT_YN = \'Y\' THEN CONSENT_ITEM_CD END`, `CASE WHEN CURRENT_YN = \'Y\' THEN AGREED_YN END`): 광고 발송·통지 대상 추출. 현재 행만 담기므로 조회 SQL은 같은 식을 쓴다 (C-202 A)'],
  check=['`CK_MBR_CONSENT_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL (C-117 A)',
-        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 5개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A)',
+        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 6개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`, `PURCHASE_PERSONALIZATION`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A, C-407 A)',
         '`CK_MBR_CONSENT_RESULT_LAST_NOTICE_SENT_AT`: 광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `RESULT_NOTICE_SENT_AT`은 NULL (법률 L9-2)',
         '`CK_MBR_CONSENT_LAST_NOTICE_SENT_AT`: `PRIVACY_USAGE_NOTICE`와 광고 수신 4개 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니거나 `CURRENT_YN` = N이면 `LAST_NOTICE_SENT_AT`은 NULL. 조건 컬럼이 NOT NULL이라 NULL로 통과하지 않는다 (C-201 A)'],
 ))
@@ -1028,6 +1029,7 @@ import os as _os
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))  # 3차에서 먼저 여는 2개 (C-402 A)
 exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'setting.py'), encoding='utf-8').read(), 'setting.py', 'exec'))  # 회원 개인 설정 38칸 (C-326 A)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'preference.py'), encoding='utf-8').read(), 'preference.py', 'exec'))  # 취향 점수 (C-404 B)
 
 CONFIRM = [
  ('이메일 변경 인증 대기값 (시스템 도메인) [닫힘]', '이메일 변경 시 새 주소는 인증이 끝날 때까지 `SYS_VERIFICATION_CODE`에 보관하고, 인증 후 회원 테이블 이메일을 교체한다 (2026-11-22 결정 B). 2026-12-07 C-274 A로 닫았다: 시스템이 인증 대기값 암호문 `PENDING_VALUE_ENC`를 두었다 (시스템 SY-16 A).', '`SYS_VERIFICATION_CODE` (시스템 도메인)'),

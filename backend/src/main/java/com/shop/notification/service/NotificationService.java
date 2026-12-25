@@ -1,5 +1,6 @@
 package com.shop.notification.service;
 
+import com.shop.common.persistence.AfterRelease;
 import com.shop.common.vendor.ExternalVendors;
 import com.shop.notification.NotificationPolicy;
 import com.shop.notification.domain.NotificationSendRow;
@@ -12,8 +13,6 @@ import com.shop.notification.vendor.NotificationVendorClient.Request;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -183,14 +182,7 @@ public class NotificationService {
         mapper.insertSend(r);
         long id = r.notificationSendId;
         LocalDateTime claim = r.lockExpiresAt;
-        Runnable send = () -> sender.sendDirect(id, claim, recipient, vars);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { send.run(); }
-            });
-        } else {
-            send.run();
-        }
+        AfterRelease.run(() -> sender.sendDirect(id, claim, recipient, vars));   // 커밋하고 연결을 돌려준 다음 (STB-113)
     }
 
     /**
@@ -239,6 +231,10 @@ public class NotificationService {
     }
 
     /** 효력 있는 역할로 (메뉴, 동작) 권한을 가진 사용 중 관리자 (알림 받는 사람, 구현 IM-232 A·IM-254 A) */
+    public List<Long> activeAdminsWithRole(String roleCd) {
+        return mapper.findActiveAdminsWithRole(roleCd, now());
+    }
+
     public List<Long> activeAdminsWithPermission(String menu, String action) {
         return mapper.findActiveAdminsWithPermission(menu, action, now());
     }

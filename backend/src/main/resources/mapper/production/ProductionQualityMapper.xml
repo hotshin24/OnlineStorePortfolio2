@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 납기 확인, 공장 검품, 공정 일정, 기준 견본 (4차, 확정_해외조달11표.md) -->
+<mapper namespace="com.shop.production.mapper.ProductionQualityMapper">
+
+    <insert id="insertDeliveryConfirmation" useGeneratedKeys="true" keyProperty="deliveryConfirmationId">
+        INSERT INTO SCM_DELIVERY_CONFIRMATION (INBOUND_PLAN_ID, CONFIRMATION_SN, CONFIRMED_AT, CONFIRMED_DUE_DT, PREVIOUS_DUE_DT, CONFIRMED_QTY, DELAY_REASON_CD, DELAY_REASON_CN, NEXT_CHECK_DT, CONFIRMED_BY_ADMIN_USER_ID, CONFIRMATION_CHANNEL_CD, EVIDENCE_FILE_URL, PLAN_APPLIED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inboundPlanId}, #{confirmationSn}, #{confirmedAt}, #{confirmedDueDt}, #{previousDueDt}, #{confirmedQty}, #{delayReasonCd}, #{delayReasonCn}, #{nextCheckDt}, #{confirmedByAdminUserId}, #{confirmationChannelCd}, #{evidenceFileUrl}, #{planAppliedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <insert id="insertFactoryInspection" useGeneratedKeys="true" keyProperty="factoryInspectionId">
+        INSERT INTO SCM_FACTORY_INSPECTION (PURCHASE_ORDER_ID, INSPECTION_SN, FACTORY_INSPECTION_KIND_CD, INSPECTED_AT, INSPECTION_PLACE_CN, INSPECTOR_TYPE_CD, INSPECTOR_ADMIN_USER_ID, INSPECTION_AGENCY_VENDOR_ID, AQL_LEVEL_VAL, SAMPLE_QTY, DEFECT_QTY, FACTORY_INSPECTION_JUDGMENT_CD, DEFECT_TYPE_JSON, PHOTO_JSON, MEMO_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{purchaseOrderId}, #{inspectionSn}, #{factoryInspectionKindCd}, #{inspectedAt}, #{inspectionPlaceCn}, #{inspectorTypeCd}, #{inspectorAdminUserId}, #{inspectionAgencyVendorId}, #{aqlLevelVal}, #{sampleQty}, #{defectQty}, #{factoryInspectionJudgmentCd}, #{defectTypeJson}, #{photoJson}, #{memoCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateFactoryInspection">
+        UPDATE SCM_FACTORY_INSPECTION SET PURCHASE_ORDER_ID = #{purchaseOrderId}, INSPECTION_SN = #{inspectionSn}, FACTORY_INSPECTION_KIND_CD = #{factoryInspectionKindCd}, INSPECTED_AT = #{inspectedAt}, INSPECTION_PLACE_CN = #{inspectionPlaceCn}, INSPECTOR_TYPE_CD = #{inspectorTypeCd}, INSPECTOR_ADMIN_USER_ID = #{inspectorAdminUserId}, INSPECTION_AGENCY_VENDOR_ID = #{inspectionAgencyVendorId}, AQL_LEVEL_VAL = #{aqlLevelVal}, SAMPLE_QTY = #{sampleQty}, DEFECT_QTY = #{defectQty}, FACTORY_INSPECTION_JUDGMENT_CD = #{factoryInspectionJudgmentCd}, DEFECT_TYPE_JSON = #{defectTypeJson}, PHOTO_JSON = #{photoJson}, MEMO_CN = #{memoCn},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE FACTORY_INSPECTION_ID = #{factoryInspectionId}
+    </update>
+    <select id="lockFactoryInspection" resultType="com.shop.production.domain.FactoryInspectionRow">SELECT FACTORY_INSPECTION_ID, PURCHASE_ORDER_ID, INSPECTION_SN, FACTORY_INSPECTION_KIND_CD, INSPECTED_AT, INSPECTION_PLACE_CN, INSPECTOR_TYPE_CD, INSPECTOR_ADMIN_USER_ID, INSPECTION_AGENCY_VENDOR_ID, AQL_LEVEL_VAL, SAMPLE_QTY, DEFECT_QTY, FACTORY_INSPECTION_JUDGMENT_CD, DEFECT_TYPE_JSON, PHOTO_JSON, MEMO_CN FROM SCM_FACTORY_INSPECTION WHERE FACTORY_INSPECTION_ID = #{id} FOR UPDATE</select>
+
+    <insert id="insertProductionSchedule" useGeneratedKeys="true" keyProperty="productionScheduleId">
+        INSERT INTO SCM_PRODUCTION_SCHEDULE (PURCHASE_ORDER_ID, PRODUCTION_STEP_CD, STEP_SORT_SN, STEP_SUPPLIER_VENDOR_ID, PLANNED_DT, INITIAL_PLANNED_DT, ACTUAL_DT, COMPLETED_QTY, DELAY_REASON_CD, LAST_CHECKED_AT, CHECKED_BY_ADMIN_USER_ID, MEMO_CN, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{purchaseOrderId}, #{productionStepCd}, #{stepSortSn}, #{stepSupplierVendorId}, #{plannedDt}, #{initialPlannedDt}, #{actualDt}, #{completedQty}, #{delayReasonCd}, #{lastCheckedAt}, #{checkedByAdminUserId}, #{memoCn}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateProductionSchedule">
+        UPDATE SCM_PRODUCTION_SCHEDULE SET PURCHASE_ORDER_ID = #{purchaseOrderId}, PRODUCTION_STEP_CD = #{productionStepCd}, STEP_SORT_SN = #{stepSortSn}, STEP_SUPPLIER_VENDOR_ID = #{stepSupplierVendorId}, PLANNED_DT = #{plannedDt}, INITIAL_PLANNED_DT = #{initialPlannedDt}, ACTUAL_DT = #{actualDt}, COMPLETED_QTY = #{completedQty}, DELAY_REASON_CD = #{delayReasonCd}, LAST_CHECKED_AT = #{lastCheckedAt}, CHECKED_BY_ADMIN_USER_ID = #{checkedByAdminUserId}, MEMO_CN = #{memoCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE PRODUCTION_SCHEDULE_ID = #{productionScheduleId}
+    </update>
+    <select id="lockProductionSchedule" resultType="com.shop.production.domain.ProductionScheduleRow">SELECT PRODUCTION_SCHEDULE_ID, PURCHASE_ORDER_ID, PRODUCTION_STEP_CD, STEP_SORT_SN, STEP_SUPPLIER_VENDOR_ID, PLANNED_DT, INITIAL_PLANNED_DT, ACTUAL_DT, COMPLETED_QTY, DELAY_REASON_CD, LAST_CHECKED_AT, CHECKED_BY_ADMIN_USER_ID, MEMO_CN, ROW_VER FROM SCM_PRODUCTION_SCHEDULE WHERE PRODUCTION_SCHEDULE_ID = #{id} FOR UPDATE</select>
+
+    <insert id="insertColorSwatch" useGeneratedKeys="true" keyProperty="colorSwatchId">
+        INSERT INTO SCM_COLOR_SWATCH (SWATCH_NO, COLOR_ID, COLOR_STANDARD_VER, MADE_DT, LAST_VERIFIED_DT, NEXT_VERIFICATION_DUE_DT, SWATCH_STATUS_CD, STORAGE_LOCATION_DESC, LENT_VENDOR_ID, LENT_AT, RETURN_DUE_DT, DISPOSED_AT, DISPOSAL_REASON_CN, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{swatchNo}, #{colorId}, #{colorStandardVer}, #{madeDt}, #{lastVerifiedDt}, #{nextVerificationDueDt}, #{swatchStatusCd}, #{storageLocationDesc}, #{lentVendorId}, #{lentAt}, #{returnDueDt}, #{disposedAt}, #{disposalReasonCn}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateColorSwatch">
+        UPDATE SCM_COLOR_SWATCH SET SWATCH_NO = #{swatchNo}, COLOR_ID = #{colorId}, COLOR_STANDARD_VER = #{colorStandardVer}, MADE_DT = #{madeDt}, LAST_VERIFIED_DT = #{lastVerifiedDt}, NEXT_VERIFICATION_DUE_DT = #{nextVerificationDueDt}, SWATCH_STATUS_CD = #{swatchStatusCd}, STORAGE_LOCATION_DESC = #{storageLocationDesc}, LENT_VENDOR_ID = #{lentVendorId}, LENT_AT = #{lentAt}, RETURN_DUE_DT = #{returnDueDt}, DISPOSED_AT = #{disposedAt}, DISPOSAL_REASON_CN = #{disposalReasonCn}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt} WHERE COLOR_SWATCH_ID = #{colorSwatchId}
+    </update>
+    <select id="lockColorSwatch" resultType="com.shop.production.domain.ColorSwatchRow">SELECT COLOR_SWATCH_ID, SWATCH_NO, COLOR_ID, COLOR_STANDARD_VER, MADE_DT, LAST_VERIFIED_DT, NEXT_VERIFICATION_DUE_DT, SWATCH_STATUS_CD, STORAGE_LOCATION_DESC, LENT_VENDOR_ID, LENT_AT, RETURN_DUE_DT, DISPOSED_AT, DISPOSAL_REASON_CN, ROW_VER FROM SCM_COLOR_SWATCH WHERE COLOR_SWATCH_ID = #{id} FOR UPDATE</select>
+
+    <select id="findOrder" resultType="map">
+        SELECT o.PURCHASE_ORDER_ID, o.PURCHASE_ORDER_STATUS_CD, o.SUPPLIER_VENDOR_ID, o.PRODUCTION_METHOD_CD, o.INCOTERMS_CD, s.BRAND_ID FROM SCM_PURCHASE_ORDER o LEFT JOIN PRD_STYLE s ON s.STYLE_ID = o.STYLE_ID
+         WHERE o.PURCHASE_ORDER_NO = #{orderNo}
+    </select>
+    <select id="findOrderOfPlan" resultType="map">
+        SELECT o.PURCHASE_ORDER_ID, o.PURCHASE_ORDER_NO, o.PURCHASE_ORDER_STATUS_CD FROM INV_INBOUND_PLAN p JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID
+          JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID WHERE p.INBOUND_PLAN_ID = #{planId}
+    </select>
+    <select id="nextConfirmationSn" resultType="int">SELECT COALESCE(MAX(CONFIRMATION_SN), 0) + 1 FROM SCM_DELIVERY_CONFIRMATION WHERE INBOUND_PLAN_ID = #{planId}</select>
+    <select id="nextInspectionSn" resultType="int">SELECT COALESCE(MAX(INSPECTION_SN), 0) + 1 FROM SCM_FACTORY_INSPECTION WHERE PURCHASE_ORDER_ID = #{orderId}</select>
+    <select id="countVendor" resultType="int">SELECT COUNT(*) FROM SYS_EXTERNAL_VENDOR WHERE EXTERNAL_VENDOR_ID = #{vendorId} AND VENDOR_TYPE_CD = #{type} AND USE_YN = 'Y' AND DELETED_AT IS NULL</select>
+
+    <select id="findPlans" resultType="map">
+        SELECT p.INBOUND_PLAN_ID, p.INBOUND_ROUND_SN, p.INBOUND_PLAN_STATUS_CD, k.SKU_NO, k.SIZE_CD, c.COLOR_NM, p.PLANNED_QTY, p.RECEIVED_QTY, p.INITIAL_PLANNED_DT, p.PLANNED_DT, p.DELAY_REASON_CD,
+               (SELECT d.NEXT_CHECK_DT FROM SCM_DELIVERY_CONFIRMATION d WHERE d.INBOUND_PLAN_ID = p.INBOUND_PLAN_ID ORDER BY d.CONFIRMATION_SN DESC LIMIT 1) AS NEXT_CHECK_DT
+          FROM INV_INBOUND_PLAN p JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID JOIN PRD_SKU k ON k.SKU_ID = l.SKU_ID JOIN PRD_STYLE_COLOR yc ON yc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_COLOR c ON c.COLOR_ID = yc.COLOR_ID WHERE l.PURCHASE_ORDER_ID = #{orderId} ORDER BY l.PURCHASE_ORDER_LINE_SN, p.INBOUND_PLAN_ID
+    </select>
+    <select id="findConfirmations" resultType="map">
+        SELECT d.DELIVERY_CONFIRMATION_ID, d.INBOUND_PLAN_ID, d.CONFIRMATION_SN, d.CONFIRMED_AT, d.CONFIRMED_DUE_DT, d.PREVIOUS_DUE_DT, d.CONFIRMED_QTY, d.DELAY_REASON_CD, d.DELAY_REASON_CN, d.NEXT_CHECK_DT,
+               d.CONFIRMATION_CHANNEL_CD, IF(d.EVIDENCE_FILE_URL IS NULL, 'N', 'Y') AS EVIDENCE_FILE_YN, d.PLAN_APPLIED_AT, a.ADMIN_NM AS CONFIRMED_BY_ADMIN_NM
+          FROM SCM_DELIVERY_CONFIRMATION d JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = d.INBOUND_PLAN_ID JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = d.CONFIRMED_BY_ADMIN_USER_ID WHERE l.PURCHASE_ORDER_ID = #{orderId} ORDER BY d.DELIVERY_CONFIRMATION_ID DESC
+    </select>
+    <select id="findInspections" resultType="map">
+        SELECT i.FACTORY_INSPECTION_ID, i.INSPECTION_SN, i.FACTORY_INSPECTION_KIND_CD, i.INSPECTED_AT, i.INSPECTION_PLACE_CN, i.INSPECTOR_TYPE_CD, COALESCE(a.ADMIN_NM, v.VENDOR_NM) AS INSPECTOR_NM, i.AQL_LEVEL_VAL,
+               i.SAMPLE_QTY, i.DEFECT_QTY, i.FACTORY_INSPECTION_JUDGMENT_CD, i.DEFECT_TYPE_JSON, COALESCE(JSON_LENGTH(i.PHOTO_JSON), 0) AS PHOTO_CNT, i.MEMO_CN
+          FROM SCM_FACTORY_INSPECTION i LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = i.INSPECTOR_ADMIN_USER_ID LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = i.INSPECTION_AGENCY_VENDOR_ID
+         WHERE i.PURCHASE_ORDER_ID = #{orderId} ORDER BY i.INSPECTION_SN DESC
+    </select>
+    <select id="findSchedule" resultType="map">
+        SELECT s.PRODUCTION_SCHEDULE_ID, s.PRODUCTION_STEP_CD, s.STEP_SORT_SN, s.STEP_SUPPLIER_VENDOR_ID, v.VENDOR_NM AS STEP_SUPPLIER_NM, s.PLANNED_DT, s.INITIAL_PLANNED_DT, s.ACTUAL_DT, s.COMPLETED_QTY,
+               s.DELAY_REASON_CD, s.LAST_CHECKED_AT, a.ADMIN_NM AS CHECKED_BY_ADMIN_NM, s.MEMO_CN, s.ROW_VER FROM SCM_PRODUCTION_SCHEDULE s LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = s.STEP_SUPPLIER_VENDOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = s.CHECKED_BY_ADMIN_USER_ID WHERE s.PURCHASE_ORDER_ID = #{orderId} ORDER BY s.STEP_SORT_SN, s.PRODUCTION_SCHEDULE_ID
+    </select>
+    <select id="lockSchedule" resultType="com.shop.production.domain.ProductionScheduleRow">SELECT * FROM SCM_PRODUCTION_SCHEDULE WHERE PURCHASE_ORDER_ID = #{orderId} ORDER BY PRODUCTION_SCHEDULE_ID FOR UPDATE</select>
+    <delete id="deleteSchedule">DELETE FROM SCM_PRODUCTION_SCHEDULE WHERE PRODUCTION_SCHEDULE_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach></delete>
+
+    <select id="findOverdue" resultType="map">
+        SELECT o.PURCHASE_ORDER_NO, v.VENDOR_NM AS SUPPLIER_NM, st.STYLE_NM, o.DUE_DT,
+               (SELECT MIN(s.PLANNED_DT) FROM SCM_PRODUCTION_SCHEDULE s WHERE s.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID AND s.ACTUAL_DT IS NULL AND s.PLANNED_DT &lt; #{today}) AS LATE_STEP_PLANNED_DT,
+               (SELECT MIN(d.NEXT_CHECK_DT) FROM SCM_DELIVERY_CONFIRMATION d JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = d.INBOUND_PLAN_ID JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = p.PURCHASE_ORDER_LINE_ID
+                 WHERE l.PURCHASE_ORDER_ID = o.PURCHASE_ORDER_ID AND d.NEXT_CHECK_DT &lt; #{today} AND p.CLOSED_AT IS NULL AND p.INBOUND_PLAN_STATUS_CD &lt;&gt; 'CANCELED'
+                   AND NOT EXISTS (SELECT 1 FROM SCM_DELIVERY_CONFIRMATION n WHERE n.INBOUND_PLAN_ID = d.INBOUND_PLAN_ID AND n.CONFIRMATION_SN &gt; d.CONFIRMATION_SN)) AS MISSED_CHECK_DT
+          FROM SCM_PURCHASE_ORDER o JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = o.SUPPLIER_VENDOR_ID LEFT JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID
+         WHERE o.PURCHASE_ORDER_STATUS_CD = 'CONFIRMED' <if test="brands != null">AND st.BRAND_ID IN <foreach collection="brands" item="b" open="(" separator="," close=")">#{b}</foreach></if>
+        HAVING LATE_STEP_PLANNED_DT IS NOT NULL OR MISSED_CHECK_DT IS NOT NULL ORDER BY o.DUE_DT, o.PURCHASE_ORDER_ID LIMIT 200
+    </select>
+
+    <select id="findEvidencePath" resultType="string">SELECT EVIDENCE_FILE_URL FROM SCM_DELIVERY_CONFIRMATION WHERE DELIVERY_CONFIRMATION_ID = #{id}</select>
+    <select id="findPhotoJson" resultType="string">SELECT PHOTO_JSON FROM SCM_FACTORY_INSPECTION WHERE FACTORY_INSPECTION_ID = #{id}</select>
+
+    <select id="findColorStandardVer" resultType="int">SELECT COLOR_STANDARD_VER FROM PRD_COLOR WHERE COLOR_ID = #{colorId} AND DELETED_AT IS NULL</select>
+    <select id="countSwatchNo" resultType="int">SELECT COUNT(*) FROM SCM_COLOR_SWATCH WHERE SWATCH_NO = #{swatchNo}</select>
+    <select id="findSwatches" resultType="map">
+        SELECT w.COLOR_SWATCH_ID, w.SWATCH_NO, w.COLOR_ID, c.COLOR_CD, c.COLOR_NM, w.COLOR_STANDARD_VER, c.COLOR_STANDARD_VER AS CURRENT_STANDARD_VER, w.MADE_DT, w.LAST_VERIFIED_DT, w.NEXT_VERIFICATION_DUE_DT,
+               w.SWATCH_STATUS_CD, w.STORAGE_LOCATION_DESC, w.LENT_VENDOR_ID, v.VENDOR_NM AS LENT_VENDOR_NM, w.LENT_AT, w.RETURN_DUE_DT, w.DISPOSED_AT, w.DISPOSAL_REASON_CN
+          FROM SCM_COLOR_SWATCH w JOIN PRD_COLOR c ON c.COLOR_ID = w.COLOR_ID LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = w.LENT_VENDOR_ID
+        <where>
+            <if test="colorId != null">w.COLOR_ID = #{colorId}</if>
+            <if test="status != null"> AND w.SWATCH_STATUS_CD = #{status}</if>
+            <if test="overdueAt != null"> AND w.SWATCH_STATUS_CD &lt;&gt; 'DISPOSED' AND (w.RETURN_DUE_DT &lt; #{overdueAt} OR w.NEXT_VERIFICATION_DUE_DT &lt; #{overdueAt})</if>
+        </where> ORDER BY w.SWATCH_NO LIMIT 500
+    </select>
+    <select id="findSwatchHist" resultType="map">
+        SELECT h.CHANGED_AT, h.BEFORE_STATUS_CD, h.AFTER_STATUS_CD, h.STATUS_CHANGE_REASON_CN AS REASON_CN, a.ADMIN_NM FROM SYS_STATUS_HIST h
+          LEFT JOIN SYS_ADMIN_USER a ON h.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = CAST(h.CREATED_BY AS UNSIGNED)
+         WHERE h.TARGET_TABLE_NM = 'SCM_COLOR_SWATCH' AND h.TARGET_ROW_ID = #{swatchId} ORDER BY h.STATUS_HIST_ID DESC
+    </select>
+</mapper>

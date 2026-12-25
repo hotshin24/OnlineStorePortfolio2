@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ColorSwatch } from "../../components/ui/ColorSwatch";
+import { OwnImage } from "../../components/ui/OwnImage";
 import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
 import { adminList, COLOR_STOP, day, fetchList, fetchOne, mcodes, txt, when, type MasterOptions, type MRow , useMasterOptions } from "../../lib/productMasters";
@@ -192,7 +193,7 @@ export function ColorPage() {
               </Card>
               <Card title="기준 견본 (㉑)" tools={edit("swatch")}>
                 <dl className={table.dl}>
-                  <dt>견본 사진</dt><dd>{c.referenceSwatchImageUrl ? <img src={String(c.referenceSwatchImageUrl)} alt={`${String(c.colorNm)} 견본`} className={m.logo} /> : "-"}</dd>
+                  <dt>견본 사진</dt><dd>{c.referenceSwatchImageUrl ? <OwnImage url={c.referenceSwatchImageUrl} alt={`${String(c.colorNm)} 견본`} className={m.logo} /> : "-"}</dd>
                   <dt>보관 위치</dt><dd>{txt(c.referenceSwatchStorageLocationCn)}</dd>
                   <dt>확인 일시</dt><dd>{when(c.referenceSwatchVerifiedAt)}</dd>
                   <dt>다음 검토</dt><dd>{day(c.referenceSwatchReviewDueDt)}</dd>

@@ -1,4 +1,4 @@
--- 매거진·룩북, 검색 사전, 상담 평가, 상품평 새 칸(V181)의 위반 사례 (전시상담2 확정표 8장, 17번)
+-- 매거진·룩북, 검색 사전, 상담 평가, 상품평 새 칸(V281)의 위반 사례 (전시상담2 확정표 8장, 17번)
 -- 1 목록 이미지 없이 검수 대기 [CK_PRM_DISPLAY_CONTENT_REQUIRED]
 UPDATE PRM_DISPLAY_CONTENT SET DISPLAY_STATUS_CD = 'IN_REVIEW', REVIEW_REQUESTED_AT = '2026-12-05 12:00:00', DISPLAY_START_AT = '2026-12-10 10:00:00' WHERE DISPLAY_CONTENT_ID = 2;
 -- 2 노출 시작 없이 예약 [CK_PRM_DISPLAY_CONTENT_REQUIRED]

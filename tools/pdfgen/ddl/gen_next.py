@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, HERE)
 import gen as G, model as M
 
-RANGE = [('2', 50, 89), ('3', 90, 129), ('4', 130, 169), ('3', 180, 199)]   # V180~199는 3차에 더 준 자리 (2026-12-25)
+RANGE = [('2', 50, 89), ('3', 90, 129), ('4', 130, 169), ('2', 200, 249), ('3', 270, 309), ('4', 310, 329)]   # 뒤에 덧댄 자리도 한 줄씩. 누구 번호인지는 next/README.md
 # 1차 때부터 있던 표시 (제약이 아니라 설명)
 KNOWN = {('SYS_STATUS_HIST', 'TARGET_TABLE_NM'), ('SYS_DATA_CHANGE_LOG', 'CHANGED_COLUMN_JSON'), ('SYS_ADMIN_ACTION_LOG', 'ACTION_TYPE_CD')}
 FK_RE = re.compile(r'ALTER TABLE (\w+) ADD CONSTRAINT (\w+) FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) \(([^)]*)\)')
@@ -245,7 +245,7 @@ def build(g, units, folder):
     made = {}
     for u in units:
         no = vno(u['file']); ph = next((p for p, a, b in RANGE if a <= no <= b), None)
-        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V180~V199) 밖")
+        if ph is None: bad.append(f"{u['file']}: 번호가 2~4차 범위(V50~V169, V180~V229) 밖")
         if not str(u.get('basis', '')).strip(): bad.append(f"{u['file']}: 승인한 결정 번호(basis)가 없음")
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))
@@ -270,7 +270,7 @@ def build(g, units, folder):
                 if k == '막음' and (t, n) in u.get('drops', []): ls = [f'DROP COLUMN {n}']
                 elif k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
                 acts += [(0 if re.match('DROP (?:CHECK|KEY)', l) else 1 if 'COLUMN' in l else 2, l) for l in ls]
-            for n in pick - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
+            for n in {x for x in pick if not x.startswith('FK_')} - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
             fill = u.get('fill', {}).get(t)   # 있던 행을 새 규칙에 맞게 채우는 UPDATE. 칸 더하기 → 채우기 → 규칙 걸기
             if fill:
                 body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in acts if l.startswith('ADD COLUMN')) + ';\n'); body.append('-- 있던 행을 새 규칙에 맞게 채운다\n' + fill + ';\n')
@@ -281,7 +281,7 @@ def build(g, units, folder):
         added = {(m[1], c) for b in body for m in [re.match(r'ALTER TABLE (\w+)\n', b)] if m for c in re.findall(r'ADD COLUMN (\w+) ', b)}   # 이 파일이 막 더한 칸은 비어 있다. 아직 없는 칸을 미리 검사하면 멈춘다(1054)
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
-            if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
+            if c in g.p1 and p in g.p1 and (c, n) not in u.get('changes', []): continue   # changes에 FK 이름을 적은 것만 건다. 1차끼리의 FK 차이는 아래에서 알린다
             if c in now and c not in new_here and any(x.strip() not in now[c].cols and (c, x.strip()) not in added for x in cols.split(',')): continue   # 칸을 뒤 파일이 더한다. FK도 그 파일이 건다
             od = next((x['on_delete'][n] for x in units if n in x.get('on_delete', {})), None)   # 기본은 막음(RESTRICT). 다르게 하는 것만 plan.py에 적는다
             fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc})' + (f' ON DELETE {od}' if od else '') + ';\n')

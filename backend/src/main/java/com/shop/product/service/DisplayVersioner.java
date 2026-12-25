@@ -41,7 +41,12 @@ public class DisplayVersioner {
         }
     }
 
-    public Result refresh(DisplayPublisher.Locked l, Meta meta) {
+    public Result refresh(DisplayPublisher.Locked l, Meta meta) { return refresh(l, meta, null); }
+
+    /** 실측표만 견준다. 다른 유형은 손대지 않는다 (STB-106) */
+    boolean refreshSizeGuide(DisplayPublisher.Locked l, Meta meta) { return refresh(l, meta, "SIZE_GUIDE").total() > 0; }
+
+    private Result refresh(DisplayPublisher.Locked l, Meta meta, String onlyType) {
         long styleId = l.style.styleId;
         LocalDateTime at = l.at;
         DisplaySource.Style s = mapper.lockStyle(styleId);   // 이미 잠근 행: 바뀐 원천을 다시 읽는다
@@ -49,7 +54,7 @@ public class DisplayVersioner {
         List<DisplaySource.Color> colors = mapper.lockColors(styleId);
         List<DisplaySource.Sku> skus = mapper.findSkus(styleId);
         List<DisplaySource.Media> media = mapper.findVisibleMedia(styleId, at);
-        List<DisplaySource.Sku> visibleSkus = skus.stream().filter(k -> "Y".equals(k.displayYn)).toList();
+        List<DisplaySource.Sku> visibleSkus = DisplayContents.shownSkus(skus, colors.stream().filter(c -> c.firstDisplayedAt != null).map(c -> c.styleColorId).collect(java.util.stream.Collectors.toSet()));
 
         Map<String, DisplayContents.Entry> want = new LinkedHashMap<>();
         for (DisplayContents.Entry e : DisplayContents.styleEntries(s, visibleSkus, media.stream().filter(m -> m.styleColorId == null).toList()))
@@ -61,6 +66,10 @@ public class DisplayVersioner {
         }
         Map<String, DisplaySource.OpenHist> open = new LinkedHashMap<>();
         for (DisplaySource.OpenHist h : mapper.findOpenHist(styleId)) open.put(key(h.styleColorId, h.styleDisplayContentTypeCd), h);
+        if (onlyType != null) {
+            want.values().removeIf(e -> !onlyType.equals(e.typeCd()));
+            open.values().removeIf(h -> !onlyType.equals(h.styleDisplayContentTypeCd));
+        }
 
         LocalDateTime retain = at.plusMonths(6);
         int replaced = 0, added = 0, closed = 0;
@@ -105,6 +114,7 @@ public class DisplayVersioner {
         h.contentVer = mapper.nextVersionNo(h);
         h.contentJson = e.contentJson();
         h.contentHash = e.hash();
+        h.contentSchemaVer = e.schemaVer();
         h.mediaEvidenceJson = e.mediaEvidenceJson();
         h.displayStartAt = at;
         h.displayChangeReasonCd = meta.reasonCd();
@@ -127,6 +137,10 @@ public class DisplayVersioner {
         Set<String> keys = new TreeSet<>();
         Object a = old.contentJson == null ? null : DisplayContents.JSON.readValue(old.contentJson, Object.class);
         Object b = DisplayContents.JSON.readValue(e.contentJson(), Object.class);
+        if ("SIZE_GUIDE".equals(e.typeCd())) {
+            a = sizeItems(a);
+            b = sizeItems(b);
+        }
         if (a instanceof Map<?, ?> ma && b instanceof Map<?, ?> mb) {
             Set<Object> all = new HashSet<>(ma.keySet());
             all.addAll(mb.keySet());
@@ -136,6 +150,15 @@ public class DisplayVersioner {
         Object eb = e.mediaEvidenceJson() == null ? null : DisplayContents.JSON.readValue(e.mediaEvidenceJson(), Object.class);
         if (!Objects.equals(ea, eb)) keys.add("미디어 증빙");
         return DisplayContents.canonical(new ArrayList<>(keys));
+    }
+
+    /** 실측표의 두 모양을 같은 항목으로 편다: 사이즈마다 하나, 따로 있는 컬러마다 "컬러 {번호}" 하나 (STB-106) */
+    private static Object sizeItems(Object v) {
+        if (!(v instanceof Map<?, ?> m) || !(m.get("컬러별") instanceof Map<?, ?> colors)) return v;
+        Map<Object, Object> out = new HashMap<>();
+        if (m.get("공통") instanceof Map<?, ?> common) out.putAll(common);
+        colors.forEach((id, table) -> out.put("컬러 " + id, table));
+        return out;
     }
 
     @SuppressWarnings("unchecked")

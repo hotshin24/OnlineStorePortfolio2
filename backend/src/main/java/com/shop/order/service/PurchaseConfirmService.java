@@ -107,9 +107,11 @@ public class PurchaseConfirmService {
         LocalDateTime now = ctx.now();
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         List<OrderShipmentItem> items = mapper.lockShipmentItems(orderId);
-        List<OrderShipmentItem> targets = items.stream()
+        // 반품 신청도 이 행들을 먼저 잠그므로, 잠근 뒤에 읽으면 신청과 확정이 서로를 놓치지 않는다. 클레임이 끝나면 다음 실행에서 확정한다 (STB-59, 대기-23 B)
+        List<Long> claimed = mapper.findItemsWithOpenClaim(orderId);
+        List<OrderShipmentItem> targets = items.stream().filter(i -> !claimed.contains(i.orderItemId))
                 .filter(i -> "DELIVERED".equals(i.orderItemStatusCd) && i.deliveredAt != null && i.deliveredAt.isBefore(cutoff)).toList();
-        if (targets.isEmpty()) {   // 잠그기 전 사이에 되돌림·고객 확정이 먼저 됨
+        if (targets.isEmpty()) {   // 잠그기 전 사이에 되돌림·고객 확정·반품 신청이 먼저 됨
             ctx.count("skipped_changed");
             return Outcome.SKIPPED;
         }

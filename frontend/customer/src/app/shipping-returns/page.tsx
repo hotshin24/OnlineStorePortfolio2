@@ -1,3 +1,4 @@
+import { ISLAND_NOTE } from "@/config/delivery";
 import type { Metadata } from "next";
 import { contact } from "@/config/legal";
 import type { InfoSection } from "@/config/legal";
@@ -23,6 +24,7 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
         fee + free,
         "We ship within 3 business days of payment (Monday to Friday).",
         "We cannot deliver to remote islands and mountain areas at the moment.",
+        ISLAND_NOTE,
         "When your order leaves our warehouse you get a delivery notice with the tracking number. You can follow it in [Track Your Order](/track-order).",
       ],
     },
@@ -42,7 +44,7 @@ function sections(p: DeliveryPolicy | null): InfoSection[] {
           "We refund within 3 business days after we receive the item. The payment is refunded to the original card or easy-payment account.",
         ] },
         { label: "Delivery fees", text: `For a change of mind, the delivery fee you paid is not refunded. If your order had free delivery and the items you keep no longer reach the free-delivery amount, ${waived} is deducted from your refund.` },
-        { label: "Faulty or wrong items", text: "If the item is faulty or not what you ordered, choose that reason in your return request and send it cash on delivery. We pay the return shipping and do not deduct any delivery fee. If the whole order is returned for this reason, we also refund the delivery fee you paid. After the return period above, contact Customer Service within 3 months of delivery." },
+        { label: "Faulty or wrong items", text: `If the item is faulty, not as described or not what you ordered, choose that reason in your return request and send it cash on delivery. We pay the return shipping and do not deduct any delivery fee. If the whole order is returned for this reason, we also refund the delivery fee you paid. After the return period above, contact Customer Service within 3 months of delivery.` },
       ],
     },
     {

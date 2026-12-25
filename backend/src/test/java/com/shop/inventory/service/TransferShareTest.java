@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,6 +20,7 @@ class TransferShareTest {
         List<TransferCommitment> out = new ArrayList<>();
         for (String q : qtys.trim().split(" ")) {
             TransferCommitment c = new TransferCommitment();
+            c.stockCommitmentId = out.size() + 1;
             c.remainingCommittedQty = Integer.parseInt(q);
             out.add(c);
         }
@@ -37,9 +39,26 @@ class TransferShareTest {
             "10, 1, 9, 0, 1",          // 1장만 먼저 도착: 1장만 풀고 9장은 계속 기다림
             "2, 1, 3, 0, 0",           // 더 올 수량이 충분하면 기다림
             "3 2, 2, 3, 0 2, 0 0",     // 앞 주문에는 모자라고 뒤 주문에는 맞음
+            "1 2, 2, 1, 0 2, 0 0",     // 대기-31 B: 앞 1장이 먼저 가면 뒤 주문의 1장이 취소되므로 뒤 2장을 먼저
+            "1 1 2, 3, 1, 1 0 2, 0 0 0", // 여러 차례가 되면 기한이 이른 주문을 먼저
+            "1 2 2, 4, 1, 0 2 2, 0 0 0",
+            "2 2, 3, 1, 2 1, 0 1",     // 어떤 차례로도 피할 수 없음: 정책 예시대로 뒤 주문의 1장
             "2 2 2, 3, 0, 2 1 0, 0 1 2"})
     void cases(String waiting, int normal, int capacity, String convert, String release) {
-        List<Share> s = StockTransferService.share(waiting(waiting), normal, capacity);
+        List<Share> s = StockTransferService.share(waiting(waiting), normal, capacity, Set.of());
+        assertThat(String.join(" ", s.stream().map(x -> "" + x.convert).toList())).isEqualTo(convert);
+        assertThat(String.join(" ", s.stream().map(x -> "" + x.release).toList())).isEqualTo(release);
+    }
+
+    @ParameterizedTest(name = "기다림 {0}, 양품 {1}, 더 올 {2}, 급한 확보 {3} → 전환 {4}, 해제 {5}")
+    @DisplayName("나머지를 기다리면 기한을 넘기는 주문은 뒤로 미루지 않는다 (대기-31 B 단서)")
+    @CsvSource({
+            "1 2, 2, 1, 1, 1 1, 0 1",  // 앞 주문이 기다리면 늦으므로 먼저. 뒤 주문은 남은 1장만
+            "1 2, 2, 1, 2, 0 2, 0 0",  // 뒤 주문이 급함
+            "2 1 2, 3, 2, 2, 2 1 0, 0 0 0",
+            "3 2, 2, 3, 1, 0 2, 0 0"}) // 급해도 양품이 모자라면 기다릴 수밖에 없음
+    void urgentFirst(String waiting, int normal, int capacity, long urgent, String convert, String release) {
+        List<Share> s = StockTransferService.share(waiting(waiting), normal, capacity, Set.of(urgent));
         assertThat(String.join(" ", s.stream().map(x -> "" + x.convert).toList())).isEqualTo(convert);
         assertThat(String.join(" ", s.stream().map(x -> "" + x.release).toList())).isEqualTo(release);
     }
@@ -51,7 +70,7 @@ class TransferShareTest {
         for (int a = 1; a <= 5; a++) for (int b = 0; b <= 5; b++) for (int c = 0; c <= (b == 0 ? 0 : 5); c++)
             for (int normal = 0; normal <= 8; normal++) for (int capacity = 0; capacity <= 8; capacity++) {
                 String q = a + (b == 0 ? "" : " " + b) + (c == 0 ? "" : " " + c);
-                List<Share> s = StockTransferService.share(waiting(q), normal, capacity);
+                List<Share> s = StockTransferService.share(waiting(q), normal, capacity, Set.of());
                 String at = q + " / " + normal + " / " + capacity;
                 int total = a + b + c, convert = 0, release = 0, left = 0;
                 for (Share x : s) {
@@ -69,9 +88,21 @@ class TransferShareTest {
                 assertThat(convert).as(at).isLessThanOrEqualTo(normal);
                 assertThat(left).as(at).isLessThanOrEqualTo(capacity);
                 if (capacity == 0) assertThat(release).as(at).isEqualTo(Math.max(total - normal, 0));
+                if (avoidable(new int[]{a, b, c}, normal, capacity)) assertThat(release).as("취소를 피할 수 있는데 냄 " + at).isZero();
                 if (total <= normal) assertThat(release).as(at).isZero();
                 n++;
             }
         assertThat(n).isGreaterThan(5000);
+    }
+
+    /** 모든 묶음을 세어 본 답: 합이 양품 안이고 남는 것이 더 올 수량 안인 묶음이 있는가 */
+    private static boolean avoidable(int[] q, int normal, int capacity) {
+        int total = q[0] + q[1] + q[2];
+        for (int m = 0; m < 8; m++) {
+            int sum = 0;
+            for (int i = 0; i < 3; i++) if ((m >> i & 1) == 1) sum += q[i];
+            if (sum <= normal && total - sum <= capacity) return true;
+        }
+        return false;
     }
 }

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""12-25 사용자 답 → 고칠 기존 PDF와 원본의 대조표 (24번 세션).
+사용: python3 tools/pdfgen/ledger/answers_1225.py   → docs/문서관리/승인답_PDF대조표_1225.tsv, 승인답_PDF대조_1225.md의 담당별 절(앞의 규칙과 끝의 검토 에이전트 표는 손으로 고침)
+답과 고른 안의 원문은 docs/db/2-4차구현/01_승인묶음.md, 1차의 상태는 과제목록_1차안정화.tsv에서 읽는다. 어느 문서를 고칠지(G)는 손으로 적었다."""
+import re
+from pathlib import Path
+R = Path(__file__).resolve().parents[3]
+
+POLICY = {
+ '회원': 'content.py', '상품': 'prd_content.py', '주문': 'ord_content.py', '결제': 'pay_content.py', '배송': 'dlv_content.py', '재고': 'inv_content.py',
+ '마케팅': 'prm_content.py', '전시': 'dsp_content.py', '리뷰': 'rvw_content.py', '클레임': 'clm_content.py', '고객센터': 'cs_content.py',
+ '창고': 'wms_content.py', '생산': 'sou_content.py', '정산': 'stl_content.py', '관리자': 'adm_content.py', '시스템': 'sys_content.py',
+ '배치': 'bat_content.py', '알림': 'ntf_content.py', '통계': 'stat_content.py', '공통': 'common_content.py'}
+PDF = {d: f'정책명세/{d}도메인_정책명세.pdf' for d in '회원 상품 주문 결제 배송 재고'.split()}
+PDF.update({d: '정책명세/마케팅전시_정책명세.pdf' for d in '마케팅 전시 리뷰'.split()})
+PDF.update({d: '정책명세/고객지원_정책명세.pdf' for d in '클레임 고객센터'.split()})
+PDF.update({d: '정책명세/공급정산_정책명세.pdf' for d in '창고 생산 정산'.split()})
+PDF.update({d: '정책명세/운영기반_정책명세.pdf' for d in '관리자 시스템 배치 알림 통계 공통'.split()})
+DEF = {'회원': ('cols', '01_회원/회원'), '상품': ('prd', '02_상품/상품'), '주문': ('ord', '03_주문/주문'), '결제': ('pay', '04_결제/결제'),
+ '재고': ('inv', '05_재고/재고'), '배송': ('dlv', '06_배송/배송'), '클레임': ('clm', '07_고객지원/고객지원'), '고객센터': ('cs', '07_고객지원/고객지원'),
+ '마케팅': ('prm', '08_마케팅전시/마케팅전시'), '전시': ('dsp', '08_마케팅전시/마케팅전시'), '리뷰': ('rvw', '08_마케팅전시/마케팅전시'),
+ '창고': ('wms', '09_공급정산/공급정산'), '생산': ('sou', '09_공급정산/공급정산'), '정산': ('stl', '09_공급정산/공급정산'), '알림': ('ntf', '10_운영기반/운영기반')}
+S = {}
+for k, src, pdf in [
+ ('a결제', 'admin_payment.html', '관리자/관리자_결제_화면'), ('a주문', 'admin_order.html', '관리자/관리자_주문_화면'), ('a배송', 'admin_delivery.html', '관리자/관리자_배송_화면'),
+ ('a출고', 'admin_shipment_work.html', '관리자/관리자_출고작업_화면'), ('a할인', 'admin_promotion.html', '관리자/관리자_프로모션_화면'), ('a회원', 'admin_member.html', '관리자/관리자_회원_화면'),
+ ('a문의', 'admin_inquiry.html', '관리자/관리자_고객센터_화면'), ('a리뷰', 'admin_review.html', '관리자/관리자_리뷰_화면'), ('a전시', 'admin_display.html', '관리자/관리자_전시_화면'),
+ ('a생산', 'admin_sourcing.html', '관리자/관리자_생산소싱_화면'), ('a창고', 'admin_warehouse.html', '관리자/관리자_창고_화면'), ('a정산', 'admin_settlement.html', '관리자/관리자_정산_화면'),
+ ('a재고', 'admin_inventory.html', '관리자/관리자_재고_화면'), ('a입고', 'admin_inventory_inbound.html', '관리자/관리자_재고_입고_화면'), ('a상품', 'admin_product.html', '관리자/관리자_상품_화면'),
+ ('a통계', 'admin_stat.html', '관리자/관리자_통계_화면'), ('a계정', 'admin_account.html', '관리자/관리자_계정_화면'),
+ ('c주문서', 'order.html', '회원/주문서_화면'), ('c주문상세', 'order_detail.html', '회원/주문상세_화면'), ('c쿠폰', 'member_coupon.html', '회원/쿠폰_화면'),
+ ('c계정', 'member_account.html', '회원/회원계정_화면'), ('c배송', 'member_delivery.html', '회원/배송조회_화면'), ('c반품안내', 'member_shipping_returns.html', '회원/배송반품안내_화면'),
+ ('c상품', 'member_product.html', '회원/상품상세_화면'), ('c문의', 'member_inquiry.html', '회원/고객센터_화면'), ('c리뷰', 'member_review.html', '회원/리뷰_화면'),
+ ('c전시', 'member_display.html', '회원/전시_화면'), ('c장바구니', 'cart.html', '회원/장바구니_화면'), ('c방침', 'member_privacy_terms.html', '회원/개인정보처리방침_화면'), ('c결제', 'payment.html', '회원/결제_화면'),
+ ('t결제', 'frontend/admin_03_payments.html', '프론트엔드/관리자_03_결제_태그트리'), ('t주문', 'frontend/admin_02_orders.html', '프론트엔드/관리자_02_주문_태그트리'),
+ ('t상품', 'frontend/admin_08_product_ops.html', '프론트엔드/관리자_08_상품처리_태그트리'), ('t이동', 'frontend/admin_06_moves.html', '프론트엔드/관리자_06_이동세트_태그트리'),
+ ('t통계', 'frontend/admin_17_stats.html', '프론트엔드/관리자_17_통계_태그트리'), ('t반품', 'frontend/admin_35_returns.html', '프론트엔드/관리자_35_반품목록_태그트리'),
+ ('t유출', 'frontend/admin_26_finish.html', '프론트엔드/관리자_26_1차마무리_태그트리'), ('t상세', 'frontend/customer_04_detail.html', '프론트엔드/고객_04_상품상세_태그트리'),
+ ('t체크', 'frontend/customer_07_checkout.html', '프론트엔드/고객_07_체크아웃_태그트리'), ('t로그인', 'frontend/customer_06_login.html', '프론트엔드/고객_06_로그인가입_태그트리'),
+ ('tAI', 'ai_review', 'AI서비스/AI서비스16개_화면_검토자료')]:
+    S[k] = (src, pdf)
+
+# (답 [공백으로 나눔, =뒤는 1차 과제], 차수, 정책 도메인, 정의서 도메인(칸·값이 바뀜), 화면, 그 밖)
+# 그 밖: M 매뉴얼, A API 목록, B 배치 목록, V V파일 안내, P 정책값 목록, G 업무용어집, Q 권한표. 정의서가 바뀌면 ERD도
+G = [
+ ('STB-30 STB-44 STB-03 STB-08 STB-10 STB-65', 1, '', '', '', 'V'),
+ ('STB-23·24=STB-23', 1, '주문 배송', '', 'a주문 c반품안내', 'M'),
+ ('대기-55=STB-99 유출화면=STB-99 유출기한-1=STB-99 유출기한-2=STB-99', 1, '알림 고객센터', '알림', 't유출', 'M'),
+ ('대기-28=STB-102 STB-42 환불화면=STB-42 대기-56=STB-110', 1, '주문 배송 결제', '', 'a주문 a출고 t주문 t반품 c주문상세', 'M A'),
+ ('대기-23=STB-59 대기-30=STB-103', 1, '클레임 주문', '클레임', 't반품 c반품안내 c주문상세', 'M A'),
+ ('대기-31=STB-104 대기-58=STB-109 대기-61=STB-109 이동불량=STB-109', 1, '재고', '재고', 'a입고 t이동', 'M A V'),
+ ('대기-27=STB-105 대기-59=STB-110 재고풀기=STB-116', 1, '결제 주문 재고', '', 'a결제 t결제', 'M A B P'),
+ ('대기-44=STB-106 대기-45=STB-107 사이즈안내=STB-115 사이즈수정=STB-115', 1, '상품', '', 'a상품 t상품 c상품 t상세', 'M A'),
+ ('대기-12=STB-47 대기-57=STB-47', 1, '배송 주문', '', 'c주문서 t체크 c반품안내', 'M'),
+ ('대기-43', 1, '관리자', '', 'a계정', 'M'),
+ ('대기-42=STB-100', 1, '결제', '', '', ''),
+ ('대기-33 C-329', 1, '회원', '회원', '', 'V'),
+ ('STB-53', 1, '결제 클레임', '', '', ''),
+ ('대기-60=STB-111 반품순위=STB-111', 1, '상품 통계', '', 'a통계 t통계', 'M V'),
+ ('대기-53 대기-54', 2, '클레임', '클레임', 't반품', 'M'),
+ ('원장권한=STB-117', 1, '재고 시스템', '', '', 'V'),
+ ('DC-277=STB-114', 1, '주문 배송', '', 'c주문상세 c배송', 'M B P'),
+ ('51', 1, '고객센터', '', 'c방침', ''),
+ ('로그아웃토큰=STB-119 비밀번호-토큰=STB-119 계정분리=STB-118', 1, '회원', '', 't로그인 t체크', 'M'),
+ ('34=STB-73', 1, '주문 결제', '', 'c반품안내', 'M'), ('36=STB-80', 1, '상품', '', '', ''),
+ ('35', 1, '클레임', '', 'c반품안내', 'M'), ('48', 1, '회원', '', 'c방침', ''),
+ ('19 20 25 41', 'AI', '', '', 'c방침', ''), ('1356 1357', 2, '배송', '', 'a배송', 'M'),
+ ('PM-192 OC-391 PM-193 PM-195 PM-196 PM-197 PM-198 AD-62 PM-187 PM-189 PM-190 PM-194 쿠폰-3 PM-188 OC-392', 2, '마케팅 주문', '마케팅 주문', 'a할인 c쿠폰 c주문서', 'M P G'),
+ ('IM-1358 IM-1359 IM-1360 IM-1361 IM-1362 IM-1363', 2, '마케팅', '', 'c쿠폰 c주문서', 'M A'),
+ ('IM-1405 IM-1406 IM-1407 AD-59 AD-61', 2, '관리자 마케팅', '', 'a할인 a계정', 'M Q'),
+ ('IM-1364 IM-1365', 2, '결제', '', 'c계정', 'M A'),
+ ('C-324 C-316 C-325 AD-58 C-326 C-327 C-317 C-318 C-321 C-319 C-320 C-322 NS-124 NS-125 C-328 OC-390 C-330', 2, '회원', '회원', 'a회원 c계정', 'M P'),
+ ('PYC-229 PYC-230 PYC-231 PYC-232 PYC-233 PYC-234·WC-424 PYC-235 PYC-236 PYC-237 PYC-238 PYC-239 PYC-240 PYC-241 NS-119 NS-121 AD-60', 2, '결제', '결제', 'a결제 c결제', 'M P G'),
+ ('OC-389 OC-393', 2, '주문', '주문', 'c장바구니', 'P'),
+ ('DC-267 DC-269 DC-270 DC-271 DC-273 DC-274 DC-275 DC-280 CL-216 CL-217 CL-219 CL-220 AD-57 사고-1 배송추적회수화면 NS-120 49 NS-126 DC-278 DC-279', 2, '배송 클레임', '배송 클레임', 'a배송 c배송 c반품안내', 'M P G'),
+ ('IC-550 IC-553 IC-554 WC-274', 2, '재고 창고', '재고 창고', 'a재고', ''), ('CM-58', 2, '마케팅 결제 배송 클레임 회원', '', '', 'P'), ('기준값-3차', 3, '전시 고객센터', '', '', 'P'), ('IM-1598=STB-109', 1, '주문', '', 'a주문 t주문', 'M A'), ('PYC-242', 1, '결제', '', 'a결제', 'M'), ('쿠폰-1', 2, '', '마케팅', '', ''),
+ ('CL-209 CL-201 CL-211 CL-215 고객-임시 CL-204 CL-206 CL-221 CL-222 CL-223 CL-224 CL-225 CL-226', 3, '고객센터 배치', '고객센터', 'a문의 c문의', 'M P'),
+ ('PM-432 PM-408 PM-413 PM-201 PM-202 PM-203 PM-200 PM-417 PM-419 PM-423 PM-431', 3, '리뷰 결제', '리뷰', 'a리뷰 c리뷰', 'M P'),
+ ('C-402 알림시간 IM-1560 IM-1561 IM-1562 IM-1563', 3, '회원 알림', '회원', 'c상품 c계정', 'M P'), ('C-401 C-403 C-406 C-404 C-405', 3, '회원', '회원', 'a회원 c방침', 'P'),
+ ('PM-406 PM-199 PM-401 IM-1564 IM-1565 IM-1566 검색-임시 PM-404', 3, '전시', '전시', 'a전시 c전시', 'M'), ('SY-101 SY-103', 3, '시스템', '', '', 'M'), ('PC-401 PC-403 PC-405', 3, '상품', '상품', 'a상품', ''),
+ ('WC-435 WC-406 WC-415 WC-427 WC-407 WC-408 WC-411 WC-436 WC-437 WC-438 WC-409 WC-413 WC-414 WC-429 WC-410 WC-416 WC-417 WC-430 WC-434 NS-122 NS-123 업체반품칸 부대비줄번호 컬러로트승인칸 불량대금 합격간주 계좌표 지급건계좌칸 연락처유예 WC-428 WC-439 WC-440 WC-441 WC-442 50', 4, '생산 정산', '생산', 'a생산', 'M P G'),
+ ('4차화면 IM-1408 IM-1409 IM-1410 IM-1411 IM-1412 IM-1413 IM-1414 IM-1567 IM-1590 IM-1591 IM-1592 IM-1593 IM-1594 IM-1595 IM-1596 IM-1597 해석1 해석2 해석3', 4, '생산', '', 'a생산', 'M'),
+ ('WC-401 WC-402 WC-403 WC-404 WC-405 WC-412 늘어난칸 IC-601 IC-602 IC-603 IC-604 IC-605', 4, '창고 재고', '창고 재고', 'a창고', 'M P'),
+ ('WC-418 WC-419 WC-420 WC-421 WC-422 WC-423 WC-425 WC-426 WC-431 WC-432 WC-433 WC-443 WC-444 WC-445 WC-446 WC-447', 4, '정산', '정산', 'a정산', 'M P G'),
+ ('252 253 켜기-음성 켜기-이미지 켜기-스타일 켜기-사이즈 켜기-운영 켜기-검증 켜기-매출 켜기-회의 켜기-시뮬 켜기-가격 켜기-상품 켜기-점검 켜기-시험 켜기-대회 켜기-문서 AI-114 AI-206 AI-226 대기-52 검토-1 검토-2 검토-3 검토-4 검토-5 검토-6 검토-7', 'AI', '', '', 'tAI', 'M'),
+ ('PM-204 PM-205 PM-206 C-331', 2, '마케팅 회원 주문', '회원', 'a회원 c주문서', 'M A P'),
+ ('C-332 C-333 C-334', 2, '회원 알림', '회원', 'a회원 c계정', 'M A P'), ('OC-394 OC-395', 2, '주문 회원', '주문', 'c주문서', 'M A'),
+ ('스타일리스트-화면 이미지검색-화면 대회-화면 시뮬레이터-화면 회의실-화면 설계검토-화면', 'AI', '', '', 'tAI', 'M A'),
+ ('IM-1568 IM-1569', 3, '전시', '', 'c전시', 'M A'), ('IM-1570 IM-1572', 3, '회원', '', 'c계정 c방침', 'M A'), ('IM-1571', 3, '상품', '', 'c상품 t상세', 'M A'),
+ ('IM-1415 IM-1416 IM-1417 IM-1418', 3, '전시', '', 'a전시', 'M A'),
+ ('8-3=STB-120 8-4', 1, '주문', '', 'c주문서', ''), ('8-20=STB-121', 1, '재고', '', 'a재고', 'M'), ('8-30=STB-122', 1, '상품', '', '', ''),
+ ('8-32=STB-123', 1, '상품', '', 'a상품 t상품', 'M A P'), ('PYC-243', 1, '결제', '', 'a결제 t결제', 'M'),
+ ('IM-1573 IM-1574', 3, '고객센터', '', 'c문의 c방침', 'M A'), ('IM-1575 IM-1576', 3, '전시', '', 'c전시', 'M A'), ('IM-1577', 3, '회원', '', 'c상품 c방침', 'M'),
+ ('IM-1419', 3, '고객센터 통계', '', 'a문의', 'M A'), ('답글-화면 답글-숨김', 3, '리뷰', '리뷰', 'a리뷰 c리뷰', 'M A'), ('사고승인-1', 2, '배송', '배송', 'a배송', 'M A'),
+ ('취향연동-1 취향연동-2 후기-2 후기-3 후기-4 후기-5 후기-6 후기-7', 'AI', '', '', 'tAI', 'M A P'),
+ ('관제-1', '관제', '', '', '', 'M'),
+ ('인프라-1 홈서버키 작업DB 홈C정리 정리-1 대기-22 홈서버-디스크', '없음', '', '', '', ''),
+]
+# 과제목록보다 먼저 아는 것. main에 오른 답 (여덟 번째 묶음 bc245980e, 3번이 알리고 24번이 V 파일과 AfterRelease를 확인). 8-4는 지금 코드가 답과 같음
+ON_MAIN = set('STB-30 STB-44 STB-08 대기-23 대기-30 대기-31 대기-27 대기-59 대기-44 대기-45 대기-57 8-4'.split())
+OWN_P = {1: '8번', 2: '8번', 3: '9번', 4: '10번'}
+OWN_S = {'a생산': '30번', 'a정산': '30번', 'a결제': '30번', 't결제': '30번', 'a창고': '30번', 'a할인': '22번', 'a문의': '22번', 'a전시': '22번', 'a리뷰': '22번',
+ 'a배송': '13번', 't유출': '13번', 'tAI': '12번', 'c쿠폰': '21번', 'c주문서': '21번', 'c배송': '21번', 'c리뷰': '21번', 'c문의': '29번', 'c전시': '29번'}
+ETC = {'M': ('tools/pdfgen/manual', '메뉴얼 3권', '11번'), 'A': ('tools/pdfgen/api', 'API/운영_API_목록.pdf', '3번'),
+ 'B': ('tools/pdfgen/bat, api/batch.py', 'API/자동_배치_작업.pdf', '3번'), 'V': ('db/migration, impl/vfiles.py', '구현/V파일_안내.pdf', '2번'),
+ 'P': ('tools/pdfgen/common/policy_list.py, util/policy_range.py', '정책명세/정책값_목록.pdf', '2번'), 'G': ('tools/pdfgen/glossary', '용어집/업무용어집.pdf', '8번'),
+ 'Q': ('tools/pdfgen/adm/data.py', '정책명세/운영기반_정책명세.pdf (권한표)', '2번')}
+
+
+def stb_state():
+    d = {}
+    for l in (R / 'docs/db/stabilization/과제목록_1차안정화.tsv').read_text().split('\n')[1:]:
+        c = l.split('\t')
+        if len(c) > 10: d[c[0]] = c[10]
+    return d
+
+
+def answers(known):
+    """원문에서 (답한 때, 답, 고른 안)"""
+    out, when, last = [], None, ''
+    for l in (R / 'docs/db/2-4차구현/01_승인묶음.md').read_text().split('\n'):
+        h = re.match(r'^#+ .*?12-25 (\d\d:\d\d)', l)
+        if h:
+            when = h[1]
+            if '환불화면 A' in l: out.append((when, '환불화면', 'A'))
+            continue
+        if not when: continue
+        s = l.lstrip('> -').strip()
+        for it in re.split(r',\s*|(?<=[ABC])\. (?=\S+? (?:조건부 |수정 )?[ABC](?:[,.]|$))', s):
+            m = re.match(r'^(\S+?)(?: 방향)? ((?:조건부 |수정 )?[ABC](?:\+[^,.]*)?)(?=[.로:]|$)', it.strip()) or re.match(r'^(\S+?) (기존 승인 유지)', it.strip())
+            if not m: continue
+            k = m[1]
+            if k.isdigit():
+                pre = re.match(r'(대기-|IM-|WC-|CL-|NS-)', last)
+                if pre and pre[1] + k in known: k = pre[1] + k
+            last = k
+            if when == '11:33': k = {'CL-219': 'CL-221', 'CL-220': 'CL-222', 'PM-404': 'PM-199'}.get(k, k)   # 번호가 겹쳐 옮김 (01_승인묶음.md)
+            if k in known or ',' in s: out.append((when, k, m[2].strip()))
+    return out
+
+
+def main():
+    st, by = stb_state(), {}
+    for ids, n, pol, df, scr, etc in G:
+        for x in ids.split():
+            k, _, stb = x.partition('=')
+            by[k] = (n, pol.split(), df.split(), scr.split(), etc.split(), stb or (k if k.startswith('STB-') else ''))
+    rows, miss, seen = [], [], set()
+    for when, k, pick in answers(by):
+        if k not in by: miss.append((when, k, pick)); continue
+        if k in seen: continue
+        seen.add(k); n, pol, df, scr, etc, stb = by[k]
+        if n in ('없음', 0):
+            rows.append([when, k, pick, '-', stb, '-', '고칠 PDF 없음 (자원, 운영)' if n else '이 답이 무엇인지 1번 확인', '', '', '', '']); continue
+        s = st.get(stb, '')
+        ok = n == 1 and (k in ON_MAIN or bool(re.match(r'^(\*\*)?(완료|닫음|고침, main에 있음|main 반영)', s)))
+        word = ('확정 문서에 넣음' if ok else 'main에 오른 뒤에 넣음') if n == 1 else ('"승인, 검증 전"으로 구분' if n in ('AI', '관제') else f'"{n}차에서"로 구분')
+        now = ('main에 있음' + (': 서버. 화면은 6번에 확인' if k == '대기-44' else ': 새로 저장하는 기록만. 이미 저장된 기록의 나라 이름은 아홉 번째 묶음' if k == '대기-45' else ': 결제 처리만. 24시간 뒤 재고 풀기는 아홉 번째 묶음' if k == '대기-27' else ': 1차 코드 그대로, 정책 문장만' if k == '8-4' else ' (bc245980e)')) if k in ON_MAIN and n == 1 else s.split(' / 이전')[0][:80] if s else ('과제 번호 없음, 확인 필요' if n == 1 else 'main 아님')
+        T = [('정책명세', 'tools/pdfgen/policy/' + POLICY[p], PDF[p], '2번' if '운영기반' in PDF[p] else OWN_P[n]) for p in pol]
+        T += [('정의서', f'tools/pdfgen/{DEF[d][0]}', f'테이블_컬럼/{DEF[d][1]}_컬럼정의서_검토용.pdf', '2번') for d in df]
+        T += [('ERD', 'tools/pdfgen/erd/erd.py', 'ERD (docs/drawio, docs/mmd)', '2번')] if df else []
+        T += [('화면', 'tools/pdfgen/screen/' + S[x][0], f'화면/{S[x][1]}.pdf', OWN_S.get(x, '6번')) for x in scr]
+        T += [('그 밖', *ETC[e]) for e in etc]
+        for t in T or [('-', '', '고칠 현재 문서 없음 (결정 기록만)', '')]:
+            rows.append([when, k, pick, f'{n}차' if isinstance(n, int) else n, stb, word, now, *t])
+    head = '답한 때\t답\t고른 안\t차수\t1차 과제\t적는 말\t지금 상태\t갈래\t원본\tPDF (docs/pdf/)\t담당'
+    (R / 'docs/문서관리/승인답_PDF대조표_1225.tsv').write_text(head + '\n' + '\n'.join('\t'.join(r) for r in rows) + '\n')
+    print('답', len(seen), '줄', len(rows))
+    print('표에 없는 답', miss)
+    print('원문에서 못 찾은 것', sorted(set(by) - seen))
+    print('없는 원본', {r[8] for r in rows if r[8].startswith('tools/') and ',' not in r[8] and not (R / r[8]).exists()})
+    print('없는 PDF', {r[9] for r in rows if r[9].endswith('.pdf') and not (R / 'docs/pdf' / r[9]).exists()})
+
+
+
+def by_owner():
+    """담당별 절만 다시 쓴다"""
+    by = {}
+    for r in [l.split('\t') for l in (R / 'docs/문서관리/승인답_PDF대조표_1225.tsv').read_text().rstrip('\n').split('\n')][1:]:
+        if r[10]: by.setdefault(r[10], {}).setdefault((r[9], r[8]), {}).setdefault(r[5], []).append(r[1])
+    o = []
+    for w in sorted(by, key=lambda x: int(x[:-1])):
+        o.append(f'## {w}\n\n| 원본 | PDF | 지금 넣을 답 | `main` 뒤에 넣을 답 | "n차에서" 또는 "검증 전"으로 |\n|---|---|---|---|---|')
+        for (pdf, src), d in by[w].items():
+            now, aft = d.get('확정 문서에 넣음', []), d.get('main에 오른 뒤에 넣음', [])
+            oth = '<br>'.join(k.split('"')[1] + ': ' + ', '.join(v) for k, v in d.items() if '"' in k)
+            o.append(f"| `{src.replace('tools/pdfgen/', '')}` | {pdf} | {', '.join(now) or '-'} | {', '.join(aft) or '-'} | {oth or '-'} |")
+        o.append('')
+    p = R / 'docs/문서관리/승인답_PDF대조_1225.md'
+    t = p.read_text()
+    i, j = re.search(r'^## \d+번$', t, re.M).start(), t.index('## 설계 검토 에이전트')
+    p.write_text(t[:i] + '\n'.join(o) + '\n' + t[j:])
+
+
+main()
+by_owner()

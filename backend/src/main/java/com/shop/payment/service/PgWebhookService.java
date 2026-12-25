@@ -17,6 +17,7 @@ import com.shop.payment.domain.PaymentRow;
 import com.shop.payment.domain.WebhookInboxRow;
 import com.shop.payment.mapper.PaymentMapper;
 import com.shop.payment.pg.PgNotFoundException;
+import com.shop.payment.pg.PgOrderMismatchException;
 import com.shop.payment.pg.PgPayment;
 import com.shop.payment.pg.PgUnknownResultException;
 import org.slf4j.Logger;
@@ -150,11 +151,13 @@ public class PgWebhookService {
 
         PgPayment r = null;
         try {
-            r = payments.pg(p.pgCd).inquire(p.pgCd, w.pgTransactionNo != null ? w.pgTransactionNo : p.pgTransactionNo, p.paymentNo);
+            r = payments.inquirePg(p.pgCd, w.pgTransactionNo != null ? w.pgTransactionNo : p.pgTransactionNo, p.paymentNo);
         } catch (PgNotFoundException e) {
             // 거래 없음: 결과 불명·승인 요청 중이면 실패로 (3-7 A), 아니면 바꿀 것 없음
         } catch (PgUnknownResultException e) {
             return retry(ctx, w, "INQUIRY_FAILED", null, "INQUIRY", "PG_NO_RESPONSE");
+        } catch (PgOrderMismatchException e) {
+            return review(ctx, w, "TARGET_MISMATCH", p.paymentId);   // 다른 결제의 거래. 다시 물어도 같다
         } catch (RuntimeException e) {
             log.warn("웹훅 {} PG 조회 오류", id, e);
             return retry(ctx, w, "INQUIRY_FAILED", null, "INQUIRY", PaymentService.cut(e.getClass().getSimpleName(), 100));

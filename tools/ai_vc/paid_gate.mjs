@@ -29,9 +29,9 @@ export function refuse(body, st) {
 const state = (file) => { const l = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(JSON.parse) : []; return { calls: l.filter((x) => x.sent).length, usd: l.reduce((s, x) => s + (x.usd ?? 0), 0), closed: l.find((x) => x.refused)?.refused ?? null }; };
 const read = (q) => new Promise((ok, no) => { const c = []; let n = 0; q.on("data", (x) => { n += x.length; if (n > 4e6) { no(new Error("큼")); q.destroy(); } else c.push(x); }).on("end", () => ok(Buffer.concat(c).toString("utf8"))).on("error", no); });
 const err = (s, m) => JSON.stringify({ type: "error", error: { type: s === 400 ? "invalid_request_error" : "api_error", message: m } });
-export function gate(mode, upstream, file) {
-  const st = state(file), log = (x) => { const f = fs.openSync(file, "a", 0o600); fs.writeSync(f, JSON.stringify({ at: new Date().toISOString(), ...x }) + "\n"); fs.fsyncSync(f); fs.closeSync(f); };
-  return http.createServer(async (q, s) => {
+export function gate(mode, upstream, where) {
+  let file = typeof where === "function" ? where() : where, st = state(file); const swap = () => { file = where(); st = state(file); }, log = (x) => { const f = fs.openSync(file, "a", 0o600); fs.writeSync(f, JSON.stringify({ at: new Date().toISOString(), ...x }) + "\n"); fs.fsyncSync(f); fs.closeSync(f); };
+  const srv = http.createServer(async (q, s) => {
     const end = (c, b) => { s.writeHead(c, { "content-type": "application/json" }); s.end(b); };
     try {
       if (q.method === "GET" && q.url === "/health") return end(200, JSON.stringify({ mode, ...st }));
@@ -47,18 +47,20 @@ export function gate(mode, upstream, file) {
       end(r.status, t);
     } catch (e) { end(500, err(500, "gate: " + e.name)); }
   });
+  srv.keepAliveTimeout = 30 * 60 * 1000; srv.swap = swap; return srv;   // 사람이 확인하는 몇 분 사이에 문이 먼저 끊지 않게. 끊기면 다음 질문이 업체에 닿지 못하고 오류로 끝난다
 }
 /** 업체인 척: 질문에 맞는 인자로 상품을 한 번 찾고, 받은 자료의 앞 네 상품으로 답한다 */
-export function stub(kind, calls) {
+export function stub(how, calls) {
   let n = 0;
   return http.createServer(async (q, s) => {
-    const b = JSON.parse(await read(q)), last = b.messages.at(-1), res = Array.isArray(last.content) ? last.content.filter((c) => c.type === "tool_result") : [], ask = JSON.stringify(b.messages[0]); n++;
+    const kind = typeof how === "function" ? how() : how, b = JSON.parse(await read(q)), last = b.messages.at(-1), res = Array.isArray(last.content) ? last.content.filter((c) => c.type === "tool_result") : [], ask = JSON.stringify(b.messages[0]); n++;
     const done = (content, stop) => { s.writeHead(200, { "content-type": "application/json" }); s.end(JSON.stringify({ id: "msg_stub_" + n, type: "message", role: "assistant", model: kind === "model" ? "claude-other" : b.model, content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: kind === "dear" ? 90000 : 2500, output_tokens: kind === "dear" ? 2000 : 150, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } })); };
     if (kind === "junk") return done([{ type: "text", text: "not json" }], "end_turn");
     const c = calls.find((x) => ask.includes(JSON.stringify(x.q).slice(1, -1).replace(/\\/g, "\\\\").replace(/"/g, '\\"')) || ask.includes(x.q));
+    if (!res.length && c?.styles) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "compare_products", input: { styleNos: c.styles.join(",") } }], "tool_use");
     if (!res.length && c?.args) return done([{ type: "tool_use", id: "toolu_stub_" + n, name: "find_products", input: c.args }], "tool_use");
     let rows = []; try { const t = res[0]?.content; rows = JSON.parse(typeof t === "string" ? t : t.map((x) => x.text).join("")).rows ?? []; } catch { /* 자료 없음 */ }
-    const A = { text: c?.id === "1-5" ? "I can't add items to your bag or pay for you." : rows.length ? "Here are some that match." : "Nothing matches all of that.", tables: [], links: [], checkPoints: [], drafts: [], products: rows.slice(0, 4).map((x) => ({ styleNo: x.styleNo, why: "" })), sources: [], choices: null };
+    const A = { text: c?.id === "1-5" ? "I can't add items to your bag or pay for you." : c?.styles && rows.length ? rows.map((x) => `${x.styleNm} (${x.styleNo}) is ${x.price}, ${x.materials}.`).join(" ") : c?.lang === "ko" ? (rows.length ? "조건에 맞는 상품을 골라 보여 드려요." : "조건에 맞는 상품이 없어요.") : (rows.length ? "Here are some that match." : "Nothing matches all of that.") + (c?.cannot?.length ? ` I couldn't filter by ${c.cannot.join(", ")}.` : ""), tables: [], links: [], checkPoints: [], drafts: [], products: rows.slice(0, 4).map((x) => ({ styleNo: x.styleNo, why: "" })), sources: [], choices: null };
     done([{ type: "text", text: JSON.stringify(A) }], "end_turn");
   });
 }
@@ -79,7 +81,9 @@ if (process.argv[1] === import.meta.filename) {
   if (mode === "test") await test();
   else if (mode === "real") { if (!fs.existsSync(path.join(D, "PAID_OK"))) throw new Error("허가 기록(PAID_OK)이 없음"); await listen(gate("real", "https://api.anthropic.com", path.join(D, "out/paid_sent_real.jsonl")), 8398); console.log("문 열림 8398 → api.anthropic.com"); }
   else if (mode === "stub") {
-    const calls = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;from finder_run import args\nprint(json.dumps([dict(id=k,q=v['q'],args=args(v['hard'],v.get('soft',[])) if v['kind'] in ('LIST','NONE','SORT') else None) for k,v in Q.items()]))"], { cwd: H, encoding: "utf8" }));
-    await listen(stub(kind, calls), 8397); await listen(gate("stub", "http://127.0.0.1:8397", path.join(D, `out/paid_sent_stub_${kind}.jsonl`)), 8398); console.log(`연습용 문 8398 → 가짜 업체 8397 (${kind})`);
+    const calls = JSON.parse(execFileSync("python3", ["-B", "-c", "import json;from paid_judge import Q;from finder_run import args,FIBER\nno=lambda v:[x for x in v.get('soft',[]) if x[0]=='MATERIAL' and x[1].upper() not in FIBER]\nprint(json.dumps([dict(id=k,q=v['q'],cannot=[x[1] for x in no(v)],lang=v.get('lang','en'),args=args(v['hard'],[x for x in v.get('soft',[]) if x not in no(v)]) if v['kind'] in ('LIST','NONE','SORT') else None,styles=v['styles'] if v['kind']=='COMPARE' else None) for k,v in Q.items()]))"], { cwd: H, encoding: "utf8" }));
+    // 답의 종류는 켠 채로 바꾼다 (POST 8397/kind/<종류>). 문을 껐다 켜면 백엔드가 쥔 연결이 끊겨 첫 요청이 문에 닿지 못한다 (2026-12-25 연습에서 찾음)
+    let now = kind; const file = () => path.join(D, `out/paid_sent_stub_${now}.jsonl`), g = await listen(gate("stub", "http://127.0.0.1:8397", file), 8398), up = stub(() => now, calls), [answer] = up.listeners("request");
+    up.removeAllListeners("request"); up.on("request", (q, r) => { const m = /^\/kind\/(ok|junk|model|dear)$/.exec(q.url); if (!m) return answer(q, r); now = m[1]; g.swap(); r.end(now); }); await listen(up, 8397); console.log(`연습용 문 8398 → 가짜 업체 8397 (${kind})`);
   } else throw new Error("stub, real, test");
 }

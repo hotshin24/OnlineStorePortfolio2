@@ -6,6 +6,8 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.courier.domain.AccidentKind;
 import com.shop.courier.domain.AccidentRow;
+import com.shop.courier.domain.AccidentApprovalRow;
+import com.shop.courier.mapper.AccidentApprovalMapper;
 import com.shop.courier.mapper.AccidentMapper;
 import com.shop.courier.service.AccidentService.Locked;
 import com.shop.courier.service.AccidentService.Result;
@@ -35,14 +37,11 @@ import static com.shop.courier.service.AccidentService.stop;
  * 배송 사고의 돈: 청구, 청구액 고치기, 택배사 결정, 이의, 받은 금액, 종결 (배송 DC-215 A~DC-218 A, DC-243 A, 관리자 AD-57 B).
  * <p>
  * 청구했던 가장 큰 금액보다 덜 받고 끝내거나, 청구액을 그보다 낮추거나, 같은 박스와 유형으로 다시 청구하려면 승인이 필요하다.
- * 승인이 곧 저장이다. 승인자가 요청한 관리자를 지정해 그 처리를 직접 한다(재고 실사 조정과 같음). 청구했거나 요청한 사람은 승인하지 못한다.
- * 승인 권한 (DLV_SHIPMENT, APPROVE)은 컨트롤러가 확인한다. 사고 표에는 승인 칸이 없어 상태 이력에 정해진 형식의 JSON으로 남긴다.
+ * 요청은 {@link AccidentApprovalService}가 받고, 승인하면 여기의 {@link #apply}가 같은 트랜잭션에서 사고에 저장한다 (DC-281 A).
+ * 청구했거나 요청한 사람은 승인하지 못한다.
  */
 @Service
 public class CompensationService {
-
-    /** 승인자가 넣는 것 @param requestedBy 요청한 관리자 @param reason 승인하는 까닭 */
-    public record Approval(Long requestedBy, String reason) {}
 
     /** 이력에서 읽은 것 @param max 가장 크게 청구했던 금액. 청구한 적이 없으면 0 @param claimants 청구하거나 청구액을 고친 관리자 */
     record Claimed(long max, Set<Long> claimants) {}
@@ -54,8 +53,10 @@ public class CompensationService {
     private final AccidentService accidents;
     private final AccidentMapper mapper;
     private final StatusHistory history;
+    private final AccidentApprovalMapper approvals;
 
-    public CompensationService(AccidentService accidents, AccidentMapper mapper, StatusHistory history) {
+    public CompensationService(AccidentService accidents, AccidentMapper mapper, StatusHistory history, AccidentApprovalMapper approvals) {
+        this.approvals = approvals;
         this.accidents = accidents;
         this.mapper = mapper;
         this.history = history;
@@ -63,42 +64,52 @@ public class CompensationService {
 
     // ---------------------------------------------------------------- 청구
 
-    /** @param approval 같은 박스에서 같은 사고로 이미 배상을 받았을 때만 */
+    /** 같은 박스에서 같은 사고로 이미 배상을 받았으면 승인 요청을 거쳐야 한다 */
     @Transactional
-    public Result claim(AccidentKind kind, long id, long claimAmt, LocalDateTime claimedAt, String expectedMethodCd, Approval approval, long rowVersion) {
+    public Result claim(AccidentKind kind, long id, long claimAmt, LocalDateTime claimedAt, String expectedMethodCd, long rowVersion) {
         Locked k = accidents.locked(kind, id, rowVersion);
         AccidentRow a = k.row();
         stop(AccidentService.claimBlocked(a, k.lines()));
         amount(claimAmt, accidents.limit(k));
         past(claimedAt, a.courierNotifiedAt, k.now(), "청구 일시");
         if (expectedMethodCd != null && !METHODS.contains(expectedMethodCd)) throw invalid("배상 방식을 확인해 주세요.");
-        AccidentRow paid = paidBefore(k);
-        if (paid != null) {
-            Signed s = sign(approval, claimed(kind, id, a), "같은 박스에서 같은 사고로 이미 배상을 받았습니다. 다시 청구하려면");
-            record(k, a.accidentStatusCd, "DUPLICATE_CLAIM_APPROVED", approvalJson(s, claimAmt, claimAmt, paid.accidentId));
-        }
+        if (paidBefore(k) != null) throw needsApproval("같은 박스에서 같은 사고로 이미 배상을 받았습니다. 다시 청구하려면");
+        return claimNow(k, claimAmt, claimedAt, expectedMethodCd, me());
+    }
+
+    private Result claimNow(Locked k, long claimAmt, LocalDateTime claimedAt, String expectedMethodCd, long by) {
+        AccidentRow a = k.row();
         a.compensationClaimAmt = claimAmt;
         a.compensationClaimedAt = claimedAt;
         a.expectedCompensationMethodCd = expectedMethodCd;
-        return accidents.move(k, State.CLAIMED, "COMPENSATION_CLAIMED", claimJson(kind, id, claimedAt, null, claimAmt));
+        return accidents.move(k, State.CLAIMED, "COMPENSATION_CLAIMED", claimJson(k, claimedAt, null, claimAmt, by));
     }
 
     /** 청구액 고치기. 결정을 기다리는 동안에만. 가장 크게 청구했던 금액보다 낮추면 승인이 필요하다 */
     @Transactional
-    public Result changeClaim(AccidentKind kind, long id, long claimAmt, Approval approval, long rowVersion) {
+    public Result changeClaim(AccidentKind kind, long id, long claimAmt, long rowVersion) {
         Locked k = accidents.locked(kind, id, rowVersion);
         AccidentRow a = k.row();
         stop(changeClaimBlocked(a));
+        checkNewAmount(k, claimAmt);
+        if (claimAmt < claimed(kind, id, a).max) throw needsApproval("청구액을 낮추려면");
+        return changeNow(k, claimAmt, me());
+    }
+
+    private void checkNewAmount(Locked k, long claimAmt) {
+        AccidentRow a = k.row();
         amount(claimAmt, accidents.limit(k));
         if (a.compensationClaimAmt == claimAmt) throw invalid("지금 청구액과 같습니다.");
         // 이의를 낸 사고에는 앞 결정이 남아 있다. 표는 결정과 청구액이 맞아야 저장된다
         if (a.compensationDecisionCd != null && !AccidentRules.validDecision(AccidentService.decision(a.compensationDecisionCd), claimAmt, or0(a.compensationApprovedAmt)))
             throw conflict("앞서 받은 결정과 맞지 않는 금액입니다. 새 결정을 받은 뒤 다시 청구해 주세요.");
-        Claimed before = claimed(kind, id, a);
-        if (claimAmt < before.max) record(k, a.accidentStatusCd, "REDUCTION_APPROVED", approvalJson(sign(approval, before, "청구액을 낮추려면"), before.max, claimAmt, null));
+    }
+
+    private Result changeNow(Locked k, long claimAmt, long by) {
+        AccidentRow a = k.row();
         long old = a.compensationClaimAmt;
         a.compensationClaimAmt = claimAmt;
-        record(k, a.accidentStatusCd, "COMPENSATION_CLAIMED", claimJson(kind, id, k.now(), old, claimAmt));
+        record(k, a.accidentStatusCd, "COMPENSATION_CLAIMED", claimJson(k, k.now(), old, claimAmt, by));
         return accidents.write(k);
     }
 
@@ -181,63 +192,107 @@ public class CompensationService {
 
     // ---------------------------------------------------------------- 종결
 
-    /** 청구한 사고를 가장 크게 청구했던 금액보다 덜 받고 끝내면 승인이 필요하다 */
+    /** 청구한 사고를 가장 크게 청구했던 금액보다 덜 받고 끝내려면 승인 요청을 거쳐야 한다 */
     @Transactional
-    public Result close(AccidentKind kind, long id, String reasonCd, String reasonDesc, Approval approval, long rowVersion) {
+    public Result close(AccidentKind kind, long id, String reasonCd, String reasonDesc, long rowVersion) {
         Locked k = accidents.locked(kind, id, rowVersion);
         AccidentRow a = k.row();
         text(reasonDesc, "까닭");
-        if (!AccidentService.closeReasons(a, k.now().toLocalDate()).contains(reasonCd)) throw conflict("지금 고를 수 없는 종결 사유입니다.");
+        closable(k, reasonCd);
         Claimed c = claimed(kind, id, a);
-        long got = or0(a.compensationReceivedAmt);
-        if (got < c.max) record(k, a.accidentStatusCd, "REDUCTION_APPROVED", approvalJson(sign(approval, c, "청구한 " + won(c.max) + "보다 적은 " + won(got) + "만 받고 끝내려면"), c.max, got, null));
-        a.accidentCloseReasonCd = reasonCd;
-        a.nextFollowupAt = null;
+        if (closeNeedsApproval(a, c)) throw needsApproval("청구한 " + won(c.max) + "보다 적은 " + won(or0(a.compensationReceivedAmt)) + "만 받고 끝내려면");
+        return closeNow(k, reasonCd, reasonDesc);
+    }
+
+    private static void closable(Locked k, String reasonCd) {
+        if (!AccidentService.closeReasons(k.row(), k.now().toLocalDate()).contains(reasonCd)) throw conflict("지금 고를 수 없는 종결 사유입니다.");
+    }
+
+    private Result closeNow(Locked k, String reasonCd, String reasonDesc) {
+        k.row().accidentCloseReasonCd = reasonCd;
+        k.row().nextFollowupAt = null;
         return accidents.move(k, State.CLOSED, reasonCd, reasonDesc.strip());
     }
 
-    // ---------------------------------------------------------------- 배상을 받은 뒤 되찾은 상품 (DC-280 A)
+    // ---------------------------------------------------------------- 승인 요청 (DC-281 A)
 
-    /** @param condition 창고에서 검수한 상품 상태 @param evidence 증빙 번호 (검수 기록, 택배사 반환 요청서 등) */
-    public record Repayment(java.time.LocalDate foundOn, String condition, long repayAmt, String evidence) {}
+    static final String REDUCED = "REDUCED_SETTLEMENT", LOWERED = "CLAIM_AMOUNT_REDUCTION", WITHDRAWN = "CLAIM_WITHDRAWAL", AGAIN = "DUPLICATE_CLAIM", REPAY = "COMPENSATION_REPAYMENT";
+
+    /** 요청할 때와 승인할 때 똑같이 본다. 승인할 수 있는 요청이면 금액 셋과 앞선 사고를 돌려준다 */
+    record Plan(long max, long current, long agreed, Long previousId) {}
+
+    Plan plan(Locked k, AccidentApprovalRow in) {
+        AccidentRow a = k.row();
+        AccidentKind kind = k.kind();
+        long got = or0(a.compensationReceivedAmt), current = or0(a.compensationClaimAmt);
+        Claimed c = claimed(kind, a.accidentId, a);
+        boolean closing = Set.of(REDUCED, WITHDRAWN).contains(in.approvalTypeCd), repay = in.approvalTypeCd.equals(REPAY);
+        if (!closing && in.accidentCloseReasonCd != null) throw invalid("종결 사유는 끝내는 요청에만 넣습니다.");
+        if (!repay && (in.recoveredDt != null || in.recoveredItemConditionCn != null)) throw invalid("되찾은 상품은 배상금을 돌려줄 때만 넣습니다.");
+        return switch (in.approvalTypeCd) {
+            case AGAIN -> {
+                stop(AccidentService.claimBlocked(a, k.lines()));
+                amount(in.agreedAmt, accidents.limit(k));
+                AccidentRow paid = paidBefore(k);
+                if (paid == null) throw conflict("승인이 필요 없는 청구입니다. 바로 청구해 주세요.");
+                yield new Plan(in.agreedAmt, 0, in.agreedAmt, paid.accidentId);
+            }
+            case LOWERED -> {
+                stop(changeClaimBlocked(a));
+                checkNewAmount(k, in.agreedAmt);
+                if (in.agreedAmt >= c.max) throw conflict("승인이 필요 없는 금액입니다. 바로 고쳐 주세요.");
+                yield new Plan(c.max, current, in.agreedAmt, null);
+            }
+            case REDUCED, WITHDRAWN -> {
+                closable(k, in.accidentCloseReasonCd);
+                boolean withdrawal = "CLAIM_WITHDRAWN".equals(in.accidentCloseReasonCd) && got == 0;   // 받은 금액이 있으면 철회가 아니라 덜 받기다
+                if (withdrawal != in.approvalTypeCd.equals(WITHDRAWN)) throw invalid(withdrawal ? "청구를 철회하는 요청입니다. 유형을 확인해 주세요." : "덜 받고 끝내는 요청입니다. 유형을 확인해 주세요.");
+                if (!closeNeedsApproval(a, c)) throw conflict("승인이 필요 없습니다. 바로 끝내 주세요.");
+                if (in.agreedAmt != got) throw invalid("합의 금액은 지금까지 받은 " + won(got) + "과 같아야 합니다. 받은 금액을 먼저 적어 주세요.");
+                yield new Plan(c.max, current, got, null);
+            }
+            case REPAY -> {
+                stop(repayBlocked(a));
+                if (in.recoveredItemConditionCn == null || in.recoveredItemConditionCn.isBlank() || in.recoveredItemConditionCn.length() > 500) throw invalid("검수한 상품 상태를 적어 주세요(500자까지).");
+                if (in.recoveredDt == null || in.recoveredDt.isAfter(k.now().toLocalDate()) || in.recoveredDt.isBefore(a.detectedAt.toLocalDate()))
+                    throw invalid("되찾은 날은 사고를 확인한 날부터 오늘까지입니다.");   // 배상보다 먼저 찾아도 된다 (DC-283 A)
+                long left = got - approvals.sumRepaid(kind, a.accidentId);
+                if (in.agreedAmt < 1 || in.agreedAmt > left) throw invalid("돌려줄 금액은 1원부터 " + won(left) + "까지입니다. 받은 배상금은 " + won(got) + "입니다.");
+                yield new Plan(c.max, current, in.agreedAmt, null);
+            }
+            default -> throw invalid("승인 유형을 확인해 주세요.");
+        };
+    }
 
     /**
-     * 돌려줄 배상금을 승인해 남긴다. 실제로 돈을 보내는 일은 4차 정산이 한다.
-     * 사고의 상태와 받은 금액, 이미 끝난 고객 환불은 바꾸지 않는다. 사고 행을 잠그므로 같은 요청이 두 번 와도 한 줄만 남는다.
+     * 승인한 요청을 사고에 저장한다. 글은 요청 표에 있고 이력에는 요청 번호와 금액, 두 사람만 적는다.
+     * 청구한 사람은 요청한 관리자다. 승인자는 승인만 했다.
+     *
+     * @return 승인을 적은 이력 번호
      */
-    @Transactional
-    public Result approveRepayment(AccidentKind kind, long id, Repayment in, Approval approval, long rowVersion) {
-        Locked k = accidents.locked(kind, id, rowVersion);
+    long apply(Locked k, AccidentApprovalRow r, long approvedBy) {
         AccidentRow a = k.row();
-        stop(repayBlocked(a));
-        text(in.condition(), "검수한 상품 상태");
-        text(in.evidence(), "증빙 번호");
-        if (in.condition().strip().length() > 60 || in.evidence().strip().length() > 60 || approval != null && approval.reason() != null && approval.reason().strip().length() > 100)
-            throw invalid("상품 상태와 증빙 번호는 60자, 승인하는 까닭은 100자까지입니다.");
-        if (in.foundOn() == null || in.foundOn().isAfter(k.now().toLocalDate()) || in.foundOn().isBefore(a.compensationReceivedAt.toLocalDate()))
-            throw invalid("되찾은 날은 배상을 받은 날부터 오늘까지입니다.");
-        long received = or0(a.compensationReceivedAmt), before = 0;
-        for (JsonNode j : records(kind, id, REPAYMENT)) {
-            if (j.get("evidence").asString().equals(in.evidence().strip())) {
-                if (j.get("repay").asLong() == in.repayAmt() && j.get("foundOn").asString().equals(in.foundOn().toString())) return new Result(id, a.accidentStatusCd, a.rowVer);
-                throw conflict("이 증빙 번호로 이미 " + won(j.get("repay").asLong()) + "을 돌려주기로 승인했습니다.");
-            }
-            before += j.get("repay").asLong();
+        boolean repay = r.approvalTypeCd.equals(REPAY);
+        Map<String, Object> j = json(repay ? "ACCIDENT_REPAYMENT/2" : "ACCIDENT_APPROVAL/2", null);
+        j.put("req", r.accidentApprovalRequestId);
+        if (repay) {
+            j.put("received", or0(a.compensationReceivedAmt));
+            j.put("repay", r.agreedAmt);
+        } else {
+            j.put("claimMax", r.maxClaimAmt);
+            j.put("accepted", r.agreedAmt);
         }
-        if (in.repayAmt() < 1 || in.repayAmt() > received - before)
-            throw invalid("돌려줄 금액은 1원부터 " + won(received - before) + "까지입니다. 받은 배상금은 " + won(received) + "입니다.");
-        Signed s = sign(approval, claimed(kind, id, a), "받은 배상금을 돌려주려면");
-        Map<String, Object> j = json("ACCIDENT_REPAYMENT/1", null);
-        j.put("foundOn", in.foundOn().toString());
-        j.put("condition", in.condition().strip());
-        j.put("received", received);
-        j.put("repay", in.repayAmt());
-        j.put("evidence", in.evidence().strip());
-        j.put("requestedBy", s.requestedBy);
-        j.put("approvedBy", s.approvedBy);
-        j.put("reason", s.reason);
-        record(k, a.accidentStatusCd, REPAYMENT, write(j));
-        return new Result(id, a.accidentStatusCd, a.rowVer);
+        j.put("requestedBy", r.requestedByAdminUserId);
+        j.put("approvedBy", approvedBy);
+        if (r.previousAccidentId() != null) j.put("previousAccidentId", r.previousAccidentId());
+        long hist = record(k, a.accidentStatusCd, repay ? REPAYMENT : r.approvalTypeCd.equals(AGAIN) ? "DUPLICATE_CLAIM_APPROVED" : "REDUCTION_APPROVED", write(j));
+        switch (r.approvalTypeCd) {
+            case AGAIN -> claimNow(k, r.agreedAmt, k.now(), null, r.requestedByAdminUserId);   // 승인 전에는 청구하지 않으므로 청구한 때는 지금이다
+            case LOWERED -> changeNow(k, r.agreedAmt, r.requestedByAdminUserId);
+            case REDUCED, WITHDRAWN -> closeNow(k, r.accidentCloseReasonCd, r.requestReasonCn);
+            default -> { }   // 돌려줄 배상금: 사고의 상태와 받은 금액, 끝난 고객 환불은 바꾸지 않는다. 돈을 보내는 일은 4차 정산이 한다 (DC-280 A)
+        }
+        return hist;
     }
 
     static String repayBlocked(AccidentRow a) {
@@ -290,35 +345,18 @@ public class CompensationService {
 
     // ---------------------------------------------------------------- 이력 (2-14, 28-6의 형식)
 
-    private record Signed(long requestedBy, long approvedBy, String reason) {}
-
-    private Signed sign(Approval v, Claimed c, String what) {
-        if (v == null) throw new BusinessException(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, what + " 다른 관리자의 승인이 필요합니다. 승인 권한이 있는 관리자가 요청한 관리자를 지정해 처리해 주세요.");
-        text(v.reason, "승인하는 까닭");
-        long me = Long.parseLong(ActorContext.current().id());
-        if (v.requestedBy == null || mapper.countActiveAdmin(v.requestedBy) == 0) throw invalid("요청한 관리자를 골라 주세요.");
-        if (v.requestedBy == me) throw conflict("요청한 사람은 승인할 수 없습니다.");
-        stop(approveBlocked(c, me));
-        return new Signed(v.requestedBy, me, v.reason.strip());
+    private static BusinessException needsApproval(String what) {
+        return new BusinessException(ErrorCode.ACCIDENT_APPROVAL_REQUIRED, what + " 다른 관리자의 승인이 필요합니다. 증빙을 붙여 승인을 요청해 주세요.");
     }
 
-    private String claimJson(AccidentKind kind, long id, LocalDateTime at, Long before, long amount) {
-        Map<String, Object> j = json("ACCIDENT_CLAIM/1", records(kind, id, "COMPENSATION_CLAIMED").size() + 1);
+    private static long me() { return Long.parseLong(ActorContext.current().id()); }
+
+    private String claimJson(Locked k, LocalDateTime at, Long before, long amount, long by) {
+        Map<String, Object> j = json("ACCIDENT_CLAIM/1", records(k.kind(), k.row().accidentId, "COMPENSATION_CLAIMED").size() + 1);
         j.put("at", at.toString());
         j.put("before", before);
         j.put("amount", amount);
-        j.put("by", Long.parseLong(ActorContext.current().id()));
-        return write(j);
-    }
-
-    private static String approvalJson(Signed s, long claimMax, long accepted, Long previousId) {
-        Map<String, Object> j = json("ACCIDENT_APPROVAL/1", null);
-        j.put("claimMax", claimMax);
-        j.put("accepted", accepted);
-        j.put("requestedBy", s.requestedBy);
-        j.put("approvedBy", s.approvedBy);
-        j.put("reason", s.reason);
-        if (previousId != null) j.put("previousAccidentId", previousId);
+        j.put("by", by);
         return write(j);
     }
 
@@ -353,8 +391,8 @@ public class CompensationService {
     }
 
     /** 상태를 바꾸지 않는 기록 */
-    private void record(Locked k, String statusCd, String reasonCd, String json) {
-        history.record(k.kind().getTable(), k.row().accidentId, "ACCIDENT_STATUS_CD", statusCd, statusCd, reasonCd, json, k.now());
+    private long record(Locked k, String statusCd, String reasonCd, String json) {
+        return history.record(k.kind().getTable(), k.row().accidentId, "ACCIDENT_STATUS_CD", statusCd, statusCd, reasonCd, json, k.now()).statusHistId;
     }
 
     private static void amount(long amt, long limit) {
