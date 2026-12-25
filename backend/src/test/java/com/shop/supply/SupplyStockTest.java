@@ -233,9 +233,9 @@ class SupplyStockTest {
         long unused = ((Number) q.get("inboundPlanId")).longValue();
         assertThat(as(21, () -> purchases.stop(unused, version(unused), "안 삼"))).containsEntry("statusCd", "CANCELED");
         assertThat(sourcingRules.check("PLAN_RECEIVED", 100, java.time.LocalDateTime.now())).as("생산 입고 검증은 운영자재를 보지 않는다").doesNotContain("INV_INBOUND_PLAN:" + id);
-        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY + 1 WHERE INBOUND_PLAN_ID = ?", id);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY + 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY - 1 WHERE INBOUND_PLAN_ID = ?", id);
         assertThat(rules.count("SUPPLY_PURCHASE_QTY")).isEqualTo(1);
-        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY - 1 WHERE INBOUND_PLAN_ID = ?", id);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY - 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY + 1 WHERE INBOUND_PLAN_ID = ?", id);
         var last = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(9, day)));
         long shelf = ((Number) last.get("inboundPlanId")).longValue();
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
