@@ -220,11 +220,24 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const again = page.getByRole("button", { name: "새 회의" });
     if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
     await page.getByRole("button", { name: "넓게 보기" }).click();
-    await main.getByRole("textbox").fill(`현재 결재 대기 중인 할인 요청을 검토해 주세요. (${styleNo})`);
+    await main.getByRole("textbox").fill("현재 결재 대기 중인 할인 요청을 검토해 주세요.");
     await s.shot("0_질문");
     s.start();
     await page.getByRole("button", { name: "회의 시작" }).click();
     const r1 = page.getByRole("listitem", { name: "1차", exact: true }), r2 = page.getByRole("listitem", { name: "2차", exact: true }), text = async () => (await main.getByRole("status").allInnerTexts()).join(" / ");
+    // 대기 중인 요청이 여럿이면 어느 것인지 되묻는다. 사람이 줄을 고르고 보낸다 (되물음-1 A)
+    const rows = main.getByRole("radio", { name: new RegExp(styleNo) });
+    await rows.or(r1.getByRole("listitem").first()).first().waitFor({ timeout: 30_000 });
+    s.note(`되물음: ${await rows.count() ? "나옴" : "나오지 않음 (대기 요청이 하나)"}`);
+    if (await rows.count()) {
+      await page.waitForTimeout(1500);
+      await s.shot("0b_되물음");
+      await rows.first().check();
+      await page.waitForTimeout(1200);
+      await s.shot("0c_고름");
+      await s.media("hacds_ask");
+      await main.getByRole("button", { name: "보내기" }).click();
+    }
     await s.watch(text, async () => (await r1.getByRole("heading", { name: /^종합 보고서/ }).count()) > 0 || (await main.getByRole("alert").count()) > 0);
     await page.waitForTimeout(1500);
     await s.shot("1_1차끝");
