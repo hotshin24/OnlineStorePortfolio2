@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { answered, CHILD_STATUS, childrenOf, isEnded, isSkipped, isUnread, missingWith, READ_LATER, readMeeting, readOf, UNREAD, UNREAD_NOTE, type Child, type Meeting } from "../../../lib/meeting";
+import { answered, CHILD_STATUS, childrenOf, isEnded, isSkipped, missingWith, NOT_READ, NOT_READ_NOTE, readMeeting, readOf, unsure, type Child, type Meeting, type Read } from "../../../lib/meeting";
 import { AI_BADGE } from "../../../config/codes";
 import { can, useMe } from "../../../lib/session";
 import { Forbidden } from "../../MenuPage";
@@ -92,18 +92,18 @@ function Members({ run, done }: { run?: AiRun; done: boolean }) {
       <p className={form.small} role="status" aria-live="polite">
         {started.length}개 가운데 {ended}개 끝남{skipped > 0 && ` · 참여하지 않음 ${skipped}개`}{!done && ended === started.length && started.length > 0 && " · 보고서를 모으는 중…"}
       </p>
-      <ul className={styles.members}>{l.map((c) => <Member key={c.agentCd} c={c} read={answered(c) ? readOf(c, found, done) : "yes"} />)}</ul>
+      <ul className={styles.members}>{l.map((c) => <Member key={c.agentCd} c={c} read={answered(c) ? readOf(c, found) : "yes"} done={done} />)}</ul>
     </SectionCard>
   );
 }
 
 /** read: 자료를 읽지 않은 도우미의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
-function Member({ c, read }: { c: Child; read: ReturnType<typeof readOf> }) {
+function Member({ c, read, done }: { c: Child; read: Read; done: boolean }) {
   const id = `member-${c.agentCd}`, answer = read === "yes" && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   return (
     <li className={`${styles.member} ${isSkipped(c) ? styles.skipped : ""}`} aria-labelledby={id}>
-      <h3 id={id}>{c.name} <span className={c.status === "FAILED" || read === "no" ? table.badgeStrong : table.badge}>{read === "no" ? UNREAD : read === "unknown" ? READ_LATER : CHILD_STATUS[c.status]}</span></h3>
-      {read === "no" && <p className={form.small}>{UNREAD_NOTE}</p>}
+      <h3 id={id}>{c.name} <span className={c.status === "FAILED" || read === "no" ? table.badgeStrong : table.badge}>{read === "yes" ? CHILD_STATUS[c.status] : NOT_READ[read === "unknown" && !done ? "running" : read]}</span></h3>
+      {read !== "yes" && (read === "no" || done) && <p className={form.small}>{NOT_READ_NOTE[read]}</p>}
       {c.status === "NOT_PERMITTED" && <p className={form.small}>이 자료를 볼 권한이 없어 시작하지 않았습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {c.status === "NOT_AVAILABLE" && <p className={form.small}>이 도우미를 지금 쓸 수 없어 건너뛰었습니다. 문제가 없다는 뜻이 아닙니다.</p>}
       {/* 총괄이 나누며 쓴 질문(c.question)은 보이지 않는다: 자료를 읽기 전에 AI가 쓴 글이라 근거가 없다 (AI-142 B) */}
@@ -121,8 +121,8 @@ function Member({ c, read }: { c: Child; read: ReturnType<typeof readOf> }) {
 }
 
 function Report({ run }: { run: AiRun }) {
-  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unread = all.filter((c) => isUnread(c, found, true)), missing = missingWith(run.missingParts ?? [], unread, found);
-  const told = all.filter((c) => c.answer.text && !unread.includes(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
+  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], missing = missingWith(run.missingParts ?? [], all, found);
+  const told = all.filter((c) => c.answer.text && !unsure(c, found)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (

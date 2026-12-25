@@ -126,7 +126,7 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["운�
     await expect(page.getByText(/37/)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "종합 보고서" })).toBeVisible();
     await expect(ops.getByRole("heading")).toHaveText(/운영 도우미\s*확인하지 못함/);
-    await expect(ops).toContainText("조회한 자료를 확인하지 못해 답을 보이지 않습니다. 문제가 없다는 뜻이 아닙니다.");
+    await expect(ops).toContainText("자료를 조회하지 않았거나 조회에 실패해 답을 보이지 않습니다. 문제가 없다는 뜻이 아닙니다.");
     await expect(ops.getByText("답과 근거")).toHaveCount(0);
     for (const x of [/37/, /넉넉/, /운영 도우미\s*성공/]) await expect(page.getByText(x)).toHaveCount(0);
     const note = page.getByRole("note").filter({ hasText: "확인하지 못한 부분" });
@@ -138,6 +138,18 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["운�
     await shot(page, `회의실_읽지않음_${missingParts.length}`);
   });
 
+test("회의실: 0건을 조회한 도우미는 실패가 아니다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  const zero = part("OPERATIONS_ASSISTANT", "운영 도우미", "SUCCEEDED", done("", "기한이 지난 주문 상품이 없습니다."));   // 0건이면 답에 조회 시각이 없고 근거(basis)만 있다
+  await fakeAi(page, "admin", [ok({ ...REPORT, text: "답을 모았습니다." }, { children: [zero, CHILDREN[1]], missingParts: [] })]);
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("heading", { name: /운영 도우미\s*성공/ })).toBeVisible();
+  await expect(page.getByText(/확인하지 못/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "부분별 정리" }).locator("..").getByRole("listitem")).toHaveCount(2);
+});
+
 test("회의실: 도는 중에 끝난 도우미의 답에 조회 시각이 있으면 읽은 것이다", async ({ page }) => {
   await adminSession(page, [], ROOM);
   const read = { ...CHILDREN[1], sources: [{ label: "가격 변경 요청 목록", readAt: "2026-12-25T10:00:02" }] };
@@ -146,7 +158,9 @@ test("회의실: 도는 중에 끝난 도우미의 답에 조회 시각이 있�
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
   await expect(page.getByRole("heading", { name: /가격 결재 도우미\s*성공/ })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /운영 도우미\s*확인하지 못함/ }), "보고서 없이 실패해도").toBeVisible();
+  await expect(page.getByRole("heading", { name: /운영 도우미\s*조회 여부 알 수 없음/ }), "보고서가 없으면 읽었는지 모른다. 실패라고 하지 않는다").toBeVisible();
+  await expect(page.getByText("조회에 실패했다는 뜻은 아닙니다.")).toBeVisible();
+  await expect(page.getByText(/넉넉/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /가격 결재 도우미\s*성공/ })).toBeVisible();
 });
 
