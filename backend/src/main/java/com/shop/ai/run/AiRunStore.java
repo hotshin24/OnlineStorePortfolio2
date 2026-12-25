@@ -173,7 +173,7 @@ class AiRunStore {
                 if (o.ok()) {
                     c.toolCallStatusCd = "SUCCEEDED";
                     c.parameterJson = JSON.writeValueAsString(o.args());
-                    c.resultCnt = o.rows().size();
+                    c.resultCnt = com.shop.ai.tool.AiSeen.count(o);
                     c.queryBaseAt = o.asOf();
                     c.freeTextCharacterCnt = o.freeTextChars();
                     Map<String, Object> scope = new java.util.LinkedHashMap<>();   // 끝난 답을 다시 볼 때 AiAnswerAccess가 읽는다

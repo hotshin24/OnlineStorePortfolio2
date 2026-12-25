@@ -60,13 +60,13 @@ class MeetingConflictsTest {
     }
 
     @Test
-    @DisplayName("조회 결과에서 꺼내기: 답이 한 창고의 줄만 골랐어도 그 사이즈의 다른 창고 줄을 더한다. 품절만, 일부 창고, 잘린 조회는 다 본 것이 아니다")
+    @DisplayName("조회 결과에서 꺼내기: 답이 고른 줄이 아니라 조회한 줄 모두를 견준다 (HX-11). 품절만, 일부 창고, 잘린 조회는 다 본 것이 아니다")
     void seen() {
         List<Map<String, Object>> rows = List.of(row("warehouse", "이천", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 0L), row("warehouse", "부산", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 60L),
                 row("warehouse", "이천", "styleNo", B, "color", "Black", "size", "L", "orderableQty", 1L));
         Seen s = MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of(), rows), List.of(0));
         assertThat(s.complete()).isTrue();
-        assertThat(s.rows()).hasSize(2);
+        assertThat(s.rows()).hasSize(3);
         assertThat(pairs(price(A, "결재 대기"), s)).isEmpty();
         assertThat(MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of("soldOut", "Y"), rows), List.of(0)).complete()).isFalse();
         assertThat(MeetingConflicts.seen("운영 도우미", outcome(false, false, Map.of(), rows), List.of(0)).complete()).isFalse();
@@ -77,8 +77,9 @@ class MeetingConflictsTest {
     @DisplayName("견주지 못한 것: 빠진 자료마다 까닭을 적고, 다 있으면 비어 있다")
     void notCompared() {
         assertThat(MeetingConflicts.notCompared(List.of())).hasSize(3);
-        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, false, 3)))).singleElement().satisfies(x -> assertThat(x).contains("일부 창고만"));
-        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, true, 3)))).isEmpty();
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "결재 대기"), rank(A, 1), stock(A, false, 3)))).singleElement().satisfies(x -> assertThat(x).contains("일부 창고만"));
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "결재 대기"), rank(A, 1), stock(A, true, 3)))).isEmpty();
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, true, 3)))).as("결재를 기다리는 요청이 없으면 그렇다고 적는다").singleElement().satisfies(x -> assertThat(x).contains("결재를 기다리는 것이 없어"));
     }
 
     @Test

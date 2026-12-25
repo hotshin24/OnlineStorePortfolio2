@@ -69,7 +69,7 @@
 
     <select id="findToolCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT t.AI_RUN_ID AS runId, 'TOOL' AS kind, t.CALL_SN AS sn, m.CALL_SN AS askedBySn, t.TOOL_CD AS toolCd, t.MENU_CD AS menuCd, t.TOOL_CALL_STATUS_CD AS status, t.REJECTION_REASON_CD AS rejectionCd, t.FAILURE_REASON_CD AS failureCd,
-               t.STARTED_AT AS startedAt, t.ENDED_AT AS endedAt, t.RESULT_CNT AS resultCnt, t.SENT_CHARACTER_CNT AS sentChars, t.RESULT_TRUNCATED_YN = 'Y' AS truncated
+               t.STARTED_AT AS startedAt, t.ENDED_AT AS endedAt, t.RESULT_CNT AS resultCnt, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS scopeJson, t.SENT_CHARACTER_CNT AS sentChars, t.RESULT_TRUNCATED_YN = 'Y' AS truncated
           FROM SYS_AI_TOOL_CALL t LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_MODEL_CALL_ID = t.AI_MODEL_CALL_ID
          WHERE t.AI_RUN_ID IN <foreach collection="runIds" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY t.AI_RUN_ID, t.CALL_SN
     </select>

@@ -53,7 +53,9 @@ public class AiRunLoop {
     public enum Failure { MODEL_ERROR, MODEL_REFUSED, ANSWER_CUT, SPEND_LIMIT, TOKEN_LIMIT, COST_LIMIT, TIMEOUT, SERVER_STOPPED, CALL_LIMIT, SUBJECT_REVOKED, BAD_REPLY, INTERNAL }
 
     /** 조회하지 못한 도구와 까닭. partly = 같은 도구의 다른 조회는 성공했다 */
-    public record Missed(String tool, AiToolGate.Denial denial, boolean partly) {}
+    public record Missed(String tool, AiToolGate.Denial denial, boolean partly, String why) {
+        public Missed(String tool, AiToolGate.Denial denial, boolean partly) { this(tool, denial, partly, null); }
+    }
 
     /**
      * answer = 검사하기 전의 모델 답, evidence = 자료 번호(r2) → 이번 실행의 도구 결과. 둘 다 성공일 때만 있다.
@@ -228,7 +230,7 @@ public class AiRunLoop {
                     String sent = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(JSON.writeValueAsString(forModel(o, "r" + (firstToolSeq + i), agent.units())))));   // 관리자가 적은 글(요청 제목 등)에 든 번호 (IM-1030)
                     recorder.toolEnded(firstToolSeq + i, o, sent.length());
                     if (o.ok()) evidence.put("r" + (firstToolSeq + i), o);
-                    asks.add(new Asked(o.tool(), c.args() == null ? Map.of() : c.args(), o.denial()));
+                    asks.add(new Asked(o.tool(), c.args() == null ? Map.of() : c.args(), o.denial(), o.ok() ? com.shop.ai.tool.AiSeen.gap(o) : null));
                     revoked |= o.denial() != null && o.denial().fatal;
                     results.add(new ToolResult(c.id(), !o.ok(), sent));
                 }
@@ -253,7 +255,7 @@ public class AiRunLoop {
         }
     }
 
-    private record Asked(String tool, Map<String, Object> args, AiToolGate.Denial denial) {}
+    private record Asked(String tool, Map<String, Object> args, AiToolGate.Denial denial, String gap) {}
 
     /**
      * 끝내 조회하지 못한 것. 같은 도구를 같은 조건으로 다시 불러 성공했으면 뺀다. 조건을 잘못 적어 거절된 것은 고쳐 불러 성공했으면 뺀다.
@@ -262,6 +264,10 @@ public class AiRunLoop {
     private static List<Missed> missed(List<Asked> asks) {
         Map<String, Missed> out = new LinkedHashMap<>();
         for (Asked a : asks) {
+            if (a.gap() != null) {   // 성공했지만 찾지 못했거나 볼 수 있는 것만 받음
+                out.putIfAbsent(a.tool(), new Missed(a.tool(), null, true, a.gap()));
+                continue;
+            }
             if (a.denial() == null || a.denial() == AiToolGate.Denial.TOOL) continue;
             boolean same = asks.stream().anyMatch(b -> b.denial() == null && b.tool().equals(a.tool()) && b.args().equals(a.args())), any = asks.stream().anyMatch(b -> b.denial() == null && b.tool().equals(a.tool()));
             if (!same && !(any && a.denial() == AiToolGate.Denial.ARGUMENT)) out.putIfAbsent(a.tool(), new Missed(a.tool(), a.denial(), any));

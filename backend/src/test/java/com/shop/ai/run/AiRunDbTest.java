@@ -731,7 +731,7 @@ class AiRunDbTest {
                 new com.shop.ai.engine.AiRunAllowance.Caps(12, 12, 120_000, 8_000, 60_000, 1_200, new BigDecimal("0.02"), c.prices()), 4, o.vendor(), o.model(), o.options(), o.resultSchema(),
                 new AiRunLoop.Timing(t.maxRetries(), t.retryMin(), t.retryMax(), t.modelTimeout(), java.time.Duration.ofSeconds(seconds)), o.priceVerified());
         assertThat(def.meeting()).isTrue();
-        as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.executor(), engine.definitions(), versions, () -> 5).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
+        as(me, () -> { new AiMeeting(engine.store(), engine.loop(), engine.gate(), engine.reads(), engine.executor(), engine.definitions(), versions, () -> 5).run(id, def, (AiSubject.Admin) me, "회의 준비해줘", canceled); return null; });
         assertThat(count("SYS_AI_RUN WHERE ENDED_AT IS NULL")).as("남는 실행이 없다").isZero();
         return runs.get(me, no);
     }
@@ -824,6 +824,24 @@ class AiRunDbTest {
         assertThat(seen(me, no)).as("다시 맡음").isTrue();
     }
 
+    @Test
+    @DisplayName("STB-158 회의실: 결재를 기다리는 요청의 재고와 오늘의 검사는 서버가 직접 읽고, 그 조회도 기록에 남는다. 부분마다 자료를 읽은 상태가 카드에 있고 관제에서도 같다")
+    void meetingReadsMore() {
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(PRICE, DAILY)).thenText(MEETING, order(PRICE, DAILY));
+        model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of("approval", "PENDING"))).thenText(PRICE, "{\"picks\":[{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}],\"tables\":[],\"links\":[]}");
+        reads(DAILY, "검증 정리");
+        int before = model.requests().size();
+        Map<String, Object> r = meetAfterBlank("key-mt-158", 60);
+        assertThat(model.requests().size() - before).as("서버의 조회는 모델을 부르지 않는다: 빈 실행 1 + 나누기 1 + 자식 2씩 둘 + 모으기 1").isEqualTo(7);
+        List<String> own = jdbc.queryForList("SELECT CONCAT(t.TOOL_CD, '/', t.TOOL_CALL_STATUS_CD, '/', t.AI_MODEL_CALL_ID IS NULL) FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r USING (AI_RUN_ID) WHERE r.CHILD_SN = 0 AND r.AI_RUN_ID IN (SELECT PARENT_AI_RUN_ID FROM SYS_AI_RUN) ORDER BY t.CALL_SN", String.class);
+        assertThat(own).as(r.toString()).contains("stock_search/SUCCEEDED/1", "batch_runs/SUCCEEDED/1").allSatisfy(x -> assertThat(x).endsWith("/SUCCEEDED/1"));
+        Map<?, ?> found = AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class);
+        assertThat(found.get("basis").toString()).contains("교차 분석");
+        assertThat(found.get("notCompared").toString()).doesNotContain("재고가 답에 없어");
+        assertThat(((Map<?, ?>) found.get("systemCheck")).get("finished")).as("오늘의 검사가 다 끝나지 않았으면 정상이라고 하지 않는다").isEqualTo(false);
+        assertThat(parts(root, r)).extracting(p -> ((AiReading) p.get("reading")).state()).containsExactly("COMPLETE", "COMPLETE");
+    }
+
     private String texts(AiSubject who, Map<String, Object> run) { return String.join("|", parts(who, run).stream().map(p -> String.valueOf(p.get("text"))).toList()); }
 
     /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
@@ -847,7 +865,7 @@ class AiRunDbTest {
         assertThat(texts(md, r)).contains(HUMAN);
         assertThat(model.requests().stream().skip(before).filter(q -> q.agent().equals(MEETING))).as("한 부분만 남으면 고를 차례가 없어 모델을 부르지 않는다").hasSize(1);
         // 까닭은 자식 행에: 성공도 실패한 실행도 아니고, 시작 일시와 질문과 모델 호출이 없다 (AI-226 B)
-        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":PARTIALLY_SUCCEEDED 3:" + PRICE + ":SUCCEEDED");   // 매출은 조건이 맞지 않아 거절됨: 조회 실패로 적힌다 (HX-9)
+        assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 2:" + SALES + ":PARTIALLY_SUCCEEDED 3:" + PRICE + ":SUCCEEDED");   // 매출은 조회가 거절됨: 조회하지 못한 것으로 적힌다 (HX-9)
         assertThat(count("SYS_AI_RUN r WHERE FAILURE_REASON_CD = 'NOT_PERMITTED' AND STARTED_AT IS NULL AND ENDED_AT = ACCEPTED_AT AND QUESTION_ENC IS NULL AND NOT EXISTS (SELECT 1 FROM SYS_AI_MODEL_CALL m WHERE m.AI_RUN_ID = r.AI_RUN_ID)")).isEqualTo(1);
         assertThat(parts(md, r)).filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED"));
         assertThat(model.requests().stream().skip(before).map(com.shop.ai.model.AiModelClient.Request::agent)).doesNotContain(DAILY);

@@ -58,6 +58,8 @@ public class AiEngine implements DisposableBean {
     private final AiRunExecutor executor;
     private final AiRunStore store;
     private final AiRunLoop loop;
+    private final AiToolGate gate;
+    private final Map<String, com.shop.ai.tool.AiTool> reads;
     private final AiReview review;
     private final AiMeeting meeting;
     private final AiCallPermits permits;
@@ -83,7 +85,7 @@ public class AiEngine implements DisposableBean {
         this.executor = new AiRunExecutor(limits);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
         this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
-        AiToolGate gate = new AiToolGate(permits, authz, subjects, clock);
+        this.gate = new AiToolGate(permits, authz, subjects, clock);
         this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
@@ -91,7 +93,7 @@ public class AiEngine implements DisposableBean {
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
-        this.meeting = new AiMeeting(store, loop, gate, catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
+        this.meeting = new AiMeeting(store, loop, gate, reads = catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }
@@ -137,6 +139,10 @@ public class AiEngine implements DisposableBean {
     AiRunStore store() { return store; }
 
     AiRunLoop loop() { return loop; }
+
+    AiToolGate gate() { return gate; }
+
+    Map<String, com.shop.ai.tool.AiTool> reads() { return reads; }
 
     AiRunExecutor executor() { return executor; }
 

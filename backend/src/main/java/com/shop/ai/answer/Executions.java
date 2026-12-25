@@ -32,7 +32,7 @@ public final class Executions {
      * @return a가 null이고 조회하지 못한 것도 없으면 null
      */
     public static AiAnswer settle(AiAnswer a, String raw, Map<String, Outcome> evidence, List<Missed> missed, AiAnswerReader.Rules rules, boolean picks) {
-        boolean korean = rules.forAdmin() || rules.voice(), any = evidence.values().stream().anyMatch(Outcome::ok);
+        boolean korean = rules.forAdmin() || rules.voice(), any = evidence.values().stream().anyMatch(com.shop.ai.tool.AiSeen::read);
         if (a == null) {
             if (missed.isEmpty() || AiAnswerReader.broken(raw)) return null;   // 반만 온 답은 조회 실패로 덮지 않고 형식 오류로 끝난다
             a = new AiAnswer("", List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
@@ -59,8 +59,8 @@ public final class Executions {
     /** 회의실의 부분: 조회한 자료가 하나도 없으면 그 글은 근거가 없다. 다른 부분의 답과 나란히 실리지 않게 확인하지 못한 것으로 바꾼다 (HX-32) */
     public static AiAnswer part(AiAnswer a, Map<String, Outcome> evidence) {
         if (a == null) return null;
-        List<Outcome> ok = evidence.values().stream().filter(Outcome::ok).toList();
-        if (ok.stream().anyMatch(o -> !o.rows().isEmpty())) return a;
+        List<Outcome> ok = evidence.values().stream().filter(com.shop.ai.tool.AiSeen::read).toList();
+        if (ok.stream().anyMatch(o -> com.shop.ai.tool.AiSeen.count(o) > 0)) return a;
         if (!ok.isEmpty()) {   // 조회는 끝났고 0건: 정상이지만 말할 수 있는 것은 없다는 것뿐이다
             boolean partly = a.execution() != null && !a.execution().missed().isEmpty();
             return new AiAnswer("조회한 조건에 해당하는 자료가 없습니다 (0건)." + (partly ? " 확인하지 못한 자료: " + String.join(", ", a.execution().missed()) + ". " + NOT_FINE : ""), List.of(), a.links(), List.of(), List.of(), List.of(), a.sources(), a.missingParts()).withExecution(a.execution());
@@ -82,12 +82,12 @@ public final class Executions {
 
     private static List<String> names(List<Missed> missed, AiAnswerReader.Rules rules, boolean korean) {
         if (!korean) return missed.stream().map(m -> rules.toolNames().getOrDefault(m.tool(), m.tool())).distinct().toList();
-        return missed.stream().map(m -> (rules.voice() ? "상품 자료" : rules.toolNames().getOrDefault(m.tool(), m.tool())) + switch (m.denial()) {
+        return missed.stream().map(m -> (rules.voice() ? "상품 자료" : rules.toolNames().getOrDefault(m.tool(), m.tool())) + (m.why() != null ? " (" + m.why() + ")" : switch (m.denial()) {
             case PERMISSION -> " (볼 권한 없음)";
             case SCOPE -> " (담당 범위 밖)";
             case ARGUMENT -> m.partly() ? " (일부는 조회 조건이 맞지 않음)" : " (조회 조건이 맞지 않음)";
             default -> m.partly() ? " (일부 조회 실패)" : " (조회 실패)";
-        }).distinct().toList();
+        })).distinct().toList();
     }
 
     /** 조회하지 못한 것이 있는 답: 모델의 글은 조회한 수나 번호가 든 문장만 남기고, 없다거나 괜찮다는 말은 모두 뺀다. 고르기만 하는 도우미의 글은 이미 서버의 문장이다 */
