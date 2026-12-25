@@ -134,8 +134,10 @@
 
     <select id="maxPaymentNo" resultType="string">SELECT MAX(SUPPLIER_PAYMENT_NO) FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO LIKE CONCAT(#{prefix}, '%')</select>
     <select id="findPaymentId" resultType="long">SELECT SUPPLIER_PAYMENT_ID FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_NO = #{paymentNo}</select>
+    <!-- 이 계산서를 쓴 다른 지급. 같은 입고 줄의 대금을 나눠 치르는 지급끼리는 한 장을 함께 쓴다 (부분 지급) -->
     <select id="findPaymentNoOfEvidence" resultType="string">
-        SELECT MIN(SUPPLIER_PAYMENT_NO) FROM SCM_SUPPLIER_PAYMENT WHERE EVIDENCE_NO = #{evidenceNo} AND SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND SUPPLIER_PAYMENT_ID &lt;&gt; #{exceptId}
+        SELECT MIN(p.SUPPLIER_PAYMENT_NO) FROM SCM_SUPPLIER_PAYMENT p WHERE p.EVIDENCE_NO = #{evidenceNo} AND p.SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND p.SUPPLIER_PAYMENT_ID &lt;&gt; #{exceptId}
+           AND NOT EXISTS (SELECT 1 FROM SCM_PURCHASE_LEDGER a JOIN SCM_PURCHASE_LEDGER b ON b.RECEIPT_LINE_ID = a.RECEIPT_LINE_ID WHERE a.SUPPLIER_PAYMENT_ID = p.SUPPLIER_PAYMENT_ID AND b.SUPPLIER_PAYMENT_ID = #{exceptId})
     </select>
 
     <sql id="paymentCols">
