@@ -27,20 +27,20 @@ public final class Said {
     private static final String KOREAN_ASKING = "(?:으로|로|은|는|이|가|을|를|도|의|과|와|나|이나|에서|부터|까지|까지는|이하|이상|미만|초과|이요|요|만|원|대|색|색상|컬러|용|거|걸|것|건|된|게|좀|더|제발|사이즈|허리|인치|호|예산|가격|소재|상품|제품|옷|바꿔|바꿀게|올려|올릴게|올리|낮춰|낮출게|주세요|줘|줘요|주실래요|보여|보여주세요|찾아|찾아줘|골라|골라줘|추천|해|해줘|해주세요|할게|할게요|부탁|부탁해요|부탁드려요|좋아|좋아요|좋습니다|괜찮아|괜찮아요|괜찮습니다|돼요|됩니다|그럼|이제|그냥|또는|혹은|그리고|네|한|정도|선물|드릴|입을|볼게요|볼래요|보고|싶어|싶어요|면|이면)+";
     private static final Pattern LOW = Pattern.compile("\\b(?:at least|from|over|more than|above|min(?:imum)?|starting)\\b|이상|부터|초과|넘는"), HIGH = Pattern.compile("\\b(?:up to|under|below|less than|at most|within|max(?:imum)?|budget)\\b|이하|까지|미만|이내|예산");
     private static final Pattern PREFERS = Pattern.compile("\\b(?:ideally|if possible|prefer\\w*|would be nice|nice to have|maybe|perhaps|if you (?:can|have))\\b|되도록|가능하면|가능하다면|가급적|이왕이면|있으면|좋겠|선호");
-    private static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
+    static final Pattern ON_SALE = Pattern.compile("\\bsales?\\b|\\bdiscount(?:s|ed)?\\b|\\bmarked down\\b|할인|세일");
     private static final Pattern MONEY = Pattern.compile("₩|\\b(?:won|krw|budget|price|spend|under|below|up to|less than|within|max(?:imum)?|k|million|thousand)\\b|[0-9]k\\b|[0-9일이삼사오육칠팔구십백천만] ?(?:만|천|원)(?!피스)|예산|가격|이하|미만|까지");
     private static final Pattern SOLD_OUT = Pattern.compile("\\bsold[- ]?out\\b|\\bout of stock\\b|\\bunavailable\\b|품절|매진");
 
-    private static final Map<String, Pattern> COLORS = Map.ofEntries(
+    static final Map<String, Pattern> COLORS = Map.ofEntries(
             word("BLACK", "black", "블랙|검정|검은|까만"), word("WHITE", "white|ivory", "화이트|흰|하얀|아이보리"), word("GRAY", "gr[ae]y|charcoal", "그레이|회색|차콜"),
             word("BEIGE", "beige|cream|ecru|oatmeal|camel|sand", "베이지|크림|오트밀|카멜"), word("BROWN", "brown|chocolate|tan|taupe|camel", "브라운|갈색|밤색|카멜"), word("NAVY", "navy", "네이비|남색|곤색"),
             word("BLUE", "blue|cobalt|indigo", "블루|파란|파랑|하늘색"), word("GREEN", "green|emerald|mint|sage|teal", "그린|초록|녹색|민트"), word("KHAKI", "khaki|olive|moss", "카키|올리브"), word("RED", "red|burgundy|wine", "레드|빨간|빨강|버건디|와인"),
             word("PINK", "pink", "핑크|분홍"), word("PURPLE", "purple|violet|lavender", "퍼플|보라"), word("YELLOW", "yellow|mustard|gold", "옐로|노란|노랑|머스터드|골드"), word("ORANGE", "orange", "오렌지|주황"),
             word("MULTI", "multi(?:colou?r(?:ed)?)?|colou?rful|patterned|plaid|striped", "멀티|여러 색|무늬"));
-    private static final Map<String, Pattern> GENDERS = Map.ofEntries(
+    static final Map<String, Pattern> GENDERS = Map.ofEntries(
             word("MALE", "men|man|mens|male|guys?|boys?|him|his|husband|boyfriend|dad|father|brother|son|grandpa|grandfather|uncle", "남자|남성|남편|남친|아빠|아버지|오빠|아들|할아버지"),
             word("FEMALE", "women|woman|womens|female|lady|ladies|girls?|her|hers|wife|girlfriend|mom|mum|mother|sister|daughter|grandma|grandmother|aunt", "여자|여성|아내|여친|엄마|어머니|언니|누나|딸|할머니"));
-    private static final Map<String, Pattern> SIZES = Map.ofEntries(
+    static final Map<String, Pattern> SIZES = Map.ofEntries(
             word("XS", "xs|extra[- ]small|x-small", "엑스스몰"), word("S", "s|(?<!extra[- ])(?<!x-)small", "(?<!엑스)스몰"), word("M", "m|medium", "미디엄|미듐"), word("L", "l|(?<!extra[- ])(?<!x-)large", "(?<!엑스)라지"),
             word("XL", "xl|(?<!extra[- ])extra[- ]large|(?<!x)x-large", "(?<!엑스)엑스라지"), word("XXL", "xxl|2xl|extra[- ]extra[- ]large|xx-large", "투엑스라지"), word("FREE", "free size|one[- ]size", "프리"));
     /** 분류 경로의 마지막 칸 → 고객이 쓰는 말. 분류의 영문·한글 이름은 따로 본다 */
@@ -58,9 +58,30 @@ public final class Said {
 
     /** @param tree 분류 트리. 분류를 봐야 할 때만 읽는다 */
     public Said(String said, java.util.function.Supplier<List<CategoryNode>> tree) {
-        this.text = (said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'').strip();
+        this.text = figures((said == null ? "" : said).toLowerCase(Locale.ROOT).replace('’', '\'').strip());
         this.tree = tree;
     }
+
+    /** "삼십만 원", "오십만 이하": 금액을 우리말로 쓴 것(음성)을 숫자로. "이만하면"은 두지 않는다 */
+    private static final Pattern KOREAN_MAN = Pattern.compile("(?<![가-힣0-9])([일이삼사오육칠팔구]?천)?\\s*([일이삼사오육칠팔구]?백)?\\s*([일이삼사오육칠팔구]?십)?\\s*([일이삼사오육칠팔구])?\\s*만(?=\\s*(?:원|이하|미만|이내|이상|까지|대(?![가-힣])|아래|안쪽|안으로|정도|짜리|넘))");
+
+    private static String figures(String t) {
+        return KOREAN_MAN.matcher(t).replaceAll(m -> {
+            int n = digit(m.group(1), 1000) + digit(m.group(2), 100) + digit(m.group(3), 10) + digit(m.group(4), 1);
+            return n == 0 ? java.util.regex.Matcher.quoteReplacement(m.group().startsWith("만") ? "1만" : m.group()) : n + "만";
+        });
+    }
+
+    private static int digit(String s, int unit) {
+        if (s == null || s.isEmpty()) return 0;
+        int i = "일이삼사오육칠팔구".indexOf(s.charAt(0));
+        return (i < 0 ? 1 : i + 1) * unit;
+    }
+
+    private Stated stated;
+
+    /** 고객의 글에서 서버가 직접 읽은 조건 (STB-159) */
+    public Stated stated() { return stated == null ? stated = new Stated(this, text) : stated; }
 
     public boolean prefers() { return PREFERS.matcher(text).find(); }
 
@@ -108,7 +129,7 @@ public final class Said {
         };
     }
 
-    private boolean has(String t, Kind kind, String value) {
+    boolean has(String t, Kind kind, String value) {
         return switch (kind) {
             case MIN_PRICE, MAX_PRICE, PRICE_BELOW -> Long.parseLong(value) >= 1_000 && Amounts.in(t.replaceAll("[0-9][0-9.,]*\\s*(?:%|퍼센트|percent)", " ")).contains(Long.parseLong(value));   // 작은 수는 사이즈나 개수다
             case COLOR -> COLORS.get(value).matcher(t).find();
@@ -132,9 +153,9 @@ public final class Said {
         return false;
     }
 
-    private List<CategoryNode> tree() { return categories == null ? categories = tree.get() : categories; }
+    List<CategoryNode> tree() { return categories == null ? categories = tree.get() : categories; }
 
-    private static List<Pattern> names(CategoryNode n) {
+    static List<Pattern> names(CategoryNode n) {
         List<Pattern> out = new ArrayList<>();
         for (String part : ((n.name == null ? "" : n.name) + "&" + (n.nameKo == null ? "" : n.nameKo)).toLowerCase(Locale.ROOT).split("\\s*[&·,/]\\s*")) if (!part.isBlank()) {
             String one = part.strip().replaceFirst("(?<=[a-z]{3})s$", "");
@@ -145,7 +166,7 @@ public final class Said {
         return out;
     }
 
-    private static List<CategoryNode> flat(List<CategoryNode> tree) {
+    static List<CategoryNode> flat(List<CategoryNode> tree) {
         List<CategoryNode> out = new ArrayList<>();
         for (CategoryNode n : tree) {
             out.add(n);

@@ -15,7 +15,8 @@ import java.util.Map;
 /** 화면에 줄 조건 줄, 건수, 선택 단추 (검토서 01의 5-5, 5-7). 글자와 건수는 서버가 만든다. 화면의 말은 영어다 */
 public final class SearchAnswer {
 
-    public record Cond(Kind kind, String value, boolean must, String label) {}
+    /** @param source 조건이 어디서 왔나: MESSAGE, CHOICE, PHOTO, SUGGESTED (사진조건-1 A) */
+    public record Cond(Kind kind, String value, boolean must, String label, SearchState.Source source) {}
 
     /**
      * 새로 찾지 않은 답(상품 하나를 더 물은 것 등)이면 조건만 이어지고 건수는 모두 null이다
@@ -24,11 +25,15 @@ public final class SearchAnswer {
      * @param remainingCount 이번에 보인 것까지 빼고 남은 수
      * @param candidateCount 모델에 준 후보의 수. 전체가 아니다. 모델을 부르지 않았으면 0
      * @param exact          false면 읽기 한도에 걸려 totalCount보다 더 있을 수 있다
+     * @param notApplied     고객이 말했지만 적용하지 못한 조건의 이름 (STB-159). 앞서 저장한 답에는 없어 null이면 빈 목록
+     * @param withoutPriceCount 가격 조건만 뺐을 때의 totalCount. 가격 조건이 없거나 exact가 false면 null
      */
     public record Search(List<Cond> conditions, List<Cond> relaxed, List<String> shown, List<String> last, List<String> excluded, SearchState.Sort sort,
-                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount) {
+                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount) {
+        public Search { if (notApplied == null) notApplied = List.of(); }
+
         public SearchState state() {
-            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must)).toList(), shown, last, excluded, sort);
+            return new SearchState(conditions.stream().map(c -> new Condition(c.kind, c.value, c.must, c.source)).toList(), shown, last, excluded, sort);
         }
     }
 
@@ -45,16 +50,16 @@ public final class SearchAnswer {
 
     public static Search search(Result r, List<String> showing, int candidates) {
         SearchState s = r.state().show(showing);
-        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut());
+        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), r.notApplied(), r.withoutPrice());
     }
 
     /** 새로 찾지 않은 답: 대화의 조건을 잃지 않게 그대로 적는다. 보인 상품이 있으면 차례를 바꾼다 */
     public static Search carried(SearchState state, List<String> showing) {
         SearchState s = showing.isEmpty() ? state : state.show(showing);
-        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null);
+        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, List.of(), null);
     }
 
-    private static List<Cond> conds(List<Condition> cs, Map<String, String> categories) { return cs.stream().map(c -> new Cond(c.kind(), c.value(), c.must(), label(c.kind(), c.value(), categories))).toList(); }
+    private static List<Cond> conds(List<Condition> cs, Map<String, String> categories) { return cs.stream().map(c -> new Cond(c.kind(), c.value(), c.must(), label(c.kind(), c.value(), categories), c.source())).toList(); }
 
     /** 0건이거나 조건을 빼 달라고 했을 때 서버가 만드는 단추. 없으면 null */
     public static Choices offered(Result r) {

@@ -25,7 +25,8 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
     public static final SearchState EMPTY = new SearchState(List.of(), List.of(), List.of(), List.of(), Sort.MATCH);
     /** 같은 종류의 값, 기억하는 품번의 수 */
     // 보인 품번이 이보다 많으면 오래된 것부터 잊어 더 보기에 다시 나온다. 검색을 SQL로 옮기는 기준(보이는 상품 1,000개, AI-124)과 같다
-    static final int MAX_VALUES = 3, MAX_SHOWN = 1_000, MAX_EXCLUDED = 50;
+    public static final int MAX_VALUES = 3;
+    static final int MAX_SHOWN = 1_000, MAX_EXCLUDED = 50;
     /** AI가 받는 품번의 모양은 여기 하나다. 브랜드 약어로 시작하므로 숫자만 있는 번호(전화, 송장)는 품번이 아니다 */
     public static final Pattern STYLE_NO = Pattern.compile("[A-Z][A-Z0-9]{7,11}");
 
@@ -50,9 +51,18 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
         public boolean single() { return this != CATEGORY && this != COLOR && this != SIZE && this != MATERIAL; }
     }
 
+    /**
+     * 조건이 어디서 왔나 (사진조건-1 A). 모델의 말이 아니라 서버가 정한다.
+     * MESSAGE 고객의 글, CHOICE 고객이 누른 단추, PHOTO 사진이 있는 답에서 글에 없던 종류와 색, SUGGESTED 모델의 짐작
+     */
+    public enum Source { MESSAGE, CHOICE, PHOTO, SUGGESTED }
+
     /** @param must 필수면 true. 선호(false)만 서버가 풀 수 있다 */
-    public record Condition(Kind kind, String value, boolean must) {
+    public record Condition(Kind kind, String value, boolean must, Source source) {
+        public Condition(Kind kind, String value, boolean must) { this(kind, value, must, null); }
+
         public Condition {
+            if (source == null) source = must ? Source.CHOICE : Source.SUGGESTED;   // 앞서 저장한 답에는 없다
             if (kind == null || !kind.accepts(value)) throw new IllegalArgumentException("조건 값");
             if (kind.alwaysMust()) must = true;
         }
@@ -78,12 +88,19 @@ public record SearchState(List<Condition> conditions, List<String> shown, List<S
     BigDecimal price(Kind k) { return conditions.stream().filter(c -> c.kind == k).map(c -> new BigDecimal(c.value)).findFirst().orElse(null); }
 
     /** 그 종류를 새 값으로 바꾼다. 예산의 "이하"와 "미만"은 하나만 남는다. 대분류가 바뀌면 사이즈 이름의 뜻이 달라져 사이즈를 뺀다 */
-    public SearchState set(Kind kind, Collection<String> values, boolean must) {
+    public SearchState set(Kind kind, Collection<String> values, boolean must) { return set(kind, values, must, null); }
+
+    /** 사진이 있던 답이면 글에서 오지 않은 종류와 색은 사진에서 온 것이다 */
+    public SearchState fromPhoto() {
+        return new SearchState(conditions.stream().map(c -> c.source == Source.SUGGESTED && (c.kind == Kind.CATEGORY || c.kind == Kind.COLOR) ? new Condition(c.kind, c.value, c.must, Source.PHOTO) : c).toList(), shown, last, excluded, sort);
+    }
+
+    public SearchState set(Kind kind, Collection<String> values, boolean must, Source source) {
         if (values.isEmpty() || values.size() > (kind.single() ? 1 : MAX_VALUES)) throw new IllegalArgumentException("조건 값의 수");
         List<Condition> next = new ArrayList<>(conditions);
         next.removeIf(c -> c.kind == kind || kind.alwaysMust() && c.kind.alwaysMust());
         if (kind == Kind.CATEGORY && has(Kind.CATEGORY) && !tops(values(Kind.CATEGORY)).containsAll(tops(values))) next.removeIf(c -> c.kind == Kind.SIZE);
-        new LinkedHashSet<>(values).forEach(v -> next.add(new Condition(kind, v, must)));
+        new LinkedHashSet<>(values).forEach(v -> next.add(new Condition(kind, v, must, source)));
         SearchState s = new SearchState(next, shown, last, excluded, sort);
         BigDecimal min = s.price(Kind.MIN_PRICE), max = s.price(Kind.MAX_PRICE) != null ? s.price(Kind.MAX_PRICE) : s.price(Kind.PRICE_BELOW);
         if (min != null && max != null && min.compareTo(max) > 0) {   // 새로 말한 쪽을 남긴다

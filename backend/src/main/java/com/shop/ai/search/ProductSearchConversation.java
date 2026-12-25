@@ -70,7 +70,8 @@ public class ProductSearchConversation implements AiConversationState {
     public static SearchState saved(JsonNode answer) {
         if (answer == null || !answer.path("search").isObject()) return SearchState.EMPTY;
         try {
-            return JSON.treeToValue(answer.path("search"), SearchAnswer.Search.class).state();
+            SearchState s = JSON.treeToValue(answer.path("search"), SearchAnswer.Search.class).state();
+            return answer.path("imageFeatures").isObject() ? s.fromPhoto() : s;
         } catch (JacksonException | IllegalArgumentException e) {
             return SearchState.EMPTY;   // 옛 모양의 답
         }
@@ -93,6 +94,12 @@ public class ProductSearchConversation implements AiConversationState {
         if (!(answer.get("search") instanceof Map<?, ?> m)) return;
         @SuppressWarnings("unchecked")
         Map<String, Object> search = (Map<String, Object>) m;
-        search.put("stateToken", tokens.seal(new SearchTokens.Owner(member.memberId(), member.deviceId()), new SearchTokens.Opened(conversationNo, runNo, expiresAt, saved(JSON.valueToTree(answer)))));
+        SearchState now = saved(JSON.valueToTree(answer));
+        if (search.get("conditions") instanceof List<?> shown && shown.size() == now.conditions().size()) for (int i = 0; i < shown.size(); i++) if (shown.get(i) instanceof Map<?, ?> c) {   // 화면에도 같은 출처를
+            @SuppressWarnings("unchecked")
+            Map<String, Object> cond = (Map<String, Object>) c;
+            cond.put("source", now.conditions().get(i).source().name());
+        }
+        search.put("stateToken", tokens.seal(new SearchTokens.Owner(member.memberId(), member.deviceId()), new SearchTokens.Opened(conversationNo, runNo, expiresAt, now)));
     }
 }

@@ -1,0 +1,128 @@
+package com.shop.ai.search;
+
+import com.shop.ai.search.SearchState.Kind;
+import com.shop.product.domain.CategoryNode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 고객의 글에서 서버가 직접 읽는 조건 (STB-159). 모델과 DB 없이 */
+class StatedTest {
+
+    private static CategoryNode node(String path, String en, String ko, CategoryNode... children) {
+        CategoryNode n = new CategoryNode();
+        n.pathKey = path;
+        n.name = en;
+        n.nameKo = ko;
+        n.styleCnt = 5;
+        n.children.addAll(List.of(children));
+        return n;
+    }
+
+    /** 시드의 이름 그대로 */
+    private static final List<CategoryNode> TREE = List.of(
+            node("OUTER", "Outer", "아우터", node("OUTER/COAT", "Coat", "코트", node("OUTER/COAT/TRENCH", "Trench Coat", "트렌치")), node("OUTER/JACKET", "Jacket", "재킷"), node("OUTER/JUMPER", "Jumper", "점퍼")),
+            node("TOP", "Top", "상의", node("TOP/TSHIRT", "T-Shirt", "티셔츠"), node("TOP/SHIRT", "Shirt", "셔츠"), node("TOP/KNIT", "Knit", "니트")),
+            node("BOTTOM", "Bottom", "하의", node("BOTTOM/PANTS", "Pants", "바지"), node("BOTTOM/DENIM", "Denim", "데님"), node("BOTTOM/SKIRT", "Skirt", "스커트")),
+            node("ONEPIECE", "Dress", "원피스"), node("SHOES", "Shoes", "신발", node("SHOES/SNEAKERS", "Sneakers", "스니커즈")), node("ACC", "Accessories", "잡화", node("ACC/HAT", "Hat", "모자"), node("ACC/SCARF", "Scarf", "스카프")));
+
+    private static Stated read(String said) { return new Said(said, () -> TREE).stated(); }
+
+    private static String all(Stated s) {
+        List<String> out = new ArrayList<>();
+        for (Kind k : Kind.values()) s.values(k).forEach(v -> out.add(k + "=" + v));
+        return String.join(" ", out);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("또렷이 말한 가격, 색, 종류, 사이즈, 소재를 읽는다")
+    @CsvSource(delimiter = '|', value = {
+            "black coat under 300,000 won|CATEGORY=OUTER/COAT PRICE_BELOW=300000 COLOR=BLACK",
+            "30만 원 이하 블랙 코트|CATEGORY=OUTER/COAT MAX_PRICE=300000 COLOR=BLACK",
+            "삼십만 원 이하로 검정 코트 보여 주세요|CATEGORY=OUTER/COAT MAX_PRICE=300000 COLOR=BLACK",
+            "백이십만 원까지 볼게요|MAX_PRICE=1200000",
+            "Hi! My sister is graduating, could you find a navy wool coat under ₩500,000 please?|CATEGORY=OUTER/COAT PRICE_BELOW=500000 COLOR=NAVY MATERIAL=WOOL",
+            "이런 옷인데 100만 원 아래로|PRICE_BELOW=1000000",
+            "예산은 50만 원이고 울 니트요|CATEGORY=TOP/KNIT MAX_PRICE=500000 MATERIAL=WOOL",
+            "my budget is around 400k, white sneakers size 250|CATEGORY=SHOES/SNEAKERS MAX_PRICE=400000 COLOR=WHITE SIZE=S250",
+            "no more than 200,000 won|MAX_PRICE=200000", "30만 원 넘지 않는 걸로|MAX_PRICE=300000", "30만 원 넘는 건 빼고 보여줘|MAX_PRICE=300000", "300,000 won or less|MAX_PRICE=300000",
+            "20만 원대 니트|CATEGORY=TOP/KNIT MIN_PRICE=200000 PRICE_BELOW=300000", "20~30만 원 셔츠|CATEGORY=TOP/SHIRT MIN_PRICE=200000 MAX_PRICE=300000", "between 200,000 and 300,000 won|MIN_PRICE=200000 MAX_PRICE=300000", "at least 500,000 won|MIN_PRICE=500000", "50만 원 이상 코트|CATEGORY=OUTER/COAT MIN_PRICE=500000",
+            "a black coat in M|CATEGORY=OUTER/COAT COLOR=BLACK SIZE=M", "저는 L 사이즈예요. 검은 재킷 보여 주세요|CATEGORY=OUTER/JACKET COLOR=BLACK SIZE=L", "허리 30인치 바지|CATEGORY=BOTTOM/PANTS SIZE=W30",
+            "black or navy coat|CATEGORY=OUTER/COAT COLOR=BLACK COLOR=NAVY", "코트나 재킷|CATEGORY=OUTER/COAT CATEGORY=OUTER/JACKET", "I need a gift. A hat or a scarf, please.|CATEGORY=ACC/HAT CATEGORY=ACC/SCARF",
+            "denim jacket|CATEGORY=OUTER/JACKET", "니트 원피스|CATEGORY=ONEPIECE", "흰 티셔츠|CATEGORY=TOP/TSHIRT COLOR=WHITE", "검정 말고 네이비 코트|CATEGORY=OUTER/COAT COLOR=NAVY",
+            "캐시미어 니트 40만 원 이내|CATEGORY=TOP/KNIT MAX_PRICE=400000 MATERIAL=CASHMERE", "looking for a black coat|CATEGORY=OUTER/COAT COLOR=BLACK", "검정 코트 있어요?|CATEGORY=OUTER/COAT COLOR=BLACK",
+            "50만 원 넘으면 안 돼요|MAX_PRICE=500000", "최대 40만원 스니커즈 270|CATEGORY=SHOES/SNEAKERS MAX_PRICE=400000 SIZE=S270", "jeans size 30 under 200,000|CATEGORY=BOTTOM/DENIM PRICE_BELOW=200000 SIZE=W30", "₩200,000–₩300,000 knit|CATEGORY=TOP/KNIT MIN_PRICE=200000 MAX_PRICE=300000", "신발은 됐고 모자요|CATEGORY=ACC/HAT", "가격은 상관없는데 울이면 좋겠어요|MATERIAL=WOOL",
+            "남성용 검정 코트|CATEGORY=OUTER/COAT GENDER=MALE COLOR=BLACK", "여자 니트 보여줘|CATEGORY=TOP/KNIT GENDER=FEMALE", "men's black coat|CATEGORY=OUTER/COAT GENDER=MALE COLOR=BLACK", "coats for women|CATEGORY=OUTER/COAT GENDER=FEMALE", "a scarf for my dad|CATEGORY=ACC/SCARF GENDER=MALE", "여자친구 생일 선물로 니트|CATEGORY=TOP/KNIT GENDER=FEMALE", "여성용 말고 남성용 코트|CATEGORY=OUTER/COAT GENDER=MALE",
+            "세일 상품만 보여 주세요|ON_SALE=Y", "할인하는 코트|CATEGORY=OUTER/COAT ON_SALE=Y", "black coats on sale|CATEGORY=OUTER/COAT COLOR=BLACK ON_SALE=Y", "남성 코트 세일 상품, 30만 원 이하|CATEGORY=OUTER/COAT GENDER=MALE ON_SALE=Y MAX_PRICE=300000",
+            "not too formal, black coat|CATEGORY=OUTER/COAT COLOR=BLACK", "30만 원보다 싼 코트|CATEGORY=OUTER/COAT PRICE_BELOW=300000"})
+    void clear(String said, String expected) {
+        assertThat(all(read(said)).split(" ")).as(said).containsExactlyInAnyOrder(expected.split(" "));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("조건이 아닌 말을 조건으로 읽지 않는다")
+    @CsvSource(delimiter = '|', value = {
+            "30만 원짜리 말고요|''", "예산은 상관없어|''", "예산은 상관없으니 좋은 코트|CATEGORY=OUTER/COAT", "price doesn't matter, a nice coat|CATEGORY=OUTER/COAT",
+            "사이즈 M인 친구 선물|''", "M 입는 친구 선물로 스카프|CATEGORY=ACC/SCARF", "a scarf for a friend who wears M|CATEGORY=ACC/SCARF",
+            "친구가 M 입는데 네이비 코트 추천해줘|CATEGORY=OUTER/COAT COLOR=NAVY", "a coat for a size M friend|CATEGORY=OUTER/COAT", "a leather jacket that isn't black|CATEGORY=OUTER/JACKET MATERIAL=LEATHER", "이 코트 말고 다른 색으로|''",
+            "남자친구 선물인데 제 옷도 볼게요|''", "남자친구 선물인데 제 옷|''", "여성용 말고|''", "a gift from my girlfriend|''", "boyfriend jeans|CATEGORY=BOTTOM/DENIM", "for my sister's wedding, a coat|CATEGORY=OUTER/COAT", "여성스러운 니트|CATEGORY=TOP/KNIT", "a coat for me, my husband is waiting|CATEGORY=OUTER/COAT", "men's and women's coats|CATEGORY=OUTER/COAT", "남녀공용 모자|CATEGORY=ACC/HAT",
+            "세일 아니어도 돼요|''", "세일 상품 아니어도 괜찮아요. 코트요|CATEGORY=OUTER/COAT", "it doesn't have to be on sale|''", "not on sale is fine|''", "is it on sale?|''", "when do coats go on sale?|CATEGORY=OUTER/COAT", "세일은 언제 하나요|''", "세일 상품 말고 코트|CATEGORY=OUTER/COAT", "검정 아니어도 돼요. 코트면 됩니다|CATEGORY=OUTER/COAT", "it doesn't have to be black|''",
+            "흰 셔츠랑 입을 네이비 니트|CATEGORY=TOP/KNIT COLOR=NAVY", "검은 바지에 어울리는 니트|CATEGORY=TOP/KNIT", "a coat that goes with my black pants|CATEGORY=OUTER/COAT", "a hat to go with a navy coat|CATEGORY=ACC/HAT",
+            "I already have a black coat, show me something navy|COLOR=NAVY", "검정 코트는 있는데 네이비 코트 보여줘|CATEGORY=OUTER/COAT COLOR=NAVY", "I paid 900,000 won last year|''", "free shipping over 50,000 won?|''", "5만 원 쿠폰 쓸 수 있어요?|''",
+            "for a wine party|''", "a dress for a black tie event|CATEGORY=ONEPIECE", "블랙프라이데이 할인하나요|''", "와인 파티에 입을 원피스|CATEGORY=ONEPIECE", "블루투스 되나요|''",
+            "without wool|''", "울 말고 면으로|MATERIAL=COTTON", "울 알레르기가 있어요. 니트 추천해 줘|CATEGORY=TOP/KNIT", "I'm not sure about the size|''", "it's a large family gift|''", "a small logo is fine|''",
+            "금색 단추 달린 코트|CATEGORY=OUTER/COAT", "black buttons on a navy coat|CATEGORY=OUTER/COAT COLOR=NAVY", "something for winter|''", "더 고급스러운 걸로|''", "비슷한 느낌으로|''", "Show me nicer ones|''", "이만하면 됐어요|''", "faux leather jacket|CATEGORY=OUTER/JACKET", "비건 레더 재킷|CATEGORY=OUTER/JACKET"})
+    void notConditions(String said, String expected) {
+        assertThat(all(read(said))).as(said).satisfies(x -> assertThat(x.isEmpty() ? new String[0] : x.split(" ")).containsExactlyInAnyOrder(expected.isEmpty() ? new String[0] : expected.split(" ")));
+    }
+
+    @Test
+    @DisplayName("상한인지 모르는 금액, 떨어진 두 종류는 넣지 않고 묻는다. 서로 다른 예산도 묻는다")
+    void unclear() {
+        assertThat(read("30만 원짜리 코트").unclear(Kind.MAX_PRICE)).containsExactly("300000");
+        assertThat(read("black coat, 300,000 won").unclear(Kind.MAX_PRICE)).containsExactly("300000");
+        assertThat(read("30만 원짜리 말고요").unclear(Kind.MAX_PRICE)).isEmpty();
+        assertThat(read("under 300,000 won. Actually up to 200,000").unclear(Kind.MAX_PRICE)).containsExactlyInAnyOrder("300000", "200000");
+    }
+
+    @Test
+    @DisplayName("빼 달라는 상품: 품번, 화면의 차례, 하나뿐인 '이거'")
+    void excluded() {
+        SearchState s = SearchState.EMPTY.show(List.of("MW26FWCT101", "MW26FWCT102"));
+        assertThat(read("a black cotton coat under 250,000 won, not MW26FWCT105").excluded(s)).containsExactly("MW26FWCT105");
+        assertThat(read("MW26FWCT105 말고 MW26FWCT104 보여줘").excluded(s)).containsExactly("MW26FWCT105");
+        assertThat(read("두 번째 거 빼고 보여줘").excluded(s)).containsExactly("MW26FWCT102");
+        assertThat(read("anything but the first one").excluded(s)).containsExactly("MW26FWCT101");
+        assertThat(read("이거 말고 다른 거").excluded(s)).as("둘이 보여 어느 것인지 모른다").isEmpty();
+        assertThat(read("이거 말고 다른 거").excluded(SearchState.EMPTY.show(List.of("MW26FWCT101")))).containsExactly("MW26FWCT101");
+        assertThat(read("show me the first one").excluded(s)).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("거르지 못하는 말은 적용하지 않았다고 적는다")
+    @CsvSource(delimiter = '|', value = {"오버핏 검정 코트|Fit", "a striped shirt|Pattern", "체크무늬 셔츠|Pattern", "a waterproof coat|Function", "not black, please|Not Black", "울 말고요|Not Wool", "울 알레르기가 있어요|Not Wool", "faux leather jacket|Material detail", "sneakers in US 9|Size", "black coat|''", "검정 말고 네이비로|''", "여성용 말고요|Not Women", "세일 아니어도 돼요|''", "검정 아니어도 돼요|''", "남자친구 선물인데 제 옷|''", "unisex hat|Unisex", "M 입는 친구 선물|''", "예산은 상관없어|''"})
+    void notes(String said, String expected) {
+        Stated s = read(said);
+        SearchState now = SearchState.EMPTY;
+        for (Kind k : Kind.values()) if (!s.values(k).isEmpty()) now = now.set(k, s.values(k), true);
+        assertThat(s.notes(now, Map.of())).as(said).containsExactlyElementsOf(expected.isEmpty() ? List.of() : Arrays.asList(expected.split(",")));
+    }
+
+    @Test
+    @DisplayName("모델이 고른 비슷한 색과 하위 분류는 고객의 말과 어긋나지 않는다")
+    void fits() {
+        assertThat(read("a dark blue coat").fits(Kind.COLOR, "NAVY")).isTrue();
+        assertThat(read("a blue coat").fits(Kind.COLOR, "NAVY")).isFalse();
+        assertThat(read("검정 코트").fits(Kind.CATEGORY, "OUTER/COAT/TRENCH")).isTrue();
+        assertThat(read("검정 코트").fits(Kind.CATEGORY, "ACC/HAT")).isFalse();
+        assertThat(read("not a black coat").denied(Kind.COLOR, "BLACK")).isTrue();
+    }
+}
