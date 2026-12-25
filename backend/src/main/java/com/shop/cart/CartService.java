@@ -7,7 +7,7 @@ import com.shop.common.persistence.LockConflictRetry;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
-import com.shop.member.domain.MemberState;
+import com.shop.member.domain.AccountRows.MemberState;
 import com.shop.member.mapper.MemberAccountMapper;
 import com.shop.member.service.MemberWithdrawalListener;
 import com.shop.member.wishlist.WishlistMapper;
