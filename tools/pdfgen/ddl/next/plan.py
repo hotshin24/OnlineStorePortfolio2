@@ -204,8 +204,10 @@ UNITS = [
  {'file': 'V321__dlv_shipment_request_item_order_key.sql', 'basis': 'WC-471 A (2026-12-25 16:13 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'changes': [('DLV_SHIPMENT_REQUEST_ITEM', '*')]},
  {'file': 'V322__clm_post_sale_refund_detail.sql', 'basis': 'WC-466 A~WC-471 A (2026-12-25 15:48, 16:06, 16:13 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'tables': [('clm', 'CLM_POST_SALE_REFUND_DETAIL')], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
  {'file': 'V323__code_clm_post_sale_refund_detail.sql', 'basis': 'WC-466 A, WC-468 A, WC-469 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- {'file': 'V326__scm_settlement_adjustment_counter_account.sql', 'basis': 'WC-472 A (2026-12-25 16:13 승인)', 'changes': [('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_REQUEST', '*'), ('SCM_SETTLEMENT_CLOSING_REOPENING', '*')],   # 다시 열기는 설명만(순매출에 기타 수익)
+ {'file': 'V326__scm_settlement_adjustment_counter_account.sql', 'basis': 'WC-472 A (2026-12-25 16:13 승인)', 'changes': [('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_REQUEST', '*')],
   'stop': [('SELECT 1 FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'Adjustment rows need a counter account chosen by finance first'), ('SELECT 1 FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST', 'Adjustment requests need a counter account chosen by finance first')]},   # 이미 있는 줄의 상대 계정은 짐작해 채우지 않는다
+ {'file': 'V327__scm_settlement_accounting_policy_version.sql', 'basis': 'WC-474 A (2026-12-25 16:20 승인, 칸 3개는 16:23 확인)', 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*'), ('SCM_SETTLEMENT_CLOSING_REOPENING', '*')],
+  'stop': [("SELECT 1 FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'", 'Closed months need the accounting policy version they were made with'), ('SELECT 1 FROM SCM_SETTLEMENT_CLOSING_REOPENING', 'Reopening rows need the accounting policy version of the closed amounts')]},   # 이미 마감한 달의 기준은 짐작해 채우지 않는다
  # 15번: 임직원 자격 종료
  {'file': 'V330__mbr_employee_eligibility_termination.sql', 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},
