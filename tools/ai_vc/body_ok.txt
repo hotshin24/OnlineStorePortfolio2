@@ -98,3 +98,15 @@ G11	이 코트에 어울리는 바지도
 모양	W32 L34 jeans
 모양	something for a 30 year old
 모양	body lotion 300ml
+모양	신발 250/255 있어요?
+모양	size 38/40 dress
+모양	a 50/50 cotton blend
+모양	26-27 season knitwear
+모양	I'm 30 and need a work coat
+모양	a bag that fits a 13 inch laptop
+모양	Bag about 30cm wide
+모양	Coats between 100-200 thousand won
+모양	240mm 신발
+모양	1.5m scarf
+모양	16 inch bag
+모양	15인치 노트북 가방
