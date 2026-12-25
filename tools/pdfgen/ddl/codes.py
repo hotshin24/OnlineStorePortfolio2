@@ -271,10 +271,10 @@ def collect(work=None, sql=None, later=()):
 
 
 # 회원 정책값은 원본에 차수 칸이 없다. 1차 기능이 읽는 값과 1차 삭제 배치가 쓰는 값
-MBR_P1 = {k for g, k in PR.RANGE if g == 'MEMBER_POLICY'} | {'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD'}
 MBR_PH = {'PAYMENT_PIN_LOCK_COUNT': '2차', 'EMPLOYEE_REVERIFICATION_CYCLE': '2차', 'UNSUBSCRIBE_LINK_VALID_PERIOD': '2차', 'RETURN_ABUSE_RATE': '2차',
           'DORMANT_AFTER_NO_LOGIN': '2차', 'DORMANT_ADVANCE_NOTICE': '2차', 'ANALYTICS_DATA_DELETION_MAX_ATTEMPT': '2차',
           'RECENTLY_VIEWED_DISPLAY_LIMIT': '3차', 'RECENTLY_VIEWED_RETENTION': '3차', 'RESTOCK_SENT_RETENTION': '3차', 'RESTOCK_REQUEST_VALID_PERIOD': '3차', 'RESTOCK_REQUEST_MAX_COUNT': '3차', 'RESTOCK_SEND_MULTIPLIER': '3차'}
+MBR_P1 = ({k for g, k in PR.RANGE if g == 'MEMBER_POLICY'} | {'REFRESH_TOKEN_FAMILY_RETENTION_PERIOD'}) - set(MBR_PH)   # 2차 값도 허용 범위를 가질 수 있다 (CM-58 A)
 def policies(G):
     """1차 정책 그룹 11개의 모든 정책값 (정책값 목록 PDF common/policy_list.py도 읽는다)"""
     out = []
@@ -283,7 +283,7 @@ def policies(G):
         return dict(id=i, cd=cd, ko=clean(ko), en=clean(en), val=clean(val) if val != '[미정]' else '', unit=unit or '', type=ty, min=a or mn or '', max=b or mx or '', desc=clean(desc), basis=clean(basis), uses=uses, phase=ph,
                     edit=PR.edit_yn(gc, cd), seed=ph == '1차' and val not in ('', '[미정]'))
     c = G['cmm']; x = next(x for x in c['G'] if x[0] == 'MEMBER_POLICY')
-    assert {v[0] for v in x[6]} == MBR_P1 | set(MBR_PH), {v[0] for v in x[6]} ^ (MBR_P1 | set(MBR_PH))
+    _mb = (MBR_P1 | set(MBR_PH)) - {k for g, k in PR.NS127 if g == 'MEMBER_POLICY'}; assert {v[0] for v in x[6]} == _mb, {v[0] for v in x[6]} ^ _mb
     out.append(dict(gid=c['GID']['MEMBER_POLICY'], gc='MEMBER_POLICY', ko=x[1], en=x[2], own='MBR', vals=[row('MEMBER_POLICY', c['CODEID'][('MEMBER_POLICY', v[0])], v[0], v[1], v[2], *v[4], v[3], '', [], '1차' if v[0] in MBR_P1 else MBR_PH[v[0]]) for v in x[6]]))
     c = G['prd']; x = next(x for x in c['G'] if x[0] == 'PRODUCT_POLICY')
     out.append(dict(gid=c['GID']['PRODUCT_POLICY'], gc='PRODUCT_POLICY', ko=x[1], en=x[2], own='PRD', vals=[row('PRODUCT_POLICY', c['CODEID'][('PRODUCT_POLICY', v[0])], v[0], v[1], v[2], *v[4], v[3], '', [], '1차') for v in x[6]]))
@@ -300,6 +300,11 @@ def policies(G):
     g = G['sys']
     out.append(dict(gid=g['GID']['SYSTEM_POLICY'], gc='SYSTEM_POLICY', ko='시스템 정책 기준값', en='System Policy Threshold', own='SYS',
                     vals=[row('SYSTEM_POLICY', g['CODEID'][('SYSTEM_POLICY', r[0])], r[0], r[1], r[2], r[3], r[5], r[6], '', '', r[9], r[8], [r[7]], r[10]) for r in g['POLICY']]))
+    import policy_ns127 as N2   # 여러 도메인에 더한 2차 기준값 (NS-127 A)
+    for gc, cd, ko, en, val, unit, desc, basis, use in N2.V:
+        g = next((x for x in out if x['gc'] == gc), None)
+        if g is None: continue   # 프로모션·클레임의 정책값 목록은 아직 이 함수가 읽지 않는다. V 파일은 common/sysvals_p2.py가 만든다
+        g['vals'].append(row(gc, N2.ID[(gc, cd)], cd, ko, en, val, unit, 'INTEGER', '', '', desc + '.' + PR.note(gc, cd), basis, [use], '2차'))
     return out
 
 
