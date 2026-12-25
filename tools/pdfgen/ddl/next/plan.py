@@ -62,11 +62,20 @@ UNITS = [
     {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'merged': True, 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
     # 27번: 협력사 지급 계좌와 지급 건의 계좌 칸. 원본은 10번의 sou/phase4e.py
-    {'file': 'V153__scm_supplier_bank_account.sql', 'basis': 'WC-428 C, 계좌표 A, 지급건계좌칸 A (2026-12-25 11:29 승인)',
+    {'file': 'V153__scm_supplier_bank_account.sql', 'merged': True, 'basis': 'WC-428 C, 계좌표 A, 지급건계좌칸 A (2026-12-25 11:29 승인)',
      'tables': [('sou', 'SCM_SUPPLIER_BANK_ACCOUNT')], 'changes': [('SCM_SUPPLIER_PAYMENT', '*')], 'drops': [('SCM_SUPPLIER_PAYMENT', 'OVERDUE_DAY_CNT')],
      'stop': [("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD NOT IN ('DRAFT', 'SUPPLIER_CONFIRMED', 'CANCELED')", 'Requested or paid supplier payments have no approved bank account'),
               ("SELECT 1 FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_TYPE_CD = 'LATE_INTEREST'", 'Late interest rows need their due date and paid date copied first')]},
-    {'file': 'V154__code_scm_supplier_bank_account.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V154__code_scm_supplier_bank_account.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 27번: 운영자재 창고 이동, 월 자료의 이동 칸, 검수 대금 판단 기록. 원본은 10번의 inv/phase4.py, sou/phase4g.py
+    {'file': 'V156__scm_supply_transfer_inspection_decision.sql', 'basis': 'IC-603 A, WC-439 A, WC-440 A (2026-12-25 11:54 승인)',
+     'changes': [('INV_SUPPLY_LEDGER', '*'), ('INV_SUPPLY_MONTHLY_SNAPSHOT', '*'), ('SCM_DELIVERY_RECEIPT', '*'), ('SCM_SUPPLIER_PAYMENT', '*')]},
+    {'file': 'V157__code_scm_supply_transfer.sql', 'basis': '위와 같음, 공통코드 CM-9 A', 'codes': True},
+    # 27번: 정산 19개와 세트 원가 배분. 원본은 10번의 stl/phase4.py, sou/phase4f.py. PG 지급 합계(SCM_SETTLEMENT_PG_PAYOUT)는 WC-444·447의 답 뒤에 따로
+    {'file': 'V158__scm_settlement.sql', 'basis': 'WC-405 A, WC-412 A, WC-418~WC-425 A, WC-427 A, WC-431~WC-434 A, WC-443 A (2026-12-25 08:12, 09:57, 11:18, 11:20, 11:54 승인)',
+     'tables': [('stl', 'SCM_SETTLEMENT_' + x) for x in ('AFFILIATE', 'EXTERNAL_FILE', 'MONTHLY_CLOSING', 'PG_FEE_CONTRACT', 'PG_TRANSACTION', 'REVENUE_LEDGER', 'FREIGHT_COST_ALLOCATION', 'EXTERNAL_FILE_LINE', 'BANK_TRANSACTION', 'RECONCILIATION_RUN', 'RECONCILIATION_DIFFERENCE', 'ADJUSTMENT_LEDGER', 'ITEM_MONTHLY_COST', 'MONTHLY_REVENUE', 'MONTHLY_BALANCE', 'MONTHLY_VAT', 'JOURNAL_SUMMARY', 'AFFILIATE_PAYOUT', 'OPENING_BALANCE')]},
+    {'file': 'V159__scm_set_cost_allocation.sql', 'basis': 'WC-412 A (2026-12-25 11:20 승인)', 'tables': [('sou', 'SCM_SET_COST_ALLOCATION')]},
+    {'file': 'V160__code_scm_settlement.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
