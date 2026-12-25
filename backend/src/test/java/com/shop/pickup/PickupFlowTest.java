@@ -1354,7 +1354,7 @@ class PickupFlowTest {
         freeReturns(0);
         for (boolean smallFirst : new boolean[]{true, false}) {
             Made[] m = oneBox();
-            for (Made x : m) jdbc.update("UPDATE ORD_ORDER SET REMOTE_AREA_DELIVERY_FEE_AMT = 5000 WHERE ORDER_NO = ?", x.orderNo());
+            for (Made x : m) jdbc.update("UPDATE ORD_ORDER SET DELIVERY_FEE_DISCOUNT_AMT = DELIVERY_FEE_DISCOUNT_AMT + 5000, DELIVERY_FEE_DISCOUNT_REASON_CD = COALESCE(DELIVERY_FEE_DISCOUNT_REASON_CD, 'GRADE_BENEFIT'), REMOTE_AREA_DELIVERY_FEE_AMT = 5000 WHERE ORDER_NO = ?", x.orderNo());
             inspect(smallFirst ? m[0] : m[1], 1);
             inspect(smallFirst ? m[1] : m[0], 1);
             assertThat(List.of(refunds(m[0]).size(), refunds(m[1]).size())).containsExactly(1, 1);
