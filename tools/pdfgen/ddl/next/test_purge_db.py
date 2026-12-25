@@ -37,6 +37,7 @@ def dangling():
         if not c.startswith('DLV_') and c != 'PRM_DISCOUNT_POLICY_BUDGET_LEDGER': continue   # 결제 원장·불일치는 번호 값만 남는다(NOT_NEEDED). 쿠폰은 아래에서 따로 본다
         k = {'ORD_ORDER': 'ORDER_ID', 'ORD_ORDER_ITEM': 'ORDER_ITEM_ID', 'PAY_PAYMENT': 'PAYMENT_ID', 'CLM_CLAIM': 'CLAIM_ID', 'CLM_CLAIM_ITEM': 'CLAIM_ITEM_ID'}[p]
         q.append(f"SELECT CONCAT('끊긴 참조 {c}.{k} ', COUNT(*)) FROM {c} x WHERE x.{k} IS NOT NULL AND x.{k} < 90000 AND NOT EXISTS (SELECT 1 FROM {p} y WHERE y.{k} = x.{k}) HAVING COUNT(*) > 0;")
+    q.append("SELECT CONCAT('지운 주문이 쓴 쿠폰이 남음 ', COUNT(*)) FROM PRM_MEMBER_COUPON c WHERE c.USED_ORDER_ID < 90000 AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.ORDER_ID = c.USED_ORDER_ID) HAVING COUNT(*) > 0;")
     q.append("SELECT CONCAT('끊긴 상품평 이력 ', COUNT(*)) FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = 'PRM_REVIEW' AND NOT EXISTS (SELECT 1 FROM PRM_REVIEW r WHERE r.REVIEW_ID = h.TARGET_ROW_ID) HAVING COUNT(*) > 0;")
     return ''.join(q)
 def sweep(m, ids, twice=True):
