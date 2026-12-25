@@ -44,6 +44,8 @@ public class DataChangeLog {
             Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
             Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.USE_YN", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.ITEM_STOP_REASON_CD", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),

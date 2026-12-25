@@ -347,6 +347,9 @@ public enum ErrorCode {
     RECEIPT_STATE_CONFLICT(HttpStatus.CONFLICT),           // 지금 작업 상태에서 할 수 없음
     RECEIPT_ALREADY_OPEN(HttpStatus.CONFLICT),             // 같은 입고 예정에 끝나지 않은 입고가 있음. receiptNo에 그 번호
     RECEIPT_QTY_EXCEEDED(HttpStatus.CONFLICT),             // 예정보다 많이 받거나 받은 것보다 많이 검수함
+    SUPPLY_NOT_FOUND(HttpStatus.NOT_FOUND),                // 운영자재 품목, 현재고, 원장이 없음 (4차)
+    SUPPLY_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 운영자재 값이 틀림
+    SUPPLY_STATE_CONFLICT(HttpStatus.CONFLICT),            // 이미 사용 중, 같은 규격의 박스가 사용 중, 장부가 바뀜, 재고가 0보다 작아짐
     EXCHANGE_RATE_NOT_FOUND(HttpStatus.NOT_FOUND),         // 환율 행이 없음 (4차 해외 조달)
     EXCHANGE_RATE_INPUT_INVALID(HttpStatus.BAD_REQUEST),   // 환율 값이 틀림
     EXCHANGE_RATE_STATE_CONFLICT(HttpStatus.CONFLICT),     // 기간이 겹치거나, 이미 정정·확인했거나, 넣은 사람이 확인하려 함
