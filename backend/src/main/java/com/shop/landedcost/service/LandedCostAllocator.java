@@ -36,7 +36,7 @@ import java.util.TreeMap;
 @Transactional(propagation = Propagation.MANDATORY)
 public class LandedCostAllocator {
 
-    static final String AMT = "금액", CHARGES = "청구", ESTIMATE = "추정", APPROVED_BY = "승인관리자";
+    static final String AMT = "금액", CHARGES = "청구", ESTIMATE = "추정", APPROVED_BY = "승인관리자", PAST = "지난추정";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final LandedCostMapper mapper;
@@ -78,15 +78,23 @@ public class LandedCostAllocator {
             n.put(AMT, share);
             ArrayNode ids = n.putArray(CHARGES);
             cs.forEach(x -> ids.add(x.landedCostChargeId));
-            JsonNode est = old == null || old.get(g.getKey()) == null ? null : old.get(g.getKey()).get(ESTIMATE);
-            if (est != null && est.get(APPROVED_BY) != null) n.set(ESTIMATE, est);   // 금액은 청구로 바뀌고, 앞서 승인한 추정의 기록은 남는다
+            if (old != null && old.get(g.getKey()) != null) keep(old.get(g.getKey()), n);
             sum = sum.add(share);
         }
-        // 해상으로 추정했는데 항공 청구가 온 것처럼 유형이 달라져도, 승인한 추정의 기록은 금액 없이 남긴다
-        if (old != null) for (Map.Entry<String, JsonNode> e : old.properties()) if (out.get(e.getKey()) == null && e.getValue().get(ESTIMATE) != null && e.getValue().get(ESTIMATE).get(APPROVED_BY) != null)
-            out.putObject(e.getKey()).set(ESTIMATE, e.getValue().get(ESTIMATE));
+        // 해상으로 추정했는데 항공 청구가 온 것처럼 유형이 달라져도 추정의 기록은 금액 없이 남긴다
+        if (old != null) for (Map.Entry<String, JsonNode> e : old.properties()) if (out.get(e.getKey()) == null) {
+            ObjectNode n = JSON.createObjectNode();
+            keep(e.getValue(), n);
+            if (!n.isEmpty()) out.set(e.getKey(), n);
+        }
         c.landedCostJson = out.isEmpty() ? null : JSON.writeValueAsString(out);
         c.landedCostAmt = sum;
+    }
+
+    /** 금액은 청구로 바뀌어도 추정과 그 판단의 기록은 옮긴다 (WC-456 A). 승인받지 못한 채 청구가 온 추정도 남는다 */
+    private static void keep(JsonNode from, ObjectNode to) {
+        if (from.get(ESTIMATE) != null) to.set(ESTIMATE, from.get(ESTIMATE));
+        if (from.get(PAST) != null) to.set(PAST, from.get(PAST));
     }
 
     /** 원가 행을 저장한 뒤: 다 나눈 묶음의 청구는 배분 완료로, 입고 정정으로 다시 모자라진 묶음은 받음으로 */

@@ -49,7 +49,7 @@
     -->
     <select id="findDeliveries" resultType="map">
         SELECT CONCAT(d.ROOT_ID, ':', d.PLAN_ID) AS DELIVERY_KEY, dr.DELIVERY_RECEIPT_ID, rr.RECEIPT_NO, rr.ARRIVED_AT, dr.SUBCONTRACT_ACT_APPLIED_YN, dr.INSPECTION_NOTIFIED_AT,
-               <include refid="decidedQty"><property name="t" value="dr"/><property name="kind" value="DEFECT_PAYMENT"/><property name="decision" value="PAY"/></include> AS DEFECT_PAY_QTY, <include refid="decidedQty"><property name="t" value="dr"/><property name="kind" value="DEEMED_PASSED"/><property name="decision" value="HOLD"/></include> AS DEEMED_HOLD_QTY,
+               <include refid="com.shop.payable.mapper.PayableMapper.decidedQty"><property name="t" value="dr"/><property name="kind" value="DEFECT_PAYMENT"/><property name="decision" value="PAY"/></include> AS DEFECT_PAY_QTY, <include refid="com.shop.payable.mapper.PayableMapper.decidedQty"><property name="t" value="dr"/><property name="kind" value="DEEMED_PASSED"/><property name="decision" value="HOLD"/></include> AS DEEMED_HOLD_QTY,
                (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT q ON q.RECEIPT_ID = l.RECEIPT_ID
                  WHERE COALESCE(q.ORIGINAL_RECEIPT_ID, q.RECEIPT_ID) = d.ROOT_ID AND q.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = d.PLAN_ID AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE') AS RECEIVED_QTY,
                COALESCE(n.INSPECTED_QTY, 0) AS INSPECTED_QTY, COALESCE(n.DEFECTIVE_QTY, 0) AS DEFECTIVE_QTY,
@@ -77,14 +77,14 @@
                      (SELECT COALESCE(SUM(IF(v.VENDOR_RETURN_TYPE_CD = 'DEDUCT_ONLY', COALESCE(dr.INSPECTION_FAILED_QTY, 0), v.RETURN_QTY)), 0) FROM SCM_VENDOR_RETURN v JOIN SCM_DELIVERY_RECEIPT dr ON dr.DELIVERY_RECEIPT_ID = v.DELIVERY_RECEIPT_ID
                        WHERE (v.VENDOR_RETURN_STATUS_CD IN ('CARRIED_OUT', 'COMPLETED') OR v.VENDOR_RETURN_STATUS_CD = 'APPROVED' AND v.VENDOR_RETURN_TYPE_CD = 'RETURN_REPLACE')
                          AND EXISTS (SELECT 1 FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID WHERE c.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND l.RECEIPT_ID = dr.RECEIPT_ID AND l.INBOUND_PLAN_ID = dr.INBOUND_PLAN_ID))
-                     + (SELECT COALESCE(SUM(IF(j.KIND = 'REVERSAL', -j.QTY, j.QTY)), 0) FROM SCM_DELIVERY_RECEIPT dr JOIN <include refid="decisions"><property name="t" value="dr"/></include> WHERE j.DECISION = 'PAY' AND IF(j.KIND = 'REVERSAL', j.REV, j.KIND) = 'DEFECT_PAYMENT'
+                     + (SELECT COALESCE(SUM(IF(j.KIND = 'REVERSAL', -j.QTY, j.QTY)), 0) FROM SCM_DELIVERY_RECEIPT dr JOIN <include refid="com.shop.payable.mapper.PayableMapper.decisions"><property name="t" value="dr"/></include> WHERE j.DECISION = 'PAY' AND IF(j.KIND = 'REVERSAL', j.REV, j.KIND) = 'DEFECT_PAYMENT'
                          AND EXISTS (SELECT 1 FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID WHERE c.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND l.RECEIPT_ID = dr.RECEIPT_ID AND l.INBOUND_PLAN_ID = dr.INBOUND_PLAN_ID))) AS DECIDED_QTY,
                IF(o.PAYMENT_TERM_CD IN ('SHIPMENT_BASED', 'PREPAID_BALANCE'), 'Y', 'N') AS PAY_ON_SHIPMENT_YN
     </sql>
     <sql id="inspectedOfItem">FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_INSPECTION_LINE il ON il.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID JOIN SCM_RECEIPT_INSPECTION n ON n.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID
                  WHERE c.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND n.WORK_STATUS_CD = 'COMPLETED'</sql>
     <select id="findShipmentDeliveries" resultType="map">
-        SELECT CONCAT('S:', i.CARGO_SHIPMENT_ITEM_ID) AS DELIVERY_KEY, s.BILL_OF_LADING_NO AS RECEIPT_NO, i.SHIPPED_QTY AS RECEIVED_QTY, <include refid="shipmentQty"/>,
+        SELECT CONCAT('S:', i.CARGO_SHIPMENT_ITEM_ID) AS DELIVERY_KEY, s.BILL_OF_LADING_NO AS RECEIPT_NO, i.SHIPPED_QTY AS RECEIVED_QTY, <include refid="com.shop.payable.mapper.PayableMapper.shipmentQty"/>,
                (SELECT COALESCE(SUM(g.LEDGER_QTY), 0) FROM SCM_PURCHASE_LEDGER g WHERE g.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND g.SUPPLIER_PAYMENT_ID IS NOT NULL) AS IN_PAYMENT_QTY,
                (SELECT COALESCE(SUM(g.LEDGER_QTY), 0) FROM SCM_PURCHASE_LEDGER g WHERE g.CARGO_SHIPMENT_ITEM_ID = i.CARGO_SHIPMENT_ITEM_ID AND g.SUPPLIER_PAYMENT_ID IS NULL AND g.PURCHASE_LEDGER_ID <include refid="in"/>) AS SELECTED_QTY
           FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = i.CARGO_SHIPMENT_ID JOIN SCM_PURCHASE_ORDER_LINE ol ON ol.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID

@@ -180,8 +180,16 @@ class ForeignPurchaseTest extends PayableTestSupport {
         as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "Q-1", dec(60_000)), PDF));
         assertThat(both(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1", dec(60_000)), BOSS, () -> estimates.approve(BOSS, s[0], "Q-1", dec(60_000)))).filteredOn(x -> x == ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT).hasSize(1);
         assertThat(costs()).containsExactly("PROVISIONAL 60 1110000 18500.0000");
-        as(CLERK, () -> estimates.remove(s[0], false));
+        as(CLERK, () -> estimates.remove(CLERK, s[0], false, "견적서를 잘못 골랐다"));
         assertThat(costs()).containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-2", dec(90_000)), PDF));
+        as(BOSS, () -> estimates.remove(BOSS, s[0], true, "계약서의 금액과 다르다"));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.SEA_FREIGHT.\"지난추정\"[0].\"까닭\"')), ' / ', JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.AIR_FREIGHT.\"지난추정\"[0].\"판단\"')), ' ',"
+                + " JSON_EXTRACT(LANDED_COST_JSON, '$.AIR_FREIGHT.\"지난추정\"[0].\"판단관리자\"')) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ?", String.class, s[1])).isEqualTo("견적서를 잘못 골랐다 / 반려 " + BOSS);
+        // 승인 권한이 있는 사람도 자기가 넣은 것은 승인하지 못한다
+        as(BOSS, () -> estimates.request(BOSS, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-3", dec(80_000)), PDF));
+        code(BOSS, () -> estimates.approve(BOSS, s[0], "C-3", dec(80_000)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        as(CLERK, () -> estimates.remove(CLERK, s[0], false, "다시 넣음"));
         as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-2", dec(90_000)), PDF));
         assertThat(estimates.view(s[0], CLERK)).containsEntry("approvable", false).containsEntry("documentNo", "C-2");
         assertThat(estimates.view(s[0], OTHER)).containsEntry("approvable", true);

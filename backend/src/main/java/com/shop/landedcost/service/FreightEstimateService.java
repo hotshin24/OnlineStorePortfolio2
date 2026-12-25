@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.math.BigDecimal;
@@ -30,6 +31,7 @@ import static com.shop.landedcost.service.LandedCostAllocator.AMT;
 import static com.shop.landedcost.service.LandedCostAllocator.APPROVED_BY;
 import static com.shop.landedcost.service.LandedCostAllocator.CHARGES;
 import static com.shop.landedcost.service.LandedCostAllocator.ESTIMATE;
+import static com.shop.landedcost.service.LandedCostAllocator.PAST;
 
 /**
  * 청구서가 오지 않은 배의 운임을 견적서나 계약의 금액으로 임시 계산한다 (WC-454 조건부 A, 10번 2026-12-25).
@@ -43,7 +45,7 @@ import static com.shop.landedcost.service.LandedCostAllocator.ESTIMATE;
 @Service
 public class FreightEstimateService {
 
-    private static final String DOC_KIND = "문서종류", DOC_NO = "문서번호", FILE = "파일번호", SHA = "지문", REQUESTED_BY = "요청관리자", APPROVED_AT = "승인일시", PROPOSED = "제안금액", TOTAL = "문서금액";
+    private static final String DOC_KIND = "문서종류", DOC_NO = "문서번호", FILE = "파일번호", SHA = "지문", REQUESTED_BY = "요청관리자", APPROVED_AT = "승인일시", PROPOSED = "제안금액", TOTAL = "문서금액", REQUESTED_AT = "요청일시", DECISION = "판단", DECIDED_BY = "판단관리자", DECIDED_AT = "판단일시", REASON = "까닭";
     private static final Set<String> TYPES = Set.of("SEA_FREIGHT", "AIR_FREIGHT"), KINDS = Set.of("QUOTE", "CONTRACT");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -102,8 +104,9 @@ public class FreightEstimateService {
             if (amt.signum() <= 0) throw conflict("도착한 수량이 실은 수량보다 많아 더 나눌 운임이 없습니다.");
             given.merge(k, amt, BigDecimal::add);
             ObjectNode root = json(c), n = JSON.createObjectNode();
-            n.put(DOC_KIND, f.documentKind()).put(DOC_NO, no).put(FILE, file.path()).put(SHA, HexFormat.of().formatHex(file.sha256())).put(TOTAL, total).put(REQUESTED_BY, me).put(PROPOSED, amt);
-            root.putObject(f.landedCostTypeCd()).set(ESTIMATE, n);
+            n.put(DOC_KIND, f.documentKind()).put(DOC_NO, no).put(FILE, file.path()).put(SHA, HexFormat.of().formatHex(file.sha256())).put(TOTAL, total).put(REQUESTED_BY, me).put(REQUESTED_AT, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS).toString()).put(PROPOSED, amt);
+            if (root.get(f.landedCostTypeCd()) == null) root.putObject(f.landedCostTypeCd());
+            ((ObjectNode) root.get(f.landedCostTypeCd())).set(ESTIMATE, n);
             save(c, root);
             sum = sum.add(amt);
         }
@@ -132,17 +135,20 @@ public class FreightEstimateService {
         return sum;
     }
 
-    /** 추정을 거둔다. 승인한 것도 원가가 확정되기 전이면 거둘 수 있다. pendingOnly면 승인을 기다리는 것만 (승인자의 반려) */
+    /** 추정을 거둔다. 승인한 것도 원가가 확정되기 전이면 거둘 수 있다. pendingOnly면 승인을 기다리는 것만 (승인자의 반려). 누가 왜 거뒀는지는 `지난추정`에 남고 지우지 않는다 (WC-456 A) */
     @Transactional
-    public BigDecimal remove(long shipmentId, boolean pendingOnly) {
+    public BigDecimal remove(long me, long shipmentId, boolean pendingOnly, String reason) {
+        String at = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS).toString();
         List<ReceiptCostRow> found = lock(shipmentId).stream().filter(c -> estimate(c) != null && (!pendingOnly || pending(c))).toList();
         if (found.isEmpty()) throw conflict("거둘 운임 추정이 없습니다.");
         BigDecimal sum = BigDecimal.ZERO;
         for (ReceiptCostRow c : found) {
             Map.Entry<String, JsonNode> e = estimate(c);
             sum = sum.add(new BigDecimal(e.getValue().get(PROPOSED).asString()));
-            ObjectNode root = json(c);
-            root.remove(e.getKey());
+            ObjectNode root = json(c), type = (ObjectNode) root.get(e.getKey()), n = (ObjectNode) type.remove(ESTIMATE);
+            type.remove(AMT);
+            n.put(DECISION, pendingOnly ? "반려" : "거둠").put(DECIDED_BY, me).put(DECIDED_AT, at).put(REASON, reason);
+            (type.get(PAST) == null ? type.putArray(PAST) : (ArrayNode) type.get(PAST)).add(n);
             save(c, root);
         }
         return sum;

@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * 배의 운임 추정 (WC-454 조건부 A). 넣기와 거두기는 메뉴 SCM_IMPORT_COST의 WRITE와 담당 브랜드.
- * <p>승인은 같은 메뉴의 APPROVE인데 그 권한 행이 아직 없다(WC-456 답 대기). 행이 생기기 전에는 누구도 승인하지 못해 403이고, 추정이 원가에 들어가지 않는다.
+ * <p>승인은 같은 메뉴의 APPROVE이고 재무 승인자와 최고 관리자가 갖는다(WC-456 A). 권한 행은 27번의 V 파일로 온다. 행이 생기기 전에는 누구도 승인하지 못해 403이고, 추정이 원가에 들어가지 않는다.
  */
 @RestController
 @RequestMapping("/api/admin/cargo-shipments/{shipmentId}/freight-estimate")
@@ -79,7 +79,7 @@ public class AdminFreightEstimateController {
     @AdminPermission(menu = "SCM_IMPORT_COST", action = "APPROVE")
     public void reject(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long shipmentId, @RequestBody Reason b) {
         String why = why(b);
-        log(p, req, "STATUS_CHANGE", shipmentId, "운임 추정 반려", null, estimates.remove(shipmentId, true), why);
+        log(p, req, "STATUS_CHANGE", shipmentId, "운임 추정 반려", null, estimates.remove(p.adminUserId(), shipmentId, true, why), why);
     }
 
     @PostMapping("/withdraw")
@@ -88,7 +88,7 @@ public class AdminFreightEstimateController {
     public void withdraw(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long shipmentId, @RequestBody Reason b) {
         authz.requireBrands(p.adminUserId(), queries.brandsOfShipment(shipmentId));
         String why = why(b);
-        log(p, req, "STATUS_CHANGE", shipmentId, "운임 추정 거둠", null, estimates.remove(shipmentId, false), why);
+        log(p, req, "STATUS_CHANGE", shipmentId, "운임 추정 거둠", null, estimates.remove(p.adminUserId(), shipmentId, false, why), why);
     }
 
     @GetMapping("/document")
