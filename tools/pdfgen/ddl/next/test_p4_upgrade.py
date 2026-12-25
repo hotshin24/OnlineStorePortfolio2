@@ -161,7 +161,8 @@ BREAK += [('원장에는 84만 원인데 청구에는 90만 원을 받았다고 
  ('다른 선적의 상품을 잃었다고 적음', CL("LOSS_ITEM_JSON = JSON_SET(LOSS_ITEM_JSON, '$[0].cargoShipmentItemId', 999)"), 'CARGO_CLAIM_ITEMS'), ('보험금을 포워더에게 청구', CL('COUNTERPARTY_VENDOR_ID = 93'), 'CARGO_CLAIM_COUNTERPARTY'),
  ('원장에는 600달러인데 청구에는 610달러를 받았다고 적음', CL('RECEIVED_FOREIGN_AMT = 610'), 'CARGO_CLAIM_RECEIVED'), ('수수료 1만 원을 9천 원으로 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'ADJUSTMENT_AMT = 9000', 'ADJUSTMENT_LEDGER_ID = 4'), 'CARGO_CLAIM_BANK'),
  ('맞춘 입금이 없는 회수 줄', "DELETE FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE BANK_TRANSACTION_ID = 4;", 'CARGO_CLAIM_BANK'), ('달러 청구인데 유로로 받았다고 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', "CURRENCY_CD = 'EUR'", 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_CURRENCY'),
- ('600달러를 60달러로 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'FOREIGN_AMT = -60', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE')]
+ ('600달러를 60달러로 적음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', 'FOREIGN_AMT = -60', 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE'),
+ ('견줄 고시 환율이 없음', X('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', "OCCURRED_AT = '2026-10-01 10:00:00'", 'ADJUSTMENT_LEDGER_ID = 3'), 'CARGO_CLAIM_RATE')]
 def CP(t, pk, src, **k):
     # 행 하나를 베껴 칸 몇 개만 바꿔 넣는다
     body = next(b for f in VN.vfiles() for b in re.findall(r'CREATE TABLE ' + t + r' \((.*?)\n\)', open(f, encoding='utf8').read(), re.S))
