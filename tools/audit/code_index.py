@@ -9,7 +9,7 @@ locks-<커밋>.jsonl: 트랜잭션을 여는 메서드마다 처음 손대는 �
 import collections, glob, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); MAIN = ROOT + '/backend/src/main/'
 BLIND = dict(usages=['SQL의 이름을 ${ }로 끼워 넣거나 Java에서 글로 이어 붙인 곳', 'SELECT * 로 읽는 곳', 'Java와 화면에서 같은 이름의 칸이 여러 표에 있을 때(그 칸의 Java·화면 자리는 적지 않음)', '이름을 바꿔 담는 곳(AS 별칭 뒤의 쓰임)', '저장소 밖의 도구나 사람이 직접 하는 조회'],
-             locks=['if 갈래를 모두 이어 적음. 실제로는 함께 일어나지 않는 차례일 수 있음', '반복문 안의 행 차례(같은 표의 어느 행부터 잠그나)', '외래 키 확인이나 색인 때문에 DB가 스스로 잡는 잠금', '람다가 도는 때', '커밋 뒤로 미룬 일(AfterRelease, afterCommit)은 빼고 적음', 'DB 이벤트와 프로시저 안의 잠금', '한 메서드가 트랜잭션을 여러 번 열 때 그 사이의 경계(severalTx로 표시만 함)'])
+             locks=['if 갈래를 모두 이어 적음. 실제로는 함께 일어나지 않는 차례일 수 있음', '반복문 안의 행 차례(같은 표의 어느 행부터 잠그나)', '외래 키 확인이나 색인 때문에 DB가 스스로 잡는 잠금', '람다가 도는 때', '커밋 뒤로 미룬 일(AfterRelease, afterCommit)은 빼고 적음', 'DB 이벤트와 프로시저 안의 잠금', '표 이름을 ${ }로 받는 잠금(차례에 "(표를 모름)"으로 적음)', '한 메서드가 트랜잭션을 여러 번 열 때 그 사이의 경계(severalTx로 표시만 함)'])
 WORD = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b'); camel = lambda c: re.sub(r'_([a-z0-9])', lambda m: m.group(1).upper(), c.lower())
 rel = lambda p: os.path.relpath(p, ROOT); read = lambda p: open(p, encoding='utf-8').read()
 
@@ -40,6 +40,11 @@ def mappers(known):
         for r in q.inc:
             k = tuple(r.rsplit('.', 1))
             if k in out: parts.setdefault(k, []).append(q)
+    for _ in range(3):      # FROM이 조각 안에만 있는 문장. 조각이 조각을 부르는 깊이는 3이면 넉넉하다
+        for k, users in parts.items():
+            for u in users:
+                for a, t in out[k].alias.items(): u.alias.setdefault(a, t)
+                u.tables = list(dict.fromkeys(u.tables + out[k].tables))
     for k, users in parts.items():      # 조각이 표를 스스로 적지 않으면 쓰는 문장의 표와 별칭으로 본다
         for u in users:
             for a, t in u.alias.items(): out[k].alias.setdefault(a, t)
@@ -129,7 +134,7 @@ def locks(cols):
         t = q.text; w = re.match(r'\s*(?:INSERT\s+(?:IGNORE\s+)?INTO|UPDATE|DELETE\s+(?:\w+\s+)?FROM)\s+([A-Z][A-Z0-9_]+)', t); shared = 'FOR SHARE' in t
         if 'FOR UPDATE' in t or shared:
             m = re.search(r'FOR (?:UPDATE|SHARE)\s+OF\s+([\w, ]+?)(?:\s+(?:SKIP|NOWAIT|ORDER)|\s*$|\n|\))', t); of = [q.alias[a.strip()] for a in m.group(1).split(',') if a.strip() in q.alias] if m else q.tables
-            for x in of: yield x, 'SHARE' if shared else 'LOCK', q
+            for x in of or ['(표를 모름)']: yield x, 'SHARE' if shared else 'LOCK', q
         elif w and w.group(1) in cols: yield w.group(1), 'INSERT' if re.match(r'\s*INSERT', t) else 'WRITE', q
     step = [0]
     def walk(c, m, path, out, depth=0):
@@ -167,7 +172,7 @@ def locks(cols):
         os_ = [o for o in r['order'] if o['how'] != 'INSERT']
         for i, a in enumerate(os_):
             for b in os_[i + 1:]:
-                if b['step'] != a['step']: before[a['table'], b['table']].append((r['entry'], {o['table'] for o in os_[:i] if o['how'] == 'LOCK'}))
+                if b['step'] != a['step'] and '(표를 모름)' not in (a['table'], b['table']): before[a['table'], b['table']].append((r['entry'], {o['table'] for o in os_[:i] if o['how'] == 'LOCK'}))
     pairs = []
     for a, b in sorted(before):
         if a < b and (b, a) in before:

@@ -7,6 +7,9 @@ XML = '''<mapper namespace="com.x.XMapper">
 <select id="lockA">SELECT <include refid="cols"/> FROM AAA_ONE WHERE AAA_ID = #{id} FOR UPDATE</select>
 <select id="lockB">SELECT b.SHARED_CD FROM BBB_TWO b JOIN AAA_ONE a ON a.AAA_ID = b.AAA_ID FOR UPDATE OF b</select>
 <select id="lockBoth">SELECT SHARED_CD FROM BBB_TWO b JOIN AAA_ONE a ON a.AAA_ID = b.AAA_ID FOR UPDATE</select>
+<sql id="fromB">FROM BBB_TWO b</sql>
+<select id="lockFrag">SELECT 1 <include refid="fromB"/> WHERE b.BBB_ID = 1 FOR UPDATE OF b</select>
+<select id="lockAny">SELECT 1 FROM ${table} FOR UPDATE</select>
 <insert id="hist">INSERT INTO CCC_HIST (CCC_ID) VALUES (1)</insert>
 </mapper>'''
 SVC = '''package com.x;
@@ -28,6 +31,8 @@ FILES = {'resources/mapper/x/X.xml': XML, 'java/com/x/XMapper.java': 'package co
     @Transactional
     void later() { mapper.lockA(1); mapper.hist(); AfterRelease.run(() -> { mapper.lockB(); }); }
     @Transactional
+    void frag() { mapper.lockFrag(); mapper.lockAny(); }
+    @Transactional
     void same() { mapper.lockBoth(); }
     @Transactional(readOnly = true)
     void look() { mapper.lockB(); mapper.lockA(1); }''')}
@@ -38,11 +43,11 @@ def main():
         c.ROOT, c.MAIN = d, d + '/backend/src/main/'
         for p, s in FILES.items(): os.makedirs(os.path.dirname(c.MAIN + p), exist_ok=True); open(c.MAIN + p, 'w').write(s)
         os.makedirs(d + '/db/migration'); ls, ps, _ = c.locks(COLS); o = {r['entry']: [(x['table'], x['how']) for x in r['order']] for r in ls}; A, B, H = ('AAA_ONE', 'LOCK'), ('BBB_TWO', 'LOCK'), ('CCC_HIST', 'INSERT')
-        assert o == {'Good.ab': [A, H, B], 'Good.nested': [B, A], 'Good.argFirst': [A, B], 'Good.later': [A, H], 'Good.same': [B, A]}, o      # MANDATORY와 readOnly는 뿌리가 아니고, 미룬 일은 뺀다
+        assert o == {'Good.ab': [A, H, B], 'Good.nested': [B, A], 'Good.argFirst': [A, B], 'Good.later': [A, H], 'Good.same': [B, A], 'Good.frag': [B, ('(표를 모름)', 'LOCK')]}, o      # MANDATORY와 readOnly는 뿌리가 아니고, 미룬 일은 뺀다
         assert len(ps) == 1 and ps[0]['tables'] == ['AAA_ONE', 'BBB_TWO'] and ps[0]['firstThen'] == ['Good.ab', 'Good.argFirst'] and ps[0]['opposite'] == ['Good.nested'] and ps[0]['commonFirst'] == [], ps      # 한 문장이 함께 잡은 same은 짝에 넣지 않는다
         u = {(x['table'], x['column'], x['how']): x['lines'] for x in c.usages(COLS)}; assert u['AAA_ONE', 'ONLY_A_CD', 'EXACT'] == [3] and u['BBB_TWO', 'SHARED_CD', 'EXACT'] == [5] and ('AAA_ONE', 'SHARED_CD', 'MAYBE') in u and ('BBB_TWO', 'SHARED_CD', 'MAYBE') in u, u
         x = c.args('a, f(b, c), (d) -> e) z', 0); assert x == (3, 21), x
-    print('통과: 잠금 차례 6가지, 거꾸로인 짝, 칸을 쓰는 곳의 확실함')
+    print('통과: 잠금 차례 7가지, 거꾸로인 짝, 칸을 쓰는 곳의 확실함')
 
 
 if __name__ == '__main__': main()
