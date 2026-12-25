@@ -215,7 +215,7 @@ public class PickupRequestService {
             boolean withdrawn = "WITHDRAWN".equals(r.claimStatusCd);
             k.cancelReason = withdrawn ? "CLAIM_WITHDRAWN" : reasonCd;
             k.requestCancelReason = k.cancelReason;
-            if (!withdrawn && reasonCd.equals("CUSTOMER_SEND") && r.claimId != null) mapper.updateClaimPickupMethod(method(r.claimId, reasonCd, now));
+            if (!withdrawn && reasonCd.equals("CUSTOMER_SEND") && r.claimId > 0) mapper.updateClaimPickupMethod(method(r.claimId, reasonCd, now));
             if (open(k, r).stream().anyMatch(w -> plan.boxes().stream().noneMatch(b -> b.pickupWaybillId.equals(w.pickupWaybillId))))
                 throw conflict("그사이 접수가 바뀌었습니다. 새로 고친 뒤 다시 해 주세요.");
             for (Waybill w : open(k, r)) {
