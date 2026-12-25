@@ -26,3 +26,8 @@ _swapix(P, 'ONCE', 'ONCE', "REVIEW_ID, REPORTER_MEMBER_ID, REPORT_TARGET_CD, (CA
 _l = f'IX `IX_{P}_REPLY_WRITER` (`REPORTED_REPLY_WRITER_ADMIN_USER_ID`) (FK)'; _BY3[P]['idx'].append(_l); P2_SQL[P, 'ix', _l] = [('IX', f'IX_{P}_REPLY_WRITER', 'REPORTED_REPLY_WRITER_ADMIN_USER_ID')]
 CODES['MODERATION_TARGET_CD'] = vals(('REVIEW', '리뷰 전체', 'Review', '기본'), ('MEDIA', '사진', 'Media', '그 사진 한 장'), ('SELLER_REPLY', '판매자 답글', 'Seller Reply', '고객의 상품평은 그대로'))
 POLICY.append(('REVIEW_REPLY_REPORT_MIN_JOIN_DAYS', '답글 신고를 세는 최소 가입 일수', 'Reply Report Minimum Join Days', '7', 'DAY', '답글-숨김 조건부 B', '가입한 지 이 일수가 안 된 회원의 답글 신고는 자동 숨김에 세지 않는다. 신고는 받아 담당자에게 보인다. 이미 숨긴 것은 값을 바꿔도 그대로'))
+# 신고 취소 (12-25 13:13 조건 4): 칸은 늘리지 않고 결과 값 하나. 취소해도 이미 숨긴 것은 담당자가 판단할 때까지 그대로 둔다
+CODES['REPORT_RESULT_CD'] = CODES['REPORT_RESULT_CD'] + [('CANCELED', '신고 취소', 'Canceled', '담당자가 처리하기 전에 신고한 회원이 거둠. 처리 일시가 거둔 때다. 세지 않고, 같은 글을 다시 신고하지 못한다', 4)]
+_s = next(x for x in _BY3[P]['check'] if x.startswith('결과가 대기 ⇔')); _BY3[P]['check'].remove(_s); _e = P2_SQL.pop((P, 'ck', _s))[0][2]
+_s = _s.replace('기각이면 처리 의견 NOT NULL', '기각이면 처리 의견 NOT NULL. 회원이 취소하면 처리 관리자 없음'); _BY3[P]['check'].append(_s)
+P2_SQL[P, 'ck', _s] = [('CK', f'CK_{P}_PROCESSED', _e + " AND (REPORT_RESULT_CD <> 'CANCELED' OR PROCESSED_BY_ADMIN_USER_ID IS NULL)")]

@@ -268,20 +268,28 @@ def build(g, units, folder):
                 if k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
                 acts += [(0 if l.startswith('DROP') else 1 if 'COLUMN' in l else 2, l) for l in ls]
             for n in pick - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
+            fill = u.get('fill', {}).get(t)   # 있던 행을 새 규칙에 맞게 채우는 UPDATE. 칸 더하기 → 채우기 → 규칙 걸기
+            if fill:
+                body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in acts if l.startswith('ADD COLUMN')) + ';\n'); body.append('-- 있던 행을 새 규칙에 맞게 채운다\n' + fill + ';\n')
+                acts = [x for x in acts if not x[1].startswith('ADD COLUMN')]
             if acts: body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in sorted(acts, key=lambda x: x[0])) + ';\n')
         fk, pre = [], []
         new_here = {t for _f, t in u.get('tables', [])}
+        added = {(m[1], c) for b in body for m in [re.match(r'ALTER TABLE (\w+)\n', b)] if m for c in re.findall(r'ADD COLUMN (\w+) ', b)}   # 이 파일이 막 더한 칸은 비어 있다. 아직 없는 칸을 미리 검사하면 멈춘다(1054)
         for n, (c, cols, p, pc) in g.wfk.items():
             if n in fks or c not in here or p not in here: continue
             if c in g.p1 and p in g.p1: continue   # 1차끼리의 FK 차이는 아래에서 알린다
+            if c in now and c not in new_here and any(x.strip() not in now[c].cols and (c, x.strip()) not in added for x in cols.split(',')): continue   # 칸을 뒤 파일이 더한다. FK도 그 파일이 건다
             od = next((x['on_delete'][n] for x in units if n in x.get('on_delete', {})), None)   # 기본은 막음(RESTRICT). 다르게 하는 것만 plan.py에 적는다
             fk.append(f'ALTER TABLE {c} ADD CONSTRAINT {n} FOREIGN KEY ({cols}) REFERENCES {p} ({pc})' + (f' ON DELETE {od}' if od else '') + ';\n')
-            if c not in new_here and p in new_here: pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
+            if c not in new_here and p in new_here and not any((c, x.strip()) in added for x in cols.split(',')): pre.append((c, cols, p))   # 이미 있는 표의 칸이 이제 막 만드는 빈 표를 가리킨다
         head = (f"-- {u['file']}: {ph}차 테이블 {len(u.get('tables', []))}개" + (f", 앞 테이블 {len({x[0] for x in u.get('changes', [])})}개 고침" if u.get('changes') else '')
                 + f"\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n")
-        if pre:   # DDL은 되돌려지지 않으므로 아무것도 만들기 전에 본다. 값이 하나라도 있으면 FK가 걸리지 않는다(1452)
+        stop = u.get('stop', [])   # [(있으면 멈출 행을 찾는 SELECT, 영어 까닭)]
+        if pre or stop:   # DDL은 되돌려지지 않으므로 아무것도 만들기 전에 본다. 값이 하나라도 있으면 FK가 걸리지 않는다(1452)
             head += ('-- 뒤 차수를 기다리던 칸에 값이 들어 있으면 아무것도 만들지 않고 멈춘다\nDROP PROCEDURE IF EXISTS NEXT_FK_PRECHECK;\nDELIMITER $$\nCREATE PROCEDURE NEXT_FK_PRECHECK()\nBEGIN\n'
                      + ''.join(f"  IF EXISTS (SELECT 1 FROM {c} WHERE {' AND '.join(x.strip() + ' IS NOT NULL' for x in cols.split(','))}) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{c}.{cols} has rows before {p} exists'; END IF;\n" for c, cols, p in pre)
+                     + ''.join(f"  IF EXISTS ({q}) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{w}'; END IF;\n" for q, w in stop)
                      + 'END$$\nDELIMITER ;\nCALL NEXT_FK_PRECHECK();\nDROP PROCEDURE NEXT_FK_PRECHECK;\n\n')
         files.append((u['file'], head + '\n'.join(body) + ('\n-- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)\n' + ''.join(fk) if fk else '')))
         made.update({t: u['file'] for _f, t in u.get('tables', [])})

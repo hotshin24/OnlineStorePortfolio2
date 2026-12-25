@@ -85,7 +85,8 @@ FIXED = {'REVIEW_SIZE_FEEDBACK': (1721, 103362, ['SMALL', 'TRUE_TO_SIZE', 'LARGE
 GID, CODEID = {k: v[0] for k, v in FIXED.items()}, {(k, x): v[1] + i for k, v in FIXED.items() for i, x in enumerate(v[2])}
 _now = {(x[0], v[0]) for x in G for v in x[7]} | {('REVIEW_POLICY', r[0]) for r in POLICY}
 assert set(CODEID) <= _now, set(CODEID) - _now
-PGID = GID['REVIEW_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
+CODEID[('REVIEW_REPORT_RESULT', 'CANCELED')] = 106045   # 12-25 13:13 조건 4
+PGID = GID['REVIEW_POLICY']; g, c = max(GID.values()) + 1, max(v for v in CODEID.values() if v < 106000) + 1
 for x in G:
     if x[1] in LATE_COLS: continue
     if x[0] not in GID: GID[x[0]] = g; g += 1
