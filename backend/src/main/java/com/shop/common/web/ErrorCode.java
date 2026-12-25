@@ -467,6 +467,9 @@ public enum ErrorCode {
     CARGO_CUSTOMS_MISMATCH(HttpStatus.CONFLICT),           // 상품별 관세 합계가 신고필증과 다름 (응답에 차이)
     LANDED_COST_CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND),    // 부대비 청구가 없음
     LANDED_COST_CHARGE_INPUT_INVALID(HttpStatus.BAD_REQUEST), // 부대비 청구 입력이 틀림
+    CARGO_LOSS_CLAIM_NOT_FOUND(HttpStatus.NOT_FOUND),      // 운송 손실 청구가 없음 (4차, WC-453 A)
+    CARGO_LOSS_CLAIM_INPUT_INVALID(HttpStatus.BAD_REQUEST),
+    CARGO_LOSS_CLAIM_STATE_CONFLICT(HttpStatus.CONFLICT),  // 지금 상태에서 할 수 없음, 자기 승인
     LANDED_COST_CHARGE_STATE_CONFLICT(HttpStatus.CONFLICT), // 이미 나눴거나 취소한 청구
     LANDED_COST_CHARGE_DUPLICATE(HttpStatus.CONFLICT),     // 같은 업체·종류·증빙을 두 번 넣음
     POLICY_VALUE_INVALID(HttpStatus.BAD_REQUEST);          // 정책값 형식·허용 범위를 벗어남 (CM-17 A, CM-56 A)
