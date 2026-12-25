@@ -266,6 +266,23 @@ ROWS = {
     #  품목은 새 운영자재 현재고 행에 쓰지 않는다 (WC-123 A)
     ('SCM_SUPPLY_ITEM', 'ix', '79c9812aa0'): [('APP', '여러 행 조건 (애플리케이션 검사 + 매일 검증 배치): 운영자재 원장의 포장재 사용 행은 종류 대분류가 PACKAGING, 수선 사용 행은 REPAIR_MATERIAL인 품목만 (WC-114 A). 사용 여부 N인 품목은 새 운영자재 현재고 행에 쓰지 않는다 (WC-123 A)'),
  ('BATCH', '위 조건을 매일 검증이 대조한다')],
+    ('SCM_FREEBIE_ITEM', 'ck', '7837367b56'): [('CK', 'CK_SCM_FREEBIE_ITEM_FREEBIE_ITEM_CD', "REGEXP_LIKE(FREEBIE_ITEM_CD, '^FG[0-9]{4}$', 'c')")],
+    ('SCM_FREEBIE_ITEM', 'ck', 'a89d26dff5'): [('CK', 'CK_SCM_FREEBIE_ITEM_FREEBIE_VALUE_AMT', 'FREEBIE_VALUE_AMT >= 0')],
+    ('SCM_FREEBIE_ITEM', 'ck', '0897886edd'): [('CK',
+  'CK_SCM_FREEBIE_ITEM_ITEM_STOP_REASON',
+  "(USE_YN = 'N') = (ITEM_STOP_REASON_CD IS NOT NULL) AND (USE_YN = 'N' OR ITEM_STOP_REASON_CN IS NULL) AND (ITEM_STOP_REASON_CD IS NULL OR ITEM_STOP_REASON_CD <> 'OTHER' OR ITEM_STOP_REASON_CN IS "
+  'NOT NULL)')],
+    ('SCM_FREEBIE_ITEM', 'ck', '83303a822f'): [('CK',
+  'CK_SCM_FREEBIE_ITEM_KC_TARGET_VERIFIED',
+  "(KC_CERTIFICATION_TARGET_CD = 'UNVERIFIED') = (KC_TARGET_VERIFIED_BY_ADMIN_USER_ID IS NULL) AND (KC_CERTIFICATION_TARGET_CD = 'UNVERIFIED') = (KC_TARGET_VERIFIED_AT IS NULL)")],
+    ('SCM_FREEBIE_ITEM', 'ck', '9741a8c43e'): [('CK', 'CK_SCM_FREEBIE_ITEM_KC_BEFORE_USE', "USE_YN = 'N' OR KC_CERTIFICATION_TARGET_CD = 'NOT_TARGET' OR (KC_CERTIFICATION_TARGET_CD = 'TARGET' AND KC_CERTIFICATION_NO IS NOT NULL)")],
+    ('SCM_FREEBIE_ITEM', 'ck', '970b2c5480'): [('APP', '인증번호를 바꾸면 판단을 미확인으로 되돌리고 사용을 멈춘다. 다시 확인해야 줄 수 있다 (WC-274 A의 유효성 조건)'), ('BATCH', '인증번호를 바꾸면 판단을 미확인으로 되돌리고 사용을 멈춘다. 다시 확인해야 줄 수 있다 (WC-274 A의 유효성 조건)')],
+    ('SCM_FREEBIE_ITEM', 'ck', '7a9bffda9d'): [('APP', '사용 여부 N인 품목은 새 사은품 행사, 새 현재고 행, 새 주문 사은품에 쓰지 않는다. 가리키는 행이 있으면 삭제하지 않는다 (WC-123 A, WC-124 A)'),
+ ('BATCH', '사용 여부 N인 품목은 새 사은품 행사, 새 현재고 행, 새 주문 사은품에 쓰지 않는다. 가리키는 행이 있으면 삭제하지 않는다 (WC-123 A, WC-124 A)')],
+    ('SCM_FREEBIE_ITEM', 'ix', '2a99d52539'): [('UK', 'UK_SCM_FREEBIE_ITEM_FREEBIE_ITEM_CD', 'FREEBIE_ITEM_CD')],
+    ('SCM_FREEBIE_ITEM', 'ix', '9de2f6b3f9'): [('UK', 'UK_SCM_FREEBIE_ITEM_BARCODE_VAL', 'BARCODE_VAL')],
+    ('SCM_FREEBIE_ITEM', 'ix', '323259a0ef'): [('IX', 'IX_SCM_FREEBIE_ITEM_DEFAULT_VENDOR_ID', 'DEFAULT_VENDOR_ID')],
+    ('SCM_FREEBIE_ITEM', 'ix', '47fc089769'): [('IX', 'IX_SCM_FREEBIE_ITEM_KC_TARGET_VERIFIED_BY_ADMIN_USER_ID', 'KC_TARGET_VERIFIED_BY_ADMIN_USER_ID')],
 }
 COL = {('SCM_DISPOSAL_WORK', 'DISPOSAL_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],
  ('SCM_RECEIPT', 'RECEIPT_NO', 'CK (형식)'): [('AUTO', '형식은 테이블 수준 CHECK가 본다')],

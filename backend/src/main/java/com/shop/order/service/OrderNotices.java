@@ -34,8 +34,10 @@ public class OrderNotices implements NotificationBusinessApplier {
     private final NotificationService notifications;
     private final OrderMapper mapper;
     private final NotificationPolicy policy;
+    private final com.shop.delivery.service.SupplyNoticeMarks requests;
 
-    public OrderNotices(NotificationService notifications, OrderMapper mapper, NotificationPolicy policy) {
+    public OrderNotices(NotificationService notifications, OrderMapper mapper, NotificationPolicy policy, com.shop.delivery.service.SupplyNoticeMarks requests) {
+        this.requests = requests;
         this.policy = policy;
         this.notifications = notifications;
         this.mapper = mapper;
@@ -118,7 +120,11 @@ public class OrderNotices implements NotificationBusinessApplier {
             case ORD_ORDER_RECEIPT -> mapper.markReceiptNotified(row.businessRefId, at, audit);
             case ORD_CONTRACT_DOCUMENT -> mapper.markContractIssued(row.businessRefId, at,
                     "LMS".equals(row.notificationChannelCd) ? "SMS" : row.notificationChannelCd, "v" + templateVersion(row), audit);
-            case ORD_SUPPLY_DIFFICULTY -> mapper.markSupplyDifficultyNotified(row.businessRefId, at, audit);
+            case ORD_SUPPLY_DIFFICULTY -> {   // 결품 처리도 주문 행을 먼저 잠그므로 주문 상품과 출고 요청을 고치는 순서가 엇갈리지 않는다
+                mapper.lockOrderOfItem(row.businessRefId);
+                mapper.markSupplyDifficultyNotified(row.businessRefId, at, audit);
+                requests.notified(row.businessRefId, at);
+            }
             default -> throw new IllegalArgumentException(row.notificationTypeCd);
         }
     }

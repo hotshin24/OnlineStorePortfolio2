@@ -66,6 +66,12 @@ public interface OrderMapper {
 
     // ---- 배송 반영 (IM-62 B)
 
+    /** 공동현관 출입 방법과 암호문만 */
+    com.shop.order.domain.OrderDetailRow findEntranceAccess(@Param("orderId") long orderId);
+
+    /** 주문 상품의 주문 행을 잠근다. 주문 상품과 출고 요청을 함께 고치기 전에 */
+    Long lockOrderOfItem(@Param("orderItemId") long orderItemId);
+
     com.shop.order.domain.OrderShipmentOrder lockForShipment(@Param("orderId") long orderId);
 
     List<com.shop.order.domain.OrderShipmentItem> lockShipmentItems(@Param("orderId") long orderId);
@@ -106,6 +112,7 @@ public interface OrderMapper {
 
     /** 자동 구매 확정 대상 주문: 배송 완료이고 배송 완료 일시 &lt; cutoff 인 주문 상품이 있는 주문 (주문 ID 순) */
     List<Long> findAutoConfirmOrderIds(@Param("cutoff") LocalDateTime cutoff, @Param("afterId") long afterId, @Param("limit") int limit);
+    List<Long> findItemsWithOpenClaim(@Param("orderId") long orderId);
 
     Long findMemberOrderId(@Param("memberId") long memberId, @Param("orderNo") String orderNo);
 
@@ -117,6 +124,8 @@ public interface OrderMapper {
 
     int markSupplyDifficultyNotified(@Param("orderItemId") long orderItemId, @Param("at") LocalDateTime at,
                                      @Param("audit") com.shop.common.persistence.Audited audit);
+
+    java.util.Map<String, Object> findItemNames(@Param("orderItemId") long orderItemId);
 
     String findItemStyleNm(@Param("orderItemId") long orderItemId);
 

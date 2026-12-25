@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 매일 검증을 따로 돌리는 스케줄러 (STB-56). DB 없이 스레드만 본다 */
 class BatchSchedulingTest {
 
-    private static final List<String> CHECKS = List.of("DLV_DAILY_CHECK", "INV_RECON", "ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "PRD_DAILY_CHECK", "PRM_DAILY_CHECK", "PRM_REVIEW_DAILY_CHECK", "SCM_SOURCING_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
+    private static final List<String> CHECKS = List.of("DLV_DAILY_CHECK", "INV_RECON", "ORD_DAILY_CHECK", "PAY_DAILY_CHECK", "PRD_DAILY_CHECK", "PRM_DAILY_CHECK", "PRM_DISPLAY_DAILY_CHECK", "PRM_REVIEW_DAILY_CHECK", "SCM_SOURCING_DAILY_CHECK", "SYS_CODE_DAILY_CHECK", "SYS_DAILY_CHECK");
 
     private final ApplicationContextRunner apart = new ApplicationContextRunner().withPropertyValues("shop.batch.scheduling.enabled=true", "shop.batch.check.shutdown-wait=5s")
             .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class)).withUserConfiguration(BatchScheduling.class, Jobs.class);

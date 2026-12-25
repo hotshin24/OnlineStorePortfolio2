@@ -61,9 +61,9 @@ export function ProductStatPage() {
           </div>
           <div className={table.wrap}>
             <table className={table.table}>
-              <thead><tr><th>순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>순수량</th><th>순금액</th></tr></thead>
+              <thead><tr><th>순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>반품 수량</th><th>반품 금액</th><th>순수량</th><th>순금액</th></tr></thead>
               <tbody>
-                {rows.length === 0 && <tr><td colSpan={9} className={table.empty}>기간 안에 판매가 없습니다.</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={11} className={table.empty}>기간 안에 판매가 없습니다.</td></tr>}
                 {rows.map((r) => (
                   <tr key={String(r.keyId)}>
                     <td>{String(r.rank)}</td>
@@ -73,6 +73,8 @@ export function ProductStatPage() {
                     <td className={table.num}>{won(n0(r.orderAmt))}</td>
                     <td className={table.num}>{num(n0(r.canceledQty))}</td>
                     <td className={table.num}>{won(n0(r.canceledAmt))}</td>
+                    <td className={table.num}>{num(n0(r.returnedQty))}</td>
+                    <td className={table.num}>{won(n0(r.returnedAmt))}</td>
                     <td className={table.num}>{num(n0(r.netQty))}</td>
                     <td className={table.num}><b>{won(n0(r.netAmt))}</b></td>
                   </tr>

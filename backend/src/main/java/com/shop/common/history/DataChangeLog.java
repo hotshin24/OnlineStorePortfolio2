@@ -72,6 +72,7 @@ public class DataChangeLog {
             // 본인 정보 갱신·휴대폰 재할당 (C-14~C-18, sys/data.py 회원 대상, 구현 IM-377 A·IM-379 B).
             // 생년월일은 회원 행 컬럼이지만 시스템 설계 대상이 회원 상세로 적혀 있어 그대로 쓴다(설계 넘김)
             Map.entry("MBR_MEMBER.MEMBER_NM", "FACT"),
+            Map.entry("CLM_INQUIRY.ASSIGNED_ADMIN_USER_ID", "VALUE"),   // 문의 담당 (DCT_0083, 고객센터 CL-61 A)
             // 수동 등급 3칸 (DCT_0018~DCT_0020, C-257 B, 구현 IM-670 A)
             Map.entry("MBR_MEMBER.MANUAL_GRADE_YN", "VALUE"), Map.entry("MBR_MEMBER.MANUAL_GRADE_END_DT", "VALUE"),
             Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_CN", "VALUE"),
@@ -153,6 +154,7 @@ public class DataChangeLog {
             // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
+            Map.entry("PRM_REVIEW.SELLER_REPLY_CN", "VALUE"),   // 판매자 답글 (SY-59 A, PM-431 A)
             Map.entry("SYS_CODE.CODE_NM", "VALUE"), Map.entry("SYS_CODE.CODE_ENGLISH_NM", "VALUE"), Map.entry("SYS_CODE.CODE_DESC", "VALUE"),
             Map.entry("SYS_CODE.SORT_SN", "VALUE"), Map.entry("SYS_CODE.USE_YN", "VALUE"),
             Map.entry("SYS_CODE_GROUP.CODE_GROUP_NM", "VALUE"), Map.entry("SYS_CODE_GROUP.CODE_GROUP_ENGLISH_NM", "VALUE"),

@@ -20,6 +20,9 @@ for (t, kind, s), items in m.P2_SQL.items():
         new.append(x)
     txt = G.clean(s); out += ['    # ' + txt[j:j + 120] for j in range(0, len(txt), 120)]
     out.append(f'    {(t, kind, G.H(str(s)))!r}: {pprint.pformat(new, width=200)},')
+own = {t for t, _k, _s in m.P2_SQL}
+for k, v in cur.get('ROWS', {}).items():   # 다른 차수가 만든 테이블의 줄은 그대로 둔다 (p4_sql.py)
+    if k[0] not in own: out.append(f'    {k!r}: {pprint.pformat(v, width=200)},')
 out.append('}')
 for k in ('COL', 'GEN', 'TABLE'): out.append(f'{k} = {pprint.pformat(cur.get(k, {}), width=200)}')
 open(p, 'w', encoding='utf-8').write('\n'.join(out) + '\n')

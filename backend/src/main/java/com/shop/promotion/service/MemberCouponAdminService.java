@@ -85,7 +85,7 @@ public class MemberCouponAdminService {
         c.eventDetailDesc = reason.strip();
         RowVersions.requireUpdated(mapper.revokeCoupon(c), "PRM_MEMBER_COUPON", memberCouponId);
         recorder.record(c, "REVOKED", "ADMIN_REVOKED", "AVAILABLE", "REVOKED", c.rowVer + 1, adminId, null, "REVOKED_COUPON_CNT", now);
-        actions.write(adminId, "STATUS_CHANGE", DiscountPolicyService.MENU, ip, null, now, "PRM_MEMBER_COUPON", memberCouponId);
+        actions.write(adminId, "STATUS_CHANGE", DiscountPolicyService.COUPON_MENU, ip, null, now, "PRM_MEMBER_COUPON", memberCouponId);
     }
 
     private static boolean blank(String v) { return v == null || v.isBlank(); }

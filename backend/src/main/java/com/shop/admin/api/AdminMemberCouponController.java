@@ -37,7 +37,7 @@ public class AdminMemberCouponController {
     public record RevokeRequest(@NotNull Long rowVer, @NotBlank @Size(max = 334) String reason) {}
 
     @GetMapping
-    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "READ")
+    @AdminPermission(menu = "PRM_MEMBER_COUPON", action = "READ")
     @PiiQuery(type = "BULK_VIEW")
     public Page list(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestParam(required = false) String memberNo,
                      @RequestParam(required = false) String policyNo, @RequestParam(required = false) String statusCd, @RequestParam(required = false) String issueRouteCd,
@@ -45,23 +45,23 @@ public class AdminMemberCouponController {
                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                      @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
         Page r = service.list(new Search(memberNo, policyNo, statusCd, issueRouteCd, from, to), page, size);
-        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "PRM_DISCOUNT_POLICY", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "PRM_MEMBER_COUPON", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
     }
 
     @GetMapping("/{id}/history")
-    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "READ")
+    @AdminPermission(menu = "PRM_MEMBER_COUPON", action = "READ")
     @PiiQuery(type = "VIEW")
     public List<AdminCouponHist> history(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
         long memberId = service.memberId(id);
         List<AdminCouponHist> r = service.history(id);
-        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", "PRM_DISCOUNT_POLICY", PiiAccessLogger.Subject.member(memberId), null, null);
+        accessLog.success(req, p.adminUserId(), p.adminSessionId(), "VIEW", "PRM_MEMBER_COUPON", PiiAccessLogger.Subject.member(memberId), null, null);
         return r;
     }
 
     @PostMapping("/{id}/revoke")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "WRITE")
+    @AdminPermission(menu = "PRM_MEMBER_COUPON", action = "APPROVE")
     public void revoke(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id, @Valid @RequestBody RevokeRequest body) {
         service.revoke(p.adminUserId(), id, body.rowVer(), body.reason(), req.getRemoteAddr());
     }

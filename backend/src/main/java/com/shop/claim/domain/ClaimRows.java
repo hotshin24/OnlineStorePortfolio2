@@ -16,7 +16,7 @@ public final class ClaimRows {
         public Long memberId;
         public Long proxyAdminUserId;
         public LocalDateTime requestedAt;
-        public String claimStatusCd;        // APPROVED → COMPLETED / WITHDRAWN (CL-109 A, CL-113 A)
+        public String claimStatusCd;        // APPROVED → COMPLETED / WITHDRAWN / REJECTED (CL-109 A, CL-113 A, STB-103)
         public LocalDateTime statusChangedAt;
         public LocalDateTime completedAt;
         public LocalDateTime withdrawnAt;
@@ -35,6 +35,7 @@ public final class ClaimRows {
         public int approvedQty;
         public String itemResultCd;
         public String customerReasonCd;
+        public String confirmedReasonCd;
         public String reasonDetailDesc;
         public LocalDateTime withdrawalBaseAt;
         public LocalDateTime requestDeadlineAt;
@@ -50,6 +51,9 @@ public final class ClaimRows {
         public String statusChangeDetailDesc;
         public LocalDateTime occurredAt;
         public long claimRowVer;
+        public Long claimItemId;
+        public Integer itemApprovedQty;
+        public Integer itemRejectedQty;
     }
 
     /** 신청할 수 있는지 보는 주문 상품 (잠금 조회 결과) */

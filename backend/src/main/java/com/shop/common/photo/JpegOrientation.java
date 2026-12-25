@@ -1,4 +1,4 @@
-package com.shop.review.photo;
+package com.shop.common.photo;
 
 /**
  * JPEG의 EXIF 방향 값(1~8)만 읽는다. 휴대폰 사진은 눕힌 채 저장하고 방향을 이 값에 적는데, 새 그림으로 다시 저장하면 값이 사라지므로 먼저 읽어 세운다.

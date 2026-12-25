@@ -1,0 +1,35 @@
+%% 개발 체제의 구조 (2026-12-25 11시 기준, 24번 세션). 손으로 쓴 원본이다. 실선은 일이 실제로 흐르는 길, 점선은 예정이거나 사람이 옮기는 길
+flowchart TB
+  U["사용자<br/>목표, 결정, 마지막 승인"]
+  GPT["ChatGPT<br/>전략, 검토, 지시문"]
+  CX["Codex<br/>27일 독립 보안 검증 (예정)"]
+  GPT -. "사용자가 붙여 넣음" .-> U
+  subgraph MAC["맥북 한 대 (코어 10개, 메모리 16GB)"]
+    S1["1번 총괄<br/>차례, 승인 묶음, 배정"]
+    subgraph SES["전문 세션 29개 (운영체제 프로세스)"]
+      D["설계 7~10"]
+      B["만들기 2, 3, 6, 11~13, 15~22, 26~30"]
+      V["확인 4, 5, 14, 23"]
+      R["기록과 기반 24, 25"]
+    end
+    WT["세션마다 작업 폴더와 브랜치<br/>(Git Worktree)"]
+    LOCK["차례표 turn.sh<br/>Docker 시험, 빌드, PDF"]
+    DK["Docker 7.7GB<br/>MySQL, 시연 DB"]
+  end
+  subgraph GH["GitHub"]
+    MAIN["main<br/>1차, AI, 문서"]
+    NEXT["next<br/>2~4차"]
+    ACT["Actions<br/>DB 시험, 화면 시험<br/>(한 번에 20개까지)"]
+  end
+  HS["홈서버<br/>긴 시험, 백업"]
+  U <--> S1
+  S1 <--> SES
+  SES --> WT
+  SES --> LOCK --> DK
+  WT -- "push (겹치면 거절)" --> MAIN
+  WT -- "push" --> NEXT
+  SES -- "커밋 번호로 시험을 부름" --> ACT
+  ACT -- "결과" --> V
+  V -- "통과한 것만" --> MAIN
+  SES --> HS
+  CX -. "예정" .-> MAIN

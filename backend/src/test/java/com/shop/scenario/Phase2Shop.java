@@ -107,7 +107,7 @@ abstract class Phase2Shop {
     long skuId;
     /** 지금 맞아야 하는 정상 재고와 불량 재고 */
     int expectedNormal, expectedDefective;
-    private int addressNo;
+    int addressNo;
 
     // ================================================================ 1. 운영 준비 (1-1 ~ 1-5)
 
@@ -172,6 +172,9 @@ abstract class Phase2Shop {
 
     /** 검증 전 새벽 집계 2개 (통계 01:30, 상품 판매 01:20). DB 이벤트라 세션 시각을 시나리오 날짜로 바꿔 부른다. 시스템 매일 검증이 원천과 대조한다 (IM-738 A) */
     void aggregate(LocalDate base) {
+        // 테스트 데이터의 통계 행은 화면 예시로 손으로 적은 값이라 주문과 맞지 않는다. 날짜별 상품 합계 대조(STB-57)가 그 날까지 보므로 먼저 지우고 새로 집계한 날만 남긴다
+        jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES");
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT");
         long before = jdbc.queryForObject("SELECT MAX(BATCH_RUN_ID) FROM SYS_BATCH_RUN", Long.class);
         jdbc.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) c -> {
             try (var st = c.createStatement()) {
