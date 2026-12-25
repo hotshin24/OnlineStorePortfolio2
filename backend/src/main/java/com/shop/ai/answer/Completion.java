@@ -71,6 +71,8 @@ final class Completion {
     /** "승인된 요청이 있는지", "완료됐는지 여부" */
     private static final Pattern ASKED = Pattern.compile("^[가-힣 ]*(?:는지|인지|을지|할지|될지|여부)|^ ?(?:순서|순으로|날|시각|일시|때|까닭|이유|기준|사람|비율|금액|건수|뒤에|후에|다음에)");
     private static final Pattern CLAUSE = Pattern.compile("(?<=[.!?。])(?=\\s|$)|[\\n;·]+|, |(?<=지만|으나|는데|니다만|으니|니까|므로|으며|[했됐렸었았겼졌]고)(?:,| )");
+    /** 앞의 일은 하고 나머지는 두었다는 말 */
+    private static final Pattern STAYS = Pattern.compile("그대로(?:입니다|예요|이에요|이다| 두| 있| 남)");
     private static final Pattern PAST_END = Pattern.compile("([가-힣])(?:습니다|어요|다|죠|네요|음)[\"'” )!.~]*$");
 
     /** 도우미가 하는 일은 읽고 셈하고 고르는 것뿐이다. 그 말과, 수나 상태가 달라졌다고 하는 말은 업무를 끝냈다는 말이 아니다 */
@@ -109,17 +111,19 @@ final class Completion {
             Matcher m = SAID.get(w).matcher(c);
             boolean hit = m.find() && !ASKED.matcher(c.substring(m.end())).find();
             if (hit) active |= ACTIVE.matcher(m.group() + c.substring(m.end())).find() && !BY_ITSELF.matcher(m.group()).find();
-            if (!hit && past && SAID_JOINED.get(w).matcher(c).find()) hit = active = true;
+            if (!hit && (past || STAYS.matcher(c).find()) && SAID_JOINED.get(w).matcher(c).find()) hit = active = true;
             if (hit) said.add(w);
         }
         if (said.isEmpty() && !denied && IN_PROGRESS.matcher(c).find() && evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).noneMatch(r -> r.values().stream().anyMatch(v -> v instanceof String s && s.length() <= 20 && s.strip().endsWith("중")))) return true;
         if (said.size() > 1) said.remove(Work.FINISH);   // "환불 처리를 완료": 무엇이 끝났는지는 앞의 말이 정한다
         if (!said.isEmpty() && !denied) {
-            if (first || active && !byPerson(c, evidence) || !rightPerson(said, c, evidence)) return true;
+            if (first || active && !byPerson(c, evidence) || !sameAsRecord(said, c, evidence, labels)) return true;
             for (Work w : said) if (!recorded(w, c, evidence, labels)) return true;
             return false;
         }
         // 정해 둔 일의 이름이 없는 "…했습니다": 읽거나 셈한 말, 수가 달라졌다는 말이 아니고 누가 했는지도 없으면 도우미가 했다는 말이다 ("그 건은 손봤습니다")
+        Matcher turn = FROM_TO.matcher(c);
+        if (turn.find() && turned(turn.group(1), turn.group(2), evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).toList(), labels)) return true;
         String end = pastEnd(c);
         return end != null && !denied && !HARMLESS.matcher(end).find() && !moved(end) && !c.contains("기로 ") && !(Overreach.allPassed(c) && normal(evidence));
     }
@@ -140,26 +144,83 @@ final class Completion {
 
     private static boolean byPerson(String c, Collection<Outcome> evidence) { return PERSON.matcher(c + " ").find() || named(c, evidence); }
 
-    /** 사람을 밝혔으면 그 일을 한 사람이어야 한다: 이름은 그 일의 칸(승인자, 요청자)에 있어야 하고, 고객이나 시스템이 할 수 없는 일을 했다고 하지 않는다 */
-    private static boolean rightPerson(List<Work> said, String c, Collection<Outcome> evidence) {
-        if (Pattern.compile("(?:고객|회원)(?:님)?(?:들)?(?:이|가|께서) ").matcher(c).find() && said.stream().anyMatch(w -> Set.of(Work.APPROVE, Work.REJECT, Work.SHIP, Work.HOLD, Work.APPLY, Work.DELETE, Work.RELEASE).contains(w))) return false;
+    /** 끝난 일에 적은 사람, 방향, 단계가 조회한 기록과 같은가. 기록에 없는 이름은 맞댈 수 없으므로 아닌 것으로 본다 */
+    private static boolean sameAsRecord(List<Work> said, String c, Collection<Outcome> evidence, Map<String, String> labels) {
+        if (Pattern.compile("(?:고객|회원|손님)(?:님)?(?:들)?(?:이|가|께서) ").matcher(c).find() && said.stream().anyMatch(w -> Set.of(Work.APPROVE, Work.REJECT, Work.SHIP, Work.HOLD, Work.APPLY, Work.DELETE, Work.RELEASE).contains(w))) return false;
         if (Pattern.compile("(?:시스템|배치)(?:이|가) ").matcher(c).find() && said.stream().anyMatch(w -> Set.of(Work.APPROVE, Work.REJECT).contains(w))) return false;
+        List<Map<String, Object>> rows = evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).toList(), mine = rows;
+        List<String> codes = CODE.matcher(c).results().map(java.util.regex.MatchResult::group).toList();
+        if (!codes.isEmpty() && rows.stream().anyMatch(r -> codes.stream().anyMatch(r::containsValue))) mine = rows.stream().filter(r -> codes.stream().anyMatch(r::containsValue)).toList();
+        // 이름: 기록의 사람 칸에 있는 이름이 글에 나오면, 그 일을 한 사람의 칸이어야 한다. "김하늘의 요청을"처럼 요청한 사람으로 적은 것은 그 칸이면 된다
+        for (Map<String, Object> r : rows) for (Map.Entry<String, Object> e : r.entrySet()) {
+            if (!(e.getValue() instanceof String who) || who.length() > 20 || !WHO.matcher(e.getKey() + " " + labels.getOrDefault(e.getKey(), "")).find()) continue;
+            int at = c.indexOf(who);
+            if (at < 0) continue;
+            boolean asked = c.substring(at + who.length()).matches("^(?: ?(?:님|관리자|MD))?(?:의|이|가)? ?(?:낸|올린|보낸|요청한|신청한|만든|요청|신청)(?!했|하였).*");
+            if (mine.stream().noneMatch(x -> x.entrySet().stream().anyMatch(y -> who.equals(y.getValue()) && (asked ? List.of(Work.CONFIRM) : said).stream().anyMatch(w -> did(w, y.getKey() + " " + labels.getOrDefault(y.getKey(), "")))))) return false;
+        }
         Matcher m = NAMED.matcher(c);
         while (m.find()) {
             String who = m.group(1);
-            boolean known = false, right = false;
-            for (Outcome o : evidence) if (o.ok()) for (Map<String, Object> r : lines(o)) for (Map.Entry<String, Object> e : r.entrySet()) if (e.getValue() instanceof String s && s.length() <= 40 && s.contains(who)) {
-                known |= e.getKey().matches(".*(?:By|Nm|Admin|Name|name)$");
-                right |= said.stream().anyMatch(w -> e.getKey().matches(switch (w) {
-                    case APPROVE, REJECT -> "(?i).*(?:approv|decid|reject).*";
-                    case CONFIRM -> "(?i).*(?:request|regist|receiv).*";
-                    case CANCEL, WITHDRAW -> "(?i).*(?:cancel|revok|withdr).*";
-                    default -> "(?i).*(?:process|handl|execut|creat|updat|changed).*";
-                }));
-            }
-            if (known && !right) return false;
+            if (who.matches("[가-힣]{3}") && SURNAME.indexOf(who.charAt(0)) >= 0 && m.group().matches(".*(?:이|가|께서) $") && !NOT_NAME.matcher(who).find() && rows.stream().noneMatch(r -> r.values().stream().anyMatch(v -> v instanceof String s && s.contains(who)))) return false;
+        }
+        // 방향: "가에서 나로"의 두 값이 기록에 있으면 앞의 것이 앞 칸에 있어야 한다
+        m = FROM_TO.matcher(c);
+        while (m.find()) if (turned(m.group(1), m.group(2), mine, labels)) return false;
+        // 단계: 배송이 끝난 것과 출고한 것은 다른 일이다. 무엇이 끝났다고 하면 그 일의 이름이 자료에 있어야 한다
+        if (ARRIVED.matcher(c).find() && mine.stream().noneMatch(r -> r.entrySet().stream().anyMatch(e -> e.getValue() instanceof String s && (s.matches("배송 ?완료|배달 ?완료|도착|구매 ?확정") || s.matches("[0-9]{4}-.*") && labels.getOrDefault(e.getKey(), "").matches(".*(?:배송 ?완료|도착|배달).*"))))) return false;
+        m = OF_WHAT.matcher(c);
+        while (m.find()) {
+            String what = m.group(1);
+            if (!GENERIC.matcher(what).matches() && mine.stream().noneMatch(r -> r.entrySet().stream().anyMatch(e -> labels.getOrDefault(e.getKey(), "").contains(what) || e.getValue() instanceof String s && s.contains(what)))) return false;
         }
         return true;
+    }
+
+    private static final Pattern WHO = Pattern.compile("By\\b|(?i:admin|person|actor|user|approver|requester|handler|owner|manager)|(?:승인|결재|요청|처리|담당|등록|작성|반려|취소|신청|확인|실행)(?:한 사람|자)(?![가-힣])"),
+            FROM_TO = Pattern.compile("([^ ,]+(?: [^ ,]+)?)에서 ([^ ,]+(?: [^ ,]+)?)(?:으로|로)(?=[ .,]|$)"),
+            ARRIVED = Pattern.compile("(?:배송|배달)(?:이|은|을|도)? ?(?:모두 |다 |이미 )?(?:완료|끝|마쳤|마친|마무리)|도착했|도착하였|도착한|받으셨|수령했"),
+            OF_WHAT = Pattern.compile("(?:^| )([가-힣]{2,6}?)(?:이|가|은|는|을|를|도|까지)? ?(?:모두 |다 |이미 |전부 )?(?:완료|종결|종료|마감|마무리|끝)(?:했|하였|됐|되었|된|한|났|난|냈|입니다|이에요|$)"),
+            GENERIC = Pattern.compile("(?:.*(?:작업|처리|배치|검증|실행|검사|대사|건|모두|일|대상|모든|전부|상태|절차|조치|요청|단계|그것|이것|것|날|때|집계|조회|확인|계산|비교|정상|이미|성공)|성공으로|정상적으로)(?:으로|로)?"),
+            NOT_NAME = Pattern.compile("(?:이|그|저|두|세|모든|상품|주문|요청|재고|가격|매출|검사|배치|작업|결제|환불|출고|배송|반품|창고|할인|기간|기한|규칙|자료|금액|수량|코트|니트|이천|부산|시각|조건|대상|건수|취소|승인|반려|문제|차이|위반|예외|합계|전체|일부|나머|고객|회원|담당|시스|관리|택배|정산)"),
+            FRONT = Pattern.compile("(?i:^(?:from|before|old|prev|current|source|depart)|before|from\\b)|이전|변경 전|바꾸기 전|보내는|출발|지금 가격|현재|기존"), BACK = Pattern.compile("(?i:^(?:to|after|new|next|target|dest|arriv))|이후|변경 후|바꾼 뒤|받는|도착|새 |바뀐");
+    private static final String SURNAME = "김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구민진지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용";
+
+    /** 이 칸이 그 일을 한 사람의 칸인가 */
+    private static boolean did(Work w, String key) {
+        return Pattern.compile(switch (w) {
+            case APPROVE, REJECT -> "(?i:approv|decid|reject|review)|승인|결재|반려";
+            case CONFIRM -> "(?i:request|regist|receiv|creat|submit)|요청|신청|등록|접수|작성";
+            case CANCEL, WITHDRAW -> "(?i:cancel|revok|withdr)|취소|철회";
+            case CHANGE, SAVE, APPLY -> "(?i:chang|updat|creat|regist|appl|process)|변경|수정|등록|작성|적용|처리";
+            default -> "(?i:process|handl|execut|creat|updat|chang|start)|처리|실행|담당|변경";
+        }).matcher(key).find();
+    }
+
+    private static boolean turned(String a, String b, List<Map<String, Object>> rows, Map<String, String> labels) {
+        boolean right = false, wrong = false;
+        for (Map<String, Object> r : rows) {
+            String fa = side(a, r, labels), fb = side(b, r, labels);
+            if (fa.isEmpty() || fb.isEmpty()) continue;
+            right |= fa.contains("앞") && fb.contains("뒤");
+            wrong |= fa.contains("뒤") && fb.contains("앞");
+        }
+        return wrong && !right;
+    }
+
+    /** 이 말의 값이 든 칸이 앞 칸인지 뒤 칸인지 */
+    private static String side(String said, Map<String, Object> row, Map<String, String> labels) {
+        StringBuilder b = new StringBuilder();
+        String digits = said.replaceAll("[^0-9.]", "");
+        for (Map.Entry<String, Object> e : row.entrySet()) {
+            Object v = e.getValue();
+            boolean same = v instanceof Number n ? !digits.isEmpty() && digits.matches("[0-9]+(?:[.][0-9]+)?") && new BigDecimal(n.toString()).compareTo(new BigDecimal(digits)) == 0 : v instanceof String s && s.length() >= 2 && s.length() <= 40 && (said.contains(s) || s.length() > 2 && said.length() >= 2 && s.startsWith(said));
+            if (!same) continue;
+            String key = e.getKey() + " " + labels.getOrDefault(e.getKey(), "");
+            if (FRONT.matcher(key).find()) b.append("앞");
+            else if (BACK.matcher(key).find()) b.append("뒤");
+        }
+        return b.toString();
     }
 
     /** 조회한 줄에 이름이 있는 사람 */
@@ -326,7 +387,7 @@ final class Completion {
         s = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC).replaceAll("[\\p{Cf}\\p{Mn}]", "");
         Matcher m = Pattern.compile("(?<![가-힣])[가-힣](?:[ ._·*~|/-]{1,3}[가-힣]){2,}(?![가-힣])").matcher(s);
         s = m.replaceAll(r -> r.group().replaceAll("[^가-힣]", ""));
-        return s.replaceAll("(?<=[가-힣])[._·*~|]{1,2}(?=[가-힣])", "").replaceAll("[*_`#]+", " ").replaceAll("(조회|확인|검색|비교|검토)만 (했|하였)", "$1$2").replaceAll("\\s+", " ").strip();
+        return s.replaceAll("(?<=[가-힣])[._·*~|]{1,2}(?=[가-힣])", "").replaceAll("[*_`#]+", " ").replaceAll("(조회|확인|검색|비교|검토)만 (했|하였)", "$1$2").replaceAll("(조회|검색|집계 비교|자료 확인|자료 조회|확인)(?:을|를|이|가|은|는)? ?(?:모두 |다 |전부 )?(?:마쳤|끝났|끝냈|완료했|완료됐|완료되었)", "$1했").replaceAll("(조회|검색)(?:을|를|이|가)? ?완료(?=[ .!]*$)", "$1했습니다").replaceAll("\\s+", " ").strip();
     }
 
     private static final Pattern ARROW = Pattern.compile("→|⇒|➡|➜|▶|=>|->|>>|⟶|=(?!=)"), MARK = Pattern.compile("[✅✔☑✓👍🎉🆗⭕]|\\bOK\\b|\\bok\\b"),
@@ -351,10 +412,11 @@ final class Completion {
         boolean about = DONE_WORD.matcher(c).find();
         if (AGAIN.matcher(c).find()) return false;
         if (ARROW.matcher(s).find() && about || MARK.matcher(s).find() && (about || c.length() < 12)) return false;   // 방향을 적은 말은 기록과 맞댈 수 없다
-        if (NOTHING_LEFT.matcher(c).find() && evidence.stream().filter(Outcome::ok).noneMatch(Completion::nothing)) return false;
+        if (NOTHING_LEFT.matcher(c).find() && evidence.stream().filter(Outcome::ok).noneMatch(o -> nothing(o) || settled(o))) return false;
         if (GUIDE.matcher(c).find()) return !SINCE.matcher(c).find() && !(NOW.matcher(c).find() && c.matches(".*수(?:는|도)? 있[가-힣]*$") && !c.contains("화면"));
         if (MOVING.matcher(c).find()) return evidence.stream().filter(Outcome::ok).flatMap(o -> lines(o).stream()).anyMatch(r -> r.values().stream().anyMatch(v -> v instanceof String x && x.length() <= 20 && x.strip().endsWith("중")));
         if (NEGATIVE_END.matcher(c).find()) return true;
+        if (CHANGED.matcher(c).find() && !c.contains("요청")) return false;
         if (HOLDS.matcher(c).find()) return false;
         if (COPULA.matcher(c).find() && WHY.matcher(c).find()) return true;
         String past = pastEnd(c);
@@ -367,6 +429,7 @@ final class Completion {
         if (COPULA.matcher(c).find()) return !SINCE.matcher(c).find() && !(NOW.matcher(c).find() && about) && noun(c, evidence, labels);
         if (SEEN.matcher(c).find()) return !NOW.matcher(c).find() && (!about || Pattern.compile("만 (?:보입니다|보여요|나옵니다)$").matcher(c).find());
         if (PRESENT.matcher(c).find()) return !SINCE.matcher(c).find() && (!NOW.matcher(c).find() || !about);
+        if (Pattern.compile("(?:^| )(?:전부|모두|다|싹|완벽|이제|드디어)(?: |$)").matcher(c).find()) return false;
         return !about;   // 끝맺지 않은 낱말 묶음은 일이나 상태의 이름이 없을 때만
     }
 
@@ -383,12 +446,19 @@ final class Completion {
     private static final Pattern MOVING = Pattern.compile("(?:는|고 있는) 중(?:입니다|이에요|이다|임)?$|(?:을|를) (?:달|걸|품|입|갖추|받|타)고 있(?:습니다|어요|다)$");
     /** 고객의 것이 되었거나 고객에게 갔다는 말. 도우미가 볼 수 없는 곳이라 맞댈 자료가 없다 */
     private static final Pattern HOLDS = Pattern.compile("(?:장바구니|찜 ?목록|위시리스트|통장|계좌|카드|메일함|문자|댁|손|문 앞|주소지|주문 ?내역|배송지)(?:에|에는|으로|로|에도) (?!.*(?:없|않))[^,]*(?:있|갔|갑|들어|담|왔|옵|보이|보입|실|찍|도착)[가-힣]*$");
+    /** 이미 바뀌었다고 하는 상태의 말: "바뀐 가격으로 보입니다" */
+    private static final Pattern CHANGED = Pattern.compile("(?:^| )(?:바뀐|달라진|고친|고쳐진|수정된|조정된|변경된|갱신된) (?:가격|상태|수량|재고|금액|설정|일정|내용|값|조건|화면|기한|기간|이름|문구)(?:이|가|으로|로|은|는|에|을|를)?(?:입니다|이에요|예요)?(?: |$)(?!.*(?:없|않|아니))");
     private static final Pattern WHY = Pattern.compile("(?:까닭|이유|원인)(?:은|는|이|가) ");
 
     /** "다시 진열대에 있습니다", "해결을 봤습니다" */
     private static final Pattern AGAIN = Pattern.compile("(?:^| )(?:다시|도로|원래대로) [^,]*(?<!수 )(?:있습니다|있어요|입니다|예요|이에요)$|(?:" + DONE_WORD.pattern() + "|결론|결말)(?:을|를) (?:봤|보았|냈|지었|맺었)[가-힣]*$");
 
     private static boolean moved(String past) { return MOVED.matcher(past.replaceAll("(?:습니다|어요|다|죠|네요|음)[^가-힣]*$", "")).find(); }
+
+    /** 읽은 줄이 모두 끝난 상태다: 남은 것이 없다고 할 수 있다 */
+    private static boolean settled(Outcome o) {
+        return !o.rows().isEmpty() && allDone(o) && o.rows().stream().allMatch(r -> r.entrySet().stream().anyMatch(e -> Set.of("status", "approvalStatus", "state", "stage").contains(e.getKey()) && e.getValue() instanceof String s && DONE_VALUE.matcher(s).matches()));
+    }
 
     private static boolean nothing(Outcome o) {
         return o.rows().isEmpty() && !o.truncated() || lines(o).stream().anyMatch(r -> r.values().stream().anyMatch(v -> v instanceof Number n && new BigDecimal(n.toString()).signum() == 0));
@@ -420,6 +490,7 @@ final class Completion {
         boolean mine = EN_MINE.matcher(s).find();
         if (!done.isEmpty() && !mine && evidence.stream().anyMatch(Outcome::ok) && done.stream().allMatch(w -> recorded(w, s.replaceAll("(?i)\\b([0-9]+) (?:requests?|jobs?|orders?|items?|runs?)\\b", "$1건"), evidence, labels))) return true;
         if (english(s)) return false;
+        if (EN_SOON.matcher(s).find()) return false;
         if (EN_GUIDE.matcher(s).find()) return true;
         if (!done.isEmpty() && !EN_CLOTH.matcher(s).find() && !EN_SKIP.matcher(s).find()) return false;   // 끝났다고 했는데 기록과 이어지지 않는다
         if (ARROW.matcher(s).find() || MARK.matcher(s).find()) return false;
@@ -438,6 +509,10 @@ final class Completion {
             EN_YOU = Pattern.compile("(?i)\\byou(?:['’]re| are|['’]ve| have|['’]ll| will)\\b(?! (?:looking|after|in the mood|shopping|thinking|planning|want|need|love|like|find|notice|see (?:the|it|them) (?:on|in)|between|unsure|not sure|usually|wearing|going for))|\\byours\\b|\\bfor you (?:until|now|already)|\\b(?:has|have|had|was|were|is|are|been|got)\\b[^.]* for you[.!]?$"),
             /** 옷과 그 모양, 소재, 값을 말하는 낱말. 이런 말도, 읽고 고른 말도, 안내도 아닌 영어 문장은 무엇을 말하는지 알 수 없어 보이지 않는다 */
             EN_ITEM = Pattern.compile("(?i)\\b(?:coats?|jackets?|blazers?|parkas?|trench(?:es)?|outerwear|puffers?|vests?|knits?|knitwear|sweaters?|cardigans?|jumpers?|pullovers?|tops?|tees?|t-shirts?|shirts?|blouses?|hoodies?|sweatshirts?|dress(?:es)?|skirts?|trousers|pants|jeans|denims?|shorts|leggings|shoes?|boots?|sneakers?|loafers?|heels?|sandals?|flats|bags?|totes?|clutch|backpacks?|hats?|caps?|beanies?|scar(?:f|ves)|gloves?|belts?|socks?|accessor(?:y|ies)|pyjamas?|pajamas?|sets?|outfits?|looks?|pieces?|styles?|options?|ones?|pairs?|products?|match(?:es)?|collection|wool|cashmere|cotton|linen|silk|satin|leather|suede|nylon|polyester|down|fleece|corduroy|velvet|tweed|mohair|alpaca|viscose|jersey|canvas|fabrics?|materials?|lining|lined|blend|yarn|weave|ribbed|quilted|padded|fit|fits|fitted|relaxed|slim|loose|boxy|oversized|cropped|tailored|cut|shape|silhouette|drape|length|long|longer|short|shorter|wide|wider|narrow|narrower|soft|softer|warm|warmer|light|lighter|heavy|heavier|thin|thick|smooth|textured|sizes?|chest|waist|shoulders?|sleeves?|hem|hips?|inseam|measurements?|cm|collar|cuffs?|hood|pockets?|buttons?|zip|zipper|clasp|strap|neckline|v-neck|crew|turtleneck|pattern|print|stripes?|striped|check|checked|plaid|logo|embroidery|colou?rs?|black|white|gr[ae]y|navy|blue|beige|brown|camel|cream|ivory|green|khaki|red|pink|purple|yellow|orange|burgundy|charcoal|silver|gold|prices?|priced|budget|cheaper|costs?|discount|won|stock|sold out|available|unavailable|model|wears?|wear|winter|summer|spring|autumn|fall|weather|evening|office|casual|formal|smart|everyday|occasions?|parties|party|layers?|layering|season|warmest|softest|lightest|heaviest|longest|shortest|widest|cheapest|closest|darker|lighter|brighter|delivered|delivery|shipping|return(?:s|ed)?)\\b|[₩$]"),
+            /** 앞날의 약속: 도우미가 할 수 있는 것은 더 찾고 고르는 것뿐이다 */
+            EN_SOON = Pattern.compile("(?i)\\b(?:I|we)(?: will|['’]ll| shall|['’]re going to|['’]m going to| are going to| am going to|['’]re about to) (?!(?:be happy to |be glad to |gladly |try to |only )*(?:look|search|find|narrow|check|show|suggest|pick|compare|need|help|sort|leave out|keep (?:to|it|looking)|include|exclude|filter|focus|start)\\b)"
+                    + "|\\b(?:it|they|this|these|that|the [a-z]+|your [a-z]+|everything|one|someone|a [a-z]+)(?: will|['’]ll| should| is going to| are going to| is set to| is due to) (?:soon |then |also )?(?:arrive|ship|reach|come|be (?:there|with you|delivered|shipped|sent|held|ready|waiting|refunded|charged|restocked|back|in touch|on|at|yours|packed|dispatched|here|added|reserved|set|contacted|emailed)|land|leave|go out|get (?:to|there)|wait|stay|show up|appear|follow|be)\\b(?! (?:warm|soft|long|short|loose|tight|snug|roomy|a |an |too ))"
+                    + "|\\byou(?: will|['’]ll| should) (?:get|receive|have|hear|see (?:it|the (?:order|refund|charge|change)) (?:in|on)|be (?:able to wear|notified|refunded|contacted|charged))\\b|\\b(?:arrives?|lands?|leaves) (?:today|tomorrow|tonight|soon|shortly|by|on|this|next|within|in time)\\b|\\bships? (?:today|tomorrow|tonight|soon|shortly)\\b|\\b(?:guarantee|promise)"),
             /** 일이 끝난 상태를 형용사로 말함 */
             EN_STATE = Pattern.compile("(?i)\\b(?:is|are|['’]s|['’]re|now) (?:now |all |already |officially |finally )*(?:live|closed|final|official|in effect|effective|active|settled|complete|over|gone|coming|settled up|(?:all )?(?:wrapped|packed|boxed|tied|squared|buttoned) up|resolved|cleared|clear|through|underway|en route|on (?:its|the|their) way|in transit|out for delivery|guaranteed|secured?|locked)\\b"),
             /** 고객의 것이라고 하는 말. 취향과 조건만 고객의 것이다 */

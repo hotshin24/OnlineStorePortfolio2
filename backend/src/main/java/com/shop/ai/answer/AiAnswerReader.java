@@ -130,7 +130,7 @@ public class AiAnswerReader {
             return null;
         }
         if (!wellFormed(a)) return null;
-        Allowed ok = new Allowed(given, evidence.values(), rules.general());
+        Allowed ok = new Allowed(given, evidence.values(), rules.general(), rules.forAdmin());
         List<Table> tables = new ArrayList<>();
         Set<String> used = new HashSet<>();
         for (JsonNode t : a.path("tables")) {
@@ -220,6 +220,16 @@ public class AiAnswerReader {
             if (kept.isEmpty() && foreign) text = Executions.ONLY_READ;
             else text = kept;
         }
+        String echoed = null;
+        if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
+            List<String> kept = new ArrayList<>();
+            for (String line : text.split("(?<=[.!?。])\\s+|\\n")) {
+                String n = ok.echoed(line);
+                if (n == null) kept.add(line);
+                else if (echoed == null) echoed = n;
+            }
+            if (echoed != null) text = kept.isEmpty() ? Executions.ONLY_READ : String.join("\n", kept);
+        }
         Completion.Shown shown = rules.photo() || text.isEmpty() || text.equals(Executions.ONLY_READ) ? new Completion.Shown(text, false) : Completion.shown(text, evidence.values(), rules.labels(), s -> !rules.voice() && over(s, evidence, rules));
         boolean claimed = shown.removed(), advised = rules.general() && !ok.text(text);   // 사이즈를 권한 글은 한 문장만 빼지 않고 답 전체를 버린다 (치수-한계 B)
         text = shown.text();
@@ -236,6 +246,7 @@ public class AiAnswerReader {
             text = rules.say("아래 자료를 확인해 주세요.", "Please see the details below.");
         }
         if (foreign) text = text + "\n" + Foreign.NOTICE;
+        if (echoed != null) text = text + "\n" + Premise.note(echoed, evidence.values());
         return new AiAnswer(text, tables, links, points, drafts, products, sources, missing, search, choices, actions, pick == null ? null : pick.pending(), features, outfits == null ? null : chosen == null ? outfits.state().carried() : outfits.state().pick(chosen), null, null, claimed && !rules.forAdmin() ? new AiAnswer.Execution(Executions.NOT_EXECUTED, "Nothing has been added, ordered or changed.", List.of(), List.of()) : null);
     }
 
@@ -544,9 +555,19 @@ public class AiAnswerReader {
 
         Allowed(String given, Collection<Outcome> outcomes) { this(given, outcomes, false); }
 
-        Allowed(String given, Collection<Outcome> outcomes, boolean general) {
+        /** 질문에만 있는 수. 조회한 사실의 근거가 아니다 (HX-34) */
+        private final Set<BigDecimal> asked = new HashSet<>();
+
+        Allowed(String given, Collection<Outcome> outcomes, boolean general) { this(given, outcomes, general, false); }
+
+        /** @param facts 질문의 수를 근거로 쓰지 않는가. 번호와 날짜는 무엇을 물었는지 가리키는 말이라 그대로 쓸 수 있다 */
+        Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
             add(given);
+            if (facts) {
+                asked.addAll(numbers);
+                numbers.clear();
+            }
             for (Outcome o : outcomes) {
                 if (!o.ok()) continue;
                 numbers.add(BigDecimal.valueOf(o.totalCnt()));
@@ -557,7 +578,22 @@ public class AiAnswerReader {
                 days(o.conditions().get("from"), o.conditions().get("to"));
                 o.rows().forEach(this::collect);
             }
+            asked.removeAll(numbers);
         }
+
+        private static final Pattern QUOTED = Pattern.compile("질문(?:에 적힌|에 적으신|의|에 나온) (?:수(?:인|는)? )?([0-9][0-9,.]*[0-9]|[0-9])(?:장|개|건|벌|명|원|%|위|일)?");
+
+        /** 이 문장이 질문에만 있는 수를 사실처럼 말하면 그 수, 아니면 null. "질문에 적힌 987장"처럼 누구의 수인지 밝힌 것은 된다 */
+        String echoed(String s) {
+            String rest = CODE.matcher(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("")).replaceAll(" ");
+            for (Pattern p : List.of(ISO_DATE, DATE, CLOCK)) rest = p.matcher(rest).replaceAll(" ");
+            if (!rest.matches("(?s).*(?:맞|확인|사실|실제|충분|넉넉).*")) rest = QUOTED.matcher(rest).replaceAll(" ");
+            Matcher m = NUMBER.matcher(rest);
+            while (m.find()) if (asked.contains(number(m.group()))) return m.group() + rest.substring(m.end()).replaceAll("(?s)^ ?((?:장|개|건|벌|명|원|%|위|일|배)?).*", "$1");
+            return null;
+        }
+
+        private String quoted(String s) { return QUOTED.matcher(s).replaceAll(r -> asked.contains(number(r.group(1))) ? " " : Matcher.quoteReplacement(r.group())); }
 
         /** "7일 동안"처럼 기간의 날수. 날짜로 읽을 수 없으면 건너뛴다 */
         private void days(Object from, Object to) {
@@ -612,7 +648,7 @@ public class AiAnswerReader {
         boolean text(String s) {
             if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
-            String rest = LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll("");   // "169만 원" = 1,690,000 (AI-111 C)
+            String rest = quoted(LIST_MARK.matcher(Amounts.spelledOut(s)).replaceAll(""));   // "169만 원" = 1,690,000 (AI-111 C)
             for (Pattern p : List.of(ISO_DATE, DATE)) {   // 날짜를 다 적었으면 자료에 있는 날이어야 한다
                 Matcher d = p.matcher(rest);
                 while (d.find()) if (!dates.contains((d.group(1) == null ? "" : d.group(1) + "-") + two(d.group(2)) + "-" + two(d.group(3)))) return false;
