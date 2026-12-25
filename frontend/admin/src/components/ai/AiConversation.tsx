@@ -51,7 +51,7 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
           <li key={t.key}>
             {t.fresh && <p className={styles.state}>앞 대화가 끝나 새 대화로 물었습니다. 앞 질문의 내용은 이어지지 않습니다.</p>}
             <p className={styles.question}>{t.question || "(질문을 불러오는 중)"}</p>
-            <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} drafts={drafts} />
+            <TurnState turn={t} busy={c.busy} onRetry={() => c.retry(t)} onCancel={c.cancel} drafts={drafts} agentCd={agent.agentCd} />
           </li>
         ))}
       </ol>
@@ -71,8 +71,8 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
   );
 }
 
-function TurnState({ turn: t, busy, onRetry, onCancel, drafts }: {
-  turn: AiTurn; busy: boolean; onRetry: () => void; onCancel: () => void; drafts?: DraftTarget;
+function TurnState({ turn: t, busy, onRetry, onCancel, drafts, agentCd }: {
+  turn: AiTurn; busy: boolean; onRetry: () => void; onCancel: () => void; drafts?: DraftTarget; agentCd: string;
 }) {
   const fail = (text: string, action = "다시 시도") => (
     <p className={form.alert} role="alert">
@@ -87,7 +87,7 @@ function TurnState({ turn: t, busy, onRetry, onCancel, drafts }: {
     if (r.status === "CANCELED") return <p className={form.small}>취소했습니다. <button type="button" className={form.textLink} disabled={busy} onClick={onRetry}>다시 묻기</button></p>;
     const answer = readAnswer(r.answer);
     if (!answer) return fail("답의 형식이 잘못되어 보여 드릴 수 없습니다.", "다시 묻기");
-    return <AiAnswerView answer={answer} missing={r.status === "PARTIALLY_SUCCEEDED" ? (r.missingParts?.length ? r.missingParts : ["일부 자료를 읽지 못했습니다."]) : null} drafts={drafts} />;
+    return <AiAnswerView answer={answer} missing={r.status === "PARTIALLY_SUCCEEDED" ? (r.missingParts?.length ? r.missingParts : ["일부 자료를 읽지 못했습니다."]) : null} drafts={drafts} agentCd={agentCd} />;
   }
   const step = r?.progress?.step;
   const cnt = r?.progress?.toolCallCnt ?? 0;

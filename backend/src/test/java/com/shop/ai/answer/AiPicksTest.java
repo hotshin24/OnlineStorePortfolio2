@@ -24,7 +24,7 @@ class AiPicksTest {
 
         @Override public String write(Pick p, Outcome o) {
             return switch (p.item()) {
-                case "HUMAN" -> "결정은 사람이 합니다.";
+                case "HUMAN" -> AiPhrases.HUMAN;
                 case "STATE" -> o.tool().equals("price_request") ? "상태는 " + o.summary().get("approvalStatus") + "입니다." : null;
                 default -> p.styleNo() + "의 가격은 " + o.rows().stream().filter(r -> p.styleNo().equals(r.get("styleNo"))).findFirst().orElseThrow().get("newPrice") + "원으로 바뀝니다.";
             };
@@ -48,7 +48,7 @@ class AiPicksTest {
         AiAnswer a = read("""
                 {"picks":[{"item":"HUMAN","styleNo":null,"ref":null},{"item":"PRICE","styleNo":"MW26FWKN103","ref":"r1"},{"item":"STATE","styleNo":null,"ref":"r1"},{"item":"STATE","styleNo":null,"ref":"r1"}],
                  "tables":[{"ref":"r1","columns":["styleNo","newPrice"],"rows":[0]}],"links":[]}""");
-        assertThat(a.text()).isEqualTo("상태는 결재 대기입니다.\nMW26FWKN103의 가격은 224000원으로 바뀝니다.\n결정은 사람이 합니다.");
+        assertThat(a.text()).isEqualTo("상태는 결재 대기입니다.\nMW26FWKN103의 가격은 224000원으로 바뀝니다.\n" + AiPhrases.HUMAN);
         assertThat(a.checkPoints()).containsExactly("할인 한도를 넘는 상품 1개");
         assertThat(a.picks()).extracting(Pick::item).containsExactly("STATE", "PRICE", "HUMAN");
         assertThat(a.tables()).singleElement().satisfies(t -> assertThat(t.title()).isEqualTo("가격 변경 요청"));
@@ -63,14 +63,14 @@ class AiPicksTest {
         AiAnswer a = read("""
                 {"picks":[{"item":"APPROVE","styleNo":null,"ref":"r1"},{"item":"승인하세요","styleNo":null,"ref":null},{"item":"STATE","styleNo":null,"ref":"r9"},{"item":"STATE","styleNo":null,"ref":null},
                  {"item":"PRICE","styleNo":"MW26FWKN999","ref":"r1"},{"item":"PRICE","styleNo":"MW26FWKN103","ref":"r3"},{"item":"state","styleNo":null,"ref":"r1"}]}""");
-        assertThat(a.text()).isEqualTo(AiPhrases.CANNOT);
+        assertThat(a.text()).isEqualTo(AiPhrases.CANNOT + "\n" + AiPhrases.HUMAN);
         assertThat(a.missingParts()).containsExactly("자료에서 확인되지 않은 항목 7개");
         assertThat(a.picks()).isEmpty();
-        assertThat(read("{\"picks\":[]}").text()).isEqualTo(AiPhrases.CANNOT);
+        assertThat(read("{\"picks\":[]}").text()).isEqualTo(AiPhrases.CANNOT + "\n" + AiPhrases.HUMAN);
         AiAnswer wrongKind = read("{\"picks\":[{\"item\":\"STATE\",\"styleNo\":\"MW26FWKN103\",\"ref\":\"r2\"}]}");
-        assertThat(wrongKind.text()).isEqualTo(AiPhrases.CANNOT);
+        assertThat(wrongKind.text()).isEqualTo(AiPhrases.CANNOT + "\n" + AiPhrases.HUMAN);
         assertThat(wrongKind.missingParts()).as("항목과 자료의 종류가 다름").containsExactly("지금 상태");
-        assertThat(read("{\"picks\":[{\"item\":\"STATE\",\"ref\":\"r2\"},{\"item\":\"HUMAN\"}]}").text()).isEqualTo("결정은 사람이 합니다.\n답하지 못한 것: 지금 상태");
+        assertThat(read("{\"picks\":[{\"item\":\"STATE\",\"ref\":\"r2\"},{\"item\":\"HUMAN\"}]}").text()).isEqualTo("답하지 못한 것: 지금 상태\n" + AiPhrases.HUMAN);
     }
 
     @Test
@@ -88,7 +88,7 @@ class AiPicksTest {
         AiAnswer a = read("{\"picks\":[{\"item\":\"HUMAN\",\"styleNo\":\"" + evil + "\",\"ref\":\"" + evil + "\"},{\"item\":\"" + evil + "\"},{\"item\":\"PRICE\",\"styleNo\":\"" + evil + "\",\"ref\":\"r1\"}],\"links\":[\"" + evil + "\"],"
                 + "\"tables\":[{\"ref\":\"r1\",\"columns\":[\"" + evil + "\"],\"rows\":[0]}]}");
         assertThat(a.toString()).doesNotContain("저라면", "걸리는");
-        assertThat(a.text()).isEqualTo("결정은 사람이 합니다.");
+        assertThat(a.text()).isEqualTo(AiPhrases.HUMAN);
         String many = String.join(",", java.util.Collections.nCopies(500, "{\"item\":\"HUMAN\"}"));
         assertThat(read("{\"picks\":[" + many + "]}").picks()).hasSize(1);
     }

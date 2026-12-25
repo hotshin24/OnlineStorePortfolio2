@@ -112,7 +112,7 @@ function Member({ c }: { c: Child }) {
           {c.costUsd !== null && <><dt>비용</dt><dd>${c.costUsd.toFixed(4)}</dd></>}
         </dl>
       )}
-      {answer && <details><summary>답과 근거</summary><AiAnswerView answer={answer} /></details>}
+      {answer && <details><summary>답과 근거</summary><AiAnswerView answer={answer} agentCd={c.agentCd} /></details>}
     </li>
   );
 }
