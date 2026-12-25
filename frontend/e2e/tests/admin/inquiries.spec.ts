@@ -1,7 +1,5 @@
-import { request } from "@playwright/test";
-import { Admin, adminLogin } from "../../lib/admin";
+import { Admin } from "../../lib/admin";
 import { expect, test, choose, dialog } from "../../lib/adminFixtures";
-import { ADMIN_PASSWORD } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -54,12 +52,7 @@ test("문의 한 건의 길: 답변과 되묻기는 고객에게, 내부 메모�
   await expect.poll(mine).toContain("CLOSED");
 
   // 문의 권한이 없는 관리자(데모의 이정민)는 화면을 거치지 않아도 막힌다. 김하늘은 고객 응대 역할도 있어 쓸 수 없다
-  const ctx = await request.newContext();
-  await adminLogin(ctx, "plan.lee", ADMIN_PASSWORD);
-  const state = test.info().outputPath("other.json");
-  await ctx.storageState({ path: state });
-  await ctx.dispose();
-  const other = await Admin.open(state);
+  const other = await Admin.as("plan.lee");
   await expect(other.call("GET", "/api/admin/inquiries", undefined, { "X-Access-Reason": "CUSTOMER_INQUIRY" })).rejects.toThrow(/: 403/);
   await other.close();
   await expect(admin.call("GET", "/api/admin/inquiries")).rejects.toThrow(/ACCESS_REASON_REQUIRED/);

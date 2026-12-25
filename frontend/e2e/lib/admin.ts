@@ -1,5 +1,5 @@
 import { request, type APIRequestContext } from "@playwright/test";
-import { ADMIN_STATE, BACKEND } from "./env";
+import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "./env";
 
 // 관리자 API로 데이터 만들기 (IM-849 A): 화면에서 시험하지 않는 앞 단계(출고·배송 완료 등)를 백엔드에 바로 부른다.
 
@@ -28,6 +28,13 @@ export class Admin {
 
   static async open(state: string = ADMIN_STATE): Promise<Admin> {
     return new Admin(await request.newContext({ storageState: state }));
+  }
+
+  /** 저장해 둔 두 세션이 아닌 다른 관리자로: 권한이 없는 사람을 서버가 막는지 볼 때 */
+  static async as(loginId: string): Promise<Admin> {
+    const ctx = await request.newContext();
+    await adminLogin(ctx, loginId, ADMIN_PASSWORD);
+    return new Admin(ctx);
   }
 
   async close() {
