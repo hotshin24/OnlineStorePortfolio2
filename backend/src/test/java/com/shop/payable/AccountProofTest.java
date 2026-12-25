@@ -79,8 +79,10 @@ class AccountProofTest extends PayableTestSupport {
         jdbc.update(acc.formatted("ACCOUNT_NUMBER_ENC = ?, ACCOUNT_NUMBER_HASH = ?"), otherEnc, otherHash);
         assertThat(daily.count("PAYMENT_PROOF")).isEqualTo(before + 1);
         jdbc.update(acc.formatted("ACCOUNT_NUMBER_ENC = ?, ACCOUNT_NUMBER_HASH = ?"), enc, hash);
-        jdbc.update(pay.formatted("TRANSFER_REFERENCE_NO = NULL"));
+        jdbc.update(pay.formatted("TRANSFER_REFERENCE_NO = CONCAT(SUPPLIER_PAYMENT_NO, '-9'), TRANSFER_ATTEMPT_JSON = '[{\"transferReferenceNo\":\"X\",\"result\":\"FAILED\"}]'"));
         assertThat(daily.count("PAYMENT_PROOF")).isEqualTo(before + 1);
+        jdbc.update(pay.formatted("TRANSFER_REFERENCE_NO = SUPPLIER_PAYMENT_NO, TRANSFER_ATTEMPT_JSON = NULL"));
+        assertThat(daily.count("PAYMENT_PROOF")).isEqualTo(before);
     }
 
     @Test
@@ -142,12 +144,12 @@ class AccountProofTest extends PayableTestSupport {
 
         as(BOSS, () -> { accounts.suspend(a, aver(a), "승인한 값과 다름"); return null; });   // 막힌 계좌는 멈추고 새 버전을 등록한다
         long v2 = account(sp, 1, "KRW", B);
-        String end = "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'ENDED', APPLY_END_AT = '" + NOW.plusDays(1) + "', PII_RETENTION_END_DT = '" + NOW.toLocalDate().plusYears(1) + "', STATUS_CHANGE_REASON_CN = '시험' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?";
-        jdbc.update(end, v2);   // 한 계좌에서 승인이나 중지인 버전은 하나뿐이다
+        String end = "UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'ENDED', APPLY_END_AT = '%s', PII_RETENTION_END_DT = '" + NOW.toLocalDate().plusYears(1) + "', STATUS_CHANGE_REASON_CN = '시험' WHERE SUPPLIER_BANK_ACCOUNT_ID = ?";
+        jdbc.update(end.formatted(NOW.plusDays(1)), v2);   // 한 계좌에서 승인이나 중지인 버전은 하나뿐이다
         jdbc.update(revive, a);
         jdbc.update("UPDATE " + LOG + " SET TARGET_ROW_ID = -TARGET_ROW_ID WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = ? AND JSON_UNQUOTE(JSON_EXTRACT(REFERENCE_JSON, '$.proof.kind')) <> 'ACCOUNT_APPROVED'", a);
         code(CLERK, () -> { payments.request(CLERK, p, ver(p), a); return null; }, ErrorCode.SUPPLIER_ACCOUNT_PROOF_MISMATCH);   // 새 버전이 승인된 적이 있다
-        jdbc.update(end, a);
+        jdbc.update(end.formatted(NOW), a);
         jdbc.update(revive, v2);
         as(CLERK, () -> { payments.request(CLERK, p, ver(p), v2); return null; });
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
