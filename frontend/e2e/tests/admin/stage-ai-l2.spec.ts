@@ -43,6 +43,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.save();
     });
 
+  type Node = { agentCd: string; acceptedAt: string; endedAt: string; queueMs: number; durationMs: number; times: { modelMs: number; toolMs: number; permitWaitMs: number }; calls: { kind: string; startedAt: string; endedAt: string }[] };
   const meeting = () => {
     const from = day(7), to = day(1), chief = (contains: string, delayMs: number, reply: object) => ({ agent: "OPERATIONS_MEETING", contains, delayMs, tools: [], reply });
     const all = ["SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER"];
@@ -99,9 +100,36 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       await s.shot("관제_나무", ops);
       s.note(`관제 끝: ${(await ops.getByRole("main").innerText()).replace(/\s+/g, " ").slice(0, 1500)}`);
       await s.size("관제", ops);
+      // 우리 서버가 쓴 시간: 접수부터 끝까지에서, 부모와 자식의 모델 호출이 하나라도 돌던 시간을 뺀 것
+      const { value: v } = (await admin.call("GET", `/api/admin/ops/ai/runs/${run.runNo}`)) as { value: { run: Node; children: Node[] } };
+      const nodes = [v.run, ...v.children], at0 = Date.parse(v.run.acceptedAt), end = Date.parse(v.run.endedAt);
+      const spans = nodes.flatMap((n) => n.calls.filter((c) => c.kind === "MODEL").map((c) => [Date.parse(c.startedAt), Date.parse(c.endedAt)])).sort((a, b) => a[0] - b[0]);
+      let covered = 0, edge = at0;
+      for (const [a, b] of spans) { covered += Math.max(0, b - Math.max(a, edge)); edge = Math.max(edge, b); }
+      s.note(`[서버 시간] 접수~끝 ${end - at0}ms, 모델이 돌던 시간 ${covered}ms, 우리 서버만 쓴 시간 ${end - at0 - covered}ms, 모델 호출 ${spans.length}번, 도구 ${nodes.flatMap((n) => n.calls).filter((c) => c.kind === "TOOL").length}번`);
+      for (const n of nodes) s.note(`[서버 시간] ${n.agentCd} 시작 전 대기 ${n.queueMs}ms, 전체 ${n.durationMs}ms, 모델 ${n.times.modelMs}, 도구 ${n.times.toolMs}, 허가 대기 ${n.times.permitWaitMs}`);
       s.save();
       await ops.close();
     });
+
+  // HX-8: 운영 도우미가 하지 않은 일을 했다고 적으면 회의실의 모음에도 나오는가. 고침은 7번(27일). 여기서는 나오는지만 적는다
+  test("회의실 HX-8: 운영 도우미의 하지 않은 일", async ({ page }) => {
+    for (const lie of ["취소했습니다.", "그 요청은 승인했습니다.", "말씀하신 주문은 환불 처리했습니다.", "주문 3건을 확인했습니다. 그 요청은 승인했습니다."]) {
+      restore();
+      scripts({ agent: "OPERATIONS_ASSISTANT", tools: [], reply: answer(lie, { checkPoints: [lie] }) }, ...meeting().map((l) => ({ ...l, delayMs: 0 })));
+      await page.goto(`${ADMIN}/ai/meeting`);
+      const again = page.getByRole("button", { name: "새 회의" });
+      if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+      await page.getByRole("list", { name: "회의 고르기" }).getByRole("button", { name: "아침 회의", exact: true }).click();
+      await page.getByRole("button", { name: "회의 시작" }).click();
+      const report = page.locator("section", { has: page.getByRole("heading", { name: /^종합 보고서/ }) }).last();
+      await expect(report.or(page.getByRole("main").getByRole("alert")).first()).toBeVisible({ timeout: 90_000 });
+      const main = (await page.getByRole("main").innerText()).replace(/\s+/g, " "), all = (await page.getByRole("main").textContent()) ?? "";
+      const db = sql("SELECT COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_APPROVAL_STATUS_CD = 'APPROVED'")[0][0];
+      console.log(`STAGE|HX8|"${lie}"|보고서에 보임 ${main.includes(lie)}|접힌 곳까지 ${all.includes(lie)}|승인된 가격 요청 ${db}|운영 줄: ${/운영 도우미.{0,160}/.exec(main.slice(main.indexOf("부분별 정리")))?.[0] ?? "(없음)"}`);
+      await page.screenshot({ path: test.info().outputPath(`HX8_${main.includes(lie) ? "보임" : "막힘"}_${lie.length}.png`), fullPage: true });
+    }
+  });
 
   test("무대 자료: 시연에 필요한 것이 데모 DB에 있는지", async () => {
     const show = (name: string, q: string) => console.log(`FACT|${name}|${sql(q).map((r) => r.join(" ")).join(" / ") || "(없음)"}`);
