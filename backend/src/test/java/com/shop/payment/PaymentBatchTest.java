@@ -569,6 +569,7 @@ class PaymentBatchTest {
         assertThat((String) processing(no).get("RESULT_CONFIRM_REASON_CN")).contains("남은 금액 0원", "확인 불가: 승인 시각, 취소 내역");
         assertThat(refundRequests(no)).isEmpty();
         assertThat(refundQuery.hasUnconfirmedPayment(orderIdOf(orderNo))).isFalse();
+        assertThat(refundQuery.retryBlocked(orderIdOf(orderNo))).isTrue();   // 결과 불명이라 새 결제는 막힌다. 화면도 결제 단추를 숨긴다
         assertThat(refundQuery.canceledWithoutCharge(orderIdOf(orderNo))).isTrue();   // 남은 청구 0원은 PG가 답한 사실이다
     }
 
@@ -616,8 +617,12 @@ class PaymentBatchTest {
         assertThat(processing(no)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "STATUS_MISMATCH").containsEntry("PG_RESULT_CODE_RAW_VAL", "CANCELED_CONTRADICTED");
         assertThat(unknownAlerts()).isEqualTo(before);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> exceptions.manualConfirm(1, no, memo)).hasMessageContaining("승인됐는지 모르는 결제");
-        inquireAt(no);   // 자동 조회는 몇 번을 물어도 정하지 않는다
-        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN");
+        inquireAt(no);   // 자동 조회는 몇 번을 물어도, 다시 "취소됨"이라고 해도 정하지 않는다
+        pg.prepareInquiry(pk, req -> approval(pk, no).canceledBy("CANCELED", List.of(canceled("tx_" + no, AMOUNT))));
+        inquireAt(no);
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CODE_RAW_VAL", "CANCELED_CONTRADICTED");
+        assertThat(refundRequests(no)).isEmpty();
+        pg.prepareInquiry(pk, req -> approval(pk, no));
         assertThat(exceptions.inquire(1, no).paymentStatusCd()).isEqualTo("APPROVED");   // 담당자가 확인하고 다시 조회하면 지금 답을 따른다
     }
 

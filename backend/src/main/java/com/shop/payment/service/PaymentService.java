@@ -327,8 +327,12 @@ public class PaymentService {
         boolean requested = p.approvalRequestedAt != null;
         p.expectStatus = st;
         p.expectApprovalRequested = requested;
-        boolean saidCanceled = "UNKNOWN".equals(st) && (CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal) || CANCELED_CONTRADICTED.equals(pr.pgResultCodeRawVal));
-        if (saidCanceled && (r == null || !"CANCELED".equals(r.status()))) {
+        if ("UNKNOWN".equals(st) && CANCELED_CONTRADICTED.equals(pr.pgResultCodeRawVal)) {
+            // 답이 엇갈린 결제는 다음 답이 무엇이든 자동으로 정하지 않는다. 담당자가 다시 조회하면 이 표시를 지우고 들어온다 (PYC-243)
+            p.expectStatus = null;
+            return false;
+        }
+        if ("UNKNOWN".equals(st) && CANCELED_NO_BALANCE.equals(pr.pgResultCodeRawVal) && (r == null || !"CANCELED".equals(r.status()))) {
             // 전액 취소됐다고 했던 결제를 PG가 이제 다르게 답함: 어느 쪽도 믿고 정하지 않는다. 담당자가 끝낸 확인도 다시 연다 (PYC-243 조건부 A)
             p.expectStatus = null;
             pr.pgResultCodeRawVal = CANCELED_CONTRADICTED;
