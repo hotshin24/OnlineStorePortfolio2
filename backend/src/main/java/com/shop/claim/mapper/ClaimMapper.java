@@ -31,6 +31,9 @@ public interface ClaimMapper {
     long findClaimId(@Param("claimItemId") long claimItemId);
     int recordLoss(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
                    @Param("ut") String ut, @Param("ub") String ub);
+    /** 오지 않아 거절했던 수량을 분실로 고침 (이의 심사에서 승인, CL-220 A) */
+    int recordLossAfterRejection(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("adminId") long adminId, @Param("at") LocalDateTime at,
+                                 @Param("ut") String ut, @Param("ub") String ub);
     int sumApproved(@Param("claimId") long claimId);
 
     /** 관리자가 확정한 사유, 없으면 고객이 신청한 사유 */

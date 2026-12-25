@@ -35,6 +35,7 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.PAY_ABNORMAL_APPROVAL_CANCELED, Set.of("주문번호", "결제금액"));
         VARIABLES.put(NotificationType.PAY_REFUND_COMPLETED, Set.of("주문번호", "환불금액", "환불수단"));
         VARIABLES.put(NotificationType.CLM_PICKUP_EXPIRY_NOTICE, Set.of("주문번호", "상품명", "회수기한"));
+        VARIABLES.put(NotificationType.CLM_REJECTED, Set.of("주문번호", "상품명", "거절수량", "거절사유"));
         VARIABLES.put(NotificationType.CLM_WITHDRAWN, Set.of("주문번호", "상품명", "철회사유"));
         VARIABLES.put(NotificationType.CLM_REASON_CHANGED, Set.of("주문번호", "신청사유", "확정사유", "판단근거", "환불금액", "차감내역"));
         VARIABLES.put(NotificationType.DLV_ACCIDENT_DEADLINE_ALERT, Set.of("기준일자", "사고건수", "사유요약"));   // 알림 NT-49 A

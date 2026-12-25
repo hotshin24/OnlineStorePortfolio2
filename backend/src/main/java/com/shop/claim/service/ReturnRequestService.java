@@ -426,6 +426,7 @@ public class ReturnRequestService {
         if (mapper.countPendingItems(claimId) > 0) return;
         Actor a = ActorContext.current();
         ClaimRows.Claim c = mapper.lockClaimById(claimId);
+        if (!"APPROVED".equals(c.claimStatusCd)) return;   // 끝난 신청의 이의를 다시 심사한 경우
         if (mapper.complete(claimId, c.rowVer, now, a.type().name(), a.id()) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         hist(claimId, "APPROVED", "COMPLETED", "PROCESS_COMPLETED", c.rowVer + 1, now, null);
@@ -452,11 +453,12 @@ public class ReturnRequestService {
         return proxyItem(orderId, memberId, orderItemId, qty, now, "철회한 반품의 회수 중 분실로 대리 신청", false, ActorContext.current()).claimItemId;
     }
 
-    /** 분실을 승인 수량에 넣고 검수 수량을 한꺼번에 정한다. 나머지는 상자에 없던 것이라 거절로 남는다 */
+    /** 분실을 승인 수량에 넣고 검수 수량을 한꺼번에 정한다. 나머지는 상자에 없던 것이라 거절로 남는다. 0이면 오지 않은 수량을 모두 거절한다. 거절했던 것을 이의 심사에서 받아들일 때도 부른다 (CL-220 A) */
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordLoss(long claimItemId, int lostQty, LocalDateTime now) {
         Actor a = ActorContext.current();
-        if (mapper.recordLoss(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0)
+        if (mapper.recordLoss(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0
+                && (lostQty == 0 || mapper.recordLossAfterRejection(claimItemId, lostQty, Long.parseLong(a.id()), now, a.type().name(), a.id()) == 0))
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         completeIfDone(mapper.findClaimId(claimItemId), now);
     }

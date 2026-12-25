@@ -254,8 +254,8 @@ public class CompensationService {
             case REPAY -> {
                 stop(repayBlocked(a));
                 if (in.recoveredItemConditionCn == null || in.recoveredItemConditionCn.isBlank() || in.recoveredItemConditionCn.length() > 500) throw invalid("검수한 상품 상태를 적어 주세요(500자까지).");
-                if (in.recoveredDt == null || in.recoveredDt.isAfter(k.now().toLocalDate()) || in.recoveredDt.isBefore(a.detectedAt.toLocalDate()))
-                    throw invalid("되찾은 날은 사고를 확인한 날부터 오늘까지입니다.");   // 배상보다 먼저 찾아도 된다 (DC-283 A)
+                if (in.recoveredDt == null || in.recoveredDt.isAfter(k.now().toLocalDate()) || in.recoveredDt.isBefore(a.getCreatedAt().toLocalDate()))
+                    throw invalid("되찾은 날은 사고를 등록한 날부터 오늘까지입니다.");   // 배상보다 먼저 찾아도 된다 (DC-283 A)
                 long left = got - approvals.sumRepaid(kind, a.accidentId);
                 if (in.agreedAmt < 1 || in.agreedAmt > left) throw invalid("돌려줄 금액은 1원부터 " + won(left) + "까지입니다. 받은 배상금은 " + won(got) + "입니다.");
                 yield new Plan(c.max, current, in.agreedAmt, null);

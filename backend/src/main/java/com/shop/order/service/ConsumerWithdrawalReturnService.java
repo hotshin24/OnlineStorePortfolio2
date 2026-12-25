@@ -261,6 +261,10 @@ public class ConsumerWithdrawalReturnService {
         refundLoss(orderItemId, proxy, qty, basis, now);
     }
 
+    /** 택배사가 부인했지만 심사에서 받아들인 분실의 환불 (CL-220 A). 주문과 신청을 잠근 뒤 부른다 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void refundReviewedLoss(long orderItemId, long claimItemId, int qty, LocalDateTime now) { refundLoss(orderItemId, claimItemId, qty, null, now); }
+
     private void refundLoss(long orderItemId, long claimItemId, int qty, String basis, LocalDateTime now) {
         long orderId = ((Number) mapper.findWithdrawalTarget(orderItemId).get("ORDER_ID")).longValue();
         OrderShipmentOrder o = mapper.lockForShipment(orderId);

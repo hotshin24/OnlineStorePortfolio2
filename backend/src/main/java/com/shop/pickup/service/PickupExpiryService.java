@@ -6,7 +6,8 @@ import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.claim.service.ReturnRequestService;
-import com.shop.member.service.MemberLockSupport;
+import com.shop.common.code.PolicyKey;
+import com.shop.common.code.PolicyValues;
 import com.shop.notification.domain.NotificationType;
 import com.shop.notification.domain.Recipient;
 import com.shop.notification.service.NotificationService;
@@ -21,7 +22,6 @@ import com.shop.pickup.rule.PickupExpiryRules.Facts;
 import com.shop.pickup.rule.PickupWaybillState;
 import com.shop.pickup.service.PickupLocks.Locked;
 import com.shop.pickup.service.PickupSync.Cause;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -35,14 +35,14 @@ import java.util.Map;
 
 /**
  * 회수 기한이 지난 반품 신청의 안내와 자동 철회 CLM_AUTO_WITHDRAW (앱 배치 1시간마다, 배치 BT-38 A, 클레임 CL-216 A). 신청 1건 = 트랜잭션 1개.
- * 잠금은 회원(공유) → 주문 → 주문 상품 상세 → 클레임 → 회수 순이고, 잠근 뒤 상태를 다시 본다. 그래서 그사이 기사가 가져간 회수는 끝내지 않는다.
+ * 잠금은 주문 → 주문 상품 상세 → 클레임 → 회수 순이고, 잠근 뒤 상태를 다시 본다. 그래서 그사이 기사가 가져간 회수는 끝내지 않는다.
  * 끝난 접수만 있는 신청을 끝내므로 택배사에 취소를 보낼 송장이 없다.
  */
 @Service
 public class PickupExpiryService {
 
     public static final String JOB = "CLM_AUTO_WITHDRAW";
-    /** 기한이 지났는데 저절로 끝낼 수 없는 회수를 예외 처리함에 올리는 사유. 값의 이름은 8번이 확인 중 */
+    /** 기한이 지났는데 저절로 끝낼 수 없는 회수를 예외 처리함에 올리는 사유. 까닭은 화면이 회수 기한으로 알 수 있다 */
     static final String CHECK_REASON = "OTHER";
 
     private final BatchRunner runner;
@@ -51,23 +51,21 @@ public class PickupExpiryService {
     private final PickupLocks locks;
     private final PickupSync sync;
     private final ReturnRequestService returns;
-    private final MemberLockSupport members;
     private final NotificationService notifications;
     private final TransactionTemplate tx;
-    private final int noticeDays;
+    private final PolicyValues policy;
 
-    public PickupExpiryService(BatchRunner runner, PickupExpiryMapper mapper, PickupMapper pickups, PickupLocks locks, PickupSync sync, ReturnRequestService returns, MemberLockSupport members,
-                               NotificationService notifications, PlatformTransactionManager tm, @Value("${shop.claim.pickup-expiry-notice-days:3}") int noticeDays) {
+    public PickupExpiryService(BatchRunner runner, PickupExpiryMapper mapper, PickupMapper pickups, PickupLocks locks, PickupSync sync, ReturnRequestService returns,
+                               NotificationService notifications, PlatformTransactionManager tm, PolicyValues policy) {
         this.runner = runner;
         this.mapper = mapper;
         this.pickups = pickups;
         this.locks = locks;
         this.sync = sync;
         this.returns = returns;
-        this.members = members;
         this.notifications = notifications;
         this.tx = new TransactionTemplate(tm);
-        this.noticeDays = noticeDays;
+        this.policy = policy;
     }
 
     @Scheduled(cron = "${shop.batch.schedule.clm-auto-withdraw:0 20 * * * *}", zone = "Asia/Seoul")
@@ -77,11 +75,12 @@ public class PickupExpiryService {
     }
 
     private void run(BatchContext ctx) {
+        int noticeDays = policy.number(PolicyKey.CLAIM_PICKUP_EXPIRY_NOTICE_DAYS);
         LocalDateTime now = ctx.now();
         Map<Action, Integer> done = new EnumMap<>(Action.class);
         List<Candidate> due = mapper.findDue(now.toLocalDate().plusDays(noticeDays + 1L).atStartOfDay());
         ctx.each(due, c -> "CLAIM:" + c.claimId, c -> {
-            Action a = tx.execute(t -> one(c, now));
+            Action a = tx.execute(t -> one(c, now, noticeDays));
             done.merge(a, 1, Integer::sum);
             return a == Action.NONE ? Outcome.SKIPPED : Outcome.SUCCESS;
         });
@@ -90,8 +89,7 @@ public class PickupExpiryService {
         ctx.note("pickup_expiry", note);
     }
 
-    private Action one(Candidate c, LocalDateTime now) {
-        members.lockShared(c.memberId);
+    private Action one(Candidate c, LocalDateTime now, int noticeDays) {
         pickups.lockOrders(List.of(c.orderId));
         if (!returns.lockWaiting(c.orderId, c.claimId)) return Action.NONE;
         Locked k = locks.byRequest(c.pickupRequestId, true);
