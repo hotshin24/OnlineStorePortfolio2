@@ -70,6 +70,7 @@ class WishlistAndAlertTest {
     @Autowired FieldCipher cipher;
     @Autowired CodeCache codes;
     @Autowired Clock clock;
+    @Autowired com.shop.member.setting.MemberSettingService settings;
 
     record Member(long id, String access) {}
 
@@ -461,8 +462,54 @@ class WishlistAndAlertTest {
         assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
         assertThat(status(ib)).isEqualTo("WAITING");
         call(put("/api/members/me/notification-settings"), b, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
+        call(put("/api/members/me/notification-settings"), a, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);
         batch.sendRestock(SKU);
+        assertThat(status(ia)).as("꺼 둔 동안의 입고는 다시 켜도 보내지 않는다 (IM-1578 A)").isEqualTo("WAITING");
+        assertThat(status(ib)).isEqualTo("WAITING");
+        arrive(5, 5);
+        batch.sendRestock(SKU);
+        assertThat(status(ia)).as("켠 뒤의 새 입고부터").isEqualTo("SEND_REQUESTED");
         assertThat(status(ib)).isEqualTo("SEND_REQUESTED");
+        batch.sendRestock(SKU);
+        assertThat(sends(ia)).as("두 번 보내지 않는다").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("발매 수신을 껐다 켬: 꺼 둔 동안 판매를 시작한 컬러는 보내지 않고, 켠 뒤에 시작하는 컬러는 보낸다. 재입고 설정과 섞이지 않는다 (IM-1578 A)")
+    void launchPaused() throws Exception {
+        Member paused = join(), resumed = join();
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ? WHERE STYLE_COLOR_ID = ?", now().plusDays(3), LAUNCH_COLOR);
+        long p = alerts.request(paused.id(), SalesChannel.PC, new Input("LAUNCH", null, LAUNCH_COLOR, "PRODUCT_DETAIL")).alert().alertId();
+        long r = alerts.request(resumed.id(), SalesChannel.PC, new Input("LAUNCH", null, LAUNCH_COLOR, "PRODUCT_DETAIL")).alert().alertId();
+        for (Member m : List.of(paused, resumed)) call(put("/api/members/me/notification-settings"), m, "{\"restock\":true,\"launch\":false,\"rowVersion\":0}", 200);
+        call(put("/api/members/me/notification-settings"), resumed, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);   // 판매 시작 전에 다시 켬
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET SALE_START_AT = ? WHERE STYLE_COLOR_ID = ?", now().minusSeconds(1), LAUNCH_COLOR);
+        assertThat(batch.sendLaunch(LAUNCH_COLOR)).isEqualTo(1);
+        assertThat(status(r)).isEqualTo("SEND_REQUESTED");
+        assertThat(status(p)).isEqualTo("WAITING");
+        call(put("/api/members/me/notification-settings"), paused, "{\"restock\":true,\"launch\":true,\"rowVersion\":1}", 200);   // 시작한 뒤에 다시 켬
+        assertThat(batch.sendLaunch(LAUNCH_COLOR)).isZero();
+        assertThat(status(p)).as("신청은 남는다").isEqualTo("WAITING");
+    }
+
+    @Test
+    @DisplayName("동시성: 수신을 끄는 것과 보내기가 겹쳐도 끈 뒤에는 업체를 부르지 않고, 알림은 많아야 하나")
+    void offWhileSending() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            Member a = join();
+            long id = request(a);
+            arrive(5, 5);
+            together(2, k -> () -> k == 0 ? (Object) batch.sendRestock(SKU)
+                    : settings.change(a.id(), new com.shop.member.setting.MemberSettingService.Notifications(false, true, 0L)));
+            assertThat(sends(id)).isLessThanOrEqualTo(1);
+            if (status(id).equals("SEND_REQUESTED")) {
+                long send = sendIdOf(id);
+                deliver(a, send);
+                assertThat(send(send)).containsEntry("NOTIFICATION_SEND_STATUS_CD", "SUPPRESSED").containsEntry("VENDOR_ACCEPTED_AT", null);
+            }
+            assertThat(status(id)).as("신청은 남는다").isEqualTo("WAITING");
+            alerts.cancel(a.id(), id);
+        }
     }
 
     @Test

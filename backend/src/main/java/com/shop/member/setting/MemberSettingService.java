@@ -2,6 +2,7 @@ package com.shop.member.setting;
 
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
+import com.shop.common.persistence.Audited;
 import com.shop.common.persistence.LockConflictRetry;
 import com.shop.common.persistence.RowVersionConflictException;
 import com.shop.common.web.BusinessException;
@@ -27,8 +28,12 @@ public class MemberSettingService implements MemberWithdrawalListener {
     private final MemberSettingMapper mapper;
     private final MemberLockSupport locks;
     private final TransactionTemplate tx;
+    private final com.shop.member.productalert.ProductAlertMapper alerts;
+    private final java.time.Clock clock;
 
-    public MemberSettingService(MemberSettingMapper mapper, MemberLockSupport locks, PlatformTransactionManager tm) {
+    public MemberSettingService(MemberSettingMapper mapper, MemberLockSupport locks, PlatformTransactionManager tm, com.shop.member.productalert.ProductAlertMapper alerts, java.time.Clock clock) {
+        this.alerts = alerts;
+        this.clock = clock;
         this.mapper = mapper;
         this.locks = locks;
         this.tx = new TransactionTemplate(tm);
@@ -52,12 +57,16 @@ public class MemberSettingService implements MemberWithdrawalListener {
         LockConflictRetry.run("알림 설정", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.member(memberId), () -> {
             locks.lockShared(memberId);
             create(memberId);
+            Row old = mapper.find(memberId);
             Row r = new Row();
             r.memberId = memberId;
             r.restockNotificationYn = in.restock() ? "Y" : "N";
             r.launchNotificationYn = in.launch() ? "Y" : "N";
             r.rowVer = in.rowVersion();
             if (mapper.updateNotifications(r) != 1) throw new RowVersionConflictException("MBR_MEMBER_SETTING", memberId);
+            LocalDateTime now = LocalDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS);   // 설정 행을 바꾼 뒤에 읽는다
+            if (in.restock() && "N".equals(old.restockNotificationYn)) alerts.resumeRestock(memberId, now, new Audited() {});
+            if (in.launch() && "N".equals(old.launchNotificationYn)) alerts.resumeLaunch(memberId, now, new Audited() {});
         })));
         return notifications(memberId);
     }

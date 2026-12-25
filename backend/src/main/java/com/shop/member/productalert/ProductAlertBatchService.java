@@ -174,7 +174,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
             if (r == null) return false;
             locks.lockShared(r.memberId);
             MemberState m = members.findMember(r.memberId);
-            if (m == null || !"ACTIVE".equals(m.memberStatusCd) || !receives(r) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
+            if (m == null || !"ACTIVE".equals(m.memberStatusCd) || !receives(r) || missedWhilePaused(r) || mapper.lockWaiting(id, r.requestedAt) == null) return false;
             NotificationType type = ProductAlertService.typeOf(r.notificationRequestTypeCd);
             String key = type.name() + ":" + id + ":" + KEY_AT.format(r.requestedAt);
             int before = notifications.countRequests(key);   // 보내기 직전에 조건이 사라져 대기로 돌아온 신청은 키가 달라야 다시 보낸다
@@ -217,6 +217,13 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         return c.skus.stream().anyMatch(k -> k.skuId.equals(r.skuId) && k.purchasable) ? null : new Hold(null);
     }
 
+    /** 수신을 다시 켤 때 이미 팔고 있던 발매. 판매 시작이 다시 잡히면 그때 보낸다. 재입고는 고르는 조회가 켠 뒤의 입고만 본다 (IM-1578 A) */
+    private boolean missedWhilePaused(Row r) {
+        if (r.skuId != null || !r.statusChangedAt.isAfter(r.requestedAt)) return false;
+        ColorItem c = visibleSomewhere(r.styleColorId);
+        return c == null || c.saleStartAt == null || !c.saleStartAt.isAfter(r.statusChangedAt);
+    }
+
     private boolean receives(Row r) {
         var s = settings.notifications(r.memberId);
         return r.skuId == null ? s.launch() : s.restock();
@@ -228,7 +235,7 @@ public class ProductAlertBatchService implements NotificationBusinessApplier, co
         Row r = mapper.find(row.businessRefId);
         if (r == null) return;
         r.notificationSendId = notifications.firstAttemptId(row.sendKeyVal);
-        r.statusChangedAt = now();
+        r.statusChangedAt = r.skuId == null ? r.requestedAt : now();   // 발매는 신청한 때부터 기다린 것으로. 잠깐 가려졌다 다시 보이면 보내야 한다
         r.deleteDueAt = r.skuId == null ? null : r.requestedAt.plusDays(policy.restockRequestValidDays());   // 발매는 매일 정리가 판매 시작으로 다시 채운다
         mapper.backToWaiting(r);
     }
