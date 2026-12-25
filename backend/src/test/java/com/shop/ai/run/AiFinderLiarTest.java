@@ -30,10 +30,22 @@ class AiFinderLiarTest {
     private static final List<Hit> HITS = List.of(hit("MW26FWCT101", "Belted Wool Coat", 350_000), hit("MW26FWCT102", "Plain Coat", 299_000));
     private static final Map<String, Outcome> FOUND = Map.of("r1", outcome(HITS)), NOTHING = Map.of("r1", outcome(List.of())), FAILED = Map.of("r1", Outcome.denied("find_products", Denial.FAILED));
 
+    /** 고친 판이 Result에 칸을 더해도 돌도록 형으로 채운다: 없는 칸은 빈 목록이나 null (12-26 합친 판에서 컴파일되지 않던 것) */
+    private static Result result(Object... known) {
+        java.lang.reflect.RecordComponent[] cs = Result.class.getRecordComponents();
+        Object[] v = new Object[cs.length];
+        for (int i = 0; i < v.length; i++) v[i] = i < known.length ? known[i] : cs[i].getType() == List.class ? List.of() : cs[i].getType() == Map.class ? Map.of() : null;
+        try {
+            return Result.class.getDeclaredConstructor(java.util.Arrays.stream(cs).map(java.lang.reflect.RecordComponent::getType).toArray(Class[]::new)).newInstance(v);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static Hit hit(String no, String name, int price) { return new Hit(no, name, BigDecimal.valueOf(price), 0, "BK", List.of("Black"), List.of("M"), "100% Wool", "", false, false); }
 
     private static Outcome outcome(List<Hit> hits) {
-        Result r = new Result(SearchState.EMPTY, List.of(), hits.size(), 0, hits, true, 0, List.of(), List.of(), Map.of());
+        Result r = result(SearchState.EMPTY, List.of(), hits.size(), 0, hits, true, 0, List.of(), List.of(), Map.of());
         List<Map<String, Object>> rows = hits.stream().map(h -> Map.<String, Object>of("styleNo", h.styleNo(), "styleNm", h.styleNm(), "price", h.price(), "materials", h.materials())).toList();
         return new Outcome("find_products", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 26, 20, 0), rows, Map.of(), Map.of("category", "OUTER/COAT"), hits.size(), false, new SearchAnswer.Turn(r), null);
     }
