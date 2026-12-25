@@ -174,6 +174,11 @@ class SupplyStockTest {
             assertThat(List.of(f.get(0).get(), f.get(1).get())).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
         }
         assertThat(qty(s)).isEqualTo(10);
+        assertThat(rules.count("SUPPLY_DISPOSAL_LEDGER")).isZero();
+        jdbc.update("INSERT INTO SCM_DISPOSAL_WORK (DISPOSAL_NO, WAREHOUSE_ID, DISPOSAL_TYPE_CD, DISPOSAL_STATUS_CD, DISPOSAL_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, EVIDENCE_JSON, COMPLETED_AT,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('DP990101-0001', 1, 'DISPOSAL', 'COMPLETED', '원장 없음', 21, 1, NOW(6), '[]', NOW(6), 'ADMIN', '1')");
+        assertThat(rules.count("SUPPLY_DISPOSAL_LEDGER")).isEqualTo(1);
+        jdbc.update("DELETE FROM SCM_DISPOSAL_WORK WHERE DISPOSAL_NO = 'DP990101-0001'");
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
         code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(10, 1, "선반", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
         assertChecks();
@@ -254,6 +259,16 @@ class SupplyStockTest {
         code(() -> transfers.receive(c, 1, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
         code(() -> transfers.cancel(c, "또"), ErrorCode.SUPPLY_STATE_CONFLICT);
 
+        // 도착을 잘못 적어 0으로 고친 이동은 취소할 수 있다
+        String undo = no(send(s, 7, qty(s)));
+        as(22, () -> transfers.receive(undo, 7, key(), null));
+        code(() -> transfers.cancel(undo, "취소"), ErrorCode.SUPPLY_STATE_CONFLICT);
+        long in = jdbc.queryForObject("SELECT SUPPLY_LEDGER_ID FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = ? AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'", Long.class, undo);
+        as(22, () -> transfers.correct(undo, in, 0, "다른 이동을 잘못 적음"));
+        int had = qty(s);
+        assertThat(as(21, () -> transfers.cancel(undo, "보내지 않았음"))).containsEntry("statusCd", "CANCELED");
+        assertThat(qty(s)).isEqualTo(had + 7);
+        assertChecks();
         String late = no(send(s, 5, 60));
         assertThat(rules.sample("SUPPLY_TRANSFER_OVERDUE", 100)).doesNotContain("SUPPLY_TRANSFER:" + late);
         jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = DATE_SUB(BUSINESS_DT, INTERVAL 3 DAY), CREATED_AT = DATE_SUB(CREATED_AT, INTERVAL 3 DAY) WHERE STOCK_TRANSFER_NO = ?", late);
@@ -324,7 +339,7 @@ class SupplyStockTest {
     }
 
     private void assertChecks() {
-        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR"))
+        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR", "SUPPLY_DISPOSAL_LEDGER"))
             assertThat(rules.sample(r, 10)).as("매일 검증 " + r).noneMatch(k -> k.startsWith("SUPPLY_TRANSFER:") || k.startsWith("INV_SUPPLY_STOCK:") && Long.parseLong(k.split(":")[1]) > maxStock || k.startsWith("INV_SUPPLY_LEDGER:") && Long.parseLong(k.split(":")[1]) > maxLedger);
     }
 

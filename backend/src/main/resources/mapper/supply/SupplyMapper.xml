@@ -138,7 +138,6 @@
           FROM INV_SUPPLY_LEDGER WHERE LEDGER_KEY_VAL = CONCAT('TRANSFER_OUT:', #{transferNo}) FOR UPDATE
     </select>
     <select id="existsReversal" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE REVERSED_SUPPLY_LEDGER_ID = #{ledgerId})</select>
-    <select id="existsReceived" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = #{transferNo} AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN')</select>
     <select id="sumReceived" resultType="int">SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = #{transferNo} AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'</select>
     <select id="findQtyByKey" resultType="int">SELECT NORMAL_DELTA_QTY FROM INV_SUPPLY_LEDGER WHERE LEDGER_KEY_VAL = #{key}</select>
     <select id="usesShelf" resultType="boolean">
@@ -223,6 +222,13 @@
                 SELECT CONCAT('SUPPLY_TRANSFER:', o.STOCK_TRANSFER_NO) AS K FROM INV_SUPPLY_LEDGER o
                  WHERE o.SUPPLY_LEDGER_REASON_CD = 'TRANSFER_OUT' AND o.REVERSED_SUPPLY_LEDGER_ID IS NULL AND o.CREATED_AT &lt; #{overdueBefore}
                    AND (SELECT SUM(x.NORMAL_DELTA_QTY) FROM INV_SUPPLY_LEDGER x WHERE x.STOCK_TRANSFER_NO = o.STOCK_TRANSFER_NO AND x.SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN')) &lt; 0
+            </when>
+            <!-- 완료된 폐기 작업인데 줄도 운영자재 원장도 없음: 무엇을 몇 개 버렸는지 모른다. 줄이 있는 작업은 판매 상품이나 업체 반품 쪽 규칙이 본다 -->
+            <when test="rule == 'SUPPLY_DISPOSAL_LEDGER'">
+                SELECT CONCAT('SCM_DISPOSAL_WORK:', w.DISPOSAL_WORK_ID) AS K FROM SCM_DISPOSAL_WORK w
+                 WHERE w.DISPOSAL_STATUS_CD = 'COMPLETED' AND w.DISPOSAL_TYPE_CD = 'DISPOSAL'
+                   AND NOT EXISTS (SELECT 1 FROM SCM_DISPOSAL_WORK_LINE l WHERE l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID)
+                   AND NOT EXISTS (SELECT 1 FROM INV_SUPPLY_LEDGER l WHERE l.DISPOSAL_WORK_ID = w.DISPOSAL_WORK_ID)
             </when>
             <!-- 되돌린 행은 원래 행과 같은 현재고·사유이고 수량이 반대 -->
             <when test="rule == 'SUPPLY_REVERSAL'">
