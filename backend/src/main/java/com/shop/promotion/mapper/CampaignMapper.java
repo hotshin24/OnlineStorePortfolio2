@@ -56,6 +56,10 @@ public interface CampaignMapper {
         public Long costAmt;
     }
 
+    /** 담당으로 고를 수 있는 관리자: 사용 중인 관리자 */
+    record AdminOption(Long adminUserId, String adminNm) {}
+
+    List<AdminOption> findAdminOptions();
     int findMaxSerial(@Param("prefix") String prefix);
     int insert(Campaign c);
     int update(Campaign c);

@@ -2,6 +2,7 @@ package com.shop.admin.api;
 
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
+import com.shop.promotion.mapper.CampaignMapper.AdminOption;
 import com.shop.promotion.mapper.CampaignMapper.Campaign;
 import com.shop.promotion.service.CampaignService;
 import com.shop.promotion.service.CampaignService.CampaignInput;
@@ -40,6 +41,13 @@ public class AdminCampaignController {
                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return service.list(status, from == null ? null : from.atStartOfDay(), to == null ? null : to.plusDays(1).atStartOfDay());
     }
+
+    public record Options(List<AdminOption> admins) {}
+
+    /** 화면이 고를 값: 담당 관리자 */
+    @GetMapping("/options")
+    @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "READ")
+    public Options options() { return new Options(service.adminOptions()); }
 
     @GetMapping("/{no}")
     @AdminPermission(menu = "PRM_DISCOUNT_POLICY", action = "READ")
