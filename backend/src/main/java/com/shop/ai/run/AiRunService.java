@@ -55,7 +55,7 @@ public class AiRunService {
     private static final Logger log = LoggerFactory.getLogger(AiRunService.class);
     private static final int MAX_QUESTION = 1_000;
     /** 이어 묻기에 함께 보낼 앞선 질문과 답의 수, 답 하나의 길이, 이어 물을 수 있는 시간 [초안] */
-    private static final int PREVIOUS_TURNS = 3, PREVIOUS_ANSWER = 1_000;
+    private static final int PREVIOUS_TURNS = 3, ALL_TURNS = 500, PREVIOUS_ANSWER = 1_000;
     private static final Duration CONVERSATION = Duration.ofMinutes(30);
     private static final DateTimeFormatter NOW = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     /** 화면이 준 번호가 가리키는 행. 여기 없는 화면은 번호를 질문 앞에만 붙이고 행으로 적지 않는다 */
@@ -293,7 +293,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state()), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -398,6 +398,14 @@ public class AiRunService {
     }
 
     /** 지시문은 늘 같아야 하므로 지금 시각과 화면은 질문 앞에 붙인다 (구현 명세 1장) */
+    /** 이 대화의 앞선 질문과 답 전부. 번호를 알아보는 데만 쓴다 (AiTool.Talk.earlier) */
+    private String earlier(long conversationId) {
+        StringBuilder b = new StringBuilder();
+        for (Run r : mapper.findPreviousTurns(conversationId, ALL_TURNS))
+            b.append(AiAsked.read(cipher.decryptToString(r.questionEnc)).text()).append('\n').append(AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("text").asString("")).append('\n');
+        return b.toString();
+    }
+
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn) {
         StringBuilder b = new StringBuilder();
         List<Run> old = new ArrayList<>(before);

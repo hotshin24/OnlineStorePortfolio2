@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -42,6 +43,10 @@ public class PaymentBatchService {
 
     public static final String EXPIRY_JOB = "ORD_PAYMENT_EXPIRY";
     public static final String INQUIRY_JOB = "PAY_APPROVAL_INQUIRY";
+    /** 결제 기한 뒤 이 시간까지 결과를 모르면 주문을 끝내고 재고를 푼다. 결제는 실패로 정하지 않고 결과 불명으로 둔다 (재고풀기 A, 2026-12-25) */
+    static final Duration UNKNOWN_HOLD = Duration.ofHours(24);
+    /** 조회 한도에 닿아 사람에게 넘긴 뒤에도 이 간격으로 계속 조회한다. 재고를 푼 뒤의 늦은 승인을 찾아 전액 취소하려면 조회가 멈추면 안 된다 */
+    static final Duration AFTER_LIMIT_INTERVAL = Duration.ofHours(1);
     private static final Logger log = LoggerFactory.getLogger(PaymentBatchService.class);
 
     private final BatchRunner runner;
@@ -83,9 +88,10 @@ public class PaymentBatchService {
         OrderPaymentState o = orders.lockById(orderId);
         if (!"PAYMENT_PENDING".equals(o.orderStatusCd) || now.isBefore(o.paymentDueAt)) return Outcome.SKIPPED;   // 다른 경로가 먼저 처리
         List<PaymentRow> ps = mapper.lockOrderPayments(orderId);
-        boolean waiting = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd)
-                && ("UNKNOWN".equals(p.paymentStatusCd) || ("AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null)));
-        if (waiting) {   // 결과 불명·승인 요청 중 결제가 있는 주문은 만료하지 않는다 (3-7 A, PYC-102 B)
+        boolean unknown = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd) && "UNKNOWN".equals(p.paymentStatusCd));
+        boolean requested = ps.stream().anyMatch(p -> "ORDER".equals(p.paymentPurposeCd) && "AUTHENTICATED".equals(p.paymentStatusCd) && p.approvalRequestedAt != null);
+        // 승인 요청 중이면 만료하지 않는다(2분 뒤 결과 불명이 된다). 결과 불명이면 기한 뒤 24시간까지만 기다린다 (3-7 A, PYC-102 B, 재고풀기 A)
+        if (requested || (unknown && now.isBefore(o.paymentDueAt.plus(UNKNOWN_HOLD)))) {
             ctx.count("skipped_waiting_result");
             return Outcome.SKIPPED;
         }
@@ -98,6 +104,7 @@ public class PaymentBatchService {
         }
         orders.expireByBatch(o, ctx.runId(), now);
         ctx.count("expired_orders");
+        if (unknown) ctx.count("released_unknown_orders");   // 결제 행은 결과 불명 그대로. 나중에 승인으로 확인되면 전액 자동 취소 (applyPgResult ORDER_EXPIRED)
         return Outcome.SUCCESS;
     }
 
@@ -198,20 +205,20 @@ public class PaymentBatchService {
             if (!"UNKNOWN".equals(p.paymentStatusCd)) return Outcome.SKIPPED;   // 다른 경로(웹훅 등)가 먼저 확정
             if (err == null) {
                 payments.applyPgResult(o, ps, p, pr, r, "PG_INQUIRY", now);
-                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusRawVal);
+                if ("UNKNOWN".equals(p.paymentStatusCd) && p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "PG 상태 " + pr.pgPaymentStatusRawVal, now);
                 ctx.count("UNKNOWN".equals(p.paymentStatusCd) ? "still_unknown" : "confirmed_" + p.paymentStatusCd.toLowerCase());
                 return Outcome.SUCCESS;
             }
-            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 오류 " + err);
+            if (p.inquiryCnt >= props.inquiryMaxCount()) limitExceeded(p, pr, "마지막 오류 " + err, now);
             return Outcome.failed(err);
         });
     }
 
-    /** 조회 한도 초과 (3-7 A): 예외 수동 처리로 올리고 조회를 멈춘다 */
-    private void limitExceeded(PaymentRow p, PaymentProcessingRow pr, String text) {
+    /** 조회 한도 초과 (3-7 A): 예외 수동 처리로 올리고, 그 뒤로는 1시간마다 조회한다 (재고풀기 A) */
+    private void limitExceeded(PaymentRow p, PaymentProcessingRow pr, String text, LocalDateTime now) {
         p.expectStatus = "UNKNOWN";
         p.expectApprovalRequested = p.approvalRequestedAt != null;
-        p.nextInquiryAt = null;
+        p.nextInquiryAt = now.plus(AFTER_LIMIT_INTERVAL);
         payments.write(p);
         PaymentService.manual(pr, "INQUIRY_LIMIT_EXCEEDED", "조회 " + p.inquiryCnt + "회에도 결과 없음, " + text);
         mapper.updateProcessing(pr);

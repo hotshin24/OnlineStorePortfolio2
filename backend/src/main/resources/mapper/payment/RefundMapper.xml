@@ -108,6 +108,20 @@
     </select>
 
     <!-- 결제에 걸린 환불 요청 합계 (고객 출고 전 취소의 남은 금액, 구현 IM-388 A) -->
+    <!-- 결과 미확인: PG의 답을 모르는 취소가 있거나 그 까닭으로 보류 -->
+    <select id="findRefundStates" resultType="com.shop.payment.service.RefundRequestService$RefundState">
+        SELECT r.REFUND_REQUEST_ID AS refundRequestId, r.REFUND_REQUEST_KEY_VAL AS refundRequestKeyVal, r.REFUND_TOTAL_AMT AS refundAmt,
+               CASE WHEN r.REFUND_REQUEST_STATUS_CD = 'COMPLETED' THEN 'SUCCEEDED'
+                    WHEN r.REFUND_HOLD_REASON_CD = 'EXECUTION_UNKNOWN'
+                      OR EXISTS (SELECT 1 FROM PAY_PAYMENT_REFUND c WHERE c.REFUND_REQUEST_ID = r.REFUND_REQUEST_ID AND c.PAYMENT_REFUND_PROCESS_STATUS_CD = 'UNKNOWN') THEN 'UNKNOWN'
+                    WHEN r.REFUND_REQUEST_STATUS_CD IN ('FAILED', 'PARTIALLY_FAILED') THEN 'FAILED'
+                    ELSE r.REFUND_REQUEST_STATUS_CD END AS stateCd,
+               r.REFUND_HOLD_REASON_CD AS holdReasonCd, r.REQUESTED_AT AS requestedAt, r.COMPLETED_AT AS completedAt
+          FROM PAY_REFUND_REQUEST r
+         WHERE <if test="id != null">r.REFUND_REQUEST_ID = #{id}</if><if test="id == null">r.REFUND_REQUEST_KEY_VAL LIKE #{keyLike}</if>
+         ORDER BY r.REFUND_REQUEST_ID
+    </select>
+
     <select id="sumPaymentRefunds" resultType="long">
         SELECT COALESCE(SUM(REFUND_TOTAL_AMT), 0) FROM PAY_REFUND_REQUEST WHERE TARGET_PAYMENT_ID = #{paymentId}
     </select>
@@ -120,6 +134,10 @@
     <select id="findApprovedOrderPayment" resultType="com.shop.payment.domain.CancelBalance">
         SELECT <include refid="balanceCols"/> FROM PAY_PAYMENT
          WHERE ORDER_ID = #{orderId} AND PAYMENT_PURPOSE_CD = 'ORDER' AND PAYMENT_STATUS_CD = 'APPROVED' AND ABNORMAL_APPROVAL_YN = 'N'
+    </select>
+
+    <select id="countUnknownPayments" resultType="int">
+        SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId} AND PAYMENT_STATUS_CD = 'UNKNOWN'
     </select>
 
     <select id="findOrderRefunds" resultType="com.shop.payment.domain.RefundView">

@@ -35,7 +35,7 @@ const integrity = { readAt: T("20:00:00"), stale: false, value: {
 const GB = 1e9;
 const sz = (name: string | null, domain: string | null, dataBytes: number, indexBytes: number, estimatedRows: number, tableCnt: number | null = null) => ({ name, domain, tableCnt, dataBytes, indexBytes, totalBytes: dataBytes + indexBytes, freeBytes: 4e6, estimatedRows });
 const many = Array.from({ length: 21 }, (_, i) => sz(`MBR_T${i}`, "MEMBER", 1000 + i, 0, 1));
-const day = (date: string, order: number, daily = true) => ({ date, daily, totalBytes: order + 5e6, domains: { ORDER: order, AI: 5e6 } });
+const day = (date: string, order: number, daily = true) => ({ date, daily, totalBytes: order + 5e6, domains: { ORDER: order, AI: 5e6 }, disks: date > "2026-12-22" ? { INTERNAL: 78 * GB + order, HOME_C: 219 * GB } : null });
 const copy = (name: string, o: object) => ({ name, db: "shop-mysql", place: "db_archive", kind: "DUMP", copiedAt: "2026-12-20T01:00:00", bytes: 3e6, checksumSaved: true, restoreResult: "PASSED", restoreTestedAt: "2026-12-20T02:00:00", ledgerMismatchRows: 0, ...o });
 const storage = {
   respondedAt: T("20:00:10"), enabled: true,
@@ -43,16 +43,22 @@ const storage = {
   outside: { state: "OK", collectedAt: T("19:30:00"), disks: [{ code: "INTERNAL", available: true, totalBytes: 100 * GB, freeBytes: 19 * GB }, { code: "EXTERNAL", available: true, totalBytes: 1000 * GB, freeBytes: 423 * GB }], docker: [{ type: "VOLUMES", count: 25, bytes: 40.8 * GB, reclaimableBytes: 2.8 * GB }],
     files: [{ db: "shop-mysql", available: true, tables: 55e6, binlog: 14e6, redo: 104e6, undo: 33e6, temp: 13e6, system: 73e6 }, { db: "shop-scale", available: false, tables: null, binlog: null, redo: null, undo: null, temp: null, system: null }],
     places: [{ name: "db_archive", available: true, unfinishedCnt: 0 }, { name: "시연DB", available: false, unfinishedCnt: 0 }], copies: [copy("shop-mysql_1220", {}), copy("shop-mysql_1224", { copiedAt: "2026-12-24T01:00:00", restoreResult: "NOT_VERIFIED", restoreTestedAt: null, ledgerMismatchRows: null })],
-    health: [{ kind: "DISK", name: "INTERNAL", lastOkAt: T("19:30:00"), failedSince: null }, { kind: "PLACE", name: "시연DB", lastOkAt: "2026-12-23T08:05:00", failedSince: "2026-12-23T09:05:00" }, { kind: "FILES", name: "shop-scale", lastOkAt: null, failedSince: T("10:05:00") }] },
-  expectedBackupDbs: ["shop-mysql"], limits: { warnFreePct: 20, dangerFreePct: 10, warnDays: 30, dangerDays: 7, backupDays: 7, dangerFreeBytes: { INTERNAL: 20 * 2 ** 30 } },
-  alarms: [{ kind: "DISK_FREE", level: "WARN", target: "INTERNAL", value: 19 }, { kind: "DISK_FREE_BYTES", level: "DANGER", target: "INTERNAL", value: 19 * GB }, { kind: "BACKUP_PLACE_UNREADABLE", level: "UNKNOWN", target: "시연DB", value: null }, { kind: "RESTORE_NOT_VERIFIED", level: "WARN", target: "shop-mysql_1224", value: null }],
+    health: [{ kind: "DISK", name: "INTERNAL", lastOkAt: T("19:30:00"), failedSince: null }, { kind: "PLACE", name: "시연DB", lastOkAt: "2026-12-23T08:05:00", failedSince: "2026-12-23T09:05:00" }, { kind: "FILES", name: "shop-scale", lastOkAt: null, failedSince: T("10:05:00") }],
+    virtualDisks: [{ code: "DOCKER", disk: "INTERNAL", available: true, fileBytes: null, usedBytes: 60.9 * GB }], connection: null, sessions: { measuredAt: T("16:05:00"), items: [{ session: 3, bytes: 0.4 * GB }, { session: 13, bytes: 2.5 * GB }, { session: 26, bytes: null }] } },
+  home: { state: "OK", collectedAt: T("19:40:00"), disks: [{ code: "HOME_C", available: true, totalBytes: 238 * GB, freeBytes: 19 * GB }, { code: "HOME_D", available: true, totalBytes: 1000 * GB, freeBytes: 848 * GB }], docker: [{ type: "BUILD_CACHE", count: 16, bytes: 2.3 * GB, reclaimableBytes: 1.3 * GB }, { type: "IMAGES", count: 5, bytes: 2.1 * GB, reclaimableBytes: 1 * GB }], files: null, places: null, copies: null, health: null,
+    virtualDisks: [{ code: "DOCKER", disk: "HOME_C", available: true, fileBytes: 7.4 * GB, usedBytes: null }, { code: "WSL_UBUNTU", disk: "HOME_C", available: false, fileBytes: null, usedBytes: null }], connection: { triedAt: T("19:40:00"), ok: true, failure: null, failedSince: null, lastOkAt: T("19:40:00") }, sessions: null },
+  testGates: { INTERNAL: "STOP", EXTERNAL: "NONE", HOME_C: "STOP", HOME_D: "NONE" }, growth: { INTERNAL: { baseDate: "2026-12-24", day: 3 * GB, week: null }, EXTERNAL: { baseDate: "2026-12-24", day: -1 * GB, week: 24.5 * GB } },
+  expectedBackupDbs: ["shop-mysql"], limits: { warnFreePct: 20, dangerFreePct: 10, warnDays: 30, dangerDays: 7, backupDays: 7, dangerFreeBytes: { INTERNAL: 20 * 2 ** 30 }, warnFreeBytes: { HOME_C: 25 * 2 ** 30 }, testStopBytes: { INTERNAL: 20 * 2 ** 30, HOME_C: 20 * 2 ** 30 }, goalFreeBytes: { INTERNAL: 100 * GB, HOME_C: 40 * GB, HOME_D: 150 * GB } },
+  alarms: [{ kind: "DISK_FREE", level: "WARN", target: "INTERNAL", value: 19 }, { kind: "DISK_FREE_BYTES", level: "DANGER", target: "INTERNAL", value: 19 * GB }, { kind: "DISK_FREE_BYTES", level: "WARN", target: "HOME_C", value: 19 * GB }, { kind: "BACKUP_PLACE_UNREADABLE", level: "UNKNOWN", target: "시연DB", value: null }, { kind: "RESTORE_NOT_VERIFIED", level: "WARN", target: "shop-mysql_1224", value: null }],
   forecasts: { INTERNAL: { guess: "NO_DATA", days: null, bytesPerDay: null, dayCnt: 2 }, EXTERNAL: { guess: "DAYS", days: 120, bytesPerDay: 3.5 * GB, dayCnt: 12 } },
   history: [day("2026-11-30", 1e6, false), day("2026-12-20", 10e6), day("2026-12-21", 12e6), day("2026-12-23", 19e6), day("2026-12-24", 18e6)],
   retention: [{ table: "ORD_ORDER", domain: "ORDER", what: "결제하지 않고 만료된 주문", periodText: "만료일부터", periodValue: "30", periodUnit: "DAY", basis: "CM-42 A", jobCd: "ORD_EXPIRED_ORDER_PURGE", job: { jobNm: "결제 만료 주문 삭제", schedule: "매일 03:45", stopped: 0, lastRunId: 9, lastStatus: "SUCCEEDED", lastEndedAt: T("03:45:10"), targetCnt: 4, successCnt: 4, failureCnt: 0 } },
     { table: "INV_STOCK_LEDGER", domain: "STOCK", what: "재고 수불 원장", periodText: "1차에는 지우지 않음", periodValue: null, periodUnit: null, basis: "IC-548 A", jobCd: null, job: null }, { table: "MBR_CONSENT", domain: "MEMBER", what: "탈퇴한 회원의 동의 기록", periodText: "탈퇴부터 5년", periodValue: null, periodUnit: null, basis: "C-305 C", jobCd: "MBR_PII_PURGE", job: { jobNm: "회원 개인정보 파기", schedule: "매일 03:30", stopped: 1 } }],
 };
 
-const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage]];
+const res = (block: string, o: object = {}) => ({ block, result: "PASS", passed: true, accelerated: false, commit: "3873aa7b", at: "2026-12-25 08:42", env: "격리 DB, 맥북 한 대", model: "가짜 모델", runs: 3, values: {}, recordedCnt: 1, failedCnt: 0, ...o });
+const tests = { enabled: true, unreadableLineCnt: 0, items: [res("DUPLICATE", { values: { together: 20, orders: 1, payments: 1 }, recordedCnt: 3, failedCnt: 1 }), res("MODEL_ERRORS", { result: "FAIL", values: { calls429: 2, calls529: 2, calls500: 1, callsCut: 1 } }), res("RESTART_TOOL", { values: { kills: 1, closedWithinMin: 5.43, modelCalledAgain: 0 } }), res("RESTART", { accelerated: true, values: { kills: 3 } }), res("RACE", { result: "UNDECIDED" }), res("CANCEL_POOL", { result: "FAIL" })] };
+const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage], ["tests", "**/api/admin/ops/test-results", tests]];
 async function open(page: Page, path: string, over: Record<string, unknown> = {}) {
   await adminSession(page, PERMS, [], 200, true);
   for (const [k, url, body] of PATHS) await page.route(url, (r) => json(r, over[k] ?? body));
@@ -180,11 +186,12 @@ test("무결성: 통과, 미검증, 미구현, 2~4차를 따로 세고 걸러 �
 test("저장 공간: 디스크는 가장 심한 단계와 걸린 기준을 모두, 외장의 절대 기준은 없음, 지우는 단추는 없다", async ({ page }) => {
   await open(page, "storage");
   const alarms = page.getByRole("list", { name: "알릴 것" }).getByRole("listitem");
-  await expect(alarms).toHaveCount(3);
+  await expect(alarms).toHaveCount(4);
   await expect(alarms.first()).toContainText(/위험.*내장 디스크: 남은 비율 19% \(주의 기준 20% 이하\), 남은 양 17\.7GiB\(19\.0GB\) \(절대 기준 20GiB\(21\.5GB\) 이하\)/);
-  await expect(alarms.nth(1)).toContainText(/주의.*shop-mysql_1224 복사본은 복원해 본 적이 없습니다/);
-  await expect(alarms.nth(2)).toContainText("시연DB 폴더를 확인할 수 없습니다. 백업이 없다는 뜻이 아닙니다");
-  const disks = page.getByRole("list", { name: "디스크", exact: true }).getByRole("listitem");
+  await expect(alarms.nth(1)).toContainText(/주의.*홈서버 C드라이브: 남은 양 17\.7GiB\(19\.0GB\) \(절대 기준 25GiB/);
+  await expect(alarms.nth(2)).toContainText(/주의.*shop-mysql_1224 복사본은 복원해 본 적이 없습니다/);
+  await expect(alarms.nth(3)).toContainText("시연DB 폴더를 확인할 수 없습니다. 백업이 없다는 뜻이 아닙니다");
+  const disks = page.getByRole("list", { name: "맥북 디스크" }).getByRole("listitem");
   await expect(disks.nth(0)).toContainText("81.0GB 씀 / 100.0GB · 남은 것 19.0GB (19%)");
   await expect(disks.nth(0)).toContainText("자료 부족 (하루 기록 2일치");
   await expect(disks.nth(1)).toContainText("기준 안");
@@ -235,22 +242,78 @@ test("저장 공간: 수집마다 마지막으로 성공한 때와, 재지 못�
 });
 
 test("저장 공간: 꺼짐, 수집 멈춤, 깨짐을 정상으로 보이지 않는다", async ({ page }) => {
-  const off = { ...storage, enabled: false, database: { ...storage.database, readAt: null, total: undefined, domains: undefined, tables: undefined }, outside: { state: "OFF", collectedAt: null, disks: null, docker: null, files: null, places: null, copies: null, health: null }, alarms: [], forecasts: {}, history: null, expectedBackupDbs: [] };
+  const off = { ...storage, enabled: false, database: { ...storage.database, readAt: null, total: undefined, domains: undefined, tables: undefined }, outside: { state: "OFF", collectedAt: null, disks: null, docker: null, files: null, places: null, copies: null, health: null, virtualDisks: null, connection: null, sessions: null }, home: { ...storage.home, state: "OFF", collectedAt: null, disks: null, docker: null, virtualDisks: null, connection: null }, testGates: {}, growth: null, alarms: [], forecasts: {}, history: null, expectedBackupDbs: [] };
   await open(page, "storage", { storage: off });
-  for (const t of ["저장 용량 읽기가 꺼져 있습니다.", "디스크와 백업을 판정하지 않았습니다. 정상이라는 뜻이 아닙니다.", "재지 않고 있습니다. 정상이라는 뜻이 아닙니다.", "백업이 없다는 뜻이 아닙니다.", "있어야 할 DB의 목록을 정하지 않았습니다."]) await expect(page.getByText(t)).toBeVisible();
+  for (const t of ["저장 용량 읽기가 꺼져 있습니다.", "디스크와 백업을 판정하지 않았습니다. 정상이라는 뜻이 아닙니다.", "맥북의 디스크, Docker, 파일 크기, 백업을 재지 않고 있습니다.", "백업이 없다는 뜻이 아닙니다.", "있어야 할 DB의 목록을 정하지 않았습니다."]) await expect(page.getByText(t)).toBeVisible();
   await expect(page.getByText("지금 알릴 것이 없습니다.")).toHaveCount(0);
-  await open(page, "storage", { storage: { ...storage, outside: { ...storage.outside, state: "OUTDATED", collectedAt: T("10:00:00") }, alarms: [{ kind: "COLLECT_STOPPED", level: "UNKNOWN", target: null, value: 0 }], forecasts: {} } });
-  await expect(page.getByText("12-24 10:00의 값이고 지금 값이 아닙니다")).toBeVisible();
-  await expect(page.getByRole("list", { name: "디스크", exact: true }).getByRole("listitem").first()).toContainText("판정하지 않음");
+  await open(page, "storage", { storage: { ...storage, outside: { ...storage.outside, state: "OUTDATED", collectedAt: T("10:00:00"), disks: null, docker: null, files: null, places: null, copies: null, virtualDisks: null }, alarms: [{ kind: "COLLECT_STOPPED", level: "UNKNOWN", target: null, value: 0 }], forecasts: {} } });
+  await expect(page.getByText("맥북의 바깥 수집이 멈췄습니다.")).toContainText("12-24 10:00");
+  await expect(page.getByRole("list", { name: "맥북 디스크" })).toHaveCount(0);   // 오래된 값은 그리지 않는다
+  await expect(page.getByRole("list", { name: "홈서버 디스크" }).getByRole("listitem")).toHaveCount(2);   // 맥북이 멈춰도 홈서버는 보인다
   await open(page, "storage", { storage: { ...storage, outside: { ...off.outside, state: "BROKEN" }, alarms: [{ kind: "COLLECT_STOPPED", level: "UNKNOWN", target: null, value: null }], forecasts: {} } });
-  await expect(page.getByText("바깥에서 잰 값을 읽을 수 없습니다 (파일이 깨졌거나 모르는 모양)")).toBeVisible();
+  await expect(page.getByText("맥북에서 잰 값을 읽을 수 없습니다 (파일이 깨졌거나 모르는 모양)")).toBeVisible();
+});
+
+test("저장 공간: 홈서버와 맥북을 나눠 보이고, 신규 시험 제한과 증가량, 가상 디스크, 세션 폴더를 보인다", async ({ page }) => {
+  await open(page, "storage");
+  await expect(page.getByText("신규 시험 제한:")).toContainText("내장 디스크 (남은 양 20GiB(21.5GB) 아래), 홈서버 C드라이브");
+  const mac = page.getByRole("list", { name: "맥북 디스크" }).getByRole("listitem"), home = page.getByRole("list", { name: "홈서버 디스크" }).getByRole("listitem");
+  await expect(mac.nth(0)).toContainText("목표: 남은 양 100.0GB까지 81.0GB 모자람");
+  await expect(mac.nth(0)).toContainText("24시간 +3.0GB · 7일 기록 없음");   // 견줄 날이 없으면 0이 아니다
+  await expect(mac.nth(1)).toContainText("24시간 −1.0GB · 7일 +24.5GB");
+  await expect(home.nth(0)).toContainText("신규 시험: ⛔ 제한");
+  await expect(home.nth(1)).toContainText("목표: 남은 양 150.0GB를 채움");
+  await expect(home.nth(1)).toContainText("신규 시험: 기준 없음");
+  const docker = page.getByRole("group", { name: "Docker" }).locator("tbody tr");
+  await expect(docker).toHaveCount(3);
+  await expect(docker.nth(1)).toContainText(/홈서버이미지5약 2\.1GB/);
+  const v = page.getByRole("group", { name: "가상 디스크" });
+  await expect(v.getByRole("row", { name: /맥북 Docker/ })).toContainText("60.9GB안에서 쓴 양");
+  await expect(v.getByRole("row", { name: /홈서버 Docker/ })).toContainText("7.4GB파일의 크기");
+  await expect(v.getByRole("row", { name: /WSL Ubuntu/ })).toContainText("모름");
+  const s = page.getByRole("group", { name: "세션 작업 폴더" });
+  await expect(s.getByRole("row", { name: /13번/ })).toContainText("2.5GB2.0GB▲ 기준을 넘음");
+  await expect(s.getByRole("row", { name: /^3번/ })).toContainText("✓ 기준 안");
+  await expect(s.getByRole("row", { name: /26번/ })).toContainText("○ 재지 못함");
+  await expect(page.getByRole("group", { name: "하루마다 디스크 쓴 양" }).getByRole("row", { name: /2026-12-24/ })).toContainText("219.0GB");
+  await expect(page.getByText("홈서버의 중앙 저장소는 아직 재지 않습니다.")).toBeVisible();
+});
+
+test("저장 공간: 홈서버가 끊기면 앞의 값을 지금 값처럼 보이지 않고, 맥북은 그대로 보인다", async ({ page }) => {
+  const home = { ...storage.home, state: "DISCONNECTED", collectedAt: T("13:07:00"), disks: null, docker: null, virtualDisks: null, connection: { triedAt: T("19:40:00"), ok: false, failure: "UNREACHABLE", failedSince: T("14:07:00"), lastOkAt: T("13:07:00") } };
+  await open(page, "storage", { storage: { ...storage, home, testGates: { ...storage.testGates, HOME_C: "UNKNOWN", HOME_D: "UNKNOWN" }, alarms: storage.alarms.filter((a) => a.target !== "HOME_C") } });
+  await expect(page.getByText("홈서버 연결 끊김")).toContainText("(12-24 14:07부터): 닿지 않음. 지금 값을 모릅니다. 마지막으로 잰 때 12-24 13:07.");
+  await expect(page.getByRole("list", { name: "홈서버 디스크" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "맥북 디스크" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("group", { name: "수집 상태" }).getByRole("row", { name: /홈서버/ })).toContainText(/✕ 연결 끊김.*12-24 13:07.*닿지 않음/);
+  await expect(page.getByRole("group", { name: "Docker" }).getByRole("row", { name: /홈서버/ })).toContainText("모름");
+});
+
+test("장애 시험: 지금 상태가 아니라고 맨 위에 적고, 두 시험이 다 있어야 통과, 앞당긴 시험은 판정에 쓰지 않고, 앞의 실패를 숨기지 않는다", async ({ page }) => {
+  await open(page, "tests");
+  await expect(page.getByRole("note").first()).toContainText("지금 서버의 상태가 아닙니다");
+  const t = page.getByRole("group", { name: "장애 시험" });
+  const line = (n: string) => t.getByRole("row", { name: new RegExp(`^${n}`) });
+  await expect(line("F7")).toContainText(/통과.*함께 보낸 요청 20, 주문 1, 결제 1, AI 실행 -.*기록 3번 가운데 1번 실패.*3873aa7b.*격리 DB, 맥북 한 대/);
+  await expect(line("F2, F3")).toContainText(/실패.*끊김 1/);
+  await expect(line("F6"), "RESTART는 앞당긴 기록뿐").toContainText("미검증");
+  await expect(line("F8")).toContainText("판정 불가");
+  await expect(line("F1")).toContainText("미검증");
+  await expect(page.getByRole("group", { name: "그 밖의 시험" }).getByRole("row", { name: /CANCEL_POOL/ })).toContainText("실패");
+  await expect(page.getByRole("list", { name: "장애 시험 요약" }).getByRole("listitem")).toContainText([/통과.*1줄/, /실패.*1줄/, /판정 불가.*1줄/, /미검증.*5줄/]);
+  await expect(page.locator("main").getByRole("button")).toHaveCount(0);
+  await open(page, "tests", { tests: { enabled: false, items: [], unreadableLineCnt: 0 } });
+  await expect(page.getByText("시험 기록을 읽지 않게 되어 있습니다.")).toBeVisible();
+  await expect(page.getByRole("group", { name: "장애 시험" })).toHaveCount(0);
+  await open(page, "tests", { tests: { ...tests, unreadableLineCnt: 2 } });
+  await expect(page.getByRole("alert")).toContainText("2줄");
 });
 
 test("권한: 최고 관리자 역할이 아니면 AI와 배치 조회 권한이 있어도 메뉴도 쪽도 없고, 서버가 거절하면 다시 묻지 않는다", async ({ page }) => {
   await adminSession(page, PERMS, []);
   let asked = 0;
   await page.route("**/api/admin/ops/**", (r) => (asked++, json(r, { code: "ADMIN_PERMISSION_DENIED" }, 403)));
-  for (const path of ["ai", "ai/AAAAAAAA-1", "system", "integrity", "storage"]) {
+  for (const path of ["ai", "ai/AAAAAAAA-1", "system", "integrity", "storage", "tests"]) {
     await page.goto(`${ADMIN}/ops-center/${path}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("권한");
   }

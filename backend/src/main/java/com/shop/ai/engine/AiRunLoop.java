@@ -119,6 +119,7 @@ public class AiRunLoop {
         // 접수에서 걸러도 앞선 대화, 상품 글, 시험 화면에 남아 있을 수 있어 보내기 바로 앞에서 한 번 더 (IM-1030)
         // 주문번호와 회원번호는 이 실행에서만 쓰는 임시 이름으로 바꿔 보내고 답과 도구 인자에서 되돌린다. 근거(evidence)와 기록은 원래 번호 그대로다 (대기-20)
         AiNumberAlias alias = new AiNumberAlias();
+        alias.hide(talk.earlier());   // 앞에서 송장번호라고 적은 값을 먼저 알려 둔다. 그 질문은 모델에 주는 앞선 대화에서 이미 빠졌을 수 있다
         List<Message> messages = new ArrayList<>(List.of(Message.user(alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question))), image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번

@@ -1,3 +1,4 @@
+import { LeaveReset } from "@/components/ui/LeaveReset";
 import type { Metadata } from "next";
 import { FindAccount } from "@/components/auth/FindAccount";
 import styles from "@/components/auth/Auth.module.css";
@@ -12,7 +13,7 @@ export default function Page() {
         <h1 id="fa-title" className={styles.title}>
           Forgotten email or password?
         </h1>
-        <FindAccount />
+        <LeaveReset><FindAccount /></LeaveReset>
       </section>
     </div>
   );

@@ -26,7 +26,11 @@ public final class TemplateRules {
     static {
         VARIABLES.put(NotificationType.ORD_ORDER_RECEIPT, Set.of("주문번호", "상품명", "결제금액"));
         VARIABLES.put(NotificationType.ORD_CONTRACT_DOCUMENT, Set.of("주문번호"));
-        VARIABLES.put(NotificationType.SYS_PII_BREACH_NOTICE, Set.of("사고번호", "유출항목", "유출시점", "유출경위", "대응조치", "피해구제절차", "문의처"));   // 개인정보 보호법 34조 1항 통지 항목 (구현 IM-899 A)
+        // 유출 통지 넷: 쓸 수 있는 변수가 곧 법이 정한 항목이라 REQUIRED와 같다 (STB-99)
+        VARIABLES.put(NotificationType.SYS_PII_BREACH_NOTICE, Set.of("사고번호", "유출항목", "유출시점", "유출경위", "피해최소화방법", "대응조치", "피해구제절차", "권리행사방법", "문의처"));
+        VARIABLES.put(NotificationType.SYS_PII_BREACH_SUSPECTED, Set.of("사고번호", "유출항목", "유출시점", "유출경위", "피해최소화방법", "대응조치", "피해구제절차", "문의처"));
+        VARIABLES.put(NotificationType.SYS_PII_BREACH_ADDITIONAL, Set.of("사고번호", "추가확인내용", "피해최소화방법", "문의처"));
+        VARIABLES.put(NotificationType.SYS_PII_BREACH_NOT_LEAKED, Set.of("사고번호", "확인결과", "문의처"));
         VARIABLES.put(NotificationType.ORD_SUPPLY_DIFFICULTY, Set.of("주문번호", "상품명", "수량"));
         VARIABLES.put(NotificationType.DLV_SHIPPED, Set.of("주문번호", "운송장번호"));
         VARIABLES.put(NotificationType.DLV_DISPATCH_VOIDED, Set.of("주문번호", "운송장번호"));   // 알림 NT-65 A
@@ -43,6 +47,12 @@ public final class TemplateRules {
         VARIABLES.put(NotificationType.MBR_PASSWORD_RESET_LINK, Set.of("링크", "만료시각"));
         VARIABLES.put(NotificationType.MBR_AD_CONSENT_RESULT, Set.of("처리일자", "처리내용"));   // 알림 NT-63 A (동의행ID·의사표시일시는 업무 반영·감시용, 본문에 쓰지 않음)
     }
+
+    /** 의심 통지에 꼭 있어야 하는 말: 유출이 확정되면 추가로 통지한다는 사실 (시행령 39조의2 2항 4호) */
+    static final String SUSPECTED_PROMISE = "확정되면 다시 알려";
+
+    private static final Set<NotificationType> BREACH = EnumSet.of(NotificationType.SYS_PII_BREACH_NOTICE, NotificationType.SYS_PII_BREACH_SUSPECTED,
+            NotificationType.SYS_PII_BREACH_ADDITIONAL, NotificationType.SYS_PII_BREACH_NOT_LEAKED);
 
     private TemplateRules() {
     }
@@ -64,6 +74,34 @@ public final class TemplateRules {
         List<String> bad = used.stream().filter(v -> !allowed.contains(v)).toList();
         if (!bad.isEmpty())
             throw new BusinessException(ErrorCode.TEMPLATE_INVALID, type.name() + " 알림이 넘기지 않는 변수입니다: " + bad + " (쓸 수 있는 변수 " + new TreeSet<>(allowed) + ")");
+    }
+
+    /** 유출 통지 문구에 빠진 법정 항목 (개인정보 보호법 34조, 시행령 39조~39조의3, STB-99). 그 밖의 종류는 언제나 빈 목록 */
+    static List<String> missingLegalItems(NotificationType type, String titleCn, String bodyCn) {
+        if (!BREACH.contains(type)) return List.of();
+        List<String> used = variables(titleCn, bodyCn);
+        List<String> out = new ArrayList<>(new TreeSet<>(VARIABLES.get(type)));
+        out.removeAll(used);
+        if (type == NotificationType.SYS_PII_BREACH_SUSPECTED && (bodyCn == null || !bodyCn.contains(SUSPECTED_PROMISE)))
+            out.add("'" + SUSPECTED_PROMISE + " 드린다'는 말");
+        return out;
+    }
+
+    /** 채널마다 완성된 글의 한도: 알림톡 본문 1,000자, LMS 2,000바이트(한글 2바이트) [확인 필요: 알림 업체 계약]. 넘으면 몇 자(바이트)인지, 아니면 null */
+    static String tooLong(String channelCd, String renderedBody) {
+        if ("ALIMTALK".equals(channelCd) && renderedBody.length() > 1000) return "알림톡 " + renderedBody.length() + "자 (한도 1,000자)";
+        if ("LMS".equals(channelCd)) {
+            int bytes = renderedBody.getBytes(java.nio.charset.Charset.forName("MS949")).length;
+            if (bytes > 2000) return "문자 " + bytes + "바이트 (한도 2,000바이트)";
+        }
+        return null;
+    }
+
+    /** 문구를 저장할 때: 빠진 법정 항목이 있으면 400 */
+    static void checkLegalItems(NotificationType type, String titleCn, String bodyCn) {
+        List<String> missing = missingLegalItems(type, titleCn, bodyCn);
+        if (!missing.isEmpty())
+            throw new BusinessException(ErrorCode.TEMPLATE_INVALID, "유출 통지 문구에 법이 정한 항목이 빠졌습니다: " + missing + " (개인정보 보호법 34조)");
     }
 
     /**

@@ -306,4 +306,109 @@ class StorageTest {
         when(alert.send(anyList())).thenThrow(new IllegalStateException("x"));
         assertThat(s.tick()).as("알림이 실패해도 스레드는 이어지고 곧 다시 본다").isEqualTo(StorageService.RETRY);
     }
+
+    // ---- 홈서버 (통합인프라_관제_설계.md)
+
+    private static final String HOME = """
+            {"version":1,"collectedAt":"2026-12-25T01:30:00+09:00",
+             "connection":{"triedAt":"2026-12-25T01:30:05+09:00","ok":true,"failure":null,"failedSince":null,"lastOkAt":"2026-12-25T01:30:05+09:00"},
+             "disks":[{"code":"HOME_C","available":true,"totalBytes":237000000000,"freeBytes":100000000000},{"code":"HOME_D","available":true,"totalBytes":1000,"freeBytes":800}],
+             "virtualDisks":[{"code":"DOCKER","disk":"HOME_C","available":true,"fileBytes":10205790208},{"code":"WSL_SWAP","disk":"HOME_C","available":false,"fileBytes":null}],
+             "docker":[{"type":"IMAGES","count":5,"bytes":2064,"reclaimableBytes":2064}],"backup":null}""";
+
+    private static StorageOutside.View home(String s) { return new StorageOutside("", CLOCK).parse(s, true); }
+
+    private static List<Alarm> homeAlarms(String s) { return StorageAlarm.home(home(s), Map.of(), NOW, Limits.DECIDED); }
+
+    private static String free(long bytes) { return HOME.replace("\"freeBytes\":100000000000", "\"freeBytes\":" + bytes); }
+
+    @Test
+    @DisplayName("홈서버 파일: 맥북 파일과 서로 바꿔 읽지 않고, 모르는 코드와 주소가 섞인 이름은 깨짐, 아직 없는 저장소는 백업을 판정하지 않는다")
+    void homeFile() {
+        var v = home(HOME);
+        assertThat(v.state()).isEqualTo(State.OK);
+        assertThat(v.disks()).extracting(StorageOutside.Disk::code).containsExactly("HOME_C", "HOME_D");
+        assertThat(v.virtualDisks()).containsExactly(new StorageOutside.VirtualDisk("DOCKER", "HOME_C", true, 10205790208L, null), new StorageOutside.VirtualDisk("WSL_SWAP", "HOME_C", false, null, null));
+        assertThat(v.places()).isNull();
+        assertThat(homeAlarms(HOME)).isEmpty();
+        assertThat(parse(HOME).state()).isEqualTo(State.BROKEN);
+        assertThat(home(FILE).state()).isEqualTo(State.BROKEN);
+        for (String bad : List.of(HOME.replace("HOME_D", "HOME_E"), HOME.replace("\"triedAt\":\"2026-12-25T01:30:05+09:00\",", ""), HOME.replace("\"collectedAt\":\"2026-12-25T01:30:00+09:00\",", ""),
+                HOME.replace("\"fileBytes\":10205790208", "\"fileBytes\":-1"), HOME.replace("\"ok\":true,\"failure\":null", "\"ok\":false,\"failure\":\"some error text\"")))
+            assertThat(home(bad)).as(bad).isEqualTo(StorageOutside.View.none(State.BROKEN));
+        assertThat(new StorageOutside("", CLOCK).readHome().state()).isEqualTo(State.OFF);
+        assertThat(StorageAlarm.home(StorageOutside.View.none(State.OFF), Map.of(), NOW, L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("끊김: 값은 비우고 마지막으로 잰 때만 남긴다. 잠깐이면 화면만, 3시간을 넘기면 알린다. 가져오기가 멈춘 것과 나눈다")
+    void homeDisconnected() {
+        String cut = HOME.replace("\"ok\":true,\"failure\":null,\"failedSince\":null", "\"ok\":false,\"failure\":\"NETWORK_OFF\",\"failedSince\":\"2026-12-25T01:35:00+09:00\"");
+        var v = home(cut);
+        assertThat(v.state()).isEqualTo(State.DISCONNECTED);
+        assertThat(v.connection()).isEqualTo(new StorageOutside.Connection(LocalDateTime.of(2026, 12, 25, 1, 30, 5), false, "NETWORK_OFF", LocalDateTime.of(2026, 12, 25, 1, 35), LocalDateTime.of(2026, 12, 25, 1, 30, 5)));
+        assertThat(v.collectedAt()).isEqualTo(LocalDateTime.of(2026, 12, 25, 1, 30));
+        assertThat(v).extracting("disks", "virtualDisks", "docker", "files", "places", "copies").containsOnlyNulls();
+        assertThat(homeAlarms(cut)).isEmpty();
+        String longer = cut.replace("\"collectedAt\":\"2026-12-25T01:30", "\"collectedAt\":\"2026-12-24T22:30");
+        assertThat(homeAlarms(longer)).containsExactly(new Alarm(Kind.COLLECT_STOPPED, Level.UNKNOWN, "HOME", 0.0));
+        String never = cut.replace("\"collectedAt\":\"2026-12-25T01:30:00+09:00\",", "").replace("\"lastOkAt\":\"2026-12-25T01:30:05+09:00\"", "\"lastOkAt\":null");
+        assertThat(home(never)).extracting("state", "collectedAt").containsExactly(State.DISCONNECTED, null);
+        assertThat(homeAlarms(never)).extracting(Alarm::kind).containsExactly(Kind.COLLECT_STOPPED);
+        String stopped = HOME.replace("\"triedAt\":\"2026-12-25T01", "\"triedAt\":\"2026-12-24T01").replace("\"collectedAt\":\"2026-12-25T01", "\"collectedAt\":\"2026-12-24T01");
+        assertThat(home(stopped).state()).isEqualTo(State.OUTDATED);
+        assertThat(home(stopped).disks()).isNull();
+        // 닿기는 했으나 그 안에서 잰 값이 오래된 것도 지금 값이 아니다
+        assertThat(home(HOME.replace("\"collectedAt\":\"2026-12-25T01", "\"collectedAt\":\"2026-12-24T01")).state()).isEqualTo(State.OUTDATED);
+        assertThat(StorageAlert.text(homeAlarms(stopped).getFirst())).startsWith("확인할 수 없음: 홈서버 ");
+    }
+
+    @Test
+    @DisplayName("홈서버 C의 기준: 25GiB 이하 주의, 20GiB 이하 신규 시험 제한(경계 포함). 모르면 해도 된다고 하지 않고, 기준이 없는 디스크와 나눈다")
+    void homeLimits() {
+        Limits d = Limits.DECIDED;
+        assertThat(StorageAlarm.disk("HOME_C", 100 * GIB, 25 * GIB + 1, null, d)).isEmpty();
+        assertThat(StorageAlarm.disk("HOME_C", 100 * GIB, 25 * GIB, null, d)).containsExactly(new Alarm(Kind.DISK_FREE_BYTES, Level.WARN, "HOME_C", (double) (25 * GIB)));
+        assertThat(StorageAlarm.disk("HOME_D", 100 * GIB, 25 * GIB, null, d)).isEmpty();
+        assertThat(homeAlarms(free(23_100_000_000L))).extracting(Alarm::kind, Alarm::level).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.DISK_FREE, Level.DANGER), org.assertj.core.groups.Tuple.tuple(Kind.DISK_FREE_BYTES, Level.WARN));
+        for (String c : List.of("INTERNAL", "HOME_C")) {
+            assertThat(StorageAlarm.testGate(c, 20 * GIB, d)).isEqualTo(StorageAlarm.TestGate.STOP);
+            assertThat(StorageAlarm.testGate(c, 20 * GIB + 1, d)).isEqualTo(StorageAlarm.TestGate.CLEAR);
+            assertThat(StorageAlarm.testGate(c, null, d)).isEqualTo(StorageAlarm.TestGate.UNKNOWN);
+        }
+        assertThat(StorageAlarm.testGate("HOME_D", null, d)).isEqualTo(StorageAlarm.TestGate.NONE);
+    }
+
+    @Test
+    @DisplayName("홈서버 저장소의 백업: 비었으면 백업 없음, 복원해 보지 않은 것과 볼 수 없는 폴더를 나눈다")
+    void homeBackup() {
+        String place = "\"backup\":{\"version\":1,\"places\":[{\"name\":\"mysql\",\"available\":%s,\"unfinishedCnt\":0}],\"copies\":[%s]}";
+        String copy = "{\"name\":\"shop-view_2026-12-25\",\"db\":\"shop-view\",\"place\":\"mysql\",\"kind\":\"DUMP\",\"copiedAt\":\"2026-12-25T01:00:00+09:00\",\"bytes\":5,\"checksumSaved\":true,\"restore\":{\"result\":\"NOT_VERIFIED\",\"testedAt\":null}}";
+        assertThat(homeAlarms(HOME.replace("\"backup\":null", place.formatted(true, "")))).containsExactly(new Alarm(Kind.BACKUP_NONE, Level.DANGER, "HOME_D", null));
+        assertThat(homeAlarms(HOME.replace("\"backup\":null", place.formatted(true, copy)))).containsExactly(new Alarm(Kind.RESTORE_NOT_VERIFIED, Level.WARN, "shop-view_2026-12-25", null));
+        assertThat(homeAlarms(HOME.replace("\"backup\":null", place.formatted(false, "")))).containsExactly(new Alarm(Kind.BACKUP_PLACE_UNREADABLE, Level.UNKNOWN, "mysql", null));
+    }
+
+    @Test
+    @DisplayName("하루와 이레의 증가량: 견줄 날이 없으면 0이 아니라 null, 줄면 음수, 마지막 기록이 그저께면 말하지 않는다")
+    void growth() {
+        var d = LocalDate.of(2026, 12, 8);
+        assertThat(StorageHistory.growth(days(100, 110, 120, 130, 140, 150, 160, 155), d)).isEqualTo(new StorageHistory.Growth(d, -5L, 55L));
+        assertThat(StorageHistory.growth(days(100, 110, 120, 130, 140, 150, 160, 155), d.plusDays(1))).isEqualTo(new StorageHistory.Growth(d, -5L, 55L));
+        assertThat(StorageHistory.growth(days(100, 110, 120, 130, 140, 150, -1, 155), d)).isEqualTo(new StorageHistory.Growth(d, null, 55L));
+        assertThat(StorageHistory.growth(days(100, 110), LocalDate.of(2026, 12, 2))).isEqualTo(new StorageHistory.Growth(LocalDate.of(2026, 12, 2), 10L, null));
+        assertThat(StorageHistory.growth(days(100, 110), LocalDate.of(2026, 12, 4))).isEqualTo(new StorageHistory.Growth(null, null, null));
+        assertThat(StorageHistory.growth(List.of(), d)).isEqualTo(new StorageHistory.Growth(null, null, null));
+    }
+
+    @Test
+    @DisplayName("세션 폴더: 잰 때가 따로 있고, 하루를 넘기면 크기를 비우고 때만 남긴다. 못 잰 세션은 0이 아니라 null, 이름이 섞이면 깨짐")
+    void sessions() {
+        String s = FILE.replaceFirst("\\{\"version\":1,", "{\"version\":1,\"sessions\":{\"measuredAt\":\"2026-12-24T18:05:00+09:00\",\"items\":[{\"session\":4,\"bytes\":2100},{\"session\":13,\"bytes\":null}]},");
+        assertThat(parse(FILE).sessions()).isNull();
+        assertThat(parse(s).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 18, 5), List.of(new StorageOutside.SessionSize(4, 2100L), new StorageOutside.SessionSize(13, null))));
+        assertThat(parse(s.replace("2026-12-24T18:05", "2026-12-24T01:59")).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 1, 59), null));
+        assertThat(parse(s.replace("2026-12-25T01:30", "2026-12-24T22:59")).sessions()).isEqualTo(new StorageOutside.Sessions(LocalDateTime.of(2026, 12, 24, 18, 5), null));
+        for (String bad : List.of(s.replace("\"session\":4", "\"session\":\"s4-p2\""), s.replace("\"session\":4", "\"session\":0"), s.replace("2100", "-1"))) assertThat(parse(bad).state()).as(bad).isEqualTo(State.BROKEN);
+    }
 }

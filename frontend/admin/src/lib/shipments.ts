@@ -29,7 +29,7 @@ export type ShipmentUnmasked = {
 /** 목록 검색 조건 (주소 ?… 와 같은 이름, 백엔드 조건 IM-578 A 포함) */
 export const SHIPMENT_KEYS = [
   "from", "to", "status", "warehouseId", "orderNo", "shipmentNo", "trackingNo", "reason", "serviceType",
-  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
+  "holdOnly", "openOnly", "overdue", "dueSoon", "shortageOnly", "missingOpen", "cancelStalled", "dispatchStalled", "cutoffMissed", "sort", "page", "size",
 ] as const;
 
 export function fetchShipments(params: URLSearchParams, reason: AccessReason): Promise<Page> {
@@ -89,6 +89,31 @@ export function confirmShortage(waybillId: number, lines: ShortageLine[], basisD
   return adminCall(`/api/admin/waybills/${waybillId}/shortage-confirmation`, { method: "POST", body: JSON.stringify({ lines, basisDesc }) });
 }
 
+/** 못 받은 수량 가운데 환불도 재발송도 하지 않은 것 (STB-102). 재발송과 환불이 이 수량을 나눠 쓴다 */
+export const shortageLeft = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0) - Number(l.CANCELED_INSTEAD_OF_RESHIPMENT_QTY ?? 0));
+
+/** maxQty: 다시 보낼 재고가 없어 바로 환불할 수 있는 수량. customerMaxQty: 고객이 환불을 요청했을 때의 최대 (재고가 있어도) */
+export type MissingRefundQuote = {
+  itemNm: string; colorNm: string; sizeNm: string;
+  qty: number; maxQty: number; customerMaxQty: number; reshippableQty: number; refundAmt: number; deliveryFeeAmt: number; rowVer: number;
+  /** 저장하면 만들어질 환불 요청 키. 수량을 비워 물으면 null */
+  requestKey: string | null;
+};
+
+/** qty를 비우면 한도만 (금액 0) */
+export function quoteMissingRefund(waybillId: number, itemId: number, qty?: number): Promise<MissingRefundQuote> {
+  return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds/quote?shipmentRequestItemId=${itemId}${qty === undefined ? "" : `&qty=${qty}`}`);
+}
+
+export type MissingRefundInput = {
+  shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number; requestKey: string; evidenceDesc: string;
+  customerRequest: { receiptChannelCd: string; receivedAt: string; reasonDesc: string } | null;
+};
+
+export function requestMissingRefund(waybillId: number, b: MissingRefundInput): Promise<{ refundRequestId: number | null; refundAmt: number; deliveryFeeAmt: number }> {
+  return adminCall(`/api/admin/waybills/${waybillId}/missing-refunds`, { method: "POST", body: JSON.stringify(b) });
+}
+
 export function requestMissingReship(waybillId: number, lines: { shipmentRequestItemId: number; qty: number; rowVer: number }[]): Promise<{ shipmentRequestId: number; shipmentRequestStatusCd: string }> {
   return adminCall(`/api/admin/waybills/${waybillId}/missing-reshipments`, { method: "POST", body: JSON.stringify({ lines }) });
 }
@@ -119,7 +144,7 @@ export function reissueWaybill(waybillId: number, boxSizeCd: string, reasonDesc:
 
 /** 출고 정체 건수 (홈 카드, IM-811 B). 건수만이라 열람 사유 머리글 없음 */
 export type StallCounts = {
-  cancelStalledCnt: number; dispatchStalledCnt: number; cancelStalledHours: number; dispatchStalledHours: number;
+  cancelStalledCnt: number; dispatchStalledCnt: number; missingOpenCnt?: number; cancelStalledHours: number; dispatchStalledHours: number;
   cutoffMissedCnt: number; cutoff: ShipCutoff; dueSoonHours: number;
 };
 /** 당일 출고 마감 (IM-964 B): 시각은 정책값, 작업일은 영업일 달력. passed는 작업일이고 마감이 지났을 때만 true */
