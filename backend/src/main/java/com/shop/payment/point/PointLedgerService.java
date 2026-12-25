@@ -142,10 +142,10 @@ public class PointLedgerService {
     private Long accrue(Accrual a, String status, LocalDate expiresDt) {
         if (a.amt() < 0) throw new IllegalArgumentException("적립 금액은 0 이상: " + a.amt());
         if (a.amt() == 0) return null;
-        lockMember(a.memberId());
-        PointLedgerRow done = existing(a.key(), a.memberId());
+        long owner = lockOwner(a.memberId());   // 합쳐진 계정의 옛 주문에서 온 적립은 남는 회원의 돈이다 (23번)
+        PointLedgerRow done = existing(a.key(), owner);
         if (done != null) return done.pointLedgerId;   // 서버가 계산한 금액은 재시도 사이에 정책이 바뀔 수 있어 다시 견주지 않는다
-        PointLedgerRow r = row(a.memberId(), a.key(), "ACCRUAL", status, a.amt());
+        PointLedgerRow r = row(owner, a.key(), "ACCRUAL", status, a.amt());
         r.pointKindCd = a.kindCd();
         r.pointAccrualReasonCd = a.reasonCd();
         r.transactionDesc = a.desc();
@@ -166,8 +166,8 @@ public class PointLedgerService {
      */
     public long grantByAdmin(AdminGrant g) {
         if (g.amt() <= 0) throw new IllegalArgumentException("지급 금액은 1원 이상: " + g.amt());
-        lockMember(g.memberId());
-        PointLedgerRow done = existing(g.key(), g.memberId());
+        long owner = lockOwner(g.memberId());
+        PointLedgerRow done = existing(g.key(), owner);
         if (done != null) {
             if (done.pointAmt != g.amt()) throw new BusinessException(ErrorCode.POINT_REQUEST_KEY_REUSED, "같은 요청 번호로 다른 금액이 이미 지급됐습니다.");
             return done.pointLedgerId;
@@ -175,10 +175,10 @@ public class PointLedgerService {
         if (g.approvedByAdminUserId() == null) {
             long limit = policy.amount(PolicyKey.POINT_ADMIN_GRANT_APPROVAL_LIMIT_AMT), sum = 0;
             LocalDateTime since = now().minusDays(policy.number(PolicyKey.POINT_ADMIN_GRANT_SUM_DAYS));
-            for (long m : withAbsorbed(g.memberId())) sum += mapper.sumGrantedWithoutApproval(m, since);
+            for (long m : withAbsorbed(owner)) sum += mapper.sumGrantedWithoutApproval(m, since);
             if (sum + g.amt() > limit) throw new BusinessException(ErrorCode.POINT_APPROVAL_REQUIRED, "최근에 승인 없이 준 금액까지 더하면 기준을 넘습니다. 다른 관리자의 승인을 받아 주세요.", Map.of("grantedAmt", sum, "limitAmt", limit));
         } else if (g.approvedByAdminUserId() == g.requestedByAdminUserId()) throw new BusinessException(ErrorCode.POINT_APPROVAL_REQUIRED, "요청한 사람은 승인할 수 없습니다.");
-        PointLedgerRow r = row(g.memberId(), g.key(), "ACCRUAL", "CONFIRMED", g.amt());
+        PointLedgerRow r = row(owner, g.key(), "ACCRUAL", "CONFIRMED", g.amt());
         r.pointKindCd = "OTHER";
         r.pointAccrualReasonCd = g.originalPointLedgerId() == null ? "ADMIN_GRANT" : "ERROR_CORRECTION";
         r.originalPointLedgerId = g.originalPointLedgerId();
@@ -468,9 +468,10 @@ public class PointLedgerService {
         return mapper.find(id);
     }
 
+    /** 이미 처리한 요청. 합치기 전에 옛 계정에 적힌 행도 같은 사람의 것이다 */
     private PointLedgerRow existing(String key, long memberId) {
         PointLedgerRow r = mapper.findByKey(key);
-        if (r != null && r.memberId != memberId) throw new IllegalStateException("다른 회원의 원장 키: " + key);
+        if (r != null && !withAbsorbed(memberId).contains(r.memberId)) throw new IllegalStateException("다른 회원의 원장 키: " + key);
         return r;
     }
 

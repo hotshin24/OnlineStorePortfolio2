@@ -72,6 +72,7 @@ class PointLedgerServiceTest {
 
     @Autowired PointLedgerService points;
     @Autowired PointExpireBatchService batch;
+    @Autowired MePointController view;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
     long max, m, other;
@@ -207,6 +208,28 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("고객 조회: 쓸 수 있는 금액, 예정, 30일 안에 끝나는 금액이 따로 나오고 내역은 새 것부터 이어 본다. 다른 회원의 것과 지급 사유는 없다")
+    void customerView() {
+        grant("V1", "OTHER", 700, TODAY.plusDays(30));
+        grant("V2", "PURCHASE", 1_000, TODAY.plusDays(31));
+        tx(() -> points.schedule(purchase("V3", 90)));
+        run(() -> points.reserveUse(m, ORDER, 100));
+        var me = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "none").subject(String.valueOf(m)).build();
+        assertThat(view.balance(me)).isEqualTo(new MePointController.Balance(1_600, 90, 600, TODAY.plusDays(30), true));
+        var first = view.history(me, null, null, 3);
+        assertThat(first.items().stream().map(PointLedgerMapper.HistoryLine::amt)).containsExactly(-100L, 90L, 1_000L);
+        assertThat(view.history(me, null, first.nextCursor(), 3)).satisfies(h -> {
+            assertThat(h.items()).hasSize(1).first().satisfies(l -> assertThat(l.toString()).contains("700").doesNotContain("시험,"));
+            assertThat(h.nextCursor()).isNull();
+        });
+        assertThat(view.history(me, "USED", null, 10).items()).hasSize(1);
+        assertThat(view.history(me, "EARNED", null, 10).items()).hasSize(3);
+        code(() -> view.history(me, "X", null, 10), ErrorCode.INVALID_REQUEST);
+        var he = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "none").subject(String.valueOf(other)).build();
+        assertThat(view.balance(he)).isEqualTo(new MePointController.Balance(0, 0, 0, null, false));
+    }
+
+    @Test
     @DisplayName("소멸 배치: 기한이 지난 회원만 처리하고, 같은 날 두 번째는 건너뛴다")
     void expireBatch() {
         long run = jdbc.queryForObject("SELECT COALESCE(MAX(BATCH_RUN_ID), 0) FROM SYS_BATCH_RUN", Long.class);
@@ -257,6 +280,12 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.clawback(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
         code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(points.balance(other)).isEqualTo(85_000);
+        // 옛 회원 번호로 온 적립도 남는 회원의 것이다. 합치기 전에 처리한 요청을 다시 불러도 한 번이다 (23번)
+        assertThat(tx(() -> points.schedule(purchase("P9", 900)))).isEqualTo(plan);
+        assertThat(grant("O", "OTHER", 40_000, NEXT_YEAR)).isEqualTo(lot);
+        grant("AFTER", "OTHER", 300, NEXT_YEAR);
+        code(() -> points.grantByAdmin(admin("LIMIT3", 5_001, 7, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_300L);
     }
 
     @Test
