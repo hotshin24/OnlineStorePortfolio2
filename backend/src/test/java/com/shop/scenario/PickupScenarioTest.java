@@ -80,7 +80,7 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(2)
-    @DisplayName("3벌 모두 반품, 두 박스 가운데 1벌 박스가 분실: 온 2벌만 재고에 들어오고 2벌 값만 환불, 신청은 1벌이 남아 닫히지 않는다")
+    @DisplayName("3벌 모두 반품, 두 박스 가운데 1벌 박스가 분실: 반품 확인 뒤 온 2벌 75,000원과 분실 1벌 39,000원이 따로 환불된다. 재고에는 2벌만 들어오고 신청과 주문은 끝난다 (CL-219 A)")
     void oneBoxLost() {
         Member m = join();
         Placed o = bought(m, 18, 3);
@@ -106,11 +106,16 @@ class PickupScenarioTest extends PickupShop {
         untouched(o, c);
 
         confirmReturn(p, o, c, 2, 0);
-        stockIs(0, 0);
-        returnedIs(o, p, 2);
-        moneyIs(o, o.amount(), 2 * PRICE - DELIVERY_FEE);
-        assertThat(claimStatus(c)).isEqualTo("APPROVED");
-        statusIs(m, o, null, itemStatus(o));
+        lossSettled(m, o, c, p, 2, 1, List.of(2 * PRICE - DELIVERY_FEE, PRICE));
+        statusIs(m, o, "ALL_RETURNED", "RETURNED");
+        // 같은 분실을 다시 확정해도 환불은 늘지 않는다
+        JsonNode again = box(p, lost);
+        try {
+            admin(WAREHOUSE, "POST", "/pickup-waybills/" + again.get("PICKUP_WAYBILL_ID").asLong() + "/loss-confirmation", Map.of("rowVersion", again.get("ROW_VER").asLong()), 200);
+        } catch (AssertionError alreadyClosed) {
+            // 거절해도 된다. 돈이 그대로인지만 본다
+        }
+        moneyIs(o, o.amount(), 3 * PRICE - DELIVERY_FEE);
     }
 
     @Test
@@ -268,12 +273,86 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(8)
-    @DisplayName("매일 검증과 재고 대사: 일곱 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 13·불량 1이고 원장 합계와 같다")
+    @DisplayName("상자는 왔는데 2벌 중 1벌이 없음: 온 1벌은 39,000원을 먼저 환불하고, 없는 1벌은 택배사가 인정해야 36,000원을 환불한다. 배상액 20,000원과 상관없고 재고는 1벌만 는다")
+    void missingInsideTheBox() {
+        Member m = join();
+        Placed o = bought(m, 70, 3);
+        Claim c = apply(m, o, day(73, 10, 0), 2);
+        Pickup p = pickup(c, 2);
+        arrive(p, 74);
+        String no = p.trackingNos().get(0);
+        count(p, no, 1);
+        JsonNode b = box(p, no);
+        long boxId = b.get("PICKUP_WAYBILL_ID").asLong(), item = b.get("lines").get(0).get("PICKUP_REQUEST_ITEM_ID").asLong();
+        long lineVer = count("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ITEM WHERE PICKUP_WAYBILL_ID = ? AND PICKUP_REQUEST_ITEM_ID = ?", boxId, item);
+        admin(WAREHOUSE, "POST", "/pickup-waybills/" + boxId + "/items/" + item + "/difference",
+                Map.of("courierLostQty", 1, "notPackedQty", 0, "otherBoxQty", 0, "rowVersion", lineVer), 200);
+        untouched(o, c);
+        assertThat(confirmReturn(p, o, c, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).isZero();
+        moneyIs(o, o.amount(), PRICE);
+        assertThat(claimStatus(c)).as("1벌은 아직 정해지지 않음").isEqualTo("APPROVED");
+
+        String at = day(75, 12, 0).toString(), url = "/accidents/pickup";
+        clock.set(day(75, 13, 0));
+        JsonNode a = admin(WAREHOUSE, "POST", url, Map.of("waybillId", boxId, "type", "PARTIAL_LOSS", "detection", "RETURN_INSPECTION", "detectedAt", at, "pastChecked", false), 201);
+        url += "/" + a.get("accidentId").asLong();
+        a = admin(WAREHOUSE, "POST", url + "/items", Map.of("requestItemIds", List.of(item), "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/notification", Map.of("at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/acceptance", Map.of("caseNo", "CJ-FLOW-1", "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/claim", Map.of("amount", 39_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        moneyIs(o, o.amount(), PRICE);   // 등록하고 청구한 것만으로는 환불하지 않는다
+        admin(WAREHOUSE, "POST", url + "/decision", Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        lossSettled(m, o, c, p, 1, 1, List.of(PRICE, PRICE - DELIVERY_FEE));
+        finish(m, o);
+    }
+
+    @Test
+    @Order(9)
+    @DisplayName("택배 기사가 못 가져가 다시 접수하고, 가져갔다는 소식 없이 도착한 1벌: 한 번만 환불되고 처음 낸 배송비는 빼고 39,000원 (DC-267 A, DC-269 A)")
+    void failedThenArrivedWithoutPickupNews() {
+        Member m = join();
+        Placed o = bought(m, 80, 1);
+        Claim c = apply(m, o, day(83, 10, 0), 1);
+        Pickup first = pickup(c, 1);
+        event(first.trackingNos().get(0), "PICKUP_FAIL", day(84, 18, 0));
+        clock.set(day(84, 19, 0));
+        track(first, first.trackingNos().get(0));
+        assertThat(detail(first).at("/request/PICKUP_REQUEST_STATUS_CD").asString()).isEqualTo("PICKUP_FAILED");
+        untouched(o, c);
+
+        Pickup p = new Pickup(first.requestId(), nos(admin(WAREHOUSE, "POST", "/pickups", bookBody(first.requestId(), 1), 201)));
+        assertThat(p.trackingNos()).doesNotContainAnyElementsOf(first.trackingNos());
+        String no = p.trackingNos().get(0);
+        event(no, "ARRIVE", day(86, 10, 0));
+        clock.set(day(86, 11, 0));
+        track(p, no);
+        assertThat(count(p, no, 1)).isEqualTo("PICKUP_COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT PICKED_UP_AT FROM DLV_PICKUP_WAYBILL WHERE TRACKING_NO = ?", java.sql.Timestamp.class, no)).as("모르는 집화 시각은 비워 둔다").isNull();
+        confirmReturn(p, o, c, 1, 0);
+        settled(m, o, c, p, 1, PRICE);
+        statusIs(m, o, "ALL_RETURNED", "RETURNED");
+    }
+
+    /** 온 것과 분실된 것의 환불이 끝남: 반품 수량은 둘의 합, 재고 원장은 온 것만, 환불은 값마다 한 건 */
+    private void lossSettled(Member m, Placed o, Claim c, Pickup p, int came, int lost, List<Long> refunds) {
+        stockIs(0, 0);
+        assertThat(detail(p).get("items").get(0).get("ARRIVED_QTY").asInt()).as("센 수량").isEqualTo(came);
+        assertThat(returnedQty(o)).as("반품 수량").isEqualTo(came + lost);
+        assertThat(count("SELECT COALESCE(SUM(NORMAL_DELTA_QTY + DEFECTIVE_DELTA_QTY), 0) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL LIKE ?", "WITHDRAW_RETURN:" + o.itemId() + ":%")).as("재고에 들어온 수량").isEqualTo(came);
+        assertThat(jdbc.queryForList("SELECT PAYMENT_REFUND_AMT FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? ORDER BY REFUND_REQUEST_ID", Long.class, o.id())).isEqualTo(refunds);
+        moneyIs(o, o.amount(), refunds.stream().mapToLong(Long::longValue).sum());
+        assertThat(claimStatus(c)).isEqualTo("COMPLETED");
+        assertThat(m.order(o).get("refunds")).hasSize(refunds.size());
+    }
+
+    @Test
+    @Order(10)
+    @DisplayName("매일 검증과 재고 대사: 아홉 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 11·불량 1이고 원장 합계와 같다")
     void dailyChecks() {
-        assertThat(expectedNormal).isEqualTo(13);
+        assertThat(expectedNormal).isEqualTo(11);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(68, 0, 0).toLocalDate())).isEmpty();
+        assertThat(violations(day(92, 0, 0).toLocalDate())).isEmpty();
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다
