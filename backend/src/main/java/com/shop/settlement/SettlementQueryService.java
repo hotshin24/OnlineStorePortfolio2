@@ -29,8 +29,10 @@ public class SettlementQueryService {
 
     public static final String CLOSING = "SCM_SETTLEMENT_CLOSING", RECONCILIATION = "SCM_SETTLEMENT_RECONCILIATION";
     private static final Set<String> COST_STATUS = Set.of("CONFIRMED", "ESTIMATED", "UNKNOWN"), DIFFERENCE_STATUS = Set.of("UNSOLVED", "ALL", "OPEN", "IN_PROGRESS", "RESOLVED", "EXPLAINED");
-    /** 손실·조정으로 처리(LOSS_POSTED)는 승인된 조정 원장 줄이 있어야 한다. 조정 요청을 만들 때 연다 */
+    /** 승인된 손실·조정 줄이 있으면 LOSS_POSTED만, 없으면 나머지만 고를 수 있다. 손실로 넣고 다른 까닭으로 닫으면 두 번 처리한 셈이 된다 */
     private static final List<String> RESOLUTIONS = List.of("OUR_RECORD_FIXED", "COUNTERPART_CORRECTED", "ACCEPTED", "NEXT_PERIOD_MATCHED");
+
+    private static final String WAITING = "이 차이로 올린 손실·조정 요청이 승인을 기다립니다. 먼저 승인하거나 거두세요.";
 
     private final SettlementMapper mapper;
     private final SettlementSource source;
@@ -90,16 +92,16 @@ public class SettlementQueryService {
         out.add(new Check("INVENTORY_CLOSING", "CLOSE", "같은 달의 재고 월 마감이 끝났는지 아직 확인할 수 없습니다. 재고 월 마감 기능이 이어진 뒤에 마감할 수 있습니다."));
         out.add(f.unknownCostItemCnt > 0 ? new Check("UNKNOWN_COST", "CLOSE", "원가를 모르는 품목이 " + f.unknownCostItemCnt + "개 있습니다. 가마감까지만 할 수 있습니다.")
                 : new Check("UNKNOWN_COST", "OK", "원가를 모르는 품목이 없습니다."));
-        if (f.estimatedCostItemCnt > 0) out.add(new Check("ESTIMATED_COST", "CLOSE", "추정 원가를 쓴 품목이 " + f.estimatedCostItemCnt + "개 있습니다. 가마감까지만 할 수 있습니다."));
-        out.add(f.provisionalReceiptCnt > 0 ? new Check("PROVISIONAL_RECEIPT", "FINALIZE", "입고 원가가 아직 임시인 것이 " + f.provisionalReceiptCnt + "건 있습니다. 결산을 확정할 수 없습니다.")
-                : new Check("PROVISIONAL_RECEIPT", "OK", "입고 원가가 모두 확정됐습니다."));
+        if (f.estimatedCostItemCnt > 0) out.add(new Check("ESTIMATED_COST", "NOTE", "승인된 추정 원가를 쓴 품목이 " + f.estimatedCostItemCnt + "개 있습니다. 보고서에 추정이라고 표시합니다."));
+        out.add(f.provisionalReceiptCnt > 0 ? new Check("PROVISIONAL_RECEIPT", "CLOSE", "이 달 입고 가운데 원가가 확정되지 않은 것이 " + f.provisionalReceiptCnt + "건 있습니다(추정 운임 포함). 가마감까지만 할 수 있습니다.")
+                : new Check("PROVISIONAL_RECEIPT", "OK", "이 달 입고의 원가가 모두 확정됐습니다."));
         out.add(f.journalRowCnt == 0 ? new Check("JOURNAL_BALANCE", "CLOSE", "이 달의 집계와 전기 자료를 아직 만들지 않았습니다.")
                 : f.debitTotalAmt != f.creditTotalAmt ? new Check("JOURNAL_BALANCE", "CLOSE", "차변과 대변의 합이 " + String.format("%,d", Math.abs(f.debitTotalAmt - f.creditTotalAmt)) + "원 다릅니다.")
                 : new Check("JOURNAL_BALANCE", "OK", "차변과 대변의 합이 같습니다."));
         out.add(f.openDifferenceCnt > 0 ? new Check("OPEN_DIFFERENCE", "MEMO", "풀리지 않은 대사 차이가 " + f.openDifferenceCnt + "건 있습니다. 마감하려면 까닭을 적어야 합니다.")
                 : new Check("OPEN_DIFFERENCE", "OK", "풀리지 않은 대사 차이가 없습니다."));
         if (f.olderOpenDifferenceCnt > 0) out.add(new Check("OLDER_OPEN_DIFFERENCE", "NOTE", "앞선 달의 풀리지 않은 차이가 " + f.olderOpenDifferenceCnt + "건 있습니다."));
-        if (f.pendingAdjustmentCnt > 0) out.add(new Check("PENDING_ADJUSTMENT", "NOTE", "승인을 기다리는 손실·조정 요청이 " + f.pendingAdjustmentCnt + "건 있습니다."));
+        if (f.pendingAdjustmentCnt > 0) out.add(new Check("PENDING_ADJUSTMENT", "MEMO", "승인을 기다리는 손실·조정 요청이 " + f.pendingAdjustmentCnt + "건 있습니다. 마감하려면 까닭을 적어야 하고, 마감하면 이 요청은 승인할 수 없습니다."));
         if (f.pendingOpeningBalanceCnt > 0) out.add(new Check("PENDING_OPENING_BALANCE", "CLOSE", "승인을 기다리는 처음 값이 " + f.pendingOpeningBalanceCnt + "건 있습니다."));
         return out;
     }
@@ -145,12 +147,14 @@ public class SettlementQueryService {
         Difference d = mapper.findDifference(id);
         if (d == null) throw new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND, "없는 차이 건입니다.");
         d.fakeVendorYn = source.fakeVendorYn(d.reconciliationKindCd);
+        String state = mapper.findAdjustmentState(id);
         Map<String, String> actions = new LinkedHashMap<>();
         if (permissions.contains(RECONCILIATION + ":WRITE")) {
             actions.put("assign", assignBlocked(d, adminId));
-            actions.put("resolve", resolveBlocked(d, adminId));
+            String blocked = resolveBlocked(d, adminId);
+            actions.put("resolve", blocked == null && "WAITING".equals(state) ? WAITING : blocked);
         }
-        return new DifferenceDetail(SettlementViews.DB, d, RESOLUTIONS, actions);
+        return new DifferenceDetail(SettlementViews.DB, d, "POSTED".equals(state) ? List.of("LOSS_POSTED") : RESOLUTIONS, actions);
     }
 
     /** 내가 맡는다. 다른 담당자의 것도 넘겨받을 수 있다 */
@@ -164,7 +168,7 @@ public class SettlementQueryService {
     /** 맡은 사람만 해결한다. 화면에서 본 뒤 대사가 금액을 고쳤으면 409이고, 새 금액을 보고 다시 처리한다 */
     @Transactional
     public void resolve(long id, long adminId, String resolutionCd, String memo, long rowVer) {
-        if (!RESOLUTIONS.contains(String.valueOf(resolutionCd))) throw invalid("지금 고를 수 없는 처리 방법입니다.");
+        if (!"LOSS_POSTED".equals(resolutionCd) && !RESOLUTIONS.contains(String.valueOf(resolutionCd))) throw invalid("지금 고를 수 없는 처리 방법입니다.");
         if (memo == null || memo.isBlank() || memo.strip().length() > 334) throw invalid("처리 내용을 334자 안으로 적으세요.");
         Difference d = seen(id, rowVer);
         allow(resolveBlocked(d, adminId));
@@ -173,6 +177,9 @@ public class SettlementQueryService {
         w.handlingMemoCn = memo.strip();
         w.resolvedAt = LocalDateTime.now(clock);
         RowVersions.requireUpdated(mapper.resolveDifference(w), "SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", id);
+        String state = mapper.findAdjustmentState(id);   // 차이 건을 잠근 뒤에 본다. 요청과 승인도 이 행을 잠근다
+        if ("WAITING".equals(state)) allow(WAITING);
+        if ("POSTED".equals(state) != "LOSS_POSTED".equals(resolutionCd)) throw invalid("지금 고를 수 없는 처리 방법입니다.");
     }
 
     private Difference seen(long id, long rowVer) {

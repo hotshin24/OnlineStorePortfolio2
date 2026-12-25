@@ -45,6 +45,9 @@ public interface SettlementMapper {
 
     int resolveDifference(DifferenceWrite w);
 
+    /** 이 차이 건에서 만든 손실·조정: WAITING 승인을 기다림, POSTED 원장에 있고 되돌리지 않음, NONE */
+    String findAdjustmentState(@Param("id") long id);
+
     class DifferenceWrite extends com.shop.common.persistence.Audited {
         public long reconciliationDifferenceId, rowVer, adminUserId;
         public String differenceResolutionCd, handlingMemoCn;

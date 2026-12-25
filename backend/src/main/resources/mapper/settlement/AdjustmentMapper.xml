@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 손실·조정 요청과 원장 (IM-1603 A). 원장에 넣는 INSERT는 insertLedger 하나뿐이다 -->
+<mapper namespace="com.shop.settlement.AdjustmentMapper">
+
+    <select id="lockOpenMonth" resultType="string">
+        SELECT CLOSING_YM FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' ORDER BY CLOSING_YM LIMIT 1 FOR SHARE
+    </select>
+
+    <select id="findOpenMonth" resultType="string">
+        SELECT MIN(CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_STATUS_CD = 'OPEN'
+    </select>
+
+    <select id="lockMonthIfOpen" resultType="string">
+        SELECT CLOSING_YM FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = #{ym} AND SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' FOR SHARE
+    </select>
+
+    <select id="findAccounts" resultType="com.shop.settlement.AdjustmentRows$Account">
+        SELECT CODE_CD ACCOUNT_CD, CODE_NM ACCOUNT_NM FROM SYS_CODE WHERE CODE_GROUP_ID = 1809 AND USE_YN = 'Y' ORDER BY SORT_SN, CODE_ID
+    </select>
+
+    <select id="lockOpenDifference" resultType="long">
+        SELECT RECONCILIATION_DIFFERENCE_ID FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE
+         WHERE RECONCILIATION_DIFFERENCE_ID = #{id} AND DIFFERENCE_STATUS_CD IN ('OPEN', 'IN_PROGRESS') FOR UPDATE
+    </select>
+
+    <select id="countLive" resultType="int">
+        SELECT (SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE LEDGER_KEY_VAL = #{key} AND ADJUSTMENT_REQUEST_STATUS_CD IN ('REQUESTED', 'APPROVED'))
+    </select>
+
+    <select id="findLastNo" resultType="string">
+        SELECT MAX(ADJUSTMENT_REQUEST_NO) FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_NO LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <insert id="insertRequest" useGeneratedKeys="true" keyProperty="adjustmentRequestId">
+        INSERT INTO SCM_SETTLEMENT_ADJUSTMENT_REQUEST (ADJUSTMENT_REQUEST_NO, ADJUSTMENT_REQUEST_STATUS_CD, LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, CORRECTION_YN,
+               ORIGINAL_ADJUSTMENT_LEDGER_ID, RECONCILIATION_DIFFERENCE_ID, OCCURRED_AT, REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{adjustmentRequestNo}, #{adjustmentRequestStatusCd}, #{ledgerKeyVal}, #{adjustmentTypeCd}, #{adjustmentAmt}, #{adjustmentYm}, #{originalYm}, #{accountCd}, #{correctionYn},
+               #{originalAdjustmentLedgerId}, #{reconciliationDifferenceId}, #{occurredAt}, #{reasonCn}, #{evidenceJson}, #{requestedByAdminUserId}, #{requestedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <sql id="requestCols">
+        SELECT ADJUSTMENT_REQUEST_ID, ADJUSTMENT_REQUEST_NO, ADJUSTMENT_REQUEST_STATUS_CD, LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, CORRECTION_YN,
+               ORIGINAL_ADJUSTMENT_LEDGER_ID, RECONCILIATION_DIFFERENCE_ID, OCCURRED_AT, REASON_CN, EVIDENCE_JSON, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, ROW_VER
+          FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST
+    </sql>
+
+    <select id="findRequestByKey" resultType="com.shop.settlement.AdjustmentRows$Request">
+        <include refid="requestCols"/> WHERE LEDGER_KEY_VAL = #{key} ORDER BY ADJUSTMENT_REQUEST_ID DESC LIMIT 1
+    </select>
+
+    <select id="lockRequest" resultType="com.shop.settlement.AdjustmentRows$Request">
+        <include refid="requestCols"/> WHERE ADJUSTMENT_REQUEST_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="decide">
+        UPDATE SCM_SETTLEMENT_ADJUSTMENT_REQUEST
+           SET ADJUSTMENT_REQUEST_STATUS_CD = #{adjustmentRequestStatusCd}, DECIDED_BY_ADMIN_USER_ID = #{decidedByAdminUserId}, DECIDED_AT = #{decidedAt}, DECISION_REASON_CN = #{decisionReasonCn},
+               ADJUSTMENT_LEDGER_ID = #{adjustmentLedgerId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE ADJUSTMENT_REQUEST_ID = #{adjustmentRequestId} AND ROW_VER = #{rowVer} AND ADJUSTMENT_REQUEST_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <insert id="insertLedger" useGeneratedKeys="true" keyProperty="adjustmentLedgerId">
+        INSERT INTO SCM_SETTLEMENT_ADJUSTMENT_LEDGER (LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, BOOK_VALUE_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, SOURCE_TABLE_NM, SOURCE_ROW_ID,
+               RECONCILIATION_DIFFERENCE_ID, ORIGINAL_ADJUSTMENT_LEDGER_ID, REASON_CN, OCCURRED_AT, CORRECTION_YN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CURRENCY_CD, FOREIGN_AMT,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{ledgerKeyVal}, #{adjustmentTypeCd}, #{adjustmentAmt}, #{bookValueAmt}, #{adjustmentYm}, #{originalYm}, #{accountCd}, #{sourceTableNm}, #{sourceRowId},
+               #{reconciliationDifferenceId}, #{originalAdjustmentLedgerId}, #{reasonCn}, #{occurredAt}, #{correctionYn}, #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{currencyCd}, #{foreignAmt},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="findLedger" resultType="com.shop.settlement.AdjustmentRows$Ledger">
+        SELECT ADJUSTMENT_LEDGER_ID, LEDGER_KEY_VAL, ADJUSTMENT_TYPE_CD, ADJUSTMENT_AMT, ADJUSTMENT_YM, ORIGINAL_YM, ACCOUNT_CD, RECONCILIATION_DIFFERENCE_ID, CORRECTION_YN, OCCURRED_AT
+          FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ADJUSTMENT_LEDGER_ID = #{id}
+    </select>
+
+    <select id="countCorrections" resultType="int">
+        SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_LEDGER WHERE ORIGINAL_ADJUSTMENT_LEDGER_ID = #{id} AND CORRECTION_YN = 'Y'
+    </select>
+
+    <sql id="where">
+        <where>
+            <if test="status != null">q.ADJUSTMENT_REQUEST_STATUS_CD = #{status}</if>
+            <if test="ym != null">AND q.ADJUSTMENT_YM = #{ym}</if>
+            <if test="requesterId != null">AND q.REQUESTED_BY_ADMIN_USER_ID = #{requesterId}</if>
+        </where>
+    </sql>
+
+    <sql id="view">
+        SELECT q.ADJUSTMENT_REQUEST_ID, q.ADJUSTMENT_REQUEST_NO, q.ADJUSTMENT_REQUEST_STATUS_CD, q.ADJUSTMENT_TYPE_CD, q.ADJUSTMENT_AMT, INSERT(q.ADJUSTMENT_YM, 5, 0, '-') ADJUSTMENT_YM,
+               INSERT(q.ORIGINAL_YM, 5, 0, '-') ORIGINAL_YM, q.ACCOUNT_CD, COALESCE(k.CODE_NM, q.ACCOUNT_CD) ACCOUNT_NM, q.CORRECTION_YN, q.REASON_CN, q.REQUESTED_BY_ADMIN_USER_ID, a.ADMIN_NM REQUESTED_BY_ADMIN_NM,
+               d.ADMIN_NM DECIDED_BY_ADMIN_NM, q.DECISION_REASON_CN, q.ORIGINAL_ADJUSTMENT_LEDGER_ID, q.RECONCILIATION_DIFFERENCE_ID, q.ADJUSTMENT_LEDGER_ID, q.OCCURRED_AT, q.REQUESTED_AT, q.DECIDED_AT,
+               COALESCE(JSON_LENGTH(q.EVIDENCE_JSON), 0) EVIDENCE_CNT, q.ROW_VER
+          FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST q
+          LEFT JOIN SYS_CODE k ON k.CODE_GROUP_ID = 1809 AND k.CODE_CD = q.ACCOUNT_CD
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = q.REQUESTED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER d ON d.ADMIN_USER_ID = q.DECIDED_BY_ADMIN_USER_ID
+    </sql>
+
+    <select id="count" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST q <include refid="where"/></select>
+
+    <select id="find" resultType="com.shop.settlement.AdjustmentRows$View">
+        <include refid="view"/> <include refid="where"/> ORDER BY q.REQUESTED_AT DESC, q.ADJUSTMENT_REQUEST_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="findOne" resultType="com.shop.settlement.AdjustmentRows$View"><include refid="view"/> WHERE q.ADJUSTMENT_REQUEST_ID = #{id}</select>
+
+    <select id="findEvidence" resultType="string">SELECT EVIDENCE_JSON FROM SCM_SETTLEMENT_ADJUSTMENT_REQUEST WHERE ADJUSTMENT_REQUEST_ID = #{id}</select>
+</mapper>

@@ -76,7 +76,7 @@ class SettlementQueryTest {
     <T> T as(long admin, java.util.function.Supplier<T> work) { return ActorContext.callAs(Actor.admin(admin), work::get); }
 
     @Test
-    @DisplayName("모르는 원가는 0원이 아니라 빈 값이고 마감을 막음, 추정 원가도 막음")
+    @DisplayName("모르는 원가는 0원이 아니라 빈 값이고 마감을 막음. 승인된 추정은 알리기만 함")
     void unknownCost() {
         cost(1, "UNKNOWN");
         cost(2, "CONFIRMED");
@@ -84,7 +84,7 @@ class SettlementQueryTest {
         ClosingDetail d = service.closing("2031-10", ALL);
         assertThat(d.unknownCostItemCnt()).isEqualTo(1);
         assertThat(d.estimatedCostItemCnt()).isEqualTo(1);
-        assertThat(levels(d)).containsEntry("UNKNOWN_COST", "CLOSE").containsEntry("ESTIMATED_COST", "CLOSE");
+        assertThat(levels(d)).containsEntry("UNKNOWN_COST", "CLOSE").containsEntry("ESTIMATED_COST", "NOTE");
         ItemCostPage p = service.itemCosts("2031-10", null, 1, 50);
         assertThat(p.totalCnt()).isEqualTo(3);
         ItemCost unknown = p.items().getFirst();   // 모르는 것이 맨 위
@@ -95,6 +95,16 @@ class SettlementQueryTest {
         assertThat(unknown.itemNo).isEqualTo(jdbc.queryForObject("SELECT SKU_NO FROM PRD_SKU WHERE SKU_ID = 1", String.class));
         assertThat(service.itemCosts("2031-10", "CONFIRMED", 1, 50).items()).singleElement().satisfies(c -> assertThat(c.closingAmt).isEqualTo(80000L));
         assertThat(service.itemCosts("2031-10", null, 2, 2).items()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("그 달 생산 입고에 확정 원가가 없으면 막음. 원가 행이 아예 없어도 막음")
+    void provisionalReceipt() {
+        assertThat(levels(service.closing("2031-10", ALL))).containsEntry("PROVISIONAL_RECEIPT", "OK");
+        jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = '2031-10-05' WHERE STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' LIMIT 1");
+        ClosingDetail d = service.closing("2031-10", ALL);
+        assertThat(d.provisionalReceiptCnt()).isEqualTo(1);
+        assertThat(levels(d)).containsEntry("PROVISIONAL_RECEIPT", "CLOSE");
     }
 
     @Test
