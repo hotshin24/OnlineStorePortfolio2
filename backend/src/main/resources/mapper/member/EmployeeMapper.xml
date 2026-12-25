@@ -49,6 +49,9 @@
          WHERE MEMBER_ID = #{memberId} AND EMPLOYEE_YN = 'Y'
     </update>
     <select id="isReviewing" resultType="boolean">SELECT EXISTS (SELECT 1 FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = #{memberId} AND TERMINATION_STATUS_CD = 'REVIEWING')</select>
+    <select id="findLastEndReason" resultType="string">
+        SELECT TERMINATION_REASON_CD FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = #{memberId} AND TERMINATION_STATUS_CD = 'TERMINATED' ORDER BY EMPLOYEE_ELIGIBILITY_TERMINATION_ID DESC LIMIT 1
+    </select>
     <select id="wasRevoked" resultType="boolean">
         WITH RECURSIVE mine (MEMBER_ID) AS (   /* 이 계정에 합쳐진 계정을 끝까지 */
             SELECT CAST(#{memberId} AS SIGNED) UNION SELECT h.SOURCE_MEMBER_ID FROM MBR_ACCOUNT_MERGE_HIST h JOIN mine ON h.TARGET_MEMBER_ID = mine.MEMBER_ID WHERE h.MERGE_STATUS_CD = 'COMPLETED')

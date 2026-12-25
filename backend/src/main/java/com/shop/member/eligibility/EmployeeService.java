@@ -191,9 +191,10 @@ public class EmployeeService {
         } catch (DuplicateKeyException e) {   // 같은 회사 이메일로 두 계정이 동시에
             throw emailUsed();
         }
+        String last = again ? null : mapper.findLastEndReason(memberId);   // 만료 뒤 인증과 재입사를 이력에서 가린다
         mapper.openLimit(memberId, now.getYear(), policy.employeeAnnualDiscountLimit(), now, new Audited() {});
         consent(memberId, ver, "MY_PAGE", channel, ip, now);
-        history.record(ELIGIBILITY, memberId, "EMPLOYEE_YN", again ? "Y" : "N", "Y", again ? "회사 이메일 다시 인증" : "회사 이메일 인증", now);
+        history.record(ELIGIBILITY, memberId, "EMPLOYEE_YN", again ? "Y" : "N", "Y", (again ? "회사 이메일 다시 인증" : "회사 이메일 인증") + (last == null ? "" : ", 앞의 종료: " + last), now);
     }
 
     private void consent(long memberId, String ver, String path, String channel, String ip, LocalDateTime now) {

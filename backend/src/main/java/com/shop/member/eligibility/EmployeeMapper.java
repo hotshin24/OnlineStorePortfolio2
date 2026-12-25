@@ -32,6 +32,7 @@ public interface EmployeeMapper {
     int revoke(@Param("memberId") long memberId, @Param("w") Audited w);
     boolean isReviewing(@Param("memberId") long memberId);
     /** 이 회원이나 이 회원에 합쳐진 계정이 거짓 인증이나 강제 취소로 끝난 적이 있음 */
+    String findLastEndReason(@Param("memberId") long memberId);
     boolean wasRevoked(@Param("memberId") long memberId);
     boolean isUsable(@Param("memberId") long memberId, @Param("today") LocalDate today);
     List<Long> findExpired(@Param("today") LocalDate today, @Param("after") long after, @Param("limit") int limit);

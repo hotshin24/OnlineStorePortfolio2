@@ -279,6 +279,48 @@ class EmployeeTest {
     }
 
     @Test
+    @DisplayName("다시 인증 (C-352 A): 만료와 퇴사 뒤에는 정상 인증으로 다시 얻고 쓴 금액은 그대로다. 거짓 인증과 강제 취소 뒤에는 스스로 얻지 못한다. 합친 계정으로도 돌아가지 못한다. 앞의 기록은 바뀌지 않는다")
+    void verifyAgain() {
+        for (String why : List.of("EXPIRED", "RESIGNED", "FALSE_VERIFICATION", "ADMIN_REVOKED")) {
+            at(NOW);
+            long m = member();
+            employee(m);
+            jdbc.update("UPDATE MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT SET USED_DISCOUNT_AMT = 70000 WHERE MEMBER_ID = ?", m);
+            boolean blocked = false;
+            switch (why) {
+                case "EXPIRED" -> {
+                    jdbc.update("UPDATE MBR_MEMBER_ELIGIBILITY SET EMPLOYEE_REVERIFICATION_DUE_DT = '2026-12-07' WHERE MEMBER_ID = ?", m);
+                    at(LocalDateTime.of(2026, 12, 8, 1, 0));
+                    jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID = (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD = 'MBR_EMPLOYEE_EXPIRY')");
+                    employees.expire();
+                }
+                case "RESIGNED" -> asAdmin(() -> employees.resign(no(m), "퇴사", A));
+                default -> {
+                    decide(review(m, why), true, B);
+                    blocked = true;
+                }
+            }
+            at(now.plusMinutes(5));
+            assertThat(usable(m)).as(why).isFalse();
+            Map<String, Object> ended = row("SELECT * FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = ?", m);
+            assertThat(ended).containsEntry("TERMINATION_REASON_CD", why).containsEntry("TERMINATION_STATUS_CD", "TERMINATED");
+            if (blocked) {
+                fails("EMPLOYEE_VERIFICATION_BLOCKED", () -> employees.requestCode(m, email()));
+                long mid = member(), last = member();
+                for (long[] x : new long[][] {{m, mid}, {mid, last}})
+                    com.shop.member.RowCopy.copy(jdbc, SEQ, "MBR_ACCOUNT_MERGE_HIST", "MERGE_STATUS_CD = 'COMPLETED'", Map.of("SOURCE_MEMBER_ID", x[0], "TARGET_MEMBER_ID", x[1]));
+                fails("EMPLOYEE_VERIFICATION_BLOCKED", () -> employees.requestCode(last, email()));
+            } else {
+                employee(m);
+                assertThat(usable(m)).as(why).isTrue();
+                assertThat(jdbc.queryForObject("SELECT STATUS_CHANGE_REASON_CN FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_MEMBER_ELIGIBILITY' AND TARGET_ROW_ID = ? ORDER BY STATUS_HIST_ID DESC LIMIT 1", String.class, m)).contains(why);
+            }
+            assertThat(row("SELECT * FROM MBR_EMPLOYEE_ELIGIBILITY_TERMINATION WHERE MEMBER_ID = ?", m)).as("앞의 기록").isEqualTo(ended);
+            assertThat(jdbc.queryForObject("SELECT USED_DISCOUNT_AMT FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT WHERE MEMBER_ID = ?", java.math.BigDecimal.class, m)).as(why + " 쓴 금액").isEqualByComparingTo("70000");
+        }
+    }
+
+    @Test
     @DisplayName("의심과 확정: 올리면 새 할인과 다시 인증만 막히고 만료 작업도 건드리지 않는다. 올린 사람은 정하지 못한다. 받아들이지 않으면 다시 열리고, 받아들이면 끝나 스스로 다시 인증하지 못한다")
     void reviewThenDecide() {
         long m = member();

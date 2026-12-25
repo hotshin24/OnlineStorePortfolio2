@@ -157,6 +157,8 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
 
     private Taste change(long memberId, BiConsumer<State, LocalDateTime> work) {
         LockConflictRetry.run("취향 설정", () -> tx.executeWithoutResult(s -> ActorContext.runAs(Actor.member(memberId), () -> {
+            locks.lockShared(memberId);
+            if (!mapper.isActive(memberId)) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "Your account isn't active.");
             State st = lock(memberId);
             work.accept(st, now());
         })));

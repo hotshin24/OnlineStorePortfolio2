@@ -132,6 +132,50 @@ class TasteServiceTest {
     }
 
     @Test
+    @DisplayName("회원의 네 경우 (C-352 답의 시험 조건): 한 번도 켜지 않음, 켬, 거둠, 탈퇴. 켠 회원만 점수가 있고 밤 작업이 센다. 모두 오류 없이 읽힌다. 탈퇴한 회원은 켤 수 없고 새 줄도 생기지 않는다")
+    void fourKinds() {
+        long never = m, on = newMember(), revoked = newMember();
+        for (long x : new long[] {never, on, revoked}) buy(order(x), COAT, 0, false, null);
+        taste.personalize(on, true, VER, "PC", null);
+        taste.personalize(revoked, true, VER, "PC", null);
+        taste.personalize(revoked, false, null, "PC", null);
+        long gone = RowCopy.copy(jdbc, SEQ, "MBR_MEMBER", "MEMBER_STATUS_CD = 'WITHDRAWN'", Map.of());   // 탈퇴가 끝나면 개인 설정 행이 없다
+        batch.calculate();
+
+        for (long x : new long[] {never, revoked, gone}) {
+            assertThat(taste.isOn(x)).isFalse();
+            assertThat(taste.mine(x).enabledAt()).isNull();
+            assertThat(taste.forRanking(x).items()).isEmpty();
+            assertThat(tx.<Boolean>execute(s -> taste.lockIfOn(x))).isFalse();
+            assertThat(taste.findOn(x - 1, 1)).doesNotContain(x);
+            assertThat(rows(x, "INFERRED")).isZero();
+        }
+        assertThat(taste.isOn(on)).isTrue();
+        assertThat(tx.<Boolean>execute(s -> taste.lockIfOn(on))).isTrue();
+        assertThat(taste.forRanking(on).items()).isNotEmpty();
+        assertThat(agreed(never)).isEmpty();
+        assertThat(agreed(on)).containsExactly("Y");
+        assertThat(agreed(revoked)).containsExactly("Y", "N");
+
+        taste.personalize(never, false, null, "PC", null);   // 켜지 않은 것을 꺼도 거둠 기록이 생기지 않는다
+        assertThat(agreed(never)).isEmpty();
+        assertThatThrownBy(() -> taste.personalize(gone, true, VER, "PC", null)).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class, e -> assertThat(e.code().name()).isEqualTo("MEMBER_NOT_ACTIVE"));
+        assertThat(agreed(gone)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_MEMBER_SETTING WHERE MEMBER_ID = ?", Integer.class, gone)).isZero();
+
+        long never2 = newMember();
+        tx.executeWithoutResult(s -> taste.onMerged(never, never2, LocalDateTime.now(clock)));   // 둘 다 켠 적이 없음
+        assertThat(agreed(never2)).isEmpty();
+        tx.executeWithoutResult(s -> taste.onMerged(revoked, on, LocalDateTime.now(clock)));   // 거둔 계정이 섞이면 꺼진다
+        assertThat(taste.isOn(on)).isFalse();
+        assertThat(agreed(on)).containsExactly("Y", "N");
+    }
+
+    private List<String> agreed(long x) {
+        return jdbc.queryForList("SELECT AGREED_YN FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CONSENT_ITEM_CD = 'PURCHASE_PERSONALIZATION' ORDER BY CONSENT_ID", String.class, x);
+    }
+
+    @Test
     @DisplayName("계산: 방금 4건은 66.67점, 7일 전 1건은 32.73점, 180일 전은 절반. 한 주문은 한 번만 세고 365일이 지난 것은 세지 않는다")
     void scores() {
         bought(COAT, 0, 0, 0, 0);
