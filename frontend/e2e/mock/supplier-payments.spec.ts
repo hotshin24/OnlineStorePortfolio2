@@ -329,3 +329,21 @@ test("권한이 없으면 화면도 메뉴도 없다", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "권한이 없습니다" })).toBeVisible();
   await expect(page.getByRole("link", { name: "협력사 대금" })).toHaveCount(0);
 });
+
+test("승인한 계좌가 바뀌면 송금 시작이 막히고, 번호를 받지 못하며, 다시 확인하러 간다 (WC-457 A)", async ({ page }) => {
+  await base(page, APPROVER);
+  let bad = false;
+  await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, bad ? payment("APPROVED", { transfer: "승인한 계좌와 다릅니다. 다시 확인하고 승인받아야 합니다." }, { accountProofFailed: true }) : payment("APPROVED", { transfer: null })));
+  await page.route("**/api/admin/supplier-payments/SP2612-0001/transfer", (r) => { bad = true; return json(r, { code: "SUPPLIER_ACCOUNT_PROOF_MISMATCH", detail: "승인한 계좌와 다릅니다. 다시 확인하고 승인받아야 합니다." }, 409); });
+  await page.goto(`${ADMIN}/supplier-payments/SP2612-0001`);
+  await page.getByRole("button", { name: /^송금 시작/ }).click();
+  const d = dialog(page, "송금 시작");
+  await d.getByRole("button", { name: "송금 시작", exact: true }).click();
+  await expect(d.getByRole("alert").first()).toContainText("승인한 계좌와 다릅니다.");
+  await expect(d).not.toContainText(/SP2612-0001-/);
+  await d.getByRole("button", { name: "취소" }).click();
+  await expect(page.getByText("지급을 멈췄습니다.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^송금 시작/ })).toBeDisabled();
+  await expect(page.getByRole("link", { name: "지급 계좌에서 다시 확인하기" })).toHaveAttribute("href", "/supplier-bank-accounts?supplierId=7");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+});

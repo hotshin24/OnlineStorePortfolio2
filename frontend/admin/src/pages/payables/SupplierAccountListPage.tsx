@@ -16,7 +16,7 @@ import table from "../../components/ui/Table.module.css";
 
 // 협력사 지급 계좌 (4차, 30번, IM-1599 A, 태그 트리 관리자화면_4차확장/04 2장). 재무 담당이 등록하고 재무 승인자가 승인한다. 확인은 생산 담당의 다른 화면이다.
 const COLS = 10;
-type Open = { how: "register" } | { how: "approve" | "reject" | "suspend" | "end"; a: SupplierAccount };
+type Open = { how: "register"; a?: SupplierAccount } | { how: "approve" | "reject" | "suspend" | "end"; a: SupplierAccount };
 
 export function SupplierAccountListPage() {
   const { data: me } = useMe();
@@ -46,6 +46,17 @@ export function SupplierAccountListPage() {
         </div>
       </form>
       {notice && <p className={form.notice} role="status">{notice}</p>}
+      {data?.some((a) => a.proofFailed) && (
+        <div className={form.alert} role="alert">
+          <strong>승인한 뒤에 내용이 바뀐 계좌가 있습니다. 이 계좌로 가는 지급은 모두 막혔습니다.</strong>
+          <ol>
+            <li>계좌를 멈춥니다. 왜 바뀌었는지 모르면 까닭에 "침입 의심"이라고 적고 바로 알리세요.</li>
+            <li>바뀐 내용을 되돌려 쓰지 않습니다. 새 버전을 등록합니다.</li>
+            <li>다른 사람이 전부터 알던 번호로 협력사에 전화해 확인합니다.</li>
+            <li>또 다른 사람이 승인한 뒤 지급을 다시 요청합니다.</li>
+          </ol>
+        </div>
+      )}
       {error && data && <p className={form.alert} role="alert">{errorText(error)} 아래는 앞서 읽은 목록입니다.</p>}
       <div className={styles.countRow}>
         <p className={styles.count}>{data && <>목록 <span>{num(data.length)}</span>건</>}</p>
@@ -67,12 +78,13 @@ export function SupplierAccountListPage() {
                   <td>{a.accountHolderNm ?? "파기됨"}{a.accountHolderDifferenceReasonCn && <><br /><span className={table.badgeStrong}>협력사 이름과 다름</span><p className={form.small}>{a.accountHolderDifferenceReasonCn}</p></>}</td>
                   <td className={table.nowrap}>{a.applyStartAt ? `${date(a.applyStartAt)} ~ ${a.applyEndAt ? date(a.applyEndAt) : ""}` : "-"}</td>
                   <td className={table.nowrap}>{a.registeredByAdminNm} / {a.verifiedByAdminNm ?? "-"} / {a.approvedByAdminNm ?? "-"}</td>
-                  <td className={table.nowrap}><span className={table.badge}>{label(SUPPLIER_ACCOUNT_STATUS, st)}</span>{a.statusChangeReasonCn && <p className={form.small}>{a.statusChangeReasonCn}</p>}</td>
+                  <td className={table.nowrap}><span className={table.badge}>{label(SUPPLIER_ACCOUNT_STATUS, st)}</span>{a.proofFailed && <><br /><span className={table.badgeStrong}>승인한 내용과 다름</span></>}{a.statusChangeReasonCn && <p className={form.small}>{a.statusChangeReasonCn}</p>}</td>
                   <td>
                     <span className={styles.rowTools}>
                       {approve && st === "VERIFIED" && btn("approve", "승인", mine(a))}
                       {approve && (st === "REGISTERED" || st === "VERIFIED") && btn("reject", "반려")}
                       {(write || approve) && st === "APPROVED" && btn("suspend", "멈추기")}
+                      {write && a.proofFailed && st !== "APPROVED" && <button type="button" className={styles.toolSmall} aria-label={`${name} 새 버전 등록`} onClick={show({ how: "register", a })}>새 버전 등록</button>}
                       {approve && (st === "APPROVED" || st === "SUSPENDED") && btn("end", "끝내기")}
                     </span>
                     {approve && st === "VERIFIED" && mine(a) && <p className={form.small}>내가 등록하거나 확인한 계좌입니다.</p>}
@@ -83,7 +95,7 @@ export function SupplierAccountListPage() {
           </tbody>
         </table>
       </div>
-      {open?.how === "register" && <RegisterAccountDialog {...close} accounts={all.data ?? []} />}
+      {open?.how === "register" && <RegisterAccountDialog {...close} accounts={all.data ?? []} renew={open.a} />}
       {open?.how === "approve" && <ApproveAccountDialog {...close} a={open.a} before={(all.data ?? []).find((x) => x.supplierVendorId === open.a.supplierVendorId && x.accountSn === open.a.accountSn && x.supplierBankAccountStatusCd === "APPROVED")} />}
       {open && open.how !== "register" && open.how !== "approve" && <StopAccountDialog {...close} a={open.a} how={open.how} />}
     </>
