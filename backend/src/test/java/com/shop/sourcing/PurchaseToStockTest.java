@@ -148,6 +148,7 @@ class PurchaseToStockTest {
 
     long maxSession, maxCode, maxSend, maxAccess, maxAction, maxRole;
     List<Map<String, Object>> savedAdmins;
+    long maxPurchaseLedger, maxCost;
     long maxVendor, maxOrder, maxPlan, maxLedger, maxReceipt, maxLot, maxHist, maxChangeLog, maxSale;
     List<Map<String, Object>> savedStocks;
     String styleNo;
@@ -163,6 +164,8 @@ class PurchaseToStockTest {
         maxHist = max("STATUS_HIST_ID", "SYS_STATUS_HIST");
         maxChangeLog = max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG");
         maxSale = max("ORDER_ID", "ORD_ORDER");
+        maxPurchaseLedger = max("PURCHASE_LEDGER_ID", "SCM_PURCHASE_LEDGER");
+        maxCost = max("RECEIPT_COST_ID", "SCM_RECEIPT_COST");
         maxSession = max("ADMIN_SESSION_ID", "SYS_ADMIN_SESSION");
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
@@ -196,6 +199,8 @@ class PurchaseToStockTest {
         jdbc.update("DELETE FROM SCM_RECEIPT_INSPECTION WHERE RECEIPT_ID > ? AND ORIGINAL_RECEIPT_INSPECTION_ID IS NOT NULL", maxReceipt);
         jdbc.update("DELETE FROM SCM_RECEIPT_INSPECTION WHERE RECEIPT_ID > ?", maxReceipt);
         jdbc.update("DELETE FROM SCM_STOCK_LOT WHERE STOCK_LOT_ID > ?", maxLot);
+        jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE PURCHASE_LEDGER_ID > ? ORDER BY PURCHASE_LEDGER_ID DESC", maxPurchaseLedger);
+        jdbc.update("DELETE FROM SCM_RECEIPT_COST WHERE RECEIPT_COST_ID > ?", maxCost);
         jdbc.update("DELETE FROM SCM_RECEIPT_LINE WHERE RECEIPT_ID > ? AND REVERSED_RECEIPT_LINE_ID IS NOT NULL", maxReceipt);
         jdbc.update("DELETE FROM SCM_RECEIPT_LINE WHERE RECEIPT_ID > ?", maxReceipt);
         jdbc.update("DELETE FROM SCM_RECEIPT WHERE RECEIPT_ID > ? AND ORIGINAL_RECEIPT_ID IS NOT NULL", maxReceipt);
@@ -553,6 +558,10 @@ class PurchaseToStockTest {
         long il = jdbc.queryForObject("SELECT MAX(RECEIPT_INSPECTION_LINE_ID) FROM SCM_RECEIPT_INSPECTION_LINE", Long.class);
         as(() -> inspections.correct(in, "불량 1장을 놓침", List.of(new ReceiptInspectionService.Corrected(il, 97, 1, Map.of("SEWING", 1)))));
         assertThat(stock(M)).containsExactly(m0[0] + 97, m0[1] + 1, m0[2]);
+        code(() -> { inspections.notifyResult(rc, NOW, PDF); return null; }, ErrorCode.RECEIPT_STATE_CONFLICT);   // 새 불량의 사진이 없다
+        assertThat(checks.check("DEFECT_PHOTO", 10, NOW)).hasSize(1);
+        Map<String, Object> fixed = jdbc.queryForMap("SELECT i.INSPECTION_NO, il.RECEIPT_INSPECTION_LINE_ID AS ID FROM SCM_RECEIPT_INSPECTION_LINE il JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID ORDER BY il.RECEIPT_INSPECTION_LINE_ID DESC LIMIT 1");
+        as(() -> inspections.addPhoto(21, (String) fixed.get("INSPECTION_NO"), n(fixed, "ID"), "SEWING", JPG));
         code(() -> inspections.correct(in, "또", List.of(new ReceiptInspectionService.Corrected(il, 98, 0, null))), ErrorCode.RECEIPT_STATE_CONFLICT);   // 이미 정정한 줄
         assertConsistent(no);
     }
@@ -688,7 +697,7 @@ class PurchaseToStockTest {
         assertThat(r.get("noticeDueAt").toString()).startsWith("2026-12-16T09:00");
         assertThat(((Map<?, ?>) r.get("actions")).containsKey("notifyResult")).isTrue();
         ok(ich.with(multipart(rat + "/inspection-notice?notifiedAt=2026-12-06T12:00:00").file(new MockMultipartFile("file", "n.pdf", "application/pdf", PDF))), null, 200);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM LIKE 'SCM%'", Integer.class, maxAction)).as("성공한 작업마다 1행").isEqualTo(13);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND TARGET_TABLE_NM LIKE 'SCM%'", Integer.class, maxAction)).as("성공한 작업마다 1행").isEqualTo(15);
     }
 
     record Login(Cookie session, Cookie csrf) {
