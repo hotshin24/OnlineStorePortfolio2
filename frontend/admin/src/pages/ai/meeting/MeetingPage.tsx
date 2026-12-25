@@ -15,6 +15,7 @@ import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import table from "../../../components/ui/Table.module.css";
 import { AgentCards, Insight, OpsInline, pickMetrics, Timeline, useClock } from "./Stage";
+import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
 import styles from "./Meeting.module.css";
 
@@ -96,6 +97,7 @@ function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; qu
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
   const ok = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED"), found = ok ? readMeeting(run!.answer) : null;
   const { first, others } = pickMetrics(found, question);
+  const card = useStyleCard(first?.styleNo, first?.stock?.what);
   const reads = new Map((l ?? []).map((c) => [c.agentCd, readOf(c, found)])), labels = new Map((l ?? []).flatMap((c) => { const x = readLabel(c, readOf(c, found), done); return x ? [[c.agentCd, x] as const] : []; }));
   useEffect(() => {
     if (live && ok) top.current?.scrollIntoView({ block: "start" });
@@ -111,9 +113,9 @@ function Stage({ run, runNo, question, done }: { run?: AiRun; runNo?: string; qu
         <ol className={stage.steps} aria-label="진행 단계">{TEXT.steps.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined}>{x}</li>)}</ol>
         <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
       </div>
-      {first && <Insight m={first} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
+      {first && <Insight m={first} card={card} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
       {ok && !first && l.length > 0 && <section className={stage.incomplete}>{found && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>}
-      {l.length > 0 && <AgentCards list={l} question={question} basis={found?.basis ?? []} metrics={first} check={found?.systemCheck ?? null} reads={reads} done={done} short={ok} spots={spots} />}
+      {l.length > 0 && <AgentCards list={l} question={question} basis={found?.basis ?? []} metrics={first} unit={card.unit} check={found?.systemCheck ?? null} reads={reads} done={done} short={ok} spots={spots} />}
       {ops ? <OpsInline clock={clock} runNo={runNo!} labels={labels} /> : (clock.lanes.length > 0 || !done) && <Timeline clock={clock} status={status} labels={labels} />}
       {clock.allowed && runNo && <div className={page.buttons}><button type="button" className={page.toolSmall} aria-expanded={ops} onClick={() => setOps(!ops)}>{ops ? TEXT.opsClose : TEXT.ops}</button></div>}
     </div>

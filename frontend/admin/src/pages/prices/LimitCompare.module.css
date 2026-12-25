@@ -1,0 +1,145 @@
+/* 가격결재-1 A. 1920×1080에서 3초 안에 읽히게 수를 크게. 넘은 구간은 색과 빗금을 함께 */
+.box {
+  margin-bottom: var(--sp20);
+  padding: var(--sp25) var(--sp30);
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  word-break: keep-all;
+}
+
+.box h2 {
+  margin: 0 0 var(--sp15);
+  font-size: var(--fs20);
+}
+
+.box h2 span {
+  margin-left: var(--sp10);
+  font-size: var(--fs16);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp15);
+  margin: 0 0 var(--sp20);
+}
+
+.nums dt {
+  font-size: var(--fs18);
+  color: var(--c-text-sub);
+}
+
+.nums dd {
+  margin: 0;
+  font-size: var(--fs-num);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.nums small {
+  margin-left: 2px;
+  font-size: 0.4em;
+}
+
+.bad dd,
+.badText {
+  color: var(--c-error);
+}
+
+.track {
+  position: relative;
+  height: 22px;
+  background: var(--c-surface-alt);
+}
+
+.fill,
+.over,
+.limit {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+
+.fill {
+  background: var(--c-series-1);
+}
+
+.over {
+  background: repeating-linear-gradient(135deg, var(--c-error) 0 7px, var(--c-surface) 7px 10px);
+  border: 2px solid var(--c-error);
+}
+
+.limit {
+  top: -6px;
+  height: calc(100% + 12px);
+  border-left: 3px solid var(--c-text);
+  transform: translateX(-1px);
+}
+
+.scale {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs15);
+  color: var(--c-text-sub);
+}
+
+.limitName {
+  position: absolute;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.rest {
+  display: grid;
+  gap: var(--sp10);
+  margin: var(--sp20) 0 0;
+  padding: var(--sp15) 0 0;
+  border-top: 1px solid var(--c-line);
+  list-style: none;
+}
+
+.rest li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp05) var(--sp15);
+  align-items: center;
+  font-size: var(--fs15);
+}
+
+.rest li > div {
+  grid-column: 1 / -1;
+  height: 12px;
+}
+
+.note {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs15);
+  color: var(--c-text-sub);
+}
+
+@media (min-width: 1024px) {
+  .rest li {
+    grid-template-columns: 150px 210px minmax(0, 1fr) 130px;
+  }
+
+  .rest li > div {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .nums dd {
+    font-size: var(--fs32);
+  }
+
+  .nums dt {
+    font-size: var(--fs15);
+  }
+}

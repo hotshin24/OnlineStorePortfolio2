@@ -1,0 +1,182 @@
+/* 관제-1 A. 색을 빼고 봐도 모양으로 갈린다 */
+.box {
+  --name: 24%;
+
+  margin-top: var(--sp15);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp25);
+  align-items: center;
+  margin: 0 0 var(--sp10);
+  padding: 0;
+  font-size: var(--fs16);
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.legend i {
+  --c: var(--c-text-sub);
+  --ink: var(--c-text);
+
+  display: inline-block;
+  width: 32px;
+  height: 18px;
+}
+
+.legend .tool {
+  height: 11px;
+}
+
+.chart {
+  position: relative;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.row > span {
+  overflow: hidden;
+  font-size: var(--fs16);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > div {
+  position: relative;
+}
+
+/* 눈금선과 함께 돈 구간은 막대 뒤에 깔린다 */
+.back {
+  position: absolute;
+  inset: 0 0 24px;
+  padding-left: calc(var(--sp15) + 4px);
+  align-items: stretch;
+}
+
+.back .both,
+.line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.both {
+  background: var(--c-surface-alt);
+}
+
+.line {
+  border-left: 1px solid var(--c-line);
+}
+
+.lane {
+  position: relative;
+  padding: var(--sp05) 0 var(--sp05) var(--sp15);
+  border-left: 4px solid var(--c);
+}
+
+.lane p {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs18);
+  font-weight: 700;
+}
+
+.lane p svg {
+  width: 24px;
+  height: 24px;
+}
+
+.track {
+  height: 24px;
+}
+
+.bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 1px;
+}
+
+.model {
+  background: var(--c);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.tool {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, var(--c-surface) 2px 5px);
+}
+
+.bar.tool {
+  top: 12px;
+}
+
+.wait {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 6px);
+  border: 1px dashed var(--ink);
+}
+
+.open {
+  border-right: 3px dotted var(--ink);
+}
+
+/* ▼는 자리만 가리킨다: 조회가 0.1초도 안 되면 막대는 선 하나다 */
+.mark {
+  position: absolute;
+  top: 0;
+  padding-left: 14px;
+  font-size: var(--fs15);
+  line-height: 24px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.mark i {
+  position: absolute;
+  top: -3px;
+  left: -6px;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 16px;
+}
+
+.ticks {
+  height: 24px;
+  padding-left: calc(var(--sp15) + 4px);
+  color: var(--c-text-sub);
+}
+
+.ticks > div {
+  height: 100%;
+}
+
+.ticks > div span {
+  position: absolute;
+  bottom: 0;
+  font-size: var(--fs15);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.ticks > div span:first-child {
+  transform: none;
+}
+
+@media (max-width: 767px) {
+  .box {
+    --name: 42%;
+  }
+}

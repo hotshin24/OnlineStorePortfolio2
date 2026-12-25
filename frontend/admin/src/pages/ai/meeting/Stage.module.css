@@ -305,7 +305,23 @@
 }
 
 .top strong {
-  font-size: var(--fs28);
+  font-size: var(--fs40);
+  line-height: 1.2;
+}
+
+.top strong small {
+  margin-left: var(--sp10);
+  font-size: var(--fs18);
+  font-weight: 400;
+  color: var(--c-on-hero-sub);
+}
+
+/* 작은 상품 사진. 이름이 바로 옆에 있어 대체 글은 비운다 */
+.top img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  background: var(--c-on-hero);
 }
 
 .top span {
@@ -429,40 +445,6 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--sp10);
-}
-
-/* 뒷자리에서도 읽히게 관제센터보다 크게. 자식을 들여 쓰면 막대의 시작이 부모와 어긋나 여기서는 들여 쓰지 않는다 */
-.lanes {
-  margin-top: var(--sp15);
-}
-
-.lanes ul,
-.lanes ul li {
-  font-size: var(--fs16);
-}
-
-.lanes ul li span {
-  min-height: 20px;
-}
-
-.lanes p {
-  font-size: var(--fs18);
-  font-weight: 700;
-}
-
-.lanes div > div {
-  margin-left: 0;
-  border-left: 4px solid var(--c-text);
-}
-
-.lanes div > div + div {
-  border-left-color: var(--c-line);
-}
-
-@media (max-width: 767px) {
-  .lanes ul li {
-    grid-template-columns: 45% minmax(0, 1fr);
-  }
 }
 
 @keyframes unfold {

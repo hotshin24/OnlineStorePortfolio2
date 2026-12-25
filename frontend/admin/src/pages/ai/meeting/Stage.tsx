@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { AiAnswerView } from "../../../components/ai/AiAnswerView";
 import { KpiGrid } from "../../../components/ui/KpiGrid";
@@ -11,9 +11,10 @@ import { isDone, readAnswer, type AiRun } from "../../../lib/aiRun";
 import { checksRead, childrenOf, earlyDiscount, isEnded, isSkipped, metricsOf, rankRead, readLabel, readNote, systemCheckText, usable, wrote, type Child, type Meeting, type Metrics, type Read } from "../../../lib/meeting";
 import { canOps, clock, fetchOpsRun, ms, type Reading, type RunTree } from "../../../lib/opsCenter";
 import { can, useMe } from "../../../lib/session";
-import { RunLanes } from "../../ops-center/AiRunOpsPage";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
+import { OpsLanes } from "./OpsLanes";
+import type { StyleCard } from "./styleCard";
 import styles from "./Stage.module.css";
 
 // 회의실의 화면 연출 (회의실-1 A): 업무 배정 → 같은 시각 축에서 함께 도는 에이전트 → 끝난 것부터 핵심 수 → 같은 품번의 값이 하나로 → 같은 실행의 관제.
@@ -109,7 +110,7 @@ export function Timeline({ clock: k, status, labels }: { clock: Clock; status: s
 }
 
 /** 에이전트마다 상태와 핵심 수. short: 종합 카드가 나온 뒤에는 한 줄로 줄어든다 */
-export function AgentCards({ list, question, basis, metrics, check, reads, done, short, spots }: { list: Child[]; question?: string; basis: Meeting["basis"]; metrics?: Metrics; check: Meeting["systemCheck"]; reads: Map<string, Read | null>; done: boolean; short: boolean; spots: RefObject<Map<string, DOMRect>> }) {
+export function AgentCards({ list, question, basis, metrics, unit, check, reads, done, short, spots }: { list: Child[]; question?: string; basis: Meeting["basis"]; metrics?: Metrics; unit: string; check: Meeting["systemCheck"]; reads: Map<string, Read | null>; done: boolean; short: boolean; spots: RefObject<Map<string, DOMRect>> }) {
   const box = useRef<HTMLUListElement>(null);
   // 모이는 움직임의 출발 자리: 줄어들기 전의 핵심 수 (없으면 카드)
   useLayoutEffect(() => {
@@ -118,13 +119,13 @@ export function AgentCards({ list, question, basis, metrics, check, reads, done,
   });
   return (
     <ul ref={box} className={`${styles.cards} ${short ? styles.short : ""}`} style={{ "--n": Math.max(1, list.length) } as CSSProperties}>
-      {list.map((c) => <AgentCard key={c.agentCd} c={c} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} check={check} read={reads.get(c.agentCd) ?? null} done={done} short={short} />)}
+      {list.map((c) => <AgentCard key={c.agentCd} c={c} question={question} basis={basis.find((b) => b.agent === c.name)} m={metrics} unit={unit} check={check} read={reads.get(c.agentCd) ?? null} done={done} short={short} />)}
     </ul>
   );
 }
 
 /** 자료를 읽지 않은 에이전트의 글과 수는 확인된 결과로 읽히므로 보이지 않는다 (HX-32) */
-function AgentCard({ c, question, basis: b, m, check, read, done, short }: { c: Child; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; check: Meeting["systemCheck"]; read: Read | null; done: boolean; short: boolean }) {
+function AgentCard({ c, question, basis: b, m, unit, check, read, done, short }: { c: Child; question?: string; basis?: Meeting["basis"][number]; m?: Metrics; unit: string; check: Meeting["systemCheck"]; read: Read | null; done: boolean; short: boolean }) {
   const f = faceOf(c.agentCd, c.name), id = `agent-${c.agentCd}`, live = c.status === "RUNNING" || c.status === "ACCEPTED", ok = usable(read), note = readNote(c, read, done), nothing = read === "NOT_READ" || read === "NO_BASIS";
   const answer = ok && wrote(c) && c.answer.text ? readAnswer({ ...c.answer, tables: c.answer.tables ?? [] }) : null;
   const early = ok ? earlyDiscount(c, question) : null;
@@ -132,7 +133,7 @@ function AgentCard({ c, question, basis: b, m, check, read, done, short }: { c: 
   const k = ok ? checksRead(c) : null, found = ok && check && c.agentCd === "DAILY_CHECK_EXPLAINER" ? systemCheckText(check) : k ? [k.violated && TEXT.violated(k.violated), k.failed && TEXT.runFailed(k.failed), k.unverified && TEXT.unverified(k.unverified)].filter((x) => !!x) : [];
   const finished = read === "EMPTY" ? TEXT.empty : read === "PARTIAL" ? TEXT.partial : f.done;
   // 종합된 값이 있으면 그것을, 아니면 끝난 순간 표에서 읽은 수
-  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}장` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || finished;
+  const line = !ok ? null : c.agentCd === "PRICE_REVIEW" && m?.discount ? `${TEXT.discount} ${m.discount}%` : c.agentCd === "SALES_ANALYST" && m?.rank ? `${TEXT.rank(m.rank.period)} ${m.rank.rank}위` : c.agentCd === "OPERATIONS_ASSISTANT" && m?.stock ? `${TEXT.stock} ${m.stock.qty}${unit}` : early ? `${TEXT.discount} ${early}%` : found.join(" · ") || finished;
   return (
     <li className={`${styles.card} ${live ? styles.cardLive : ""} ${c.status === "FAILED" || read === "FAILED" ? styles.cardBad : ""} ${isSkipped(c) || nothing ? styles.cardSkip : ""}`} style={colors(f)} data-agent={c.agentCd} aria-labelledby={id}>
       <h3 id={id}><Icon name={f.icon} />{f.name}</h3>
@@ -160,12 +161,12 @@ function AgentCard({ c, question, basis: b, m, check, read, done, short }: { c: 
 }
 
 /** 같은 품번의 값을 서버의 규칙이 모은 것. fake: 가짜 모델이면 표지를 함께 */
-export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: Metrics[]; spots: RefObject<Map<string, DOMRect>>; move: boolean; fake: boolean }) {
-  const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false);
+export function Insight({ m, card, others, spots, move, fake }: { m: Metrics; card: StyleCard; others: Metrics[]; spots: RefObject<Map<string, DOMRect>>; move: boolean; fake: boolean }) {
+  const { data: me } = useMe(), box = useRef<HTMLElement>(null), once = useRef(false), [broken, setBroken] = useState(false);
   const cells = [
     m.discount && { agentCd: "PRICE_REVIEW", n: m.discount, unit: "%", name: TEXT.discount, sub: TEXT.discountSub },
-    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty, m.rank.dates) },
-    m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: "장", name: TEXT.stock, sub: TEXT.stockSub(m.stock.what) },
+    m.rank && { agentCd: "SALES_ANALYST", n: m.rank.rank, unit: "위", name: TEXT.rank(m.rank.period), sub: TEXT.rankSub(m.rank.qty, card.unit, m.rank.dates) },
+    m.stock && { agentCd: "OPERATIONS_ASSISTANT", n: m.stock.qty, unit: card.unit, name: TEXT.stock, sub: TEXT.stockSub(m.stock.what) },
   ].filter((x) => !!x);
   useLayoutEffect(() => {
     if (!move || once.current || calm()) return;
@@ -181,10 +182,10 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
     e.querySelectorAll<HTMLElement>("[data-late]").forEach((n) => n.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: 950 }));
   }, [move, spots]);
   // 값이 있는 문장만 쓴다. 앞 문장을 쓸 수 없으면 서버의 규칙이 찾은 이름을 그대로
-  const say = [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty)].filter(Boolean).join(" ");
+  const say = [m.discount && m.rank ? TEXT.rankAndDiscount(m.rank.period, m.rank.rank, m.discount) : `${m.pairs.join(" · ")}.`, m.stock && TEXT.stockNow(m.stock.qty, card.unit)].filter(Boolean).join(" ");
   return (
     <section ref={box} className={styles.insight} aria-labelledby="insight-h">
-      <p className={styles.top}><strong id="insight-h">{m.styleNo}</strong><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
+      <p className={styles.top}>{card.img && !broken && <img src={card.img} alt="" onError={() => setBroken(true)} />}<strong id="insight-h">{card.name ? <>{card.name} <small>{m.styleNo}</small></> : m.styleNo}</strong><span>{TEXT.rule}</span>{fake && <span>가짜 모델 답 · 시험용</span>}</p>
       <ul className={styles.cells}>
         {cells.map((c) => (
           <li key={c.agentCd}>
@@ -198,7 +199,7 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
         {can(me, "INV_STOCK") && <Link to={`/stocks?styleNo=${m.styleNo}`}>{TEXT.links.stock}</Link>}
         {can(me, "PRD_PRICE_CHANGE") && <Link to={`/products/price-changes?styleNo=${m.styleNo}`}>{TEXT.links.price}</Link>}
         {can(me, "SYS_STAT_PRODUCT") && <Link to={`/stats/simulator?target=STYLE&styleNo=${m.styleNo}`}>{TEXT.links.simulate}</Link>}
-        <span>{TEXT.basis}</span>
+        <span>{TEXT.basis(card.unit)}</span>
         <b>{TEXT.authority}</b>
       </div>
       {others.length > 0 && <details className={styles.others}><summary>{TEXT.others} {others.length}개</summary><ul>{others.map((o) => <li key={o.styleNo}>{o.styleNo} · {o.pairs.join(" · ")}</li>)}</ul></details>}
@@ -206,9 +207,7 @@ export function Insight({ m, others, spots, move, fake }: { m: Metrics; others: 
   );
 }
 
-/** 이 실행의 관제를 회의실 안에서 펼친다. 관제의 부품과 조회를 그대로 쓰므로 같은 실행 번호의 같은 기록이다 */
-const laneNames = (labels: Map<string, string>): ComponentProps<typeof RunLanes>["names"] => ({ run: (r) => [faceOf(r.agentCd, r.agentCd).name, labels.get(r.agentCd)].filter(Boolean).join(" · "), call: (c) => (c.kind === "MODEL" ? TEXT.call.model(c.turn) : TEXT.call.tool(c.toolCd)) });
-
+/** 이 실행의 관제를 회의실 안에서 펼친다. 관제의 조회를 그대로 쓰므로 같은 실행 번호의 같은 기록이다 */
 export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: string; labels: Map<string, string> }) {
   const v = k.ops?.value;
   return (
@@ -224,7 +223,7 @@ export function OpsInline({ clock: k, runNo, labels }: { clock: Clock; runNo: st
             { key: "model", label: "모델 호출", value: v.total.modelCallCnt, unit: "번" }, { key: "tool", label: "도구 호출", value: v.total.toolCallCnt, unit: "번" },
             { key: "token", label: "토큰 (입력 + 출력)", value: v.total.inputTokens + v.total.outputTokens }, { key: "cost", label: "비용", value: v.total.costUsd, format: usd },
           ]} />
-          <div className={styles.lanes}><RunLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} names={laneNames(labels)} /></div>
+          <OpsLanes tree={v} readAt={k.ops?.readAt ?? v.run.acceptedAt} labels={labels} icon={(cd) => <Icon name={faceOf(cd, "").icon} />} />
         </>
       )}
     </section>
