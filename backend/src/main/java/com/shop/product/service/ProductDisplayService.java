@@ -55,7 +55,8 @@ public class ProductDisplayService {
         k.displayYn = yn;
         if (!display || l.color(k.styleColorId).firstDisplayedAt == null) return new Switched(false, 0);
         boolean started = publisher.startSkuSchedule(l, k);
-        return new Switched(started, started ? 1 : 0);
+        boolean size = publisher.sizeGuideChanged(l, k.styleColorId);
+        return new Switched(started, (started ? 1 : 0) + (size ? 1 : 0));
     }
 
     private static void requireAdmin() {
