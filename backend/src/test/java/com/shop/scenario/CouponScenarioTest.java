@@ -211,7 +211,7 @@ class CouponScenarioTest extends PickupShop {
 
     @Test
     @Order(6)
-    @DisplayName("쿠폰을 쓴 3벌 주문의 1벌을 택배로 회수: 회수가 끝나도 돈과 쿠폰은 그대로, 반품 확인 뒤 낸 값의 1/3(35,666원)만 환불하고 쿠폰은 쓴 그대로다")
+    @DisplayName("쿠폰을 쓴 3벌 주문의 1벌을 택배로 회수: 회수가 끝나도 돈과 쿠폰은 그대로, 반품 확인 뒤 낸 값의 1/3(35,666원)에서 반품 배송비를 뺀 32,666원만 환불하고 쿠폰은 쓴 그대로다")
     void couponOrderPickup() {
         clock.set(day(26, 13, 0));
         Member m = join();
@@ -232,7 +232,7 @@ class CouponScenarioTest extends PickupShop {
         untouched(o, c);
         couponIs(coupon, "USED", o);
         assertThat(confirmReturn(p, o, c, 1, 0).get("waivedDeliveryFeeDeductedAmt").asLong()).as("남은 71,334원은 기준 위").isZero();
-        settled(m, o, c, p, 1, 35_666);
+        settled(m, o, c, p, 1, 32_666);   // 35,666원에서 택배 회수의 반품 배송비 3,000원을 뺌 (CL-217 A)
         couponIs(coupon, "USED", o);
         finish(m, o);
     }
