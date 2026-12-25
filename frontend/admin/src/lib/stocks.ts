@@ -131,8 +131,13 @@ export function correctCommitment(
   return adminCall(`/api/admin/stock-exceptions/${id}/commitment-correction`, { method: "POST", body: JSON.stringify(input) });
 }
 
-export function closeException(id: number, kind: "no-adjustment" | "resolve" | "pick-shortage-close", handlingCn: string, rowVer: number): Promise<StockException> {
+export function closeException(id: number, kind: "no-adjustment" | "resolve", handlingCn: string, rowVer: number): Promise<StockException> {
   return adminCall(`/api/admin/stock-exceptions/${id}/${kind}`, { method: "POST", body: JSON.stringify({ handlingCn, rowVer }) });
+}
+
+/** 다시 찾아도 없는 피킹 결품을 닫는다. 재고는 바뀌지 않는다 (STB-121) */
+export function closePickShortage(id: number, b: { locations: string[]; handlingCn: string; rowVer: number }): Promise<StockException> {
+  return adminCall(`/api/admin/stock-exceptions/${id}/pick-shortage-close`, { method: "POST", body: JSON.stringify(b) });
 }
 
 export type ReconRun = {

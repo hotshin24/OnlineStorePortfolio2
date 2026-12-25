@@ -32,13 +32,15 @@ test("못 찾은 결품: 찾아본 곳과 까닭을 적어야 닫고, 두 번 �
   const d = page.getByRole("dialog", { name: "못 찾은 결품 닫기" });
   const save = d.getByRole("button", { name: "결품 2장 닫기" });
   await expect(save).toBeDisabled();
-  await d.getByLabel("찾아본 곳 (필수)").fill(" A-01-02 옆 선반 ");
+  await d.getByLabel(/^확인한 위치/).fill("A[1]");
+  await expect(d.getByText("한 곳은 20자까지이고")).toBeVisible();
+  await d.getByLabel(/^확인한 위치/).fill(" A-01-02 , A-01-03,A-01-02, ");
   await expect(save).toBeDisabled();
-  await d.getByLabel("닫는 까닭 (필수)").fill("두 번 찾아도 없음");
+  await d.getByLabel(/^어떻게 찾아봤고/).fill("두 번 찾아도 없음");
   expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
   await save.dblclick();
   await expect(page.getByRole("status").filter({ hasText: "못 찾은 결품 2장을 닫았습니다. 재고는 바뀌지 않았습니다." })).toBeVisible();
-  expect(sent).toEqual([{ handlingCn: "찾아본 곳: A-01-02 옆 선반. 닫는 까닭: 두 번 찾아도 없음", rowVer: 3 }]);
+  expect(sent).toEqual([{ locations: ["A-01-02", "A-01-03"], handlingCn: "두 번 찾아도 없음", rowVer: 3 }]);
   await expect(page.getByRole("button", { name: "못 찾음, 닫기" })).toHaveCount(0);
 });
 
@@ -47,11 +49,11 @@ test("못 찾은 결품: 서버가 거절하면 까닭을 보이고 쓴 글은 �
   await page.route("**/71/pick-shortage-close", (r) => json(r, { code: "STOCK_EXCEPTION_STATE_CONFLICT", detail: "이미 처리한 예외입니다." }, 409));
   await page.getByRole("button", { name: "못 찾음, 닫기" }).click();
   const d = page.getByRole("dialog", { name: "못 찾은 결품 닫기" });
-  await d.getByLabel("찾아본 곳 (필수)").fill("A-01-02");
-  await d.getByLabel("닫는 까닭 (필수)").fill("없음");
+  await d.getByLabel(/^확인한 위치/).fill("A-01-02");
+  await d.getByLabel(/^어떻게 찾아봤고/).fill("없음");
   await d.getByRole("button", { name: "결품 2장 닫기" }).click();
   await expect(d.getByRole("alert")).toBeVisible();
-  await expect(d.getByLabel("찾아본 곳 (필수)")).toHaveValue("A-01-02");
+  await expect(d.getByLabel(/^확인한 위치/)).toHaveValue("A-01-02");
 });
 
 test("결품 예외의 실사 조정은 늘리는 것만 받는다", async ({ page }) => {
