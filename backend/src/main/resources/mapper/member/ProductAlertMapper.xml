@@ -68,9 +68,10 @@
     </select>
 
     <select id="findWaitingBySku" resultType="long">
-        SELECT PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
-         WHERE SKU_ID = #{skuId} AND REQUEST_STATUS_CD = 'WAITING' AND REQUESTED_AT &lt; #{before}
-         ORDER BY REQUESTED_AT, PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
+        SELECT r.PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN MBR_MEMBER m ON m.MEMBER_ID = r.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'   <!-- 정지나 탈퇴 유예 중인 앞 신청자가 뒤를 막지 않게 (23번이 찾음) -->
+         WHERE r.SKU_ID = #{skuId} AND r.REQUEST_STATUS_CD = 'WAITING' AND r.REQUESTED_AT &lt; #{before}
+         ORDER BY r.REQUESTED_AT, r.PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
     </select>
 
     <select id="countByLedger" resultType="int">SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE SOURCE_STOCK_LEDGER_ID = #{ledgerId}</select>
