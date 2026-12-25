@@ -41,7 +41,7 @@ export function MyReviews({ tab: first, saved }: { tab: string; saved: string | 
   const [error, setError] = useState<string | null>(null);
 
   const replace = (r: MyReview) => done.setPage((p) => p && { ...p, items: p.items.map((x) => (x.reviewId === r.reviewId ? r : x)) });
-  const label = (text: string, n?: number) => (n == null ? text : `${text} (${n})`);
+  const label = (text: string, n?: number | null) => (n == null ? text : `${text} (${n})`);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
