@@ -44,7 +44,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         Map<String, Object> s = queries.payableSuppliers().stream().filter(x -> ((Number) x.get("supplierVendorId")).longValue() == sp).findFirst().orElseThrow();
         assertThat(List.of(num(s, "payableAmt"), num(s, "uninspectedAmt"))).containsExactly(1_520_000L, 2_280_000L);
 
-        SupplierPaymentService.Quote q = as(CLERK, () -> payments.quote(form(sp, 0, ids.subList(0, 1))));
+        SupplierPaymentService.Quote q = as(CLERK, () -> payments.quote(form(sp, 0, ids.subList(0, 1)), null));
         assertThat(q.supplyAmt()).isEqualByComparingTo("1520000");
         assertThat(q.suggestedVatAmt()).isEqualByComparingTo("152000");
         assertThat(q.legalDueDt()).as("받은 12-06부터 60일").isEqualTo(LocalDate.of(2027, 2, 4));
@@ -139,7 +139,8 @@ class SupplierPaymentTest extends PayableTestSupport {
         as(BOSS, () -> { payments.approve(BOSS, p, ver(p)); payments.startTransfer(BOSS, p, ver(p)); return null; });
         Map<String, Object> d = detail(p, BOSS);
         assertThat(d).containsEntry("transferReferenceNo", p + "-2");
-        assertThat(d.get("transferAttempt").toString()).contains("\"transferReferenceNo\":\"" + p + "\"", "RETURNED", "계좌번호 오류", "\"startedByAdminUserId\":1");
+        assertThat(d.get("transferAttempt").toString()).contains("\"transferReferenceNo\":\"" + p + "\"", "RETURNED", "계좌번호 오류", "\"startedByAdminUserId\":1", "startedByAdminNm", "confirmedByAdminNm");
+        assertThat(d.get("statusHistory").toString()).contains("증거 파일 SHA-256").doesNotContain("payment-evidence");
         as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
         assertThat(num(d, "paymentKrwAmt")).isEqualTo(4_180_000);
     }
@@ -163,7 +164,13 @@ class SupplierPaymentTest extends PayableTestSupport {
         as(CLERK, () -> { payments.cancel(p1, ver(p1), "다시 작성"); return null; });
         assertThat(unpaid(sp)).containsExactly(1_520_000L);
         as(CLERK, () -> { payments.confirmBySupplier(p2, ver(p2), new Evidence("TAX_INVOICE", t, NOW.toLocalDate(), dec(228_000), null)); return null; });
-        as(CLERK, () -> { payments.reopen(p2, ver(p2), "40장도 함께"); payments.edit(p2, ver(p2), form(sp, 3_800_000, ids)); return null; });
+        as(CLERK, () -> { payments.reopen(p2, ver(p2), "40장도 함께"); return null; });
+        long v2 = ver(p2);
+        code(CLERK, () -> payments.quote(form(sp, 0, ids), null), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 새 지급이라면 이미 담긴 대금
+        assertThat(as(CLERK, () -> payments.quote(form(sp, 0, ids), p2)).supplyAmt()).as("고치는 지급에 담긴 것은 담기지 않은 것으로").isEqualByComparingTo("3800000");
+        assertThat(ver(p2)).as("미리 계산은 아무것도 남기지 않는다").isEqualTo(v2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_PURCHASE_LEDGER l JOIN SCM_SUPPLIER_PAYMENT p ON p.SUPPLIER_PAYMENT_ID = l.SUPPLIER_PAYMENT_ID WHERE p.SUPPLIER_PAYMENT_NO = ?", Integer.class, p2)).isPositive();
+        as(CLERK, () -> { payments.edit(p2, ver(p2), form(sp, 3_800_000, ids)); return null; });
         assertThat(num(detail(p2, CLERK), "ledgerTotalKrwAmt")).isEqualTo(3_800_000);
         assertThat(unpaid(sp)).isEmpty();
     }
@@ -295,7 +302,7 @@ class SupplierPaymentTest extends PayableTestSupport {
             Map<?, ?> row = (Map<?, ?>) ((List<?>) queries.payable(sp).get("ledgers")).getFirst();
             assertThat(List.of(((Number) row.get("payableQty")).intValue(), ((Number) row.get("deemedQty")).intValue(), row.get("preselect"))).containsExactly(100, 40, false);
             Map<String, Object> stock = jdbc.queryForMap("SELECT NORMAL_QTY, INSPECTION_PENDING_QTY FROM INV_STOCK WHERE SKU_ID = ? AND WAREHOUSE_ID = ?", M, ICH);
-            SupplierPaymentService.Quote q = as(CLERK, () -> payments.quote(form(sp, 0, ledgers(sp))));
+            SupplierPaymentService.Quote q = as(CLERK, () -> payments.quote(form(sp, 0, ledgers(sp)), null));
             assertThat(List.of(q.deemedQty(), q.paymentAmt().longValue(), q.items().size())).containsExactly(40L, 4_180_000L, 1);
             String p = as(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))));
             assertThat(detail(p, CLERK).get("statusHistory").toString()).contains("검수 전 합격 간주 40장");
