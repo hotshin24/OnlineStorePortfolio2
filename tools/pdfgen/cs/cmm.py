@@ -97,15 +97,20 @@ assert len(set(CODEID.values()) | set(ADDID.values())) == len(CODEID) + 1
 PGID = GID['INQUIRY_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
 # 3차 새 블록 (2번이 나눔: 9번 몫 그룹 2161~2220, 값 106001~106400 가운데 고객센터가 2161~2165, 106001~106020을 쓴다). V96이 쓴 번호를 지키려고 따로 받는다
 _g3, _c3 = 2161, 106001
+# CL-229 A, CL-231 A: 뒤에 더한 확인 방법 2개와 정책값 3개는 9번의 다음 빈 번호에서
+_E3 = {('IDENTITY_VERIFICATION_METHOD', 'RECORD_MATCH'): 106081, ('IDENTITY_VERIFICATION_METHOD', 'DELIVERY_ADDRESS_MAIL'): 106082, ('INQUIRY_POLICY', 'PRIVACY_OBJECTION_WAIT_DAYS'): 106083, ('INQUIRY_POLICY', 'PRIVACY_RESULT_VIEW_DAYS'): 106084, ('INQUIRY_POLICY', 'GUEST_PRIVACY_ALTERNATIVE_YN'): 106085}
 for x in G:
     if x[1] not in ('APPLICANT_TYPE_CD', 'IDENTITY_VERIFICATION_METHOD_CD', 'REVIEW_STATUS_CD'): continue
     GID[x[0]] = _g3; _g3 += 1
-    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+    for v in x[7]:
+        if v[0] in ('RECORD_MATCH', 'DELIVERY_ADDRESS_MAIL'): continue
+        CODEID[(x[0], v[0])] = _c3; _c3 += 1
 for x in G:   # 상담 평가 (CL-224 A). 앞의 번호를 지키려고 따로 돈다
     if x[1] != 'ABUSE_REASON_CD': continue
     GID[x[0]] = _g3; _g3 += 1
     for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
 assert _g3 - 1 <= 2165 and _c3 - 1 <= 106020, '고객센터 3차 블록을 넘음'
+CODEID.update({(next(x[0] for x in G if x[1] == 'IDENTITY_VERIFICATION_METHOD_CD') if k[0] == 'IDENTITY_VERIFICATION_METHOD' else k[0], k[1]): v for k, v in _E3.items()})
 for x in G:
     if x[0] not in GID: GID[x[0]] = g; g += 1
     for v in x[7]:

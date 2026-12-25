@@ -626,7 +626,8 @@ CODES = {
                                  ('GIFT_RECIPIENT', '선물 받는 사람 확인', 'Gift Recipient', '받는 사람 휴대폰 (주문 OC-111 A)'), ('ADMIN_LOGIN', '관리자 로그인', 'Administrator Login', '2차 인증 (관리자 AD-16)'),
                                  ('GUEST_ORDER_PASSWORD_RESET', '비회원 주문 조회 비밀번호 재설정', 'Guest Order Password Reset', '주문 휴대폰 (선행 14)'),
                                  ('EMPLOYEE_COMPANY_EMAIL', '임직원 회사 이메일 확인', 'Employee Company Email', '회사 이메일로 보냄. 받을 수 있다는 뜻일 뿐 실제 재직을 다 확인한 것은 아니다 (회원 C-332 A)'),
-                                 ('GUEST_INQUIRY_CREATE', '비회원 문의 접수', 'Guest Inquiry Create', '적은 휴대폰이 신청인의 것인지. 본인 확인은 아니다 (고객센터 CL-221 A)'), ('GUEST_INQUIRY_LOOKUP', '비회원 문의 다시 보기', 'Guest Inquiry Lookup', '문의 하나마다 새로 확인 (고객센터 CL-221 A)')),
+                                 ('GUEST_INQUIRY_CREATE', '비회원 문의 접수', 'Guest Inquiry Create', '적은 휴대폰이 신청인의 것인지. 본인 확인은 아니다 (고객센터 CL-221 A)'), ('GUEST_INQUIRY_LOOKUP', '비회원 문의 다시 보기', 'Guest Inquiry Lookup', '문의 하나마다 새로 확인 (고객센터 CL-221 A)'),
+                                 ('PRIVACY_RESULT_VIEW', '개인정보 요구 결과 보기', 'Privacy Result View', '메일로만 보낸다. 다시 보기의 번호로는 열리지 않는다 (고객센터 CL-231 A)')),
  'VERIFICATION_CHANNEL_CD': vals(('SMS', '문자', 'SMS', ''), ('EMAIL', '이메일', 'Email', ''), ('ONE_WON_TRANSFER_MEMO', '1원 입금 적요', 'One-Won Transfer Memo', '환불 계좌 1원 인증만 (CK)')),
  'VERIFICATION_TARGET_TYPE_CD': vals(('MEMBER', '회원', 'Member', '이메일 변경, 1원 인증'), ('ADMIN', '관리자', 'Administrator', '관리자 로그인'), ('ORDER', '주문', 'Order', '선물 받는 사람, 비회원 조회'), ('INQUIRY', '문의', 'Inquiry', '비회원 문의 다시 보기 (고객센터 CL-221 A)'), ('CONTACT', '연락처', 'Contact', '대상 행이 아직 없음. 비회원 문의 접수 (고객센터 CL-221 A)')),
  'INVALIDATION_REASON_CD': vals(('RESENT', '다시 보냄', 'Resent', '새 번호를 보내 앞 번호 무효'), ('ATTEMPT_EXCEEDED', '시도 초과', 'Attempt Exceeded', '틀린 횟수가 한도에 닿음'),
@@ -958,7 +959,7 @@ CODE_PHASE.update({('VERIFICATION_PURPOSE_CD', c): ph for c, k, e, ph in _VP})
 CODE_PHASE[('VERIFICATION_PURPOSE_CD', 'EMPLOYEE_COMPANY_EMAIL')] = '2차'  # 회원 C-332 A
 CODES['SUBJECT_TYPE_CD'] = CODES['SUBJECT_TYPE_CD'] + [('INQUIRY_APPLICANT', '문의 신청인', 'Inquiry Applicant', '참조 값 = 문의 ID. 비회원이나 대리인의 문의와 개인정보 요구를 열거나 가림을 풀 때 (고객센터 CL-221 A, 고객센터-제안 A 2026-12-25 13:13)', len(CODES['SUBJECT_TYPE_CD']) + 1)]
 # 비회원 문의 (2026-12-25 고객센터 CL-221 A): 번호는 9번의 3차 새 블록에서. 유효 시간은 고객센터 정책 그룹 `INQUIRY_POLICY`에 둔다
-_LF3 = {('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_CREATE'): 106022, ('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_LOOKUP'): 106023, ('VERIFICATION_TARGET_TYPE', 'INQUIRY'): 106024, ('VERIFICATION_TARGET_TYPE', 'CONTACT'): 106025, ('PII_SUBJECT_TYPE', 'INQUIRY_APPLICANT'): 106027, ('STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE'): 106050}
+_LF3 = {('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_CREATE'): 106022, ('VERIFICATION_PURPOSE', 'GUEST_INQUIRY_LOOKUP'): 106023, ('VERIFICATION_PURPOSE', 'PRIVACY_RESULT_VIEW'): 106086, ('VERIFICATION_TARGET_TYPE', 'INQUIRY'): 106024, ('VERIFICATION_TARGET_TYPE', 'CONTACT'): 106025, ('PII_SUBJECT_TYPE', 'INQUIRY_APPLICANT'): 106027, ('STATUS_HIST_TARGET', 'PRM_DISPLAY_PAGE'): 106050}
 CODE_PHASE.update({({'PII_SUBJECT_TYPE': 'SUBJECT_TYPE_CD', 'STATUS_HIST_TARGET': 'TARGET_TABLE_NM'}.get(g, g + '_CD'), c): '3차' for g, c in _LF3}); LATE_FIXED = LATE_FIXED | _LF3
 
 # 3단계 운영 기반 (2026-12-15, 차수 계획 차수-8 A: 값 차수는 기능 차수): 위 줄들은 결정 때 "2차"로 적었다. 차수 계획표(util/phase_plan.py)에 맞춰 3차(마케팅·고객 응대)·4차(공급망·정산) 값을 바꾼다.

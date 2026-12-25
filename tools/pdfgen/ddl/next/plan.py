@@ -170,6 +170,10 @@ UNITS = [
  {'file': 'V294__code_mbr_preference.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # V162 뒤에 원본에서만 바뀐 설명 하나 (17번이 합치다 찾음. 27번의 표)
  {'file': 'V299__comment_scm_bank_matched_table.sql', 'basis': '정산 WC-455 A의 설명', 'changes': [('SCM_SETTLEMENT_BANK_TRANSACTION', 'MATCHED_TABLE_NM')]},
+ # 9번: 본인인증을 못 하는 비회원의 개인정보 요구. 법률과 보안 검증 전에는 켜지 않는다. V302(기준 행)는 여기에 적지 않는다
+ {'file': 'V300__clm_guest_privacy_alternative.sql', 'basis': '고객센터 CL-229 A, CL-231 A와 조건 (사용자 승인 2026-12-25). 법률과 보안 검증 전에는 켜지 않음', 'tables': [],
+  'changes': [('CLM_INQUIRY_LEGAL_REQUEST', '*'), ('SYS_VERIFICATION_CODE', '*'), ('SYS_NOTIFICATION_SEND', '*'), ('SYS_NOTIFICATION_TEMPLATE', '*')]},
+ {'file': 'V301__code_clm_guest_privacy_alternative.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
