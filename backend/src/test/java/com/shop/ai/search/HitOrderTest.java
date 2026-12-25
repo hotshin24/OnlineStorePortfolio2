@@ -41,8 +41,8 @@ class HitOrderTest {
     @Test
     @DisplayName("스위치: HYBRID만 켜지고, 비었거나 모르는 값이면 지금 방법")
     void mode() {
-        for (String m : List.of("CONDITION", "", "hybrid", "VECTOR")) assertThat(new SearchMode().searchRanking(m).order()).as(m).isEmpty();
-        assertThat(new SearchMode().searchRanking("HYBRID").order()).isPresent();
+        for (String m : List.of("CONDITION", "", "hybrid", "VECTOR")) assertThat(new SearchMode().searchRanking(m, "", "", "", 0).order()).as(m).isEmpty();
+        assertThat(new SearchMode().searchRanking("HYBRID", "", "", "", 0).order()).isPresent();
     }
 
     @Test

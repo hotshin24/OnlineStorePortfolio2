@@ -76,7 +76,7 @@ class SearchEvalTest {
             }
             for (Map.Entry<String, HitOrder> m : methods.entrySet()) {
                 List<Hit> ranked = hits;
-                for (int i = 0; i < REPEAT; i++) {
+                for (int i = 0; i < (m.getKey().contains("_rerank-") ? 5 : REPEAT); i++) {
                     long t = System.nanoTime();
                     ranked = ProductSearch.ranked(hits, q.path("q").asString(), m.getValue());
                     took.put(m.getKey(), add(took.get(m.getKey()), t));
@@ -104,6 +104,7 @@ class SearchEvalTest {
         try (var list = Files.list(Path.of(dir))) {
             for (Path p : list.filter(Files::isDirectory).sorted().toList()) {
                 String name = p.getFileName().toString();
+                if (name.startsWith("rerank-")) continue;
                 long rss = rssKb(), t = System.nanoTime();
                 TextEmbedder e = TextEmbedder.open(Path.of(dir), name, 2);
                 double openMs = (System.nanoTime() - t) / 1e6;
@@ -123,6 +124,22 @@ class SearchEvalTest {
                 open.add(m);
                 methods.put("meaning_" + name, m);
                 methods.put("hybrid_" + name, new RankFusion(List.of(new WordOrder(), m)));
+            }
+        }
+        // 재정렬은 8비트 임베딩으로 합친 차례의 앞 5, 10, 20개에
+        try (var list = Files.list(Path.of(dir))) {
+            for (Path p : list.filter(x -> x.getFileName().toString().startsWith("rerank-")).sorted().toList()) {
+                String name = p.getFileName().toString();
+                long rss = rssKb(), t = System.nanoTime();
+                LocalModel m = LocalModel.open(Path.of(dir), name, 512, 2);
+                double openMs = (System.nanoTime() - t) / 1e6;
+                double[] one = {};
+                long cpu = cpuNanos(), wall = System.nanoTime();
+                for (HitOrder.Doc d : docs) { t = System.nanoTime(); m.run("비 오는 날 입을 가벼운 겉옷", d.text(), "logits"); one = add(one, t); }
+                System.out.printf("EVAL_MODEL %s 열기 %.0fms 메모리 +%dMB CPU 코어 %.2f개%n", name, openMs, (rssKb() - rss) / 1024, (double) (cpuNanos() - cpu) / (System.nanoTime() - wall));
+                System.out.println("EVAL_MS 상품 하나 재정렬 " + name + " " + spread(one));
+                for (String base : List.copyOf(methods.keySet())) if (base.startsWith("hybrid_") && base.endsWith("-int8"))
+                    for (int top : new int[]{5, 10, 20}) methods.put(base + "_" + name + "_" + top, new RerankOrder(methods.get(base), m, top));
             }
         }
     }
