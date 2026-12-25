@@ -3,9 +3,9 @@
 # (그룹, 키, 한글, 영문, 값, 단위, 설명, 근거, 쓰는 테이블)
 V = [
  ('MEMBER_POLICY', 'EMPLOYEE_DISCOUNT_RATE', '임직원 할인율', 'Employee Discount Rate', '30', 'PERCENT', '새 주문부터. 주문할 때 할인액을 주문에 저장하므로 바꿔도 이미 있는 주문은 그대로다', '주문 PM-204 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
- ('MEMBER_POLICY', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_AMT', '임직원 연간 할인 한도', 'Employee Annual Discount Limit', '2000000', 'KRW', '그해 한도 행을 만들 때 복사한다. 이미 만든 사람은 관리자가 조정한다', '회원 C-333 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
- ('MEMBER_POLICY', 'EMPLOYEE_TAX_FREE_RATE', '임직원 할인 비과세 비율', 'Employee Discount Tax-Free Rate', '20', 'PERCENT', '법이 정한 값이라 법이 바뀔 때만 고친다. 시가의 이 비율과 비과세 금액 가운데 큰 쪽까지 비과세 (세무 확인 필요)', '회원 C-333 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
- ('MEMBER_POLICY', 'EMPLOYEE_TAX_FREE_LIMIT_AMT', '임직원 할인 비과세 금액', 'Employee Discount Tax-Free Amount', '2400000', 'KRW', '법이 정한 값이라 법이 바뀔 때만 고친다 (세무 확인 필요)', '회원 C-333 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
+ ('MEMBER_POLICY', 'EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_AMT', '임직원 연간 할인 한도', 'Employee Annual Discount Limit', '2000000', 'KRW', '그해 한도 행을 만들 때 복사한다. 이미 만든 사람은 관리자가 조정한다', '회원 C-331 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
+ ('MEMBER_POLICY', 'EMPLOYEE_TAX_FREE_RATE', '임직원 할인 비과세 비율', 'Employee Discount Tax-Free Rate', '20', 'PERCENT', '법이 정한 값이라 법이 바뀔 때만 고친다. 시가의 이 비율과 비과세 금액 가운데 큰 쪽까지 비과세 (세무 확인 필요)', '회원 C-331 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
+ ('MEMBER_POLICY', 'EMPLOYEE_TAX_FREE_LIMIT_AMT', '임직원 할인 비과세 금액', 'Employee Discount Tax-Free Amount', '2400000', 'KRW', '법이 정한 값이라 법이 바뀔 때만 고친다 (세무 확인 필요)', '회원 C-331 A, NS-127 A', 'MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT'),
  ('MEMBER_POLICY', 'EMPLOYEE_REVERIFICATION_ALERT_DAYS', '임직원 재인증 알림 일수', 'Employee Reverification Alert Days', '14', 'DAY', '재인증 기한 이 일수 전에 알린다', '회원 C-334 A, NS-127 A', 'MBR_MEMBER_ELIGIBILITY'),
  ('MEMBER_POLICY', 'RETURN_ABUSE_PERIOD_DAYS', '반품 남용 검토 기간', 'Return Abuse Review Period Days', '180', 'DAY', '최근 이 일수 동안의 반품을 센다', '공통코드 CM-58 A, NS-127 A', 'MBR_SANCTION'),
  ('MEMBER_POLICY', 'RETURN_ABUSE_MIN_ITEM_COUNT', '반품 남용 검토 최소 상품 수', 'Return Abuse Review Minimum Item Count', '10', 'COUNT', '구매한 상품이 이보다 적으면 반품률을 보이지 않는다', '공통코드 CM-58 A, NS-127 A', 'MBR_SANCTION'),
