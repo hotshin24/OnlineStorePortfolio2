@@ -71,4 +71,11 @@ public interface CargoShipmentMapper {
     List<String> lockReceiptCosts(@Param("shipmentId") Long shipmentId, @Param("orderId") Long orderId);
 
     List<Map<String, Object>> findCharges(@Param("shipmentId") Long shipmentId, @Param("orderNo") String orderNo);
+
+    /** brands가 null이면 브랜드 전체. from과 to는 청구 일자 */
+    record ChargeFilter(Long vendorId, String typeCd, String statusCd, boolean lateOnly, java.time.LocalDate from, java.time.LocalDate to, List<Long> brands) {}
+
+    List<Map<String, Object>> searchCharges(@Param("f") ChargeFilter f, @Param("limit") int limit, @Param("offset") long offset);
+
+    long countCharges(@Param("f") ChargeFilter f);
 }

@@ -3,7 +3,7 @@
 <!-- 4차 핵심: 생산 입고와 검수 조회 (확정_핵심11표.md 4장) -->
 <mapper namespace="com.shop.warehouse.mapper.ReceiptMapper">
 
-    <select id="findReceiptId" resultType="long">SELECT RECEIPT_ID FROM SCM_RECEIPT WHERE RECEIPT_NO = #{receiptNo}</select>
+    <select id="findReceiptId" resultType="long">SELECT RECEIPT_ID FROM SCM_RECEIPT WHERE RECEIPT_NO = #{receiptNo} AND RECEIPT_TYPE_CD = 'PRODUCTION'</select>
     <select id="findInspectionId" resultType="long">SELECT RECEIPT_INSPECTION_ID FROM SCM_RECEIPT_INSPECTION WHERE INSPECTION_NO = #{inspectionNo}</select>
     <select id="findReceiptIdOfLine" resultType="long">SELECT RECEIPT_ID FROM SCM_RECEIPT_LINE WHERE RECEIPT_LINE_ID = #{lineId}</select>
     <!-- 줄의 상품 브랜드. 발주에 없는 상품도 상품의 브랜드로 본다 -->

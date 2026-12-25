@@ -87,7 +87,81 @@ public interface SupplyMapper {
 
     Long findActiveBoxItemId(@Param("boxSizeCd") String boxSizeCd);
 
-    long countCheck(@Param("rule") String rule);
+    SupplyStockRow findStock(@Param("id") long id);
 
-    List<String> check(@Param("rule") String rule, @Param("limit") int limit);
+    String maxTransferNo(@Param("prefix") String prefix);
+
+    SupplyLedgerRow lockTransferOut(@Param("transferNo") String transferNo);
+
+    boolean existsReversal(@Param("ledgerId") long ledgerId);
+
+
+    int sumReceived(@Param("transferNo") String transferNo);
+
+    int findQtyByKey(@Param("key") String key);
+
+    boolean usesShelf(@Param("a") long a, @Param("b") long b);
+
+    List<Map<String, Object>> findTransfers(@Param("warehouses") List<Long> warehouses, @Param("openOnly") boolean openOnly);
+
+    Map<String, Object> findTransfer(@Param("transferNo") String transferNo);
+
+    List<Map<String, Object>> findTransferLines(@Param("transferNo") String transferNo);
+
+    // ---------------------------------------------------------------- 구매 입고
+
+    /** 입고 줄 1행 (SCM_RECEIPT_LINE). 센 수량과 받은 수량이 같다 */
+    class SupplyReceiptLine extends Audited {
+        public final long receiptId;
+        public final long supplyItemId;
+        public final long inboundPlanId;
+        public final int plannedQty;
+        public final int receivedQty;
+        public int receiptLineSn = 1;
+        /** 정정에서 되돌린 줄이면 원래 줄 */
+        public Long reversedReceiptLineId;
+
+        public SupplyReceiptLine(long receiptId, long supplyItemId, long inboundPlanId, int plannedQty, int receivedQty) {
+            this.receiptId = receiptId;
+            this.supplyItemId = supplyItemId;
+            this.inboundPlanId = inboundPlanId;
+            this.plannedQty = plannedQty;
+            this.receivedQty = receivedQty;
+        }
+    }
+
+    /** 정정으로 뒤집히지 않은 입고 줄과 그 원장 */
+    class LiveReceipt {
+        public long receiptLineId;
+        public int receivedQty;
+        public long supplyLedgerId;
+        public Long originalReceiptId;
+        public LocalDateTime arrivedAt;
+    }
+
+    LiveReceipt findLiveReceipt(@Param("planId") long planId, @Param("receiptId") long receiptId);
+
+    boolean itemInUse(@Param("itemId") long itemId);
+
+    boolean sameOpenPurchase(@Param("supplyStockId") long supplyStockId, @Param("qty") int qty, @Param("plannedDt") java.time.LocalDate plannedDt);
+
+    int maxPurchaseRound(@Param("supplyStockId") long supplyStockId);
+
+    int insertPurchase(com.shop.supply.domain.SupplyPurchaseRow row);
+
+    com.shop.supply.domain.SupplyPurchaseRow lockPurchase(@Param("planId") long planId);
+
+    int updatePurchase(com.shop.supply.domain.SupplyPurchaseRow row);
+
+    int insertReceiptLine(SupplyReceiptLine row);
+
+    List<Map<String, Object>> findPurchases(@Param("warehouses") List<Long> warehouses, @Param("openOnly") boolean openOnly, @Param("planId") Long planId);
+
+    List<Map<String, Object>> findPurchaseReceipts(@Param("planId") long planId);
+
+    Long findWarehouseOfPurchase(@Param("planId") long planId);
+
+    long countCheck(@Param("rule") String rule, @Param("overdueBefore") LocalDateTime overdueBefore);
+
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit, @Param("overdueBefore") LocalDateTime overdueBefore);
 }

@@ -689,7 +689,7 @@ class PickupFlowTest {
         var l = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), r.rowVersion()));
         var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), at, l.rowVersion()));
         var c = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P", at, n.rowVersion()));
-        var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, null, c.rowVersion()));
+        var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, c.rowVersion()));
         assertThat(refunds(m)).as("청구만으로는 환불하지 않는다").hasSize(1);
         var d = admin(() -> money.decide(kind, r.accidentId(), "APPROVED_PARTIAL", 30_000, null, at, q.rowVersion()));
         assertThat(refunds(m)).hasSize(2);
@@ -1155,7 +1155,7 @@ class PickupFlowTest {
         LocalDateTime now = clock.at.get().atZone(KST).toLocalDateTime();
         var n = admin(() -> accidents.notifyCourier(kind, r.accidentId(), now, l.rowVersion()));
         var a = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-P-1", now, n.rowVersion()));
-        assertThat(admin(() -> money.claim(kind, r.accidentId(), 50_000, now, null, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
+        assertThat(admin(() -> money.claim(kind, r.accidentId(), 50_000, now, null, a.rowVersion())).statusCd()).isEqualTo("COMPENSATION_CLAIMED");
     }
 
     @Autowired com.shop.pickup.service.PickupFreightService freight;
