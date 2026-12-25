@@ -243,6 +243,7 @@ class ReceiptIndependentTest {
             java.util.Map<String, Object[]> insp = new java.util.LinkedHashMap<>();                    // 끝난 검수 → [입고, 상품, 정상, 불량]
             java.util.Map<Long, int[]> base = new java.util.HashMap<>();
             for (long sku : List.of(M, L)) { int[] st = stock(sku); base.put(sku, new int[]{st[0], st[1], st[2]}); }
+            boolean over = false;   // 예정보다 많이 온 물건은 처리를 정할 때까지 잔량 취소를 막는다
             for (int i = 0; i < 40; i++) {
                 String at = "seed " + seed + " 단계 " + i;
                 long sku = r.nextBoolean() ? M : L;
@@ -256,6 +257,7 @@ class ReceiptIndependentTest {
                         int q = 1 + r.nextInt(Math.max(1, Math.min(30, left + 5)));
                         String rc = receive(no, Map.of(sku, q));
                         int take = Math.min(q, left);
+                        if (q > left) over = true;
                         p.received += take;
                         java.util.TreeMap<Long, int[]> g = new java.util.TreeMap<>(); g.put(sku, new int[]{take, 0, 0});
                         got.put(rc, g); done.add(rc);
@@ -288,8 +290,7 @@ class ReceiptIndependentTest {
                             if (did) { gg[1] += n - n0; gg[2] += b - b0; xx.normal += n - n0; xx.bad += b - b0; v[2] = n; v[3] = b; if (n + b == 0) insp.remove(in); }
                         } else if (op == 9 && r.nextInt(4) == 0 && p.planned > p.received && p.received > 0) {   // 남은 수량 취소
                             int cut = p.planned - p.received;
-                            change(no, new ChangeForm("REMAINDER_CANCELED", "남은 수량은 만들지 않음", "SUPPLIER", NOW.minusHours(1), null, null, List.of(new LineChange(sku == M ? 1 : 2, null, dec(cut), null))));
-                            p.planned = p.received;
+                            if (attempt(at + " 잔량 취소", !over, () -> { change(no, new ChangeForm("REMAINDER_CANCELED", "남은 수량은 만들지 않음", "SUPPLIER", NOW.minusHours(1), null, null, List.of(new LineChange(sku == M ? 1 : 2, null, dec(cut), null)))); return null; })) p.planned = p.received;
                         }
                     }
                 } catch (AssertionError | RuntimeException x) {
