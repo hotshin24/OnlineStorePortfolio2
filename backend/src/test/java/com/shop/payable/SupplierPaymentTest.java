@@ -86,6 +86,7 @@ class SupplierPaymentTest {
     @Autowired ReceiptInspectionService inspections;
     @Autowired SupplierPaymentService payments;
     @Autowired PayableQueryService queries;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
 
     static final String[][] KEYS = {{"PURCHASE_LEDGER_ID", "SCM_PURCHASE_LEDGER"}, {"SUPPLIER_PAYMENT_ID", "SCM_SUPPLIER_PAYMENT"}, {"RECEIPT_COST_ID", "SCM_RECEIPT_COST"},
             {"DELIVERY_RECEIPT_ID", "SCM_DELIVERY_RECEIPT"}, {"RECEIPT_INSPECTION_LINE_ID", "SCM_RECEIPT_INSPECTION_LINE"}, {"RECEIPT_INSPECTION_ID", "SCM_RECEIPT_INSPECTION"},
@@ -208,6 +209,7 @@ class SupplierPaymentTest {
 
         as(BOSS, () -> { payments.markUnknown(BOSS, p, ver(p), "은행 화면이 멈춤"); return null; });
         assertThat(actions(p, BOSS)).containsOnlyKeys("complete", "fail");
+        assertThat(json.writeValueAsString(detail(p, BOSS))).as("null이 할 수 있다는 뜻이라 응답에서 빠지면 단추가 사라진다").contains("\"actions\":{\"complete\":null,\"fail\":null}");
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
         code(BOSS, () -> { payments.cancel(p, ver(p), "취소"); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
         code(BOSS, () -> { payments.complete(BOSS, p, ver(p), false); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 내역을 봤다는 표시
