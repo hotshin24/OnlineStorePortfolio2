@@ -65,7 +65,8 @@ class ExhibitionAudienceTest {
     @AfterEach
     void close() {
         String state = jdbc.queryForObject("SELECT DISPLAY_STATUS_CD FROM PRM_EXHIBITION WHERE EXHIBITION_ID = ?", String.class, id);
-        if ("PUBLISHED".equals(state) || "IN_REVIEW".equals(state)) run(APPROVER, () -> exhibitions.emergencyHide(id, ver(), "시험 끝"));
+        boolean opened = jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISPLAY_PUBLISH_HIST WHERE EXHIBITION_ID = ?", Integer.class, id) > 0;
+        if (opened && ("PUBLISHED".equals(state) || "IN_REVIEW".equals(state))) run(APPROVER, () -> exhibitions.emergencyHide(id, ver(), "시험 끝"));
     }
 
     // ---------------------------------------------------------------- 판단
