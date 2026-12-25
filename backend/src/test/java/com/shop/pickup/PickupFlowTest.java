@@ -1177,7 +1177,8 @@ class PickupFlowTest {
             var r = admin(() -> accidents.register(kind, b, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", at, null, null, null, null, true)));
             var k = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), r.rowVersion()));
             var t = admin(() -> accidents.notifyCourier(kind, r.accidentId(), at, k.rowVersion()));
-            var c = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-R" + n, at, t.rowVersion()));
+            String receipt = "CJ-R" + n;
+            var c = admin(() -> accidents.accepted(kind, r.accidentId(), receipt, at, t.rowVersion()));
             var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, c.rowVersion()));
             admin(() -> lost.request(id, "무게가 맞음", "저울 사진", true, claimVer(m)));
             long v = claimVer(m);
