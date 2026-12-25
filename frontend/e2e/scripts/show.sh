@@ -8,9 +8,13 @@ DIR="$(cd "$(dirname "$0")" && pwd)"; E="$DIR/.."; IMAGES="${SHOP_DEMO_IMAGE_SOU
 THUMBS="${SHOW_THUMBS:-/Volumes/Extreme SSD/fastcampus/OnlineStorePortfolio2/db/demo/thumbs}"
 export SHOP_AI_FAKE_SCRIPT="$E/.logs/show-script.json"
 wait_url() { for _ in $(seq 1 300); do curl -s -o /dev/null "$1" && return 0; sleep 2; done; echo "$1 이 열리지 않습니다. 기록: $E/.logs/$2.log" >&2; exit 1; }
-stop_apps() { for a in customer admin; do f="$E/.logs/$a.pid"; [ -f "$f" ] && pkill -P "$(cat "$f")" 2>/dev/null; [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null; rm -f "$f"; done; }
+stop_apps() {   # up이 남긴 pid가 있을 때만, 그 앱의 포트를 듣는 프로그램을 끈다
+  for x in customer:3199 admin:5199; do f="$E/.logs/${x%%:*}.pid"; [ -f "$f" ] || continue
+    for p in $(cat "$f") $(lsof -nP -t -iTCP:"${x##*:}" -sTCP:LISTEN 2>/dev/null); do kill "$p" 2>/dev/null; done; rm -f "$f"; done
+}
 case "${1:-}" in
   up)
+    for p in 3327 8199 3199 5199; do lsof -nP -t -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1 && { echo "포트 $p을 다른 프로그램이 쓰고 있습니다. 끄지 않고 멈춥니다" >&2; exit 1; }; done
     mkdir -p "$E/.logs"; cp "$DIR/fake-l2.json" "$SHOP_AI_FAKE_SCRIPT"
     # 상품 사진: 시안 폴더와 썸네일이 있으면 진짜, 없으면 회색 칸
     [ -d "$IMAGES" ] && export SHOP_DEMO_IMAGE_SOURCE="$IMAGES"
