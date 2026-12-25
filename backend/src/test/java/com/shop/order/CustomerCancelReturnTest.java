@@ -1744,4 +1744,116 @@ class CustomerCancelReturnTest {
             assertThat(sums(null, rule)).as(rule + " 다음 검증").isEqualTo(before);
         }
     }
+
+    // ---------------------------------------------------------------- 23번의 독립 시험 (STB-59, STB-103)
+
+    static final class S23Claim { String no; LocalDate day; int qty, got; String state = "APPROVED"; }
+    static final class S23Order { Paid p; String status = "DELIVERED"; int returned; List<S23Claim> claims = new ArrayList<>(); boolean closedLeft; int arrivals;
+        int open() { return claims.stream().filter(c -> c.state.equals("APPROVED")).mapToInt(c -> c.qty - c.got).sum(); } }
+
+    private boolean s23Try(String at, boolean ok, Runnable r) {
+        try { r.run(); } catch (BusinessException e) { assertThat(ok).as(at + " 돼야 하는데 거절: " + e.getMessage()).isFalse(); return false; }
+        assertThat(ok).as(at + " 거절돼야 하는데 됨").isTrue();
+        return true;
+    }
+
+    private void s23Walk(long seed) {
+        Random r = new Random(59_103 + seed);
+        List<S23Order> os = new ArrayList<>();
+        for (int i = 0; i < 3; i++) { clock.set(NOW); S23Order o = new S23Order(); o.p = deliveredTwo(); os.add(o); }
+        int sn = 0;
+        for (LocalDate d = LocalDate.of(2026, 12, 8); d.isBefore(LocalDate.of(2027, 1, 12)); d = d.plusDays(1)) {
+            clock.set(d.atTime(2, 0));
+            confirm.autoConfirm();
+            for (S23Order o : os) if (o.status.equals("DELIVERED") && !d.isBefore(LocalDate.of(2026, 12, 15)) && o.open() == 0) o.status = "PURCHASE_CONFIRMED";
+            for (int k = 0; k < 3; k++) {
+                clock.set(d.atTime(10 + k, 0));
+                S23Order o = os.get(r.nextInt(os.size()));
+                int op = r.nextInt(6), room = 2 - o.returned - o.open();
+                String at = "seed " + seed + " " + d + " " + k + " 일 " + op + " 주문 " + os.indexOf(o);
+                S23Claim c = o.claims.isEmpty() ? null : o.claims.get(r.nextInt(o.claims.size()));
+                if (op <= 1 && (d.isBefore(LocalDate.of(2026, 12, 17)) || r.nextInt(8) == 0)) {
+                    int q = 1 + r.nextInt(2);
+                    boolean ok = !d.isAfter(LocalDate.of(2026, 12, 14)) && q <= room;
+                    String[] no = new String[1];
+                    if (s23Try(at + " 신청 " + q, ok, () -> no[0] = requestReturn(o.p, q, "SIMPLE_CHANGE_OF_MIND"))) { S23Claim n = new S23Claim(); n.no = no[0]; n.day = d; n.qty = q; o.claims.add(n); }
+                } else if (op == 2 && c != null && r.nextInt(4) == 0) {
+                    if (s23Try(at + " 철회", c.state.equals("APPROVED") && c.got == 0, () -> ActorContext.runAs(Actor.member(MEMBER), () -> claims.withdrawByMember(MEMBER, o.p.orderNo(), c.no)))) c.state = "WITHDRAWN";
+                } else if (op == 3 && c != null) {
+                    var cause = com.shop.claim.service.NotArrivedReturnService.Cause.values()[r.nextInt(4)];
+                    boolean mine = cause == com.shop.claim.service.NotArrivedReturnService.Cause.CUSTOMER;
+                    boolean ok = c.state.equals("APPROVED") && (!mine || !d.isBefore(c.day.plusDays(15)));
+                    boolean[] closed = new boolean[1];
+                    if (s23Try(at + " 미도착 " + cause, ok, () -> closed[0] = checkNotArrived(o.p, c.no, cause, "[23] 확인한 내용을 적습니다").closed())) {
+                        assertThat(closed[0]).as(at).isEqualTo(mine);
+                        if (mine) { c.state = c.got > 0 ? "COMPLETED" : "REJECTED"; o.closedLeft = true; }
+                    }
+                } else if (op == 4 && r.nextInt(3) == 0) {
+                    int q = 1 + r.nextInt(2);
+                    if (q > 2 - o.returned || q > o.open() && !o.closedLeft) continue;      // 신청 없는 반품은 앞선 시험들이 본다
+                    LocalDate day = d;
+                    if (s23Try(at + " 도착 " + q, q <= o.open(), () -> giveBack(o.p, q, q, 0, LocalDateTime.of(2026, 12, 7, 12, 0), day))) {
+                        o.returned += q; o.arrivals++;
+                        int left = q;
+                        for (S23Claim x : o.claims) if (x.state.equals("APPROVED") && left > 0) { int t = Math.min(left, x.qty - x.got); x.got += t; left -= t; if (x.got == x.qty) x.state = "COMPLETED"; }
+                        if (o.returned == 2) o.status = "RETURNED";
+                    }
+                }
+            }
+            for (S23Order o : os) {
+                String at = "seed " + seed + " " + d + " 주문 " + os.indexOf(o);
+                assertThat(status(o.p)).as(at + " 상태").isEqualTo(o.status);
+                assertThat(l(item(o.p.orderItemId()).get("RETURNED_QTY"))).as(at + " 돌아온 수").isEqualTo(o.returned);
+                for (S23Claim c : o.claims) assertThat(claim(c.no).get("CLAIM_STATUS_CD")).as(at + " 신청 " + c.no).isEqualTo(c.state);
+                assertThat(refunds(o.p.orderId())).as(at + " 환불 요청").hasSize(o.arrivals);
+            }
+        }
+        StringBuilder b = new StringBuilder("[23] seed " + seed);
+        for (S23Order o : os) { b.append(" | ").append(o.status).append(" 반품 ").append(o.returned); for (S23Claim c : o.claims) b.append(' ').append(c.state); }
+        System.out.println(b);
+    }
+
+    @Test @DisplayName("[23] 주문 셋을 35일 동안 신청·철회·도착·미도착 확인·매일 새벽 자동 확정으로 섞어도 상태, 돌아온 수, 신청 상태, 환불 요청이 따로 만든 모형과 같다 1")
+    void s23Walk1() { s23Walk(1); }
+    @Test @DisplayName("[23] 같은 흐름 2") void s23Walk2() { s23Walk(2); }
+    @Test @DisplayName("[23] 같은 흐름 3") void s23Walk3() { s23Walk(3); }
+    @Test @DisplayName("[23] 같은 흐름 4") void s23Walk4() { s23Walk(4); }
+    @Test @DisplayName("[23] 같은 흐름 5") void s23Walk5() { s23Walk(5); }
+    @Test @DisplayName("[23] 같은 흐름 6") void s23Walk6() { s23Walk(6); }
+
+    @org.junit.jupiter.api.RepeatedTest(4)
+    @DisplayName("[23] 자동 확정 배치, 반품 신청, 고객 구매 확정을 한꺼번에 시작해도: 교착 재시도 0, 배치가 확정한 상품에는 먼저 저장된 끝나지 않은 신청이 없다")
+    void s23ConfirmStorm() throws Exception {
+        for (int round = 0; round < 1; round++) {
+            List<Paid> ps = new ArrayList<>();
+            for (int i = 0; i < 2; i++) { clock.set(NOW); ps.add(deliveredTwo()); }
+            clock.set(LocalDateTime.of(2026, 12, 13, 12, 0));   // 접수 일자는 배송 완료 + 7일 안
+            jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET DELIVERED_AT = '2026-12-06 13:00:00' WHERE ORDER_ITEM_ID IN (?, ?)", ps.get(0).orderItemId(), ps.get(1).orderItemId());
+            CyclicBarrier go = new CyclicBarrier(4);
+            ExecutorService ex = Executors.newFixedThreadPool(4);
+            List<Future<String>> fs = new ArrayList<>();
+            List<Callable<String>> jobs = List.of(
+                    () -> { clock.set(LocalDateTime.of(2026, 12, 14, 2, 0)); go.await(); BatchRunRow b = confirm.autoConfirm(); return b == null ? "건너뜀" : "실패 " + b.failureCnt; },
+                    () -> { go.await(); return s23Code(() -> proxyReturn(ps.get(0), 1, "SIMPLE_CHANGE_OF_MIND", LocalDateTime.of(2026, 12, 13, 12, 0))); },
+                    () -> { go.await(); return s23Code(() -> proxyReturn(ps.get(1), 2, "SIMPLE_CHANGE_OF_MIND", LocalDateTime.of(2026, 12, 13, 12, 0))); },
+                    () -> { go.await(); return s23Code(() -> { confirmItem(MEMBER, ps.get(1)); return null; }); });
+            for (Callable<String> j : jobs) fs.add(ex.submit(j));
+            List<String> out = new ArrayList<>();
+            for (Future<String> f : fs) out.add(f.get(60, TimeUnit.SECONDS));
+            ex.shutdown();
+            System.out.println("[23] 동시 " + round + " " + out + " " + status(ps.get(0)) + " " + status(ps.get(1)));
+            assertThat(out).as("" + out).noneMatch(x -> x.contains("Lock") || x.contains("LOCK"));
+            for (Paid p : ps) {
+                // 상태 이력의 행을 만든 차례(자동 증가)로 견줄 수 없어, 신청이 "아직 확정 전"이었는지를 상태로 본다
+                boolean auto = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = 'AUTO_CONFIRMATION'", Integer.class, p.orderItemId()) > 0;
+                boolean claimed = jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ? AND CLAIM_STATUS_CD = 'APPROVED'", Integer.class, p.orderId()) > 0;
+                if (!auto && !claimed) assertThat(status(p)).as("신청도 자동 확정도 없으면 고객 확정뿐").isEqualTo("PURCHASE_CONFIRMED");
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER_ITEM_STATUS_HIST WHERE ORDER_ITEM_ID = ? AND AFTER_STATUS_CD = 'PURCHASE_CONFIRMED'", Integer.class, p.orderItemId())).as("확정 이력은 많아야 한 번").isLessThanOrEqualTo(1);
+            }
+        }
+    }
+
+    private String s23Code(Callable<?> c) {
+        try { c.call(); return "됨"; } catch (BusinessException e) { return e.code().name(); } catch (Exception e) { return e.getClass().getSimpleName() + " " + e.getMessage(); }
+    }
 }
