@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { mediaSrc } from "@/config/site";
@@ -7,6 +8,8 @@ import { STORIES_ENABLED, STORY_TYPE } from "@/config/stories";
 import { channelFromUserAgent } from "@/lib/channel";
 import { day } from "@/lib/day";
 import { getStory } from "@/lib/display";
+import { formatPrice } from "@/lib/format";
+import { productHref } from "@/lib/product";
 import type { StoryBlock, StoryDetail, StoryProduct } from "@/lib/displayTypes";
 import { StoryFresh } from "@/components/display/StoryFresh";
 import { ProductCard } from "@/components/product/ProductCard";
@@ -104,6 +107,23 @@ function Block({ b, products, first }: { b: StoryBlock; products: StoryProduct[]
           ))}
         </div>
       );
+    case "PRODUCTS": {
+      // 글 사이에 넣은 상품은 이름과 가격만 짧게. 담는 카드는 맨 아래 목록에 모두 있다
+      const rows = b.styleColorIds.flatMap((id) => products.filter((p) => p.featuredStyleColorId === id).map((p) => ({ p, c: p.colors?.find((x) => x.styleColorId === id) })));
+      return rows.length === 0 ? null : (
+        <ul className={styles.inlineItems} aria-label="Items in this part">
+          {rows.map(({ p, c }) => (
+            <li key={p.featuredStyleColorId}>
+              <Link href={productHref(p.styleNo!, c?.colorCd ?? undefined)}>
+                {[p.styleNm, c?.colorDisplayNm].filter(Boolean).join(", ")}
+              </Link>{" "}
+              {formatPrice(c?.salePriceAmt ?? p.salePriceAmt)}
+              {p.soldOut && " · Sold out"}
+            </li>
+          ))}
+        </ul>
+      );
+    }
     default:
       return null;
   }

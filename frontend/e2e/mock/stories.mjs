@@ -14,7 +14,7 @@ const photo = (tags, more = {}) => ({ url, width: 800, height: 1000, alt: "A mod
 /** 99는 내려간 상품이라 products에 없다. 점도 없어야 한다 */
 const main = photo([tag(12, 25, 40), tag(21, 80, 90, { similarStyleNo: "MOCK003" }), tag(99, 50, 50)], { caption: "Camel coat, brown bag" });
 export const storyDetails = {
-  lookbook: { ...row, blocks: [{ kind: "IMAGE", images: [main] }, { kind: "HEADING", text: "Layer up" }, { kind: "TEXT", text: "Line one\n<script>alert(1)</script> https://example.com/" + "a".repeat(200) }, { kind: "VIDEO", url }, { kind: "PAIR", images: [photo([]), photo([tag(11, 10, 10)], { alt: "Black coat" })] }], products: [coat, bag] },
+  lookbook: { ...row, blocks: [{ kind: "IMAGE", images: [main] }, { kind: "HEADING", text: "Layer up" }, { kind: "TEXT", text: "Line one\n<script>alert(1)</script> https://example.com/" + "a".repeat(200) }, { kind: "PRODUCTS", styleColorIds: [21, 99] }, { kind: "VIDEO", url }, { kind: "PAIR", images: [photo([]), photo([tag(11, 10, 10)], { alt: "Black coat" })] }], products: [coat, bag] },
   look: { ...look, blocks: [{ kind: "IMAGE", images: [main] }], products: [coat, bag] },
   gone: { ...mag, blocks: [{ kind: "IMAGE", images: [main] }, { kind: "TEXT", text: "All items are gone." }], products: [] }, // 상품이 모두 내려감
 };

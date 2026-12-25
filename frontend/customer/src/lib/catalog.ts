@@ -74,11 +74,11 @@ async function fetchProducts(
  */
 export async function getProductPage(
   channel: SalesChannel,
-  q: { category?: string; gender?: Gender; sort: ProductSort; size: number },
+  q: { category?: string; gender?: Gender; sort: ProductSort | null; size: number },
 ): Promise<ProductPage> {
   "use cache";
   cacheLife("seconds");
-  const params = new URLSearchParams({ sort: q.sort, size: String(q.size) });
+  const params = new URLSearchParams({ ...(q.sort ? { sort: q.sort } : {}), size: String(q.size) });
   if (q.gender) params.set("gender", q.gender);
   if (q.category) params.set(LIST_PATH_PARAM, q.category);
   const res = await fetch(`${backendUrl}/api/products?${params}`, { headers: { "X-Sales-Channel": channel } });

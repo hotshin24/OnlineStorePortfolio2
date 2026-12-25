@@ -7,9 +7,9 @@ import { categoryCopy } from "@/config/categoryCopy";
 import { DISPLAY_MENU_ENABLED } from "@/config/display";
 import { getMenuRedirect } from "@/lib/display";
 import { BackendError, getCategories, getProductPage } from "@/lib/catalog";
-import { categoryHref, categoryTrail, visibleTree } from "@/lib/category";
+import { assetKey, categoryHref, categoryTrail, visibleTree } from "@/lib/category";
 import { channelFromUserAgent } from "@/lib/channel";
-import { LIST_PAGE_SIZE, type Gender, type ProductSort } from "@/lib/product";
+import { LIST_PAGE_SIZE, SORT_OPTIONS, type Gender, type ProductSort } from "@/lib/product";
 import { ProductGrid } from "@/components/listing/ProductGrid";
 import { SortSelect } from "@/components/listing/SortSelect";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
@@ -36,10 +36,11 @@ function one(v: string | string[] | undefined): string | undefined {
 }
 
 /** 목록 주소: 분류 경로 + 성별·정렬 (기본값은 주소에 넣지 않음) */
-function listHref(pathKey: string | null, gender: Gender | null, sort: ProductSort): string {
+const FIRST_SORT: ProductSort | null = DISPLAY_MENU_ENABLED ? null : "NEW"; // 전시 메뉴는 담당자가 정한 순서와 고정한 상품이 먼저 (18번 계약)
+function listHref(pathKey: string | null, gender: Gender | null, sort: ProductSort | null): string {
   const qs = new URLSearchParams();
   if (gender) qs.set("gender", gender);
-  if (sort !== "NEW") qs.set("sort", sort);
+  if (sort && sort !== FIRST_SORT) qs.set("sort", sort);
   const q = qs.toString();
   return `${pathKey ? categoryHref(pathKey) : "/category"}${q ? `?${q}` : ""}`;
 }
@@ -53,7 +54,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const current = pathKey ? categoryTrail(tree, pathKey).at(-1) : undefined;
   if (pathKey && !current) return {};
   const tab = gender && GENDER_TABS.find((t) => t.value === gender)?.label;
-  return { title: [tab, current?.name ?? "All Products"].filter(Boolean).join(" · "), alternates: { canonical: listHref(pathKey, gender, "NEW") } };
+  return { title: [tab, current?.name ?? "All Products"].filter(Boolean).join(" · "), alternates: { canonical: listHref(pathKey, gender, FIRST_SORT) } };
 }
 
 export default function CategoryPage(props: Props) {
@@ -70,7 +71,8 @@ async function Listing({ params, searchParams }: Props) {
   const pathKey = path.map((p) => decodeURIComponent(p)).join("/") || null;
   const g = one(sp.gender);
   let gender: Gender | null = g === "MALE" || g === "FEMALE" ? g : null;
-  const sort: ProductSort = one(sp.sort) === "PRICE_ASC" ? "PRICE_ASC" : "NEW";
+  const want = one(sp.sort);
+  const sort: ProductSort | null = want === "PRICE_ASC" || want === "NEW" ? want : FIRST_SORT;
   const channel = channelFromUserAgent((await headers()).get("user-agent"));
 
   const tree = visibleTree(await getCategories(channel));
@@ -88,7 +90,7 @@ async function Listing({ params, searchParams }: Props) {
   const subcats = current ? (current.children ?? []) : tree;
   const title = current?.name ?? "All Products";
   // 소개 문구는 대분류와 전체만 (IM-397 A)
-  const copy = !current ? categoryCopy.ALL : trail.length === 1 ? categoryCopy[current.pathKey!] : undefined;
+  const copy = !current ? categoryCopy.ALL : trail.length === 1 ? categoryCopy[assetKey(current.pathKey)] : undefined;
 
   const page = await getProductPage(channel, { category: pathKey ?? undefined, gender: gender ?? undefined, sort, size: LIST_PAGE_SIZE });
   const total = page.totalCnt ?? page.items?.length ?? 0;
@@ -133,7 +135,11 @@ async function Listing({ params, searchParams }: Props) {
         <p className={styles.count} aria-live="polite">
           {total} {total === 1 ? "product" : "products"}
         </p>
-        <SortSelect value={sort} hrefs={{ NEW: listHref(pathKey, gender, "NEW"), PRICE_ASC: listHref(pathKey, gender, "PRICE_ASC") }} />
+        <SortSelect
+          value={sort ?? "FEATURED"}
+          options={DISPLAY_MENU_ENABLED ? [{ value: "FEATURED", label: "Featured" }, ...SORT_OPTIONS] : SORT_OPTIONS}
+          hrefs={{ FEATURED: listHref(pathKey, gender, null), NEW: listHref(pathKey, gender, "NEW"), PRICE_ASC: listHref(pathKey, gender, "PRICE_ASC") }}
+        />
       </div>
 
       {(page.items?.length ?? 0) === 0 ? (

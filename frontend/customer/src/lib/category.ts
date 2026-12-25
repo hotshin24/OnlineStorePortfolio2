@@ -9,6 +9,9 @@ export function categoryHref(pathKey: string): string {
   return `/category/${pathKey}`;
 }
 
+/** 고객 앱에 있는 사진과 소개 글의 열쇠. 전시 메뉴의 주소는 소문자와 붙임표다 (outer/coat → OUTER/COAT) */
+export const assetKey = (pathKey: string | undefined) => (pathKey ?? "").toUpperCase().replaceAll("-", "_");
+
 /** 보이는 스타일이 없는 분류는 메뉴에서 뺀다 (IM-350 A) */
 export function visibleTree(nodes: CategoryNode[]): CategoryNode[] {
   return nodes

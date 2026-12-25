@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { mediaSrc, navTiles } from "@/config/site";
-import { categoryHref, type CategoryNode } from "@/lib/category";
+import { assetKey, categoryHref, type CategoryNode } from "@/lib/category";
 import { useShell } from "./ShellProvider";
 import styles from "./MegaMenu.module.css";
 
@@ -52,7 +52,7 @@ export function MegaMenu({ tree, links = [] }: { tree: CategoryNode[]; links?: {
       >
         {tree.map((top) => {
           const expanded = open === top.pathKey;
-          const tiles = navTiles[top.pathKey ?? ""];
+          const tiles = navTiles[assetKey(top.pathKey)];
           return (
             <li
               key={top.pathKey}

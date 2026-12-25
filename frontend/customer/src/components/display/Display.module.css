@@ -283,3 +283,19 @@ p.words {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 이야기 글 사이의 상품 묶음 */
+.inlineItems {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: var(--sp15) 0;
+  font-size: var(--fs14);
+  list-style: none;
+  border-block: 1px solid var(--c-line);
+}
+
+.inlineItems a {
+  color: inherit;
+  text-decoration: underline;
+}

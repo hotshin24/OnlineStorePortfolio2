@@ -14,11 +14,15 @@ test("[가짜 응답] 메인: 서버가 준 차례대로, 모르는 구역과 �
   await page.goto(CUSTOMER);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Winter Sale");
-  await expect(main.getByRole("link", { name: "Shop the sale" })).toHaveAttribute("href", "/category/WOMEN");
+  await expect(main.getByRole("link", { name: "Shop the sale" })).toHaveAttribute("href", "/category/women");
   await expect(main.getByRole("heading", { level: 2, name: "Shop by Category" })).toBeVisible();
   const names = await main.getByRole("heading", { level: 2 }).allTextContents();
-  expect(names.slice(0, 5)).toEqual(["Editor's picks", "Outside link", "Now on", "Holiday <b>delivery</b>", "Shop by Category"]);
+  expect(names.slice(0, 6)).toEqual(["Editor's picks", "Outside link", "Shop by mood", "Now on", "Holiday <b>delivery</b>", "Shop by Category"]);
   await expect(main.locator('a[href*="evil"]')).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Office" })).toHaveAttribute("href", "/stories/CNT2612-0001");
+  await expect(main.getByRole("link", { name: "A model in knitwear" })).toHaveAttribute("href", "/category/gifts"); // 이름이 없는 타일은 사진의 설명이 이름
+  await expect(main.getByRole("link", { name: "View all: Editor's picks" })).toHaveAttribute("href", "/category/gifts");
+  await expect(page).toHaveTitle("MONOWAVE Winter");
   await expect(main.getByRole("link", { name: "Winter Outerwear" })).toHaveAttribute("href", "/exhibition/EXH2612-0001");
   await clean(page);
   // 첫 구역이 사진이면 헤더가 겹치고, 아니면 겹치지 않는다
@@ -41,22 +45,27 @@ test("[가짜 응답] 편성이 없는 날에는 고정된 메인", async ({ bro
 });
 
 test("[가짜 응답] 전시 메뉴: 메뉴 줄, 목록 제목, 경로 표시, 성별이 든 메뉴에는 성별 탭이 없다", async ({ page }, info) => {
-  await page.goto(`${CUSTOMER}/category/WOMEN/HOMEWEAR?gender=MALE`); // 조건과 어긋나는 성별은 무시한다
+  await page.goto(`${CUSTOMER}/category/women/home-wear?gender=MALE`); // 조건과 어긋나는 성별은 무시한다
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Homewear");
   await expect(main.getByRole("article")).toHaveCount(1);
   await expect(main.getByRole("navigation", { name: "Gender" })).toHaveCount(0);
   await expect(main.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Women");
   await clean(page);
-  await page.goto(`${CUSTOMER}/category/GIFTS`);
+  await page.goto(`${CUSTOMER}/category/gifts`);
   await expect(main.getByRole("navigation", { name: "Gender" })).toBeVisible();
+  await expect(main.getByRole("article")).toContainText("Loafer Bag"); // 담당자가 정한 순서가 먼저
+  await main.getByRole("combobox", { name: /Sort by/ }).click();
+  await page.getByRole("option", { name: "New In" }).click();
+  await expect(page).toHaveURL(/sort=NEW$/);
+  await expect(main.getByRole("article")).toContainText("Wool Coat");
   if (phone(info.project.name)) await page.getByRole("button", { name: "Open menu" }).click();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("button")).toHaveText(["Women", "Gifts"]);
 });
 
 test("[가짜 응답] 옛 메뉴 주소는 새 주소로, 모르는 주소는 없는 쪽", async ({ page }) => {
   await page.goto(`${CUSTOMER}/category/OLD-GIFTS`);
-  await expect(page).toHaveURL(/\/category\/GIFTS$/);
+  await expect(page).toHaveURL(/\/category\/gifts$/);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Gifts");
   await page.goto(`${CUSTOMER}/category/NOWHERE`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).not.toHaveText("Gifts");

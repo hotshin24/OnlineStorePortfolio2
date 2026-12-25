@@ -3,23 +3,24 @@
 import { exhibitions } from "./display.mjs";
 import { cards } from "./stories.mjs";
 const img = { pcImageUrl: "https://img.mock/pc.png", mobileImageUrl: "https://img.mock/mobile.png" };
-const banner = { kind: "BANNER", title: "Winter Sale", text: "Up to 40% off", ...img, alt: "Coats on a rail", href: "/category/WOMEN", ctaLabel: "Shop the sale" };
+const banner = { title: "Winter Sale", text: "Up to 40% off", ...img, alt: "Coats on a rail", href: "/category/women", ctaLabel: "Shop the sale" };
 const sections = [
-  banner,
-  { kind: "PRODUCTS", title: "Editor's picks", text: null, items: [cards.coat, cards.bag] },
+  { kind: "BANNER", layout: "HERO", banners: [banner] },
+  { kind: "PRODUCTS", title: "Editor's picks", moreHref: "/category/gifts", products: [cards.coat, cards.bag] },
   { kind: "HOLOGRAM", title: "Unknown" }, // 고객 앱이 모르는 구역은 건너뛴다
-  { ...banner, title: "Outside link", text: null, href: "//evil.example", alt: "A red coat" }, // 밖으로 가는 주소는 링크로 만들지 않는다
-  { kind: "NEW_IN", title: "Empty rail", text: null, items: [] },
-  { kind: "EXHIBITIONS", title: "Now on", text: null, items: exhibitions.items },
+  { kind: "BANNER", layout: "IMAGE_LEFT", banners: [{ ...banner, title: "Outside link", text: undefined, href: "//evil.example", alt: "A red coat" }] }, // 밖으로 가는 이상한 주소는 링크로 만들지 않는다
+  { kind: "BANNER", layout: "TILE", title: "Shop by mood", banners: [{ ...img, title: "Office", alt: "A desk", href: "/stories/CNT2612-0001" }, { ...img, alt: "A model in knitwear", href: "/category/gifts" }] },
+  { kind: "EXHIBITIONS", title: "Now on", exhibitions: exhibitions.items },
   { kind: "TEXT", title: "Holiday <b>delivery</b>", text: "Line one\nLine two" },
 ];
 const node = (pathKey, name, children = [], more = {}) => ({ categoryId: 1, level: pathKey.split("/").length, pathKey, name, styleCnt: 1, children, ...more });
-const menus = [node("WOMEN", "Women", [node("WOMEN/HOMEWEAR", "Homewear", [], { genderFixed: "FEMALE" })], { genderFixed: "FEMALE" }), node("GIFTS", "Gifts")];
+const menus = [node("women", "Women", [node("women/home-wear", "Homewear", [], { genderFixed: "FEMALE" })], { genderFixed: "FEMALE" }), node("gifts", "Gifts")];
 export const homeRoutes = [
   [/^\/api\/products\?sort=NEW&size=9.*category=OUTER/, { items: [cards.bag], nextCursor: null }], // 상세의 "You may also like"는 관리 분류로
-  [/^\/api\/home$/, { sections }, { sections: [] }],
+  [/^\/api\/home$/, { version: 3, metaTitle: "MONOWAVE Winter", metaDescription: "Winter picks", sections }, { version: null, sections: [] }],
   [/^\/api\/menus$/, menus],
-  [/^\/api\/menus\/redirect\?path=OLD-GIFTS$/, { path: "GIFTS" }],
-  [/^\/api\/products\?.*menu=WOMEN%2FHOMEWEAR$/, { items: [cards.coat], nextCursor: null, totalCnt: 1 }],
-  [/^\/api\/products\?.*menu=GIFTS$/, { items: [cards.bag], nextCursor: null, totalCnt: 1 }],
+  [/^\/api\/menus\/redirect\?path=OLD-GIFTS$/, { path: "gifts" }],
+  [/^\/api\/products\?.*menu=women%2Fhome-wear$/, { items: [cards.coat], nextCursor: null, totalCnt: 1 }],
+  [/^\/api\/products\?sort=.*menu=gifts$/, { items: [cards.coat], nextCursor: null, totalCnt: 1 }], // 정렬을 고르면 다른 순서
+  [/^\/api\/products\?.*menu=gifts$/, { items: [cards.bag], nextCursor: null, totalCnt: 1 }],
 ];

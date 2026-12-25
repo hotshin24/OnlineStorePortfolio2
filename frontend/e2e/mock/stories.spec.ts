@@ -102,6 +102,10 @@ test("[가짜 응답] 본문: 글자 그대로, 모르는 블록은 건너뛰고
   await expect(shop.getByRole("article")).toHaveCount(2);
   await expect(shop.getByRole("button", { name: "Camel", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(shop.getByText("Model wears M")).toHaveCount(2);
+  // 글 사이의 상품 묶음: 이름과 가격만. 내려간 99는 없다
+  const inline = page.getByRole("list", { name: "Items in this part" }).getByRole("listitem");
+  await expect(inline).toHaveText(["Loafer Bag, Brown ₩199,000 · Sold out"]);
+  await expect(inline.getByRole("link")).toHaveAttribute("href", "/products/MOCK002?color=BR");
   await clean(page);
   await open(page, "0002");
   await expect(main(page).getByText("광고 · 모델에게 원고료를 지급했습니다")).toBeVisible();
