@@ -299,10 +299,6 @@ public class AdminWarehouseController {
         return shortages.missingRefunds(id);
     }
 
-    /**
-     * 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 관리자 AD-51 A, 구현 IM-390 A·IM-391 A). 출고 권한과, 그 주문 상품을 내보낸 출고의 창고가
-     * 담당 범위 안이어야 한다. 반품 재고도 그 창고에 넣는다.
-     */
     /** 이 주문 상품의 주문에서 확인한 반품마다 상품 몫, 뺀 면제 배송비, 돌려준 처음 배송비, 실제 환불액 (구현 IM-981) */
     @GetMapping("/order-items/{id}/withdrawal-returns")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
@@ -323,6 +319,10 @@ public class AdminWarehouseController {
         return returns.preview(id, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(), body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion()));
     }
 
+    /**
+     * 고객 철회 반품 확인 (주문 OC-371 A·OC-372 A, 관리자 AD-51 A, 구현 IM-390 A·IM-391 A). 출고 권한과, 그 주문 상품을 내보낸 출고의 창고가
+     * 담당 범위 안이어야 한다. 반품 재고도 그 창고에 넣는다.
+     */
     @PostMapping("/order-items/{id}/withdrawal-returns")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
     public ReturnResult confirmWithdrawalReturn(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id,
