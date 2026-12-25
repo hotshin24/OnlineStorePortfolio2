@@ -100,7 +100,7 @@ class SearchEvalTest {
 
     /**
      * 숨긴 질문의 한 번뿐인 시험. 파일은 돌리는 날에만 넣고, 번호·조건·짧은 영어 말만 있다. 질문의 글과 정답은 없고 출력에도 번호와 품번만 남는다.
-     * 방식은 미리 정한 하나이고, 지금 방식과 낱말은 견주는 기준이다 (4번, 2026-12-25: 의미만, bge-m3 8비트)
+     * 방식은 미리 정한 하나이고, 지금 방식과 낱말은 견주는 기준이다 (4번, 2026-12-25: 의미만, 줄이지 않은 bge-m3. 8비트는 CPU에 따라 답이 달라 뺌)
      */
     @Test
     @org.junit.jupiter.api.condition.EnabledIf("hiddenReady")
@@ -111,7 +111,7 @@ class SearchEvalTest {
         ProductSearch search = new ProductSearch(products);
         JsonMapper json = JsonMapper.builder().build();
         Map<String, List<String>> now = new LinkedHashMap<>(), chosen = new LinkedHashMap<>(), words = new LinkedHashMap<>();
-        TextEmbedder e = TextEmbedder.open(Path.of(System.getenv("SHOP_AI_MODELS_DIR")), "bge-m3-int8", 2);
+        TextEmbedder e = TextEmbedder.open(Path.of(System.getenv("SHOP_AI_MODELS_DIR")), "bge-m3", 2);
         try (MeaningOrder m = new MeaningOrder(() -> e, new FileVectorStore(null), 0)) {
             List<HitOrder.Doc> docs = ProductSearch.docs(search.search(SearchState.EMPTY, false, false, Integer.MAX_VALUE).hits());
             assertThat(m.prepare(docs)).isEqualTo(docs.size());
@@ -132,7 +132,7 @@ class SearchEvalTest {
         Path dir = Files.createDirectories(Path.of("build/test-results/test"));
         Files.writeString(dir.resolve("hidden_newest.json"), json.writeValueAsString(now));
         Files.writeString(dir.resolve("hidden_words.json"), json.writeValueAsString(words));
-        Files.writeString(dir.resolve("hidden_meaning_bge-m3-int8.json"), json.writeValueAsString(chosen));
+        Files.writeString(dir.resolve("hidden_meaning_bge-m3.json"), json.writeValueAsString(chosen));
     }
 
     private static final Path HIDDEN = Path.of("../tools/search_eval/hidden_run.json");
