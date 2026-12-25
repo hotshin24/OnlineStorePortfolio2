@@ -88,6 +88,8 @@ class CustomerCancelReturnTest {
 
     @Autowired org.testcontainers.mysql.MySQLContainer mysql;
     @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
+    @Autowired com.shop.order.service.OrderSummaryWriter orderSummary;
+    @Autowired org.springframework.transaction.PlatformTransactionManager txManager;
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationSender ntfSender;
     @Autowired FieldCipher ntfCipher;
@@ -2104,6 +2106,8 @@ class CustomerCancelReturnTest {
         ActorContext.runAs(Actor.member(a), () -> claims.withdrawByMember(a, pa.orderNo(), ca));
         assertThat(jdbc.update("UPDATE CLM_CLAIM SET CLAIM_STATUS_CD = 'REJECTED', REJECTION_REASON_CD = 'CUSTOMER_DAMAGE', REJECTION_DETAIL_DESC = '사용 흔적', REJECTED_BY_ADMIN_USER_ID = 1,"
                 + " COMPLETED_AT = ? WHERE CLAIM_NO = ?", LocalDateTime.of(2026, 12, 16, 9, 0), cc)).isEqualTo(1);   // 1차에는 거절 화면이 없어 상태만 만든다
+        // 실제로 닫는 기능은 같은 트랜잭션에서 이것을 부른다. 끝난 날로 보존 기산일을 다시 잡아야 옮길 수 있다 (주문 10-9 B, STB-144)
+        ActorContext.runAs(Actor.admin(1), () -> new org.springframework.transaction.support.TransactionTemplate(txManager).executeWithoutResult(st -> orderSummary.claimChanged(pc.orderId(), LocalDateTime.of(2026, 12, 16, 9, 0))));
         clock.set(LocalDateTime.of(2026, 12, 16, 10, 0));
         giveBack(pb, 1, 1, 0, LocalDateTime.of(2026, 12, 8, 10, 0), LocalDate.of(2026, 12, 16));
         assertThat(claim(cb)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
