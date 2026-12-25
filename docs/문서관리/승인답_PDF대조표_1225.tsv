@@ -2191,8 +2191,8 @@
 12:20	후기-7	B	AI		"승인, 검증 전"으로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 12:20	후기-7	B	AI		"승인, 검증 전"으로 구분	main 아님	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 12:20	후기-7	B	AI		"승인, 검증 전"으로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-12:20	8-3	A	1차	STB-120	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 27일 11시, 통과하지 못하면 넣지 않음	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
-12:20	8-3	A	1차	STB-120	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 27일 11시, 통과하지 못하면 넣지 않음	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
+12:20	8-3	A	1차	STB-120	확정 문서에 넣음	main에 있음: STB-69로 이미 있음 (IM-994)	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
+12:20	8-3	A	1차	STB-120	확정 문서에 넣음	main에 있음: STB-69로 이미 있음 (IM-994)	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
 12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 27일 11시	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
@@ -2205,3 +2205,45 @@
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 유효 기간은 새 칸이 필요할 수 있어 먼저 확인. 27일 11시, 통과하지 못하면 넣지 않음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 유효 기간은 새 칸이 필요할 수 있어 먼저 확인. 27일 11시, 통과하지 못하면 넣지 않음	그 밖	tools/pdfgen/api	API/운영_API_목록.pdf	3번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	등록 (12-25 12:20 답). 유효 기간은 새 칸이 필요할 수 있어 먼저 확인. 27일 11시, 통과하지 못하면 넣지 않음	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
+12:27	WC-448	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/stl	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_settlement.html	화면/관리자/관리자_정산_화면.pdf	30번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:27	WC-449	B	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/stl	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_settlement.html	화면/관리자/관리자_정산_화면.pdf	30번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+12:27	WC-450	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/stl	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_sourcing.html	화면/관리자/관리자_생산소싱_화면.pdf	30번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_settlement.html	화면/관리자/관리자_정산_화면.pdf	30번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:27	WC-451	조건부 A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
+12:27	기준값-4차	조건부 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	기준값-4차	조건부 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	기준값-4차	조건부 A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
+12:27	기준값-4차	조건부 A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+12:27	CL-227	수정 A	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/cs_content.py	정책명세/고객지원_정책명세.pdf	9번
+12:27	CL-227	수정 A	3차		"3차에서"로 구분	main 아님	화면	tools/pdfgen/screen/member_inquiry.html	화면/회원/고객센터_화면.pdf	29번
+12:27	CL-227	수정 A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:27	CL-227	수정 A	3차		"3차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+12:27	검색-방식	수정 B	3차		"3차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	9번
+12:27	검색-방식	수정 B	3차		"3차에서"로 구분	main 아님	그 밖	db/migration, impl/vfiles.py	구현/V파일_안내.pdf	2번
