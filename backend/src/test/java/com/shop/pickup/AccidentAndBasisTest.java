@@ -391,4 +391,31 @@ class AccidentAndBasisTest {
         admin(() -> areas.create(area("59100", null, "JEJU", "2027-01-01"), ADMIN));
         assertThat(areas.list("59100", null, null, LocalDate.of(2026, 12, 6), false, 1, 10).totalCnt()).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("[23] 받은 배상 38,000원에서 10,000원씩 돌려주는 승인 여섯 건이 한꺼번에 와도 세 건만 되고, 이력의 합은 30,000원이다 (DC-280 A)")
+    void repaymentsTogether() throws Exception {
+        Result c = claimed(copyBox(), 38_000);
+        long id = c.accidentId();
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 38_000, null, NOW.minusHours(2), c.rowVersion()));
+        Result g = admin(() -> money.received(SHIPMENT, id, 38_000, NOW, d.rowVersion()));
+        Result z = admin(() -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "입금 확인", null, g.rowVersion()));
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<String>> fs = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            var in = new CompensationService.Repayment(NOW.toLocalDate(), "멀쩡함", 10_000, "겹침-" + i);
+            fs.add(pool.submit(() -> {
+                go.await();
+                try { admin(1, () -> money.approveRepayment(SHIPMENT, id, in, new Approval(ADMIN, "되찾음"), z.rowVersion())); return "OK"; }
+                catch (BusinessException e) { return e.code().name(); }
+            }));
+        }
+        go.countDown();
+        List<String> got = new java.util.ArrayList<>();
+        for (var f : fs) got.add(f.get());
+        pool.shutdown();
+        assertThat(got).filteredOn("OK"::equals).hasSize(3);
+        assertThat(jdbc.queryForObject("SELECT SUM(CAST(JSON_EXTRACT(STATUS_CHANGE_REASON_CN, '$.repay') AS SIGNED)) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'DLV_WAYBILL_ACCIDENT' AND TARGET_ROW_ID = ? AND STATUS_CHANGE_REASON_CD = 'COMPENSATION_REPAYMENT_APPROVED'", Long.class, id)).isEqualTo(30_000L);
+    }
 }
