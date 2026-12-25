@@ -72,6 +72,10 @@ export function TransferListPage() {
               도착 기한 지남
             </label>
             <label className={form.check}>
+              <input type="checkbox" checked={draft.decisionPending === "true"} onChange={(e) => set("decisionPending", String(e.target.checked))} />
+              주문 확인을 기다림
+            </label>
+            <label className={form.check}>
               <input type="checkbox" checked={draft.lossPending === "true"} onChange={(e) => set("lossPending", String(e.target.checked))} />
               분실 정리 대기
             </label>
@@ -163,6 +167,7 @@ export function TransferListPage() {
                     <td>
                       <span className={table.badge}>{transferStatus(t)}</span>
                       {t.OVERDUE_YN === "Y" && <span className={table.badgeStrong}>기한 지남</span>}
+                      {t.INBOUND_PLAN_STATUS_CD === "PARTIALLY_RECEIVED" && Number(t.INSPECTION_PENDING_QTY ?? 0) + Number(t.SHORTAGE_QTY ?? 0) > 0 && <span className={table.badgeStrong}>주문 확인 대기</span>}
                       {t.LOSS_PENDING_YN === "Y" && <span className={table.badgeStrong}>분실 정리 대기</span>}
                     </td>
                   </tr>

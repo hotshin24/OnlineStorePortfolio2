@@ -50,6 +50,8 @@ export function TransferDetailPage() {
   const shipped = Number(t.TRANSFER_SHIPPED_QTY);
   const received = Number(t.RECEIVED_QTY);
   const closed = !!t.CLOSED_AT;
+  const undecided = closed ? 0 : Number(t.INSPECTION_PENDING_QTY ?? 0);   // 어느 주문에 쓸지 정하지 않은 양품 (STB-109)
+  const lacking = closed ? 0 : Number(t.SHORTAGE_QTY ?? 0);   // 불량 때문에 끝내 모자란 수량. 취소는 주문 담당이 확정한다 (이동불량 B)
   const lossPending = t.LOSS_PENDING_YN === "Y";
   const write = can(me, "INV_STOCK", "WRITE");
   const steps: { no: string; text: string; on: boolean; done: boolean; from: boolean; acts: [string, Open][]; note?: string }[] = [
@@ -74,6 +76,7 @@ export function TransferDetailPage() {
             {t.INBOUND_PLAN_STATUS_CD === "PLANNED" ? (shipped > 0 ? "이동 중" : "출발 전") : label(INBOUND_PLAN_STATUS, t.INBOUND_PLAN_STATUS_CD)}
           </span>
           {t.OVERDUE_YN === "Y" && <span className={table.badgeStrong}>기한 지남</span>}
+          {undecided + lacking > 0 && <span className={table.badgeStrong}>주문 확인 대기 {num(undecided + lacking)}장</span>}
           {lossPending && <span className={table.badgeStrong}>분실 정리 대기</span>}
         </h1>
         <p className={styles.sub}>
@@ -86,6 +89,13 @@ export function TransferDetailPage() {
       {notice && (
         <p className={form.notice} role="status">
           {notice}
+        </p>
+      )}
+      {undecided + lacking > 0 && (
+        <p className={form.notice}>
+          {undecided > 0 && `양품 ${num(undecided)}장은 어느 주문에 쓸지 정해질 때까지 검수 대기로 두었습니다. `}
+          {lacking > 0 && `기다리는 주문에 ${num(lacking)}장이 모자랍니다. `}
+          취소된 주문은 없습니다. 기다릴지 취소할지는 주문 담당자가 정합니다. 나머지가 오면 평소처럼 도착 검수를 하세요.
         </p>
       )}
       <div className={styles.grid}>
@@ -126,6 +136,7 @@ export function TransferDetailPage() {
             <dt>도착 검수</dt>
             <dd>
               양품 {num(t.INSPECTED_NORMAL_QTY)} · 불량 {num(t.INSPECTED_DEFECTIVE_QTY)}
+              {undecided > 0 && ` · 검수 대기 ${num(undecided)}`}
             </dd>
             <dt>예정 수량</dt>
             <dd>
@@ -211,6 +222,7 @@ export function TransferDetailPage() {
                 <th>창고</th>
                 <th>사유</th>
                 <th className={table.num}>정상</th>
+                <th className={table.num}>검수 대기</th>
                 <th className={table.num}>불량</th>
                 <th>메모</th>
                 <th>처리</th>
@@ -219,7 +231,7 @@ export function TransferDetailPage() {
             <tbody>
               {data.ledgers.length === 0 && (
                 <tr>
-                  <td colSpan={7} className={table.empty}>
+                  <td colSpan={8} className={table.empty}>
                     아직 재고가 움직이지 않았습니다.
                   </td>
                 </tr>
@@ -238,6 +250,7 @@ export function TransferDetailPage() {
                     )}
                   </td>
                   <td className={table.num}>{signed(l.NORMAL_DELTA_QTY)}</td>
+                  <td className={table.num}>{signed(l.INSPECTION_PENDING_DELTA_QTY)}</td>
                   <td className={table.num}>{signed(l.DEFECTIVE_DELTA_QTY)}</td>
                   <td>{l.REASON_NOTE_CN ?? "-"}</td>
                   <td>
