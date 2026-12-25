@@ -276,7 +276,6 @@ public class ConsumerWithdrawalReturnService {
         apply(o, items, it, qty, q, (reviewed ? "오지 않은 반품 상품을 심사에서 받아들여 환불 (수량 " : "회수 중 택배사 분실 환불 (수량 ") + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, q, now);
-        shipments.itemsChanged(List.of(orderItemId), now);
         claims.recordLoss(claimItemId, qty, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
         shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }

@@ -144,6 +144,7 @@ class InquiryPdfTest {
             refused("PDF_BROKEN", file("a.pdf", new String(pdf(2, 300, "", ""), StandardCharsets.ISO_8859_1).replace("/Count 2", "/Count " + lie).getBytes(StandardCharsets.ISO_8859_1)));
         refused("TYPE", file("a.pdf", "그냥 글".getBytes(StandardCharsets.UTF_8)));
         assertThat(files.save(List.of(file("huge.pdf", pdf(1, 14_000, "", ""))))).hasSize(1);
+        stored.clear();   // 위에서 받아들인 것
         when(policy.pdfPageMax()).thenReturn(2);
         refused("PDF_TOO_MANY_PAGES", file("a.pdf", pdf(3, 300, "", "")));
         when(policy.pdfPageMax()).thenReturn(20);

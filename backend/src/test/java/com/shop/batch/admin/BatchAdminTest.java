@@ -132,7 +132,7 @@ class BatchAdminTest {
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 서버를 합치면 그 이름을 지운다
         // MBR_MERGE_EVIDENCE_PURGE는 26번 서버를 기다린다
         assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder(
-                "MBR_MERGE_EVIDENCE_PURGE");
+                "MBR_MERGE_EVIDENCE_PURGE", "CLM_LOSS_REFUND");   // CLM_LOSS_REFUND는 V334, 16번 서버를 기다린다
         assertThat(BatchAdminService.PROCEDURES).hasSize(24);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"
