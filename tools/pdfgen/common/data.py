@@ -261,7 +261,7 @@ POLICY_GROUPS = [
  ('DELIVERY_POLICY', '배송 정책 기준값', 'Delivery Policy Threshold', 'DLV', [
   _p('SHIP_CUTOFF_TIME', '당일 출고 마감 시각', 'Same-Day Shipping Cutoff Time', '14:00', 'TIME_OF_DAY', ['DLV_SHIPMENT_REQUEST'], '세부 1-10, DC-49 A, WC-4 A, CM-46 A', '창고 행에 두지 않음 (WC-4 A). [확인 필요: 택배사 계약 집화 시각]'),
   _p('DECLARED_VALUE_THRESHOLD', '신고 가액 기준 금액', 'Declared Value Threshold', '500000', 'KRW', ['DLV_SHIPMENT_WAYBILL'], 'DC-10 B', '넘는 박스만 신고 가액'),
-  _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A'),
+  _p('PICKUP_RETRY_MAX', '회수 재접수 한도', 'Pickup Retry Max', '2', 'COUNT', ['DLV_PICKUP_REQUEST'], 'DC-22 A, DC-93 A, DC-267 A', '회수 실패 뒤 다시 접수한 횟수만 센다. 처음 접수까지 3번. 응답을 못 받아 다시 보낸 것은 세지 않는다 (DC-267 A)'),
   _p('SHIP_DUE_APPROACHING_HOURS', '출고 기한 임박 시간', 'Ship Due Approaching Hours', '24', 'HOUR', ['DLV_SHIPMENT_REQUEST'], 'DC-25 A, CM-47 A', '출고 기한까지 이 시간 이하로 남은 미출고 출고 요청을 출고 기한 임박(예외 사유 SHIP_DUE_APPROACHING)으로 표시한다 (DC-25 A, CM-47 A)'),
   _p('TRACKING_STALLED_HOURS', '추적 멈춤 시간', 'Tracking Stalled Hours', '72', 'HOUR', ['DLV_SHIPMENT_WAYBILL', 'DLV_PICKUP_WAYBILL'], '세부 4-10, DC-275 B', '배송이 끝나지 않은 박스에 이 시간 동안 새 추적 기록이 없으면 추적 멈춤으로 예외 처리 목록에 올린다. 평일인 공휴일과 택배 휴무일은 세지 않고 토·일은 센다', ph='2차'),
   _p('TRACKING_INQUIRY_INTERVAL', '추적 다시 묻는 간격', 'Tracking Inquiry Interval', '60', 'MINUTE', ['DLV_SHIPMENT_WAYBILL', 'DLV_PICKUP_WAYBILL'], 'DC-20 B, DC-274 B', '배송이 끝나지 않은 박스를 마지막으로 물은 뒤 이 시간이 지나면 택배사에 다시 묻는다', ph='2차'),

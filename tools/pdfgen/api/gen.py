@@ -198,7 +198,7 @@ code,.p{font-family:Monaco;font-size:7.5pt}.m{font-family:Monaco;font-size:7.5pt
 <li><b>권한</b>: 관리자 API는 (메뉴, 동작) 권한이 있어야 하고 없으면 403. 동작은 READ 조회, WRITE 변경, APPROVE 승인·결재, EXPORT 엑셀, PII_UNMASK 가림 해제, DOWNLOAD 개인정보 다운로드. 창고·브랜드 담당 범위는 서비스가 다시 확인한다.</li>
 <li><b>접속 기록</b>: 개인정보를 보여 주는 관리자 API는 부를 때마다 개인정보 접속 기록 1행을 남긴다(대량 조회·조회·가림 해제·다운로드). 사유 고정이 아니면 머리글 X-Access-Reason(기타면 X-Access-Reason-Desc)이 필수다.</li>
 <li><b>고객 API 공통</b>: 머리글 X-Sales-Channel(PC, MOBILE_WEB, APP). 주문·결제 생성은 머리글 Idempotency-Key로 같은 요청을 한 번만 처리한다.</li>
-<li><b>오류 응답</b>: Problem Details(JSON) + code. 행 버전 충돌·중복 409, 제약 위반 422, 입력 오류 400.</li>
+<li><b>오류 응답</b>: Problem Details(JSON) + code. 행 버전 충돌·중복 409, 제약 위반 422, 입력 오류 400, JSON 본문이 1MB(PG 웹훅은 256KB)를 넘으면 413.</li>
 <li><b>입력</b> 칸: 조회 = 쿼리 문자열(? = 선택), 본문 {…} = JSON 본문의 칸 이름. 경로의 <i>{…}</i>는 경로 변수. 주황 줄은 데모 전용(가짜 업체일 때만 켜짐)이거나 시험 환경 전용.</li>
 <li>경로·메서드·권한·접속 기록·입력은 컨트롤러 코드에서 그대로 읽었고, 설명은 코드 주석 또는 이 문서용으로 쓴 한 줄이다.</li></ul></div>''')
     h.append('<table class="toc"><tr><td valign="top"><b>고객 · 외부</b><br>')

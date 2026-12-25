@@ -282,7 +282,7 @@
     <!-- 보이는 사이즈: 숨김이 아닌 SKU (PC-140 A) -->
     <select id="findSkus" resultType="com.shop.product.domain.ProductDetail$Sku">
         SELECT k.STYLE_COLOR_ID, k.SKU_ID, k.SIZE_CD, k.SALE_STATUS_CD, k.SALE_START_AT, k.SALE_END_AT,
-               k.EXTRA_PRICE_AMT, k.PER_ORDER_LIMIT_QTY, k.SIZE_NOTICE_CN
+               k.EXTRA_PRICE_AMT, k.PER_ORDER_LIMIT_QTY, k.SIZE_NOTICE_CN, k.SIZE_MEASUREMENT_OVERRIDE_JSON
           FROM PRD_SKU k
          WHERE k.STYLE_COLOR_ID IN <foreach collection="styleColorIds" item="id" open="(" separator="," close=")">#{id}</foreach>
            AND k.DISPLAY_YN = 'Y'

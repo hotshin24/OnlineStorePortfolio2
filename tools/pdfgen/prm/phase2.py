@@ -3,7 +3,7 @@
 # CHECK·인덱스 문장과 SQL을 한 자리에 적는다. `python3 tools/pdfgen/util/p2_sql.py prm`이 SQL을 ddl/next/sql_prm.py로 옮긴다.
 # 이름 5개와 행 버전 타입은 답을 기다린다(결정 대기 39번). 답이 A면 아래 두 스위치만 True로 바꾸고 다시 만든다.
 P2_NEW_NAMES = True    # 질문 2
-P2_ROW_VER_BIGINT = False   # 질문 3
+P2_ROW_VER_BIGINT = True   # 쿠폰-1 A (2026-12-25)
 P2_RENAME = {'PROMOTION_NO': 'DISCOUNT_POLICY_NO', 'AUTHOR_ADMIN_USER_ID': 'REGISTERED_BY_ADMIN_USER_ID', 'COUPON_PACK_NM': 'CUSTOMER_DISPLAY_NM',
              'REVOKE_REASON_CD': 'REVOCATION_REASON_CD', 'ISSUE_ADMIN_USER_ID': 'ISSUED_BY_ADMIN_USER_ID'}
 _BY2 = {t['t']: t for t in T}
@@ -230,21 +230,21 @@ _apply(X, 32, 'PM-157 A, PM-168 A, PM-169 A, PM-174 A', [
  ('식별', [('DISCOUNT_POLICY_APPROVAL_HIST_ID', '결재 이력 고유 식별 번호', 'Discount Policy Approval History Unique Identifier', ID, 'N', '', 'PK', ''), fk('DISCOUNT_POLICY_ID', '할인 정책 식별 번호', 'Discount Policy Identifier', P),
          qty('APPROVAL_ROUND_SN', '결재 회차', 'Approval Round Sequence', '정책 안에서 1부터.', df='', ck='CK (1 이상)')]),
  ('요청', [cd('APPROVAL_REQUEST_TYPE_CD', '결재 요청 유형 코드', 'Approval Request Type Code', desc='최초 시작, 시작 전 변경, 시작 뒤 변경.'), cd('APPROVAL_STATUS_CD', '결재 상태 코드', 'Approval Status Code', desc='대기, 승인, 반려, 요청 회수. 대기는 정책마다 하나 (함수 UK).'),
-         cd('APPROVAL_TRIGGER_CD', '결재 필요 사유 코드', 'Approval Trigger Code', desc='할인율 초과, 비용 초과, 비용 계산 불가, 할인율·비용 초과, 할인율 초과·비용 계산 불가.', ck='CK (값 목록), CK (테이블 수준)'),
+         cd('APPROVAL_TRIGGER_CD', '결재 필요 사유 코드', 'Approval Trigger Code', n=50, desc='할인율 초과, 비용 초과, 비용 계산 불가, 할인율·비용 초과, 할인율 초과·비용 계산 불가.', ck='CK (값 목록), CK (테이블 수준)'),
          fk('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', 'SYS_ADMIN_USER'), ts('REQUESTED_AT', '요청 일시', 'Requested At', '', null='N'), _tx('REQUEST_REASON_DESC', '요청 사유', 'Request Reason Description', 334, '', 'N'),
          _rv('REQUESTED_POLICY_ROW_VER', '요청 당시 정책 행 버전', 'Requested Policy Row Version', '요청하면서 올린 뒤의 값. 정책이 이 값일 때만 결정할 수 있다.', d='')]),
  ('요청 내용', [('DISCOUNT_RT', '할인율' + _RQ, 'Discount Rate at Request', 'DECIMAL(4,1)', 'Y', '', '', ''), amt('DISCOUNT_AMT', '할인 금액' + _RQ, 'Discount Amount at Request', '', 'Y', '', ''), amt('MAX_DISCOUNT_AMT', '최대 할인 금액' + _RQ, 'Maximum Discount Amount at Request', '', 'Y', '', ''), amt('BUDGET_AMT', '예산 금액' + _RQ, 'Budget Amount at Request', '', 'Y', '', ''),
               ts('POLICY_START_AT', '정책 시작 일시' + _RQ, 'Policy Start At at Request', '', null='N'), ts('POLICY_END_AT', '정책 종료 일시' + _RQ, 'Policy End At at Request', '', null='N'),
               ('TARGET_JSON', '대상 목록' + _RQ, 'Target JSON at Request', 'JSON', 'N', '', '', '포함·제외 대상과 구성 그룹.'), ('RULE_JSON', '적용 규칙' + _RQ, 'Rule JSON at Request', 'JSON', 'N', '', '', '따로 칸이 있는 할인율, 금액, 예산, 기간은 넣지 않는다.'),
-              ('APPROVAL_LIMIT_DISCOUNT_RT', '할인율 결재 한도' + _RQ, 'Approval Limit Discount Rate', 'DECIMAL(4,1)', 'N', '', '', '정책값 `APPROVAL_DISCOUNT_RT_LIMIT`의 사본.'), amt('APPROVAL_LIMIT_BUDGET_AMT', '예산 결재 한도' + _RQ, 'Approval Limit Budget Amount', '정책값 `APPROVAL_BUDGET_AMT_LIMIT`의 사본. 이 정책값은 아직 [미정]이라 정해지기 전에는 결재 요청을 저장하지 않는다.', df='')]),
+              ('APPROVAL_LIMIT_DISCOUNT_RT', '할인율 결재 한도' + _RQ, 'Approval Limit Discount Rate', 'DECIMAL(4,1)', 'N', '', '', '정책값 `APPROVAL_DISCOUNT_RT_LIMIT`의 사본.'), amt('APPROVAL_LIMIT_BUDGET_AMT', '예산 결재 한도' + _RQ, 'Approval Limit Budget Amount', '정책값 `APPROVAL_BUDGET_AMT_LIMIT`의 사본. 처음 값 1,000만 원 (쿠폰-3 A).', df='')]),
  ('결정', [fk('DECIDED_BY_ADMIN_USER_ID', '결정 관리자 식별 번호', 'Decided By Administrator Identifier', 'SYS_ADMIN_USER', 'Y', 'CK (테이블 수준)', '승인·반려면 요청자와 다른 관리자, 요청 회수면 요청자 본인 (CK).'), ts('DECIDED_AT', '결정 일시', 'Decided At', '시작 뒤 변경은 적용 일시와 같다.', ck='CK (테이블 수준)'),
-         cd('REJECTION_REASON_CD', '반려 사유 코드', 'Rejection Reason Code', 'Y', '반려면 필수, 아니면 NULL (CK).', ck='CK (값 목록), CK (테이블 수준)'), _tx('DECISION_COMMENT_DESC', '결정 의견', 'Decision Comment Description', 334, '반려이고 사유가 기타면 필수 (CK).')]),
+         cd('REJECTION_REASON_CD', '반려 사유 코드', 'Rejection Reason Code', 'Y', '반려면 필수, 아니면 NULL (CK, PM-187 B).', ck='CK (값 목록), CK (테이블 수준)'), _tx('DECISION_COMMENT_DESC', '결정 의견', 'Decision Comment Description', 334, '반려면 필수 (CK, PM-187 B). 승인이나 회수에서는 고른다.')]),
  ('비용', [cd('DISCOUNT_COST_BASIS_CD', '최대 할인 비용 산정 근거 코드' + _RQ, 'Discount Cost Basis Code at Request', desc='예산 금액, 발급 한도, 계산 불가 3가지 (PM-174 A).', ck='CK (값 목록), CK (테이블 수준)'),
          amt('MAX_DISCOUNT_COST_AMT', '최대 할인 비용' + _RQ, 'Maximum Discount Cost Amount at Request', '계산할 수 없으면 NULL이고 0원으로 적지 않는다 (CK).', 'Y', '', 'CK (0 이상), CK (테이블 수준)')])],
  [_ck(X, 'MAX_DISCOUNT_AMT', '최대 할인 금액의 사본은 할인율이 있을 때만, 넣으면 1 이상 (정책과 같은 규칙)', "MAX_DISCOUNT_AMT IS NULL OR (DISCOUNT_RT IS NOT NULL AND MAX_DISCOUNT_AMT >= 1)"),
   _ck(X, 'DECISION', '대기면 결정 관리자·일시 NULL, 아니면 둘 다 필수. 승인·반려는 요청자와 다른 사람, 요청 회수는 요청자 본인. 결정 일시 ≥ 요청 일시',
       "(APPROVAL_STATUS_CD = 'PENDING' AND DECIDED_BY_ADMIN_USER_ID IS NULL AND DECIDED_AT IS NULL) OR (APPROVAL_STATUS_CD <> 'PENDING' AND DECIDED_BY_ADMIN_USER_ID IS NOT NULL AND DECIDED_AT IS NOT NULL AND DECIDED_AT >= REQUESTED_AT AND (APPROVAL_STATUS_CD = 'REVOKED') = (DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID))"),
-  _ck(X, 'REJECTION', '반려 ⇔ 반려 사유. 사유가 기타면 결정 의견 필수', "(APPROVAL_STATUS_CD = 'REJECTED') = (REJECTION_REASON_CD IS NOT NULL) AND (REJECTION_REASON_CD IS NULL OR REJECTION_REASON_CD <> 'OTHER' OR DECISION_COMMENT_DESC IS NOT NULL)"),
+  _ck(X, 'REJECTION', '반려 ⇔ 반려 사유. 반려면 결정 의견도 필수 (PM-187 B)', "(APPROVAL_STATUS_CD = 'REJECTED') = (REJECTION_REASON_CD IS NOT NULL) AND (REJECTION_REASON_CD IS NULL OR (DECISION_COMMENT_DESC IS NOT NULL AND TRIM(DECISION_COMMENT_DESC) <> ''))"),
   _ck(X, 'COST_BASIS', '근거가 예산 금액·발급 한도 ⇔ 최대 할인 비용 NOT NULL (PM-174 A)', "(DISCOUNT_COST_BASIS_CD IN ('BUDGET_AMOUNT', 'ISSUE_LIMIT')) = (MAX_DISCOUNT_COST_AMT IS NOT NULL)"),
   _ck(X, 'TRIGGER_BASIS', '비용 계산 불가가 든 결재 사유 ⇔ 산정 근거가 계산 불가 (PM-174 A)', "(APPROVAL_TRIGGER_CD IN ('COST_NOT_CALCULABLE', 'RATE_EXCEEDED_COST_NOT_CALCULABLE')) = (DISCOUNT_COST_BASIS_CD NOT IN ('BUDGET_AMOUNT', 'ISSUE_LIMIT'))")],
  [_ix(X, 'ROUND', 'DISCOUNT_POLICY_ID, APPROVAL_ROUND_SN', uk=True), (f'함수 UK `UK_{X}_PENDING` (대기 요청은 정책마다 하나)', [('UK', f'UK_{X}_PENDING', "(CASE WHEN APPROVAL_STATUS_CD = 'PENDING' THEN DISCOUNT_POLICY_ID END)")]),
@@ -425,3 +425,11 @@ if P2_NEW_NAMES:
     for _t in T: _t.pop('cols0', None); _t.update(_rn(dict(_t)))
     P2_SQL = _rn(P2_SQL); CODES = _rn(CODES)
 for _t in T: _t.pop('cols0', None)
+
+# 코드 값이 칸보다 길면 저장할 때 1406으로 거절된다 (2026-12-25 결재 필요 사유 33자가 30자 칸에 있던 것을 23번이 찾음)
+for _t in T:
+    for _, _cs in _t['cols']:
+        for _c in _cs:
+            if _c[3].startswith('VARCHAR(') and _c[0] in CODES:
+                _long = [v[0] for v in CODES[_c[0]] if len(v[0]) > int(_c[3][8:-1])]
+                assert not _long, (_t['t'], _c[0], _c[3], _long)

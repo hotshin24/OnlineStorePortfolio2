@@ -44,8 +44,12 @@ public class ProductChangeLog {
         diff("PRD_STYLE_SALE_DETAIL", styleId, m, null);
     }
 
-    public void skuOverride(long skuId, Object before, Object after) {
-        diff("PRD_SKU", skuId, Map.of("SIZE_MEASUREMENT_OVERRIDE_JSON", pair(json(before), json(after))), null);
+    /** 사이즈 안내 문구와 실측 예외 (PC-148 A) */
+    public void sku(long skuId, Map<String, Object> before, Object noticeAfter, Object overrideAfter) {
+        Map<String, Object[]> m = new LinkedHashMap<>();
+        m.put("SIZE_NOTICE_CN", pair(before.get("SIZE_NOTICE_CN"), noticeAfter));
+        m.put("SIZE_MEASUREMENT_OVERRIDE_JSON", pair(json(before.get("SIZE_MEASUREMENT_OVERRIDE_JSON")), json(overrideAfter)));
+        diff("PRD_SKU", skuId, m, null);
     }
 
     /** 미디어 전체 사용 중지·재개 (바뀐 사실만) */
