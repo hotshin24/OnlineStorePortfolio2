@@ -286,6 +286,62 @@ class LossWaitJudgeTest {
         assertThat(l(orderItem(m).get("CANCELED_QTY")) + l(orderItem(m).get("RETURNED_QTY"))).isLessThanOrEqualTo(2);
     }
 
+    @Autowired com.shop.order.service.ReturnRefundBreakdown breakdown;
+
+    /** 환불 내역의 줄이 실제 환불 요청과 하나씩 맞고, 매일 검증이 이 주문을 잡지 않는다 */
+    private List<com.shop.order.service.ReturnRefundBreakdown.Line> explained(Made m) {
+        var lines = breakdown.ofOrder(num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()));
+        assertThat(lines).allSatisfy(x -> assertThat(x.consistent()).as(x.toString()).isTrue());
+        assertThat(lines.stream().map(com.shop.order.service.ReturnRefundBreakdown.Line::refundAmt).toList()).containsExactlyInAnyOrderElementsOf(refunds(m));
+        assertThat(lines.stream().mapToInt(com.shop.order.service.ReturnRefundBreakdown.Line::qty).sum()).isEqualTo(orderItem(m).get("RETURNED_QTY"));
+        assertThat(breakdown.violations()).isEmpty();
+        return lines;
+    }
+
+    @Test
+    @DisplayName("[판정] 환불 내역과 매일 검증: 도착, 택배사 인정 두 번, 심사가 섞여도 회차마다 수량과 금액이 실제 환불과 같다. 분실 환불의 금액이 틀리면 매일 검증이 잡는다")
+    void breakdownAndDailyCheck() {
+        Shorts x = shorts(3);
+        Made m = x.m();
+        inspect(m, 3);
+        assertThat(explained(m)).hasSize(1);
+        for (int k = 0; k < 2; k++) {
+            clock.set(AT.plusDays(k + 1));
+            decide(x.accidents().get(k), "APPROVED_FULL", 50_000);
+            assertThat(explained(m)).hasSize(k + 2);
+        }
+        clock.set(AT.plusDays(4));
+        admin(() -> lost.request(itemOf(m), "상자 무게가 같음", "저울 사진", true, claimVer(m)));
+        admin(7, () -> lost.approve(itemOf(m), "무게 기록이 맞음", claimVer(m)));
+        assertThat(explained(m)).hasSize(4).filteredOn(l -> l.seq() == 0).hasSize(3).allSatisfy(l -> assertThat(l.qty()).isEqualTo(1));
+        everyPieceRefunded(m, 3, 3);
+
+        long id = num("SELECT MAX(r.REFUND_REQUEST_ID) FROM PAY_REFUND_REQUEST r JOIN ORD_ORDER o ON o.ORDER_ID = r.ORDER_ID WHERE o.ORDER_NO = ? AND r.REFUND_REQUEST_KEY_VAL LIKE 'WITHDRAW_LOST:%:1'", m.orderNo());
+        new org.springframework.transaction.support.TransactionTemplate(txm).executeWithoutResult(t -> {
+            jdbc.update("UPDATE PAY_REFUND_REQUEST SET REFUND_TOTAL_AMT = REFUND_TOTAL_AMT + 5000, PAYMENT_REFUND_COMPLETED_AMT = IF(REFUND_REQUEST_STATUS_CD = 'COMPLETED', PAYMENT_REFUND_AMT + 5000, PAYMENT_REFUND_COMPLETED_AMT), PAYMENT_REFUND_AMT = PAYMENT_REFUND_AMT + 5000 WHERE REFUND_REQUEST_ID = ?", id);
+            assertThat(breakdown.violations()).as("5,000원 더 환불한 분실 회차").contains("PAY_REFUND_REQUEST:" + id);
+            t.setRollbackOnly();
+        });
+    }
+
+    @Test
+    @DisplayName("[판정] 미수령 환불과 분실 환불이 섞인 주문의 내역도 실제와 같다")
+    void breakdownWithMissing() {
+        Made m = made(3, 1);
+        Claimed a = emptyBox(m, 1);
+        oneNeverArrived(m);
+        decide(a, "APPROVED_FULL", 50_000);
+        refundMissing(m);
+        var lines = breakdown.ofOrder(num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()));
+        assertThat(lines).singleElement().satisfies(l -> {
+            assertThat(l.seq()).isZero();
+            assertThat(l.qty()).isEqualTo(1);
+            assertThat(l.consistent()).isTrue();
+            assertThat(l.refundRequestId()).isNotNull();
+        });
+        assertThat(breakdown.violations()).isEmpty();
+    }
+
     /** 상자마다 두 벌을 보냈는데 한 벌씩만 온 반품. 부족은 모두 분실로 정했고 상자마다 사고를 청구해 두었다 */
     record Shorts(Made m, List<Claimed> accidents) {}
 
