@@ -147,7 +147,7 @@
                i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
                d.EXPECTED_POINT_EARN_AMT, i.PRODUCT_IMAGE_URL, i.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
                CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
-               d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
+               d.DELIVERED_AT, CASE WHEN d.ORDER_ITEM_STATUS_CD = 'DELIVERED' THEN <include refid="confirmDue"/> END AS AUTO_PURCHASE_CONFIRM_DUE_DT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -231,7 +231,8 @@
 
     <select id="lockShipmentItems" resultType="com.shop.order.domain.OrderShipmentItem">
         SELECT d.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.SKU_ID, d.ORDER_ITEM_STATUS_CD, d.ORDER_QTY, d.CANCELED_QTY, d.RETURNED_QTY, d.ROW_VER,
-               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.FIRST_SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT
+               d.DELIVERY_SERVICE_TYPE_CD, d.GUARANTEED_ARRIVAL_DT, d.CURRENT_PROMISED_SUPPLY_DT, d.FIRST_SHIPPED_AT, d.DELIVERED_AT, d.PURCHASE_CONFIRMED_AT,
+               d.AUTO_PURCHASE_CONFIRM_DUE_DT, <include refid="confirmDue"/> AS CONFIRM_DUE_DT
           FROM ORD_ORDER_ITEM i
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
          WHERE i.ORDER_ID = #{orderId}
@@ -321,6 +322,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET ORDER_ITEM_STATUS_CD = #{afterStatusCd},
                DELIVERED_AT = #{deliveredAt},
+               AUTO_PURCHASE_CONFIRM_DUE_DT = #{autoPurchaseConfirmDueDt},
                PURCHASE_CONFIRMED_AT = #{purchaseConfirmedAt},
                PURCHASE_CONFIRMATION_METHOD_CD = #{purchaseConfirmationMethodCd},
                ROW_VER = ROW_VER + 1,
@@ -335,11 +337,14 @@
          ORDER BY AFTER_ORDER_ITEM_ROW_VER DESC
          LIMIT 1
     </select>
+    <!-- 자동 구매 확정에 쓰는 날 (OC-396 A). 칸이 생기기 전에 배송 완료돼 기준을 모르는 상품은 비어 있고, 비어 있으면 확정하지 않는다.
+         OC-397의 답이 나오면 이 한 줄만 바꾼다 (예: COALESCE(d.AUTO_PURCHASE_CONFIRM_DUE_DT, DATE(d.DELIVERED_AT) + INTERVAL 31 DAY)) -->
+    <sql id="confirmDue">d.AUTO_PURCHASE_CONFIRM_DUE_DT</sql>
     <select id="findAutoConfirmOrderIds" resultType="long">
         SELECT DISTINCT i.ORDER_ID
           FROM ORD_ORDER_ITEM_DETAIL d
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
-         WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND d.DELIVERED_AT &lt; #{cutoff} AND i.ORDER_ID &gt; #{afterId}
+         WHERE d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND <include refid="confirmDue"/> &lt;= #{today} AND i.ORDER_ID &gt; #{afterId}
            AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
                             WHERE ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
          ORDER BY i.ORDER_ID

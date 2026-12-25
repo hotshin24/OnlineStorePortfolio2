@@ -18,5 +18,9 @@ public class OrderShipmentItem {
     public LocalDate currentPromisedSupplyDt;
     public LocalDateTime firstShippedAt;
     public LocalDateTime deliveredAt;
+    /** 저장된 자동 구매 확정 예정일 (OC-396 A) */
+    public LocalDate autoPurchaseConfirmDueDt;
+    /** 배치가 확정에 쓰는 날: 저장된 예정일. 칸이 생기기 전에 배송 완료돼 비어 있으면 NULL이고 확정하지 않는다 (OC-397 답 전, 매퍼의 confirmDue 한 곳) */
+    public LocalDate confirmDueDt;
     public LocalDateTime purchaseConfirmedAt;
 }

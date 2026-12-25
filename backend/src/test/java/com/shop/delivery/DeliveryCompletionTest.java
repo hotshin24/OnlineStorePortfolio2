@@ -93,6 +93,8 @@ class DeliveryCompletionTest {
     @Autowired WarehouseWorkService work;
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
+    @Autowired com.shop.common.code.CodeCache codes;
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     long maxOrderId;
     long maxShipmentId;
@@ -480,6 +482,118 @@ class DeliveryCompletionTest {
         assertThat(itemHist(s.orderItemId())).hasSize(n);
         code(() -> ActorContext.runAs(Actor.member(2), () -> confirm.confirmByCustomer(2, s.orderNo(), s.orderItemNo())), ErrorCode.ORDER_NOT_FOUND);
         assertThat(orderStatus(s.orderId())).isEqualTo("COMPLETED");
+    }
+
+    // ---------------------------------------------------------------- 자동 구매 확정 예정일 (OC-396 A, STB-126)
+
+    /** 정책값을 바꾸고 바로 읽게 한다. 시험 끝에 7로 되돌린다 */
+    private void confirmDays(int days) {
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'AUTO_PURCHASE_CONFIRM_DAYS'", String.valueOf(days));
+        codes.reload();
+    }
+
+    private String due(Shipped s) {
+        return jdbc.queryForObject("SELECT CAST(AUTO_PURCHASE_CONFIRM_DUE_DT AS CHAR) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, s.orderItemId());
+    }
+
+    private String status(Shipped s) { return (String) item(s.orderItemId()).get("ORDER_ITEM_STATUS_CD"); }
+
+    private java.time.LocalDate seen(Shipped s) { return orderQuery.detail(MEMBER, s.orderNo()).items.getFirst().autoPurchaseConfirmDueDt; }
+
+    @Test
+    @DisplayName("예정일: 14일일 때 받은 고객은 기준이 7일로 줄어도 14일 그대로, 줄인 뒤 받은 고객만 7일. 늘려도 이미 정한 날은 그대로")
+    void dueKeepsPolicyOfDelivery() {
+        try {
+            confirmDays(14);
+            Shipped a = shipped(1, 1);
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(a.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+            assertThat(due(a)).isEqualTo("2026-12-22");
+            confirmDays(7);
+            clock.set(NOW);
+            Shipped b = shipped(1, 1);
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(b.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            assertThat(seen(b)).isEqualTo("2026-12-15");
+            confirmDays(30);
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            confirmDays(7);
+            clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+            assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+            assertThat(status(b)).isEqualTo("PURCHASE_CONFIRMED");
+            assertThat(status(a)).isEqualTo("DELIVERED");
+            assertThat(seen(b)).as("확정된 뒤에는 보이지 않음").isNull();
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            clock.set(LocalDateTime.of(2026, 12, 22, 2, 0));
+            confirm.autoConfirm();
+            assertThat(status(a)).isEqualTo("PURCHASE_CONFIRMED");
+        } finally {
+            confirmDays(7);
+        }
+    }
+
+    @Test
+    @DisplayName("예정일: 배송 완료를 되돌려도 남고, 그사이 기준이 줄어도 다시 완료되면 늦은 날. 되돌린 동안에는 예정일이 지나도 확정하지 않는다")
+    void dueSurvivesRevert() {
+        try {
+            confirmDays(14);
+            Shipped s = shipped(1, 1);
+            long w = s.waybillIds().getFirst();
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+            asWorker(() -> completion.revertDelivered(w, "다른 운송장"));
+            assertThat(due(s)).isEqualTo("2026-12-22");
+            assertThat(seen(s)).isNull();
+            confirmDays(7);
+            clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+            confirm.autoConfirm();
+            assertThat(status(s)).isEqualTo("SHIPPED");
+            clock.set(LocalDateTime.of(2026, 12, 23, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
+            assertThat(due(s)).as("새로 센 12-16보다 남은 12-22가 늦다").isEqualTo("2026-12-22");
+            asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+            deliver(w, LocalDateTime.of(2026, 12, 20, 9, 0));
+            assertThat(due(s)).as("새로 센 날이 늦으면 그날").isEqualTo("2026-12-28");
+        } finally {
+            confirmDays(7);
+        }
+    }
+
+    @Test
+    @DisplayName("예정일: 나눠 배송하면 마지막 박스가 도착한 날부터 센다. 배치가 며칠 멈췄다 두 번 돌아도 확정은 한 번")
+    void dueOnSplitAndRerun() {
+        Shipped s = shipped(2, 1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 9, 12, 0));
+        deliver(s.waybillIds().get(0), LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(due(s)).isNull();
+        deliver(s.waybillIds().get(1), LocalDateTime.of(2026, 12, 9, 11, 0));
+        assertThat(due(s)).isEqualTo("2026-12-17");
+        clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 20, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        int n = itemHist(s.orderItemId()).size();
+        clock.set(LocalDateTime.of(2026, 12, 21, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isZero();
+        assertThat(itemHist(s.orderItemId())).hasSize(n);
+        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("예정일: 기준을 몰라 비어 있는 옛 상품은 자동으로 확정하지 않고, 고객은 직접 확정할 수 있다 (OC-397 답 전)")
+    void emptyDueWaits() {
+        Shipped s = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", s.orderItemId());
+        clock.set(LocalDateTime.of(2027, 1, 30, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("DELIVERED");
+        assertThat(seen(s)).isNull();
+        ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, s.orderNo(), s.orderItemNo()));
+        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-113 A)
