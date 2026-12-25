@@ -6,13 +6,14 @@
 
     <sql id="upd">UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}</sql>
 
-    <!-- 옮길 때가 된 주문 (IM-860 B): 탈퇴 회원의 끝난 주문(보유 기한이 정해짐, 결제 만료는 30일 뒤 통째로 지워져 뺌), 끝나지 않은 환불 없음,
+    <!-- 옮길 때가 된 주문 (IM-860 B): 탈퇴 회원의 끝난 주문(보유 기한이 정해짐, 결제 만료는 30일 뒤 통째로 지워져 뺌), 끝나지 않은 환불과 클레임 없음 (STB-92),
          반품되지 않고 남은 수량이 있는 상품의 청약철회 기간(배송 완료 일자 + 7일)이 지남. 매일 검증 WITHDRAWN_ORDER_PII도 같은 조건을 하루 늦춰 쓴다 -->
     <sql id="target">
         o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_EXPIRED' AND o.PAYMENT_COMPLETED_AT IS NOT NULL
         AND d.PII_RETENTION_END_DT IS NOT NULL AND d.PII_PURGED_AT IS NULL AND d.PII_RETENTION_END_DT &gt;= #{today}
         AND NOT EXISTS (SELECT 1 FROM SYS_PII_ARCHIVE a WHERE a.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND a.SOURCE_ROW_ID = o.ORDER_ID)
         AND NOT EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED')
+        AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM c WHERE c.ORDER_ID = o.ORDER_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
         AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL x ON x.ORDER_ITEM_ID = i.ORDER_ITEM_ID
                          WHERE i.ORDER_ID = o.ORDER_ID AND i.ORDER_QTY &gt; x.CANCELED_QTY + x.RETURNED_QTY
                            AND x.DELIVERED_AT &gt;= DATE_SUB(#{today}, INTERVAL #{withdrawalDays} DAY))

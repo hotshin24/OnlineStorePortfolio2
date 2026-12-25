@@ -95,6 +95,7 @@ class ShortageReshipTest {
     @Autowired OrderCreateService orders;
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
+    @Autowired com.shop.delivery.carrier.FakeCourierClient carrier;
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
@@ -184,6 +185,19 @@ class ShortageReshipTest {
 
     /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고, 박스마다 boxQty만큼 담아 12-06 12:00에 출발시킨다. 박스 합계가 qty보다 작으면 나머지는 출고 요청에 남는다 */
     private Shipped shipped(int qty, int... boxQty) {
+        Shipped o = opened(qty);
+        List<Long> waybills = new ArrayList<>();
+        for (int q : boxQty) {
+            IssuedWaybill w = asWorker(() -> work.issueWaybill(o.shipmentId(), List.of(new PackLine(o.requestItemId(), q)), "MEDIUM"));
+            asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
+            waybills.add(w.waybillId());
+        }
+        assertThat(asWorker(() -> work.dispatch(o.shipmentId())).done()).isTrue();
+        return new Shipped(o.orderId(), o.orderNo(), o.orderItemId(), o.orderItemNo(), o.requestId(), o.requestItemId(), o.shipmentId(), waybills);
+    }
+
+    /** 결제하고 작업 지시한 뒤 출고만 만든 상태 (박스 없음) */
+    private Shipped opened(int qty) {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
                 "101동 1001호", "DOOR", null, null, null, null);
         List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, qty));
@@ -206,14 +220,7 @@ class ShortageReshipTest {
         long reqItem = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
         assertThat(asWorker(() -> work.release(req)).done()).isTrue();
         ShipmentRow s = asWorker(() -> work.createShipment(List.of(req)));
-        List<Long> waybills = new ArrayList<>();
-        for (int q : boxQty) {
-            IssuedWaybill w = asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, q)), "MEDIUM"));
-            asWorker(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
-            waybills.add(w.waybillId());
-        }
-        assertThat(asWorker(() -> work.dispatch(s.shipmentId)).done()).isTrue();
-        return new Shipped(orderId, orderNo, l(oi.get("ORDER_ITEM_ID")), (String) oi.get("ORDER_ITEM_NO"), req, reqItem, s.shipmentId, waybills);
+        return new Shipped(orderId, orderNo, l(oi.get("ORDER_ITEM_ID")), (String) oi.get("ORDER_ITEM_NO"), req, reqItem, s.shipmentId, List.of());
     }
 
     private static String key() {
@@ -289,6 +296,7 @@ class ShortageReshipTest {
 
     /** 2벌을 한 박스로 보내 12-07 10:00 배송 완료, 지금 시각 12-07 12:00 */
     private Shipped deliveredTwo() {
+        clock.set(NOW);
         Shipped s = shipped(2, 2);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
@@ -491,6 +499,90 @@ class ShortageReshipTest {
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-138 A)
+
+    @Test
+    @DisplayName("같은 재발송 요청이 두 번 (STB-94): 행 버전을 보지 않으면 요청과 재고 할당이 두 번 되고, 화면에서 본 행 버전을 주면 차례로 와도 함께 와도 한 번만 된다")
+    void sameReshipTwice() throws Exception {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst();
+        confirmLine(w, s.requestItemId(), 2, "WAREHOUSE_OMISSION", 0, null);
+        int allocated = ((Number) stock1().get("ALLOCATED_QTY")).intValue();
+        reship(w, s.requestItemId(), 1);   // 막기 전의 모양: 남은 미수령이 있으면 똑같은 두 번째 요청도 받는다
+        reship(w, s.requestItemId(), 1);
+        assertThat(reships(w)).isEqualTo(2);
+        assertThat(((Number) stock1().get("ALLOCATED_QTY")).intValue()).isEqualTo(allocated + 2);
+
+        Shipped t = deliveredTwo();
+        long v = t.waybillIds().getFirst();
+        confirmLine(v, t.requestItemId(), 2, "WAREHOUSE_OMISSION", 0, null);
+        allocated = ((Number) stock1().get("ALLOCATED_QTY")).intValue();
+        long seen = l(waybillItem(v, t.requestItemId()).get("ROW_VER"));
+        Callable<ReshipResult> request = () -> asWorker(() -> shortages.requestMissingReship(v, List.of(new ReshipInput(t.requestItemId(), 1, seen))));
+        assertThat(together(request)).isEqualTo(1);
+        code(() -> { try { request.call(); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e); } }, ErrorCode.ROW_VERSION_CONFLICT);
+        assertThat(reships(v)).isEqualTo(1);
+        assertThat(((Number) stock1().get("ALLOCATED_QTY")).intValue()).isEqualTo(allocated + 1);
+        // 화면을 다시 읽으면 남은 1벌은 일부러 나눠 보낼 수 있다
+        long now = l(waybillItem(v, t.requestItemId()).get("ROW_VER"));
+        asWorker(() -> shortages.requestMissingReship(v, List.of(new ReshipInput(t.requestItemId(), 1, now))));
+        assertThat(reships(v)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("같은 송장 발번 요청이 두 번 (STB-94): 행 버전을 보지 않으면 박스와 송장이 두 개 되고, 화면에서 본 행 버전을 주면 한 번만 되며 택배사에도 새 송장을 청하지 않는다")
+    void sameWaybillTwice() throws Exception {
+        Shipped s = opened(2);
+        for (int i = 0; i < 2; i++) asWorker(() -> work.issueWaybill(s.shipmentId(), List.of(new PackLine(s.requestItemId(), 1)), "MEDIUM"));
+        assertThat(boxes(s.shipmentId())).isEqualTo(2);
+
+        Shipped t = opened(2);
+        long seen = requestItemVer(t.requestItemId());
+        Callable<IssuedWaybill> request = () -> asWorker(() -> work.issueWaybill(t.shipmentId(), List.of(new PackLine(t.requestItemId(), 1, seen)), "MEDIUM"));
+        assertThat(together(request)).isEqualTo(1);
+        code(() -> { try { request.call(); } catch (RuntimeException e) { throw e; } catch (Exception e) { throw new IllegalStateException(e); } }, ErrorCode.ROW_VERSION_CONFLICT);
+        assertThat(boxes(t.shipmentId())).isEqualTo(1);
+        String no = (String) shipment(t.shipmentId()).get("SHIPMENT_NO");
+        assertThat(carrier.calls("ISSUE:" + no + ":1")).isPositive();
+        assertThat(carrier.calls("ISSUE:" + no + ":2")).as("거절될 요청이 택배사에 두 번째 송장을 만들지 않음").isZero();
+        long now = requestItemVer(t.requestItemId());
+        asWorker(() -> work.issueWaybill(t.shipmentId(), List.of(new PackLine(t.requestItemId(), 1, now)), "MEDIUM"));
+        assertThat(boxes(t.shipmentId())).isEqualTo(2);
+    }
+
+    /** 같은 요청 둘을 함께 보내 된 수. 안 된 것은 행 버전이나 상태 충돌이어야 한다 */
+    private static <T> int together(Callable<T> request) throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        int ok = 0;
+        try {
+            List<Future<T>> fs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) fs.add(ex.submit(() -> { go.await(); return request.call(); }));
+            go.countDown();
+            for (Future<T> f : fs) {
+                try {
+                    f.get(60, TimeUnit.SECONDS);
+                    ok++;
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOfSatisfying(BusinessException.class, b -> assertThat(b.code()).isIn(ErrorCode.ROW_VERSION_CONFLICT, ErrorCode.SHIPMENT_STATE_CONFLICT));
+                }
+            }
+        } finally {
+            ex.shutdownNow();
+        }
+        return ok;
+    }
+
+    private int reships(long waybillId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SOURCE_SHIPMENT_WAYBILL_ID = ?", Integer.class, waybillId);
+    }
+
+    private int boxes(long shipmentId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", Integer.class, shipmentId);
+    }
+
+    private long requestItemVer(long id) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, id);
+    }
 
     @Test
     @DisplayName("동시성: 미수령 1벌에 재발송 1벌 요청 두 건이 함께 오면 하나만 만들어진다")
