@@ -21,6 +21,10 @@ public class SupplyLedgerRow extends Audited {
     public Long approvedByAdminUserId;
     public Integer approvalThresholdQty;
     public String reasonNoteCn;
+    /** 창고 이동 번호 TF + 연월일 6자리 + - + 순번 4자리 (IC-603 A) */
+    public String stockTransferNo;
+    public Long counterpartSupplyStockId;
+    public Long disposalWorkId;
     /** 조회할 때만: 이미 되돌린 행인지 */
     public boolean reversed;
 }
