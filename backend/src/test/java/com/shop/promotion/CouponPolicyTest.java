@@ -298,6 +298,19 @@ class CouponPolicyTest {
     }
 
     @Test
+    @DisplayName("동시성: 맞는 코드를 40번 함께 넣으면 쿠폰은 한 장이고 모두 그 쿠폰을 돌려받는다. 틀렸다는 답이 없고 틀린 횟수도 늘지 않는다. 틀린 코드 40번은 10번만 세고 나머지는 막는다")
+    void codeTogether() throws Exception {
+        create(code("RIGHT").build());
+        clock.set(START);
+        List<String> same = together(java.util.stream.IntStream.range(0, 40).<Callable<String>>mapToObj(i -> () -> outcome(() -> issue.enterCode(3, "RIGHT", 0))).toList());
+        assertThat(same).containsOnly("OK");
+        assertThat(count("PRM_MEMBER_COUPON")).isEqualTo(1);
+        List<String> wrong = together(java.util.stream.IntStream.range(0, 40).<Callable<String>>mapToObj(i -> () -> outcome(() -> issue.enterCode(3, "WRONG" + i, 0))).toList());
+        assertThat(wrong.stream().filter("COUPON_CODE_INVALID"::equals).count()).isEqualTo(10);
+        assertThat(wrong.stream().filter("COUPON_CODE_TOO_MANY_ATTEMPTS"::equals).count()).isEqualTo(30);
+    }
+
+    @Test
     @DisplayName("관리자 지급: 한 명이 거절돼도 나머지는 받고, 같은 요청 키를 다시 보내면 또 주지 않는다")
     void grant() {
         String no = create(code("ANY1").build()).policy().discountPolicyNo;
