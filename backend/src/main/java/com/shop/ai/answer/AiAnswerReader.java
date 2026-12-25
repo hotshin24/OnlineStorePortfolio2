@@ -197,7 +197,10 @@ public class AiAnswerReader {
         }
         List<Source> sources = new ArrayList<>();
         evidence.forEach((ref, o) -> { if (used.contains(ref)) sources.add(new Source(rules.toolNames().getOrDefault(o.tool(), o.tool()), null, o.asOf().toString())); });
-        return new AiAnswer(said.isEmpty() ? AiPhrases.CANNOT : String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written);
+        if (said.isEmpty()) said.add(AiPhrases.CANNOT);
+        said.remove(AiPhrases.HUMAN);
+        said.add(AiPhrases.HUMAN);
+        return new AiAnswer(String.join("\n", said), tables, links(a, rules), phrases.checkPoints(evidence), List.of(), List.of(), sources, missing.stream().distinct().toList()).withPicks(written);
     }
 
     private static boolean only(JsonNode o, Set<String> keys) { return o.properties().stream().allMatch(e -> keys.contains(e.getKey())); }

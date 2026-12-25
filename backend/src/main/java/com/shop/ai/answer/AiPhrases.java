@@ -13,8 +13,10 @@ import java.util.Map;
  */
 public interface AiPhrases {
 
+    /** 모든 답의 끝에 늘 있는 문장 (AI-표지 B) */
+    String HUMAN = "최종 판단과 승인은 사람이 합니다.";
     /** 고른 것이 하나도 남지 않았을 때 */
-    String CANNOT = "이 자료로는 답할 수 없습니다. 결정은 사람이 합니다.";
+    String CANNOT = "이 자료로는 답할 수 없습니다.";
     int MAX = 8;
 
     /**
