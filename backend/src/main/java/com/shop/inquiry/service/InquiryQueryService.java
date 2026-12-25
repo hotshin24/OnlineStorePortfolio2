@@ -95,8 +95,7 @@ public class InquiryQueryService {
         LocalDateTime now = inquiries.now();
         mapper.markRead(q.inquiryId, now);
         Map<String, Object> out = head(q);
-        Map<String, Object> t = mapper.findTargetView(q.inquiryId);
-        for (String k : List.of("orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo")) out.put(k, t.get(k));
+        out.putAll(target(q.inquiryId, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo"));
         LocalDateTime until = "ANSWERED".equals(q.inquiryStatusCd) ? q.answeredAt.plusDays(policy.reopenDays()) : null;
         out.put("replyUntil", until);
         out.put("canReply", !q.ended() && (until == null || now.isBefore(until)));
@@ -153,7 +152,7 @@ public class InquiryQueryService {
         out.put("inquiryId", q.inquiryId);
         out.put("rowVersion", q.rowVer);
         out.put("kind", q.inquiryKindCd);
-        out.putAll(mapper.findTargetView(id));
+        out.putAll(target(id, "orderNo", "orderItemNo", "claimNo", "styleNo", "productName", "parentInquiryNo", "memberNo", "assignedAdminName"));
         out.put("requestChannel", q.requestChannelCd);
         out.put("salesChannel", q.salesChannelCd);
         out.put("dueAt", q.dueAt);
@@ -255,4 +254,11 @@ public class InquiryQueryService {
     static boolean yes(Object v) {
         return v instanceof Number n ? n.intValue() != 0 : Boolean.TRUE.equals(v);
     }
+    /** 칸이 모두 비면 MyBatis는 빈 Map이 아니라 null을 준다: 아무것도 고르지 않은 비회원이나 탈퇴한 회원의 문의 (14번이 찾음) */
+    private Map<String, Object> target(long id, String... keys) {
+        Map<String, Object> t = mapper.findTargetView(id), out = new LinkedHashMap<>();
+        for (String k : keys) out.put(k, t == null ? null : t.get(k));
+        return out;
+    }
+
 }
