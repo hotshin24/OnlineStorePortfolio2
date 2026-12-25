@@ -23,16 +23,13 @@ test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히�
   await expect(d).toBeHidden();
 });
 
-test("사이즈 도우미: 상품 번호를 함께 보내고 Esc로 닫으면 단추로 초점", async ({ page }) => {
+test("Find my size: 글을 묻는 칸이 없고, Esc로 닫으면 단추로 초점", async ({ page }) => {
   await memberSession(page);
-  const log = await fakeAi(page, "members", [ok({ text: "Choose M." })]);
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await page.getByRole("button", { name: "Find my size" }).click();
   const d = page.getByRole("dialog", { name: "Shopping assistant" });
-  await d.getByRole("textbox", { name: "Your question" }).fill("I wear a medium.");
-  await d.getByRole("textbox", { name: "Your question" }).press("Enter");
-  await expect(d.getByText("Choose M.")).toBeVisible();
-  expect(log.starts[0].body).toMatchObject({ agentCd: "SIZE_HELPER", context: { screenCd: "PRODUCT_DETAIL", targetNo: "MOCK001" } });
+  await expect(d.getByRole("heading", { name: "Compare measurements" })).toBeVisible();
+  await expect(d.getByRole("textbox", { name: "Your question" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(d).toBeHidden();
   await expect(page.getByRole("button", { name: "Find my size" })).toBeFocused();
@@ -174,7 +171,11 @@ async function expired(page: Page, renewal: (r: Route) => Promise<void>) {
   await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
   await page.route("**/api/members/token/refresh", (r) => (++n.refresh === 1 ? json(r, { accessToken: old, identityReverificationRequired: false }) : renewal(r)));
   const guard = (r: Route, body: unknown) => (r.request().headers().authorization === `Bearer ${old}` ? json(r, { code: "UNAUTHORIZED" }, 401) : json(r, body));
-  await page.route("**/api/members/me/addresses", (r) => guard(r, { maxCount: 20, items: [] }));
+  // 주소와 견적 가운데 어느 것이 먼저 끝날지는 정해져 있지 않다. 두 요청이 모두 옛 토큰으로 나간 뒤에 답한다
+  await page.route("**/api/members/me/addresses", async (r) => {
+    for (let i = 0; i < 100 && !n.quote.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return guard(r, { maxCount: 20, items: [] });
+  });
   await page.route("**/api/members/orders/quote", (r) => (n.quote.push(r.request().headers().authorization), guard(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] })));
   await page.goto(`${CUSTOMER}/checkout`);
   await expect.poll(() => n.refresh).toBeGreaterThan(1);
