@@ -52,6 +52,9 @@ class AiCatalogTest {
                 assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 (AI-85 B)").isEqualTo(2L * d.caps().requestOutputTokens());
             }
         });
+        assertThat(all.get("PRODUCT_FINDER").caps().fullCost()).as("한 건 상한 (대기-52 A)").isEqualByComparingTo("0.0064");
+        assertThat(all.get("SIZE_HELPER").caps().fullCost()).isEqualByComparingTo("0.0045");
+        assertThat(all.values()).allSatisfy(d -> assertThat(d.timing().maxRetries()).isEqualTo(1));
         assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
         assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
         assertThat(AiCatalog.step("product_info", false) + AiCatalog.step("?", false)).doesNotContainPattern("[가-힣]");
