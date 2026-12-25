@@ -40,6 +40,10 @@ FILES = [
     ('V206__mbr_phase2_purge.sql', '회원 개인정보 파기에 제재(끝난 때 + 3년), 법정대리인 동의(파기 예정일), 계정 병합 이력(10년)을 더함 (C-245 A, C-89, C-93, C-96, C-181 B). 문장은 15번', '', [
         ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
     ]),
+    # V206이 한 일을 모두 담아 다시 만든다
+    ('V216__mbr_merge_evidence_guard.sql', '계정 병합 이력의 10년 파기가 증빙 파일이 남은 행을 건너뜀 (C-338 A). 문장은 15번', '', [
+        ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL_EVIDENCE, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
+    ]),
 ]
 
 

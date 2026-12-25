@@ -73,11 +73,15 @@ UNITS = [
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
-    {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
-    {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
-    {'file': 'V203__mbr_ord_phase2.sql', 'basis': 'C-318 A, C-320 A~C-322 A, C-327 A, C-328 조건부 A, NS-125 A, OC-390 A, OC-393 A (2026-12-25 승인)',
+    {'file': 'V200__prm_budget_reason.sql', 'merged': True, 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
+    {'file': 'V202__mbr_saved_payment_method.sql', 'merged': True, 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
+    {'file': 'V203__mbr_ord_phase2.sql', 'merged': True, 'basis': 'C-318 A, C-320 A~C-322 A, C-327 A, C-328 조건부 A, NS-125 A, OC-390 A, OC-393 A (2026-12-25 승인)',
      'tables': [('cols', x) for x in ('MBR_ACCOUNT_MERGE_HIST', 'MBR_PROFILE_IMAGE', 'MBR_LEGAL_GUARDIAN_CONSENT', 'MBR_MEMBER_ELIGIBILITY')] + [('ord', 'ORD_GUEST_ORDER_DETAIL'), ('ord', 'ORD_ORDER_SUPPLEMENT')]},
-    {'file': 'V204__code_mbr_ord_phase2.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V204__code_mbr_ord_phase2.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # V200~V204는 2번과 26번에 넘긴 뒤라 못박는다. V212, V215는 손으로 쓴 파일이라 여기에 적지 않는다
+    {'file': 'V211__mbr_merge_evidence.sql', 'basis': 'C-338 A (2026-12-25 13:03 승인), 확정설계_회원.md 3장', 'changes': [('MBR_ACCOUNT_MERGE_HIST', '*')]},
+    {'file': 'V213__pay_withdrawal_forfeiture.sql', 'basis': 'PYC-244 B (2026-12-25 13:03 승인), 확정설계_결제.md 끝', 'changes': [('PAY_POINT_LEDGER', '*')]},
+    {'file': 'V214__code_merge_forfeiture.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

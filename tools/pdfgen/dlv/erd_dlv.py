@@ -120,10 +120,6 @@ ROUTE = {
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_WAYBILL_ACCIDENT'): ([(1920, 1286), (1920, 1894)], 'exitX=1;exitY=0.8;entryX=0;entryY=0.25;', (-0.3, -10)),
     ('DLV_PICKUP_STATUS_HIST', 'DLV_PICKUP_STATUS_HIST'): ([(1148, 1210), (1230, 1210), (1230, 1269)], 'exitX=0.9;exitY=0;entryX=1;entryY=0.5;', (0, -12)),
     # 사고 담당 관리자 (DC-209 A, 2026-12-12): 운송장 → 관리자 사선·회수 추적 이벤트 상자와 겹치지 않게 오른쪽으로 나가 꺾는다
-    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(2440, 555), (2440, 1212)], 'exitX=1;exitY=0.67;entryX=0;entryY=0.2;', (0.1, 0)),
-    ('DLV_COURIER_RATE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2410, 567), (2410, 1223)], 'exitX=1;exitY=0.88;entryX=0;entryY=0.4;', (0.2, 0)),
-    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'REGISTERED_BY_ADMIN_USER_ID'): ([(3010, 338), (3010, 1218)], 'exitX=1;exitY=0.3;entryX=1;entryY=0.3;', (-0.2, 0)),
-    ('DLV_REMOTE_AREA_POSTCODE', 'SYS_ADMIN_USER', 'VERIFIED_BY_ADMIN_USER_ID'): ([(2980, 361), (2980, 1241)], 'exitX=1;exitY=0.7;entryX=1;entryY=0.7;', (-0.1, 0)),
     ('DLV_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2700, 989)], 'exitX=1;exitY=0.5;entryX=0.5;entryY=0;', (-0.3, -10)),
     ('DLV_PICKUP_WAYBILL_ACCIDENT', 'SYS_ADMIN_USER'): ([(2480, 1897), (2480, 1241)], 'exitX=1;exitY=0.3;entryX=0;entryY=0.7;', (0.2, 0)),
     ('DLV_PICKUP_WAYBILL', 'SYS_EXTERNAL_VENDOR'): ([(1860, 1660), (1860, 1120), (2900, 1120), (2900, 545)], 'exitX=1;exitY=0.4;entryX=1;entryY=0.5;'),
