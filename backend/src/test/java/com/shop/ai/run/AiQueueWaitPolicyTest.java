@@ -124,7 +124,7 @@ class AiQueueWaitPolicyTest {
     private void change(String value, int expected) throws Exception {
         Map<String, Object> v = jdbc.queryForMap("SELECT CODE_ID, ROW_VER FROM SYS_CODE WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='RUN_QUEUE_WAIT_LIMIT'");
         var r = mvc.perform(with(put("/api/admin/codes/policies/" + v.get("CODE_ID"))).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\": \"" + value + "\", \"rowVer\": " + v.get("ROW_VER") + "}")).andExpect(status().is(expected));
+                .content("{\"value\": \"" + value + "\", \"reason\": \"시험\", \"rowVer\": " + v.get("ROW_VER") + "}")).andExpect(status().is(expected));
         if (expected == 400) r.andExpect(jsonPath("$.code").value("POLICY_VALUE_INVALID"));
     }
 

@@ -30,6 +30,7 @@ import java.util.Map;
  * 관리자 공통코드·정책값 API 6개 (관리자 운영 화면 ④, 공통코드 CM-19 A~CM-25 A, 구현 IM-572 A).
  * <ul>
  *   <li>그룹 목록·그룹 상세(값·쓰는 컬럼)는 (SYS_CODE, READ), 그룹 수정·값 추가·값 수정·정책값 수정은 (SYS_CODE, WRITE).</li>
+ *   <li>정책값 수정 본문에는 까닭 reason(1~500자)이 필수다 (CM-61 A, STB-127).</li>
  *   <li>수정 본문에는 화면에서 본 행 버전 rowVer가 필요하다. 다르면 409 ROW_VERSION_CONFLICT (CM-25 A).</li>
  *   <li>바뀐 값은 데이터 변경 로그(SY-78 A), 값 추가는 작업 로그 CREATE, 수정은 작업 로그 UPDATE에 바뀐 항목 이름만.</li>
  * </ul>
@@ -99,7 +100,7 @@ public class AdminCodeController {
         Object[] ba = codes.updatePolicy(codeId, body);
         CodeRows.Value v = codes.value(codeId);
         if (!java.util.Objects.equals(ba[0], ba[1]))
-            log(p, req, "UPDATE", "SYS_CODE", codeId, Map.of("작업", "정책값 수정", "그룹", v.codeGroupCd, "정책 키", v.codeCd, "바뀐 항목", List.of("ATTR1_VAL")));
+            log(p, req, "UPDATE", "SYS_CODE", codeId, Map.of("작업", "정책값 수정", "그룹", v.codeGroupCd, "정책 키", v.codeCd, "바뀐 항목", List.of("ATTR1_VAL"), "까닭", String.valueOf(body.get("reason")).strip()));
         return codes.group(v.codeGroupCd);
     }
 
