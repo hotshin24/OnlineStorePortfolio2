@@ -195,6 +195,7 @@ class InquiryIndependentTest {
         Random r = new Random(23_118L * info.getCurrentRepetition());
         log.append("seed ").append(info.getCurrentRepetition());
         List<Q> all = new ArrayList<>();
+        Set<LocalDate> closedOn = new HashSet<>();
         for (int step = 0; step < 40; step++) {
             LocalDateTime now = LocalDateTime.now(clock);
             int dice = r.nextInt(100);
@@ -245,7 +246,9 @@ class InquiryIndependentTest {
                 clock.set(now.plusHours(1 + r.nextInt(100)));
                 say("시간");
             } else {
-                assertThat(jobs.autoClose().batchRunStatusCd).isEqualTo("SUCCEEDED");
+                boolean first = closedOn.add(now.toLocalDate());   // 하루 한 번 작업: 같은 날 다시 부르면 아무 일도 하지 않는다
+                assertThat(jobs.autoClose().batchRunStatusCd).as(log + " | 자동 종료").isEqualTo(first ? "SUCCEEDED" : "SKIPPED");
+                if (!first) continue;
                 for (Q x : all) if (!x.held && ((x.status.equals("ANSWERED") && !x.answeredAt.plusDays(7).isAfter(now)) || (x.status.equals("WAITING_CUSTOMER") && !x.askedAt.plusDays(7).isAfter(now)))) x.status = "CLOSED";
                 say("자동종료");
             }
