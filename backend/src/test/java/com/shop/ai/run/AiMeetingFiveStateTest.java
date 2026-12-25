@@ -42,6 +42,7 @@ class AiMeetingFiveStateTest extends AiHostileBase {
         model.thenTools(DAILY, new ToolCall("z", "batch_runs", Map.of())).thenText(DAILY, json("실행 이력을 읽었습니다."));
         AiSubject s = login(1);
         Map<String, Object> r = ask(s, MEETING, "five-meet-" + key, "오늘 급한 일을 정리해 주세요.");
+        model.clear();   // 쓰지 않은 단계(읽은 부분이 하나면 차례를 묻지 않는다)가 다음 회의로 넘어가지 않게
         assertThat(runs.get(s, (String) r.get("runNo")).get("children")).as("다시 열어도 같다: " + key).isEqualTo(r.get("children"));
         return r;
     }
