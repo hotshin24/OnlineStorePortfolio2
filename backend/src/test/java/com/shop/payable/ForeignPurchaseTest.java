@@ -6,6 +6,7 @@ import com.shop.importing.service.CargoShipmentService.Item;
 import com.shop.importing.service.CargoShipmentService.QtyFix;
 import com.shop.importing.service.ExchangeRateService;
 import com.shop.importing.service.LandedCostChargeService;
+import com.shop.landedcost.service.FreightEstimateService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
 import com.shop.payable.service.SupplierPaymentService.PaymentForm;
 import com.shop.production.service.ProductionPlanService;
@@ -37,6 +38,7 @@ class ForeignPurchaseTest extends PayableTestSupport {
     @Autowired CargoShipmentService cargo;
     @Autowired ProductionPlanService plans;
     @Autowired LandedCostChargeService charges;
+    @Autowired FreightEstimateService estimates;
     @Autowired com.shop.payable.service.PurchaseLedgerService ledgerService;
 
     @Test
@@ -139,6 +141,50 @@ class ForeignPurchaseTest extends PayableTestSupport {
         charge(s[0], "SEA_FREIGHT", 60_000);
         assertThat(costs()).containsExactly("CONFIRMED 60 1214250 20237.5000");   // 1,050,000 + 104,250 + 60,000
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_LANDED_COST_CHARGE WHERE CARGO_SHIPMENT_ID = ? AND CHARGE_STATUS_CD = 'ALLOCATED'", Integer.class, s[0])).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("운임 추정 (WC-454): 100벌을 실은 배의 견적 828,000원에서 도착한 60벌에는 496,800원만 넣는다. 승인 전과 자기 승인으로는 원가에 들어가지 않고, 승인해도 임시다. 청구서가 오면 금액만 바뀌고 기록은 남는다")
+    void freightEstimate() {
+        long[] s = shipped(overseas("FOB"), "FOB", 100);
+        String no = last;
+        var quote = new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "q-1201", dec(828_000));
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);   // 도착한 물건이 없음
+        inspect(receive(no, 60), no, 60);
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, null), ErrorCode.LANDED_COST_CHARGE_INPUT_INVALID);
+        assertThat(as(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF)).get("proposedAmt").toString()).isEqualTo("496800");
+        assertThat(costs()).as("승인 전").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        code(CLERK, () -> estimates.approve(CLERK, s[0], "Q-1201", dec(496_800)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        code(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(500_000)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        as(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(496_800)));
+        assertThat(costs()).as("승인해도 임시").containsExactly("PROVISIONAL 60 1546800 25780.0000");
+        clear(s, 0);
+        assertThat(costs()).as("추정은 온 것으로 치지 않는다").containsExactly("PROVISIONAL 60 1546800 25780.0000");
+
+        inspect(receive(no, 40), no, 40);
+        code(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "Q-9999", dec(700_000)), PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        assertThat(as(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF)).get("proposedAmt").toString()).as("나중에 온 40벌은 남은 몫").isEqualTo("331200");
+        as(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(331_200)));
+
+        charge(s[0], "SEA_FREIGHT", 861_000);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1566600 26110.0000", "CONFIRMED 40 1044400 26110.0000");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ? AND JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.SEA_FREIGHT.\"추정\".\"문서번호\"')) = 'Q-1201'", Integer.class, s[1])).isEqualTo(2);
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("추정을 거두면 원가도 처음으로 돌아가고 다른 견적서로 다시 넣을 수 있다. 두 사람이 함께 승인해도 한 번이다")
+    void withdrawEstimate() throws Exception {
+        long[] s = shipped(overseas("FOB"), "FOB", 60);
+        receive(last, 60);
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "Q-1", dec(60_000)), PDF));
+        assertThat(both(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1", dec(60_000)), BOSS, () -> estimates.approve(BOSS, s[0], "Q-1", dec(60_000)))).filteredOn(x -> x == ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT).hasSize(1);
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1110000 18500.0000");
+        as(CLERK, () -> estimates.remove(s[0], false));
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-2", dec(90_000)), PDF));
+        assertThat(estimates.view(s[0], CLERK)).containsEntry("approvable", false).containsEntry("documentNo", "C-2");
+        assertThat(estimates.view(s[0], OTHER)).containsEntry("approvable", true);
     }
 
     @Test

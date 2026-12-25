@@ -128,7 +128,7 @@ public class SupplierRefundService {
         return checked(files.read(e.get("fileRef").asString()), e.get("sha256").asString());
     }
 
-    static byte[] checked(byte[] body, String sha256) {
+    public static byte[] checked(byte[] body, String sha256) {
         try {
             if (HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body)).equalsIgnoreCase(sha256)) return body;
         } catch (NoSuchAlgorithmException ex) {

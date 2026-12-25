@@ -82,6 +82,9 @@ public class LandedCostAllocator {
             if (est != null && est.get(APPROVED_BY) != null) n.set(ESTIMATE, est);   // 금액은 청구로 바뀌고, 앞서 승인한 추정의 기록은 남는다
             sum = sum.add(share);
         }
+        // 해상으로 추정했는데 항공 청구가 온 것처럼 유형이 달라져도, 승인한 추정의 기록은 금액 없이 남긴다
+        if (old != null) for (Map.Entry<String, JsonNode> e : old.properties()) if (out.get(e.getKey()) == null && e.getValue().get(ESTIMATE) != null && e.getValue().get(ESTIMATE).get(APPROVED_BY) != null)
+            out.putObject(e.getKey()).set(ESTIMATE, e.getValue().get(ESTIMATE));
         c.landedCostJson = out.isEmpty() ? null : JSON.writeValueAsString(out);
         c.landedCostAmt = sum;
     }
