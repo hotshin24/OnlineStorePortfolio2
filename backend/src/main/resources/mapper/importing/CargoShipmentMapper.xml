@@ -166,15 +166,39 @@
           </choose>
          ORDER BY c.RECEIPT_COST_ID FOR UPDATE OF c
     </select>
-    <select id="findCharges" resultType="map">
+    <sql id="chargeCols">
         SELECT c.LANDED_COST_CHARGE_ID, c.BILLING_VENDOR_ID, v.VENDOR_NM AS BILLING_VENDOR_NM, c.LANDED_COST_TYPE_CD, c.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, o.PURCHASE_ORDER_NO, c.CURRENCY_CD, c.CHARGE_FOREIGN_AMT, c.EXCHANGE_RATE_VAL,
                c.CHARGE_KRW_AMT, c.VAT_AMT, c.EVIDENCE_NO, c.EVIDENCE_LINE_SN, c.BILLED_DT, c.EVIDENCE_ISSUED_DT, c.ALLOCATED_AT, c.LATE_CHARGE_YN, c.CHARGE_STATUS_CD, c.CANCEL_REASON_CN, c.ROW_VER, c.CREATED_AT
+    </sql>
+    <sql id="chargeFrom">
           FROM SCM_LANDED_COST_CHARGE c JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = c.BILLING_VENDOR_ID LEFT JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = c.CARGO_SHIPMENT_ID
           LEFT JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = c.PURCHASE_ORDER_ID
+    </sql>
+    <select id="findCharges" resultType="map">
+        <include refid="chargeCols"/><include refid="chargeFrom"/>
         <where>
             <if test="shipmentId != null">c.CARGO_SHIPMENT_ID = #{shipmentId}</if>
             <if test="orderNo != null"> AND o.PURCHASE_ORDER_NO = #{orderNo}</if>
         </where>
          ORDER BY c.LANDED_COST_CHARGE_ID LIMIT 500
     </select>
+    <!-- 업체, 종류, 상태, 늦은 청구로 모아 보기. 선적은 담당 브랜드의 상품이 하나라도 실렸으면, 발주는 그 브랜드면 보인다 -->
+    <sql id="chargeWhere">
+        <where>
+            <if test="f.vendorId != null">c.BILLING_VENDOR_ID = #{f.vendorId}</if>
+            <if test="f.typeCd != null"> AND c.LANDED_COST_TYPE_CD = #{f.typeCd}</if>
+            <if test="f.statusCd != null"> AND c.CHARGE_STATUS_CD = #{f.statusCd}</if>
+            <if test="f.lateOnly"> AND c.LATE_CHARGE_YN = 'Y'</if>
+            <if test="f.from != null"> AND c.BILLED_DT &gt;= #{f.from}</if>
+            <if test="f.to != null"> AND c.BILLED_DT &lt;= #{f.to}</if>
+            <if test="f.brands != null"> AND (EXISTS (SELECT 1 FROM PRD_STYLE st WHERE st.STYLE_ID = o.STYLE_ID AND st.BRAND_ID IN <foreach collection="f.brands" item="b" open="(" separator="," close=")">#{b}</foreach>)
+                OR EXISTS (SELECT 1 FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID JOIN SCM_PURCHASE_ORDER so ON so.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID
+                           JOIN PRD_STYLE st ON st.STYLE_ID = so.STYLE_ID WHERE i.CARGO_SHIPMENT_ID = c.CARGO_SHIPMENT_ID AND st.BRAND_ID IN <foreach collection="f.brands" item="b" open="(" separator="," close=")">#{b}</foreach>))</if>
+        </where>
+    </sql>
+    <select id="searchCharges" resultType="map">
+        <include refid="chargeCols"/><include refid="chargeFrom"/><include refid="chargeWhere"/>
+         ORDER BY c.BILLED_DT DESC, c.LANDED_COST_CHARGE_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countCharges" resultType="long">SELECT COUNT(*) <include refid="chargeFrom"/><include refid="chargeWhere"/></select>
 </mapper>

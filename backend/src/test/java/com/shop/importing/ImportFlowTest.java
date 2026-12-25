@@ -325,6 +325,13 @@ class ImportFlowTest {
         code(() -> charges.register(charge(id, no, "INV-78", null)), ErrorCode.LANDED_COST_CHARGE_INPUT_INVALID);
         as(() -> charges.register(charge(null, no, "INV-78", null)));
         assertThat(heard.calls).contains("부대비 선적", "부대비 발주");
+        long brand = jdbc.queryForObject("SELECT st.BRAND_ID FROM SCM_PURCHASE_ORDER o JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE o.PURCHASE_ORDER_NO = ?", Long.class, no);
+        assertThat(queries.charges(find(null, false, List.of(brand)), 1, 50).totalCnt()).as("줄 2, 다시 넣은 것, 발주, 취소한 것").isEqualTo(4);
+        assertThat(queries.charges(find("CANCELED", false, null), 1, 50).items()).extracting(m -> m.get("landedCostChargeId")).containsExactly(first);
+        assertThat(queries.charges(find("RECEIVED", false, null), 2, 2).items()).hasSize(1);
+        assertThat(queries.charges(find(null, true, null), 1, 50).totalCnt()).isZero();
+        assertThat(queries.charges(find(null, false, List.of(-1L)), 1, 50).totalCnt()).as("다른 브랜드").isZero();
+        code(() -> queries.charges(find("DONE", false, null), 1, 50), ErrorCode.CARGO_SHIPMENT_INPUT_INVALID);
         clean();
     }
 
@@ -354,6 +361,10 @@ class ImportFlowTest {
     /** 상품 대가만 있고 부가세는 두 상품에 절반씩 */
     private CustomsItem item(long id, String rt, String evidence, String goods, String duty) {
         return new CustomsItem(id, "6202.40-0000", dec(rt), evidence, dec(goods), dec("0"), dec("0"), dec("0"), dec("0"), dec(duty), dec("142228"));
+    }
+
+    private com.shop.importing.mapper.CargoShipmentMapper.ChargeFilter find(String status, boolean late, List<Long> brands) {
+        return new com.shop.importing.mapper.CargoShipmentMapper.ChargeFilter(forwarder, null, status, late, null, null, brands);
     }
 
     private LandedCostChargeService.Form charge(Long shipmentId, String orderNo, String evidence, Integer line) {
