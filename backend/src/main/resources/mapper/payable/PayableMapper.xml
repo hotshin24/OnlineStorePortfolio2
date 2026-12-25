@@ -11,7 +11,7 @@
 
     <!-- 납품 ${t}의 살아 있는 판단 수량 (WC-440 A). 바꾼 판단(REVERSAL)은 앞 판단의 수량을 빼는 항목으로 뒤에 더해져 있다 -->
     <sql id="decisions">JSON_TABLE(COALESCE(${t}.INSPECTION_DECISION_JSON, JSON_ARRAY()), '$[*]' COLUMNS (KIND VARCHAR(20) PATH '$.kind', REV VARCHAR(20) PATH '$.reversedKind', DECISION VARCHAR(10) PATH '$.decision', QTY BIGINT PATH '$.qty')) j</sql>
-    <sql id="decidedQty">(SELECT COALESCE(SUM(IF(j.KIND = 'REVERSAL', -j.QTY, j.QTY)), 0) FROM <include refid="decisions"/> WHERE j.DECISION = '${decision}' AND IF(j.KIND = 'REVERSAL', j.REV, j.KIND) = '${kind}')</sql>
+    <sql id="decidedQty">(SELECT COALESCE(SUM(IF(j.KIND = 'REVERSAL', -j.QTY, j.QTY)), 0) FROM <include refid="com.shop.payable.mapper.PayableMapper.decisions"/> WHERE j.DECISION = '${decision}' AND IF(j.KIND = 'REVERSAL', j.REV, j.KIND) = '${kind}')</sql>
 
     <select id="findLiveConfirmIdsOfLine" resultType="long">
         SELECT g.PURCHASE_LEDGER_ID FROM SCM_PURCHASE_LEDGER g WHERE g.RECEIPT_LINE_ID = #{receiptLineId} AND g.PURCHASE_LEDGER_EVENT_CD = 'CONFIRM'
