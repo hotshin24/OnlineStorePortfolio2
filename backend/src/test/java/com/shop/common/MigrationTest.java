@@ -50,7 +50,7 @@ class MigrationTest {
                 .contains("DLV_SHIPMENT:WRITE", "PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "SYS_ADMIN_USER:READ", "INV_STOCK:WRITE", "INV_STOCK:APPROVE",
                         "ORD_ORDER:PII_UNMASK", "MBR_MEMBER:READ", "SYS_STAT_SALES:EXPORT", "SYS_NOTIFICATION:WRITE", "SYS_BATCH:READ")
                 .doesNotContain("SHIPMENT:WRITE", "STOCK_ADJUST:WRITE", "STOCK:READ", "ADMIN_USER:READ");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(318);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION", Integer.class)).isEqualTo(320);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
