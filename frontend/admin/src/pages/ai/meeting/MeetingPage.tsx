@@ -6,7 +6,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiRun, type AiTurn } from "../../../lib/aiRun";
 import { shortDateTime } from "../../../lib/format";
-import { childrenOf, complete, followStyles, isEnded, isSkipped, missingWith, readTime, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
+import { childrenOf, complete, followStyles, isEnded, isSkipped, missingWith, readTime, renamed, readLabel, readMeeting, readOf, systemCheckText, usable, wrote, type Child, type Meeting } from "../../../lib/meeting";
 import { useMeetingVoice } from "../../../lib/meetingVoice";
 import { AI_BADGE } from "../../../config/codes";
 import { faceOf, TEXT } from "../../../config/meetingText";
@@ -16,7 +16,7 @@ import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import table from "../../../components/ui/Table.module.css";
 import { AgentCards, Insight, OpsInline, pickMetrics, Timeline, useClock } from "./Stage";
-import { Compare } from "./Compare";
+import { Compare, useTotalStock } from "./Compare";
 import { AskBox, Asked, Past } from "./Rounds";
 import { useStyleCard } from "./styleCard";
 import stage from "./Stage.module.css";
@@ -120,8 +120,9 @@ function Stage({ run, runNo, question, done, again }: { run?: AiRun; runNo?: str
   const [ops, setOps] = useState(false), [live, setLive] = useState(false);
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
   const ok = done && (run!.status === "SUCCEEDED" || run!.status === "PARTIALLY_SUCCEEDED"), found = ok ? readMeeting(run!.answer) : null;
-  const { first, others } = pickMetrics(found, question);
+  const { first, others } = pickMetrics(found, question), { data: me } = useMe();
   const card = useStyleCard(first?.styleNo, first?.stock?.what);
+  const total = useTotalStock(first?.stock ? first.styleNo : undefined);
   const reads = new Map((l ?? []).map((c) => [c.agentCd, readOf(c, found)])), labels = new Map((l ?? []).flatMap((c) => { const x = readLabel(c, readOf(c, found), done); return x ? [[c.agentCd, x] as const] : []; }));
   useEffect(() => {
     if (live && ok) top.current?.scrollIntoView({ block: "start" });
@@ -139,7 +140,8 @@ function Stage({ run, runNo, question, done, again }: { run?: AiRun; runNo?: str
         <ol className={stage.steps} aria-label="진행 단계">{TEXT.steps.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined}>{x}</li>)}</ol>
         <p className={stage.timer}>경과 시간 <b>{(clock.elapsed / 1000).toFixed(1)}초</b>{runNo && <>실행 {runNo.slice(0, 8)}</>}</p>
       </div>
-      {first && <Insight m={first} card={card} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
+      {first?.discount && again && done && over.every(good) && <p className={stage.answer} data-say>{TEXT.answerLine(can(me, "SYS_STAT_PRODUCT"))}</p>}
+      {first && <Insight m={first} card={card} total={total} others={others} spots={spots} move={live} fake={readAnswer(run!.answer)?.fake === true} />}
       {first && again && <Compare m={first} unit={card.unit} />}
       {ok && !first && l.length > 0 && <section className={stage.incomplete}>{found && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>}
       {out.length > 0 && <p className={stage.absent}>{TEXT.absent}: {out.map((cd) => faceOf(cd, cd).name).join(", ")}</p>}
@@ -152,17 +154,18 @@ function Stage({ run, runNo, question, done, again }: { run?: AiRun; runNo?: str
 
 function Report({ run }: { run: AiRun }) {
   const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], missing = missingWith(run.missingParts ?? [], all, found);
+  const name = (x: string) => renamed(x, all, (c) => faceOf(c.agentCd, c.name).name), m1 = found?.conflicts[0]?.styleNo, unit = useStyleCard(m1 && found!.conflicts.every((c) => c.styleNo === m1) ? m1 : undefined, undefined).unit;
   const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
   if (!answer) return <p className={form.alert} role="alert">보고서의 형식이 잘못되어 보여 드릴 수 없습니다.</p>;
   return (
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
-        {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {missing.join(", ")}. {TEXT.notNormal}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{answer.text}</span></p>
+        {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {found?.systemCheck && <p className={form.small}><b>매일 검증</b> {systemCheckText(found.systemCheck).join(" · ")}{found.systemCheck.readAt && ` · ${shortDateTime(found.systemCheck.readAt)} 기준`}</p>}
-        {found ? <Conflicts m={found} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
+        {found ? <Conflicts m={found} name={name} unit={unit} /> : all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         {answer.links.length > 0 && <section><h3>확인할 화면</h3><ul>{answer.links.map((l) => <li key={l.path + l.label}><Link className={form.textLink} to={l.path}>{l.label}</Link></li>)}</ul></section>}
         {parts.length > 0 && (
           <details>
@@ -182,13 +185,14 @@ function Report({ run }: { run: AiRun }) {
             </div>
           </details>
         )}
-        {found && found.basis.length > 0 && <BasisTable l={found.basis} />}
+        {found && found.basis.length > 0 && <BasisTable l={found.basis.map((b) => ({ ...b, agent: name(b.agent) }))} />}
       </div>
     </SectionCard>
   );
 }
 
-function Conflicts({ m }: { m: Meeting }) {
+/** name: 서버의 도우미 이름을 화면의 이름으로, unit: 상품이 하나일 때 그 상품을 세는 말 */
+function Conflicts({ m, name, unit }: { m: Meeting; name: (s: string) => string; unit: string }) {
   const { data: me } = useMe();
   return (
     <section>
@@ -198,7 +202,7 @@ function Conflicts({ m }: { m: Meeting }) {
         {m.conflicts.map((c) => (
           <li key={c.styleNo + c.pair}>
             <h4>{c.styleNo} · {c.pair}</h4>
-            <ul>{c.sides.map((s) => <li key={s.agent + s.fact}>{s.agent}: {s.fact}</li>)}</ul>
+            <ul>{c.sides.map((s) => <li key={s.agent + s.fact}>{name(s.agent)}: {/^(재고|판매 순위) /.test(s.fact) ? s.fact.replace(/(\d)장/g, `$1${unit}`) : s.fact}</li>)}</ul>
             <div className={page.rowTools}>
               {can(me, "INV_STOCK") && <Link className={form.textLink} to={`/stocks?styleNo=${c.styleNo}`}>{TEXT.links.stock}</Link>}
               {can(me, "PRD_PRICE_CHANGE") && <Link className={form.textLink} to={`/products/price-changes?styleNo=${c.styleNo}`}>{TEXT.links.price}</Link>}
