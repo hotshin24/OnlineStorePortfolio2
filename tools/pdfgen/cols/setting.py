@@ -15,7 +15,7 @@ _p2(X, 38, 'C-326 A', [
    _s('PAYMENT_PIN_LOCKED_AT', '잠긴 때. NULL이면 잠기지 않음. 본인인증으로만 푼다.', _PIN, cons='CK (테이블 수준)')]),
  ('결제 기본값', [_s('LAST_SAVED_PAYMENT_METHOD_ID', '다음 결제 때 먼저 고를 카드. 카드번호가 아니라 저장 결제수단 행의 번호다. 그 행을 지우면 DB가 NULL로 바꾼다. 그 회원의 결제수단인지는 앱 검사 + 매일 검증 (C-67 A).', _PIN, cons='FK → `MBR_SAVED_PAYMENT_METHOD`'),
    _s('CASH_RECEIPT_PURPOSE_CD', '현금영수증 용도를 다시 입력하지 않게 (44-1 D). 용도, 유형, 번호는 셋 다 있거나 셋 다 NULL (CK).', _CR),
-   _s('CASH_RECEIPT_IDENTIFIER_TYPE_CD', '아래 번호가 휴대폰, 현금영수증 전용 카드, 사업자번호 중 무엇인지.', _CR),
+   _s('CASH_RECEIPT_IDENTIFIER_TYPE_CD', typ='VARCHAR(30)', why='아래 번호가 휴대폰, 현금영수증 전용 카드, 사업자번호 중 무엇인지.', when=_CR),
    _s('CASH_RECEIPT_IDENTIFIER_NUMBER_ENC', '위 번호의 암호문 (25-1 B). 신용카드와 체크카드 번호는 받지 않는다. 앱이 유형마다 형식을 검사한다.', _CR, cons='CK (테이블 수준)')]),
  ('환불 계좌', [_s('REFUND_BANK_CD', '예치금 출금과 계좌 환불을 보낼 은행. 공통코드 은행 그룹의 값. 은행, 번호, 예금주, 변경 일시는 넷 다 있거나 넷 다 NULL (CK).', _RA, typ='VARCHAR(20)', cons='CK (테이블 수준)'),
    _s('REFUND_ACCOUNT_NUMBER_ENC', '보낼 계좌번호의 암호문. 원문은 두지 않는다.', _RA, cons='CK (테이블 수준)'), _s('REFUND_ACCOUNT_HOLDER_NM', '본인 계좌인지 확인하는 예금주 이름 (평문, C-72).', _RA, cons='CK (테이블 수준)'),

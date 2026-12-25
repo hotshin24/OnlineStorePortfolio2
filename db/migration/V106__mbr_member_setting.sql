@@ -12,7 +12,7 @@ CREATE TABLE MBR_MEMBER_SETTING (
   PAYMENT_PIN_LOCKED_AT DATETIME(6) NULL COMMENT '결제 비밀번호 잠금 일시 | Payment PIN Locked At | 잠긴 때. NULL이면 잠기지 않음. 본인인증으로만 푼다. 쓰기 시작: 원클릭 결제를 열 때.',
   LAST_SAVED_PAYMENT_METHOD_ID BIGINT NULL COMMENT '최근 사용 저장 결제수단 식별 번호 | Last Used Saved Payment Method Identifier | 다음 결제 때 먼저 고를 카드. 카드번호가 아니라 저장 결제수단 행의 번호다. 그 행을 지우면 DB가 NULL로 바꾼다. 그 회원의 결제수단인지는 앱 검사 + 매일 검증 (C-67 A). 쓰기 시작: 원클릭 결제를 열 때.',
   CASH_RECEIPT_PURPOSE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 발급 용도 코드 | Default Cash Receipt Purpose Code | 현금영수증 용도를 다시 입력하지 않게 (44-1 D). 용도, 유형, 번호는 셋 다 있거나 셋 다 NULL (CK). 쓰기 시작: 현금영수증을 열 때.',
-  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 식별 번호 유형 코드 | Default Cash Receipt Identifier Type Code | 아래 번호가 휴대폰, 현금영수증 전용 카드, 사업자번호 중 무엇인지. 쓰기 시작: 현금영수증을 열 때.',
+  CASH_RECEIPT_IDENTIFIER_TYPE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '현금영수증 기본 식별 번호 유형 코드 | Default Cash Receipt Identifier Type Code | 아래 번호가 휴대폰, 현금영수증 전용 카드, 사업자번호 중 무엇인지. 쓰기 시작: 현금영수증을 열 때.',
   CASH_RECEIPT_IDENTIFIER_NUMBER_ENC VARBINARY(49) NULL COMMENT '현금영수증 기본 식별 번호 암호문 | Default Cash Receipt Identifier Number Ciphertext | 위 번호의 암호문 (25-1 B). 신용카드와 체크카드 번호는 받지 않는다. 앱이 유형마다 형식을 검사한다. 쓰기 시작: 현금영수증을 열 때.',
   REFUND_BANK_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '환불 계좌 은행 코드 | Refund Account Bank Code | 예치금 출금과 계좌 환불을 보낼 은행. 공통코드 은행 그룹의 값. 은행, 번호, 예금주, 변경 일시는 넷 다 있거나 넷 다 NULL (CK). 쓰기 시작: 예치금 출금을 열 때.',
   REFUND_ACCOUNT_NUMBER_ENC VARBINARY(59) NULL COMMENT '환불 계좌 번호 암호문 | Refund Account Number Ciphertext | 보낼 계좌번호의 암호문. 원문은 두지 않는다. 쓰기 시작: 예치금 출금을 열 때.',
