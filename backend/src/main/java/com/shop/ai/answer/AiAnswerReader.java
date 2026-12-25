@@ -183,6 +183,7 @@ public class AiAnswerReader {
             written.add(x);
             if (x.ref() != null) used.add(x.ref());
         }
+        if (!missing.isEmpty() && !said.isEmpty()) said.add("답하지 못한 것: " + String.join(", ", missing.stream().distinct().toList()));
         if (unknown > 0) missing.add("자료에서 확인되지 않은 항목 " + unknown + "개");
 
         List<Table> tables = new ArrayList<>();
