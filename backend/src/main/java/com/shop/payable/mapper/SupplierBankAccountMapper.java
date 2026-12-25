@@ -33,6 +33,16 @@ public interface SupplierBankAccountMapper {
     /** 이 통화로 승인된 계좌 */
     List<Long> findApprovedIds(@Param("supplierId") long supplierId, @Param("currencyCd") String currencyCd);
 
+    /** 확인 값의 줄 (WC-457 A). 적힌 순서대로 */
+    List<String> findProofs(@Param("table") String table, @Param("id") long id);
+
+    /** 같은 계좌의 더 높은 버전 가운데 승인된 적이 있거나 지급에 쓰인 것. 심사 중이거나 반려된 버전은 세지 않는다 */
+    int countLaterApproved(SupplierBankAccountRow row);
+
+    List<Long> findAllApprovedIds();
+
+    List<Long> findOpenPaymentIds();
+
     int nextSn(@Param("supplierId") long supplierId);
 
     /** 협력사 이름, 담당자 연락처(암호문), 협력사 정보가 마지막으로 바뀐 때 */

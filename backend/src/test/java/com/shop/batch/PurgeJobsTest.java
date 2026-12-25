@@ -123,19 +123,32 @@ class PurgeJobsTest {
                 + " ('MBR_SANCTION', 1, 'SANCTION_STATUS_CD', 'ENDED', '2020-02-01', 'SYSTEM', 'test'), ('MBR_SANCTION', 3, 'SANCTION_STATUS_CD', 'PENDING', '2020-02-01', 'SYSTEM', 'test')");
         jdbc.update("UPDATE MBR_LEGAL_GUARDIAN_CONSENT SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE LEGAL_GUARDIAN_CONSENT_ID = 1");
         jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET IDENTITY_VERIFIED_AT = '2010-01-01', REQUESTED_AT = '2010-01-01', MERGED_AT = IF(MERGED_AT IS NULL, NULL, '2010-01-01')");
+        jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET EVIDENCE_FILE_URL = 'left.enc', EVIDENCE_FILE_DELETED_AT = NULL WHERE EVIDENCE_FILE_HASH IS NOT NULL");
         int ended = count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD IN ('COMPLETED', 'FAILED', 'CANCELED')");
-        int open = count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST") - ended;
+        int withFile = count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE EVIDENCE_FILE_URL IS NOT NULL");
+        assertThat(withFile).isPositive();
 
-        assertThat(run("MBR_PII_PURGE")).contains("\"sanctions\": 2").contains("\"guardianConsents\": 0").contains("\"mergeHists\": " + ended);
+        assertThat(run("MBR_PII_PURGE")).contains("\"sanctions\": 2").contains("\"guardianConsents\": 0").contains("\"mergeHists\": " + (ended - withFile));
         assertThat(count("SELECT COUNT(*) FROM MBR_SANCTION WHERE SANCTION_ID IN (1, 2)")).isZero();
         assertThat(count("SELECT COUNT(*) FROM MBR_SANCTION WHERE SANCTION_ID = 3")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 1")).isZero();
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 3")).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST")).isEqualTo(open);
+        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE EVIDENCE_FILE_URL IS NOT NULL")).as("증빙 파일이 남은 이력은 지우지 않음 (C-338 A)").isEqualTo(withFile);
+        jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET EVIDENCE_FILE_URL = NULL, EVIDENCE_FILE_DELETED_AT = '2010-02-01' WHERE EVIDENCE_FILE_URL IS NOT NULL");
 
         // 동의를 근거로 삼은 주문이 지워진 뒤에는 동의도 지운다
         jdbc.update("DELETE FROM ORD_ORDER_SUPPLEMENT WHERE LEGAL_GUARDIAN_CONSENT_ID = 1");
+        // 승인된 보관 연장이 살아 있으면 남기고, 승인을 기다리는 요청만으로는 미루지 않는다. 연장 기록은 대상과 함께 지운다. 이어진 연장(1 → 2)도 (C-343 A, C-350 A)
+        assertThat(count("SELECT COUNT(*) FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE PREVIOUS_EVIDENCE_RETENTION_EXTENSION_ID IS NOT NULL")).isPositive();
+        jdbc.update("INSERT INTO SYS_EVIDENCE_RETENTION_EXTENSION (TARGET_TABLE_NM, TARGET_ROW_ID, EXTENSION_REASON_CD, EXTENSION_REASON_CN, END_CONDITION_CN, PURGE_DUE_DT, RESPONSIBLE_ADMIN_USER_ID,"
+                + " REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES ('MBR_LEGAL_GUARDIAN_CONSENT', 1, 'OBJECTION', '이의', '심사가 끝난 때', CURDATE(), 7, 7, NOW(6) - INTERVAL 3 DAY, 1, NOW(6) - INTERVAL 2 DAY, 'SYSTEM', 'test')");
+        assertThat(run("MBR_PII_PURGE")).contains("\"guardianConsents\": 0").contains("\"mergeHists\": " + withFile);
+        assertThat(count("SELECT COUNT(*) FROM SYS_EVIDENCE_RETENTION_EXTENSION e WHERE TARGET_TABLE_NM = 'MBR_ACCOUNT_MERGE_HIST' AND NOT EXISTS (SELECT 1 FROM MBR_ACCOUNT_MERGE_HIST h WHERE h.ACCOUNT_MERGE_HIST_ID = e.TARGET_ROW_ID)")).isZero();
+        jdbc.update("UPDATE SYS_EVIDENCE_RETENTION_EXTENSION SET APPROVED_BY_ADMIN_USER_ID = NULL, APPROVED_AT = NULL WHERE TARGET_TABLE_NM = 'MBR_LEGAL_GUARDIAN_CONSENT'");
         assertThat(run("MBR_PII_PURGE")).contains("\"guardianConsents\": 1");
+        assertThat(count("SELECT COUNT(*) FROM SYS_EVIDENCE_RETENTION_EXTENSION WHERE TARGET_TABLE_NM = 'MBR_LEGAL_GUARDIAN_CONSENT'")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD IN ('COMPLETED', 'FAILED', 'CANCELED')")).isZero();
         assertThat(count("SELECT COUNT(*) FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE LEGAL_GUARDIAN_CONSENT_ID = 1")).isZero();
     }
 

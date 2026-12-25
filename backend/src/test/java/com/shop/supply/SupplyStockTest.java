@@ -9,6 +9,7 @@ import com.shop.supply.mapper.SupplyMapper;
 import com.shop.supply.service.PackagingDeductService;
 import com.shop.supply.service.SupplyDisposalService;
 import com.shop.supply.service.SupplyItemService;
+import com.shop.supply.service.SupplyPurchaseService;
 import com.shop.supply.service.SupplyStockService;
 import com.shop.supply.service.SupplyTransferService;
 import org.junit.jupiter.api.AfterEach;
@@ -50,7 +51,9 @@ class SupplyStockTest {
     long maxItem, maxStock, maxLedger, maxException, maxLog, maxRun, maxSend;
 
     @Autowired com.shop.supply.service.SupplyDisposalService disposals;
-    private long maxWork;
+    @Autowired SupplyPurchaseService purchases;
+    @Autowired com.shop.sourcing.mapper.SourcingCheckMapper sourcingRules;
+    private long maxWork, maxReceipt, maxPlan;
     private java.util.List<java.util.Map<String, Object>> shelves;
 
     @BeforeEach
@@ -59,6 +62,8 @@ class SupplyStockTest {
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NULL");   // 테스트 데이터는 두 창고가 선반 재고를 켠 뒤의 모습이다. 켠 창고의 이동은 막혀 있다
         maxItem = max("SUPPLY_ITEM_ID", "SCM_SUPPLY_ITEM");
         maxWork = max("DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK");
+        maxReceipt = max("RECEIPT_ID", "SCM_RECEIPT");
+        maxPlan = max("INBOUND_PLAN_ID", "INV_INBOUND_PLAN");
         maxStock = max("SUPPLY_STOCK_ID", "INV_SUPPLY_STOCK");
         maxLedger = max("SUPPLY_LEDGER_ID", "INV_SUPPLY_LEDGER");
         maxException = max("STOCK_EXCEPTION_ID", "INV_STOCK_EXCEPTION");
@@ -72,6 +77,10 @@ class SupplyStockTest {
         for (var w : shelves) jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = ? WHERE WAREHOUSE_ID = ?", w.get("LOCATION_STOCK_STARTED_AT"), w.get("WAREHOUSE_ID"));
         jdbc.update("DELETE FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID > ? ORDER BY SUPPLY_LEDGER_ID DESC", maxLedger);
         jdbc.update("DELETE FROM INV_STOCK_EXCEPTION WHERE STOCK_EXCEPTION_ID > ?", maxException);
+        jdbc.update("DELETE FROM SCM_RECEIPT_LINE WHERE RECEIPT_ID > ? ORDER BY RECEIPT_LINE_ID DESC", maxReceipt);
+        jdbc.update("DELETE FROM SCM_RECEIPT WHERE RECEIPT_ID > ? ORDER BY RECEIPT_ID DESC", maxReceipt);
+        jdbc.update("DELETE FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID > ?", maxPlan);
+        jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE (TARGET_TABLE_NM = 'SCM_RECEIPT' AND TARGET_ROW_ID > ?) OR (TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND TARGET_ROW_ID > ?)", maxReceipt, maxPlan);
         jdbc.update("DELETE FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_DISPOSAL_WORK' AND TARGET_ROW_ID > ?", maxWork);
         jdbc.update("DELETE FROM SCM_DISPOSAL_WORK WHERE DISPOSAL_WORK_ID > ?", maxWork);
         jdbc.update("DELETE FROM INV_SUPPLY_STOCK WHERE SUPPLY_STOCK_ID > ?", maxStock);
@@ -174,10 +183,73 @@ class SupplyStockTest {
             assertThat(List.of(f.get(0).get(), f.get(1).get())).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
         }
         assertThat(qty(s)).isEqualTo(10);
+        assertThat(rules.count("SUPPLY_DISPOSAL_LEDGER")).isZero();
+        jdbc.update("INSERT INTO SCM_DISPOSAL_WORK (DISPOSAL_NO, WAREHOUSE_ID, DISPOSAL_TYPE_CD, DISPOSAL_STATUS_CD, DISPOSAL_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, EVIDENCE_JSON, COMPLETED_AT,"
+                + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('DP990101-0001', 1, 'DISPOSAL', 'COMPLETED', '원장 없음', 21, 1, NOW(6), '[]', NOW(6), 'ADMIN', '1')");
+        assertThat(rules.count("SUPPLY_DISPOSAL_LEDGER")).isEqualTo(1);
+        jdbc.update("DELETE FROM SCM_DISPOSAL_WORK WHERE DISPOSAL_NO = 'DP990101-0001'");
         jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
         code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(10, 1, "선반", 21L), pdf)), ErrorCode.SUPPLY_STATE_CONFLICT);
         assertChecks();
     }
+
+    @Test
+    @DisplayName("구매 입고: 예정 100 → 60 → 40을 받아 끝. 많이 온 것은 예정을 먼저 늘리고, 잘못 센 것은 정정하면 예정이 다시 열리고, 닫으면 못 받은 만큼 취소. 둘이 같은 화면으로 받으면 하나만. 매일 검증 0건")
+    void purchase() throws Exception {
+        long s = stock(started("LABEL", null), 10);
+        java.time.LocalDate day = java.time.LocalDate.now().plusDays(3);
+        var p = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(100, day)));
+        long id = ((Number) p.get("inboundPlanId")).longValue();
+        code(() -> as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(100, day))), ErrorCode.SUPPLY_STATE_CONFLICT);
+        code(() -> purchases.plan(s, new SupplyPurchaseService.Plan(5, day.minusDays(10))), ErrorCode.SUPPLY_INPUT_INVALID);
+        assertThat(get(id, 0, 60)).containsEntry("statusCd", "PARTIALLY_RECEIVED").containsEntry("receivedQty", 60);
+        assertThat(qty(s)).isEqualTo(70);
+        code(() -> get(id, 0, 60), ErrorCode.SUPPLY_STATE_CONFLICT);    // 같은 요청이 두 번
+        code(() -> get(id, 60, 41), ErrorCode.SUPPLY_STATE_CONFLICT);   // 예정보다 많음
+        long ver = version(id);
+        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 60, day, null))), ErrorCode.SUPPLY_INPUT_INVALID);
+        code(() -> as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), null))), ErrorCode.SUPPLY_INPUT_INVALID);
+        as(21, () -> purchases.change(id, new SupplyPurchaseService.Change(ver, 120, day.plusDays(1), "PRODUCTION_DELAY")));
+        code(() -> as(21, () -> purchases.stop(id, ver, "옛 화면")), ErrorCode.ROW_VERSION_CONFLICT);
+        java.time.LocalDateTime earlier = java.time.LocalDateTime.now().minusDays(1).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        assertThat(as(21, () -> purchases.receive(id, new SupplyPurchaseService.Receipt(60, 60, earlier, "7001")))).as("어제 온 것을 오늘 적음").containsEntry("statusCd", "COMPLETED").containsEntry("closeReasonCd", "FULL_RECEIPT");
+        assertThat(qty(s)).isEqualTo(130);
+        code(() -> get(id, 120, 1), ErrorCode.SUPPLY_STATE_CONFLICT);
+
+        long second = receipt(id);
+        assertThat(as(21, () -> purchases.correct(id, second, 50, "10개 더 셈"))).containsEntry("statusCd", "PARTIALLY_RECEIVED").containsEntry("receivedQty", 110);
+        assertThat(qty(s)).isEqualTo(120);
+        code(() -> as(21, () -> purchases.correct(id, second, 40, "다시")), ErrorCode.SUPPLY_STATE_CONFLICT);   // 이미 고친 입고
+        long fixed = receipt(id);
+        assertThat(as(21, () -> purchases.correct(id, fixed, 0, "안 옴"))).containsEntry("receivedQty", 60);
+        assertThat(qty(s)).isEqualTo(70);
+        String no = jdbc.queryForObject("SELECT RECEIPT_NO FROM SCM_RECEIPT WHERE RECEIPT_ID = ?", String.class, second);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_RECEIPT WHERE ORIGINAL_RECEIPT_ID = ?", Integer.class, second)).as(no).isEqualTo(2);
+
+        assertThat(all(() -> get(id, 60, 30), () -> get(id, 60, 30))).containsExactlyInAnyOrder("OK", "SUPPLY_STATE_CONFLICT");
+        assertThat(qty(s)).isEqualTo(100);
+        assertThat(as(21, () -> purchases.stop(id, version(id), "남은 30은 안 받음"))).containsEntry("statusCd", "COMPLETED").containsEntry("closeReasonCd", "SUPPLY_SHORTAGE").containsEntry("unreceivedCanceledQty", 30);
+        var q = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(7, day)));
+        long unused = ((Number) q.get("inboundPlanId")).longValue();
+        assertThat(as(21, () -> purchases.stop(unused, version(unused), "안 삼"))).containsEntry("statusCd", "CANCELED");
+        assertThat(sourcingRules.check("PLAN_RECEIVED", 100, java.time.LocalDateTime.now())).as("생산 입고 검증은 운영자재를 보지 않는다").doesNotContain("INV_INBOUND_PLAN:" + id);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY + 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY - 1 WHERE INBOUND_PLAN_ID = ?", id);
+        assertThat(rules.sample("SUPPLY_PURCHASE_QTY", 100)).as("틀린 장부를 찾는다").contains("INV_INBOUND_PLAN:" + id);   // 시험 자료의 예정 4는 입고 줄이 없는 옛 행이라 늘 함께 나온다
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET RECEIVED_QTY = RECEIVED_QTY - 1, UNRECEIVED_CANCELED_QTY = UNRECEIVED_CANCELED_QTY + 1 WHERE INBOUND_PLAN_ID = ?", id);
+        assertThat(rules.sample("SUPPLY_PURCHASE_QTY", 100)).as("이 시험이 만든 예정은 모두 맞다").containsExactly("INV_INBOUND_PLAN:4");
+        var last = as(21, () -> purchases.plan(s, new SupplyPurchaseService.Plan(9, day)));
+        long shelf = ((Number) last.get("inboundPlanId")).longValue();
+        jdbc.update("UPDATE SCM_WAREHOUSE SET LOCATION_STOCK_STARTED_AT = NOW(6)");
+        code(() -> get(shelf, 0, 9), ErrorCode.SUPPLY_STATE_CONFLICT);
+        assertChecks();
+    }
+
+    private java.util.Map<String, Object> get(long planId, int seen, int qty) { return as(21, () -> purchases.receive(planId, new SupplyPurchaseService.Receipt(seen, qty, null, null))); }
+
+    private long version(long planId) { return jdbc.queryForObject("SELECT ROW_VER FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Long.class, planId); }
+
+    /** 그 예정의 마지막 입고 */
+    private long receipt(long planId) { return jdbc.queryForObject("SELECT MAX(RECEIPT_ID) FROM SCM_RECEIPT_LINE WHERE INBOUND_PLAN_ID = ?", Long.class, planId); }
 
     @Test
     @DisplayName("동시성: 같은 장부를 보고 두 사람이 실사하면 하나만 이긴다. 원장 합계 = 현재고")
@@ -254,6 +326,16 @@ class SupplyStockTest {
         code(() -> transfers.receive(c, 1, key(), null), ErrorCode.SUPPLY_STATE_CONFLICT);
         code(() -> transfers.cancel(c, "또"), ErrorCode.SUPPLY_STATE_CONFLICT);
 
+        // 도착을 잘못 적어 0으로 고친 이동은 취소할 수 있다
+        String undo = no(send(s, 7, qty(s)));
+        as(22, () -> transfers.receive(undo, 7, key(), null));
+        code(() -> transfers.cancel(undo, "취소"), ErrorCode.SUPPLY_STATE_CONFLICT);
+        long in = jdbc.queryForObject("SELECT SUPPLY_LEDGER_ID FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = ? AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'", Long.class, undo);
+        as(22, () -> transfers.correct(undo, in, 0, "다른 이동을 잘못 적음"));
+        int had = qty(s);
+        assertThat(as(21, () -> transfers.cancel(undo, "보내지 않았음"))).containsEntry("statusCd", "CANCELED");
+        assertThat(qty(s)).isEqualTo(had + 7);
+        assertChecks();
         String late = no(send(s, 5, 60));
         assertThat(rules.sample("SUPPLY_TRANSFER_OVERDUE", 100)).doesNotContain("SUPPLY_TRANSFER:" + late);
         jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = DATE_SUB(BUSINESS_DT, INTERVAL 3 DAY), CREATED_AT = DATE_SUB(CREATED_AT, INTERVAL 3 DAY) WHERE STOCK_TRANSFER_NO = ?", late);
@@ -324,7 +406,7 @@ class SupplyStockTest {
     }
 
     private void assertChecks() {
-        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR"))
+        for (String r : List.of("SUPPLY_LEDGER_SUM", "SUPPLY_USE_TYPE", "SUPPLY_REVERSAL", "SUPPLY_TRANSFER_QTY", "SUPPLY_TRANSFER_PAIR", "SUPPLY_DISPOSAL_LEDGER", "SUPPLY_PURCHASE_QTY"))
             assertThat(rules.sample(r, 10)).as("매일 검증 " + r).noneMatch(k -> k.startsWith("SUPPLY_TRANSFER:") || k.startsWith("INV_SUPPLY_STOCK:") && Long.parseLong(k.split(":")[1]) > maxStock || k.startsWith("INV_SUPPLY_LEDGER:") && Long.parseLong(k.split(":")[1]) > maxLedger);
     }
 

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.display.audience.AudienceService;
+import com.shop.display.audience.AudienceService.Gate;
 import com.shop.display.domain.DisplayRows.Kind;
 import com.shop.display.domain.DisplayRows.Version;
 import com.shop.display.mapper.DisplayMapper;
@@ -39,25 +41,41 @@ public class DisplayQueryService {
     private final DisplayMapper mapper;
     private final ProductQueryService products;
     private final DisplayFlowService flow;
+    private final AudienceService audience;
 
-    public DisplayQueryService(DisplayMapper mapper, ProductQueryService products, DisplayFlowService flow) {
+    public DisplayQueryService(DisplayMapper mapper, ProductQueryService products, DisplayFlowService flow, AudienceService audience) {
         this.mapper = mapper;
         this.products = products;
         this.flow = flow;
+        this.audience = audience;
     }
 
     // ---------------------------------------------------------------- 기획전
 
+    /** 회원을 주지 않은 아래 네 가지는 비회원으로 본다 */
     @Transactional(readOnly = true)
-    public Page<ExhibitionView> exhibitions(SalesChannel channel, String cursor, Integer size) {
-        List<ExhibitionView> all = mapper.findOpenAll(Kind.EXHIBITION, flow.now()).stream().map(DisplayQueryService::json).filter(c -> on(c, channel)).map(DisplayQueryService::head)
+    public Page<ExhibitionView> exhibitions(SalesChannel channel, String cursor, Integer size) { return exhibitions(channel, cursor, size, null); }
+
+    @Transactional(readOnly = true)
+    public ExhibitionDetail exhibition(SalesChannel channel, String no) { return exhibition(channel, no, null); }
+
+    @Transactional(readOnly = true)
+    public CardPage products(SalesChannel channel, String no, long sectionId, Sort sort, String cursor, Integer size) { return products(channel, no, sectionId, sort, cursor, size, null); }
+
+    @Transactional(readOnly = true)
+    public List<Link> ofProduct(SalesChannel channel, String styleNo) { return ofProduct(channel, styleNo, null); }
+
+    @Transactional(readOnly = true)
+    public Page<ExhibitionView> exhibitions(SalesChannel channel, String cursor, Integer size, Long memberId) {
+        Gate gate = audience.gate(memberId, flow.now());
+        List<ExhibitionView> all = mapper.findOpenAll(Kind.EXHIBITION, flow.now()).stream().map(DisplayQueryService::json).filter(c -> on(c, channel) && gate.allows(c)).map(DisplayQueryService::head)
                 .sorted(Comparator.comparing(ExhibitionView::startAt).reversed().thenComparing(ExhibitionView::exhibitionNo, Comparator.reverseOrder())).toList();
         return page(all, ExhibitionView::exhibitionNo, cursor, size == null ? 12 : size);
     }
 
     @Transactional(readOnly = true)
-    public ExhibitionDetail exhibition(SalesChannel channel, String no) {
-        JsonNode c = open(channel, no);
+    public ExhibitionDetail exhibition(SalesChannel channel, String no, Long memberId) {
+        JsonNode c = open(channel, no, memberId);
         LocalDateTime now = flow.now();
         List<JsonNode> tabs = c.get("sections").valueStream().filter(s -> on(s, channel) && in(s, now)).toList();
         Map<String, ProductCard> cards = cards(channel, tabs, now);
@@ -71,9 +89,9 @@ public class DisplayQueryService {
 
     /** 고정한 것 → 정한 순서(또는 고른 정렬) → 품절은 맨 뒤. 더 읽는 사이 품절되면 그 상품은 뒤에서 다시 나올 수 있다 */
     @Transactional(readOnly = true)
-    public CardPage products(SalesChannel channel, String no, long sectionId, Sort sort, String cursor, Integer size) {
+    public CardPage products(SalesChannel channel, String no, long sectionId, Sort sort, String cursor, Integer size, Long memberId) {
         LocalDateTime now = flow.now();
-        JsonNode tab = open(channel, no).get("sections").valueStream().filter(s -> s.get("sectionId").asLong() == sectionId && on(s, channel) && in(s, now)).findFirst().orElseThrow(DisplayQueryService::none);
+        JsonNode tab = open(channel, no, memberId).get("sections").valueStream().filter(s -> s.get("sectionId").asLong() == sectionId && on(s, channel) && in(s, now)).findFirst().orElseThrow(DisplayQueryService::none);
         Map<String, ProductCard> cards = cards(channel, List.of(tab), now);
         List<Card> all = new ArrayList<>();
         Map<Card, Integer> pins = new IdentityHashMap<>();
@@ -101,7 +119,7 @@ public class DisplayQueryService {
     private volatile Map<Long, OpenContent> contents = Map.of();
 
     private Collection<OpenContent> openContents() {
-        List<Long> ids = mapper.findOpenExhibitionVersionIds();
+        List<Long> ids = mapper.findOpenVersionIds(Kind.EXHIBITION);
         Map<Long, OpenContent> known = contents;
         List<Long> missing = ids.stream().filter(i -> !known.containsKey(i)).toList();
         if (missing.isEmpty() && known.size() == ids.size()) return known.values();
@@ -117,19 +135,21 @@ public class DisplayQueryService {
 
     /** 상품 상세의 "이 기획전 보러 가기". 순서가 앞선 하나 (PM-62 B) */
     @Transactional(readOnly = true)
-    public List<Link> ofProduct(SalesChannel channel, String styleNo) {
+    public List<Link> ofProduct(SalesChannel channel, String styleNo, Long memberId) {
         LocalDateTime now = flow.now();
+        Gate gate = audience.gate(memberId, now);
         return openContents().stream().filter(c -> c.styleNos.contains(styleNo)).map(OpenContent::json)
-                .filter(c -> (nil(c, "endAt") || now.isBefore(LocalDateTime.parse(str(c, "endAt")))) && !nil(c, "detailPriority") && on(c, channel))
+                .filter(c -> (nil(c, "endAt") || now.isBefore(LocalDateTime.parse(str(c, "endAt")))) && !nil(c, "detailPriority") && on(c, channel) && gate.allows(c))
                 .filter(c -> c.get("sections").valueStream().anyMatch(s -> on(s, channel) && in(s, now) && items(s, now).stream().anyMatch(i -> styleNo.equals(str(i, "styleNo")))))
                 .sorted(Comparator.comparing((JsonNode c) -> c.get("detailPriority").asInt()).thenComparing(c -> str(c, "startAt"), Comparator.reverseOrder())).limit(1)
                 .map(c -> new Link(str(c, "exhibitionNo"), str(c, "name"))).toList();
     }
 
-    private JsonNode open(SalesChannel channel, String no) {
-        Version v = mapper.findOpenExhibition(no, flow.now());
+    private JsonNode open(SalesChannel channel, String no, Long memberId) {
+        Version v = mapper.findOpenByNo(Kind.EXHIBITION, no, flow.now());
         JsonNode c = v == null ? null : json(v);
         if (c == null || !on(c, channel)) throw none();
+        if (!audience.gate(memberId, flow.now()).allows(c)) throw new BusinessException(ErrorCode.EXHIBITION_AUDIENCE_ONLY, "대상 회원 전용 기획전입니다.");
         return c;
     }
 
@@ -150,7 +170,7 @@ public class DisplayQueryService {
         return section.get("items").valueStream().filter(i -> nil(i, "endAt") || now.isBefore(LocalDateTime.parse(str(i, "endAt")))).toList();
     }
 
-    private static ExhibitionView head(JsonNode c) {
+    static ExhibitionView head(JsonNode c) {
         return new ExhibitionView(str(c, "exhibitionNo"), str(c, "type"), str(c, "name"), str(c, "summary"), str(c, "pcImageUrl"), str(c, "mobileImageUrl"), str(c, "startAt"), str(c, "endAt"));
     }
 
@@ -184,7 +204,7 @@ public class DisplayQueryService {
     // ----------------------------------------------------------------
 
     /** 커서는 마지막으로 준 것의 이름과 자리다. 그것이 빠졌으면 자리에서 이어 읽는다 */
-    private static <T> Page<T> page(List<T> all, Function<T, String> key, String cursor, int size) {
+    static <T> Page<T> page(List<T> all, Function<T, String> key, String cursor, int size) {
         int n = Math.clamp(size, 1, 100), from = 0;
         if (cursor != null && !cursor.isBlank()) {
             if (!cursor.matches("\\d{1,6}~[A-Za-z0-9-]{1,60}")) throw new BusinessException(ErrorCode.INVALID_CURSOR, "목록 위치가 잘못됐습니다.");
@@ -197,11 +217,11 @@ public class DisplayQueryService {
         return new Page<>(all.subList(from, to), to < all.size() ? to + "~" + key.apply(all.get(to - 1)) : null, cursor == null || cursor.isBlank() ? all.size() : null);
     }
 
-    private static JsonNode json(Version v) {
+    static JsonNode json(Version v) {
         return DisplayFlowService.JSON.readTree(v.contentJson);
     }
 
-    private static boolean on(JsonNode c, SalesChannel channel) {
+    static boolean on(JsonNode c, SalesChannel channel) {
         return nil(c, "channels") || c.get("channels").valueStream().anyMatch(x -> channel.name().equals(x.asString()));
     }
 
@@ -213,11 +233,11 @@ public class DisplayQueryService {
         return (nil(c, start) || !now.isBefore(LocalDateTime.parse(str(c, start)))) && (nil(c, end) || now.isBefore(LocalDateTime.parse(str(c, end))));
     }
 
-    private static boolean nil(JsonNode c, String k) {
+    static boolean nil(JsonNode c, String k) {
         return c.get(k) == null || c.get(k).isNull();
     }
 
-    private static String str(JsonNode c, String k) {
+    static String str(JsonNode c, String k) {
         return nil(c, k) ? null : c.get(k).asString();
     }
 

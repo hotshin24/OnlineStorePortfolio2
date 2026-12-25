@@ -60,11 +60,11 @@
                  LEFT JOIN (SELECT i.RECEIPT_ID, l.INBOUND_PLAN_ID, SUM(il.NORMAL_QTY + il.DEFECTIVE_QTY) AS INSPECTED_QTY, SUM(il.DEFECTIVE_QTY) AS DEFECTIVE_QTY FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE il ON il.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID
                               JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = il.RECEIPT_LINE_ID WHERE i.WORK_STATUS_CD = 'COMPLETED' GROUP BY i.RECEIPT_ID, l.INBOUND_PLAN_ID) n ON n.RECEIPT_ID = t.ROOT_ID AND n.INBOUND_PLAN_ID = t.INBOUND_PLAN_ID
                  WHERE t.QTY &gt; IF(COALESCE(d.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND d.INSPECTION_NOTIFIED_AT IS NULL AND d.RECEIVED_AT &lt; DATE_SUB(#{today}, INTERVAL #{noticeDays} DAY), FALSE),
-                                  GREATEST(COALESCE(n.INSPECTED_QTY, 0), (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT q ON q.RECEIPT_ID = l.RECEIPT_ID
+                                  GREATEST(COALESCE(n.INSPECTED_QTY, 0), (SELECT COALESCE(SUM(l.RECEIVED_QTY), 0) - <include refid="com.shop.payable.mapper.PayableMapper.decidedQty"><property name="t" value="d"/><property name="kind" value="DEEMED_PASSED"/><property name="decision" value="HOLD"/></include> FROM SCM_RECEIPT_LINE l JOIN SCM_RECEIPT q ON q.RECEIPT_ID = l.RECEIPT_ID
                                      WHERE COALESCE(q.ORIGINAL_RECEIPT_ID, q.RECEIPT_ID) = t.ROOT_ID AND q.WORK_STATUS_CD = 'COMPLETED' AND l.INBOUND_PLAN_ID = t.INBOUND_PLAN_ID AND l.RECEIPT_LINE_HANDLING_CD = 'RECEIVE')),
                                   COALESCE(n.INSPECTED_QTY, 0))
                                - COALESCE(n.DEFECTIVE_QTY, 0)
-                               + (SELECT LEAST(COALESCE(n.DEFECTIVE_QTY, 0), COALESCE(SUM(IF(v.VENDOR_RETURN_TYPE_CD = 'DEDUCT_ONLY', COALESCE(n.DEFECTIVE_QTY, 0), v.RETURN_QTY)), 0)) FROM SCM_VENDOR_RETURN v
+                               + (SELECT LEAST(COALESCE(n.DEFECTIVE_QTY, 0), COALESCE(SUM(IF(v.VENDOR_RETURN_TYPE_CD = 'DEDUCT_ONLY', COALESCE(n.DEFECTIVE_QTY, 0), v.RETURN_QTY)), 0) + <include refid="com.shop.payable.mapper.PayableMapper.decidedQty"><property name="t" value="d"/><property name="kind" value="DEFECT_PAYMENT"/><property name="decision" value="PAY"/></include>) FROM SCM_VENDOR_RETURN v
                                    WHERE v.DELIVERY_RECEIPT_ID = d.DELIVERY_RECEIPT_ID AND (v.VENDOR_RETURN_STATUS_CD IN ('CARRIED_OUT', 'COMPLETED') OR v.VENDOR_RETURN_STATUS_CD = 'APPROVED' AND v.VENDOR_RETURN_TYPE_CD = 'RETURN_REPLACE'))
             </when>
             <!-- 지급에 적힌 법정 기한이 담은 납품에서 나온 것인가. 받은 날부터면 가장 이른 받은 날, 정한 발행일부터면 받은 날과 한 달 뒤 사이(발행일 약정은 뒤에 바뀔 수 있어 그날까지는 다시 세지 않는다) -->
@@ -72,7 +72,7 @@
                 SELECT CONCAT('SCM_SUPPLIER_PAYMENT:', p.SUPPLIER_PAYMENT_ID) AS K FROM SCM_SUPPLIER_PAYMENT p
                   JOIN (SELECT g.SUPPLIER_PAYMENT_ID, MIN(DATE(r.ARRIVED_AT)) AS FIRST_DT FROM SCM_PURCHASE_LEDGER g JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = g.RECEIPT_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
                          WHERE g.PURCHASE_LEDGER_EVENT_CD = 'CONFIRM' AND g.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND g.SUPPLIER_PAYMENT_ID IS NOT NULL GROUP BY g.SUPPLIER_PAYMENT_ID) b ON b.SUPPLIER_PAYMENT_ID = p.SUPPLIER_PAYMENT_ID
-                 WHERE p.SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND NOT COALESCE(p.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND p.LEGAL_DUE_DT = DATE_ADD(p.DUE_BASE_DT, INTERVAL #{dueDays} DAY)
+                 WHERE p.SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND p.SUPPLIER_PAYMENT_TYPE_CD &lt;&gt; 'NETTING' AND NOT COALESCE(p.SUBCONTRACT_ACT_APPLIED_YN = 'Y' AND p.LEGAL_DUE_DT = DATE_ADD(p.DUE_BASE_DT, INTERVAL #{dueDays} DAY)
                        AND IF(p.DUE_BASE_TYPE_CD = 'RECEIPT_DATE', p.DUE_BASE_DT = b.FIRST_DT, p.DUE_BASE_DT BETWEEN b.FIRST_DT AND DATE_ADD(b.FIRST_DT, INTERVAL 1 MONTH)), FALSE)
             </when>
             <!-- 선적으로 산 물건: 요청한 지급에 담긴 수량이 계약이 선적 기준이면 실은 수량을, 아니면 검수한 수량에서 정하지 않은 불량을 뺀 것을 넘지 않는다 (WC-439 A) -->
@@ -93,6 +93,13 @@
             <when test="rule == 'PAYABLE_ACCOUNT'">
                 SELECT CONCAT('SCM_SUPPLIER_PAYMENT:', p.SUPPLIER_PAYMENT_ID) AS K FROM SCM_SUPPLIER_PAYMENT p JOIN SCM_SUPPLIER_BANK_ACCOUNT a ON a.SUPPLIER_BANK_ACCOUNT_ID = p.SUPPLIER_BANK_ACCOUNT_ID
                  WHERE a.CURRENCY_CD &lt;&gt; p.CURRENCY_CD OR p.REQUESTED_AT IS NOT NULL AND (a.APPLY_START_AT IS NULL OR a.APPLY_START_AT &gt; p.REQUESTED_AT OR a.APPLY_END_AT &lt; p.REQUESTED_AT)
+            </when>
+            <!-- 협력사에게 돌려받을 돈보다 많이 돌려받은 협력사, 합이 0원이 아닌 서로 지움 (WC-446 A) -->
+            <when test="rule == 'PAYABLE_REFUND'">
+                SELECT CONCAT('SCM_SUPPLIER:', t.SUPPLIER_VENDOR_ID) AS K FROM (SELECT g.SUPPLIER_VENDOR_ID, g.CURRENCY_CD, SUM(g.FOREIGN_AMT) AS AMT, SUM(g.PURCHASE_LEDGER_EVENT_CD = 'SUPPLIER_REFUND') AS CNT
+                   <include refid="com.shop.payable.mapper.PayableMapper.refundable"/> GROUP BY g.SUPPLIER_VENDOR_ID, g.CURRENCY_CD) t WHERE t.CNT &gt; 0 AND t.AMT &gt; 0
+                 UNION ALL SELECT CONCAT('SCM_SUPPLIER_PAYMENT:', p.SUPPLIER_PAYMENT_ID) FROM SCM_SUPPLIER_PAYMENT p
+                  WHERE p.SUPPLIER_PAYMENT_TYPE_CD = 'NETTING' AND p.SUPPLIER_PAYMENT_STATUS_CD &lt;&gt; 'CANCELED' AND COALESCE((SELECT SUM(g.FOREIGN_AMT) FROM SCM_PURCHASE_LEDGER g WHERE g.SUPPLIER_PAYMENT_ID = p.SUPPLIER_PAYMENT_ID), 1) &lt;&gt; 0
             </when>
             <!-- 업체 반품으로 깎은 금액 = 합의한 금액. 내보내기 전, 취소, 대체 납품이면 0 -->
             <when test="rule == 'PAYABLE_RETURN_DEDUCTION'">

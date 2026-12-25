@@ -1,0 +1,8 @@
+-- V230__pay_point_expiry_notice_job.sql: 적립금이 사라지기 30일 전과 7일 전에 알리는 배치 작업 행 (PYC-250 B, 손으로 씀, 28번. 번호는 2번이 정함)
+-- 알림 종류와 문구는 V221·V229, 날수는 V229의 PAYMENT_POLICY.
+
+SET NAMES utf8mb4;
+
+INSERT INTO SYS_BATCH_JOB (BATCH_JOB_ID, JOB_CD, JOB_NM, JOB_DESC, OWNER_DOMAIN_CD, EXECUTION_MEANS_CD, USE_YN, EXECUTION_LIMIT_MINUTE_CNT, NO_PROGRESS_LIMIT_MINUTE_CNT,
+    SCHEDULE_DESC, EXPECTED_INTERVAL_MINUTE_CNT, ONCE_PER_BASE_DATE_YN, AUTO_RETRY_CNT, PII_PURGE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(73, 'PAY_POINT_EXPIRY_NOTICE', '적립금 소멸 예정 안내', '적립금이 사라지기 30일 전과 7일 전에 회원에게 알린다. 보낼 때 남은 금액을 다시 읽고 다 썼으면 보내지 않는다 (PYC-250 B)', 'PAY', 'APPLICATION', 'Y', 60, 10, '매일 10:00', 1440, 'Y', 0, 'N', 'SYSTEM', 'FLYWAY:V230');

@@ -37,17 +37,19 @@ public class PurchaseConfirmService {
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
+    private final OrderShipmentSupport shipments;
     private final BatchRunner runner;
     private final OrderPolicy props;
     private final com.shop.payment.point.PurchasePoints earn;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, BatchRunner runner, OrderPolicy props,
+    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, OrderShipmentSupport shipments, BatchRunner runner, OrderPolicy props,
                                   PlatformTransactionManager tm, Clock clock, com.shop.payment.point.PurchasePoints earn) {
         this.earn = earn;
         this.mapper = mapper;
         this.summary = summary;
+        this.shipments = shipments;
         this.runner = runner;
         this.props = props;
         this.tx = new TransactionTemplate(tm);
@@ -75,6 +77,7 @@ public class PurchaseConfirmService {
         it.orderItemStatusCd = "PURCHASE_CONFIRMED";
         earn.confirmed(List.of(it.orderItemId));
         summary.resummarize(o, items);
+        shipments.itemsChanged(List.of(it.orderItemId), now);   // 예정이던 상품평 적립을 쓸 수 있게 한다 (PM-408 A)
     }
 
     // ---------------------------------------------------------------- 자동 구매 확정 배치 (IM-110 A, IM-111 A)
@@ -128,6 +131,7 @@ public class PurchaseConfirmService {
         }
         earn.confirmed(targets.stream().map(i -> i.orderItemId).toList());
         summary.resummarize(o, items);
+        shipments.itemsChanged(targets.stream().map(i -> i.orderItemId).toList(), now);
         return Outcome.SUCCESS;
     }
 

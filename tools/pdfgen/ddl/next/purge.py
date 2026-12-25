@@ -15,6 +15,7 @@ def _p2(folder):
 PRM2, PAY2, ORD2 = _p2('prm'), _p2('pay'), _p2('ord')   # 할인·쿠폰과 결제 2차의 단계 (주인 15번)
 sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'rvw'))
 import purge_p3 as RVW3   # 상품평의 단계 (순서는 17번)
+_sw = _u.spec_from_file_location('wms_purge_p4', os.path.join(N.ROOT, 'tools', 'pdfgen', 'wms', 'purge_p4.py')); WMS4 = _u.module_from_spec(_sw); _sw.loader.exec_module(WMS4)   # 선반 창고의 작업 기록 (17번)
 import importlib.util as _iu   # 고객센터의 단계 (주인 9번). 파일 이름이 상품평 것과 같아 경로로 읽는다
 _sp = _iu.spec_from_file_location('cs_purge_p3', os.path.join(N.ROOT, 'tools', 'pdfgen', 'cs', 'purge_p3.py')); CS3 = _iu.module_from_spec(_sp); _sp.loader.exec_module(CS3)
 MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
@@ -33,7 +34,7 @@ SLOT = {
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
     *CS3.STEPS,     # 문의의 칸을 비우는 일은 상품평과 클레임을 지우기 전이어야 한다
-    *DLV2.STEPS, *PRM2.STEPS, *PAY2.STEPS, *ORD2.STEPS, *RVW3.STEPS,
+    *DLV2.STEPS, *PRM2.STEPS, *PAY2.STEPS, *ORD2.STEPS, *RVW3.STEPS, *WMS4.STEPS,
 ]
 # 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
 NOT_NEEDED = {
@@ -43,12 +44,12 @@ NOT_NEEDED = {
 GUARDS = {
     DLV2.STEPS[0][0]: {('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),
                        ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'), ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST_ITEM')},
-    **RVW3.GUARDS,
+    **RVW3.GUARDS, **WMS4.GUARDS,
 }
 # 자식 행을 지우지 않고 가리키는 칸만 비우는 단계: {단계 이름: {(자식, 부모)}}. 그 단계가 있을 때만 막은 것으로 본다
-CLEARS = {CS3.STEPS[0][0]: set(CS3.NOT_NEEDED)}
+CLEARS = {CS3.STEPS[0][0]: set(CS3.NOT_NEEDED), **RVW3.CLEARS}
 # 참조가 아니라 업무 상태를 보고 건너뛰는 단계. 참조 검사로는 빠진 것을 알 수 없어 test_purge_db.py가 상태를 만들어 확인한다
-STATE_ONLY = {PRM2.STEPS[0][0], PAY2.STEPS[0][0]}
+STATE_ONLY = {PRM2.STEPS[0][0], PAY2.STEPS[0][0], WMS4.STEPS[0][0]}
 # 자식도 이 프로시저가 지우지만 다른 주문의 행이 가리킬 수 있어, 건너뛰는 단계가 꼭 있어야 하는 참조
 CROSS = [
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),

@@ -17,7 +17,7 @@ hist = [row(S['CODEID']['STATUS_HIST_TARGET', r[0]], S['GID']['STATUS_HIST_TARGE
 D = [r for r in S['DCT'] if r[1] in TB]
 assert len(hist) == 2 and len(D) == 8 and all(r[2] in cols[r[1]] for r in D), D   # 옮겨지거나 이름이 바뀐 칸을 가리키면 멈춘다
 dct = [row(S['CODEID']['DATA_CHANGE_TARGET', r[0]], S['GID']['DATA_CHANGE_TARGET'], 'DATA_CHANGE_TARGET', r[0], r[3], r[4], r[6], r[8], 'N', [r[1], r[2], r[5], r[7], None]) for r in D]
-pol = [row(P['CODEID']['PROMOTION_POLICY', k], P['PGID'], 'PROMOTION_POLICY', k, ko, en, f'{desc} ({basis}).', n * 10, 'Y', [val, unit, 'INTEGER', *RANGE[k]]) for n, (k, ko, en, val, unit, basis, desc) in enumerate(P['POLICY'], 1) if val]
+pol = [row(P['CODEID']['PROMOTION_POLICY', k], P['PGID'], 'PROMOTION_POLICY', k, ko, en, f'{desc} ({basis}).', n * 10, 'Y', [val, unit, 'INTEGER', *RANGE[k]]) for n, (k, ko, en, val, unit, basis, desc) in enumerate(P['POLICY'][:5], 1) if val]
 assert len(pol) == 5
 # 관리자 메뉴와 권한 (AD-59 A, AD-58 고친 A). 역할: 1 최고 관리자, 3 MD, 4 가격 결재, 7 고객 응대. 중대한 제재의 범위는 서버가 정한다
 MENU = [('PRM_DISCOUNT_POLICY', '할인·쿠폰', 280, 80, {1: 'RWA', 3: 'RW', 4: 'RA', 7: 'R'}), ('MBR_SANCTION', '회원 제재', 290, 83, {1: 'RWA', 7: 'RW'})]
