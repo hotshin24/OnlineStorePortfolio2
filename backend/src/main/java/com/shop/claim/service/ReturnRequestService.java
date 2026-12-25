@@ -101,8 +101,6 @@ public class ReturnRequestService {
         return mapper.lockOpenItems(orderItemId).stream().mapToInt(i -> i.requestedQty - i.approvedQty).sum();
     }
 
-    /** 이 주문에서 판매자 잘못으로 돌려받은 수량 합계 (onArrival 뒤에 부르면 이번 수량도 든다) */
-    @Transactional(propagation = Propagation.MANDATORY)
     private Map<String, Object> lockOrder(String orderNo) {
         Map<String, Object> o = mapper.lockOrder(orderNo);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다.");
