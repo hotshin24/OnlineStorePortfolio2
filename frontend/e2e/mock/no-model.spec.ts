@@ -103,4 +103,10 @@ test("목록을 읽지 못했거나 로그인 전이면 Ask는 그대로 있다"
   await asked;
   await page.waitForTimeout(300);
   await expect(askButton(page)).toBeVisible();
+  const odd = page.waitForResponse("**/api/members/ai/agents");
+  await agents(page, {});   // 200인데 배열이 아님
+  await page.goto(CUSTOMER);
+  await odd;
+  await page.waitForTimeout(300);
+  await expect(askButton(page)).toBeVisible();
 });

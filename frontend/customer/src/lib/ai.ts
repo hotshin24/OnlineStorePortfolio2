@@ -30,7 +30,10 @@ function useAgentList(): string[] | null {
     const token = accessToken();
     if (!AI_ENABLED || status !== "signedIn" || !token) return;
     if (asked?.token !== token) {
-      const list = memberCall<{ agentCd?: string }[]>("/api/members/ai/agents").then((l) => (Array.isArray(l) ? l.flatMap((a) => a.agentCd ?? []) : []));
+      const list = memberCall<{ agentCd?: string }[]>("/api/members/ai/agents").then((l) => {
+        if (!Array.isArray(l)) throw new Error("agents");   // 모르는 모양이면 닫힌 것이 아니라 알 수 없는 것
+        return l.flatMap((a) => a.agentCd ?? []);
+      });
       asked = { token, list };
       list.catch(() => (asked = undefined));
     }
