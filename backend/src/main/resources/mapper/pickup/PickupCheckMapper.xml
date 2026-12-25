@@ -111,6 +111,14 @@
                  WHERE h.TARGET_TABLE_NM IN ('DLV_WAYBILL_ACCIDENT', 'DLV_PICKUP_WAYBILL_ACCIDENT') AND h.STATUS_CHANGE_REASON_CD IN ('REDUCTION_APPROVED', 'DUPLICATE_CLAIM_APPROVED')
                    AND CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.requestedBy') AS SIGNED) = CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.approvedBy') AS SIGNED) END
             </when>
+            <!-- 돌려주기로 한 배상금: 합계가 받은 금액보다 큼, 요청한 사람과 승인한 사람이 같음 (DC-280 A) -->
+            <when test="rule == 'ACCIDENT_REPAYMENT'">
+                SELECT CONCAT(a.T, ':', a.ID) AS K FROM (<include refid="accidents"/>) a
+                  JOIN SYS_STATUS_HIST h ON h.TARGET_TABLE_NM = a.T AND h.TARGET_ROW_ID = a.ID AND h.STATUS_CHANGE_REASON_CD = 'COMPENSATION_REPAYMENT_APPROVED'
+                 GROUP BY a.T, a.ID, a.RECEIVED
+                HAVING SUM(CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.repay') AS SIGNED) END) &gt; COALESCE(a.RECEIVED, 0)
+                    OR MAX(CASE WHEN JSON_VALID(h.STATUS_CHANGE_REASON_CN) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.requestedBy') AS SIGNED) = CAST(JSON_EXTRACT(h.STATUS_CHANGE_REASON_CN, '$.approvedBy') AS SIGNED) END) = 1
+            </when>
             <!-- 같은 조건에서 기간(운임은 무게도)이 겹치는 운임표·도서산간 행. 저장할 때 막는 조건과 같다 (DC-252 A, DC-253 B). 입력 정정으로 바뀐 운임은 뺀다 -->
             <when test="rule == 'COURIER_BASIS_OVERLAP'">
                 SELECT CONCAT('DLV_COURIER_RATE:', a.COURIER_RATE_ID, '+', b.COURIER_RATE_ID) AS K

@@ -65,6 +65,7 @@ public class AdminAccidentController {
     public record ObjectionRequest(String ground, LocalDateTime at, @NotNull Long rowVersion) {}
     public record ReceivedRequest(@NotNull Long totalAmt, LocalDateTime at, @NotNull Long rowVersion) {}
     public record SupplementRequest(LocalDateTime at, LocalDate dueDt, @NotNull Long rowVersion) {}
+    public record RepaymentRequest(LocalDate foundOn, String condition, @NotNull Long repayAmt, String evidence, @NotNull Approval approval, @NotNull Long rowVersion) {}
     public record CloseRequest(String reasonCd, String reasonDesc, Approval approval, @NotNull Long rowVersion) {}
 
     @GetMapping
@@ -209,6 +210,15 @@ public class AdminAccidentController {
         AccidentKind k = scope(p, kind(kind), id);
         approver(p, b.approval());
         return log(p, req, k, "사고 종결 " + b.reasonCd(), b.reasonDesc(), money.close(k, id, b.reasonCd(), b.reasonDesc(), b.approval(), b.rowVersion()));
+    }
+
+    /** 배상을 받은 뒤 되찾은 상품: 택배사에 돌려줄 배상금의 승인 (DC-280 A) */
+    @PostMapping("/{id}/repayment-approvals")
+    @AdminPermission(menu = "DLV_SHIPMENT", action = "APPROVE")
+    public Result approveRepayment(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String kind, @PathVariable long id, @Valid @RequestBody RepaymentRequest b) {
+        AccidentKind k = scope(p, kind(kind), id);
+        return log(p, req, k, "배상 반환 승인 " + b.repayAmt() + "원", reason(b.approval()),
+                money.approveRepayment(k, id, new CompensationService.Repayment(b.foundOn(), b.condition(), b.repayAmt(), b.evidence()), b.approval(), b.rowVersion()));
     }
 
     private void approver(AdminPrincipal p, Approval v) {
