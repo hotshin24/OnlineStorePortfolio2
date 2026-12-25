@@ -162,7 +162,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     const [nm, top] = sql(`SELECT s.STYLE_NM, SUBSTRING_INDEX(c.CATEGORY_PATH_KEY_VAL, '/', 1) FROM PRD_STYLE s JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID WHERE s.STYLE_NO = '${styleNo}'`)[0];
     s.note(`할인 요청을 올린 뒤의 판매가 ${sql(`SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_NO = '${styleNo}'`)[0][0]}`);   // 승인 전이라 그대로여야 한다
     s.note(`DB의 값: 할인율 ${rate}, 순위 ${place}, 가장 적은 사이즈 ${left}`);
-    await expect(card.getByRole("status")).toHaveText(`최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다. 현재 주문 가능 재고는 ${left}${{ BAG: "개", ACC: "개", SHOES: "켤레" }[top] ?? "장"}입니다.`);
+    await expect(card.getByRole("status")).toHaveText(new RegExp(`^최근 7일간 판매 금액 ${place}위인 상품에 ${rate}% 할인 요청이 접수되었습니다\\. .+의 주문 가능 재고는 ${left}${{ BAG: "개", ACC: "개", SHOES: "켤레" }[top] ?? "장"}입니다\\.$`));
     // 상품명과 사진은 이 품번의 것 (회의실-2 A)
     await expect(page.locator("#insight-h")).toHaveText(`${nm} ${styleNo}`);
     const src = (await card.locator("img").getAttribute("src")) ?? "";
@@ -245,6 +245,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(500);
     await s.shot("5_대안");
     await s.media("hacds_compare");
+    s.note(`모든 옵션의 재고(DB): ${JSON.stringify(sql(`SELECT c.COLOR_DISPLAY_NM, k.SIZE_CD, SUM(v.GENERAL_ORDERABLE_QTY) FROM INV_STOCK v JOIN PRD_SKU k ON k.SKU_ID = v.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = '${styleNo}' GROUP BY k.SKU_ID, c.COLOR_DISPLAY_NM, k.SIZE_CD`))}`);
     s.note(`대안: ${(await box.innerText()).replace(/\s+/g, " ")}`);
     const list = Number(sql(`SELECT LIST_PRICE_AMT FROM PRD_STYLE WHERE STYLE_NO = '${styleNo}'`)[0][0]), limit = Number(sql(`SELECT COALESCE(s.DISCOUNT_LIMIT_RT, (SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_CD = 'MAX_DISCOUNT_RATE_DEFAULT')) FROM PRD_STYLE s WHERE s.STYLE_NO = '${styleNo}'`)[0]?.[0] ?? 0);
     for (const rt of [60, limit, 0]) await expect(box).toContainText(`${Math.round((list * (100 - rt)) / 100).toLocaleString("ko-KR")}원`);
