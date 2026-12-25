@@ -211,9 +211,9 @@ public final class Stated {
     private static final Map<Kind, String> NOUNS = new EnumMap<>(Map.of(Kind.MAX_PRICE, "가격대?|예산|금액|prices?|budget", Kind.SIZE, "사이즈|치수|sizes?|sizing", Kind.COLOR, "색상|색깔|색|컬러|colou?rs?", Kind.MATERIAL, "소재|재질|원단|materials?|fabrics?", Kind.GENDER, "성별|genders?", Kind.ON_SALE, "세일|할인|sales?|discounts?", Kind.CATEGORY, "종류|카테고리|분류|category|categories|types?"));
     private static final String KO_CLEAR = "상관 ?(?:없|안)|무관|아무거나|신경 ?(?:안|쓰지 ?않)|빼 ?(?:줘|주|줄|달|도|버|자|볼|고 ?(?:다시 |그냥 |좀 )?(?:찾|보여|검색|골라|추천))|제외 ?(?:해|하고 ?(?:다시 )?(?:찾|보여|검색))|없애|지워|풀어|취소|해제|안 ?중요|중요하지 ?않|필요 ?없|안 ?(?:봐|볼|보)|안 ?따|아무래도|넘어가|무시|삭제|빼면 ?(?:돼|됩|좋겠)|됐어요|제한 ?없|꺼 ?(?:줘|주|도)|끄|(?:다|전부|모두|뭐든) ?(?:괜찮|좋|돼|상관)",
             EN_CLEAR = "doesn't (?:really )?matter|does not matter|don't matter|isn't (?:important|an issue|a problem|a concern)|is not (?:important|an issue|a problem)|(?:no longer|never) matters?|isn't (?:a factor|a big deal|relevant)|(?:is|are) (?:flexible|irrelevant|not a factor|no concern|unimportant|not important|no object|no issue|no problem|negotiable)|no object";
-    private static final Pattern QUOTED = Pattern.compile("(?:없|괜찮|좋|된|한|란|래|댄|달|않는|안 ?한)(?:대|댔|다고|다는데|다던|다네|래|랬|라고|라는데|라던)\\S*|(?:이|)라(?:고|는|던)(?=\\s|$)|\\b(?:says?|(?<!i )said|told|tells?|thinks?|thought|claims?|according to|asked)\\b");
+    private static final Pattern QUOTED = Pattern.compile("(?:없|괜찮|좋|된|한|란|래|댄|달|않는|안 ?한)(?:대|댔|다고|다는데|다던|다네|래|랬|라고|라는데|라던)\\S*|(?:이|)라(?:고|는|던)(?=\\s|$)|\\b(?:says?|(?<!i )said|told|(?<!you )tells?|thinks?|thought|claims?|according to|asked)\\b");
     private static final Pattern KEPT = Pattern.compile("(?:빼|없애|지우|풀|취소하|제외하|해제하)지 ?(?:마|말|않)|빼면 ?안|상관 ?있|(?:없|않)(?:은|는|던) ?(?:건|게|것)\\S* ?(?:아니|아닙)|\\b(?:don't|do not|never|can't|cannot|shouldn't) (?:remove|drop|ignore|forget|lose|clear|cancel|change|touch)\\b|\\bnot (?:that|saying|true)\\b|\\bkeep\\b|그대로");
-    private static final Pattern IF = Pattern.compile("(?:빼|없으|없애|지우|풀|없다|않으|제외하|상관없으|해제하|취소하)면|\\bif\\b|\\bhow many\\b|\\bwhat (?:happens|about)\\b|몇 ?(?:개|벌|가지)|얼마나"), PLEASE = Pattern.compile("줄래|줄 수|주실|주시겠|주세|줘|\\b(?:can|could|would|will) you\\b|\\bplease\\b|\\blet's\\b");
+    private static final Pattern IF = Pattern.compile("(?:빼|없으|없애|지우|풀|없다|않으|제외하|상관없으|해제하|취소하)면(?! ?(?:돼|됩|좋겠))|\\bif\\b|\\bsuppose\\b|\\bwould (?:there|it|that|we|i)\\b|\\bwere (?:gone|dropped|removed)\\b|\\bhow many\\b|\\bwhat (?:happens|about)\\b|몇 ?(?:개|벌|가지)|얼마나"), PLEASE = Pattern.compile("줄래|줄 수|주실|주시겠|주세|줘|\\b(?:can|could|would|will) you\\b|\\bplease\\b|\\blet's\\b");
 
     private final Map<Kind, Integer> free = new EnumMap<>(Kind.class);
     private static final Pattern NOUN = Pattern.compile(String.join("|", NOUNS.values()));
@@ -249,17 +249,34 @@ public final class Stated {
         int level = 0;
         // "price, size and color don't matter"의 쉼표에서 끊지 않는다
         String t = LIST.matcher(full).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(mine.matcher(m.group()).results().map(MatchResult::group).findFirst().orElse(m.group().replace(",", " "))));
-        for (String c : t.replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.](?=\\s|$)|,(?=\\s)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s")) {
+        for (String c : sentences(t)) {
             if (KEPT.matcher(c).find() || QUOTED.matcher(c).find()) continue;
-            boolean clear = clear(k).matcher(c).find(), loose = loose(k).matcher(c).find() || !NOUN.matcher(c).find() && VAGUE.matcher(c).find() && NAMED.matcher(c).results().noneMatch(m -> value((m.group(1) != null ? m.group(1) : m.group(2)).replaceAll("^.*\\s", "")));
-            if (clear && !IF.matcher(c).find() && (!c.contains("?") || PLEASE.matcher(c).find())) return 2;
+            boolean clear = clear(k).matcher(c).find(), loose = loose(k).matcher(c).find() || !NOUN.matcher(c).find() && VAGUE.matcher(c).find() && NAMED_ANY.matcher(c).results().noneMatch(m -> java.util.Arrays.stream(m.group().split("\\s+")).anyMatch(this::value));
+            if (clear && !asked(c)) return 2;
             if (clear || loose || mine.matcher(c).find() && TURN.matcher(c).find()) level = 1;   // 그 종류를 말하며 바꾸거나 거두려는 듯한데 읽지 못했다
         }
         return level;
     }
 
+    /** 묻거나 가정하는 문장인가. "빼면 어때?"와 "빼 줘"가 확실히 갈리지 않으면 묻는 것으로 본다 */
+    private static boolean asked(String c) { return IF.matcher(c).find() || c.contains("?") && !(PLEASE.matcher(c).find() && !TELL.matcher(c).find()); }
+
+    private static final Pattern TELL = Pattern.compile("\\b(?:tell|know|let me know|happen|would there|are there|is there|how|what|which|more if)\\b|알려|어때|어떨|어떻|있을까|될까|궁금");
+
+    /** 고객이 직접 시킨 문장들. 남의 말, 부정문, 물음은 뺀다 */
+    private String orders() {
+        StringBuilder b = new StringBuilder();
+        for (String c : sentences(full)) if (!QUOTED.matcher(c).find() && !KEPT.matcher(c).find() && !asked(c)) b.append(c).append(" ; ");
+        return b.toString();
+    }
+
+    private static String[] sentences(String t) { return t.replaceAll("\\?+", " ? ;").split("[!;\\n]+|[.](?=\\s|$)|,(?=\\s)|\\bbut\\b|(?<=는데|은데|인데|한데|지만)\\s"); }
+
     private boolean restated(Kind k) { return k.name().contains("PRICE") ? !values(Kind.MAX_PRICE).isEmpty() || !values(Kind.PRICE_BELOW).isEmpty() || !values(Kind.MIN_PRICE).isEmpty() || !unclear(Kind.MAX_PRICE).isEmpty() : !values(k).isEmpty(); }
 
+    private boolean named(String t, Kind k, String v) { return !KEPT.matcher(t).find() && NAMED_ANY.matcher(t).results().anyMatch(m -> said.has(m.group(), k, v)); }
+
+    private static final Pattern NAMED_ANY = Pattern.compile("\\S+(?:\\s?색)?\\s?(?:조건|필터|요구|요건|제한)\\S*\\s*(?:빼|없|풀|끄|꺼)|\\b(?:drop|remove|lose|without|lift|skip|ignore|forget|take off|turn off|relax)(?: the| my| that)? [a-z0-9,₩' -]{1,30}? (?:filter|limit|cap|requirement|condition|restriction|preference)\\b|\\b[a-z]+ (?:filter|requirement|condition|restriction) (?:were|was|is|can|off|gone)\\b");
     private static final Pattern NAMED = Pattern.compile("(\\S+(?:\\s?색)?)\\s?(?:조건|필터|요구|요건|제한|옵션)(?:은|는|이|가|을|를|도)?\\s*(?:이제 |그냥 |좀 )?(?:" + KO_CLEAR + "|빼고)|\\b(?:forget|remove|drop|ignore|lose|clear|cancel|scrap|lift|skip|ditch|disregard|delete|get rid of|don't need|no longer need)(?: about)?(?: the| my| that| any| a)? ([a-z0-9,₩' -]{1,30}?) (?:filter|limit|cap|requirement|condition|restriction|preference|criteri(?:a|on)|constraint|part)\\b");
     private static final Pattern ANY_GENDER = Pattern.compile("남녀 ?(?:상관|구분|무관|안 ?가리|다|모두)|(?:남성|여성|남자|여자)(?:용|것|거|옷)?도 ?(?:괜찮|좋|돼|되|상관|보여|같이)|\\b(?:either|any) (?:gender|sex)\\b|\\bboth men'?s? and women'?s?\\b|\\b(?:men|women)'?s? (?:is|are|ones|stuff|clothes)? ?(?:is |are )?(?:fine|ok|okay|good) too\\b|\\bmen'?s? or women'?s?,? (?:doesn't matter|either|whatever|is fine)");
     private static final Pattern FULL_PRICE = Pattern.compile("\\bsale or not\\b|세일이든 ?아니든|(?:세일|할인) ?여부|(?:정가|신상)(?:도|여도|라도|이어도)|(?:세일|할인) ?(?:상품|하는 ?거|품목|제품|것)?(?:만)? ?(?:말고도|아닌 ?것도|아닌 ?거도|안 ?하는 ?것도|안 ?하는 ?거도|이? ?아니어도)|\\b(?:full|regular)[- ]price(?:d)?(?: \\w+)? (?:is|are|items? (?:is|are)) (?:fine|ok|okay|good)|\\bnot (?:just|only) (?:sale|discounted|on sale)|\\binclude (?:full|regular)[- ]price");
@@ -268,16 +285,18 @@ public final class Stated {
     public List<String> removed(Kind k, List<String> now) {
         if (now.isEmpty() || restated(k)) return List.of();
         if (free(k) == 2) return now;
-        if (k == Kind.GENDER && ANY_GENDER.matcher(full).find() || k == Kind.ON_SALE && FULL_PRICE.matcher(full).find()) return QUOTED.matcher(full).find() || KEPT.matcher(full).find() ? List.of() : now;
-        List<String> named = NAMED.matcher(Amounts.spelledOut(full).replaceAll("(?<=[0-9])\\s*(?:원|won)", "원").replaceAll("\\s+", " ")).results().filter(m -> !m.group().contains("지 ")).map(m -> m.group(1) != null ? m.group(1) : m.group(2)).toList();   // "검정 조건은 빼 주세요", "drop the black filter"
-        List<String> of = QUOTED.matcher(full).find() || KEPT.matcher(full).find() || IF.matcher(full).find() ? List.of() : now.stream().filter(v -> named.stream().anyMatch(d -> said.has(d, k, v))).toList();
+        String told = orders();
+        if (k == Kind.GENDER && ANY_GENDER.matcher(told).find() || k == Kind.ON_SALE && FULL_PRICE.matcher(told).find()) return now;
+        List<String> named = NAMED.matcher(Amounts.spelledOut(told).replaceAll("(?<=[0-9])\\s*(?:원|won)", "원").replaceAll("\\s+", " ")).results().filter(m -> !m.group().contains("지 ")).map(m -> m.group(1) != null ? m.group(1) : m.group(2)).toList();   // "검정 조건은 빼 주세요", "drop the black filter"
+        List<String> of = now.stream().filter(v -> named.stream().anyMatch(d -> said.has(d, k, v))).toList();
         if (!of.isEmpty()) return of;
-        return now.stream().filter(v -> either.stream().anyMatch(d -> said.has(d, k, v) && !QUOTED.matcher(d).find()) && !QUOTED.matcher(full).find()).toList();   // "검정 아니어도 돼요"
+        return now.stream().filter(v -> either.stream().anyMatch(d -> said.has(d, k, v) && !QUOTED.matcher(d).find()) && !QUOTED.matcher(full).find() && java.util.Arrays.stream(sentences(full)).noneMatch(c -> asked(c) && said.has(c, k, v))).toList();   // "검정 아니어도 돼요"
     }
 
     /** 빼 달라는 것인지 뜻이 갈린다. 넣거나 빼지 않고 묻는다 */
     public boolean takesBack(Kind k, List<String> now) {
-        return !now.isEmpty() && !restated(k) && (free(k) > 0 || now.stream().anyMatch(v -> denied(k, v)) && !QUOTED.matcher(full).find());
+        return !now.isEmpty() && !restated(k) && (free(k) > 0 || now.stream().anyMatch(v -> denied(k, v) && !(k == Kind.ON_SALE && FULL_PRICE.matcher(full).find()) || either.stream().anyMatch(d -> said.has(d, k, v)) || named(full, k, v)) && !QUOTED.matcher(full).find()
+                || k == Kind.ON_SALE && FULL_PRICE.matcher(full).find() && !QUOTED.matcher(full).find() && !KEPT.matcher(full).find());
     }
 
     /** 앞의 값을 거두며 새 값을 말했다: "검정 빼고 네이비로", "forget navy, black please". 다른 종류를 빼며 이 종류를 바꾸는 말과, 또렷한 새 예산도 */

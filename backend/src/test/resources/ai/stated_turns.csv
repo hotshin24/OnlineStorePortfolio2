@@ -23,6 +23,10 @@ it doesn't have to be on sale|-ON_SALE
 가격이랑 사이즈는 상관없어요|-MAX_PRICE -SIZE
 price and size don't matter|-MAX_PRICE -SIZE
 가격, 색, 사이즈 다 상관없어요|-MAX_PRICE -COLOR -SIZE
+could you drop the wool requirement?|-MATERIAL
+사이즈 조건은 이제 없애 주세요|-SIZE
+사이즈 조건 빼 줘요|-SIZE
+사이즈 조건은 빼면 돼요|-SIZE
 # 바꾼다
 검정 말고 네이비로|>COLOR=NAVY
 change black to navy|>COLOR=NAVY
@@ -46,6 +50,15 @@ start over|?CATEGORY ?GENDER ?MAX_PRICE ?COLOR ?SIZE ?MATERIAL ?ON_SALE
 여자 것도 있어요?|?GENDER
 do you have women's too?|?GENDER
 이 코트 여자 옷도 나오나요?|?GENDER
+What if I drop the wool requirement?|?MATERIAL
+would there be more without the sale filter?|?ON_SALE
+are there more if it's not on sale?|?ON_SALE
+what if it weren't on sale?|?ON_SALE
+how many would there be without the wool condition?|?MATERIAL
+울 조건을 빼면 어때요?|?MATERIAL
+세일 조건 빼면 더 있을까요?|?ON_SALE
+사이즈 조건을 빼면 뭐가 나와요?|?SIZE
+could you tell me how many there are without the size filter?|?SIZE
 # 아무것도 하지 않는다
 여성이 세운 가게라면서요|
 친구가 가격은 상관없대|
