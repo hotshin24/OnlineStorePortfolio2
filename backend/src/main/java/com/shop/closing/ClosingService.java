@@ -1,0 +1,168 @@
+package com.shop.closing;
+
+import com.shop.closing.ClosingMapper.Row;
+import com.shop.closing.ClosingRules.Month;
+import com.shop.closing.ClosingRules.Problem;
+import com.shop.closing.ClosingRules.Status;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.actor.ActorType;
+import com.shop.common.history.StatusHistory;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+
+/**
+ * 재고 월 마감 (8-2 C, IC-250 A~IC-287 A, IC-407 A). 상태를 바꾸는 일은 모든 달의 행을 배타로 잠그고 하므로, 원장을 넣는 트랜잭션이 끝나야 마감하고 마감이 끝나야 원장이 들어간다.
+ * <p>사은품과 운영자재의 월말 스냅샷은 그 배치가 만들어진 뒤에 잇는다.</p>
+ */
+@Service
+public class ClosingService {
+
+    static final String TABLE = "INV_MONTHLY_CLOSING";
+
+    private final ClosingMapper mapper;
+    private final StatusHistory history;
+    private final Clock clock;
+    private final boolean enabled;
+
+    public ClosingService(ClosingMapper mapper, StatusHistory history, Clock clock, @Value("${shop.inventory.closing.enabled:false}") boolean enabled) {
+        this.mapper = mapper;
+        this.history = history;
+        this.clock = clock;
+        this.enabled = enabled;
+    }
+
+    /** 첫 원장의 달부터 다음 달까지, 없는 달의 행을 미마감으로 만든다. 지난달도 사람이 확인하고 마감한다 (IC-555 A). 여러 번 불러도 된다. @return 만든 수 */
+    @Transactional
+    public int prepareMonths() {
+        return ActorContext.callAs(new Actor(ActorType.BATCH, "INV_CLOSING"), () -> {
+            YearMonth now = YearMonth.now(clock);
+            LocalDate first = mapper.findFirstLedgerDate();
+            int n = 0;
+            for (YearMonth m = first == null ? now : YearMonth.from(first); !m.isAfter(now.plusMonths(1)); m = m.plusMonths(1)) {
+                Row r = new Row();
+                r.closingYm = ClosingLedgerGuard.YM.format(m);
+                n += mapper.insertOpen(r);
+            }
+            return n;
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public List<Row> months() { return mapper.findAll(); }
+
+    /** 가마감: 늦게 확정되는 사유만 더 받는다 (IC-264 A) */
+    @Transactional
+    public Row preClose(YearMonth ym, long adminId) {
+        return change(ym, adminId, "가마감", all -> ClosingRules.preClose(all, ym, today()), (r, now) -> {
+            r.monthlyClosingStatusCd = "PRE_CLOSED";
+            r.preClosedAt = now;
+            r.preClosedByAdminUserId = adminId;
+        });
+    }
+
+    @Transactional
+    public Row cancelPreClose(YearMonth ym, long adminId) {
+        return change(ym, adminId, "가마감 취소", all -> ClosingRules.cancelPreClose(all, ym), (r, now) -> {
+            r.monthlyClosingStatusCd = "OPEN";
+            r.preClosedAt = null;
+            r.preClosedByAdminUserId = null;
+        });
+    }
+
+    /**
+     * 마감과 다시 마감. 그 달 원장의 행 수와 합계를 적어 두어 뒤에 바뀌면 찾는다 (IC-253 A).
+     * 확인 중인 재고 예외가 있어도 마감할 수 있지만 메모가 필요하다 (IC-254 A).
+     */
+    @Transactional
+    public Row close(YearMonth ym, String note, long adminId) {
+        String memo = note == null || note.isBlank() ? null : note.strip();
+        if (memo != null && memo.length() > 334) throw new BusinessException(ErrorCode.INVALID_REQUEST, "마감 메모는 334자까지 적을 수 있습니다.");
+        return change(ym, adminId, memo == null ? "마감" : memo, all -> ClosingRules.close(all, ym, today()), (r, now) -> {
+            int open = mapper.countOpenExceptions(ym.plusMonths(1).atDay(1).atStartOfDay());
+            if (open > 0 && memo == null) throw new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "확인 중인 재고 예외가 " + open + "건 있습니다. 그대로 마감하는 까닭을 적어 주세요.",
+                    Map.of("problems", List.of("NOTE_REQUIRED"), "openExceptionCnt", open));
+            ClosingMapper.Sum sum = mapper.sumLedger(ym.atDay(1), ym.atEndOfMonth());
+            r.monthlyClosingStatusCd = "CLOSED";
+            r.closedAt = now;
+            if (r.firstClosedAt == null) r.firstClosedAt = now;
+            r.closedByAdminUserId = adminId;
+            r.closedLedgerRowCnt = sum.rowCnt;
+            r.closedLedgerNetQty = sum.netQty;
+            r.openExceptionCnt = open;
+            r.closingNoteCn = memo;
+            if (r.closingRevisionCnt > 0) r.snapshotRecalculatedAt = now;   // 스냅샷을 만드는 배치가 아직 없어 다시 계산할 것이 없다 (IC-271 재확인 A). 배치가 생기면 배치가 채운다
+        });
+    }
+
+    /** 마감 수정: 요청한 사람과 다른 관리자가 승인하면 그 달에 다시 원장을 넣을 수 있다 (IC-251 A). @param approver 지금 처리하는 관리자 */
+    @Transactional
+    public Row allowRevision(YearMonth ym, String reason, long requester, long approver) {
+        if (reason == null || reason.isBlank() || reason.length() > 334) throw new BusinessException(ErrorCode.INVALID_REQUEST, "마감을 고치는 까닭을 334자까지 적어 주세요.");
+        return change(ym, approver, reason.strip(), all -> ClosingRules.allowRevision(all, ym, requester, approver), (r, now) -> {
+            r.monthlyClosingStatusCd = "REVISION_ALLOWED";
+            r.closingRevisionCnt++;
+            r.closingRevisionReasonCn = reason.strip();
+            r.closingRevisionRequestedByAdminUserId = requester;
+            r.closingRevisionApprovedByAdminUserId = approver;
+            r.revisionAllowedAt = now;
+        });
+    }
+
+    /** 결산 확정. 같은 달 정산 마감(4차)이 확정되어야 하는데 그 기능이 아직 없어, 지금은 언제나 까닭을 알리고 거절한다 (IC-528 A) */
+    @Transactional
+    public Row finalizeMonth(YearMonth ym, long adminId) {
+        return change(ym, adminId, "결산 확정", all -> ClosingRules.finalizeMonth(all, ym, false), (r, now) -> {
+            r.monthlyClosingStatusCd = "FINALIZED";
+            r.finalizedAt = now;
+            r.finalizedByAdminUserId = adminId;
+        });
+    }
+
+    /** 마감한 뒤 원장이 달라진 달. 매일 검사가 부른다 (IC-253 A) */
+    @Transactional(readOnly = true)
+    public List<String> changedAfterClosing() {
+        return mapper.findAll().stream().filter(r -> r.monthlyClosingStatusCd.equals("CLOSED") || r.monthlyClosingStatusCd.equals("FINALIZED")).filter(r -> {
+            YearMonth ym = YearMonth.parse(r.closingYm, ClosingLedgerGuard.YM);
+            ClosingMapper.Sum now = mapper.sumLedger(ym.atDay(1), ym.atEndOfMonth());
+            return now.rowCnt != r.closedLedgerRowCnt || now.netQty != r.closedLedgerNetQty;
+        }).map(r -> r.closingYm).toList();
+    }
+
+    private Row change(YearMonth ym, long adminId, String why, Function<List<Month>, Set<Problem>> rule, BiConsumer<Row, LocalDateTime> apply) {
+        if (!enabled) throw refused(List.of("NOT_STARTED"));   // 원장을 막지 않는 동안 마감하면 마감한 숫자가 바뀐다
+        return ActorContext.callAs(Actor.admin(adminId), () -> {
+            List<Row> rows = mapper.lockAll();
+            List<Month> all = rows.stream().map(r -> new Month(YearMonth.parse(r.closingYm, ClosingLedgerGuard.YM), Status.valueOf(r.monthlyClosingStatusCd),
+                    r.closingRevisionCnt, r.closedAt, r.snapshotRecalculatedAt)).toList();
+            Set<Problem> no = rule.apply(all);
+            if (!no.isEmpty()) throw refused(no.stream().map(Enum::name).sorted().toList());
+            Row r = rows.stream().filter(x -> x.closingYm.equals(ClosingLedgerGuard.YM.format(ym))).findFirst().orElseThrow();
+            String from = r.monthlyClosingStatusCd;
+            LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
+            apply.accept(r, now);
+            if (mapper.update(r) != 1) throw new IllegalStateException("월 마감을 고치지 못함: " + r.closingYm);
+            history.record(TABLE, r.monthlyClosingId, "MONTHLY_CLOSING_STATUS_CD", from, r.monthlyClosingStatusCd, why, now);
+            return r;
+        });
+    }
+
+    private LocalDate today() { return LocalDate.now(clock); }
+    private static BusinessException refused(List<String> problems) {
+        return new BusinessException(ErrorCode.STOCK_CLOSING_NOT_ALLOWED, "지금은 처리할 수 없습니다.", Map.of("problems", problems));
+    }
+}
