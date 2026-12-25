@@ -41,7 +41,7 @@ export function gate(mode, upstream, where) {
       st.calls++; const n = st.calls; log({ n, sent: true, body });   // 보내기 전에 적는다
       const h = {}; for (const k of ["x-api-key", "anthropic-version", "anthropic-beta", "content-type", "accept", "user-agent"]) if (q.headers[k]) h[k] = q.headers[k];
       let r, t; try { r = await fetch(upstream + q.url, { method: "POST", headers: h, body: text, redirect: "error" }); t = await r.text(); }
-      catch (e) { const usd = 0.0052; st.usd += usd; log({ n, failed: e.name, usd }); return end(502, err(502, "gate: 업체의 답을 받지 못함")); }   // 돈이 나갔을 수 있어 한 건 최대로 센다
+      catch (e) { const usd = 0.0064; st.usd += usd; log({ n, failed: e.name, usd }); return end(502, err(502, "gate: 업체의 답을 받지 못함")); }   // 돈이 나갔을 수 있어 한 건 최대로 센다
       let j = null; try { j = JSON.parse(t); } catch { /* JSON이 아님 */ }
       const usd = j?.usage ? cost(j.usage) : 0; st.usd += usd; log({ n, status: r.status, model: j?.model, stop: j?.stop_reason, usage: j?.usage, usd, error: r.ok ? undefined : j?.error?.type });
       end(r.status, t);
@@ -70,7 +70,7 @@ async function test() {
   eq(personal(m("Coats under ₩2,000,000. Order 20261213-3792MA, MW26FWCT001")), [], "보통 질문"); eq(personal(m("mail me at kim.lee@example.com")), ["이메일"], "이메일"); eq(personal(m("010-1234-5678")), ["전화번호"], "전화"); eq(personal(m("4111 1111 1111 1111")), ["카드번호"], "카드");
   eq(personal({ messages: [{ content: [{ type: "tool_result", tool_use_id: "a@b.co", content: "ok" }] }] }), [], "번호 칸은 보지 않음");
   const st = { calls: 0, usd: 0, closed: null }; eq(refuse({ model: "claude-opus-5-6" }, st)?.startsWith("모델이 다름"), true, "모델"); eq(refuse(m("hi"), st), null, "보냄"); eq(refuse(m("hi"), { ...st, calls: 64 })?.startsWith("호출"), true, "호출"); eq(refuse(m("hi"), { ...st, usd: 0.0416 })?.startsWith("금액"), true, "금액");
-  eq(cost({ input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0044", "비용"); eq(cost({ cache_creation_input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0052", "한 건 최대");
+  eq(cost({ input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0044", "비용"); eq(cost({ cache_creation_input_tokens: 32000, output_tokens: 4800 }).toFixed(4), "0.0064", "한 건 최대");
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gate-")), "s.jsonl"), up = await listen(stub("ok", []), 0), g = await listen(gate("stub", `http://127.0.0.1:${up.address().port}`, f), 0), u = `http://127.0.0.1:${g.address().port}`;
   const post = (b) => fetch(u + "/v1/messages", { method: "POST", headers: { "x-api-key": "SECRET-KEY", "content-type": "application/json" }, body: JSON.stringify(b) });
   eq((await post(m("hi"))).status, 200, "넘김"); eq((await post(m("a@b.com"))).status, 400, "막음"); eq((await post(m("hi"))).status, 400, "한 번 막으면 닫힘"); const L = fs.readFileSync(f, "utf8"); eq([L.includes("SECRET-KEY"), L.includes("a@b.com"), L.split("\n").filter(Boolean).length], [false, false, 3], "키와 개인정보는 기록에 없음");
