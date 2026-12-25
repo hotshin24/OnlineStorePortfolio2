@@ -3,21 +3,21 @@ import { pickStyle, type Admin } from "../../lib/admin";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
 import { ADMIN, MD_STATE } from "../../lib/env";
 
-// 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지.
-// 올린 사람과 결재하는 사람이 달라야 해서 김하늘에게 시험 DB 안에서 생산 담당 역할을 준다.
+// 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지 → 대금 지급(김하늘이 만들고 요청, 최고 관리자가 승인).
+// 올린 사람과 결재하는 사람이 달라야 해서 김하늘에게 시험 DB 안에서 생산 담당과 재무 담당 역할을 준다. 은행 이체는 하지 않고 증거 PDF도 시험용이다.
 const PDF = { name: "file.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
 const PNG = { name: "defect.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
-const MD_ID = 7, PRODUCTION_ROLE = "PRODUCTION";
+const MD_ID = 7;
 const kst = (days = 0, length = 10) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, length);
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 type OrderStyle = { styleNo: string; manufacturingCountry?: string[]; skus: { skuId: number; skuNo: string; sizeCd: string; colorNm: string }[] };
 type Stock = { WAREHOUSE_ID: number; NORMAL_QTY: number; DEFECTIVE_QTY: number; INSPECTION_PENDING_QTY: number };
 
-async function grantProduction(admin: Admin) {
+async function grant(admin: Admin, code: string) {
   const roles = await admin.call<Record<string, unknown>[]>("GET", "/api/admin/admin-roles");
-  const role = roles.find((r) => Object.values(r).includes(PRODUCTION_ROLE));
-  if (!role) throw new Error(`역할 없음 ${PRODUCTION_ROLE}`);
+  const role = roles.find((r) => Object.values(r).includes(code));
+  if (!role) throw new Error(`역할 없음 ${code}`);
   const id = Number(role.ADMIN_ROLE_ID ?? role.adminRoleId);
   // 앞선 브라우저의 시험이 이미 주었으면 409
   await admin.call("POST", `/api/admin/admin-users/${MD_ID}/roles`, { adminRoleId: id, validFromAt: null, validToAt: null, reasonCd: "TEMPORARY_DUTY", reasonCn: "화면 시험" }).catch((e: Error) => { if (!e.message.includes(": 409 ")) throw e; });
@@ -31,7 +31,8 @@ const stockOf = async (admin: Admin, skuNo: string): Promise<Stock> => {
 
 test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async ({ page, admin, browser }, info) => {
   test.setTimeout(240_000);
-  await grantProduction(admin);
+  await grant(admin, "PRODUCTION");
+  await grant(admin, "FINANCE");
   const slot = 20 + ["chromium", "firefox", "webkit"].findIndex((b) => info.project.name.endsWith(b));
   let style: OrderStyle | null = null;
   for (let i = slot; i < slot + 30 && !style; i += 3) {
@@ -154,4 +155,51 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await page.goto(`/purchase-orders/${orderNo}`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("입고 완료");
   await expect(page.getByText(/undefined|NaN/)).toHaveCount(0);
+
+  // 대금: 10장을 샀지만 불량 1장을 아직 정하지 않아 9장분(342,000원)만 치른다
+  const finCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
+  const fin = await finCtx.newPage();
+  await fin.goto("/supplier-payments/new");
+  await choose(fin.getByRole("combobox", { name: "협력사" }), new RegExp(vendor));
+  await expect(fin.getByRole("checkbox", { name: /380,000원 담기/ })).toBeDisabled();
+  await btn(fin, "검수한 9장만 담기").click();
+  await dialog(fin, "검수한 수량만 담기").getByRole("button", { name: "나누고 담기" }).click();
+  await expect(fin.getByRole("checkbox", { name: /342,000원 담기/ })).toBeChecked();
+  await expect(fin.getByRole("checkbox", { name: / 38,000원 담기/ })).toBeDisabled();   // 남은 1장
+  await choose(fin.getByRole("combobox", { name: "종류" }), "MONTHLY");
+  await fin.getByLabel("약정 지급일").fill(kst(30));
+  await btn(fin, "금액 확인").click();
+  await expect(fin.getByText("376,200원").first()).toBeVisible();   // 부가세 34,200원을 더함
+  await btn(fin, "저장").click();
+  await expect(fin).toHaveURL(/\/supplier-payments\/SP/);
+  const payUrl = new URL(fin.url()).pathname;
+  await btn(fin, "협력사 확인 적기").click();
+  const proof = dialog(fin, "협력사 확인 적기");
+  await proof.getByLabel(/증빙 번호/).fill(`${kst().replaceAll("-", "")}${Date.now()}000`.slice(0, 24));
+  await proof.getByLabel("작성 일자").fill(kst());
+  await proof.getByLabel(/세액 \(원/).fill("34200");
+  await proof.getByRole("button", { name: "저장" }).click();
+  await expect(proof).toBeHidden();
+  await btn(fin, "지급 요청").click();
+  await dialog(fin, "지급 요청").getByRole("button", { name: "지급 요청" }).click();
+  await expect(fin.getByRole("heading", { level: 1 })).toContainText("지급 요청");
+  await expect(btn(fin, "승인")).toHaveCount(0);   // 요청한 재무 담당에게는 승인 권한이 없다
+  await finCtx.close();
+
+  await page.goto(payUrl);
+  await btn(page, "승인").click();
+  await dialog(page, "지급 승인").getByRole("button", { name: "승인", exact: true }).click();
+  await btn(page, "송금 시작").click();
+  await dialog(page, "송금 시작").getByRole("button", { name: "송금 시작" }).click();
+  await btn(page, "나갔습니다").click();
+  const paid = dialog(page, "은행에서 나갔음");
+  await paid.locator("input[type=file]").setInputFiles(PDF);
+  await paid.getByRole("checkbox").check();
+  await paid.getByRole("button", { name: "지급 완료로 적기" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("지급 완료");
+  await expect(page.getByText(/undefined|NaN/)).toHaveCount(0);
+
+  // 입고 원가: 이 발주의 10장, 한 장 38,000원
+  await page.goto(`/receipt-costs?purchaseOrderNo=${orderNo}`);
+  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
 });
