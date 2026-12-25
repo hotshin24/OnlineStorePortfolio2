@@ -33,10 +33,14 @@ public class ConsentService {
 
     private static final String BODY = "BODY_INFORMATION";
 
-    public record ConsentView(String item, boolean agreed, LocalDateTime changedAt) {}
+    /** @param termsVersion 지금 켜면 동의하게 될 글의 버전. 글이 없는 항목은 null */
+    public record ConsentView(String item, boolean agreed, LocalDateTime changedAt, String termsVersion) {}
 
     /** 바꿀 항목 하나와 화면에서 본 의사 표시 일시 (없으면 확인하지 않음) */
-    public record Change(String item, boolean agreed, LocalDateTime seenChangedAt) {}
+    /** @param seenTermsVersion 화면이 보여 준 글의 버전. 가입 뒤에 따로 받는 동의를 켤 때는 반드시 있어야 한다 */
+    public record Change(String item, boolean agreed, LocalDateTime seenChangedAt, String seenTermsVersion) {
+        public Change(String item, boolean agreed, LocalDateTime seenChangedAt) { this(item, agreed, seenChangedAt, null); }
+    }
 
     private final ConsentMapper consents;
     private final MemberAccountMapper members;
@@ -122,6 +126,9 @@ public class ConsentService {
                 throw new BusinessException(ErrorCode.CONSENT_CHANGED, "다른 곳에서 동의를 바꿨습니다. 화면을 다시 불러오세요.");
             if (c.agreed() && closed(c.item()) && (r == null || !"Y".equals(r.getAgreedYn())))
                 throw new BusinessException(ErrorCode.CONSENT_ITEM_INVALID, "지금은 받지 않는 동의 항목입니다: " + c.item());
+            boolean turningOn = c.agreed() && (r == null || !"Y".equals(r.getAgreedYn()));
+            if (turningOn && (c.seenTermsVersion() != null || ConsentItems.AFTER_JOIN.contains(c.item())) && !java.util.Objects.equals(c.seenTermsVersion(), terms(c.item())))
+                throw new BusinessException(ErrorCode.CONSENT_TERMS_CHANGED, "동의 글이 바뀌었습니다. 새 글을 읽고 다시 골라 주세요.");
             want.put(c.item(), c.agreed() ? "Y" : "N");
         }
         if ("N".equals(want.get("ADVERTISING_SMS")) && "N".equals(want.get("ADVERTISING_PUSH"))) want.put("NIGHT_ADVERTISING", "N");   // IM-537 A
@@ -151,6 +158,10 @@ public class ConsentService {
         return changed.stream().map(c -> c.row().getConsentItemCd()).toList();
     }
 
+    private String terms(String item) {
+        return !ConsentItems.VERSIONED_OPTIONAL.contains(item) || props.termsVersions() == null ? null : props.termsVersions().get(item);
+    }
+
     private String version(String item) {
         String v = props.termsVersions() == null ? null : props.termsVersions().get(item);
         if (v == null || v.isBlank()) throw new IllegalStateException("동의 항목 문서 버전 설정이 없습니다: shop.member.terms-versions." + item);
@@ -173,7 +184,7 @@ public class ConsentService {
         for (String item : ConsentItems.EDITABLE) {
             ConsentRow r = cur.get(item);
             if (closed(item) && (r == null || !"Y".equals(r.getAgreedYn()))) continue;
-            out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt()));
+            out.add(new ConsentView(item, r != null && "Y".equals(r.getAgreedYn()), r == null ? null : r.getConsentChangedAt(), terms(item)));
         }
         return out;
     }

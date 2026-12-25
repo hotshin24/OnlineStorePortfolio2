@@ -253,6 +253,9 @@ public enum ErrorCode {
     MEMBER_GRADE_CHANGED(HttpStatus.CONFLICT),             // 화면에서 본 뒤 등급이 먼저 바뀜, 수동 등급이 아님 (IM-675 A)
     ADMIN_EXPORT_TOO_LARGE(HttpStatus.BAD_REQUEST),        // 결제·환불·출고 엑셀이 10,000행을 넘음 (IM-650 A)
     ADMIN_QUERY_INVALID(HttpStatus.BAD_REQUEST),           // 검색 조건·기간·쪽 번호가 틀리거나 기간 상한(설정값 shop.admin.query.*)을 넘음 (IM-317 A·IM-318 A)
+    EXHIBITION_AUDIENCE_ONLY(HttpStatus.FORBIDDEN),        // 대상 회원 전용 기획전
+    EXHIBITION_TAG_DISCOUNT(HttpStatus.CONFLICT),          // 태그로 여는 기획전에 할인 정책 (태그로 가격을 다르게 하지 않는다)
+    CONSENT_TERMS_CHANGED(HttpStatus.CONFLICT),            // 화면이 보여 준 동의 글과 지금의 글이 다름
     MEMBER_TAG_NOT_FOUND(HttpStatus.NOT_FOUND),            // 회원 태그 (C-401 A)
     MEMBER_TAG_CODE_DUPLICATE(HttpStatus.CONFLICT),
     MEMBER_TAG_ALREADY_ASSIGNED(HttpStatus.CONFLICT),
