@@ -88,6 +88,9 @@ CASES += [
  ('운임 추정: 파일이 없음', E(파일번호=None), '규칙'),
  ('운임 추정: 추정 표시만 있고 내용이 없음', E(문서종류=None, 문서번호=None, 파일번호=None, 지문=None, 요청관리자=None, 승인관리자=None, 승인일시=None), '규칙'),
  ('운임 추정: 금액 0원으로 닫음', E().replace("'금액', 7000", "'금액', 0").replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = 0, TOTAL_COST_AMT = 126000, CONFIRMED_UNIT_COST_AMT = 18000'), '규칙'),
+ ('운임 추정: 승인을 기다리는 추정 (금액을 아직 적지 않음, 원가에 넣지 않음)', E(승인관리자=None, 승인일시=None).replace("'금액', 7000, ", '').replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = 0, TOTAL_COST_AMT = 126000, CONFIRMED_UNIT_COST_AMT = 18000'), 'OK'),
+ ('운임 추정: 승인 일시가 날짜가 아닌 글', E(승인일시="'어제'"), '규칙'),
+ ('운임 추정: 음수 금액', E().replace("'금액', 7000", "'금액', -7000").replace('LANDED_COST_AMT = 7000, TOTAL_COST_AMT = 133000, CONFIRMED_UNIT_COST_AMT = 19000', 'LANDED_COST_AMT = -7000, TOTAL_COST_AMT = 119000, CONFIRMED_UNIT_COST_AMT = 17000'), '막힘'),
  ('운임 추정: 추정이 남은 달의 확정 마감', E() + T.CLOSE11, '규칙'),
  ('운임 추정: 추정이 남은 달의 가마감 (자료의 11월은 가마감)', E(), 'OK'),
 ]
@@ -112,8 +115,8 @@ def main():
         for i, (d, s, want) in enumerate(CASES, 1):
             r, e = hits(s); r = [x for x in r if x not in base]
             got = 'DB' if e else '규칙' if r else 'OK'
-            bad += got != want
-            print(f"[S23A] {i:2} {'맞음' if got == want else '다름'} 기대 {want} 실제 {got} | {d} | {(e[0] if e else ', '.join(r))}"[:460])
+            ok = got == want or want == '막힘' and got != 'OK'; bad += not ok
+            print(f"[S23A] {i:2} {'맞음' if ok else '다름'} 기대 {want} 실제 {got} | {d} | {(e[0] if e else ', '.join(r))}"[:460])
         print(f'[S23A] {len(CASES)}개 중 다름 {bad}')
     finally:
         import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
