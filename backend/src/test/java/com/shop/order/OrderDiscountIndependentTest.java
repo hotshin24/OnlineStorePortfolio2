@@ -387,7 +387,7 @@ class OrderDiscountIndependentTest {
         long[] member = {1, 3, copyMember("무작위하나"), copyMember("무작위둘")};
         long sale = policy(104, 7_000, null, 0, "Y", 2), prod = policy(101, null, "7.0", 0, "Y", 2), cart = policy(102, 4_999, null, 30_000, "Y"), fee = policy(103, null, null, 0, "Y");
         Map<Long, Long> budget = new LinkedHashMap<>(Map.of(sale, 40_000L, prod, 30_000L, cart, 25_000L));
-        budget.forEach((p, b) -> jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = ? WHERE DISCOUNT_POLICY_ID = ?", b, p));
+        budget.forEach((p, b) -> jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_RESERVED_AMT = 0, BUDGET_USED_AMT = 0, BUDGET_AMT = ? WHERE DISCOUNT_POLICY_ID = ?", b, p));
         Map<Long, List<Long>> wallet = new HashMap<>();
         Map<Long, Long> policyOf = new HashMap<>();
         for (long m : member) for (long p : new long[]{prod, prod, cart, cart, fee}) {
