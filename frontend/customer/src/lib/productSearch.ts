@@ -9,7 +9,7 @@ import { measurementOf } from "@/lib/measurement";
 // 조건을 빼거나 바꾸는 것은 고객이 누를 때만 보낸다. 화면이 스스로 조건을 풀지 않는다.
 
 /** 조건의 출처 (사진조건-1 A). 서버가 준 것만 보이고, 없거나 모르는 값이면 짐작해 적지 않는다 */
-export const SOURCES = { MESSAGE: "from your message", PHOTO: "from your photo", SUGGESTED: "suggested" } as const;
+export const SOURCES = { MESSAGE: "from your message", CHOICE: "your choice", PHOTO: "from your photo", SUGGESTED: "suggested" } as const;
 export type Source = keyof typeof SOURCES;
 export type Condition = { kind: string; value: string; must: boolean; label: string; source?: Source };
 const KIND_NAMES: Record<string, string> = { CATEGORY: "Type", GENDER: "For", MIN_PRICE: "Price", MAX_PRICE: "Price", PRICE_BELOW: "Price", COLOR: "Color", SIZE: "Size", MATERIAL: "Material" };
@@ -17,7 +17,7 @@ const KIND_NAMES: Record<string, string> = { CATEGORY: "Type", GENDER: "For", MI
 export const sourced = (c: Condition) => `${KIND_NAMES[c.kind] ? `${KIND_NAMES[c.kind]}: ` : ""}${c.label}${c.source ? ` (${SOURCES[c.source]})` : ""}`;
 export type SearchSort = "MATCH" | "NEW" | "PRICE_ASC";
 export type SearchView = {
-  conditions: Condition[]; relaxed: Condition[]; sort: SearchSort;
+  conditions: Condition[]; relaxed: Condition[]; /** 고객이 말했지만 거르지 못한 것의 이름 (STB-159) */ notApplied: string[]; sort: SearchSort;
   /** 새로 찾지 않은 답이면 null */
   totalCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
 };
@@ -40,7 +40,7 @@ export const MAX_COMPARE = 4;
 
 /** 사진에서 읽은 종류나 색 가운데 찾은 조건에 없는 것. 고객이 글로 다르게 말한 것은 글이 먼저라 뺀다 (사진조건-1 A) */
 export function notFiltered(seen: { type: string | null; color: string | null }, conditions: Condition[]): string[] {
-  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && (c.source === "MESSAGE" || c.value.split(/[/,]/).includes(code)));
+  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && (c.source === "MESSAGE" || c.source === "CHOICE" || c.value.split(/[/,]/).includes(code)));
   return [seen.type && !has("CATEGORY", seen.type) ? seen.type : null, seen.color && !has("COLOR", seen.color) ? seen.color : null].filter((x): x is string => !!x);
 }
 
@@ -83,7 +83,7 @@ export function readFound(raw: unknown): Found | null {
   return {
     products: rows(a.products).filter((p) => text(p.styleNo)) as FoundProduct[],
     search: {
-      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
+      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), notApplied: Array.isArray(s.notApplied) ? s.notApplied.filter((x): x is string => !!text(x)) : [], sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
       totalCount: count(s.totalCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
     },
     choices: readChoices(raw),

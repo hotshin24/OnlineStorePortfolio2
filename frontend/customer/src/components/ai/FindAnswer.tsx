@@ -126,6 +126,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
           </ul>
         )}
         {search.relaxed.length > 0 && <p className={styles.small}>Nothing matched your preference, so we left out: {search.relaxed.map((c) => c.label).join(", ")}.</p>}
+        {search.notApplied.length > 0 && <p className={form.notice} role="note">We couldn&apos;t filter by: {search.notApplied.join(", ")}. Please check these yourself.</p>}
         <p ref={countRef} role="status" tabIndex={-1} className={styles.count}>
           {n === null ? "" : n === 0 ? "No matches." : `${n.toLocaleString("en-US")}${search.exact ? "" : "+"} ${n === 1 && search.exact ? "match" : "matches"} · showing ${products.length}`}
         </p>
