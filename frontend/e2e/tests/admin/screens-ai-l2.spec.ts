@@ -249,11 +249,21 @@ if (ON.includes("BUSINESS_SIMULATOR"))
     expect(snapshot()).toEqual(before);
   });
 
-if (ON.includes("PRICE_REVIEW") && ON.includes("PRODUCT_DRAFT"))
-  test("물류 담당에게는 가격, 상품, 매출 도우미가 목록에 없고 상품 화면도 열리지 않는다", async ({ page }) => {
+if (["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR"].every((x) => ON.includes(x)))
+  test("물류 담당: 가격, 상품 등록, 매출 도우미는 보이지 않고, 상품 조회 권한이 있는 표시·광고 점검은 가격 부분만 권한 없음으로 빠진다", async ({ page }) => {
+    // 물류 역할의 권한표(관리자 설계 AD-40 B): 상품은 조회만 있고 가격 변경과 통계는 없다
     const id = sql("SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = 'MW26FWCT101'")[0][0];
     const mine = await asWarehouse(page, `/products/styles/${id}`);
-    for (const cd of ["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR"]) expect(mine, cd).not.toContain(cd);
-    await expect(page.getByRole("heading", { name: "AI 상품 설명 초안" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "AI 표시·광고 점검" })).toHaveCount(0);
+    for (const cd of ["PRICE_REVIEW", "PRODUCT_DRAFT", "SALES_ANALYST", "BUSINESS_SIMULATOR"]) expect(mine, cd).not.toContain(cd);
+    await expect(page.getByRole("heading", { name: /^AI 표시·광고 점검/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^AI 상품 설명 초안/ })).toHaveCount(0);
+    script("AD_LABEL_REVIEW", [], { looks: [{ line: "A", kind: "EVIDENCE", basis: null }] });
+    const art = await ask(page, "AI 표시·광고 점검");
+    await expect(art.getByRole("listitem").filter({ hasText: "할인 표시 점검 (권한 없음)" })).toBeVisible();
+    const no = sql("SELECT PRICE_CHANGE_REQUEST_NO FROM PRD_PRICE_CHANGE_REQUEST LIMIT 1")[0][0];
+    for (const path of [`/products/price-changes/${no}`, "/stats/products", "/stats/simulator"]) {
+      await page.goto(ADMIN + path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: /^AI / })).toHaveCount(0);
+    }
   });
