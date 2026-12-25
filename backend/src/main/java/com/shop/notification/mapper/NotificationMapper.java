@@ -35,6 +35,9 @@ public interface NotificationMapper {
 
     NotificationSendRow findSend(@Param("id") long id);
 
+    /** 회원 행 공유 잠금. 발송 행보다 먼저 잡는다 (STB-51) */
+    Long lockMemberShared(@Param("memberId") long memberId);
+
     NotificationSendRow lockSend(@Param("id") long id);
 
     /** 상태와 결과 칸을 고친다. previousStatusCd가 지금 상태일 때만 (0행이면 다른 처리가 먼저 바꿈, NT-5 A) */
