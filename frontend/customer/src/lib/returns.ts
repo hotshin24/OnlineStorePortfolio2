@@ -1,6 +1,7 @@
 "use client";
 
 import { memberCall } from "@/lib/order";
+import { orLockText } from "@/lib/lockRetry";
 
 // 1차 고객 반품 신청 API (클레임 CL-107~CL-116, 2026-12-20). 응답은 언제나 그 주문의 반품 화면 자료 전체.
 
@@ -75,7 +76,7 @@ export function returnErrorText(code?: string): string {
       ? "Please check the items, quantities and reasons."
       : code === "ROW_VERSION_CONFLICT"
         ? "This return was just updated. Please check it again."
-        : "Something went wrong. Please try again.";
+        : orLockText(code, "Something went wrong. Please try again.");
 }
 
 /** 반송 주소: 출고 센터 시드 행(ICH01)의 데모 주소를 영문으로 (CL-108 A, 고객 직접 반송) */

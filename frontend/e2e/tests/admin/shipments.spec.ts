@@ -176,6 +176,21 @@ test("출고 목록: 미출고·보류·정체 조건과 상세 이동", async (
   await expect(page.getByRole("checkbox", { name: /취소 확인 지연/ })).toBeChecked();
 });
 
+// 당일 출고 마감과 기한 임박 (STB-14, STB-34): 목록, 홈, 대시보드가 같은 정책값을 보인다
+test("출고 마감과 기한 임박: 정책값의 시각과 시간이 보이고 목록·홈·대시보드가 같은 값을 쓴다", async ({ page, admin }) => {
+  const st = await admin.call<{ cutoffMissedCnt: number; dueSoonHours: number; cutoff: { time: string; shipmentWorkDay: boolean; passed: boolean } }>("GET", "/api/admin/shipments/stall-counts");
+  expect(st.cutoff.time).toMatch(/^\d{2}:\d{2}$/);
+  await page.goto("/shipments?cutoffMissed=true");
+  await expect(page.getByRole("checkbox", { name: `당일 마감 넘김 (${st.cutoff.time})` })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: `기한 임박 (${st.dueSoonHours}시간 안)` })).toBeVisible();
+  await expect(page.getByText(st.cutoff.shipmentWorkDay ? (st.cutoff.passed ? `${st.cutoff.time}까지 결제한 오늘 출고분` : `아직 ${st.cutoff.time} 마감 전이라`) : "오늘은 출고 쉬는 날이라")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText(!st.cutoff.shipmentWorkDay ? "오늘은 출고 쉬는 날" : st.cutoff.passed ? /당일 마감 넘김 [\d,]+건/ : `당일 출고 ${st.cutoff.time} 마감 전`)).toBeVisible();
+  await page.goto("/dashboards/inventory");
+  await expect(page.getByText(`당일 출고 마감 넘김 (${st.cutoff.time})`)).toBeVisible();
+  await expect(page.getByText(`출고 기한 임박 (${st.dueSoonHours}시간)`)).toBeVisible();
+});
+
 // 관리자 27 출고 확정 무효·출고 일시 정정 (IM-907~IM-909, 백엔드 IM-821~IM-828)
 test("출고 일시 정정 → 출고 확정 무효(잘못 확정, 창고 작업도 취소)", async ({ page, shop, admin }) => {
   test.setTimeout(240_000);
