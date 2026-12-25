@@ -7,7 +7,6 @@ import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.member.sanction.SanctionGuard;
 import com.shop.member.sanction.SanctionRules;
-import com.shop.member.service.MemberLockSupport;
 import com.shop.review.ReviewPolicy;
 import com.shop.review.domain.DetailRatings;
 import com.shop.review.domain.PersonalInfoPatterns;
@@ -45,16 +44,16 @@ public class ReviewWriteService {
 
     private final ReviewMapper mapper;
     private final ReviewStateService states;
-    private final MemberLockSupport memberLocks;
+    private final ReviewRewardService rewards;
     private final SanctionGuard sanctions;
     private final ReviewPolicy policy;
     private final DetailRatings details;
     private final Clock clock;
 
-    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, MemberLockSupport memberLocks, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, Clock clock) {
+    public ReviewWriteService(ReviewMapper mapper, ReviewStateService states, ReviewRewardService rewards, SanctionGuard sanctions, ReviewPolicy policy, DetailRatings details, Clock clock) {
         this.mapper = mapper;
         this.states = states;
-        this.memberLocks = memberLocks;
+        this.rewards = rewards;
         this.sanctions = sanctions;
         this.policy = policy;
         this.details = details;
@@ -120,6 +119,7 @@ public class ReviewWriteService {
         addPhotos(r.reviewId, photos, 1, in.newPhotoConsents(), now);
         if (PersonalInfoPatterns.found(body)) states.hideNew(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
         else states.recordPublished(r);
+        rewards.written(r, p, now);
         return r.reviewId;
     }
 
@@ -148,22 +148,25 @@ public class ReviewWriteService {
         r.rowVer++;
         RowVersions.requireUpdated(mapper.updateSnapshot(snapshot(reviewId, p, w)), "PRM_REVIEW_WRITER_SNAPSHOT", reviewId);
         editPhotos(r, keepMediaIds, photos, in.newPhotoConsents(), now);
+        rewards.edited(r, p, now);
         if (PersonalInfoPatterns.found(body)) states.hide(r, ReviewStateService.cause("AUTO_CHECK", "PERSONAL_INFO_EXPOSED", 0), now);
     }
 
     /** 이미 지웠으면 아무것도 하지 않는다. 숨겨진 것도 지울 수 있다 */
     @Transactional
     public void delete(long memberId, long reviewId) {
-        memberLocks.lockShared(memberId);
+        rewards.lockMember(memberId);
         Review r = own(memberId, mapper.lock(reviewId));
         if (ReviewRows.DELETED_BY_WRITER.equals(r.reviewStatusCd)) return;
-        states.deleteByWriter(r, now());
+        LocalDateTime now = now();
+        states.deleteByWriter(r, now);
+        rewards.settle(r, mapper.findPurchaseById(r.orderItemId), now);
     }
 
     /** 사진의 마케팅 활용 동의 (PM-147 A). 기간이 지났거나 숨겨졌어도 끌 수 있다 */
     @Transactional
     public void marketingConsent(long memberId, long reviewId, long mediaId, boolean consent) {
-        memberLocks.lockShared(memberId);
+        rewards.lockMember(memberId);
         Review r = own(memberId, mapper.lock(reviewId));
         Media m = ReviewRows.DELETED_BY_WRITER.equals(r.reviewStatusCd) ? null : mapper.findOneMedia(reviewId, mediaId);
         if (m == null) throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
@@ -241,7 +244,7 @@ public class ReviewWriteService {
 
     /** 탈퇴 확정과 순서를 맞추려고 리뷰보다 회원을 먼저 잡고, 잡은 뒤의 상태로 판단한다 */
     private Writer lockWriter(long memberId) {
-        memberLocks.lockShared(memberId);
+        rewards.lockMember(memberId);
         Writer w = mapper.findWriter(memberId);
         if (w == null || !"ACTIVE".equals(w.memberStatusCd)) throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "상품평을 쓸 수 없는 회원 상태입니다.");
         sanctions.require(memberId, SanctionRules.Type.REVIEW);
