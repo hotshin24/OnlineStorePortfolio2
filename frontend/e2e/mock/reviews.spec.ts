@@ -196,17 +196,22 @@ async function mine(page: Page, items: unknown[] = [d.myReviews.published], nick
  * multipart의 review JSON과 사진 수. Playwright의 WebKit은 파일 조각(Blob)의 내용을 비운 채 보여 준다(실제로는 다 보냄: 작은 서버로 받아 확인).
  * 그래서 화면이 보내기 직전의 내용을 머리글로 받아 본다(keepForm).
  */
-function sentForm(r: Route): { review: Record<string, unknown>; photos: number; gps: boolean } {
+function sentForm(r: Route): { review: Record<string, unknown>; photos: number; raw: string } {
   return JSON.parse(decodeURIComponent(r.request().headers()["x-test-form"]));
 }
+/** Exif에 위치 묶음(0x8825)이나 위치 칸이 있는가 */
+const hasGps = (raw: string) => {
+  const i = raw.indexOf("Exif\0\0");
+  return i >= 0 && /\x88\x25|\x25\x88/.test(raw.slice(i, i + 4096).split("\xff\xdb")[0]);
+};
 const keepForm = (page: Page) =>
   page.addInitScript(() => {
     const go = window.fetch;
     window.fetch = async (u, o) => {
       if (!(o?.body instanceof FormData)) return go(u, o);
       const photos = o.body.getAll("photos") as File[];
-      const raw = (await Promise.all(photos.map(async (p) => new TextDecoder("latin1").decode(await p.arrayBuffer())))).join("");
-      const sent = { review: JSON.parse(await (o.body.get("review") as File).text()), photos: photos.length, gps: raw.includes("GPS") || raw.includes("Exif") };
+      const raw = (await Promise.all(photos.map(async (p) => String.fromCharCode(...new Uint8Array(await p.slice(0, 4096).arrayBuffer()))))).join("");
+      const sent = { review: JSON.parse(await (o.body.get("review") as File).text()), photos: photos.length, raw };
       const headers = new Headers(o.headers);
       headers.set("x-test-form", encodeURIComponent(JSON.stringify(sent)));
       return go(u, { ...o, headers });
@@ -244,7 +249,9 @@ test.describe("쓰기와 고치기", () => {
     await expect(page.getByText("Your review is posted.")).toBeVisible();
     expect(sent!.review).toEqual({ rating: 4, sizeFeedback: "TRUE_TO_SIZE", body: "Warm and light. 따뜻해요.", detailRatings: { THICKNESS: "THICK" }, newPhotos: [{ marketingUse: true }] });
     expect(sent!.photos).toBe(1);
-    expect(sent!.gps).toBe(false); // 새로 그린 JPEG라 위치 정보가 없다 (서버도 다시 없앤다)
+    // 새로 그린 JPEG라 위치 정보가 없다 (서버도 다시 없앤다). 사파리는 크기와 색만 적은 Exif를 새로 붙이므로 위치 칸 자체를 본다
+    expect(hasGps(readFileSync(PHOTO).toString("latin1"))).toBe(true);
+    expect(hasGps(sent!.raw)).toBe(false);
   });
 
   test("실패해도 글과 사진이 남고, 연결이 끊긴 뒤 다시 보내 '이미 썼음'이면 내용을 견줘 성공으로 본다", async ({ page }) => {
