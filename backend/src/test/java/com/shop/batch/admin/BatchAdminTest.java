@@ -122,11 +122,11 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(시드된 50개 모두: 앱 31, DB 이벤트 19, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(시드된 52개 모두: 앱 32, DB 이벤트 19, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(31);
+        assertThat(jobs.codes()).hasSize(34);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 온 것 (3차 상품평, 18번이 만든다). 코드가 오면 이 목록에서 빼야 통과한다. 그 밖의 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)

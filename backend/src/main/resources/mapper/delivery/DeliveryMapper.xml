@@ -281,6 +281,8 @@
                CLOSED_AT = #{closedAt},
                VALID_WAYBILL_CNT = #{validWaybillCnt},
                DELIVERED_WAYBILL_CNT = #{deliveredWaybillCnt},
+               COURIER_RETURNED_WAYBILL_CNT = #{courierReturnedWaybillCnt},
+               LOST_WAYBILL_CNT = #{lostWaybillCnt},
                CANCEL_REQUESTED_AT = #{cancelRequestedAt},
                CANCELED_AT = #{canceledAt},
                SHIPMENT_CANCEL_REASON_CD = #{shipmentCancelReasonCd},
@@ -326,7 +328,8 @@
         SHIPMENT_WAYBILL_ID, SHIPMENT_ID, LABEL_ADDRESS_VER, TRACKING_NO, EXTERNAL_VENDOR_ID, COURIER_CUSTOMER_CD, SHIPMENT_WAYBILL_STATUS_CD, WAYBILL_ISSUED_AT,
         BOX_SIZE_CD, PACK_VERIFIED_AT, PACK_VERIFIED_BY_ADMIN_USER_ID, PACK_VERIFICATION_METHOD_CD, DELIVERED_AT, MANUAL_DELIVERY_BASIS_CN,
         MANUAL_DELIVERY_INPUT_AT, MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_ID, SHIPMENT_WAYBILL_MANUAL_CHECK_REASON_CD, MANUAL_CHECK_FLAGGED_AT, MANUAL_CHECK_RESOLVED_AT,
-        REISSUED_FROM_SHIPMENT_WAYBILL_ID, ROW_VER
+        REISSUED_FROM_SHIPMENT_WAYBILL_ID, ROW_VER, STATUS_EVENT_OCCURRED_AT, PICKED_UP_AT, OUT_FOR_DELIVERY_AT, EXPECTED_DELIVERY_DT,
+        DELIVERY_HANDOVER_METHOD_CD, DELIVERY_EVIDENCE_COURIER_EVENT_RAW_VAL, DELIVERY_EVIDENCE_LOCATION_NM, DELIVERY_EVIDENCE_PROOF_REF_VAL
     </sql>
 
     <select id="findValidWaybills" resultType="com.shop.delivery.domain.ShipmentWaybillRow">
@@ -441,13 +444,13 @@
     <insert id="insertHist" useGeneratedKeys="true" keyProperty="statusHistId">
         INSERT INTO DLV_SHIPMENT_STATUS_HIST (SHIPMENT_REQUEST_ID, SHIPMENT_ID, AFTER_TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD, BEFORE_STATUS_CD, AFTER_STATUS_CD,
                                      STATUS_CHANGE_REASON_CD, CHANGED_AT, STATUS_CHANGE_REASON_CN, SHIPMENT_HOLD_REASON_CD, AFTER_ACTIVE_HOLD_CNT, RELEASED_SHIPMENT_STATUS_HIST_ID, HOLD_RELEASE_REASON_CD, SOURCE_SHIPMENT_ID,
-                                     SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, SOURCE_SHIPMENT_WAYBILL_ID,
+                                     SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, SOURCE_SHIPMENT_WAYBILL_ID, SOURCE_TRACKING_EVENT_ID,
                                      CORRECTED_SHIPMENT_STATUS_HIST_ID, STATUS_CORRECTION_TYPE_CD,
                                      AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_SHIP_QTY, AFTER_VALID_WAYBILL_CNT, AFTER_DELIVERED_WAYBILL_CNT,
                                      AFTER_COURIER_RETURNED_WAYBILL_CNT, AFTER_LOST_WAYBILL_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{shipmentRequestId}, #{shipmentId}, #{afterTargetRowVer}, #{historyEventTypeCd}, #{beforeStatusCd}, #{afterStatusCd},
                 #{statusChangeReasonCd}, #{changedAt}, #{statusChangeReasonCn}, #{shipmentHoldReasonCd}, #{afterActiveHoldCnt}, #{releasedShipmentStatusHistId}, #{holdReleaseReasonCd}, #{sourceShipmentId},
-                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{sourceShipmentWaybillId},
+                #{sourceShipmentRequestItemId}, #{outOfStockProcessKeyVal}, #{sourceShipmentWaybillId}, #{sourceTrackingEventId},
                 #{correctedStatusHistId}, #{statusCorrectionTypeCd},
                 #{afterRequestShippedQty}, #{afterRequestRemainingShipQty}, #{afterValidWaybillCnt}, #{afterDeliveredWaybillCnt},
                 #{afterCourierReturnedWaybillCnt}, #{afterLostWaybillCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
