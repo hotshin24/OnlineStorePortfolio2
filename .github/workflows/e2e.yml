@@ -59,7 +59,7 @@ jobs:
           (cd frontend/admin && npx tsc -b && npm run lint)
           (cd frontend/customer && export SITE_ENV=test SITE_URL=http://127.0.0.1:3189 && npx next typegen && npx tsc --noEmit -p . && npm run lint)
           export SHOTS=$GITHUB_WORKSPACE/frontend/e2e/test-results/shots
-          cd frontend/e2e && npx tsc --noEmit -p . && npx playwright test -c playwright.mock.config.ts customer.spec admin-ai.spec admin-refund.spec --workers=2 --project=chromium-pc --project=firefox-pc --project=webkit-mobile --project=chromium-mobile
+          cd frontend/e2e && npx tsc --noEmit -p . && npx playwright test -c playwright.mock.config.ts customer.spec admin-ai.spec admin-refund.spec stat-rank.spec --workers=2 --project=chromium-pc --project=firefox-pc --project=webkit-mobile --project=chromium-mobile
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -103,7 +103,7 @@ jobs:
         shell: bash {0}
         run: |
           bash frontend/e2e/scripts/db.sh up && . frontend/e2e/scripts/env.sh && cd frontend/e2e
-          npx playwright test tests/admin/orders.spec.ts tests/admin/returns.spec.ts tests/admin/shipments.spec.ts tests/admin/stats.spec.ts tests/admin/dashboards.spec.ts tests/customer/returns.spec.ts --retries=0; b=$?
+          npx playwright test tests/admin/orders.spec.ts tests/admin/returns.spec.ts tests/admin/refund-lost.spec.ts tests/admin/shipments.spec.ts tests/admin/stats.spec.ts tests/admin/dashboards.spec.ts tests/customer/returns.spec.ts --retries=0; b=$?
           exit $b
       - uses: actions/upload-artifact@v4
         if: always()

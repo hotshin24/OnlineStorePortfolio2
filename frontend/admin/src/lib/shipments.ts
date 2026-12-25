@@ -96,6 +96,8 @@ export const shortageLeft = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_
 export type MissingRefundQuote = {
   itemNm: string; colorNm: string; sizeNm: string;
   qty: number; maxQty: number; customerMaxQty: number; reshippableQty: number; refundAmt: number; deliveryFeeAmt: number; rowVer: number;
+  /** 저장하면 만들어질 환불 요청 키. 수량을 비워 물으면 null */
+  requestKey: string | null;
 };
 
 /** qty를 비우면 한도만 (금액 0) */
@@ -104,7 +106,7 @@ export function quoteMissingRefund(waybillId: number, itemId: number, qty?: numb
 }
 
 export type MissingRefundInput = {
-  shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number; evidenceDesc: string;
+  shipmentRequestItemId: number; qty: number; rowVer: number; expectedRefundAmt: number; requestKey: string; evidenceDesc: string;
   customerRequest: { receiptChannelCd: string; receivedAt: string; reasonDesc: string } | null;
 };
 

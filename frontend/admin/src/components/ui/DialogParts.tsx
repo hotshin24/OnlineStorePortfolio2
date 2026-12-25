@@ -20,14 +20,14 @@ export function SelectField({ label, value, onChange, list, empty, disabled }: {
   );
 }
 
-export function MemoField({ value, onChange, label = "메모", maxLength = 200 }: { value: string; onChange: (v: string) => void; label?: string; maxLength?: number }) {
+export function MemoField({ value, onChange, label = "메모", maxLength = 200, disabled }: { value: string; onChange: (v: string) => void; label?: string; maxLength?: number; disabled?: boolean }) {
   const id = useId();
   const full = value.length >= maxLength;   // 상한에 닿으면 더 적은 글이 조용히 잘리므로 알린다 (STB-46). 라벨 밖에 두어 칸 이름은 그대로
   return (
     <>
       <label className={form.field}>
         <span>{label}</span>
-        <textarea className={form.control} rows={3} maxLength={maxLength} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={full ? id : undefined} />
+        <textarea className={form.control} rows={3} maxLength={maxLength} disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={full ? id : undefined} />
       </label>
       {full && <p id={id} role="status" className={form.small}>최대 {maxLength.toLocaleString("ko-KR")}자까지 적을 수 있습니다. 넘는 글은 들어가지 않습니다.</p>}
     </>
