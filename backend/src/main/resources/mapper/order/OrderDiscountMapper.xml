@@ -66,6 +66,12 @@
         <if test="lock">FOR UPDATE</if>
     </select>
 
+    <select id="findUsableCouponIds" resultType="long">
+        SELECT MEMBER_COUPON_ID FROM PRM_MEMBER_COUPON
+         WHERE MEMBER_ID = #{memberId} AND COUPON_STATUS_CD = 'AVAILABLE' AND USAGE_START_AT &lt;= #{now} AND EXPIRES_AT &gt; #{now}
+         ORDER BY EXPIRES_AT, MEMBER_COUPON_ID LIMIT #{limit}
+    </select>
+
     <select id="findApplied" resultType="com.shop.order.mapper.OrderDiscountMapper$AppliedDiscount">
         SELECT x.*, COALESCE((SELECT -SUM(l.USED_DELTA_AMT) FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER l
                                WHERE l.DISCOUNT_POLICY_ID = x.DISCOUNT_POLICY_ID AND l.ORDER_ID = #{orderId} AND l.ORDER_ITEM_ID = x.ORDER_ITEM_ID AND l.BUDGET_EVENT_TYPE_CD = 'RESTORED'), 0) AS RESTORED_AMT
