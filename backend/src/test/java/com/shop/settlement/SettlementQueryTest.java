@@ -1,5 +1,6 @@
 package com.shop.settlement;
 
+import com.shop.settlement.SettlementViews.ItemCost;
 import com.shop.TestcontainersConfiguration;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
