@@ -58,7 +58,7 @@ public class ProductSearchConversation implements AiConversationState {
         try {
             Kind k = Kind.valueOf(kind);
             return switch (op) {
-                case "SET" -> s.set(k, List.of(value), true);
+                case "SET" -> s.set(k, List.of(value), true, SearchState.Source.CHOICE);
                 case "REMOVE" -> s.remove(k, value).has(k) ? s.remove(k, value) : s.remove(k, value).waive(k);
                 default -> throw new Refused("하는 일");
             };
@@ -98,7 +98,8 @@ public class ProductSearchConversation implements AiConversationState {
         if (search.get("conditions") instanceof List<?> shown && shown.size() == now.conditions().size()) for (int i = 0; i < shown.size(); i++) if (shown.get(i) instanceof Map<?, ?> c) {   // 화면에도 같은 출처를
             @SuppressWarnings("unchecked")
             Map<String, Object> cond = (Map<String, Object>) c;
-            cond.put("source", now.conditions().get(i).source().name());
+            SearchState.Source from = now.conditions().get(i).source();
+            cond.put("source", from == null ? null : from.name());
         }
         search.put("stateToken", tokens.seal(new SearchTokens.Owner(member.memberId(), member.deviceId()), new SearchTokens.Opened(conversationNo, runNo, expiresAt, now)));
     }

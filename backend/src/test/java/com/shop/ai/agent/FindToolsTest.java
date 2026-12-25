@@ -328,6 +328,22 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("HX-30: 출처를 적기 전에 저장한 답은 출처를 모른다고 둔다. 고객이 골랐다고 짐작하지 않는다")
+    void oldAnswerHasNoSource() {
+        AiAnswer now = answer("{\"text\":\"Ok.\"}", run(SearchState.EMPTY, "Like this, but in black and under ₩300,000.", "categories", "OUTER/COAT"));
+        tools.jackson.databind.node.ObjectNode old = (tools.jackson.databind.node.ObjectNode) saved(now);
+        old.path("search").path("conditions").forEach(c -> ((tools.jackson.databind.node.ObjectNode) c).remove("source"));
+        SearchState s = ProductSearchConversation.saved(old);
+        assertThat(s.conditions()).hasSize(3).allSatisfy(c -> assertThat(c.source()).isNull());
+        old.putObject("imageFeatures").put("type", "COAT");
+        assertThat(ProductSearchConversation.saved(old).conditions()).as("사진이 있던 옛 답도 짐작하지 않는다").allSatisfy(c -> assertThat(c.source()).isNull());
+        assertThat(ProductSearchConversation.apply(s, "SET", "COLOR", "NAVY").conditions()).as("그 뒤에 누른 것만 고객이 고른 것이다")
+                .filteredOn(c -> c.source() != null).extracting(SearchState.Condition::kind, SearchState.Condition::source).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.COLOR, SearchState.Source.CHOICE));
+        assertThat(after(run(s, "make it navy")).conditions()).as("이어서 말한 것만 글에서 온 것이다")
+                .filteredOn(c -> c.source() != null).extracting(SearchState.Condition::kind, SearchState.Condition::source).containsExactly(org.assertj.core.groups.Tuple.tuple(Kind.COLOR, SearchState.Source.MESSAGE));
+    }
+
+    @Test
     @DisplayName("대분류를 바꿔 달라고 하면 사이즈를 비우고 알린다. 모델이 짐작한 분류로는 필수 사이즈가 사라지지 않는다")
     void sizeAndCategory() {
         SearchState s = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.SIZE, List.of("M"), true);

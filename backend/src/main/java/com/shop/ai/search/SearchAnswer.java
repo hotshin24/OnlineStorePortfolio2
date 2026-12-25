@@ -15,7 +15,7 @@ import java.util.Map;
 /** 화면에 줄 조건 줄, 건수, 선택 단추 (검토서 01의 5-5, 5-7). 글자와 건수는 서버가 만든다. 화면의 말은 영어다 */
 public final class SearchAnswer {
 
-    /** @param source 조건이 어디서 왔나: MESSAGE, CHOICE, PHOTO, SUGGESTED (사진조건-1 A) */
+    /** @param source 조건이 어디서 왔나: MESSAGE, CHOICE, PHOTO, SUGGESTED (사진조건-1 A). 모르면 null */
     public record Cond(Kind kind, String value, boolean must, String label, SearchState.Source source) {}
 
     /**
