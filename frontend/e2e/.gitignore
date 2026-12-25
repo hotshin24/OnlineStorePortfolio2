@@ -6,3 +6,4 @@ playwright-report/
 .auth/
 .logs/
 .backend.pid
+.ai-records/
