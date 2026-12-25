@@ -257,6 +257,12 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.clawback(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
         code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(points.balance(other)).isEqualTo(85_000);
+        // 옛 회원 번호로 온 적립도 남는 회원의 것이다. 합치기 전에 처리한 요청을 다시 불러도 한 번이다 (23번)
+        assertThat(tx(() -> points.schedule(purchase("P9", 900)))).isEqualTo(plan);
+        assertThat(grant("O", "OTHER", 40_000, NEXT_YEAR)).isEqualTo(lot);
+        grant("AFTER", "OTHER", 300, NEXT_YEAR);
+        code(() -> points.grantByAdmin(admin("LIMIT3", 5_001, 7, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
+        assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_300L);
     }
 
     @Test
