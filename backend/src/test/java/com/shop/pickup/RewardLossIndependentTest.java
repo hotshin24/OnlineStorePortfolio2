@@ -259,7 +259,7 @@ class RewardLossIndependentTest {
         long item = num("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_NO = ?", itemNo);
         if (confirmed) jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED', PURCHASE_CONFIRMED_AT = ?, PURCHASE_CONFIRMATION_METHOD_CD = 'CUSTOMER', FINAL_STATUS_REACHED_AT = ? WHERE ORDER_ITEM_ID = ?", DAY8, DAY8, item);
         jdbc.update("UPDATE CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID SET ci.CUSTOMER_REASON_CD = ? WHERE c.CLAIM_NO = ?", reason, m.claimNo());
-        long id = ActorContext.callAs(Actor.member(MEMBER), () -> reviews.write(MEMBER, m.orderNo(), itemNo, new com.shop.review.service.ReviewWriteService.Input(5, "TRUE_TO_SIZE", Map.of(), "색이 사진과 같고 어깨가 편해요", List.of(), null), List.of()));
+        long id = ActorContext.callAs(Actor.member(MEMBER), () -> reviews.write(MEMBER, m.orderNo(), itemNo, new com.shop.review.service.ReviewWriteService.Input(5, "TRUE_TO_SIZE", Map.of(), "색이 사진과 같고 어깨가 편해요", List.of()), List.of()));
         String given = jdbc.queryForObject("SELECT CONCAT_WS(' ', w.REWARD_AMT, w.REVOKED_AMT, l.POINT_LEDGER_STATUS_CD) FROM PRM_REVIEW_REWARD w JOIN PAY_POINT_LEDGER l ON l.POINT_LEDGER_ID = w.POINT_LEDGER_ID WHERE w.REVIEW_ID = ?", String.class, id);
         assertThat(given).as("쓴 때").isEqualTo("2000 0 " + (confirmed ? "CONFIRMED" : "SCHEDULED"));
 
