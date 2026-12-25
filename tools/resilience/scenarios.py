@@ -1,6 +1,6 @@
 """장애·동시성 시나리오 (구현 IM-1075). chaos.sh가 부른다: scenarios.py <이름> <작업 폴더>
 한 회라도 기준에 못 미치면 FAIL이고, 값은 여러 회 가운데 가장 나쁜 것을 적는다. 기준은 docs/아키텍처고도화/계획서.md 6장과 1번의 24일 답(복구 7분)이며 여기서 바꾸지 않는다"""
-import json, os, re, signal, statistics, subprocess, sys, threading, time, traceback, uuid
+import json, os, re, signal, sqlite3, statistics, subprocess, sys, threading, time, traceback, uuid
 from concurrent.futures import ThreadPoolExecutor
 import checks, db_proxy, shop
 from shop import MODEL, PG, PUSHED, Admin, Client, Order, ask, beside, during, one, sql, tool, until
@@ -465,6 +465,36 @@ def restart_tool(w):
     return save(w, 'RESTART_TOOL', [r], v, v['closedWithinMin'] <= 7 and not any(v[x] for x in ('toolsLeft', 'aiWrong', 'modelCalledAgain', 'brokenRules')), '가짜 모델', '실제 시간, 한 번', [])
 
 
-ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost)
+def cancel_many(w, n=100):
+    """STB-113 주문 취소 n건이 같은 순간에 온다. ① 결제사가 바로 답함 ② 결제사가 취소하고도 답하지 않음(앱은 10초에 포기). 그동안 다른 고객이 사고 구경한다.
+    기준(재기 전에 정함): 취소는 모두 200, ①은 5초, ②는 15초 안. 다른 고객의 업무는 ①과 ② 모두 전부 되고 요청마다 5초 안. 배치 뒤 취소 주문마다 환불 완료 1건, 결제사 취소 1번, 금액 같음, 재고가 돌아옴, 끝난 뒤 쓰는 연결 0"""
+    a = Admin(); buy = logins(w, 0, BUYERS); other = logins(w, BUYERS, BUYERS + AI_USERS); ss = skus(20); rounds = []; raw = []
+    for mode, limit in (('fast', 5000), ('silent', 15000)):
+        b = checks.base(); mine = [o for o in orders(buy, ss, n) if o.ok]; assert len(mine) == n, f'준비한 결제 {len(mine)}건'
+        if mode == 'silent': tool(PG, '/_fault', dict(op='cancel', mode='silent_after', times=n))
+        beg = time.time(); side = []; lk = threading.Lock()
+        def shop_on(c):
+            for i in range(4):
+                time.sleep(.3); st = time.perf_counter(); r = c.call('GET', '/api/products?size=40')[0]; look = ['look', r, None, round((time.perf_counter() - st) * 1000, 1)]; o = Order(c, ss[-1 - i]).run()
+                with lk: side.extend([look] + o.steps)
+        th = [threading.Thread(target=shop_on, args=(c,)) for c in other]; [t.start() for t in th]
+        def cancel(i): c = Client(mine[i].c.token); t = time.perf_counter(); st, d = c.call('POST', f'/api/members/orders/{mine[i].no}/cancel'); return st, d.get('code'), round((time.perf_counter() - t) * 1000, 1)
+        got = together(n, cancel); [t.join() for t in th]; wait = waits(w, beg, time.time()); tool(PG, '/_fault', {})
+        nos = ','.join(f"'{o.no}'" for o in mine); done = f"SELECT COUNT(*) FROM ORD_ORDER o JOIN PAY_REFUND_REQUEST r ON r.ORDER_ID=o.ORDER_ID AND r.REFUND_REQUEST_STATUS_CD='COMPLETED' WHERE o.ORDER_NO IN ({nos}) AND o.ORDER_STATUS_CD='ALL_CANCELED'"
+        at_once = one(done); end = time.time() + 420
+        while one(done) < n and time.time() < end: a.batch('PAY_CANCEL_INQUIRY'); a.batch('PAY_REFUND_PROCESS'); time.sleep(20 if one(done) < n else 0)
+        led = checks.ledger(w + '/pg.db'); db = sqlite3.connect(w + '/pg.db'); k = {o.pay_no for o in mine}; per = {x: 0 for x in k}
+        for (no,) in db.execute('SELECT cancel_no FROM cancel'):
+            if no[:18] in per: per[no[:18]] += 1
+        db.close(); time.sleep(1); last = json.loads([l for l in open(w + '/probe.jsonl') if l.endswith('}\n')][-1])
+        r = dict(mode=mode, limitMs=limit, canceled=one(f"SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_NO IN ({nos}) AND ORDER_STATUS_CD='ALL_CANCELED'"), ok=sum(x[0] == 200 for x in got), codes=sorted({str(x[:2]) for x in got if x[0] != 200}), cancelMs=max(x[2] for x in got), refundedAtOnce=at_once, refunded=one(done),
+                 notOnceAtPg=sum(v != 1 for v in per.values()), moneyLeftAtPg=sum(left != 0 for x in k for _, left in led.get(x, [])), others=len(side), othersFailed=sum(not 200 <= x[1] < 300 for x in side), otherCodes=sorted({f'{x[0]} {x[1]} {x[2]}' for x in side if not 200 <= x[1] < 300}), othersMs=max(x[3] for x in side), othersP95Ms=p95([x[3] for x in side]), waits=wait, activeAtEnd=last['dbActive'], bad=checks.bad(checks.run(b, w + '/pg.db')))
+        rounds.append(r); raw += [dict(mode=mode, cancel=x) for x in got] + [dict(mode=mode, other=x) for x in side]; print(r, flush=True)
+    f, s = rounds; v = dict(cancels=n, cancelFailed=max(n - r['ok'] for r in rounds), cancelSlowestMs=f['cancelMs'], cancelSlowestSilentMs=s['cancelMs'], othersFailed=max(r['othersFailed'] for r in rounds), othersSlowestMs=max(r['othersMs'] for r in rounds), refundsMissing=max(r['canceled'] - r['refunded'] for r in rounds), notOnceAtPg=max(r['notOnceAtPg'] for r in rounds), moneyLeftAtPg=max(r['moneyLeftAtPg'] for r in rounds), leakedConnections=max(r['activeAtEnd'] for r in rounds), brokenRules=max(len(r['bad']) for r in rounds))
+    ok = not any(v[k] for k in ('cancelFailed', 'othersFailed', 'refundsMissing', 'notOnceAtPg', 'moneyLeftAtPg', 'leakedConnections', 'brokenRules')) and v['othersSlowestMs'] < 5000 and all(r['cancelMs'] < r['limitMs'] for r in rounds)
+    return save(w, 'CANCEL_MANY', rounds, v, ok, '없음', f'취소 {n}건 동시, 결제사가 바로 답할 때와 답하지 않을 때 한 번씩', raw)
+
+
+ALL = dict(prepare=prepare, RACE=race, DUPLICATE=duplicate, MODEL_DOWN=model_down, MODEL_ERRORS=model_errors, RESTART=restart, PG_SILENT=pg_silent, DB_CUT=db_cut, AI_FLOOD=ai_flood, OPS_BURDEN=ops_burden, RESTART_TOOL=restart_tool, METRICS_COST=metrics_cost, CANCEL_MANY=cancel_many)
 if __name__ == '__main__' and sys.argv[1] == 'note': LAST.update(why=sys.argv[4]); record(sys.argv[2], sys.argv[3], 0, 1); sys.exit()      # 시나리오가 시작되기 전에 멈춘 회
 if __name__ == '__main__': c = main(sys.argv[1], sys.argv[2]); sys.stdout.flush(); os._exit(c)      # 중단된 때 남은 요청 스레드를 기다리지 않는다
