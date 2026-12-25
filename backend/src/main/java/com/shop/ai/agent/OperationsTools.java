@@ -44,6 +44,24 @@ public class OperationsTools {
             Map.entry("PAYMENT_EXCEPTION", "결제 예외 미처리"), Map.entry("STOCK_EXCEPTION", "재고 예외 확인 중"), Map.entry("STYLE_INSPECTION", "상품 심사 대기"),
             Map.entry("STYLE_REVISION", "수정 심사 대기"), Map.entry("PRICE_APPROVAL", "가격 결재 대기"));
     public static final Set<String> TODO_CODES = TODO.keySet();
+
+    /** 급한 순서와 까닭 (AI-119). 급한 정도는 회사의 규칙이라 모델이 정하지 않는다. 여기에 없는 새 칸은 맨 뒤다 */
+    private record Urgency(String label, List<String> codes) {}
+    private static final List<Urgency> URGENCY = List.of(new Urgency("법정 기한이 지남", List.of("SUPPLY_OVERDUE")), new Urgency("오늘까지", List.of("REFUND_DUE")), new Urgency("돈이 묶여 있음", List.of("PAYMENT_EXCEPTION")),
+            new Urgency("출고가 막혀 있음", List.of("SHIPMENT_HOLD", "SHIPMENT_WAITING_STOCK", "STOCK_EXCEPTION")), new Urgency("심사나 결재를 기다림", List.of("PRICE_APPROVAL", "STYLE_INSPECTION", "STYLE_REVISION")),
+            new Urgency("진행 중", List.of("SHIPMENT_READY", "SHIPMENT_WAREHOUSE_WORKING", "RETURN_WAITING", "PAYMENT_PENDING", "ORDER_SHIPPED")));
+
+    /** 0건은 뒤로 보내고 순번을 비운다 */
+    static List<Map<String, Object>> urgent(Map<String, Long> counts) {
+        List<String> order = new ArrayList<>(URGENCY.stream().flatMap(u -> u.codes().stream()).toList());
+        counts.keySet().stream().filter(k -> !order.contains(k)).forEach(order::add);
+        List<String> shown = order.stream().filter(counts::containsKey).sorted(java.util.Comparator.comparing(k -> counts.get(k) == 0)).toList();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String k : shown) rows.add(row("order", counts.get(k) == 0 ? null : rows.size() + 1, "code", TODO.getOrDefault(k, k), "count", counts.get(k),
+                "urgency", URGENCY.stream().filter(u -> u.codes().contains(k)).map(Urgency::label).findFirst().orElse(null)));
+        return rows;
+    }
+
     private static final Map<String, String> TIMING = Map.of("OVERDUE", "기한 지남", "DUE_TODAY", "오늘까지", "UPCOMING", "다음 영업일까지");
 
     public OperationsTools(AdminHomeService home, SupplyDeadlineService supply, AdminQueryService queries, AdminPaymentQueryService payments, AdminStockQueryService stocks, CodeCache codes) {
@@ -63,10 +81,10 @@ public class OperationsTools {
 
     private AiTool todo() {
         // 칸마다의 권한과 담당 범위는 서비스가 관리자 ID로 직접 본다
-        return new AiTool("today_todo", "오늘 할 일의 칸별 건수. 권한이 있는 칸만 나온다", List.of(), null, Scope.NONE, true, Set.of("code", "count"), 50, c -> {
-            List<Map<String, Object>> rows = new ArrayList<>();
-            home.todo(((AiSubject.Admin) c.subject()).adminUserId()).counts().forEach((k, v) -> rows.add(row("code", TODO.getOrDefault(k, k), "count", v)));
-            return Rows.of(rows);
+        return new AiTool("today_todo", "오늘 할 일의 칸별 건수. 급한 순서(order)와 까닭(urgency)은 서버가 정했다. 권한이 있는 칸만 나온다", List.of(), null, Scope.NONE, true, Set.of("order", "code", "count", "urgency"), 50, c -> {
+            Map<String, Long> counts = new LinkedHashMap<>();
+            home.todo(((AiSubject.Admin) c.subject()).adminUserId()).counts().forEach((k, v) -> counts.put(k, ((Number) v).longValue()));
+            return Rows.of(urgent(counts));
         }).withOwnMenus(Set.of("ORD_ORDER", "DLV_SHIPMENT", "PAY_PAYMENT", "INV_STOCK", "PRD_STYLE", "PRD_PRICE_CHANGE"));   // AdminHomeService.todo가 보는 메뉴
     }
 

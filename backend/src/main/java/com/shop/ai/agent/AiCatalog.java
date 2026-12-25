@@ -55,7 +55,7 @@ public class AiCatalog {
     public static final Map<String, String> TOOL_NAMES = Map.ofEntries(Map.entry("today_todo", "오늘 할 일"), Map.entry("supply_deadlines", "공급 기한"), Map.entry("shipment_stalls", "출고 지연"),
             Map.entry("hold_reasons", "주문 보류"), Map.entry("payment_exceptions", "결제 예외"), Map.entry("stock_search", "재고"), Map.entry("batch_run", "배치 실행 결과"), Map.entry("batch_runs", "배치 실행 이력"),
             Map.entry("stock_exceptions", "재고 예외"), Map.entry("recon_runs", "재고 대사"), Map.entry("sales_stat", "매출 통계"), Map.entry("product_stat", "상품 통계"), Map.entry("member_stat", "가입·탈퇴 통계"),
-            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"),
+            Map.entry("attribution_stat", "유입 경로 통계"), Map.entry("simulate_sales", "전체 매출 시뮬레이션"), Map.entry("simulate_product", "상품 시뮬레이션"), Map.entry("price_requests", "가격 변경 요청 목록"), Map.entry("price_request", "가격 변경 요청"), Map.entry("style_prices", "상품 가격 이력"), Map.entry("style_facts", "상품의 재고와 판매량"),
             Map.entry("styles", "상품 목록"), Map.entry("style_info", "상품 등록 내용"), Map.entry("scan_copy", "상품 문구 점검"), Map.entry("check_notice", "상품 고시 점검"),
             Map.entry("check_price_display", "가격 표시 점검"), Map.entry("search_docs", "설계 기록 찾기"), Map.entry("read_doc", "설계 기록"), Map.entry("product_info", "Product details"), Map.entry("closest_size", "Size comparison"), Map.entry("compare_products", "Product comparison"), Map.entry("find_products", "Product search"));
 
@@ -81,6 +81,7 @@ public class AiCatalog {
     private final BatchTools batches;
     private final StatTools stats;
     private final PriceTools prices;
+    private final StyleFactTools facts;
     private final StyleTools styles;
     private final SizeTools sizes;
     private final AdReviewChecks review;
@@ -94,6 +95,7 @@ public class AiCatalog {
         this.batches = new BatchTools(batches, exceptions, guides(), codes, clock);
         this.stats = new StatTools(stats, statProps, codes, clock);
         this.prices = new PriceTools(prices, styles, codes, clock);
+        this.facts = new StyleFactTools(simulation, styles);
         this.styles = new StyleTools(styles, codes);
         this.sizes = new SizeTools(products, codes);
         this.review = new AdReviewChecks(styles, products, prices, codes, clock);
@@ -122,7 +124,7 @@ public class AiCatalog {
                 admin("DAILY_CHECK_EXPLAINER", "매일 검증 해설", List.of("이 실행 결과를 설명해 주세요.", "어젯밤 실패한 작업이 있나요?"), batches.all(), List.of("SYS_BATCH:READ"), Map.of(), 48_000, 6_000, vendor),
                 admin("SALES_ANALYST", "매출 분석", List.of("지난 7일 매출을 앞 기간과 비교해 주세요.", "많이 팔린 상품을 알려 주세요."), forStats, readMenus(forStats), Map.of(), 40_000, 6_000, vendor),
                 admin("BUSINESS_SIMULATOR", "경영 시뮬레이터", List.of("세 안을 견줘 주세요.", "빠뜨린 점이 있나요?"), forSimulation, readMenus(forSimulation), Map.of(), 24_000, 3_000, vendor),
-                admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), prices.all(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
+                admin("PRICE_REVIEW", "가격 결재 도우미", List.of("이 요청에서 확인할 점을 정리해 주세요.", "내가 결재할 요청이 있나요?"), java.util.stream.Stream.concat(prices.all().stream(), java.util.stream.Stream.of(facts.facts())).toList(), List.of("PRD_PRICE_CHANGE:READ"), Map.of(), 32_000, 4_000, vendor),
                 admin("PRODUCT_DRAFT", "상품 등록 도우미", List.of("빠진 항목을 알려 주세요.", "요약 설명 초안을 써 주세요."), forDraft, List.of("PRD_STYLE:WRITE"), DRAFTS, 32_000, 8_000, vendor),
                 review("AD_LABEL_REVIEW", "표시·광고 점검", List.of("이 상품의 문구, 고시, 할인 표시를 점검해 주세요."), review.all(), vendor),
                 define("PRODUCT_FINDER", "Product Finder", List.of("Show me wool coats under ₩2,000,000 for work.", "I need a gift. A hat or a scarf, please."), false, "CUSTOMER", List.of(find.find(), sizes.compare(), sizes.info()), List.of(), Map.of(), 32_000, 2_400, vendor),
@@ -197,7 +199,7 @@ public class AiCatalog {
         try (InputStream in = AiCatalog.class.getResourceAsStream("/ai/rule_guide.tsv")) {
             Map<String, BatchTools.Guide> m = new LinkedHashMap<>();
             new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().skip(1).filter(l -> !l.isBlank()).map(l -> l.split("\t", -1)).forEach(c ->
-                    m.putIfAbsent(c[1], new BatchTools.Guide(c[2], c[3].equals("-") ? null : c[3])));
+                    m.putIfAbsent(c[1], new BatchTools.Guide(c[2], c[3].equals("-") ? null : c[3], c[4])));
             return m;
         } catch (IOException e) {
             throw new UncheckedIOException(e);

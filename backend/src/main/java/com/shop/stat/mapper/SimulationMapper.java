@@ -16,7 +16,4 @@ public interface SimulationMapper {
      * 한 문장으로 읽어 가격과 재고가 같은 때의 값이다. 품번이 없으면 빈 목록
      */
     List<Map<String, Object>> skus(@Param("styleNo") String styleNo, @Param("from") LocalDate from, @Param("to") LocalDate to);
-
-    /** 상품 판매 집계가 성공한 기준 일자. 한 번에 기준 일자와 그 앞 며칠을 함께 만들므로 뒤의 며칠까지 읽는다 */
-    List<LocalDate> aggregatedDates(@Param("jobCd") String jobCd, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

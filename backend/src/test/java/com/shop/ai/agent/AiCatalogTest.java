@@ -36,6 +36,7 @@ class AiCatalogTest {
         List<String> screens = Arrays.stream(AiScreen.values()).map(Enum::name).toList();
         assertThat(guides.values()).allSatisfy(g -> {
             assertThat(g.meaning()).isNotBlank();
+            assertThat(g.todo()).isNotBlank();
             if (g.screen() != null) assertThat(screens).contains(g.screen());
         });
     }

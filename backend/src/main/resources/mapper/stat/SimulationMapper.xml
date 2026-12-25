@@ -18,10 +18,4 @@
          WHERE s.STYLE_NO = #{styleNo}
          ORDER BY c.SORT_SN, c.STYLE_COLOR_ID, k.SORT_SN, k.SKU_ID
     </select>
-
-    <select id="aggregatedDates" resultType="java.time.LocalDate">
-        SELECT DISTINCT r.BASE_DT
-          FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID
-         WHERE j.JOB_CD = #{jobCd} AND r.BASE_DT BETWEEN #{from} AND #{to} AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'
-    </select>
 </mapper>

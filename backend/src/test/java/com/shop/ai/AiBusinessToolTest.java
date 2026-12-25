@@ -1,6 +1,7 @@
 package com.shop.ai;
 
 import com.shop.ai.agent.AdReviewChecks;
+import com.shop.ai.agent.AgentRules;
 import com.shop.ai.agent.AgentTexts;
 import com.shop.ai.agent.PriceTools;
 import com.shop.ai.agent.SizeTools;
@@ -137,10 +138,10 @@ class AiBusinessToolTest {
     void compareWithoutToday() {
         when(stats.sales(day("2026-12-03"), day("2026-12-06"), null)).thenReturn(full("2026-12-03", 4, sale("2026-12-05", "PC", 300_000, 3, 0), sale("2026-12-06", "PC", 70_000, 1, 0)));
         when(stats.sales(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(full("2026-12-03", 3, sale("2026-12-05", "PC", 300_000, 3, 0)));
-        when(stats.sales(day("2026-11-30"), day("2026-12-02"), null)).thenReturn(full("2026-11-30", 3, sale("2026-12-01", "PC", 200_000, 2, 0)));
+        when(stats.sales(day("2026-11-26"), day("2026-11-28"), null)).thenReturn(full("2026-11-26", 3, sale("2026-11-27", "PC", 200_000, 2, 0)));
         Rows r = run(stat(500), "sales_stat", "from", day("2026-12-03"), "to", day("2026-12-06"), "compare", "Y");
         assertThat(r.summary()).containsEntry("netSales", 370_000L).containsEntry("previousNetSales", 200_000L).containsEntry("netSalesDiff", 100_000L).containsEntry("orderCntDiff", 1L);
-        assertThat(cond(r)).containsEntry("previousFrom", "2026-11-30").containsEntry("previousTo", "2026-12-02").doesNotContainKey("previousNote");
+        assertThat(cond(r)).containsEntry("previousFrom", "2026-11-26").containsEntry("previousTo", "2026-11-28").doesNotContainKey("previousNote");
         assertThat(cond(r).get("compareNote").toString()).contains("오늘을 뺀 2026-12-03~2026-12-05");
         // 오늘 하루만 물으면 비교하지 않는다
         when(stats.sales(day("2026-12-06"), day("2026-12-06"), null)).thenReturn(full("2026-12-06", 1));
@@ -163,16 +164,18 @@ class AiBusinessToolTest {
         List<Map<String, Object>> sold = List.of(row("rank", 1, "keyId", 1L, "keyCd", "MW26FWCT001", "keyNm", "코트", "orderQty", 3L, "orderAmt", 9000L, "canceledQty", 0L, "canceledAmt", 0L));
         when(stats.products(day("2026-12-03"), day("2026-12-06"), "STYLE", 500)).thenReturn(sold);
         when(stats.products(day("2026-12-03"), day("2026-12-05"), "STYLE", 500)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 6000L)));
-        when(stats.products(day("2026-11-30"), day("2026-12-02"), "STYLE", 500)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L)));
+        when(stats.products(day("2026-11-26"), day("2026-11-28"), "STYLE", 500)).thenReturn(List.of(row("keyId", 1L, "orderAmt", 4000L)));
         Object[] a = {"from", day("2026-12-03"), "to", day("2026-12-06"), "compare", "Y"};
-        Rows none = run(stat(500), "product_stat", a);   // 매출 집계가 하나도 없음
+        when(stats.unconfirmedProductDays(day("2026-11-26"), day("2026-11-28"))).thenReturn(1);
+        Rows none = run(stat(500), "product_stat", a);   // 앞 기간에 확인하지 못한 날이 있음
         assertThat(none.rows()).singleElement().satisfies(r -> assertThat(r).containsEntry("salesAmt", 9000L).doesNotContainKeys("previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt"));
         assertThat(cond(none)).containsKey("previousNote").doesNotContainKey("compareNote");
-        when(stats.sales(day("2026-12-03"), day("2026-12-05"), null)).thenReturn(full("2026-12-03", 3));
-        when(stats.sales(day("2026-11-30"), day("2026-12-02"), null)).thenReturn(full("2026-11-30", 3));
+        assertThat(cond(none).get("previousNote").toString()).contains("상품 판매 집계", "앞 기간은 3일 가운데 2일");
+        assertThat(none.summary()).doesNotContainKey("movers");
+        when(stats.unconfirmedProductDays(day("2026-11-26"), day("2026-11-28"))).thenReturn(0);
         Rows ok = run(stat(500), "product_stat", a);
         assertThat(ok.rows()).singleElement().satisfies(r -> assertThat(r).containsEntry("salesAmt", 9000L).containsEntry("previousSalesAmt", 4000L).containsEntry("salesAmtDiff", 2000L).containsEntry("salesAmtDiffRt", new BigDecimal("50.0")));
-        assertThat(cond(ok).get("compareNote").toString()).contains("오늘을 뺀", "앞 기간에만 팔린 상품은 들어 있지 않다");
+        assertThat(cond(ok).get("compareNote").toString()).contains("오늘을 뺀", "movers는 앞 기간에만 팔린 것까지");
     }
 
     @Test
@@ -189,8 +192,6 @@ class AiBusinessToolTest {
         List<Map<String, Object>> now = IntStream.range(0, 3).mapToObj(i -> row("rank", i + 1, "keyId", (long) i, "keyCd", "MW26FWCT00" + i, "keyNm", "상품" + i, "orderQty", 2L, "orderAmt", 1000L * (3 - i), "canceledQty", 0L, "canceledAmt", 0L)).toList();
         when(stats.products(eq(LocalDate.parse("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(now);
         when(stats.products(eq(LocalDate.parse("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(row("keyId", 0L, "orderAmt", 4000L)));
-        when(stats.sales(day("2026-11-29"), day("2026-12-05"), null)).thenReturn(full("2026-11-29", 7));
-        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7));
         Rows r = run(stat(500), "product_stat", "compare", "Y", "limit", 2);
         assertUnits(r);
         assertThat(r.rows()).hasSize(2);
@@ -199,6 +200,89 @@ class AiBusinessToolTest {
         assertThat(r.rows().get(0)).containsEntry("salesAmtDiff", -1000L).containsEntry("salesAmtDiffRt", new BigDecimal("-25.0")).containsEntry("styleNo", "MW26FWCT000");
         assertThat(r.rows().get(1)).containsEntry("previousSalesAmt", 0L).containsEntry("salesAmtDiffRt", null);
         assertThat(run(stat(3), "product_stat").summary()).doesNotContainKey("salesAmt");
+    }
+
+    @Test
+    @DisplayName("상품의 큰 변화 셋 (AI-209): 앞 기간에만 팔린 상품도 0원으로 넣고 차이가 큰 순으로 준다. 다 읽지 못했으면 두 기간에 모두 나온 것에서만 고른다")
+    @SuppressWarnings("unchecked")
+    void movers() {
+        when(stats.products(eq(day("2026-11-29")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(item(1, 200_000), item(2, 500), item(3, 90)));
+        when(stats.products(eq(day("2026-11-22")), any(), eq("STYLE"), anyInt())).thenReturn(List.of(item(4, 800_000), item(1, 100_000), item(2, 500)));
+        Rows r = run(stat(500), "product_stat", "compare", "Y");
+        assertUnits(r);
+        List<Map<String, Object>> m = (List<Map<String, Object>>) r.summary().get("movers");
+        assertThat(m).extracting(x -> x.get("styleNo")).containsExactly("MW26FWCT004", "MW26FWCT001", "MW26FWCT003");
+        assertThat(m.getFirst()).containsEntry("salesAmt", 0L).containsEntry("previousSalesAmt", 800_000L).containsEntry("salesAmtDiff", -800_000L).containsEntry("salesAmtDiffRt", new BigDecimal("-100.0"));
+        assertThat(m.get(2)).containsEntry("previousSalesAmt", 0L).containsEntry("salesAmtDiffRt", null);
+        Rows cut = run(stat(3), "product_stat", "compare", "Y");
+        assertThat((List<Map<String, Object>>) cut.summary().get("movers")).extracting(x -> x.get("styleNo")).containsExactly("MW26FWCT001");
+        assertThat(cond(cut).get("compareNote").toString()).contains("두 기간에 모두 나온 것에서만");
+    }
+
+    private static Map<String, Object> item(long id, long amt) {
+        return row("rank", 1, "keyId", id, "keyCd", "MW26FWCT00" + id, "keyNm", "상품" + id, "orderQty", 1L, "orderAmt", amt, "canceledQty", 0L, "canceledAmt", 0L);
+    }
+
+    @Test
+    @DisplayName("차이의 몫 (AI-208): 주문 수, 주문당 금액, 취소로 나눈 값을 더하면 순매출 차이와 같고, 채널마다 앞 기간의 값도 준다")
+    @SuppressWarnings("unchecked")
+    void salesParts() {
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7, sale("2026-11-23", "PC", 6_500_000, 12, 500_000), sale("2026-11-24", "APP", 3_000_000, 8, 0)));
+        when(stats.sales(day("2026-11-29"), day("2026-12-05"), null)).thenReturn(full("2026-11-29", 7, sale("2026-12-01", "PC", 7_940_000, 17, 900_000)));
+        Rows r = run(stat(500), "sales_stat", "compare", "Y");
+        assertUnits(r);
+        assertThat(r.summary()).containsEntry("paidAmt", 8_840_000L).containsEntry("previousPaidAmt", 10_000_000L).containsEntry("netSalesDiff", -1_560_000L)
+                .containsEntry("orderPart", -1_500_000L).containsEntry("perOrderPart", 340_000L).containsEntry("cancelPart", -400_000L);
+        assertThat((List<Map<String, Object>>) r.summary().get("channels")).hasSize(2).anySatisfy(c -> assertThat(c).containsEntry("netSales", 0L).containsEntry("previousNetSales", 3_000_000L).containsEntry("netSalesDiff", -3_000_000L));
+        assertThat(cond(r)).doesNotContainKey("compareNote");
+        // 앞 기간에 주문이 없으면 몫을 만들지 않는다
+        when(stats.sales(day("2026-11-22"), day("2026-11-28"), null)).thenReturn(full("2026-11-22", 7));
+        Rows zero = run(stat(500), "sales_stat", "compare", "Y");
+        assertThat(zero.summary()).containsEntry("netSalesDiff", 7_940_000L).doesNotContainKeys("orderPart", "perOrderPart", "cancelPart");
+        assertThat(cond(zero).get("compareNote").toString()).contains("10건보다 적은");
+    }
+
+    @Test
+    @DisplayName("오늘 할 일의 순서 (AI-119): 서버가 정한 급한 순서대로 주고, 0건은 순번 없이 뒤에, 모르는 칸은 맨 뒤에 준다")
+    void urgentOrder() {
+        Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (String[] x : new String[][]{{"ORDER_SHIPPED", "9"}, {"PRICE_APPROVAL", "1"}, {"NEW_BOX", "4"}, {"SHIPMENT_HOLD", "2"}, {"REFUND_DUE", "0"}, {"SUPPLY_OVERDUE", "3"}, {"PAYMENT_EXCEPTION", "5"}}) counts.put(x[0], Long.valueOf(x[1]));
+        List<Map<String, Object>> r = AgentRules.urgent(counts);
+        assertThat(r).extracting(m -> m.get("code")).containsExactly("공급 기한 지남", "결제 예외 미처리", "출고 보류", "가격 결재 대기", "배송 중", "NEW_BOX", "환불 기한 오늘까지");
+        assertThat(r).extracting(m -> m.get("order")).containsExactly(1, 2, 3, 4, 5, 6, null);
+        assertThat(r.getFirst()).containsEntry("urgency", "법정 기한이 지남").containsEntry("count", 3L);
+        assertUnits(new Rows(r, r.size(), row()));
+    }
+
+    @Test
+    @DisplayName("가격 결재의 확인할 점 (가격-2): 서버의 규칙이 고르고, 걸린 것이 없으면 비어 있다. 경계는 24시간")
+    void priceChecks() {
+        LocalDateTime now = LocalDateTime.parse("2026-12-06T12:00:00");
+        Map<String, Object> ok = row("state", "예약", "startAt", "2026-12-07T12:01", "endAt", "2026-12-20T00:00", "returnPrice", 1000L, "otherPlannedCnt", 0L);
+        assertThat(AgentRules.checks(List.of(ok), row("overLimitStyleCnt", 0), now)).isEmpty();
+        Map<String, Object> soon = new java.util.LinkedHashMap<>(ok), past = new java.util.LinkedHashMap<>(ok);
+        soon.putAll(row("startAt", "2026-12-07T12:00", "returnPrice", null, "otherPlannedCnt", 2L));
+        past.put("startAt", "2026-12-06T12:00");
+        assertThat(AgentRules.checks(List.of(ok, soon), row("overLimitStyleCnt", 3), now)).containsExactly("할인 한도를 넘는 상품 3개", "적용 시작까지 24시간이 남지 않음. 가장 이른 시작 2026-12-07T12:00",
+                "끝나는 때가 있는데 돌아올 가격을 찾지 못한 줄 1개", "같은 대상에 다른 요청의 예약이 있는 줄 1개");
+        assertThat(AgentRules.checks(List.of(past), row("overLimitStyleCnt", null), now)).containsExactly("적용 시작이 지난 가격 있음. 가장 이른 시작 2026-12-06T12:00");
+        past.put("state", "적용 중");
+        assertThat(AgentRules.checks(List.of(past), row("overLimitStyleCnt", null), now)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("기간의 이름 (AI-207): 지난주는 월~일, 이번 달은 1일~어제이고 지난달 같은 날짜와 비교한다. 날짜와 함께 쓰면 거절한다")
+    void namedPeriods() {
+        LocalDate sunday = day("2026-12-06");
+        String[][] cases = {{"LAST_WEEK", "2026-11-23", "2026-11-29"}, {"THIS_WEEK", "2026-11-30", "2026-12-05"}, {"LAST_7_DAYS", "2026-11-29", "2026-12-05"}, {"LAST_MONTH", "2026-11-01", "2026-11-30"}, {"THIS_MONTH", "2026-12-01", "2026-12-05"}};
+        for (String[] x : cases) assertThat(cond(run(stat(500), "sales_stat", "period", x[0]))).as(x[0] + " " + sunday).containsEntry("from", x[1]).containsEntry("to", x[2]);
+        when(stats.sales(any(), any(), any())).thenAnswer(i -> full(i.getArgument(0).toString(), (int) java.time.temporal.ChronoUnit.DAYS.between(i.getArgument(0), (LocalDate) i.getArgument(1)) + 1));
+        assertThat(cond(run(stat(500), "sales_stat", "period", "THIS_MONTH", "compare", "Y"))).containsEntry("previousFrom", "2026-11-01").containsEntry("previousTo", "2026-11-05");
+        Rows month = run(stat(500), "sales_stat", "period", "LAST_MONTH", "compare", "Y");   // 30일과 31일
+        assertThat(cond(month)).containsEntry("previousFrom", "2026-10-01").containsEntry("previousTo", "2026-10-31");
+        assertThat(cond(month).get("compareNote").toString()).contains("날 수가 다르다");
+        assertThat(month.summary()).containsEntry("dailyNetSales", 0L).containsEntry("previousDailyNetSales", 0L);
+        assertThatThrownBy(() -> run(stat(500), "sales_stat", "period", "LAST_WEEK", "from", day("2026-12-01"))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

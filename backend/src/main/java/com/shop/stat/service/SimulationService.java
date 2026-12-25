@@ -1,8 +1,6 @@
 package com.shop.stat.service;
 
 import com.shop.admin.service.AdminAuthorization;
-import com.shop.common.code.CodeCache;
-import com.shop.common.code.CodeRows;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.product.ProductPolicy;
@@ -64,16 +62,14 @@ public class SimulationService {
     private final AdminAuthorization authz;
     private final ProductPolicy policy;
     private final StatProperties props;
-    private final CodeCache codes;
     private final Clock clock;
 
-    public SimulationService(StatService stats, SimulationMapper mapper, AdminAuthorization authz, ProductPolicy policy, StatProperties props, CodeCache codes, Clock clock) {
+    public SimulationService(StatService stats, SimulationMapper mapper, AdminAuthorization authz, ProductPolicy policy, StatProperties props, Clock clock) {
         this.stats = stats;
         this.mapper = mapper;
         this.authz = authz;
         this.policy = policy;
         this.props = props;
-        this.codes = codes;
         this.clock = clock;
     }
 
@@ -109,7 +105,7 @@ public class SimulationService {
         long days = days(p);
         Outcome o = SalesSimulation.product(skus, days, assumptions, costRt);
         long sold = rows.stream().filter(SimulationService::sells).mapToLong(r -> num(r.get("ORDER_AMT"))).sum();
-        int unknown = notAggregated(p);
+        int unknown = stats.unconfirmedProductDays(p.from(), p.to());
         if (unknown > 0) notes.add("상품 판매 집계가 끝났는지 확인하지 못한 날이 " + unknown + "일 있습니다. 그날의 판매는 빠졌을 수 있습니다.");
         if (!stock) notes.add("재고 조회 권한이 없어 재고와 소진일은 보이지 않습니다.");
         else if (!everyWarehouse) notes.add("일부 창고만 담당하고 있어 재고와 소진일은 보이지 않습니다.");
@@ -130,6 +126,21 @@ public class SimulationService {
                         everyWarehouse ? num(r.get("ORDERABLE_QTY")) : null)).toList(), notes);
     }
 
+    /** 상품의 지금 재고와 끝난 30일의 판매량. 볼 수 없는 값은 null이다. 없는 품번이면 null */
+    public record Facts(String styleNm, LocalDate from, LocalDate to, Long soldQty, Integer unconfirmedDays, Long orderableQty, boolean stockAllowed, List<SizeRow> sizes) {}
+
+    @Transactional(readOnly = true)
+    public Facts facts(long adminUserId, String styleNo) {
+        LocalDate to = LocalDate.now(clock).minusDays(1), from = to.minusDays(29);
+        List<Map<String, Object>> rows = mapper.skus(styleNo, from, to);
+        if (rows.isEmpty()) return null;
+        List<String> perms = authz.permissions(adminUserId);
+        boolean sales = perms.contains("SYS_STAT_PRODUCT:READ"), stock = perms.contains("INV_STOCK:READ"), all = stock && authz.warehouseScopes(adminUserId).contains(-1L);
+        return new Facts((String) rows.getFirst().get("STYLE_NM"), from, to, sales ? rows.stream().mapToLong(r -> num(r.get("ORDER_QTY"))).sum() : null, sales ? (Integer) stats.unconfirmedProductDays(from, to) : null,
+                all ? rows.stream().mapToLong(r -> num(r.get("ORDERABLE_QTY"))).sum() : null, stock, rows.stream().map(r -> new SizeRow((String) r.get("SKU_NO"), (String) r.get("COLOR_DISPLAY_NM"), (String) r.get("SIZE_CD"),
+                        sales ? num(r.get("ORDER_QTY")) : 0, all ? num(r.get("ORDERABLE_QTY")) : null)).toList());
+    }
+
     private StatService.Period check(LocalDate from, LocalDate to, List<Assumption> assumptions, Integer costRt) {
         LocalDate yesterday = LocalDate.now(clock).minusDays(1), end = to == null ? yesterday : to, start = from == null ? end.minusDays(DAYS - 1) : from;
         if (start.isAfter(end)) throw new BusinessException(ErrorCode.STAT_PERIOD_INVALID, "시작일이 끝나는 날보다 뒤입니다.");
@@ -138,14 +149,6 @@ public class SimulationService {
         if (assumptions.isEmpty() || assumptions.size() > SalesSimulation.SCENARIO_MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "비교할 안은 1~" + SalesSimulation.SCENARIO_MAX + "개입니다.");
         if (costRt != null && (costRt < 1 || costRt > 99)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "원가율은 1~99%입니다.");
         return new StatService.Period(start, end);
-    }
-
-    /** 상품 집계는 팔린 상품만 줄이 있어 빠진 날이 안 팔린 날과 같아 보인다. 작업의 성공 기록으로 본다. 기록이 지워진 옛날도 확인하지 못한 날이다 */
-    private int notAggregated(StatService.Period p) {
-        CodeRows.Value v = codes.find("STAT_POLICY", "STAT_REAGGREGATE_DAYS");
-        int again = v == null || v.attr1Val == null ? 0 : Integer.parseInt(v.attr1Val.strip());
-        List<LocalDate> done = mapper.aggregatedDates(StatService.JOB_PRD, p.from(), p.to().plusDays(again));
-        return (int) p.from().datesUntil(p.to().plusDays(1)).filter(d -> done.stream().noneMatch(b -> !b.isBefore(d) && !b.isAfter(d.plusDays(again)))).count();
     }
 
     private Scenario scenario(Result r, List<NewPrice> prices, List<SoldOut> soldOut) {

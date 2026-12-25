@@ -158,7 +158,7 @@ export function PriceRequestDetailPage() {
         </section>
       </div>
 
-      {pending && approver && <AiCard agentCd={AGENT.PRICE} title="AI 검토" context={{ screenCd: "PRICE_REQUEST", targetNo: requestNo }} examples={["결재 전에 확인할 점을 알려 주세요."]} />}
+      {pending && <AiCard agentCd={AGENT.PRICE} title="AI 검토" context={{ screenCd: "PRICE_REQUEST", targetNo: requestNo }} examples={["결재 전에 확인할 점을 알려 주세요."]} />}
 
       <section className={styles.block} aria-labelledby="sec-rows">
         <h2 id="sec-rows">가격 행 {r.rows.length}개</h2>

@@ -21,6 +21,7 @@ import com.shop.stat.service.SalesSimulation.Assumption;
 import com.shop.stat.service.SimulationService;
 import com.shop.stat.service.SimulationService.Scenario;
 import com.shop.stat.service.SimulationService.View;
+import com.shop.stat.service.StatService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,7 +54,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * 할인 시뮬레이터를 실제 DB로 (AI-206 A). 시각 2026-12-06 12:00 고정, 실적은 어제까지 28일(11-08~12-05)이라 테스트 데이터의 11-10 판매가 들어간다.
+ * 할인 시뮬레이터를 실제 DB로 (AI-206 A). 시각 2026-12-06 12:00 고정, 실적은 어제까지 28일(11-08~12-05)이라 테스트 데이터의 11-10 상품 판매가 들어간다. 11-21~11-28은 집계 프로시저로 실제 주문을 집계한다.
  * 관리자 1 = 최고 관리자, 7 = MD(브랜드 1·2, 창고 담당 없음), 12 = MD(브랜드 3), 21 = 이천 물류(통계 권한 없음).
  */
 @SpringBootTest
@@ -73,13 +74,14 @@ class SimulationDbTest {
     @Autowired AdminSessionService sessions;
     @Autowired MemberGuard members;
     @Autowired SimulationService simulation;
+    @Autowired StatService stats;
     @Autowired Clock clock;
     @Autowired MockMvc mvc;
     @Autowired PasswordEncoder passwords;
     @Autowired FieldCipher cipher;
     @Autowired FakeNotificationVendorClient sms;
 
-    long maxSession, maxCode, maxSend, maxAccess;
+    long maxSession, maxCode, maxSend, maxAccess, maxRun;
     Map<String, Object> admin7;
 
     @BeforeEach
@@ -88,12 +90,16 @@ class SimulationDbTest {
         maxCode = max("VERIFICATION_CODE_ID", "SYS_VERIFICATION_CODE");
         maxSend = max("NOTIFICATION_SEND_ID", "SYS_NOTIFICATION_SEND");
         maxAccess = max("PII_ACCESS_LOG_ID", "SYS_PII_ACCESS_LOG");
+        maxRun = max("BATCH_RUN_ID", "SYS_BATCH_RUN");
+        for (String p : List.of("SYS_STAT_DAILY_AGGREGATE_RUN", "PRD_SALES_AGGREGATE_RUN")) jdbc.update("CALL " + p + "('SCHEDULED', NULL, '2026-11-28', NULL)");
         admin7 = jdbc.queryForMap("SELECT PASSWORD_HASH, MOBILE_PHONE_NUMBER_ENC, PASSWORD_CHANGED_AT, LAST_LOGIN_AT FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = 7");
         jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE ADMIN_USER_ID IN (1, 7, 12, 21)", NOW.minusDays(1));
     }
 
     @AfterEach
     void restore() {
+        for (String t : List.of("SYS_STAT_DAILY_SALES WHERE SALES_DT", "PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT", "SYS_STAT_DAILY_MEMBER WHERE STAT_DT")) jdbc.update("DELETE FROM " + t + " BETWEEN '2026-11-21' AND '2026-11-28'");
+        jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);
         jdbc.update("DELETE FROM SYS_ADMIN_SESSION WHERE ADMIN_SESSION_ID > ?", maxSession);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ?", maxSend);
         jdbc.update("DELETE FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID > ?", maxCode);
@@ -130,6 +136,15 @@ class SimulationDbTest {
         assertThat(s.diffAmt()).isEqualTo(s.projectedAmt() - base);
         assertThat(s.breakEvenRt()).isEqualByComparingTo("25");
         assertThat(v.sizes()).extracting(SimulationService.SizeRow::soldQty).anyMatch(q -> q > 0);
+        // 가격 결재의 사실도 같은 표를 읽는다. 권한이 없는 값은 0이 아니라 비어 있다
+        SimulationService.Facts f = simulation.facts(1, COAT), md = simulation.facts(7, COAT), none = simulation.facts(21, COAT);
+        assertThat(f.from()).isEqualTo(LocalDate.of(2026, 11, 6));
+        assertThat(f.soldQty()).isEqualTo(v.actual().soldQty()).isEqualTo(md.soldQty());
+        assertThat(f.orderableQty()).isNotNull();
+        assertThat(md.orderableQty()).isNull();
+        assertThat(none.soldQty()).isNull();
+        assertThat(none.orderableQty()).isNull();
+        assertThat(simulation.facts(1, "MW26FWZZ999")).isNull();
         // 작업 성공 기록이 없는 날은 확인하지 못한 날이라고 말한다
         assertThat(String.join(" ", v.notes())).contains("확인하지 못한 날이");
         assertThat(simulation.product(1, "MW26FWZZ999", null, null, ONE, null)).isNull();
@@ -146,6 +161,18 @@ class SimulationDbTest {
         assertThat((long) v.actual().missingDays()).isEqualTo(28 - sql("SELECT COUNT(DISTINCT SALES_DT)" + t, FROM, TO)).isPositive();
         assertThat(String.join(" ", v.notes())).contains("매출 집계가 없는 날이 " + v.actual().missingDays() + "일");
         assertThat(v.base().afterCostAmt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("상품 집계의 확인: 매출 집계의 상품 금액과 날마다 같은 날만 확인된 날이다. 상품 줄이 빠지거나 매출 집계가 없으면 확인하지 못한 날이다")
+    void unconfirmedProductDays() {
+        LocalDate a = LocalDate.of(2026, 11, 21), b = LocalDate.of(2026, 11, 28);
+        assertThat(stats.unconfirmedProductDays(a, b)).isZero();
+        assertThat(stats.unconfirmedProductDays(a.minusDays(2), b)).isEqualTo(2);
+        LocalDate sold = jdbc.queryForObject("SELECT MAX(SALES_DT) FROM PRD_SKU_SALES_DAILY_STAT WHERE ORDER_QTY > 0 AND SALES_DT BETWEEN ? AND ?", LocalDate.class, a, b);
+        assertThat(sold).isNotNull();
+        jdbc.update("DELETE FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT = ?", sold);
+        assertThat(stats.unconfirmedProductDays(a, b)).isEqualTo(1);
     }
 
     @Test
