@@ -76,6 +76,9 @@ export function ExceptionResolveDialog({ payment, onClose }: { payment: Row; onC
           결제 {String(payment.PAYMENT_NO)} · {label(PAYMENT_STATUS, payment.PAYMENT_STATUS_CD)} · {won(payment.REQUEST_AMT)} · 사유 {label(MANUAL_CHECK_REASON, payment.MANUAL_CHECK_REASON_CD)}
         </p>
         <p className={form.small}>결제 상태와 금액은 바뀌지 않고, 처리함에서 이 예외만 닫습니다.</p>
+        {payment.PAYMENT_STATUS_CD === "UNKNOWN" && (
+          <p className={form.small}>PG가 전액 취소, 남은 금액 0원이라고 답한 결제입니다. PG 관리자 화면에서 확인한 내용을 메모에 적으세요. 하루 한 번 다시 물어 답이 달라지면 예외가 다시 열립니다.</p>
+        )}
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <Memo value={memo} onChange={setMemo} />
       </form>
