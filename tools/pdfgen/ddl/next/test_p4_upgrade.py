@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import verify_next as VN
 import verify as V, gen_next as N, testdata_sql as TS
-FIRST, LAST = 349, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. V153은 '다'에서 따로 본다. 4차를 열기 전에만 넣는다
+FIRST, LAST = 136, 142;   # V150(업체 반품 감액 서면)은 승인된 하도급 반품이 이미 있으면 새 규칙에 걸려 들어가지 않는다. V153은 '다'에서 따로 본다. 4차를 열기 전에만 넣는다
 SQL = os.path.join(HERE, 'check_p4_money.sql')
 # (사례, 틀리게 고치는 문장, 찾아야 할 규칙). CHECK는 모두 지키는 값이다. 곧 DB가 막지 못하는 잘못이다
 BREAK = [
@@ -369,13 +369,8 @@ def upgrade(m, db, fs):
                 gone += int(o or 0)
             print(f'     값을 비움, 비울 수 없어 지운 행 {gone}개'); base = prints(m, db, have)
             print('     고칠 앞 표에 남은 행:', ', '.join(f'{t} {base[t][0]}' for t in sorted(set(re.findall(r'^ALTER TABLE (\w+)', s, re.M)) & set(base))))
-        if name.startswith('V316'):   # 이미 있는 달: 가마감과 마감한 달은 버전 1, 미마감은 0
-            m.run("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, PRE_CLOSED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('203001', 'PRE_CLOSED', '2030-02-01', 'BATCH', 'T'), ('203002', 'OPEN', NULL, 'BATCH', 'T');", db=db)
         t0 = time.time(); _o, e = m.run(s, db=db)
         if e: return bad(f'{name}: {e[0]}')
-        if name.startswith('V316'):
-            v = m.run("SELECT GROUP_CONCAT(CLOSING_VERSION_NO ORDER BY CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING;", db=db)[0].strip()
-            print('     이미 있던 달의 버전: 가마감 1, 미마감 0') if v == '1,0' else bad(f'V316이 이미 있던 달의 버전을 채우지 못함: {v}')
         print(f'   ○ {name}: 오류 0, {time.time() - t0:.1f}초')
         now = prints(m, db, have); diff = [t for t in base if base[t] != now.get(t) and t not in touched]
         if diff: bad(f'{name} 뒤에 값이 바뀐 앞 표: {diff}')
@@ -450,6 +445,17 @@ def bank(m, db, fs):
     now = prints(m, db, {t: c for t, c in have.items() if t != 'SCM_SUPPLIER_PAYMENT'})
     if any(now[t] != keep[t] for t in now): bad('V153 뒤에 앞 표의 값이 바뀜')
     print('   지급이 없으면 오류 없이 들어가고 앞 표의 값은 그대로')
+
+
+def version(m, db, fs):
+    # 라. V316: 이미 있는 달의 버전을 채운다. 가마감하거나 마감한 달은 1, 미마감은 0
+    f = next(x for x in fs if N.vno(x) == 316); e = load(m, db, [x for x in fs if N.vno(x) < 316])
+    if e: return bad('V315까지 만들지 못함: ' + e)
+    _o, e = m.run("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, PRE_CLOSED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('203001', 'PRE_CLOSED', '2030-02-01', 'BATCH', 'T'), ('203002', 'OPEN', NULL, 'BATCH', 'T');", db=db)
+    if e: return bad(f'시험할 달을 넣지 못함: {e[0]}')
+    _o, e = m.run(read(f), db=db); v = m.run('SELECT GROUP_CONCAT(CLOSING_VERSION_NO ORDER BY CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING;', db=db)[0].strip()
+    if e or v != '1,0': return bad(f'V316이 이미 있던 달의 버전을 채우지 못함: {e[:1]} {v}')
+    print('라. V316: 이미 있던 달의 버전은 가마감 1, 미마감 0')
 
 
 def race(m, db):
@@ -632,9 +638,9 @@ def main():
     if '--static' in sys.argv: return
     m = V.start()
     try:
-        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money; CREATE DATABASE p4bank;', db=None)
-        with ThreadPoolExecutor(2) as ex:   # 두 DB는 서로 상관이 없어 함께 만든다
-            for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs)]: j.result()
+        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money; CREATE DATABASE p4bank; CREATE DATABASE p4ver;', db=None)
+        with ThreadPoolExecutor(3) as ex:   # 서로 상관이 없는 DB라 함께 만든다
+            for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs), ex.submit(version, m, 'p4ver', fs)]: j.result()
         bank(m, 'p4bank', fs)
         if not fail: race(m, 'p4money')
         if not fail: race2(m, 'p4money')
