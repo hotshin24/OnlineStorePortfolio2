@@ -1594,7 +1594,7 @@ class CustomerCancelReturnTest {
         Paid p = deliveredTwo();
         clock.set(NOW);
         Paid old = deliveredTwo();
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", old.orderItemId());
         clock.set(LocalDateTime.of(2026, 12, 13, 9, 0));
         requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND");
         requestReturn(old, 1, "SIMPLE_CHANGE_OF_MIND");
@@ -1670,6 +1670,55 @@ class CustomerCancelReturnTest {
             BatchRunRow r = run.get(60, TimeUnit.SECONDS);
             assertThat(r.failureCnt).isZero();
             assertThat(status(p)).isEqualTo("DELIVERED");
+        } finally {
+            ex.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("동시성: 배치가 대상을 고른 뒤 주문 보류가 저장돼도, 주문을 잠그고 다시 읽어 확정하지 않는다 (OC-399 A)")
+    void autoConfirmVersusHold() throws Exception {
+        Paid p = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<BatchRunRow> run = new org.springframework.transaction.support.TransactionTemplate(txm).execute(t -> {
+                // 보류 화면은 출고 전 상품이 남은 주문만 받는다. 같은 주문 행을 잠그고 같은 칸을 바꾸는 것만 흉내 낸다
+                jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", p.orderId());
+                jdbc.update("UPDATE ORD_ORDER SET HELD_AT = '2026-12-15 01:59:59', HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL WHERE ORDER_ID = ?", p.orderId());
+                Future<BatchRunRow> f = ex.submit(() -> confirm.autoConfirm());
+                boolean waited = false;
+                for (int i = 0; i < 100 && !(waited = waiting() > 0); i++) sleep(150);
+                assertThat(waited).as("배치가 주문 행을 기다림").isTrue();
+                return f;
+            });
+            assertThat(run.get(60, TimeUnit.SECONDS).failureCnt).isZero();
+            assertThat(status(p)).isEqualTo("DELIVERED");
+        } finally {
+            ex.shutdown();
+        }
+    }
+
+    @Test
+    @DisplayName("동시성: 구매 확정이 먼저 저장되는 동안 들어온 반품 신청은 기다렸다가 확정된 상품의 신청으로 저장된다. 둘 다 잃지 않는다 (OC-372 A)")
+    void requestWaitsForConfirm() throws Exception {
+        Paid p = deliveredTwo();
+        clock.set(LocalDateTime.of(2026, 12, 14, 10, 0));
+        ExecutorService ex = Executors.newFixedThreadPool(1);
+        try {
+            Future<String> req = new org.springframework.transaction.support.TransactionTemplate(txm).execute(t -> {
+                jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", p.orderId());
+                jdbc.queryForList("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ? FOR UPDATE", p.orderItemId());
+                Future<String> f = ex.submit(() -> requestReturn(p, 1, "SIMPLE_CHANGE_OF_MIND"));
+                boolean waited = false;
+                for (int i = 0; i < 100 && !(waited = waiting() > 0); i++) sleep(150);
+                assertThat(waited).as("신청이 확정이 잠근 행을 기다림").isTrue();
+                ActorContext.runAs(Actor.member(MEMBER), () -> confirm.confirmByCustomer(MEMBER, p.orderNo(), p.orderItemNo()));
+                return f;
+            });
+            req.get(60, TimeUnit.SECONDS);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = ?", Integer.class, p.orderId())).isEqualTo(1);
+            assertThat(status(p)).isEqualTo("PURCHASE_CONFIRMED");
         } finally {
             ex.shutdown();
         }

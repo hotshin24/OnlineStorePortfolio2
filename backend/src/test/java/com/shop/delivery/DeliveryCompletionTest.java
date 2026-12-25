@@ -561,6 +561,21 @@ class DeliveryCompletionTest {
     }
 
     @Test
+    @DisplayName("예정일: 예외 상품을 되돌렸다 다시 완료하면 더 늦은 예외 날짜는 지키고 근거는 정책으로 바뀐다 (OC-398 A)")
+    void exceptionRedelivered() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 10, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", s.orderItemId());
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "MAX_PERIOD_EXCEPTION");
+        deliver(w, LocalDateTime.of(2026, 12, 10, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-07");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+    }
+
+    @Test
     @DisplayName("예정일: 나눠 배송하면 마지막 박스가 도착한 날부터 센다. 배치가 며칠 멈췄다 두 번 돌아도 확정은 한 번")
     void dueOnSplitAndRerun() {
         Shipped s = shipped(2, 1, 1);
@@ -601,12 +616,12 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("예정일: 기준을 몰라 비어 있는 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 (OC-397 A)")
+    @DisplayName("예정일: 기준을 몰라 V47이 예외로 저장한 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 (OC-398 A)")
     void unknownBasisWaits31Days() {
         Shipped old = shipped(1, 1);
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
         deliver(old.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = NULL WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", old.orderItemId());
         assertThat(seen(old)).isEqualTo("2027-01-07");
         clock.set(NOW);
         Shipped normal = shipped(1, 1);
@@ -623,7 +638,8 @@ class DeliveryCompletionTest {
         assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
         assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
         assertThat(itemHist(old.orderItemId()).getLast()).containsEntry("STATUS_CHANGE_REASON_CN", PurchaseConfirmService.UNKNOWN_BASIS);
-        assertThat(due(old)).as("모르는 예정일을 지어내지 않는다").isNull();
+        assertThat(item(old.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "MAX_PERIOD_EXCEPTION");
+        assertThat(item(normal.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-113 A)
