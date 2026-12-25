@@ -61,7 +61,10 @@ test("코드로 받은 쿠폰을 주문서에서 고르면 서버가 셈한 금�
   const before = won(await pay.textContent());
   const slot = page.getByRole("group", { name: "Bag coupon", exact: true });
   await slot.getByRole("combobox").click();
-  await expect(slot.getByRole("option", { name: /E2E big order/ })).toHaveCount(0); // 최소 금액에 못 미치는 쿠폰은 고를 수 없다
+  await slot.getByRole("option", { name: /E2E big order/ }).click(); // 최소 금액이 모자라면 까닭을 알리고 깎지 않는다
+  await expect(slot.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: `Pay now · ₩${before.toLocaleString("en-US")}` })).toBeVisible();
+  await slot.getByRole("combobox").click();
   await slot.getByRole("option", { name: /E2E five thousand/ }).click();
   await expect(page.getByRole("button", { name: `Pay now · ₩${(before - 5000).toLocaleString("en-US")}` })).toBeVisible();
   await page.getByLabel(/I have checked the items/).check();
