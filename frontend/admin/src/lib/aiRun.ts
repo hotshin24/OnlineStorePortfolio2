@@ -86,7 +86,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     tables,
     links: list(a.links).flatMap((l) => (str(l.label) && safePath(l.path) ? [{ label: str(l.label)!, path: safePath(l.path)! }] : [])),
     checkPoints: Array.isArray(a.checkPoints) ? a.checkPoints.filter((c): c is string => !!str(c)) : [],
-    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)! }] : [])),
+    drafts: list(a.drafts).flatMap((d) => (str(d.field) && str(d.value) ? [{ field: str(d.field)!, label: str(d.label) ?? str(d.field)!, value: str(d.value)!, toCheck: Array.isArray(d.toCheck) ? d.toCheck.filter((x): x is string => !!str(x)) : null }] : [])),
     products: list(a.products).filter((p) => str(p.styleNo)) as P[],
     sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
     fake: a.fake === true,
