@@ -222,7 +222,7 @@ class ReviewFlowTest {
         long photo = mine(j, hidden).photos().getFirst().mediaId();
         String path = jdbc.queryForObject("SELECT FILE_URL FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = ?", String.class, photo);
         submits.delete(i.memberId, deleted);
-        admin.hidePhoto(hidden, photo, ver(hidden), "PORTRAIT_RIGHT", null, HIDER);
+        admin.hidePhoto(hidden, photo, ver(hidden), "OTHER", "다른 상품의 사진", HIDER);
         admin.startRights(rights, null, ver(rights), NOW.minusHours(1), "상호를 지워 달라는 이메일", HIDER);
         assertThat(jobMapper.findOldPhotos(NOW.plusYears(1), 0, 1000)).contains(photo);
         assertThat(jobMapper.findOldPhotos(NOW.minusYears(10), 0, 1000)).doesNotContain(photo);
@@ -764,9 +764,14 @@ class ReviewFlowTest {
                     ("{\"rating\": 5, \"sizeFeedback\": \"TRUE_TO_SIZE\", \"body\": \"" + GOOD + "\", \"newPhotos\": [{\"marketingUse\": false}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
             MockMultipartFile jpg = (MockMultipartFile) photo(60, 60);
             mvc.perform(multipart(url).file(body).file(jpg)).andExpect(status().isUnauthorized());
-            mvc.perform(multipart(url).file(body).file(new MockMultipartFile("photos", "a.jpg", "image/jpeg", "<svg/>".getBytes())).header("Authorization", token(i.memberId)))
+            mvc.perform(multipart(url).file(body).file(jpg).header("Authorization", token(i.memberId))).andExpect(status().isPayloadTooLarge());   // 길이를 말하지 않는 요청
+            org.springframework.test.web.servlet.request.RequestPostProcessor sized = q -> {
+                q.setContent(new byte[1000]);
+                return q;
+            };
+            mvc.perform(multipart(url).file(body).file(new MockMultipartFile("photos", "a.jpg", "image/jpeg", "<svg/>".getBytes())).with(sized).header("Authorization", token(i.memberId)))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REVIEW_PHOTO_INVALID"));
-            MvcResult w = mvc.perform(multipart(url).file(body).file(jpg).header("Authorization", token(i.memberId))).andExpect(status().isCreated()).andReturn();
+            MvcResult w = mvc.perform(multipart(url).file(body).file(jpg).with(sized).header("Authorization", token(i.memberId))).andExpect(status().isCreated()).andReturn();
             int id = com.jayway.jsonpath.JsonPath.read(w.getResponse().getContentAsString(), "$.reviewId"), photo = com.jayway.jsonpath.JsonPath.read(w.getResponse().getContentAsString(), "$.photos[0].mediaId");
             String image = "/api/reviews/" + id + "/media/" + photo;
             mvc.perform(get(image)).andExpect(status().isOk()).andExpect(header().string("X-Content-Type-Options", "nosniff")).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-cache")));

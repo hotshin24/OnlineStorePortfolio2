@@ -91,7 +91,7 @@ public interface ReviewMapper {
     record ListQuery(long groupStyleId, long styleId, String sort, Long styleColorId, List<Long> skuIds, boolean photoOnly,
                      String afterVal, Long afterId, List<Long> seen, int limit) {
         /** 가려진 자리의 안내는 최신순이고 거르지 않을 때만 준다. 별점순이나 사이즈로 거른 목록에 끼면 가린 글의 별점·사이즈가 드러난다 */
-        public boolean isWithNotice() {
+        public boolean withNotice() {
             return "NEW".equals(sort) && styleColorId == null && skuIds == null && !photoOnly;
         }
     }
