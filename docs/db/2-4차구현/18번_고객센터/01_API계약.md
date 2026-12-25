@@ -9,7 +9,7 @@
 
 | 요청 | 하는 일 | 응답 |
 |---|---|---|
-| `GET /options` | 고를 유형과 한도 | `{groups:[{code,name,englishName}], types:[{code,name,englishName,group}], titleMax, bodyMax, photoMax, photoMaxBytes, requestMaxBytes, reopenDays}` |
+| `GET /options` | 고를 유형과 한도 | `{groups:[{code,name,englishName}], types:[{code,name,englishName,group}], titleMax, bodyMax, photoMax, photoMaxBytes, pdfAllowed, pdfPageMax, requestMaxBytes, reopenDays}` |
 | `GET /summary` | 수 | `{waiting, open, unread}` 답변을 기다리는 수, 끝나지 않은 수, 읽지 않은 답변이 있는 문의 수. 탈퇴 화면은 `waiting` |
 | `GET /{inquiryNo}/version` | 새 답 확인 (12-25 더함) | `{version, status}`. 문의 화면이 **보이는 동안만** 5초마다 부르고, `version`이 앞과 다르면 `GET /{inquiryNo}`를 다시 읽는다. 끝난 문의, 가려진 탭, 401·404에서는 멈춘다. 오류가 이어지면 30초로 늦춘다. "실시간 상담"이라고 적지 않는다 (CL-226 A) |
 | `GET ?cursor=` | 내 문의, 최신순 20개 | `{items:[{inquiryNo,type,title,status,receivedAt,answeredAt,lastMessageAt,unread}], nextCursor}` |
@@ -48,7 +48,7 @@
 | 코드 | HTTP | 때 |
 |---|---|---|
 | `INQUIRY_INPUT_INVALID` | 400 | 유형, 길이, 대상이 맞지 않음 |
-| `INQUIRY_PHOTO_INVALID` | 400 | `reason`(TYPE, TOO_LARGE, TOO_MANY, TOO_MANY_PIXELS, BROKEN), `photoIndex` |
+| `INQUIRY_PHOTO_INVALID` | 400 | `reason`(TYPE, TOO_LARGE, TOO_MANY, TOO_MANY_PIXELS, BROKEN), `photoIndex`. PDF는 PDF_TOO_MANY, PDF_ENCRYPTED, PDF_TOO_MANY_PAGES, PDF_BROKEN |
 | `INQUIRY_PHOTO_BUSY` | 503 | 사진 처리가 몰림. 잠시 뒤 다시 |
 | `INQUIRY_REQUEST_TOO_LARGE` | 413 | 요청 전체 크기 |
 | `INQUIRY_NOT_FOUND` | 404 | 없거나 남의 문의 |
@@ -119,3 +119,10 @@ FAQ: `GET /api/admin/faqs` → `[{faqId, rowVersion, group, question, answer, us
 - 목록의 각 줄에 `overdue`(답변 목표가 지났고 아직 답하지 않음).
 - 상세에 `actions: [{action, allowed, reason, message}]`. 문의: `ASSIGN`, `ANSWER`, `ASK_BACK`, `MEMO`, `CLOSE`, `AUTO_CLOSE_HOLD`, `HIDE_MESSAGE`, `DELETE_FILE`. 상품 Q&A: `ANSWER`, `HIDE`, `SHOW`. `reason`은 `NO_PERMISSION`, `STATE`, `WRITER_DELETED`.
 - 글마다 `hideable`(숨길 수 있는 글). 사진은 `deleted`가 아니면 지울 수 있다.
+
+## PDF 첨부 (CL-225 B, 12-25 오후에 더함)
+
+- `GET /options`의 `pdfAllowed`가 true일 때만 PDF를 고를 수 있게 한다. 변환 컨테이너(`infra/pdf-render`)를 켜지 않은 서버에서는 false이고 PDF는 400 `TYPE`이다.
+- 사진과 같은 `photos` 자리에 넣는다. PDF는 글 하나에 1개, 10MB, 20쪽(`pdfPageMax`)까지이고 사진 수(5)에 함께 센다. 바꾸는 데 몇 초가 걸릴 수 있어 "보내는 중"을 보인다(길면 1분).
+- 저장되는 것은 쪽마다 새로 그린 그림이다. 상세의 사진 목록에 `진단서.pdf (1/3)`처럼 쪽 수만큼 나온다. 원본 PDF는 저장하지 않는다. 한 쪽이라도 바꾸지 못하면 모두 거절한다.
+- 신분증과 주민등록번호가 보이는 서류는 받지 않는다는 안내는 사진과 같다.

@@ -21,7 +21,7 @@ public class InquiryQueryService {
 
     public record TypeView(String code, String name, String englishName, String group) {}
     public record GroupView(String code, String name, String englishName) {}
-    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, long requestMaxBytes, int reopenDays) {}
+    public record Options(List<GroupView> groups, List<TypeView> types, int titleMax, int bodyMax, int photoMax, int photoMaxBytes, boolean pdfAllowed, int pdfPageMax, long requestMaxBytes, int reopenDays) {}
     public record Page(List<Map<String, Object>> items, String nextCursor) {}
     public record AdminPage(List<Map<String, Object>> items, int totalCnt, int page, int size) {}
     public record Detail(Map<String, Object> body, Long memberId) {}
@@ -41,7 +41,7 @@ public class InquiryQueryService {
     public Options options() {
         return new Options(policy.groups().stream().filter(InquiryPolicy::open).map(g -> new GroupView(g.codeCd, g.codeNm, g.codeEnglishNm)).toList(),
                 policy.types().stream().filter(InquiryPolicy.Type::open).map(t -> new TypeView(t.code(), t.name(), t.englishName(), t.groupCd())).toList(),
-                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), policy.requestMaxBytes(), policy.reopenDays());
+                InquiryService.TITLE_MAX, InquiryService.BODY_MAX, policy.photoMax(), policy.photoMaxBytes(), files.pdfAllowed(), com.shop.common.pdf.PdfRenderer.MAX_PAGES, policy.requestMaxBytes(), policy.reopenDays());
     }
 
     // ---------------------------------------------------------------- 고객
