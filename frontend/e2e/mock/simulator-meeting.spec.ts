@@ -81,6 +81,7 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   const price = page.getByRole("listitem", { name: /가격 결재 도우미/ });
   await price.getByText("답과 근거").click();
   await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
+  await expect(page.getByText("가격 결재 도우미 · 시스템 검증 결과 및 AI 분석 참고 정보")).toBeVisible();
   await page.getByText("기준 (근거 2개)").click();
   await expect(page.getByText("담당 범위가 달라 숫자를 직접 견줄 수 없습니다.")).toBeVisible();
   await noOverflow(page);
