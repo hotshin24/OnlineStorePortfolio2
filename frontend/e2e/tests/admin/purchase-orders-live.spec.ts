@@ -1,26 +1,26 @@
-import type { Page } from "@playwright/test";
-import { pickStyle, type Admin } from "../../lib/admin";
+import { request, type Page } from "@playwright/test";
+import { adminLogin, pickStyle, type Admin } from "../../lib/admin";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
-import { ADMIN, MD_STATE } from "../../lib/env";
+import { ADMIN, ADMIN_PASSWORD, MD_STATE } from "../../lib/env";
 
 // 4차 핵심 흐름을 실제 서버로 잇는다 (30번): 협력사 등록 → 거래 시작 → 발주 작성과 결재 올리기(김하늘) → 확정(최고 관리자) → 입고 → 세기 → 완료 → 검수 → 통지 → 대금 지급(김하늘이 만들고 요청, 최고 관리자가 승인).
 // 올린 사람과 결재하는 사람이 달라야 해서 김하늘에게 시험 DB 안에서 생산 담당과 재무 담당 역할을 준다. 은행 이체는 하지 않고 증거 PDF도 시험용이다.
 const PDF = { name: "file.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
 const PNG = { name: "defect.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
-const MD_ID = 7;
+const MD_ID = 7, QA_ID = 9;   // 김하늘(만들고 요청), 박서준(계좌를 전화로 확인)
 const kst = (days = 0, length = 10) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, length);
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 type OrderStyle = { styleNo: string; manufacturingCountry?: string[]; skus: { skuId: number; skuNo: string; sizeCd: string; colorNm: string }[] };
 type Stock = { WAREHOUSE_ID: number; NORMAL_QTY: number; DEFECTIVE_QTY: number; INSPECTION_PENDING_QTY: number };
 
-async function grant(admin: Admin, code: string) {
+async function grant(admin: Admin, code: string, who = MD_ID) {
   const roles = await admin.call<Record<string, unknown>[]>("GET", "/api/admin/admin-roles");
   const role = roles.find((r) => Object.values(r).includes(code));
   if (!role) throw new Error(`역할 없음 ${code}`);
   const id = Number(role.ADMIN_ROLE_ID ?? role.adminRoleId);
   // 앞선 브라우저의 시험이 이미 주었으면 409
-  await admin.call("POST", `/api/admin/admin-users/${MD_ID}/roles`, { adminRoleId: id, validFromAt: null, validToAt: null, reasonCd: "TEMPORARY_DUTY", reasonCn: "화면 시험" }).catch((e: Error) => { if (!e.message.includes(": 409 ")) throw e; });
+  await admin.call("POST", `/api/admin/admin-users/${who}/roles`, { adminRoleId: id, validFromAt: null, validToAt: null, reasonCd: "TEMPORARY_DUTY", reasonCn: "화면 시험" }).catch((e: Error) => { if (!e.message.includes(": 409 ")) throw e; });
 }
 const stockOf = async (admin: Admin, skuNo: string): Promise<Stock> => {
   const p = await admin.call<{ items: Stock[] }>("GET", `/api/admin/stocks?skuNo=${encodeURIComponent(skuNo)}&size=10`);
@@ -30,7 +30,7 @@ const stockOf = async (admin: Admin, skuNo: string): Promise<Stock> => {
 };
 
 test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async ({ page, admin, browser }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   await grant(admin, "PRODUCTION");
   await grant(admin, "FINANCE");
   const slot = 20 + ["chromium", "firefox", "webkit"].findIndex((b) => info.project.name.endsWith(b));
@@ -159,6 +159,51 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   // 대금: 10장을 샀지만 불량 1장을 아직 정하지 않아 9장분(342,000원)만 치른다
   const finCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
   const fin = await finCtx.newPage();
+
+  // 지급 계좌: 김하늘이 등록하고, 박서준이 전화로 들은 번호를 넣어 확인하고, 최고 관리자가 승인한다 (WC-428 C). 번호는 정해 둔 시연용이다
+  const ACCOUNT = "00000000202345";
+  await fin.goto("/supplier-bank-accounts");
+  await btn(fin, "계좌 등록").click();
+  const reg = dialog(fin, "계좌 등록");
+  await choose(reg.getByRole("combobox", { name: "협력사" }), new RegExp(vendor));
+  await choose(reg.getByRole("combobox", { name: "은행" }), /국민은행/);
+  await reg.getByLabel("계좌번호").fill(ACCOUNT);
+  await reg.getByLabel("예금주").fill(vendor);
+  await reg.getByLabel("협력사가 계좌를 알려 온 시각").fill(kst(-1, 16));
+  await reg.getByLabel("등록하거나 바꾸는 까닭 (필수)").fill("첫 거래 계좌");
+  await reg.getByRole("button", { name: "등록", exact: true }).click();
+  await expect(reg).toBeHidden();
+  await expect(fin.getByRole("row").filter({ hasText: vendor })).toContainText("확인 전이라 안 보임");
+  await expect(fin.getByRole("button", { name: new RegExp(`${vendor}.*승인$`) })).toHaveCount(0);
+
+  await grant(admin, "PRODUCTION", QA_ID);
+  const qaApi = await request.newContext();
+  await adminLogin(qaApi, "qa.park", ADMIN_PASSWORD);
+  const qaCtx = await browser.newContext({ storageState: await qaApi.storageState(), baseURL: ADMIN });
+  await qaApi.dispose();
+  const qa = await qaCtx.newPage();
+  await qa.goto("/supplier-account-checks");
+  await expect(qa.getByRole("row").filter({ hasText: vendor })).not.toContainText("2345");   // 등록한 번호는 가린 값도 보이지 않음
+  await btn(qa, `${vendor} 확인하기`).click();
+  const check = dialog(qa, "계좌 확인");
+  await choose(check.getByRole("combobox", { name: "확인 방법" }), "PHONE");
+  await choose(check.getByRole("combobox", { name: "연락처를 찾은 곳" }), "CONTRACT");
+  await check.getByLabel("전화번호").fill("02-1234-5678");
+  await check.getByLabel("그 번호를 확인한 시각").fill(kst(-2, 16));
+  await check.getByLabel("협력사가 불러 준 계좌번호").fill("00000000303456");
+  await check.getByLabel("확인한 내용 (필수)").fill("대표가 직접 불러 줌");
+  await check.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(check.getByRole("alert")).toContainText("4번 더 틀리면");
+  await check.getByLabel("협력사가 불러 준 계좌번호").fill(ACCOUNT);
+  await check.getByRole("button", { name: "확인", exact: true }).click();
+  await expect(check).toBeHidden();
+  await qaCtx.close();
+
+  await page.goto("/supplier-bank-accounts");
+  await page.getByRole("button", { name: new RegExp(`${vendor}.*승인$`) }).click();
+  await dialog(page, "계좌 승인").getByRole("button", { name: "승인", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: vendor })).toContainText("2345");
+  await expect(page.getByRole("row").filter({ hasText: vendor })).not.toContainText(ACCOUNT);
   await fin.goto("/supplier-payments/new");
   await choose(fin.getByRole("combobox", { name: "협력사" }), new RegExp(vendor));
   await expect(fin.getByRole("checkbox", { name: /380,000원 담기/ })).toBeDisabled();
@@ -181,6 +226,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await proof.getByRole("button", { name: "저장" }).click();
   await expect(proof).toBeHidden();
   await btn(fin, "지급 요청").click();
+  await expect(dialog(fin, "지급 요청")).toContainText("2345");   // 사용 중인 계좌가 하나라 골라져 있음
   await dialog(fin, "지급 요청").getByRole("button", { name: "지급 요청" }).click();
   await expect(fin.getByRole("heading", { level: 1 })).toContainText("지급 요청");
   await expect(btn(fin, "승인")).toHaveCount(0);   // 요청한 재무 담당에게는 승인 권한이 없다
