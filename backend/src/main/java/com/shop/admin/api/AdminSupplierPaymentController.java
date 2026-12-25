@@ -8,6 +8,7 @@ import com.shop.payable.service.PayableQueryService;
 import com.shop.payable.service.PurchaseLedgerService;
 import com.shop.payable.service.PayableQueryService.Page;
 import com.shop.payable.service.SupplierPaymentService;
+import com.shop.payable.service.SupplierRefundService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
 import com.shop.payable.service.SupplierPaymentService.PaymentForm;
 import com.shop.payable.service.SupplierPaymentService.Quote;
@@ -58,14 +59,16 @@ public class AdminSupplierPaymentController {
     private final SupplierPaymentService payments;
     private final PayableQueryService queries;
     private final PurchaseLedgerService ledger;
+    private final SupplierRefundService refunds;
     private final AdminAuthorization authz;
     private final ActionLogWriter actionLog;
     private final Clock clock;
 
-    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, PurchaseLedgerService ledger, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
+    public AdminSupplierPaymentController(SupplierPaymentService payments, PayableQueryService queries, PurchaseLedgerService ledger, SupplierRefundService refunds, AdminAuthorization authz, ActionLogWriter actionLog, Clock clock) {
         this.payments = payments;
         this.queries = queries;
         this.ledger = ledger;
+        this.refunds = refunds;
         this.authz = authz;
         this.actionLog = actionLog;
         this.clock = clock;
@@ -97,6 +100,41 @@ public class AdminSupplierPaymentController {
         List<Long> ids = ledger.split(ledgerId, b.qty());
         actionLog.write(p.adminUserId(), "CREATE", MENU, req.getRemoteAddr(), JSON.writeValueAsString(Map.of("작업", "대금 나누기", "수량", b.qty(), "원장", ids)), LocalDateTime.now(clock), "SCM_PURCHASE_LEDGER", ledgerId);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("purchaseLedgerIds", ids));
+    }
+
+    /** 협력사가 돌려준 돈을 은행 증빙과 함께 적는다. 같은 입금은 409, 돌려받을 돈보다 많으면 409와 refundableAmt (WC-446 A) */
+    @PostMapping("/purchase-ledger/supplier-refunds")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "WRITE")
+    public ResponseEntity<Map<String, Object>> refund(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @RequestParam long supplierVendorId, @RequestParam(defaultValue = "KRW") String currencyCd,
+                                                      @RequestParam BigDecimal amt, @RequestParam BigDecimal receivedAmt, @RequestParam LocalDateTime receivedAt, @RequestParam String companyAccountCd,
+                                                      @RequestParam String bankTransactionNo, @RequestParam String counterpartLast4, @RequestPart(name = "bankProof", required = false) MultipartFile bankProof) throws IOException {
+        long id = refunds.record(new SupplierRefundService.RefundForm(supplierVendorId, currencyCd, amt, receivedAmt, receivedAt, companyAccountCd, bankTransactionNo, counterpartLast4), bankProof == null ? null : bankProof.getBytes());
+        ledgerLog(p, req, "CREATE", id, Map.of("작업", "협력사 반환", "금액", amt, "입금액", receivedAmt));
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("purchaseLedgerId", id));
+    }
+
+    /** 잘못 적은 반환을 뒤집는다. 까닭은 작업 로그에 남는다 */
+    @PostMapping("/purchase-ledger/supplier-refunds/{ledgerId}/reverse")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "WRITE")
+    public Map<String, Object> reverseRefund(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long ledgerId, @RequestBody VerReason b) {
+        if (b.reason() == null || b.reason().isBlank() || b.reason().length() > 167) throw new com.shop.common.web.BusinessException(com.shop.common.web.ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID, "뒤집는 까닭은 1~167자입니다.");
+        refunds.reverse(ledgerId);
+        ledgerLog(p, req, "STATUS_CHANGE", ledgerId, Map.of("작업", "협력사 반환 뒤집기", "까닭", b.reason().strip()));
+        return Map.of("purchaseLedgerId", ledgerId);
+    }
+
+    /** 반환의 은행 증빙 PDF. 재무 메뉴를 볼 수 있는 관리자만, 열 때마다 지문을 비교하고 작업 로그를 남긴다 (WC-452 A) */
+    @GetMapping("/purchase-ledger/{ledgerId}/bank-proof")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
+    public ResponseEntity<byte[]> refundProof(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long ledgerId) {
+        byte[] body = refunds.bankProof(ledgerId);
+        ledgerLog(p, req, "DATA_EXPORT", ledgerId, Map.of("작업", "은행 증빙 열람"));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"refund_" + ledgerId + ".pdf\"")
+                .header("X-Content-Type-Options", "nosniff").header("Cache-Control", "no-store").body(body);
+    }
+
+    private void ledgerLog(AdminPrincipal p, HttpServletRequest req, String type, long ledgerId, Map<String, Object> what) {
+        actionLog.write(p.adminUserId(), type, MENU, req.getRemoteAddr(), JSON.writeValueAsString(what), LocalDateTime.now(clock), "SCM_PURCHASE_LEDGER", ledgerId);
     }
 
     /** status: OPEN(처음 값) | ALL | 상태 값. dueWithinDays: 법정 기한이 며칠 안이거나 지난 것 */

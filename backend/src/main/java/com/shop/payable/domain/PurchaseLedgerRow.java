@@ -50,4 +50,6 @@ public class PurchaseLedgerRow extends Audited {
     public Long supplierPaymentId;
     /** 원래 원장 식별 번호 */
     public Long originalPurchaseLedgerId;
+    /** 은행 입금 증빙 JSON. 협력사 반환과 선급 반환만 (WC-452 A) */
+    public String bankEvidenceJson;
 }

@@ -99,4 +99,17 @@ public interface PayableMapper {
     Long shareReceiptLineOfLedger(@Param("ledgerId") long ledgerId);
 
     Long sharePlanOfLedger(@Param("ledgerId") long ledgerId);
+
+    /** 통화마다 협력사에게 돌려받을 돈 (CURRENCY_CD, AMT). 0보다 작으면 돌려받을 것이 없다 */
+    List<Map<String, Object>> findRefundable(@Param("supplierId") long supplierId);
+
+    Long findRefundBasisId(@Param("supplierId") long supplierId, @Param("currencyCd") String currencyCd);
+
+    Long findLedgerIdOfKey(@Param("key") String key);
+
+    Long findReversalId(@Param("ledgerId") long ledgerId);
+
+    String findBankEvidence(@Param("ledgerId") long ledgerId);
+
+    int countCompanyAccount(@Param("code") String code);
 }

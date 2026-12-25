@@ -100,7 +100,10 @@ public class PayableQueryService {
         out.put("legalOverdue", nearest != null && nearest.isBefore(today));
         out.put("payableAmt", can.getOrDefault("KRW", BigDecimal.ZERO));   // 원화만. 외화는 amounts
         out.put("uninspectedAmt", wait.getOrDefault("KRW", BigDecimal.ZERO));
-        out.put("amounts", can.keySet().stream().map(c -> Map.of("currencyCd", c, "payableAmt", can.get(c), "uninspectedAmt", wait.get(c))).toList());
+        Map<Object, BigDecimal> back = new HashMap<>();
+        for (Map<String, Object> m : mapper.findRefundable(supplierId)) back.put(m.get("CURRENCY_CD"), new BigDecimal(m.get("AMT").toString()).max(BigDecimal.ZERO));
+        // refundableAmt: 협력사에게 돌려받을 수 있는 돈 = 닫지 않은 차감과 되돌린 줄 - 이미 돌려받은 돈 (WC-446 A)
+        out.put("amounts", can.keySet().stream().map(c -> Map.of("currencyCd", c, "payableAmt", can.get(c), "uninspectedAmt", wait.get(c), "refundableAmt", back.getOrDefault(c, BigDecimal.ZERO))).toList());
         out.put("deliveries", ds);
         out.put("ledgers", ls);
         return out;
@@ -169,7 +172,7 @@ public class PayableQueryService {
             if ("APPROVED".equals(st)) a.put("startTransfer", mine);
             if (Set.of("SENDING", "RESULT_UNKNOWN").contains(st)) a.put("complete", mine);
             if ("SENDING".equals(st)) a.put("markUnknown", mine);
-            if (Set.of("SENDING", "RESULT_UNKNOWN", "PAID").contains(st)) a.put("fail", mine);
+            if (Set.of("SENDING", "RESULT_UNKNOWN", "PAID").contains(st) && !"NETTING".equals(d.get("supplierPaymentTypeCd"))) a.put("fail", mine);
         }
         d.put("actions", a);
         return d;
