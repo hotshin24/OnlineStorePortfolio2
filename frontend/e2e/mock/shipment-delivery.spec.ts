@@ -33,9 +33,6 @@ test("배달하러 가는 박스 다섯 상태에는 단추가 있고, 끝났거
     await expect(row(page, 10 + i)).toHaveCount(1);
     await expect(deliver(page, 10 + i), [...on, ...off][i]).toHaveCount(i < 5 ? 1 : 0);
   }
-  // 무효와 출고 일시 정정은 서버가 배송 중인 출고를 받지 않아 보이지 않는다 (DispatchVoidService)
-  await expect(page.getByRole("button", { name: "출고 확정 무효" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "출고 일시 정정" })).toHaveCount(0);
 });
 
 for (const s of ["SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED"])
@@ -71,4 +68,32 @@ test("그 사이 택배사 기록으로 끝났으면(409) 창에 서버 문구�
   const d = page.getByRole("dialog");
   await d.getByRole("button", { name: "배송 완료", exact: true }).click();
   await expect(d.getByRole("alert")).toContainText("배달 중인 운송장만");
+});
+
+test("박스 하나만 집화된 출고: 남은 박스만 골라 출고 확정 무효로 보낸다 (DC-119 A)", async ({ page }) => {
+  await setup(page, "IN_TRANSIT", [box(11, "PICKED_UP"), box(12, "WAYBILL_ISSUED")]);
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/admin/shipments/31/dispatch-void", (r) => {
+    sent.push(r.request().postDataJSON());
+    return json(r, { shipmentId: 31, shipmentStatusCd: "IN_TRANSIT", voidedWaybillIds: [12], workCanceledRequestIds: [] });
+  });
+  await expect(page.getByRole("button", { name: "출고 일시 정정" })).toBeVisible();
+  await page.getByRole("button", { name: "출고 확정 무효" }).click();
+  const d = page.getByRole("dialog");
+  await expect(d.getByRole("checkbox", { name: "송장 600000000011" })).toBeDisabled();
+  await expect(d.getByRole("checkbox", { name: "송장 600000000011" })).not.toBeChecked();
+  await expect(d.getByRole("checkbox", { name: "송장 600000000012" })).toBeChecked();
+  await d.getByRole("combobox").click();
+  await page.getByRole("option", { name: "상차 누락" }).click();
+  await d.getByRole("checkbox", { name: /집화/ }).check();
+  await d.getByRole("textbox").fill("바닥에 남아 있음");
+  await d.getByRole("button", { name: "무효로", exact: true }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ waybillIds: [12], reasonCd: "NOT_LOADED", notPickedUpConfirmed: true });
+});
+
+test("반송 중인 출고에는 무효와 출고 일시 정정이 없다", async ({ page }) => {
+  await setup(page, "COURIER_RETURNING", [box(11, "COURIER_RETURNING")]);
+  await expect(page.getByRole("button", { name: "출고 확정 무효" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "출고 일시 정정" })).toHaveCount(0);
 });
