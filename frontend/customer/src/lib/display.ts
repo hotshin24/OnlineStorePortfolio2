@@ -7,10 +7,10 @@ import type { SalesChannel } from "./channel";
 import type { DisplayPage, Exhibition, ExhibitionDetail, FeaturedPage, Home, Notice, NoticeDetail, Relations, Story, StoryDetail, StoryPage } from "./displayTypes";
 
 // 기획전과 공지를 서버가 읽는다. 게시 승인과 기간은 백엔드가 판단하고, 보이지 않는 것은 까닭 없이 404다.
-// 긴급 숨김이 바로 보여야 해서 저장해 두는 시간은 상품과 같은 초 단위다.
+// 긴급 숨김이 곧바로 보여야 한다. 상품과 같은 "seconds"는 뜸하게 열리는 쪽에서 숨긴 글이 60초까지 남을 수 있어, 5초가 지나면 저장한 것을 버리고 새로 읽는다.
 async function read<T>(path: string, channel: SalesChannel): Promise<T | null> {
   "use cache";
-  cacheLife("seconds");
+  cacheLife({ stale: 30, revalidate: 1, expire: 5 });
   const res = await fetch(`${process.env.BACKEND_URL ?? "http://localhost:8089"}/api${path}`, { headers: { "X-Sales-Channel": channel } });
   if (res.status === 404) return null;
   if (!res.ok) throw new BackendError(`${path} ${res.status}`);

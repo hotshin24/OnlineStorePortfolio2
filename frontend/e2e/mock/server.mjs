@@ -2,7 +2,7 @@
 import { createServer } from "node:http";
 import { displayRoutes } from "./display.mjs";
 import { faqs } from "./faqs.mjs";
-import { homeRoutes } from "./home.mjs";
+import { homeRoutes, homeState, setHome } from "./home.mjs";
 import { storyRoutes } from "./stories.mjs";
 
 const color = { styleColorId: 1, colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, saleState: "ON_SALE", soldOut: false,
@@ -38,6 +38,8 @@ createServer((req, res) => {
     const items = [{ styleNo: "MOCK001" }, ...(req.headers["x-sales-channel"] === "PC" ? [{ styleNo: "PCONLY" }] : [])];
     return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ items, nextCursor: "next", totalCnt: items.length + 1 }));
   }
+  if (req.url.startsWith("/mock/home?")) return res.writeHead(setHome(new URL(req.url, "http://mock").searchParams)).end();
+  if (req.url === "/api/home" && req.headers["x-sales-channel"] === "MOBILE_WEB") return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(homeState()));
   const hit = req.url === "/ready" ? [null, {}] : routes.find(([re]) => re.test(req.url));
   res.writeHead(hit ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(hit ? (req.headers["x-sales-channel"] === "MOBILE_WEB" ? (hit[2] ?? hit[1]) : hit[1]) : { code: "NOT_MOCKED" }));
 }).listen(Number(process.env.MOCK_PORT ?? 8199), "127.0.0.1");
