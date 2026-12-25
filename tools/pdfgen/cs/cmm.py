@@ -35,7 +35,7 @@ for t in ORDER:
       for c in cs:
         if c[0] in CODES: USES.setdefault(c[0], []).append((t['t'], c))
 assert set(CODES) == set(USES) - {'PII_RETENTION_REASON_CD'}, set(CODES) ^ set(USES)
-USES['PII_RETENTION_REASON_CD'] = [(t, ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', '', '', '', 'CK (값 목록)', '')) for t in ('CLM_INQUIRY', 'CLM_PRODUCT_QNA')]
+USES['PII_RETENTION_REASON_CD'] = [(t, ('PII_RETENTION_REASON_CD', '개인정보 보유 사유 코드', 'Personal Information Retention Reason Code', '', '', '', 'CK (값 목록)', '')) for t in ('CLM_INQUIRY', 'CLM_INQUIRY_APPLICANT', 'CLM_PRODUCT_QNA')]
 PII_VALUES = ['INQUIRY_RECORD']
 # 다른 도메인 그룹 재사용(원래 번호): 판매 채널·동의 항목·보유 사유는 회원, 접수 경로는 주문 처리 기록 그룹 + EMAIL(고객센터 블록 번호, CL-47 A)
 MBR_REUSE = {c: g for c, (d, g) in REUSE.items() if d == 'MBR'}; MBR_REUSE['PII_RETENTION_REASON_CD'] = 'PII_RETENTION_REASON'
@@ -46,7 +46,7 @@ for c, g in MBR_REUSE.items():
 for c, g in ORD_REUSE.items():
     assert list(ORD[g]['codes']) == [v[0] for v in CODES[c] if (c, v[0]) not in LATE_ADD], (c, g)
 SAME = {'LAST_MESSAGE_WRITER_TYPE_CD': 'WRITER_TYPE_CD'}
-GROUP_NAME = {'INQUIRY_KIND_CD': 'INQUIRY_KIND', 'RESULT_NOTICE_CHANNEL_CD': 'INQUIRY_RESULT_NOTICE_CHANNEL', 'INQUIRY_STATUS_CD': 'INQUIRY_STATUS', 'CLOSE_REASON_CD': 'INQUIRY_CLOSE_REASON',
+GROUP_NAME = {'INQUIRY_KIND_CD': 'INQUIRY_KIND', 'RESULT_NOTIFICATION_CHANNEL_CD': 'INQUIRY_RESULT_NOTICE_CHANNEL', 'APPLICANT_TYPE_CD': 'INQUIRY_APPLICANT_TYPE', 'IDENTITY_VERIFICATION_METHOD_CD': 'INQUIRY_IDENTITY_VERIFICATION_METHOD', 'REVIEW_STATUS_CD': 'CUSTOMER_CONTENT_REVIEW_STATUS', 'INQUIRY_STATUS_CD': 'INQUIRY_STATUS', 'CLOSE_REASON_CD': 'INQUIRY_CLOSE_REASON',
               'PRIVACY_REQUEST_TYPE_CD': 'PRIVACY_REQUEST_TYPE', 'REQUESTER_TYPE_CD': 'PRIVACY_REQUESTER_TYPE', 'PRIVACY_RESULT_CD': 'PRIVACY_REQUEST_RESULT', 'RIGHTS_ACTION_CD': 'INQUIRY_RIGHTS_ACTION', 'ABUSIVE_REASON_CD': 'INQUIRY_ABUSIVE_REASON', 'WRITER_TYPE_CD': 'INQUIRY_WRITER_TYPE',
               'FILE_FORMAT_CD': 'INQUIRY_FILE_FORMAT', 'SYSTEM_EVENT_CD': 'INQUIRY_SYSTEM_EVENT', 'QUESTION_TYPE_CD': 'PRODUCT_QNA_QUESTION_TYPE', 'HIDDEN_REASON_CD': 'PRODUCT_QNA_HIDDEN_REASON', 'EVIDENCE_KIND_CD': 'INQUIRY_EVIDENCE_KIND', 'SCAN_STATUS_CD': 'INQUIRY_ATTACHMENT_SCAN_STATUS', 'DOCUMENT_KIND_CD': 'POLICY_DOCUMENT_KIND'}
 PAY_REUSE = ORD_REUSE
@@ -95,6 +95,17 @@ CODEID[('PRIVACY_REQUEST_TYPE', 'TRANSMISSION')] = 103578
 ADDID = {('REQUEST_CHANNEL_CD', 'EMAIL'): 103569}  # ord/cmm.py OTHER_BLOCK_VALS의 EMAIL 번호와 맞춤 (주문 OC-356 A)
 assert len(set(CODEID.values()) | set(ADDID.values())) == len(CODEID) + 1
 PGID = GID['INQUIRY_POLICY']; g, c = max(GID.values()) + 1, max(CODEID.values()) + 1
+# 3차 새 블록 (2번이 나눔: 9번 몫 그룹 2161~2220, 값 106001~106400 가운데 고객센터가 2161~2165, 106001~106020을 쓴다). V96이 쓴 번호를 지키려고 따로 받는다
+_g3, _c3 = 2161, 106001
+for x in G:
+    if x[1] not in ('APPLICANT_TYPE_CD', 'IDENTITY_VERIFICATION_METHOD_CD', 'REVIEW_STATUS_CD'): continue
+    GID[x[0]] = _g3; _g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+for x in G:   # 상담 평가 (CL-224 A). 앞의 번호를 지키려고 따로 돈다
+    if x[1] != 'ABUSE_REASON_CD': continue
+    GID[x[0]] = _g3; _g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+assert _g3 - 1 <= 2165 and _c3 - 1 <= 106020, '고객센터 3차 블록을 넘음'
 for x in G:
     if x[0] not in GID: GID[x[0]] = g; g += 1
     for v in x[7]:

@@ -1164,3 +1164,5 @@ PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('SOURCE_CL
 PHASE_COL.update({('ORD_ORDER_ITEM_STATUS_HIST', c): '1차' for c in ('CHANGE_RETURNED_QTY', 'SOURCE_INQUIRY_ID')})
 PHASE_COL[('ORD_ORDER_ITEM_STATUS_HIST', 'AUTO_CONFIRM_BASIS_ORDER_RECORD_ID')] = '1차'
 # 1차 테이블 안에서 2차에만 쓰는 컬럼은 1차-4 A 기준으로 확정 검토 때 정한다 (진행메모 1차-9 B 후속).
+import os as _os
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'cart_sql.py'), encoding='utf-8').read(), 'cart_sql.py', 'exec'))  # 장바구니 SQL (2차, OC-389 A)

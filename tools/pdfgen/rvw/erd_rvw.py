@@ -1,5 +1,5 @@
-# 리뷰(마케팅·전시 묶음, 접두어 PRM) 관계 요약 ERD (컬럼 없이 테이블과 관계만, dsp/erd_dsp.py와 같은 구조, 2026-12-08 PM-101~PM-148). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
-# 단일 출처: tools/pdfgen/rvw/data.py. 관리자 FK(3개 테이블 6개)와 스타일 컬러 복합 FK는 그리지 않고 설명 줄에 적는다.
+# 리뷰(마케팅·전시 묶음, 접두어 PRM) 관계 요약 ERD (컬럼 없이 테이블과 관계만, dsp/erd_dsp.py와 같은 구조, 2026-12-08 PM-101~PM-412). tools/pdfgen/erd/erd.py가 불러 mmd 파일과 draw.io 페이지를 만든다.
+# 단일 출처: tools/pdfgen/rvw/data.py. 관리자 FK와 스타일 컬러 복합 FK는 그리지 않고 설명 줄에 적는다.
 import os, re, sys, html, importlib.util
 from datetime import date
 
@@ -27,17 +27,19 @@ for t in O.T:
             k = (t['t'], p); cols, req = _R.get(k, ([], False)); _R[k] = (cols + [c[0]], req or c[4] == 'N')
 RELS = [(ch, (f'관리자 FK {len(cols)}개' if p == 'SYS_ADMIN_USER' else ', '.join(cols)), p, req) for (ch, p), (cols, req) in _R.items()]
 RELS = [r for r in RELS if r[2] != 'SYS_ADMIN_USER' and r[0] != r[2]]
-ONE = set()
+ONE = {(r[0], r[2]) for r in RELS if [c[0] for c in _cols(BY[r[0]]) if re.match(r'(.*[^A-Z])?PK\b', c[6])] == [r[1]]}   # 공유 PK만 1:1
+ADM = sum(1 for t in O.T for c in _cols(t) if _fk(c) == 'SYS_ADMIN_USER')
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'SYS': '운영 기반 묶음', 'MBR': '회원 도메인', 'PRD': '상품 도메인', 'ORD': '주문 도메인', 'CLM': '고객 지원 묶음'}
+DOM = {'SYS': '운영 기반 묶음', 'MBR': '회원 도메인', 'PRD': '상품 도메인', 'ORD': '주문 도메인', 'CLM': '고객 지원 묶음', 'PRM': '마케팅·전시 묶음'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
 
+def kids(ch, p): return 'o|' if (ch, p) in ONE else 'o{'
 def mmd_summary():
     L = ['---', 'title: 마케팅·전시 묶음 · 리뷰 (PRM_) 관계 요약', '---',
-         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/rvw/erd_rvw.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 리뷰 테이블 {len(BY)}개(모두 3차, 이름 후보, PM-101~PM-148). 다른 도메인 상자는 리뷰 FK가 가리키는 테이블이다. '
-         '관리자 FK 6개, 스타일 컬러 복합 FK는 그리지 않았다. 적립 원장·교환 클레임 상품은 값 참조라 선이 없다.',
+         f'%% 생성: tools/pdfgen/erd/erd.py → tools/pdfgen/rvw/erd_rvw.py ({TODAY}). 컬럼 없이 테이블과 관계만 그렸다. 리뷰 테이블 {len(BY)}개(모두 3차, 이름 후보, PM-101~PM-412). 다른 도메인 상자는 리뷰 FK가 가리키는 테이블이다. '
+         f'관리자 FK {ADM}개, 스타일 컬러 복합 FK는 그리지 않았다. 적립 원장·교환 클레임 상품은 값 참조라 선이 없다.',
          '%% 표기: ||--o{ 필수 1:N, |o--o{ 선택(NULL 허용 FK) 1:N. 선 이름은 컬럼(같은 두 테이블 사이 FK는 쉼표로 함께)',
          'erDiagram']
     for g, ns in GROUPS:
@@ -49,16 +51,17 @@ def mmd_summary():
         L.append(f'    {e}["{e} ({ext_note(e)})"] {{'); L.append('    }')
     L.append('    %% ---- 관계')
     for ch, col, p, req in RELS:
-        L.append(f'    {p} {"||" if req else "|o"}--o{{ {ch} : "{col}"')
+        L.append(f'    {p} {"||" if req else "|o"}--{kids(ch, p)} {ch} : "{col}"')
     return '\n'.join(L) + '\n'
 
 SW, SH = 300, 58
 POS = {
-    'ORD_ORDER_ITEM': (0, 0, SW, SH), 'PRD_STYLE': (380, 0, SW, SH), 'PRD_SKU': (760, 0, SW, SH), 'MBR_GRADE': (1140, 0, SW, SH),
-    'CLM_INQUIRY': (-440, 220, SW, SH), 'PRM_REVIEW': (380, 220, SW, SH), 'MBR_MEMBER': (1140, 220, SW, SH),
-    'PRM_REVIEW_MEDIA': (0, 440, SW, SH), 'PRM_REVIEW_REPORT': (380, 440, SW, SH), 'PRM_REVIEW_HELPFUL': (760, 440, SW, SH),
+    'MBR_GRADE': (-440, 0, SW, SH), 'ORD_ORDER_ITEM': (0, 0, SW, SH), 'PRD_STYLE': (380, 0, SW, SH), 'PRD_SKU': (760, 0, SW, SH),
+    'PRM_REVIEW_WRITER_SNAPSHOT': (-440, 220, SW, SH), 'PRM_REVIEW': (380, 220, SW, SH), 'MBR_MEMBER': (1180, 220, SW, SH),
+    'CLM_INQUIRY': (-960, 440, SW, SH), 'PRM_REVIEW_MODERATION': (-440, 440, SW, SH), 'PRM_REVIEW_MEDIA': (0, 440, SW, SH), 'PRM_REVIEW_HELPFUL': (1180, 440, SW, SH),
+    'PRM_REVIEW_REPORT': (0, 660, SW, SH), 'PRM_REVIEW_REWARD': (760, 660, SW, SH), 'PRM_DISCOUNT_POLICY': (1240, 660, SW, SH),
 }
-ROUTE = {}
+ROUTE = {('PRM_REVIEW_REPORT', 'MBR_MEMBER'): ([], '', (-0.5, 0))}   # 선 이름이 적립 선과 겹치지 않게
 def pts(ch, p):
     r = ROUTE.get((ch, p))
     if not r: return '', '', ''
@@ -76,8 +79,8 @@ def summary_cells():
     missing = (set(BY) | set(EXT)) - set(POS)
     assert not missing, missing
     cells.append(f'<mxCell id="rvtitle" value="{esc("마케팅·전시 묶음 · 리뷰 (PRM_) 관계 요약")}" style="text;html=1;fontSize=22;fontStyle=1;align=left;" vertex="1" parent="1"><mxGeometry x="0" y="-130" width="900" height="40" as="geometry"/></mxCell>')
-    note = (f'생성: tools/pdfgen/erd/erd.py → rvw/erd_rvw.py ({TODAY}) · 리뷰 테이블 {len(BY)}개(모두 3차, 이름 후보, PM-101~PM-148) · 회색 점선 상자 = 다른 도메인 · '
-            '관리자 FK 6개(숨김·이의제기·답글·베스트, 미디어 숨김, 신고 처리), 스타일 컬러 복합 FK는 그리지 않음 · 적립 원장·교환 클레임 상품은 값 참조 · '
+    note = (f'생성: tools/pdfgen/erd/erd.py → rvw/erd_rvw.py ({TODAY}) · 리뷰 테이블 {len(BY)}개(모두 3차, 이름 후보, PM-101~PM-412) · 회색 점선 상자 = 다른 도메인 · '
+            f'관리자 FK {ADM}개, 스타일 컬러 복합 FK는 그리지 않음 · 적립 원장·교환 클레임 상품은 값 참조 · '
             '선 이름 = FK 컬럼 · 실선 = 필수 FK, 점선 = NULL 허용 FK · 까마귀발 = N 쪽')
     cells.append(f'<mxCell id="rvnote" value="{esc(note)}" style="text;html=1;fontSize=11;align=left;verticalAlign=top;whiteSpace=wrap;fontColor=#555555;" vertex="1" parent="1"><mxGeometry x="0" y="-90" width="1500" height="56" as="geometry"/></mxCell>')
     vid = {}
@@ -94,6 +97,6 @@ def summary_cells():
     for ch, col, p, req in RELS:
         end = 'ERmandOne' if req else 'ERzeroToOne'
         st = '' if req else 'dashed=1;'
-        pt, extra, lab = pts(ch, p)
-        cells.append(f'<mxCell id="{new("e")}" value="{esc(col)}" style="endArrow={end};startArrow=ERmany;{base}strokeColor=#666666;{st}{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pt}</mxGeometry></mxCell>')
+        pt, extra, lab = pts(ch, p); start = 'ERzeroToOne' if (ch, p) in ONE else 'ERmany'
+        cells.append(f'<mxCell id="{new("e")}" value="{esc(col)}" style="endArrow={end};startArrow={start};{base}strokeColor=#666666;{st}{extra}" edge="1" parent="1" source="{vid[ch]}" target="{vid[p]}"><mxGeometry relative="1"{lab} as="geometry">{pt}</mxGeometry></mxCell>')
     return cells
