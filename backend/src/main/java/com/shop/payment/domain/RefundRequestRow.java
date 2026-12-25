@@ -20,6 +20,9 @@ public class RefundRequestRow extends Audited {
     public String outOfStockProcessKeyVal;
     public long refundTotalAmt;
     public long paymentRefundAmt;
+    /** 되돌리는 적립금. 환불 요청을 만들 때 바로 되돌려 완료 금액과 언제나 같다 */
+    public long pointRestoreAmt;
+    public long pointRestoreCompletedAmt;
     public String refundRequestStatusCd = "REQUESTED";
     public long paymentRefundCompletedAmt;
     public LocalDateTime refundRequestStatusChangedAt;

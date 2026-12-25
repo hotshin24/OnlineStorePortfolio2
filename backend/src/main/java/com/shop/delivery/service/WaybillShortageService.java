@@ -82,7 +82,7 @@ public class WaybillShortageService {
 
     /** maxQty = 보낼 재고가 없어 바로 환불할 수 있는 수량, customerMaxQty = 고객이 환불을 요청했을 때의 최대, reshippableQty = 재고가 있어 재발송할 수 있는 수량. qty가 0이면 한도만 읽은 것 */
     public record MissingRefundQuote(String itemNm, String colorNm, String sizeNm, int qty, int maxQty, int customerMaxQty, int reshippableQty, long refundAmt, long deliveryFeeAmt, long rowVer,
-                                     String requestKey) {}
+                                     String requestKey, /* 함께 되돌리는 적립금. refundAmt에는 들어 있지 않다 */ long pointRestoreAmt) {}
 
     public record MissingRefundResult(long orderItemId, String orderItemStatusCd, int canceledQty, Long refundRequestId, long refundAmt, long deliveryFeeAmt) {}
 
@@ -354,7 +354,7 @@ public class WaybillShortageService {
 
     // ---------------------------------------------------------------- 재발송할 재고가 없을 때의 환불 (배송 DC-128 A, 결정 대기 28번 A, 구현 IM-979)
 
-    private record MissingPlan(Locked k, WaybillShortageLine line, OrderShipmentItem item, MissingRefundQuote quote) {}
+    private record MissingPlan(Locked k, WaybillShortageLine line, OrderShipmentItem item, MissingRefundQuote quote, MissingQuote money) {}
 
     /** 지금 환불하면 얼마인지. 아무것도 바꾸지 않는다. qty를 비우면 셈하지 않고 한도만 */
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -396,6 +396,7 @@ public class WaybillShortageService {
         String key = missingKey(waybillId, l, in.qty());
         if (in.requestKey() != null && !in.requestKey().equals(key))
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "확인한 뒤 이 상품이 다른 처리에서 바뀌었습니다. 다시 확인하세요.");
+        orders.lockMemberForPoints(o);   // 적립금 되돌림이 회원을 배타로 잡는다. 알림(회원 FK)보다 앞에서
         orders.cancelMissing(o, items, l.orderItemId, in.qty(), l.shipmentRequestId, l.shipmentRequestItemId, key, in.qty() <= q.maxQty(), now);
         if (mapper.addCanceledInsteadOfReshipment(new ItemQtyChange(waybillId, l.shipmentRequestItemId, in.qty(), l.rowVer)) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "이 상품의 수량이 다른 처리에서 바뀌었습니다.");
@@ -404,7 +405,7 @@ public class WaybillShortageService {
             judge.judge(it.orderItemId, OrderShipmentSupport.requiredQty(it), "CANCEL_QTY_INCREASED")
                     .ifPresent(j -> orders.markDelivered(o, items, it.orderItemId, j, l.shipmentRequestItemId, key, in.qty(),
                             "받지 못한 수량 환불로 다시 판정 (운송장 ID " + waybillId + ")", now));
-        RefundRequestRow r = refunds.createMissing(it.orderItemId, l.shipmentRequestItemId, key, new MissingQuote(q.refundAmt(), q.deliveryFeeAmt()), now);
+        RefundRequestRow r = refunds.createMissing(it.orderItemId, l.shipmentRequestItemId, key, p.money(), now);
         MissingRefundResult done = new MissingRefundResult(it.orderItemId, it.orderItemStatusCd, it.canceledQty, r == null ? null : r.refundRequestId, q.refundAmt(), q.deliveryFeeAmt());
         audit.accept(done);   // 처리 기록은 환불과 함께 남거나 함께 되돌려진다
         return done;
@@ -431,12 +432,12 @@ public class WaybillShortageService {
         String item = (String) nm.get("STYLE_NM"), color = (String) nm.get("COLOR_DISPLAY_NM"), size = (String) nm.get("SIZE_NM");
         if (qty > max)
             throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "환불할 수 있는 수량은 " + max + "입니다.", Map.of("maxQty", free, "customerMaxQty", max, "reshippableQty", stock));
-        if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, 0, free, max, stock, 0, 0, l.rowVer, null));
+        if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, 0, free, max, stock, 0, 0, l.rowVer, null, 0), null);
         boolean canceled = it.canceledQty + qty == it.orderQty;
         boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
         boolean all = canceled && items.stream().allMatch(i -> i == it || "CANCELED".equals(i.orderItemStatusCd));
         MissingQuote m = refunds.quoteMissing(it.orderItemId, qty, finished, all);
-        return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, qty, free, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer, missingKey(waybillId, l, qty)));
+        return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, qty, free, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer, missingKey(waybillId, l, qty), m.points().total()), m);
     }
 
     private static String missingKey(long waybillId, WaybillShortageLine l, int qty) {

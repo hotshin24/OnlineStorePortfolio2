@@ -44,4 +44,10 @@
                ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ID = #{c.claimId} AND ROW_VER = #{c.rowVer}
     </update>
+
+    <select id="findLastClaim" resultType="long">SELECT MAX(CLAIM_ID) FROM CLM_CLAIM_ITEM WHERE ORDER_ITEM_ID = #{orderItemId} AND APPROVED_QTY &gt; 0</select>
+
+    <update id="touch">
+        UPDATE CLM_CLAIM SET ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at} WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer}
+    </update>
 </mapper>
