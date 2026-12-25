@@ -33,13 +33,14 @@ class PurgeJobsTest {
             "DLV_SHIPMENT_WAYBILL", "DLV_SHIPMENT_WAYBILL_ITEM", "DLV_SHIPMENT_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "INV_STOCK_LEDGER", "INV_STOCK_EXCEPTION",
             "INV_RECONCILIATION_RUN", "INV_INBOUND_PLAN", "SYS_STATUS_HIST", "SYS_NOTIFICATION_SEND",
             "PAY_PAYMENT_SUPPLEMENT", "PAY_CASH_RECEIPT", "MBR_MEMBER", "MBR_CONSENT", "MBR_DEVICE_SESSION", "SYS_PII_ARCHIVE", "SYS_VERIFICATION_CODE",
-            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM",
+            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM", "SCM_RECEIPT_LINE", "SCM_STOCK_LOT",
             // 2~4차 삭제 단계가 지우거나 시험이 고치는 표. 빠지면 이 시험 뒤에 도는 다른 시험이 순서에 따라 실패한다
             "CLM_CLAIM_ITEM", "CLM_CLAIM_SETTLEMENT", "CLM_CLAIM_STATUS_HIST", "CLM_INQUIRY", "DLV_PICKUP", "DLV_PICKUP_REQUEST", "DLV_PICKUP_REQUEST_ITEM",
             "DLV_PICKUP_STATUS_HIST", "DLV_PICKUP_WAYBILL", "DLV_PICKUP_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ITEM", "DLV_WAYBILL_ACCIDENT",
             "MBR_MEMBER_GRADE_CHANGE_HIST", "PAY_CHARGEBACK", "PAY_RECONCILIATION_MISMATCH", "PAY_TAX_INVOICE", "PRM_DISCOUNT_POLICY_BUDGET_LEDGER",
             "PRM_DISCOUNT_POLICY_DAILY_STAT", "PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_DISCOUNT_POLICY_RULE", "PRM_MEMBER_COUPON", "PRM_MEMBER_COUPON_HIST",
-            "PRM_REVIEW", "PRM_REVIEW_HELPFUL", "PRM_REVIEW_MEDIA", "PRM_REVIEW_MODERATION", "PRM_REVIEW_REPORT", "PRM_REVIEW_WRITER_SNAPSHOT");
+            "PRM_REVIEW", "PRM_REVIEW_HELPFUL", "PRM_REVIEW_MEDIA", "PRM_REVIEW_MODERATION", "PRM_REVIEW_REPORT", "PRM_REVIEW_WRITER_SNAPSHOT",
+            "ORD_GUEST_ORDER_DETAIL", "ORD_ORDER_SUPPLEMENT", "MBR_SANCTION", "MBR_LEGAL_GUARDIAN_CONSENT", "MBR_ACCOUNT_MERGE_HIST");
 
     @Autowired JdbcTemplate jdbc;
 
@@ -113,6 +114,51 @@ class PurgeJobsTest {
     }
 
     @Test
+    @DisplayName("회원 2차 표의 파기: 끝난 지 3년 지난 제재와 이력(이어진 제재는 뒤의 것부터), 파기 예정일이 지난 대리인 동의(주문이 가리키면 남김), 10년 지난 병합 이력. 진행 중인 것은 남김 (C-245 A, C-96, C-181 B)")
+    void memberPhase2() {
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = '2020-01-01', STATUS_CHANGED_AT = '2020-02-01', SANCTION_END_AT = CURDATE() - INTERVAL 3 YEAR - INTERVAL 1 SECOND WHERE SANCTION_ID = 1");
+        jdbc.update("UPDATE MBR_SANCTION SET SANCTION_START_AT = '2020-01-01', STATUS_CHANGED_AT = '2020-02-01', SANCTION_END_AT = '2099-01-01', RELEASED_AT = '2020-02-01', PREVIOUS_SANCTION_ID = 1 WHERE SANCTION_ID = 2");
+        jdbc.update("UPDATE MBR_SANCTION SET STATUS_CHANGED_AT = '2020-02-01' WHERE SANCTION_ID = 3");   // 승인 대기는 오래돼도 남긴다
+        jdbc.update("INSERT INTO SYS_STATUS_HIST (TARGET_TABLE_NM, TARGET_ROW_ID, STATUS_COLUMN_NM, AFTER_STATUS_CD, CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES"
+                + " ('MBR_SANCTION', 1, 'SANCTION_STATUS_CD', 'ENDED', '2020-02-01', 'SYSTEM', 'test'), ('MBR_SANCTION', 3, 'SANCTION_STATUS_CD', 'PENDING', '2020-02-01', 'SYSTEM', 'test')");
+        jdbc.update("UPDATE MBR_LEGAL_GUARDIAN_CONSENT SET PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = CURDATE() - INTERVAL 1 DAY WHERE LEGAL_GUARDIAN_CONSENT_ID = 1");
+        jdbc.update("UPDATE MBR_ACCOUNT_MERGE_HIST SET IDENTITY_VERIFIED_AT = '2010-01-01', REQUESTED_AT = '2010-01-01', MERGED_AT = IF(MERGED_AT IS NULL, NULL, '2010-01-01')");
+        int ended = count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST WHERE MERGE_STATUS_CD IN ('COMPLETED', 'FAILED', 'CANCELED')");
+        int open = count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST") - ended;
+
+        assertThat(run("MBR_PII_PURGE")).contains("\"sanctions\": 2").contains("\"guardianConsents\": 0").contains("\"mergeHists\": " + ended);
+        assertThat(count("SELECT COUNT(*) FROM MBR_SANCTION WHERE SANCTION_ID IN (1, 2)")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM MBR_SANCTION WHERE SANCTION_ID = 3")).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 1")).isZero();
+        assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = 3")).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM MBR_ACCOUNT_MERGE_HIST")).isEqualTo(open);
+
+        // 동의를 근거로 삼은 주문이 지워진 뒤에는 동의도 지운다
+        jdbc.update("DELETE FROM ORD_ORDER_SUPPLEMENT WHERE LEGAL_GUARDIAN_CONSENT_ID = 1");
+        assertThat(run("MBR_PII_PURGE")).contains("\"guardianConsents\": 1");
+        assertThat(count("SELECT COUNT(*) FROM MBR_LEGAL_GUARDIAN_CONSENT WHERE LEGAL_GUARDIAN_CONSENT_ID = 1")).isZero();
+    }
+
+    @Test
+    @DisplayName("주문 개인정보 파기: 비회원 주문자와 본인인증 값, 선물 받는 사람도 같은 트랜잭션에서 지우고 행과 주문 조건은 남김 (OC-133 B)")
+    void orderPhase2Pii() {
+        long id = jdbc.queryForObject("SELECT MIN(ORDER_ID) FROM ORD_GUEST_ORDER_DETAIL WHERE ORDERER_NM IS NOT NULL", Long.class);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = NOW(6) WHERE PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT < CURDATE()");   // 다른 주문은 이번 대상에서 뺀다
+        jdbc.update("INSERT IGNORE INTO ORD_ORDER_SUPPLEMENT (ORDER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'test')", id);
+        jdbc.update("UPDATE ORD_ORDER_SUPPLEMENT SET GIFT_RECIPIENT_NM = '이수령', GIFT_MESSAGE_CN = '생일 축하해', CONDITION_PAYMENT_METHOD_CD = 'CARD' WHERE ORDER_ID = ?", id);
+        jdbc.update("UPDATE ORD_ORDER_DETAIL SET PII_PURGED_AT = NULL, PII_RETENTION_BASE_DT = '2020-01-01', PII_RETENTION_END_DT = '2025-01-01' WHERE ORDER_ID = ?", id);
+        run("ORD_PII_PURGE");
+        Map<String, Object> g = jdbc.queryForMap("SELECT * FROM ORD_GUEST_ORDER_DETAIL WHERE ORDER_ID = ?", id);
+        g.forEach((c, v) -> { if (c.equals("ORDERER_NM") || c.endsWith("_ENC") || c.endsWith("_HASH")) assertThat(v).as(c).isNull(); });
+        assertThat(g.get("GUEST_IDENTITY_VERIFICATION_TRANSACTION_NO")).isNull();
+        assertThat(g.get("PII_PURGED_AT")).isNotNull();
+        Map<String, Object> s = jdbc.queryForMap("SELECT * FROM ORD_ORDER_SUPPLEMENT WHERE ORDER_ID = ?", id);
+        assertThat(s).containsEntry("GIFT_RECIPIENT_NM", null).containsEntry("GIFT_MESSAGE_CN", null).containsEntry("CONDITION_PAYMENT_METHOD_CD", "CARD");
+        assertThat(s.get("PII_PURGED_AT")).isNotNull();
+        assertThat(count("SELECT COUNT(*) FROM ORD_GUEST_ORDER_DETAIL WHERE ORDERER_NM IS NOT NULL AND ORDER_ID <> ?", id)).isEqualTo(count("SELECT COUNT(*) FROM ZZ_ORD_GUEST_ORDER_DETAIL WHERE ORDERER_NM IS NOT NULL AND ORDER_ID <> ?", id));
+    }
+
+    @Test
     @DisplayName("웹훅 수신함: 1년이 지나고 처리가 끝난 행만 지우고 미처리 행은 남겨 건수를 적음 (PYC-152 A)")
     void webhookInbox() {
         jdbc.update("UPDATE PAY_PG_WEBHOOK_INBOX SET RECEIVED_AT = CURDATE() - INTERVAL 12 MONTH - INTERVAL 1 SECOND WHERE PG_WEBHOOK_INBOX_ID IN (1, 3)");
@@ -154,6 +200,7 @@ class PurgeJobsTest {
     @Test
     @DisplayName("재고 확보: 그 주문의 할인 실적이 확정되지 않았으면 5년이 지나도 남기고, 확정되면 지움 (PM-189 A)")
     void commitmentsWaitForDiscountStat() {
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = NULL");   // 앞선 시험이 마감했을 수 있다
         // 확보 1은 회원 쿠폰 8801(할인 정책 101)을 쓴 주문 상품 1의 것이다. 그 주문의 날에 확정되지 않은 실적이 있다
         jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE STOCK_COMMITMENT_ID = 1");
         assertThat(run("INV_COMMITMENT_PURGE")).contains("\"deletedCommitments\": 0").contains("\"keptOpen\": 0").contains("\"keptUnsettledDiscount\": 1");
@@ -183,6 +230,8 @@ class PurgeJobsTest {
 
         // 이월로 이어진 두 차수를 가리키는 다른 행을 떼고 5년 전에 닫는다
         for (long id : new long[]{from, src}) {
+            jdbc.update("UPDATE SCM_RECEIPT_LINE SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);   // 창고 입고 줄과 로트 (4차)
+            jdbc.update("UPDATE SCM_STOCK_LOT SET INBOUND_PLAN_ID = 8 WHERE INBOUND_PLAN_ID = ?", id);
             jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", id);
             assertThat(count("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE INBOUND_PLAN_ID = ? OR INITIAL_INBOUND_PLAN_ID = ?", id, id)).isZero();
         }
@@ -204,6 +253,16 @@ class PurgeJobsTest {
         jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 5 YEAR - INTERVAL 1 SECOND WHERE INBOUND_PLAN_ID = ?", src);
         assertThat(run("INV_RETENTION_PURGE")).contains("\"deletedInboundPlans\": 1").contains("\"deletedStatusHists\": 1");
         assertThat(count("SELECT COUNT(*) FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'INV_INBOUND_PLAN' AND TARGET_ROW_ID = ?", src)).isZero();
+    }
+
+    @Test
+    @DisplayName("재고 보관 정리: 창고 입고 줄과 로트가 가리키는 입고 예정은 5년이 지나도 남기고, 작업은 실패하지 않는다 (V170)")
+    void inventoryRetentionKeepsReferencedPlans() {
+        long plan = jdbc.queryForObject("SELECT MIN(INBOUND_PLAN_ID) FROM SCM_RECEIPT_LINE WHERE INBOUND_PLAN_ID IN (SELECT ROLLED.INBOUND_PLAN_ID FROM INV_INBOUND_PLAN ROLLED WHERE ROLLED_TO_INBOUND_PLAN_ID IS NOT NULL)", Long.class);
+        jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE INBOUND_PLAN_ID = ? ORDER BY STOCK_LEDGER_ID DESC", plan);
+        jdbc.update("UPDATE INV_INBOUND_PLAN SET CLOSED_AT = CURDATE() - INTERVAL 6 YEAR WHERE INBOUND_PLAN_ID = ?", plan);
+        assertThat(run("INV_RETENTION_PURGE")).contains("\"deletedInboundPlans\": 0").contains("\"keptInboundPlans\": 1");
+        assertThat(count("SELECT COUNT(*) FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = " + plan)).isEqualTo(1);
     }
 
     private long reconRun(String dt, String key) {

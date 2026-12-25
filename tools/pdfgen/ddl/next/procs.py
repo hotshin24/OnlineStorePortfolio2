@@ -4,6 +4,7 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, os.path.dirname(HERE))
 import purge as P
 D = P.DLV2
+M = P._u.spec_from_file_location('mbr_purge_p2', os.path.join(P.N.ROOT, 'tools', 'pdfgen', 'cols', 'purge_p2.py')); MBR2 = P._u.module_from_spec(M); M.loader.exec_module(MBR2)   # 회원 2차 (주인 15번)
 # (V 파일, 머리말, 앞에 둘 SQL, [(1차 파일, 프로시저, [(자리, 끼울 문장, 이름)], [(찾을 글, 바꿀 글)])])
 FILES = [
     ('V52__dlv_phase2_purge.sql', '배송 2차의 개인정보 파기와 취소된 회수 요청 5년 삭제 (DC-257 A, DC-258 A, DC-173 A), 배송 2차 정책값 4개 (DC-19 A, CM-39 A)',
@@ -31,6 +32,13 @@ FILES = [
             ('        CALL SYS_POLICY_INT(v_group, v_key, v_keep);', '        -- 추적 이벤트 2개는 정책값 없이 12개월로 정해져 있다 (DC-14 B, DC-191 A)\n        IF v_key IS NULL THEN SET v_keep = 12; ELSE CALL SYS_POLICY_INT(v_group, v_key, v_keep); END IF;'),
             ("WHEN 5 THEN 'FAILED'", "WHEN 10 THEN 'FAILED'"), ('개 (전체 5개)', '개 (전체 10개)'),
         ]),
+    ]),
+    # 비회원 주문 상세와 주문 부가 정보. V52가 한 일(회수의 개인정보)을 모두 담아 다시 만든다
+    ('V207__ord_phase2_pii_purge.sql', '주문 개인정보 파기에 비회원 주문자와 선물 받는 사람을 더함 (OC-133 B, OC-390 A, OC-393 A). 문장은 15번', '', [
+        ('V17__ord_batch_events.sql', 'ORD_PII_PURGE_RUN', [(D.PII_SLOT, D.PII_SQL + P.ORD2.PII_SQL, '2차 회수, 비회원 주문, 주문 부가 정보의 개인정보')], []),
+    ]),
+    ('V206__mbr_phase2_purge.sql', '회원 개인정보 파기에 제재(끝난 때 + 3년), 법정대리인 동의(파기 예정일), 계정 병합 이력(10년)을 더함 (C-245 A, C-89, C-93, C-96, C-181 B). 문장은 15번', '', [
+        ('V14__sys_batch_events.sql', 'MBR_PII_PURGE_RUN', [(MBR2.SLOT, MBR2.SQL, '2차 회원 표')], [], [MBR2.DECL, MBR2.FAIL, MBR2.RESULT]),
     ]),
 ]
 
