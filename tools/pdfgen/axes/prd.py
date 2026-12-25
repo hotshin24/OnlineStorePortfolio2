@@ -5,7 +5,7 @@ META = ('2026-11-27 · 결정을 마친 뒤의 정리 · 외부 정리본(상품
 INTRO = [
     '결정 53개를 "큰 결정" 7개 축으로 다시 묶었다. 어느 축에도 속하지 않고 남는 공통 패턴은 없다. 패턴 번호와 고른 안은 결정 원문 그대로다.',
     '상품은 결정 뒤 컬럼 검토에서 테이블 최소화(규칙 5)로 여러 1:N 테이블을 JSON이나 컬럼으로 접었다 (M-1~M-13). 세부 표의 붉은 글씨가 지금 상태다.',
-    '테이블 19개(이름 후보): `PRD_` 18개와 회원 도메인 소속 `MBR_RESTOCK_NOTIFICATION_REQUEST` 1개. 2026-11-30 스타일의 고시·속성·상세 문구를 1:1 상세 콘텐츠 `PRD_STYLE_CONTENT`로 나눴다 (PC-93 A). 2026-12-05 판매 조건·판매 캐시를 1:1 판매 상세 `PRD_STYLE_SALE_DETAIL`로 나눴다 (PC-294 A).',
+    '테이블 19개(이름 후보): `PRD_` 18개와 회원 도메인 소속 `MBR_PRODUCT_NOTIFICATION_REQUEST` 1개. 2026-11-30 스타일의 고시·속성·상세 문구를 1:1 상세 콘텐츠 `PRD_STYLE_CONTENT`로 나눴다 (PC-93 A). 2026-12-05 판매 조건·판매 캐시를 1:1 판매 상세 `PRD_STYLE_SALE_DETAIL`로 나눴다 (PC-294 A).',
 ]
 N = 53
 
@@ -76,7 +76,7 @@ PICTURE = [
     (4, 'C (관리 분류 고정 3단) + 검색 엔진', '`PRD_CATEGORY`, `PRD_STYLE_RELATION`, `PRD_SEARCH_INDEX_OUTBOX`'),
     (5, 'C + 가격만 D', '`PRD_PRICE_HIST`, `PRD_PRICE_CHANGE_REQUEST`, `PRD_DISPLAY_CONTENT_HIST`'),
     (6, 'B → 컬럼 검토로 A에 가깝게', '스타일의 판매 조건 컬럼 (구매 한도 3개, 구매 대상, 철회 제한, 혜택 제외)'),
-    (7, 'B (원본 분리 + 캐시)', '`PRD_SALES_DAILY_STAT`, 고객 반응 캐시 컬럼, `MBR_RESTOCK_NOTIFICATION_REQUEST`'),
+    (7, 'B (원본 분리 + 캐시)', '`PRD_SALES_DAILY_STAT`, 고객 반응 캐시 컬럼, `MBR_PRODUCT_NOTIFICATION_REQUEST`'),
 ]
 PICTURE_NOTE = '테이블 19개, 6개 그룹(상품 계층 4, 상품 상세 정보 3, 가격 2, 연관·검색 2, 표시 기록·집계 2, 기준 정보 5)과 회원 소속 1개다.'
 

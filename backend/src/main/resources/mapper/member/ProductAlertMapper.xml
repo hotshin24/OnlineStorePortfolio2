@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 상품 알림 신청 (회원 C-402 A, 구현 IM-1504) -->
+<mapper namespace="com.shop.member.productalert.ProductAlertMapper">
+
+    <sql id="cols">PRODUCT_NOTIFICATION_REQUEST_ID, MEMBER_ID, NOTIFICATION_REQUEST_TYPE_CD, STYLE_COLOR_ID, SKU_ID, REQUESTED_AT, REQUEST_SOURCE_CD,
+        REQUEST_STATUS_CD, STATUS_CHANGED_AT, SOURCE_STOCK_LEDGER_ID, NOTIFICATION_SEND_ID, NOTIFICATION_SENT_AT, DELETE_DUE_AT</sql>
+    <sql id="by">UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}</sql>
+
+    <select id="find" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{id}
+    </select>
+
+    <select id="findByTarget" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_REQUEST_TYPE_CD = #{type} AND STYLE_COLOR_ID = #{styleColorId} AND SKU_ID &lt;=&gt; #{skuId}
+    </select>
+
+    <select id="countOpenRestock" resultType="int">
+        SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_REQUEST_TYPE_CD = 'RESTOCK' AND REQUEST_STATUS_CD IN ('WAITING', 'SEND_REQUESTED')
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="productNotificationRequestId" keyColumn="PRODUCT_NOTIFICATION_REQUEST_ID">
+        INSERT INTO MBR_PRODUCT_NOTIFICATION_REQUEST (MEMBER_ID, NOTIFICATION_REQUEST_TYPE_CD, STYLE_COLOR_ID, SKU_ID, REQUESTED_AT, REQUEST_SOURCE_CD,
+                                                      REQUEST_STATUS_CD, STATUS_CHANGED_AT, DELETE_DUE_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{notificationRequestTypeCd}, #{styleColorId}, #{skuId}, #{requestedAt}, #{requestSourceCd},
+                'WAITING', #{statusChangedAt}, #{deleteDueAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="reopen">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'WAITING', REQUESTED_AT = #{requestedAt}, STATUS_CHANGED_AT = #{statusChangedAt}, REQUEST_SOURCE_CD = #{requestSourceCd},
+               SOURCE_STOCK_LEDGER_ID = NULL, NOTIFICATION_SEND_ID = NULL, NOTIFICATION_SENT_AT = NULL, DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND REQUEST_STATUS_CD IN ('SENT', 'FAILED')
+    </update>
+
+    <update id="updateSource">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST SET REQUEST_SOURCE_CD = #{requestSourceCd}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId}
+    </update>
+
+    <delete id="delete">DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{id} AND MEMBER_ID = #{memberId}</delete>
+
+    <select id="page" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE MEMBER_ID = #{memberId}
+         <if test="at != null">AND (REQUESTED_AT &lt; #{at} OR (REQUESTED_AT = #{at} AND PRODUCT_NOTIFICATION_REQUEST_ID &lt; #{id}))</if>
+         ORDER BY REQUESTED_AT DESC, PRODUCT_NOTIFICATION_REQUEST_ID DESC LIMIT #{limit}
+    </select>
+
+    <select id="count" resultType="int">SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE MEMBER_ID = #{memberId}</select>
+
+    <select id="waiting" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
+        SELECT <include refid="cols"/> FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE MEMBER_ID = #{memberId} AND REQUEST_STATUS_CD IN ('WAITING', 'SEND_REQUESTED') ORDER BY PRODUCT_NOTIFICATION_REQUEST_ID
+    </select>
+
+    <!-- ===== 보내기 ===== -->
+
+    <select id="findWaitingSkus" resultType="long">
+        SELECT DISTINCT SKU_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE NOTIFICATION_REQUEST_TYPE_CD = 'RESTOCK' AND REQUEST_STATUS_CD = 'WAITING' AND SKU_ID &gt; #{after} ORDER BY SKU_ID LIMIT #{limit}
+    </select>
+
+    <select id="firstWaitingAt" resultType="java.time.LocalDateTime">
+        SELECT MIN(REQUESTED_AT) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE SKU_ID = #{skuId} AND REQUEST_STATUS_CD = 'WAITING'
+    </select>
+
+    <select id="findWaitingBySku" resultType="long">
+        SELECT r.PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN MBR_MEMBER m ON m.MEMBER_ID = r.MEMBER_ID AND m.MEMBER_STATUS_CD = 'ACTIVE'   <!-- 정지나 탈퇴 유예 중인 앞 신청자가 뒤를 막지 않게 (23번이 찾음) -->
+          LEFT JOIN MBR_MEMBER_SETTING s ON s.MEMBER_ID = r.MEMBER_ID
+         WHERE COALESCE(s.RESTOCK_NOTIFICATION_YN, 'Y') = 'Y'   <!-- 수신을 끈 회원도 건너뛴다. 신청은 남는다 (C-250 A) -->
+           AND r.SKU_ID = #{skuId} AND r.REQUEST_STATUS_CD = 'WAITING' AND r.REQUESTED_AT &lt; #{before} AND r.STATUS_CHANGED_AT &lt; #{before}   <!-- 수신을 다시 켠 회원은 켠 뒤의 입고부터 (IM-1578 A) -->
+         ORDER BY r.REQUESTED_AT, r.PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
+    </select>
+
+    <select id="countByLedger" resultType="int">SELECT COUNT(*) FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE SOURCE_STOCK_LEDGER_ID = #{ledgerId}</select>
+
+    <select id="findWaitingLaunchColors" resultType="long">
+        SELECT DISTINCT STYLE_COLOR_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND REQUEST_STATUS_CD = 'WAITING' AND STYLE_COLOR_ID &gt; #{after} ORDER BY STYLE_COLOR_ID LIMIT #{limit}
+    </select>
+
+    <select id="findWaitingByColor" resultType="long">
+        SELECT PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE STYLE_COLOR_ID = #{styleColorId} AND NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND REQUEST_STATUS_CD = 'WAITING'
+           AND PRODUCT_NOTIFICATION_REQUEST_ID &gt; #{after} ORDER BY PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
+    </select>
+
+    <!-- 수신을 다시 켰다. 꺼 둔 동안 지나간 입고와 판매 시작을 한꺼번에 보내지 않게 기다리기 시작한 때를 지금으로 (IM-1578 A). 신청 일시와 순서는 그대로 -->
+    <update id="resumeRestock">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST SET STATUS_CHANGED_AT = #{now}, UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND NOTIFICATION_REQUEST_TYPE_CD = 'RESTOCK' AND REQUEST_STATUS_CD = 'WAITING'
+    </update>
+    <!-- 발매는 이미 판매를 시작한 컬러만. 아직이면 판매를 시작할 때 받는다 -->
+    <update id="resumeLaunch">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+           SET r.STATUS_CHANGED_AT = #{now}, r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
+         WHERE r.MEMBER_ID = #{memberId} AND r.NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND r.REQUEST_STATUS_CD = 'WAITING'
+           AND COALESCE(COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) &lt;= #{now}, c.SALE_STATUS_CD &lt;&gt; 'READY' AND s.SALE_STATUS_CD &lt;&gt; 'READY')
+    </update>
+
+    <select id="lockWaiting" resultType="long">
+        SELECT PRODUCT_NOTIFICATION_REQUEST_ID FROM MBR_PRODUCT_NOTIFICATION_REQUEST
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{id} AND REQUEST_STATUS_CD = 'WAITING' AND REQUESTED_AT = #{requestedAt} FOR UPDATE SKIP LOCKED
+    </select>
+
+    <update id="markSendRequested">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'SEND_REQUESTED', STATUS_CHANGED_AT = #{statusChangedAt}, SOURCE_STOCK_LEDGER_ID = #{sourceStockLedgerId},
+               NOTIFICATION_SEND_ID = #{notificationSendId}, DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND REQUEST_STATUS_CD = 'WAITING'
+    </update>
+
+    <update id="markSent">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'SENT', STATUS_CHANGED_AT = #{statusChangedAt}, NOTIFICATION_SENT_AT = #{notificationSentAt}, DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
+    </update>
+
+    <update id="backToWaiting">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'WAITING', STATUS_CHANGED_AT = #{statusChangedAt}, NOTIFICATION_SEND_ID = NULL, SOURCE_STOCK_LEDGER_ID = NULL,
+               DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
+    </update>
+
+    <select id="findFailedSends" resultType="com.shop.member.productalert.ProductAlertMapper$Row">
+        SELECT r.PRODUCT_NOTIFICATION_REQUEST_ID, r.NOTIFICATION_SEND_ID
+          FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN SYS_NOTIFICATION_SEND f ON f.NOTIFICATION_SEND_ID = r.NOTIFICATION_SEND_ID
+         WHERE r.REQUEST_STATUS_CD = 'SEND_REQUESTED'
+           AND NOT EXISTS (SELECT 1 FROM SYS_NOTIFICATION_SEND s WHERE s.SEND_KEY_VAL = f.SEND_KEY_VAL
+                              AND s.NOTIFICATION_SEND_STATUS_CD IN ('PENDING', 'SENDING', 'ACCEPTED', 'DELIVERED'))
+         ORDER BY r.PRODUCT_NOTIFICATION_REQUEST_ID LIMIT #{limit}
+    </select>
+
+    <update id="markFailed">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST
+           SET REQUEST_STATUS_CD = 'FAILED', STATUS_CHANGED_AT = #{statusChangedAt}, DELETE_DUE_AT = #{deleteDueAt}, <include refid="by"/>
+         WHERE PRODUCT_NOTIFICATION_REQUEST_ID = #{productNotificationRequestId} AND NOTIFICATION_SEND_ID = #{notificationSendId} AND REQUEST_STATUS_CD = 'SEND_REQUESTED'
+    </update>
+
+    <!-- ===== 지우기 ===== -->
+
+    <update id="refreshLaunchDue">
+        UPDATE MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+           SET r.DELETE_DUE_AT = COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) + INTERVAL #{days} DAY,
+               r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
+         WHERE r.NOTIFICATION_REQUEST_TYPE_CD = 'LAUNCH' AND r.REQUEST_STATUS_CD = 'WAITING'
+           AND NOT (r.DELETE_DUE_AT &lt;=&gt; COALESCE(GREATEST(c.SALE_START_AT, s.SALE_START_AT), c.SALE_START_AT, s.SALE_START_AT) + INTERVAL #{days} DAY)
+    </update>
+
+    <delete id="deleteDue">DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE DELETE_DUE_AT &lt;= #{now} ORDER BY DELETE_DUE_AT LIMIT #{limit}</delete>
+
+    <delete id="deleteDiscontinued">
+        DELETE r FROM MBR_PRODUCT_NOTIFICATION_REQUEST r
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          LEFT JOIN PRD_SKU k ON k.SKU_ID = r.SKU_ID
+         WHERE (s.SALE_STATUS_CD = 'DISCONTINUED' OR c.SALE_STATUS_CD = 'DISCONTINUED' OR k.SALE_STATUS_CD = 'DISCONTINUED')
+         <if test="styleId != null">AND s.STYLE_ID = #{styleId}</if>
+         <if test="styleColorId != null">AND c.STYLE_COLOR_ID = #{styleColorId}</if>
+         <if test="skuId != null">AND r.SKU_ID = #{skuId}</if>
+    </delete>
+
+    <delete id="deleteDiscontinuedWishes">
+        DELETE w FROM MBR_WISHLIST_ITEM w
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = w.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+         WHERE (s.SALE_STATUS_CD = 'DISCONTINUED' OR c.SALE_STATUS_CD = 'DISCONTINUED')
+         <if test="styleId != null">AND s.STYLE_ID = #{styleId}</if>
+         <if test="styleColorId != null">AND c.STYLE_COLOR_ID = #{styleColorId}</if>
+    </delete>
+
+    <delete id="deleteOfMember">DELETE FROM MBR_PRODUCT_NOTIFICATION_REQUEST WHERE MEMBER_ID = #{memberId}</delete>
+    <delete id="deleteWishesOfMember">DELETE FROM MBR_WISHLIST_ITEM WHERE MEMBER_ID = #{memberId}</delete>
+</mapper>

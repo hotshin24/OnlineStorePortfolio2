@@ -45,6 +45,12 @@ public class ProductController {
         return service.deliveryPolicy();
     }
 
+    /** 화면이 정한 상품의 카드 (최근 본 상품). items=품번:컬러 코드,… 최대 30개 */
+    @GetMapping("/cards")
+    public java.util.List<com.shop.product.domain.FeaturedCard> cards(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestParam String items) {
+        return service.featuredCards(channel, items);
+    }
+
     @GetMapping("/{styleNo}")
     public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
         return service.detail(channel, styleNo);

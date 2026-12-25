@@ -199,7 +199,9 @@ class SupplyDeadlineTest {
         try {
             com.shop.notification.NotificationTestSupport.deliver(sender, jdbc, cipher, ORDER, "DLV_DELAYED:4:1");
             assertThat(jdbc.queryForObject("SELECT LAST_DELAY_NOTIFIED_AT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", LocalDateTime.class, REQUEST)).isEqualTo(LocalDateTime.of(2026, 12, 2, 9, 0));
-            assertThat(delays.resend(REQUEST)).isEqualTo(2);
+            assertThat(delays.resend(REQUEST, 1)).isEqualTo(2);
+            assertThatThrownBy(() -> delays.resend(REQUEST, 1)).isInstanceOfSatisfying(BusinessException.class,
+                    e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.ROW_VERSION_CONFLICT));   // 같은 요청이 다시 옴 (STB-94)
             assertThat(delayKeys()).containsExactly("DLV_DELAYED:4:1", "DLV_DELAYED:4:2");
             long nonOrder = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_REASON_CD = 'NON_ORDER'", Long.class);
             long shipped = jdbc.queryForObject("SELECT MIN(SHIPMENT_REQUEST_ID) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD = 'SHIPPED' AND SHIPMENT_REQUEST_REASON_CD = 'ORDER'", Long.class);

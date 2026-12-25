@@ -205,3 +205,19 @@ test("다른 탭과 재발급이 겹치면(409) 잠깐 뒤 다시 받아 한 번
   expect(n.refresh).toBe(3);
   expect(n.quote).toEqual([`Bearer ${old}`, `Bearer ${tok("1", 3)}`]);
 });
+
+test("해외 분석 동의: 예전에 동의한 회원에게만 보이고, 거두면 사라진다 (대기-48 B)", async ({ page }) => {
+  await memberSession(page);
+  await page.route("**/api/members/me", (r) => json(r, { memberNo: "M1", memberNm: "Test", email: "t@monowave.test", memberStatusCd: "ACTIVE", loginMethods: [] }));
+  const old = { item: "ANALYTICS_OVERSEAS_TRANSFER", agreed: true, changedAt: "2026-12-05T10:00:00" };
+  const mail = { item: "ADVERTISING_EMAIL", agreed: false, changedAt: "2026-12-05T10:00:00" };
+  let sent: unknown;
+  await page.route("**/api/members/me/consents", (r) => (r.request().method() === "PUT" ? ((sent = r.request().postDataJSON()), json(r, { items: [mail] })) : json(r, { items: [mail, old] })));
+  await page.goto(`${CUSTOMER}/account`);
+  const box = page.getByRole("checkbox", { name: /Transfer abroad for analytics/ });
+  await expect(box).toBeChecked();
+  await box.uncheck();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(box).toHaveCount(0);
+  expect(JSON.stringify(sent)).toContain('"item":"ANALYTICS_OVERSEAS_TRANSFER","agreed":false');
+});

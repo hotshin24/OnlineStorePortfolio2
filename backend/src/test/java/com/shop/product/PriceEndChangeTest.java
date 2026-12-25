@@ -254,6 +254,65 @@ class PriceEndChangeTest {
     }
 
     @Test
+    @DisplayName("다른 요청으로 연장한 특가를 새 판매가가 끝내면 연장 복귀 예약도 함께 철회된다 (STB-80)")
+    void newPriceSupersedesExtendedRestore() {
+        long special = create(MD, "특가", sale(3, null, 55_200, D8, D10)).priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        Created ext = createEnd(MD, "연장", null, end(special, D12.plusDays(5), "STOCK_CLEARANCE"));
+        long back = ext.priceHistIds().getFirst();
+        long next = create(MD, "새 가격", sale(3, null, 62_100, D12, null)).priceHistIds().getFirst();
+        for (LocalDateTime t : List.of(D12, D12.plusDays(5))) {
+            clock.set(t.plusMinutes(1));
+            batch.applyPrices();
+            assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).as(t.toString()).isEqualTo(62_100);
+        }
+        assertThat(hist(back)).containsEntry("PRICE_REVOCATION_REASON_CD", "SUPERSEDED").containsEntry("SUPERSEDED_BY_PRICE_HIST_ID", next);
+    }
+
+    @Test
+    @DisplayName("특가를 끝낸 새 판매가에 종료를 처음 정하면 끝난 특가 가격이 아니라 그 특가가 돌아갈 가격으로 돌아간다 (STB-80), 특가를 연장했던 경우도 같다")
+    void setEndAfterSpecialReturnsToRegularPrice() {
+        long special = create(MD, "특가", sale(3, null, 55_200, D8, D12)).priceHistIds().getFirst();
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        createEnd(MD, "특가 연장", null, end(special, D12.plusDays(5), "STOCK_CLEARANCE"));
+        long next = create(MD, "새 가격", sale(3, null, 62_100, D10, null)).priceHistIds().getFirst();
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        Created e = createEnd(MD, "처음 종료", null, end(next, D12, "CAMPAIGN_PLAN"));
+        Map<String, Object> back = hist(e.endChanges().getFirst().restorePriceHistId());
+        assertThat(l(back.get("SALE_PRICE_AMT"))).isEqualTo(69_000);
+        assertThat(l(back.get("PREVIOUS_PRICE_HIST_ID"))).isNotEqualTo(special);
+        for (LocalDateTime t : List.of(D12, D12.plusDays(5))) {
+            clock.set(t.plusMinutes(1));
+            batch.applyPrices();
+            assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).as(t.toString()).isEqualTo(69_000);
+        }
+    }
+
+    @Test
+    @DisplayName("긴 특가 안의 짧은 특가를 끝낸 새 판매가에 종료를 처음 정해도 긴 특가 가격이 아니라 원래 가격으로 돌아간다 (STB-80)")
+    void setEndAfterNestedSpecials() {
+        create(MD, "긴 특가", sale(3, null, 55_200, D8, D12.plusDays(8)));
+        clock.set(D8.plusMinutes(1));
+        batch.applyPrices();
+        create(MD, "짧은 특가", sale(3, null, 48_300, D10, D12));
+        clock.set(D10.plusMinutes(1));
+        batch.applyPrices();
+        long next = create(MD, "새 가격", sale(3, null, 62_100, D10.plusDays(1), null)).priceHistIds().getFirst();
+        clock.set(D10.plusDays(1).plusMinutes(1));
+        batch.applyPrices();
+        Created e = createEnd(MD, "처음 종료", null, end(next, D12.plusDays(1), "CAMPAIGN_PLAN"));
+        assertThat(l(hist(e.endChanges().getFirst().restorePriceHistId()).get("SALE_PRICE_AMT"))).isEqualTo(69_000);
+        for (LocalDateTime t : List.of(D12.plusDays(1), D12.plusDays(8))) {
+            clock.set(t.plusMinutes(1));
+            batch.applyPrices();
+            assertThat(l(style(3).get("CURRENT_SALE_PRICE_AMT"))).as(t.toString()).isEqualTo(69_000);
+        }
+    }
+
+    @Test
     @DisplayName("연장 구간이 다른 컬러 특가 예약과 겹치면 409, 기존 철회는 400, 모두 제외면 400, 겹치지 않는 시각까지는 반영 (PC-186 A, IM-161 A)")
     void overlap() {
         long a = create(MD, "A", sale(3, 4L, 55_200, D8, D10)).priceHistIds().getFirst();
