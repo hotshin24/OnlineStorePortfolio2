@@ -51,6 +51,7 @@ public final class ReviewRows {
         public String colorDisplayNm;
         public String sizeDisplayNm;
         public Long gradeId;
+        public String gradeCd;
         public String gradeNm;
     }
 

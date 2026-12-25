@@ -209,6 +209,7 @@ public final class PromotionRows {
         public Long orderItemId;
         public Long paymentId;
         public Long memberCouponId;
+        public Long pointLedgerId;
         public LocalDateTime occurredAt;
     }
 
