@@ -101,3 +101,6 @@ jobs:
       - name: 23번이 만든 틀린 값 22가지
         if: ${{ !cancelled() }}
         run: git fetch -q --depth 1 origin s23-phase234-verification && git show FETCH_HEAD:docs/db/2-4차검증/시험/s23_money_cases.py > tools/pdfgen/ddl/next/s23_money_cases.py && python3 tools/pdfgen/ddl/next/s23_money_cases.py
+      - name: 23번의 새 사례 12가지
+        if: ${{ !cancelled() }}
+        run: git fetch -q --depth 1 origin s23-p4-money2 && git show FETCH_HEAD:tools/pdfgen/ddl/next/s23_money_cases.py > tools/pdfgen/ddl/next/s23_money_cases.py && python3 tools/pdfgen/ddl/next/s23_money_cases.py
