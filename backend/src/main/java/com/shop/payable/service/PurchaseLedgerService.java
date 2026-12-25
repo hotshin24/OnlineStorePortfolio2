@@ -182,12 +182,19 @@ public class PurchaseLedgerService {
      * 입고 한 줄이 원장 여러 행으로 나뉠 수 있어 행이 아니라 납품으로 센다.
      */
     void requirePayable(Collection<Long> ledgerIds) {
-        LocalDate today = LocalDate.now(clock);
-        int days = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
-        List<DeliveryQty> over = mapper.findDeliveries(ledgerIds).stream().map(m -> DeliveryQty.of(m, today, days)).filter(d -> d.after() > d.payable()).toList();
+        List<DeliveryQty> over = deliveries(ledgerIds).stream().filter(d -> d.after() > d.payable()).toList();
         if (!over.isEmpty())
             throw new BusinessException(ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT, "담을 수 있는 수량보다 " + over.stream().mapToLong(d -> d.after() - d.payable()).sum() + "장 많습니다. 검수한 수량만 나눠 담고, 불량은 업체 반품으로 먼저 정해 주세요.",
                     Map.of("deliveries", over));
+    }
+
+    /** 이 대금에 든 합격 간주 수량. 상태 이력에 적어 실제 검수 합격과 구분해 남긴다 */
+    long deemedQty(Collection<Long> ledgerIds) { return deliveries(ledgerIds).stream().mapToLong(DeliveryQty::deemedInPayment).sum(); }
+
+    private List<DeliveryQty> deliveries(Collection<Long> ledgerIds) {
+        LocalDate today = LocalDate.now(clock);
+        int days = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
+        return mapper.findDeliveries(ledgerIds).stream().map(m -> DeliveryQty.of(m, today, days)).toList();
     }
 
     void attach(Collection<PurchaseLedgerRow> ledgers, long supplierPaymentId) {

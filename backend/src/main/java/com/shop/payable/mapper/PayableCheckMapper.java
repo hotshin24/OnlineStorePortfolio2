@@ -10,8 +10,8 @@ import java.util.List;
 @Mapper
 public interface PayableCheckMapper {
 
-    /** @param dueDays 하도급 대금의 법정 지급 일수 */
-    List<String> check(@Param("rule") String rule, @Param("limit") int limit, @Param("today") LocalDate today, @Param("dueDays") int dueDays);
+    /** @param dueDays 하도급 대금의 법정 지급 일수, noticeDays 검사 결과 통지 일수 */
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit, @Param("today") LocalDate today, @Param("dueDays") int dueDays, @Param("noticeDays") int noticeDays);
 
-    long countCheck(@Param("rule") String rule, @Param("today") LocalDate today, @Param("dueDays") int dueDays);
+    long countCheck(@Param("rule") String rule, @Param("today") LocalDate today, @Param("dueDays") int dueDays, @Param("noticeDays") int noticeDays);
 }

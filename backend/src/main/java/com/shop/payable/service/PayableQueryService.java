@@ -53,8 +53,8 @@ public class PayableQueryService {
     }
 
     /**
-     * 이 협력사의 아직 지급에 담지 않은 대금. 줄마다 payableQty(지금 담을 수 있는 수량), blockedReason(null이면 그대로 담음), legalDueDt.
-     * deliveries는 납품마다 받은 수량, 검수한 수량, 불량(undecided는 아직 정하지 않은 것), 이미 담긴 수량, noticeOverdue(검사 결과 통지가 늦음)
+     * 이 협력사의 아직 지급에 담지 않은 대금. 줄마다 payableQty(지금 담을 수 있는 수량), deemedQty(그 가운데 합격 간주), preselect(미리 골라 둘 줄: 검수를 마친 확정, 승인된 차감, 정정 짝), blockedReason(null이면 그대로 담음), legalDueDt.
+     * deliveries는 납품마다 받은 수량, 검수한 수량, 불량(undecided는 아직 정하지 않은 것), deemed(합격 간주: 검수 전인데 통지 기한이 지남), 이미 담긴 수량
      */
     public Map<String, Object> payable(long supplierId) {
         List<Map<String, Object>> ls = CamelRows.all(mapper.findPayable(supplierId));
@@ -65,20 +65,26 @@ public class PayableQueryService {
         if (!ls.isEmpty()) for (Map<String, Object> m : mapper.findDeliveries(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList())) ds.put(m.get("DELIVERY_KEY"), DeliveryQty.of(m, today, noticeDays));
         Map<Object, BigDecimal> left = new HashMap<>();
         ds.forEach((k, d) -> left.put(k, BigDecimal.valueOf(d.payable() - d.inPayment())));
+        Map<Object, BigDecimal> real = new HashMap<>();   // 실제로 검수해서 담을 수 있는 수량
+        ds.forEach((k, d) -> real.put(k, BigDecimal.valueOf(d.payable() - d.deemed() - d.inPayment())));
         for (Map<String, Object> l : ls)   // 이미 담긴 대금을 되돌린 줄을 함께 담으면 그만큼 자리가 난다
-            if (l.get("originalPaymentNo") != null && l.get("deliveryKey") != null) left.merge(l.get("deliveryKey"), dec(l, "ledgerQty").negate(), BigDecimal::add);
+            if (l.get("originalPaymentNo") != null && l.get("deliveryKey") != null) for (Map<Object, BigDecimal> x : List.of(left, real)) x.merge(l.get("deliveryKey"), dec(l, "ledgerQty").negate(), BigDecimal::add);
         BigDecimal can = BigDecimal.ZERO, wait = BigDecimal.ZERO;
         for (Map<String, Object> l : ls) {
-            BigDecimal qty = dec(l, "ledgerQty"), amt = dec(l, "krwAmt"), ok = qty;
+            BigDecimal qty = dec(l, "ledgerQty"), amt = dec(l, "krwAmt"), ok = qty, deemed = BigDecimal.ZERO;
             boolean live = "CONFIRM".equals(l.get("purchaseLedgerEventCd")) && l.get("correctedByLedgerId") == null && l.get("deliveryKey") != null;
             if (live) {
                 ok = qty.min(left.get(l.get("deliveryKey"))).max(BigDecimal.ZERO);
                 left.merge(l.get("deliveryKey"), ok.negate(), BigDecimal::add);
+                deemed = ok.subtract(real.get(l.get("deliveryKey")).max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
+                real.merge(l.get("deliveryKey"), ok.negate(), BigDecimal::add);
             }
             BigDecimal part = ok.compareTo(qty) == 0 ? amt : amt.multiply(ok).divide(qty, 0, RoundingMode.HALF_UP);
             can = can.add(part);
             wait = wait.add(amt.subtract(part));
             l.put("payableQty", ok);
+            l.put("deemedQty", deemed);
+            l.put("preselect", ok.compareTo(qty) == 0 && deemed.signum() == 0);
             l.put("blockedReason", ok.compareTo(qty) == 0 ? null : n(qty) + "장 가운데 " + n(ok) + "장을 담을 수 있습니다. 나머지는 검수 전이거나 정하지 않은 불량입니다.");
             LocalDate due = "CONFIRM".equals(l.get("purchaseLedgerEventCd")) && "Y".equals(l.get("subcontractActAppliedYn")) && l.get("arrivedAt") instanceof LocalDateTime at
                     ? PaymentDue.of(List.of(at.toLocalDate()), day, days).legalDueDt() : null;

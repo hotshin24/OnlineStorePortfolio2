@@ -126,9 +126,10 @@ class SupplierPaymentTest extends PayableTestSupport {
         assertThat(json.writeValueAsString(detail(p, BOSS))).as("null이 할 수 있다는 뜻이라 응답에서 빠지면 단추가 사라진다").contains("\"actions\":{\"complete\":null,\"fail\":null}");
         code(BOSS, () -> { payments.startTransfer(BOSS, p, ver(p)); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
         code(BOSS, () -> { payments.cancel(p, ver(p), "취소"); return null; }, ErrorCode.SUPPLIER_PAYMENT_STATE_CONFLICT);
-        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), false); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 내역을 봤다는 표시
-        code(CLERK, () -> { payments.complete(CLERK, p, ver(p), true); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
-        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true); return null; });
+        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), false, PDF); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 내역을 봤다는 표시
+        code(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, null); return null; }, ErrorCode.SUPPLIER_PAYMENT_INPUT_INVALID);   // 은행 증거 파일이 없음
+        code(CLERK, () -> { payments.complete(CLERK, p, ver(p), true, PDF); return null; }, ErrorCode.SUPPLIER_PAYMENT_SELF_APPROVAL);
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
         assertThat(state(p)).as("사람이 확인한 완료일 뿐 은행 대사 완료가 아니다").isEqualTo("PAID");
 
         as(BOSS, () -> { payments.fail(BOSS, p, ver(p), "계좌번호 오류로 돌아옴", true); return null; });
@@ -139,7 +140,7 @@ class SupplierPaymentTest extends PayableTestSupport {
         Map<String, Object> d = detail(p, BOSS);
         assertThat(d).containsEntry("transferReferenceNo", p + "-2");
         assertThat(d.get("transferAttempt").toString()).contains("\"transferReferenceNo\":\"" + p + "\"", "RETURNED", "계좌번호 오류", "\"startedByAdminUserId\":1");
-        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true); return null; });
+        as(BOSS, () -> { payments.complete(BOSS, p, ver(p), true, PDF); return null; });
         assertThat(num(d, "paymentKrwAmt")).isEqualTo(4_180_000);
     }
 
@@ -263,6 +264,36 @@ class SupplierPaymentTest extends PayableTestSupport {
         broken("PAYABLE_PAYMENT_SUM", "UPDATE SCM_SUPPLIER_PAYMENT SET LEDGER_TOTAL_KRW_AMT = ? WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", 3_799_999, 3_800_000);
         broken("PAYABLE_RECEIPT_COST", "UPDATE SCM_RECEIPT_COST SET RECEIPT_QTY = ? WHERE RECEIPT_LINE_ID = (SELECT RECEIPT_LINE_ID FROM SCM_PURCHASE_LEDGER WHERE PURCHASE_LEDGER_ID = " + g + ")", 99, 100);
         broken("PAYABLE_LEGAL_OVERDUE", "UPDATE SCM_SUPPLIER_PAYMENT SET LEGAL_DUE_DT = ?, AGREED_PAYMENT_DT = LEAST(AGREED_PAYMENT_DT, LEGAL_DUE_DT) WHERE SUPPLIER_PAYMENT_NO = '" + p + "'", LocalDate.of(2026, 12, 5), LocalDate.of(2027, 2, 4));
+    }
+
+    @Test
+    @DisplayName("합격 간주: 하도급 물건을 받고 10일이 지나도 결과를 알리지 않으면 검수 전 40장도 담을 수 있다. 실제 합격과 구분되고 미리 골라 두지 않으며, 재고는 검수 대기 그대로다. 하도급이 아니면 열리지 않는다")
+    void deemedPassed() {
+        for (String size : List.of("SME", "LARGE")) {
+            long sp = supplier(size);
+            String no = confirmed(sp), rc = receive(no, 100);
+            inspect(rc, no, 60);
+            long late = jdbc.queryForObject("SELECT RECEIPT_ID FROM SCM_RECEIPT WHERE RECEIPT_NO = ?", Long.class, rc);
+            java.sql.Timestamp at = java.sql.Timestamp.valueOf(NOW.minusDays(10));
+            jdbc.update("UPDATE SCM_RECEIPT SET ARRIVED_AT = ? WHERE RECEIPT_ID = ?", at, late);
+            jdbc.update("UPDATE SCM_DELIVERY_RECEIPT SET RECEIVED_AT = ? WHERE RECEIPT_ID = ?", at, late);
+            code(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);   // 10일째까지는 기한 안
+            at = java.sql.Timestamp.valueOf(NOW.minusDays(11));
+            jdbc.update("UPDATE SCM_RECEIPT SET ARRIVED_AT = ? WHERE RECEIPT_ID = ?", at, late);
+            jdbc.update("UPDATE SCM_DELIVERY_RECEIPT SET RECEIVED_AT = ? WHERE RECEIPT_ID = ?", at, late);
+            if (size.equals("LARGE")) {
+                code(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))), ErrorCode.PURCHASE_LEDGER_STATE_CONFLICT);
+                continue;
+            }
+            Map<?, ?> row = (Map<?, ?>) ((List<?>) queries.payable(sp).get("ledgers")).getFirst();
+            assertThat(List.of(((Number) row.get("payableQty")).intValue(), ((Number) row.get("deemedQty")).intValue(), row.get("preselect"))).containsExactly(100, 40, false);
+            Map<String, Object> stock = jdbc.queryForMap("SELECT NORMAL_QTY, INSPECTION_PENDING_QTY FROM INV_STOCK WHERE SKU_ID = ? AND WAREHOUSE_ID = ?", M, ICH);
+            SupplierPaymentService.Quote q = as(CLERK, () -> payments.quote(form(sp, 0, ledgers(sp))));
+            assertThat(List.of(q.deemedQty(), q.paymentAmt().longValue(), q.items().size())).containsExactly(40L, 4_180_000L, 1);
+            String p = as(CLERK, () -> payments.create(form(sp, 3_800_000, ledgers(sp))));
+            assertThat(detail(p, CLERK).get("statusHistory").toString()).contains("검수 전 합격 간주 40장");
+            assertThat(jdbc.queryForMap("SELECT NORMAL_QTY, INSPECTION_PENDING_QTY FROM INV_STOCK WHERE SKU_ID = ? AND WAREHOUSE_ID = ?", M, ICH)).as("팔 수 있는 재고로 바뀌지 않는다").isEqualTo(stock);
+        }
     }
 
     private void broken(String rule, String sql, Object wrong, Object right) {

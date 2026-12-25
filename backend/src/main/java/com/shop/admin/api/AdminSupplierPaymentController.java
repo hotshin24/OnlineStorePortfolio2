@@ -13,11 +13,14 @@ import com.shop.payable.service.SupplierPaymentService.PaymentForm;
 import com.shop.payable.service.SupplierPaymentService.Quote;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -188,9 +191,20 @@ public class AdminSupplierPaymentController {
 
     @PostMapping("/supplier-payments/{paymentNo}/transfer/paid")
     @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "APPROVE")
-    public Map<String, Object> paid(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo, @RequestBody Result b) {
-        payments.complete(p.adminUserId(), paymentNo, b.rowVer(), b.checkedAtBank());
+    public Map<String, Object> paid(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo, @RequestParam long rowVer,
+                                    @RequestParam(defaultValue = "false") boolean checkedAtBank, @RequestPart(name = "bankProof", required = false) MultipartFile bankProof) throws IOException {
+        payments.complete(p.adminUserId(), paymentNo, rowVer, checkedAtBank, bankProof == null ? null : bankProof.getBytes());
         return done(p, req, "STATUS_CHANGE", paymentNo, "나간 것을 확인함");
+    }
+
+    /** 완료 때 올린 은행 증거 PDF */
+    @GetMapping("/supplier-payments/{paymentNo}/bank-proof")
+    @AdminPermission(menu = "SCM_SUPPLIER_PAYMENT", action = "READ")
+    public ResponseEntity<byte[]> bankProof(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String paymentNo) {
+        byte[] body = payments.bankProof(paymentNo);
+        done(p, req, "DATA_EXPORT", paymentNo, "은행 증거 열람");
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"" + paymentNo + "_bank.pdf\"")
+                .header("X-Content-Type-Options", "nosniff").header("Cache-Control", "no-store").body(body);
     }
 
     @PostMapping("/supplier-payments/{paymentNo}/transfer/unknown")

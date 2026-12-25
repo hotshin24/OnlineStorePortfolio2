@@ -31,9 +31,11 @@ public class PayableCheckRules {
 
     public List<String> rules() { return RULES; }
 
-    public long count(String rule) { return mapper.countCheck(rule, LocalDate.now(clock), days()); }
+    public long count(String rule) { return mapper.countCheck(rule, LocalDate.now(clock), days(), noticeDays()); }
 
-    public List<String> sample(String rule, int limit) { return mapper.check(rule, limit, LocalDate.now(clock), days()); }
+    public List<String> sample(String rule, int limit) { return mapper.check(rule, limit, LocalDate.now(clock), days(), noticeDays()); }
+
+    private int noticeDays() { return policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS); }
 
     private int days() { return policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS); }
 }

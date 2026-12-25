@@ -13,6 +13,7 @@ import com.shop.payable.mapper.PayableMapper;
 import com.shop.payable.mapper.PayableRowMapper;
 import com.shop.sourcing.domain.SupplierRow;
 import com.shop.sourcing.mapper.SourcingMapper;
+import com.shop.sourcing.service.SourcingFiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,9 +52,13 @@ public class SupplierPaymentService {
     public record Evidence(String evidenceTypeCd, String evidenceNo, LocalDate evidenceIssuedDt, BigDecimal vatAmt, String vatBasisCn) {}
 
     /** 저장하지 않는 미리 계산 */
-    public record Quote(BigDecimal supplyAmt, BigDecimal suggestedVatAmt, BigDecimal paymentAmt, boolean subcontractActApplied, String dueBaseTypeCd, LocalDate dueBaseDt, LocalDate legalDueDt) {}
+    public record Quote(BigDecimal supplyAmt, BigDecimal suggestedVatAmt, BigDecimal paymentAmt, boolean subcontractActApplied, String dueBaseTypeCd, LocalDate dueBaseDt, LocalDate legalDueDt,
+                        BigDecimal purchasedAmt, BigDecimal deductedAmt, long deemedQty, List<Item> items, Object receivingAccount) {}
 
-    private static final String TABLE = "SCM_SUPPLIER_PAYMENT", STATUS = "SUPPLIER_PAYMENT_STATUS_CD";
+    /** 지급에 들어가는 줄 하나: 매입 확정, 되돌린 것, 합의한 차감 */
+    public record Item(long purchaseLedgerId, String eventCd, BigDecimal qty, BigDecimal krwAmt, Long vendorReturnId) {}
+
+    private static final String PROOF = "증거 ", TABLE = "SCM_SUPPLIER_PAYMENT", STATUS = "SUPPLIER_PAYMENT_STATUS_CD";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final BigDecimal TEN = BigDecimal.TEN;
 
@@ -63,10 +69,11 @@ public class SupplierPaymentService {
     private final StatusHistory statusHistory;
     private final NamedLock names;
     private final PolicyValues policy;
+    private final SourcingFiles files;
     private final Clock clock;
 
     public SupplierPaymentService(PayableMapper mapper, PayableRowMapper rows, PurchaseLedgerService ledger, SourcingMapper suppliers, StatusHistory statusHistory, NamedLock names,
-                                  PolicyValues policy, Clock clock) {
+                                  PolicyValues policy, SourcingFiles files, Clock clock) {
         this.mapper = mapper;
         this.rows = rows;
         this.ledger = ledger;
@@ -74,6 +81,7 @@ public class SupplierPaymentService {
         this.statusHistory = statusHistory;
         this.names = names;
         this.policy = policy;
+        this.files = files;
         this.clock = clock;
     }
 
@@ -85,7 +93,10 @@ public class SupplierPaymentService {
         List<PurchaseLedgerRow> ls = ledger.lockForPayment(f.supplierVendorId(), ids(f));
         BigDecimal supply = total(ls), vat = suggestedVat(supply);
         PaymentDue due = due(f.supplierVendorId(), ls);
-        return new Quote(supply, vat, supply.add(vat), due != null, due == null ? null : due.baseTypeCd(), due == null ? null : due.baseDt(), due == null ? null : due.legalDueDt());
+        return new Quote(supply, vat, supply.add(vat), due != null, due == null ? null : due.baseTypeCd(), due == null ? null : due.baseDt(), due == null ? null : due.legalDueDt(),
+                ls.stream().filter(r -> !"DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add),
+                ls.stream().filter(r -> "DEDUCTION".equals(r.purchaseLedgerEventCd)).map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add), ledger.deemedQty(ids(f)),
+                ls.stream().map(r -> new Item(r.purchaseLedgerId, r.purchaseLedgerEventCd, r.ledgerQty, r.krwAmt, r.vendorReturnId)).toList(), null);   // 수취 계좌는 계좌 표가 생기면 가린 값으로
     }
 
     @Transactional
@@ -104,7 +115,7 @@ public class SupplierPaymentService {
         p.supplierPaymentNo = next(prefix, mapper.maxPaymentNo(prefix));
         rows.insertSupplierPayment(p);
         ledger.attach(ls, p.supplierPaymentId);
-        statusHistory.record(TABLE, p.supplierPaymentId, STATUS, null, "DRAFT", "지급 작성", now);
+        statusHistory.record(TABLE, p.supplierPaymentId, STATUS, null, "DRAFT", "지급 작성" + deemed(ls), now);
         return p.supplierPaymentNo;
     }
 
@@ -200,7 +211,7 @@ public class SupplierPaymentService {
         LocalDateTime now = now();
         p.requestedByAdminUserId = adminUserId;
         p.requestedAt = now;
-        move(p, "REQUESTED", "지급 요청", now);
+        move(p, "REQUESTED", "지급 요청" + deemed(ls), now);
     }
 
     @Transactional
@@ -213,7 +224,7 @@ public class SupplierPaymentService {
         LocalDateTime now = now();
         p.approvedByAdminUserId = adminUserId;
         p.approvedAt = now;
-        move(p, "APPROVED", "승인", now);
+        move(p, "APPROVED", "승인" + deemed(ls), now);
     }
 
     /** 요청을 돌려보내거나 승인을 되돌린다. 요청자와 승인자 칸을 비우고, 누가 했었는지는 상태 이력에 남는다 */
@@ -252,14 +263,17 @@ public class SupplierPaymentService {
 
     /** 은행에서 나간 것을 사람이 직접 보고 적는다. 은행 내역과 맞춘 완료(RECONCILED)와는 다른 상태다 */
     @Transactional
-    public void complete(long adminUserId, String paymentNo, long rowVer, boolean checkedAtBank) {
+    public void complete(long adminUserId, String paymentNo, long rowVer, boolean checkedAtBank, byte[] bankProof) {
         requireChecked(checkedAtBank);
+        if (bankProof == null || bankProof.length == 0) throw invalid("은행에서 나간 것을 보여 주는 파일(PDF)이 있어야 완료로 적을 수 있습니다.");
         SupplierPaymentRow p = lock(id(paymentNo), rowVer, "SENDING", "RESULT_UNKNOWN");
         requireOther(p, adminUserId);
         LocalDateTime now = now();
         p.paidAt = now;
         p.paidByAdminUserId = adminUserId;
-        move(p, "PAID", "은행에서 나간 것을 확인함", now);
+        // 증거 파일을 둘 칸을 정하는 중이라, 그때까지 경로와 지문을 상태 이력에 적는다
+        SourcingFiles.Stored f = files.putPdf("payment-evidence", bankProof);
+        move(p, "PAID", "은행에서 나간 것을 확인함. " + PROOF + f.path() + " SHA-256 " + HexFormat.of().formatHex(f.sha256()), now);
     }
 
     @Transactional
@@ -318,6 +332,21 @@ public class SupplierPaymentService {
     }
 
     /** 차감이 더 많으면 지급을 만들지 않고 다음 달로 넘긴다 */
+    /** 완료 때 올린 은행 증거. 은행이 돌려보내 다시 보낸 지급이면 마지막 것 */
+    @Transactional(readOnly = true)
+    public byte[] bankProof(String paymentNo) {
+        StatusHistRow h = statusHistory.last(TABLE, id(paymentNo), STATUS, "PAID");
+        String r = h == null || h.statusChangeReasonCn == null ? "" : h.statusChangeReasonCn;
+        int i = r.indexOf(PROOF), j = r.indexOf(" SHA-256 ");
+        if (i < 0 || j < i) throw invalid("은행 증거 파일이 없습니다.");
+        return files.read(r.substring(i + PROOF.length(), j));
+    }
+
+    private String deemed(List<PurchaseLedgerRow> ls) {
+        long q = ledger.deemedQty(ls.stream().map(r -> r.purchaseLedgerId).toList());
+        return q == 0 ? "" : " (검수 전 합격 간주 " + q + "장 포함, 하도급법 9조 2항)";
+    }
+
     private static BigDecimal total(List<PurchaseLedgerRow> ls) {
         BigDecimal t = ls.stream().map(r -> r.krwAmt).reduce(BigDecimal.ZERO, BigDecimal::add);
         if (t.signum() <= 0) throw conflict("고른 대금의 합계가 " + t.toPlainString() + "원이라 지급을 만들 수 없습니다. 다음 지급에 함께 담으세요.");

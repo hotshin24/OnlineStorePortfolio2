@@ -8,21 +8,26 @@ import java.util.Map;
  * 납품 하나(처음 입고 + 입고 예정)에서 지급에 담을 수 있는 수량 (부분 지급, 2026-12-25 사용자 답).
  *
  * @param undecided     어떻게 할지 정하지 않은 불량. 업체 반품을 승인하면 정한 것이 된다
- * @param payable       담을 수 있는 수량: 검수한 수량 - undecided. 정하지 않은 불량과, 검수가 늦은 물건을 담게 할지는 사용자 답을 기다린다. 답이 오면 이 값만 고친다
+ * @param payable       담을 수 있는 수량: 검수한 수량 - undecided + deemed. 불량을 까닭과 증빙을 남기고 담는 것은 둘 칸을 정하는 중이라 아직 막혀 있다
+ * @param deemed        합격 간주: 하도급 물건을 받고 기한(정책값, 10일) 안에 검사 결과를 알리지 않아 하도급법 9조 2항이 합격으로 보는 미검수 수량. 실제 검수 합격과 섞지 않고 따로 보인다.
+ *                      대금만 열 뿐 재고는 그대로 검수 대기다. 정당한 사유가 있으면 간주되지 않으므로 운영 전 법률 검토가 필요하다
  * @param inPayment     이미 지급에 담긴 수량
  * @param selected      지금 고른 것 가운데 아직 담기지 않은 수량
- * @param noticeOverdue 하도급인데 검사 결과를 기한 안에 알리지 않음. 하도급법 9조 2항은 합격으로 보므로 화면이 크게 알린다
  */
-record DeliveryQty(String receiptNo, long received, long inspected, long defective, long undecided, long payable, long inPayment, long selected, boolean noticeOverdue) {
+record DeliveryQty(String receiptNo, long received, long inspected, long defective, long undecided, long deemed, long payable, long inPayment, long selected) {
 
     static DeliveryQty of(Map<String, Object> m, LocalDate today, int noticeDays) {
         long inspected = n(m, "INSPECTED_QTY"), defective = n(m, "DEFECTIVE_QTY"), undecided = defective - n(m, "DECIDED_QTY");
         boolean overdue = "Y".equals(m.get("SUBCONTRACT_ACT_APPLIED_YN")) && m.get("INSPECTION_NOTIFIED_AT") == null && m.get("ARRIVED_AT") instanceof LocalDateTime at
                 && today.isAfter(at.toLocalDate().plusDays(noticeDays));
-        return new DeliveryQty((String) m.get("RECEIPT_NO"), n(m, "RECEIVED_QTY"), inspected, defective, undecided, inspected - undecided, n(m, "IN_PAYMENT_QTY"), n(m, "SELECTED_QTY"), overdue);
+        long deemed = overdue ? Math.max(0, n(m, "RECEIVED_QTY") - inspected) : 0;
+        return new DeliveryQty((String) m.get("RECEIPT_NO"), n(m, "RECEIVED_QTY"), inspected, defective, undecided, deemed, inspected - undecided + deemed, n(m, "IN_PAYMENT_QTY"), n(m, "SELECTED_QTY"));
     }
 
     long after() { return inPayment + selected; }
+
+    /** 담긴 수량 가운데 합격 간주로만 설명되는 수량. 검수한 것부터 담은 것으로 본다 */
+    long deemedInPayment() { return Math.max(0, after() - (inspected - undecided)); }
 
     private static long n(Map<String, Object> m, String k) { return ((Number) m.get(k)).longValue(); }
 }
