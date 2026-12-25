@@ -55,19 +55,28 @@ public class ActionLogWriter {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long writeWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
                                 String reasonDesc, LocalDateTime at) {
-        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at);
+        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at, null, null);
     }
 
     /** 로그가 곧 업무 상태일 때: 작업과 같은 트랜잭션에 넣어, 작업이 되돌려지면 로그도 남지 않게 한다 (유출 통지 "보냄", 구현 IM-899 A) */
     @Transactional(propagation = Propagation.MANDATORY)
     public long writeWithReasonTogether(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
                                         String reasonDesc, LocalDateTime at) {
-        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at);
+        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at, null, null);
+    }
+
+    /** 위와 같고 대상 행을 함께 적는다 (기획전과 공지를 누가 썼나) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long writeWithReasonTogether(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
+                                        String reasonDesc, LocalDateTime at, String targetTable, long targetRowId) {
+        return insertWithReason(adminUserId, actionTypeCd, screenFunctionCd, requestIp, referenceJson, reasonDesc, at, targetTable, targetRowId);
     }
 
     private long insertWithReason(long adminUserId, String actionTypeCd, String screenFunctionCd, String requestIp, String referenceJson,
-                                  String reasonDesc, LocalDateTime at) {
+                                  String reasonDesc, LocalDateTime at, String targetTable, Long targetRowId) {
         ActionLogRow r = new ActionLogRow();
+        r.targetTableNm = targetTable;
+        r.targetRowId = targetRowId;
         r.loggedAt = at;
         r.adminUserId = adminUserId;
         r.actionTypeCd = actionTypeCd;

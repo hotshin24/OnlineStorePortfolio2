@@ -74,6 +74,7 @@ public class ExhibitionService {
         e.writtenByAdminUserId = adminUserId;
         mapper.insertExhibition(e);
         sections(e, List.of(), now);
+        flow.logWrite(KIND, e.exhibitionId, adminUserId, DisplayFlowService.CREATED);
         return e.exhibitionId;
     }
 

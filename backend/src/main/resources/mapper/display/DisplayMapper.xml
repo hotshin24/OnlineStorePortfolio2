@@ -85,7 +85,7 @@
                           AND h.CREATED_BY_TYPE_CD = 'ADMIN' AND h.CREATED_BY = #{actor} AND h.STATUS_HIST_ID > a.last_id)
             OR EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG l WHERE l.TARGET_TABLE_NM = #{table} AND l.TARGET_ROW_ID = #{id} AND l.ADMIN_USER_ID = #{adminUserId}
                           AND l.LOGGED_AT > a.last_at AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$."작업"')) IN ('기획전 등록', '기획전 수정', '공지 등록', '공지 수정'))
-          FROM (SELECT COALESCE(MAX(s.STATUS_HIST_ID), 0) AS last_id, COALESCE(MAX(s.CREATED_AT), '1970-01-01') AS last_at FROM SYS_STATUS_HIST s
+          FROM (SELECT COALESCE(MAX(s.STATUS_HIST_ID), 0) AS last_id, COALESCE(MAX(s.CHANGED_AT), '1970-01-01') AS last_at FROM SYS_STATUS_HIST s
                  WHERE s.TARGET_TABLE_NM = #{table} AND s.TARGET_ROW_ID = #{id} AND s.BEFORE_STATUS_CD = 'IN_REVIEW' AND s.AFTER_STATUS_CD IN ('SCHEDULED', 'PUBLISHED')) a
     </select>
     <select id="findOpenExhibitionVersionIds" resultType="long">
