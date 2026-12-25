@@ -1,3 +1,4 @@
+import { saveReturn } from "../../lib/returnDialog";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
 
 // 관리자 35 반품 목록 (IM-958 A): 왼쪽 메뉴 → 주문번호로 찾기 → [반품 확인] → 완료로 바뀜, 홈 할 일 칸
@@ -28,7 +29,8 @@ test("반품 목록: 메뉴로 열기, 도착 대기 → 반품 확인 → 완�
   await row.getByRole("button", { name: /^반품 확인/ }).click();
   const d = dialog(page, "고객 청약철회 반품 확인");
   await expect(d.getByLabel("반품 수량")).toHaveValue("1");
-  await d.getByRole("button", { name: "반품 확인", exact: true }).click();
+  await d.getByRole("button", { name: "다음" }).click();
+  await saveReturn(d);
   const done = dialog(page, "반품 확인 완료");
   await expect(done).toContainText("1회차 반품을 확인했습니다");
   await done.getByRole("button", { name: "닫기" }).last().click();
