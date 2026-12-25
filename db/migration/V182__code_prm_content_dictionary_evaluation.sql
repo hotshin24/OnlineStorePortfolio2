@@ -1,4 +1,4 @@
--- V182__code_prm_content_dictionary_evaluation.sql: 공통코드 그룹 7개, 값 26개, 사용 칸 17개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V182__code_prm_content_dictionary_evaluation.sql: 공통코드 그룹 7개, 값 27개, 사용 칸 17개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -12,6 +12,10 @@ INSERT INTO SYS_CODE_GROUP (CODE_GROUP_ID, CODE_GROUP_CD, CODE_GROUP_NM, CODE_GR
 (2168, 'SEARCH_DICTIONARY_STATUS', '사전 상태', 'Dictionary Status', 'PRM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V182'),
 (2166, 'MODERATION_TARGET', '노출 제한 대상', 'Moderation Target', 'PRM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V182'),
 (2164, 'ABUSE_REASON', '악성 표시 사유', 'Abuse Reason', 'CLM', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V182');
+
+-- IDENTITY_VERIFICATION_PURPOSE 본인인증 요청 목적 (있던 그룹에 더함)
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(106028, 1028, 'IDENTITY_VERIFICATION_PURPOSE', 'PRIVACY_REQUEST', '개인정보 요구 본인 확인', 'Privacy Request Identity Check', '열람·정정·삭제·처리정지·동의 철회를 요구한 비회원과 대리인. 문의를 여는 것과 따로 확인한다 (고객센터 CL-222 A)', 130, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V182');
 
 -- PII_SUBJECT_TYPE 정보주체 유형 (있던 그룹에 더함)
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
