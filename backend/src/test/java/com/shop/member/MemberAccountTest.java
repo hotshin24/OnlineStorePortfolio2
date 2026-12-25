@@ -62,6 +62,8 @@ class MemberAccountTest {
 
     static final String CH = "X-Sales-Channel";
     static final String PW = "Shop!2026pw";
+    /** CI마다 다른 전화번호. 해시로 만들면 가끔 겹쳐 가입이 409가 된다. 같은 CI로 다시 가입하면 같은 번호다 */
+    private static final Map<String, Integer> PHONES = new java.util.LinkedHashMap<>();
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     /** 기본은 실제 시각 + 오프셋, 스레드마다 따로 덮어쓸 수 있다 (철회 vs 확정 동시성) */
@@ -112,7 +114,7 @@ class MemberAccountTest {
         MvcResult s = mvc.perform(post("/api/members/identity-verifications").contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"MOBILE_PHONE\"}")).andReturn();
         String txn = JsonPath.read(s.getResponse().getContentAsString(), "$.transactionNo");
         idv.prepare(txn, new IdentityResult(true, null, "이서연", LocalDate.of(1993, 7, 2), "FEMALE", false,
-                "010-5555-" + (1000 + Math.floorMod(ci.hashCode(), 9000)), "KT", ci));
+                "010-5555-" + PHONES.computeIfAbsent(ci, k -> 1000 + PHONES.size()), "KT", ci));
         MvcResult c = mvc.perform(post("/api/members/identity-verifications/" + txn + "/complete")).andReturn();
         return c.getResponse().getCookie("SHOP_JOIN");
     }
