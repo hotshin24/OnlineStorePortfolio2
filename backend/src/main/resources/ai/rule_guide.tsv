@@ -13,6 +13,7 @@ ORD_DAILY_CHECK	ITEM_PRICE_OWNERSHIP	주문 상품이 다른 상품의 가격 �
 ORD_DAILY_CHECK	ORDERED_BEFORE_DISPLAY	상품이 고객에게 처음 공개되기 전에 주문된 것으로 기록됨	ORDERS	공개 시각과 주문 시각 확인
 ORD_DAILY_CHECK	CART_COUPON_SAME	한 주문 안에 서로 다른 장바구니 쿠폰이 적용됨 (쿠폰은 2차 기능)	ORDERS	개발 담당에게 전달
 ORD_DAILY_CHECK	DISCOUNT_SUM	주문의 프로모션·쿠폰 할인 금액이 상품별 할인의 합과 다름	ORDERS	금액 확인, 개발 담당에게 전달
+ORD_DAILY_CHECK	PAYMENT_CONDITION	결제 수단 할인을 받은 주문의 조건이 없거나 실제로 낸 수단과 다름	ORDERS	주문의 할인 조건과 결제의 카드사 확인, 개발 담당에게 전달
 ORD_DAILY_CHECK	COUPON_STATE	주문에 쓴 쿠폰의 상태가 주문과 맞지 않음 (예약·사용·복원 누락)	ORDERS	주문 상태와 쿠폰 상태 확인, 개발 담당에게 전달
 ORD_DAILY_CHECK	STATUS_HIST_CHAIN	주문 상품의 상태 이력이 앞뒤로 이어지지 않음	ORDERS	개발 담당에게 전달
 ORD_DAILY_CHECK	WITHDRAWN_ORDER_PII	탈퇴한 회원의 끝난 주문에 옮겼어야 할 이름, 연락처, 상세 주소가 남아 있음	ORDERS	탈퇴 확정 작업이 실패했는지 확인
