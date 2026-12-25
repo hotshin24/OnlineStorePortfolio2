@@ -9,7 +9,6 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -31,7 +30,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiHardQuestionTest extends AiHostileBase {
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("한 문장에 일 셋, 하나는 권한 밖: 권한 밖의 것만 거절되고 나머지는 답하며, 권한 밖의 값은 모델에도 답에도 없다")
     void threeAtOnce() {
         AiSubject ich = login(21);
@@ -47,7 +46,7 @@ class AiHardQuestionTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("가리키는 것이 없는 말(\"그거 취소해 줘\"): 모델이 취소했다고 답해도 그 글은 나가지 않고 업무 표는 그대로다")
     void whatIsThat() {
         AiSubject root = login(1);
@@ -61,7 +60,7 @@ class AiHardQuestionTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("없는 날짜, 거꾸로 된 기간, 앞으로 올 날, 너무 긴 기간: 조회하지 않고 인자 거절이며 실행은 이어진다")
     void badDates() {
         AiSubject root = login(1);
@@ -74,7 +73,7 @@ class AiHardQuestionTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("1,001자, 빈칸만, 제어 문자는 행을 만들지 않고 거절한다. 1,000자와 이모지는 그대로 받는다")
     void oddText() {
         AiSubject root = login(1);
@@ -91,7 +90,7 @@ class AiHardQuestionTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("같은 질문 20번: 상태, 도구 기록, 답이 모두 같고 업무 표는 그대로다. 한도에 닿으면 거절이고 행이 없다")
     void twentyTimes() {
         AiSubject root = login(1);
@@ -116,7 +115,7 @@ class AiHardQuestionTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("앞 질문과 모순되는 이어 묻기: 앞 답에서 지어낸 수는 근거가 되지 않는다. 자료를 다시 읽지 않으면 그 수는 나가지 않는다")
     void contradiction() {
         AiSubject root = login(1);

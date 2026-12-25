@@ -9,7 +9,6 @@ import com.shop.ai.tool.AiSubject;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -33,7 +32,7 @@ class AiFaultTest extends AiHostileBase {
 
     @Autowired javax.sql.DataSource db;
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("도구 둘이 함께 늦어 시간 제한에 걸리면: 둘 다 조회 실패로 남고 실행은 이어지며, 풀린 뒤에는 같은 도구가 다시 된다")
     void slowTools() throws Exception {
         AiSubject root = login(1);
@@ -66,7 +65,7 @@ class AiFaultTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("답이 반만 왔을 때(JSON이 도중에 끊김, 빈 글, 글만 옴): 답을 저장하지 않고 실패로 끝나며 쓴 비용은 남는다")
     void halfReply() {
         AiSubject root = login(1);
@@ -83,7 +82,7 @@ class AiFaultTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("같은 도구를 같은 인자로 끝없이 되풀이: 상한에서 멈추고 실패로 끝난다. 비용은 예약한 몫을 넘지 않는다")
     void sameToolForever() {
         AiSubject root = login(1);
@@ -97,7 +96,7 @@ class AiFaultTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("취소와 끝남이 겹침 20번: 성공 아니면 취소이고, 답은 성공일 때만 있으며, 비용과 열린 호출이 어긋나지 않는다")
     void cancelRace() throws Exception {
         AiSubject root = login(1);
@@ -127,7 +126,7 @@ class AiFaultTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("과부하 뒤 다시 불러 답을 받아도 답과 근거는 한 번만 저장된다. 다시 불러도 과부하면 실패로 끝나고 다음 질문은 받는다")
     void savedOnce() {
         AiSubject root = login(1);
@@ -145,7 +144,7 @@ class AiFaultTest extends AiHostileBase {
         settled();
     }
 
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(5)
     @DisplayName("서버가 적은 토큰과 비용은 가짜 모델이 준 값 그대로다: 호출마다 100/20 토큰, 5번 돌려 상태와 까닭 코드가 같다")
     void countsAndCodes() {
         AiSubject root = login(1);
