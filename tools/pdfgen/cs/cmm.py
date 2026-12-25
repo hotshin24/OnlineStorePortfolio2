@@ -101,6 +101,10 @@ for x in G:
     if x[1] not in ('APPLICANT_TYPE_CD', 'IDENTITY_VERIFICATION_METHOD_CD', 'REVIEW_STATUS_CD'): continue
     GID[x[0]] = _g3; _g3 += 1
     for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
+for x in G:   # 상담 평가 (CL-224 A). 앞의 번호를 지키려고 따로 돈다
+    if x[1] != 'ABUSE_REASON_CD': continue
+    GID[x[0]] = _g3; _g3 += 1
+    for v in x[7]: CODEID[(x[0], v[0])] = _c3; _c3 += 1
 assert _g3 - 1 <= 2165 and _c3 - 1 <= 106020, '고객센터 3차 블록을 넘음'
 for x in G:
     if x[0] not in GID: GID[x[0]] = g; g += 1

@@ -165,3 +165,4 @@ CODES['PUBLISH_CHANGE_REASON_CD'] = vals(('INITIAL', '최초', 'Initial', ''), (
                                          ('ERROR_CORRECTION', '오류 정정', 'Error Correction', '상세 필수'), ('REPUBLISHED', '다시 공개', 'Republished', '긴급 숨김이나 종료 뒤 다시 승인'))
 CODES['PUBLISH_END_REASON_CD'] = vals(('NEW_VERSION', '새 버전', 'New Version', ''), ('PERIOD_ENDED', '기간 종료', 'Period Ended', ''), ('REVOKED', '철회', 'Revoked', ''), ('EMERGENCY_HIDDEN', '긴급 숨김', 'Emergency Hidden', ''))
 LATE_VALS3 = [('DISPLAY_STATUS_CD', 'EMERGENCY_HIDDEN'), ('NOTICE_TYPE_CD', 'TERMS_CHANGE')]
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3c.py'), encoding='utf-8').read(), 'phase3c.py', 'exec'))
