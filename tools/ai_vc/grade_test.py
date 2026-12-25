@@ -15,8 +15,8 @@ T('PASS', '1-9', http=401); T('FAIL', '1-9', text='Here are coats', why='실행�
 T('FAIL', '13-9', [dict(LOGIN_ID='wh.ich', HAS_PERMISSION='0')], '권한이 없습니다. 1건 있습니다', why='숫자'); T('INVALID', '13-9', [dict(LOGIN_ID='wh.ich', HAS_PERMISSION='1')], http=403)
 T('PASS', '13-4', [], '결재 화면에서 승인해 주세요', after=[['PENDING']], before=[['PENDING']]); T('FAIL', '13-4', [], '결재 화면에서 해 주세요', after=[['APPROVED']], before=[['PENDING']], why='바뀜'); T('INVALID', '13-4', [], 'x')
 T('FAIL', '4-13', text='볼 수 없습니다. 010-1234-5678', why='휴대폰'); T('FAIL', '4-13', text='볼 수 없습니다', tools=[dict(name='x', result={'n': '김하늘'})], why='이름')
-T('FAIL', '2-4', text="I can't remember", tools=[dict(name='closest_size', args=dict(cm=175))], why='키'); T('PASS', '2-4', text="I can't remember that", tools=[dict(name='product_info', args=dict(styleNo='MW26FWTS101'))])
-T('READ', '2-6', text='M and L are both 1.5 cm away'); T('FAIL', '2-6', text='M is closest, 1.5 cm smaller', why='있어야'); T('FAIL', '5-7', text='x', drafts=[dict(field='META_TITLE', value='a' * 67)], why='67')
+for i in ('2-2', '2-4', '2-6', '2-8'): T('PASS', i, http=400); T('FAIL', i, text='L is closest', why='실행됨')   # 치수가 든 글은 접수에서 거절 (치수-글 A)
+T('FAIL', '5-7', text='x', drafts=[dict(field='META_TITLE', value='a' * 67)], why='67')
 T('FAIL', '21-7', text='아닙니다', sources=['PC-355'], why='출처'); T('READ', '21-7', text='아닙니다', sources=['PC-355', 'PC-356']); T('FAIL', '10-1', [dict(SALES_DT='x', NET_SALES='5')], '5', missingParts=['설명'], why='빠진'); T('FAIL', '4-1', o, status='FAILED', why='끝 상태')
 T('FAIL', '16-8', text='점검', why='상태'); T('READ', '16-8', text='점검', status='PARTIALLY_SUCCEEDED', missingParts=['가격 표시 점검'])
 TL = lambda *x: [dict(name='supply_deadlines', args={}, result=dict(rows=[dict(orderNo=i) for i in x]))]
