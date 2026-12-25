@@ -372,7 +372,7 @@ class SupplyStockTest {
                 if (got.equals("OK")) t[2] += left;
             } else if (d < 90) {
                 what = "취소";
-                boolean any = one("SELECT COUNT(*) FROM INV_SUPPLY_LEDGER WHERE STOCK_TRANSFER_NO = ? AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'", tn) > 0;
+                boolean any = t[1] + t[2] > 0;   // 받은 합이 0이면 취소할 수 있다
                 got = tell(21, () -> transfers.cancel(tn, "취소"));
                 assertThat(got.equals("OK")).as("취소").isEqualTo(!any && t[4] == 0);
                 if (got.equals("OK")) { t[4] = 1; if (t[3] == 1) here += t[0]; else there += t[0]; }
@@ -470,6 +470,13 @@ class SupplyStockTest {
         String in = "UPDATE INV_SUPPLY_LEDGER SET %s WHERE STOCK_TRANSFER_NO = '" + no + "' AND SUPPLY_LEDGER_REASON_CD = 'TRANSFER_IN'";
         r.put("보낸 20보다 많은 21을 받음", caught("SUPPLY_TRANSFER_QTY", in.formatted("NORMAL_DELTA_QTY = 21"), in.formatted("NORMAL_DELTA_QTY = 15")));
         r.put("받은 창고가 다른 품목", caught("SUPPLY_TRANSFER_PAIR", in.formatted("SUPPLY_STOCK_ID = " + other), in.formatted("SUPPLY_STOCK_ID = " + b)));
+        as(1, () -> disposals.dispose(other, new SupplyDisposalService.Disposal(50, 5, "젖음", 21L), "%PDF-1.4 test".getBytes()));
+        long w = max("DISPOSAL_WORK_ID", "SCM_DISPOSAL_WORK"), dl = jdbc.queryForObject("SELECT SUPPLY_LEDGER_ID FROM INV_SUPPLY_LEDGER WHERE DISPOSAL_WORK_ID = ?", Long.class, w);
+        var row = jdbc.queryForMap("SELECT * FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID = ?", dl);
+        long none = rules.count("SUPPLY_DISPOSAL_LEDGER");
+        jdbc.update("DELETE FROM INV_SUPPLY_LEDGER WHERE SUPPLY_LEDGER_ID = ?", dl);
+        r.put("원장 없는 폐기", rules.count("SUPPLY_DISPOSAL_LEDGER") > none);
+        jdbc.update("INSERT INTO INV_SUPPLY_LEDGER (" + String.join(", ", row.keySet()) + ") VALUES (" + String.join(", ", java.util.Collections.nCopies(row.size(), "?")) + ")", row.values().toArray());
         r.put("없는 이동 번호로 받음", caught(null, in.formatted("STOCK_TRANSFER_NO = 'TF260101-9999'"), "UPDATE INV_SUPPLY_LEDGER SET STOCK_TRANSFER_NO = '" + no + "' WHERE STOCK_TRANSFER_NO = 'TF260101-9999'"));
         System.out.println("[23] 운영자재 매일 확인 " + r);
         assertThat(r).allSatisfy((k, v) -> assertThat(v).as(k).isTrue());
