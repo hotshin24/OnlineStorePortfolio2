@@ -14,6 +14,19 @@
         SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL = #{key}
     </select>
 
+    <!-- 배치 실행의 기준 일자. 재실행이면 원래 실행의 기준 일자다 -->
+    <select id="findBatchBaseDt" resultType="java.time.LocalDate">
+        SELECT BASE_DT FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = #{batchRunId}
+    </select>
+
+    <!-- 완료한 실행이 먼저, 그다음 가장 늦은 실행 -->
+    <select id="findDoneOrLastRun" resultType="com.shop.inventory.domain.ReconRunRow">
+        SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN
+         WHERE RECONCILIATION_DT = #{dt} AND RECONCILIATION_TYPE_CD = #{typeCd} AND RECONCILIATION_TARGET_CD = #{targetCd} AND RECONCILIATION_SCOPE_CD = 'ALL'
+         ORDER BY CASE WHEN RECONCILIATION_RUN_STATUS_CD = 'COMPLETED' THEN 0 ELSE 1 END, RECONCILIATION_RUN_ID DESC
+         LIMIT 1
+    </select>
+
     <select id="findRun" resultType="com.shop.inventory.domain.ReconRunRow">
         SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_ID = #{id}
     </select>
@@ -30,10 +43,10 @@
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="reconciliationRunId">
         INSERT INTO INV_RECONCILIATION_RUN (RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD,
                                             RECONCILIATION_RUN_KEY_VAL, RECONCILIATION_RUN_STATUS_CD, STARTED_AT, COMPARISON_RULE_VER,
-                                            EXECUTION_TRIGGER_CD, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                            EXECUTION_TRIGGER_CD, RETRY_OF_RECONCILIATION_RUN_ID, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{reconciliationTypeCd}, #{reconciliationTargetCd}, #{reconciliationDt}, #{reconciliationScopeCd},
                 #{reconciliationRunKeyVal}, 'RUNNING', #{startedAt}, #{comparisonRuleVer},
-                #{executionTriggerCd}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{executionTriggerCd}, #{retryOfReconciliationRunId}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="completeRun">
