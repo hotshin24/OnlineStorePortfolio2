@@ -162,7 +162,7 @@ if (ON.length) {
       const tables = readAnswer(answer)!.tables;
       expect(tables.length, "표가 없어 값을 비교하지 못함").toBeGreaterThan(0);
       // ① 화면의 칸 = API가 준 칸
-      for (const [i, t] of tables.entries()) expect(await art.getByRole("table").nth(i).locator("tbody tr").evaluateAll((rs) => rs.map((x) => [...x.children].map((c) => c.textContent)))).toEqual(t.rows.map((r) => r.map((c) => cellText(c, "예", "아니오"))));
+      for (const [i, t] of tables.entries()) expect(await art.getByRole("table").nth(i).locator("tbody tr").evaluateAll((rs, n) => rs.map((x) => [...x.children].slice(0, n).map((c) => c.textContent)), t.columns.length)).toEqual(t.rows.map((r) => r.map((c) => cellText(c, "예", "아니오"))));
       // ② API가 준 칸 = DB
       let compared = 0;
       for (const t of tables) {
@@ -181,7 +181,7 @@ if (ON.length) {
       expect(snapshot()).toEqual(before);
     });
 
-  if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면 값 = DB 값: 운영 도우미의 공급 기한과 출고 대기", async ({ page }) => {
+  if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면 값 = DB 값: 운영 도우미의 공급 기한과 재고 입고 대기", async ({ page }) => {
     await page.goto(ADMIN);
     await page.getByRole("button", { name: "AI 도우미" }).click();
     await page.getByRole("textbox", { name: "질문" }).fill("오늘 처리할 일을 알려 주세요.");
@@ -190,8 +190,10 @@ if (ON.length) {
     await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
     // 화면의 표를 그대로 읽어 SQL로 직접 센 값과 비교 (업무 API를 거치지 않음)
     const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
-    const todo = tables.find((t) => t.head[0]?.startsWith("할 일"))!, due = tables.find((t) => t.head[0]?.startsWith("주문번호"))!;
-    expect(todo.rows.find((r) => r[0] === "출고 대기")?.[1].replace(/\D/g, "")).toBe(sql("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD='READY'")[0][0]);
+    const todo = tables.find((t) => t.head.includes("할 일"))!, due = tables.find((t) => t.head[0]?.startsWith("주문번호"))!;
+    // 급한 다섯만 나오므로 그 안에 드는 것으로 견준다
+    const at = (n: string) => todo.head.indexOf(n);
+    expect(todo.rows.find((r) => r[at("할 일")] === "재고 입고 대기")?.[at("건수")].replace(/\D/g, "")).toBe(sql("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_STATUS_CD='WAITING_STOCK'")[0][0]);
     expect(due.rows.length).toBeGreaterThan(0);
     for (const [orderNo, style, color, size, dt] of due.rows) {
       const db = sql(`SELECT i.STYLE_NM, i.SIZE_NM, d.SUPPLY_ACTION_DUE_DT FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i USING (ORDER_ID) JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID) WHERE o.ORDER_NO='${orderNo}'`);
