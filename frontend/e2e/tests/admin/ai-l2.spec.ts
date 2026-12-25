@@ -207,7 +207,7 @@ if (ON.length) {
     await expect(box.locator("tbody tr").first()).toBeVisible();
     // 도우미 이름을 뺀 칸: 실행, 상태별, 모델 호출, 재시도, 입력·출력 토큰
     const shown = (await box.locator("tbody tr").evaluateAll((rs) => rs.map((r) => [...r.children].slice(1, 7).map((c) => (c.textContent ?? "").replace(/,/g, ""))))).sort();
-    const OWN = "o.ACCEPTED_AT >= CURDATE() - INTERVAL 6 DAY AND (o.CHILD_SN = 0 OR o.EXPECTED_COST_AMT > 0)";
+    const OWN = "o.ACCEPTED_AT >= CURDATE() - INTERVAL 6 DAY AND (o.EXPECTED_COST_AMT > 0 OR o.CHILD_SN = 0 AND o.AI_BUDGET_TYPE_CD <> 'TEST')";
     const calls = sql(`SELECT v.AI_AGENT_CD, COUNT(*), COUNT(m.RETRY_OF_AI_MODEL_CALL_ID), SUM(m.INPUT_TOKEN_CNT+m.CACHE_READ_TOKEN_CNT+m.CACHE_WRITE_TOKEN_CNT), SUM(m.OUTPUT_TOKEN_CNT) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) JOIN SYS_AI_RUN o ON o.AI_RUN_ID = IF(r.CHILD_SN > 0 AND r.EXPECTED_COST_AMT = 0, r.PARENT_AI_RUN_ID, r.AI_RUN_ID) JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID WHERE ${OWN} GROUP BY 1`);
     const runs = sql(`SELECT v.AI_AGENT_CD, COUNT(*), CONCAT_WS(' · ', SUM(o.AI_RUN_STATUS_CD='SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='PARTIALLY_SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='FAILED'), SUM(o.AI_RUN_STATUS_CD='CANCELED')) FROM SYS_AI_RUN o JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE ${OWN} GROUP BY 1`);
     expect(shown).toEqual(runs.map(([cd, n, by]) => [n, by, ...(calls.find((c) => c[0] === cd)?.slice(1) ?? ["0", "0", "0", "0"])]).sort());
