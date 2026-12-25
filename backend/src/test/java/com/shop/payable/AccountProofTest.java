@@ -1,14 +1,10 @@
 package com.shop.payable;
 
 import com.shop.common.crypto.CryptoProperties;
-import com.shop.common.crypto.FieldCipher;
-import com.shop.common.crypto.Hasher;
 import com.shop.common.crypto.ProofProperties;
 import com.shop.common.crypto.ProofSigner;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
-import com.shop.payable.service.AccountProof;
-import com.shop.payable.service.AccountProofCheckRules;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,13 +20,19 @@ class AccountProofTest extends PayableTestSupport {
 
     static final String A = "00000000101234", B = "00000000202345", LOG = "SYS_ADMIN_ACTION_LOG";
 
-    @Autowired AccountProof proof;
-    @Autowired AccountProofCheckRules daily;
     @Autowired com.shop.sourcing.service.SourcingDailyCheckService sourcing;
-    @Autowired FieldCipher cipher;
-    @Autowired Hasher hasher;
     @Autowired ProofProperties keys;
     @Autowired CryptoProperties others;
+
+    @Override
+    boolean tampers() { return true; }
+
+    @Test
+    @DisplayName("아무것도 바꾸지 않았으면 매일 확인은 0건이다. 시험 자료의 승인된 계좌도 마찬가지다")
+    void nothingChanged() {
+        approved(supplier("SME"));
+        for (String r : daily.rules()) assertThat(daily.sample(r, 10)).as(r).isEmpty();
+    }
 
     @Test
     @DisplayName("T-1~T-3, T-12, T-14: 승인된 지급에서 번호, 은행, 예금주, 버전, 금액, 계좌 가운데 하나만 DB에서 바꿔도 송금이 막히고 이체 번호가 생기지 않는다. 되돌리면 정상으로 나간다")

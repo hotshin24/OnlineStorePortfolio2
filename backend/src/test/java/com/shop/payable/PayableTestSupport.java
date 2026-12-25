@@ -80,6 +80,12 @@ abstract class PayableTestSupport {
     }
 
     @Autowired com.shop.payable.service.PayableCheckRules checkRules;
+    @Autowired com.shop.payable.service.AccountProofCheckRules daily;
+    @Autowired com.shop.payable.service.AccountProof proof;
+    @Autowired com.shop.payable.mapper.SupplierBankAccountMapper accountRows;
+    @Autowired com.shop.common.crypto.FieldCipher cipher;
+    @Autowired com.shop.common.crypto.Hasher hasher;
+    @Autowired org.springframework.transaction.PlatformTransactionManager tm;
     @Autowired JdbcTemplate jdbc;
     @Autowired SupplierService suppliers;
     @Autowired PurchaseOrderService orders;
@@ -103,8 +109,12 @@ abstract class PayableTestSupport {
     List<Map<String, Object>> stocks;
     String styleNo;
 
+    /** 승인한 계좌를 DB에서 일부러 바꾸는 시험인가 */
+    boolean tampers() { return false; }
+
     @BeforeEach
     void save() {
+        com.shop.payable.service.AccountProofTestData.seal(jdbc, accountRows, proof, cipher, hasher, tm);
         for (int i = 0; i < KEYS.length; i++) max[i] = jdbc.queryForObject("SELECT COALESCE(MAX(" + KEYS[i][0] + "), 0) FROM " + KEYS[i][1], Long.class);
         stocks = jdbc.queryForList("SELECT * FROM INV_STOCK");
         styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
@@ -115,6 +125,7 @@ abstract class PayableTestSupport {
         // 시험이 만든 자료가 매일 검증의 약속을 모두 지키는지 지우기 전에 본다
         Map<String, List<String>> broken = new java.util.LinkedHashMap<>();
         for (String r : checkRules.rules()) { List<String> x = checkRules.sample(r, 10); if (!x.isEmpty()) broken.put(r, x); }
+        if (!tampers()) for (String r : daily.rules()) { List<String> x = daily.sample(r, 10); if (!x.isEmpty()) broken.put(r, x); }
         // 자기 자신을 가리키는 표가 있어 뒤 번호부터 지운다
         for (int i = 0; i < KEYS.length; i++) jdbc.update("DELETE FROM " + KEYS[i][1] + " WHERE " + KEYS[i][0] + " > ? ORDER BY " + KEYS[i][0] + " DESC", max[i]);
         for (Map<String, Object> s : stocks)
