@@ -17,6 +17,7 @@ import java.util.*;
 public class InquiryQueryService {
 
     private static final int PAGE = 20;
+    private static final tools.jackson.databind.json.JsonMapper JSON = tools.jackson.databind.json.JsonMapper.builder().build();
 
     public record TypeView(String code, String name, String englishName, String group) {}
     public record GroupView(String code, String name, String englishName) {}
@@ -66,9 +67,15 @@ public class InquiryQueryService {
         return new Page(rows, next);
     }
 
+    /** waiting 답변을 기다리는 수, open 끝나지 않은 수, unread 읽지 않은 답변이 있는 수 */
+    @Transactional(readOnly = true)
+    public Map<String, Object> summary(long memberId) {
+        return mapper.findOwnSummary(memberId);
+    }
+
     /** 여는 순간 답변을 읽은 것으로 적는다 */
     @Transactional
-    public Map<String, Object> mine(long memberId, String inquiryNo) {
+    public Map<String, Object> mineOne(long memberId, String inquiryNo) {
         Inquiry q = inquiries.own(memberId, inquiryNo);
         LocalDateTime now = inquiries.now();
         mapper.markRead(q.inquiryId, now);
@@ -123,7 +130,7 @@ public class InquiryQueryService {
         out.put("assignedAdminUserId", q.assignedAdminUserId);
         out.put("assignedAt", q.assignedAt);
         out.put("autoCloseHoldReason", q.autoCloseHoldReasonCn);
-        out.put("deliveryReport", q.deliveryReportJson);
+        out.put("deliveryReport", report(q));
         out.put("messages", messages(q, false));
         out.put("history", mapper.findHistory(id));
         out.put("otherInquiries", mapper.findRelated(id, q.memberId));
@@ -173,7 +180,7 @@ public class InquiryQueryService {
             x.put("writer", m.writerTypeCd);
             x.put("body", m.messageBodyCn);
             x.put("event", m.systemEventCd);
-            x.put("eventDetail", m.systemEventJson);
+            x.put("eventDetail", json(m.systemEventJson));
             x.put("correctedMessageId", m.correctedInquiryMessageId);
             x.put("sentAt", m.sentAt);
             x.put("photos", photos.getOrDefault(m.inquiryMessageId, List.of()));
@@ -187,6 +194,25 @@ public class InquiryQueryService {
             out.add(x);
         }
         return out;
+    }
+
+    /** 저장은 주문 상품 ID로 하고 화면에는 번호와 이름을 준다 */
+    private List<Map<String, Object>> report(Inquiry q) {
+        if (q.deliveryReportJson == null || q.orderId == null) return null;
+        List<Map<String, Object>> items = mapper.findReportItems(q.orderId), out = new ArrayList<>();
+        for (tools.jackson.databind.JsonNode n : JSON.readTree(q.deliveryReportJson)) {
+            Map<String, Object> x = new LinkedHashMap<>();
+            items.stream().filter(i -> ((Number) i.get("id")).longValue() == n.get("orderItemId").asLong()).findFirst()
+                    .ifPresent(i -> List.of("orderItemNo", "productName", "sizeName").forEach(k -> x.put(k, i.get(k))));
+            x.put("kind", n.get("kind").asString());
+            x.put("qty", n.get("qty").asInt());
+            out.add(x);
+        }
+        return out;
+    }
+
+    private static Object json(String v) {
+        return v == null ? null : JSON.readValue(v, Object.class);
     }
 
     static boolean yes(Object v) {

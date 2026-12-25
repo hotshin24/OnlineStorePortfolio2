@@ -29,6 +29,9 @@ public interface InquiryMapper {
     Inquiry find(@Param("inquiryId") long inquiryId);
     Inquiry lock(@Param("inquiryId") long inquiryId);
     List<Map<String, Object>> findOwnList(@Param("memberId") long memberId, @Param("before") Long before, @Param("limit") int limit);
+    /** 신고 내역의 주문 상품을 번호와 이름으로 */
+    List<Map<String, Object>> findReportItems(@Param("orderId") long orderId);
+    Map<String, Object> findOwnSummary(@Param("memberId") long memberId);
     Map<String, Object> findTargetView(@Param("inquiryId") long inquiryId);
     /** customer면 고객에게 보이는 것만: 공개, 보낸 것, 숨기지 않은 것 (CL-55 A, CL-56 A) */
     List<Message> findMessages(@Param("inquiryId") long inquiryId, @Param("customer") boolean customer);

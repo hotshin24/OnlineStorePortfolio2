@@ -61,6 +61,17 @@
          ORDER BY q.INQUIRY_ID DESC LIMIT #{limit}
     </select>
 
+    <select id="findReportItems" resultType="map">
+        SELECT ORDER_ITEM_ID AS id, ORDER_ITEM_NO AS orderItemNo, STYLE_NM AS productName, SIZE_NM AS sizeName FROM ORD_ORDER_ITEM WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="findOwnSummary" resultType="map">
+        SELECT COALESCE(SUM(INQUIRY_STATUS_CD IN ('RECEIVED', 'IN_PROGRESS')), 0) AS waiting, COALESCE(SUM(INQUIRY_STATUS_CD NOT IN ('CLOSED', 'WITHDRAWN')), 0) AS open,
+               COALESCE(SUM(EXISTS (SELECT 1 FROM CLM_INQUIRY_MESSAGE m WHERE m.INQUIRY_ID = q.INQUIRY_ID AND m.WRITER_TYPE_CD = 'AGENT' AND m.CUSTOMER_VISIBLE_YN = 'Y' AND m.SENT_AT IS NOT NULL
+                                       AND m.HIDDEN_AT IS NULL AND m.CUSTOMER_READ_AT IS NULL)), 0) AS unread
+          FROM CLM_INQUIRY q WHERE q.MEMBER_ID = #{memberId}
+    </select>
+
     <select id="findTargetView" resultType="map">
         SELECT o.ORDER_NO AS orderNo, i.ORDER_ITEM_NO AS orderItemNo, c.CLAIM_NO AS claimNo, COALESCE(i.STYLE_NO, s.STYLE_NO) AS styleNo, COALESCE(i.STYLE_NM, s.STYLE_NM) AS productName,
                p.INQUIRY_NO AS parentInquiryNo, m.MEMBER_NO AS memberNo, a.ADMIN_NM AS assignedAdminName
