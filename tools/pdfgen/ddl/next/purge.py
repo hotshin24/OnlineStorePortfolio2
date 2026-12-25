@@ -11,6 +11,8 @@ sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'dlv'))
 import purge_p2 as DLV2   # 배송 2차의 단계 (주인 8번)
 sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'rvw'))
 import purge_p3 as RVW3   # 상품평의 단계 (순서는 17번)
+import importlib.util as _iu   # 고객센터의 단계 (주인 9번). 파일 이름이 상품평 것과 같아 경로로 읽는다
+_sp = _iu.spec_from_file_location('cs_purge_p3', os.path.join(N.ROOT, 'tools', 'pdfgen', 'cs', 'purge_p3.py')); CS3 = _iu.module_from_spec(_sp); _sp.loader.exec_module(CS3)
 MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
 # 끼우는 자리: V26의 문장 바로 앞. 이 문장이 바뀌면 멈춘다
 SLOT = {
@@ -25,6 +27,7 @@ SLOT = {
 # (이름, 자리, 차수, 근거, SQL[, 필요한 작업 코드들]). 필요한 작업은 이 단계보다 먼저 돌아야 하는 배치이고, 그 작업 행을 넣는 V 파일이 없으면 검사가 실패한다.
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
+    *CS3.STEPS,     # 문의의 칸을 비우는 일은 상품평과 클레임을 지우기 전이어야 한다
     *DLV2.STEPS,
     *RVW3.STEPS,
 ]
@@ -38,6 +41,8 @@ GUARDS = {
                        ('DLV_SHIPMENT_REQUEST', 'DLV_PICKUP_REQUEST'), ('DLV_PICKUP_REQUEST_ITEM', 'DLV_PICKUP_REQUEST_ITEM')},
     **RVW3.GUARDS,
 }
+# 자식 행을 지우지 않고 가리키는 칸만 비우는 단계: {단계 이름: {(자식, 부모)}}. 그 단계가 있을 때만 막은 것으로 본다
+CLEARS = {CS3.STEPS[0][0]: set(CS3.NOT_NEEDED)}
 # 자식도 이 프로시저가 지우지만 다른 주문의 행이 가리킬 수 있어, 건너뛰는 단계가 꼭 있어야 하는 참조
 CROSS = [
     ('DLV_SHIPMENT_REQUEST', 'DLV_WAYBILL_ACCIDENT'), ('DLV_SHIPMENT_STATUS_HIST', 'DLV_WAYBILL_ACCIDENT'),
@@ -86,7 +91,7 @@ def deleted(sql): return set(x for x in re.findall(r'\bDELETE\s+(?:\w+\s+)?FROM\
 def check(steps, folder=MIG, not_needed=None, refs=None, guards=None, cross=None):
     not_needed = NOT_NEEDED if not_needed is None else not_needed; refs = REFS if refs is None else refs
     guards = GUARDS if guards is None else guards; cross = CROSS if cross is None else cross
-    guarded = set().union(*(guards.get(x[0], ()) for x in steps if x[1] == 'SKIP'))
+    guarded = set().union(*(guards.get(x[0], ()) for x in steps if x[1] == 'SKIP'), *(CLEARS.get(x[0], ()) for x in steps))
     tabs, fks = N.state(folder); sql = N.strip_comments(assemble(steps, folder)); gone = deleted(sql); first = N.strip_comments(base(folder)); head = first[:first.index('INSERT INTO SYS_RETIRED_KEY')]; bad = []
     for t in sorted(gone - set(tabs)): bad.append(f'없는 테이블을 지움: {t}')
     kids = {(c, p) for c, _x, p, _y in fks.values()} | {(c, p) for c, p in refs if c in tabs}

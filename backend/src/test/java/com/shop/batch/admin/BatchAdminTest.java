@@ -131,7 +131,10 @@ class BatchAdminTest {
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 온 것 (3차 상품평, 18번이 만든다). 코드가 오면 이 목록에서 빼야 통과한다. 그 밖의 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)
         assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactlyInAnyOrder(
-                "PRM_REVIEW_AGGREGATE", "PRM_REVIEW_PURGE", "PRM_REVIEW_DAILY_CHECK", "PRM_REVIEW_HELPFUL_APPLY", "PRM_REVIEW_TEMP_MEASURE_MONITOR");
+                "PRM_REVIEW_AGGREGATE", "PRM_REVIEW_PURGE", "PRM_REVIEW_DAILY_CHECK", "PRM_REVIEW_HELPFUL_APPLY", "PRM_REVIEW_TEMP_MEASURE_MONITOR",
+                // 고객센터, 상품 알림, 기획전 (3차, 9번의 V97·V101·V104). 서버를 만드는 세션이 뺀다
+                "CLM_INQUIRY_DEADLINE_MONITOR", "CLM_INQUIRY_AUTO_CLOSE", "CLM_INQUIRY_PURGE", "MBR_PRODUCT_NOTIFICATION_SEND", "MBR_PRODUCT_NOTIFICATION_PURGE",
+                "PRM_DISPLAY_PUBLISH", "PRM_DISPLAY_PURGE", "PRM_DISPLAY_DAILY_CHECK");
         assertThat(BatchAdminService.PROCEDURES).hasSize(20);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"

@@ -653,7 +653,7 @@ class PurgeJobsTest {
     }
 
     @Test
-    @DisplayName("T8 오류로 중단 뒤 재실행: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 FAILED, 앞 주문은 커밋돼 남지 않고, 원인을 치운 뒤 재실행하면 나머지")
+    @DisplayName("T8 주문 하나의 오류: 묶음 중간 주문에서 오류(재사용 금지 값 중복)면 그 주문만 남고 나머지는 지워지며 PARTIALLY_FAILED, 원인을 치운 뒤 재실행하면 남은 1건 (CL-215 A)")
     void failMidBatchThenRerun() {
         List<Long> ids = orders("19990113", 20, true, -1);
         String tenth = jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, ids.get(9));
@@ -661,12 +661,12 @@ class PurgeJobsTest {
                 + " CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('ORDER_NO', ?, 'ORD_ORDER', 0, 'PAYMENT_EXPIRED_DELETE', NOW(6), 'SYSTEM', 'TEST')", tenth);
         Map<String, Object> r1 = call("ORD_EXPIRED_ORDER_PURGE");
         System.out.println("[파기 T8] " + r1.get("BATCH_RUN_STATUS_CD") + " " + r1.get("ERROR_SUMMARY_CN") + " " + r1.get("RESULT_SUMMARY_JSON"));
-        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("FAILED");
-        assertThat(alive(ids)).isEqualTo(11);
-        assertThat(summary(r1)).containsEntry("deletedOrders", 9);
+        assertThat(r1.get("BATCH_RUN_STATUS_CD")).isEqualTo("PARTIALLY_FAILED");
+        assertThat(alive(ids)).isEqualTo(1);
+        assertThat(summary(r1)).containsEntry("deletedOrders", 19).containsEntry("errorOrders", 1);
         jdbc.update("DELETE FROM SYS_RETIRED_KEY WHERE CREATED_BY = 'TEST'");
         jdbc.execute("CALL ORD_EXPIRED_ORDER_PURGE_RUN('RERUN', 7, CURDATE(), " + r1.get("BATCH_RUN_ID") + ")");
-        assertThat(summary(lastRun("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 11);
+        assertThat(summary(lastRun("ORD_EXPIRED_ORDER_PURGE"))).containsEntry("deletedOrders", 1);
         assertThat(alive(ids)).isZero();
     }
 

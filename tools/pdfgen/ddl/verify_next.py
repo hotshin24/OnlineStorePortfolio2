@@ -93,6 +93,9 @@ def main():
     finally:
         if arg('--keep'): print(f'컨테이너 {V.NAME} 남김')
         else: subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
+    # GitHub에서는 주문 10년 삭제와 정리 작업을 실제 MySQL에서 이어서 돌린다 (맥북에서는 --purge를 줄 때만, 약 1분)
+    if not only and (arg('--purge') or os.environ.get('GITHUB_ACTIONS')):
+        print('⑥ 정리 작업 시험 (next/test_purge_db.py)', flush=True); fail += subprocess.run([sys.executable, os.path.join(HERE, 'next', 'test_purge_db.py')]).returncode != 0
     sys.exit(1 if fail else 0)
 
 

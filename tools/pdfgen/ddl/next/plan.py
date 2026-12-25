@@ -38,6 +38,19 @@ UNITS = [
  {'file': 'V90__prm_review.sql', 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
   'tables': [('rvw', x) for x in ('PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'PRM_REVIEW_MEDIA', 'PRM_REVIEW_REPORT', 'PRM_REVIEW_HELPFUL')]},
  {'file': 'V91__code_prm_review.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 고객센터에서 먼저 여는 5개. V97(기준 행)과 V98(미결제 주문 삭제)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V95__clm_inquiry.sql', 'basis': '고객센터 CL-209 A(조건부), CL-201 A, CL-211 A, CL-215 A, 고객-임시 A(조건부) (사용자 승인 2026-12-25 08:26)',
+  'tables': [('cs', x) for x in ('CLM_INQUIRY', 'CLM_INQUIRY_MESSAGE', 'CLM_INQUIRY_ATTACHMENT', 'CLM_PRODUCT_QNA', 'CLM_FAQ')]},
+ {'file': 'V96__code_clm_inquiry.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 찜과 상품 알림 신청. V101(기준 행)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V99__mbr_wishlist_notification.sql', 'basis': '회원 C-402 A (사용자 승인 2026-12-25 08:26), 상품 PC-347 A',
+  'tables': [('cols', 'MBR_WISHLIST_ITEM'), ('cols', 'MBR_PRODUCT_NOTIFICATION_REQUEST')],
+  'changes': [('PRD_SKU', 'UK_PRD_SKU_SKU_ID_STYLE_COLOR_ID'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_BUSINESS_REF_TYPE_CD')]},
+ {'file': 'V100__code_mbr_wishlist_notification.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 기획전과 공지. V104(기준 행)는 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V102__prm_exhibition_notice.sql', 'basis': '전시 PM-406 A(조건부) (사용자 승인 2026-12-25 08:26)',
+  'tables': [('dsp', x) for x in ('PRM_EXHIBITION', 'PRM_EXHIBITION_SECTION', 'PRM_DISPLAY_EXCEPTION', 'PRM_NOTICE', 'PRM_DISPLAY_PUBLISH_HIST')]},
+ {'file': 'V103__code_prm_exhibition_notice.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 17번: 4차 핵심 11개 (협력사 → 발주 → 입고·검수 → 로트). 설계 원본은 10번의 sou/phase4.py, wms/phase4.py. 사용자 승인 2026-12-25 08:18
     {'file': 'V130__scm_core.sql', 'basis': 'WC-435 A, WC-406 A, WC-415 A, WC-427 A + 대기-50 조건부 A (2026-12-25 승인)',
      'tables': [('sou', x) for x in ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_PURCHASE_ORDER_LINE', 'SCM_PURCHASE_ORDER_CHANGE', 'SCM_PURCHASE_ORDER_DOCUMENT')]
