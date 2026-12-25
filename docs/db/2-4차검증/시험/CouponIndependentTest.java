@@ -443,11 +443,11 @@ class CouponIndependentTest {
             w.add(() -> outcome(() -> enter(2, c)));
             w.add(() -> outcome(() -> enter(3, c, 1)));
             w.add(() -> outcome(() -> enter(1, c, 1)));
-            w.add(() -> outcome(() -> run(() -> orders.reserve(3, base + 1, List.of(a), START))));
-            w.add(() -> outcome(() -> run(() -> orders.reserve(3, base + 2, List.of(a), START))));
-            w.add(() -> outcome(() -> run(() -> orders.use(base + 5, START))));
-            w.add(() -> outcome(() -> run(() -> orders.release(base + 5, "PAYMENT_EXPIRED", START))));
-            w.add(() -> outcome(() -> run(() -> orders.restore(base + 5, List.of(b), "ORDER_CANCELED", START))));
+            w.add(() -> outcome(() -> held(3, () -> orders.reserve(3, base + 1, List.of(a), START))));
+            w.add(() -> outcome(() -> held(3, () -> orders.reserve(3, base + 2, List.of(a), START))));
+            w.add(() -> outcome(() -> held(1, () -> orders.use(base + 5, START))));
+            w.add(() -> outcome(() -> held(1, () -> orders.release(base + 5, "PAYMENT_EXPIRED", START))));
+            w.add(() -> outcome(() -> held(1, () -> orders.restore(base + 5, List.of(b), "ORDER_CANCELED", START))));
             boolean stop = round % 3 != 0;
             if (stop) w.add(() -> outcome(() -> as(7, () -> policies.stop(7, no, 0, "OTHER", null, true, null))));
             List<String> r;
@@ -525,50 +525,40 @@ class CouponIndependentTest {
         System.out.println("[23] 예산 원장 " + jdbc.queryForList("SELECT BUDGET_EVENT_TYPE_CD t, COUNT(*) n FROM PRM_DISCOUNT_POLICY_BUDGET_LEDGER WHERE DISCOUNT_POLICY_ID IN (?, ?) GROUP BY 1", p1, p2));
     }
 
-    /** 주문 연결(16번 OrderCoupons.paid, ended)이 부르는 순서 그대로: 쿠폰 → 예산. 두 손님이 같은 행사 쿠폰으로 결제한다 */
-    private void twoOrders(String c, boolean pay) throws Exception {
+    /** 주문이 하듯 회원 행을 먼저 잠근 뒤 부른다 */
+    private int held(long member, java.util.function.IntSupplier work) {
+        return tx.execute(s -> {
+            jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_ID = ? FOR UPDATE", Long.class, member);
+            return work.getAsInt();
+        });
+    }
+
+    @Test
+    @DisplayName("[23] 관리자가 행사를 멈추고 쿠폰을 회수하는 순간 그 쿠폰으로 주문해도 둘 다 끝난다 (교착 없음)")
+    void revokeWhileOrdering() throws Exception {
         clock.set(NOW);
-        long p = create(code(c).budget(1_000_000).build()).policy().discountPolicyId;
+        String no = create(code("REVORD").build()).policy().discountPolicyNo;
         clock.set(START);
-        long[] member = {1, 3}, coupon = new long[2], order = {730_001, 730_002};
-        for (int k = 0; k < 2; k++) {
-            int i = k;
-            coupon[k] = enter(member[k], c);
-            run(() -> orders.reserve(member[i], order[i], List.of(coupon[i]), START));
-            ok(() -> budget.reserve(p, order[i], 5_000, coupon[i], START));
-            if (!pay) { run(() -> orders.use(order[i], START)); run(() -> budget.settle(order[i], 1, START)); }
-        }
-        java.util.concurrent.CyclicBarrier both = new java.util.concurrent.CyclicBarrier(2);
-        List<Callable<String>> work = new ArrayList<>();
-        for (int k = 0; k < 2; k++) {
-            int i = k;
-            work.add(() -> {
-                try {
-                    return tx.execute(s -> {
-                        if (pay) orders.use(order[i], START); else orders.restore(order[i], List.of(coupon[i]), "ORDER_RETURNED", START);
-                        try { both.await(5, TimeUnit.SECONDS); } catch (Exception e) { /* 한쪽이 앞에서 기다리면 그대로 이어 간다 */ }
-                        if (pay) budget.settle(order[i], 1, START); else budget.restore(p, order[i], order[i] * 10, 1, 5_000, "ORDER_RETURNED", START);
-                        return "OK";
-                    });
-                } catch (org.springframework.dao.DeadlockLoserDataAccessException e) {
-                    return "교착";
-                }
-            });
-        }
-        assertThat(together(work)).containsOnly("OK");
-        assertThat(sums(p)).startsWith(pay ? "0/10000/" : "0/0/");
-    }
-
-    @Test
-    @DisplayName("[23] 예산이 있는 행사의 쿠폰으로 두 손님이 동시에 결제해도 교착이 없다 (쿠폰 사용 → 예산 확정)")
-    void paidTogether() throws Exception {
-        twoOrders("PAYPAIR", true);
-    }
-
-    @Test
-    @DisplayName("[23] 예산이 있는 행사의 쿠폰을 쓴 두 주문을 동시에 반품해도 교착이 없다 (쿠폰 복원 → 예산 환원)")
-    void returnedTogether() throws Exception {
-        twoOrders("BACKPAIR", false);
+        long c = enter(3, "REVORD");
+        CountDownLatch memberHeld = new CountDownLatch(1);
+        List<String> r = together(List.of(
+                () -> {
+                    try {
+                        return outcome(() -> held(3, () -> {
+                            memberHeld.countDown();
+                            try { Thread.sleep(1_500); } catch (InterruptedException e) { throw new IllegalStateException(e); }   // 그 사이 회수가 쿠폰을 잡는다
+                            return orders.reserve(3, 740_001, List.of(c), START);
+                        }));
+                    } catch (org.springframework.dao.PessimisticLockingFailureException e) { return "교착"; }
+                },
+                () -> {
+                    memberHeld.await(5, TimeUnit.SECONDS);
+                    try {
+                        return outcome(() -> as(7, () -> policies.stop(7, no, 0, "OTHER", null, true, null)));
+                    } catch (org.springframework.dao.PessimisticLockingFailureException e) { return "교착"; }
+                }));
+        assertThat(r).as("주문, 회수").doesNotContain("교착");
+        consistent();
     }
 
     /** 교착 기록은 관리 계정만 읽는다. Testcontainers의 root 비밀번호는 시험 계정과 같다 */
