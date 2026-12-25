@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { request, type APIRequestContext } from "@playwright/test";
 import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "./env";
 
@@ -30,11 +31,27 @@ export class Admin {
     return new Admin(await request.newContext({ storageState: state }));
   }
 
-  /** 저장해 둔 두 세션이 아닌 다른 관리자로: 권한이 없는 사람을 서버가 막는지 볼 때 */
+  /** 저장해 둔 두 세션이 아닌 다른 관리자로: 권한이 없는 사람을 서버가 막는지 볼 때.
+   * 인증번호는 60초에 한 번만 보낼 수 있어(SY-17 A), 한 번 로그인한 세션을 파일에 두고 브라우저 셋이 나눠 쓴다 */
   static async as(loginId: string): Promise<Admin> {
-    const ctx = await request.newContext();
-    await adminLogin(ctx, loginId, ADMIN_PASSWORD);
-    return new Admin(ctx);
+    const file = ADMIN_STATE.replace(/[^/]+$/, `as-${loginId}.json`);
+    for (let i = 0; ; i++) {
+      if (existsSync(file)) {
+        const ctx = await request.newContext({ storageState: file });
+        if ((await ctx.get(`${BACKEND}/api/admin/me`)).ok()) return new Admin(ctx);
+        await ctx.dispose();
+      }
+      const ctx = await request.newContext();
+      try {
+        await adminLogin(ctx, loginId, ADMIN_PASSWORD);
+        await ctx.storageState({ path: file });
+        return new Admin(ctx);
+      } catch (e) {
+        await ctx.dispose();
+        if (i >= 14 || !String(e).includes("VERIFICATION_TOO_SOON")) throw e;
+        await new Promise((x) => setTimeout(x, 5000));
+      }
+    }
   }
 
   async close() {
