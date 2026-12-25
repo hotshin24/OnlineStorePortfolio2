@@ -39,8 +39,12 @@ public class OrderShipmentSupport {
     private final OrderRecords records;
     private final com.shop.member.service.MemberLockSupport memberLocks;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
-                                com.shop.member.service.MemberLockSupport memberLocks) {
+                                com.shop.member.service.MemberLockSupport memberLocks,
+            com.shop.order.discount.OrderCoupons coupons) {
+        this.coupons = coupons;
         this.memberLocks = memberLocks;
         this.records = records;
         this.mapper = mapper;
@@ -154,6 +158,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "CANCELED";
         }
+        coupons.ended(o.orderId, o.memberId, items, false, now);   // 쿠폰이 걸린 상품이 모두 취소됐으면 돌려준다. 회원 공유 잠금은 재고 앞에서 이미 잡았다
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));

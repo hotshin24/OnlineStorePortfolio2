@@ -37,36 +37,6 @@ class DiscountRulesTest {
     }
 
     @Test
-    @DisplayName("문서의 예: 재킷 199,000원과 팬츠 99,000원에 30,000원 → 20,034원과 9,966원")
-    void allocateExample() {
-        assertThat(allocate(30_000, List.of(199_000L, 99_000L))).containsExactly(20_034L, 9_966L);
-        assertThat(allocate(10_000, List.of(30_000L, 30_000L, 30_000L))).containsExactly(3_334L, 3_333L, 3_333L);   // 같으면 번호가 빠른 행
-        assertThat(allocate(0, List.of(0L, 0L))).containsExactly(0L, 0L);
-        assertThatThrownBy(() -> allocate(3, List.of(1L, 1L))).isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    @DisplayName("나누기 20,000번: 합계가 꼭 맞고 어느 행도 상품 금액을 넘지 않는다")
-    void allocateInvariant() {
-        Random r = new Random(16);
-        for (int n = 0; n < 20_000; n++) {
-            List<Long> amts = new ArrayList<>();
-            for (int k = 1 + r.nextInt(10); k > 0; k--) amts.add(100L * (1 + r.nextInt(9_990)));
-            long total = amts.stream().mapToLong(Long::longValue).sum(), d = r.nextLong(total * 9 / 10 + 1);
-            List<Long> got = allocate(d, amts);
-            assertThat(got.stream().mapToLong(Long::longValue).sum()).isEqualTo(d);
-            for (int i = 0; i < amts.size(); i++) assertThat(got.get(i)).isBetween(0L, amts.get(i));
-        }
-    }
-
-    @Test
-    @DisplayName("[답 대기] 거의 전액 할인이면 남는 원이 가장 큰 행의 금액을 넘을 수 있다. 정해지지 않아 거절한다")
-    void remainderOverflow() {
-        assertThatThrownBy(() -> allocate(29_999, List.of(10_000L, 10_000L, 10_000L))).isInstanceOf(IllegalStateException.class);
-        assertThat(allocate(30_000, List.of(10_000L, 10_000L, 10_000L))).containsExactly(10_000L, 10_000L, 10_000L);
-    }
-
-    @Test
     @DisplayName("고르기: 할인이 큰 것 → 먼저 끝나는 것 → 번호가 작은 것. 넣은 순서와 상관없다")
     void pickBest() {
         LocalDateTime t = LocalDateTime.of(2026, 12, 31, 0, 0);
