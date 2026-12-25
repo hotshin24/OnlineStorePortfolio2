@@ -43,6 +43,11 @@ UNITS = [
     {'file': 'V133__scm_cost_payment.sql', 'merged': True, 'basis': 'WC-436 조건부 A, WC-407 A, WC-408 A, WC-411 A, WC-404 A (2026-12-25 08:26), WC-437 A (09:50)',
      'tables': [('sou', 'SCM_VENDOR_RETURN'), ('wms', 'SCM_DISPOSAL_WORK'), ('wms', 'SCM_DISPOSAL_WORK_LINE'), ('sou', 'SCM_RECEIPT_COST'), ('sou', 'SCM_SUPPLIER_PAYMENT'), ('sou', 'SCM_PURCHASE_LEDGER')]},
     {'file': 'V134__code_scm_cost_payment.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    # 해외 조달과 생산 관리 11개. 원본은 10번의 sou/phase4c.py
+    {'file': 'V136__scm_production_import.sql', 'basis': 'WC-409 A, WC-413 A, WC-414 A, WC-415 A, WC-427 A, WC-429 수정 A (2026-12-25 09:47 승인)',
+     'tables': [('sou', x) for x in ('SCM_EXCHANGE_RATE', 'SCM_SEASON_PLAN', 'SCM_STYLE_TARGET_COST', 'SCM_PRODUCTION_PLAN', 'SCM_CARGO_SHIPMENT', 'SCM_CARGO_SHIPMENT_ITEM', 'SCM_LANDED_COST_CHARGE', 'SCM_DELIVERY_CONFIRMATION', 'SCM_FACTORY_INSPECTION', 'SCM_PRODUCTION_SCHEDULE', 'SCM_COLOR_SWATCH')],
+     'changes': [('SCM_PURCHASE_ORDER', '*'), ('SCM_PURCHASE_ORDER_LINE', '*')]},  # 발주 단위·환산 수량·혼용률 버전 (WC-416 A, WC-430 A)
+    {'file': 'V137__code_scm_production_import.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}

@@ -2419,6 +2419,9 @@ R['SYS_EXTERNAL_VENDOR'] = [
  # 4차 핵심 11개 표의 테스트 행이 가리키는 생산 협력사 (WC-202 A, 17번). 이름은 정산·생산 예시와 같은 데모 값, 시드 아님
  _vd(91, 'SAIGON_GARMENT', 'PRODUCTION_SUPPLIER', '사이공 가먼트 (데모)', memo='봉제·완사입, 베트남'),
  _vd(92, 'HANBIT_APPAREL', 'PRODUCTION_SUPPLIER', '한빛어패럴 (데모)', memo='봉제, 국내'),
+ _vd(93, 'DEMO_FORWARDER', 'FORWARDER', '데모 포워더', memo='선적'),
+ _vd(94, 'DEMO_CUSTOMS', 'CUSTOMS_BROKER', '데모 관세사', memo='수입 통관'),
+ _vd(95, 'DEMO_INSPECTION', 'INSPECTION_AGENCY', '데모 검사 업체', memo='공장 검품'),
  _vd(96, 'DEMO_TEXTILE', 'PRODUCTION_SUPPLIER', '데모 원단·부자재', memo='원단·부자재, 국내')]
 
 # 영업일 달력 (구현 IM-545 A): 2024-01-01 ~ 2027-12-31 모든 날짜. 공휴일·대체공휴일은 관공서의 공휴일에 관한 규정 2조·3조(2026-05-01 개정)대로 계산한다.
