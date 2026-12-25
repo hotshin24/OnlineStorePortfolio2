@@ -572,7 +572,7 @@ class ReviewFlowTest {
         writtenPolicy(500, null);
         write(a);
         write(b);
-        String no = "'C20261206-90000'";
+        String no = "'C20261206-900000'";
         clone("CLM_CLAIM", "CLAIM_ID = 1", Map.of("CLAIM_ID", "" + b.orderItemId, "CLAIM_NO", no, "REQUEST_GROUP_NO", no, "ORDER_ID", "" + b.orderItemId, "MEMBER_ID", "" + b.memberId, "FAULT_PARTY_CD", "'SELLER'"));
         clone("CLM_CLAIM_ITEM", "CLAIM_ID = 1 ORDER BY CLAIM_ITEM_ID LIMIT 1", Map.of("CLAIM_ITEM_ID", "" + b.orderItemId, "CLAIM_ID", "" + b.orderItemId, "ORDER_ITEM_ID", "" + b.orderItemId, "CUSTOMER_REASON_CD", "'DEFECTIVE'",
                 "CONFIRMED_REASON_CD", "'DEFECTIVE'"));
@@ -685,6 +685,7 @@ class ReviewFlowTest {
         jdbc.update("DELETE FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID > ?", BASE);
+        jdbc.update("DELETE FROM ORD_ORDER_DETAIL WHERE ORDER_ID > ?", BASE);
         jdbc.update("DELETE FROM ORD_ORDER WHERE ORDER_ID > ?", BASE);
         jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD LIKE 'PRM_REVIEW%'");
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_JOB_ID IN (SELECT BATCH_JOB_ID FROM SYS_BATCH_JOB WHERE JOB_CD LIKE 'PRM_REVIEW%')");
@@ -713,6 +714,7 @@ class ReviewFlowTest {
         long id = BASE + n, member = BASE + n;
         String no = "20261128-RV" + String.format("%04d", 2222 + n).replace('0', 'A').replace('1', 'B');
         clone("ORD_ORDER", "ORDER_ID = 1", Map.of("ORDER_ID", "" + id, "ORDER_NO", "'" + no + "'", "MEMBER_ID", "" + member, "ORDER_REQUEST_KEY_VAL", "'review-test-" + id + "'"));
+        clone("ORD_ORDER_DETAIL", "ORDER_ID = 1", Map.of("ORDER_ID", "" + id));   // 구매 확정이 주문을 잠글 때 함께 읽는다
         clone("ORD_ORDER_ITEM", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "ORDER_ID", "" + id, "ORDER_ITEM_NO", "'" + no + "-01'"));
         String at = "'" + DELIVERED.toString().replace('T', ' ') + ":00'";
         clone("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "DELIVERED_AT", at, "PURCHASE_CONFIRMED_AT", at, "FINAL_STATUS_REACHED_AT", at));

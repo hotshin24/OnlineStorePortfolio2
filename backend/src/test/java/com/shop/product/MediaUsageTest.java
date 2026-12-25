@@ -144,6 +144,11 @@ class MediaUsageTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND SEND_KEY_VAL LIKE ?", Integer.class, maxSend, "%:" + reason + ":%");
     }
 
+    /** 이 게시 기록 하나의 알림. 전체를 세면 시험 자료의 다른 콘텐츠가 같은 날 끝나는 것까지 센다 */
+    private int alerts(String reason, long usageId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID > ? AND SEND_KEY_VAL LIKE ?", Integer.class, maxSend, "%:" + reason + ":" + usageId + "-%");
+    }
+
     @Test
     @DisplayName("예정 → 올림 → 내림 요청 → 내린 것 확인. 내린 때와 근거가 없거나 올리기 전이면 끝나지 않는다")
     void flow() {
@@ -229,20 +234,20 @@ class MediaUsageTest {
     void daily() {
         long rights = posted(media, null, NOW.plusDays(40), null), plan = posted(media, null, NOW.plusDays(200), NOW.plusDays(3)), far = posted(media, null, null, null);
         job(NOW);
-        assertThat(alerts("USAGE_EXPIRING")).isZero();
+        assertThat(alerts("USAGE_EXPIRING", rights)).isZero();
         job(NOW.plusDays(12));
-        int first = alerts("USAGE_EXPIRING");
+        int first = alerts("USAGE_EXPIRING", rights);
         assertThat(first).isPositive();
         assertThat(List.of(state(rights), state(plan), state(far))).containsExactly("POSTED", "TAKEDOWN_REQUESTED", "POSTED");
         assertThat(row(plan)).containsEntry("TAKEDOWN_REASON_CD", "SCHEDULE_END");
         job(NOW.plusDays(13));
-        assertThat(alerts("USAGE_EXPIRING")).as("두 번 알리지 않는다").isEqualTo(first);
+        assertThat(alerts("USAGE_EXPIRING", rights)).as("두 번 알리지 않는다").isEqualTo(first);
 
         run(() -> service.update(rights, input(null, null, null, NOW.plusDays(80), null, null, ver(rights)), A));
         job(NOW.plusDays(41));
         assertThat(state(rights)).as("늘린 계약").isEqualTo("POSTED");
         job(NOW.plusDays(55));
-        assertThat(alerts("USAGE_EXPIRING")).as("새 끝을 다시 알린다").isEqualTo(first * 2);
+        assertThat(alerts("USAGE_EXPIRING", rights)).as("새 끝을 다시 알린다").isEqualTo(first * 2);
         job(NOW.plusDays(80));
         assertThat(row(rights)).containsEntry("USAGE_STATUS_CD", "TAKEDOWN_REQUESTED").containsEntry("TAKEDOWN_REASON_CD", "ALLOWED_PERIOD_END");
         assertThat(alerts("TAKEDOWN_NEEDED")).isPositive();
