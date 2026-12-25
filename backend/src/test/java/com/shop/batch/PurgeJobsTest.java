@@ -887,4 +887,195 @@ class PurgeJobsTest {
         assertThat(probes).as("파기가 도는 동안 여러 번 고쳐 봄").isGreaterThan(5);
         assertThat(maxWait).as("목표 1초 이내 (2번 설계 T16)").isLessThan(1000);
     }
+
+    // ---------------------------------------------------------------- 잠긴 행이 있어도 멈추지 않고 빠뜨리지 않음 (V39, STB-44)
+
+    /** 작업 하나의 시험 재료: 지울 행을 만들고, 그 가운데 하나를 쥐고, 남은 대상을 센다. left = 하나가 잠겼을 때 남아야 할 대상 수 */
+    private record Locked(String job, String oldFile, Runnable due, java.util.function.Supplier<String> lockSql, String dueCount, int left) {}
+
+    private List<Locked> lockedJobs() {
+        String five = "(SELECT k FROM " + NUMBERS + " x WHERE k <= 5)";
+        return List.of(
+                new Locked("SYS_NOTIFICATION_PURGE", "V14__sys_batch_events.sql", () -> notifications("ZZN-", 5, "'2000-01-01'"),
+                        () -> "SELECT 1 FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = 'ZZN-3' FOR UPDATE", "SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE 'ZZN-%'", 1),
+                new Locked("ORD_REQUEST_IP_PURGE", "V26__purge_batch_events.sql", () -> {
+                    jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = CURDATE() - INTERVAL 4 MONTH WHERE ORDER_ID IN (1, 2, 3)");
+                    jdbc.update("UPDATE ORD_ORDER_DETAIL SET ORDER_REQUEST_IP = '10.0.0.1' WHERE ORDER_ID IN (1, 2, 3)");
+                }, () -> "SELECT 1 FROM ORD_ORDER_DETAIL WHERE ORDER_ID = 2 FOR UPDATE", "SELECT COUNT(*) FROM ORD_ORDER_DETAIL WHERE ORDER_ID IN (1, 2, 3) AND ORDER_REQUEST_IP IS NOT NULL", 1),
+                new Locked("PAY_WEBHOOK_INBOX_PURGE", "V26__purge_batch_events.sql", () -> clone("PAY_PG_WEBHOOK_INBOX", "PG_WEBHOOK_INBOX_ID", 1, five,
+                        Map.of("DEDUPLICATION_KEY_VAL", "CONCAT('zz-lock-', n.k)", "RECEIVED_AT", "CURDATE() - INTERVAL 13 MONTH")),
+                        () -> "SELECT 1 FROM PAY_PG_WEBHOOK_INBOX WHERE PG_WEBHOOK_INBOX_ID = " + max("PAY_PG_WEBHOOK_INBOX", "PG_WEBHOOK_INBOX_ID") + " FOR UPDATE",
+                        "SELECT COUNT(*) FROM PAY_PG_WEBHOOK_INBOX WHERE DEDUPLICATION_KEY_VAL LIKE 'zz-lock-%'", 1),
+                new Locked("DLV_CANCELED_REQUEST_PURGE", "V26__purge_batch_events.sql", () -> clone("DLV_SHIPMENT_REQUEST", "SHIPMENT_REQUEST_ID", 5, five,
+                        Map.of("SHIPMENT_REQUEST_KEY_VAL", "CONCAT('zz-lock-', n.k)", "REQUESTED_AT", "'2019-01-01'", "CANCELED_AT", "CURDATE() - INTERVAL 6 YEAR")),
+                        () -> "SELECT 1 FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = 'zz-lock-3' FOR UPDATE",
+                        "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL LIKE 'zz-lock-%'", 1),
+                new Locked("INV_COMMITMENT_PURGE", "V26__purge_batch_events.sql", () -> assertThat(jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = '2015-01-01' WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'"))
+                        .as("종결 확보").isGreaterThan(1), () -> "SELECT 1 FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = (SELECT m FROM (SELECT MAX(STOCK_COMMITMENT_ID) m FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED') x) FOR UPDATE",
+                        "SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'", 1),
+                new Locked("INV_RETENTION_PURGE", "V26__purge_batch_events.sql", () -> {
+                    for (String k : List.of("L1", "L2", "L3")) reconRun("'2015-01-01'", k);
+                }, () -> "SELECT 1 FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL = 'TEST:L2' FOR UPDATE", "SELECT COUNT(*) FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL LIKE 'TEST:L%'", 1),
+                new Locked("MBR_RETENTION_PURGE", "V26__purge_batch_events.sql", () -> {
+                    String ago = "NOW(6) - INTERVAL 90 DAY";
+                    for (String k : List.of("a", "b", "c")) {
+                        long d = device("zz-lock-" + k, "PC", ago);
+                        token(d, "zz-fam-" + k, 1, ago, "NULL");
+                        token(d, "zz-fam-" + k, 2, ago, "NULL");
+                    }
+                // 계열의 토큰 2개 가운데 하나만 쥔다: 계열과 그 기기가 통째로 남아야 한다 (토큰 2 + 기기 1)
+                }, () -> "SELECT 1 FROM MBR_DEVICE_SESSION WHERE REFRESH_TOKEN_HASH = UNHEX(SHA2('zz-fam-b2', 256)) FOR UPDATE",
+                        "SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE DEVICE_IDENTIFIER_VAL LIKE 'zz-lock-%' OR REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL LIKE 'zz-fam-%'", 3),
+                new Locked("BATCH_RUN_PURGE", "V38__purge_keep_unfinished.sql", () -> {
+                    insertRun("PAY_DAILY_CHECK", "'2015-01-01'", null);
+                    insertRun("PAY_DAILY_CHECK", "'2015-01-02'", insertRun("PAY_DAILY_CHECK", "'2015-01-01'", null));
+                    insertRun("PAY_DAILY_CHECK", "'2015-01-03'", null);
+                // 재실행을 쥔다: 그것이 가리키는 원래 실행도 남아야 한다
+                }, () -> "SELECT 1 FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = (SELECT m FROM (SELECT MAX(BATCH_RUN_ID) m FROM SYS_BATCH_RUN WHERE STARTED_AT = '2015-01-02') x) FOR UPDATE",
+                        "SELECT COUNT(*) FROM SYS_BATCH_RUN WHERE STARTED_AT < '2016-01-01'", 2),
+                new Locked("ORD_TEN_YEAR_PURGE", "V38__purge_keep_unfinished.sql", () -> orders("19990201", 5, false, -1).forEach(i -> age(i, "CURDATE() - INTERVAL 11 YEAR", true)),
+                        () -> "SELECT 1 FROM ORD_ORDER WHERE ORDER_ID = " + (max("ORD_ORDER", "ORDER_ID") - 2) + " FOR UPDATE", "SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_NO LIKE '19990201-%'", 1));
+    }
+
+    private long max(String table, String pk) {
+        return jdbc.queryForObject("SELECT MAX(" + pk + ") FROM " + table, Long.class);
+    }
+
+    private void notifications(String prefix, int n, String retain) {
+        long t = jdbc.queryForObject("SELECT MIN(NOTIFICATION_SEND_ID) FROM SYS_NOTIFICATION_SEND WHERE RETAIN_UNTIL_AT IS NOT NULL AND SEND_ATTEMPT_SN = 1", Long.class);
+        clone("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID", t, "(SELECT k FROM " + NUMBERS + " x WHERE k <= " + n + ")",
+                Map.of("SEND_KEY_VAL", "CONCAT('" + prefix + "', n.k)", "VENDOR_REQUEST_NO", "NULL", "RETAIN_UNTIL_AT", retain));
+    }
+
+    /** V 파일에 적힌 그 판의 프로시저를 잠깐 설치하고 body를 돌린 뒤 되돌린다 (고치기 전과 견주려고) */
+    private void withOld(String job, String file, java.util.concurrent.Callable<Void> body) throws Exception {
+        String sql = new String(new org.springframework.core.io.ClassPathResource("db/migration/" + file).getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        int from = sql.indexOf("CREATE PROCEDURE " + job + "_RUN(");
+        String now = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE " + job + "_RUN").get("Create Procedure");
+        try {
+            jdbc.execute("DROP PROCEDURE " + job + "_RUN");
+            jdbc.execute(sql.substring(from, sql.indexOf("END$$", from) + 3));
+            body.call();
+        } finally {
+            jdbc.execute("DROP PROCEDURE IF EXISTS " + job + "_RUN");
+            jdbc.execute(now);
+        }
+    }
+
+    @Test
+    @DisplayName("V39 실제 이벤트: 지울 행 하나가 잠겨 있으면 그것만 남기고 나머지를 지움(일부 실패로 기록), 풀린 뒤 다음 실행에서 남은 것까지 모두 지움. 고치기 전에는 실행 전체가 실패 (STB-44)")
+    void lockedRowIsSkippedThenPurged() throws Exception {
+        for (Locked j : lockedJobs()) {
+            j.due.run();
+            int all = count(j.dueCount);
+            withOld(j.job, j.oldFile, () -> {
+                assertThat(runByEvent(j.job, j.lockSql.get()).get("BATCH_RUN_STATUS_CD")).as(j.job + " 고치기 전").isEqualTo("FAILED");
+                return null;
+            });
+            System.out.println("[V39] " + j.job + " 고치기 전: 실패, 대상 " + all + " 가운데 남은 것 " + count(j.dueCount));
+            restore();
+            copy();
+
+            j.due.run();
+            Map<String, Object> r = runByEvent(j.job, j.lockSql.get());
+            assertThat(r.get("BATCH_RUN_STATUS_CD")).as(j.job + " " + r.get("ERROR_SUMMARY_CN")).isEqualTo("PARTIALLY_FAILED");
+            assertThat(((Number) summary(r).get("lockedSkipped")).intValue()).as(j.job).isPositive().isEqualTo(((Number) r.get("FAILURE_CNT")).intValue());
+            assertThat(count(j.dueCount)).as(j.job + " 잠긴 것만 남음").isEqualTo(j.left);
+            Map<String, Object> again = call(j.job);
+            assertThat(again.get("BATCH_RUN_STATUS_CD")).as(j.job + " 다음 실행 " + again.get("ERROR_SUMMARY_CN")).isEqualTo("SUCCEEDED");
+            assertThat(count(j.dueCount)).as(j.job + " 다음 실행 뒤 빠진 것").isZero();
+            System.out.println("[V39] " + j.job + " 고친 뒤: 대상 " + all + ", 잠긴 동안 남은 것 " + j.left + ", 다음 실행 뒤 0");
+            restore();
+            copy();
+        }
+    }
+
+    @Test
+    @DisplayName("V39 실제 이벤트: 알림 정리가 도는 동안 새 알림을 넣어도 기다리지 않음. 고치기 전에는 정리가 읽은 자리마다 잠겨 새 알림이 기다림 (STB-44 조건 2)")
+    void newNotificationDoesNotWait() throws Exception {
+        String[] oldResult = new String[1];
+        withOld("SYS_NOTIFICATION_PURGE", "V14__sys_batch_events.sql", () -> {
+            oldResult[0] = insertWhilePurging();
+            return null;
+        });
+        restore();
+        copy();
+        String now = insertWhilePurging();
+        System.out.println("[V39] 정리 중 새 알림: 고치기 전 " + oldResult[0] + " / 고친 뒤 " + now);
+        assertThat(oldResult[0]).as("고치기 전").startsWith("1205");
+        assertThat(now).as("고친 뒤").startsWith("OK");
+        assertThat(Integer.parseInt(now.split(" ")[1])).as("걸린 시간(ms)").isLessThan(1000);
+        assertThat(count("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE 'ZZN-%'")).as("지울 알림").isZero();
+    }
+
+    /** 정리 이벤트를 띄우고, 기한이 남은 알림 하나(발송 처리 중)를 쥔 채 새 알림을 넣어 본다. "OK 걸린ms" 또는 "오류번호 걸린ms" */
+    private String insertWhilePurging() throws Exception {
+        notifications("ZZN-", 200, "'2000-01-01'");
+        notifications("ZZZ-LIVE-", 1, "NOW(6) + INTERVAL 30 DAY");
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'SYS_NOTIFICATION_PURGE' AND r.BASE_DT = CURDATE()");
+        jdbc.execute("DROP TABLE IF EXISTS ZZ_PURGE_EVENT");
+        jdbc.execute("CREATE TABLE ZZ_PURGE_EVENT (SN INT AUTO_INCREMENT PRIMARY KEY)");
+        List<String> c = cols("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID");
+        String sel = String.join(", ", c.stream().map(x -> x.equals("SEND_KEY_VAL") ? "?" : x).toList());
+        long t = jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = 'ZZZ-LIVE-1'", Long.class);
+        // 새 알림의 값은 미리 읽어 둔다: 넣는 문장이 다른 행을 읽느라 기다리는 일이 없게
+        jdbc.execute("CREATE TABLE ZZ_NEW_SEND AS SELECT * FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = " + t);
+        try (java.sql.Connection holder = jdbc.getDataSource().getConnection(); java.sql.Connection sender = jdbc.getDataSource().getConnection()) {
+            holder.setAutoCommit(false);
+            sender.setAutoCommit(false);
+            try (Statement h = holder.createStatement(); Statement s = sender.createStatement()) {
+                h.executeQuery("SELECT 1 FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = " + t + " FOR UPDATE").close();
+                jdbc.execute("CREATE EVENT EV_ZZ_PURGE ON SCHEDULE AT NOW() DO BEGIN CALL SYS_NOTIFICATION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL); INSERT INTO ZZ_PURGE_EVENT () VALUES (); END");
+                Thread.sleep(3000);   // 고치기 전 판은 쥔 행에서 기다리는 중이고, 고친 판은 이미 끝났다
+                s.execute("SET SESSION innodb_lock_wait_timeout = 2");
+                long at = System.nanoTime();
+                String result;
+                try (java.sql.PreparedStatement p = sender.prepareStatement("INSERT INTO SYS_NOTIFICATION_SEND (" + String.join(", ", c) + ") SELECT " + sel + " FROM ZZ_NEW_SEND")) {
+                    p.setString(1, "ZZN-1-NEW");   // 정리가 이미 지나간 자리
+                    p.executeUpdate();
+                    result = "OK";
+                } catch (java.sql.SQLException e) {
+                    result = String.valueOf(e.getErrorCode());
+                }
+                result += " " + (System.nanoTime() - at) / 1_000_000;
+                sender.rollback();
+                s.execute("SET SESSION innodb_lock_wait_timeout = DEFAULT");
+                holder.rollback();
+                long end = System.currentTimeMillis() + 60_000;
+                while (count("SELECT COUNT(*) FROM ZZ_PURGE_EVENT") < 1) {
+                    assertThat(System.currentTimeMillis()).as("정리가 60초 안에 끝남").isLessThan(end);
+                    Thread.sleep(200);
+                }
+                return result;
+            }
+        } finally {
+            jdbc.execute("DROP EVENT IF EXISTS EV_ZZ_PURGE");
+            jdbc.execute("DROP TABLE IF EXISTS ZZ_PURGE_EVENT");
+            jdbc.execute("DROP TABLE IF EXISTS ZZ_NEW_SEND");
+        }
+    }
+
+    @Test
+    @DisplayName("V39 겹침: 지울 토큰 계열을 고른 뒤 잠그기 전에 그 기기가 다시 접속하면 기기를 지우지 않음")
+    void deviceComesBackWhilePurging() throws Exception {
+        run("MBR_RETENTION_PURGE");
+        device("zz-back", "PC", "NOW(6) - INTERVAL 90 DAY");
+        device("zz-gone", "PC", "NOW(6) - INTERVAL 90 DAY");
+        String now = (String) jdbc.queryForMap("SHOW CREATE PROCEDURE MBR_RETENTION_PURGE_RUN").get("Create Procedure");
+        int at = now.indexOf("START TRANSACTION;", now.indexOf("each_device: LOOP"));
+        assertThat(at).isPositive();
+        jdbc.update("DELETE r FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'MBR_RETENTION_PURGE' AND r.BASE_DT = CURDATE()");
+        try {
+            jdbc.execute("DROP PROCEDURE MBR_RETENTION_PURGE_RUN");
+            jdbc.execute(now.substring(0, at) + "DO SLEEP(3); " + now.substring(at));
+            java.util.concurrent.CompletableFuture<Void> f = java.util.concurrent.CompletableFuture.runAsync(() -> jdbc.execute("CALL MBR_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)"));
+            Thread.sleep(1500);
+            jdbc.update("UPDATE MBR_DEVICE_SESSION SET LAST_ACCESSED_AT = NOW(6) WHERE DEVICE_IDENTIFIER_VAL = 'zz-back'");
+            f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } finally {
+            jdbc.execute("DROP PROCEDURE IF EXISTS MBR_RETENTION_PURGE_RUN");
+            jdbc.execute(now);
+        }
+        assertThat(jdbc.queryForList("SELECT DEVICE_IDENTIFIER_VAL FROM MBR_DEVICE_SESSION WHERE DEVICE_IDENTIFIER_VAL LIKE 'zz-%'", String.class)).containsExactly("zz-back");
+    }
 }
