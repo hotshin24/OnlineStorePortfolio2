@@ -260,6 +260,8 @@ PROOF_BREAK = [
  ('치른 지급에 되돌린 기록이 뒤에 붙음', _COPY('PAYMENT_CLEARED', tab=_PAY, row='@r'), 'PAYMENT_PROOF_STATE'),
  ('계좌의 승인자를 다른 관리자로 고침', _LAST(_BA) + f"UPDATE {_LOG} SET ADMIN_USER_ID = 7777 WHERE TARGET_TABLE_NM = '{_BA}' AND TARGET_ROW_ID = @a;", 'PROOF_ADMIN'),
  ('지급의 승인 기록이 다른 관리자의 것', _LAST(_PAY) + f"UPDATE {_LOG} SET ADMIN_USER_ID = 7777 WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r;", 'PROOF_ADMIN'),
+ ('지급의 승인 기록만 지우고 순번과 앞 값을 다시 이음', _LAST(_PAY) + f"DELETE FROM {_LOG} WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r AND JSON_VALUE(REFERENCE_JSON, '$.proof.kind') = 'PAYMENT_APPROVED'; SET @m = (SELECT JSON_VALUE(REFERENCE_JSON, '$.proof.mac') FROM {_LOG} WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r AND JSON_VALUE(REFERENCE_JSON, '$.proof.kind') = 'PAYMENT_REQUESTED'); UPDATE {_LOG} SET REFERENCE_JSON = JSON_SET(REFERENCE_JSON, '$.proof.seq', 2, '$.proof.prev', @m) WHERE ADMIN_ACTION_LOG_ID = @p;", 'PROOF_ORDER'),
+ ('멈춘 계좌를 새 버전 없이 다시 승인', _COPY('ACCOUNT_SUSPENDED') + ' ' + _COPY('ACCOUNT_APPROVED', "REPEAT('c', 64)"), 'PROOF_ORDER'),
  ('기록이 가리키는 지급이 없음', _LAST(_PAY) + f"UPDATE {_LOG} SET TARGET_ROW_ID = 99999999 WHERE TARGET_TABLE_NM = '{_PAY}' AND TARGET_ROW_ID = @r;", 'PROOF_TARGET_GONE'),
  ('비밀키가 없는 동안 계좌를 멈춤 (알림)', _COPY('ACCOUNT_SUSPENDED', 'NULL', 'NULL') + _STOP, 'NOTICE_PROOF_WITHOUT_KEY')]
 # 지급 3번(협력사 확인)에 요청했다가 거둔 기록 두 줄
