@@ -24,11 +24,11 @@ _SL['check'] = [
  "`REVERSED_SUPPLY_LEDGER_ID IS NULL OR REASON_NOTE_CN IS NOT NULL` (정정이면 사유)",
  '테이블 간 조건 (앱 검사 + 매일 검증, IC-526 A, IC-602 A): 포장재 사용은 포장재 품목만, 수선 사용은 수선 부자재만. 업체 반품, 매각, 폐기는 처분 작업의 종류와 같아야 하고, 처분 작업 줄의 수량 합계와 원장 증감이 같아야 한다. 업체 반품은 업체 반품·차감 건과 매입 원장의 줄어든 금액까지 이어져야 한다. 정정 행은 원래 행과 사유, 현재고, 수량이 같다']
 _SL['cols'].append(('창고 이동', [
-  ('STOCK_TRANSFER_NO', '재고 이동 번호', 'Stock Transfer Number', 'VARCHAR(13)', 'Y', '', 'CK (형식), CK (테이블 수준)', '`ST` + 연월일 6자리 + `-` + 순번 4자리. 이동 하나의 보냄, 받음, 분실 정리, 파손 폐기, 정정이 모두 같은 번호를 갖는다 (IC-603 A).'),
+  ('STOCK_TRANSFER_NO', '재고 이동 번호', 'Stock Transfer Number', 'VARCHAR(13)', 'Y', '', 'CK (형식), CK (테이블 수준)', '`TF` + 연월일 6자리 + `-` + 순번 4자리. 이동 하나의 보냄, 받음, 분실 정리, 파손 폐기, 정정이 모두 같은 번호를 갖는다 (IC-603 A).'),
   ('COUNTERPART_SUPPLY_STOCK_ID', '상대 창고의 운영자재 현재고 식별 번호', 'Counterpart Supply Stock Identifier', 'BIGINT', 'Y', '', 'FK → `INV_SUPPLY_STOCK`, CK (테이블 수준)', '보낸 줄이면 받을 창고, 받은 줄이면 보낸 창고. 같은 품목의 다른 창고인지는 앱 검사 (IC-603 A).')]))
 _SL['check'] += ["`(SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN')) = (COUNTERPART_SUPPLY_STOCK_ID IS NOT NULL) AND (COUNTERPART_SUPPLY_STOCK_ID IS NULL OR COUNTERPART_SUPPLY_STOCK_ID <> SUPPLY_STOCK_ID)` (상대는 다른 현재고, IC-603 A)",
  "`(SUPPLY_LEDGER_REASON_CD NOT IN ('TRANSFER_OUT', 'TRANSFER_IN') OR STOCK_TRANSFER_NO IS NOT NULL) AND (STOCK_TRANSFER_NO IS NULL OR SUPPLY_LEDGER_REASON_CD IN ('TRANSFER_OUT', 'TRANSFER_IN', 'STOCKTAKE_ADJUSTMENT', 'DISPOSAL'))` (이동 줄은 번호 필수, IC-603 A)",
- "`STOCK_TRANSFER_NO IS NULL OR STOCK_TRANSFER_NO REGEXP '^ST[0-9]{6}-[0-9]{4}$'` (IC-603 A)",
+ "`STOCK_TRANSFER_NO IS NULL OR STOCK_TRANSFER_NO REGEXP '^TF[0-9]{6}-[0-9]{4}$'` (IC-603 A)",
  '창고 이동 (IC-603 A): 받음, 분실 정리, 취소는 보낸 줄을 `FOR UPDATE`로 먼저 잠그고, 같은 트랜잭션에서 받은 합 + 이번 수량 ≤ 보낸 수량을 확인한 뒤에만 넣는다. 넘으면 그 트랜잭션을 거절한다. 매일 검증은 덧붙인 확인일 뿐이다. 취소는 받은 줄이 하나도 없을 때 보낸 줄의 정정 행 하나로만 한다']
 _SL['idx'] += ['IX `IX_INV_SUPPLY_LEDGER_STOCK_TRANSFER_NO` (`STOCK_TRANSFER_NO`)', 'IX `IX_INV_SUPPLY_LEDGER_COUNTERPART_SUPPLY_STOCK_ID` (`COUNTERPART_SUPPLY_STOCK_ID`, FK)']
 _P4.edit(_SL, 'LEDGER_KEY_VAL', add='창고 이동은 `TRANSFER_OUT:{이동 번호}`(이동마다 한 번), `TRANSFER_IN:{이동 번호}:{요청 키}`(같은 요청을 두 번 보내도 한 번) (IC-603 A).')
