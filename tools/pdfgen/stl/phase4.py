@@ -207,7 +207,8 @@ CODES['OPENING_BALANCE_TYPE_CD'] = vals(('ITEM_COST', '품목 원가', 'Item Cos
 CODES['OPENING_BALANCE_BASIS_CD'] = vals(('PURCHASE_EVIDENCE', '매입 증빙', 'Purchase Evidence', ''), ('ACCOUNTING_BOOK', '회계 장부', 'Accounting Book', ''), ('LEDGER_TOTAL', '원장 합계', 'Ledger Total', ''), ('ESTIMATE', '추정', 'Estimate', '승인 화면에 건수와 금액을 따로 보임'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움'))
 CODES['OPENING_BALANCE_STATUS_CD'] = vals(('DRAFT', '작성', 'Draft', ''), ('APPROVED', '승인', 'Approved', ''), ('SUPERSEDED', '대체됨', 'Superseded', ''))
 _val('ADJUSTMENT_TYPE_CD', ('TRANSIT_LOSS', '운송 중 분실 손실', 'Transit Loss', '배에서 사라진 물건. 물건값, 운임, 관세를 줄마다 나눠 적는다. 키 `TRANSIT_LOSS:{선적 상품 ID}:{GOODS 또는 FREIGHT 또는 DUTY}`. 돌려받은 관세, 보험금, 배상금은 손실 회수 줄이 이 줄을 가리킨다. 회계 처리를 검토하기 전에는 서버가 막는다 [확인 필요: 회계] (WC-445 조건부 A)'))
-P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS')]  # 번호는 맨 뒤
+_val('BANK_MATCH_TARGET_CD', ('CARGO_LOSS_CLAIM', '해외 운송 손실 청구', 'Cargo Loss Claim', '보험금, 관세 환급, 운송사 배상 입금 (WC-453 A)'))
+P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
