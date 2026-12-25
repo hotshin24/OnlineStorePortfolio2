@@ -555,7 +555,7 @@ class CouponPolicyTest {
         job("PRM_COUPON_EXPIRE");
         clock.set(at);
         var run = batches.expire();
-        assertThat(run.batchRunStatusCd).isEqualTo("SUCCESS");
+        assertThat(run.batchRunStatusCd).isEqualTo("SUCCEEDED");
         assertThat(state(done) + state(held) + state(left)).isEqualTo("EXPIRED1RESERVED1AVAILABLE0");
         assertThat(jdbc.queryForObject("SELECT BATCH_RUN_ID FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID = ? AND COUPON_EVENT_TYPE_CD = 'EXPIRED'", Long.class, done)).isEqualTo(run.batchRunId);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE WHERE DISCOUNT_POLICY_DAILY_STAT_CHANGE_ID > ? AND STAT_METRIC_CD = 'EXPIRED_COUPON_CNT'",
@@ -619,7 +619,7 @@ class CouponPolicyTest {
         broken("APPROVAL_SELF", "PRM_DISCOUNT_POLICY_APPROVAL_HIST:" + round, now, "UPDATE PRM_DISCOUNT_POLICY SET REGISTERED_BY_ADMIN_USER_ID = 7 WHERE DISCOUNT_POLICY_NO = '" + no + "'");
 
         job("PRM_DAILY_CHECK");
-        assertThat(batches.dailyCheck().batchRunStatusCd).isEqualTo("SUCCESS");   // 위반이 있어도 실행은 성공이고 결과 요약에 남는다
+        assertThat(batches.dailyCheck().batchRunStatusCd).isEqualTo("SUCCEEDED");   // 위반이 있어도 실행은 성공이고 결과 요약에 남는다
     }
 
     /** 한 트랜잭션에서 어긋나게 하고 규칙이 잡는지 본 뒤 되돌린다. 고치기 전에는 걸리지 않아야 한다 */
