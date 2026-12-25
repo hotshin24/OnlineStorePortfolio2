@@ -370,7 +370,7 @@ class PaymentExceptionTest {
     }
 
     @Test
-    @DisplayName("결과 불명 예외: 완료 확정(PG 취소 거래 번호) → 취소·요청 완료, 재전송은 받지 않음 (IM-498 A)")
+    @DisplayName("결과 불명 예외: PG 조회로 취소가 확인될 때만 완료 확정, 확인되지 않으면 완료도 실패도 409, 재전송은 받지 않음 (IM-498 A, 대기-27 A)")
     void confirmCompleted() {
         Paid p = paidOrder(1, 2);
         long item = requestItems(p.orderId()).get(0);
@@ -379,10 +379,27 @@ class PaymentExceptionTest {
         long amt = l(cancel(cno).get("REFUND_AMT"));
         assertThat(l(payment(p.paymentId()).get("REFUND_PENDING_AMT"))).isEqualTo(amt);   // 결과를 모르므로 잡아 둔다
         assertThat(code(() -> refunds.resend(id, ROOT, null))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);   // 결과 불명은 바로 재전송 안 함
-        assertThat(code(() -> refunds.confirmCompleted(id, ROOT, " ", null))).isEqualTo(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID);
-        assertThat(code(() -> refunds.confirmCompleted(id, ROOT, "tx-1", "FAILED"))).isEqualTo(ErrorCode.PAYMENT_STATE_CHANGED);
+        assertThat(code(() -> refunds.confirmCompleted(id, ROOT, "FAILED"))).isEqualTo(ErrorCode.PAYMENT_STATE_CHANGED);
+        // PG의 답이 없거나, 끝나지 않았거나, 금액이 다르거나, 그 취소가 없으면 완료로 정하지 못한다 (대기-27 A)
+        List<FakePgClient.CancelOutcome> noEvidence = List.of(
+                x -> { throw new PgUnknownResultException("timeout"); },
+                x -> new PgCancel("IN_PROGRESS", null, amt, null, 0, 0, 0, null, null),
+                x -> new PgCancel("DONE", "tx-other", amt - 1, null, 0, 0, 0, null, null),
+                x -> { throw new com.shop.payment.pg.PgNotFoundException("none"); });
+        for (FakePgClient.CancelOutcome o : noEvidence) {
+            pg.prepareCancelInquiry(cno, o);
+            assertThat(code(() -> refunds.confirmCompleted(id, ROOT, "UNKNOWN"))).isEqualTo(ErrorCode.PAYMENT_EVIDENCE_REQUIRED);
+        }
+        // PG에서 취소됐거나 모르면 실패로도 정하지 못한다: 새 취소번호가 나가 환불이 두 번 되는 것을 막는다
+        pg.prepareCancelInquiry(cno, noEvidence.get(0));
+        assertThat(code(() -> refunds.confirmFailed(id, ROOT, "UNKNOWN"))).isEqualTo(ErrorCode.PAYMENT_EVIDENCE_REQUIRED);
+        pg.prepareCancelInquiry(cno, x -> new PgCancel("DONE", "tx-cancel-001", amt, null, 0, 0, 0, null, null));
+        assertThat(code(() -> refunds.confirmFailed(id, ROOT, "UNKNOWN"))).isEqualTo(ErrorCode.PAYMENT_EVIDENCE_REQUIRED);
+        assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN");
+        assertAmounts(p, amt, 0);
+        assertThat(count("SELECT COUNT(*) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_ID = ?", p.paymentId())).isEqualTo(1);
 
-        RefundProcessor.ManualResult r = refunds.confirmCompleted(id, ROOT, "tx-cancel-001", "UNKNOWN");
+        RefundProcessor.ManualResult r = refunds.confirmCompleted(id, ROOT, "UNKNOWN");
         assertThat(r.refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
         assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "COMPLETED").containsEntry("PG_CANCEL_TRANSACTION_NO", "tx-cancel-001");
         assertThat(detail(cno).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
@@ -398,6 +415,7 @@ class PaymentExceptionTest {
         long item = requestItems(p.orderId()).get(0);
         String cno = unknownException(p, item);
         long refundId = l(refundOf(item).get("REFUND_REQUEST_ID"));
+        pg.prepareCancelInquiry(cno, x -> { throw new com.shop.payment.pg.PgNotFoundException("none"); });
         RefundProcessor.ManualResult r = refunds.confirmFailed(cancelId(cno), ROOT, "UNKNOWN");
         assertThat(r.refund().refundRequestStatusCd()).isEqualTo("REQUESTED");
         assertThat(cancel(cno).get("PAYMENT_REFUND_PROCESS_STATUS_CD")).isEqualTo("FAILED");
@@ -462,33 +480,72 @@ class PaymentExceptionTest {
                 + " WHERE p.PAYMENT_NO = ?", paymentNo);
     }
 
+    private static PaymentExceptionService.ManualConfirm close(String result, String memo) {
+        return new PaymentExceptionService.ManualConfirm(result, memo, null);
+    }
+
     @Test
-    @DisplayName("수동 확정: 실패(경로 MANUAL·사유 PG_ERROR, 확정 사유 = 메모), 승인(주문 결제 완료·출고 요청), 확정 없이 완료, 입력 검사")
-    void manualConfirm() {
-        String a = unknownPayment("pk-" + key());
-        assertThat(code(() -> exceptions.manualConfirm(ROOT, a, new PaymentExceptionService.ManualConfirm("FAILED", "USER_ABORTED", null, null, null, "x", null))))
-                .isEqualTo(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID);
-        assertThat(code(() -> exceptions.manualConfirm(ROOT, a, new PaymentExceptionService.ManualConfirm("FAILED", "PG_ERROR", null, null, null, " ", null))))
-                .isEqualTo(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID);
-        exceptions.manualConfirm(ROOT, a, new PaymentExceptionService.ManualConfirm("FAILED", "PG_ERROR", null, null, null,
-                "PG 고객센터 확인 결과 승인 내역 없음", "UNKNOWN"));
-        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "FAILED").containsEntry("PAYMENT_FAILURE_REASON_CD", "PG_ERROR")
-                .containsEntry("RESULT_CONFIRM_ROUTE_CD", "MANUAL").containsEntry("RESULT_CONFIRM_REASON_CN", "PG 고객센터 확인 결과 승인 내역 없음")
-                .containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT).containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
-        assertThat(code(() -> exceptions.manualConfirm(ROOT, a, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "다시", null))))
-                .isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
+    @DisplayName("결과를 모르는 결제: 관리자가 승인·실패를 고르거나 모르는 채로 닫으면 409, 결제·주문·재고·예외는 그대로. PG에 거래가 없다는 답을 받으면 실패로 닫힘 (대기-27 A)")
+    void unknownNeedsEvidence() {
+        String pk = "pk-" + key();
+        String a = unknownPayment(pk);
+        Map<String, Object> before = processing(a);
+        for (String result : List.of("APPROVED", "FAILED", "NONE"))
+            assertThat(code(() -> exceptions.manualConfirm(ROOT, a, close(result, "PG 화면에서 봤다고 함")))).as(result).isEqualTo(ErrorCode.PAYMENT_EVIDENCE_REQUIRED);
+        assertThat(processing(a)).isEqualTo(before);
+        // PG가 처리 중이라고만 답해도 닫히지 않는다
+        pg.prepareInquiry(pk, r -> new PgPayment("IN_PROGRESS", pk, null, null, null, 0L, 0L, null, null, null, null, null, r.orderId()));
+        assertThat(exceptions.inquire(ROOT, a).resolved()).isFalse();
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_RESOLVED_AT", null).containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
+        // 다른 결제의 승인 거래는 증거가 아니다
+        pg.prepareInquiry(pk, r -> FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), pk, "20260101-AAAAAA001", 1000), OffsetDateTime.now()));
+        PaymentExceptionService.Done other = exceptions.inquire(ROOT, a);
+        assertThat(other.resolved()).isFalse();
+        assertThat(other.note()).contains("이 결제의 것이 아닙니다");
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("ORDER_STATUS_CD", "PAYMENT_PENDING");
+        // 거래 없음도 PG의 답이다
+        pg.prepareInquiry(pk, r -> { throw new com.shop.payment.pg.PgNotFoundException("no payment"); });
+        assertThat(exceptions.inquire(ROOT, a).resolved()).isTrue();
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "FAILED").containsEntry("RESULT_CONFIRM_ROUTE_CD", "PG_INQUIRY")
+                .containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT);
+        assertThat(code(() -> exceptions.manualConfirm(ROOT, a, close("NONE", "다시")))).isEqualTo(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN);
+    }
 
-        String b = unknownPayment("pk-" + key());
-        long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, b);
-        PaymentExceptionService.Done d = exceptions.manualConfirm(ROOT, b, new PaymentExceptionService.ManualConfirm("APPROVED", null, amt,
-                NOW.minusMinutes(30), "pg-tx-manual-1", "PG 관리자 화면에서 승인 확인", "UNKNOWN"));
-        assertThat(d.paymentStatusCd()).isEqualTo("APPROVED");
-        assertThat(processing(b)).containsEntry("RESULT_CONFIRM_ROUTE_CD", "MANUAL").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
-        assertThat(l(processing(b).get("APPROVED_AMT"))).isEqualTo(amt);
+    @Test
+    @DisplayName("이미 실패로 정해진 결제에 남은 예외는 메모를 적고 닫는다. 결제 상태는 그대로, 메모가 없으면 400")
+    void closeDecided() {
+        String pk = "pk-" + key();
+        String a = unknownPayment(pk);
+        pg.prepareInquiry(pk, r -> { throw new com.shop.payment.pg.PgNotFoundException("no payment"); });
+        exceptions.inquire(ROOT, a);
+        reopen(a);
+        assertThat(code(() -> exceptions.manualConfirm(ROOT, a, close("NONE", " ")))).isEqualTo(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID);
+        assertThat(exceptions.manualConfirm(ROOT, a, close("NONE", "고객에게 안내함")).resolved()).isTrue();
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "FAILED").containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT);
+    }
 
-        String c = unknownPayment("pk-" + key());
-        exceptions.manualConfirm(ROOT, c, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "고객 안내만 함", null));
-        assertThat(processing(c)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID", ROOT);
+    @Test
+    @DisplayName("동시성: 관리자 두 명이 동시에 PG에 다시 조회 → 승인은 한 번만 반영되고 출고 요청·결제 완료 알림도 한 번 (대기-27 A)")
+    void concurrentInquire() throws Exception {
+        String pk = "pk-" + key();
+        String a = unknownPayment(pk);
+        long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, a);
+        pg.prepareInquiry(pk, r -> FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), pk, r.orderId(), amt), OffsetDateTime.now()));
+        java.util.concurrent.atomic.AtomicInteger resolved = new java.util.concurrent.atomic.AtomicInteger();
+        Callable<?> c = () -> {
+            if (exceptions.inquire(ROOT, a).resolved()) resolved.incrementAndGet();
+            return null;
+        };
+        assertThat(race(c, c)).allMatch(x -> x.equals("OK") || x.equals("PAYMENT_EXCEPTION_NOT_OPEN"));
+        assertThat(resolved).hasValue(1);
+        assertThat(processing(a)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ORDER_STATUS_CD", "SHIPMENT_REQUESTED");
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, a);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId)).isEqualTo(1);
+    }
+
+    private void reopen(String paymentNo) {
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID SET pr.MANUAL_CHECK_RESOLVED_AT = NULL,"
+                + " pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = NULL WHERE p.PAYMENT_NO = ?", paymentNo);
     }
 
     @Test
@@ -515,14 +572,16 @@ class PaymentExceptionTest {
     void unmappedCardAfterResolved() {
         String pk = "pk-" + key();
         String no = unknownPayment(pk);
-        exceptions.manualConfirm(ROOT, no, new PaymentExceptionService.ManualConfirm("NONE", null, null, null, null, "고객 안내만 함", null));
+        // 앞 예외가 끝난 상태를 만든다. 지금은 화면으로 이렇게 닫을 수 없지만(대기-27 A) 그 전에 닫힌 행이 남아 있을 수 있다
+        jdbc.update("UPDATE PAY_PAYMENT_PROCESSING pr JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID SET pr.MANUAL_CHECK_RESOLVED_AT = ?,"
+                + " pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID = ? WHERE p.PAYMENT_NO = ?", NOW, ROOT, no);
         long amt = jdbc.queryForObject("SELECT REQUEST_AMT FROM PAY_PAYMENT WHERE PAYMENT_NO = ?", Long.class, no);
         pg.prepareInquiry(pk, r -> {
             PgPayment a = FakePgClient.cardApproval(new FakePgClient.Request(r.pgCd(), pk, r.orderId(), amt), OffsetDateTime.now());
             PgPayment.Card c = a.card();
             return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
                     new PgPayment.Card(c.amount(), "ZZ", c.acquirerCode(), c.number(), c.installmentPlanMonths(), c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
-                    a.easyPay(), a.receiptUrl());
+                    a.easyPay(), a.receiptUrl(), a.orderId());
         });
         assertThat(exceptions.inquire(ROOT, no).resolved()).isFalse();
         assertThat(processing(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("MANUAL_CHECK_REASON_CD", "PG_CODE_UNMAPPED").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
@@ -672,7 +731,7 @@ class PaymentExceptionTest {
         assertThat(refunds.inquireCancel(id)).isEqualTo(Result.INQUIRY_LIMIT);
         assertThat(detail(cno)).containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
         assertAmounts(p, amt, 0);
-        assertThat(refunds.confirmCompleted(id, ROOT, "tx-late", "UNKNOWN").refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
+        assertThat(refunds.confirmCompleted(id, ROOT, "UNKNOWN").refund().refundRequestStatusCd()).isEqualTo("COMPLETED");
         assertAmounts(p, 0, amt);
     }
 

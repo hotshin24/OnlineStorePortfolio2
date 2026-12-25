@@ -456,7 +456,7 @@ class PaymentBatchTest {
         PgPayment.Card c = a.card();
         return new PgPayment(a.status(), a.paymentKey(), a.lastTransactionKey(), a.method(), a.approvedAt(), a.totalAmount(), a.balanceAmount(), a.discountAmount(), a.isPartialCancelable(),
                 new PgPayment.Card(c.amount(), c.issuerCode(), c.acquirerCode(), c.number(), -1, c.isInterestFree(), c.interestPayer(), c.approveNo(), c.useCardPoint(), c.cardType(), c.ownerType(), c.authMethod()),
-                a.easyPay(), a.receiptUrl());
+                a.easyPay(), a.receiptUrl(), a.orderId());
     }
 
     @Test
@@ -507,6 +507,20 @@ class PaymentBatchTest {
         webhooks.processInbox();
         assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "APPLIED");
         assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("APPROVED");
+    }
+
+    @Test
+    @DisplayName("웹훅: 결제사가 알려 준 거래가 다른 주문의 것이면 결제를 바꾸지 않고 운영 검토로 (대기-27 A)")
+    void webhookOtherOrder() throws Exception {
+        String orderNo = newOrder();
+        String no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        pg.prepareInquiry(pk, r -> approval(pk, "20260101-AAAAAA001"));
+        assertThat(postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00+09:00"))).isEqualTo(200);
+        webhooks.processInbox();
+        assertThat(inbox(no)).containsEntry("WEBHOOK_PROCESSING_STATUS_CD", "NEEDS_REVIEW").containsEntry("WEBHOOK_PROCESSING_REASON_CD", "TARGET_MISMATCH");
+        assertThat(payment(no).get("PAYMENT_STATUS_CD")).isEqualTo("UNKNOWN");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
     }
 
     @Test

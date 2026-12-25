@@ -466,12 +466,36 @@ public class RefundProcessor {
     }
 
     /**
-     * 결과 불명으로 예외에 넘긴 취소의 완료 확정 (구현 IM-498 A): 운영자가 PG 화면에서 취소를 확인하고 PG 취소 거래 번호를 넣는다.
+     * 결과 불명 취소를 확정하기 전에 PG에 다시 묻는다 (대기-27 A). PG의 답이 증거다: 취소됨이면 그 응답, 그 번호의 취소가 없음이면 null.
+     * 답이 없거나 끝나지 않은 상태면 아무것도 정하지 않고 409. 증거 없이 실패로 정하면 새 취소번호가 나가 환불이 두 번 될 수 있다.
+     */
+    private PgCancel evidence(long paymentRefundId, String seenStatusCd) {
+        PaymentRefundRow c = mapper.findCancel(paymentRefundId);
+        seen(c, seenStatusCd);
+        if (!openException(c)) throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외 처리를 기다리는 취소가 아닙니다.");
+        String why;
+        try {
+            PgCancel f = pg(c.pgCd).inquireCancel(c.pgCd, c.pgTransactionNo, c.cancelNo);
+            if (f != null && f.done() && f.cancelAmount() == c.refundAmt && f.transactionKey() != null && !f.transactionKey().isBlank()) return f;
+            why = f != null && f.done() ? "PG의 취소 금액이나 거래 번호가 우리 취소와 맞지 않습니다" : "PG가 아직 끝나지 않은 상태로 답했습니다";
+        } catch (PgNotFoundException e) {
+            return null;
+        } catch (PgUnknownResultException e) {
+            why = "PG가 응답하지 않습니다";
+        } catch (RuntimeException e) {
+            log.warn("관리자 PG 취소 조회 오류: cancel={}", c.cancelNo, e);
+            why = "PG 조회 오류 " + e.getClass().getSimpleName();
+        }
+        throw new BusinessException(ErrorCode.PAYMENT_EVIDENCE_REQUIRED, "취소 결과를 확인하지 못해 정할 수 없습니다. " + why + ".");
+    }
+
+    /**
+     * 결과 불명으로 예외에 넘긴 취소의 완료 확정 (구현 IM-498 A, 대기-27 A): PG 조회에서 취소가 확인될 때만. 거래 번호는 PG가 준 값을 쓴다.
      * 자동 완료와 같은 반영(처리 중 → 취소 누계, 요청 완료 누계) 뒤 환불 요청을 다시 판정한다.
      */
-    public ManualResult confirmCompleted(long paymentRefundId, long adminId, String pgCancelTransactionNo, String seenStatusCd) {
-        if (pgCancelTransactionNo == null || pgCancelTransactionNo.isBlank() || pgCancelTransactionNo.length() > 100)
-            throw new BusinessException(ErrorCode.PAYMENT_MANUAL_INPUT_INVALID, "PG 취소 거래 번호(1~100자)가 필요합니다.");
+    public ManualResult confirmCompleted(long paymentRefundId, long adminId, String seenStatusCd) {
+        PgCancel found = evidence(paymentRefundId, seenStatusCd);
+        if (found == null) throw new BusinessException(ErrorCode.PAYMENT_EVIDENCE_REQUIRED, "PG에 이 취소가 없습니다. 완료로 정할 수 없습니다.");
         return tx.execute(st -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
@@ -482,16 +506,20 @@ public class RefundProcessor {
                 throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 결과 불명 취소만 완료로 확정할 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
             c.expectStatusCd = "UNKNOWN";
             mapper.resolveCancelManual(c.paymentRefundId, now, adminId, new Audited() {});
-            completed(c, new PgCancel("DONE", pgCancelTransactionNo.strip(), c.refundAmt, null, 0, 0, 0, null, null), now);
+            completed(c, new PgCancel("DONE", found.transactionKey().strip(), c.refundAmt, null, 0, 0, 0, null, null), now);
             return new ManualResult(paymentRefundId, "COMPLETED", rejudgeLocked(c.refundRequestId, false, now), null);
         });
     }
 
     /**
-     * 실패 확정 (구현 IM-498 A): 실패 행은 완료 정보만, 결과 불명 행은 실패로 바꾸고 처리 중 금액에서 뺀다.
+     * 실패 확정 (구현 IM-498 A, 대기-27 A): 실패 행은 PG가 이미 거절한 것이라 완료 정보만. 결과 불명 행은 PG에 그 취소가 없다는 답이 있을 때만
+     * 실패로 바꾸고 처리 중 금액에서 뺀다.
      * 환불 요청을 다시 판정해, 남은 금액을 보낼 수 있으면 요청으로 돌려 새 취소 행(새 취소번호)이 나간다 (PYC-170 A).
      */
     public ManualResult confirmFailed(long paymentRefundId, long adminId, String seenStatusCd) {
+        boolean asked = "UNKNOWN".equals(mapper.findCancel(paymentRefundId).paymentRefundProcessStatusCd);
+        if (asked && evidence(paymentRefundId, seenStatusCd) != null)
+            throw new BusinessException(ErrorCode.PAYMENT_EVIDENCE_REQUIRED, "PG에서 이미 취소됐습니다. 실패로 정하면 환불이 두 번 나갑니다.");
         return tx.execute(st -> {
             LocalDateTime now = now();
             PaymentRefundRow c0 = mapper.findCancel(paymentRefundId);
@@ -501,6 +529,7 @@ public class RefundProcessor {
             boolean unknown = "UNKNOWN".equals(c.paymentRefundProcessStatusCd);
             if (!(unknown || "FAILED".equals(c.paymentRefundProcessStatusCd)) || !openException(c))
                 throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외로 넘긴 실패·결과 불명 취소만 실패로 확정할 수 있습니다. 지금 " + c.paymentRefundProcessStatusCd);
+            if (unknown && !asked) throw new BusinessException(ErrorCode.PAYMENT_STATE_CHANGED, "취소가 다른 처리에서 바뀌었습니다. 지금 UNKNOWN");
             if (unknown || c.retryPending()) {   // 처리 중 금액을 잡고 있는 행: 재시도도 멈추고 금액을 푼다
                 c.expectStatusCd = c.paymentRefundProcessStatusCd;
                 c.paymentRefundProcessStatusCd = "FAILED";

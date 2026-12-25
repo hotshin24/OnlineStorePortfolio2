@@ -523,6 +523,19 @@ public class PaymentService {
         }
     }
 
+    /**
+     * 결제 조회. 결과를 이 결제에 반영하기 전에, PG가 그 거래에 적어 둔 주문 번호가 우리 결제번호와 같은지 본다 (대기-27 A).
+     * 다른 결제의 거래를 이 결제의 승인으로 쓰지 못하게 관리자 조회, 결과 불명 배치, 웹훅이 모두 이것으로 조회한다.
+     */
+    PgPayment inquirePg(String pgCd, String paymentKey, String paymentNo) {
+        PgPayment r = pg(pgCd).inquire(pgCd, paymentKey, paymentNo);
+        if (r != null && !paymentNo.equals(r.orderId())) {
+            log.warn("PG 조회 결과가 다른 주문의 거래: payment={}, status={}", paymentNo, r.status());
+            throw new com.shop.payment.pg.PgOrderMismatchException("다른 주문의 거래");
+        }
+        return r;
+    }
+
     PgClient pg(String pgCd) {
         return pgClients.stream().filter(c -> c.supports(pgCd)).findFirst()
                 .orElseThrow(() -> new IllegalStateException("PG 어댑터가 없습니다: " + pgCd));
