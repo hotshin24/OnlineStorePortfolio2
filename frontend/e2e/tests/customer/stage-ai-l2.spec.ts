@@ -63,6 +63,15 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       s.note(`서버가 찾은 수 ${found}`);
       if (bag) {
         expect(found, "검은 숄더백 여섯에서 셋").toBe(i === 2 ? 6 : 3);
+        if (i === 3) {
+          // 줄어든 수와 조건의 출처는 서버가 준 것이다 (STB-159, 13번)
+          await expect(art.getByText("with your price filter").locator("..")).toContainText(/^6.*3/);
+          const l = art.getByRole("list", { name: "What we looked for" });
+          await expect(l).toContainText(/Type: .*\(from your photo\)/);
+          await expect(l).toContainText("Color: Black (from your photo)");
+          await expect(l).toContainText("Price: Under ₩1,400,000 (from your message)");
+          await expect(art.getByText(/We couldn't filter by/)).toHaveCount(0);
+        }
         if (i === 3) for (const x of ["₩1,350,000", "₩1,190,000", "₩1,090,000"]) await expect(art).toContainText(x);
       }
       expect(shown).toBeGreaterThanOrEqual(2);
