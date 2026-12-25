@@ -61,6 +61,9 @@ EDIT_N_992 = {('ORDER_POLICY', 'PAYMENT_DUE_ONE_CLICK'), ('ORDER_POLICY', 'PAYME
 assert EDIT_N_992 <= set(RANGE) and not (EDIT_N & EDIT_N_992)
 EDIT_N |= EDIT_N_992
 def rng(gc, k): return RANGE.get((gc, k), ('', ''))
+# 시드 뒤 V 파일이 수정을 막은 것. 시드(V19~V24)는 이미 적용돼 다시 만들지 않으므로 edit_yn은 처음 값 Y를 준다. 지금 상태는 edit_now로 읽는다 (CM-61 A)
+EDIT_N_LATER = {('STOCK_POLICY', 'STOCKTAKE_APPROVAL_QTY'): 'V48'}
+def edit_now(gc, k): return 'N' if (gc, k) in EDIT_N or (gc, k) in EDIT_N_LATER else 'Y'
 def edit_yn(gc, k): return 'N' if (gc, k) in EDIT_N else 'Y'
 # 승인 목록(공통 명명 정책 2026-12-21 NS-106)이 설명 전체를 확정한 키: 허용 범위 문장을 붙이지 않는다 (범위는 ATTR4·ATTR5 칸 그대로)
 DESC_FIXED = {('ADMIN_POLICY', 'AUTHENTICATION_FAILURE_LIMIT'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT')}
