@@ -17,6 +17,7 @@ import com.shop.sourcing.service.SourcingFiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -29,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +61,7 @@ public class SupplierPaymentService {
     /** 지급에 들어가는 줄 하나: 매입 확정, 되돌린 것, 합의한 차감 */
     public record Item(long purchaseLedgerId, String eventCd, BigDecimal qty, BigDecimal krwAmt, Long vendorReturnId) {}
 
-    private static final String PROOF = "증거 ", TABLE = "SCM_SUPPLIER_PAYMENT", STATUS = "SUPPLIER_PAYMENT_STATUS_CD";
+    private static final String TABLE = "SCM_SUPPLIER_PAYMENT", STATUS = "SUPPLIER_PAYMENT_STATUS_CD";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final BigDecimal TEN = BigDecimal.TEN;
 
@@ -265,7 +267,9 @@ public class SupplierPaymentService {
         SupplierPaymentRow p = lock(id, rowVer, "APPROVED");
         requireOther(p, adminUserId);
         ledger.requirePayable(ls.stream().map(r -> r.purchaseLedgerId).toList());   // 담은 뒤 검수를 정정해 수량이 줄었을 수 있다
-        int tried = attempts(p).size();
+        Set<String> used = new HashSet<>();   // 성공한 뒤 은행이 돌려보내면 한 이체 번호에 기록이 둘이라, 기록 수가 아니라 번호 수로 센다
+        for (JsonNode a : attempts(p)) used.add(a.get("transferReferenceNo").asString());
+        int tried = used.size();
         if (tried >= 99) throw conflict("송금 시도가 너무 많습니다. 이 지급을 취소하고 새로 작성하세요.");
         p.transferReferenceNo = tried == 0 ? p.supplierPaymentNo : p.supplierPaymentNo + "-" + (tried + 1);
         move(p, "SENDING", "송금 시작 " + p.transferReferenceNo, now());
@@ -279,11 +283,11 @@ public class SupplierPaymentService {
         SupplierPaymentRow p = lock(id(paymentNo), rowVer, "SENDING", "RESULT_UNKNOWN");
         requireOther(p, adminUserId);
         LocalDateTime now = now();
+        SourcingFiles.Stored f = files.putPdf("payment-evidence", bankProof);
+        ended(p, "PAID", null, f, adminUserId, now);
         p.paidAt = now;
         p.paidByAdminUserId = adminUserId;
-        // 증거 파일을 둘 칸을 정하는 중이라, 그때까지 경로와 지문을 상태 이력에 적는다
-        SourcingFiles.Stored f = files.putPdf("payment-evidence", bankProof);
-        move(p, "PAID", "은행에서 나간 것을 확인함. " + PROOF + f.path() + " SHA-256 " + HexFormat.of().formatHex(f.sha256()), now);
+        move(p, "PAID", "은행에서 나간 것을 확인함. 증거 파일 SHA-256 " + HexFormat.of().formatHex(f.sha256()), now);
     }
 
     @Transactional
@@ -301,17 +305,7 @@ public class SupplierPaymentService {
         SupplierPaymentRow p = lock(id(paymentNo), rowVer, "SENDING", "RESULT_UNKNOWN", "PAID");
         requireOther(p, adminUserId);
         LocalDateTime now = now();
-        StatusHistRow started = statusHistory.last(TABLE, p.supplierPaymentId, STATUS, "SENDING");
-        ArrayNode all = attempts(p);
-        ObjectNode a = all.addObject();
-        a.put("transferReferenceNo", p.transferReferenceNo);
-        a.put("startedAt", started.changedAt.toString());
-        a.put("startedByAdminUserId", Long.parseLong(started.getCreatedBy()));
-        a.put("endedAt", now.toString());
-        a.put("result", "PAID".equals(p.supplierPaymentStatusCd) ? "RETURNED" : "FAILED");
-        a.put("reason", why);
-        a.put("confirmedByAdminUserId", adminUserId);
-        p.transferAttemptJson = JSON.writeValueAsString(all);
+        ended(p, "PAID".equals(p.supplierPaymentStatusCd) ? "RETURNED" : "FAILED", why, null, adminUserId, now);
         p.paidAt = null;
         p.paidByAdminUserId = null;
         move(p, "FAILED", why, now);
@@ -341,15 +335,14 @@ public class SupplierPaymentService {
         return ids;
     }
 
-    /** 차감이 더 많으면 지급을 만들지 않고 다음 달로 넘긴다 */
     /** 완료 때 올린 은행 증거. 은행이 돌려보내 다시 보낸 지급이면 마지막 것 */
     @Transactional(readOnly = true)
     public byte[] bankProof(String paymentNo) {
-        StatusHistRow h = statusHistory.last(TABLE, id(paymentNo), STATUS, "PAID");
-        String r = h == null || h.statusChangeReasonCn == null ? "" : h.statusChangeReasonCn;
-        int i = r.indexOf(PROOF), j = r.indexOf(" SHA-256 ");
-        if (i < 0 || j < i) throw invalid("은행 증거 파일이 없습니다.");
-        return files.read(r.substring(i + PROOF.length(), j));
+        String path = null;
+        Object tried = mapper.findPayment(id(paymentNo)).get("TRANSFER_ATTEMPT_JSON");
+        if (tried != null) for (JsonNode a : JSON.readTree(tried.toString())) if (a.get("evidenceFilePath") != null) path = a.get("evidenceFilePath").asString();
+        if (path == null) throw invalid("은행 증거 파일이 없습니다.");
+        return files.read(path);
     }
 
     private String deemed(List<PurchaseLedgerRow> ls) {
@@ -371,6 +364,25 @@ public class SupplierPaymentService {
     /** 공급가액의 10%, 원 미만 버림 (WC-408 A) */
     static BigDecimal suggestedVat(BigDecimal supply) {
         return supply.divide(TEN, 0, RoundingMode.FLOOR);
+    }
+
+    /** 끝난 송금 시도를 기록 끝에 더한다. 앞의 기록은 고치지 않는다. result: PAID, FAILED, RETURNED */
+    private void ended(SupplierPaymentRow p, String result, String reason, SourcingFiles.Stored evidence, long adminUserId, LocalDateTime now) {
+        StatusHistRow started = statusHistory.last(TABLE, p.supplierPaymentId, STATUS, "SENDING");
+        ArrayNode all = attempts(p);
+        ObjectNode a = all.addObject();
+        a.put("transferReferenceNo", p.transferReferenceNo);
+        a.put("startedAt", started.changedAt.toString());
+        a.put("startedByAdminUserId", Long.parseLong(started.getCreatedBy()));
+        a.put("endedAt", now.toString());
+        a.put("result", result);
+        if (reason != null) a.put("reason", reason);
+        a.put("confirmedByAdminUserId", adminUserId);
+        if (evidence != null) {
+            a.put("evidenceFilePath", evidence.path());
+            a.put("evidenceSha256", HexFormat.of().formatHex(evidence.sha256()));
+        }
+        p.transferAttemptJson = JSON.writeValueAsString(all);
     }
 
     private static ArrayNode attempts(SupplierPaymentRow p) {
