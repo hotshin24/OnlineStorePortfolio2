@@ -18,7 +18,7 @@ import java.util.List;
 public class SourcingDailyCheckService {
 
     public static final String JOB = "SCM_SOURCING_DAILY_CHECK";
-    public static final List<String> RULES = List.of("ORDER_PLAN_QTY", "PLAN_RECEIVED", "PLAN_INSPECTED", "ORDER_LINE_RECEIVED", "ORDER_STATUS", "ISSUED_DOCUMENT", "EDITED_BY_OTHER",
+    public static final List<String> RULES = List.of("ORDER_PLAN_QTY", "PLAN_RECEIVED", "PLAN_INSPECTED", "RECEIPT_INSPECTED", "ORDER_LINE_RECEIVED", "ORDER_STATUS", "ISSUED_DOCUMENT", "EDITED_BY_OTHER",
             "OPEN_RECEIPT_DUPLICATE", "LOT_ITEM", "NOTICE_OVERDUE", "DEFECT_PHOTO", "TERMINATED_SUPPLIER");
 
     private final BatchRunner runner;

@@ -414,6 +414,21 @@ class PurchaseToStockTest {
     }
 
     @Test
+    @DisplayName("단가 변경을 올린 뒤 40장이 들어오면 금액 증감이 달라져 결재를 거절한다 (23번이 찾음). 새로 올리면 60장만 새 단가")
+    void priceChangeStaleAfterReceipt() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        long old = ready(no, new ChangeForm("PRICE_CHANGE", "원단값 인상", "SUPPLIER", NOW, null, null, List.of(new LineChange(1, null, null, dec(40000)))));
+        receive(no, Map.of(M, 40));
+        code(() -> { changes.approve(APPROVER, old); return null; }, ErrorCode.PURCHASE_ORDER_CHANGE_STALE);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_PURCHASE_ORDER_LINE l JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID WHERE o.PURCHASE_ORDER_NO = ?", Integer.class, no)).as("되돌려짐").isEqualTo(2);
+        as(() -> { changes.reject(APPROVER, old, "수량이 달라짐"); return null; });
+        change(no, new ChangeForm("PRICE_CHANGE", "원단값 인상", "SUPPLIER", NOW, null, null, List.of(new LineChange(1, null, null, dec(40000)))));
+        assertThat(jdbc.queryForObject("SELECT AMOUNT_CHANGE_AMT FROM SCM_PURCHASE_ORDER_CHANGE WHERE PURCHASE_ORDER_CHANGE_ID > ?", BigDecimal.class, old)).isEqualByComparingTo("120000");
+        assertConsistent(no);
+    }
+
+    @Test
     @DisplayName("일부를 받은 뒤 단가를 올리면 남은 수량만 새 단가의 새 줄로 옮겨진다. 받은 40장은 옛 단가 그대로이고 남은 60장은 새 줄로 받는다")
     void priceChangeAfterPartialReceipt() {
         long sp = supplier("LARGE");
@@ -542,6 +557,24 @@ class PurchaseToStockTest {
     }
 
     @Test
+    @DisplayName("나눠 받은 입고의 정정 (23번이 찾음): 10장씩 두 번 받고 첫 입고만 검수했으면 첫 입고를 0장으로 못 고친다. 둘째 입고는 0장으로 고칠 수 있다")
+    void correctionOfSplitReceipt() {
+        long sp = supplier("LARGE");
+        String no = confirmed(sp, 100, 80);
+        long pm = plan(no, M);
+        String first = receive(no, Map.of(M, 10)), second = receive(no, Map.of(M, 10));
+        String in = as(() -> inspections.register(first, null, null));
+        as(() -> { inspections.save(in, iver(in), List.of(new Checked(pm, "202611", 10, 0, null, 0, 0))); return null; });
+        as(() -> inspections.complete(in, iver(in)));
+        code(() -> receipts.correct(first, "0장", List.of(new Corrected(pm, 0))), ErrorCode.RECEIPT_STATE_CONFLICT);
+        code(() -> receipts.correct(first, "9장", List.of(new Corrected(pm, 9))), ErrorCode.RECEIPT_STATE_CONFLICT);
+        assertConsistent(no);
+        as(() -> receipts.correct(second, "오지 않음", List.of(new Corrected(pm, 0))));
+        assertThat(jdbc.queryForObject("SELECT RECEIVED_QTY FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", Integer.class, pm)).isEqualTo(10);
+        assertConsistent(no);
+    }
+
+    @Test
     @DisplayName("정정: 100장을 98장으로 고치면 원장이 되돌리고 다시 적힌다. 검수한 수량보다 적게는 안 되고, 검수도 정정할 수 있다")
     void corrections() {
         long sp = supplier("LARGE");
@@ -603,7 +636,7 @@ class PurchaseToStockTest {
             return inspections.complete(in, iver(in));
         });
         code(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; }, ErrorCode.SUPPLIER_STATE_CONFLICT);   // 아직 치르지 않은 대금이 있음 (28번)
-        jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ?", sp);   // 지급은 SupplierPaymentTest가 본다. 여기서는 모두 치른 것으로
+        jdbc.update("DELETE FROM SCM_PURCHASE_LEDGER WHERE SUPPLIER_VENDOR_ID = ? ORDER BY PURCHASE_LEDGER_ID DESC", sp);   // 대금을 모두 치른 뒤 (매입·지급은 PayableTest가 본다)
         as(() -> { suppliers.changeTradeStatus(sp, sver(sp), "TERMINATED", "거래 종료", LocalDate.of(2026, 12, 6)); return null; });
         Map<String, Object> s = jdbc.queryForMap("SELECT PII_RETENTION_REASON_CD, PII_RETENTION_END_DT, CONTACT_JSON_ENC FROM SCM_SUPPLIER WHERE EXTERNAL_VENDOR_ID = ?", sp);
         assertThat(s.get("PII_RETENTION_REASON_CD")).isEqualTo("SUPPLIER_CONTACT");
@@ -671,6 +704,9 @@ class PurchaseToStockTest {
         String rc = (String) r.get("receiptNo"), rat = "/api/admin/receipts/" + rc;
         assertThat(ok(ich.with(post("/api/admin/receipts")), reg, 409).get("receiptNo")).isEqualTo(rc);
         ok(bsn.with(get(rat)), null, 403);
+        String decide = "/api/admin/receipt-lines/" + jdbc.queryForObject("SELECT MAX(RECEIPT_LINE_ID) FROM SCM_RECEIPT_LINE WHERE RECEIPT_ID > ?", Long.class, maxReceipt) + "/decide";
+        assertThat(ok(other.with(post(decide)), "{\"accept\": false}", 403).get("code")).as("담당 브랜드가 아니면 처리 대기 줄을 정하지 못한다 (23번이 찾음)").isEqualTo("ADMIN_SCOPE_DENIED");
+        ok(writer.with(post(decide)), "{\"accept\": false}", 409);   // 처리 대기 줄이 아님
         r = ok(ich.with(post(rat + "/arrive")), "{\"rowVer\": " + r.get("rowVer") + ", \"arrivedAt\": \"2026-12-06T09:00:00\", \"arrivedBoxCnt\": 1}", 200);
         r = ok(ich.with(put(rat + "/count")), "{\"rowVer\": " + r.get("rowVer") + ", \"lines\": [{\"receiptLineId\": " + line(rc, M) + ", \"countedQty\": 10}]}", 200);
         assertThat(r.get("certificateRequired")).isEqualTo(true);
