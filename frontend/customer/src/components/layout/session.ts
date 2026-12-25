@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { clearAiStorage } from "@/lib/aiRun";
 import { channelFromUserAgent } from "@/lib/channel";
 import { keepPayingFor } from "@/lib/paying";
+import { inSocialWindow } from "@/lib/socialWindow";
 import { clearBag } from "./bag";
 
 // 회원 로그인 상태 (구현 IM-382 A): 앱을 열 때 재발급 API를 한 번 불러 성공하면 로그인.
@@ -177,7 +178,8 @@ export async function withToken(request: (token: string | null) => Promise<Respo
 }
 
 function start(): boolean {
-  if (started) return false;
+  // 소셜 로그인의 작은 창은 로그인 상태를 묻지 않는다. 묻는 사이 닫히면 서버가 바꿔 준 새 로그인 쿠키를 받지 못해, 원래 창의 로그인이 풀린다
+  if (started || inSocialWindow()) return false;
   started = true;
   watch();
   return true;

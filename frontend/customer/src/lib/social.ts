@@ -3,6 +3,7 @@
 import { attributionBody, clearFirstVisit } from "@/lib/attribution";
 import { call, deviceIdentifier, type ApiError, type ConsentItem } from "@/lib/auth";
 import { memberCall } from "@/lib/order";
+import { SOCIAL_WINDOW } from "@/lib/socialWindow";
 
 // 소셜 로그인 호출 (고객 15, 회원 C-309, 구현 IM-925 A~IM-930 A).
 // 시작 → 제공자 동의 쪽(데모는 백엔드 데모 쪽, IM-928 A) → /auth/callback → 돌아옴 API. 리프레시 토큰은 HttpOnly 쿠키.
@@ -41,7 +42,6 @@ export async function startSocial(provider: Provider, intent: "LOGIN" | "LINK" |
 
 /** 작은 창이 원래 쪽에 넘기는 값 (돌아온 주소의 provider·code·state·error) */
 export type SocialReturn = { type: "monowave-social"; provider: string; code: string | null; state: string | null; error: string | null };
-export const SOCIAL_WINDOW = "monowave-social";
 
 /**
  * 제공자 동의 화면을 작은 브라우저 창으로 열고 (구현 IM-931 A, 실제 업체 웹 로그인과 같은 방식) 돌아온 코드로 돌아옴 API를 부른다.
