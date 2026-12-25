@@ -162,10 +162,12 @@ class PickupFlowTest {
     }
 
     /** qty벌을 사서 받고 모두 반품을 신청한 뒤 회수 요청까지. 끝나면 12-08 09:00 */
-    private Made made(int qty) {
+    private Made made(int qty) { return made(qty, qty); }
+
+    private Made made(int bought, int qty) {
         clock.set(NOW);
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null, "101동 1001호", "DOOR", null, null, null, null);
-        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, qty));
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, bought));
         long amount = 0;
         try {
             orders.create(MEMBER, SalesChannel.APP, key(), "127.0.0.1", new OrderCreateRequest("BUY_NOW", "IOS", lines, 1L, ad, "TERMS-2026-11"));
@@ -181,7 +183,7 @@ class PickupFlowTest {
         long reqItem = num("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", req);
         assertThat(admin(() -> work.release(req)).done()).isTrue();
         ShipmentRow s = admin(() -> work.createShipment(List.of(req)));
-        IssuedWaybill w = admin(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, qty)), "MEDIUM"));
+        IssuedWaybill w = admin(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(reqItem, bought)), "MEDIUM"));
         admin(() -> { work.verifyPack(w.waybillId(), "BARCODE_SCAN"); return null; });
         assertThat(admin(() -> work.dispatch(s.shipmentId)).done()).isTrue();
         clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
@@ -268,8 +270,8 @@ class PickupFlowTest {
         count(m, no, 2);
         assertThat(item(m)).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "EXCEPTION_CHECKING").containsEntry("ARRIVED_QTY", 2).containsEntry("NOT_ARRIVED_QTY", 0);
         long box = boxId(no);
-        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> counts.resolve(box, m.itemId(), 0, 2, 0, lineVer(box, m.itemId()), ADMIN));
-        admin(() -> counts.resolve(box, m.itemId(), 0, 1, 0, lineVer(box, m.itemId()), ADMIN));
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> counts.resolve(box, m.itemId(), 0, 2, 0, null, lineVer(box, m.itemId()), ADMIN));
+        admin(() -> counts.resolve(box, m.itemId(), 0, 1, 0, null, lineVer(box, m.itemId()), ADMIN));
         assertThat(item(m)).containsEntry("PICKUP_REQUEST_ITEM_STATUS_CD", "COMPLETED").containsEntry("NOT_ARRIVED_QTY", 1).containsEntry("COURIER_LOST_QTY", 0);
         assertThat(request(m)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED").containsEntry("PICKUP_REQUEST_ENC", null).containsEntry("SENDER_NM", "김주문");
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(box, m.itemId(), 3, "늦은 정정", lineVer(box, m.itemId()), ADMIN));
@@ -586,6 +588,26 @@ class PickupFlowTest {
         assertThat(request(d)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED");
     }
 
+    @Test
+    @DisplayName("철회한 상품이 든 박스가 통째로 분실되면 저절로 정하지 않고 예외 처리함에 올린다. 판단 근거를 적어야 정할 수 있다")
+    void withdrawOneOfMergedLost() {
+        Made a = made(1), b = made(1);
+        String no = withdrawOne(a, b);
+        clock.set(LocalDateTime.of(2026, 12, 15, 12, 0));
+        event(no, "PICKUP", LocalDateTime.of(2026, 12, 9, 14, 0));
+        event(no, "LOST", LocalDateTime.of(2026, 12, 15, 10, 0));
+        track(no);
+        long box = boxId(no);
+        admin(() -> counts.confirmLoss(box, ver(box(box)), ADMIN));
+        assertThat(item(b)).containsEntry("COURIER_LOST_QTY", 1);
+        assertThat(request(b)).containsEntry("PICKUP_REQUEST_STATUS_CD", "PICKUP_COMPLETED");
+        assertThat(request(a)).containsEntry("PICKUP_REQUEST_STATUS_CD", "CANCELED").containsEntry("PICKUP_MANUAL_CHECK_REASON_CD", "OTHER").containsEntry("MANUAL_CHECK_RESOLVED_AT", null);
+        fails(ErrorCode.PICKUP_INPUT_INVALID, () -> counts.resolve(box, a.itemId(), 0, 1, 0, " ", lineVer(box, a.itemId()), ADMIN));
+        admin(() -> counts.resolve(box, a.itemId(), 0, 1, 0, "집화 무게 0.8kg으로 한 벌만 들었고, 고객도 넣지 않았다고 함", lineVer(box, a.itemId()), ADMIN));
+        assertThat(request(a).get("MANUAL_CHECK_RESOLVED_AT")).isNotNull();
+        fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.resolve(box, a.itemId(), 1, 0, 0, "다시", lineVer(box, a.itemId()), ADMIN));
+    }
+
     // ---------------------------------------------------------------- 조회
 
     @Test
@@ -766,7 +788,7 @@ class PickupFlowTest {
         long box = boxId(no);
         var r = admin(() -> accidents.register(kind, box, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", clock.at.get().atZone(KST).toLocalDateTime(), null, null, null, null, false)));
         fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));   // 원인을 나누기 전
-        admin(() -> counts.resolve(box, m.itemId(), 1, 0, 0, lineVer(box, m.itemId()), ADMIN));
+        admin(() -> counts.resolve(box, m.itemId(), 1, 0, 0, null, lineVer(box, m.itemId()), ADMIN));
         var l = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), 0));
         var d = accidentQueries.detail(kind, r.accidentId());
         assertThat(d.lines()).singleElement().satisfies(x -> {
@@ -850,9 +872,28 @@ class PickupFlowTest {
         fails(ErrorCode.PICKUP_STATE_CONFLICT, () -> counts.correct(boxId(no), m.itemId(), 0, "다시 셈", lineVer(boxId(no), m.itemId()), ADMIN));   // 확인한 뒤에는 센 수량을 고치지 못한다
     }
 
-    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) {
+    @Test
+    @DisplayName("회수가 진행 중이어도 고객이 직접 부친 상품은 먼저 확인할 수 있다. 회수로 오고 있는 수량까지 확인하지는 못한다")
+    void sentByCustomerWhilePickup() {
+        Made m = made(3, 1);
+        long item = num("SELECT oi.ORDER_ITEM_ID FROM ORD_ORDER_ITEM oi JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID WHERE o.ORDER_NO = ?", m.orderNo());
+        String no = book(m, 1).trackingNos().get(0);
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1, null));    // 어느 쪽인지 고르지 않았다
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));          // 회수로 온 것이라면 아직 세지 않았다
+        fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 3, true));    // 3벌 가운데 1벌은 회수로 온다
+        assertThat(confirmReturn(item, 1, true).returnedQty()).isEqualTo(1);
+        assertThat(num("SELECT ci.APPROVED_QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", m.claimNo())).isZero();   // 회수 중인 신청은 그대로
+        arrived(no);
+        count(m, no, 1);
+        assertThat(confirmReturn(item, 1).returnedQty()).isEqualTo(2);
+        assertThat(num("SELECT ci.APPROVED_QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", m.claimNo())).isEqualTo(1);
+    }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) { return confirmReturn(orderItemId, qty, false); }
+
+    private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer) {
         LocalDateTime at = LocalDateTime.of(2026, 12, 7, 12, 0);
         return admin(() -> returns.confirm(orderItemId, 1, new com.shop.order.service.ConsumerWithdrawalReturnService.ReturnRequest(qty, qty, 0, "PHONE", at,
-                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId))));
+                java.time.LocalDate.of(2026, 12, 11), null, num("SELECT ROW_VER FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", orderItemId), sentByCustomer)));
     }
 }
