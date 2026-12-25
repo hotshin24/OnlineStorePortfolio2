@@ -53,6 +53,13 @@ GOOD = [  # 받아야 하고 규칙에도 걸리지 않아야 하는 것
  ('청구서 한 장의 둘째 줄을 다른 발주로', INS % 2),
  ('취소한 청구를 같은 번호와 줄로 다시 넣음', INS % 2 + " UPDATE SCM_LANDED_COST_CHARGE SET CHARGE_STATUS_CD = 'CANCELED', CANCEL_REASON_CN = '금액 틀림' WHERE EVIDENCE_LINE_SN = 2; " + INS % 2),
 ]
+# 받은 20장 가운데 12장만 검수해 먼저 지급하는 나눔 (해석2 B). %s = 남는 쪽의 (수량, 금액, 발생 일시)
+SPLIT = ("INSERT INTO SCM_PURCHASE_LEDGER (LEDGER_KEY_VAL, PURCHASE_LEDGER_EVENT_CD, SUPPLIER_VENDOR_ID, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_ID, RECEIPT_LINE_ID, LEDGER_QTY, CURRENCY_CD, FOREIGN_AMT, KRW_AMT, OCCURRED_AT, SUBCONTRACT_ACT_APPLIED_YN, SUPPLIER_PAYMENT_ID, ORIGINAL_PURCHASE_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY) VALUES "
+ "('CORRECTION:2', 'CORRECTION', 92, 9001, 1, 1, -20, 'KRW', -360000, -360000, '2026-11-28 10:00:00', 'Y', NULL, 2, 'SYSTEM', 'TEST'), ('CONFIRM:RECEIPT:1:2:1', 'CONFIRM', 92, 9001, 1, 1, 12, 'KRW', 216000, 216000, '2026-11-05 10:00:00', 'Y', NULL, NULL, 'SYSTEM', 'TEST'), "
+ "('CONFIRM:RECEIPT:1:2:2', 'CONFIRM', 92, 9001, 1, 1, %s, 'KRW', %s, %s, '%s', 'Y', NULL, NULL, 'SYSTEM', 'TEST');")
+GOOD.append(('받은 20장의 매입을 12장과 8장으로 나눔', SPLIT % (8, 144000, 144000, '2026-11-05 10:00:00')))
+BREAK += [('나눈 매입의 합이 받은 20장보다 1장 적음', SPLIT % (7, 126000, 126000, '2026-11-05 10:00:00'), 'LEDGER_CONFIRM_QTY'),
+ ('나눈 매입의 남은 쪽을 뒤늦은 날짜로 적어 지급 기한이 늘어남', SPLIT % (8, 144000, 144000, '2026-11-28 10:00:00'), 'LEDGER_SPLIT_COPY')]
 GUARD = re.compile(r'FROM (\w+) WHERE (\w+) IS NOT NULL\) THEN SIGNAL')
 read = lambda f: open(f, encoding='utf-8').read()
 fail = []
