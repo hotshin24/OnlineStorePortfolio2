@@ -52,8 +52,8 @@ abstract class Phase2Shop {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final String ADMIN_PW = "Shop!Pass2026", MEMBER_PW = "Shop!2026pw";
-    static final String MD = "md.kim", APPROVER = "qa.park", WAREHOUSE = "wh.ich";
-    static final Map<String, Long> ADMIN_IDS = Map.of(MD, 7L, APPROVER, 9L, WAREHOUSE, 21L);
+    static final String MD = "md.kim", APPROVER = "qa.park", WAREHOUSE = "wh.ich", ROOT = "admin.root";
+    static final Map<String, Long> ADMIN_IDS = Map.of(MD, 7L, APPROVER, 9L, WAREHOUSE, 21L, ROOT, 1L);
     static final long PRICE = 39_000, DELIVERY_FEE = 3_000;
     static final int OPENING = 20;
     static final JsonMapper JSON = JsonMapper.builder().build();
