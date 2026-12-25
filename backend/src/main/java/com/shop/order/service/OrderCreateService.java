@@ -337,7 +337,7 @@ public class OrderCreateService {
             sale[i] = unit[i] * qtyBySku.get(k.skuId);
             if (!"Y".equals(k.gradeDiscountExcludedYn)) grade[i] = pct(sale[i], discountRt);
         }
-        Resolved r = discount.items(sale, grade);
+        Resolved r = discount.items(sale, skus.stream().mapToInt(k -> qtyBySku.get(k.skuId)).toArray(), grade);
         for (int i = 0; i < n; i++) {
             OrderableSku k = skus.get(i);
             OrderDiscounts.LineResult x = r.amounts().lines().get(i);

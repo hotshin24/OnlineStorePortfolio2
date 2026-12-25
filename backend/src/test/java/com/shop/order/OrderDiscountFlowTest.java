@@ -464,4 +464,48 @@ class OrderDiscountFlowTest {
         assertThat(refunded(id)).isEqualTo(39_000);
         assertThat(quote(MEMBER, lines, null, platinum).unusedCoupons()).isEqualTo(Map.of(platinum, Unused.ALREADY_FREE));
     }
+
+    @Test
+    @DisplayName("첫 구매 할인은 살아 있는 주문 하나에만. 동시에 두 건을 주문해도 하나만 되고, 전체 취소하면 다시 받을 수 있다. 확정한 상품이 있으면 받지 못한다")
+    void firstPurchaseOnlyOnce() throws Exception {
+        long p = policy(104, 3_000, null, 0, "Y", 4);
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET FIRST_PURCHASE_ONLY_YN = 'Y' WHERE DISCOUNT_POLICY_ID = ?", p);
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
+        assertThat(quote(MEMBER, lines, null, null).promotionDiscountAmt()).isZero();   // 회원 1은 구매 확정한 상품이 있다
+        long amount = quote(3, lines, null, null).paymentAmt();
+        assertThat(amount).isEqualTo(39_000);   // 39,000 − 3,000 + 배송비 3,000
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            Callable<String> one = () -> {
+                go.await();
+                try { return "" + order(3, lines, null, null, amount); } catch (BusinessException e) { return e.code().name(); }
+            };
+            Future<String> a = ex.submit(one), b = ex.submit(one);
+            go.countDown();
+            List<String> r = List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS));
+            assertThat(r).filteredOn("ORDER_AMOUNT_CHANGED"::equals).hasSize(1);
+            long id = r.stream().filter(x -> !x.startsWith("O")).mapToLong(Long::parseLong).findFirst().orElseThrow();
+            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();
+            pay(3, id);
+            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isZero();
+            cancelOrder(3, id);
+            assertThat(quote(3, lines, null, null).promotionDiscountAmt()).isEqualTo(3_000);
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("함께 구매: 파자마 상의와 하의를 함께 사면 10,000원을 두 상품에 나눠 적고, 상의만 사면 할인이 없다")
+    void bundle() {
+        List<OrderCreateRequest.Line> both = List.of(line(7, 2, null), line(8, 1, null));   // 테스트 데이터의 정책 105
+        Quote q = quote(3, both, null, null);
+        assertThat(q.promotionDiscountAmt()).isEqualTo(10_000);
+        assertThat(q.lines()).extracting(i -> i.promotionDiscountAmt()).containsExactly(5_736L, 4_264L);   // 39,000 : 29,000, 짝을 이룬 한 벌씩만
+        assertThat(q.lines().getFirst().promotionNm()).isEqualTo("파자마 상하의 함께 사면 10,000원 할인");
+        long id = order(3, both, null, null, 97_000);
+        balanced(id);
+        assertThat(quote(3, List.of(line(7, 2, null)), null, null).promotionDiscountAmt()).isZero();
+    }
 }

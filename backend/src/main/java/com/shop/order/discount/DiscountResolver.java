@@ -14,7 +14,8 @@ import java.util.stream.IntStream;
 
 /**
  * 주문 한 건에 걸 할인을 고른다: 상품마다 즉시 할인 하나(PM-21 A), 고객이 고른 쿠폰, 등급 할인과 함께 쓸 수 없는 정책은 유리한 하나(PM-25 A, 확정설계 8-4의 6).
- * 정책의 기간·대상·회원 조건은 부르는 쪽이 이미 걸렀다. 함께 구매 할인과 결제 수단 행사(OC-392)는 아직 없다.
+ * 정책의 기간·대상·회원 조건은 부르는 쪽이 이미 걸렀다.
+ * 함께 구매 할인이 있으면 가능한 짝마다 쿠폰까지 모두 셈해 고객이 낼 돈이 가장 적은 안을 고른다(PM-196 A). 결제 수단 행사(OC-392)는 아직 없다.
  */
 public final class DiscountResolver {
 
@@ -23,11 +24,14 @@ public final class DiscountResolver {
     public record Coupon(long memberCouponId, Policy policy) {}
 
     /**
+     * @param qty      주문 수량. 판매가 × 수량이 saleAmt다
      * @param instants 이 상품이 대상인 즉시 할인
      * @param coupon   이 상품에 쓰겠다고 고른 상품 쿠폰. 없으면 null
      * @param couponAllowed 상품의 쿠폰 제외가 N인가 (PM-17 A)
      */
-    public record Line(long saleAmt, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) {}
+    public record Line(long saleAmt, int qty, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) {
+        public Line(long saleAmt, long gradeAmt, List<Policy> instants, Coupon coupon, boolean couponAllowed) { this(saleAmt, 1, gradeAmt, instants, coupon, couponAllowed); }
+    }
 
     /** @param targets 장바구니 쿠폰이 걸리는 상품의 자리. 쿠폰을 뺀 상품은 넣지 않는다 */
     public record CartCoupon(Coupon coupon, Set<Integer> targets) {}
@@ -35,12 +39,55 @@ public final class DiscountResolver {
     /** 쿠폰을 쓰지 못한 까닭. 주문서에 보이고, 주문은 이 쿠폰 없이 다시 계산하게 거절한다 */
     public enum Unused { NOT_USABLE, NOT_TARGET, MIN_PURCHASE, BETTER_GRADE_DISCOUNT, NO_AMOUNT, ALREADY_FREE }
 
-    /** @param instantPolicyId 상품마다 건 즉시 할인. 없으면 null @param unused 회원 쿠폰 번호 → 쓰지 못한 까닭 */
-    public record Resolved(OrderDiscounts.Result amounts, List<Long> instantPolicyId, Map<Long, Unused> unused) {}
+    /** @param instantPolicyId 상품마다 건 즉시 할인이나 함께 구매. 없으면 null @param unused 회원 쿠폰 번호 → 쓰지 못한 까닭 @param exact 거짓이면 짝의 후보가 너무 많아 두 가지만 견주었다 */
+    public record Resolved(OrderDiscounts.Result amounts, List<Long> instantPolicyId, Map<Long, Unused> unused, boolean exact) {}
 
     private DiscountResolver() {}
 
-    public static Resolved resolve(List<Line> lines, CartCoupon cart) {
+    public static Resolved resolve(List<Line> lines, CartCoupon cart) { return resolve(lines, cart, List.of()); }
+
+    static Resolved resolve(List<Line> lines, CartCoupon cart, List<BundlePlanner.Bundle> bundles) {
+        Resolved best = one(lines, cart, null, null);
+        List<BundlePlanner.Bundle> can = bundles.stream().filter(b -> DiscountRules.meetsMinimum(b.policy().minPurchaseAmt(),
+                b.members().values().stream().flatMap(Set::stream).distinct().mapToLong(i -> lines.get(i).saleAmt()).sum())).toList();
+        if (can.isEmpty()) return best;
+        int n = lines.size();
+        long[] unit = lines.stream().mapToLong(l -> l.saleAmt() / l.qty()).toArray(), other = new long[n];
+        String[] same = new String[n];
+        boolean stackable = can.stream().allMatch(b -> b.policy().gradeStackable());
+        for (int i = 0; i < n; i++) {
+            Line l = lines.get(i);
+            OrderDiscounts.LineResult x = best.amounts().lines().get(i);
+            other[i] = (x.total() - x.gradeAmt()) / l.qty();
+            int at = i;
+            if (l.instants().isEmpty() && l.coupon() == null && (stackable || l.gradeAmt() == 0))
+                same[i] = unit[i] + ":" + (l.gradeAmt() > 0) + ":" + (cart != null && cart.targets().contains(i)) + ":" + can.stream().map(b -> b.members().entrySet().stream()
+                        .filter(e -> e.getValue().contains(at)).map(Map.Entry::getKey).sorted().toList()).toList();
+        }
+        BundlePlanner.Plans plans = BundlePlanner.plan(can, unit, lines.stream().mapToInt(Line::qty).toArray(), other, same);
+        long most = -1;
+        Resolved none = best;
+        for (List<BundlePlanner.Pairing> plan : plans.plans()) {
+            Policy[] paired = new Policy[n];
+            long[] amt = new long[n], room = new long[n];
+            for (BundlePlanner.Pairing p : plan) for (int i = 0; i < n; i++) if (p.qty()[i] > 0) paired[i] = p.bundle().policy();
+            for (int i = 0; i < n; i++) room[i] = lines.get(i).saleAmt() - (paired[i] != null && !paired[i].gradeStackable() ? 0 : lines.get(i).gradeAmt());
+            for (BundlePlanner.Pairing p : plan) {
+                long[] d = BundlePlanner.amounts(p, unit, room);
+                for (int i = 0; i < n; i++) amt[i] += d[i];
+            }
+            Resolved r = one(lines, cart, paired, amt);
+            if (r.amounts().total() > most) {
+                most = r.amounts().total();
+                best = r;
+            }
+        }
+        if (most <= none.amounts().total()) best = none;   // 짝을 지어 더 싸지지 않으면 짓지 않는다
+        return plans.exact() ? best : new Resolved(best.amounts(), best.instantPolicyId(), best.unused(), false);
+    }
+
+    /** @param paired 함께 구매로 정한 상품의 정책, 아니면 null @param pairedAmt 그 상품에 나눈 함께 구매 할인액 */
+    private static Resolved one(List<Line> lines, CartCoupon cart, Policy[] paired, long[] pairedAmt) {
         int n = lines.size();
         long[] sale = lines.stream().mapToLong(Line::saleAmt).toArray(), grade = lines.stream().mapToLong(Line::gradeAmt).toArray();
         Policy[] instant = new Policy[n];
@@ -54,6 +101,10 @@ public final class DiscountResolver {
             if (c != null && !DiscountRules.meetsMinimum(c.policy().minPurchaseAmt(), sale[i])) c = drop(unused, c, Unused.MIN_PURCHASE);
             // 최소 구매 금액은 그 정책의 대상 상품을 모두 더해 본다 (PM-4 A)
             List<Policy> can = l.instants().stream().filter(p -> DiscountRules.meetsMinimum(p.minPurchaseAmt(), targetSum(lines, p))).toList();
+            if (paired != null && paired[i] != null) {
+                can = pairedAmt[i] == 0 ? List.of() : List.of(new Policy(paired[i].policyId(), paired[i].policyNo(), new Benefit.Fixed(pairedAmt[i]), 0, paired[i].gradeStackable(), paired[i].endAt()));
+                if (!paired[i].gradeStackable()) grade[i] = 0;   // 짝을 짓지 않고 등급 할인을 받는 안은 따로 견준다
+            }
             Choice all = choose(can, c, sale[i]);
             long clash = all.nonStackableAmt();
             if (grade[i] > 0 && clash > 0) {
@@ -91,7 +142,7 @@ public final class DiscountResolver {
             if (coupon[i] != null && x.couponAmt() == 0) drop(unused, coupon[i], Unused.NO_AMOUNT);
         }
         if (cc != null && r.cartCouponTotal() == 0) drop(unused, cc, Unused.NO_AMOUNT);
-        return new Resolved(r, Collections.unmodifiableList(applied), unused);
+        return new Resolved(r, Collections.unmodifiableList(applied), unused, true);
     }
 
     private record Choice(Policy instant, long instantAmt, Coupon coupon, long couponAmt) {

@@ -55,6 +55,8 @@ public class OrderDiscountService {
         }
     }
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(OrderDiscountService.class);
+
     private final OrderDiscountMapper mapper;
     private final PromotionMapper promotions;
 
@@ -72,7 +74,7 @@ public class OrderDiscountService {
 
         MemberFacts who = mapper.findMemberFacts(m.memberId, now);
         boolean test = "Y".equals(m.testAccountYn);   // 테스트 계정은 할인 정책의 대상이 아니다 (PM-19 A)
-        List<PolicyRow> instants = test ? List.of() : mapper.findInstantPolicies(now).stream().filter(p -> memberOk(p, who, now)).toList();
+        List<PolicyRow> instants = test ? List.of() : mapper.findOpenPolicies(now).stream().filter(p -> memberOk(p, who, now)).toList();
         Map<Long, PromotionRows.Coupon> coupons = new HashMap<>();
         Map<Long, PromotionRows.Policy> policies = new HashMap<>();
         if (!chosen.isEmpty()) {
@@ -84,10 +86,11 @@ public class OrderDiscountService {
         TreeSet<Long> ids = new TreeSet<>(policies.keySet());
         instants.forEach(p -> ids.add(p.discountPolicyId));
         Map<Long, List<Target>> targets = new HashMap<>();
-        if (!ids.isEmpty()) for (TargetRow t : mapper.findTargets(ids, now)) {
+        List<TargetRow> rows = ids.isEmpty() ? List.of() : mapper.findTargets(ids, now);
+        for (TargetRow t : rows) {
             TargetType type = TARGET_TYPES.get(t.targetTypeCd);
             if (type != null) targets.computeIfAbsent(t.discountPolicyId, x -> new ArrayList<>())
-                    .add(new Target(type, "INCLUDE".equals(t.inclusionTypeCd), type == TargetType.MEMBER_GRADE ? t.gradeCd : t.targetKeyId));
+                    .add(target(t, type));
         }
         Prepared p = new Prepared(skus, sel);
         if (ids.isEmpty()) return p;
@@ -100,6 +103,10 @@ public class OrderDiscountService {
             p.names.put(r.discountPolicyId, r.customerDisplayNm);
             Policy policy = new Policy(r.discountPolicyId, r.discountPolicyNo, benefit(r.benefitMethodCd, r.discountAmt, r.discountRt, r.maxDiscountAmt), r.minPurchaseAmt,
                     "Y".equals(r.gradeDiscountStackableYn), r.policyEndAt);
+            if ("BUNDLE_DISCOUNT".equals(r.discountPolicyTypeCd)) {
+                p.bundles.add(bundle(policy, rows.stream().filter(t -> t.discountPolicyId == r.discountPolicyId).toList(), products));
+                continue;
+            }
             for (int i = 0; i < skus.size(); i++) if (PolicyMatcher.matches(ts, products.get(i))) p.instants.get(i).add(policy);
         }
         for (int i = 0; i < skus.size(); i++) p.couponAllowed[i] = "N".equals(keys.get(skus.get(i).styleId).couponExcludedYn);
@@ -107,7 +114,7 @@ public class OrderDiscountService {
             PromotionRows.Coupon c = coupons.get(id);
             PromotionRows.Policy q = c == null ? null : policies.get(c.discountPolicyId);
             List<Target> ts = c == null ? List.of() : targets.getOrDefault(c.discountPolicyId, List.of());
-            if (c == null || c.memberId != m.memberId || test || who.couponRestricted || !usable(c, q, now)) p.unused.put(id, Unused.NOT_USABLE);
+            if (c == null || c.memberId != m.memberId || test || who.couponRestricted || !usable(c, q, now) || "Y".equals(q.firstPurchaseOnlyYn) && !who.firstPurchase) p.unused.put(id, Unused.NOT_USABLE);
             else if (!PolicyMatcher.matchesGrade(ts, m.gradeCd)) p.unused.put(id, Unused.NOT_TARGET);
             else {
                 boolean free = "FREE_SHIPPING".equals(q.benefitMethodCd);
@@ -126,12 +133,34 @@ public class OrderDiscountService {
     }
 
     private static boolean memberOk(PolicyRow p, MemberFacts w, LocalDateTime now) {
-        return (p.newMemberJoinDayCnt == null || now.isBefore(w.joinedAt.plusDays(p.newMemberJoinDayCnt)))
+        return (!"Y".equals(p.firstPurchaseOnlyYn) || w.firstPurchase)
+                && (p.newMemberJoinDayCnt == null || now.isBefore(w.joinedAt.plusDays(p.newMemberJoinDayCnt)))
                 && (!"Y".equals(p.rejoinRestrictionAppliedYn) || w.newMemberBenefitRestrictionEndDt == null || w.newMemberBenefitRestrictionEndDt.isBefore(now.toLocalDate()));
     }
 
     private static final Map<String, TargetType> TARGET_TYPES = Map.of("STYLE", TargetType.STYLE, "STYLE_COLOR", TargetType.STYLE_COLOR, "CATEGORY", TargetType.CATEGORY,
             "BRAND", TargetType.BRAND, "SEASON", TargetType.SEASON, "MEMBER_GRADE", TargetType.MEMBER_GRADE);
+
+    private static Target target(TargetRow t, TargetType type) {
+        return new Target(type, "INCLUDE".equals(t.inclusionTypeCd), type == TargetType.MEMBER_GRADE ? t.gradeCd : t.targetKeyId);
+    }
+
+    /** 구성 그룹마다 그 그룹의 포함 행에 드는 상품. 그룹이 없는 제외 행은 모든 그룹에 건다. 포함 행이 없는 그룹은 전 상품이 아니라 채울 수 없는 그룹이다 */
+    private static BundlePlanner.Bundle bundle(Policy policy, List<TargetRow> rows, List<Product> products) {
+        Map<Integer, Integer> min = new HashMap<>();
+        Map<Integer, Set<Integer>> members = new HashMap<>();
+        for (TargetRow g : rows) {
+            if (g.definedBundleGroupNo == null) continue;
+            min.put(g.definedBundleGroupNo, g.bundleMinQty);
+            List<Target> ts = rows.stream().filter(t -> TARGET_TYPES.containsKey(t.targetTypeCd) && !"MEMBER_GRADE".equals(t.targetTypeCd)
+                    && (g.definedBundleGroupNo.equals(t.bundleGroupNo) || t.bundleGroupNo == null && "EXCLUDE".equals(t.inclusionTypeCd))).map(t -> target(t, TARGET_TYPES.get(t.targetTypeCd))).toList();
+            Set<Integer> in = new TreeSet<>();
+            if (ts.stream().anyMatch(Target::include)) for (int i = 0; i < products.size(); i++) if (PolicyMatcher.matches(ts, products.get(i))) in.add(i);
+            members.put(g.definedBundleGroupNo, in);
+        }
+        if (min.isEmpty()) return new BundlePlanner.Bundle(policy, Map.of(0, 1), Map.of());   // 그룹을 정하지 않은 정책은 짝이 없다
+        return new BundlePlanner.Bundle(policy, min, members);
+    }
 
     private static Benefit benefit(String method, Long amt, java.math.BigDecimal rate, Long max) {
         return "RATE".equals(method) ? new Benefit.Rate(rate, max) : new Benefit.Fixed(amt);
@@ -155,6 +184,7 @@ public class OrderDiscountService {
         private final List<OrderableSku> skus;
         private final Selection sel;
         private final List<List<Policy>> instants = new ArrayList<>();
+        private final List<BundlePlanner.Bundle> bundles = new ArrayList<>();
         private final boolean[] couponAllowed;
         private final Map<Long, Chosen> chosen = new HashMap<>();
         private final Map<Long, String> names = new HashMap<>();
@@ -174,17 +204,18 @@ public class OrderDiscountService {
         /** 고른 쿠폰 가운데 쓰지 못한 것과 까닭 */
         public Map<Long, Unused> unused() { return unused; }
 
-        /** 상품 할인. saleAmts와 gradeAmts는 SKU 순서 그대로 */
-        public Resolved items(long[] saleAmts, long[] gradeAmts) {
+        /** 상품 할인. 세 배열은 SKU 순서 그대로 */
+        public Resolved items(long[] saleAmts, int[] qty, long[] gradeAmts) {
             sale = saleAmts;
             List<Line> lines = new ArrayList<>();
             for (int i = 0; i < skus.size(); i++) {
                 Chosen c = take(sel.productCouponBySku.get(skus.get(i).skuId), "PRODUCT_COUPON");
                 if (c != null && !c.targets.contains(i)) c = drop(c, Unused.NOT_TARGET);
-                lines.add(new Line(saleAmts[i], gradeAmts[i], instants.get(i), c == null ? null : c.coupon, couponAllowed[i]));
+                lines.add(new Line(saleAmts[i], qty[i], gradeAmts[i], instants.get(i), c == null ? null : c.coupon, couponAllowed[i]));
             }
             Chosen cart = take(sel.cartCouponId, "CART_COUPON");
-            Resolved r = DiscountResolver.resolve(lines, cart == null ? null : new CartCoupon(cart.coupon, cart.targets));
+            Resolved r = DiscountResolver.resolve(lines, cart == null ? null : new CartCoupon(cart.coupon, cart.targets), bundles);
+            if (!r.exact()) log.warn("함께 구매의 짝이 {}가지를 넘어 두 가지만 견주었다. 상품 {}줄", BundlePlanner.LIMIT, lines.size());
             unused.putAll(r.unused());
             return r;
         }
