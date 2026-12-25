@@ -88,6 +88,9 @@ public interface OrderMapper {
 
     boolean existsCustomerCancel(@Param("orderId") long orderId);
 
+    /** 주문 상품들의 주문 ID, 작은 번호부터 (잠그지 않음) */
+    List<Long> findOrderIdsOfItems(@Param("orderItemIds") java.util.Collection<Long> orderItemIds);
+
     /** 고객 철회 반품 확인 (OC-371 A). qty = 반품 수량 */
     int returnItemByAdmin(OrderItemShortageChange change);
 
