@@ -95,6 +95,7 @@ class AppAccountPrivilegeTest {
         denied("DROP TABLE ORD_ORDER");
         denied("CREATE TABLE X_HACK (A INT)");
         denied("DROP PROCEDURE SYS_BATCH_RUN_START");
+        denied("CREATE EVENT X_HACK ON SCHEDULE AT NOW() DO SELECT 1");   // 자동 작업은 소유 계정만 만든다
         denied("UPDATE flyway_schema_history SET checksum = 0 WHERE 1 = 0");
         denied("SELECT * FROM mysql.user");
     }
