@@ -208,7 +208,7 @@ class ItemCostServiceTest {
     void refundedNextMonth() {
         Map<String, Object> w = moving();
         long line = one("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = ? ORDER BY 1 LIMIT 1", w.get("I"));
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1 WHERE ORDER_ITEM_ID = ?", w.get("I"));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET CANCELED_QTY = CANCELED_QTY + 1, ORDER_ITEM_STATUS_CD = IF(CANCELED_QTY = ORDER_QTY, 'CANCELED', ORDER_ITEM_STATUS_CD) WHERE ORDER_ITEM_ID = ?", w.get("I"));
         jdbc.update("UPDATE DLV_SHIPMENT_WAYBILL_ITEM SET CANCELED_INSTEAD_OF_RESHIPMENT_QTY = 1 WHERE SHIPMENT_WAYBILL_ID = ? AND SHIPMENT_REQUEST_ITEM_ID = ?", w.get("W"), line);
         copy("PAY_REFUND_REQUEST", "REFUND_REQUEST_ID = 4", Map.of("REFUND_REQUEST_KEY_VAL", "'MISSING_REFUND:" + w.get("W") + ":" + line + ":1'", "CREATED_AT", "'2027-01-03'"));
         onlyJanuary(w, 1, 1);
