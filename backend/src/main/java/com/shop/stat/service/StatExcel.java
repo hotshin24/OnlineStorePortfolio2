@@ -32,7 +32,7 @@ public final class StatExcel {
     static final List<Col> ATTRIBUTION = List.of(new Col("sourceNm", "유입 출처"), new Col("mediumNm", "유입 매체"), new Col("campaignNm", "캠페인"),
             new Col("joinCnt", "가입"), new Col("joinRt", "비율 (%)"));
     static final List<Col> PRODUCTS = List.of(new Col("rank", "순위"), new Col("keyCd", "코드"), new Col("keyNm", "이름"), new Col("orderQty", "주문 수량"),
-            new Col("orderAmt", "주문 금액 (할인 전)"), new Col("canceledQty", "취소 수량"), new Col("canceledAmt", "취소 금액"), new Col("netQty", "순 수량"),
+            new Col("orderAmt", "주문 금액 (할인 전)"), new Col("canceledQty", "취소 수량"), new Col("canceledAmt", "취소 금액"), new Col("returnedQty", "반품 수량"), new Col("returnedAmt", "반품 금액"), new Col("netQty", "순 수량"),
             new Col("netAmt", "순 금액"));
 
     private StatExcel() {}

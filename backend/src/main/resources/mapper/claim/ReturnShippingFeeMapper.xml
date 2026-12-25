@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.claim.mapper.ReturnShippingFeeMapper">
+
+    <!-- 접수에 묶인 요청은 송장의 상품 줄로 찾는다. 송장 없이 끝난 접수에는 받을 배송비가 없다 -->
+    <select id="findSamePickup" resultType="long">
+        SELECT #{claimId}
+        UNION
+        SELECT r2.CLAIM_ID
+          FROM DLV_PICKUP_REQUEST r JOIN DLV_PICKUP_REQUEST_ITEM i ON i.PICKUP_REQUEST_ID = r.PICKUP_REQUEST_ID
+          JOIN DLV_PICKUP_WAYBILL_ITEM wi ON wi.PICKUP_REQUEST_ITEM_ID = i.PICKUP_REQUEST_ITEM_ID JOIN DLV_PICKUP_WAYBILL w ON w.PICKUP_WAYBILL_ID = wi.PICKUP_WAYBILL_ID
+          JOIN DLV_PICKUP_WAYBILL w2 ON w2.PICKUP_ID = w.PICKUP_ID JOIN DLV_PICKUP_WAYBILL_ITEM wi2 ON wi2.PICKUP_WAYBILL_ID = w2.PICKUP_WAYBILL_ID
+          JOIN DLV_PICKUP_REQUEST_ITEM i2 ON i2.PICKUP_REQUEST_ITEM_ID = wi2.PICKUP_REQUEST_ITEM_ID JOIN DLV_PICKUP_REQUEST r2 ON r2.PICKUP_REQUEST_ID = i2.PICKUP_REQUEST_ID
+         WHERE r.CLAIM_ID = #{claimId} AND r2.CLAIM_ID IS NOT NULL
+         ORDER BY 1
+    </select>
+
+    <select id="lock" resultType="com.shop.claim.mapper.ReturnShippingFeeMapper$Claim">
+        SELECT c.CLAIM_ID, c.CLAIM_STATUS_CD, c.PICKUP_METHOD_CD, c.CUSTOMER_SHIPPING_FEE_AMT, c.REMOTE_AREA_SHIPPING_FEE_AMT, c.SHIPPING_FEE_WAIVER_REASON_CD, c.FREE_COUNT_USED_YN,
+               c.MEMBER_ID, c.REQUESTED_AT, c.ROW_VER, o.RETURN_DELIVERY_FEE_AMT AS ORDER_FEE, o.REMOTE_AREA_DELIVERY_FEE_AMT AS ORDER_REMOTE_FEE,
+               EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND COALESCE(x.CONFIRMED_REASON_CD, x.CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')) AS SELLER_FAULT,
+               NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND COALESCE(x.CONFIRMED_REASON_CD, x.CUSTOMER_REASON_CD) NOT IN ('SIMPLE_CHANGE_OF_MIND', 'SIZE_TOO_SMALL', 'SIZE_TOO_LARGE')) AS FREE_COUNT_REASON,
+               (SELECT COALESCE(SUM(x.APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID) AS APPROVED_QTY
+          FROM CLM_CLAIM c JOIN ORD_ORDER o ON o.ORDER_ID = c.ORDER_ID
+         WHERE c.CLAIM_ID IN <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+         ORDER BY c.CLAIM_ID FOR UPDATE OF c
+    </select>
+
+    <select id="findFreeLimit" resultType="integer">
+        SELECT g.MONTHLY_FREE_RETURN_EXCHANGE_LIMIT_CNT FROM MBR_MEMBER m
+          JOIN MBR_GRADE g ON g.GRADE_ID = COALESCE((SELECT h.AFTER_GRADE_ID FROM MBR_MEMBER_GRADE_CHANGE_HIST h WHERE h.MEMBER_ID = m.MEMBER_ID AND h.CHANGED_AT &lt;= #{at}
+                                                      ORDER BY h.CHANGED_AT DESC, h.MEMBER_GRADE_CHANGE_HIST_ID DESC LIMIT 1), m.GRADE_ID)
+         WHERE m.MEMBER_ID = #{memberId}
+    </select>
+
+    <select id="countFreeUsed" resultType="int">
+        SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = #{memberId} AND REQUESTED_AT &gt;= #{from} AND REQUESTED_AT &lt; #{to} AND FREE_COUNT_USED_YN = 'Y'
+           AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED') AND CLAIM_ID &lt;&gt; #{exceptClaimId}
+    </select>
+
+    <update id="update">
+        UPDATE CLM_CLAIM SET CUSTOMER_SHIPPING_FEE_AMT = #{c.customerShippingFeeAmt}, REMOTE_AREA_SHIPPING_FEE_AMT = #{c.remoteAreaShippingFeeAmt}, SHIPPING_FEE_WAIVER_REASON_CD = #{c.shippingFeeWaiverReasonCd},
+               FREE_COUNT_USED_YN = #{c.freeCountUsedYn}, FREE_COUNT_MONTHLY_LIMIT_CNT = #{limit}, FREE_COUNT_USE_SN = #{useSn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+         WHERE CLAIM_ID = #{c.claimId} AND ROW_VER = #{c.rowVer}
+    </update>
+
+    <select id="findLastClaim" resultType="long">SELECT MAX(CLAIM_ID) FROM CLM_CLAIM_ITEM WHERE ORDER_ITEM_ID = #{orderItemId} AND APPROVED_QTY &gt; 0</select>
+
+    <update id="touch">
+        UPDATE CLM_CLAIM SET ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at} WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer}
+    </update>
+</mapper>

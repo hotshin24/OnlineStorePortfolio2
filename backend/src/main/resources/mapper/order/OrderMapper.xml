@@ -21,7 +21,7 @@
     <insert id="insertOrder" useGeneratedKeys="true" keyProperty="orderId">
         INSERT INTO ORD_ORDER (ORDER_NO, ORDER_REQUEST_KEY_VAL, ORDER_REQUEST_CONTENT_HASH, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT,
                                MEMBER_ID, GUEST_ORDER_YN, SALES_CHANNEL_CD, ORDER_ENTRY_PATH_CD, OS_CD,
-                               PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, PROMOTION_DISCOUNT_AMT, COUPON_DISCOUNT_AMT, DELIVERY_FEE_MEMBER_COUPON_ID,
+                               PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, PROMOTION_DISCOUNT_AMT, COUPON_DISCOUNT_AMT, POINT_USED_AMT, DELIVERY_FEE_MEMBER_COUPON_ID,
                                BASE_DELIVERY_FEE_AMT, REMOTE_AREA_DELIVERY_FEE_AMT,
                                DELIVERY_FEE_DISCOUNT_AMT, DELIVERY_FEE_DISCOUNT_REASON_CD, FREE_DELIVERY_THRESHOLD_AMT, RETURN_DELIVERY_FEE_AMT,
                                PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
@@ -29,7 +29,7 @@
                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderNo}, #{orderRequestKeyVal}, #{orderRequestContentHash}, #{orderStatusCd}, #{orderedAt}, #{paymentDueAt},
                 #{memberId}, #{guestOrderYn}, #{salesChannelCd}, #{orderEntryPathCd}, #{osCd},
-                #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{promotionDiscountAmt}, #{couponDiscountAmt}, #{deliveryFeeMemberCouponId}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
+                #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{promotionDiscountAmt}, #{couponDiscountAmt}, #{pointUsedAmt}, #{deliveryFeeMemberCouponId}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
                 #{deliveryFeeDiscountAmt}, #{deliveryFeeDiscountReasonCd}, #{freeDeliveryThresholdAmt}, #{returnDeliveryFeeAmt},
                 #{pgTaxableAmt}, #{pgVatAmt}, #{pgTaxExemptAmt},
                 #{representativeProductNm}, #{orderItemCnt}, #{representativeImageUrl},
@@ -81,11 +81,12 @@
 
     <insert id="insertOrderItemDetail">
         INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, PRODUCT_DISCOUNT_POLICY_ID, ITEM_PROMOTION_DISCOUNT_AMT,
-                                           PRODUCT_MEMBER_COUPON_ID, ITEM_PRODUCT_COUPON_DISCOUNT_AMT, CART_MEMBER_COUPON_ID, ITEM_CART_COUPON_DISCOUNT_AMT, POINT_EARN_RT,
+                                           PRODUCT_MEMBER_COUPON_ID, ITEM_PRODUCT_COUPON_DISCOUNT_AMT, CART_MEMBER_COUPON_ID, ITEM_CART_COUPON_DISCOUNT_AMT,
+                                           ITEM_PURCHASE_POINT_USED_AMT, ITEM_OTHER_POINT_USED_AMT, POINT_EARN_RT,
                                            EXPECTED_POINT_EARN_AMT, DELIVERY_SERVICE_TYPE_CD, ROW_VER,
                                            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{productDiscountPolicyId}, #{itemPromotionDiscountAmt},
-                #{productMemberCouponId}, #{itemProductCouponDiscountAmt}, #{cartMemberCouponId}, #{itemCartCouponDiscountAmt}, #{pointEarnRt},
+                #{productMemberCouponId}, #{itemProductCouponDiscountAmt}, #{cartMemberCouponId}, #{itemCartCouponDiscountAmt}, #{itemPurchasePointUsedAmt}, #{itemOtherPointUsedAmt}, #{pointEarnRt},
                 #{expectedPointEarnAmt}, #{deliveryServiceTypeCd}, #{rowVer},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
@@ -126,7 +127,7 @@
     <!-- 다른 회원의 주문번호를 넣어도 행이 없게 회원 ID를 조건에 둔다 (법률 L7-3과 같은 기준) -->
     <select id="findMemberOrder" resultType="com.shop.order.domain.OrderView">
         SELECT o.ORDER_ID, o.ORDER_NO, o.ORDER_STATUS_CD, o.ORDERED_AT, o.PAYMENT_DUE_AT, o.SALES_CHANNEL_CD, o.ORDER_ENTRY_PATH_CD,
-               o.PRODUCT_TOTAL_AMT, o.GRADE_DISCOUNT_AMT, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT, o.BASE_DELIVERY_FEE_AMT, o.REMOTE_AREA_DELIVERY_FEE_AMT,
+               o.PRODUCT_TOTAL_AMT, o.GRADE_DISCOUNT_AMT, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT, o.POINT_USED_AMT, o.BASE_DELIVERY_FEE_AMT, o.REMOTE_AREA_DELIVERY_FEE_AMT,
                o.DELIVERY_FEE_DISCOUNT_AMT, o.DELIVERY_FEE_DISCOUNT_REASON_CD, o.FREE_DELIVERY_THRESHOLD_AMT, o.RETURN_DELIVERY_FEE_AMT,
                o.PAYMENT_AMT, m.ORDER_GRADE_CD, m.ORDER_GRADE_DISCOUNT_RT,
                d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR,
@@ -148,7 +149,7 @@
     <select id="findOrderItems" resultType="com.shop.order.domain.OrderView$Item">
         SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
                i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
-               d.ITEM_PROMOTION_DISCOUNT_AMT, d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT, d.ITEM_CART_COUPON_DISCOUNT_AMT,
+               d.ITEM_PROMOTION_DISCOUNT_AMT, d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT, d.ITEM_CART_COUPON_DISCOUNT_AMT, d.ITEM_PURCHASE_POINT_USED_AMT + d.ITEM_OTHER_POINT_USED_AMT AS ITEM_POINT_USED_AMT,
                (SELECT p.CUSTOMER_DISPLAY_NM FROM PRM_DISCOUNT_POLICY p WHERE p.DISCOUNT_POLICY_ID = d.PRODUCT_DISCOUNT_POLICY_ID) AS PROMOTION_NM,
                d.EXPECTED_POINT_EARN_AMT, i.PRODUCT_IMAGE_URL, i.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
                CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
@@ -222,6 +223,14 @@
 
     <!-- ================= 배송 (IM-62 B): 배송 모듈이 주문 행 → 출고 요청 → 출고 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 (DC-148 A) ================= -->
 
+    <select id="findEntranceAccess" resultType="com.shop.order.domain.OrderDetailRow">
+        SELECT ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC FROM ORD_ORDER_DETAIL WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="lockOrderOfItem" resultType="long">
+        SELECT o.ORDER_ID FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE i.ORDER_ITEM_ID = #{orderItemId} FOR UPDATE OF o
+    </select>
+
     <select id="lockForShipment" resultType="com.shop.order.domain.OrderShipmentOrder">
         SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VER, o.PAYMENT_COMPLETED_AT,
                (o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,
@@ -269,7 +278,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
-               SUPPLY_DIFFICULTY_REASON_CD = #{supplyDifficultyReasonCd},
+               SUPPLY_DIFFICULTY_REASON_CD = COALESCE(#{supplyDifficultyReasonCd}, SUPPLY_DIFFICULTY_REASON_CD),
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -432,6 +441,10 @@
                UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND (SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
     </update>
+
+    <select id="findItemNames" resultType="map">
+        SELECT STYLE_NM, COLOR_DISPLAY_NM, SIZE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}
+    </select>
 
     <select id="findItemStyleNm" resultType="string">
         SELECT STYLE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}

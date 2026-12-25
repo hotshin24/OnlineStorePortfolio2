@@ -1,0 +1,103 @@
+package com.shop.order.service;
+
+import com.shop.order.mapper.ReturnRefundMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 고객 철회 반품의 환불을 상품 몫, 뺀 면제 배송비, 돌려준 처음 배송비로 나눈다 (STB-53, 구현 IM-981).
+ * 메모를 읽지 않고 주문 금액, 반품 원장 수량, 환불 요청 금액으로 다시 계산하므로 예전 반품도 같은 값이 나온다.
+ * <ul>
+ *   <li>상품 몫 = 낸 금액 × 반품 수량 ÷ 주문 수량(버림). 그 반품으로 상품이 모두 끝났으면 낸 금액 − 다른 회차의 상품 몫(끝수를 마지막이 갖는다).</li>
+ *   <li>상품 몫이 환불보다 크면 그 차이가 뺀 면제 배송비, 작으면 돌려준 처음 배송비다. 한 반품에 둘이 함께 생기지 않는다: 돌려주는 것은 주문 전체가 판매자 잘못일 때뿐이다.</li>
+ * </ul>
+ */
+@Service
+public class ReturnRefundBreakdown {
+
+    /** 매일 검증 규칙 이름. 주문 매일 검증이 함께 본다 */
+    public static final String RULE = "WAIVED_FEE_REFUND";
+    private static final int SINCE_DAYS = 8;
+
+    /** consistent = 뺀 금액과 돌려준 금액이 그 주문의 배송비 규칙으로 설명된다 */
+    public record Line(long orderItemId, int seq, int qty, LocalDateTime confirmedAt, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
+                       long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent, long returnShippingFeeDeductedAmt, long pointShortageDeductedAmt) {}
+
+    private final ReturnRefundMapper mapper;
+    private final Clock clock;
+
+    public ReturnRefundBreakdown(ReturnRefundMapper mapper, Clock clock) {
+        this.mapper = mapper;
+        this.clock = clock;
+    }
+
+    /** 읽는 동안 새 반품이 끼어들어 어긋나 보이지 않게 한 순간의 자료로 읽는다 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<Line> ofOrder(long orderId) {
+        List<Line> out = new ArrayList<>();
+        for (Map<String, Object> it : mapper.findItems(orderId)) item(it, out);
+        // 면제 배송비와 처음 배송비는 주문에 하나라 한 번만 빼고 한 번만 돌려준다
+        boolean once = out.stream().filter(l -> l.waivedDeliveryFeeDeductedAmt() > 0 || l.deliveryFeeRefundedAmt() > 0).count() <= 1;
+        return once ? out : out.stream().map(l -> l.waivedDeliveryFeeDeductedAmt() + l.deliveryFeeRefundedAmt() == 0 ? l
+                : new Line(l.orderItemId(), l.seq(), l.qty(), l.confirmedAt(), l.productRefundAmt(), l.waivedDeliveryFeeDeductedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(), l.refundRequestId(), false, l.returnShippingFeeDeductedAmt(), l.pointShortageDeductedAmt())).toList();
+    }
+
+    private void item(Map<String, Object> it, List<Line> out) {
+        long id = num(it.get("ORDER_ITEM_ID")), pay = num(it.get("ITEM_PAYMENT_AMT")), qty = num(it.get("ORDER_QTY"));
+        long base = num(it.get("BASE_DELIVERY_FEE_AMT")), net = Math.max(0, num(it.get("NET_DELIVERY_FEE_AMT")));
+        boolean waivable = "FREE_THRESHOLD".equals(it.get("DELIVERY_FEE_DISCOUNT_REASON_CD"));
+        List<Map<String, Object>> returns = mapper.findReturns(id);
+        Map<Long, Map<String, Object>> refunds = new HashMap<>();
+        long others = 0;   // 결품과 미수령으로 돌려준 상품 금액
+        LocalDateTime lastOther = LocalDateTime.MIN;
+        String own = "WITHDRAW:" + id + ":";
+        for (Map<String, Object> r : mapper.findRefunds(id)) {
+            String key = (String) r.get("REFUND_REQUEST_KEY_VAL");
+            if (key.startsWith(own)) refunds.put(Long.parseLong(key.substring(own.length())), r);
+            else {
+                others += num(r.get("REFUND_TOTAL_AMT"));
+                if (at(r.get("REQUESTED_AT")).isAfter(lastOther)) lastOther = at(r.get("REQUESTED_AT"));
+            }
+        }
+        long before = 0;
+        for (int k = 0; k < returns.size(); k++) {
+            Map<String, Object> ret = returns.get(k);
+            int n = (int) num(ret.get("QTY"));
+            LocalDateTime when = at(ret.get("CREATED_AT"));
+            boolean last = k == returns.size() - 1 && num(it.get("CANCELED_QTY")) + num(it.get("RETURNED_QTY")) == qty && !lastOther.isAfter(when);
+            long gross = last ? Math.max(0, pay - others - before) : Math.floorDiv(pay * n, qty);
+            before += gross;
+            Map<String, Object> r = refunds.get(num(ret.get("SEQ")));
+            long refund = r == null ? 0 : num(r.get("REFUND_TOTAL_AMT"));
+            long returnFee = r == null ? num(mapper.findReturnFee(own + num(ret.get("SEQ")))) : num(r.get("RETURN_FEE"));   // 클레임 이력에 적은, 이 환불에서 뺀 반품 배송비 (CL-217 A)
+            long shortage = num(mapper.findPointShortage(own + num(ret.get("SEQ"))));   // 이미 써 버려 거두지 못한 구매 적립
+            long deducted = Math.max(0, gross - returnFee - shortage - refund), fee = Math.max(0, refund - gross + returnFee + shortage);
+            boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && returnFee + shortage <= gross && (fee == 0 || fee == net);
+            out.add(new Line(id, (int) num(ret.get("SEQ")), n, when, gross, deducted, fee, refund, r == null ? null : num(r.get("REFUND_REQUEST_ID")), ok, returnFee, shortage));
+        }
+    }
+
+    /** 최근 8일 안에 확인한 반품의 주문 가운데 환불 금액이 설명되지 않는 것 */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<String> violations() {
+        LocalDate since = LocalDate.now(clock).minusDays(SINCE_DAYS);
+        List<String> out = new ArrayList<>();
+        for (long orderId : mapper.findOrdersReturnedSince(since))
+            for (Line l : ofOrder(orderId))
+                if (!l.consistent()) out.add(l.refundRequestId() == null ? "ORD_ORDER_ITEM:" + l.orderItemId() : "PAY_REFUND_REQUEST:" + l.refundRequestId());
+        return out;
+    }
+
+    private static long num(Object o) { return o == null ? 0 : ((Number) o).longValue(); }
+
+    private static LocalDateTime at(Object o) { return o instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) o; }
+}
