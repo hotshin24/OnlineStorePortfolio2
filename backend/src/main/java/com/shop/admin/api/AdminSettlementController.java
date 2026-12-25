@@ -85,7 +85,7 @@ public class AdminSettlementController {
     }
 
     private ClosingDetail closed(AdminPrincipal p, HttpServletRequest req, YearMonth ym, long id, String work) {
-        workLog.done(p, req, "SCM_SETTLEMENT_CLOSING", "SCM_SETTLEMENT_MONTHLY_CLOSING", id, work, Map.of("정산 달", ym.toString(), "회계 기준", JournalPolicy.CURRENT));
+        workLog.done(p, req, "SCM_SETTLEMENT_CLOSING", "SCM_SETTLEMENT_MONTHLY_CLOSING", id, work, Map.of("정산 달", ym.toString(), "회계 기준", JournalPolicy.CURRENT, "기준 파일의 지문", JournalPolicy.load(JournalPolicy.CURRENT).fingerprint()));
         return closing(p, ym.toString());
     }
 

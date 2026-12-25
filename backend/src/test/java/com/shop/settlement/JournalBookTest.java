@@ -78,25 +78,26 @@ class JournalBookTest {
     @Test
     @DisplayName("반품, 협력사 차감, 손실 회수처럼 0보다 작은 금액은 차변과 대변이 바뀜")
     void negative() {
-        put("PURCHASE", "DEDUCTED", -30000).externalVendorId = 5L;
+        put("PURCHASE", "DEDUCTED", -22500).externalVendorId = 5L;   // 한 벌을 돌려보내고 22,500원을 깎음
+        put("COST", "VENDOR_RETURN", 22250);   // 그 한 벌의 장부가
         put("PURCHASE", "PREPAYMENT_OFFSET", -100000).externalVendorId = 5L;
         put("ADJUSTMENT", "LOSS_RECOVERY", -40000).accountCd = "LOSS";
         JournalBook b = JournalBook.of(policy, in);
-        assertThat(net(b)).isEqualTo(Map.of("INVENTORY", -30000L, "ACCOUNTS_PAYABLE", 130000L, "PREPAYMENT", -100000L, "LOSS", -40000L, "BANK_DEPOSIT", 40000L));
+        assertThat(net(b)).isEqualTo(Map.of("INVENTORY", -22250L, "COST_OF_GOODS_SOLD", -250L, "ACCOUNTS_PAYABLE", 122500L, "PREPAYMENT", -100000L, "LOSS", -40000L, "BANK_DEPOSIT", 40000L));
         assertThat(b.lines()).allMatch(l -> l.amt() > 0).filteredOn(l -> l.accountCd().equals("ACCOUNTS_PAYABLE")).allMatch(l -> l.externalVendorId() == 5);
     }
 
     @Test
     @DisplayName("짝을 모르는 종류, 계정이 비었거나 양쪽이 같은 줄은 넣지 않고 금액과 함께 알림. 0원은 알리지 않음")
     void unmapped() {
-        put("COST", "VENDOR_RETURN", 5000);
+        put("COST", "EXCHANGE_UNSPLIT", 5000);
         put("COST", "NON_ORDER", 7000);
         put("ADJUSTMENT", "OTHER", 9000).accountCd = "LOSS";
         put("ADJUSTMENT", "INVENTORY_VALUATION", 1000).accountCd = "INVENTORY";
         put("COST", "NEW_KIND", 0);
         JournalBook b = JournalBook.of(policy, in);
         assertThat(b.lines()).isEmpty();
-        assertThat(b.problems()).hasSize(4).anyMatch(p -> p.contains("VENDOR_RETURN 5,000원")).anyMatch(p -> p.contains("같음"));
+        assertThat(b.problems()).hasSize(4).anyMatch(p -> p.contains("EXCHANGE_UNSPLIT 5,000원")).anyMatch(p -> p.contains("같음"));
     }
 
     @Test
@@ -104,6 +105,8 @@ class JournalBookTest {
     void balancedAlways() {
         assertThat(List.of("TEMP-1", "V1", "V12", "V1-TEMP", "v1", "")).filteredOn(JournalPolicy::reviewed).containsExactly("V1", "V12");
         assertThat(JournalPolicy.reviewed(null)).isFalse();
+        assertThat(policy.fingerprint()).as("기준 파일은 고치지 않는다. 바꾸려면 새 이름의 파일을 더한다").isEqualTo("b09f232f7e2975e6cccaec3df39963409f1bef914c9e3f919f80963734dc42d8");
+        assertThat(policy.differentFrom(Map.of("VAT_ROUND_HALF_UP_YN", "Y", "OTHER_POINT_TAXABLE_YN", "Y", "BANK_MATCH_WAIT_DAYS", "3"))).as("정책값만 바꾸면 알린다").containsExactly("VAT_ROUND_HALF_UP_YN");
         assertThat(policy.pairs().values()).allMatch(p -> !p.basis().isBlank());
         Random r = new Random(7);
         List<String> kinds = List.copyOf(policy.pairs().keySet());

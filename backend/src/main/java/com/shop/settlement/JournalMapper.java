@@ -33,6 +33,10 @@ public interface JournalMapper {
 
     List<Amount> findAdjustments(@Param("ym") String ym);
 
+    List<Setting> findSettings();
+
+    class Setting { public String codeCd, val; }
+
     int deleteMonth(@Param("closingId") long closingId);
 
     int insert(Row r);

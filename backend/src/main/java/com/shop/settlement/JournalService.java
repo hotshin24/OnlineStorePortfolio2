@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** 한 달의 전기 자료 (WC-458 A). 가마감할 때 만들고 그 뒤에는 고치지 않는다. 원천과 계정 정책만으로 언제든 다시 만들 수 있다 (WC-473 A) */
 @Service
@@ -59,6 +60,8 @@ public class JournalService {
     @Transactional(propagation = Propagation.MANDATORY)
     public JournalBook build(YearMonth month, long closingId) {
         if (!temporaryAllowed && !JournalPolicy.reviewed(JournalPolicy.CURRENT)) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, "계정 기준이 회계 검토 전이라 이 서버에서는 전기 자료를 만들 수 없습니다.");
+        List<String> changed = JournalPolicy.load(JournalPolicy.CURRENT).differentFrom(mapper.findSettings().stream().filter(s -> s.val != null).collect(Collectors.toMap(s -> s.codeCd, s -> s.val)));
+        if (!changed.isEmpty()) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, "정책값이 회계 기준 " + JournalPolicy.CURRENT + "와 다릅니다: " + String.join(", ", changed));
         JournalBook b = compute(month, JournalPolicy.CURRENT);
         if (!b.problems().isEmpty()) throw new BusinessException(ErrorCode.SETTLEMENT_STATE, "계정이 정해지지 않은 금액이 있습니다: " + String.join(", ", b.problems()));
         if (b.difference() != 0) throw new IllegalStateException("차변과 대변이 다름: " + b.difference());

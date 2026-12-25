@@ -1,6 +1,6 @@
 package com.shop.settlement;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -16,13 +16,21 @@ public class SettlementRules {
     private final RoundingMode vatRounding, pgFeeRounding;
     private final boolean returnOnRefund;
 
+    /** 지금 쓰는 기준 파일의 값으로 */
+    @Autowired
+    public SettlementRules() { this(JournalPolicy.load(JournalPolicy.CURRENT)); }
+
+    private SettlementRules(JournalPolicy p) {
+        this(p.yes("VAT_ROUND_HALF_UP_YN") ? RoundingMode.HALF_UP : RoundingMode.DOWN, p.yes("PG_FEE_ROUND_HALF_UP_YN") ? RoundingMode.HALF_UP : RoundingMode.DOWN, p.yes("RETURN_REVENUE_ON_REFUND_YN"));
+        if (p.yes("PG_FEE_ON_PAYOUT_MONTH_YN")) throw new IllegalStateException("입금된 달의 수수료는 아직 셈하지 못함");
+    }
+
     /**
-     * @param vatRounding   부가세의 원 미만. DOWN 버림(지금 주문의 PG 부가세와 같음), HALF_UP 반올림
-     * @param pgFeeRounding 계약으로 계산한 PG 수수료의 원 미만 [확인 필요: PG 계약]
-     * @param returnOnRefund 반품의 매출을 빼는 날. false 검수를 확정한 날, true 환불이 끝난 날 (WC-467 A, 미확정). 정책값이 DB에 들어오면 그것을 읽는다
+     * @param vatRounding    부가세의 원 미만. DOWN 버림(지금 주문의 PG 부가세와 같음), HALF_UP 반올림
+     * @param pgFeeRounding  계약으로 계산한 PG 수수료의 원 미만 [확인 필요: PG 계약]
+     * @param returnOnRefund 반품의 매출을 빼는 날. false 환불을 확정한 날, true 환불이 끝난 날 (WC-467 A, 미확정)
      */
-    public SettlementRules(@Value("${shop.settlement.vat-rounding:DOWN}") RoundingMode vatRounding, @Value("${shop.settlement.pg-fee-rounding:DOWN}") RoundingMode pgFeeRounding,
-                           @Value("${shop.settlement.return-on-refund:false}") boolean returnOnRefund) {
+    SettlementRules(RoundingMode vatRounding, RoundingMode pgFeeRounding, boolean returnOnRefund) {
         this.returnOnRefund = returnOnRefund;
         this.vatRounding = known(vatRounding);
         this.pgFeeRounding = known(pgFeeRounding);

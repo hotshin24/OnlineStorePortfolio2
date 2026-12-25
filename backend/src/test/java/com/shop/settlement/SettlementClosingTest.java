@@ -55,6 +55,12 @@ class SettlementClosingTest {
         clear();
         inventoryClosed = true;
         for (String ym : List.of("202609", "202610")) jdbc.update("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'SYSTEM', 'TEST')", ym);
+        for (String type : BalanceService.TYPES.keySet()) opening(type, 0);
+    }
+
+    void opening(String type, long amt) {
+        jdbc.update("INSERT INTO SCM_SETTLEMENT_OPENING_BALANCE (OPENING_BALANCE_TYPE_CD, BASE_DT, OPENING_BALANCE_STATUS_CD, OPENING_AMT, OPENING_BALANCE_BASIS_CD, BASIS_CN, REGISTERED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID,"
+                + " APPROVED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '2026-09-01', 'APPROVED', ?, 'LEDGER_TOTAL', 'S20', 1, 3, NOW(6), 'SYSTEM', 'TEST')", type, amt);
     }
 
     @AfterEach
@@ -63,6 +69,8 @@ class SettlementClosingTest {
         jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE DIFFERENCE_KEY_VAL = 'S20:CLOSING'");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE PERIOD_START_DT = '2026-09-01'");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM DESC");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE BASIS_CN = 'S20'");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
     }
 
@@ -151,6 +159,24 @@ class SettlementClosingTest {
         assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
         as(APPROVER, () -> service.close(SEP, APPROVER, "5원은 다음 달에 확인", ver(SEP)));
         assertThat(jdbc.queryForObject("SELECT CONCAT(OPEN_DIFFERENCE_CNT, CLOSING_NOTE_CN) FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE CLOSING_YM = '202609'", String.class)).isEqualTo("15원은 다음 달에 확인");
+    }
+
+    @Test
+    @DisplayName("월 잔액: 네 종류가 달마다 한 줄이고 다음 달은 앞 달을 가리킴. 처음 값이 원장과 다르거나 줄이 없으면 가마감하지 않고 아무것도 남지 않음")
+    void balances() throws Exception {
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE BASIS_CN = 'S20' AND OPENING_BALANCE_TYPE_CD IN ('DEPOSIT', 'POINT_EXPECTED')");
+        opening("DEPOSIT", 7000);
+        refused(() -> preClose(SEP), "예치금 처음 값 7,000원, 원장 0원, 차이 7,000원");
+        refused(() -> preClose(SEP), "예정 적립금 처음 값이 없음");
+        assertThat(status(SEP)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_MONTHLY_BALANCE", Integer.class)).isZero();
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE BASIS_CN = 'S20' AND OPENING_BALANCE_TYPE_CD = 'DEPOSIT'");
+        opening("DEPOSIT", 0);
+        opening("POINT_EXPECTED", 0);
+        preClose(SEP);
+        preClose(OCT);
+        assertThat(jdbc.queryForList("SELECT CONCAT(BALANCE_YM, '<', COALESCE(PREVIOUS_BALANCE_YM, '처음')) FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM", String.class))
+                .containsExactly("202609<처음", "202609<처음", "202609<처음", "202609<처음", "202610<202609", "202610<202609", "202610<202609", "202610<202609");
     }
 
     @Test
