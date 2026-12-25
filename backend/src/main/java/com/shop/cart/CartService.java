@@ -37,10 +37,8 @@ import java.util.stream.Collectors;
 @Service
 public class CartService implements MemberWithdrawalListener {
 
-    /** 줄 수 상한. 1차 브라우저 장바구니에서 정한 50줄 그대로 (OC-369 A) */
-    static final int MAX_ROWS = ProductQueryService.BAG_MAX_SKUS;
-    /** 로그인하며 합칠 때의 상한: 서버 50줄 + 브라우저 50줄. 합쳐서 50줄을 넘어도 지우지 않고, 새로 담는 것만 막는다 */
-    static final int MAX_MERGED_ROWS = MAX_ROWS * 2;
+    /** 브라우저 장바구니의 줄 수. 한 번에 옮길 수 있는 줄 수이기도 하다 (OC-369 A) */
+    static final int BROWSER_ROWS = ProductQueryService.BAG_MAX_SKUS;
     static final int MAX_QTY = 99;
 
     /** @param source EXHIBITION이면 exhibitionNo. 비우거나 다른 값이면 직접 담은 것 */
@@ -57,11 +55,13 @@ public class CartService implements MemberWithdrawalListener {
     private final MemberAccountMapper members;
     private final ProductQueryService products;
     private final WishlistMapper exhibitions;
+    private final com.shop.order.OrderPolicy policy;
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public CartService(CartMapper mapper, MemberAccountMapper members, ProductQueryService products, WishlistMapper exhibitions, Clock clock, PlatformTransactionManager tm) {
+    public CartService(CartMapper mapper, com.shop.order.OrderPolicy policy, MemberAccountMapper members, ProductQueryService products, WishlistMapper exhibitions, Clock clock, PlatformTransactionManager tm) {
         this.mapper = mapper;
+        this.policy = policy;
         this.members = members;
         this.products = products;
         this.exhibitions = exhibitions;
@@ -77,7 +77,7 @@ public class CartService implements MemberWithdrawalListener {
             BigDecimal drop = k == null || k.salePriceAmt == null ? null : r.addedDisplayPriceAmt.subtract(k.salePriceAmt);
             return new Item(r.cartId, r.skuId, r.itemQty, r.lastCartActivityAt, r.addedDisplayPriceAmt, drop == null || drop.signum() <= 0 ? null : drop,
                     r.addedThumbnailUrl, "Y".equals(r.restockRequestedYn), k);
-        }).toList(), MAX_ROWS, MAX_QTY);
+        }).toList(), policy.cartMemberMaxRows(), MAX_QTY);
     }
 
     /** 담기. 이미 있으면 수량을 더하고 담을 때 값을 지금 값으로 바꾼다 (OC-41 B) */
@@ -88,7 +88,7 @@ public class CartService implements MemberWithdrawalListener {
         change("장바구니 담기", memberId, () -> {
             Row r = mapper.findBySku(memberId, k.skuId);
             if (r == null) {
-                if (mapper.count(memberId) >= MAX_ROWS) throw full();
+                if (mapper.count(memberId) >= policy.cartMemberMaxRows()) throw full();
                 r = new Row();
                 r.memberId = memberId;
             }
@@ -138,7 +138,7 @@ public class CartService implements MemberWithdrawalListener {
     /** 지우기. 없거나 남의 줄이면 아무 일도 없다 */
     public void remove(long memberId, List<Long> cartIds) {
         List<Long> ids = cartIds == null ? List.of() : cartIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
-        if (ids.isEmpty() || ids.size() > MAX_MERGED_ROWS) throw invalid("지울 줄을 1개에서 " + MAX_MERGED_ROWS + "개까지 골라 주세요.");
+        if (ids.isEmpty() || ids.size() > 1000) throw invalid("지울 줄을 1개에서 1,000" + "개까지 골라 주세요.");
         change("장바구니 지우기", memberId, () -> mapper.delete(ids, memberId));
     }
 
@@ -147,7 +147,7 @@ public class CartService implements MemberWithdrawalListener {
      * 품절이나 판매 중지여도 보이는 상품이면 옮긴다. 화면은 성공을 받은 뒤에 브라우저의 줄을 지운다.
      */
     public Imported importLines(long memberId, SalesChannel channel, List<Line> lines) {
-        if (lines == null || lines.isEmpty() || lines.size() > MAX_ROWS) throw invalid("옮길 줄은 1개에서 " + MAX_ROWS + "개까지입니다.");
+        if (lines == null || lines.isEmpty() || lines.size() > BROWSER_ROWS) throw invalid("옮길 줄은 1개에서 " + BROWSER_ROWS + "개까지입니다.");
         for (Line l : lines) {
             if (l == null || l.skuId() == null) throw invalid("옮길 상품을 확인해 주세요.");
             qty(l.qty());
@@ -156,11 +156,12 @@ public class CartService implements MemberWithdrawalListener {
         Map<Long, BagSku> skus = skus(channel, List.copyOf(want.keySet()));
         return change("장바구니 옮기기", memberId, () -> {
             int rows = mapper.count(memberId), moved = 0;
+            int mergedMax = policy.cartMemberMaxRows() + BROWSER_ROWS;   // 합쳐서 상한을 넘어도 받고 지우지 않는다. 새로 담는 것만 막는다
             List<Long> skipped = new ArrayList<>();
             for (var e : want.entrySet()) {
                 BagSku k = skus.get(e.getKey());
                 Row r = k == null ? null : mapper.findBySku(memberId, k.skuId);
-                if (k == null || k.salePriceAmt == null || (r == null && rows >= MAX_MERGED_ROWS)) {
+                if (k == null || k.salePriceAmt == null || (r == null && rows >= mergedMax)) {
                     skipped.add(e.getKey());
                     continue;
                 }
@@ -238,5 +239,8 @@ public class CartService implements MemberWithdrawalListener {
 
     private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
     private static BusinessException invalid(String why) { return new BusinessException(ErrorCode.INVALID_REQUEST, why); }
-    private static BusinessException full() { return new BusinessException(ErrorCode.CART_FULL, "장바구니에는 " + MAX_ROWS + "줄까지 담을 수 있습니다.", Map.of("limit", MAX_ROWS)); }
+    private BusinessException full() {
+        int max = policy.cartMemberMaxRows();
+        return new BusinessException(ErrorCode.CART_FULL, "장바구니에는 " + max + "줄까지 담을 수 있습니다.", Map.of("limit", max));
+    }
 }
