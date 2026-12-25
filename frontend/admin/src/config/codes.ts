@@ -1014,3 +1014,20 @@ export const PURCHASE_ORDER_STATUS: CodeList = [
 ];
 /** 거래 종료를 막는 남은 일 (서버 openWork의 종류) */
 export const SUPPLIER_OPEN_WORK: CodeList = [["PURCHASE_ORDER", "끝나지 않은 발주"], ["PURCHASE_ORDER_CHANGE", "끝나지 않은 발주 변경"], ["RECEIPT", "끝나지 않은 입고·검수"]];
+export const PURCHASE_ORDER_CHANGE_REASON: CodeList = [
+  ["QTY_CHANGE", "수량 변경"], ["DUE_CHANGE", "납기 변경"], ["PRICE_CHANGE", "단가 변경"], ["OVER_DELIVERY_ACCEPTED", "초과분 수락"], ["REMAINDER_CANCELED", "잔량 취소"],
+  ["COST_ADJUSTMENT_REQUEST", "공급원가 변동 조정 신청"], ["ORDER_CANCEL", "발주 취소"], ["OTHER", "기타"],
+];
+export const PURCHASE_ORDER_CHANGE_STATUS: CodeList = [["REQUESTED", "요청"], ["AGREED", "협력사 합의"], ["APPROVED", "결재"], ["APPLIED", "반영"], ["REJECTED", "반려"]];
+export const CHANGE_REQUEST_SIDE: CodeList = [["COMPANY", "본사"], ["SUPPLIER", "협력사"]];
+/** 납기를 늦출 때의 까닭. 서버(PurchaseOrderChangeService.DELAY)가 받는 값이다. 설계의 DELAY_REASON_CD와 달라 19번에 확인 중 */
+export const DUE_DELAY_REASON: CodeList = [["PRODUCTION_DELAY", "생산 지연"], ["CARGO_SHIPMENT_DELAY", "선적 지연"], ["QUALITY_ISSUE", "품질 문제"], ["OTHER", "기타"]];
+export const ORDER_DOCUMENT_KIND: CodeList = [["INITIAL", "최초"], ["CHANGE", "변경"]];
+export const ORDER_DOCUMENT_STATUS: CodeList = [["DRAFT", "작성 중"], ["ISSUED", "지금 효력 있음"], ["SUPERSEDED", "대체됨"]];
+export const DOCUMENT_ISSUE_METHOD: CodeList = [["E_CONTRACT", "전자계약"], ["EMAIL", "이메일"], ["PAPER", "종이"]];
+export const DOCUMENT_SIGN_METHOD: CodeList = [["E_SIGNATURE", "전자서명"], ["SEAL", "기명날인"]];
+export const PRICE_LINKAGE: CodeList = [["LINKED", "연동"], ["EXEMPT_90_DAYS", "기재 예외 90일 이내"], ["EXEMPT_100M", "기재 예외 1억 이하"], ["NOT_LINKED_AGREED", "미연동 합의"]];
+/** 발주서를 발급하려면 있어야 하는데 빈 칸 (서버 missing의 이름) */
+export const ORDER_TERM_MISSING: CodeList = [
+  ["file", "발주서 파일"], ["issueMethodCd", "발급 방법"], ["signMethodCd", "서명 방법"], ["inspectionMethodCn", "검사 방법과 시기"], ["paymentMethodCn", "대금 지급 방법과 기일"], ["priceLinkageCd", "하도급 대금 연동"],
+];
