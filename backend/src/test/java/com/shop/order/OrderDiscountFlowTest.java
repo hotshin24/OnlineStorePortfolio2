@@ -1358,7 +1358,7 @@ class OrderDiscountFlowTest {
         code(() -> payments.start(3, no(id), SalesChannel.APP, key(), "127.0.0.1", new PaymentStartRequest("CARD", null, 148_000L)), ErrorCode.ORDER_AMOUNT_CHANGED);   // 할인 전 금액을 보고 있던 화면
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_PAYMENT WHERE ORDER_ID = ?", Integer.class, id)).isZero();
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 (IM-63 A)").isEqualTo("SHIPMENT_REQUESTED");
         assertThat(money(p)).containsExactly(0L, 5_450L);
         paymentChecks();
         cancelOrder(3, id);
@@ -1411,7 +1411,7 @@ class OrderDiscountFlowTest {
         }
         assertThat(refunded(id)).isZero();
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 (IM-63 A)").isEqualTo("SHIPMENT_REQUESTED");
         paymentChecks();
     }
 
@@ -1442,7 +1442,7 @@ class OrderDiscountFlowTest {
         refunds.inquireAndRetryCancels();
         assertThat(payments.view(3, no)).satisfies(x -> { assertThat(x.autoCancelStatusCd).isEqualTo("CANCELED"); assertThat(x.payAgain).isTrue(); });
         pay(3, id);
-        assertThat(row(id).get("ORDER_STATUS_CD")).isEqualTo("PAID");
+        assertThat(row(id).get("ORDER_STATUS_CD")).as("결제와 같은 트랜잭션에서 출고 요청까지 간다 (IM-63 A)").isEqualTo("SHIPMENT_REQUESTED");
         assertThat(refunded(id)).isEqualTo(103_550);
         paymentChecks();
     }
