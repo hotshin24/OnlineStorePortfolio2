@@ -352,6 +352,7 @@ public enum ErrorCode {
     PICKUP_INPUT_INVALID(HttpStatus.BAD_REQUEST),          // 회수 수량·박스 구성·일시·까닭이 틀림
     PICKUP_STATE_CONFLICT(HttpStatus.CONFLICT),            // 지금 회수 상태에서 할 수 없음
     PICKUP_BOXES_REQUIRED(HttpStatus.CONFLICT),            // 택배사 답에 박스 구성이 없어 박스마다 담은 상품을 다시 받아야 함
+    PICKUP_DISABLED(HttpStatus.CONFLICT),                  // 새 회수 요청이 꺼져 있음 (shop.pickup.create-enabled)
     PICKUP_NOT_DECIDED(HttpStatus.CONFLICT),               // 정책값이 없어 아직 할 수 없는 처리
     RETURN_REASON_FIXED(HttpStatus.CONFLICT),              // 이미 그 사유로 일부를 환불한 신청 상품의 확정 사유를 바꾸려 함 (대기-53)
     RETURN_LOST_REFUNDED(HttpStatus.CONFLICT),             // 분실로 이미 환불한 수량이 있는 상품의 반품 확인. 속성 lostRefundedQty를 확인 표시로 다시 보내면 저장 (D23-40)
