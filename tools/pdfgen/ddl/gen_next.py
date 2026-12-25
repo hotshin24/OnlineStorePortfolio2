@@ -250,9 +250,9 @@ def build(g, units, folder):
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))
         for f, s in files: parse_create(strip_comments(s), now); parse_alter(strip_comments(s), now, f); fks.update({n: (t, c, p, pc) for t, n, c, p, pc in FK_RE.findall(strip_comments(s))})
-        if u.get('codes'):
+        if u.get('codes'):   # later: 그 표의 코드는 뒤의 코드 파일이 넣는다
             sqls = [strip_comments(open(f, encoding='utf-8').read()) for f in sorted(glob.glob(os.path.join(folder, 'V*__*.sql')), key=vno) if not os.path.basename(f).startswith('._') and vno(f) < no and os.path.basename(f) not in names]
-            txt, cnt = codes_sql(g, now, sqls + [strip_comments(s) for _f, s in files], u['file'], bad)
+            txt, cnt = codes_sql(g, {t: x for t, x in now.items() if t not in u.get('later', [])}, sqls + [strip_comments(s) for _f, s in files], u['file'], bad)
             files.append((u['file'], f"-- {u['file']}: 공통코드 그룹 {cnt[0]}개, 값 {cnt[1]}개, 사용 칸 {cnt[2]}개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n" + txt))
             if not any(cnt): bad.append(f"{u['file']}: 넣을 공통코드가 없음")
             continue
