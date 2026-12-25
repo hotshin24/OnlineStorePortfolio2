@@ -24,10 +24,10 @@ BEGIN
     PREPARE s FROM @g; EXECUTE s; DEALLOCATE PREPARE s;
   END LOOP;
   CLOSE c;
-  -- 결제의 PG 연결 구분은 넣을 때 한 번만 적고 앱은 고치지 못한다 (정산 WC-462 A). 이 표의 수정 권한은 그 칸을 뺀 칸마다 준다. 칸이 아직 없는 DB에서는 그대로 둔다
+  -- 결제의 PG 연결 구분은 넣을 때 한 번만 적고 앱은 고치지 못한다 (정산 WC-462 A). 이 표의 수정 권한은 그 칸을 뺀 칸마다 주고, 지웠다가 다른 값으로 다시 넣지 못하게 삭제 권한도 거둔다(지우는 것은 소유 계정의 정리 프로시저뿐). 칸이 아직 없는 DB에서는 그대로 둔다
   IF EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PAY_PAYMENT_PROCESSING' AND COLUMN_NAME = 'PG_ENVIRONMENT_CD') THEN
     SET SESSION group_concat_max_len = 65536;
-    SET @g = CONCAT('REVOKE UPDATE ON `', DATABASE(), '`.`PAY_PAYMENT_PROCESSING` FROM ''${appUser}''@''%''');
+    SET @g = CONCAT('REVOKE UPDATE, DELETE ON `', DATABASE(), '`.`PAY_PAYMENT_PROCESSING` FROM ''${appUser}''@''%''');
     PREPARE s FROM @g; EXECUTE s; DEALLOCATE PREPARE s;
     SELECT CONCAT('GRANT UPDATE (', GROUP_CONCAT('`', COLUMN_NAME, '`' ORDER BY ORDINAL_POSITION), ') ON `', DATABASE(), '`.`PAY_PAYMENT_PROCESSING` TO ''${appUser}''@''%''') INTO @g
       FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PAY_PAYMENT_PROCESSING' AND COLUMN_NAME <> 'PG_ENVIRONMENT_CD';

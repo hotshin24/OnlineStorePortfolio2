@@ -77,9 +77,15 @@ class AppAccountPrivilegeTest {
     @Test
     @DisplayName("결제의 PG 연결 구분은 앱이 고칠 수 없고 같은 표의 다른 칸은 고칠 수 있다 (WC-462 A)")
     void paymentEnvironmentIsWriteOnce() throws SQLException {
-        app("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = UPDATED_BY WHERE 1 = 0", "SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0 FOR UPDATE", "DELETE FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0");
+        app("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = UPDATED_BY WHERE 1 = 0", "SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0 FOR UPDATE");   // 표 전체의 UPDATE와 DELETE가 없어도 칸 권한으로 잠금 조회가 된다
+        denied("DELETE FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0");   // 지우고 다른 값으로 다시 넣지 못한다
         denied("UPDATE PAY_PAYMENT_PROCESSING SET PG_ENVIRONMENT_CD = 'LIVE' WHERE 1 = 0");
         denied("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = 'x', PG_ENVIRONMENT_CD = 'LIVE' WHERE 1 = 0");
+        // 프로시저는 만든 사람의 권한으로 돌아 이 막음을 받지 않는다. 이 칸을 다루는 프로시저가 없어야 한다
+        try (Connection c = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword()); Statement st = c.createStatement();
+             var r = st.executeQuery("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'shop' AND ROUTINE_DEFINITION LIKE '%PG_ENVIRONMENT_CD%'")) {
+            r.next(); assertThat(r.getInt(1)).isZero();
+        }
         // 추가할 때는 적는다. 값 자체가 틀려 거절되는 것이지 권한 때문이 아니다
         assertThatThrownBy(() -> app("INSERT INTO PAY_PAYMENT_PROCESSING (PAYMENT_ID, PG_ENVIRONMENT_CD) VALUES (-1, 'FAKE')"))
                 .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getErrorCode()).as(e.getMessage()).isNotIn(1142, 1143));
