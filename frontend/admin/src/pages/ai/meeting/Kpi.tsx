@@ -135,15 +135,17 @@ export function Kpis({ m, facts, check, rankings, unit, before, spots, move, chi
   const hot = m?.stock ? optionOf(m.stock.what) : "", same = before?.m?.stock && optionOf(before.m.stock.what) === hot ? before.m.stock.qty : undefined;
   const list = m?.options?.options ?? facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
   const asked = m && rankings.find((x) => x.rows.some((r) => r.styleNo === m.styleNo));
+  const pace = !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
+  const cols = [m?.discount, m?.rank, m?.stock, check].filter(Boolean).length + (pace ? 2 : 0);
   if (!m && !check) return <>{children}</>;
   return (
     <section ref={box} className={styles.kpis} aria-label="핵심 지표">
-      <ul>
+      <ul style={{ "--cols": Math.min(4, Math.max(2, cols)) } as CSSProperties}>
         {m?.discount && <Card agentCd="PRICE_REVIEW" name={TEXT.discount} value={m.discount} unit="%" sub={TEXT.discountSub} before={was(m.discount, before?.m?.discount, "%")}><Gauge rate={Number(m.discount)} limit={m.limit ?? facts.limit} /></Card>}
         {m?.rank && <Card agentCd="SALES_ANALYST" name={TEXT.rank(m.rank.period)} value={m.rank.rank} unit="위" sub={TEXT.rankSub(m.rank.qty, unit, m.rank.dates)} before={was(m.rank.rank, before?.m?.rank?.rank, "위")}>{facts.daily && <Trend daily={facts.daily} dates={asked} readAt={facts.readAt} />}<RankBars styleNo={m.styleNo} from={rankings} /></Card>}
         {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}`, / 외 \d+개$/.test(m.stock.what))} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
         {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={String(check.violatedCnt)} unit="개" sub={check.finished ? "오늘의 매일 검증" : "아직 끝나지 않은 검증이 있음"}><CheckCells c={check} /></Card>}
-        {!m?.discount && m?.stock && total !== null && Number.isFinite(sold) && m.rank && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
+        {pace && m?.stock && m.rank && total !== null && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
         {children}
       </ul>
     </section>

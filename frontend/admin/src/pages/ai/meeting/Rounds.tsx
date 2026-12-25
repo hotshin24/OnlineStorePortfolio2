@@ -56,6 +56,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
 }) {
   const card = useStyleCard(styleNo ?? undefined, undefined), send = (e: FormEvent) => { e.preventDefault(); onSend(); };
   const talk = v.state === "listening" ? "그만 듣기" : v.state === "reading" ? "멈추고 말하기" : v.state === "confirm" ? "다시 말하기" : v.state === "checking" ? "음성 준비 중" : "누르고 말하기";
+  const label = v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보내세요" : again ? "글로 묻기" : "무엇을 볼까요?";
   const can = v.state !== "unsupported" && v.state !== "download";
   return (
     <section className={styles.askBox} aria-label="말이나 글로 묻기" data-voice={v.state}>
@@ -63,7 +64,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
         {can ? <button type="button" className={styles.mic} disabled={busy || v.state === "checking"} onClick={v.press} aria-pressed={v.state === "listening"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>{talk}</button> : <span />}
         <div className={styles.talk}>
           <p className={styles.who2} role="status">
-            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
+            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보낼 수 있습니다" : v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
             {v.state === "listening" && <><i className={styles.wave} data-on={v.sound || undefined} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</i><span>{v.interim || (v.sound ? "말소리가 들어옵니다" : "말씀하세요")}</span></>}
             {v.state === "reading" && v.saying && <span>{v.saying}</span>}
             {v.state === "unsupported" && <small>이 브라우저는 이 컴퓨터 안에서 말을 글자로 바꾸지 못합니다. 글로 물어 주세요.</small>}
@@ -73,8 +74,8 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
             {children}
             {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.map((x) => <label key={x} className={form.check}><input type="radio" name="follow-style" checked={x === styleNo} onChange={() => onStyle(x)} />{x}</label>)}</fieldset>}
             <div className={styles.sendRow}>
-              <label className={form.field}><span>{v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보내세요" : again ? "글로 묻기" : "무엇을 볼까요?"}</span>
-                <textarea className={form.control} rows={1} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
+              <label className={form.field}><span>{label}</span>
+                <textarea className={form.control} rows={1} placeholder={label} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
               <button type="submit" className={page.search} disabled={busy || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
               {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
               {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}

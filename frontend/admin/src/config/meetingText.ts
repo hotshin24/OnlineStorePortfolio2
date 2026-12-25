@@ -34,7 +34,7 @@ export const TEXT = {
   assign: "업무 배정",
   merge: "종합",
   dbValue: "DB 조회값",
-  detail: "분석 내용 및 근거",
+  detail: "분석 내용 및 근거", basisOpen: "근거",
   /** 에이전트가 쓴 글은 조회한 값과 어긋날 수 있어 접어 두고 표시한다 (STB-154). 가격 심사의 문장은 서버가 쓴다 */
   aiWritten: "AI 작성",
   answers: "에이전트별 답변",
@@ -57,6 +57,7 @@ export const TEXT = {
   basis: (unit: string) => `기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5${unit} 이하`,
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
   rankAndDiscount: (period: string, rank: string, rt: string) => `${period} 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
+  onlyRank: (period: string, rank: string, qty: string, unit: string) => `${period} 판매 금액 ${rank}위이며 ${qty}${unit}${unit === "장" ? "이" : "가"} 팔렸습니다.`,
   onlyDiscount: (rt: string) => `이 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
   /** 재고는 그 옵션 하나의 것이다. 상품 전체로 읽히지 않게 옵션을 문장에 넣는다 */
   stockNow: (option: string, qty: string, unit: string) => `${option}의 주문 가능 재고는 ${qty}${unit}입니다.`,

@@ -292,23 +292,25 @@
   color: var(--c-text-sub);
 }
 
-.more > p,
-.more details {
-  display: inline-block;
-  margin-right: var(--sp15);
+.more[hidden] {
+  display: none;
 }
 
 .more b {
-  font-weight: 500;
+  font-weight: 700;
 }
 
-.more details[open] {
-  display: block;
-  margin: var(--sp10) 0;
-}
-
-.more summary {
+.why {
+  justify-self: start;
+  padding: 4px var(--sp05);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
+  background: none;
+  border: 0;
 }
 
 .out {
@@ -332,6 +334,31 @@
   color: var(--c-text);
 }
 
+/* 시작 화면: 줄을 크게 펴서 누가 무엇을 맡는지 먼저 보인다 */
+.board[data-idle] .axis {
+  visibility: hidden;
+}
+
+@media (min-width: 1200px) {
+  .board[data-idle] {
+    align-content: center;
+  }
+
+  .board[data-idle] .lane {
+    min-height: 108px;
+    background: var(--c-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .board[data-idle] .id svg {
+    opacity: 1;
+  }
+
+  .board[data-idle] .person {
+    padding-block: var(--sp35);
+  }
+}
+
 .axis {
   display: none;
 }
@@ -345,7 +372,7 @@
 
 @media (min-width: 900px) {
   .lane {
-    grid-template-columns: 230px minmax(0, 1fr) 210px;
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
   }
 
   .more {
@@ -358,7 +385,7 @@
 
   .axis {
     display: grid;
-    grid-template-columns: 230px minmax(0, 1fr) 210px;
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
     gap: var(--sp15);
     padding: var(--sp10) var(--sp15) 0;
   }
@@ -410,7 +437,7 @@
   .host {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    padding: 34px 0 40px;
+    padding: 34px 0 34px;
   }
 
   .person {
@@ -424,7 +451,7 @@
   }
 
   .result {
-    padding: 34px 0 40px;
+    padding: 34px 0 34px;
   }
 }
 
@@ -446,7 +473,7 @@
 
   .lane,
   .axis {
-    grid-template-columns: 250px minmax(0, 1fr) 230px;
+    grid-template-columns: 250px minmax(0, 1fr) 250px 48px;
   }
 
   .id h3 {
