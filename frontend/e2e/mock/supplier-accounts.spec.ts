@@ -10,7 +10,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 const VERIFIED = { supplierBankAccountStatusCd: "VERIFIED", maskedAccountNo: "**********1234", verifiedByAdminUserId: 9002, verifiedByAdminNm: "김생산", verifiedAt: "2026-12-21T10:00:00", verificationMethodCd: "PHONE", verificationContactSourceCd: "SUPPLIER_CONTACT", verificationContactConfirmedAt: "2026-10-01T10:00:00", maskedVerificationContactNo: "*******0000", verificationResultCn: "대표가 직접 불러 줌", rowVer: 2 };
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
-const pick = async (page: Page, name: string, option: string | RegExp) => { await page.getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option }).click(); };
+const pick = async (page: Page, name: string, option: string | RegExp) => { await page.getByRole("dialog").getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option }).click(); };
 const clean = async (page: Page) => expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
 
 async function open(page: Page, perms: string[], rows: Record<string, unknown>[]) {
