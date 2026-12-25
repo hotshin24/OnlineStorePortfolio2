@@ -343,11 +343,12 @@
     </select>
 
     <!-- 1차 도착 예정일 (DC-231 A, 구현 IM-393 A): 출발 확정 트랜잭션이 유효 운송장 모두에 -->
+    <!-- 집화된 박스의 도착 예정일은 집화 일자로 이미 다시 계산했으므로 건드리지 않는다 (DC-231 A) -->
     <update id="setExpectedDeliveryDt">
         UPDATE DLV_SHIPMENT_WAYBILL
            SET EXPECTED_DELIVERY_DT = #{dt}, ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
-         WHERE SHIPMENT_ID = #{shipmentId} AND SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED'
+         WHERE SHIPMENT_ID = #{shipmentId} AND SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED' AND PICKED_UP_AT IS NULL
     </update>
 
     <update id="updatePackVerified">

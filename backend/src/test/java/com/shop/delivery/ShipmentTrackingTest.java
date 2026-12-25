@@ -701,4 +701,19 @@ class ShipmentTrackingTest {
         assertThat(jdbc.queryForObject("SELECT SUM(NORMAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE SHIPMENT_ID = ?", Integer.class, s.shipmentId())).isEqualTo(-1);
         assertThat(step(w)).isEqualTo("PICKED_UP");
     }
+
+    @Test
+    @DisplayName("한 박스만 집화된 뒤 출고 일시 정정: 집화된 박스의 도착 예정일은 그대로, 남은 박스만 새 출고 일자로 바뀐다")
+    void shippedAtCorrectionKeepsPickedUp() {
+        Shipped s = shipped(2, 1, 1);
+        long picked = s.waybillIds().get(0), left = s.waybillIds().get(1);
+        event(picked, PICKED, dec(9, 9));
+        clock.set(dec(9, 10));
+        refresh(picked);
+        Object pickedDt = waybill(picked).get("EXPECTED_DELIVERY_DT"), leftDt = waybill(left).get("EXPECTED_DELIVERY_DT");
+        asWorker(() -> { voids.correctShippedAt(s.shipmentId(), dec(8, 18), "하루 늦게 떠남"); return null; });
+        assertThat(waybill(picked).get("EXPECTED_DELIVERY_DT")).isEqualTo(pickedDt);
+        assertThat(waybill(left).get("EXPECTED_DELIVERY_DT")).isNotEqualTo(leftDt);
+        assertThat(shipment(s.shipmentId())).containsEntry("SHIPPED_AT", dec(8, 18)).containsEntry("SHIPMENT_STATUS_CD", "IN_TRANSIT");
+    }
 }
