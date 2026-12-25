@@ -21,7 +21,7 @@ test("[가짜 응답] 메인: 서버가 준 차례대로, 모르는 구역과 �
   await expect(main.locator('a[href*="evil"]')).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Office" })).toHaveAttribute("href", "/stories/CNT2612-0001");
   await expect(main.getByRole("link", { name: "A model in knitwear" })).toHaveAttribute("href", "/category/gifts"); // 이름이 없는 타일은 사진의 설명이 이름
-  await expect(main.getByRole("link", { name: "View all: Editor's picks" })).toHaveAttribute("href", "/category/gifts");
+  await expect(main.getByRole("link", { name: "View all Editor's picks" })).toHaveAttribute("href", "/category/gifts");
   await expect(page).toHaveTitle("MONOWAVE Winter");
   await expect(main.getByRole("link", { name: "Winter Outerwear" })).toHaveAttribute("href", "/exhibition/EXH2612-0001");
   await clean(page);
