@@ -649,6 +649,47 @@ class AiRunDbTest {
                 .filteredOn(p -> p.get("agentCd").equals(DAILY)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_PERMITTED").containsEntry("text", null).containsEntry("question", null));
     }
 
+    @Test
+    @DisplayName("#15 회의실: 저장된 보고서는 부분마다 읽은 메뉴와 창고를 지금도 모두 맡고 있을 때만 보인다. 가리면 그 부분만이 아니라 보고서 전체이고, 이어 묻는 모델에도 가지 않는다. 다시 맡으면 보인다 (IM-1027)")
+    void meetingAccess() {
+        assertThat(engine.definitions().get(MEETING).childLimit()).as("건너뛴 부분이 자리를 차지해 볼 수 있는 부분이 빠지지 않는다").isGreaterThanOrEqualTo(AiMeeting.MEMBERS.size());
+        long id = newAdmin(9602);
+        duty(id, "SUPER_ADMIN", -1, -1);
+        AiSubject me = login(id);
+        model.thenText(MEETING, plan(PRICE, OPS)).thenText(MEETING, said(MARK + " 보고서"));
+        reads(PRICE, "결재 정리");
+        model.thenTools(OPS, new ToolCall("c1", "stock_search", Map.of())).thenText(OPS, said("재고 정리"));
+        String no = no(as(me, () -> runs.accept(me, null, "key-ma-1", new AiRunService.Start(MEETING, null, "가격 회의 준비해줘", null))));
+        Map<String, Object> r = done(me, no);
+        assertThat(r).containsEntry("status", "SUCCEEDED");
+        assertThat(r.get("answer").toString()).contains(MARK);
+        String text = "결재 정리|재고 정리";
+        assertThat(texts(me, r)).isEqualTo(text);
+
+        duty(id, "SUPER_ADMIN", 1, -1);   // 모든 창고에서 한 창고로
+        assertThat(seen(me, no)).as("담당 창고가 줄어듦").isFalse();
+        assertThat(texts(me, r)).isEqualTo("결재 정리|null");
+        duty(id, "SUPER_ADMIN", -1, -1);
+        assertThat(seen(me, no)).isTrue();
+
+        String rows = " FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p USING (ADMIN_PERMISSION_ID) WHERE p.MENU_CD='PRD_PRICE_CHANGE' AND p.PERMISSION_ACTION_CD='READ'";
+        List<Map<String, Object>> price = jdbc.queryForList("SELECT rp.*" + rows);
+        jdbc.update("DELETE rp" + rows);
+        try {
+            assertThat(seen(me, no)).as("한 부분의 메뉴만 회수").isFalse();
+            assertThat(runs.get(me, no).toString()).doesNotContain(MARK).doesNotContain("결재 정리");
+            assertThat(texts(me, r)).isEqualTo("null|재고 정리");
+            model.thenText(MEETING, "{\"parts\":[]}");
+            done(me, no(as(me, () -> runs.accept(me, null, "key-ma-2", new AiRunService.Start(MEETING, (String) r.get("conversationNo"), "그럼 다음은?", null)))));
+            assertThat(model.requests().getLast().messages().toString()).contains("그럼 다음은?").doesNotContain(MARK);
+        } finally {
+            for (Map<String, Object> p : price) jdbc.update("INSERT INTO SYS_ADMIN_ROLE_PERMISSION (" + String.join(",", p.keySet()) + ") VALUES (" + String.join(",", java.util.Collections.nCopies(p.size(), "?")) + ")", p.values().toArray());
+        }
+        assertThat(seen(me, no)).as("다시 맡음").isTrue();
+    }
+
+    private String texts(AiSubject who, Map<String, Object> run) { return String.join("|", parts(who, run).stream().map(p -> String.valueOf(p.get("text"))).toList()); }
+
     /** 회의실 정의가 등록되기 전이라 조회 결과의 children 자리를 직접 읽는다 */
     private List<Map<String, Object>> parts(AiSubject who, Map<String, Object> run) {
         return runs.children((AiSubject.Admin) who, jdbc.queryForObject("SELECT AI_RUN_ID FROM SYS_AI_RUN WHERE RUN_NO=?", Long.class, run.get("runNo")));

@@ -206,8 +206,8 @@ function Prices({ l, limit }: { l: NewPrice[]; limit?: number | null }) {
   const same = l.every((p) => p.newAmt === l[0].newAmt && p.overLimit === l[0].overLimit) ? l.slice(0, 1) : l;
   return (
     <>
-      {same.map((p) => (
-        <div key={p.color}>
+      {same.map((p, i) => (
+        <div key={i}>
           {same.length > 1 && `${p.color} `}{won(p.newAmt)}{p.fromListPriceRt !== null && ` (정가 대비 ${p.fromListPriceRt}%)`}
           {p.overLimit && <> <span className={table.badgeStrong}>한도 {limit}% 초과 · 결재 필요</span></>}
           {!p.registrable && <> <span className={table.badge}>10원 단위 아님</span></>}

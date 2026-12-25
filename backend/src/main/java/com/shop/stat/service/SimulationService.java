@@ -162,13 +162,13 @@ public class SimulationService {
     }
 
     private static List<NewPrice> prices(List<Map<String, Object>> rows, Assumption a, Long listPrice, Integer limit) {
-        Map<String, NewPrice> m = new LinkedHashMap<>();
-        for (Map<String, Object> r : rows) if (sells(r)) m.computeIfAbsent((String) r.get("COLOR_DISPLAY_NM"), c -> {
+        Map<Object, NewPrice> m = new LinkedHashMap<>();   // 표시 이름이 같은 컬러가 둘일 수 있어 번호로 묶는다
+        for (Map<String, Object> r : rows) if (sells(r)) m.computeIfAbsent(r.get("STYLE_COLOR_ID"), id -> {
             long now = won(r.get("SALE_PRICE_AMT"));
             BigDecimal next = SalesSimulation.price(now, a);
             // 비율을 반올림한 값이 아니라 금액으로 견준다: 새 가격 × 100 < 정가 × (100 - 한도)
             Boolean over = listPrice == null || limit == null ? null : next.multiply(BigDecimal.valueOf(100)).compareTo(BigDecimal.valueOf(listPrice).multiply(BigDecimal.valueOf(100 - limit))) < 0;
-            return new NewPrice(c, now, next.stripTrailingZeros().scale() <= 0 ? next.setScale(0) : next, listPrice == null ? null : SalesSimulation.fromListPrice(next, listPrice), over,
+            return new NewPrice((String) r.get("COLOR_DISPLAY_NM"), now, next.stripTrailingZeros().scale() <= 0 ? next.setScale(0) : next, listPrice == null ? null : SalesSimulation.fromListPrice(next, listPrice), over,
                     next.remainder(BigDecimal.TEN).signum() == 0);
         });
         return List.copyOf(m.values());
