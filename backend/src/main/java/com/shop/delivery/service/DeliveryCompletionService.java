@@ -151,6 +151,7 @@ public class DeliveryCompletionService {
         }
         // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
         notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
+        orders.itemsChanged(k.lines().stream().map(l -> l.orderItemId).filter(java.util.Objects::nonNull).toList(), now);
         return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
     }
 
@@ -214,6 +215,7 @@ public class DeliveryCompletionService {
                 changed.add(orderItemId);
             }
         }
+        orders.itemsChanged(k.lines().stream().map(l -> l.orderItemId).filter(java.util.Objects::nonNull).toList(), now);
         return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
     }
 
