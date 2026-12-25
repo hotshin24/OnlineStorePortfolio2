@@ -30,6 +30,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -243,14 +244,14 @@ class BatchToolsTest {
         Rows r = run("ORD_DAILY_CHECK", "SUCCEEDED", some);
         assertThat(r.summary()).containsEntry("checkedRuleCnt", 3);
         assertThat(r.rows()).extracting(x -> x.get("ruleCd") + "=" + x.get("count")).containsExactly("B=2");
-        int expected = OrderDailyCheckService.RULES.size() + SumChecks.ORDER.size();
+        int expected = OrderDailyCheckService.RULES.size() + OrderDailyCheckService.COMPUTED_RULES.size() + SumChecks.ORDER.size();
         assertThat(note(r)).contains("규칙 " + expected + "개 가운데 " + (expected - 1) + "개는 이 실행에서 확인하지 못했다");
     }
 
     @Test
     @DisplayName("작업마다 돌아야 하는 규칙이 코드의 규칙 목록과 같다. 다르면 돌지 않은 수를 잘못 말한다")
     void rulesByJob() {
-        Map<String, List<String>> code = Map.of("ORD_DAILY_CHECK", all(OrderDailyCheckService.RULES, SumChecks.ORDER), "PAY_DAILY_CHECK", all(PaymentDailyCheckService.RULES, SumChecks.PAYMENT), "DLV_DAILY_CHECK", DeliveryDailyCheckService.RULES,
+        Map<String, List<String>> code = Map.of("ORD_DAILY_CHECK", all(Stream.concat(OrderDailyCheckService.RULES.stream(), OrderDailyCheckService.COMPUTED_RULES.stream()).toList(), SumChecks.ORDER), "PAY_DAILY_CHECK", all(PaymentDailyCheckService.RULES, SumChecks.PAYMENT), "DLV_DAILY_CHECK", DeliveryDailyCheckService.RULES,
                 "INV_RECON", INVENTORY, "MBR_WITHDRAWAL_BATCH", MemberWithdrawalBatchService.CHECK_RULES, "PRD_DAILY_CHECK", ProductDisplayBatchService.RULES,
                 "SYS_CODE_DAILY_CHECK", CodeDailyCheckService.RULES, "SYS_DAILY_CHECK", SystemDailyCheckService.RULES);
         code.forEach((job, rules) -> assertThat(BatchTools.RULES.get(job)).as(job).containsExactlyInAnyOrderElementsOf(rules));
