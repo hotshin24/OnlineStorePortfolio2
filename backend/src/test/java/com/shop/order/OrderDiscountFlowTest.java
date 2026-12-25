@@ -567,6 +567,29 @@ class OrderDiscountFlowTest {
         assertThat(quote(MEMBER, lines, cc, null).unusedCoupons()).isEqualTo(Map.of(cc, Unused.BUDGET_EXHAUSTED));
     }
 
+    @Test
+    @DisplayName("예산이 있는 같은 행사의 쿠폰을 쓴 두 주문을 동시에 결제하고 동시에 취소해도 서로 막히지 않고, 예약과 사용 금액이 0으로 돌아온다 (D23-26)")
+    void samePolicyOrdersDoNotDeadlock() throws Exception {
+        long p = policy(102, 5_000, null, 0, "Y");
+        jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET BUDGET_AMT = 1000000 WHERE DISCOUNT_POLICY_ID = ?", p);
+        long[] who = {MEMBER, 3};
+        List<OrderCreateRequest.Line> lines = List.of(line(7, 1, null));
+        long before = com.shop.common.persistence.LockConflictRetry.retryCount();
+        for (int round = 0; round < 6; round++) {
+            long[] id = new long[2];
+            for (int n = 0; n < 2; n++) {
+                long c = coupon(who[n], p);
+                id[n] = order(who[n], lines, c, null, quote(who[n], lines, c, null).paymentAmt());
+            }
+            assertThat(money(p)).containsExactly(10_000L, 0L);
+            assertThat(together(2, n -> { pay(who[n], id[n]); return n; })).containsExactly("0", "1");
+            assertThat(money(p)).containsExactly(0L, 10_000L);
+            assertThat(together(2, n -> { cancelOrder(who[n], id[n]); return n; })).containsExactly("0", "1");
+            assertThat(money(p)).containsExactly(0L, 0L);
+        }
+        assertThat(com.shop.common.persistence.LockConflictRetry.retryCount()).isEqualTo(before);   // 다시 하기가 교착을 가리지 않았다
+    }
+
     /** 정책의 예약 금액과 사용 금액 */
     private List<Long> money(long policyId) {
         Map<String, Object> m = jdbc.queryForMap("SELECT BUDGET_RESERVED_AMT, BUDGET_USED_AMT FROM PRM_DISCOUNT_POLICY_RULE WHERE DISCOUNT_POLICY_ID = ?", policyId);
