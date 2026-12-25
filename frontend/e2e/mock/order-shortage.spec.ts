@@ -75,15 +75,17 @@ test("나머지가 더 오지 않는다고 고르면 그 기준으로 다시 세
   expect(s.sent).toHaveLength(0);
 });
 
-test("도착을 적은 사람은 확정할 수 없고, 조회만 있으면 확정 단추가 없다", async ({ page }) => {
+test("도착을 적은 사람은 확정할 수 없다", async ({ page }) => {
   const s = await open(page);
   s.blocked = "도착을 적은 관리자는 주문 취소를 확정할 수 없습니다. 다른 담당자가 확정해 주세요.";
   const d = await start(page);
   await d.getByLabel("취소하는 까닭 (필수)").fill("x");
   await expect(d.getByRole("button", { name: "1장 취소 확정" })).toBeDisabled();
   await expect(d).toContainText("도착을 적은 관리자는");
-  await adminSession(page, ["ORD_ORDER:READ"]);
-  await page.reload();
+});
+
+test("조회 권한만 있으면 취소될 주문은 보이고 확정 단추는 없다", async ({ page }) => {
+  await open(page, ["ORD_ORDER:READ"]);
   const e = await start(page, "보기");
   await expect(e.getByRole("region", { name: "취소될 주문" })).toBeVisible();
   await expect(e.getByRole("button", { name: /확정/ })).toHaveCount(0);
