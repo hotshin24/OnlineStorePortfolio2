@@ -20,17 +20,17 @@ const TABS: [ScreenCd, string, string][] = [["SUMMARY", "/design-review", "전�
 function HeadLine({ head }: { head: Head }) {
   const { run, serverCommit } = head;
   if (!run) return null;
-  const old = serverCommit !== null && commit8(serverCommit) !== commit8(run.commit);
+  const old = serverCommit != null && commit8(serverCommit) !== commit8(run.commit);
   return (
     <>
       <dl className={table.dl} aria-label="검토의 기준">
         <dt>기준 커밋</dt><dd><code>{commit8(run.commit)}</code></dd>
         <dt>검증한 때</dt><dd>{shortDateTime(run.endedAt)}</dd>
         <dt>검증 환경</dt><dd>{run.environment ?? "적혀 있지 않음"}</dd>
-        <dt>대상 범위</dt><dd>테이블 {run.scope.tableCnt === null ? "수를 재지 못함" : `${num(run.scope.tableCnt)}개`}{run.scope.phases.length > 0 && ` · ${run.scope.phases.join("·")}차`}{run.scope.notComparedWhy && <><br />{run.scope.notComparedWhy}</>}</dd>
+        <dt>대상 범위</dt><dd>테이블 {run.scope.tableCnt == null ? "수를 재지 못함" : `${num(run.scope.tableCnt)}개`}{run.scope.phases.length > 0 && ` · ${run.scope.phases.join("·")}차`}{run.scope.notComparedWhy && <><br />{run.scope.notComparedWhy}</>}</dd>
         <dt>끝까지 돌았나</dt><dd>{run.status === "DONE" ? "예" : <b>{run.status === "PARTIAL" ? "일부 검사가 돌지 못함" : "돌지 못함"}</b>}</dd>
       </dl>
-      {serverCommit === null && <p className={form.notice} role="note">지금 서버의 커밋을 알 수 없어, 이 결과가 지금 코드의 것인지 확인할 수 없습니다.</p>}
+      {serverCommit == null && <p className={form.notice} role="note">지금 서버의 커밋을 알 수 없어, 이 결과가 지금 코드의 것인지 확인할 수 없습니다.</p>}
       {old && <p className={form.notice} role="note">지금 서버({commit8(serverCommit)})와 다른 커밋의 결과입니다. 그 뒤에 바뀐 것은 반영되지 않았습니다.</p>}
       <p className={form.small}>검사하지 않은 것은 문제가 없다는 뜻이 아닙니다. "맞음"은 이 검사가 본 것 가운데 어긋난 것이 없었다는 뜻이고, 설계가 안전하다는 뜻이 아닙니다.</p>
     </>
@@ -73,7 +73,7 @@ export function EvidenceList({ list }: { list: Evidence[] }) {
   if (list.length === 0) return <span className={page.muted}>근거의 자리가 적혀 있지 않음</span>;
   return (
     <ul>
-      {list.map((e, i) => <li key={i}>{e.side && `${SIDE[e.side]} `}<code>{e.path}{e.line !== null && `:${e.line}`}</code>{e.commit && ` · ${commit8(e.commit)}`}{e.value && <> · 값 <code>{e.value}</code></>}</li>)}
+      {list.map((e, i) => <li key={i}>{e.side && `${SIDE[e.side]} `}<code>{e.path}{e.line != null && `:${e.line}`}</code>{e.commit && ` · ${commit8(e.commit)}`}{e.value && <> · 값 <code>{e.value}</code></>}</li>)}
     </ul>
   );
 }

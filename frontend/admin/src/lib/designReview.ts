@@ -8,7 +8,7 @@ import type { Me } from "./session";
 export type Result = "MATCH" | "MISMATCH" | "KNOWN" | "NOT_CHECKED" | "ERROR";
 export type DesignStatus = "CONFIRMED" | "DRAFT" | "HISTORY" | "UNKNOWN";
 export type FoundBy = "RULE" | "AI" | "HUMAN";
-export type Side = "DOC" | "ERD" | "FILE" | "DB" | "CODE";
+export type Side = "DOC" | "ERD" | "FILE" | "DB" | "CODE" | "DESIGN" | "ALL";
 export type ScreenCd = "SUMMARY" | "DOMAIN" | "TABLE" | "FINDINGS" | "COMPARE" | "HISTORY" | "IMPACT";
 export type ScreenState = "ON" | "TRIAL" | "OFF";
 export type Counts = Record<Result, number | null>;
@@ -42,6 +42,8 @@ export type TableView = Head & {
 };
 export type FindingList = Head & { page: number; size: number; totalCnt: number; items: Finding[]; selected: Finding | null };
 export type CompareRow = { table: string; column: string | null; item: string; left: string | null; right: string | null; result: Result; evidence: Evidence[] };
+/** 단추를 눌렀을 때 이 서버가 쓰는 DB와 견준 것. 결과 파일이 아니라 지금 값이다 */
+export type SchemaCheck = CompareView & { baselineCommit: string; notice: string };
 export type CompareView = Head & { comparedCnt: number | null; counts: Counts; page: number; size: number; totalCnt: number; items: CompareRow[] };
 export type HistoryView = Head & {
   runs: { runId: string; endedAt: string; commit: string; checkVersion: string; counts: Counts; newCnt: number | null; goneCnt: number | null }[];
@@ -54,7 +56,7 @@ export const RESULT: Record<Result, string> = { MATCH: "맞음", MISMATCH: "다�
 export const DESIGN_STATUS: Record<DesignStatus, string> = { CONFIRMED: "확정", DRAFT: "초안 (승인 전)", HISTORY: "당시 기록", UNKNOWN: "확정인지 모름" };
 export const FOUND_BY: Record<FoundBy, string> = { RULE: "기계 검증", AI: "AI의 의견 (확인 전)", HUMAN: "사람" };
 export const SEVERITY = { HIGH: "높음", MEDIUM: "보통", LOW: "낮음" } as const;
-export const SIDE: Record<Side, string> = { DOC: "설계 문서", ERD: "관계도", FILE: "마이그레이션 파일", DB: "실제 DB", CODE: "코드" };
+export const SIDE: Record<Side, string> = { DOC: "설계 문서", ERD: "관계도", FILE: "마이그레이션 파일", DB: "실제 DB", CODE: "코드", DESIGN: "설계 원본", ALL: "" };
 export const USAGE_KIND: Record<UsageKind, string> = { DB: "DB (외래 키·인덱스·값 검사·프로시저)", SERVER: "서버 코드", SCREEN: "화면", DOC: "문서와 결정" };
 export const HOW = { READ: "읽기", WRITE: "쓰기", CONDITION: "조건", UNKNOWN: "모름" } as const;
 export const HANDLING: Record<string, string> = { OPEN: "아직", ASSIGNED: "담당 정함", FIXED: "고침 (재검증 전)", RECHECKED: "재검증함", CLOSED: "종결" };
@@ -63,13 +65,15 @@ export const AREAS: [string, string][] = [
   ["TABLE_SPLIT", "나누기와 합치기"], ["COLUMN_DESIGN", "컬럼 구성"], ["LOCK_ORDER", "잠금 차례와 동시성"], ["POLICY_CONFLICT", "업무 정책 충돌"], ["IMPACT", "변경 영향도"],
 ];
 export const DOMAINS: [string, string][] = [["MBR", "회원"], ["PRD", "상품"], ["ORD", "주문"], ["PAY", "결제"], ["INV", "재고"], ["DLV", "배송"], ["CLM", "고객 지원"], ["PRM", "마케팅·전시"], ["SCM", "공급·정산"], ["SYS", "운영 기반"]];
-/** 견줄 두 쪽. 값은 서버의 left,right */
+/** 견줄 두 쪽. 값은 서버의 pair */
 export const PAIRS: [string, string][] = [["DOC,FILE", "설계 문서와 파일"], ["FILE,DB", "파일과 실제 DB"], ["DOC,DB", "설계 문서와 실제 DB"], ["DB,CODE", "실제 DB와 코드"], ["ERD,FILE", "관계도와 파일"]];
 export const nameOf = (list: [string, string][], cd: string | null) => list.find(([c]) => c === cd)?.[1] ?? cd ?? "정하지 않음";
 export const commit8 = (c: string | null | undefined) => c?.slice(0, 8) ?? "모름";
 
 const BASE = "/api/admin/design-review";
 export const get = <T>(path: string, q?: URLSearchParams) => adminCall<T>(`${BASE}/${path}${q?.size ? `?${q}` : ""}`);
+
+export const fetchSchemaCheck = () => get<SchemaCheck>("schema-check");
 
 /** 켜진 화면. 개발 환경이 아니거나 최고 관리자가 아니면 서버가 거절하고, 그때는 메뉴를 두지 않는다. 보이고 안 보이고일 뿐 막는 것은 서버다 */
 export function useReviewScreens(me: Me | undefined) {

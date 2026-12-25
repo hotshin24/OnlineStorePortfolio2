@@ -17,7 +17,7 @@ function TableDetail({ name }: { name: string }) {
   const [picked, setPicked] = useState<boolean | null>(null);
   const d = q.data, bad = (d?.columns ?? []).filter((c) => c.result === "MISMATCH" || c.result === "ERROR");
   const only = picked ?? bad.length > 0;
-  const value = (v: string | null) => v === null ? <span className={page.muted}>견줄 것이 없음</span> : <code>{v}</code>;
+  const value = (v: string | null) => v == null ? <span className={page.muted}>견줄 것이 없음</span> : <code>{v}</code>;
   return (
     <ReviewFrame screen="TABLE" q={q} title={<>
       <Link to={d ? `/design-review/domains/${d.domain}` : "/design-review"} className={page.back}>← {d ? nameOf(DOMAINS, d.domain) : "전체"}</Link>
@@ -28,7 +28,7 @@ function TableDetail({ name }: { name: string }) {
           <label className={form.check}><input type="checkbox" checked={only} onChange={(e) => setPicked(e.target.checked)} /> 다른 것만 ({bad.length}개)</label>
           <ReviewTable label="컬럼 비교" head={["컬럼", "설계 문서", "마이그레이션 파일", "실제 DB", "코드에서 쓰는 곳", "결과", "근거"]} empty={only ? "다른 컬럼이 없습니다. 견줄 것이 없던 컬럼은 '다른 것만'을 끄면 보입니다." : "컬럼을 읽지 못했습니다."}>
             {(only ? bad : d.columns).map((c) => <tr key={c.column}><th scope="row"><code>{c.column}</code></th><td>{value(c.doc)}</td><td>{value(c.file)}</td><td>{value(c.db)}</td>
-              <td>{c.usageCnt === null ? <Cnt n={null} /> : <Link to={`/design-review/impact?table=${name}&column=${c.column}`}>{c.usageCnt}곳</Link>}</td><td><ResultBadge r={c.result} /></td>
+              <td>{c.usageCnt == null ? <Cnt n={null} /> : <Link to={`/design-review/impact?table=${name}&column=${c.column}`}>{c.usageCnt}곳</Link>}</td><td><ResultBadge r={c.result} /></td>
               <td><details><summary>보기</summary><EvidenceList list={c.evidence} /></details></td></tr>)}
           </ReviewTable>
         </section>

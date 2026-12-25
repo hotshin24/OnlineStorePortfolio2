@@ -16,6 +16,7 @@ const col = (column: string, o: object) => ({ column, doc: "BIGINT", file: "BIGI
 const payment = { ...head, table: "PAY_PAYMENT", label: "결제", domain: "PAY", designStatus: "CONFIRMED", columns: [col("PAYMENT_ID", {}), col("FOO_CD", { file: "INT", result: "MISMATCH" }), col("BAR_CD", { db: null, usageCnt: null, result: "NOT_CHECKED" })],
   areas: [{ area: "LOCK_ORDER", result: "NOT_CHECKED", foundBy: "RULE", designStatus: "CONFIRMED", evidence: [], note: "동시에 돌리는 시험만 알 수 있음" }, { area: "NORMALIZATION", result: "MISMATCH", foundBy: "AI", designStatus: "DRAFT", evidence: ev, note: null }], decisions: [{ no: "PYC-1", title: "시험 결정", designStatus: "HISTORY", replacedBy: "PYC-2" }], findings: [finding] };
 const compare = { ...head, comparedCnt: 100, counts: C(1, 0, 9, 0, 90), page: 1, size: 50, totalCnt: 1, items: [{ table: "PAY_PAYMENT", column: "FOO_CD", item: "타입", left: "BIGINT", right: null, result: "NOT_CHECKED", evidence: ev }] };
+const live = { ...compare, baselineCommit: "954fd10a45", notice: "표와 칸의 구조만 견줍니다.", comparedCnt: 500, counts: C(1, 0, 2, 0, 497), items: [{ table: "ORD_ORDER", column: "FOO", item: "COLUMN · 실제 DB에 없음", left: "INT", right: null, result: "MISMATCH", evidence: [] }] };
 const history = { ...head, runs: [{ runId: "r1", endedAt: "2026-12-25T12:01:25", commit: "4214a4db5aaaa", checkVersion: "v2", counts: C(3, 7, 164, 0, 4120), newCnt: 1, goneCnt: null }, { runId: "r0", endedAt: "2026-12-24T12:01:25", commit: "11111111aaaa", checkVersion: "v1", counts: C(5, 7, 164, 1, 4000), newCnt: null, goneCnt: null }],
   rechecks: [{ findingId: "x", item: "고친 결함", table: "PAY_PAYMENT", fixedCommit: "22222222aaaa", recheckedCommit: "4214a4db5aaaa", result: "MATCH", at: "2026-12-25T12:01:25" }, { findingId: "y", item: "돌지 못한 재검증", table: null, fixedCommit: null, recheckedCommit: "4214a4db5aaaa", result: "ERROR", at: "2026-12-25T12:01:25" }] };
 const impact = { ...head, table: "PAY_PAYMENT", column: "FOO_CD", columns: ["PAYMENT_ID", "FOO_CD"], usages: [{ kind: "SERVER", path: "backend/src/main/resources/mapper/payment/PaymentMapper.xml", line: 10, how: "WRITE", match: "EXACT" }, { kind: "SCREEN", path: "frontend/admin/src/lib/payments.ts", line: 5, how: "UNKNOWN", match: "SIMILAR" }], limits: ["이름을 글로 이어 붙이는 SQL은 찾지 못함"] };
@@ -30,7 +31,7 @@ async function open(page: Page, path: string, o: { screens?: object; screensStat
     if (r.request().method() !== "GET") return json(r, { code: "METHOD" }, 405);
     if (at === "screens") return json(r, { screens: o.screens ?? ON }, o.screensStatus ?? 200);
     if (at === "findings") { const ai = u.searchParams.get("foundBy") === "AI", one = ai ? opinion : finding; return json(r, { ...head, page: 1, size: 50, totalCnt: 1, items: [one], selected: u.searchParams.get("id") === one.id ? one : null }); }
-    const body = { summary: o.summary ?? summary, "domains/PAY": pay, "tables/PAY_PAYMENT": payment, compare, history, impact }[at];
+    const body = { summary: o.summary ?? summary, "domains/PAY": pay, "tables/PAY_PAYMENT": payment, compare, history, impact, "schema-check": live }[at];
     return body ? json(r, body) : json(r, { code: "NOT_FOUND", detail: "없음" }, 404);
   });
   await page.goto(`${ADMIN}${path}`);
@@ -137,7 +138,11 @@ test("비교·이력·영향도: 견줄 것이 없는 값, 바뀐 검사 규칙,
   await page.getByRole("combobox", { name: "견줄 두 쪽" }).click();
   await page.getByRole("option", { name: "파일과 실제 DB", exact: true }).click();
   await expect(page.getByRole("columnheader", { name: "실제 DB" })).toBeVisible();
-  await expect.poll(() => asked.at(-1)!.searchParams.get("right")).toBe("DB");
+  await expect.poll(() => asked.at(-1)!.searchParams.get("pair")).toBe("FILE,DB");
+  expect(asked.some((u) => u.pathname.endsWith("/schema-check")), "단추를 누르기 전에는 실제 DB를 읽지 않음").toBe(false);
+  await page.getByRole("button", { name: "실제 DB와 지금 견주기" }).click();
+  await expect(page.getByRole("list", { name: "지금 견준 수" }).getByRole("listitem").filter({ hasText: "견줄 것이 없음" })).toContainText("2");
+  await expect(page.getByRole("group", { name: "지금 견준 결과" }).getByRole("row", { name: /ORD_ORDER/ })).toContainText(/실제 DB에 없음.*견줄 것이 없음.*다름/);
   await page.getByRole("link", { name: "이력", exact: true }).click();
   await expect(page.getByRole("group", { name: "검토한 기록" }).getByRole("row").nth(1)).toContainText(/검사 규칙이 바뀜.*3.*1.*재지 못함/);
   const re = page.getByRole("group", { name: "재검증 기록" });
