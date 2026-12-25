@@ -334,7 +334,7 @@ class ReviewFlowTest {
 
     private static MultipartFile photo(int w, int h) {
         try {
-            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
+            return new MockMultipartFile("photos", "a.jpg", "image/jpeg", com.shop.common.photo.PhotoSanitizerTest.bytes(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "jpeg"));
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
