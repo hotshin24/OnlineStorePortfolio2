@@ -93,7 +93,7 @@ public class PaymentExceptionService {
             boolean resolved = false;
             // 이 조회가 새 예외(금액·상태 불일치)를 열었으면 끝낸 것으로 두지 않는다
             if (changed && open(pr) && !pr.manualCheckOpened) resolved = mapper.resolveProcessing(p.paymentId, now, adminId, null, new Audited() {}) == 1;
-            return view(p, resolved, changed ? "PG 결과로 확정" : "PG 상태 " + pr.pgPaymentStatusRawVal + ", 그대로");
+            return view(p, resolved, changed ? "PG 결과로 확정" : r == null ? "승인 요청이 아직 가는 중일 수 있습니다. 조금 뒤 다시 조회해 주세요" : "PG 상태 " + pr.pgPaymentStatusRawVal + ", 그대로");
         });
     }
 

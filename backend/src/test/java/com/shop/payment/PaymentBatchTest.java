@@ -311,6 +311,35 @@ class PaymentBatchTest {
         assertThat((String) run(r).get("RESULT_SUMMARY_JSON")).contains("\"skipped_waiting_result\": 2");
     }
 
+    private String commitment(String orderNo) {
+        return jdbc.queryForObject("SELECT c.STOCK_COMMITMENT_STATUS_CD FROM INV_STOCK_COMMITMENT c JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID"
+                + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo);
+    }
+
+    @Test
+    @DisplayName("결과를 끝내 모르는 결제 (대기-59 A ③): 조회 한도에 닿고 기한이 사흘 지나도 재고는 잡힌 채 남고, 그 뒤 승인으로 확인되면 정상 결제가 된다 (지금 동작)")
+    void unknownHoldsStockUntilResolved() {
+        String orderNo = newOrder(), no = startCard(orderNo);
+        String pk = unknownPayment(no);
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", NOW.minusDays(3), NOW.minusDays(3).plusMinutes(30), orderNo);
+        pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
+        jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        batch.expireOverdueOrders();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("NEXT_INQUIRY_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
+        assertThat(commitment(orderNo)).isEqualTo("RESERVED");
+        batch.inquireUnknownApprovals();   // 한도 뒤에는 자동으로 다시 묻지 않는다
+        assertThat(pg.inquiries(pk)).isEqualTo(1);
+
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        batch.inquireUnknownApprovals();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ABNORMAL_APPROVAL_YN", "N");
+        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(commitment(orderNo)).isEqualTo("ALLOCATED");
+    }
+
     @Test
     @DisplayName("실행기: 작업이 사용 중지면 건너뜀 실행 행만 남기고 대상을 처리하지 않는다")
     void stoppedJobSkips() {

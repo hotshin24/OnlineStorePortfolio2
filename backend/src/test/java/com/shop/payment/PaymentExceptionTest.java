@@ -543,6 +543,28 @@ class PaymentExceptionTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("자동 취소 조회: PG가 다른 금액으로 취소됐다고 하거나 빈 응답이면 완료로 적지 않고 다시 묻다가 한도에서 예외로 (STB-105)")
+    void cancelMismatchIsNotCompleted() {
+        for (boolean empty : new boolean[]{false, true}) {
+            Paid p = paidOrder(1, 2);
+            long item = requestItems(p.orderId()).get(0);
+            String cno = p.cancelNo(1);
+            pg.prepareCancel(cno, r -> new PgCancel("DONE", "tx-wrong", r.amount() - 1, null, 0, 0, 0, null, null));
+            pg.prepareCancelInquiry(cno, r -> empty ? null : new PgCancel("DONE", "tx-wrong", 1, null, 0, 0, 0, null, null));
+            shortage(item, 1, notice());
+            long id = cancelId(cno), amt = l(cancel(cno).get("REFUND_AMT"));
+            assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("PG_RESULT_CODE_RAW_VAL", "CANCEL_MISMATCH");
+            due(cno);
+            assertThat(refunds.inquireCancel(id)).isEqualTo(Result.STILL_UNKNOWN);
+            jdbc.update("UPDATE PAY_PAYMENT_REFUND SET INQUIRY_CNT = 9 WHERE CANCEL_NO = ?", cno);
+            due(cno);
+            assertThat(refunds.inquireCancel(id)).isEqualTo(Result.INQUIRY_LIMIT);
+            assertThat(cancel(cno)).containsEntry("PAYMENT_REFUND_PROCESS_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y");
+            assertAmounts(p, amt, 0);
+        }
+    }
+
     /** 승인 요청이 PG에서 멈춰 있는 동안 관리자가 다시 조회해 "거래 없음"을 받고, 그 뒤 승인이 성공으로 돌아온다 */
     private String approvalArrivesAfterNotFound(boolean longAgo, String statusAfterInquiry) throws Exception {
         String pk = "pk-" + key();
