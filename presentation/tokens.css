@@ -1,0 +1,152 @@
+/*
+ * 디자인 토큰 (구현 IM-341 A). 단일 출처: frontend/tokens.css
+ * 각 앱의 src/styles/tokens.css는 scripts/sync-tokens.mjs가 복사한 사본이라 직접 고치지 않는다.
+ * 값은 시안 jw-anderson의 css/module.css에서 가져왔다 (IM-336 A). 컴포넌트는 원시 토큰(--gs05)이 아니라 의미 토큰(--c-text)을 쓴다.
+ */
+:root {
+  /* 원시 토큰: 회색 8단계, 웜 베이지 2단계, 강조, 오류 */
+  --gs00: #ffffff;
+  --gs01: #d9dbdd;
+  --gs02: #cccccc;
+  --gs03: #999999;
+  --gs04: #666666;
+  --gs05: #333333;
+  --gs06: #252525;
+  --gs07: #000000;
+  --be01: #f3ede3;
+  --be02: #ece3d5;
+  --ac01: #a64b00; /* 시안 #ff7605는 크림 바탕 대비 2.3:1이라 접근성 점검(4.5:1)에 맞춰 진하게 */
+  --ac02: #ffff99;
+  --rd01: #cd0000; /* 시안 #da0000은 --be02 바탕 대비 4.15:1이라 진하게 */
+  --ov40: rgba(0, 0, 0, 0.4);
+  --ov10: rgba(0, 0, 0, 0.1);
+
+  /* 의미 토큰: 컴포넌트는 이것만 쓴다 */
+  --c-bg: var(--be01);
+  --c-surface: var(--be02);
+  --c-paper: var(--gs00);
+  --c-text: var(--gs05);
+  --c-text-strong: var(--gs07);
+  --c-text-sub: var(--gs04);
+  --c-text-muted: var(--gs04); /* 글자 대비 4.5:1: 크림 바탕 위 #999는 2.4:1이라 --gs04 */
+  --c-disabled: var(--gs03); /* 비활성 단추 배경 (대비 기준 밖) */
+  --c-line: var(--gs02);
+  --c-line-cool: var(--gs01);
+  --c-accent: var(--ac01);
+  --c-highlight: var(--ac02);
+  --c-error: var(--rd01);
+  --c-overlay: var(--ov40);
+  --c-shadow: var(--ov10);
+  /* 사진 위 흰 글자 그림자 (메인 헤더 겹침, 접근성: 밝은 사진에서도 읽히게) */
+  --c-text-shadow-on-photo: 0 0 2px rgb(0 0 0 / 80%), 0 1px 3px rgb(0 0 0 / 60%);
+  --c-line-on-dark: rgb(243 237 227 / 15%); /* 어두운 바탕(푸터) 위 선: 글자색 --be01을 옅게 */
+  /* 소셜 로그인 버튼: 각 제공자 브랜드 지침의 색 (구현 IM-930 A). 버튼에만 쓴다 */
+  --c-brand-kakao: #fee500;
+  --c-brand-kakao-text: rgb(0 0 0 / 85%);
+  --c-brand-naver: #fff; /* 네이버 지침의 흰 단추 (초록 바탕 흰 글자는 대비 2.3:1이라 접근성 기준 4.5:1 미달) */
+  --c-brand-naver-line: #03c75a;
+  --c-brand-naver-text: #1f1f1f;
+  --c-brand-google: #fff;
+  --c-brand-google-line: #747775;
+  --c-brand-google-text: #1f1f1f;
+  --c-brand-apple: #000;
+  --c-brand-apple-text: #fff;
+  /* 박스 안의 옅은 칸 (표 머리줄·표지·합계 줄, 관리자 30 IM-943 B). 고객 앱은 박스와 같음 */
+  --c-surface-alt: var(--c-surface);
+  /* 그래프 계열 색 (관리자 30 IM-945 C): dataviz 검증 순서 파랑 → 주황 → 청록 → 노랑 → 분홍.
+     흰 바탕에서 색약 구분·밝기 통과, 2~5번은 대비 3:1 아래라 그래프 옆에 표·이름을 늘 둔다. 순서를 바꾸지 않는다 */
+  --c-series-1: #257de0;
+  --c-series-2: #f47230;
+  --c-series-3: #00b894;
+  --c-series-4: #f2a600;
+  --c-series-5: #ee7fac;
+  --c-series-other: #a7adb5; /* 원 그래프 "기타" (계열 아님) */
+
+  /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
+     margin·padding·gap은 이 토큰만 쓴다 (프론트엔드 공통 규칙, CLAUDE.md). 1~3px는 선·미세 맞춤이라 숫자 그대로 */
+  --sp05: 5px;
+  --sp10: 10px;
+  --sp15: 15px;
+  --sp20: 20px;
+  --sp25: 25px;
+  --sp30: 30px;
+  --sp35: 35px;
+  --sp40: 40px;
+  --sp45: 45px;
+  --sp50: 50px;
+  --sp55: 55px;
+  --sp60: 60px;
+  --sp70: 70px;
+  --sp80: 80px;
+  --sp90: 90px;
+  --sp95: 95px;
+  --sp100: 100px;
+  --sp110: 110px;
+  --sp120: 120px;
+  --sp140: 140px;
+  --sp145: 145px;
+  --sp150: 150px;
+  --gutter: 10px;
+  --section-y: 60px;
+
+  /* 반응형 (구현 IM-351 A, IM-352 A): 모바일 우선, 구간 768px(태블릿)·1024px(PC).
+     미디어 쿼리는 변수를 읽지 못해 각 CSS가 같은 숫자(768, 1024)를 쓴다. 바꾸면 frontend 안에서 "768px"·"1024px"을 함께 고친다. */
+  --container-max: 1280px;
+  --container-pad: 20px; /* 모바일. 태블릿 32px, PC 40px는 아래 미디어 쿼리 */
+  --logo-size: 20px;
+  --grid-cols: 2;
+
+  /* 글꼴: 시안 jw-anderson과 같은 지정 (css/global.css). 웹 글꼴은 고객 앱 globals.css가 시안과 같은 Google Fonts @import로 불러온다 */
+  --font-serif: "Old Standard TT", serif;
+  --font-sans: "Roboto", sans-serif;
+  /* 한글 화면(관리자 앱)용: 영문·숫자 Roboto, 한글 Noto Sans KR. --font-sans는 sans-serif가 먼저라 한글이 시스템 글꼴로 가므로 따로 둔다 (관리자 앱 index.html이 Noto Sans KR을 불러옴) */
+  --font-sans-kr: "Roboto", "Noto Sans KR", sans-serif;
+  /* JSON·코드 원문 (관리자 14 배치 결과 요약, IM-718 A) */
+  --font-mono: Menlo, Consolas, monospace;
+  /* 글자 크기: 시안 CSS가 쓰는 크기 (시안은 변수 없이 숫자로 씀). 이름 = px, 간격 --spNN과 같은 방식.
+     font-size는 이 토큰만 쓴다. 새 크기가 필요하면 시안에서 확인하고 여기에 먼저 더한다 (프론트엔드 공통 규칙) */
+  --fs11: 11px; /* 떠 있는 라벨, 작은 표지 */
+  --fs12: 12px;
+  --fs13: 13px;
+  --fs14: 14px;
+  --fs15: 15px; /* 본문 기본 */
+  --fs16: 16px;
+  --fs17: 17px; /* 시안 .btnForm·.btnConfirm·상품 이름 */
+  --fs18: 18px;
+  --fs19: 19px; /* 푸터 제목 */
+  --fs20: 20px;
+  --fs21: 21px;
+  --fs24: 24px;
+  --fs28: 28px;
+  --fs29: 29px; /* 히어로 제목 (모바일) */
+  --fs31: 31px; /* 팝업·쪽 제목 (시안 #popupSignIn h2) */
+  --fs32: 32px;
+  --fs40: 40px;
+}
+
+/* 관리자 앱 색 (관리자 30 IM-943 B, IM-944 A): 관리자 index.html이 <html data-app="admin">. 밝은 회색 바탕 + 흰 박스 + 흰 왼쪽 메뉴.
+   관리자 화면은 이 덮어쓰기만으로 바뀐다 (색 값의 출처는 이 파일 하나) */
+:root[data-app="admin"] {
+  --c-bg: #f4f5f7;
+  --c-surface: var(--gs00);
+  --c-surface-alt: #eef0f3;
+  --c-line: #dfe2e6;
+  --c-line-cool: #e9ebee;
+  --c-text-muted: var(--gs04);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --container-pad: 32px;
+    --logo-size: 24px;
+    --grid-cols: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --container-pad: 40px;
+    --logo-size: 28px;
+    --grid-cols: 4;
+  }
+}
