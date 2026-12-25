@@ -136,6 +136,10 @@ public class PayableQueryService {
         if (!mySending) d.remove("transferReferenceNo");
         List<Map<String, Object>> ls = CamelRows.all(mapper.findLedgersOfPayment(id));
         d.put("ledgers", ls);
+        LocalDate today = LocalDate.now(clock);
+        int noticeDays = policy.number(PolicyKey.SOURCING_INSPECTION_NOTICE_DUE_DAYS);
+        List<DeliveryQty> ds = ls.isEmpty() ? List.of() : mapper.findDeliveries(ls.stream().map(l -> ((Number) l.get("purchaseLedgerId")).longValue()).toList()).stream().map(m -> DeliveryQty.of(m, today, noticeDays)).toList();
+        d.put("deemedQty", ds.stream().mapToLong(DeliveryQty::deemedInPayment).sum());
         // 담은 뒤에 정정된 대금. 이 지급의 금액은 그대로이고 차이는 다음 지급에 담긴다
         d.put("correctedLedgerCnt", ls.stream().filter(l -> l.get("correctedByLedgerId") != null && ls.stream().noneMatch(x -> l.get("correctedByLedgerId").equals(x.get("purchaseLedgerId")))).count());
         d.put("statusHistory", CamelRows.all(mapper.findPaymentHist(id)));
@@ -147,7 +151,7 @@ public class PayableQueryService {
             if ("DRAFT".equals(st)) a.put("edit", null);
             if (Set.of("DRAFT", "SUPPLIER_CONFIRMED").contains(st)) a.put("confirmBySupplier", null);
             if ("SUPPLIER_CONFIRMED".equals(st)) {
-                a.put("request", ls.stream().anyMatch(l -> blockedReason(l) != null) ? "검수가 끝나지 않은 물건이 있습니다." : null);
+                a.put("request", ds.stream().anyMatch(x -> x.after() > x.payable()) ? "담은 뒤 검수나 입고가 바뀌어 담을 수 있는 수량보다 많습니다. 다시 열어 대금을 골라 주세요." : null);
                 a.put("reopen", null);
             }
             if (Set.of("DRAFT", "SUPPLIER_CONFIRMED", "REQUESTED", "APPROVED").contains(st)) a.put("cancel", null);
