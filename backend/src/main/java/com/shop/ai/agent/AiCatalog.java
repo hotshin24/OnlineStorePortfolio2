@@ -79,6 +79,15 @@ public class AiCatalog {
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표 (AI-141 B). 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
     private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases());
 
+    /** 회의실의 규칙이 직접 읽는 것 (STB-158): 상품 하나의 재고 모두, 가격 변경 요청 하나, 오늘의 검사 실행. 모델에는 주지 않는다 */
+    public Map<String, AiTool> meetingReads() {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(operations.wholeStock()), java.util.stream.Stream.concat(prices.all().stream().filter(t -> t.name().equals("price_request")), batches.all().stream().filter(t -> t.name().equals("batch_runs"))))
+                .collect(java.util.stream.Collectors.toMap(AiTool::name, t -> t));
+    }
+
+    /** 매일 검증과 재고 대사의 작업 코드 */
+    public static java.util.Set<String> checkJobs() { return BatchTools.CHECK_JOBS; }
+
     public static com.shop.ai.answer.AiPhrases phrases(String agentCd) { return PHRASES.get(agentCd); }
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */

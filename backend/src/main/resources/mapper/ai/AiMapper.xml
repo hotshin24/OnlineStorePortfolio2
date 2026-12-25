@@ -184,6 +184,11 @@
          ORDER BY r.CHILD_SN
     </select>
 
+    <select id="findChildCalls" resultType="com.shop.ai.run.AiRows$ToolCall">
+        SELECT t.AI_RUN_ID, t.CALL_SN, t.TOOL_CD, t.TOOL_CALL_STATUS_CD, t.REJECTION_REASON_CD, t.FAILURE_REASON_CD, t.RESULT_CNT
+          FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.PARENT_AI_RUN_ID = #{parentId} ORDER BY t.AI_RUN_ID, t.CALL_SN
+    </select>
+
     <update id="startRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'RUNNING', STARTED_AT = #{startedAt}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'

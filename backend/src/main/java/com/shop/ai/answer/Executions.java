@@ -52,7 +52,13 @@ public final class Executions {
 
     /** 회의실의 부분: 조회한 자료가 하나도 없으면 그 글은 근거가 없다. 다른 부분의 답과 나란히 실리지 않게 확인하지 못한 것으로 바꾼다 (HX-32) */
     public static AiAnswer part(AiAnswer a, Map<String, Outcome> evidence) {
-        if (a == null || evidence.values().stream().anyMatch(Outcome::ok)) return a;
+        if (a == null) return null;
+        List<Outcome> ok = evidence.values().stream().filter(Outcome::ok).toList();
+        if (ok.stream().anyMatch(o -> !o.rows().isEmpty())) return a;
+        if (!ok.isEmpty()) {   // 조회는 끝났고 0건: 정상이지만 말할 수 있는 것은 없다는 것뿐이다
+            boolean partly = a.execution() != null && !a.execution().missed().isEmpty();
+            return new AiAnswer("조회한 조건에 해당하는 자료가 없습니다 (0건)." + (partly ? " 확인하지 못한 자료: " + String.join(", ", a.execution().missed()) + ". " + NOT_FINE : ""), List.of(), a.links(), List.of(), List.of(), List.of(), a.sources(), a.missingParts()).withExecution(a.execution());
+        }
         List<String> missed = a.execution() == null ? List.of() : a.execution().missed();
         String why = missed.isEmpty() ? "자료를 조회하지 않고 답했습니다" : String.join(", ", missed);
         return new AiAnswer("이 부분은 확인하지 못했습니다: " + why + ". " + NOT_FINE, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), missed.isEmpty() ? List.of("조회한 자료 없음") : missed)

@@ -79,7 +79,21 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
      * @param basis       부분마다 무엇을 기준으로 읽었는지
      * @param order       결과를 낸 도우미의 코드, 보일 차례 (AI-142 B)
      */
-    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) {}
+    public record Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order, @JsonInclude(JsonInclude.Include.NON_NULL) AskedPeriod asked, @JsonInclude(JsonInclude.Include.NON_NULL) SystemCheck systemCheck) {
+        public Meeting(List<Conflict> conflicts, List<String> notCompared, List<Basis> basis, List<String> order) { this(conflicts, notCompared, basis, order, null, null); }
+    }
+
+    /** 질문에 적힌 기간. 서버가 질문의 글에서 읽는다. matched = 기간으로 집계한 조회가 모두 이 기간인가, 집계한 조회가 없으면 null */
+    public record AskedPeriod(String label, String from, String to, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean matched) {}
+
+    /**
+     * 오늘의 매일 검증과 재고 대사. 도우미가 고른 줄이 아니라 서버가 작업마다 오늘의 마지막 실행을 읽어 센다.
+     * @param finished   검사 작업이 모두 오늘 끝까지 돌았고 확인하지 못한 검사가 없는가. 거짓이면 "정상"이라고 할 수 없다
+     * @param jobCnt     검사 작업의 수
+     * @param doneCnt    오늘 끝까지 돈 작업의 수
+     * @param violatedCnt 위반이 나온 검사의 수 (끝난 작업의 합계)
+     */
+    public record SystemCheck(boolean finished, int jobCnt, int doneCnt, long violatedCnt, long unverifiedCnt, String readAt) {}
 
     public record Conflict(String styleNo, String pair, List<Side> sides) {}
 

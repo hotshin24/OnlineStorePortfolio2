@@ -86,8 +86,10 @@ class AiRunStore {
     }
 
     /** 실행 하나의 호출 기록 */
-    AiRunLoop.Recorder recorder(long runId, AiDefinition def) {
-        Map<String, AiTool> tools = AiToolGate.index(def.tools());
+    AiRunLoop.Recorder recorder(long runId, AiDefinition def) { return recorder(runId, AiToolGate.index(def.tools())); }
+
+    /** @param tools 이 실행이 부를 수 있는 도구. 서버가 직접 부르는 것은 모델 호출 없이 적는다(modelSeq 0) */
+    AiRunLoop.Recorder recorder(long runId, Map<String, AiTool> tools) {
         Map<Integer, Long> modelIds = new HashMap<>();
         Map<Integer, Integer> replySn = new HashMap<>();
         return new AiRunLoop.Recorder() {
@@ -146,7 +148,7 @@ class AiRunStore {
                 c.aiRunId = runId;
                 c.callSn = seq;
                 c.aiModelCallId = modelIds.get(modelSeq);
-                c.replyCallSn = replySn.merge(modelSeq, 1, Integer::sum);
+                c.replyCallSn = modelSeq == 0 ? null : replySn.merge(modelSeq, 1, Integer::sum);
                 c.modelCallRefVal = callId;
                 c.toolCd = tool;
                 c.aiExecutionLevelCd = t == null ? null : "QUERY";

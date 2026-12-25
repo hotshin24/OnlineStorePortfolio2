@@ -4,7 +4,6 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswer.Table;
-import com.shop.ai.answer.AiAnswerReader;
 import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.engine.AiRunAllowance;
 import com.shop.ai.engine.AiRunAllowance.Keep;
@@ -77,8 +76,14 @@ class AiMeeting {
     /** 이 수량 이하면 재고가 적다고 본다. 고객 화면의 "남은 수량"과 같은 정책값 */
     private final java.util.function.IntSupplier lowStock;
 
-    AiMeeting(AiRunStore store, AiRunLoop loop, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions, java.util.function.IntSupplier lowStock) {
+    private final com.shop.ai.tool.AiToolGate gate;
+    /** 규칙이 직접 읽는 도구 (STB-158) */
+    private final Map<String, com.shop.ai.tool.AiTool> reads;
+
+    AiMeeting(AiRunStore store, AiRunLoop loop, com.shop.ai.tool.AiToolGate gate, Map<String, com.shop.ai.tool.AiTool> reads, AiRunExecutor executor, Map<String, AiDefinition> definitions, AiVersionService versions, java.util.function.IntSupplier lowStock) {
         this.lowStock = lowStock;
+        this.gate = gate;
+        this.reads = reads;
         this.store = store;
         this.loop = loop;
         this.executor = executor;
@@ -88,8 +93,8 @@ class AiMeeting {
 
     private record Task(AiDefinition def, String question) {}
 
-    private record Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis) {
-        Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read) { this(task, runId, answer, failure, read, List.of(), List.of()); }
+    private record Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<com.shop.ai.tool.AiToolGate.Outcome> stats) {
+        Part(Task task, long runId, AiAnswer answer, Failure failure, boolean read) { this(task, runId, answer, failure, read, List.of(), List.of(), List.of()); }
 
         /** 결과를 냈는가 */
         boolean produced() { return answer != null && read; }
@@ -127,7 +132,7 @@ class AiMeeting {
         int most = def.childLimit(), reply = def.caps().requestOutputTokens();
 
         // 1. 나누기
-        AiRunLoop.Recorder own = numbered(store.recorder(runId, def));
+        Numbered own = new Numbered(store.recorder(runId, reads));
         AiRunLoop.Result planned = loop.run(chief(def, PLAN_SCHEMA), allowance.share(2, new Keep(1 + CHILD_CALLS, REPORT_INPUT, 2L * reply)), me, PLAN + prompt, canceled, own);
         if (planned.end() != End.SUCCEEDED) return new Outcome(planned.end(), planned.failure(), null);
         List<Task> tasks = tasks(planned.answer());
@@ -175,8 +180,14 @@ class AiMeeting {
         if (good.isEmpty()) return new Outcome(End.FAILED, most(parts), null);
 
         // 3. 모으기: 총괄은 차례만 고른다. 고를 것이 없으면 부르지 않는다
-        List<MeetingConflicts.Seen> seen = good.stream().flatMap(p -> p.seen().stream()).toList();
-        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), MeetingConflicts.notCompared(seen), good.stream().flatMap(p -> p.basis().stream()).distinct().toList(), List.of());
+        List<MeetingConflicts.Seen> seen = new ArrayList<>(good.stream().flatMap(p -> p.seen().stream()).toList());
+        List<AiAnswer.Basis> basis = new ArrayList<>(good.stream().flatMap(p -> p.basis().stream()).toList());
+        List<String> skipped = new ArrayList<>();
+        AiAnswer.SystemCheck check = readMore(me, own, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
+        List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
+        notCompared.addAll(skipped);
+        AiAnswer.AskedPeriod asked = asked(prompt, good, missing);
+        AiAnswer.Meeting found = new AiAnswer.Meeting(MeetingConflicts.find(seen, lowStock.getAsInt()), List.copyOf(notCompared), basis.stream().distinct().toList(), List.of(), asked, check);
         good.forEach(p -> p.answer().missingParts().forEach(m -> missing.add(p.task().def().name() + ": " + m)));
         Order order = Order.NONE;
         if (good.size() > 1 || found.conflicts().size() > 1) {
@@ -192,6 +203,100 @@ class AiMeeting {
             }
         }
         return new Outcome(missing.isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED, null, report(good, order, missing, found));
+    }
+
+    private static final String SERVER = "교차 분석";
+    /** 규칙이 직접 읽는 상품과 요청의 한도: 순위 10개와 결재 대기 요청 20건의 첫 상품을 다 읽고도 남는 수 */
+    private static final int MOST_STYLES = 40, MOST_REQUESTS = 10;
+
+    /**
+     * 부분들이 읽지 않은 것을 서버가 직접 읽어 견줄 줄을 채운다: 상품이 여럿인 요청의 상품 모두(HX-22), 요청과 순위에 나온 품번의 재고 모두(HX-17), 오늘의 검사.
+     * 도우미와 같은 관문을 지나므로 묻는 관리자의 권한과 담당 창고만큼만 읽고, 읽은 것은 이 실행의 도구 호출로 남는다. 읽지 못하면 견주지 못했다고 적힌다.
+     */
+    private AiAnswer.SystemCheck readMore(AiSubject.Admin me, Numbered own, List<MeetingConflicts.Seen> seen, List<AiAnswer.Basis> basis, List<String> skipped, boolean daily, long until, BooleanSupplier canceled) throws InterruptedException {
+        List<String> many = List.copyOf(MeetingConflicts.manyStyles(seen));
+        for (String no : many.subList(0, Math.min(MOST_REQUESTS, many.size()))) {
+            if (seen.stream().anyMatch(s -> no.equals(s.head().get("requestNo")))) continue;
+            com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "price_request", Map.of("requestNo", no), until, canceled);
+            if (o == null) continue;
+            seen.add(MeetingConflicts.seen("가격 결재 도우미", o));
+        }
+        int stocks = 0;
+        com.shop.ai.tool.AiToolGate.Outcome last = null;
+        boolean whole = true;
+        for (String no : MeetingConflicts.toCheck(seen)) {
+            if (stocks == MOST_STYLES || last != null && last.denial() == com.shop.ai.tool.AiToolGate.Denial.PERMISSION) break;
+            if (seen.stream().anyMatch(s -> s.tool().equals("stock_search") && s.complete() && s.rows().stream().anyMatch(r -> no.equals(r.get("styleNo"))))) continue;
+            com.shop.ai.tool.AiToolGate.Outcome o = readAny(me, own, "stock_search", Map.of("styleNo", no), until, canceled);
+            if (o == null) break;
+            last = o;
+            stocks++;
+            if (o.ok()) seen.add(MeetingConflicts.seen("운영 도우미", o));
+            whole &= o.ok() && !o.truncated();
+        }
+        if (last != null && last.denial() == com.shop.ai.tool.AiToolGate.Denial.PERMISSION) skipped.add("재고를 볼 권한이 없어 재고와는 견주지 못했습니다.");
+        else if (last != null && last.ok()) basis.add(new AiAnswer.Basis(SERVER, "재고 (상품 " + stocks + "개를 모두 읽음)", null, last.warehouses() != null && last.warehouses().all() ? "모든 창고" : "담당 창고", last.asOf().toString(), whole));
+        if (!daily) return null;
+        com.shop.ai.tool.AiToolGate.Outcome o = read(me, own, "batch_runs", Map.of("checksOnly", "Y", "days", 1, "limit", 20), until, canceled);
+        return o == null ? null : check(o);
+    }
+
+    /** 작업마다 오늘의 마지막 실행을 센다. 줄은 최근 것부터다 */
+    static AiAnswer.SystemCheck check(com.shop.ai.tool.AiToolGate.Outcome o) {
+        Set<String> jobs = AiCatalog.checkJobs();
+        Map<String, Map<String, Object>> last = new LinkedHashMap<>();
+        for (Map<String, Object> r : o.rows()) if (jobs.contains(Objects.toString(r.get("jobCd"), ""))) last.putIfAbsent(r.get("jobCd").toString(), r);
+        List<Map<String, Object>> done = last.values().stream().filter(r -> r.get("violatedCnt") != null && "성공".equals(r.get("status"))).toList();
+        long violated = done.stream().mapToLong(r -> ((Number) r.get("violatedCnt")).longValue()).sum(), unverified = done.stream().filter(r -> r.get("unverifiedCnt") != null).mapToLong(r -> ((Number) r.get("unverifiedCnt")).longValue()).sum();
+        return new AiAnswer.SystemCheck(done.size() == jobs.size() && unverified == 0, jobs.size(), done.size(), violated, unverified, o.asOf().toString());
+    }
+
+    private com.shop.ai.tool.AiToolGate.Outcome read(AiSubject.Admin me, Numbered own, String tool, Map<String, Object> args, long until, BooleanSupplier canceled) throws InterruptedException {
+        com.shop.ai.tool.AiToolGate.Outcome o = readAny(me, own, tool, args, until, canceled);
+        return o != null && o.ok() ? o : null;
+    }
+
+    /** 시간이 없거나 취소했으면 부르지 않고 null */
+    private com.shop.ai.tool.AiToolGate.Outcome readAny(AiSubject.Admin me, Numbered own, String tool, Map<String, Object> args, long until, BooleanSupplier canceled) throws InterruptedException {
+        if (canceled.getAsBoolean() || System.nanoTime() > until) return null;
+        int seq = own.read(tool);
+        com.shop.ai.tool.AiToolGate.Outcome o = gate.call(me, reads, tool, args);
+        own.readEnded(seq, o);
+        if (o.denial() == com.shop.ai.tool.AiToolGate.Denial.SUBJECT) throw new AiRunLoop.StoppedException();
+        return o;
+    }
+
+    private static final java.util.regex.Pattern ASKED_AT = java.util.regex.Pattern.compile("\\[지금 ([0-9]{4}-[0-9]{2}-[0-9]{2}) [^\\]]*]\\n");
+
+    /** 질문의 기간과 집계한 기간을 견준다. 다르면 확인하지 못한 부분에 적어, 물은 것을 다 답한 것처럼 보이지 않게 한다 (HX-18) */
+    private static AiAnswer.AskedPeriod asked(String prompt, List<Part> good, List<String> missing) {
+        java.util.regex.Matcher m = ASKED_AT.matcher(prompt);
+        int from = -1;
+        String day = null;
+        while (m.find()) {
+            day = m.group(1);
+            from = m.end();
+        }
+        if (day == null) return null;
+        java.time.LocalDate today = java.time.LocalDate.parse(day);
+        com.shop.ai.answer.Periods.Asked a = com.shop.ai.answer.Periods.asked(prompt.substring(from), today);
+        if (a == null) return null;
+        Boolean matched = null;
+        for (Part p : good) {
+            Map<String, Boolean> tools = new LinkedHashMap<>();
+            Map<String, String> read = new LinkedHashMap<>();
+            for (com.shop.ai.tool.AiToolGate.Outcome o : p.stats()) {
+                java.time.LocalDate[] r = com.shop.ai.answer.Periods.read(o);
+                if (r == null) continue;
+                tools.merge(o.tool(), a.same(r[0], r[1], today), Boolean::logicalOr);
+                read.merge(o.tool(), r[0] + " ~ " + r[1], (x, y) -> x.contains(y) ? x : x + ", " + y);
+            }
+            for (Map.Entry<String, Boolean> e : tools.entrySet()) {
+                matched = (matched == null || matched) && e.getValue();
+                if (!e.getValue()) missing.add(p.task().def().name() + ": 물은 기간은 " + a.label() + "(" + a.from() + " ~ " + a.to() + ")인데 " + AiCatalog.TOOL_NAMES.getOrDefault(e.getKey(), e.getKey()) + "는 " + read.get(e.getKey()) + "을 조회함");
+            }
+        }
+        return new AiAnswer.AskedPeriod(a.label(), a.from().toString(), a.to().toString(), matched);
     }
 
     /** 총괄이 고른 차례 */
@@ -239,9 +344,10 @@ class AiMeeting {
         // 총괄이 쓴 질문의 숫자는 근거가 아니다. 원래 질문과 도구 결과에 있는 숫자만 통과한다
         AiAnswer a = store.finishChild(p.runId(), d, me, prompt, r);
         List<MeetingConflicts.Seen> seen = new ArrayList<>();
-        if (a != null) AiAnswerReader.usedRows(r.answer(), r.evidence()).forEach((ref, rows) -> seen.add(MeetingConflicts.seen(d.name(), r.evidence().get(ref), rows.stream().map(x -> (Integer) x.get("row")).distinct().toList())));
+        if (a != null) r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).forEach(o -> seen.add(MeetingConflicts.seen(d.name(), o)));   // 모델이 표에 고른 줄이 아니라 조회한 줄 모두 (HX-11)
         return new Part(p.task(), p.runId(), a, a != null ? null : r.end() == End.SUCCEEDED ? Failure.BAD_REPLY : r.failure(), !r.evidence().isEmpty(), seen,
-                r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).map(o -> basis(d.name(), o)).toList());
+                r.evidence().values().stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).map(o -> basis(d.name(), o)).toList(),
+                r.evidence().values().stream().filter(o -> com.shop.ai.answer.Periods.read(o) != null).toList());
     }
 
     /** 부분마다 무엇을 기준으로 읽었는지. 기간이나 담당 범위가 다른 숫자를 나란히 견주지 않게 보인다 */
@@ -292,7 +398,7 @@ class AiMeeting {
     private static AiAnswer report(List<Part> good, Order order, List<String> missing, AiAnswer.Meeting found) {
         List<Part> parts = arrange(good.stream().map(p -> p.task().def().code()).toList(), order.agents).stream().map(c -> good.stream().filter(p -> p.task().def().code().equals(c)).findFirst().orElseThrow()).toList();
         List<Integer> nos = java.util.stream.IntStream.range(0, found.conflicts().size()).boxed().toList();
-        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList());
+        AiAnswer.Meeting meeting = new AiAnswer.Meeting(arrange(nos, order.conflicts).stream().map(found.conflicts()::get).toList(), found.notCompared(), found.basis(), parts.stream().map(p -> p.task().def().code()).toList(), found.asked(), found.systemCheck());
         String text = String.join(", ", parts.stream().map(p -> p.task().def().name()).toList()) + "의 답을 모았습니다. "
                 + (meeting.conflicts().isEmpty() ? "같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다." : "판단이 갈린 상품이 " + meeting.conflicts().stream().map(AiAnswer.Conflict::styleNo).distinct().count() + "개 있습니다.")
                 + (missing.isEmpty() ? "" : "\n확인하지 못한 부분: " + String.join(", ", missing.stream().distinct().toList()) + ". 문제가 없다는 뜻이 아닙니다.") + "\n" + com.shop.ai.answer.AiPhrases.HUMAN;
@@ -303,8 +409,19 @@ class AiMeeting {
     }
 
     /** 총괄은 한 실행 행에 두 번(나누기, 모으기) 적는다. 순번이 이어지게 뒤의 것을 민다 */
-    private static AiRunLoop.Recorder numbered(AiRunLoop.Recorder to) {
-        return new AiRunLoop.Recorder() {
+    private static final class Numbered implements AiRunLoop.Recorder {
+            private final AiRunLoop.Recorder to;
+
+            Numbered(AiRunLoop.Recorder to) { this.to = to; }
+
+            /** 서버가 직접 읽는 도구 호출의 시작. 모델이 부른 것이 아니라 모델 호출과 잇지 않는다 @return 순번 */
+            int read(String tool) {
+                to.toolStarted(++last, 0, null, tool);
+                return last;
+            }
+
+            void readEnded(int seq, com.shop.ai.tool.AiToolGate.Outcome o) { to.toolEnded(seq, o, 0); }
+
             private int last, base, turns, turnBase;
 
             private int seq(int s) { return base + s; }
@@ -324,6 +441,5 @@ class AiMeeting {
             @Override public void modelEnded(AiRunLoop.ModelEnd m) {
                 to.modelEnded(new AiRunLoop.ModelEnd(seq(m.seq()), m.charge(), m.stop(), m.error(), m.vendorCode(), m.requestId(), m.model(), m.permitWait()));
             }
-        };
     }
 }

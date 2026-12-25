@@ -119,6 +119,8 @@ public class AiOpsService {
                 x.put("durationMs", between(x.get("startedAt"), x.get("endedAt")));
                 x.put("calls", mine);
                 x.put("times", times(mine));
+                x.put("reading", com.shop.ai.run.AiReading.of((String) x.get("status"), mine.stream().filter(c -> "TOOL".equals(c.get("kind"))).map(c -> new com.shop.ai.run.AiReading.Call(((Number) c.get("sn")).intValue(), (String) c.get("toolCd"), (String) c.get("status"),
+                        (String) c.get("rejectionCd"), (String) c.get("failureCd"), c.get("resultCnt") == null ? null : ((Number) c.get("resultCnt")).intValue())).toList()));   // 회의실 화면과 같은 규칙 (HX-32)
             }
             tree.forEach(x -> x.put("usage", usage((List<Map<String, Object>>) x.get("calls"))));
             Map<String, Object> total = usage(calls.values().stream().flatMap(List::stream).toList());   // 부모와 자식의 호출을 한 번씩
