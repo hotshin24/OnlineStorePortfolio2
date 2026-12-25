@@ -144,6 +144,7 @@ public class NoticeService {
         out.put("body", n.noticeBodyCn);
         out.put("topFixed", "Y".equals(n.topFixedYn));
         out.put("incidentNo", n.piiBreachIncidentNo);
+        out.put("changedItems", flow.changedItems(KIND, id, content(id)));
         out.putAll(flow.head(KIND, mapper.findFlow(KIND, id), adminUserId, permissions));
         return out;
     }

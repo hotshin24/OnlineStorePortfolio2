@@ -47,6 +47,8 @@ public interface DisplayMapper {
     List<Map<String, Object>> findPairs(@Param("styleIds") List<Long> styleIds);
     int countCampaign(@Param("campaignId") long campaignId);
     List<Map<String, Object>> searchStyles(@Param("keyword") String keyword);
+    List<Map<String, Object>> findStylesByNo(@Param("styleNos") List<String> styleNos);
+    List<Map<String, Object>> findCampaigns(@Param("now") LocalDateTime now);
     List<Map<String, Object>> findStyleColors(@Param("styleIds") List<Long> styleIds);
 
     // ---- 공지

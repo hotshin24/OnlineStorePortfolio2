@@ -1,5 +1,6 @@
 package com.shop.display.service;
 
+import com.shop.admin.web.ActionView;
 import com.shop.common.actor.Actor;
 import com.shop.common.actor.ActorContext;
 import com.shop.common.code.CodeCache;
@@ -246,7 +247,7 @@ class DisplayFlowService {
 
     private void save(Kind kind, Flow f, LocalDateTime now) {
         Actor by = ActorContext.current();
-        if (mapper.saveFlow(kind, f, by.type(), by.id(), now) == 0) throw new RowVersionConflictException(kind.table, f.id);
+        if (mapper.saveFlow(kind, f, by.type().name(), by.id(), now) == 0) throw new RowVersionConflictException(kind.table, f.id);
     }
 
     private static boolean breach(Kind kind, Flow f) {
@@ -293,10 +294,10 @@ class DisplayFlowService {
     }
 
     /** 화면의 단추를 켤지. 서버의 처리도 같은 조건을 다시 본다 */
-    List<Map<String, Object>> actions(Kind kind, Flow f, boolean visible, long adminUserId, List<String> permissions) {
+    List<ActionView> actions(Kind kind, Flow f, boolean visible, long adminUserId, List<String> permissions) {
         boolean write = permissions.contains(kind.table + ":WRITE"), approve = permissions.contains(kind.table + ":APPROVE"), keep = breach(kind, f);
         boolean ended = Set.of("ENDED", "REVOKED").contains(f.status);
-        List<Map<String, Object>> out = new ArrayList<>();
+        List<ActionView> out = new ArrayList<>();
         add(out, "EDIT", write, Set.of("DRAFT", "PUBLISHED", "EMERGENCY_HIDDEN").contains(f.status), null);
         add(out, "REQUEST_REVIEW", write, Set.of("DRAFT", "EMERGENCY_HIDDEN").contains(f.status), null);
         add(out, "REJECT", approve, "IN_REVIEW".equals(f.status), null);
@@ -308,13 +309,14 @@ class DisplayFlowService {
         return out;
     }
 
-    private static void add(List<Map<String, Object>> out, String action, boolean permitted, boolean state, String blocked) {
-        String reason = !permitted ? "NO_PERMISSION" : !state ? "STATE" : blocked;
-        Map<String, Object> a = new LinkedHashMap<>();
-        a.put("action", action);
-        a.put("allowed", reason == null);
-        a.put("reason", reason);
-        out.add(a);
+    private static void add(List<ActionView> out, String action, boolean permitted, boolean state, String blocked) {
+        out.add(ActionView.of(action, permitted ? null : "NO_PERMISSION", state ? null : "STATE", blocked));
+    }
+
+    /** 마지막으로 게시한 내용과 지금 저장된 내용의 다른 칸. 게시한 적이 없으면 null */
+    List<String> changedItems(Kind kind, long id, Map<String, Object> content) {
+        Version last = mapper.findLast(key(kind, id));
+        return last == null ? null : changed(JSON.readTree(last.contentJson), JSON.readTree(JSON.writeValueAsString(content)));
     }
 
     /** 한 번도 공개하지 않은 작성 상태만 지운다 */

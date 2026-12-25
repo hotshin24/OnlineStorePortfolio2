@@ -1,6 +1,6 @@
 # 기획전과 공지 API 계약
 
-18번, 2026-12-25. 규칙의 원본은 `docs/db/3차재설계/기획전공지_확정표_2026-12-25.md`(사용자 승인 08:26). **아직 코드가 없다. 화면이 먼저 시작하도록 모양만 정한 것이다.**
+18번, 2026-12-25. 규칙의 원본은 `docs/db/3차재설계/기획전공지_확정표_2026-12-25.md`(사용자 승인 08:26). 코드는 브랜치 `s18-exhibition`.
 
 ## 1. 고객 API
 29번 초안 `29번_API계약_초안.md`의 4장(E-1~E-4)과 5장(N-1~N-3)을 그대로 쓴다. 정한 것:
@@ -27,7 +27,8 @@
 - `publishReason`은 이미 공개한 적이 있는 것을 다시 승인할 때만 필요하다: `WORDING_CHANGE`, `BENEFIT_CHANGE`, `ERROR_CORRECTION`(이때 `publishDetail` 필수). 처음 공개와 긴급 숨김 뒤 다시 공개는 서버가 정한다.
 - **공개 중에 저장하면** 그 순간 검수 대기가 되고, 승인할 때까지 고객은 앞 내용을 본다. 검수 대기 중에는 저장할 수 없다(반려한 뒤 고친다). 예약은 거둔 뒤 고친다.
 - 고객에게 보이는 동안에는 시작 시각을 미래로 옮길 수 없다.
-- 상세의 `actions: [{action, allowed, reason}]`로 단추를 켠다. `reason`: `NO_PERMISSION`, `STATE`, `SAME_ADMIN`(자기가 쓴 것), `KEEP_30_DAYS`(유출 공지).
+- 상세의 `actions: [{action, allowed, reason, message}]`로 단추를 켠다. `action`: `EDIT`, `DELETE`, `REQUEST_REVIEW`, `REJECT`, `APPROVE`, `UNSCHEDULE`, `EMERGENCY_HIDE`, `REVOKE`. `reason`: `NO_PERMISSION`, `STATE`, `SAME_ADMIN`(자기가 쓴 것), `KEEP_30_DAYS`(유출 공지).
+- `changedItems`: 마지막으로 게시한 내용과 지금 저장된 내용이 다른 칸(`["name","sections"]`). 게시한 적이 없으면 `null`.
 
 오류: 404 `EXHIBITION_NOT_FOUND`·`NOTICE_NOT_FOUND`, 400 `DISPLAY_INPUT_INVALID`, 409 `DISPLAY_STATE_CONFLICT`, 409 `DISPLAY_SAME_ADMIN`, 409 `DISPLAY_DISCOUNT_OVERSTATED`(`maxDiscountRt` 문구가 실제 최대 할인율보다 큼, 응답에 `actualMaxDiscountRt`), 400 `DISPLAY_IMAGE_INVALID`.
 
@@ -42,7 +43,9 @@
 | `DELETE /{id}?rowVersion=` | 한 번도 공개하지 않은 작성 상태만 |
 | `GET /{id}/versions` | 게시 버전 `[{version, startAt, endAt, changeReason, changeDetail, changedItems, endReason, writtenByName, approvedByName, approvedAt, retainUntilAt, content}]` |
 | `GET /products?keyword=` | 넣을 상품 찾기 `[{styleId, styleNo, styleName, thumbnailUrl, colors:[{styleColorId, colorName}]}]` 최대 20개 |
-| `POST /images` (multipart `image`) | 201 `{path}`. JPG·PNG 10MB. 받은 `path`를 저장 본문에 넣는다 |
+| `POST /products/lookup` `{styleNos:[…]}` | 품번 1~300개로 한 번에 `{items:[위와 같음], missing:["못 찾은 품번"]}` |
+| `GET /campaigns` | 고를 캠페인 `[{campaignId, name}]`. 비면 칸을 그리지 않고 `null` |
+| `POST /images` (multipart `image`) | 201 `{path, url}`. `url`은 바로 볼 수 있는 주소. JPG·PNG 10MB. 받은 `path`를 저장 본문에 넣는다 |
 
 저장:
 ```json

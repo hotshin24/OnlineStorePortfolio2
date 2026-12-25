@@ -109,7 +109,7 @@ public class ExhibitionService {
         }
         for (long id : old.keySet()) if (!kept.contains(id)) mapper.deleteSection(id);
         Actor by = ActorContext.current();
-        for (int n = 0; n < items.size(); n += 500) mapper.insertItems(items.subList(n, Math.min(items.size(), n + 500)), by.type(), by.id(), now);
+        for (int n = 0; n < items.size(); n += 500) mapper.insertItems(items.subList(n, Math.min(items.size(), n + 500)), by.type().name(), by.id(), now);
     }
 
     private Exhibition row(Input in) {
@@ -417,7 +417,9 @@ public class ExhibitionService {
             sections.add(x);
         }
         out.put("sections", sections);
-        out.put("discount", map(discount(e)));
+        Discount d = discount(e);
+        out.put("discount", map(d));
+        out.put("changedItems", flow.changedItems(KIND, id, content(e, d)));
         return out;
     }
 
@@ -446,10 +448,30 @@ public class ExhibitionService {
         return flow.versions(KIND, id);
     }
 
+    /** 품번 여러 개로 한 번에. 못 찾은 품번도 돌려준다 */
+    public record Lookup(List<Map<String, Object>> items, List<String> missing) {}
+
+    @Transactional(readOnly = true)
+    public Lookup lookup(List<String> styleNos) {
+        List<String> nos = styleNos == null ? List.of() : styleNos.stream().filter(Objects::nonNull).map(s -> s.strip().toUpperCase(Locale.ROOT)).filter(s -> !s.isEmpty()).distinct().toList();
+        if (nos.isEmpty() || nos.size() > ITEM_MAX) throw DisplayFlowService.invalid("품번을 1개부터 " + ITEM_MAX + "개까지 넣어 주세요.");
+        Map<Object, Map<String, Object>> found = colors(mapper.findStylesByNo(nos)).stream().collect(Collectors.toMap(r -> r.get("styleNo"), Function.identity()));
+        return new Lookup(nos.stream().map(found::get).filter(Objects::nonNull).toList(), nos.stream().filter(n -> !found.containsKey(n)).toList());
+    }
+
+    /** 끝나지 않은 캠페인 */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> campaigns() {
+        return mapper.findCampaigns(flow.now());
+    }
+
     @Transactional(readOnly = true)
     public List<Map<String, Object>> products(String keyword) {
         if (keyword == null || keyword.strip().length() < 2) return List.of();
-        List<Map<String, Object>> rows = mapper.searchStyles(keyword.strip());
+        return colors(mapper.searchStyles(keyword.strip()));
+    }
+
+    private List<Map<String, Object>> colors(List<Map<String, Object>> rows) {
         if (rows.isEmpty()) return rows;
         Map<Object, List<Map<String, Object>>> colors = mapper.findStyleColors(rows.stream().map(r -> ((Number) r.get("styleId")).longValue()).toList()).stream()
                 .collect(Collectors.groupingBy(c -> c.get("styleId")));

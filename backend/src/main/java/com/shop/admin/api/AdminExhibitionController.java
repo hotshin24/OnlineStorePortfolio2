@@ -60,7 +60,22 @@ public class AdminExhibitionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, String> image(@RequestPart("image") MultipartFile image) throws IOException {
         if (image.getSize() > com.shop.common.photo.PhotoSanitizer.MAX_BYTES) throw new BusinessException(ErrorCode.DISPLAY_IMAGE_INVALID, "이미지는 10MB까지입니다.");
-        return Map.of("path", service.image(image.getBytes()));
+        String path = service.image(image.getBytes());
+        return Map.of("path", path, "url", "/media/" + path);
+    }
+
+    public record LookupBody(List<String> styleNos) {}
+
+    @PostMapping("/products/lookup")
+    @AdminPermission(menu = "PRM_EXHIBITION", action = "READ")
+    public ExhibitionService.Lookup lookup(@RequestBody LookupBody b) {
+        return service.lookup(b.styleNos());
+    }
+
+    @GetMapping("/campaigns")
+    @AdminPermission(menu = "PRM_EXHIBITION", action = "READ")
+    public List<Map<String, Object>> campaigns() {
+        return service.campaigns();
     }
 
     @GetMapping("/{id}")

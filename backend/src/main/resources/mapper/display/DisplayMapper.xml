@@ -144,13 +144,21 @@
          WHERE s.STYLE_ID IN <foreach collection="styleIds" item="x" open="(" separator="," close=")">#{x}</foreach>
     </select>
     <select id="countCampaign" resultType="int">SELECT COUNT(*) FROM PRM_CAMPAIGN WHERE CAMPAIGN_ID = #{campaignId} AND DELETED_AT IS NULL</select>
-    <select id="searchStyles" resultType="map">
+    <sql id="styles">
         SELECT s.STYLE_ID AS styleId, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleName,
                (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m WHERE m.STYLE_ID = s.STYLE_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND m.FILE_REVIEW_STATUS_CD = 'PASSED' AND m.DELETED_AT IS NULL
                  ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS thumbnailUrl
           FROM PRD_STYLE s
-         WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND (s.STYLE_NO LIKE CONCAT(#{keyword}, '%') OR LOCATE(#{keyword}, s.STYLE_NM) > 0)
-         ORDER BY s.STYLE_NO = #{keyword} DESC, s.STYLE_ID DESC LIMIT 20
+         WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE')
+    </sql>
+    <select id="searchStyles" resultType="map">
+        <include refid="styles"/> AND (s.STYLE_NO LIKE CONCAT(#{keyword}, '%') OR LOCATE(#{keyword}, s.STYLE_NM) > 0) ORDER BY s.STYLE_NO = #{keyword} DESC, s.STYLE_ID DESC LIMIT 20
+    </select>
+    <select id="findStylesByNo" resultType="map">
+        <include refid="styles"/> AND s.STYLE_NO IN <foreach collection="styleNos" item="x" open="(" separator="," close=")">#{x}</foreach>
+    </select>
+    <select id="findCampaigns" resultType="map">
+        SELECT CAMPAIGN_ID AS campaignId, CAMPAIGN_NM AS name FROM PRM_CAMPAIGN WHERE CAMPAIGN_END_AT > #{now} AND CAMPAIGN_STATUS_CD != 'CANCELED' AND DELETED_AT IS NULL ORDER BY CAMPAIGN_START_AT DESC, CAMPAIGN_ID DESC LIMIT 200
     </select>
     <select id="findStyleColors" resultType="map">
         SELECT STYLE_ID AS styleId, STYLE_COLOR_ID AS styleColorId, COLOR_DISPLAY_NM AS colorName FROM PRD_STYLE_COLOR

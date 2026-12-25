@@ -3,6 +3,7 @@ package com.shop.display.service;
 import com.shop.batch.BatchJob;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
+import com.shop.batch.BatchScheduling;
 import com.shop.batch.BatchRunner.BatchContext;
 import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
@@ -80,7 +81,7 @@ public class DisplayJobs {
         });
     }
 
-    @Scheduled(cron = "${shop.batch.schedule.prm-display-daily-check:0 20 6 * * *}")
+    @Scheduled(cron = "${shop.batch.schedule.prm-display-daily-check:0 20 6 * * *}", scheduler = BatchScheduling.CHECK, zone = "Asia/Seoul")
     @BatchJob(CHECK)
     public BatchRunRow dailyCheck() {
         return runner.runCheck(CHECK, ctx -> checks.run(ctx, CHECK, "전시 매일 검증", RULES, rule -> "DISCOUNT_OVERSTATED".equals(rule) ? overstated().size() : mapper.countCheck(rule),
