@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { howToRead } from "./readAloud";
+import { howToRead, toRead } from "./readAloud";
 import { calledAgent, HOST_VOICE, voiceOf } from "./callAgent";
 import { hasRecognition, installVoice, localVoices, isStopWord, listen, speak, stopSpeaking, voiceSupport, type VoiceError, type VoiceSupport } from "./voice";
 
@@ -166,7 +166,7 @@ export function useMeetingVoice({ busy, accepted = true, perAgent = false, onSen
     let lines: string[] = [];
     const still = (tries: number) => {
       if (turn.current !== mine) return;
-      const now = sayLines(root);
+      const now = toRead(sayLines(root));
       if (tries && now.join("\n") !== lines.join("\n")) {
         lines = now;
         return void setTimeout(() => still(tries - 1), STILL_MS);
