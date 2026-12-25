@@ -1,6 +1,7 @@
 package com.shop.pickup.mapper;
 
 import com.shop.pickup.domain.PickupRows.Area;
+import com.shop.pickup.domain.PickupRows.ClaimMethod;
 import com.shop.pickup.domain.PickupRows.CourierLog;
 import com.shop.pickup.domain.PickupRows.Event;
 import com.shop.pickup.domain.PickupRows.Hist;
@@ -65,4 +66,6 @@ public interface PickupMapper {
 
     List<Event> findEvents(long pickupWaybillId);
     int countDuplicateEvent(Event r);
+
+    int updateClaimPickupMethod(ClaimMethod m);
 }

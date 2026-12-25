@@ -298,4 +298,10 @@
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE PICKUP_WAYBILL_ID = #{pickupWaybillId} AND EVENT_DEDUP_KEY_VAL = #{eventDedupKeyVal} AND EVENT_OCCURRED_AT = #{eventOccurredAt}
     </update>
+
+    <!-- 주문 행을 잠근 뒤에만 부른다. 클레임 상태는 바뀌지 않아 상태 이력과 행 버전은 그대로 둔다 -->
+    <update id="updateClaimPickupMethod">
+        UPDATE CLM_CLAIM SET PICKUP_METHOD_CD = #{pickupMethodCd}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE CLAIM_ID = #{claimId} AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED', 'COMPLETED')
+    </update>
 </mapper>

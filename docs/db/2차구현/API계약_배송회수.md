@@ -85,8 +85,8 @@
 | 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409 `PICKUP_BOXES_REQUIRED`이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
 | 같은 접수 다시 보내기 (택배사에 없다고 확인된 뒤) | `POST …/pickups/{id}/resend` | `{"boxes":[…]}` |
 | 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
-| 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
-| 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonDesc":"고객이 철회","rowVersion":2}` |
+| 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonCd":"ADDRESS_CHANGED","reasonDesc":"회수지 변경"}` |
+| 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonCd":"CUSTOMER_SEND","reasonDesc":"고객이 직접 보내기로","rowVersion":2}` |
 | 박스 무게 | `POST …/pickup-waybills/{id}/weight` | `{"weightGram":700,"rowVersion":3}` 도착한 박스만. 회수 단가를 골라 운임을 함께 적는다. 상세의 박스에 `WEIGHT_GRAM_VAL`, `DECLARED_VALUE_AMT`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`(CUSTOMER, COMPANY, MIXED)와 단추 `WEIGHT`를 더했다 |
 | 예외 처리 완료 | `POST …/pickup-requests/{id}/manual-check/resolve`, `POST …/pickup-waybills/{id}/manual-check/resolve` | `{"seenReasonCd":"OTHER","reasonDesc":"고객과 통화함","rowVersion":3}` 상태와 수량은 그대로. 상세의 단추 이름 `RESOLVE_CHECK` |
 | 가림 해제 | `POST …/pickup-requests/{id}/unmask` | `{"groups":["SENDER_CONTACT","PICKUP_ADDRESS","PICKUP_REQUEST_NOTE"]}` 권한 (`DLV_SHIPMENT`, `PII_UNMASK`), 열람 사유 필수. 고른 항목만 상세와 같은 칸 이름으로 준다. 파기되었으면 null |
@@ -217,6 +217,13 @@
 - 회수 사고의 분실을 택배사가 인정하면(전부·일부 승인) 같은 처리에서 고객 환불까지 끝난다. 결정을 나중에 고쳐도 이미 한 환불은 되돌리지 않는다.
 - 상태 이력의 상세 사유는 이 처리들에서 정해진 모양의 JSON이다(확정설계_배송 2-14, 28-6). 화면은 그대로 보이지 말고 칸을 골라 보인다.
 
+## 취소 까닭 (DC-273 B)
+
+- 접수 취소의 `reasonCd`: `ADDRESS_CHANGED` 회수지 변경(보내지 않으면 이것), `OTHER` 그 밖.
+- 요청 취소의 `reasonCd`: `CUSTOMER_SEND` 고객 직접 발송, `OTHER` 그 밖(보내지 않으면 이것). 이미 철회된 반품이면 고른 값과 상관없이 철회로 남는다.
+- `reasonDesc`는 언제나 1~167자다. 비면 400 `PICKUP_INPUT_INVALID`.
+- `CUSTOMER_SEND`로 취소하면 반품 신청은 그대로 살아 있고 회수 방법만 직접 발송으로 바뀐다. 물건이 오면 출고 상세나 주문 상세의 반품 확인으로 받는다.
+- 회수 요청을 만들면 회수 방법이 택배 회수로 바뀐다. 한 신청에 회수 요청은 하나뿐이라, 취소한 뒤 다시 택배 회수로 바꿀 수는 없다.
 ## 2026-12-25에 바뀐 것
 
 - 접수 본문에 `overLimitReason`(선택). 재접수 2번을 넘겨 접수할 때만 쓴다. 세 번째 회수 실패가 나면 접수의 예외 사유가 `PICKUP_RETRY_LIMIT_EXCEEDED`가 된다. 자동으로 철회하지 않는다.
