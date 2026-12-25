@@ -280,7 +280,7 @@ CREATE TABLE SCM_PURCHASE_ORDER_DOCUMENT (
   PRICE_LINKAGE_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '하도급대금 연동 구분 코드 | Price Linkage Code | 하도급 적용이면 필수 (CHECK). 기재 예외 구분이 기간·금액과 맞는지는 앱 검사 (하도급법 3조 4항, WC-260 A).',
   PRICE_LINKAGE_REASON_CN VARCHAR(334) NULL COMMENT '미연동 합의 사유 | Price Linkage Reason | 미연동 합의면 필수 (CHECK, 3조 4항 4호).',
   PRICE_LINKAGE_JSON JSON NULL COMMENT '연동 조건 | Price Linkage Condition | 연동이면 필수: 목적물 이름, 주요 원재료·에너지, 조정 요건, 기준 지표, 산식, 기준·비교 시점, 조정일·주기 (시행령 3조 2항, CHECK).',
-  SUBCONTRACT_ACT_APPLIED_YN CHAR(1) NOT NULL DEFAULT ''N'' COMMENT '하도급법 적용 여부 | Subcontract Act Applied Flag | 발주 행의 사본. 조건이 필수인지를 이 행의 CHECK로 지키려고 둔다 (WC-406 A).',
+  SUBCONTRACT_ACT_APPLIED_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '하도급법 적용 여부 | Subcontract Act Applied Flag | 발주 행의 사본. 조건이 필수인지를 이 행의 CHECK로 지키려고 둔다 (WC-406 A).',
   ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 | Row Version | 관리자 화면 저장 때 1 올리고 WHERE ROW_VER = ?로 동시 수정을 막는다. 배치 UPDATE는 올리지 않는다.',
   CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
   CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
