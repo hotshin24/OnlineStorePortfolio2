@@ -10,13 +10,15 @@ def fits(d, c):
     for k, v in c.items():
         if k == 'CATEGORY' and not (d['cat'] == v or d['cat'].startswith(v + '/')): return False
         if k == 'GENDER' and d['g'] != v: return False
-        if k in ('PRICE_MAX', 'MAX_PRICE') and d['price'] > v: return False
-        if k in ('PRICE_MIN', 'MIN_PRICE') and d['price'] < v: return False
-        if k not in ('CATEGORY', 'GENDER', 'PRICE_MAX', 'MAX_PRICE', 'PRICE_MIN', 'MIN_PRICE'): sys.exit(f'모르는 조건 {k}')
+        if k == 'BELOW' and d['price'] >= int(v): return False
+        if k == 'UPTO' and d['price'] > int(v): return False
+        if k not in ('CATEGORY', 'GENDER', 'BELOW', 'UPTO'): sys.exit(f'모르는 조건 {k}')
     return True
 def row(run, model, w, c):
     s = run['models'][model]['scores'][run['wishes'].index(w)]
     return sorted(((x, n) for x, n in zip(s, run['docs']) if n in docs and fits(docs[n], c)), key=lambda p: (-p[0], p[1]))
+lost = [(q['id'], n) for q in tune for n in q['rel'] if n not in docs or not fits(docs[n], q['cond'])]
+if lost: sys.exit(f'정답이 조건에서 빠짐 {lost}')
 print('## 1. 까닭')
 vnni = [any('vnni' in f for f in r['flags']) for r in runs]
 for r, v in zip(runs, vnni): print('-', r['cpu'], 'VNNI 있음' if v else 'VNNI 없음', {m: (x['sha'], '두 번 같음' if x['same_twice'] else '두 번 다름', x['wish_ms']) for m, x in r['models'].items()})
