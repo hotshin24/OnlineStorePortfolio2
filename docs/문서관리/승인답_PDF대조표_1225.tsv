@@ -922,22 +922,18 @@
 10:58	업체반품칸	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 10:58	업체반품칸	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
 10:58	업체반품칸	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/glossary	용어집/업무용어집.pdf	8번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-10:58	IC-604	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	10번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	10번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_warehouse.html	화면/관리자/관리자_창고_화면.pdf	30번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-10:58	IC-605	A	4차		"4차에서"로 구분	main 아님	그 밖	tools/pdfgen/common/policy_list.py, util/policy_range.py	정책명세/정책값_목록.pdf	2번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	8번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+10:58	IC-604	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/wms_content.py	정책명세/공급정산_정책명세.pdf	8번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/inv	테이블_컬럼/05_재고/재고_컬럼정의서_검토용.pdf	2번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	정의서	tools/pdfgen/wms	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	ERD	tools/pdfgen/erd/erd.py	ERD (docs/drawio, docs/mmd)	2번
+10:58	IC-605	A	2차		"2차에서"로 구분	main 아님	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
 10:58	NS-122	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
 10:58	NS-122	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
 10:58	NS-122	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
@@ -1660,10 +1656,10 @@
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
 11:54	로그아웃토큰	A	1차	STB-119	main에 오른 뒤에 넣음	고침 fd2c6b73f, 5번 확인 통과(51715559069, 51715770843). main 전. 26일 11시	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51719320745 도는 중, 5번 확인과 	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51719320745 도는 중, 5번 확인과 	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51719320745 도는 중, 5번 확인과 	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
-11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51719320745 도는 중, 5번 확인과 	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51720998364 도는 중, 5번 확인과 	정책명세	tools/pdfgen/policy/content.py	정책명세/회원도메인_정책명세.pdf	8번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51720998364 도는 중, 5번 확인과 	화면	tools/pdfgen/screen/frontend/customer_06_login.html	화면/프론트엔드/고객_06_로그인가입_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51720998364 도는 중, 5번 확인과 	화면	tools/pdfgen/screen/frontend/customer_07_checkout.html	화면/프론트엔드/고객_07_체크아웃_태그트리.pdf	6번
+11:54	계정분리	수정 B	1차	STB-118	main에 오른 뒤에 넣음	최우선. 고침과 일반 회귀 시험의 공개를 사용자가 승인(6번 창). 실제 서버와 세 브라우저 시험 51720998364 도는 중, 5번 확인과 	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/sou_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정책명세	tools/pdfgen/policy/stl_content.py	정책명세/공급정산_정책명세.pdf	10번
 11:54	WC-439	A	4차		"4차에서"로 구분	main 아님	정의서	tools/pdfgen/sou	테이블_컬럼/09_공급정산/공급정산_컬럼정의서_검토용.pdf	2번
@@ -2195,10 +2191,10 @@
 12:20	8-3	A	1차	STB-120	확정 문서에 넣음	main에 있음: STB-69로 이미 있음 (IM-994)	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	정책명세	tools/pdfgen/policy/ord_content.py	정책명세/주문도메인_정책명세.pdf	8번
 12:20	8-4	A	1차		확정 문서에 넣음	main에 있음: 1차 코드 그대로, 정책 문장만	화면	tools/pdfgen/screen/order.html	화면/회원/주문서_화면.pdf	21번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	구현, 시험 전 (19번). DB 변경 없음	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	구현, 시험 전 (19번). DB 변경 없음	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
-12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	구현, 시험 전 (19번). DB 변경 없음	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
-12:20	8-30	B	1차	STB-122	main에 오른 뒤에 넣음	상품 단종은 시험 통과(51717493581). 컬러의 막힘과 설명 글 시험 51719450220 대기, 5번 확인 전	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	정책명세	tools/pdfgen/policy/inv_content.py	정책명세/재고도메인_정책명세.pdf	8번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	화면	tools/pdfgen/screen/admin_inventory.html	화면/관리자/관리자_재고_화면.pdf	6번
+12:20	8-20	A	1차	STB-121	main에 오른 뒤에 넣음	서버 5번 통과(51719069911, 30개). 관리자 단추가 없어 화면과 같은 묶음에 넣음. 화면은 30번, 태그 트리 승인 전	그 밖	tools/pdfgen/manual	메뉴얼 3권	11번
+12:20	8-30	B	1차	STB-122	main에 오른 뒤에 넣음	상품 단종은 시험 통과(51717493581). 컬러의 막힘과 설명 글 시험 51720260144 대기, 5번 코드 확인 통과	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	12:46 답: 1차는 화면, 독립 승인, 영향 보기, 넘는 예약 막기. 새 표의 칸별 안을 보여 드린 뒤 구현	정책명세	tools/pdfgen/policy/prd_content.py	정책명세/상품도메인_정책명세.pdf	8번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	12:46 답: 1차는 화면, 독립 승인, 영향 보기, 넘는 예약 막기. 새 표의 칸별 안을 보여 드린 뒤 구현	화면	tools/pdfgen/screen/admin_product.html	화면/관리자/관리자_상품_화면.pdf	6번
 12:20	8-32	B	1차	STB-123	main에 오른 뒤에 넣음	12:46 답: 1차는 화면, 독립 승인, 영향 보기, 넘는 예약 막기. 새 표의 칸별 안을 보여 드린 뒤 구현	화면	tools/pdfgen/screen/frontend/admin_08_product_ops.html	화면/프론트엔드/관리자_08_상품처리_태그트리.pdf	6번
