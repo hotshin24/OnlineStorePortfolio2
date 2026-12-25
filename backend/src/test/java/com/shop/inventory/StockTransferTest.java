@@ -973,4 +973,109 @@ class StockTransferTest {
         assertThat(r.holder().value()).isEqualTo(1);
         assertSku1StockMatchesCommitments();
     }
+
+    // ---------------------------------------------------------------- 23번 독립 시험 (STB-109)
+
+    @Test
+    @DisplayName("[23] 무작위 흐름: 주문 2~4건을 나눠 받는 동안 불량, 고객 취소, 취소 확정, 도착 정정, 같은 요청 다시 보내기를 섞어도, 검수 대기 = 기다리는 수량 − 더 올 수량이고 확인 없는 취소는 불량으로 끝내 모자란 만큼뿐이다")
+    void s23Walk() {
+        int arrivals = 0, held = 0, confirms = 0, customer = 0, corrected = 0, refused = 0, closeCancel = 0;
+        for (int seed = 1; seed <= 30; seed++) {
+            if (seed > 1) { restore(); save(); }
+            Random r = new Random(23_109L * seed);
+            List<String> gap = ledgerGap();
+            List<Paid> os = new ArrayList<>();
+            int total = 0;
+            for (int i = 0, n = 2 + r.nextInt(3); i < n; i++) { int q = 1 + r.nextInt(3); os.add(paid(q)); total += q; }
+            int ship = total + r.nextInt(2);
+            long id = as(() -> transfers.register(SKU, BSN, ICH, ship, LocalDate.of(2026, 12, 8))).inboundPlanId();
+            assertThat(as(() -> transfers.dispatch(id, ship)).moved()).hasSize(os.size());
+            int good = 0, bad = 0, conv = 0, wait = total;
+            List<Integer> log = new ArrayList<>();
+            String lastKey = null; int lastGood = 0, lastBad = 0;
+            for (int step = 0; step < 14 && good + bad < ship; step++) {
+                String at = "seed " + seed + " 걸음 " + step + " " + log + " ";
+                int dice = r.nextInt(100), hold = pending(ICH_STOCK);
+                if (hold > 0 && dice < 20) {
+                    var pre = transfers.previewShortage(id, false);
+                    int wrong = pre.cancelQty() + 1;
+                    assertError(() -> as(() -> transfers.confirmShortage(id, wrong, "틀린 수량")), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
+                    var f = as(() -> transfers.confirmShortage(id, pre.cancelQty(), "기다리지 않음"));
+                    int c = f.shortages().stream().mapToInt(x -> x.qty()).sum(), v = f.converted().stream().mapToInt(x -> x.qty()).sum();
+                    assertThat(c).as(at + "보인 만큼만 취소").isEqualTo(pre.cancelQty()).isPositive().isLessThanOrEqualTo(hold);
+                    conv += v; wait -= v + c; confirms++; log.add(-c);
+                } else if (dice < 32) {
+                    List<Paid> w = os.stream().filter(o -> s23Waiting(o) > 0 && s23Canceled(o) == 0).toList();
+                    if (w.isEmpty()) continue;
+                    Paid o = w.get(r.nextInt(w.size()));
+                    int q = s23Waiting(o);
+                    cancels.cancelByCustomer(MEMBER, jdbc.queryForObject("SELECT ORDER_NO FROM ORD_ORDER WHERE ORDER_ID = ?", String.class, o.orderId()));
+                    wait -= q; customer++; log.add(100 + q);
+                } else if (dice < 47 && good + bad > 0) {
+                    List<Map<String, Object>> live = jdbc.queryForList("SELECT l.STOCK_LEDGER_ID id, l.NORMAL_DELTA_QTY + l.INSPECTION_PENDING_DELTA_QTY g, l.DEFECTIVE_DELTA_QTY d FROM INV_STOCK_LEDGER l"
+                            + " WHERE l.INBOUND_PLAN_ID = ? AND l.STOCK_LEDGER_REASON_CD = 'TRANSFER_IN' AND l.REVERSED_STOCK_LEDGER_ID IS NULL"
+                            + " AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER x WHERE x.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID) ORDER BY l.STOCK_LEDGER_ID", id);
+                    Map<String, Object> l = live.get(r.nextInt(live.size()));
+                    int g0 = ((Number) l.get("g")).intValue(), d0 = ((Number) l.get("d")).intValue(), g1 = Math.max(0, g0 - 1 + r.nextInt(3)), d1 = Math.max(0, d0 - 1 + r.nextInt(3));
+                    try {
+                        as(() -> transfers.correctArrival(id, ((Number) l.get("id")).longValue(), g1, d1, "다시 셈"));
+                        good += g1 - g0; bad += d1 - d0; corrected++; log.add(200);
+                    } catch (BusinessException e) {
+                        assertThat(e.code().name()).as(at + e.getMessage()).isIn("STOCK_NOT_ENOUGH", "TRANSFER_STATE_CONFLICT", "TRANSFER_QTY_EXCEEDED", "INVALID_REQUEST");
+                        refused++;
+                    }
+                } else if (dice < 55 && lastKey != null) {
+                    String k = lastKey; int g = lastGood, d = lastBad;
+                    assertThat(as(() -> transfers.arrive(id, g, d, k)).replayed()).as(at + "같은 요청").isTrue();
+                } else {
+                    int n = 1 + r.nextInt(ship - good - bad), d = r.nextInt(6) == 0 ? 1 : 0, g = n - d;
+                    String k = key();
+                    ArrivalResult a = as(() -> transfers.arrive(id, g, d, k));
+                    lastKey = k; lastGood = g; lastBad = d;
+                    good += g; bad += d; arrivals++; log.add(n);
+                    int out = a.shortages().stream().mapToInt(x -> x.qty()).sum();
+                    assertThat(out).as(at + "도착 " + g + "+" + d + ": 끝내 모자란 만큼만 취소").isEqualTo(Math.max(0, wait - (good - conv) - (ship - good - bad)));
+                    int v = a.converted().stream().mapToInt(x -> x.qty()).sum();
+                    conv += v; wait -= v + out;
+                }
+                s23Check("seed " + seed + " " + log, id, os, gap, good, bad, wait, ship);
+                if (pending(ICH_STOCK) > 0) held++;
+            }
+            int left = Math.max(0, wait - (good - conv));
+            int see = transfers.previewShortage(id, true).cancelQty();
+            assertThat(see).as("seed " + seed + " " + log + " 접수 종료로 취소될 수량").isEqualTo(left);
+            if (left > 0) assertError(() -> as(() -> transfers.close(id, null)), ErrorCode.TRANSFER_SHORTAGE_UNCONFIRMED);
+            var c = as(() -> transfers.close(id, see));
+            assertThat(c.shortages().stream().mapToInt(x -> x.qty()).sum()).isEqualTo(left);
+            closeCancel += left;
+            s23Check("seed " + seed + " " + log + " 종료", id, os, gap, good, bad, 0, good + bad);
+        }
+        System.out.println("[23] 흐름 30: 도착 " + arrivals + ", 검수 대기가 남은 걸음 " + held + ", 취소 확정 " + confirms + ", 고객 취소 " + customer + ", 정정 " + corrected + " (거절 " + refused + "), 종료 때 취소 " + closeCancel + "장");
+        assertThat(held).isPositive();
+        assertThat(confirms).isPositive();
+        assertThat(corrected).isPositive();
+    }
+
+    private void s23Check(String at, long id, List<Paid> os, List<String> gap, int good, int bad, int wait, int ship) {
+        Map<String, Object> p = jdbc.queryForMap("SELECT RECEIVED_QTY r, INSPECTED_NORMAL_QTY n, INSPECTED_DEFECTIVE_QTY d, COMMITTED_QTY c FROM INV_INBOUND_PLAN WHERE INBOUND_PLAN_ID = ?", id);
+        int hold = pending(ICH_STOCK);
+        assertThat(os.stream().mapToInt(this::s23Waiting).sum()).as(at + " 기다리는 수량").isEqualTo(wait).isEqualTo(((Number) p.get("c")).intValue());
+        assertThat(((Number) p.get("r")).intValue()).as(at + " 받은 수").isEqualTo(good + bad);
+        assertThat(((Number) p.get("d")).intValue()).as(at + " 불량").isEqualTo(bad);
+        assertThat(hold).as(at + " 검수 대기").isEqualTo(Math.max(0, wait - (ship - good - bad))).isEqualTo(good - ((Number) p.get("n")).intValue());
+        assertThat(ledgerGap()).as(at + " 원장").isEqualTo(gap);
+        assertSku1StockMatchesCommitments();
+        for (Paid o : os) {
+            if (s23Canceled(o) == 0) assertThat(refunds(o)).as(at + " 취소되지 않은 주문의 환불").isZero();
+            assertThat(jdbc.queryForObject("SELECT COALESCE((SELECT SUM(PAYMENT_REFUND_AMT) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?), 0) <= (SELECT SUM(APPROVED_AMT) FROM PAY_PAYMENT WHERE ORDER_ID = ?)", Boolean.class, o.orderId(), o.orderId())).as(at).isTrue();
+        }
+    }
+
+    private int s23Waiting(Paid o) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(REMAINING_COMMITTED_QTY), 0) FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ? AND STOCK_COMMITMENT_STATUS_CD = 'WAITING_INBOUND'", Integer.class, o.orderItemId());
+    }
+
+    private int s23Canceled(Paid o) {
+        return jdbc.queryForObject("SELECT CANCELED_QTY FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Integer.class, o.orderItemId());
+    }
 }
