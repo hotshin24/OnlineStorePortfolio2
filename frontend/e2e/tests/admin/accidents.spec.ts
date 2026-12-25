@@ -119,6 +119,13 @@ test("배송 사고: 청구액 낮추기의 반려·철회·무효·승인, 청�
     expect((await read(a)).accident.compensationClaimAmt, "반려, 철회, 무효로는 금액이 바뀌지 않는다").toBe(limit);
     expect(await decide(await lower(), "approve", null)).toBe("APPROVED");
     expect((await read(a)).accident.compensationClaimAmt).toBe(half);
+    // 승인받아 낮춘 뒤 다시 올리는 것은 승인 없이 화면에서 바로 저장된다 (D23-57). 전에 가장 크게 청구한 금액보다 적어도 마찬가지다
+    await page.goto(`/delivery-accidents/shipment/${a}`);
+    await page.getByRole("button", { name: "청구액 고치기", exact: true }).click();
+    await dialog(page, "청구액 고치기").getByRole("textbox", { name: /^새 청구액/ }).fill(String(half + 1));
+    await dialog(page, "청구액 고치기").getByRole("button", { name: "저장", exact: true }).click();
+    await expect(page.getByText("청구액을").first()).toBeVisible();
+    expect((await read(a)).accident.compensationClaimAmt).toBe(half + 1);
 
     const r5 = await ask(a, "끝내기", "끝내기", (d) => choose(d.getByRole("combobox", { name: "끝내는 까닭 (필수)" }), "CLAIM_WITHDRAWN"));
     await shows(r5, "청구 철회");

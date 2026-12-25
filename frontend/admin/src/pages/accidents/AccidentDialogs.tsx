@@ -75,11 +75,11 @@ const WonField = ({ label, value, onChange }: { label: string; value: string; on
   </label>
 );
 
-/** 청구액 고치기. 가장 크게 청구한 금액보다 낮추면 승인을 요청한다 (조금씩 나눠 낮춰도 마찬가지, 서버가 다시 본다) */
+/** 청구액 고치기. 지금 청구액보다 낮출 때만 승인을 요청한다. 승인받아 낮춘 뒤 다시 올리는 것은 바로 저장한다 (D23-57). 덜 받고 끝낼 때는 서버가 가장 크게 청구한 금액과 다시 견준다 */
 export function ChangeClaimDialog(props: Props) {
   const { kind, detail, onClose, onDone } = props, a = detail.accident, now = a.compensationClaimAmt ?? 0, max = Math.max(now, detail.approvals?.claimMaxAmt ?? 0);
   const [amount, setAmount] = useState("");
-  const v = wonOf(amount), low = v !== null && v < max;
+  const v = wonOf(amount), low = v !== null && v < now;
   const direct = useAccidentAction(() => changeClaim(kind, a.accidentId, { amount: v!, rowVersion: a.rowVer }), () => onDone(`청구액을 ${won(v)}으로 고쳤습니다.`));
   const ask = useAsk(props, () => ({ typeCd: "CLAIM_AMOUNT_REDUCTION", amount: v! }));
   const m = low ? ask.m : direct;
@@ -87,7 +87,7 @@ export function ChangeClaimDialog(props: Props) {
     <AccidentForm detail={detail} id="accident-change-claim" title="청구액 고치기" okText={low ? "승인 요청" : "저장"} ok={v !== null && v > 0 && v !== now && (!low || ask.ok)} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>지금 청구액 <b>{won(now)}</b> · 가장 크게 청구한 금액 <b>{won(max)}</b></p>
       <WonField label="새 청구액 (필수, 원)" value={amount} onChange={setAmount} />
-      {low && v > 0 && <AskFields ask={ask} max={max} agreed={v} lead={`청구한 ${won(max)}보다 낮추려면 다른 관리자의 승인이 필요합니다.`} />}
+      {low && v > 0 && <AskFields ask={ask} max={max} agreed={v} lead={`지금 청구액 ${won(now)}보다 낮추려면 다른 관리자의 승인이 필요합니다.`} />}
     </AccidentForm>
   );
 }
