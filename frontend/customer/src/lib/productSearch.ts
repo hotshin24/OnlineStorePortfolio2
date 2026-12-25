@@ -19,7 +19,7 @@ export type SearchSort = "MATCH" | "NEW" | "PRICE_ASC";
 export type SearchView = {
   conditions: Condition[]; relaxed: Condition[]; /** 고객이 말했지만 거르지 못한 것의 이름 (STB-159) */ notApplied: string[]; sort: SearchSort;
   /** 새로 찾지 않은 답이면 null */
-  totalCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
+  totalCount: number | null; /** 가격 조건만 뺐을 때의 개수. 서버가 줄 때만 있고 화면에서 세지 않는다 */ withoutPriceCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
 };
 export type ChoiceOption = { optionNo: number; op: string; kind: string; value: string | null; label: string; count: number | null };
 export type ChoiceSet = { question: string; options: ChoiceOption[] };
@@ -84,7 +84,7 @@ export function readFound(raw: unknown): Found | null {
     products: rows(a.products).filter((p) => text(p.styleNo)) as FoundProduct[],
     search: {
       conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), notApplied: Array.isArray(s.notApplied) ? s.notApplied.filter((x): x is string => !!text(x)) : [], sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
-      totalCount: count(s.totalCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
+      totalCount: count(s.totalCount), withoutPriceCount: count(s.withoutPriceCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
     },
     choices: readChoices(raw),
   };

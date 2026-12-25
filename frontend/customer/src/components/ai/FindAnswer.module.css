@@ -229,6 +229,18 @@
   font-size: var(--fs15);
 }
 
+/* 가격 조건으로 줄어든 개수 (서버가 준 수) */
+.search .narrowed {
+  margin: 0;
+  font-size: var(--fs28);
+  font-weight: 700;
+}
+
+.narrowed small {
+  font-size: var(--fs15);
+  font-weight: 400;
+}
+
 /* 사진 검색: 내 사진과 상품 셋을 같은 폭으로 나란히 (사진검색-1 A). 좁은 화면은 한 줄에 하나 */
 @media (min-width: 1024px) {
   /* 조건 줄은 위에, 개수와 정렬은 한 줄에 */
@@ -238,6 +250,7 @@
   }
 
   .searchWide > .asked,
+  .searchWide > .narrowed,
   .searchWide > [role="note"],
   .searchWide > .conditions,
   .searchWide > .small {
@@ -256,4 +269,8 @@
     padding: 0;
     border: 0;
   }
+}
+
+.srOnly {
+  composes: srOnly from "../ui/Form.module.css";
 }

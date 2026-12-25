@@ -40,7 +40,8 @@ export const TEXT = {
   none: "교차 분석에서 확인된 상품이 없습니다.",
   noneNote: "답에 나온 품번끼리만 비교한 결과입니다. 답에서 빠진 상품이 있을 수 있으며, 문제가 없다는 뜻은 아닙니다.",
   discount: "요청 할인율", rank: (period: string) => `${period.replace(/간$/, "")} 판매 금액 순위`, stock: "주문 가능 재고",
-  discountSub: "결재 대기", rankSub: (qty: string) => `${qty}장 판매`, stockSub: (what: string) => `안전 재고 제외 · ${what}`,
+  discountSub: "결재 대기", /** 조회한 기간을 늘 함께: 질문의 기간과 다르면 위의 질문과 나란히 보여 알 수 있다 */
+  rankSub: (qty: string, asked: string) => `${qty}장 판매 · 조회 기간 ${asked}`, stockSub: (what: string) => `안전 재고 제외 · ${what}`,
   basis: "기준: 판매 금액 10위 이내, 사이즈별 주문 가능 재고 5장 이하",
   /** 값이 있는 문장만 쓴다. 순위, 할인율, 수량, 기간은 이 실행이 조회한 값이다 */
   rankAndDiscount: (period: string, rank: string, rt: string) => `${period} 판매 금액 ${rank}위인 상품에 ${rt}% 할인 요청이 접수되었습니다.`,
