@@ -293,13 +293,109 @@ CODES['ADJUSTMENT_REQUEST_STATUS_CD'] = vals(('REQUESTED', '승인 대기', 'Req
 _x = _t('BANK_TRANSACTION')
 _P4.swap(_x, 'check', "`(MATCHED_TABLE_NM IS NULL) = ", _x['check'][0].replace("'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND') OR MATCHED_ROW_ID", "'SUPPLIER_PAYMENT', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR MATCHED_ROW_ID"))
 _x['check'].append("`MATCH_STATUS_CD <> 'MATCHED' OR ((BANK_MATCH_TARGET_CD NOT IN ('DEPOSIT_WITHDRAWAL', 'REFUND_TRANSFER', 'AFFILIATE_PAYOUT', 'VENDOR_BILL', 'SUPPLIER_PAYMENT') OR BANK_DIRECTION_CD = 'WITHDRAWAL') AND (BANK_MATCH_TARGET_CD NOT IN ('COURIER_COMPENSATION', 'SUPPLIER_REFUND', 'CARGO_LOSS_CLAIM') OR BANK_DIRECTION_CD = 'DEPOSIT'))` (보낸 돈은 출금과, 받은 돈은 입금과만 맞음)")
+# 짝이 되는 계정 셋 (WC-458 A, 2026-12-25 15:13). 실제 계정과목과 처리 기준은 회계 검토 전이라 미확정
+_acc = next(k for k, x in enumerate(EXTRA_GROUPS) if x[0] == 'SETTLEMENT_ACCOUNT'); _ag = EXTRA_GROUPS[_acc]
+EXTRA_GROUPS[_acc] = _ag[:5] + (vals(*[v[:4] for v in _ag[5]],
+    ('ADVANCE_RECEIVED', '선수금', 'Advance Received', '대변. 결제는 받았지만 아직 매출로 인식하지 않은 돈. 배송 완료되면 매출로, 환불하면 줄어듦 [확인 필요: 회계] (WC-458 A)'),
+    ('PREPAID_EXPENSE', '선급비용', 'Prepaid Expense', '차변. 상자는 나갔지만 아직 비용으로 넣지 않은 운임(월 잔액의 미인식 운임과 같은 금액) [확인 필요: 회계] (WC-458 A)'),
+    ('OTHER_PAYABLE', '미지급금', 'Other Payable', '대변. 택배사, 알림 업체처럼 물건값이 아닌 청구의 줄 돈. 물건값은 외상매입금 [확인 필요: 회계] (WC-458 A)')),)
+# --- 정산 달 다시 열기 (WC-460 A, 사용자 2026-12-25 15:30). 다시 열 때마다 한 줄이라 모든 버전과 앞뒤 금액이 남는다
+_x = _t('MONTHLY_CLOSING')
+_add(_x, _x['cols'][0][0], [('CLOSING_VERSION_NO', '마감 버전 번호', 'Closing Version Number', 'INT', 'N', '0', 'CK (0 이상), CK (테이블 수준)', '0 = 아직 가마감하지 않음. 처음 가마감하면 1, 다시 연 뒤 다시 가마감할 때마다 1씩 오른다. 줄지 않는다 (WC-460 A)')])
+_x['check'].append("`SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' OR CLOSING_VERSION_NO >= 1` (가마감한 달은 버전이 있음, WC-460 A)")
+_AM = [('NET_REVENUE', '순매출', 'Net Revenue'), ('COST_OF_SALES', '매출원가', 'Cost of Sales'), ('EXPENSE', '비용', 'Expense'), ('DEBIT_TOTAL', '차변 합계', 'Debit Total')]
+_am = lambda p, k, e, n: [(f'{p}_{c}_AMT', f'{k} {a}', f'{e} {b} Amount', 'DECIMAL(15,0)', n, '', '' if p == 'BEFORE' else 'CK (테이블 수준)', d) for (c, a, b), d in zip(_AM, (
+    '부가세 제외. 상품 매출 + 배송비 매출(`PRODUCT_SALES`, `DELIVERY_FEE_SALES`). 창고 일괄 매각은 넣지 않는다', '`COST_OF_GOODS_SOLD`', '아래 12개 계정의 차변 − 대변: `FREIGHT_EXPENSE`, `PAYMENT_FEE`, `NOTIFICATION_EXPENSE`, `AFFILIATE_COMMISSION`, `ADVERTISING_EXPENSE`, `SAMPLE_EXPENSE`, `CUSTOMER_COMPENSATION`, `SALES_PROMOTION_EXPENSE`, `REPAIR_EXPENSE`, `LOSS`, `INTEREST_EXPENSE`, `FOREIGN_EXCHANGE_LOSS`. 배상 수익과 외환차익은 빼지 않는다. 앞뒤를 견주는 숫자이고 회계의 비용 분류가 아니다', '전기 자료의 차변 합. 대변 합과 같다') if p == 'BEFORE' else ('다시 가마감한 숫자. 바뀌지 않았어도 적는다', '', '', ''))]
+_q = dict(t='SCM_SETTLEMENT_CLOSING_REOPENING', ko='정산 달 다시 열기', en='Settlement Closing Reopening',
+ desc='가마감하거나 마감한 정산 달을 다시 열어 달라는 요청 1건 = 1행 (WC-460 A). 재무 담당이 요청하고 다른 사람이 승인해야 열린다. 승인하는 순간의 금액을 "앞"에, 다시 가마감한 순간의 금액을 "뒤"에 적으므로 여러 번 열어도 모든 버전의 숫자가 남는다. '
+  '회계에 넘긴 달은 열 수 없다. 뒤의 달이 이미 가마감됐으면 뒤의 달부터 연다(월초 값은 앞 달의 월말과 같아야 하므로, WC-425 A). 예: 1월 버전 1을 가마감한 뒤 택배 청구서 17,050원이 와서 정재무가 요청하고 윤승인이 승인하면 1월이 열리고, 비용을 넣고 다시 가마감하면 버전 2가 된다.',
+ basis='WC-460 A, WC-459 B, WC-48 A', pk='대리 PK `CLOSING_REOPENING_ID` `AUTO_INCREMENT`', delete='지우지 않는다', part='없음', keep='월 마감과 같음 (결산 확정 + 10년)',
+ cols=[
+  ('식별', [
+   ('CLOSING_REOPENING_ID', '다시 열기 고유 식별 번호', 'Closing Reopening Unique Identifier', 'BIGINT', 'N', '', 'PK', 'PK'),
+   ('SETTLEMENT_CLOSING_ID', '정산 월 마감 식별 번호', 'Settlement Closing Identifier', 'BIGINT', 'N', '', 'FK → `SCM_SETTLEMENT_MONTHLY_CLOSING`, UK (일부)', '다시 여는 달'),
+   ('REOPENING_SN', '다시 열기 순번', 'Reopening Sequence Number', 'INT', 'N', '', 'UK (일부), CK (1 이상)', '그 달의 몇 번째 요청인지. 반려하거나 거둔 요청도 센다'),
+   ('CLOSING_REOPENING_STATUS_CD', '다시 열기 상태 코드', 'Closing Reopening Status Code', 'VARCHAR(20)', 'N', "'REQUESTED'", 'CK (값 목록), CK (테이블 수준)', '승인 대기, 승인(달이 열림), 반려, 거둠, 다시 가마감함'),
+  ]),
+  ('마감 버전', [
+   ('BEFORE_CLOSING_STATUS_CD', '열기 전 마감 상태 코드', 'Before Closing Status Code', 'VARCHAR(20)', 'N', '', 'CK (테이블 수준)', '가마감 또는 마감. 정산 마감 상태 그룹의 값'),
+   ('BEFORE_CLOSING_VERSION_NO', '열기 전 마감 버전 번호', 'Before Closing Version Number', 'INT', 'N', '', 'CK (1 이상)', '요청할 때 본 버전. 승인할 때 달라졌으면 승인을 막는다'),
+   ('AFTER_CLOSING_VERSION_NO', '다시 가마감한 버전 번호', 'After Closing Version Number', 'INT', 'Y', '', 'CK (테이블 수준)', '다시 가마감하면 앞 버전 + 1'),
+  ]),
+  ('요청', [
+   ('REQUEST_REASON_CN', '요청 사유', 'Request Reason', 'VARCHAR(334)', 'N', '', '', '예: 1월 택배 청구서가 2월 3일에 옴'),
+   ('EVIDENCE_JSON', '증빙 파일 목록', 'Evidence Files JSON', 'JSON', 'Y', '', 'CK (테이블 수준)', '경로, 지문, 올린 사람, 일시. 있으면 1개 이상'),
+   ('REQUESTED_BY_ADMIN_USER_ID', '요청 관리자 식별 번호', 'Requested By Administrator Identifier', 'BIGINT', 'N', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '로그인한 재무 담당. 화면에서 고를 수 없음'),
+   ('REQUESTED_AT', '요청 일시', 'Requested At', 'DATETIME(6)', 'N', '', '', ''),
+  ]),
+  ('판단', [
+   ('DECIDED_BY_ADMIN_USER_ID', '판단 관리자 식별 번호', 'Decided By Administrator Identifier', 'BIGINT', 'Y', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '승인하거나 반려한 사람. 거두면 요청한 본인'),
+   ('DECIDED_AT', '판단 일시', 'Decided At', 'DATETIME(6)', 'Y', '', 'CK (테이블 수준)', '승인이면 달이 열린 시각'),
+   ('DECISION_REASON_CN', '판단 사유', 'Decision Reason', 'VARCHAR(334)', 'Y', '', 'CK (테이블 수준)', '반려와 거둠이면 필수'),
+  ]),
+  ('열기 전 금액', _am('BEFORE', '열기 전', 'Before', 'N') + [
+   ('BEFORE_ACCOUNT_AMT_JSON', '열기 전 계정별 금액', 'Before Account Amounts JSON', 'JSON', 'N', '', 'CK (테이블 수준)', '계정 코드 → 차변 − 대변. 승인하는 트랜잭션이 전기 자료에서 다시 읽어 적는다. 요청할 때의 값과 다르면 승인을 막는다'),
+  ]),
+  ('다시 가마감한 금액', _am('AFTER', '다시 가마감한', 'After', 'Y') + [
+   ('AFTER_ACCOUNT_AMT_JSON', '다시 가마감한 계정별 금액', 'After Account Amounts JSON', 'JSON', 'Y', '', 'CK (테이블 수준)', ''),
+   ('RECLOSED_BY_ADMIN_USER_ID', '다시 가마감한 관리자 식별 번호', 'Reclosed By Administrator Identifier', 'BIGINT', 'Y', '', 'FK → `SYS_ADMIN_USER`, CK (테이블 수준)', '배치가 준비했으면 NULL'),
+   ('RECLOSED_AT', '다시 가마감한 일시', 'Reclosed At', 'DATETIME(6)', 'Y', '', 'CK (테이블 수준)', ''),
+  ]),
+  ('동시 수정', [('ROW_VER', '행 버전', 'Row Version', 'BIGINT', 'N', '0', 'CK (0 이상)', '')]),
+ ],
+ check=[
+  "`BEFORE_CLOSING_STATUS_CD IN ('PRE_CLOSED', 'CLOSED')` (열린 달과 결산 확정한 달은 열 것이 없음)",
+  "`(CLOSING_REOPENING_STATUS_CD = 'REQUESTED') = (DECIDED_BY_ADMIN_USER_ID IS NULL) AND (DECIDED_BY_ADMIN_USER_ID IS NULL) = (DECIDED_AT IS NULL)` (판단하기 전에만 비어 있음)",
+  "`CLOSING_REOPENING_STATUS_CD NOT IN ('APPROVED', 'REJECTED', 'RECLOSED') OR DECIDED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID` (자기 승인과 자기 반려 금지)",
+  "`CLOSING_REOPENING_STATUS_CD <> 'WITHDRAWN' OR DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID` (거두는 것은 본인만)",
+  "`CLOSING_REOPENING_STATUS_CD NOT IN ('REJECTED', 'WITHDRAWN') OR DECISION_REASON_CN IS NOT NULL` (반려와 거둠은 까닭 필수)",
+  "`(CLOSING_REOPENING_STATUS_CD = 'RECLOSED') = (RECLOSED_AT IS NOT NULL) AND (RECLOSED_AT IS NULL) = (AFTER_CLOSING_VERSION_NO IS NULL) AND (RECLOSED_AT IS NOT NULL OR RECLOSED_BY_ADMIN_USER_ID IS NULL)` (다시 가마감하면 시각과 버전이 함께)",
+  "`(RECLOSED_AT IS NULL) = (AFTER_NET_REVENUE_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_COST_OF_SALES_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_EXPENSE_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_DEBIT_TOTAL_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_ACCOUNT_AMT_JSON IS NULL)` (뒤의 금액 다섯은 함께)",
+  "`AFTER_CLOSING_VERSION_NO IS NULL OR AFTER_CLOSING_VERSION_NO = BEFORE_CLOSING_VERSION_NO + 1` (버전은 하나씩 오름)",
+  "`(DECIDED_AT IS NULL OR DECIDED_AT >= REQUESTED_AT) AND (RECLOSED_AT IS NULL OR RECLOSED_AT >= DECIDED_AT)` (요청 → 판단 → 다시 가마감의 차례)",
+  "`JSON_TYPE(BEFORE_ACCOUNT_AMT_JSON) = 'OBJECT' AND (AFTER_ACCOUNT_AMT_JSON IS NULL OR JSON_TYPE(AFTER_ACCOUNT_AMT_JSON) = 'OBJECT') AND (EVIDENCE_JSON IS NULL OR (JSON_TYPE(EVIDENCE_JSON) = 'ARRAY' AND JSON_LENGTH(EVIDENCE_JSON) >= 1))`"],
+ idx=[
+  'UK `UK_SCM_SETTLEMENT_CLOSING_REOPENING_CLOSING_SN` (`SETTLEMENT_CLOSING_ID`, `REOPENING_SN`) (FK 인덱스를 겸함)',
+  "UK 함수 인덱스: `UK_SCM_SETTLEMENT_CLOSING_REOPENING_LIVE` `((CASE WHEN CLOSING_REOPENING_STATUS_CD IN ('REQUESTED', 'APPROVED') THEN SETTLEMENT_CLOSING_ID END))` (한 달에 진행 중인 것은 하나)",
+  'IX `IX_SCM_SETTLEMENT_CLOSING_REOPENING_STATUS_AT` (`CLOSING_REOPENING_STATUS_CD`, `REQUESTED_AT`) (승인을 기다리는 목록)',
+  'IX `IX_SCM_SETTLEMENT_CLOSING_REOPENING_REQUESTED_BY` (`REQUESTED_BY_ADMIN_USER_ID`, FK)',
+  'IX `IX_SCM_SETTLEMENT_CLOSING_REOPENING_DECIDED_BY` (`DECIDED_BY_ADMIN_USER_ID`, FK)',
+  'IX `IX_SCM_SETTLEMENT_CLOSING_REOPENING_RECLOSED_BY` (`RECLOSED_BY_ADMIN_USER_ID`, FK)'],
+ pii=False, ldel=False)
+T.append(_q); _B4[_q['t']] = _q; next(ns for g, ns in TABLE_GROUPS if g == '마감·보고').append(_q['t'])
+CODES['CLOSING_REOPENING_STATUS_CD'] = vals(('REQUESTED', '승인 대기', 'Requested', ''), ('APPROVED', '승인', 'Approved', '달이 열려 있음'), ('REJECTED', '반려', 'Rejected', '까닭 필수'), ('WITHDRAWN', '거둠', 'Withdrawn', '요청한 본인만'), ('RECLOSED', '다시 가마감함', 'Reclosed', '새 버전이 생김'))
+# --- 정산 전 판매의 반품 (WC-461 A). 없는 매출 줄을 지어내지 않고 실제 배송 완료 이력과 주문 번호를 가리킨다
+_val('REVENUE_EVENT_CD', ('PRE_OPENING_RETURN', '정산 전 판매의 반품', 'Pre-Opening Sale Return', '정산을 열기 전에 배송 완료된 상품을 연 뒤에 반품하거나 배송 완료를 되돌린 것. 원래 매출 줄이 없으므로 그 배송 완료 이력을 가리킨다. 반품이면 클레임 상품도 적는다. 원가는 승인된 처음 값의 그 품목 단가 (WC-461 A)'))
+_x = _t('REVENUE_LEDGER')
+_P4.swap(_x, 'check', "`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN') OR (RECOGNIZED_QTY <= -1", next(c for c in _x['check'] if c.startswith("`REVENUE_EVENT_CD NOT IN ('RECOGNITION_REVERSAL', 'RETURN') OR (RECOGNIZED_QTY <= -1")).replace("('RECOGNITION_REVERSAL', 'RETURN')", "('RECOGNITION_REVERSAL', 'RETURN', 'PRE_OPENING_RETURN')"))
+_P4.swap(_x, 'check', '`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL`', "`REFUND_REQUEST_ID IS NULL OR FEE_TYPE_CD IS NOT NULL OR REVENUE_EVENT_CD = 'PRE_OPENING_RETURN'` (환불 요청은 배송비 환불과 정산 전 판매의 반품에만, WC-461 A)")
+_x['check'].append("`REVENUE_EVENT_CD <> 'PRE_OPENING_RETURN' OR (ORIGINAL_REVENUE_LEDGER_ID IS NULL AND ORDER_ITEM_STATUS_HIST_ID IS NOT NULL AND (REFUND_REQUEST_ID IS NULL OR CLAIM_ITEM_ID IS NOT NULL))` (원래 매출 줄은 없고 실제 배송 완료 이력은 필수, WC-461 A)")
+_x['cols'] = [(g, [tuple(v.replace('`CORRECT:{원래 원장 ID}:{순번}`.', '`CORRECT:{원래 원장 ID}:{순번}`, `PRE_OPENING_RETURN:{클레임 상품 ID}`, `PRE_OPENING_REVERSAL:{되돌린 이력 ID}` (WC-461 A).')
+    .replace('인식·되돌림의 근거인 배송 완료 판정 이력 (WC-18 B).', '인식·되돌림의 근거인 배송 완료 판정 이력 (WC-18 B). 정산 전 판매의 반품이면 정산을 열기 전의 그 배송 완료 이력 (WC-461 A).')
+    .replace('환불로 생긴 배송비 줄이면 결제 환불 요청.', '환불로 생긴 배송비 줄과 정산 전 판매의 반품이면 결제 환불 요청. 정산 전 판매의 금액은 그 요청의 실제 환불 금액에서 읽는다 (WC-461 A).') if isinstance(v, str) else v for v in c) for c in cs]) for g, cs in _x['cols']]
+assert sum('WC-461 A' in str(c) for _, cs in _x['cols'] for c in cs) == 3
+# --- 회계 검토 전이라 확정하지 않은 두 규칙은 정책값으로 (WC-459 B)
+POLICY += [('VAT_ROUND_HALF_UP_YN', '부가세 원 미만 반올림 여부', 'VAT Half-Up Rounding', 'N', 'NONE', 'WC-459 B', 'N = 버림, Y = 반올림. 매출 원장 줄마다 계산하고 월 합계는 줄의 합이다. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계]. 이미 넣은 줄은 값을 바꿔도 다시 계산하지 않는다.'),
+           ('PG_FEE_ON_PAYOUT_MONTH_YN', 'PG 수수료 입금월 인식 여부', 'PG Fee Recognized in Payout Month', 'N', 'NONE', 'WC-459 B', 'N = 거래한 달의 비용, Y = 입금된 달의 비용. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계]. 가마감한 달은 바꾸지 않는다.')]
+# --- 거두지 못한 적립금과 반품의 회차 (WC-467 A, WC-468 A)
+_val('FEE_TYPE_CD', ('POINT_SHORTAGE', '거두지 못한 적립금', 'Point Shortage', '반품할 때 거둘 구매 적립을 고객이 이미 써서 환불에서 뺀 금액. 상품 매출은 전액 빼고 이것은 따로 적는다. 계정과 부가세는 회계 검토 전이라 미확정 [확인 필요: 회계, 세무] (WC-468 A)'))
+_x = _t('REVENUE_LEDGER')
+_o = next(c for c in _x['check'] if "'RETURN_DELIVERY', 'EXCHANGE_DELIVERY', 'REPAIR')" in c)
+_P4.swap(_x, 'check', _o, _o.replace("'EXCHANGE_DELIVERY', 'REPAIR')", "'EXCHANGE_DELIVERY', 'REPAIR', 'POINT_SHORTAGE')"))
+_x['cols'] = [(g, [tuple(v.replace('`RETURN:{클레임 상품 ID}`', '`RETURN:{반품 금액 상세 ID}`').replace('`PRE_OPENING_RETURN:{클레임 상품 ID}`', '`PRE_OPENING_RETURN:{반품 금액 상세 ID}`').replace('`CLAIM_FEE:{구분}:{클레임 ID}`', '`CLAIM_FEE:{구분}:{반품 금액 상세 ID}`(반품이 아닌 클레임이면 클레임 ID)')
+    .replace('배송 완료 일시(WC-18 B), 반품 완료 일시 등 원천 시각.', '배송 완료 일시(WC-18 B), 반품은 검수 확정 일시나 환불 완료 일시(정책값 `RETURN_REVENUE_ON_REFUND_YN`, 미확정) 등 원천 시각 (WC-467 A).') if isinstance(v, str) else v for v in c) for c in cs]) for g, cs in _x['cols']]
+assert sum('반품 금액 상세 ID' in str(c) for _, cs in _x['cols'] for c in cs) == 1 and sum('RETURN_REVENUE_ON_REFUND_YN' in str(c) for _, cs in _x['cols'] for c in cs) == 1
+POLICY += [('RETURN_REVENUE_ON_REFUND_YN', '반품 매출 환불일 차감 여부', 'Return Revenue Deducted on Refund', 'N', 'NONE', 'WC-467 A', 'N = 검수를 확정한 날에 매출을 뺌, Y = 환불이 끝난 날에 뺌. 어느 쪽이든 도착할 때마다 따로 적는다. 회계 검토 전이라 확정이 아니다 [확인 필요: 회계].')]
+P4_LATE_VALS4 = [('REVENUE_EVENT', 'PRE_OPENING_RETURN'), ('SETTLEMENT_POLICY', 'VAT_ROUND_HALF_UP_YN'), ('SETTLEMENT_POLICY', 'PG_FEE_ON_PAYOUT_MONTH_YN'), ('FEE_TYPE', 'POINT_SHORTAGE'), ('SETTLEMENT_POLICY', 'RETURN_REVENUE_ON_REFUND_YN')]  # 번호는 맨 뒤
+P4_FIXED_GROUPS = {'CLOSING_REOPENING_STATUS_CD': (2260, 106684)}  # 정산 블록의 그룹 번호가 다 차서 2번의 번호표에서 받음
 P4_LATE_VALS2 = [('ADJUSTMENT_TYPE', 'TRANSIT_LOSS'), ('BANK_MATCH_TARGET', 'CARGO_LOSS_CLAIM'), ('ADJUSTMENT_TYPE', 'RECOVERY_FEE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD', 'NEGATIVE_SETTLEMENT_METHOD_CD')
+P4_LATE_VALS3 = [('SETTLEMENT_ACCOUNT', c) for c in ('ADVANCE_RECEIVED', 'PREPAID_EXPENSE', 'OTHER_PAYABLE')]  # 번호는 맨 뒤
 P4_LATE_GROUPS2 = ('ADJUSTMENT_REQUEST_STATUS_CD',)  # 번호는 맨 뒤
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
 P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 26, 'ADJUSTMENT_REQUEST': 32, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
-  'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 22, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
-assert len(T) == 21
+  'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 23, 'CLOSING_REOPENING': 33, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
+assert len(T) == 22
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
 assert not _bad, _bad

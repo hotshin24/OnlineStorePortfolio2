@@ -32,7 +32,7 @@ ONE = {('CLM_CLAIM_SETTLEMENT', 'CLM_CLAIM')}  # 1:1 공유 PK (CL-41 A)
 SELF = [('CLM_CLAIM_STATUS_HIST', 'CORRECTED_STATUS_HIST_ID, CLAIM_ID', 'CLM_CLAIM_STATUS_HIST', False)]  # 정정 복합 자기 FK (같은 클레임만, CL-10 A)
 RELS += SELF
 EXT = sorted({r[2] for r in RELS if r[2] not in BY})
-DOM = {'SYS': '운영 기반 묶음', 'ORD': '주문 도메인', 'MBR': '회원 도메인', 'PRD': '상품 도메인'}
+DOM = {'PAY': '결제', 'SYS': '운영 기반 묶음', 'ORD': '주문 도메인', 'MBR': '회원 도메인', 'PRD': '상품 도메인'}
 def ext_note(n): return DOM[n.split('_')[0]]
 def short_ko(n): return BY[n]['ko'].split(' (')[0]
 def esc(s): return html.escape(s, quote=True)
@@ -59,10 +59,15 @@ POS = {
     'MBR_MEMBER': (0, 0, SW, SH), 'ORD_ORDER': (380, 0, SW, SH), 'SYS_EXTERNAL_VENDOR': (820, 0, SW, SH),
     'CLM_CLAIM_SETTLEMENT': (0, 230, SW, SH), 'CLM_CLAIM': (380, 230, SW, SH), 'SYS_ADMIN_USER': (820, 230, SW, SH),
     'CLM_CLAIM_STATUS_HIST': (0, 470, SW, SH), 'CLM_CLAIM_ITEM': (380, 470, SW, SH), 'ORD_ORDER_ITEM': (820, 400, SW, SH),
-    'PRD_SKU': (820, 560, SW, SH),
+    'PRD_SKU': (820, 560, SW, SH), 'CLM_RETURN_AMOUNT_DETAIL': (380, 740, SW, SH), 'PAY_REFUND_REQUEST': (0, 740, SW, SH),
 }
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
+    ('CLM_RETURN_AMOUNT_DETAIL', 'CLM_CLAIM_ITEM'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    ('CLM_RETURN_AMOUNT_DETAIL', 'PAY_REFUND_REQUEST'): ([], 'exitX=0;exitY=0.5;entryX=1;entryY=0.5;'),
+    ('CLM_RETURN_AMOUNT_DETAIL', 'ORD_ORDER_ITEM'): ([(1180, 755), (1180, 429)], 'exitX=1;exitY=0.25;entryX=1;entryY=0.5;'),
+    ('CLM_RETURN_AMOUNT_DETAIL', 'SYS_ADMIN_USER'): ([(1240, 784), (1240, 259)], 'exitX=1;exitY=0.75;entryX=1;entryY=0.5;'),
+    ('CLM_RETURN_AMOUNT_DETAIL', 'CLM_RETURN_AMOUNT_DETAIL'): ([(440, 850), (620, 850)], 'exitX=0.2;exitY=1;entryX=0.8;entryY=1;', (0, 14)),
     ('CLM_CLAIM', 'ORD_ORDER'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     ('CLM_CLAIM', 'MBR_MEMBER'): ([(440, 140), (150, 140)], 'exitX=0.2;exitY=0;entryX=0.5;entryY=1;', (0.3, -10)),
     ('CLM_CLAIM', 'SYS_EXTERNAL_VENDOR'): ([(970, 140)], 'exitX=1;exitY=0.2;entryX=0.5;entryY=1;'),

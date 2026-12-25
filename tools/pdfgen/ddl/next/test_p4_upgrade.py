@@ -227,6 +227,71 @@ fail = []
 
 
 # 승인 기록 (WC-457 A). 비밀키는 서버에만 있어 확인 값은 뜻이 없는 가짜 64자이고, 테스트 자료(rows.py)에는 넣지 않는다. 사례가 상태를 바꾼 뒤의 값에 맞춰 만든다
+# 정산 달 다시 열기와 정산 전 판매의 반품 (WC-460 A, WC-461 A)
+RO, MC, JS = ST + 'CLOSING_REOPENING', ST + 'MONTHLY_CLOSING', ST + 'JOURNAL_SUMMARY'
+JAMT = f"(SELECT JSON_OBJECTAGG(a, v) FROM (SELECT ACCOUNT_CD a, SUM(IF(DEBIT_CREDIT_CD = 'DEBIT', JOURNAL_AMT, -JOURNAL_AMT)) v FROM {JS} WHERE SETTLEMENT_CLOSING_ID = 2 GROUP BY a) x)"
+JSUM = f"(SELECT SUM(JOURNAL_AMT) FROM {JS} WHERE SETTLEMENT_CLOSING_ID = 2 AND DEBIT_CREDIT_CD = 'DEBIT')"
+def APPROVE(i=2, at='2026-12-03 14:00:00'):   # 승인: 달을 열고 요청을 승인으로
+    return (f"UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', PRE_CLOSED_AT = NULL, PRE_CLOSED_BY_ADMIN_USER_ID = NULL WHERE SETTLEMENT_CLOSING_ID = 2; "
+            f"UPDATE {RO} SET CLOSING_REOPENING_STATUS_CD = 'APPROVED', DECIDED_BY_ADMIN_USER_ID = 12, DECIDED_AT = '{at}' WHERE CLOSING_REOPENING_ID = {i}; ")
+def RECLOSE(i=2, v=2, at='2026-12-04 10:00:00'):   # 다시 가마감: 전기 자료를 읽어 뒤의 금액을 적음
+    return (f"UPDATE {RO} SET CLOSING_REOPENING_STATUS_CD = 'RECLOSED', RECLOSED_AT = '{at}', RECLOSED_BY_ADMIN_USER_ID = 9, AFTER_CLOSING_VERSION_NO = {v}, AFTER_NET_REVENUE_AMT = 303636, AFTER_COST_OF_SALES_AMT = 98000, AFTER_EXPENSE_AMT = 102000, AFTER_DEBIT_TOTAL_AMT = {JSUM}, AFTER_ACCOUNT_AMT_JSON = {JAMT} WHERE CLOSING_REOPENING_ID = {i}; "
+            f"UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = '{at}', PRE_CLOSED_BY_ADMIN_USER_ID = 9, CLOSING_VERSION_NO = {v} WHERE SETTLEMENT_CLOSING_ID = 2; ")
+_BF = ('NET_REVENUE_AMT', 'COST_OF_SALES_AMT', 'EXPENSE_AMT', 'DEBIT_TOTAL_AMT', 'ACCOUNT_AMT_JSON')
+def AGAIN2(**k):   # 버전 2에서 다시 요청 (3번 줄)
+    return CP(RO, 'CLOSING_REOPENING_ID', 2, **{**dict(REOPENING_SN=3, CLOSING_REOPENING_STATUS_CD="'REQUESTED'", BEFORE_CLOSING_VERSION_NO=2, REQUESTED_AT="'2026-12-05 09:00:00'", CREATED_AT="'2026-12-05 09:00:00'", **{x: 'NULL' for x in ('DECIDED_BY_ADMIN_USER_ID', 'DECIDED_AT', 'RECLOSED_BY_ADMIN_USER_ID', 'RECLOSED_AT', 'AFTER_CLOSING_VERSION_NO')},
+        **{'AFTER_' + x: 'NULL' for x in _BF}, **{'BEFORE_' + x: 'AFTER_' + x for x in _BF}), **k}) + ' SET @r = LAST_INSERT_ID(); '
+CYCLE = APPROVE() + RECLOSE()
+DEC = CP(MC, 'SETTLEMENT_CLOSING_ID', 2, CLOSING_YM="'202612'", SETTLEMENT_CLOSING_STATUS_CD="'OPEN'", PRE_CLOSED_AT='NULL') + f" UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = '2027-01-01 05:40:00', CLOSING_VERSION_NO = 1 WHERE CLOSING_YM = '202612';"   # 12월도 가마감
+BREAK += [('승인만 하고 달을 열지 않음', f"UPDATE {RO} SET CLOSING_REOPENING_STATUS_CD = 'APPROVED', DECIDED_BY_ADMIN_USER_ID = 12, DECIDED_AT = '2026-12-03 14:00:00' WHERE CLOSING_REOPENING_ID = 2;", 'CLOSING_VERSION'),
+ ('요청 없이 가마감한 달을 엶', f"UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', PRE_CLOSED_AT = NULL WHERE SETTLEMENT_CLOSING_ID = 2;", 'CLOSING_VERSION'), ('다시 가마감했는데 버전이 오르지 않음', CYCLE + f"UPDATE {MC} SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_ID = 2;", 'CLOSING_VERSION'),
+ ('다시 가마감한 줄을 지움', CYCLE + f"DELETE FROM {RO} WHERE CLOSING_REOPENING_ID = 2;", 'CLOSING_VERSION'),
+ ('두 번째 요청의 앞 금액이 버전 2의 뒤 금액과 다름', CYCLE + AGAIN2(BEFORE_EXPENSE_AMT=101999) + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'), ('두 번째 요청의 계정별 금액이 다름', CYCLE + AGAIN2(BEFORE_ACCOUNT_AMT_JSON="JSON_SET(AFTER_ACCOUNT_AMT_JSON, '$.INVENTORY', -199999)") + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'),
+ ('버전 1을 두 번 엶', CYCLE + AGAIN2(BEFORE_CLOSING_VERSION_NO=1) + APPROVE('@r', '2026-12-05 11:00:00'), 'CLOSING_VERSION_CHAIN'),
+ ('다시 가마감한 뒤 전기 자료를 고침', CYCLE + X(JS, 'JOURNAL_AMT = 98001', 'JOURNAL_SUMMARY_ID = 6'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 계정 하나를 빠뜨림', CYCLE + X(RO, "AFTER_ACCOUNT_AMT_JSON = JSON_REMOVE(AFTER_ACCOUNT_AMT_JSON, '$.INVENTORY')", 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'),
+ ('전기 자료에 없는 계정을 적음', CYCLE + X(RO, "AFTER_ACCOUNT_AMT_JSON = JSON_SET(AFTER_ACCOUNT_AMT_JSON, '$.BULK_SALE_SALES', 1)", 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 비용에서 판매촉진비를 빠뜨림', CYCLE + X(RO, 'AFTER_EXPENSE_AMT = 98000', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'), ('뒤의 순매출이 전기 자료의 매출과 다름', CYCLE + X(RO, 'AFTER_NET_REVENUE_AMT = 303637', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_AFTER_JOURNAL'),
+ ('회계에 넘긴 달을 엶', APPROVE() + X(RO, 'SETTLEMENT_CLOSING_ID = 1', 'CLOSING_REOPENING_ID = 2'), 'CLOSING_REOPEN_ALLOWED'),
+ ('12월이 가마감인데 11월을 엶', APPROVE() + DEC, 'CLOSING_REOPEN_ALLOWED')]
+GOOD += [('11월을 승인받아 엶', APPROVE()), ('열었다가 다시 가마감해 버전 2', CYCLE), ('버전 2를 다시 열어 버전 3까지. 앞의 두 버전의 금액이 남음', CYCLE + AGAIN2() + APPROVE('@r', '2026-12-05 11:00:00') + RECLOSE('@r', 3, '2026-12-06 10:00:00'))]
+# 정산을 11-01에 열었고 주문 상품 8은 10-30에 배송 완료. 12월에 되돌려 11,000원을 뺀다. 원가 10,000원은 승인한 처음 값
+H8 = "ORDER_ITEM_ID = 8 AND AFTER_STATUS_CD = 'DELIVERED'"
+OLD8 = f"SELECT ORDER_ITEM_STATUS_HIST_ID INTO @h FROM ORD_ORDER_ITEM_STATUS_HIST WHERE {H8}; UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = '2026-10-30 14:00:00', CREATED_AT = '2026-10-30 14:00:00' WHERE ORDER_ITEM_STATUS_HIST_ID = @h; SELECT SKU_ID, ORDER_ID INTO @s, @o FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = 8; "
+COST8 = CP(ST + 'OPENING_BALANCE', 'OPENING_BALANCE_ID', 1, SKU_ID='@s', OPENING_QTY=5, UNIT_COST_AMT=10000, OPENING_AMT=50000) + ' '
+def PRE8(**k):
+    return CP(RL, 'REVENUE_LEDGER_ID', 3, **{**dict(LEDGER_KEY_VAL="CONCAT('PRE_OPENING_REVERSAL:', @h)", REVENUE_EVENT_CD="'PRE_OPENING_RETURN'", RECOGNITION_YM="'202612'", OCCURRED_AT="'2026-12-02 10:00:00'", ORIGINAL_RECOGNITION_YM="'202610'", GROSS_SALES_AMT=-11000, NET_REVENUE_AMT=-11000, VAT_AMT=-1000, SUPPLY_REVENUE_AMT=-10000,
+        UNIT_COST_AMT=10000, COST_AMT=-10000, FREIGHT_COST_AMT='NULL', SKU_ID='@s', ORDER_ID='@o', ORDER_ITEM_ID=8, ORDER_ITEM_STATUS_HIST_ID='@h', ORIGINAL_REVENUE_LEDGER_ID='NULL', CLAIM_ITEM_ID='NULL', CREATED_AT="'2026-12-03 02:30:00'"), **k}) + ' '
+NOCOST = dict(UNIT_COST_AMT='NULL', COST_AMT='NULL')
+BREAK += [('여는 날 뒤의 배송 완료를 정산 전 판매로 적음', OLD8 + COST8 + f"UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-11-01 09:00:00' WHERE ORDER_ITEM_STATUS_HIST_ID = @h; " + PRE8(), 'PRE_OPENING_RETURN_BASIS'),
+ ('승인하지 않은 단가로 원가를 뺌', OLD8 + COST8 + PRE8(UNIT_COST_AMT=9000, COST_AMT=-9000), 'PRE_OPENING_RETURN_BASIS'), ('원래 달이 배송 완료된 달이 아님', OLD8 + COST8 + PRE8(ORIGINAL_RECOGNITION_YM="'202611'"), 'PRE_OPENING_RETURN_BASIS'),
+ ('다른 주문 상품의 배송 완료를 가리킴', OLD8 + COST8 + PRE8(ORDER_ITEM_STATUS_HIST_ID=5), 'PRE_OPENING_RETURN_BASIS'), ('다른 주문 상품의 클레임을 적음', OLD8 + COST8 + PRE8(CLAIM_ITEM_ID=1), 'PRE_OPENING_RETURN_BASIS'), ('원가를 모르는데 그 달을 가마감', OLD8 + PRE8(**NOCOST) + DEC, 'PRE_OPENING_RETURN_BASIS'),
+ ('1개를 산 사람이 2개를 반품', OLD8 + COST8 + PRE8(RECOGNIZED_QTY=-2, COST_AMT=-20000), 'PRE_OPENING_ONCE'), ('같은 배송 완료를 두 번 되돌림', OLD8 + COST8 + PRE8() + PRE8(LEDGER_KEY_VAL="'PRE_OPENING_REVERSAL:X'"), 'PRE_OPENING_ONCE'),
+ ('여는 날 앞에 알던 배송 완료를 매출로 넣음', "UPDATE ORD_ORDER_ITEM_STATUS_HIST SET CREATED_AT = '2026-10-31 13:40:00' WHERE ORDER_ITEM_STATUS_HIST_ID = 5;", 'PRE_OPENING_ONCE'), ('같은 클레임을 두 종류의 반품에 넣음', OLD8 + COST8 + PRE8(CLAIM_ITEM_ID=1), 'PRE_OPENING_ONCE')]
+GOOD += [('정산을 열기 전에 판 상품을 연 뒤에 되돌림', OLD8 + COST8 + PRE8()), ('원가를 모르면 비워 두고 그 달은 아직 미마감', OLD8 + PRE8(**NOCOST)), ('10월에 배송됐지만 연 뒤에 알게 된 것은 매출로', "UPDATE ORD_ORDER_ITEM_STATUS_HIST SET STATUS_CHANGED_AT = '2026-10-31 13:40:00' WHERE ORDER_ITEM_STATUS_HIST_ID = 5;")]
+
+
+# 반품 금액 상세 (WC-466 A~WC-468 A). 1번: 니트 1벌 109,000원, 뺀 금액 없음, 정산 줄 RETURN:1
+RAD = 'CLM_RETURN_AMOUNT_DETAIL'; D1 = 'RETURN_AMOUNT_DETAIL_ID = 1'
+def FIXD(**k):   # 1번 줄의 정정
+    return CP(RAD, 'RETURN_AMOUNT_DETAIL_ID', 1, **{**dict(CORRECTION_SN=1, PREVIOUS_RETURN_AMOUNT_DETAIL_ID=1, CORRECTION_REASON_CN="'할인 몫을 바로 적음'", CREATED_AT="'2026-11-25 10:00:00'"), **k}) + ' '
+def FEE1(kind, amt, vat, key=None):   # 반품에 딸린 돈 한 줄
+    return CP(RL, 'REVENUE_LEDGER_ID', 3, LEDGER_KEY_VAL=f"'{key or 'CLAIM_FEE:' + kind + ':1'}'", REVENUE_EVENT_CD="'DELIVERY_FEE'" if key else "'CLAIM_FEE'", FEE_TYPE_CD=f"'{kind}'", RECOGNITION_YM="'202612'", OCCURRED_AT="'2026-12-01 10:00:00'", RECOGNIZED_QTY=0, GROSS_SALES_AMT=amt, NET_REVENUE_AMT=amt, VAT_AMT=vat, SUPPLY_REVENUE_AMT=amt - vat,
+        **{c: 'NULL' for c in ('BRAND_ID', 'STYLE_ID', 'SKU_ID', 'ORDER_ITEM_ID', 'UNIT_COST_AMT', 'COST_AMT', 'FREIGHT_COST_AMT', 'ORIGINAL_REVENUE_LEDGER_ID', 'ORDER_ITEM_STATUS_HIST_ID', 'CLAIM_ITEM_ID')}) + ' '
+def CUT(ship=0, short=0, waive=0):   # 배송비, 적립 부족분, 무료배송비를 빼고 환불
+    back = 109000 - ship - short - waive
+    return X(RAD, f'RETURN_DELIVERY_FEE_DEDUCTION_AMT = {ship}, POINT_SHORTAGE_DEDUCTION_AMT = {short}, WAIVED_DELIVERY_FEE_DEDUCTION_AMT = {waive}, PAYMENT_REFUND_AMT = {back}', D1) + X('PAY_REFUND_REQUEST', f'REFUND_TOTAL_AMT = {back}, PAYMENT_REFUND_AMT = {back}, PAYMENT_REFUND_COMPLETED_AMT = {back}', 'REFUND_REQUEST_ID = 1') + ' '
+BREAK += [('상세의 환불액이 환불 요청과 다름', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 3000, PAYMENT_REFUND_AMT = 106000', D1), 'RETURN_AMOUNT_REFUND'), ('다른 환불 요청의 키를 적음', X(RAD, "RETURN_PROCESS_KEY_VAL = 'WITHDRAW:2:1'", D1), 'RETURN_AMOUNT_REFUND'),
+ ('정정하면서 실제 환불액을 바꿈', FIXD(RETURN_DELIVERY_FEE_DEDUCTION_AMT=3000, PAYMENT_REFUND_AMT=106000), 'RETURN_AMOUNT_REFUND'),
+ ('판매 금액이 주문 단가와 다름', X(RAD, 'GROSS_SALES_AMT = 119000, COUPON_DISCOUNT_AMT = 10000', D1), 'RETURN_AMOUNT_ITEM'), ('1벌을 사고 2벌을 반품', X(RAD, 'RETURNED_QTY = 2, GROSS_SALES_AMT = 218000, OTHER_DISCOUNT_AMT = 109000', D1), 'RETURN_AMOUNT_ITEM'),
+ ('다 반품했는데 끝수가 남음', X(RAD, 'ROUNDING_DIFF_AMT = 1, ITEM_REFUND_AMT = 108999, ORIGINAL_DELIVERY_FEE_REFUND_AMT = 1', D1), 'RETURN_AMOUNT_ITEM'), ('다른 주문 상품의 신청을 가리킴', X(RAD, 'CLAIM_ITEM_ID = 2', D1), 'RETURN_AMOUNT_ITEM'),
+ ('정정 순번을 건너뜀', FIXD(CORRECTION_SN=2), 'RETURN_AMOUNT_CHAIN'), ('정정 줄이 다른 반품의 키', FIXD(RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:9'"), 'RETURN_AMOUNT_CHAIN'),
+ ('반품 배송비를 상품 매출에서 덜 뺌', CUT(ship=3000) + X(RL, 'GROSS_SALES_AMT = -106000, NET_REVENUE_AMT = -106000, SUPPLY_REVENUE_AMT = -96091', R3), 'RETURN_AMOUNT_LEDGER'), ('반품 배송비 줄이 없음', CUT(ship=3000), 'RETURN_AMOUNT_LEDGER'),
+ ('거두지 못한 적립금 줄이 없음', CUT(short=1100), 'RETURN_AMOUNT_LEDGER'), ('거두지 못한 적립금을 두 배로 적음', CUT(short=1100) + FEE1('POINT_SHORTAGE', 2200, 200), 'RETURN_AMOUNT_LEDGER'), ('다시 받은 무료배송비 줄이 없음', CUT(waive=3000), 'RETURN_AMOUNT_LEDGER'),
+ ('뺀 돈이 없는데 반품 배송비 줄이 있음', FEE1('RETURN_DELIVERY', 3300, 300), 'RETURN_AMOUNT_LEDGER')]
+GOOD += [('반품 배송비, 적립 부족분, 무료배송비를 빼고 줄마다 따로 적음', CUT(3300, 1100, 3300) + FEE1('RETURN_DELIVERY', 3300, 300) + FEE1('POINT_SHORTAGE', 1100, 100) + FEE1('WAIVED_REBILL', 3300, 300, 'DELIVERY_FEE:WAIVED:1')),
+ ('나눈 할인만 바로 적는 정정. 앞 줄은 그대로', FIXD()),
+ ('배송비가 상품값과 같아 0원 환불, 환불 요청 없음', X(RAD, 'RETURN_DELIVERY_FEE_DEDUCTION_AMT = 109000, PAYMENT_REFUND_AMT = 0, REFUND_REQUEST_ID = NULL', D1) + ' ' + FEE1('RETURN_DELIVERY', 109000, 9909))]
+
+
 def _proof(tab, pk, who, cond, steps):
     out = ''
     for i, (kind, sts) in enumerate(steps, 1):
@@ -405,6 +470,17 @@ def bank(m, db, fs):
     print('   지급이 없으면 오류 없이 들어가고 앞 표의 값은 그대로')
 
 
+def version(m, db, fs):
+    # 라. V316: 이미 있는 달의 버전을 채운다. 가마감하거나 마감한 달은 1, 미마감은 0
+    f = next(x for x in fs if N.vno(x) == 316); e = load(m, db, [x for x in fs if N.vno(x) < 316])
+    if e: return bad('V315까지 만들지 못함: ' + e)
+    _o, e = m.run("INSERT INTO SCM_SETTLEMENT_MONTHLY_CLOSING (CLOSING_YM, SETTLEMENT_CLOSING_STATUS_CD, PRE_CLOSED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES ('203001', 'PRE_CLOSED', '2030-02-01', 'BATCH', 'T'), ('203002', 'OPEN', NULL, 'BATCH', 'T');", db=db)
+    if e: return bad(f'시험할 달을 넣지 못함: {e[0]}')
+    _o, e = m.run(read(f), db=db); v = m.run('SELECT GROUP_CONCAT(CLOSING_VERSION_NO ORDER BY CLOSING_YM) FROM SCM_SETTLEMENT_MONTHLY_CLOSING;', db=db)[0].strip()
+    if e or v != '1,0': return bad(f'V316이 이미 있던 달의 버전을 채우지 못함: {e[:1]} {v}')
+    print('라. V316: 이미 있던 달의 버전은 가마감 1, 미마감 0')
+
+
 def race(m, db):
     # 라. 두 사람이 동시에 (문서 8장 A-2, A-3, A-4, A-9). 서버가 쓸 문장 모양 그대로, 첫 사람이 잠금을 쥔 채 1.5초 뒤에 저장한다
     def two(a, b, gap=0.5):
@@ -549,21 +625,67 @@ def race3(m, db):
     print('   S-10 맡아 둔 10만 원을 두 사람이 7만 원씩 풂 → 한 사람만, 잔액보다 많이는 DB가 거절')
 
 
+def race4(m, db):
+    # 사. 정산 달 다시 열기 (R-2, R-4). 승인은 월 마감 행을 먼저 잠그고, 요청을 "승인 대기이고 버전이 같을 때만" 바꾼다
+    one = lambda q: m.run(q, db=db)[0].strip(); T = 'SET NAMES utf8mb4; SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION; '
+    def two(a, b, gap=0.5):
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(m.run, a, db); time.sleep(gap); y = ex.submit(m.run, b, db); return x.result(), y.result()
+    def ok(who, i, at, wait=''):
+        return (T + f"SELECT CLOSING_VERSION_NO INTO @v FROM {MC} WHERE SETTLEMENT_CLOSING_ID = 2 FOR UPDATE; UPDATE {RO} SET CLOSING_REOPENING_STATUS_CD = 'APPROVED', DECIDED_BY_ADMIN_USER_ID = {who}, DECIDED_AT = '{at}', ROW_VER = ROW_VER + 1 WHERE CLOSING_REOPENING_ID = {i} AND CLOSING_REOPENING_STATUS_CD = 'REQUESTED' AND BEFORE_CLOSING_VERSION_NO = @v; "
+          f"SET @n = ROW_COUNT(); UPDATE {MC} SET SETTLEMENT_CLOSING_STATUS_CD = 'OPEN', PRE_CLOSED_AT = NULL, PRE_CLOSED_BY_ADMIN_USER_ID = NULL, ROW_VER = ROW_VER + 1 WHERE SETTLEMENT_CLOSING_ID = 2 AND @n = 1; SELECT CONCAT('승인 ', @n);{wait} COMMIT;")
+    st = lambda: one(f"SELECT CONCAT_WS(' ', SETTLEMENT_CLOSING_STATUS_CD, CLOSING_VERSION_NO, ROW_VER) FROM {MC} WHERE SETTLEMENT_CLOSING_ID = 2;"); was = int(st().split()[2])
+    (o1, e1), (o2, e2) = two(ok(12, 2, '2026-12-03 14:00:00', ' DO SLEEP(1.5);'), ok(1, 2, '2026-12-03 14:00:01'))
+    if e1 or e2 or '승인 1' not in o1 or '승인 0' not in o2 or st() != f'OPEN 1 {was + 1}' or one(f'SELECT DECIDED_BY_ADMIN_USER_ID FROM {RO} WHERE CLOSING_REOPENING_ID = 2;') != '12': return bad(f'R-2 두 사람이 승인: {e1[:1]} {e2[:1]} {o1.split()} {o2.split()} {st()}')
+    print('사. R-2 두 사람이 같은 요청을 동시에 승인 → 한 사람만, 달도 한 번만 열림')
+    e = m.run(T + RECLOSE() + 'COMMIT;', db=db)[1]
+    if e: return bad(f'R-4 다시 가마감: {e[:1]}')
+    q = lambda: T + AGAIN2()
+    (_o, e1), (_o, e2) = two(q() + 'DO SLEEP(1.5); COMMIT;', q() + 'COMMIT;')
+    if e1 or not e2 or '1062' not in e2[0]: return bad(f'같은 달의 요청 둘: {e1[:1]} {e2[:1]}')
+    print('   같은 달을 다시 열어 달라는 요청 둘을 동시에 → 하나만')
+    i = one(f"SELECT CLOSING_REOPENING_ID FROM {RO} WHERE CLOSING_REOPENING_STATUS_CD = 'REQUESTED';")
+    e = m.run(ok(12, i, '2026-12-05 11:00:00') + T + RECLOSE(i, 3, '2026-12-06 10:00:00') + 'COMMIT;', db=db)[1]
+    left = one(f"SELECT GROUP_CONCAT(CONCAT_WS(':', BEFORE_CLOSING_VERSION_NO, BEFORE_NET_REVENUE_AMT, AFTER_CLOSING_VERSION_NO, AFTER_NET_REVENUE_AMT) ORDER BY REOPENING_SN) FROM {RO} WHERE CLOSING_REOPENING_STATUS_CD = 'RECLOSED';")
+    o, e3 = m.run('SET NAMES utf8mb4;\n' + read(SQL), db=db); v = {x.split('\t')[0]: x.split('\t')[1] for x in o.splitlines()}
+    hit = [k for k in v if k.startswith('CLOSING_') and v[k] != '0']
+    if e or e3 or left != '1:303636:2:303636,2:303636:3:303636' or not st().startswith('PRE_CLOSED 3') or hit: return bad(f'R-4 세 버전: {e[:1]} {e3[:1]} {left} {st()} {hit}')
+    print('   R-4 두 번 열고 다시 가마감 → 버전 1, 2, 3의 금액이 모두 남음')
+
+
+def race5(m, db):
+    # 아. 반품 금액 상세 (A-2, A-6): 같은 도착을 두 사람이 저장, 같은 줄을 두 사람이 정정
+    T = 'SET NAMES utf8mb4; SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; START TRANSACTION; '; one = lambda q: m.run(q, db=db)[0].strip()
+    def two(q):
+        with ThreadPoolExecutor(2) as ex:
+            x = ex.submit(m.run, T + q + ' DO SLEEP(1.5); COMMIT;', db); time.sleep(0.5); y = ex.submit(m.run, T + q + ' COMMIT;', db); return x.result()[1], y.result()[1]
+    new = CP(RAD, 'RETURN_AMOUNT_DETAIL_ID', 1, RETURN_PROCESS_KEY_VAL="'WITHDRAW:2:2'", RETURN_SN=2)
+    for q, what, cond in ((new, '같은 도착을 두 사람이 동시에 저장 → 한 줄', "RETURN_PROCESS_KEY_VAL = 'WITHDRAW:2:2'"), (FIXD(), '같은 줄을 두 사람이 동시에 정정 → 정정 하나', 'CORRECTION_SN = 1')):
+        was = one(f'SELECT * FROM {RAD} WHERE {D1};'); a, b = two(q); n = one(f'SELECT COUNT(*) FROM {RAD} WHERE {cond};')
+        if a or not b or '1062' not in b[0] or n != '1' or one(f'SELECT * FROM {RAD} WHERE {D1};') != was: return bad(f'{what}: {a[:1]} {b[:1]} {n}줄')
+        print(('아. ' if q is new else '   ') + what)
+    e = m.run(FIXD(CORRECTION_SN=2), db=db)[1]
+    if not e or 'PREVIOUS' not in e[0]: return bad(f'한 줄을 두 번 정정할 수 있음: {e[:1]}')
+    print('   이미 정정한 줄을 순번만 바꿔 다시 정정 → 막힘')
+
+
 def main():
-    fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169]
+    fs = VN.vfiles(); fs = [f for f in fs if N.vno(f) <= 169 or 314 <= N.vno(f) <= 349]
     names = re.findall(r'^-- \[(\w+)\]', read(SQL), re.M); sel = re.findall(r"^SELECT '(\w+)'", read(SQL), re.M)
     if names != sel or {b[2] for b in BREAK + PROOF_BREAK} != set(names): sys.exit(f'규칙 이름과 사례가 맞지 않음: {set(names) ^ {b[2] for b in BREAK}}')
     print(f'V 파일 {len(fs)}개, 규칙 {len(names)}개, 틀리게 고치는 사례 {len(BREAK + PROOF_BREAK)}개')
     if '--static' in sys.argv: return
     m = V.start()
     try:
-        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money; CREATE DATABASE p4bank;', db=None)
-        with ThreadPoolExecutor(2) as ex:   # 두 DB는 서로 상관이 없어 함께 만든다
-            for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs)]: j.result()
+        m.run('SET GLOBAL event_scheduler = OFF; CREATE DATABASE p4up; CREATE DATABASE p4money; CREATE DATABASE p4bank; CREATE DATABASE p4ver;', db=None)
+        with ThreadPoolExecutor(3) as ex:   # 서로 상관이 없는 DB라 함께 만든다
+            for j in [ex.submit(upgrade, m, 'p4up', fs), ex.submit(money, m, 'p4money', fs), ex.submit(version, m, 'p4ver', fs)]: j.result()
         bank(m, 'p4bank', fs)
         if not fail: race(m, 'p4money')
         if not fail: race2(m, 'p4money')
         if not fail: race3(m, 'p4money')
+        if not fail: race4(m, 'p4money')
+        if not fail: race5(m, 'p4money')
     finally:
         import subprocess; subprocess.run(['docker', 'rm', '-f', '-v', V.NAME], capture_output=True)
     print('모두 통과' if not fail else f'실패 {len(fail)}'); sys.exit(1 if fail else 0)

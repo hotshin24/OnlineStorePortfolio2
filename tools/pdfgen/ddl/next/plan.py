@@ -90,7 +90,7 @@ UNITS = [
     # 부자재 마스터와 운영자재. 원본은 10번의 sou/phase4d.py, wms/phase4c.py, inv/phase4.py. 창고 이동(IC-603)은 답 대기라 없음. 자재 명세·단가·원장·현재고·로트 판정은 3차 원단 표 뒤
     {'file': 'V139__scm_supply.sql', 'merged': True, 'basis': 'WC-415 A, WC-416 A, WC-427 A, IC-601 A, IC-602 A (2026-12-25 09:47 승인)',
      'tables': [('sou', 'SCM_MATERIAL'), ('wms', 'SCM_SUPPLY_ITEM'), ('inv', 'INV_SUPPLY_STOCK'), ('inv', 'INV_SUPPLY_LEDGER'), ('inv', 'INV_SUPPLY_MONTHLY_SNAPSHOT')]},
-    {'file': 'V140__code_scm_supply.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+    {'file': 'V140__code_scm_supply.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 27번: 하도급 감액 서면을 승인할 때 적는 칸 3개. 앞 파일과 따로 넣고 뺄 수 있게 나눔
     {'file': 'V150__scm_vendor_return_deduction_notice.sql', 'merged': True, 'basis': 'WC-262 A (하도급 감액은 서면을 미리 줌)',
      'changes': [('SCM_VENDOR_RETURN', '*')]},
@@ -110,11 +110,11 @@ UNITS = [
     # 27번: 해외 운송 손실 청구와 그 값을 쓰는 앞 표. 원본은 10번의 sou/phase4i.py
     {'merged': True, 'file': 'V162__scm_cargo_loss_claim.sql', 'basis': 'WC-455 A(외화 회수금 2칸, 회수 수수료), WC-449 B, WC-453 A, WC-454 조건부 A (2026-12-25 12:27, 12:46 승인)', 'tables': [('sou', 'SCM_CARGO_LOSS_CLAIM')],
      'changes': [('SYS_EXTERNAL_VENDOR', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_RECEIPT_COST', '*'), ('SCM_SETTLEMENT_ADJUSTMENT_LEDGER', '*')]},
-    {'file': 'V163__code_scm_cargo_loss_claim.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- {'file': 'V165__scm_settlement_revenue_sign.sql', 'basis': '10번이 정함 2026-12-25. 매출 인식 원장의 칸 뜻(반품은 음수, 배송비 줄은 수량 0)을 CHECK로', 'tables': [], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
- {'file': 'V166__scm_settlement_adjustment_request.sql', 'basis': 'IM-1603 A, IM-1604 A (2026-12-25 14:18 승인: 조정 요청 32칸, 자기 승인 금지, 은행 거래의 방향이 맞을 때만 지급 완료), WC-453 A(운송 손실의 증빙과 승인 뒤 청구)', 'tables': [('stl', 'SCM_SETTLEMENT_ADJUSTMENT_REQUEST')],
+    {'file': 'V163__code_scm_cargo_loss_claim.sql', 'merged': True, 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V165__scm_settlement_revenue_sign.sql', 'merged': True, 'basis': '10번이 정함 2026-12-25. 매출 인식 원장의 칸 뜻(반품은 음수, 배송비 줄은 수량 0)을 CHECK로', 'tables': [], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V166__scm_settlement_adjustment_request.sql', 'merged': True, 'basis': 'IM-1603 A, IM-1604 A (2026-12-25 14:18 승인: 조정 요청 32칸, 자기 승인 금지, 은행 거래의 방향이 맞을 때만 지급 완료), WC-453 A(운송 손실의 증빙과 승인 뒤 청구)', 'tables': [('stl', 'SCM_SETTLEMENT_ADJUSTMENT_REQUEST')],
   'changes': [('SCM_SETTLEMENT_BANK_TRANSACTION', '*'), ('SCM_CARGO_LOSS_CLAIM', '*')]},
- {'file': 'V167__code_scm_settlement_adjustment_request.sql', 'basis': 'IM-1603 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ {'file': 'V167__code_scm_settlement_adjustment_request.sql', 'merged': True, 'basis': 'IM-1603 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
     # 15번: 2차의 남은 것 (번호 V200~V219는 2번이 줌). V201은 손으로 쓴 파일(저장 결제수단이 비어 있는지 확인), V205는 기준 행이라 여기에 적지 않는다
     {'file': 'V200__prm_budget_reason.sql', 'basis': 'PM-188 A (2026-12-25 11:26 승인)', 'changes': [('PRM_DISCOUNT_POLICY_BUDGET_LEDGER', 'CK_PRM_DISCOUNT_POLICY_BUDGET_LEDGER_EVENT_REASON')]},
     {'file': 'V202__mbr_saved_payment_method.sql', 'basis': 'C-319 A (11:18), C-329 A (11:41)', 'changes': [('MBR_SAVED_PAYMENT_METHOD', '*'), ('MBR_SAVED_PAYMENT_METHOD', 'FK_MBR_SAVED_PAYMENT_METHOD_CONSENT_ID'), ('MBR_CONSENT', '*')]},
@@ -131,6 +131,14 @@ UNITS = [
  # 8번: 임직원. 인증 목적 하나를 더하고, 합친 계정이 한도를 넘은 채 주문할 수 있게 1차 주문 표의 검사 하나를 뺀다. 값은 V226(common/sysvals_p2.py)
  {'file': 'V225__employee_email_and_limit.sql', 'basis': '회원 C-332 A, 주문 OC-394 A (2026-12-25 12:13 승인, docs/db/2차구현/질문_임직원할인.md)',
   'changes': [('SYS_VERIFICATION_CODE', 'CK_SYS_VERIFICATION_CODE_VERIFICATION_PURPOSE_CD'), ('ORD_MEMBER_ORDER_DETAIL', '*')]},
+ # 27번: 정산 달 다시 열기와 정산 전 판매의 반품. 원본은 10번의 stl/phase4.py. 계정(V314), 정책값과 값 하나(V319 뒤쪽)는 sou/seed_p4.py가 만든다
+ {'file': 'V316__scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
+  'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
+ {'file': 'V317__scm_settlement_pre_opening_return.sql', 'merged': True, 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'merged': True, 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 27번: 반품 금액 상세. 원본은 10번의 clm/return_amount.py. 정책값 104016은 V323이 넣는다(sou/seed_p4.py)
+ {'file': 'V321__clm_return_amount_detail.sql', 'basis': 'WC-466 A, WC-467 A, WC-468 A (2026-12-25 15:48 승인, docs/db/4차재설계/확정_반품금액상세.md)', 'tables': [('clm', 'CLM_RETURN_AMOUNT_DETAIL')], 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*')]},
+ {'file': 'V322__code_clm_return_amount_detail.sql', 'basis': 'WC-466 A, WC-468 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
