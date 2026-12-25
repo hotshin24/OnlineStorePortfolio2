@@ -95,7 +95,7 @@ public class DisplayJobs {
     }
 
     /** 공개 중인데 할인율 문구가 지금의 최대 할인율보다 큰 기획전의 번호. 품절이나 할인 종료로 달라진다 (PM-95 A) */
-    List<String> overstated() {
+    public List<String> overstated() {
         return mapper.findOpenAll(Kind.EXHIBITION, flow.now()).stream().map(v -> exhibitions.overstated(v)).filter(Objects::nonNull).toList();
     }
 

@@ -86,7 +86,7 @@
 
     <select id="findIdsOfMember" resultType="long">SELECT PRODUCT_QNA_ID FROM CLM_PRODUCT_QNA WHERE MEMBER_ID = #{memberId} ORDER BY PRODUCT_QNA_ID</select>
     <update id="archive">
-        UPDATE CLM_PRODUCT_QNA SET MEMBER_ID = NULL, QUESTION_BODY_CN = NULL, ANSWER_BODY_CN = NULL, PII_ARCHIVED_AT = #{piiArchivedAt}, ROW_VER = ROW_VER + 1 WHERE PRODUCT_QNA_ID = #{productQnaId}
+        UPDATE CLM_PRODUCT_QNA SET MEMBER_ID = NULL, QUESTION_BODY_CN = NULL, ANSWER_BODY_CN = NULL, HIDDEN_REASON_CN = IF(HIDDEN_REASON_CD = 'OTHER', '탈퇴로 분리 보관함', NULL), PII_ARCHIVED_AT = #{piiArchivedAt}, ROW_VER = ROW_VER + 1 WHERE PRODUCT_QNA_ID = #{productQnaId}
     </update>
     <update id="maskActor">
         UPDATE CLM_PRODUCT_QNA

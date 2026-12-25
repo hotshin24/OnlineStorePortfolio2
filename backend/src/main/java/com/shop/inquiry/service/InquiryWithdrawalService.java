@@ -84,12 +84,18 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
         }
         List<Map<String, String>> messages = new ArrayList<>();
         for (Message m : mapper.findMessages(q.inquiryId, false)) {
-            if (m.messageBodyCn == null) continue;
-            messages.add(Map.of("id", String.valueOf(m.inquiryMessageId), "writer", m.writerTypeCd, "body", m.messageBodyCn));
+            if (m.messageBodyCn == null && m.hiddenReasonCn == null) continue;
+            Map<String, String> x = new LinkedHashMap<>();
+            x.put("id", String.valueOf(m.inquiryMessageId));
+            x.put("writer", m.writerTypeCd);
+            if (m.messageBodyCn != null) x.put("body", m.messageBodyCn);
+            if (m.hiddenReasonCn != null) x.put("hiddenReason", m.hiddenReasonCn);   // 상담원이 이름이나 연락처를 적었을 수 있다
+            messages.add(x);
         }
         Map<String, String> values = new LinkedHashMap<>();
         values.put("INQUIRY_TITLE_NM", q.inquiryTitleNm);
         values.put("DELIVERY_REPORT_JSON", q.deliveryReportJson);
+        values.put("AUTO_CLOSE_HOLD_REASON_CN", q.autoCloseHoldReasonCn);
         values.put("MESSAGES", messages.isEmpty() ? null : JSON.writeValueAsString(messages));
         store(memberId, InquiryService.TABLE, q.inquiryId, values, q.piiRetentionBaseDt, q.piiRetentionEndDt, now);
         q.piiArchivedAt = day;
@@ -103,6 +109,7 @@ public class InquiryWithdrawalService implements MemberWithdrawalListener {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("QUESTION_BODY_CN", q.questionBodyCn);
         values.put("ANSWER_BODY_CN", q.answerBodyCn);
+        values.put("HIDDEN_REASON_CN", q.hiddenReasonCn);
         store(memberId, "CLM_PRODUCT_QNA", q.productQnaId, values, q.piiRetentionBaseDt, q.piiRetentionEndDt, now);
         q.piiArchivedAt = day;
         questions.archive(q);
