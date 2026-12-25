@@ -113,9 +113,8 @@ function Body({ d, queryKey, reason }: { d: QuestionDetail; queryKey: unknown[];
   const [hiding, setHiding] = useState(false);
   const answer = actionOf(d.actions, "ANSWER"), hide = actionOf(d.actions, "HIDE"), show = actionOf(d.actions, "SHOW");
   const done = (t: string) => (r: QuestionDetail) => {
-    setSeen(r.rowVersion);
+    setSeen((v) => (v >= r.rowVersion - 1 ? r.rowVersion : v));
     setNotice(t);
-    setHiding(false);
   };
   const body = text ?? d.answer ?? "";
   const stale = text !== null && seen !== d.rowVersion;
@@ -163,7 +162,7 @@ function Body({ d, queryKey, reason }: { d: QuestionDetail; queryKey: unknown[];
           </form>
         )}
       </SectionCard>
-      {hiding && <HideDialog d={d} queryKey={queryKey} reason={reason} onClose={() => setHiding(false)} onDone={done("질문을 숨겼습니다.")} />}
+      {hiding && <HideDialog d={d} queryKey={queryKey} reason={reason} onClose={() => setHiding(false)} onDone={(r) => { done("질문을 숨겼습니다.")(r); setHiding(false); }} />}
     </>
   );
 }

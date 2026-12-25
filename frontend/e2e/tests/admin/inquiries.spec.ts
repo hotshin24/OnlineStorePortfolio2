@@ -44,6 +44,7 @@ test("문의 한 건의 길: 답변과 되묻기는 고객에게, 내부 메모�
   await page.getByRole("button", { name: "확인했습니다", exact: true }).click();
   await box.getByRole("button", { name: /보내기/ }).click();
   await expect.poll(mine).toContain("비밀번호를 다시 정해 주세요.");
+  await expect(page.getByText("답변을 보냈습니다.")).toBeVisible();   // 서버에 저장된 뒤에도 화면이 답을 받아야 다음 처리가 새 판으로 간다
   await shot(page, "문의-상세");
   await press(page, "문의 끝내기");
   const d = dialog(page, /문의 끝내기/);

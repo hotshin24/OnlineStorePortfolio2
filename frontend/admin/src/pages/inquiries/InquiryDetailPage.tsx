@@ -51,9 +51,13 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
   // 답변을 쓰기 시작할 때 본 판. 그사이 고객의 새 글이나 다른 상담원의 처리로 판이 바뀌면 확인을 받은 뒤에만 보낸다
   const [seen, setSeen] = useState(d.rowVersion);
   const [fixing, setFixing] = useState<number | null>(null);
+  // 창 밖의 처리(답변, 보류 풀기)가 늦게 끝나도 그사이 연 창은 닫지 않는다. 닫으면 그 창의 오류를 못 보고 된 줄 안다
   const done = (text: string) => (r: InquiryDetail) => {
-    setSeen(r.rowVersion);
+    setSeen((v) => (v >= r.rowVersion - 1 ? r.rowVersion : v));   // 아직 확인하지 않은 고객의 새 글이 있으면 그대로 두어 경고를 남긴다
     setNotice(text);
+  };
+  const closing = (text: string) => (r: InquiryDetail) => {
+    done(text)(r);
     setOpen(null);
   };
   const act = (n: string) => actionOf(d.actions, n);
@@ -123,14 +127,14 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
           </details>
         </div>
       </div>
-      {open?.k === "assign" && <AssignDialog {...dialog} onDone={done("담당을 정했습니다.")} />}
-      {open?.k === "close" && <CloseDialog {...dialog} onDone={done("문의를 끝냈습니다.")} />}
-      {open?.k === "hold" && <HoldDialog {...dialog} onDone={done("자동 종료를 보류했습니다.")} />}
-      {open?.k === "abuse" && <AbuseMarkDialog {...dialog} onDone={done("악성 표시를 남겼습니다. 고객에게는 보이지 않습니다.")} />}
-      {open?.k === "abuseRemove" && <AbuseUnmarkDialog {...dialog} onDone={done("악성 표시를 거두었습니다.")} />}
-      {open?.k === "hide" && <HideMessageDialog {...dialog} m={d.messages.find((x) => x.messageId === open.id)!} onDone={done("고객 화면에서 숨겼습니다.")} />}
+      {open?.k === "assign" && <AssignDialog {...dialog} onDone={closing("담당을 정했습니다.")} />}
+      {open?.k === "close" && <CloseDialog {...dialog} onDone={closing("문의를 끝냈습니다.")} />}
+      {open?.k === "hold" && <HoldDialog {...dialog} onDone={closing("자동 종료를 보류했습니다.")} />}
+      {open?.k === "abuse" && <AbuseMarkDialog {...dialog} onDone={closing("악성 표시를 남겼습니다. 고객에게는 보이지 않습니다.")} />}
+      {open?.k === "abuseRemove" && <AbuseUnmarkDialog {...dialog} onDone={closing("악성 표시를 거두었습니다.")} />}
+      {open?.k === "hide" && <HideMessageDialog {...dialog} m={d.messages.find((x) => x.messageId === open.id)!} onDone={closing("고객 화면에서 숨겼습니다.")} />}
       {open?.k === "photo" && <PhotoDialog {...dialog} id={open.id} no={open.no} />}
-      {open?.k === "delete" && <DeleteFileDialog {...dialog} id={open.id} no={open.no} onDone={done("파일을 지웠습니다.")} />}
+      {open?.k === "delete" && <DeleteFileDialog {...dialog} id={open.id} no={open.no} onDone={closing("파일을 지웠습니다.")} />}
     </>
   );
 }

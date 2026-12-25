@@ -147,6 +147,26 @@ test("답변: 쓰는 사이 고객의 새 글이 오면 글은 남고, 확인한
   expect(reads.filter((x) => x === "/inquiries/7").length, "처리 뒤에 상세를 또 읽지 않는다(접속 기록이 한 줄 더 남음)").toBe(before);
 });
 
+test("답변이 가는 사이 끝내기를 누르면: 답변이 끝나도 창과 거절 까닭이 남고, 다시 누르면 새 판으로 끝낸다", async ({ page }) => {
+  let now: object = detail, release = () => {};
+  const { sent } = await setup(page, ALL, () => now, (s) => (s.path.endsWith("/close") && s.body.rowVersion === 3 ? conflict : undefined));
+  // 답변의 응답만 붙잡아 둔다
+  await page.route(/\/inquiries\/7\/answer/, async (r) => { await new Promise<void>((x) => { release = x; }); now = { ...detail, rowVersion: 4 }; await json(r, now); });
+  await go(page, "/inquiries/7");
+  await answerBox(page).fill("교환해 드리겠습니다.");
+  await btn(page, "답변 보내기").click();
+  await btn(page, "문의 끝내기").click();
+  await pick(page, "까닭 (필수)", "상담원 종료");
+  await dialog(page).getByRole("button", { name: "끝내기", exact: true }).click();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  release();
+  await expect(page.getByText("답변을 보냈습니다.")).toBeAttached();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();   // 고치기 전에는 여기서 창이 닫혀 끝낸 줄 알았다
+  await dialog(page).getByRole("button", { name: "끝내기", exact: true }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(sent.filter((s) => s.path.endsWith("/close")).map((s) => s.body.rowVersion)).toEqual([3, 4]);
+});
+
 test("내부 메모: 고객에게 가는 주소로 보내지 않고, 단추 글이 다르다. 바로잡는 답변은 앞 글을 가리킨다", async ({ page }) => {
   const { sent } = await setup(page);
   await go(page, "/inquiries/7");
