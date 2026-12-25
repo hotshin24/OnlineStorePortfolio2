@@ -31,6 +31,7 @@ _PD['idx'].append("UK 함수 인덱스: `UK_SCM_PURCHASE_ORDER_DOCUMENT_ISSUED` 
 _P4.rename(_PL, {'LINE_NO': 'PURCHASE_ORDER_LINE_SN', 'COLOR_STANDARD_REVISION_NO': 'COLOR_STANDARD_VER'})
 _P4.edit(_PL, 'ORDER_QTY', dflt='')
 _P4.swap(_PL, 'check', "`(FABRIC_ID IS NOT NULL OR MATERIAL_ID IS NOT NULL) OR (ORDER_QTY", "`(FABRIC_ID IS NOT NULL OR MATERIAL_ID IS NOT NULL) OR (ORDER_QTY = ROUND(ORDER_QTY, 0) AND CANCELED_QTY = ROUND(CANCELED_QTY, 0) AND RECEIVED_QTY = ROUND(RECEIVED_QTY, 0))` (원단·부자재가 아니면 발주·취소·입고 수량 모두 정수, 23번 지적 2026-12-25)")
+_P4.swap(_PL, 'check', '`(SKU_ID IS NOT NULL) = (FABRIC_COST_AMT', '`(FABRIC_COST_AMT IS NOT NULL) + (TRIM_COST_AMT IS NOT NULL) + (LABOR_COST_AMT IS NOT NULL) + (OTHER_COST_AMT IS NOT NULL) = CASE WHEN SKU_ID IS NOT NULL THEN 4 ELSE 0 END` (원가 구성은 SKU 라인만, 넷 다 필수. 하나라도 비면 합을 비교할 수 없음, 2026-12-25 17번이 찾음)')
 # --- WC-415 A: 발주 변경
 _P4.rename(_PC, {'CHANGE_REASON_DESC': 'CHANGE_REASON_CN', 'APPROVED_ADMIN_USER_ID': 'APPROVED_BY_ADMIN_USER_ID'})
 _PC['cols'][0][1].append(cd('CHANGE_STATUS_CD', '발주 변경 상태 코드', 'Purchase Order Change Status Code', d="'REQUESTED'", ck='CK (값 목록), CK (테이블 수준)', desc='요청 → 협력사 합의 → 결재 → 반영. 받아들이지 않으면 반려 (WC-415 A).'))
@@ -43,6 +44,7 @@ _PC['check'] += ["`(CHANGE_STATUS_CD = 'APPLIED') = (APPLIED_AT IS NOT NULL)` (W
 _PC['idx'].append('IX `IX_SCM_PURCHASE_ORDER_CHANGE_REQUESTED_BY_ADMIN_USER_ID` (`REQUESTED_BY_ADMIN_USER_ID`, FK)')
 # --- 납품 수령 기록 이름
 _P4.rename(_DR, {'RECEIPT_CERT_ISSUED_AT': 'RECEIPT_CERTIFICATE_ISSUED_AT', 'RECEIPT_CERT_FILE_PATH_VAL': 'RECEIPT_CERTIFICATE_FILE_URL', 'RECEIPT_CERT_FILE_HASH': 'RECEIPT_CERTIFICATE_FILE_HASH', 'INSPECTION_NOTICE_FILE_PATH_VAL': 'INSPECTION_NOTICE_FILE_URL'})
+_P4.swap(_DR, 'check', '`INSPECTION_NOTIFIED_AT IS NULL OR', '`INSPECTION_NOTIFIED_AT IS NULL OR (INSPECTION_RESULT_CD IS NOT NULL AND INSPECTION_COMPLETED_DT IS NOT NULL AND INSPECTION_PASSED_QTY IS NOT NULL AND INSPECTION_FAILED_QTY IS NOT NULL AND INSPECTION_PASSED_QTY + INSPECTION_FAILED_QTY = RECEIVED_QTY)` (수량을 비우고 통지할 수 없음, 2026-12-25 17번이 찾음)')
 for _t, _b in ((_SU, 'WC-435 A, WC-427 A'), (_PO, 'WC-435 A, WC-406 A, WC-427 A'), (_PL, 'WC-435 A, WC-427 A'), (_PC, 'WC-415 A, WC-427 A'), (_PD, 'WC-406 A, WC-427 A'), (_DR, 'WC-435 A, WC-427 A')): _t['basis'] += ', ' + _b
 _PO['desc'] += ' 작성 중인 발주와 줄, 발주서 조건은 작성자만 고치고, 결재를 올린 뒤에는 아무도 고치지 않는다(돌려받아야 고침). 그래서 고친 사람이 결재할 수 없다 (본인 결재 금지, 2026-12-25 조건).'
 _PC['desc'] += ' 변경 내용은 요청 상태에서 등록한 사람만 고친다. 협력사가 합의한 뒤에는 고치지 않고 새 변경을 등록한다 (본인 결재 금지, 2026-12-25 조건).'

@@ -5,7 +5,7 @@
 # 이름이 다른 컬럼이 같은 값 목록을 쓰면 data.py의 ALIAS로 같은 그룹 하나 (협력사 거래 통화 → 통화, 기본 생산 방식 → 생산 방식).
 import sys, os, re, html, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS, P4_LATE_GROUPS, P4_LATE_VALS2
+from data import T, CODES, TABLE_GROUPS, PHASE, POLICY, EXTRA_GROUPS, REUSE, PII_NEW, LATE_VALS, ALIAS, P4_LATE_GROUPS, P4_LATE_VALS2, P4_LATE_GROUPS2
 OUT = sys.argv[1]
 MBR = json.load(open(sys.argv[2], encoding='utf-8'))
 _J = [json.load(open(p, encoding='utf-8')) for p in sys.argv[3:21]]
@@ -22,6 +22,9 @@ for t in ORDER:
 assert set(CODES) == set(USES), set(CODES) ^ set(USES)
 # 하도급 연동 구분은 WC-406 A로 발주에서 발주서로 옮겼다. 번호가 밀리지 않게 옛 자리(발주 변경 사유 앞)에 둔다
 USES = {k: USES[k] for x in USES if x != 'PRICE_LINKAGE_CD' for k in (['PRICE_LINKAGE_CD', x] if x == 'PURCHASE_ORDER_CHANGE_REASON_CD' else [x])}
+# 생산 방식은 WC-415 A로 목표 원가에도 쓰여 먼저 나오게 됐다. 번호가 밀리지 않게 옛 자리(발주 상태 뒤)에 둔다
+PM_AFTER = 'PURCHASE_ORDER_STATUS_CD'
+USES = {k: USES[k] for x in USES if x != 'PRODUCTION_METHOD_CD' for k in ([x, 'PRODUCTION_METHOD_CD'] if x == PM_AFTER else [x])}
 for c, (d, g) in REUSE.items():  # 값 목록이 원래 그룹과 같은지
     src = (MBR if d == 'MBR' else PRD)[g]['codes']
     assert list(src) == [v[0] for v in CODES[c]], (c, g, list(src), [v[0] for v in CODES[c]])
@@ -32,7 +35,8 @@ GROUP_NAME.update({'CURRENCY_CD': 'SOURCING_CURRENCY', 'COST_STATUS_CD': 'RECEIP
                    'PAYMENT_TERM_CD': 'SUPPLIER_PAYMENT_TERM', 'PAYMENT_MEANS_CD': 'SUPPLIER_PAYMENT_MEANS', 'DELAY_REASON_CD': 'DELIVERY_DELAY_REASON', 'FAULT_CD': 'VENDOR_RETURN_FAULT',
                    'REQUESTED_BY_SIDE_CD': 'PURCHASE_ORDER_CHANGE_SIDE', 'DUE_BASE_TYPE_CD': 'SUPPLIER_PAYMENT_DUE_BASE', 'DEDUCTION_REASON_CD': 'PURCHASE_DEDUCTION_REASON',
                    'MATERIAL_TYPE_CD': 'SOURCING_MATERIAL_TYPE', 'INSPECTOR_TYPE_CD': 'FACTORY_INSPECTOR_TYPE', 'RATE_SOURCE_CD': 'EXCHANGE_RATE_SOURCE', 'RATE_INPUT_METHOD_CD': 'EXCHANGE_RATE_INPUT_METHOD',
-                   'CHANGE_STATUS_CD': 'PURCHASE_ORDER_CHANGE_STATUS', 'DOCUMENT_STATUS_CD': 'PURCHASE_ORDER_DOCUMENT_STATUS', 'VENDOR_RETURN_STATUS_CD': 'VENDOR_RETURN_STATUS'})
+                   'CHANGE_STATUS_CD': 'PURCHASE_ORDER_CHANGE_STATUS', 'DOCUMENT_STATUS_CD': 'PURCHASE_ORDER_DOCUMENT_STATUS', 'VENDOR_RETURN_STATUS_CD': 'VENDOR_RETURN_STATUS', 'CONFIRMATION_CHANNEL_CD': 'DELIVERY_CONFIRMATION_CHANNEL', 'CHARGE_STATUS_CD': 'LANDED_COST_CHARGE_STATUS'})
+_LG2 = [GROUP_NAME[x] for x in P4_LATE_GROUPS2]
 _LG = {GROUP_NAME[x] for x in P4_LATE_GROUPS}  # 2026-12-25 4차 첫 줄에서 더한 그룹. 번호는 블록 끝
 def vph(col, code): return DPH
 DPH = '4차'  # 모든 테이블이 4차 (차수-2 A, 5단계 공급·정산 2026-12-15)
@@ -62,7 +66,7 @@ MG = max(x for x in _ALLG if x < FIRST_G); MC = max(x for x in _ALLC if x < FIRS
 g, c = FIRST_G, FIRST_C
 GID, CODEID = {}, {}
 for x in G:
-    if x[0] in _LG: continue
+    if x[0] in _LG or x[0] in _LG2: continue
     GID[x[0]] = g; g += 1
     for v in x[7]:
         if (x[0], v[0]) not in LATE_VALS and (x[0], v[0]) not in P4_LATE_VALS2: CODEID[(x[0], v[0])] = c; c += 1
@@ -77,6 +81,9 @@ for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]: CODEID[(x[0], v[0])] = c; c += 1
 for k in P4_LATE_VALS2: CODEID[k] = c; c += 1  # 2026-12-25 지급 상태 4개 (앞 번호 그대로)
+for n in _LG2:  # 2026-12-25 해외 조달과 생산 관리
+    x = next(y for y in G if y[0] == n); GID[n] = g; g += 1
+    for v in x[7]: CODEID[(n, v[0])] = c; c += 1
 assert c - 1 <= LAST_C and g - 1 <= LAST_G, '생산·소싱 블록을 넘음'
 LG, LC = g - 1, c - 1
 COLMAP = {x[1]: {v[0]: CODEID[(x[0], v[0])] for v in x[7]} for x in G if x[1]}

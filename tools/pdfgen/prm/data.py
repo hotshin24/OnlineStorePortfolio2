@@ -514,7 +514,7 @@ POLICY = [
  ('GRADE_EXCLUSION_DISCOUNT_RT', '등급 할인 제외 할인율', 'Grade Discount Exclusion Discount Rate', '50', 'PERCENT', '회원 C-162, PM-18 A', '판매가 할인율이 이 값 이상이면 등급 할인을 자동으로 뺀다. 제안값'),
  ('BUDGET_AGGREGATION_INTERVAL', '예산 집계 주기', 'Budget Aggregation Interval', '10', 'MINUTE', 'PM-36 B', '예산 사용 금액 집계 배치 주기. 제안값'),
  ('APPROVAL_DISCOUNT_RT_LIMIT', '결재 필요 할인율 한도', 'Approval Discount Rate Limit', '50', 'PERCENT', 'PM-38 A', '정률 할인율이 이 값을 넘으면 결재 필요. 제안값'),
- ('APPROVAL_BUDGET_AMT_LIMIT', '결재 필요 예산 금액', 'Approval Budget Amount Limit', '', 'KRW', 'PM-38 A', '예산이 이 금액을 넘으면 결재 필요. [미정]'),
+ ('APPROVAL_BUDGET_AMT_LIMIT', '결재 필요 예산 금액', 'Approval Budget Amount Limit', '10000000', 'KRW', 'PM-38 A, 쿠폰-3 A', '할인 비용이 이 금액을 넘으면 결재 필요. 처음 정책값'),
 ]
 
 CONFIRMED_GROUPS = set()

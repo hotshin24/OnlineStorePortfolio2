@@ -1,4 +1,4 @@
--- V134__code_scm_cost_payment.sql: 공통코드 그룹 14개, 값 56개, 사용 칸 32개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
+-- V134__code_scm_cost_payment.sql: 공통코드 그룹 14개, 값 57개, 사용 칸 32개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것
 -- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
 -- 근거: 위와 같음, 공통코드 CM-9 A·CM-13 A
 
@@ -73,7 +73,8 @@ INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, C
 (104216, 1876, 'PURCHASE_LEDGER_EVENT', 'CONFIRM', '매입 확정', 'Confirm', '+. ATTR1 전기 계정 INVENTORY 차변 / ACCOUNTS_PAYABLE 대변 (정산 WC-72 A)', 10, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
 (104217, 1876, 'PURCHASE_LEDGER_EVENT', 'DEDUCTION', '차감', 'Deduction', '−, 근거 하나. ATTR1 ACCOUNTS_PAYABLE 차변 / INVENTORY 대변', 20, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
 (104218, 1876, 'PURCHASE_LEDGER_EVENT', 'PREPAYMENT_OFFSET', '선급 상계', 'Prepayment Offset', '−. ATTR1 ACCOUNTS_PAYABLE 차변 / PREPAYMENT 대변', 30, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
-(104219, 1876, 'PURCHASE_LEDGER_EVENT', 'CORRECTION', '정정', 'Correction', '반대 부호. 원래 행의 계정을 반대로', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134');
+(104219, 1876, 'PURCHASE_LEDGER_EVENT', 'CORRECTION', '정정', 'Correction', '반대 부호. 원래 행의 계정을 반대로', 40, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134'),
+(104290, 1876, 'PURCHASE_LEDGER_EVENT', 'PREPAYMENT_REFUND', '선급 반환', 'Prepayment Refund', '협력사가 돌려준 선급금. 갚을 돈이 아니라 지급에 담지 않음', 50, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V134');
 
 -- PURCHASE_DEDUCTION_REASON 차감 사유
 INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
