@@ -27,7 +27,7 @@ o += ['-- SOURCING_POLICY 정책값. 법정 상한이 10일이라 줄일 수만 
  CC + row(G['codes'][P[0]], G['gid'], 'SOURCING_POLICY', P[0], P[1], P[2], f'{P[6].replace(" [예]", "")} ({P[5]}).', 20, 'Y', P[3], P[4], 'INTEGER', '1', '10') + ';', '']
 S = SY['STATUS_HIST_TARGET']; V = {v[0]: v for v in Y.CODES['TARGET_TABLE_NM']}; H = ('SCM_SUPPLIER', 'SCM_PURCHASE_ORDER', 'SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION')
 o += ['-- STATUS_HIST_TARGET 상태 이력 대상', CC + ',\n'.join(row(S['codes'][h], S['gid'], 'STATUS_HIST_TARGET', h, V[h][1], V[h][2], V[h][3], 400 + 10 * n, 'N', None, None, None, None, None) for n, h in enumerate(H, 1)) + ';', '']
-T = SY['DATA_CHANGE_TARGET']; dct = lambda tt: [(n, x) for n, x in enumerate(Y.DATA_CHANGE_TARGET, 1) if x[0] in tt]; K = dct(('SCM_SUPPLIER',)); assert len(K) == 9
+T = SY['DATA_CHANGE_TARGET']; dct = lambda tt: [(n, x) for n, x in enumerate(Y.DATA_CHANGE_TARGET, 1) if x[0] in tt]; K = [z for z in dct(('SCM_SUPPLIER',)) if z[1][1] != 'CONTACT_JSON_ENC']; assert len(K) == 9
 o += ['-- DATA_CHANGE_TARGET 협력사 거래 조건 9칸 (SY-67 A)', CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in K) + ';', '']
 o += ['-- 역할 (AD-34 A). 번호는 권한과 같은 4차 자리 140부터', 'INSERT INTO SYS_ADMIN_ROLE (ADMIN_ROLE_ID, ROLE_CD, ROLE_NM, ROLE_DESC, USE_YN, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY) VALUES\n'
  + ',\n'.join(row(*r) for r in ((140, 'PRODUCTION', '생산 담당', '협력사와 발주를 등록하고 고침. 결재는 못 함', 'Y', '2026-12-25 09:00:00'), (141, 'PRODUCTION_APPROVER', '생산 결재자', '발주와 발주 변경을 결재함. 자기가 쓴 것은 결재하지 못함', 'Y', '2026-12-25 09:00:00'))) + ';', '']
@@ -90,9 +90,10 @@ o = ['-- V152__scm_landed_cost_charge_history_seed.sql: 부대비 청구의 증�
 open(os.path.join(sys.argv[1], 'V152__scm_landed_cost_charge_history_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o))
 VER = 'V155'; PP = {p[0]: p for p in D.POLICY}
 pol = lambda k, n, e, ty, lo, hi: row(G['codes'][k], G['gid'], 'SOURCING_POLICY', k, PP[k][1], PP[k][2], f'{PP[k][6]} ({PP[k][5]}).', n, e, PP[k][3], PP[k][4], ty, lo, hi)
-o = ['-- V155__scm_supplier_bank_account_seed.sql: 협력사 지급 계좌의 상태 이력 대상 1개, 정책값 4개(바뀐 연락처 유예, 하도급 판정의 회사 전제 3개)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
+o = ['-- V155__scm_supplier_bank_account_seed.sql: 협력사 지급 계좌의 상태 이력 대상 1개, 데이터 변경 대상 1개(협력사 연락처가 바뀐 때), 정책값 4개(바뀐 연락처 유예, 하도급 판정의 회사 전제 3개)', '-- tools/pdfgen/sou/seed_p4.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
  '-- 근거: WC-428 C, 연락처유예 A (2026-12-25 11:29 승인), WC-438 A·NS-123 A (11:10 승인). 회사 전제 3개는 발주의 하도급 적용 판정(19번)이 읽는다.', '', 'SET NAMES utf8mb4;', '',
  '-- STATUS_HIST_TARGET 상태 이력 대상', CC + row(S['codes']['SCM_SUPPLIER_BANK_ACCOUNT'], S['gid'], 'STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT', *V['SCM_SUPPLIER_BANK_ACCOUNT'][1:4], 490 + 10, 'N', None, None, None, None, None) + ';', '',
+ '-- DATA_CHANGE_TARGET 연락처가 언제 바뀌었는지. 값은 남기지 않는다', CC + ',\n'.join(row(T['codes'][f'DCT_{n:04d}'], T['gid'], 'DATA_CHANGE_TARGET', f'DCT_{n:04d}', x[2], x[3], x[5], n * 10, 'N', x[0], x[1], x[4], '4차', None) for n, x in dct(('SCM_SUPPLIER',)) if x[1] == 'CONTACT_JSON_ENC') + ';', '',
  '-- SOURCING_POLICY 정책값. 유예 일수는 승인한 30일보다 줄일 수 없다', CC + ',\n'.join((pol('SUPPLIER_CONTACT_HOLD_DAYS', 130, 'Y', 'INTEGER', '30', '365'), pol('COMPANY_ANNUAL_REVENUE_AMT', 140, 'Y', 'INTEGER', '0', '100000000000000'),
   pol('COMPANY_BUSINESS_GROUP_YN', 150, 'Y', 'YN', None, None), pol('COMPANY_PREMISE_CONFIRMED_DT', 160, 'Y', 'DATE', None, None))) + ';', '']
 open(os.path.join(sys.argv[1], 'V155__scm_supplier_bank_account_seed.sql'), 'w', encoding='utf-8').write('\n'.join(o)); print('씀 V132, V135, V138, V141, V142, V151, V152, V155')
