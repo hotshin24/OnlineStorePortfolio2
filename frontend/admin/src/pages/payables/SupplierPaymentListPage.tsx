@@ -7,7 +7,7 @@ import { label, SUPPLIER_PAYMENT_STATUS } from "../../config/codes";
 import { errorText } from "../../lib/errors";
 import { date, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { fetchPayableSuppliers, fetchPayments, PAYMENT_KEYS, type PaymentRow } from "../../lib/supplierPayments";
+import { currencyOf, paymentMoney, fetchPayableSuppliers, fetchPayments, PAYMENT_KEYS, type PaymentRow } from "../../lib/supplierPayments";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { PayableTabs } from "./PayableTabs";
 import form from "../../components/ui/Form.module.css";
@@ -78,7 +78,7 @@ export function SupplierPaymentListPage() {
             ) : data.items.length === 0 ? <tr><td colSpan={COLS} className={table.empty}>조건에 맞는 지급이 없습니다.</td></tr> : data.items.map((p) => (
               <tr key={p.supplierPaymentNo}>
                 <td className={table.nowrap}><Link to={`/supplier-payments/${p.supplierPaymentNo}`}>{p.supplierPaymentNo}</Link></td>
-                <td>{p.supplierNm}</td><td className={table.num}>{won(p.ledgerTotalKrwAmt)}</td><td className={table.num}>{p.vatAmt == null ? "세금계산서 전" : won(p.vatAmt)}</td><td className={table.num}>{won(p.paymentKrwAmt)}</td>
+                <td>{p.supplierNm}</td><td className={table.num}>{won(p.ledgerTotalKrwAmt)}</td><td className={table.num}>{currencyOf(p) !== "KRW" ? "-" : p.vatAmt == null ? "세금계산서 전" : won(p.vatAmt)}</td><td className={table.num}>{paymentMoney(p)}</td>
                 <td className={table.nowrap}>{date(p.agreedPaymentDt)}</td><td className={table.nowrap}>{date(p.legalDueDt)} <DueBadge p={p} /></td>
                 <td className={table.nowrap}>{p.requestedByAdminNm ?? "-"}</td><td className={table.nowrap}>{p.approvedByAdminNm ?? "-"}</td>
                 <td className={table.nowrap}><span className={table.badge}>{label(SUPPLIER_PAYMENT_STATUS, p.supplierPaymentStatusCd)}</span></td>

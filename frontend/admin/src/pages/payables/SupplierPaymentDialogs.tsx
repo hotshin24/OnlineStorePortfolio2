@@ -1,10 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { MemoField, PdfField, SelectField } from "../../components/ui/DialogParts";
+import { errorText } from "../../lib/errors";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { InfoList } from "../../components/ui/InfoList";
-import { SUPPLIER_EVIDENCE_TYPE } from "../../config/codes";
-import { date, daysAgo, num, won } from "../../lib/format";
-import { completeTransfer, confirmBySupplier, failTransfer, paymentStep, usePaymentAction, type Evidence, type PaymentDetail, type PaymentStep } from "../../lib/supplierPayments";
+import { FOREIGN_EVIDENCE_TYPE, SUPPLIER_EVIDENCE_TYPE } from "../../config/codes";
+import { date, daysAgo, money, num, won } from "../../lib/format";
+import { bankName, fetchAccounts } from "../../lib/supplierAccounts";
+import { completeTransfer, confirmBySupplier, currencyOf, failTransfer, paymentMoney, paymentStep, usePaymentAction, type Evidence, type PaymentDetail, type PaymentStep } from "../../lib/supplierPayments";
 import { accountText } from "./PayableTabs";
 import form from "../../components/ui/Form.module.css";
 
@@ -15,8 +19,9 @@ const REASON_MAX = 167;
 function Summary({ p }: { p: PaymentDetail }) {
   return (
     <InfoList rows={[
-      ["지급 번호", p.supplierPaymentNo], ["협력사", p.supplierNm], ["수취 계좌", accountText(p.receivingAccount)], ["담은 대금", `${num(p.ledgers.length)}건`], ["공급가액", won(p.supplyAmt ?? p.ledgerTotalKrwAmt)], ["세액", won(p.vatAmt)],
-      ["보낼 돈", <b key="a">{won(p.paymentKrwAmt)}</b>], ["약정 지급일", date(p.agreedPaymentDt)], ...(p.legalDueDt ? [["법정 기한", date(p.legalDueDt)] as [string, string]] : []),
+      ["지급 번호", p.supplierPaymentNo], ["협력사", p.supplierNm], ["수취 계좌", accountText(p)], ["담은 대금", `${num(p.ledgers.length)}건`],
+      ...(currencyOf(p) === "KRW" ? [["공급가액", won(p.supplyAmt ?? p.ledgerTotalKrwAmt)], ["세액", won(p.vatAmt)]] as [string, string][] : [["매입한 날의 원화 합계", won(p.ledgerTotalKrwAmt)]] as [string, string][]),
+      ["보낼 돈", <b key="a">{paymentMoney(p)}</b>], ["약정 지급일", date(p.agreedPaymentDt)], ...(p.legalDueDt ? [["법정 기한", date(p.legalDueDt)] as [string, string]] : []),
       ...(p.vatBasisCn ? [["세액이 10%와 다른 까닭", p.vatBasisCn] as [string, string]] : []), ...(p.deemedQty > 0 ? [["합격 간주로 담은 수량", `${num(p.deemedQty)}장`] as [string, string]] : []),
     ]} />
   );
@@ -36,10 +41,18 @@ const STEP: Record<PaymentStep, { title: string; ok: string; lead: string; memo?
 export function PaymentStepDialog({ p, step, onClose, onDone }: Base & { step: PaymentStep }) {
   const t = STEP[step];
   const [reason, setReason] = useState("");
-  const a = usePaymentAction((b: { rowVer: number; reason?: string }) => paymentStep(p.supplierPaymentNo, step, b), () => onDone(t.done));
+  const [account, setAccount] = useState("");
+  const asks = step === "request";
+  const accounts = useQuery({ queryKey: ["supplierAccounts", String(p.supplierVendorId), "APPROVED"], queryFn: () => fetchAccounts(String(p.supplierVendorId), "APPROVED"), enabled: asks });
+  const usable = (accounts.data ?? []).filter((x) => x.currencyCd === currencyOf(p));
+  const to = account || (usable.length === 1 ? String(usable[0].supplierBankAccountId) : "");   // 하나면 골라 둔다
+  const a = usePaymentAction((b: { rowVer: number; reason?: string; supplierBankAccountId?: number }) => paymentStep(p.supplierPaymentNo, step, b), () => onDone(t.done));
   return (
-    <FormDialog id="payment-step" title={t.title} okText={t.ok} ok={!t.memo || !!reason.trim()} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate({ rowVer: p.rowVer, ...(t.memo ? { reason: reason.trim() } : {}) })}>
+    <FormDialog id="payment-step" title={t.title} okText={t.ok} ok={(!t.memo || !!reason.trim()) && (!asks || !!to)} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => a.mutate({ rowVer: p.rowVer, ...(asks ? { supplierBankAccountId: Number(to) } : {}), ...(t.memo ? { reason: reason.trim() } : {}) })}>
       {t.summary && <Summary p={p} />}
+      {asks && (usable.length > 0
+        ? <SelectField label="받을 계좌" value={to} onChange={setAccount} empty="고르세요" list={usable.map((x) => [String(x.supplierBankAccountId), `${bankName(x)} ${x.maskedAccountNo ?? ""}, ${x.accountHolderNm ?? ""}, 계좌 ${x.accountSn} 버전 ${x.accountVer}`] as const)} />
+        : <p className={form.alert}>{accounts.error ? errorText(accounts.error) : accounts.isLoading ? "계좌를 불러오는 중입니다." : <>사용 중인 {currencyOf(p)} 계좌가 없어 요청할 수 없습니다. <Link to={`/supplier-bank-accounts?supplierId=${p.supplierVendorId}`}>지급 계좌로</Link></>}</p>)}
       <p className={form.small}>{t.lead}</p>
       {t.memo && <MemoField label={t.memo} value={reason} onChange={setReason} maxLength={REASON_MAX} />}
     </FormDialog>
@@ -48,16 +61,16 @@ export function PaymentStepDialog({ p, step, onClose, onDone }: Base & { step: P
 
 /** 협력사가 금액에 동의하고 준 세금계산서. 확인 상태에서 다시 열면 세금계산서만 고친다 */
 export function EvidenceDialog({ p, onClose, onDone }: Base) {
-  const [v, setV] = useState({ type: p.evidenceTypeCd ?? "TAX_INVOICE", no: p.evidenceNo ?? "", dt: p.evidenceIssuedDt ?? "", vat: p.vatAmt == null ? "" : String(p.vatAmt), why: p.vatBasisCn ?? "" });
+  const [v, setV] = useState({ type: p.evidenceTypeCd ?? (currencyOf(p) === "KRW" ? "TAX_INVOICE" : "FOREIGN_INVOICE"), no: p.evidenceNo ?? "", dt: p.evidenceIssuedDt ?? "", vat: p.vatAmt == null ? "" : String(p.vatAmt), why: p.vatBasisCn ?? "" });
   const set = (k: keyof typeof v, x: string) => setV((o) => ({ ...o, [k]: x }));
   const a = usePaymentAction((e: Evidence) => confirmBySupplier(p.supplierPaymentNo, p.rowVer, e), () => onDone(p.supplierPaymentStatusCd === "DRAFT" ? "협력사 확인과 세금계산서를 적었습니다." : "세금계산서를 고쳤습니다."));
-  const exempt = v.type === "INVOICE_EXEMPT", vat = exempt ? "0" : v.vat.trim();
+  const foreign = currencyOf(p) !== "KRW", exempt = foreign || v.type === "INVOICE_EXEMPT", vat = exempt ? "0" : v.vat.trim();
   const ok = !!v.no.trim() && !!v.dt && /^\d{1,15}$/.test(vat);
   return (
     <FormDialog id="payment-evidence" title={p.supplierPaymentStatusCd === "DRAFT" ? "협력사 확인 적기" : "세금계산서 고치기"} okText="저장" ok={ok} busy={a.isPending} error={a.error} onClose={onClose}
-      onSubmit={() => a.mutate({ evidenceTypeCd: v.type, evidenceNo: v.no.trim(), evidenceIssuedDt: v.dt, vatAmt: Number(vat), vatBasisCn: v.why.trim() || null })}>
-      <p className={form.small}>협력사가 공급가액 {won(p.ledgerTotalKrwAmt)}에 동의했고 세금계산서를 받았을 때 적습니다. 공급가액은 고칠 수 없습니다.</p>
-      <SelectField label="증빙" value={v.type} onChange={(x) => set("type", x)} list={SUPPLIER_EVIDENCE_TYPE} />
+      onSubmit={() => a.mutate({ evidenceTypeCd: v.type, evidenceNo: v.no.trim(), evidenceIssuedDt: v.dt, vatAmt: foreign ? null : Number(vat), vatBasisCn: v.why.trim() || null })}>
+      <p className={form.small}>협력사가 {foreign ? `금액 ${money(p.paymentForeignAmt, p.currencyCd)}` : `공급가액 ${won(p.ledgerTotalKrwAmt)}`}에 동의했고 {foreign ? "거래명세서" : "세금계산서"}를 받았을 때 적습니다. 금액은 고칠 수 없습니다.</p>
+      <SelectField label="증빙" value={v.type} onChange={(x) => set("type", x)} list={foreign ? FOREIGN_EVIDENCE_TYPE : SUPPLIER_EVIDENCE_TYPE} />
       <label className={form.field}><span>증빙 번호{exempt ? "" : " (승인번호 24자리)"}</span><input className={form.control} maxLength={40} value={v.no} onChange={(e) => set("no", e.target.value)} /></label>
       <label className={form.field}><span>작성 일자</span><input type="date" className={form.control} max={daysAgo(0)} value={v.dt} onChange={(e) => set("dt", e.target.value)} /></label>
       {!exempt && <label className={form.field}><span>세액 (원, 세금계산서에 적힌 그대로)</span><input className={form.control} inputMode="numeric" maxLength={15} value={v.vat} onChange={(e) => set("vat", e.target.value)} /></label>}
@@ -74,12 +87,14 @@ const Checked = ({ value, onChange }: { value: boolean; onChange: (v: boolean) =
 export function CompleteDialog({ p, onClose, onDone, started }: Base & { started?: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [checked, setChecked] = useState(false);
-  const a = usePaymentAction((f: File) => completeTransfer(p.supplierPaymentNo, p.rowVer, f), () => onDone("은행에서 나간 것을 확인했다고 적었습니다."));
+  const foreign = currencyOf(p) !== "KRW", [krw, setKrw] = useState(""), okKrw = !foreign || /^[1-9]\d{0,12}$/.test(krw);
+  const a = usePaymentAction((f: File) => completeTransfer(p.supplierPaymentNo, p.rowVer, f, foreign ? Number(krw) : undefined), () => onDone("은행에서 나간 것을 확인했다고 적었습니다."));
   return (
-    <FormDialog id="payment-paid" title="은행에서 나갔음" okText="지급 완료로 적기" ok={!!file && checked} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => file && a.mutate(file)}>
+    <FormDialog id="payment-paid" title="은행에서 나갔음" okText="지급 완료로 적기" ok={!!file && checked && okKrw} busy={a.isPending} error={a.error} onClose={onClose} onSubmit={() => file && a.mutate(file)}>
       {started && <p className={form.notice}>{started}</p>}
-      <InfoList rows={[["협력사", p.supplierNm], ["수취 계좌", accountText(p.receivingAccount)], ["보낼 돈", won(p.paymentKrwAmt)]]} />
+      <InfoList rows={[["협력사", p.supplierNm], ["수취 계좌", accountText(p)], ["보낼 돈", paymentMoney(p)]]} />
       <p className={form.small}>받는 곳과 금액이 은행 내역과 같은지 보고 올리세요. 상태는 "사람이 확인함"으로 남습니다.</p>
+      {foreign && <><label className={form.field}><span>은행에서 실제로 나간 원화 (필수)</span><input className={form.control} inputMode="numeric" maxLength={13} value={krw} onChange={(e) => setKrw(e.target.value)} /></label><p className={form.small}>물건을 산 날의 원화 {won(p.ledgerTotalKrwAmt)}과의 차이는 환율 차이로 적힙니다.</p></>}
       <PdfField label="은행 이체 확인 PDF (필수)" onChange={setFile} />
       <Checked value={checked} onChange={setChecked} />
     </FormDialog>

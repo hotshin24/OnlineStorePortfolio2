@@ -4,12 +4,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
-import { label, SUPPLIER_EVIDENCE_TYPE, SUPPLIER_PAYMENT_DUE_BASE, SUPPLIER_PAYMENT_STATUS, SUPPLIER_PAYMENT_TYPE } from "../../config/codes";
+import { FOREIGN_EVIDENCE_TYPE, label, SUPPLIER_EVIDENCE_TYPE, SUPPLIER_PAYMENT_DUE_BASE, SUPPLIER_PAYMENT_STATUS, SUPPLIER_PAYMENT_TYPE } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { downloadBankProof, fetchPayment, type PaymentStep } from "../../lib/supplierPayments";
+import { currencyOf, downloadBankProof, fetchPayment, paymentMoney, type PaymentStep } from "../../lib/supplierPayments";
 import { ActionButtons } from "../purchase-orders/PurchaseOrderDetailPage";
 import { accountText } from "./PayableTabs";
 import { LedgerCells } from "./PurchaseLedgerPage";
@@ -56,6 +56,7 @@ export function SupplierPaymentDetailPage() {
       {notice && <p className={form.notice} role="status">{notice}</p>}
       {error && <p className={form.alert} role="alert">{errorText(error)} 아래는 앞서 읽은 내용입니다.</p>}
       {unknown && <p className={form.alert} role="alert">나갔는지 모르는 송금입니다. 은행에서 먼저 확인하세요. 다시 보내지 마세요.</p>}
+      {p.accountSn != null && p.supplierBankAccountStatusCd !== "APPROVED" && ["REQUESTED", "APPROVED"].includes(st) && <p className={form.alert} role="alert">이 지급의 계좌가 지금은 사용 중이 아니어서 승인과 송금을 할 수 없습니다. 돌려보내 새 계좌로 다시 요청하세요.</p>}
       {p.correctedLedgerCnt > 0 && <p className={form.alert}>담은 대금 {num(p.correctedLedgerCnt)}건이 뒤에 정정됐습니다. 이 지급의 금액은 그대로이고 차이는 다음 지급에 담깁니다.</p>}
       <SectionCard title="진행">
         {st !== "CANCELED" && (
@@ -75,9 +76,11 @@ export function SupplierPaymentDetailPage() {
       </SectionCard>
       <SectionCard title="금액">
         <InfoList rows={[
-          ["협력사", p.supplierNm], ["수취 계좌", accountText(p.receivingAccount)], ["종류", label(SUPPLIER_PAYMENT_TYPE, p.supplierPaymentTypeCd)], ["공급가액", won(p.ledgerTotalKrwAmt)], ["세액", p.vatAmt == null ? "세금계산서를 적으면 정해집니다" : won(p.vatAmt)],
-          ["보낼 돈", <b key="a">{won(p.paymentKrwAmt)}</b>], ...(p.vatBasisCn ? [["세액이 10%와 다른 까닭", p.vatBasisCn] as [string, string]] : []),
-          ["증빙", p.evidenceTypeCd ? `${label(SUPPLIER_EVIDENCE_TYPE, p.evidenceTypeCd)} ${p.evidenceNo}, ${date(p.evidenceIssuedDt)}` : "아직 없음"],
+          ["협력사", p.supplierNm], ["수취 계좌", accountText(p)], ["종류", label(SUPPLIER_PAYMENT_TYPE, p.supplierPaymentTypeCd)],
+          ...(currencyOf(p) === "KRW" ? [["공급가액", won(p.ledgerTotalKrwAmt)], ["세액", p.vatAmt == null ? "세금계산서를 적으면 정해집니다" : won(p.vatAmt)]] as [string, string][]
+            : [["매입한 날의 원화 합계", won(p.ledgerTotalKrwAmt)], ["실제로 나간 원화", p.paidAt ? won(p.paymentKrwAmt) : "나간 뒤에 적습니다"]] as [string, string][]),
+          ["보낼 돈", <b key="a">{paymentMoney(p)}</b>], ...(p.vatBasisCn ? [["세액이 10%와 다른 까닭", p.vatBasisCn] as [string, string]] : []),
+          ["증빙", p.evidenceTypeCd ? `${label([...SUPPLIER_EVIDENCE_TYPE, ...FOREIGN_EVIDENCE_TYPE], p.evidenceTypeCd)} ${p.evidenceNo}, ${date(p.evidenceIssuedDt)}` : "아직 없음"],
         ]} />
       </SectionCard>
       <SectionCard title="기한">

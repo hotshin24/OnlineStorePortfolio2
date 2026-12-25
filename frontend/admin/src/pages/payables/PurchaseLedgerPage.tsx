@@ -4,9 +4,9 @@ import { SelectField } from "../../components/ui/DialogParts";
 import { LoadingRow } from "../../components/ui/Loading";
 import { label, PURCHASE_DEDUCTION_REASON, PURCHASE_LEDGER_EVENT } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { date, dateTime, num, won } from "../../lib/format";
+import { date, dateTime, money, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { fetchPayable, fetchPayableSuppliers, fetchSettlement, productName, type LedgerRow } from "../../lib/supplierPayments";
+import { fetchPayable, fetchPayableSuppliers, currencyOf, fetchSettlement, ledgerMoney, productName, type CurrencyAmount, type LedgerRow } from "../../lib/supplierPayments";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { PayableTabs } from "./PayableTabs";
 import form from "../../components/ui/Form.module.css";
@@ -40,7 +40,7 @@ export function PurchaseLedgerPage() {
               {suppliers.isLoading ? <LoadingRow cols={5} /> : !suppliers.data ? fail(suppliers, 5) : suppliers.data.length === 0 ? <tr><td colSpan={5} className={table.empty}>지급에 담지 않은 대금이 없습니다.</td></tr> : suppliers.data.map((s) => (
                 <tr key={s.supplierVendorId}>
                   <th scope="row"><Link to={`/purchase-ledger?supplierId=${s.supplierVendorId}`}>{s.supplierNm}</Link></th>
-                  <td className={table.num}>{won(s.payableAmt)}</td><td className={table.num}>{won(s.uninspectedAmt)}</td>
+                  <td className={table.num}><Amounts list={s.amounts} krw={s.payableAmt} k="payableAmt" /></td><td className={table.num}><Amounts list={s.amounts} krw={s.uninspectedAmt} k="uninspectedAmt" /></td>
                   <td className={table.nowrap}>{date(s.nearestLegalDueDt)}{s.legalOverdue && <span className={table.badgeStrong}>지남</span>}</td>
                   <td className={table.nowrap}>{write ? <Link to={`/supplier-payments/new?supplierId=${s.supplierVendorId}`}>지급 작성</Link> : "-"}</td>
                 </tr>
@@ -92,7 +92,7 @@ export function PurchaseLedgerPage() {
                     <tr key={`${r.purchaseOrderNo}-${r.purchaseOrderLineSn}`}>
                       <td className={table.nowrap}>{r.purchaseOrderNo}</td><th scope="row">{productName(r)}</th>
                       {[r.orderedQty, r.receivedQty, r.inspectedQty, r.uninspectedQty, r.defectiveQty, r.replacementQty].map((n, i) => <td key={i} className={table.num}>{num(n)}</td>)}
-                      {[r.purchasedAmt, r.deductedAmt, r.paidAmt, r.inProgressAmt, r.unpaidAmt].map((n, i) => <td key={i} className={table.num}>{won(n)}</td>)}
+                      {[r.purchasedAmt, r.deductedAmt, r.paidAmt, r.inProgressAmt, r.unpaidAmt].map((n, i) => <td key={i} className={table.num}>{money(n, r.currencyCd)}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -104,6 +104,12 @@ export function PurchaseLedgerPage() {
       )}
     </>
   );
+}
+
+/** 통화마다 한 줄. 통화별 합계가 없는 응답이면 원화만 */
+function Amounts({ list, krw, k }: { list?: CurrencyAmount[]; krw: number; k: "payableAmt" | "uninspectedAmt" }) {
+  const rows = (list ?? []).filter((a) => a[k] !== 0);
+  return rows.length === 0 ? won(list ? 0 : krw) : rows.map((a) => <div key={a.currencyCd}>{money(a[k], a.currencyCd)}</div>);
 }
 
 /** 원장 한 줄의 앞 일곱 칸. 원장, 지급 작성, 지급 상세가 함께 쓴다 */
@@ -119,8 +125,8 @@ export function LedgerCells({ l, order }: { l: LedgerRow; order: boolean }) {
         {l.originalPurchaseLedgerId != null && <span className={styles.muted}> 원래 행 #{l.originalPurchaseLedgerId}</span>}
       </td>
       <td className={table.num}>{num(l.ledgerQty)}</td>
-      <td className={table.num}>{won(l.krwAmt)}</td>
-      <td className={table.nowrap}>{l.vendorReturnNo ? (order ? <Link to={`/vendor-returns/${l.vendorReturnNo}`}>{l.vendorReturnNo}</Link> : l.vendorReturnNo) : (l.receiptNo ?? "-")}</td>
+      <td className={table.num}>{ledgerMoney(l)}{currencyOf(l) !== "KRW" && <><br /><small className={styles.muted}>{won(l.krwAmt)}, 산 날 환율 {num(l.exchangeRateVal)}</small></>}</td>
+      <td className={table.nowrap}>{l.vendorReturnNo ? (order ? <Link to={`/vendor-returns/${l.vendorReturnNo}`}>{l.vendorReturnNo}</Link> : l.vendorReturnNo) : (l.billOfLadingNo ?? l.receiptNo ?? "-")}</td>
     </>
   );
 }

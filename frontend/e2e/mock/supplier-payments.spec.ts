@@ -19,8 +19,17 @@ const payment = (status: string, actions: Record<string, string | null> = {}, ov
   statusHistory: [{ changedAt: "2026-12-25T10:00:00", beforeStatusCd: "SUPPLIER_CONFIRMED", afterStatusCd: status, reasonCn: null, adminNm: "정재무" }], actions, ...over,
 });
 
-async function base(page: Page, perms: string[], first = [ledger(1), L, CUT]) {
+const account = (over: Record<string, unknown> = {}) => ({
+  supplierBankAccountId: 11, supplierVendorId: 7, supplierNm: "한빛어패럴", accountSn: 1, accountVer: 1, currencyCd: "KRW", bankCd: "004", accountHolderNm: "한빛어패럴", maskedAccountNo: "**********1234", supplierBankAccountStatusCd: "APPROVED",
+  applyStartAt: "2026-12-01T10:00:00", changeRequestedAt: "2026-11-30T10:00:00", changeReasonCn: "첫 등록", registeredByAdminUserId: 91, registeredByAdminNm: "정재무", verifiedByAdminUserId: 92, verifiedByAdminNm: "김생산",
+  approvedByAdminNm: "윤승인", createdAt: "2026-11-30T11:00:00", rowVer: 3, sharedYn: "N", ...over,
+});
+async function base(page: Page, perms: string[], first = [ledger(1), L, CUT], accounts = [account()]) {
   await adminSession(page, perms);
+  await page.route("**/api/admin/supplier-bank-accounts?*", (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    return json(r, accounts.filter((a) => !q.get("statusCd") || a.supplierBankAccountStatusCd === q.get("statusCd")));
+  });
   await page.route("**/api/admin/purchase-ledger/payable-suppliers", (r) => json(r, [{ supplierVendorId: 7, supplierNm: "한빛어패럴", ledgerCnt: 3, payableAmt: 6000000, uninspectedAmt: 684000, nearestLegalDueDt: "2026-12-20", legalOverdue: true }]));
   const s = { rows: first as unknown[] };
   await page.route("**/api/admin/purchase-ledger/payable?*", (r) => json(r, payable(s.rows)));
@@ -28,7 +37,7 @@ async function base(page: Page, perms: string[], first = [ledger(1), L, CUT]) {
   await page.route("**/api/admin/supplier-payments?*", (r) => json(r, { page: 1, size: 20, totalCnt: 1, alerts: { legalOverdueCnt: 1, resultUnknownCnt: 1 }, items: [payment("REQUESTED")] }));
   return s;
 }
-const QUOTE = { supplyAmt: 3686000, suggestedVatAmt: 368600, paymentAmt: 4054600, subcontractActApplied: true, dueBaseTypeCd: "RECEIPT_DATE", dueBaseDt: "2026-12-20", legalDueDt: "2027-02-18", purchasedAmt: 3800000, deductedAmt: -114000, deemedQty: 0, receivingAccount: null };
+const QUOTE = { supplyAmt: 3686000, suggestedVatAmt: 368600, paymentAmt: 4054600, subcontractActApplied: true, dueBaseTypeCd: "RECEIPT_DATE", dueBaseDt: "2026-12-20", legalDueDt: "2027-02-18", purchasedAmt: 3800000, deductedAmt: -114000, deemedQty: 0 };
 const box = (page: Page, name: RegExp) => page.getByRole("checkbox", { name });
 const pick = async (page: Page, name: string, option: string) => { await page.getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option, exact: true }).click(); };
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
@@ -52,7 +61,6 @@ test("작성: 검수를 마친 대금과 승인된 차감만 미리 고르고, �
   await expect(save).toBeDisabled();
   await page.getByRole("button", { name: "금액 확인" }).click();
   await expect(page.getByText("4,054,600원")).toBeVisible();
-  await expect(page.getByText("등록된 계좌가 없습니다.", { exact: false })).toBeVisible();
   await expect(save).toBeEnabled();
   await page.getByLabel("약정 지급일").fill("2027-03-01");   // 법정 기한보다 늦음
   await expect(save).toBeDisabled();
@@ -110,6 +118,52 @@ test("고치기: 이미 담긴 대금이 골라져 있고 지급 번호를 함�
   await page.getByRole("button", { name: "금액 확인" }).click();
   await expect(page.getByRole("button", { name: "저장", exact: true })).toBeEnabled();
   expect(urls[0]).toContain("paymentNo=SP2612-0001");
+});
+
+test("지급 요청: 그 통화의 사용 중인 계좌를 함께 보내고, 없으면 요청할 수 없다", async ({ page }) => {
+  const list = [account()];
+  await base(page, WRITER, [ledger(1)], list);
+  let sent: unknown;
+  await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, payment("SUPPLIER_CONFIRMED", { request: null })));
+  await page.route("**/api/admin/supplier-payments/SP2612-0001/request", (r) => { sent = r.request().postDataJSON(); return json(r, payment("REQUESTED")); });
+  await page.goto(`${ADMIN}/supplier-payments/SP2612-0001`);
+  await expect(page.getByText("지급을 요청할 때 정합니다")).toBeVisible();
+  list[0] = account({ currencyCd: "USD" });
+  await page.getByRole("button", { name: "지급 요청" }).click();
+  const d = dialog(page, "지급 요청"), go = d.getByRole("button", { name: "지급 요청" });
+  await expect(d).toContainText("사용 중인 KRW 계좌가 없어 요청할 수 없습니다.");
+  await expect(go).toBeDisabled();
+  list[0] = account();
+  await page.reload();
+  await page.getByRole("button", { name: "지급 요청" }).click();
+  await expect(d.getByRole("combobox", { name: "받을 계좌" })).toContainText("KB국민은행 **********1234");
+  await go.click();
+  await expect(page.getByRole("status").first()).toContainText("지급을 요청했습니다.");
+  expect(sent).toEqual({ rowVer: 4, supplierBankAccountId: 11 });
+});
+
+test("외화: 한 지급에 한 통화만 담고, 나간 원화를 적어야 완료된다", async ({ page }) => {
+  const usd = { currencyCd: "USD", foreignAmt: 2800, exchangeRateVal: 1381.5, krwAmt: 3868200, subcontractActAppliedYn: "N", legalDueDt: null };
+  await base(page, [...WRITER, `${M}:APPROVE`], [ledger(1), ledger(9, usd)]);
+  await page.goto(`${ADMIN}/supplier-payments/new?supplierId=7`);
+  await expect(box(page, /3,800,000원 담기/)).toBeChecked();
+  await expect(box(page, /USD 2,800.00 담기/)).toBeDisabled();
+  await box(page, /3,800,000원 담기/).uncheck();
+  await box(page, /USD 2,800.00 담기/).check();
+  await expect(box(page, /3,800,000원 담기/)).toBeDisabled();
+  let body = "";
+  await page.route("**/api/admin/supplier-payments/SP2612-0001", (r) => json(r, payment("SENDING", { complete: null }, { currencyCd: "USD", paymentForeignAmt: 2800, paymentKrwAmt: null, vatAmt: null, ledgerTotalKrwAmt: 3868200, accountSn: 2, accountVer: 1, bankIdentifierCd: "DEMOUS33", maskedAccountNo: "***0001", accountHolderNm: "SAIGON", supplierBankAccountStatusCd: "APPROVED" })));
+  await page.route("**/api/admin/supplier-payments/SP2612-0001/transfer/paid", (r) => { body = r.request().postDataBuffer()?.toString("latin1") ?? ""; return json(r, payment("PAID")); });
+  await page.goto(`${ADMIN}/supplier-payments/SP2612-0001`);
+  await expect(page.getByText("DEMOUS33 ***0001, SAIGON, 계좌 2, 버전 1")).toBeVisible();
+  await page.getByRole("button", { name: "나갔습니다" }).click();
+  const d = dialog(page, "은행에서 나갔음"), go = d.getByRole("button", { name: "지급 완료로 적기" });
+  await d.locator("input[type=file]").setInputFiles({ name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await d.getByRole("checkbox").check();
+  await expect(go).toBeDisabled();
+  await d.getByLabel("은행에서 실제로 나간 원화 (필수)").fill("3890000");
+  await go.click();
+  await expect.poll(() => body).toContain("3890000");
 });
 
 test("요청자는 승인할 수 없고, 다른 승인자는 최종 금액을 보고 승인한다", async ({ page }) => {

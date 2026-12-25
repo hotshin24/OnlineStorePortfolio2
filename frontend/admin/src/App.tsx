@@ -67,6 +67,8 @@ import { PurchaseOrderEditPage, PurchaseOrderNewPage } from "./pages/purchase-or
 import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderListPage";
 import { InspectionPage } from "./pages/receipts/InspectionPage";
 import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
+import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { SupplierAccountCheckPage } from "./pages/suppliers/SupplierAccountCheckPage";
 import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
 import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
 import { SupplierPaymentListPage } from "./pages/payables/SupplierPaymentListPage";
@@ -207,6 +209,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   // 4차 생산·구매 (30번)
   SCM_SUPPLIER: [
     { path: "suppliers", element: <SupplierListPage /> },
+    { path: "supplier-account-checks", element: <SupplierAccountCheckPage /> },
     { path: "suppliers/new", element: <SupplierNewPage /> },
     { path: "suppliers/:vendorId", element: <SupplierDetailPage /> },
   ],
@@ -226,6 +229,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "supplier-payments/:paymentNo", element: <SupplierPaymentDetailPage /> },
     { path: "supplier-payments/:paymentNo/edit", element: <SupplierPaymentEditPage /> },
     { path: "purchase-ledger", element: <PurchaseLedgerPage /> },
+    { path: "supplier-bank-accounts", element: <SupplierAccountListPage /> },   // 지급 계좌 (IM-1599 A)
   ],
   SCM_IMPORT_COST: [{ path: "receipt-costs", element: <ReceiptCostListPage /> }],
   SCM_WAREHOUSE_WORK: [

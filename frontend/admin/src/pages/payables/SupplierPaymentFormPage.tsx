@@ -9,14 +9,13 @@ import { SectionCard } from "../../components/ui/SectionCard";
 import { label, SUPPLIER_PAYMENT_DUE_BASE, SUPPLIER_PAYMENT_TYPE } from "../../config/codes";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
-import { date, num, won } from "../../lib/format";
+import { date, money, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
 import {
-  createPayment, editPayment, fetchPayable, fetchPayableSuppliers, fetchPayment, productName, quotePayment, splitLedger, usePaymentAction, type PayableRow, type PaymentDetail, type PaymentForm, type Quote,
+  createPayment, currencyOf, editPayment, fetchPayable, fetchPayableSuppliers, fetchPayment, ledgerMoney, productName, quotePayment, splitLedger, usePaymentAction, type PayableRow, type PaymentDetail, type PaymentForm, type Quote,
 } from "../../lib/supplierPayments";
 import { Forbidden } from "../MenuPage";
 import { LedgerCells } from "./PurchaseLedgerPage";
-import { accountText } from "./PayableTabs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -62,8 +61,11 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
   const mine: PayableRow[] = (p?.ledgers ?? []).map((l) => ({ ...l, payableQty: l.ledgerQty, deemedQty: 0, preselect: true }));   // 이미 이 지급에 담긴 대금
   const rows = [...mine, ...(payable.data?.ledgers ?? [])];
   const free = new Map(rows.map((l) => [l.purchaseLedgerId, l]));
-  const first = p ? mine : rows.filter((l) => l.preselect);
+  const ready = rows.filter((l) => l.preselect);
+  const first = p ? mine : ready.filter((l) => currencyOf(l) === currencyOf(ready[0]));   // 한 지급에는 한 통화만
   const chosen = new Set([...(picked ?? first.map((l) => l.purchaseLedgerId))].filter((id) => free.has(id)));
+  const currency = rows.filter((l) => chosen.has(l.purchaseLedgerId)).map(currencyOf)[0];
+  const mixed = new Set(rows.map(currencyOf)).size > 1;
   const choose = (next: Set<number>, text = "") => { setPicked(next); setQuote(null); setNotice(text); };
   const toggle = (l: PayableRow) => {
     const next = new Set(chosen), on = !next.has(l.purchaseLedgerId);
@@ -102,7 +104,7 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
         <SectionCard title="담을 대금">
           {!supplier ? <p>협력사를 고르면 담을 수 있는 대금이 나옵니다.</p> : (
             <>
-              <p className={form.small}>검수를 마친 대금과 승인된 차감만 미리 골라 두었습니다. 원장의 금액은 고칠 수 없습니다.</p>
+              <p className={form.small}>검수를 마친 대금과 승인된 차감만 미리 골라 두었습니다. 원장의 금액은 고칠 수 없습니다.{mixed && " 한 지급에는 한 통화만 담습니다. 다른 통화를 담으려면 고른 것을 먼저 빼세요."}</p>
               <div className={table.wrap} tabIndex={0} role="region" aria-label="담을 대금">
                 <table className={table.table}>
                   <thead><tr><th scope="col">담기</th><th scope="col">발생 일시</th><th scope="col">발주 번호</th><th scope="col">상품</th><th scope="col">사건</th><th scope="col" className={table.num}>수량</th><th scope="col" className={table.num}>금액</th><th scope="col">근거</th><th scope="col">법정 기한</th><th scope="col">확인할 것</th></tr></thead>
@@ -113,7 +115,7 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
                       const why = `why-${l.purchaseLedgerId}`, d = l.deliveryKey ? payable.data?.deliveries[l.deliveryKey] : undefined;
                       return (
                         <tr key={l.purchaseLedgerId} aria-invalid={stuck.includes(l.purchaseLedgerId) || undefined}>
-                          <td><input type="checkbox" aria-label={`${productName(l)} ${won(l.krwAmt)} 담기`} aria-describedby={why} checked={chosen.has(l.purchaseLedgerId)} disabled={!!l.blockedReason && !chosen.has(l.purchaseLedgerId)} onChange={() => toggle(l)} /></td>
+                          <td><input type="checkbox" aria-label={`${productName(l)} ${ledgerMoney(l)} 담기`} aria-describedby={why} checked={chosen.has(l.purchaseLedgerId)} disabled={!chosen.has(l.purchaseLedgerId) && (!!l.blockedReason || (!!currency && currencyOf(l) !== currency))} onChange={() => toggle(l)} /></td>
                           <LedgerCells l={l} order={can(me, "SCM_PURCHASE_ORDER")} />
                           <td className={table.nowrap}>{date(l.legalDueDt)}</td>
                           <td id={why}>
@@ -138,13 +140,14 @@ function PaymentEditor({ p, firstSupplier }: { p?: PaymentDetail; firstSupplier:
           <div aria-live="polite">
             {quote ? (
               <InfoList rows={[
-                ["매입", won(quote.purchasedAmt)], ["차감", won(quote.deductedAmt)], ["공급가액", won(quote.supplyAmt)], ["제안 세액 (10%)", won(quote.suggestedVatAmt)], ["최종 송금 예정액", <b key="t">{won(quote.paymentAmt)}</b>],
+                ["매입", money(quote.purchasedAmt, quote.currencyCd)], ["차감", money(quote.deductedAmt, quote.currencyCd)], ["공급가액", money(quote.supplyAmt, quote.currencyCd)],
+                ...(currencyOf(quote) === "KRW" ? [["제안 세액 (10%)", won(quote.suggestedVatAmt)] as [string, string]] : [["매입한 날의 원화 합계", won(quote.ledgerTotalKrwAmt)] as [string, string]]), ["최종 송금 예정액", <b key="t">{money(quote.paymentAmt, quote.currencyCd)}</b>],
                 ["하도급법", quote.subcontractActApplied ? "적용" : "적용 안 됨"], ["법정 기한", quote.legalDueDt ? `${date(quote.legalDueDt)} (${label(SUPPLIER_PAYMENT_DUE_BASE, quote.dueBaseTypeCd)} ${date(quote.dueBaseDt)}부터)` : "-"],
-                ["수취 계좌", accountText(quote.receivingAccount)], ...(quote.deemedQty > 0 ? [["합격 간주로 담는 수량", `${num(quote.deemedQty)}장`] as [string, string]] : []),
+                ...(quote.deemedQty > 0 ? [["합격 간주로 담는 수량", `${num(quote.deemedQty)}장`] as [string, string]] : []),
               ]} />
             ) : <p>고른 대금의 합계와 기한은 [금액 확인]을 누르면 서버가 계산합니다.</p>}
           </div>
-          <p className={form.small}>세금계산서는 협력사가 금액을 확인한 뒤 적습니다. 세액이 다르면 보낼 돈이 바뀝니다.</p>
+          <p className={form.small}>세금계산서나 거래명세서는 협력사가 금액을 확인한 뒤 적습니다. 받을 계좌는 지급을 요청할 때 정합니다.</p>
           {error ? <p className={form.alert} role="alert">{errorText(error)}</p> : null}
           {missing.length > 0 && <button type="button" className={styles.tool} onClick={() => { price.reset(); choose(new Set([...chosen, ...missing]), "빠진 줄을 함께 골랐습니다."); }}>빠진 {num(missing.length)}줄 함께 고르기</button>}
           <div className={styles.buttons}>
