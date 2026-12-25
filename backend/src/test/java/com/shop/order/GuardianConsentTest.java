@@ -302,6 +302,7 @@ class GuardianConsentTest {
         } finally {
             revoked.countDown();
             ex.shutdown();
+            assertThat(ex.awaitTermination(40, TimeUnit.SECONDS)).as("뒤에서 도는 승인이 끝난 뒤에 자료를 지운다").isTrue();
         }
         assertThat(payStatus(p)).isEqualTo("APPROVED:-");
         assertThat(orderStatus(no)).isEqualTo("SHIPMENT_REQUESTED");
@@ -399,6 +400,7 @@ class GuardianConsentTest {
             return new ArrayList<>(List.of(get(fs.get(0)), get(fs.get(1))));
         } finally {
             ex.shutdown();
+            assertThat(ex.awaitTermination(40, TimeUnit.SECONDS)).as("뒤에서 도는 승인이 끝난 뒤에 자료를 지운다").isTrue();
         }
     }
 }
