@@ -54,12 +54,12 @@ class ProductionPlanTest {
             {"STATUS_HIST_ID", "SYS_STATUS_HIST"}, {"DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG"}};
     final long[] max = new long[KEYS.length];
     String styleNo;
-    long styleId = 1;
+    long styleId = 3;   // 시험 자료에 생산 계획과 목표 원가가 없는 상품
 
     @BeforeEach
     void save() {
         for (int i = 0; i < KEYS.length; i++) max[i] = jdbc.queryForObject("SELECT COALESCE(MAX(" + KEYS[i][0] + "), 0) FROM " + KEYS[i][1], Long.class);
-        styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 1", String.class);
+        styleNo = jdbc.queryForObject("SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = 3", String.class);
     }
 
     @AfterEach
@@ -108,8 +108,8 @@ class ProductionPlanTest {
     @Test
     @DisplayName("시즌 예산: 고치면 승인이 풀리고 까닭이 남는다. 같은 시즌과 브랜드에 하나뿐이고 라인에는 만들 수 없다. 마감이 지난 리오더는 표시된다")
     void seasonBudget() {
-        long season = jdbc.queryForObject("SELECT SEASON_ID FROM PRD_STYLE WHERE STYLE_ID = 1", Long.class);
-        long brand = jdbc.queryForObject("SELECT COALESCE(b.PARENT_BRAND_ID, b.BRAND_ID) FROM PRD_STYLE s JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID WHERE s.STYLE_ID = 1", Long.class);
+        long season = jdbc.queryForObject("SELECT MIN(SEASON_ID) FROM PRD_SEASON WHERE SEASON_ID NOT IN (SELECT SEASON_ID FROM SCM_SEASON_PLAN)", Long.class);   // 시험 자료에 예산이 없는 시즌
+        long brand = jdbc.queryForObject("SELECT COALESCE(b.PARENT_BRAND_ID, b.BRAND_ID) FROM PRD_STYLE s JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID WHERE s.STYLE_ID = 3", Long.class);
         SeasonForm f = budget(100_000_000);
         long id = as(MAKER, () -> seasons.create(MAKER, season, brand, f));
         code(MAKER, () -> seasons.create(MAKER, season, brand, f), ErrorCode.PRODUCTION_PLAN_STATE_CONFLICT);

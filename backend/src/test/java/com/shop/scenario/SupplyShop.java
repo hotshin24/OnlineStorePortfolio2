@@ -29,7 +29,9 @@ abstract class SupplyShop extends PickupShop {
     static final String DEMO_ACCOUNT = "00000000101234";
 
     /** 시험 자료에 처음부터 있는 다른 협력사의 매입(니트 2차 7장, 11-26)은 지급에 담기지 않아 1월이면 기한을 넘긴다. 이 한 줄만 뺀다 */
-    static final String SEED_OVERDUE = "PAYABLE_LEGAL_OVERDUE[\"SCM_PURCHASE_LEDGER:6\"]";
+    /** 시험 자료에 처음부터 있던 것: 기한 지난 매입 한 줄, 승인 기록 없이 넣은 계좌 셋, 원장 없이 넣은 운영자재 구매 예정 하나 */
+    static final java.util.Set<String> SEED_VIOLATIONS = java.util.Set.of("PAYABLE_LEGAL_OVERDUE[\"SCM_PURCHASE_LEDGER:6\"]",
+            "ACCOUNT_PROOF[\"SCM_SUPPLIER_BANK_ACCOUNT:1\",\"SCM_SUPPLIER_BANK_ACCOUNT:3\",\"SCM_SUPPLIER_BANK_ACCOUNT:4\"]", "SUPPLY_PURCHASE_QTY[\"INV_INBOUND_PLAN:4\"]");
 
     @Autowired SourcingDailyCheckService sourcingCheck;
 
@@ -125,7 +127,7 @@ abstract class SupplyShop extends PickupShop {
         List<String> found = new ArrayList<>();
         JsonNode checks = JSON.readTree(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = ?", String.class, run.batchRunId)).get("checks");
         assertThat(checks).isNotEmpty();
-        checks.forEach(c -> { if (c.get("violations").asLong() > 0 && !SEED_OVERDUE.equals(c.get("rule").asString() + c.get("rows"))) found.add(c.toString()); });
+        checks.forEach(c -> { if (c.get("violations").asLong() > 0 && !SEED_VIOLATIONS.contains(c.get("rule").asString() + c.get("rows"))) found.add(c.toString()); });
         return found;
     }
 
