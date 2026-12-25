@@ -125,9 +125,14 @@ CASES += [
 # 조정 요청 (V166, IM-1603 A). 위의 사례는 원장만 바꾸므로, 승인된 요청을 원장에 맞춰 다시 만들어 요청 규칙이 먼저 걸리지 않게 한다
 AQ = ST + 'ADJUSTMENT_REQUEST'
 _QC = 'LEDGER_KEY_VAL ADJUSTMENT_TYPE_CD ADJUSTMENT_AMT CURRENCY_CD FOREIGN_AMT ADJUSTMENT_YM ORIGINAL_YM ACCOUNT_CD CORRECTION_YN ORIGINAL_ADJUSTMENT_LEDGER_ID RECONCILIATION_DIFFERENCE_ID SOURCE_TABLE_NM SOURCE_ROW_ID OCCURRED_AT REASON_CN REQUESTED_BY_ADMIN_USER_ID'.replace(' ', ', ')
+# 외화 회수의 입금 확인서(CARGO_RECOVERY_SLIP)는 원장과 통장에서 거꾸로 만들어, 앞의 사례에서 이 규칙이 먼저 걸리지 않게 한다. 확인서가 틀린 사례는 아래에 따로 있다
+_K = lambda n: f"SUBSTRING_INDEX(SUBSTRING_INDEX({AL}.LEDGER_KEY_VAL, ':', {n}), ':', -1)"
+_SLIP = (f"IF({AL}.FOREIGN_AMT IS NULL, JSON_ARRAY(JSON_OBJECT('path', 's23.pdf')), JSON_ARRAY(JSON_OBJECT('path', 's23.pdf', 'bankRate', ROUND({AL}.ADJUSTMENT_AMT / {AL}.FOREIGN_AMT, 6), "
+         f"'feeAmt', COALESCE((SELECT SUM(f.ADJUSTMENT_AMT) FROM {AL} f WHERE f.LEDGER_KEY_VAL = CONCAT('RECOVERY_FEE:', {_K(2)}, ':', {_K(3)}, ':', {_K(4)})), 0), "
+         f"'depositAmt', (SELECT b.TRANSACTION_AMT FROM {BK} b WHERE b.COMPANY_ACCOUNT_CD = {_K(3)} AND b.BANK_TRANSACTION_NO = {_K(4)}))))")
 _DEL = f"DELETE FROM {AQ} WHERE ADJUSTMENT_REQUEST_STATUS_CD = 'APPROVED';"
 _INS = (f"INSERT INTO {AQ} (ADJUSTMENT_REQUEST_NO, ADJUSTMENT_REQUEST_STATUS_CD, {_QC}, EVIDENCE_JSON, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, ADJUSTMENT_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY) "
-        f"SELECT CONCAT('AR9901-', LPAD(ADJUSTMENT_LEDGER_ID, 4, '0')), 'APPROVED', {_QC}, JSON_ARRAY(JSON_OBJECT('path', 's23.pdf')), OCCURRED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ADJUSTMENT_LEDGER_ID, 'BATCH', 'S23' "
+        f"SELECT CONCAT('AR9901-', LPAD(ADJUSTMENT_LEDGER_ID, 4, '0')), 'APPROVED', {_QC}, {_SLIP}, OCCURRED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ADJUSTMENT_LEDGER_ID, 'BATCH', 'S23' "
         f"FROM {AL} WHERE APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND ADJUSTMENT_TYPE_CD <> 'FOREIGN_EXCHANGE_DIFFERENCE' AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR CORRECTION_YN = 'Y');")
 CASES = [(d, (_DEL + s + _INS) if AL in s else s, w) for d, s, w in CASES]
 Q1 = 'ADJUSTMENT_REQUEST_ID = 1'
@@ -144,7 +149,7 @@ CASES += [
  ('요청: 사람이 직접 올린 요청의 증빙이 []', X(AQ, 'EVIDENCE_JSON = JSON_ARRAY()', 'ADJUSTMENT_REQUEST_ID = 11'), '막힘'),
  ('요청: 사람이 직접 올린 요청의 증빙이 없음', X(AQ, 'EVIDENCE_JSON = NULL', 'ADJUSTMENT_REQUEST_ID = 11'), '막힘'),
  ('요청: 사람이 직접 올린 요청의 증빙이 배열이 아님', X(AQ, "EVIDENCE_JSON = JSON_OBJECT('path', 'a.pdf')", 'ADJUSTMENT_REQUEST_ID = 11'), '막힘'),
- ('요청: 원천이 있는 회수 요청은 증빙이 없어도 됨', X(AQ, 'EVIDENCE_JSON = NULL', 'ADJUSTMENT_REQUEST_ID = 3'), 'OK'),
+ ('요청: 외화 회수의 요청에 증빙이 없음 (WC-455 A 뒤로는 확인서가 있어야 함)', X(AQ, 'EVIDENCE_JSON = NULL', 'ADJUSTMENT_REQUEST_ID = 3'), '규칙'),
  ('회수: 외화로 손실보다 많이 받음 (1,300달러를 받고 1,240달러는 손실)', _DEL + X(LC, "ACCEPTED_FOREIGN_AMT = 1240, DECISION_REASON_CN = NULL, RECEIVED_FOREIGN_AMT = 1300, RECEIVED_KRW_AMT = 1807000, LOSS_CLAIM_STATUS_CD = 'OVER_RECEIVED'", '1=1')
   + X(AL, 'FOREIGN_AMT = -1300, ADJUSTMENT_AMT = -1807000', 'ADJUSTMENT_LEDGER_ID = 3') + X(BK, 'TRANSACTION_AMT = 1797000', 'BANK_TRANSACTION_ID = 4') + _INS, '규칙'),
  ('요청: 요청한 사람이 승인', X(AQ, 'DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID', Q1), '막힘'),
@@ -158,6 +163,37 @@ CASES += [
  ('제휴: 이체 번호가 다름', X(BK, "TRANSFER_REFERENCE_NO = 'AF2610-9999'", 'BANK_TRANSACTION_ID = 5'), '규칙'),
  ('제휴: 같은 지급을 출금 두 건과 맞춤 (두 번 보냄)', copy(BK, 'BANK_TRANSACTION_ID', 5, BANK_TRANSACTION_NO="'S23-AF'"), '막힘'),
  ('제휴: 지급을 입금과 맞춤', X(BK, "BANK_DIRECTION_CD = 'DEPOSIT'", 'BANK_TRANSACTION_ID = 5'), '막힘'),
+]
+
+# 입금 확인서 (CARGO_RECOVERY_SLIP)와 덜 받고 종결한 청구 (27번 5cb6f2816)
+Q3 = 'ADJUSTMENT_REQUEST_ID = 3'
+EV = lambda *o: 'EVIDENCE_JSON = JSON_ARRAY(' + ', '.join(o) + ')'
+SL = lambda r=1400, f=10000, d=830000: f"JSON_OBJECT('path', 's.pdf', 'bankRate', {r}, 'feeAmt', {f}, 'depositAmt', {d})"
+WAIT = lambda ev, **k: copy(AQ, 'ADJUSTMENT_REQUEST_ID', 3, ADJUSTMENT_REQUEST_NO="'AR2612-9002'", LEDGER_KEY_VAL="'LOSS_RECOVERY:LC2611-0001:OPERATING:OP20261220-0002:2'", ADJUSTMENT_AMT=-560000, FOREIGN_AMT=-400, ADJUSTMENT_REQUEST_STATUS_CD="'REQUESTED'",
+  DECIDED_BY_ADMIN_USER_ID='NULL', DECIDED_AT='NULL', DECISION_REASON_CN='NULL', ADJUSTMENT_LEDGER_ID='NULL', EVIDENCE_JSON=ev, **k)
+SHORT = X(LC, "LOSS_CLAIM_STATUS_CD = 'CLOSED_SHORT', CLOSED_AT = '2026-12-15 10:00:00', CLOSE_REASON_CN = '일부만 지급', CLOSE_APPROVED_BY_ADMIN_USER_ID = 12", 'CARGO_LOSS_CLAIM_ID = 1')
+def again(usd, krw, claim):
+    """첫 청구에서 600달러를 받고 끝낸 뒤 새 청구로 usd를 받음. 요청과 확인서, 통장까지 모두 앞뒤가 맞는 자료"""
+    return (_DEL + SHORT + NEW(LOSS_ITEM_JSON=f"JSON_ARRAY(JSON_OBJECT('cargoShipmentItemId', 1, 'lostQty', 20, 'claimForeignAmt', {claim}, 'adjustmentLedgerId', 2))", CLAIM_FOREIGN_AMT=claim, CLAIM_KRW_AMT=claim * 1390, CLOSE_APPROVED_BY_ADMIN_USER_ID="NULL", ACCEPTED_FOREIGN_AMT=usd, DECISION_REASON_CN='NULL',
+      RECEIVED_FOREIGN_AMT=usd, RECEIVED_KRW_AMT=krw, LOSS_CLAIM_STATUS_CD="'RECEIVED'", CLOSED_AT="'2026-12-20 12:00:00'", CLOSE_REASON_CN='NULL') + ' SET @c = LAST_INSERT_ID();'
+      + copy(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'LOSS_RECOVERY:LC2612-0009:OPERATING:OP20261220-0002:2'", ADJUSTMENT_AMT=-krw, FOREIGN_AMT=-usd, SOURCE_ROW_ID='@c')
+      + copy(BK, 'BANK_TRANSACTION_ID', 4, BANK_TRANSACTION_NO="'OP20261220-0002'", TRANSACTION_AMT=krw, MATCHED_ROW_ID='@c') + _INS)
+CASES += [
+ ('확인서: 수수료를 숨기고 830,000원만 적었는데 확인서는 옳음', _DEL + f"DELETE FROM {AL} WHERE ADJUSTMENT_LEDGER_ID = 4;" + X(AL, 'ADJUSTMENT_AMT = -830000', 'ADJUSTMENT_LEDGER_ID = 3') + X(LC, 'RECEIVED_KRW_AMT = 830000', '1=1') + _INS
+  + X(AQ, EV(SL()), "LEDGER_KEY_VAL LIKE 'LOSS_RECOVERY:LC2611-0001:%'"), '규칙'),
+ ('확인서: 환율의 자릿수를 잘못 옮김 (14,000)', X(AQ, EV(SL(r=14000)), Q3), '규칙'),
+ ('확인서: 환율이 0', X(AQ, EV(SL(r=0)), Q3), '규칙'),
+ ('확인서: 확인서가 두 장이고 둘째 장의 환율이 다름', X(AQ, EV(SL(), SL(r=1390)), Q3), '규칙'),
+ ('확인서: 둘째 장에 환율이 없고 수수료가 50,000원', X(AQ, EV(SL(), "JSON_OBJECT('path', 'b.pdf', 'feeAmt', 50000)"), Q3), '규칙'),
+ ('확인서: 세 값이 두 장에 나뉘어 있음', X(AQ, EV("JSON_OBJECT('path', 'a.pdf', 'bankRate', 1400)", "JSON_OBJECT('path', 'b.pdf', 'feeAmt', 10000, 'depositAmt', 830000)"), Q3), '규칙'),
+ ('확인서: 앞에 값이 없는 다른 증빙이 있음', X(AQ, EV("JSON_OBJECT('path', 'photo.jpg')", SL()), Q3), 'OK'),
+ ('확인서: 값이 글자 "1400"', X(AQ, EV(SL("'1400'", "'10000'", "'830000'")), Q3), 'OK'),
+ ('확인서: 값이 쉼표가 든 글자 "1,400"', X(AQ, EV(SL("'1,400'")), Q3), '규칙'),
+ ('확인서: 승인 전 요청의 환율이 다름', WAIT(f"JSON_ARRAY({SL(1390, 0, 560000)})"), '규칙'),
+ ('확인서: 승인 전 요청에 확인서가 없음', WAIT("JSON_ARRAY(JSON_OBJECT('path', 'a.pdf'))"), '규칙'),
+ ('확인서: 승인 전의 옳은 요청 (통장은 아직)', WAIT(f"JSON_ARRAY({SL(1400, 0, 560000)})"), 'OK'),
+ ('다시 청구: 600달러를 받고 끝낸 뒤 남은 640달러를 새 청구로 받음', again(640, 896000, 640), 'OK'),
+ ('다시 청구: 600달러를 받고 끝낸 뒤 1,240달러를 또 받음 (손실보다 600달러 많음)', again(1240, 1736000, 1240), '규칙'),
 ]
 
 
