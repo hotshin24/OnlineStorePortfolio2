@@ -37,7 +37,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "SCM_SUPPLIER", name: "협력사", path: "/suppliers", screen: "관리자_생산소싱_화면.pdf", also: ["/supplier-account-checks"] },
       { code: "SCM_PURCHASE_ORDER", name: "발주", path: "/purchase-orders", screen: "관리자_생산소싱_화면.pdf", also: ["/purchase-order-changes"] },
       { code: "SCM_SUPPLIER_PAYMENT", name: "협력사 대금", path: "/supplier-payments", screen: "관리자_생산소싱_화면.pdf", also: ["/purchase-ledger", "/supplier-bank-accounts"] },
-      { code: "SCM_IMPORT_COST", name: "입고 원가", path: "/receipt-costs", screen: "관리자_생산소싱_화면.pdf", also: ["/cargo-loss-claims"] },
+      { code: "SCM_IMPORT_COST", name: "입고 원가", path: "/receipt-costs", screen: "관리자_생산소싱_화면.pdf", also: ["/cargo-shipments", "/landed-cost-charges", "/exchange-rates", "/cargo-loss-claims"] },
       { code: "SCM_WAREHOUSE_WORK", name: "입고·검수", path: "/receipts", screen: "관리자_창고_화면.pdf", also: ["/receipt-inspections", "/vendor-return-carry-outs"] },
     ],
   },

@@ -70,6 +70,12 @@ import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
 import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
 import { SupplyPurchaseDetailPage, SupplyPurchaseListPage } from "./pages/supplies/SupplyPurchasePages";
 import { SupplyTransferDetailPage, SupplyTransferListPage } from "./pages/supplies/SupplyTransferPages";
+import { CargoShipmentDetailPage } from "./pages/importing/CargoShipmentDetailPage";
+import { CargoShipmentListPage } from "./pages/importing/CargoShipmentListPage";
+import { CargoShipmentNewPage } from "./pages/importing/CargoShipmentNewPage";
+import { CustomsPage } from "./pages/importing/CustomsPage";
+import { ExchangeRatePage } from "./pages/importing/ExchangeRatePage";
+import { OrderChargePage } from "./pages/importing/OrderChargePage";
 import { SupplyItemPage } from "./pages/supplies/SupplyItemPage";
 import { SupplyStockDetailPage } from "./pages/supplies/SupplyStockDetailPage";
 import { SupplyStockListPage } from "./pages/supplies/SupplyStockListPage";
@@ -258,6 +264,12 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }],
   SCM_IMPORT_COST: [
+    { path: "cargo-shipments", element: <CargoShipmentListPage /> },   // 해외 조달 (4차, IM-1594 A·IM-1595 A)
+    { path: "cargo-shipments/new", element: <CargoShipmentNewPage /> },
+    { path: "cargo-shipments/:shipmentId", element: <CargoShipmentDetailPage /> },
+    { path: "cargo-shipments/:shipmentId/customs", element: <CustomsPage /> },
+    { path: "landed-cost-charges", element: <OrderChargePage /> },
+    { path: "exchange-rates", element: <ExchangeRatePage /> },
     { path: "receipt-costs", element: <ReceiptCostListPage /> },
     { path: "cargo-loss-claims", element: <CargoLossListPage /> },
     { path: "cargo-loss-claims/new", element: <CargoLossFormPage key="new" /> },

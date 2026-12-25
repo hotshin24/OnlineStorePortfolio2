@@ -1065,6 +1065,12 @@ export const SUPPLY_LEDGER_REASON: CodeList = [
 ];
 export const SUPPLY_PURCHASE_STATUS: CodeList = [["PLANNED", "오는 중"], ["PARTIALLY_RECEIVED", "일부 받음"], ["COMPLETED", "끝남"], ["CANCELED", "취소"]];
 export const SUPPLY_TRANSFER_STATUS: CodeList = [["IN_TRANSIT", "이동 중"], ["DONE", "끝남"], ["CANCELED", "취소"]];
+// 해외 조달 (4차, 30번, IM-1594 A·IM-1595 A)
+export const CARGO_STAGE: CodeList = [["SHIPPED", "운송 중"], ["ARRIVED", "도착"], ["DECLARED", "통관 중"], ["CLEARED", "통관 완료"]];
+export const TRANSPORT_MODE: CodeList = [["SEA", "해상"], ["AIR", "항공"], ["EXPRESS", "특송"]];
+export const LANDED_COST_TYPE: CodeList = [["SEA_FREIGHT", "해상 운임"], ["AIR_FREIGHT", "항공 운임"], ["DOMESTIC_FREIGHT", "국내 운임"], ["CUSTOMS_FEE", "통관 수수료"], ["CUSTOMS_DUTY", "관세"], ["INSURANCE", "보험료"], ["INSPECTION_FEE", "검사비"], ["OTHER", "기타"]];
+export const LANDED_CHARGE_STATUS: CodeList = [["RECEIVED", "받음"], ["ALLOCATED", "원가에 나눔"], ["CANCELED", "취소"]];
+export const RATE_TYPE: CodeList = [["BASE_RATE", "매매기준율"], ["CUSTOMS_RATE", "과세환율"]];
 // 해외 운송 손실 청구 (4차, 30번, IM-1607 A)
 export const LOSS_CLAIM_TYPE: CodeList = [["INSURANCE", "보험금"], ["DUTY_REFUND", "관세 환급"], ["CARRIER_COMPENSATION", "운송사 배상"]];
 export const LOSS_CLAIM_STATUS: CodeList = [["DRAFT", "작성 중"], ["SUBMITTED", "청구함"], ["DECIDED", "답 받음"], ["PARTIALLY_RECEIVED", "일부 받음"], ["RECEIVED", "모두 받음"], ["OVER_RECEIVED", "더 받음"], ["CLOSED_SHORT", "덜 받고 끝냄"], ["CANCELED", "취소"]];
