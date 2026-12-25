@@ -115,7 +115,7 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   await expect(page.locator("summary").filter({ hasText: "자식 2" })).toContainText("참여하지 못함 (권한 없음)");
   await expect(page.locator("main")).not.toContainText("NOT_PERMITTED");
   await expect(page.getByRole("row", { name: /orders_count/ })).toContainText("거절: 권한 없음");
-  await expect(page.locator("summary")).toHaveCount(2);
+  await expect(page.locator("summary"), "부모, 호출한 자식, 참여하지 못한 자식").toHaveCount(3);
   await page.locator("summary").nth(1).click();
   await expect(page.locator("details").nth(1).getByRole("table")).toContainText("추정");
   await page.waitForTimeout(2600);
