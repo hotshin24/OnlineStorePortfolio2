@@ -23,8 +23,8 @@ public final class AccountProofTestData {
             if (!accounts.findProofs(AccountProof.ACCOUNT, id).isEmpty()) return;
             SupplierBankAccountRow a = accounts.find(id);
             String no = "00000000101234";
-            jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET ACCOUNT_NUMBER_ENC = ?, ACCOUNT_NUMBER_HASH = ?, HASH_KEY_VER = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?",
-                    cipher.encrypt(SupplierBankAccountService.prefix(a) + no), hasher.hmac(hasher.currentVersion(), no), hasher.currentVersion(), id);
+            jdbc.update("UPDATE SCM_SUPPLIER_BANK_ACCOUNT SET ACCOUNT_NUMBER_ENC = ?, ACCOUNT_NUMBER_HASH = ?, MASKED_ACCOUNT_NO = ?, HASH_KEY_VER = ? WHERE SUPPLIER_BANK_ACCOUNT_ID = ?",
+                    cipher.encrypt(SupplierBankAccountService.prefix(a) + no), hasher.hmac(hasher.currentVersion(), no), SupplierBankAccountService.mask(no), hasher.currentVersion(), id);
             ActorContext.runAs(Actor.admin(a.approvedByAdminUserId), () -> proof.accountApproved(accounts.find(id), a.approvedByAdminUserId));
         });
     }

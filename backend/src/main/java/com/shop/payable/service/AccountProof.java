@@ -147,7 +147,7 @@ public class AccountProof {
 
     private Result approval(SupplierBankAccountRow a, Entry e) {
         String no = plainNumber(a);
-        if (no == null) return new Result("암호문이나 해시가 맞지 않음", null);
+        if (no == null) return new Result("암호문, 해시, 가린 번호가 서로 맞지 않음", null);
         String mac = mac(e, ACCOUNT, a.supplierBankAccountId, accountFields(a, no));
         return ProofSigner.same(mac, e.mac()) ? new Result(null, mac) : new Result("승인한 값과 다름", null);
     }
@@ -240,13 +240,14 @@ public class AccountProof {
 
     private static String plain(BigDecimal v) { return v == null ? null : v.stripTrailingZeros().toPlainString(); }
 
-    /** 이 협력사, 이 계좌, 이 버전의 암호문이고 해시 칸과도 맞을 때만 번호를 준다. 아니면 null */
+    /** 이 협력사, 이 계좌, 이 버전의 암호문이고 해시 칸, 가린 번호와도 맞을 때만 번호를 준다. 아니면 null */
     private String plainNumber(SupplierBankAccountRow a) {
         try {
             String plain = cipher.decryptToString(a.accountNumberEnc), p = SupplierBankAccountService.prefix(a);
             if (!plain.startsWith(p)) return null;
             String no = plain.substring(p.length());
-            return MessageDigest.isEqual(hasher.hmac(a.hashKeyVer, no), a.accountNumberHash) ? no : null;
+            // 화면이 사람에게 보이는 번호는 가린 값뿐이다. 이것만 바뀌어도 은행에서 틀린 끝자리를 보게 되므로 함께 견준다 (23번)
+            return MessageDigest.isEqual(hasher.hmac(a.hashKeyVer, no), a.accountNumberHash) && SupplierBankAccountService.mask(no).equals(a.maskedAccountNo) ? no : null;
         } catch (RuntimeException e) {   // 암호문이 고쳐졌으면 복호화가 실패한다
             return null;
         }

@@ -271,7 +271,7 @@ public class SupplierBankAccountService {
     /** 암호문이 이 협력사, 이 계좌, 이 버전의 것인지. 다른 행의 암호문이나 해시를 DB에서 옮겨 넣었으면 여기서 멈춘다 */
     private void requireBound(SupplierBankAccountRow a) {
         String plain = cipher.decryptToString(a.accountNumberEnc), p = prefix(a);
-        if (!plain.startsWith(p) || !MessageDigest.isEqual(hasher.hmac(a.hashKeyVer, plain.substring(p.length())), a.accountNumberHash))
+        if (!plain.startsWith(p) || !MessageDigest.isEqual(hasher.hmac(a.hashKeyVer, plain.substring(p.length())), a.accountNumberHash) || !mask(plain.substring(p.length())).equals(a.maskedAccountNo))
             throw conflict("계좌 정보가 등록할 때와 다릅니다. 이 계좌를 쓰지 말고 관리자에게 알려 주세요.");
     }
 
@@ -361,7 +361,7 @@ public class SupplierBankAccountService {
 
     private static String squash(String nm) { return nm.replaceAll("\\s", "").toUpperCase(java.util.Locale.ROOT); }
 
-    private static String mask(String no) { return "*".repeat(Math.max(0, no.length() - 4)) + no.substring(Math.max(0, no.length() - 4)); }
+    static String mask(String no) { return "*".repeat(Math.max(0, no.length() - 4)) + no.substring(Math.max(0, no.length() - 4)); }
 
     private static LocalDateTime time(Object v) { return v instanceof java.sql.Timestamp t ? t.toLocalDateTime() : (LocalDateTime) v; }
 
