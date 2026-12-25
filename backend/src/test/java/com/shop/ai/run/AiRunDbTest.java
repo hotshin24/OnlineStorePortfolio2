@@ -667,7 +667,7 @@ class AiRunDbTest {
         try {
             model.thenTools(OPS, new ToolCall("a", "shipment_stalls", Map.of()), new ToolCall("b", "stock_search", Map.of())).thenText(OPS, said("모두 확인했고 재고 부족은 없습니다."));
             r = ran(root, OPS, "key-ex-3", "출고와 재고를 알려 주세요");
-            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("재고 (조회 실패)"));
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("설명", "재고 (조회 실패)"));   // 읽지 못한 재고를 없다고 한 문장을 뺀 것도 적는다
             assertThat(execution(r).get("state")).isEqualTo("PARTIAL");
             assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).doesNotContain("부족은 없습니다").contains("재고 (조회 실패)");
 

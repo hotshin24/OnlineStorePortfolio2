@@ -39,6 +39,9 @@ class GroundsTest {
     @DisplayName("물은 수가 조회한 값과 같거나, 누구의 수인지 밝혔으면 그대로 둔다")
     void askedNumberIsRight() {
         assertThat(text("M이 3장 맞나요?", "M 사이즈의 재고는 3장입니다.")).isEqualTo("M 사이즈의 재고는 3장입니다.");
+        assertThat(text("송장번호 5612-3456-7890 어디쯤이야?", "5612-3456-7890 확인")).as("번호는 수가 아니다").contains("5612-3456-7890 확인");
+        assertThat(text("송장번호 5612-3456-7890 어디쯤이야?", "5612-3456-7891 확인")).as("질문에도 자료에도 없는 번호").doesNotContain("7891");
+        assertThat(text("재고가 123456789장인가요?", "재고는 123456789장입니다.")).doesNotContain("재고는 123456789장입니다");
         assertThat(text("재고가 987장인가요?", "질문에 적힌 987장은 이 자료에 없습니다.")).startsWith("질문에 적힌 987장은 이 자료에 없습니다.");
     }
 
