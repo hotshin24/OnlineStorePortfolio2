@@ -1058,6 +1058,9 @@ export const ACCIDENT_CLOSE_REASON: CodeList = [
   ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
   ["SETTLEMENT_CONFIRMED", "승인액을 모두 받음"], ["REJECTION_ACCEPTED", "거절을 받아들임"],
 ];
+/** 사고 승인 요청의 유형과 상태 (배송 DC-281 A, DC-282 A) */
+export const APPROVAL_TYPE: CodeList = [["REDUCED_SETTLEMENT", "덜 받기"], ["CLAIM_AMOUNT_REDUCTION", "청구액 낮추기"], ["CLAIM_WITHDRAWAL", "청구 철회"], ["DUPLICATE_CLAIM", "다시 청구"], ["COMPENSATION_REPAYMENT", "배상금 돌려주기"]];
+export const APPROVAL_STATUS: CodeList = [["PENDING", "대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "철회"], ["INVALIDATED", "무효"]];
 /** 상태 이력에 남는 배상 처리 (서버 CompensationService의 까닭 코드) */
 export const ACCIDENT_EVENT: CodeList = [
   ["COMPENSATION_CLAIMED", "배상 청구"], ["COURIER_DECIDED", "택배사 결정"], ["DECISION_CORRECTED", "결정 고침"], ["OBJECTION_FILED", "이의 제기"], ["REDUCTION_APPROVED", "덜 받기로 승인"], ["DUPLICATE_CLAIM_APPROVED", "다시 청구 승인"],

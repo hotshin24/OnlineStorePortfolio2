@@ -5,22 +5,22 @@ import { InfoList } from "../../components/ui/InfoList";
 import { Loading } from "../../components/ui/Loading";
 import { SectionCard } from "../../components/ui/SectionCard";
 import {
-  ACCIDENT_CLOSE_REASON, ACCIDENT_DECISION, ACCIDENT_DETECTION, ACCIDENT_EVENT, ACCIDENT_KIND, ACCIDENT_METHOD, ACCIDENT_STATUS, ACCIDENT_TYPE, label, PICKUP_WAYBILL_STATUS, WAREHOUSE, WAYBILL_STATUS,
+  ACCIDENT_CLOSE_REASON, ACCIDENT_DECISION, ACCIDENT_DETECTION, ACCIDENT_EVENT, ACCIDENT_KIND, ACCIDENT_METHOD, ACCIDENT_STATUS, ACCIDENT_TYPE, APPROVAL_TYPE, label, PICKUP_WAYBILL_STATUS, WAREHOUSE, WAYBILL_STATUS,
 } from "../../config/codes";
-import { accidentItemName, accidentPath, fetchAccident, fetchAccidentAdmins, historyText, isKind, isLinked, type Accident, type AccidentActions, type AccidentKind } from "../../lib/accidents";
+import { accidentItemName, accidentPath, approvalPath, fetchAccident, fetchAccidentAdmins, historyRequest, historyText, isKind, isLinked, type Accident, type AccidentActions, type AccidentKind } from "../../lib/accidents";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num, won } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { AcceptDialog, ClaimDialog, CloseDialog, DecisionDialog, EditDialog, LinkDialog, ObjectionDialog, ReceiveDialog, StampDialog, SupplementDialog, TypeDialog, type Stamp } from "./AccidentDialogs";
+import { AcceptDialog, ChangeClaimDialog, ClaimDialog, CloseDialog, DecisionDialog, EditDialog, LinkDialog, ObjectionDialog, ReceiveDialog, RepaymentDialog, StampDialog, SupplementDialog, TypeDialog, type Stamp } from "./AccidentDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
 import own from "./Accidents.module.css";
 
 // 배송 사고 상세 (13번, 태그 트리 05 2-2). 단추는 (DLV_SHIPMENT, WRITE)일 때만 보이고, 켤지와 막힌 까닭은 서버의 actions대로다. 저장할 때 서버가 다시 검사한다.
-// 승인이 필요한 처리(청구액 낮추기, 덜 받고 끝내기, 다시 청구)는 승인 대기 목록과 함께 더한다 (사고승인-1 B). 그때까지는 서버가 거절한다.
-type Open = "edit" | "type" | "link" | "accept" | "claim" | "supplementRequest" | "close" | "decide" | "correct" | "object" | "receive" | Stamp;
+// 승인이 드는 처리(청구액 낮추기, 덜 받고 끝내기, 다시 청구, 배상금 돌려주기)는 요청만 보내고 사고는 그대로 둔다. 결정은 "사고 승인" 탭에서 다른 관리자가 한다 (사고승인-1 B).
+type Open = "edit" | "type" | "link" | "accept" | "claim" | "supplementRequest" | "close" | "decide" | "correct" | "object" | "receive" | "changeClaim" | "repay" | Stamp;
 type Act = [name: string, text: string, open: Open];
 
 function Buttons({ id, actions, list, onOpen }: { id: string; actions: AccidentActions; list: Act[]; onOpen: (o: Open) => void }) {
@@ -73,7 +73,7 @@ export function AccidentDetailPage() {
 function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
   const { data: me } = useMe();
   const [open, setOpen] = useState<Open | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; requestId?: number }>({ text: "" });
   const { data, error } = useQuery({ queryKey: ["accident", kind, id], queryFn: () => fetchAccident(kind, id) });
   const { data: admins } = useQuery({ queryKey: ["accidentAdmins"], queryFn: () => fetchAccidentAdmins(kind), staleTime: 300_000 });
   const head = (title: string, badge?: ReactNode) => (
@@ -89,21 +89,21 @@ function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
   const { accident: a, box, lines, actions } = data;
   const adminName = (n: unknown) => String(admins?.find((x) => x.ADMIN_USER_ID === n)?.ADMIN_NM ?? `관리자 #${String(n)}`);
   const write = can(me, "DLV_SHIPMENT", "WRITE");
-  const closed = a.accidentStatusCd === "CLOSED";
+  const closed = a.accidentStatusCd === "CLOSED", waiting = data.approvals?.pending;
   const buttons = (key: string, list: Act[]) => write && <Buttons id={key} actions={actions} list={list} onOpen={setOpen} />;
   // 이미 지난 단계의 단추는 두지 않는다 (순서는 ACCIDENT_STATUS와 같음)
   const steps: Act[] = [["NOTIFY", "택배사 통지", "notification"], ["ACCEPTED", "접수 확인", "accept"], ["CLAIM", "배상 청구", "claim"], ["DECIDE", "택배사 결정", "decide"]];
   const p = {
     kind, detail: data, onClose: () => setOpen(null),
-    onDone: (text: string) => {
-      setNotice(text);
+    onDone: (text: string, requestId?: number) => {
+      setNotice({ text, requestId });
       setOpen(null);
     },
   };
   return (
     <>
       {head(`배송 사고 · ${label(ACCIDENT_TYPE, a.accidentTypeCd)}`, <span className={table.badgeStrong}>{label(ACCIDENT_STATUS, a.accidentStatusCd)}</span>)}
-      {notice && <p className={form.notice} role="status">{notice}</p>}
+      {notice.text && <p className={form.notice} role="status">{notice.text} {notice.requestId && <Link to={approvalPath(notice.requestId)}>사고 승인에서 보기</Link>}</p>}
       {error && <p className={form.alert} role="alert">최신 값을 다시 읽지 못했습니다. {errorText(error)}</p>}
       {!write && <p className={form.small}>배송 처리 권한(쓰기)이 없어 보기만 합니다.</p>}
 
@@ -112,7 +112,12 @@ function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
           {ACCIDENT_STATUS.map(([cd, text], n) => <li key={cd} aria-current={cd === a.accidentStatusCd ? "step" : undefined}>{n + 1}. {text}</li>)}
         </ol>
         {buttons("step", [...steps.slice(Math.max(0, ACCIDENT_STATUS.findIndex(([cd]) => cd === a.accidentStatusCd))), ["CLOSE", "끝내기", "close"]])}
-        {!closed && <p className={form.small}>청구액을 낮추거나 청구한 금액보다 덜 받고 끝내려면 다른 관리자의 승인이 필요합니다. 승인 화면은 아직 없습니다.</p>}
+        {waiting && <p className={waiting.stale ? form.alert : form.notice} role="note">
+          {label(APPROVAL_TYPE, waiting.typeCd)} 승인을 기다리고 있습니다. 합의 금액 {won(waiting.agreedAmt)}, {waiting.requestedByNm ?? "관리자"} {dateTime(waiting.requestedAt)} 요청. {waiting.stale && "그 뒤에 사고가 바뀌어 승인할 수 없습니다. 다시 요청해야 합니다. "}
+          <Link to={approvalPath(waiting.approvalRequestId)}>요청 보기</Link>
+        </p>}
+        {!closed && <p className={form.small}>청구액을 낮추거나 청구한 금액보다 덜 받고 끝내려면 다른 관리자의 승인이 필요합니다.</p>}
+        {closed && write && (a.compensationReceivedAmt ?? 0) > 0 && <div className={own.acts}><button type="button" className={styles.toolSmall} onClick={() => setOpen("repay")}>되찾은 상품: 배상금 돌려주기 요청</button></div>}
       </SectionCard>
 
       <div className={`${styles.grid} ${styles.gapTop}`}>
@@ -167,6 +172,7 @@ function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
             ["청구액", won(a.compensationClaimAmt)], ["청구 일시", dateTime(a.compensationClaimedAt)], ["받을 방법", label(ACCIDENT_METHOD, a.expectedCompensationMethodCd)],
             ["손해 서류 제출", dateTime(a.proofSubmittedAt)], ["서류 보완 요청", dateTime(a.supplementRequestedAt)], ["서류 보완 제출", dateTime(a.supplementSubmittedAt)],
           ]} />
+          {a.compensationClaimedAt && buttons("claim", [["CHANGE_CLAIM", "청구액 고치기", "changeClaim"]])}
           {buttons("proof", [["PROOF", "서류 제출", "proof"], ["SUPPLEMENT_REQUEST", "보완 요청 받음", "supplementRequest"], ["SUPPLEMENT_SUBMIT", "보완 제출", "supplement"]])}
         </SectionCard>
         <SectionCard title="결정과 받은 금액">
@@ -197,7 +203,7 @@ function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
                 <tr key={n}>
                   <td className={table.nowrap}>{dateTime(h.CHANGED_AT)}</td>
                   <td>{h.BEFORE_STATUS_CD ? `${label(ACCIDENT_STATUS, h.BEFORE_STATUS_CD)} → ` : ""}{label(ACCIDENT_STATUS, h.AFTER_STATUS_CD)}</td>
-                  <td>{[h.STATUS_CHANGE_REASON_CD && label([...ACCIDENT_CLOSE_REASON, ...ACCIDENT_EVENT], h.STATUS_CHANGE_REASON_CD), historyText(h.STATUS_CHANGE_REASON_CN, won, dateTime, adminName)].filter(Boolean).join(" · ") || "-"}</td>
+                  <td>{[h.STATUS_CHANGE_REASON_CD && label([...ACCIDENT_CLOSE_REASON, ...ACCIDENT_EVENT], h.STATUS_CHANGE_REASON_CD), historyText(h.STATUS_CHANGE_REASON_CN, won, dateTime, adminName)].filter(Boolean).join(" · ") || "-"} {historyRequest(h.STATUS_CHANGE_REASON_CN) && <Link to={approvalPath(historyRequest(h.STATUS_CHANGE_REASON_CN)!)}>요청 보기</Link>}</td>
                   <td className={table.nowrap}>{h.CREATED_BY_TYPE_CD === "ADMIN" ? String(h.CREATED_BY_ADMIN_NM ?? "관리자") : "자동"}</td>
                 </tr>
               ))}
@@ -214,6 +220,8 @@ function Detail({ kind, id }: { kind: AccidentKind; id: string }) {
       {open === "supplementRequest" && <SupplementDialog {...p} />}
       {open === "close" && <CloseDialog {...p} />}
       {(open === "decide" || open === "correct") && <DecisionDialog {...p} correct={open === "correct"} />}
+      {open === "changeClaim" && <ChangeClaimDialog {...p} />}
+      {open === "repay" && <RepaymentDialog {...p} />}
       {open === "object" && <ObjectionDialog {...p} />}
       {open === "receive" && <ReceiveDialog {...p} />}
       {(open === "notification" || open === "proof" || open === "supplement") && <StampDialog {...p} step={open} />}
