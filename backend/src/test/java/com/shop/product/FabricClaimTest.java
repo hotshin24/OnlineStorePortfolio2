@@ -11,6 +11,7 @@ import com.shop.product.media.MediaStorage;
 import com.shop.product.service.*;
 import com.shop.product.service.Compositions.Part;
 import com.shop.product.service.FabricService.*;
+import com.shop.product.service.FunctionalClaimService.Checks;
 import com.shop.product.service.FunctionalClaimService.Input;
 import com.shop.product.service.StyleFabricService.*;
 import org.junit.jupiter.api.*;
@@ -47,6 +48,7 @@ class FabricClaimTest {
     static final String COAT_NO = "MW26FWCT001";
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final byte[] PDF = "%PDF-1.4 시험성적서".getBytes(StandardCharsets.UTF_8);
+    static final Checks ALL = new Checks(true, true, true, true);
     static final Slot SHELL = new Slot(null, 1, "SHELL"), LINING = new Slot(null, 1, "LINING");
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -156,7 +158,8 @@ class FabricClaimTest {
     }
 
     private Input claim(Integer ver, String type, Long fabric, String report, LocalDate until) {
-        return new Input(ver, type, "생활 발수", 2, fabric == null ? "FINISHED_GOODS" : "FABRIC", fabric, report, "예시시험원", "T-1", LocalDate.of(2026, 11, 1), "KS K 0590", "발수도 4급", until, null);
+        String text = Map.of("HEAT_RETENTION", "보온성 우수", "COOLING", "접촉 냉감", "WINDPROOF", "방풍", "ANTIBACTERIAL", "항균", "UV_PROTECTION", "자외선 차단").getOrDefault(type, "생활 발수");
+        return new Input(ver, type, text, 2, fabric == null ? "FINISHED_GOODS" : "FABRIC", fabric, report, "예시시험원", "T-1", LocalDate.of(2026, 11, 1), "KS K 0590", "발수도 4급", until, null);
     }
 
     private long draft(String type, Long fabric, LocalDate until) {
@@ -165,7 +168,12 @@ class FabricClaimTest {
 
     private void post(long id) {
         run(A, () -> claims.requestReview(COAT, id, claimVer(id), A));
-        run(B, () -> claims.approve(COAT, id, claimVer(id), B));
+        approve(id);
+    }
+
+    private void approve(long id) {
+        run(B, () -> claims.report(COAT, id, B));
+        run(B, () -> claims.approve(COAT, id, claimVer(id), ALL, B));
     }
 
     // ---------------------------------------------------------------- 원단
@@ -234,16 +242,19 @@ class FabricClaimTest {
         // 같은 원단을 이름만 바꿔 다시 확인하면 내리지 않는다
         run(A, () -> styleFabrics.save(COAT, new SaveInput(SHELL, List.of(), List.of(new RowInput(COTTON, "몸판", null, null, null, null, null))), A));
         assertThat(verify(SHELL)).isEmpty();
-        assertThat(fabrics.detail(COTTON).get("claimsToReview")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).hasSize(1);
+        assertThat(fabrics.detail(COTTON).get("claimsToStop")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.LIST).hasSize(1);
         run(A, () -> fabrics.changeComposition(COTTON, new CompositionInput(ver(COTTON), List.of(new Part("COTTON", 90), new Part("NYLON", 10)), "바뀜"), A));
-        // 원단만 고친 때는 이 상품이 새 원단으로 만들어졌는지 모른다: 보인 채 알리고, 상품에서 새 버전을 확인하면 내린다
-        assertThat(state(again)).isEqualTo("POSTED/-");
-        @SuppressWarnings("unchecked") var items = (List<Map<String, Object>>) claims.list(COAT, A).get("items");
-        assertThat(items).filteredOn(x -> x.get("claimId").equals(again)).extracting(x -> x.get("reviewNeeded")).containsExactly(true);
+        assertThat(state(again)).isEqualTo("STOPPED/FABRIC_CHANGED");
+        // 상품의 원단을 다시 확인하기 전에는 완제품 표시를 승인하지 못한다
+        long early = draft("WATER_REPELLENT", null, null);
+        fails(ErrorCode.STYLE_STATE_CONFLICT, () -> post(early));
         run(A, () -> fabrics.attachEvidence(COTTON, ver(COTTON), fabrics.upload(COTTON, pdf()), A));
         run(B, () -> fabrics.verify(COTTON, ver(COTTON), B));
         write(SHELL, COTTON);
-        assertThat(verify(SHELL)).containsExactly(again);
+        verify(SHELL);
+        assertThat(state(early)).isEqualTo("DRAFT/-");   // 기다리던 것은 작성으로 돌아간다
+        post(early);
+        assertThat(state(early)).isEqualTo("POSTED/-");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_FABRIC WHERE STYLE_FABRIC_ID = 1 AND APPLIED_END_AT = ?", Integer.class, NOW)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE STYLE_ID = 1 AND STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND CONTENT_JSON LIKE '%울 70%'", Integer.class)).isGreaterThanOrEqualTo(1);   // 앞서 보인 글은 남는다
     }
@@ -278,7 +289,7 @@ class FabricClaimTest {
         fails(ErrorCode.STYLE_NOT_FOUND, () -> claims.publicReport(SalesChannel.PC, COAT_NO, id));
         run(A, () -> claims.requestReview(COAT, id, 0, A));
         fails(ErrorCode.STYLE_STATE_CONFLICT, () -> run(A, () -> claims.update(COAT, id, claim(1, "HEAT_RETENTION", WOOL70, null, null), A)));
-        fails(ErrorCode.STYLE_SELF_APPROVAL, () -> run(A, () -> claims.approve(COAT, id, 1, A)));
+        fails(ErrorCode.STYLE_SELF_APPROVAL, () -> run(A, () -> claims.approve(COAT, id, 1, ALL, A)));
         run(B, () -> claims.reject(COAT, id, 1, "문구가 셉니다", B));
         run(A, () -> claims.update(COAT, id, claim(2, "HEAT_RETENTION", WOOL70, null, LocalDate.of(2027, 1, 5)), A));
         post(id);
@@ -287,7 +298,7 @@ class FabricClaimTest {
         assertThat(claims.publicReport(SalesChannel.PC, COAT_NO, id)).isEqualTo(PDF);
         fails(ErrorCode.STYLE_NOT_FOUND, () -> claims.publicReport(SalesChannel.PC, COAT_NO, POSTED));
         fails(ErrorCode.STYLE_NOT_FOUND, () -> claims.publicReport(SalesChannel.PC, "MW26FWKN002", id));
-        assertThat(shown("FUNCTIONAL_CLAIM")).contains("생활 발수").contains("발수도 4급");
+        assertThat(shown("FUNCTIONAL_CLAIM")).contains("보온성 우수").contains("발수도 4급");
         run(A, () -> claims.stopByAdmin(COAT, id, claimVer(id), "TEXT_ERROR", "문구 잘못", A));
         assertThat(claims.posted(COAT)).isEmpty();
         assertThat(shown("FUNCTIONAL_CLAIM")).isNull();
@@ -307,6 +318,34 @@ class FabricClaimTest {
         fails(ErrorCode.STYLE_STATE_CONFLICT, () -> post(changed));
         fails(ErrorCode.STYLE_INPUT_INVALID, () -> as(A, () -> claims.create(COAT, claim(null, "UV_PROTECTION", null, "claims/2/0b0e6f3e-7a3c-4b5e-9d5a-2f4f0a1b2c3d.pdf", null), A)));
         assertThat(claims.posted(COAT)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("승인: 검수를 요청한 뒤에 성적서를 열어 봐야 하고, 네 가지를 모두 확인해야 한다. 열람과 확인이 이력에 남는다")
+    void approvalChecks() {
+        long id = draft("WATER_REPELLENT", null, null);
+        run(B, () -> claims.report(COAT, id, B));
+        jdbc.update("UPDATE SYS_ADMIN_ACTION_LOG SET LOGGED_AT = ? WHERE ADMIN_ACTION_LOG_ID > ? AND REFERENCE_JSON LIKE '%시험성적서 열기%'", NOW.minusHours(1), maxLog);   // 요청하기 전에 연 것
+        run(A, () -> claims.requestReview(COAT, id, 0, A));
+        fails(ErrorCode.STYLE_STATE_CONFLICT, () -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)));
+        run(B, () -> claims.report(COAT, id, B));
+        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 1, null, B)));
+        fails(ErrorCode.STYLE_INPUT_INVALID, () -> run(B, () -> claims.approve(COAT, id, 1, new Checks(true, true, true, false), B)));
+        run(B, () -> claims.approve(COAT, id, 1, ALL, B));
+        assertThat(jdbc.queryForObject("SELECT REFERENCE_JSON FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND REFERENCE_JSON LIKE '%기능성 표시 승인%'", String.class, maxLog)).contains("WL70PA30 v1").contains("발수도 4급");
+    }
+
+    @Test
+    @DisplayName("방수와 발수: 고른 기능과 다른 기능의 말을 문구에 쓰거나, 발수 시험으로 방수를 말하지 못한다")
+    void wording() {
+        String file = claims.upload(COAT, pdf());
+        for (Input bad : List.of(
+                new Input(null, "WATER_REPELLENT", "완벽한 방수", 1, "FINISHED_GOODS", null, file, "예시시험원", null, LocalDate.of(2026, 11, 1), "KS K 0590", "발수도 4급", null, null),
+                new Input(null, "OTHER", "항균 처리", 1, "FINISHED_GOODS", null, file, "예시시험원", null, LocalDate.of(2026, 11, 1), "KS K 0693", "99%", null, null),
+                new Input(null, "WATERPROOF", "생활 방수", 1, "FINISHED_GOODS", null, file, "예시시험원", null, LocalDate.of(2026, 11, 1), "KS K 0590", "발수도 4급", null, null),
+                new Input(null, "WATER_REPELLENT", "발수", 1, "FINISHED_GOODS", null, file, "예시시험원", null, LocalDate.of(2026, 11, 1), "KS K ISO 811", "내수압 10,000mm", null, null)))
+            fails(ErrorCode.STYLE_INPUT_INVALID, () -> as(A, () -> claims.create(COAT, bad, A)));
+        assertThat(as(A, () -> claims.create(COAT, new Input(null, "WATERPROOF", "생활 방수", 1, "FINISHED_GOODS", null, file, "예시시험원", null, LocalDate.of(2026, 11, 1), "KS K ISO 811", "내수압 10,000mm", null, null), A))).isPositive();
     }
 
     @Test
@@ -369,8 +408,9 @@ class FabricClaimTest {
     void approveWhileFabricChanges() throws Exception {
         long id = draft("WATER_REPELLENT", WOOL70, null);
         run(A, () -> claims.requestReview(COAT, id, 0, A));
+        run(B, () -> claims.report(COAT, id, B));
         int v = ver(WOOL70);
-        both(() -> run(B, () -> claims.approve(COAT, id, 1, B)), () -> run(A, () -> fabrics.changeComposition(WOOL70, new CompositionInput(v, List.of(new Part("WOOL", 60), new Part("NYLON", 40)), "바뀜"), A)));
+        both(() -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)), () -> run(A, () -> fabrics.changeComposition(WOOL70, new CompositionInput(v, List.of(new Part("WOOL", 60), new Part("NYLON", 40)), "바뀜"), A)));
         assertThat(ver(WOOL70)).isEqualTo(v + 1);
         noStaleClaim();
     }
@@ -395,7 +435,8 @@ class FabricClaimTest {
         long id = draft("WATER_REPELLENT", null, null);
         run(A, () -> claims.requestReview(COAT, id, 0, A));
         List<Seen> s = seen(SHELL, true);
-        List<Throwable> failed = both(() -> run(B, () -> claims.approve(COAT, id, 1, B)), () -> run(B, () -> styleFabrics.verify(COAT, new VerifyInput(SHELL, s), B)));
+        run(B, () -> claims.report(COAT, id, B));
+        List<Throwable> failed = both(() -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)), () -> run(B, () -> styleFabrics.verify(COAT, new VerifyInput(SHELL, s), B)));
         assertThat(state(id)).isEqualTo(failed.isEmpty() ? "STOPPED/FABRIC_CHANGED" : "DRAFT/-");   // 승인이 나중이면 거절
         assertThat(claims.posted(COAT)).isEmpty();
     }
@@ -405,7 +446,8 @@ class FabricClaimTest {
     void twice() throws Exception {
         long id = draft("WATER_REPELLENT", null, null);
         run(A, () -> claims.requestReview(COAT, id, 0, A));
-        assertThat(both(() -> run(B, () -> claims.approve(COAT, id, 1, B)), () -> run(B, () -> claims.approve(COAT, id, 1, B)))).hasSize(1);
+        run(B, () -> claims.report(COAT, id, B));
+        assertThat(both(() -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)), () -> run(B, () -> claims.approve(COAT, id, 1, ALL, B)))).hasSize(1);
         assertThat(claims.posted(COAT)).hasSize(2);
         int v = ver(COTTON);
         assertThat(both(() -> run(A, () -> fabrics.changeComposition(COTTON, new CompositionInput(v, List.of(new Part("COTTON", 90), new Part("NYLON", 10)), "가"), A)),

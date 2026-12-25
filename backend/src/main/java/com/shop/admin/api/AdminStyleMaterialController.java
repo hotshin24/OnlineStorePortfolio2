@@ -24,6 +24,8 @@ import java.util.Map;
 public class AdminStyleMaterialController {
 
     public record Version(Integer rowVersion) {}
+    /** checks: 성적서와 견준 네 가지. 모두 true여야 하고, 승인하는 사람이 먼저 성적서를 열어야 한다 */
+    public record Approve(Integer rowVersion, FunctionalClaimService.Checks checks) {}
     public record Reject(Integer rowVersion, String reason) {}
     public record Stop(Integer rowVersion, String reason, String detail) {}
 
@@ -120,7 +122,7 @@ public class AdminStyleMaterialController {
     @AdminPermission(menu = "PRD_STYLE", action = "READ")
     public ResponseEntity<byte[]> report(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @PathVariable long id) {
         scope(p, styleId);
-        return PdfDownload.of(claims.report(styleId, id), "test-report-" + id + ".pdf");
+        return PdfDownload.of(claims.report(styleId, id, p.adminUserId()), "test-report-" + id + ".pdf");
     }
 
     @PostMapping("/claims")
@@ -158,9 +160,9 @@ public class AdminStyleMaterialController {
 
     @PostMapping("/claims/{id}/approve")
     @AdminPermission(menu = "PRD_STYLE", action = "APPROVE")
-    public Map<String, Object> approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @PathVariable long id, @RequestBody Version b) {
+    public Map<String, Object> approve(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long styleId, @PathVariable long id, @RequestBody Approve b) {
         scope(p, styleId);
-        claims.approve(styleId, id, b.rowVersion(), p.adminUserId());
+        claims.approve(styleId, id, b.rowVersion(), b.checks(), p.adminUserId());
         return claims.list(styleId, p.adminUserId());
     }
 

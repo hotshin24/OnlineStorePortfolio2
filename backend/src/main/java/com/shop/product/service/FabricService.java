@@ -78,10 +78,8 @@ public class FabricService {
         x.put("stopDetail", f.fabricStopReasonCn);
         x.put("successorId", f.successorFabricId);
         x.put("successorCode", f.successorFabricCd);
-        // 혼용률을 고치면 바로 내려갈 표시(이 원단을 시험한 것)와 다시 봐야 할 표시(이 원단을 쓰는 상품의 완제품 시험)
-        List<Claim> posted = mapper.findPostedByFabric(id);
-        x.put("claimsToStop", posted.stream().filter(c -> c.fabricId != null).map(FabricService::claim).toList());
-        x.put("claimsToReview", posted.stream().filter(c -> c.fabricId == null).map(FabricService::claim).toList());
+        // 혼용률을 고치면 내려갈 표시: 이 원단을 시험한 것과, 이 원단을 쓰는 상품의 완제품 시험
+        x.put("claimsToStop", mapper.findPostedByFabric(id).stream().map(FabricService::claim).toList());
         x.put("styles", mapper.findStylesOf(id).stream().map(FabricService::ref).toList());
         return x;
     }
