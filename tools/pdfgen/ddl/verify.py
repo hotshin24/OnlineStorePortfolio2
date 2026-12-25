@@ -163,6 +163,8 @@ def run_neg(m, pre, cases):
 
 
 def main():
+    # 작업 계정의 권한 파일이 V 파일과 어긋나면 정기 작업이 권한 오류로 실패한다. DB를 띄우기 전에 본다 (STB-117)
+    if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'priv.py'), '--tsv', '--check']).returncode: sys.exit(1)
     keep = '--keep' in sys.argv
     detail = '--detail' in sys.argv  # 거부된 사례도 오류 번호·문구를 찍는다
     do_fill = '--fill' in sys.argv

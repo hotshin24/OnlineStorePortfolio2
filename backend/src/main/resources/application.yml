@@ -88,6 +88,14 @@ mybatis:
     local-cache-scope: statement
 
 shop:
+  # DB 계정 나누기 (STB-117). 비어 있으면 나누지 않는다: 정리 작업은 소유 계정의 권한으로 돈다
+  db:
+    schema-check: ${SHOP_DB_SCHEMA_CHECK:true}   # 서버의 Flyway를 껐을 때 DB의 판이 다르면 켜지지 않음. 앞 판으로 되돌릴 때만 false
+    job:      # 정리·집계 프로시저와 이벤트의 주인. 비밀번호는 마이그레이션할 때만 쓴다
+      user: ${MYSQL_JOB_USER:}
+      password: ${MYSQL_JOB_PASSWORD:}
+    reader:   # 사람이 쓰는 조회 계정. 서버는 접속하지 않으므로 비밀번호를 받지 않는다
+      user: ${MYSQL_READER_USER:}
   # 이 서버가 무엇인지 (STB-48): local, test, demo, production. 비우면 production이고, 그때 아래 업체가 하나라도 fake·demo면 서버가 뜨지 않는다
   environment: ${SHOP_ENVIRONMENT:}
   # AI 도우미 (AI-75~AI-94). 기본은 꺼짐. FAKE는 비용 없는 가짜 모델(시연·화면 개발), ANTHROPIC은 유료이고 paid-enabled와 키가 모두 있어야 뜬다
