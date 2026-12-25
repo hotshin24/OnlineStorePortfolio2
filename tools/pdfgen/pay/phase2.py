@@ -207,6 +207,8 @@ if P2_NAMES:
         for k in ('WITHDRAWAL_REQUEST_TYPE_CD', 'WITHDRAWAL_STATUS_CD', 'WITHDRAWAL_MANUAL_CHECK_REASON_CD'): CODES[_REN[k]] = CODES.pop(k)
         CODES['DEPOSIT_TRANSACTION_TYPE_CD'] = _rn(CODES['DEPOSIT_TRANSACTION_TYPE_CD'])
         PHASE = {_rn(k): v for k, v in PHASE.items()}
+        TABLE_GROUPS = _rn(TABLE_GROUPS)
+    PG_SOURCED = {_rn(x) if x[0] in _names else x for x in PG_SOURCED}; REUSE_ORIGIN = {k: _rn(v) if v[0] in _names else v for k, v in REUSE_ORIGIN.items()}
 
 # 코드 값이 칸보다 길면 저장할 때 1406으로 거절된다 (2026-12-25 결재 필요 사유 33자가 30자 칸에 있던 것을 23번이 찾음)
 for _t in T:
