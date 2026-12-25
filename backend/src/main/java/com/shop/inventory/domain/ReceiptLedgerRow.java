@@ -16,7 +16,8 @@ public class ReceiptLedgerRow extends Audited {
     public int defectiveDeltaQty;
     public Long receiptId;
     public Long receiptInspectionId;
-    public long inboundPlanId;
+    public Long disposalWorkId;
+    public Long inboundPlanId;
     public Long reversedStockLedgerId;
     public Long repostedFromStockLedgerId;
     public String reasonNoteCn;

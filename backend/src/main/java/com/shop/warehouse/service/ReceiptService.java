@@ -63,9 +63,10 @@ public class ReceiptService {
     private final StatusHistory statusHistory;
     private final NamedLock names;
     private final Clock clock;
+    private final List<ReceiptOutcomeHandler> outcomes;
 
     public ReceiptService(ReceiptMapper mapper, ReceiptRowMapper rows, PurchaseOrderService orders, ProductionInboundService inbound, SourcingFiles files,
-                          StatusHistory statusHistory, NamedLock names, Clock clock) {
+                          StatusHistory statusHistory, NamedLock names, Clock clock, List<ReceiptOutcomeHandler> outcomes) {
         this.mapper = mapper;
         this.rows = rows;
         this.orders = orders;
@@ -74,6 +75,7 @@ public class ReceiptService {
         this.statusHistory = statusHistory;
         this.names = names;
         this.clock = clock;
+        this.outcomes = outcomes;
     }
 
     // ---------------------------------------------------------------- 등록, 도착, 세기
@@ -86,7 +88,7 @@ public class ReceiptService {
         if (plans.size() != ids.size()) throw invalid("생산 입고 예정이 아닌 것이 있습니다.");
         if (plans.stream().map(p -> p.get("SUPPLIER_VENDOR_ID")).distinct().count() > 1) throw invalid("한 입고에는 한 협력사의 물건만 담습니다. 수령증명서를 협력사마다 내기 때문입니다.");
         List<PurchaseOrderRow> locked = orders.lockOrders(new TreeSet<>(plans.stream().map(p -> num(p, "PURCHASE_ORDER_ID")).toList()));
-        if (locked.stream().anyMatch(o -> !"CONFIRMED".equals(o.purchaseOrderStatusCd))) throw conflict("확정한 발주의 물건만 받을 수 있습니다.");
+        requireReceivable(locked, plans);
         List<ProductionPlanRow> rowsLocked = inbound.lockPlans(ids);
         for (Map<String, Object> p : plans) if (num(p, "WAREHOUSE_ID") != warehouseId) throw invalid("다른 창고의 입고 예정입니다: " + p.get("SKU_NO"));
         for (ProductionPlanRow p : rowsLocked) if (!p.open()) throw conflict("입고 예정 " + p.inboundPlanId + "이 이미 닫혔습니다.");
@@ -183,13 +185,13 @@ public class ReceiptService {
         if ("COMPLETED".equals(r.workStatusCd)) return false;
         requireVer(r, rowVer);
         if (!"IN_PROGRESS".equals(r.workStatusCd)) throw conflict("도착을 적고 수량을 센 뒤 완료할 수 있습니다.");
-        if (pos.stream().anyMatch(o -> !"CONFIRMED".equals(o.purchaseOrderStatusCd))) throw conflict("확정 상태가 아닌 발주가 있습니다.");
         List<ReceiptLineRow> lines = lines(r);
         List<Received> in = lines.stream().filter(l -> "RECEIVE".equals(l.receiptLineHandlingCd) && l.receivedQty > 0).map(l -> new Received(l.inboundPlanId, l.receivedQty)).toList();
         if (in.isEmpty() && lines.stream().noneMatch(l -> "PENDING".equals(l.receiptLineHandlingCd))) throw conflict("센 수량이 없습니다. 온 물건이 없으면 입고를 취소하세요.");
         LocalDateTime now = now();
         TreeMap<Long, Map<String, Object>> plans = new TreeMap<>();
         if (!in.isEmpty()) for (Map<String, Object> p : mapper.findPlans(in.stream().map(Received::inboundPlanId).toList())) plans.put(num(p, "INBOUND_PLAN_ID"), p);
+        requireReceivable(pos, plans.values());
         boolean subcontract = plans.values().stream().anyMatch(p -> "Y".equals(p.get("SUBCONTRACT_ACT_APPLIED_YN")));
         if (certificateIssuedAt != null && (certificateIssuedAt.isBefore(r.arrivedAt) || certificateIssuedAt.isAfter(now))) throw invalid("수령증명서 발급 일시는 도착부터 지금까지여야 합니다.");
         if ((certificateIssuedAt == null) != (certificatePdf == null)) throw invalid("수령증명서의 발급 일시와 파일을 함께 넣어 주세요.");
@@ -216,6 +218,10 @@ public class ReceiptService {
         r.completedAt = now;
         transition(r, "COMPLETED", "입고 완료", now);
         for (PurchaseOrderRow o : pos) orders.refreshReceived(o, now);
+        if (!in.isEmpty()) {
+            List<ReceiptOutcomeHandler.Line> got = lines.stream().filter(l -> "RECEIVE".equals(l.receiptLineHandlingCd) && l.receivedQty > 0).map(l -> outcome(id, l, plans.get(l.inboundPlanId))).toList();
+            for (ReceiptOutcomeHandler h : outcomes) h.received(got, r.arrivedAt, now);
+        }
         return true;
     }
 
@@ -292,7 +298,7 @@ public class ReceiptService {
         for (DeliveryReceiptRow d : rows.lockDeliveryReceipts(mapper.findDeliveryReceiptIds(id))) {
             Integer q = want.get(d.inboundPlanId);
             if (q == null) continue;
-            if (d.inspectionNotifiedAt != null) throw conflict("협력사에 검사 결과를 이미 알린 입고입니다. 알린 수량과 달라져 여기서 고칠 수 없습니다.");
+            if (d.inspectionNotifiedAt != null) throw conflict("협력사에 검사 결과를 이미 알려 정정할 수 없습니다. 덜 받은 것은 실사 조정과 차감, 더 받은 것은 새 입고, 검수 잘못은 불량 전환이나 해제로 처리하세요.");
             d.receivedQty = q;
             rows.updateDeliveryReceipt(d);
         }
@@ -304,6 +310,9 @@ public class ReceiptService {
         n.completedAt = now;
         rows.insertReceipt(n);
         int sn = 0;
+        TreeMap<Long, Map<String, Object>> plans = new TreeMap<>();
+        for (Map<String, Object> p : mapper.findPlans(want.keySet())) plans.put(num(p, "INBOUND_PLAN_ID"), p);
+        TreeMap<Long, ReceiptLineRow> rights = new TreeMap<>();
         for (ProductionPlanRow p : inbound.lockPlans(want.keySet())) {
             ReceiptLineRow was = live.get(p.inboundPlanId);
             int q = want.get(p.inboundPlanId);
@@ -318,14 +327,32 @@ public class ReceiptService {
                 right.countedQty = q;
                 right.receivedQty = q;
                 rows.insertReceiptLine(right);
+                rights.put(p.inboundPlanId, right);
             }
         }
         statusHistory.record("SCM_RECEIPT", n.receiptId, "WORK_STATUS_CD", null, "COMPLETED", why, now);
         for (PurchaseOrderRow o : pos) orders.refreshReceived(o, now);
+        for (ReceiptOutcomeHandler h : outcomes) {
+            for (Long planId : want.keySet())
+                h.corrected(live.get(planId).receiptLineId, rights.containsKey(planId) ? outcome(id, rights.get(planId), plans.get(planId)) : null, why, root.arrivedAt, now);
+            h.inspectionChanged(id, remaining(id), now);
+        }
         return n.receiptNo;
     }
 
     // ---------------------------------------------------------------- 검수 서비스도 쓰는 것
+
+    /** 예정마다 아직 검수하지 않은 수량 */
+    TreeMap<Long, Integer> remaining(long rootId) {
+        TreeMap<Long, Integer> out = new TreeMap<>();
+        for (Map<String, Object> m : mapper.findProgress(rootId))
+            out.put(num(m, "INBOUND_PLAN_ID"), (int) (num(m, "RECEIVED_QTY") - num(m, "NORMAL_QTY") - num(m, "DEFECTIVE_QTY")));
+        return out;
+    }
+
+    void inspectionChanged(long rootId, LocalDateTime now) {
+        for (ReceiptOutcomeHandler h : outcomes) h.inspectionChanged(rootId, remaining(rootId), now);
+    }
 
     long id(String receiptNo) {
         Long id = mapper.findReceiptId(receiptNo);
@@ -348,6 +375,21 @@ public class ReceiptService {
     }
 
     // ---------------------------------------------------------------- 도우미
+
+    /** 확정한 발주의 물건만 받는다. 대체 납품은 발주가 입고 완료여도 업체 반품을 승인했으면 받는다 */
+    private static void requireReceivable(List<PurchaseOrderRow> orders, Collection<Map<String, Object>> plans) {
+        for (Map<String, Object> p : plans) {
+            String status = orders.stream().filter(o -> o.purchaseOrderId == num(p, "PURCHASE_ORDER_ID")).findFirst().orElseThrow().purchaseOrderStatusCd;
+            String vendorReturn = (String) p.get("VENDOR_RETURN_STATUS_CD");
+            if (vendorReturn == null ? !"CONFIRMED".equals(status) : !Set.of("CONFIRMED", "RECEIVED").contains(status)) throw conflict("확정한 발주의 물건만 받을 수 있습니다.");
+            if (vendorReturn != null && !Set.of("APPROVED", "CARRIED_OUT", "COMPLETED").contains(vendorReturn)) throw conflict("업체 반품을 승인한 뒤에 대체 납품을 받을 수 있습니다.");
+        }
+    }
+
+    private static ReceiptOutcomeHandler.Line outcome(long rootId, ReceiptLineRow l, Map<String, Object> p) {
+        return new ReceiptOutcomeHandler.Line(rootId, l.receiptLineId, l.inboundPlanId, num(p, "PURCHASE_ORDER_LINE_ID"), num(p, "SUPPLIER_VENDOR_ID"), "Y".equals(p.get("SUBCONTRACT_ACT_APPLIED_YN")),
+                (java.math.BigDecimal) p.get("UNIT_PRICE_AMT"), l.receivedQty, p.get("VENDOR_RETURN_STATUS_CD") != null);
+    }
 
     private ReceiptRow lock(String receiptNo, long rowVer) {
         ReceiptRow r = rows.lockReceipts(List.of(id(receiptNo))).getFirst();

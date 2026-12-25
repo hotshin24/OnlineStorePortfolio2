@@ -88,7 +88,7 @@ public class ReceiptInspectionService {
         ReceiptRow r = rows.lockReceipts(List.of(receipts.id(receiptNo))).getFirst();
         if (r.originalReceiptId != null) throw conflict("검수는 처음 입고에서 시작합니다.");
         if (!"COMPLETED".equals(r.workStatusCd)) throw conflict("입고를 완료한 뒤에 검수할 수 있습니다.");
-        if (remaining(r.receiptId).values().stream().noneMatch(q -> q > 0)) throw conflict("검수를 기다리는 물건이 없습니다.");
+        if (receipts.remaining(r.receiptId).values().stream().noneMatch(q -> q > 0)) throw conflict("검수를 기다리는 물건이 없습니다.");
         receipts.requireAdmin(responsibleAdminUserId);
         LocalDateTime now = now();
         boolean subcontract = rows.lockDeliveryReceipts(mapper.findDeliveryReceiptIds(r.receiptId)).stream().anyMatch(d -> "Y".equals(d.subcontractActAppliedYn));
@@ -194,6 +194,7 @@ public class ReceiptInspectionService {
         inbound.inspect(id, lines.stream().map(l -> new Inspected(planOf.get(l.receiptLineId), l.normalQty, l.defectiveQty)).toList(), now);
         i.completedAt = now;
         transition(i, "COMPLETED", "검수 완료", now);
+        receipts.inspectionChanged(i.receiptId, now);
         return true;
     }
 
@@ -218,7 +219,7 @@ public class ReceiptInspectionService {
         if (!"COMPLETED".equals(root.workStatusCd)) throw conflict("완료한 검수만 정정할 수 있습니다.");
         if (changes == null || changes.isEmpty()) throw invalid("고칠 줄이 없습니다.");
         if (rows.lockDeliveryReceipts(mapper.findDeliveryReceiptIds(receiptId)).stream().anyMatch(d -> d.inspectionNotifiedAt != null))
-            throw conflict("협력사에 검사 결과를 이미 알린 입고입니다. 알린 결과와 달라져 여기서 고칠 수 없습니다.");
+            throw conflict("협력사에 검사 결과를 이미 알려 정정할 수 없습니다. 덜 받은 것은 실사 조정과 차감, 더 받은 것은 새 입고, 검수 잘못은 불량 전환이나 해제로 처리하세요.");
         LocalDateTime now = now();
         ReceiptInspectionRow n = work(receiptId, now);
         n.originalReceiptInspectionId = id;
@@ -267,8 +268,9 @@ public class ReceiptInspectionService {
             int[] t = total.get(p.inboundPlanId);
             inbound.correctInspected(p, before.get(p.inboundPlanId), n.receiptInspectionId, t[0], t[1], why, now);
         }
-        for (Map.Entry<Long, Integer> e : remaining(receiptId).entrySet()) if (e.getValue() < 0) throw conflict("받은 수량보다 많이 검수할 수 없습니다.");
+        for (Map.Entry<Long, Integer> e : receipts.remaining(receiptId).entrySet()) if (e.getValue() < 0) throw conflict("받은 수량보다 많이 검수할 수 없습니다.");
         statusHistory.record("SCM_RECEIPT_INSPECTION", n.receiptInspectionId, "WORK_STATUS_CD", null, "COMPLETED", why, now);
+        receipts.inspectionChanged(receiptId, now);
         return n.inspectionNo;
     }
 
@@ -280,7 +282,7 @@ public class ReceiptInspectionService {
         List<DeliveryReceiptRow> ds = rows.lockDeliveryReceipts(mapper.findDeliveryReceiptIds(r.receiptId)).stream().filter(d -> d.receivedQty > 0).toList();
         if (ds.isEmpty()) throw conflict("받은 물건이 없는 입고입니다.");
         if (ds.stream().anyMatch(d -> d.inspectionNotifiedAt != null)) throw conflict("이미 알린 입고입니다.");
-        if (remaining(r.receiptId).values().stream().anyMatch(q -> q != 0)) throw conflict("검수가 끝나지 않은 물건이 있습니다.");
+        if (receipts.remaining(r.receiptId).values().stream().anyMatch(q -> q != 0)) throw conflict("검수가 끝나지 않은 물건이 있습니다.");
         LocalDateTime now = now(), last = null;
         for (Map<String, Object> i : mapper.findInspections(r.receiptId)) {
             LocalDateTime c = "COMPLETED".equals(i.get("WORK_STATUS_CD")) ? time(i.get("COMPLETED_AT")) : null;
@@ -304,16 +306,8 @@ public class ReceiptInspectionService {
 
     // ---------------------------------------------------------------- 도우미
 
-    /** 예정마다 아직 검수하지 않은 수량 */
-    private TreeMap<Long, Integer> remaining(long rootId) {
-        TreeMap<Long, Integer> out = new TreeMap<>();
-        for (Map<String, Object> m : mapper.findProgress(rootId))
-            out.put(num(m, "INBOUND_PLAN_ID"), (int) (num(m, "RECEIVED_QTY") - num(m, "NORMAL_QTY") - num(m, "DEFECTIVE_QTY")));
-        return out;
-    }
-
     private void requireRemaining(ReceiptInspectionRow i) {
-        TreeMap<Long, Integer> left = remaining(i.receiptId);
+        TreeMap<Long, Integer> left = receipts.remaining(i.receiptId);
         List<ReceiptInspectionLineRow> lines = lines(i.receiptInspectionId);
         Map<Long, Long> planOf = planOfLines(lines);
         for (ReceiptInspectionLineRow l : lines) left.merge(planOf.get(l.receiptLineId), -l.inspectedQty, Integer::sum);
