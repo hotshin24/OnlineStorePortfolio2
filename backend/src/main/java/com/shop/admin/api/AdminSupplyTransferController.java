@@ -1,6 +1,8 @@
 package com.shop.admin.api;
 
-import com.shop.admin.domain.AdminPrincipal;
+import com.shop.admin.web.AdminPermission;
+import com.shop.admin.web.AdminPrincipal;
+import com.shop.admin.web.AdminWorkLog;
 import com.shop.admin.service.AdminAuthorization;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
