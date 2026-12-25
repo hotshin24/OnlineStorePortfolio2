@@ -44,11 +44,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({TestcontainersConfiguration.class, DiscountLimitUpgradeTest.Old.class})
 class DiscountLimitUpgradeTest {
 
-    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0), D8 = LocalDateTime.of(2026, 12, 8, 0, 0), D10 = LocalDateTime.of(2026, 12, 10, 0, 0);
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0), D8 = LocalDateTime.of(2026, 12, 8, 0, 0), D10 = LocalDateTime.of(2026, 12, 10, 0, 0), D11 = D10.plusDays(1);
     static final long A = 1, B = 3, C = 7, D = 9;
     /** 표마다 옛 칸으로 셈한 행 수와 검사 값. 얹기 전과 바로 뒤 */
     static final Map<String, String> BEFORE = new LinkedHashMap<>(), AFTER = new LinkedHashMap<>();
-    static long pending, approved, approvedBack, running, normal;
+    static long pending, approved, approvedBack, running, normal, colorSale;
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Old {
@@ -84,7 +84,7 @@ class DiscountLimitUpgradeTest {
         return jdbc.queryForObject("SELECT CONCAT(COUNT(*), ':', COALESCE(SUM(CAST(CONV(LEFT(MD5(CONCAT_WS('#', " + row + ")), 12), 16, 10) AS UNSIGNED)), 0)) FROM " + table, String.class);
     }
 
-    /** 옛 규칙이 만든 네 가지: 한도 30%를 넘는 결재 대기, 승인받은 예약, 진행 중, 한도 안의 예약 */
+    /** 옛 규칙이 만든 다섯 가지: 한도 30%를 넘는 결재 대기, 승인받은 예약, 진행 중, 한도 안의 예약, 한도 40%를 넘는 컬러 특가의 연장 대기 */
     private static void oldRequests(JdbcTemplate jdbc) {
         long p = request(jdbc, "PCR-OLD-1", "PENDING", 45);
         pending = sale(jdbc, p, 3, 37_950, D8, D10, null);
@@ -106,6 +106,16 @@ class DiscountLimitUpgradeTest {
         long n = request(jdbc, "PCR-OLD-4", "NOT_REQUIRED", 25);
         normal = sale(jdbc, n, 1, 269_300, D8, D10, null);
         sale(jdbc, n, 1, 359_000, D10, null, 1L);
+        // 네이비 특가 46.5%가 12-09에 끝나고, 12-11까지 늘려 달라는 요청이 결재를 기다린다. 가격 행이 아니라 종료 변경 표에 있다
+        LocalDateTime d3 = LocalDateTime.of(2026, 12, 3, 0, 0), d9 = D8.plusDays(1);
+        long c = request(jdbc, "PCR-OLD-5", "APPROVED", 47);
+        colorSale = sale(jdbc, c, 2, 69_000, d3, d9, null);
+        jdbc.update("UPDATE PRD_PRICE_HIST SET STYLE_COLOR_ID = 3, APPLIED_AT = ? WHERE PRICE_HIST_ID = ?", d3, colorSale);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET CURRENT_SALE_PRICE_AMT = 69000, CURRENT_PRICE_HIST_ID = ? WHERE STYLE_COLOR_ID = 3", colorSale);
+        long e = request(jdbc, "PCR-OLD-6", "PENDING", 47);
+        jdbc.update("INSERT INTO PRD_PRICE_APPLY_END_CHANGE (PRICE_CHANGE_REQUEST_ID, PRICE_HIST_ID, BEFORE_APPLY_END_AT, AFTER_APPLY_END_AT, APPLY_END_CHANGE_REASON_CD, DISCOUNT_BASIS_LIST_PRICE_HIST_ID, DISCOUNT_BASIS_AT,"
+                + " EXTENDED_MAX_DISCOUNT_RT, APPLIED_DISCOUNT_LIMIT_RT, DISCOUNT_LIMIT_SOURCE_CD, OVER_LIMIT_YN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " VALUES (?, ?, ?, ?, 'STOCK_CLEARANCE', 6, ?, 47, 40, 'STYLE_OVERRIDE', 'Y', 'ADMIN', '7', ?)", e, colorSale, d9, D11, d9, NOW.minusDays(2));
     }
 
     private static long request(JdbcTemplate jdbc, String no, String approval, int rt) {
@@ -155,6 +165,14 @@ class DiscountLimitUpgradeTest {
         as(B, () -> limits.approve(B, c.id(), null));
         for (long by : new long[]{A, B}) refused(() -> prices.approve(by, "PCR-OLD-1", null), by, ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
         as(D, () -> prices.approve(D, "PCR-OLD-1", null));
+        // 연장 대기도 같다: 한도를 올리기 전에는 끝나는 때가 그대로다
+        refused(() -> prices.approve(D, "PCR-OLD-6", null), D, ErrorCode.PRICE_DISCOUNT_LIMIT_EXCEEDED);
+        assertThat(jdbc.queryForObject("SELECT APPLY_END_AT FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", LocalDateTime.class, colorSale)).isEqualTo(D8.plusDays(1));
+        var c2 = as(A, () -> limits.change(A, true, 2, new ChangeInput(50, null, "SEASON_OFF", "옛 연장 요청을 살리려고", 40, null)));
+        as(B, () -> limits.approve(B, c2.id(), null));
+        for (long by : new long[]{A, B}) refused(() -> prices.approve(by, "PCR-OLD-6", null), by, ErrorCode.PRICE_LIMIT_PARTY_APPROVAL);
+        assertThat(as(D, () -> prices.approve(D, "PCR-OLD-6", null)).endChanges()).extracting(x -> x.statusCd()).containsExactly("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT APPLY_END_AT FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", LocalDateTime.class, colorSale)).isEqualTo(D11);
         // 줄여서 보면 옛 예약과 진행 중이 영향에 나온다
         assertThat(limits.preview(4, new ChangeInput(20, null, "OTHER", "x", 30, null)).items()).extracting(i -> i.priceHistId()).containsExactly(approved);
         assertThat(limits.preview(5, new ChangeInput(20, null, "OTHER", "x", 30, null)).items()).extracting(i -> i.priceHistId()).containsExactly(running);
@@ -173,11 +191,17 @@ class DiscountLimitUpgradeTest {
         clock.set(D10.plusMinutes(1));
         batch.applyPrices();
         assertThat(List.of(price(1), price(2), price(3), price(4), price(5))).as("모두 원래 가격").containsExactly(359_000L, 129_000L, 69_000L, 39_000L, 29_000L);
+        assertThat(color3()).as("늘린 네이비 특가는 아직").isEqualTo(69_000);
+        clock.set(D11.plusMinutes(1));
+        batch.applyPrices();
+        assertThat(color3()).isEqualTo(129_000);
         for (String t : List.of("ORD_ORDER", "ORD_ORDER_ITEM", "ORD_ORDER_ITEM_DETAIL", "PAY_PAYMENT"))
             assertThat(digest(jdbc, t, jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", String.class, t))).as(t).isEqualTo(BEFORE.get(t));
     }
 
     private long price(long style) { return jdbc.queryForObject("SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE WHERE STYLE_ID = ?", BigDecimal.class, style).longValue(); }
+
+    private long color3() { return jdbc.queryForObject("SELECT CURRENT_SALE_PRICE_AMT FROM PRD_STYLE_COLOR WHERE STYLE_COLOR_ID = 3", BigDecimal.class).longValue(); }
 
     private Map<String, Object> hist(long id) { return jdbc.queryForMap("SELECT * FROM PRD_PRICE_HIST WHERE PRICE_HIST_ID = ?", id); }
 
