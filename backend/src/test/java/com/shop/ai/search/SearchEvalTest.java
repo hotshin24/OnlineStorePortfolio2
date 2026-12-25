@@ -57,6 +57,7 @@ class SearchEvalTest {
     @DisplayName("조율용 질문 24개를 데모 상품에서 찾아 방법마다의 차례를 적는다. 방법이 달라도 찾은 상품과 수는 같다")
     void write() throws Exception {
         demo();
+        cpu();
         ProductSearch search = new ProductSearch(products);
         Map<String, HitOrder> methods = new LinkedHashMap<>();
         methods.put("newest", (w, d) -> new double[d.size()]);
@@ -106,6 +107,7 @@ class SearchEvalTest {
     @DisplayName("숨긴 질문: 정해 둔 방식 하나와 기준 둘(지금, 낱말)의 앞 20개만 적는다")
     void hidden() throws Exception {
         demo();
+        cpu();
         ProductSearch search = new ProductSearch(products);
         JsonMapper json = JsonMapper.builder().build();
         Map<String, List<String>> now = new LinkedHashMap<>(), chosen = new LinkedHashMap<>(), words = new LinkedHashMap<>();
@@ -184,6 +186,16 @@ class SearchEvalTest {
                     for (int top : new int[]{5, 10, 20}) methods.put(base + "_" + name + "_" + top, new RerankOrder(methods.get(base), m, top));
             }
         }
+    }
+
+    /** 8비트 모델의 셈은 CPU의 종류(VNNI가 있는지)에 따라 달라질 수 있어, 어느 기계의 결과인지 남긴다 */
+    private static void cpu() throws java.io.IOException {
+        Path p = Path.of("/proc/cpuinfo");
+        if (!Files.exists(p)) return;
+        List<String> l = Files.readAllLines(p);
+        String flags = l.stream().filter(x -> x.startsWith("flags")).findFirst().orElse("");
+        System.out.println("EVAL_CPU " + l.stream().filter(x -> x.startsWith("model name")).findFirst().orElse("모름").replaceAll(".*:\\s*", "")
+                + java.util.stream.Stream.of("avx2", "avx512f", "avx512_vnni", "avx_vnni").filter(f -> (flags + " ").contains(" " + f + " ")).toList());
     }
 
     /** 서버 프로세스가 실제로 쓰는 메모리 (리눅스). 자바 힙 바깥의 모델도 들어 있다 */
