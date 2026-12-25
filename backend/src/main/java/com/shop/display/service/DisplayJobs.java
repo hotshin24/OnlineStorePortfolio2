@@ -1,6 +1,8 @@
 package com.shop.display.service;
 
+import com.shop.batch.BatchAlerts;
 import com.shop.batch.BatchJob;
+import com.shop.batch.BatchMapper;
 import com.shop.batch.BatchRunRow;
 import com.shop.batch.BatchRunner;
 import com.shop.batch.BatchScheduling;
@@ -32,15 +34,19 @@ public class DisplayJobs {
     private final ExhibitionService exhibitions;
     private final NoticeService notices;
     private final DailyChecks checks;
+    private final BatchAlerts alerts;
+    private final BatchMapper batches;
     private final TransactionTemplate tx;
 
-    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, DailyChecks checks, PlatformTransactionManager tm) {
+    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, DailyChecks checks, BatchAlerts alerts, BatchMapper batches, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.flow = flow;
         this.exhibitions = exhibitions;
         this.notices = notices;
         this.checks = checks;
+        this.alerts = alerts;
+        this.batches = batches;
         this.tx = new TransactionTemplate(tm);
     }
 
@@ -50,7 +56,7 @@ public class DisplayJobs {
         return runner.run(PUBLISH, ctx -> {
             for (Kind k : Kind.values()) {
                 each(ctx, "OPEN:" + k + ":", after -> mapper.findDue(k, "SCHEDULED", k.startColumn, ctx.now(), after, ctx.pageSize()),
-                        id -> done(flow.open(k, id, () -> k == Kind.EXHIBITION ? exhibitions.content(id) : notices.content(id), ctx.now())));
+                        id -> k == Kind.EXHIBITION ? openExhibition(ctx, id) : done(flow.open(k, id, () -> notices.content(id), ctx.now())));
                 each(ctx, "END:" + k + ":", after -> mapper.findDue(k, "PUBLISHED", k.endColumn, ctx.now(), after, ctx.pageSize()), id -> done(flow.end(k, id, ctx.now())));
                 each(ctx, "EXPIRED:" + k + ":", after -> mapper.findExpiredOpen(k, ctx.now(), after, ctx.pageSize()), id -> done(flow.end(k, id, ctx.now())));
             }
@@ -90,7 +96,15 @@ public class DisplayJobs {
 
     /** 공개 중인데 할인율 문구가 지금의 최대 할인율보다 큰 기획전의 번호. 품절이나 할인 종료로 달라진다 (PM-95 A) */
     List<String> overstated() {
-        return mapper.findOpenAll(Kind.EXHIBITION, flow.now()).stream().map(v -> exhibitions.overstated(v.exhibitionId)).filter(Objects::nonNull).toList();
+        return mapper.findOpenAll(Kind.EXHIBITION, flow.now()).stream().map(v -> exhibitions.overstated(v)).filter(Objects::nonNull).toList();
+    }
+
+    /** 할인율 문구가 거짓이 된 기획전은 공개하지 않고 배치 담당자에게 알린다 */
+    private Outcome openExhibition(BatchContext ctx, long id) {
+        String refused = exhibitions.open(id, ctx.now());
+        if (refused == null) return Outcome.SUCCESS;
+        alerts.send(batches.findJob(PUBLISH).batchJobId, PUBLISH, BatchAlerts.OPENING_REFUSED, id + "-" + ctx.runId(), ctx.runId(), refused);
+        return Outcome.SKIPPED;
     }
 
     private static Outcome done(boolean changed) {

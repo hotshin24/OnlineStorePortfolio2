@@ -95,11 +95,32 @@ public class DisplayQueryService {
         return new CardPage(p.items, p.nextCursor, p.totalCount);
     }
 
+    private record OpenContent(JsonNode json, Set<String> styleNos) {}
+
+    /** 게시 버전의 내용은 만든 뒤 바뀌지 않으므로 번호로 기억한다. 무엇이 진행 중인지는 매번 DB에서 읽어, 긴급 숨김과 철회가 바로 반영된다 */
+    private volatile Map<Long, OpenContent> contents = Map.of();
+
+    private Collection<OpenContent> openContents() {
+        List<Long> ids = mapper.findOpenExhibitionVersionIds();
+        Map<Long, OpenContent> known = contents;
+        List<Long> missing = ids.stream().filter(i -> !known.containsKey(i)).toList();
+        if (missing.isEmpty() && known.size() == ids.size()) return known.values();
+        Map<Long, OpenContent> next = new HashMap<>();
+        for (Long i : ids) if (known.containsKey(i)) next.put(i, known.get(i));
+        if (!missing.isEmpty()) for (Version v : mapper.findVersionsById(missing)) {
+            JsonNode c = json(v);
+            next.put(v.displayPublishHistId, new OpenContent(c, c.get("sections").valueStream().flatMap(s -> s.get("items").valueStream()).map(i -> str(i, "styleNo")).collect(Collectors.toUnmodifiableSet())));
+        }
+        contents = next;
+        return next.values();
+    }
+
     /** 상품 상세의 "이 기획전 보러 가기". 순서가 앞선 하나 (PM-62 B) */
     @Transactional(readOnly = true)
     public List<Link> ofProduct(SalesChannel channel, String styleNo) {
         LocalDateTime now = flow.now();
-        return mapper.findOpenAll(Kind.EXHIBITION, now).stream().map(DisplayQueryService::json).filter(c -> !nil(c, "detailPriority") && on(c, channel))
+        return openContents().stream().filter(c -> c.styleNos.contains(styleNo)).map(OpenContent::json)
+                .filter(c -> (nil(c, "endAt") || now.isBefore(LocalDateTime.parse(str(c, "endAt")))) && !nil(c, "detailPriority") && on(c, channel))
                 .filter(c -> c.get("sections").valueStream().anyMatch(s -> on(s, channel) && in(s, now) && items(s, now).stream().anyMatch(i -> styleNo.equals(str(i, "styleNo")))))
                 .sorted(Comparator.comparing((JsonNode c) -> c.get("detailPriority").asInt()).thenComparing(c -> str(c, "startAt"), Comparator.reverseOrder())).limit(1)
                 .map(c -> new Link(str(c, "exhibitionNo"), str(c, "name"))).toList();

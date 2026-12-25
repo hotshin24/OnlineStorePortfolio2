@@ -65,3 +65,11 @@
 `GET ?status=&type=&keyword=&page=&size=`, `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}?rowVersion=`, `GET /{id}/versions`와 2장의 처리 6개.
 저장: `{rowVersion, type, title, body, topFixed, startAt, endAt, incidentNo}`. `type`: `GENERAL`, `EVENT_RESULT`, `PII_BREACH`, `REVIEW_POLICY`, `TERMS_CHANGE`(만든 뒤 바꿀 수 없음). 본문 20,000자.
 유출 공지 `PII_BREACH`: `incidentNo`(`PIB20261210-01` 모양), `endAt`(시작 + 30일 이상), 맨 위 고정이 필수다. 30일 안에는 숨기거나 철회할 수 없고, 틀렸으면 고쳐서 승인받는다.
+
+## 12-25 오후에 고친 것 (23번의 독립 확인)
+
+- **승인할 수 없는 사람:** 마지막 승인 뒤에 등록하거나 고쳤거나 검수를 요청한 적이 있는 사람 모두 (`DISPLAY_SAME_ADMIN`). 전에는 검수를 요청한 사람만 막아, 다른 사람이 요청해 주면 자기 글을 승인할 수 있었다. 고친 사람은 작업 로그로 안다.
+- **예약한 공개:** 승인 뒤에 할인이 끝나 할인율 문구가 실제보다 커졌으면 10분을 기다려 본 뒤 공개하지 않는다. 상태는 `DRAFT`, 까닭은 `rejectionReason`에 있고 배치 담당자에게 알린다.
+- **매일 검증의 할인율:** 고치는 중인 행이 아니라 고객이 보는 게시 버전으로 센다.
+- **상품 상세의 기획전 링크:** 게시 버전의 내용을 번호로 기억해 매번 읽지 않는다. 무엇이 진행 중인지는 매번 DB에서 읽으므로 긴급 숨김은 바로 반영된다.
+- **한계:** 올린 이미지는 승인 전에도 32자리 무작위 주소를 아는 사람은 열 수 있다. 주소는 고객 API에 나가지 않는다.

@@ -86,8 +86,7 @@ class DisplayFlowService {
 
     void requestReview(Kind kind, Flow f, long adminUserId, LocalDateTime now) {
         if (!Set.of("DRAFT", "EMERGENCY_HIDDEN").contains(f.status)) throw state("검수를 요청할 수 없는 상태입니다.");
-        requireAhead(f, now);
-        f.writtenBy = adminUserId;
+        requireAhead(f, now);   // 쓴 사람은 그대로 둔다: 다른 사람이 요청해 주어도 자기 글을 승인하지 못하게
         f.reviewRequestedAt = now;
         f.rejectionReason = null;
         f.revocationReason = null;
@@ -102,7 +101,7 @@ class DisplayFlowService {
 
     /** 시작 시각이 지났으면 바로 공개한다 */
     void approve(Kind kind, Flow f, long adminUserId, Map<String, Object> content, String reason, String detail, LocalDateTime now) {
-        requireApprovable(f, adminUserId);
+        requireApprovable(kind, f, adminUserId);
         requireAhead(f, now);
         f.approvedBy = adminUserId;
         f.approvedAt = now;
@@ -114,9 +113,14 @@ class DisplayFlowService {
         change(kind, f, "PUBLISHED", null, now);
     }
 
-    static void requireApprovable(Flow f, long adminUserId) {
+    /** 마지막 승인 뒤에 이 내용을 쓰거나 고쳤거나 검수를 요청한 적이 있는 사람 (AD-62 A와 같은 규칙) */
+    private boolean wrote(Kind kind, Flow f, long adminUserId) {
+        return f.writtenBy == adminUserId || mapper.tookPart(kind.table, f.id, adminUserId, String.valueOf(adminUserId));
+    }
+
+    void requireApprovable(Kind kind, Flow f, long adminUserId) {
         if (!"IN_REVIEW".equals(f.status)) throw state("검수를 기다리는 것만 승인할 수 있습니다.");
-        if (f.writtenBy == adminUserId) throw new BusinessException(ErrorCode.DISPLAY_SAME_ADMIN, "자기가 쓴 내용은 승인할 수 없습니다.");
+        if (wrote(kind, f, adminUserId)) throw new BusinessException(ErrorCode.DISPLAY_SAME_ADMIN, "직접 쓰거나 고쳤거나 검수를 요청한 내용은 승인할 수 없습니다.");
     }
 
     void unschedule(Kind kind, Flow f, LocalDateTime now) {
@@ -164,6 +168,15 @@ class DisplayFlowService {
         publish(kind, f, content.get(), "WORDING_CHANGE", null, now);
         change(kind, f, "PUBLISHED", null, now);
         return true;
+    }
+
+    /** 예약한 때가 됐지만 공개할 수 없다: 승인을 거두고 작성으로 돌려 까닭을 적는다 */
+    void refuseOpening(Kind kind, Flow f, String reason, LocalDateTime now) {
+        f.versionStep = 0;
+        f.approvedBy = null;
+        f.approvedAt = null;
+        f.rejectionReason = reason;
+        change(kind, f, "DRAFT", reason, now);
     }
 
     /** 공개가 끝난 것과, 고치는 중이어서 앞 버전만 남아 있는데 그 기간이 끝난 것 */
@@ -301,7 +314,7 @@ class DisplayFlowService {
         add(out, "EDIT", write, Set.of("DRAFT", "PUBLISHED", "EMERGENCY_HIDDEN").contains(f.status), null);
         add(out, "REQUEST_REVIEW", write, Set.of("DRAFT", "EMERGENCY_HIDDEN").contains(f.status), null);
         add(out, "REJECT", approve, "IN_REVIEW".equals(f.status), null);
-        add(out, "APPROVE", approve, "IN_REVIEW".equals(f.status), f.writtenBy == adminUserId ? "SAME_ADMIN" : null);
+        add(out, "APPROVE", approve, "IN_REVIEW".equals(f.status), "IN_REVIEW".equals(f.status) && wrote(kind, f, adminUserId) ? "SAME_ADMIN" : null);
         add(out, "UNSCHEDULE", write, "SCHEDULED".equals(f.status), null);
         add(out, "EMERGENCY_HIDE", write, visible, keep ? "KEEP_30_DAYS" : null);
         add(out, "REVOKE", write, !ended, keep && now().isBefore(f.startAt.plusDays(30)) ? "KEEP_30_DAYS" : null);

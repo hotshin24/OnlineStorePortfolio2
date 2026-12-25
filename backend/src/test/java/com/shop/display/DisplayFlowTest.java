@@ -317,9 +317,51 @@ class DisplayFlowTest {
         jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = NULL WHERE EXHIBITION_ID = ?", id);
         approve(id, null, null);
         jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = 99 WHERE EXHIBITION_ID = ?", id);
+        assertThat(jobs.overstated()).as("고치는 중인 행은 보지 않는다").isEmpty();
+        jdbc.update("UPDATE PRM_DISPLAY_PUBLISH_HIST SET CONTENT_JSON = JSON_SET(CONTENT_JSON, '$.maxDiscountRt', 99) WHERE EXHIBITION_ID = ?", id);
+        jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = NULL WHERE EXHIBITION_ID = ?", id);
         jobs.dailyCheck();
         assertThat(jdbc.queryForObject("SELECT RESULT_SUMMARY_JSON FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'PRM_DISPLAY_DAILY_CHECK'", String.class))
                 .contains("DISCOUNT_OVERSTATED").contains(no(id));
+    }
+
+    @Test
+    @DisplayName("쓴 사람은 다른 사람이 고치고 검수를 요청해 주어도 승인하지 못한다. 검수를 요청했던 사람도 못 한다. 다음 승인 뒤에는 새로 센다")
+    void partakersCannotApprove() {
+        long other = 9L, id = create("1번이 씀", NOW.minusHours(1), null);
+        run(other, () -> exhibitions.requestReview(id, ver(id), other));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(WRITER, () -> exhibitions.approve(id, ver(id), null, null, WRITER)));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> run(other, () -> exhibitions.approve(id, ver(id), null, null, other)));
+        jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (ADMIN_USER_ID, LOGGED_AT, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, REFERENCE_JSON, TARGET_TABLE_NM, TARGET_ROW_ID, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, ?, 'STATUS_CHANGE', 'PRM_EXHIBITION', '127.0.0.1', '{\"작업\": \"기획전 수정\"}', 'PRM_EXHIBITION', ?, 'SUCCESS', 'ADMIN', ?)", APPROVER, NOW, id, String.valueOf(APPROVER));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, null, null));
+        jdbc.update("DELETE FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'PRM_EXHIBITION' AND TARGET_ROW_ID = ?", id);
+        approve(id, null, null);
+        clock.set(NOW.plusMinutes(1));
+        run(APPROVER, () -> exhibitions.update(id, input(ver(id), "7번이 고침", NOW.minusHours(1), null), APPROVER));
+        fails(ErrorCode.DISPLAY_SAME_ADMIN, () -> approve(id, "WORDING_CHANGE", null));
+        run(other, () -> exhibitions.approve(id, ver(id), "WORDING_CHANGE", null, other));
+        assertThat(name(id)).isEqualTo("7번이 고침");
+    }
+
+    @Test
+    @DisplayName("예약한 뒤 할인율 문구가 거짓이 되면 10분을 기다린 뒤 공개하지 않고 작성으로 돌려 까닭을 적고 담당자에게 알린다")
+    void refusesFalseDiscountAtOpening() {
+        long id = create("Up to", NOW.plusHours(1), null);
+        review(id);
+        approve(id, null, null);
+        jdbc.update("UPDATE PRM_EXHIBITION SET BENEFIT_MAX_DISCOUNT_RT = 99.5 WHERE EXHIBITION_ID = ?", id);
+        clock.set(NOW.plusHours(1).plusMinutes(9));
+        jobs.publish();
+        assertThat(state(id)).isEqualTo("SCHEDULED");
+        unseen(id);
+        clock.set(NOW.plusHours(1).plusMinutes(10));
+        jobs.publish();
+        assertThat(state(id)).isEqualTo("DRAFT");
+        unseen(id);
+        assertThat(jdbc.queryForObject("SELECT REJECTION_REASON_CN FROM PRM_EXHIBITION WHERE EXHIBITION_ID = ?", String.class, id)).contains("99.5%");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%OPENING_REFUSED%'", Integer.class)).isPositive();
+        jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE '%OPENING_REFUSED%'");
     }
 
     private long tabOf(String name) {
