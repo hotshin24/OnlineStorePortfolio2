@@ -40,6 +40,10 @@ UNITS = [
   'changes': [('CLM_CLAIM', 'CK_CLM_CLAIM_SHIPPING_FEE_WAIVER_REASON_CD'), ('CLM_CLAIM_ITEM', 'CONFIRMED_COURIER_LOST_QTY'),
               ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_CONFIRMED_COURIER_LOST_QTY'), ('CLM_CLAIM_ITEM', 'CK_CLM_CLAIM_ITEM_INSPECTION')]},
  {'file': 'V81__code_clm_waiver_reason.sql', 'basis': '클레임 CL-217 A, 이름 NS-120 A (2026-12-25 승인), 공통코드 CM-9 A', 'codes': True},
+ # 15번: 재고 7개와 사은품 품목. 번호는 2번에게 받을 때까지 임시(V87~V89)
+ {'file': 'V87__inv_freebie_item.sql', 'basis': 'WC-274 A, IC-550 A, IC-551 A, IC-553 A, IC-554 A (이름 NS-122 대기)', 'tables': [('wms', 'SCM_FREEBIE_ITEM')] + [('inv', x) for x in ('INV_FREEBIE_STOCK', 'INV_FREEBIE_LEDGER', 'INV_FREEBIE_MONTHLY_SNAPSHOT')]},
+ {'file': 'V88__inv_hold_closing.sql', 'basis': 'IC-551 A, IC-552 A, IC-555 A (이름 NS-122 대기)', 'tables': [('inv', x) for x in ('INV_STOCK_HOLD', 'INV_SAFETY_STOCK_HIST', 'INV_STOCK_SNAPSHOT', 'INV_MONTHLY_CLOSING')]},
+ {'file': 'V89__code_inv_phase2.sql', 'basis': 'IC-550 A~IC-555 A, WC-274 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  {'file': 'V90__prm_review.sql', 'basis': '리뷰 PM-407 A, PM-409 A, PM-410 A, PM-412 A, PM-416 A, PM-425 A, PM-427 A, PM-430 A (사용자 승인 2026-12-25 07:30), PM-415 A (07:35), AD-56 A, PM-422 A, PM-424 A',
   'tables': [('rvw', x) for x in ('PRM_REVIEW', 'PRM_REVIEW_WRITER_SNAPSHOT', 'PRM_REVIEW_MODERATION', 'PRM_REVIEW_MEDIA', 'PRM_REVIEW_REPORT', 'PRM_REVIEW_HELPFUL')]},
  {'file': 'V91__code_prm_review.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},

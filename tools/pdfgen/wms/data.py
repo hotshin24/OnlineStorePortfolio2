@@ -289,3 +289,6 @@ import importlib.util as _iu
 _sp = _iu.spec_from_file_location('wms_core', _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'core.py')); _core = _iu.module_from_spec(_sp); _sp.loader.exec_module(_core)
 POLICY = _core.POLICY
 _core.install(globals())
+
+# 2차 사은품 품목 (WC-274 A)은 phase2.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'phase2.py'), encoding='utf-8').read(), 'phase2.py', 'exec'))

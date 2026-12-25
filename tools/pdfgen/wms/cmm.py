@@ -68,7 +68,7 @@ WMS_LATE_VALS = [('LOCATION_USAGE_CD', 'PACKING_WAITING'), ('LOCATION_USAGE_CD',
 WMS_LATE_LAST_C = 102300
 # 늦은 값 블록 2 (2026-12-12 WC-101~WC-128): 창고 값 자리(102300까지)가 9개만 남아, 사은품·운영자재 마스터의 새 그룹 값 16개는 통계 블록(103721~103760) 뒤 103761~103780에서 받는다.
 # 그룹 번호는 창고 그룹 블록(1521~1540) 안에서 이어 받는다. 이 컬럼들의 값은 아래 목록 순서(컬럼이 처음 나오는 순서)대로 번호를 준다.
-WMS_LATE2_COLS = ['ITEM_STOP_REASON_CD', 'SUPPLY_ITEM_TYPE_CD', 'STOCK_UNIT_CD']
+WMS_LATE2_COLS = ['ITEM_STOP_REASON_CD', 'SUPPLY_ITEM_TYPE_CD', 'STOCK_UNIT_CD', 'KC_CERTIFICATION_TARGET_CD']  # 마지막은 WC-274 A (2026-12-25)
 WMS_LATE2_FIRST_C, WMS_LATE2_LAST_C = 103761, 103780
 # 늦은 블록 3 (2026-12-12 WC-129~WC-194 창고 본 설계): 새 그룹과 정책 그룹은 생산·소싱 블록(그룹 1841~1900, 값 104081~104400) 다음 그룹 1901~1940, 값 104401~104600에서 받는다.
 from data import _core
