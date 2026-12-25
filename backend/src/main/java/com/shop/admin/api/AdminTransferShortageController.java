@@ -52,8 +52,8 @@ public class AdminTransferShortageController {
 
     @GetMapping("/{inboundPlanId}")
     @AdminPermission(menu = "ORD_ORDER", action = "READ")
-    public Map<String, Object> preview(@PathVariable long inboundPlanId, @RequestParam(defaultValue = "false") boolean closing) {
-        return queries.shortage(inboundPlanId, transfers.previewShortage(inboundPlanId, closing), transfers::shipDueDates);
+    public Map<String, Object> preview(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long inboundPlanId, @RequestParam(defaultValue = "false") boolean closing) {
+        return queries.shortage(inboundPlanId, transfers.previewShortage(inboundPlanId, closing), transfers::shipDueDates, transfers.confirmBlockedReason(inboundPlanId, p.adminUserId()));
     }
 
     @PostMapping("/{inboundPlanId}/confirm")

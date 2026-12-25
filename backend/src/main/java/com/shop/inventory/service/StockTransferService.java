@@ -344,6 +344,12 @@ public class StockTransferService {
         return new ShortagePreview(TransferHolds.held(p), cancels.stream().mapToInt(Allotted::qty).sum(), cancels, converts);
     }
 
+    /** 이 관리자가 취소를 확정할 수 없는 까닭. 확정할 수 있으면 null */
+    @Transactional(readOnly = true)
+    public String confirmBlockedReason(long id, long adminUserId) {
+        return mapper.wroteArrival(id, String.valueOf(adminUserId)) ? "도착을 적은 관리자는 주문 취소를 확정할 수 없습니다. 다른 담당자가 확정해 주세요." : null;
+    }
+
     /** 주문 상품의 출고 기한 (화면용) */
     @Transactional(readOnly = true)
     public Map<Long, LocalDate> shipDueDates(List<Long> orderItemIds) {
@@ -370,8 +376,8 @@ public class StockTransferService {
         outcome.lock(orderItemIds(waiting0));
         TransferPlanRow p = locked(id);
         if (!OPEN.contains(p.inboundPlanStatusCd) || p.transferShippedQty == 0) throw new BusinessException(ErrorCode.TRANSFER_STATE_CONFLICT, "출발했고 닫히지 않은 이동만 정합니다.");
-        if (mapper.wroteArrival(id, String.valueOf(admin)))
-            throw new BusinessException(ErrorCode.TRANSFER_SHORTAGE_SELF_CONFIRM, "도착을 적은 관리자는 주문 취소를 확정할 수 없습니다. 다른 담당자가 확정해 주세요.");
+        String blocked = confirmBlockedReason(id, admin);
+        if (blocked != null) throw new BusinessException(ErrorCode.TRANSFER_SHORTAGE_SELF_CONFIRM, blocked);
         LocalDateTime now = now();
         stocks.lockStocks(List.of(p.stockId));
         int held = TransferHolds.held(p);
