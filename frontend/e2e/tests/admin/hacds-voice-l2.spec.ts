@@ -10,7 +10,7 @@ import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 말로 하는 두 회차의 회의를 처음부터 끝까지 (HACDS, 13번). 서버와 DB는 실제, 모델과 음성(듣기, 읽기)은 가짜다. 유료 호출 없음
 type Win = Window & { hear: (t: string) => Promise<void>; voiceLog: { local: boolean[]; both: number; spoken: { at: number; ms: number; text: string }[]; states: { at: number; state: string }[] } };
-const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
+const FIRST = "현재 결재 대기 중인 할인 요청을 검토해 주세요.", AGAIN = "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?";
 
 /** 가짜 듣기와 읽기. 듣기는 글자를 하나씩 내고, 읽기는 글의 길이만큼 걸린다 */
 const fakeVoice = () => {
@@ -46,21 +46,26 @@ const fakeVoice = () => {
   });
 };
 
-/** 1차는 넷, "재고가 이렇게…"로 이어 물으면 가격과 재고 둘만 다시 부르는 가짜 총괄 */
-const twoRounds = (styleNo: string, lines: object[]) => [lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1)];
+/** 1차는 넷, 이어 물으면(앞선 질문이 있으면) 가격과 재고 둘만 다시 부르는 가짜 총괄. 물은 글이 무엇이든 같다 */
+const twoRounds = (styleNo: string, lines: object[]) => [lines[0], { agent: "OPERATIONS_MEETING", contains: "앞선 질문", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1)];
+
+/** 판매 순위는 매일 도는 집계에서 나온다. 갓 만든 DB에는 없으므로 먼저 돌린다 */
+async function fillStats(admin: { call: (method: string, path: string, body?: unknown) => Promise<unknown> }) {
+  for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
+    if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
+    await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
+  }
+}
 
 // 사람이 실제 마이크로 해 볼 자료를 만든다 (scripts/show-hacds.sh). 시험이 아니다
 if ((process.env.AI_L2 ?? "").includes("HACDSREADY"))
   test("실제 마이크로 해 볼 준비", async ({ admin }) => {
     test.setTimeout(240_000);
-    for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
-      if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
-      await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
-    }
+    await fillStats(admin);
     await startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING");
     const { styleNo } = await material(), file = process.env.SHOP_AI_FAKE_SCRIPT!;
     writeFileSync(file, JSON.stringify([...twoRounds(styleNo, crossScripts(styleNo).lines), ...JSON.parse(readFileSync(file, "utf8"))]));
-    writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, "1. 말하기: 가격 요청을 결재하기 전에, 재고와 판매 순위를 함께 정리해 주세요.", `2. 이어 말하기: ${AGAIN}`, `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
+    writeFileSync(resolve(__dirname, "../../.logs/show-hacds.txt"), [`Chrome에서 ${ADMIN}/ai/meeting (로그인은 데모 최고 관리자)`, `1. 말하기: ${FIRST}`, `2. 이어 말하기: ${AGAIN}`, `볼 상품: ${styleNo}. 모델은 가짜라 다른 것을 물어도 답의 상품과 자료는 같습니다`].join("\n") + "\n");
   });
 
 if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
@@ -69,9 +74,8 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
   test.afterEach(restore);
 
   test("말로 안건을 내고, 듣고, 다시 말해 이어 묻는다: 두 회차 (1920×1080, 영상)", async ({ browser, admin }) => {
-    void admin;
-    const { styleNo } = await material(), { rank, lines } = crossScripts(styleNo), place = rank.indexOf(styleNo) + 1;
-    const FIRST = `판매 ${place}위 상품에 60% 할인 요청이 들어왔습니다. 확인할 것을 정리해 주세요.`;
+    await fillStats(admin);
+    const { styleNo } = await material(), { lines } = crossScripts(styleNo);
     scripts(...twoRounds(styleNo, lines));
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
@@ -119,7 +123,11 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
       await s.shot(`${no}차_5_끝`);
     };
     await round(1, FIRST, "회의 시작");
+    // 견준 상품이 하나면 저절로 붙고, 둘 이상이면 사람이 고른다
+    const pick = box.getByRole("radio", { name: styleNo });
+    if (await pick.count()) await pick.check();
     await expect(box).toContainText(styleNo);
+    s.note(`2차가 시작하는 때: 영상의 ${((Date.now() - began) / 1000).toFixed(1)}초`);
     await round(2, AGAIN, "보내기");
 
     const sent = posts.filter((p) => p.url === "/api/admin/ai/runs");
