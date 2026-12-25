@@ -25,8 +25,8 @@ public class MeDepositController {
         this.mapper = mapper;
     }
 
-    /** payoutableAmt: 그 가운데 계좌로 출금할 수 있는 금액(현금성) */
-    public record Balance(long balanceAmt, long payoutableAmt) {}
+    /** payoutableAmt: 그 가운데 계좌로 출금할 수 있는 금액(현금성). hasHistory: 내역이 한 줄이라도 있음. 잔액이 0원이어도 메뉴를 보이려고 준다 */
+    public record Balance(long balanceAmt, long payoutableAmt, boolean hasHistory) {}
 
     /** nextCursor가 null이면 더 없다. 다음 쪽은 그대로 cursor에 넣는다 */
     public record History(List<HistoryLine> items, Long nextCursor) {}
@@ -34,7 +34,7 @@ public class MeDepositController {
     @GetMapping
     public Balance balance(@AuthenticationPrincipal Jwt jwt) {
         long id = memberId(jwt);
-        return new Balance(deposits.balance(id), deposits.payoutable(id));
+        return new Balance(deposits.balance(id), deposits.payoutable(id), !mapper.findHistory(id, null, 1).isEmpty());
     }
 
     @GetMapping("/history")

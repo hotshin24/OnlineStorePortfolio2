@@ -249,7 +249,7 @@ class DepositLedgerServiceTest {
         for (int i = 1; i <= 3; i++) refund(i, "CASH_LIKE", i * 1_000);
         tx(() -> deposits.creditByAdmin(admin("SECRET", 500, 7, 1, null)));
         String balance = get("/api/members/me/deposits", m);
-        assertThat(balance).contains("\"balanceAmt\":6500").contains("\"payoutableAmt\":6000");
+        assertThat(balance).contains("\"balanceAmt\":6500").contains("\"payoutableAmt\":6000").contains("\"hasHistory\":true");
         String first = get("/api/members/me/deposits/history?size=3", m);
         assertThat(first).doesNotContain("비밀 사유").doesNotContain("Admin").doesNotContain("deduction").doesNotContain("Deduction");
         List<Integer> amts = com.jayway.jsonpath.JsonPath.read(first, "$.items[*].amt");
@@ -257,7 +257,7 @@ class DepositLedgerServiceTest {
         String next = get("/api/members/me/deposits/history?size=3&cursor=" + com.jayway.jsonpath.JsonPath.read(first, "$.nextCursor"), m);
         assertThat(com.jayway.jsonpath.JsonPath.<List<Integer>>read(next, "$.items[*].amt")).containsExactly(1_000);
         assertThat(com.jayway.jsonpath.JsonPath.<Object>read(next, "$.nextCursor")).isNull();
-        assertThat(get("/api/members/me/deposits", other)).contains("\"balanceAmt\":0");
+        assertThat(get("/api/members/me/deposits", other)).contains("\"balanceAmt\":0").contains("\"hasHistory\":false");
         assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/members/me/deposits")).andReturn().getResponse().getStatus()).isEqualTo(401);
     }
 
