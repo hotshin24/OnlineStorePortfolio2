@@ -140,13 +140,11 @@ test("개인정보 유출 대응: 의심 → 확정 → 확정 통지 → 늦은
 
     await page.getByRole("button", { name: "늦은 까닭 남기기" }).click();
     const s = dialog(page, "단계 기록");
-    for (const what of [/^확정 통지/, /^기관 신고/]) {
-      if (!(await s.isVisible())) await page.getByRole("button", { name: "늦은 까닭 남기기" }).click();
-      await pickOption(s.getByRole("combobox", { name: "늦은 일" }), what);
-      await pickOption(s.getByRole("combobox", { name: "늦은 까닭" }), /^법에 정한 까닭이 아님/);
-      await s.getByRole("textbox", { name: /^내용/ }).fill("시험");
-      await ok(page, "단계 기록", "기록");
-    }
+    await pickOption(s.getByRole("combobox", { name: "늦은 일" }), /^확정 통지/);
+    await pickOption(s.getByRole("combobox", { name: "늦은 까닭" }), /^법에 정한 까닭이 아님/);
+    await s.getByRole("textbox", { name: /^내용/ }).fill("시험");
+    await ok(page, "단계 기록", "기록");
+    await expect(page.getByRole("button", { name: "늦은 까닭 남기기" }), "신고할 사고인지는 사람이 정하므로 신고하지 않은 것에는 까닭을 묻지 않음").toHaveCount(0);
 
     await page.getByRole("button", { name: "추가로 확인함" }).click();
     await s.getByLabel("추가로 확인한 때").fill(`${kst(-1)}T10:00`);
