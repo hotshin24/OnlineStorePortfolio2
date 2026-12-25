@@ -587,7 +587,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("결과 불명 조회: PG 답은 받았는데 반영이 거듭 실패하면 결제와 주문은 그대로 두고, 조회 한도에 닿으면 예외 수동 처리로 올린다")
+    @DisplayName("결과 불명 조회: PG 답은 받았는데 반영이 거듭 실패하면 결제와 주문은 그대로 두고, 조회 한도에 닿으면 예외 수동 처리로 올리고 1시간마다 다시 묻는다")
     void inquiryApplyErrorReachesLimit() {
         String orderNo = newOrder();
         String no = startCard(orderNo);
@@ -602,7 +602,7 @@ class PaymentBatchTest {
         Map<String, Object> p = payment(no);
         assertThat(n(p.get("INQUIRY_CNT"))).isEqualTo(10);
         assertThat(p).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y").containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED")
-                .containsEntry("NEXT_INQUIRY_AT", null);
+                .containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(1));
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
     }
 
