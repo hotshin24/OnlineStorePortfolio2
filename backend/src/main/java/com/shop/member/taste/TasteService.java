@@ -86,8 +86,8 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
 
     /** 상품 찾기와 스타일리스트가 부르는 하나뿐인 창구. 꺼져 있으면 점수 표를 읽지 않는다. 같은 대상이 둘이면 높은 것 하나만 준다 */
     public Taste forRanking(long memberId) {
+        if (!isOn(memberId)) return view(null, List.of());   // 탈퇴를 신청하고 기다리는 동안에도 쓰지 않는다
         State st = mapper.findState(memberId);
-        if (st == null || st.personalizationEnabledAt == null || !mapper.isActive(memberId)) return view(st, List.of());   // 탈퇴를 신청하고 기다리는 동안에도 쓰지 않는다
         Set<List<Object>> seen = new java.util.HashSet<>();
         return view(st, mapper.findItems(memberId).stream().filter(i -> seen.add(java.util.Arrays.asList(i.categoryId, i.targetCd))).toList());   // 점수 높은 순이라 처음 것이 높은 것
     }
@@ -171,6 +171,12 @@ public class TasteService implements MemberWithdrawalListener, MemberMergeListen
     public boolean lockIfOn(long memberId) {
         locks.lockShared(memberId);
         State st = mapper.lockState(memberId);
+        return st != null && st.personalizationEnabledAt != null && mapper.isActive(memberId);
+    }
+
+    /** 지금 켜 둔 정상 회원인가. 화면을 읽을 때 쓴다. 잠그지 않으므로 무엇을 저장하기 전에는 {@link #lockIfOn}을 쓴다 */
+    public boolean isOn(long memberId) {
+        State st = mapper.findState(memberId);
         return st != null && st.personalizationEnabledAt != null && mapper.isActive(memberId);
     }
 

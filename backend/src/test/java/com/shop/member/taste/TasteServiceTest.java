@@ -265,6 +265,7 @@ class TasteServiceTest {
         buy(order(m), COAT, 1, false, null);
         taste.personalize(m, true, VER, "PC", null);
         assertThat(taste.findOn(m - 1, 1)).containsExactly(m);
+        assertThat(taste.isOn(m)).isTrue();
         derived.broken = true;
         assertThatThrownBy(() -> taste.personalize(m, false, null, "PC", null)).hasMessage("태그를 떼지 못함");
         derived.broken = false;
@@ -284,6 +285,7 @@ class TasteServiceTest {
         jdbc.update("UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = 'WITHDRAWAL_PENDING', WITHDRAWAL_REQUESTED_AT = NOW(6), WITHDRAWAL_SCHEDULED_AT = NOW(6) + INTERVAL 7 DAY, WITHDRAWAL_TYPE_CD = 'SELF' WHERE MEMBER_ID = ?", m);
         assertThat(taste.forRanking(m).items()).isEmpty();
         assertThat(taste.findOn(m - 1, 1)).doesNotContain(m);
+        assertThat(taste.isOn(m)).isFalse();
     }
 
     @Test
