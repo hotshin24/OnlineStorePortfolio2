@@ -57,11 +57,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, MemberAccountTest.Clocks.class})
+@Import({TestcontainersConfiguration.class, MemberAccountTest.Clocks.class, com.shop.MapperPause.class})
 class MemberAccountTest {
 
     static final String CH = "X-Sales-Channel";
     static final String PW = "Shop!2026pw";
+    /** CI마다 다른 전화번호. 해시로 만들면 가끔 겹쳐 가입이 409가 된다. 같은 CI로 다시 가입하면 같은 번호다 */
+    private static final Map<String, Integer> PHONES = new java.util.LinkedHashMap<>();
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
     /** 기본은 실제 시각 + 오프셋, 스레드마다 따로 덮어쓸 수 있다 (철회 vs 확정 동시성) */
@@ -96,6 +98,8 @@ class MemberAccountTest {
     @Autowired MemberAccountService accounts;
     @Autowired NotificationService notifications;
     @Autowired PlatformTransactionManager tm;
+    @Autowired com.shop.member.service.AuthService auth;
+    @Autowired com.shop.notification.service.NotificationSender sender;
 
     @BeforeEach
     void reset() {
@@ -110,20 +114,29 @@ class MemberAccountTest {
         MvcResult s = mvc.perform(post("/api/members/identity-verifications").contentType(MediaType.APPLICATION_JSON).content("{\"method\":\"MOBILE_PHONE\"}")).andReturn();
         String txn = JsonPath.read(s.getResponse().getContentAsString(), "$.transactionNo");
         idv.prepare(txn, new IdentityResult(true, null, "이서연", LocalDate.of(1993, 7, 2), "FEMALE", false,
-                "010-5555-" + (1000 + Math.floorMod(ci.hashCode(), 9000)), "KT", ci));
+                "010-5555-" + PHONES.computeIfAbsent(ci, k -> 1000 + PHONES.size()), "KT", ci));
         MvcResult c = mvc.perform(post("/api/members/identity-verifications/" + txn + "/complete")).andReturn();
         return c.getResponse().getCookie("SHOP_JOIN");
     }
 
     private long signup(String ci, String email, boolean analyticsConsent) throws Exception {
+        long id = signup(ci, email, "");
+        // 해외 분석 동의는 이제 받지 않으므로(결정 48번 B) 전에 동의한 회원을 행으로 만든다
+        if (analyticsConsent) jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 'ANALYTICS_OVERSEAS_TRANSFER', 'Y', 'Y', '2026-12-01', NOW(6), 'JOIN', 'SYSTEM', 'test')", id);
+        return id;
+    }
+
+    private long signup(String ci, String email, String extraConsent) throws Exception {
         String consents = "[{\"item\":\"TERMS_OF_SERVICE\",\"agreed\":true,\"termsVer\":\"2026.12\"},"
                 + "{\"item\":\"PRIVACY_NOTICE\",\"agreed\":true,\"termsVer\":\"2026.12\"}"
-                + (analyticsConsent ? ",{\"item\":\"ANALYTICS_OVERSEAS_TRANSFER\",\"agreed\":true,\"termsVer\":\"2026.12\"}" : "") + "]";
+                + extraConsent + "]";
         MvcResult r = mvc.perform(post("/api/members/signup").header(CH, "PC").cookie(verify(ci)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + PW + "\",\"consents\":" + consents + "}")).andReturn();
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
         String no = JsonPath.read(r.getResponse().getContentAsString(), "$.memberNo");
-        return jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?", Long.class, no);
+        long id = jdbc.queryForObject("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = ?", Long.class, no);
+        return id;
     }
 
     private String login(String email, String password, String device) throws Exception {
@@ -453,6 +466,91 @@ class MemberAccountTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ---- 잠금 순서: 언제나 회원 행 먼저 (STB-49, STB-51) ----
+
+    @Test
+    @DisplayName("잠금 순서: 로그인이 회원 행을 고치기 직전에 같은 회원이 비밀번호를 바꿔도 교착 없이 둘 다 성공")
+    void loginWhilePasswordChange() throws Exception {
+        Member m = newMember(false);
+        com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
+                () -> auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1"),
+                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw"); return true; });
+        assertThat(r.holder().error()).isNull();
+        assertThat(r.intruder().error()).isNull();
+        assertThat(liveTokens(m.id())).isZero();   // 먼저 끝난 로그인의 토큰도 비밀번호 변경이 폐기한다
+        login(m.email(), "Next!2026pw", "dev-after");
+    }
+
+    @Test
+    @DisplayName("잠금 순서: 토큰 재발급이 회원 행을 고치기 직전에 같은 회원이 비밀번호를 바꿔도 교착 없이 둘 다 성공")
+    void refreshWhilePasswordChange() throws Exception {
+        Member m = newMember(false);
+        String token = auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1").refreshToken();
+        com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
+                () -> auth.refresh(token, "127.0.0.1"),
+                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw"); return true; });
+        assertThat(r.holder().error()).isNull();
+        assertThat(r.intruder().error()).isNull();
+        assertThat(liveTokens(m.id())).isZero();
+    }
+
+    @Test
+    @DisplayName("잠금 순서: 알림톡 실패로 문자를 새로 넣기 직전에 그 회원의 탈퇴가 확정돼도 교착 없이 둘 다 끝나고, 새 문자는 보내지 않는다")
+    void fallbackWhileWithdrawal() throws Exception {
+        Member m = newMember(false);
+        long id = accepted(m, new TransactionTemplate(tm).execute(s -> notifications.request(NotificationType.DLV_DELIVERED, Recipient.member(m.id()),
+                "DLV_DELIVERED:race" + m.id(), "DLV_SHIPMENT_WAYBILL", 900_000 + m.id(), Map.of("주문번호", "20261207-RACE01", "배송완료일", "2026-12-07"))));
+        vendor.prepareResultFailure(phoneOf(m), "ALIMTALK", "CHANNEL_UNAVAILABLE");
+        com.shop.MapperPause.Race r = com.shop.MapperPause.race("insertSend", () -> sender.inquire(id), () -> confirmLater(30));
+        assertBothDone(m, r);
+        assertThat(jdbc.queryForList("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE FALLBACK_OF_NOTIFICATION_SEND_ID = ?", String.class, id))
+                .containsExactly("CANCELED");
+    }
+
+    @Test
+    @DisplayName("잠금 순서: 광고 수신 결과 통지의 도달을 동의 행에 적기 직전에 그 회원의 탈퇴가 확정돼도 교착 없이 둘 다 끝난다")
+    void consentResultWhileWithdrawal() throws Exception {
+        String ci = "CI-" + UUID.randomUUID(), email = "w" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        long memberId = signup(ci, email, ",{\"item\":\"ADVERTISING_EMAIL\",\"agreed\":true,\"termsVer\":\"2026.12\"}");
+        Member m = new Member(memberId, email, ci, login(email, PW, "dev-a"));
+        long id = accepted(m, jdbc.queryForObject("SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE MEMBER_ID = ? AND NOTIFICATION_TYPE_CD = 'MBR_AD_CONSENT_RESULT'",
+                Long.class, memberId));
+        assertBothDone(m, com.shop.MapperPause.race("markResultNotified", () -> sender.inquire(id), () -> confirmLater(31)));
+        assertThat(jdbc.queryForMap("SELECT NOTIFICATION_SEND_STATUS_CD, BUSINESS_APPLIED_AT IS NOT NULL AS APPLIED FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = ?", id))
+                .containsEntry("NOTIFICATION_SEND_STATUS_CD", "DELIVERED").containsEntry("APPLIED", 1L);
+    }
+
+    /** 그 발송 행을 업체 접수까지 보내고 탈퇴를 신청한다 */
+    private long accepted(Member m, long sendId) throws Exception {
+        String key = jdbc.queryForObject("SELECT SEND_KEY_VAL FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = ?", String.class, sendId);
+        for (var c : sender.claim(5, key)) assertThat(sender.send(c)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT NOTIFICATION_SEND_STATUS_CD FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_SEND_ID = ?", String.class, sendId)).isEqualTo("ACCEPTED");
+        assertThat(call(post("/api/members/me/withdrawal"), m.access(), "{\"password\":\"" + PW + "\"}").getResponse().getStatus()).isEqualTo(200);
+        return sendId;
+    }
+
+    private String phoneOf(Member m) {
+        return cipher.decryptToString(jdbc.queryForObject("SELECT MOBILE_PHONE_NUMBER_ENC FROM MBR_MEMBER_DETAIL WHERE MEMBER_ID = ?", byte[].class, m.id())).replaceAll("[^0-9]", "");
+    }
+
+    /** 확정 작업은 하루에 한 번만 돌아서 시험마다 다른 날을 준다 */
+    private Object confirmLater(int days) {
+        clock.local.set(Duration.ofDays(days));
+        try {
+            return batch.confirmWithdrawals();
+        } finally {
+            clock.local.remove();
+        }
+    }
+
+    private void assertBothDone(Member m, com.shop.MapperPause.Race r) {
+        assertThat(r.holder().error()).isNull();
+        assertThat(r.holder().value()).isEqualTo(true);
+        assertThat(r.intruder().error()).isNull();
+        assertThat(((com.shop.batch.BatchRunRow) r.intruder().value()).failureCnt).isZero();
+        assertThat(status(m.id())).isEqualTo("WITHDRAWN");
     }
 
     @SuppressWarnings("unused")

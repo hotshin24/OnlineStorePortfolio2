@@ -1,0 +1,53 @@
+번호	테이블	한글 이름	처음 44	재설계 50	지금 42	무엇이 달라졌나	까닭	결정	확정판 문서	V 파일	만든 정도	칸 수
+1	CLM_INQUIRY	1:1 문의	O	O	O	그대로	칸을 떼어 신청인·법정 요구·평가로 옮김	CL-201 A, CL-209 A	고객센터_확정표	V95	가지에서 DB 시험 중	40
+2	CLM_INQUIRY_MESSAGE	문의 메시지	O	O	O	그대로	쓴 답변 문구 칸 1개 더함	CL-209 A, CL-204 A	고객센터_확정표	V95	가지에서 DB 시험 중	22
+3	CLM_INQUIRY_ATTACHMENT	문의 첨부	O	O	O	그대로	20칸보다 적은 예외 승인	CL-209 A	고객센터_확정표	V95	가지에서 DB 시험 중	14
+4	CLM_PRODUCT_QNA	상품 Q&A	O	O	O	그대로		CL-209 A	고객센터_확정표	V95	가지에서 DB 시험 중	30
+5	CLM_FAQ	FAQ	O	O	O	그대로		CL-209 A	고객센터_확정표	V95	가지에서 DB 시험 중	22
+6	CLM_ANSWER_TEMPLATE	답변 템플릿	O	O	O	그대로	버전마다 1행으로	CL-204 A	고객센터2_확정표	V114 예정	원본만, DB 시험 전	23
+7	CLM_POLICY_DOCUMENT	법정 문서	O	O	O	그대로		CL-206 A	고객센터2_확정표	V114 예정	원본만, DB 시험 전	24
+8	CLM_INQUIRY_APPLICANT	문의 신청인	-	O	O	나눠서 생김	문의에서 뗌. 비회원·대리인만	CL-201 A, CL-221 A	고객센터2_확정표	V114 예정	원본만, DB 시험 전	25
+9	CLM_INQUIRY_LEGAL_REQUEST	문의 법정 요구	-	O	O	나눠서 생김	문의에서 뗌. 법정 기한이 따로 있음	CL-201 A, CL-222 A	고객센터2_확정표	V114 예정	원본만, DB 시험 전	26
+10	CLM_INQUIRY_EVALUATION	문의 평가	-	O	O	나눠서 생김	문의에서 뗌. 23칸 안을 16칸으로 줄임	CL-201 A, CL-224 A	확정표 전(승인됨)		설계 승인, 확정판 전	16
+11	CLM_INQUIRY_CONSULTATION	문의 상담 기록	-	O	-	만들지 않음	외부 채팅·전화를 연결하지 않아 적을 통화가 없음	CL-226 A	3차_마지막질문 CL-226		만들지 않음	
+12	PRM_REVIEW	상품평	O	O	O	그대로		PM-407 A	상품평_확정표	V90	next에 있음	39
+13	PRM_REVIEW_MEDIA	상품평 사진·영상	O	O	O	그대로		PM-425 A	상품평_확정표	V90	next에 있음	28
+14	PRM_REVIEW_REPORT	상품평 신고	O	O	O	그대로		PM-412 A	상품평_확정표	V90	next에 있음	22
+15	PRM_REVIEW_HELPFUL	상품평 도움돼요	O	O	O	그대로		PM-410 A	상품평_확정표	V90	next에 있음	22
+16	PRM_REVIEW_WRITER_SNAPSHOT	작성 당시 사본	-	O	O	나눠서 생김	상품평에서 뗌. 체형은 동의를 거두면 지움	PM-407 A	상품평_확정표	V90	next에 있음	22
+17	PRM_REVIEW_MODERATION	상품평 노출 제한	-	O	O	나눠서 생김	상품평에서 뗌. 한 상품평이 여러 번 숨겨짐	PM-407 A	상품평_확정표	V90	next에 있음	30
+18	PRM_REVIEW_REWARD	상품평 적립	-	O	O	나눠서 생김	상품평에서 뗌. 작성·사진·베스트 몫이 따로	PM-408 A	상품평적립_확정표	V112	가지에서 DB 시험 중	26
+19	MBR_RESTOCK_NOTIFICATION_REQUEST	재입고 알림 신청	O	-	-	합쳐짐	아래 상품 알림 신청으로	C-402 A	찜알림_확정표		만들지 않음	
+20	MBR_LAUNCH_NOTIFICATION_REQUEST	발매 알림 신청	O	-	-	합쳐짐	아래 상품 알림 신청으로	C-402 A	찜알림_확정표		만들지 않음	
+21	MBR_PRODUCT_NOTIFICATION_REQUEST	상품 알림 신청	-	O	O	합쳐서 생김	위 두 표를 하나로	C-402 A	찜알림_확정표	V99	가지에서 DB 시험 중	
+22	MBR_WISHLIST_ITEM	찜	O	O	O	그대로	가격 인하 알림(C-406 조건부 A)이 이 표를 씀	C-402 A	찜알림_확정표	V99	가지에서 DB 시험 중	
+23	MBR_TAG	회원 태그	O	O	O	그대로		C-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+24	MBR_MEMBER_TAG	회원에게 붙은 태그	O	O	O	그대로		C-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+25	MBR_PREFERENCE	회원 취향 점수	O	O	O	그대로		C-404 조건부 B	확정표 전(승인됨)		설계 승인, 확정판 전	
+26	MBR_RECENTLY_VIEWED_ITEM	최근 본 상품	O	O	-	만들지 않음	브라우저에만 최대 30개	C-403 A	3차_다음에열것 C-403		만들지 않음	
+27	MBR_ADVERTISING_PLATFORM_SHARE_HIST	광고 플랫폼 제공 이력	O	O	-	만들지 않음	광고 계정과 계약이 없음	C-405 A	3차_마지막질문 C-405		만들지 않음	
+28	PRD_FABRIC	원단	O	O	O	그대로		PC-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+29	PRD_STYLE_FABRIC	스타일의 원단	O	O	O	그대로		PC-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+30	PRD_STYLE_FUNCTIONAL_CLAIM	기능성 표시	O	O	O	그대로		PC-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+31	PRD_STYLE_RELATION	연관 상품	O	O	O	그대로		PC-403 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+32	PRD_STYLE_MEDIA_USAGE	외부 게시 기록	O	O	O	그대로		PC-405 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+33	PRD_SEARCH_INDEX_OUTBOX	검색 색인 보내기	O	O	-	만들지 않음	외부 검색 엔진 없이 MySQL로 검색	검색-임시 A	3차_다음에열것 검색-임시		만들지 않음	
+34	SYS_SEARCH_KEYWORD_LOG	검색어 기록	O	O	O	그대로		검색-임시 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+35	SYS_APP_VERSION	앱 버전	O	O	-	만들지 않음	휴대폰 앱이 없음	SY-101 A	3차_마지막질문 SY-101		만들지 않음	
+36	SYS_IP_ACCESS_EXCEPTION	접근 차단 IP 예외	O	O	-	만들지 않음	IP를 자동으로 막는 기능이 없음	SY-103 A	3차_마지막질문 SY-103		만들지 않음	
+37	PRM_SEARCH_DICTIONARY	검색 사전	O	O	O	그대로		검색-임시 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+38	PRM_EXHIBITION	기획전	O	O	O	그대로		PM-406 A	기획전공지_확정표	V102	가지에서 DB 시험 중	34
+39	PRM_EXHIBITION_SECTION	기획전 섹션	O	O	O	그대로		PM-406 A	기획전공지_확정표	V102	가지에서 DB 시험 중	21
+40	PRM_DISPLAY_EXCEPTION	전시 예외	O	O	O	그대로		PM-406 A	기획전공지_확정표	V102	가지에서 DB 시험 중	21
+41	PRM_NOTICE	공지	O	O	O	그대로		PM-406 A	기획전공지_확정표	V102	가지에서 DB 시험 중	26
+42	PRM_DISPLAY_PUBLISH_HIST	게시 버전 이력	O	O	O	그대로		PM-406 A	기획전공지_확정표	V102	가지에서 DB 시험 중	27
+43	PRM_DISPLAY_CATEGORY	전시 카테고리	O	O	O	그대로		PM-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+44	PRM_DISPLAY_RULE	편입 규칙	O	O	O	그대로		PM-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+45	PRM_DISPLAY_MAPPING	편입 결과	O	O	-	만들지 않음	결과를 쌓지 않고 볼 때마다 셈	PM-401 A	3차_다음에열것 PM-401		만들지 않음	
+46	PRM_DISPLAY_MAPPING_OUTBOX	편입 아웃박스	O	O	-	만들지 않음	쌓을 결과가 없어 다시 셀 것도 없음	PM-401 A	3차_다음에열것 PM-401		만들지 않음	
+47	PRM_DISPLAY_PAGE	편성 페이지	O	O	O	그대로		PM-199 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+48	PRM_DISPLAY_SECTION	편성 섹션	O	O	O	그대로		PM-199 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+49	PRM_DISPLAY_SECTION_ITEM	편성 아이템	O	O	O	그대로		PM-199 A	확정표 전(승인됨)		설계 승인, 확정판 전	
+50	PRM_DISPLAY_CONTENT	전시 콘텐츠(코디·매거진·룩북)	O	O	O	그대로		PM-404 B	확정표 전(승인됨)		설계 승인, 확정판 전	
+51	PRM_DISPLAY_CONTENT_PRODUCT	콘텐츠의 상품	O	O	O	그대로		PM-404 B	확정표 전(승인됨)		설계 승인, 확정판 전	
+52	PRM_DISPLAY_TARGET	노출 대상	O	O	O	그대로		C-401 A	확정표 전(승인됨)		설계 승인, 확정판 전	

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.pickup.mapper.PickupFreightMapper">
+    <select id="findBasis" resultType="com.shop.pickup.mapper.PickupFreightMapper$Basis">
+        SELECT i.PICKUP_REQUEST_ITEM_ID, oi.ITEM_PAYMENT_AMT, oi.ORDER_QTY, (c.FAULT_PARTY_CD = 'CUSTOMER' AND c.SHIPPING_FEE_WAIVER_REASON_CD IS NULL) AS CUSTOMER_PAYS
+          FROM DLV_PICKUP_REQUEST_ITEM i
+          JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ITEM_ID = i.CLAIM_ITEM_ID
+          JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+          JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
+         WHERE i.PICKUP_REQUEST_ITEM_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
+    </select>
+</mapper>

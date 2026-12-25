@@ -7,9 +7,10 @@ const SCREENS: [string, string, RegExp][] = [
   ["AI", "/ops-center/ai", /^지금 \(이 서버\)/],
   ["시스템", "/ops-center/system", /^최근 15분/],
   ["무결성", "/ops-center/integrity", /^도메인/],
+  ["저장 공간", "/ops-center/storage", /^지금 볼 것/],
 ];
 
-test("메뉴에서 관제센터를 열고 탭 3개를 오간다. 구역이 보이고 읽지 못했다는 안내가 없다", async ({ page }) => {
+test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보이고 읽지 못했다는 안내가 없다", async ({ page }) => {
   const failed: string[] = [];
   page.on("response", (r) => { if (r.url().includes("/api/admin/ops/") && !r.ok()) failed.push(`${r.status()} ${r.url()}`); });
   await page.goto("/");
@@ -46,7 +47,7 @@ test.describe("최고 관리자가 아닌 관리자 (MD)", () => {
     }
     const md = await Admin.open(MD_STATE);
     try {
-      for (const api of ["ai", "ai/runs/none", "system", "integrity", "test-results"])
+      for (const api of ["ai", "ai/runs/none", "system", "integrity", "storage", "test-results"])
         await expect(md.call("GET", `/api/admin/ops/${api}`), api).rejects.toThrow(/: 403 /);
     } finally { await md.close(); }
   });

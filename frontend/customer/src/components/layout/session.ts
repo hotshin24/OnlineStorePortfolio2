@@ -11,6 +11,10 @@ export type Session = {
   status: "unknown" | "signedIn" | "signedOut";
   accessToken?: string;
   identityReverificationRequired?: boolean;
+  /** 로그인한 회원의 번호. 화면이 앞 사람의 내용을 다음 사람에게 보이지 않으려고 쓴다. 저절로 풀린 뒤에도 남는다 */
+  owner?: string;
+  /** 로그인이 저절로 풀림(기한 등). 직접 로그아웃한 것은 아님 (STB-97) */
+  expired?: boolean;
 };
 
 const UNKNOWN: Session = { status: "unknown" };
@@ -38,6 +42,7 @@ async function refresh(retry: boolean): Promise<void> {
         status: "signedIn",
         accessToken: body.accessToken,
         identityReverificationRequired: body.identityReverificationRequired,
+        owner: memberOf(body.accessToken) ?? undefined,
       });
       return;
     }
@@ -53,7 +58,7 @@ async function refresh(retry: boolean): Promise<void> {
     // 백엔드가 꺼져 있으면 로그인하지 않은 것으로 본다. 이미 로그인한 화면은 그대로 둔다
     if (before.status === "signedIn") return;
   }
-  if (state === before) set({ status: "signedOut" });
+  if (state === before) set(before.status === "signedIn" ? { status: "signedOut", expired: true, owner: before.owner } : { status: "signedOut" });
 }
 
 let renewing: Promise<void> | null = null;
@@ -118,7 +123,7 @@ export function signedIn(
 ): void {
   started = true;
   clearAiStorage();   // 앞에 누가 썼든 새로 로그인하면 도우미는 빈 화면에서 시작한다
-  set({ status: "signedIn", accessToken, identityReverificationRequired });
+  set({ status: "signedIn", accessToken, identityReverificationRequired, owner: memberOf(accessToken) ?? undefined });
 }
 
 /** 로그아웃 (구현 IM-466 A) */

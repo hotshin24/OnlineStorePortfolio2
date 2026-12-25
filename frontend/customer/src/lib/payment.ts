@@ -17,8 +17,7 @@ export const PAY_METHODS: PayMethod[] = [
 ];
 
 /** 잠금 충돌로 처리하지 못함 (409, 서버가 이미 3번 시도). 고객이 다시 누른다 (구현 IM-1005 A) */
-export const LOCK_RETRY = "LOCK_CONFLICT_RETRY";
-export const LOCK_RETRY_TEXT = "We're handling a lot of orders right now. Please try again in a moment.";
+export { LOCK_RETRY, LOCK_RETRY_TEXT } from "./lockRetry";
 
 /** 완료 쪽 주소. paymentNo를 주면 결과를 아직 모르는 결제라 그 쪽이 이어서 확인한다 (IM-1007 A) */
 export function completeHref(orderNo: string, paymentNo?: string): string {

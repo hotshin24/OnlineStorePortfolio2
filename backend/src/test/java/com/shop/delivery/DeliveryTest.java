@@ -398,6 +398,13 @@ class DeliveryTest {
         assertThatThrownBy(() -> asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "SMALL")))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.CARRIER_ERROR));
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isZero();
+        // 받는 사람 정보를 비운 출고(V34)로는 택배사를 부르지 않는다
+        byte[] address = jdbc.queryForObject("SELECT DETAIL_ADDRESS_ENC FROM DLV_SHIPMENT WHERE SHIPMENT_ID = ?", byte[].class, s.shipmentId);
+        jdbc.update("UPDATE DLV_SHIPMENT SET DETAIL_ADDRESS_ENC = NULL WHERE SHIPMENT_ID = ?", s.shipmentId);
+        assertThatThrownBy(() -> asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "SMALL")))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.SHIPMENT_STATE_CONFLICT));
+        assertThat(carrier.calls(key)).isEqualTo(1);
+        jdbc.update("UPDATE DLV_SHIPMENT SET DETAIL_ADDRESS_ENC = ? WHERE SHIPMENT_ID = ?", address, s.shipmentId);
         asWorker(() -> work.issueWaybill(s.shipmentId, List.of(new PackLine(requestItemId(req), 1)), "SMALL"));
         assertThat(carrier.calls(key)).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_ID = ?", s.shipmentId)).isEqualTo(1);

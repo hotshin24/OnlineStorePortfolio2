@@ -1,0 +1,154 @@
+package com.shop.display.domain;
+
+import com.shop.common.persistence.Audited;
+import com.shop.common.web.ErrorCode;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class DisplayRows {
+
+    private DisplayRows() {}
+
+    /** 상태가 바뀌는 길을 함께 쓰는 두 테이블 (확정표 3장). 이름은 SQL에 그대로 들어가므로 여기 적은 것만 쓴다 */
+    public enum Kind {
+        EXHIBITION("PRM_EXHIBITION", "EXHIBITION_ID", "DISPLAY_START_AT", "DISPLAY_END_AT", "E:", ErrorCode.EXHIBITION_NOT_FOUND, "기획전이 없습니다."),
+        NOTICE("PRM_NOTICE", "NOTICE_ID", "POST_START_AT", "POST_END_AT", "N:", ErrorCode.NOTICE_NOT_FOUND, "공지가 없습니다.");
+
+        public final String table, idColumn, startColumn, endColumn, keyPrefix, notFoundMessage;
+        public final ErrorCode notFound;
+
+        Kind(String table, String idColumn, String startColumn, String endColumn, String keyPrefix, ErrorCode notFound, String notFoundMessage) {
+            this.table = table;
+            this.idColumn = idColumn;
+            this.startColumn = startColumn;
+            this.endColumn = endColumn;
+            this.keyPrefix = keyPrefix;
+            this.notFound = notFound;
+            this.notFoundMessage = notFoundMessage;
+        }
+
+        /** MyBatis가 읽는 이름 */
+        public String getTable() { return table; }
+        public String getIdColumn() { return idColumn; }
+        public String getStartColumn() { return startColumn; }
+        public String getEndColumn() { return endColumn; }
+    }
+
+    /** 상태와 승인 칸. 기획전과 공지가 같다 */
+    public static class Flow extends Audited {
+        public Long id;
+        public String status;
+        public LocalDateTime startAt;
+        public LocalDateTime endAt;
+        public LocalDateTime statusChangedAt;
+        public String revocationReason;
+        public long writtenBy;
+        public LocalDateTime reviewRequestedAt;
+        public String rejectionReason;
+        public Long approvedBy;
+        public LocalDateTime approvedAt;
+        public int rowVer;
+        /** 공지 유형. 기획전이면 기획전 유형 */
+        public String typeCd;
+        /** 읽었을 때의 상태. UPDATE의 조건 */
+        public String expectStatus;
+        /** 관리자 처리면 1, 배치면 0 */
+        public int versionStep = 1;
+    }
+
+    public static class Exhibition extends Audited {
+        public Long exhibitionId;
+        public String exhibitionNo;
+        public String exhibitionTypeCd;
+        public Long campaignId;
+        public String exhibitionNm;
+        public String customerDisplayNm;
+        public String summaryDesc;
+        public String benefitNoticeDesc;
+        public BigDecimal benefitMaxDiscountRt;
+        public String pcBannerImageUrl;
+        public String mobileBannerImageUrl;
+        public LocalDateTime displayStartAt;
+        public LocalDateTime displayEndAt;
+        public String displayChannelJson;
+        public String detailPageDisplayYn;
+        public Integer detailPagePrioritySn;
+        public Long writtenByAdminUserId;
+        public int rowVer;
+        public List<Section> sections = new ArrayList<>();
+    }
+
+    public static class Section extends Audited {
+        public Long exhibitionSectionId;
+        public long exhibitionId;
+        public String sectionNm;
+        public String sectionDesc;
+        public String pcImageUrl;
+        public String mobileImageUrl;
+        public String alternativeTextCn;
+        public int sortSn;
+        public String defaultSortMethodCd;
+        public LocalDateTime displayStartAt;
+        public LocalDateTime displayEndAt;
+        public String displayChannelJson;
+        public String useYn;
+        public List<Item> items = new ArrayList<>();
+    }
+
+    public static class Item extends Audited {
+        public Long displayExceptionId;
+        public long exhibitionSectionId;
+        public long styleId;
+        public Long styleColorId;
+        public int manualSortSn;
+        public Integer pinSn;
+        public LocalDateTime pinStartAt;
+        public LocalDateTime pinEndAt;
+        public LocalDateTime applyEndAt;
+        public String exceptionReasonCn;
+        public String styleNo;
+        public String styleNm;
+        public String colorNm;
+    }
+
+    public static class Notice extends Audited {
+        public Long noticeId;
+        public String noticeTypeCd;
+        public String piiBreachIncidentNo;
+        public String noticeTitleNm;
+        public String noticeBodyCn;
+        public String topFixedYn;
+        public LocalDateTime postStartAt;
+        public LocalDateTime postEndAt;
+        public Long writtenByAdminUserId;
+        public int rowVer;
+    }
+
+    /** 게시 버전 */
+    public static class Version extends Audited {
+        public Long displayPublishHistId;
+        public Long exhibitionId;
+        public Long noticeId;
+        public int publishVer;
+        public LocalDateTime publishStartAt;
+        public LocalDateTime publishEndAt;
+        public String publishChangeReasonCd;
+        public String publishChangeReasonCn;
+        public String changedItemKeyJson;
+        public String publishEndReasonCd;
+        public String contentJson;
+        public int contentSchemaVer;
+        public byte[] contentHash;
+        public long writtenByAdminUserId;
+        public long approvedByAdminUserId;
+        public LocalDateTime approvedAt;
+        public LocalDateTime retainUntilAt;
+        public String writtenByNm;
+        public String approvedByNm;
+        /** 첫 버전의 시작 */
+        public LocalDateTime firstStartAt;
+    }
+}

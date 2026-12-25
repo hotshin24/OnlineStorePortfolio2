@@ -77,7 +77,7 @@ GID, CODEID = {}, {}
 for x in G:
     GID[x[0]] = g; g += 1
     for v in x[7]:
-        if (x[1], v[0]) in INV_LATE_VALS: continue
+        if (x[1], v[0]) in INV_LATE_VALS or v[0].startswith('COURIER_RETURN_INBOUND_'): continue  # 뒤는 INV_LATE_VALS2
         CODEID[(x[0], v[0])] = c; c += 1
 _GN = {x[1]: x[0] for x in G}
 for col, code in INV_LATE_VALS:
@@ -85,6 +85,12 @@ for col, code in INV_LATE_VALS:
     CODEID[(_GN[col], code)] = c; c += 1
 assert c - 1 <= INV_LATE_LAST_C, f'재고 늦은 값이 블록 값 자리({INV_LATE_LAST_C})를 넘음: 다음 빈 블록에서 받게 고친다'
 LG, LC = g - 1, c - 1
+# 2차에 기존 그룹에 더한 값 (IC-553 A, 2026-12-25): 재고 값 자리(102280)가 차서 15번 몫(결제 2차 블록)의 끝 105381~105390에서 받는다
+INV_LATE_VALS2 = [('FREEBIE_LEDGER_REASON_CD', 'COURIER_RETURN_INBOUND_NORMAL'), ('FREEBIE_LEDGER_REASON_CD', 'COURIER_RETURN_INBOUND_DEFECTIVE')]
+INV_LATE2_FIRST_C, INV_LATE2_LAST_C = 105381, 105390
+for _i, (col, code) in enumerate(INV_LATE_VALS2): CODEID[(_GN[col], code)] = INV_LATE2_FIRST_C + _i
+assert len(INV_LATE_VALS2) <= INV_LATE2_LAST_C - INV_LATE2_FIRST_C + 1
+assert not [x for v in ALL for x in v['codes'].values() if INV_LATE2_FIRST_C <= x <= INV_LATE2_LAST_C], '재고 늦은 블록 2가 다른 번호와 겹침'
 _og = sorted(v['gid'] for v in ALL if G0 <= v['gid'] <= LG)
 _oc = sorted(x for v in ALL for x in v['codes'].values() if C0 <= x <= INV_LATE_LAST_C)
 assert not _og and not _oc, f'다른 도메인 번호가 재고 블록(그룹 {G0}~{LG}, 값 {C0}~{LC})과 겹침: 그룹 {_og}, 값 {_oc}. 그 도메인 생성기에서 재고 블록 뒤 번호를 받게 고친다'

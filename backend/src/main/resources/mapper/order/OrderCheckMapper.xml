@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 주문 매일 검증 ORD_DAILY_CHECK (구현 IM-248 A·IM-250 A). 규칙 출처는 DDL 백엔드 구현 목록의 주문 매일 검증 항목.
-     규칙마다 위반 행의 키 'TABLE:ID'를 돌려준다. 데이터는 고치지 않는다 (IM-251 A). -->
+     규칙마다 위반 행의 키 'TABLE:ID'를 돌려준다. 데이터는 고치지 않는다 (IM-251 A).
+     ITEM_PRICE_OWNERSHIP, ORDERED_BEFORE_DISPLAY, STATUS_HIST_CHAIN은 번호로 나눠 읽어 SumCheckMapper.xml에 있다 (STB-30 C). -->
 <mapper namespace="com.shop.order.mapper.OrderCheckMapper">
 
     <sql id="rule">
@@ -58,6 +59,8 @@
                    AND (d.RECIPIENT_NM IS NOT NULL OR d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC IS NOT NULL OR d.DETAIL_ADDRESS_ENC IS NOT NULL)
                    AND NOT EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID
                                       AND (r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED' OR r.COMPLETED_AT &gt;= CURDATE() - INTERVAL 1 DAY))
+                   AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM c WHERE c.ORDER_ID = o.ORDER_ID
+                                      AND (c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED') OR c.COMPLETED_AT &gt;= CURDATE() - INTERVAL 1 DAY))
                    AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL x ON x.ORDER_ITEM_ID = i.ORDER_ITEM_ID
                                     WHERE i.ORDER_ID = o.ORDER_ID AND i.ORDER_QTY &gt; x.CANCELED_QTY + x.RETURNED_QTY
                                       AND x.DELIVERED_AT &gt;= CURDATE() - INTERVAL 8 DAY)
@@ -79,39 +82,42 @@
                 SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
                  WHERE NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM_DETAIL d WHERE d.ORDER_ITEM_ID = i.ORDER_ITEM_ID)
             </when>
-            <!-- 상품·가격 소속 (OC-303 A, OC-308 A): SKU의 스타일, 가격 행의 스타일, 주문 일시가 가격 행 적용 기간 안, 판매가 사본 -->
-            <when test="rule == 'ITEM_PRICE_OWNERSHIP'">
-                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
-                  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
-                  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
-                  JOIN PRD_PRICE_HIST h ON h.PRICE_HIST_ID = i.PRICE_HIST_ID
-                 WHERE c.STYLE_ID &lt;&gt; i.STYLE_ID OR h.STYLE_ID &lt;&gt; i.STYLE_ID
-                    OR o.ORDERED_AT &lt; h.APPLY_START_AT OR (h.APPLY_END_AT IS NOT NULL AND o.ORDERED_AT &gt;= h.APPLY_END_AT)
-                    OR NOT (i.SALE_PRICE_AMT &lt;=&gt; h.SALE_PRICE_AMT)
-            </when>
-            <!-- 주문 일시가 그 스타일·컬러 최초 공개 일시보다 이름 (OC-327 A) -->
-            <when test="rule == 'ORDERED_BEFORE_DISPLAY'">
-                SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i
-                  JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
-                  JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID
-                  JOIN PRD_SKU k ON k.SKU_ID = i.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
-                 WHERE s.FIRST_DISPLAYED_AT IS NULL OR c.FIRST_DISPLAYED_AT IS NULL
-                    OR o.ORDERED_AT &lt; s.FIRST_DISPLAYED_AT OR o.ORDERED_AT &lt; c.FIRST_DISPLAYED_AT
-            </when>
             <!-- 한 주문의 장바구니 쿠폰은 같은 값이거나 NULL (OC-153 A) -->
             <when test="rule == 'CART_COUPON_SAME'">
                 SELECT CONCAT('ORD_ORDER:', i.ORDER_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
                  GROUP BY i.ORDER_ID HAVING COUNT(DISTINCT d.CART_MEMBER_COUPON_ID) &gt; 1
             </when>
-            <!-- 상태 이력 여러 행 규칙 (7-4 B): 직전 행의 다음 상태 = 이번 행의 이전 상태. 부분 취소는 상태가 그대로라 이력 행을 만들지 않아(OC-168 A)
-                 수량 누계는 이력 합과 맞지 않는다. 정정 되돌림·근거 운송장 소속·결품 키·판정 수량·자동 확정 기준·미수령 재확정 근거 대조는 다음 검증 범위 -->
-            <when test="rule == 'STATUS_HIST_CHAIN'">
-                SELECT CONCAT('ORD_ORDER_ITEM_STATUS_HIST:', x.ORDER_ITEM_STATUS_HIST_ID) AS K FROM (
-                    SELECT h.ORDER_ITEM_STATUS_HIST_ID, h.BEFORE_STATUS_CD,
-                           LAG(h.AFTER_STATUS_CD) OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS PREV_NEW,
-                           ROW_NUMBER() OVER (PARTITION BY h.ORDER_ITEM_ID ORDER BY h.AFTER_ORDER_ITEM_ROW_VER, h.ORDER_ITEM_STATUS_HIST_ID) AS RN
-                      FROM ORD_ORDER_ITEM_STATUS_HIST h) x
-                 WHERE x.RN &gt; 1 AND NOT (x.BEFORE_STATUS_CD &lt;=&gt; x.PREV_NEW)
+            <!-- 주문의 프로모션·쿠폰 할인 = 주문 상품 할인의 합 (OC-156 A, 6-10 A). 할인이 있는 주문만 본다 -->
+            <when test="rule == 'DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 WHERE o.PROMOTION_DISCOUNT_AMT &gt; 0 OR o.COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_PROMOTION_DISCOUNT_AMT &gt; 0 OR d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_CART_COUPON_DISCOUNT_AMT &gt; 0
+                 GROUP BY o.ORDER_ID, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT
+                HAVING o.PROMOTION_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PROMOTION_DISCOUNT_AMT) OR o.COUPON_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT + d.ITEM_CART_COUPON_DISCOUNT_AMT)
+            </when>
+            <!-- 쿠폰 상태가 주문을 따라왔는가 (OC-10, PM-13 A): 결제 대기면 예약, 결제했고 쿠폰이 걸린 상품이 남았으면 사용. 끝난 주문이 쿠폰을 예약한 채 두지 않는다 -->
+            <when test="rule == 'COUPON_STATE'">
+                SELECT DISTINCT CONCAT('PRM_MEMBER_COUPON:', c.MEMBER_COUPON_ID) AS K
+                  FROM (SELECT i.ORDER_ID, d.PRODUCT_MEMBER_COUPON_ID AS ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY AS LIVE
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.PRODUCT_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT i.ORDER_ID, d.CART_MEMBER_COUPON_ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.CART_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT o.ORDER_ID, o.DELIVERY_FEE_MEMBER_COUPON_ID, o.ORDER_STATUS_CD &lt;&gt; 'ALL_CANCELED' FROM ORD_ORDER o WHERE o.DELIVERY_FEE_MEMBER_COUPON_ID IS NOT NULL) u
+                  JOIN ORD_ORDER o ON o.ORDER_ID = u.ORDER_ID JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = u.ID
+                 WHERE (o.ORDER_STATUS_CD = 'PAYMENT_PENDING' AND NOT (c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID))
+                    OR (o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_PENDING' AND c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID)
+                    OR (o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND u.LIVE AND NOT (c.COUPON_STATUS_CD = 'USED' AND c.USED_ORDER_ID = o.ORDER_ID))
+            </when>
+            <!-- 끝나지 않은 클레임이 있는데 배치가 확정함 (STB-59). 대신 접수는 신청 일시를 앞당겨 적을 수 있어 행을 만든 시각으로 본다 -->
+            <when test="rule == 'CONFIRMED_WITH_OPEN_CLAIM'">
+                SELECT DISTINCT CONCAT('ORD_ORDER_ITEM:', h.ORDER_ITEM_ID) AS K
+                  FROM ORD_ORDER_ITEM_STATUS_HIST h
+                  JOIN CLM_CLAIM_ITEM ci ON ci.ORDER_ITEM_ID = h.ORDER_ITEM_ID
+                  JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
+                 WHERE h.STATUS_CHANGE_REASON_CD = 'AUTO_CONFIRMATION' AND h.STATUS_CHANGED_AT &gt;= CURDATE() - INTERVAL 8 DAY
+                   AND c.CREATED_AT &lt; h.STATUS_CHANGED_AT AND (c.COMPLETED_AT IS NULL OR c.COMPLETED_AT &gt; h.STATUS_CHANGED_AT)
             </when>
             <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
             <otherwise>

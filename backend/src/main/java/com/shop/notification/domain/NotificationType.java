@@ -27,12 +27,21 @@ public enum NotificationType {
     PAY_REFUND_ACCOUNT_REQUEST(false, List.of("ALIMTALK", "LMS", "EMAIL"), 3, null, false, false),
     ORD_RESALE_HOLD_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-69, 구현 IM-853 C
     ORD_SUPPLY_DEADLINE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),   // 알림 NT-64 A, 구현 IM-603 A
+    DLV_ACCIDENT_DEADLINE_ALERT(false, List.of("EMAIL"), 3, null, false, false),   // 알림 NT-49 A
     PAY_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_BATCH_MONITOR_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_NOTIFICATION_FINAL_FAILURE_ALERT(false, List.of("EMAIL", "SMS"), 3, null, false, false),
     SYS_VERIFICATION_CODE(false, List.of("SMS", "EMAIL"), 1, null, false, false),
+    CLM_INQUIRY_ANSWERED(false, List.of("ALIMTALK", "LMS"), 3, null, false, false),   // 문의 답변 (고객센터 CL-65 A). 내용은 넣지 않는다
+    CLM_INQUIRY_DEADLINE_ALERT(false, List.of("EMAIL"), 5, null, false, false),   // 관리자: 답변 목표 임박과 경과
+    PRM_REVIEW_OBJECTION_RESULT(false, List.of("ALIMTALK", "LMS"), 5, null, false, false),   // 이의 결과 (리뷰 PM-126 A)
+    PRM_REVIEW_RIGHTS_ACTION(false, List.of("ALIMTALK", "LMS"), 3, null, true, true),   // 권리침해 임시조치 통지. 결과 반영: 작성자 통지 일시 (PM-416 A)
+    PRM_REVIEW_TEMP_MEASURE_EXPIRING(false, List.of("EMAIL"), 3, null, false, false),   // 관리자: 임시조치 기한 (확정표 8-5)
     MBR_PASSWORD_RESET_LINK(false, List.of("EMAIL"), 1, null, false, false),   // 알림 NT-57 A, 구현 IM-373 B
     MBR_AD_CONSENT_RESULT(false, List.of("ALIMTALK", "LMS", "EMAIL"), 4, 60, true, true),
+    // 상품 알림 (3차, 회원 C-402 A). 앱 푸시가 없어 알림톡만, 대체 문자 템플릿도 아직 없다. 보내기는 shop.member.product-alert.send-enabled로 켠다
+    MBR_RESTOCK(false, List.of("ALIMTALK"), 6, null, true, false),
+    MBR_LAUNCH(false, List.of("ALIMTALK"), 6, null, true, false),
     SYS_PII_BREACH_NOTICE(false, List.of("ALIMTALK", "LMS", "EMAIL"), 2, 60, false, true);
 
     public final boolean advertising;

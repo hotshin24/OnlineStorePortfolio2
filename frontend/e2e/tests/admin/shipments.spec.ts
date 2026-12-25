@@ -43,6 +43,37 @@ test("출고 작업 5단계를 화면으로: 작업 지시 → 박스 → 포장
   await expect(waybills(page).getByRole("row").nth(1)).toContainText("배송 완료");
 });
 
+// STB-94: 서버는 박스를 만들었는데 답만 끊긴 경우. 창이 새 행 버전을 받아 다시 보내면 박스가 하나 더 생긴다
+test("송장 발번 답이 끊긴 뒤 같은 창에서 다시 눌러도 박스는 하나", async ({ page, shop, admin }) => {
+  test.setTimeout(240_000);
+  const no = await shop.order(true, 2);
+  await admin.issueContract(no);
+  const req = await admin.requestIdOf(no);
+  await page.goto(`/shipments/${req}`);
+  await step(page, "작업 지시").click();
+  await ok(page, "작업 지시", "작업 지시");
+  const sent: { lines: { rowVer: number }[] }[] = [];
+  await page.route("**/api/admin/shipments/*/waybills", async (route) => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length > 1) return route.continue();
+    expect((await route.fetch()).status()).toBe(201);   // 서버는 처리함
+    await route.abort();                                // 화면은 답을 받지 못함
+  });
+  await step(page, "출고 생성·첫 박스").click();
+  const d = page.getByRole("dialog");
+  await d.getByRole("table").getByRole("spinbutton").or(d.getByRole("table").getByRole("textbox")).first().fill("1");
+  const reread = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/admin/shipments/${req}`);
+  await d.getByRole("button", { name: "출고 생성 · 송장 발번", exact: true }).click();
+  await reread;   // 상세를 다시 읽어 새 행 버전이 온 뒤
+  await expect(d.getByRole("alert")).toBeVisible();
+  await d.getByRole("button", { name: "다시 발번", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("이 창을 닫고 확인");
+  expect(sent).toHaveLength(2);
+  expect(sent[1].lines[0].rowVer).toBe(sent[0].lines[0].rowVer);
+  await d.getByRole("button", { name: /^(닫기|취소)$/ }).first().click();
+  await expect(waybills(page).getByRole("button", { name: "포장 확인" })).toHaveCount(1);
+});
+
 test("미수령 확정 → 출고 누락 재발송, 다른 운송장은 배송 완료 되돌림", async ({ page, shop, admin }) => {
   test.setTimeout(300_000);
   const no = await shop.order();
@@ -143,6 +174,21 @@ test("출고 목록: 미출고·보류·정체 조건과 상세 이동", async (
   await expect(page.getByRole("heading", { level: 1 })).toContainText("출고 요청");
   await page.goto("/shipments?cancelStalled=true");
   await expect(page.getByRole("checkbox", { name: /취소 확인 지연/ })).toBeChecked();
+});
+
+// 당일 출고 마감과 기한 임박 (STB-14, STB-34): 목록, 홈, 대시보드가 같은 정책값을 보인다
+test("출고 마감과 기한 임박: 정책값의 시각과 시간이 보이고 목록·홈·대시보드가 같은 값을 쓴다", async ({ page, admin }) => {
+  const st = await admin.call<{ cutoffMissedCnt: number; dueSoonHours: number; cutoff: { time: string; shipmentWorkDay: boolean; passed: boolean } }>("GET", "/api/admin/shipments/stall-counts");
+  expect(st.cutoff.time).toMatch(/^\d{2}:\d{2}$/);
+  await page.goto("/shipments?cutoffMissed=true");
+  await expect(page.getByRole("checkbox", { name: `당일 마감 넘김 (${st.cutoff.time})` })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: `기한 임박 (${st.dueSoonHours}시간 안)` })).toBeVisible();
+  await expect(page.getByText(st.cutoff.shipmentWorkDay ? (st.cutoff.passed ? `${st.cutoff.time}까지 결제한 오늘 출고분` : `아직 ${st.cutoff.time} 마감 전이라`) : "오늘은 출고 쉬는 날이라")).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText(!st.cutoff.shipmentWorkDay ? "오늘은 출고 쉬는 날" : st.cutoff.passed ? /당일 마감 넘김 [\d,]+건/ : `당일 출고 ${st.cutoff.time} 마감 전`)).toBeVisible();
+  await page.goto("/dashboards/inventory");
+  await expect(page.getByText(`당일 출고 마감 넘김 (${st.cutoff.time})`)).toBeVisible();
+  await expect(page.getByText(`출고 기한 임박 (${st.dueSoonHours}시간)`)).toBeVisible();
 });
 
 // 관리자 27 출고 확정 무효·출고 일시 정정 (IM-907~IM-909, 백엔드 IM-821~IM-828)

@@ -58,7 +58,10 @@ public class WaybillShortageService {
 
     public record ConfirmResult(List<LineResult> lines, List<ItemOutcome> orderItems, boolean manualCheckFlagged) {}
 
-    public record ReshipInput(long shipmentRequestItemId, int qty) {}
+    /** rowVer: 화면에서 본 운송장 상품의 행 버전. 같은 재발송 요청이 다시 오면 첫 요청이 버전을 올려 두어 거절된다 (STB-94). null이면 보지 않는다 */
+    public record ReshipInput(long shipmentRequestItemId, int qty, Long rowVer) {
+        public ReshipInput(long shipmentRequestItemId, int qty) { this(shipmentRequestItemId, qty, null); }
+    }
 
     public record ReshipResult(long shipmentRequestId, String shipmentRequestKeyVal, String shipmentRequestStatusCd,
                                LocalDate internalShipTargetDt, List<Long> shipmentRequestItemIds) {}
@@ -227,6 +230,7 @@ public class WaybillShortageService {
             w.manualCheckResolvedAt = null;
             if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
         }
+        orders.itemsChanged(outcomes.stream().map(ItemOutcome::orderItemId).toList(), now);
         return new ConfirmResult(lineResults, outcomes, flag);
     }
 
@@ -260,6 +264,8 @@ public class WaybillShortageService {
             WaybillShortageLine l = k.lines().get(in.shipmentRequestItemId());
             if (l == null || l.orderItemId == null)
                 throw new BusinessException(ErrorCode.INVALID_REQUEST, "운송장 " + waybillId + "에 주문 상품 줄 " + in.shipmentRequestItemId() + "이 없습니다.");
+            if (in.rowVer() != null && in.rowVer() != l.rowVer)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "화면을 연 뒤 이 상품의 수량이 바뀌었습니다. 이미 처리됐는지 다시 열어 확인하세요. 요청 상품 " + l.shipmentRequestItemId);
             if ("COURIER_PARTIAL_LOSS".equals(l.shortageCauseCd))
                 throw new BusinessException(ErrorCode.RESHIP_CAUSE_NOT_ALLOWED, "운송 중 일부 분실 줄은 사고 재발송(2차)으로 보냅니다. 요청 상품 " + l.shipmentRequestItemId);
             int left = l.confirmedShortageQty - l.shortageReshipmentRequestQty;

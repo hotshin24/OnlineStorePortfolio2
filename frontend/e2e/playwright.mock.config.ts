@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // 화면만 보는 시험 (L1): DB·Docker·실제 모델 없이 정해 둔 응답으로 권한·실패·시간 초과·중복·모바일·키보드를 본다.
 // 여기서 통과해도 실제 연동이 된 것이 아니다. 실제 DB 시험은 tests/ (playwright.config.ts).
 // 실행: npx playwright test -c playwright.mock.config.ts
-// 다른 세션과 겹치지 않게 돌릴 때: MOCK_PORT, MOCK_CUSTOMER_PORT
-const MOCK = Number(process.env.MOCK_PORT ?? 8199), CUSTOMER = Number(process.env.MOCK_CUSTOMER_PORT ?? 3199), ADMIN = 5198;
+// 여러 세션이 함께 돌릴 때는 자기 포트를 준다: MOCK_PORT_ADMIN, MOCK_CUSTOMER_PORT(mock/lib.ts와 같은 이름), MOCK_PORT_SERVER
+const MOCK = Number(process.env.MOCK_PORT_SERVER ?? 8199), CUSTOMER = Number(process.env.MOCK_CUSTOMER_PORT ?? 3199), ADMIN = Number(process.env.MOCK_PORT_ADMIN ?? 5198);
 const out = process.env.E2E_OUTPUT_DIR ?? "/tmp/monowave-e2e-mock";
 // 꺼 둔 3차 고객 화면의 시험 파일을 이름으로 고르면 그 화면의 스위치를 켜서 빌드한다 (29번). GitHub의 손 실행은 환경 변수를 따로 줄 수 없다
 for (const [spec, flag] of [["inquiries", "MOCK_INQUIRY"], ["wishlist", "MOCK_WISHLIST"], ["display", "MOCK_DISPLAY"], ["stall", "MOCK_DISPLAY"], ["stories", "MOCK_STORIES"], ["recent", "MOCK_RECENT"], ["taste", "MOCK_TASTE"], ["guest", "MOCK_GUEST"], ["search", "MOCK_SEARCH"], ["homepage", "MOCK_HOME"]]) if (process.argv.some((v) => v === spec)) process.env[flag] ??= "on";

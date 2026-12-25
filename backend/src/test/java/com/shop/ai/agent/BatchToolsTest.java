@@ -257,6 +257,14 @@ class BatchToolsTest {
     }
 
     @Test
+    @DisplayName("오류 요약의 내부 번호는 짧아도 가린다. 무엇이 실패했는지와 건수, 시각은 남는다 (대기-20)")
+    void errorSummaryHidesIds() {
+        assertThat(BatchTools.safe("실패 2건: ORDER:17 BusinessException, CONSENT_MEMBER:3 IllegalState")).isEqualTo("실패 2건: ORDER:# BusinessException, CONSENT_MEMBER:# IllegalState");
+        assertThat(BatchTools.safe("실패 1건: PAYMENT:20261213-3792MA001 응답 없음")).doesNotContain("3792MA");
+        assertThat(BatchTools.safe("12건 가운데 3건, 05:30 시작")).isEqualTo("12건 가운데 3건, 05:30 시작");
+    }
+
+    @Test
     @DisplayName("규칙을 검사하지 않는 작업은 전과 같은 안내")
     void otherJob() {
         assertThat(note(run("PRD_PRICE_APPLY", "SUCCEEDED", "{\"md_alerts\": []}"))).isEqualTo("규칙을 검사하는 작업이 아니거나 검사 결과가 남지 않았다.");

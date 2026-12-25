@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import kit, guide, customer, admin
 
-META = '1차 완료 기준 · 2026-12-18 작성, 2026-12-24 고침 · 자체 브랜드 패션 온라인몰 (학습용 포트폴리오)'
+META = '1차 완료 기준 · 2026-12-18 작성, 2026-12-25 고침 · 자체 브랜드 패션 온라인몰 (학습용 포트폴리오)'
 UTIL = os.path.join(kit.ROOT, 'tools/pdfgen/util')
 
 

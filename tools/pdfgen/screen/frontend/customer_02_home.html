@@ -92,7 +92,7 @@ main#content                                 (app/page.tsx)
 <tr><th>부분</th><th>원천</th></tr>
 <tr><td>New In 줄</td><td><code>GET /api/products?gender=&amp;sort=NEW&amp;size=8</code> (머리글 <code>X-Sales-Channel</code>). <code>gender</code>는 <code>MALE</code>·<code>FEMALE</code>, 그 성별 상품만 — 공용(<code>UNISEX</code>, 액세서리 전부)은 빠짐 (IM-355 A, IM-363 B). 서버에서 <code>'use cache'</code> + <code>cacheLife('seconds')</code> (<code>lib/catalog.ts</code> <code>getProducts</code>), 빈 줄은 숨김</td></tr>
 <tr><td>카드</td><td><code>ProductCard</code>: <code>styleNo</code>, <code>styleNm</code>, <code>thumbnailUrl</code>(상품 부분을 자른 정사각형, IM-364 A), <code>hoverImageUrl</code>(제품 컷 = 앞 컬러의 <code>MAIN</code>, IM-365 A), <code>soldOut</code>, <code>colors[]</code> (<code>colorCd</code>, <code>colorDisplayNm</code>, 컬러별 <code>thumbnailUrl</code>·<code>hoverImageUrl</code>, <code>swatchImageUrl</code>·<code>swatchHexVal</code>, <code>salePriceAmt</code>, <code>compareBasePriceAmt</code>, <code>discountRt</code>, <code>sizes[]</code>). <code>sizes[]</code> = <code>skuId</code>, <code>sizeCd</code>, <code>salePriceAmt</code>(컬러 판매가 + 추가 금액), <code>soldOut</code>, <code>purchasable</code> — 판정은 상세 API와 같은 함수 (IM-356 B)</td></tr>
-<tr><td>글꼴</td><td>시안과 같은 Google Fonts <code>@import</code> (<code>globals.css</code>): Roboto(본문·버튼), Old Standard TT(섹션·배너 제목, 로고)</td></tr>
+<tr><td>글꼴</td><td>시안과 같은 Roboto(본문·버튼), Old Standard TT(섹션·배너 제목, 로고). 파일은 우리 서버 <code>public/fonts/</code>에서 주고 <code>styles/fonts.css</code>가 부른다(12-25, 대기-51 A. 그 전에는 Google Fonts <code>@import</code>라 방문자의 IP 주소가 Google로 갔다)</td></tr>
 <tr><td>가격 표기</td><td><code>lib/format.ts</code> <code>formatPrice</code> → <code>₩199,000</code> (IM-358 A). 줄 그은 가격은 비교 기준가 (PC-320 A)</td></tr>
 <tr><td>담기</td><td><code>components/layout/bag.ts</code> <code>addToBag</code>: <code>localStorage</code> <code>monowave.bag</code>에 <code>{skuId, qty}</code>, 같은 SKU는 수량 더함 (IM-339 A). 한도·재고는 체크아웃 때 서버가 다시 확인</td></tr>
 <tr><td>히어로·배너</td><td><code>config/home.ts</code> (IM-354 A, 3차 전시 편성 API로 바꿀 자리). 이미지는 데모 시드가 <code>local-media/editorial/</code>에 복사 (<code>demo_sql.py</code> <code>HOME_EDITORIAL</code>)</td></tr>
@@ -112,7 +112,7 @@ main#content                                 (app/page.tsx)
 <tr><td>IM-358 A</td><td><code>₩199,000</code></td></tr>
 <tr><td>IM-360 B</td><td>PC 한 화면 4개 유지, 카드·슬라이더·배너·섹션 크기와 배치는 시안 계산값 (북마크는 3차라 뺌)</td></tr>
 <tr><td>IM-361 A</td><td>메인에서만 헤더를 히어로 위에 투명·흰 글자로 겹침, 스크롤·메뉴 열림·마우스 올림이면 보통 헤더</td></tr>
-<tr><td>IM-362 B</td><td>히어로·배너 문구는 시안과 같은 구성·길이로 우리 몰 문구 (히어로 "The Mono Bag"). [보완] 버튼 호버·글꼴(Google Fonts @import)은 시안 값</td></tr>
+<tr><td>IM-362 B</td><td>히어로·배너 문구는 시안과 같은 구성·길이로 우리 몰 문구 (히어로 "The Mono Bag"). [보완] 버튼 호버·글꼴은 시안 값(글꼴 파일은 12-25부터 우리 서버에서)</td></tr>
 <tr><td>IM-364 A</td><td>데모 생성기가 대분류별 영역으로 정사각형 썸네일을 잘라 <code>THUMBNAIL</code>로</td></tr>
 <tr><td>IM-365 A</td><td>제품 컷을 <code>MAIN</code>으로, 카드 응답 <code>hoverImageUrl</code>, 호버 때 보임</td></tr>
 <tr><td>IM-359 A</td><td>데모 상품마다 출시 시각을 다르게 (6시간 간격, 성별을 번갈아)</td></tr>

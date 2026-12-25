@@ -146,7 +146,7 @@ class ConsentTest {
         MvcResult g = mvc.perform(get("/api/members/me/consents").header(CH, "PC").header("Authorization", "Bearer " + m.access())).andReturn();
         assertThat(g.getResponse().getStatus()).isEqualTo(200);
         String body = g.getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(body, "$.items[*].item")).hasSize(9).doesNotContain("TERMS_OF_SERVICE", "REFUND_ACCOUNT_STORAGE");
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].item")).hasSize(8).doesNotContain("TERMS_OF_SERVICE", "REFUND_ACCOUNT_STORAGE", "ANALYTICS_OVERSEAS_TRANSFER");
         String seenEmail = JsonPath.<List<String>>read(body, "$.items[?(@.item=='ADVERTISING_EMAIL')].changedAt").get(0);
         int before = jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ?", Integer.class, m.id());
 
@@ -193,6 +193,23 @@ class ConsentTest {
     }
 
     @Test
+    @DisplayName("해외 분석 동의는 새로 받지 않는다 (결정 48번 B): 가입 때 보내도 행이 없고 마이페이지에 없으며 켤 수 없다. 이미 동의한 회원은 그대로 보이고 철회할 수 있다")
+    void analyticsClosed() throws Exception {
+        Member m = join();
+        assertThat(current(m.id())).doesNotContainKey("ANALYTICS_OVERSEAS_TRANSFER");
+        assertThat(change(m, "[{\"item\":\"ANALYTICS_OVERSEAS_TRANSFER\",\"agreed\":true}]").getResponse().getStatus()).isEqualTo(400);
+        assertThat(current(m.id())).doesNotContainKey("ANALYTICS_OVERSEAS_TRANSFER");
+
+        jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, CURRENT_YN, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 'ANALYTICS_OVERSEAS_TRANSFER', 'Y', 'Y', '2026-12-01', '2026-12-01 10:00:00', 'JOIN', 'SYSTEM', 'test')", m.id());
+        MvcResult off = change(m, "[{\"item\":\"ADVERTISING_PUSH\",\"agreed\":true}]");
+        assertThat(JsonPath.<List<String>>read(off.getResponse().getContentAsString(), "$.items[*].item")).contains("ANALYTICS_OVERSEAS_TRANSFER");
+        assertThat(current(m.id()).get("ANALYTICS_OVERSEAS_TRANSFER")).as("다른 항목을 저장해도 그대로").isEqualTo("Y");
+        assertThat(change(m, "[{\"item\":\"ANALYTICS_OVERSEAS_TRANSFER\",\"agreed\":false}]").getResponse().getStatus()).isEqualTo(200);
+        assertThat(current(m.id()).get("ANALYTICS_OVERSEAS_TRANSFER")).isEqualTo("N");
+    }
+
+    @Test
     @DisplayName("거부: 화면에서 본 뒤 바뀌면 409, 바꿀 수 없는 항목·중복 400, 판매 채널 헤더 없으면 400")
     void rejects() throws Exception {
         Member m = join();
@@ -222,7 +239,7 @@ class ConsentTest {
         Map<String, String> cur = current(m.id());
         assertThat(cur.get("ADVERTISING_SMS")).isEqualTo("Y");
         assertThat(cur.get("ADVERTISING_PUSH")).isEqualTo("Y");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y'", Integer.class, m.id())).isEqualTo(12);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_CONSENT WHERE MEMBER_ID = ? AND CURRENT_YN = 'Y'", Integer.class, m.id())).as("12항목을 보내도 해외 분석은 만들지 않는다").isEqualTo(11);
         assertThat(notices(m.id())).hasSize(3);   // 가입 1 + 저장 2
     }
 

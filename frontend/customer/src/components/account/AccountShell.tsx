@@ -63,7 +63,17 @@ const MENU = [
   { href: "/account/addresses", label: "Address Book", match: (p: string) => p.startsWith("/account/addresses") },
 ];
 
+// 로그인이 저절로 풀려도 쓰던 글을 지키는 쪽 (STB-97). 화면만 가리고 떼어 내지 않는다. 브라우저 저장소에는 아무것도 적지 않는다.
+// 주소·전화번호·비밀번호를 적는 쪽(주소록, 내 정보, 탈퇴)은 넣지 않는다
+const KEEP = /^\/account\/orders\/[^/]+\/return$/;
+
+/** 회원이 바뀌면 처음부터 다시 그린다: 앞 사람의 이름과 쓰던 글이 남지 않게 */
 export function AccountShell({ children }: { children: ReactNode }) {
+  const { owner } = useSession();
+  return <Shell key={owner ?? ""}>{children}</Shell>;
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const session = useSession();
   const { openAuth } = useShell();
@@ -89,10 +99,11 @@ export function AccountShell({ children }: { children: ReactNode }) {
       .catch(() => setMe(null));
   }, [session.status]);
 
+  const signedIn = session.status === "signedIn";
   return (
     <div className={`container ${styles.page}`}>
       <Breadcrumb className={styles.breadcrumb} items={trail(path)} />
-      {session.status !== "signedIn" ? (
+      {!signedIn && (
         <div className={styles.signIn}>
           {session.status === "signedOut" && (
             <>
@@ -103,8 +114,9 @@ export function AccountShell({ children }: { children: ReactNode }) {
             </>
           )}
         </div>
-      ) : (
-        <div className={side.layout}>
+      )}
+      {(signedIn || (session.expired && KEEP.test(path))) && (
+        <div className={side.layout} style={signedIn ? undefined : { display: "none" }}>
           <SideMenu
             id="account-menu"
             toggleLabel="Your Account"

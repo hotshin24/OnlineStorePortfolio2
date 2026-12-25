@@ -22,4 +22,7 @@ public class InventoryPolicy {
 
     /** 창고 이동 도착 확인 기한 시간 (TRANSFER_ARRIVAL_DUE_HOURS, IC-438 B) */
     public int transferArrivalDueHours() { return p.number(PolicyKey.STOCK_TRANSFER_ARRIVAL_DUE_HOURS); }
+
+    /** 재입고 알림을 보내는 최소 판매 가능 수량 (RESTOCK_NOTIFY_MIN_QTY, 5-5 B) */
+    public int restockNotifyMinQty() { return p.number(PolicyKey.STOCK_RESTOCK_NOTIFY_MIN_QTY); }
 }

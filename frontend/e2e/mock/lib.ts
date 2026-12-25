@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 import { refuse } from "./serverRules";
 
 export const CUSTOMER = `http://127.0.0.1:${process.env.MOCK_CUSTOMER_PORT ?? 3199}`;
-export const ADMIN = "http://127.0.0.1:5198";
+export const ADMIN = `http://127.0.0.1:${process.env.MOCK_PORT_ADMIN ?? 5198}`;
 /** 가짜 응답. 실제 서버가 요구하는 머리글이나 필수 칸이 빠진 관리자 요청이면 정한 응답 대신 서버처럼 거절한다 (serverRules) */
 export const json = (route: Route, body: unknown, status = 200) => {
   const no = refuse(route.request());

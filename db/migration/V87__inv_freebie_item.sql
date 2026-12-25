@@ -1,0 +1,246 @@
+-- V87__inv_freebie_item.sql: 2차 테이블 4개
+-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.
+-- 근거: WC-274 A, IC-550 A, IC-551 A, IC-553 A, IC-554 A, IC-604 A, NS-122 A
+
+SET NAMES utf8mb4;
+
+-- 뒤 차수를 기다리던 칸에 값이 들어 있으면 아무것도 만들지 않고 멈춘다
+DROP PROCEDURE IF EXISTS NEXT_FK_PRECHECK;
+DELIMITER $$
+CREATE PROCEDURE NEXT_FK_PRECHECK()
+BEGIN
+  IF EXISTS (SELECT 1 FROM INV_INBOUND_PLAN WHERE FREEBIE_STOCK_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'INV_INBOUND_PLAN.FREEBIE_STOCK_ID has rows before INV_FREEBIE_STOCK exists'; END IF;
+  IF EXISTS (SELECT 1 FROM INV_STOCK_EXCEPTION WHERE FREEBIE_STOCK_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'INV_STOCK_EXCEPTION.FREEBIE_STOCK_ID has rows before INV_FREEBIE_STOCK exists'; END IF;
+  IF EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM WHERE FREEBIE_ITEM_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DLV_SHIPMENT_REQUEST_ITEM.FREEBIE_ITEM_ID has rows before SCM_FREEBIE_ITEM exists'; END IF;
+  IF EXISTS (SELECT 1 FROM DLV_PICKUP_REQUEST_ITEM WHERE FREEBIE_ITEM_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'DLV_PICKUP_REQUEST_ITEM.FREEBIE_ITEM_ID has rows before SCM_FREEBIE_ITEM exists'; END IF;
+  IF EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_RULE WHERE FREEBIE_ITEM_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'PRM_DISCOUNT_POLICY_RULE.FREEBIE_ITEM_ID has rows before SCM_FREEBIE_ITEM exists'; END IF;
+  IF EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_RULE WHERE SUBSTITUTE_FREEBIE_ITEM_ID IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'PRM_DISCOUNT_POLICY_RULE.SUBSTITUTE_FREEBIE_ITEM_ID has rows before SCM_FREEBIE_ITEM exists'; END IF;
+END$$
+DELIMITER ;
+CALL NEXT_FK_PRECHECK();
+DROP PROCEDURE NEXT_FK_PRECHECK;
+
+CREATE TABLE SCM_FREEBIE_ITEM (
+  FREEBIE_ITEM_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '사은품 품목 고유 식별 번호 | Free Gift Item Unique Identifier | 재고 사은품 현재고, 주문 부가 정보, 배송 출고 요청 상품·회수 요청 상품, 프로모션 할인 정책의 사은품·대체 사은품이 이 ID를 가리킨다 (FK 제약은 2차, WC-125 A).',
+  FREEBIE_ITEM_CD VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '사은품 품목 코드 | Free Gift Item Code | 사람이 읽는 코드. FG + 순번 4자리 (CK REGEXP_LIKE(FREEBIE_ITEM_CD, ''^FG[0-9]{4}$'')). 서버가 지금 최대 + 1로 매기고 UK에 걸리면 다시 매긴다. 재사용하지 않고, 지우기 전 SYS_RETIRED_KEY(유형 FREEBIE_ITEM_CD)로 옮긴다 (WC-104 A). 예: FG0001.',
+  FREEBIE_ITEM_NM VARCHAR(34) NOT NULL COMMENT '사은품 관리 이름 | Free Gift Item Administrative Name | 창고·관리자 화면에서 구분하는 이름 (WC-107 A). 고객에게는 보이지 않는다. 예: 에코백 아이보리 26SS 2차 입고분.',
+  BARCODE_VAL VARCHAR(20) NULL COMMENT '사은품 바코드 | Free Gift Barcode | 포장 확인 스캔에 쓴다(배송 DC-155). 업체 바코드를 그대로 쓸 수 있게 형식 CHECK는 걸지 않고 애플리케이션이 검사한다(상품 IM-185 A와 같은 방식). 없으면 NULL, 값이 있으면 UK (WC-105 A).',
+  DISPLAY_NM VARCHAR(34) NOT NULL COMMENT '사은품 고객 표시 이름 | Free Gift Display Name | 주문서·주문 상세·출고 안내·행사 화면에 보이는 이름. 행사가 끝난 뒤에도 주문 상세에 보인다 (WC-107 A). 바꾸면 데이터 변경 로그 (WC-126 A). 예: 브랜드 로고 에코백.',
+  DISPLAY_DESC VARCHAR(167) NULL COMMENT '사은품 짧은 설명 | Free Gift Short Description | 품목 자체의 정보 한 줄(소재·크기 등). 지급 조건·유의 사항은 프로모션 정책 NOTICE_DESC가 맡는다 (WC-108 A, PM-43 A). 소재·크기·제조국을 따로 칸으로 두지 않는다. 상품정보 고시는 판매하는 상품에 적용되고(정보제공 고시 Ⅱ-1), 사은품 행사 표시는 부당한 표시·광고 고시 16이 맡는다 (WC-110 A, WC-195 A, 프로모션 PM-43 A). 예: 면 100%, 38 × 42cm.',
+  IMAGE_URL VARCHAR(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '사은품 대표 이미지 경로 | Free Gift Representative Image URL | 행사 배너·주문서 사은품 줄에 쓰는 사진 1장의 저장 경로. 바꾸면 덮어쓰고 이전 값은 데이터 변경 로그에 남는다 (WC-109 A, WC-126 A). 상품 미디어 테이블은 쓰지 않는다.',
+  KC_CERTIFICATION_TARGET_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'UNVERIFIED' COMMENT 'KC 인증 대상 판단 코드 | KC Certification Target Judgment Code | 인증이 필요한 품목인지에 대한 관리자의 판단. 미확인이면 사용할 수 없다 (WC-274 A). 법적 판단이 아니라 확인했다는 기록이다. 예: USB 선풍기는 대상, 에코백은 대상 아님.',
+  KC_TARGET_VERIFIED_BY_ADMIN_USER_ID BIGINT NULL COMMENT 'KC 대상 확인 관리자 ID | KC Target Verifying Administrator Identifier | 대상인지와, 대상이면 인증번호가 유효한지를 함께 확인한 관리자. 판단이 미확인이 아니면 필수 (WC-274 A).',
+  KC_TARGET_VERIFIED_AT DATETIME(6) NULL COMMENT 'KC 대상 확인 일시 | KC Target Verified At | 확인한 시각. 확인 관리자와 짝 (WC-274 A).',
+  KC_CERTIFICATION_NO VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '사은품 KC 인증번호 | Free Gift KC Certification Number | 전기용품·생활용품(전기용품 및 생활용품 안전관리법)이나 어린이제품(어린이제품 안전 특별법) 인증 대상인 사은품을 사 올 때 확인한 인증번호·신고번호. 인증은 제조·수입업자가 받는다. 대상 품목이면 사용 여부를 Y로 바꿀 때 필수인지 애플리케이션이 검사한다. 대상인지는 관리자가 판단하고, 무상 증정이 법령상 "유통"(판매·대여)에 들어가는지는 [확인 필요: 법무] (WC-196 A). 바꾸면 데이터 변경 로그. 예: USB 미니 선풍기 XU100123-26001.',
+  FREEBIE_VALUE_AMT DECIMAL(15,0) NOT NULL COMMENT '사은품 고지 가액 | Free Gift Notified Value Amount | 고객에게 "○○원 상당"으로 알린 1개 가액. 매입 원가가 아니다 (WC-111 A). 주문 생성 때 주문 부가 정보 FREEBIE_UNIT_VALUE_AMT로 복사하고(주문 OC-340 A), 클레임 사은품 미반환 차감은 그 사본으로 계산하며(CL-20 A), 프로모션은 사은품이 겹치면 이 값이 큰 것을 준다(PM-22 A). 0 이상, 0이면 미반환 차감 0원, 기본값 없음 (WC-113 A). 바꾸면 덮어쓰고 이전·이후 값은 데이터 변경 로그 (WC-112 A, WC-126 A). 예: 15000.',
+  DEFAULT_VENDOR_ID BIGINT NULL COMMENT '기본 공급처 외부 업체 식별 번호 | Default Supplier External Vendor Identifier | 보통 사 오는 업체 (WC-118 A). 외부 업체 유형은 비판매 품목 공급처 NON_SALE_ITEM_SUPPLIER(WC-119 A). 매입 단가는 두지 않는다(WC-120 A). 생산·소싱 생산 협력사(유형 PRODUCTION_SUPPLIER) 중 부자재 역할이 Y인 업체도 가리킬 수 있다. 유형 조건은 앱 검사 + 매일 검증 (생산·소싱 WC-207 A). 예: 가나굿즈.',
+  USE_YN CHAR(1) NOT NULL DEFAULT 'N' COMMENT '사용 여부 | Use Flag | 새로 쓸 수 있는 품목인지. 새 행은 N(준비 중)이다. N이면 새 사은품 행사 연결, 새 창고 현재고 행, 새 주문 사은품을 막는다(애플리케이션 검사). 이미 잡힌 예약·출고·누락 재발송·운영자재 사용 원장은 막지 않는다. 창고별로 지금 줄지는 재고 현재고의 운영 상태가 맡는다 (WC-123 A, 재고 IC-382 A). 예: 머그컵 903은 가액·사진이 정해지기 전이라 N(준비 중).',
+  USE_STATUS_CHANGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '사용 상태 변경 일시 | Use Status Changed At | 등록 때와 USE_YN이 실제로 바뀔 때만 기록한다. 바꾼 관리자와 이전 값은 데이터 변경 로그에 남는다 (WC-123 A, WC-126 A).',
+  ITEM_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '품목 사용 중지 사유 코드 | Item Stop Reason Code | USE_YN = N이면 NOT NULL, Y이면 NULL (CHECK). 새 행은 준비 중 PREPARING. 두 마스터가 한 그룹을 같이 쓴다 (WC-123 A).',
+  ITEM_STOP_REASON_CN VARCHAR(334) NULL COMMENT '품목 사용 중지 상세 사유 | Item Stop Reason Content | 사유가 OTHER면 필수 (CHECK). 다시 쓰면 비운다. 예: "협력사 생산 중단으로 파우치로 교체".',
+  ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 | Row Version (Optimistic Lock) | 화면에서 본 값과 다르면 저장하지 않는다. 고칠 때마다 1 올린다 (WC-274 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별 값 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  DELETED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '삭제 행위자 유형 코드 | Deleted By Actor Type Code | 논리 삭제 테이블만 (선행 결정 4).',
+  DELETED_BY VARCHAR(100) NULL COMMENT '삭제 행위자 식별 값 | Deleted By Actor Identifier',
+  DELETED_AT DATETIME(6) NULL COMMENT '논리 삭제 일시 | Deleted At | NULL이면 삭제되지 않은 행. 조회 시 DELETED_AT IS NULL.',
+  CONSTRAINT PK_SCM_FREEBIE_ITEM PRIMARY KEY (FREEBIE_ITEM_ID),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_KC_CERTIFICATION_TARGET_CD CHECK (KC_CERTIFICATION_TARGET_CD IN ('UNVERIFIED', 'TARGET', 'NOT_TARGET')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_USE_YN CHECK (USE_YN IN ('Y', 'N')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_ITEM_STOP_REASON_CD CHECK (ITEM_STOP_REASON_CD IN ('PREPARING', 'OPERATION_ENDED', 'REPLACED', 'OTHER')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_ROW_VER CHECK (ROW_VER >= 0),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_DELETED_BY_TYPE_CD CHECK (DELETED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_FREEBIE_ITEM_CD CHECK (REGEXP_LIKE(FREEBIE_ITEM_CD, '^FG[0-9]{4}$', 'c')),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_FREEBIE_VALUE_AMT CHECK (FREEBIE_VALUE_AMT >= 0),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_ITEM_STOP_REASON CHECK ((USE_YN = 'N') = (ITEM_STOP_REASON_CD IS NOT NULL) AND (USE_YN = 'N' OR ITEM_STOP_REASON_CN IS NULL) AND (ITEM_STOP_REASON_CD IS NULL OR ITEM_STOP_REASON_CD <> 'OTHER' OR ITEM_STOP_REASON_CN IS NOT NULL)),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_KC_TARGET_VERIFIED CHECK ((KC_CERTIFICATION_TARGET_CD = 'UNVERIFIED') = (KC_TARGET_VERIFIED_BY_ADMIN_USER_ID IS NULL) AND (KC_CERTIFICATION_TARGET_CD = 'UNVERIFIED') = (KC_TARGET_VERIFIED_AT IS NULL)),
+  CONSTRAINT CK_SCM_FREEBIE_ITEM_KC_BEFORE_USE CHECK (USE_YN = 'N' OR KC_CERTIFICATION_TARGET_CD = 'NOT_TARGET' OR (KC_CERTIFICATION_TARGET_CD = 'TARGET' AND KC_CERTIFICATION_NO IS NOT NULL)),
+  UNIQUE KEY UK_SCM_FREEBIE_ITEM_FREEBIE_ITEM_CD (FREEBIE_ITEM_CD),
+  UNIQUE KEY UK_SCM_FREEBIE_ITEM_BARCODE_VAL (BARCODE_VAL),
+  KEY IX_SCM_FREEBIE_ITEM_DEFAULT_VENDOR_ID (DEFAULT_VENDOR_ID),
+  KEY IX_SCM_FREEBIE_ITEM_KC_TARGET_VERIFIED_BY_ADMIN_USER_ID (KC_TARGET_VERIFIED_BY_ADMIN_USER_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 품목 마스터 | Free Gift Item Master | 고객에게 증정하는 비판매 품목(사은품) 1종에 1행 (상품 M-12 C, 재고 IC-40 B, WC-102 A). 컬러·사이즈가 다르면 다른 품목이다(1행 = 실물 1종, WC-106 A). 재고 사은품 현재고·주문 부가 정보·배송 출고 요청 상품·회수 요청 상품·프로모션 사은품 행사가 이 행을 가리킨다(FK는 2차, WC-125 A). 고객에게 보이는 이름·짧은 설명·대표 이미지와 고지 가액을 갖고, 창고별 수량과 증정 운영 상태는 재고 사은품 현재고가 맡는다 (WC-107 A~WC-109 A, WC-111 A, 재고 IC-382 A). 예: 901 FG0001 브랜드 로고 에코백(15,000원 상당), 902 FG0002 파우치(대체 사은품).';
+-- [APP] 인증번호를 바꾸면 판단을 미확인으로 되돌리고 사용을 멈춘다. 다시 확인해야 줄 수 있다 (WC-274 A의 유효성 조건)
+-- [BATCH] 인증번호를 바꾸면 판단을 미확인으로 되돌리고 사용을 멈춘다. 다시 확인해야 줄 수 있다 (WC-274 A의 유효성 조건)
+-- [APP] 사용 여부 N인 품목은 새 사은품 행사, 새 현재고 행, 새 주문 사은품에 쓰지 않는다. 가리키는 행이 있으면 삭제하지 않는다 (WC-123 A, WC-124 A)
+-- [BATCH] 사용 여부 N인 품목은 새 사은품 행사, 새 현재고 행, 새 주문 사은품에 쓰지 않는다. 가리키는 행이 있으면 삭제하지 않는다 (WC-123 A, WC-124 A)
+
+CREATE TABLE INV_FREEBIE_STOCK (
+  FREEBIE_STOCK_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '사은품 현재고 고유 식별 번호 | Free Gift Stock Unique Identifier | 사은품 원장·월말 스냅샷·입고 예정·재고 예외가 이 ID를 FK로 가리킨다.',
+  WAREHOUSE_ID BIGINT NOT NULL COMMENT '창고 식별 번호 | Warehouse Identifier | 창고는 2곳이다 (IC-351 B). 창고 마스터에 FK를 건다 (IC-352 B). 창고 마스터 정의는 WMS 정의서에 있다 (IC-381 A, WMS WC-1~WC-12).',
+  WAREHOUSE_LOCATION_ID BIGINT NULL COMMENT '대표 로케이션 식별 번호 (기본 보관·피킹 위치) | Representative Location Identifier (Default Storage and Picking Location) | 이 사은품을 집어 올 기본 선반 1곳. 이 (창고, 사은품)의 기본 보관·피킹 선반 (IC-389 A, 판매 상품 IC-353 재확인 A와 같은 방식). 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션이어야 한다(테이블 간 조건이라 애플리케이션 검사 + 매일 검증 배치). 선반별 수량은 담지 않는다. 지정 전이면 NULL. FK 제약은 이 테이블과 같은 2차에 만든다. 예: 이천 에코백은 A-01-03.',
+  FREEBIE_ITEM_ID BIGINT NOT NULL COMMENT '사은품 식별 번호 | Free Gift Item Identifier | 사은품 품목 마스터 SCM_FREEBIE_ITEM(창고, 2차, WC-101~WC-128)을 가리킨다 (상품 M-12 C, IC-40 B, IC-525 A). 사용 여부 N인 품목에는 새 현재고 행을 만들지 않는다(앱 검사, 창고 WC-123 A). 판매 상품을 사은품으로 주는 일은 없다 (주문 4-4 A).',
+  GENERAL_ISSUABLE_QTY INT GENERATED ALWAYS AS (CASE WHEN FREEBIE_ISSUE_STATUS_CD = 'ACTIVE' THEN GREATEST(NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY, 0) ELSE 0 END) VIRTUAL NOT NULL COMMENT '신규 증정 가능 수량 (생성 컬럼) | General Issuable Quantity (Generated) | 새 주문이 지금 잡을 수 있는 사은품 수 = 증정 중이면 정상 − 예약 − 안전 재고(최소 0), 일시 중지·종료면 0. 예: 정상 120, 예약 20, 안전 재고 10이면 90. GENERATED ALWAYS AS (CASE WHEN FREEBIE_ISSUE_STATUS_CD = ''ACTIVE'' THEN GREATEST(NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY, 0) ELSE 0 END) VIRTUAL (DDL에서는 값에 따옴표, IC-383 A). 생성 컬럼 식은 다른 생성 컬럼을 가리키지 않고 원래 컬럼으로 쓴다 (MY-10 A). 주문 예약 UPDATE의 조건이다 (GENERAL_ISSUABLE_QTY >= 수량).',
+  AVAILABLE_QTY INT GENERATED ALWAYS AS (NORMAL_QTY - RESERVED_QTY) VIRTUAL NOT NULL COMMENT '증정 가능 수량 (생성 컬럼) | Available Quantity (Generated) | 정상 중 아직 예약되지 않은 수. 안전 재고와 증정 운영 상태는 보지 않는다. 예: 정상 120, 예약 20이면 100. GENERATED ALWAYS AS (NORMAL_QTY - RESERVED_QTY) VIRTUAL. 누락 재발송 조건(AVAILABLE_QTY >= 수량, 안전 재고까지 쓴다, IC-383 A)과 리오더 판정(IC-49 C)에 쓴다.',
+  DEPLETED_AT DATETIME(6) NULL COMMENT '소진 시작 일시 | Depleted Since | 신규 증정에 쓸 수량이 바닥난 시각. 최초 증정 가능 일시가 채워진 뒤 정상 − 예약 − 안전 재고가 0 이하가 되는 UPDATE에서 채우고, 양수가 되면 비운다. 소진인 채로 수량만 바뀌면 처음 시각을 유지한다 (IC-386 A, 판매 상품 SOLD_OUT_AT과 같은 방식). 증정 운영 상태는 보지 않는다: 일시 중지는 소진이 아니고 ISSUE_STATUS_CHANGED_AT으로 본다. 예: 4/10 15:00에 마지막 1개가 예약되면 그 시각.',
+  FIRST_ISSUABLE_AT DATETIME(6) NULL COMMENT '최초 증정 가능 일시 | First Issuable At | 정상 − 예약 − 안전 재고가 처음 양수가 되는 UPDATE에서 한 번만 채우고 바꾸지 않는다 (IC-386 A, 판매 상품 FIRST_GENERAL_ORDERABLE_AT과 같은 방식). 소진 시작 일시의 기준이라 첫 입고 전 행을 소진으로 세지 않는다. 예: 3/2 10:00 첫 구매 입고.',
+  FREEBIE_ISSUE_STATUS_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'ACTIVE' COMMENT '사은품 증정 운영 상태 코드 | Free Gift Issue Status Code | 이 창고에서 이 사은품을 새 주문에 줄지. 증정 중 / 일시 중지 / 증정 종료 (IC-382 A). 중지·종료면 신규 증정 가능 수량이 0이다. 중지해도 기존 예약은 자동으로 풀지 않고, 출고할지 해제할지 운영자가 처리한다. 상태 이력은 SYS_STATUS_HIST에 남긴다 (공통 결정 6). 새 행은 증정 중. 예: 오염 신고로 품질 확인하는 3일 동안 일시 중지.',
+  ISSUE_STOP_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '사은품 증정 중지 사유 코드 | Free Gift Issue Stop Reason Code | 실사 중 / 품질 확인 / 창고 작업 중단 / 품목 운영 종료 / 기타 (IC-382 A). 일시 중지·종료면 NOT NULL, 증정 중이면 NULL (CK). 예: 부산 실사 중이라 일시 중지.',
+  ISSUE_STOP_REASON_CN VARCHAR(167) NULL COMMENT '사은품 증정 중지 사유 설명 | Free Gift Issue Stop Reason Description | 사유가 기타면 NOT NULL (CK). 다른 사유에도 적을 수 있다 (IC-382 A). 예: "협력사 봉제 불량 회신 대기".',
+  ISSUE_STATUS_CHANGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '증정 운영 상태 변경 일시 | Issue Status Changed At | 행을 만들 때와 증정 운영 상태가 바뀔 때만 고친다 (IC-382 A). 예: 10:00에 중지했으면 그 전에 잡힌 예약이 출고 확인 대상이다.',
+  ROW_VER BIGINT NOT NULL DEFAULT 0 COMMENT '행 버전 | Row Version (Optimistic Lock) | 관리자가 증정 상태, 안전 재고, 리오더 기준, 대표 로케이션을 고칠 때 화면에서 본 값과 다르면 저장하지 않고, 저장하면 1 올린다. 주문이 예약을 늘리고 줄이는 UPDATE는 올리지 않는다 (IC-554 A).',
+  PHYSICAL_TOTAL_QTY INT GENERATED ALWAYS AS (NORMAL_QTY + DEFECTIVE_QTY) VIRTUAL NOT NULL COMMENT '실물 합계 수량 (생성 컬럼) | Physical Total Quantity (Generated) | 창고에 실제로 있는 사은품 수 = 정상 + 불량. 예약분도 창고 안에 있으므로 포함한다. 예: 정상 120, 불량 3이면 123. GENERATED ALWAYS AS (NORMAL_QTY + DEFECTIVE_QTY) VIRTUAL (IC-384 A, 판매 상품 IC-50 A와 같은 이름). INV·WMS 대사의 사은품 실물 범위(IC-48 A)가 이 값이다.',
+  NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '정상 수량 | Normal Quantity | 줄 수 있는 실물 (IC-44 B). 예약은 이 안에서 잡는다.',
+  DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '불량 수량 | Defective Quantity | 반품으로 돌아온 오염품 등. 폐기·업체 반품 전까지 센다 (IC-44 B). 검수 대기·보류 수량은 두지 않는다: 반품은 받을 때 정상·불량으로 판정하고, 의심분은 일시 중지(IC-382 A)나 불량 전환으로 처리한다 (IC-385 A).',
+  DEFECTIVE_SINCE_AT DATETIME(6) NULL COMMENT '불량 보관 시작 일시 | Defective Since | 불량이 0에서 양수가 되는 UPDATE에서 채우고, 0이 되면 비운다. 불량이 남아 있는 동안 더 들어오거나 일부 처분돼도 처음 시각을 유지한다 (IC-387 A). 개별 불량품의 나이가 아니라 불량이 끊이지 않은 기간이다. 오래된 불량의 처분 누락을 찾는다. 예: 1/5 반품으로 불량 3개가 생겨 4월까지 폐기하지 않았다면 1/5.',
+  RESERVED_QTY INT NOT NULL DEFAULT 0 COMMENT '예약 수량 | Reserved Quantity | 주문이 잡았지만 아직 출고하지 않은 수 (IC-45 C). 주문 때 +, 출고 때 정상과 함께 −, 취소·결제 만료 때 −. 확보 기록은 주문 부가 정보의 사은품 컬럼이다 (주문 OC-139 A). 같은 주문의 만료·취소 통지가 두 번 와도 한 번만 줄이도록 주문 부가 정보에 사은품 현재고 ID와 예약 상태(예약 중·출고·해제)를 두고, 예약 중에서 처음 바뀐 1행일 때만 이 칸을 줄인다 (주문 OC-362 A~OC-364 A). 내부 대사 ⑦이 예약 중 수량 합계와 맞춘다 (IC-537 A).',
+  STOCK_QUANTITY_CHANGED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '재고 수량 변경 일시 | Stock Quantity Changed At | 정상·불량·예약·안전 재고 중 하나라도 바꾸는 UPDATE에서 같은 문장으로 고친다 (IC-386 A, 판매 상품 IC-24 A와 같은 방식). 예약 변화는 원장에 남지 않으므로(IC-45 C) 수량이 마지막으로 움직인 때는 이 값으로 본다. 리오더 기준·증정 운영 상태만 바꾸면 고치지 않는다. 예: 결제 만료로 예약 1개가 풀린 시각.',
+  SAFETY_STOCK_QTY INT NOT NULL DEFAULT 0 COMMENT '안전 재고 수량 | Safety Stock Quantity | 신규 증정에 열지 않고 남겨 두는 수량. 누락 재발송은 이 수량까지 쓸 수 있다 (IC-383 A, 판매 상품 5-1 B와 같은 방식). 실물을 따로 빼 두는 것이 아니라 숫자로만 남긴다. 새 행은 0. 예: 10이면 정상 120, 예약 20 중 90만 신규 주문에 열린다.',
+  REORDER_POINT_QTY INT NULL COMMENT '리오더 기준 수량 | Reorder Point Quantity | NULL이면 감시하지 않는다. 증정 가능 + Σ 입고 기간 안 진행 중 입고 예정의 남은 수량(예정 − 입고, 음수면 0) <= 이 값이면 LOW_STOCK 예외 (IC-49 C, IC-20 B). 입고 기간은 정책값 STOCK_POLICY.REORDER_LEAD_DAYS_SUPPLY이고(IC-390 A), 발주 수량은 SCM이 정한다(IC-391 A). 예: 정상 120, 예약 20, 기준 200이면 경보.',
+  LAST_INBOUND_AT DATETIME(6) NULL COMMENT '마지막 구매 입고 일시 | Last Purchase Inbound At | 구매 입고 원장과 같은 트랜잭션에서 고친다. 반품 입고는 넣지 않는다 (IC-388 B, 판매 상품 IC-1 A와 같은 방식). 재발주 주기를 본다. 예: 2/20.',
+  LAST_OUTBOUND_AT DATETIME(6) NULL COMMENT '마지막 증정 출고 일시 | Last Gift Outbound At | 주문 출고 원장과 같은 트랜잭션에서 고친다. 폐기·업체 반품은 넣지 않는다 (IC-388 B). 예약은 쌓이는데 이 값이 오래된 행은 출고가 막힌 것이다. 반품 회수 시각은 배송의 회수 운송장에서 본다.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별 값 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_INV_FREEBIE_STOCK PRIMARY KEY (FREEBIE_STOCK_ID),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_AVAILABLE_QTY CHECK (AVAILABLE_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_FREEBIE_ISSUE_STATUS_CD CHECK (FREEBIE_ISSUE_STATUS_CD IN ('ACTIVE', 'PAUSED', 'ENDED')),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_ISSUE_STOP_REASON_CD CHECK (ISSUE_STOP_REASON_CD IN ('STOCKTAKE', 'QUALITY_CHECK', 'WAREHOUSE_STOP', 'ITEM_END', 'OTHER')),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_ROW_VER CHECK (ROW_VER >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_NORMAL_QTY CHECK (NORMAL_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_DEFECTIVE_QTY CHECK (DEFECTIVE_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_RESERVED_QTY CHECK (RESERVED_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_SAFETY_STOCK_QTY CHECK (SAFETY_STOCK_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_REORDER_POINT_QTY CHECK (REORDER_POINT_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_STOP_REASON CHECK ((FREEBIE_ISSUE_STATUS_CD = 'ACTIVE') = (ISSUE_STOP_REASON_CD IS NULL) AND (ISSUE_STOP_REASON_CD IS NULL OR ISSUE_STOP_REASON_CD <> 'OTHER' OR ISSUE_STOP_REASON_CN IS NOT NULL)),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_DEPLETED_AT CHECK ((FIRST_ISSUABLE_AT IS NOT NULL AND NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY <= 0) = (DEPLETED_AT IS NOT NULL)),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_FIRST_ISSUABLE_AT CHECK (NORMAL_QTY - RESERVED_QTY - SAFETY_STOCK_QTY <= 0 OR FIRST_ISSUABLE_AT IS NOT NULL),
+  CONSTRAINT CK_INV_FREEBIE_STOCK_DEFECTIVE_SINCE_AT CHECK ((DEFECTIVE_QTY > 0) = (DEFECTIVE_SINCE_AT IS NOT NULL)),
+  UNIQUE KEY UK_INV_FREEBIE_STOCK_WAREHOUSE_ID_FREEBIE_ITEM_ID (WAREHOUSE_ID, FREEBIE_ITEM_ID),
+  KEY IX_INV_FREEBIE_STOCK_WAREHOUSE_LOCATION_ID (WAREHOUSE_LOCATION_ID),
+  KEY IX_INV_FREEBIE_STOCK_FREEBIE_ITEM_ID (FREEBIE_ITEM_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 현재고 (창고별 사은품 수량) | Free Gift Stock | (창고, 사은품)마다 1행 (IC-42 B, IC-43 B). 주문 사은품으로 주는 품목(예: 에코백)을 센다. 판매 상품 현재고와 같이 "지금 값 ± 증감" UPDATE 한 문장으로만 바꾼다 (2-6 A). 주문이 사은품을 잡으면 GENERAL_ISSUABLE_QTY >= 수량을 조건으로 예약을 늘리고(IC-383 A), 0행이면 주문에 사은품을 채우지 않고 주문을 진행한다 (5-6 A, IC-45 C). 확보 기록은 주문 부가 정보(ORD_ORDER_SUPPLEMENT)의 사은품 컬럼이 맡는다 (주문 OC-139 A, IC-395 A). 증정 운영 상태, 안전 재고, 소진·입출고 시각, 대표 로케이션은 판매 상품 현재고와 같은 이름과 갱신 규칙을 쓴다 (IC-382 A~IC-389 A).';
+-- [APP] 대표 로케이션은 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션 (IC-389 A)
+-- [BATCH] 대표 로케이션은 같은 창고의, 보관·피킹 용도의, 사용 중인 로케이션 (IC-389 A)
+-- [BATCH] 예약 수량 = 주문 부가 정보에서 예약 중인 사은품 수량의 합계 (내부 대사 ⑦, IC-537 A)
+
+CREATE TABLE INV_FREEBIE_LEDGER (
+  FREEBIE_LEDGER_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '사은품 원장 고유 식별 번호 | Free Gift Ledger Unique Identifier',
+  FREEBIE_STOCK_ID BIGINT NOT NULL COMMENT '사은품 현재고 식별 번호 | Free Gift Stock Identifier | 창고와 사은품은 현재고 행에서 읽는다.',
+  FREEBIE_LEDGER_REASON_CD VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '사은품 수불 사유 코드 | Free Gift Ledger Reason Code | 9개 (IC-46 A, 기초 재고는 IC-497 A). 사유마다 채울 재고를 바꾼 처리 컬럼과 증감 방향을 테이블 수준 CK로 묶는다. 회계 구분은 코드의 ATTR1. 가마감 입력 가능은 ATTR2 (IC-264 A): Y 4개는 주문 출고, 반품 입고(정상), 반품 입고(불량), 실사 조정이고, N 5개는 구매 입고, 불량 전환, 폐기, 업체 반품, 기초 재고다 (IC-496 A, 판매 상품 IC-277 A와 같은 기준).',
+  LEDGER_KEY_VAL VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '원장 중복 방지 키 | Free Gift Ledger Idempotency Key Value | 사유별 형식: SHIP:{출고 ID}:{사은품 현재고 ID} 등 (2-5 A와 같은 방식). 기초 재고는 OPENING:{사은품 현재고 ID}로 현재고 행마다 1회다 (IC-497 A). 2·3차의 구매 입고·폐기·업체 반품은 {사유 코드}:{요청 키}:{사은품 현재고 ID}다(요청 키는 관리자 요청마다 화면이 한 번 발급하는 UUID, 차수-15 A). 업무 일자와 상관없이 한 번만이다 (IC-401 A). 고객 직접 반송은 DIRECT_RETURN_INBOUND:{사유 코드}:{클레임 상품 ID}:{사은품 현재고 ID}, 반송 입고는 COURIER_RETURN_INBOUND:{사유 코드}:{운송장 ID}:{사은품 현재고 ID}다. 정상과 불량이 함께 있으면 두 행이라 사유 코드를 넣는다 (IC-553 A).',
+  BUSINESS_DT DATE NOT NULL COMMENT '업무 일자 | Business Date | 미마감 달(또는 마감 수정한 달)만 넣을 수 있고, 가마감 달은 가마감 입력 가능 사유만 (IC-264 A, 8-2 C, IC-47 B).',
+  NORMAL_DELTA_QTY INT NOT NULL DEFAULT 0 COMMENT '정상 수량 증감 | Normal Quantity Delta | 부호 있음. 예: 구매 입고 +1,000, 주문 출고 −1.',
+  DEFECTIVE_DELTA_QTY INT NOT NULL DEFAULT 0 COMMENT '불량 수량 증감 | Defective Quantity Delta | 반품 입고(불량)·불량 전환은 +, 폐기·업체 반품은 −.',
+  RECEIPT_ID BIGINT NULL COMMENT '재고를 바꾼 창고 입고 작업 식별 번호 | Stock-Changing Warehouse Receipt Identifier | 구매 입고. 창고 입고 작업이 4차라 2·3차에는 비우고(근거는 속한 입고 예정), 4차부터 필수다(앱 검사, 차수-15 A). 대상은 창고 입고 작업 SCM_RECEIPT (값 참조, IC-533 A).',
+  SHIPMENT_ID BIGINT NULL COMMENT '재고를 바꾼 배송 출고 식별 번호 | Stock-Changing Delivery Shipment Identifier | 주문 출고. 배송 출고 트랜잭션에서 넣는다 (1-5 A와 같은 방식).',
+  WAYBILL_ID BIGINT NULL COMMENT '재고를 바꾼 회수 운송장 식별 번호 | Stock-Changing Pickup Waybill Identifier | 반품 입고(정상·불량). 검수 대기 없이 검수 결과로 바로 넣는다 (IC-44 B). 반품 입고면 회수 운송장, 반송 입고면 돌아온 출고 운송장이다. 어느 쪽인지는 사유로 가린다 (IC-553 A, IC-539 A와 같은 방식).',
+  CLAIM_ITEM_ID BIGINT NULL COMMENT '재고를 바꾼 클레임 상품 식별 번호 | Stock-Changing Claim Item Identifier | 고객이 직접 부친 반품의 사은품을 넣을 때, 그 사은품 반환 클레임 상품 (CL-20 A, IC-553 A). 회수 운송장이 없는 정상 반품의 근거다. 근거를 모르는 물건은 반품으로 넣지 않고 실사 조정(초과 발견)으로 넣는다.',
+  DISPOSAL_WORK_ID BIGINT NULL COMMENT '재고를 바꾼 창고 처분 작업 식별 번호 | Stock-Changing Warehouse Disposal Work Identifier | 폐기, 업체 반품. 창고 처분 작업이 4차라 2·3차에는 비우고 사유 설명을 적으며, 4차부터 필수다(앱 검사, 차수-15 A). 대상은 창고 처분 작업 SCM_DISPOSAL_WORK (값 참조, IC-533 A).',
+  STOCK_EXCEPTION_ID BIGINT NULL COMMENT '재고를 바꾼 재고 예외 식별 번호 | Stock-Changing Stock Exception Identifier | 실사 조정 (7-7 A, IC-48 A).',
+  INBOUND_PLAN_ID BIGINT NULL COMMENT '이 입고가 속한 입고 예정 식별 번호 | Inbound Plan Identifier This Receipt Belongs To | 구매 입고이면 NOT NULL (CK, IC-49 C, T-5 A와 같은 방식, IC-498 A). 계획 없는 급한 구매도 입고 예정을 먼저 만든다. 구매 입고는 검수 없이 바로 정상이다. 오는 중인 물량을 리오더 판정에서 빼고, 입고 수량을 늘린다.',
+  REVERSED_FREEBIE_LEDGER_ID BIGINT NULL COMMENT '이 행이 취소하는 잘못 입력 원장 식별 번호 | Wrong Free Gift Ledger Identifier Canceled by This Row | 잘못 넣은 원장 행을 반대 부호로 취소하는 행(정정 행)에, 그 잘못 넣은 행의 ID를 넣는다. NOT NULL이면 정정 행이다. 원래 행과 같은 사유, 증감은 반대 (T-6 B와 같은 방식). 한 행은 한 번만 정정한다 (UK). FK 없이 값으로 둔다 (IC-408 C, 판매 상품 원장과 같음).',
+  ADJUSTMENT_DETAIL_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '실사 조정 세부 사유 코드 | Stocktake Adjustment Detail Reason Code | 사유가 실사 조정이면 NOT NULL (CK, 7-7 A). 값 목록은 INV_STOCK_LEDGER.ADJUSTMENT_DETAIL_REASON_CD와 같다. 값 목록 CK를 함께 고친다.',
+  DEFECT_REASON_CD VARCHAR(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '불량 사유 코드 | Defect Reason Code | 불량 전환이면 NOT NULL (CK, IC-114 A, 판매 상품 원장과 같은 방식). 값 목록은 INV_STOCK_LEDGER.DEFECT_REASON_CD와 같다. 값 목록 CK를 함께 고친다.',
+  REQUESTED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '조정 요청 관리자 식별 번호 | Adjustment Requesting Administrator Identifier | 실사 조정이면 NOT NULL (CK, IC-110 A, 판매 상품 원장과 같은 방식). 관리자 SYS_ADMIN_USER.ADMIN_USER_ID FK (관리자 AD-1 A, IC-513 A).',
+  APPROVED_BY_ADMIN_USER_ID BIGINT NULL COMMENT '조정 승인 관리자 식별 번호 | Adjustment Approving Administrator Identifier | 실사 조정의 비교 수량이 적용 승인 기준 수량을 넘으면 필수, 요청 관리자와 같을 수 없다 (7-7 A, IC-110 A, IC-111 A). 관리자 SYS_ADMIN_USER.ADMIN_USER_ID FK (관리자 AD-1 A, IC-513 A).',
+  APPROVAL_THRESHOLD_QTY INT NULL COMMENT '적용 승인 기준 수량 | Applied Approval Threshold Quantity | 실사 조정이면 NOT NULL, 넣는 순간의 정책값 STOCK_POLICY.STOCKTAKE_APPROVAL_QTY 복사 (CK, IC-111 A, 판매 상품 원장과 같은 방식).',
+  REASON_NOTE_CN VARCHAR(167) NULL COMMENT '사유 설명 | Reason Note | 불량 전환과 정정 행, 처분 작업 번호가 없는 폐기·업체 반품이면 NOT NULL (CK, IC-5 A·IC-16 A와 같은 방식, 차수-15 A). 예: 젖은 파우치 30개 폐기.',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별 값 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_INV_FREEBIE_LEDGER PRIMARY KEY (FREEBIE_LEDGER_ID),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_FREEBIE_LEDGER_REASON_CD CHECK (FREEBIE_LEDGER_REASON_CD IN ('PURCHASE_INBOUND', 'ORDER_SHIPMENT', 'RETURN_INBOUND_NORMAL', 'RETURN_INBOUND_DEFECTIVE', 'DEFECT_TRANSFER', 'DISPOSAL', 'VENDOR_RETURN', 'STOCKTAKE_ADJUSTMENT', 'OPENING_STOCK', 'COURIER_RETURN_INBOUND_NORMAL', 'COURIER_RETURN_INBOUND_DEFECTIVE')),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_ADJUSTMENT_DETAIL_REASON_CD CHECK (ADJUSTMENT_DETAIL_REASON_CD IN ('LOSS', 'DAMAGE', 'FOUND', 'INPUT_ERROR', 'UNKNOWN', 'TRANSFER_LOSS', 'PICK_SHORTAGE')),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_DEFECT_REASON_CD CHECK (DEFECT_REASON_CD IN ('STAIN', 'DAMAGE', 'SEWING', 'FABRIC', 'PRINT', 'HARDWARE', 'OTHER')),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_APPROVAL_THRESHOLD_QTY CHECK (APPROVAL_THRESHOLD_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_SOURCE CHECK ((CASE WHEN FREEBIE_LEDGER_REASON_CD = 'PURCHASE_INBOUND' THEN SHIPMENT_ID IS NULL AND WAYBILL_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL WHEN FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT' THEN RECEIPT_ID IS NULL AND WAYBILL_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL AND SHIPMENT_ID IS NOT NULL WHEN FREEBIE_LEDGER_REASON_CD IN ('RETURN_INBOUND_NORMAL', 'RETURN_INBOUND_DEFECTIVE') THEN RECEIPT_ID IS NULL AND SHIPMENT_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL AND (WAYBILL_ID IS NOT NULL) + (CLAIM_ITEM_ID IS NOT NULL) = 1 WHEN FREEBIE_LEDGER_REASON_CD IN ('COURIER_RETURN_INBOUND_NORMAL', 'COURIER_RETURN_INBOUND_DEFECTIVE') THEN RECEIPT_ID IS NULL AND SHIPMENT_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL AND WAYBILL_ID IS NOT NULL WHEN FREEBIE_LEDGER_REASON_CD IN ('DISPOSAL', 'VENDOR_RETURN') THEN RECEIPT_ID IS NULL AND SHIPMENT_ID IS NULL AND WAYBILL_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL WHEN FREEBIE_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' THEN RECEIPT_ID IS NULL AND SHIPMENT_ID IS NULL AND WAYBILL_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NOT NULL ELSE RECEIPT_ID IS NULL AND SHIPMENT_ID IS NULL AND WAYBILL_ID IS NULL AND CLAIM_ITEM_ID IS NULL AND DISPOSAL_WORK_ID IS NULL AND STOCK_EXCEPTION_ID IS NULL END) IS TRUE),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_SIGN CHECK ((CASE WHEN FREEBIE_LEDGER_REASON_CD = 'PURCHASE_INBOUND' THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) > 0 AND DEFECTIVE_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT' THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) < 0 AND DEFECTIVE_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD IN ('RETURN_INBOUND_NORMAL', 'COURIER_RETURN_INBOUND_NORMAL') THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) > 0 AND DEFECTIVE_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD IN ('RETURN_INBOUND_DEFECTIVE', 'COURIER_RETURN_INBOUND_DEFECTIVE') THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN DEFECTIVE_DELTA_QTY ELSE -DEFECTIVE_DELTA_QTY END) > 0 AND NORMAL_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD = 'DEFECT_TRANSFER' THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) < 0 AND NORMAL_DELTA_QTY + DEFECTIVE_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD IN ('DISPOSAL', 'VENDOR_RETURN') THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN DEFECTIVE_DELTA_QTY ELSE -DEFECTIVE_DELTA_QTY END) < 0 AND NORMAL_DELTA_QTY = 0 WHEN FREEBIE_LEDGER_REASON_CD = 'OPENING_STOCK' THEN (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) >= 0 AND (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN DEFECTIVE_DELTA_QTY ELSE -DEFECTIVE_DELTA_QTY END) >= 0 ELSE TRUE END) IS TRUE),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_NOT_ZERO CHECK (NORMAL_DELTA_QTY <> 0 OR DEFECTIVE_DELTA_QTY <> 0),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_INBOUND_PLAN_ID CHECK ((FREEBIE_LEDGER_REASON_CD = 'PURCHASE_INBOUND') = (INBOUND_PLAN_ID IS NOT NULL)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_BUSINESS_DT CHECK (BUSINESS_DT <= DATE(CREATED_AT)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_ADJUSTMENT CHECK ((FREEBIE_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT') = (ADJUSTMENT_DETAIL_REASON_CD IS NOT NULL) AND (FREEBIE_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT') = (REQUESTED_BY_ADMIN_USER_ID IS NOT NULL) AND (FREEBIE_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT') = (APPROVAL_THRESHOLD_QTY IS NOT NULL) AND (FREEBIE_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' OR APPROVED_BY_ADMIN_USER_ID IS NULL)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_APPROVER CHECK ((APPROVED_BY_ADMIN_USER_ID IS NULL OR APPROVED_BY_ADMIN_USER_ID <> REQUESTED_BY_ADMIN_USER_ID) AND (APPROVAL_THRESHOLD_QTY IS NULL OR APPROVED_BY_ADMIN_USER_ID IS NOT NULL OR GREATEST(GREATEST(NORMAL_DELTA_QTY, 0) + GREATEST(DEFECTIVE_DELTA_QTY, 0), -(LEAST(NORMAL_DELTA_QTY, 0) + LEAST(DEFECTIVE_DELTA_QTY, 0))) <= APPROVAL_THRESHOLD_QTY)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_ADJUSTMENT_SIGN CHECK ((ADJUSTMENT_DETAIL_REASON_CD IS NULL OR ADJUSTMENT_DETAIL_REASON_CD NOT IN ('LOSS', 'DAMAGE') OR (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) + (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN DEFECTIVE_DELTA_QTY ELSE -DEFECTIVE_DELTA_QTY END) < 0) AND (ADJUSTMENT_DETAIL_REASON_CD IS NULL OR ADJUSTMENT_DETAIL_REASON_CD <> 'FOUND' OR (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN NORMAL_DELTA_QTY ELSE -NORMAL_DELTA_QTY END) + (CASE WHEN REVERSED_FREEBIE_LEDGER_ID IS NULL THEN DEFECTIVE_DELTA_QTY ELSE -DEFECTIVE_DELTA_QTY END) > 0)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_DEFECT_REASON CHECK ((FREEBIE_LEDGER_REASON_CD = 'DEFECT_TRANSFER') = (DEFECT_REASON_CD IS NOT NULL)),
+  CONSTRAINT CK_INV_FREEBIE_LEDGER_REASON_NOTE CHECK (REASON_NOTE_CN IS NOT NULL OR (FREEBIE_LEDGER_REASON_CD <> 'DEFECT_TRANSFER' AND REVERSED_FREEBIE_LEDGER_ID IS NULL AND (FREEBIE_LEDGER_REASON_CD NOT IN ('DISPOSAL', 'VENDOR_RETURN') OR DISPOSAL_WORK_ID IS NOT NULL))),
+  KEY IX_INV_FREEBIE_LEDGER_FREEBIE_STOCK_ID_BUSINESS_DT (FREEBIE_STOCK_ID, BUSINESS_DT),
+  UNIQUE KEY UK_INV_FREEBIE_LEDGER_LEDGER_KEY_VAL (LEDGER_KEY_VAL),
+  UNIQUE KEY UK_INV_FREEBIE_LEDGER_REVERSED_FREEBIE_LEDGER_ID (REVERSED_FREEBIE_LEDGER_ID),
+  KEY IX_INV_FREEBIE_LEDGER_INBOUND_PLAN_ID (INBOUND_PLAN_ID),
+  KEY IX_INV_FREEBIE_LEDGER_STOCK_EXCEPTION_ID (STOCK_EXCEPTION_ID),
+  KEY IX_INV_FREEBIE_LEDGER_REQUESTED_BY_ADMIN_USER_ID (REQUESTED_BY_ADMIN_USER_ID),
+  KEY IX_INV_FREEBIE_LEDGER_APPROVED_BY_ADMIN_USER_ID (APPROVED_BY_ADMIN_USER_ID),
+  KEY IX_INV_FREEBIE_LEDGER_RECEIPT_ID (RECEIPT_ID),
+  KEY IX_INV_FREEBIE_LEDGER_SHIPMENT_ID (SHIPMENT_ID),
+  KEY IX_INV_FREEBIE_LEDGER_WAYBILL_ID (WAYBILL_ID),
+  KEY IX_INV_FREEBIE_LEDGER_CLAIM_ITEM_ID (CLAIM_ITEM_ID),
+  KEY IX_INV_FREEBIE_LEDGER_DISPOSAL_WORK_ID (DISPOSAL_WORK_ID)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 원장 (사은품 수량 변화 1건) | Free Gift Ledger | 사은품 현재고의 정상·불량이 바뀐 사건 1건에 1행 (IC-43 B, IC-46 A). 예약 변화는 남기지 않는다(주문 부가 정보의 사은품 컬럼이 기록, IC-45 C, IC-395 A). 현재고 UPDATE와 같은 트랜잭션에서 넣고, 고치거나 지우지 않는다. 규칙은 판매 상품 수불 원장과 같다: 업무 일자, 같은 사유의 반대 행 정정, 월 마감 (8-2 C, T-6 B, IC-46 A).';
+-- [APP] 정정 행은 원래 행과 같은 현재고, 같은 사유, 반대 증감 (T-6 B)
+-- [BATCH] 정정 행은 원래 행과 같은 현재고, 같은 사유, 반대 증감 (T-6 B)
+-- [BATCH] 사은품 현재고의 정상·불량 = 원장 증감의 합계
+
+CREATE TABLE INV_FREEBIE_MONTHLY_SNAPSHOT (
+  FREEBIE_MONTHLY_SNAPSHOT_ID BIGINT NOT NULL AUTO_INCREMENT COMMENT '사은품 월말 스냅샷 고유 식별 번호 | Free Gift Month-End Snapshot Unique Identifier',
+  FREEBIE_STOCK_ID BIGINT NOT NULL COMMENT '사은품 현재고 식별 번호 | Free Gift Stock Identifier',
+  SNAPSHOT_YM VARCHAR(6) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '스냅샷 연월 | Snapshot Year-Month | 마감한 달. (FREEBIE_STOCK_ID, SNAPSHOT_YM) UK.',
+  NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '정상 수량 | Normal Quantity',
+  DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '불량 수량 | Defective Quantity',
+  OPENING_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월초 정상 수량 | Opening Normal Quantity | 앞 달 월말의 정상 수량. 첫 달은 0. 앞 달 행과 같은지는 매일 검증이 본다 (IC-550 A).',
+  OPENING_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월초 불량 수량 | Opening Defective Quantity | 앞 달 월말의 불량 수량. 첫 달은 0 (IC-550 A).',
+  MONTH_OUTBOUND_QTY INT NOT NULL DEFAULT 0 COMMENT '월 출고 수량 | Monthly Outbound Quantity | 주문 출고 (양수로 적음).',
+  MONTH_INITIAL_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월 기초 재고 입력 수량 (정상) | Monthly Initial Stock Entry Quantity (Normal) | 기초 재고로 처음 넣은 정상 수량. 구매가 아니라 나눈다 (IC-550 A).',
+  MONTH_INITIAL_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 기초 재고 입력 수량 (불량) | Monthly Initial Stock Entry Quantity (Defective) | 기초 재고로 처음 넣은 불량 수량 (IC-604 A).',
+  MONTH_PURCHASE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 구매 입고 수량 | Monthly Purchase Inbound Quantity | 구매 원가와 견준다 (IC-550 A).',
+  MONTH_RETURN_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월 반품·반송 입고 수량 (정상) | Monthly Return Inbound Quantity (Normal) | 다시 줄 수 있는 수 (IC-550 A).',
+  MONTH_RETURN_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 반품·반송 입고 수량 (불량) | Monthly Return Inbound Quantity (Defective) | 못 쓰게 돌아온 수 (IC-550 A).',
+  MONTH_DEFECT_TRANSFER_QTY INT NOT NULL DEFAULT 0 COMMENT '월 불량 전환 수량 | Monthly Defect Transfer Quantity | 정상에서 불량으로 옮긴 수 (IC-550 A).',
+  MONTH_SCRAP_QTY INT NOT NULL DEFAULT 0 COMMENT '월 폐기 수량 | Monthly Scrap Quantity | 버린 수 (IC-550 A).',
+  MONTH_VENDOR_RETURN_QTY INT NOT NULL DEFAULT 0 COMMENT '월 업체 반품 수량 | Monthly Vendor Return Quantity | 업체에 돌려보낸 수. 돌려받을 금액의 근거라 폐기와 나눈다 (IC-550 A).',
+  MONTH_ADJUST_NORMAL_QTY INT NOT NULL DEFAULT 0 COMMENT '월 조정 수량 (정상) | Monthly Adjustment Quantity (Normal) | 실사 조정으로 바뀐 정상 수량. 부호 있음 (IC-550 A).',
+  MONTH_ADJUST_DEFECTIVE_QTY INT NOT NULL DEFAULT 0 COMMENT '월 조정 수량 (불량) | Monthly Adjustment Quantity (Defective) | 실사 조정으로 바뀐 불량 수량. 부호 있음 (IC-550 A).',
+  CREATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '생성 행위자 유형 코드 | Created By Actor Type Code | MEMBER, ADMIN, SYSTEM, BATCH, EXTERNAL, GUEST (선행 결정 8).',
+  CREATED_BY VARCHAR(100) NOT NULL COMMENT '생성 행위자 식별 값 | Created By Actor Identifier | 유형에 따른 회원 ID, 관리자 ID, 업체 코드 등.',
+  CREATED_AT DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '행 생성 일시 | Created At',
+  UPDATED_BY_TYPE_CD VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '최종 수정 행위자 유형 코드 | Updated By Actor Type Code | 수정 전에는 NULL (규칙 1).',
+  UPDATED_BY VARCHAR(100) NULL COMMENT '최종 수정 행위자 식별 값 | Updated By Actor Identifier | 수정 전에는 NULL (규칙 1).',
+  UPDATED_AT DATETIME(6) NULL COMMENT '행 최종 수정 일시 | Updated At | 수정 전에는 NULL (규칙 1).',
+  CONSTRAINT PK_INV_FREEBIE_MONTHLY_SNAPSHOT PRIMARY KEY (FREEBIE_MONTHLY_SNAPSHOT_ID),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_SNAPSHOT_YM CHECK (SNAPSHOT_YM REGEXP '^[0-9]{4}(0[1-9]|1[0-2])$'),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_NORMAL_QTY CHECK (NORMAL_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_DEFECTIVE_QTY CHECK (DEFECTIVE_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_OPENING_NORMAL_QTY CHECK (OPENING_NORMAL_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_OPENING_DEFECTIVE_QTY CHECK (OPENING_DEFECTIVE_QTY >= 0),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_CREATED_BY_TYPE_CD CHECK (CREATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_UPDATED_BY_TYPE_CD CHECK (UPDATED_BY_TYPE_CD IN ('MEMBER', 'ADMIN', 'SYSTEM', 'BATCH', 'EXTERNAL', 'GUEST')),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_NORMAL_BALANCE CHECK (NORMAL_QTY = OPENING_NORMAL_QTY + MONTH_INITIAL_NORMAL_QTY + MONTH_PURCHASE_QTY + MONTH_RETURN_NORMAL_QTY - MONTH_OUTBOUND_QTY - MONTH_DEFECT_TRANSFER_QTY + MONTH_ADJUST_NORMAL_QTY),
+  CONSTRAINT CK_INV_FREEBIE_MONTHLY_SNAPSHOT_DEFECTIVE_BALANCE CHECK (DEFECTIVE_QTY = OPENING_DEFECTIVE_QTY + MONTH_INITIAL_DEFECTIVE_QTY + MONTH_RETURN_DEFECTIVE_QTY + MONTH_DEFECT_TRANSFER_QTY - MONTH_SCRAP_QTY - MONTH_VENDOR_RETURN_QTY + MONTH_ADJUST_DEFECTIVE_QTY),
+  UNIQUE KEY UK_INV_FREEBIE_MONTHLY_SNAPSHOT_FREEBIE_STOCK_ID_SNAPSHOT_YM (FREEBIE_STOCK_ID, SNAPSHOT_YM)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='사은품 월말 스냅샷 (월말 수량과 월 수불) | Free Gift Month-End Snapshot | 월 마감 때 사은품 현재고 행마다 1행 (IC-47 B). 월말 수량과 그 달의 사유별 수불을 남겨, 원장이 지워진 뒤에도 결산 확정 + 10년짜리 월 수불부가 된다 (8-6 C와 같은 기준). 월 마감을 수정하면 그 달 이후 행을 원장으로 다시 계산한다 (8-2 C, IC-15 A와 같은 방식). 월 수량은 음수일 수 있다: 앞 달 오류를 이번 달에 되돌린 몫이 더 큰 경우다. 월초와 월말 수량은 0 아래로 내려가지 않는다 (IC-551 A). 월말이 0보다 작게 계산되면 행을 만들지 않고 재고 예외로 남긴다 (IC-605 A).';
+-- [BATCH] 월초 수량 = 앞 달 행의 월말 수량. 월 수량 = 그 달 원장의 사유별 합계 (IC-550 A)
+
+-- FK (자식과 부모가 이 파일에서 모두 갖춰진 것)
+ALTER TABLE INV_INBOUND_PLAN ADD CONSTRAINT FK_INV_INBOUND_PLAN_FREEBIE_STOCK_ID FOREIGN KEY (FREEBIE_STOCK_ID) REFERENCES INV_FREEBIE_STOCK (FREEBIE_STOCK_ID);
+ALTER TABLE INV_STOCK_EXCEPTION ADD CONSTRAINT FK_INV_STOCK_EXCEPTION_FREEBIE_STOCK_ID FOREIGN KEY (FREEBIE_STOCK_ID) REFERENCES INV_FREEBIE_STOCK (FREEBIE_STOCK_ID);
+ALTER TABLE DLV_SHIPMENT_REQUEST_ITEM ADD CONSTRAINT FK_DLV_SHIPMENT_REQUEST_ITEM_FREEBIE_ITEM_ID FOREIGN KEY (FREEBIE_ITEM_ID) REFERENCES SCM_FREEBIE_ITEM (FREEBIE_ITEM_ID);
+ALTER TABLE DLV_PICKUP_REQUEST_ITEM ADD CONSTRAINT FK_DLV_PICKUP_REQUEST_ITEM_FREEBIE_ITEM_ID FOREIGN KEY (FREEBIE_ITEM_ID) REFERENCES SCM_FREEBIE_ITEM (FREEBIE_ITEM_ID);
+ALTER TABLE PRM_DISCOUNT_POLICY_RULE ADD CONSTRAINT FK_PRM_DISCOUNT_POLICY_RULE_FREEBIE_ITEM_ID FOREIGN KEY (FREEBIE_ITEM_ID) REFERENCES SCM_FREEBIE_ITEM (FREEBIE_ITEM_ID);
+ALTER TABLE PRM_DISCOUNT_POLICY_RULE ADD CONSTRAINT FK_PRM_DISCOUNT_POLICY_RULE_SUBSTITUTE_FREEBIE_ITEM_ID FOREIGN KEY (SUBSTITUTE_FREEBIE_ITEM_ID) REFERENCES SCM_FREEBIE_ITEM (FREEBIE_ITEM_ID);
+ALTER TABLE SCM_FREEBIE_ITEM ADD CONSTRAINT FK_SCM_FREEBIE_ITEM_KC_TARGET_VERIFIED_BY_ADMIN_USER_ID FOREIGN KEY (KC_TARGET_VERIFIED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE SCM_FREEBIE_ITEM ADD CONSTRAINT FK_SCM_FREEBIE_ITEM_DEFAULT_VENDOR_ID FOREIGN KEY (DEFAULT_VENDOR_ID) REFERENCES SYS_EXTERNAL_VENDOR (EXTERNAL_VENDOR_ID);
+ALTER TABLE INV_FREEBIE_STOCK ADD CONSTRAINT FK_INV_FREEBIE_STOCK_WAREHOUSE_ID FOREIGN KEY (WAREHOUSE_ID) REFERENCES SCM_WAREHOUSE (WAREHOUSE_ID);
+ALTER TABLE INV_FREEBIE_STOCK ADD CONSTRAINT FK_INV_FREEBIE_STOCK_WAREHOUSE_LOCATION_ID FOREIGN KEY (WAREHOUSE_LOCATION_ID) REFERENCES SCM_WAREHOUSE_LOCATION (WAREHOUSE_LOCATION_ID);
+ALTER TABLE INV_FREEBIE_STOCK ADD CONSTRAINT FK_INV_FREEBIE_STOCK_FREEBIE_ITEM_ID FOREIGN KEY (FREEBIE_ITEM_ID) REFERENCES SCM_FREEBIE_ITEM (FREEBIE_ITEM_ID);
+ALTER TABLE INV_FREEBIE_LEDGER ADD CONSTRAINT FK_INV_FREEBIE_LEDGER_FREEBIE_STOCK_ID FOREIGN KEY (FREEBIE_STOCK_ID) REFERENCES INV_FREEBIE_STOCK (FREEBIE_STOCK_ID);
+ALTER TABLE INV_FREEBIE_LEDGER ADD CONSTRAINT FK_INV_FREEBIE_LEDGER_STOCK_EXCEPTION_ID FOREIGN KEY (STOCK_EXCEPTION_ID) REFERENCES INV_STOCK_EXCEPTION (STOCK_EXCEPTION_ID);
+ALTER TABLE INV_FREEBIE_LEDGER ADD CONSTRAINT FK_INV_FREEBIE_LEDGER_INBOUND_PLAN_ID FOREIGN KEY (INBOUND_PLAN_ID) REFERENCES INV_INBOUND_PLAN (INBOUND_PLAN_ID);
+ALTER TABLE INV_FREEBIE_LEDGER ADD CONSTRAINT FK_INV_FREEBIE_LEDGER_REQUESTED_BY_ADMIN_USER_ID FOREIGN KEY (REQUESTED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE INV_FREEBIE_LEDGER ADD CONSTRAINT FK_INV_FREEBIE_LEDGER_APPROVED_BY_ADMIN_USER_ID FOREIGN KEY (APPROVED_BY_ADMIN_USER_ID) REFERENCES SYS_ADMIN_USER (ADMIN_USER_ID);
+ALTER TABLE INV_FREEBIE_MONTHLY_SNAPSHOT ADD CONSTRAINT FK_INV_FREEBIE_MONTHLY_SNAPSHOT_FREEBIE_STOCK_ID FOREIGN KEY (FREEBIE_STOCK_ID) REFERENCES INV_FREEBIE_STOCK (FREEBIE_STOCK_ID);

@@ -200,6 +200,7 @@ public class AdminQueryService {
         PiiArchive.Row archived = archive.find(OrderPiiArchiveService.ORDER_TABLE, orderId);
         o.put("PII_ARCHIVED_YN", archived == null ? "N" : "Y");
         o.put("PII_ARCHIVE_END_DT", archived == null ? null : archived.piiRetentionEndDt);
+        o.put("CONTRACT_RESEND_CNT", mapper.countSendRequests("ORD_CONTRACT_DOCUMENT:" + orderId + ":"));   // 다시 보내기 창이 처음 본 수 (STB-94)
         List<Map<String, Object>> shipments = mapper.findOrderShipments(orderId);
         shipments.forEach(AdminQueryService::maskShipment);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -448,6 +449,7 @@ public class AdminQueryService {
     public Result shipmentTarget(long shipmentRequestId) {
         Map<String, Object> r = mapper.findShipmentRequest(shipmentRequestId);
         if (r == null) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청을 찾을 수 없습니다.");
+        r.put("DELAY_NOTICE_CNT", mapper.countSendRequests("DLV_DELAYED:" + shipmentRequestId + ":"));   // 지연 안내 창이 처음 본 수 (STB-94)
         return new Result(r, PiiAccessLogger.Subject.order(asLong(r.get("MEMBER_ID")), (String) r.get("ORDER_NO")), asLong(r.get("WAREHOUSE_ID")), orderCondition(r.get("ORDER_NO"), null));
     }
 

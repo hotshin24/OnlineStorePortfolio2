@@ -68,7 +68,7 @@
     </insert>
 
     <select id="lockClaim" resultType="com.shop.claim.domain.ClaimRows$Claim">
-        SELECT CLAIM_ID, CLAIM_NO, ORDER_ID, APPLICANT_TYPE_CD, MEMBER_ID, CLAIM_STATUS_CD, ROW_VER
+        SELECT CLAIM_ID, CLAIM_NO, ORDER_ID, APPLICANT_TYPE_CD, MEMBER_ID, CLAIM_STATUS_CD, REQUESTED_AT, CREATED_AT, ROW_VER
           FROM CLM_CLAIM WHERE ORDER_ID = #{orderId} AND CLAIM_NO = #{claimNo} AND CLAIM_TYPE_CD = 'RETURN' FOR UPDATE
     </select>
 
@@ -84,7 +84,7 @@
     </update>
 
     <select id="lockOpenItems" resultType="com.shop.claim.domain.ClaimRows$Item">
-        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD
+        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD
           FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
          WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_STATUS_CD = 'APPROVED' AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY
          ORDER BY ci.CLAIM_ID, ci.CLAIM_ITEM_ID
@@ -98,6 +98,12 @@
                ITEM_RESULT_CD = CASE WHEN APPROVED_QTY = REQUESTED_QTY THEN 'APPROVED' ELSE ITEM_RESULT_CD END, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ITEM_ID = #{claimItemId} AND APPROVED_QTY + #{qty} &lt;= REQUESTED_QTY
     </update>
+
+    <!-- 판매자 잘못(불량·오배송·설명과 다름)으로 도착까지 확인한 수량 (STB-73) -->
+    <select id="sumSellerFaultReturned" resultType="int">
+        SELECT COALESCE(SUM(ci.APPROVED_QTY), 0) FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
+         WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN' AND ci.CUSTOMER_REASON_CD IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
 
     <select id="sumApproved" resultType="int">
         SELECT COALESCE(SUM(APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId}
@@ -116,8 +122,42 @@
          WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer} AND CLAIM_STATUS_CD = 'APPROVED'
     </update>
 
+    <!-- 오지 않은 수량만 거절한다. 이미 온 수량은 승인으로 남는다 -->
+    <update id="rejectNotArrivedItems">
+        UPDATE CLM_CLAIM_ITEM
+           SET REJECTED_QTY = REQUESTED_QTY - APPROVED_QTY, CONFIRMED_REASON_CD = CUSTOMER_REASON_CD,
+               ITEM_RESULT_CD = CASE WHEN APPROVED_QTY = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END,
+               UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+         WHERE CLAIM_ID = #{claimId} AND ITEM_RESULT_CD = 'PENDING' AND APPROVED_QTY &lt; REQUESTED_QTY
+    </update>
+
+    <update id="rejectNotArrived">
+        UPDATE CLM_CLAIM
+           SET CLAIM_STATUS_CD = 'REJECTED', STATUS_CHANGED_AT = #{at}, COMPLETED_AT = #{at}, REJECTION_REASON_CD = 'NOT_ARRIVED', REJECTION_DETAIL_DESC = #{evidence},
+               REJECTED_BY_ADMIN_USER_ID = #{ub}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+         WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer} AND CLAIM_STATUS_CD = 'APPROVED'
+    </update>
+
+    <!-- 이 주문 상품에서 "오지 않음"으로 닫은 신청 가운데 가장 이른 것. 닫은 신청은 거절, 일부만 온 신청은 완료로 끝난다 -->
+    <select id="findClosedNotArrived" resultType="com.shop.claim.domain.ClaimRows$Claim">
+        SELECT c.CLAIM_ID, c.CLAIM_NO, c.REQUESTED_AT FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
+         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_TYPE_CD = 'RETURN' AND ci.REJECTED_QTY &gt; 0 AND ci.INSPECTED_AT IS NULL
+           AND c.CLAIM_STATUS_CD IN ('REJECTED', 'COMPLETED')
+         ORDER BY c.REQUESTED_AT, c.CLAIM_ID LIMIT 1
+    </select>
+
+    <!-- 관리자가 미도착을 확인한 기록 (작업 로그). 오래된 것부터 -->
+    <select id="listNotArrivedChecks" resultType="map">
+        SELECT l.LOGGED_AT AS loggedAt, u.ADMIN_NM AS adminNm, JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.귀책')) AS causeCd, l.ACTION_REASON_CN AS evidence,
+               JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$.결과')) AS resultCd
+          FROM SYS_ADMIN_ACTION_LOG l JOIN SYS_ADMIN_USER u ON u.ADMIN_USER_ID = l.ADMIN_USER_ID
+         WHERE l.TARGET_TABLE_NM = 'CLM_CLAIM' AND l.TARGET_ROW_ID = #{claimId} AND l.SCREEN_FUNCTION_CD = 'RETURN_NOT_ARRIVED'
+         ORDER BY l.LOGGED_AT, l.ADMIN_ACTION_LOG_ID
+    </select>
+
     <select id="listClaims" resultType="map">
-        SELECT CLAIM_ID, CLAIM_NO, CLAIM_STATUS_CD, APPLICANT_TYPE_CD, FAULT_PARTY_CD, REQUESTED_AT, COMPLETED_AT, WITHDRAWN_AT
+        SELECT CLAIM_ID, CLAIM_NO, CLAIM_STATUS_CD, APPLICANT_TYPE_CD, FAULT_PARTY_CD, REQUESTED_AT, COMPLETED_AT, WITHDRAWN_AT,
+               REJECTION_REASON_CD, REJECTION_DETAIL_DESC, CREATED_AT, ROW_VER
           FROM CLM_CLAIM WHERE ORDER_ID = #{orderId} AND CLAIM_TYPE_CD = 'RETURN' ORDER BY CLAIM_ID DESC
     </select>
 
@@ -143,6 +183,7 @@
         <if test="f.status == 'COMPLETED'">AND ci.ITEM_RESULT_CD = 'APPROVED'
             <if test="f.from != null">AND ci.UPDATED_AT &gt;= #{f.from}</if>
             <if test="f.to != null">AND ci.UPDATED_AT &lt; #{f.to}</if></if>
+        <if test="f.status == 'NOT_ARRIVED'">AND ci.ITEM_RESULT_CD IN ('REJECTED', 'PARTIALLY_APPROVED')</if>
         <if test="f.status == 'WITHDRAWN'">AND c.CLAIM_STATUS_CD = 'WITHDRAWN'</if>
         <if test="f.status != 'COMPLETED'">
             <if test="f.from != null">AND c.REQUESTED_AT &gt;= #{f.from}</if>
@@ -168,8 +209,9 @@
           FROM (SELECT ci.CLAIM_ITEM_ID AS claimItemId, c.CLAIM_NO AS claimNo, o.ORDER_NO AS orderNo, ci.ORDER_ITEM_ID AS orderItemId,
                        c.REQUESTED_AT AS requestedAt, c.APPLICANT_TYPE_CD AS applicantTypeCd, c.FAULT_PARTY_CD AS faultPartyCd,
                        ci.CUSTOMER_REASON_CD AS reasonCd, ci.REQUESTED_QTY AS requestedQty, ci.APPROVED_QTY AS receivedQty,
-                       CASE WHEN ci.ITEM_RESULT_CD = 'APPROVED' THEN 'COMPLETED' WHEN c.CLAIM_STATUS_CD = 'WITHDRAWN' THEN 'WITHDRAWN' ELSE 'WAITING' END AS statusCd,
-                       CASE WHEN ci.ITEM_RESULT_CD = 'APPROVED' THEN ci.UPDATED_AT ELSE c.WITHDRAWN_AT END AS closedAt,
+                       CASE WHEN ci.ITEM_RESULT_CD = 'APPROVED' THEN 'COMPLETED' WHEN c.CLAIM_STATUS_CD = 'WITHDRAWN' THEN 'WITHDRAWN'
+                            WHEN ci.ITEM_RESULT_CD IN ('REJECTED', 'PARTIALLY_APPROVED') THEN 'NOT_ARRIVED' ELSE 'WAITING' END AS statusCd,
+                       CASE WHEN ci.ITEM_RESULT_CD &lt;&gt; 'PENDING' THEN ci.UPDATED_AT ELSE c.WITHDRAWN_AT END AS closedAt,
                        <include refid="returnShipment"/> AS shipmentId
                 <include refid="returnFrom"/>
                  ORDER BY c.REQUESTED_AT <if test="!f.oldestFirst">DESC</if>, ci.CLAIM_ITEM_ID <if test="!f.oldestFirst">DESC</if>

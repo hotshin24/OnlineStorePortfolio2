@@ -491,8 +491,8 @@ class AccountRecoveryTest {
         Map<String, String> v = new java.util.HashMap<>();
         for (Map<String, Object> r : jdbc.queryForList("SELECT CONSENT_ITEM_CD, TERMS_VER FROM MBR_CONSENT WHERE MEMBER_ID = ?", m.id()))
             v.put((String) r.get("CONSENT_ITEM_CD"), (String) r.get("TERMS_VER"));
-        assertThat(v.get("TERMS_OF_SERVICE")).isEqualTo("2026-12-01");
-        assertThat(v.get("PRIVACY_NOTICE")).isEqualTo("2026-12-01");
+        assertThat(v.get("TERMS_OF_SERVICE")).isEqualTo("2026-12-25");
+        assertThat(v.get("PRIVACY_NOTICE")).isEqualTo("2026-12-25");
         assertThat(v.get("MARKETING_PRIVACY_COLLECTION")).isEqualTo("2026-12-01");
         assertThat(v.get("ADVERTISING_EMAIL")).isNull();
 

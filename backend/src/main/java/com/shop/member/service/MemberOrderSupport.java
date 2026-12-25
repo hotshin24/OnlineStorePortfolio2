@@ -28,8 +28,10 @@ public class MemberOrderSupport {
     private final MemberMapper mapper;
     private final com.shop.member.MemberPolicy props;
     private final Hasher hasher;
+    private final com.shop.member.sanction.SanctionGuard sanctions;
 
-    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props, Hasher hasher) {
+    public MemberOrderSupport(MemberMapper mapper, com.shop.member.MemberPolicy props, Hasher hasher, com.shop.member.sanction.SanctionGuard sanctions) {
+        this.sanctions = sanctions;
         this.hasher = hasher;
         this.mapper = mapper;
         this.props = props;
@@ -54,6 +56,7 @@ public class MemberOrderSupport {
         OrderMemberSnapshot m = mapper.lockForOrder(memberId);
         if (m == null || !"ACTIVE".equals(m.memberStatusCd))
             throw new BusinessException(ErrorCode.MEMBER_NOT_ACTIVE, "주문할 수 없는 회원 상태입니다.");
+        sanctions.require(memberId, com.shop.member.sanction.SanctionRules.Type.ORDER);   // 주문 제한 (2차 제재). 회원 행을 잠근 뒤라 막 걸린 제한도 본다
         if (m.birthDt == null || Period.between(m.birthDt, today).getYears() < ADULT_AGE)
             throw new BusinessException(ErrorCode.MINOR_ORDER_NOT_ALLOWED, "만 19세 미만 회원은 주문할 수 없습니다.");
         return m;

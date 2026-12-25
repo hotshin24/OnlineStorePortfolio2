@@ -16,7 +16,7 @@ export type InfoSection = { heading: string; blocks: InfoBlock[] };
 
 // 시행일 버전 (C-299 A, CL-103 A): 백엔드 설정값 shop.member.terms-versions의 TERMS_OF_SERVICE·PRIVACY_NOTICE와 같은 값.
 // 문서 본문을 바꾸면 두 곳을 함께 고친다. 옛 버전 목록은 2차 법정 문서 행이 생길 때 (구현 결정 고객 10 질문 3 A)
-export const effectiveDates = { terms: "2026-12-01", privacy: "2026-12-01" } as const;
+export const effectiveDates = { terms: "2026-12-25", privacy: "2026-12-25" } as const;
 
 // 문의 연락처 (CL-103 A): 전화·운영 시간은 site.business의 Customer Service와 같은 값
 export const contact = {
@@ -76,7 +76,7 @@ export const privacySections: InfoSection[] = [
       { list: [
         "When you create an account (required): your email address, password (stored only as a one-way hash), name, date of birth, gender, mobile number, the result of your identity verification (a hashed connecting information value that shows whether the same person has already joined) and whether you are a Korean national.",
         "When you use Kakao, Naver, Google or Apple to sign in: the account identifier that company gives us and, if you choose to share it, your email address. We never receive your password for that account.",
-        "When you place an order: the recipient’s name, mobile number and delivery address, any delivery request you write, and the products you order.",
+        "When you place an order: the recipient’s name, mobile number and delivery address, how to enter the building if there is a shared entrance, any delivery request you write, and the products you order. We pass the delivery details, including how to enter and your request, to the courier.",
         "When you pay: the payment method, the masked card number and the approval details. Your full card details are collected by the payment provider, not by us.",
         "When you ask for a return or a refund: the reason, the dates and the items concerned.",
         "Information provided to us when you communicate with us, for example by email or phone. This includes communications you send to us to report a problem or to submit queries, concerns or comments regarding the Site or its content.",
@@ -128,7 +128,7 @@ export const privacySections: InfoSection[] = [
     blocks: [
       "The basis on which we process your personal data is as follows:",
       { list: [
-        "Where it is necessary to obtain your prior consent to the processing concerned in order for us to be allowed to do it, we will obtain and rely on your consent in relation to the processing concerned. Examples are marketing messages and the transfer of usage data outside Korea.",
+        "Where it is necessary to obtain your prior consent to the processing concerned in order for us to be allowed to do it, we will obtain and rely on your consent in relation to the processing concerned. An example is marketing messages.",
         "Otherwise, we will process your personal data only where the processing is necessary:",
         "For the performance of a contract to which you are a party, or in order to take steps at your request prior to entering into such a contract, such as taking payment and delivering your order;",
         "To comply with a legal obligation, such as keeping records of orders, payments and complaints; or",
@@ -151,11 +151,10 @@ export const privacySections: InfoSection[] = [
             ["Demo Verify Co., Ltd.", "Mobile identity verification"],
             ["Demo Courier Co., Ltd.", "Delivery of orders"],
             ["Demo Messaging Co., Ltd.", "Order and delivery notices (KakaoTalk, text, email)"],
-            ["Demo Receipt Co., Ltd.", "Cash receipt issuing"],
-            ["Demo Captcha Inc.", "Automated sign-up prevention"],
           ],
         },
       },
+      "When you search for a delivery address, the search window comes from Kakao Corp. in Korea. Your browser connects to Kakao directly, so Kakao receives your IP address and what you type in that window, under its own privacy policy. We receive only the address you choose. The window opens only when you select the address field.",
       "These companies will only use your information to the extent necessary to perform their functions, and always subject to appropriate security and contractual safeguards. When we change a company, we publish a new version of this policy.",
       "We may disclose aggregate information about visitors to the Site, customers and sales in order to describe our services to prospective partners and other reputable third parties and for other lawful purposes, but these statistics will include no personally identifiable information.",
       "In the event that our business is re-organised or sold to a third party, any personal information we hold about you may be transferred to that third party. We will tell you in advance, and you may ask us to delete your information if you do not want it to be transferred.",
@@ -226,7 +225,6 @@ export const privacySections: InfoSection[] = [
         },
       },
       "Where a law requires us to keep a record after you have deleted your account, we keep it separately from the data of active members, and use it only for the purpose set by that law.",
-      "If you do not sign in for 12 months, your account becomes dormant and its personal data is kept separately from active accounts.",
     ],
   },
   {
@@ -234,16 +232,15 @@ export const privacySections: InfoSection[] = [
     blocks: [
       "A daily job finds data whose retention period has ended and deletes it. We either delete the whole record or clear the personal data in it, so that what remains can no longer identify you. Files are deleted so that they cannot be restored.",
       "When you delete your account, your personal data is deleted after a 7-day grace period, except for the records listed above.",
-      "Copies of our databases kept for recovery are deleted after 30 days.",
+      "Encrypted database change logs are deleted after 30 days.",
     ],
   },
   {
     heading: "Transfer of your information outside Korea",
     blocks: [
-      "Your personal information is stored in Korea. We transfer information outside Korea only if you give a separate, optional consent.",
-      "If you give that consent, we send a random analytics identifier and your on-site usage (pages viewed, clicks) to Demo Analytics Inc. in the United States. It is sent over an encrypted connection when you use the Site, and is used to understand how the Site is used and to improve it. Your name, contact details and order details are not sent.",
-      "When you withdraw the consent or delete your account, we stop sending the information and ask Demo Analytics Inc. to delete what it has received.",
-      "You can refuse this consent when you create your account, or withdraw it at any time in [My Account](/account). Refusing does not stop you from using any service.",
+      "Your personal information is stored in Korea.",
+      "We do not send information about how you use the Site to an analytics company outside Korea, and we do not ask for your consent to such a transfer. If you gave us that consent when you joined, nothing has been sent on the basis of it, and you can withdraw it in [My Account](/account).",
+      "If we start to use such a service, we will first publish a new version of this policy and tell you what is sent, to whom, why and for how long it is kept.",
     ],
   },
   {
@@ -289,8 +286,9 @@ export const privacySections: InfoSection[] = [
       { label: "Category 1: Strictly necessary", text: "These are essential in order to enable you to move around the Site and use its features. A sign-in cookie keeps you signed in; it is renewed while you use the Site, ends after 14 days without a visit and is deleted when you sign out. Short-lived cookies, lasting 30 minutes or less, carry you through identity verification, joining, resetting your password and signing in with Kakao, Naver, Google or Apple. Scripts on the page cannot read these cookies." },
       { label: "Category 2: Functionality", text: "These remember the choices you make. The items in your bag (product, quantity and the time you added them) are stored in your browser, not on our servers, and are cleared when you sign out. A random device identifier is also stored in your browser, so that we can recognise the device you sign in with and let you stay signed in on it." },
       { label: "Category 3: How you found us", text: "If you arrive from another website or an advertising campaign, the name of that website or campaign is kept in your browser: up to 90 days for your first visit, and until you close the tab for the current visit. It is sent to us only if you create an account, and the first-visit record is then removed from your browser." },
-      { label: "Category 4: Analytics", text: "These help us to understand how people use our Site. They are used only if you have given your consent to the transfer of information outside Korea described above, and they do not contain your name or contact details." },
+      { label: "Category 4: Analytics", text: "We do not use these." },
       "We do not use targeting or advertising cookies, and we do not use social media cookies that follow you to other websites.",
+      "Kakao's address search window sets its own cookies when you open it, and it also connects to Kakao's own statistics and advertising servers. We do not set, read or control these cookies.",
     ],
   },
   {
@@ -456,7 +454,7 @@ export const termsSections: InfoSection[] = [
     heading: "Delivery",
     blocks: [
       "We dispatch your order within 3 business days of payment. Saturdays, Sundays and public holidays are not business days.",
-      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment.",
+      "Delivery fees and the conditions for free delivery are shown on the [Shipping & Returns](/shipping-returns) page, in your bag and at checkout. We deliver only within Korea, and we cannot deliver to remote islands and mountain areas at the moment. Delivery to some other islands may also be difficult: if we cannot deliver your order, we contact you and refund it in full.",
       "When your order leaves our warehouse we send you a notice with the tracking number, and you can follow your order in [My Account](/account/orders). An order may be sent in more than one parcel.",
       "If you need to change the delivery address, please contact [Customer Service](/customer-service) as soon as possible. We can change it until the warehouse starts preparing your order.",
       "If we cannot dispatch your order on time, we tell you. If an item turns out to be out of stock after you have paid, we let you know and refund the amount you paid for it within 3 business days of your payment.",
@@ -470,10 +468,10 @@ export const termsSections: InfoSection[] = [
       { list: [
         "Before dispatch: you can cancel the whole order yourself in [My Account](/account/orders) until the warehouse starts preparing it. The payment is cancelled automatically.",
         "Change of mind: you can withdraw from a purchase within 7 days of delivery by requesting a return in your [order details](/account/orders) or by contacting [Customer Service](/customer-service). You pay the cost of sending the item back.",
-        "Faulty or wrong items: if a product is faulty, or different from its description or from what you ordered, you can request a return within 7 days of delivery in your order details and we pay the cost of sending it back. After that, please contact [Customer Service](/customer-service).",
+        "Faulty or wrong items: if a product is faulty, or different from its description or from what you ordered, you can request a return within 7 days of delivery in your order details and we pay the cost of sending it back. After that, contact [Customer Service](/customer-service) within 3 months of delivery.",
       ] },
       "We refund within 3 business days after we receive the returned item, to the card or easy-payment account you used. We let you know when the refund is complete.",
-      "If you return only part of an order that had free delivery, and the items you keep no longer reach the amount for free delivery, the delivery fee is deducted from your refund once.",
+      "If you return only part of an order that had free delivery, and the items you keep no longer reach the amount for free delivery, the delivery fee is deducted from your refund once. We do not deduct it when you return an item because it is faulty, wrong or not as described. If you return the whole order for one of those reasons, we also refund the delivery fee you paid.",
       "Items that have lost value because you used or damaged them cannot be returned because of a change of mind. Opening the packaging to check the product does not affect your right to return it. Any product with its own restrictions shows them on the product page before you buy.",
     ],
   },

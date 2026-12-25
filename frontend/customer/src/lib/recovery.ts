@@ -1,6 +1,7 @@
 "use client";
 
 import { call } from "@/lib/auth";
+import { orLockText } from "@/lib/lockRetry";
 
 // 계정 찾기·비밀번호 재설정 API (고객 09, 회원 30-1~30-3, C-294~C-296, 구현 IM-368~IM-372, IM-517~IM-520).
 // 본인인증 결과는 HttpOnly 쿠키 SHOP_IDV로만 넘어가고(IM-368 A), 결과를 쓴 응답이 그 쿠키를 지운다.
@@ -58,6 +59,6 @@ export function recoveryErrorText(code: string | undefined): string {
     case "INVALID_REQUEST":
       return "This account doesn't use an email sign-in. Please contact Customer Service.";
     default:
-      return "Something went wrong. Please try again in a moment.";
+      return orLockText(code, "Something went wrong. Please try again in a moment.");
   }
 }

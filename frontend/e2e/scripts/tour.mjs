@@ -1,13 +1,15 @@
 // 사이트 한 바퀴: 고객·관리자 화면을 PC와 모바일로 차례로 열어 사진을 찍고, 넘침·콘솔 오류·실패한 요청·오류 쪽을 표로 적는다.
 // 누르는 것은 로그인, 장바구니 담기(브라우저에만 남음), 상세 링크뿐이다. 주문·결제·저장·처리 단추는 누르지 않는다.
 // 다만 로그인 기록, 관리자 접속 기록(열람 사유 "시스템 운영")은 그 서버의 DB에 남는다. 함께 쓰는 서버에서는 주인에게 먼저 묻는다.
-// 사용: node scripts/tour.mjs <결과 폴더> [customer|admin]   환경 변수 TOUR_CUSTOMER, TOUR_ADMIN, TOUR_MEMBER(이메일:비밀번호), TOUR_ADMIN_LOGIN
+// 사용: TOUR_CUSTOMER=<고객 주소> TOUR_ADMIN=<관리자 주소> node scripts/tour.mjs <결과 폴더> [customer|admin]
+// 주소는 꼭 준다: 정해 둔 주소가 있으면 함께 쓰는 사이트에 기록을 남기기 쉽다. TOUR_MEMBER(이메일:비밀번호), TOUR_ADMIN_LOGIN은 데모 계정이 처음 값
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const O = process.argv[2], ONLY = process.argv[3];
 if (!O) throw new Error("결과 폴더가 필요합니다");
-const C = process.env.TOUR_CUSTOMER ?? "http://localhost:3001", A = process.env.TOUR_ADMIN ?? "http://localhost:5173";
+const C = process.env.TOUR_CUSTOMER, A = process.env.TOUR_ADMIN;
+if ((ONLY !== "admin" && !C) || (ONLY !== "customer" && !A)) throw new Error("TOUR_CUSTOMER와 TOUR_ADMIN에 볼 사이트의 주소를 주세요");
 const cut = (s) => [s.slice(0, s.indexOf(":")), s.slice(s.indexOf(":") + 1)];
 const [mId, mPw] = cut(process.env.TOUR_MEMBER ?? "demo@monowave.test:Demo1234!"), [aId, aPw] = cut(process.env.TOUR_ADMIN_LOGIN ?? "admin.root:Admin1234!");
 const SIZES = [["pc", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]];
@@ -35,7 +37,7 @@ async function visit(page, size, no, name, url, { expect = [], before } = {}) {
   } catch (e) { note = `열지 못함: ${String(e.message).split("\n")[0].slice(0, 120)}`; }
   page.off("console", onConsole); page.off("pageerror", onPage); page.off("response", onRes);
   const ok = !note && !errors.length && !bad.length && over <= 0;
-  rows.push({ no, name, size, url: url.replace(C, "").replace(A, "") || "/", h1, ok, 넘침: over, 실패한요청: [...new Set(bad)], 콘솔오류: [...new Set(errors)], note });
+  rows.push({ no, name, size, url: url.replace(/^https?:\/\/[^/]+/, "") || "/", h1, ok, 넘침: over, 실패한요청: [...new Set(bad)], 콘솔오류: [...new Set(errors)], note });
   console.log(ok ? "O" : "X", no, size, name, "|", h1, over > 0 ? `넘침 ${over}px` : "", [...new Set(bad)].join(", "), [...new Set(errors)].join(" / "), note);
 }
 /** 지금 쪽의 표에서 그 경로의 첫 상세 주소 */

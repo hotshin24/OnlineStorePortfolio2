@@ -67,7 +67,7 @@ _PER_CK = '`DISPLAY_END_AT IS NULL OR (DISPLAY_START_AT IS NOT NULL AND DISPLAY_
 _CH_CK = '`DISPLAY_CHANNEL_JSON IS NULL OR JSON_SCHEMA_VALID(\'{"type":"array","minItems":1,"uniqueItems":true,"items":{"enum":["PC","MOBILE_WEB","APP"]}}\', DISPLAY_CHANNEL_JSON)` (PM-76 A)'
 _APP_CK = ['`APPROVER_ADMIN_USER_ID IS NULL OR APPROVER_ADMIN_USER_ID <> AUTHOR_ADMIN_USER_ID` (PM-78 A)',
            '`DISPLAY_STATUS_CD NOT IN (\'SCHEDULED\', \'PUBLISHED\', \'ENDED\') OR (APPROVER_ADMIN_USER_ID IS NOT NULL AND APPROVED_AT IS NOT NULL)` (승인 없이 예약·공개 불가, PM-78 A)',
-           '`(DISPLAY_STATUS_CD = \'WITHDRAWN\') = (WITHDRAWN_REASON_CN IS NOT NULL)` (PM-59 A)']
+           '`(DISPLAY_STATUS_CD = \'REVOKED\') = (WITHDRAWN_REASON_CN IS NOT NULL)` (PM-59 A)']
 
 T = []
 def table(**kw):
@@ -753,3 +753,5 @@ CONFIRM = [
 
 PHASE = {t['t']: '3차' for t in T}  # 차수 계획표 util/phase_plan.py와 같음 (차수-1 B)
 PHASE_COL = {}
+# 먼저 여는 테이블 5개의 확정 설계는 phase3.py가 위 정의를 고쳐 만든다 (2026-12-25)
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'phase3.py'), encoding='utf-8').read(), 'phase3.py', 'exec'))

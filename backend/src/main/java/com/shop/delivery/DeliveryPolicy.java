@@ -22,4 +22,15 @@ public class DeliveryPolicy {
 
     /** 비주문 출고의 내부 목표 출고 영업일 수. 등록할 때 날짜를 고르면 그 날짜가 먼저다 (DC-235 B) */
     public int nonOrderTargetDays() { return p.number(PolicyKey.DELIVERY_TARGET_DAYS_NON_ORDER); }
+
+    /** 사고의 기한이 이 일수 안이면 알린다: 택배사 통지, 보완 제출, 책임 소멸 (DC-221 A, CM-39 A) */
+    public int accidentNoticeAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_NOTICE_ALERT_DAYS); }
+    public int accidentSupplementAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_SUPPLEMENT_ALERT_DAYS); }
+    public int accidentLiabilityAlertDays() { return p.number(PolicyKey.DELIVERY_ACCIDENT_LIABILITY_ALERT_DAYS); }
+
+    /** 배송이 끝나지 않은 박스를 택배사에 다시 묻는 간격 (분, DC-274 B) */
+    public int trackingInquiryIntervalMinutes() { return p.number(PolicyKey.DELIVERY_TRACKING_INQUIRY_INTERVAL); }
+
+    /** 이 시간 동안 새 추적 기록이 없으면 추적 멈춤 (DC-275 B) */
+    public int trackingStalledHours() { return p.number(PolicyKey.DELIVERY_TRACKING_STALLED_HOURS); }
 }

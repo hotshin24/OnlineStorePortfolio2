@@ -69,6 +69,12 @@ public class OrderNotices implements NotificationBusinessApplier {
                 "ORD_ORDER", orderId, Map.of("주문번호", orderNo));
     }
 
+    /** 지금까지 다시 보낸 수 (자동·관리자, 처음 교부는 빼고) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int contractResends(long orderId) {
+        return notifications.countRequests(contractPrefix(orderId));
+    }
+
     /**
      * 계약 서면의 최종 실패 알림 (구현 IM-602 A, 주문 OC-118 A): 이미 교부됐거나 자동 재발송이 남아 있으면 보내지 않는다.
      * 자동 한도를 다 쓴 뒤의 실패와 관리자가 보낸 것의 실패만 알린다.
