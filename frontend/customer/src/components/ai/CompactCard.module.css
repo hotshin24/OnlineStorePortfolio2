@@ -126,3 +126,13 @@
 .srOnly {
   composes: srOnly from "../ui/Form.module.css";
 }
+
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+}
+
+.link {
+  composes: textLink from "../ui/Form.module.css";
+}

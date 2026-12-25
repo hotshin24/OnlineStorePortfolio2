@@ -14,7 +14,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { Gallery } from "./Gallery";
 import { ProductInfo } from "./ProductInfo";
 import { parseStory, ProductStory, storyMediaIds } from "./ProductStory";
-import { AI_ENABLED } from "@/lib/ai";
+import { AGENT, AI_ENABLED, useAgents } from "@/lib/ai";
 import { setAiFocus, setChosen, useAiFocus } from "@/lib/voiceStore";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
@@ -80,6 +80,7 @@ export function ProductView({
   initialColorCd: string | null;
 }) {
   const { setBagOpen, openAi } = useShell();
+  const agents = useAgents();
   const colors = useMemo(() => product.colors ?? [], [product.colors]);
   const [colorIdx, setColorIdx] = useState(() =>
     Math.max(
@@ -321,8 +322,13 @@ export function ProductView({
             </button>
           </div>
           {AI_ENABLED && (
-            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!))}>
+            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("size", product.styleNo!, product.styleNm))}>
               Find my size
+            </button>
+          )}
+          {agents.includes(AGENT.style) && (
+            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("style", product.styleNo!, product.styleNm))}>
+              Style this item
             </button>
           )}
           {/* 버튼 하나 (시안 chooseBox: 사이즈 전 btnSelectSize 회색 "Select size" → 고르면 btnAddToCart, IM-415 A [변경]) */}

@@ -7,14 +7,17 @@ import { useShell } from "@/components/layout/ShellProvider";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { AGENT, AI_ENABLED, VOICE_ENABLED, type AiTab } from "@/lib/ai";
+import { AGENT, AI_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
 import { AiConversation } from "./AiConversation";
+import { FindPanel } from "./FindPanel";
+import { StylistPanel } from "./StylistPanel";
 import { VoiceStart } from "./VoiceStart";
 import styles from "./Ai.module.css";
 
 const TABS = [
   { id: "find", label: "Find products" },
   { id: "size", label: "Find my size" },
+  { id: "style", label: "Style me" },
   ...(VOICE_ENABLED ? [{ id: "voice", label: "Shop by voice" }] : []),
 ];
 
@@ -26,6 +29,7 @@ export function AiDrawer() {
   const path = usePathname();
   const shownAt = useRef(path);
   const open = !!ai;
+  const agents = useAgents();
 
   useEffect(() => {
     const d = ref.current;
@@ -61,18 +65,14 @@ export function AiDrawer() {
         )}
         {ai && status === "signedIn" && (
           <>
-            <Tabs label="Assistant" idPrefix="ai" tabs={TABS} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo)} />
+            <Tabs label="Assistant" idPrefix="ai" tabs={TABS.filter((t) => t.id !== "style" || agents.includes(AGENT.style))} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
               {ai.tab === "voice" ? (
                 <VoiceStart />
               ) : ai.tab === "find" ? (
-                <AiConversation
-                  key="find"
-                  agentCd={AGENT.find}
-                  label="Find products"
-                  placeholder="A warm wool coat under ₩2,000,000"
-                  examples={["A warm wool coat under ₩2,000,000", "A bag that goes with a black dress"]}
-                />
+                <FindPanel />
+              ) : ai.tab === "style" ? (
+                <StylistPanel key={`style.${ai.styleNo ?? ""}`} styleNo={ai.styleNo} styleNm={ai.styleNm} onRemove={() => openAi("style")} />
               ) : (
                 <AiConversation
                   key={`size.${ai.styleNo ?? ""}`}

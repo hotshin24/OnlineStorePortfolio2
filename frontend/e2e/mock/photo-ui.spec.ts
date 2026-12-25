@@ -1,0 +1,119 @@
+import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+
+// 사진 검색 화면 (사용자 승인 2026-12-25 12:13). 사진은 그려 만든 그림이고, 실제 업체로는 아무것도 보내지 않는다
+const PHOTO = join(__dirname, "photo-gps.jpg");   // 바로 세우면 200×400, 위치 정보가 든 그림
+const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}_${page.viewportSize()!.width}.png` }) : undefined);
+const card = { styleId: 1, styleNo: "MOCKKN001", styleNm: "Navy Knit", salePriceAmt: 200000, soldOut: false, colorCd: "NV", why: "A navy knit.",
+  colors: [{ styleColorId: 1, colorCd: "NV", colorDisplayNm: "Navy", salePriceAmt: 200000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 200000, purchasable: true, soldOut: false }] }] };
+const search = { conditions: [{ kind: "COLOR", value: "NAVY", must: true, label: "Navy" }], relaxed: [], sort: "MATCH", totalCount: 5, remainingCount: 4, exact: true, stateToken: "T0" };
+const found = ok({ text: "Here are similar items.", fake: true, products: [card], search, imageFeatures: { type: "KNIT", color: "NAVY", fit: "REGULAR", pattern: "SOLID" } });
+
+async function open(page: Page, steps = [found], onStart?: Parameters<typeof fakeAi>[3]) {
+  await memberSession(page);
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }, { agentCd: "IMAGE_PRODUCT_FINDER" }, { agentCd: "STYLIST" }]));
+  const log = await fakeAi(page, "members", steps, onStart);
+  await page.goto(CUSTOMER);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await expect(d.getByRole("button", { name: "Search with a photo" })).toBeVisible();
+  return { d, log };
+}
+async function pick(page: Page, name = "Search with a photo", file: string | { name: string; mimeType: string; buffer: Buffer } = PHOTO) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name }).click();
+  await (await chooser).setFiles(file);
+}
+const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href);
+
+test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분을 바꾸면 동의를 다시 받는다", async ({ page }) => {
+  const { d, log } = await open(page);
+  await pick(page);
+  await expect(d.getByRole("heading", { name: "Choose one item to search" })).toBeFocused();
+  await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
+  await expect(d.getByText("Selected area: 160 by 320")).toBeVisible();
+  await expect(d.getByText("MONOWAVE doesn't store your photo.", { exact: false })).toContainText("not our AI provider");
+  const agree = d.getByRole("checkbox", { name: /I agree to send/ });
+  await expect(agree).not.toBeChecked();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await expect(d.getByRole("alert")).toContainText("Please check the box");
+  await expect(agree).toBeFocused();
+  expect(log.starts).toHaveLength(0);
+  await agree.check();
+  await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
+  await expect(agree).not.toBeChecked();
+  await expect(d.getByText("Selected area: 160 by 320")).toHaveCount(0);
+  await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
+  await shot(page, "photo_1_crop");
+  expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.map((x) => x.id)).toEqual([]);
+  await agree.check();
+  await d.getByLabel(/Add a detail/).fill("under ₩1,000,000");
+  await d.getByRole("button", { name: "Send and find" }).click();
+  const art = d.getByRole("article", { name: "AI answer" });
+  await expect(art.getByRole("link", { name: "Navy Knit" })).toBeVisible();
+  const body = log.starts[0].body as { image: string };
+  expect(body).toMatchObject({ agentCd: "IMAGE_PRODUCT_FINDER", imageSendConfirmed: true, question: "Find items like this. under ₩1,000,000" });
+  const raw = Buffer.from(body.image, "base64");
+  expect(raw.subarray(0, 2).toString("hex")).toBe("ffd8");
+  expect(raw.toString("latin1")).not.toContain("GPS-37.5665");
+  await expect(art.getByRole("img", { name: "Your photo, selected area" })).toBeVisible();
+  await expect(art.getByText("They may not be the item in your photo.")).toBeVisible();
+  await expect(art.locator("dl").first()).toContainText("Knit");
+  await expect(art.locator("dl").first()).toContainText("Regular (not used to search)");
+  await shot(page, "photo_2_answer");
+  expect(await stored(page)).not.toContain(body.image.slice(0, 40));
+  expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+});
+
+test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말에는 사진을 다시 보내지 않는다. 새로고침하면 사진이 없다", async ({ page }) => {
+  const { d, log } = await open(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/members/ai/product-search", (r) => (sent.push(r.request().postDataJSON()), json(r, { products: [], search: { ...search, remainingCount: 0 }, choices: null })));
+  await pick(page);
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await d.getByRole("button", { name: "Show 4 more" }).click();
+  await expect.poll(() => sent).toEqual([{ stateToken: "T0", action: "MORE", agentCd: "IMAGE_PRODUCT_FINDER" }]);
+  await d.getByLabel("Your question").fill("Cheaper?");
+  await d.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body).toMatchObject({ question: "Cheaper?", conversationNo: "C1" });
+  expect(log.starts[1].body).not.toHaveProperty("image");
+  expect(log.starts[1].body).not.toHaveProperty("photo");
+  await page.reload();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await d.getByRole("button", { name: "See your last photo search" }).click();
+  await expect(d.getByText("Photo not kept.")).toBeVisible();
+  await d.getByRole("button", { name: "Style this item: Navy Knit" }).first().click();
+  await expect(d.getByText("Starting with Navy Knit.")).toBeVisible();
+});
+
+test("실패한 사진 질문은 저절로 다시 보내지 않는다. 연결이 끊긴 접수는 같은 키로 이어 간다", async ({ page }) => {
+  const { d, log } = await open(page, [{ status: "FAILED", failure: { code: "TIMEOUT" } }], async (n, r) => n === 1 && (await r.abort(), true));
+  await pick(page);
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await d.getByRole("button", { name: "Try again" }).click();
+  await expect(d.getByText("That took too long.", { exact: false })).toBeVisible();
+  expect(log.starts).toHaveLength(2);
+  expect(log.starts[1]).toEqual(log.starts[0]);
+  await expect(d.getByRole("button", { name: /Try again|Ask again/ })).toHaveCount(0);
+  await pick(page, "Choose another photo");
+  await expect(d.getByRole("checkbox", { name: /I agree/ })).not.toBeChecked();
+  await d.getByRole("button", { name: "Cancel" }).click();
+  expect(log.starts).toHaveLength(2);
+});
+
+test("읽을 수 없는 파일은 보내지 않는다", async ({ page }) => {
+  const { d, log } = await open(page);
+  await pick(page, "Search with a photo", { name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+  await expect(d.getByRole("alert")).toContainText("JPEG, PNG or WebP");
+  await pick(page, "Search with a photo", { name: "x.png", mimeType: "image/png", buffer: Buffer.from("<script>") });
+  await expect(d.getByRole("alert")).toContainText("We couldn't read that photo");
+  await expect(d.getByRole("button", { name: "Send and find" })).toBeDisabled();
+  await d.getByRole("button", { name: "Cancel" }).click();
+  await expect(d.getByRole("button", { name: "Search with a photo" })).toBeFocused();
+  expect(log.starts).toHaveLength(0);
+});

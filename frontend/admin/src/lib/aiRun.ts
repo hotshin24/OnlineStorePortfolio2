@@ -25,7 +25,8 @@ export type AiRun = {
   children?: unknown;
 };
 /** 앞 답에 이어 묻기: 서버가 준 대화 상태와, 답의 선택 단추. 단추로 물을 때는 질문 글을 보내지 않는다(글은 서버가 저장해 둔 단추에서 읽음) */
-export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number }; /** 화면에서 고른 상품: 이 대화에 보인 것만 (음성 쇼핑) */ selected?: { runNo: string; skuId: number } };
+export type AiFollow = { stateToken?: string; choice?: { runNo: string; optionNo: number }; /** 화면에서 고른 상품: 이 대화에 보인 것만 (음성 쇼핑) */ selected?: { runNo: string; skuId: number };
+  /** 고객이 이번에 보내기로 한 사진. 늘 새 대화를 열고, 접수되면 메모리에서 지운다. 저장소에 넣지 않는다 (AI-252 A) */ photo?: { image: string; imageSendConfirmed: true } };
 export type AiStart = { agentCd: string; conversationNo?: string; question?: string; context?: AiContext } & AiFollow;
 export type AiApi = {
   start: (body: AiStart, key: string) => Promise<AiRun>;
@@ -34,6 +35,7 @@ export type AiApi = {
 };
 export type AiError = { status?: number; code?: string; detail?: string };
 export type AiTurn = { key: string; question: string; context?: AiContext; follow?: AiFollow; runNo?: string; run?: AiRun; error?: AiError; stalled?: boolean; canceling?: boolean;
+  /** 사진을 보낸 질문. 다시 보내려면 고객이 사진과 동의를 새로 골라야 한다 */ photo?: boolean;
   /** 앞 대화가 끝나(30분) 이 질문부터 새 대화로 물었음: 앞 질문의 내용은 이어지지 않는다 */
   fresh?: boolean };
 
@@ -45,6 +47,9 @@ const FIRST_POLL_MS = 1000;
 const MAX_POLL_MS = 5000;
 /** 실행이 시작된 뒤(차례를 기다린 시간은 빼고) 서버 한도 120초(AI-85 B)를 넘겨도 끝나지 않으면 조회를 멈추고 사람이 이어 확인한다 */
 export const GIVE_UP_MS = 150_000;
+
+/** 끝났거나 만료된 사진 질문은 다시 보내지 않는다 */
+export const photoSpent = (t: AiTurn) => !!t.photo && (isDone(t.run) || t.error?.status === 409);
 
 export const isDone = (r?: AiRun) => !!r && TERMINAL.includes(r.status);
 
@@ -140,11 +145,11 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const pollNo = waiting ? last.runNo : undefined;
   const pollKey = last?.key;
 
-  const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "" } : t))), []);
+  const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "", follow: p.runNo && t.photo ? undefined : t.follow } : t))), []);
 
   useEffect(() => {
     try {
-      const slim = turns.slice(-MAX_TURNS).map(({ key, question, context, follow, runNo }) => ({ key, context, runNo, question: runNo ? undefined : question,
+      const slim = turns.filter((t) => !t.photo || t.runNo).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
         follow: !runNo && follow?.choice ? { choice: follow.choice } : undefined }));   // 상태 토큰은 메모리에만 둔다
       if (slim.length) sessionStorage.setItem(PREFIX + storageKey, JSON.stringify(slim));
       else sessionStorage.removeItem(PREFIX + storageKey);
@@ -157,7 +162,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     async (turn: AiTurn, conversationNo?: string) => {
       sending.current = true;
       try {
-        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.follow?.choice ? undefined : turn.question, context: turn.context, ...(no ? turn.follow : undefined) }, turn.key);
+        const ask = (no?: string) => api.start({ agentCd, conversationNo: no, question: turn.follow?.choice ? undefined : turn.question, context: turn.context, ...(no ? turn.follow : turn.follow?.photo) }, turn.key);
         let run: AiRun;
         try {
           run = await ask(conversationNo);
@@ -228,9 +233,10 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const conversationNo = [...turns].reverse().find((t) => t.run?.conversationNo)?.run?.conversationNo;
 
   const add = (question: string, context?: AiContext, follow?: AiFollow) => {
-    const turn: AiTurn = { key: newKey(), question, context, follow };
-    setTurns((ts) => [...ts, turn].slice(-MAX_TURNS));
-    void send(turn, conversationNo);
+    const photo = !!follow?.photo;
+    const turn: AiTurn = { key: newKey(), question, context, follow, ...(photo ? { photo } : undefined) };
+    setTurns((ts) => (photo ? [turn] : [...ts, turn].slice(-MAX_TURNS)));
+    void send(turn, photo ? undefined : conversationNo);
     return turn.key;
   };
 
@@ -242,7 +248,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
       return q && !waiting && !sending.current ? add(q, context, follow) : undefined;
     },
     retry: (t) => {
-      if (sending.current || (waiting && t.key !== last?.key)) return undefined;
+      if (sending.current || photoSpent(t) || (waiting && t.key !== last?.key)) return undefined;
       if (t.stalled || (t.runNo && t.error && !isDone(t.run))) {
         patch(t.key, { stalled: false, error: undefined });
         setPollSeq((n) => n + 1);

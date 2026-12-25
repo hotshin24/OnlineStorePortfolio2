@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
-import { aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
+import { AGENT, aiApi, canRetry, failureText, sendErrorText } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readFound } from "@/lib/productSearch";
@@ -14,8 +14,16 @@ import styles from "./Ai.module.css";
 
 const MAX_QUESTION = 1000;
 
-export function AiConversation({ agentCd, label, placeholder, examples, context }: {
-  agentCd: string; label: string; placeholder: string; examples: string[]; context?: AiContext;
+/** 답 하나를 도우미마다 다르게 그릴 때 받는 것. null을 돌려주면 보통 답으로 그린다 */
+export type AnswerView = { turn: AiTurn; answer: AiAnswer<ProductCardData>; partial: boolean; /** 마지막 답이고 도는 질문이 없을 때만 이어서 누를 수 있다 */ active: boolean; ask: (question: string, follow?: AiFollow) => void };
+
+/**
+ * intro: 첫 질문 전에 예시 대신 보일 폼. compose: 있으면 대화 대신 이것만 보인다(사진 고르기). render: 그 도우미만의 답.
+ * lead: 상품 찾기 모양의 답 맨 위에 붙일 것.
+ */
+export function AiConversation({ agentCd, label, placeholder, examples = [], context, intro, compose, render, lead }: {
+  agentCd: string; label: string; placeholder: string; examples?: string[]; context?: AiContext;
+  intro?: (ask: (question: string) => void) => ReactNode; compose?: (send: (question: string, follow: AiFollow) => void) => ReactNode; render?: (v: AnswerView) => ReactNode; lead?: (t: AiTurn) => ReactNode;
 }) {
   const c = useAiConversation(aiApi, agentCd, `${agentCd}.${context?.targetNo ?? ""}`);
   const [text, setText] = useState("");
@@ -36,9 +44,11 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
     }
   }
 
+  if (compose) return compose((q, f) => c.ask(q, undefined, f));
   return (
     <section className={styles.conversation} aria-label={label}>
-      {c.turns.length === 0 && (
+      {c.turns.length === 0 && intro?.((q) => c.ask(q, context))}
+      {c.turns.length === 0 && examples.length > 0 && (
         <ul className={styles.examples} aria-label="Example questions">
           {examples.map((q) => (
             <li key={q}>
@@ -61,6 +71,9 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
               onRetry={() => c.retry(t)}
               onCancel={c.cancel}
               found={(answer, partial) => {
+                const active = t.key === lastAnswer?.key && !c.busy;
+                const own = render?.({ turn: t, answer, partial, active, ask: (q, f) => c.ask(q, context, f) });
+                if (own) return own;
                 const start = readFound(t.run?.answer);
                 return start ? (
                   <FindAnswer
@@ -68,7 +81,9 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
                     answer={answer}
                     start={start}
                     partial={partial}
-                    active={t.key === lastAnswer?.key && !c.busy}
+                    active={active}
+                    agentCd={agentCd === AGENT.find ? undefined : agentCd}
+                    lead={lead?.(t)}
                     onToken={(value) => (token.current = { turn: t.key, value })}
                     onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
                   />
@@ -79,7 +94,7 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
         ))}
       </ol>
       </div>
-      <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
+      {(c.turns.length > 0 || !intro) && <form className={styles.ask} onSubmit={(e) => (e.preventDefault(), submit())}>
         <label>
           Your question
           <textarea rows={3} maxLength={MAX_QUESTION} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
@@ -92,7 +107,7 @@ export function AiConversation({ agentCd, label, placeholder, examples, context 
             Start over
           </button>
         )}
-      </form>
+      </form>}
     </section>
   );
 }

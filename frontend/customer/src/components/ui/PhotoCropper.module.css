@@ -1,0 +1,64 @@
+.cropper {
+  display: grid;
+  gap: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.cropper p {
+  margin: 0;
+}
+
+.box {
+  position: relative;
+  justify-self: start;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.box img {
+  display: block;
+  max-width: 100%;
+  max-height: 50vh;
+  user-select: none;
+}
+
+/* 고른 부분만 밝게: 둘레의 그림자가 바깥을 어둡게 덮는다 */
+.area {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--c-bg);
+  outline: 1px solid var(--c-text);
+  box-shadow: 0 0 0 2000px rgb(0 0 0 / 45%);
+}
+
+.move,
+.size {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+  touch-action: none;
+}
+
+.move {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: move;
+}
+
+.size {
+  right: 0;
+  bottom: 0;
+  width: 32px;
+  height: 32px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-text);
+  cursor: nwse-resize;
+}
+
+.move:focus-visible,
+.size:focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: -3px;
+}

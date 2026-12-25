@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { addToBag, BAG_MAX_LINES } from "@/components/layout/bag";
 import { useShell } from "@/components/layout/ShellProvider";
 import { mediaSrc } from "@/config/site";
+import { AGENT, useAgents } from "@/lib/ai";
 import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import styles from "./CompactCard.module.css";
@@ -24,7 +25,8 @@ export function CompactCard({ product: p, colorCd, why, focus = false, pick }: {
   const [message, setMessage] = useState("");
   const name = useRef<HTMLAnchorElement>(null);
   const sizeBox = useRef<HTMLDivElement>(null);
-  const { setBagOpen } = useShell();
+  const { setBagOpen, openAi } = useShell();
+  const agents = useAgents();
   const color = colors.find((c) => c.colorCd === code) ?? colors[0];
   const sizes = color?.sizes ?? [];
   const size = sizes.find((s) => s.skuId === skuId);
@@ -105,6 +107,19 @@ export function CompactCard({ product: p, colorCd, why, focus = false, pick }: {
         <p className={styles.message} aria-live="polite">
           {message}
         </p>
+        {/* 도우미 사이는 고객이 눌러 넘어간다 (AI-271 A) */}
+        {!pick && (
+          <p className={styles.next}>
+            <button type="button" className={styles.link} onClick={() => openAi("size", p.styleNo!, p.styleNm)}>
+              Find my size<span className={styles.srOnly}> for {p.styleNm}</span>
+            </button>
+            {agents.includes(AGENT.style) && (
+              <button type="button" className={styles.link} onClick={() => openAi("style", p.styleNo!, p.styleNm)}>
+                Style this item<span className={styles.srOnly}>: {p.styleNm}</span>
+              </button>
+            )}
+          </p>
+        )}
       </div>
     </article>
   );

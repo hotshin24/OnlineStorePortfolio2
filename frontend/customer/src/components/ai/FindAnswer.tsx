@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import form from "@/components/ui/Form.module.css";
 import { aiApi } from "@/lib/ai";
 import type { AiAnswer } from "@/lib/aiRun";
@@ -22,8 +22,9 @@ type Pick = { styleNo: string; name: string; colorCd?: string };
  * 더 보기는 아래에 이어 붙이고, 정렬과 조건은 처음부터 다시 보인다. 누를 때마다 서버가 마지막으로 준 토큰을 보낸다.
  * active: 마지막 답일 때만 조건·정렬·더 보기·선택을 누를 수 있다. 담기, 링크, 비교는 지난 답에서도 된다.
  */
-export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk }: {
+export function FindAnswer({ runNo, answer, start, partial, active, onToken, onAsk, agentCd, lead }: {
   runNo: string; answer: AiAnswer<ProductCardData>; start: Found; partial: boolean; active: boolean; onToken: (token: string) => void; onAsk: (o: ChoiceOption) => void;
+  /** 상품 찾기가 아닌 도우미(사진 검색)의 답이면 그 코드. lead: 조건 줄 앞에 보일 것 */ agentCd?: string; lead?: ReactNode;
 }) {
   const [found, setFound] = useState(start);
   const [busy, setBusy] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
     setBusy(key);
     setProblem(null);
     try {
-      const next = await searchProducts(search.stateToken, act);
+      const next = await searchProducts(search.stateToken, act, agentCd);
       if (!live.current) return;   // 그사이 새로 물었다: 늦게 온 결과로 지난 답을 바꾸지 않는다
       const more = "action" in act && act.action === "MORE";
       const all = more ? appendNew(products, next.products) : appendNew([], next.products);
@@ -94,6 +95,7 @@ export function FindAnswer({ runNo, answer, start, partial, active, onToken, onA
   return (
     <article className={ai.answer} aria-label="AI answer" aria-busy={!!busy || undefined}>
       <span className={ai.badge}>{answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+      {lead}
       <div className={styles.search}>
         {search.conditions.length > 0 && (
           <ul className={styles.conditions} aria-label="What we looked for">
