@@ -96,6 +96,7 @@ class ShortageReshipTest {
     @Autowired PaymentService payments;
     @Autowired WarehouseWorkService work;
     @Autowired com.shop.delivery.carrier.FakeCourierClient carrier;
+    @Autowired com.shop.batch.SumChecks sumChecks;
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
     @Autowired WaybillShortageService shortages;
@@ -199,7 +200,7 @@ class ShortageReshipTest {
     /** 결제하고 작업 지시한 뒤 출고만 만든 상태 (박스 없음) */
     private Shipped opened(int qty) {
         OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
-                "101동 1001호", "DOOR", null, null, null, null);
+                "101동 1001호", "DOOR", "PASSWORD", "1234#", "부재 시 문 앞에 놓아 주세요", null);
         List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(1L, qty));
         long amount;
         try {
@@ -463,27 +464,110 @@ class ShortageReshipTest {
     }
 
     @Test
-    @DisplayName("재발송 출고의 피킹 결품은 409: 원래 출고에 남은 확보·주문 상품·환불이 그대로다. 원래 주문 출고의 결품은 전과 같이 받는다 (STB-54, IM-1029)")
-    void reshipShortageRefused() {
+    @DisplayName("재발송할 상품이 창고에 없음 (STB-78): 재발송에 잡은 재고만 풀리고 실물이 줄며 요청이 닫힌다. 주문 상품·환불·원래 출고에 남은 확보는 그대로고, 재고가 있으면 다시 재발송할 수 있다")
+    void reshipShortage() {
         Shipped s = shipped(3, 2);   // 1벌은 원래 출고 요청에 남아 확보가 살아 있다
         long w = s.waybillIds().getFirst();
         clock.set(NOW.plusDays(1));
         deliver(w, NOW.plusDays(1).minusHours(1));
         confirmLine(w, s.requestItemId(), 1, "WAREHOUSE_OMISSION", 0, null);
-        long rri = reship(w, s.requestItemId(), 1).shipmentRequestItemIds().getFirst();
+        Map<String, Object> free = stock1();
+        ReshipResult rs = reship(w, s.requestItemId(), 1);
+        long rri = rs.shipmentRequestItemIds().getFirst();
         String own = "SELECT STOCK_COMMITMENT_STATUS_CD, REMAINING_COMMITTED_QTY, RELEASED_QTY FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID = ?";
-        Map<String, Object> commitment = jdbc.queryForMap(own, s.orderItemId()), stock = stock1(), item = item(s.orderItemId());
+        Map<String, Object> commitment = jdbc.queryForMap(own, s.orderItemId()), item = item(s.orderItemId());
         assertThat(commitment).containsEntry("REMAINING_COMMITTED_QTY", 1);
-        code(() -> asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSHORT1")), ErrorCode.SHIPMENT_STATE_CONFLICT);
+        assertThat(waybillItem(w, s.requestItemId())).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 1);
+
+        var done = asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSHORT1"));
+        assertThat(done.done()).isTrue();
+        assertThat(done.refundRequestId()).isNull();
+        assertThat(jdbc.queryForMap("SELECT SHIPMENT_REQUEST_STATUS_CD, SHIPMENT_REQUEST_CANCEL_REASON_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", rs.shipmentRequestId()))
+                .containsEntry("SHIPMENT_REQUEST_STATUS_CD", "CANCELED").containsEntry("SHIPMENT_REQUEST_CANCEL_REASON_CD", "OUT_OF_STOCK");
+        assertThat(jdbc.queryForMap("SELECT STOCK_COMMITMENT_STATUS_CD, RELEASED_QTY FROM INV_STOCK_COMMITMENT WHERE SHIPMENT_REQUEST_ITEM_ID = ?", rri))
+                .containsEntry("STOCK_COMMITMENT_STATUS_CD", "CLOSED").containsEntry("RELEASED_QTY", 1);
+        assertThat(stock1()).containsEntry("ALLOCATED_QTY", free.get("ALLOCATED_QTY")).containsEntry("NORMAL_QTY", ((Number) free.get("NORMAL_QTY")).intValue() - 1);
+        assertThat(waybillItem(w, s.requestItemId())).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 0);
         assertThat(jdbc.queryForMap(own, s.orderItemId())).isEqualTo(commitment);
-        assertThat(stock1()).isEqualTo(stock);
         assertThat(item(s.orderItemId())).isEqualTo(item);
         assertThat(refunds(s.orderId())).isZero();
-        assertThat(jdbc.queryForObject("SELECT OUT_OF_STOCK_QTY FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Integer.class, rri)).isZero();
+        code(() -> asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSHORT1")), ErrorCode.SHORTAGE_QTY_EXCEEDED);   // 두 번 보내도 한 번
+        shortageSumsMatch(s, rri);
 
-        assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, "ORDERSHORT01")).done()).isTrue();
+        long again = reship(w, s.requestItemId(), 1).shipmentRequestItemIds().getFirst();
+        assertThat(again).isNotEqualTo(rri);
+        assertThat(waybillItem(w, s.requestItemId())).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 1);
+
+        assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, "ORDERSHORT01")).done()).isTrue();   // 원래 주문 출고의 결품은 전과 같다
         assertThat(jdbc.queryForMap(own, s.orderItemId())).containsEntry("REMAINING_COMMITTED_QTY", 0).containsEntry("RELEASED_QTY", 1);
         assertThat(refunds(s.orderId())).isEqualTo(1);
+        shortageSumsMatch(s, rri, again);
+    }
+
+    @Test
+    @DisplayName("재발송 2벌 가운데 1벌만 없음 (STB-78): 요청은 열려 있고 남은 1벌은 그대로 떠난다. 같은 결품을 함께 두 번 보내도 한 번만 된다")
+    void reshipShortagePartial() throws Exception {
+        Shipped s = deliveredTwo();
+        long w = s.waybillIds().getFirst();
+        confirmLine(w, s.requestItemId(), 2, "WAREHOUSE_OMISSION", 0, null);
+        ReshipResult rs = reship(w, s.requestItemId(), 2);
+        long rri = rs.shipmentRequestItemIds().getFirst();
+        int normal = ((Number) stock1().get("NORMAL_QTY")).intValue();
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService ex = Executors.newFixedThreadPool(2);
+        int ok = 0;
+        try {
+            List<Future<Boolean>> fs = new ArrayList<>();
+            for (int i = 0; i < 2; i++) fs.add(ex.submit(() -> { go.await(); return asWorker(() -> work.reportPickShortage(rri, 1, "RESHIPSHORT2")).done(); }));
+            go.countDown();
+            for (Future<Boolean> f : fs) if (f.get(60, TimeUnit.SECONDS)) ok++;   // 늦은 쪽은 이미 처리됨
+        } finally {
+            ex.shutdownNow();
+        }
+        assertThat(ok).isEqualTo(1);
+        assertThat(((Number) stock1().get("NORMAL_QTY")).intValue()).isEqualTo(normal - 1);
+        assertThat(waybillItem(w, s.requestItemId())).containsEntry("SHORTAGE_RESHIPMENT_REQUEST_QTY", 1);
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, rs.shipmentRequestId())).isEqualTo("READY");
+        assertThat(asWorker(() -> work.release(rs.shipmentRequestId())).done()).isTrue();
+        ShipmentRow sh = asWorker(() -> work.createShipment(List.of(rs.shipmentRequestId())));
+        IssuedWaybill nw = asWorker(() -> work.issueWaybill(sh.shipmentId, List.of(new PackLine(rri, 1)), "SMALL"));
+        asWorker(() -> { work.verifyPack(nw.waybillId(), "BARCODE_SCAN"); return null; });
+        assertThat(asWorker(() -> work.dispatch(sh.shipmentId)).done()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, rs.shipmentRequestId())).isEqualTo("SHIPPED");
+        shortageSumsMatch(s, rri);
+    }
+
+    /** 결품, 재고 해제, 환불의 합계 검증에 이 시험이 만든 줄이 걸리지 않는다 */
+    private void shortageSumsMatch(Shipped s, long... reshipItemIds) {
+        var rule = com.shop.batch.SumCheckProbe.ALL.stream().filter(r -> r.code().equals("SHORTAGE_THREE_WAY")).findFirst().orElseThrow();
+        Map<String, Object> m = com.shop.batch.SumCheckProbe.run(sumChecks, rule, clock.instant().atZone(ZoneId.of("Asia/Seoul")).toLocalDateTime(), null);
+        assertThat(m.get("status")).isIn("PASSED", "VIOLATED");
+        String rows = String.valueOf(m.getOrDefault("rows", ""));
+        assertThat(rows).doesNotContain("ORD_ORDER_ITEM:" + s.orderItemId(), "DLV_SHIPMENT_REQUEST_ITEM:" + s.requestItemId());
+        for (long id : reshipItemIds) assertThat(rows).doesNotContain("DLV_SHIPMENT_REQUEST_ITEM:" + id);
+    }
+
+    @Test
+    @DisplayName("택배사 발번 요청에 수령 장소·배송 요청·공동현관 출입 방법이 들어가고, 요청을 글로 찍어도 비밀번호와 주소는 나오지 않는다 (STB-79)")
+    void issueRequestCarriesDeliveryNotes() {
+        Shipped s = shipped(1, 1);
+        var r = carrier.request("ISSUE:" + shipment(s.shipmentId()).get("SHIPMENT_NO") + ":1");
+        assertThat(r.deliveryPlaceCd()).isEqualTo("DOOR");
+        assertThat(r.deliveryRequest()).isEqualTo("부재 시 문 앞에 놓아 주세요");
+        assertThat(r.entranceAccessMethodCd()).isEqualTo("PASSWORD");
+        assertThat(r.entranceAccess()).isEqualTo("1234#");
+        assertThat(r.toString()).doesNotContain("1234#").doesNotContain("1001호").doesNotContain("김주문");
+    }
+
+    @Test
+    @DisplayName("결품을 고객에게 알리면 그때가 주문 상품과 출고 요청에 함께 남는다 (STB-79)")
+    void supplyNoticeMarksRequest() {
+        Shipped s = shipped(2, 1);
+        assertThat(asWorker(() -> work.reportPickShortage(s.requestItemId(), 1, "ORDERSHORT02")).done()).isTrue();
+        String q = "SELECT SUPPLY_DIFFICULTY_NOTIFIED_AT FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?";
+        assertThat(jdbc.queryForMap(q, s.requestId())).containsEntry("SUPPLY_DIFFICULTY_NOTIFIED_AT", null);
+        NotificationTestSupport.deliver(ntfSender, jdbc, ntfCipher, s.orderId(), "ORD_SUPPLY_DIFFICULTY:" + s.orderItemId());
+        assertThat(jdbc.queryForMap(q, s.requestId()).get("SUPPLY_DIFFICULTY_NOTIFIED_AT")).isNotNull().isEqualTo(item(s.orderItemId()).get("SUPPLY_DIFFICULTY_NOTIFIED_AT"));
     }
 
     private int refunds(long orderId) { return jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, orderId); }

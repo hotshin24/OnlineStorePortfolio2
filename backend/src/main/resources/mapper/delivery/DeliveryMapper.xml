@@ -494,6 +494,14 @@
          WHERE SHIPMENT_WAYBILL_ID = #{shipmentWaybillId} AND SHIPMENT_REQUEST_ITEM_ID = #{shipmentRequestItemId} AND ROW_VER = #{expectRowVer}
     </update>
 
+    <update id="markSupplyDifficultyNotified">
+        UPDATE DLV_SHIPMENT_REQUEST r JOIN DLV_SHIPMENT_REQUEST_ITEM i ON i.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+           SET r.SUPPLY_DIFFICULTY_NOTIFIED_AT = #{at}, r.ROW_VER = r.ROW_VER + 1,
+               r.UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, r.UPDATED_BY = #{audit.updatedBy}, r.UPDATED_AT = #{audit.updatedAt}
+         WHERE i.ORDER_ITEM_ID = #{orderItemId} AND i.OUT_OF_STOCK_QTY &gt; 0 AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER'
+           AND (r.SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR r.SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
+    </update>
+
     <!-- 재발송 캐시는 창고 포장 누락 줄만 (운송 중 분실은 사고 재발송, 2차, IM-128 A) -->
     <update id="addShortageReshippedQty">
         UPDATE DLV_SHIPMENT_WAYBILL_ITEM

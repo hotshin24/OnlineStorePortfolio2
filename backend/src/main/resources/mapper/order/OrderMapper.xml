@@ -217,6 +217,14 @@
 
     <!-- ================= 배송 (IM-62 B): 배송 모듈이 주문 행 → 출고 요청 → 출고 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 (DC-148 A) ================= -->
 
+    <select id="findEntranceAccess" resultType="com.shop.order.domain.OrderDetailRow">
+        SELECT ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC FROM ORD_ORDER_DETAIL WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="lockOrderOfItem" resultType="long">
+        SELECT o.ORDER_ID FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE i.ORDER_ITEM_ID = #{orderItemId} FOR UPDATE OF o
+    </select>
+
     <select id="lockForShipment" resultType="com.shop.order.domain.OrderShipmentOrder">
         SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VER, o.PAYMENT_COMPLETED_AT,
                (o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,

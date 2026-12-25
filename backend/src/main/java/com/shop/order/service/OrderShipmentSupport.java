@@ -57,6 +57,12 @@ public class OrderShipmentSupport {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
     }
 
+    /** 택배사에 알릴 공동현관 출입 방법 (DC-7 A). 여러 주문이면 가장 나중 주문의 것, 주문이 없거나 고객이 적지 않았으면 null */
+    public com.shop.order.domain.OrderDetailRow entranceAccess(java.util.Collection<Long> orderIds) {
+        Long last = orderIds.stream().filter(java.util.Objects::nonNull).max(Long::compare).orElse(null);
+        return last == null ? null : mapper.findEntranceAccess(last);
+    }
+
     public OrderShipmentOrder lockOrder(long orderId) {
         OrderShipmentOrder o = mapper.lockForShipment(orderId);
         if (o == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문이 없습니다. " + orderId);
