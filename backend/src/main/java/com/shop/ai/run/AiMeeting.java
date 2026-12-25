@@ -190,10 +190,18 @@ class AiMeeting {
 
     private static boolean fixed(Part p) { return AiCatalog.phrases(p.task().def().code()) != null; }
 
-    /** 총괄이 받지 않은 가격 결재를 말한 문장. 결제의 승인, 결제 예외와는 다르다 */
-    private static final java.util.regex.Pattern APPROVAL = java.util.regex.Pattern.compile("(?<!결제 |PG |카드 )승인(?! 금액| 결과)|반려|(?<![가-힣])결재|가격 (?:변경|인하|인상|요청)|할인(?:율| 요청| 한도)|특가|PCR-");
+    /** 가격 결재를 가리키는 말과 결정을 말하는 말이 한 문장에 함께 있을 때만 가격 결재에 대한 판단으로 본다. 배송 사고나 템플릿의 승인은 관리자가 할 일이라 남긴다 */
+    private static final java.util.regex.Pattern PRICE = java.util.regex.Pattern.compile("(?i)PCR-|가격|할인|인하|인상|특가|세일|마크다운|한도|\\b(?:price|discount|markdown|sale)\\b"),
+            THAT = java.util.regex.Pattern.compile("(?<![가-힣])(?:그|이|해당|위|저) ?(?:요청|건|안|품번|상품)(?![가-힣]{2,}\\S)|[A-Z]{2,4}[0-9]{2}[A-Z]{2,4}[0-9]{3}"),
+            DECIDE = java.util.regex.Pattern.compile("(?i)승인|반려(?!견|동물|묘)|결재|허가|허락|수락|거절|동의|통과|받아들|받아 들|문제(?:가|는|될 것이|될 게)? ?없|\\bOK\\b|오케이|\\b(?:approv|reject|accept|recommend)"),
+            GO = java.util.regex.Pattern.compile("(?:진행|시작|적용|반영|처리|실행)(?:하|해|시|을|를)|괜찮|무방|낫습|좋겠|좋습|적절|타당|합리");
 
-    static String without(String text) { return String.join("", java.util.Arrays.stream(text.split("(?<=[.!?] )|(?<=\n)")).filter(s -> !APPROVAL.matcher(s).find()).toList()).strip(); }
+    static boolean judgesPrice(String s) {
+        boolean decide = DECIDE.matcher(s).find();
+        return PRICE.matcher(s).find() && (decide || GO.matcher(s).find()) || THAT.matcher(s).find() && (decide || GO.matcher(s).find() && s.matches("(?s).*(?:해도|셔도|하세요|하십시오|시면 됩|하면 됩|편이|좋겠|괜찮|무방).*"));
+    }
+
+    static List<String> sentences(String text) { return List.of(text.split("(?<=[.!?] )|(?<=\n)")); }
 
     private static AiRunLoop.Agent chief(AiDefinition def, Map<String, Object> schema) {
         return new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), schema, def.units());
@@ -258,14 +266,18 @@ class AiMeeting {
     /** 총괄이 모으지 못했으면 부분별 답을 이어 붙인다 */
     private static AiAnswer whole(AiAnswer report, List<Part> parts, List<String> missing, AiAnswer.Meeting found) {
         List<Part> fixed = parts.stream().filter(AiMeeting::fixed).toList();
-        // 총괄의 글에서 서버가 쓰는 부분을 말한 문장은 뺀다. 그 부분이 회의에 없었어도 총괄이 권할 일은 아니다
-        String said = report == null ? "" : without(report.text());
+        // 총괄은 가격 결재의 글을 받지 않았으므로, 그것을 판단한 문장은 근거가 없다. 빼고 몇 개를 뺐는지 밝힌다. 가격 결재가 없는 회의에서는 빼지 않는다
+        java.util.function.Predicate<String> drop = x -> !fixed.isEmpty() && judgesPrice(x);
+        List<String> all = report == null ? List.of() : sentences(report.text()), checks = report == null ? List.of() : report.checkPoints();
+        long out = Stream.concat(all.stream(), checks.stream()).filter(drop).count();
+        String said = String.join("", all.stream().filter(drop.negate()).toList()).strip();
         if (said.isEmpty()) said = String.join("\n\n", parts.stream().filter(p -> !fixed(p)).map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList());
         // 화면은 부분마다의 글을 아래에 그대로 보이므로 여기서는 어디에 있는지만 적는다. 다른 부분이 없으면 그 글이 보고서다
         String text = said.isEmpty() ? String.join("\n\n", fixed.stream().map(p -> "[" + p.task().def().name() + "]\n" + p.answer().text()).toList())
                 : fixed.isEmpty() ? said : said + "\n" + String.join(", ", fixed.stream().map(p -> p.task().def().name()).toList()) + "의 답은 부분별 정리에 그대로 있습니다.";
+        if (out > 0) text += "\n총괄의 문장 " + out + "개를 뺐습니다. 부분별 정리를 보세요.";
         List<Table> tables = parts.stream().flatMap(p -> p.answer().tables().stream().map(t -> new Table(p.task().def().name() + ": " + t.title(), t.columns(), t.rows(), t.rowPaths()))).toList();
-        List<String> points = Stream.concat(report != null ? report.checkPoints().stream().filter(x -> !APPROVAL.matcher(x).find()) : parts.stream().filter(p -> !fixed(p)).flatMap(p -> p.answer().checkPoints().stream()),
+        List<String> points = Stream.concat(report != null ? checks.stream().filter(drop.negate()) : parts.stream().filter(p -> !fixed(p)).flatMap(p -> p.answer().checkPoints().stream()),
                 fixed.stream().flatMap(p -> p.answer().checkPoints().stream().map(c -> p.task().def().name() + ": " + c))).toList();
         return new AiAnswer(text, tables, Stream.concat(report == null ? Stream.of() : report.links().stream(), parts.stream().flatMap(p -> p.answer().links().stream())).distinct().toList(), points, List.of(), List.of(),
                 parts.stream().flatMap(p -> p.answer().sources().stream()).filter(Objects::nonNull).distinct().toList(), missing.stream().distinct().toList(), null, null, found);
