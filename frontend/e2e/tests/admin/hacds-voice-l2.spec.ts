@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { howToRead } from "../../../admin/src/lib/readAloud";
+import type { Page } from "@playwright/test";
 import { expect, test } from "../../lib/adminFixtures";
 import type { Admin } from "../../lib/admin";
 import { ADMIN, ADMIN_STATE } from "../../lib/env";
@@ -59,7 +60,22 @@ const TALK: [string[], string[]][] = [
   [["필요할", "꼭 필요", "실적", "팔리", "팔렸"], ["PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT"]],
   [["할인"], ALL],   // 어느 요청인지 말하지 않았으면(UNKNOWN) 서버가 되묻는다
 ];
-const talk = (styleNo: string, lines: object[]) => [lines[0], ...TALK.flatMap(([words, agents]) => words.map((contains) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { scope: "UNKNOWN", parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }))), ...lines.slice(1)];
+const talk = (styleNo: string, lines: object[], scope = "UNKNOWN") => [lines[0], ...TALK.flatMap(([words, agents]) => words.map((contains) => ({ agent: "OPERATIONS_MEETING", contains, delayMs: 1500, tools: [], reply: { scope, parts: agents.map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }))), ...lines.slice(1)];
+
+/** 화면에 잠깐이라도 나온 이상한 시간(음수, 3분 넘음, 수가 아님)을 모은다 */
+const watchTimes = () => {
+  const w = window as unknown as { odd: string[] };
+  w.odd = [];
+  const look = (n: Node | null) => {
+    const x = (n?.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!x || x.length > 90) return;
+    for (const m of x.matchAll(/(-?[\d.,]+(?:e\+?\d+)?|NaN|Infinity)\s?초/g)) { const v = Number(m[1].replace(/,/g, "")); if (!(v >= 0 && v <= 180) && w.odd.length < 20) w.odd.push(x); }
+  };
+  new MutationObserver((l) => l.forEach((m) => { look(m.target.nodeType === 3 ? m.target.parentElement : m.target); m.addedNodes.forEach((n) => { look(n); if (n instanceof Element) n.querySelectorAll("*").forEach(look); }); })).observe(document, { childList: true, characterData: true, subtree: true });
+};
+const odd = (page: Page) => page.evaluate(() => (window as unknown as { odd: string[] }).odd);
+/** 지금 회차의 결론 카드의 이름과 품번. "다른 교차 분석"의 상품이나 앞 회차의 글에 든 상품과 섞지 않는다 */
+const result = (page: Page) => page.locator("#insight-h").last();
 
 /** 판매 순위는 매일 도는 집계에서 나온다. 갓 만든 DB에는 없으므로 먼저 돌린다 */
 async function fillStats(admin: Admin) {
@@ -96,6 +112,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
     await hideNames(cx);
     await cx.addInitScript(fakeVoice);
+    await cx.addInitScript(watchTimes);
     const page = await cx.newPage(), began = Date.now(), s = new Stage(page, "HACDS음성"), main = page.getByRole("main");
     s.start();
     await page.goto(`${ADMIN}/ai/meeting`);
@@ -153,14 +170,16 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await expect(rows.nth(no), "말한 차례의 줄이 골라짐").toBeChecked();
     await expect(box.getByRole("textbox"), "보내는 것은 처음 질문").toHaveValue(FIRST);
     await send("1차");
-    await expect(main).toContainText(styleNo);
+    await expect(result(page), "1차의 결론").toContainText(styleNo);
     await ask("2차", AGAIN);
-    await expect(main, "고르지 않아도 2차의 결론이 1차의 상품이다").toContainText(styleNo);
+    await expect(result(page), "품번을 말하지도 고르지도 않은 2차의 결론").toContainText(styleNo);
     await ask("3차", COMPARE);
+    await expect(result(page), "품번을 말하지도 고르지도 않은 3차의 결론").toContainText(styleNo);
     for (const x of ["요청대로", "한도까지", "할인하지 않음", "새 판매가"]) await expect(main).toContainText(x);
     await ask("4차", APPROVE);
     writeFileSync(test.info().outputPath("voice.json"), JSON.stringify({ began, ...(await log()) }, null, 1));   // 영상에 목소리를 입힐 때 쓰는 때와 글
 
+    expect(await odd(page), "잠깐이라도 이상한 시간").toEqual([]);
     const sent = posts.filter((p) => p.url === "/api/admin/ai/runs");
     s.note(`보낸 것: ${JSON.stringify(sent)}`);
     expect(sent.map((x) => x.question)).toEqual([FIRST, FIRST, AGAIN, COMPARE, APPROVE]);
@@ -186,6 +205,32 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     await page.waitForTimeout(1500);
     await s.shot("관제_회차");
     s.save();
+    await cx.close();
+  });
+
+  // 되묻지 않는 길: 총괄이 전체를 본다고 한 회의. 아무것도 고르지 않아도 세 회차의 결론이 같은 상품이어야 한다
+  test("아무 상품도 고르지 않은 세 회차: 결론의 상품이 바뀌지 않고, 이상한 시간이 보이지 않는다", async ({ browser, admin }) => {
+    await fillStats(admin);
+    const { styleNo } = await material();
+    scripts(...talk(styleNo, crossScripts(styleNo).lines, "ALL"));
+    const cx = await browser.newContext({ viewport: STAGE, storageState: ADMIN_STATE });
+    await cx.addInitScript(watchTimes);
+    const page = await cx.newPage(), box = page.getByRole("region", { name: "말이나 글로 묻기" }), got: string[] = [];
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const again = page.getByRole("button", { name: "새 회의" });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    for (const text of [FIRST, AGAIN, COMPARE]) {
+      await box.getByRole("textbox").fill(text);
+      await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click();
+      await expect(box).toHaveAttribute("data-voice", "waiting", { timeout: 30_000 });
+      await expect(box).not.toHaveAttribute("data-voice", "waiting", { timeout: 90_000 });
+      await page.waitForTimeout(1500);
+      got.push((await result(page).innerText().catch(() => "결론 카드 없음")).match(/MW[A-Z0-9]{9}/)?.[0] ?? "상품 없음");
+      await page.screenshot({ path: test.info().outputPath(`고르지않음_${got.length}차.png`) });
+    }
+    console.log(`STAGE|고르지 않음|결론의 상품: ${got.join(" → ")} (기대 ${styleNo})`);
+    expect.soft(await odd(page), "잠깐이라도 이상한 시간").toEqual([]);
+    expect(got).toEqual([styleNo, styleNo, styleNo]);
     await cx.close();
   });
 }
