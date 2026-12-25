@@ -25,7 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 /**
- * 기획전과 공지의 상태가 바뀌는 길 (확정표 3장). 부르는 쪽의 트랜잭션 안에서만 돈다.
+ * 기획전, 공지, 콘텐츠의 상태가 바뀌는 길 (확정표 3장). 부르는 쪽의 트랜잭션 안에서만 돈다.
  * 고객에게 보이는 것은 행이 아니라 진행 중인 게시 버전이다. 승인한 내용의 사본을 한 번 만들면 고치지 않는다.
  */
 @Component
@@ -35,7 +35,7 @@ class DisplayFlowService {
     static final int REASON_MAX = 167;
     static final String DISCOUNT_BASIS = "discountBasis";
     static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final int SCHEMA_VERSION = 1;
+    private static final int SCHEMA_VERSION = 2;   // 2: 노출 대상 targets (있을 때만)
 
     private final DisplayMapper mapper;
     private final StatusHistory history;
@@ -80,14 +80,21 @@ class DisplayFlowService {
 
     /** 누가 썼는지는 승인을 막는 근거라 저장과 함께 커밋한다 */
     void logWrite(Kind kind, long id, long adminUserId, String what) {
-        workLog.together(adminUserId, kind.table, kind.table, id, (kind == Kind.EXHIBITION ? "기획전 " : "공지 ") + what);
+        workLog.together(adminUserId, kind.table, kind.table, id, kind.label + " " + what);
     }
 
     /** 저장 뒤: 쓴 사람을 바꾸고, 공개 중이던 것은 검수를 기다린다. 고객은 앞 버전을 계속 본다 */
     void saved(Kind kind, Flow f, long adminUserId, LocalDateTime now) {
         f.writtenBy = adminUserId;
         logWrite(kind, f.id, adminUserId, UPDATED);
-        if ("PUBLISHED".equals(f.status)) {
+        if (kind == Kind.CONTENT) {   // 쓰는 데 오래 걸려 저장은 언제나 임시 저장이다. 고객은 앞 버전을 계속 본다
+            f.approvedBy = null;
+            f.approvedAt = null;
+            f.reviewRequestedAt = null;
+            f.revocationReason = null;
+            if ("DRAFT".equals(f.status)) save(kind, f, now);
+            else change(kind, f, "DRAFT", null, now);
+        } else if ("PUBLISHED".equals(f.status)) {
             f.approvedBy = null;
             f.approvedAt = null;
             f.reviewRequestedAt = now;
@@ -125,7 +132,7 @@ class DisplayFlowService {
     }
 
     /** 마지막 승인 뒤에 이 내용을 쓰거나 고쳤거나 검수를 요청한 적이 있는 사람 (AD-62 A와 같은 규칙) */
-    private boolean wrote(Kind kind, Flow f, long adminUserId) {
+    boolean wrote(Kind kind, Flow f, long adminUserId) {
         return f.writtenBy == adminUserId || mapper.tookPart(kind.table, f.id, adminUserId, String.valueOf(adminUserId));
     }
 
@@ -222,6 +229,7 @@ class DisplayFlowService {
         if (open != null && Arrays.equals(open.contentHash, hash)) return;
         Version v = new Version();
         if (kind == Kind.EXHIBITION) v.exhibitionId = f.id;
+        else if (kind == Kind.CONTENT) v.displayContentId = f.id;
         else v.noticeId = f.id;
         v.publishVer = last == null ? 1 : last.publishVer + 1;
         v.publishStartAt = now;

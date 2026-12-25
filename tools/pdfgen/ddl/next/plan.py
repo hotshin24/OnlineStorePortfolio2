@@ -194,6 +194,16 @@ UNITS = [
  {'file': 'V304__code_mbr_tag_search_log.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 찜 가격 인하 알림의 칸 3개. V308(기준 행)은 여기에 적지 않는다. 발송 스위치는 N
  {'file': 'V307__mbr_wishlist_price_drop.sql', 'basis': '회원 C-406 조건부 A (사용자 승인 2026-12-25 11:57)', 'changes': [('MBR_WISHLIST_ITEM', '*')]},
+    # 17번: 선반 창고 12개. 원본은 10번의 wms/phase4d.py. 선반 이동 기록은 WC-448의 답으로 칸이 늘 수 있어 파일을 나눔. 입고·처분 작업의 새 유일 키 3개는 27번의 V156
+    {'file': 'V310__scm_shelf.sql', 'basis': 'WC-401 A~WC-405 A, WC-442 A, WC-427 A (사용자 승인 2026-12-25 11:20, 11:54, 09:57)',
+     'tables': [('wms', x) for x in ('SCM_ZONE', 'SCM_SET_WORK_STANDARD', 'SCM_PICKING', 'SCM_PICKING_LINE', 'SCM_RELOCATION', 'SCM_RELOCATION_LINE', 'SCM_STOCKTAKE', 'SCM_STOCKTAKE_LINE', 'SCM_SET_WORK', 'SCM_LOCATION_STOCK', 'SCM_PACK_VERIFICATION')]},
+    {'file': 'V311__scm_stock_movement.sql', 'basis': 'WC-401 A, WC-427 A (위와 같음)', 'tables': [('wms', 'SCM_STOCK_MOVEMENT')]},
+    {'file': 'V312__code_scm_shelf.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 27번: 정산 달 다시 열기와 정산 전 판매의 반품. 원본은 10번의 stl/phase4.py. 계정(V314), 정책값과 값 하나(V319 뒤쪽)는 sou/seed_p4.py가 만든다
+ {'file': 'V316__scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A (2026-12-25 15:31 승인, docs/db/4차재설계/확정_다시열기와결제구분.md 1장)', 'tables': [('stl', 'SCM_SETTLEMENT_CLOSING_REOPENING')], 'changes': [('SCM_SETTLEMENT_MONTHLY_CLOSING', '*')],
+  'fill': {'SCM_SETTLEMENT_MONTHLY_CLOSING': "UPDATE SCM_SETTLEMENT_MONTHLY_CLOSING SET CLOSING_VERSION_NO = 1 WHERE SETTLEMENT_CLOSING_STATUS_CD <> 'OPEN'"}},
+ {'file': 'V317__scm_settlement_pre_opening_return.sql', 'basis': 'WC-461 A (2026-12-25 15:31 승인, 같은 문서 2장), 부가세 끝수와 원래 연월의 설명은 WC-459 B', 'changes': [('SCM_SETTLEMENT_REVENUE_LEDGER', '*'), ('SCM_SETTLEMENT_BANK_TRANSACTION', '*')]},   # 은행 거래는 설명만
+ {'file': 'V319__code_scm_settlement_closing_reopening.sql', 'basis': 'WC-460 A, WC-461 A, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 15번: 임직원 자격 종료
  {'file': 'V330__mbr_employee_eligibility_termination.sql', 'basis': '회원 C-351 A, NS-132 A (사용자 승인 2026-12-25 15:13), 확정설계_회원.md 끝', 'tables': [('cols', 'MBR_EMPLOYEE_ELIGIBILITY_TERMINATION')],
   'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*'), ('ORD_ORDER', '*')]},

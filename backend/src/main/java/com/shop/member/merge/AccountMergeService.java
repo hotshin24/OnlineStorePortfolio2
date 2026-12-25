@@ -101,12 +101,13 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     private final AiMemberSupport ai;
     private final StatusHistory history;
     private final ObjectProvider<MemberMergeListener> listeners;
+    private final ObjectProvider<com.shop.member.service.ConsentChangeListener> consentListeners;
     private final ObjectMapper json;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public AccountMergeService(MergeMapper mapper, MergeEvidenceStore evidences, EvidenceExtensions extensions, BatchRunner runner, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
-                               SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, ObjectMapper json, Clock clock,
+                               SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, ObjectProvider<com.shop.member.service.ConsentChangeListener> consentListeners, ObjectMapper json, Clock clock,
                                PlatformTransactionManager tm) {
         this.mapper = mapper;
         this.evidences = evidences;
@@ -121,6 +122,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         this.ai = ai;
         this.history = history;
         this.listeners = listeners;
+        this.consentListeners = consentListeners;
         this.json = json;
         this.clock = clock;
         this.tx = new TransactionTemplate(tm);
@@ -565,6 +567,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
             if (o != null && "Y".equals(o.getAgreedYn())) continue;
             consents.retire(r.getConsentId(), new Audited() {});
             consents.insert(new ConsentRow().setMemberId(t).setConsentItemCd(r.getConsentItemCd()).setAgreedYn("N").setConsentChangedAt(now).setConsentPathCd("MERGE"));
+            consentListeners.orderedStream().forEach(l -> l.onConsentChanged(t, r.getConsentItemCd(), false, now));   // 그 동의로 붙은 태그와 보내기를 기다리는 광고도 함께
         }
         consents.closeOnWithdrawal(s, new Audited() {});
     }

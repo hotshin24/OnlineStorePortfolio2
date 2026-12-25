@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.product.mapper.StyleRelationMapper">
+    <sql id="rows">
+        SELECT r.STYLE_RELATION_ID, r.STYLE_ID, r.STYLE_COLOR_ID, r.RELATED_STYLE_ID, r.RELATED_STYLE_COLOR_ID, r.RELATION_TYPE_CD, r.RELATION_TITLE_NM, r.SORT_SN,
+               r.DISPLAY_START_AT, r.DISPLAY_END_AT, r.USE_YN, r.REGISTERED_BY_ADMIN_USER_ID, r.ROW_VER,
+               s.STYLE_NO, s.STYLE_NM, m.COLOR_CD, c.COLOR_DISPLAY_NM,
+               t.STYLE_NO AS RELATED_STYLE_NO, t.STYLE_NM AS RELATED_STYLE_NM, t.STYLE_STAGE_CD AS RELATED_STAGE_CD, t.SALE_STATUS_CD AS RELATED_SALE_STATUS_CD,
+               tm.COLOR_CD AS RELATED_COLOR_CD, tc.COLOR_DISPLAY_NM AS RELATED_COLOR_DISPLAY_NM, tc.SALE_STATUS_CD AS RELATED_COLOR_SALE_STATUS_CD,
+               a.ADMIN_NM AS REGISTERED_BY_ADMIN_NM
+          FROM PRD_STYLE_RELATION r
+          JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID
+          JOIN PRD_STYLE t ON t.STYLE_ID = r.RELATED_STYLE_ID
+          LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = r.STYLE_COLOR_ID
+          LEFT JOIN PRD_COLOR m ON m.COLOR_ID = c.COLOR_ID
+          LEFT JOIN PRD_STYLE_COLOR tc ON tc.STYLE_COLOR_ID = r.RELATED_STYLE_COLOR_ID
+          LEFT JOIN PRD_COLOR tm ON tm.COLOR_ID = tc.COLOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = r.REGISTERED_BY_ADMIN_USER_ID
+    </sql>
+    <select id="findOf" resultType="com.shop.product.domain.StyleRelation">
+        <include refid="rows"/>
+         WHERE r.STYLE_ID = #{styleId} OR (r.RELATED_STYLE_ID = #{styleId} AND r.RELATION_TYPE_CD = 'SETUP_PAIR')
+         ORDER BY r.STYLE_ID &lt;&gt; #{styleId}, r.SORT_SN, r.STYLE_RELATION_ID
+    </select>
+    <select id="find" resultType="com.shop.product.domain.StyleRelation">
+        <include refid="rows"/> WHERE r.STYLE_RELATION_ID = #{id}
+    </select>
+    <select id="lockStyles" resultType="long">
+        SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_ID IN <foreach collection="styleIds" item="s" open="(" separator="," close=")">#{s}</foreach> ORDER BY STYLE_ID FOR UPDATE
+    </select>
+    <select id="findStyleNo" resultType="string">SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = #{styleId}</select>
+    <select id="countStyle" resultType="int">SELECT COUNT(*) FROM PRD_STYLE WHERE STYLE_ID = #{styleId}</select>
+    <select id="countColor" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} AND STYLE_COLOR_ID = #{styleColorId}</select>
+    <select id="countSame" resultType="int">
+        SELECT COUNT(*) FROM PRD_STYLE_RELATION
+         WHERE STYLE_ID = #{styleId} AND STYLE_COLOR_ID &lt;=&gt; #{styleColorId} AND RELATED_STYLE_ID = #{relatedStyleId} AND RELATED_STYLE_COLOR_ID &lt;=&gt; #{relatedStyleColorId}
+           AND RELATION_TYPE_CD = #{relationTypeCd}
+        <if test="styleRelationId != null">AND STYLE_RELATION_ID != #{styleRelationId}</if>
+    </select>
+    <select id="findSuccessors" resultType="long">
+        SELECT DISTINCT RELATED_STYLE_ID FROM PRD_STYLE_RELATION WHERE STYLE_ID = #{styleId} AND RELATION_TYPE_CD = 'SUCCESSOR'
+        <if test="exceptId != null">AND STYLE_RELATION_ID != #{exceptId}</if>
+    </select>
+    <select id="nextSort" resultType="int">SELECT COALESCE(MAX(SORT_SN), 0) + 1 FROM PRD_STYLE_RELATION WHERE STYLE_ID = #{styleId}</select>
+    <select id="findColors" resultType="java.util.LinkedHashMap">
+        SELECT STYLE_COLOR_ID AS colorId, COLOR_DISPLAY_NM AS colorName FROM PRD_STYLE_COLOR WHERE STYLE_ID = #{styleId} ORDER BY SORT_SN, STYLE_COLOR_ID
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="styleRelationId" keyColumn="STYLE_RELATION_ID">
+        INSERT INTO PRD_STYLE_RELATION (STYLE_ID, STYLE_COLOR_ID, RELATED_STYLE_ID, RELATED_STYLE_COLOR_ID, RELATION_TYPE_CD, RELATION_TITLE_NM, SORT_SN, DISPLAY_START_AT, DISPLAY_END_AT,
+                                        REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleId}, #{styleColorId}, #{relatedStyleId}, #{relatedStyleColorId}, #{relationTypeCd}, #{relationTitleNm}, #{sortSn}, #{displayStartAt}, #{displayEndAt},
+                #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="update">
+        UPDATE PRD_STYLE_RELATION
+           SET STYLE_COLOR_ID = #{styleColorId}, RELATED_STYLE_ID = #{relatedStyleId}, RELATED_STYLE_COLOR_ID = #{relatedStyleColorId}, RELATION_TYPE_CD = #{relationTypeCd},
+               RELATION_TITLE_NM = #{relationTitleNm}, SORT_SN = #{sortSn}, DISPLAY_START_AT = #{displayStartAt}, DISPLAY_END_AT = #{displayEndAt}, USE_YN = #{useYn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STYLE_RELATION_ID = #{styleRelationId} AND ROW_VER = #{rowVer}
+    </update>
+    <delete id="delete">DELETE FROM PRD_STYLE_RELATION WHERE STYLE_RELATION_ID = #{id} AND ROW_VER = #{rowVer}</delete>
+</mapper>

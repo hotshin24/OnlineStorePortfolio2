@@ -1,6 +1,7 @@
 package com.shop.inquiry.api;
 
 import com.shop.common.web.SalesChannel;
+import com.shop.inquiry.service.InquiryEvaluationService;
 import com.shop.inquiry.service.InquiryQueryService;
 import com.shop.inquiry.service.InquiryQueryService.Options;
 import com.shop.inquiry.service.InquiryQueryService.Page;
@@ -24,13 +25,16 @@ import java.util.Map;
 public class MemberInquiryController {
 
     public record MessageBody(String body) {}
+    public record RatingBody(Integer score, String comment) {}
 
     private final InquiryService inquiries;
     private final InquiryQueryService queries;
+    private final InquiryEvaluationService evaluations;
 
-    public MemberInquiryController(InquiryService inquiries, InquiryQueryService queries) {
+    public MemberInquiryController(InquiryService inquiries, InquiryQueryService queries, InquiryEvaluationService evaluations) {
         this.inquiries = inquiries;
         this.queries = queries;
+        this.evaluations = evaluations;
     }
 
     @GetMapping("/options")
@@ -76,6 +80,13 @@ public class MemberInquiryController {
     @PostMapping("/{inquiryNo}/withdraw")
     public Map<String, Object> withdraw(@AuthenticationPrincipal Jwt jwt, @PathVariable String inquiryNo) {
         inquiries.withdraw(id(jwt), inquiryNo);
+        return queries.mineOne(id(jwt), inquiryNo);
+    }
+
+    /** 상담 만족도. 문의마다 한 번, 끝난 뒤 7일 안 (CL-224 A) */
+    @PostMapping("/{inquiryNo}/satisfaction")
+    public Map<String, Object> rate(@AuthenticationPrincipal Jwt jwt, @PathVariable String inquiryNo, @RequestBody RatingBody b) {
+        evaluations.submit(id(jwt), inquiryNo, b.score(), b.comment());
         return queries.mineOne(id(jwt), inquiryNo);
     }
 

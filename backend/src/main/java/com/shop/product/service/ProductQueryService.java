@@ -51,17 +51,27 @@ public class ProductQueryService {
     public enum Gender { MALE, FEMALE }
 
     public Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size) {
+        return list(channel, categoryPath, gender, sort, cursor, size, null);
+    }
+
+    private Page list(SalesChannel channel, String categoryPath, Gender gender, Sort sort, String cursor, int size, List<Long> styleIds) {
         int n = Math.min(Math.max(size, 1), MAX_SIZE);
         LocalDateTime now = LocalDateTime.now(clock);
         Cursor c = cursor == null || cursor.isBlank() ? null : Cursor.decode(cursor, sort);
         List<ProductCard> rows = mapper.findCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), sort.name(),
-                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1, null);
+                c == null ? null : c.time(), c == null ? null : c.price(), c == null ? null : c.id(), n + 1, null, styleIds);
         boolean more = rows.size() > n;
         List<ProductCard> items = more ? rows.subList(0, n) : rows;
         fill(now, channel, items);
         String next = more ? Cursor.of(sort, items.get(items.size() - 1)).encode() : null;
-        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name()) : null;
+        Integer total = c == null ? mapper.countCards(now, channel.name(), blankToNull(categoryPath), gender == null ? null : gender.name(), styleIds) : null;
         return new Page(List.copyOf(items), next, total);
+    }
+
+    /** 정한 상품 안에서만 (고객 메뉴). 나머지는 list와 같다 */
+    public Page listOf(SalesChannel channel, List<Long> styleIds, Gender gender, Sort sort, String cursor, int size) {
+        if (styleIds.isEmpty()) return new Page(List.of(), null, cursor == null || cursor.isBlank() ? 0 : null);
+        return list(channel, null, gender, sort, cursor, size, styleIds);
     }
 
     /** 카드의 컬러칩, 사이즈, 품절 */
@@ -101,7 +111,7 @@ public class ProductQueryService {
     public List<ProductCard> cards(SalesChannel channel, List<String> styleNos) {
         if (styleNos.isEmpty()) return List.of();
         LocalDateTime now = LocalDateTime.now(clock);
-        List<ProductCard> rows = mapper.findCards(now, channel.name(), null, null, Sort.NEW.name(), null, null, null, styleNos.size(), styleNos);
+        List<ProductCard> rows = mapper.findCards(now, channel.name(), null, null, Sort.NEW.name(), null, null, null, styleNos.size(), styleNos, null);
         fill(now, channel, rows);
         Map<String, ProductCard> byNo = rows.stream().collect(Collectors.toMap(p -> p.styleNo, Function.identity()));
         return styleNos.stream().distinct().map(byNo::get).filter(java.util.Objects::nonNull).toList();

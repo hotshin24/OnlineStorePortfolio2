@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.display.mapper.MenuMapper">
+
+    <select id="findMenus" resultType="com.shop.display.domain.MenuRows$Menu">SELECT * FROM PRM_DISPLAY_CATEGORY WHERE DELETED_AT IS NULL ORDER BY DEPTH3_CD IS NOT NULL, DEPTH2_CD IS NOT NULL, SORT_SN, DISPLAY_CATEGORY_ID</select>
+    <select id="findByPath" resultType="com.shop.display.domain.MenuRows$Menu">SELECT * FROM PRM_DISPLAY_CATEGORY WHERE DISPLAY_CATEGORY_PATH_KEY_VAL = #{path} AND DELETED_AT IS NULL</select>
+    <select id="find" resultType="com.shop.display.domain.MenuRows$Menu">SELECT * FROM PRM_DISPLAY_CATEGORY WHERE DISPLAY_CATEGORY_ID = #{id} AND DELETED_AT IS NULL</select>
+    <select id="lock" resultType="com.shop.display.domain.MenuRows$Menu">SELECT * FROM PRM_DISPLAY_CATEGORY WHERE DISPLAY_CATEGORY_ID = #{id} AND DELETED_AT IS NULL FOR UPDATE</select>
+
+    <sql id="menuIds"><if test="menuIds != null">AND x.DISPLAY_CATEGORY_ID IN <foreach collection="menuIds" item="i" open="(" separator="," close=")">#{i}</foreach></if></sql>
+    <select id="findRules" resultType="com.shop.display.domain.MenuRows$Rule">
+        SELECT x.DISPLAY_RULE_ID, x.DISPLAY_CATEGORY_ID, x.RULE_CONDITION_TYPE_CD, x.INCLUSION_TYPE_CD, x.CATEGORY_ID, x.TARGET_GENDER_CD, x.BRAND_ID, x.SEASON_ID, x.APPLY_START_AT, x.APPLY_END_AT, x.USE_YN,
+               x.REGISTRATION_REASON_CN, x.REGISTERED_BY_ADMIN_USER_ID, c.CATEGORY_PATH_KEY_VAL AS CATEGORY_PATH, COALESCE(c.CATEGORY_NM, b.BRAND_NM, s.SEASON_NM, x.TARGET_GENDER_CD) AS TARGET_NM
+          FROM PRM_DISPLAY_RULE x LEFT JOIN PRD_CATEGORY c ON c.CATEGORY_ID = x.CATEGORY_ID LEFT JOIN PRD_BRAND b ON b.BRAND_ID = x.BRAND_ID LEFT JOIN PRD_SEASON s ON s.SEASON_ID = x.SEASON_ID
+         WHERE x.DISPLAY_CATEGORY_ID IS NOT NULL <include refid="menuIds"/> ORDER BY x.DISPLAY_RULE_ID
+    </select>
+    <select id="findItems" resultType="com.shop.display.domain.MenuRows$MenuItem">
+        SELECT x.DISPLAY_CATEGORY_ID, x.STYLE_ID, x.INCLUSION_TYPE_CD, x.PIN_SN, x.PIN_START_AT, x.PIN_END_AT, x.APPLY_END_AT, x.EXCEPTION_REASON_CN, s.STYLE_NO, s.STYLE_NM
+          FROM PRM_DISPLAY_EXCEPTION x JOIN PRD_STYLE s ON s.STYLE_ID = x.STYLE_ID
+         WHERE x.DISPLAY_CATEGORY_ID IS NOT NULL <include refid="menuIds"/> ORDER BY x.PIN_SN IS NULL, x.PIN_SN, x.DISPLAY_EXCEPTION_ID
+    </select>
+    <select id="findVisibleStyles" resultType="com.shop.display.domain.MenuRows$MenuStyle">
+        SELECT s.STYLE_ID, s.STYLE_NO, cat.CATEGORY_PATH_KEY_VAL AS CATEGORY_PATH, s.TARGET_GENDER_CD, s.BRAND_ID, b.PARENT_BRAND_ID, s.SEASON_ID,
+               EXISTS (SELECT 1 FROM PRD_STYLE_COLOR c WHERE c.STYLE_ID = s.STYLE_ID AND <include refid="com.shop.product.mapper.ProductMapper.visibleColor"/>) AS HAS_COLOR
+          FROM PRD_STYLE s JOIN PRD_CATEGORY cat ON cat.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
+         WHERE <include refid="com.shop.product.mapper.ProductMapper.visibleStyle"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="displayCategoryId" keyColumn="DISPLAY_CATEGORY_ID">
+        INSERT INTO PRM_DISPLAY_CATEGORY (DEPTH1_CD, DEPTH2_CD, DEPTH3_CD, DISPLAY_CATEGORY_NM, DISPLAY_CATEGORY_EN_NM, SORT_SN, DEFAULT_SORT_METHOD_CD, RESPONSIBLE_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{depth1Cd}, #{depth2Cd}, #{depth3Cd}, #{displayCategoryNm}, #{displayCategoryEnNm}, #{sortSn}, #{defaultSortMethodCd}, #{responsibleAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="update">
+        UPDATE PRM_DISPLAY_CATEGORY
+           SET DISPLAY_CATEGORY_NM = #{displayCategoryNm}, DISPLAY_CATEGORY_EN_NM = #{displayCategoryEnNm}, SORT_SN = #{sortSn}, DEFAULT_SORT_METHOD_CD = #{defaultSortMethodCd}, USE_YN = #{useYn},
+               USE_STATUS_CHANGED_AT = #{useStatusChangedAt}, STOP_REASON_CD = #{stopReasonCd}, STOP_REASON_CN = #{stopReasonCn}, SUCCESSOR_DISPLAY_CATEGORY_ID = #{successorDisplayCategoryId},
+               RESPONSIBLE_ADMIN_USER_ID = #{responsibleAdminUserId}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISPLAY_CATEGORY_ID = #{displayCategoryId} AND ROW_VER = #{rowVer}
+    </update>
+    <delete id="deleteRules">DELETE FROM PRM_DISPLAY_RULE WHERE DISPLAY_CATEGORY_ID = #{menuId}</delete>
+    <delete id="deleteItems">DELETE FROM PRM_DISPLAY_EXCEPTION WHERE DISPLAY_CATEGORY_ID = #{menuId}</delete>
+    <insert id="insertRules">
+        INSERT INTO PRM_DISPLAY_RULE (DISPLAY_CATEGORY_ID, RULE_CONDITION_TYPE_CD, INCLUSION_TYPE_CD, CATEGORY_ID, TARGET_GENDER_CD, BRAND_ID, SEASON_ID, APPLY_START_AT, APPLY_END_AT, USE_YN, REGISTRATION_REASON_CN,
+                                      REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
+        <foreach collection="rules" item="r" separator=",">(#{r.displayCategoryId}, #{r.ruleConditionTypeCd}, #{r.inclusionTypeCd}, #{r.categoryId}, #{r.targetGenderCd}, #{r.brandId}, #{r.seasonId}, #{r.applyStartAt},
+            #{r.applyEndAt}, #{r.useYn}, #{r.registrationReasonCn}, #{r.registeredByAdminUserId}, #{byType}, #{by}, #{now})</foreach>
+    </insert>
+    <insert id="insertItems">
+        INSERT INTO PRM_DISPLAY_EXCEPTION (DISPLAY_CATEGORY_ID, STYLE_ID, INCLUSION_TYPE_CD, PIN_SN, PIN_START_AT, PIN_END_AT, APPLY_END_AT, EXCEPTION_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
+        <foreach collection="items" item="i" separator=",">(#{i.displayCategoryId}, #{i.styleId}, #{i.inclusionTypeCd}, #{i.pinSn}, #{i.pinStartAt}, #{i.pinEndAt}, #{i.applyEndAt}, #{i.exceptionReasonCn}, #{byType}, #{by}, #{now})</foreach>
+    </insert>
+    <select id="existing" resultType="long">
+        <choose>
+            <when test="type == 'CATEGORY'">SELECT CATEGORY_ID FROM PRD_CATEGORY WHERE CATEGORY_ID IN</when>
+            <when test="type == 'BRAND'">SELECT BRAND_ID FROM PRD_BRAND WHERE BRAND_ID IN</when>
+            <when test="type == 'SEASON'">SELECT SEASON_ID FROM PRD_SEASON WHERE SEASON_ID IN</when>
+            <when test="type == 'STYLE'">SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_ID IN</when>
+            <when test="type == 'EXHIBITION'">SELECT EXHIBITION_ID FROM PRM_EXHIBITION WHERE DELETED_AT IS NULL AND EXHIBITION_ID IN</when>
+            <when test="type == 'CONTENT'">SELECT DISPLAY_CONTENT_ID FROM PRM_DISPLAY_CONTENT WHERE DELETED_AT IS NULL AND DISPLAY_CONTENT_ID IN</when>
+            <otherwise>SELECT DISPLAY_CATEGORY_ID FROM PRM_DISPLAY_CATEGORY WHERE DELETED_AT IS NULL AND DISPLAY_CATEGORY_ID IN</otherwise>
+        </choose>
+        <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+    </select>
+    <select id="countActiveAdmin" resultType="int">SELECT COUNT(*) FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId} AND ADMIN_USER_STATUS_CD = 'ACTIVE'</select>
+    <select id="findCategoryOptions" resultType="map">SELECT CATEGORY_ID AS id, CATEGORY_PATH_KEY_VAL AS path, CATEGORY_NM AS name, CATEGORY_LEVEL_VAL AS level FROM PRD_CATEGORY WHERE USE_YN = 'Y' ORDER BY CATEGORY_PATH_KEY_VAL</select>
+    <select id="findBrandOptions" resultType="map">SELECT BRAND_ID AS id, BRAND_NM AS name, PARENT_BRAND_ID AS parentId FROM PRD_BRAND WHERE USE_YN = 'Y' ORDER BY COALESCE(PARENT_BRAND_ID, BRAND_ID), BRAND_ID</select>
+    <select id="findSeasonOptions" resultType="map">SELECT SEASON_ID AS id, SEASON_NM AS name FROM PRD_SEASON ORDER BY SEASON_ID DESC</select>
+    <select id="findAdminOptions" resultType="map">SELECT ADMIN_USER_ID AS id, ADMIN_NM AS name FROM SYS_ADMIN_USER WHERE ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY ADMIN_NM, ADMIN_USER_ID</select>
+</mapper>

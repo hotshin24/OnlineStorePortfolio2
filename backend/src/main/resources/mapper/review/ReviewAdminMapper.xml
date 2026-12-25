@@ -13,7 +13,7 @@
         <if test="to != null">AND r.CREATED_AT &lt; #{to}</if>
         <if test="brandIds != null">AND s.BRAND_ID IN <foreach collection="brandIds" item="b" open="(" separator="," close=")">#{b}</foreach></if>
         <if test="hiddenReason != null">
-           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE' AND m.HIDDEN_REASON_CD = #{hiddenReason})
+           AND EXISTS (SELECT 1 FROM PRM_REVIEW_MODERATION m WHERE m.REVIEW_ID = r.REVIEW_ID AND m.MODERATION_STATUS_CD = 'ACTIVE' AND m.MODERATION_TARGET_CD != 'SELLER_REPLY' AND m.HIDDEN_REASON_CD = #{hiddenReason})
         </if>
         <if test="reported">
            AND EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_RESULT_CD = 'PENDING'
@@ -107,6 +107,7 @@
         SELECT p.REVIEW_REPORT_ID AS reportId, p.REPORT_TARGET_CD AS target, p.REVIEW_MEDIA_ID AS mediaId, p.REPORT_REASON_CD AS reason, p.REPORT_DETAIL_CN AS detail,
                p.REPORTER_MEMBER_ID AS reporterMemberId, mb.MEMBER_NO AS reporterMemberNo, p.CREATED_AT AS reportedAt, p.REPORTED_EDIT_CNT AS reportedEditCount,
                p.REPORT_RESULT_CD AS result, p.PROCESS_COMMENT_CN AS comment, p.FALSE_REPORT_YN AS falseReport, p.PROCESSED_AT AS processedAt,
+               p.REPORTED_REPLY_WRITTEN_AT AS reportedReplyWrittenAt, mb.JOINED_AT AS joinedAt,
                a.ADMIN_NM AS processedByAdminName, p.REVIEW_MODERATION_ID AS moderationId,
                (SELECT COUNT(*) FROM PRM_REVIEW_REPORT x WHERE x.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND x.FALSE_REPORT_YN = 'Y' AND x.PROCESSED_AT >= #{falseSince}) >= #{falseLimit} AS restricted
           FROM PRM_REVIEW_REPORT p

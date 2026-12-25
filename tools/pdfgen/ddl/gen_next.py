@@ -250,9 +250,9 @@ def build(g, units, folder):
         if u.get('merged'): continue
         now, fks = state(folder, upto=no, skip=set(names))
         for f, s in files: parse_create(strip_comments(s), now); parse_alter(strip_comments(s), now, f); fks.update({n: (t, c, p, pc) for t, n, c, p, pc in FK_RE.findall(strip_comments(s))})
-        if u.get('codes'):
+        if u.get('codes'):   # later: 그 표의 코드는 뒤의 코드 파일이 넣는다
             sqls = [strip_comments(open(f, encoding='utf-8').read()) for f in sorted(glob.glob(os.path.join(folder, 'V*__*.sql')), key=vno) if not os.path.basename(f).startswith('._') and vno(f) < no and os.path.basename(f) not in names]
-            txt, cnt = codes_sql(g, now, sqls + [strip_comments(s) for _f, s in files], u['file'], bad)
+            txt, cnt = codes_sql(g, {t: x for t, x in now.items() if t not in u.get('later', [])}, sqls + [strip_comments(s) for _f, s in files], u['file'], bad)
             files.append((u['file'], f"-- {u['file']}: 공통코드 그룹 {cnt[0]}개, 값 {cnt[1]}개, 사용 칸 {cnt[2]}개. 앞 번호까지 만든 테이블이 쓰는 것 가운데 아직 없는 것\n-- tools/pdfgen/ddl/gen_next.py가 단일 출처에서 만든다. 손으로 고치지 않는다.\n-- 근거: {u.get('basis', '')}\n\nSET NAMES utf8mb4;\n\n" + txt))
             if not any(cnt): bad.append(f"{u['file']}: 넣을 공통코드가 없음")
             continue
@@ -271,11 +271,14 @@ def build(g, units, folder):
                 elif k == '막음': bad.append(f"{u['file']}: {t}.{n}: {ls[0]}"); continue
                 acts += [(0 if re.match('DROP (?:CHECK|KEY)', l) else 1 if 'COLUMN' in l else 2, l) for l in ls]
             for n in {x for x in pick if not x.startswith('FK_')} - {'*'} - {n for _k, n in d}: bad.append(f"{u['file']}: 바뀐 것이 없는데 changes에 있음 {t}.{n}")
-            fill = u.get('fill', {}).get(t)   # 있던 행을 새 규칙에 맞게 채우는 UPDATE. 칸 더하기 → 채우기 → 규칙 걸기
+            fill = u.get('fill', {}).get(t)   # 새 칸을 더한 뒤 검사를 걸기 전에, 이미 있는 행을 채우는 SQL
+            alter = lambda ls: f'ALTER TABLE {t}\n  ' + ',\n  '.join(ls) + ';\n'
+            acts.sort(key=lambda x: x[0])
             if fill:
-                body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in acts if l.startswith('ADD COLUMN')) + ';\n'); body.append('-- 있던 행을 새 규칙에 맞게 채운다\n' + fill + ';\n')
-                acts = [x for x in acts if not x[1].startswith('ADD COLUMN')]
-            if acts: body.append(f'ALTER TABLE {t}\n  ' + ',\n  '.join(l for _o, l in sorted(acts, key=lambda x: x[0])) + ';\n')
+                a, b = [l for o_, l in acts if o_ < 2], [l for o_, l in acts if o_ == 2]
+                if not a or not b: bad.append(f"{u['file']}: fill을 쓸 칸이나 검사가 없음 {t}")
+                body += [alter(a), f'-- 이미 있는 행\n{fill};\n', alter(b)]
+            elif acts: body.append(alter(l for _o, l in acts))
         fk, pre = [], []
         new_here = {t for _f, t in u.get('tables', [])}
         added = {(m[1], c) for b in body for m in [re.match(r'ALTER TABLE (\w+)\n', b)] if m for c in re.findall(r'ADD COLUMN (\w+) ', b)}   # 이 파일이 막 더한 칸은 비어 있다. 아직 없는 칸을 미리 검사하면 멈춘다(1054)

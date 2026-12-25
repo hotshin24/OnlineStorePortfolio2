@@ -165,7 +165,8 @@ public class SupplyTransferService {
         admin();
         String note = SupplyStockService.note(reason);
         Out o = open(transferNo);
-        if (mapper.existsReceived(transferNo)) throw conflict("받은 기록이 있는 이동은 취소할 수 없습니다.");
+        // 도착을 잘못 적어 0으로 고친 이동은 실제로 떠나지 않은 것일 수 있으니 취소를 받는다. 분실로만 남기지 않는다 (23번 지적)
+        if (o.received != 0) throw conflict("받은 수량이 있는 이동은 취소할 수 없습니다. 잘못 적은 도착이면 먼저 0으로 고쳐 주세요.");
         SupplyLedgerRow l = line(transferNo, o.from.supplyStockId, o.to.supplyStockId, "TRANSFER_OUT", "REVERSAL:" + o.ledgerId, now(), o.sent);
         l.reversedSupplyLedgerId = o.ledgerId;
         l.reasonNoteCn = note;

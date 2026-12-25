@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>흐름마다 보는 것: 센 수량 = 재고에 들어온 수량 = 반품 수량, 환불 금액 = PG 취소 금액. 회수가 끝나는 것만으로는 돈과 재고가 움직이지 않는다.</li>
  *   <li>반품 확인의 수량은 사람이 다시 넣지 않고 회수에서 센 값을 읽어 보낸다. 서버가 두 값을 대조하는 일은 아직 정해지지 않아 여기서 정하지 않는다.</li>
  *   <li>회수 중에 자동 구매 확정이 도는 것이 맞는지(STB-59)는 사용자 결정 대기라 상태를 단정하지 않고, 어느 쪽이든 끝의 돈과 재고가 같은지만 본다.</li>
- *   <li>택배사가 잃어버린 상품은 환불해야 하지만(확정설계_배송 20장) 재고에 넣지 않고 환불만 하는 처리가 아직 없다. 그 돈은 이 시험이 다루지 않는다.</li>
+ *   <li>택배사가 잃어버린 상품은 재고에 넣지 않고 환불만 한다 (CL-219 A). 상자째 분실, 상자 안의 부족, 택배사가 처음에 거절한 경우를 본다.</li>
  * </ul>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -287,7 +287,7 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(8)
-    @DisplayName("상자는 왔는데 2벌 중 1벌이 없음: 온 1벌은 36,000원을 먼저 환불하고, 없는 1벌은 택배사가 인정해야 36,000원을 환불한다. 배상액 20,000원과 상관없고 재고는 1벌만 는다")
+    @DisplayName("상자는 왔는데 2벌 중 1벌이 없음: 온 1벌은 36,000원을 먼저 환불하고, 없는 1벌은 택배사가 인정해야 36,000원을 환불한다. 배상액 20,000원과 상관없고 재고는 1벌만 는다. 결정을 두 사람이 함께 저장하거나 나중에 고쳐도 환불은 한 번")
     void missingInsideTheBox() {
         Member m = join();
         Placed o = bought(m, 70, 3);
@@ -315,7 +315,35 @@ class PickupScenarioTest extends PickupShop {
         a = admin(WAREHOUSE, "POST", url + "/acceptance", Map.of("caseNo", "CJ-FLOW-1", "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
         a = admin(WAREHOUSE, "POST", url + "/claim", Map.of("amount", 39_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
         moneyIs(o, o.amount(), 36_000);   // 등록하고 청구한 것만으로는 환불하지 않는다
-        admin(WAREHOUSE, "POST", url + "/decision", Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        // 두 사람이 같은 결정을 함께 저장: 하나만 되고 환불도 한 번
+        String decisionUrl = url + "/decision";
+        Map<String, Object> decision = Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", a.get("rowVersion").asLong());
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.function.Supplier<Integer> press = () -> {
+            try {
+                go.await();
+                admin(WAREHOUSE, "POST", decisionUrl, decision, 200);
+                return 1;
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            } catch (AssertionError refused) {
+                return 0;
+            }
+        };
+        var one = java.util.concurrent.CompletableFuture.supplyAsync(press);
+        var two = java.util.concurrent.CompletableFuture.supplyAsync(press);
+        go.countDown();
+        assertThat(one.join() + two.join()).as("저장된 결정").isEqualTo(1);
+        lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
+
+        // 같은 결정을 다시 보내면 거절한다. 잘못 적은 결정을 거절로, 다시 전액 승인으로 고쳐도 이미 한 환불은 늘지도 줄지도 않는다
+        admin(WAREHOUSE, "POST", decisionUrl, decision, 409);
+        String versionOf = "SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?";
+        long accident = a.get("accidentId").asLong();
+        admin(WAREHOUSE, "POST", decisionUrl, Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", count(versionOf, accident)), 409);
+        admin(WAREHOUSE, "PUT", decisionUrl, Map.of("decisionCd", "REJECTED", "approvedAmt", 0, "rejectionReason", "다른 건의 답을 잘못 적음", "at", at, "rowVersion", count(versionOf, accident)), 200);
+        lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
+        admin(WAREHOUSE, "PUT", decisionUrl, Map.of("decisionCd", "APPROVED_FULL", "approvedAmt", 39_000, "at", at, "rowVersion", count(versionOf, accident)), 200);
         lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
         finish(m, o);
     }
@@ -385,6 +413,49 @@ class PickupScenarioTest extends PickupShop {
         finish(m, o);
     }
 
+    @Test
+    @Order(11)
+    @DisplayName("상자는 왔는데 2벌 중 1벌이 없고 택배사가 처음에 거절함: 거절만으로는 환불하지 않고 신청도 끝나지 않는다. 이의를 내 인정받은 뒤 온 1벌을 확인하면 36,000원씩 두 건이 한 번씩만 환불된다")
+    void missingRefusedThenAccepted() {
+        jdbc.update("UPDATE SYS_ADMIN_USER SET PASSWORD_CHANGED_AT = ? WHERE PASSWORD_CHANGED_AT IS NOT NULL", day(96, 9, 0));   // 앞의 흐름들로 석 달이 지나 관리자 비밀번호의 90일이 끝난다. 이 시험이 볼 것이 아니다
+        Member m = join();
+        Placed o = bought(m, 97, 3);
+        Claim c = apply(m, o, day(100, 10, 0), 2);
+        Pickup p = pickup(c, 2);
+        arrive(p, 101);
+        String no = p.trackingNos().get(0);
+        count(p, no, 1);
+        JsonNode b = box(p, no);
+        long boxId = b.get("PICKUP_WAYBILL_ID").asLong(), item = b.get("lines").get(0).get("PICKUP_REQUEST_ITEM_ID").asLong();
+        long lineVer = count("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ITEM WHERE PICKUP_WAYBILL_ID = ? AND PICKUP_REQUEST_ITEM_ID = ?", boxId, item);
+        admin(WAREHOUSE, "POST", "/pickup-waybills/" + boxId + "/items/" + item + "/difference",
+                Map.of("courierLostQty", 1, "notPackedQty", 0, "otherBoxQty", 0, "rowVersion", lineVer), 200);
+
+        clock.set(day(102, 13, 0));
+        String at = day(102, 12, 0).toString(), url = "/accidents/pickup";
+        JsonNode a = admin(WAREHOUSE, "POST", url, Map.of("waybillId", boxId, "type", "PARTIAL_LOSS", "detection", "RETURN_INSPECTION", "detectedAt", at, "pastChecked", false), 201);
+        url += "/" + a.get("accidentId").asLong();
+        a = admin(WAREHOUSE, "POST", url + "/items", Map.of("requestItemIds", List.of(item), "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/notification", Map.of("at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/acceptance", Map.of("caseNo", "CJ-FLOW-2", "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/claim", Map.of("amount", 39_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        a = admin(WAREHOUSE, "POST", url + "/decision", Map.of("decisionCd", "REJECTED", "approvedAmt", 0, "rejectionReason", "포장 상태가 온전함", "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        moneyIs(o, o.amount(), 0);
+        assertThat(claimStatus(c)).as("거절됐다고 신청이 말없이 끝나지 않는다").isEqualTo("APPROVED");
+        stockIs(0, 0);
+
+        clock.set(day(103, 13, 0));
+        String later = day(103, 12, 0).toString();
+        a = admin(WAREHOUSE, "POST", url + "/objection", Map.of("ground", "창고 도착 때 무게가 1벌만큼 모자람", "at", later, "rowVersion", a.get("rowVersion").asLong()), 200);
+        moneyIs(o, o.amount(), 0);
+        admin(WAREHOUSE, "POST", url + "/decision", Map.of("decisionCd", "APPROVED_FULL", "approvedAmt", 39_000, "at", later, "rowVersion", a.get("rowVersion").asLong()), 200);
+        moneyIs(o, o.amount(), 0);   // 온 1벌의 확인을 기다린다
+        confirmReturn(p, o, c, 1, 0);
+        lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
+        feeIs(c, RETURN_FEE, null);
+        finish(m, o);
+    }
+
     /** 고객이 낸 반품 배송비와 받지 않은 까닭 (CL-217 A) */
     private void feeIs(Claim c, long amt, String waiver) {
         Map<String, Object> r = jdbc.queryForMap("SELECT CUSTOMER_SHIPPING_FEE_AMT, SHIPPING_FEE_WAIVER_REASON_CD FROM CLM_CLAIM WHERE CLAIM_NO = ?", c.no());
@@ -405,13 +476,13 @@ class PickupScenarioTest extends PickupShop {
     }
 
     @Test
-    @Order(11)
-    @DisplayName("매일 검증과 재고 대사: 열 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 9·불량 1이고 원장 합계와 같다")
+    @Order(12)
+    @DisplayName("매일 검증과 재고 대사: 열한 흐름을 마친 DB에 위반 0건, 남은 재고는 정상 7·불량 1이고 원장 합계와 같다")
     void dailyChecks() {
-        assertThat(expectedNormal).isEqualTo(9);
+        assertThat(expectedNormal).isEqualTo(7);
         assertThat(expectedDefective).isEqualTo(1);
         stockIs(0, 0);
-        assertThat(violations(day(100, 0, 0).toLocalDate())).isEmpty();
+        assertThat(violations(day(115, 0, 0).toLocalDate())).isEmpty();
         // 23번 X-5의 날짜: 회수에 남은 이름과 주소는 주문과 같은 날에 파기된다. 끝나지 않은 주문이면 둘 다 비어 있다 (탈퇴 회원의 정보를 옮기는 일은 아직 없음)
         String pickups = "SELECT COUNT(*) FROM DLV_PICKUP_REQUEST q JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID LEFT JOIN DLV_PICKUP p ON p.PICKUP_ID = q.CURRENT_PICKUP_ID"
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = q.ORDER_ID AND o.ORDERED_AT >= '2026-12-07 13:00:00' AND q.CREATED_AT >= '2026-12-07 13:00:00'";   // 미리 넣어 둔 시험 자료의 회수는 뺀다

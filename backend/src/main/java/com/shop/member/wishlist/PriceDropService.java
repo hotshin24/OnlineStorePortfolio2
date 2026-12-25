@@ -15,7 +15,7 @@ import com.shop.member.MemberPolicy;
 import com.shop.member.mapper.ConsentMapper;
 import com.shop.member.mapper.MemberAccountMapper;
 import com.shop.member.productalert.AlertHours;
-import com.shop.member.service.AdEmailRefusalListener;
+import com.shop.member.service.ConsentChangeListener;
 import com.shop.member.service.MemberLockSupport;
 import com.shop.member.service.UnsubscribeService;
 import com.shop.member.setting.MemberSettingService;
@@ -48,7 +48,7 @@ import java.util.Map;
  * <p>잠그는 차례: 회원(공유) → 찜 행 → 발송 행. 중복은 발송 키(찜 번호와 판매가)로 막는다.</p>
  */
 @Service
-public class PriceDropService implements NotificationBusinessApplier, AdEmailRefusalListener {
+public class PriceDropService implements NotificationBusinessApplier, ConsentChangeListener {
 
     public static final String JOB = "MBR_WISH_PRICE_DROP_SEND";
     static final String REF = "MBR_WISHLIST_ITEM";
@@ -121,7 +121,8 @@ public class PriceDropService implements NotificationBusinessApplier, AdEmailRef
     void forget(Row w) { notifications.withdraw(TYPE, REF, w.wishlistItemId, w.memberId); }
 
     @Override
-    public void onAdEmailRefused(long memberId) {
+    public void onConsentChanged(long memberId, String item, boolean agreed, java.time.LocalDateTime now) {
+        if (agreed || !"ADVERTISING_EMAIL".equals(item)) return;
         for (long id : mapper.alertIds(memberId)) notifications.withdraw(TYPE, REF, id, memberId);
     }
 

@@ -36,12 +36,14 @@ public class PayableQueryService {
 
     private final PayableMapper mapper;
     private final StatusHistory statusHistory;
+    private final AccountProofCheckRules proofs;
     private final PolicyValues policy;
     private final Clock clock;
 
-    public PayableQueryService(PayableMapper mapper, StatusHistory statusHistory, PolicyValues policy, Clock clock) {
+    public PayableQueryService(PayableMapper mapper, StatusHistory statusHistory, AccountProofCheckRules proofs, PolicyValues policy, Clock clock) {
         this.mapper = mapper;
         this.statusHistory = statusHistory;
+        this.proofs = proofs;
         this.policy = policy;
         this.clock = clock;
     }
@@ -100,7 +102,10 @@ public class PayableQueryService {
         out.put("legalOverdue", nearest != null && nearest.isBefore(today));
         out.put("payableAmt", can.getOrDefault("KRW", BigDecimal.ZERO));   // 원화만. 외화는 amounts
         out.put("uninspectedAmt", wait.getOrDefault("KRW", BigDecimal.ZERO));
-        out.put("amounts", can.keySet().stream().map(c -> Map.of("currencyCd", c, "payableAmt", can.get(c), "uninspectedAmt", wait.get(c))).toList());
+        Map<Object, BigDecimal> back = new HashMap<>();
+        for (Map<String, Object> m : mapper.findRefundable(supplierId)) back.put(m.get("CURRENCY_CD"), new BigDecimal(m.get("AMT").toString()).max(BigDecimal.ZERO));
+        // refundableAmt: 협력사에게 돌려받을 수 있는 돈 = 닫지 않은 차감과 되돌린 줄 - 이미 돌려받은 돈 (WC-446 A)
+        out.put("amounts", can.keySet().stream().map(c -> Map.of("currencyCd", c, "payableAmt", can.get(c), "uninspectedAmt", wait.get(c), "refundableAmt", back.getOrDefault(c, BigDecimal.ZERO))).toList());
         out.put("deliveries", ds);
         out.put("ledgers", ls);
         return out;
@@ -119,7 +124,10 @@ public class PayableQueryService {
         LocalDate today = LocalDate.now(clock);
         PaymentFilter f = new PaymentFilter(no == null || no.isBlank() ? null : no.strip(), supplierId, status, from, to, approver, dueWithinDays == null ? null : today.plusDays(Math.clamp(dueWithinDays, 0, 60)));
         List<Map<String, Object>> items = CamelRows.all(mapper.findPayments(f, s, (long) (p - 1) * s));
-        for (Map<String, Object> x : items) deadline(x, today);
+        for (Map<String, Object> x : items) {
+            nettingDue(x);
+            deadline(x, today);
+        }
         return new Page(p, s, mapper.countPayments(f), CamelRows.one(mapper.findPaymentAlerts(today)), items);
     }
 
@@ -133,6 +141,7 @@ public class PayableQueryService {
         long id = paymentId(paymentNo);
         Map<String, Object> d = CamelRows.one(mapper.findPayment(id));
         String st = (String) d.get("supplierPaymentStatusCd");
+        nettingDue(d);
         deadline(d, LocalDate.now(clock));
         // 이체 번호는 송금을 시작한 사람만 본다. 응답이 끊겨 다시 열어도 같은 번호가 보인다
         StatusHistRow sending = d.get("transferReferenceNo") == null ? null : statusHistory.last("SCM_SUPPLIER_PAYMENT", id, "SUPPLIER_PAYMENT_STATUS_CD", "SENDING");
@@ -169,8 +178,13 @@ public class PayableQueryService {
             if ("APPROVED".equals(st)) a.put("startTransfer", mine);
             if (Set.of("SENDING", "RESULT_UNKNOWN").contains(st)) a.put("complete", mine);
             if ("SENDING".equals(st)) a.put("markUnknown", mine);
-            if (Set.of("SENDING", "RESULT_UNKNOWN", "PAID").contains(st)) a.put("fail", mine);
+            if (Set.of("SENDING", "RESULT_UNKNOWN", "PAID").contains(st) && !"NETTING".equals(d.get("supplierPaymentTypeCd"))) a.put("fail", mine);
         }
+        Boolean failed = proofs.paymentFailed(id);   // 승인한 계좌나 금액과 다름. 키가 없어 볼 수 없으면 null (WC-457 A)
+        d.put("accountProofFailed", failed);
+        if (!Boolean.FALSE.equals(failed)) for (String k : List.of("approve", "startTransfer"))
+            if (a.containsKey(k)) a.put(k, failed == null ? "계좌를 확인하는 키가 서버에 없어 처리할 수 없습니다." : AccountProof.BLOCKED);
+        if (Boolean.TRUE.equals(failed) && a.containsKey("sendBack")) a.put("sendBack", "승인한 때와 달라진 지급입니다. 되살리지 말고 취소한 뒤 새 지급을 만드세요.");
         d.put("actions", a);
         return d;
     }
@@ -183,6 +197,14 @@ public class PayableQueryService {
             JsonNode id = a.get(who + "AdminUserId");
             if (id != null && !id.isNull()) ((ObjectNode) a).put(who + "AdminNm", names.computeIfAbsent(id.asLong(), mapper::findAdminNm));
         }
+    }
+
+    /** 서로 지움은 기한 칸이 비어 있다. 담은 대금에서 다시 세어, 기한을 넘긴 사실이 가려지지 않게 한다 */
+    private void nettingDue(Map<String, Object> p) {
+        if (!"NETTING".equals(p.get("supplierPaymentTypeCd"))) return;
+        List<Long> ids = mapper.findLedgersOfPayment(paymentId((String) p.get("supplierPaymentNo"))).stream().map(l -> ((Number) l.get("PURCHASE_LEDGER_ID")).longValue()).toList();
+        PaymentDue due = ids.isEmpty() ? null : PaymentDue.of(mapper.findSubcontractReceiptDates(ids), mapper.findAgreedInvoiceDay(((Number) p.get("supplierVendorId")).longValue()), policy.number(PolicyKey.SOURCING_SUBCONTRACT_PAYMENT_DUE_DAYS));
+        if (due != null) p.put("legalDueDt", due.legalDueDt());
     }
 
     private static void deadline(Map<String, Object> p, LocalDate today) {

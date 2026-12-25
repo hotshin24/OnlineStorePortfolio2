@@ -6,6 +6,7 @@ import com.shop.importing.service.CargoShipmentService.Item;
 import com.shop.importing.service.CargoShipmentService.QtyFix;
 import com.shop.importing.service.ExchangeRateService;
 import com.shop.importing.service.LandedCostChargeService;
+import com.shop.landedcost.service.FreightEstimateService;
 import com.shop.payable.service.SupplierPaymentService.Evidence;
 import com.shop.payable.service.SupplierPaymentService.PaymentForm;
 import com.shop.production.service.ProductionPlanService;
@@ -37,6 +38,8 @@ class ForeignPurchaseTest extends PayableTestSupport {
     @Autowired CargoShipmentService cargo;
     @Autowired ProductionPlanService plans;
     @Autowired LandedCostChargeService charges;
+    @Autowired FreightEstimateService estimates;
+    @Autowired com.shop.cargoloss.CargoLossClaimService claims;
     @Autowired com.shop.payable.service.PurchaseLedgerService ledgerService;
 
     @Test
@@ -124,6 +127,99 @@ class ForeignPurchaseTest extends PayableTestSupport {
     }
 
     @Test
+    @DisplayName("꼭 와야 할 비용 (WC-454): FOB 60벌은 검수가 끝나도 임시다. 운임만 와도, 통관만 끝나도 임시이고 관세 청구까지 오면 확정된다. 운임을 취소했으면 온 것이 아니다")
+    void waitsForCharges() {
+        long sp = overseas("FOB");
+        long[] s = shipped(sp, "FOB", 60);
+        inspect(receive(last, 60), last, 60);
+        assertThat(costs()).as("운임이 0원으로 확정되면 안 된다").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        long wrong = charge(s[0], "SEA_FREIGHT", 90_000);
+        long v = jdbc.queryForObject("SELECT ROW_VER FROM SCM_LANDED_COST_CHARGE WHERE LANDED_COST_CHARGE_ID = ?", Long.class, wrong);
+        as(CLERK, () -> { charges.cancel(wrong, v, "다른 배의 청구"); return null; });
+        clear(s, 104_250);
+        charge(s[0], "CUSTOMS_DUTY", 104_250);
+        assertThat(costs()).as("운임을 취소했으므로 아직 임시").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        charge(s[0], "SEA_FREIGHT", 60_000);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1214250 20237.5000");   // 1,050,000 + 104,250 + 60,000
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_LANDED_COST_CHARGE WHERE CARGO_SHIPMENT_ID = ? AND CHARGE_STATUS_CD = 'ALLOCATED'", Integer.class, s[0])).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("운임 추정 (WC-454): 100벌을 실은 배의 견적 828,000원에서 도착한 60벌에는 496,800원만 넣는다. 승인 전과 자기 승인으로는 원가에 들어가지 않고, 승인해도 임시다. 청구서가 오면 금액만 바뀌고 기록은 남는다")
+    void freightEstimate() {
+        long[] s = shipped(overseas("FOB"), "FOB", 100);
+        String no = last;
+        var quote = new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "q-1201", dec(828_000));
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);   // 도착한 물건이 없음
+        inspect(receive(no, 60), no, 60);
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, null), ErrorCode.LANDED_COST_CHARGE_INPUT_INVALID);
+        assertThat(as(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF)).get("proposedAmt").toString()).isEqualTo("496800");
+        assertThat(costs()).as("승인 전").containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        code(CLERK, () -> estimates.approve(CLERK, s[0], "Q-1201", dec(496_800)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        code(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(500_000)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        as(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(496_800)));
+        assertThat(costs()).as("승인해도 임시").containsExactly("PROVISIONAL 60 1546800 25780.0000");
+        clear(s, 0);
+        assertThat(costs()).as("추정은 온 것으로 치지 않는다").containsExactly("PROVISIONAL 60 1546800 25780.0000");
+
+        inspect(receive(no, 40), no, 40);
+        code(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "Q-9999", dec(700_000)), PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        assertThat(as(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF)).get("proposedAmt").toString()).as("나중에 온 40벌은 남은 몫").isEqualTo("331200");
+        as(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1201", dec(331_200)));
+
+        charge(s[0], "SEA_FREIGHT", 861_000);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1566600 26110.0000", "CONFIRMED 40 1044400 26110.0000");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ? AND JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.SEA_FREIGHT.\"추정\".\"문서번호\"')) = 'Q-1201'", Integer.class, s[1])).isEqualTo(2);
+        code(CLERK, () -> estimates.request(CLERK, s[0], quote, PDF), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+    }
+
+    @Test
+    @DisplayName("추정을 거두면 원가도 처음으로 돌아가고 다른 견적서로 다시 넣을 수 있다. 두 사람이 함께 승인해도 한 번이다")
+    void withdrawEstimate() throws Exception {
+        long[] s = shipped(overseas("FOB"), "FOB", 60);
+        receive(last, 60);
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("SEA_FREIGHT", "QUOTE", "Q-1", dec(60_000)), PDF));
+        assertThat(both(OTHER, () -> estimates.approve(OTHER, s[0], "Q-1", dec(60_000)), BOSS, () -> estimates.approve(BOSS, s[0], "Q-1", dec(60_000)))).filteredOn(x -> x == ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT).hasSize(1);
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1110000 18500.0000");
+        as(CLERK, () -> estimates.remove(CLERK, s[0], false, "견적서를 잘못 골랐다"));
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-2", dec(90_000)), PDF));
+        as(BOSS, () -> estimates.remove(BOSS, s[0], true, "계약서의 금액과 다르다"));
+        assertThat(jdbc.queryForObject("SELECT CONCAT(JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.SEA_FREIGHT.\"지난추정\"[0].\"까닭\"')), ' / ', JSON_UNQUOTE(JSON_EXTRACT(LANDED_COST_JSON, '$.AIR_FREIGHT.\"지난추정\"[0].\"판단\"')), ' ',"
+                + " JSON_EXTRACT(LANDED_COST_JSON, '$.AIR_FREIGHT.\"지난추정\"[0].\"판단관리자\"')) FROM SCM_RECEIPT_COST WHERE CARGO_SHIPMENT_ITEM_ID = ?", String.class, s[1])).isEqualTo("견적서를 잘못 골랐다 / 반려 " + BOSS);
+        // 승인 권한이 있는 사람도 자기가 넣은 것은 승인하지 못한다
+        as(BOSS, () -> estimates.request(BOSS, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-3", dec(80_000)), PDF));
+        code(BOSS, () -> estimates.approve(BOSS, s[0], "C-3", dec(80_000)), ErrorCode.LANDED_COST_CHARGE_STATE_CONFLICT);
+        as(CLERK, () -> estimates.remove(CLERK, s[0], false, "다시 넣음"));
+        as(CLERK, () -> estimates.request(CLERK, s[0], new FreightEstimateService.Form("AIR_FREIGHT", "CONTRACT", "C-2", dec(90_000)), PDF));
+        assertThat(estimates.view(s[0], CLERK)).containsEntry("approvable", false).containsEntry("documentNo", "C-2");
+        assertThat(estimates.view(s[0], OTHER)).containsEntry("approvable", true);
+    }
+
+    @Test
+    @DisplayName("CIF는 운임이 물건값에 들어 있다: 통관 전에는 임시이고, 신고필증의 관세가 0원이면 통관을 끝내는 순간 확정된다")
+    void cifWithoutDuty() {
+        long[] s = shipped(overseas("CIF"), "CIF", 60);
+        inspect(receive(last, 60), last, 60);
+        assertThat(costs()).containsExactly("PROVISIONAL 60 1050000 17500.0000");
+        clear(s, 0);
+        assertThat(costs()).containsExactly("CONFIRMED 60 1050000 17500.0000");
+    }
+
+    @Test
+    @DisplayName("마지막 검수와 마지막 청구가 동시에 와도 한 번만 확정되고, 어느 쪽도 확정하지 않는 일이 없다")
+    void lastInspectionAndLastCharge() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            long[] s = shipped(overseas("FOB"), "FOB", 60);
+            clear(s, 0);
+            String no = last, rc = receive(no, 60);
+            assertThat(both(CLERK, () -> { inspect(rc, no, 60); return "검수"; }, CLERK, () -> charge(s[0], "SEA_FREIGHT", 60_000))).noneMatch(x -> x instanceof ErrorCode);
+            assertThat(costs().getLast()).isEqualTo("CONFIRMED 60 1110000 18500.0000");
+            assertThat(jdbc.queryForObject("SELECT CHARGE_STATUS_CD FROM SCM_LANDED_COST_CHARGE WHERE CARGO_SHIPMENT_ID = ?", String.class, s[0])).isEqualTo("ALLOCATED");
+        }
+    }
+
+    @Test
     @DisplayName("외화 지급 (WC-439 A): 계약이 선적 기준이면 도착 전에도 750달러를 치른다. 인보이스에는 세액이 없고, 완료에는 은행에서 나간 실제 원화가 있어야 하며, 돌아오면 비운다")
     void payOnShipment() {
         long sp = overseas("FOB");
@@ -198,6 +294,111 @@ class ForeignPurchaseTest extends PayableTestSupport {
     private static VendorReturnService.ReturnForm cut(long delivery, String amt) { return new VendorReturnService.ReturnForm(delivery, "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, new BigDecimal(amt), null); }
 
     private long rv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_VENDOR_RETURN WHERE VENDOR_RETURN_NO = ?", Long.class, no); }
+
+    private String last;
+
+    /** 확정한 발주를 실은 배: 선적 번호, 상품 줄 번호, 물건의 원화 */
+    @Test
+    @DisplayName("운송 손실 청구 (WC-453): 60벌 중 3벌 37.5달러를 보험사에 청구한다. 증빙과 다른 사람의 승인이 있어야 낼 수 있고, 덜 인정하면 까닭이 있어야 하며, 낸 뒤에는 취소하지 못한다")
+    void cargoLossClaim() {
+        long[] s = shipped(overseas("FOB"), "FOB", 60);
+        long insurer = vendor("CARGO_INSURER");
+        code(CLERK, () -> claims.create(loss(s, "INSURANCE", s[2], 3, "37.5")), ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);   // 포워더에게 보험금
+        code(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 61, "37.5")), ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);
+        String no = as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 3, "37.5")));
+        assertThat(no).matches("LC2612-\\d{4}");
+        assertThat(claim(no)).isEqualTo("DRAFT 37.5000 1400.000000 52500");
+        code(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 5, "10")), ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 같은 상품을 같은 유형으로 두 번
+        as(CLERK, () -> claims.create(loss(s, "CARRIER_COMPENSATION", s[2], 60, "10")));   // 유형이 다르면 함께 청구할 수 있다
+
+        code(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 증빙 없음
+        as(CLERK, () -> claims.addEvidence(CLERK, no, cv(no), "LOSS_REPORT", PDF));
+        code(OTHER, () -> { claims.approve(OTHER, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 요청 전
+        as(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; });
+        code(CLERK, () -> { claims.change(no, cv(no), loss(s, "INSURANCE", insurer, 3, "9999")); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
+        code(CLERK, () -> { claims.approve(CLERK, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 자기 승인
+        code(BOSS, () -> { claims.sendBack(BOSS, no, cv(no), "내 요청이 아님", true); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
+        as(OTHER, () -> { claims.sendBack(OTHER, no, cv(no), "금액을 다시 보세요", false); return null; });
+        as(CLERK, () -> { claims.change(no, cv(no), loss(s, "INSURANCE", insurer, 4, "50")); return null; });
+        as(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; });
+        code(CLERK, () -> { claims.submit(no, cv(no), NOW.toLocalDate(), null); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 승인 전
+        as(OTHER, () -> { claims.approve(OTHER, no, cv(no)); return null; });
+        as(CLERK, () -> { claims.submit(no, cv(no), NOW.toLocalDate(), "INS-1"); return null; });
+        assertThat(claim(no)).isEqualTo("SUBMITTED 50.0000 1400.000000 70000");
+        code(CLERK, () -> { claims.cancel(no, cv(no), "잘못 냄"); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
+        code(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("30"), NOW.toLocalDate(), " ", null); return null; }, ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);
+        as(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("30"), NOW.toLocalDate(), "자기부담금 20달러", null); return null; });
+        as(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("35"), NOW.toLocalDate(), "다시 심사", null); return null; });
+        assertThat(jdbc.queryForList("SELECT COALESCE(STATUS_CHANGE_REASON_CN, '-') FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND TARGET_ROW_ID = (SELECT CARGO_LOSS_CLAIM_ID FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = ?) ORDER BY STATUS_HIST_ID", String.class, no))
+                .as("앞의 답과 누가 무엇을 했는지가 남는다").containsExactly("-", "승인 요청 (관리자 21)", "반려 (관리자 22): 금액을 다시 보세요", "승인 요청 (관리자 21)", "승인 (관리자 22)", "-", "-", "앞의 답 30 (2026-12-06)");
+        Map<String, Object> d = claims.detail(no, OTHER, true, true);
+        assertThat(d).containsEntry("requestedByMe", false).doesNotContainKeys("lossItem", "lossItemJson", "evidence", "evidenceJson", "requestedByAdminUserId");
+        assertThat((List<?>) d.get("items")).hasSize(1);
+        assertThat(List.of(d.toString(), claims.list(null, null, s[0], null, 1, 50).toString())).as("파일이 놓인 자리는 나가지 않는다").noneMatch(x -> x.contains("fileRef") || x.contains("sha256") || x.contains(".pdf"));
+        assertThat((List<?>) d.get("otherClaims")).hasSize(1);
+        assertThat(claims.evidenceFile(no, 1)).isEqualTo(PDF);
+        assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, 1, 50).get("items"))).hasSize(1);
+
+        assertThat(((List<?>) claims.options().get("counterparties")).toString()).contains("CARGO_INSURER", "FORWARDER");
+
+        // 덜 받고 종결한 청구는 살아 있는 청구가 아니다. 종결의 API는 정산 서버 뒤에 생기므로 여기서는 행을 바꾼다
+        jdbc.update("UPDATE SCM_CARGO_LOSS_CLAIM SET LOSS_CLAIM_STATUS_CD = 'CLOSED_SHORT', CLOSED_AT = ?, CLOSE_REASON_CN = '잘못 청구함', CLOSE_APPROVED_BY_ADMIN_USER_ID = ? WHERE CARGO_LOSS_CLAIM_NO = ?", NOW, BOSS, no);
+        assertThat(as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 60, "900")))).isNotEqualTo(no);
+    }
+
+    @Test
+    @DisplayName("운송 손실 청구의 동시 처리: 같은 손실을 두 사람이 함께 청구하면 하나만 되고, 취소하면 다시 청구할 수 있다. 두 사람이 함께 승인해도 한 번이다")
+    void cargoLossClaimTogether() throws Exception {
+        long[] s = shipped(overseas("FOB"), "FOB", 60);
+        long insurer = vendor("CARGO_INSURER");
+        assertThat(both(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")), OTHER, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")))).containsOnlyOnce(ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
+        String first = jdbc.queryForObject("SELECT MAX(CARGO_LOSS_CLAIM_NO) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_SHIPMENT_ID = ?", String.class, s[0]);
+        as(CLERK, () -> { claims.cancel(first, cv(first), "다시 씀"); return null; });
+        String no = as(CLERK, () -> claims.create(loss(s, "INSURANCE", insurer, 40, "500")));
+        as(CLERK, () -> claims.addEvidence(CLERK, no, cv(no), "LOSS_REPORT", PDF));
+        as(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; });
+        long v = cv(no);
+        assertThat(both(OTHER, () -> { claims.approve(OTHER, no, v); return "ok"; }, BOSS, () -> { claims.approve(BOSS, no, v); return "ok"; })).containsExactlyInAnyOrder("ok", ErrorCode.ROW_VERSION_CONFLICT);
+    }
+
+    private com.shop.cargoloss.CargoLossClaimService.Form loss(long[] s, String type, long vendor, int qty, String usd) {
+        return new com.shop.cargoloss.CargoLossClaimService.Form(s[0], type, vendor, NOW.toLocalDate(), "USD", LocalDate.of(2027, 1, 5), "보험 약관 12조", CLERK,
+                List.of(new com.shop.cargoloss.CargoLossClaimService.Item(s[1], qty, new BigDecimal(usd))));
+    }
+
+    private long vendor(String type) {
+        jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '시험 업체', ?, 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(), type);
+        return jdbc.queryForObject("SELECT MAX(EXTERNAL_VENDOR_ID) FROM SYS_EXTERNAL_VENDOR", Long.class);
+    }
+
+    private long cv(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = ?", Long.class, no); }
+
+    private String claim(String no) {
+        return jdbc.queryForObject("SELECT CONCAT(LOSS_CLAIM_STATUS_CD, ' ', CLAIM_FOREIGN_AMT, ' ', CLAIM_EXCHANGE_RATE_VAL, ' ', CLAIM_KRW_AMT) FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = ?", String.class, no);
+    }
+
+    private long[] shipped(long sp, String incoterms, int qty) {
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND APPLY_START_DT = '2026-12-04' AND EXCHANGE_RATE_TYPE_CD = 'BASE_RATE'", Integer.class) == 0) rate("USD", LocalDate.of(2026, 12, 4), "1400");
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCM_EXCHANGE_RATE WHERE CURRENCY_CD = 'USD' AND EXCHANGE_RATE_TYPE_CD = 'CUSTOMS_RATE' AND APPLY_START_DT = '2026-12-06'", Integer.class) == 0) {
+            long cr = as(CLERK, () -> rates.register("USD", "CUSTOMS_RATE", NOW.toLocalDate(), null, NOW.toLocalDate(), new BigDecimal("1390")));
+            as(OTHER, () -> { rates.verify(OTHER, cr); return null; });
+        }
+        last = order(sp, incoterms);
+        var f = bl(plan(last), qty);
+        long ship = as(CLERK, () -> cargo.register(f));
+        return new long[] {ship, jdbc.queryForObject("SELECT CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship), f.forwarderVendorId()};
+    }
+
+    private void clear(long[] s, long duty) {
+        as(CLERK, () -> { cargo.declare(s[0], seen(s[0]), new CargoShipmentService.CustomsForm("12345-26-" + s[1], NOW.toLocalDate(), broker(), dec(1_042_500), dec(duty), dec(114_675), List.of(
+                new CargoShipmentService.CustomsItem(s[1], "6202.40-0000", dec(duty == 0 ? 0 : 10), "세번 확인", dec(1_042_500), dec(0), dec(0), dec(0), dec(0), dec(duty), dec(114_675))))); return null; });
+        as(CLERK, () -> { cargo.clear(s[0], seen(s[0]), NOW.toLocalDate(), null); return null; });
+    }
+
+    private long charge(long ship, String type, long won) {
+        long vendor = jdbc.queryForObject("SELECT " + ("CUSTOMS_DUTY".equals(type) ? "CUSTOMS_BROKER_VENDOR_ID" : "FORWARDER_VENDOR_ID") + " FROM SCM_CARGO_SHIPMENT WHERE CARGO_SHIPMENT_ID = ?", Long.class, ship);
+        return as(CLERK, () -> charges.register(new LandedCostChargeService.Form(vendor, type, ship, null, "KRW", dec(won), null, "INV-" + System.nanoTime(), null, NOW.toLocalDate(), null)));
+    }
 
     private long broker() {
         jdbc.update("INSERT INTO SYS_EXTERNAL_VENDOR (VENDOR_CD, VENDOR_NM, VENDOR_TYPE_CD, USE_YN, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, '관세사', 'CUSTOMS_BROKER', 'Y', 'SYSTEM', 'test')", "T" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
