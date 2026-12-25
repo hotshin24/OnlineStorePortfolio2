@@ -47,6 +47,11 @@ UNITS = [
  # 9번: 리뷰 적립. 번호는 2번이 준 V112~V119에서 씀. 부모(할인 정책 V61, 적립금 원장 V69는 값 참조)가 먼저 있어야 한다
  {'file': 'V112__prm_review_reward.sql', 'basis': '리뷰 PM-408 A (사용자 승인 2026-12-25 11:26)', 'tables': [('rvw', 'PRM_REVIEW_REWARD')]},
  {'file': 'V113__code_prm_review_reward.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
+ # 9번: 고객센터의 나머지 4개. V116(기준 행: 첫 약관·처리방침, 권한, 정책값)은 손으로 쓰는 파일이라 여기에 적지 않는다
+ {'file': 'V114__clm_applicant_legal_document.sql', 'basis': '고객센터 CL-221 A, CL-222 A, CL-204 A, CL-206 A (사용자 승인 2026-12-25 11:33)',
+  'tables': [('cs', x) for x in ('CLM_INQUIRY_APPLICANT', 'CLM_INQUIRY_LEGAL_REQUEST', 'CLM_ANSWER_TEMPLATE', 'CLM_POLICY_DOCUMENT')],
+  'changes': [('CLM_INQUIRY', '*'), ('CLM_INQUIRY_MESSAGE', '*'), ('PRM_REVIEW_MODERATION', '*'), ('SYS_VERIFICATION_CODE', '*'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT'), ('SYS_NOTIFICATION_SEND', 'RECIPIENT_TYPE_CD'), ('SYS_NOTIFICATION_SEND', 'CK_SYS_NOTIFICATION_SEND_RECIPIENT_TYPE_CD')]},
+ {'file': 'V115__code_clm_applicant_legal_document.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
 ]
 
 # 손으로 쓴 기준 행 파일이 넣는 행 가운데 testdata/rows.py에도 있는 것: {테이블: 행을 받아 참·거짓을 주는 함수}
