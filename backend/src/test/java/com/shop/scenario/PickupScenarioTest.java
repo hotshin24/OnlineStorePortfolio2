@@ -287,7 +287,7 @@ class PickupScenarioTest extends PickupShop {
 
     @Test
     @Order(8)
-    @DisplayName("상자는 왔는데 2벌 중 1벌이 없음: 온 1벌은 36,000원을 먼저 환불하고, 없는 1벌은 택배사가 인정해야 36,000원을 환불한다. 배상액 20,000원과 상관없고 재고는 1벌만 는다")
+    @DisplayName("상자는 왔는데 2벌 중 1벌이 없음: 온 1벌은 36,000원을 먼저 환불하고, 없는 1벌은 택배사가 인정해야 36,000원을 환불한다. 배상액 20,000원과 상관없고 재고는 1벌만 는다. 결정을 두 사람이 함께 저장하거나 나중에 고쳐도 환불은 한 번")
     void missingInsideTheBox() {
         Member m = join();
         Placed o = bought(m, 70, 3);
@@ -315,7 +315,35 @@ class PickupScenarioTest extends PickupShop {
         a = admin(WAREHOUSE, "POST", url + "/acceptance", Map.of("caseNo", "CJ-FLOW-1", "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
         a = admin(WAREHOUSE, "POST", url + "/claim", Map.of("amount", 39_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
         moneyIs(o, o.amount(), 36_000);   // 등록하고 청구한 것만으로는 환불하지 않는다
-        admin(WAREHOUSE, "POST", url + "/decision", Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", a.get("rowVersion").asLong()), 200);
+        // 두 사람이 같은 결정을 함께 저장: 하나만 되고 환불도 한 번
+        String decisionUrl = url + "/decision";
+        Map<String, Object> decision = Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", a.get("rowVersion").asLong());
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.function.Supplier<Integer> press = () -> {
+            try {
+                go.await();
+                admin(WAREHOUSE, "POST", decisionUrl, decision, 200);
+                return 1;
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            } catch (AssertionError refused) {
+                return 0;
+            }
+        };
+        var one = java.util.concurrent.CompletableFuture.supplyAsync(press);
+        var two = java.util.concurrent.CompletableFuture.supplyAsync(press);
+        go.countDown();
+        assertThat(one.join() + two.join()).as("저장된 결정").isEqualTo(1);
+        lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
+
+        // 같은 결정을 다시 보내면 거절한다. 잘못 적은 결정을 거절로, 다시 전액 승인으로 고쳐도 이미 한 환불은 늘지도 줄지도 않는다
+        admin(WAREHOUSE, "POST", decisionUrl, decision, 409);
+        String versionOf = "SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?";
+        long accident = a.get("accidentId").asLong();
+        admin(WAREHOUSE, "POST", decisionUrl, Map.of("decisionCd", "APPROVED_PARTIAL", "approvedAmt", 20_000, "at", at, "rowVersion", count(versionOf, accident)), 409);
+        admin(WAREHOUSE, "PUT", decisionUrl, Map.of("decisionCd", "REJECTED", "approvedAmt", 0, "rejectionReason", "다른 건의 답을 잘못 적음", "at", at, "rowVersion", count(versionOf, accident)), 200);
+        lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
+        admin(WAREHOUSE, "PUT", decisionUrl, Map.of("decisionCd", "APPROVED_FULL", "approvedAmt", 39_000, "at", at, "rowVersion", count(versionOf, accident)), 200);
         lossSettled(m, o, c, p, 1, 1, List.of(36_000L, 36_000L));
         finish(m, o);
     }
