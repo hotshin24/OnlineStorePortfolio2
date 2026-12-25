@@ -100,9 +100,11 @@ test("본인 결재 금지: 등록한 사람은 승인 권한이 있어도 막�
 });
 
 // 아래 둘은 20번의 캠페인·쿠폰팩 서버가 있는 판(next 21시 판부터)에서 돈다
-test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", async ({ page }) => {
+test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", async ({ page, browser, admin, baseURL }) => {
   const name = `캠페인 ${code()}`, policyName = `묶을 할인 ${code()}`;
-  const no = await register(page, policyName, code(), at(3600_000));
+  const md = await browser.newContext({ storageState: MD_STATE, baseURL });
+  const no = await register(await md.newPage(), policyName, code(), at(3600_000));
+  await md.close();
   await page.goto("/campaigns");
   await page.getByRole("button", { name: "캠페인 등록" }).click();
   const d = dialog(page, "캠페인 등록");
@@ -117,6 +119,11 @@ test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", asy
   await expect(detail.getByRole("heading", { level: 2, name: new RegExp(name) })).toBeVisible();
   await detail.getByRole("button", { name: "할인 묶기" }).click();
   await dialog(page, "할인 묶기").getByRole("textbox").fill(no);
+  // 결재를 기다리는 할인은 묶지 못하고, 창과 쓴 번호가 남는다. 승인된 뒤에는 그 창에서 그대로 묶인다
+  await dialog(page, "할인 묶기").getByRole("button", { name: "묶기", exact: true }).click();
+  await expect(dialog(page, "할인 묶기").getByRole("alert")).toContainText("결재를 기다리는 할인입니다");
+  const { policy } = await admin.call<{ policy: { rowVer: number } }>("GET", `/api/admin/discount-policies/${no}`);
+  await admin.call("POST", `/api/admin/discount-policies/${no}/approve`, { rowVer: policy.rowVer, comment: null });
   await dialog(page, "할인 묶기").getByRole("button", { name: "묶기", exact: true }).click();
   await expect(detail.getByText(policyName)).toBeVisible();
   await expect(detail.getByText("1,000,000원").first()).toBeVisible();
@@ -127,7 +134,7 @@ test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", asy
   await detail.getByRole("button", { name: "확정", exact: true }).click();
   await dialog(page, "캠페인 확정").getByRole("button", { name: "확정", exact: true }).click();
   await expect(page.getByText("확정했습니다.", { exact: true })).toBeVisible();
-  await detail.getByRole("button", { name: "취소하기", exact: true }).click();
+  await detail.getByRole("button", { name: "취소", exact: true }).click();
   await dialog(page, "캠페인 취소").getByRole("textbox", { name: /^까닭/ }).fill("화면 시험");
   await dialog(page, "캠페인 취소").getByRole("button", { name: "취소하기", exact: true }).click();
   await expect(page.getByText("취소했습니다.", { exact: true })).toBeVisible();

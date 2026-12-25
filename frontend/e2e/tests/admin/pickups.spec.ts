@@ -42,7 +42,7 @@ test("회수: 요청 → 접수 → 도착 → 하나 덜 셈 → 정정, 송장
   await shot(page, "접수");
   const box = page.getByRole("article", { name: /^박스 / });
   const tracking = (await box.getAttribute("aria-label"))!.replace("박스 ", "");
-  await expect(page.getByRole("button", { name: "택배 접수", exact: true })).toBeHidden();   // 다 접수했으면 다시 접수하지 못한다
+  await expect(page.getByRole("button", { name: "택배 접수", exact: true })).toBeDisabled();   // 다 접수했으면 다시 접수하지 못한다
 
   // 화면은 분까지만 받으므로 접수한 분이 지난 뒤에 도착을 적는다
   await page.waitForTimeout(60_000 - (Date.now() % 60_000) + 1_000);
@@ -92,6 +92,6 @@ test("회수 취소: 접수 취소 뒤 고객 직접 발송으로 끝내고, 확
   await c.getByRole("checkbox").check();
   await ok.click();
   await expect(page.getByText("회수를 취소했습니다.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "택배 접수", exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "택배 접수", exact: true })).toBeDisabled();
   await shot(page, "취소");
 });
