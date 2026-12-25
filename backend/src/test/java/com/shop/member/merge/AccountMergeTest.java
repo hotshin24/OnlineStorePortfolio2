@@ -401,6 +401,20 @@ class AccountMergeTest {
     }
 
     @Test
+    @DisplayName("태그: 병합이 태그 정리를 부른다. 맞춤 기획전 동의가 한쪽에만 있었으면 남는 계정의 구매 태그도 떨어지고, 둘 다 있었으면 그대로다. 없어지는 계정에는 남지 않는다")
+    void tags() {
+        for (boolean both : new boolean[] {false, true}) {
+            members();
+            for (long m : both ? new long[] {s, t} : new long[] {t})
+                jdbc.update("INSERT INTO MBR_CONSENT (MEMBER_ID, CONSENT_ITEM_CD, AGREED_YN, TERMS_VER, CONSENT_CHANGED_AT, CONSENT_PATH_CD, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, 'PERSONALIZED_EXHIBITION', 'Y', '2026-01-01', NOW(6), 'MY_PAGE', 'MEMBER', ?)", m, m);
+            for (long m : new long[] {s, t}) copy("MBR_MEMBER_TAG", "MEMBER_TAG_ID = 1", with("MEMBER_ID", m));
+            merge();
+            assertThat(count("MBR_MEMBER_TAG", s)).isZero();
+            assertThat(jdbc.queryForObject("SELECT COALESCE(TAG_RELEASE_REASON_CD, 'OPEN') FROM MBR_MEMBER_TAG WHERE MEMBER_ID = ?", String.class, t)).isEqualTo(both ? "OPEN" : "PERSONALIZATION_OFF");
+        }
+    }
+
+    @Test
     @DisplayName("쿠폰 1인 한도: 두 계정이 받은 수가 한도를 넘으면 없어지는 계정의 쓰지 않은 쿠폰부터 회수한다")
     void couponLimit() {
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_RULE SET PER_MEMBER_ISSUE_LIMIT_QTY = 2, PER_MEMBER_LIMIT_PERIOD_CD = 'ALL' WHERE DISCOUNT_POLICY_ID = 102");
@@ -567,11 +581,11 @@ class AccountMergeTest {
     void everyTableIsDecided() {
         Set<String> decided = Set.of(
                 "CLM_CLAIM", "CLM_INQUIRY", "CLM_PRODUCT_QNA", "DLV_SHIPMENT_REQUEST", "MBR_DELIVERY_ADDRESS", "MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT", "MBR_LOGIN_ACCOUNT",
-                "MBR_PRODUCT_NOTIFICATION_REQUEST", "MBR_SANCTION", "MBR_WISHLIST_ITEM", "ORD_CART", "ORD_ORDER", "PAY_DEPOSIT_LEDGER", "PAY_DEPOSIT_PAYOUT_REQUEST", "PAY_PAYMENT",
+                "MBR_PRODUCT_NOTIFICATION_REQUEST", "MBR_SANCTION", "MBR_WISHLIST_ITEM", "MBR_MEMBER_TAG", "ORD_CART", "ORD_ORDER", "PAY_DEPOSIT_LEDGER", "PAY_DEPOSIT_PAYOUT_REQUEST", "PAY_PAYMENT",
                 "PAY_POINT_LEDGER", "PRM_MEMBER_COUPON", "PRM_REVIEW", "PRM_REVIEW_HELPFUL", "PRM_REVIEW_REPORT", "SYS_NOTIFICATION_SEND",      // 옮김
                 "MBR_CONSENT", "MBR_DEVICE_SESSION", "MBR_MEMBER", "MBR_MEMBER_DETAIL", "MBR_MEMBER_ELIGIBILITY", "MBR_MEMBER_SETTING", "MBR_PREFERENCE", "SYS_AI_CONVERSATION", "SYS_AI_RUN",   // 합치거나 비움
                 "MBR_ACCOUNT_MERGE_HIST", "MBR_EXTERNAL_IDENTITY_LOG", "MBR_JOIN_ATTRIBUTION", "MBR_MEMBER_GRADE_CHANGE_HIST", "PAY_RECONCILIATION_MISMATCH",
-                "PRM_MEMBER_COUPON_HIST", "PRM_REVIEW_REWARD", "MBR_EMPLOYEE_ELIGIBILITY_TERMINATION", "MBR_MEMBER_TAG", "SYS_PII_ARCHIVE",                                                                                    // 그때의 기록이라 옛 회원에 둠
+                "PRM_MEMBER_COUPON_HIST", "PRM_REVIEW_REWARD", "MBR_EMPLOYEE_ELIGIBILITY_TERMINATION", "SYS_PII_ARCHIVE",                                                                                    // 그때의 기록이라 옛 회원에 둠
                 "MBR_LEGAL_GUARDIAN_CONSENT", "MBR_PROFILE_IMAGE", "MBR_SAVED_PAYMENT_METHOD");                                                 // 있으면 막음
         assertThat(jdbc.queryForList("SELECT DISTINCT TABLE_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME LIKE '%MEMBER\\_ID'", String.class))
                 .allSatisfy(x -> assertThat(decided).contains(x));

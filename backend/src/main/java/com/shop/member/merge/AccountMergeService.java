@@ -101,13 +101,14 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
     private final AiMemberSupport ai;
     private final StatusHistory history;
     private final ObjectProvider<MemberMergeListener> listeners;
+    private final com.shop.member.tag.MemberTagCleaner tags;
     private final ObjectProvider<com.shop.member.service.ConsentChangeListener> consentListeners;
     private final ObjectMapper json;
     private final Clock clock;
     private final TransactionTemplate tx;
 
     public AccountMergeService(MergeMapper mapper, MergeEvidenceStore evidences, EvidenceExtensions extensions, BatchRunner runner, MemberAccountMapper members, MemberGradeMapper grades, ConsentMapper consents, MemberSettingMapper settings, SanctionService sanctions,
-                               SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, ObjectProvider<com.shop.member.service.ConsentChangeListener> consentListeners, ObjectMapper json, Clock clock,
+                               SocialLoginService social, AiMemberSupport ai, StatusHistory history, ObjectProvider<MemberMergeListener> listeners, com.shop.member.tag.MemberTagCleaner tags, ObjectProvider<com.shop.member.service.ConsentChangeListener> consentListeners, ObjectMapper json, Clock clock,
                                PlatformTransactionManager tm) {
         this.mapper = mapper;
         this.evidences = evidences;
@@ -122,6 +123,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         this.ai = ai;
         this.history = history;
         this.listeners = listeners;
+        this.tags = tags;
         this.consentListeners = consentListeners;
         this.json = json;
         this.clock = clock;
@@ -369,6 +371,7 @@ public class AccountMergeService implements com.shop.member.social.SocialRevokeF
         h.mergedEmployeeDiscountAmt = moveEmployeeLimits(s, t, now, w);
         moveGrade(s, t, now);
         moveConsents(s, t, now);
+        seen.put("memberTags", tags.merge(s, t, now));   // 동의를 정리한 뒤에
         moveLists(s, t, seen, w);
         moveLogins(s, t, w);
         listeners.forEach(l -> {
