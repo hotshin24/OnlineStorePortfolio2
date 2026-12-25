@@ -15,7 +15,8 @@ s = importlib.util.spec_from_file_location('bat', os.path.join(R, 'bat', 'data.p
 q = lambda x: 'NULL' if x in (None, '') else str(x) if isinstance(x, int) else "'" + str(x).replace("'", "''") + "'"
 row = lambda *a: '(' + ', '.join(map(q, a)) + ", 'SYSTEM', '" + V + "')"
 J = [j for j in B.JOBS if j[0].startswith('MBR_PRODUCT_NOTIFICATION_')]; assert len(J) == 2
-RS = '[예시몰] 기다리시던 #{상품명} #{옵션명}이(가) 다시 들어왔습니다. 수량이 적어 곧 품절될 수 있습니다. 내 계정에서 신청을 취소할 수 있습니다.'
+# 재고 상태만 알리고 구매를 권하는 말은 쓰지 않는다 (사용자 2026-12-25). 광고성인지의 경계는 [확인 필요: 법무]
+RS = '[예시몰] 재입고 알림을 신청하신 #{상품명} #{옵션명}이(가) 다시 들어왔습니다. 신청은 내 계정에서 취소할 수 있습니다.'
 LA = '[예시몰] 신청하신 #{상품명} #{컬러명}의 판매가 시작되었습니다. 내 계정에서 신청을 취소할 수 있습니다.'
 o = ['-- V101__mbr_product_notification_seed.sql: 재입고 알림 정책값 4개, 배치 작업 2개, 알림 문구 2개', '-- tools/pdfgen/cols/seed_p3.py가 단일 출처에서 만든다. 손으로 고치지 않는다.',
      '-- 근거: 회원 C-402 A(사용자 승인 2026-12-25 08:26), 상품 R-1 B, R-3 B~R-5 B, 재고 5-5 B, 회원 C-249 A.',

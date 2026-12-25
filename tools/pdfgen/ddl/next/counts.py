@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'pdfgen', 'ddl')); import gen_nex
 want = [(r'(assertThat\(fks\)\.isEqualTo\()\d+', len(N.state(os.path.join(ROOT, 'db', 'migration'))[1])),
         (r'(applied\(\)\)\.hasSize\()\d+', len(fs)), (r'(assertThat\(tables\)\.isEqualTo\()\d+', len(re.findall(r'(?m)^CREATE TABLE ', allq))),
         *[(rf'(COUNT\(\*\) FROM {t}(?: WHERE USE_YN[^;]*?)?", Integer\.class\)\)\.isEqualTo\()\d+', n[t]) for t in
-          ('SYS_CODE_GROUP', 'SYS_CODE', 'SYS_CODE_GROUP_COLUMN', 'SYS_BATCH_JOB', 'SYS_ADMIN_PERMISSION', 'SYS_ADMIN_ROLE_PERMISSION', 'SYS_NOTIFICATION_TEMPLATE')]]
+          ('SYS_CODE_GROUP', 'SYS_CODE', 'SYS_CODE_GROUP_COLUMN', 'SYS_BATCH_JOB', 'SYS_ADMIN_ROLE', 'SYS_ADMIN_PERMISSION', 'SYS_ADMIN_ROLE_PERMISSION', 'SYS_NOTIFICATION_TEMPLATE')]]
 s = open(T, encoding='utf-8').read(); fix = '--fix' in sys.argv; bad = 0
 if fix: s = re.sub(r'<<<<<<< [^\n]*\n(.*?)=======\n.*?>>>>>>> [^\n]*\n', r'\1', s, flags=re.S)
 for p, v in want:
