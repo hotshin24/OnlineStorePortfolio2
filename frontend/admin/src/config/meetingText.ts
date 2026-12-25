@@ -4,7 +4,7 @@ export type AgentFace = { name: string; icon: "chief" | "price" | "sales" | "sto
 
 /** color: 막대와 아이콘, ink: 흰 바탕의 글자(대비 5 이상), onNavy: 남색 위의 큰 수(대비 6 이상) */
 export const AGENT_FACE: Record<string, AgentFace> = {
-  OPERATIONS_MEETING: { name: "AI 회의 진행자", icon: "chief", color: "var(--c-text)", ink: "var(--c-text)", onNavy: "var(--c-on-hero)", target: "업무 배정", done: "업무 배정 완료" },
+  OPERATIONS_MEETING: { name: "총괄 에이전트", icon: "chief", color: "var(--c-text)", ink: "var(--c-text)", onNavy: "var(--c-on-hero)", target: "업무 배정", done: "업무 배정 완료" },
   PRICE_REVIEW: { name: "가격 심사 에이전트", icon: "price", color: "var(--c-series-1)", ink: "var(--c-ink-1)", onNavy: "var(--c-hero-1)", target: "가격 변경 요청", done: "가격 변경 요청 조회 완료" },
   SALES_ANALYST: { name: "매출 분석 에이전트", icon: "sales", color: "var(--c-series-2)", ink: "var(--c-ink-2)", onNavy: "var(--c-hero-2)", target: "매출 · 상품 판매 순위", done: "판매 통계 조회 완료" },
   OPERATIONS_ASSISTANT: { name: "재고·운영 에이전트", icon: "stock", color: "var(--c-series-3)", ink: "var(--c-ink-3)", onNavy: "var(--c-hero-3)", target: "주문 · 출고 · 재고", done: "운영 자료 조회 완료" },
@@ -21,6 +21,7 @@ const TOOL_NAME: Record<string, string> = {
 export const TEXT = {
   title: "AI 운영 회의실",
   note: "전문 에이전트가 자료를 나누어 조회하고 하나의 보고서로 정리합니다. 조회만 하며 승인이나 재실행은 하지 않습니다.",
+  person: "회의 진행자", checkName: "위반이 나온 검사",
   agents: "전문 에이전트",
   assigning: "업무를 배정하고 있습니다",
   /** others: 다 읽고 끝난 것이 아닌 에이전트마다의 말. 실패를 "완료"에 넣지 않는다 (HX-32) */
@@ -43,7 +44,7 @@ export const TEXT = {
   /** "정상"은 쓰지 않는다: 대상 검증이 모두 끝났는지를 서버가 아직 주지 않는다 */
   violated: (n: number) => `위반이 나온 검사 ${n}개`, unverified: (n: number) => `확인하지 못한 검사 ${n}개`, runFailed: (n: number) => `실행 실패 ${n}건`,
   notNormal: "해당 항목은 정상으로 판정되지 않았습니다.",
-  rule: "교차 분석 · 업무 규칙",
+  rule: "서버가 확인한 결과",
   ruleLong: "업무 규칙 기반 교차 분석",
   incomplete: "종합 분석 미완료",
   // 모델이 자료의 줄을 빠뜨려도 비어 보인다 (STB-158). "없다"고 단정하지 않는다
@@ -67,10 +68,10 @@ export const TEXT = {
   ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "가짜 모델 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
-  round: (n: number) => `${n}차`, human: "사람의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
-  phase: (again: boolean, n: number, merging: boolean) => (merging ? "진행자가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다` : "진행자가 조사할 에이전트를 고르고 있습니다"),
+  round: (n: number) => `${n}차`, human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
+  phase: (again: boolean, n: number, merging: boolean) => (merging ? "총괄 에이전트가 결과를 모으고 있습니다" : n ? `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사하고 있습니다` : "총괄 에이전트가 맡길 업무를 정하고 있습니다"),
   phaseDone: (again: boolean, n: number) => `AI 에이전트 ${n}개가 ${again ? "다시 " : ""}조사했습니다`,
-  absent: "이번 회차에 참여하지 않음",
+  absent: "이번 회차 미참여",
   fresh: "앞 회차를 이어 볼 수 없어 새 회의로 물었습니다. 앞에서 나온 내용은 이 답에 들어 있지 않습니다.",
   follow: "이어서 물어보세요", followNote: "앞 회차의 맥락을 함께 보내고, 필요한 자료는 지금 다시 조회합니다.", send: "보내기",
   subject: "이 회의의 상품", noSubject: "상품을 정하지 않음", choose: "어느 상품에 대한 질문인지 골라 주세요", detach: "떼기",

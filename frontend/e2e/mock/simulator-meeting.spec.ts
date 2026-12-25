@@ -149,9 +149,10 @@ for (const [name, args, want] of [
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
     await expect(card).toContainText("가짜 모델 답 · 시험용");
-    if (name === "재고 3장") await expect(card).toContainText("7개 판매 · 조회 기간 12월 18일~24일");
-    if (name === "지난 기간") await expect(card).toContainText("11월 1일~7일 판매 금액 순위");
-    if (name === "기간을 읽지 못함") await expect(card).not.toContainText("1위");
+    const kpi = page.getByRole("region", { name: "핵심 지표" });
+    if (name === "재고 3장") await expect(kpi).toContainText("7개 판매 · 조회 기간 12월 18일~24일");
+    if (name === "지난 기간") await expect(kpi).toContainText("11월 1일~7일 판매 금액 순위");
+    if (name === "기간을 읽지 못함") await expect(kpi).not.toContainText("1위");
     await expect(card).toContainText("최종 승인 권한은 관리자에게 있습니다.");
     await expect(page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }), "관제 권한이 없으면 나오지 않는다").toHaveCount(0);
     if (name === "재고 3장") { await page.waitForTimeout(1200); await shot(page, "회의실_종합"); }
@@ -198,7 +199,7 @@ for (const [name, missingParts] of [["서버가 빠진 부분에 적음", ["매�
     await expect(card).toContainText("자료를 조회하지 않았거나 조회에 실패해 답을 보이지 않습니다. 해당 항목은 정상으로 판정되지 않았습니다.");
     await expect(card).not.toContainText(/완료|DB 조회값|분석 내용 및 근거|37/);
     await expect(page.getByText(/순조롭게|37장/)).toHaveCount(0);
-    await expect(page.locator("[aria-labelledby=agents-h]")).toContainText("8.2초 확인하지 못함");
+    await expect(page.locator("[aria-labelledby=agents-h]")).toContainText("확인하지 못함 · 8.2초");
     await expect(page.getByRole("note").filter({ hasText: "확인하지 못한 부분" })).toContainText("매출 분석 에이전트 (조회한 자료 없음)");
     await expect(page.getByText("에이전트별 답변 3개")).toBeVisible();
     await expect(page.getByRole("listitem", { name: "가격 심사 에이전트" }), "읽은 에이전트는 그대로").toContainText(/분석 완료 · 8.2초.*DB 조회값/s);
@@ -281,7 +282,7 @@ for (const [name, reading, want, told] of READING)
     const card = page.getByRole("listitem", { name: "매출 분석 에이전트" }), note = page.getByRole("note").filter({ hasText: "확인하지 못한 부분" });
     const check = async () => {
       await expect(card).toContainText(`${want} · 8.2초`);
-      await expect(page.locator("[aria-labelledby=agents-h]")).toContainText(`8.2초 ${want}`);
+      await expect(page.locator("[aria-labelledby=agents-h]")).toContainText(`${want} · 8.2초`);
       await expect(page.getByText(good ? "4개 중 4개 완료" : `4개 중 3개 완료 · ${want} 1개`)).toBeVisible();
       await expect(page.getByText(`에이전트별 답변 ${told ? 4 : 3}개`)).toBeVisible();
       if (good) await expect(note).toHaveCount(0); else await expect(note).toContainText(`매출 분석 에이전트 (${want}`);
@@ -309,7 +310,7 @@ test("회의실: 질문과 다른 기간, 매일 검증의 수는 서버가 준 
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
   await expect(page.getByRole("note").filter({ hasText: "조회 기간이 질문과 다릅니다" })).toContainText("최근 7일 (2026-12-19 ~ 2026-12-25)");
-  await expect(page.getByRole("region", { name: "MW26FWSB103", exact: true }), "사실에 기간이 붙어도 순위를 읽는다").toContainText("12월 11일~24일 판매 금액 순위");
+  await expect(page.getByRole("region", { name: "핵심 지표" }), "사실에 기간이 붙어도 순위를 읽는다").toContainText("12월 11일~24일 판매 금액 순위");
   const card = page.getByRole("listitem", { name: "시스템 검증 에이전트" });
   await expect(card).toContainText("대상 검사 작업 11개 중 9개만 끝남 · 위반이 나온 검사 0개 · 확인하지 못한 검사 2개");
   await expect(page.getByText("매일 검증 대상 검사 작업 11개 중 9개만 끝남")).toBeVisible();
@@ -335,7 +336,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
   await expect(ops).toContainText("실행 R1 · 가짜 모델 · 토큰과 비용은 시험용 값");
-  await expect(ops).toContainText("AI 회의 진행자 · 13.0초", { timeout: 30_000 });
+  await expect(ops).toContainText("총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
   await expect(ops).toContainText("가격 심사 에이전트 ·");
@@ -357,6 +358,7 @@ const AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요�
 const SB = "MW26FWSB103", PCR = "/api/admin/price-change-requests/PCR-20261225-001";
 const sim = (rates: number[], over: object = {}) => ({ styleNo: SB, styleNm: "Loafer Bag", from: "2026-11-28", to: "2026-12-25", days: 28, readAt: "2026-12-26T10:00:00", costRt: null,
   actual: { soldQty: 9, productSalesAmt: 1, netSalesAmt: null, listPriceAmt: 1_350_000, discountLimitRt: 50, orderableQty: 45, missingDays: null }, base: { amt: 1, priceChangeAmt: 0, droppedQty: 0, afterCostAmt: null }, sizes: [], notes: [],
+  daily: [0, 2, 1, 0, 1, 3, 1, 0, 2, 2, 1, 4, 3, 1, 2, 0, 1, 2, 3, 2, 4, 3, 5, 2, 3, 4, 6, 1].map((n, i) => ({ date: new Date(Date.UTC(2026, 10, 27 + i)).toISOString().slice(0, 10), soldQty: n, salesAmt: n * 1_350_000 })),
   scenarios: rates.map((r) => ({ discountRt: r, qtyChangeRt: 0, prices: [{ color: "Black", currentAmt: 1_350_000, newAmt: 13_500 * (100 - r), fromListPriceRt: r, overLimit: r > 50, registrable: true }], soldOut: [], firstSoldOut: null,
     sellOut: [{ skuNo: "a", color: "Black", size: "FREE", qty: 3, amt: 3 * 13_500 * (100 - r) }, { skuNo: "b", color: "Red", size: "FREE", qty: 42, amt: 42 * 13_500 * (100 - r) }] })), ...over });
 async function product(page: Page, path = "BAG/SHOULDER") {
@@ -365,6 +367,7 @@ async function product(page: Page, path = "BAG/SHOULDER") {
   await page.route("**/api/admin/styles/103", (r) => json(r, { style: { STYLE_ID: 103, STYLE_NO: SB }, content: {}, saleDetail: {}, colors: [{ STYLE_COLOR_ID: 1, COLOR_DISPLAY_NM: "Black" }], media: [{ MEDIA_TYPE_CD: "THUMBNAIL", FILE_REVIEW_STATUS_CD: "PASSED", MEDIA_URL: "black.png", STYLE_COLOR_ID: 1 }] }));
   await page.route("**/media/*", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#ddd"/><text x="12" y="52" font-size="14">TEST</text></svg>' }));
 }
+const RANKS = [{ from: "2026-12-18", to: "2026-12-24", readAt: "2026-12-25T10:00:00", rows: [["Messenger Loafer Bag", SB, 32_400_000], ["Loafer Bag", "MW26FWSB101", 27_550_000], ["Padded Trench Coat", "MW26FWCT104", 21_800_000], ["Loafer Cabas Bag", "MW26FWSB105", 17_490_000], ["Small Twister Bag", "MW26FWSB106", 14_900_000]].map(([name, styleNo, salesAmt], i) => ({ rank: i + 1, styleNo, name, soldQty: 7, salesAmt })) }];
 async function hacds(page: Page, second: { status: string }[] = [], more: string[] = []) {
   await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ", ...more], ROOM);
   await product(page);
@@ -374,6 +377,7 @@ async function hacds(page: Page, second: { status: string }[] = [], more: string
   const kids = (l: number[], st: string) => l.map((i) => part(FOUR[i][0], FOUR[i][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined));
   const say = (l: string) => `${l}의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n최종 판단과 승인은 사람이 합니다.`;
   const one = { ...ok({ ...cross(SB, "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), text: say("가격 결재 도우미, 매출 분석, 운영 도우미, 매일 검증 해설") }, { missingParts: [], children: kids([0, 1, 2, 3], "SUCCEEDED") }), status: "SUCCEEDED" };
+  Object.assign((one as unknown as { answer: { meeting: object } }).answer.meeting, { rankings: RANKS, systemCheck: { finished: true, jobCnt: 11, doneCnt: 11, violatedCnt: 0, unverifiedCnt: 0, readAt: "2026-12-25T10:00:00" } });
   const r2 = cross(SB, "60", null, "Black / FREE 2장", "-"), two = { ...ok({ ...r2, text: say("가격 결재 도우미, 운영 도우미"), meeting: { ...r2.meeting, basis: r2.meeting.basis.filter((b) => ["가격 결재 도우미", "운영 도우미"].includes(b.agent)).map((b) => ({ ...b, readAt: "2026-12-25T10:07:30" })) } }, { missingParts: [], children: kids([0, 2], "SUCCEEDED") }), status: "SUCCEEDED", question: AGAIN };
   const steps = [{ status: "RUNNING", children: kids([0, 1, 2, 3], "RUNNING") }, one] as Parameters<typeof fakeAi>[2];
   const log = await fakeAi(page, "admin", steps, async (n) => { if (n === 2) steps.splice(0, steps.length, ...(second.length ? second : [{ status: "RUNNING", children: [] }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, { status: "RUNNING", children: kids([0, 2], "RUNNING") }, two])); return false; });
@@ -399,7 +403,7 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   // 2차가 도는 동안에도 1차의 질문과 결론이 남는다
   await expect(r2.getByText("AI 에이전트 2개가 다시 조사하고 있습니다")).toBeVisible();
   await expect(r2).toContainText(AGAIN);
-  await expect(r2).toContainText("이번 회차에 참여하지 않음: 매출 분석 에이전트, 시스템 검증 에이전트");
+  for (const n of ["매출 분석 에이전트", "시스템 검증 에이전트"]) await expect(r2.getByRole("listitem", { name: n })).toContainText("이번 회차 미참여");
   await expect(r1).toContainText("60% 할인 요청을 확인해 주세요.");
   await expect(r1).toContainText("Black의 주문 가능 재고는 3개입니다.");
   await expect(r1).toContainText("10:00:00에 조회. 이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.");
@@ -409,16 +413,15 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(r2.getByText("10:07:30에 조회")).toBeVisible();
   await expect(r1, "1차의 값은 바뀌지 않는다").toContainText("Black의 주문 가능 재고는 3개입니다.");
   await expect(r2).toContainText("승인할지는 관리자가 정합니다. 판단에 필요한 사실을 다시 확인했습니다.");
-  await expect(r2.getByRole("region", { name: `Messenger Loafer Bag ${SB}`, exact: true })).toContainText("Black 주문 가능 재고안전 재고 제외 · 모든 옵션 45개");
+  await expect(r2.getByRole("region", { name: "핵심 지표" })).toContainText("안전 재고 제외 · 모든 옵션 45개1차 3개 → 지금 2개");
   await expect(r2, "보고서에도 옛 이름과 세는 말이 없다").not.toContainText(/가격 결재 도우미|운영 도우미|\d장|확인하지 못한 부분/);
   // 대안 셋: 서버의 값만. 결론과 같은 옵션을 크게, 전체를 작게
   const box = page.getByRole("region", { name: /^대안 비교/ }), cards = box.getByRole("listitem");
   await expect(box).toContainText("세 가지만 비교합니다. 다른 할인율은 지금 비교할 수 없습니다.");
-  await box.getByRole("button", { name: "대안 비교하기" }).click();
   await expect(cards).toHaveCount(3);
-  await expect(cards.nth(0)).toContainText("요청대로 60%60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
-  await expect(cards.nth(1)).toContainText("한도까지 50%50%새 판매가675,000원할인 한도한도 50% 이내");
-  await expect(cards.nth(2)).toContainText("할인하지 않음0%새 판매가1,350,000원");
+  await expect(cards.nth(0)).toContainText("요청대로 60%새 판매가540,000원할인 한도한도 50%를 10%p 초과");
+  await expect(cards.nth(1)).toContainText("한도까지 50%새 판매가675,000원할인 한도한도 50% 이내");
+  await expect(cards.nth(2)).toContainText("할인하지 않음새 판매가1,350,000원");
   await expect(cards.nth(0)).toContainText("1,620,000원Black 3개모든 옵션 45개이면 24,300,000원");
   await expect(box).not.toContainText(/추천|권장|승인하세요|반려하세요|매출 예측/);
   await expect(page.getByText(/토론|반론/)).toHaveCount(0);
@@ -456,7 +459,6 @@ test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은
   await follow.getByRole("textbox").fill("할인율을 낮추거나 유지하는 경우를 비교해 주세요.");
   await follow.getByRole("button", { name: "보내기" }).click();
   await expect(box).toBeVisible();
-  await box.getByRole("button", { name: "대안 비교하기" }).click();
   await expect(box.getByRole("listitem")).toHaveCount(3);
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
   await box.getByRole("button", { name: "대안 비교 접기" }).click();
@@ -470,11 +472,9 @@ test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비�
   const follow = page.getByRole("form", { name: "이어 묻기" });
   await follow.getByRole("textbox").fill(AGAIN);
   await follow.getByRole("button", { name: "보내기" }).click();
-  await page.getByRole("listitem", { name: "2차", exact: true }).getByRole("button", { name: "대안 비교하기" }).click();
   await expect(page.getByText("지금 이미 할인 중인 상품이라 정가 대비로 비교할 수 없습니다.")).toBeVisible();
   mode = 1;
   await page.reload();
-  await page.getByRole("listitem", { name: "2차", exact: true }).getByRole("button", { name: "대안 비교하기" }).click();
   await expect(page.getByRole("region", { name: /^대안 비교/ })).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
 });
 
@@ -503,7 +503,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
     await tabTo(page.getByRole("button", { name: "회의 시작" }));
     await page.keyboard.press("Enter");
     const card = page.getByRole("region", { name: "MW26FWSB103" });
-    await expect(card).toContainText("60");
+    await expect(page.getByRole("region", { name: "핵심 지표" })).toContainText("60");
     await noOverflow(page);
     await tabTo(card.getByRole("link", { name: "재고 상세" }));
     await tabTo(page.locator("summary", { hasText: "분석 내용 및 근거" }).first());

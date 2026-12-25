@@ -180,6 +180,10 @@ class SimulationDbTest {
     void scopes() {
         View all = simulation.product(1, COAT, null, null, ONE, null), md = simulation.product(7, COAT, null, null, ONE, null), other = simulation.product(12, COAT, null, null, ONE, null);
         assertThat(all.actual().discountLimitRt()).isNotNull();
+        // 날마다의 판매: 기간의 날이 빠짐없이 있고 합이 기간의 합과 같다
+        assertThat(all.daily()).hasSize((int) all.days()).extracting(SimulationService.Day::date).isSorted().startsWith(all.from()).endsWith(all.to());
+        assertThat(all.daily().stream().mapToLong(SimulationService.Day::soldQty).sum()).isEqualTo(all.actual().soldQty());
+        assertThat(all.daily().stream().mapToLong(SimulationService.Day::salesAmt).sum()).isEqualTo(all.actual().productSalesAmt());
         assertThat(all.scenarios().getFirst().stockLimitedAmt()).isNotNull();
         for (View v : List.of(md, other)) {
             assertThat(v.actual().orderableQty()).isNull();

@@ -1,7 +1,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
 import { isDone, type AiTurn } from "../../../lib/aiRun";
-import { childrenOf, optionOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
+import { childrenOf, readLabel, readMeeting, readOf, readTime } from "../../../lib/meeting";
 import { VOICE_STATE, type MeetingVoice } from "../../../lib/meetingVoice";
 import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
@@ -28,29 +28,24 @@ export function Asked({ no, question, styleNo }: { no: number; question: string;
 export function Past({ turn, no, children }: { turn: AiTurn; no: number; children: ReactNode }) {
   const run = turn.run, found = run?.answer ? readMeeting(run.answer) : null, { first } = pickMetrics(found, `${turn.question} ${turn.context?.targetNo ?? ""}`);
   const card = useStyleCard(first?.styleNo, first?.stock?.what), l = childrenOf(run) ?? [], read = readTime(found);
+  const gist = first ? `${card.name ? `${card.name} · ` : ""}${conclusion(first, card.unit)}` : turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none;
   return (
-    <div className={styles.past}>
-      <Asked no={no} question={turn.question} styleNo={turn.context?.targetNo} />
-      <ul className={styles.did} aria-label="조사한 에이전트">
-        {l.map((c) => { const f = faceOf(c.agentCd, c.name); return <li key={c.agentCd} style={colors(f)}><Icon name={f.icon} />{f.name} <small>{readLabel(c, readOf(c, found), true) ?? TEXT.status[c.status]}</small></li>; })}
-      </ul>
-      {first ? (
-        <div className={styles.kept}>
-          {first.discount && <p><b>{first.discount}%</b>{TEXT.discount}</p>}
-          {first.rank && <p><b>{first.rank.rank}위</b>{TEXT.rank(first.rank.period)}</p>}
-          {first.stock && <p><b>{first.stock.qty}{card.unit}</b>{TEXT.stockOf(optionOf(first.stock.what))}</p>}
-          <p className={styles.keptSay}>{card.name && <strong>{card.name}</strong>} {conclusion(first, card.unit)}</p>
-        </div>
-      ) : <p className={form.small}>{turn.error ? "이 회차의 기록을 읽지 못했습니다." : !isDone(run) ? "기록을 읽는 중입니다." : run?.status === "FAILED" ? "이 회차는 끝까지 조사하지 못했습니다." : run?.status === "CANCELED" ? "취소한 회차입니다." : TEXT.none}</p>}
-      <p className={form.small}>{read && `${TEXT.readAt(read.slice(11, 19))}. `}{read && TEXT.earlier}</p>
-      {children && <details><summary>{TEXT.round(no)} 보고서</summary>{children}</details>}
-      {turn.runNo && isDone(run) && <PastOps runNo={turn.runNo} no={no} labels={new Map(l.flatMap((c) => { const x = readLabel(c, readOf(c, found), true); return x ? [[c.agentCd, x] as const] : []; }))} />}
-    </div>
+    <details className={styles.past}>
+      <summary><span className={styles.no}>{TEXT.round(no)}</span><span className={styles.ask}>{turn.question || "(질문을 불러오는 중)"}</span><span className={styles.gist}>{read && `${TEXT.readAt(read.slice(11, 19))} · `}{gist}</span></summary>
+      <div>
+        <ul className={styles.did} aria-label="조사한 에이전트">
+          {l.map((c) => { const f = faceOf(c.agentCd, c.name); return <li key={c.agentCd} style={colors(f)}><Icon name={f.icon} />{f.name} <small>{readLabel(c, readOf(c, found), true) ?? TEXT.status[c.status]}</small></li>; })}
+        </ul>
+        {read && <p className={form.small}>{TEXT.earlier}</p>}
+        {children}
+        {turn.runNo && isDone(run) && <PastOps runNo={turn.runNo} no={no} labels={new Map(l.flatMap((c) => { const x = readLabel(c, readOf(c, found), true); return x ? [[c.agentCd, x] as const] : []; }))} />}
+      </div>
+    </details>
   );
 }
 
 /** 누가 말하는 차례인지. 뒷자리에서도 읽히게 크게. 말하는 것은 사람과 진행자 둘뿐이고, 에이전트는 함께 조사한다 */
-const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "사람이 말하는 중", confirm: "들은 문장을 확인해 주세요", sending: "질문을 보냈습니다", waiting: "AI가 조사하는 중", reading: "진행자가 말하는 중" };
+const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "회의 진행자가 말하는 중", confirm: "들은 문장을 확인해 주세요", sending: "질문을 보냈습니다", waiting: "AI가 조사하는 중", reading: "총괄 에이전트가 말하는 중" };
 
 /**
  * 묻는 칸 하나로 처음과 이어 묻기를 모두 한다. 말과 글을 언제든 바꿔 쓴다 (HACDS-1 A, HACDS-2 A). 상태와 규칙은 lib/meetingVoice.ts(13번)에 있다.
@@ -64,32 +59,33 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
   const can = v.state !== "unsupported" && v.state !== "download";
   return (
     <section className={styles.askBox} aria-label="말이나 글로 묻기" data-voice={v.state}>
-      <p className={styles.who2} role="status">
-        {VOICE_STATE[v.state] && <><b>{VOICE_STATE[v.state]}</b> {WHO[v.state]}</>}
-        {v.state === "listening" && <span>{v.interim || (v.sound ? "말소리가 들어옵니다" : "말씀하세요")}</span>}
-        {v.state === "reading" && v.saying && <span>{v.saying}</span>}
-        {v.state === "unsupported" && <small>이 브라우저는 이 컴퓨터 안에서 말을 글자로 바꾸지 못합니다. 글로 물어 주세요.</small>}
-      </p>
-      {v.error && <p className={form.alert} role="alert">{v.error}</p>}
-      <form aria-label={again ? "이어 묻기" : "회의 시작"} onSubmit={send}>
-        {children}
-        {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.map((x) => <label key={x} className={form.check}><input type="radio" name="follow-style" checked={x === styleNo} onChange={() => onStyle(x)} />{x}</label>)}</fieldset>}
-        {styleNo ? <p className={styles.subject}>{TEXT.subject}: <b>{card.name ? `${card.name} ${styleNo}` : styleNo}</b> <button type="button" className={form.textLink} onClick={() => onStyle(null)}>{TEXT.detach}</button></p>
-          : styleNos.length === 1 && <p className={styles.subject}>{TEXT.noSubject} <button type="button" className={form.textLink} onClick={() => onStyle(styleNos[0])}>{styleNos[0]} 붙이기</button></p>}
-        <div className={styles.askRow}>
-          {can && <button type="button" className={styles.mic} disabled={busy || v.state === "checking"} onClick={v.press} aria-pressed={v.state === "listening"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>{talk}</button>}
-          <label className={form.field}><span>{v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보내세요" : again ? TEXT.follow : "무엇을 볼까요?"}</span>
-            <textarea className={form.control} rows={2} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
+      <div className={styles.askRow}>
+        {can ? <button type="button" className={styles.mic} disabled={busy || v.state === "checking"} onClick={v.press} aria-pressed={v.state === "listening"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>{talk}</button> : <span />}
+        <div className={styles.talk}>
+          <p className={styles.who2} role="status">
+            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
+            {v.state === "listening" && <><i className={styles.wave} data-on={v.sound || undefined} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</i><span>{v.interim || (v.sound ? "말소리가 들어옵니다" : "말씀하세요")}</span></>}
+            {v.state === "reading" && v.saying && <span>{v.saying}</span>}
+            {v.state === "unsupported" && <small>이 브라우저는 이 컴퓨터 안에서 말을 글자로 바꾸지 못합니다. 글로 물어 주세요.</small>}
+          </p>
+          {v.error && <p className={form.alert} role="alert">{v.error}</p>}
+          <form aria-label={again ? "이어 묻기" : "회의 시작"} onSubmit={send}>
+            {children}
+            {styleNos.length > 1 && <fieldset><legend>{TEXT.choose}</legend>{styleNos.map((x) => <label key={x} className={form.check}><input type="radio" name="follow-style" checked={x === styleNo} onChange={() => onStyle(x)} />{x}</label>)}</fieldset>}
+            <div className={styles.sendRow}>
+              <label className={form.field}><span>{v.state === "confirm" ? "이렇게 들었습니다. 고친 뒤 보내세요" : again ? "글로 묻기" : "무엇을 볼까요?"}</span>
+                <textarea className={form.control} rows={1} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
+              <button type="submit" className={page.search} disabled={busy || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
+              {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
+              {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}
+              {v.state === "reading" ? <button type="button" className={page.toolSmall} onClick={v.stop}>읽기 멈춤</button> : onRead && !v.muted && <button type="button" className={page.toolSmall} disabled={busy} onClick={onRead}>결과 듣기</button>}
+              <button type="button" className={page.toolSmall} aria-pressed={v.muted} onClick={() => v.setMuted(!v.muted)}>{v.muted ? "소리 켜기" : "소리 끄기"}</button>
+            </div>
+            {styleNo ? <p className={styles.subject}>{TEXT.subject}: <b>{card.name ? `${card.name} ${styleNo}` : styleNo}</b> <button type="button" className={form.textLink} onClick={() => onStyle(null)}>{TEXT.detach}</button> · {TEXT.followNote}</p>
+              : styleNos.length === 1 ? <p className={styles.subject}>{TEXT.noSubject} <button type="button" className={form.textLink} onClick={() => onStyle(styleNos[0])}>{styleNos[0]} 붙이기</button></p> : again && <p className={styles.subject}>{TEXT.followNote}</p>}
+          </form>
         </div>
-        <div className={page.buttons}>
-          <button type="submit" className={page.search} disabled={busy || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
-          {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
-          {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}
-          {v.state === "reading" ? <button type="button" className={page.toolSmall} onClick={v.stop}>읽기 멈춤</button> : onRead && !v.muted && <button type="button" className={page.toolSmall} disabled={busy} onClick={onRead}>결과 듣기</button>}
-          <button type="button" className={page.toolSmall} aria-pressed={v.muted} onClick={() => v.setMuted(!v.muted)}>{v.muted ? "소리 켜기" : "소리 끄기"}</button>
-          {again && <span className={form.small}>{TEXT.followNote}</span>}
-        </div>
-      </form>
+      </div>
     </section>
   );
 }
