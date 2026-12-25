@@ -1127,6 +1127,40 @@ class PickupFlowTest {
     }
 
     @Test
+    @DisplayName("오지 않은 두 벌 가운데 한 벌은 택배사가 인정하고 한 벌은 부인: 두 까닭으로 한 번씩 환불하고 합이 1원까지 같다. 심사할 것이 회수 상세에 보인다 (CL-219 A, CL-220 A)")
+    void lostClaimAfterCourierPart() {
+        Made m = made(3);
+        String no = book(m, 3).trackingNos().get(0);
+        arrived(no);
+        count(m, no, 1);
+        long b = boxId(no), id = itemOf(m);
+        admin(() -> counts.resolve(b, m.itemId(), 1, 1, 0, null, lineVer(b, m.itemId()), ADMIN));   // 한 벌은 분실, 한 벌은 처음부터 없었다고 봄
+        inspect(m, 1);
+        var kind = com.shop.courier.domain.AccidentKind.PICKUP;
+        LocalDateTime at = LocalDateTime.of(2026, 12, 11, 12, 0);
+        var r = admin(() -> accidents.register(kind, b, new com.shop.courier.service.AccidentService.Register("PARTIAL_LOSS", "RETURN_INSPECTION", at, null, null, null, null, true)));
+        var k = admin(() -> accidents.link(kind, r.accidentId(), List.of(m.itemId()), r.rowVersion()));
+        var t = admin(() -> accidents.notifyCourier(kind, r.accidentId(), at, k.rowVersion()));
+        var c = admin(() -> accidents.accepted(kind, r.accidentId(), "CJ-PART", at, t.rowVersion()));
+        var q = admin(() -> money.claim(kind, r.accidentId(), 50_000, at, null, c.rowVersion()));
+        admin(() -> money.decide(kind, r.accidentId(), "APPROVED_FULL", 50_000, null, at, q.rowVersion()));
+        assertThat(refunds(m)).hasSize(2);
+        assertThat(claimItem(m)).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("REJECTED_QTY", 1);
+        assertThat(lost.list("START", null, null, null).items()).anySatisfy(x -> { assertThat(l(x.get("CLAIM_ITEM_ID"))).isEqualTo(id); assertThat(l(x.get("MISSING_QTY"))).isOne(); });
+        admin(() -> lost.request(id, "세 벌을 넣는 영상", "고객 영상", true, claimVer(m)));
+        admin(7, () -> lost.approve(id, "영상으로 확인", claimVer(m)));
+        assertThat(refunds(m)).hasSize(3);
+        assertThat(refunds(m).stream().mapToLong(x -> x).sum()).isEqualTo(paid(m));
+        assertThat(claimItem(m)).containsEntry("CONFIRMED_COURIER_LOST_QTY", 2).containsEntry("APPROVED_QTY", 3).containsEntry("REJECTED_QTY", 0).containsEntry("ITEM_RESULT_CD", "APPROVED");
+        assertThat(num("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL IN (?, ?)", "WITHDRAW_LOST:" + id, "WITHDRAW_LOST:" + id + ":REVIEW")).isEqualTo(2);
+        assertThat(refused(() -> admin(() -> lost.request(id, "가".repeat(121), "자료", true, claimVer(m))))).isTrue();
+        for (String rule : List.of("LOST_CLAIM_REVIEW", "RETURN_APPROVED_OVER_ARRIVED")) assertThat(dailyChecks.check(rule, 100)).as(rule).isEmpty();
+        noThreeWayViolation();
+    }
+
+    private static boolean refused(Runnable r) { try { r.run(); return false; } catch (BusinessException e) { return true; } }
+
+    @Test
     @DisplayName("동시성: 심사의 승인과 거절, 승인과 택배사의 인정이 겹쳐도 환불은 한 번이다 (CL-220 A)")
     void lostClaimRace() throws Exception {
         for (int n = 0; n < 3; n++) {
@@ -1146,15 +1180,16 @@ class PickupFlowTest {
                     () -> money.decide(kind, r.accidentId(), "APPROVED_FULL", 50_000, null, at, q.rowVersion())));
             assertThat(out.get(2)).isEqualTo("OK");
             assertThat(out.subList(0, 2).stream().filter("OK"::equals).count()).isLessThanOrEqualTo(1);
-            boolean rejected = out.get(1).equals("OK");
-            assertThat(refunds(m)).as(out.toString()).hasSize(rejected ? 1 : 2);
-            assertThat(claimItem(m)).containsEntry("CONFIRMED_COURIER_LOST_QTY", rejected ? 0 : 1);
+            assertThat(refunds(m)).as(out.toString()).hasSize(2);   // 거절한 뒤라도 택배사가 인정하면 환불한다
+            assertThat(claimItem(m)).as(out.toString()).containsEntry("CONFIRMED_COURIER_LOST_QTY", 1).containsEntry("REJECTED_QTY", 0);
+            assertThat(lost.list("REVIEW", null, null, null).items()).noneSatisfy(x -> assertThat(l(x.get("CLAIM_ITEM_ID"))).isEqualTo(id));
         }
     }
 
     // ---------------------------------------------------------------- 회수 기한 (CL-216 A)
 
     @Autowired com.shop.pickup.service.PickupExpiryService expiry;
+    @Autowired com.shop.admin.query.AdminQueryMapper adminItems;
 
     private Map<String, Object> claim(Made m) { return jdbc.queryForMap("SELECT * FROM CLM_CLAIM WHERE CLAIM_NO = ?", m.claimNo()); }
     private long notices(Made m, String type) { return num("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ? AND SEND_ATTEMPT_SN = 1", type + ":" + claim(m).get("CLAIM_ID")); }
@@ -1432,6 +1467,8 @@ class PickupFlowTest {
         fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1, null));    // 어느 쪽인지 고르지 않았다
         fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 1));          // 회수로 온 것이라면 아직 세지 않았다
         fails(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, () -> confirmReturn(item, 3, true));    // 3벌 가운데 1벌은 회수로 온다
+        assertThat(adminItems.findOrderItems(num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo())).getFirst())
+                .containsEntry("RETURN_PICKUP_YN", "Y").satisfies(x -> { assertThat(l(x.get("RETURN_PICKUP_CONFIRMABLE_QTY"))).isZero(); assertThat(l(x.get("RETURN_PICKUP_OPEN_QTY"))).isOne(); });   // 화면은 이 값으로 고르는 칸을 보인다
         assertThat(confirmReturn(item, 1, true).returnedQty()).isEqualTo(1);
         assertThat(num("SELECT ci.APPROVED_QTY FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", m.claimNo())).isZero();   // 회수 중인 신청은 그대로
         arrived(no);

@@ -35,7 +35,8 @@
     <!-- 단계: START 심사를 시작해야 함, REVIEW 결정을 기다림, REJECTED 거절함, APPROVED 받아들임. 이의를 받으면 다시 START -->
     <sql id="cases">
         SELECT ci.CLAIM_ITEM_ID, c.CLAIM_ID, c.CLAIM_NO, c.ROW_VER AS CLAIM_ROW_VER, o.ORDER_NO, CONCAT_WS(' ', oi.STYLE_NM, oi.COLOR_DISPLAY_NM, oi.SIZE_NM) AS ITEM_NM,
-               ci.REQUESTED_QTY, i.ARRIVED_QTY, CASE WHEN ci.ITEM_RESULT_CD = 'PENDING' THEN ci.REQUESTED_QTY - ci.APPROVED_QTY WHEN l.REASON_CD = 'LOST_CLAIM_APPROVED' THEN ci.CONFIRMED_COURIER_LOST_QTY ELSE ci.INSPECTED_NOT_ARRIVED_QTY END AS MISSING_QTY,
+               ci.REQUESTED_QTY, i.ARRIVED_QTY, CASE WHEN ci.ITEM_RESULT_CD = 'PENDING' THEN ci.REQUESTED_QTY - ci.APPROVED_QTY WHEN l.REASON_CD = 'LOST_CLAIM_APPROVED' THEN (SELECT CAST(JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.qty')) AS SIGNED) FROM CLM_CLAIM_STATUS_HIST h
+                WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_APPROVED' ORDER BY h.CLAIM_ROW_VER DESC LIMIT 1) ELSE ci.INSPECTED_NOT_ARRIVED_QTY END AS MISSING_QTY,
                r.PICKUP_REQUEST_ID, r.WAREHOUSE_ID,
                CASE l.REASON_CD WHEN 'LOST_CLAIM_REVIEW_REQUESTED' THEN 'REVIEW' WHEN 'LOST_CLAIM_REJECTED' THEN 'REJECTED' WHEN 'LOST_CLAIM_APPROVED' THEN 'APPROVED' ELSE 'START' END AS STAGE,
                COALESCE((SELECT MAX(h.OCCURRED_AT) FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_OBJECTED'), r.STATUS_CHANGED_AT) AS BASE_AT
@@ -44,7 +45,8 @@
                               WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD IN ('LOST_CLAIM_REVIEW_REQUESTED', 'LOST_CLAIM_APPROVED', 'LOST_CLAIM_REJECTED', 'LOST_CLAIM_OBJECTED')
                               ORDER BY h.CLAIM_ROW_VER DESC LIMIT 1) l ON TRUE
          WHERE r.PICKUP_REQUEST_STATUS_CD = 'PICKUP_COMPLETED'
-           AND (l.REASON_CD IS NOT NULL OR (c.CLAIM_STATUS_CD = 'APPROVED' AND ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY &gt;= i.ARRIVED_QTY AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY))
+           AND (l.REASON_CD IS NOT NULL OR (c.CLAIM_STATUS_CD = 'APPROVED' AND ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY &gt;= i.ARRIVED_QTY AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY)
+                OR (ci.CONFIRMED_COURIER_LOST_QTY &gt; 0 AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0))
         <if test="scopes != null">AND r.WAREHOUSE_ID IN <foreach collection="scopes" item="s" open="(" separator="," close=")">#{s}</foreach></if>
     </sql>
 
@@ -52,13 +54,15 @@
         SELECT x.*, DATE(x.BASE_AT) + INTERVAL #{days} DAY AS TARGET_DT,
                CASE WHEN x.STAGE IN ('START', 'REVIEW') AND DATE(x.BASE_AT) + INTERVAL #{days} DAY &lt; #{today} THEN 'Y' ELSE 'N' END AS OVERDUE_YN
           FROM (<include refid="cases"/>) x
-        <if test="stage != null">WHERE x.STAGE = #{stage}</if>
+         WHERE (x.MISSING_QTY &gt; 0 OR x.STAGE IN ('REJECTED', 'APPROVED'))   <!-- 심사하는 사이 택배사가 모두 인정했으면 할 일이 없다 -->
+        <if test="stage != null">AND x.STAGE = #{stage}</if>
          ORDER BY OVERDUE_YN DESC, x.BASE_AT, x.CLAIM_ITEM_ID
          LIMIT #{size} OFFSET #{offset}
     </select>
 
     <select id="count" resultType="long">
         SELECT COUNT(*) FROM (<include refid="cases"/>) x
-        <if test="stage != null">WHERE x.STAGE = #{stage}</if>
+         WHERE (x.MISSING_QTY &gt; 0 OR x.STAGE IN ('REJECTED', 'APPROVED'))   <!-- 심사하는 사이 택배사가 모두 인정했으면 할 일이 없다 -->
+        <if test="stage != null">AND x.STAGE = #{stage}</if>
     </select>
 </mapper>

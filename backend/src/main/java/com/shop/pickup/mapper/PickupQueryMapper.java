@@ -21,7 +21,7 @@ public interface PickupQueryMapper {
     long count(@Param("f") Filter f);
     Map<String, Object> counts(@Param("today") LocalDate today, @Param("scopes") List<Long> scopes);
 
-    Map<String, Object> head(long pickupRequestId);
+    Map<String, Object> head(@Param("id") long pickupRequestId, @Param("now") java.time.LocalDateTime now);
     List<Map<String, Object>> itemNames(@Param("ids") Collection<Long> pickupRequestIds);
     List<Map<String, Object>> history(@Param("requestId") long requestId, @Param("pickupIds") Collection<Long> pickupIds);
     List<Map<String, Object>> events(@Param("ids") Collection<Long> waybillIds);

@@ -101,8 +101,8 @@ public class LostClaimService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("qty", missing(c));
         body.put("opinion", accept ? "ACCEPT" : "REJECT");
-        body.put("why", text(basis, "판단 근거"));
-        body.put("evidence", text(evidence, "확인한 자료"));
+        body.put("why", text(basis, "판단 근거", 120));
+        body.put("evidence", text(evidence, "확인한 자료", 80));
         return step(c, REQUESTED, body, c.approvedQty, c.rejectedQty, now());
     }
 
@@ -111,8 +111,10 @@ public class LostClaimService {
         Case c = decidable(claimItemId, rowVersion);
         int qty = missing(c);
         LocalDateTime now = now();
-        step(c, APPROVED, Map.of("qty", qty, "why", text(reason, "결정한 까닭")), c.approvedQty + qty, c.rejectedQty == 0 ? 0 : c.rejectedQty - qty, now);
-        refunds.refundReviewedLoss(c.orderItemId, claimItemId, qty, now);
+        Map<String, Object> body = Map.of("qty", qty, "why", text(reason, "결정한 까닭", 200));
+        refunds.refundReviewedLoss(c.orderItemId, claimItemId, qty, now);   // 환불 금액이 앞 회차를 이력에서도 읽으므로 이력은 환불 뒤에 적는다
+        c = found(claimItemId);
+        step(c, APPROVED, body, c.approvedQty, c.rejectedQty, now);
         return result(claimItemId, APPROVED);
     }
 
@@ -121,7 +123,7 @@ public class LostClaimService {
     public Result reject(long claimItemId, String reason, long rowVersion) {
         Case c = decidable(claimItemId, rowVersion);
         int qty = missing(c);
-        String why = text(reason, "거절한 까닭");
+        String why = text(reason, "거절한 까닭", 200);
         LocalDateTime now = now();
         boolean again = !"PENDING".equals(c.itemResultCd);   // 이의를 다시 심사해 또 거절하면 수량은 그대로다
         step(c, REJECTED, Map.of("qty", qty, "why", why), c.approvedQty, again ? c.rejectedQty : c.rejectedQty + qty, now);
@@ -137,7 +139,7 @@ public class LostClaimService {
     public Result object(long claimItemId, String content, long rowVersion) {
         Case c = lock(claimItemId, rowVersion);
         stop(objectBlocked(c, mapper.steps(claimItemId)));
-        return step(c, OBJECTED, Map.of("why", text(content, "고객이 말한 내용")), c.approvedQty, c.rejectedQty, now());
+        return step(c, OBJECTED, Map.of("why", text(content, "고객이 말한 내용", 200)), c.approvedQty, c.rejectedQty, now());
     }
 
     // ---------------------------------------------------------------- 규칙
@@ -170,7 +172,6 @@ public class LostClaimService {
     private static String missingBlocked(Case c) {
         if (!"PICKUP_COMPLETED".equals(c.pickupRequestStatusCd)) return "회수가 끝난 뒤에 심사합니다.";
         if ("WITHDRAWN".equals(c.claimStatusCd)) return "철회한 반품입니다.";
-        if (c.confirmedLostQty > 0) return "이 상품은 분실로 이미 환불했습니다.";   // 분실 환불은 신청 상품마다 한 번이다
         if ("PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
         return missing(c) > 0 ? null : "오지 않은 상품이 없습니다.";
     }
@@ -227,9 +228,11 @@ public class LostClaimService {
 
     private LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS); }
 
-    private static String text(String s, String name) {
+    private static String text(String s, String name, int max) {
         if (s == null || s.isBlank()) throw invalid(name + "을(를) 적어 주세요.");
-        return s.strip().replaceAll("\\s+", " ");
+        String t = s.strip().replaceAll("\\s+", " ");
+        if (t.length() > max) throw invalid(name + "은(는) " + max + "자까지 적을 수 있습니다.");
+        return t;
     }
 
     private static void stop(String why) {

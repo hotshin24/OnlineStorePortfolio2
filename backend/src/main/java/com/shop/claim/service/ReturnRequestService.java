@@ -443,7 +443,9 @@ public class ReturnRequestService {
     /** 이 주문 상품에서 지금 환불할 수 있는 분실. 조건은 {@code ConsumerWithdrawalReturnService.settleLosses}에 적었다 */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<com.shop.pickup.mapper.PickupReturnMapper.Loss> lossesToSettle(long orderItemId) {
-        List<Long> open = mapper.lockOpenItems(orderItemId).stream().map(i -> i.claimItemId).toList();
+        // 이미 결과를 정한 상품은 뺀다. 다른 상품의 확인이 남아 신청이 열려 있으면 여기에 함께 나온다
+        List<Long> open = new ArrayList<>(mapper.lockOpenItems(orderItemId).stream().filter(i -> "PENDING".equals(i.itemResultCd)).map(i -> i.claimItemId).toList());
+        open.addAll(mapper.lockRejectedLosses(orderItemId));
         return open.isEmpty() ? List.of() : pickups.findLosses(open).stream().filter(l -> l.confirmedLostQty > 0 && l.confirmedLostQty == l.lostQty && l.approvedQty >= l.arrivedQty).toList();
     }
 

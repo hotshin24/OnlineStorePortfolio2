@@ -248,9 +248,9 @@ public class RefundRequestService {
 
     static final String LOST_KEY = "WITHDRAW_LOST:";
 
-    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 한 번이고 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
-    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, WithdrawalQuote quote, LocalDateTime now) {
-        return withdrawal(LOST_KEY + claimItemId, orderItemId, quote, now.toLocalDate(), now);
+    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 택배사가 인정한 것 한 번, 심사로 받아들인 것 한 번(reviewed, CL-220 A)이고 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
+    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, boolean reviewed, WithdrawalQuote quote, LocalDateTime now) {
+        return withdrawal(LOST_KEY + claimItemId + (reviewed ? ":REVIEW" : ""), orderItemId, quote, now.toLocalDate(), now);
     }
 
     private RefundRequestRow withdrawal(String key, long orderItemId, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {
