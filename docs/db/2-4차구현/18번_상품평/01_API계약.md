@@ -32,6 +32,17 @@
 `review` 본문: `rating`, `sizeFeedback`(사이즈가 없는 상품만 null), `detailRatings`, `body`, `newPhotos[{marketingUse}]`. 컬러, 사이즈, 회원은 받지 않고 주문에서 읽는다.
 화면은 막대나 단추를 스스로 정하지 말고 응답의 `editable`, `editableUntil`, `objection.allowed`, `limits`를 쓴다.
 
+### 키와 평소 사이즈 (PM-417 B, 12-25 오후. DB 시험 전)
+
+- 쓰기와 고치기 본문에 `bodyInfo {heightCm, usualSize, public, consent}`. 모두 선택이고 없어도 쓸 수 있다. 키는 100~230cm, `usualSize`는 `bodyInfoOptions.usualSizes`의 값. 몸무게는 받지 않는다.
+- `public`을 보내지 않으면 비공개다. 공개는 상품평마다 고른다.
+- 아직 체형 정보 동의가 없는 회원이면 `bodyInfoOptions.consentNeeded`가 true다. 그때 키나 사이즈를 적으면 동의 칸을 보이고 `consent: true`를 보낸다. 없으면 400 `REVIEW_INPUT_INVALID`(`field: bodyInfo.consent`). 동의는 내 계정의 수신·정보 동의(체형 정보)와 같은 것이다.
+- **고치기에서 `bodyInfo`를 보내지 않거나 비우면 전에 적은 것을 지운다.** 그대로 두려면 내 상품평의 `bodyInfo` 값을 다시 보낸다.
+- `DELETE /api/members/me/reviews/{id}/body-info` 204: 이 상품평에서만 지운다. 고칠 기간이 지났거나 숨긴 글에서도 된다.
+- 쓸 수 있는 상품과 내 상품평에 `bodyInfoOptions {usualSizes, consentNeeded}`(사이즈가 없는 상품이면 빈 배열이고 키만 받는다), 내 상품평에 `bodyInfo {heightCm, usualSize, public}`.
+- 공개 목록의 `bodyInfo`는 공개한 것만 온다. 나머지는 null.
+- 동의를 거두면 그 회원의 모든 상품평에서 지우고, 탈퇴와 상품평 삭제 때도 지운다. 집계와 AI에는 쓰지 않는다.
+
 ## 3. 누구나
 
 | 메서드와 경로 | 내용 |
