@@ -558,6 +558,10 @@ class PurchaseToStockTest {
         long il = jdbc.queryForObject("SELECT MAX(RECEIPT_INSPECTION_LINE_ID) FROM SCM_RECEIPT_INSPECTION_LINE", Long.class);
         as(() -> inspections.correct(in, "불량 1장을 놓침", List.of(new ReceiptInspectionService.Corrected(il, 97, 1, Map.of("SEWING", 1)))));
         assertThat(stock(M)).containsExactly(m0[0] + 97, m0[1] + 1, m0[2]);
+        code(() -> { inspections.notifyResult(rc, NOW, PDF); return null; }, ErrorCode.RECEIPT_STATE_CONFLICT);   // 새 불량의 사진이 없다
+        assertThat(checks.check("DEFECT_PHOTO", 10, NOW)).hasSize(1);
+        Map<String, Object> fixed = jdbc.queryForMap("SELECT i.INSPECTION_NO, il.RECEIPT_INSPECTION_LINE_ID AS ID FROM SCM_RECEIPT_INSPECTION_LINE il JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID ORDER BY il.RECEIPT_INSPECTION_LINE_ID DESC LIMIT 1");
+        as(() -> inspections.addPhoto(21, (String) fixed.get("INSPECTION_NO"), n(fixed, "ID"), "SEWING", JPG));
         code(() -> inspections.correct(in, "또", List.of(new ReceiptInspectionService.Corrected(il, 98, 0, null))), ErrorCode.RECEIPT_STATE_CONFLICT);   // 이미 정정한 줄
         assertConsistent(no);
     }

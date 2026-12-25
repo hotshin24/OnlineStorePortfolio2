@@ -289,6 +289,8 @@ public class ReceiptInspectionService {
         if (ds.isEmpty()) throw conflict("받은 물건이 없는 입고입니다.");
         if (ds.stream().anyMatch(d -> d.inspectionNotifiedAt != null)) throw conflict("이미 알린 입고입니다.");
         if (receipts.remaining(r.receiptId).values().stream().anyMatch(q -> q != 0)) throw conflict("검수가 끝나지 않은 물건이 있습니다.");
+        List<String> noPhoto = mapper.findDefectsWithoutPhoto(r.receiptId);   // 정정으로 새로 생긴 불량은 정정 뒤에 사진을 올린다
+        if (!noPhoto.isEmpty()) throw conflict("사진이 없는 불량이 있습니다. 검수 " + String.join(", ", noPhoto) + "에 사진을 올린 뒤 알려 주세요.");
         LocalDateTime now = now(), last = null;
         for (Map<String, Object> i : mapper.findInspections(r.receiptId)) {
             LocalDateTime c = "COMPLETED".equals(i.get("WORK_STATUS_CD")) ? time(i.get("COMPLETED_AT")) : null;
