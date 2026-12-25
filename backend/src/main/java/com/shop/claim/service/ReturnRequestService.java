@@ -177,19 +177,25 @@ public class ReturnRequestService {
 
     /**
      * 관리자 반품 확인(도착 확인)이 같은 트랜잭션에서 부른다 (CL-115 A). 그 주문 상품의 진행 중 신청 상품에 먼저 신청한 것부터 수량을 채우고,
-     * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 반품은 센 기록이 없어 그대로다.
+     * 택배로 회수한 신청 상품에는 창고에서 센 수량까지만 담는다(D23-16). 센 것보다 많으면 거절해 없는 상품이 재고에 들어가거나 환불되지 않게 한다. 고객이 직접 부친 상품(sentByCustomer)은 센 기록이 없어 회수 중인 신청을 건너뛴다.
      * 신청 상품이 모두 끝나면 클레임을 완료한다. 진행 중 신청이 모자라면 관리자 대리 신청을 만들어 남는 수량을 담는다(CL-114 A).
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, LocalDateTime receivedAt, LocalDateTime now) {
+    public void onArrival(long orderId, Long memberId, long orderItemId, int qty, boolean sentByCustomer, int returnableQty, LocalDateTime receivedAt, LocalDateTime now) {
         Actor a = ActorContext.current();
         int left = qty;
         Set<Long> touched = new LinkedHashSet<>();
         List<ClaimRows.Item> open = mapper.lockOpenItems(orderItemId);
         Map<Long, Integer> arrived = new HashMap<>();   // 회수도 주문을 먼저 잠그고 세므로 여기서 읽은 수량은 끝날 때까지 바뀌지 않는다
         if (!open.isEmpty()) pickups.findArrived(open.stream().map(i -> i.claimItemId).toList()).forEach(x -> arrived.put(x.claimItemId, x.arrivedQty));
+        if (sentByCustomer && !arrived.isEmpty()) {   // 회수로 오고 있는 수량은 남겨 둔다. 아니면 같은 상품을 두 번 반품 처리한다
+            int coming = open.stream().filter(i -> arrived.containsKey(i.claimItemId)).mapToInt(i -> i.requestedQty - i.approvedQty).sum();
+            if (qty > returnableQty - coming)
+                throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "이 상품은 택배로 " + coming + "개를 회수하고 있습니다. 고객이 회수를 기다리지 않고 부쳤다면 회수 요청을 먼저 취소해 주세요.");
+        }
         for (ClaimRows.Item i : open) {
             if (left == 0) break;
+            if (sentByCustomer && arrived.containsKey(i.claimItemId)) continue;
             int take = Math.min(left, i.requestedQty - i.approvedQty);
             if (arrived.containsKey(i.claimItemId)) take = Math.min(take, arrived.get(i.claimItemId) - i.approvedQty);
             if (take <= 0) continue;
@@ -198,8 +204,8 @@ public class ReturnRequestService {
             left -= take;
             touched.add(i.claimId);
         }
-        if (left > 0 && !arrived.isEmpty())
-            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "택배로 회수한 반품은 창고에서 센 수량까지만 확인할 수 있습니다. 회수 화면에서 센 수량을 확인해 주세요.");
+        if (left > 0 && !sentByCustomer && !arrived.isEmpty())
+            throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "택배로 회수한 반품은 창고에서 센 수량까지만 확인할 수 있습니다. 고객이 직접 부친 상품이면 그렇게 골라 주세요.");
         if (left > 0) {   // 신청 없이 들어온 반품: 관리자 대리 신청 (사유 단순 변심, 접수 일시 = 고객센터 접수 일시)
             ClaimRows.Target t = mapper.findTarget(orderItemId);
             ClaimRows.Claim c = new ClaimRows.Claim();
