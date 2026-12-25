@@ -410,6 +410,40 @@ class ReviewFlowTest {
         assertThat(replyReports(id)).isEmpty();
     }
 
+    @Test
+    @DisplayName("신고 취소: 처리 전의 자기 신고만 거두고 세지 않는다. 다시 신고하지 못하고, 이미 가려진 글과 답글은 담당자가 볼 때까지 그대로다")
+    void cancelReport() {
+        Item a = buy(1);
+        for (int n = 2; n <= 6; n++) buy(n);
+        long id = write(a);
+        for (int n = 2; n <= 5; n++) report(n, id, null);
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst().reportCancelable()).isTrue();
+        reports.cancel(BASE + 2, id, "BODY", null);
+        assertThat(queries.reactions(BASE + 2, List.of(id)).getFirst()).satisfies(r -> { assertThat(r.reportCancelable()).isFalse(); assertThat(r.reportedByMe()).isTrue(); });
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> reports.cancel(BASE + 2, id, "BODY", null));
+        refused(ErrorCode.REVIEW_STATE_CONFLICT, () -> reports.cancel(BASE + 7, id, "BODY", null));
+        refused(ErrorCode.REVIEW_ALREADY_REPORTED, () -> report(2, id, null));
+        report(6, id, null);
+        assertThat(statusOf(id)).as("거둔 하나를 빼면 네 명").isEqualTo("PUBLISHED");
+        buy(7);
+        report(7, id, null);
+        assertThat(statusOf(id)).isEqualTo("HIDDEN");
+        for (int n = 3; n <= 7; n++) reports.cancel(BASE + n, id, "BODY", null);
+        assertThat(statusOf(id)).as("모두 거두어도 저절로 풀지 않는다").isEqualTo("HIDDEN");
+        byAdmin(APPROVER, () -> admin.republish(id, ver(id)));
+        assertThat(statusOf(id)).isEqualTo("PUBLISHED");
+
+        byAdmin(HIDER, () -> replies.write(id, ver(id), "답글", null, null, HIDER));
+        for (int n = 2; n <= 6; n++) reportReply(n, id);
+        for (int n = 2; n <= 6; n++) reports.cancel(BASE + n, id, "SELLER_REPLY", null);
+        assertThat(replyText(id)).isNull();
+        assertThat(violations(NOW)).isEmpty();
+        refused(ErrorCode.REVIEW_REPLY_SAME_ADMIN, () -> byAdmin(HIDER, () -> replies.dismiss(id, ver(id), List.of(), null, "문제없음", HIDER)));
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), List.of(), null, "문제없음", APPROVER));
+        assertThat(replyText(id)).isNotNull();
+        assertThat(jdbc.queryForList("SELECT DISTINCT PROCESSED_BY_ADMIN_USER_ID FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD = 'CANCELED'", Long.class, id)).containsExactly((Long) null);
+    }
+
     private List<Object> rowsOf(long id) {
         List<Object> out = new ArrayList<>();
         for (String t : List.of("PRM_REVIEW", "PRM_REVIEW_MODERATION", "PRM_REVIEW_MEDIA")) out.add(jdbc.queryForList("SELECT * FROM " + t + " WHERE REVIEW_ID = ?", id).stream()

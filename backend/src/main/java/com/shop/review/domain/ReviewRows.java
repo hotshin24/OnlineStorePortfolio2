@@ -234,6 +234,9 @@ public final class ReviewRows {
 
     public static class Reaction {
         public boolean replyReportedByMe;
+        /** 담당자가 아직 처리하지 않아 거둘 수 있는 신고가 있다 */
+        public boolean reportCancelable;
+        public boolean replyReportCancelable;
         public long reviewId;
         public boolean mine;
         public boolean reportedByMe;

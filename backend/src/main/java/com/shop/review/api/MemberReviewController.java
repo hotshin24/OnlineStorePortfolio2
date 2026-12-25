@@ -123,6 +123,12 @@ public class MemberReviewController {
         reports.report(id(jwt), reviewId, body.target(), body.mediaId(), body.reason(), body.detail(), channel);
     }
 
+    @DeleteMapping("/api/members/reviews/{reviewId}/reports")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelReport(@AuthenticationPrincipal Jwt jwt, @PathVariable long reviewId, @RequestParam String target, @RequestParam(required = false) Long mediaId) {
+        reports.cancel(id(jwt), reviewId, target, mediaId);
+    }
+
     @GetMapping("/api/members/me/review-reactions")
     public List<ReactionView> reactions(@AuthenticationPrincipal Jwt jwt, @RequestParam List<Long> reviewIds) {
         return queries.reactions(id(jwt), reviewIds);

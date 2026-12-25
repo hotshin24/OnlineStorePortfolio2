@@ -83,10 +83,12 @@ public class ReviewReplyService {
     public void dismiss(long reviewId, int rowVersion, List<Long> seenReportIds, List<Long> falseReportIds, String comment, long adminUserId) {
         String text = text(comment, REASON_MAX, "의견");
         Set<Long> falseIds = falseReportIds == null ? Set.of() : Set.copyOf(falseReportIds);
-        if (seenReportIds == null || seenReportIds.isEmpty() || !seenReportIds.containsAll(falseIds)) throw invalid("처리할 신고를 다시 골라 주세요.");
+        if (seenReportIds == null || !seenReportIds.containsAll(falseIds)) throw invalid("처리할 신고를 다시 골라 주세요.");
         Review r = lockAny(reviewId, rowVersion);   // 상품평을 지웠거나 답글을 비운 뒤에도 남은 신고를 닫을 수 있다
         List<Report> pending = pending(reviewId).stream().filter(p -> seenReportIds.contains(p.reviewReportId)).toList();
         if (pending.size() != Set.copyOf(seenReportIds).size()) throw changed();
+        // 신고한 회원이 모두 거두어도 가린 답글은 저절로 보이지 않는다. 처리할 신고 없이 보고 풀 수 있다
+        if (pending.isEmpty() && (!pending(reviewId).isEmpty() || mapper.findActiveReplyModeration(reviewId) == null)) throw invalid("처리할 신고를 다시 골라 주세요.");
         requireOther(r, adminUserId);
         if (pending.stream().anyMatch(p -> Objects.equals(p.reportedReplyWriterAdminUserId, adminUserId))) throw sameAdmin();   // 답글을 비우면 상품평에는 쓴 사람이 남지 않는다
         LocalDateTime now = now();
@@ -97,8 +99,9 @@ public class ReviewReplyService {
     /** 처리 전 신고가 있으면 모두 보고 판단해야 한다. 신고가 없으면 쓴 사람도 고치거나 내릴 수 있다 */
     private void accept(Review r, List<Long> seenReportIds, String why, long adminUserId, LocalDateTime now) {
         List<Report> pending = pending(r.reviewId);
+        if (pending.isEmpty() && mapper.findActiveReplyModeration(r.reviewId) == null) return;
+        requireOther(r, adminUserId);   // 신고를 모두 거두어도 가린 답글은 쓴 사람이 고쳐서 풀지 못한다
         if (pending.isEmpty()) return;
-        requireOther(r, adminUserId);
         if (seenReportIds == null || !Set.copyOf(seenReportIds).equals(new HashSet<>(pending.stream().map(p -> p.reviewReportId).toList()))) throw changed();
         for (Report p : pending) process(p, "ACCEPTED", why, false, adminUserId, now);
     }

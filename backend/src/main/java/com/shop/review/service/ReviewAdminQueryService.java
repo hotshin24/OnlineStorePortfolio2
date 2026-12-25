@@ -257,7 +257,7 @@ public class ReviewAdminQueryService {
         boolean allSame = !objections.isEmpty() && objections.stream().allMatch(m -> commands.sameAdmin(m, adminUserId));
         boolean rightsOpen = mods.stream().anyMatch(m -> "ACTIVE".equals(m.moderationStatusCd) && RIGHTS.equals(m.hiddenReasonCd));
         boolean hasReply = r.sellerReplyCn != null, replyReported = reports.stream().anyMatch(x -> pending(x) && reply(x));
-        String replyBlocked = replyReported && replies.wrote(r, adminUserId) ? "REPLY_SAME_ADMIN" : null;
+        String replyBlocked = (replyReported || replyHiddenAt(r.reviewId) != null) && replies.wrote(r, adminUserId) ? "REPLY_SAME_ADMIN" : null;
         return List.of(
                 action("HIDE", first(write ? null : "NO_PERMISSION", busy, rights)),
                 action("REPUBLISH", first(write ? null : "NO_PERMISSION", busy, hidden ? null : "STATE", rights, holds.isEmpty() ? null : "HOLD_REMAINS")),
@@ -269,7 +269,7 @@ public class ReviewAdminQueryService {
                 action("RIGHTS_JUDGE", first(approve ? null : "NO_PERMISSION", rightsOpen ? null : "STATE", objections.stream().anyMatch(m -> RIGHTS.equals(m.hiddenReasonCd)) ? "OBJECTION_PENDING" : null)),
                 action("REPLY_WRITE", first(write ? null : "NO_PERMISSION", alive && (hasReply || !hidden) ? null : "STATE", replyBlocked)),
                 action("REPLY_REMOVE", first(write ? null : "NO_PERMISSION", alive ? null : "STATE", hasReply ? null : "NO_REPLY", replyBlocked)),
-                action("REPLY_REPORT_DISMISS", first(write ? null : "NO_PERMISSION", replyReported ? null : "NO_OPEN_REPORT", replyBlocked)),
+                action("REPLY_REPORT_DISMISS", first(write ? null : "NO_PERMISSION", replyReported || replyHiddenAt(r.reviewId) != null ? null : "NO_OPEN_REPORT", replyBlocked)),
                 action("PRESERVED_VIEW", first(approve ? null : "NO_PERMISSION")));
     }
 
