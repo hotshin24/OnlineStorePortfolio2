@@ -115,7 +115,7 @@ public class AdminWarehouseController {
 
     /** 고객 철회 반품 확인 (OC-371 A, IM-390 A, 결제 PYC-219 B 창고 도착 일자) */
     public record WithdrawalReturnBody(@Min(1) int qty, @Min(0) int normalQty, @Min(0) int defectiveQty, @NotBlank String receiptChannelCd,
-                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, Long expectedRefundAmt) {}
+                                       @NotNull LocalDateTime receivedAt, @NotNull LocalDate arrivedDt, String memo, @NotNull Long rowVersion, @Min(0) Long expectedRefundAmt) {}
 
     @PostMapping("/shipment-requests/{id}/release")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "WRITE")
@@ -313,6 +313,7 @@ public class AdminWarehouseController {
         if (shipmentId == null) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, "출고되지 않은 주문 상품입니다.");
         Long warehouseId = warehouses.ofShipment(shipmentId);
         authz.requireWarehouses(p.adminUserId(), one(warehouseId));
+        if (body.expectedRefundAmt() == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "확인한 환불 금액(expectedRefundAmt)이 필요합니다. 환불 예정액을 먼저 확인하세요.");
         ReturnResult r = returns.confirm(id, warehouseId, new ReturnRequest(body.qty(), body.normalQty(), body.defectiveQty(), body.receiptChannelCd(),
                 body.receivedAt(), body.arrivedDt(), body.memo(), body.rowVersion(), body.expectedRefundAmt()));
         log(p, req, "ORD_ORDER_ITEM", id, "반품 도착 확인", Map.of("수량", body.qty(), "정상", body.normalQty(), "불량", body.defectiveQty(),
