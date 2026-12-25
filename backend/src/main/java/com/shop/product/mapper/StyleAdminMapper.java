@@ -157,4 +157,5 @@ public interface StyleAdminMapper {
     int updateSku(StyleAdminRows.Sku k);
 
     int updateSkuOperational(StyleAdminRows.Sku k);
+    int updateSkuSizeNotice(StyleAdminRows.Sku k);
 }
