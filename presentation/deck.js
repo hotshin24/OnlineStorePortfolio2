@@ -80,7 +80,8 @@
     p.textContent = b.label.split(" · ").filter((x) => !/\[\s*\]/.test(x)).join(" · ");
     m.onerror = () => { o.remove(); backup(nth + 1); };
     m.onloadeddata = m.onload = () => { o.hidden = false; };
-    m.muted = true; m.src = `media/${b.file}`;
+    m.muted = true; m.src = `media/${b.file}${b.marks ? `#t=${b.marks[0]}` : ""}`;   // 표지와 기다림을 건너뛰고 첫 회차부터
+    o.marks = b.marks; if (b.marks) o.classList.add("room");
     o.append(m, p); el.append(o);
     if (m.play) m.play().catch(() => {});
   };
@@ -130,7 +131,9 @@
     // 한글 입력 상태에서도 되게 글자가 아니라 자판의 자리로 읽는다 (B가 "ㅠ"로 들어온다)
     const k = /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : /^(Digit|Numpad)\d$/.test(e.code) ? e.code.slice(-1) : e.code === "Period" ? "." : e.code === "NumpadEnter" ? "Enter" : e.key.length === 1 ? e.key.toLowerCase() : e.key;
     let f;
-    if (typed) {   // Q나 E 다음의 번호
+    const film = el.querySelector(".over"), mark = film && film.marks && film.marks[k - 1];
+    if (mark !== undefined && mark !== false && mark !== null) f = () => { film.firstChild.currentTime = mark; };   // 녹화 안에서 회차로
+    else if (typed) {   // Q나 E 다음의 번호
       if (/^\d$/.test(k)) { typed.n += k; f = () => {}; } else { const { list, n } = typed; typed = null; f = k === "Enter" ? () => jump(list, +n) : () => {}; }
     } else f = { ArrowRight: next, " ": next, PageDown: next, Enter: next, ArrowLeft: back, PageUp: back, Escape: esc,
       Home: () => go(0, 0), End: () => go(scenes.length - 1, steps(scenes[scenes.length - 1]) - 1),

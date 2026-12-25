@@ -401,6 +401,7 @@ ol, ul { list-style: none; }
 .over { position: absolute; inset: 0; z-index: 8; background: #000; }
 .over > :first-child { width: 1920px; height: 1080px; object-fit: contain; }
 .over p { position: absolute; left: 60px; top: 30px; padding: 6px 20px 10px; background: var(--hot); color: #000; font-size: 32px; font-weight: 700; }
+.over.room p { left: 900px; top: 4px; padding: 4px 14px 6px; font-size: 28px; }   /* 회의실 화면의 질문과 시간 사이 */
 .black #stage, .black #bar { visibility: hidden; }
 
 /* 예상 질문 */
