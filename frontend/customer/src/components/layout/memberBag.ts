@@ -7,7 +7,7 @@ import type { ApiError } from "@/lib/auth";
 import { memberCall } from "@/lib/order";
 import { LOCK_RETRY, LOCK_RETRY_TEXT } from "@/lib/payment";
 import { clearBag, readBag, type BagLine } from "./bag";
-import { accessToken, memberOf, useSession, type Session } from "./session";
+import { accessToken, useSession, type Session } from "./session";
 
 // 회원의 서버 장바구니 (장바구니-화면 A, 주문 OC-389 A, 26번 MeCartController 1812685c5).
 // 화면은 이 파일을 직접 쓰지 않고 bag.ts를 거친다. 담긴 것은 메모리에만 두고 저장소에 남기지 않는다.
@@ -38,6 +38,14 @@ function set(next: State | null): void {
 }
 const patch = (p: Partial<State>) => state && set({ ...state, ...p });
 
+/** 토큰의 회원 번호. 읽지 못하면 null (session.ts와 같은 셈. 6번의 회원 나누기와 합친 뒤에는 session의 owner를 쓴다) */
+function memberOf(token: string | undefined): string | null {
+  try {
+    return JSON.parse(atob(token!.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub ?? null;
+  } catch {
+    return null;
+  }
+}
 /** 지금 로그인한 회원의 번호 */
 const ownerOf = (s: Session): string | null => (s.status === "signedIn" ? memberOf(s.accessToken) : null);
 /** 화면의 주인과 보낼 토큰의 회원이 모두 이 회원인가 */

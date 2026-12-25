@@ -62,7 +62,7 @@ export type MyPhoto = {
 };
 export type Limits = { bodyMin: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; photoTypes: string[] };
 /** 쓰기 화면이 상품마다 달라지는 것. 고치기 화면도 써서 내 상품평에도 온다 */
-export type FormRules = { limits: Limits; sizeFeedbackRequired: boolean; detailRatingItems?: string[]; /** 키와 평소 사이즈를 받을 때만 온다. 그 상품의 사이즈 체계에 맞는 값이고, 사이즈가 없는 상품이면 빈 배열(키만) */ bodyInfoOptions?: { usualSizes: string[] } | null };
+export type FormRules = { limits: Limits; sizeFeedbackRequired: boolean; detailRatingItems?: string[]; /** 키와 평소 사이즈를 받을 때만 온다. 그 상품의 사이즈 체계에 맞는 값이고, 사이즈가 없는 상품이면 빈 배열(키만) */ bodyInfoOptions?: { usualSizes: string[]; /** 체형 정보 동의를 먼저 받아야 하는 회원 */ consentNeeded?: boolean } | null };
 export type Writable = Omit<FormRules, "limits"> & {
   orderNo: string;
   orderItemNo: string;

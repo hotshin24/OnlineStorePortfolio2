@@ -153,6 +153,8 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
   const [height, setHeight] = useState(review?.bodyInfo?.heightCm ? String(review.bodyInfo.heightCm) : "");
   const [size, setSize] = useState(review?.bodyInfo?.usualSize ?? "");
   const [showBody, setShowBody] = useState(review?.bodyInfo?.public ?? false);
+  // 동의를 받는 칸은 아직 확인받지 않아, 동의가 먼저 필요한 회원에게는 이 칸을 보이지 않는다 (18번 consentNeeded)
+  const asksBody = !!rules.bodyInfoOptions && !rules.bodyInfoOptions.consentNeeded;
   const usualSizes = rules.bodyInfoOptions?.usualSizes ?? [];
   const bodyGiven = !!height.trim() || !!size;
   const [removed, setRemoved] = useState<number[]>([]);
@@ -255,7 +257,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
     setBusy(true);
     setAdded((a) => a.map((p) => ({ ...p, error: undefined })));
     const draft = { rating, sizeFeedback: rules.sizeFeedbackRequired ? fit : null, body: text, detailRatings: details,
-      ...(rules.bodyInfoOptions ? { bodyInfo: bodyGiven ? { heightCm: height.trim() ? Number(height) : null, usualSize: size || null, public: showBody } : null } : {}) };
+      ...(asksBody ? { bodyInfo: bodyGiven ? { heightCm: height.trim() ? Number(height) : null, usualSize: size || null, public: showBody } : null } : {}) };
     try {
       const r = review ? await updateReview(review, draft, keep, added) : await postReview(item.orderNo, item.orderItemNo, draft, added);
       // 전화번호·계좌번호·웹 주소가 있으면 저장은 되고 숨겨진 채로 온다 (PM-116 A)
@@ -337,7 +339,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
           </p>
         </div>
 
-        {rules.bodyInfoOptions && (
+        {asksBody && (
           <details className={styles.bodyInfo} open={review?.bodyInfo || errors.height ? true : undefined}>
             <summary>Add your height{usualSizes.length > 0 && " and usual size"} (optional)</summary>
             <p className={styles.sub}>This helps other shoppers judge the fit. You can post your review without it.</p>
