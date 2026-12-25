@@ -1,0 +1,78 @@
+-- V42__stat_missing_refund.sql: 상품 판매 일 집계의 취소 수량에 못 받은 수량의 환불을 더함 (안정화 과제 STB-111, 사용자 승인 2026-12-25 대기-60 A)
+-- 손으로 쓴 파일이다 (DDL 생성기 출력 아님). V15의 계산 프로시저 PRD_SALES_CALC를 다시 만들고, 취소를 더하는 문장 하나만 늘었다.
+-- 사용자 조건: 순판매량과 순매출에 일관되게 반영하고, 최초 판매량과 환불량은 따로 추적한다.
+--  · 최초 판매 수량·금액(ORDER_QTY, ORDER_AMT)은 그대로다. 순판매 = 판매 - 취소는 조회가 계산한다
+--  · 매출 집계(SYS_STAT_DAILY_SALES)의 순매출은 환불이 완료된 날 이미 빠지므로 고치지 않는다
+-- 집계 작업, 관리자 화면의 오늘 숫자, 시스템 매일 검증이 모두 이 프로시저를 부르므로 함께 바뀐다. 다음 집계가 어제까지 8일을 다시 센다.
+-- 8일보다 앞선 날은 고치지 않는다: 이 환불(구현 IM-979)이 같은 때 새로 생긴 기능이라 그 앞의 행이 없다.
+-- 올린 날 01:20 집계가 돌기 전에 매일 검증을 손으로 돌리면 저장된 행과 다를 수 있다.
+
+SET NAMES utf8mb4;
+
+DROP PROCEDURE PRD_SALES_CALC;
+
+DELIMITER $$
+
+CREATE PROCEDURE PRD_SALES_CALC(IN p_from DATE, IN p_to DATE, IN p_until DATETIME(6), IN p_emit TINYINT)
+BEGIN
+  DECLARE v_end DATETIME(6);
+  SET v_end = LEAST(TIMESTAMP(p_to + INTERVAL 1 DAY), p_until);
+  DROP TEMPORARY TABLE IF EXISTS tmp_prd_sales;
+  CREATE TEMPORARY TABLE tmp_prd_sales (
+    SALES_DT DATE NOT NULL, SKU_ID BIGINT NOT NULL, STYLE_ID BIGINT NOT NULL, STYLE_COLOR_ID BIGINT NOT NULL,
+    ORDER_QTY INT NOT NULL DEFAULT 0, ORDER_AMT DECIMAL(15,0) NOT NULL DEFAULT 0, CANCELED_QTY INT NOT NULL DEFAULT 0, CANCELED_AMT DECIMAL(15,0) NOT NULL DEFAULT 0,
+    PRIMARY KEY (SALES_DT, SKU_ID));
+  -- 결제 완료 주문 상품: 판매가(+ SKU 추가 금액) × 수량, 할인 전 (PC-336 A). 스타일·컬러는 SKU → 컬러 → 스타일 (PC-302 A)
+  INSERT INTO tmp_prd_sales (SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT)
+  SELECT DATE(o.PAYMENT_COMPLETED_AT), oi.SKU_ID, sc.STYLE_ID, sk.STYLE_COLOR_ID, SUM(oi.ORDER_QTY), SUM(oi.PRODUCT_AMT)
+    FROM ORD_ORDER o
+    JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ID = o.ORDER_ID
+    JOIN PRD_SKU sk ON sk.SKU_ID = oi.SKU_ID
+    JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = sk.STYLE_COLOR_ID
+    LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID
+   WHERE o.PAYMENT_COMPLETED_AT >= p_from AND o.PAYMENT_COMPLETED_AT < v_end AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'
+   GROUP BY DATE(o.PAYMENT_COMPLETED_AT), oi.SKU_ID, sc.STYLE_ID, sk.STYLE_COLOR_ID;
+  -- 취소: 확보 해제 이력의 해제 수량 × 주문 상품 단가, 해제 기록 일시의 날짜 (IM-219 재확인 B, PC-337 A)
+  INSERT INTO tmp_prd_sales (SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, CANCELED_QTY, CANCELED_AMT)
+  SELECT x.dt, x.sku, x.style, x.color, x.cq, x.ca FROM (
+    SELECT DATE(e.CREATED_AT) AS dt, oi.SKU_ID AS sku, sc.STYLE_ID AS style, sk.STYLE_COLOR_ID AS color,
+           SUM(e.EVENT_QTY) AS cq, SUM(e.EVENT_QTY * oi.UNIT_PRICE_AMT) AS ca
+      FROM INV_STOCK_COMMITMENT_EVENT e
+      JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID
+      JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = c.ORDER_ITEM_ID
+      JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID
+      JOIN PRD_SKU sk ON sk.SKU_ID = oi.SKU_ID
+      JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = sk.STYLE_COLOR_ID
+      LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID
+     WHERE e.STOCK_COMMITMENT_EVENT_TYPE_CD = 'RELEASE' AND e.RELEASE_REASON_CD IN ('OUT_OF_STOCK', 'SUPPLY_UNAVAILABLE', 'ORDER_CANCELED')
+       AND e.CREATED_AT >= p_from AND e.CREATED_AT < v_end
+       AND o.PAYMENT_COMPLETED_AT IS NOT NULL AND e.CREATED_AT >= o.PAYMENT_COMPLETED_AT AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'
+     GROUP BY DATE(e.CREATED_AT), oi.SKU_ID, sc.STYLE_ID, sk.STYLE_COLOR_ID) x
+  ON DUPLICATE KEY UPDATE CANCELED_QTY = x.cq, CANCELED_AMT = x.ca;
+  -- 취소: 받지 못한 수량을 다시 보내지 않고 환불 (STB-111). 이미 출고된 것이라 확보 해제가 없어 환불 요청 행에서 센다.
+  -- 키의 끝이 그 줄에서 환불한 수량의 누계이므로 이번 수량 = 누계 - 같은 줄의 앞 누계. 날짜는 환불을 요청한 날(취소가 일어난 날)
+  INSERT INTO tmp_prd_sales (SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, CANCELED_QTY, CANCELED_AMT)
+  SELECT x.dt, x.sku, x.style, x.color, x.cq, x.ca FROM (
+    SELECT DATE(m.REQUESTED_AT) AS dt, oi.SKU_ID AS sku, sc.STYLE_ID AS style, sk.STYLE_COLOR_ID AS color,
+           SUM(m.QTY) AS cq, SUM(m.QTY * oi.UNIT_PRICE_AMT) AS ca
+      FROM (SELECT k.REQUESTED_AT, k.ITEM_ID, k.CUM - COALESCE(LAG(k.CUM) OVER (PARTITION BY k.LINE_KEY ORDER BY k.CUM), 0) AS QTY
+              FROM (SELECT r.REQUESTED_AT, r.SOURCE_SHIPMENT_REQUEST_ITEM_ID AS ITEM_ID, SUBSTRING_INDEX(r.REFUND_REQUEST_KEY_VAL, ':', 3) AS LINE_KEY,
+                           CAST(SUBSTRING_INDEX(r.REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED) AS CUM
+                      FROM PAY_REFUND_REQUEST r
+                     WHERE r.REFUND_REQUEST_KEY_VAL LIKE 'MISSING\_REFUND:%') k) m
+      JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = m.ITEM_ID
+      JOIN ORD_ORDER_ITEM oi ON oi.ORDER_ITEM_ID = ri.ORDER_ITEM_ID
+      JOIN ORD_ORDER o ON o.ORDER_ID = oi.ORDER_ID
+      JOIN PRD_SKU sk ON sk.SKU_ID = oi.SKU_ID
+      JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = sk.STYLE_COLOR_ID
+      LEFT JOIN ORD_MEMBER_ORDER_DETAIL md ON md.ORDER_ID = o.ORDER_ID
+     WHERE m.REQUESTED_AT >= p_from AND m.REQUESTED_AT < v_end
+       AND o.PAYMENT_COMPLETED_AT IS NOT NULL AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'
+     GROUP BY DATE(m.REQUESTED_AT), oi.SKU_ID, sc.STYLE_ID, sk.STYLE_COLOR_ID) x
+  ON DUPLICATE KEY UPDATE CANCELED_QTY = tmp_prd_sales.CANCELED_QTY + x.cq, CANCELED_AMT = tmp_prd_sales.CANCELED_AMT + x.ca;
+  IF p_emit = 1 THEN
+    SELECT SALES_DT, SKU_ID, STYLE_ID, STYLE_COLOR_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT FROM tmp_prd_sales ORDER BY SALES_DT, SKU_ID;
+  END IF;
+END$$
+
+DELIMITER ;
