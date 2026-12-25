@@ -68,6 +68,11 @@ import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderList
 import { InspectionPage } from "./pages/receipts/InspectionPage";
 import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
 import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { SupplyPurchaseDetailPage, SupplyPurchaseListPage } from "./pages/supplies/SupplyPurchasePages";
+import { SupplyTransferDetailPage, SupplyTransferListPage } from "./pages/supplies/SupplyTransferPages";
+import { SupplyItemPage } from "./pages/supplies/SupplyItemPage";
+import { SupplyStockDetailPage } from "./pages/supplies/SupplyStockDetailPage";
+import { SupplyStockListPage } from "./pages/supplies/SupplyStockListPage";
 import { AdjustmentPage } from "./pages/settlement/AdjustmentPage";
 import { BankPage } from "./pages/settlement/BankPage";
 import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
@@ -269,6 +274,13 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
+    { path: "supply-stocks", element: <SupplyStockListPage /> },   // 운영자재 (4차, IM-1597 A)
+    { path: "supply-stocks/:stockId", element: <SupplyStockDetailPage /> },
+    { path: "supply-items", element: <SupplyItemPage /> },
+    { path: "supply-purchases", element: <SupplyPurchaseListPage /> },
+    { path: "supply-purchases/:planId", element: <SupplyPurchaseDetailPage /> },
+    { path: "supply-transfers", element: <SupplyTransferListPage /> },
+    { path: "supply-transfers/:transferNo", element: <SupplyTransferDetailPage /> },
     { path: "stocks", element: <StockListPage /> },
     { path: "stocks/:stockId", element: <StockDetailPage /> },
     { path: "stock-exceptions", element: <StockExceptionListPage /> },

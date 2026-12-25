@@ -1055,6 +1055,16 @@ export const VENDOR_RETURN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED",
 export const VENDOR_RETURN_TYPE: CodeList = [["RETURN_DEDUCT", "반품 후 차감"], ["RETURN_REPLACE", "반품 후 대체 납품"], ["DEDUCT_ONLY", "반품 없이 차감"]];
 export const VENDOR_RETURN_FAULT: CodeList = [["SUPPLIER", "협력사"], ["COMPANY_MATERIAL_DEFECT", "회사가 준 원재료 불량"], ["COMPANY_MATERIAL_DELAY", "회사의 원재료 공급 지연"], ["OTHER", "기타"]];
 export const RECEIPT_COST_STATUS: CodeList = [["PROVISIONAL", "임시"], ["CONFIRMED", "확정"]];
+// 운영자재 (4차, 30번, IM-1597 A)
+export const SUPPLY_TYPE: CodeList = [["BOX", "택배 박스"], ["POLY_BAG", "폴리백"], ["CUSHIONING", "완충재"], ["TAPE", "테이프"], ["LABEL", "라벨"], ["BUTTON", "단추"], ["THREAD", "실"], ["ZIPPER", "지퍼"], ["OTHER_REPAIR_MATERIAL", "기타 수선 부자재"]];
+export const SUPPLY_UNIT: CodeList = [["PIECE", "개"], ["ROLL", "롤"], ["SHEET", "장"]];
+export const SUPPLY_ITEM_STOP: CodeList = [["PREPARING", "사용 시작 전"], ["OPERATION_ENDED", "더 쓰지 않음"], ["REPLACED", "다른 품목으로 바꿈"], ["OTHER", "기타"]];
+export const SUPPLY_LEDGER_REASON: CodeList = [
+  ["OPENING_STOCK", "처음 수량"], ["PURCHASE_INBOUND", "구매 입고"], ["PACKAGING_USE", "포장에 씀"], ["REPAIR_MATERIAL_USE", "수선에 씀"], ["STOCKTAKE_ADJUSTMENT", "실사 조정"], ["DISPOSAL", "폐기"], ["VENDOR_RETURN", "업체 반품"], ["BULK_SALE", "매각"],
+  ["TRANSFER_OUT", "다른 창고로 보냄"], ["TRANSFER_IN", "다른 창고에서 받음"],
+];
+export const SUPPLY_PURCHASE_STATUS: CodeList = [["PLANNED", "오는 중"], ["PARTIALLY_RECEIVED", "일부 받음"], ["COMPLETED", "끝남"], ["CANCELED", "취소"]];
+export const SUPPLY_TRANSFER_STATUS: CodeList = [["IN_TRANSIT", "이동 중"], ["DONE", "끝남"], ["CANCELED", "취소"]];
 // 해외 운송 손실 청구 (4차, 30번, IM-1607 A)
 export const LOSS_CLAIM_TYPE: CodeList = [["INSURANCE", "보험금"], ["DUTY_REFUND", "관세 환급"], ["CARRIER_COMPENSATION", "운송사 배상"]];
 export const LOSS_CLAIM_STATUS: CodeList = [["DRAFT", "작성 중"], ["SUBMITTED", "청구함"], ["DECIDED", "답 받음"], ["PARTIALLY_RECEIVED", "일부 받음"], ["RECEIVED", "모두 받음"], ["OVER_RECEIVED", "더 받음"], ["CLOSED_SHORT", "덜 받고 끝냄"], ["CANCELED", "취소"]];
