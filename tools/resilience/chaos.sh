@@ -78,7 +78,7 @@ case "${1:-}" in
   round) shift; [ $# -ge 4 ] || die 'chaos.sh round <분> "<할 일>" <run|demo> <시나리오…>'; round "$@" ;;
   up) turn; free
     if docker inspect shop-chaos >/dev/null 2>&1; then die "shop-chaos가 이미 있음. 앞 시험의 것이면 chaos.sh down 뒤에 다시"; fi
-    [ "$(df -g "$HOME" | awk 'END{print $4}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"
+    [ "$(df -k "$HOME" | awk 'END{print int($4/1048576)}')" -ge 15 ] || die "내장 디스크 여유가 15GB 아래"
     docker stats --no-stream --format '{{.MemUsage}}' | awk '{v=$1; if (v ~ /GiB/) m+=v*1024; else m+=v} END{exit !(m < 4710)}' || die "Docker 메모리 합계가 4.6GB 이상"
     clean
     git -C "$ROOT" rev-parse --short=8 HEAD >"$W/commit"; : >"$W/server.log"

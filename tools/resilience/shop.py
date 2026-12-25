@@ -141,6 +141,7 @@ PUSHED = 50      # 10초에 이만큼(MB) 넘게 새로 밀려나면 그 구간�
 
 def swapped_out():
     """켜진 뒤로 디스크에 밀려난 메모리의 누적(MB). 쌓인 스왑의 크기와 달리 지금 밀리고 있는지를 말해 준다"""
+    if os.path.exists('/proc/vmstat'): return int(open('/proc/vmstat').read().split('pswpout ')[1].split()[0]) * __import__('resource').getpagesize() / 1048576      # 리눅스(GitHub)
     t = subprocess.run(['vm_stat'], capture_output=True, text=True).stdout.replace('.', ''); n = lambda k: int(t.split(k)[1].split()[0]); return n('Swapouts:') * n('page size of') / 1048576
 
 
