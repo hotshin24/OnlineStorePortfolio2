@@ -230,9 +230,12 @@ class GuardianConsentTest {
                 + " ON p.LEGAL_GUARDIAN_CONSENT_ID = c.PREVIOUS_LEGAL_GUARDIAN_CONSENT_ID WHERE c.LEGAL_GUARDIAN_CONSENT_ID = ?", String.class, last().get("LEGAL_GUARDIAN_CONSENT_ID"))).isEqualTo("REPLACED:1");
         assertThat(code(() -> guardians.consent(MINOR, verify(MOTHER), "MOTHER", 9_000_000L, true, null))).as("다른 어른이 한도를 덮어쓰지 못함").isEqualTo(ErrorCode.GUARDIAN_MISMATCH);
 
-        List<Object> r = together(() -> order(amt, true), () -> order(amt, true));
-        assertThat(r.stream().map(x -> x instanceof String ? "주문" : x instanceof BusinessException e ? e.code().name() : String.valueOf(x)).toList())
-                .as("두 주문의 결과").containsExactlyInAnyOrder("주문", "GUARDIAN_MONTHLY_LIMIT_EXCEEDED");
+        for (int i = 1; i <= 8; i++) {   // 한 번만으로는 앞뒤가 겹치지 않을 수 있어 되풀이한다. 한도는 매번 주문 1건만큼 늘린다
+            if (i > 1) guardians.consent(MINOR, verify(FATHER), "FATHER", amt * i + 1000, true, "127.0.0.1");
+            List<Object> r = together(() -> order(amt, true), () -> order(amt, true));
+            assertThat(r.stream().map(x -> x instanceof String ? "주문" : x instanceof BusinessException e ? e.code().name() : String.valueOf(x)).toList())
+                    .as(i + "번째 두 주문의 결과").containsExactlyInAnyOrder("주문", "GUARDIAN_MONTHLY_LIMIT_EXCEEDED");
+        }
         assertThat(code(this::amount)).isEqualTo(ErrorCode.GUARDIAN_MONTHLY_LIMIT_EXCEEDED);
     }
 
