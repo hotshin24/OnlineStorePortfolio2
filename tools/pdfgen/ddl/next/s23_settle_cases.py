@@ -17,7 +17,7 @@ def columns():
     import re
     d = {}
     for f in T.VN.vfiles():
-        if T.N.vno(f) not in (157, 162): continue
+        if T.N.vno(f) not in (157, 162, 166): continue
         for t, body in re.findall(r'CREATE TABLE (\w+) \((.*?)\n\)', open(f, encoding='utf8').read(), re.S):
             d[t] = [m[1] for l in body.split('\n') if (m := re.match(r'  ([A-Z][A-Z0-9_]+) (?!KEY)', l)) and m[1] not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY') and ' GENERATED ' not in l]
     d[AL] += ['CURRENCY_CD', 'FOREIGN_AMT']
@@ -121,6 +121,41 @@ CASES += [
  ('회수: 두 번째 입금 400달러 560,000원, 수수료 없음', copy(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'LOSS_RECOVERY:LC2611-0001:OPERATING:OP20261220-0002:2'", ADJUSTMENT_AMT=-560000, FOREIGN_AMT=-400)
   + copy(BK, 'BANK_TRANSACTION_ID', 4, BANK_TRANSACTION_NO="'OP20261220-0002'", TRANSACTION_AMT=560000) + X(LC, "RECEIVED_FOREIGN_AMT = 1000, RECEIVED_KRW_AMT = 1400000, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-20 12:00:00'", '1=1'), 'OK'),
 ]
+
+# 조정 요청 (V166, IM-1603 A). 위의 사례는 원장만 바꾸므로, 승인된 요청을 원장에 맞춰 다시 만들어 요청 규칙이 먼저 걸리지 않게 한다
+AQ = ST + 'ADJUSTMENT_REQUEST'
+_QC = 'LEDGER_KEY_VAL ADJUSTMENT_TYPE_CD ADJUSTMENT_AMT CURRENCY_CD FOREIGN_AMT ADJUSTMENT_YM ORIGINAL_YM ACCOUNT_CD CORRECTION_YN ORIGINAL_ADJUSTMENT_LEDGER_ID RECONCILIATION_DIFFERENCE_ID SOURCE_TABLE_NM SOURCE_ROW_ID OCCURRED_AT REASON_CN REQUESTED_BY_ADMIN_USER_ID'.replace(' ', ', ')
+_DEL = f"DELETE FROM {AQ} WHERE ADJUSTMENT_REQUEST_STATUS_CD = 'APPROVED';"
+_INS = (f"INSERT INTO {AQ} (ADJUSTMENT_REQUEST_NO, ADJUSTMENT_REQUEST_STATUS_CD, {_QC}, EVIDENCE_JSON, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, ADJUSTMENT_LEDGER_ID, CREATED_BY_TYPE_CD, CREATED_BY) "
+        f"SELECT CONCAT('AR9901-', LPAD(ADJUSTMENT_LEDGER_ID, 4, '0')), 'APPROVED', {_QC}, JSON_ARRAY(JSON_OBJECT('path', 's23.pdf')), OCCURRED_AT, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, ADJUSTMENT_LEDGER_ID, 'BATCH', 'S23' "
+        f"FROM {AL} WHERE APPROVED_BY_ADMIN_USER_ID IS NOT NULL AND ADJUSTMENT_TYPE_CD <> 'FOREIGN_EXCHANGE_DIFFERENCE' AND (ADJUSTMENT_TYPE_CD <> 'BULK_SALE' OR CORRECTION_YN = 'Y');")
+CASES = [(d, (_DEL + s + _INS) if AL in s else s, w) for d, s, w in CASES]
+Q1 = 'ADJUSTMENT_REQUEST_ID = 1'
+AF = 'AFFILIATE_PAYOUT_ID = 1'
+CASES += [
+ ('회수: 청구액을 다 받았는데 환율이 올라 원화가 손실보다 큼 (1,240달러, 1,440원)', _DEL + X(LC, "ACCEPTED_FOREIGN_AMT = 1240, DECISION_REASON_CN = NULL, RECEIVED_FOREIGN_AMT = 1240, RECEIVED_KRW_AMT = 1785600, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-20 12:00:00'", '1=1')
+  + X(AL, 'FOREIGN_AMT = -1240, ADJUSTMENT_AMT = -1785600', 'ADJUSTMENT_LEDGER_ID = 3') + X(BK, 'TRANSACTION_AMT = 1775600', 'BANK_TRANSACTION_ID = 4') + _INS, 'OK'),
+ ('요청: 승인된 뒤 금액을 바꿈', X(AQ, 'ADJUSTMENT_AMT = 310000', Q1), '규칙'),
+ ('요청: 승인된 뒤 사유를 바꿈', X(AQ, "REASON_CN = '다른 까닭'", Q1), '규칙'),
+ ('요청: 승인된 뒤 발생 일시를 바꿈', X(AQ, 'OCCURRED_AT = OCCURRED_AT - INTERVAL 1 DAY', Q1), '규칙'),
+ ('요청: 승인된 뒤 대사 차이 건을 바꿈', X(AQ, 'RECONCILIATION_DIFFERENCE_ID = IF(RECONCILIATION_DIFFERENCE_ID <=> 2, 1, 2)', Q1), '규칙'),
+ ('요청: 결정 일시가 원장의 승인 일시와 다름', X(AQ, 'DECIDED_AT = DECIDED_AT + INTERVAL 1 DAY', Q1), '규칙'),
+ ('요청: 올리기 전에 승인함', X(AQ, "REQUESTED_AT = '2027-01-01 10:00:00'", Q1), '막힘'),
+ ('요청: 증빙이 비었는데 승인', X(AQ, 'EVIDENCE_JSON = JSON_ARRAY()', Q1), '막힘'),
+ ('요청: 증빙이 없는데 승인', X(AQ, 'EVIDENCE_JSON = NULL', Q1), '막힘'),
+ ('요청: 요청한 사람이 승인', X(AQ, 'DECIDED_BY_ADMIN_USER_ID = REQUESTED_BY_ADMIN_USER_ID', Q1), '막힘'),
+ ('요청: 요청한 사람을 지우고 승인 (관리자가 만든 줄)', X(AQ, "REQUESTED_BY_ADMIN_USER_ID = NULL, CREATED_BY_TYPE_CD = 'ADMIN'", Q1), '막힘'),
+ ('요청: 승인된 요청을 대기로 되돌림', X(AQ, "ADJUSTMENT_REQUEST_STATUS_CD = 'REQUESTED', DECIDED_BY_ADMIN_USER_ID = NULL, DECIDED_AT = NULL, ADJUSTMENT_LEDGER_ID = NULL", Q1), '막힘'),
+ ('요청: 승인된 요청을 지움', f"DELETE FROM {AQ} WHERE {Q1};", '규칙'),
+ ('요청: 같은 내용을 대기로 또 올림', copy(AQ, 'ADJUSTMENT_REQUEST_ID', 11, ADJUSTMENT_REQUEST_NO="'AR2612-9001'"), '막힘'),
+ ('요청: 반려된 뒤 같은 내용을 다시 올림 (대기 건은 거둠)', X(AQ, "ADJUSTMENT_REQUEST_STATUS_CD = 'WITHDRAWN', DECIDED_BY_ADMIN_USER_ID = 9, DECIDED_AT = '2026-12-06 10:00:00', DECISION_REASON_CN = '거둠'", 'ADJUSTMENT_REQUEST_ID = 11') + copy(AQ, 'ADJUSTMENT_REQUEST_ID', 11, ADJUSTMENT_REQUEST_NO="'AR2612-9001'", ADJUSTMENT_REQUEST_STATUS_CD="'REQUESTED'", DECIDED_BY_ADMIN_USER_ID='NULL', DECIDED_AT='NULL', DECISION_REASON_CN='NULL'), 'OK'),
+ ('제휴: 지급 완료인데 맞은 출금이 없음', f"DELETE FROM {BK} WHERE BANK_TRANSACTION_ID = 5;", '규칙'),
+ ('제휴: 지급액과 출금이 1원 다름', X(BK, 'TRANSACTION_AMT = 145051', 'BANK_TRANSACTION_ID = 5'), '규칙'),
+ ('제휴: 이체 번호가 다름', X(BK, "TRANSFER_REFERENCE_NO = 'AF2610-9999'", 'BANK_TRANSACTION_ID = 5'), '규칙'),
+ ('제휴: 같은 지급을 출금 두 건과 맞춤 (두 번 보냄)', copy(BK, 'BANK_TRANSACTION_ID', 5, BANK_TRANSACTION_NO="'S23-AF'"), '막힘'),
+ ('제휴: 지급을 입금과 맞춤', X(BK, "BANK_DIRECTION_CD = 'DEPOSIT'", 'BANK_TRANSACTION_ID = 5'), '막힘'),
+]
+
 
 if __name__ == '__main__':
     B.CASES = CASES
