@@ -82,7 +82,7 @@ class SumChecksTest {
         found(25, List.of("PAY_PAYMENT:31"));
         assertThat(checks.check(ctx, RULE, item)).isEqualTo(2);
         assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("violations", 2L).containsEntry("slices", 2)
-                .containsEntry("failedSlices", List.of("15~24")).containsEntry("rows", List.of("PAY_PAYMENT:9", "PAY_PAYMENT:31"));
+                .containsEntry("failedSlices", List.of("15~24")).containsEntry("readTo", 14L).containsEntry("rows", List.of("PAY_PAYMENT:9", "PAY_PAYMENT:31"));
     }
 
     @Test
