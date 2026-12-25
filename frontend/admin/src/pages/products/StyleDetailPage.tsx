@@ -15,6 +15,7 @@ import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
 import { AGENT } from "../../lib/ai";
 import { MediaPanel } from "./MediaPanel";
+import { RelationPanel } from "./RelationPanel";
 import { PriceTimeline } from "../prices/PriceTimeline";
 import { fetchStylePrices } from "../../lib/prices";
 import { SetComponentDialog } from "./SetComponentDialog";
@@ -597,6 +598,8 @@ export function StyleDetailPage() {
 
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />
+
+      <RelationPanel key={id} styleId={Number(s.STYLE_ID)} styleNo={String(s.STYLE_NO)} canWrite={write} />
 
       <section className={styles.block} aria-labelledby="sec-hist">
         <h2 id="sec-hist">변경 이력</h2>

@@ -1133,3 +1133,9 @@ export const COUNTRY: CodeList = [
 export const LOST_CLAIM_STAGE: CodeList = [["START", "심사 시작 전"], ["REVIEW", "결정 대기"], ["REJECTED", "거절함"], ["APPROVED", "승인함"]];
 export const LOST_CLAIM_STEP: CodeList = [["LOST_CLAIM_REVIEW_REQUESTED", "심사 요청"], ["LOST_CLAIM_APPROVED", "승인"], ["LOST_CLAIM_REJECTED", "거절"], ["LOST_CLAIM_OBJECTED", "고객의 이의"]];
 export const LOST_CLAIM_OPINION: CodeList = [["ACCEPT", "환불해 주는 것이 맞음"], ["REJECT", "환불하지 않는 것이 맞음"]];
+
+// 어울리는 상품 (22번, PC-406 A, 서버 18번)
+export const RELATION_TYPE: CodeList = [["COORDINATION", "함께 입기"], ["SETUP_PAIR", "셋업 짝"], ["SUBSTITUTE", "품절 때 대신"], ["SUCCESSOR", "후속 상품"]];
+export const RELATION_STATUS: CodeList = [
+  ["VISIBLE", "보임"], ["HIDDEN", "숨김"], ["BEFORE_PERIOD", "기간 전"], ["ENDED", "끝남"], ["WAITING", "기준 상품이 품절되면 보임"], ["SOLD_OUT", "품절"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"], ["NOT_DISPLAYED", "진열하지 않음"],
+];

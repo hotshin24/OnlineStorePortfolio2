@@ -105,3 +105,22 @@
   padding: var(--sp15);
   background: var(--c-bg);
 }
+
+/* 어울리는 상품 (22번) */
+.related {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  min-width: 180px;
+}
+
+.related img {
+  width: 40px;
+  height: 50px;
+  object-fit: cover;
+}
+
+.pick[aria-pressed="true"] {
+  border-color: var(--c-text);
+  font-weight: 500;
+}
