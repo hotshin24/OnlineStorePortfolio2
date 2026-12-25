@@ -34,6 +34,7 @@ public interface PromotionMapper {
     Long findPolicyIdByCode(@Param("code") String code);
     Policy findPolicy(@Param("id") long id, @Param("now") LocalDateTime now);
     /** 정의 행 배타 잠금 (관리자 수정·결정·중지) */
+    int deleteBundleGroups(@Param("policyId") long policyId);
     int updateMaxIssue(Policy p);
     int updateBudgetAmt(@Param("policyId") long policyId, @Param("amt") long amt);
     int closeTarget(Target t);
@@ -73,7 +74,7 @@ public interface PromotionMapper {
     void insertStatChange(StatChange s);
 
     // 회수
-    List<Coupon> lockAvailableCoupons(@Param("policyId") long policyId, @Param("size") int size);
+    List<Long> findAvailableCouponIds(@Param("policyId") long policyId, @Param("size") int size);
     int countAvailable(@Param("policyId") long policyId);
     int revokeCoupon(Coupon c);
 

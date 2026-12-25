@@ -26,6 +26,17 @@ class TargetWidenedTest {
     }
 
     @Test
+    @DisplayName("함께 구매: 묶음의 최소 수량이나 상품이 속한 묶음이 바뀌면 늘어난 것으로, 이름만 바뀌거나 상품을 빼면 그대로")
+    void bundles() {
+        TargetInput g = new TargetInput("BUNDLE_GROUP", "INCLUDE", 1, null, null, "재킷", 2), a = new TargetInput("STYLE", "INCLUDE", 1, null, 1, null, null),
+                b = new TargetInput("STYLE", "INCLUDE", 2, null, 1, null, null);
+        assertThat(w(List.of(g, a, b), List.of(new TargetInput("BUNDLE_GROUP", "INCLUDE", 1, null, null, "겉옷", 2), a))).isFalse();
+        assertThat(w(List.of(g, a), List.of(new TargetInput("BUNDLE_GROUP", "INCLUDE", 1, null, null, "재킷", 1), a))).isTrue();
+        assertThat(w(List.of(g, a, b), List.of(g, a, new TargetInput("STYLE", "INCLUDE", 2, null, 2, null, null)))).isTrue();
+        assertThat(w(List.of(g, a), List.of(a))).isTrue();
+    }
+
+    @Test
     @DisplayName("늘어남: 제외를 풂, 포함 추가, 다른 유형의 포함 추가, 포함을 모두 빼 전체가 됨, 등급 조건을 없앰")
     void wider() {
         assertThat(w(List.of(ex(1)), List.of())).isTrue();

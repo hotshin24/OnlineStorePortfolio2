@@ -141,6 +141,7 @@ class CouponPolicyTest {
         jdbc.update("DELETE FROM SYS_BATCH_JOB WHERE CREATED_BY = 'COUPONTEST'");
         jdbc.update("DELETE FROM PRM_MEMBER_COUPON_HIST WHERE MEMBER_COUPON_ID > ?", maxCoupon);
         jdbc.update("UPDATE PRM_DISCOUNT_POLICY_BUDGET_LEDGER SET SOURCE_BUDGET_LEDGER_ID = NULL WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
+        jdbc.update("DELETE FROM PRM_DISCOUNT_POLICY_TARGET WHERE DISCOUNT_POLICY_ID > ? AND TARGET_TYPE_CD <> 'BUNDLE_GROUP'", maxPolicy);
         for (String t : List.of("PRM_DISCOUNT_POLICY_DAILY_STAT_CHANGE", "PRM_DISCOUNT_POLICY_BUDGET_LEDGER", "PRM_MEMBER_COUPON", "PRM_DISCOUNT_POLICY_APPROVAL_HIST", "PRM_DISCOUNT_POLICY_TARGET",
                 "PRM_DISCOUNT_POLICY_RULE", "PRM_DISCOUNT_POLICY")) jdbc.update("DELETE FROM " + t + " WHERE DISCOUNT_POLICY_ID > ?", maxPolicy);
         jdbc.update("DELETE FROM MBR_SANCTION WHERE SANCTION_REASON_CD = 'COUPONTEST'");
@@ -535,6 +536,58 @@ class CouponPolicyTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_MEMBER_COUPON WHERE MEMBER_ID = 3 AND COUPON_STATUS_CD = 'AVAILABLE' AND MEMBER_COUPON_ID > ?", Integer.class, maxCoupon)).isEqualTo(3);
     }
 
+    // ---------------------------------------------------------------- 쿠폰이 아닌 할인
+
+    private static PolicyInput plain(String type, Long budget, String reason, TargetInput... targets) {
+        return new PolicyInput(type, "관리", "고객 이름", null, "RATE", null, new BigDecimal("10"), null, 0, START, END, true, true, null, false, false, false,
+                null, null, null, null, null, null, null, null, budget, List.of(targets), reason);
+    }
+
+    private static TargetInput group(int no, String nm, Integer min) { return new TargetInput("BUNDLE_GROUP", "INCLUDE", no, null, null, nm, min); }
+    private static TargetInput member(long style, Integer no) { return new TargetInput("STYLE", "INCLUDE", style, null, no, null, null); }
+
+    @Test
+    @DisplayName("즉시 할인: 예산이 1,000만 원 안이면 결재 없이, 예산이 없으면 결재. 쿠폰 칸을 적거나 지급·회수하면 거절")
+    void instantDiscount() {
+        Detail d = create(plain("INSTANT_DISCOUNT", 10_000_000L, null, new TargetInput("STYLE", "INCLUDE", 1, null)));
+        assertThat(d.policy().approvalRequiredYn + d.policy().displayStatusCd).isEqualTo("NSCHEDULED");
+        assertThat(policies.check(plain("INSTANT_DISCOUNT", null, null))).isEqualTo(new DiscountPolicyService.Checked(true, "COST_NOT_CALCULABLE", "NO_BUDGET", null));
+        assertThat(create(plain("INSTANT_DISCOUNT", null, "연말")).policy().approvalStatusCd).isEqualTo("PENDING");
+        assertError(() -> create(plain("PAYMENT_METHOD_DISCOUNT", 1_000L, null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        PolicyInput c = code("INST").build();
+        assertError(() -> create(new PolicyInput("INSTANT_DISCOUNT", "관리", "이름", null, "FIXED_AMOUNT", 1_000L, null, null, 0, START, END, true, true, null, false, false, false,
+                c.usagePeriodMethodCd(), null, 7, c.issueMethodCd(), c.publicCouponCd(), 10, null, null, 1_000L, List.of(), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        String no = d.policy().discountPolicyNo;
+        clock.set(START.plusHours(1));
+        assertError(() -> as(7, () -> issue.grant(7, no, java.util.UUID.randomUUID(), List.of(memberNo(3)), "시험", null)), ErrorCode.COUPON_NOT_ISSUABLE);
+        assertError(() -> as(1, () -> policies.stop(1, no, 0, "PLANNED_END", null, true, null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertThat(as(1, () -> policies.change(1, no, 0, running(END.minusDays(1), null, 9_000_000L, null), null)).policy().budgetAmt).isEqualTo(9_000_000L);
+        assertThat(as(1, () -> policies.stop(1, no, 1, "PLANNED_END", null, false, null)).revokedCnt()).isZero();
+    }
+
+    @Test
+    @DisplayName("함께 구매: 묶음 둘 이상과 묶음마다 상품이 있어야 하고, 시작 뒤에는 묶음을 바꾸지 못하지만 상품은 더할 수 있다")
+    void bundleDiscount() {
+        TargetInput g1 = group(1, "재킷", 1), g2 = group(2, "팬츠", 2), a = member(1, 1), b = member(2, 2);
+        for (List<TargetInput> bad : List.of(List.of(g1, a), List.of(g1, g2, a), List.of(g1, g2, a, member(2, null)), List.of(g1, g2, a, member(2, 3)),
+                List.of(g1, group(2, "팬츠", null), a, b), List.of(g1, group(2, " ", 1), a, b), List.of(a, b)))
+            assertError(() -> create(plain("BUNDLE_DISCOUNT", 1_000_000L, null, bad.toArray(new TargetInput[0]))), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertError(() -> create(plain("INSTANT_DISCOUNT", 1_000_000L, null, g1, g2, a, b)), ErrorCode.DISCOUNT_POLICY_INVALID);
+
+        Detail d = create(plain("BUNDLE_DISCOUNT", 1_000_000L, null, a, b, g2, g1));   // 순서가 섞여도 정의를 먼저 넣는다
+        String no = d.policy().discountPolicyNo, pk = "PRM_DISCOUNT_POLICY:" + d.policy().discountPolicyId;
+        assertThat(d.targets()).extracting(t -> t.targetTypeCd + "/" + t.definedBundleGroupNo + "/" + t.bundleGroupNm + "/" + t.bundleMinQty + "/" + t.bundleGroupNo)
+                .containsExactlyInAnyOrder("BUNDLE_GROUP/1/재킷/1/null", "BUNDLE_GROUP/2/팬츠/2/null", "STYLE/null/null/null/1", "STYLE/null/null/null/2");
+        assertThat(as(1, () -> policies.update(1, no, 0, plain("BUNDLE_DISCOUNT", 1_000_000L, null, g1, group(2, "바지", 1), a, b), null)).targets()).hasSize(4);
+        TargetInput now2 = group(2, "바지", 1);
+        clock.set(START.plusHours(1));
+        assertError(() -> as(1, () -> policies.change(1, no, 1, running(END, null, 1_000_000L, List.of(g1, g2, a, b)), null)), ErrorCode.DISCOUNT_POLICY_INVALID);
+        assertThat(as(1, () -> policies.change(1, no, 1, running(END, null, 1_000_000L, List.of(g1, now2, a, b, new TargetInput("BRAND", "INCLUDE", 1, null, 2, null, null))), null)).targets()).hasSize(5);
+        assertThat(as(1, () -> policies.change(1, no, 2, running(END, null, 1_000_000L, List.of(g1, now2, a, new TargetInput("BRAND", "INCLUDE", 1, null, 2, null, null))), null)).targets()).hasSize(4);
+        broken("BUNDLE_SHAPE", pk, START, "UPDATE PRM_DISCOUNT_POLICY_TARGET SET TARGET_APPLY_END_AT = TARGET_APPLY_START_AT + INTERVAL 1 HOUR WHERE BRAND_ID = 1 AND DISCOUNT_POLICY_ID = "
+                + d.policy().discountPolicyId);
+    }
+
     // ---------------------------------------------------------------- 시작 뒤 수정
 
     private static RunningInput running(LocalDateTime end, Integer max, Long budget, List<TargetInput> targets) {
@@ -581,7 +634,7 @@ class CouponPolicyTest {
         clock.set(START.plusHours(1));
         assertThat(as(1, () -> policies.change(1, no, 1, running(END, 3_000, null, List.of(one, two)), null)).policy().approvalStatusCd).isEqualTo("APPROVED");
         assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(two)), null)), ErrorCode.DISCOUNT_POLICY_STATE);
-        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_INVALID);   // 쿠폰 사용 종료를 넘김
+        assertError(() -> as(1, () -> policies.change(1, no, 2, running(END.plusDays(1), 3_000, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertError(() -> as(1, () -> policies.change(1, no, 2, running(END, 3_001, null, null), null)), ErrorCode.DISCOUNT_POLICY_STATE);
         assertThat(as(1, () -> policies.change(1, no, 2, running(END, 3_000, null, List.of(one)), null)).targets()).hasSize(1);   // 승인받은 처음 대상까지는 되돌릴 수 있다
     }

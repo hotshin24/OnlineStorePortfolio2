@@ -70,8 +70,20 @@ public class DiscountPolicyService {
         this.clock = clock;
     }
 
-    /** 대상 한 줄. targetId는 유형에 맞는 표의 ID */
-    public record TargetInput(String targetTypeCd, String inclusionTypeCd, long targetId, String exclusionReasonCd) {}
+    /** 지금 만들 수 있는 유형. 결제 수단 행사는 주문에 조건을 남길 칸이 생긴 뒤, 사은품과 적립은 그 표가 생긴 뒤에 연다 (OC-392 B) */
+    static final Set<String> OPEN_TYPES = Set.of("PRODUCT_COUPON", "CART_COUPON", "DELIVERY_FEE_COUPON", "INSTANT_DISCOUNT", "BUNDLE_DISCOUNT");
+    static final String GROUP = "BUNDLE_GROUP", BUNDLE = "BUNDLE_DISCOUNT";
+
+    /**
+     * 대상 한 줄. targetId는 유형에 맞는 표의 ID.
+     * 함께 구매는 묶음마다 BUNDLE_GROUP 한 줄(targetId = 묶음 번호, 이름, 최소 수량)을 두고, 포함하는 상품 줄에 그 bundleGroupNo를 적는다
+     */
+    public record TargetInput(String targetTypeCd, String inclusionTypeCd, long targetId, String exclusionReasonCd, Integer bundleGroupNo, String bundleGroupNm,
+                              Integer bundleMinQty) {
+        public TargetInput(String targetTypeCd, String inclusionTypeCd, long targetId, String exclusionReasonCd) {
+            this(targetTypeCd, inclusionTypeCd, targetId, exclusionReasonCd, null, null, null);
+        }
+    }
 
     /** @param requestReason 결재가 필요할 때 꼭 적는 요청 사유 */
     public record PolicyInput(String typeCd, String managementNm, String customerDisplayNm, String noticeDesc, String benefitMethodCd, Long discountAmt,
@@ -185,7 +197,7 @@ public class DiscountPolicyService {
         allow(updateBlocked(old, now));
         List<Target> oldTargets = mapper.findTargets(old.discountPolicyId, now);
         Policy p = fill(new Policy(), in, now);
-        if (!p.discountPolicyTypeCd.equals(old.discountPolicyTypeCd)) throw invalid("쿠폰 종류는 바꿀 수 없습니다.");
+        if (!p.discountPolicyTypeCd.equals(old.discountPolicyTypeCd)) throw invalid("할인 종류는 바꿀 수 없습니다.");
         p.discountPolicyId = old.discountPolicyId;
         p.discountPolicyNo = old.discountPolicyNo;
         p.rowVer = old.rowVer;
@@ -204,6 +216,7 @@ public class DiscountPolicyService {
         if (mapper.updateRule(p) == 0) throw state("이미 발급한 정책은 고칠 수 없습니다.");
         if (!sameTerms) {
             mapper.deleteTargets(p.discountPolicyId);
+            mapper.deleteBundleGroups(p.discountPolicyId);
             insertTargets(p, in.targets(), p.policyStartAt);
         }
         if (ask) request(p, j, adminId, in, approvedBefore ? "CHANGE_BEFORE_START" : "INITIAL_START", now, old.rowVer + 1);
@@ -237,10 +250,12 @@ public class DiscountPolicyService {
         if ((in.budgetAmt() == null) != (old.budgetAmt == null)) throw invalid("시작한 뒤에는 예산을 새로 만들거나 없앨 수 없습니다.");
         p.budgetAmt = in.budgetAmt();
         List<Target> rows = mapper.findTargets(p.discountPolicyId, now);
-        List<TargetInput> before = inputs(rows), after = in.targets() == null ? before : checked(in.targets());
+        List<TargetInput> before = inputs(rows), after = in.targets() == null ? before : checked(p.discountPolicyTypeCd, in.targets());
         List<TargetInput> added = after.stream().filter(t -> !before.contains(t)).toList(), removed = before.stream().filter(t -> !after.contains(t)).toList();
         if (java.util.stream.Stream.concat(added.stream(), removed.stream()).anyMatch(t -> "MEMBER_GRADE".equals(t.targetTypeCd())))
             throw invalid("시작한 뒤에는 회원 등급 조건을 바꿀 수 없습니다.");
+        if (java.util.stream.Stream.concat(added.stream(), removed.stream()).anyMatch(t -> GROUP.equals(t.targetTypeCd())))
+            throw invalid("시작한 뒤에는 상품 묶음의 이름과 최소 수량, 번호를 바꿀 수 없습니다.");
 
         Judged j = judge(p);
         boolean approved = "APPROVED".equals(old.approvalStatusCd);
@@ -319,6 +334,7 @@ public class DiscountPolicyService {
             }
             allow("Y".equals(p.useYn) ? stopBlocked(p) : "이미 중지한 정책입니다.");
             RowVersions.requireUpdated(p.rowVer == seenRowVer ? 1 : 0, "PRM_DISCOUNT_POLICY", p.discountPolicyId);
+            if (revokeIssued && !COUPON_TYPES.contains(p.discountPolicyTypeCd)) throw invalid("쿠폰이 아닌 할인에는 회수할 쿠폰이 없습니다.");
             p.stopReasonCd = reasonCd;
             p.stopDetailDesc = memo;
             p.stoppedAt = now;
@@ -330,24 +346,29 @@ public class DiscountPolicyService {
         }));
         int total = 0;
         while (revokeIssued) {
-            int n = Objects.requireNonNull(tx.execute(s -> revokeChunk(id, adminId)));
-            total += n;
-            if (n < REVOKE_CHUNK) break;
+            Chunk n = Objects.requireNonNull(tx.execute(s -> revokeChunk(id, adminId)));
+            total += n.revoked;
+            if (n.found < REVOKE_CHUNK) break;
         }
         return new Stopped(policyNo, total);
     }
 
-    private int revokeChunk(long policyId, long adminId) {
+    private record Chunk(int found, int revoked) {}
+
+    private Chunk revokeChunk(long policyId, long adminId) {
         LocalDateTime now = now();
         mapper.lockPolicyShared(policyId);
-        List<Coupon> rows = mapper.lockAvailableCoupons(policyId, REVOKE_CHUNK);
-        for (Coupon c : rows) {
+        List<Long> ids = mapper.findAvailableCouponIds(policyId, REVOKE_CHUNK);
+        int revoked = 0;
+        for (Coupon c : ids.isEmpty() ? List.<Coupon>of() : mapper.lockCouponsByIds(ids)) {
+            if (!"AVAILABLE".equals(c.couponStatusCd)) continue;   // 읽은 뒤 만료되거나 한 장 회수됨
             c.revocationReasonCd = "POLICY_STOPPED";
             c.statusChangedAt = now;
             RowVersions.requireUpdated(mapper.revokeCoupon(c), "PRM_MEMBER_COUPON", c.memberCouponId);
             recorder.record(c, "REVOKED", "POLICY_STOPPED", "AVAILABLE", "REVOKED", c.rowVer + 1, adminId, null, "REVOKED_COUPON_CNT", now);
+            revoked++;
         }
-        return rows.size();
+        return new Chunk(ids.size(), revoked);
     }
 
     // ---------------------------------------------------------------- 결재 판정 (PM-171 A)
@@ -363,13 +384,13 @@ public class DiscountPolicyService {
             case "RATE" -> new Benefit.Rate(p.discountRt, p.maxDiscountAmt);
             default -> null;
         };
-        OptionalLong cost = b != null ? CouponRules.maxCost(true, p.budgetAmt, p.maxIssueQty, b)
+        OptionalLong cost = b != null ? CouponRules.maxCost(COUPON_TYPES.contains(p.discountPolicyTypeCd), p.budgetAmt, p.maxIssueQty, b)
                 : p.budgetAmt != null ? OptionalLong.of(p.budgetAmt) : OptionalLong.empty();
         boolean rateOver = b instanceof Benefit.Rate r && r.rate().compareTo(rateLimit) > 0;
         boolean costOver = cost.isPresent() && cost.getAsLong() > costLimit;
         String trigger = cost.isEmpty() ? (rateOver ? "RATE_EXCEEDED_COST_NOT_CALCULABLE" : "COST_NOT_CALCULABLE")
                 : rateOver && costOver ? "RATE_COST_EXCEEDED" : rateOver ? "RATE_EXCEEDED" : costOver ? "COST_EXCEEDED" : null;
-        String basis = p.budgetAmt != null ? "BUDGET_AMOUNT" : p.maxIssueQty == null ? "NO_ISSUE_LIMIT" : cost.isEmpty() ? "NO_MAX_DISCOUNT" : "ISSUE_LIMIT";
+        String basis = p.budgetAmt != null ? "BUDGET_AMOUNT" : !COUPON_TYPES.contains(p.discountPolicyTypeCd) ? "NO_BUDGET" : p.maxIssueQty == null ? "NO_ISSUE_LIMIT" : cost.isEmpty() ? "NO_MAX_DISCOUNT" : "ISSUE_LIMIT";
         return new Judged(trigger != null, trigger, basis, cost.isPresent() ? cost.getAsLong() : null, rateLimit, costLimit);
     }
 
@@ -401,7 +422,8 @@ public class DiscountPolicyService {
     // ---------------------------------------------------------------- 입력
 
     private Policy fill(Policy p, PolicyInput in, LocalDateTime now) {
-        if (in.typeCd() == null || !COUPON_TYPES.contains(in.typeCd())) throw invalid("지금은 쿠폰 정책만 만들 수 있습니다.");
+        if (in.typeCd() == null || !OPEN_TYPES.contains(in.typeCd())) throw invalid("지금은 쿠폰, 즉시 할인, 함께 구매 할인만 만들 수 있습니다.");
+        boolean coupon = COUPON_TYPES.contains(in.typeCd());
         if (in.startAt() == null || in.endAt() == null || !in.endAt().isAfter(in.startAt())) throw invalid("끝나는 때는 시작보다 뒤여야 합니다.");
         if (!in.startAt().isAfter(now)) throw invalid("시작은 지금보다 뒤여야 합니다.");
         if (in.minPurchaseAmt() < 0) throw invalid("최소 구매 금액은 0원 이상입니다.");
@@ -438,9 +460,9 @@ public class DiscountPolicyService {
         p.usageDayCnt = positive(in.usageDayCnt(), "사용 일수");
         boolean fixed = "FIXED_END".equals(p.usagePeriodMethodCd) && p.usageEndAt != null && p.usageDayCnt == null && !p.usageEndAt.isBefore(p.policyEndAt);
         boolean days = "DAYS_AFTER_ISSUE".equals(p.usagePeriodMethodCd) && p.usageDayCnt != null && p.usageEndAt == null;
-        if (!fixed && !days) throw invalid("사용 기간이 맞지 않습니다. 고정 종료는 발급이 끝나는 때와 같거나 뒤여야 합니다.");
+        if (coupon && !fixed && !days) throw invalid("사용 기간이 맞지 않습니다. 고정 종료는 발급이 끝나는 때와 같거나 뒤여야 합니다.");
         p.defaultIssueMethodCd = in.issueMethodCd();
-        if (!Set.of("AUTO", "DOWNLOAD", "CODE_ENTRY", "ADMIN_GRANT").contains(String.valueOf(p.defaultIssueMethodCd))) throw invalid("발급 방법을 고르세요.");
+        if (coupon && !Set.of("AUTO", "DOWNLOAD", "CODE_ENTRY", "ADMIN_GRANT").contains(String.valueOf(p.defaultIssueMethodCd))) throw invalid("발급 방법을 고르세요.");
         p.publicCouponCd = in.publicCouponCd() == null || in.publicCouponCd().isBlank() ? null : CouponIssueService.normalize(in.publicCouponCd());
         if ("CODE_ENTRY".equals(p.defaultIssueMethodCd) != (p.publicCouponCd != null)) throw invalid("쿠폰 코드는 코드 입력 방식에만 적습니다.");
         if (p.publicCouponCd != null && !p.publicCouponCd.matches("[A-Z0-9]{4,30}")) throw invalid("쿠폰 코드는 영문 대문자와 숫자 4~30자입니다.");
@@ -449,33 +471,54 @@ public class DiscountPolicyService {
         p.perMemberLimitPeriodCd = in.perMemberLimitPeriodCd();
         if ((p.perMemberIssueLimitQty == null) != (p.perMemberLimitPeriodCd == null)
                 || p.perMemberLimitPeriodCd != null && !Set.of("ALL", "YEAR", "MONTH").contains(p.perMemberLimitPeriodCd)) throw invalid("1인 발급 수와 기간은 함께 적습니다.");
+        if (!coupon && java.util.stream.Stream.of(p.usagePeriodMethodCd, p.usageEndAt, p.usageDayCnt, p.defaultIssueMethodCd, p.publicCouponCd, p.maxIssueQty,
+                p.perMemberIssueLimitQty).anyMatch(Objects::nonNull)) throw invalid("사용 기간과 발급 방법, 발급 수는 쿠폰에만 적습니다.");
         if (in.budgetAmt() != null && in.budgetAmt() < 1) throw invalid("예산은 1원 이상입니다.");
         p.budgetAmt = in.budgetAmt();
         p.budgetExhaustionBaseAmt = in.budgetAmt() == null ? null : 1L;
-        checked(in.targets());
+        checked(in.typeCd(), in.targets());
         return p;
     }
 
-    private static List<TargetInput> checked(List<TargetInput> targets) {
+    private static List<TargetInput> checked(String typeCd, List<TargetInput> targets) {
         List<TargetInput> all = targets == null ? List.of() : targets;
         for (TargetInput t : all) {
-            if (!Set.of("STYLE", "STYLE_COLOR", "CATEGORY", "BRAND", "SEASON", "MEMBER_GRADE").contains(String.valueOf(t.targetTypeCd()))) throw invalid("대상 유형이 맞지 않습니다.");
+            if (!Set.of("STYLE", "STYLE_COLOR", "CATEGORY", "BRAND", "SEASON", "MEMBER_GRADE", GROUP).contains(String.valueOf(t.targetTypeCd()))) throw invalid("대상 유형이 맞지 않습니다.");
             if (!"EXCLUDE".equals(t.inclusionTypeCd()) && !"INCLUDE".equals(t.inclusionTypeCd())) throw invalid("포함과 제외 중에서 고르세요.");
             if ("EXCLUDE".equals(t.inclusionTypeCd()) != (t.exclusionReasonCd() != null)) throw invalid("제외하는 대상에는 사유를 적습니다.");
         }
         if (all.stream().map(DiscountPolicyService::key).distinct().count() != all.size()) throw invalid("같은 대상을 두 번 넣었습니다.");
+        List<TargetInput> groups = all.stream().filter(t -> GROUP.equals(t.targetTypeCd())).toList();
+        boolean bundle = BUNDLE.equals(typeCd);
+        if (bundle ? groups.size() < 2 : !groups.isEmpty()) throw invalid(bundle ? "함께 구매 할인은 상품 묶음이 둘 이상이어야 합니다." : "상품 묶음은 함께 구매 할인에만 둡니다.");
+        for (TargetInput g : groups)
+            if (g.targetId() < 1 || g.targetId() > 100 || !"INCLUDE".equals(g.inclusionTypeCd()) || g.bundleMinQty() == null || g.bundleMinQty() < 1 || g.bundleGroupNo() != null
+                    || g.bundleGroupNm() == null || g.bundleGroupNm().isBlank() || g.bundleGroupNm().length() > 30) throw invalid("상품 묶음의 번호, 이름(30자), 최소 수량을 적으세요.");
+        Set<Long> defined = groups.stream().map(TargetInput::targetId).collect(java.util.stream.Collectors.toSet()), used = new java.util.HashSet<>();
+        for (TargetInput t : all) {
+            if (GROUP.equals(t.targetTypeCd())) continue;
+            if (t.bundleGroupNm() != null || t.bundleMinQty() != null) throw invalid("묶음 이름과 최소 수량은 묶음 줄에만 적습니다.");
+            boolean product = bundle && "INCLUDE".equals(t.inclusionTypeCd()) && !"MEMBER_GRADE".equals(t.targetTypeCd());
+            if (product != (t.bundleGroupNo() != null) || product && !defined.contains(t.bundleGroupNo().longValue())) throw invalid("함께 구매의 상품마다 속한 묶음을 고르세요.");
+            if (product) used.add(t.bundleGroupNo().longValue());
+        }
+        if (!used.equals(defined)) throw invalid("상품이 없는 묶음이 있습니다.");
         return all;
     }
 
     private static String key(TargetInput t) { return t.targetTypeCd() + ":" + t.targetId(); }
 
     private void insertTargets(Policy p, List<TargetInput> targets, LocalDateTime from) {
-        for (TargetInput in : targets == null ? List.<TargetInput>of() : targets) {
+        // 상품 줄이 가리킬 묶음 정의를 먼저 넣는다
+        for (TargetInput in : (targets == null ? List.<TargetInput>of() : targets).stream().sorted(java.util.Comparator.comparing(x -> !GROUP.equals(x.targetTypeCd()))).toList()) {
             Target t = new Target();
             t.discountPolicyId = p.discountPolicyId;
             t.targetTypeCd = in.targetTypeCd();
             t.inclusionTypeCd = in.inclusionTypeCd();
             t.exclusionReasonCd = in.exclusionReasonCd();
+            t.bundleGroupNo = in.bundleGroupNo();
+            t.bundleGroupNm = in.bundleGroupNm() == null ? null : in.bundleGroupNm().strip();
+            t.bundleMinQty = in.bundleMinQty();
             t.targetApplyStartAt = from;
             switch (in.targetTypeCd()) {
                 case "STYLE" -> t.styleId = in.targetId();
@@ -483,6 +526,7 @@ public class DiscountPolicyService {
                 case "CATEGORY" -> t.categoryId = in.targetId();
                 case "BRAND" -> t.brandId = in.targetId();
                 case "SEASON" -> t.seasonId = in.targetId();
+                case GROUP -> t.definedBundleGroupNo = Math.toIntExact(in.targetId());
                 default -> t.gradeId = in.targetId();
             }
             mapper.insertTarget(t);
@@ -491,8 +535,9 @@ public class DiscountPolicyService {
 
     private static List<TargetInput> inputs(List<Target> rows) {
         return rows.stream().map(t -> new TargetInput(t.targetTypeCd, t.inclusionTypeCd,
-                java.util.stream.Stream.of(t.styleId, t.styleColorId, t.categoryId, t.brandId, t.seasonId, t.gradeId).filter(Objects::nonNull).findFirst().orElseThrow(),
-                t.exclusionReasonCd)).toList();
+                java.util.stream.Stream.of(t.styleId, t.styleColorId, t.categoryId, t.brandId, t.seasonId, t.gradeId,
+                        t.definedBundleGroupNo == null ? null : Long.valueOf(t.definedBundleGroupNo)).filter(Objects::nonNull).findFirst().orElseThrow(),
+                t.exclusionReasonCd, t.bundleGroupNo, t.bundleGroupNm, t.bundleMinQty)).toList();
     }
 
     /**
@@ -523,6 +568,12 @@ public class DiscountPolicyService {
     static boolean widened(List<TargetInput> was, List<TargetInput> now) {
         java.util.function.BiFunction<List<TargetInput>, String, Set<String>> keys = (l, kind) -> l.stream().filter(t -> kind.equals(t.inclusionTypeCd()))
                 .map(DiscountPolicyService::key).collect(java.util.stream.Collectors.toSet());
+        // 묶음의 구성이나 최소 수량이 달라지면 크고 작음을 말할 수 없다. 상품이 다른 묶음으로 옮겨도 그렇다
+        java.util.function.Function<List<TargetInput>, Map<String, String>> bundles = l -> l.stream().filter(t -> GROUP.equals(t.targetTypeCd()) || t.bundleGroupNo() != null)
+                .collect(java.util.stream.Collectors.toMap(DiscountPolicyService::key, t -> t.bundleGroupNo() + "/" + t.bundleMinQty()));
+        Map<String, String> bundlesWas = bundles.apply(was), bundlesNow = bundles.apply(now);
+        if (!bundlesWas.entrySet().containsAll(bundlesNow.entrySet())
+                || bundlesWas.keySet().stream().anyMatch(k -> k.startsWith(GROUP) && !bundlesNow.containsKey(k))) return true;
         if (!keys.apply(now, "EXCLUDE").containsAll(keys.apply(was, "EXCLUDE"))) return true;
         for (boolean grade : new boolean[]{true, false}) {
             java.util.function.Predicate<TargetInput> axis = t -> "MEMBER_GRADE".equals(t.targetTypeCd()) == grade && "INCLUDE".equals(t.inclusionTypeCd());
