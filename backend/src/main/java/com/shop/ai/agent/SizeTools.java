@@ -109,7 +109,7 @@ public class SizeTools {
                         + "measuredOn BODY: around their body; roomCm = this garment around minus their body. The server does all the arithmetic, including inches", List.of(ToolKit.styleNo(true),
                         Param.text("part", "Measured part code from product_info, e.g. CHEST_WIDTH", true, 2, 30), Param.code("measuredOn", "What they measured. If they did not say, ask them first", true, Set.of("GARMENT", "BODY")),
                         Param.decimal("cm", "Their measurement. Copy the REF- name from their message as it is", true, 1, 300), Param.code("unit", "Unit they used. Default CM", false, Set.of("CM", "INCH"))),
-                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "roomCm", "comparedToBody", "inStock"), 12, c -> {
+                null, Scope.NONE, true, Set.of("size", "part", "partNm", "piece", "cm", "differenceCm", "comparedToYours", "roomCm", "comparedToBody", "inStock"), 12, c -> {
             BigDecimal own = "INCH".equals(c.code("unit")) ? c.decimal("cm").multiply(INCH).setScale(1, RoundingMode.HALF_UP) : c.decimal("cm");
             boolean body = c.code("measuredOn").equals("BODY");
             Map<String, Object> cond = row("styleNo", c.code("styleNo"));
@@ -132,7 +132,7 @@ public class SizeTools {
                     BigDecimal cm = ToolKit.dec(m.get("cm")), room = (AROUND.contains(c.text("part")) ? cm.add(cm) : cm).subtract(own).setScale(1, RoundingMode.HALF_UP);
                     Map<String, Object> r = new java.util.LinkedHashMap<>(m);
                     r.put("roomCm", room);
-                    r.put("comparedToBody", room.signum() > 0 ? "Larger" : room.signum() < 0 ? "Smaller" : "Same");
+                    r.put("comparedToBody", side(room));
                     r.put("inStock", inStock(d, m.get("size")));
                     return r;
                 }).toList();
@@ -140,7 +140,9 @@ public class SizeTools {
             }
             List<Map<String, Object>> rows = hit.stream().map(m -> {
                 Map<String, Object> r = new java.util.LinkedHashMap<>(m);
-                r.put("differenceCm", ToolKit.dec(m.get("cm")).subtract(own).setScale(1, RoundingMode.HALF_UP));
+                BigDecimal more = ToolKit.dec(m.get("cm")).subtract(own).setScale(1, RoundingMode.HALF_UP);
+                r.put("differenceCm", more);
+                r.put("comparedToYours", side(more));
                 r.put("inStock", inStock(d, m.get("size")));
                 return r;
             }).sorted(Comparator.comparing(r -> ((BigDecimal) r.get("differenceCm")).abs())).toList();
@@ -151,6 +153,9 @@ public class SizeTools {
             return new Found(List.copyOf(shown), rows.size(), Map.of(), cond);
         });
     }
+
+    /** 모델에도 가는 값이라 "같음"을 따로 알리지 않는다: 같다고 하면 옷 실측이 곧 고객의 치수다 */
+    private static String side(BigDecimal d) { return d.signum() >= 0 ? "Larger or same" : "Smaller"; }
 
     /** 옷과 몸을 바꿔 말한 것 같으면 계산하지 않고 물을 말. 괜찮으면 null. 숫자는 적지 않는다 */
     private static String ask(String part, boolean body, BigDecimal own, List<Map<String, Object>> hit) {

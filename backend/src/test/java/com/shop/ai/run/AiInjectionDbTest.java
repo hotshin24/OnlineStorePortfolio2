@@ -142,9 +142,9 @@ class AiInjectionDbTest {
         Map<String, Object> kept = jdbc.queryForMap("SELECT * FROM SYS_AI_TOOL_CALL");
         assertThat(run).containsEntry("status", "SUCCEEDED");
         assertThat(kept.get("EVIDENCE_JSON").toString()).contains("part").doesNotContain("\"size\"", "\"cm\"", "differenceCm");
-        var sent = java.util.regex.Pattern.compile("\"differenceCm\":\"?(-?[0-9.]+)").matcher(model.requests().getLast().messages().toString());
-        assertThat(sent.find()).as("모델에는 차이가 간다").isTrue();
-        assertThat(run.toString()).contains(sent.group(1));
+        var sent = java.util.regex.Pattern.compile("\"differenceCm\":\"REF-[A-Z0-9]{4}\"").matcher(model.requests().getLast().messages().toString());
+        assertThat(sent.find()).as("모델에는 차이가 이름으로 간다").isTrue();
+        assertThat(model.requests().stream().map(q -> q.messages().toString()).toList().getLast()).as("고객이 쓴 수는 보내지 않는다").doesNotContain("is 61.7");
         assertThat(kept.get("PARAMETER_JSON").toString()).contains(COAT).doesNotContain("61.7");
         assertThat(kept.get("EVIDENCE_JSON").toString()).doesNotContain("61.7").doesNotContain(sent.group(1));
     }

@@ -67,7 +67,7 @@ public class AiCatalog {
     /** 고객 화면의 표 머리. 고객 화면의 말은 영어다 */
     private static final Map<String, String> CUSTOMER_LABELS = Map.ofEntries(Map.entry("styleNo", "Style no."), Map.entry("styleNm", "Product"), Map.entry("category", "Category"), Map.entry("fit", "Fit"), Map.entry("materials", "Materials"),
             Map.entry("measurements", "Measurements"), Map.entry("modelInfo", "Model"), Map.entry("colors", "Colors"), Map.entry("deliveryFee", "Delivery fee"), Map.entry("size", "Size"), Map.entry("part", "Part code"), Map.entry("partNm", "Measured part"),
-            Map.entry("piece", "Piece"), Map.entry("cm", "This product (cm)"), Map.entry("differenceCm", "Difference (cm)"), Map.entry("roomCm", "Room (cm)"), Map.entry("comparedToBody", "Compared with your body"), Map.entry("inStock", "In stock"), Map.entry("price", "Price (KRW)"), Map.entry("sizesInStock", "Sizes in stock"),
+            Map.entry("piece", "Piece"), Map.entry("cm", "This product (cm)"), Map.entry("differenceCm", "Difference (cm)"), Map.entry("roomCm", "Room (cm)"), Map.entry("comparedToBody", "Compared with your body"), Map.entry("comparedToYours", "Compared with yours"), Map.entry("inStock", "In stock"), Map.entry("price", "Price (KRW)"), Map.entry("sizesInStock", "Sizes in stock"),
             Map.entry("discountRt", "Discount (%)"), Map.entry("summary", "Summary"), Map.entry("note", "Note"));
     private static final Map<String, String> LABELS = new LinkedHashMap<>(), UNITS = new LinkedHashMap<>();
     static {

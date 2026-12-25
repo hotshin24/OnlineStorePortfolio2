@@ -218,7 +218,8 @@ class AiRunStore {
             AiAnswer answer = null;
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin()));
+                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(),
+                        def.tools().stream().flatMap(t -> t.params().stream()).anyMatch(p -> p.type() == com.shop.ai.tool.AiTool.Type.DECIMAL)));
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;

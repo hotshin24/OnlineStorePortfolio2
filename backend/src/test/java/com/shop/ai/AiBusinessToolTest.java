@@ -402,7 +402,7 @@ class AiBusinessToolTest {
         // 몸 둘레: 옷 단면의 두 배에서 몸을 뺀 여유를 모든 사이즈에. 옷과 몸을 바꿔 말한 것 같으면 계산하지 않고 묻는다 (AI-114 B, 125)
         Rows body = run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "measuredOn", "BODY", "cm", new BigDecimal("112"));
         assertUnits(body);
-        assertThat(body.rows()).extracting(m -> m.get("size") + ":" + m.get("roomCm") + ":" + m.get("comparedToBody")).containsExactly("S:-8.0:Smaller", "M:-1.0:Smaller", "L:6.0:Larger", "XL:14.0:Larger");
+        assertThat(body.rows()).extracting(m -> m.get("size") + ":" + m.get("roomCm") + ":" + m.get("comparedToBody")).containsExactly("S:-8.0:Smaller", "M:-1.0:Smaller", "L:6.0:Larger or same", "XL:14.0:Larger or same");
         assertThat(run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "measuredOn", "BODY", "cm", new BigDecimal("40"), "unit", "INCH").rows().getFirst()).containsEntry("roomCm", new BigDecimal("2.4"));
         for (Rows ask : List.of(run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "measuredOn", "GARMENT", "cm", new BigDecimal("96")), run(t, "closest_size", "styleNo", "MW26FWKN103", "part", "CHEST_WIDTH", "measuredOn", "BODY", "cm", new BigDecimal("57")))) {
             assertThat(ask.rows()).isEmpty();

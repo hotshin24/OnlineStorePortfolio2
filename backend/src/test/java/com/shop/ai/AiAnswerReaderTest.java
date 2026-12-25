@@ -120,5 +120,10 @@ class AiAnswerReaderTest {
             }
             assertThat(AiAnswerReader.read("{\"text\":\"Size L leaves 18 cm of room.\"}", "", Map.of("r1", o), RULES).text()).contains("18 cm");
         }
+        // 견주지 않고 이어 물은 답("그럼 M이 맞아?")과 확인할 점, 단추의 글도 같다. 상품의 핏을 말하는 것은 괜찮다 (5번이 찾음)
+        Rules sizing = new Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true);
+        for (String said : List.of("M fits with 4 cm of room.", "It is a good fit.", "Your size is M.", "I'd go with M.", "맞는 편이에요."))
+            assertThat(AiAnswerReader.read("{\"text\":\"" + said + "\",\"checkPoints\":[\"" + said + "\"]}", "", Map.of(), sizing)).as(said).isNull();
+        assertThat(AiAnswerReader.read("{\"text\":\"It has a relaxed fit.\"}", "", Map.of(), sizing).text()).contains("relaxed fit");
     }
 }

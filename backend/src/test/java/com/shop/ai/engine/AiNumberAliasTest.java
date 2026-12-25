@@ -109,15 +109,34 @@ class AiNumberAliasTest {
         assertThat(new AiNumberAlias().hide("합계 561234567890")).isEqualTo("합계 561234567890");
     }
 
+    private static final List<String> SAID = List.of("가슴둘레 96cm예요", "My chest is 96 cm around", "허리는 81.5예요", "38 inch chest", "I'm 172cm, 68kg", "I'm 5'9\" tall", "5 ft 11, 34 waist", "96-64-92", "96/64/92", "90,60,90", "95-97 cm",
+            "키 175/65", "chest:96", "가슴:96cm", "1.75m", "1m75", "5 foot 9", "waist size 34 inches", "bra size 75B", "chest96", "９６cm", "사이즈 95 입어요");
+
     @Test
-    @DisplayName("치수: 몸 치수는 모델에 보내지 않고, 되돌리면 처음 값이다. 날짜, 금액, 품번, 사이즈 이름은 그대로 (AI-114)")
-    void hidesMeasures() {
-        for (String said : List.of("가슴둘레 96cm예요", "My chest is 96 cm around", "허리는 81.5예요", "38 inch chest", "I'm 172cm, 68kg", "I'm 5'9\" tall", "5 ft 11, 34 waist")) {
-            String sent = alias.hideMeasures(said);
-            assertThat(sent.replaceAll("REF-[A-Z0-9]{4}", "")).as(said).doesNotContainPattern("[0-9]{2}|[4-7] ?'");
-            assertThat(alias.restore(sent).replace(" ", "")).isEqualTo(said.replace(" ", ""));
+    @DisplayName("치수를 받는 도우미: 고객이 쓴 수는 어떤 모양이든 하나도 보내지 않고, 되돌리면 처음 값이다. 우리가 붙인 때와 품번만 남는다 (AI-114, 5번이 찾은 모양들)")
+    void hidesEveryNumber() {
+        for (String said : SAID) {
+            String sent = alias.hideAllNumbers(said);
+            assertThat(sent.replaceAll("REF-[A-Z0-9]{4}(?![A-Z0-9])", "")).as(said).doesNotContainPattern("\\p{Nd}");
+            assertThat(alias.restore(sent).replace(" ", "")).isEqualTo(java.text.Normalizer.normalize(said, java.text.Normalizer.Form.NFKC).replace(" ", ""));
         }
-        String same = "[지금 2026-12-25 11:50 KST, 화면 PRODUCT_DETAIL MW26FWKN114] Is size 30 in stock? ₩199,000, 12월 25일, S250, REF-A2CD";
-        assertThat(alias.hideMeasures(same)).isEqualTo(same);
+        String ours = "[지금 2026-12-25 11:50 KST, 화면 PRODUCT_DETAIL MW26FWKN114] MW26FWKN114 REF-A2CD";
+        assertThat(alias.hideAllNumbers(ours)).isEqualTo(ours);
+    }
+
+    @Test
+    @DisplayName("말로 쓴 수는 가리고 되묻게 한다. 수가 아닌 말은 그대로")
+    void hidesSpokenNumbers() {
+        for (String said : List.of("my chest is ninety-six", "one hundred and seventy five", "가슴이 아흔여섯이에요", "허리 구십육 정도", "sixty four")) assertThat(alias.hideAllNumbers(said)).as(said).contains("(a number in words)").doesNotContainPattern("(?i)ninety|seventy|sixty|아흔|구십");
+        for (String said : List.of("이 옷 백 가지 색", "Is this one long?", "백화점", "십자 무늬")) assertThat(alias.hideAllNumbers(said)).isEqualTo(said);
+    }
+
+    @Test
+    @DisplayName("상품 찾기 같은 다른 고객 도우미: 몸 치수로 보이는 수만 바꾸고 가격, 개수, 품번은 그대로라 상품을 찾을 수 있다")
+    void hidesBodyOnly() {
+        for (String said : SAID.subList(0, SAID.size() - 1)) assertThat(alias.hideBody(said).replaceAll("REF-[A-Z0-9]{4}(?![A-Z0-9])", "")).as(said).doesNotContainPattern("\\p{Nd}{2}");
+        assertThat(alias.hideBody("my chest is ninety-six")).doesNotContain("ninety");
+        for (String said : List.of("coat under 300,000 won", "코트 20만원 이하", "MW26FWKN114 black", "show me 3 coats", "waist coat under 200", "사이즈 95 입어요", "니트 100000원에서 200000원", "under $200", "[지금 2026-12-25 11:50 KST, 화면 NONE] wool coat"))
+            assertThat(alias.hideBody(said)).isEqualTo(said);
     }
 }

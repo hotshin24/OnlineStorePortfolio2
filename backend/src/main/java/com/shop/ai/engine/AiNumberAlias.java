@@ -27,11 +27,23 @@ final class AiNumberAlias {
     /** 헷갈리는 0·O·1·I·L은 뺀다. 이름마다 글자 셋 + 숫자 하나라 답 검사가 번호로 알아본다 */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ", DIGITS = "23456789";
 
-    /**
-     * 고객이 사이즈를 물으며 적은 치수: 두세 자리 수와 5'9" 같은 키. 몸의 것인지 옷의 것인지는 글만 보고 알 수 없어 모두 바꾼다 (AI-114 조건, 2026-12-25).
-     * 날짜, 시각, 금액, 품번의 일부와 "size 30"처럼 사이즈 이름으로 적은 수는 그대로 둔다
-     */
-    private static final Pattern MEASURE = Pattern.compile("(?i)(?<![0-9A-Z.,:/\\-\u20a9$])(?:[4-7] ?(?:'|\u2019|\u2032|ft|feet) ?[0-9]{1,2}(?![0-9])|(?<!size |sizes |사이즈 |사이즈는 )[1-9][0-9]{1,2}(?:\\.[0-9]{1,2})?(?![0-9:/\\-]|[.,][0-9]|년|월|일|시|분|번|장|개|원|%| ?(?:won|krw|usd)))");
+    /** 우리가 붙인 때와 화면, 품번, 이미 바꾼 이름. 이것만 남기고 고객이 쓴 수는 모두 바꾼다 */
+    private static final String KEEP = "\\[지금 20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} KST[^\\]]*\\]|REF-[A-Z0-9]+|(?<![A-Z0-9])[A-Z]{2}[0-9]{2}[A-Z]{4}[0-9]{3}(?![0-9A-Z])";
+    /** 자릿수를 나누는 쉼표가 든 수와 소수는 한 덩어리. 전각 숫자도 숫자다 */
+    private static final String ANY_NUMBER = "\\p{Nd}+(?:,\\p{Nd}{3}(?!\\p{Nd}))*(?:\\.\\p{Nd}+)?";
+    /** 말로 쓴 수. 값으로 바꾸지 않고 가리기만 한다: 모델이 숫자로 적어 달라고 되묻는다 */
+    private static final String SPOKEN = "(?<![A-Z])(?:(?:one |a )?hundred(?: and)?[ -]?)?(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -]?(?:one|two|three|four|five|six|seven|eight|nine))?(?![A-Z])|(?<![A-Z])(?:one |a )hundred(?![A-Z])"
+            + "|(?:스물|서른|마흔|쉰|예순|일흔|여든|아흔)(?:하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?|(?<![가-힣])[이삼사오육칠팔구]?백 ?[일이삼사오육칠팔구]?십? ?[일이삼사오육칠팔구]?(?= ?(?:cm|센|인치|이에|이야|이고|정도|이요))|(?<![가-힣])[이삼사오육칠팔구]십[일이삼사오육칠팔구]?";
+    private static final Pattern MEASURE = Pattern.compile("(?i)(?<keep>" + KEEP + ")|(?<number>" + ANY_NUMBER + ")|(?<spoken>" + SPOKEN + ")");
+    /** 치수를 받지 않는 고객 도우미에서도 몸 치수로 보이는 수: 몸을 말하는 낱말 뒤, 길이나 무게 단위 앞, 셋을 이어 적은 것. 가격과 품번은 그대로 두어야 상품을 찾는다 */
+    private static final String SMALL = "\\p{Nd}{1,3}(?:\\.\\p{Nd}{1,2})?(?![\\p{Nd},]\\p{Nd})";
+    private static final String AFTER_BODY = "(?<=(?:chest|bust|waist|hips?|height|weight|weigh|tall|shoulders?|inseam|bra|foot|feet|가슴|가슴둘레|허리|허리둘레|엉덩이|키|몸무게|체중|어깨|발길이|발볼)[^\\p{Nd}\\n]{0,12})(?<!(?:under|over|below|above|than) )";
+    private static final String UNIT = " ?(?:cm|mm|m(?![a-z])|m\\p{Nd}|kg|lbs?|pounds?|inch|inches|in(?![a-z])|ft|feet|foot|['\"\u2019\u2032\u2033]|센티|센치|킬로|키로|인치)", TWO = "\\p{Nd}{2,3}", SEP = "[-/ ,]", END = "(?!\\p{Nd})", START = "(?<!\\p{Nd})";
+    private static final Pattern BODY = Pattern.compile("(?i)(?<keep>" + KEEP + ")|(?<number>" + AFTER_BODY + SMALL
+            + "|(?<![\\p{Nd},.])" + SMALL + "(?=(?:[-~] ?\\p{Nd}{1,3}(?:\\.\\p{Nd})?)?" + UNIT + ")|(?<=\\p{Nd}m)\\p{Nd}{2}" + END   // 96cm, 95-97 cm, 1m75
+            + "|(?<![\\p{Nd},.])" + TWO + "(?=/" + TWO + END + ")|(?<=" + START + TWO + "/)" + TWO + END                              // 175/65
+            + "|(?<![\\p{Nd},.])" + TWO + "(?=" + SEP + TWO + SEP + TWO + END + ")|(?<=" + START + TWO + SEP + ")" + TWO + "(?=" + SEP + TWO + END + ")|(?<=" + START + TWO + SEP + TWO + SEP + ")" + TWO + END   // 96-64-92
+            + ")|(?<spoken>" + AFTER_BODY + "(?:" + SPOKEN + "))");
 
     private final RandomGenerator random;
     private final Map<String, String> aliasOf = new HashMap<>(), numberOf = new HashMap<>();
@@ -47,11 +59,26 @@ final class AiNumberAlias {
         return BARE_INVOICE.matcher(s).replaceAll(m -> Matcher.quoteReplacement(aliasOf.getOrDefault(digits(m.group()), m.group())));
     }
 
-    /** 치수를 받는 도구가 있는 도우미의 질문. 모델은 이름을 도구에 넘기고 계산은 서버가 진짜 값으로 한다 */
-    String hideMeasures(String text) {
-        // "96cm"처럼 단위가 붙어 있으면 한 칸 띄운다: 이름에 글자가 이어지면 되돌릴 때 다른 이름으로 본다
-        return MEASURE.matcher(text).replaceAll(m -> Matcher.quoteReplacement(measure(m.group()) + (m.end() < text.length() && Character.isLetter(text.charAt(m.end())) && text.charAt(m.end()) < 128 ? " " : "")));
+    /**
+     * 치수를 받는 도구가 있는 도우미: 고객이 쓴 글의 수를 모두 바꾼다. 어떤 수가 치수인지 고르려 하면 놓치는 모양이 생긴다 (5번이 찾음).
+     * 모델은 이름을 도구에 넘기고 계산은 서버가 진짜 값으로 한다. 치수가 아닌 수가 바뀌어도 답에서 되돌아온다 (AI-114)
+     */
+    String hideAllNumbers(String text) { return replace(MEASURE, text); }
+
+    /** 치수를 받지 않는 고객 도우미: 몸 치수로 보이는 수만 */
+    String hideBody(String text) { return replace(BODY, text); }
+
+    private String replace(Pattern p, String text) {
+        return p.matcher(text).replaceAll(m -> {
+            if (m.group("keep") != null) return Matcher.quoteReplacement(m.group());
+            if (m.group("spoken") != null) return "(a number in words)";
+            // 이름에 영문이나 숫자가 이어지면 되돌릴 때 다른 이름으로 본다. 붙어 있으면 한 칸 띄운다
+            String s = measure(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC));
+            return Matcher.quoteReplacement((m.start() > 0 && glued(text.charAt(m.start() - 1)) ? " " : "") + s + (m.end() < text.length() && glued(text.charAt(m.end())) ? " " : ""));
+        });
     }
+
+    private static boolean glued(char c) { return c < 128 && Character.isLetterOrDigit(c); }
 
     /** 되돌리면 그대로 이 값이 되는 이름 */
     String measure(String value) { return alias(value, value); }

@@ -121,7 +121,8 @@ public class AiRunLoop {
         AiNumberAlias alias = new AiNumberAlias();
         String asked0 = alias.hide(AiPrivateText.hide(AiPhoneNumber.hide(question)));
         // 고객이 말한 치수를 받는 도구가 있으면 치수도 보내지 않는다: 모델은 임시 이름을 도구에 넘기고 서버가 진짜 값으로 계산한다 (AI-114)
-        if (agent.tools().stream().flatMap(t -> t.params().stream()).anyMatch(p -> p.type() == AiTool.Type.DECIMAL)) asked0 = alias.hideMeasures(asked0);
+        if (agent.tools().stream().flatMap(t -> t.params().stream()).anyMatch(p -> p.type() == AiTool.Type.DECIMAL)) asked0 = alias.hideAllNumbers(asked0);
+        else if (subject instanceof AiSubject.Member) asked0 = alias.hideBody(asked0);
         List<Message> messages = new ArrayList<>(List.of(Message.user(asked0, image)));
         Map<String, Outcome> evidence = new LinkedHashMap<>();
         int seq = 0, modelSeq = 0, turn = 0;   // seq = 모델·도구 호출이 함께 쓰는 실행 안 순번
@@ -264,8 +265,8 @@ public class AiRunLoop {
         else if (v instanceof java.util.Collection<?> c) c.forEach(x -> units(x, labels, out));
     }
 
-    /** 몸 치수에서 계산한 칸. 옷 실측과 함께 보내면 몸 치수를 되짚을 수 있어 이름으로 바꿔 보낸다. 화면의 표와 답에는 값이 나온다 */
-    private static final String FROM_BODY = "roomCm";
+    /** 고객의 치수에서 계산한 칸. 옷 실측과 함께 보내면 치수를 되짚을 수 있어 이름으로 바꿔 보낸다. 모델이 몸을 옷이라고 잘못 골라도 새지 않게 둘 다. 화면의 표와 답에는 값이 나온다 */
+    private static final List<String> FROM_BODY = List.of("roomCm", "differenceCm");
 
     private static Map<String, Object> forModel(Outcome o, String ref, Map<String, String> labels, AiNumberAlias alias) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -287,7 +288,7 @@ public class AiRunLoop {
                 Map<String, Object> x = new LinkedHashMap<>();
                 x.put("i", rows.size());
                 x.putAll(r);
-                x.computeIfPresent(FROM_BODY, (k, v) -> alias.measure(v.toString()));
+                for (String f : FROM_BODY) x.computeIfPresent(f, (k, v) -> alias.measure(v.toString()));
                 rows.add(x);
             }
             m.put("rows", rows);

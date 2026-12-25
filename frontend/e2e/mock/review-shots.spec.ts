@@ -65,7 +65,7 @@ test.describe("검토 자료 사진", () => {
     await page.getByRole("button", { name: "Find my size" }).scrollIntoViewIfNeeded();
     await snap(page, "02_진입");
     await page.getByRole("button", { name: "Find my size" }).click();
-    await drawer(page).getByRole("button", { name: /96 cm chest/ }).click();
+    await drawer(page).getByRole("button", { name: /96 cm around/ }).click();
     await drawer(page).getByRole("article", { name: "AI answer" }).waitFor();
     await snap(page, "02_답");
   });
