@@ -1,0 +1,25 @@
+"""결제 2차를 주문 10년 삭제(ORD_TEN_YEAR_PURGE_ONE)에 넣는 단계 (15번). 2번의 ddl/next/purge.py가 STEPS에 옮긴다 (프로시저의 주인은 2번).
+끝나지 않은 일이 있으면 건너뛴다(대기-37의 조건): 결론 나지 않은 차지백, 풀지 않은 대사 불일치, 발급 결과를 모르는 세금계산서와 현금영수증.
+차지백은 결제 환불이 가리키므로(SOURCE_CHARGEBACK_ID) 환불을 지운 뒤, 결제를 지우기 전에 지운다."""
+NEW_SLOT = {'AFTER_REFUND': "  DELETE FROM PAY_REFUND_REQUEST WHERE ORDER_ID = p_order;"}
+_PAY = 'SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = p_order'
+STEPS = [
+ ('끝나지 않은 결제 일이 있으면 건너뜀', 'SKIP', '2차', 'PYC-232 A~PYC-234 A, 대기-37 A', f"""
+  IF EXISTS (SELECT 1 FROM PAY_CHARGEBACK c JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = p_order AND c.CHARGEBACK_RESULT_CD IN ('RESPONSE_PENDING', 'AWAITING_RESULT')) THEN LEAVE one; END IF;
+  IF EXISTS (SELECT 1 FROM PAY_RECONCILIATION_MISMATCH m WHERE m.ORDER_ID = p_order AND m.MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS')) THEN LEAVE one; END IF;
+  IF EXISTS (SELECT 1 FROM PAY_RECONCILIATION_MISMATCH m JOIN PAY_PAYMENT p ON p.PAYMENT_ID = m.PAYMENT_ID WHERE p.ORDER_ID = p_order AND m.MISMATCH_RESOLUTION_STATUS_CD IN ('UNRESOLVED', 'IN_PROGRESS')) THEN LEAVE one; END IF;
+  IF EXISTS (SELECT 1 FROM PAY_TAX_INVOICE v WHERE v.ORDER_ID = p_order AND v.TAX_INVOICE_STATUS_CD IN ('REQUESTED', 'UNKNOWN')) THEN LEAVE one; END IF;
+  IF EXISTS (SELECT 1 FROM PAY_CASH_RECEIPT v JOIN PAY_PAYMENT p ON p.PAYMENT_ID = v.PAYMENT_ID WHERE p.ORDER_ID = p_order AND v.CASH_RECEIPT_PROCESS_STATUS_CD IN ('REQUESTED', 'UNKNOWN')) THEN LEAVE one; END IF;
+"""),
+ ('차지백', 'AFTER_REFUND', '2차', 'PYC-233 A', f"""
+  DELETE FROM PAY_CHARGEBACK WHERE PAYMENT_ID IN ({_PAY});
+"""),
+ ('세금계산서 (수정분이 당초분을 가리켜 늦은 것부터)', 'BEFORE_ORDER', '2차', 'PYC-232 A', """
+  DELETE FROM PAY_TAX_INVOICE WHERE ORDER_ID = p_order ORDER BY TAX_INVOICE_ID DESC;
+"""),
+]
+# 값으로 가리키지만 이 프로시저가 지우지 않는 것: {(자식, 부모): 까닭}. 부모가 지워져도 번호 값만 남는다
+_L = '원장은 마지막 변동 + 5년으로 따로 지운다. 주문보다 먼저 지워지거나 번호 값만 남는다 (PYC-154 A)'; _M = '불일치는 해결 일시와 최근 검출 일시 중 늦은 것 + 5년으로 따로 지운다 (PYC-234 A)'; _G = '월 파티션으로 12개월 뒤 지운다 (PYC-153 A)'
+NOT_NEEDED = {**{(t, p): _L for t in ('PAY_POINT_LEDGER', 'PAY_DEPOSIT_LEDGER') for p in ('ORD_ORDER', 'ORD_ORDER_ITEM', 'CLM_CLAIM', 'PAY_REFUND_REQUEST')}, ('PAY_DEPOSIT_LEDGER', 'PAY_PAYMENT'): _L, ('PAY_DEPOSIT_LEDGER', 'PAY_PAYMENT_REFUND'): _L,
+              **{('PAY_RECONCILIATION_MISMATCH', p): _M for p in ('ORD_ORDER', 'PAY_PAYMENT', 'PAY_PAYMENT_REFUND')}, **{('PAY_PG_API_LOG', p): _G for p in ('PAY_PAYMENT', 'PAY_PAYMENT_REFUND', 'PAY_CASH_RECEIPT')}}
+REFS = list(NOT_NEEDED)

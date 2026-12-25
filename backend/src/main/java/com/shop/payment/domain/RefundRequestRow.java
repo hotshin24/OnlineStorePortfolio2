@@ -31,8 +31,6 @@ public class RefundRequestRow extends Audited {
     public LocalDateTime refundHoldStartedAt;
     public LocalDate refundBaseDt;
     public LocalDate refundDueDt;
-    /** 이번 요청에서 뺀 면제 배송비 (저장하지 않음, 응답용, IM-460 A) */
-    public transient long waivedDeliveryFeeDeductedAmt;
 
     public String expectStatusCd;
 

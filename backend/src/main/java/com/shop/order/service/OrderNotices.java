@@ -34,8 +34,10 @@ public class OrderNotices implements NotificationBusinessApplier {
     private final NotificationService notifications;
     private final OrderMapper mapper;
     private final NotificationPolicy policy;
+    private final com.shop.delivery.service.SupplyNoticeMarks requests;
 
-    public OrderNotices(NotificationService notifications, OrderMapper mapper, NotificationPolicy policy) {
+    public OrderNotices(NotificationService notifications, OrderMapper mapper, NotificationPolicy policy, com.shop.delivery.service.SupplyNoticeMarks requests) {
+        this.requests = requests;
         this.policy = policy;
         this.notifications = notifications;
         this.mapper = mapper;
@@ -67,6 +69,12 @@ public class OrderNotices implements NotificationBusinessApplier {
         if (notifications.countRequestsBy(prefix, ActorContext.current().type().name()) >= policy.contractDocResendMax()) return null;
         return notifications.request(NotificationType.ORD_CONTRACT_DOCUMENT, Recipient.member(memberId), prefix + (notifications.countRequests(prefix) + 1),
                 "ORD_ORDER", orderId, Map.of("주문번호", orderNo));
+    }
+
+    /** 지금까지 다시 보낸 수 (자동·관리자, 처음 교부는 빼고) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int contractResends(long orderId) {
+        return notifications.countRequests(contractPrefix(orderId));
     }
 
     /**
@@ -112,7 +120,11 @@ public class OrderNotices implements NotificationBusinessApplier {
             case ORD_ORDER_RECEIPT -> mapper.markReceiptNotified(row.businessRefId, at, audit);
             case ORD_CONTRACT_DOCUMENT -> mapper.markContractIssued(row.businessRefId, at,
                     "LMS".equals(row.notificationChannelCd) ? "SMS" : row.notificationChannelCd, "v" + templateVersion(row), audit);
-            case ORD_SUPPLY_DIFFICULTY -> mapper.markSupplyDifficultyNotified(row.businessRefId, at, audit);
+            case ORD_SUPPLY_DIFFICULTY -> {   // 결품 처리도 주문 행을 먼저 잠그므로 주문 상품과 출고 요청을 고치는 순서가 엇갈리지 않는다
+                mapper.lockOrderOfItem(row.businessRefId);
+                mapper.markSupplyDifficultyNotified(row.businessRefId, at, audit);
+                requests.notified(row.businessRefId, at);
+            }
             default -> throw new IllegalArgumentException(row.notificationTypeCd);
         }
     }

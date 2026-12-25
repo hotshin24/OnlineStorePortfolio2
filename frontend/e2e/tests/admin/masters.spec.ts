@@ -32,7 +32,7 @@ test("브랜드: 고르기 → A/S·품질보증 안내 편집", async ({ page, 
 test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집", async ({ page, browserName }) => {
   await page.goto("/products/masters/seasons");
   const rows = page.getByRole("region", { name: "목록" }).locator("tbody tr").filter({ hasNotText: /마감|취소/ });
-  await expect(rows.first()).toBeVisible();
+  await expect(rows.filter({ hasText: /운영 중|기획 중/ }).first()).toBeVisible(); // 상태 이름이 오기 전에는 코드로 보여, 마감한 시즌도 함께 세어진다
   await rows.nth(browserNo(browserName) % (await rows.count())).click();
   const c = card(page, /^시즌 목표/);
   await c.getByRole("button", { name: "편집" }).click();

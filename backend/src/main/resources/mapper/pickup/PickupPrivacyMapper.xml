@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 출고(OrderRecordMapper.setShipmentRetention)와 같이 행 버전은 올리지 않는다. 화면에서 고치는 값이 아니다 -->
+<mapper namespace="com.shop.pickup.mapper.PickupPrivacyMapper">
+
+    <select id="findRequestIdsOfOrder" resultType="long">SELECT PICKUP_REQUEST_ID FROM DLV_PICKUP_REQUEST WHERE ORDER_ID = #{orderId} ORDER BY PICKUP_REQUEST_ID</select>
+
+    <update id="setRequestRetention">
+        UPDATE DLV_PICKUP_REQUEST
+           SET PII_RETENTION_REASON_CD = COALESCE(#{reasonCd}, PII_RETENTION_REASON_CD), PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE PII_PURGED_AT IS NULL AND PICKUP_REQUEST_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
+    </update>
+
+    <update id="setPickupRetention">
+        UPDATE DLV_PICKUP
+           SET PII_RETENTION_REASON_CD = COALESCE(#{reasonCd}, PII_RETENTION_REASON_CD), PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE PII_PURGED_AT IS NULL AND PICKUP_ID = #{pickupId}
+    </update>
+</mapper>

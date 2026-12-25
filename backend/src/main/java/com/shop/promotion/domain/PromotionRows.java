@@ -72,7 +72,13 @@ public final class PromotionRows {
         public Long seasonId;
         public Long gradeId;
         public String exclusionReasonCd;
+        /** 함께 구매: 정의 행은 definedBundleGroupNo·이름·최소 수량, 상품 행은 bundleGroupNo */
+        public Integer definedBundleGroupNo;
+        public String bundleGroupNm;
+        public Integer bundleMinQty;
+        public Integer bundleGroupNo;
         public LocalDateTime targetApplyStartAt;
+        public LocalDateTime targetApplyEndAt;
         /** 읽을 때만: 회원 등급 대상의 등급 코드 (등급 버전이 바뀌어도 코드로 판정, PM-19 A) */
         public String gradeCd;
         /** 읽을 때만: 화면에 보일 코드와 이름 */

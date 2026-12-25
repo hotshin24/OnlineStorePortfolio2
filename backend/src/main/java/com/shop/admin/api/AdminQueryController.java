@@ -135,13 +135,13 @@ public class AdminQueryController {
                           @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean dueSoon,
                           @RequestParam(defaultValue = "false") boolean shortageOnly,
                           @RequestParam(defaultValue = "false") boolean cancelStalled, @RequestParam(defaultValue = "false") boolean dispatchStalled,
-                          @RequestParam(defaultValue = "false") boolean cutoffMissed,
+                          @RequestParam(defaultValue = "false") boolean cutoffMissed, @RequestParam(defaultValue = "false") boolean missingOpen,
                           @RequestParam(required = false) String sort,
                           @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         List<Long> scopes = authz.warehouseScopes(p.adminUserId());
         if (warehouseId != null) scoped(req, p, "BULK_VIEW", warehouseId);
         Page r = queries.shipments(new AdminQueryService.ShipmentSearch(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo,
-                        reason, serviceType, holdOnly, openOnly, overdue, dueSoon, shortageOnly, cancelStalled, dispatchStalled, cutoffMissed, sort),
+                        reason, serviceType, holdOnly, openOnly, overdue, dueSoon, shortageOnly, cancelStalled, dispatchStalled, cutoffMissed, sort, missingOpen),
                 new Paging(page, size), scopes.contains(-1L) ? null : scopes);
         accessLog.success(req, p.adminUserId(), p.adminSessionId(), "BULK_VIEW", "DLV_SHIPMENT", PiiAccessLogger.Subject.NONE, r.condition(), (int) r.totalCnt());
         return r;
@@ -169,12 +169,12 @@ public class AdminQueryController {
                           @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean dueSoon,
                           @RequestParam(defaultValue = "false") boolean shortageOnly,
                           @RequestParam(defaultValue = "false") boolean cancelStalled, @RequestParam(defaultValue = "false") boolean dispatchStalled,
-                          @RequestParam(defaultValue = "false") boolean cutoffMissed,
+                          @RequestParam(defaultValue = "false") boolean cutoffMissed, @RequestParam(defaultValue = "false") boolean missingOpen,
                           @RequestParam(required = false) String sort) {
         if (warehouseId != null) authz.requireWarehouses(p.adminUserId(), List.of(warehouseId));
         List<Long> scopes = authz.warehouseScopes(p.adminUserId());
         return AdminPaymentController.xlsx(queries.exportShipments(new AdminQueryService.ShipmentSearch(from, to, status, warehouseId, orderNo, shipmentNo, trackingNo,
-                        reason, serviceType, holdOnly, openOnly, overdue, dueSoon, shortageOnly, cancelStalled, dispatchStalled, cutoffMissed, sort),
+                        reason, serviceType, holdOnly, openOnly, overdue, dueSoon, shortageOnly, cancelStalled, dispatchStalled, cutoffMissed, sort, missingOpen),
                 excelReason, scopes.contains(-1L) ? null : scopes, p.adminUserId(), req.getRemoteAddr()));
     }
 

@@ -316,7 +316,7 @@ class AdminAuthTest {
         long shipmentId = ((Number) JsonPath.read(s.getResponse().getContentAsString(), "$.shipmentId")).longValue();
         long item = jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ID = ?", Long.class, req);
         MvcResult w = mvc.perform(l.with(post("/api/admin/shipments/" + shipmentId + "/waybills")).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}], \"boxSizeCd\": \"MEDIUM\"}")).andExpect(status().isCreated()).andReturn();
+                .content("{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1, \"rowVer\": " + itemVer(item) + "}], \"boxSizeCd\": \"MEDIUM\"}")).andExpect(status().isCreated()).andReturn();
         long waybillId = ((Number) JsonPath.read(w.getResponse().getContentAsString(), "$.waybillId")).longValue();
         mvc.perform(l.with(post("/api/admin/waybills/" + waybillId + "/pack-verification")).contentType(MediaType.APPLICATION_JSON)
                 .content(json("methodCd", "BARCODE_SCAN"))).andExpect(status().isNoContent());
@@ -379,9 +379,23 @@ class AdminAuthTest {
                 .andExpect(jsonPath("$.items[0].ORDER_QTY").value(1)).andExpect(jsonPath("$.items[0].ORDER_RETURNED_QTY").value(0))
                 .andExpect(jsonPath("$.items[0].ORDER_DELIVERED_AT").exists()).andExpect(jsonPath("$.items[0].ORDER_ITEM_ROW_VERSION_NO").value(ver));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));   // 금액을 확인하지 않은 저장 (IM-980)
+        String seen = mvc.perform(ich.with(post(url + "/preview")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remainAfterQty").value(0)).andReturn().getResponse().getContentAsString();
+        body = body.replace("}", ", \"expectedRefundAmt\": " + ((Number) com.jayway.jsonpath.JsonPath.read(seen, "$.refundAmt")).longValue() + "}");
+        String key = com.jayway.jsonpath.JsonPath.read(seen, "$.requestKey");
+        assertThat(key).isEqualTo("WITHDRAW:" + orderItem + ":1");
+        String statusUrl = "/api/admin/shipments/refund-status";
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isOk()).andExpect(jsonPath("$.stateCd").value("NONE")).andExpect(jsonPath("$.saved").value(false));
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", "WITHDRAW:1")).andExpect(status().isBadRequest());
+        mvc.perform(bsn.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.replace("단순 변심", " ")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));   // 고객의 신청도 근거도 없음
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItemStatusCd").value("RETURNED")).andExpect(jsonPath("$.seq").value(1));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.refundRequestId").exists());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL = ?", Integer.class, "WITHDRAW:" + orderItem + ":1"))
                 .isEqualTo(1);
     }
@@ -548,7 +562,6 @@ class AdminAuthTest {
         });
         String confirmBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"shortageQty\": 1, \"shortageCauseCd\": \"WAREHOUSE_OMISSION\","
                 + " \"confirmedDamagedQty\": 0}], \"basisDesc\": \"고객 전화: 박스 비어 있음\"}";
-        String reshipBody = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1}]}";
 
         Login md = fullLogin("md.kim", 7);
         mvc.perform(md.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
@@ -560,13 +573,18 @@ class AdminAuthTest {
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/shortage-confirmation")).contentType(MediaType.APPLICATION_JSON).content(confirmBody))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItems[0].outcomeCd").value("REVERTED"))
                 .andExpect(jsonPath("$.lines[0].confirmedShortageQty").value(1));
+        long seen = jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", Long.class, waybillId);
+        String line = "{\"lines\": [{\"shipmentRequestItemId\": " + item + ", \"qty\": 1";
+        String reshipBody = line + ", \"rowVer\": " + seen + "}]}";
+        mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(line + "}]}"))
+                .andExpect(status().isBadRequest());   // 화면에서 본 행 버전은 필수 (STB-94)
         mvc.perform(bsn.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.shipmentRequestKeyVal").value("MISSING:" + waybillId + ":1"))
                 .andExpect(jsonPath("$.shipmentRequestStatusCd").value("READY"));
         mvc.perform(ich.with(post("/api/admin/waybills/" + waybillId + "/missing-reshipments")).contentType(MediaType.APPLICATION_JSON).content(reshipBody))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESHIP_QTY_EXCEEDED"));
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));   // 같은 요청이 다시 옴 (STB-94)
         assertThat(jdbc.queryForObject("SELECT CONCAT(UPDATED_BY_TYPE_CD, ':', UPDATED_BY) FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_WAYBILL_ID = ?", String.class, waybillId))
                 .isEqualTo("ADMIN:21");
     }
@@ -803,5 +821,9 @@ class AdminAuthTest {
             jdbc.update("DELETE FROM SYS_NOTIFICATION_SEND WHERE ADMIN_USER_ID > ?", before);   // 인증번호 발송 행 (IM-233 A)
             jdbc.update("DELETE FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID > ?", before);
         }
+    }
+
+    private long itemVer(long shipmentRequestItemId) {
+        return jdbc.queryForObject("SELECT ROW_VER FROM DLV_SHIPMENT_REQUEST_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", Long.class, shipmentRequestItemId);
     }
 }
