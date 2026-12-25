@@ -86,7 +86,7 @@ class AiMeetingThreadTest extends AiHostileBase {
     void withoutConflict() {
         pending(COAT);
         String where = " WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = 1)";
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL" + where);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01 00:00:00')" + where);
         try {
             AiSubject me = login(1);
             Map<String, Object> r = turn(me, "plain-1", "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
