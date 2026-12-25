@@ -208,7 +208,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
   test(`회의실은 ${w}×${h}에서 넘치지 않고 키보드만으로 쓸 수 있다`, async ({ page }, info) => {
     test.skip(info.project.name !== "chromium-pc", "너비를 직접 정한다");
     await page.setViewportSize({ width: w, height: h });
-    await adminSession(page, [], ROOM);
+    await adminSession(page, ["INV_STOCK:READ"], ROOM);
     await fakeAi(page, "admin", [{ ...ok(cross("MW26FWSB103", "60", 1, "Black / M 3장", "2026-12-18 ~ 2026-12-24"), { children: FOUR.map(([cd, nm]) => part(cd, nm, "SUCCEEDED", done("", "조회했습니다."))) }), status: "SUCCEEDED" }]);
     await page.goto(`${ADMIN}/ai/meeting`);
     const tabTo = async (what: Locator) => {
