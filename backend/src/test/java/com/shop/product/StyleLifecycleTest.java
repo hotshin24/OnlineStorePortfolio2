@@ -263,6 +263,42 @@ class StyleLifecycleTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRD_STYLE_DISPLAY_CONTENT_HIST", Integer.class)).isEqualTo(rows);
     }
 
+    @Autowired com.shop.product.service.ProductQueryService query;
+
+    @Test
+    @DisplayName("컬러만 단종 (단종컬러-1 B): 상세에 판매 종료로 남고 표시 기록도 이어지지만, 상세·장바구니에서 살 수 없고 새 주문과 결제가 막히며, 이미 산 주문의 컬러는 그대로")
+    void discontinuedColorStaysButCannotBeBought() {
+        String coat = "MW26FWCT001";   // 컬러 1 = SKU 1, 2. 주문 1·4·5가 이 컬러를 샀고 주문 4는 결제를 기다린다
+        assertThat(coatColor(coat).saleState).isEqualTo("ON_SALE");
+        productOrders.requireOrderable(SalesChannel.PC, List.of(1L), NOW);   // 단종 전에는 주문과 결제가 된다
+        LocalDateTime paying = LocalDateTime.of(2026, 11, 20, 22, 0);
+        LocalDateTime orderedAt = jdbc.queryForObject("SELECT ORDERED_AT FROM ORD_ORDER WHERE ORDER_ID = 4", LocalDateTime.class);
+        productOrders.requirePayable(orderPayments.lines(4), orderedAt, paying);
+        List<Long> open = jdbc.queryForList(OPEN, Long.class, 1);
+        assertThat(open).isNotEmpty();
+        List<Map<String, Object>> sold = jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM WHERE SKU_ID IN (1, 2) ORDER BY ORDER_ITEM_ID");
+        assertThat(sold).hasSizeGreaterThan(1);
+
+        as(APPROVER, () -> lifecycle.changeColor(1, Action.DISCONTINUE, "SEASON_END", null));
+        var color = coatColor(coat);   // 화면에는 남는다
+        assertThat(color.saleState).isEqualTo("ENDED");
+        assertThat(color.skus).isNotEmpty().noneMatch(k -> k.purchasable);
+        assertThat(query.bagSkus(SalesChannel.PC, List.of(1L))).singleElement().satisfies(b -> {
+            assertThat(b.saleState).isEqualTo("ENDED");
+            assertThat(b.purchasable).isFalse();
+            assertThat(b.sizes).isNotEmpty().noneMatch(z -> z.purchasable);
+        });
+        assertError(() -> productOrders.requireOrderable(SalesChannel.PC, List.of(1L), NOW), ErrorCode.PRODUCT_NOT_ORDERABLE);
+        assertError(() -> productOrders.requirePayable(orderPayments.lines(4), orderedAt, paying), ErrorCode.PRODUCT_NOT_ORDERABLE);
+        assertThat(jdbc.queryForList(OPEN, Long.class, 1)).isEqualTo(open);   // 보이는 동안 표시 기록도 이어진다
+        assertThat(jdbc.queryForList("SELECT * FROM ORD_ORDER_ITEM WHERE SKU_ID IN (1, 2) ORDER BY ORDER_ITEM_ID"))
+                .usingRecursiveComparison().isEqualTo(sold);   // 이미 산 컬러의 이름과 금액은 그대로
+    }
+
+    private com.shop.product.domain.ProductDetail.Color coatColor(String styleNo) {
+        return query.detail(SalesChannel.PC, styleNo).colors.stream().filter(c -> c.styleColorId == 1L).findFirst().orElseThrow();
+    }
+
     @Test
     @DisplayName("STB-122 표시 기록 하나를 닫지 못하면 단종과 먼저 닫은 기록까지 모두 되돌아감")
     void discontinueRollsBackTogether() {
