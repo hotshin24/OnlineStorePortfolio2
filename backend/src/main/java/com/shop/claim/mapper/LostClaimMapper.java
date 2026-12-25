@@ -29,6 +29,8 @@ public interface LostClaimMapper {
         public String itemResultCd;
         public int notArrivedQty;
         public int confirmedLostQty;
+        /** 택배사가 인정했는데 아직 환불하지 못한 수량. 심사하지 않는다 */
+        public int waitingLostQty;
         public long pickupRequestId;
         public String pickupRequestStatusCd;
         public LocalDateTime pickupEndedAt;

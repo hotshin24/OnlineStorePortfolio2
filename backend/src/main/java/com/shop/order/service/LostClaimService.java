@@ -157,10 +157,10 @@ public class LostClaimService {
 
     // ---------------------------------------------------------------- 규칙
 
-    /** 오지 않았고 아직 환불하지 않은 수량 */
+    /** 오지 않았고 아직 환불하지 않은 수량. 택배사가 인정한 것은 심사 없이 환불하므로 뺀다 */
     static int missing(Case c) {
-        if ("PENDING".equals(c.itemResultCd)) return c.approvedQty >= c.arrivedQty ? c.requestedQty - c.approvedQty : 0;
-        return c.notArrivedQty;
+        if ("PENDING".equals(c.itemResultCd)) return c.approvedQty >= c.arrivedQty ? c.requestedQty - c.approvedQty - c.waitingLostQty : 0;
+        return c.notArrivedQty - c.waitingLostQty;
     }
 
     static String requestBlocked(Case c, List<Step> steps) {
@@ -186,6 +186,8 @@ public class LostClaimService {
         if (!"PICKUP_COMPLETED".equals(c.pickupRequestStatusCd)) return "회수가 끝난 뒤에 심사합니다.";
         if ("WITHDRAWN".equals(c.claimStatusCd)) return "철회한 반품입니다.";
         if ("PENDING".equals(c.itemResultCd) && c.approvedQty < c.arrivedQty) return "도착한 상품의 반품 확인을 먼저 해 주세요.";
+        // 신청 상품의 결과는 한 번에 정해지므로 인정된 수량의 환불이 끝난 뒤에 나머지를 심사한다
+        if (c.waitingLostQty > 0) return "택배사가 인정한 " + c.waitingLostQty + "개를 아직 환불하지 못했습니다. 주문 상품이 배송 완료가 되면 저절로 환불하고, 그 뒤에 나머지를 심사합니다.";
         return missing(c) > 0 ? null : "오지 않은 상품이 없습니다.";
     }
 

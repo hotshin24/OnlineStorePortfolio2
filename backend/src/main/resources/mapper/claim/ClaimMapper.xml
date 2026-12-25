@@ -91,11 +91,11 @@
            FOR UPDATE OF ci
     </select>
 
-    <!-- 심사에서 거절했지만 나중에 택배사가 분실을 인정할 수 있는 상품. 택배사 몫으로 이미 환불했으면 빼고 본다 (CL-219 A, CL-220 A) -->
-    <select id="lockRejectedLosses" resultType="long">
+    <!-- 결과를 정했지만 오지 않은 수량이 남아, 나중에 택배사가 분실을 인정하면 이어서 환불할 상품: 일부만 인정받아 환불했거나 심사에서 거절했다 (CL-219 A, CL-220 A) -->
+    <select id="lockUnsettledLosses" resultType="long">
         SELECT ci.CLAIM_ITEM_ID FROM CLM_CLAIM_ITEM ci
-         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND ci.INSPECTED_AT IS NOT NULL AND ci.CONFIRMED_COURIER_LOST_QTY = 0 AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0
-           AND EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REJECTED')
+         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND ci.INSPECTED_AT IS NOT NULL AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0
+           AND (ci.CONFIRMED_COURIER_LOST_QTY &gt; 0 OR EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REJECTED'))
          ORDER BY ci.CLAIM_ITEM_ID
            FOR UPDATE OF ci
     </select>

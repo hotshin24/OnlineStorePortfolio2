@@ -90,7 +90,7 @@
                    AND (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN CAST(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.after') AS SIGNED) END &lt;&gt; COALESCE(r.PAYMENT_REFUND_AMT, 0)
                         OR NOT (CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC) THEN JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.to')) END &lt;=&gt; ci.CONFIRMED_REASON_CD))
             </when>
-            <!-- 고객 부담 반품 배송비 (CL-217 A): 한 회수에서 두 클레임이 냈거나, 같은 회수라서 면제했는데 낸 클레임도 기다리는 클레임도 다른 까닭의 면제도, 환불액이 없어 못 낸 기록도, 택배사가 잃어버린 상품도 없다 -->
+            <!-- 고객 부담 반품 배송비 (CL-217 A): 한 회수에서 두 클레임이 냈거나, 같은 회수라서 면제했는데 낸 클레임도 기다리는 클레임도 다른 까닭의 면제도, 환불액이 없어 못 낸 기록도 없다. 낼 차례였던 클레임이 온 상품 없이 모두 분실로 끝났으면 뺄 환불이 없던 것이라 괜찮다 -->
             <when test="rule == 'RETURN_FEE_PER_PICKUP'">
                 SELECT CONCAT('DLV_PICKUP:', p.PICKUP_ID) AS K
                   FROM (SELECT DISTINCT w.PICKUP_ID, r.CLAIM_ID FROM DLV_PICKUP_WAYBILL w JOIN DLV_PICKUP_WAYBILL_ITEM wi ON wi.PICKUP_WAYBILL_ID = w.PICKUP_WAYBILL_ID
@@ -100,7 +100,8 @@
                 HAVING SUM(c.CUSTOMER_SHIPPING_FEE_AMT + c.REMOTE_AREA_SHIPPING_FEE_AMT &gt; 0) &gt; 1
                     OR (SUM(c.SHIPPING_FEE_WAIVER_REASON_CD &lt;=&gt; 'SAME_PICKUP_CHARGED') &gt; 0 AND SUM(c.CUSTOMER_SHIPPING_FEE_AMT + c.REMOTE_AREA_SHIPPING_FEE_AMT &gt; 0) = 0
                         AND SUM(c.CLAIM_STATUS_CD = 'APPROVED' OR COALESCE(c.SHIPPING_FEE_WAIVER_REASON_CD, 'SAME_PICKUP_CHARGED') &lt;&gt; 'SAME_PICKUP_CHARGED'
-                                OR EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND x.CONFIRMED_COURIER_LOST_QTY &gt; 0)
+                                OR (NOT (c.SHIPPING_FEE_WAIVER_REASON_CD &lt;=&gt; 'SAME_PICKUP_CHARGED') AND EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND x.CONFIRMED_COURIER_LOST_QTY &gt; 0)
+                                    AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = c.CLAIM_ID AND x.APPROVED_QTY &gt; x.CONFIRMED_COURIER_LOST_QTY))
                                 OR EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ID = c.CLAIM_ID AND h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND h.STATUS_CHANGE_DETAIL_DESC LIKE '%"returnFee":0%' AND h.STATUS_CHANGE_DETAIL_DESC NOT LIKE '%"waiver"%')) = 0)
             </when>
             <!-- 오지 않은 상품의 심사 (CL-220 A): 결정한 사람이 그 심사를 요청했거나 앞서 거절했음, 심사 요청 없이 결정함, 받아들인 수량보다 확정 분실 수량이 적음 -->

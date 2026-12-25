@@ -217,6 +217,7 @@ public class RefundRequestService {
      * (취소 + 반품 = 주문 수량) 분담액 − 그 상품의 앞 환불(결품·반품) 합계. 처음 낸 배송비는 돌려주지 않는다(단순 변심 [확인 필요: 법무]). 주문 전체가 판매자 잘못이면 돌려준다.
      * 저장하기 전과 저장할 때 같은 계산을 쓴다 (IM-980). seq = 이번 반품의 순번.
      */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY, noRollbackFor = BusinessException.class)   // 읽기만 한다. 분실 환불은 계산이 안 되면 기다리고 부른 처리는 저장한다
     public WithdrawalQuote quoteWithdrawal(long orderItemId, int seq, int qty, boolean itemFinished, long waivedDeliveryFeeAmt, boolean refundDeliveryFee, long returnShippingFeeAmt, boolean deductPointShortage) {
         OutOfStockBasis b = mapper.findItemRefundBasis(orderItemId);
         if (b == null) throw new BusinessException(ErrorCode.ORDER_NOT_FOUND, "주문 상품이 없습니다. " + orderItemId);
@@ -248,9 +249,15 @@ public class RefundRequestService {
 
     static final String LOST_KEY = "WITHDRAW_LOST:";
 
-    /** 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 신청 상품마다 택배사가 인정한 것 한 번, 심사로 받아들인 것 한 번(reviewed, CL-220 A)이고 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무]) */
-    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, boolean reviewed, WithdrawalQuote quote, LocalDateTime now) {
-        return withdrawal(LOST_KEY + claimItemId + (reviewed ? ":REVIEW" : ""), orderItemId, quote, now.toLocalDate(), now);
+    /**
+     * 회수 중 택배사가 잃어버린 수량의 환불 (클레임 CL-219 A). 심사로 받아들인 것은 신청 상품마다 한 번(reviewed, CL-220 A)이고, 택배사가 인정한 것은 인정할 때마다 한 번이다.
+     * 키는 처음이 신청 상품 번호이고, 그 뒤는 끝에 앞서 환불한 수량을 붙인다(예: 두 벌을 한 벌씩 인정하면 WITHDRAW_LOST:7, WITHDRAW_LOST:7:1). 같은 수량을 두 번 환불하지 못하고, 회차마다의 수량을 키에서 읽는다.
+     * 셈은 보통 반품과 같다(seq 0으로 계산). 기산일은 분실을 확정한 날(회사의 처리 기준, [확인 필요: 법무])
+     *
+     * @param refundedBefore 택배사가 인정해 앞서 환불한 수량
+     */
+    public RefundRequestRow createLostWithdrawal(long orderItemId, long claimItemId, boolean reviewed, int refundedBefore, WithdrawalQuote quote, LocalDateTime now) {
+        return withdrawal(LOST_KEY + claimItemId + (reviewed ? ":REVIEW" : refundedBefore > 0 ? ":" + refundedBefore : ""), orderItemId, quote, now.toLocalDate(), now);
     }
 
     private RefundRequestRow withdrawal(String key, long orderItemId, WithdrawalQuote quote, LocalDate arrivedDt, LocalDateTime now) {

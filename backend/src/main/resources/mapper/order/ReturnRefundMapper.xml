@@ -49,12 +49,38 @@
          WHERE ri.ORDER_ITEM_ID = #{orderItemId}
     </select>
 
+    <!-- 회수 중 분실로 환불한 회차마다의 키와 수량. 택배사가 인정한 것은 키 끝이 앞서 환불한 수량이라(처음은 없음) 다음 회차의 끝 수나 지금 합계에서 빼면 이번 수량이다. RefundMapper도 쓰므로 안의 조각까지 전체 이름으로 가리킨다 -->
+    <sql id="lostOf">SELECT ci.CLAIM_ITEM_ID, c.ORDER_ID, ci.INSPECTED_AT, <include refid="com.shop.pickup.mapper.PickupReturnMapper.refundedLost"/> AS COURIER_QTY,
+                            ci.CONFIRMED_COURIER_LOST_QTY - <include refid="com.shop.pickup.mapper.PickupReturnMapper.refundedLost"/> AS REVIEWED_QTY
+                       FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND ci.CONFIRMED_COURIER_LOST_QTY &gt; 0</sql>
+    <sql id="lostRounds">
+        SELECT s.KEY_VAL, s.INSPECTED_AT, COALESCE(LEAD(s.FROM_QTY) OVER (PARTITION BY s.CLAIM_ITEM_ID ORDER BY s.FROM_QTY), s.COURIER_QTY) - s.FROM_QTY AS QTY
+          FROM (SELECT t.CLAIM_ITEM_ID, t.INSPECTED_AT, t.COURIER_QTY, CONCAT('WITHDRAW_LOST:', t.CLAIM_ITEM_ID) AS KEY_VAL, 0 AS FROM_QTY FROM (<include refid="com.shop.order.mapper.ReturnRefundMapper.lostOf"/>) t
+                UNION ALL
+                SELECT t.CLAIM_ITEM_ID, t.INSPECTED_AT, t.COURIER_QTY, r.REFUND_REQUEST_KEY_VAL, CAST(SUBSTRING_INDEX(r.REFUND_REQUEST_KEY_VAL, ':', -1) AS SIGNED)
+                  FROM (<include refid="com.shop.order.mapper.ReturnRefundMapper.lostOf"/>) t JOIN PAY_REFUND_REQUEST r ON r.ORDER_ID = t.ORDER_ID
+                 WHERE r.REFUND_REQUEST_KEY_VAL LIKE CONCAT('WITHDRAW\\_LOST:', t.CLAIM_ITEM_ID, ':%') AND r.REFUND_REQUEST_KEY_VAL NOT LIKE '%:REVIEW') s
+        UNION ALL
+        SELECT CONCAT('WITHDRAW_LOST:', t.CLAIM_ITEM_ID, ':REVIEW'), t.INSPECTED_AT, t.REVIEWED_QTY FROM (<include refid="com.shop.order.mapper.ReturnRefundMapper.lostOf"/>) t
+    </sql>
+
+    <!-- 재고에 들어오지 않은 반품 회차. 돌려줄 금액이 없어 환불 요청이 없으면 확정한 때로 본다 -->
+    <select id="findLostReturns" resultType="map">
+        SELECT x.QTY, COALESCE(r.REQUESTED_AT, x.INSPECTED_AT) AS CREATED_AT, r.REFUND_REQUEST_ID, r.PAYMENT_REFUND_AMT AS REFUND_TOTAL_AMT
+          FROM (<include refid="lostRounds"/>) x LEFT JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_KEY_VAL = x.KEY_VAL
+         WHERE x.QTY &gt; 0
+         ORDER BY CREATED_AT, x.KEY_VAL
+    </select>
+
+    <!-- 도착해 확인한 반품과 회수 중 분실로 환불한 반품 -->
     <select id="findOrdersReturnedSince" resultType="long">
-        SELECT DISTINCT i.ORDER_ID
+        SELECT c.ORDER_ID FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE ci.CONFIRMED_COURIER_LOST_QTY &gt; 0 AND ci.INSPECTED_AT &gt;= #{since}
+        UNION
+        SELECT i.ORDER_ID
           FROM INV_STOCK_LEDGER l
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(l.LEDGER_KEY_VAL, ':', 2), ':', -1) AS SIGNED)
          WHERE l.BUSINESS_DT &gt;= #{since} AND l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN'
            AND l.LEDGER_KEY_VAL LIKE 'WITHDRAW\\_RETURN:%' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
-         ORDER BY i.ORDER_ID
+         ORDER BY 1
     </select>
 </mapper>

@@ -24,8 +24,8 @@ public interface ClaimMapper {
                  @Param("ut") String ut, @Param("ub") String ub);
     /** 도착 확인할 주문 상품의 진행 중 신청 상품 (먼저 신청한 것부터) */
     List<ClaimRows.Item> lockOpenItems(@Param("orderItemId") long orderItemId);
-    /** 심사에서 거절했고 아직 분실로 환불하지 않은 신청 상품 */
-    List<Long> lockRejectedLosses(@Param("orderItemId") long orderItemId);
+    /** 결과를 정했지만 오지 않은 수량이 남아 택배사가 나중에 인정할 수 있는 신청 상품 */
+    List<Long> lockUnsettledLosses(@Param("orderItemId") long orderItemId);
     /** confirmedReasonCd: 관리자가 확정한 사유. null이면 신청 사유 그대로 */
     int approveItem(@Param("claimItemId") long claimItemId, @Param("qty") int qty, @Param("confirmedReasonCd") String confirmedReasonCd, @Param("at") LocalDateTime at,
                     @Param("ut") String ut, @Param("ub") String ub);
