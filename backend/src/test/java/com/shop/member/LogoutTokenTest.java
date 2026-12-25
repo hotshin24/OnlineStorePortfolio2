@@ -174,6 +174,57 @@ class LogoutTokenTest {
         }
     }
 
+    private MvcResult changePassword(Session s, String current, String next) throws Exception {
+        return mvc.perform(post("/api/members/me/password").header(CH, "PC").header("Authorization", "Bearer " + s.access()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"currentPassword\":\"" + current + "\",\"newPassword\":\"" + next + "\"}")).andReturn();
+    }
+
+    @Test
+    @DisplayName("비밀번호를 바꾸면 모든 기기의 액세스·리프레시 토큰이 바로 막힌다. 지금 비밀번호를 맞게 적은 이 기기만 새 토큰을 받고, 틀리면 아무것도 끊기거나 새로 나가지 않는다")
+    void passwordChange() throws Exception {
+        String email = join();
+        Session pc = login(email, "pc-1"), phone = login(email, "phone-1");
+        MvcResult wrong = changePassword(pc, "Wrong!2026pw", "Next!2026pw");
+        assertThat(wrong.getResponse().getStatus()).isNotEqualTo(200);
+        assertThat(wrong.getResponse().getCookie("SHOP_RT")).isNull();
+        assertThat(List.of(me(pc), me(phone))).containsOnly(200);
+        Session fresh = session(changePassword(pc, PW, "Next!2026pw"));
+        assertThat(List.of(me(pc), me(phone), me(fresh))).containsExactly(401, 401, 200);
+        assertThat(List.of(refresh(pc.refresh()).getResponse().getStatus(), refresh(phone.refresh()).getResponse().getStatus())).containsOnly(401);
+        assertThat(me(session(refresh(fresh.refresh())))).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("다른 기기의 재발급과 비밀번호 변경이 겹쳐도, 변경 뒤에 살아 있는 것은 바꾼 기기의 새 로그인 하나뿐이다 (10번)")
+    void refreshVersusPasswordChange() throws Exception {
+        String email = join();
+        Session pc = login(email, "pc-1");
+        long member = jdbc.queryForObject("SELECT MAX(MEMBER_ID) FROM MBR_MEMBER", Long.class);
+        String[] pw = {PW, null};
+        for (int i = 0; i < 10; i++) {
+            pw[1] = "Next!2026pw" + i;
+            Session now = pc;
+            String current = pw[0], next = pw[1];
+            Session phone = session(mvc.perform(post("/api/members/login").header(CH, "PC").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"" + email + "\",\"password\":\"" + current + "\",\"deviceIdentifier\":\"phone-" + i + "\"}")).andReturn());
+            var ex = java.util.concurrent.Executors.newFixedThreadPool(2);
+            try {
+                var go = new java.util.concurrent.CountDownLatch(1);
+                var r = ex.submit(() -> { go.await(); return refresh(phone.refresh()); });
+                var c = ex.submit(() -> { go.await(); return changePassword(now, current, next); });
+                go.countDown();
+                pc = session(c.get(30, java.util.concurrent.TimeUnit.SECONDS));
+                MvcResult got = r.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                if (got.getResponse().getStatus() == 200) assertThat(me(session(got))).as("겹친 재발급이 준 토큰").isEqualTo(401);
+                assertThat(List.of(me(now), me(phone), me(pc))).containsExactly(401, 401, 200);
+                assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL AND REFRESH_TOKEN_ROTATED_AT IS NULL", Integer.class, member)).isEqualTo(1);
+            } finally {
+                ex.shutdownNow();
+            }
+            pw[0] = next;
+        }
+    }
+
     // ---- 결제 중 로그아웃 ----
 
     private record Paying(long memberId, Session session, String orderNo, String paymentNo, String paymentKey, long amount) {}

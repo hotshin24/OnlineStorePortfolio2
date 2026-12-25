@@ -237,6 +237,7 @@ class AccountRecoveryTest {
         assertThat(acc.get("PASSWORD_RESET_TOKEN_HASH")).isNull();
         assertThat(acc.get("LOGIN_LOCKED_AT")).isNotNull();   // 링크로는 잠금이 풀리지 않음 (C-296 B)
         assertThat(acc.get("CONSECUTIVE_LOGIN_FAILURE_CNT")).isEqualTo(0);
+        assertThat(call(get("/api/members/me"), m.access(), null).getResponse().getStatus()).as("이미 나간 액세스 토큰도 바로 막힘").isEqualTo(401);
         assertThat(liveTokens(m.id())).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND REFRESH_TOKEN_REVOCATION_REASON_CD = 'PASSWORD_RESET'", Integer.class, m.id()))
                 .isEqualTo(1);
