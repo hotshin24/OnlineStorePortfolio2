@@ -165,13 +165,13 @@
                   JOIN DLV_SHIPMENT_TRACKING_EVENT e ON e.TRACKING_EVENT_ID = x.LAST_ID
                  WHERE w.MANUAL_DELIVERY_INPUT_AT IS NULL AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED' AND e.WAYBILL_STATUS_CD &lt;&gt; w.SHIPMENT_WAYBILL_STATUS_CD
             </when>
-            <!-- 회수로 돌려받는 반품은 창고에서 센 수량까지만 확인한다 (23번 D23-16). 취소한 회수 요청은 뺀다 -->
+            <!-- 회수로 돌려받는 반품은 창고에서 센 수량까지만 확인한다 (23번 D23-16). 환불한 분실 수량(CL-219 A)은 도착에 더하고, 그 수량은 회수에서 분실로 나눈 수량을 넘지 못한다. 취소한 회수 요청은 뺀다 -->
             <when test="rule == 'RETURN_APPROVED_OVER_ARRIVED'">
                 SELECT CONCAT('CLM_CLAIM_ITEM:', c.CLAIM_ITEM_ID) AS K
                   FROM CLM_CLAIM_ITEM c
-                  JOIN (SELECT i.CLAIM_ITEM_ID, SUM(i.ARRIVED_QTY) AS ARRIVED FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
+                  JOIN (SELECT i.CLAIM_ITEM_ID, SUM(i.ARRIVED_QTY) AS ARRIVED, SUM(i.COURIER_LOST_QTY) AS LOST FROM DLV_PICKUP_REQUEST_ITEM i JOIN DLV_PICKUP_REQUEST r ON r.PICKUP_REQUEST_ID = i.PICKUP_REQUEST_ID
                          WHERE r.PICKUP_REQUEST_STATUS_CD &lt;&gt; 'CANCELED' GROUP BY i.CLAIM_ITEM_ID) x ON x.CLAIM_ITEM_ID = c.CLAIM_ITEM_ID
-                 WHERE c.APPROVED_QTY &gt; x.ARRIVED
+                 WHERE c.APPROVED_QTY - c.CONFIRMED_COURIER_LOST_QTY &gt; x.ARRIVED OR c.CONFIRMED_COURIER_LOST_QTY &gt; x.LOST
             </when>
         </choose>
     </sql>
