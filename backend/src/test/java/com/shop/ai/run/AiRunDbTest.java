@@ -826,7 +826,23 @@ class AiRunDbTest {
 
     @Test
     @DisplayName("부르는 도우미가 줄어도 상품이 이어진다: 1차에 상품이 여럿 나왔어도 할인 요청이 있는 상품이 2차(매출과 재고만)와 3차에 그대로 온다")
-    void sameProductWithFewerAgents() throws Exception {
+    void sameProductWithFewerAgents() throws Exception { carries(false); }
+
+    @Test
+    @DisplayName("부르는 도우미가 줄어도 상품이 이어진다: 재고가 넉넉해 1차에 갈린 판단이 없던 할인 요청 상품도")
+    void sameProductWithoutConflict() throws Exception {
+        String of = " WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE s.STYLE_NO = 'MW26FWCT001')";
+        List<Map<String, Object>> was = jdbc.queryForList("SELECT STOCK_ID, NORMAL_QTY, SOLD_OUT_AT, FIRST_GENERAL_ORDERABLE_AT FROM INV_STOCK" + of);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-09-01 10:00:00')" + of);
+        try {
+            carries(true);
+        } finally {
+            for (Map<String, Object> w : was) jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = ?, SOLD_OUT_AT = ?, FIRST_GENERAL_ORDERABLE_AT = ? WHERE STOCK_ID = ?", w.get("NORMAL_QTY"), w.get("SOLD_OUT_AT"), w.get("FIRST_GENERAL_ORDERABLE_AT"), w.get("STOCK_ID"));
+        }
+    }
+
+    /** @param plenty 재고가 넉넉하고 1차에 매출을 부르지 않아 갈린 판단이 없는 때 */
+    private void carries(boolean plenty) throws Exception {
         model.clear();
         String coat = "MW26FWCT001", mine = "PCR-20261113-002";
         Map<String, Object> was = jdbc.queryForMap("SELECT * FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO = ?", mine);
@@ -834,16 +850,18 @@ class AiRunDbTest {
         try {
             jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD = 'PENDING', APPROVAL_DECIDED_BY_ADMIN_USER_ID = NULL, APPROVAL_DECIDED_AT = NULL, MAX_REQUESTED_DISCOUNT_RT = 40, APPROVAL_BASIS_JSON = JSON_SET(APPROVAL_BASIS_JSON, '$[0].\"최대 할인율\"', 40.0) WHERE PRICE_CHANGE_REQUEST_NO = ?", mine);
             readsPrice();
-            model.thenTools(SALES, stat).thenText(SALES, said("읽음")).thenTools(OPS, stock).thenText(OPS, said("읽음"));
-            model.thenText(MEETING, scoped("ALL", SALES, OPS, PRICE)).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
-            Map<String, Object> r = askMeeting("key-carry-1", "판매와 재고와 가격 요청을 정리해 주세요", null);
+            if (!plenty) model.thenTools(SALES, stat).thenText(SALES, said("읽음"));
+            model.thenTools(OPS, stock).thenText(OPS, said("읽음"));
+            model.thenText(MEETING, plenty ? scoped("ALL", OPS, PRICE) : scoped("ALL", SALES, OPS, PRICE)).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+            Map<String, Object> r = askMeeting("key-carry-1" + plenty, "판매와 재고와 가격 요청을 정리해 주세요", null);
+            if (plenty) assertThat((List<?>) meetingOf(r).get("conflicts")).as("1차에 갈린 판단이 없다").isEmpty();
             List<?> first = (List<?>) meetingOf(r).get("products");
             assertThat(first.toString()).as("전체를 정리한 1차").contains(coat, mine);
             assertThat(((Map<?, ?>) first.getFirst()).get("styleNo")).as("할인 요청이 있는 상품이 앞에").isEqualTo(coat);
 
             model.thenTools(SALES, stat).thenText(SALES, said("읽음")).thenTools(OPS, stock).thenText(OPS, said("읽음"));
             model.thenText(MEETING, scoped("ALL", SALES, OPS)).thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");   // 총괄이 전체라고 잘못 골라도
-            r = askMeeting("key-carry-2", "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?", r.get("conversationNo"));
+            r = askMeeting("key-carry-2" + plenty, "판매 실적과 재고 상황을 고려하면 지금 할인이 꼭 필요할까요?", r.get("conversationNo"));
             assertThat(meetingOf(r).get("subject").toString()).contains(mine, coat);
             assertThat((List<?>) meetingOf(r).get("products")).hasSize(1);
             assertThat(meetingOf(r).get("products").toString()).contains(coat);
@@ -851,7 +869,7 @@ class AiRunDbTest {
 
             readsPrice();
             model.thenText(MEETING, scoped("ALL", PRICE));
-            r = askMeeting("key-carry-3", "다른 방법이 있을까요?", r.get("conversationNo"));
+            r = askMeeting("key-carry-3" + plenty, "다른 방법이 있을까요?", r.get("conversationNo"));
             assertThat(meetingOf(r).get("products").toString()).contains(coat);
             assertThat(String.valueOf(meetingOf(r).get("compareText"))).contains("40% 할인해", "한도인 30%");
         } finally {

@@ -110,6 +110,9 @@ final class MeetingConflicts {
 
     static List<AiAnswer.Rank> rankOf(List<Seen> seen, String no) { return ranks(seen).getOrDefault(no, List.of()).stream().map(Rank::value).distinct().toList(); }
 
+    /** 읽은 결재 대기 요청의 상품 모두. 갈린 판단이 없어도 있다 */
+    static Set<String> requested(List<Seen> seen) { return requests(seen).keySet(); }
+
     /** 이 요청에 든 상품 */
     static List<String> stylesOf(List<Seen> seen, java.util.Collection<String> requestNos) { return requests(seen).entrySet().stream().filter(e -> e.getValue().stream().anyMatch(r -> requestNos.contains(r.no()))).map(Map.Entry::getKey).toList(); }
 

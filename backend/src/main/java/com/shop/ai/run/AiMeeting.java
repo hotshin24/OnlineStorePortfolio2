@@ -255,11 +255,12 @@ class AiMeeting {
         AiAnswer.SystemCheck check = readMore(me, own, seen, basis, skipped, good.stream().anyMatch(p -> p.task().def().code().equals("DAILY_CHECK_EXPLAINER")), end - forReport / 2, canceled);
         List<String> notCompared = new ArrayList<>(MeetingConflicts.notCompared(seen));
         notCompared.addAll(skipped);
+        // 할인 요청의 상품은 갈린 판단이 없어도 싣는다: 다음 회차가 그것을 이어받는다
         AiAnswer.AskedPeriod asked = asked(asking, good, missing);
         Map<String, Goods> goods = store.goods(MeetingConflicts.toCheck(seen));
         Function<String, Goods> named = no -> goods.getOrDefault(no, Goods.UNKNOWN);
         List<AiAnswer.Conflict> conflicts = MeetingConflicts.find(seen, lowStock.getAsInt(), named).stream().filter(c -> focused.has(c.styleNo())).toList();
-        List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : conflicts.stream().map(AiAnswer.Conflict::styleNo).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).sorted(java.util.Comparator.comparing(p -> p.discounts() == null || p.discounts().isEmpty())).toList();   // 할인 요청이 있는 상품을 앞에
+        List<AiAnswer.ProductFacts> products = MeetingFacts.of(focused.styleNos() != null ? focused.styleNos() : java.util.stream.Stream.concat(MeetingConflicts.requested(seen).stream(), conflicts.stream().map(AiAnswer.Conflict::styleNo)).toList(), seen, lowStock.getAsInt(), named, previous, asked != null && Boolean.TRUE.equals(asked.matched()) ? asked.label() : null, about == null ? List.of() : about.requestNos(), today(asking), good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet())).stream().map(p -> notices.isEmpty() ? p : p.noticed(String.join(" ", notices), MeetingFacts.DECIDE)).sorted(java.util.Comparator.comparing(p -> p.discounts() == null || p.discounts().isEmpty())).toList();   // 할인 요청이 있는 상품을 앞에
         // 이어진 회차가 가격을 다시 묻고 판매는 묻지 않았으면, 요청한 할인율과 한도의 금액을 견준 글을 서버가 쓴다
         Set<String> called = good.stream().map(p -> p.task().def().code()).collect(java.util.stream.Collectors.toSet());
         String compareText = previous == null || products.size() != 1 || !called.contains("PRICE_REVIEW") || called.contains("SALES_ANALYST") ? null : compare(me, own, products.getFirst(), end - forReport / 2, canceled);
