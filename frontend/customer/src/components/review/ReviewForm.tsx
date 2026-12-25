@@ -30,7 +30,7 @@ import styles from "./Reviews.module.css";
 const PHOTO_SIZE = { w: 2000, h: 2000 };
 const LIST = "/account/reviews";
 
-type Item = { orderNo: string; orderItemNo: string; productName: string; colorName: string; sizeName: string; imageUrl?: string | null; until: string };
+type Item = { orderNo: string; orderItemNo: string; productName: string; colorName: string; sizeName: string; imageUrl?: string | null; until: string | null };
 type Added = { key: string; url: string; blob: Blob; marketingUse: boolean; error?: string };
 
 /** 쓰기: 주문 상품 하나 */
@@ -43,7 +43,7 @@ export function NewReview({ orderNo, orderItemNo }: { orderNo: string; orderItem
       .then((p) => {
         if (!on) return;
         const w = p.items.find((i) => i.orderNo === orderNo && i.orderItemNo === orderItemNo);
-        setState(w ? { item: { ...w, until: w.writableUntil }, rules: w } : "none");
+        setState(w ? { item: { ...w, until: w.writableUntil }, rules: { ...w, limits: p.limits } } : "none");
       })
       .catch(() => on && setState("error"));
     return () => {
@@ -267,7 +267,7 @@ function Editor({ item, rules, review, onReload }: { item: Item; rules: FormRule
             <p className={styles.sub}>
               {item.colorName} / {item.sizeName}
             </p>
-            <p className={styles.sub}>You can write or edit this review until {day(item.until)}.</p>
+            {item.until && <p className={styles.sub}>You can write or edit this review until {day(item.until)}.</p>}
           </div>
         </div>
 

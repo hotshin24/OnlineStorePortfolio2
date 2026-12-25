@@ -4,19 +4,21 @@ import type { ApiError } from "@/lib/auth";
 import { channelFromUserAgent } from "@/lib/channel";
 import { withToken } from "@/components/layout/session";
 
-// 상품평 API (3차, IM-1350~1355 A, 2026-12-25). 모양은 18번 계약
-// (docs/db/2-4차구현/18번_상품평/01_API계약_초안.md)과 18번이 2026-12-25에 답한 칸이다. 실제 서버와는 아직 연결해 보지 않았다.
+// 상품평 API (3차, IM-1350~1355 A, 2026-12-25). 모양은 18번의 서버 코드(MemberReviewController, ProductReviewController,
+// ReviewQueryService의 응답, fea3f0321)와 하나씩 맞췄다. 서버는 없는 값을 빼지 않고 null로 보낸다. 실제 서버와는 아직 연결해 보지 않았다.
 
 export type Fit = "SMALL" | "TRUE_TO_SIZE" | "LARGE";
 export type DetailRatings = Record<string, string>;
 export type Summary = {
   reviewCount: number;
   averageRating: number | null;
-  sizeFeedback: { small: number; trueToSize: number; large: number };
+  sizeSmall: number;
+  sizeTrueToSize: number;
+  sizeLarge: number;
 };
 export type Review = {
   reviewId: number;
-  notice?: undefined;
+  notice: null;
   writerName: string | null;
   writerWithdrawn: boolean;
   rating: number;
@@ -36,7 +38,7 @@ export type Review = {
 /** 권리침해 임시조치 중인 자리: 글과 작성자가 응답에 없다 */
 export type ReviewNotice = { reviewId: number; notice: string };
 export type ReviewRow = Review | ReviewNotice;
-export type ReviewPage = { items: ReviewRow[]; nextCursor: string | null; totalCount?: number };
+export type ReviewPage = { items: ReviewRow[]; nextCursor: string | null; totalCount: number | null };
 export type Reaction = { reviewId: number; mine: boolean; helpfulByMe: boolean; reportedByMe: boolean };
 export type Objection = { allowed: boolean; at: string | null; result: string | null; resultReason: string | null };
 export type MyPhoto = {
@@ -47,12 +49,13 @@ export type MyPhoto = {
   inspection: string;
   hiddenReason: string | null;
   marketingUse: boolean;
-  objection?: Objection;
+  /** 숨긴 사진에만 있다 */
+  objection: Objection | null;
 };
 export type Limits = { bodyMin: number; bodyMax: number; photoMax: number; photoMaxBytes: number; requestMaxBytes: number; photoTypes: string[] };
 /** 쓰기 화면이 상품마다 달라지는 것. 고치기 화면도 써서 내 상품평에도 온다 */
 export type FormRules = { limits: Limits; sizeFeedbackRequired: boolean; detailRatingItems?: string[] };
-export type Writable = FormRules & {
+export type Writable = Omit<FormRules, "limits"> & {
   orderNo: string;
   orderItemNo: string;
   productName: string;
@@ -63,7 +66,7 @@ export type Writable = FormRules & {
   writableUntil: string;
 };
 /** orderNo로 물으면 그 주문에서 이미 쓴 상품평도 written으로 (주문 상세의 "View your review") */
-export type WritablePage = { items: Writable[]; nextCursor: string | null; totalCount?: number; written?: { orderItemNo: string; reviewId: number }[] };
+export type WritablePage = { items: Writable[]; nextCursor: string | null; totalCount: number | null; written: { orderItemNo: string; reviewId: number }[] | null; limits: Limits };
 export type MyReview = Partial<FormRules> & {
   reviewId: number;
   rowVersion: number;
@@ -81,13 +84,14 @@ export type MyReview = Partial<FormRules> & {
   photos: MyPhoto[];
   status: string;
   hiddenReason: string | null;
-  objection: Objection;
+  /** 숨긴 상품평에만 있다 */
+  objection: Objection | null;
   editable: boolean;
-  editableUntil: string;
+  editableUntil: string | null;
   createdAt: string;
   editedAt: string | null;
 };
-export type MyReviewPage = { items: MyReview[]; nextCursor: string | null; totalCount?: number };
+export type MyReviewPage = { items: MyReview[]; nextCursor: string | null; totalCount: number | null };
 export type ReviewError = ApiError & { reviewId?: number; photoIndex?: number; reason?: string; word?: string };
 
 // ---------------------------------------------------------------- 호출
@@ -163,7 +167,7 @@ export function getSummary(styleNo: string): Promise<Summary> {
 
 export const photoSrc = (reviewId: number, mediaId: number) => `/api/reviews/${reviewId}/media/${mediaId}`;
 
-export function getReactions(ids: number[]): Promise<{ items: Reaction[] }> {
+export function getReactions(ids: number[]): Promise<Reaction[]> {
   return call(`/api/members/me/review-reactions?reviewIds=${ids.join(",")}`);
 }
 
@@ -242,7 +246,7 @@ export function deleteReview(reviewId: number): Promise<void> {
 
 /** 숨김에 이의 (PM-430 A: 사진 한 장에도 한 번) */
 export function objectTo(reviewId: number, mediaId: number | null, content: string): Promise<MyReview> {
-  return call(`${ME}/${reviewId}${mediaId == null ? "" : `/media/${mediaId}`}/objection`, { method: "POST", body: JSON.stringify({ content }) });
+  return call(`${ME}/${reviewId}/objection`, { method: "POST", body: JSON.stringify({ mediaId, content }) });
 }
 
 export function setPhotoConsent(reviewId: number, mediaId: number, consent: boolean): Promise<MyReview> {
@@ -336,6 +340,12 @@ export function reviewErrorText(e: ReviewError, withPhotos = false): string {
       return "This review was just updated. Please check it again.";
     case "REVIEW_OBJECTION_NOT_ALLOWED":
       return "You can't ask for another review of this decision.";
+    case "REVIEW_STATE_CONFLICT":
+      return "This review can't be changed right now. Please load it again.";
+    case "REVIEW_NOT_OPEN":
+      return "Reviews aren't available right now. Please try again later.";
+    case "MEMBER_NOT_ACTIVE":
+      return "You can't use reviews with this account right now.";
     case "REVIEW_SELF_REACTION":
       return "You can't do this on your own review.";
     case "REVIEW_NOT_FOUND":
