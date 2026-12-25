@@ -134,7 +134,8 @@ class AiMeeting {
                 Long version = versions.usable(t.def());
                 Skip skip = t.def().startPermissions().stream().noneMatch(p -> store.permitted(me, p)) ? Skip.NOT_PERMITTED
                         : version == null || !t.def().model().equals(def.model()) || !t.def().vendor().equals(def.vendor()) ? Skip.NOT_AVAILABLE : null;
-                if (sn >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
+                // 몫은 시작할 수 있는 부분만 쓴다: 앞의 볼 수 없는 부분 때문에 볼 수 있는 부분이 빠지지 않게
+                if (skip == null && parts.size() >= most) missing.add(t.def().name() + " (한 번에 " + most + "부분까지)");
                 else if (skip == null) parts.add(new Part(t, store.insertChild(runId, ++sn, version, t.question(), null), null, null, false));
                 else {
                     missing.add(t.def().name() + skip.told);

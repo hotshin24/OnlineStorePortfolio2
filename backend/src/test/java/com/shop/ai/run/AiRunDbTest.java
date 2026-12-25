@@ -717,6 +717,7 @@ class AiRunDbTest {
             r = meetAfterBlank(root, "key-mn-0", 60, () -> false);
             assertThat(children()).isEqualTo("1:" + DAILY + ":FAILED:NOT_PERMITTED 1:" + DAILY + ":FAILED:NOT_AVAILABLE");
             assertThat(parts(root, r)).singleElement().satisfies(p -> assertThat(p).containsEntry("status", "NOT_AVAILABLE"));
+            assertThat(checks.count("AI_VERSION_NOT_STARTED")).as("꺼진 도우미: 권한이 없어 빠진 행도, 쓸 수 없어 빠진 행도 잘못이 아니다").isZero();
         } finally {
             as(root, () -> { versions.start(1, "127.0.0.1", jdbc.queryForObject("SELECT MAX(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD = ?", Long.class, DAILY), engine.definitions()); return null; });
         }
