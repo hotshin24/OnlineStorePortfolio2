@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 
 /**
  * 연관 상품 (PC-403 A, PC-406 A): 담당자가 고른 것만 저장한다. 살 수 있는지는 읽을 때마다 다시 본다.
- * 보일 것이 하나도 없는 컬러만 화면이 같은 분류의 신상품으로 채운다. 섞지 않는다.
+ * 저절로 고른 신상품 줄은 화면이 그 아래에 따로 보이고 섞지 않는다 (IM-1571 A).
  */
 @Service
 public class StyleRelationService {
@@ -74,7 +74,7 @@ public class StyleRelationService {
 
     // ---------------------------------------------------------------- 고객
 
-    /** 컬러 코드마다 보일 줄. 보일 것이 없는 컬러는 빈 목록이고 화면이 저절로 고른 줄로 채운다 */
+    /** 컬러 코드마다 보일 줄. 보일 것이 없는 컬러는 빈 목록이다 */
     @Transactional(readOnly = true)
     public Map<String, List<Related>> related(SalesChannel channel, String styleNo) {
         ProductCard base = products.cards(channel, List.of(styleNo)).stream().findFirst().orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND, "상품을 찾을 수 없습니다."));

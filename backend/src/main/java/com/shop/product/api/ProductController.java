@@ -52,7 +52,7 @@ public class ProductController {
         return service.deliveryPolicy();
     }
 
-    /** 담당자가 고른 연관 상품 (PC-403 A): 컬러 코드 → 보일 줄. 빈 컬러는 화면이 같은 분류의 신상품으로 채운다 */
+    /** 담당자가 고른 연관 상품 (PC-403 A): 컬러 코드 → 보일 줄 */
     @GetMapping("/{styleNo}/related")
     public java.util.Map<String, java.util.List<StyleRelationService.Related>> related(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
         return relations.related(channel, styleNo);

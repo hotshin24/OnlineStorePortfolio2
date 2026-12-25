@@ -51,7 +51,7 @@
 
 ## 5. 연관 상품 (PC-403 A, PC-406 A). 아직 시험을 통과하지 않았다
 
-`GET /api/products/{품번}/related` (머리글 `X-Sales-Channel`) → `{컬러 코드: [{type, title, colorCd, product}]}`. `product`는 상품 카드, `colorCd`는 먼저 보일 컬러(고르지 않았으면 null), `title`이 null이면 유형의 기본 말을 쓴다. **빈 배열인 컬러만** 화면이 지금처럼 같은 분류의 신상품으로 채우고, 하나라도 있으면 섞지 않는다.
+`GET /api/products/{품번}/related` (머리글 `X-Sales-Channel`) → `{컬러 코드: [{type, title, colorCd, product}]}`. `product`는 상품 카드, `colorCd`는 먼저 보일 컬러(고르지 않았으면 null), `title`이 null이면 유형의 기본 말을 쓴다. 화면은 고른 것을 따로 한 줄로 보이고, 같은 분류의 신상품 줄("You may also like")은 그 아래에 언제나 그대로 둔다(IM-1571 A). 두 줄은 섞지 않는다. 빈 배열인 컬러는 고른 줄이 없다.
 - 지금 살 수 있는 것만 온다(판매 중지, 단종, 품절, 판매 전은 빠졌다가 다시 팔면 돌아온다).
 - 셋업 짝은 한쪽에서 골라도 양쪽에 보인다. "품절 때 대신"은 보고 있는 컬러를 살 수 없을 때만 보인다.
 
