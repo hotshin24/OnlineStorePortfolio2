@@ -42,10 +42,16 @@ test("기획전: 승인 전에는 404, 승인하면 상품과 함께 보이고, 
   await expect.poll(gone, { timeout: 60_000, intervals: [2_000] }).toBe(0); // 고객 앱이 초 단위로 저장해 둔다
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await expect(page.getByRole("main").getByRole("article")).toHaveCount(1);
-  await page.goto("/exhibition");
-  await expect(page.getByRole("link", { name })).toBeVisible();
+  // 목록도 고객 앱이 초 단위로 저장해 둔다: 앞에서 연 사람이 있으면 첫 방문은 예전 목록이고, 그때 새로 읽는다
+  const listed = async () => {
+    await page.goto("/exhibition");
+    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    return page.getByRole("link", { name }).count();
+  };
+  await expect.poll(listed, { timeout: 60_000, intervals: [2_000] }).toBe(1);
   await x.act(x.writer, "emergency-hide", { reason: "연동 시험" });
   await expect.poll(gone, { timeout: 60_000, intervals: [2_000] }).toBe(1);
+  await expect.poll(listed, { timeout: 60_000, intervals: [2_000] }).toBe(0);
   await x.close();
 });
 
