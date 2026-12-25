@@ -36,6 +36,8 @@ async function open(page: Page, path: string, o: { screens?: object; screensStat
   await page.goto(`${ADMIN}${path}`);
   return asked;
 }
+/** 왼쪽 메뉴의 줄. 좁은 화면에서는 접혀 있어 보이는지가 아니라 있는지를 본다 */
+const menu = (page: Page) => page.locator("#admin-nav a[href='/design-review']");
 const kpi = (page: Page, list: string, name: string) => page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: new RegExp(`^${name}`) });
 
 test("전체: 커밋·검증한 때·환경·대상 범위를 보이고, 재지 못한 수와 재지 않은 정확도를 0으로 적지 않는다", async ({ page }) => {
@@ -52,8 +54,8 @@ test("전체: 커밋·검증한 때·환경·대상 범위를 보이고, 재지 
   await expect(page.getByRole("row", { name: /^잠금 차례/ })).toContainText("돌지 못함");
   const ai = page.getByRole("group", { name: "정확도" }).getByRole("row", { name: /^정규화/ });
   await expect(ai.getByText("미검증")).toHaveCount(3);
-  await expect(ai).not.toContainText("0%");
-  await expect(page.getByRole("link", { name: "설계·아키텍처 검토" })).toBeVisible();
+  await expect(ai).not.toContainText(/(^|\D)0%/);
+  await expect(menu(page)).toHaveCount(1);
 });
 
 test("기준: 옛 커밋, 모르는 커밋, 버린 파일, 일부만 돈 실행, 결과 없음을 각각 알린다", async ({ page }) => {
@@ -73,7 +75,7 @@ test("켜기: 꺼진 서버와 권한 없는 관리자에게는 메뉴가 없고
   const tabs = page.getByRole("navigation", { name: "설계 검토" });
   await open(page, "/design-review", { screensStatus: 404 });
   await expect(page.getByText("이 서버에서는 이 화면을 켜지 않았습니다.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "설계·아키텍처 검토" })).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
   await open(page, "/design-review/impact?table=PAY_PAYMENT", { screens: { ...ON, COMPARE: "OFF", IMPACT: "TRIAL" } });
   await expect(tabs.getByRole("link")).toHaveText(["전체", "결함과 권고", "이력", "영향도 (시험용)"]);
   await expect(page.getByText("시험용 화면입니다.")).toBeVisible();
