@@ -71,3 +71,10 @@ for _c in ('UNIT_COST_AMT', 'COST_AMT'): _P4.edit(_ML, _c, null='N', add='현재
 _ML['check'].append("`COST_AMT = 0 OR (COST_AMT > 0) = (CHANGE_QTY > 0)` (금액과 수량의 부호가 같음)")
 _PL['check'].append("`FABRIC_ID IS NOT NULL OR MATERIAL_ID IS NOT NULL OR ORDER_UNIT_CONVERSION_QTY = ROUND(ORDER_UNIT_CONVERSION_QTY, 0)` (사은품·운영자재는 정수로 센다, WC-416 A)")
 _PL['desc'] += ' 받은 것이 있는 줄의 단가를 바꿀 때는 아직 시작하지 않은 발주 단위만 새 줄로 옮긴다. 원래 줄은 옮긴 만큼 취소 수량을 늘리고 옛 단가를 그대로 둔다 (누계 금액이 앞서 받은 물건에 새 단가를 매기지 않게).'
+# --- 27번이 V133·V136을 읽고 찾은 빈 곳 (2026-12-25)
+_SP['check'].append("`CURRENCY_CD = 'KRW' OR SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED') OR PAYMENT_KRW_AMT IS NOT NULL` (외화도 지급을 마치면 실제 나간 원화 필수, 환차손익의 근거)")
+_LC['check'].append("`(LATE_CHARGE_YN = 'N' OR CHARGE_STATUS_CD <> 'ALLOCATED') AND (LATE_CHARGE_YN = 'Y' OR SETTLEMENT_ADJUSTMENT_KEY_VAL IS NULL)` (늦은 청구는 확정한 원가에 다시 나누지 않고 정산 조정으로만 감, WC-414 A)")
+_CS['check'].append("`IMPORT_DECLARATION_NO IS NULL OR CUSTOMS_EXCHANGE_RATE_ID IS NOT NULL` (신고한 과세환율이 어느 고시인지 필수, WC-413 A)")
+_ER['idx'] += ['UK `UK_SCM_EXCHANGE_RATE_ID_CURRENCY_TYPE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (정정 행 복합 FK의 부모)',
+ 'FK `FK_SCM_EXCHANGE_RATE_CORRECTED_EXCHANGE_RATE_ID` (`CORRECTED_EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) → `SCM_EXCHANGE_RATE` (`EXCHANGE_RATE_ID`, `CURRENCY_CD`, `EXCHANGE_RATE_TYPE_CD`) (복합 FK. 다른 통화나 다른 유형의 환율을 정정 대상으로 가리키지 못함, WC-413 A)']
+_ER['desc'] += (' 매일 검증: 다른 표에 복사한 환율이 고시 ÷ 고시 단위와 같고(100엔 920.5원이면 9.205), 통화가 같고, 과세환율은 과세환율 유형, 원가와 매입 원장은 매매기준율이며, 기준일이 적용 기간 안인지 본다. 서버는 화면이 보낸 환율을 쓰지 않고 이 행에서 계산해 복사한다.')
