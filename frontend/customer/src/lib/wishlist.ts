@@ -84,6 +84,10 @@ export function savedErrorText(e: ReviewError & { limit?: number }): string {
       return "Alerts aren't available for this size right now.";
     case "PRODUCT_ALERT_ALREADY_ON_SALE":
       return "This color is already on sale.";
+    case "PRICE_ALERT_NOT_AVAILABLE":
+      return "We don't have the price from when you saved this item. Remove it and save it again to use price alerts.";
+    case "WISHLIST_ITEM_NOT_FOUND":
+      return "This item is no longer in your wishlist. Please refresh the page.";
     case "PRODUCT_ALERT_LIMIT_EXCEEDED":
       return "You've reached the limit for back-in-stock alerts. Remove one in Product Alerts to add another.";
     case "MEMBER_WITHDRAWAL_PENDING":
