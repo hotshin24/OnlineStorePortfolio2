@@ -299,6 +299,24 @@ test("회수 사고: 분실을 인정받으면 고객 환불까지 이어진다�
   expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations.map((v) => v.id)).toEqual([]);
 });
 
+test("기다리는 승인 요청이 있으면 저장하기 전에 무효가 된다고 알리고, 막지는 않는다", async ({ page }) => {
+  let stale = false;
+  await setup(page, WRITE, () => ({ ...decided, approvals: { pending: { requestId: 12, stale } } }));
+  await open(page);
+  const note = dialog(page).getByText("저장하면 기다리는 승인 요청이 무효가 됩니다.");
+  for (const n of ["담당·일정 고치기", "받은 금액", "결정 고치기", "끝내기"]) {
+    await btn(page, n).click();
+    await expect(note, n).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+  stale = true;
+  await page.reload();
+  await btn(page, "받은 금액").click();
+  await expect(dialog(page).getByText("지금까지 받은 합계를 적습니다.")).toBeVisible();
+  await expect(note, "이미 무효인 요청").toHaveCount(0);
+});
+
 for (const [name, path] of [["목록", "/delivery-accidents"], ["상세", "/delivery-accidents/shipment/5"]] as const)
   test(`접근성과 좁은 화면: ${name}`, async ({ page }, info) => {
     await setup(page);

@@ -24,7 +24,9 @@ export type AccidentLine = {
 };
 /** 값이 null이면 지금 할 수 있고 글이면 막힌 까닭. 칸이 없으면 모르는 처리라 단추를 두지 않는다 */
 export type AccidentActions = Record<string, string | null>;
-export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[] };
+export type AccidentDetail = { accident: Accident; box: AccidentBox; lines: AccidentLine[]; pastAccidents: Accident[]; history: Row[]; remainingLimitAmt: number; actions: AccidentActions; closeReasons: string[]; pickupRequestIds?: number[];
+  /** 기다리는 승인 요청 (DC-281 A). stale이면 이미 사고가 바뀌어 승인할 수 없는 요청이다 */
+  approvals?: { pending?: { requestId: number; stale: boolean } | null } };
 export type AccidentBoxView = { box: AccidentBox; lines: AccidentLine[]; accidents: Accident[] };
 export type AccidentPage = { page: number; size: number; totalCnt: number; items: Row[] };
 export type Done = { accidentId: number; statusCd: string; rowVersion: number };
@@ -100,6 +102,9 @@ export function historyText(cn: unknown, wonText: (n: unknown) => string, dateTi
     case "ACCIDENT_OBJECTION/1": return `근거: ${String(j.ground ?? "")}`;
     case "ACCIDENT_APPROVAL/1": return `${wonText(j.claimMax)} → ${wonText(j.accepted)}, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
     case "ACCIDENT_REPAYMENT/1": return `${wonText(j.repay)} 반환, 승인 ${adminName(j.approvedBy)} (요청 ${adminName(j.requestedBy)}): ${String(j.reason ?? "")}`;
+    // 승인 요청 표가 생긴 뒤의 모양 (DC-281 A): 글은 요청에 있고 이력에는 번호, 금액, 두 사람만 남는다
+    case "ACCIDENT_APPROVAL/2": return `${wonText(j.claimMax)} → ${wonText(j.accepted)}, 승인 ${adminName(j.approvedBy)} (요청 #${String(j.req)} ${adminName(j.requestedBy)})`;
+    case "ACCIDENT_REPAYMENT/2": return `${wonText(j.repay)} 반환, 승인 ${adminName(j.approvedBy)} (요청 #${String(j.req)} ${adminName(j.requestedBy)})`;
     default: return UNKNOWN_REASON;
   }
 }
