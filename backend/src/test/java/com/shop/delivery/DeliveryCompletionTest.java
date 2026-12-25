@@ -501,7 +501,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 꼭 48시간이면 확정한다 (DC-277 B)")
+    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 예정일은 48시간이 되는 날의 다음 날이다 (DC-277 B, STB-126)")
     void autoConfirmCountsFromReentry() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -511,12 +511,15 @@ class DeliveryCompletionTest {
         asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
         clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
-        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 02:00 + 48시간").hasToString("2026-12-17");
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 02:00 + 48시간 = 12-17, 그 다음 날").hasToString("2026-12-18");
 
         clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).as("48시간은 됐지만 예정일 전").containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 18, 2, 0));
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
     }

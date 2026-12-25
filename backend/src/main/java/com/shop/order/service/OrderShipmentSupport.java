@@ -371,13 +371,10 @@ public class OrderShipmentSupport {
     }
 
     /**
-     * 늦게 안 배송 완료를 자동으로 확정할 수 있는 첫 날 (배송 DC-277 B): 알게 된 때 + 48시간이 지난 뒤 처음 도는 02:00 배치의 날.
-     * 배치 시각을 바꾸면 하루 어긋날 수 있지만, 확정은 배치가 48시간을 다시 보므로 이르게 되지 않는다.
+     * 늦게 안 배송 완료의 예정일 (배송 DC-277 B): 처음 안 때 + 48시간이 되는 날의 다음 날. V47이 옛 행을 채우는 셈과 같다.
+     * 날짜로만 세므로 02:00 배치가 이르게 확정하는 일이 없다. 자정~02:00에 안 것은 꼭 48시간보다 하루 늦어진다.
      */
-    static LocalDate confirmableAfterNotice(LocalDateTime knownAt) {
-        LocalDateTime t = knownAt.plus(PurchaseConfirmService.NOTICE_GRACE).minusHours(2);
-        return t.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? t.toLocalDate() : t.toLocalDate().plusDays(1);
-    }
+    static LocalDate confirmableAfterNotice(LocalDateTime knownAt) { return knownAt.plus(PurchaseConfirmService.NOTICE_GRACE).toLocalDate().plusDays(1); }
 
     /** @param knownAt 배송 완료를 처음 안 때. 배송 완료로 바꿀 때만 */
     private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime knownAt, LocalDateTime confirmedAt, String methodCd) {
