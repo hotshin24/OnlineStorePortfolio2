@@ -1241,6 +1241,106 @@ class PickupFlowTest {
         assertThat(defect.orderItemStatusCd()).isEqualTo("RETURNED");
     }
 
+    // ---------------------------------------------------------------- 23번 독립 시험 (합치지 않는 가지)
+
+    private Made[] oneBox() {
+        Made a = made(1), b = made(1);
+        sameGroup(a, b);
+        String no = admin(() -> bookings.book(List.of(a.requestId(), b.requestId()), List.of(new Box("LARGE", List.of(new BoxLine(a.itemId(), 1), new BoxLine(b.itemId(), 1)))))).trackingNos().get(0);
+        arrived(no);
+        long box = boxId(no);
+        admin(() -> counts.count(box, "BARCODE_SCAN", List.of(new CountLine(a.itemId(), 1, 0), new CountLine(b.itemId(), 1, 0)), ver(box(box)), ADMIN));
+        return new Made[]{a, b};
+    }
+
+    private long off(Made m) { return paid(m) - refunds(m).stream().mapToLong(x -> x).sum(); }
+
+    private int freeUsed() { return (int) num("SELECT COUNT(*) FROM CLM_CLAIM WHERE MEMBER_ID = ? AND FREE_COUNT_USED_YN = 'Y' AND REQUESTED_AT >= '2026-12-01' AND CLAIM_STATUS_CD NOT IN ('WITHDRAWN', 'REJECTED')", MEMBER); }
+
+    private String fee(Made m) { return off(m) + " " + claim(m).get("SHIPPING_FEE_WAIVER_REASON_CD"); }
+
+    @Test
+    @DisplayName("[23] 한 상자의 두 반품과 월 무료 횟수: 어느 것을 먼저 확인해도 고객이 내는 돈과 쓰는 횟수가 같다")
+    void orderDoesNotMatterWithFreeCount() {
+        List<String> got = new java.util.ArrayList<>();
+        List<Long> money = new java.util.ArrayList<>(), counts = new java.util.ArrayList<>();
+        for (boolean last : new boolean[]{true, false}) for (boolean smallFirst : new boolean[]{true, false}) {
+            Made[] m = oneBox();
+            int before = freeUsed();
+            freeReturns(last ? before + 1 : before + 5);
+            inspect(smallFirst ? m[0] : m[1], 1);
+            inspect(smallFirst ? m[1] : m[0], 1);
+            got.add((last ? "한 번 남음, " : "넉넉함, ") + (smallFirst ? "작은 번호 먼저: " : "큰 번호 먼저: ") + fee(m[0]) + " / " + fee(m[1]) + ", 쓴 횟수 " + (freeUsed() - before));
+            money.add(off(m[0]) + off(m[1]));
+            counts.add((long) freeUsed() - before);
+            feesExplained(m[0], m[1]);
+        }
+        System.out.println("[23] 무료 횟수와 한 상자 " + got);
+        assertThat(money).as("고객이 낸 배송비 " + got).containsOnly(0L);
+        assertThat(counts).as("쓴 횟수 " + got).containsOnly(1L);
+    }
+
+    @Test
+    @DisplayName("[23] 한 상자의 두 반품을 두 사람이 함께 확인해도 교착이 없고 배송비는 한 번이다")
+    void oneBoxTogether() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            freeReturns(0);
+            Made[] m = oneBox();
+            List<String> r = together(List.of(() -> { inspect(m[0], 1); return null; }, () -> { inspect(m[1], 1); return null; }));
+            assertThat(refunds(m[0])).as(r.toString()).hasSize(1);
+            assertThat(refunds(m[1])).as(r.toString()).hasSize(1);
+            assertThat(off(m[0]) + off(m[1])).isEqualTo(3000);
+            feesExplained(m[0], m[1]);
+        }
+    }
+
+    @Test
+    @DisplayName("[23] 환불액이 배송비보다 적으면 있는 만큼만 빼고 나머지는 다음 환불에서 뺀다. 합은 배송비를 넘지 않고 음수 환불이 없다")
+    void feeLargerThanRefund() {
+        freeReturns(0);
+        Made m = arrivedOne(2, 2);
+        long half = paid(m) / 2, fee = (half / 10) * 10 + 1000;
+        jdbc.update("UPDATE ORD_ORDER SET RETURN_DELIVERY_FEE_AMT = ? WHERE ORDER_NO = ?", fee, m.orderNo());
+        long item = l(orderItem(m).get("ORDER_ITEM_ID"));
+        var one = confirmReturn(item, 1);
+        var two = confirmReturn(item, 1);
+        System.out.println("[23] 큰 배송비 " + fee + ": " + one.returnShippingFeeDeductedAmt() + " + " + two.returnShippingFeeDeductedAmt() + ", 환불 " + refunds(m));
+        assertThat(one.returnShippingFeeDeductedAmt()).isBetween(1L, fee - 1);
+        assertThat(one.returnShippingFeeDeductedAmt() + two.returnShippingFeeDeductedAmt()).isEqualTo(fee);
+        assertThat(off(m)).isEqualTo(fee);
+        assertThat(((Number) claim(m).get("CUSTOMER_SHIPPING_FEE_AMT")).longValue()).isEqualTo(fee);
+        assertThat(dailyChecks.check("RETURN_FEE_PER_PICKUP", 100)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("[23] 배송비가 첫 환불을 모두 삼켜 0원이 된 반품이 있어도, 같은 상자의 다른 반품에 또 매기지 않는다")
+    void swallowedFeeIsNotChargedAgain() {
+        freeReturns(0);
+        Made[] m = oneBox();
+        long whole = paid(m[0]), fee = (whole / 10) * 10 + 1000;
+        for (Made x : m) jdbc.update("UPDATE ORD_ORDER SET RETURN_DELIVERY_FEE_AMT = ? WHERE ORDER_NO = ?", fee, x.orderNo());
+        inspect(m[0], 1);
+        inspect(m[1], 1);
+        System.out.println("[23] 삼킨 배송비 " + fee + ": " + fee(m[0]) + " / " + fee(m[1]));
+        assertThat(off(m[0])).isEqualTo(whole);
+        assertThat(off(m[1])).as("둘째").isZero();
+    }
+
+    @Test
+    @DisplayName("[23] 도서산간 추가 배송비도 한 상자에 한 번만 뺀다")
+    void remoteFeeOnce() {
+        freeReturns(0);
+        for (boolean smallFirst : new boolean[]{true, false}) {
+            Made[] m = oneBox();
+            for (Made x : m) jdbc.update("UPDATE ORD_ORDER SET REMOTE_AREA_DELIVERY_FEE_AMT = 5000 WHERE ORDER_NO = ?", x.orderNo());
+            inspect(smallFirst ? m[0] : m[1], 1);
+            inspect(smallFirst ? m[1] : m[0], 1);
+            assertThat(List.of(refunds(m[0]).size(), refunds(m[1]).size())).containsExactly(1, 1);
+            Map<String, Object> c = claim(m[0]), d = claim(m[1]);
+            assertThat(List.of(l(c.get("CUSTOMER_SHIPPING_FEE_AMT")), l(c.get("REMOTE_AREA_SHIPPING_FEE_AMT")), l(d.get("CUSTOMER_SHIPPING_FEE_AMT")), l(d.get("REMOTE_AREA_SHIPPING_FEE_AMT")))).containsExactly(3000L, 5000L, 0L, 0L);
+        }
+    }
+
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty) { return confirmReturn(orderItemId, qty, false); }
 
     private com.shop.order.service.ConsumerWithdrawalReturnService.ReturnResult confirmReturn(long orderItemId, int qty, Boolean sentByCustomer) { return confirmReturn(orderItemId, qty, sentByCustomer, null); }
