@@ -56,15 +56,15 @@ SW, SH = 340, 58
 _S = 'SCM_SETTLEMENT_'
 POS = {
     'PRD_BRAND': (900, 0, SW, SH), _S + 'MONTHLY_REVENUE': (900, 190, SW, SH), _S + 'JOURNAL_SUMMARY': (1340, 0, SW, SH), _S + 'MONTHLY_CLOSING': (1340, 190, SW, SH),
-    _S + 'SHIPPING_COST_ALLOCATION': (0, 0, SW, SH), _S + 'REVENUE_LEDGER': (450, 0, SW, SH), _S + 'AFFILIATE': (450, 190, SW, SH), _S + 'AFFILIATE_PAYOUT': (0, 190, SW, SH),
+    _S + 'FREIGHT_COST_ALLOCATION': (0, 0, SW, SH), _S + 'REVENUE_LEDGER': (450, 0, SW, SH), _S + 'AFFILIATE': (450, 190, SW, SH), _S + 'AFFILIATE_PAYOUT': (0, 190, SW, SH),
     _S + 'PG_FEE_CONTRACT': (0, 400, SW, SH), _S + 'PG_TRANSACTION': (0, 610, SW, SH), _S + 'PG_PAYOUT': (0, 820, SW, SH),
     'SYS_EXTERNAL_VENDOR': (600, 400, SW, SH), _S + 'EXTERNAL_FILE': (600, 610, SW, SH), _S + 'BANK_TRANSACTION': (600, 820, SW, SH),
-    _S + 'RECONCILIATION_RUN': (1120, 610, SW, SH), _S + 'EXTERNAL_FILE_LINE': (1120, 400, SW, SH), _S + 'RECONCILIATION_DIFFERENCE': (1120, 820, SW, SH), _S + 'ADJUSTMENT_LEDGER': (1120, 1020, SW, SH),
-    _S + 'SKU_MONTHLY_COST': (0, 1020, SW, SH), _S + 'MONTHLY_BALANCE': (380, 1020, SW, SH), _S + 'MONTHLY_VAT': (750, 1020, SW, SH),
+    _S + 'RECONCILIATION_RUN': (1120, 610, SW, SH), _S + 'EXTERNAL_FILE_LINE': (1120, 400, SW, SH), _S + 'RECONCILIATION_DIFFERENCE': (1120, 820, SW, SH), _S + 'ADJUSTMENT_LEDGER': (1120, 1020, SW, SH), _S + 'ADJUSTMENT_REQUEST': (1120, 1230, SW, SH),
+    _S + 'ITEM_MONTHLY_COST': (0, 1020, SW, SH), _S + 'MONTHLY_BALANCE': (380, 1020, SW, SH), _S + 'MONTHLY_VAT': (750, 1020, SW, SH), _S + 'OPENING_BALANCE': (0, 1220, SW, SH),
 }
 # (자식, 부모) → (꺾는 점, 나가고 들어가는 위치[, 선 이름 위치])
 ROUTE = {
-    (_S + 'SHIPPING_COST_ALLOCATION', _S + 'REVENUE_LEDGER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
+    (_S + 'FREIGHT_COST_ALLOCATION', _S + 'REVENUE_LEDGER'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     (_S + 'REVENUE_LEDGER', _S + 'REVENUE_LEDGER'): ([(490, -40), (430, -40), (430, 12)], 'exitX=0.12;exitY=0;entryX=0;entryY=0.2;', (-0.2, -12)),
     (_S + 'REVENUE_LEDGER', 'PRD_BRAND'): ([], 'exitX=1;exitY=0.5;entryX=0;entryY=0.5;'),
     (_S + 'REVENUE_LEDGER', _S + 'AFFILIATE'): ([], 'exitX=0.5;exitY=1;entryX=0.5;entryY=0;'),
@@ -85,6 +85,7 @@ ROUTE = {
     (_S + 'BANK_TRANSACTION', _S + 'EXTERNAL_FILE'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     (_S + 'RECONCILIATION_DIFFERENCE', _S + 'RECONCILIATION_RUN'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
     (_S + 'ADJUSTMENT_LEDGER', _S + 'RECONCILIATION_DIFFERENCE'): ([], 'exitX=0.5;exitY=0;entryX=0.5;entryY=1;'),
+    (_S + 'ADJUSTMENT_REQUEST', _S + 'RECONCILIATION_DIFFERENCE'): ([(1540, 1258), (1540, 865)], 'exitX=1;exitY=0.5;entryX=1;entryY=0.8;', (0, 12)),
     (_S + 'ADJUSTMENT_LEDGER', _S + 'ADJUSTMENT_LEDGER'): ([(1160, 1120), (1290, 1120)], 'exitX=0.1;exitY=1;entryX=0.5;entryY=1;', (0, 12)),
 }
 def pts(ch, p):

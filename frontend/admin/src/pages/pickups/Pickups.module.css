@@ -1,0 +1,67 @@
+/* 회수 화면의 배치만 (22번). 모양은 공용 Page·Table·Form */
+.kpis {
+  margin-bottom: var(--sp20);
+}
+
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp10);
+  margin-bottom: var(--sp20);
+  padding: var(--sp15) var(--sp20);
+  background: var(--c-surface);
+}
+
+.scan > label {
+  flex: 0 1 300px;
+}
+
+.found {
+  display: block;
+}
+
+.box {
+  margin-top: var(--sp15);
+  padding: var(--sp15);
+  border: 1px solid var(--c-line);
+}
+
+/* 송장번호로 찾아 들어온 박스 */
+.box:focus-visible,
+.target {
+  border-color: var(--c-text);
+  outline: 0;
+}
+
+.boxTitle {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.why {
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp15);
+}
+
+.acts {
+  margin-top: var(--sp10);
+}
+
+.item {
+  min-width: 140px;
+}
+
+.card {
+  margin-bottom: var(--sp30);
+}

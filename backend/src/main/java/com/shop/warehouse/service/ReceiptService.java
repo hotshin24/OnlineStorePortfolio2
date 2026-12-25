@@ -217,6 +217,7 @@ public class ReceiptService {
         }
         r.completedAt = now;
         transition(r, "COMPLETED", "입고 완료", now);
+        requireShipped(plans.keySet());
         for (PurchaseOrderRow o : pos) orders.refreshReceived(o, now);
         if (!in.isEmpty()) {
             List<ReceiptOutcomeHandler.Line> got = lines.stream().filter(l -> "RECEIVE".equals(l.receiptLineHandlingCd) && l.receivedQty > 0).map(l -> outcome(id, l, plans.get(l.inboundPlanId))).toList();
@@ -334,6 +335,7 @@ public class ReceiptService {
         for (Map.Entry<Long, Integer> e : remaining(id).entrySet())
             if (e.getValue() < 0 && plans.containsKey(e.getKey())) throw conflict("이 입고에서 이미 검수한 수량보다 적게 고칠 수 없습니다. 검수를 먼저 정정해 주세요: " + plans.get(e.getKey()).get("SKU_NO"));
         statusHistory.record("SCM_RECEIPT", n.receiptId, "WORK_STATUS_CD", null, "COMPLETED", why, now);
+        requireShipped(want.keySet());
         for (PurchaseOrderRow o : pos) orders.refreshReceived(o, now);
         for (ReceiptOutcomeHandler h : outcomes) {
             for (Long planId : want.keySet())
@@ -389,9 +391,16 @@ public class ReceiptService {
         }
     }
 
+    /** FOB·CIF는 출항이 매입의 근거라, 선적에 적힌 수량보다 많이 받으면 근거 없는 물건이 된다 */
+    private void requireShipped(Collection<Long> planIds) {
+        if (planIds.isEmpty()) return;
+        List<String> over = mapper.findOverShipped(planIds);
+        if (!over.isEmpty()) throw conflict("선적에 적힌 수량보다 많이 받았습니다. 선적을 먼저 고쳐 주세요: " + String.join(", ", over));
+    }
+
     private static ReceiptOutcomeHandler.Line outcome(long rootId, ReceiptLineRow l, Map<String, Object> p) {
         return new ReceiptOutcomeHandler.Line(rootId, l.receiptLineId, l.inboundPlanId, num(p, "PURCHASE_ORDER_LINE_ID"), num(p, "SUPPLIER_VENDOR_ID"), "Y".equals(p.get("SUBCONTRACT_ACT_APPLIED_YN")),
-                (java.math.BigDecimal) p.get("UNIT_PRICE_AMT"), l.receivedQty, p.get("VENDOR_RETURN_STATUS_CD") != null);
+                (java.math.BigDecimal) p.get("UNIT_PRICE_AMT"), l.receivedQty, p.get("VENDOR_RETURN_STATUS_CD") != null, (String) p.get("CURRENCY_CD"), (String) p.get("INCOTERMS_CD"));
     }
 
     private ReceiptRow lock(String receiptNo, long rowVer) {

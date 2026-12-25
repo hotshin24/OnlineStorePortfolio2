@@ -133,6 +133,7 @@ ROUTE = {
     ('INV_INBOUND_PLAN', 'INV_FREEBIE_STOCK'): ([(1788, 470), (2120, 470), (2120, 409)], 'exitX=0.9;exitY=0;entryX=0;entryY=0.85;'),
     ('INV_FREEBIE_LEDGER', 'INV_FREEBIE_STOCK'): ([(2610, 329), (2610, 374)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
     ('INV_FREEBIE_MONTHLY_SNAPSHOT', 'INV_FREEBIE_STOCK'): ([(2630, 449), (2630, 404)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.75;'),
+    ('INV_SUPPLY_LEDGER', 'INV_SUPPLY_STOCK', 'COUNTERPART_SUPPLY_STOCK_ID'): ([(2585, 545), (2585, 565)], 'exitX=0;exitY=0.85;entryX=1;entryY=0.5;', 12),
     ('INV_SUPPLY_LEDGER', 'INV_SUPPLY_STOCK'): ([(2610, 525), (2610, 550)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.25;'),
     ('INV_SUPPLY_MONTHLY_SNAPSHOT', 'INV_SUPPLY_STOCK'): ([(2630, 645), (2630, 580)], 'exitX=0;exitY=0.5;entryX=1;entryY=0.75;'),
     ('INV_FREEBIE_LEDGER', 'INV_STOCK_EXCEPTION'): ([(2860, 140), (1788, 140)], 'exitX=0.5;exitY=0;entryX=0.9;entryY=0;'),
