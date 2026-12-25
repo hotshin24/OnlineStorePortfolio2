@@ -163,10 +163,9 @@ UNITS = [
  {'file': 'V290__prm_main_menu.sql', 'basis': '전시 PM-199 A, PM-401 A (사용자 승인 2026-12-25 11:33)',
    'tables': [('dsp', 'PRM_DISPLAY_CATEGORY'), ('dsp', 'PRM_DISPLAY_RULE'), ('dsp', 'PRM_DISPLAY_PAGE'), ('dsp', 'PRM_DISPLAY_SECTION'), ('dsp', 'PRM_DISPLAY_SECTION_ITEM')]},
  {'file': 'V291__code_prm_main_menu.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
- # 9번: 취향 점수. 개인 설정의 칸을 바꾸는 것은 C-407의 답을 기다린다. 답이 오기 전에는 next에 합치지 않는다. V295(기준 행)는 여기에 적지 않는다
+ # 9번: 취향 점수. 개인 설정의 칸 셋(C-407 A)은 아직 합치지 않은 V270이 처음부터 최종 모양으로 만든다. V295(기준 행)는 여기에 적지 않는다
  {'file': 'V293__mbr_preference.sql', 'basis': '회원 C-404 B (사용자 승인 2026-12-25 11:57), IM-1572 A (12:13), C-407 A와 조건 (14시대)', 'tables': [('cols', 'MBR_PREFERENCE')],
-  'changes': [('MBR_MEMBER_SETTING', '*'), ('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*')], 'drops': [('MBR_MEMBER_SETTING', 'PERSONALIZATION_REJECTED_YN')],
-  'stop': [("SELECT 1 FROM MBR_MEMBER_SETTING WHERE PERSONALIZATION_REJECTED_YN = 'Y'", 'Members rejected personalization. Keep their choice before dropping the column')]},
+  'changes': [('MBR_CONSENT', '*'), ('CLM_POLICY_DOCUMENT', '*')]},
  {'file': 'V294__code_mbr_preference.sql', 'basis': '위와 같음, 공통코드 CM-9 A·CM-13 A', 'codes': True},
  # 9번: 원단과 기능성 표시. V298(기준 행)은 여기에 적지 않는다
  {'file': 'V296__prd_fabric_claim.sql', 'basis': '상품 PC-401 A와 조건 (사용자 승인 2026-12-25 11:33)', 'tables': [('prd', 'PRD_FABRIC'), ('prd', 'PRD_STYLE_FABRIC'), ('prd', 'PRD_STYLE_FUNCTIONAL_CLAIM')]},
