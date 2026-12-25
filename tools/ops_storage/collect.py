@@ -55,6 +55,13 @@ def files(db):
     return dict(db=db, available=out['system'] > 0, **out) if out['system'] else dict(db=db, available=False)
 
 
+def virtual(db):
+    """Docker 가상 디스크 안에서 쓴 양(DB 컨테이너가 보는 디스크). 맥에 있는 가상 디스크 파일의 크기(fileBytes)는 다른 앱의 폴더에 있어 재지 않는다: 권한 창을 띄우지 않으려는 것. null은 모름이다"""
+    try: r = subprocess.run(['docker', 'exec', db, 'df', '-B1', '--output=used', '/var/lib/mysql'], capture_output=True, text=True, timeout=30, check=True)
+    except (OSError, subprocess.SubprocessError): return dict(code='DOCKER', disk='INTERNAL', available=False, fileBytes=None, usedBytes=None)
+    return dict(code='DOCKER', disk='INTERNAL', available=True, fileBytes=None, usedBytes=int(r.stdout.split()[-1]))
+
+
 def backups(places):
     """폴더마다 따로 읽는다. 폴더가 보여도 맥이 읽기를 막을 수 있다(예약 작업의 외장 디스크). 그때는 그 폴더만 "확인할 수 없음"이고 디스크와 다른 폴더는 그대로 적는다"""
     out = dict(version=backup.status()['version'], places=[], copies=[])
@@ -67,7 +74,7 @@ def backups(places):
 
 def collect(*places, dbs=()):
     b = backups(places)
-    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
+    return dict(version=1, collectedAt=backup.iso(time.time()), disks=[disk(c, p) for c, p in DISKS.items()], docker=docker(), files=[files(d) for d in dbs] or None, virtualDisks=[virtual(dbs[0])] if dbs else None, backup=dict(version=b['version'], places=b['places'], copies=b['copies']))
 
 
 def health(d, before):

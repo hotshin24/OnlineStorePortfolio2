@@ -26,7 +26,7 @@ import java.util.Map;
 public class StorageAlert {
 
     private static final Logger log = LoggerFactory.getLogger(StorageAlert.class);
-    private static final Map<String, String> DISK = Map.of("INTERNAL", "내장 디스크", "EXTERNAL", "외장 디스크");
+    private static final Map<String, String> DISK = Map.of("INTERNAL", "내장 디스크", "EXTERNAL", "외장 디스크", "HOME", "홈서버", "HOME_C", "홈서버 C드라이브", "HOME_D", "홈서버 D드라이브");
 
     private final OpsMapper mapper;
     private final NotificationService notifications;
