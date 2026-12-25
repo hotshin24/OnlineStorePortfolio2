@@ -10,7 +10,8 @@
                p.REGISTERED_BY_ADMIN_USER_ID, p.USE_YN, p.STOP_REASON_CD, p.STOP_DETAIL_DESC, p.STOPPED_AT, p.ISSUED_COUPON_REVOKED_YN, p.ROW_VER, p.DELETED_AT,
                r.NEW_MEMBER_JOIN_DAY_CNT, r.FIRST_PURCHASE_ONLY_YN, r.EMPLOYEE_EXCLUDED_YN, r.REJOIN_RESTRICTION_APPLIED_YN, r.USAGE_PERIOD_METHOD_CD,
                r.USAGE_END_AT, r.USAGE_DAY_CNT, r.DEFAULT_ISSUE_METHOD_CD, r.PUBLIC_COUPON_CD, r.MAX_ISSUE_QTY, r.ISSUED_QTY,
-               r.PER_MEMBER_ISSUE_LIMIT_QTY, r.PER_MEMBER_LIMIT_PERIOD_CD, r.BUDGET_AMT, r.BUDGET_EXHAUSTION_BASE_AMT, r.BUDGET_EXHAUSTED_AT
+               r.PER_MEMBER_ISSUE_LIMIT_QTY, r.PER_MEMBER_LIMIT_PERIOD_CD, r.BUDGET_AMT, r.BUDGET_EXHAUSTION_BASE_AMT, r.BUDGET_EXHAUSTED_AT,
+               r.CONDITION_PAYMENT_METHOD_CD, r.CONDITION_CARD_COMPANY_CD, r.CONDITION_EASY_PAY_PROVIDER_CD
     </sql>
 
     <sql id="policyFrom">
@@ -56,10 +57,12 @@
     <insert id="insertRule">
         INSERT INTO PRM_DISCOUNT_POLICY_RULE (DISCOUNT_POLICY_ID, DISCOUNT_POLICY_TYPE_CD, NEW_MEMBER_JOIN_DAY_CNT, FIRST_PURCHASE_ONLY_YN, EMPLOYEE_EXCLUDED_YN,
                REJOIN_RESTRICTION_APPLIED_YN, USAGE_PERIOD_METHOD_CD, USAGE_END_AT, USAGE_DAY_CNT, DEFAULT_ISSUE_METHOD_CD, PUBLIC_COUPON_CD, MAX_ISSUE_QTY,
-               PER_MEMBER_ISSUE_LIMIT_QTY, PER_MEMBER_LIMIT_PERIOD_CD, BUDGET_AMT, BUDGET_EXHAUSTION_BASE_AMT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+               PER_MEMBER_ISSUE_LIMIT_QTY, PER_MEMBER_LIMIT_PERIOD_CD, BUDGET_AMT, BUDGET_EXHAUSTION_BASE_AMT, CONDITION_PAYMENT_METHOD_CD, CONDITION_CARD_COMPANY_CD,
+               CONDITION_EASY_PAY_PROVIDER_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{discountPolicyId}, #{discountPolicyTypeCd}, #{newMemberJoinDayCnt}, #{firstPurchaseOnlyYn}, #{employeeExcludedYn},
                #{rejoinRestrictionAppliedYn}, #{usagePeriodMethodCd}, #{usageEndAt}, #{usageDayCnt}, #{defaultIssueMethodCd}, #{publicCouponCd}, #{maxIssueQty},
-               #{perMemberIssueLimitQty}, #{perMemberLimitPeriodCd}, #{budgetAmt}, #{budgetExhaustionBaseAmt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+               #{perMemberIssueLimitQty}, #{perMemberLimitPeriodCd}, #{budgetAmt}, #{budgetExhaustionBaseAmt}, #{conditionPaymentMethodCd}, #{conditionCardCompanyCd},
+               #{conditionEasyPayProviderCd}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="updatePolicy">
@@ -78,7 +81,8 @@
                REJOIN_RESTRICTION_APPLIED_YN = #{rejoinRestrictionAppliedYn}, USAGE_PERIOD_METHOD_CD = #{usagePeriodMethodCd}, USAGE_END_AT = #{usageEndAt},
                USAGE_DAY_CNT = #{usageDayCnt}, DEFAULT_ISSUE_METHOD_CD = #{defaultIssueMethodCd}, PUBLIC_COUPON_CD = #{publicCouponCd}, MAX_ISSUE_QTY = #{maxIssueQty},
                PER_MEMBER_ISSUE_LIMIT_QTY = #{perMemberIssueLimitQty}, PER_MEMBER_LIMIT_PERIOD_CD = #{perMemberLimitPeriodCd}, BUDGET_AMT = #{budgetAmt},
-               BUDGET_EXHAUSTION_BASE_AMT = #{budgetExhaustionBaseAmt},
+               BUDGET_EXHAUSTION_BASE_AMT = #{budgetExhaustionBaseAmt}, CONDITION_PAYMENT_METHOD_CD = #{conditionPaymentMethodCd},
+               CONDITION_CARD_COMPANY_CD = #{conditionCardCompanyCd}, CONDITION_EASY_PAY_PROVIDER_CD = #{conditionEasyPayProviderCd},
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE DISCOUNT_POLICY_ID = #{discountPolicyId} AND ISSUED_QTY = 0
     </update>
