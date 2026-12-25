@@ -23,6 +23,7 @@ async function expectNoViolations(page: Page, what: string, exclude: string[] = 
 async function open(page: Page, path: string) {
   await page.goto(path);
   await ready(page);
+  await expect(page.locator("h1").first()).toBeVisible();   // 불러오는 중의 뼈대(제목 없음)를 검사하지 않게
 }
 
 const PUBLIC = ["/category", "/category/OUTER", "/bag", "/find-account", "/reset-password", "/shipping-returns", "/track-order",

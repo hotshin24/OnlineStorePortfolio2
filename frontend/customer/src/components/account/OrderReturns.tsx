@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { ymd } from "@/lib/orderStatus";
@@ -71,6 +72,11 @@ export function OrderReturns({ orderNo, onView }: { orderNo: string; onView: (v:
               <p className={r.sub}>
                 Please send the items to {RETURN_ADDRESS}.{" "}
                 {c.faultPartyCd === "SELLER" ? "Send them cash on delivery; we pay the return cost." : "You pay the cost of sending them back."}
+              </p>
+            )}
+            {c.claimStatusCd === "REJECTED" && (
+              <p className={r.sub}>
+                We closed this request because the item hasn&apos;t reached us. If you&apos;ve already sent it, or would like to request a return again, please contact <Link href="/customer-service" className={form.textLink}>Customer Service</Link>.
               </p>
             )}
             {c.withdrawable && (
