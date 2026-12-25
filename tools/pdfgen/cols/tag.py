@@ -12,7 +12,7 @@ _p2(X, 19, 'C-401 A (사용자 승인 2026-12-25 11:33)', [
   _ck2(X, 'CAMPAIGN_VALID', '행사 태그는 기본 유효 일수 필수', "TAG_TYPE_CD <> 'CAMPAIGN' OR DEFAULT_VALID_DAY_CNT IS NOT NULL"),
   _ck2(X, 'STOP_REASON', '사용 여부 N ⇔ 중지 사유 있음', "(USE_YN = 'N') = (STOP_REASON_CN IS NOT NULL)")],
  [_ix2(X, 'TAG_CD', 'TAG_CD', '(재사용 금지)', True), _ix2(X, 'RESPONSIBLE_ADMIN_USER_ID', 'RESPONSIBLE_ADMIN_USER_ID', '(FK)')],
- '회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 구매로 붙는 태그는 개인화를 켠 회원에게만 붙고, 거두면 바로 떨어진다 (C-408 A). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.')
+ '회원을 나누는 태그의 이름과 붙이는 기준 (C-401 A). 구매로 붙는 태그는 맞춤 기획전에 동의한 회원에게만 붙고, 거두면 바로 떨어진다 (C-408 A, 개인화글 조건 2). 손으로 붙이거나, 정한 조건으로 매일 붙인다. 기획전을 보일 회원을 고르는 데 쓰고 가격을 다르게 하는 데는 쓰지 않는다. 불리한 대우를 하려고 나누지 않는다. 예: 아우터 관심, 최근 365일 아우터 주문 3건, 조건 버전 2.')
 X = 'MBR_MEMBER_TAG'
 _p2(X, 22, 'C-401 A (사용자 승인 2026-12-25 11:33)', [
  ('식별', [('MEMBER_TAG_ID', '회원 태그 부여 고유 식별 번호', 'Member Tag Assignment Unique Identifier', ID, 'N', '', 'PK', '떼었다가 다시 붙이면 새 행이다.'), {'n': 'MEMBER_ID', 'cons': 'FK → `MBR_MEMBER`'}, {'n': 'TAG_ID', 'cons': 'FK → `MBR_TAG`'}]),
@@ -28,6 +28,6 @@ _p2(X, 22, 'C-401 A (사용자 승인 2026-12-25 11:33)', [
   _ix2(X, 'ASSIGNED_BY_ADMIN_USER_ID', 'ASSIGNED_BY_ADMIN_USER_ID', '(FK)'), _ix2(X, 'RELEASED_BY_ADMIN_USER_ID', 'RELEASED_BY_ADMIN_USER_ID', '(FK)')],
  '회원에게 태그를 붙인 일 1번 = 1행 (C-401 A). 떼도 지우지 않고 까닭과 때를 적어, 지난달 기획전이 왜 이 회원에게 보였는지 답한다. 탈퇴가 확정되면 바로 지운다. 예: 회원 1, 아우터 관심, 조건 버전 2, 주문 3건, 12월 25일 밤에 붙음.')
 _BY2[X].update(pk='대리 PK `AUTO_INCREMENT` (다시 붙이면 새 행이라 복합 PK를 바꿈)', delete='뗀 뒤 1년이 지나면 매일 작업이 나눠서 지운다. 탈퇴가 확정되면 바로 (28-4)', keep='뗀 뒤 1년')
-CODES['TAG_TYPE_CD'] = [('PURCHASE_INTEREST', '구매 관심', 'Purchase Interest', '산 것으로 본 관심. 조건으로만 붙고 개인화를 켠 회원에게만 (C-408 A)', 1), ('SERVICE', '응대', 'Service', '상담과 배송에서만 본다. 전시·쿠폰 대상이 될 수 없다', 2), ('CAMPAIGN', '행사 참여', 'Campaign', '유효 일수 필수', 3)]
+CODES['TAG_TYPE_CD'] = [('PURCHASE_INTEREST', '구매 관심', 'Purchase Interest', '산 것으로 본 관심. 조건으로만 붙고 맞춤 기획전에 동의한 회원에게만 (C-408 A)', 1), ('SERVICE', '응대', 'Service', '상담과 배송에서만 본다. 전시·쿠폰 대상이 될 수 없다', 2), ('CAMPAIGN', '행사 참여', 'Campaign', '유효 일수 필수', 3)]
 CODES['TAG_ASSIGNMENT_METHOD_CD'] = [('MANUAL', '손으로', 'Manual', '', 1), ('RULE', '조건으로', 'Rule', '매일 밤', 2)]
-CODES['TAG_RELEASE_REASON_CD'] = [('CONDITION_UNMET', '조건에서 벗어남', 'Condition Unmet', '', 1), ('EXPIRED', '기한 지남', 'Expired', '', 2), ('ADMIN', '관리자가 뗌', 'Admin', '관리자 필수', 3), ('TAG_STOPPED', '태그 사용 중지', 'Tag Stopped', '', 4), ('RULE_CHANGED', '조건 바뀜', 'Rule Changed', '새 조건에 맞지 않음', 5), ('ACCOUNT_MERGED', '계정 합침', 'Account Merged', '남는 계정에 이미 있음', 6), ('PERSONALIZATION_OFF', '개인화 끔', 'Personalization Off', '회원이 거두는 트랜잭션에서 바로 (C-408 A)', 7)]
+CODES['TAG_RELEASE_REASON_CD'] = [('CONDITION_UNMET', '조건에서 벗어남', 'Condition Unmet', '', 1), ('EXPIRED', '기한 지남', 'Expired', '', 2), ('ADMIN', '관리자가 뗌', 'Admin', '관리자 필수', 3), ('TAG_STOPPED', '태그 사용 중지', 'Tag Stopped', '', 4), ('RULE_CHANGED', '조건 바뀜', 'Rule Changed', '새 조건에 맞지 않음', 5), ('ACCOUNT_MERGED', '계정 합침', 'Account Merged', '남는 계정에 이미 있음', 6), ('PERSONALIZATION_OFF', '맞춤 기획전 동의 거둠', 'Personalized Exhibition Consent Revoked', '동의 PERSONALIZED_EXHIBITION을 거둔 트랜잭션에서 뗌', 7)]

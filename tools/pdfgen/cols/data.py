@@ -160,6 +160,7 @@ CONSENT = [
  ('ANALYTICS_OVERSEAS_TRANSFER','행동 분석 정보 국외 이전','Overseas Transfer of Behavior Analytics Data'),
  ('REFUND_ACCOUNT_STORAGE','환불 계좌 보관','Refund Account Storage'),
  ('PURCHASE_PERSONALIZATION','구매 기록으로 맞춤 추천','Purchase-Based Personalization'),  # 회원 C-407 A (2026-12-25): 켬과 거둠의 이력. 가입 때는 행을 만들지 않고, 행이 없으면 꺼짐이다
+ ('PERSONALIZED_EXHIBITION','구매 기록으로 맞춤 기획전','Purchase-Based Personalized Exhibition'),  # 회원 C-408 A와 개인화글 조건 2 (2026-12-25 15:13): 맞춤 추천, 맞춤 기획전, 광고 수신을 따로 받는다. 구매 관심 태그는 이 동의로만 붙는다. 행이 없으면 꺼짐
 ]
 # 동의 컬럼 25개는 `MBR_CONSENT`로 옮김 (17-1 변경, 법률 L9 후속 3 C)
 M += [
@@ -478,7 +479,7 @@ T.append(dict(
       'IX `IX_MBR_CONSENT_MEMBER_ID_CONSENT_ITEM_CD` (`MEMBER_ID`, `CONSENT_ITEM_CD`): FK 인덱스, 회원별 기록 조회, 회원 단위 DELETE (C-118 A)',
       '함수 IX `IX_MBR_CONSENT_CONSENT_ITEM_CD_AGREED_YN` (`CASE WHEN CURRENT_YN = \'Y\' THEN CONSENT_ITEM_CD END`, `CASE WHEN CURRENT_YN = \'Y\' THEN AGREED_YN END`): 광고 발송·통지 대상 추출. 현재 행만 담기므로 조회 SQL은 같은 식을 쓴다 (C-202 A)'],
  check=['`CK_MBR_CONSENT_AGREED_YN`: `TERMS_OF_SERVICE`, `PRIVACY_NOTICE` 행은 `AGREED_YN` = Y이고 `TERMS_VER` NOT NULL (C-117 A)',
-        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 6개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`, `PURCHASE_PERSONALIZATION`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A, C-407 A)',
+        '`CK_MBR_CONSENT_TERMS_VER`: 개인정보 동의 7개(`MARKETING_PRIVACY_COLLECTION`, `BODY_INFORMATION`, `ADVERTISING_PLATFORM_SHARE`, `ANALYTICS_OVERSEAS_TRANSFER`, `REFUND_ACCOUNT_STORAGE`, `PURCHASE_PERSONALIZATION`, `PERSONALIZED_EXHIBITION`)는 `AGREED_YN` = Y이면 `TERMS_VER` NOT NULL. N이면 통과. 조건 컬럼(항목, 동의 여부)이 NOT NULL이라 NULL로 통과하지 않는다 (C-117 A, C-407 A)',
         '`CK_MBR_CONSENT_RESULT_LAST_NOTICE_SENT_AT`: 광고 수신 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니면 `RESULT_NOTICE_SENT_AT`은 NULL (법률 L9-2)',
         '`CK_MBR_CONSENT_LAST_NOTICE_SENT_AT`: `PRIVACY_USAGE_NOTICE`와 광고 수신 4개 항목(`ADVERTISING_SMS`, `ADVERTISING_EMAIL`, `ADVERTISING_PUSH`, `NIGHT_ADVERTISING`)이 아니거나 `CURRENT_YN` = N이면 `LAST_NOTICE_SENT_AT`은 NULL. 조건 컬럼이 NOT NULL이라 NULL로 통과하지 않는다 (C-201 A)'],
 ))
