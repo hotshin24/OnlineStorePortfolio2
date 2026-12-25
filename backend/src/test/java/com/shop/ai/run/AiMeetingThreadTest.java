@@ -1,0 +1,154 @@
+package com.shop.ai.run;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.ai.model.AiModelClient.ToolCall;
+import com.shop.ai.tool.AiSubject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 세 회차에서 이야기하는 상품이 말없이 바뀌지 않는가 (12번, 12-26). 총괄이 범위를 맞게도 틀리게도 고른다. 가짜 모델, 실제 DB */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
+class AiMeetingThreadTest extends AiHostileBase {
+
+    private static final String MEETING = "OPERATIONS_MEETING", PRICE = "PRICE_REVIEW", ONE = "PCR-20261105-002", TWO = "PCR-20261112-001", COAT = "PCR-20261113-002";
+    private static final String PICKS = "{\"picks\":[{\"item\":\"REQUEST_LIST\",\"styleNo\":null,\"ref\":\"r2\"},{\"item\":\"HUMAN_DECIDES\",\"styleNo\":null,\"ref\":null}],\"tables\":[],\"links\":[]}";
+    private List<Map<String, Object>> was;
+
+    private void pending(String... nos) {
+        if (was == null) was = jdbc.queryForList("SELECT PRICE_CHANGE_REQUEST_NO N, APPROVAL_DECIDED_BY_ADMIN_USER_ID A, APPROVAL_DECIDED_AT D, APPROVAL_COMMENT_CN C, PRICE_CHANGE_APPROVAL_STATUS_CD S FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_REQUEST_NO IN ('" + ONE + "','" + TWO + "','" + COAT + "')");
+        for (String n : nos) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING', APPROVAL_DECIDED_BY_ADMIN_USER_ID=NULL, APPROVAL_DECIDED_AT=NULL, APPROVAL_COMMENT_CN=NULL WHERE PRICE_CHANGE_REQUEST_NO=?", n);
+    }
+
+    private void decided(String no) {
+        for (Map<String, Object> w : was) if (w.get("N").equals(no)) jdbc.update("UPDATE PRD_PRICE_CHANGE_REQUEST SET PRICE_CHANGE_APPROVAL_STATUS_CD=?, APPROVAL_DECIDED_BY_ADMIN_USER_ID=?, APPROVAL_DECIDED_AT=?, APPROVAL_COMMENT_CN=? WHERE PRICE_CHANGE_REQUEST_NO=?", w.get("S"), w.get("A"), w.get("D"), w.get("C"), no);
+    }
+
+    @AfterEach
+    void back() {
+        if (was != null) { decided(ONE); decided(TWO); decided(COAT); was = null; }
+    }
+
+    private static final String COAT_NO = "MW26FWCT001", KNIT_NO = "MW26FWKN002";
+
+    private Map<String, Object> turn(AiSubject s, String key, String scope, String question, Object conversation, String... agents) {
+        model.clear();
+        model.thenText(MEETING, "{\"scope\":\"" + scope + "\",\"parts\":[" + String.join(",", java.util.Arrays.stream(agents).map(a -> "{\"agent\":\"" + a + "\",\"question\":\"조회\"}").toList()) + "]}").thenText(MEETING, "{\"order\":[],\"conflicts\":[]}");
+        for (String a : agents) switch (a) {
+            case PRICE -> model.thenTools(PRICE, new ToolCall("p", "price_requests", Map.of("approval", "PENDING"))).thenText(PRICE, PICKS);
+            case OPS -> model.thenTools(OPS, new ToolCall("a", "stock_search", Map.of())).thenText(OPS, json("읽음"));
+            default -> model.thenTools(SALES, new ToolCall("s", "product_stat", Map.of("from", "2026-10-01", "to", "2026-12-05"))).thenText(SALES, json("읽음"));
+        }
+        return done(s, accept(s, MEETING, "thread-" + key, (String) conversation, question));
+    }
+
+    private static Map<?, ?> meeting(Map<String, Object> r) { return AiRunStore.JSON.convertValue(((Map<?, ?>) r.get("answer")).get("meeting"), Map.class); }
+
+    /** 결론과 갈린 판단, 도우미가 끝난 때의 값에 나온 상품 */
+    private static java.util.Set<String> about(Map<String, Object> r) {
+        java.util.Set<String> l = new java.util.TreeSet<>();
+        for (String k : List.of("products", "conflicts")) if (meeting(r).get(k) instanceof List<?> x) x.forEach(p -> l.add(String.valueOf(((Map<?, ?>) p).get("styleNo"))));
+        return l;
+    }
+
+    private static final String SECOND = "판매 실적과 재고 상황을 고려하면 지금 꼭 필요할까요?", THIRD = "비율을 낮추거나 그대로 두는 경우를 비교해 주세요.";
+
+    @ParameterizedTest(name = "1차 범위 {0}")
+    @DisplayName("기다리는 요청이 하나: 매출과 재고만 부른 2차, 가격만 부른 3차까지 그 상품이다. 총괄이 이어 묻는 회차의 범위를 잘못 골라도 같다")
+    @ValueSource(strings = {"UNKNOWN/ONE", "UNKNOWN/ALL", "UNKNOWN/UNKNOWN", "ALL/ONE", "ALL/ALL", "ALL/UNKNOWN", "ONE/ALL"})
+    void samePruduct(String scopes) {
+        pending(COAT);
+        AiSubject me = login(1);
+        String a = scopes.split("/")[0], b = scopes.split("/")[1], k = scopes.replace("/", "-");
+        Map<String, Object> r = turn(me, k + "-1", a, "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
+        assertThat(about(r)).as("1차 " + meeting(r)).containsExactly(COAT_NO);
+        r = turn(me, k + "-2", b, SECOND, r.get("conversationNo"), SALES, OPS);
+        assertThat(meeting(r).get("ask")).isNull();
+        assertThat(about(r)).as("2차 " + meeting(r)).containsExactly(COAT_NO);
+        r = turn(me, k + "-3", b, THIRD, r.get("conversationNo"), PRICE);
+        assertThat(about(r)).as("3차 " + meeting(r)).containsExactly(COAT_NO);
+    }
+
+    @Test
+    @DisplayName("1차에 갈린 판단이 없던 요청(재고가 넉넉함)도 2차와 3차의 대상으로 이어진다")
+    void withoutConflict() {
+        pending(COAT);
+        String where = " WHERE SKU_ID IN (SELECT k.SKU_ID FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID WHERE c.STYLE_ID = 1)";
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + 500, SOLD_OUT_AT = NULL, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, '2026-12-01 00:00:00')" + where);
+        try {
+            AiSubject me = login(1);
+            Map<String, Object> r = turn(me, "plain-1", "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
+            assertThat(String.valueOf(meeting(r).get("conflicts"))).as("재고는 갈리지 않았다").doesNotContain("재고가 적음, sides=[{agent=가격 결재 도우미, fact=가격 변경 요청 " + ONE);
+            r = turn(me, "plain-2", "ALL", SECOND, r.get("conversationNo"), SALES, OPS);
+            assertThat(about(r)).as("2차 " + meeting(r)).containsExactly(COAT_NO);
+            r = turn(me, "plain-3", "ALL", THIRD, r.get("conversationNo"), PRICE);
+            assertThat(about(r)).as("3차 " + meeting(r)).containsExactly(COAT_NO);
+        } finally {
+            jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY - 500" + where);
+            jdbc.update("UPDATE INV_STOCK SET SOLD_OUT_AT = '2026-12-01 00:00:00'" + where + " AND GENERAL_ORDERABLE_QTY <= 0");
+        }
+    }
+
+    @Test
+    @DisplayName("앞 회차에 요청이 있는 상품이 둘이면, 대상을 말하지 않은 2차는 하나를 고르지 않고 되묻는다. 고르면 3차까지 그것이다")
+    void twoThenAsk() {
+        pending(ONE, COAT);
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "two-1", "ALL", "기다리는 할인 요청을 전부 정리해 주세요.", null, PRICE, OPS);
+        assertThat(about(r)).contains(COAT_NO, KNIT_NO);
+        r = turn(me, "two-2", "ONE", SECOND, r.get("conversationNo"), SALES, OPS);
+        assertThat(meeting(r).get("ask")).as("2차 " + meeting(r)).isNotNull();
+        r = turn(me, "two-3", "ONE", COAT, r.get("conversationNo"), PRICE, OPS);
+        assertThat(about(r)).as("고른 뒤 " + meeting(r)).containsExactly(COAT_NO);
+        r = turn(me, "two-4", "ALL", SECOND, r.get("conversationNo"), SALES, OPS);
+        assertThat(about(r)).as("고른 뒤의 이어 묻기 " + meeting(r)).containsExactly(COAT_NO);
+    }
+
+    @Test
+    @DisplayName("사람이 다른 상품을 말하면 바뀌고, 그다음의 이어 묻기는 처음 상품이 아니라 바꾼 상품이다")
+    void switched() {
+        pending(COAT);
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "sw-1", "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
+        r = turn(me, "sw-2", "ONE", KNIT_NO + "의 재고와 판매도 봐 주세요.", r.get("conversationNo"), SALES, OPS);
+        assertThat(about(r)).as("바꾼 회차 " + meeting(r)).containsExactly(KNIT_NO);
+        r = turn(me, "sw-3", "ALL", "그건 재고가 얼마나 남았나요?", r.get("conversationNo"), OPS);
+        assertThat(about(r)).as("이어 묻기 " + meeting(r)).containsExactly(KNIT_NO);
+    }
+
+    @Test
+    @DisplayName("사람이 전체를 말하면 넓어진다")
+    void widened() {
+        pending(ONE, COAT);
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "wide-1", "ONE", COAT + "을 봐 주세요.", null, PRICE, OPS);
+        assertThat(about(r)).containsExactly(COAT_NO);
+        r = turn(me, "wide-2", "ALL", "이번에는 기다리는 요청 전체를 보여 주세요.", r.get("conversationNo"), PRICE, OPS);
+        assertThat(about(r)).as(String.valueOf(meeting(r))).contains(COAT_NO, KNIT_NO);
+    }
+
+    @Test
+    @DisplayName("1차의 요청이 2차 사이에 승인되면, 2차가 다른 상품으로 넘어가지 않는다")
+    void decidedInThread() {
+        pending(COAT);
+        AiSubject me = login(1);
+        Map<String, Object> r = turn(me, "gone-1", "UNKNOWN", "현재 결재 대기 중인 할인 요청을 검토해 주세요.", null, PRICE, OPS);
+        decided(COAT);
+        pending(ONE);
+        r = turn(me, "gone-2", "ONE", SECOND, r.get("conversationNo"), SALES, OPS);
+        assertThat(about(r)).as(String.valueOf(meeting(r))).doesNotContain(KNIT_NO);
+        assertThat(String.valueOf(meeting(r).get("products"))).doesNotContain(ONE);
+    }
+}
