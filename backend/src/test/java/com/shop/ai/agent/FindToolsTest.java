@@ -183,6 +183,17 @@ class FindToolsTest {
     }
 
     @Test
+    @DisplayName("가격 조건만 뺀 수: 색과 종류는 그대로 두고 센다. 가격 조건이 없으면 없다")
+    void withoutPrice() {
+        int coats = answer("{\"text\":\"Ok.\"}", run(SearchState.EMPTY, "black coat")).search().totalCount();
+        for (String said : List.of("black coat under 250,000 won", "black coat up to 250,000 won", "black coat between 200,000 and 250,000 won", "black coat at least 5,000,000 won")) {
+            SearchAnswer.Search s = answer("{\"text\":\"Ok.\"}", run(SearchState.EMPTY, said)).search();
+            assertThat(s.withoutPriceCount()).as(said).isEqualTo(coats).isGreaterThan(s.totalCount());
+        }
+        assertThat(answer("{\"text\":\"Ok.\"}", run(SearchState.EMPTY, "black coat")).search().withoutPriceCount()).isNull();
+    }
+
+    @Test
     @DisplayName("STB-159: 뜻이 갈리면 넣지 않고 단추로 묻고, 거르지 못하는 말은 답에 적는다")
     void askedOrTold() {
         Rows r = run(SearchState.EMPTY, "30만 원짜리 오버핏 코트");

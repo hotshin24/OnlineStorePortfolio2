@@ -26,9 +26,10 @@ public final class SearchAnswer {
      * @param candidateCount 모델에 준 후보의 수. 전체가 아니다. 모델을 부르지 않았으면 0
      * @param exact          false면 읽기 한도에 걸려 totalCount보다 더 있을 수 있다
      * @param notApplied     고객이 말했지만 적용하지 못한 조건의 이름 (STB-159). 앞서 저장한 답에는 없어 null이면 빈 목록
+     * @param withoutPriceCount 가격 조건만 뺐을 때의 totalCount. 가격 조건이 없거나 exact가 false면 null
      */
     public record Search(List<Cond> conditions, List<Cond> relaxed, List<String> shown, List<String> last, List<String> excluded, SearchState.Sort sort,
-                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied) {
+                         Integer totalCount, Integer remainingCount, Integer candidateCount, Boolean exact, Integer soldOutCount, List<String> notApplied, Integer withoutPriceCount) {
         public Search { if (notApplied == null) notApplied = List.of(); }
 
         public SearchState state() {
@@ -49,13 +50,13 @@ public final class SearchAnswer {
 
     public static Search search(Result r, List<String> showing, int candidates) {
         SearchState s = r.state().show(showing);
-        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), r.notApplied());
+        return new Search(conds(s.conditions(), r.categories()), conds(r.relaxed(), r.categories()), s.shown(), s.last(), s.excluded(), s.sort(), r.total(), r.remainingAfter(showing), candidates, r.exact(), r.soldOut(), r.notApplied(), r.withoutPrice());
     }
 
     /** 새로 찾지 않은 답: 대화의 조건을 잃지 않게 그대로 적는다. 보인 상품이 있으면 차례를 바꾼다 */
     public static Search carried(SearchState state, List<String> showing) {
         SearchState s = showing.isEmpty() ? state : state.show(showing);
-        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, List.of());
+        return new Search(conds(s.conditions(), Map.of()), List.of(), s.shown(), s.last(), s.excluded(), s.sort(), null, null, null, null, null, List.of(), null);
     }
 
     private static List<Cond> conds(List<Condition> cs, Map<String, String> categories) { return cs.stream().map(c -> new Cond(c.kind(), c.value(), c.must(), label(c.kind(), c.value(), categories), c.source())).toList(); }
