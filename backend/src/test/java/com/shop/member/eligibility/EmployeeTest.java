@@ -279,7 +279,7 @@ class EmployeeTest {
     }
 
     @Test
-    @DisplayName("다시 인증 (C-352 A): 만료와 퇴사 뒤에는 정상 인증으로 다시 얻고 쓴 금액은 그대로다. 거짓 인증과 강제 취소 뒤에는 스스로 얻지 못한다. 합친 계정으로도 돌아가지 못한다. 앞의 기록은 바뀌지 않는다")
+    @DisplayName("다시 인증 (C-352 A): 만료와 퇴사 뒤에는 정상 인증으로 다시 얻고 쓴 금액은 그대로다. 거짓 인증과 강제 취소 뒤에는 스스로 얻지 못한다. 앞의 기록은 바뀌지 않는다")
     void verifyAgain() {
         for (String why : List.of("EXPIRED", "RESIGNED", "FALSE_VERIFICATION", "ADMIN_REVOKED")) {
             at(NOW);
@@ -306,10 +306,6 @@ class EmployeeTest {
             assertThat(ended).containsEntry("TERMINATION_REASON_CD", why).containsEntry("TERMINATION_STATUS_CD", "TERMINATED");
             if (blocked) {
                 fails("EMPLOYEE_VERIFICATION_BLOCKED", () -> employees.requestCode(m, email()));
-                long mid = member(), last = member();
-                for (long[] x : new long[][] {{m, mid}, {mid, last}})
-                    com.shop.member.RowCopy.copy(jdbc, SEQ, "MBR_ACCOUNT_MERGE_HIST", "MERGE_STATUS_CD = 'COMPLETED'", Map.of("SOURCE_MEMBER_ID", x[0], "TARGET_MEMBER_ID", x[1]));
-                fails("EMPLOYEE_VERIFICATION_BLOCKED", () -> employees.requestCode(last, email()));
             } else {
                 employee(m);
                 assertThat(usable(m)).as(why).isTrue();

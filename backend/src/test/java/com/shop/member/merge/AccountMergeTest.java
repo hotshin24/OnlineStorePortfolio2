@@ -59,6 +59,7 @@ class AccountMergeTest {
     @Autowired SanctionService sanctions;
     @Autowired PointLedgerService points;
     @Autowired EvidenceExtensions extensions;
+    @Autowired com.shop.member.eligibility.EmployeeMapper employees;
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
 
@@ -578,8 +579,11 @@ class AccountMergeTest {
     }
 
     @Test
-    @DisplayName("이어진 병합: 가를 나에, 나를 다에 합치면 가의 적립금 일도 다에게 간다")
+    @DisplayName("이어진 병합: 가를 나에, 나를 다에 합치면 가의 적립금 일도 다에게 간다. 가에서 거짓 인증으로 끝난 임직원 자격은 다로 돌아가도 스스로 얻지 못한다")
     void chained() {
+        jdbc.update("INSERT INTO MBR_EMPLOYEE_ELIGIBILITY_TERMINATION (MEMBER_ID, TERMINATION_REASON_CD, TERMINATION_STATUS_CD, EMPLOYEE_VERIFIED_AT, EMPLOYEE_REVERIFICATION_DUE_DT, TERMINATION_REASON_CN, EVIDENCE_CN,"
+                + " DISCOUNT_BLOCKED_AT, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT, DECIDED_BY_ADMIN_USER_ID, DECIDED_AT, TERMINATED_AT, CREATED_BY_TYPE_CD, CREATED_BY)"
+                + " VALUES (?, 'FALSE_VERIFICATION', 'TERMINATED', '2026-01-01', '2027-01-01', '신고', '확인 기록', '2026-02-01', ?, '2026-02-01', ?, '2026-02-02', '2026-02-02', 'ADMIN', '7')", s, ASKER, APPROVER);
         merge();
         long first = s, middle = t;
         s = middle;
@@ -587,6 +591,8 @@ class AccountMergeTest {
         merge();
         assertThat(view.survivorOf(first)).isEqualTo(t);
         assertThat(view.absorbedBy(t)).containsExactlyInAnyOrder(middle, first);
+        assertThat(employees.wasRevoked(t)).isTrue();
+        assertThat(employees.wasRevoked(member())).isFalse();
     }
 
     @Test
