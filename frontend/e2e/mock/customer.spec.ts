@@ -174,7 +174,11 @@ async function expired(page: Page, renewal: (r: Route) => Promise<void>) {
   await page.route("**/api/products/skus?*", (r) => json(r, [{ skuId: 11, styleNo: "MOCK001", styleNm: "Mock Wool Coat", colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, purchasable: true }]));
   await page.route("**/api/members/token/refresh", (r) => (++n.refresh === 1 ? json(r, { accessToken: old, identityReverificationRequired: false }) : renewal(r)));
   const guard = (r: Route, body: unknown) => (r.request().headers().authorization === `Bearer ${old}` ? json(r, { code: "UNAUTHORIZED" }, 401) : json(r, body));
-  await page.route("**/api/members/me/addresses", (r) => guard(r, { maxCount: 20, items: [] }));
+  // 주소와 견적 가운데 어느 것이 먼저 끝날지는 정해져 있지 않다. 두 요청이 모두 옛 토큰으로 나간 뒤에 답한다
+  await page.route("**/api/members/me/addresses", async (r) => {
+    for (let i = 0; i < 100 && !n.quote.length; i++) await new Promise((ok) => setTimeout(ok, 50));
+    return guard(r, { maxCount: 20, items: [] });
+  });
   await page.route("**/api/members/orders/quote", (r) => (n.quote.push(r.request().headers().authorization), guard(r, { paymentAmt: 199000, appliedTermsVer: "2026-12-01", items: [] })));
   await page.goto(`${CUSTOMER}/checkout`);
   await expect.poll(() => n.refresh).toBeGreaterThan(1);
@@ -337,7 +341,8 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await page.goto(`${CUSTOMER}/checkout`);
   await expect(page.getByLabel("Phone number*")).toHaveValue(/9876/);
   alive = false;
-  await page.getByRole("button", { name: "Continue" }).click();
+  // 누르기 전에 다른 요청이 먼저 로그인이 풀린 것을 알아 로그인 창이 뜰 수도 있다. 어느 쪽이든 로그인 창이 떠야 한다
+  await page.getByRole("button", { name: "Continue", exact: true }).click({ timeout: 3000 }).catch(() => undefined);
   await expect(page.getByRole("dialog", { name: "Sign In" })).toBeVisible();
   token = tok("2", 1); alive = true;
   await me(page, "M2");
@@ -401,4 +406,23 @@ test("물건이 오지 않아 닫힌 반품: 코드 대신 까닭과 다시 할 
   await expect(s).toContainText("Closed – item not received");
   await expect(s).toContainText("If you've already sent it, or would like to request a return again, please contact Customer Service.");
   await expect(s).not.toContainText(/reject/i);
+});
+
+test("품절 줄이 있는 장바구니도 글자를 읽을 수 있다 (웹접근성, F-185)", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("monowave.bag", JSON.stringify([11, 12].map((skuId) => ({ skuId, qty: 1, addedAt: "2026-12-24T00:00:00Z" })))));
+  await page.route("**/api/products/skus?*", (r) => json(r, [11, 12].map((skuId) => ({ skuId, styleNo: "MOCK001", styleNm: `Mock Wool Coat ${skuId}`, colorCd: "BK", colorDisplayNm: "Black", sizeCd: "M", salePriceAmt: 199000, soldOut: skuId === 12, purchasable: skuId === 11 }))));
+  await page.goto(`${CUSTOMER}/bag`);
+  await expect(page.getByRole("button", { name: "Remove unavailable items" })).toBeVisible();
+  // 색으로만 알리지 않는다: 상품명과 옵션은 그대로 읽히고, 값 자리에는 "Unavailable"이 글로 나온다
+  const row = (n: number) => page.getByRole("listitem").filter({ has: page.getByRole("button", { name: `Remove Mock Wool Coat ${n}` }) });
+  await expect(row(12)).toContainText("Mock Wool Coat 12");
+  await expect(row(12)).toContainText("Black");
+  await expect(row(12).getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(row(12)).not.toContainText("₩");
+  await expect(row(11)).toContainText("₩199,000");
+  await expect(row(11)).not.toContainText("Unavailable");
+  for (const t of ["Mock Wool Coat 12", "Black", "Unavailable"])
+    expect(await row(12).getByText(t, { exact: true }).evaluate((e) => { let o = 1; for (let n: Element | null = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; }), `${t} 흐림`).toBe(1);
+  const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 });
