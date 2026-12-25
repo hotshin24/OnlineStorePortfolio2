@@ -128,6 +128,8 @@ public class AiToolGate {
             return Outcome.denied(name, Denial.BUSY);
         } catch (InterruptedException e) {
             throw e;
+        } catch (AiTool.NotPermitted e) {
+            return Outcome.denied(name, Denial.PERMISSION);
         } catch (AiTool.BadArgument e) {
             return Outcome.denied(name, Denial.ARGUMENT);
         } catch (Exception e) {
