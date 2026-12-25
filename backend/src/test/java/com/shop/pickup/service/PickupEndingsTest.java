@@ -114,7 +114,7 @@ class PickupEndingsTest {
         booked(Map.of(1L, 2), List.of(Map.of(1L, 2)));
         event(1, "PICKUP_FAIL", at.plusHours(5), "CUSTOMER_ABSENT");
         System.out.println("방문 실패 뒤: " + status(1));
-        requestService.cancel(1, "고객이 철회", requests.get(1L).rowVer);
+        requestService.cancel(1, "OTHER", "고객이 철회", requests.get(1L).rowVer);
         assertThat(status(1)).isEqualTo("CANCELED");
         int before = events.size();
         event(1, "PICKUP", at.plusDays(1), null);

@@ -85,8 +85,8 @@
 | 접수 결과 다시 확인 | `POST …/pickups/{id}/result-check` | 없음. 택배사 답에 박스 구성이 없으면 409 `PICKUP_BOXES_REQUIRED`이고, 그때만 `{"boxes":[…]}`를 넣어 다시 보냄 |
 | 같은 접수 다시 보내기 (택배사에 없다고 확인된 뒤) | `POST …/pickups/{id}/resend` | `{"boxes":[…]}` |
 | 택배사에 접수되지 않음으로 닫기 | `POST …/pickups/{id}/not-booked` | `{"reasonDesc":"전화로 확인"}` |
-| 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonDesc":"회수지 변경"}` |
-| 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonDesc":"고객이 철회","rowVersion":2}` |
+| 접수 취소 (집화 전. 요청은 접수 대기로) | `POST …/pickups/{id}/cancel` | `{"reasonCd":"ADDRESS_CHANGED","reasonDesc":"회수지 변경"}` |
+| 회수 요청 취소 | `POST …/pickup-requests/{id}/cancel` | `{"reasonCd":"CUSTOMER_SEND","reasonDesc":"고객이 직접 보내기로","rowVersion":2}` |
 | 박스 무게 | `POST …/pickup-waybills/{id}/weight` | `{"weightGram":700,"rowVersion":3}` 도착한 박스만. 회수 단가를 골라 운임을 함께 적는다. 상세의 박스에 `WEIGHT_GRAM_VAL`, `DECLARED_VALUE_AMT`, `BASE_FREIGHT_AMT`, `SURCHARGE_FREIGHT_AMT`, `FREIGHT_BEARER_CD`(CUSTOMER, COMPANY, MIXED)와 단추 `WEIGHT`를 더했다 |
 | 예외 처리 완료 | `POST …/pickup-requests/{id}/manual-check/resolve`, `POST …/pickup-waybills/{id}/manual-check/resolve` | `{"seenReasonCd":"OTHER","reasonDesc":"고객과 통화함","rowVersion":3}` 상태와 수량은 그대로. 상세의 단추 이름 `RESOLVE_CHECK` |
 | 가림 해제 | `POST …/pickup-requests/{id}/unmask` | `{"groups":["SENDER_CONTACT","PICKUP_ADDRESS","PICKUP_REQUEST_NOTE"]}` 권한 (`DLV_SHIPMENT`, `PII_UNMASK`), 열람 사유 필수. 고른 항목만 상세와 같은 칸 이름으로 준다. 파기되었으면 null |
@@ -217,7 +217,49 @@
 - 회수 사고의 분실을 택배사가 인정하면(전부·일부 승인) 같은 처리에서 고객 환불까지 끝난다. 결정을 나중에 고쳐도 이미 한 환불은 되돌리지 않는다.
 - 상태 이력의 상세 사유는 이 처리들에서 정해진 모양의 JSON이다(확정설계_배송 2-14, 28-6). 화면은 그대로 보이지 말고 칸을 골라 보인다.
 
+## 취소 까닭 (DC-273 B)
+
+- 접수 취소의 `reasonCd`: `ADDRESS_CHANGED` 회수지 변경(보내지 않으면 이것), `OTHER` 그 밖.
+- 요청 취소의 `reasonCd`: `CUSTOMER_SEND` 고객 직접 발송, `OTHER` 그 밖(보내지 않으면 이것). 이미 철회된 반품이면 고른 값과 상관없이 철회로 남는다.
+- `reasonDesc`는 언제나 1~167자다. 비면 400 `PICKUP_INPUT_INVALID`.
+- `CUSTOMER_SEND`로 취소하면 반품 신청은 그대로 살아 있고 회수 방법만 직접 발송으로 바뀐다. 물건이 오면 출고 상세나 주문 상세의 반품 확인으로 받는다.
+- 회수 요청을 만들면 회수 방법이 택배 회수로 바뀐다. 한 신청에 회수 요청은 하나뿐이라, 취소한 뒤 다시 택배 회수로 바꿀 수는 없다.
 ## 2026-12-25에 바뀐 것
 
 - 접수 본문에 `overLimitReason`(선택). 재접수 2번을 넘겨 접수할 때만 쓴다. 세 번째 회수 실패가 나면 접수의 예외 사유가 `PICKUP_RETRY_LIMIT_EXCEEDED`가 된다. 자동으로 철회하지 않는다.
 - 집화 소식 없이 이동 중이나 도착이 먼저 와도 받는다. 이때 집화 일시는 비어 있다. 화면은 "집화 시각 모름"으로 보여 준다 (DC-269 A).
+
+## 반품 사유 확정, 되찾은 상품, 고객 화면 (16번, 2026-12-25 오후, 가지 s16-return-decision)
+
+### 반품 확인에 더한 칸 (대기-53, D23-40)
+
+`POST /api/admin/order-items/{주문 상품 ID}/withdrawal-returns`와 `…/preview`의 본문에 더한다. 모두 비울 수 있다.
+
+| 칸 | 뜻 |
+|---|---|
+| `confirmedReasonCd` | 검수하고 확정한 사유. 값은 반품 신청의 사유 8개. 비우면 신청 사유 그대로 처리하고, 귀책은 "사람이 확정하지 않음"으로 남는다 |
+| `reasonChangeDesc`, `inspectionEvidenceDesc` | 바꾼 까닭과 검수 증빙(각 80자). 신청 사유와 다르게 확정하거나, 신청 없이 온 상품을 판매자 잘못으로 볼 때 꼭 필요하다 |
+| `lostRefundedQty` | 분실로 이미 환불한 수량이 있는 상품일 때, 따로 보낸 다른 상품이라는 확인. 미리 보기가 준 값을 그대로 보낸다 |
+
+- 미리 보기 응답에 `lostRefundedQty`와 `refundAmtByRequestedReason`(신청 사유 그대로였을 때의 환불액)이 있다. `refundAmt`와의 차이가 사유 때문에 달라지는 금액이다.
+- `409 RETURN_LOST_REFUNDED`: 분실로 환불한 상품이다. 되찾은 상품이면 재고 화면의 현장 발견으로 넣는다.
+- `409 RETURN_REASON_FIXED`: 이 신청의 일부를 이미 다른 사유로 환불했다. 신청 상품 하나에는 사유가 하나다.
+- 반품 목록의 귀책 조건에 `UNDECIDED`(아직 사람이 확정하지 않은 진행 중 신청)를 더했고, 행에 `confirmedReasonCd`와 `faultDecided`가 있다.
+- 고객에게 보내는 사유 변경 알림은 NS-126의 답 뒤에 넣는다.
+
+### 되찾은 상품의 배상 반환 승인 (DC-280 A)
+
+`POST /api/admin/accidents/{shipment|pickup}/{사고 ID}/repayment-approvals`, 권한 (`DLV_SHIPMENT`, `APPROVE`)와 담당 창고.
+
+본문 `foundOn`, `condition`(검수한 상태 60자), `repayAmt`, `evidence`(증빙 번호 60자), `approval{requestedBy, reason}`, `rowVersion`. 끝난 사고이고 받은 배상금이 있어야 한다. 요청한 사람과 청구한 사람은 승인하지 못한다. 같은 증빙 번호로 같은 내용을 다시 보내면 한 번만 남고, 금액이 다르면 409다. 사고와 고객 환불은 바뀌지 않는다.
+
+### 고객 화면
+
+| 주소 | 내용 |
+|---|---|
+| 주문 상세와 로그인 없는 조회의 `waybills[]` | `receiptMethodCd`, `failureReasonCd`, `redeliveryDt`, `hasHistory`를 더했다 |
+| `GET /api/members/orders/{주문번호}/waybills/{송장번호}/events?size=10&cursor=` | `{items:[{eventId, occurredAt, statusCd, locationNm}], nextCursor}`. 최신부터. 출고와 회수 송장이 같은 주소다. 무효로 한 기록과 받아들일 수 없는 기록은 뺀다 |
+| 반품 응답 `claims[].pickup` | 택배 회수가 있을 때만. 진행 상태, 가린 이름, 도로명 주소, 박스, 주소를 바꿀 수 있는지 |
+| `GET`·`PUT /api/members/orders/{주문번호}/returns/{클레임번호}/pickup-address` | 본인에게만 원문. 접수했으면 `409 PICKUP_STATE_CONFLICT`, 읽은 뒤 바뀌었으면 `409 ROW_VERSION_CONFLICT`, 저장하면 204 |
+
+송장 상태 이름은 다른 고객 응답과 같이 `INVOICE_ISSUED`, `RETURNING`, `RETURNED`를 쓴다.

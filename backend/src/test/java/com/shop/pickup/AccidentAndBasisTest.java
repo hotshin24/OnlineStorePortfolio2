@@ -221,6 +221,27 @@ class AccidentAndBasisTest {
     }
 
     @Test
+    @DisplayName("배상을 받은 뒤 되찾은 상품: 돌려줄 배상금을 다른 관리자가 승인해 남긴다. 같은 요청이 두 번 와도 한 줄이고, 합계는 받은 배상금을 넘지 못한다. 사고의 상태와 받은 금액은 그대로다 (DC-280 A)")
+    void repaymentAfterFound() {
+        Result c = claimed(copyBox(), 38_000);
+        long id = c.accidentId();
+        Result d = admin(() -> money.decide(SHIPMENT, id, "APPROVED_FULL", 38_000, null, NOW.minusHours(2), c.rowVersion()));
+        Result g = admin(() -> money.received(SHIPMENT, id, 38_000, NOW, d.rowVersion()));
+        var in = new CompensationService.Repayment(NOW.toLocalDate(), "겉포장만 찢어지고 상품은 멀쩡함", 30_000, "검수-1");
+        Approval by = new Approval(ADMIN, "상품값에서 재포장비를 뺌");
+        assertThatThrownBy(() -> admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, g.rowVersion()))).as("끝나지 않은 사고").isInstanceOf(BusinessException.class);
+        Result z = admin(() -> money.close(SHIPMENT, id, "SETTLEMENT_CONFIRMED", "입금 확인", null, g.rowVersion()));
+        Map<String, Object> before = row(SHIPMENT, id);
+        fails(ErrorCode.ACCIDENT_STATE_CONFLICT, () -> money.approveRepayment(SHIPMENT, id, in, new Approval(OTHER, "x"), z.rowVersion()));   // 청구한 사람은 승인하지 못한다
+        admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, z.rowVersion()));
+        admin(1, () -> money.approveRepayment(SHIPMENT, id, in, by, z.rowVersion()));
+        assertThat(reasons(id)).filteredOn("COMPENSATION_REPAYMENT_APPROVED"::equals).hasSize(1);
+        var more = new CompensationService.Repayment(NOW.toLocalDate(), "멀쩡함", 8_001, "검수-2");
+        assertThatThrownBy(() -> admin(1, () -> money.approveRepayment(SHIPMENT, id, more, by, z.rowVersion()))).isInstanceOf(BusinessException.class).hasMessageContaining("8,000원까지");
+        assertThat(row(SHIPMENT, id)).isEqualTo(before);
+    }
+
+    @Test
     @DisplayName("승인: 80,000원을 50,000원으로 낮춰 50,000원을 받아도 승인 없이는 끝낼 수 없다. 청구했거나 요청한 사람은 승인하지 못한다. 거절을 받아들이는 것도 승인이 필요하다 (AD-57 B)")
     void reductionNeedsApproval() {
         long box = copyBox();
