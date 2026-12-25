@@ -113,7 +113,7 @@ app/join/page.tsx                              ← 메타 "Create an account"
 <tr><td><code>POST /api/members/login</code></td><td>요청 email·password·deviceIdentifier(브라우저 <code>localStorage</code> <code>monowave.device</code> UUID), 응답 accessToken·identityReverificationRequired, 리프레시 토큰은 HttpOnly 쿠키 <code>SHOP_RT</code></td></tr>
 <tr><td><code>POST /api/members/identity-verifications</code>, <code>…/{txn}/complete</code></td><td>method·purpose → transactionNo, 완료 204 + 쿠키 <code>SHOP_JOIN</code>(30분)</td></tr>
 <tr><td><code>GET /api/members/signup/identity</code> (새, IM-463 A)</td><td>maskedName·birthDate·maskedMobilePhone·under14·alreadyMember·maskedEmail, 결과를 소비하지 않음</td></tr>
-<tr><td><code>POST /api/members/signup</code></td><td>email·password·nickname·consents[item, agreed] 12개(문서 버전은 서버 C-299 A) → 201 memberNo</td></tr>
+<tr><td><code>POST /api/members/signup</code></td><td>email·password·nickname·consents[item, agreed] 11개 = 화면의 9개 + 이용·제공 내역 통지 Y + 환불 계좌 보관 N(문서 버전은 서버 C-299 A). 해외 분석은 보내지 않고, 옛 화면이 보내도 서버가 행을 만들지 않음 → 201 memberNo</td></tr>
 <tr><td><code>POST /api/members/token/logout</code></td><td>쿠키 토큰 계열 폐기 → 204</td></tr>
 </table>
 <h2>정한 것</h2>
