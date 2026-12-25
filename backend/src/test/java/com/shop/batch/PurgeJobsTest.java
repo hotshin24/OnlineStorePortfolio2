@@ -1008,8 +1008,10 @@ class PurgeJobsTest {
                         Map.of("SHIPMENT_REQUEST_KEY_VAL", "CONCAT('zz-lock-', n.k)", "REQUESTED_AT", "'2019-01-01'", "CANCELED_AT", "CURDATE() - INTERVAL 6 YEAR")),
                         () -> "SELECT 1 FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = 'zz-lock-3' FOR UPDATE",
                         "SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL LIKE 'zz-lock-%'", 1),
-                new Locked("INV_COMMITMENT_PURGE", "V26__purge_batch_events.sql", () -> assertThat(jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = '2015-01-01' WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'"))
-                        .as("종결 확보").isGreaterThan(1), () -> "SELECT 1 FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = (SELECT m FROM (SELECT MAX(STOCK_COMMITMENT_ID) m FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED') x) FOR UPDATE",
+                new Locked("INV_COMMITMENT_PURGE", "V26__purge_batch_events.sql", () -> {
+                    jdbc.update("UPDATE PRM_DISCOUNT_POLICY_DAILY_STAT SET RECALCULATION_CLOSED_AT = COALESCE(RECALCULATION_CLOSED_AT, NOW(6))");   // 할인 실적이 확정되지 않으면 남긴다 (V121). 여기서는 잠금만 본다
+                    assertThat(jdbc.update("UPDATE INV_STOCK_COMMITMENT SET COMMITTED_AT = '2015-01-01' WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'")).as("종결 확보").isGreaterThan(1);
+                }, () -> "SELECT 1 FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_ID = (SELECT m FROM (SELECT MAX(STOCK_COMMITMENT_ID) m FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED') x) FOR UPDATE",
                         "SELECT COUNT(*) FROM INV_STOCK_COMMITMENT WHERE STOCK_COMMITMENT_STATUS_CD = 'CLOSED'", 1),
                 new Locked("INV_RETENTION_PURGE", "V26__purge_batch_events.sql", () -> {
                     for (String k : List.of("L1", "L2", "L3")) reconRun("'2015-01-01'", k);
