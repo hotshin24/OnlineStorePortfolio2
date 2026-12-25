@@ -72,8 +72,12 @@ class BankTest {
 
     final LocalDate day = LocalDate.now().minusDays(10);
 
+    // 기존 시연 자료와 이 시험이 새로 만든 대사 실행을 구분한다.
+    long priorRun;
+
     @BeforeEach
     void reset() {
+        priorRun = jdbc.queryForObject("SELECT COALESCE(MAX(SETTLEMENT_RUN_ID), 0) FROM SCM_SETTLEMENT_RECONCILIATION_RUN", Long.class);
         owner.sent.clear();
         owner.done.clear();
         owner.back.clear();
@@ -83,10 +87,9 @@ class BankTest {
 
     @AfterEach
     void clean() {
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE PREVIOUS_RECONCILIATION_DIFFERENCE_ID IS NOT NULL");
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE");
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN");
-        jdbc.update("UPDATE SCM_SETTLEMENT_BANK_TRANSACTION SET MATCH_STATUS_CD = 'UNMATCHED', PAIRED_BANK_TRANSACTION_ID = NULL WHERE MATCH_STATUS_CD = 'RETURNED'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE SETTLEMENT_RUN_ID > ? ORDER BY RECONCILIATION_DIFFERENCE_ID DESC", priorRun);
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE SETTLEMENT_RUN_ID > ?", priorRun);
+        jdbc.update("UPDATE SCM_SETTLEMENT_BANK_TRANSACTION SET MATCH_STATUS_CD = 'UNMATCHED', PAIRED_BANK_TRANSACTION_ID = NULL WHERE MATCH_STATUS_CD = 'RETURNED' AND BANK_TRANSACTION_NO LIKE 's20-%'");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_BANK_TRANSACTION WHERE BANK_TRANSACTION_NO LIKE 's20-%'");
         jdbc.update("DELETE FROM SCM_SETTLEMENT_PG_PAYOUT WHERE PG_MID_VAL LIKE 's20-bank%'");
         for (String u : jdbc.queryForList("SELECT FILE_URL FROM SCM_SETTLEMENT_EXTERNAL_FILE WHERE FILE_NM LIKE 's20-%'", String.class)) storage.delete(u);
@@ -112,7 +115,7 @@ class BankTest {
 
     List<String> differences() {
         return jdbc.queryForList("SELECT CONCAT_WS('/', DIFFERENCE_TYPE_CD, COALESCE(OUR_AMT, '-'), COALESCE(COUNTERPART_AMT, '-')) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE"
-                + " WHERE TARGET_TABLE_NM <> 'SCM_SETTLEMENT_PG_PAYOUT' OR TARGET_ROW_ID IN (SELECT PG_PAYOUT_ID FROM SCM_SETTLEMENT_PG_PAYOUT WHERE PG_MID_VAL LIKE 's20-bank%') ORDER BY 1", String.class);
+                + " WHERE SETTLEMENT_RUN_ID > ? AND (TARGET_TABLE_NM <> 'SCM_SETTLEMENT_PG_PAYOUT' OR TARGET_ROW_ID IN (SELECT PG_PAYOUT_ID FROM SCM_SETTLEMENT_PG_PAYOUT WHERE PG_MID_VAL LIKE 's20-bank%')) ORDER BY 1", String.class, priorRun);
     }
 
     long payout(String mid, LocalDate d, long amt) {
@@ -147,7 +150,7 @@ class BankTest {
         owner.fail = true;
         upload(row("s20-a", "출금", 5000, "T-1"), row("s20-b", "출금", 5000, "T-1"));
         assertThat(tx("s20-a")).startsWith("UNMATCHED/-");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE SETTLEMENT_RUN_STATUS_CD = 'FAILED'", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE SETTLEMENT_RUN_ID > ? AND SETTLEMENT_RUN_STATUS_CD = 'FAILED'", Integer.class, priorRun)).isEqualTo(1);
         owner.fail = false;
         run(() -> service.reconcile(day, day, ADMIN, null));
         run(() -> service.reconcile(day, day, ADMIN, null));

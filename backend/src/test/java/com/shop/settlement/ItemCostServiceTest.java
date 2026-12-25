@@ -38,6 +38,14 @@ class ItemCostServiceTest {
     void open() {
         sku = one("SELECT SKU_ID FROM INV_STOCK WHERE STOCK_ID = 4");
         other = one("SELECT SKU_ID FROM INV_STOCK WHERE STOCK_ID = 1");
+        // 이 시험의 첫 달은 12월이다. 모두 시험 트랜잭션 안에서만 비우고 되돌린다.
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_ITEM_MONTHLY_COST");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_OPENING_BALANCE WHERE OPENING_BALANCE_TYPE_CD = 'ITEM_COST'");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_CLOSING_REOPENING");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_VAT");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_JOURNAL_SUMMARY");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE ORDER BY BALANCE_YM DESC");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_MONTHLY_CLOSING");
         month("202612");
     }
 

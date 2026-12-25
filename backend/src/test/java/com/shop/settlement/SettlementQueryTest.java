@@ -101,7 +101,7 @@ class SettlementQueryTest {
     @DisplayName("그 달 생산 입고에 확정 원가가 없으면 막음. 원가 행이 아예 없어도 막음")
     void provisionalReceipt() {
         assertThat(levels(service.closing("2031-10", ALL))).containsEntry("PROVISIONAL_RECEIPT", "OK");
-        jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = '2031-10-05', CREATED_AT = '2031-10-05 10:00:00' WHERE STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' LIMIT 1");
+        jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = '2031-10-05', CREATED_AT = '2031-10-05 10:00:00' WHERE STOCK_LEDGER_REASON_CD = 'PRODUCTION_INBOUND' AND INBOUND_PLAN_ID = 6 AND REVERSED_STOCK_LEDGER_ID IS NULL ORDER BY STOCK_LEDGER_ID LIMIT 1");
         ClosingDetail d = service.closing("2031-10", ALL);
         assertThat(d.provisionalReceiptCnt()).isEqualTo(1);
         assertThat(levels(d)).containsEntry("PROVISIONAL_RECEIPT", "CLOSE");

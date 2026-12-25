@@ -53,10 +53,15 @@ class PgSettlementTest {
     String payNo;
     long payId, payAmt;
 
+    // 기존 시연 자료와 이 시험이 새로 만든 대사 실행을 구분한다.
+    long priorRun;
+
     @BeforeEach
     void payment() {
+        priorRun = jdbc.queryForObject("SELECT COALESCE(MAX(SETTLEMENT_RUN_ID), 0) FROM SCM_SETTLEMENT_RECONCILIATION_RUN", Long.class);
+        // 11월 28일 승인 건과 현대카드는 시연 파일 기간과 신한카드 계약 밖이다.
         Map<String, Object> p = jdbc.queryForMap("SELECT PAYMENT_ID, PG_TRANSACTION_NO, APPROVED_AMT, DATE(APPROVED_AT) D FROM PAY_PAYMENT WHERE PG_CD = 'TOSS_PAYMENTS' AND PAYMENT_STATUS_CD = 'APPROVED' AND APPROVED_AMT > 0"
-                + " ORDER BY APPROVED_AT, PAYMENT_ID LIMIT 1");
+                + " AND PAYMENT_ID = 7");
         payId = ((Number) p.get("PAYMENT_ID")).longValue();
         payNo = (String) p.get("PG_TRANSACTION_NO");
         payAmt = ((Number) p.get("APPROVED_AMT")).longValue();
@@ -66,9 +71,8 @@ class PgSettlementTest {
 
     @AfterEach
     void clean() {
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE PREVIOUS_RECONCILIATION_DIFFERENCE_ID IS NOT NULL ORDER BY RECONCILIATION_DIFFERENCE_ID DESC");
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE");
-        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN");
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE SETTLEMENT_RUN_ID > ? ORDER BY RECONCILIATION_DIFFERENCE_ID DESC", priorRun);
+        jdbc.update("DELETE FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE SETTLEMENT_RUN_ID > ?", priorRun);
         jdbc.update("DELETE FROM SCM_SETTLEMENT_PG_TRANSACTION WHERE PG_MID_VAL = ?", MID);
         jdbc.update("DELETE FROM SCM_SETTLEMENT_PG_PAYOUT WHERE PG_MID_VAL = ?", MID);
         jdbc.update("DELETE FROM SCM_SETTLEMENT_EXTERNAL_FILE WHERE FILE_NM LIKE 's20-%'");
@@ -78,7 +82,7 @@ class PgSettlementTest {
     static <T> T act(java.util.function.Supplier<T> w) { return ActorContext.callAs(Actor.admin(ADMIN), w); }
 
     String[] approval(String no, long amt, long fee, LocalDate due) {
-        return new String[]{"승인", no, null, MID, day + " 10:00:00", String.valueOf(amt), String.valueOf(fee), String.valueOf(fee / 10), String.valueOf(due), "CARD", "SHINHAN", null, "0", null};
+        return new String[]{"승인", no, null, MID, day + " 10:00:00", String.valueOf(amt), String.valueOf(fee), String.valueOf(fee / 10), String.valueOf(due), "CARD", "HYUNDAI", null, "0", null};
     }
 
     String[] cancel(String no, String cancelNo, long amt, long fee, LocalDate due) {
@@ -109,7 +113,7 @@ class PgSettlementTest {
 
     List<String> differences(String type) {
         return jdbc.queryForList("SELECT CONCAT_WS('/', DIFFERENCE_STATUS_CD, COALESCE(OUR_AMT, '-'), COALESCE(COUNTERPART_AMT, '-'), DIFFERENCE_AMT, DETECTED_CNT, RECURRENCE_SN) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE"
-                + " WHERE DIFFERENCE_TYPE_CD = ? AND TARGET_TABLE_NM <> 'PAY_PAYMENT_REFUND' AND (TARGET_TABLE_NM <> 'PAY_PAYMENT' OR TARGET_ROW_ID = ?) ORDER BY RECURRENCE_SN", String.class, type, payId);
+                + " WHERE SETTLEMENT_RUN_ID > ? AND DIFFERENCE_TYPE_CD = ? AND TARGET_TABLE_NM <> 'PAY_PAYMENT_REFUND' AND (TARGET_TABLE_NM <> 'PAY_PAYMENT' OR TARGET_ROW_ID = ?) ORDER BY RECURRENCE_SN", String.class, priorRun, type, payId);
     }
 
     String payout(LocalDate d) {
@@ -192,14 +196,14 @@ class PgSettlementTest {
     @Test
     @DisplayName("계약: 카드사 계약이 먼저, 무이자 분담률을 더함, 기간이 겹치면 거절")
     void contracts() {
-        act(() -> service.addContract(new ContractInput(PG, "CARD", "SHINHAN", null, LocalDate.of(2026, 1, 1), null, new BigDecimal("1.5"), 0, Map.of(3, new BigDecimal("1.0")), "S20TEST")));
+        act(() -> service.addContract(new ContractInput(PG, "CARD", "HYUNDAI", null, LocalDate.of(2026, 1, 1), null, new BigDecimal("1.5"), 0, Map.of(3, new BigDecimal("1.0")), "S20TEST")));
         String[] free = approval("s20-free", 100_000, 2500, day.plusDays(3));
         free[12] = "3";
         free[13] = "1000";
         upload(free, approval("s20-plain", 100_000, 1500, day.plusDays(3)));
         assertThat(jdbc.queryForList("SELECT EXPECTED_FEE_AMT FROM SCM_SETTLEMENT_PG_TRANSACTION WHERE PG_MID_VAL = ? ORDER BY PG_TRANSACTION_NO", Long.class, MID)).containsExactly(2500L, 1500L);
         assertThat(differences("FEE_MISMATCH")).isEmpty();
-        code(() -> act(() -> service.addContract(new ContractInput(PG, "CARD", "SHINHAN", null, LocalDate.of(2027, 1, 1), null, BigDecimal.ONE, 0, null, "S20TEST"))), ErrorCode.SETTLEMENT_STATE);
+        code(() -> act(() -> service.addContract(new ContractInput(PG, "CARD", "HYUNDAI", null, LocalDate.of(2027, 1, 1), null, BigDecimal.ONE, 0, null, "S20TEST"))), ErrorCode.SETTLEMENT_STATE);
     }
 
     @Test
@@ -212,7 +216,7 @@ class PgSettlementTest {
             for (Future<Long> x : f) x.get(30, TimeUnit.SECONDS);
         }
         assertThat(differences("AMOUNT_MISMATCH")).containsExactly("OPEN/500/1000/500/2/1");
-        long id = jdbc.queryForObject("SELECT RECONCILIATION_DIFFERENCE_ID FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", Long.class);
+        long id = jdbc.queryForObject("SELECT RECONCILIATION_DIFFERENCE_ID FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE SETTLEMENT_RUN_ID > ?", Long.class, priorRun);
         act(() -> { settlement.assign(id, ADMIN, 0); return null; });
         find(1200);
         assertThatThrownBy(() -> act(() -> { settlement.resolve(id, ADMIN, "ACCEPTED", "적은 금액", 1); return null; })).isInstanceOf(com.shop.common.persistence.RowVersionConflictException.class);
@@ -266,7 +270,7 @@ class PgSettlementTest {
             r.accept(new Found("AMOUNT_MISMATCH", null, "PAY_PAYMENT", payId, 1L, 2L, null, null));
             throw new IllegalStateException("test");
         }))).hasMessage("test");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE", Integer.class)).isZero();
-        assertThat(jdbc.queryForList("SELECT CONCAT(SETTLEMENT_RUN_STATUS_CD, DIFFERENCE_CNT) FROM SCM_SETTLEMENT_RECONCILIATION_RUN", String.class)).containsExactly("FAILED0");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE WHERE SETTLEMENT_RUN_ID > ?", Integer.class, priorRun)).isZero();
+        assertThat(jdbc.queryForList("SELECT CONCAT(SETTLEMENT_RUN_STATUS_CD, DIFFERENCE_CNT) FROM SCM_SETTLEMENT_RECONCILIATION_RUN WHERE SETTLEMENT_RUN_ID > ?", String.class, priorRun)).containsExactly("FAILED0");
     }
 }
