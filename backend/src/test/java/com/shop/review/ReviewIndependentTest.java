@@ -119,6 +119,7 @@ class ReviewIndependentTest {
     @Autowired MediaStorage storage;
 
     @Autowired ReviewHelpfulService helpful;
+    @Autowired ReviewReplyService replies;
     @Autowired ReviewLinkService links;
     @Autowired ReviewRetentionService retention;
     @Autowired ReviewMonitorService monitor;
@@ -470,6 +471,36 @@ class ReviewIndependentTest {
     }
 
     @Test
+    @DisplayName("[23] 배송 완료 취소로 숨은 글에 다섯 회원이 신고하거나, 다섯 신고로 숨은 뒤 배송 완료가 취소돼도: 다시 받았을 때 처리하지 않은 신고 다섯이 있으면 보이지 않는다. 두 회원이 여러 번 신고한 것은 둘로 센다 (D23-2, D23-9)")
+    void redeliveredWithReports() {
+        Map<String, String> ends = new TreeMap<>();
+        for (String order : List.of("취소 먼저", "신고 먼저", "신고 두 명")) {
+            clean();   // 같은 주문 번호로 다시 산다
+            rows();
+            Item i = buy(1);
+            long id = write(i);
+            Runnable revert = () -> {
+                jdbc.update("DELETE FROM DLV_SHIPMENT_WAYBILL_ITEM WHERE SHIPMENT_REQUEST_ITEM_ID = ?", i.orderItemId);
+                inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+                assertThat(statusOf(id)).isEqualTo("HIDDEN");
+            };
+            int taken = 0, people = order.equals("신고 두 명") ? 2 : 5;
+            if (order.equals("취소 먼저")) revert.run();
+            for (int round = 0; round < 3; round++) for (int m = 2; m < 2 + people; m++) {
+                try { report(m, id, null); taken++; } catch (BusinessException e) { assertThat(e.code()).isNotNull(); }
+            }
+            if (!order.equals("취소 먼저")) revert.run();
+            int waiting = jdbc.queryForObject("SELECT COUNT(DISTINCT REPORTER_MEMBER_ID) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD = 'PENDING'", Integer.class, id);
+            box(i.orderItemId);
+            inTx(() -> links.onOrderItemsChanged(List.of(i.orderItemId), NOW));
+            ends.put(order, "받아들인 신고 " + taken + ", 기다리는 회원 " + waiting + ", 끝 " + statusOf(id) + " " + rounds(id));
+            assertThat(statusOf(id)).as(order + " " + ends).isEqualTo(waiting >= 5 ? "HIDDEN" : "PUBLISHED");
+        }
+        System.out.println("[23] 다시 배송 완료와 신고: " + ends);
+        assertThat(violations(NOW)).isEmpty();
+    }
+
+    @Test
     @DisplayName("[23] 구매 확정 뒤에 한 벌도 못 받은 것으로 확정된 상품에는 새로 쓸 수 없다 (이미 쓴 글은 숨겨지므로 같은 기준)")
     void writeAfterFullShortage() {
         Item i = buy(1);
@@ -515,6 +546,120 @@ class ReviewIndependentTest {
             ends.merge(statusOf(id) + rounds(id), 1, Integer::sum);
         }
         System.out.println("[23] 한꺼번에의 끝: " + ends);
+    }
+
+    // ---- 판매자 답글 (PM-431 A)
+
+    private void byAdmin(long who, Runnable r) {
+        com.shop.common.actor.ActorContext.callAs(com.shop.common.actor.Actor.admin(who), () -> { r.run(); return 0; });
+    }
+
+    private void reply(long who, long id, String text, String why, List<Long> seen) {
+        int v = ver(id);
+        byAdmin(who, () -> replies.write(id, v, text, why, seen, who));
+    }
+
+    private void reportReply(int member, long id) { reports.report(BASE + member, id, "SELLER_REPLY", null, "ABUSIVE", null, SalesChannel.PC); }
+
+    private String replyOf(long id) { return jdbc.queryForObject("SELECT SELLER_REPLY_CN FROM PRM_REVIEW WHERE REVIEW_ID = ?", String.class, id); }
+
+    private int logs(long id) { return jdbc.queryForObject("SELECT COUNT(*) FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID = ?", Integer.class, id); }
+
+    private long replyPending() { return ((Number) adminQueries.counts(List.of(-1L)).get("reportPending")).longValue(); }
+
+    private static String outcome(Object o) {
+        return o instanceof BusinessException e ? e.code().name() : o instanceof RowVersionConflictException ? "VERSION" : o instanceof Exception e ? e.toString() : "ok";
+    }
+
+    @Test
+    @DisplayName("[23] 답글: 두 관리자가 함께 처음 쓰거나 함께 고치거나, 고치기와 내리기가 겹치면 하나만 되고 변경 기록도 하나만 는다")
+    void replyTwoAdmins() throws Exception {
+        for (int n = 1; n <= 21; n++) {
+            long id = write(buy(n));
+            if (n % 3 != 0) reply(1, id, "고맙습니다", null, null);
+            int v = ver(id), before = logs(id), kind = n % 3;
+            List<Object> r = together(List.of(
+                    () -> { byAdmin(HIDER, () -> replies.write(id, v, "첫째 글", kind == 0 ? null : "말투", null, HIDER)); return "ok"; },
+                    () -> { byAdmin(APPROVER, () -> { if (kind == 1) replies.remove(id, v, "잘못 씀", null, APPROVER); else replies.write(id, v, "둘째 글", kind == 0 ? null : "말투", null, APPROVER); }); return "ok"; }));
+            assertThat(r.stream().map(ReviewIndependentTest::outcome)).containsExactlyInAnyOrder("ok", "VERSION");
+            assertThat(logs(id)).isEqualTo(before + 1);
+            assertThat(replyOf(id)).isEqualTo("ok".equals(outcome(r.get(0))) ? "첫째 글" : kind == 1 ? null : "둘째 글");
+        }
+    }
+
+    @Test
+    @DisplayName("[23] 답글: 처리하는 동안 새 신고가 오면, 보지 못한 신고는 인정도 기각도 되지 않고, 내린 답글에 처리할 수 없는 신고가 남지 않는다")
+    void replyReportWhileProcessing() throws Exception {
+        Map<String, Integer> seenOutcomes = new TreeMap<>();
+        for (int n = 1; n <= 40; n += 2) {
+            long id = write(buy(n));
+            reply(HIDER, id, "고객님 탓입니다", null, null);
+            int late = n;   // 쓴 고객도 답글은 신고한다
+            reportReply(n + 1, id);
+            List<Long> seen = pending(id);
+            int v = ver(id), kind = (n / 2) % 3;
+            List<Object> r = together(List.of(() -> {
+                byAdmin(APPROVER, () -> {
+                    if (kind == 0) replies.write(id, v, "죄송합니다", "부적절", seen, APPROVER);
+                    else if (kind == 1) replies.remove(id, v, "부적절", seen, APPROVER);
+                    else replies.dismiss(id, v, seen, null, "문제없음", APPROVER);
+                });
+                return "ok";
+            }, () -> { reportReply(late, id); return "ok"; }));
+            String did = outcome(r.get(0)), came = outcome(r.get(1));
+            seenOutcomes.merge(kind + " " + did + "/" + came, 1, Integer::sum);
+            assertThat(did).isIn("ok", "REVIEW_STATE_CONFLICT");
+            assertThat(came).isIn("ok", "REVIEW_NOT_FOUND");
+            List<Long> done = jdbc.queryForList("SELECT REVIEW_REPORT_ID FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND REPORT_RESULT_CD <> 'PENDING'", Long.class, id);
+            assertThat(done).as("화면에서 본 것만 처리된다").isEqualTo("ok".equals(did) ? seen : List.of());
+            if (replyOf(id) == null) assertThat(pending(id)).as("내린 답글에 남은 신고").isEmpty();
+            assertThat(statusOf(id)).isEqualTo("PUBLISHED");
+        }
+        System.out.println("[23] 답글 겹침 " + seenOutcomes);
+    }
+
+    @Test
+    @DisplayName("[23] 답글: 신고가 남은 채 상품평이 지워지면(고객, 관리자) 처리할 수 없는 신고가 할 일 수에 남지 않는다. 30일 뒤에는 답글도 비워진다")
+    void replyReportThenReviewDeleted() {
+        long base = replyPending();
+        Item a = buy(1), b = buy(2);
+        buy(3);
+        long mine = write(a), theirs = write(b);
+        for (long id : List.of(mine, theirs)) { reply(HIDER, id, "고객님 탓입니다", null, null); reportReply(3, id); }
+        assertThat(replyPending()).isEqualTo(base + 2);
+        submits.delete(a.memberId, mine);
+        byAdmin(APPROVER, () -> admin.delete(theirs, ver(theirs), "ABUSIVE", null, APPROVER));
+        List<String> stuck = new ArrayList<>();
+        for (long id : List.of(mine, theirs)) if (!pending(id).isEmpty()) {
+            try { byAdmin(1, () -> replies.dismiss(id, ver(id), pending(id), null, "지운 상품평", 1)); } catch (BusinessException e) { stuck.add(statusOf(id) + " " + e.code()); }
+        }
+        System.out.println("[23] 지운 뒤 처리할 수 없는 답글 신고 " + stuck + ", 할 일 수 " + base + " → " + replyPending());
+        clock.set(NOW.plusDays(31));
+        retention.purge();
+        assertThat(replyOf(mine)).isNull();
+        assertThat(violations(NOW.plusDays(31))).isEmpty();
+        assertThat(replyPending()).as("할 일 수").isEqualTo(base);
+    }
+
+    @Test
+    @DisplayName("[23] 답글: 쓴 회원이 탈퇴해도 답글은 남고, 신고한 회원이 탈퇴하면 그 신고만 없어진다. 숨긴 상품평의 답글은 고객에게 보이지 않는다")
+    void replyWithdrawAndHide() {
+        Item a = buy(1);
+        for (int i = 2; i <= 4; i++) buy(i);
+        long id = write(a);
+        reply(HIDER, id, "고맙습니다", null, null);
+        reportReply(1, id); reportReply(2, id); reportReply(3, id);
+        withdraw(BASE + 2, () -> {});
+        assertThat(pending(id)).hasSize(2);
+        withdraw(a.memberId, () -> {});
+        assertThat(pending(id)).hasSize(1);
+        assertThat(replyOf(id)).isEqualTo("고맙습니다");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = ? AND CREATED_BY IN (?, ?)", Integer.class, id, "" + (BASE + 1), "" + (BASE + 2))).isZero();
+        byAdmin(APPROVER, () -> replies.dismiss(id, ver(id), pending(id), null, "문제없음", APPROVER));
+        byAdmin(HIDER, () -> admin.hide(id, ver(id), "OTHER", "다른 상품 이야기", HIDER));
+        assertThat(queries.list(SalesChannel.PC, styleNo, Sort.NEW, null, null, false, null, 30).items()).noneMatch(x -> x.reviewId() == id);
+        refused(ErrorCode.REVIEW_NOT_FOUND, () -> reportReply(4, id));
+        assertThat(violations(NOW)).isEmpty();
     }
 
     // ---- 자료 (18번의 도우미와 같다)
