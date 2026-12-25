@@ -64,7 +64,7 @@ final class CustomerClaims {
         /** 그 상품의 글이 이 낱말을 받쳐 주는가. 나라는 고시의 "대한민국"과 글의 "Korea"를 같은 것으로 본다 */
         boolean has(String clause, String word) {
             String facts = DENIED.matcher(text).replaceAll(" ");   // "not waterproof"는 방수의 근거가 아니다
-            return facts.toLowerCase(Locale.ROOT).contains(word.toLowerCase(Locale.ROOT)) || DraftFacts.about("").toCheck("stylingTip", clause).contains(word) && !DraftFacts.about(facts).toCheck("stylingTip", clause).contains(word);
+            return facts.toLowerCase(Locale.ROOT).contains(word.toLowerCase(Locale.ROOT)) || DraftFacts.about("").words("stylingTip", clause).contains(word) && !DraftFacts.about(facts).words("stylingTip", clause).contains(word);
         }
     }
 
@@ -119,7 +119,7 @@ final class CustomerClaims {
         String plain = NOT_ORIGIN.matcher(c).replaceAll(" ");
         for (Matcher m = NEVER.matcher(plain); m.find(); ) feature(m.group().toLowerCase(Locale.ROOT), about, all, out);
         if (NOT.matcher(plain).find()) return;   // "방수는 아닙니다"는 약속이 아니다
-        Set<String> words = new LinkedHashSet<>(DraftFacts.about("").toCheck("stylingTip", plain));
+        Set<String> words = new LinkedHashSet<>(DraftFacts.about("").words("stylingTip", plain));
         words.removeIf(w -> Materials.isName(w) || FABRIC_NATURE.matcher(w).matches() && fabric(plain, about));   // 소재는 답 검사가 따로 본다
         for (Matcher m = PROOF.matcher(plain); m.find(); ) words.add(m.group().toLowerCase(Locale.ROOT));
         for (String w : words) if (!holds(about, all, p -> p.has(plain, w))) out.add("Feature: " + w);

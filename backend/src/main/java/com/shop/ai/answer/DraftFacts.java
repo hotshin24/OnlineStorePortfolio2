@@ -65,8 +65,17 @@ final class DraftFacts {
             new Origin("TH", "thai", "태국"), new Origin("BE", "belgian", "벨기에"), new Origin("CH", "swiss", "스위스"), new Origin("IE", "irish", "아일랜드"), new Origin("PL", "polish(?= )(?=.{0,20}(?:craft|made|wool|linen))", "폴란드"),
             new Origin("RO", "romanian", "루마니아"), new Origin("MA", "moroccan", "모로코"), new Origin("KH", "cambodian", "캄보디아"), new Origin("BD", "bangladeshi", "방글라데시"), new Origin("SE", "swedish", "스웨덴"), new Origin("DK", "danish", "덴마크"));
 
-    /** 등록된 사실에 없는 소재와 나라, 근거를 확인할 말(waterproof, the best). 초안의 글자 그대로 */
+    /** 초안에서 사람이 확인할 말: 소재와 기능, 상품 문구에 둘 자리가 아닌 것, 고시에 없는 수 */
     List<String> toCheck(String field, String draft) {
+        Set<String> out = new LinkedHashSet<>(words(field, draft));
+        String known = facts.toLowerCase(Locale.ROOT);
+        for (Matcher m = NOT_COPY.matcher(draft); m.find(); ) if (!known.contains(m.group().toLowerCase(Locale.ROOT))) out.add(m.group().toLowerCase(Locale.ROOT));
+        numbers(draft, out);
+        return List.copyOf(out);
+    }
+
+    /** 등록된 사실에 없는 소재와 나라, 근거를 확인할 말(waterproof, the best). 초안의 글자 그대로 */
+    List<String> words(String field, String draft) {
         String own = field.equals("stylingTip") ? OTHER_ITEM.matcher(draft).replaceAll("$1") : draft;   // 스타일링 팁이 권하는 다른 옷의 소재는 이 상품의 소재가 아니다
         Set<String> out = new LinkedHashSet<>(Materials.unsupported(own, facts));
         String known = facts.toLowerCase(Locale.ROOT);
@@ -94,6 +103,22 @@ final class DraftFacts {
             if (!known.contains(place.toLowerCase(Locale.ROOT)) && !(registeredOrigin(known, place)) && out.stream().noneMatch(x -> x.contains(place))) out.add(place);
         }
         return new ArrayList<>(out);
+    }
+
+    private static final Pattern PERCENT = Pattern.compile("([0-9]+(?:\\.[0-9]+)?) ?%(?: (?:of |fine |pure |soft )?([A-Za-z가-힣]+))?"), NUMBER = Pattern.compile("(?:[₩$€£] ?)?[-−]?[0-9][0-9,]*(?:\\.[0-9]+)?(?: ?(?:%|°[CF]?|[A-Za-z]{1,6}\\b|[가-힣]+))?");
+    /** 상품 문구에 둘 자리가 아닌 것(값, 배송, 재고)과 근거를 고시에서 볼 수 없는 만듦새와 유명인 */
+    private static final Pattern NOT_COPY = Pattern.compile("\\b(?:free (?:shipping|delivery|returns?)|(?:shipping|delivery) today|on sale|[0-9]+ ?% off|discount\\w*|(?:left|back) in stock|limited (?:stock|quantity|time)|selling (?:fast|out)|virgin|hand[- ]?(?:made|crafted|stitched|sewn|woven|finished)|artisans?|heirloom|as (?:worn|seen) (?:by|on|in)|(?:worn|loved|chosen) by [A-Z][a-z]+)\\b"
+            + "|무료 ?배송|세일|할인|품절 ?임박|수제|장인", Pattern.CASE_INSENSITIVE);
+
+    /** 고시와 이름에 없는 수. 혼용률은 수와 소재를 짝으로 본다: 안감이 100% Cupro여도 "100% wool"은 등록된 사실이 아니다 */
+    private void numbers(String draft, Set<String> out) {
+        Set<String> pairs = new java.util.HashSet<>(), known = new java.util.HashSet<>();
+        for (Matcher m = PERCENT.matcher(facts); m.find(); ) if (m.group(2) != null) pairs.add(m.group(1) + " " + m.group(2).toLowerCase(Locale.ROOT));
+        for (Matcher m = Pattern.compile("([가-힣A-Za-z]+) ?([0-9]+) ?%").matcher(facts); m.find(); ) pairs.add(m.group(2) + " " + m.group(1).toLowerCase(Locale.ROOT));
+        for (Matcher m = Pattern.compile("[0-9][0-9,]*(?:\\.[0-9]+)?").matcher(facts); m.find(); ) known.add(m.group().replace(",", ""));
+        for (Matcher m = PERCENT.matcher(draft); m.find(); )
+            if (m.group(2) != null && Materials.isName(m.group(2)) ? !pairs.contains(m.group(1) + " " + m.group(2).toLowerCase(Locale.ROOT)) : !known.contains(m.group(1))) out.add(m.group().strip());
+        for (Matcher m = NUMBER.matcher(PERCENT.matcher(draft).replaceAll(" ")); m.find(); ) if (!known.contains(m.group().replaceAll("[^0-9.]|\\.$", ""))) out.add(m.group().strip());
     }
 
     /** 세탁 방법은 고시에 있는 사실이다. 이미 올린 문구의 점검에서는 보지 않는다 */
