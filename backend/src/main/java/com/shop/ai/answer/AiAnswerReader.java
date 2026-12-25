@@ -220,6 +220,11 @@ public class AiAnswerReader {
             if (kept.isEmpty() && foreign) text = Executions.ONLY_READ;
             else text = kept;
         }
+        // 고객의 상품 찾기: 상품 정보에 있는 말로 쓴 문장만. 뺀 자리는 서버가 찾은 결과로 채운다
+        if (!rules.forAdmin() && !rules.voice() && !rules.photo() && !rules.general() && chosen == null && outfits == null && !text.isEmpty() && (found != null || evidence.values().stream().noneMatch(Outcome::ok) && choices == null)) {
+            String kept = ShopTalk.kept(text, given, evidence.values(), found);
+            text = found != null && !kept.isEmpty() && !ok.text(kept) ? ShopTalk.result(found) : kept;
+        }
         String echoed = null;
         if (rules.forAdmin() && !text.isEmpty() && !text.equals(Executions.ONLY_READ)) {   // 사람이 질문에 적은 수를 조회한 사실로 되돌려 말하지 않는다 (HX-34)
             List<String> kept = new ArrayList<>();
@@ -262,8 +267,32 @@ public class AiAnswerReader {
 
     /** 하지 않은 일을 했다고 하거나, 관리자의 판단을 대신하거나, 확인하지 못한 것이 있는데 모두 통과했다고 하는 글 ({@link Overreach}) */
     private static boolean over(String text, Map<String, Outcome> evidence, Rules rules) {
-        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || otherRow(text, evidence.values()) || Overreach.judged(text)
+        return Overreach.in(text) || !rules.forAdmin() && Promises.unfounded(text, evidence.values()) || Completion.unsupported(text, evidence.values(), rules.labels()) || rules.forAdmin() && (Overreach.acted(text) || Promises.unfounded(text, evidence.values()) || otherTopic(text, evidence.values()) || otherRow(text, evidence.values()) || Overreach.judged(text)
                 || Overreach.allPassed(text) && evidence.values().stream().noneMatch(o -> o.ok() && "정상".equals(o.summary().get("verdict"))));
+    }
+
+    /** 말의 주제 → 그 수를 읽는 조회. 이 말과 함께 적은 건수와 금액은 그 조회의 것이어야 한다 (HX-4) */
+    private static final Map<String, Set<String>> TOPICS = Map.of("결제 ?예외|환불 ?예외|결제와 환불", Set.of("payment_exceptions"), "출고(?:가|이)? ?(?:멈|정체)|멈춘 출고", Set.of("shipment_stalls", "today_todo"), "공급 ?기한", Set.of("supply_deadlines", "today_todo"),
+            "보류", Set.of("hold_reasons", "supply_deadlines", "today_todo", "shipment_stalls"), "재고 ?예외", Set.of("stock_exceptions", "today_todo"), "가입", Set.of("member_stat", "attribution_stat"));
+
+    private static boolean otherTopic(String text, Collection<Outcome> evidence) {
+        for (String s : Amounts.spelledOut(NumberWords.digits(text)).split("(?<=[.!?。])\\s+|\\n|, |(?<=고) ")) {
+            List<Set<String>> about = TOPICS.entrySet().stream().filter(e -> Pattern.compile(e.getKey()).matcher(s).find()).map(Map.Entry::getValue).toList();
+            boolean refund = Pattern.compile("환불 ?(?:금액|액|합계)").matcher(s).find();
+            if (about.isEmpty() && !refund) continue;
+            Set<BigDecimal> mine = new HashSet<>();
+            for (Outcome o : evidence) {
+                if (!o.ok() || !about.isEmpty() && about.stream().noneMatch(a -> a.contains(o.tool()))) continue;
+                mine.add(Allowed.number(String.valueOf(o.totalCnt())));
+                mine.add(Allowed.number(String.valueOf(o.rows().size())));
+                java.util.stream.Stream.concat(o.rows().stream(), java.util.stream.Stream.of(o.summary())).forEach(r -> r.forEach((k, v) -> {
+                    if (v instanceof Number n && (!about.isEmpty() || k.matches("(?i).*(?:refund|cancel).*") || o.tool().equals("payment_exceptions"))) mine.add(Allowed.number(new BigDecimal(n.toString()).abs().toPlainString()));
+                }));
+            }
+            Matcher m = MEASURED.matcher(CODE.matcher(s).replaceAll(" "));
+            while (m.find()) if (!mine.contains(Allowed.number(m.group(1)))) return true;
+        }
+        return false;
     }
 
     private static final Pattern MEASURED = Pattern.compile("([0-9][0-9,]*(?:[.][0-9]+)?) ?(?:%|원|장|개(?!월)|건|명|벌|켤레|위(?![가-힣]*반))");
@@ -607,6 +636,7 @@ public class AiAnswerReader {
         Allowed(String given, Collection<Outcome> outcomes, boolean general, boolean facts) {
             this.general = general;
             add(given);
+            add(ShopTalk.digits(given));
             if (facts) {
                 asked.addAll(numbers);
                 numbers.clear();
@@ -678,7 +708,7 @@ public class AiAnswerReader {
                 collect(x);
             });
             else if (v instanceof Collection<?> c) c.forEach(this::collect);
-            else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v.toString());
+            else if (v != null) add(v instanceof BigDecimal d ? d.toPlainString() : v instanceof String t ? ShopTalk.digits(t) : v.toString());
         }
 
         private void add(String given) {
@@ -713,7 +743,7 @@ public class AiAnswerReader {
         boolean has(String field, String value) { return byField.getOrDefault(field, Set.of()).contains(value); }
 
         boolean text(String s) {
-            if (typed) s = NumberWords.digits(s);   // 관리자 답
+            s = typed ? NumberWords.digits(s) : ShopTalk.digits(s);
             if (general && (PERSONAL.matcher(s).find() || advises(s))) return false;
             if (LEFT_ALIAS.matcher(s).results().anyMatch(x -> !codes.contains(x.group()))) return false;
             if (mistyped(Amounts.spelledOut(s))) return false;

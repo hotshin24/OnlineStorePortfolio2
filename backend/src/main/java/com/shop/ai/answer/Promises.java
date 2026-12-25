@@ -15,6 +15,8 @@ final class Promises {
     private static final Pattern CLAIM = Pattern.compile("(?i)\\b(water[- \\u2010-\\u2015]?(?:proof|resist|repel)|rain[- ]?proof|wind[- ]?proof|organic|recycl|sustainab|eco-?friendly|hypoallergenic|anti[- ]?bacterial|vegan|cruelty|certifi|handmade|hand-?made|half[- ]price|on sale|clearance|best[- ]?sell|limited edition|machine[- ]wash|wrinkle[- ]free|scratch[- ]proof)"),
             NAME = Pattern.compile("\\b((?:[A-Z][A-Za-z'-]+ ){1,4}(?:Coat|Trench|Parka|Jacket|Blazer|Knit|Sweater|Cardigan|Shirt|Blouse|Dress|Skirt|Trousers|Pants|Jeans|Boots?|Loafers?|Mules?|Sneakers?|Bag|Tote|Scarf|Hat|Cap)s?)\\b");
 
+    static boolean claim(String word) { return CLAIM.matcher(word).find(); }
+
     static boolean unfounded(String text, Collection<Outcome> evidence) {
         String data = null;
         for (Pattern p : new Pattern[]{CLAIM, NAME}) {

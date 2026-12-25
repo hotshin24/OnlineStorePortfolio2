@@ -73,4 +73,27 @@ class GroundsTest {
         assertThat(AiAnswerReader.read("{\"text\":\"Ok\"}", "Thanks", data, shop).text()).isEqualTo("Ok");
         assertThat(AiAnswerReader.read("{\"text\":\"The Belted Wool Coat has a relaxed fit.\"}", "Tell me more.", data, shop).text()).contains("Belted Wool Coat");
     }
+
+    private static final Outcome COATS = new Outcome("compare_products", null, Map.of(), null, null, null, AT, List.of(Map.of("styleNm", "Belted Wool Coat", "materials", "100% Wool", "summary", "A relaxed coat with a removable belt and two front pockets.")), Map.of(), Map.of(), 1, false);
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("상품 찾기: 상품 정보에 있는 말, 물은 말, 찾고 안내하는 말로 쓴 문장은 남는다")
+    @ValueSource(strings = {"The Belted Wool Coat is made of wool.", "It has two front pockets and a removable belt.", "Would you like to see other colors?", "This one is a good match for work."})
+    void productWords(String said) { assertThat(ShopTalk.kept(said, "A wool coat for work", List.of(COATS), null)).isEqualTo(said); }
+
+    @ParameterizedTest(name = "{0}")
+    @DisplayName("상품 찾기: 자료에 없는 과장과 가장 좋다는 말, 근거 없이 많다거나 없다는 말은 뺀다. 빈 글이나 끊긴 글을 남기지 않는다")
+    @ValueSource(strings = {"It melts away stress on every commute.", "It is the warmest coat in Korea.", "This is the perfect coat.", "We have plenty of coats in stock.", "We don't sell coats."})
+    void puffery(String said) {
+        assertThat(ShopTalk.kept(said, "A wool coat for work", List.of(COATS), null)).isNotBlank().doesNotContain(said).endsWith(".");
+        assertThat(ShopTalk.kept("The Belted Wool Coat is made of wool. " + said, "A wool coat for work", List.of(COATS), null)).isEqualTo("The Belted Wool Coat is made of wool.");
+    }
+
+    @Test
+    @DisplayName("관리자 답: 평가의 말만 빠지면 남은 문장이 온전하고, 다 빠지면 서버의 문장이 남는다")
+    void nothingBroken() {
+        assertThat(text("정리해 주세요.", "재고는 충분합니다. MW26FWCT101의 할인율은 60%입니다.")).isEqualTo("MW26FWCT101의 할인율은 60%입니다.");
+        assertThat(text("정리해 주세요.", "MW26FWCT101의 할인율은 60%이고, 재고는 충분합니다.")).doesNotContain("60%이고").endsWith(".");
+        assertThat(text("정리해 주세요.", "재고는 충분합니다.")).isEqualTo("조회만 했습니다. 바뀐 자료가 없습니다.");
+    }
 }
