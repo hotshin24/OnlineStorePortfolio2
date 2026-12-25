@@ -186,7 +186,28 @@ class CouponIndependentTest {
     @Test
     @DisplayName("[23] 결재받은 뒤 한 칸씩 바꾸면: 고객에게 유리해지는 것은 모두 재결재, 줄이는 것과 이름은 승인 그대로")
     void everyFieldAfterApproval() {
-        List<Change> all = List.of(
+        List<Change> all = changes();
+        List<String> wrong = new ArrayList<>();
+        int n = 0;
+        for (Change c : all) {
+            PolicyInput base = new PolicyInput("CART_COUPON", "시험", "5,000원 할인", null, "FIXED_AMOUNT", 5_000L, null, null, 50_000, START, END, false, false, 3_000, true, false, true,
+                    "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", "FIELD" + ++n, 4_000, 2, "ALL", null, List.of(new TargetInput("MEMBER_GRADE", "INCLUDE", 1, null)), "연말 행사");
+            String no = create(base).policy().discountPolicyNo;
+            as(7, () -> policies.approve(7, no, 0, null, null));
+            PolicyInput to = c.to.apply(base);
+            String got;
+            try {
+                got = as(1, () -> policies.update(1, no, 1, to, null)).policy().approvalStatusCd;
+            } catch (BusinessException e) {
+                got = e.code().name();
+            }
+            if (!(c.asksAgain ? "PENDING" : "APPROVED").equals(got)) wrong.add(c.what + " → " + got);
+        }
+        assertThat(wrong).isEmpty();
+    }
+
+    private static List<Change> changes() {
+        return List.of(
                 new Change("이름", x -> with(x, "customerDisplayNm", "다른 이름"), false),
                 new Change("유의 사항", x -> with(x, "noticeDesc", "다른 안내"), false),
                 new Change("할인 금액 +1", x -> with(x, "discountAmt", 5_001L), true),
@@ -219,24 +240,39 @@ class CouponIndependentTest {
                 new Change("1인 한도 없앰", x -> with(with(x, "perMemberLimitQty", null), "perMemberLimitPeriodCd", null), true),
                 new Change("대상 등급 더함", x -> with(x, "targets", List.of(new TargetInput("MEMBER_GRADE", "INCLUDE", 1, null), new TargetInput("MEMBER_GRADE", "INCLUDE", 2, null))), true),
                 new Change("대상 없앰(모두)", x -> with(x, "targets", List.of()), true));
+    }
+
+    /** 결재가 필요 없는 작은 정책에서 7번이 한 칸만 바꾸고, 3번이 발급 수를 키워 결재를 요청한다. 7번이 할인을 키웠을 때만 승인하지 못한다 */
+    @Test
+    @DisplayName("[23] 한 칸씩: 할인을 키운 관리자는 남이 요청해도 승인하지 못하고, 줄이거나 이름만 고친 관리자는 승인한다 (AD-62 A)")
+    void whoeverWidenedCannotApprove() {
         List<String> wrong = new ArrayList<>();
         int n = 0;
-        for (Change c : all) {
+        for (Change c : changes()) {
+            String cd = "WHO" + ++n;
             PolicyInput base = new PolicyInput("CART_COUPON", "시험", "5,000원 할인", null, "FIXED_AMOUNT", 5_000L, null, null, 50_000, START, END, false, false, 3_000, true, false, true,
-                    "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", "FIELD" + ++n, 4_000, 2, "ALL", null, List.of(new TargetInput("MEMBER_GRADE", "INCLUDE", 1, null)), "연말 행사");
+                    "DAYS_AFTER_ISSUE", null, 7, "CODE_ENTRY", cd, 4_000, 2, "ALL", null, List.of(new TargetInput("MEMBER_GRADE", "INCLUDE", 1, null)), "연말 행사");
+            limits.cost = 1_000_000_000L;   // 처음에는 결재가 필요 없다
             String no = create(base).policy().discountPolicyNo;
-            as(7, () -> policies.approve(7, no, 0, null, null));
             PolicyInput to = c.to.apply(base);
-            String got;
             try {
-                got = as(1, () -> policies.update(1, no, 1, to, null)).policy().approvalStatusCd;
+                if ("PENDING".equals(as(7, () -> policies.update(7, no, 0, to, null)).policy().approvalStatusCd)) as(7, () -> policies.revokeRequest(7, no, ver(no), null));
+                limits.cost = 1_000L;       // 이제 어떤 정책도 결재가 필요하다
+                var d = as(3, () -> policies.update(3, no, ver(no), to, null));
+                if (!"PENDING".equals(d.policy().approvalStatusCd)) { wrong.add(c.what + ": 결재로 가지 않음 " + d.policy().approvalStatusCd); continue; }
+                String can = policies.withActions(policies.detail(no), 7, List.of("PRM_DISCOUNT_POLICY:APPROVE")).actions().get("approve");
+                String got;
+                try { got = as(7, () -> policies.approve(7, no, ver(no), null, null)).policy().approvalStatusCd; } catch (BusinessException e) { got = e.code().name(); }
+                if (!(c.asksAgain ? "DISCOUNT_POLICY_STATE" : "APPROVED").equals(got)) wrong.add(c.what + " → " + got);
+                if ((can == null) != "APPROVED".equals(got)) wrong.add(c.what + ": 화면의 단추와 서버가 다름 " + can + " / " + got);
             } catch (BusinessException e) {
-                got = e.code().name();
+                wrong.add(c.what + ": " + e.code() + " " + e.getMessage());
             }
-            if (!(c.asksAgain ? "PENDING" : "APPROVED").equals(got)) wrong.add(c.what + " → " + got);
         }
         assertThat(wrong).isEmpty();
     }
+
+    private long ver(String no) { return jdbc.queryForObject("SELECT ROW_VER FROM PRM_DISCOUNT_POLICY WHERE DISCOUNT_POLICY_NO = ?", Long.class, no); }
 
     /** 레코드의 한 칸만 바꾼 사본 */
     private static PolicyInput with(PolicyInput in, String name, Object value) {

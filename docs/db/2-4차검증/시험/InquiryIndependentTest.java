@@ -195,6 +195,7 @@ class InquiryIndependentTest {
         Random r = new Random(23_118L * info.getCurrentRepetition());
         log.append("seed ").append(info.getCurrentRepetition());
         List<Q> all = new ArrayList<>();
+        Set<LocalDate> closedOn = new HashSet<>();
         for (int step = 0; step < 40; step++) {
             LocalDateTime now = LocalDateTime.now(clock);
             int dice = r.nextInt(100);
@@ -245,7 +246,9 @@ class InquiryIndependentTest {
                 clock.set(now.plusHours(1 + r.nextInt(100)));
                 say("시간");
             } else {
-                assertThat(jobs.autoClose().batchRunStatusCd).isEqualTo("SUCCEEDED");
+                boolean first = closedOn.add(now.toLocalDate());   // 하루 한 번 작업: 같은 날 다시 부르면 아무 일도 하지 않는다
+                assertThat(jobs.autoClose().batchRunStatusCd).as(log + " | 자동 종료").isEqualTo(first ? "SUCCEEDED" : "SKIPPED");
+                if (!first) continue;
                 for (Q x : all) if (!x.held && ((x.status.equals("ANSWERED") && !x.answeredAt.plusDays(7).isAfter(now)) || (x.status.equals("WAITING_CUSTOMER") && !x.askedAt.plusDays(7).isAfter(now)))) x.status = "CLOSED";
                 say("자동종료");
             }
@@ -298,9 +301,9 @@ class InquiryIndependentTest {
         for (int n = 1; n <= 2; n++) {
             String w = n == 1 ? "탈퇴할 회원의 " : "다른 회원의 ";
             long member = BASE + n;
-            String title = mark(), text = mark(), file = mark(), reply = mark(), answer = mark(), memo = mark(), hide = mark(), hold = mark(), ask = mark(), said = mark();
+            String title = mark(), text = mark(), file = mark(), reply = mark(), answer = mark(), memo = mark(), hide = mark(), hold = mark(), ask = mark(), said = mark(), hidden = mark();
             what.put(title, w + "제목"); what.put(text, w + "글"); what.put(file, w + "사진 이름"); what.put(reply, w + "이어 쓴 글"); what.put(answer, w + "답변"); what.put(memo, w + "메모");
-            what.put(hide, w + "글을 숨긴 까닭"); what.put(hold, w + "보류 까닭"); what.put(ask, w + "상품 질문"); what.put(said, w + "상품 답변");
+            what.put(hide, w + "글을 숨긴 까닭"); what.put(hold, w + "보류 까닭"); what.put(ask, w + "상품 질문"); what.put(said, w + "상품 답변"); what.put(hidden, w + "질문을 숨긴 까닭");
             Q q = new Q();
             q.no = inquiries.open(member, new Input("DELIVERY_STATUS", "제목 " + title, "글 " + text, null, null, null, null, null, null), List.of(named(file + ".jpg")), SalesChannel.PC);
             q.id = jdbc.queryForObject("SELECT INQUIRY_ID FROM CLM_INQUIRY WHERE INQUIRY_NO = ?", Long.class, q.no);
@@ -312,13 +315,14 @@ class InquiryIndependentTest {
             admin(() -> admin.hold(q.id, ver(q), "분쟁 " + hold));
             long p = questions.ask(member, SalesChannel.PC, styleNo, new QuestionService.Input("SIZE", "질문 " + ask, true, null, null));
             admin(() -> questions.answer(p, jdbc.queryForObject("SELECT ROW_VER FROM CLM_PRODUCT_QNA WHERE PRODUCT_QNA_ID = ?", Integer.class, p), "답 " + said, ROOT));
+            admin(() -> questions.hide(p, jdbc.queryForObject("SELECT ROW_VER FROM CLM_PRODUCT_QNA WHERE PRODUCT_QNA_ID = ?", Integer.class, p), "PERSONAL_INFO_EXPOSED", "번호가 적힘 " + hidden, ROOT));
         }
         assertThat(scan().keySet()).as("찾는 방법이 맞는지: 탈퇴 전에는 모두 찾는다").isEqualTo(what.keySet());
         inTx(() -> withdrawals.onWithdrawn(BASE + 1, NOW.plusHours(5)));
         Map<String, Set<String>> left = scan();
         List<String> bad = left.entrySet().stream().filter(e -> what.get(e.getKey()).startsWith("탈퇴할")).map(e -> what.get(e.getKey()) + " → " + e.getValue()).toList();
         System.out.println("[23] 탈퇴 뒤 남은 것: " + bad);
-        assertThat(left.keySet().stream().filter(m -> what.get(m).startsWith("다른")).count()).as("다른 회원의 글").isEqualTo(10);
+        assertThat(left.keySet().stream().filter(m -> what.get(m).startsWith("다른")).count()).as("다른 회원의 글").isEqualTo(11);
         assertThat(bad).isEmpty();
     }
 }

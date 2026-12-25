@@ -270,19 +270,20 @@ class DisplayIndependentTest {
         });
         assertThat(real).as("테스트 데이터에 할인 중인 상품이 있어야 한다").isNotNull();
         String no = jdbc.queryForObject("SELECT EXHIBITION_NO FROM PRM_EXHIBITION WHERE DISPLAY_STATUS_CD = 'SCHEDULED'", String.class);
-        List<Map<String, Object>> saved = jdbc.queryForList("SELECT STYLE_ID, LOWEST_PRICE_DISCOUNT_RT, CURRENT_DISCOUNT_RT FROM PRD_STYLE");
-        List<Map<String, Object>> colors = jdbc.queryForList("SELECT STYLE_COLOR_ID, COMPARE_BASE_PRICE_AMT p, COMPARE_BASE_FROM_AT f FROM PRD_STYLE_COLOR");
+        List<Map<String, Object>> saved = jdbc.queryForList("SELECT STYLE_ID, MAX_DISPLAY_DISCOUNT_RT FROM PRD_STYLE");
+        List<Map<String, Object>> colors = jdbc.queryForList("SELECT STYLE_COLOR_ID, COMPARISON_BASE_PRICE_AMT p, COMPARISON_PERIOD_START_AT f FROM PRD_STYLE_COLOR");
         try {
-            jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARE_BASE_PRICE_AMT = NULL, COMPARE_BASE_FROM_AT = NULL");
-            jdbc.update("UPDATE PRD_STYLE SET LOWEST_PRICE_DISCOUNT_RT = NULL");
+            jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARISON_BASE_PRICE_AMT = NULL, COMPARISON_PERIOD_START_AT = NULL");
+            jdbc.update("UPDATE PRD_STYLE SET MAX_DISPLAY_DISCOUNT_RT = 0 WHERE MAX_DISPLAY_DISCOUNT_RT IS NOT NULL");
             clock.set(NOW.plusHours(3));
             jobs.publish();
             Integer shown = jdbc.queryForObject("SELECT COUNT(*) FROM PRM_DISPLAY_PUBLISH_HIST WHERE OPEN_VERSION_KEY_VAL IS NOT NULL", Integer.class);
             System.out.println("[23] 할인율 " + real + "% 문구, 할인이 끝난 뒤 공개된 버전 " + shown + " (" + no + ")");
             assertThat(shown).as("할인이 없는데 최대 " + real + "% 문구로 공개됨").isZero();
+            assertThat(jdbc.queryForObject("SELECT DISPLAY_STATUS_CD FROM PRM_EXHIBITION WHERE EXHIBITION_NO = ?", String.class, no)).as("담당자가 고칠 수 있는 상태").isEqualTo("DRAFT");
         } finally {
-            for (Map<String, Object> c : colors) jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARE_BASE_PRICE_AMT = ?, COMPARE_BASE_FROM_AT = ? WHERE STYLE_COLOR_ID = ?", c.get("p"), c.get("f"), c.get("STYLE_COLOR_ID"));
-            for (Map<String, Object> s : saved) jdbc.update("UPDATE PRD_STYLE SET LOWEST_PRICE_DISCOUNT_RT = ? WHERE STYLE_ID = ?", s.get("LOWEST_PRICE_DISCOUNT_RT"), s.get("STYLE_ID"));
+            for (Map<String, Object> c : colors) jdbc.update("UPDATE PRD_STYLE_COLOR SET COMPARISON_BASE_PRICE_AMT = ?, COMPARISON_PERIOD_START_AT = ? WHERE STYLE_COLOR_ID = ?", c.get("p"), c.get("f"), c.get("STYLE_COLOR_ID"));
+            for (Map<String, Object> s : saved) jdbc.update("UPDATE PRD_STYLE SET MAX_DISPLAY_DISCOUNT_RT = ? WHERE STYLE_ID = ?", s.get("MAX_DISPLAY_DISCOUNT_RT"), s.get("STYLE_ID"));
         }
     }
 
