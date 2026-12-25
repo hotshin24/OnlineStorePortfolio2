@@ -20,6 +20,7 @@ def columns():
         if T.N.vno(f) not in (157, 162): continue
         for t, body in re.findall(r'CREATE TABLE (\w+) \((.*?)\n\)', open(f, encoding='utf8').read(), re.S):
             d[t] = [m[1] for l in body.split('\n') if (m := re.match(r'  ([A-Z][A-Z0-9_]+) (?!KEY)', l)) and m[1] not in ('CONSTRAINT', 'PRIMARY', 'UNIQUE', 'KEY') and ' GENERATED ' not in l]
+    d[AL] += ['CURRENCY_CD', 'FOREIGN_AMT']
     return d
 
 
@@ -65,7 +66,7 @@ CASES = [
  ('손실 5만 원 가운데 3만 원, 2만 원 회수', LOSS + REC(-30000, 1) + REC(-20000, 2), 'OK'),
  ('손실 5만 원보다 많은 6만 원을 회수', LOSS + REC(-60000, 1), '규칙'),
  # 대사
- ('S-3 같은 기간의 두 번째 대사 (첫 대사는 끝남)', run(2, 'COMPLETED') + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = @r', 'SETTLEMENT_RUN_ID = 4'), 'OK'),
+ ('S-3 같은 기간의 두 번째 대사 (첫 대사는 끝남)', run(2, 'COMPLETED', DIFFERENCE_CNT=0, DIFFERENCE_AMT=0) + ' SET @r = LAST_INSERT_ID();' + X(RR, 'SUPERSEDED_BY_SETTLEMENT_RUN_ID = @r', 'SETTLEMENT_RUN_ID = 4'), 'OK'),
  ('S-3 같은 기간, 같은 순번의 대사 둘', run(1, 'RUNNING'), 'DB'),
  ('S-3 같은 기간의 대사 둘이 함께 도는 중 (순번 2와 3)', run(2, 'RUNNING') + run(3, 'RUNNING'), 'OK'),
  ('S-3 새 대사가 끝났는데 앞 대사를 대체하지 않음', run(2, 'COMPLETED'), '규칙'),
@@ -104,6 +105,21 @@ CASES += [
  ('손실 청구: 작성한 사람이 승인', X(LC, 'APPROVED_BY_ADMIN_USER_ID = 9', '1=1'), '막힘'),
  ('손실 청구: 승인보다 먼저 청구함', X(LC, "SUBMITTED_DT = '2026-11-28'", '1=1'), '규칙'),
  ('손실 청구: 다른 선적의 상품을 청구', X(LC, ITEM(cargoShipmentItemId=9999), '1=1'), '규칙'),
+ # 외화 회수금과 수수료 (WC-455 A)
+ ('회수: 달러 청구의 회수 줄에 통화와 외화가 비었음', X(AL, 'CURRENCY_CD = NULL, FOREIGN_AMT = NULL', 'ADJUSTMENT_LEDGER_ID = 3') , '규칙'),
+ ('회수: 통화와 외화가 비었고 청구의 외화도 0 (원화만 남음)', X(AL, 'CURRENCY_CD = NULL, FOREIGN_AMT = NULL', 'ADJUSTMENT_LEDGER_ID = 3') + X(LC, 'RECEIVED_FOREIGN_AMT = 0', '1=1'), '막힘'),
+ ('회수: 통장 금액이 1원 다름', X(BK, 'TRANSACTION_AMT = 830001', 'BANK_TRANSACTION_ID = 4'), '규칙'),
+ ('회수: 통장 입금은 맞췄는데 원장의 줄이 다른 은행 거래를 가리킴', X(AL, "LEDGER_KEY_VAL = 'LOSS_RECOVERY:LC2611-0001:OPERATING:OP20261210-9999:2'", 'ADJUSTMENT_LEDGER_ID = 3'), '규칙'),
+ ('회수: 수수료 줄이 없음 (통장은 830,000원)', "DELETE FROM " + AL + " WHERE ADJUSTMENT_LEDGER_ID = 4;", '규칙'),
+ ('회수: 수수료 줄이 없고 회수도 830,000원으로 적음 (수수료를 숨김, 환율은 5% 안)', "DELETE FROM " + AL + " WHERE ADJUSTMENT_LEDGER_ID = 4;" + X(AL, 'ADJUSTMENT_AMT = -830000', 'ADJUSTMENT_LEDGER_ID = 3') + X(LC, 'RECEIVED_KRW_AMT = 830000', '1=1'), 'OK'),
+ ('회수: 환율이 기준율과 10% 다름 (수수료와 통장은 맞음)', X(AL, 'ADJUSTMENT_AMT = -930000', 'ADJUSTMENT_LEDGER_ID = 3') + X(LC, 'RECEIVED_KRW_AMT = 930000', '1=1') + X(BK, 'TRANSACTION_AMT = 920000', 'BANK_TRANSACTION_ID = 4'), '규칙'),
+ ('회수: 기준율을 찾을 수 없는 날의 외화 회수', X(AL, "OCCURRED_AT = '2020-01-02 10:00:00'", 'ADJUSTMENT_LEDGER_ID = 3'), '규칙'),
+ ('회수: 정정 줄의 외화가 원래 줄과 다름', copy(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'CORRECTION:3'", ADJUSTMENT_AMT=840000, FOREIGN_AMT=500, CORRECTION_YN="'Y'", ORIGINAL_ADJUSTMENT_LEDGER_ID=3), '규칙'),
+ ('회수: 수수료를 두 번 적음 (키만 다름)', copy(AL, 'ADJUSTMENT_LEDGER_ID', 4, LEDGER_KEY_VAL="'RECOVERY_FEE:LC2611-0001:OPERATING:OP20261210-0001:2'"), '규칙'),
+ ('회수: 수수료가 다른 청구를 가리킴', X(AL, 'SOURCE_ROW_ID = 9999', 'ADJUSTMENT_LEDGER_ID = 4'), '규칙'),
+ ('회수: 수수료가 회수보다 큼 (통장은 나간 것이 됨)', X(AL, 'ADJUSTMENT_AMT = 850000', 'ADJUSTMENT_LEDGER_ID = 4'), '규칙'),
+ ('회수: 두 번째 입금 400달러 560,000원, 수수료 없음', copy(AL, 'ADJUSTMENT_LEDGER_ID', 3, LEDGER_KEY_VAL="'LOSS_RECOVERY:LC2611-0001:OPERATING:OP20261220-0002:2'", ADJUSTMENT_AMT=-560000, FOREIGN_AMT=-400)
+  + copy(BK, 'BANK_TRANSACTION_ID', 4, BANK_TRANSACTION_NO="'OP20261220-0002'", TRANSACTION_AMT=560000) + X(LC, "RECEIVED_FOREIGN_AMT = 1000, RECEIVED_KRW_AMT = 1400000, LOSS_CLAIM_STATUS_CD = 'RECEIVED', CLOSED_AT = '2026-12-20 12:00:00'", '1=1'), 'OK'),
 ]
 
 if __name__ == '__main__':
