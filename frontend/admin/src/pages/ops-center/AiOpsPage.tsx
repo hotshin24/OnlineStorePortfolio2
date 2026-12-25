@@ -98,7 +98,7 @@ function Today({ t }: { t: OpsToday }) {
         { key: "wait", label: "가장 오래 기다린 허가", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
       ]} />
       {tested > 0 && <p className={form.small}>위 건수에 넣지 않은 가상 고객 시험 {num(tested)}명: 성공 {cnt("SUCCEEDED", true)}, 일부 성공 {cnt("PARTIALLY_SUCCEEDED", true)}, 실패 {cnt("FAILED", true)}, 취소 {cnt("CANCELED", true)}. 토큰과 비용에는 들어 있습니다.</p>}
-      <p className={form.small}>성공은 실행이 끝까지 돌았다는 뜻이고, 답이 맞거나 일을 해냈다는 뜻은 아닙니다. 회의에 참여하지 못한 도우미는 AI를 부르지 않아 성공에도 실패에도 넣지 않습니다. 실행 수는 질문 하나를 1건으로 셉니다. 함께 돈 자식 실행의 호출, 토큰, 비용은 한 번씩만 합계에 들어 있습니다.</p>
+      <p className={form.small}>성공은 실행이 끝까지 돌았다는 뜻이고, 자료를 조회했거나 답이 맞거나 일을 해냈다는 뜻은 아닙니다. 자료를 조회했는지는 실행을 열면 나옵니다. 회의에 참여하지 못한 도우미는 AI를 부르지 않아 성공에도 실패에도 넣지 않습니다. 실행 수는 질문 하나를 1건으로 셉니다. 함께 돈 자식 실행의 호출, 토큰, 비용은 한 번씩만 합계에 들어 있습니다.</p>
       <div className={page.gapTop}>
         <KpiGrid label="오늘의 비용" items={[
           { key: "used", label: "쓴 비용", value: t.settledUsd, format: usd }, { key: "hold", label: "예약", value: t.reservedUsd, format: usd },

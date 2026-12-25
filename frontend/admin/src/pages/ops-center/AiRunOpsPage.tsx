@@ -10,7 +10,7 @@ import { AI_AGENT, AI_BUDGET, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
-import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
+import { clock, fetchOpsRun, gap, ms, notJoined, readingText, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
 import { Forbidden } from "../MenuPage";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
@@ -46,9 +46,10 @@ export function AiRunOpsPage() {
     <>
       {back}
       <div className={page.head}>
-        <h1 className={page.title}>{label(AI_AGENT, run.agentCd)} <AiRunBadge status={run.status} failure={run.failureCd ? { code: run.failureCd } : null} fake={run.fake} /></h1>
+        <h1 className={page.title}>{label(AI_AGENT, run.agentCd)} <AiRunBadge status={run.status} failure={run.failureCd ? { code: run.failureCd } : null} fake={run.fake} />{!absent(run) && readingText(run) && <span className={table.badge}>{readingText(run)}</span>}</h1>
         <p className={page.sub}>실행 번호 {run.runNo} · {run.parentRunNo ? <>자식 {run.childSn} (<Link to={`/ops-center/ai/${encodeURIComponent(run.parentRunNo)}`}>부모 실행 보기</Link>)</> : children.length > 0 ? `부모, 자식 ${children.length}개` : "혼자 돈 실행"}</p>
       </div>
+      {run.reading && run.reading.reasons.length > 0 && <p className={page.muted}>조회하지 못한 자료: {run.reading.reasons.join(", ")}</p>}
       {over ? <p className={page.muted}>끝난 실행이라 다시 묻지 않습니다. 기록을 읽은 때 {clock(readAt)}</p>
         : <RefreshLine seconds={SECONDS} measured={`기록을 DB에서 읽은 때 ${clock(q.data.readAt)}`} stale={q.data.stale} error={!!q.error} note="도는 동안만 다시 묻습니다" paused={paused} onPause={() => setPaused(!paused)} />}
       <section className={page.block} aria-labelledby="run-time">
@@ -78,10 +79,12 @@ export function AiRunOpsPage() {
         <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} />)}</div>
         {all.map((r, i) => (
           <details key={r.runNo} open={i === 0} className={page.gapTop}>
-            <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>
+            <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `${readingText(r) ? `${readingText(r)} · ` : ""}호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>
+            {r !== run && r.reading && r.reading.reasons.length > 0 && <p className={page.muted}>조회하지 못한 자료: {r.reading.reasons.join(", ")}</p>}
             <Calls r={r} from={from} />
           </details>
         ))}
+        <p className={form.small}>조회 상태는 도구를 부른 기록으로 정한 것이고, 답의 글을 만들었는지와는 다릅니다. 실행이 "성공"이어도 자료를 조회하지 않았으면 그렇게 적습니다.</p>
         {children.length > 0 && <p className={form.small}>참여하지 못한 도우미는 권한이나 쓸 수 있는 설정이 없어 AI를 부르지 않았습니다. 실패가 아니고 비용도 없습니다. 이 구분을 넣기 전의 실행에는 기록이 없어 나오지 않습니다.</p>}
       </section>
       <section className={page.block} aria-labelledby="run-info">
