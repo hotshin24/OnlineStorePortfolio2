@@ -358,6 +358,7 @@ ol, ul { list-style: none; }
 .deadlock.s2 .cancel .bad { animation: healed .3s calc(2.4s + var(--i) * .012s) both; } @keyframes healed { to { background: #6f655c; } }
 .cancel > div { position: absolute; left: 1010px; top: 60px; } .cancel > div p { font-size: 48px; font-weight: 700; letter-spacing: -.03em; } .cancel h2 { position: relative; height: 520px; } .cancel h2 span { position: absolute; left: 0; top: 60px; font-size: 84px; font-weight: 800; letter-spacing: -.04em; }
 .cancel h2 b { position: absolute; left: 190px; top: 0; font: 400 520px/1 "Old Standard TT", serif; letter-spacing: -.06em; } .c0 { color: #ff4a3d; } .deadlock.s2 .c0 { animation: hide .2s 3.4s both; } .c1 { opacity: 0; } .deadlock.s2 .c1 { animation: show .2s 3.4s both; } @keyframes hide { to { opacity: 0; } }
+.cancel > div .ckept { margin-top: 26px; font-size: 44px; color: #c9beb0; }
 .cancel .cfix { font-size: 60px !important; font-weight: 800 !important; } .cancel .foot { bottom: 50px; } .deadlock.s2 .tags { z-index: 2; }
 
 /* AI는 멈춰 있고 주문은 끝난다: 실제 속도 */

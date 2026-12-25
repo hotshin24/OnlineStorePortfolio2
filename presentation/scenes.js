@@ -155,7 +155,7 @@
       html: (s, deck) => `${dots(s.total, s.failed)}
         <div class="board"><p>${t(s.line)}</p><h2><span>${t(s.label)}</span><b class="was">${s.failed.toLocaleString("en")}</b><b class="now">${t(s.after)}</b></h2><p class="fix">${t(s.fix)}</p></div>
         <p class="foot">${t(s.small)}</p>
-        ${s.cancel ? `<div class="cancel"><ol>${[...Array(100).keys()].map((i) => `<li class="${i < Number(s.cancel.before) ? "bad" : ""}" style="--i:${i}"></li>`).join("")}</ol><div><p>${t(s.cancel.line)}</p><h2><span>${t(s.cancel.label)}</span><b class="c0">${t(s.cancel.before)}</b><b class="c1">${t(s.cancel.after)}</b></h2><p class="cfix">${t(s.cancel.fix)}</p></div><p class="foot">${t(s.cancel.small)}</p></div>` : ""}${tags(s, deck)}`,
+        ${s.cancel ? `<div class="cancel"><ol>${[...Array(100).keys()].map((i) => `<li class="${i < Number(s.cancel.before) ? "bad" : ""}" style="--i:${i}"></li>`).join("")}</ol><div><p>${t(s.cancel.line)}</p><h2><span>${t(s.cancel.label)}</span><b class="c0">${t(s.cancel.before)}</b><b class="c1">${t(s.cancel.after)}</b></h2><p class="cfix">${t(s.cancel.fix)}</p><p class="ckept">${t(s.cancel.kept)}</p></div><p class="foot">${t(s.cancel.small)}</p></div>` : ""}${tags(s, deck)}`,
     },
 
     inside: {

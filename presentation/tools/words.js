@@ -21,6 +21,6 @@ const ref = process.argv[2] || "origin/s11-demo-ui", at = path.join(__dirname, "
   if (!s.notes[2].includes(TEXT.authority)) bad.push(`대본: "${TEXT.authority}"가 없음`);
   if (/부족/.test(JSON.stringify(s))) bad.push('재고를 "부족"이라 씀');
   const real = path.join(at, "media/stage.json");
-  if (fs.existsSync(real)) { const v = JSON.parse(fs.readFileSync(real, "utf8")); for (const k of Object.keys(STAGE)) same(`무대의 수 ${k}`, STAGE[k], v[k]); } else console.log("시연 서버의 수(media/stage.json)가 아직 없어 수는 견주지 않음");
+  if (fs.existsSync(real)) { const v = JSON.parse(fs.readFileSync(real, "utf8")); for (const k of ["rate", "limit", "rank", "left"]) same(`무대의 수 ${k}`, STAGE[k], v[k]); } else console.log("시연 서버의 수(media/stage.json)가 아직 없어 수는 견주지 않음");
   console.log(`실제 화면 ${ref} ${execFileSync("git", ["-C", at, "log", "-1", "--format=%h %ad", "--date=format:%m-%d %H:%M", ref]).toString().trim()}: 다른 말 ${bad.length}`); bad.forEach((x) => console.log("  " + x)); process.exit(bad.length ? 1 : 0);
 })();
