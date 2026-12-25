@@ -6,8 +6,11 @@ import type { Actions } from "./purchaseOrders";
 // 합계, 차이, 막는 까닭, 할 수 있는 일은 모두 서버 값이다. 화면은 더하거나 짐작하지 않는다.
 
 type Opt<T> = T | null;
-/** DB면 실제 장부에서 읽은 숫자. 그 밖이거나 빠졌으면 화면이 "시험용 가짜 자료"로 보인다 (승인 조건 8) */
-export type Sourced = { dataSourceCd?: string };
+/**
+ * DB면 우리 장부에서 읽은 숫자. 그 밖이거나 빠졌으면 화면이 "시험용 가짜 자료"로 보인다 (승인 조건 8).
+ * 장부에 있어도 가짜 결제사·은행·택배사가 만든 줄이면 실제로 오간 돈이 아니다. N이라고 밝힌 때만 가짜 업체가 없는 것으로 본다
+ */
+export type Sourced = { dataSourceCd?: string; fakeVendorYn?: string };
 
 export type ClosingRow = {
   closingYm: string; settlementClosingStatusCd: string; preClosedAt?: Opt<string>; /** 배치가 했으면 비어 있다 */ preClosedByAdminNm?: Opt<string>; closedAt?: Opt<string>; closedByAdminNm?: Opt<string>;
@@ -39,7 +42,7 @@ export type ItemCost = {
 export type ItemCostPage = Sourced & { page: number; size: number; totalCnt: number; items: ItemCost[] };
 
 export type Difference = {
-  reconciliationDifferenceId: number; reconciliationKindCd: string; counterpartNm?: Opt<string>; differenceTypeCd: string; differenceStatusCd: string; targetText: string; paymentNo?: Opt<string>; shipmentRequestId?: Opt<number>;
+  reconciliationDifferenceId: number; fakeVendorYn?: string; reconciliationKindCd: string; counterpartNm?: Opt<string>; differenceTypeCd: string; differenceStatusCd: string; targetText: string; paymentNo?: Opt<string>; shipmentRequestId?: Opt<number>;
   ourAmt?: Opt<number>; counterpartAmt?: Opt<number>; ourVal?: Opt<string>; counterpartVal?: Opt<string>; differenceAmt: number; firstOurAmt?: Opt<number>; firstCounterpartAmt?: Opt<number>;
   firstDetectedAt: string; lastDetectedAt: string; detectedCnt: number; recurrenceSn: number; previousReconciliationDifferenceId?: Opt<number>; responsibleAdminUserId?: Opt<number>; responsibleAdminNm?: Opt<string>;
   differenceResolutionCd?: Opt<string>; resolvedAt?: Opt<string>; handlingMemoCn?: Opt<string>; rowVer: number;

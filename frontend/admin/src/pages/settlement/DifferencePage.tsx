@@ -8,7 +8,7 @@ import { date, num } from "../../lib/format";
 import { DIFFERENCE_KEYS, fetchDifferences, side, signed } from "../../lib/settlement";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { DifferenceDialog } from "./DifferenceDialog";
-import { Again, DataTable, EmptyRow, NotReady, SourceNote } from "./SettlementParts";
+import { Again, DataTable, EmptyRow, FakeVendor, NotReady, SourceNote } from "./SettlementParts";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -49,7 +49,7 @@ export function DifferencePage() {
           <DataTable label="차이 건 목록" heads={HEADS}>
             {data.items.length === 0 ? <EmptyRow cols={HEADS.length}>조건에 맞는 차이 건이 없습니다.</EmptyRow> : data.items.map((d) => (
               <tr key={d.reconciliationDifferenceId}>
-                <td>{label(RECONCILIATION_KIND, d.reconciliationKindCd)}<br /><span className={styles.muted}>{d.counterpartNm}</span></td><td>{label(DIFFERENCE_TYPE, d.differenceTypeCd)} <Again d={d} /></td><td className={table.nowrap}>{d.targetText}</td>
+                <td>{label(RECONCILIATION_KIND, d.reconciliationKindCd)}<br /><span className={styles.muted}>{d.counterpartNm}</span> <FakeVendor d={d} /></td><td>{label(DIFFERENCE_TYPE, d.differenceTypeCd)} <Again d={d} /></td><td className={table.nowrap}>{d.targetText}</td>
                 <td className={table.num}>{side(d.ourAmt, d.ourVal)}</td><td className={table.num}>{side(d.counterpartAmt, d.counterpartVal)}</td><td className={table.num}>{signed(d.differenceAmt)}</td>
                 <td className={table.nowrap}>{date(d.firstDetectedAt)}</td><td className={table.nowrap}>{date(d.lastDetectedAt)}</td><td className={table.num}>{num(d.detectedCnt)}번</td><td className={table.nowrap}>{d.responsibleAdminNm ?? "-"}</td>
                 <td className={table.nowrap}><span className={table.badge}>{label(DIFFERENCE_STATUS, d.differenceStatusCd)}</span></td>

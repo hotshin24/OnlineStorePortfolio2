@@ -68,11 +68,15 @@ test("월 마감: 막는 것이 맨 위에 보이고, 모르는 원가는 0원�
   await clean(page);
 });
 
-test("실제 DB의 숫자면 가짜 자료 글이 없다", async ({ page }) => {
-  await closing(page, FINANCE, detail({ dataSourceCd: "DB" }));
+test("장부의 숫자라도 가짜 업체의 줄이 있으면 실제로 오간 돈이 아니라고 알린다", async ({ page }) => {
+  const s = await closing(page, FINANCE, detail({ dataSourceCd: "DB" }));   // 서버가 밝히지 않아도 알린다
   await goClosing(page);
-  await expect(page.getByText("실제 DB에서 읽은 숫자입니다.")).toBeVisible();
+  await expect(page.getByText("실제로 오간 돈이 아닙니다.")).toBeVisible();
   await expect(page.getByText("시험용 가짜 자료")).toHaveCount(0);
+  s.d = detail({ dataSourceCd: "DB", fakeVendorYn: "N" });
+  await page.reload();
+  await expect(page.getByText("장부에서 읽은 숫자입니다.")).toBeVisible();
+  await expect(page.getByText("실제로 오간 돈이 아닙니다.")).toHaveCount(0);
 });
 
 test("마감: 차이가 남으면 까닭을 적어야 하고, 두 번 눌러도 한 번이며, 서버가 막으면 글이 남는다", async ({ page }) => {
