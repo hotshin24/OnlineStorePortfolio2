@@ -35,7 +35,7 @@ class DisplayFlowService {
     static final int REASON_MAX = 167;
     static final String DISCOUNT_BASIS = "discountBasis";
     static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final int SCHEMA_VERSION = 1;
+    private static final int SCHEMA_VERSION = 2;   // 2: 노출 대상 targets (있을 때만)
 
     private final DisplayMapper mapper;
     private final StatusHistory history;

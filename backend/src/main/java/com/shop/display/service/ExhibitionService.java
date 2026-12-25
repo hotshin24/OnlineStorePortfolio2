@@ -8,6 +8,7 @@ import com.shop.common.photo.PhotoSanitizer;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import com.shop.common.web.SalesChannel;
+import com.shop.display.audience.AudienceService;
 import com.shop.display.domain.DisplayRows.*;
 import com.shop.display.mapper.DisplayMapper;
 import com.shop.product.domain.ProductCard;
@@ -48,14 +49,16 @@ public class ExhibitionService {
     private final ProductQueryService products;
     private final PhotoSanitizer sanitizer;
     private final MediaStorage storage;
+    private final AudienceService audience;
 
-    public ExhibitionService(DisplayMapper mapper, DisplayFlowService flow, NamedLock locks, ProductQueryService products, PhotoSanitizer sanitizer, MediaStorage storage) {
+    public ExhibitionService(DisplayMapper mapper, DisplayFlowService flow, NamedLock locks, ProductQueryService products, PhotoSanitizer sanitizer, MediaStorage storage, AudienceService audience) {
         this.mapper = mapper;
         this.flow = flow;
         this.locks = locks;
         this.products = products;
         this.sanitizer = sanitizer;
         this.storage = storage;
+        this.audience = audience;
     }
 
     // ---------------------------------------------------------------- 저장
@@ -91,6 +94,16 @@ public class ExhibitionService {
         sections(e, mapper.findSections(id), now);
         f.startAt = e.displayStartAt;
         f.endAt = e.displayEndAt;
+        flow.saved(KIND, f, adminUserId, now);
+    }
+
+    /** 누구에게 보일지만 고친다. 내용과 같이 승인받아야 고객에게 쓰인다: 공개 중이면 검수 대기로 가고, 그동안은 앞서 승인한 대상이 쓰인다 */
+    @Transactional
+    public void targets(long id, List<AudienceService.TargetInput> targets, Integer rowVersion, long adminUserId) {
+        LocalDateTime now = flow.now();
+        Flow f = flow.lock(KIND, id, rowVersion);
+        DisplayFlowService.requireEditable(f);
+        audience.replace(id, targets, adminUserId, now);
         flow.saved(KIND, f, adminUserId, now);
     }
 
@@ -235,6 +248,7 @@ public class ExhibitionService {
     public void approve(long id, Integer rowVersion, String reason, String detail, long adminUserId) {
         Flow f = flow.lock(KIND, id, rowVersion);
         flow.requireApprovable(KIND, f, adminUserId);
+        audience.requireNoTagDiscount(id, flow.now());
         Exhibition e = load(id);
         Discount d = discount(channels(e), styleNos(e));
         if (e.benefitMaxDiscountRt != null && e.benefitMaxDiscountRt.compareTo(BigDecimal.valueOf(d.maxRt)) > 0)
@@ -277,6 +291,7 @@ public class ExhibitionService {
         e.sections = mapper.findSections(id);
         Map<Long, List<Item>> items = mapper.findItems(id).stream().collect(Collectors.groupingBy(i -> i.exhibitionSectionId));
         for (Section s : e.sections) s.items = items.getOrDefault(s.exhibitionSectionId, List.of());
+        e.targets = audience.targets(id);
         return e;
     }
 
@@ -349,6 +364,7 @@ public class ExhibitionService {
         out.put("endAt", e.displayEndAt == null ? null : e.displayEndAt.toString());
         out.put("channels", tree(e.displayChannelJson));
         out.put("detailPriority", e.detailPagePrioritySn);
+        if (!e.targets.isEmpty()) out.put("targets", AudienceService.content(e.targets));
         List<Map<String, Object>> sections = new ArrayList<>();
         for (Section s : e.sections) {
             if (!"Y".equals(s.useYn)) continue;
@@ -426,6 +442,7 @@ public class ExhibitionService {
         out.put("channels", tree(e.displayChannelJson));
         out.put("detailPage", "Y".equals(e.detailPageDisplayYn));
         out.put("detailPriority", e.detailPagePrioritySn);
+        out.put("targets", e.targets);
         out.putAll(flow.head(KIND, f, adminUserId, permissions));
         Map<String, ProductCard> cards = cards(e, e.sections.stream().flatMap(s -> s.items.stream()).map(i -> i.styleNo).distinct().toList()).stream().collect(Collectors.toMap(c -> c.styleNo, Function.identity()));
         List<Map<String, Object>> sections = new ArrayList<>();

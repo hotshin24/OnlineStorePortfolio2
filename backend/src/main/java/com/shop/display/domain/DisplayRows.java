@@ -78,6 +78,7 @@ public final class DisplayRows {
         public Integer detailPagePrioritySn;
         public Long writtenByAdminUserId;
         public int rowVer;
+        public List<com.shop.display.audience.AudienceMapper.TargetRow> targets = List.of();
         public List<Section> sections = new ArrayList<>();
     }
 
