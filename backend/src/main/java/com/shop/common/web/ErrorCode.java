@@ -4,6 +4,10 @@ import org.springframework.http.HttpStatus;
 
 /** API 오류 응답의 code 값과 HTTP 상태. */
 public enum ErrorCode {
+    POINT_NOT_ENOUGH(HttpStatus.CONFLICT),          // 쓸 수 있는 적립금이 모자람. availableAmt (2차 적립금)
+    POINT_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),  // 같은 요청 번호로 다른 금액
+    POINT_APPROVAL_REQUIRED(HttpStatus.CONFLICT),   // 관리자 지급에 다른 관리자의 승인이 필요함 (PYC-230 A)
+
     ROW_VERSION_CONFLICT(HttpStatus.CONFLICT),          // 행 버전 충돌
     LOCK_CONFLICT_RETRY(HttpStatus.CONFLICT),           // 교착·잠금 대기 초과가 다시 시도 뒤에도 남음. 같은 요청(요청 키)으로 다시 보내면 안전 (구현 IM-974 A)
     DUPLICATE(HttpStatus.CONFLICT),                     // UK 중복
