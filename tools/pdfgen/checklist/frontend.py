@@ -15,7 +15,7 @@ from html import escape
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 DAY = '2026-12-25'
-HEAD = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
+HEAD = os.environ.get('CHECK_HEAD') or subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()
 
 
 def nfc_list(d):
@@ -153,7 +153,7 @@ MEASURED = [
 REMAIN = [
     ('사이즈 안내 문구', '관리자가 SKU에 적은 안내 문구(PC-148 A)가 고객 상품 상세에 나오지 않음. 태그 트리 초안은 docs/화면초안_사이즈안내_6번_2026-12-25.md', '작음', '사용자 답 대기 (사이즈안내-1)'),
     ('컬러마다 다른 실측', '서버는 컬러별 실측표를 주지만 화면은 상품 하나의 표만 보임', '작음', '사용자 답 대기 (대기-44)'),
-    ('로그인이 풀릴 때 쓰던 글', '내 계정에서 로그인이 풀리면 안의 화면을 떼어 내, 쓰던 반품 신청·내 정보·주소가 사라짐. 코드로만 본 것', '작음', '발표 뒤 (21번이 찾음)'),
+    ('로그인이 풀릴 때 쓰던 글', '내 계정에서 로그인이 풀리면 안의 화면을 떼어 내, 쓰던 반품 신청·내 정보·주소가 사라짐. 코드로만 본 것', '작음', '여덟 번째 묶음에서 고침, 시험 중 (STB-97)'),
 ]
 
 

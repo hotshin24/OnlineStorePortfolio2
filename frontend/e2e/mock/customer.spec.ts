@@ -323,3 +323,14 @@ test("체크아웃에서 로그인이 풀린 뒤 다른 회원이 로그인하�
   await submitLogin(page, "u@monowave.test", "Test1234!", page.getByRole("dialog", { name: "Sign In" }));
   await expect(page.getByLabel("Mobile number*")).toHaveValue("");
 });
+
+test("실측표: 고른 컬러에 따로 있으면 그 컬러의 값, 없으면 스타일의 값 (STB-106)", async ({ page }) => {
+  await page.goto(`${CUSTOMER}/products/MOCK006?color=NV`);
+  await page.getByRole("link", { name: "Size guide" }).click();
+  const t = page.getByRole("table", { name: /Garment measurements/ });
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("66");
+  await expect(t).toContainText("Navy");
+  await page.getByRole("button", { name: "Cream" }).click();
+  await expect(t.getByRole("row", { name: /^XL/ })).toContainText("68");
+  await expect(t).not.toContainText("Navy");
+});
