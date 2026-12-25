@@ -77,6 +77,8 @@ class DailyCheckMonitorTest {
     @Autowired InventoryCheckMapper inv;
     @Autowired MemberAccountMapper mbr;
     @Autowired OrderDailyCheckService ordBatch;
+    @Autowired SumChecks sums;
+    private final BatchRunner.BatchContext quiet = org.mockito.Mockito.mock(BatchRunner.BatchContext.class, i -> i.getMethod().getName().equals("now") ? java.time.LocalDateTime.of(2026, 12, 6, 12, 0) : org.mockito.Mockito.RETURNS_DEFAULTS.answer(i));
     @Autowired PaymentDailyCheckService payBatch;
     @Autowired DeliveryDailyCheckService dlvBatch;
     @Autowired InventoryReconService invBatch;
@@ -187,6 +189,7 @@ class DailyCheckMonitorTest {
     private Map<String, Long> allCounts() {
         Map<String, Long> all = new LinkedHashMap<>();
         all.putAll(counts(OrderDailyCheckService.RULES, ord::countCheck));
+        for (SumChecks.Rule r : SumChecks.ORDER) if (CASES.containsKey(r.code())) all.put(r.code(), sums.check(quiet, new SumChecks.Rule(r.code(), r.table(), r.idCol(), 2), new LinkedHashMap<>()));   // 번호로 나눠 보는 규칙 (STB-30 C)
         all.putAll(counts(PaymentDailyCheckService.RULES, pay::countCheck));
         all.putAll(counts(DeliveryDailyCheckService.RULES, dlv::countCheck));
         all.putAll(counts(InventoryReconService.RULES, inv::countCheck));
