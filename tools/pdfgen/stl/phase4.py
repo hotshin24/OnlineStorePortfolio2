@@ -300,6 +300,12 @@ EXTRA_GROUPS[_acc] = _ag[:5] + (vals(*[v[:4] for v in _ag[5]],
     ('PREPAID_EXPENSE', '선급비용', 'Prepaid Expense', '차변. 상자는 나갔지만 아직 비용으로 넣지 않은 운임(월 잔액의 미인식 운임과 같은 금액) [확인 필요: 회계] (WC-458 A)'),
     ('OTHER_PAYABLE', '미지급금', 'Other Payable', '대변. 택배사, 알림 업체처럼 물건값이 아닌 청구의 줄 돈. 물건값은 외상매입금 [확인 필요: 회계] (WC-458 A)'),
     ('OTHER_INCOME', '기타 수익', 'Other Income', '대변. 고객에게 받은 수선비와 거두지 못한 적립금만큼 덜 돌려준 금액. 상품값도 배송비도 아님 [확인 필요: 회계] (WC-473 A)')),)
+# 회계 기준 버전 (WC-474 A, 사용자 2026-12-25 16:20)
+_x = _t('MONTHLY_CLOSING')
+_add(_x, _x['cols'][0][0], [('ACCOUNTING_POLICY_VER', '회계 기준 버전', 'Accounting Policy Version', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '그 달의 금액과 전기 자료를 만든 회계 기준. 회계 검토 전은 `TEMP-1`처럼, 검토가 끝난 것은 `V1`처럼 적는다. 기준의 내용(계정의 짝, 끝수, 매출을 빼는 때, 근거, 검토한 사람과 날)은 버전마다 서버의 파일 하나에 있고 옛 파일은 고치지 않는다. 가마감 전에는 NULL')])
+_x['check'] += ["`ACCOUNTING_POLICY_VER IS NULL OR REGEXP_LIKE(ACCOUNTING_POLICY_VER, '^(TEMP-|V)[1-9][0-9]*$')` (`TEMP-숫자`와 `V숫자`만, WC-474 A)",
+ "`SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' OR ACCOUNTING_POLICY_VER IS NOT NULL` (가마감한 달은 기준이 있음, WC-474 A)",
+ "`(HANDED_OVER_AT IS NULL AND FINALIZED_AT IS NULL) OR (ACCOUNTING_POLICY_VER IS NOT NULL AND REGEXP_LIKE(ACCOUNTING_POLICY_VER, '^V[1-9][0-9]*$'))` (검토가 끝난 기준만 회계 전달과 결산 확정, WC-474 A)"]
 # --- 정산 달 다시 열기 (WC-460 A, 사용자 2026-12-25 15:30). 다시 열 때마다 한 줄이라 모든 버전과 앞뒤 금액이 남는다
 _x = _t('MONTHLY_CLOSING')
 _add(_x, _x['cols'][0][0], [('CLOSING_VERSION_NO', '마감 버전 번호', 'Closing Version Number', 'INT', 'N', '0', 'CK (0 이상), CK (테이블 수준)', '0 = 아직 가마감하지 않음. 처음 가마감하면 1, 다시 연 뒤 다시 가마감할 때마다 1씩 오른다. 줄지 않는다 (WC-460 A)')])
@@ -321,7 +327,9 @@ _q = dict(t='SCM_SETTLEMENT_CLOSING_REOPENING', ko='정산 달 다시 열기', e
   ('마감 버전', [
    ('BEFORE_CLOSING_STATUS_CD', '열기 전 마감 상태 코드', 'Before Closing Status Code', 'VARCHAR(20)', 'N', '', 'CK (테이블 수준)', '가마감 또는 마감. 정산 마감 상태 그룹의 값'),
    ('BEFORE_CLOSING_VERSION_NO', '열기 전 마감 버전 번호', 'Before Closing Version Number', 'INT', 'N', '', 'CK (1 이상)', '요청할 때 본 버전. 승인할 때 달라졌으면 승인을 막는다'),
+   ('BEFORE_ACCOUNTING_POLICY_VER', '열기 전 회계 기준 버전', 'Before Accounting Policy Version', 'VARCHAR(20)', 'N', '', 'CK (형식)', '앞 금액을 만든 회계 기준. 월 마감 행에서 복사 (WC-474 A)'),
    ('AFTER_CLOSING_VERSION_NO', '다시 가마감한 버전 번호', 'After Closing Version Number', 'INT', 'Y', '', 'CK (테이블 수준)', '다시 가마감하면 앞 버전 + 1'),
+   ('AFTER_ACCOUNTING_POLICY_VER', '다시 가마감한 회계 기준 버전', 'After Accounting Policy Version', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '뒤 금액을 만든 회계 기준. 앞과 같으면 자료만 바뀐 것이고, 다르면 기준이 바뀐 것이다. 월 마감의 지금 버전과 같아야 한다 (WC-474 A)'),
   ]),
   ('요청', [
    ('REQUEST_REASON_CN', '요청 사유', 'Request Reason', 'VARCHAR(334)', 'N', '', '', '예: 1월 택배 청구서가 2월 3일에 옴'),
@@ -352,6 +360,8 @@ _q = dict(t='SCM_SETTLEMENT_CLOSING_REOPENING', ko='정산 달 다시 열기', e
   "`CLOSING_REOPENING_STATUS_CD NOT IN ('REJECTED', 'WITHDRAWN') OR DECISION_REASON_CN IS NOT NULL` (반려와 거둠은 까닭 필수)",
   "`(CLOSING_REOPENING_STATUS_CD = 'RECLOSED') = (RECLOSED_AT IS NOT NULL) AND (RECLOSED_AT IS NULL) = (AFTER_CLOSING_VERSION_NO IS NULL) AND (RECLOSED_AT IS NOT NULL OR RECLOSED_BY_ADMIN_USER_ID IS NULL)` (다시 가마감하면 시각과 버전이 함께)",
   "`(RECLOSED_AT IS NULL) = (AFTER_NET_REVENUE_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_COST_OF_SALES_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_EXPENSE_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_DEBIT_TOTAL_AMT IS NULL) AND (RECLOSED_AT IS NULL) = (AFTER_ACCOUNT_AMT_JSON IS NULL)` (뒤의 금액 다섯은 함께)",
+  "`(RECLOSED_AT IS NULL) = (AFTER_ACCOUNTING_POLICY_VER IS NULL)` (다시 가마감하면 기준도 함께, WC-474 A)",
+  "`REGEXP_LIKE(BEFORE_ACCOUNTING_POLICY_VER, '^(TEMP-|V)[1-9][0-9]*$') AND (AFTER_ACCOUNTING_POLICY_VER IS NULL OR REGEXP_LIKE(AFTER_ACCOUNTING_POLICY_VER, '^(TEMP-|V)[1-9][0-9]*$'))` (`TEMP-숫자`와 `V숫자`만)",
   "`AFTER_CLOSING_VERSION_NO IS NULL OR AFTER_CLOSING_VERSION_NO = BEFORE_CLOSING_VERSION_NO + 1` (버전은 하나씩 오름)",
   "`(DECIDED_AT IS NULL OR DECIDED_AT >= REQUESTED_AT) AND (RECLOSED_AT IS NULL OR RECLOSED_AT >= DECIDED_AT)` (요청 → 판단 → 다시 가마감의 차례)",
   "`JSON_TYPE(BEFORE_ACCOUNT_AMT_JSON) = 'OBJECT' AND (AFTER_ACCOUNT_AMT_JSON IS NULL OR JSON_TYPE(AFTER_ACCOUNT_AMT_JSON) = 'OBJECT') AND (EVIDENCE_JSON IS NULL OR (JSON_TYPE(EVIDENCE_JSON) = 'ARRAY' AND JSON_LENGTH(EVIDENCE_JSON) >= 1))`"],
@@ -396,7 +406,7 @@ P4_LATE_GROUPS2 = ('ADJUSTMENT_REQUEST_STATUS_CD',)  # 번호는 맨 뒤
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
 P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 26, 'ADJUSTMENT_REQUEST': 32, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 25, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
-  'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 23, 'CLOSING_REOPENING': 33, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
+  'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 24, 'CLOSING_REOPENING': 35, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
 assert len(T) == 22
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
 assert not _bad, _bad
