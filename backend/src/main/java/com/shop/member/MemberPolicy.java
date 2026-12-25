@@ -73,7 +73,7 @@ public class MemberPolicy {
     public boolean wishPriceDropSend() { return "Y".equals(p.text(PolicyKey.MEMBER_WISH_PRICE_DROP_SEND_YN)); }
     public Duration unsubscribeLinkValidity() { return p.duration(PolicyKey.MEMBER_UNSUBSCRIBE_LINK_VALID_PERIOD); }
     /** 임직원의 한 해 할인 한도. 그해 한도 행을 만들 때 복사한다 (C-331 조건부 A) */
-    public int employeeAnnualDiscountLimit() { return p.number(PolicyKey.MEMBER_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_AMT); }
+    public int employeeAnnualDiscountLimit() { return p.number(PolicyKey.MEMBER_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT); }
     public int employeeReverificationAlertDays() { return p.number(PolicyKey.MEMBER_EMPLOYEE_REVERIFICATION_ALERT_DAYS); }
     public Duration employeeEmailCodeValidity() { return p.duration(PolicyKey.SYS_VERIFICATION_EXPIRY_EMPLOYEE_EMAIL); }
     public int employeeEmailAttemptLimit() { return p.number(PolicyKey.SYS_VERIFICATION_ATTEMPT_LIMIT_EMPLOYEE_EMAIL); }

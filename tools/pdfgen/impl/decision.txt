@@ -28522,7 +28522,7 @@ C-316 A는 "최근 90일에 실제로 막은 날수 + 이번에 막을 날수가
 #reason 선택지를 내지 않고 구현이 정했다(기록 주).
 #choice 해당 없음 (구현이 정함)
 #answer 질문 없음. 설계 결정은 C-332 A~C-336 조건부 A, C-351 A, NS-132 A
-#apply 서버 `member/eligibility/`(`EmployeeService`, `EmployeeTerminationService`, `EmployeeEmailDomains`, `EmployeeOrderGuard`), 작업 75 `MBR_EMPLOYEE_EXPIRY`(V238). 회사 메일의 @ 뒤 글자가 목록과 처음부터 끝까지 같을 때만 인증번호를 보낸다. 구현이 정한 것: 거짓 인증이나 강제 취소로 끝난 회원은 스스로 다시 인증하지 못한다(푸는 기능은 없음). 이미 다른 까닭으로 보류된 주문은 그 보류를 바꾸지 않는다. 종료 안내는 만료일 때만 보낸다. 동의 글의 버전이 비어 있으면 인증을 열지 않는다(세무 확인 전). 임직원 할인을 주문 금액에서 빼는 계산은 이 결정에 들어 있지 않고 아직 없다. DB 시험 전이다.
+#apply 서버 `member/eligibility/`(`EmployeeService`, `EmployeeTerminationService`, `EmployeeEmailDomains`, `EmployeeOrderGuard`), 작업 75 `MBR_EMPLOYEE_EXPIRY`(V238). 회사 메일의 @ 뒤 글자가 목록과 처음부터 끝까지 같을 때만 인증번호를 보낸다. 거짓 인증이나 강제 취소로 끝난 회원이 다시 인증할 길은 확정되지 않았다(회원 C-352, 답 대기). 답이 오기 전까지 스스로는 다시 인증하지 못하게 막아 두었다. 구현이 정한 것: 이미 다른 까닭으로 보류된 주문은 그 보류를 바꾸지 않는다. 종료 안내는 만료일 때만 보낸다. 동의 글의 버전이 비어 있으면 인증을 열지 않는다(세무 확인 전). 임직원 할인을 주문 금액에서 빼고 한도를 잡는 것은 16번의 `order/discount/EmployeeDiscount`, `EmployeeLimits`이고, 이 서버의 `EmployeeService.usable`과 이어야 심사 중인 회원에게 새 할인이 나가지 않는다. DB 시험 전이다.
 
 @@IM-1521
 #title 병합 서류의 파기 작업과 보관 연장을 서버에서 처리하는 방식
