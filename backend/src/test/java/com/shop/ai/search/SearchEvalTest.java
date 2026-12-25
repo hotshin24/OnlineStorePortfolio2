@@ -53,6 +53,7 @@ class SearchEvalTest {
     @Autowired DataSource db;
 
     @Test
+    @org.junit.jupiter.api.condition.DisabledIf("hiddenReady")
     @DisplayName("조율용 질문 24개를 데모 상품에서 찾아 방법마다의 차례를 적는다. 방법이 달라도 찾은 상품과 수는 같다")
     void write() throws Exception {
         demo();
@@ -95,6 +96,44 @@ class SearchEvalTest {
         System.out.println("EVAL_MS 조건 거르기와 DB 읽기 " + spread(read));
         took.forEach((m, t) -> System.out.println("EVAL_MS 차례 " + m + " " + spread(t)));
     }
+
+    /**
+     * 숨긴 질문의 한 번뿐인 시험. 파일은 돌리는 날에만 넣고, 번호·조건·짧은 영어 말만 있다. 질문의 글과 정답은 없고 출력에도 번호와 품번만 남는다.
+     * 방식은 미리 정한 하나와 지금 방식뿐이다 (4번, 2026-12-25: 의미만, bge-m3 8비트)
+     */
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIf("hiddenReady")
+    @DisplayName("숨긴 질문: 정해 둔 방식 하나와 지금 방식의 앞 20개만 적는다")
+    void hidden() throws Exception {
+        demo();
+        ProductSearch search = new ProductSearch(products);
+        JsonMapper json = JsonMapper.builder().build();
+        Map<String, List<String>> now = new LinkedHashMap<>(), chosen = new LinkedHashMap<>();
+        TextEmbedder e = TextEmbedder.open(Path.of(System.getenv("SHOP_AI_MODELS_DIR")), "bge-m3-int8", 2);
+        try (MeaningOrder m = new MeaningOrder(() -> e, new FileVectorStore(null), 0)) {
+            List<HitOrder.Doc> docs = ProductSearch.docs(search.search(SearchState.EMPTY, false, false, Integer.MAX_VALUE).hits());
+            assertThat(m.prepare(docs)).isEqualTo(docs.size());
+            for (JsonNode q : json.readTree(Files.readString(HIDDEN))) {
+                String id = q.path("id").asString(), wish = q.path("wish").asString();
+                assertThat(q.propertyNames()).as(id + ": 질문의 글과 정답을 넣지 않는다").containsExactlyInAnyOrder("id", "cond", "wish");
+                assertThat(wish).as(id).isNotBlank();
+                List<Hit> hits = search.search(state(q.path("cond")), false, false, Integer.MAX_VALUE).hits();
+                // ranked()는 실패하면 지금 차례를 돌려주므로 점수를 먼저 셈해 조용한 실패를 막는다
+                assertThat(m.scores(wish, ProductSearch.docs(hits))).as(id).hasSize(hits.size());
+                List<Hit> ranked = ProductSearch.ranked(hits, wish, m);
+                assertThat(ranked).as(id).containsExactlyInAnyOrderElementsOf(hits);
+                now.put(id, hits.stream().map(Hit::styleNo).limit(K).toList());
+                chosen.put(id, ranked.stream().map(Hit::styleNo).limit(K).toList());
+            }
+        }
+        Path dir = Files.createDirectories(Path.of("build/test-results/test"));
+        Files.writeString(dir.resolve("hidden_newest.json"), json.writeValueAsString(now));
+        Files.writeString(dir.resolve("hidden_meaning_bge-m3-int8.json"), json.writeValueAsString(chosen));
+    }
+
+    private static final Path HIDDEN = Path.of("../tools/search_eval/hidden_run.json");
+
+    static boolean hiddenReady() { return Files.exists(HIDDEN); }
 
     private final List<MeaningOrder> open = new java.util.ArrayList<>();
 
