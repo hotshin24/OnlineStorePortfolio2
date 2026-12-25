@@ -26,14 +26,23 @@ async function pick(page: Page, name = "Search with a photo", file: string | { n
   await page.getByRole("button", { name }).click();
   await (await chooser).setFiles(file);
 }
+/** 고객이 직접 고르기: 상자를 조금 줄인다 */
+const crop = (page: Page) => page.getByRole("button", { name: "Resize area" }).press("ArrowUp");
 const stored = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }) + location.href);
 
 test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분을 바꾸면 동의를 다시 받는다", async ({ page }) => {
   const { d, log } = await open(page);
   await pick(page);
   await expect(d.getByRole("heading", { name: "Choose one item to search" })).toBeFocused();
-  await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
+  // 고객이 고르기 전에는 보낼 그림이 없고 보낼 수도 없다 (AI-253 A)
+  await expect(d.getByText("Move or resize the box to cover just one item.")).toBeVisible();
+  await d.getByRole("button", { name: "Move area" }).click();   // 누르기만 한 것은 고른 것이 아니다
+  await page.waitForTimeout(500);
+  await expect(d.getByRole("img", { name: "This is what will be sent" })).toHaveCount(0);
+  await expect(d.getByRole("button", { name: "Send and find" })).toBeDisabled();
   await expect(d.getByText("Selected area: 160 by 320")).toBeVisible();
+  await crop(page);
+  await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
   await expect(d.getByText("MONOWAVE doesn't store your photo.", { exact: false })).toContainText("not our AI provider");
   const agree = d.getByRole("checkbox", { name: /I agree to send/ });
   await expect(agree).not.toBeChecked();
@@ -72,6 +81,7 @@ test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말�
   const sent: unknown[] = [];
   await page.route("**/api/members/ai/product-search", (r) => (sent.push(r.request().postDataJSON()), json(r, { products: [], search: { ...search, remainingCount: 0 }, choices: null })));
   await pick(page);
+  await crop(page);
   await d.getByRole("checkbox", { name: /I agree/ }).check();
   await d.getByRole("button", { name: "Send and find" }).click();
   await d.getByRole("button", { name: "Show 4 more" }).click();
@@ -93,6 +103,7 @@ test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말�
 test("실패한 사진 질문은 저절로 다시 보내지 않는다. 연결이 끊긴 접수는 같은 키로 이어 간다", async ({ page }) => {
   const { d, log } = await open(page, [{ status: "FAILED", failure: { code: "TIMEOUT" } }], async (n, r) => n === 1 && (await r.abort(), true));
   await pick(page);
+  await crop(page);
   await d.getByRole("checkbox", { name: /I agree/ }).check();
   await d.getByRole("button", { name: "Send and find" }).click();
   await d.getByRole("button", { name: "Try again" }).click();
@@ -116,4 +127,19 @@ test("읽을 수 없는 파일은 보내지 않는다", async ({ page }) => {
   await d.getByRole("button", { name: "Cancel" }).click();
   await expect(d.getByRole("button", { name: "Search with a photo" })).toBeFocused();
   expect(log.starts).toHaveLength(0);
+});
+
+test("사진 전체를 고르면 보낼 수 없고, 다시 줄이면 보낼 수 있다", async ({ page }) => {
+  const { d, log } = await open(page);
+  await pick(page);
+  for (const [name, keys] of [["Move area", ["ArrowLeft", "ArrowUp"]], ["Resize area", ["ArrowRight", "ArrowDown"]]] as const)
+    for (const k of keys) for (let i = 0; i < 12; i++) await d.getByRole("button", { name }).press(k);
+  await expect(d.getByText("Selected area: 200 by 400")).toBeVisible();
+  await expect(d.getByText("Please select just the item, not the whole photo.")).toBeVisible();
+  await expect(d.getByRole("button", { name: "Send and find" })).toBeDisabled();
+  await expect(d.getByRole("img", { name: "This is what will be sent" })).toHaveCount(0);
+  for (let i = 0; i < 12; i++) await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
+  await d.getByRole("checkbox", { name: /I agree/ }).check();
+  await d.getByRole("button", { name: "Send and find" }).click();
+  await expect.poll(() => log.starts.length).toBe(1);
 });

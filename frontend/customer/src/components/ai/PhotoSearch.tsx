@@ -16,13 +16,16 @@ export const PHOTO_PROBLEMS: Record<PhotoProblem, string> = {
   small: "That area is too small. Please select a larger one.",
 };
 
+/** 이보다 넓게 고르면 자르지 않은 사진으로 본다 */
+const MAX_AREA = 0.9;
+
 /**
- * 사진 자르기와 보내기 전 확인 (AI-252 A, AI-253 A). 동의는 사진마다, 고른 부분이 바뀌어도 새로 받는다.
+ * 사진 자르기와 보내기 전 확인 (AI-252 A, AI-253 A). 고객이 한 번은 직접 골라야 하고, 사진 전체는 보내지 않는다. 동의는 사진마다, 고른 부분이 바뀌어도 새로 받는다.
  * 보내는 것은 잘라서 새로 그린 그림뿐이고 저장소, 주소, 로그에 넣지 않는다. 문구는 MONOWAVE가 저장하지 않는다는 것까지만 말한다: AI 업체의 보관은 확인하지 않았다.
  */
 export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (question: string, image: string, url: string) => void; onCancel: () => void }) {
   const [src, setSrc] = useState<string>();
-  const [crop, setCrop] = useState<Crop>(START_CROP);
+  const [crop, setCrop] = useState<Crop | null>(null);   // 고객이 고르기 전에는 없다: 처음 상자는 시작할 자리일 뿐이다
   const [out, setOut] = useState<{ blob: Blob; url: string } | null>(null);
   const [problem, setProblem] = useState<PhotoProblem | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -42,13 +45,15 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
 
   // 고른 부분을 실제로 잘라 "보낼 그림"을 보인다
   useEffect(() => {
+    if (crop && crop.w * crop.h > MAX_AREA) return;
     let alive = true, url: string | undefined;
     const timer = setTimeout(async () => {
-      const r = await shrinkPhoto(file, crop);
+      const r = await shrinkPhoto(file, crop ?? START_CROP);   // 고르기 전에는 읽을 수 있는 사진인지만 본다
       if (!alive) return;
       if ("problem" in r) return void (setProblem(r.problem), setOut(null));
-      url = URL.createObjectURL(r.blob);
       setProblem(null);
+      if (!crop) return;
+      url = URL.createObjectURL(r.blob);
       setOut({ blob: r.blob, url });
     }, 200);
     return () => {
@@ -57,6 +62,8 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
       if (url && !kept.current) URL.revokeObjectURL(url);
     };
   }, [file, crop]);
+
+  const whole = crop !== null && crop.w * crop.h > MAX_AREA;
 
   async function send() {
     if (!out) return;
@@ -82,12 +89,19 @@ export function PhotoSearch({ file, onSend, onCancel }: { file: File; onSend: (q
         <PhotoCropper
           src={src}
           onChange={(c) => {
+            const from = crop ?? START_CROP;
+            if (c.x === from.x && c.y === from.y && c.w === from.w && c.h === from.h) return;   // 누르기만 한 것은 고른 것이 아니다
             setCrop(c);
+            setProblem(null);
             setOut(null);
             setAgreed(false);
           }}
         />
       )}
+      <div role="status">
+        {!crop && <p>Move or resize the box to cover just one item.</p>}
+        {whole && <p className={form.alert}>Please select just the item, not the whole photo.</p>}
+      </div>
       {out && (
         <figure className={styles.preview}>
           {/* eslint-disable-next-line @next/next/no-img-element -- 브라우저 메모리의 사진(blob:) */}
