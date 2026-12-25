@@ -12,7 +12,7 @@ import purge_p2 as DLV2   # 배송 2차의 단계 (주인 8번)
 import importlib.util as _u
 def _p2(folder):
     sp = _u.spec_from_file_location(f'purge_p2_{folder}', os.path.join(N.ROOT, 'tools', 'pdfgen', folder, 'purge_p2.py')); m = _u.module_from_spec(sp); sp.loader.exec_module(m); return m
-PRM2, PAY2 = _p2('prm'), _p2('pay')   # 할인·쿠폰과 결제 2차의 단계 (주인 15번)
+PRM2, PAY2, ORD2 = _p2('prm'), _p2('pay'), _p2('ord')   # 할인·쿠폰과 결제 2차의 단계 (주인 15번)
 sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'rvw'))
 import purge_p3 as RVW3   # 상품평의 단계 (순서는 17번)
 import importlib.util as _iu   # 고객센터의 단계 (주인 9번). 파일 이름이 상품평 것과 같아 경로로 읽는다
@@ -33,7 +33,7 @@ SLOT = {
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
     *CS3.STEPS,     # 문의의 칸을 비우는 일은 상품평과 클레임을 지우기 전이어야 한다
-    *DLV2.STEPS, *PRM2.STEPS, *PAY2.STEPS, *RVW3.STEPS,
+    *DLV2.STEPS, *PRM2.STEPS, *PAY2.STEPS, *ORD2.STEPS, *RVW3.STEPS,
 ]
 # 지우는 테이블을 가리키지만 이 프로시저가 지우지 않아도 되는 자식: {(자식, 부모): 까닭}
 NOT_NEEDED = {

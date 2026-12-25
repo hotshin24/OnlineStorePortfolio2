@@ -1,0 +1,93 @@
+package com.shop.supply.mapper;
+
+import com.shop.common.persistence.Audited;
+import com.shop.supply.domain.SupplyItemRow;
+import com.shop.supply.domain.SupplyLedgerRow;
+import com.shop.supply.domain.SupplyStockRow;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** 운영자재 품목, 현재고, 원장 (창고 WC-101~WC-128 A, 재고 IC-601 A, IC-602 A). 잠금 순서: 품목 → 현재고 → 원장 */
+@Mapper
+public interface SupplyMapper {
+
+    class ExceptionRow extends Audited {
+        public Long stockExceptionId;
+        public long supplyStockId;
+        public LocalDateTime at;
+        public long adminUserId;
+        public String note;
+    }
+
+    /** 하루에 출발한 박스 수: 창고, 박스 규격, 장수 */
+    class BoxUse {
+        public long warehouseId;
+        public String boxSizeCd;
+        public int cnt;
+    }
+
+    String maxItemCd();
+
+    int insertItem(SupplyItemRow row);
+
+    SupplyItemRow lockItem(@Param("id") long id);
+
+    /** 새 현재고 행을 만드는 동안 품목이 중지되지 않게 */
+    SupplyItemRow shareItem(@Param("id") long id);
+
+    int updateItem(SupplyItemRow row);
+
+    String findActiveBoxItem(@Param("boxSizeCd") String boxSizeCd, @Param("exceptId") long exceptId);
+
+    boolean usableVendor(@Param("id") long id);
+
+    boolean usableWarehouse(@Param("id") long id);
+
+    boolean usableLocation(@Param("warehouseId") long warehouseId, @Param("locationId") long locationId);
+
+    List<Map<String, Object>> findItems(@Param("typeCd") String typeCd, @Param("useYn") String useYn, @Param("q") String q);
+
+    Map<String, Object> findItem(@Param("id") long id);
+
+    int insertStock(SupplyStockRow row);
+
+    Long findStockId(@Param("warehouseId") long warehouseId, @Param("itemId") long itemId);
+
+    SupplyStockRow lockStock(@Param("id") long id);
+
+    int updateSettings(SupplyStockRow row);
+
+    /** 정상 수량 증감. 0보다 작아지면 0행 */
+    int addQty(SupplyStockRow row);
+
+    int touchCounted(SupplyStockRow row);
+
+    List<Map<String, Object>> findStocks(@Param("warehouses") List<Long> warehouses, @Param("typeCd") String typeCd, @Param("lowOnly") boolean lowOnly);
+
+    Long findWarehouseOfStock(@Param("id") long id);
+
+    int insertLedger(SupplyLedgerRow row);
+
+    boolean existsLedger(@Param("supplyStockId") long supplyStockId);
+
+    boolean existsKey(@Param("key") String key);
+
+    SupplyLedgerRow findLedger(@Param("id") long id);
+
+    List<Map<String, Object>> findLedgers(@Param("supplyStockId") long supplyStockId, @Param("beforeId") Long beforeId, @Param("limit") int limit);
+
+    int insertException(ExceptionRow row);
+
+    List<BoxUse> findBoxUse(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    Long findActiveBoxItemId(@Param("boxSizeCd") String boxSizeCd);
+
+    long countCheck(@Param("rule") String rule);
+
+    List<String> check(@Param("rule") String rule, @Param("limit") int limit);
+}

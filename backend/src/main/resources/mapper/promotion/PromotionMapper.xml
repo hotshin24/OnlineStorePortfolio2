@@ -135,7 +135,8 @@
     <sql id="policyWhere">
         WHERE p.DELETED_AT IS NULL
         <if test="q.typeCd != null">AND p.DISCOUNT_POLICY_TYPE_CD = #{q.typeCd}</if>
-        <if test="q.approvalStatusCd != null">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
+        <if test="q.approvalStatusCd == 'PENDING'">AND EXISTS (SELECT 1 FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h WHERE h.DISCOUNT_POLICY_ID = p.DISCOUNT_POLICY_ID AND h.APPROVAL_STATUS_CD = 'PENDING')</if>
+        <if test="q.approvalStatusCd != null and q.approvalStatusCd != 'PENDING'">AND p.APPROVAL_STATUS_CD = #{q.approvalStatusCd}</if>
         <if test="q.displayStatusCd != null">AND <include refid="displayStatus"/> = #{q.displayStatusCd}</if>
         <if test="q.keyword != null">AND (INSTR(p.DISCOUNT_POLICY_NO, #{q.keyword}) &gt; 0 OR INSTR(p.MANAGEMENT_NM, #{q.keyword}) &gt; 0 OR INSTR(p.CUSTOMER_DISPLAY_NM, #{q.keyword}) &gt; 0)</if>
         <if test="q.from != null">AND p.POLICY_END_AT &gt; #{q.from}</if>
@@ -177,12 +178,38 @@
          ORDER BY t.DISCOUNT_POLICY_TARGET_ID
     </select>
 
+    <!-- 아직 저장되지 않은 대상의 코드와 이름. 묶음 줄(BUNDLE_GROUP)은 넣지 않는다 -->
+    <select id="findTargetNames" resultType="com.shop.promotion.mapper.PromotionMapper$TargetName">
+        SELECT q.TARGET_TYPE_CD, q.TARGET_ID,
+               COALESCE(g.GRADE_CD, st.STYLE_NO, CONCAT(cst.STYLE_NO, '/', col.COLOR_CD), ca.CATEGORY_PATH_KEY_VAL, br.BRAND_CD, se.SEASON_CD) TARGET_CODE,
+               COALESCE(g.GRADE_NM, st.STYLE_NM, CONCAT(cst.STYLE_NM, ' ', sc.COLOR_DISPLAY_NM), ca.CATEGORY_NM, br.BRAND_NM, se.SEASON_NM) TARGET_NM
+          FROM (<foreach collection="targets" item="t" separator=" UNION ">SELECT CAST(#{t.targetTypeCd} AS CHAR(30)) TARGET_TYPE_CD, CAST(#{t.targetId} AS SIGNED) TARGET_ID</foreach>) q
+          LEFT JOIN MBR_GRADE g ON q.TARGET_TYPE_CD = 'MEMBER_GRADE' AND g.GRADE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE st ON q.TARGET_TYPE_CD = 'STYLE' AND st.STYLE_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE_COLOR sc ON q.TARGET_TYPE_CD = 'STYLE_COLOR' AND sc.STYLE_COLOR_ID = q.TARGET_ID
+          LEFT JOIN PRD_STYLE cst ON cst.STYLE_ID = sc.STYLE_ID
+          LEFT JOIN PRD_COLOR col ON col.COLOR_ID = sc.COLOR_ID
+          LEFT JOIN PRD_CATEGORY ca ON q.TARGET_TYPE_CD = 'CATEGORY' AND ca.CATEGORY_ID = q.TARGET_ID
+          LEFT JOIN PRD_BRAND br ON q.TARGET_TYPE_CD = 'BRAND' AND br.BRAND_ID = q.TARGET_ID
+          LEFT JOIN PRD_SEASON se ON q.TARGET_TYPE_CD = 'SEASON' AND se.SEASON_ID = q.TARGET_ID
+    </select>
+
     <select id="findLastRound" resultType="int">
         SELECT COALESCE(MAX(APPROVAL_ROUND_SN), 0) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId}
     </select>
 
     <select id="findLastApproved" resultType="com.shop.promotion.domain.PromotionRows$Approval">
         SELECT * FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST WHERE DISCOUNT_POLICY_ID = #{policyId} AND APPROVAL_STATUS_CD = 'APPROVED' ORDER BY APPROVAL_ROUND_SN DESC LIMIT 1
+    </select>
+
+    <select id="findInvolvedAdmins" resultType="long">
+        SELECT h.REQUESTED_BY_ADMIN_USER_ID FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST h
+         WHERE h.DISCOUNT_POLICY_ID = #{policyId}
+           AND h.APPROVAL_ROUND_SN &gt; COALESCE((SELECT MAX(a.APPROVAL_ROUND_SN) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST a WHERE a.DISCOUNT_POLICY_ID = #{policyId} AND a.APPROVAL_STATUS_CD = 'APPROVED'), 0)
+        UNION
+        SELECT l.ADMIN_USER_ID FROM SYS_ADMIN_ACTION_LOG l
+         WHERE l.TARGET_TABLE_NM = 'PRM_DISCOUNT_POLICY' AND l.TARGET_ROW_ID = #{policyId} AND l.ACTION_TYPE_CD = 'UPDATE' AND JSON_EXTRACT(l.REFERENCE_JSON, '$.enlarged') = TRUE
+           AND l.LOGGED_AT &gt;= COALESCE((SELECT MAX(a.DECIDED_AT) FROM PRM_DISCOUNT_POLICY_APPROVAL_HIST a WHERE a.DISCOUNT_POLICY_ID = #{policyId} AND a.APPROVAL_STATUS_CD = 'APPROVED'), '2000-01-01')
     </select>
 
     <insert id="insertApproval" useGeneratedKeys="true" keyProperty="discountPolicyApprovalHistId">

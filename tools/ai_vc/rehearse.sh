@@ -4,7 +4,7 @@ set -uo pipefail; H="$(cd "$(dirname "$0")" && pwd)"; . "$H/env.sh"; C="$(git -C
 gate_off() { [ -n "$G" ] && kill "$G" 2>/dev/null && wait "$G" 2>/dev/null; G=; }
 finish() { gate_off; cp "$VC"/out/paid_sent_stub_*.jsonl "$VC"/out/rehearsal_*.jsonl "$N/" 2>/dev/null; bash db.sh down >> "$N/down.log" 2>&1; docker ps -a --format '{{.Names}}' | grep -qx shop-vc && echo "정리 안 됨: shop-vc가 남음" | tee -a "$S" || echo "정리 완료 $(date '+%H:%M')" | tee -a "$S"; }
 want() { grep -qE "$2" "$N/$1.log" && echo "| $1 | 통과 | $(grep -E "$2" "$N/$1.log" | tail -1 | tr '|' '/' | cut -c1-200) |" | tee -a "$S" || { echo "| $1 | 틀림 | $(tail -1 "$N/$1.log" | tr '|' '/' | cut -c1-240) |" | tee -a "$S"; return 1; }; }
-gate_on() { gate_off; rm -f "$VC/out/paid_sent_stub_$1.jsonl"; node paid_gate.mjs stub "$1" > "$N/gate_$1.log" 2>&1 & G=$!; for i in 1 2 3 4 5 6 7 8 9 10; do curl -s http://127.0.0.1:8398/health | grep -q stub && return 0; sleep 0.5; done; echo "문이 열리지 않음"; return 1; }
+gate_on() { rm -f "$VC/out/paid_sent_stub_$1.jsonl"; [ -n "$G" ] && { [ "$(curl -s -X POST "http://127.0.0.1:8397/kind/$1")" = "$1" ]; return; }; node paid_gate.mjs stub "$1" > "$N/gate.log" 2>&1 & G=$!; for i in 1 2 3 4 5 6 7 8 9 10; do curl -s http://127.0.0.1:8398/health | grep -q stub && return 0; sleep 0.5; done; echo "문이 열리지 않음"; return 1; }
 run() { node paid_run.mjs run 1 --rehearsal > "$N/$1.log" 2>&1; }
 yes_() { node paid_run.mjs confirm 1 "연습" --rehearsal > /dev/null 2>&1; }
 rm -f "$VC"/out/paid_batch1_rehearsal.jsonl "$VC"/out/rehearsal_*.jsonl "$N"/*.log "$N"/*.jsonl
@@ -13,9 +13,9 @@ bash db.sh up "$C" > "$N/up_r.log" 2>&1 || { echo "준비 실패: $(tail -1 "$N/
 sleep 60; bash db.sh stop; for i in $(seq 1 20); do lsof -nP -t -iTCP:8289 -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
 bash db.sh start rehearsal > "$N/한도.log" 2>&1; want 한도 "하루 비용 한도 넷 = .0.0416" || exit 1
 node paid_run.mjs run 1 --rehearsal > "$N/문_없이.log" 2>&1; want 문_없이 "문\(paid_gate.mjs\)이 맞지 않음"
-gate_on ok && { run 쓰기_전; want 쓰기_전 "아직 쓰기 시작하지 않음"; node paid_run.mjs use 1 --rehearsal > "$N/쓰기_시작.log" 2>&1; want 쓰기_시작 "claude-haiku-5-5 사용 중"; run 첫_질문; want 첫_질문 "첫 질문 뒤 멈춤"; run 확인_전_다시; want 확인_전_다시 "첫 질문 뒤 멈춤"; yes_; run 여덟_질문; want 여덟_질문 "모두 보냄"; }; mv "$R" "$VC/out/rehearsal_ok.jsonl" 2>/dev/null
+gate_on ok && { run 쓰기_전; want 쓰기_전 "아직 쓰기 시작하지 않음"; node paid_run.mjs use 1 --rehearsal > "$N/쓰기_시작.log" 2>&1; want 쓰기_시작 "claude-haiku-5-5 사용 중"; run 첫_질문; want 첫_질문 "첫 질문 뒤 멈춤"; run 확인_전_다시; want 확인_전_다시 "첫 질문 뒤 멈춤"; yes_; sleep 90; run 여덟_질문; want 여덟_질문 "모두 보냄"; }; mv "$R" "$VC/out/rehearsal_ok.jsonl" 2>/dev/null
 gate_on junk && { run 틀린_형식_1; yes_; run 틀린_형식; want 틀린_형식 "오류가 두 번 이어짐|틀림:"; }; mv "$R" "$VC/out/rehearsal_junk.jsonl" 2>/dev/null
-gate_on model && { run 다른_모델; want 다른_모델 "답한 모델이 다름|모델"; }; mv "$R" "$VC/out/rehearsal_model.jsonl" 2>/dev/null
+gate_on model && { run 다른_모델; want 다른_모델 "답한 모델이 다름"; }; mv "$R" "$VC/out/rehearsal_model.jsonl" 2>/dev/null
 gate_on dear && { run 비싼_답; want 비싼_답 "한 건의 최대|문이 닫힘"; }; mv "$R" "$VC/out/rehearsal_dear.jsonl" 2>/dev/null
 python3 - "$VC/out" <<'P' | tee -a "$S"
 import json, glob, sys, os

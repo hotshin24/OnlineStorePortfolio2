@@ -379,9 +379,23 @@ class AdminAuthTest {
                 .andExpect(jsonPath("$.items[0].ORDER_QTY").value(1)).andExpect(jsonPath("$.items[0].ORDER_RETURNED_QTY").value(0))
                 .andExpect(jsonPath("$.items[0].ORDER_DELIVERED_AT").exists()).andExpect(jsonPath("$.items[0].ORDER_ITEM_ROW_VERSION_NO").value(ver));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));   // 금액을 확인하지 않은 저장 (IM-980)
+        String seen = mvc.perform(ich.with(post(url + "/preview")).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.remainAfterQty").value(0)).andReturn().getResponse().getContentAsString();
+        body = body.replace("}", ", \"expectedRefundAmt\": " + ((Number) com.jayway.jsonpath.JsonPath.read(seen, "$.refundAmt")).longValue() + "}");
+        String key = com.jayway.jsonpath.JsonPath.read(seen, "$.requestKey");
+        assertThat(key).isEqualTo("WITHDRAW:" + orderItem + ":1");
+        String statusUrl = "/api/admin/shipments/refund-status";
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isOk()).andExpect(jsonPath("$.stateCd").value("NONE")).andExpect(jsonPath("$.saved").value(false));
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", "WITHDRAW:1")).andExpect(status().isBadRequest());
+        mvc.perform(bsn.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ADMIN_SCOPE_DENIED"));
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body.replace("단순 변심", " ")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));   // 고객의 신청도 근거도 없음
+        mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.orderItemStatusCd").value("RETURNED")).andExpect(jsonPath("$.seq").value(1));
         mvc.perform(ich.with(post(url)).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ROW_VERSION_CONFLICT"));
+        mvc.perform(ich.with(get(statusUrl)).param("requestKey", key)).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.refundRequestId").exists());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE REFUND_REQUEST_KEY_VAL = ?", Integer.class, "WITHDRAW:" + orderItem + ":1"))
                 .isEqualTo(1);
     }

@@ -13,6 +13,7 @@ import com.shop.review.service.ReviewAdminQueryService;
 import com.shop.review.service.ReviewAdminQueryService.*;
 import com.shop.review.service.ReviewAdminService;
 import com.shop.review.service.ReviewHelpfulService;
+import com.shop.review.service.ReviewReplyService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
@@ -48,19 +49,24 @@ public class AdminReviewController {
     public record RightsJudgeBody(Long moderationId, String result, String resultReason, Integer rowVersion) {}
     /** memberNo가 없으면 이 상품평에서 거른 것 모두 */
     public record RestoreBody(String memberNo, String reason) {}
+    /** 처음 쓸 때는 content만, 고치거나 내릴 때는 reason. 답글 신고가 있으면 화면에서 본 신고의 번호 */
+    public record ReplyBody(String content, String reason, List<Long> seenReportIds, Integer rowVersion) {}
+    public record ReplyDismissBody(List<Long> seenReportIds, List<Long> falseReportIds, String comment, Integer rowVersion) {}
     public record NotifiedBody(Long moderationId, String method) {}
 
     private final ReviewAdminQueryService queries;
     private final ReviewAdminService commands;
     private final ReviewHelpfulService helpful;
+    private final ReviewReplyService replies;
     private final AdminAuthorization auth;
     private final PiiAccessLogger access;
     private final AdminWorkLog workLog;
 
-    public AdminReviewController(ReviewAdminQueryService queries, ReviewAdminService commands, ReviewHelpfulService helpful, AdminAuthorization auth, PiiAccessLogger access, AdminWorkLog workLog) {
+    public AdminReviewController(ReviewAdminQueryService queries, ReviewAdminService commands, ReviewHelpfulService helpful, ReviewReplyService replies, AdminAuthorization auth, PiiAccessLogger access, AdminWorkLog workLog) {
         this.queries = queries;
         this.commands = commands;
         this.helpful = helpful;
+        this.replies = replies;
         this.auth = auth;
         this.access = access;
         this.workLog = workLog;
@@ -232,6 +238,35 @@ public class AdminReviewController {
         scope(p, id);
         int n = helpful.restore(id, blank(b.memberNo()), p.adminUserId());
         return done(p, req, id, "도움돼요 되돌림", Map.of("수", n, "모두", blank(b.memberNo()) == null, "까닭", b.reason()));
+    }
+
+    // ---- 판매자 답글 (PM-431 A)
+
+    @PutMapping("/{id}/reply")
+    @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> reply(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody ReplyBody b, HttpServletRequest req) {
+        scope(p, id);
+        replies.write(id, version(b.rowVersion()), b.content(), b.reason(), b.seenReportIds(), p.adminUserId());
+        return done(p, req, id, "판매자 답글 저장", Map.of());
+    }
+
+    @PostMapping("/{id}/reply/remove")
+    @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> removeReply(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody ReplyBody b, HttpServletRequest req) {
+        scope(p, id);
+        replies.remove(id, version(b.rowVersion()), b.reason(), b.seenReportIds(), p.adminUserId());
+        return done(p, req, id, "판매자 답글 내림", Map.of());
+    }
+
+    @PostMapping("/{id}/reply/reports/dismiss")
+    @AdminPermission(menu = "PRM_REVIEW", action = "WRITE")
+    @PiiQuery(type = "VIEW")
+    public Map<String, Object> dismissReplyReports(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id, @RequestBody ReplyDismissBody b, HttpServletRequest req) {
+        scope(p, id);
+        replies.dismiss(id, version(b.rowVersion()), b.seenReportIds(), b.falseReportIds(), b.comment(), p.adminUserId());
+        return done(p, req, id, "답글 신고 기각", Map.of("신고", b.seenReportIds()));
     }
 
     // ----------------------------------------------------------------

@@ -545,12 +545,15 @@ CODES = {
   ('SCM_SUPPLIER_PAYMENT', '협력사 지급 건', 'Supplier Payment', '지급 상태 (생산·소싱 WC-241 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
   ('SCM_COLOR_SWATCH', '기준 견본', 'Color Reference Swatch', '견본 상태 (생산·소싱 WC-249 A). 보관: 원래 행과 같이 (SY-67 A). 4차'),
   ('SCM_VENDOR_RETURN', '업체 반품', 'Vendor Return', '업체 반품 상태 (생산·소싱 WC-411 A). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차'),
+  ('SCM_SUPPLIER_BANK_ACCOUNT', '협력사 지급 계좌', 'Supplier Bank Account', '계좌 상태 (생산·소싱 WC-428 C). 보관: 원래 행과 같이 (SY-67 A와 같은 기준). 4차'),
   ('SCM_RECEIPT', '창고 입고 작업', 'Warehouse Receipt', '입고 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RECEIPT_INSPECTION', '창고 입고 검수 작업', 'Receipt Inspection', '검수 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_RELOCATION', '창고 선반 이동 작업', 'Relocation Work', '선반 이동 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_STOCKTAKE', '창고 실사 작업', 'Stocktake Work', '실사 상태, 재실사 대기·확정 대기 포함 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
   ('SCM_DISPOSAL_WORK', '창고 처분 작업', 'Disposal Work', '처분 상태, 승인 대기·반려 포함 (창고 WC-140 B). 보관은 정산 장부 기간. 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
-  ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차')),
+  ('SCM_SET_WORK', '창고 세트 작업', 'Set Breakdown and Assembly Work', '세트 작업 상태 (창고 WC-140 B). 피킹은 남기지 않음. 보관: 원래 행과 같이 (SY-68 A). 4차'),
+  ('MBR_ACCOUNT_MERGE_HIST', '회원 계정 병합 이력', 'Member Account Merge History', '병합 상태 `MERGE_STATUS_CD` (회원 C-318 A). 보관: 원래 행과 같이. 2차'),
+  ('MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 `INSPECTION_STATUS_CD` (회원 C-320 A). 보관: 원래 행과 같이. 2차')),
  'CHANGE_CHANNEL_CD': vals(('SCREEN', '화면', 'Screen', '고객·관리자 화면 저장. 누가 바꿨는지는 행위자 유형'), ('BATCH', '배치', 'Batch', '배치가 지정 항목을 바꾼 경우 (캐시는 기록하지 않음, 26-2)'),
                            ('API', 'API', 'API', '외부 연동·웹훅이 바꾼 경우')),
  'ACTION_TYPE_CD': vals(('CREATE', '등록', 'Create', ''), ('UPDATE', '수정', 'Update', '내용 수정. 상태 코드만 바꾸거나 상태와 내용을 함께 바꾸면 `STATUS_CHANGE` (SY-37 B)'),
@@ -848,9 +851,11 @@ DCT_LATE14 = [('SCM_PRODUCTION_PLAN', 'PLANNED_QTY', '생산 계획 · 계획 �
               ('SCM_VENDOR_RETURN', 'DEDUCTION_CONDITION_KEY_VAL', '업체 반품 · 근거 감액 조건 키', 'Vendor Return · Deduction Condition Key', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
               ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_ISSUED_AT', '업체 반품 · 감액 서면 발급 일시', 'Vendor Return · Deduction Notice Issued At', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
               ('SCM_VENDOR_RETURN', 'DEDUCTION_NOTICE_FILE_URL', '업체 반품 · 감액 서면 경로', 'Vendor Return · Deduction Notice File Path', 'VALUE', '생산·소싱 WC-262 A, WC-411 A'),
-              # 부대비 청구의 증빙 번호와 줄 번호 (2026-12-25 11:18 승인 "부대비줄번호 A"의 조건: 중복 방지와 변경 이력)
+              # 부대비 청구의 증빙 번호와 줄 번호 (2026-12-25 11:18 승인 "부대비줄번호 A"의 조건, 27번 V152)
               ('SCM_LANDED_COST_CHARGE', 'EVIDENCE_NO', '부대비 청구 · 청구 증빙 번호', 'Landed Cost Charge · Evidence Number', 'VALUE', '생산·소싱 WC-414 A'),
-              ('SCM_LANDED_COST_CHARGE', 'EVIDENCE_LINE_SN', '부대비 청구 · 청구서 줄 번호', 'Landed Cost Charge · Evidence Line Sequence', 'VALUE', '생산·소싱 WC-414 A')]
+              ('SCM_LANDED_COST_CHARGE', 'EVIDENCE_LINE_SN', '부대비 청구 · 청구서 줄 번호', 'Landed Cost Charge · Evidence Line Sequence', 'VALUE', '생산·소싱 WC-414 A'),
+              # 저장된 연락처가 언제 바뀌었는지 (2026-12-25 11:29 연락처유예 A). 값은 남기지 않는다
+              ('SCM_SUPPLIER', 'CONTACT_JSON_ENC', '협력사 · 담당자 연락처', 'Supplier · Contact', 'FACT', '생산·소싱 WC-428 C')]
 DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12 + DCT_LATE13 + DCT_LATE14
 
 # 시스템 정책 그룹 SYSTEM_POLICY (SY-26 A, CM-15 A 형식): (키, 한글, 영문, ATTR1 값('' = [미정]), 예시 여부, 단위, 형식, 쓰는 테이블, 근거, 설명, 차수)
@@ -912,8 +917,9 @@ LATE_VALS10 = ([('EXTERNAL_VENDOR_TYPE', c) for c in ('PRODUCTION_SUPPLIER', 'FO
 _WMS_ST = ('SCM_RECEIPT', 'SCM_RECEIPT_INSPECTION', 'SCM_RELOCATION', 'SCM_STOCKTAKE', 'SCM_DISPOSAL_WORK', 'SCM_SET_WORK')
 LATE_VALS11 = [('STATUS_HIST_TARGET', t) for t in _WMS_ST]
 LATE_VALS13 = [('STATUS_HIST_TARGET', 'PRM_CAMPAIGN'), ('RETIRED_KEY_TYPE', 'CAMPAIGN_NO'), ('RETIRED_KEY_TYPE', 'COUPON_PACK_NO')]  # 2026-12-25 마케팅·전시 2차 확정 (PM-170 A, PM-181 A): 105231~105240
-LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN')]  # 2026-12-25 WC-411 A: 늦은 블록 12 (105901~105940)
+LATE_VALS14 = [('STATUS_HIST_TARGET', 'SCM_VENDOR_RETURN'), ('STATUS_HIST_TARGET', 'SCM_SUPPLIER_BANK_ACCOUNT')]  # 2026-12-25 WC-411 A, WC-428 C: 늦은 블록 12 (105901~105940)
 LATE_VALS15 = [('STATUS_HIST_TARGET', 'PAY_RECONCILIATION_MISMATCH'), ('STATUS_HIST_TARGET', 'PAY_DEPOSIT_PAYOUT_REQUEST'), ('STATUS_HIST_TARGET', 'MBR_SANCTION')]  # 2026-12-25 결제 2차 확정 (PYC-234 A, PYC-237 A): 늦은 블록 11에서 데이터 변경 대상 DCT_LATE13 뒤(105236~)
+LATE_VALS16 = [('STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST'), ('STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE')]  # 2026-12-25 회원 2차 확정 (C-318 A, C-320 A): 2번이 나눈 106401~106600의 끝 106581~106600
 LATE_VALS12 = [('ADMIN_ACTION_TYPE', 'DATA_EXPORT')]  # 2026-12-15 구현 IM-509 A 넘김: 늦은 블록 9에서 데이터 변경 대상 DCT_LATE10 뒤(104698)
 
 # 차수 (SY-25 A, SY-27 A)
@@ -923,6 +929,7 @@ PHASE_COL = {}
 CODE_PHASE = {('TARGET_TABLE_NM', t): '2차' for t in ('MBR_MEMBER_ELIGIBILITY', 'INV_FREEBIE_STOCK', 'INV_MONTHLY_CLOSING')}
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CLAIM_NO'): '2차', ('VENDOR_TYPE_CD', 'REPAIR_SHOP'): '2차'})  # SY-50 A, SY-51 A
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'PROMOTION_NO'): '2차'})  # SY-52 A
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '2차' for _g, t in LATE_VALS16})
 CODE_PHASE.update({('RETIRED_KEY_TYPE_CD', 'CAMPAIGN_NO'): '2차', ('RETIRED_KEY_TYPE_CD', 'COUPON_PACK_NO'): '2차', ('TARGET_TABLE_NM', 'PRM_CAMPAIGN'): '2차', ('TARGET_TABLE_NM', 'MBR_SANCTION'): '2차', ('TARGET_TABLE_NM', 'PAY_RECONCILIATION_MISMATCH'): '2차', ('TARGET_TABLE_NM', 'PAY_DEPOSIT_PAYOUT_REQUEST'): '2차'})  # PM-170 A, PM-181 A
 CODE_PHASE.update({k: '2차' for k in [('RETIRED_KEY_TYPE_CD', c) for c in ('EXHIBITION_NO', 'DISPLAY_CONTENT_NO', 'DISPLAY_CATEGORY_PATH', 'DISPLAY_PAGE_PATH', 'INQUIRY_NO')]
                    + [('TARGET_TABLE_NM', t) for t in ('PRM_EXHIBITION', 'PRM_DISPLAY_CONTENT', 'PRM_NOTICE', 'PRM_REVIEW', 'CLM_INQUIRY')]
@@ -956,4 +963,4 @@ CONFIRM = [
  ('보유 사유 값 [닫힘]', '2026-12-13 닫음 (확인 목록 1차 잔여 정리, 상품 PC-350 경위): 회원 그룹 `PII_RETENTION_REASON` 재사용으로 정함(SY-13 A). 원래 내용: 분리 보관 행의 개인정보 보유 사유는 회원 그룹 `PII_RETENTION_REASON`(1007, 주문·결제 값 포함)을 그대로 쓰고 정의서에는 참조 행 한 줄만 두었다. 휴면 행은 회원 원래 보유 사유를 따른다.', '`SYS_PII_ARCHIVE`'),
  ('테이블 이름', '13개 테이블 이름은 모두 후보다. `SYS_STATUS_HIST`·`SYS_RETIRED_KEY`·`SYS_PII_ARCHIVE`는 공통 결정에서 쓴 이름이다.', '전체'),
 ]
-CODE_PHASE.update({('TARGET_TABLE_NM', 'SCM_VENDOR_RETURN'): '4차'})  # WC-411 A
+CODE_PHASE.update({('TARGET_TABLE_NM', t): '4차' for t in ('SCM_VENDOR_RETURN', 'SCM_SUPPLIER_BANK_ACCOUNT')})  # WC-411 A, WC-428 C
