@@ -49,6 +49,9 @@
         <if test="gender != null">
            AND s.TARGET_GENDER_CD = #{gender}
         </if>
+        <if test="styleIds != null">
+           AND s.STYLE_ID IN <foreach collection="styleIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+        </if>
     </sql>
 
     <!-- 목록 개수: 첫 쪽 요청만 (IM-396 A) -->

@@ -150,7 +150,7 @@ public class DisplayQueryService {
         return section.get("items").valueStream().filter(i -> nil(i, "endAt") || now.isBefore(LocalDateTime.parse(str(i, "endAt")))).toList();
     }
 
-    private static ExhibitionView head(JsonNode c) {
+    static ExhibitionView head(JsonNode c) {
         return new ExhibitionView(str(c, "exhibitionNo"), str(c, "type"), str(c, "name"), str(c, "summary"), str(c, "pcImageUrl"), str(c, "mobileImageUrl"), str(c, "startAt"), str(c, "endAt"));
     }
 

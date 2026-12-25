@@ -15,10 +15,29 @@ public class DisplayController {
     private final DisplayQueryService queries;
 
     private final StoryQueryService stories;
+    private final HomeQueryService homes;
+    private final MenuService menus;
 
-    public DisplayController(DisplayQueryService queries, StoryQueryService stories) {
+    public DisplayController(DisplayQueryService queries, StoryQueryService stories, HomeQueryService homes, MenuService menus) {
+        this.homes = homes;
+        this.menus = menus;
         this.queries = queries;
         this.stories = stories;
+    }
+
+    @GetMapping("/api/home")
+    public HomeQueryService.Home home(@RequestHeader(SalesChannel.HEADER) SalesChannel channel) {
+        return homes.home(channel);
+    }
+
+    @GetMapping("/api/menus")
+    public List<MenuService.MenuNode> menus(@RequestHeader(SalesChannel.HEADER) SalesChannel channel) {
+        return menus.tree(channel);
+    }
+
+    @GetMapping("/api/menus/redirect")
+    public MenuService.Redirect redirect(@RequestParam String path) {
+        return menus.redirect(path);
     }
 
     @GetMapping("/api/stories")

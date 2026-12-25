@@ -365,6 +365,8 @@ public enum ErrorCode {
     EXHIBITION_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없음, 끝남, 숨김, 다른 채널을 가리지 않음
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND),
     STORY_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 코디·룩북·매거진: 승인 전, 예약 전, 끝남, 숨김을 가리지 않음
+    HOME_PAGE_NOT_FOUND(HttpStatus.NOT_FOUND),
+    MENU_NOT_FOUND(HttpStatus.NOT_FOUND),
     DISPLAY_INCOMPLETE(HttpStatus.BAD_REQUEST),            // 검수를 요청하기에 모자란 칸이 있음, missing
     DISPLAY_INPUT_INVALID(HttpStatus.BAD_REQUEST),         // 기획전·공지의 저장
     DISPLAY_IMAGE_INVALID(HttpStatus.BAD_REQUEST),

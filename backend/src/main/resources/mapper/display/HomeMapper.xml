@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.display.mapper.HomeMapper">
+
+    <select id="findShown" resultType="long">
+        SELECT DISPLAY_PAGE_ID FROM PRM_DISPLAY_PAGE WHERE PAGE_KEY_VAL = 'HOME:0' AND APPROVED_START_AT &lt;= #{now} AND (DISPLAY_END_AT IS NULL OR DISPLAY_END_AT > #{now}) ORDER BY APPROVED_START_AT DESC LIMIT 1
+    </select>
+    <select id="find" resultType="com.shop.display.domain.HomeRows$HomePage">SELECT * FROM PRM_DISPLAY_PAGE WHERE DISPLAY_PAGE_ID = #{id} AND PAGE_KEY_VAL = 'HOME:0' AND DELETED_AT IS NULL</select>
+    <select id="findSections" resultType="com.shop.display.domain.HomeRows$HomeSection">SELECT * FROM PRM_DISPLAY_SECTION WHERE DISPLAY_PAGE_ID = #{pageId} ORDER BY SORT_SN, DISPLAY_SECTION_ID</select>
+    <select id="findItems" resultType="com.shop.display.domain.HomeRows$HomeItem">
+        SELECT i.*, s.STYLE_NO, s.STYLE_NM, c.COLOR_DISPLAY_NM AS COLOR_NM, col.COLOR_CD, e.EXHIBITION_NO, e.EXHIBITION_NM, t.CONTENT_NO, t.CONTENT_TITLE_NM, m.DISPLAY_CATEGORY_NM AS MENU_NM
+          FROM PRM_DISPLAY_SECTION_ITEM i JOIN PRM_DISPLAY_SECTION x ON x.DISPLAY_SECTION_ID = i.DISPLAY_SECTION_ID
+          LEFT JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID LEFT JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = i.STYLE_COLOR_ID LEFT JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+          LEFT JOIN PRM_EXHIBITION e ON e.EXHIBITION_ID = i.EXHIBITION_ID LEFT JOIN PRM_DISPLAY_CONTENT t ON t.DISPLAY_CONTENT_ID = i.DISPLAY_CONTENT_ID
+          LEFT JOIN PRM_DISPLAY_CATEGORY m ON m.DISPLAY_CATEGORY_ID = i.LINK_DISPLAY_CATEGORY_ID
+         WHERE x.DISPLAY_PAGE_ID = #{pageId} ORDER BY i.DISPLAY_SECTION_ID, i.SORT_SN, i.DISPLAY_SECTION_ITEM_ID
+    </select>
+    <sql id="listFrom">FROM PRM_DISPLAY_PAGE p LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = p.WRITTEN_BY_ADMIN_USER_ID WHERE p.PAGE_KEY_VAL = 'HOME:0' AND p.DELETED_AT IS NULL <if test="status != null">AND p.DISPLAY_STATUS_CD = #{status}</if></sql>
+    <select id="search" resultType="map">
+        SELECT p.DISPLAY_PAGE_ID AS pageId, p.PAGE_VER AS version, p.PAGE_NM AS name, p.CHANGE_REASON_CN AS changeReason, p.DISPLAY_STATUS_CD AS status, p.DISPLAY_START_AT AS startAt, p.DISPLAY_END_AT AS endAt,
+               a.ADMIN_NM AS writtenByName, p.REVIEW_REQUESTED_AT AS reviewRequestedAt, COALESCE(p.UPDATED_AT, p.CREATED_AT) AS updatedAt
+        <include refid="listFrom"/> ORDER BY p.PAGE_VER DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countSearch" resultType="int">SELECT COUNT(*) <include refid="listFrom"/></select>
+    <select id="maxVer" resultType="int">SELECT COALESCE(MAX(PAGE_VER), 0) FROM PRM_DISPLAY_PAGE WHERE PAGE_KEY_VAL = 'HOME:0'</select>
+    <select id="covered" resultType="boolean">SELECT EXISTS (SELECT 1 FROM PRM_DISPLAY_PAGE WHERE PAGE_KEY_VAL = 'HOME:0' AND DISPLAY_PAGE_ID != #{id} AND APPROVED_START_AT BETWEEN #{startAt} AND #{now} AND (DISPLAY_END_AT IS NULL OR DISPLAY_END_AT > #{now}))</select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="displayPageId" keyColumn="DISPLAY_PAGE_ID">
+        INSERT INTO PRM_DISPLAY_PAGE (PAGE_TYPE_CD, PAGE_VER, PAGE_NM, PREVIOUS_DISPLAY_PAGE_ID, META_TITLE_NM, META_DESC, SHARE_IMAGE_URL, DISPLAY_STATUS_CD, STATUS_CHANGED_AT, WRITTEN_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('HOME', #{pageVer}, #{pageNm}, #{previousDisplayPageId}, #{metaTitleNm}, #{metaDesc}, #{shareImageUrl}, 'DRAFT', #{createdAt}, #{writtenByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <!-- 상태와 행 버전은 saveFlow가 바꾼다. 작성 상태에서만 부른다 -->
+    <update id="update">
+        UPDATE PRM_DISPLAY_PAGE SET PAGE_NM = #{pageNm}, CHANGE_REASON_CN = #{changeReasonCn}, META_TITLE_NM = #{metaTitleNm}, META_DESC = #{metaDesc}, SHARE_IMAGE_URL = #{shareImageUrl}, DISPLAY_START_AT = #{displayStartAt},
+               DISPLAY_END_AT = #{displayEndAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DISPLAY_PAGE_ID = #{displayPageId} AND DISPLAY_STATUS_CD = 'DRAFT'
+    </update>
+    <insert id="insertSection" useGeneratedKeys="true" keyProperty="displaySectionId" keyColumn="DISPLAY_SECTION_ID">
+        INSERT INTO PRM_DISPLAY_SECTION (DISPLAY_PAGE_ID, SECTION_TYPE_CD, BANNER_LAYOUT_CD, SECTION_TITLE_NM, SECTION_TEXT_CN, SORT_SN, MORE_LINK_URL, AUTO_SOURCE_DISPLAY_CATEGORY_ID, AUTO_TARGET_GENDER_CD, AUTO_ITEM_LIMIT_CNT,
+                                         DISPLAY_START_AT, DISPLAY_END_AT, DISPLAY_CHANNEL_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{displayPageId}, #{sectionTypeCd}, #{bannerLayoutCd}, #{sectionTitleNm}, #{sectionTextCn}, #{sortSn}, #{moreLinkUrl}, #{autoSourceDisplayCategoryId}, #{autoTargetGenderCd}, #{autoItemLimitCnt},
+                #{displayStartAt}, #{displayEndAt}, #{displayChannelJson}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <insert id="insertItems">
+        INSERT INTO PRM_DISPLAY_SECTION_ITEM (DISPLAY_SECTION_ID, SECTION_TYPE_CD, STYLE_ID, STYLE_COLOR_ID, EXHIBITION_ID, DISPLAY_CONTENT_ID, LINK_DISPLAY_CATEGORY_ID, LINK_URL, ITEM_TITLE_NM, ITEM_TEXT_CN, BUTTON_LABEL_NM,
+                                              PC_IMAGE_URL, MOBILE_IMAGE_URL, ALTERNATIVE_TEXT_CN, SORT_SN, DISPLAY_START_AT, DISPLAY_END_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES
+        <foreach collection="items" item="i" separator=",">(#{sectionId}, #{type}, #{i.styleId}, #{i.styleColorId}, #{i.exhibitionId}, #{i.displayContentId}, #{i.linkDisplayCategoryId}, #{i.linkUrl}, #{i.itemTitleNm},
+            #{i.itemTextCn}, #{i.buttonLabelNm}, #{i.pcImageUrl}, #{i.mobileImageUrl}, #{i.alternativeTextCn}, #{i.sortSn}, #{i.displayStartAt}, #{i.displayEndAt}, #{byType}, #{by}, #{now})</foreach>
+    </insert>
+    <delete id="deleteItems">DELETE i FROM PRM_DISPLAY_SECTION_ITEM i JOIN PRM_DISPLAY_SECTION s ON s.DISPLAY_SECTION_ID = i.DISPLAY_SECTION_ID WHERE s.DISPLAY_PAGE_ID = #{pageId}</delete>
+    <delete id="deleteSections">DELETE FROM PRM_DISPLAY_SECTION WHERE DISPLAY_PAGE_ID = #{pageId}</delete>
+
+    <select id="findToOpen" resultType="long">
+        SELECT DISPLAY_PAGE_ID FROM PRM_DISPLAY_PAGE WHERE PAGE_KEY_VAL = 'HOME:0' AND DISPLAY_STATUS_CD = 'SCHEDULED' AND DISPLAY_START_AT &lt;= #{now} AND DISPLAY_PAGE_ID > #{after} ORDER BY DISPLAY_PAGE_ID LIMIT #{limit}
+    </select>
+    <!-- 끝이 지났거나, 끝이 없는 뒤 판 둘에 가려진 것. 하나에만 가려진 판은 남긴다: 지금 판을 긴급히 숨기면 그 판이 바로 보여야 한다 -->
+    <sql id="ended">
+        p.PAGE_KEY_VAL = 'HOME:0' AND p.DISPLAY_STATUS_CD IN ('SCHEDULED', 'PUBLISHED')
+        AND (p.DISPLAY_END_AT &lt;= #{now} OR (p.DISPLAY_START_AT &lt;= #{now} AND (SELECT COUNT(*) FROM PRM_DISPLAY_PAGE q WHERE q.PAGE_KEY_VAL = 'HOME:0' AND q.APPROVED_START_AT > p.DISPLAY_START_AT AND q.APPROVED_START_AT &lt;= #{now} AND q.DISPLAY_END_AT IS NULL) >= 2))
+    </sql>
+    <select id="findToEnd" resultType="long">SELECT p.DISPLAY_PAGE_ID FROM PRM_DISPLAY_PAGE p WHERE <include refid="ended"/> AND p.DISPLAY_PAGE_ID > #{after} ORDER BY p.DISPLAY_PAGE_ID LIMIT #{limit}</select>
+    <select id="shouldEnd" resultType="boolean">SELECT EXISTS (SELECT 1 FROM PRM_DISPLAY_PAGE p WHERE p.DISPLAY_PAGE_ID = #{id} AND <include refid="ended"/>)</select>
+    <select id="findToPurge" resultType="long">
+        SELECT DISPLAY_PAGE_ID FROM PRM_DISPLAY_PAGE WHERE PAGE_KEY_VAL = 'HOME:0' AND (DISPLAY_STATUS_CD IN ('ENDED', 'REVOKED') OR DELETED_AT IS NOT NULL) AND COALESCE(DELETED_AT, STATUS_CHANGED_AT) &lt; #{before}
+           AND DISPLAY_PAGE_ID > #{after} ORDER BY DISPLAY_PAGE_ID LIMIT #{limit}
+    </select>
+    <!-- 지우는 판을 베낀 판의 연결만 끊는다. 내용은 그대로다 -->
+    <update id="forget">UPDATE PRM_DISPLAY_PAGE SET PREVIOUS_DISPLAY_PAGE_ID = NULL WHERE PREVIOUS_DISPLAY_PAGE_ID = #{id}</update>
+</mapper>

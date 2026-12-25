@@ -12,11 +12,16 @@ public final class DisplayRows {
 
     private DisplayRows() {}
 
-    /** 상태가 바뀌는 길을 함께 쓰는 세 테이블 (확정표 3장). 이름은 SQL에 그대로 들어가므로 여기 적은 것만 쓴다 */
+    /** 상태가 바뀌는 길을 함께 쓰는 네 테이블 (확정표 3장). 이름은 SQL에 그대로 들어가므로 여기 적은 것만 쓴다 */
     public enum Kind {
         EXHIBITION("PRM_EXHIBITION", "EXHIBITION_ID", "EXHIBITION_NO", "EXHIBITION_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "E:", "기획전", ErrorCode.EXHIBITION_NOT_FOUND, "기획전이 없습니다."),
         NOTICE("PRM_NOTICE", "NOTICE_ID", null, "NOTICE_TYPE_CD", "POST_START_AT", "POST_END_AT", "N:", "공지", ErrorCode.NOTICE_NOT_FOUND, "공지가 없습니다."),
-        CONTENT("PRM_DISPLAY_CONTENT", "DISPLAY_CONTENT_ID", "CONTENT_NO", "CONTENT_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "C:", "콘텐츠", ErrorCode.STORY_NOT_FOUND, "콘텐츠가 없습니다.");
+        CONTENT("PRM_DISPLAY_CONTENT", "DISPLAY_CONTENT_ID", "CONTENT_NO", "CONTENT_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "C:", "콘텐츠", ErrorCode.STORY_NOT_FOUND, "콘텐츠가 없습니다."),
+        /** 메인 화면의 판. 승인한 행을 고치지 않으므로 게시 버전이 없다 */
+        PAGE("PRM_DISPLAY_PAGE", "DISPLAY_PAGE_ID", null, "PAGE_TYPE_CD", "DISPLAY_START_AT", "DISPLAY_END_AT", "P:", "메인", ErrorCode.HOME_PAGE_NOT_FOUND, "메인 화면의 판이 없습니다.");
+
+        /** 게시 버전을 만드는 것 */
+        public static final List<Kind> VERSIONED = List.of(EXHIBITION, NOTICE, CONTENT);
 
         public final String table, idColumn, noColumn, typeColumn, startColumn, endColumn, keyPrefix, label, notFoundMessage;
         public final ErrorCode notFound;

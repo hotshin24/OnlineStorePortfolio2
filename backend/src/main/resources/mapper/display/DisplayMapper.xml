@@ -87,7 +87,7 @@
         SELECT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = #{table} AND h.TARGET_ROW_ID = #{id} AND h.AFTER_STATUS_CD = 'IN_REVIEW'
                           AND h.CREATED_BY_TYPE_CD = 'ADMIN' AND h.CREATED_BY = #{actor} AND h.STATUS_HIST_ID > a.last_id)
             OR EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG l WHERE l.TARGET_TABLE_NM = #{table} AND l.TARGET_ROW_ID = #{id} AND l.ADMIN_USER_ID = #{adminUserId}
-                          AND l.LOGGED_AT > a.last_at AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$."작업"')) IN ('기획전 등록', '기획전 수정', '공지 등록', '공지 수정', '콘텐츠 등록', '콘텐츠 수정'))
+                          AND l.LOGGED_AT > a.last_at AND JSON_UNQUOTE(JSON_EXTRACT(l.REFERENCE_JSON, '$."작업"')) IN ('기획전 등록', '기획전 수정', '공지 등록', '공지 수정', '콘텐츠 등록', '콘텐츠 수정', '메인 등록', '메인 수정'))
           FROM (SELECT COALESCE(MAX(s.STATUS_HIST_ID), 0) AS last_id, COALESCE(MAX(s.CHANGED_AT), '1970-01-01') AS last_at FROM SYS_STATUS_HIST s
                  WHERE s.TARGET_TABLE_NM = #{table} AND s.TARGET_ROW_ID = #{id} AND s.BEFORE_STATUS_CD = 'IN_REVIEW' AND s.AFTER_STATUS_CD IN ('SCHEDULED', 'PUBLISHED')) a
     </select>
@@ -281,6 +281,13 @@
             <when test="rule == 'PIN_OVERLAP'">SELECT a.DISPLAY_EXCEPTION_ID AS ID FROM PRM_DISPLAY_EXCEPTION a JOIN PRM_DISPLAY_EXCEPTION b
                     ON b.EXHIBITION_SECTION_ID = a.EXHIBITION_SECTION_ID AND b.PIN_SN = a.PIN_SN AND b.DISPLAY_EXCEPTION_ID &lt; a.DISPLAY_EXCEPTION_ID
                  WHERE COALESCE(a.PIN_START_AT, '1000-01-01') &lt; COALESCE(b.PIN_END_AT, '9999-12-31') AND COALESCE(b.PIN_START_AT, '1000-01-01') &lt; COALESCE(a.PIN_END_AT, '9999-12-31')</when>
+            <!-- 승인한 뒤에 고쳐진 메인의 구역이나 칸 -->
+            <when test="rule == 'HOME_CHANGED_AFTER_APPROVAL'">SELECT DISTINCT p.DISPLAY_PAGE_ID AS ID FROM PRM_DISPLAY_PAGE p JOIN PRM_DISPLAY_SECTION s ON s.DISPLAY_PAGE_ID = p.DISPLAY_PAGE_ID
+                  LEFT JOIN PRM_DISPLAY_SECTION_ITEM i ON i.DISPLAY_SECTION_ID = s.DISPLAY_SECTION_ID
+                 WHERE p.APPROVED_AT IS NOT NULL AND GREATEST(COALESCE(s.UPDATED_AT, s.CREATED_AT), COALESCE(i.UPDATED_AT, i.CREATED_AT, s.CREATED_AT)) > p.APPROVED_AT</when>
+            <!-- 쓰는 중인데 위의 메뉴가 중지됐거나, 자기 자신을 후속으로 둔 메뉴 -->
+            <when test="rule == 'MENU_BROKEN'">SELECT m.DISPLAY_CATEGORY_ID AS ID FROM PRM_DISPLAY_CATEGORY m LEFT JOIN PRM_DISPLAY_CATEGORY p ON p.DISPLAY_CATEGORY_PATH_KEY_VAL = m.PARENT_PATH_KEY_VAL
+                 WHERE m.DELETED_AT IS NULL AND ((m.USE_YN = 'Y' AND p.USE_YN = 'N') OR m.SUCCESSOR_DISPLAY_CATEGORY_ID = m.DISPLAY_CATEGORY_ID)</when>
         </choose>
     </sql>
     <select id="countCheck" resultType="long">SELECT COUNT(*) FROM (<include refid="violations"/>) x</select>

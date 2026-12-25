@@ -11,6 +11,7 @@ import com.shop.batch.BatchRunner.Outcome;
 import com.shop.batch.DailyChecks;
 import com.shop.display.domain.DisplayRows.Kind;
 import com.shop.display.mapper.DisplayMapper;
+import com.shop.display.mapper.HomeMapper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -26,7 +27,7 @@ import java.util.function.Function;
 public class DisplayJobs {
 
     public static final String PUBLISH = "PRM_DISPLAY_PUBLISH", PURGE = "PRM_DISPLAY_PURGE", CHECK = "PRM_DISPLAY_DAILY_CHECK";
-    static final List<String> RULES = List.of("EXHIBITION_VERSION", "NOTICE_VERSION", "CONTENT_VERSION", "PIN_OVERLAP", "DISCOUNT_OVERSTATED");
+    static final List<String> RULES = List.of("EXHIBITION_VERSION", "NOTICE_VERSION", "CONTENT_VERSION", "PIN_OVERLAP", "DISCOUNT_OVERSTATED", "HOME_CHANGED_AFTER_APPROVAL", "MENU_BROKEN");
 
     private final BatchRunner runner;
     private final DisplayMapper mapper;
@@ -34,18 +35,22 @@ public class DisplayJobs {
     private final ExhibitionService exhibitions;
     private final NoticeService notices;
     private final ContentService contents;
+    private final HomePageService homes;
+    private final HomeMapper homeRows;
     private final DailyChecks checks;
     private final BatchAlerts alerts;
     private final BatchMapper batches;
     private final TransactionTemplate tx;
 
-    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, ContentService contents, DailyChecks checks, BatchAlerts alerts, BatchMapper batches, PlatformTransactionManager tm) {
+    public DisplayJobs(BatchRunner runner, DisplayMapper mapper, DisplayFlowService flow, ExhibitionService exhibitions, NoticeService notices, ContentService contents, HomePageService homes, HomeMapper homeRows, DailyChecks checks, BatchAlerts alerts, BatchMapper batches, PlatformTransactionManager tm) {
         this.runner = runner;
         this.mapper = mapper;
         this.flow = flow;
         this.exhibitions = exhibitions;
         this.notices = notices;
         this.contents = contents;
+        this.homes = homes;
+        this.homeRows = homeRows;
         this.checks = checks;
         this.alerts = alerts;
         this.batches = batches;
@@ -56,12 +61,14 @@ public class DisplayJobs {
     @BatchJob(PUBLISH)
     public BatchRunRow publish() {
         return runner.run(PUBLISH, ctx -> {
-            for (Kind k : Kind.values()) {
+            for (Kind k : Kind.VERSIONED) {
                 each(ctx, "OPEN:" + k + ":", after -> mapper.findDue(k, "SCHEDULED", k.startColumn, ctx.now(), after, ctx.pageSize()),
                         id -> k == Kind.NOTICE ? done(flow.open(k, id, () -> notices.content(id), ctx.now())) : opened(ctx, k, id));
                 each(ctx, "END:" + k + ":", after -> mapper.findDue(k, "PUBLISHED", k.endColumn, ctx.now(), after, ctx.pageSize()), id -> ended(ctx, k, id));
                 each(ctx, "EXPIRED:" + k + ":", after -> mapper.findExpiredOpen(k, ctx.now(), after, ctx.pageSize()), id -> ended(ctx, k, id));
             }
+            each(ctx, "OPEN:PAGE:", after -> homeRows.findToOpen(ctx.now(), after, ctx.pageSize()), id -> done(homes.open(id, ctx.now())));
+            each(ctx, "END:PAGE:", after -> homeRows.findToEnd(ctx.now(), after, ctx.pageSize()), id -> done(homes.end(id, ctx.now())));
         });
     }
 
@@ -76,7 +83,7 @@ public class DisplayJobs {
                 for (int i = 0; i < n; i++) ctx.count("versions");
             } while (n == 500);
             LocalDateTime before = ctx.now().minusMonths(6);
-            for (Kind k : Kind.values())
+            for (Kind k : Kind.VERSIONED)
                 each(ctx, "PURGE:" + k + ":", after -> mapper.findPurgeTargets(k, before, after, ctx.pageSize()), id -> {
                     if (k != Kind.NOTICE) mapper.retireNo(k, id);
                     if (k == Kind.EXHIBITION) {
@@ -87,6 +94,7 @@ public class DisplayJobs {
                     mapper.deleteHistory(k.table, id);
                     return done(mapper.delete(k, id) > 0);
                 });
+            each(ctx, "PURGE:PAGE:", after -> homeRows.findToPurge(before, after, ctx.pageSize()), id -> done(homes.purge(id)));
         });
     }
 

@@ -16,6 +16,8 @@ public class ProductDetail {
     public String styleNm;
     public String brandNm;
     public String categoryPathKeyVal;
+    /** 경로 표시에 쓸 고객 메뉴의 주소. 없으면 화면은 All만 보인다 */
+    public String menuPathKey;
     public String categoryNm;
     /** 대상 성별 (MALE·FEMALE·UNISEX), 상세 아래 추천 줄의 성별 조건 (구현 IM-416 A) */
     public String targetGenderCd;

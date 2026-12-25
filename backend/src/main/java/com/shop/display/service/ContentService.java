@@ -181,7 +181,7 @@ public class ContentService {
         if (items.stream().anyMatch(i -> i.wornSkuId != null && !skus.contains(i.styleColorId + ":" + i.wornSkuId))) throw DisplayFlowService.invalid("입은 사이즈가 그 컬러의 사이즈가 아닙니다.");
     }
 
-    private static String image(String path) {
+    static String image(String path) {
         if (path != null && !IMAGE.matcher(path).matches()) throw DisplayFlowService.invalid("올린 사진을 골라 주세요.");
         return path;
     }
