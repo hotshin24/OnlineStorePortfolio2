@@ -129,6 +129,18 @@ class ReviewFlowTest {
     }
 
     @Test
+    @DisplayName("금칙어: 광고 문구가 든 상품평과 답글은 저장되지 않고 걸린 말을 알려 준다. 정당한 불만은 저장된다")
+    void bannedWords() {
+        Item i = buy(1);
+        assertThatThrownBy(() -> submits.write(i.memberId, i.orderNo, i.orderItemNo, input(1, "더 싼 곳 알려드려요 카톡 문의 주세요"), List.of()))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.BANNED_WORD_FOUND));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PRM_REVIEW WHERE ORDER_ITEM_ID = ?", Integer.class, i.orderItemId)).isZero();
+        long id = submits.write(i.memberId, i.orderNo, i.orderItemNo, input(1, "최악의 바느질. 불량이 왔어요. 환불해 주세요"), List.of());
+        assertThatThrownBy(() -> replies.write(id, ver(id), "카톡 문의 주세요", null, null, APPROVER))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(ErrorCode.BANNED_WORD_FOUND));
+    }
+
+    @Test
     @DisplayName("주문 연결: 반품하면 숨기고 배송 완료를 되돌리면 숨기고, 다시 받으면 푼다. 신고로 숨긴 것은 풀지 않는다. 두 번 불러도 같다")
     void orderLink() {
         Item i = buy(1);

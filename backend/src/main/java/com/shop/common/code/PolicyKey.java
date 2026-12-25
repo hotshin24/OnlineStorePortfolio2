@@ -102,6 +102,7 @@ public enum PolicyKey {
     /** 정책 그룹이 아니라 개인정보 보유 사유 코드의 추가 속성 1(보유 개월 수)이다 (회원 39-2) */
     MEMBER_REJOIN_BENEFIT_RESTRICTION("PII_RETENTION_REASON", "REJOIN_BENEFIT_RESTRICTION", null),
     // 전시. 기획전과 공지의 게시 버전 보존
+    DISPLAY_USAGE_EXPIRY_NOTICE_DAYS("DISPLAY_POLICY", "USAGE_EXPIRY_NOTICE_DAYS", "DAY"),   // 사진 사용 권리가 끝나기 전 알림 (PC-405 A)
     DISPLAY_PUBLISH_RETENTION_PERIOD("DISPLAY_POLICY", "PUBLISH_RETENTION_PERIOD", "MONTH"),
     // 고객센터. 값은 InquiryPolicy가 읽는다
     INQUIRY_REOPEN_PERIOD("INQUIRY_POLICY", "INQUIRY_REOPEN_PERIOD", "DAY"),

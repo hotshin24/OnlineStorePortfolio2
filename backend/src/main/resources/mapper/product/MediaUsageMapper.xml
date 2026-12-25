@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 사진을 쇼핑몰 밖에 쓴 기록 (PC-405 A). 상품평 사진은 FK가 없어 사진이 지워진 뒤에는 상품을 모른다 -->
+<mapper namespace="com.shop.product.mapper.MediaUsageMapper">
+
+    <!-- 쓸 수 있는 마지막 때: 이 매체의 계약과 상품 사진 자체의 기한 가운데 먼저 끝나는 것. 없으면 9999년 -->
+    <sql id="until">LEAST(COALESCE(u.RIGHTS_END_AT, '9999-12-31'), COALESCE(m.USAGE_VALID_TO_AT, '9999-12-31'))</sql>
+    <sql id="from">
+          FROM PRD_STYLE_MEDIA_USAGE u
+          LEFT JOIN PRD_STYLE_MEDIA m ON m.STYLE_MEDIA_ID = u.STYLE_MEDIA_ID
+          LEFT JOIN PRM_REVIEW_MEDIA p ON p.REVIEW_MEDIA_ID = u.REVIEW_MEDIA_ID
+          LEFT JOIN PRM_REVIEW v ON v.REVIEW_ID = p.REVIEW_ID
+          LEFT JOIN PRD_STYLE s ON s.STYLE_ID = COALESCE(m.STYLE_ID, v.STYLE_ID)
+    </sql>
+    <sql id="rows">
+        SELECT u.*, s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, s.BRAND_ID, m.MEDIA_URL, m.USAGE_VALID_TO_AT AS MEDIA_VALID_TO_AT, c.CAMPAIGN_NM,
+               a.ADMIN_NM AS REGISTERED_BY_ADMIN_NM, b.ADMIN_NM AS TAKEN_DOWN_CONFIRMED_BY_ADMIN_NM
+        <include refid="from"/>
+          LEFT JOIN PRM_CAMPAIGN c ON c.CAMPAIGN_ID = u.CAMPAIGN_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = u.REGISTERED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER b ON b.ADMIN_USER_ID = u.TAKEN_DOWN_CONFIRMED_BY_ADMIN_USER_ID
+    </sql>
+    <sql id="filter">
+        <where>
+            <!-- 사진이 지워져 상품을 모르는 기록은 모든 브랜드를 맡은 관리자만 본다 -->
+            <if test="f.scopes != null">AND s.BRAND_ID IN <foreach collection="f.scopes" item="x" open="(" separator="," close=")">#{x}</foreach></if>
+            <if test="f.styleId != null">AND s.STYLE_ID = #{f.styleId}</if>
+            <if test="f.styleNo != null">AND s.STYLE_NO = #{f.styleNo}</if>
+            <if test="f.status != null">AND u.USAGE_STATUS_CD = #{f.status}</if>
+            <if test="f.channel != null">AND u.USAGE_CHANNEL_CD = #{f.channel}</if>
+            <if test="f.source == 'STYLE'">AND u.STYLE_MEDIA_ID IS NOT NULL</if>
+            <if test="f.source == 'REVIEW'">AND u.REVIEW_MEDIA_ID IS NOT NULL</if>
+            <if test="f.due == 'EXPIRING'">AND u.USAGE_STATUS_CD IN ('PLANNED', 'POSTED') AND <include refid="until"/> &gt; #{f.now} AND <include refid="until"/> &lt;= #{f.soon}</if>
+            <if test="f.due == 'EXPIRED_OPEN'">AND u.USAGE_STATUS_CD IN ('POSTED', 'TAKEDOWN_REQUESTED') AND <include refid="until"/> &lt;= #{f.now}</if>
+            <if test="f.due == 'PLAN_PASSED'">AND u.USAGE_STATUS_CD IN ('POSTED', 'TAKEDOWN_REQUESTED') AND u.PLANNED_END_AT &lt;= #{f.now}</if>
+            <if test="f.rightsFrom != null">AND <include refid="until"/> &gt;= #{f.rightsFrom}</if>
+            <if test="f.rightsTo != null">AND <include refid="until"/> &lt; #{f.rightsTo}</if>
+        </where>
+    </sql>
+    <select id="search" resultType="com.shop.product.domain.MediaUsage">
+        <include refid="rows"/><include refid="filter"/>
+         ORDER BY FIELD(u.USAGE_STATUS_CD, 'TAKEDOWN_REQUESTED', 'POSTED', 'PLANNED', 'ENDED', 'CANCELED'), <include refid="until"/>, u.STYLE_MEDIA_USAGE_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="int">SELECT COUNT(*) <include refid="from"/><include refid="filter"/></select>
+    <select id="find" resultType="com.shop.product.domain.MediaUsage"><include refid="rows"/> WHERE u.STYLE_MEDIA_USAGE_ID = #{id}</select>
+    <select id="lock" resultType="com.shop.product.domain.MediaUsage"><include refid="rows"/> WHERE u.STYLE_MEDIA_USAGE_ID = #{id} FOR UPDATE OF u</select>
+
+    <select id="lockStyleMedia" resultType="map">
+        SELECT m.STYLE_ID, m.USAGE_VALID_TO_AT, (m.FILE_REVIEW_STATUS_CD = 'PASSED' AND m.DELETED_AT IS NULL AND m.USAGE_STOPPED_AT IS NULL) AS USABLE
+          FROM PRD_STYLE_MEDIA m WHERE m.STYLE_MEDIA_ID = #{id} FOR SHARE
+    </select>
+    <select id="findReviewId" resultType="long">SELECT REVIEW_ID FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = #{reviewMediaId}</select>
+    <select id="lockReviewPhoto" resultType="map">
+        SELECT v.STYLE_ID, (v.REVIEW_STATUS_CD = 'PUBLISHED' AND p.MEDIA_DISPLAY_STATUS_CD = 'PUBLISHED' AND p.MARKETING_USE_CONSENT_YN = 'Y') AS USABLE
+          FROM PRM_REVIEW v JOIN PRM_REVIEW_MEDIA p ON p.REVIEW_ID = v.REVIEW_ID
+         WHERE v.REVIEW_ID = #{reviewId} AND p.REVIEW_MEDIA_ID = #{reviewMediaId} FOR SHARE
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="styleMediaUsageId">
+        INSERT INTO PRD_STYLE_MEDIA_USAGE (STYLE_MEDIA_ID, REVIEW_MEDIA_ID, USAGE_PURPOSE_CD, USAGE_CHANNEL_CD, PLACEMENT_CD, CAMPAIGN_ID, RIGHTS_SCOPE_DESC, RIGHTS_START_AT,
+               RIGHTS_END_AT, USAGE_STATUS_CD, PLANNED_START_AT, PLANNED_END_AT, LANDING_URL, POST_CAPTION_CN, REGISTERED_BY_ADMIN_USER_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{styleMediaId}, #{reviewMediaId}, #{usagePurposeCd}, #{usageChannelCd}, #{placementCd}, #{campaignId}, #{rightsScopeDesc}, #{rightsStartAt},
+               #{rightsEndAt}, #{usageStatusCd}, #{plannedStartAt}, #{plannedEndAt}, #{landingUrl}, #{postCaptionCn}, #{registeredByAdminUserId},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="update">
+        UPDATE PRD_STYLE_MEDIA_USAGE
+           SET USAGE_PURPOSE_CD = #{usagePurposeCd}, USAGE_CHANNEL_CD = #{usageChannelCd}, PLACEMENT_CD = #{placementCd}, CAMPAIGN_ID = #{campaignId},
+               RIGHTS_SCOPE_DESC = #{rightsScopeDesc}, RIGHTS_START_AT = #{rightsStartAt}, RIGHTS_END_AT = #{rightsEndAt}, RIGHTS_EXPIRY_NOTIFIED_AT = #{rightsExpiryNotifiedAt},
+               USAGE_STATUS_CD = #{usageStatusCd}, PLANNED_START_AT = #{plannedStartAt}, PLANNED_END_AT = #{plannedEndAt}, POSTED_AT = #{postedAt},
+               TAKEDOWN_REQUESTED_AT = #{takedownRequestedAt}, TAKEDOWN_REASON_CD = #{takedownReasonCd}, TAKEN_DOWN_AT = #{takenDownAt}, TAKEN_DOWN_CONFIRMED_BY_ADMIN_USER_ID = #{takenDownConfirmedByAdminUserId},
+               TAKEN_DOWN_EVIDENCE_CN = #{takenDownEvidenceCn}, EXTERNAL_POST_IDENTIFIER_VAL = #{externalPostIdentifierVal}, EXTERNAL_POST_URL = #{externalPostUrl}, LANDING_URL = #{landingUrl},
+               POST_CAPTION_CN = #{postCaptionCn},
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE STYLE_MEDIA_USAGE_ID = #{styleMediaUsageId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="lockOpenOfReviewPhotos" resultType="com.shop.product.domain.MediaUsage">
+        SELECT * FROM PRD_STYLE_MEDIA_USAGE
+         WHERE REVIEW_MEDIA_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach> AND USAGE_STATUS_CD IN ('PLANNED', 'POSTED', 'TAKEDOWN_REQUESTED')
+         ORDER BY STYLE_MEDIA_USAGE_ID FOR UPDATE
+    </select>
+
+    <select id="findToTakeDown" resultType="long">
+        SELECT u.STYLE_MEDIA_USAGE_ID FROM PRD_STYLE_MEDIA_USAGE u LEFT JOIN PRD_STYLE_MEDIA m ON m.STYLE_MEDIA_ID = u.STYLE_MEDIA_ID
+         WHERE u.USAGE_STATUS_CD = 'POSTED' AND (<include refid="until"/> &lt;= #{now} OR u.PLANNED_END_AT &lt;= #{now}) AND u.STYLE_MEDIA_USAGE_ID &gt; #{after}
+         ORDER BY u.STYLE_MEDIA_USAGE_ID LIMIT #{limit}
+    </select>
+    <select id="findToNotify" resultType="long">
+        SELECT u.STYLE_MEDIA_USAGE_ID FROM PRD_STYLE_MEDIA_USAGE u LEFT JOIN PRD_STYLE_MEDIA m ON m.STYLE_MEDIA_ID = u.STYLE_MEDIA_ID
+         WHERE u.USAGE_STATUS_CD IN ('PLANNED', 'POSTED') AND u.RIGHTS_EXPIRY_NOTIFIED_AT IS NULL AND <include refid="until"/> &gt; #{now} AND <include refid="until"/> &lt;= #{soon}
+           AND u.STYLE_MEDIA_USAGE_ID &gt; #{after}
+         ORDER BY u.STYLE_MEDIA_USAGE_ID LIMIT #{limit}
+    </select>
+    <select id="findContentsToNotify" resultType="map">
+        SELECT DISPLAY_CONTENT_ID AS ID, CONTENT_NO AS NO, USAGE_ALLOWED_UNTIL_AT AS UNTIL FROM PRM_DISPLAY_CONTENT
+         WHERE DELETED_AT IS NULL AND DISPLAY_STATUS_CD NOT IN ('ENDED', 'REVOKED') AND USAGE_ALLOWED_UNTIL_AT &gt; #{now} AND USAGE_ALLOWED_UNTIL_AT &lt;= #{soon}
+         ORDER BY DISPLAY_CONTENT_ID
+    </select>
+    <sql id="purgeable">((USAGE_STATUS_CD = 'ENDED' AND TAKEN_DOWN_AT &lt; #{before}) OR (USAGE_STATUS_CD = 'CANCELED' AND COALESCE(UPDATED_AT, CREATED_AT) &lt; #{before}))</sql>
+    <select id="findToPurge" resultType="long">
+        SELECT STYLE_MEDIA_USAGE_ID FROM PRD_STYLE_MEDIA_USAGE WHERE <include refid="purgeable"/> AND STYLE_MEDIA_USAGE_ID &gt; #{after} ORDER BY STYLE_MEDIA_USAGE_ID LIMIT #{limit}
+    </select>
+    <delete id="purge">DELETE FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_USAGE_ID = #{id} AND <include refid="purgeable"/></delete>
+</mapper>
