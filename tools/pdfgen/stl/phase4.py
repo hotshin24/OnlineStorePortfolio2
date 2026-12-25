@@ -59,6 +59,11 @@ _add(_x, '평균 단가', [cd('OPENING_BASIS_CD', '월초 값 근거 코드', 'O
 for _n in ('INBOUND_QTY', 'INBOUND_AMT'): _P4.edit(_x, _n, cons='', add='앞 달 입고를 이번 달에 정정하면 0보다 작을 수 있다. 그때는 원래 달이 다른 정정 행이 원장에 있어야 한다(매일 검증). 월초와 월말은 0 아래로 내려가지 않는다 (WC-425 A).')
 _P4.edit(_x, 'AVERAGE_UNIT_COST_AMT', add='월초 수량 + 입고 수량이 0 이하이면 앞 달 단가를 쓴다 (WC-425 A).')
 _x['check'].append("`CLOSING_QTY > 0 OR CLOSING_AMT = 0` (남은 물건이 없으면 금액도 없음, WC-425 A)")
+_add(_x, '평균 단가', [cd('COST_BASIS_STATUS_CD', '원가 확인 상태 코드', 'Cost Basis Status Code', 'N', n=20, desc='미확인이면 단가와 금액을 비우고 0으로 적지 않는다. 추정 승인은 처음 값 표에서 다른 관리자가 근거를 보고 승인한 단가를 쓴 품목이다. 미확인이 하나라도 있으면 그달은 가마감까지만 된다: 확정 마감 트랜잭션이 이 달의 행을 잠그고 센다 (WC-443 A).')])
+_P4.edit(_x, 'AVERAGE_UNIT_COST_AMT', null='Y', dflt='', cons='CK (0 이상), CK (테이블 수준)', add='미확인이면 비운다 (WC-443 A).')
+for _c in ('OPENING_AMT', 'COST_OF_GOODS_SOLD_AMT', 'OTHER_OUT_AMT', 'CLOSING_AMT'): _P4.edit(_x, _c, null='Y', dflt='', add='미확인이면 비운다 (WC-443 A).')
+_x['check'].append("`(COST_BASIS_STATUS_CD = 'UNKNOWN') = (AVERAGE_UNIT_COST_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (OPENING_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (COST_OF_GOODS_SOLD_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (OTHER_OUT_AMT IS NULL) AND (AVERAGE_UNIT_COST_AMT IS NULL) = (CLOSING_AMT IS NULL)` (모르는 원가는 0이 아니라 비움, WC-443 A)")
+CODES['COST_BASIS_STATUS_CD'] = vals(('CONFIRMED', '확인됨', 'Confirmed', '입고 원가나 서류로 확인'), ('ESTIMATED', '추정 승인', 'Approved Estimate', '근거 있는 추정값을 다른 관리자가 승인'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움. 확정 마감 불가'))
 CODES['OPENING_BASIS_CD'] = vals(('PREVIOUS_MONTH', '앞 달 월말', 'Previous Month Closing', ''), ('OPENING_BALANCE', '처음 넣은 값', 'Opening Balance', '정산을 처음 여는 달. 처음 값 표의 승인한 줄'), ('NEW_ITEM', '새 품목', 'New Item', '월초 0'))
 # --- 5. 손실·조정 원장 (WC-405 A, 23 → 24)
 _x = _t('ADJUSTMENT_LEDGER')
@@ -194,10 +199,10 @@ T.append(_O); _B4[_O['t']] = _O; next(ns for g, ns in TABLE_GROUPS if g == '마�
 CODES['OPENING_BALANCE_TYPE_CD'] = vals(('ITEM_COST', '품목 원가', 'Item Cost', ''), ('DEPOSIT', '예치금', 'Deposit', ''), ('POINT_CONFIRMED', '확정 적립금', 'Confirmed Point', ''), ('POINT_EXPECTED', '예정 적립금', 'Expected Point', ''), ('UNRECOGNIZED_FREIGHT', '미인식 운임', 'Unrecognized Freight', ''), ('PG_RECEIVABLE', 'PG 미입금', 'PG Receivable', ''))
 CODES['OPENING_BALANCE_BASIS_CD'] = vals(('PURCHASE_EVIDENCE', '매입 증빙', 'Purchase Evidence', ''), ('ACCOUNTING_BOOK', '회계 장부', 'Accounting Book', ''), ('LEDGER_TOTAL', '원장 합계', 'Ledger Total', ''), ('ESTIMATE', '추정', 'Estimate', '승인 화면에 건수와 금액을 따로 보임'), ('UNKNOWN', '미확인', 'Unknown', '단가와 금액을 비움'))
 CODES['OPENING_BALANCE_STATUS_CD'] = vals(('DRAFT', '작성', 'Draft', ''), ('APPROVED', '승인', 'Approved', ''), ('SUPERSEDED', '대체됨', 'Superseded', ''))
-P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD')
+P4_LATE_GROUPS = ('FEE_TYPE_CD', 'OPENING_BASIS_CD', 'JOURNAL_SOURCE_CD', 'OPENING_BALANCE_TYPE_CD', 'OPENING_BALANCE_BASIS_CD', 'OPENING_BALANCE_STATUS_CD', 'COST_BASIS_STATUS_CD')
 P4_LATE_VALS = [('PG_PAYOUT_STATUS', 'CARRIED_OVER'), ('MATCH_STATUS', 'RETURNED'), ('BANK_MATCH_TARGET', 'SUPPLIER_REFUND'), ('DIFFERENCE_TYPE', 'DUPLICATE_BILLED'), ('DIFFERENCE_TYPE', 'PAYEE_ACCOUNT_MISMATCH'), ('VAT_LINE_KIND', 'EXPENSE_PURCHASE')]
 PHASE = {t['t']: '4차' for t in T}
-P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 25, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 22, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
+P4_COUNT = {'REVENUE_LEDGER': 37, 'MONTHLY_REVENUE': 23, 'FREIGHT_COST_ALLOCATION': 22, 'ITEM_MONTHLY_COST': 26, 'ADJUSTMENT_LEDGER': 24, 'EXTERNAL_FILE': 27, 'EXTERNAL_FILE_LINE': 20, 'PG_TRANSACTION': 33, 'PG_PAYOUT': 22, 'PG_FEE_CONTRACT': 21, 'BANK_TRANSACTION': 24,
   'RECONCILIATION_RUN': 25, 'RECONCILIATION_DIFFERENCE': 31, 'AFFILIATE': 36, 'AFFILIATE_PAYOUT': 36, 'MONTHLY_CLOSING': 22, 'MONTHLY_BALANCE': 23, 'MONTHLY_VAT': 23, 'JOURNAL_SUMMARY': 22, 'OPENING_BALANCE': 25}
 assert len(T) == 20
 _bad = {n: (_P4.count(_t(n)), k) for n, k in P4_COUNT.items() if _P4.count(_t(n)) != k}
