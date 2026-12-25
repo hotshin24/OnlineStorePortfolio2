@@ -17,8 +17,8 @@ export type MeetingChild = {
   agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null;
   /** SYS_AI 조회 권한이 없으면 null: 0으로 보이지 않는다 */
   inputTokens: number | null; outputTokens: number | null; costUsd: number | null;
-  /** 답 부분(text, tables, checkPoints, sources). readAnswer로 읽는다 */
-  answer: { text?: string; tables?: AiTable[]; checkPoints?: string[]; sources?: AiSource[] };
+  /** 답 부분(text, tables, checkPoints, sources, fake). readAnswer로 읽는다 */
+  answer: { text?: string; tables?: AiTable[]; checkPoints?: string[]; sources?: AiSource[]; fake?: boolean };
 };
 
 type Obj = Record<string, unknown>;
@@ -66,7 +66,7 @@ export function readChildren(raw: unknown): MeetingChild[] | null {
     return {
       agentCd: c.agentCd, name: c.name, status: c.status as MeetingChild["status"], question: text(c.question) ? c.question : "", failure: text(c.failure) ? c.failure : null,
       elapsedMs: n(c.elapsedMs), inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens), costUsd: n(c.costUsd),
-      answer: { text: c.text, tables: c.tables, checkPoints: c.checkPoints, sources: c.sources } as MeetingChild["answer"],
+      answer: { text: c.text, tables: c.tables, checkPoints: c.checkPoints, sources: c.sources, fake: c.fake } as MeetingChild["answer"],
     };
   });
   return out.includes(null) ? null : (out as MeetingChild[]);
