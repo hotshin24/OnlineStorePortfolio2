@@ -124,6 +124,6 @@ try:
     o = m.run("SELECT CONCAT_WS(' ', BATCH_RUN_STATUS_CD, ERROR_SUMMARY_CN, RESULT_SUMMARY_JSON) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'PARTITION_MAINTENANCE' ORDER BY BATCH_RUN_ID DESC LIMIT 1;")[0].strip()
     want = all(f'"{t}": {{"added": 13, "dropped": 2}}' in o for t in ('DLV_COURIER_INTERFACE_LOG', 'DLV_SHIPMENT_TRACKING_EVENT', 'DLV_PICKUP_TRACKING_EVENT'))
     want = want and '"PAY_PG_API_LOG": {"added": 13, "dropped": 2}' in o and '"PAY_PG_METRIC_5MIN": {"added": 13, "dropped": 0}' in o   # 결제 집계는 3년이라 지우지 않음
-    say('파티션: 10개 표 모두 성공, 12개월 표는 13개 더하고 2개 지움, 3년 표는 지우지 않음', not e and o.startswith('SUCCEEDED') and o.count('"added"') == 10 and want, (e, o))
+    say('파티션: 11개 표 모두 성공, 12개월 표는 13개 더하고 2개 지움, 3년 표는 지우지 않음', not e and o.startswith('SUCCEEDED') and o.count('"added"') == 11 and want, (e, o))
 finally: V.stop() if hasattr(V, 'stop') else os.system(f'docker rm -fv {V.NAME} >/dev/null 2>&1')
 print('실패', fail); sys.exit(1 if fail else 0)
