@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { channelFromUserAgent } from "@/lib/channel";
 import { LIST_PAGE_SIZE, type Gender, type ProductSort } from "@/lib/product";
 import type { FeaturedCard, FeaturedPage } from "@/lib/displayTypes";
+import type { SearchSort } from "@/lib/search";
 import { ProductCard } from "@/components/product/ProductCard";
 import styles from "./ProductGrid.module.css";
 
@@ -17,10 +18,12 @@ type Props = {
   initialItems: FeaturedCard[];
   initialCursor: string | null;
   total: number;
-  query: { category: string | null; gender: Gender | null; sort: ProductSort | null };
+  /** 검색한 말 (3차) */
+  search?: string;
+  query: { category: string | null; gender: Gender | null; sort: ProductSort | SearchSort | null };
 };
 
-export function ProductGrid({ initialItems, initialCursor, total, query, heading = "Products", exhibition }: Props) {
+export function ProductGrid({ initialItems, initialCursor, total, query, heading = "Products", exhibition, search }: Props) {
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
   const [loading, setLoading] = useState(false);
@@ -43,8 +46,9 @@ export function ProductGrid({ initialItems, initialCursor, total, query, heading
     if (query.sort) qs.set("sort", query.sort);
     if (query.category) qs.set("category", query.category);
     if (query.gender) qs.set("gender", query.gender);
+    if (search) qs.set("q", search);
     try {
-      const res = await fetch(`/api/${exhibition ? `exhibitions/${exhibition.no}/sections/${exhibition.sectionId}/products` : "products"}?${qs}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } });
+      const res = await fetch(`/api/${exhibition ? `exhibitions/${exhibition.no}/sections/${exhibition.sectionId}/products` : search ? "search" : "products"}?${qs}`, { headers: { "X-Sales-Channel": channelFromUserAgent(navigator.userAgent) } });
       if (exhibition && res.status === 404) {
         setCursor(null);
         return setError("This exhibition has ended.");
