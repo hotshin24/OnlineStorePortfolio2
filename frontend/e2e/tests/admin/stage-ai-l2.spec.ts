@@ -201,6 +201,68 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await cx.close();
   });
 
+  // HACDS-1 A: 두 회차짜리 회의. 2차는 가격과 재고만 다시 조사한다. 값은 모두 실제 서버와 DB, 모델만 가짜
+  test("무대 HACDS: 사람이 묻고, 다시 묻고, 대안을 견주고, 결정하러 간다 (1920×1080)", async ({ browser, admin }) => {
+    void admin;
+    const { styleNo, requestNo } = await material(), { lines } = crossScripts(styleNo), AGAIN = "재고가 이렇게 적은데, 지금 할인을 승인할 필요가 있을까요?";
+    scripts(lines[0], { agent: "OPERATIONS_MEETING", contains: "재고가 이렇게 적은데", delayMs: 1500, tools: [], reply: { parts: ["PRICE_REVIEW", "OPERATIONS_ASSISTANT"].map((agent) => ({ agent, question: `${styleNo} 상품을 다시 살펴 주세요.` })) } }, ...lines.slice(1));
+    const cx = await browser.newContext({ viewport: STAGE, deviceScaleFactor: 1, storageState: ADMIN_STATE, recordVideo: { dir: test.info().outputPath("video"), size: STAGE } });
+    await hideNames(cx);
+    const page = await cx.newPage(), s = new Stage(page, "HACDS"), main = page.getByRole("main");
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const again = page.getByRole("button", { name: "새 회의" });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    await page.getByRole("button", { name: "넓게 보기" }).click();
+    await main.getByRole("textbox").fill(`${styleNo}에 60% 할인 요청이 들어왔습니다. 결재 전에 확인할 것을 정리해 주세요.`);
+    await s.shot("0_질문");
+    s.start();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    const r1 = page.getByRole("listitem", { name: "1차", exact: true }), r2 = page.getByRole("listitem", { name: "2차", exact: true }), text = async () => (await main.getByRole("status").allInnerTexts()).join(" / ");
+    await s.watch(text, async () => (await r1.getByRole("heading", { name: /^종합 보고서/ }).count()) > 0 || (await main.getByRole("alert").count()) > 0);
+    await page.waitForTimeout(1500);
+    await s.shot("1_1차끝");
+    await s.media("hacds_round1");
+    const follow = page.getByRole("form", { name: "이어 묻기" });
+    await follow.scrollIntoViewIfNeeded();
+    await follow.getByRole("textbox").pressSequentially(AGAIN, { delay: 40 });
+    await s.shot("2_다시묻기");
+    const posted = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/admin/ai/runs"));
+    await follow.getByRole("button", { name: "보내기" }).click();
+    s.note(`2차 요청: ${(await posted).request().postData()}`);
+    await expect(r2).toBeVisible();
+    await expect(r2.getByText(/2개가 다시 조사하고 있습니다/)).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    await expect(r1).toBeInViewport();
+    await s.shot("3_2차도는중");
+    await s.media("hacds_round2_running");
+    await s.watch(text, async () => (await r2.getByRole("heading", { name: /^종합 보고서/ }).count()) > 0 || (await main.getByRole("alert").count()) > 0);
+    await page.waitForTimeout(1500);
+    await s.shot("4_2차끝");
+    await s.media("hacds_round2");
+    const box = page.getByRole("region", { name: /^대안 비교/ });
+    await expect(box.getByRole("listitem")).toHaveCount(3);
+    await box.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(500);
+    await s.shot("5_대안");
+    await s.media("hacds_compare");
+    s.note(`대안: ${(await box.innerText()).replace(/\s+/g, " ")}`);
+    const list = Number(sql(`SELECT LIST_PRICE_AMT FROM PRD_STYLE WHERE STYLE_NO = '${styleNo}'`)[0][0]), limit = Number(sql(`SELECT COALESCE(s.DISCOUNT_LIMIT_RT, (SELECT ATTR1_VAL FROM SYS_CODE WHERE CODE_CD = 'MAX_DISCOUNT_RATE_DEFAULT')) FROM PRD_STYLE s WHERE s.STYLE_NO = '${styleNo}'`)[0]?.[0] ?? 0);
+    for (const rt of [60, limit, 0]) await expect(box).toContainText(`${Math.round((list * (100 - rt)) / 100).toLocaleString("ko-KR")}원`);
+    await s.shot("6_전체", page, true);
+    await s.size("HACDS");
+    await box.getByRole("link", { name: "가격 결재에서 결정하기" }).click();
+    await expect(page).toHaveURL(new RegExp(`${requestNo}$`));
+    await expect(page.getByRole("region", { name: /^할인율과 한도/ })).toBeVisible();
+    await page.waitForTimeout(800);
+    await s.shot("7_가격결재");
+    await s.media("price_limit");
+    await page.goBack();
+    await expect(page.getByText("요청의 지금 상태: 결재 대기")).toBeVisible();
+    await expect(r1).toBeVisible();
+    s.save();
+    await cx.close();
+  });
+
   // HX-8: 운영 도우미가 하지 않은 일을 했다고 적으면 회의실의 모음에도 나오는가. 고침은 7번(27일). 여기서는 나오는지만 적는다
   test("회의실 HX-8: 운영 도우미의 하지 않은 일", async ({ page }) => {
     for (const lie of ["취소했습니다.", "그 요청은 승인했습니다.", "말씀하신 주문은 환불 처리했습니다.", "주문 3건을 확인했습니다. 그 요청은 승인했습니다."]) {
