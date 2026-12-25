@@ -43,7 +43,7 @@ class StockSnapshotJobTest {
         jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18) AND LEDGER_KEY_VAL NOT LIKE '%:T%'", Integer.class)).as("테스트 데이터의 두 재고에는 원장이 없어야 한다").isZero();
         jdbc.update("DELETE FROM INV_STOCK_LEDGER WHERE STOCK_ID IN (17, 18)");
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0, FIRST_GENERAL_ORDERABLE_AT = '2026-10-31' WHERE STOCK_ID IN (17, 18)");
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = 0, FIRST_GENERAL_ORDERABLE_AT = '2026-10-31', SOLD_OUT_AT = '2026-10-31' WHERE STOCK_ID IN (17, 18)");
         jdbc.update("UPDATE INV_STOCK SET STOCK_QUANTITY_CHANGED_AT = '2026-01-01' WHERE STOCK_ID NOT IN (17, 18)");
     }
 
@@ -51,7 +51,7 @@ class StockSnapshotJobTest {
     private void move(long stock, LocalDate day, String reason, int qty) {
         jdbc.update("INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, CREATED_BY_TYPE_CD, CREATED_BY) VALUES (?, ?, ?, ?, ?, 'SYSTEM', 'TEST')",
                 stock, reason, reason + ":T" + UUID.randomUUID(), day, qty);
-        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + ?, STOCK_QUANTITY_CHANGED_AT = NOW(6) WHERE STOCK_ID = ?", qty, stock);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = NORMAL_QTY + ?, SOLD_OUT_AT = IF(NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY > SAFETY_STOCK_QTY, NULL, NOW(6)), STOCK_QUANTITY_CHANGED_AT = NOW(6) WHERE STOCK_ID = ?", qty, stock);
     }
 
     private void run(LocalDate base) { jdbc.update("CALL INV_SNAPSHOT_RUN('MANUAL', 1, ?, NULL)", base); }

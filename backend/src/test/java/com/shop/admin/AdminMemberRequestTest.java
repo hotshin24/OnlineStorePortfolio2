@@ -218,7 +218,7 @@ class AdminMemberRequestTest {
         mvc.perform(root.with(post("/api/admin/account-merges/" + id + "/approve")).content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.mergeStatusCd").value("COMPLETED"));
         mvc.perform(root.with(get("/api/admin/account-merges/" + id + "/evidence")).header("X-Access-Reason", "CUSTOMER_INQUIRY")).andExpect(status().isConflict());
         mvc.perform(root.with(get("/api/admin/account-merges?status=COMPLETED"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].accountMergeHistId").value(id));
-        me(a.access()).andExpect(status().isUnauthorized());
+        me(a.access()).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("MEMBER_NOT_ACTIVE"));   // 남은 접속 표로도 쓰지 못한다
     }
 
     @Test

@@ -45,7 +45,9 @@ public class OrderRecords {
 
     /** 보류 행. 사유가 결제 확인이면 원인 결제 = 그 주문의 승인 결제 (OC-212 A) */
     public long hold(long orderId, String reasonCd, String memo, String requesterTypeCd, String channelCd, LocalDateTime now) {
-        OrderRecordRow r = base(orderId, "HOLD", requesterTypeCd, channelCd, reasonCd, memo, now);
+        // 처리 기록의 사유 목록(V9)에는 임직원 자격 확인이 없다. 목록이 넓어질 때까지 OTHER로 적고, 정확한 사유는 바뀐 값과 주문의 보류 사유에 남는다
+        String recorded = "EMPLOYEE_ELIGIBILITY_REVIEW".equals(reasonCd) ? "OTHER" : reasonCd;
+        OrderRecordRow r = base(orderId, "HOLD", requesterTypeCd, channelCd, recorded, memo, now);
         r.afterValueJson = json(Map.of("HOLD_REASON_CD", reasonCd));
         if ("PAYMENT_REVIEW".equals(reasonCd)) r.paymentId = mapper.findApprovedPaymentId(orderId);
         mapper.insertRecord(r);

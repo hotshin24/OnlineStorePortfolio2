@@ -164,7 +164,9 @@ class EmployeeTest {
         for (String bad : List.of("gmail.com", "@monowave.test", "Monowave.test", "test", "a b.com", "*.monowave.test"))
             fails("CODE_INPUT_INVALID", () -> asAdmin(() -> codes.addValue("EMPLOYEE_EMAIL_DOMAIN", Map.of("codeCd", "BAD", "codeNm", bad, "codeEnglishNm", "Bad"))));
         long m = member();
-        String e = email(), c = code(m, " " + e.toUpperCase(Locale.ROOT) + " ".strip());
+        String e = email();
+        employees.requestCode(m, " " + e.toUpperCase(Locale.ROOT) + " ");
+        String c = vendor.lastCode(e);
         jdbc.update("UPDATE SYS_CODE SET USE_YN = 'N' WHERE CODE_GROUP_CD = 'EMPLOYEE_EMAIL_DOMAIN'");
         cache.reload();
         try {
